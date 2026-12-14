@@ -220,6 +220,7 @@ describe('a preferência e o botão com peso', () => {
     abrir('/configuracoes');
     const chave = await screen.findByRole('checkbox', { name: 'Som e vibração' });
     expect(chave).not.toBeChecked();
+    expect(screen.getByText('Sons curtos e vibração ao usar o sistema.')).toBeInTheDocument();
     expect(screen.getByText('Vale em todos os aparelhos em que você entrar.')).toBeInTheDocument();
     await userEvent.click(chave);
     expect(chave).toBeChecked();

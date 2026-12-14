@@ -77,6 +77,14 @@ describe('a seção Ajuda nas Configurações da escala (6.91)', () => {
     expect(within(await linha('Feriados')).getByRole('button', { name: 'Voltar ao texto de cima: Feriados' })).toBeInTheDocument();
   });
 
+  it('quem muda o texto lê o aviso: todos podem ler (6.203)', async () => {
+    api();
+    aba();
+    await userEvent.click(within(await linha('Feriados')).getByRole('button', { name: 'Mudar: Feriados' }));
+    const d = await screen.findByRole('dialog', { name: 'Mudar a ajuda: Feriados' });
+    expect(within(d).getByText('Todos podem ler este texto. Não ponha dados confidenciais.')).toBeInTheDocument();
+  });
+
   it('Voltar ao texto de cima pede a confirmação e mostra "Vem do 2º GB"', async () => {
     const f = api(GESTOR, { ...DE_CIMA, ...PROPRIA, cotas: { ...DE_CIMA.cotas!, texto: 'Cotas da seção.', origem: 'propria', deQuem: { id: 'u-1sb', sigla: '1ª SB' } } });
     aba();

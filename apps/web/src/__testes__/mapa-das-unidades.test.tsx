@@ -92,6 +92,33 @@ describe('o mapa das unidades (6.102.7)', () => {
     expect(daPessoa).toHaveTextContent('A sua unidade');
   });
 
+  // 6.203 (item 170)
+  it('a unidade da pessoa sem posição: "A sua unidade" é a primeira de cima que está no mapa', async () => {
+    const semASecao = { ...NO_MAPA, unidades: NO_MAPA.unidades.filter((u) => u.id !== 'u-1sb') };
+    const { rodape } = await abrirInicial(semASecao);
+    await userEvent.click(await within(rodape).findByRole('button', { name: 'Ver no mapa' }));
+    const janela = within(await screen.findByRole('dialog', { name: 'As unidades no mapa' }));
+    const deCima = within(lista(janela)).getByRole('button', { name: /^2º GB/ });
+    expect(deCima).toHaveTextContent('A sua unidade');
+    expect(deCima).toHaveAttribute('aria-pressed', 'true');
+    expect(within(lista(janela)).getAllByText('A sua unidade')).toHaveLength(1);
+    await waitFor(() => expect(falso.estado.marcadores.filter((m) => /\bsua\b/.test(m.html)).map((m) => m.html.includes('2º GB'))).toEqual([true]));
+  });
+
+  it('a de cima é a da cadeia da pessoa, e não a homônima de outro grupamento', async () => {
+    const posto = { id: 'u-posto', sigla: 'Posto 1', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB', '1ª SB', 'Posto 1'], nivel: 5, tipo: 'secao' as const, maeId: 'u-1sb' };
+    const eu: EuDaApi = { ...EU, unidades: [posto], papeis: [{ papel: 'escalante', unidadeId: 'u-posto', unidadeSigla: 'Posto 1' }] };
+    const comHomonima = { ...NO_MAPA, unidades: [uni('u-1sb-4gb', '1ª SB', '4º GB', -8.9, -36.5), ...NO_MAPA.unidades] };
+    const { rodape } = await abrirInicial(comHomonima, eu);
+    await userEvent.click(await within(rodape).findByRole('button', { name: 'Ver no mapa' }));
+    const janela = within(await screen.findByRole('dialog', { name: 'As unidades no mapa' }));
+    await userEvent.click(janela.getByRole('button', { name: 'Todas' }));
+    const marcadas = within(lista(janela)).getAllByRole('button').filter((b) => b.textContent!.includes('A sua unidade'));
+    expect(marcadas).toHaveLength(1);
+    expect(marcadas[0]).toHaveTextContent('1ª SB');
+    expect(marcadas[0]).toHaveTextContent('2º GB');
+  });
+
   it('"Todas" troca a lista, os losangos e a conta', async () => {
     const { janela } = await abrirMapa();
     await userEvent.click(janela.getByRole('button', { name: 'Todas' }));

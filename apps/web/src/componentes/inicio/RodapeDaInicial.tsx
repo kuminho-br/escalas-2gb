@@ -102,7 +102,7 @@ export function RodapeDaInicial({ eu, chegada }: { eu: Eu; chegada?: Chegada }) 
         </button>
         {erroSair && <p role="alert" className="w-full text-apoio text-alerta">{erroSair}</p>}
       </div>
-      {mapaAberto && temMapa && noMapa && <MapaDasUnidades dados={noMapa} suaId={eu.unidade.id} veArvore={!!MODULOS.find((m) => m.id === 'estrutura')?.ve(eu)} aoFechar={() => setMapaAberto(false)} voltarFoco={() => verNoMapa.current?.focus()} />}
+      {mapaAberto && temMapa && noMapa && <MapaDasUnidades dados={noMapa} suaId={eu.unidade.id} caminho={eu.unidade.caminho} veArvore={!!MODULOS.find((m) => m.id === 'estrutura')?.ve(eu)} aoFechar={() => setMapaAberto(false)} voltarFoco={() => verNoMapa.current?.focus()} />}
     </footer>
   );
 }

@@ -99,7 +99,7 @@ function EscalaAberta() {
           ) : (
             // 6.160.1: os dias no painel compacto do mockup, numa grade; o mês na chave: ao trocar de mês, os dias chegam de novo em cascata (para quem não pede menos movimento)
             <div key={mes} data-dias-compactos className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] items-start gap-2.5">
-              {dias.map((d, i) => <DiaCompacto key={d.data} dia={d} indice={i} />)}
+              {dias.map((d, i) => <DiaCompacto key={d.data} dia={d} indice={i} soEscalados={e.documento?.militares === 'escalados'} />)}
             </div>
           )}
         </>

@@ -539,3 +539,48 @@ describe('o lote move para a vaga quem está no turno sem guarnição (6.196)', 
     expect(celula((await mapa('Pronto', 'A')).corpo, 'LIMA', dia(18))!.aoEscolher).toEqual({ motivo: 'Chefe, UR já preenchido', vagas: [] });
   });
 });
+
+// 6.203 (item 93): o lote não manda justificativa, então o clique num turno que já começou é recusado fora do rascunho; o mapa passa a travar a célula antes do clique
+describe('o turno que já começou (6.203)', () => {
+  const COMECOU = 'Turno que já começou: use o painel do dia.';
+  // meio-dia do dia 10: o turno das 7h já começou, o das 19h ainda não
+  const agora = { dia: dia(10), minutos: 12 * 60 };
+  const doPronto = async (turno: 'A' | 'B', vaga?: { guarnicaoId: string; funcaoId: string }) => (await mapaDoLote(api.banco, escalaId, mes, servico.Pronto![turno], api.ids.secao, { agora, vaga }))!;
+  const estado = async (e: 'previa' | 'publicada' | 'retificada' | 'remessada' | null) => {
+    await api.banco.query('delete from escala_estado where escala_id = $1', [escalaId]);
+    if (e) await api.banco.query('insert into escala_estado (escala_id, unidade_id, mes, estado) values ($1, $2, $3::date, $4)', [escalaId, api.ids.secao, `${mes}-01`, e]);
+  };
+  beforeAll(async () => {
+    await api.banco.query('delete from alocacao where escala_id = $1', [escalaId]);
+    // o teste de antes trocou o vínculo do mês: volta o ABT
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${mes}`, { itens: [{ guarnicaoId: abt, inicio: '07:00', fim: '19:00' }] })).status).toBe(200);
+  });
+  afterAll(async () => {
+    await estado(null);
+  });
+
+  it('em rascunho nada trava: o clique aceita o que já começou', async () => {
+    await estado(null);
+    expect(celula(await doPronto('A'), 'ECHO', dia(9))!.motivo).toBeNull();
+  });
+
+  it.each(['previa', 'publicada', 'retificada', 'remessada'] as const)('com a escala em %s, o que já começou trava com a frase, para todos, e o que não começou segue', async (e) => {
+    await estado(e);
+    const a = await doPronto('A');
+    expect(a.celulas.filter((c) => c.data <= dia(10)).every((c) => c.motivo === COMECOU)).toBe(true);
+    expect(celula(a, 'ECHO', dia(11))!.motivo).toBeNull();
+    const b = await doPronto('B');
+    expect(celula(b, 'ECHO', dia(9))!.motivo).toBe(COMECOU);
+    expect(celula(b, 'ECHO', dia(10))!.motivo).toBeNull();
+  });
+
+  it('quem está no turno sem guarnição não é oferecido para uma vaga no que já começou (com vaga e em "escolher a cada clique")', async () => {
+    await estado('publicada');
+    await alocar('ECHO', 'Pronto', 'A', dia(10));
+    await alocar('ECHO', 'Pronto', 'A', dia(12));
+    const vaga = { guarnicaoId: abt, funcaoId: motorista };
+    expect(celula(await doPronto('A', vaga), 'ECHO', dia(10))).toEqual({ militarId: militar.ECHO, data: dia(10), motivo: COMECOU });
+    expect(celula(await doPronto('A'), 'ECHO', dia(10))).toEqual({ militarId: militar.ECHO, data: dia(10), motivo: COMECOU });
+    expect(celula(await doPronto('A', vaga), 'ECHO', dia(12))!.moverAlocacaoId).toEqual(expect.any(String));
+  });
+});

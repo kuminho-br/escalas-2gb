@@ -1,15 +1,20 @@
 // O mapa do lote (6.84): para um serviço e um turno escolhidos na Grade geral, o estado de cada célula (militar e dia) no mês. Livre ou travada, com o motivo. A trava é só do lote:
 // todo motivo que a elegibilidade dá (afastado, choque, CNH, voluntário PJES, voluntariado, o descanso depois do PJES, a cota) trava a célula, e o painel do dia continua sem bloquear nada.
 // 6.196: quem está neste turno desta escala sem guarnição (6.40) não está travado para uma vaga: o clique o move para ela, sem gastar cota.
+// 6.203: fora do rascunho, o turno que já começou trava para todos: a gravação dele pede justificativa (`passado.ts`), que o lote não manda.
 import { mesParaData, type CelulaDoLote, type MapaDoLote, type VagaDoLote } from 'contratos';
 import { diasDoMes, motivoDaCnh } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { cotaDoServico, escaladosDosServicos, frasePelaCota } from '../cadastros/cota-do-servico.ts';
+import { agoraRecife } from '../datas.ts';
 import { cabeMaisUm } from './alocacoes.ts';
 import { avaliarFaixa, JA_ESCALADO, lerLeiturasDoMes, SEM_VOLUNTARIADO } from './elegibilidade.ts';
+import { estadoDoMes } from './estado.ts';
 import { chaveDaFaixa, guarnicoesPorFaixa } from './leitura.ts';
+import { jaComecou } from './passado.ts';
 
 export const JA_NO_TURNO = 'Já está neste turno.';
+export const JA_COMECOU_NO_LOTE = 'Turno que já começou: use o painel do dia.';
 
 /** A frase do lote para quem não tem a CNH da vaga diz qual ela pede; os outros motivos passam como vêm. */
 const fraseDaCnh = (motivo: string | null, exigida: string | null | undefined) => (motivo === 'Sem a CNH exigida' ? `pede CNH ${exigida}` : motivo);
@@ -18,8 +23,9 @@ const fraseDaCnh = (motivo: string | null, exigida: string | null | undefined) =
  * O mapa do lote no mês, ou null se o turno não é de um serviço desta escala. As células são as dos militares que a seção tem no mês (os mesmos que a Grade mostra) em cada dia. O que vale para o mês
  * é lido uma vez (6.103); `semLeiturasDoMes` é o caminho dia a dia, para o teste comparar os dois.
  * `vaga` (6.187): o mês visto numa função de guarnição (a CNH que ela pede e o dia em que ela já está completa); null também se a vaga não é deste turno no mês.
+ * `agora`: a hora de Recife, para o teste.
  */
-export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, turnoId: string, unidadeId: string, opcoes: { semLeiturasDoMes?: boolean; vaga?: { guarnicaoId: string; funcaoId: string } } = {}): Promise<MapaDoLote | null> {
+export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, turnoId: string, unidadeId: string, opcoes: { semLeiturasDoMes?: boolean; vaga?: { guarnicaoId: string; funcaoId: string }; agora?: { dia: string; minutos: number } } = {}): Promise<MapaDoLote | null> {
   const turno = (
     await c.query<{ servico_id: string; servico: string; tipo: string; inicio: string; fim: string }>(
       `select s.id as servico_id, s.nome as servico, s.tipo, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
@@ -69,6 +75,9 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
   // a cota (PJES e diária) é lida uma vez só para o mês inteiro; cada dia só confere
   const daCota = turno.tipo === 'ordinario' ? null : await cotaDoServico(c, unidadeId, turno.servico_id, mes);
   const escalados = turno.tipo === 'ordinario' ? { total: 0, porDia: {} } : ((await escaladosDosServicos(c, unidadeId, [turno.servico_id], mes)).get(turno.servico_id) ?? { total: 0, porDia: {} });
+  // em rascunho o passado não trava (o clique grava)
+  const travaOPassado = (await estadoDoMes(c, escalaId, mes, unidadeId)).estado !== 'rascunho';
+  const agora = opcoes.agora ?? agoraRecife();
   // por dia ficam só os turnos e os candidatos: os dias vão em blocos de seis ao mesmo tempo (só leituras), e as células voltam na ordem dos dias
   const leituras = opcoes.semLeiturasDoMes ? undefined : await lerLeiturasDoMes(c, unidadeId, mes);
   const doDia = async (data: string): Promise<MapaDoLote['celulas']> => {
@@ -80,8 +89,11 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
     );
     // a cota (PJES e diária): sem cota no mês, esgotada, no máximo do dia ou com o que resta reservado, toda célula livre do dia trava com a frase da cota
     const recusaDaCotaNoDia = turno.tipo === 'ordinario' ? null : frasePelaCota(daCota, escalados, { nomeDoServico: turno.servico, data });
+    const comecou = travaOPassado && jaComecou(data, turno.inicio, agora);
     return avaliados.map((a): CelulaDoLote => {
       const id = a.candidato.militarId;
+      // nem o movimento para a vaga (6.196) é oferecido
+      if (comecou) return { militarId: id, data, motivo: JA_COMECOU_NO_LOTE };
       const chave = `${id}|${data}`;
       const solto = soltos.get(chave);
       const doTurno = a.porTurno.find((t) => t.turno.turnoId === turnoId);

@@ -27,6 +27,9 @@ async function criarMilitar(nome: string) {
   militar[nome] = await inserir(api.banco, 'militar', { matricula: `10${String(7600 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, telefone: '81999990000', de_teste: true });
   return militar[nome]!;
 }
+/** A escala sai do rascunho no mês (sem linha em `escala_estado`, é rascunho). */
+const publicar = (i: number, estado = 'publicada') => api.banco.query('insert into escala_estado (escala_id, unidade_id, mes, estado) values ($1, $2, $3::date, $4)', [escalas[i]!.id, sb, `${ATUAL}-01`, estado]);
+const meioDia = { dia: '2027-03-10', minutos: 12 * 60 };
 /** Preenche todas as vagas do mês da escala, menos as dos dias dados. */
 async function preencher(i: number, mes: string, menos: number[] = []) {
   const e = escalas[i]!;
@@ -88,7 +91,7 @@ afterAll(async () => {
   await api.fechar();
 });
 beforeEach(async () => {
-  await api.banco.exec('delete from permuta_item; delete from permuta; delete from alocacao; delete from instrucao_leitura; delete from instrucao');
+  await api.banco.exec('delete from permuta_item; delete from permuta; delete from alocacao; delete from escala_estado; delete from instrucao_leitura; delete from instrucao');
   await api.banco.query('update escala set ativa = true');
   // a 1ª SB tem 4 militares lotados: as três contas do apoio e o EXTRA (as vagas ficam fora, sem lotação)
   await api.banco.query('delete from rastreio where unidade_id = $1', [sb]);
@@ -99,8 +102,10 @@ beforeEach(async () => {
 });
 
 describe('a Gestão à vista de quem tem nível de acesso (6.102.6)', () => {
-  it('os quatro números da 1ª SB, na ordem: vagas vazias de hoje em diante, de serviço hoje, permutas aguardando e quantos leram', async () => {
-    // 2 vagas vazias de hoje em diante (a do dia 3 já passou e não conta) e 3 militares de serviço hoje
+  it('os quatro números da 1ª SB, na ordem: vagas vazias de hoje em diante, de serviço agora, permutas aguardando e quantos leram', async () => {
+    // 2 vagas vazias de hoje em diante (a do dia 3 já passou e não conta) e 3 militares de serviço agora (meio-dia)
+    await publicar(0);
+    await publicar(1);
     await preencher(0, ATUAL, [3, 20]);
     await preencher(1, ATUAL, [22]);
     await alocarSemEscala(militar.EXTRA!, extra, dia(10));
@@ -112,7 +117,7 @@ describe('a Gestão à vista de quem tem nível de acesso (6.102.6)', () => {
     expect(g).toMatchObject({ perfil: 'gestao', titulo: 'Gestão à vista', aoLado: '1ª SB, agora' });
     expect(numeros(g)).toEqual([
       ['2', 'vagas vazias em março', true],
-      ['3', 'de serviço hoje', false],
+      ['3', 'de serviço agora', false],
       ['1', 'permuta aguardando', true],
       ['1/4', 'leram a instrução', false],
     ]);
@@ -120,13 +125,46 @@ describe('a Gestão à vista de quem tem nível de acesso (6.102.6)', () => {
     expect(g!.numeros.map((n) => n.instrucao)).toEqual([undefined, undefined, undefined, true]);
   });
 
-  it('quem manteve o serviço num afastamento hoje não conta como de serviço hoje (6.181)', async () => {
+  // 6.203 (item 183)
+  it('"de serviço agora": conta a escala em prévia, publicada, retificada ou remessada, e o serviço sem escala; o rascunho não', async () => {
+    await preencher(0, ATUAL);
+    await preencher(1, ATUAL);
+    await alocarSemEscala(militar.EXTRA!, extra, dia(10));
+    const agora = async () => numeros(await gestao('gestorGb'))?.[1];
+    // as duas em rascunho: só o serviço sem escala
+    expect(await agora()).toEqual(['1', 'de serviço agora', false]);
+    await publicar(0, 'previa');
+    expect(await agora()).toEqual(['2', 'de serviço agora', false]);
+    await publicar(1, 'remessada');
+    expect(await agora()).toEqual(['3', 'de serviço agora', false]);
+    await api.banco.query("update escala_estado set estado = 'retificada' where escala_id = $1", [escalas[0]!.id]);
+    expect(await agora()).toEqual(['3', 'de serviço agora', false]);
+  });
+
+  it('"de serviço agora" segue a hora: o turno do começo ao fim, o Expediente só no horário dele e o noturno de ontem até acabar', async () => {
+    const { gestaoAVista } = await import('../src/inicio/gestao-a-vista.ts');
+    const ronda = await inserir(api.banco, 'servico', { unidade_id: sb, nome: 'Ronda', tipo: 'ordinario', cor: '#2B7BB9', sem_escala: true });
+    const noturno = await inserir(api.banco, 'turno', { servico_id: ronda, letra: 'A', inicio: '19:00', fim: '07:00' });
+    // o EXTRA no Expediente (8h às 16h) de hoje; VAGA0 no noturno de ontem e VAGA1 no de hoje
+    await alocarSemEscala(militar.EXTRA!, expediente, dia(10));
+    await alocarSemEscala(militar.VAGA0!, { servico: ronda, turno: noturno }, dia(9));
+    await alocarSemEscala(militar.VAGA1!, { servico: ronda, turno: noturno }, dia(10));
+    const as = async (hora: number, minuto = 0) => (await gestaoAVista(api.banco, api.usuarios.gestorGb, sb, { dia: dia(10), minutos: hora * 60 + minuto }))!.numeros[1]!.valor;
+    expect(await as(3)).toBe('1'); // o noturno de ontem
+    expect(await as(7)).toBe('0'); // acabou, e o Expediente não começou
+    expect(await as(8)).toBe('1');
+    expect(await as(15, 59)).toBe('1');
+    expect(await as(16)).toBe('0');
+    expect(await as(19)).toBe('1'); // o noturno de hoje
+  });
+
+  it('quem manteve o serviço num afastamento hoje não conta como de serviço agora (6.181)', async () => {
     // o EXTRA está de serviço hoje (dia 10); com um afastamento que cobre hoje, ele saiu da função e deixa de contar
     await alocarSemEscala(militar.EXTRA!, extra, dia(10));
     const tipo = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Curso'")).rows[0]!.id;
     const af = await inserir(api.banco, 'afastamento', { militar_id: militar.EXTRA!, tipo_afastamento_id: tipo, inicio: dia(9), fim: dia(11) });
     try {
-      expect(numeros(await gestao('gestorGb'))?.[1]).toEqual(['0', 'de serviço hoje', false]);
+      expect(numeros(await gestao('gestorGb'))?.[1]).toEqual(['0', 'de serviço agora', false]);
     } finally {
       await api.banco.query('delete from afastamento where id = $1', [af]);
     }
@@ -189,7 +227,7 @@ describe('a Gestão à vista de quem tem nível de acesso (6.102.6)', () => {
     expect(numeros(await gestao('gestorGb'))?.[0]).toEqual(['4', 'vagas vazias em março', true]);
     // no dia 31 só as duas vagas do dia 31 contam (a função recebe o dia: mexer no relógio da API derrubaria a sessão da conta de teste)
     const { gestaoAVista } = await import('../src/inicio/gestao-a-vista.ts');
-    expect(numeros(await gestaoAVista(api.banco, api.usuarios.gestorGb, sb, '2027-03-31'))?.[0]).toEqual(['2', 'vagas vazias em março', true]);
+    expect(numeros(await gestaoAVista(api.banco, api.usuarios.gestorGb, sb, { dia: '2027-03-31', minutos: meioDia.minutos }))?.[0]).toEqual(['2', 'vagas vazias em março', true]);
   });
 
   // Review Focus 1: no esquema toda conta tem militar (`usuario.militar_id` é obrigatório); só a conta desativada fica sem ele, e a função cuida desse caso sem depender da rota
@@ -197,10 +235,10 @@ describe('a Gestão à vista de quem tem nível de acesso (6.102.6)', () => {
     const { gestaoAVista } = await import('../src/inicio/gestao-a-vista.ts');
     await api.banco.query('update usuario set ativo = false where id = any($1)', [[api.usuarios.gestorGb, api.usuarios.semPapel]]);
     try {
-      const g = await gestaoAVista(api.banco, api.usuarios.gestorGb, sb, '2027-03-10');
+      const g = await gestaoAVista(api.banco, api.usuarios.gestorGb, sb, meioDia);
       expect(g).toMatchObject({ perfil: 'gestao', titulo: 'Gestão à vista' });
       expect(g?.numeros).toHaveLength(4);
-      expect(await gestaoAVista(api.banco, api.usuarios.semPapel, sb, '2027-03-10')).toBeNull();
+      expect(await gestaoAVista(api.banco, api.usuarios.semPapel, sb, meioDia)).toBeNull();
     } finally {
       await api.banco.query('update usuario set ativo = true where id = any($1)', [[api.usuarios.gestorGb, api.usuarios.semPapel]]);
     }
