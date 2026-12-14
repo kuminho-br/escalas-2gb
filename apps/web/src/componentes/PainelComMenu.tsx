@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Selecao } from '@/componentes/Selecao';
 import { Tabs, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
 
@@ -23,6 +23,7 @@ function emBlocos(secoes: SecaoDoMenu[]): { titulo?: string; secoes: SecaoDoMenu
  * vira uma lista de opções no alto. Com uma seção só, não há menu: a pessoa vê direto o conteúdo. Os filhos são os `TabsContent` de cada seção.
  */
 export function PainelComMenu({ secoes, valor, aoEscolher, rotulo, children }: { secoes: SecaoDoMenu[]; valor: string; aoEscolher: (valor: string) => void; rotulo: string; children: ReactNode }) {
+  const idDosTitulos = useId();
   if (secoes.length <= 1) {
     return (
       <Tabs value={valor} onValueChange={aoEscolher} className="gap-0">
@@ -51,11 +52,13 @@ export function PainelComMenu({ secoes, valor, aoEscolher, rotulo, children }: {
       <TabsList aria-label={rotulo} className="hidden w-56 shrink-0 gap-0 self-start overflow-visible border-b-0 p-0 md:flex md:flex-col md:items-stretch">
         {blocos.map((b, i) => (
           <div key={b.titulo ?? i} role="presentation" className={i > 0 ? 'mt-4' : undefined}>
-            {b.titulo && <p aria-hidden className="px-3 pb-1 text-apoio text-apagado">{b.titulo}</p>}
+            {/* o leitor de tela lê o título na ordem do texto e, ao passar pelas seções, como a descrição de cada uma (o `tablist` não aceita um grupo no meio) */}
+            {b.titulo && <p id={`${idDosTitulos}-${i}`} className="px-3 pb-1 text-apoio text-apagado">{b.titulo}</p>}
             {b.secoes.map((s) => (
               <TabsTrigger
                 key={s.valor}
                 value={s.valor}
+                aria-describedby={b.titulo ? `${idDosTitulos}-${i}` : undefined}
                 className="h-auto w-full flex-none justify-start rounded-none border-0 border-l-2 border-linha px-3 py-2 text-left text-corpo whitespace-normal after:hidden hover:bg-fundo/70 data-[state=active]:border-tinta data-[state=active]:bg-passa data-[state=active]:font-semibold data-[state=active]:text-tinta"
               >
                 {s.nome}{s.nova && ' '}
