@@ -12,7 +12,7 @@ const DA_GESTAO: Dados = {
   perfil: 'gestao', titulo: 'Gestão à vista', aoLado: '1ª SB, agora',
   numeros: [
     { valor: '3', legenda: 'vagas vazias em dezembro', atencao: true },
-    { valor: '24', legenda: 'de serviço hoje', atencao: false },
+    { valor: '24', legenda: 'de serviço agora', atencao: false },
     { valor: '1', legenda: 'permuta aguardando', atencao: true },
     { valor: '18/24', legenda: 'leram a instrução', atencao: false },
   ],
@@ -43,7 +43,7 @@ describe('o desenho da Gestão à vista', () => {
     const itens = within(s).getAllByRole('listitem');
     expect(itens.map((i) => i.textContent)).toEqual([
       expect.stringMatching(/^3vagas vazias em dezembro/),
-      expect.stringMatching(/^24de serviço hoje$/),
+      expect.stringMatching(/^24de serviço agora$/),
       expect.stringMatching(/^1permuta aguardando/),
       expect.stringMatching(/^18\/24leram a instrução$/),
     ]);
