@@ -567,6 +567,16 @@ describe('as cotas das unidades de baixo (6.202)', () => {
     expect(screen.getAllByRole('button', { name: /^Editar cota de/ }).length).toBeGreaterThan(0);
   });
 
+  it('na unidade só de consulta, as de baixo não são pedidas nem dão erro', async () => {
+    const eu = { ...EU_EXEMPLO, papeis: [], unidades: [], unidadesSoConsulta: EU_EXEMPLO.unidades };
+    const f = api({ '/api/eu': { status: 200, corpo: eu }, 'GET /api/unidades/u-1sb/cotas/abaixo': { status: 403, corpo: { erro: 'Você não tem nível de acesso nesta unidade.' } } });
+    abrir('/cotas');
+    await linhaDe('JES');
+    expect(chamadasA(f, 'GET /api/unidades/u-1sb/cotas/abaixo')).toBe(0);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Adicionar cota' })).toBeNull();
+  });
+
   it('a unidade sem unidades abaixo mostra a tela como hoje', async () => {
     api();
     abrir('/cotas');

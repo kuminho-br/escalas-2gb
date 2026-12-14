@@ -146,9 +146,10 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     return c.json(await cotasDoMes(dep.banco, u, mes));
   });
 
+  // 6.202: as das unidades de baixo pedem o nível na de cima; a visão de consulta se dá unidade a unidade, e não as abre por aqui
   r.get('/unidades/:u/cotas/abaixo', async (c) => {
     const u = c.req.param('u');
-    const negado = await exigirLeituraDaEscala(c, u);
+    const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
     const mes = c.req.query('mes') ?? hojeRecife().slice(0, 7);
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
@@ -162,6 +163,11 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     if (negado) return negado;
     const corpo = await lerCorpo(c, PedidoDeExportacaoDasCotas);
     if (!corpo.ok) return corpo.resposta;
+    // levar as de baixo na planilha pede o mesmo que vê-las
+    if (corpo.dados.abaixo?.length) {
+      const semNivel = await exigirPapel(c, u, CADASTRO);
+      if (semNivel) return semNivel;
+    }
     const resposta = await exportarCotas(dep.banco, c.get('usuarioId'), u, corpo.dados, hojeRecife());
     if (!resposta.ok) return c.json({ erro: resposta.erro }, resposta.status);
     return new Response(resposta.arquivo, {

@@ -43,8 +43,8 @@ function Cotas() {
   const queryClient = useQueryClient();
   const [mes, setMes] = useState(Route.useSearch().mes ?? mesAtual());
   const cotas = useQuery(consultaCotas(eu.unidade.id, mes));
-  // 6.202: as das unidades de baixo, só para ver
-  const abaixo = useQuery(consultaCotasAbaixo(eu.unidade.id, mes));
+  // 6.202: as das unidades de baixo, só para ver; pedem o nível nesta unidade (na só de consulta, nem se pedem)
+  const abaixo = useQuery({ ...consultaCotasAbaixo(eu.unidade.id, mes), enabled: !eu.soConsulta });
   const [dialogo, setDialogo] = useState<{ cota?: Cota } | null>(null);
   const avisar = useAviso();
   const confirmar = useConfirmar();
