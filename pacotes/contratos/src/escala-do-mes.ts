@@ -298,7 +298,14 @@ export type ResultadoDaTroca = { escalas: { escalaId: string; mes: string }[] };
  * A célula de um militar num dia, para o serviço e o turno do lote: `motivo` nulo quer dizer livre; senão é a frase de por que a célula trava (só no lote).
  * `motivoSemVoluntariado` (6.187) só vem quando o motivo é o do voluntariado: o que sobra sem ele (a vaga cheia ou a cota), ou null se a célula ficaria livre.
  */
-export type CelulaDoLote = { militarId: string; data: string; motivo: string | null; motivoSemVoluntariado?: string | null };
+export type CelulaDoLote = {
+  militarId: string; data: string; motivo: string | null; motivoSemVoluntariado?: string | null;
+  /** 6.196: está neste turno sem guarnição: o clique numa vaga move esta alocação (sem gastar cota), em vez de escalar de novo */
+  moverAlocacaoId?: string;
+  /** 6.196: só no mapa sem vaga, para o "escolher a cada clique": o que trava o movimento (os mesmos campos da célula) e as vagas do dia em que ele cabe */
+  aoEscolher?: MovimentoDoLote;
+};
+export type MovimentoDoLote = { motivo: string | null; motivoSemVoluntariado?: string | null; vagas: VagaDoLote[] };
 /** Uma vaga de função que o lote pode escolher antes dos cliques (6.187): "Motorista, ABT". */
 export type VagaDoLote = { guarnicaoId: string; funcaoId: string; rotulo: string };
 /** O mapa do lote no mês: uma célula por militar e dia, a cota do serviço (só PJES e diária com cota cadastrada) com o que já foi escalado, e as vagas das guarnições do turno. */
