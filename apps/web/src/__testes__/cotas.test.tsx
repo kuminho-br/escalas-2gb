@@ -27,6 +27,7 @@ function api(extra: Parameters<typeof simularApi>[0] = {}, cotas: Cota[] = COTAS
   return simularApi({
     '/api/eu': { status: 200, corpo: EU_EXEMPLO },
     'GET /api/unidades/u-1sb/cotas': { status: 200, corpo: cotas },
+    'GET /api/unidades/u-1sb/cotas/abaixo': { status: 200, corpo: [] },
     'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: SERVICOS },
     ...extra,
   });
@@ -543,5 +544,34 @@ describe('restantesPorServico', () => {
     expect(restantesPorServico(todas).map((r) => r.servico)).toEqual(['JES', 'PE Seguro']);
     expect(restantesPorServico(todas, ['sv-pe']).map((r) => r.servico)).toEqual(['PE Seguro']);
     expect(restantesPorServico(todas, [])).toEqual([]);
+  });
+});
+
+// 6.202 (item 202): a unidade de cima vê, abaixo das dela, as cotas de cada unidade de baixo, só para ver
+describe('as cotas das unidades de baixo (6.202)', () => {
+  const ABAIXO = [
+    { unidadeId: 'u-a', sigla: '1º PEL', cotas: [cota({ id: 'a1', servicoId: 'sv-jes', quantidade: 12, distribuidas: 5 })] },
+    { unidadeId: 'u-b', sigla: '2º PEL', cotas: [cota({ id: 'b1', servicoId: 'sv-pe', servico: 'PE Seguro', quantidade: 8, distribuidas: 8 })] },
+  ];
+  const com = () => api({ 'GET /api/unidades/u-1sb/cotas/abaixo': { status: 200, corpo: ABAIXO } });
+
+  it('um bloco por unidade, com a sigla, o que se faz para alterar e sem botões de alterar', async () => {
+    com();
+    abrir('/cotas');
+    const primeiro = await screen.findByRole('region', { name: '1º PEL' });
+    expect(within(primeiro).getByText('Para alterar, entre na 1º PEL.')).toBeInTheDocument();
+    expect(within(primeiro).getByText('5 de 12')).toBeInTheDocument();
+    expect(within(primeiro).queryByRole('button')).toBeNull();
+    expect(within(screen.getByRole('region', { name: '2º PEL' })).getByText('8 de 8')).toBeInTheDocument();
+    // as da própria unidade seguem com os botões
+    expect(screen.getAllByRole('button', { name: /^Editar cota de/ }).length).toBeGreaterThan(0);
+  });
+
+  it('a unidade sem unidades abaixo mostra a tela como hoje', async () => {
+    api();
+    abrir('/cotas');
+    await linhaDe('JES');
+    expect(screen.queryByRole('region', { name: /PEL/ })).toBeNull();
+    expect(screen.queryByText(/Para alterar, entre na/)).toBeNull();
   });
 });

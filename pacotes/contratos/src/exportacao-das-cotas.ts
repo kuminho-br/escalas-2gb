@@ -42,13 +42,14 @@ export const LIMITE_DA_EXPORTACAO_DAS_COTAS = 5000;
 export const quantidadeDeCotas = (horas: number): number => Math.max(1, Math.ceil(horas / 12));
 
 /**
- * O pedido da exportação das cotas: o mês, a forma da linha, os serviços das cotas marcadas e os campos. A conferência de que os campos cabem na forma (Turno e Dia só na linha por serviço,
+ * O pedido da exportação das cotas: o mês, a forma da linha, os serviços das cotas marcadas (os da própria unidade e, em `abaixo`, os de cada unidade de baixo; 6.202) e os campos. A conferência de que os campos cabem na forma (Turno e Dia só na linha por serviço,
  * Soma só na linha por militar) e de que as cotas são do mês da unidade é da API, que responde com a frase.
  */
 export const PedidoDeExportacaoDasCotas = z.object({
   mes: Mes,
   forma: z.enum(['servico', 'militar']),
-  servicoIds: z.array(Id).min(1, 'Marque ao menos uma cota.'),
+  servicoIds: z.array(Id),
+  abaixo: z.array(z.object({ unidadeId: Id, servicoIds: z.array(Id).min(1) })).max(500).optional(),
   colunas: z.array(z.enum(CAMPOS_DA_EXPORTACAO_DAS_COTAS.map((c) => c.rotulo) as [string, ...string[]])).min(1, 'Marque ao menos um campo.'),
-});
+}).refine((p) => p.servicoIds.length > 0 || (p.abaixo?.length ?? 0) > 0, { message: 'Marque ao menos uma cota.', path: ['servicoIds'] });
 export type PedidoDeExportacaoDasCotas = z.infer<typeof PedidoDeExportacaoDasCotas>;

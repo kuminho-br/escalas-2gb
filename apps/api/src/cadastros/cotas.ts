@@ -1,7 +1,7 @@
 // Cotas das operações: por mês e por serviço (PJES ou diária), com prioridade e, opcionalmente, os dias (meta e máximo; 6.72).
 // A chave é (mês, unidade, serviço): o índice único do banco a impõe, e a API confere antes para dar a frase.
 import { naArvore } from './heranca.ts';
-import { CopiaDeCotas, DiasDaCota, EdicaoCota, mesParaData, mesPorExtenso, NovaCota, Mes, PedidoDeExportacaoDasCotas, type Cota, type ResultadoDaCopiaDeCotas } from 'contratos';
+import { CopiaDeCotas, DiasDaCota, EdicaoCota, mesParaData, mesPorExtenso, NovaCota, Mes, PedidoDeExportacaoDasCotas, type Cota, type CotasDaUnidadeAbaixo, type ResultadoDaCopiaDeCotas } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
@@ -10,6 +10,7 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { diasDasCotas, escaladosDosServicos, lerContaDasCotas } from './cota-do-servico.ts';
+import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
 import { exportarCotas } from './exportar-cotas.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
 
@@ -52,6 +53,28 @@ export async function cotasDoMes(c: Consulta, unidadeId: string, mes: string): P
     });
   }
   return soSobra.length ? cotas.sort((a, b) => a.prioridade - b.prioridade || a.servico.localeCompare(b.servico, 'pt-BR')) : cotas;
+}
+
+/**
+ * As cotas do mês de cada unidade abaixo desta (6.202), só para ver: as em vigor no mês que têm cota (ou sobra) nele, na ordem da árvore. A sigla é o rótulo das exportações, que cresce para cima quando
+ * duas unidades têm o mesmo nome.
+ */
+export async function cotasDasUnidadesAbaixo(c: Consulta, unidadeId: string, mes: string): Promise<CotasDaUnidadeAbaixo[]> {
+  const { rows } = await c.query<{ id: string }>(
+    `select d.id from unidade d join unidade alvo on alvo.id = $1
+      where d.caminho <@ alvo.caminho and d.id <> alvo.id and d.desde <= $2::date and (d.ate is null or d.ate >= $2::date)
+        and exists (select 1 from cota x where x.unidade_id = d.id and x.mes in ($2::date, ($2::date - interval '1 month')::date))
+      order by array(select a.sigla from unidade a where d.caminho <@ a.caminho order by nlevel(a.caminho))`,
+    [unidadeId, mesParaData(mes)],
+  );
+  if (!rows.length) return [];
+  const rotulos = await rotulosDoBanco(c, hojeRecife());
+  const lista: CotasDaUnidadeAbaixo[] = [];
+  for (const { id } of rows) {
+    const cotas = await cotasDoMes(c, id, mes);
+    if (cotas.length) lista.push({ unidadeId: id, sigla: rotulos.get(id) ?? '', cotas });
+  }
+  return lista;
 }
 
 async function cotaPorId(c: Consulta, unidadeId: string, id: string): Promise<Cota> {
@@ -120,6 +143,15 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const mes = c.req.query('mes') ?? hojeRecife().slice(0, 7);
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
     return c.json(await cotasDoMes(dep.banco, u, mes));
+  });
+
+  r.get('/unidades/:u/cotas/abaixo', async (c) => {
+    const u = c.req.param('u');
+    const negado = await exigirLeituraDaEscala(c, u);
+    if (negado) return negado;
+    const mes = c.req.query('mes') ?? hojeRecife().slice(0, 7);
+    if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
+    return c.json(await cotasDasUnidadesAbaixo(dep.banco, u, mes));
   });
 
   // 6.179: a planilha (.xlsx) dos serviços prestados nas cotas do mês, para quem vê a tela Cotas; sem cache

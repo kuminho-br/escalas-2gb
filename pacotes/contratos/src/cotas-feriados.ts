@@ -80,3 +80,6 @@ export type ResultadoDaCopia = { copiados: number };
 
 /** A cópia de cotas também diz quantas do mês de origem ficaram de fora por serem de serviço desativado (e o destino ainda não tinha). */
 export type ResultadoDaCopiaDeCotas = ResultadoDaCopia & { puladas: number };
+
+/** As cotas de uma unidade abaixo da que se está vendo (6.202): só para ver; `sigla` é o rótulo da unidade (o mesmo das exportações). */
+export type CotasDaUnidadeAbaixo = { unidadeId: string; sigla: string; cotas: Cota[] };

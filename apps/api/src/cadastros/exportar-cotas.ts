@@ -85,8 +85,36 @@ function umaCotaPorServico(cotas: DaCota[]): DaCota[] {
   return cotas.filter((c) => fica.get(c.valeId) === c);
 }
 
+/**
+ * As cotas marcadas de uma unidade, na ordem da planilha (a prioridade e o nome), ou nulo se alguma não é dela neste mês. O serviço que vale é o em vigor (6.98.6). O serviço sem cota no mês e com sobra do
+ * mês anterior (6.178) também vale: é a linha só da sobra, cujo `servicoId` é o serviço em vigor no mês.
+ */
+async function cotasMarcadas(c: Consulta, unidadeId: string, mes: string, servicoIds: string[]): Promise<DaCota[] | null> {
+  const pedidos = [...new Set(servicoIds)];
+  const cotas = (
+    await c.query<DaCota>(
+      `with recursive cadeia (raiz, adapta_id, n) as (
+         select s.id, s.adapta_id, 0 from servico s where s.id = any($3::uuid[])
+         union all
+         select k.raiz, x.adapta_id, k.n + 1 from cadeia k join servico x on x.id = k.adapta_id where k.n < 10
+       )
+       select c.id, s.nome, c.prioridade, servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as "valeId",
+              (select max(k.n) from cadeia k where k.raiz = c.servico_id)::int as profundidade
+         from cota c join servico s on s.id = c.servico_id
+        where c.unidade_id = $1 and c.mes = $2::date and c.servico_id = any($3::uuid[])`,
+      [unidadeId, mesParaData(mes), pedidos],
+    )
+  ).rows;
+  const comCota = new Set((await c.query<{ vale: string }>('select servico_em_vigor(servico_id, unidade_id, mes) as vale from cota where unidade_id = $1 and mes = $2::date', [unidadeId, mesParaData(mes)])).rows.map((r) => r.vale));
+  for (const [valeId, s] of await sobrasDoMesAnterior(c, unidadeId, mes)) {
+    if (!comCota.has(valeId) && pedidos.includes(valeId)) cotas.push({ id: null, nome: s.servico, prioridade: s.prioridade, valeId, profundidade: 0 });
+  }
+  if (cotas.length !== pedidos.length) return null;
+  return cotas.sort((a, b) => a.prioridade - b.prioridade || ALFABETICA(a.nome, b.nome));
+}
+
 /** O que sai de cada linha da planilha: o serviço prestado e a cota dele, mais, na linha por militar, as somas. */
-type Item = { s: Servico; cota: DaCota; qt: number; total?: number; servicos?: number };
+type Item = { s: Servico; cota: DaCota; unidadeId: string; qt: number; total?: number; servicos?: number };
 
 export async function exportarCotas(
   c: Consulta,
@@ -102,49 +130,43 @@ export async function exportarCotas(
   if (pedido.forma === 'militar' && (grupos.has('turno') || grupos.has('dia'))) return { ok: false, status: 400, erro: MSG_FORMA_MILITAR };
   if (pedido.forma === 'servico' && grupos.has('soma')) return { ok: false, status: 400, erro: MSG_FORMA_SERVICO };
 
-  // as cotas marcadas têm de ser as deste mês na unidade; o serviço que vale é o em vigor (6.98.6). O serviço sem cota no mês e com sobra do mês anterior (6.178) também vale: é a linha só da
-  // sobra, cujo `servicoId` é o serviço em vigor no mês
-  const pedidos = [...new Set(pedido.servicoIds)];
-  const cotas = (
-    await c.query<DaCota>(
-      `with recursive cadeia (raiz, adapta_id, n) as (
-         select s.id, s.adapta_id, 0 from servico s where s.id = any($3::uuid[])
-         union all
-         select k.raiz, x.adapta_id, k.n + 1 from cadeia k join servico x on x.id = k.adapta_id where k.n < 10
-       )
-       select c.id, s.nome, c.prioridade, servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as "valeId",
-              (select max(k.n) from cadeia k where k.raiz = c.servico_id)::int as profundidade
-         from cota c join servico s on s.id = c.servico_id
-        where c.unidade_id = $1 and c.mes = $2::date and c.servico_id = any($3::uuid[])`,
-      [unidadeId, mesParaData(pedido.mes), pedidos],
-    )
-  ).rows;
-  const comCota = new Set((await c.query<{ vale: string }>('select servico_em_vigor(servico_id, unidade_id, mes) as vale from cota where unidade_id = $1 and mes = $2::date', [unidadeId, mesParaData(pedido.mes)])).rows.map((r) => r.vale));
-  for (const [valeId, s] of await sobrasDoMesAnterior(c, unidadeId, pedido.mes)) {
-    if (!comCota.has(valeId) && pedidos.includes(valeId)) cotas.push({ id: null, nome: s.servico, prioridade: s.prioridade, valeId, profundidade: 0 });
-  }
-  if (cotas.length !== pedidos.length) return { ok: false, status: 400, erro: MSG_COTAS };
-  cotas.sort((a, b) => a.prioridade - b.prioridade || ALFABETICA(a.nome, b.nome));
+  // as unidades da planilha: primeiro a própria, depois as de baixo marcadas (6.202), na ordem da árvore
+  const abaixo = pedido.abaixo ?? [];
+  const deBaixo = abaixo.length
+    ? (
+        await c.query<{ id: string }>(
+          `select d.id from unidade d join unidade alvo on alvo.id = $1 where d.id = any($2::uuid[]) and d.caminho <@ alvo.caminho and d.id <> alvo.id
+            order by array(select a.sigla from unidade a where d.caminho <@ a.caminho order by nlevel(a.caminho))`,
+          [unidadeId, abaixo.map((x) => x.unidadeId)],
+        )
+      ).rows.map((r) => r.id)
+    : [];
+  if (deBaixo.length !== abaixo.length) return { ok: false, status: 400, erro: MSG_COTAS };
+  const fontes = [{ unidadeId, servicoIds: pedido.servicoIds }, ...deBaixo.map((id) => abaixo.find((x) => x.unidadeId === id)!)];
 
-  // as linhas, na ordem da planilha: a prioridade da cota e, dentro dela, a ordem da forma; o serviço que duas cotas marcadas dão sai só na do serviço mais adaptado (6.179.1)
+  // as linhas, na ordem da planilha: a unidade; a prioridade da cota e, dentro dela, a ordem da forma; o serviço que duas cotas marcadas dão sai só na do serviço mais adaptado (6.179.1)
   const itens: Item[] = [];
-  for (const cota of umaCotaPorServico(cotas)) {
-    const servicos = await servicosDaCota(c, unidadeId, cota.valeId, pedido.mes, hoje);
-    const horas = (s: Servico) => duracaoMinutos(s.inicio, s.fim) / 60;
-    if (pedido.forma === 'servico') {
-      servicos.sort((a, b) => porDataEHora(a, b) || porAntiguidade(a, b));
-      for (const s of servicos) itens.push({ s, cota, qt: quantidadeDeCotas(horas(s)) });
-      continue;
+  for (const fonte of fontes) {
+    const cotas = await cotasMarcadas(c, fonte.unidadeId, pedido.mes, fonte.servicoIds);
+    if (!cotas) return { ok: false, status: 400, erro: MSG_COTAS };
+    for (const cota of umaCotaPorServico(cotas)) {
+      const servicos = await servicosDaCota(c, fonte.unidadeId, cota.valeId, pedido.mes, hoje);
+      const horas = (s: Servico) => duracaoMinutos(s.inicio, s.fim) / 60;
+      if (pedido.forma === 'servico') {
+        servicos.sort((a, b) => porDataEHora(a, b) || porAntiguidade(a, b));
+        for (const s of servicos) itens.push({ s, cota, unidadeId: fonte.unidadeId, qt: quantidadeDeCotas(horas(s)) });
+        continue;
+      }
+      // uma linha por militar: a lotação e o resto da ficha são os do último serviço dele no mês
+      const porMilitar = new Map<string, Servico[]>();
+      for (const s of servicos) porMilitar.set(s.id, [...(porMilitar.get(s.id) ?? []), s]);
+      const doMilitar = [...porMilitar.values()].map((lista) => {
+        const [ultimo] = [...lista].sort((a, b) => porDataEHora(b, a));
+        return { s: ultimo!, cota, unidadeId: fonte.unidadeId, qt: 0, total: lista.reduce((soma, x) => soma + quantidadeDeCotas(horas(x)), 0), servicos: lista.length };
+      });
+      doMilitar.sort((a, b) => porAntiguidade(a.s, b.s));
+      itens.push(...doMilitar);
     }
-    // uma linha por militar: a lotação e o resto da ficha são os do último serviço dele no mês
-    const porMilitar = new Map<string, Servico[]>();
-    for (const s of servicos) porMilitar.set(s.id, [...(porMilitar.get(s.id) ?? []), s]);
-    const doMilitar = [...porMilitar.values()].map((lista) => {
-      const [ultimo] = [...lista].sort((a, b) => porDataEHora(b, a));
-      return { s: ultimo!, cota, qt: 0, total: lista.reduce((soma, x) => soma + quantidadeDeCotas(horas(x)), 0), servicos: lista.length };
-    });
-    doMilitar.sort((a, b) => porAntiguidade(a.s, b.s));
-    itens.push(...doMilitar);
   }
   if (itens.length > limite) return { ok: false, status: 400, erro: `Mais de ${limite} linhas. Marque menos cotas.` };
 
@@ -176,10 +198,12 @@ export async function exportarCotas(
 
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(ABA);
-  cabecalho(ws, [{ rotulo: 'Nº' }, ...campos.map((x) => ({ rotulo: x.rotulo, texto: x.grupo === 'militar' && texto.has(x.rotulo) }))]);
+  // a coluna UNIDADE só entra quando a planilha leva cotas de baixo
+  const comUnidade = abaixo.length > 0;
+  cabecalho(ws, [{ rotulo: 'Nº' }, ...(comUnidade ? [{ rotulo: 'UNIDADE' }] : []), ...campos.map((x) => ({ rotulo: x.rotulo, texto: x.grupo === 'militar' && texto.has(x.rotulo) }))]);
   let n = 0;
   for (const i of itens) {
-    const celulas: (string | number)[] = [++n];
+    const celulas: (string | number)[] = [++n, ...(comUnidade ? [rotuloDe.get(i.unidadeId) ?? ''] : [])];
     for (const x of campos) celulas.push(await celula(i, x.rotulo, x.bloco));
     ws.addRow(celulas);
   }

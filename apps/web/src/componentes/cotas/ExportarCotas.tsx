@@ -1,4 +1,4 @@
-import { CAMPOS_DA_EXPORTACAO_DAS_COTAS, mesPorExtenso, type Cota, type FormaDaExportacaoDasCotas, type GrupoDaExportacaoDasCotas, type PedidoDeExportacaoDasCotas } from 'contratos';
+import { CAMPOS_DA_EXPORTACAO_DAS_COTAS, mesPorExtenso, type Cota, type CotasDaUnidadeAbaixo, type FormaDaExportacaoDasCotas, type GrupoDaExportacaoDasCotas, type PedidoDeExportacaoDasCotas } from 'contratos';
 import { ChevronRight, FileSpreadsheet } from 'lucide-react';
 import { useId, useState } from 'react';
 import { baixarArquivo, mensagemDe } from '@/api/cliente';
@@ -29,25 +29,27 @@ const INICIAIS = CAMPOS_DA_EXPORTACAO_DAS_COTAS.filter((c) => c.padrao).map((c) 
 
 /**
  * "Exportar" (6.179), na tela Cotas: baixa uma planilha .xlsx com os serviços prestados nas cotas do mês, para montar os relatórios de pagamento do PJES e das diárias. A janela segue a da
- * exportação do Pecúlio (6.54): a forma da linha, as cotas e os campos, estes em grupos que abrem e fecham. Sem cota no mês, fica desligado. Quem só consulta também exporta.
+ * exportação do Pecúlio (6.54): a forma da linha, as cotas e os campos, estes em grupos que abrem e fecham. Sem cota no mês (nem nas unidades de baixo, 6.202), fica desligado. Quem só consulta também exporta.
  */
-export function ExportarCotas({ unidadeId, mes, cotas }: { unidadeId: string; mes: string; cotas: Cota[] | undefined }) {
+export function ExportarCotas({ unidadeId, mes, cotas, abaixo = [] }: { unidadeId: string; mes: string; cotas: Cota[] | undefined; abaixo?: CotasDaUnidadeAbaixo[] }) {
   const [aberta, setAberta] = useState(false);
-  const semCotas = !cotas || cotas.length === 0;
+  const semCotas = !cotas || (cotas.length === 0 && abaixo.length === 0);
   return (
     <>
-      <Button type="button" variant="secundario" disabled={semCotas} title={cotas?.length === 0 ? 'Não há cotas neste mês.' : undefined} onClick={() => setAberta(true)}>
+      <Button type="button" variant="secundario" disabled={semCotas} title={cotas && semCotas ? 'Não há cotas neste mês.' : undefined} onClick={() => setAberta(true)}>
         <FileSpreadsheet aria-hidden />
         Exportar
       </Button>
-      {aberta && cotas && cotas.length > 0 && <Janela unidadeId={unidadeId} mes={mes} cotas={cotas} aoFechar={() => setAberta(false)} />}
+      {aberta && cotas && !semCotas && <Janela unidadeId={unidadeId} mes={mes} cotas={cotas} abaixo={abaixo} aoFechar={() => setAberta(false)} />}
     </>
   );
 }
 
-function Janela({ unidadeId, mes, cotas, aoFechar }: { unidadeId: string; mes: string; cotas: Cota[]; aoFechar: () => void }) {
+function Janela({ unidadeId, mes, cotas, abaixo, aoFechar }: { unidadeId: string; mes: string; cotas: Cota[]; abaixo: CotasDaUnidadeAbaixo[]; aoFechar: () => void }) {
   const [forma, setForma] = useState<FormaDaExportacaoDasCotas>('servico');
-  const [escolhidas, setEscolhidas] = useState<Set<string>>(new Set(cotas.map((c) => c.servicoId)));
+  // as cotas por unidade: a própria (sem chave) e as de baixo; a marca é por unidade e serviço, que se repete entre as unidades
+  const chave = (u: string, servicoId: string) => `${u}|${servicoId}`;
+  const [escolhidas, setEscolhidas] = useState<Set<string>>(new Set([...cotas.map((c) => chave('', c.servicoId)), ...abaixo.flatMap((u) => u.cotas.map((c) => chave(u.unidadeId, c.servicoId)))]));
   // as marcas dos campos ficam guardadas mesmo nos grupos que a forma desliga: voltar à forma de antes as devolve
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set(INICIAIS));
   const [abertos, setAbertos] = useState<Set<GrupoDaExportacaoDasCotas>>(new Set());
@@ -61,12 +63,15 @@ function Janela({ unidadeId, mes, cotas, aoFechar }: { unidadeId: string; mes: s
     definir(n);
   };
 
-  const servicoIds = cotas.filter((c) => escolhidas.has(c.servicoId)).map((c) => c.servicoId);
+  const marcadasDe = (u: string, lista: Cota[]) => lista.filter((c) => escolhidas.has(chave(u, c.servicoId))).map((c) => c.servicoId);
+  const servicoIds = marcadasDe('', cotas);
+  const deBaixo = abaixo.map((u) => ({ unidadeId: u.unidadeId, servicoIds: marcadasDe(u.unidadeId, u.cotas) })).filter((u) => u.servicoIds.length > 0);
+  const nada = servicoIds.length === 0 && deBaixo.length === 0;
   const colunas = CAMPOS_DA_EXPORTACAO_DAS_COTAS.filter((c) => marcadas.has(c.rotulo) && DA_FORMA[forma].has(c.grupo)).map((c) => c.rotulo);
   const baixar = async () => {
     setOcupado(true);
     setErro(null);
-    const pedido: PedidoDeExportacaoDasCotas = { mes, forma, servicoIds, colunas };
+    const pedido: PedidoDeExportacaoDasCotas = { mes, forma, servicoIds, colunas, ...(deBaixo.length ? { abaixo: deBaixo } : {}) };
     try {
       await baixarArquivo(`/api/unidades/${unidadeId}/cotas/exportar`, pedido, `cotas-${mes}.xlsx`);
       aoFechar();
@@ -97,16 +102,13 @@ function Janela({ unidadeId, mes, cotas, aoFechar }: { unidadeId: string; mes: s
 
         <fieldset className="grid gap-2">
           <legend className="mb-1 font-cond text-base font-semibold">Cotas do mês</legend>
-          <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-            {cotas.map((c) => (
-              <label key={c.servicoId} className="flex min-w-0 items-center gap-2 text-corpo">
-                <Checkbox checked={escolhidas.has(c.servicoId)} onChange={() => alternar(escolhidas, setEscolhidas, c.servicoId)} />
-                <QuadradoDaCor cor={c.cor} className="size-2.5" />
-                <span className="min-w-0 truncate">{c.servico}</span>
-                <span className="shrink-0 text-apoio text-apagado">{c.distribuidas} distribuídas</span>
-              </label>
-            ))}
-          </div>
+          {cotas.length > 0 && <CotasParaMarcar cotas={cotas} marcada={(c) => escolhidas.has(chave('', c.servicoId))} alternar={(c) => alternar(escolhidas, setEscolhidas, chave('', c.servicoId))} />}
+          {abaixo.map((u) => (
+            <div key={u.unidadeId} role="group" aria-label={`Cotas de ${u.sigla}`} className="mt-1 grid gap-2 border-t border-linha pt-2">
+              <span aria-hidden className="font-cond text-corpo font-semibold">{u.sigla}</span>
+              <CotasParaMarcar cotas={u.cotas} marcada={(c) => escolhidas.has(chave(u.unidadeId, c.servicoId))} alternar={(c) => alternar(escolhidas, setEscolhidas, chave(u.unidadeId, c.servicoId))} />
+            </div>
+          ))}
         </fieldset>
 
         <fieldset className="grid gap-2">
@@ -145,11 +147,27 @@ function Janela({ unidadeId, mes, cotas, aoFechar }: { unidadeId: string; mes: s
         {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
         <DialogFooter>
           <Button type="button" variant="secundario" onClick={aoFechar} disabled={ocupado}>Cancelar</Button>
-          <Button type="button" disabled={ocupado || servicoIds.length === 0 || colunas.length === 0} onClick={() => void baixar()}>
+          <Button type="button" disabled={ocupado || nada || colunas.length === 0} onClick={() => void baixar()}>
             {ocupado ? 'Baixando…' : 'Baixar planilha'}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** As cotas de uma unidade, cada uma com a sua marca. */
+function CotasParaMarcar({ cotas, marcada, alternar }: { cotas: Cota[]; marcada: (c: Cota) => boolean; alternar: (c: Cota) => void }) {
+  return (
+    <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+      {cotas.map((c) => (
+        <label key={c.servicoId} className="flex min-w-0 items-center gap-2 text-corpo">
+          <Checkbox checked={marcada(c)} onChange={() => alternar(c)} />
+          <QuadradoDaCor cor={c.cor} className="size-2.5" />
+          <span className="min-w-0 truncate">{c.servico}</span>
+          <span className="shrink-0 text-apoio text-apagado">{c.distribuidas} distribuídas</span>
+        </label>
+      ))}
+    </div>
   );
 }

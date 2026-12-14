@@ -6,7 +6,7 @@ import { mesPorExtenso, nomeDoMes, somarMeses, type Cota, Mes } from 'contratos'
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { mensagemComCampo, mensagemDe } from '@/api/cliente';
-import { atualizarCotas, consultaCotas, copiarCotas, criarCota, editarCota, removerCota } from '@/api/cotas';
+import { atualizarCotas, consultaCotas, consultaCotasAbaixo, copiarCotas, criarCota, editarCota, removerCota } from '@/api/cotas';
 import { consultaServicos } from '@/api/servicos';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { CalendarioDaCota } from '@/componentes/cotas/CalendarioDaCota';
@@ -43,6 +43,8 @@ function Cotas() {
   const queryClient = useQueryClient();
   const [mes, setMes] = useState(Route.useSearch().mes ?? mesAtual());
   const cotas = useQuery(consultaCotas(eu.unidade.id, mes));
+  // 6.202: as das unidades de baixo, só para ver
+  const abaixo = useQuery(consultaCotasAbaixo(eu.unidade.id, mes));
   const [dialogo, setDialogo] = useState<{ cota?: Cota } | null>(null);
   const avisar = useAviso();
   const confirmar = useConfirmar();
@@ -92,7 +94,7 @@ function Cotas() {
             </>
           )}
           {/* quem só consulta também exporta (a planilha é de leitura) */}
-          <ExportarCotas unidadeId={eu.unidade.id} mes={mes} cotas={cotas.data} />
+          <ExportarCotas unidadeId={eu.unidade.id} mes={mes} cotas={cotas.data} abaixo={abaixo.data} />
           {!soConsulta && (
             <Button onClick={() => setDialogo({})}>
               <Plus aria-hidden />
@@ -122,23 +124,23 @@ function Cotas() {
         )}
         {cotas.data && cotas.data.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-max text-sm">
-              <thead>
-                <tr className="border-b border-linha text-left text-xs text-apagado">
-                  <th className="px-4 py-2 font-normal">Prioridade</th>
-                  <th className="px-4 py-2 font-normal">Serviço</th>
-                  <th className="px-4 py-2 font-normal">Distribuídas</th>
-                  <th className="px-4 py-2 font-normal">Dias</th>
-                  {!soConsulta && <th className="px-4 py-2" />}
-                </tr>
-              </thead>
-              <tbody>
-                {cotas.data.map((c) => <LinhaCota key={c.id ?? `sobra-${c.servicoId}`} c={c} comAcoes={!soConsulta} aoEditar={soConsulta || c.id === null ? undefined : () => setDialogo({ cota: c })} aoRemover={soConsulta || c.id === null ? undefined : () => void remover(c as Cota & { id: string })} unidadeId={soConsulta ? undefined : eu.unidade.id} />)}
-              </tbody>
-            </table>
+            <TabelaDeCotas cotas={cotas.data} comAcoes={!soConsulta} aoEditar={(c) => setDialogo({ cota: c })} aoRemover={(c) => void remover(c)} unidadeId={soConsulta ? undefined : eu.unidade.id} />
           </div>
         )}
       </div>
+
+      {abaixo.error && <p role="alert" className="mt-4 text-alerta">{mensagemDe(abaixo.error)}</p>}
+      {abaixo.data?.map((u) => (
+        <section key={u.unidadeId} aria-labelledby={`cotas-de-${u.unidadeId}`} className="mt-4 rounded-xl border border-linha bg-superficie">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-linha px-4 py-3">
+            <h2 id={`cotas-de-${u.unidadeId}`} className="font-cond text-bloco font-semibold">{u.sigla}</h2>
+            <p className="text-sm text-apagado">{`Para alterar, entre na ${u.sigla}.`}</p>
+          </div>
+          <div className="overflow-x-auto">
+            <TabelaDeCotas cotas={u.cotas} comAcoes={false} />
+          </div>
+        </section>
+      ))}
 
       {dialogo && (
         <CotaDialogo
@@ -151,6 +153,35 @@ function Cotas() {
         />
       )}
     </Moldura>
+  );
+}
+
+/** A tabela das cotas de uma unidade: a própria, com os botões de quem grava, e as das unidades de baixo, só para ver (6.202). */
+function TabelaDeCotas({ cotas, comAcoes, aoEditar, aoRemover, unidadeId }: { cotas: Cota[]; comAcoes: boolean; aoEditar?: (c: Cota) => void; aoRemover?: (c: Cota & { id: string }) => void; unidadeId?: string }) {
+  return (
+    <table className="w-full min-w-max text-sm">
+      <thead>
+        <tr className="border-b border-linha text-left text-xs text-apagado">
+          <th className="px-4 py-2 font-normal">Prioridade</th>
+          <th className="px-4 py-2 font-normal">Serviço</th>
+          <th className="px-4 py-2 font-normal">Distribuídas</th>
+          <th className="px-4 py-2 font-normal">Dias</th>
+          {comAcoes && <th className="px-4 py-2" />}
+        </tr>
+      </thead>
+      <tbody>
+        {cotas.map((c) => (
+          <LinhaCota
+            key={c.id ?? `sobra-${c.servicoId}`}
+            c={c}
+            comAcoes={comAcoes}
+            aoEditar={!comAcoes || c.id === null || !aoEditar ? undefined : () => aoEditar(c)}
+            aoRemover={!comAcoes || c.id === null || !aoRemover ? undefined : () => aoRemover(c as Cota & { id: string })}
+            unidadeId={unidadeId}
+          />
+        ))}
+      </tbody>
+    </table>
   );
 }
 
