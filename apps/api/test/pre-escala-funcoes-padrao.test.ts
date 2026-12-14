@@ -888,28 +888,48 @@ describe('gerar de novo move a reserva (6.193)', () => {
     });
   });
 
-  it('o afastamento apagado depois de a reserva cobrir: gerar de novo não traz o titular de volta, e a prévia avisa', async () => {
-    await gravar([['ROCHA', praia, vigia, [[salv, combatente]], 'DIAS'], ['DIAS', abt, combatente]]);
-    const cobre = `${dia1}: SD DIAS cobre SD ROCHA, que não está mais afastado; troque à mão se quiser.`;
-    try {
+  it('o afastamento apagado depois de a reserva cobrir: o titular entra sem função, a reserva fica na vaga, e a prévia avisa', async () => {
+    // a ABT tem lugar para mais combatentes: mesmo assim o titular não volta para a vaga sozinho
+    for (const [guarnicao, funcao, naVaga] of [[praia, vigia, ['PRAIA', 'vigia']], [abt, combatente, ['ABT', 'combatente']]] as const) {
       // o atestado vem antes da primeira geração num caso, e depois dela no outro
       for (const depois of [false, true]) {
-        if (depois) await gerar();
-        await comAfastamento('ROCHA', d1, d1, 'Férias', async () => {
+        await gravar([['ROCHA', guarnicao, funcao, [], 'DIAS'], ['DIAS', salv, combatente]]);
+        const cobre = `${dia1}: SD DIAS cobre SD ROCHA, que não está mais afastado; troque à mão se quiser.`;
+        const comoFica = [['DIAS', ...naVaga, 0], ['ROCHA', null, null, 0]];
+        try {
+          if (depois) await gerar();
+          await comAfastamento('ROCHA', d1, d1, 'Férias', async () => {
+            await gerar();
+            expect(semMim(await no2(turnoA))).toEqual([['DIAS', ...naVaga, 0]]);
+          });
+          const { previa } = await planejar();
+          expect(previa.avisos).toContain(cobre);
+          expect(previa.avisos.join(' ')).not.toContain('Vaga já ocupada');
           await gerar();
-          expect(semMim(await no2(turnoA))).toEqual([['DIAS', 'PRAIA', 'vigia', 0]]);
-        });
-        const { previa, novas } = await planejar();
-        expect(novas.filter((x) => x.data === d1 && x.militarId === militar.ROCHA)).toEqual([]);
-        expect(previa.avisos).toContain(cobre);
-        await gerar();
-        for (const turno of [turnoA, turnoB]) expect(semMim(await no2(turno))).toEqual([['DIAS', 'PRAIA', 'vigia', 0]]);
-        // posto o titular à mão, o aviso sai
-        for (const turno of [turnoA, turnoB]) await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: escala, servico_id: pronto, turno_id: turno, data: d1, origem: 'manual' });
-        expect((await planejar()).previa.avisos).not.toContain(cobre);
-        await api.banco.query('delete from alocacao where escala_id = $1', [escala]);
+          for (const turno of [turnoA, turnoB]) expect(semMim(await no2(turno)), turno).toEqual(comoFica);
+          // gerar outra vez não o põe na vaga, e o aviso continua
+          await gerar();
+          for (const turno of [turnoA, turnoB]) expect(semMim(await no2(turno)), turno).toEqual(comoFica);
+          expect((await planejar()).previa.avisos).toContain(cobre);
+          // posto o titular à mão, o aviso sai
+          await api.banco.query("update alocacao set origem = 'manual' where escala_id = $1 and militar_id = $2 and data = $3::date", [escala, militar.ROCHA, d1]);
+          expect((await planejar()).previa.avisos).not.toContain(cobre);
+        } finally {
+          await desfazer();
+        }
       }
+    }
+  });
+
+  it('a reserva arrastada à mão para a vaga do titular que nunca se afastou: ele entra sem função, e não fica de fora', async () => {
+    await gravar([['ROCHA', praia, vigia, [], 'DIAS']]);
+    // o arrastar à mão não muda a origem: a alocação continua sendo da pré-escala
+    const id = await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d1, guarnicao_id: praia, funcao_id: vigia, origem: 'pre_escala' });
+    try {
+      const { novas } = await planejar();
+      expect(no(novas, d1, turnoA).find((x) => x[0] === 'ROCHA')).toEqual(['ROCHA', null, null]);
     } finally {
+      await api.banco.query('delete from alocacao where id = $1', [id]);
       await desfazer();
     }
   });
