@@ -23,13 +23,16 @@ type CotaNaConta = { servicoId: string; mes: string; quantidade: number; priorid
  * própria, se ela tem "Acumula" ligado: a recebida menos o que passou da sobra recebida, nunca negativo. A sobra vale no serviço em vigor no mês que a recebe (6.98.6).
  */
 export async function lerContaDasCotas(c: Consulta, unidadeId: string) {
+  // nada antes da primeira cota que passa sobra muda a conta; e só o serviço que alguém adapta precisa perguntar qual está em vigor (os outros são eles mesmos)
   const { rows: cotas } = await c.query<CotaNaConta>(
     `select c.servico_id as "servicoId", to_char(c.mes, 'YYYY-MM') as mes, c.quantidade, c.prioridade, c.acumula,
-            servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as vale,
-            sa.id as "valeSeguinte", sa.nome as servico, sa.cor, sa.ativo
+            v.vale, sa.id as "valeSeguinte", sa.nome as servico, sa.cor, sa.ativo
        from cota c join servico s on s.id = c.servico_id
-       join servico sa on sa.id = servico_em_vigor(c.servico_id, c.unidade_id, (c.mes + interval '1 month')::date)
-      where c.unidade_id = $1
+       cross join lateral (select exists (select 1 from servico x where x.adapta_id = c.servico_id) as ha) ad
+       cross join lateral (select case when ad.ha then servico_em_vigor(c.servico_id, c.unidade_id, c.mes) else c.servico_id end as vale,
+                                  case when ad.ha then servico_em_vigor(c.servico_id, c.unidade_id, (c.mes + interval '1 month')::date) else c.servico_id end as seguinte) v
+       join servico sa on sa.id = v.seguinte
+      where c.unidade_id = $1 and c.mes >= (select min(y.mes) from cota y where y.unidade_id = $1 and y.acumula)
       order by c.mes, c.prioridade, s.nome`,
     [unidadeId],
   );
@@ -77,7 +80,7 @@ export async function lerContaDasCotas(c: Consulta, unidadeId: string) {
    */
   function precisa(vale: string, mes: string): number {
     const propria = cotaDe(vale, mes);
-    const adiante = propria?.acumula ? Math.min(precisa(propria.valeSeguinte, somarMeses(mes, 1)), propria.quantidade) : 0;
+    const adiante = propria?.acumula && propria.ativo ? Math.min(precisa(propria.valeSeguinte, somarMeses(mes, 1)), propria.quantidade) : 0;
     return Math.max(0, escalados(vale, mes) - (propria?.quantidade ?? 0) + adiante);
   }
 
@@ -89,7 +92,8 @@ export async function lerContaDasCotas(c: Consulta, unidadeId: string) {
   function doSeguinte(vale: string, mes: string, preferida?: string): { limite: number | null; usada: number } {
     const nada = { limite: null, usada: 0 };
     const propria = cotaDe(vale, mes, preferida);
-    if (!propria?.acumula) return nada;
+    // o serviço desativado não passa sobra (`sobras`): não há o que proteger
+    if (!propria?.acumula || !propria.ativo) return nada;
     const recebida = sobras(mes).get(vale)?.quantidade ?? 0;
     const resta = Math.max(0, propria.quantidade - Math.max(0, escalados(vale, mes) - recebida));
     if (resta === 0) return nada;
@@ -140,9 +144,11 @@ async function cotaRecebida(c: Consulta, unidadeId: string, servicoId: string, m
   ).rows[0];
 }
 
-/** Quanto da sobra da cota do mês os seguintes já usaram (6.200): o que as telas descontam do que resta. */
-export async function usadaPeloSeguinte(c: Consulta, unidadeId: string, servicoId: string, mes: string): Promise<number> {
-  return (await lerContaDasCotas(c, unidadeId)).doSeguinte(await servicoEmVigor(c, unidadeId, servicoId, mes), mes, servicoId).usada;
+/** A sobra que o serviço recebe no mês e o que os meses seguintes já usaram da sobra dele (6.200), numa leitura só. */
+export async function contaDoServico(c: Consulta, unidadeId: string, servicoId: string, mes: string, preferida: string = servicoId): Promise<{ sobra: number; limite: number | null; usada: number }> {
+  const conta = await lerContaDasCotas(c, unidadeId);
+  const vale = await servicoEmVigor(c, unidadeId, servicoId, mes);
+  return { sobra: conta.sobras(mes).get(vale)?.quantidade ?? 0, ...conta.doSeguinte(vale, mes, preferida) };
 }
 
 /**
@@ -151,11 +157,8 @@ export async function usadaPeloSeguinte(c: Consulta, unidadeId: string, servicoI
  */
 export async function cotaDoServico(c: Consulta, unidadeId: string, servicoId: string, mes: string): Promise<CotaDoServico | null> {
   const cota = await cotaRecebida(c, unidadeId, servicoId, mes);
-  const conta = await lerContaDasCotas(c, unidadeId);
-  const vale = await servicoEmVigor(c, unidadeId, servicoId, mes);
-  const sobra = conta.sobras(mes).get(vale)?.quantidade ?? 0;
+  const { sobra, limite, usada } = await contaDoServico(c, unidadeId, servicoId, mes, cota?.servicoId);
   if (!cota) return sobra > 0 ? { id: null, quantidade: sobra, dias: [], limiteDoSeguinte: null, usadaPeloSeguinte: 0 } : null;
-  const { limite, usada } = conta.doSeguinte(vale, mes, cota.servicoId);
   return { id: cota.id, quantidade: cota.quantidade + sobra, dias: (await diasDasCotas(c, [cota.id])).get(cota.id) ?? [], limiteDoSeguinte: limite, usadaPeloSeguinte: usada };
 }
 

@@ -2,7 +2,7 @@
 import type { EscalaDosOficiais, EtapaDosOficiais, OficialDoMes, OficialNoSaldo } from 'contratos';
 import { diasDoMes, normalizar, ordemDeEscolha, rotuloDoTurno } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { sobrasDoMesAnterior, usadaPeloSeguinte } from '../cadastros/cota-do-servico.ts';
+import { contaDoServico } from '../cadastros/cota-do-servico.ts';
 import { hojeRecife } from '../datas.ts';
 import { afastamentosDoMes, elegiveisDoMes, limitesDoMes, marcasDoMes, postoCurto, type AfastamentoDoMes } from './participantes.ts';
 
@@ -107,9 +107,9 @@ export async function jesDoMes(c: Consulta, unidadeId: string, servicoJesId: str
   if (!servicoJesId) return { cota: null, usados: 0, usadaPeloSeguinte: 0 };
   const { inicio, fim } = limitesDoMes(mes);
   const cota = (await c.query<{ total: string | null }>('select sum(quantidade)::text as total from cota where unidade_id = $1 and servico_id = $2 and mes = $3::date', [unidadeId, servicoJesId, inicio])).rows[0]!.total;
-  const sobra = [...(await sobrasDoMesAnterior(c, unidadeId, mes, servicoJesId)).values()][0]?.quantidade ?? 0;
+  const { sobra, usada } = await contaDoServico(c, unidadeId, servicoJesId, mes);
   const usados = (await c.query<{ n: number }>('select count(*)::int as n from alocacao where servico_id = $1 and data between $2::date and $3::date', [servicoJesId, inicio, fim])).rows[0]!.n;
-  return { cota: cota === null && sobra === 0 ? null : Number(cota ?? 0) + sobra, usados, usadaPeloSeguinte: await usadaPeloSeguinte(c, unidadeId, servicoJesId, mes) };
+  return { cota: cota === null && sobra === 0 ? null : Number(cota ?? 0) + sobra, usados, usadaPeloSeguinte: usada };
 }
 
 /** Os dias vermelhos da escala no mês, em ordem (6.98.3: os da unidade). */

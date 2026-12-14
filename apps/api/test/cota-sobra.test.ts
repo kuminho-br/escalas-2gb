@@ -606,6 +606,19 @@ describe('o mês gasta primeiro a sobra recebida (6.200, RN-143)', () => {
     expect((await doJes(JAN)).sobra).toEqual({ quantidade: 7, mes: '2026-12' });
   });
 
+  it('o serviço desativado não passa sobra, e por isso nada dele aparece como usado nem trava o mês (revisão final)', async () => {
+    await cota(DEZ, 10, {}, bioma);
+    await alocar(DEZ, 6, bioma, turnoBioma);
+    await alocar(JAN, 2, bioma, turnoBioma);
+    await api.banco.query('update servico set ativo = false where id = $1', [bioma]);
+    try {
+      expect((await lista(DEZ)).find((c) => c.servicoId === bioma)).toMatchObject({ distribuidas: 6, usadaPeloSeguinte: 0 });
+      expect((await cotaDoServico(api.banco, api.ids.secao, bioma, DEZ))!.limiteDoSeguinte).toBeNull();
+    } finally {
+      await api.banco.query('update servico set ativo = true where id = $1', [bioma]);
+    }
+  });
+
   it('dezembro não quebra fevereiro através de janeiro: o que fevereiro já usou da sobra de janeiro também fica protegido', async () => {
     const FEV = '2027-02';
     await cota(DEZ, 10);
