@@ -16,6 +16,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** "1 vaga vazia" e "2 vagas vazias": a legenda segue o número, no singular com 1 e no plural com o resto, inclusive o 0. */
 const legenda = (n: number, singular: string, plural: string) => (n === 1 ? singular : plural);
 const numero = (valor: number | string, texto: string, atencao = false): NumeroDaVista => ({ valor: String(valor), legenda: texto, atencao });
+/** O número que vem das Instruções (6.188): continua sendo calculado, e a tela o esconde onde elas não existem. */
+const daInstrucao = (n: NumeroDaVista): NumeroDaVista => ({ ...n, instrucao: true });
 
 /**
  * Os números da conta na unidade de trabalho `unidadeId` em `hoje` (`aaaa-mm-dd`). Quem tem nível de acesso na unidade (ou numa de cima) vê a Gestão à vista dela, tenha ficha ou não; quem não tem, e tem
@@ -52,7 +54,7 @@ async function numerosDaUnidade(c: Consulta, usuarioId: string, unidadeId: strin
   // com mais de uma vigente, a de início mais recente (a lista vem por início e título)
   const instrucao = vigentes.at(-1);
   const leitores = instrucao ? await leitoresDaInstrucao(c, unidadeId, instrucao, hoje) : [];
-  const leram = instrucao ? numero(`${leitores.filter((l) => l.leu).length}/${leitores.length}`, 'leram a instrução') : numero('—', 'sem instrução nesta semana');
+  const leram = daInstrucao(instrucao ? numero(`${leitores.filter((l) => l.leu).length}/${leitores.length}`, 'leram a instrução') : numero('—', 'sem instrução nesta semana'));
   return [
     numero(vagas, `${legenda(vagas, 'vaga vazia', 'vagas vazias')} em ${nome}`, vagas > 0),
     numero(deServico.length, 'de serviço hoje'),
@@ -70,7 +72,7 @@ async function numerosDoMilitar(c: Consulta, militarId: string, mes: string, nom
   return [
     numero(servicos.length, `${legenda(servicos.length, 'serviço seu', 'serviços seus')} em ${nome}`),
     numero(`${Math.round(minutos / 60)} h`, 'escaladas para você'),
-    numero(paraLer, legenda(paraLer, 'instrução para ler', 'instruções para ler'), paraLer > 0),
+    daInstrucao(numero(paraLer, legenda(paraLer, 'instrução para ler', 'instruções para ler'), paraLer > 0)),
     numero(pendentes, legenda(pendentes, 'permuta pendente', 'permutas pendentes')),
   ];
 }

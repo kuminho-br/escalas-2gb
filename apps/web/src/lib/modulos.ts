@@ -152,6 +152,7 @@ export const MODULOS: Modulo[] = [
     situacao: () => 'O que estudar e quem leu',
     rota: '/instrucoes',
     icone: GraduationCap,
+    // a Gestão à vista esconde o número das instruções pelo mesmo teste (`componentes/inicio/GestaoAVista.tsx`)
     ve: (eu) => emLaboratorio() && Boolean(eu.militar),
     itens: [[
       { nome: 'Esta semana', icone: GraduationCap, para: '/instrucoes', exato: true },

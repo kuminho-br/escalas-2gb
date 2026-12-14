@@ -116,6 +116,8 @@ describe('a Gestão à vista de quem tem nível de acesso (6.102.6)', () => {
       ['1', 'permuta aguardando', true],
       ['1/4', 'leram a instrução', false],
     ]);
+    // o número da instrução vai marcado: a tela só o mostra onde as Instruções existem (6.188, item 182)
+    expect(g!.numeros.map((n) => n.instrucao)).toEqual([undefined, undefined, undefined, true]);
   });
 
   it('quem manteve o serviço num afastamento hoje não conta como de serviço hoje (6.181)', async () => {
@@ -236,6 +238,7 @@ describe('o "Você, em março" de quem não tem nível de acesso (6.102.6)', () 
       ['1', 'instrução para ler', true],
       ['0', 'permutas pendentes', false],
     ]);
+    expect(g!.numeros.map((n) => n.instrucao)).toEqual([undefined, undefined, true, undefined]);
   });
 
   it('um serviço só se lê "serviço seu"; a instrução lida deixa de contar; o 0 fica no plural, sem âmbar', async () => {

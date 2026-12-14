@@ -195,7 +195,8 @@ export function TelaInicial({ eu }: { eu: Eu }) {
       {dadosDaVista ? (
         <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.resto, chegadaDosCartoes)} className="cartao-da-chegada min-w-0 pb-8 md:pb-10"><GestaoAVista dados={dadosDaVista} /></div>
       ) : vista.isPending ? (
-        <div aria-hidden="true" data-lugar-da-vista className="chanfrado mb-8 h-56 bg-casco/60 p-4 md:mb-10 md:h-32"><FaixaRefletiva modo="enchendo" tamanho="fina" /></div>
+        // no celular o lugar tem a altura do que vem: três números numa linha, ou quatro em duas no Laboratório (6.188)
+        <div aria-hidden="true" data-lugar-da-vista className={cn('chanfrado mb-8 bg-casco/60 p-4 md:mb-10 md:h-32', emLaboratorio ? 'h-56' : 'h-32')}><FaixaRefletiva modo="enchendo" tamanho="fina" /></div>
       ) : null}
       <RodapeDaInicial eu={eu} chegada={chegadaDosCartoes} />
       {/* a janela de publicar (6.102.5): ao publicar, abre a publicação nova */}

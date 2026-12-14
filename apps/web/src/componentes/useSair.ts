@@ -5,7 +5,8 @@ import { saida } from '@/api/cliente';
 import { consultaEu } from '@/api/eu';
 import { podeDescartar } from '@/componentes/AlteracoesPendentes';
 import { authCliente } from '@/auth-cliente';
-import { sairDoModo } from '@/laboratorio/modo';
+import { contaDoLaboratorio, sairDoModo } from '@/laboratorio/modo';
+import { esquecerPesquisas } from '@/lib/ultimas-pesquisas';
 
 /** O "Sair": só sai da tela quando o servidor confirmou (num computador compartilhado, a sessão não pode ficar válida). */
 export function useSair() {
@@ -27,6 +28,9 @@ export function useSair() {
       setErroSair('Não foi possível sair. Confira a conexão e tente de novo.');
       return;
     }
+    // as últimas pesquisas saem com a conta (6.188): a que sai é a real, também de dentro do Laboratório
+    const conta = contaDoLaboratorio() ?? queryClient.getQueryData(consultaEu.queryKey)?.usuario.id;
+    if (conta) esquecerPesquisas(conta);
     // quem sai da conta sai do Laboratório também: a próxima entrada, nesta aba, é no real
     sairDoModo();
     queryClient.clear();
