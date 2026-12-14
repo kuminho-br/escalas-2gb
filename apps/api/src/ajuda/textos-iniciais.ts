@@ -26,7 +26,7 @@ ${FIM}`,
   'escala-do-mes': `A Escala do mês mostra uma escala dia a dia: cada dia tem turnos, e cada turno tem as vagas das guarnições.
 
 - Escolha a escala e o mês no alto.
-- "Gerar pré-escala" põe a equipe de cada dia no turno do Pronto e o ADM no expediente dos dias úteis. Quem já está escalado não é mexido.
+- "Gerar pré-escala" põe a equipe de cada dia no turno do Pronto e o ADM no expediente dos dias úteis. Quem já está escalado não é mexido, a não ser para a reserva das funções padrão assumir a vaga de um titular afastado.
 - Clique numa vaga para escolher quem entra. A lista diz por que alguém não pode (afastamento, choque de horário, CNH, voluntariado ou cota).
 - Arraste um militar de uma vaga para outra para dar função.
 - "Remover" tira o militar da vaga, e o aviso tem "Desfazer".

@@ -53,7 +53,7 @@ export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar, a
           </div>
           <DialogDescription>
             {comPadrao
-              ? 'Coloca a equipe de cada dia nos turnos do Pronto, cada um na sua função padrão, e o ADM no expediente dos dias úteis. Quem já está escalado não é mexido.'
+              ? 'Coloca a equipe de cada dia nos turnos do Pronto, cada um na sua função padrão, e o ADM no expediente dos dias úteis. Quem já está escalado não é mexido, a não ser para a reserva assumir a vaga de um titular afastado.'
               : 'Coloca a equipe de cada dia no turno do Pronto e o ADM no expediente dos dias úteis. Quem já está escalado não é mexido, e cada um vai para uma vaga depois, à mão.'}
           </DialogDescription>
         </DialogHeader>

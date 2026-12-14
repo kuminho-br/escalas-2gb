@@ -196,8 +196,31 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
             ).rows.length
           : 0;
         const { novas: acumulos, retificar: retificarDoAcumulo } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.acumulos, unidadeId);
+        // 6.193: o titular afastado sai e a reserva muda de vaga, só no que a pré-escala pôs e ainda não começou (o plano já filtra o começado, também no rascunho)
+        const { novas: saem, retificar: retificarDaSaida } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.saem, unidadeId);
+        const { novas: movem, retificar: retificarDaMovida } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.movem, unidadeId);
+        const sairam = saem.length
+          ? (
+              await tx.query<{ id: string }>(
+                `delete from alocacao a where a.id = any($1::uuid[]) and a.origem = 'pre_escala' and not exists (select 1 from permuta_item i where i.alocacao_id = a.id and i.vigente) returning a.id`,
+                [saem.map((x) => x.alocacaoId)],
+              )
+            ).rows.length
+          : 0;
+        let movidas = 0;
+        for (const x of movem) {
+          const mudou = await tx.query<{ id: string }>(
+            `update alocacao a set guarnicao_id = $4, funcao_id = $5
+              where a.id = $1 and a.guarnicao_id = $2 and a.funcao_id = $3 and a.origem = 'pre_escala' and not exists (select 1 from permuta_item i where i.alocacao_id = a.id and i.vigente) returning a.id`,
+            [x.alocacaoId, x.de.guarnicaoId, x.de.funcaoId, x.para.guarnicaoId, x.para.funcaoId],
+          );
+          if (!mudou.rows.length) continue;
+          // os acúmulos dela eram da vaga que deixou: na do titular, como na geração de primeira, ela não acumula
+          await tx.query('delete from alocacao_acumulo where alocacao_id = $1', [x.alocacaoId]);
+          movidas++;
+        }
         // a escala publicada que recebe o preenchimento (novas, a vaga do adjunto ou um acúmulo) entra em retificação: as três listas são a mesma escala do mês
-        const aRetificar = [retificar, retificarDoAdjunto, retificarDoAcumulo].find((l) => l.length) ?? [];
+        const aRetificar = [retificar, retificarDoAdjunto, retificarDoAcumulo, retificarDaSaida, retificarDaMovida].find((l) => l.length) ?? [];
         const { rows } = !novas.length ? { rows: [] } : await tx.query<{ id: string }>(
           `insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, guarnicao_id, funcao_id, origem)
            select x.m, x.e, $8::uuid, x.s, x.t, x.d, x.g, x.f, 'pre_escala'
@@ -219,8 +242,8 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
               )
             ).rows.length
           : 0;
-        if (rows.length || atualizadas || acumuladas) await marcarRetificacao(tx, aRetificar);
-        return { gravadas: rows.length + atualizadas, acumulos: acumuladas };
+        if (rows.length || atualizadas || acumuladas || sairam || movidas) await marcarRetificacao(tx, aRetificar);
+        return { gravadas: rows.length + atualizadas + movidas, acumulos: acumuladas };
       });
       return c.json({ escala: await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId), ...gravadas }, 201);
     } catch (e) {

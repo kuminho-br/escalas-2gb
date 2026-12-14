@@ -652,41 +652,6 @@ describe('a reserva: o que a prévia diz quando não dá para cobrir (6.193, rev
   };
   const daReserva = (avisos: string[]) => avisos.filter((a) => a.includes('reserva') || a.includes('cobriu'));
 
-  it('o afastamento lançado depois de gerar: o titular continua na vaga, e a prévia diz para tirá-lo (a reserva, já escalada, entra à mão)', async () => {
-    await gravar([['ROCHA', praia, vigia, [], 'DIAS'], ['DIAS', abt, combatente]]);
-    try {
-      await gerar();
-      await comAfastamento('ROCHA', d1, d1, 'Férias', async () => {
-        const { previa, novas, atualizar } = await planejar();
-        expect([...novas.filter((x) => x.data === d1), ...atualizar]).toEqual([]);
-        expect(daReserva(previa.avisos)).toEqual([`${dia1}: SD ROCHA está afastado e continua na vaga Vigia, PRAIA: tire-o e ponha a reserva SD DIAS no lugar, à mão.`]);
-        // tirado o titular à mão, a reserva continua na vaga dela: o aviso diz o que fazer
-        await api.banco.query('delete from alocacao where escala_id = $1 and militar_id = $2 and data = $3::date', [escala, militar.ROCHA, d1]);
-        expect(daReserva((await planejar()).previa.avisos)).toEqual([`${dia1}: SD ROCHA afastado e a reserva SD DIAS já está escalada neste horário (mova-a à mão); Vigia, PRAIA ficou sem ninguém.`]);
-      });
-    } finally {
-      await desfazer();
-    }
-  });
-
-  it('o titular ainda na vaga e a reserva livre: a prévia manda tirá-lo e gerar de novo', async () => {
-    await gravar([['ROCHA', praia, vigia, [], 'DIAS']]);
-    const id = await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d1, guarnicao_id: praia, funcao_id: vigia, origem: 'pre_escala' });
-    try {
-      await comAfastamento('ROCHA', d1, d1, 'Férias', async () => {
-        const { previa } = await planejar();
-        // no turno A ele ainda está na vaga; no B, a reserva o cobre
-        expect(daReserva(previa.avisos)).toEqual([
-          `${dia1}: SD ROCHA está afastado e continua na vaga Vigia, PRAIA: tire-o e gere de novo para a reserva SD DIAS entrar.`,
-          `${dia1}: SD DIAS cobriu Vigia, PRAIA de SD ROCHA, afastado.`,
-        ]);
-      });
-    } finally {
-      await api.banco.query('delete from alocacao where id = $1', [id]);
-      await limpar();
-    }
-  });
-
   it('a reserva que já está na mesma função do titular fica nela, com os acúmulos dela, e a prévia diz que falta um', async () => {
     await gravar([['ROCHA', abt, combatente, [], 'DIAS'], ['DIAS', abt, combatente, [[praia, vigia]]]]);
     try {
@@ -699,5 +664,151 @@ describe('a reserva: o que a prévia diz quando não dá para cobrir (6.193, rev
     } finally {
       await limpar();
     }
+  });
+});
+
+// decisão do usuário de 14/12: gerar de novo mexe no que a própria pré-escala pôs e ainda não começou
+describe('gerar de novo move a reserva (6.193)', () => {
+  const d1 = diasDaAlfa[1]!;
+  const dia1 = `Dia ${Number(d1.slice(8))}`;
+  type Linha = { turno_id: string; militar_id: string; g: string | null; f: string | null; origem: string; acumulos: number };
+  const doDia = async (d = d1) =>
+    (await api.banco.query<Linha>(
+      `select a.turno_id, a.militar_id, a.guarnicao_id as g, a.funcao_id as f, a.origem, (select count(*)::int from alocacao_acumulo x where x.alocacao_id = a.id) as acumulos
+         from alocacao a where a.escala_id = $1 and a.data = $2::date`,
+      [escala, d],
+    )).rows;
+  /** Quem está no dia e turno, por nome, com a vaga e quantos acúmulos. */
+  const no2 = async (turnoId: string, d = d1) => (await doDia(d)).filter((x) => x.turno_id === turnoId).map((x) => [nomeDe(x.militar_id), guarnicaoDe(x.g), funcaoDe(x.f), x.acumulos]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  const gerar = async () => {
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/mes/${mes}/pre-escala`, { equipeDia1Id: equipe.Alfa });
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
+    return (await r.json()) as { gravadas: number; acumulos: number };
+  };
+  const desfazer = async () => {
+    await api.banco.query('delete from escala_estado where escala_id = $1', [escala]);
+    await api.banco.query('delete from alocacao where escala_id = $1', [escala]);
+    await limpar();
+  };
+  const daReserva = (avisos: string[]) => avisos.filter((a) => a.includes('reserva') || a.includes('cobriu') || a.includes('sai, afastado') || a.includes('ROCHA'));
+  /** ROCHA na PRAIA, acumulando na SALV, com o DIAS de reserva; o DIAS no ABT, acumulando na SALV. Gerada a pré-escala, o ROCHA fica afastado no dia `d1`. */
+  const comAtestado = async (teste: () => Promise<void>, antesDoAtestado: () => Promise<void> = async () => {}) => {
+    await gravar([['ROCHA', praia, vigia, [[salv, combatente]], 'DIAS'], ['DIAS', abt, combatente, [[salv, combatente]]]]);
+    try {
+      await gerar();
+      await antesDoAtestado();
+      await comAfastamento('ROCHA', d1, d1, 'Férias', teste);
+    } finally {
+      await desfazer();
+    }
+  };
+  const semMim = (linhas: unknown[][]) => linhas.filter((x) => x[0] !== 'LIMA');
+  const naoMexe = async () => {
+    const plano = await planejar();
+    expect([...plano.saem, ...plano.movem]).toEqual([]);
+    return plano;
+  };
+
+  it('gerado, depois o atestado: a prévia diz quem sai e quem assume, e gerar de novo põe a reserva na vaga e tira o titular', async () => {
+    await comAtestado(async () => {
+      expect(semMim(await no2(turnoA))).toEqual([['DIAS', 'ABT', 'combatente', 1], ['ROCHA', 'PRAIA', 'vigia', 1]]);
+      const outroDia = await no2(turnoA, diasDaAlfa[0]!);
+      const { previa } = await planejar();
+      expect(daReserva(previa.avisos)).toEqual(expect.arrayContaining([
+        `${dia1}: SD ROCHA sai, afastado; SD DIAS assume Vigia, PRAIA.`,
+        `${dia1}: SD DIAS cobriu Vigia, PRAIA de SD ROCHA, afastado; a vaga Combatente, ABT de SD DIAS ficou sem ninguém.`,
+      ]));
+      expect(previa.avisos.join(' ')).not.toContain('à mão');
+      // a prévia não muda nada
+      expect(semMim(await no2(turnoA))).toHaveLength(2);
+      expect(await gerar()).toMatchObject({ gravadas: 2, acumulos: 0 });
+      for (const turno of [turnoA, turnoB]) expect(semMim(await no2(turno)), turno).toEqual([['DIAS', 'PRAIA', 'vigia', 0]]);
+      expect(await no2(turnoA, diasDaAlfa[0]!)).toEqual(outroDia);
+      // gerar mais uma vez não muda nada nem avisa de novo
+      expect(await gerar()).toMatchObject({ gravadas: 0 });
+      expect(daReserva((await naoMexe()).previa.avisos)).toEqual([]);
+    });
+  });
+
+  it('o turno que já começou não muda: ao meio-dia do próprio dia, só o turno da noite é trocado', async () => {
+    await comAtestado(async () => {
+      const { saem, movem } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao, { dia: d1, minutos: 12 * 60 });
+      expect(saem.map((x) => [x.data, x.turnoId])).toEqual([[d1, turnoB]]);
+      expect(movem.map((x) => [x.data, x.turnoId])).toEqual([[d1, turnoB]]);
+    });
+  });
+
+  it('o titular posto à mão não sai, e a prévia manda tirá-lo', async () => {
+    await comAtestado(async () => {
+      const { previa } = await naoMexe();
+      expect(daReserva(previa.avisos)).toEqual([`${dia1}: SD ROCHA está afastado e continua na vaga Vigia, PRAIA: tire-o e gere de novo para a reserva SD DIAS entrar.`]);
+      await gerar();
+      expect(semMim(await no2(turnoA))).toEqual([['DIAS', 'ABT', 'combatente', 1], ['ROCHA', 'PRAIA', 'vigia', 1]]);
+    }, async () => {
+      await api.banco.query("update alocacao set origem = 'manual' where escala_id = $1 and militar_id = $2 and data = $3::date", [escala, militar.ROCHA, d1]);
+    });
+  });
+
+  it('o titular movido à mão para outra vaga fica onde está', async () => {
+    await comAtestado(async () => {
+      const { saem, movem } = await planejar();
+      expect(saem).toEqual([]);
+      expect(movem).toHaveLength(2);
+    }, async () => {
+      await api.banco.query('update alocacao set guarnicao_id = $1, funcao_id = $2 where escala_id = $3 and militar_id = $4 and data = $5::date', [gd, graduado, escala, militar.ROCHA, d1]);
+    });
+  });
+
+  it('a reserva posta à mão, ou com um acúmulo que não é do padrão dela, não é movida, e o titular também fica', async () => {
+    const aviso = `${dia1}: SD ROCHA afastado e a reserva SD DIAS já está escalada neste horário (mova-a à mão); SD ROCHA continua na vaga Vigia, PRAIA: tire-o.`;
+    for (const mexer of [
+      () => api.banco.query("update alocacao set origem = 'manual' where escala_id = $1 and militar_id = $2 and data = $3::date", [escala, militar.DIAS, d1]),
+      () => api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) select id, $1, $2 from alocacao where escala_id = $3 and militar_id = $4 and data = $5::date', [abt, motorista, escala, militar.DIAS, d1]),
+    ]) {
+      await comAtestado(async () => {
+        expect(daReserva((await naoMexe()).previa.avisos)).toEqual([aviso]);
+      }, async () => {
+        await mexer();
+      });
+    }
+  });
+
+  it('o que está numa permuta não é tocado', async () => {
+    await comAtestado(async () => {
+      expect((await planejar()).saem).toEqual([]);
+    }, async () => {
+      const doD1 = (await api.banco.query<{ id: string }>('select id from alocacao where escala_id = $1 and militar_id = $2 and data = $3::date', [escala, militar.ROCHA, d1])).rows;
+      await api.banco.transacao(async (tx) => {
+        const p = await inserir(tx, 'permuta', { mes: `${mes}-01`, unidade_id: api.ids.secao, numero: 72, ano: Number(mes.slice(0, 4)), motivo: 'teste', situacao: 'autorizada', registrada_como: 'gestor' });
+        for (const [i, a] of doD1.entries()) await inserir(tx, 'permuta_item', { permuta_id: p, alocacao_id: a.id, militar_original_id: militar.ROCHA, militar_novo_id: militar.LIMA, data: d1, servico_id: pronto, turno_id: i === 0 ? turnoA : turnoB });
+      });
+    });
+    await api.banco.transacao(async (tx) => {
+      await tx.query('delete from permuta_item');
+      await tx.query('delete from permuta');
+    });
+  });
+
+  it('a vaga já esvaziada pelo "remover serviços": a reserva simplesmente entra', async () => {
+    await comAtestado(async () => {
+      const { saem, previa } = await planejar();
+      expect(saem).toEqual([]);
+      expect(previa.avisos.join(' ')).not.toContain('sai, afastado');
+      await gerar();
+      for (const turno of [turnoA, turnoB]) expect(semMim(await no2(turno))).toEqual([['DIAS', 'PRAIA', 'vigia', 0]]);
+    }, async () => {
+      await api.banco.query('delete from alocacao where escala_id = $1 and militar_id = $2 and data = $3::date', [escala, militar.ROCHA, d1]);
+    });
+  });
+
+  it('a escala publicada recebe a troca e entra em retificação', async () => {
+    await comAtestado(async () => {
+      await gerar();
+      expect(semMim(await no2(turnoA))).toEqual([['DIAS', 'PRAIA', 'vigia', 0]]);
+      const escalaDoMes = (await (await api.pedir('escalante', 'GET', `/api/escalas/${escala}/mes/${mes}`)).json()) as { estado: { emRetificacao: boolean } };
+      expect(escalaDoMes.estado.emRetificacao).toBe(true);
+    }, async () => {
+      await api.banco.query("insert into escala_estado (escala_id, unidade_id, mes, estado) values ($1, $2, $3::date, 'publicada')", [escala, api.ids.secao, `${mes}-01`]);
+    });
   });
 });
