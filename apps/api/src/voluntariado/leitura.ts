@@ -154,7 +154,10 @@ async function folgasDoMilitar(c: Consulta, unidadeId: string, mes: string, doMi
   return equipe ? folgas(equipe) : null;
 }
 
-export async function voluntariadoDoMilitar(c: Consulta, unidadeId: string, militarId: string, mes: string): Promise<VoluntariadoDoMilitar> {
+/** O que a leitura já devolve: os campos da 6.186 (serviços, janela, quem edita, o militar) entram na Task 3 do plano, que tira este tipo. */
+export type LeituraSemEdicao<T extends VoluntariadoDoMilitar> = Omit<T, 'servicos' | 'editavel' | 'podeEditar' | 'motivoDaEdicao' | 'militar'>;
+
+export async function voluntariadoDoMilitar(c: Consulta, unidadeId: string, militarId: string, mes: string): Promise<LeituraSemEdicao<VoluntariadoDoMilitar>> {
   const doMilitar = (await lotadosNoMes(c, unidadeId, mes, militarId))[0];
   return {
     militarId,
@@ -206,7 +209,7 @@ export async function coletasAbertasDoMilitar(c: Consulta, militarId: string, aP
  * O que o militar vê do próprio voluntariado no mês, na seção em que ele fica nele. `podeMarcar` é a coleta aberta (nunca em mês passado);
  * sem poder marcar, `motivo` é o texto pronto para a tela.
  */
-export async function meuVoluntariado(c: Consulta, militarId: string, unidadeId: string, mes: string, mesAtual: string): Promise<MeuVoluntariado> {
+export async function meuVoluntariado(c: Consulta, militarId: string, unidadeId: string, mes: string, mesAtual: string): Promise<LeituraSemEdicao<MeuVoluntariado>> {
   const passado = mes < mesAtual;
   const aberta = !passado && (await coletaAberta(c, unidadeId, mes));
   const { rows } = await c.query<{ sigla: string; voluntario_pjes: boolean }>(

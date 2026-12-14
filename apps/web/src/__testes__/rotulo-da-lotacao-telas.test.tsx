@@ -52,7 +52,7 @@ describe('Meu voluntariado', () => {
     const unidade = EU_EXEMPLO.unidades[0]!;
     const comum: EuDaApi = { ...EU_EXEMPLO, papeis: [], unidades: [unidade], lotacao: unidade, coletasAbertas: [mes] };
     const dados: MeuVoluntariado = {
-      militarId: 'm-eu', mes, faixas: [], doMesAnterior: [], blocos: [{ inicio: '08:00', fim: '16:00' }], folgas: null,
+      militarId: 'm-eu', mes, faixas: [], doMesAnterior: [], blocos: [{ inicio: '08:00', fim: '16:00' }], folgas: null, servicos: [], editavel: null, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '8ª SB / 2º GB' },
       coletaAberta: true, podeMarcar: true, motivo: null, voluntarioPjes: true, lotacao: '8ª SB / 2º GB',
     };
     simularApi({ '/api/eu': { status: 200, corpo: comum }, [`GET /api/eu/voluntariado/${mes}`]: { status: 200, corpo: dados } });

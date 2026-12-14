@@ -24,6 +24,8 @@ export interface EuDaApi {
   nivelSoEmUnidadeExtinta: boolean;
   /** Os meses (aaaa-mm), do atual em diante, em que a coleta do voluntariado está aberta na seção da pessoa (7.1); a API sempre manda, mas as respostas antigas não têm. */
   coletasAbertas?: string[];
+  /** O mês (aaaa-mm) do lembrete do voluntariado (6.186); null sem lembrete. A API sempre manda, mas as respostas antigas não têm. */
+  lembreteVoluntariado?: string | null;
   /** Os assuntos de que a pessoa cuida, por unidade em que tem nível de acesso (6.93); a API sempre manda, mas as respostas antigas não têm (valem os três para cada nível, a carga da 0061). */
   assuntos?: AssuntoDaUnidade[];
   /** "Som e vibração" (6.102.9): a escolha da conta, que vale em todo aparelho; a API sempre manda, mas as respostas antigas não têm. */

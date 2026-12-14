@@ -34,6 +34,8 @@ export interface Eu {
   nivelSoEmUnidadeExtinta: boolean;
   /** Os meses (aaaa-mm), do mês atual em diante, em que a coleta do voluntariado está aberta na seção da pessoa: ela pode marcar o próprio voluntariado. */
   coletasAbertas: string[];
+  /** O mês (aaaa-mm) do lembrete do voluntariado (6.186); null sem lembrete. */
+  lembreteVoluntariado: string | null;
   /** Os alcances da pessoa por assunto (6.93.1): a hierarquia e as competências, somadas. O site decide os módulos e a lista do Pecúlio por eles. */
   assuntos: AssuntoDaUnidade[];
   /** "Som e vibração" (6.102.9): a escolha da conta, que vale em todo aparelho. Desligada até a pessoa ligar. */
@@ -163,6 +165,8 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
       trocarSenha: u.trocar_senha,
       nivelSoEmUnidadeExtinta: papeis.length > 0 && dosPapeis.length === 0,
       coletasAbertas: await coletasAbertasDoMilitar(banco, u.militar_id, `${hoje.slice(0, 7)}`),
+      // ainda não há lembrete: a conta dele é da Task 5 do plano da 6.186
+      lembreteVoluntariado: null,
       assuntos: await assuntosDaPessoa(banco, u.id, hoje),
       somEVibracao: u.som_e_vibracao,
     };

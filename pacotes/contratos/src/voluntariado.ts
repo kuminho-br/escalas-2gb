@@ -16,6 +16,22 @@ export type FaixaDeDisponibilidade = z.infer<typeof FaixaDeDisponibilidade>;
 export const LancamentoDeVoluntariado = z.object({ faixas: z.array(FaixaDeDisponibilidade) });
 export type LancamentoDeVoluntariado = z.infer<typeof LancamentoDeVoluntariado>;
 
+/** Um dia que mudou: as faixas novas do dia inteiro (lista vazia apaga o dia). */
+export const DiaDoVoluntariado = z.object({
+  data: Data,
+  faixas: z.array(z.object({ inicio: Hora, fim: Hora24 }).refine((f) => minutos(f.fim) > minutos(f.inicio), { message: 'O fim precisa ser depois do início.', path: ['fim'] })),
+});
+export type DiaDoVoluntariado = z.infer<typeof DiaDoVoluntariado>;
+
+/** Gravar só os dias que mudaram (6.186). Pelo menos um; dias repetidos não valem. */
+export const AlteracaoDoVoluntariado = z.object({
+  dias: z
+    .array(DiaDoVoluntariado)
+    .min(1)
+    .refine((dias) => new Set(dias.map((d) => d.data)).size === dias.length, { message: 'Cada dia aparece uma vez só.' }),
+});
+export type AlteracaoDoVoluntariado = z.infer<typeof AlteracaoDoVoluntariado>;
+
 export type MilitarDoVoluntariado = {
   militarId: string;
   posto: string;
@@ -42,6 +58,21 @@ export type VoluntariadoDoMes = { mes: string; militares: MilitarDoVoluntariado[
 export const ColetaDoVoluntariado = z.object({ aberta: z.boolean() });
 export type ColetaDoVoluntariado = z.infer<typeof ColetaDoVoluntariado>;
 
+/** Um serviço em que o militar está escalado, recortado no dia (o que passa da meia-noite aparece nos dois dias). */
+export type ServicoNoVoluntariado = {
+  data: string;
+  /** "HH:MM" */
+  inicio: string;
+  /** "HH:MM"; "24:00" = fim do dia */
+  fim: string;
+  servico: string;
+  cor: string;
+  /** "Pronto 08h–08h" no dia em que começa; "Pronto até 08h" no dia seguinte */
+  rotulo: string;
+  /** o serviço considera o voluntariado (RN-141): a marca no horário dele fica travada; senão, o horário só fica ocupado */
+  consideraVoluntariado: boolean;
+};
+
 export type VoluntariadoDoMilitar = {
   militarId: string;
   mes: string;
@@ -52,10 +83,22 @@ export type VoluntariadoDoMilitar = {
   blocos: { inicio: string; fim: string }[];
   /** dias do mês em que a equipe dele não está de serviço; null se for do Adm, sem equipe do ciclo ou se a equipe do dia 1 não pôde ser descoberta */
   folgas: string[] | null;
+  /** os serviços em que ele está escalado no mês (6.186) */
+  servicos: ServicoNoVoluntariado[];
+  /** a janela que se edita neste mês: null se nada do mês se edita (mês passado ou depois do seguinte) */
+  editavel: { de: string; ate: string } | null;
+  podeEditar: boolean;
+  /** a linha do motivo, pronta: "Você pode editar: o Sd FONSECA é da sua seção." etc. (null no próprio militar) */
+  motivoDaEdicao: string | null;
+  militar: { posto: string; nomeGuerra: string; matricula: string; lotacao: string };
 };
 
-/** O que o militar vê do próprio voluntariado na área pessoal. `podeMarcar` falso vem com o `motivo` em texto pronto. */
+/** Um resultado de "Ver o voluntariado de". */
+export type MilitarParaVerVoluntariado = { militarId: string; posto: string; nomeGuerra: string; matricula: string; lotacao: string; podeEditar: boolean };
+
+/** O que o militar vê do próprio voluntariado na área pessoal. `podeMarcar` é "o mês tem janela de edição" (6.186); falso vem com o `motivo` em texto pronto. */
 export type MeuVoluntariado = VoluntariadoDoMilitar & {
+  /** sempre false a partir da 6.186 (não há coleta); sai na 6.186.1 */
   coletaAberta: boolean;
   podeMarcar: boolean;
   motivo: string | null;
@@ -64,12 +107,12 @@ export type MeuVoluntariado = VoluntariadoDoMilitar & {
   lotacao: string;
 };
 
-/** Uma linha do registro das exceções (correção do voluntariado; alteração no passado da escala, na fase 7.3). `texto` é a frase pronta para a tela. */
+/** Uma linha do registro das exceções (correção do voluntariado; marca apagada por um serviço, 6.186; alteração no passado da escala, na fase 7.3). `texto` é a frase pronta para a tela. */
 export type RegistroDeAlteracao = {
   id: string;
   em: string;
   por: { patente: string; nomeGuerra: string } | null;
-  tipo: 'voluntariado_corrigido' | 'escala_no_passado';
+  tipo: 'voluntariado_corrigido' | 'voluntariado_apagado' | 'escala_no_passado';
   data: string | null;
   antes: unknown;
   depois: unknown;

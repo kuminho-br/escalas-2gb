@@ -14,7 +14,7 @@ const militar = (id: string, nomeGuerra: string, extra: Partial<MilitarDoVolunta
 });
 const LISTA: VoluntariadoDoMes = { mes: MES, coletaAberta: false, militares: [militar('m3', 'ANDRADE')] };
 const BLOCOS = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '20:00' }, { inicio: '20:00', fim: '24:00' }];
-const doMilitar = (extra: Partial<VoluntariadoDoMilitar> = {}): VoluntariadoDoMilitar => ({ militarId: 'm3', mes: MES, faixas: [], doMesAnterior: [], blocos: BLOCOS, folgas: null, ...extra });
+const doMilitar = (extra: Partial<VoluntariadoDoMilitar> = {}): VoluntariadoDoMilitar => ({ militarId: 'm3', mes: MES, faixas: [], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: null, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' }, ...extra });
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const faixa = (data: string, inicio: string, fim: string): FaixaDeDisponibilidade => ({ data, inicio, fim });
 

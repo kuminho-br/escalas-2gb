@@ -24,7 +24,7 @@ const LISTA: VoluntariadoDoMes = {
 const BLOCOS = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '24:00' }];
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const faixa = (data: string, inicio: string, fim: string): FaixaDeDisponibilidade => ({ data, inicio, fim });
-const doMilitar = (id: string, extra: Partial<VoluntariadoDoMilitar> = {}): VoluntariadoDoMilitar => ({ militarId: id, mes: MES, faixas: [faixa(dia(5), '08:00', '16:00')], doMesAnterior: [], blocos: BLOCOS, folgas: null, ...extra });
+const doMilitar = (id: string, extra: Partial<VoluntariadoDoMilitar> = {}): VoluntariadoDoMilitar => ({ militarId: id, mes: MES, faixas: [faixa(dia(5), '08:00', '16:00')], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: null, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' }, ...extra });
 const REGISTRO: RegistroDeAlteracao[] = [
   { id: 'r2', em: '2026-11-25T14:30:00.000Z', por: { patente: 'SD', nomeGuerra: 'ESCALANTE' }, tipo: 'voluntariado_corrigido', data: null, antes: [], depois: [], justificativa: null, texto: 'Pôs 1 faixa em 1 dia' },
   { id: 'r1', em: '2026-11-24T12:00:00.000Z', por: { patente: 'CAP', nomeGuerra: 'LINS' }, tipo: 'voluntariado_corrigido', data: null, antes: [], depois: [], justificativa: null, texto: 'Tirou 2 faixas e pôs 2 em 3 dias' },
