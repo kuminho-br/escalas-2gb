@@ -244,20 +244,23 @@ export const consultaRegistroDoPasado = (escalaId: string, unidadeId: string, me
   queryOptions({ queryKey: ['registro-do-passado', escalaId, unidadeId, mes], queryFn: () => pedir<RegistroDeAlteracao[]>('GET', `/api/escalas/${escalaId}/mes/${mes}/registro?unidade=${unidadeId}`), retry: false });
 
 /**
- * O lote da Grade (6.84): escalar devolve também o id da alocação criada (o histórico do lote desfaz por ele). A recusa (409) quase sempre é a cota, o choque ou outra pessoa que mexeu antes.
+ * O lote da Grade (6.84): escalar devolve também o id da alocação (o histórico do lote desfaz por ele) e se ela foi movida do turno para a vaga (6.198), o que muda o "Desfazer". A recusa (409) quase
+ * sempre é a cota, o choque ou outra pessoa que mexeu antes.
  */
-export async function escalarNoLote(queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao): Promise<{ alocacaoId: string | null; aviso?: string }> {
+export async function escalarNoLote(queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao): Promise<{ alocacaoId: string | null; movida: boolean; aviso?: string }> {
   let alocacaoId: string | null = null;
+  let movida = false;
   let aviso: string | undefined;
   await gravando(
     queryClient,
-    pedir<AlocacaoCriada>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d).then(({ alocacaoId: id, aviso: a, ...e }) => {
+    pedir<AlocacaoCriada>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d).then(({ alocacaoId: id, movida: m, aviso: a, ...e }) => {
       alocacaoId = id ?? null;
+      movida = m;
       aviso = a;
       return e;
     }),
   );
-  return { alocacaoId, ...(aviso ? { aviso } : {}) };
+  return { alocacaoId, movida, ...(aviso ? { aviso } : {}) };
 }
 
 /** "Desfazer" uma escalada do lote: apaga a alocação sem a marca de remoção. A API recusa (409) se a vaga mudou, se há acúmulo ou se a origem não é manual. */

@@ -120,8 +120,11 @@ export type DiaDaEscala = {
 /** A resposta de remover da vaga: a escala do mês e o id da remoção que ficou (o "Desfazer" do aviso usa). */
 export type RemocaoFeita = EscalaDoMes & { remocaoId: string };
 
-/** O que escalar à mão devolve: a escala do mês, o id da alocação criada (6.84) e, sem travar, o aviso de quem é mais antigo que o adjunto de dia (6.163). */
-export type AlocacaoCriada = EscalaDoMes & { alocacaoId?: string; aviso?: string };
+/**
+ * O que escalar à mão devolve: a escala do mês, o id da alocação (6.84), `movida` (6.198: ela já existia no turno sem guarnição e foi para a vaga, em vez de ser criada) e, sem travar, o aviso de quem
+ * é mais antigo que o adjunto de dia (6.163).
+ */
+export type AlocacaoCriada = EscalaDoMes & { alocacaoId?: string; movida: boolean; aviso?: string };
 /** A resposta de escalar resolvendo um choque: o que o "Desfazer" precisa (a alocação nova e a remoção de lá; `remocaoId` nulo quando só se passou por cima do expediente). */
 export type AlocacaoResolvida = EscalaDoMes & { desfazer: { alocacaoId: string; remocaoId: string | null }; aviso?: string };
 

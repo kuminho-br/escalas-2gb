@@ -409,12 +409,23 @@ describe('o lote move para a vaga quem está no turno sem guarnição (6.196)', 
     expect(celula(mapaDaVaga, 'ECHO', dia(6))).toEqual({ militarId: militar.ECHO, data: dia(6), motivo: null });
     const r = await escalar('ALFA', 'Pronto', 'A', dia(6), motorABT());
     expect(r.status).toBe(201);
-    expect(((await r.json()) as { alocacaoId: string }).alocacaoId).toBe(id);
+    expect(await r.json()).toMatchObject({ alocacaoId: id, movida: true });
     expect(await vagaDa(id)).toEqual({ guarnicao_id: abt, funcao_id: motorista });
     // agora ele tem função no turno: continua travado
     expect(celula(await naVaga('Pronto', motorABT()), 'ALFA', dia(6))!.motivo).toBe(NO_TURNO);
     expect((await api.pedir('escalante', 'POST', `/api/alocacoes/${id}/voltar-ao-turno`, motorABT())).status).toBe(200);
     expect(await vagaDa(id)).toEqual({ guarnicao_id: null, funcao_id: null });
+  });
+
+  // 6.198: quem decide se criou ou moveu é a gravação, e não o mapa que a tela leu antes (outra pessoa pode ter posto o militar no turno nesse meio tempo)
+  it('a resposta diz se moveu: a escalada nova vem com `movida: false`; a que achou o militar no turno sem função, com `movida: true` e o mesmo id', async () => {
+    await limpar();
+    const nova = (await (await escalar('ALFA', 'Pronto', 'A', dia(20))).json()) as { alocacaoId: string; movida: boolean };
+    expect(nova.movida).toBe(false);
+    const moveu = await (await escalar('ALFA', 'Pronto', 'A', dia(20), motorABT())).json();
+    expect(moveu).toMatchObject({ alocacaoId: nova.alocacaoId, movida: true });
+    const direto = await (await escalar('ALFA', 'Pronto', 'A', dia(21), motorABT())).json();
+    expect(direto).toMatchObject({ movida: false });
   });
 
   it('mover não gasta cota: com a cota esgotada, quem já está no turno segue livre para a vaga e a conta não muda', async () => {
