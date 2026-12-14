@@ -44,9 +44,17 @@ export function fimDoDiaDeServico(dia: string): string {
   return `das ${horaCurta('08:00')} às ${horaCurta('08:00')} de ${diaSeguinteCurto(dia)}`;
 }
 
-/** '8h às 20h'; quando o fim cai depois do dia de serviço, '20h às 8h de qua 9'. */
-export function textoDoTurno(turno: { inicio: string; fim: string; fimNoDiaSeguinte: boolean }, dia: string): string {
-  return `${horaCurta(turno.inicio)} às ${horaCurta(turno.fim)}${turno.fimNoDiaSeguinte ? ` de ${diaSeguinteCurto(dia)}` : ''}`;
+/** O dia anterior, dito como o seguinte ('seg 7'; na virada do mês, com o mês). */
+function diaAnteriorCurto(dia: string): string {
+  const anterior = somarDias(dia, -1);
+  return anterior.slice(0, 7) === dia.slice(0, 7) ? diaCurto(anterior).replace(/ [a-zç]+$/, '') : diaCurto(anterior);
+}
+
+/** '8h às 20h'; quando o fim cai depois do dia de serviço, '20h às 8h de qua 9'; o que vem da véspera (6.202), '22h de seg 7 às 20h'. */
+export function textoDoTurno(turno: { inicio: string; fim: string; fimNoDiaSeguinte: boolean; desde: number }, dia: string): string {
+  // mais de 8h antes das 08h do dia é antes da meia-noite: começou na véspera
+  const daVespera = turno.desde < -HORA_DO_DIA_DE_SERVICO * 60 ? ` de ${diaAnteriorCurto(dia)}` : '';
+  return `${horaCurta(turno.inicio)}${daVespera} às ${horaCurta(turno.fim)}${turno.fimNoDiaSeguinte ? ` de ${diaSeguinteCurto(dia)}` : ''}`;
 }
 
 const HORA_EM_RECIFE = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Recife', hour: '2-digit', hourCycle: 'h23' });
@@ -57,11 +65,11 @@ export function diaDeServicoEmCurso(agora: Date = new Date()): string {
   return hora < HORA_DO_DIA_DE_SERVICO ? somarDias(hoje(agora), -1) : hoje(agora);
 }
 
-/** Onde o turno cai nas 24 h do dia de serviço, em % da régua: `de` é o começo e `ate` a largura (sem passar do fim da régua). */
-export function reguaDoTurno(inicio: string, fim: string): { de: number; ate: number } {
-  const de = (minutosDe(inicio) - HORA_DO_DIA_DE_SERVICO * 60 + 1440) % 1440;
+/** Onde o turno cai nas 24 h do dia de serviço, em % da régua: `de` é o começo e `ate` a largura, cortadas nas duas pontas (o que começa antes das 8h e é do dia entra pela esquerda, 6.202). */
+export function reguaDoTurno({ desde, inicio, fim }: { desde: number; inicio: string; fim: string }): { de: number; ate: number } {
   const duracao = (minutosDe(fim) - minutosDe(inicio) + 1440) % 1440 || 1440;
-  return { de: (de * 100) / 1440, ate: (Math.min(duracao, 1440 - de) * 100) / 1440 };
+  const de = Math.max(0, desde);
+  return { de: (de * 100) / 1440, ate: (Math.max(0, Math.min(desde + duracao, 1440) - de) * 100) / 1440 };
 }
 
 /** '1 vaga aberta' / '2 vagas abertas'. */

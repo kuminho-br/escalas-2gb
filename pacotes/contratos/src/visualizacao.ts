@@ -63,7 +63,8 @@ export type GuarnicaoNaCorporacao = {
   linhas: LinhaDaFuncaoNaCorporacao[];
 };
 /** Um turno do dia de serviço: `inicio` e `fim` em HH:MM; `fimNoDiaSeguinte`: o fim cai depois do dia D (no dia seguinte ao dia de serviço). */
-export type TurnoNaCorporacao = { letra: string; inicio: string; fim: string; fimNoDiaSeguinte: boolean; guarnicoes: GuarnicaoNaCorporacao[] };
+/** `desde`: quantos minutos depois das 08h do dia de serviço o turno começa (negativo para quem começa antes e é desse dia; 6.202). */
+export type TurnoNaCorporacao = { letra: string; inicio: string; fim: string; fimNoDiaSeguinte: boolean; desde: number; guarnicoes: GuarnicaoNaCorporacao[] };
 /**
  * O efetivo do dia de serviço (das 08h de `dia` às 08h do dia seguinte) de uma unidade, como a conta o pode ver: um bloco por turno, um cartão por guarnição (6.158).
  * `escalas` são as que entraram na foto, com a cor do primeiro serviço delas no dia.

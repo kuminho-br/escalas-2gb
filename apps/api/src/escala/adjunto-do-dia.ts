@@ -8,16 +8,27 @@ import { configDoAdjunto } from '../instrucoes/cronograma.ts';
 type Dados = { id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; oficial: boolean };
 
 /**
- * A frase do aviso, ou nulo: sem adjunto escalado no dia, quando o militar é o próprio adjunto, quando é oficial (QOC ou QOA) no dia, quando o serviço que acabou de entrar é o expediente
+ * A frase do aviso, ou nulo. O adjunto é o da unidade em que o militar está lotado no dia quando ela é a de quem lança (`unidadeId`) ou está abaixo dela (6.202: a Grade de cima lança quem é das seções);
+ * nos outros casos (o militar de outra seção ou de uma unidade de cima, ou sem lotação no dia), o da unidade de quem lança. Nulo também: sem adjunto escalado nessa unidade no dia, quando o militar é o próprio adjunto, quando é oficial (QOC ou QOA) no dia, quando o serviço que acabou de entrar é o expediente
  * ou quando ele não é mais antigo. A antiguidade é a da pré-escala (`compararAntiguidade`); o nome da função vem do cadastro das Instruções.
  */
 export async function avisoDoAdjunto(c: Consulta, unidadeId: string, data: string, militarId: string, turnoId: string): Promise<string | null> {
-  // 6.163.1: poucas idas ao banco (no máximo 5): o turno com o serviço; a configuração do adjunto (a cadeia e a config); o adjunto com o nome da função; os dois militares
-  const servico = (await c.query<{ nome: string }>('select s.nome from turno t join servico s on s.id = t.servico_id where t.id = $1', [turnoId])).rows[0];
+  // 6.163.1: poucas idas ao banco (no máximo 5): o turno com o serviço e a lotação do militar; a configuração do adjunto (a cadeia e a config); o adjunto com o nome da função; os dois militares
+  const servico = (
+    await c.query<{ nome: string; lotacao: string | null }>(
+      `select s.nome,
+              (select case when u.caminho <@ alvo.caminho then u.id end
+                 from rastreio r join unidade u on u.id = r.unidade_id join unidade alvo on alvo.id = $4
+                where r.militar_id = $2 and r.desde <= $3::date and (r.ate is null or r.ate >= $3::date) order by r.desde desc limit 1) as lotacao
+         from turno t join servico s on s.id = t.servico_id where t.id = $1`,
+      [turnoId, militarId, data, unidadeId],
+    )
+  ).rows[0];
   if (!servico || servico.nome.trim().toLowerCase() === 'expediente') return null;
-  const funcaoId = (await configDoAdjunto(c, unidadeId)).funcaoAdjuntoId;
+  const doAviso = servico.lotacao ?? unidadeId;
+  const funcaoId = (await configDoAdjunto(c, doAviso)).funcaoAdjuntoId;
   if (!funcaoId) return null;
-  const adjunto = await adjuntoComFuncao(c, unidadeId, data, funcaoId);
+  const adjunto = await adjuntoComFuncao(c, doAviso, data, funcaoId);
   if (!adjunto || adjunto.militarId === militarId) return null;
   const { rows } = await c.query<Dados>(
     `select m.id, m.matricula, m.nome_guerra, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade,

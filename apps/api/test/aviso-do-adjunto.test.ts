@@ -107,6 +107,34 @@ describe('quem não dispara o aviso (Review Focus 4)', () => {
   });
 });
 
+// 6.202 (item 172): a unidade do aviso é a da lotação do militar no dia quando ela é a de quem lança ou está abaixo dela (a Grade de cima lança quem é das seções); nos outros casos, a de quem lança
+describe('de que unidade é o graduado de dia do aviso', () => {
+  const deFora = async (nome: string, matricula: string, lotacao: string | null) => {
+    const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'CB'")).rows[0]!.id;
+    const id = await inserir(api.banco, 'militar', { matricula, posto_grad_id: posto, nome_guerra: nome, antiguidade: 1, de_teste: true });
+    if (lotacao) await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: lotacao, jornada: 'pronto', desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
+    return id;
+  };
+  const outraSecao = async () => (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+  const frase = (quem: string) => `CB ${quem} é mais antigo que o graduado de dia (SD ROCHA).`;
+
+  it('lançado pela unidade de cima, o militar da seção é comparado com o graduado de dia da seção dele', async () => {
+    expect(await avisoDoAdjunto(api.banco, api.ids.gb, dia(5), militar.LIMA!, operacao.turno)).toBe(frase('LIMA'));
+  });
+
+  it('a seção do militar sem graduado de dia escalado não dá aviso, lançado de cima', async () => {
+    const id = await deFora('SEMGRADUADO', '106490-0', await outraSecao());
+    expect(await avisoDoAdjunto(api.banco, api.ids.gb, dia(5), id, operacao.turno)).toBeNull();
+  });
+
+  it('o militar de outra seção, de uma unidade de cima ou sem lotação é comparado com o graduado de quem lança', async () => {
+    for (const [nome, matricula, lotacao] of [['DEOUTRA', '106491-1', await outraSecao()], ['DECIMA', '106492-2', api.ids.gb], ['SEMLOTACAO', '106493-3', null]] as const) {
+      const id = await deFora(nome, matricula, lotacao);
+      expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), id, operacao.turno), nome).toBe(frase(nome));
+    }
+  });
+});
+
 // 6.163.1, Tarefa 1: o mesmo aviso, com menos idas ao banco (eram umas 9 a cada lançamento)
 describe('o aviso do adjunto vai pouco ao banco (6.163.1)', () => {
   const contada = () => {
