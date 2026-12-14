@@ -246,6 +246,8 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                               </div>
                             );
                           })}
+                          {/* 6.192 (decisão de 14/12): o acúmulo trava a permuta e a troca, e a janela avisa onde ele é posto */}
+                          {c.acumulos.length > 0 && <p className="text-apoio text-apagado md:text-right">Com acúmulo, a permuta e a troca pedem que o acúmulo saia antes.</p>}
                         </div>
                       );
                     })}

@@ -404,3 +404,21 @@ describe('o quadro das vagas descobertas (6.192)', () => {
     expect(within(quadro(d)).getByText('Ninguém da equipe pode cobrir esta vaga.')).toBeInTheDocument();
   });
 });
+
+describe('o aviso de quem acumula (6.192)', () => {
+  const AVISO = 'Com acúmulo, a permuta e a troca pedem que o acúmulo saia antes.';
+
+  it('aparece na linha de quem tem acúmulo, e some quando o último sai', async () => {
+    api();
+    const d = await abrirJanela();
+    expect(within(d).queryByText(AVISO)).toBeNull();
+    await principalDoLuiz(d);
+    expect(within(d).queryByText(AVISO)).toBeNull();
+    await userEvent.click(maisUma(d, LUIZ));
+    await userEvent.click(maisUma(d, LUIZ));
+    // um aviso por militar, e não um por acúmulo
+    expect(within(d).getAllByText(AVISO)).toHaveLength(1);
+    for (let i = 0; i < 2; i++) await userEvent.click(within(d).getAllByRole('button', { name: 'Tirar o acúmulo ainda sem função' })[0]!);
+    expect(within(d).queryByText(AVISO)).toBeNull();
+  });
+});
