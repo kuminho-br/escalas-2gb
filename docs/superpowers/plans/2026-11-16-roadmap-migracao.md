@@ -59,13 +59,15 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 | 6.188 | Acertos da tela inicial e da busca (itens 179, 180, 181 e 182 do pool da VALIDAÇÃO, decididos pelo usuário e enviados em 14/12): as últimas pesquisas somem ao clicar "Sair" (decisão A); as do Laboratório ficam separadas das do real (decisão B); no celular, a busca diz "Buscar militar, escala, sistema…" (decisão A); fora do Laboratório, a Gestão à vista esconde o número das instruções (decisão A). Sem migração | Plano pronto: [2026-12-14-fase6-188-acertos-da-inicial-e-da-busca.md](2026-12-14-fase6-188-acertos-da-inicial-e-da-busca.md) |
 | 6.189 | Acertos do Trocar, do Escolher militar, da enquete e da ordem das funções (itens 176, 191 e 193, enviados em 14/12): o "Trocar" › "Por outro militar" com a busca e os grupos recolhíveis (só "Já escalados neste dia" fechado ao abrir), e o "Escolher militar" com os mesmos grupos no lugar das abas; as barras da enquete da maior participação para a menor; "Subir" e "Descer" nas funções da composição. Sem migração | Plano pronto: [2026-12-14-fase6-189-acertos-das-listas-e-da-composicao.md](2026-12-14-fase6-189-acertos-das-listas-e-da-composicao.md) |
 
-**A fila agora** (13/12/2026; o usuário saiu à tarde: "cuida da pipeline e crie/implemente o máximo de planos possíveis", com as duas sessões de desenvolvimento em paralelo):
+**A fila agora** (14/12/2026; o usuário saiu à tarde: "cuida da pipeline e crie/implemente o máximo de planos possíveis", com as duas sessões de desenvolvimento em paralelo):
 
-1. **6.186** Voluntariado sem coleta, a API e o banco (item 197, urgência máxima pedida pelo usuário; migração 0102): com a DESENVOLVIMENTO 2 desde 13/12 (depois da 6.182.1, em produção desde 13/12, #666, migração 0101 aplicada).
-2. **6.186.1** Voluntariado sem coleta, as telas (migração 0103): com a DESENVOLVIMENTO desde 13/12, a partir do contrato da 6.186 (f8049aa); mescla depois da 6.186 (a 6.183 já está em produção, #665, migração 0100 aplicada).
-3. **6.187** O lote da Grade, três melhorias (item 198; sem migração): plano pronto; vai à primeira sessão livre depois do voluntariado (a 6.185 está em produção desde 13/12, #667).
+1. **6.186** Voluntariado sem coleta, a API e o banco (item 197; migração 0102): com a DESENVOLVIMENTO 2 desde 13/12; pronta e revisada, recebe a decisão do usuário de 14/12 (o serviço conta a partir da prévia). Sai junto com a 6.186.1.
+2. **6.186.1** Voluntariado sem coleta, as telas (migração 0103): com a DESENVOLVIMENTO; as Tarefas 1 a 3 prontas; a Tarefa 4 (a limpeza da coleta) vem sobre o branch da 6.186. Mesclada logo depois da 6.186.
+3. **6.187** O lote da Grade, três melhorias (item 198; sem migração): com a DESENVOLVIMENTO desde 14/12, implementada e revisada; falta o envio.
 4. **6.188** Acertos da tela inicial e da busca (itens 179 a 182; sem migração): plano pronto.
-5. **6.189** Acertos do Trocar, do Escolher militar, da enquete e da ordem das funções (itens 176, 191 e 193; sem migração): plano pronto; não toca nos arquivos da 6.187 e pode ir em paralelo a ela.
+5. **6.189** Acertos do Trocar, do Escolher militar, da enquete e da ordem das funções (itens 176, 191 e 193; sem migração): plano pronto; não toca nos arquivos da 6.187.
+
+A 6.190 (o teste da permuta sempre no mesmo mês, que travava a CI de 14 a 17/12) está em produção desde 14/12 (#670).
 
 A ordem da fila é da PLANEJAMENTO: primeiro o que mexe na escala do mês (o piloto), depois as telas da 6.102. Ordem do usuário (11/12): depois da 6.161.4, que já estava com a DESENVOLVIMENTO e quase pronta, vêm a 6.173, a 6.174, a 6.174.1 e a 6.175, nesta ordem; depois, as telas da 6.102.
 
