@@ -137,7 +137,9 @@ O que a migração faz:
   - `voluntariado_apagado`: `"Dia 21: o {servico} {08h–08h} ocupou o horário e apagou a marca das 08h às 16h."`.
   - As linhas antigas (sem `data`, o mês inteiro) seguem com o texto de hoje.
 
-- [ ] **Step 1: Testes que falham:** o militar grava o dia 20 e o escalante grava o dia 21, um depois do outro, e os dois dias ficam (Review Focus 4); dia de ontem → 409; o 1º do mês depois do seguinte → 409; marca por cima de um Pronto → 409 com o texto de quem grava; tirar a marca travada de um PJES → 409; o escalante grava → uma linha `voluntariado_corrigido` por dia, com o texto; o militar grava → nenhuma linha; conta sem poder → 403; o `GET .../registro` lista também as `voluntariado_apagado` (com `por` nulo quando não houve sessão).
+- O `GET /militares/:id/voluntariado/:mes/registro` passa a ser aberto a toda sessão, como o GET do mês (acréscimo de 13/12, proposto pela DESENVOLVIMENTO: o militar comum lê nas Correções por que a marca sumiu); o 404 do militar que não existe fica.
+
+- [ ] **Step 1: Testes que falham:** o militar grava o dia 20 (e uma conta sem nível lê o registro de outro militar: 200) e o escalante grava o dia 21, um depois do outro, e os dois dias ficam (Review Focus 4); dia de ontem → 409; o 1º do mês depois do seguinte → 409; marca por cima de um Pronto → 409 com o texto de quem grava; tirar a marca travada de um PJES → 409; o escalante grava → uma linha `voluntariado_corrigido` por dia, com o texto; o militar grava → nenhuma linha; conta sem poder → 403; o `GET .../registro` lista também as `voluntariado_apagado` (com `por` nulo quando não houve sessão).
 - [ ] **Step 2:** ver falhar; **Step 3:** implementar; **Step 4:** ver passar.
 - [ ] **Step 5:** commit (`6.186: gravar só os dias que mudaram, com as travas do serviço`).
 
