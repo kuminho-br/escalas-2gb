@@ -227,7 +227,15 @@ export function rotasVoluntariado(dep: { banco: Banco; auth: Auth; limiteDeBusca
       const recusa = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await travarMes(tx, conta.militarId, mes);
         const dias = diasQueMudam(await faixasDoMes(tx, conta.militarId, mes), corpo.dados.faixas);
-        const frase = dias.some((d) => d.data < hoje) ? DIA_PASSADO : await recusaPeloServico(tx, conta.militarId, mes, dias, true);
+        // a tela de hoje grava o mês inteiro e não mostra os serviços: a recusa diz o dia (o PATCH grava dia a dia e não precisa)
+        let frase: string | null = null;
+        for (const d of dias) {
+          const motivo = d.data < hoje ? DIA_PASSADO : await recusaPeloServico(tx, conta.militarId, mes, [d], true);
+          if (motivo) {
+            frase = `Dia ${Number(d.data.slice(8))}: ${motivo}`;
+            break;
+          }
+        }
         if (!frase) await lancar(tx, conta.militarId, mes, corpo.dados.faixas, c.get('usuarioId'), 'militar');
         return frase;
       });

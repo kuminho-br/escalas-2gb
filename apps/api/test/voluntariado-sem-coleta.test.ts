@@ -380,7 +380,8 @@ describe('o PUT do Meu voluntariado, das telas de hoje, com as mesmas travas', (
     for (const faixas of [[x(hoje)], [x(ontem, '08:00', '13:00'), x(hoje)]]) {
       const r = await put(atual, faixas);
       expect(r.status).toBe(409);
-      expect(((await r.json()) as { erro: string }).erro).toBe('Dia que passou não muda.');
+      // a tela de hoje grava o mês inteiro: a recusa diz qual dia
+      expect(((await r.json()) as { erro: string }).erro).toBe(`Dia ${Number(ontem.slice(8))}: Dia que passou não muda.`);
     }
   });
 
@@ -395,7 +396,7 @@ describe('o PUT do Meu voluntariado, das telas de hoje, com as mesmas travas', (
     await escalar(antigo.militarId, pronto, dia(6));
     const r = await put(mes, [x(dia(5)), x(dia(6))]);
     expect(r.status).toBe(409);
-    expect(((await r.json()) as { erro: string }).erro).toBe('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
+    expect(((await r.json()) as { erro: string }).erro).toBe('Dia 6: Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
   });
 });
 
