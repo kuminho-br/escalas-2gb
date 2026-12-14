@@ -299,12 +299,12 @@ describe('a que dia de serviço pertence cada serviço', () => {
     await alocar('FARIAS', dia(16), { servico: 'Madrugada', turno: 'C', funcao: chefe });
     await alocar('PINTO', dia(17), { servico: 'Cedo', turno: 'A', funcao: chefe });
     const d15 = await efetivoDe(daUnidade, dia(15));
-    expect(turnoDe(d15, 'C', '06:00')).toMatchObject({ letra: 'C', inicio: '06:00', fim: '08:00', fimNoDiaSeguinte: true });
+    expect(turnoDe(d15, 'C', '06:00')).toMatchObject({ letra: 'C', inicio: '06:00', fim: '08:00', fimNoDiaSeguinte: true, desde: 1320 });
     expect(nomesDe(d15)).toEqual(['FARIAS']);
     expect(nomesDe(await efetivoDe(daUnidade, dia(16)))).toEqual([]);
     const d17 = await efetivoDe(daUnidade, dia(17));
     expect(nomesDe(d17)).toEqual(['PINTO']);
-    expect(turnoDe(d17, 'A', '07:00')).toMatchObject({ inicio: '07:00', fim: '19:00', fimNoDiaSeguinte: false });
+    expect(turnoDe(d17, 'A', '07:00')).toMatchObject({ inicio: '07:00', fim: '19:00', fimNoDiaSeguinte: false, desde: -60 });
   });
 
   it('o das 02h às 08h e o das 02h às 14h (empate) ficam no dia anterior', async () => {

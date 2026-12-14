@@ -11,7 +11,7 @@ const UNIDADES: UnidadeDaConsulta[] = [{ id: 'u-gb', sigla: '2º GB', nivel: 3, 
 const DIA_8: EfetivoDaCorporacao = {
   dia: '2026-12-08', unidadeId: 'u-1sb', unidadeSigla: '1ª SB',
   turnos: [{
-    letra: 'A', inicio: '08:00', fim: '20:00', fimNoDiaSeguinte: false,
+    letra: 'A', inicio: '08:00', fim: '20:00', fimNoDiaSeguinte: false, desde: 0,
     guarnicoes: [{ guarnicaoId: 'g1', nome: 'ABT-01', descricao: 'Auto bomba tanque', viatura: 'ABT 01', ativada: true, escala: { escalaId: 'e1', nome: 'Escala ordinária', estado: 'publicada' }, linhas: [{ funcao: 'Chefe', vaga: false, posto: 'CB', nomeGuerra: 'BARRETO', matricula: '102300-0', servico: { nome: 'Pronto', cor: '#2F8F5B' } }] }],
   }],
   escalas: [{ escalaId: 'e1', nome: 'Escala ordinária', cor: '#2F8F5B', estado: 'publicada', emRetificacao: false }],

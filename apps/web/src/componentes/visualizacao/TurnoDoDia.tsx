@@ -8,7 +8,7 @@ import { pluralDe, reguaDoTurno, textoDoTurno } from '@/lib/efetivo-da-corporaca
  */
 export function TurnoDoDia({ turno, dia, primeiroCartao }: { turno: TurnoNaCorporacao; dia: string; primeiroCartao: number }) {
   const ativadas = turno.guarnicoes.filter((g) => g.ativada).length;
-  const { de, ate } = reguaDoTurno(turno.inicio, turno.fim);
+  const { de, ate } = reguaDoTurno(turno);
   return (
     <section aria-label={`Turno ${turno.letra}`} className="grid gap-2.5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b-2 border-tinta pb-1.5">

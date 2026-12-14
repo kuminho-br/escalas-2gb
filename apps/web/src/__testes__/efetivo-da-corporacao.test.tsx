@@ -23,7 +23,7 @@ const DIA_8: EfetivoDaCorporacao = {
   dia: '2026-12-08', unidadeId: 'u-1sb', unidadeSigla: '1ª SB',
   turnos: [
     {
-      letra: 'A', inicio: '08:00', fim: '20:00', fimNoDiaSeguinte: false,
+      letra: 'A', inicio: '08:00', fim: '20:00', fimNoDiaSeguinte: false, desde: 0,
       guarnicoes: [
         guarnicao('ABT-01', { descricao: 'Auto bomba tanque', viatura: 'ABT 01', linhas: [gente('Chefe', 'BARRETO', '102300-0', '2º Sgt'), gente('Motorista', 'ALMEIDA', '102337-7', 'CB')] }),
         guarnicao('APH-02', { descricao: 'Atendimento pré-hospitalar', viatura: 'UR 02', linhas: [gente('Chefe', 'FARIAS', '102374-4', '3º Sgt'), gente('Motorista', 'MORAES', '102411-1')] }),
@@ -31,7 +31,7 @@ const DIA_8: EfetivoDaCorporacao = {
       ],
     },
     {
-      letra: 'B', inicio: '20:00', fim: '08:00', fimNoDiaSeguinte: true,
+      letra: 'B', inicio: '20:00', fim: '08:00', fimNoDiaSeguinte: true, desde: 720,
       guarnicoes: [
         guarnicao('ABT-01', { viatura: 'ABT 01', linhas: [gente('Chefe', 'PINTO', '102485-5')] }),
         guarnicao('APH-02', { viatura: 'UR 02', escala: { escalaId: 'e-cartao', nome: 'Escala JES', estado: 'previa' }, linhas: [gente('Chefe', 'LIMA', '102522-2', 'CB', { nome: 'JES', cor: '#6E56A8' })] }),
@@ -45,7 +45,7 @@ const DIA_8: EfetivoDaCorporacao = {
 };
 const DIA_9: EfetivoDaCorporacao = {
   dia: '2026-12-09', unidadeId: 'u-1sb', unidadeSigla: '1ª SB',
-  turnos: [{ letra: 'A', inicio: '08:00', fim: '20:00', fimNoDiaSeguinte: false, guarnicoes: [guarnicao('ABT-01', { linhas: [gente('Chefe', 'COSTA', '102559-9')] })] }],
+  turnos: [{ letra: 'A', inicio: '08:00', fim: '20:00', fimNoDiaSeguinte: false, desde: 0, guarnicoes: [guarnicao('ABT-01', { linhas: [gente('Chefe', 'COSTA', '102559-9')] })] }],
   escalas: [{ escalaId: 'e1', nome: 'Escala ordinária', cor: '#2F8F5B', estado: 'publicada', emRetificacao: false }],
 };
 const SEM_NADA: EfetivoDaCorporacao = { dia: '2026-12-10', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', turnos: [], escalas: [] };
@@ -84,7 +84,7 @@ describe('o dia na tela', () => {
   const saiuPorAfastamento = (funcao: string, nomeGuerra: string, matricula: string, posto = '3º Sgt', afastamento = 'Curso'): LinhaDaFuncaoNaCorporacao => ({ funcao, vaga: true, saiuPorAfastamento: { posto, nomeGuerra, matricula, afastamento } });
   const RESGATE = (linhas: LinhaDaFuncaoNaCorporacao[]): EfetivoDaCorporacao => ({
     ...DIA_8,
-    turnos: [{ letra: 'A', inicio: '08:00', fim: '20:00', fimNoDiaSeguinte: false, guarnicoes: [guarnicao('Resgate', { descricao: 'Auto Resgate', viatura: 'AR', ativada: false, linhas })] }],
+    turnos: [{ letra: 'A', inicio: '08:00', fim: '20:00', fimNoDiaSeguinte: false, desde: 0, guarnicoes: [guarnicao('Resgate', { descricao: 'Auto Resgate', viatura: 'AR', ativada: false, linhas })] }],
   });
   const resgate = async (linhas: LinhaDaFuncaoNaCorporacao[]) => {
     api({ [rota('u-1sb', '2026-12-08')]: { status: 200, corpo: RESGATE(linhas) } });

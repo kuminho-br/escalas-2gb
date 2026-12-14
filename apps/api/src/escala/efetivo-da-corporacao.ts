@@ -167,7 +167,9 @@ export async function montarEfetivoComPrevias(
       });
       // o fim cai depois do dia D? (o turno que vira o dia, ou o que começa no dia seguinte)
       const fimNoDiaSeguinte = (b.fim <= b.inicio ? somarDias(b.data, 1) : b.data) > dia;
-      return { letra: b.letra, inicio: b.inicio, fim: b.fim, fimNoDiaSeguinte, guarnicoes };
+      // onde o turno começa em relação às 08h do dia D (6.202): a tela desenha a régua por aqui
+      const desde = (b.data > dia ? 1440 : b.data < dia ? -1440 : 0) + Number(b.inicio.slice(0, 2)) * 60 + Number(b.inicio.slice(3, 5)) - 480;
+      return { letra: b.letra, inicio: b.inicio, fim: b.fim, fimNoDiaSeguinte, desde, guarnicoes };
     });
 
   // a lista do pé: uma por escala que entrou na foto, na ordem do primeiro serviço dela (e, no mesmo horário, pelo nome), com a cor desse serviço e o estado do primeiro turno

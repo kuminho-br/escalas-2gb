@@ -358,6 +358,21 @@ describe('as cotas das unidades de baixo', () => {
     }
   });
 
+  it('a unidade já extinta continua com o nome no mês em que ainda existia', async () => {
+    const servico = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Operação antiga', tipo: 'diaria', cor: '#123456' });
+    const antes = (await api.banco.query<{ desde: string; ate: string | null }>("select to_char(desde, 'YYYY-MM-DD') as desde, to_char(ate, 'YYYY-MM-DD') as ate from unidade where id = $1", [outraSecao])).rows[0]!;
+    try {
+      await api.banco.query("update unidade set desde = '2020-01-01', ate = '2020-06-30' where id = $1", [outraSecao]);
+      await inserir(api.banco, 'cota', { mes: '2020-03-01', unidade_id: outraSecao, servico_id: servico, quantidade: 4, prioridade: 1 });
+      const corpo = (await (await abaixo(api.ids.gb, '2020-03')).json()) as CotasDaUnidadeAbaixo[];
+      expect(corpo.map((x) => x.sigla)).toEqual(['2ª SB']);
+    } finally {
+      await api.banco.query('update unidade set desde = $2::date, ate = $3::date where id = $1', [outraSecao, antes.desde, antes.ate]);
+      await api.banco.query('delete from cota where servico_id = $1', [servico]);
+      await api.banco.query('delete from servico where id = $1', [servico]);
+    }
+  });
+
   it('a unidade sem unidades abaixo, e o mês sem cota nas de baixo, vêm vazios', async () => {
     expect(await (await abaixo(api.ids.secao, MES, 'escalante')).json()).toEqual([]);
     expect(await (await abaixo(api.ids.gb, MES)).json()).toEqual([]);

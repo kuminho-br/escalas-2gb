@@ -68,7 +68,8 @@ export async function cotasDasUnidadesAbaixo(c: Consulta, unidadeId: string, mes
     [unidadeId, mesParaData(mes)],
   );
   if (!rows.length) return [];
-  const rotulos = await rotulosDoBanco(c, hojeRecife());
+  // as extintas depois do mês também se rotulam
+  const rotulos = await rotulosDoBanco(c, hojeRecife(), rows.map((r) => r.id));
   const lista: CotasDaUnidadeAbaixo[] = [];
   for (const { id } of rows) {
     const cotas = await cotasDoMes(c, id, mes);

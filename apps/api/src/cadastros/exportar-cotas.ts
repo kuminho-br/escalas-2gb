@@ -171,7 +171,7 @@ export async function exportarCotas(
   if (itens.length > limite) return { ok: false, status: 400, erro: `Mais de ${limite} linhas. Marque menos cotas.` };
 
   // a lotação pelo caminho de siglas (6.57), e o que a conta vê da ficha de cada lotação
-  const rotuloDe = await rotulosDoBanco(c, hoje);
+  const rotuloDe = await rotulosDoBanco(c, hoje, fontes.map((f) => f.unidadeId));
   const vê = visaoDaExportacao(c, usuarioId, hoje);
   const texto = new Set(Object.values(COLUNAS).filter((x) => 'texto' in x && x.texto).map((x) => x.rotulo));
   texto.add('MATRÍCULA');

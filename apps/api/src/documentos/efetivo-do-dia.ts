@@ -1,5 +1,5 @@
 // O documento em PDF do efetivo do dia (6.161; versão 2 na 6.161.3): o Efetivo do dia da Visualização (6.158), com o que a conta pode ver, em dois turnos só, os do dia de serviço (A, 8h às 20h;
-// B, 20h às 8h). A guarnição de outro horário entra no turno em que começa, com o horário dela; no turno, as da meta do dia vêm primeiro, na ordem da meta, e as outras pela hora de início. Cada
+// B, 20h às 8h). A guarnição de outro horário entra no turno em que passa mais tempo dentro do dia de serviço (6.202), com o horário dela; no turno, as da meta do dia vêm primeiro, na ordem da meta, e as outras pela hora de início. Cada
 // cartão obedece aos "Dias no documento" da escala dele: com "só os dias com escalados", só a guarnição ativada entra, e a que tem uma vaga aberta por quem saiu por afastamento (6.181). É prévia quando entra algum serviço de escala em prévia (no mês dele: na
 // virada do mês, o turno das 06h do dia 1 é do mês seguinte); a prévia leva só o carimbo e a marca d'água. Sem a lista das escalas e sem a assinatura: o documento termina no último turno.
 import type { GuarnicaoNaCorporacao } from 'contratos';

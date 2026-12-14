@@ -431,6 +431,24 @@ describe('o PDF do efetivo do dia', () => {
     expect((await daB.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
   });
 
+  // 6.202 (item 166): o serviço das 07h às 19h é do próprio dia, no Turno A, antes do das 08h, com o horário dele
+  it('o das 07h às 19h sai no PDF do próprio dia, no Turno A e na frente', async () => {
+    const cedo = await inserir(api.banco, 'servico', { unidade_id: secao(), nome: 'Cedo', tipo: 'ordinario', cor: '#8C4A7A' });
+    const turnoCedo = await inserir(api.banco, 'turno', { servico_id: cedo, letra: 'A', inicio: '07:00', fim: '19:00' });
+    await inserir(api.banco, 'escala_servico', { escala_id: completa, servico_id: cedo, ordem: 8 }, 'escala_id');
+    const ids = [
+      await inserir(api.banco, 'alocacao', { militar_id: militar.LIMA, escala_id: completa, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno, data: dia(27), origem: 'manual', guarnicao_id: abt, funcao_id: funcao.Chefe }),
+      await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: completa, servico_id: cedo, turno_id: turnoCedo, data: dia(27), origem: 'manual', guarnicao_id: abt, funcao_id: funcao.Chefe }),
+    ];
+    try {
+      expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(27) })).status).toBe(201);
+      const linhas = ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes.map((g) => [b.titulo, g.nome, g.horario]) : []));
+      expect(linhas).toEqual([['Turno A', 'ABT', '7h às 19h'], ['Turno A', 'ABT', null]]);
+    } finally {
+      await api.banco.query('delete from alocacao where id = any($1::uuid[])', [ids]);
+    }
+  });
+
   it('a ordem no turno: a meta do dia primeiro, depois a hora de início (6.161.3)', async () => {
     // a APH (prioridade 2) às 08h, fora da meta; a ABT (prioridade 1) às 10h, na meta do dia 9; no dia 10, sem meta, vem a das 08h
     const aph = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${secao()}/guarnicoes`, {
