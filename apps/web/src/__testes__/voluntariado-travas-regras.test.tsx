@@ -1,6 +1,6 @@
 import type { ServicoNoVoluntariado } from 'contratos';
 import { describe, expect, it } from 'vitest';
-import { diasMudados, faixasSoNosServicos, fimDoMesSeguinte, situacaoDoBloco, type Marcas, diaParaLancarSemMudanca } from '@/lib/voluntariado';
+import { diasMudados, faixasSoNosServicos, fimDoMesSeguinte, situacaoDoBloco, type Marcas, diaParaLancarSemMudanca, mesclarComOServidor } from '@/lib/voluntariado';
 
 // 6.186.1: o que o serviço faz com o horário do voluntariado (ocupa, trava). Dados fictícios.
 const B1 = { inicio: 0, fim: 480 };
@@ -75,6 +75,26 @@ describe('lançar sem mudança (6.186.1)', () => {
 
   it('sem janela, não vai nada', () => {
     expect(diaParaLancarSemMudanca({ editavel: null, servicos: [], faixas: [] })).toEqual([]);
+  });
+});
+
+describe('o mês que o servidor trouxe de novo, com mudança por salvar (6.186.1)', () => {
+  const blocos = [{ inicio: 0, fim: 480 }, { inicio: 480, fim: 960 }, { inicio: 960, fim: 1440 }];
+  const servico = { data: '2026-12-19', inicio: '08:00', fim: '16:00', servico: 'Pronto', cor: '#2F8F5B', rotulo: 'Pronto 08h–16h', consideraVoluntariado: false };
+  const marcas = (dias: Record<string, [number, number][]>) => new Map(Object.entries(dias).map(([d, fs]) => [d, fs.map(([inicio, fim]) => ({ inicio, fim }))]));
+
+  it('o dia mudado fica com o que a pessoa fez fora dos blocos com serviço, e o dia sem mudança vem do servidor', () => {
+    const base = marcas({ '2026-12-20': [[0, 480]] });
+    const local = marcas({ '2026-12-19': [[0, 960]], '2026-12-20': [[0, 480]] });
+    const servidor = marcas({ '2026-12-20': [[480, 960]] });
+    const r = mesclarComOServidor(local, base, servidor, blocos, [servico], () => true);
+    expect(r.get('2026-12-19')).toEqual([{ inicio: 0, fim: 480 }]);
+    expect(r.get('2026-12-20')).toEqual([{ inicio: 480, fim: 960 }]);
+  });
+
+  it('o dia que deixou de ser editável volta ao do servidor', () => {
+    const r = mesclarComOServidor(marcas({ '2026-12-13': [[0, 480]] }), marcas({}), marcas({}), blocos, [], (d) => d >= '2026-12-14');
+    expect(r.get('2026-12-13') ?? []).toEqual([]);
   });
 });
 

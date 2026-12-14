@@ -17,6 +17,9 @@ export async function alterarVoluntariado(queryClient: QueryClient, militarId: s
   try {
     const novo = await pedir<VoluntariadoDoMilitar>('PATCH', `/api/militares/${militarId}/voluntariado/${mes}`, { dias });
     queryClient.setQueryData(['voluntariado-militar', militarId, mes], novo);
+    // o militar pode ser a própria conta (a Confecção): o mês dela e o lembrete saem do que está guardado
+    void queryClient.invalidateQueries({ queryKey: ['meu-voluntariado', mes] });
+    void queryClient.refetchQueries({ queryKey: ['eu'] });
     // a correção que acabou de entrar no registro aparece na seção "Correções"
     void queryClient.invalidateQueries({ queryKey: ['voluntariado-registro', militarId] });
     void queryClient.invalidateQueries({ queryKey: ['candidatos'] });

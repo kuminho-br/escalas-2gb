@@ -212,3 +212,21 @@ export function diaParaLancarSemMudanca(dados: Pick<VoluntariadoDoMilitar, 'edit
   return livre ? [{ data: livre, faixas: [] }] : [];
 }
 
+/**
+ * O servidor trouxe o mês de novo e há mudança por salvar (a gravação foi recusada porque o militar acabou de ser escalado, o dia passou, outra pessoa gravou): o dia que a pessoa não mudou, ou que já
+ * não se edita, fica como o servidor tem; o dia mudado fica com o que ela fez fora dos blocos com serviço, e nos blocos com serviço vale o do servidor (não dá para mexer neles, e o que ficasse ali
+ * seria recusado para sempre). `base` é o mês de onde a pessoa partiu.
+ */
+export function mesclarComOServidor(local: Marcas, base: Marcas, servidor: Marcas, blocos: Faixa[], servicos: ServicoNoVoluntariado[], editavel: (dia: string) => boolean): Marcas {
+  const novo: Marcas = new Map(servidor);
+  for (const { data } of diasMudados(base, local)) {
+    if (!editavel(data)) continue;
+    let fora: Marcas = new Map([[data, doDia(local, data)]]);
+    for (const b of blocos) if (servicosDoBloco(servicos, data, b).length > 0) fora = tirarBloco(fora, data, b);
+    const faixas = unirFaixas([...faixasSoNosServicos(doDia(servidor, data), blocos, data, servicos), ...doDia(fora, data)]);
+    if (faixas.length) novo.set(data, faixas);
+    else novo.delete(data);
+  }
+  return novo;
+}
+

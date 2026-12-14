@@ -5,10 +5,10 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Eye, Lock, Pencil } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { mensagemDe } from '@/api/cliente';
-import { usePendencia, useSincronizar, useTrava } from '@/componentes/AlteracoesPendentes';
+import { usePendencia, useTrava } from '@/componentes/AlteracoesPendentes';
 import { Button } from '@/componentes/ui/button';
 import {
-  copiarDoMes, cortesDosBlocos, diasMudados, dividirMarcas, estadoDoBloco, faixasForaDosBlocos, faixasSoNosServicos, fimDeSemana, horaDe, juntar, marcarBloco, marcasDoServidor, servicosDoBloco,
+  copiarDoMes, cortesDosBlocos, diasMudados, dividirMarcas, estadoDoBloco, faixasForaDosBlocos, faixasSoNosServicos, fimDeSemana, horaDe, juntar, marcarBloco, marcasDoServidor, mesclarComOServidor, servicosDoBloco,
   situacaoDoBloco, textoDoRodape, tirarBloco, type Estado, type Marcas, type SituacaoDoBloco,
 } from '@/lib/voluntariado';
 import { hoje } from '@/lib/meses';
@@ -39,6 +39,7 @@ export function CalendarioDoVoluntariado({
   mes,
   dados,
   aoSalvar,
+  aoAlterar,
   focarAoAbrir = false,
   aoAbrir,
   guiaAberto = true,
@@ -56,6 +57,8 @@ export function CalendarioDoVoluntariado({
   dados: VoluntariadoDoMilitar;
   /** grava os dias que mudaram (na Confecção, sem mudança, uma lista vazia só passa ao próximo); `soltarPendencia` tira o aviso de alteração pendente antes de navegar */
   aoSalvar: (dias: DiaDoVoluntariado[], soltarPendencia: () => void) => Promise<void>;
+  /** o mês passou a ter mudança por salvar: a tela tira o aviso de "salvo" */
+  aoAlterar?: () => void;
   /** veio de "Salvar e ir para o próximo": o foco vai para o dia 1, e o teclado segue de onde parou */
   focarAoAbrir?: boolean;
   aoAbrir?: () => void;
@@ -98,11 +101,25 @@ export function CalendarioDoVoluntariado({
     setVersao((v) => v + 1);
   };
   usePendencia('voluntariado', sujo);
-  useSincronizar(JSON.stringify(dados.faixas), sujo, () => {
-    setPar(doServidor);
-    setSalvo(juntar(doServidor.marcas, doServidor.extras));
+  useEffect(() => {
+    if (sujo) aoAlterar?.();
+    // só quando passa a ter mudança
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sujo]);
+  // o servidor trouxe outro conteúdo (gravação, volta à janela, recusa): sem mudança por salvar, o mês vem dele; com mudança, os dois se juntam (ver `mesclarComOServidor`)
+  const doServidorAgora = JSON.stringify([dados.faixas, servicos, dados.editavel]);
+  const [visto, setVisto] = useState(doServidorAgora);
+  const [mesclas, setMesclas] = useState(0);
+  if (doServidorAgora !== visto) {
+    const servidor = juntar(doServidor.marcas, doServidor.extras);
+    setVisto(doServidorAgora);
+    setPar(sujo ? dividirMarcas(mesclarComOServidor(efetivas, salvo, servidor, blocos, servicos, editavelNoDia), blocos) : doServidor);
+    setSalvo(servidor);
+    setMesclas((n) => n + 1);
     reiniciarPaineis();
-  });
+  }
+  const vezDoServidor = useRef(mesclas);
+  vezDoServidor.current = mesclas;
   const { salvando, travar } = useTrava();
   const [erro, setErro] = useState<string | null>(null);
 
@@ -115,8 +132,10 @@ export function CalendarioDoVoluntariado({
     // sem mudança não há o que salvar (o botão fica desligado, e o Enter não grava); na Confecção o "Salvar e ir para o próximo" passa adiante mesmo assim
     if (!seguirParaOProximo && mudados.length === 0) return;
     setRecado(null);
+    const vez = vezDoServidor.current;
     try {
-      await aoSalvar(mudados, () => flushSync(() => setSalvo(efetivas)));
+      // se o mês do servidor já chegou enquanto gravava, a base é ele: não se volta à de antes
+      await aoSalvar(mudados, () => flushSync(() => vezDoServidor.current === vez && setSalvo(efetivas)));
     } catch (e) {
       setErro(mensagemDe(e));
     }

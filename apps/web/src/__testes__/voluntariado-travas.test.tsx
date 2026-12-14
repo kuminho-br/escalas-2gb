@@ -1,9 +1,9 @@
 import type { FaixaDeDisponibilidade, MeuVoluntariado, ServicoNoVoluntariado } from 'contratos';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, cartasProntas, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 import { fixarHoje } from './relogio-fixo';
 
 // 6.186.1, Tarefa 1: o calendário sem coleta: a janela de edição, os serviços que ocupam e travam. Dados fictícios: hoje é 13/12/2026.
@@ -213,3 +213,59 @@ describe('o calendário sem coleta: a janela e o que o serviço faz (6.186.1)', 
     expect(within(screen.getByRole('dialog', { name: 'Horários extras do dia 21' })).getByRole('button', { name: 'Tirar o horário 1' })).toBeInTheDocument();
   });
 });
+
+// a API que muda de estado depois do primeiro PATCH: `depois` diz o que cada caminho passa a responder
+function mudaDepoisDeGravar(f: ReturnType<typeof simularApi>, depois: Record<string, unknown>) {
+  const antes = f.getMockImplementation()!;
+  let gravou = false;
+  f.mockImplementation(async (entrada, init) => {
+    const caminho = new URL(String(entrada), 'http://localhost').pathname;
+    if (init?.method === 'PATCH') gravou = true;
+    else if (gravou && caminho in depois) return new Response(JSON.stringify(depois[caminho]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return antes(entrada, init);
+  });
+  return f;
+}
+
+describe('o que muda no servidor com a tela aberta (revisão final da 6.186.1)', () => {
+  it('escalado enquanto marcava: depois da recusa, o que o serviço passou a ocupar volta atrás, o resto fica e dá para salvar', async () => {
+    const comOServico = meu({ servicos: [...SERVICOS, servico(19, '08:00', '16:00', 'Pronto 08h–16h', '#2F8F5B')] });
+    const f = mudaDepoisDeGravar(api(meu(), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 409, corpo: { erro: 'Você já está escalado: Pronto 08h–16h. Este horário não se marca.' } } }), { [`/api/eu/voluntariado/${MES}`]: comOServico });
+    const cal = await abrirTela();
+    await userEvent.click(bloco(cal, 19, '08h', '16h'));
+    await userEvent.click(bloco(cal, 21, '08h', '16h'));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Você já está escalado: Pronto 08h–16h.');
+    await waitFor(() => expect(bloco(cal, 19, '08h', '16h', ': ocupado, Pronto 08h–16h')).toBeInTheDocument());
+    expect(bloco(cal, 21, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('status', { name: 'Alterações' })).toHaveTextContent('Alterações não salvas: 1 dia');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(chamadasA(f, `PATCH /api/eu/voluntariado/${MES}`)).toBe(2));
+    const [, segundo] = f.mock.calls.filter(([, init]) => init?.method === 'PATCH');
+    expect(JSON.parse(String(segundo![1]!.body))).toEqual({ dias: [{ data: dia(21), faixas: [{ inicio: '08:00', fim: '16:00' }] }] });
+  });
+
+  it('salvo o voluntariado, o lembrete some da tela inicial sem recarregar a página', async () => {
+    const f = api(meu(), { '/api/eu': { status: 200, corpo: { ...COMUM, lembreteVoluntariado: '2027-01' } }, [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu() } });
+    mudaDepoisDeGravar(f, { '/api/eu': { ...COMUM, lembreteVoluntariado: null } });
+    const router = abrir(`/meu-voluntariado?mes=${MES}`);
+    const cal = await screen.findByRole('group', { name: 'Calendário do voluntariado' });
+    await userEvent.click(bloco(cal, 19, '08h', '16h'));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await screen.findByText(/salvo: 1 dia mudado/);
+    await act(() => router.navigate({ to: '/' }));
+    await cartasProntas();
+    expect(screen.getByText('Meu voluntariado').closest('a')).toHaveTextContent('Marque os dias em que pode trabalhar');
+  });
+
+  it('o aviso "salvo" some na primeira mudança seguinte', async () => {
+    api(meu(), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ faixas: [...meu().faixas, faixa(19, '08:00', '16:00')] }) } });
+    const cal = await abrirTela();
+    await userEvent.click(bloco(cal, 19, '08h', '16h'));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('Voluntariado de dezembro salvo: 1 dia mudado.')).toBeInTheDocument();
+    await userEvent.click(bloco(cal, 21, '08h', '16h'));
+    expect(screen.queryByText(/salvo:/)).toBeNull();
+  });
+});
+

@@ -67,6 +67,8 @@ function MeuVoluntariadoDaConta() {
     setSalvo(null);
     void navigate({ search });
   };
+  // a primeira mudança seguinte tira o aviso de "salvo"
+  const antesDeSalvar = () => setSalvo(null);
   const aoSalvo = (dias: number) => setSalvo(`Voluntariado de ${nomeDoMes(mes)} salvo: ${dias} ${dias === 1 ? 'dia mudado' : 'dias mudados'}.`);
   const outro = useQuery({ ...consultaVoluntariadoDoMilitar(busca.de ?? '', mes), enabled: Boolean(busca.de) });
   const quem = busca.de && outro.data ? `${outro.data.militar.posto} ${outro.data.militar.nomeGuerra}` : null;
@@ -90,10 +92,10 @@ function MeuVoluntariadoDaConta() {
           <>
             {outro.isPending && <Espera />}
             {outro.error && <p role="alert" className="text-alerta">{mensagemDe(outro.error)}</p>}
-            {outro.data && quem && <DeOutro key={`${busca.de}|${mes}`} militarId={busca.de} quem={quem} mes={mes} dados={outro.data} guia={guia} antesDeSalvar={() => setSalvo(null)} aoSalvo={aoSalvo} />}
+            {outro.data && quem && <DeOutro key={`${busca.de}|${mes}`} militarId={busca.de} quem={quem} mes={mes} dados={outro.data} guia={guia} antesDeSalvar={antesDeSalvar} aoSalvo={aoSalvo} />}
           </>
         ) : (
-          <DoProprio key={mes} eu={eu} mes={mes} guia={guia} antesDeSalvar={() => setSalvo(null)} aoSalvo={aoSalvo} />
+          <DoProprio key={mes} eu={eu} mes={mes} guia={guia} antesDeSalvar={antesDeSalvar} aoSalvo={aoSalvo} />
         )}
         {salvo && <p role="status" className="text-sm text-apagado">{salvo}</p>}
       </Moldura>
@@ -126,6 +128,7 @@ function DoProprio({ eu, mes, guia, antesDeSalvar, aoSalvo }: Gravacao & { eu: E
             mes={mes}
             dados={dados.data}
             {...guia}
+            aoAlterar={antesDeSalvar}
             aoSalvar={async (dias, soltarPendencia) => {
               antesDeSalvar();
               await salvarMeuVoluntariado(queryClient, mes, dias);
@@ -152,6 +155,7 @@ function DeOutro({ militarId, quem, mes, dados, guia, antesDeSalvar, aoSalvo }: 
         mes={mes}
         dados={dados}
         {...guia}
+        aoAlterar={antesDeSalvar}
         aoSalvar={async (dias, soltarPendencia) => {
           // mudar o voluntariado de outro fica registrado: a confirmação vem antes; cancelar deixa a marcação na tela
           if (!(await confirmar({ titulo: `Alterar o voluntariado de ${quem}?`, texto: 'A sua alteração fica no registro, com o seu nome.', verbo: 'Alterar' }))) return;

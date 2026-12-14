@@ -11,8 +11,9 @@ export async function salvarMeuVoluntariado(queryClient: QueryClient, mes: strin
   try {
     const novo = await pedir<MeuVoluntariado>('PATCH', `/api/eu/voluntariado/${mes}`, { dias });
     queryClient.setQueryData(['meu-voluntariado', mes], novo);
-    // o lembrete da tela inicial pode sair, e quem abre o militar em outra tela vê o mês novo
-    void queryClient.invalidateQueries({ queryKey: ['eu'] });
+    // o lembrete da tela inicial pode sair: a tela lê o `eu` do que está guardado, então busca de novo agora (só marcar como vencido não bastaria)
+    void queryClient.refetchQueries({ queryKey: ['eu'] });
+    // quem abre o militar em outra tela vê o mês novo
     void queryClient.invalidateQueries({ queryKey: ['voluntariado'] });
     void queryClient.invalidateQueries({ queryKey: ['voluntariado-militar'] });
     void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
