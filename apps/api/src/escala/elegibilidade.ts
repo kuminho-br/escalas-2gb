@@ -149,7 +149,7 @@ const copiaDasRegras = (r: HorariosDeChoque): HorariosDeChoque => ({
  * Avalia, para uma faixa e um dia, cada militar da unidade, do alcance da competência Escalas dela (6.95) e os trazidos: o motivo de não poder (ou nulo) e, por turno da faixa, o motivo de cada turno.
  * `soDaUnidade`: sem o alcance (a pré-escala do Pronto segue as equipes da própria unidade). `doMes`: as leituras do mês já feitas (6.103); o resultado é o mesmo de ler no dia.
  */
-export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean; doMes?: LeiturasDoMes } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
+export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean; doMes?: LeiturasDoMes; /** a CNH da vaga já lida por quem avalia o mês inteiro (6.187): não se busca a composição de novo a cada dia */ cnhExigida?: string | null } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
   const unidadeId = v.unidadeId;
   const turnos = v.turnos?.filter((t) => t.inicio === v.inicio && t.fim === v.fim) ?? (
     await c.query<{ id: string; servico_id: string; nome: string; dona: string; tipo: Tipo; tira: boolean; considera: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
@@ -245,8 +245,8 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
   // flexibilidade do voluntariado (horas cheias que podem faltar nas pontas do turno), em vigor no mês da vaga; só afrouxa o voluntariado
   const flexibilidadeMin = doMes ? doMes.flexibilidadeMin : await flexibilidadeDoMes(c, unidadeId, v.data.slice(0, 7));
 
-  let exigida: string | null = null;
-  if (v.guarnicaoId && v.funcaoId) {
+  let exigida: string | null = opcoes.cnhExigida ?? null;
+  if (opcoes.cnhExigida === undefined && v.guarnicaoId && v.funcaoId) {
     const versao = versaoNoMes((await versoesDasGuarnicoes(c, [v.guarnicaoId])).get(v.guarnicaoId) ?? [], v.data.slice(0, 7));
     exigida = versao?.composicao.find((f) => f.funcaoId === v.funcaoId)?.cnhExigida ?? null;
   }

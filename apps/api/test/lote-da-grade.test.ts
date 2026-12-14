@@ -263,11 +263,119 @@ describe('o mapa do lote lendo o mês uma vez (6.103)', () => {
   });
 
   // 6.178.1: a trava da sobra que o mês seguinte já usou lê a cota do mês seguinte uma vez só, e não por dia: +3 consultas fixas (eram 12)
-  it('o mapa do lote faz no máximo 2 × dias + 15 consultas', async () => {
+  // 6.187: as vagas do serviço (as guarnições na ordem dos cards) são lidas uma vez: +14 fixas
+  it('o mapa do lote faz no máximo 2 × dias + 29 consultas', async () => {
     let n = 0;
     const contador = { query: (sql: string, params?: unknown[]) => { n++; return api.banco.query(sql, params); }, exec: (sql: string) => api.banco.exec(sql) } as Consulta;
     expect(await mapaDoLote(contador, escalaId, mes, servico.JES!.A, api.ids.secao)).not.toBeNull();
-    expect(n).toBeLessThanOrEqual(2 * diasDoMes(mes).length + 15);
+    expect(n).toBeLessThanOrEqual(2 * diasDoMes(mes).length + 29);
   });
 });
 
+
+// 6.187 (item 198): o motivo que sobra sem o voluntariado, as vagas do serviço e o mapa visto numa vaga. Fica no fim do arquivo: refaz as alocações e os vínculos.
+describe('o mapa do lote com a vaga e sem o voluntariado (6.187)', () => {
+  let aph: string;
+  const SEM = 'Não marcou voluntariado neste horário';
+  const limpar = async () => {
+    await api.banco.query('delete from alocacao where escala_id = $1', [escalaId]);
+    await api.banco.query('delete from cota where unidade_id = $1', [api.ids.secao]);
+  };
+  const naVaga = async (servicoNome: string, turno: 'A' | 'B', guarnicaoId: string, funcaoId: string) => {
+    const r = await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${mes}/lote?turnoId=${servico[servicoNome]![turno]}&guarnicaoId=${guarnicaoId}&funcaoId=${funcaoId}`);
+    return { status: r.status, corpo: (await r.json()) as MapaDoLote };
+  };
+  beforeAll(async () => {
+    await limpar();
+    await criarMilitar('JULIET', 10, { matricula: '100981-1', motorista: true, cnh: ['D'] });
+    await criarMilitar('KILO', 11, { matricula: '100982-2', motorista: false, cnh: ['D'] });
+  });
+
+  it('a célula travada só pelo voluntariado diz o que sobra sem ele: livre, ou a frase da cota; a de outro motivo não traz o campo (Review Focus 1)', async () => {
+    await criarCota(20);
+    const livre = (await mapa('JES', 'A')).corpo;
+    expect(celula(livre, 'DELTA', dia(22))).toEqual({ militarId: militar.DELTA, data: dia(22), motivo: SEM, motivoSemVoluntariado: null });
+    expect(celula(livre, 'BRAVO', dia(22))).toEqual({ militarId: militar.BRAVO, data: dia(22), motivo: 'Não é voluntário PJES' });
+    await limpar();
+    await criarCota(1);
+    await alocar('ECHO', 'JES', 'A', dia(8));
+    const esgotada = (await mapa('JES', 'A')).corpo;
+    expect(celula(esgotada, 'DELTA', dia(22))!.motivo).toBe(SEM);
+    expect(celula(esgotada, 'DELTA', dia(22))!.motivoSemVoluntariado).toBe(`A cota de JES em ${mesPorExtenso(mes)} acabou. Para escalar mais, aumente a cota na tela Cotas.`);
+    await limpar();
+  });
+
+  it('o mapa traz as vagas do serviço no turno, na ordem da composição; o turno sem guarnição não tem vaga', async () => {
+    const a = (await mapa('Pronto', 'A')).corpo;
+    expect(a.vagas).toEqual([{ guarnicaoId: abt, funcaoId: motorista, rotulo: 'Motorista, ABT' }, { guarnicaoId: abt, funcaoId: chefe, rotulo: 'Chefe, ABT' }]);
+    expect((await mapa('Pronto', 'B')).corpo.vagas).toEqual([]);
+  });
+
+  it('numa vaga, quem não tem a CNH que ela pede trava com "pede CNH D", e o de fora do quadro com a frase dele', async () => {
+    const { status, corpo } = await naVaga('Pronto', 'A', abt, chefe);
+    expect(status).toBe(200);
+    expect(celula(corpo, 'ECHO', dia(12))!.motivo).toBe('pede CNH D');
+    expect(celula(corpo, 'KILO', dia(12))!.motivo).toBe('Fora do quadro de motoristas');
+    expect(celula(corpo, 'JULIET', dia(12))!.motivo).toBeNull();
+    // sem vaga, a CNH não entra
+    expect(celula((await mapa('Pronto', 'A')).corpo, 'ECHO', dia(12))!.motivo).toBeNull();
+  });
+
+  it('a vaga com o máximo de gente trava o dia; abaixo do máximo, não; o acúmulo conta (Review Focus 2)', async () => {
+    await limpar();
+    const vagaDe = (funcaoId: string) => ({ guarnicao_id: abt, funcao_id: funcaoId });
+    // Chefe (máximo 1) ocupado no dia 12 pelo turno que se mapeia
+    await alocar('JULIET', 'Pronto', 'A', dia(12), vagaDe(chefe));
+    // Motorista (máximo 3): duas pessoas no dia 13, três no dia 14
+    for (const nome of ['ALFA', 'DELTA']) await alocar(nome, 'Pronto', 'A', dia(13), vagaDe(motorista));
+    for (const nome of ['ALFA', 'DELTA', 'ECHO']) await alocar(nome, 'Pronto', 'A', dia(14), vagaDe(motorista));
+    // o acúmulo do Chefe no dia 15
+    const doMotorista = await alocar('ALFA', 'Pronto', 'A', dia(15), vagaDe(motorista));
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doMotorista, guarnicao_id: abt, funcao_id: chefe });
+    const doChefe = (await naVaga('Pronto', 'A', abt, chefe)).corpo;
+    expect(celula(doChefe, 'KILO', dia(12))!.motivo).toBe('Fora do quadro de motoristas');
+    expect(celula(doChefe, 'BRAVO', dia(12))!.motivo).toBe('pede CNH D');
+    expect(celula(doChefe, 'JULIET', dia(12))!.motivo).toBe('Já está neste turno.');
+    expect(celula(doChefe, 'JULIET', dia(16))!.motivo).toBeNull();
+    expect(celula(doChefe, 'JULIET', dia(15))!.motivo).toBe('Chefe, ABT já preenchido');
+    const doMot = (await naVaga('Pronto', 'A', abt, motorista)).corpo;
+    expect(celula(doMot, 'BRAVO', dia(13))!.motivo).toBeNull();
+    expect(celula(doMot, 'BRAVO', dia(14))!.motivo).toBe('Motorista, ABT já preenchido');
+  });
+
+  it('a vaga cheia continua travada para quem só não marcou o voluntariado (Review Focus 5)', async () => {
+    await limpar();
+    await criarCota(20);
+    await alocar('JULIET', 'Pronto', 'A', dia(17), { guarnicao_id: abt, funcao_id: chefe });
+    await criarMilitar('LIMA', 12, { matricula: '100983-3', motorista: true, cnh: ['D'] });
+    const corpo = (await naVaga('JES', 'A', abt, chefe)).corpo;
+    expect(celula(corpo, 'LIMA', dia(17))).toEqual({ militarId: militar.LIMA, data: dia(17), motivo: SEM, motivoSemVoluntariado: 'Chefe, ABT já preenchido' });
+  });
+
+  it('quem está noutro serviço na mesma hora, sem guarnição, continua travado na vaga (a alocação não se move de um serviço para outro)', async () => {
+    await limpar();
+    await criarCota(20);
+    await disponivel('ALFA', dia(24));
+    await alocar('ALFA', 'JES', 'A', dia(24));
+    expect(celula((await naVaga('Pronto', 'A', abt, motorista)).corpo, 'ALFA', dia(24))!.motivo).toBe('Já escalado neste horário');
+  });
+
+  it('a função sem limite nunca fica preenchida; a vaga precisa dos dois ids e ser deste turno', async () => {
+    await limpar();
+    const r = await api.pedir('escalante', 'POST', `${secao()}/guarnicoes`, {
+      nome: 'APH', vigencia: mes, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: motorista, minimo: 1, maximo: null, cnhExigida: null }] },
+    });
+    aph = ((await r.json()) as { id: string }).id;
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${mes}`, { itens: [{ guarnicaoId: abt, inicio: '07:00', fim: '19:00' }, { guarnicaoId: aph, inicio: '07:00', fim: '19:00' }] })).status).toBe(200);
+    for (const nome of ['ALFA', 'DELTA', 'ECHO']) await alocar(nome, 'Pronto', 'A', dia(19), { guarnicao_id: aph, funcao_id: motorista });
+    const corpo = (await naVaga('Pronto', 'A', aph, motorista)).corpo;
+    expect(celula(corpo, 'BRAVO', dia(19))!.motivo).toBeNull();
+    expect(corpo.vagas.map((v) => v.rotulo)).toContain('Motorista, APH');
+    const so = async (q: string) => (await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${mes}/lote?turnoId=${servico.Pronto!.A}&${q}`)).status;
+    expect(await so(`guarnicaoId=${abt}`)).toBe(400);
+    expect(await so(`funcaoId=${chefe}`)).toBe(400);
+    expect(await so(`guarnicaoId=${aph}&funcaoId=${chefe}`)).toBe(404);
+    // a guarnição não está no turno B
+    expect((await naVaga('Pronto', 'B', abt, chefe)).status).toBe(404);
+  });
+});
