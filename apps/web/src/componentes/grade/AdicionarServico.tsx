@@ -43,7 +43,8 @@ function textoDaVaga(o: OpcaoDeServico, maisDeUmaGuarnicao: boolean): string {
 
 /**
  * Um turno: a vaga numa lista, o serviço (quando a vaga aceita mais de um) e o botão "Escalar". Ao abrir, a vaga marcada é "Sem guarnição"
- * (quando o turno a tem; senão a primeira) e o serviço marcado é o primeiro; ao trocar a vaga, o serviço volta ao primeiro da vaga nova. A etiqueta "não marcou" segue o serviço marcado.
+ * (quando o turno a tem; senão a primeira) e o serviço marcado é o primeiro. Ao trocar a vaga, o serviço escolhido fica (6.201); se a vaga nova não o aceita, vale o primeiro dela, e o escolhido
+ * reaparece na volta a uma vaga que o aceita. A etiqueta "não marcou" segue o serviço marcado.
  * A vaga escolhida fica guardada pela guarnição e pela função (6.82.1): se a lista muda (outra pessoa ocupa uma vaga), o "Escalar" segue na vaga escolhida; se ela própria some, volta à vaga de
  * quando abre, e o serviço, ao primeiro dela.
  */
@@ -80,7 +81,7 @@ function LinhaDoTurno({ turno, salvando, aoEscolher }: { turno: Turno; salvando:
       {!opcao.semEscala && <Selecao
         aria-label={`Vaga de ${turno.faixa}`}
         value={chaveDaVaga(opcao)}
-        onChange={(e) => setEscolha({ vaga: e.target.value, servico: null })}
+        onChange={(e) => setEscolha({ vaga: e.target.value, servico: turnoEscolhido })}
         className="w-full"
       >
         {turno.vagas.map((v) => <option key={chaveDaVaga(v)} value={chaveDaVaga(v)}>{textoDaVaga(v, maisDeUmaGuarnicao)}</option>)}
