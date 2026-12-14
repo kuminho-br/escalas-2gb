@@ -768,6 +768,18 @@ describe('o lote move para a vaga quem está no turno sem guarnição (6.196)', 
     await waitFor(() => expect(within(h).getByRole('listitem')).toHaveTextContent('Moveu SD ANDRADE para Motorista, ABT, dia 5'));
   });
 
+  // 6.198: o mapa manda o motivo com a lista de vagas vazia
+  it('com "escolher a cada clique", quem não cabe em vaga nenhuma mostra o motivo, e o clique não abre o menu nem grava', async () => {
+    const f = apiDoMovimento({ sem: semVaga({ motivo: 'pede CNH D', vagas: [] }) });
+    await escolher('Vaga: escolher a cada clique');
+    const c = await celula('ANDRADE', 5);
+    await waitFor(() => expect(c).toHaveAttribute('title', 'pede CNH D'));
+    await userEvent.click(c);
+    expect(await screen.findByRole('alert')).toHaveTextContent('pede CNH D');
+    expect(screen.queryByRole('dialog', { name: 'Escolher a vaga' })).toBeNull();
+    expect(chamadasA(f, 'POST /api/escalas/e-1/alocacoes')).toBe(0);
+  });
+
   it('com "escolher a cada clique", o movimento que só o voluntariado trava abre com "Ignorar voluntariado"', async () => {
     apiDoMovimento({ sem: semVaga({ motivo: SEM_VOLUNTARIADO, motivoSemVoluntariado: null }) });
     const faixa = await escolher('Vaga: escolher a cada clique');

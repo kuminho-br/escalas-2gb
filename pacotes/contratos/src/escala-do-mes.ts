@@ -305,7 +305,7 @@ export type CelulaDoLote = {
   militarId: string; data: string; motivo: string | null; motivoSemVoluntariado?: string | null;
   /** 6.196: está neste turno sem guarnição: o clique numa vaga move esta alocação (sem gastar cota), em vez de escalar de novo */
   moverAlocacaoId?: string;
-  /** 6.196: só no mapa sem vaga, para o "escolher a cada clique": o que trava o movimento (os mesmos campos da célula) e as vagas do dia em que ele cabe */
+  /** 6.196: só no mapa sem vaga, para o "escolher a cada clique": o que trava o movimento (os mesmos campos da célula) e as vagas do dia em que ele cabe; sem nenhuma, o motivo diz por quê (6.198) */
   aoEscolher?: MovimentoDoLote;
 };
 export type MovimentoDoLote = { motivo: string | null; motivoSemVoluntariado?: string | null; vagas: VagaDoLote[] };
