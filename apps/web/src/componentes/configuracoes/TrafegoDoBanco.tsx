@@ -72,8 +72,8 @@ function Medicao({ dados }: { dados: Trafego }) {
       </dl>
 
       <div>
-        <h3 className="text-sm font-medium">Lido do banco por dia, nos últimos 7 dias</h3>
-        <ul aria-label="Lido do banco por dia, nos últimos 7 dias" className="mt-2 grid max-w-2xl grid-cols-7 items-end gap-2">
+        <h3 className="text-sm font-medium">Lido do banco por dia, nos 7 dias até o fim do período</h3>
+        <ul aria-label="Lido do banco por dia, nos 7 dias até o fim do período" className="mt-2 grid max-w-2xl grid-cols-7 items-end gap-2">
           {semana.map((d) => (
             <li key={d.dia} className="flex flex-col items-center gap-1 text-center text-apoio">
               <span className="tabular-nums">{formatarBytes(d.bytesLidos)}</span>

@@ -9,7 +9,8 @@ Para cada pedido à API, depois da resposta: uma chamada, as consultas feitas ao
 - A rota é o padrão (`/api/militares/:id`), nunca o caminho com números. Nada guarda quem pediu, qual militar ou qual parâmetro.
 - A gravação vem depois da resposta e nunca a atrasa nem a derruba: se falhar, a API só registra um aviso. A leitura do próprio medidor não conta.
 - O tamanho "lido" soma os campos do resultado (texto em UTF-8, arquivo pelos bytes, número e data por um tamanho fixo): é uma boa aproximação do que o banco mandou, não o número exato da rede. O "enviado" é antes da compressão.
-- Ficam de fora as consultas do login (Better Auth) e as da própria gravação do medidor.
+- Ficam de fora as consultas do login (Better Auth: a sessão de cada pedido) e as da própria gravação do medidor: "consultas" e "lido" saem um pouco abaixo do real nas rotas com login.
+- Um pedido recusado antes de chegar à rota (sem sessão ou sem permissão) fica na linha da regra que o recusou (por exemplo `/api/unidades/:u/grade/*`), e um endereço que não existe, em `/api/*`.
 
 ## Onde ver
 

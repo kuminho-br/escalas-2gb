@@ -86,7 +86,7 @@ describe('a tela Tráfego do banco', () => {
     const resumo = await screen.findByRole('group', { name: 'Resumo do período' });
     expect(within(resumo).getByText('Lido do banco')).toBeInTheDocument();
     expect(within(resumo).getAllByText('341 MB').length).toBeGreaterThan(0);
-    const semana = screen.getByRole('list', { name: 'Lido do banco por dia, nos últimos 7 dias' });
+    const semana = screen.getByRole('list', { name: 'Lido do banco por dia, nos 7 dias até o fim do período' });
     expect(within(semana).getAllByRole('listitem')).toHaveLength(7);
     expect(within(semana).getByText('310 MB')).toBeInTheDocument();
     expect(within(semana).getByText('100 MB')).toBeInTheDocument();

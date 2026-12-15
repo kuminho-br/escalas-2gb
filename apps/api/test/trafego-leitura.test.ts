@@ -103,4 +103,16 @@ describe('a gravação pelo app inteiro', () => {
     expect(JSON.stringify(rows)).not.toContain(unidade);
     expect(rows.find((r) => r.rota === '/api/unidades/:u/escalas')!.consultas).toBeGreaterThan(0);
   });
+
+  // revisão final: `routePath(c, -1)` pegava a ÚLTIMA rota que casa com o endereço (um `use('/militares/*')` registrado depois), e não a que respondeu
+  it('a rota gravada é a que respondeu, mesmo com um `use` de curinga registrado depois dela', async () => {
+    const id = '0f8b1c1e-6c1a-4a7e-9d2b-1a2b3c4d5e6f';
+    await api.pedir('admin', 'GET', `/api/militares/${id}`);
+    await api.pedir('admin', 'GET', `/api/militares/${id}/notas`);
+    await esperarGravacoes();
+    const rotas = (await api.banco.query<{ rota: string }>('select rota from trafego_por_rota order by rota')).rows.map((r) => r.rota);
+    expect(rotas).toContain('/api/militares/:id');
+    expect(rotas).not.toContain('/api/militares/*');
+    expect(JSON.stringify(rotas)).not.toContain(id);
+  });
 });

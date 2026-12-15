@@ -25,7 +25,8 @@ export async function esperarGravacoes(): Promise<void> {
 
 function rotaCasada(c: Parameters<MiddlewareHandler>[0]): string {
   try {
-    const r = routePath(c, -1);
+    // depois do next(), o índice da rota é o do último handler que RODOU (o que respondeu); o -1 pegaria o último que casa com o endereço, mesmo um curinga registrado depois
+    const r = routePath(c);
     return r ? r.slice(0, 200) : SEM_ROTA;
   } catch {
     return SEM_ROTA;
@@ -47,12 +48,16 @@ export function medidorDeTrafego(banco: Banco, opcoes: { agora?: () => Date } = 
 
   async function gravar(dados: { dia: string; rota: string; metodo: string; medida: Medida; bytesEnviados: number | null; copia: Response | null }): Promise<void> {
     try {
-      if (Date.now() < semTabelaAte) return;
+      if (Date.now() < semTabelaAte) {
+        void dados.copia?.body?.cancel();
+        return;
+      }
       let enviados = dados.bytesEnviados;
       if (enviados === null) enviados = dados.copia ? (await dados.copia.arrayBuffer()).byteLength : 0;
       const m = dados.medida;
       await foraDoPedido(() => banco.query(SQL_GRAVAR, [dados.dia, dados.rota, dados.metodo, m.consultas, m.linhas, m.bytesLidos, enviados]));
     } catch (e) {
+      void dados.copia?.body?.cancel().catch(() => {});
       if ((e as { code?: string } | null)?.code === TABELA_AUSENTE) {
         semTabelaAte = Date.now() + ESPERA_SEM_TABELA_MS;
         console.warn('Medidor de tráfego: a tabela trafego_por_rota ainda não existe (migração pendente).');
