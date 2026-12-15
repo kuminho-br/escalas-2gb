@@ -1,9 +1,10 @@
-import { mesPorExtenso, MSG_DESCANSO_DO_PJES, type MapaDoLote, type PainelDoDia } from 'contratos';
+import { mesPorExtenso, MSG_DESCANSO_DO_PJES, type GradeDoMes, type MapaDoLote, type PainelDoDia } from 'contratos';
 import { diasDoMes } from 'dominio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Consulta } from '../src/banco/banco.ts';
 import { hojeRecife, somarDias } from '../src/datas.ts';
-import { mapaDoLote } from '../src/escala/lote.ts';
+import { mapaDoLote, marcarTravasDoRemover } from '../src/escala/lote.ts';
+import { montarGradeDoMes } from '../src/grade/grade.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
@@ -47,6 +48,7 @@ const criarCota = async (quantidade: number) => {
 const escalar = (nome: string, servicoNome: string, turno: 'A' | 'B', data: string, vaga: { guarnicaoId: string; funcaoId: string } | null = null) =>
   api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[nome], data, turnoId: servico[servicoNome]![turno], guarnicaoId: vaga?.guarnicaoId ?? null, funcaoId: vaga?.funcaoId ?? null });
 const desfazer = (alocacaoId: string, vaga: { guarnicaoId: string | null; funcaoId: string | null }) => api.pedir('escalante', 'POST', `/api/alocacoes/${alocacaoId}/desfazer-escalada`, vaga);
+const limparAlocacoes = () => api.banco.query('delete from alocacao where escala_id = $1', [escalaId]);
 const existe = async (id: string) => (await api.banco.query('select 1 from alocacao where id = $1', [id])).rows.length === 1;
 
 beforeAll(async () => {
@@ -543,6 +545,8 @@ describe('o lote move para a vaga quem está no turno sem guarnição (6.196)', 
 // 6.203 (item 93): o lote não manda justificativa, então o clique num turno que já começou é recusado fora do rascunho; o mapa passa a travar a célula antes do clique
 describe('o turno que já começou (6.203)', () => {
   const COMECOU = 'Turno que já começou: use o painel do dia.';
+  const SO_ADMINISTRADOR = 'Esta escala já foi remessada. Só o administrador altera.';
+  const DIGA_O_MOTIVO = 'Diga o motivo da alteração (pelo menos 10 letras).';
   // meio-dia do dia 10: o turno das 7h já começou, o das 19h ainda não
   const agora = { dia: dia(10), minutos: 12 * 60 };
   const doPronto = async (turno: 'A' | 'B', vaga?: { guarnicaoId: string; funcaoId: string }) => (await mapaDoLote(api.banco, escalaId, mes, servico.Pronto![turno], api.ids.secao, { agora, vaga }))!;
@@ -566,12 +570,14 @@ describe('o turno que já começou (6.203)', () => {
 
   it.each(['previa', 'publicada', 'retificada', 'remessada'] as const)('com a escala em %s, o que já começou trava com a frase, para todos, e o que não começou segue', async (e) => {
     await estado(e);
+    // na remessada, o que não começou também trava, com a frase da remessa (6.206)
+    const semComecar = e === 'remessada' ? SO_ADMINISTRADOR : null;
     const a = await doPronto('A');
     expect(a.celulas.filter((c) => c.data <= dia(10)).every((c) => c.motivo === COMECOU)).toBe(true);
-    expect(celula(a, 'ECHO', dia(11))!.motivo).toBeNull();
+    expect(celula(a, 'ECHO', dia(11))!.motivo).toBe(semComecar);
     const b = await doPronto('B');
     expect(celula(b, 'ECHO', dia(9))!.motivo).toBe(COMECOU);
-    expect(celula(b, 'ECHO', dia(10))!.motivo).toBeNull();
+    expect(celula(b, 'ECHO', dia(10))!.motivo).toBe(semComecar);
   });
 
   it('quem está no turno sem guarnição não é oferecido para uma vaga no que já começou (com vaga e em "escolher a cada clique")', async () => {
@@ -582,5 +588,67 @@ describe('o turno que já começou (6.203)', () => {
     expect(celula(await doPronto('A', vaga), 'ECHO', dia(10))).toEqual({ militarId: militar.ECHO, data: dia(10), motivo: COMECOU });
     expect(celula(await doPronto('A'), 'ECHO', dia(10))).toEqual({ militarId: militar.ECHO, data: dia(10), motivo: COMECOU });
     expect(celula(await doPronto('A', vaga), 'ECHO', dia(12))!.moverAlocacaoId).toEqual(expect.any(String));
+  });
+
+  // 6.206: na escala remessada, o que não começou também é recusado no clique; o mapa diz a frase que o servidor daria a quem clica
+  it.each([['escalante', 403, SO_ADMINISTRADOR], ['admin', 400, DIGA_O_MOTIVO]] as const)('remessada: para o %s, o turno futuro trava com a frase que o clique daria (%i)', async (quem, status, frase) => {
+    await limparAlocacoes();
+    await estado('remessada');
+    await alocar('ECHO', 'Pronto', 'A', dia(12));
+    for (const q of ['', `&guarnicaoId=${abt}&funcaoId=${motorista}`]) {
+      const r = await api.pedir(quem, 'GET', `/api/escalas/${escalaId}/mes/${mes}/lote?turnoId=${servico.Pronto!.A}${q}`);
+      expect(r.status).toBe(200);
+      const corpo = (await r.json()) as MapaDoLote;
+      expect(corpo.celulas.length).toBeGreaterThan(0);
+      expect(corpo.celulas.filter((c) => c.motivo !== frase)).toEqual([]);
+      // quem está no turno sem guarnição também não é oferecido para a vaga
+      expect(celula(corpo, 'ECHO', dia(12))).toEqual({ militarId: militar.ECHO, data: dia(12), motivo: frase });
+    }
+    const clique = await api.pedir(quem, 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.DELTA, data: dia(12), turnoId: servico.Pronto!.A, guarnicaoId: null, funcaoId: null });
+    expect(clique.status).toBe(status);
+    expect(((await clique.json()) as { erro: string }).erro).toBe(frase);
+  });
+
+  // 6.206: o Remover do lote não tem mapa: a Grade diz, em cada serviço, por que o clique seria recusado
+  describe('o Remover (6.206)', () => {
+    const blocoDe = (g: GradeDoMes, id: string) => g.grupos.flatMap((x) => x.linhas).flatMap((l) => Object.values(l.dias).flat()).find((b) => b.alocacaoId === id)!;
+    const ids: Record<string, string> = {};
+    const marcada = async (quem: 'escalante' | 'admin' = 'escalante') => marcarTravasDoRemover(api.banco, api.usuarios[quem], await montarGradeDoMes(api.banco, api.ids.secao, mes), agora);
+    const travas = (g: GradeDoMes) => Object.fromEntries(Object.entries(ids).map(([nome, id]) => [nome, blocoDe(g, id).travaNoLote ?? null]));
+    beforeAll(async () => {
+      await limparAlocacoes();
+      ids.ontem = await alocar('ECHO', 'Pronto', 'A', dia(9));
+      ids.hojeA = await alocar('DELTA', 'Pronto', 'A', dia(10));
+      ids.hojeB = await alocar('ALFA', 'Pronto', 'B', dia(10));
+      ids.depois = await alocar('ECHO', 'Pronto', 'A', dia(11));
+      // o serviço "Não usa escala nem guarnição" (6.106): sem escala, fora da trava do passado
+      const solto = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Sobreaviso', tipo: 'ordinario', cor: '#2F8F5B', sem_escala: true });
+      const turnoSolto = await inserir(api.banco, 'turno', { servico_id: solto, letra: 'A', inicio: '07:00', fim: '19:00' });
+      ids.semEscala = await inserir(api.banco, 'alocacao', { militar_id: militar.DELTA, escala_id: null, servico_id: solto, turno_id: turnoSolto, data: dia(3), origem: 'manual' });
+    });
+    afterAll(async () => {
+      await api.banco.query('delete from alocacao where id = $1', [ids.semEscala]);
+    });
+
+    it('em rascunho nenhum serviço trava', async () => {
+      await estado(null);
+      expect(travas(await marcada())).toEqual({ ontem: null, hojeA: null, hojeB: null, depois: null, semEscala: null });
+    });
+
+    it.each(['previa', 'publicada', 'retificada'] as const)('em %s trava o que já começou; o que não começou e o serviço sem escala seguem', async (e) => {
+      await estado(e);
+      expect(travas(await marcada())).toEqual({ ontem: COMECOU, hojeA: COMECOU, hojeB: null, depois: null, semEscala: null });
+    });
+
+    it.each([['escalante', 403, SO_ADMINISTRADOR], ['admin', 400, DIGA_O_MOTIVO]] as const)('remessada: para o %s, o futuro trava com a frase que o Remover daria (%i)', async (quem, status, frase) => {
+      await estado('remessada');
+      expect(travas(await marcada(quem))).toEqual({ ontem: COMECOU, hojeA: COMECOU, hojeB: frase, depois: frase, semEscala: null });
+      // a rota da Grade manda a marca (o mês do teste ainda não começou)
+      const grade = (await (await api.pedir(quem, 'GET', `${secao()}/grade/${mes}`)).json()) as GradeDoMes;
+      expect(blocoDe(grade, ids.depois!).travaNoLote).toBe(frase);
+      const clique = await api.pedir(quem, 'DELETE', `/api/alocacoes/${ids.depois}`);
+      expect(clique.status).toBe(status);
+      expect(((await clique.json()) as { erro: string }).erro).toBe(frase);
+    });
   });
 });

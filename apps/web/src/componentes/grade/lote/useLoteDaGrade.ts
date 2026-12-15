@@ -80,12 +80,25 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
   const porChave = new Map<string, CelulaDoLote>(unidadesDoMapa.flatMap((u, i) => (mapas[i]?.data?.celulas ?? []).map((c) => [`${u}|${chaveDa(c.militarId, c.data)}`, c] as const)));
   const mapaDa = (u: string) => mapas[unidadesDoMapa.indexOf(u)]?.data;
   const erroDoMapaDa = (u: string) => mapas[unidadesDoMapa.indexOf(u)]?.error;
-  // as vagas por função da lista: as que os mapas deste serviço e turno trouxeram. Ficam guardadas para a lista não encolher enquanto o mapa de uma vaga é buscado
-  const vagasVistas = useRef<{ de: string; vagas: VagaDoLote[] }>({ de: '', vagas: [] });
+  // as vagas por função da lista: as que os mapas deste serviço e turno trouxeram, guardadas por unidade. Assim a lista não encolhe enquanto o mapa de uma vaga é buscado, nem quando o mapa da
+  // outra unidade recusa a vaga escolhida (6.206)
+  const vagasVistas = useRef<{ de: string; porUnidade: Map<string, VagaDoLote[]> }>({ de: '', porUnidade: new Map() });
   const deAgora = `${atual?.chave}|${turno?.id}|${mes}`;
-  const vindas = [...new Map(mapas.flatMap((m) => m.data?.vagas ?? []).map((v) => [chaveDaVaga(v), v])).values()];
-  if (vindas.length) vagasVistas.current = { de: deAgora, vagas: vindas };
-  const vagasDaLista = vagasVistas.current.de === deAgora ? vagasVistas.current.vagas : [];
+  if (vagasVistas.current.de !== deAgora) vagasVistas.current = { de: deAgora, porUnidade: new Map() };
+  const porVaga = new Map<string, { vaga: VagaDoLote; unidades: string[] }>();
+  unidadesDoMapa.forEach((u, i) => {
+    const vindas = mapas[i]?.data?.vagas;
+    if (vindas) vagasVistas.current.porUnidade.set(u, vindas);
+    for (const v of vagasVistas.current.porUnidade.get(u) ?? []) porVaga.set(chaveDaVaga(v), { vaga: v, unidades: [...(porVaga.get(chaveDaVaga(v))?.unidades ?? []), u] });
+  });
+  const vagasDaLista = [...porVaga.values()].map((x) => x.vaga);
+  // o mesmo rótulo em guarnições de unidades diferentes diz de qual unidade é cada uma (6.206)
+  const unidadesDaVaga = (chave: string) => (porVaga.get(chave)?.unidades ?? []).map((u) => siglas.get(u)).join(', ');
+  const rotuloNaLista = (v: VagaDoLote) => {
+    const minhas = unidadesDaVaga(chaveDaVaga(v));
+    const repetido = [...porVaga].some(([chave, x]) => x.vaga.rotulo === v.rotulo && unidadesDaVaga(chave) !== minhas);
+    return repetido && minhas ? `${v.rotulo} (${minhas})` : v.rotulo;
+  };
   // a escolhida continua na lista mesmo que o mapa dela falhe
   const vagasComAEscolhida = vagaDeFuncao && !vagasDaLista.some((v) => chaveDaVaga(v) === chaveDaVaga(vagaDeFuncao)) ? [...vagasDaLista, vagaDeFuncao] : vagasDaLista;
   // as células "feitas": no Escalar (e no mover, 6.196), só as do turno de agora (em outro turno do mesmo dia quem diz é o mapa); no Remover, as do que foi removido
@@ -301,11 +314,14 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     const foraDoVinculo = !!linha.foraDoVinculo?.includes(data) && blocos.length === 0;
     if (config.modo === 'remover') {
       // com "Todos", acendem todos os serviços; com um serviço escolhido, só os daquele serviço e turno (o resto apaga)
-      const acesos = new Set(blocos.filter((b) => !removidas.has(b.alocacaoId) && (config.todos || (b.servico.id === atual?.servicoId && b.letra === turno?.letra))).map((b) => b.alocacaoId));
+      const doFiltro = blocos.filter((b) => !removidas.has(b.alocacaoId) && (config.todos || (b.servico.id === atual?.servicoId && b.letra === turno?.letra)));
+      // o que o servidor recusaria no clique (o turno que já começou, a escala remessada) não acende: a Grade traz o motivo (6.206)
+      const acesos = new Set(doFiltro.filter((b) => !b.travaNoLote).map((b) => b.alocacaoId));
       if (ocupada) return { tipo: 'travada', motivo: 'Gravando…', ocupada, acesos };
       if (feitasDoRemover.has(chave) && acesos.size === 0) return { tipo: 'feita', motivo: null, ocupada, acesos };
       if (foraDoVinculo) return { tipo: 'travada', motivo: MOTIVO_FORA_DO_VINCULO, ocupada, acesos };
-      return acesos.size > 0 ? { tipo: 'alvo', motivo: null, ocupada, acesos } : { tipo: 'apagada', motivo: null, ocupada, acesos };
+      if (acesos.size > 0) return { tipo: 'alvo', motivo: null, ocupada, acesos };
+      return doFiltro.length ? { tipo: 'travada', motivo: doFiltro[0]!.travaNoLote!, ocupada, acesos } : { tipo: 'apagada', motivo: null, ocupada, acesos };
     }
     if (ocupada) return { tipo: 'travada', motivo: 'Gravando…', ocupada, acesos: null };
     if (feitasDoEscalar.has(chave)) return { tipo: 'feita', motivo: null, ocupada, acesos: null };
@@ -336,7 +352,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     turnos: (atual?.turnos ?? []).map((t) => ({ id: t.id, texto: `Turno ${t.letra}, ${t.inicio} às ${t.fim}` })),
     turno: turno?.id ?? '',
     vaga: typeof config.vaga === 'object' ? chaveDaVaga(config.vaga) : config.vaga,
-    vagas: vagasComAEscolhida.map((v) => ({ chave: chaveDaVaga(v), rotulo: v.rotulo })),
+    vagas: vagasComAEscolhida.map((v) => ({ chave: chaveDaVaga(v), rotulo: rotuloNaLista(v) })),
     ignorarVoluntariado: config.ignorarVoluntariado,
     feitos,
     resta,
