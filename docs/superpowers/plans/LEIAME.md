@@ -188,7 +188,7 @@
 | [2026-12-14-fase6-210-3-ocorrencias-endereco-e-mapa.md](2026-12-14-fase6-210-3-ocorrencias-endereco-e-mapa.md) | 6.210.3: ocorrências, o endereço e o mapa | PLANEJAMENTO | em produção (#717) |
 | [2026-12-14-fase6-210-4-ocorrencias-tabela-espelho-e-incendios.md](2026-12-14-fase6-210-4-ocorrencias-tabela-espelho-e-incendios.md) | 6.210.4: ocorrências, a Tabela, o Espelho e os Incêndios | PLANEJAMENTO | em produção (#714) |
 | [2026-12-15-fase6-211-cota-reconhece-o-fixo-pelo-nome.md](2026-12-15-fase6-211-cota-reconhece-o-fixo-pelo-nome.md) | 6.211: a cota reconhece o serviço fixo pelo nome (o JES da 2ª SB) | PLANEJAMENTO | em produção (#715) |
-| [2026-12-15-fase6-212-acabamentos-dos-temas-e-das-ocorrencias.md](2026-12-15-fase6-212-acabamentos-dos-temas-e-das-ocorrencias.md) | 6.212: acabamentos dos temas e das ocorrências | PLANEJAMENTO | com a DESENVOLVIMENTO 2 |
+| [2026-12-15-fase6-212-acabamentos-dos-temas-e-das-ocorrencias.md](2026-12-15-fase6-212-acabamentos-dos-temas-e-das-ocorrencias.md) | 6.212: acabamentos dos temas e das ocorrências | PLANEJAMENTO | em produção (#719) |
 | [2026-12-15-fase6-213-economia-de-trafego.md](2026-12-15-fase6-213-economia-de-trafego.md) | 6.213: a economia de tráfego do banco | PLANEJAMENTO | em produção (#718) |
 | [2026-12-15-fase6-214-medidor-de-trafego.md](2026-12-15-fase6-214-medidor-de-trafego.md) | 6.214: o medidor de tráfego por rota (migração 0110) | PLANEJAMENTO | em produção (#716) |
 | [2026-12-15-fase6-210-5-ocorrencias-fila-sem-sinal.md](2026-12-15-fase6-210-5-ocorrencias-fila-sem-sinal.md) | 6.210.5: ocorrências, a fila sem sinal (migração 0111) | PLANEJAMENTO | com a DESENVOLVIMENTO |
