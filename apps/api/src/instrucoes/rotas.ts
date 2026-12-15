@@ -1,5 +1,5 @@
 // As rotas das instruções (6.88): o cronograma e o material (a gestão da unidade), o depósito de arquivos, a leitura (cada militar, ou a gestão por ele) e a função do adjunto de dia.
-import { AlteracaoDaInstrucao, ConfigDoAdjuntoNova, Data, Id, LeituraPorOutro, MaterialNovo, NovaInstrucao, NovoRegistroDoAdjunto } from 'contratos';
+import { AlteracaoDaInstrucao, ConfigDoAdjuntoNova, Data, Id, LeituraPorOutro, MaterialNovo, MesDasFotos, NovaInstrucao, NovoRegistroDoAdjunto } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, podeNoAssunto, temPapel, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -7,7 +7,9 @@ import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
-import { adjuntoEscalado, deServicoNoDia, gravarAplicacao, lerAplicacao, podeRegistrar, RecusaDoAdjuntoQueSaiu } from './aplicacao.ts';
+import { diaDeServicoDe, noDiaDeServico } from '../escala/dia-de-servico.ts';
+import { adjuntoEscalado, deServicoNoDia, gravarAplicacao, lerAplicacao, MSG_SO_NO_PROPRIO_DIA, podeRegistrar, RecusaDoAdjuntoQueSaiu } from './aplicacao.ts';
+import { apagarFotos, apagarFotosDoMes, ehSictDe, fotoDaUnidade, guardarFoto, mesesComFoto, MSG_FOTO_NAO_ENCONTRADA, podeApagarFoto } from './fotos.ts';
 import { painelDaSemana } from './painel.ts';
 import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE, respostaDoArquivo } from './arquivos.ts';
 import { cadeiaDaUnidade, configDoAdjunto, instrucoesDaUnidade, lerInstrucao, lotacaoVigente, militarVeAUnidade, minhasInstrucoes, unidadeDaInstrucao, vigentesNaUnidade } from './cronograma.ts';
@@ -21,7 +23,7 @@ const MSG_COM_REGISTROS = 'Esta instrução já tem leituras ou registros do adj
 export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
-  for (const caminho of ['/instrucoes', '/instrucoes/*', '/materiais/*', '/arquivos/*', '/minhas-instrucoes', '/unidades/:u/instrucoes', '/unidades/:u/instrucoes/*', '/unidades/:u/aplicacao']) r.use(caminho, sessao);
+  for (const caminho of ['/instrucoes', '/instrucoes/*', '/materiais/*', '/arquivos/*', '/minhas-instrucoes', '/unidades/:u/instrucoes', '/unidades/:u/instrucoes/*', '/unidades/:u/aplicacao', '/unidades/:u/aplicacao/*']) r.use(caminho, sessao);
 
   const militarDaConta = async (c: Context<AmbienteApi>): Promise<string | null> => (await dep.banco.query<{ militar_id: string }>('select militar_id from usuario where id = $1 and ativo', [c.get('usuarioId')])).rows[0]?.militar_id ?? null;
   /** A unidade da instrução (404 se o id não é de uma). */
@@ -124,7 +126,8 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
         const d = corpo.dados;
         if ('arquivoId' in d) {
           const doDeposito = await lerArquivo(dep.banco, d.arquivoId);
-          if (!doDeposito || doDeposito.unidadeId !== i.unidadeId) return c.json({ erro: 'Arquivo não encontrado.' }, 400);
+          // a foto de um registro não vira material (tirar o material apagaria o arquivo dela)
+          if (!doDeposito || doDeposito.unidadeId !== i.unidadeId || (await dep.banco.query('select 1 from instrucao_foto where arquivo_id = $1', [d.arquivoId])).rows.length) return c.json({ erro: 'Arquivo não encontrado.' }, 400);
         }
         await comUsuario(dep.banco, usuarioId, async (tx) => {
           await tx.query('insert into instrucao_material (instrucao_id, titulo, link, arquivo_id, ordem) values ($1, $2, $3, $4, $5)', [i.id, d.titulo, 'link' in d ? d.link : null, 'arquivoId' in d ? d.arquivoId : null, await proximaOrdem(tx)]);
@@ -157,8 +160,8 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
   // ---- o depósito: baixar um arquivo. Vê quem tem nível de acesso na unidade (ou acima) e quem é lotado nela ou numa de baixo ----
   r.get('/arquivos/:id', async (c) => {
     const id = c.req.param('id') ?? '';
-    // a capa e o anexo de uma publicação (6.102.5) só saem pela rota dela: assim a retirada vale também para o arquivo
-    const a = Id.safeParse(id).success && !(await dep.banco.query('select 1 from publicacao where capa_id = $1 or anexo_arquivo_id = $1', [id])).rows.length ? await lerArquivo(dep.banco, id) : null;
+    // a capa e o anexo de uma publicação (6.102.5) só saem pela rota dela: assim a retirada vale também para o arquivo; a foto de um registro (6.204), também só pela dela, que tem outro alcance
+    const a = Id.safeParse(id).success && !(await dep.banco.query('select 1 from publicacao where capa_id = $1 or anexo_arquivo_id = $1 union all select 1 from instrucao_foto where arquivo_id = $1', [id])).rows.length ? await lerArquivo(dep.banco, id) : null;
     if (!a) return c.json({ erro: 'Arquivo não encontrado.' }, 404);
     const hoje = hojeRecife();
     const militarId = await militarDaConta(c);
@@ -172,16 +175,18 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const militarId = await militarDaConta(c);
     if (!militarId) return c.json({ vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, deServicoHoje: null });
     const hoje = hojeRecife();
+    // o registro segue o dia de serviço (6.204): antes das 8h, quem está de serviço é o de ontem, e é o dia dele que se registra
+    const diaDoRegistro = diaDeServicoDe();
     const minhas = await minhasInstrucoes(dep.banco, militarId, hoje);
     // o adjunto de dia escalado hoje na unidade da lotação dele, com instrução vigente: o cartão leva ao registro do dia (e volta ao normal quando o registro é enviado)
     const lotacao = await lotacaoVigente(dep.banco, militarId, hoje);
     // quem está de serviço hoje na unidade da lotação (o adjunto ou quem o substitui) acha o registro no menu (6.117)
-    if (lotacao && (await deServicoNoDia(dep.banco, lotacao, hoje)).some((p) => p.militarId === militarId)) minhas.deServicoHoje = { unidadeId: lotacao };
-    if (lotacao && (await adjuntoEscalado(dep.banco, lotacao, hoje))?.militarId === militarId) {
-      const vigentes = await vigentesNaUnidade(dep.banco, lotacao, hoje);
+    if (lotacao && (await deServicoNoDia(dep.banco, lotacao, diaDoRegistro)).some((p) => p.militarId === militarId)) minhas.deServicoHoje = { unidadeId: lotacao };
+    if (lotacao && (await adjuntoEscalado(dep.banco, lotacao, diaDoRegistro))?.militarId === militarId) {
+      const vigentes = await vigentesNaUnidade(dep.banco, lotacao, diaDoRegistro);
       if (vigentes.length) {
-        const enviado = (await dep.banco.query('select 1 from instrucao_aplicacao where unidade_id = $1 and data = $2::date and instrucao_id = any($3::uuid[])', [lotacao, hoje, vigentes.map((i) => i.id)])).rows.length > 0;
-        minhas.registrarHoje = { unidadeId: lotacao, data: hoje, enviado };
+        const enviado = (await dep.banco.query('select 1 from instrucao_aplicacao where unidade_id = $1 and data = $2::date and instrucao_id = any($3::uuid[])', [lotacao, diaDoRegistro, vigentes.map((i) => i.id)])).rows.length > 0;
+        minhas.registrarHoje = { unidadeId: lotacao, data: diaDoRegistro, enviado };
       }
     }
     return c.json(minhas);
@@ -225,7 +230,7 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
   const DATA = { test: (s: string) => Data.safeParse(s).success };
   r.get('/unidades/:u/aplicacao', async (c) => {
     const unidadeId = c.req.param('u');
-    const data = c.req.query('data') ?? hojeRecife();
+    const data = c.req.query('data') ?? diaDeServicoDe();
     const horario = c.req.query('horario') || null;
     const instrucaoId = c.req.query('instrucaoId') || null;
     if (!DATA.test(data) || (horario && !/^([01]\d|2[0-3]):[0-5]\d$/.test(horario)) || (instrucaoId && !Id.safeParse(instrucaoId).success)) return c.json({ erro: 'Data, horário ou instrução inválidos.' }, 400);
@@ -240,7 +245,7 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (!existe) return c.json({ erro: 'Unidade não encontrada.' }, 404);
     // a permissão vem antes da validação do corpo (quem não pode não fica sabendo do formato); o dia do pedido, se houver, é o que conta
     const pedido = (await c.req.raw.clone().json().catch(() => null)) as { data?: unknown } | null;
-    const diaDoPedido = typeof pedido?.data === 'string' && DATA.test(pedido.data) ? pedido.data : hojeRecife();
+    const diaDoPedido = typeof pedido?.data === 'string' && DATA.test(pedido.data) ? pedido.data : diaDeServicoDe();
     if (!(await podeRegistrar(dep.banco, unidadeId, diaDoPedido, c.get('usuarioId')))) return c.json({ erro: 'Só quem estava de serviço nesta unidade no dia, ou o gestor, registra a instrução.' }, 403);
     const corpo = await lerCorpo(c, NovoRegistroDoAdjunto);
     if (!corpo.ok) return corpo.resposta;
@@ -254,6 +259,70 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
       throw e;
     }
     return c.json(await lerAplicacao(dep.banco, { unidadeId, data: d.data, horario: null, instrucaoId: d.instrucaoId, usuarioId: c.get('usuarioId') }));
+  });
+
+  // ---- as fotos do registro (6.204): sobem uma a uma, antes do envio dele ----
+  const unidadeDoCaminho = async (c: Context<AmbienteApi>): Promise<string | null> => {
+    const u = c.req.param('u') ?? '';
+    return Id.safeParse(u).success && (await dep.banco.query('select 1 from unidade where id = $1', [u])).rows.length > 0 ? u : null;
+  };
+  r.post('/unidades/:u/aplicacao/fotos', async (c) => {
+    const unidadeId = await unidadeDoCaminho(c);
+    if (!unidadeId) return c.json({ erro: 'Unidade não encontrada.' }, 404);
+    const form = await c.req.parseBody().catch(() => null);
+    const data = typeof form?.data === 'string' && DATA.test(form.data) ? form.data : diaDeServicoDe();
+    const usuarioId = c.get('usuarioId');
+    if (!(await podeRegistrar(dep.banco, unidadeId, data, usuarioId))) return c.json({ erro: 'Só quem estava de serviço nesta unidade no dia, ou o gestor, registra a instrução.' }, 403);
+    if (!noDiaDeServico(data) && !(await temPapel(dep.banco, usuarioId, unidadeId, GESTAO, hojeRecife()))) return c.json({ erro: MSG_SO_NO_PROPRIO_DIA }, 400);
+    const arquivo = form?.arquivo;
+    if (!(arquivo instanceof File)) return c.json({ erro: 'Escolha a foto.' }, 400);
+    if (arquivo.size > TAMANHO_MAXIMO) return c.json({ erro: MSG_ARQUIVO_GRANDE }, 400);
+    const conteudo = new Uint8Array(await arquivo.arrayBuffer());
+    try {
+      const id = await comUsuario(dep.banco, usuarioId, (tx) => guardarFoto(tx, unidadeId, usuarioId, { nome: arquivo.name, tipo: arquivo.type, conteudo }));
+      return c.json({ id }, 201);
+    } catch (e) {
+      if (e instanceof RecusaDoArquivo) return c.json({ erro: e.message }, 400);
+      throw e;
+    }
+  });
+  /** Ver a foto: quem registra aquele dia, quem apaga e quem tem nível de acesso na unidade. */
+  r.get('/unidades/:u/aplicacao/fotos/:id', async (c) => {
+    const unidadeId = await unidadeDoCaminho(c);
+    const id = c.req.param('id') ?? '';
+    const foto = unidadeId && Id.safeParse(id).success ? await fotoDaUnidade(dep.banco, unidadeId, id) : null;
+    if (!unidadeId || !foto) return c.json({ erro: MSG_FOTO_NAO_ENCONTRADA }, 404);
+    const usuarioId = c.get('usuarioId');
+    const pode = (await podeRegistrar(dep.banco, unidadeId, foto.data, usuarioId)) || (await temPapel(dep.banco, usuarioId, unidadeId, CADASTRO, hojeRecife())) || (await ehSictDe(dep.banco, usuarioId, unidadeId));
+    if (!pode) return c.json({ erro: 'Você não tem acesso a esta foto.' }, 403);
+    const a = foto.arquivoId ? await lerArquivo(dep.banco, foto.arquivoId) : null;
+    return a ? respostaDoArquivo(a, 'inline') : c.json({ erro: MSG_FOTO_NAO_ENCONTRADA }, 404);
+  });
+  r.delete('/unidades/:u/aplicacao/fotos/:id', async (c) => {
+    const unidadeId = await unidadeDoCaminho(c);
+    const id = c.req.param('id') ?? '';
+    const foto = unidadeId && Id.safeParse(id).success ? await fotoDaUnidade(dep.banco, unidadeId, id) : null;
+    if (!unidadeId || !foto?.arquivoId) return c.json({ erro: MSG_FOTO_NAO_ENCONTRADA }, 404);
+    if (!(await podeApagarFoto(dep.banco, c.get('usuarioId'), unidadeId))) return c.json({ erro: 'Só o gestor da unidade ou a SICT apaga uma foto.' }, 403);
+    await comUsuario(dep.banco, c.get('usuarioId'), (tx) => apagarFotos(tx, c.get('usuarioId'), [id]));
+    return c.json({ id });
+  });
+
+  /** O zeramento do mês (6.204): a conta por mês e o apagar, só para a SICT. */
+  r.get('/unidades/:u/instrucoes/fotos', async (c) => {
+    const unidadeId = await unidadeDoCaminho(c);
+    if (!unidadeId) return c.json({ erro: 'Unidade não encontrada.' }, 404);
+    if (!(await ehSictDe(dep.banco, c.get('usuarioId'), unidadeId))) return c.json({ erro: 'Só a SICT apaga as fotos do mês.' }, 403);
+    return c.json(await mesesComFoto(dep.banco, c.get('usuarioId'), unidadeId));
+  });
+  r.post('/unidades/:u/instrucoes/fotos/apagar-mes', async (c) => {
+    const unidadeId = await unidadeDoCaminho(c);
+    if (!unidadeId) return c.json({ erro: 'Unidade não encontrada.' }, 404);
+    if (!(await ehSictDe(dep.banco, c.get('usuarioId'), unidadeId))) return c.json({ erro: 'Só a SICT apaga as fotos do mês.' }, 403);
+    const corpo = await lerCorpo(c, MesDasFotos);
+    if (!corpo.ok) return corpo.resposta;
+    const apagadas = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => apagarFotosDoMes(tx, c.get('usuarioId'), unidadeId, corpo.dados.mes));
+    return c.json({ apagadas });
   });
 
   // ---- o painel da semana: só lê ----

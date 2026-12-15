@@ -62,6 +62,8 @@ Mostra, por unidade e semana, e nunca guarda dado próprio (tudo sai das tabelas
 
 ## Saída do Laboratório (decisões do usuário, 14/12/2026)
 
+As decisões 13 a 16 (o dia de serviço e as fotos) estão na 6.204, com as regras RN-148 e RN-149; as 12 e 17 (a saída para o sistema real e o quiz) ficam para a 6.205.
+
 O cronograma foi construído e testado no Laboratório (6.88 e 6.117). Agora vai para o sistema real.
 
 12. **O cronograma e o quiz saem do Laboratório** e vão para o sistema real, com o efetivo real. O Laboratório continua existindo, sem essas duas ferramentas. O que foi gravado nos testes fica no espelho: no real, as duas começam vazias.
