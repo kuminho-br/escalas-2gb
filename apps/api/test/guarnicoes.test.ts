@@ -45,7 +45,7 @@ describe('guarnições', () => {
     expect(f).not.toHaveProperty('atividade');
     expect(f.versoes).toEqual([
       {
-        vigencia: atual, viatura: 'ABT-01', tipoViatura: 'Auto Bomba Tanque', prioridade: 1, ativa: true,
+        vigencia: atual, viatura: 'ABT-01', tipoViatura: 'Auto Bomba Tanque', telefoneFuncional: null, prioridade: 1, ativa: true,
         composicao: [
           { funcaoId: funcaoSb, funcao: 'Combatente', minimo: 1, maximo: 3, cnhExigida: null },
           { funcaoId: funcaoGb, funcao: 'Motorista', minimo: 1, maximo: 1, cnhExigida: 'D' },

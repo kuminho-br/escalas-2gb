@@ -11,6 +11,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { lerCorpo } from '../erros.ts';
 import { grupamentoDe, pessoaNoInstante, veOcorrencia, type Pessoa } from './acesso.ts';
+import { cadastrosDasOcorrencias } from './cadastros.ts';
 import * as ciclo from './ciclo.ts';
 import { mensagemDa } from './mensagem.ts';
 import { baixar, conferirBaixa, painel, voltar } from './painel.ts';
@@ -64,7 +65,8 @@ async function catalogos(c: Consulta): Promise<CatalogosDeOcorrencias> {
 export function rotasOcorrencias(dep: { banco: Banco; auth: Auth; agora?: () => Date }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
-  for (const caminho of ['/ocorrencias', '/ocorrencias/*', '/empenhos/*', '/guarnicoes/:id/baixa', '/guarnicoes/:id/voltou']) r.use(caminho, sessao);
+  for (const caminho of ['/ocorrencias', '/ocorrencias/*', '/empenhos/*', '/guarnicoes/:id/baixa', '/guarnicoes/:id/voltou', '/unidades/:u/ocorrencias/*']) r.use(caminho, sessao);
+  cadastrosDasOcorrencias(r, dep);
 
   const agora = () => dep.agora?.() ?? new Date();
   const pessoa = (c: Context<AmbienteApi>, banco: Consulta = dep.banco) => pessoaNoInstante(banco, c.get('usuarioId'), agora());
