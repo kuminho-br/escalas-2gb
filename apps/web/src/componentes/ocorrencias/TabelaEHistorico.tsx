@@ -15,10 +15,11 @@ import { Espera } from '@/componentes/resposta/Espera';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/componentes/ui/dialog';
+import { useEhCelular } from '@/lib/useEhCelular';
 import { cn } from '@/lib/utils';
 import { DetalheDaOcorrencia, type AcaoDoDetalhe } from './DetalheDaOcorrencia';
 import { Formularios, type JanelaAberta } from './Formularios';
-import { areaInformada, classeDe, diaCompleto, hora, somarDiasDeServico, tituloDe } from './formatos';
+import { areaInformada, diaCompleto, hora, somarDiasDeServico, tituloDe } from './formatos';
 import { SeloDaAnulada, SeloDoEstado } from './pecas';
 import { SeletorDeDia, useHojeDeServico } from './SeletorDeDia';
 import { FalhaDoServico, nomeDe } from './TelaDeOcorrencias';
@@ -55,13 +56,13 @@ function Linha({ o, aberta, aoAbrir }: { o: Ocorrencia; aberta: boolean; aoAbrir
         >
           {tituloDe(o)}
         </button>
-        <small className="block text-apoio text-apagado">{classeDe(o)}</small>
+        <small className="block text-apoio text-apagado">{[o.natureza.nome, o.grupo?.nome].filter(Boolean).join(' › ')}</small>
       </td>
       <td className="px-3 py-2.5">
         {o.municipio.nome}
         <small className="block text-apoio text-apagado">{o.unidade.sigla}</small>
       </td>
-      <td className="px-3 py-2.5">{guarnicoes.length ? guarnicoes.join(', ') : <span className="text-apagado">Nenhuma</span>}</td>
+      <td className="px-3 py-2.5 whitespace-nowrap">{guarnicoes.length ? guarnicoes.join(', ') : <span className="text-apagado">Nenhuma</span>}</td>
       <td className="px-3 py-2.5">
         {o.encerramento ? (
           <>
@@ -72,7 +73,7 @@ function Linha({ o, aberta, aoAbrir }: { o: Ocorrencia; aberta: boolean; aoAbrir
           <span className="text-apagado">Aberta</span>
         )}
       </td>
-      <td className="px-3 py-2.5">{o.registradaPor}</td>
+      <td className="px-3 py-2.5 whitespace-nowrap">{o.registradaPor}</td>
     </tr>
   );
 }
@@ -86,6 +87,7 @@ export function TabelaEHistorico({ eu, busca, aoMudar, padrao = 'hoje' }: { eu: 
   const horarios = useHorarios(acoes);
   const avisar = useAviso();
   const navegar = useNavigate();
+  const celular = useEhCelular();
   const [janela, setJanela] = useState<JanelaAberta | null>(null);
   const tabela = consulta.data;
   const historico = dia < hoje;
@@ -105,45 +107,48 @@ export function TabelaEHistorico({ eu, busca, aoMudar, padrao = 'hoje' }: { eu: 
   // os formulários leem as ocorrências e as guarnições do serviço: aqui só as da tabela (o empenho se faz na tela das ocorrências)
   const doServico: ServicoDeOcorrencias | null = !tabela ? null : { dia, ocorrencias: tabela.ocorrencias, guarnicoes: [], versao: '', eu: { despacha: false, por: null, podeAssumir: false, unidadeSugeridaId: null } };
 
+  const filtros = (
+    <>
+      <div role="group" aria-label="Estado" className="flex flex-wrap gap-1">
+        {ESTADOS_DO_FILTRO.filter(([k]) => k === 'todas' || k === busca.estado || (tabela?.contagens[k] ?? 0) > 0).map(([k, nome]) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={(busca.estado ?? 'todas') === k}
+            onClick={() => aoMudar({ ...busca, dia, estado: k === 'todas' ? undefined : k, ocorrencia: undefined })}
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-controle px-2.5 text-apoio font-medium hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-superficie pointer-coarse:min-h-11"
+          >
+            {nome}{' '}
+            <span className="min-w-4.5 rounded-full bg-passa px-1.5 py-px text-center font-semibold text-tinta">{tabela?.contagens[k] ?? 0}</span>
+          </button>
+        ))}
+      </div>
+      {catalogos && (
+        <label className="ml-auto flex items-center gap-2 text-apoio font-medium">
+          SB
+          <EscolherUnidade
+            rotulo="SB"
+            unidades={catalogos.unidades.map((u) => ({ id: u.id, sigla: u.sigla, maeId: catalogos.arvore.find((x) => x.id === u.id)?.maeId ?? null }))}
+            todas={catalogos.arvore}
+            valor={busca.sb ?? ''}
+            permiteLimpar
+            textoVazio="Todas"
+            aoEscolher={(id) => aoMudar({ ...busca, dia, sb: id || undefined, ocorrencia: undefined })}
+          />
+        </label>
+      )}
+    </>
+  );
+
   return (
     <Moldura
       titulo={historico ? 'Histórico' : 'Tabela'}
       ajuda="ocorrencias"
       subtitulo={`Dia de serviço de ${diaCompleto(dia)}, das 08h de ${diaCompleto(dia).slice(0, 5)} às 08h de ${diaCompleto(somarDiasDeServico(dia, 1)).slice(0, 5)}.`}
       contexto={<SeletorDeDia dia={dia} aoEscolher={(d) => aoMudar({ ...busca, dia: d, estado: undefined, ocorrencia: undefined })} />}
-      filtros={
-        <>
-          <div role="group" aria-label="Estado" className="flex flex-wrap gap-1">
-            {ESTADOS_DO_FILTRO.filter(([k]) => k === 'todas' || k === busca.estado || (tabela?.contagens[k] ?? 0) > 0).map(([k, nome]) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={(busca.estado ?? 'todas') === k}
-                onClick={() => aoMudar({ ...busca, dia, estado: k === 'todas' ? undefined : k, ocorrencia: undefined })}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-controle px-2.5 text-apoio font-medium hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-superficie pointer-coarse:min-h-11"
-              >
-                {nome}{' '}
-                <span className="min-w-4.5 rounded-full bg-passa px-1.5 py-px text-center font-semibold text-tinta">{tabela?.contagens[k] ?? 0}</span>
-              </button>
-            ))}
-          </div>
-          {catalogos && (
-            <label className="ml-auto flex items-center gap-2 text-apoio font-medium">
-              SB
-              <EscolherUnidade
-                rotulo="SB"
-                unidades={catalogos.unidades.map((u) => ({ id: u.id, sigla: u.sigla, maeId: catalogos.arvore.find((x) => x.id === u.id)?.maeId ?? null }))}
-                todas={catalogos.arvore}
-                valor={busca.sb ?? ''}
-                permiteLimpar
-                textoVazio="Todas"
-                aoEscolher={(id) => aoMudar({ ...busca, dia, sb: id || undefined, ocorrencia: undefined })}
-              />
-            </label>
-          )}
-        </>
-      }
+      filtros={celular ? undefined : filtros}
     >
+      {celular && <div className="flex flex-wrap items-center gap-2">{filtros}</div>}
       {historico && (
         <p role="note" className="rounded-controle border border-linha bg-passa px-3 py-2 text-apoio">
           {MSG_DIA_ENCERRADO}

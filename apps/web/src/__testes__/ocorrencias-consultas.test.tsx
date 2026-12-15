@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MODULOS } from '@/lib/modulos';
 import { MSG_DIA_ENCERRADO } from '@/componentes/ocorrencias/TabelaEHistorico';
 import { abrir, chamadasA } from './apoio';
-import { ACIONADA, ABT201, apiDeOcorrencias, EM_ANDAMENTO, empenho, FINALIZADA, noDiaDoServico, ocorrencia, PODE_NADA, quando, servico } from './apoio-ocorrencias';
+import { ACIONADA, ABT201, apiDeOcorrencias, EM_ANDAMENTO, empenho, FINALIZADA, noCelular, noDiaDoServico, ocorrencia, PODE_NADA, quando, servico } from './apoio-ocorrencias';
 
 noDiaDoServico();
 
@@ -83,6 +83,15 @@ describe('a Tabela e o Histórico', () => {
     await userEvent.click(within(screen.getByRole('group', { name: 'Dia de serviço' })).getByRole('button', { name: /14\/12/ }));
     expect(await screen.findByRole('heading', { name: 'Tabela' })).toBeInTheDocument();
     expect(screen.queryByText(MSG_DIA_ENCERRADO)).not.toBeInTheDocument();
+  });
+
+  it('no celular os filtros rolam com a tela (não ficam presos no alto, onde tomariam a tela toda)', async () => {
+    noCelular();
+    apiDeOcorrencias(servico(), { [ROTA_DA_TABELA]: { status: 200, corpo: tabela() } });
+    abrir('/ocorrencias/tabela');
+    const grupo = await screen.findByRole('group', { name: 'Estado' });
+    expect(grupo.closest('[data-filtros]')).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it('o item Histórico do menu abre no dia de serviço anterior', async () => {
