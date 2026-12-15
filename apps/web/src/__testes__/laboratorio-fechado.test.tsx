@@ -1,5 +1,6 @@
-import { LABORATORIO_ABERTO } from 'contratos';
-import { afterEach, describe, expect, it } from 'vitest';
+import { LABORATORIO_ABERTO, LABORATORIO_FECHADO } from 'contratos';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { foiCancelado, navegador, pedir } from '@/api/cliente';
 import type { Eu } from '@/api/eu';
 import { definirLaboratorioAberto, emLaboratorio, entrarNoModo, laboratorioAberto, sairDoModo } from '@/laboratorio/modo';
 import { cartasDaInicial } from '@/lib/cartas-da-inicial';
@@ -44,5 +45,34 @@ describe('o Laboratório fechado no site', () => {
     expect(emLaboratorio()).toBe(false);
     expect(sessionStorage.getItem('laboratorio:modo')).toBeNull();
     expect(sessionStorage.getItem('laboratorio:conta')).toBeNull();
+  });
+});
+
+// 6.217: a aba que ainda estava em modo Laboratório (aberta antes de fechar) sai do modo sozinha, sem mostrar erro, quando a API responde que está fechado.
+describe('a aba antiga, ainda em modo Laboratório', () => {
+  it('a resposta "O Laboratório está fechado." tira a aba do modo, leva ao real e não mostra erro', async () => {
+    definirLaboratorioAberto(true);
+    entrarNoModo('conta-1');
+    expect(emLaboratorio()).toBe(true);
+    const ir = vi.spyOn(navegador, 'ir').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ erro: LABORATORIO_FECHADO }), { status: 404, headers: { 'Content-Type': 'application/json' } })));
+    await expect(pedir('GET', '/api/postos')).rejects.toSatisfy((e) => foiCancelado(e));
+    expect(sessionStorage.getItem('laboratorio:modo')).toBeNull();
+    expect(sessionStorage.getItem('laboratorio:conta')).toBeNull();
+    expect(ir).toHaveBeenCalledWith('/');
+    vi.unstubAllGlobals();
+    ir.mockRestore();
+  });
+
+  it('um 404 comum continua sendo erro, e o modo não muda', async () => {
+    definirLaboratorioAberto(true);
+    entrarNoModo('conta-1');
+    const ir = vi.spyOn(navegador, 'ir').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ erro: 'Não encontrado.' }), { status: 404, headers: { 'Content-Type': 'application/json' } })));
+    await expect(pedir('GET', '/api/postos')).rejects.toMatchObject({ status: 404, message: 'Não encontrado.' });
+    expect(emLaboratorio()).toBe(true);
+    expect(ir).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+    ir.mockRestore();
   });
 });

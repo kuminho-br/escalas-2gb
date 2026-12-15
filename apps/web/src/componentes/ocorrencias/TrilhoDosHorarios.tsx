@@ -1,14 +1,17 @@
 // O trilho dos horários da guarnição (6.210.2), a peça central: os pontos cheios são os horários marcados e o anel marca a fase de agora. O hospital só aparece para quem
 // foi para lá. Deitado no detalhe; em pé no celular do chefe.
 import type { EmpenhoDaOcorrencia, HorarioDaGuarnicao } from 'contratos';
+import { usePendentes } from '@/api/ocorrencias';
 import { cn } from '@/lib/utils';
 import { hora, ROTULO_DO_HORARIO, ultimoMarcado } from './formatos';
+import { SeloNaoEnviado } from './SemSinal';
 
 type Passo = HorarioDaGuarnicao | 'acionada';
 const PASSOS: Passo[] = ['acionada', 'saiu_do_quartel', 'chegou_ao_local', 'saiu_do_local', 'chegou_ao_hospital', 'saiu_do_hospital', 'chegou_no_zero'];
 const CURTO: Record<Passo, string> = { acionada: 'Acionada', saiu_do_quartel: 'Saiu do quartel', chegou_ao_local: 'No local', saiu_do_local: 'Saiu do local', chegou_ao_hospital: 'No hospital', saiu_do_hospital: 'Saiu do hospital', chegou_no_zero: 'No zero' };
 
 export function TrilhoDosHorarios({ empenho, emPe }: { empenho: EmpenhoDaOcorrencia; emPe?: boolean }) {
+  const naoEnviados = usePendentes().horarios;
   const comHospital = !!(empenho.tempos.chegou_ao_hospital || empenho.tempos.saiu_do_hospital);
   const passos = PASSOS.filter((p) => comHospital || (p !== 'chegou_ao_hospital' && p !== 'saiu_do_hospital'));
   const quando = (p: Passo) => (p === 'acionada' ? empenho.empenhadaEm : empenho.tempos[p]);
@@ -61,6 +64,7 @@ export function TrilhoDosHorarios({ empenho, emPe }: { empenho: EmpenhoDaOcorren
                 {emPe ? (p === 'acionada' ? 'Acionada' : ROTULO_DO_HORARIO[p]) : CURTO[p]}
               </span>{' '}
               <b className={cn('font-cond tabular-nums', emPe ? 'text-nome' : 'text-apoio', em ? 'font-semibold' : 'font-normal text-encaixe')}>{em ? hora(em) : emPe ? '' : '·'}</b>
+              {p !== 'acionada' && naoEnviados.has(`${empenho.id}:${p}`) && <SeloNaoEnviado />}
             </li>
           );
         })}

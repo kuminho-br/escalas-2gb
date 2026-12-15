@@ -1476,8 +1476,15 @@
   border-radius: 50%;
   background: #FFFFFF;
 }
+/* o desenho tem 26 px, mas o toque acerta numa área de 44 × 44 px: o pino fica mais fácil de tocar no celular */
+.pino-de-ocorrencia::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
 .pino-de-ocorrencia[data-estado='em_andamento'] { --cor-do-pino: var(--color-ambar); }
 .pino-de-ocorrencia[data-estado='finalizada'] { --cor-do-pino: var(--color-aprovado); opacity: 0.85; }
+.pino-de-ocorrencia[data-anulada] { --cor-do-pino: var(--color-encaixe); opacity: 0.85; }
 .pino-de-ocorrencia[data-selecionado] { box-shadow: 0 0 0 3px var(--color-tinta), 0 2px 8px rgb(0 0 0 / 0.4); }
 
 /* O desenho das opções de tema nas Preferências (6.208, mockup temas `.tm-mini`): em cima a tela inicial, embaixo as outras. Cores fixas: cada desenho mostra o seu tema, seja qual for o que está valendo. */

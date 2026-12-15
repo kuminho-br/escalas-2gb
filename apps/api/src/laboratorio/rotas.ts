@@ -1,7 +1,8 @@
 // As rotas do Laboratório no REAL (6.59): escolher o perfil de teste, ver o perfil em uso e sair. Só quem tem conta (a mesma regra de acesso do site).
 // O sistema inteiro sobre o espelho vive em `/api/lab/*` (`rotas-lab.ts`).
-import { Data, EscolherPerfil, MudarFerramenta, NovaFerramenta, NovoRetorno } from 'contratos';
+import { Data, EscolherPerfil, LABORATORIO_FECHADO, MudarFerramenta, NovaFerramenta, NovoRetorno } from 'contratos';
 import { Hono } from 'hono';
+import { laboratorioAberto } from './aberto.ts';
 import { exigirAdministradorRaiz, exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
@@ -18,6 +19,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function rotasDoLaboratorio(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   r.use('/laboratorio/*', exigirSessao(dep.banco, dep.auth));
+  // fechado (6.213, `LABORATORIO_ABERTO`): ninguém está no Laboratório (`eu` devolve null) e nem escolher o perfil nem recomeçar funciona; antes da checagem do espelho, para a manutenção não aparecer no lugar
+  r.use('/laboratorio/*', async (c, next) => {
+    if (laboratorioAberto()) return next();
+    if (c.req.method === 'GET' && c.req.path.endsWith('/laboratorio/eu')) return c.json(null);
+    if ((c.req.method === 'PUT' && c.req.path.endsWith('/laboratorio/perfil')) || (c.req.method === 'POST' && c.req.path.endsWith('/laboratorio/recomecar'))) return c.json({ erro: LABORATORIO_FECHADO }, 404);
+    return next();
+  });
   // o espelho ainda não foi criado neste banco (migração pendente do lado dele): o real segue normal, o Laboratório avisa
   r.use('/laboratorio/*', async (c, next) => ((await espelhoExiste(dep.banco)) ? next() : c.json({ erro: EM_MANUTENCAO }, 503)));
 

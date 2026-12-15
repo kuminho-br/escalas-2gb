@@ -6,7 +6,7 @@ import { CABECALHO_DA_CHAVE } from 'contratos';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { haAlteracoesPendentes, registrarPendencia } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
-import { rotaDoItem, type AcaoDaFila, type ItemDaFila } from '@/lib/fila-sem-sinal';
+import { dependentesDoAcionamento, rotaDoItem, type AcaoDaFila, type ItemDaFila } from '@/lib/fila-sem-sinal';
 import { ErroApi, pedir } from './cliente';
 import { CHAVE_DO_SERVICO, ehOcorrencia, guardarOcorrencia } from './ocorrencias-cache';
 
@@ -16,6 +16,10 @@ const PRAZO_DO_ENVIO_MS = 20_000;
 const DE_QUANTO_EM_QUANTO_MS = 30_000;
 export const FRASE_SEM_SINAL = 'Sem sinal. Tente de novo quando o sinal voltar.';
 const AVISO_GUARDADO = 'Guardado neste aparelho. Segue quando o sinal voltar.';
+const AVISO_NA_FILA = 'Na fila: segue logo depois dos registros anteriores.';
+const MSG_SEM_OCORRENCIA = 'Não entrou porque a ocorrência não foi registrada.';
+/** A pergunta do "Sair" com a fila pendente (a da ficha do militar continua a de sempre). */
+const fraseDoSair = (n: number) => `Há ${n === 1 ? '1 registro das Ocorrências ainda não enviado' : `${n} registros das Ocorrências ainda não enviados`} neste aparelho. ${n === 1 ? 'Ele fica guardado e segue' : 'Eles ficam guardados e seguem'} quando você entrar de novo, com sinal. Sair mesmo assim?`;
 const CHAVE_DA_PENDENCIA = 'fila-sem-sinal';
 /** Quantas respostas de erro do servidor (5xx) um item aguenta antes de ir para "Não entraram": um defeito do servidor não pode travar a fila inteira. */
 const TENTATIVAS_COM_ERRO_DO_SERVIDOR = 3;
@@ -76,12 +80,23 @@ function ler(chave: string): ItemDaFila[] {
     return [];
   }
 }
-function gravar(chave: string, itens: ItemDaFila[]) {
+/** O que está guardado agora (a outra aba pode ter mexido); `null` se o armazenamento não responde. */
+function lerSeHouver(chave: string): ItemDaFila[] | null {
+  try {
+    localStorage.getItem(chave);
+  } catch {
+    return null;
+  }
+  return ler(chave);
+}
+/** Grava a lista; devolve se gravou. Sem armazenamento (modo privado, ou cheio), a fila vale só enquanto a aba está aberta e segue pela memória. */
+function gravar(chave: string, itens: ItemDaFila[]): boolean {
   try {
     if (itens.length) localStorage.setItem(chave, JSON.stringify(itens));
     else localStorage.removeItem(chave);
+    return true;
   } catch {
-    // sem armazenamento (modo privado cheio): a fila vale só enquanto a aba está aberta
+    return false;
   }
 }
 
@@ -108,15 +123,19 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
   const cadeia = useRef<Promise<unknown>>(Promise.resolve());
   /** A chave do item que o laço está enviando agora: ele não pode ser tirado nem trocado da lista (a resposta pode já estar a caminho). */
   const enviandoChave = useRef<string | null>(null);
+  /** A última gravação no armazenamento falhou: a cópia da memória é a verdadeira, e reler o armazenamento a trocaria por uma lista velha. */
+  const semArmazenamento = useRef(false);
+  const lerAgora = useCallback(() => (semArmazenamento.current ? null : lerSeHouver(armazenamento)), [armazenamento]);
 
   const setItens = useCallback(
     (f: (atual: ItemDaFila[]) => ItemDaFila[]) => {
-      const novo = f(itensRef.current);
+      // duas abas da mesma pessoa: a mudança parte do que está guardado AGORA (a outra aba pode ter guardado ou enviado algo), e não da cópia desta aba; assim uma não apaga a outra
+      const novo = f(lerAgora() ?? itensRef.current);
       itensRef.current = novo;
       setItensDoEstado(novo);
-      gravar(armazenamento, novo);
+      semArmazenamento.current = !gravar(armazenamento, novo);
     },
-    [armazenamento],
+    [armazenamento, lerAgora],
   );
   const marcarFalha = useCallback((v: boolean) => {
     falhouRef.current = v;
@@ -140,6 +159,12 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
     let enviados = 0;
     try {
       for (;;) {
+        // a outra aba pode ter enviado este item: confere no que está guardado agora
+        const agora = lerAgora();
+        if (agora) {
+          itensRef.current = agora;
+          setItensDoEstado(agora);
+        }
         const item = itensRef.current.find((i) => !i.recusa);
         if (!item) break;
         // o servidor guarda a chave por 7 dias: um item mais velho não se reconheceria num reenvio e podia rodar de novo
@@ -179,7 +204,9 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
           }
           // a API recusou (outra pessoa finalizou antes, o prazo passou…): o item vai para "Não entraram", com a frase dela, e os seguintes seguem
           const frase = e.message;
-          setItens((l) => l.map((i) => (i.chave === item.chave ? { ...i, recusa: frase } : i)));
+          // o acionamento recusado leva junto o que dependia dele: não adianta mandar um a um para ouvir "Ocorrência não encontrada."
+          const dependentes = new Set(dependentesDoAcionamento(itensRef.current, item));
+          setItens((l) => l.map((i) => (i.chave === item.chave ? { ...i, recusa: frase } : dependentes.has(i.chave) && !i.recusa ? { ...i, recusa: MSG_SEM_OCORRENCIA } : i)));
           enviados++;
         } finally {
           enviandoChave.current = null;
@@ -197,13 +224,13 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
         else avisar({ texto: 'Tudo enviado.' });
       }
     }
-  }, [avisar, marcarFalha, queryClient, setItens]);
+  }, [avisar, lerAgora, marcarFalha, queryClient, setItens]);
 
   const guardarItem = useCallback(
-    (item: ItemDaFila, aviso = true) => {
+    (item: ItemDaFila, aviso: string = AVISO_GUARDADO) => {
       setItens((l) => [...l, item]);
       // o aviso entra depois do que quem chamou diz ao terminar ("Andamento registrado…"): o último a falar é este
-      if (aviso) setTimeout(() => avisar({ texto: AVISO_GUARDADO }), 0);
+      setTimeout(() => avisar({ texto: aviso }), 0);
     },
     [avisar, setItens],
   );
@@ -218,7 +245,8 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
         try {
           // com itens na fila, sem sinal ou com a conexão que falhou, a ação entra atrás dos itens: nada passa na frente
           if (faltam() || !estaOnline() || falhouRef.current) {
-            guardarItem({ ...item, acao: completar(acao, feitoEm) });
+            // sem sinal, o item fica guardado; com sinal, só espera os anteriores, e o aviso diz isso
+            guardarItem({ ...item, acao: completar(acao, feitoEm) }, !estaOnline() || falhouRef.current ? AVISO_GUARDADO : AVISO_NA_FILA);
             if (!falhouRef.current) void enviarFila();
             return null;
           }
@@ -242,6 +270,18 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
     },
     [enviarFila, guardarItem, marcarFalha, marcarNoAr],
   );
+
+  // a outra aba guardou ou enviou algo: a lista desta aba segue o que está guardado
+  useEffect(() => {
+    const mudou = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== armazenamento) return;
+      const guardados = ler(armazenamento);
+      itensRef.current = guardados;
+      setItensDoEstado(guardados);
+    };
+    window.addEventListener('storage', mudou);
+    return () => window.removeEventListener('storage', mudou);
+  }, [armazenamento]);
 
   // o sinal voltou: tenta já; o aparelho avisa quando o sinal vai e volta
   useEffect(() => {
@@ -284,7 +324,7 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
     return () => clearInterval(t);
   }, [aEnviar, enviarFila, marcarFalha]);
   useEffect(() => {
-    registrarPendencia(CHAVE_DA_PENDENCIA, aEnviar > 0);
+    registrarPendencia(CHAVE_DA_PENDENCIA, aEnviar > 0, aEnviar > 0 ? fraseDoSair(aEnviar) : undefined);
     if (!aEnviar) return;
     // a sessão que termina limpa as pendências (`descartarPendencias`): aí o aviso "Sair do site?" não faz sentido, e a fila segue guardada
     const avisarAoFechar = (e: BeforeUnloadEvent) => {
@@ -309,11 +349,12 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
       },
       tirarDaLista: (chave) => setItens((l) => l.filter((i) => i.chave !== chave)),
       trocarItens: (f) => {
-        const novo = f(itensRef.current);
+        const novo = f(lerAgora() ?? itensRef.current);
         if (!novo) return false;
         // o item que está saindo agora não se tira nem se troca: o pedido pode já estar no servidor (quem chamou segue pela API, atrás dele)
         const saindo = itensRef.current.find((i) => i.chave === enviandoChave.current);
-        if (saindo && !novo.includes(saindo)) return false;
+        const nele = saindo && novo.find((i) => i.chave === saindo.chave);
+        if (saindo && (!nele || JSON.stringify(nele) !== JSON.stringify(saindo))) return false;
         setItens(() => novo);
         return true;
       },
@@ -321,7 +362,7 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
         if (!estaOnline() || falhouRef.current) throw new ErroApi(FRASE_SEM_SINAL, 0);
       },
     }),
-    [online, falhou, itens, enviando, fazer, enviarFila, marcarFalha, setItens],
+    [lerAgora, online, falhou, itens, enviando, fazer, enviarFila, marcarFalha, setItens],
   );
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
