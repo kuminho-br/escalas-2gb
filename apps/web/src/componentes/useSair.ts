@@ -7,6 +7,7 @@ import { podeDescartar } from '@/componentes/AlteracoesPendentes';
 import { authCliente } from '@/auth-cliente';
 import { contaDoLaboratorio, sairDoModo } from '@/laboratorio/modo';
 import { esquecerPesquisas } from '@/lib/ultimas-pesquisas';
+import { esquecerTemaDoAparelho } from '@/lib/tema-da-inicial';
 
 /** O "Sair": só sai da tela quando o servidor confirmou (num computador compartilhado, a sessão não pode ficar válida). */
 export function useSair() {
@@ -33,6 +34,8 @@ export function useSair() {
     if (conta) esquecerPesquisas(conta);
     // quem sai da conta sai do Laboratório também: a próxima entrada, nesta aba, é no real
     sairDoModo();
+    // a tela de entrada abre clara, mesmo de uma tela de fora do app (criar a senha, sem lotação), onde nada a limpou
+    esquecerTemaDoAparelho();
     queryClient.clear();
     queryClient.setQueryData(consultaEu.queryKey, null);
     await navigate({ to: '/entrar', ignoreBlocker: true });

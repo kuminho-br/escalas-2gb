@@ -49,6 +49,31 @@ describe('a tela inicial clara: as cores da tabela do mockup', () => {
   });
 });
 
+describe('o que a revisão apontou: texto sobre o que clareou', () => {
+  const claroCss = () => css();
+  it('a placa do serviço em andamento: fundo de brasa clara, para o dia e o dia da semana (tinta) se lerem', () => {
+    expect(claroCss()).toMatch(/\[data-inicial='clara'\] \.placa-acesa \{[^}]*linear-gradient\(160deg, #FFE9D9/);
+  });
+
+  it('as últimas pesquisas e as pílulas: texto escuro e pílula branca sobre o véu claro', () => {
+    expect(ler('componentes/inicio/BuscaDaInicial.tsx')).toContain('ultimas-pesquisas');
+    expect(claroCss()).toMatch(/\[data-inicial='clara'\] \.ultimas-pesquisas \{[^}]*color: var\(--color-apagado\)/);
+    expect(claroCss()).toMatch(/\[data-inicial='clara'\] \.ultimas-pesquisas button \{[^}]*rgba\(255, 255, 255, \.86\)[^}]*color: var\(--color-tinta\)/);
+  });
+
+  it('o laranja da brasa escurece (5:1 sobre branco) para o texto; o contador de instruções a ler leva texto branco', () => {
+    expect(claroCss()).toMatch(/:root\[data-inicial='clara'\] \{[^}]*--color-brasa: #C2410C;/);
+    expect(ler('componentes/instrucoes/AtalhoDeInstrucoes.tsx')).toContain('v5-contador');
+    expect(claroCss()).toMatch(/\[data-inicial='clara'\] \.v5-contador \{[^}]*color: #fff/);
+  });
+
+  it('o mais um e o ícone de marca d\'água também se leem no claro; o contorno e a sombra só valem para o bloco do módulo', () => {
+    expect(claroCss()).toMatch(/\[data-inicial='clara'\] \.v5-carta \.icone-de-fundo \{/);
+    expect(claroCss()).toMatch(/\[data-inicial='clara'\] \.v5-carta\.carta-com-contorno:hover/);
+    expect(claroCss()).toMatch(/\[data-inicial='clara'\] \[data-faixa-boas-vindas\] \.saudacao-sobre-a-foto \{/);
+  });
+});
+
 describe('o que não clareia com a tela inicial', () => {
   it('a faixa refletiva tem as cores fixas do refletivo (limão e prata), e não as dos tons da inicial, que no claro escurecem', () => {
     const base = ler('estilo.css');

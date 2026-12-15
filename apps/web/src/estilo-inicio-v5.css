@@ -85,17 +85,28 @@
   --color-prata: #7D8A9C;
   --color-sinal: #B3261E;
   --brasa-forte: #D9480F;
+  /* a brasa como texto ("Em serviço agora", a contagem das missões): o laranja do escuro dá 2,3:1 sobre o branco; este dá 5:1 */
+  --color-brasa: #C2410C;
+  --fundo-da-inicial: #EDEFF2;
   color-scheme: light;
 }
 
+/* a página do Laboratório é lilás: o véu da foto some nela */
+:root[data-inicial='clara'][data-laboratorio] { --fundo-da-inicial: var(--color-laboratorio-fundo); }
+
 /* o alto: a foto continua, sob um véu claro que some na cor da página; o texto sobre ela escurece */
-:root[data-inicial='clara'] .veu-da-foto { background: linear-gradient(180deg, rgba(237, 239, 242, .30), rgba(237, 239, 242, .62) 58%, #EDEFF2), linear-gradient(90deg, rgba(237, 239, 242, .94), rgba(237, 239, 242, .55) 46%, transparent 78%); }
+:root[data-inicial='clara'] .veu-da-foto { background: linear-gradient(180deg, rgba(237, 239, 242, .30), rgba(237, 239, 242, .62) 58%, var(--fundo-da-inicial)), linear-gradient(90deg, rgba(237, 239, 242, .94), rgba(237, 239, 242, .55) 46%, transparent 78%); }
 @media (max-width: 63.999rem) {
-  :root[data-inicial='clara'] .veu-da-foto { background: linear-gradient(180deg, rgba(237, 239, 242, .74), rgba(237, 239, 242, .84) 58%, #EDEFF2); }
+  :root[data-inicial='clara'] .veu-da-foto { background: linear-gradient(180deg, rgba(237, 239, 242, .74), rgba(237, 239, 242, .84) 58%, var(--fundo-da-inicial)); }
 }
 :root[data-inicial='clara'] [data-faixa-boas-vindas] { color: var(--color-tinta); }
 :root[data-inicial='clara'] [data-faixa-boas-vindas] .data { color: var(--color-apagado); }
-:root[data-inicial='clara'] .saudacao-sobre-a-foto { text-shadow: none; }
+:root[data-inicial='clara'] [data-faixa-boas-vindas] .saudacao-sobre-a-foto { text-shadow: none; }
+/* as últimas pesquisas, sobre o véu claro: o rótulo apagado e as pílulas brancas */
+:root[data-inicial='clara'] .ultimas-pesquisas { color: var(--color-apagado); }
+:root[data-inicial='clara'] .ultimas-pesquisas > span { color: var(--color-apagado); }
+:root[data-inicial='clara'] .ultimas-pesquisas button { background: rgba(255, 255, 255, .86); border-color: rgba(28, 36, 48, .22); color: var(--color-tinta); }
+:root[data-inicial='clara'] .ultimas-pesquisas button:hover { background: #fff; border-color: var(--color-encaixe); }
 
 /* o bloco do módulo: a arte fica, o tom aparece mais suave e o texto escurece */
 :root[data-inicial='clara'] .v5-carta { --borda: #7D8A9C; --medio: #5B6675; --casco: #FFFFFF; --casco3: #E4E8EE; color: var(--color-tinta); }
@@ -106,8 +117,9 @@
 :root[data-inicial='clara'] .v5-carta .txt small { color: #3F4A58; }
 :root[data-inicial='clara'] .v5-carta .txt small.v5-marca { background: rgba(255, 255, 255, .86); color: var(--color-tinta); box-shadow: inset 0 0 0 1px rgba(28, 36, 48, .22); }
 :root[data-inicial='clara'] .v5-carta .luz { background: linear-gradient(90deg, rgba(255, 255, 255, .9), transparent 80%); }
-:root[data-inicial='clara'] .carta-com-contorno:hover,
-:root[data-inicial='clara'] .carta-com-contorno:focus-visible { filter: drop-shadow(0 8px 16px rgba(28, 36, 48, .22)); }
+:root[data-inicial='clara'] .v5-carta.carta-com-contorno:hover,
+:root[data-inicial='clara'] .v5-carta.carta-com-contorno:focus-visible { filter: drop-shadow(0 8px 16px rgba(28, 36, 48, .22)); }
+:root[data-inicial='clara'] .v5-carta .icone-de-fundo { color: rgb(28 36 48 / .08); }
 
 /* o bloco em evidência no claro: contorno laranja mais grosso, fundo de brasa clara e chamas mais densas, como tinta */
 :root[data-inicial='clara'] .v5-carta.evid .fundo { background: linear-gradient(180deg, #FFF3E8, #FFE2CC); box-shadow: inset 0 0 0 2.5px var(--brasa-forte), inset 0 0 30px rgba(255, 120, 40, .28); }
@@ -137,3 +149,11 @@
   --color-limao: #C8EE3C;
   --color-prata: #C9CED4;
 }
+
+/* a placa do serviço em andamento: fundo de brasa clara, para o dia e o dia da semana (tinta) se lerem */
+:root[data-inicial='clara'] .placa-acesa { background-image: linear-gradient(160deg, #FFE9D9, var(--color-superficie) 78%); box-shadow: 0 0 0 1px rgb(217 72 15 / .45), 0 0 18px rgb(217 72 15 / .18); }
+:root[data-inicial='clara'] .placa-com-peso.placa-acesa[aria-expanded='true'] { box-shadow: 0 0 0 1px var(--color-tinta), 0 0 18px rgb(217 72 15 / .18); }
+/* o contador de instruções a ler: o âmbar do claro é escuro, o número vai em branco */
+:root[data-inicial='clara'] .v5-contador { color: #fff; }
+/* o "+1" que a carta ganha na volta: sem o brilho e a sombra de luz */
+:root[data-inicial='clara'] .mais-um { color: var(--brasa-forte); text-shadow: 0 1px 4px rgb(255 255 255 / .8); }

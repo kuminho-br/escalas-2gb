@@ -43,8 +43,12 @@ export function aplicarTema(tema: Tema): void {
   avisar();
 }
 
-/** No primeiro desenho, antes de o React montar: pinta o tema que este aparelho guardou. Valor que não é um tema é ignorado. */
-export function pintarTemaGuardado(): void {
+/** As telas de entrada abrem sempre claras: nelas ninguém entrou, e o aparelho pode ser de outra pessoa ou a sessão ter acabado. */
+const TELAS_DE_ENTRADA = new Set(['/entrar', '/esqueci-a-senha', '/primeiro-acesso', '/criar-senha', '/sem-lotacao']);
+
+/** No primeiro desenho, antes de o React montar: pinta o tema que este aparelho guardou (menos nas telas de entrada). Valor que não é um tema é ignorado. */
+export function pintarTemaGuardado(caminho: string = window.location.pathname): void {
+  if (TELAS_DE_ENTRADA.has(caminho.replace(/\/+$/, '') || '/')) return;
   let guardado: string | null = null;
   try {
     guardado = localStorage.getItem(CHAVE_DO_APARELHO);

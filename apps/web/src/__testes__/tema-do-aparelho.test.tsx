@@ -61,6 +61,17 @@ describe('o aparelho guarda a última escolha (só para o primeiro desenho)', ()
     expect(html.dataset.tema).toBeUndefined();
   });
 
+  it('as telas de entrada abrem claras mesmo com o Escuro guardado (a sessão acabou, ou outra pessoa usa o computador)', () => {
+    localStorage.setItem('escalas2gb.tema', 'escuro');
+    for (const caminho of ['/entrar', '/esqueci-a-senha', '/primeiro-acesso', '/criar-senha', '/sem-lotacao']) {
+      html.removeAttribute('data-tema');
+      pintarTemaGuardado(caminho);
+      expect(html.dataset.tema, caminho).toBeUndefined();
+    }
+    pintarTemaGuardado('/grade');
+    expect(html.dataset.tema).toBe('escuro');
+  });
+
   it('um valor estranho no aparelho é ignorado', () => {
     localStorage.setItem('escalas2gb.tema', 'azul');
     pintarTemaGuardado();
