@@ -70,7 +70,7 @@ export const travar = (c: Consulta, tabela: 'ocorrencia' | 'guarnicao', id: stri
  * Os empenhos da guarnição que ainda a ocupam: sem "chegou no zero" nem desvio, fora os de ocorrência anulada. O de ocorrência finalizada em dia de serviço anterior (o "chegou no zero" esquecido) não a
  * prende.
  */
-async function empenhosQueOcupam(c: Consulta, guarnicaoId: string, agora: Date): Promise<{ id: string; ocorrencia_id: string }[]> {
+export async function empenhosQueOcupam(c: Consulta, guarnicaoId: string, agora: Date): Promise<{ id: string; ocorrencia_id: string }[]> {
   return (await c.query<{ id: string; ocorrencia_id: string }>(
     `select e.id, e.ocorrencia_id from ocorrencia_empenho e join ocorrencia o on o.id = e.ocorrencia_id left join ocorrencia_motivo mo on mo.id = o.motivo_id
       where e.guarnicao_id = $1 and e.chegou_no_zero is null and e.desviada_para is null and not (o.estado = 'finalizada' and mo.conta_no_mapa = 'nao_conta')
