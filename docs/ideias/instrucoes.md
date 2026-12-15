@@ -18,7 +18,7 @@ O usuário confirmou essa divisão em 14/12/2026.
 
 **Quem vê o quê:** a árvore de unidades decide. Cada unidade tem o seu cronograma.
 
-**Onde está:** desde a 6.205, o cronograma está no sistema real, e não no Laboratório (RN-149).
+**Onde está:** desde a 6.205, o cronograma está no sistema real, e não no Laboratório (RN-150).
 
 ### Decisões do usuário (28/11/2026)
 
@@ -63,6 +63,8 @@ Mostra, por unidade e semana, e nunca guarda dado próprio (tudo sai das tabelas
 - Painel sucinto, com pouca informação na tela. Nada trava: o painel só mostra, não bloqueia o fechamento da escala.
 
 ## Saída do Laboratório (decisões do usuário, 14/12/2026)
+
+As decisões 13 a 16 (o dia de serviço e as fotos) estão na 6.204, com as regras RN-148 e RN-149; as 12 e 17 (a saída para o sistema real e o quiz) ficam para a 6.205.
 
 O cronograma foi construído e testado no Laboratório (6.88 e 6.117). Agora vai para o sistema real.
 

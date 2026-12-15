@@ -77,6 +77,10 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   ids.baralhos = await inserir(api.banco, 'quiz_baralho', { tema_id: ids.temas, unidade_id: outra, nome: 'Alheio' });
   ids.cartoes = await inserir(api.banco, 'quiz_cartao', { baralho_id: ids.baralhos, pergunta: 'Alheia', tipo: 'multipla', a: 'Sim', b: 'Não', certa: 'A', tempo_segundos: 20, ordem: 1 });
   ids.sessoes = await inserir(api.banco, 'quiz_sessao', { baralho_id: ids.baralhos, unidade_id: outra, data: `${atual}-05`, horario: '14:00' });
+  // uma foto de um registro da instrução alheia (6.204): ver e apagar são da unidade dela (ou da SICT)
+  const aplicacaoAlheia = await inserir(api.banco, 'instrucao_aplicacao', { instrucao_id: ids.instrucoes, unidade_id: outra, data: `${atual}-02`, horario: '10:00' });
+  const arquivoDaFoto = await inserir(api.banco, 'arquivo', { unidade_id: outra, nome: 'alheia.jpg', tipo: 'image/jpeg', tamanho: 3, conteudo: Buffer.from([1, 2, 3]) });
+  ids.fotos = await inserir(api.banco, 'instrucao_foto', { aplicacao_id: aplicacaoAlheia, arquivo_id: arquivoDaFoto });
   // uma competência da unidade alheia (6.93): mudar ou excluir é do administrador e de quem tem nível de gestão acima dela
   ids.competencias = await inserir(api.banco, 'competencia', { unidade_id: outra, assunto: 'escalas', alcance_unidade_id: outra, desde: '2026-01-01' });
   // uma publicação da unidade alheia (6.102.5): alterar, retirar e mexer nos arquivos é do autor e de quem tem nível de acesso nela (ou acima)
