@@ -8,7 +8,7 @@ import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
 import { Textarea } from '@/componentes/ui/textarea';
 import { classificacaoDe, EscolherClassificacao, paraApi } from './EscolherClassificacao';
-import { horaDoCampo, instanteDaHora } from './formatos';
+import { horaDoCampo, horaQueJaPassou } from './formatos';
 import { Janela } from './Janela';
 import { CampoDoFormulario, Opcoes, SIM_NAO } from './Opcoes';
 
@@ -34,9 +34,10 @@ export function NovaOcorrencia({ ocorrencia: o, catalogos, sbSugerida, quem, aco
   const [endereco, setEndereco] = useState(o?.endereco ?? '');
   const [relato, setRelato] = useState(o?.relato ?? '');
   const [origem, setOrigem] = useState(o ? (o.origemDoChamado ?? '') : ORIGENS[0]!);
-  // a hora só conta se a pessoa mexer: sem isso, vale a da gravação (na nova) ou a que já está (na correção)
+  // sem mexer, vale a hora que o campo mostra: a de quando o formulário abriu (na nova, a da ligação) ou a que já está (na correção)
   const [hora, setHora] = useState<string | null>(null);
   const [abertaEm] = useState(() => new Date());
+  const [acionadaAoAbrir] = useState(() => o?.acionadaEm);
   const [protocolo, setProtocolo] = useState(o?.protocoloExterno ?? '');
   const [vitimas, setVitimas] = useState(o?.numeroDeVitimas?.toString() ?? '');
   const [estadoDasVitimas, setEstadoDasVitimas] = useState(o?.estadoDasVitimas ?? '');
@@ -44,6 +45,8 @@ export function NovaOcorrencia({ ocorrencia: o, catalogos, sbSugerida, quem, aco
   const [mais, setMais] = useState(!!(o && (o.protocoloExterno || o.numeroDeVitimas !== null || o.estadoDasVitimas || o.oficialAcionado !== null)));
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+  // o que o formulário trazia ao abrir: a correção compara com isto, e não com a ocorrência relida no meio
+  const [aoAbrir] = useState<Record<string, unknown>>(campos);
 
   const daCidade = catalogos.unidades.find((u) => u.id === catalogos.municipios.find((m) => m.codigoIbge === codigoIbge)?.unidadeId);
 
@@ -53,13 +56,12 @@ export function NovaOcorrencia({ ocorrencia: o, catalogos, sbSugerida, quem, aco
     setSb(daLista(catalogos.municipios.find((m) => m.codigoIbge === codigo)?.unidadeId) || daLista(sbSugerida));
   }
 
-  function valores() {
+  function campos() {
     const texto = (t: string) => t.trim() || null;
     return {
       unidadeId: sb,
       codigoIbge,
       ...paraApi(classe),
-      acionadaEm: hora === null ? null : instanteDaHora(hora, o ? new Date(o.acionadaEm) : new Date(), { ate: new Date() }),
       endereco: texto(endereco),
       relato: texto(relato),
       origemDoChamado: texto(origem),
@@ -75,24 +77,25 @@ export function NovaOcorrencia({ ocorrencia: o, catalogos, sbSugerida, quem, aco
     if (classe.subgrupo === 'outro' && !classe.outro.trim()) return setErro('Escreva o que não achou na lista.');
     if (!codigoIbge) return setErro('Escolha o município.');
     if (!sb) return setErro('Escolha a SB.');
-    const v = valores();
-    if (hora !== null && v.acionadaEm === null) return setErro('Informe a hora do acionamento, que já passou.');
+    const v = campos();
+    const lida = hora === null ? null : horaQueJaPassou(hora, 'Informe a hora do acionamento, que já passou.', acionadaAoAbrir);
+    if (lida && lida.recusa !== undefined) return setErro(lida.recusa);
     if (v.numeroDeVitimas !== null && !(Number.isInteger(v.numeroDeVitimas) && v.numeroDeVitimas >= 0)) return setErro('O número de vítimas é um número inteiro.');
     setSalvando(true);
     setErro(null);
     try {
       if (o) {
-        const antes: Record<string, unknown> = {
-          unidadeId: o.unidade.id, codigoIbge: o.municipio.codigoIbge, naturezaId: o.natureza.id, grupoId: o.grupo?.id ?? null, subgrupoId: o.subgrupo?.id ?? null, outro: o.outro, endereco: o.endereco,
-          relato: o.relato, origemDoChamado: o.origemDoChamado, protocoloExterno: o.protocoloExterno, numeroDeVitimas: o.numeroDeVitimas, estadoDasVitimas: o.estadoDasVitimas, oficialAcionado: o.oficialAcionado,
-        };
-        // vai só o que mudou: o que outra pessoa gravou no meio, em outro campo, fica
-        const mudou = Object.fromEntries(Object.entries(v).filter(([k, valor]) => (k === 'acionadaEm' ? valor !== null && horaDoCampo(valor as string) !== horaDoCampo(o.acionadaEm) : valor !== antes[k])));
+        // vai só o que a pessoa mudou: o que outra pessoa gravou no meio, em outro campo, fica
+        const mudou: Record<string, unknown> = Object.fromEntries(Object.entries(v).filter(([k, valor]) => valor !== aoAbrir[k]));
+        // a classificação é uma coisa só: mexendo num nível, vão os quatro, para não se misturar com a de outra pessoa
+        const classificacao = paraApi(classe);
+        if (Object.keys(classificacao).some((k) => k in mudou)) Object.assign(mudou, classificacao);
+        if (lida && horaDoCampo(lida.em) !== horaDoCampo(acionadaAoAbrir!)) mudou.acionadaEm = lida.em;
         if (Object.keys(mudou).length) await acoes.alterar(o.id, mudou as AlteracaoDaOcorrencia);
         aoFechar();
       } else {
         const preenchido = Object.fromEntries(Object.entries(v).filter(([, valor]) => valor !== null));
-        aoRegistrar?.(await acoes.acionar(preenchido as Nova));
+        aoRegistrar?.(await acoes.acionar({ ...preenchido, acionadaEm: lida?.em ?? abertaEm.toISOString() } as Nova));
       }
     } catch (e) {
       setErro(mensagemComCampo(e));
@@ -167,7 +170,7 @@ export function NovaOcorrencia({ ocorrencia: o, catalogos, sbSugerida, quem, aco
           </Selecao>
         </CampoDoFormulario>
         <CampoDoFormulario rotulo="Acionada às" para="oc-acionada" ajuda={o ? undefined : 'A hora de agora. Ajuste se registrar depois.'}>
-          <Input id="oc-acionada" type="time" value={hora ?? horaDoCampo(o?.acionadaEm ?? abertaEm)} onChange={(e) => setHora(e.target.value)} />
+          <Input id="oc-acionada" type="time" value={hora ?? horaDoCampo(acionadaAoAbrir ?? abertaEm)} onChange={(e) => setHora(e.target.value)} />
         </CampoDoFormulario>
       </div>
       <Button type="button" variant="discreto" className="justify-self-start" aria-expanded={mais} onClick={() => setMais(!mais)}>

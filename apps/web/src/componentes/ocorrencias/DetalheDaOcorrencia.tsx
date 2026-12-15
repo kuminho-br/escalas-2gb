@@ -225,7 +225,7 @@ function Empenho({ empenho: e, horarios, soLeitura }: { empenho: EmpenhoDaOcorre
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-auto text-apoio font-medium">{faseComHora(fase, desde)}</span>
           {ordemDosBotoes(e.proximos).map((h, i) => (
-            <Button key={h} variant={i ? 'discreto' : 'secundario'} size="sm" className="max-md:h-11" disabled={horarios.gravando} aria-label={`${ROTULO_DO_HORARIO[h]}, ${viatura}`} onClick={() => void horarios.marcar(e.id, h)}>
+            <Button key={h} variant={i ? 'discreto' : 'secundario'} size="sm" className="max-md:h-11" disabled={horarios.desligado(e.id)} aria-label={`${ROTULO_DO_HORARIO[h]}, ${viatura}`} onClick={() => void horarios.marcar(e.id, h)}>
               {ROTULO_DO_HORARIO[h]}
             </Button>
           ))}

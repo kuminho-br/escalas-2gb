@@ -10,7 +10,7 @@ import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
 import { Textarea } from '@/componentes/ui/textarea';
 import { classificacaoDe, EscolherClassificacao, niveisDe, paraApi } from './EscolherClassificacao';
-import { emCurso, hora as horaEscrita, horaDoCampo, instanteDaHora, tituloDe } from './formatos';
+import { emCurso, hora as horaEscrita, horaDoCampo, horaQueJaPassou, tituloDe } from './formatos';
 import { Janela } from './Janela';
 import { CampoDoFormulario, Opcoes, SIM_NAO } from './Opcoes';
 
@@ -68,9 +68,10 @@ export function Finalizar({ ocorrencia: o, catalogos, acoes, aoFechar }: { ocorr
     if (!motivo) return setErro('Escolha o motivo.');
     const texto = (t: string) => t.trim() || null;
     if (anulada && !porque.trim()) return setErro('Diga por que anular.');
-    // a hora que não foi mexida vale como está: a gravada, ou a deste toque
-    const encerradaEm = hora === null ? (horaGravada ?? new Date().toISOString()) : instanteDaHora(hora, horaGravada ? new Date(horaGravada) : new Date(), { ate: new Date() });
-    if (!encerradaEm) return setErro('Informe a hora do encerramento, que já passou.');
+    // a hora que não foi mexida é a que o campo mostra: a gravada, ou a de quando o formulário abriu
+    const lida = hora === null ? { em: horaGravada ?? abertaEm.toISOString() } : horaQueJaPassou(hora, 'Informe a hora do encerramento, que já passou.', horaGravada);
+    if (lida.recusa !== undefined) return setErro(lida.recusa);
+    const encerradaEm = lida.em;
     const niveis = paraApi(classe);
     const areaAtingida = pedeArea ? numeroDaArea(area) : null;
     const falta = validarEncerramento(

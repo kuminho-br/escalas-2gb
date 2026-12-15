@@ -65,12 +65,16 @@ describe('a tela do despachante', () => {
   });
 
   it('marca um horário da guarnição com a hora de agora e deixa desfazer', async () => {
-    const { f } = apiDeOcorrencias(servico(), {
-      'POST /api/empenhos/e-abt101/horarios': { status: 200, corpo: EM_ANDAMENTO },
+    // a resposta traz o horário gravado, como a API
+    const [abt101, ar102] = EM_ANDAMENTO.empenhos;
+    const marcada = { ...EM_ANDAMENTO, empenhos: [{ ...abt101!, tempos: { ...abt101!.tempos, saiu_do_local: quando('18h52') }, proximos: ['chegou_ao_hospital' as const, 'chegou_no_zero' as const] }, ar102!] };
+    const { f, rotas } = apiDeOcorrencias(servico(), {
+      'POST /api/empenhos/e-abt101/horarios': { status: 200, corpo: marcada },
       'DELETE /api/empenhos/e-abt101/horarios/saiu_do_local': { status: 200, corpo: EM_ANDAMENTO },
     });
     abrir('/ocorrencias');
     const detalhe = await abrirDetalhe(/Incêndio em residência/);
+    rotas['GET /api/ocorrencias/servico'] = { status: 200, corpo: servico({ ocorrencias: [ACIONADA, marcada, FINALIZADA] }) };
     await userEvent.click(within(detalhe).getByRole('button', { name: 'Saiu do local, ABT 101' }));
     const corpo = corpoEnviado(f, 'POST /api/empenhos/e-abt101/horarios') as { horario: string; em: string };
     expect(corpo.horario).toBe('saiu_do_local');
@@ -79,6 +83,8 @@ describe('a tela do despachante', () => {
     const toque = await within(detalhe).findByRole('status');
     expect(toque).toHaveTextContent(/Saiu do local às \d{2}h\d{2}\./);
     expect(within(toque).getByRole('button', { name: 'Ajustar hora' })).toBeInTheDocument();
+    // o toque duplo não grava o horário seguinte
+    expect(within(detalhe).getByRole('button', { name: 'Chegou no zero, ABT 101' })).toBeDisabled();
     await userEvent.click(within(toque).getByRole('button', { name: 'Desfazer' }));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/empenhos/e-abt101/horarios/saiu_do_local')).toBe(1));
   });

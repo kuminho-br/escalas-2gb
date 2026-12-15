@@ -1,7 +1,8 @@
 // Os formulários das ocorrências (6.210.2): nova ocorrência, andamento, finalizar (os campos mudam com o motivo), corrigir o acionamento e reabrir, com a API de mentira.
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { abrir, chamadasA, corpoEnviado } from './apoio';
 import { ACIONADA, apiDeOcorrencias, EM_ANDAMENTO, FINALIZADA, noDiaDoServico, ocorrencia, quando, servico } from './apoio-ocorrencias';
 
@@ -37,7 +38,7 @@ describe('a nova ocorrência', () => {
     await userEvent.selectOptions(within(janela).getByLabelText('Cidade'), 'Caruaru');
     await userEvent.click(within(janela).getByRole('button', { name: 'Registrar e empenhar' }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias')).toBe(1));
-    expect(corpoEnviado(f, 'POST /api/ocorrencias')).toEqual({ unidadeId: 'u-1sb', codigoIbge: '2602803', naturezaId: 'n-aph', origemDoChamado: 'Telefone 193' });
+    expect(corpoEnviado(f, 'POST /api/ocorrencias')).toEqual({ unidadeId: 'u-1sb', codigoIbge: '2602803', naturezaId: 'n-aph', origemDoChamado: 'Telefone 193', acionadaEm: new Date(quando('18h52')).toISOString() });
     expect(await screen.findByRole('dialog', { name: 'Empenhar guarnição' })).toBeInTheDocument();
   });
 
@@ -72,7 +73,7 @@ describe('a nova ocorrência', () => {
     await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias')).toBe(1));
     expect(corpoEnviado(f, 'POST /api/ocorrencias')).toEqual({
       unidadeId: 'u-1sb', codigoIbge: '2602803', naturezaId: 'n-inc', grupoId: 'g-edif', outro: 'Fogo em quiosque', origemDoChamado: 'Telefone 193', endereco: 'Rua Nova, 15', relato: 'Muita fumaça.',
-      numeroDeVitimas: 2, protocoloExterno: 'CAD 2026-000001',
+      numeroDeVitimas: 2, protocoloExterno: 'CAD 2026-000001', acionadaEm: new Date(quando('18h52')).toISOString(),
     });
   });
 
@@ -101,6 +102,183 @@ describe('a nova ocorrência', () => {
     await userEvent.click(within(janela).getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(chamadasA(f, 'PATCH /api/ocorrencias/o-andamento')).toBe(1));
     expect(corpoEnviado(f, 'PATCH /api/ocorrencias/o-andamento')).toEqual({ endereco: 'Rua do Sossego, 50' });
+  });
+});
+
+/** A releitura (aqui, a da volta à aba) traz o que outra pessoa gravou. */
+async function reler(f: Parameters<typeof chamadasA>[0]) {
+  const antes = chamadasA(f, 'GET /api/ocorrencias/servico');
+  act(() => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+  await waitFor(() => expect(chamadasA(f, 'GET /api/ocorrencias/servico')).toBeGreaterThan(antes));
+  focusManager.setFocused(undefined);
+}
+
+const instante = (iso: string) => new Date(iso).toISOString();
+/** O relógio da tela num instante de Recife. */
+const agoraSao = (dia: string, hhmmss: string) => vi.setSystemTime(new Date(`${dia}T${hhmmss}-03:00`));
+const digitarHora = async (janela: HTMLElement, rotulo: string, hhmm: string) => {
+  await userEvent.clear(within(janela).getByLabelText(rotulo));
+  await userEvent.type(within(janela).getByLabelText(rotulo), hhmm);
+};
+
+describe('"Editar" com outra pessoa gravando no meio', () => {
+  const abrirEdicao = async () => {
+    const api = apiDeOcorrencias(servico(), { 'PATCH /api/ocorrencias/o-andamento': { status: 200, corpo: EM_ANDAMENTO } });
+    abrir('/ocorrencias');
+    const detalhe = await abrirDetalhe(/Incêndio em residência/);
+    await userEvent.click(within(detalhe).getByRole('button', { name: 'Editar' }));
+    return { ...api, janela: await screen.findByRole('dialog', { name: 'Editar o acionamento' }) };
+  };
+  const salvar = async (janela: HTMLElement, f: Parameters<typeof chamadasA>[0]) => {
+    await userEvent.click(within(janela).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(chamadasA(f, 'PATCH /api/ocorrencias/o-andamento')).toBe(1));
+    return corpoEnviado(f, 'PATCH /api/ocorrencias/o-andamento');
+  };
+
+  it('compara com o que estava ao abrir: o que a outra pessoa gravou fica', async () => {
+    const { f, rotas, janela } = await abrirEdicao();
+    const dela = { ...EM_ANDAMENTO, relato: 'Relato de outra pessoa.', acionadaEm: quando('17h20'), numeroDeVitimas: 3, atualizadoEm: quando('18h52') };
+    rotas['GET /api/ocorrencias/servico'] = { status: 200, corpo: servico({ versao: 'v2', ocorrencias: [ACIONADA, dela, FINALIZADA] }) };
+    await reler(f);
+    expect(await screen.findAllByText('Relato de outra pessoa.')).not.toHaveLength(0);
+    expect(within(janela).getByLabelText('Acionada às')).toHaveValue('17:32');
+    await digitarHora(janela, 'Endereço (opcional)', 'Rua do Sossego, 50');
+    expect(await salvar(janela, f)).toEqual({ endereco: 'Rua do Sossego, 50' });
+  });
+
+  it('a classificação é uma coisa só: mexeu num nível, vão os quatro', async () => {
+    const { f, janela } = await abrirEdicao();
+    await escolher(janela, /^Subgrupo/, 'Outro');
+    await userEvent.type(within(janela).getByLabelText('Outro subgrupo'), 'Fogo em quiosque');
+    expect(await salvar(janela, f)).toEqual({ naturezaId: 'n-inc', grupoId: 'g-edif', subgrupoId: null, outro: 'Fogo em quiosque' });
+  });
+});
+
+describe('a hora digitada', () => {
+  const NAO_CHEGOU = 'A hora ainda não chegou.';
+  const novaOcorrencia = async () => {
+    const api = apiDeOcorrencias(servico(), { 'POST /api/ocorrencias': { status: 201, corpo: ocorrencia({ id: 'o-nova' }) } });
+    abrir('/ocorrencias');
+    await userEvent.click(await screen.findByRole('button', { name: 'Nova ocorrência' }));
+    const janela = await screen.findByRole('dialog', { name: 'Nova ocorrência' });
+    await escolher(janela, /^Natureza/, 'Atendimento pré-hospitalar');
+    await userEvent.selectOptions(within(janela).getByLabelText('Cidade'), 'Caruaru');
+    return { ...api, janela };
+  };
+  const registrar = (janela: HTMLElement) => userEvent.click(within(janela).getByRole('button', { name: 'Registrar e empenhar' }));
+  const enviada = async (f: Parameters<typeof chamadasA>[0]) => {
+    await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias')).toBe(1));
+    return (corpoEnviado(f, 'POST /api/ocorrencias') as { acionadaEm: string }).acionadaEm;
+  };
+
+  it('uns minutos à frente vale como agora, e não como ontem', async () => {
+    agoraSao('2026-12-14', '14:29:40');
+    const { f, janela } = await novaOcorrencia();
+    await digitarHora(janela, 'Acionada às', '14:30');
+    await registrar(janela);
+    expect(await enviada(f)).toBe(instante('2026-12-14T14:29:40-03:00'));
+  });
+
+  it('mais de 5 minutos à frente é recusada', async () => {
+    agoraSao('2026-12-14', '14:29:40');
+    const { f, janela } = await novaOcorrencia();
+    await digitarHora(janela, 'Acionada às', '14:40');
+    await registrar(janela);
+    expect(within(janela).getByRole('alert')).toHaveTextContent(NAO_CHEGOU);
+    expect(chamadasA(f, 'POST /api/ocorrencias')).toBe(0);
+  });
+
+  it('só é de ontem quando a de hoje ficaria mais de 12 h à frente', async () => {
+    agoraSao('2026-12-14', '00:02:00');
+    const { f, janela } = await novaOcorrencia();
+    await digitarHora(janela, 'Acionada às', '23:58');
+    await registrar(janela);
+    expect(await enviada(f)).toBe(instante('2026-12-13T23:58:00-03:00'));
+  });
+
+  it('na correção do acionamento, vale a mesma regra, no dia dele', async () => {
+    const antiga = { ...EM_ANDAMENTO, acionadaEm: instante('2026-12-12T10:00:00-03:00'), diaDeServico: '2026-12-12' };
+    const { f } = apiDeOcorrencias(servico({ ocorrencias: [antiga, ACIONADA] }), { 'PATCH /api/ocorrencias/o-andamento': { status: 200, corpo: antiga } });
+    abrir('/ocorrencias');
+    const detalhe = await abrirDetalhe(/Incêndio em residência/);
+    await userEvent.click(within(detalhe).getByRole('button', { name: 'Editar' }));
+    const janela = await screen.findByRole('dialog', { name: 'Editar o acionamento' });
+    await digitarHora(janela, 'Acionada às', '20:00');
+    await userEvent.click(within(janela).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(chamadasA(f, 'PATCH /api/ocorrencias/o-andamento')).toBe(1));
+    expect(corpoEnviado(f, 'PATCH /api/ocorrencias/o-andamento')).toEqual({ acionadaEm: instante('2026-12-12T20:00:00-03:00') });
+  });
+
+  it('na correção de uma acionada há pouco, a hora à frente não vira a de ontem', async () => {
+    const { f } = apiDeOcorrencias(servico(), { 'PATCH /api/ocorrencias/o-andamento': { status: 200, corpo: EM_ANDAMENTO } });
+    abrir('/ocorrencias');
+    const detalhe = await abrirDetalhe(/Incêndio em residência/);
+    await userEvent.click(within(detalhe).getByRole('button', { name: 'Editar' }));
+    const janela = await screen.findByRole('dialog', { name: 'Editar o acionamento' });
+    await digitarHora(janela, 'Acionada às', '19:30');
+    await userEvent.click(within(janela).getByRole('button', { name: 'Salvar' }));
+    expect(within(janela).getByRole('alert')).toHaveTextContent(NAO_CHEGOU);
+    await digitarHora(janela, 'Acionada às', '18:55');
+    await userEvent.click(within(janela).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(chamadasA(f, 'PATCH /api/ocorrencias/o-andamento')).toBe(1));
+    expect(corpoEnviado(f, 'PATCH /api/ocorrencias/o-andamento')).toEqual({ acionadaEm: instante(quando('18h52')) });
+  });
+
+  it.each([
+    ['14:30', '2026-12-14T14:29:40-03:00'],
+    ['10:00', '2026-12-14T10:00:00-03:00'],
+    ['20:00', null],
+  ])('ao finalizar uma aberta há dois dias, "%s" é a hora de hoje (ou é recusada)', async (hhmm, esperada) => {
+    agoraSao('2026-12-14', '14:29:40');
+    const antiga = { ...ACIONADA, acionadaEm: instante('2026-12-12T10:00:00-03:00'), diaDeServico: '2026-12-12' };
+    const { f } = apiDeOcorrencias(servico({ ocorrencias: [antiga] }), { 'POST /api/ocorrencias/o-acionada/finalizar': { status: 200, corpo: antiga } });
+    abrir('/ocorrencias');
+    const detalhe = await abrirDetalhe(/Incêndio em vegetação/);
+    await userEvent.click(within(detalhe).getByRole('button', { name: 'Finalizar' }));
+    const janela = await screen.findByRole('dialog', { name: 'Finalizar ocorrência' });
+    await userEvent.click(within(janela).getByRole('radio', { name: 'Trote' }));
+    await digitarHora(janela, 'Encerrada às', hhmm);
+    await userEvent.click(within(janela).getByRole('button', { name: 'Finalizar como Trote' }));
+    if (!esperada) {
+      expect(within(janela).getByRole('alert')).toHaveTextContent(NAO_CHEGOU);
+      expect(chamadasA(f, 'POST /api/ocorrencias/o-acionada/finalizar')).toBe(0);
+      return;
+    }
+    await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias/o-acionada/finalizar')).toBe(1));
+    expect((corpoEnviado(f, 'POST /api/ocorrencias/o-acionada/finalizar') as { encerradaEm: string }).encerradaEm).toBe(instante(esperada));
+  });
+});
+
+describe('a hora enviada é a que o formulário mostra', () => {
+  it('na nova, a da ligação: a hora em que o formulário abriu', async () => {
+    const { f } = apiDeOcorrencias(servico(), { 'POST /api/ocorrencias': { status: 201, corpo: ocorrencia({ id: 'o-nova' }) } });
+    abrir('/ocorrencias');
+    await userEvent.click(await screen.findByRole('button', { name: 'Nova ocorrência' }));
+    const janela = await screen.findByRole('dialog', { name: 'Nova ocorrência' });
+    agoraSao('2026-12-14', '19:05:00');
+    await escolher(janela, /^Natureza/, 'Atendimento pré-hospitalar');
+    await userEvent.selectOptions(within(janela).getByLabelText('Cidade'), 'Caruaru');
+    expect(within(janela).getByLabelText('Acionada às')).toHaveValue('18:52');
+    await userEvent.click(within(janela).getByRole('button', { name: 'Registrar e empenhar' }));
+    await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias')).toBe(1));
+    expect((corpoEnviado(f, 'POST /api/ocorrencias') as { acionadaEm: string }).acionadaEm).toBe(instante(quando('18h52')));
+  });
+
+  it('ao finalizar, a que está escrita no campo', async () => {
+    const { f } = apiDeOcorrencias(servico(), { 'POST /api/ocorrencias/o-andamento/finalizar': { status: 200, corpo: EM_ANDAMENTO } });
+    abrir('/ocorrencias');
+    const detalhe = await abrirDetalhe(/Incêndio em residência/);
+    await userEvent.click(within(detalhe).getByRole('button', { name: 'Finalizar' }));
+    const janela = await screen.findByRole('dialog', { name: 'Finalizar ocorrência' });
+    agoraSao('2026-12-14', '19:05:00');
+    await userEvent.click(within(janela).getByRole('radio', { name: 'Trote' }));
+    expect(within(janela).getByLabelText('Encerrada às')).toHaveValue('18:52');
+    await userEvent.click(within(janela).getByRole('button', { name: 'Finalizar como Trote' }));
+    await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias/o-andamento/finalizar')).toBe(1));
+    expect((corpoEnviado(f, 'POST /api/ocorrencias/o-andamento/finalizar') as { encerradaEm: string }).encerradaEm).toBe(instante(quando('18h52')));
   });
 });
 

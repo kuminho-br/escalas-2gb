@@ -30,6 +30,27 @@ export function instanteDaHora(hhmm: string, perto: Date, limites: { ate?: Date;
   return candidatos.length ? new Date(candidatos[0]!).toISOString() : null;
 }
 
+/** A folga do relógio do aparelho, a mesma da API. */
+const FOLGA_DO_RELOGIO = 5 * 60_000;
+export type HoraLida = { em: string; recusa?: undefined } | { em?: undefined; recusa: string };
+
+/**
+ * A hora digitada de algo que já aconteceu (o acionamento, o encerramento), no dia do que já está gravado (`gravada`) ou no de hoje. Só é de ontem se a de hoje ficar mais de
+ * 12 h à frente. Até 5 minutos à frente vale como agora; mais que isso é recusada. `semHora` é a recusa do campo vazio.
+ */
+export function horaQueJaPassou(hhmm: string, semHora: string, gravada?: string): HoraLida {
+  const agora = Date.now();
+  const perto = instanteDaHora(hhmm, new Date(gravada ?? agora));
+  if (!perto) return { recusa: semHora };
+  const limite = agora + FOLGA_DO_RELOGIO;
+  let t = Date.parse(perto);
+  if (t > limite) {
+    const hoje = Date.parse(`${emRecife(new Date(agora)).dia}T${hhmm}:00-03:00`);
+    t = hoje - agora > 12 * 3_600_000 ? hoje - 86_400_000 : hoje;
+  }
+  return t > limite ? { recusa: 'A hora ainda não chegou.' } : { em: new Date(Math.min(t, agora)).toISOString() };
+}
+
 /** O relógio da tela, que anda sozinho (a hora escrita no botão grande e no cabeçalho). */
 export function useAgora(cada = 15_000): Date {
   const [agora, setAgora] = useState(() => new Date());

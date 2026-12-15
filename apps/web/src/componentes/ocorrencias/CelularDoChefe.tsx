@@ -18,7 +18,7 @@ import { IconeDaViatura, SeloDoEstado } from './pecas';
 import { AjudaNaFaixa, Assumir, AvisoDeVelho, nomeDe } from './TelaDeOcorrencias';
 import { LinhaDoToque } from './Toque';
 import { TrilhoDosHorarios } from './TrilhoDosHorarios';
-import type { Horarios } from './useHorarios';
+import { toqueAindaVale, type Horarios } from './useHorarios';
 
 type Aba = 'minha' | 'todas' | 'guarnicao';
 const ABAS: { id: Aba; nome: string; Icone: typeof Bell }[] = [
@@ -99,7 +99,7 @@ export function CelularDoChefe({ eu, servico, catalogos, guarnicao, acoes, horar
       <div className="sticky bottom-0">
         {aba === 'minha' && meu && meu.e.podeMarcar && meu.e.proximos.length > 0 && <BotoesDosHorarios empenho={meu.e} horarios={horarios} />}
         {aba === 'minha' && !meu && tocado?.e.guarnicao.id === guarnicao.id && (
-          <div className="border-t border-linha bg-superficie px-3 py-2">
+          <div className="border-t border-linha bg-superficie px-3 py-2 empty:hidden">
             <LinhaDoToque empenho={tocado.e} horarios={horarios} />
           </div>
         )}
@@ -186,18 +186,17 @@ function BotoesDosHorarios({ empenho: e, horarios }: { empenho: EmpenhoDaOcorren
   const [primeiro, ...outros] = ordemDosBotoes(e.proximos) as [HorarioDaGuarnicao, ...HorarioDaGuarnicao[]];
   return (
     <div className="grid gap-2 border-t border-linha bg-superficie px-3 pt-2.5 pb-3 shadow-por-cima">
-      {horarios.toque?.empenhoId === e.id ? (
-        <LinhaDoToque empenho={e} horarios={horarios} />
-      ) : (
+      {!toqueAindaVale(e, horarios.toque) && (
         <p className="text-apoio text-apagado">
           {linha.charAt(0).toUpperCase()}
           {linha.slice(1)}.
         </p>
       )}
+      <LinhaDoToque empenho={e} horarios={horarios} />
       <button
         type="button"
         data-botao="grande"
-        disabled={horarios.gravando}
+        disabled={horarios.desligado(e.id)}
         onClick={() => void horarios.marcar(e.id, primeiro)}
         className="flex min-h-19 w-full items-center justify-between gap-3 rounded-superficie bg-vinho px-5 text-white shadow-apoiada active:bg-vinho-escuro disabled:opacity-60 motion-safe:active:translate-y-0.5"
       >
@@ -209,7 +208,7 @@ function BotoesDosHorarios({ empenho: e, horarios }: { empenho: EmpenhoDaOcorren
           key={h}
           type="button"
           data-botao="segundo"
-          disabled={horarios.gravando}
+          disabled={horarios.desligado(e.id)}
           onClick={() => void horarios.marcar(e.id, h)}
           className="flex min-h-13 w-full items-center justify-center gap-2 rounded-superficie border border-encaixe bg-superficie disabled:opacity-60"
         >

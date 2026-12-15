@@ -1,6 +1,7 @@
 // O celular do chefe da guarnição (6.210.2): abre na ocorrência em que a guarnição está empenhada, o próximo horário num botão grande, as outras ocorrências só para ler e
 // a guarnição. Com a API de mentira; o chefe é o da ABT 101.
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { HorarioDaGuarnicao, Ocorrencia, ServicoDeOcorrencias } from 'contratos';
 import { describe, expect, it } from 'vitest';
@@ -107,6 +108,9 @@ describe('o chefe abre direto na ocorrência da guarnição dele', () => {
     expect(chamadasA(api.f, 'DELETE /api/empenhos/e-abt101/horarios/saiu_do_local')).toBe(0);
     await userEvent.clear(campo);
     await userEvent.type(campo, '18:40');
+    const ajustada = minha({ saiu_do_quartel: quando('17h36'), chegou_ao_local: quando('17h51'), saiu_do_local: quando('18h40') });
+    api.rotas['POST /api/empenhos/e-abt101/horarios'] = { status: 200, corpo: ajustada };
+    api.rotas['GET /api/ocorrencias/servico'] = { status: 200, corpo: doChefe(ajustada) };
     await userEvent.click(within(janela).getByRole('button', { name: 'Salvar hora' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(chamadasA(api.f, 'DELETE /api/empenhos/e-abt101/horarios/saiu_do_local')).toBe(1);
@@ -173,6 +177,131 @@ describe('o chefe abre direto na ocorrência da guarnição dele', () => {
     expect(await screen.findByRole('heading', { name: 'ABT 101 disponível' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Ver as ocorrências do serviço' }));
     expect(screen.getByRole('heading', { name: 'Ocorrências do serviço' })).toBeInTheDocument();
+  });
+});
+
+const NO_LOCAL = { saiu_do_quartel: quando('17h36'), chegou_ao_local: quando('17h51') };
+const marcada = (tempos: Partial<Record<HorarioDaGuarnicao, string>> = { saiu_do_local: quando('18h52') }) => minha({ ...NO_LOCAL, ...tempos });
+const POSTA = 'POST /api/empenhos/e-abt101/horarios';
+const APAGA = 'DELETE /api/empenhos/e-abt101/horarios/saiu_do_local';
+const LINHA = 'Saiu do local às 18h52.';
+
+/** O chefe toca em "Saiu do local": o POST e a releitura já trazem o horário gravado. */
+async function tocar() {
+  const api = abrirNoCelular(doChefe(), { [POSTA]: { status: 200, corpo: marcada() }, [APAGA]: { status: 200, corpo: minha() } });
+  const botao = await screen.findByRole('button', { name: 'Saiu do local 18h52' });
+  api.rotas['GET /api/ocorrencias/servico'] = { status: 200, corpo: doChefe(marcada()) };
+  await userEvent.click(botao);
+  await screen.findByText(LINHA);
+  return api;
+}
+
+describe('o toque duplo no botão grande', () => {
+  it('depois do toque gravado os botões ficam desligados por uns 2 s: o segundo toque não grava o horário seguinte', async () => {
+    const api = await tocar();
+    const zero = await screen.findByRole('button', { name: 'Chegou no zero 18h52' });
+    expect(zero).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Chegou ao hospital' })).toBeDisabled();
+    // o "Desfazer" não espera
+    expect(screen.getByRole('button', { name: 'Desfazer' })).toBeEnabled();
+    await userEvent.click(zero);
+    await act(() => new Promise((r) => setTimeout(r, 1000)));
+    expect(zero).toBeDisabled();
+    expect(chamadasA(api.f, POSTA)).toBe(1);
+    await waitFor(() => expect(zero).toBeEnabled(), { timeout: 3000 });
+  });
+});
+
+describe('"Ajustar hora" quando a gravação falha no meio', () => {
+  const APAGADO = 'O horário de Saiu do local foi apagado. Marque de novo e ajuste a hora.';
+  const ajustar = async (api: Awaited<ReturnType<typeof tocar>>, falhas: Parameters<typeof apiDeOcorrencias>[1]) => {
+    await userEvent.click(screen.getByRole('button', { name: 'Ajustar hora' }));
+    const janela = await screen.findByRole('dialog', { name: 'Ajustar hora' });
+    Object.assign(api.rotas, falhas);
+    await userEvent.clear(within(janela).getByLabelText('Hora'));
+    await userEvent.type(within(janela).getByLabelText('Hora'), '18:40');
+    await userEvent.click(within(janela).getByRole('button', { name: 'Salvar hora' }));
+    return janela;
+  };
+  const semALinha = async () => {
+    expect(await screen.findByText(APAGADO)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText(LINHA)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ajustar hora' })).not.toBeInTheDocument();
+  };
+
+  it('a hora nova e a de antes não entram: a linha do toque sai e o aviso diz que o horário foi apagado', async () => {
+    const api = await tocar();
+    await ajustar(api, { [POSTA]: 'rede', 'GET /api/ocorrencias/servico': { status: 200, corpo: doChefe() } });
+    await semALinha();
+  });
+
+  it('a resposta do apagar se perde e a de antes não volta: o mesmo aviso', async () => {
+    const api = await tocar();
+    await ajustar(api, { [APAGA]: 'rede', [POSTA]: 'rede', 'GET /api/ocorrencias/servico': { status: 200, corpo: doChefe() } });
+    await semALinha();
+  });
+
+  it('a resposta do apagar se perde: a hora de antes é regravada, e a nova nem é tentada', async () => {
+    const api = await tocar();
+    const janela = await ajustar(api, { [APAGA]: 'rede' });
+    expect(await within(janela).findByRole('alert')).toHaveTextContent('Sem conexão com o servidor. Tente de novo.');
+    expect(chamadasA(api.f, POSTA)).toBe(2);
+    expect(corpoEnviado(api.f, POSTA)).toEqual({ horario: 'saiu_do_local', em: new Date(quando('18h52')).toISOString() });
+    expect(screen.getByText(LINHA)).toBeInTheDocument();
+  });
+
+  it('a resposta do apagar se perde mas nada foi apagado: a linha fica, sem aviso de apagado', async () => {
+    const api = await tocar();
+    const janela = await ajustar(api, { [APAGA]: 'rede', [POSTA]: { status: 400, corpo: { erro: 'Este horário já foi registrado.' } } });
+    expect(await within(janela).findByRole('alert')).toHaveTextContent('Sem conexão com o servidor. Tente de novo.');
+    expect(screen.queryByText(APAGADO)).not.toBeInTheDocument();
+    expect(screen.getByText(LINHA)).toBeInTheDocument();
+  });
+
+  it('o apagar recusado pela API não regrava nada', async () => {
+    const api = await tocar();
+    const janela = await ajustar(api, { [APAGA]: { status: 409, corpo: { erro: 'Só o último horário se desfaz.' } } });
+    expect(await within(janela).findByRole('alert')).toHaveTextContent('Só o último horário se desfaz.');
+    expect(chamadasA(api.f, POSTA)).toBe(1);
+  });
+});
+
+describe('o "Desfazer" depois que outra pessoa mexeu no horário', () => {
+  /** A releitura (aqui, a da volta à aba) traz o que outra pessoa gravou. */
+  async function outraPessoa(api: Awaited<ReturnType<typeof tocar>>, o: Ocorrencia) {
+    api.rotas['GET /api/ocorrencias/servico'] = { status: 200, corpo: doChefe(o) };
+    const antes = chamadasA(api.f, 'GET /api/ocorrencias/servico');
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(chamadasA(api.f, 'GET /api/ocorrencias/servico')).toBeGreaterThan(antes));
+    focusManager.setFocused(undefined);
+  }
+
+  it.each([
+    ['marcou um horário depois', { saiu_do_local: quando('18h52'), chegou_ao_hospital: quando('18h52') }],
+    ['mudou a hora do mesmo horário', { saiu_do_local: quando('18h45') }],
+    ['desfez o horário', {}],
+  ])('some a linha do toque quando outra pessoa %s', async (_, tempos) => {
+    const api = await tocar();
+    await outraPessoa(api, marcada(tempos));
+    await waitFor(() => expect(screen.queryByText(LINHA)).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).not.toBeInTheDocument();
+    // no lugar dela volta a fase
+    expect(screen.getByText(/desde \d{2}h\d{2}\./)).toBeInTheDocument();
+  });
+
+  it('com a janela de ajuste aberta, salvar não apaga o que a outra pessoa gravou', async () => {
+    const api = await tocar();
+    await userEvent.click(screen.getByRole('button', { name: 'Ajustar hora' }));
+    const janela = await screen.findByRole('dialog', { name: 'Ajustar hora' });
+    await outraPessoa(api, marcada({ saiu_do_local: quando('18h45') }));
+    await userEvent.click(within(janela).getByRole('button', { name: 'Salvar hora' }));
+    expect(await within(janela).findByRole('alert')).toHaveTextContent('Este horário mudou depois do seu toque. Feche e confira.');
+    expect(chamadasA(api.f, APAGA)).toBe(0);
   });
 });
 

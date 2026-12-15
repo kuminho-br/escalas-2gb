@@ -1,4 +1,4 @@
-// A linha do toque (6.210.2): o que acabou de ser gravado, com "Desfazer" e "Ajustar hora".
+// A linha do toque (6.210.2): o que acabou de ser gravado, com "Desfazer" e "Ajustar hora". Some quando outra pessoa mexe no horário.
 import type { EmpenhoDaOcorrencia } from 'contratos';
 import { useState } from 'react';
 import { Input } from '@/componentes/ui/input';
@@ -7,26 +7,30 @@ import { Button } from '@/componentes/ui/button';
 import { cn } from '@/lib/utils';
 import { hora, horaDoCampo, instanteDaHora, ROTULO_DO_HORARIO } from './formatos';
 import { Janela } from './Janela';
-import type { Horarios } from './useHorarios';
+import { toqueAindaVale, type Horarios } from './useHorarios';
 
 export function LinhaDoToque({ empenho, horarios, className }: { empenho: EmpenhoDaOcorrencia; horarios: Horarios; className?: string }) {
   const [ajustando, setAjustando] = useState(false);
   const { toque } = horarios;
   if (!toque || toque.empenhoId !== empenho.id) return null;
+  // a janela aberta fica mesmo sem a linha: o próprio ajuste tira o horário por um instante, e a recusa precisa aparecer nela
+  const vale = toqueAindaVale(empenho, toque);
   const botao = 'min-h-8 font-semibold text-tinta underline underline-offset-3 max-md:min-h-11 disabled:opacity-50';
   return (
     <>
-      <p role="status" className={cn('flex flex-wrap items-center gap-x-4 text-apoio font-semibold', className)}>
-        <span className="mr-auto">
-          {ROTULO_DO_HORARIO[toque.horario]} às {hora(toque.em)}.
-        </span>
-        <button type="button" className={botao} disabled={horarios.gravando} onClick={() => void horarios.desfazer()}>
-          Desfazer
-        </button>
-        <button type="button" className={botao} disabled={horarios.gravando} onClick={() => setAjustando(true)}>
-          Ajustar hora
-        </button>
-      </p>
+      {vale && (
+        <p role="status" className={cn('flex flex-wrap items-center gap-x-4 text-apoio font-semibold', className)}>
+          <span className="mr-auto">
+            {ROTULO_DO_HORARIO[toque.horario]} às {hora(toque.em)}.
+          </span>
+          <button type="button" className={botao} disabled={horarios.gravando} onClick={() => void horarios.desfazer()}>
+            Desfazer
+          </button>
+          <button type="button" className={botao} disabled={horarios.gravando} onClick={() => setAjustando(true)}>
+            Ajustar hora
+          </button>
+        </p>
+      )}
       {ajustando && <AjustarHora empenho={empenho} horarios={horarios} aoFechar={() => setAjustando(false)} />}
     </>
   );
