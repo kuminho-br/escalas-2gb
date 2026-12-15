@@ -153,7 +153,8 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
   const semanas = Array.from({ length: celulas.length / 7 }, (_, i) => celulas.slice(i * 7, i * 7 + 7));
 
   return (
-    <Popover.Root open={aberto} onOpenChange={aoMudarAberto}>
+    // modal: o clique fora não chega à página (a seta do mês ou o menu trocariam a tela junto com a pergunta, e o rascunho se perderia)
+    <Popover.Root modal open={aberto} onOpenChange={aoMudarAberto}>
       <Popover.Trigger asChild>
         <Button type="button" size="sm" variant="secundario" aria-label={`Dias da cota de ${cota.servico}`}>
           Dias da cota

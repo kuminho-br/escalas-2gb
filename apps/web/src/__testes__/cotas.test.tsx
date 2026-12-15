@@ -515,11 +515,20 @@ describe('os dias da cota em calendário (6.81)', () => {
     expect(within(outra).queryByText('Descartar as mudanças dos dias?')).toBeNull();
     expect(dia(outra, 2)).toHaveAccessibleName(/meta 1/);
     // o clique fora também pergunta; "Descartar" fecha sem gravar
-    await userEvent.click(document.body);
+    fireEvent.pointerDown(document.body);
+    fireEvent.click(document.body);
     await userEvent.click(await within(outra).findByRole('button', { name: 'Descartar' }));
     await waitFor(() => expect(aberto()).toBeNull());
     expect(chamadasA(f, 'PUT /api/cotas/c1/dias')).toBe(0);
     void calendario;
+  });
+
+  it('o clique fora não chega à página: a seta do mês e o resto não respondem, e o rascunho não se perde', async () => {
+    const { calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 2, maximo: null }]);
+    await porMeta(calendario, 2);
+    expect(document.body.style.pointerEvents).toBe('none');
+    await expect(userEvent.click(screen.getByRole('button', { name: 'Próximo mês', hidden: true }))).rejects.toThrow(/pointer-events/);
+    expect(dia(calendario, 2)).toHaveAccessibleName(/meta 1/);
   });
 
   it('erro ao gravar deixa o calendário aberto com a frase do servidor, com o que foi digitado; "Cancelar" sai sem gravar mais', async () => {

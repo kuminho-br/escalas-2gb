@@ -211,6 +211,12 @@ export function CalendarioDoVoluntariado({
   const equipe = militar.jornada === 'adm' ? 'ADM.' : militar.equipe ? `Equipe ${militar.equipe}.` : 'Sem equipe.';
   const aviso = militar.voluntarioPjes ? '' : ' Não é voluntário PJES: os horários valem só para diárias.';
   const cortes = cortesDosBlocos(blocos);
+  const avisoDoBloco = recado && (
+    <p role="status" aria-label="Aviso do calendário" className="flex items-start gap-2 rounded-controle bg-pendencia-fundo px-2.5 py-2 text-apoio font-medium text-pendencia">
+      <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      <span>{recado}</span>
+    </p>
+  );
   const rotuloDoBloco = (dia: number, b: Faixa) => `Dia ${dia}, ${hh(b.inicio)} às ${hh(b.fim % 1440)}`;
   // celular: um dia por linha, só toque (o arrasto não vale: deslizar o dedo rola a página)
   const celular = useEhCelular();
@@ -393,7 +399,8 @@ export function CalendarioDoVoluntariado({
                   // só para ver, mas com serviço: o toque diz qual é (no celular não há dica ao passar o dedo)
                   if (!editavel && (situacao === 'ocupado' || situacao === 'travado')) {
                     return (
-                      <button key={k} type="button" aria-label={nome} title={dica} data-estado={e} style={estilo} className={comum} onClick={() => avisarBloco(d, k, situacao, { ...servico!, rotulo: rotulos })} onAnimationEnd={() => setPiscando(null)}>
+                      // o Enter aqui mostra o serviço (o clique do botão), e não salva o mês como o resto do calendário
+                      <button key={k} type="button" aria-label={nome} title={dica} data-estado={e} style={estilo} className={cn(comum, 'focus-visible:z-10')} onClick={() => avisarBloco(d, k, situacao, { ...servico!, rotulo: rotulos })} onKeyDown={(ev) => ev.key === 'Enter' && ev.stopPropagation()} onAnimationEnd={() => setPiscando(null)}>
                         {cadeado}
                       </button>
                     );
@@ -467,12 +474,7 @@ export function CalendarioDoVoluntariado({
         <span className="inline-flex items-center gap-1.5"><span aria-hidden style={amostraDe(false)} className="relative h-3.5 w-5.5 overflow-hidden rounded-xs bg-ocupado after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-[var(--serv)]" />Ocupado por um serviço</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden style={amostraDe(true)} className="relative grid h-3.5 w-5.5 place-items-center overflow-hidden rounded-xs bg-vinho after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-[var(--serv)]"><Lock className="size-2.5 text-white" /></span>Marcado e travado pelo serviço</span>
       </p>
-      {recado && (
-        <p role="status" aria-label="Aviso do calendário" className="flex items-start gap-2 rounded-controle bg-pendencia-fundo px-2.5 py-2 text-apoio font-medium text-pendencia">
-          <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          <span>{recado}</span>
-        </p>
-      )}
+      {!celular && avisoDoBloco}
 
       {algumEditavel && (
         <div className="flex flex-wrap items-center gap-2">
@@ -489,6 +491,8 @@ export function CalendarioDoVoluntariado({
       )}
       {/* no celular o resumo e o Salvar ficam numa barra fixa embaixo: o botão não fica depois das 31 linhas */}
       <div data-barra-de-salvar className={cn('grid gap-2', celular && 'sticky bottom-0 z-10 -mx-4 -mb-4 border-t border-linha bg-superficie px-4 py-3')}>
+        {/* no celular o recado vai na barra fixa: depois das 31 linhas ele ficaria fora da tela */}
+        {celular && avisoDoBloco}
         <p className="text-apoio break-words text-apagado">{textoDoRodape(semOsBlocosCinzas(efetivas, blocos, servicos))}</p>
         {algumEditavel && (
           <>
