@@ -25,7 +25,7 @@ const GRADE = { rota: '/api/unidades/:u/grade/:mes', metodo: 'GET', chamadas: 12
 const ESCALAS = { rota: '/api/escalas/:id/mes/:mes', metodo: 'GET', chamadas: 40, consultas: 400, linhas: 2000, bytesLidos: 31 * MB, bytesEnviados: 2 * MB };
 const POST = { rota: '/api/escalas/:id/alocacoes', metodo: 'POST', chamadas: 3, consultas: 30, linhas: 30, bytesLidos: 1024, bytesEnviados: 300 };
 
-function api(eu: typeof ADMIN, corpo: TrafegoDoBanco | 'erro' = resposta([GRADE, ESCALAS, POST])) {
+function api(eu: typeof EU_EXEMPLO, corpo: TrafegoDoBanco | 'erro' = resposta([GRADE, ESCALAS, POST])) {
   return simularApi({
     '/api/eu': { status: 200, corpo: eu },
     'GET /api/postos': { status: 200, corpo: [] },
