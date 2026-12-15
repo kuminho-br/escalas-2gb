@@ -41,3 +41,4 @@ export * from './ancora-do-ciclo.ts';
 export * from './enquete.ts';
 export * from './pedido-da-ficha.ts';
 export * from './notas.ts';
+export * from './ocorrencias.ts';
