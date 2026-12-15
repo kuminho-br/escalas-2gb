@@ -83,7 +83,14 @@ export function rotasOcorrencias(dep: { banco: Banco; auth: Auth; agora?: () => 
   const sessao = exigirSessao(dep.banco, dep.auth);
   for (const caminho of ['/ocorrencias', '/ocorrencias/*', '/empenhos/*', '/guarnicoes/:id/baixa', '/guarnicoes/:id/voltou', '/unidades/:u/ocorrencias/*']) r.use(caminho, sessao);
   // a fila sem sinal (6.210.5): a repetição de um envio já gravado responde 200, sem gravar de novo. Ficam fora o "Assumir o despacho" e o ajuste de quem estava na guarnição (dependem do servidor na hora)
-  r.on(['POST', 'PATCH', 'DELETE'], ['/ocorrencias', '/ocorrencias/:id', '/ocorrencias/:id/andamentos', '/ocorrencias/:id/finalizar', '/ocorrencias/:id/reabrir', '/ocorrencias/:id/empenhos', '/empenhos/:id/horarios', '/empenhos/:id/horarios/:horario', '/guarnicoes/:id/baixa', '/guarnicoes/:id/voltou'], repetirSeJaFeito());
+  const repete = repetirSeJaFeito();
+  r.post('/ocorrencias', repete);
+  r.patch('/ocorrencias/:id', repete);
+  for (const fim of ['andamentos', 'finalizar', 'reabrir', 'empenhos']) r.post(`/ocorrencias/:id/${fim}`, repete);
+  r.post('/empenhos/:id/horarios', repete);
+  r.delete('/empenhos/:id/horarios/:horario', repete);
+  r.post('/guarnicoes/:id/baixa', repete);
+  r.post('/guarnicoes/:id/voltou', repete);
   cadastrosDasOcorrencias(r, dep);
   consultasDasOcorrencias(r, dep);
 
