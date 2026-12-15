@@ -133,7 +133,7 @@ export function ImportarPlanilha({ cadastro, rotulo, aoConcluir, unidadeId, dest
             <a
               href={`${caminho}/modelo`}
               download
-              className="inline-flex w-fit items-center gap-2 text-sm font-medium text-vinho underline underline-offset-2"
+              className="inline-flex w-fit items-center gap-2 text-sm font-medium text-vinho-texto underline underline-offset-2"
             >
               <Download className="size-4" aria-hidden />
               Baixar modelo

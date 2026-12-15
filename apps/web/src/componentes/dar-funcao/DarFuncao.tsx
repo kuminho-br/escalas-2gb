@@ -234,7 +234,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       // depois de segurar, o toque arrasta o militar e não a página (a placa deixa a rolagem vertical livre até aqui)
       if (g.tipo === 'touch') document.addEventListener('touchmove', travarRolagem, { passive: false });
       const f = document.createElement('div');
-      f.className = 'pointer-events-none fixed z-[1000] -translate-x-1/2 -translate-y-1/2 -rotate-1 rounded-controle border border-vinho bg-superficie px-3 py-1.5 font-cond text-nome font-semibold shadow-por-cima';
+      f.className = 'pointer-events-none fixed z-[1000] -translate-x-1/2 -translate-y-1/2 -rotate-1 rounded-controle border border-vinho-texto bg-superficie px-3 py-1.5 font-cond text-nome font-semibold shadow-por-cima';
       f.textContent = g.p.nome;
       document.body.appendChild(f);
       g.fantasma = f;
@@ -311,7 +311,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
     <Ctx.Provider value={valor}>
       {children}
       {pego && modo === 'tocar' && (
-        <div role="status" className="fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-x-4 gap-y-2 rounded-controle bg-tinta px-4 py-2 text-corpo text-white shadow-por-cima">
+        <div role="status" className="fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-x-4 gap-y-2 rounded-controle bg-tinta px-4 py-2 text-corpo text-superficie shadow-por-cima">
           <p className="min-w-0">
             {pego.soSemFuncao ? (
               <>Para tirar a função de <b>{pego.nome}</b> dos {nTurnos(pego.alocacoes?.length ?? 2)} turnos, escolha "Alocados sem função".</>
@@ -451,8 +451,8 @@ export function AlvoDaVaga({ alvo, children, className, style }: { alvo: Alvo; c
       className={cn(
         'relative rounded-controle',
         'data-[estado=nao]:cursor-not-allowed data-[estado=nao]:opacity-40',
-        'data-[estado=cabe]:ring-2 data-[estado=cabe]:ring-vinho data-[estado=troca]:outline-2 data-[estado=troca]:outline-offset-1 data-[estado=troca]:outline-dashed data-[estado=troca]:outline-vinho',
-        'data-[sob]:ring-4 data-[sob]:ring-vinho/35',
+        'data-[estado=cabe]:ring-2 data-[estado=cabe]:ring-vinho-texto data-[estado=troca]:outline-2 data-[estado=troca]:outline-offset-1 data-[estado=troca]:outline-dashed data-[estado=troca]:outline-vinho-texto',
+        'data-[sob]:ring-4 data-[sob]:ring-vinho-texto/35',
         className,
       )}
     >
@@ -487,10 +487,10 @@ export function AlvoSemFuncao({ escalaId, data, inicio, fim, children, className
       data-alvo={chave}
       data-estado={ativo ? 'cabe' : undefined}
       onClickCapture={aoClicarNaCaptura}
-      className={cn('rounded-controle data-[estado=cabe]:outline-2 data-[estado=cabe]:-outline-offset-2 data-[estado=cabe]:outline-dashed data-[estado=cabe]:outline-vinho data-[estado=cabe]:bg-vinho/6 data-[sob]:bg-vinho/14', className)}
+      className={cn('rounded-controle data-[estado=cabe]:outline-2 data-[estado=cabe]:-outline-offset-2 data-[estado=cabe]:outline-dashed data-[estado=cabe]:outline-vinho-texto data-[estado=cabe]:bg-vinho-texto/6 data-[sob]:bg-vinho-texto/14', className)}
     >
       {children}
-      {ativo && <p className="px-2 py-1 text-apoio font-medium text-vinho">{p?.alocacoes ? `Solte aqui para tirar a função dos ${nTurnos(p.alocacoes.length)} turnos. Ele continua nos turnos.` : 'Solte aqui para tirar a função. Ele continua no turno.'}</p>}
+      {ativo && <p className="px-2 py-1 text-apoio font-medium text-vinho-texto">{p?.alocacoes ? `Solte aqui para tirar a função dos ${nTurnos(p.alocacoes.length)} turnos. Ele continua nos turnos.` : 'Solte aqui para tirar a função. Ele continua no turno.'}</p>}
     </div>
   );
 }

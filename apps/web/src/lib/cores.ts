@@ -59,10 +59,23 @@ export function corLegivel(fundo: string): { fundo: string; texto: '#FFFFFF' | '
   return { fundo: ajustado, texto };
 }
 
-/** `backgroundColor` e `color` (com contraste de 4,5:1) para o estilo de qualquer lugar que mostre a cor de um serviço. */
+/** Os fundos de painel dos dois temas (`--color-superficie` no estilo.css): é contra eles que a cor do serviço pode sumir. */
+const PAINEL_CLARO = '#FFFFFF';
+const PAINEL_ESCURO = '#161C22';
+
+/** A cor quase se confunde com o fundo (contraste menor que 3): leva uma borda fina (6.208, item 195). A cor do serviço não muda. */
+export const precisaDeBorda = (cor: string, fundo: string): boolean => razaoDeContraste(cor, fundo) < 3;
+
+/** A marca do tema em que a cor some no fundo do painel; o estilo.css desenha o anel (`[style*='--anel-no-...']`). Vai no estilo do que é pintado com a cor. */
+export function anelDaCor(cor: string): Record<string, string> {
+  if (!/^#[0-9a-f]{6}$/i.test(cor)) return {};
+  return { ...(precisaDeBorda(cor, PAINEL_CLARO) ? { '--anel-no-claro': '1' } : {}), ...(precisaDeBorda(cor, PAINEL_ESCURO) ? { '--anel-no-escuro': '1' } : {}) };
+}
+
+/** `backgroundColor` e `color` (com contraste de 4,5:1) para o estilo de qualquer lugar que mostre a cor de um serviço, e a marca da borda fina. */
 export function estiloDaCor(cor: string): { backgroundColor: string; color: string } {
   const { fundo, texto } = corLegivel(cor);
-  return { backgroundColor: fundo, color: texto };
+  return { backgroundColor: fundo, color: texto, ...anelDaCor(fundo) };
 }
 
 /**

@@ -227,7 +227,7 @@ export function CalendarioDoVoluntariado({
         <header className="grid gap-1">
           <h2 className="font-cond text-2xl leading-tight font-semibold">{`${militar.posto} ${militar.nomeGuerra}`}</h2>
           <p className="text-apoio text-apagado">{avisoDoCabecalho ?? `${equipe}${aviso}`}</p>
-          {algumEditavel && <button type="button" onClick={() => aoAbrirGuia?.()} className="justify-self-start rounded text-apoio text-vinho underline underline-offset-2">Como marcar</button>}
+          {algumEditavel && <button type="button" onClick={() => aoAbrirGuia?.()} className="justify-self-start rounded text-apoio text-vinho-texto underline underline-offset-2">Como marcar</button>}
         </header>
       )}
 
@@ -288,7 +288,7 @@ export function CalendarioDoVoluntariado({
             <>
               {n}
               {celular && <span data-diasemana className="ml-1 text-xs font-normal text-apagado">{SEMANA[diaDaSemana(d)]}</span>}
-              {d === hojeData && !celular && <span className="ml-1 text-xs font-semibold text-vinho @max-[7rem]:sr-only">hoje</span>}
+              {d === hojeData && !celular && <span className="ml-1 text-xs font-semibold text-vinho-texto @max-[7rem]:sr-only">hoje</span>}
             </>
           );
           return (
@@ -297,10 +297,10 @@ export function CalendarioDoVoluntariado({
               data-linha-do-dia={d}
               className={cn(
                 celular ? 'grid grid-cols-[3.5rem_1fr_2.75rem] items-center gap-x-2 gap-y-1 rounded-md border p-1.5' : '@container grid content-start gap-1.5 rounded-md border p-1.5',
-                fds && 'bg-black/[0.03]',
+                fds && 'bg-realce/[0.03]',
                 algum ? 'border-tinta' : 'border-linha',
                 passado && 'opacity-50',
-                d === hojeData && 'shadow-[inset_0_3px_0_var(--color-vinho)]',
+                d === hojeData && 'shadow-[inset_0_3px_0_var(--color-vinho-texto)]',
               )}
             >
               {/* o número do dia e, do lado oposto, o botão "Outro horário" (no celular a linha tem três colunas: número, blocos, botão) */}
@@ -389,7 +389,7 @@ export function CalendarioDoVoluntariado({
                     situacao === 'ocupado' && 'bg-ocupado after:absolute after:inset-x-0 after:bottom-0 after:h-1.5 after:bg-[var(--serv)]',
                     situacao === 'travado' && 'bg-vinho after:absolute after:inset-x-0 after:bottom-0 after:h-1.5 after:bg-[var(--serv)]',
                     situacao === 'marcado' && e === 'cheio' && 'bg-vinho',
-                    situacao === 'marcado' && e === 'parcial' && 'bg-[repeating-linear-gradient(135deg,var(--color-vinho)_0_4px,#fff_4px_8px)]',
+                    situacao === 'marcado' && e === 'parcial' && 'bg-[repeating-linear-gradient(135deg,var(--color-vinho)_0_4px,var(--color-superficie)_4px_8px)]',
                     situacao === 'livre' && 'bg-superficie',
                     'relative',
                     piscando === `${d}|${k}` && 'pisca-bloco',
@@ -450,7 +450,7 @@ export function CalendarioDoVoluntariado({
                     >
                       {cadeado}
                       {situacao !== 'ocupado' && situacao !== 'travado' && (
-                        <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 hidden -translate-x-1/2 rounded bg-tinta px-1.5 py-0.5 text-xs whitespace-nowrap text-white group-hover:block group-focus-visible:block">
+                        <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 hidden -translate-x-1/2 rounded bg-tinta px-1.5 py-0.5 text-xs whitespace-nowrap text-superficie group-hover:block group-focus-visible:block">
                           {horario}
                         </span>
                       )}

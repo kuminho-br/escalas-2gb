@@ -120,7 +120,7 @@ function TelaDoPainelDoMes() {
       }
       acaoPrincipal={
         temUnidadesAbaixo ? (
-          <Button type="button" variant="secundario" aria-pressed={abaixo} title="Unidades subordinadas" onClick={alternarDeBaixo} className="aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-white aria-pressed:hover:bg-tinta">
+          <Button type="button" variant="secundario" aria-pressed={abaixo} title="Unidades subordinadas" onClick={alternarDeBaixo} className="aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-superficie aria-pressed:hover:bg-tinta">
             <Network aria-hidden />
             <span className="max-md:sr-only">Unidades subordinadas</span>
           </Button>

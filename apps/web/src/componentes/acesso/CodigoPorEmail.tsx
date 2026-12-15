@@ -21,7 +21,7 @@ const TEXTOS = {
 const DESCRICAO_DO_CODIGO = 'Digite o código que chegou no e-mail e crie a sua senha.';
 const SENHA_CRIADA_SEM_LOGIN = 'Sua senha foi criada. Entre com o e-mail e a senha nova.';
 
-const LINK = 'justify-self-start text-sm text-vinho underline underline-offset-2';
+const LINK = 'justify-self-start text-sm text-vinho-texto underline underline-offset-2';
 
 /** O fluxo das duas telas: 1) o e-mail institucional e o código; 2) o código, a senha nova e a entrada. */
 export function CodigoPorEmail({ variante }: { variante: keyof typeof TEXTOS }) {

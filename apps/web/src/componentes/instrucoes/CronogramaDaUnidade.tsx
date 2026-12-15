@@ -102,7 +102,7 @@ export function CronogramaDaUnidade({ unidadeId, sigla }: { unidadeId: string; s
             {instrucoes.map((i) => (
               <li key={i.id}>
                 <button type="button" aria-current={selecionada === i.id ? 'true' : undefined} onClick={() => setSelecionada(i.id)}
-                  className="flex min-h-14 w-full items-start gap-3 rounded-controle border border-linha bg-superficie px-3 py-2 text-left transition-colors hover:border-encaixe aria-[current=true]:border-vinho aria-[current=true]:bg-passa">
+                  className="flex min-h-14 w-full items-start gap-3 rounded-controle border border-linha bg-superficie px-3 py-2 text-left transition-colors hover:border-encaixe aria-[current=true]:border-vinho-texto aria-[current=true]:bg-passa">
                   <span className="w-24 shrink-0 font-cond text-corpo font-semibold">{periodoCurto(i.inicio, i.fim)}<small className="block font-sans text-apoio font-normal text-apagado">{i.fim < dia ? 'Passada' : i.inicio <= dia ? 'Vigente' : 'Próxima'}</small></span>
                   <span className="grid min-w-0">
                     <b className="font-cond text-nome font-semibold">{i.titulo}</b>
@@ -234,7 +234,7 @@ function MaterialDaInstrucaoNoForm({ instrucao }: { instrucao: Instrucao }) {
       </ul>
       <div role="group" aria-label="Como juntar" className="inline-flex w-fit overflow-hidden rounded-controle border border-encaixe">
         {(['arquivo', 'link'] as const).map((m) => (
-          <button key={m} type="button" aria-pressed={modo === m} onClick={() => { setModo(m); setErro(null); }} className="h-9 bg-superficie px-3 text-corpo font-medium aria-pressed:bg-tinta aria-pressed:text-white max-sm:h-11">{m === 'arquivo' ? 'Enviar arquivo' : 'Adicionar link'}</button>
+          <button key={m} type="button" aria-pressed={modo === m} onClick={() => { setModo(m); setErro(null); }} className="h-9 bg-superficie px-3 text-corpo font-medium aria-pressed:bg-tinta aria-pressed:text-superficie max-sm:h-11">{m === 'arquivo' ? 'Enviar arquivo' : 'Adicionar link'}</button>
         ))}
       </div>
       <Campo id="mat-titulo" rotulo="Título do material"><Input id="mat-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={200} /></Campo>

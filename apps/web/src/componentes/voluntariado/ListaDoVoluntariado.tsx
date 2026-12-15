@@ -17,7 +17,7 @@ function Grupo({ titulo, militares, abertoId, mes, soLeitura }: { titulo: string
                 to="/voluntariado"
                 search={{ mes, militar: m.militarId }}
                 aria-current={m.militarId === abertoId ? 'true' : undefined}
-                className={cn('flex flex-wrap items-baseline gap-x-2 rounded-md border px-3 py-2 text-sm hover:bg-accent', m.militarId === abertoId ? 'border-vinho bg-vinho/5' : 'border-linha')}
+                className={cn('flex flex-wrap items-baseline gap-x-2 rounded-md border px-3 py-2 text-sm hover:bg-accent', m.militarId === abertoId ? 'border-vinho-texto bg-vinho-texto/5' : 'border-linha')}
               >
                 <span className="text-xs text-apagado">{m.posto}</span>
                 <span className="font-cond text-base font-semibold">{m.nomeGuerra}</span>

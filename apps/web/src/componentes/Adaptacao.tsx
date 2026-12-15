@@ -39,7 +39,7 @@ export function AvisosDaAdaptacao({ tipo, id, ficha, herdadoDe }: { tipo: TipoAd
       )}
       {herdadoDe && ficha.adaptacaoDaUnidade && (
         <p className="mt-2 text-corpo">
-          <Link to={FICHA_DE[tipo]} params={{ id: ficha.adaptacaoDaUnidade.id }} className="font-medium text-vinho underline underline-offset-2">{`Ver a adaptação da ${unidade.sigla}`}</Link>
+          <Link to={FICHA_DE[tipo]} params={{ id: ficha.adaptacaoDaUnidade.id }} className="font-medium text-vinho-texto underline underline-offset-2">{`Ver a adaptação da ${unidade.sigla}`}</Link>
         </p>
       )}
       {herdadoDe && ficha.trava?.travadoPor && <Faixa trava>{MSG_TRAVADO(ficha.trava.travadoPor.rotulo)}</Faixa>}

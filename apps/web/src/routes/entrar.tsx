@@ -112,10 +112,10 @@ function Entrar() {
             {enviando ? 'Entrando…' : 'Entrar'}
           </Button>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
-            <Link to="/esqueci-a-senha" className="text-sm text-vinho underline underline-offset-2">
+            <Link to="/esqueci-a-senha" className="text-sm text-vinho-texto underline underline-offset-2">
               Esqueci minha senha
             </Link>
-            <Link to="/primeiro-acesso" className="text-sm text-vinho underline underline-offset-2">
+            <Link to="/primeiro-acesso" className="text-sm text-vinho-texto underline underline-offset-2">
               Primeiro acesso
             </Link>
           </div>

@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
  */
 export function MarcaDePermuta({ className }: { className?: string }) {
   return (
-    <span aria-hidden data-permuta className={cn('pointer-events-none absolute -top-[5px] -right-[5px] z-20 grid size-[11px] place-items-center rounded-full bg-white ring-1 ring-tinta', className)}>
+    <span aria-hidden data-permuta className={cn('pointer-events-none absolute -top-[5px] -right-[5px] z-20 grid size-[11px] place-items-center rounded-full bg-superficie ring-1 ring-tinta', className)}>
       <ArrowLeftRight className="size-[7px] text-tinta" strokeWidth={2.5} />
     </span>
   );

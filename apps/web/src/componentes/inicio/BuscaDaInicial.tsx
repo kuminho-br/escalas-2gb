@@ -233,7 +233,7 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
       <div className="relative">
         <div className="focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-limao">
           <label className="caixa-de-busca flex h-[50px] items-center gap-3 pr-3 pl-4 md:h-14">
-            <Search aria-hidden className="size-5 flex-none text-vinho" />
+            <Search aria-hidden className="size-5 flex-none text-vinho-texto" />
             <input
               ref={caixa}
               type="text"

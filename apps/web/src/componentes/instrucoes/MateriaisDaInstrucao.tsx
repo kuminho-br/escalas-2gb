@@ -23,12 +23,12 @@ export function MateriaisDaInstrucao({ materiais }: { materiais: MaterialDaInstr
         <li key={m.id}>
           {m.link ? (
             <a href={m.link} target="_blank" rel="noopener noreferrer" className={linha}>
-              <Link2 aria-hidden className="size-5 shrink-0 text-vinho" />
+              <Link2 aria-hidden className="size-5 shrink-0 text-vinho-texto" />
               <span className="grid min-w-0"><b className="font-cond text-nome font-semibold">{m.titulo}</b><small className="truncate text-apoio text-apagado">Link: {linkLegivel(m.link)}</small></span>
             </a>
           ) : m.arquivo ? (
             <button type="button" onClick={() => void baixar(m)} className={linha}>
-              <FileText aria-hidden className="size-5 shrink-0 text-vinho" />
+              <FileText aria-hidden className="size-5 shrink-0 text-vinho-texto" />
               <span className="grid min-w-0"><b className="font-cond text-nome font-semibold">{m.titulo}</b><small className="truncate text-apoio text-apagado">Arquivo: {m.arquivo.nome} · {tamanhoLegivel(m.arquivo.tamanho)}</small></span>
             </button>
           ) : (

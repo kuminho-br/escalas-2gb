@@ -41,10 +41,10 @@ describe('clicar no dia marca a coluna (6.89)', () => {
     // o cabeçalho e uma célula por linha (2 linhas), todos do dia 5; a coluna leva o mesmo tom vermelho claro da célula escolhida
     const cabecalho = marcadas().find((c) => c.tagName === 'TH');
     expect(cabecalho).toHaveAttribute('data-coluna', '2026-12-05');
-    expect(cabecalho).toHaveClass('bg-[#F7EFEF]');
+    expect(cabecalho).toHaveClass('bg-grade-marca');
     const celulas = marcadas().filter((c) => c.tagName === 'TD');
     expect(celulas).toHaveLength(2);
-    expect(celulas.every((c) => c.getAttribute('data-coluna') === '2026-12-05' && c.classList.contains('bg-vinho/[0.06]'))).toBe(true);
+    expect(celulas.every((c) => c.getAttribute('data-coluna') === '2026-12-05' && c.classList.contains('bg-vinho-texto/[0.06]'))).toBe(true);
   });
 
   it('clicar de novo desmarca; em outro dia, troca', async () => {

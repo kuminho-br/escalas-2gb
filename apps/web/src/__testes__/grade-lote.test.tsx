@@ -97,7 +97,7 @@ describe('o lote na Grade (6.84)', () => {
     await userEvent.click(c);
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-1/alocacoes')).toEqual({ militarId: 'm-ANDRADE', data: dia(5), turnoId: 't-jes-a', guarnicaoId: null, funcaoId: null }));
     await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
-    expect(c).toHaveClass('ring-vinho');
+    expect(c).toHaveClass('ring-vinho-texto');
     expect(screen.getByText(/^Feitos neste lote: 1\./)).toBeInTheDocument();
   });
 
@@ -484,7 +484,7 @@ describe('o lote na Grade (6.84)', () => {
     expect(await screen.findByText('Lote concluído: 2 escalados e 0 removidos.')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull();
     expect(document.querySelector('[data-lote-estado]')).toBeNull();
-    expect(duas.every((c) => !c.classList.contains('ring-vinho'))).toBe(true);
+    expect(duas.every((c) => !c.classList.contains('ring-vinho-texto'))).toBe(true);
   });
 
   it('Esc fecha o lote', async () => {
@@ -545,7 +545,7 @@ describe('o lote na Grade (6.84)', () => {
     await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
     await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Serviço' }), 'e-1|s-pronto');
     await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'livre'));
-    expect(c).not.toHaveClass('ring-vinho');
+    expect(c).not.toHaveClass('ring-vinho-texto');
   });
 
   it('o segundo clique no Remover antes de a Grade ser relida não manda o mesmo DELETE', async () => {

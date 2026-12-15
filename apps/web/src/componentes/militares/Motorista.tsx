@@ -105,7 +105,7 @@ export function Motorista({ ficha }: { ficha: FichaMilitar }) {
                   className={cn(
                     'grid place-items-center rounded-md border px-0.5 py-0.5 text-center',
                     // a que a carteira habilita acende igual à da carteira; de onde vem fica só no nome acessível
-                    naCarteira || pela ? 'border-tinta bg-tinta text-white' : 'border-linha text-apagado',
+                    naCarteira || pela ? 'border-tinta bg-tinta text-superficie' : 'border-linha text-apagado',
                   )}
                 >
                   <span className="font-cond text-lg leading-none font-semibold">{c}</span>

@@ -129,7 +129,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
           </span>
           <span className="text-xs text-apagado">{c.equipe ?? 'ADM'}</span>
           {c.noTurno && <span className="text-apoio font-medium text-pendencia">No turno, sem função</span>}
-          <span className="ml-auto text-apoio font-medium text-vinho" aria-hidden={acao ? undefined : true}>{acao ?? 'Escolher'}</span>
+          <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden={acao ? undefined : true}>{acao ?? 'Escolher'}</span>
         </button>
         {c.servicos.length > 1 && (
           <Selecao aria-label={`Serviço de ${c.nomeGuerra}`} value={turnoId} onChange={(e) => setTurnoDe({ ...turnoDe, [c.militarId]: e.target.value })} className="w-28">
@@ -194,7 +194,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
                       <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
                       <span className="text-xs text-apagado">{c.matricula}</span>
                       <span className="text-xs text-apagado">hoje em {c.vaga}</span>
-                      <span className="ml-auto text-apoio font-medium text-vinho">{mesmoAssim ? 'Acumular mesmo assim' : 'Acumular'}</span>
+                      <span className="ml-auto text-apoio font-medium text-vinho-texto">{mesmoAssim ? 'Acumular mesmo assim' : 'Acumular'}</span>
                     </button>
                   </li>
                 ))}
