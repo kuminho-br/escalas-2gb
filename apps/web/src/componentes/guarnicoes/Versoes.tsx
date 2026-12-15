@@ -42,18 +42,20 @@ function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao;
   const daVersao = (v: VersaoSalva | undefined) => ({
     viatura: v?.viatura ?? '',
     tipo: v?.tipoViatura ?? '',
+    telefone: v?.telefoneFuncional ?? '',
     linhas: (v?.composicao ?? []).map((c, i): LinhaEdicao => ({ chave: i + 1, funcaoId: c.funcaoId, minimo: c.minimo, maximo: c.maximo, cnh: c.cnhExigida ?? '' })),
   });
   // o conteúdo da versão em texto: o que difere do último gravado é alteração pendente (o mês "a partir de" não conta)
-  const montar = (viatura: string, tipo: string, linhas: LinhaEdicao[]) =>
-    JSON.stringify([viatura.trim(), tipo.trim(), linhas.map((l) => [l.funcaoId, l.minimo, l.maximo, l.cnh])]);
+  const montar = (viatura: string, tipo: string, telefone: string, linhas: LinhaEdicao[]) =>
+    JSON.stringify([viatura.trim(), tipo.trim(), telefone.trim(), linhas.map((l) => [l.funcaoId, l.minimo, l.maximo, l.cnh])]);
   const assinaturaDa = (v: VersaoSalva | undefined) => {
     const d = daVersao(v);
-    return montar(d.viatura, d.tipo, d.linhas);
+    return montar(d.viatura, d.tipo, d.telefone, d.linhas);
   };
   const inicial = daVersao(versao);
   const [viatura, setViatura] = useState(inicial.viatura);
   const [tipoViatura, setTipoViatura] = useState(inicial.tipo);
+  const [telefone, setTelefone] = useState(inicial.telefone);
   // a prioridade não se edita mais aqui (a ordem agora é da escala), mas o valor que já existe segue com a versão: é a ordem padrão das escalas sem ordem cadastrada
   const prioridade = versao?.prioridade ?? null;
   // a versão grava com o `ativa` com que abriu (desativar e reativar são no cabeçalho da ficha)
@@ -62,7 +64,7 @@ function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao;
   // sugere o mês corrente, ou o começo da versão quando ela só vale no futuro
   const [desde, setDesde] = useState(versao && versao.vigencia > mesAtual() ? versao.vigencia : mesAtual());
   const [aviso, setAviso] = useState<{ erro: boolean; texto: string } | null>(null);
-  const assinatura = () => montar(viatura, tipoViatura, linhas);
+  const assinatura = () => montar(viatura, tipoViatura, telefone, linhas);
   const [salvo, setSalvo] = useState(assinatura);
   const sujo = assinatura() !== salvo;
   usePendencia('versao', sujo);
@@ -75,6 +77,7 @@ function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao;
     if (!sujo) {
       setViatura(inicial.viatura);
       setTipoViatura(inicial.tipo);
+      setTelefone(inicial.telefone);
       setLinhas(inicial.linhas);
       setSalvo(doServidor);
     }
@@ -100,6 +103,8 @@ function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao;
       await salvarVersao(ficha.id, desde, {
         viatura: viatura.trim() || null,
         tipoViatura: tipoViatura.trim() || null,
+        // só quando muda: sem vir, o telefone gravado continua (6.210.1)
+        ...(telefone.trim() !== (versao?.telefoneFuncional ?? '') ? { telefoneFuncional: telefone.trim() || null } : {}),
         prioridade,
         ativa,
         composicao: linhas.map((l) => ({ funcaoId: l.funcaoId, minimo: l.minimo, maximo: l.maximo, cnhExigida: (l.cnh || null) as 'A' | 'B' | 'C' | 'D' | 'E' | null })),
@@ -116,7 +121,7 @@ function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao;
 
   return (
     <div className="grid gap-4">
-      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_7rem]">
+      <div className="grid gap-3 sm:grid-cols-3">
         <div className="grid gap-1.5">
           <Label htmlFor="gv-viatura">Sigla da viatura</Label>
           <Input id="gv-viatura" value={viatura} onChange={(e) => setViatura(e.target.value)} />
@@ -124,6 +129,10 @@ function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao;
         <div className="grid gap-1.5">
           <Label htmlFor="gv-tipo">Tipo de viatura</Label>
           <Input id="gv-tipo" value={tipoViatura} onChange={(e) => setTipoViatura(e.target.value)} />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="gv-telefone">Telefone funcional</Label>
+          <Input id="gv-telefone" type="tel" maxLength={40} value={telefone} onChange={(e) => setTelefone(e.target.value)} />
         </div>
       </div>
       <p className="-mt-2 text-xs text-apagado">A viatura é só informativa: não muda as vagas. A ordem em que as vagas são preenchidas é definida na escala, em "Ordem de escalação".</p>

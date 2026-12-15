@@ -223,6 +223,16 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Quiz da instrução | Competição ao vivo no fim da instrução: o instrutor libera as perguntas, cada militar responde pelo próprio sistema e a tela projetada mostra o placar. Equipes pela guarnição do dia. | Em uso, no Laboratório |
 | Baralho e cartão | O baralho é um conjunto de perguntas (cartões) de um tema do acervo; a SICT carrega por planilha. Pegar o baralho de uma unidade de baixo faz uma cópia que guarda a origem. | Em uso, no Laboratório |
 
+## Ocorrências
+
+| Termo | Definição | Situação |
+|---|---|---|
+| Ocorrência | Um chamado atendido (ou não) pelo grupamento: o acionamento, o andamento, o encerramento e as guarnições empenhadas (RN-152 a RN-157). | Entrega 6.210 |
+| Despachante | Quem registra o acionamento e empenha as guarnições: pela escala, habilitado pelo gestor ou por ter assumido o despacho (RN-154). | Entrega 6.210 |
+| Empenho | A guarnição posta numa ocorrência, com quem estava nela e os horários até o "chegou no zero" (RN-158). | Entrega 6.210 |
+| Baixa | A guarnição fora de condição de sair (viatura quebrada, por exemplo), com o motivo, até a volta. Não muda a escala. | Entrega 6.210 |
+| Dia de serviço | Das 08h às 08h do dia seguinte: o dia a que a ocorrência pertence (RN-152) e o prazo do registro da instrução (RN-148). | Em uso |
+
 ## Laboratório
 
 | Termo | Definição | Situação |

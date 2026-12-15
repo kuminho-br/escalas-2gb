@@ -28,6 +28,10 @@ const msgComHistorico = (itens: string[]) => `Esta unidade tem histórico (${ite
 /** O que está ligado a cada unidade, em palavras: o texto no singular e no plural, por tabela do banco que aponta para `unidade`. */
 const ROTULOS: Record<string, [string, string]> = {
   rastreio: ['militar que já foi lotado', 'militares que já foram lotados'],
+  ocorrencia: ['ocorrência', 'ocorrências'],
+  ocorrencia_area_de_atendimento: ['município atendido', 'municípios atendidos'],
+  despachante_habilitado: ['despachante habilitado', 'despachantes habilitados'],
+  despacho_assumido: ['despacho assumido', 'despachos assumidos'],
   papel_usuario: ['nível de acesso', 'níveis de acesso'],
   parametro: ['parâmetro', 'parâmetros'],
   feriado: ['feriado', 'feriados'],

@@ -36,6 +36,8 @@ export const VersaoGuarnicao = z
   .object({
     viatura: TextoOpcional(LIMITE_VIATURA),
     tipoViatura: TextoOpcional(LIMITE_TIPO_VIATURA),
+    /** O telefone da viatura (6.210.1): sem vir, fica o que está gravado. */
+    telefoneFuncional: TextoOpcional(40).optional(),
     prioridade: Prioridade,
     ativa: z.boolean(),
     composicao: z.array(LinhaComposicao),
@@ -58,13 +60,18 @@ export type EdicaoGuarnicao = z.infer<typeof EdicaoGuarnicao>;
 export const NovaFuncao = z.object({ nome: Nome });
 export type NovaFuncao = z.infer<typeof NovaFuncao>;
 
-export const EdicaoFuncao = z.object({ nome: Nome });
+export const EdicaoFuncao = z.object({
+  nome: Nome,
+  /** As marcas das ocorrências (6.210.1): sem vir, ficam como estão. */
+  despachaOcorrencias: z.boolean().optional(),
+  chefeDaGuarnicao: z.boolean().optional(),
+});
 export type EdicaoFuncao = z.infer<typeof EdicaoFuncao>;
 
 export const SituacaoGuarnicao = z.object({ ativa: z.boolean(), aPartirDe: Mes });
 export type SituacaoGuarnicao = z.infer<typeof SituacaoGuarnicao>;
 
-export type Funcao = { id: string; nome: string; unidadeSigla: string; herdada: boolean };
+export type Funcao = { id: string; nome: string; unidadeSigla: string; herdada: boolean; despachaOcorrencias?: boolean; chefeDaGuarnicao?: boolean };
 
 /** `maximo` nulo: a função sem limite (6.134) */
 export type ComposicaoSalva = { funcaoId: string; funcao: string; minimo: number; maximo: number | null; cnhExigida: string | null };
@@ -73,6 +80,7 @@ export type VersaoSalva = {
   vigencia: string;
   viatura: string | null;
   tipoViatura: string | null;
+  telefoneFuncional?: string | null;
   prioridade: number | null;
   ativa: boolean;
   composicao: ComposicaoSalva[];

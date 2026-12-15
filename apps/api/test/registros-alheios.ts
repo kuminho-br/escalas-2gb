@@ -96,6 +96,17 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   // um pedido de atualização da ficha do militar da unidade alheia (6.116): aprovar e recusar o campo é de quem cuida do Pecúlio dela
   const pedido = await inserir(api.banco, 'pedido_de_atualizacao', { militar_id: militar.id });
   ids['pedidos-da-ficha'] = await inserir(api.banco, 'pedido_campo', { pedido_id: pedido, secao: 'contato', campo: 'telefone', valor_atual: 'null', valor_pedido: '"(81) 90000-0000"' });
+  // uma ocorrência da unidade alheia com uma guarnição empenhada (6.210.1): ver e mexer são de quem tem nível nela, de quem despacha no grupamento e da guarnição
+  const natureza = await inserir(api.banco, 'ocorrencia_natureza', { nome: 'Natureza alheia' });
+  await inserir(api.banco, 'municipio', { codigo_ibge: '2600999', nome: 'Município alheio' });
+  ids.ocorrencias = await inserir(api.banco, 'ocorrencia', { unidade_id: outra, codigo_ibge: '2600999', natureza_id: natureza, acionada_em: `${atual}-02T12:00:00Z`, dia_de_servico: `${atual}-02`, turno_do_mapa: 1, registrada_por: api.usuarios.admin, estado_das_vitimas: 'alheio' });
+  ids.empenhos = await inserir(api.banco, 'ocorrencia_empenho', { ocorrencia_id: ids.ocorrencias, guarnicao_id: ids.guarnicoes, empenhada_em: `${atual}-02T12:05:00Z`, empenhada_por: api.usuarios.admin });
+  // os cadastros das ocorrências (6.210.1): os do administrador, e o habilitado da unidade alheia
+  ids.naturezas = natureza;
+  ids.grupos = await inserir(api.banco, 'ocorrencia_grupo', { natureza_id: natureza, nome: 'Grupo alheio' });
+  ids.subgrupos = await inserir(api.banco, 'ocorrencia_subgrupo', { grupo_id: ids.grupos, nome: 'Subgrupo alheio' });
+  ids.motivos = (await api.banco.query<{ id: string }>('select id from ocorrencia_motivo limit 1')).rows[0]!.id;
+  ids.despachantes = await inserir(api.banco, 'despachante_habilitado', { unidade_id: outra, militar_id: militar.id, incluido_por: api.usuarios.admin });
   return ids;
 }
 
