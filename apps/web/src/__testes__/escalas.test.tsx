@@ -67,6 +67,25 @@ describe('serviços da escala: "Incluir serviço" com botão', () => {
   });
 });
 
+describe('serviços da escala: Enter na lista de "Incluir serviço"', () => {
+  const BIOMA = { id: 's3', nome: 'Bioma', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#C08A1E', ativo: true, fixo: false, turnos: [] };
+
+  it('Enter com um serviço escolhido o inclui, como o botão; sem escolha, o Enter não faz nada', async () => {
+    const f = api(escala(), { 'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: [BIOMA] } });
+    abrir('/escalas/e1');
+    const lista = await screen.findByLabelText('Incluir serviço');
+    lista.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.queryByRole('link', { name: 'Bioma' })).toBeNull();
+    await userEvent.selectOptions(lista, 's3');
+    expect(screen.queryByRole('link', { name: 'Bioma' })).toBeNull();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('link', { name: 'Bioma' })).toBeInTheDocument();
+    expect(screen.getByText('Alterações não salvas')).toBeInTheDocument();
+    expect(chamadasA(f, 'PUT /api/escalas/e1/servicos')).toBe(0);
+  });
+});
+
 describe('escalas', () => {
   it('a contagem da lista diz "1 escala" no singular e "2 escalas" no plural', async () => {
     api();

@@ -34,6 +34,12 @@ export function ServicosDaEscala({ escala, unidadeId }: { escala: Escala; unidad
   const [escolhido, setEscolhido] = useState('');
   const doEscolhido = fora.find((x) => x.id === escolhido);
 
+  function incluir() {
+    if (!doEscolhido) return;
+    setItens([...itens, { id: doEscolhido.id, nome: doEscolhido.nome, cor: doEscolhido.cor }]);
+    setEscolhido('');
+  }
+
   function mover(i: number, delta: number) {
     const j = i + delta;
     if (j < 0 || j >= itens.length) return;
@@ -84,7 +90,7 @@ export function ServicosDaEscala({ escala, unidadeId }: { escala: Escala; unidad
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {fora.length > 0 && (
           <span className="inline-flex items-center gap-2">
-            <Selecao aria-label="Incluir serviço" value={doEscolhido ? escolhido : ''} className="w-56" onChange={(ev) => setEscolhido(ev.target.value)}>
+            <Selecao aria-label="Incluir serviço" value={doEscolhido ? escolhido : ''} className="w-56" onChange={(ev) => setEscolhido(ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Enter' && doEscolhido) { ev.preventDefault(); incluir(); } }}>
               <option value="">Incluir serviço…</option>
               {fora.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
             </Selecao>
@@ -92,11 +98,7 @@ export function ServicosDaEscala({ escala, unidadeId }: { escala: Escala; unidad
               type="button"
               variant="secundario"
               disabled={!doEscolhido}
-              onClick={() => {
-                if (!doEscolhido) return;
-                setItens([...itens, { id: doEscolhido.id, nome: doEscolhido.nome, cor: doEscolhido.cor }]);
-                setEscolhido('');
-              }}
+              onClick={incluir}
             >
               Incluir
             </Button>
