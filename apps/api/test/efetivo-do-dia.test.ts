@@ -37,7 +37,8 @@ const FAIXA_DIARIA = { inicio: '08:00', fim: '16:00' };
 // 6.106: o que o painel desse dia fazia antes (medido na base) mais duas: o bloco "Sem escala" e o rótulo da lotação; 6.178: mais três, para a sobra da cota do mês anterior (medido: 35 passou a 38 neste painel)
 // 6.211: mais uma, para os serviços equivalentes da linha só da sobra (o JES de cima e o da escala), numa consulta só para todas as linhas
 // 6.213: as versões das guarnições são lidas uma vez por pedido (as duas escalas deste cenário dividem o Resgate): menos duas
-const TETO_DE_CONSULTAS = 33 + 2 + 3 + 1 - 2;
+// 6.215: as faixas das escalas vêm numa consulta só (eram uma por escala; são 2 escalas neste cenário): menos uma
+const TETO_DE_CONSULTAS = 33 + 2 + 3 + 1 - 2 - 1;
 
 const efetivo = (data: string, quem: 'escalante' | 'semPapel' = 'escalante', unidade = api.ids.secao) => api.pedir(quem, 'GET', `/api/unidades/${unidade}/efetivo-do-dia/${data}`);
 const ler = async (data: string): Promise<EfetivoDoDia> => {

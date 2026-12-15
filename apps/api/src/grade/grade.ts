@@ -23,8 +23,8 @@ import { cotasDeSaldo } from '../escala/cota-de-saldo.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
 
 type Pessoa = { id: string; matricula: string; nomeGuerra: string; posto: string; postoOrdem: number; antiguidade: number | null; ativo: boolean; motorista: boolean; cnh: string[] };
-/** `unidadeId` e `sigla`: a unidade da lotação; `trilha`: as siglas da unidade da Grade até ela (a ordem da árvore). */
-type Lotado = Pessoa & { jornada: 'pronto' | 'adm'; equipeId: string | null; equipe: string | null; ordemCiclo: number | null; desde: string; ate: string | null; unidadeId: string; sigla: string; trilha: string[] };
+/** `unidadeId` e `sigla`: a unidade da lotação. A ordem das unidades na árvore vem da trilha de `asUnidades`. */
+type Lotado = Pessoa & { jornada: 'pronto' | 'adm'; equipeId: string | null; equipe: string | null; ordemCiclo: number | null; desde: string; ate: string | null; unidadeId: string; sigla: string };
 type UnidadeDaLinha = { id: string; sigla: string };
 type Alocacao = { id: string; militarId: string; unidadeId: string; data: string; servicoId: string; nome: string; cor: string; tipo: Tipo; letra: string; inicio: string; fim: string; /** o nome da escala do serviço (6.146); null no serviço sem escala */ escala: string | null };
 type Jornada = 'pronto' | 'adm';
@@ -70,7 +70,7 @@ export async function montarGradeDoMes(
   c: Consulta,
   unidadeId: string,
   mes: string,
-  opcoes: { extras?: string[]; maximoDeExtras?: number; abaixo?: boolean; agrupar?: AgrupamentoDaGrade; /** 6.159: marca as linhas que só existem por escala (`soPorEscala`), para a Visualização */ marcarSoPorEscala?: boolean } = {},
+  opcoes: { extras?: string[]; maximoDeExtras?: number; abaixo?: boolean; agrupar?: AgrupamentoDaGrade } = {},
 ): Promise<GradeDoMes> {
   const porUnidade = !!opcoes.abaixo && opcoes.agrupar !== 'equipe';
   // as unidades cujos lotados são "daqui": só a da Grade ou, com o botão ligado, a árvore dela
@@ -89,11 +89,10 @@ export async function montarGradeDoMes(
   const lotados = (
     await c.query<{
       id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; motorista: boolean; cnh: string[]; ativo: boolean; jornada: 'pronto' | 'adm';
-      equipe_id: string | null; equipe: string | null; ordem_ciclo: number | null; desde: string; ate: string | null; unidade_id: string; sigla: string; trilha: string[];
+      equipe_id: string | null; equipe: string | null; ordem_ciclo: number | null; desde: string; ate: string | null; unidade_id: string; sigla: string;
     }>(
       `select m.id, m.matricula, m.nome_guerra, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, m.motorista, m.cnh, ${PODE_SER_ESCALADO} as ativo, l.jornada, l.equipe_id, e.nome as equipe, e.posicao_ciclo as ordem_ciclo,
-              to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate, un.id as unidade_id, un.sigla,
-              array(select a.sigla::text from unidade a join unidade g on g.id = $1 where a.caminho @> un.caminho and a.caminho <@ g.caminho order by nlevel(a.caminho)) as trilha
+              to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate, un.id as unidade_id, un.sigla
          from rastreio l join militar m on m.id = l.militar_id join posto_grad p on p.id = m.posto_grad_id join unidade un on un.id = l.unidade_id
          left join equipe e on e.id = l.equipe_id
         where ${daqui} and l.desde <= $3::date and (l.ate is null or l.ate >= $2::date)
@@ -102,21 +101,23 @@ export async function montarGradeDoMes(
     )
   ).rows.map((r): Lotado => ({
     id: r.id, matricula: r.matricula, nomeGuerra: r.nome_guerra, posto: r.posto, postoOrdem: r.posto_ordem, antiguidade: r.antiguidade, motorista: r.motorista, cnh: r.cnh, ativo: r.ativo,
-    jornada: r.jornada, equipeId: r.equipe_id, equipe: r.equipe, ordemCiclo: r.ordem_ciclo, desde: r.desde, ate: r.ate, unidadeId: r.unidade_id, sigla: r.sigla, trilha: r.trilha,
+    jornada: r.jornada, equipeId: r.equipe_id, equipe: r.equipe, ordemCiclo: r.ordem_ciclo, desde: r.desde, ate: r.ate, unidadeId: r.unidade_id, sigla: r.sigla,
   }));
 
   // as alocações do mês e do dia antes e do dia depois: o turno do dia 31 que vai até as 08h de 1º enxerga o que vem depois. Com o botão ligado, vêm também as das unidades de baixo, na mesma
   // consulta: delas saem os externos que elas escalaram (6.121)
   const naArvore = (coluna: string) => `${coluna} in (select x.id from unidade x join unidade y on y.id = $1 where x.caminho <@ y.caminho)`;
+  // 6.215: só as alocações da unidade da Grade vêm dos dias de fora do mês (o turno do dia 31 enxerga o dia 1º); as das unidades de baixo só valem no mês (`escaladosAbaixo`). Sem o botão, todas são
+  // da unidade da Grade, e a coluna da unidade nem precisa vir
   const daArvore = (
-    await c.query<{ id: string; militar_id: string; unidade_id: string; data: string; servico_id: string; nome: string; cor: string; tipo: Tipo; letra: string; inicio: string; fim: string; escala: string | null }>(
-      `select a.id, a.militar_id, a.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data, s.id as servico_id, s.nome, s.cor, s.tipo, t.letra, e.nome as escala,
+    await c.query<{ id: string; militar_id: string; unidade_id: string | null; data: string; servico_id: string; nome: string; cor: string; tipo: Tipo; letra: string; inicio: string; fim: string; escala: string | null }>(
+      `select a.id, a.militar_id, ${opcoes.abaixo ? 'a.unidade_id' : 'null::uuid as unidade_id'}, to_char(a.data, 'YYYY-MM-DD') as data, s.id as servico_id, s.nome, s.cor, s.tipo, t.letra, e.nome as escala,
               to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id left join escala e on e.id = a.escala_id
-        where ${opcoes.abaixo ? naArvore('a.unidade_id') : 'a.unidade_id = $1'} and a.data between $2::date and $3::date and (e.id is null or e.distribuicao = 'pre_escala')`,
-      [unidadeId, antes, depois],
+        where ${opcoes.abaixo ? `${naArvore('a.unidade_id')} and a.data between $2::date and $3::date and (a.unidade_id = $1 or a.data between $4::date and $5::date)` : 'a.unidade_id = $1 and a.data between $2::date and $3::date'} and (e.id is null or e.distribuicao = 'pre_escala')`,
+      opcoes.abaixo ? [unidadeId, antes, depois, primeiro, ultimo] : [unidadeId, antes, depois],
     )
-  ).rows.map((r): Alocacao => ({ id: r.id, militarId: r.militar_id, unidadeId: r.unidade_id, data: r.data, servicoId: r.servico_id, nome: r.nome, cor: r.cor, tipo: r.tipo, letra: r.letra, inicio: r.inicio, fim: r.fim, escala: r.escala }));
+  ).rows.map((r): Alocacao => ({ id: r.id, militarId: r.militar_id, unidadeId: r.unidade_id ?? unidadeId, data: r.data, servicoId: r.servico_id, nome: r.nome, cor: r.cor, tipo: r.tipo, letra: r.letra, inicio: r.inicio, fim: r.fim, escala: r.escala }));
   // os serviços da unidade da Grade; os das de baixo, para a linha delas, vêm da janela de todas as unidades
   const alocacoes = daArvore.filter((a) => a.unidadeId === unidadeId);
   const escaladosAbaixo = daArvore.filter((a) => a.unidadeId !== unidadeId && doMes(a.data, mes));
@@ -243,7 +244,7 @@ export async function montarGradeDoMes(
   const regras = await horariosDaUnidade(c, unidadeId, mes);
   const { horarios } = regras;
   // 6.37: o choque olha todas as unidades. Os serviços das outras unidades entram na conta dos choques e, desde a 6.96, aparecem na grade com a marca (só para ler)
-  const janela = await alocacoesDaJanela(c, ids, antes, depois, unidadeId);
+  const janela = await alocacoesDaJanela(c, ids, antes, depois, unidadeId, undefined, true);
   somarOutrasUnidades(regras, janela);
   const deOutras = janela.filter((a) => a.outra);
   // 6.111: o que a unidade de baixo lançou e mostra na Grade dela (a pré-escala, como na leitura da própria Grade): na linha do militar dela (o lotado ou o externo dela, 6.121), é serviço daqui
@@ -369,15 +370,13 @@ export async function montarGradeDoMes(
   const dosExternos = [...idsDeFora.map((militarId) => ({ militarId, unidadeId })), ...externosDeBaixo.values()];
   // uma busca de rótulos para os grupos e para as origens (6.121, item 105)
   const rotulos = await rotuloDaLotacao(c, [...unidades, ...linhasDoAlcance.map((p) => p.referencia.unidadeId), ...dosExternos.map((x) => pessoaAParte.get(x.militarId)!.deOnde?.unidadeId ?? null)], hojeRecife());
-  // 6.159: a linha que só existe porque ele foi escalado aqui leva a marca, quando pedida (a Visualização a tira se a conta não vê esses serviços)
-  const soPorEscala = (linha: LinhaDaGrade, so: boolean): LinhaDaGrade => (opcoes.marcarSoPorEscala && so ? { ...linha, soPorEscala: true } : linha);
   const montarTodas = () => {
     grupos.clear();
     for (const { l, periodos } of porLinha.values()) {
       // a linha fica se ele pode ser escalado em algum dos períodos dela (ou se já tem escala no mês)
       const escalado = temAlocacaoNoMes(l.id) || deBaixo.some((a) => a.militarId === l.id && a.unidadeId === l.unidadeId && doMes(a.data, mes));
       if (!periodos.some((p) => p.ativo) && !escalado) continue;
-      const linha = soPorEscala(montarLinha(l, l.jornada, periodos, periodosDoMilitar.get(l.id)! > 1, { id: l.unidadeId, sigla: l.sigla }), !periodos.some((p) => p.ativo));
+      const linha = montarLinha(l, l.jornada, periodos, periodosDoMilitar.get(l.id)! > 1, { id: l.unidadeId, sigla: l.sigla });
       if (porUnidade) poe(`unidade:${l.unidadeId}`, rotulos.get(l.unidadeId) ?? l.sigla, unidades.indexOf(l.unidadeId), linha, l.antiguidade);
       else if (l.jornada === 'adm') poe('adm', 'ADM', 1_000_000, linha, l.antiguidade);
       else if (l.equipeId) poe(l.equipeId, l.equipe ?? '', l.ordemCiclo ?? 500_000, linha, l.antiguidade);
@@ -393,7 +392,7 @@ export async function montarGradeDoMes(
     for (const p of linhasDoAlcance) {
       const linha = montarLinha(p, p.referencia.jornada, p.periodos);
       const { unidadeId: alcance, sigla } = p.competencia;
-      poe(`alcance:${alcance}`, nomeDoGrupoDoAlcance(sigla), 1_500_000 + unidadesDoAlcance.indexOf(alcance), soPorEscala({ ...comFora(linha, p.fora), origem: origemDe(p.referencia, rotulos) }, !p.periodos.some((x) => x.ativo)), p.antiguidade);
+      poe(`alcance:${alcance}`, nomeDoGrupoDoAlcance(sigla), 1_500_000 + unidadesDoAlcance.indexOf(alcance), { ...comFora(linha, p.fora), origem: origemDe(p.referencia, rotulos) }, p.antiguidade);
     }
     // agrupando por unidade, cada externo no grupo de quem trouxe; senão, em "Externos"
     for (const x of dosExternos) {
@@ -402,7 +401,7 @@ export async function montarGradeDoMes(
       // os dias sem vínculo com a unidade ficam marcados (o vínculo que acaba ou começa no meio do mês); quem foi escalado sem vínculo nenhum no mês fica com todos (6.103)
       const fora = dias.filter((d) => !vinculoNoDia(p.id, d, x.unidadeId));
       // sem vínculo nenhum no mês, ele só está aqui porque foi escalado
-      const linha: LinhaDaGrade = soPorEscala({ ...comFora(montarLinha(p, p.jornada, null, false, unidade, x.unidadeId !== unidadeId), fora), ...(p.deOnde ? { origem: origemDe(p.deOnde, rotulos) } : {}), externo: true }, fora.length === dias.length);
+      const linha: LinhaDaGrade = { ...comFora(montarLinha(p, p.jornada, null, false, unidade, x.unidadeId !== unidadeId), fora), ...(p.deOnde ? { origem: origemDe(p.deOnde, rotulos) } : {}), externo: true };
       if (porUnidade) poe(`unidade:${unidade.id}`, rotulos.get(unidade.id) ?? unidade.sigla, unidades.indexOf(unidade.id), linha, p.antiguidade);
       else poe('outras', 'Externos', 2_000_000, linha, p.antiguidade);
     }

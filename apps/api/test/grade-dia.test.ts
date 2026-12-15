@@ -134,6 +134,13 @@ describe('o dia do militar', () => {
     expect(p.choques[0]).toContain('Pronto');
     expect(p.choques[0]).toContain('JES');
   });
+
+  it('o id do militar em maiúsculas na URL mostra os mesmos choques que em minúsculas (6.215)', async () => {
+    const minusculas = await (await painel('CHOQ', DIA, 'escalante', api.ids.secao, militar.CHOQ!.toLowerCase())).json();
+    const maiusculas = await (await painel('CHOQ', DIA, 'escalante', api.ids.secao, militar.CHOQ!.toUpperCase())).json();
+    expect(minusculas.choques).toHaveLength(1);
+    expect(maiusculas.choques).toEqual(minusculas.choques);
+  });
 });
 
 describe('o expediente do Adm no painel do dia (6.37 e 6.71)', () => {
