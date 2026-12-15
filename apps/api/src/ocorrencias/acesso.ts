@@ -100,7 +100,7 @@ export async function daGuarnicaoEmpenhada(c: Consulta, p: Pessoa, o: Ocorrencia
 }
 
 /** O nível de acesso na SB ou acima, ou a competência Ocorrências que alcance a SB (e o administrador). */
-const porNivelOuCompetencia = (c: Consulta, usuarioId: string, unidadeId: string, agora: Date, papeis?: Papel[]) =>
+export const porNivelOuCompetencia = (c: Consulta, usuarioId: string, unidadeId: string, agora: Date, papeis?: Papel[]) =>
   podeNoAssunto(c, usuarioId, 'ocorrencias', { unidadeId }, hojeRecife(agora), papeis);
 
 /** Quem vê (decisão 4): nível ou competência, quem despacha no grupamento e a guarnição empenhada. */
