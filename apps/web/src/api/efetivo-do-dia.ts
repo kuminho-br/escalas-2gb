@@ -3,7 +3,7 @@ import type { DesfazerDesativacao, EfetivoDoDia, MetaDoDia, NovaMetaPadrao, Resu
 import { pedir } from './cliente';
 
 export const consultaEfetivoDoDia = (unidadeId: string, data: string) =>
-  queryOptions({ queryKey: ['efetivo-do-dia', unidadeId, data], queryFn: () => pedir<EfetivoDoDia>('GET', `/api/unidades/${unidadeId}/efetivo-do-dia/${data}`) });
+  queryOptions({ queryKey: ['efetivo-do-dia', unidadeId, data], queryFn: () => pedir<EfetivoDoDia>('GET', `/api/unidades/${unidadeId}/efetivo-do-dia/${data}`), staleTime: 60_000 });
 
 /** As versões da meta padrão, da mais nova para a mais antiga. */
 export const consultaMetaPadrao = (unidadeId: string) =>

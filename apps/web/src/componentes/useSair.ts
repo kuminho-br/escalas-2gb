@@ -6,6 +6,7 @@ import { consultaEu } from '@/api/eu';
 import { podeDescartar } from '@/componentes/AlteracoesPendentes';
 import { authCliente } from '@/auth-cliente';
 import { contaDoLaboratorio, sairDoModo } from '@/laboratorio/modo';
+import { avisarOutrasAbasQueSaiu } from '@/lib/consultas';
 import { esquecerPesquisas } from '@/lib/ultimas-pesquisas';
 import { esquecerTemaDoAparelho } from '@/lib/tema-da-inicial';
 
@@ -34,6 +35,8 @@ export function useSair() {
     if (conta) esquecerPesquisas(conta);
     // quem sai da conta sai do Laboratório também: a próxima entrada, nesta aba, é no real
     sairDoModo();
+    // as outras abas deste navegador também saem (6.213: voltar a elas não busca mais, e o 401 que as levava ao login não vem)
+    avisarOutrasAbasQueSaiu();
     // a tela de entrada abre clara, mesmo de uma tela de fora do app (criar a senha, sem lotação), onde nada a limpou
     esquecerTemaDoAparelho();
     queryClient.clear();

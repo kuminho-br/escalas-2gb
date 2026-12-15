@@ -237,7 +237,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 
 | Termo | Definição | Situação |
 |---|---|---|
-| Laboratório | Módulo onde as pessoas testam ferramentas em ideia ou em construção, com dados falsos, e deixam um retorno. | Em uso |
+| Laboratório | Módulo onde as pessoas testam ferramentas em ideia ou em construção, com dados falsos, e deixam um retorno. Fechado desde 15/12/2026: nenhuma conta entra e o espelho fica como está; reabrir é mudar a constante `LABORATORIO_ABERTO` e publicar. | Fechado (reversível) |
 | Espelho | Área à parte do banco, com as mesmas tabelas do real e só registros de teste. Toda migração vale para os dois. | Em uso |
 | Perfil de teste | Usuário de teste do espelho, um por nível de acesso, que a pessoa escolhe ao entrar no Laboratório com a própria conta. | Em uso |
 | Ferramenta em teste | O que o Laboratório oferece para testar: nome, o que testar, situação, início e fim. | Em uso |

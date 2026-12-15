@@ -1,5 +1,5 @@
 import type { ListaDePublicacoes, PublicacaoAberta } from 'contratos';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { criarApp } from '../src/app.ts';
 import { inserir } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa, type Quem } from './apoio-api.ts';
@@ -68,7 +68,7 @@ describe('a capa e o anexo por arquivo (6.102.5)', () => {
     expect(b.headers.get('content-type')).toBe('application/pdf');
     expect(b.headers.get('content-disposition')).toContain('attachment; filename="ordem de mar_o.pdf"');
     expect(b.headers.get('content-disposition')).toContain("filename*=UTF-8''ordem%20de%20mar%C3%A7o.pdf");
-    expect(b.headers.get('cache-control')).toBe('private, no-store');
+    expect(b.headers.get('cache-control')).toBe('private, no-cache');
     expect(b.headers.get('x-content-type-options')).toBe('nosniff');
     expect(new Uint8Array(await b.arrayBuffer())).toEqual(PDF);
   });
@@ -80,11 +80,28 @@ describe('a capa e o anexo por arquivo (6.102.5)', () => {
     const b = await baixar(p.id, 'capa');
     expect(b.headers.get('content-type')).toBe('image/png');
     expect(b.headers.get('content-disposition')).toMatch(/^inline/);
-    expect(b.headers.get('cache-control')).toBe('private, no-store');
+    expect(b.headers.get('cache-control')).toBe('private, no-cache');
     expect(b.headers.get('x-content-type-options')).toBe('nosniff');
     expect((await enviar(p.id, 'capa', form('capa.jpg', 'image/jpeg', JPG))).status).toBe(204);
     expect((await baixar(p.id, 'capa')).headers.get('content-type')).toBe('image/jpeg');
     expect(await arquivos()).toBe(1);
+  });
+
+  it('a capa e o anexo vão com ETag e revalidam sempre; com o ETag igual, 304 sem ler o conteúdo, e a retirada vale na hora (6.213)', async () => {
+    const p = await publicada();
+    expect((await enviar(p.id, 'capa', form('capa.png', 'image/png', PNG))).status).toBe(204);
+    const primeira = await baixar(p.id, 'capa');
+    const etag = primeira.headers.get('etag')!;
+    expect(etag).toBeTruthy();
+    expect(primeira.headers.get('cache-control')).toBe('private, no-cache');
+    const espiao = vi.spyOn(api.banco, 'query');
+    const segunda = await api.pedir('semPapel', 'GET', `/api/publicacoes/${p.id}/capa`, undefined, { 'If-None-Match': etag });
+    expect(segunda.status).toBe(304);
+    expect(espiao.mock.calls.filter(([sql]) => /conteudo/.test(String(sql)))).toEqual([]);
+    espiao.mockRestore();
+    // retirada a publicação, o ETag velho não vale: 404, como sem ele
+    await api.banco.query('update publicacao set retirada_em = now() where id = $1', [p.id]);
+    expect((await api.pedir('semPapel', 'GET', `/api/publicacoes/${p.id}/capa`, undefined, { 'If-None-Match': etag })).status).toBe(404);
   });
 
   it('a capa recusa PDF', async () => {

@@ -365,12 +365,12 @@ describe('os dias da cota em calendário (6.81)', () => {
   const dia = (calendario: HTMLElement, n: number) => within(calendario).getByRole('button', { name: new RegExp(`^Dia ${n},`) });
   async function abrirCalendario(dias: DiaDaCota[] = [], extra: Parameters<typeof simularApi>[0] = {}) {
     const f = api({ 'GET /api/unidades/u-1sb/feriados': { status: 200, corpo: FERIADOS }, ...extra }, [JES(dias), COTAS[1]!]);
-    abrir('/cotas');
+    const router = abrir('/cotas');
     await userEvent.click(await screen.findByRole('button', { name: 'Dias da cota de JES' }));
     const calendario = await screen.findByRole('dialog', { name: 'Dias da cota de JES' });
     // os feriados chegam depois de abrir
     await waitFor(() => expect(dia(calendario, 21)).toHaveAttribute('aria-label', expect.stringContaining('feriado: Tiradentes')));
-    return { f, calendario };
+    return { f, calendario, router };
   }
   const fechar = () => userEvent.keyboard('{Escape}');
 
@@ -555,7 +555,7 @@ describe('os dias da cota em calendário (6.81)', () => {
   });
 
   it('a lista da tela que muda com o calendário aberto (outro escalante) não é desfeita ao fechar sem mexer', async () => {
-    const { f, calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 2, maximo: null }], { 'PUT /api/cotas/c1/dias': { status: 200, corpo: JES() } });
+    const { f, calendario, router } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 2, maximo: null }], { 'PUT /api/cotas/c1/dias': { status: 200, corpo: JES() } });
     // com o calendário aberto, a lista da tela chega com um dia a mais (alguém gravou)
     const resposta = f.getMockImplementation()!;
     const chamadasAntes = chamadasA(f, 'GET /api/unidades/u-1sb/cotas');
@@ -565,7 +565,8 @@ describe('os dias da cota em calendário (6.81)', () => {
         ? new Response(JSON.stringify([JES([{ data: `${ABR}-07`, minimo: 2, maximo: null }, { data: `${ABR}-10`, minimo: 1, maximo: null }]), COTAS[1]!]), { status: 200, headers: { 'Content-Type': 'application/json' } })
         : resposta(entrada, init);
     });
-    window.dispatchEvent(new Event('visibilitychange'));
+    // a nova leitura vem por uma invalidação (6.213: voltar à aba não busca mais; uma gravação de outra tela invalida)
+    await router.options.context.queryClient.invalidateQueries({ queryKey: ['cotas'] });
     await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-1sb/cotas')).toBeGreaterThan(chamadasAntes));
     await fechar();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dias da cota de JES' })).toBeNull());

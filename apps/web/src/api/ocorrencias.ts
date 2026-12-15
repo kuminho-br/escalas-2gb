@@ -12,7 +12,9 @@ const CHAVE_DO_SERVICO = ['ocorrencias', 'servico'] as const;
 export const DE_QUANTO_EM_QUANTO = 10_000;
 
 export const consultaServico = () =>
-  queryOptions({ queryKey: CHAVE_DO_SERVICO, queryFn: () => pedir<ServicoDeOcorrencias>('GET', '/api/ocorrencias/servico'), refetchInterval: DE_QUANTO_EM_QUANTO });
+  queryOptions({ queryKey: CHAVE_DO_SERVICO, queryFn: () => pedir<ServicoDeOcorrencias>('GET', '/api/ocorrencias/servico'), refetchInterval: DE_QUANTO_EM_QUANTO,
+    // dado ao vivo (6.213): relê a cada 10 s e ao voltar à aba, sem esperar; o cache padrão de 30 s não vale aqui, porque o formulário e o "Desfazer" não podem gravar por cima do que outra pessoa fez
+    staleTime: 0, refetchOnWindowFocus: true });
 
 export const consultaCatalogos = () =>
   queryOptions({ queryKey: ['ocorrencias', 'catalogos'], queryFn: () => pedir<CatalogosDeOcorrencias>('GET', '/api/ocorrencias/catalogos'), staleTime: 5 * 60_000 });

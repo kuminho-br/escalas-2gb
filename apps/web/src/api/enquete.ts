@@ -20,12 +20,12 @@ export const consultaCandidatos = (enqueteId: string) => queryOptions({ queryKey
 /** O voto, de uma vez; volta a enquete da pessoa, já com ele. */
 export const votar = (enqueteId: string, votos: NovoVoto['votos']) => pedir<NonNullable<MinhaEnquete>>('POST', `/api/enquetes/${enqueteId}/voto`, { votos });
 
-/** Ao vivo: de 5 em 5 segundos com a tela à vista (decisão leve 2). Cada visita começa do zero (é a primeira resposta dela que diz de onde a tela anda). O 403 de quem não é oficial não se repete. */
+/** Ao vivo: de 30 em 30 segundos com a tela à vista (6.213: era de 5 em 5, e a participação da tropa não precisa de mais). Cada visita começa do zero (é a primeira resposta dela que diz de onde a tela anda). O 403 de quem não é oficial não se repete. */
 export const consultaAcompanhamento = (enqueteId: string) =>
   queryOptions({
     queryKey: ['enquete', enqueteId, 'acompanhamento'],
     queryFn: () => pedir<Acompanhamento>('GET', `/api/enquetes/${enqueteId}/acompanhamento`),
-    refetchInterval: (q) => (q.state.error instanceof ErroApi && q.state.error.status === 403 ? false : 5000),
+    refetchInterval: (q) => (q.state.error instanceof ErroApi && q.state.error.status === 403 ? false : 30_000),
     refetchIntervalInBackground: false,
     gcTime: 0,
     retry: false,

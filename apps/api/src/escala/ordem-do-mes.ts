@@ -3,14 +3,14 @@ import { mesParaData, type OrdemDeEscalacao, type VagaDaOrdem } from 'contratos'
 import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
-import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
+import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
 import { aplicarOrdem, vagasDoMes, type ModeloDaGuarnicao } from './ordem.ts';
 
 /** As vagas da escala no mês: vínculo vigente, guarnições ativas na versão do mês, composição delas. */
-async function vagasDaEscala(c: Consulta, escalaId: string, mes: string, unidadeId: string) {
-  const vinculo = (await vinculosDaEscala(c, escalaId, { unidadeId, mes })).find((v) => v.vigencia <= mes);
+async function vagasDaEscala(c: Consulta, escalaId: string, mes: string, unidadeId: string, memo: MemoDoPedido) {
+  const vinculo = (await vinculosDaEscala(c, escalaId, { unidadeId, mes }, memo)).find((v) => v.vigencia <= mes);
   const itens = vinculo?.itens ?? [];
-  const versoes = await versoesDasGuarnicoes(c, [...new Set(itens.map((i) => i.guarnicaoId))]);
+  const versoes = await versoesDasGuarnicoes(c, [...new Set(itens.map((i) => i.guarnicaoId))], memo);
   const modelos: ModeloDaGuarnicao[] = [];
   for (const it of itens) {
     const v = versaoNoMes(versoes.get(it.guarnicaoId) ?? [], mes);
@@ -20,8 +20,8 @@ async function vagasDaEscala(c: Consulta, escalaId: string, mes: string, unidade
 }
 
 /** A ordem em vigor no mês, como a unidade a lê (6.98.6: com as guarnições que valem para ela); sem nenhuma versão até ele, `vigencia: null` e a sugestão pela prioridade antiga das guarnições. */
-export async function ordemDoMes(c: Consulta, escalaId: string, mes: string, unidadeId: string): Promise<OrdemDeEscalacao> {
-  const vagas = await vagasDaEscala(c, escalaId, mes, unidadeId);
+export async function ordemDoMes(c: Consulta, escalaId: string, mes: string, unidadeId: string, memo: MemoDoPedido = novoMemoDoPedido()): Promise<OrdemDeEscalacao> {
+  const vagas = await vagasDaEscala(c, escalaId, mes, unidadeId, memo);
   const versao = (
     await c.query<{ id: string; vigencia: string }>(
       `select id, to_char(vigencia_desde, 'YYYY-MM') as vigencia from ordem_escala_versao

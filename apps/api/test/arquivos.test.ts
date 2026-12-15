@@ -21,7 +21,9 @@ describe('o depósito de arquivos (6.88)', () => {
     expect(g).toMatchObject({ nome: 'manual.pdf', tipo: PDF, tamanho: 1000 });
     const lido = await lerArquivo(api.banco, g.id);
     expect(lido).toMatchObject({ unidadeId: api.ids.secao, nome: 'manual.pdf', tipo: PDF });
-    expect(lido!.conteudo.byteLength).toBe(1000);
+    // 6.213: a leitura não traz o conteúdo (só a resposta do arquivo o lê, depois do ETag)
+    expect(lido).not.toHaveProperty('conteudo');
+    expect((await api.banco.query<{ n: number }>('select octet_length(conteudo)::int as n from arquivo where id = $1', [g.id])).rows[0]!.n).toBe(1000);
     expect(await lerArquivo(api.banco, '00000000-0000-4000-8000-000000000000')).toBeNull();
   });
 

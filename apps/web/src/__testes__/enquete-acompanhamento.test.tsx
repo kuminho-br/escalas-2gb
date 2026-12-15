@@ -175,7 +175,7 @@ describe('o acompanhamento dos oficiais', () => {
         ultimaOrdem: 4,
       },
     };
-    await passar(5100);
+    await passar(30_100); // 6.213: a participação é relida a cada 30 s
     expect(await regiao('Participação')).toHaveTextContent('4de 8 votaram50%');
     const op = await ranking('Destaque operacional');
     expect(nomes(op)).toEqual(['CB BETA', '3º SGT FALCÃO']);

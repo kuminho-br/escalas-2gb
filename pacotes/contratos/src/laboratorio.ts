@@ -2,6 +2,14 @@
 import { z } from 'zod';
 import { Id } from './comum.ts';
 
+/**
+ * O Laboratório está aberto? Fechado desde 15/12/2026 (6.213; nenhuma conta o usa e cada tela dele pesa no banco). O espelho e o código ficam como estão. Para reabrir: mude para `true` e publique
+ * (a API volta a montar `/api/lab/*`; o site volta a mostrar a carta e o atalho).
+ */
+export const LABORATORIO_ABERTO = false;
+/** A frase que a API responde (404) em `/api/lab/*` com o Laboratório fechado. */
+export const LABORATORIO_FECHADO = 'O Laboratório está fechado.';
+
 /** Escolher (ou trocar) o perfil de teste. */
 export const EscolherPerfil = z.object({ perfilId: Id }).strict();
 export type EscolherPerfil = z.infer<typeof EscolherPerfil>;

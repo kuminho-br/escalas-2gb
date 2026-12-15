@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
+import { OPCOES_PADRAO_DAS_CONSULTAS, ligarCacheAGravacao } from '@/lib/consultas';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -44,7 +45,8 @@ export function simularApi(rotas: Record<string, Resposta>) {
 }
 
 export function abrir(caminho: string) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { ...OPCOES_PADRAO_DAS_CONSULTAS, retry: false } } });
+  ligarCacheAGravacao(queryClient);
   const router = criarRoteador(queryClient, createMemoryHistory({ initialEntries: [caminho] }));
   render(<RouterProvider router={router} />);
   return router;

@@ -1,5 +1,5 @@
 import type { Instrucao, MinhasInstrucoes } from 'contratos';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa, type Quem } from './apoio-api.ts';
@@ -112,6 +112,30 @@ describe('o cronograma (6.88)', () => {
     expect((await api.pedir('gestorGb', 'DELETE', `/api/materiais/${idDoMaterial}`)).status).toBe(200);
     expect((await api.pedir('gestorGb', 'DELETE', `/api/materiais/${idDoMaterial}`)).status).toBe(404);
     expect((await soldado.pedir('GET', `/api/arquivos/${arquivoId}`)).status).toBe(404);
+  });
+
+  it('o arquivo do material vai com ETag e cache que revalida sempre; com o ETag igual, 304 sem ler o conteúdo, e só para quem tem acesso (6.213)', async () => {
+    await limpar();
+    const i = await nova();
+    const com = (await (await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, arquivoDe('manual.pdf', 'application/pdf', 2000))).json()) as Instrucao;
+    const url = `/api/arquivos/${com.materiais[0]!.arquivo!.id}`;
+    const primeira = await soldado.pedir('GET', url);
+    expect(primeira.status).toBe(200);
+    expect(primeira.headers.get('cache-control')).toBe('private, no-cache');
+    const etag = primeira.headers.get('etag')!;
+    expect(etag).toBeTruthy();
+    expect(etag).not.toContain(com.materiais[0]!.arquivo!.id);
+    const espiao = vi.spyOn(api.banco, 'query');
+    const segunda = await soldado.pedir('GET', url, undefined, { 'If-None-Match': etag });
+    expect(segunda.status).toBe(304);
+    expect(await segunda.text()).toBe('');
+    expect(segunda.headers.get('etag')).toBe(etag);
+    expect(espiao.mock.calls.filter(([sql]) => /conteudo/.test(String(sql)))).toEqual([]);
+    espiao.mockRestore();
+    // quem não pode abrir o arquivo não ganha 304 com o ETag de outra pessoa
+    expect((await fora.pedir('GET', url, undefined, { 'If-None-Match': etag })).status).toBe(403);
+    // outro ETag: o arquivo vem inteiro
+    expect((await soldado.pedir('GET', url, undefined, { 'If-None-Match': '"outro"' })).status).toBe(200);
   });
 
   it('o link só vale com http ou https; o tipo declarado não vence a extensão; o mesmo arquivo em dois materiais só sai com o último', async () => {
