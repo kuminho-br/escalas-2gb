@@ -323,6 +323,17 @@ describe('as outras abas do chefe', () => {
     expect(await screen.findByRole('list', { name: 'Ocorrências do serviço' })).toBeInTheDocument();
   });
 
+  it('"Todas": a ocorrência de outra guarnição vem sem as vítimas e a linha diz "Omitido" (nunca "Nenhuma")', async () => {
+    const omitida: Ocorrencia = { ...ACIONADA, pode: PODE_NADA, numeroDeVitimas: null, estadoDasVitimas: null, vitimasOmitidas: true };
+    abrirNoCelular(doChefe(minha(), { ocorrencias: [omitida, minha(), { ...FINALIZADA, pode: PODE_NADA }] }));
+    await screen.findByRole('heading', { level: 2, name: 'Incêndio em residência' });
+    await aba('Todas');
+    await userEvent.click(within(screen.getByRole('list', { name: 'Ocorrências do serviço' })).getByRole('button', { name: /Incêndio em vegetação/ }));
+    const linha = (await screen.findByText('Vítimas')).closest('div')!;
+    expect(linha).toHaveTextContent('Omitido');
+    expect(linha).not.toHaveTextContent('Nenhuma');
+  });
+
   it('"Guarnição" mostra quem está escalado; empenhada, não se baixa', async () => {
     abrirNoCelular(doChefe());
     await screen.findByRole('heading', { level: 2, name: 'Incêndio em residência' });

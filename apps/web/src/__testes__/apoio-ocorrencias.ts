@@ -89,6 +89,7 @@ export function ocorrencia(extra: Partial<Ocorrencia> & { id: string }): Ocorren
     protocoloExterno: null,
     numeroDeVitimas: null,
     estadoDasVitimas: null,
+    vitimasOmitidas: false,
     oficialAcionado: null,
     registradaPor: 'SD LEMOS',
     encerramento: null,

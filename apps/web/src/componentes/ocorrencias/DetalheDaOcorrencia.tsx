@@ -117,7 +117,8 @@ export function DetalheDaOcorrencia({ ocorrencia: o, horarios, aoAgir, soLeitura
         {o.andamentos.length ? <LinhaDoTempo andamentos={o.andamentos} dia={o.diaDeServico} /> : <p className="text-apoio text-apagado">Sem registro de andamento. O primeiro passa a ocorrência para "Em andamento".</p>}
       </Secao>
 
-      <Secao titulo="Acionamento" acao={pode?.acionamento && (
+      {/* com as vítimas omitidas a leitura é sem edição: o formulário do acionamento não tem o que mostrar delas */}
+      <Secao titulo="Acionamento" acao={pode?.acionamento && !o.vitimasOmitidas && (
         <Button variant="discreto" size="sm" className="max-md:h-11" onClick={() => aoAgir('editar')}>
           <Pencil aria-hidden />
           Editar
@@ -139,6 +140,8 @@ export function DetalheDaOcorrencia({ ocorrencia: o, horarios, aoAgir, soLeitura
 }
 
 function textoDasVitimas(o: Ocorrencia): string | null {
+  // quem só lê por estar numa guarnição de serviço não recebe as vítimas: dizer que não há seria mentir
+  if (o.vitimasOmitidas) return 'Omitido';
   if (o.numeroDeVitimas === null) return o.estadoDasVitimas;
   if (o.numeroDeVitimas === 0) return 'Nenhuma';
   return o.estadoDasVitimas ? `${o.numeroDeVitimas}: ${o.estadoDasVitimas}` : String(o.numeroDeVitimas);

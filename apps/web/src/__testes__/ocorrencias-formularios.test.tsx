@@ -90,6 +90,15 @@ describe('a nova ocorrência', () => {
     expect(chamadasA(api.f, 'POST /api/ocorrencias')).toBe(1);
   });
 
+  it('com as vítimas omitidas a leitura é sem edição: o detalhe diz "Omitido" e não oferece "Editar"', async () => {
+    const omitida = { ...EM_ANDAMENTO, numeroDeVitimas: null, estadoDasVitimas: null, vitimasOmitidas: true };
+    apiDeOcorrencias(servico({ ocorrencias: [ACIONADA, omitida, FINALIZADA] }));
+    abrir('/ocorrencias');
+    const detalhe = await abrirDetalhe(/Incêndio em residência/);
+    expect(within(detalhe).getByText('Vítimas').closest('div')).toHaveTextContent('Omitido');
+    expect(within(detalhe).queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
+  });
+
   it('"Editar" manda só o que mudou', async () => {
     const { f } = apiDeOcorrencias(servico(), { 'PATCH /api/ocorrencias/o-andamento': { status: 200, corpo: EM_ANDAMENTO } });
     abrir('/ocorrencias');
