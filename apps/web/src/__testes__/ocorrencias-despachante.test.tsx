@@ -112,6 +112,26 @@ describe('quem está de serviço e não despacha', () => {
   const soLeitura = (o: Ocorrencia): Ocorrencia => ({ ...o, pode: PODE_NADA, empenhos: o.empenhos.map((e) => ({ ...e, podeMarcar: false, podeAjustar: false })) });
   const semDespacho = () => servico({ eu: DE_SERVICO, ocorrencias: [ACIONADA, EM_ANDAMENTO, FINALIZADA].map(soLeitura), guarnicoes: GUARNICOES.map((g) => ({ ...g, podeBaixar: false })) });
 
+  it('Assumir o despacho: a janela abre com o foco em "Cancelar"; se falhar, o erro aparece dentro dela e ela fica aberta; o toque duplo grava uma vez só', async () => {
+    let liberar!: () => void;
+    const espera = new Promise<void>((r) => (liberar = r));
+    const api = apiDeOcorrencias(semDespacho(), { 'POST /api/ocorrencias/despacho/assumir': { status: 403, corpo: { erro: 'Só quem está de serviço assume o despacho.' }, espera } });
+    abrir('/ocorrencias');
+    await userEvent.click(await screen.findByRole('button', { name: 'Assumir o despacho' }));
+    const janela = await screen.findByRole('dialog', { name: 'Assumir o despacho até as 08h?' });
+    await waitFor(() => expect(within(janela).getByRole('button', { name: 'Cancelar' })).toHaveFocus());
+    const assumir = within(janela).getByRole('button', { name: 'Assumir' });
+    await userEvent.dblClick(assumir);
+    liberar();
+    expect(await within(janela).findByRole('alert')).toHaveTextContent('Só quem está de serviço assume o despacho.');
+    expect(screen.getByRole('dialog', { name: 'Assumir o despacho até as 08h?' })).toBeInTheDocument();
+    expect(chamadasA(api.f, 'POST /api/ocorrencias/despacho/assumir')).toBe(1);
+    // fechar e abrir de novo não traz o erro de antes
+    await userEvent.click(within(janela).getByRole('button', { name: 'Cancelar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Assumir o despacho' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Assumir o despacho até as 08h?' })).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('vê as ocorrências sem os botões de mudar, com "Assumir o despacho"; ao assumir, os botões aparecem', async () => {
     const api = apiDeOcorrencias(semDespacho(), { 'POST /api/ocorrencias/despacho/assumir': { status: 200, corpo: { ...DESPACHANTE, por: 'assumido' } } });
     abrir('/ocorrencias');
