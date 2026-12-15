@@ -186,3 +186,39 @@ describe('de cima também edita (6.111)', () => {
     await waitFor(async () => expect(await celula('ERICK', 3)).toHaveAccessibleName(/abrir a permuta/));
   });
 });
+
+// 6.206: a escala que desce vale nas duas unidades, cada uma com as guarnições dela: o mesmo rótulo aparece duas vezes na lista "Vaga"
+describe('a Vaga do lote com duas unidades (6.206)', () => {
+  const vaga = (guarnicaoId: string, funcaoId: string, rotulo: string) => ({ guarnicaoId, funcaoId, rotulo });
+  const VAGAS_1SB = [vaga('g-1', 'f-mot', 'Motorista, ABT'), vaga('g-1', 'f-chefe', 'Chefe, ABT')];
+  const VAGAS_3SB = [vaga('g-3', 'f-mot', 'Motorista, ABT')];
+
+  it('o rótulo que se repete diz a unidade, e segue dizendo com a vaga escolhida (o mapa da outra unidade a recusa)', async () => {
+    const f = api({
+      'GET /api/unidades/u-3sb/escalas': { status: 200, corpo: [E1] },
+      'GET /api/unidades/u-3sb/servicos': { status: 200, corpo: [servico('s-jes', 'JES', 't-jes')] },
+    });
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => {
+      const url = new URL(typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url, 'http://localhost');
+      if (url.pathname !== `/api/escalas/e-1/mes/${MES}/lote`) return original(entrada, init);
+      const daTerceira = url.searchParams.get('unidade') === 'u-3sb';
+      const pedida = url.searchParams.get('guarnicaoId');
+      // a vaga de uma unidade não existe no mapa da outra
+      if (pedida && pedida !== (daTerceira ? 'g-3' : 'g-1')) return new Response(JSON.stringify({ erro: 'Esta vaga não faz parte deste turno neste mês.' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+      const corpo = { ...mapa(daTerceira ? 'm-ERICK' : 'm-CABO'), vagas: daTerceira ? VAGAS_3SB : VAGAS_1SB };
+      return new Response(JSON.stringify(corpo), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    const caixa = within(faixa).getByRole('combobox', { name: 'Vaga' });
+    const opcoes = () => within(caixa).getAllByRole('option').map((o) => o.textContent);
+    const ESPERADAS = ['Vaga: sem função', 'Vaga: escolher a cada clique', 'Vaga: Motorista, ABT (1ª SB)', 'Vaga: Chefe, ABT', 'Vaga: Motorista, ABT (3ª SB)'];
+    await waitFor(() => expect(opcoes()).toEqual(ESPERADAS));
+    await userEvent.selectOptions(caixa, 'Vaga: Motorista, ABT (3ª SB)');
+    await estado('ERICK', 5, 'livre');
+    expect(await estado('CABO', 5, 'travada')).toHaveAttribute('title', 'Esta vaga não faz parte deste turno neste mês.');
+    expect(opcoes()).toEqual(ESPERADAS);
+    expect(caixa).toHaveDisplayValue('Vaga: Motorista, ABT (3ª SB)');
+  });
+});

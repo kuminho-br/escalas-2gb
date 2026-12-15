@@ -543,12 +543,15 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
   const diasComAVagaVazia = new Set<string>();
   let naFuncao = 0;
   const semFuncao = { total: 0, semPadrao: 0 };
-  // 6.193: os avisos da reserva, pela frase sem os dias; cada dia guarda o fim dela (o que ficou sem ninguém), e um turno que ficou vazio vale o dia
-  const daReserva = new Map<string, Map<number, string>>();
-  const avisarReserva = (frase: string, data: string, fim = '') => {
-    const dias = daReserva.get(frase) ?? new Map<number, string>();
+  // 6.193: os avisos da reserva, pela frase sem os dias; cada dia guarda o fim dela (o que ficou sem ninguém; um turno que ficou vazio vale o dia) e os turnos em que foi dita (6.206)
+  const daReserva = new Map<string, Map<number, { fim: string; turnos: Set<string> }>>();
+  const avisarReserva = (frase: string, data: string, turno: string, fim = '') => {
+    const dias = daReserva.get(frase) ?? new Map<number, { fim: string; turnos: Set<string> }>();
     const dia = Number(data.slice(8, 10));
-    dias.set(dia, fim || dias.get(dia) || '');
+    const d = dias.get(dia) ?? { fim: '', turnos: new Set<string>() };
+    d.fim = fim || d.fim;
+    d.turnos.add(turno);
+    dias.set(dia, d);
     daReserva.set(frase, dias);
   };
   /** A guarnição da vaga existe neste dia e turno? (tem o turno e não está inativa pela meta) */
@@ -625,7 +628,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         const dela = postas.get(`${data}|${t.turno_id}|${p.reservaId}`);
         if (!dela || dela.origem !== 'pre_escala' || dela.g !== p.guarnicaoId || dela.f !== p.funcaoId || mesmoPadrao(padraoDe.get(p.reservaId), p) || !(await existeNoTurno(p, data, t))) continue;
         cobertos.add(titular.militarId);
-        avisarReserva(`${nomeDe(p.reservaId)} cobre ${nomeDe(titular.militarId)}, que não está mais afastado; troque à mão se quiser`, data);
+        avisarReserva(`${nomeDe(p.reservaId)} cobre ${nomeDe(titular.militarId)}, que não está mais afastado; troque à mão se quiser`, data, t.letra);
       }
       const adj = ctx.adjunto;
       // o adjunto: quem tem o padrão do adjunto de dia e está disponível; senão, o próximo mais antigo da equipe, com a CNH da vaga, só nos dias dele (a vaga padrão de quem assumiu fica sem ele)
@@ -723,19 +726,19 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         if (porque) {
           // sem quem assuma, ninguém é tirado: o titular que continua na vaga é dito
           if (noLugar) ditos.add(titular.militarId);
-          depois.push(() => avisarReserva(noLugar ? `${porque}; ${dono} continua na vaga ${nomeDaVaga(p)}: tire-o` : `${porque}; ${nomeDaVaga(p)} ficou ${quantosNaVaga(p, data, t) === 0 ? 'sem ninguém' : 'com um a menos'}`, data));
+          depois.push(() => avisarReserva(noLugar ? `${porque}; ${dono} continua na vaga ${nomeDaVaga(p)}: tire-o` : `${porque}; ${nomeDaVaga(p)} ficou ${quantosNaVaga(p, data, t) === 0 ? 'sem ninguém' : 'com um a menos'}`, data, t.letra));
           continue;
         }
         if (noLugar && !sai) {
           ditos.add(titular.militarId);
-          depois.push(() => avisarReserva(`${dono} está afastado e continua na vaga ${nomeDaVaga(p)}: tire-o e gere de novo para a reserva ${reserva} entrar`, data));
+          depois.push(() => avisarReserva(`${dono} está afastado e continua na vaga ${nomeDaVaga(p)}: tire-o e gere de novo para a reserva ${reserva} entrar`, data, t.letra));
           continue;
         }
         if (sai) {
           tirarDasContas(dele, dono, data, t);
           mexidos.add(titular.militarId);
           saem.push({ alocacaoId: dele.id, data, turnoId: t.turno_id, militarId: titular.militarId, g: dele.g, f: dele.f, reserva: { militarId: reservaId, guarnicaoId: p.guarnicaoId, funcaoId: p.funcaoId } });
-          depois.push(() => avisarReserva(`${dono} sai, afastado; ${reserva} assume ${nomeDaVaga(p)}`, data));
+          depois.push(() => avisarReserva(`${dono} sai, afastado; ${reserva} assume ${nomeDaVaga(p)}`, data, t.letra));
         }
         cobrindo.set(reservaId, dono);
         if (!jaEsta) {
@@ -751,10 +754,10 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
           // o que ficou sem ninguém só se sabe depois de todos colocados
           depois.push(() => {
             const saiu = propria && !mesmoPadrao(propria, p) && existentes.has(`${propria.guarnicaoId}|${propria.funcaoId}`) && quantosNaVaga(propria, data, t) === 0;
-            avisarReserva(`${reserva} cobriu ${nomeDaVaga(p)} de ${dono}, afastado`, data, saiu ? `; a vaga ${nomeDaVaga(propria!)} de ${reserva} ficou sem ninguém` : '');
+            avisarReserva(`${reserva} cobriu ${nomeDaVaga(p)} de ${dono}, afastado`, data, t.letra, saiu ? `; a vaga ${nomeDaVaga(propria!)} de ${reserva} ficou sem ninguém` : '');
             for (const [acumulos, de, onde] of [[p.acumulos, dono, 'está afastado'], [propria?.acumulos ?? [], reserva, `está na vaga de ${dono}`]] as const) {
               for (const a of acumulos) {
-                if (existentes.has(`${a.guarnicaoId}|${a.funcaoId}`) && quantosNaVaga(a, data, t) === 0) avisarReserva(`${nomeDaVaga(a)} ficou sem ninguém: é acúmulo de ${de}, que ${onde}`, data);
+                if (existentes.has(`${a.guarnicaoId}|${a.funcaoId}`) && quantosNaVaga(a, data, t) === 0) avisarReserva(`${nomeDaVaga(a)} ficou sem ninguém: é acúmulo de ${de}, que ${onde}`, data, t.letra);
               }
             }
           });
@@ -766,7 +769,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
       // 6.197: o titular afastado que fica neste turno (movido à mão, sem vaga, ou a vaga já cheia) e não saiu nem tem o aviso da vaga
       for (const titular of equipeHoje) {
         if (!titular.padrao?.reservaId || comecou || !afastadoNo(titular.militarId, data) || !postas.has(`${data}|${t.turno_id}|${titular.militarId}`)) continue;
-        if (!mexidos.has(titular.militarId) && !ditos.has(titular.militarId)) depois.push(() => avisarReserva(`${nomeDe(titular.militarId)} está afastado e continua na escala; tire à mão`, data));
+        if (!mexidos.has(titular.militarId) && !ditos.has(titular.militarId)) depois.push(() => avisarReserva(`${nomeDe(titular.militarId)} está afastado e continua na escala; tire à mão`, data, t.letra));
       }
 
       for (const x of fila) {
@@ -794,9 +797,19 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
     /** Escreve na prévia o que o mês deu: as contas, os motivos do que não coube e o adjunto trocado. */
     fechar(previa: PreviaDaPreEscala, funcaoDoAdjunto: string | null) {
       previa.naFuncaoPadrao = naFuncao;
-      // 6.193: um aviso por frase, com os dias juntos
+      // 6.193: um aviso por frase, com os dias juntos. 6.206: no dia em que outro aviso vale só em outros turnos, cada um diz o seu, para não parecerem repetidos
+      const doDia = new Map<number, Set<string>[]>();
+      for (const dias of daReserva.values()) for (const [dia, { turnos }] of dias) doDia.set(dia, [...(doDia.get(dia) ?? []), turnos]);
       for (const [frase, dias] of daReserva) {
-        for (const resto of new Set(dias.values())) previa.avisos.push(`${textoDosDias([...dias].filter(([, r]) => r === resto).map(([d]) => d))}: ${frase}${resto}.`);
+        const grupos = new Map<string, { turno: string; fim: string; dias: number[] }>();
+        for (const [dia, { fim, turnos }] of dias) {
+          const separa = doDia.get(dia)!.some((outros) => ![...outros].some((x) => turnos.has(x)));
+          const turno = separa ? `, ${turnos.size === 1 ? 'turno' : 'turnos'} ${listaE([...turnos].sort())}` : '';
+          const grupo = grupos.get(`${turno}|${fim}`) ?? { turno, fim, dias: [] };
+          grupo.dias.push(dia);
+          grupos.set(`${turno}|${fim}`, grupo);
+        }
+        for (const g of grupos.values()) previa.avisos.push(`${textoDosDias(g.dias)}${g.turno}: ${frase}${g.fim}.`);
       }
       previa.semFuncao = semFuncao;
       const doMotivo = [...avisos.values()].map((a) => ({

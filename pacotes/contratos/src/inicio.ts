@@ -16,7 +16,7 @@ export type AcessosDaPessoa = { acessos: Partial<Record<CartaContada, number>> }
 export type NumeroDaVista = { valor: string; legenda: string; atencao: boolean; instrucao?: true };
 
 /**
- * A "Gestão à vista" da tela inicial (6.102.6), com os quatro números sempre na mesma ordem. `perfil: 'gestao'`: quem tem nível de acesso na unidade de trabalho (vagas vazias no mês, de serviço hoje,
+ * A "Gestão à vista" da tela inicial (6.102.6), com os quatro números sempre na mesma ordem. `perfil: 'gestao'`: quem tem nível de acesso na unidade de trabalho (vagas vazias no mês, de serviço agora,
  * permutas aguardando, quantos leram a instrução), com a sigla da unidade e ", agora" ao lado do título. `perfil: 'militar'`: quem não tem (serviços seus no mês, horas escaladas, instruções para ler,
  * permutas pendentes), com o posto e o nome de guerra ao lado. A rota devolve `null` para a conta sem nível e sem militar: a tela não mostra a seção.
  */

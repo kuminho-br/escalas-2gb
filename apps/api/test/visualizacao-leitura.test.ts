@@ -379,3 +379,19 @@ describe('o cadastro do documento na escala aberta (6.160)', () => {
     expect(lida.documento).toEqual({ titulo: 'ESCALA DE PLANTÃO DO 2º GB', militares: 'todos', dias: 'todos' });
   });
 });
+
+// 6.206: a lista das escalas vem pela unidade na ordem dos números: a 2ª SB antes da 10ª SB
+describe('a ordem das unidades na lista da Visualização (6.206)', () => {
+  it('a escala da 2ª SB vem antes da escala da 10ª SB', async () => {
+    const segunda = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+    const decima = await inserir(api.banco, 'unidade', { mae_id: api.ids.gb, sigla: '10ª SB', nome: '10ª Seção de Bombeiros', tipo: 'secao', desde: '2026-01-01' });
+    const doMes = '2045-07';
+    for (const u of [decima, segunda]) {
+      const escala = await inserir(api.banco, 'escala', { unidade_id: u, nome: 'Da ordem', titulo: 'ESCALA DA ORDEM', militares_doc: 'todos', dias_doc: 'todos' });
+      await api.banco.query("insert into escala_estado (escala_id, unidade_id, mes, estado, em_retificacao) values ($1, $2, $3::date, 'publicada', false)", [escala, u, `${doMes}-01`]);
+    }
+    const r = await api.pedir('admin', 'GET', `/api/visualizacao/escalas/${doMes}`);
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as EscalaVisivel[]).map((x) => x.unidadeSigla)).toEqual(['2ª SB', '10ª SB']);
+  });
+});

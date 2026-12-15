@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { motivoDoAfastamento, type SaiuPorAfastamento } from 'contratos';
-import { Camera, Check } from 'lucide-react';
+import { motivoDoAfastamento, MSG_SEM_FOTO, type SaiuPorAfastamento } from 'contratos';
+import { Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaAplicacao, enviarRegistro } from '@/api/instrucoes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
+import { FotosDoRegistro, useFotosNovas } from '@/componentes/instrucoes/Fotos';
 import { Espera } from '@/componentes/resposta/Espera';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Selecao } from '@/componentes/Selecao';
@@ -14,7 +15,8 @@ import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { Textarea } from '@/componentes/ui/textarea';
 import { SetaDeSaida } from '@/componentes/visualizacao/IconesDaLinhaQueSaiu';
-import { periodoCurto } from '@/lib/instrucoes';
+import { diaEMes, periodoCurto } from '@/lib/instrucoes';
+import { hoje } from '@/lib/meses';
 import { cn } from '@/lib/utils';
 
 type Fora = Record<string, { fora: boolean; motivo: string }>;
@@ -47,7 +49,7 @@ function QuemSaiu({ s }: { s: SaiuPorAfastamento }) {
 /**
  * "Registrar a instrução de hoje" (6.88): tudo numa tela só. Em cima, a instrução da semana, o horário, quem ministrou e o adjunto de dia (pré-marcado com o escalado, e dá para trocar por outro militar de serviço no dia).
  * Embaixo, quem estava de serviço no horário, pela escala do dia: todos começam marcados, e desmarcar abre o motivo. Mudar o horário recarrega a lista, e quem já foi desmarcado e continua nela fica desmarcado.
- * O registro pode ser corrigido até o fim do dia. As fotos ficam para uma etapa seguinte.
+ * O registro pode ser corrigido até o fim do dia de serviço (das 8h às 8h) e só é enviado com pelo menos uma foto (6.204).
  */
 export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; data: string }) {
   const queryClient = useQueryClient();
@@ -63,6 +65,7 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
   const [corrigindo, setCorrigindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [carregado, setCarregado] = useState(false);
+  const fotos = useFotosNovas();
   const dados = useQuery({ ...consultaAplicacao(unidadeId, data, horario, escolhida ?? ''), placeholderData: keepPreviousData });
   const d = dados.data;
 
@@ -95,13 +98,20 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
   const fraseDoAdjunto = d.adjuntoQueSaiu && !adjunto ? `O adjunto do registro, ${d.adjuntoQueSaiu.posto} ${d.adjuntoQueSaiu.nomeGuerra}, saiu por afastamento. Escolha outro.` : null;
   const adjuntos = [...(d.adjuntoEscalado && !d.deServicoNoDia.some((p) => p.militarId === d.adjuntoEscalado!.militarId) ? [d.adjuntoEscalado] : []), ...d.deServicoNoDia];
 
+  // a foto apagada continua contando: o registro que já teve foto pode ser corrigido sem outra
+  const guardadas = d.registro?.fotos ?? [];
+  const semFoto = guardadas.length === 0 && fotos.novas.length === 0;
+
   const enviar = travar(async () => {
     setErro(null);
     try {
+      const ids = await fotos.subir(unidadeId, data);
       await enviarRegistro(queryClient, unidadeId, {
         instrucaoId: instrucao.id, data, horario, quemMinistrou: quem.trim(), adjuntoId: adjunto || null, observacao: observacao.trim() || undefined,
         participacao: d.lista.map((x) => ({ militarId: x.militarId, presente: !estaFora(x.militarId), ...(estaFora(x.militarId) && fora[x.militarId]?.motivo.trim() ? { motivo: fora[x.militarId]!.motivo.trim() } : {}) })),
+        fotos: ids,
       });
+      fotos.limpar();
       setCorrigindo(false);
       avisar({ texto: 'Registro enviado.' });
     } catch (e) {
@@ -122,6 +132,7 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
           </p>
         </div>
         {d.podeCorrigir ? <Button type="button" variant="secundario" className="max-sm:min-h-11" onClick={() => setCorrigindo(true)}>Corrigir o registro</Button> : <p className="basis-full text-apoio text-apagado">O registro só pode ser corrigido até o fim do dia.</p>}
+        {guardadas.length > 0 && <div className="basis-full"><FotosDoRegistro unidadeId={unidadeId} guardadas={guardadas} podeApagar={d.podeApagarFoto} /></div>}
       </div>
     );
   }
@@ -132,11 +143,13 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
         <div className="flex flex-wrap items-center gap-2 text-corpo text-apagado">
           <span className="rounded-controle bg-passa px-2 py-0.5 text-apoio font-medium text-tinta">Instrução da semana</span>
           <span>{periodoCurto(instrucao.inicio, instrucao.fim)}</span>
+          {/* de madrugada a tela é a do serviço que começou ontem (6.204) */}
+          {data < hoje() && <span className="basis-full text-apoio text-pendencia">Serviço de {diaEMes(data)}, que vai até as 8h.</span>}
         </div>
         {d.instrucoes.length > 1 ? (
           <div className="grid gap-1.5">
             <Label htmlFor="registro-qual">Instrução</Label>
-            <Selecao id="registro-qual" value={instrucao.id} onChange={(e) => { setEscolhida(e.target.value); setCarregado(false); setFora({}); setQuem(''); setObservacao(''); setCorrigindo(false); }}>
+            <Selecao id="registro-qual" value={instrucao.id} onChange={(e) => { setEscolhida(e.target.value); setCarregado(false); setFora({}); setQuem(''); setObservacao(''); setCorrigindo(false); fotos.limpar(); }}>
               {d.instrucoes.map((i) => <option key={i.id} value={i.id}>{i.titulo}</option>)}
             </Selecao>
           </div>
@@ -165,7 +178,7 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
 
       <section aria-labelledby="registro-presenca" className="grid gap-2 rounded-xl border border-linha bg-superficie p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 id="registro-presenca" className="font-cond text-nome font-semibold">De serviço às {horario || '—'} <small className="font-sans text-apoio font-normal text-apagado">{d.lista.length} militares, pela escala do dia</small></h3>
+          <h3 id="registro-presenca" className="font-cond text-nome font-semibold">De serviço às {horario || '—'}{d.diaDoHorario && horario < '08:00' ? ` de ${diaEMes(d.diaDoHorario)}` : ''} <small className="font-sans text-apoio font-normal text-apagado">{d.lista.length} militares, pela escala do dia</small></h3>
           <span className="text-corpo"><b>{presentes}</b> presentes · <b>{ausentes}</b> {ausentes === 1 ? 'ausente' : 'ausentes'}</span>
         </div>
         {d.lista.length === 0 && <p className="text-corpo text-apagado">{horario ? 'Ninguém estava de serviço neste horário.' : 'Escreva o horário da instrução para ver quem estava de serviço.'}</p>}
@@ -195,12 +208,13 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
           <Label htmlFor="registro-obs">Observação (opcional)</Label>
           <Textarea id="registro-obs" value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={500} placeholder="Ex.: a instrução foi no pátio, por causa da chuva." />
         </div>
-        <p className="flex items-center gap-2 rounded-controle border border-dashed border-encaixe px-3 py-2 text-corpo text-apagado"><Camera aria-hidden className="size-4 shrink-0" />Fotos: em breve.</p>
+        <FotosDoRegistro unidadeId={unidadeId} guardadas={guardadas} podeApagar={d.podeApagarFoto} novas={fotos} />
+        {semFoto && <p id="registro-sem-foto" className="text-apoio text-pendencia">{MSG_SEM_FOTO}</p>}
         {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* fora da gestão, só no próprio dia (6.117): a API é quem diz */}
           <p className="text-apoio text-apagado">{d.podeCorrigir ? 'Você pode corrigir o registro até o fim do dia.' : 'Fora da gestão, a instrução só é registrada no próprio dia.'}</p>
-          <Button type="button" className="max-sm:min-h-11 max-sm:w-full" disabled={salvando || !d.podeCorrigir || !horario || d.lista.length === 0 || dados.isPlaceholderData} onClick={() => void enviar()}>Enviar o registro</Button>
+          <Button type="button" className="max-sm:min-h-11 max-sm:w-full" disabled={salvando || !d.podeCorrigir || !horario || d.lista.length === 0 || semFoto || fotos.preparando || dados.isPlaceholderData} aria-describedby={semFoto ? 'registro-sem-foto' : undefined} onClick={() => void enviar()}>{fotos.preparando ? 'Preparando as fotos…' : 'Enviar o registro'}</Button>
         </div>
       </div>
     </div>
