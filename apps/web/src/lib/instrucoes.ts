@@ -1,4 +1,6 @@
 // Pequenos formatos das telas de Instruções (6.88).
+import { hoje } from '@/lib/meses';
+
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
 /** "2026-11-30" → "30/11" */
@@ -35,3 +37,18 @@ export function somarDiasDe(dia: string, n: number): string {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+
+const HORA_DE_RECIFE = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Recife', hour: '2-digit', hourCycle: 'h23' });
+/** O dia de serviço aberto agora (6.204): antes das 8h de Recife, o de ontem. É o dia que "Registrar a instrução de hoje" abre. */
+export function diaDeServicoHoje(agora: Date = new Date()): string {
+  return Number(HORA_DE_RECIFE.format(agora)) < 8 ? somarDiasDe(hoje(agora), -1) : hoje(agora);
+}
+
+/** "2026-11" → "novembro" (com o ano quando não é o de agora: "novembro de 2025"). */
+export function nomeDoMes(mes: string): string {
+  const nome = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(new Date(`${mes}-15T12:00:00Z`));
+  return mes.slice(0, 4) === hoje().slice(0, 4) ? nome : `${nome} de ${mes.slice(0, 4)}`;
+}
+
+/** "2026-12-14" → "14/12/2026" */
+export const dataCompleta = (data: string) => `${data.slice(8)}/${data.slice(5, 7)}/${data.slice(0, 4)}`;
