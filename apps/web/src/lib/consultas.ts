@@ -1,5 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
-import { ErroApi, definirAoGravar } from '@/api/cliente';
+import { ErroApi, definirAoGravar, navegador, saida } from '@/api/cliente';
+import { descartarPendencias } from '@/componentes/AlteracoesPendentes';
+import { sairDoModo } from '@/laboratorio/modo';
 
 /**
  * Uma consulta que falhou tenta de novo? Erro 4xx (a ficha não existe mais, sem permissão, pedido recusado) não, fora o 408 e o 429: tentar não muda a resposta e a
@@ -23,12 +25,60 @@ export function deveTentarDeNovoNaBusca(falhas: number, erro: Error): boolean {
  */
 export const OPCOES_PADRAO_DAS_CONSULTAS = { retry: deveTentarDeNovo, staleTime: 30_000, refetchOnWindowFocus: false };
 
+/** O canal que as abas do mesmo navegador usam para se avisar (6.213): quem gravou ou saiu numa aba avisa as outras, que não buscam sozinhas ao voltar para elas. */
+export const CANAL_ENTRE_ABAS = 'escalas-gravou';
+type Aviso = { tipo: 'gravou' } | { tipo: 'saiu' };
+
+/** O Sair feito em outra aba: esta perde o que tinha do usuário e vai para a tela de entrar (num computador de uso comum, a pessoa seguinte não vê as telas da anterior). */
+function sairPorOutraAba(): void {
+  saida.marcar(true); // um pedido atrasado que volta 401 é o Sair, não uma sessão que terminou
+  descartarPendencias(); // sem o aviso "Sair do site?" do navegador
+  sairDoModo();
+  if (window.location.pathname !== '/entrar') navegador.ir('/entrar');
+}
+
+/**
+ * Liga este cliente ao canal entre as abas (6.213). `gravou` avisa as outras que algo foi gravado: elas marcam o cache como velho e releem só o que está na tela; `saiu` avisa que a pessoa saiu: elas limpam o
+ * cache e vão para a tela de entrar. O aviso recebido nunca é reenviado (sem laço), e sem `BroadcastChannel` (navegador antigo) o canal não existe e nada quebra.
+ */
+export function ligarCanalEntreAbas(cliente: QueryClient, aoSairEmOutraAba: () => void = sairPorOutraAba): { gravou: () => void; saiu: () => void; fechar: () => void } {
+  if (typeof BroadcastChannel === 'undefined') return { gravou: () => undefined, saiu: () => undefined, fechar: () => undefined };
+  const canal = new BroadcastChannel(CANAL_ENTRE_ABAS);
+  canal.onmessage = (e: MessageEvent<Aviso>) => {
+    if (e.data?.tipo === 'gravou') void cliente.invalidateQueries({ refetchType: 'active' });
+    else if (e.data?.tipo === 'saiu') {
+      cliente.clear();
+      aoSairEmOutraAba();
+    }
+  };
+  const enviar = (aviso: Aviso) => { try { canal.postMessage(aviso); } catch { /* canal já fechado */ } };
+  return { gravou: () => enviar({ tipo: 'gravou' }), saiu: () => enviar({ tipo: 'saiu' }), fechar: () => canal.close() };
+}
+
+let canalDaAba: ReturnType<typeof ligarCanalEntreAbas> | null = null;
+/** Fecha o canal desta aba (um só por aba: ligar o cache de novo fecha o anterior). */
+export function fecharCanalDaAba(): void {
+  canalDaAba?.fechar();
+  canalDaAba = null;
+}
+/** O Sair desta aba terminou: avisa as outras. */
+export function avisarOutrasAbasQueSaiu(): void {
+  canalDaAba?.saiu();
+}
+
 /**
  * Liga o cache à gravação (6.213): depois de qualquer gravação que deu certo, tudo o que está no cache passa a valer como velho, sem buscar de novo o que está aberto (cada tela já invalida o que ela sabe
- * que mudou, e busca na hora). Quem abrir uma tela depois busca de novo, como antes do cache de 30 s: uma gravação numa tela nunca deixa outra mostrando o antigo. O cliente do site e o dos testes o usam.
+ * que mudou, e busca na hora). Quem abrir uma tela depois busca de novo, como antes do cache de 30 s: uma gravação numa tela nunca deixa outra mostrando o antigo. As outras abas do navegador são avisadas
+ * e releem o que está na tela delas. O cliente do site e o dos testes o usam.
  */
 export function ligarCacheAGravacao(cliente: QueryClient): void {
-  definirAoGravar(() => void cliente.invalidateQueries({ refetchType: 'none' }));
+  fecharCanalDaAba();
+  canalDaAba = ligarCanalEntreAbas(cliente);
+  const canal = canalDaAba;
+  definirAoGravar(() => {
+    void cliente.invalidateQueries({ refetchType: 'none' });
+    canal.gravou();
+  });
 }
 
 /**

@@ -1,11 +1,11 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ErroApi, pedir } from '@/api/cliente';
+import { ErroApi, navegador, pedir } from '@/api/cliente';
 import { consultaAcompanhamento } from '@/api/enquete';
 import { consultaEfetivoDoDia } from '@/api/efetivo-do-dia';
 import { consultaCandidatos, consultaEscalaDoMes } from '@/api/escala-do-mes';
 import { consultaGrade } from '@/api/grade';
-import { OPCOES_PADRAO_DAS_CONSULTAS, criarQueryClient, deveTentarDeNovo, deveTentarDeNovoNaBusca } from '@/lib/consultas';
+import { CANAL_ENTRE_ABAS, OPCOES_PADRAO_DAS_CONSULTAS, avisarOutrasAbasQueSaiu, criarQueryClient, deveTentarDeNovo, deveTentarDeNovoNaBusca, fecharCanalDaAba, ligarCanalEntreAbas } from '@/lib/consultas';
 
 describe('a busca de militares (item 15 da 6.18)', () => {
   it('o 429 do limite de buscas não tenta de novo: tentar só gasta a janela do minuto, e a frase aparece na hora', () => {
@@ -118,5 +118,135 @@ describe('o cache depois de gravar (6.213)', () => {
     const { cliente, consulta } = await comConsultaFresca();
     await pedir('GET', '/api/postos');
     expect(await cliente.fetchQuery(consulta)).toBe(1);
+  });
+});
+
+// 6.213 (revisão final): o cache não busca ao voltar à aba, então o que outra aba (ou outra pessoa, pelo mesmo navegador) gravou chega por um aviso entre as abas do navegador.
+describe('o aviso entre as abas (6.213)', () => {
+  const fechar: Array<() => void> = [];
+  afterEach(() => {
+    fechar.splice(0).forEach((f) => f());
+    fecharCanalDaAba();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const respostas = () => vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })));
+  /** A "outra aba": um cliente próprio, ligado ao mesmo canal. */
+  const outraAba = (aoSair?: () => void) => {
+    const cliente = new QueryClient({ defaultOptions: { queries: OPCOES_PADRAO_DAS_CONSULTAS } });
+    const canal = ligarCanalEntreAbas(cliente, aoSair);
+    fechar.push(canal.fechar);
+    return cliente;
+  };
+  const comTela = (cliente: QueryClient) => {
+    let n = 0;
+    const consulta = { queryKey: ['grade', 'u1', '2026-12'], queryFn: async () => ++n, staleTime: 60_000 };
+    const observador = new QueryObserver(cliente, consulta);
+    const sair = observador.subscribe(() => undefined); // a tela aberta
+    fechar.push(sair);
+    return { consulta, buscas: () => n };
+  };
+  /** Conta o que passa pelo canal (uma terceira ponta, só de escuta). */
+  const escutar = () => {
+    const recebidas: unknown[] = [];
+    const ponta = new BroadcastChannel(CANAL_ENTRE_ABAS);
+    ponta.onmessage = (e) => recebidas.push(e.data);
+    fechar.push(() => ponta.close());
+    return recebidas;
+  };
+  const esperar = (ms = 100) => new Promise((r) => setTimeout(r, ms));
+
+  it('uma gravação nesta aba faz a outra reler o que está na tela dela', async () => {
+    respostas();
+    criarQueryClient();
+    const b = outraAba();
+    const { buscas } = comTela(b);
+    await vi.waitFor(() => expect(buscas()).toBe(1));
+    await pedir('PUT', '/api/militares/m1/afastamento', {});
+    await vi.waitFor(() => expect(buscas()).toBe(2));
+  });
+
+  it('o que só lê ou só conta (acessos, buscas, visto, quiz, PDF) não avisa a outra aba', async () => {
+    respostas();
+    criarQueryClient();
+    const b = outraAba();
+    const { buscas } = comTela(b);
+    await vi.waitFor(() => expect(buscas()).toBe(1));
+    for (const caminho of ['/api/eu/acessos', '/api/consulta/militares/buscar', '/api/enquetes/q1/visto', '/api/quiz/sessoes/s1/responder', '/api/visualizacao/documentos']) await pedir('POST', caminho, {});
+    await esperar();
+    expect(buscas()).toBe(1);
+  });
+
+  it('a outra aba só relê o que está na tela: o resto fica velho e busca ao ser aberto', async () => {
+    respostas();
+    criarQueryClient();
+    const b = outraAba();
+    let n = 0;
+    const fechada = { queryKey: ['cotas', 'u1'], queryFn: async () => ++n, staleTime: 60_000 };
+    await b.fetchQuery(fechada);
+    await pedir('PUT', '/api/militares/m1/afastamento', {});
+    await vi.waitFor(() => expect(b.getQueryState(['cotas', 'u1'])?.isInvalidated).toBe(true));
+    expect(n).toBe(1); // não releu sozinha
+    expect(await b.fetchQuery(fechada)).toBe(2);
+  });
+
+  it('a mensagem recebida não gera outra: uma gravação, uma mensagem', async () => {
+    respostas();
+    criarQueryClient();
+    outraAba();
+    const recebidas = escutar();
+    await pedir('PUT', '/api/militares/m1/afastamento', {});
+    await esperar(200);
+    expect(recebidas).toHaveLength(1);
+  });
+
+  it('sem BroadcastChannel (navegador antigo), a gravação segue valendo nesta aba e nada quebra', async () => {
+    respostas();
+    vi.stubGlobal('BroadcastChannel', undefined);
+    const a = criarQueryClient();
+    let n = 0;
+    const consulta = { queryKey: ['grade', 'u1', '2026-12'], queryFn: async () => ++n, staleTime: 60_000 };
+    await a.fetchQuery(consulta);
+    await pedir('PUT', '/api/militares/m1/afastamento', {});
+    expect(await a.fetchQuery(consulta)).toBe(2);
+    expect(() => avisarOutrasAbasQueSaiu()).not.toThrow();
+    expect(() => ligarCanalEntreAbas(a).fechar()).not.toThrow();
+  });
+
+  it('um único canal por aba: ligar o cache de novo fecha o anterior', () => {
+    const Original = BroadcastChannel;
+    const abertos: BroadcastChannel[] = [];
+    const fechados: BroadcastChannel[] = [];
+    vi.stubGlobal('BroadcastChannel', class extends Original {
+      constructor(nome: string) { super(nome); abertos.push(this); }
+      override close() { fechados.push(this); super.close(); }
+    });
+    criarQueryClient();
+    criarQueryClient();
+    expect(abertos).toHaveLength(2);
+    expect(fechados).toEqual([abertos[0]]);
+  });
+
+  it('o Sair numa aba limpa o cache da outra e a leva para a tela de entrar, sem reenviar o aviso', async () => {
+    const ir = vi.spyOn(navegador, 'ir').mockImplementation(() => undefined);
+    criarQueryClient();
+    const b = outraAba();
+    b.setQueryData(['eu'], { usuario: { id: 'u1' } });
+    const recebidas = escutar();
+    avisarOutrasAbasQueSaiu();
+    await vi.waitFor(() => expect(ir).toHaveBeenCalledWith('/entrar'));
+    expect(b.getQueryData(['eu'])).toBeUndefined();
+    await esperar(200);
+    expect(recebidas).toEqual([{ tipo: 'saiu' }]);
+  });
+
+  it('quem fez o Sair não leva o próprio aviso', async () => {
+    const ir = vi.spyOn(navegador, 'ir').mockImplementation(() => undefined);
+    const a = criarQueryClient();
+    a.setQueryData(['eu'], { usuario: { id: 'u1' } });
+    avisarOutrasAbasQueSaiu();
+    await esperar(200);
+    expect(ir).not.toHaveBeenCalled();
+    expect(a.getQueryData(['eu'])).toBeDefined();
   });
 });

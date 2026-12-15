@@ -6,6 +6,7 @@ import { consultaEu } from '@/api/eu';
 import { podeDescartar } from '@/componentes/AlteracoesPendentes';
 import { authCliente } from '@/auth-cliente';
 import { contaDoLaboratorio, sairDoModo } from '@/laboratorio/modo';
+import { avisarOutrasAbasQueSaiu } from '@/lib/consultas';
 import { esquecerPesquisas } from '@/lib/ultimas-pesquisas';
 
 /** O "Sair": só sai da tela quando o servidor confirmou (num computador compartilhado, a sessão não pode ficar válida). */
@@ -33,6 +34,8 @@ export function useSair() {
     if (conta) esquecerPesquisas(conta);
     // quem sai da conta sai do Laboratório também: a próxima entrada, nesta aba, é no real
     sairDoModo();
+    // as outras abas deste navegador também saem (6.213: voltar a elas não busca mais, e o 401 que as levava ao login não vem)
+    avisarOutrasAbasQueSaiu();
     queryClient.clear();
     queryClient.setQueryData(consultaEu.queryKey, null);
     await navigate({ to: '/entrar', ignoreBlocker: true });
