@@ -13,7 +13,9 @@ export function criarAuth(cfg: { banco: Banco; segredo: string; urlBase: string 
     trustedOrigins: [cfg.urlBase],
     database: { dialect: banco.dialeto, type: 'postgres' },
     emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 10 },
-    advanced: { database: { generateId: 'uuid' } },
+    // 6.213: `validateSchema: false` desliga a conferência de schema do Better Auth (`@better-auth/kysely-adapter`, `findSchemaProblems`): no primeiro pedido de autenticação de cada instância da função ela
+    // lia o catálogo do banco (`pg_attribute`, cerca de 720 linhas) e as nossas migrações, testadas, já garantem as tabelas e colunas do login.
+    advanced: { database: { generateId: 'uuid', validateSchema: false } },
     user: {
       modelName: 'usuario',
       fields: {
