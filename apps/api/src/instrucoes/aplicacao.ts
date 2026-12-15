@@ -4,7 +4,9 @@ import { GESTAO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { Recusa } from '../escala/alocacoes.ts';
+import { noDiaDeServico } from '../escala/dia-de-servico.ts';
 import { cadeiaDaUnidade, configDoAdjunto, vigentesNaUnidade } from './cronograma.ts';
+import { anexarFotos, fotosDaAplicacao, podeApagarFoto } from './fotos.ts';
 
 export const MSG_CORRIGIR_ATE_O_FIM_DO_DIA = 'O registro só pode ser corrigido até o fim do dia.';
 export const MSG_SO_NO_PROPRIO_DIA = 'Fora da gestão, a instrução só é registrada no próprio dia.';
@@ -155,7 +157,7 @@ export async function lerAplicacao(c: Consulta, d: { unidadeId: string; data: st
   const instrucaoId = d.instrucaoId && instrucoes.some((i) => i.id === d.instrucaoId) ? d.instrucaoId : (instrucoes[0]?.id ?? null);
   const guardado = instrucaoId ? await registroGuardado(c, d.unidadeId, instrucaoId, d.data) : null;
   const gestor = await temPapel(c, d.usuarioId, d.unidadeId, GESTAO, hojeRecife());
-  const registro: RegistroDoAdjunto | null = guardado ? { horario: guardado.horario, quemMinistrou: guardado.quem_ministrou, adjuntoId: guardado.adjunto_id, observacao: guardado.observacao, registradaPor: guardado.registrada_por, enviadaEm: guardado.enviada_em } : null;
+  const registro: RegistroDoAdjunto | null = guardado ? { horario: guardado.horario, quemMinistrou: guardado.quem_ministrou, adjuntoId: guardado.adjunto_id, observacao: guardado.observacao, registradaPor: guardado.registrada_por, enviadaEm: guardado.enviada_em, fotos: await fotosDaAplicacao(c, guardado.id) } : null;
   // o horário da lista: o pedido ou, sem ele, o do registro guardado; sem nenhum, a lista e quem saiu vêm vazios
   const horarioDaLista = d.horario ?? guardado?.horario ?? null;
   const sairam = horarioDaLista ? await sairamPorAfastamento(c, d.unidadeId, d.data, horarioDaLista) : [];
@@ -180,21 +182,22 @@ export async function lerAplicacao(c: Consulta, d: { unidadeId: string; data: st
     });
   }
   return {
-    // fora da gestão, só no próprio dia (6.117), com registro ou sem ele
-    data: d.data, instrucoes, instrucaoId, podeCorrigir: gestor || hojeRecife() === d.data,
+    // fora da gestão, só até o fim do dia de serviço (6.117, 6.204), com registro ou sem ele
+    data: d.data, instrucoes, instrucaoId, podeCorrigir: gestor || noDiaDeServico(d.data), podeApagarFoto: await podeApagarFoto(c, d.usuarioId, d.unidadeId),
     adjuntoEscalado: await adjuntoEscalado(c, d.unidadeId, d.data), deServicoNoDia: await deServicoNoDia(c, d.unidadeId, d.data), registro, lista,
     sairamPorAfastamento: sairam, adjuntoQueSaiu: await adjuntoQueSaiu(c, d.unidadeId, d.data, guardado?.adjunto_id ?? null),
   };
 }
 
-/** Grava (ou substitui) o registro e a lista inteira, numa transação. Quem não é gestor só registra e corrige no próprio dia da aplicação (hora de Recife). Recusa com a frase: adjunto que não estava de serviço, participante fora da lista, outro dia, correção atrasada. */
+/** Grava (ou substitui) o registro, a lista inteira e as fotos, numa transação. Quem não é gestor só registra e corrige no dia de serviço da aplicação (das 8h às 8h, hora de Recife). Recusa com a frase: adjunto que não estava de serviço, participante fora da lista, outro dia, correção atrasada, sem foto. */
 export async function gravarAplicacao(tx: Consulta, unidadeId: string, usuarioId: string, d: NovoRegistroDoAdjunto, gestor: boolean): Promise<void> {
   const instrucao = (await tx.query<{ unidade_id: string; inicio: string; fim: string }>("select unidade_id, to_char(inicio, 'YYYY-MM-DD') as inicio, to_char(fim, 'YYYY-MM-DD') as fim from instrucao where id = $1", [d.instrucaoId])).rows[0];
   if (!instrucao || !(await cadeiaDaUnidade(tx, unidadeId)).some((u) => u.id === instrucao.unidade_id)) throw new Recusa('Instrução não encontrada.');
   if (d.data < instrucao.inicio || d.data > instrucao.fim) throw new Recusa('Esta instrução não está vigente neste dia.');
   const existente = await registroGuardado(tx, unidadeId, d.instrucaoId, d.data);
-  if (existente && !gestor && hojeRecife() > d.data) throw new Recusa(MSG_CORRIGIR_ATE_O_FIM_DO_DIA);
-  if (!gestor && hojeRecife() !== d.data) throw new Recusa(MSG_SO_NO_PROPRIO_DIA);
+  const noPrazo = noDiaDeServico(d.data);
+  if (existente && !gestor && !noPrazo && hojeRecife() > d.data) throw new Recusa(MSG_CORRIGIR_ATE_O_FIM_DO_DIA);
+  if (!gestor && !noPrazo) throw new Recusa(MSG_SO_NO_PROPRIO_DIA);
   if (d.adjuntoId && !(await deServicoNoDia(tx, unidadeId, d.data)).some((p) => p.militarId === d.adjuntoId)) {
     // o adjunto que o registro já guardava e saiu por afastamento: a frase que a tela mostra ao reabrir (6.184)
     const saiu = existente?.adjunto_id === d.adjuntoId ? await adjuntoQueSaiu(tx, unidadeId, d.data, d.adjuntoId) : null;
@@ -210,6 +213,8 @@ export async function gravarAplicacao(tx: Consulta, unidadeId: string, usuarioId
       [d.instrucaoId, unidadeId, d.data, d.horario, d.quemMinistrou, d.adjuntoId, usuarioId, d.observacao?.trim() || null],
     )
   ).rows[0]!.id;
+  // por último, para as outras recusas virem antes: sem foto, o registro inteiro é desfeito
+  await anexarFotos(tx, unidadeId, usuarioId, aplicacaoId, d.fotos);
   await tx.query('delete from instrucao_participacao where aplicacao_id = $1', [aplicacaoId]);
   for (const p of d.participacao) {
     await tx.query('insert into instrucao_participacao (aplicacao_id, militar_id, presente, motivo) values ($1, $2, $3, $4)', [aplicacaoId, p.militarId, p.presente, p.presente ? null : p.motivo?.trim() || null]);

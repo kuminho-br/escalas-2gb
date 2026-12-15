@@ -96,7 +96,15 @@ export type ItemDaPresenca = { militarId: string; nome: string; servico: string 
  * da lista, num quadro, com a função "(vago)". `afastamento` é o nome do tipo ("Curso"); `guarnicao` e `funcao` são os da alocação dele no horário, nulos quando ele está sem posto.
  */
 export type SaiuPorAfastamento = { militarId: string; posto: string; nomeGuerra: string; afastamento: string; guarnicao: string | null; funcao: string | null };
-export type RegistroDoAdjunto = { horario: string; quemMinistrou: string; adjuntoId: string | null; observacao: string | null; registradaPor: string | null; enviadaEm: string };
+export type RegistroDoAdjunto = { horario: string; quemMinistrou: string; adjuntoId: string | null; observacao: string | null; registradaPor: string | null; enviadaEm: string; /** As fotos de comprovação (6.204), as apagadas inclusive. */ fotos: FotoDaAplicacao[] };
+/** Uma foto do registro (6.204): `apagadaEm` ('aaaa-mm-dd') quando o conteúdo foi apagado; a linha fica. */
+export type FotoDaAplicacao = { id: string; enviadaEm: string; enviadaPor: string | null; apagadaEm: string | null };
+export const MSG_SEM_FOTO = 'Ponha pelo menos uma foto da instrução.';
+export const MSG_TIPO_DA_FOTO = 'Envie a foto em JPG ou PNG.';
+/** Os meses com fotos numa unidade e nas de baixo (6.204), para o zeramento pela SICT. */
+export type FotosDaUnidade = { meses: { mes: string; fotos: number }[] };
+export const MesDasFotos = z.object({ mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Escolha o mês.') });
+export type MesDasFotos = z.infer<typeof MesDasFotos>;
 
 /** A tela "Registrar a instrução de hoje": as instruções vigentes no dia, o registro já enviado (se há) e a lista de presença no horário. */
 export type AplicacaoDoDia = {
@@ -106,6 +114,8 @@ export type AplicacaoDoDia = {
   instrucaoId: string | null;
   /** O adjunto ainda pode corrigir o registro (até o fim do dia da aplicação); o gestor sempre pode. */
   podeCorrigir: boolean;
+  /** Se quem abre a tela apaga fotos (6.204): o gestor da unidade ou a SICT. */
+  podeApagarFoto: boolean;
   /** O escalado na função do adjunto de dia, que vem pré-marcado no campo "Adjunto de dia". */
   adjuntoEscalado: PessoaDeServico | null;
   /** Os militares de serviço no dia, para trocar o adjunto. */
@@ -125,6 +135,8 @@ export const NovoRegistroDoAdjunto = z.object({
   quemMinistrou: z.string().trim().max(200, 'Use no máximo 200 caracteres.'),
   adjuntoId: Id.nullable(),
   observacao: z.string().trim().max(500, 'Use no máximo 500 caracteres.').optional(),
+  /** As fotos enviadas antes e ainda não anexadas (6.204); as que o registro já tem continuam nele. */
+  fotos: z.array(Id).default([]),
   participacao: z.array(z.object({ militarId: Id, presente: z.boolean(), motivo: z.string().trim().max(300, 'Use no máximo 300 caracteres.').optional() })).max(400).refine((p) => new Set(p.map((x) => x.militarId)).size === p.length, 'Cada militar aparece uma vez na lista.'),
 });
 export type NovoRegistroDoAdjunto = z.infer<typeof NovoRegistroDoAdjunto>;

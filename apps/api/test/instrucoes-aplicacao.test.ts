@@ -1,5 +1,5 @@
 import type { Instrucao } from 'contratos';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
@@ -38,9 +38,26 @@ const ler = async (quem: Pessoa | 'gestorGb', data = DATA, horario = ''): Promis
   return (await r.json()) as Resposta;
 };
 const nomes = (l: Lista) => l.map((x) => x.nome);
-const enviar = (quem: Pessoa | 'gestorGb', extra: object = {}, data = DATA) => {
+const pedirDe = (quem: Pessoa | 'gestorGb' | 'escalante' | 'admin' | 'semPapel', metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', caminho: string, corpo?: unknown) =>
+  typeof quem === 'string' ? api.pedir(quem, metodo, caminho, corpo) : quem.pedir(metodo, caminho, corpo);
+/** Uma foto de mentira, gerada aqui (nunca foto real): o começo de um JPEG e o resto em zeros. */
+const formDaFoto = (data: string, tamanho = 1000, nomeDoArquivo = 'foto.jpg', tipo = 'image/jpeg') => {
+  const bytes = new Uint8Array(tamanho);
+  bytes.set([0xff, 0xd8, 0xff, 0xe0]);
+  const f = new FormData();
+  f.append('data', data);
+  f.append('arquivo', new File([bytes], nomeDoArquivo, { type: tipo }));
+  return f;
+};
+/** Sobe uma foto e devolve a lista para o envio (vazia se quem pede não pode subir: os testes de recusa seguem sem foto). */
+const foto = async (quem: Pessoa | 'gestorGb', data = DATA): Promise<string[]> => {
+  const r = await pedirDe(quem, 'POST', `${secao()}/aplicacao/fotos`, formDaFoto(data));
+  return r.status === 201 ? [((await r.json()) as { id: string }).id] : [];
+};
+const comFoto = async <T extends { data: string }>(quem: Pessoa | 'gestorGb', corpo: T) => ({ ...corpo, fotos: await foto(quem, corpo.data) });
+const enviar = async (quem: Pessoa | 'gestorGb', extra: object = {}, data = DATA) => {
   const corpo = { instrucaoId: instrucao, data, horario: '10:00', quemMinistrou: 'O adjunto de dia', adjuntoId: null, participacao: [], ...extra };
-  return quem === 'gestorGb' ? api.pedir('gestorGb', 'PUT', `${secao()}/aplicacao`, corpo) : quem.pedir('PUT', `${secao()}/aplicacao`, corpo);
+  return pedirDe(quem, 'PUT', `${secao()}/aplicacao`, 'fotos' in extra ? corpo : await comFoto(quem, corpo));
 };
 const participacaoDe = (...quem: string[]) => quem.map((q) => ({ militarId: militar[q]!, presente: true }));
 
@@ -297,11 +314,11 @@ describe('o registro do adjunto (6.88)', () => {
     const atrasado = await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, dia());
     expect(atrasado.status).toBe(400);
     expect(((await atrasado.json()) as { erro: string }).erro).toBe('Fora da gestão, a instrução só é registrada no próprio dia.');
-    expect((await api.pedir('gestorGb', 'PUT', `${secao()}/aplicacao`, dia())).status).toBe(200);
+    expect((await api.pedir('gestorGb', 'PUT', `${secao()}/aplicacao`, await comFoto('gestorGb', dia()))).status).toBe(200);
     const recusado = await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, dia({ quemMinistrou: 'Corrigido' }));
     expect(recusado.status).toBe(409);
     expect(((await recusado.json()) as { erro: string }).erro).toBe('O registro só pode ser corrigido até o fim do dia.');
-    expect((await api.pedir('gestorGb', 'PUT', `${secao()}/aplicacao`, dia({ quemMinistrou: 'Corrigido pelo gestor' }))).status).toBe(200);
+    expect((await api.pedir('gestorGb', 'PUT', `${secao()}/aplicacao`, await comFoto('gestorGb', dia({ quemMinistrou: 'Corrigido pelo gestor' })))).status).toBe(200);
     // no próprio dia, o adjunto corrige quantas vezes quiser
     const hoje = hojeRecife();
     // hoje é o dia 3, em que FALCAO e ALMEIDA já estão escalados; sai o registro dos testes de cima, para o cartão começar sem envio
@@ -311,7 +328,7 @@ describe('o registro do adjunto (6.88)', () => {
     const antes = (await (await pessoa.FALCAO!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: unknown };
     expect(antes.registrarHoje).toEqual({ unidadeId: api.ids.secao, data: hoje, enviado: false });
     expect(((await (await pessoa.ALMEIDA!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: unknown }).registrarHoje).toBeNull();
-    expect((await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, hojeCorpo())).status).toBe(200);
+    expect((await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, await comFoto(pessoa.FALCAO!, hojeCorpo()))).status).toBe(200);
     expect(((await (await pessoa.FALCAO!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: unknown }).registrarHoje).toEqual({ unidadeId: api.ids.secao, data: hoje, enviado: true });
     expect((await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, hojeCorpo({ quemMinistrou: 'De novo' }))).status).toBe(200);
   });
@@ -397,7 +414,7 @@ describe('a segunda volta (6.117)', () => {
   const MSG = 'Fora da gestão, a instrução só é registrada no próprio dia.';
   let outra: string;
   const corpo = (data: string, quem: string) => ({ instrucaoId: outra, data, horario: '10:00', quemMinistrou: 'X', adjuntoId: null, participacao: participacaoDe(quem) });
-  const put = (quem: string, data: string, de = quem) => pessoa[quem]!.pedir('PUT', `${secao()}/aplicacao`, corpo(data, de));
+  const put = async (quem: string, data: string, de = quem) => pessoa[quem]!.pedir('PUT', `${secao()}/aplicacao`, await comFoto(pessoa[quem]!, corpo(data, de)));
   const minhas = async (quem: string) => (await (await pessoa[quem]!.pedir('GET', '/api/minhas-instrucoes')).json()) as { deServicoHoje: { unidadeId: string } | null };
 
   beforeAll(async () => {
@@ -411,7 +428,7 @@ describe('a segunda volta (6.117)', () => {
     const r = await put('ALMEIDA', '2026-12-04');
     expect(r.status).toBe(400);
     expect(((await r.json()) as { erro: string }).erro).toBe(MSG);
-    expect((await api.pedir('gestorGb', 'PUT', `${secao()}/aplicacao`, corpo('2026-12-04', 'ALMEIDA'))).status).toBe(200);
+    expect((await api.pedir('gestorGb', 'PUT', `${secao()}/aplicacao`, await comFoto('gestorGb', corpo('2026-12-04', 'ALMEIDA')))).status).toBe(200);
   });
 
   it('quem esteve de serviço ontem não registra hoje o dia de ontem, mesmo sem registro (Review Focus 2)', async () => {
@@ -458,5 +475,178 @@ describe('a segunda volta (6.117)', () => {
     await inserir(api.banco, 'escala_servico', { escala_id: escalaDoGb, servico_id: servico.id, ordem: 1 }, 'escala_id');
     await inserir(api.banco, 'alocacao', { militar_id: militar.FOLGA, escala_id: escalaDoGb, servico_id: servico.id, turno_id: servico.a, data: DATA, origem: 'manual' });
     expect((await minhas('FOLGA')).deServicoHoje).toBeNull();
+  });
+});
+
+describe('as fotos da instrução (6.204)', () => {
+  const SEM_FOTO = 'Ponha pelo menos uma foto da instrução.';
+  type Foto = { id: string; enviadaEm: string; enviadaPor: string | null; apagadaEm: string | null };
+  type ComFotos = { podeApagarFoto: boolean; registro: { fotos: Foto[] } | null };
+  let daFoto: string;
+  let deNovembro: string;
+  let sict: Pessoa;
+  const corpo = (extra: object = {}) => ({ instrucaoId: daFoto, data: DATA, horario: '10:00', quemMinistrou: 'X', adjuntoId: null, participacao: participacaoDe('ALMEIDA'), ...extra });
+  const tela = async (quem: Pessoa | 'gestorGb', data = DATA, instrucaoId = daFoto) => (await (await pedirDe(quem, 'GET', `${secao()}/aplicacao?data=${data}&instrucaoId=${instrucaoId}`)).json()) as ComFotos;
+  const erroDe = async (r: Response) => ((await r.json()) as { erro: string }).erro;
+  const enviarDe = (quem: Pessoa | 'gestorGb', c: object) => pedirDe(quem, 'PUT', `${secao()}/aplicacao`, c);
+  const arquivoDaFoto = async (id: string) => (await api.banco.query<{ arquivo_id: string | null }>('select arquivo_id from instrucao_foto where id = $1', [id])).rows[0]!.arquivo_id;
+
+  beforeAll(async () => {
+    daFoto = await inserir(api.banco, 'instrucao', { unidade_id: api.ids.secao, titulo: 'Das fotos', inicio: '2026-12-01', fim: '2026-12-06', quem_ministra: 'X' });
+    deNovembro = await inserir(api.banco, 'instrucao', { unidade_id: api.ids.secao, titulo: 'De novembro', inicio: '2026-11-20', fim: '2026-11-26', quem_ministra: 'X' });
+    await alocar('ALMEIDA', 'a', '2026-11-24');
+    // a SICT: uma unidade do 2º GB dona da competência Instrução sobre ele e as de baixo, e uma pessoa com nível só nela
+    const unidadeDaSict = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'SICT', nome: 'Seção de Instrução', mae_id: api.ids.gb, desde: '2026-01-01' });
+    await inserir(api.banco, 'competencia', { unidade_id: unidadeDaSict, assunto: 'instrucao', alcance_unidade_id: api.ids.gb, inclui_abaixo: true, desde: '2026-01-01' });
+    sict = await entrarComo(api, { matricula: '100990-1', nome: 'SICT', nivel: { papel: 'escalante', unidadeId: unidadeDaSict } });
+  });
+
+  it('sem foto o registro não é enviado, nem pelo gestor depois do prazo (Review Focus 1)', async () => {
+    const r = await enviarDe(pessoa.FALCAO!, corpo());
+    expect(r.status).toBe(400);
+    expect(await erroDe(r)).toBe(SEM_FOTO);
+    const doGestor = await enviarDe('gestorGb', corpo({ data: '2026-12-02', participacao: [] }));
+    expect(doGestor.status).toBe(400);
+    expect(await erroDe(doGestor)).toBe(SEM_FOTO);
+    expect((await tela('gestorGb')).registro).toBeNull();
+  });
+
+  it('com foto envia; o registro traz quem a enviou, e a correção não pede outra', async () => {
+    expect((await enviarDe(pessoa.FALCAO!, await comFoto(pessoa.FALCAO!, corpo()))).status).toBe(200);
+    const vista = await tela(pessoa.FALCAO!);
+    expect(vista.registro!.fotos).toEqual([{ id: expect.any(String), enviadaEm: expect.any(String), enviadaPor: nome('FALCAO'), apagadaEm: null }]);
+    expect(vista.podeApagarFoto).toBe(false);
+    expect((await tela('gestorGb')).podeApagarFoto).toBe(true);
+    // corrigir sem mandar foto mantém a que há; reenviar o mesmo id não duplica
+    expect((await enviarDe(pessoa.FALCAO!, corpo({ quemMinistrou: 'Corrigido', fotos: [vista.registro!.fotos[0]!.id] }))).status).toBe(200);
+    expect((await tela(pessoa.FALCAO!)).registro!.fotos).toHaveLength(1);
+    expect((await enviarDe(pessoa.FALCAO!, corpo())).status).toBe(200);
+  });
+
+  it('a foto abre para quem registra o dia; não para quem está de folga, e nunca pela rota do depósito', async () => {
+    const { id } = (await tela(pessoa.FALCAO!)).registro!.fotos[0]!;
+    const r = await pessoa.FALCAO!.pedir('GET', `${secao()}/aplicacao/fotos/${id}`);
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toBe('image/jpeg');
+    expect((await r.arrayBuffer()).byteLength).toBe(1000);
+    expect((await pessoa.FOLGA!.pedir('GET', `${secao()}/aplicacao/fotos/${id}`)).status).toBe(403);
+    expect((await api.pedir('semPapel', 'GET', `${secao()}/aplicacao/fotos/${id}`)).status).toBe(403);
+    // a unidade do caminho tem de ser a da foto
+    expect((await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.gb}/aplicacao/fotos/${id}`)).status).toBe(404);
+    expect((await api.pedir('gestorGb', 'GET', `/api/arquivos/${await arquivoDaFoto(id)}`)).status).toBe(404);
+    // nem como material de uma instrução
+    expect((await api.pedir('gestorGb', 'POST', `/api/instrucoes/${daFoto}/materiais`, { titulo: 'x', arquivoId: await arquivoDaFoto(id) })).status).toBe(400);
+  });
+
+  it('o envio da foto recusa quem não registra, o dia que passou, o que não é imagem e o que passa de 4 MB', async () => {
+    const subir = (quem: Pessoa | 'gestorGb', form: FormData) => pedirDe(quem, 'POST', `${secao()}/aplicacao/fotos`, form);
+    expect((await subir(pessoa.FOLGA!, formDaFoto(DATA))).status).toBe(403);
+    await alocar('VIEIRA', 'a', '2026-11-30');
+    const passado = await subir(pessoa.VIEIRA!, formDaFoto('2026-11-30'));
+    expect(passado.status).toBe(400);
+    expect(await erroDe(passado)).toBe('Fora da gestão, a instrução só é registrada no próprio dia.');
+    const pdf = await subir(pessoa.FALCAO!, formDaFoto(DATA, 100, 'a.pdf', 'application/pdf'));
+    expect(pdf.status).toBe(400);
+    expect(await erroDe(pdf)).toBe('Envie a foto em JPG ou PNG.');
+    const grande = await subir(pessoa.FALCAO!, formDaFoto(DATA, 4 * 1024 * 1024 + 1));
+    expect(grande.status).toBe(400);
+    expect(await erroDe(grande)).toBe('O arquivo passa de 4 MB.');
+    // mais de 1 MB passa: o limite do envio é o do depósito, não o das rotas comuns
+    expect((await subir(pessoa.FALCAO!, formDaFoto(DATA, 2 * 1024 * 1024))).status).toBe(201);
+  });
+
+  it('a foto pendente de outra pessoa não entra no registro, e a pendente velha é apagada no envio seguinte', async () => {
+    const [deOutro] = await foto(pessoa.ALMEIDA!);
+    const r = await enviarDe(pessoa.FALCAO!, corpo({ fotos: [deOutro] }));
+    expect(r.status).toBe(400);
+    expect(await erroDe(r)).toBe('Foto não encontrada. Tire de novo.');
+    const arquivo = await arquivoDaFoto(deOutro!);
+    await api.banco.query("update instrucao_foto set enviada_em = now() - interval '2 days' where id = $1", [deOutro]);
+    await foto(pessoa.FALCAO!);
+    expect((await api.banco.query('select 1 from instrucao_foto where id = $1', [deOutro])).rows).toEqual([]);
+    expect((await api.banco.query('select 1 from arquivo where id = $1', [arquivo])).rows).toEqual([]);
+  });
+
+  it('só o gestor e a SICT apagam uma foto; o registro continua enviado (Review Focus 5)', async () => {
+    const { id } = (await tela(pessoa.FALCAO!)).registro!.fotos[0]!;
+    const arquivo = await arquivoDaFoto(id);
+    const apagar = (quem: Pessoa | 'gestorGb' | 'escalante', unidade = secao()) => pedirDe(quem, 'DELETE', `${unidade}/aplicacao/fotos/${id}`);
+    expect((await apagar(pessoa.FALCAO!)).status).toBe(403);
+    expect((await apagar('escalante')).status).toBe(403);
+    expect((await apagar('gestorGb', `/api/unidades/${api.ids.gb}`)).status).toBe(404);
+    expect((await apagar('gestorGb')).status).toBe(200);
+    const depois = (await tela('gestorGb')).registro!;
+    expect(depois.fotos).toEqual([expect.objectContaining({ id, apagadaEm: DATA })]);
+    expect((await api.banco.query('select 1 from arquivo where id = $1', [arquivo])).rows).toEqual([]);
+    expect((await apagar('gestorGb')).status).toBe(404);
+    // a SICT também
+    const [outra] = await foto('gestorGb');
+    expect((await enviarDe('gestorGb', corpo({ fotos: [outra] }))).status).toBe(200);
+    expect((await sict.pedir('DELETE', `${secao()}/aplicacao/fotos/${outra}`)).status).toBe(200);
+  });
+
+  it('a SICT apaga as fotos de um mês da unidade e das de baixo, sem tocar no registro, no material nem nos outros meses (Review Focus 4)', async () => {
+    const gb = `/api/unidades/${api.ids.gb}/instrucoes/fotos`;
+    const novembro = corpo({ instrucaoId: deNovembro, data: '2026-11-24' });
+    expect((await enviarDe('gestorGb', await comFoto('gestorGb', novembro))).status).toBe(200);
+    expect((await enviarDe('gestorGb', await comFoto('gestorGb', corpo()))).status).toBe(200);
+    const material = new FormData();
+    material.append('titulo', 'Manual');
+    material.append('arquivo', new File([new Uint8Array(10).fill(1)], 'manual.pdf', { type: 'application/pdf' }));
+    expect((await api.pedir('gestorGb', 'POST', `/api/instrucoes/${deNovembro}/materiais`, material)).status).toBe(201);
+    const doMaterial = (await api.banco.query<{ arquivo_id: string }>('select arquivo_id from instrucao_material where instrucao_id = $1', [deNovembro])).rows[0]!.arquivo_id;
+
+    // o gestor da seção, sem a competência, não zera nem vê a conta (o do 2º GB a herda da SICT, que é de baixo dele: o poder da competência sobe até o alcance, 6.104)
+    const daSecao = await entrarComo(api, { matricula: '100991-2', nome: 'CHEFE', nivel: { papel: 'gestor', unidadeId: api.ids.secao } });
+    for (const u of [gb, `${secao()}/instrucoes/fotos`]) {
+      expect((await daSecao.pedir('GET', u)).status).toBe(403);
+      expect((await daSecao.pedir('POST', `${u}/apagar-mes`, { mes: '2026-11' })).status).toBe(403);
+    }
+    expect((await api.pedir('gestorGb', 'GET', gb)).status).toBe(200);
+    const antes = (await (await sict.pedir('GET', gb)).json()) as { meses: { mes: string; fotos: number }[] };
+    expect(antes.meses.map((m) => m.mes)).toEqual(['2026-11', '2026-12']);
+    expect(antes.meses[0]!.fotos).toBe(1);
+    expect((await sict.pedir('POST', `${gb}/apagar-mes`, { mes: '2026-13' })).status).toBe(400);
+    const r = await sict.pedir('POST', `${gb}/apagar-mes`, { mes: '2026-11' });
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+    expect(await r.json()).toEqual({ apagadas: 1 });
+
+    const nov = (await tela('gestorGb', '2026-11-24', deNovembro)).registro!;
+    expect(nov.fotos).toEqual([expect.objectContaining({ apagadaEm: DATA })]);
+    expect((await tela('gestorGb')).registro!.fotos.some((f) => f.apagadaEm === null)).toBe(true);
+    expect((await api.banco.query('select 1 from arquivo where id = $1', [doMaterial])).rows).toHaveLength(1);
+    // o registro zerado continua enviado e ainda dá para corrigir sem foto nova
+    expect((await enviarDe('gestorGb', { ...novembro, quemMinistrou: 'Corrigido' })).status).toBe(200);
+  });
+});
+
+describe('o registro até o fim do dia de serviço (6.204)', () => {
+  let daNoite: string;
+  const corpo = (extra: object = {}) => ({ instrucaoId: daNoite, data: DATA, horario: '21:00', quemMinistrou: 'X', adjuntoId: null, participacao: participacaoDe('VIEIRA'), ...extra });
+  const as = (instante: string) => vi.setSystemTime(new Date(instante));
+
+  beforeAll(async () => {
+    daNoite = await inserir(api.banco, 'instrucao', { unidade_id: api.ids.secao, titulo: 'Da noite', inicio: '2026-12-01', fim: '2026-12-06', quem_ministra: 'X' });
+  });
+  afterAll(() => {
+    vi.setSystemTime(new Date(`${DATA}T15:00:00Z`));
+  });
+
+  it('a instrução das 21h é registrada à 1h30 e corrigida às 7h59; às 8h01 já não (Review Focus 2)', async () => {
+    as('2026-12-04T04:30:00Z'); // 01:30 do dia 4 em Recife
+    const minhas = (await (await pessoa.FALCAO!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: { data: string } | null; deServicoHoje: unknown };
+    expect(minhas.registrarHoje?.data).toBe(DATA);
+    // sem a data no pedido, vale o dia de serviço aberto
+    expect(((await (await pessoa.FALCAO!.pedir('GET', `${secao()}/aplicacao?instrucaoId=${daNoite}`)).json()) as { data: string }).data).toBe(DATA);
+    const r = await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, await comFoto(pessoa.FALCAO!, corpo()));
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+    expect(((await r.json()) as { podeCorrigir: boolean }).podeCorrigir).toBe(true);
+    as('2026-12-04T10:59:00Z'); // 07:59
+    expect((await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, corpo({ quemMinistrou: 'Corrigido' }))).status).toBe(200);
+    as('2026-12-04T11:01:00Z'); // 08:01
+    const tarde = await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, corpo());
+    expect(tarde.status).toBe(409);
+    expect(((await tarde.json()) as { erro: string }).erro).toBe('O registro só pode ser corrigido até o fim do dia.');
+    expect(((await (await pessoa.FALCAO!.pedir('GET', `${secao()}/aplicacao?data=${DATA}&instrucaoId=${daNoite}`)).json()) as { podeCorrigir: boolean }).podeCorrigir).toBe(false);
   });
 });
