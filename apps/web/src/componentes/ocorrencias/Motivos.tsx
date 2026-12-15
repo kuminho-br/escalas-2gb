@@ -71,7 +71,7 @@ export function Motivos() {
     if (nome && (await gravar('POST', 'motivos', { nome, contaNoMapa: 'linha_propria', linhaNoMapa: nome, exigeClassificacao: false }))) setNovo(null);
   };
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <Recusa texto={erro} />
       {novo === null ? (
         <Button type="button" variant="secundario" className="justify-self-end max-sm:min-h-11" onClick={() => setNovo('')}><Plus aria-hidden />Novo motivo</Button>
@@ -85,7 +85,7 @@ export function Motivos() {
           <Button type="button" size="sm" variant="discreto" onClick={() => setNovo(null)}>Cancelar</Button>
         </form>
       )}
-      <div className="overflow-x-auto rounded-xl border border-linha bg-superficie">
+      <div className="relative overflow-x-auto rounded-xl border border-linha bg-superficie">
         <table className="w-full min-w-190 border-collapse text-corpo">
           <thead>
             <tr className="text-left text-apoio text-apagado">
