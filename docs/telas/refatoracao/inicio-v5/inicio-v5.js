@@ -133,6 +133,7 @@
 
   // ---------- os blocos de perto ----------
   function perto() {
+    if (!document.querySelector('[data-v5-perto]')) return; // a prancha dos temas reusa só a tela
     var luz = E.luz === 'pouca' ? ' pouca-luz' : '';
     var tres = function () { return '<ul class="v5-mosaico"><li class="largo">' + carta('escalas', 'largo') + '</li><li>' + carta('instrucoes', 'normal') + '</li><li>' + carta('minha-ficha', 'normal') + '</li><li>' + carta('quiz', 'normal') + '</li><li>' + carta('configuracoes', 'normal') + '</li></ul>'; };
     document.querySelector('[data-v5-perto]').innerHTML =
@@ -145,7 +146,7 @@
   // ---------- a tela de Missões ----------
   var PER = { '7': 7, '30': 30, mes: 13, todo: 999 };
   function missoes() {
-    var el = document.querySelector('[data-v5-missoes]');
+    var el = document.querySelector('[data-v5-missoes]'); if (!el) return;
     var no = MISS.filter(function (m) { return m.d <= PER[E.per]; });
     var cabe = function (m, s) { return s === 'todas' || m.s === s || (s === 'pend' && m.s === 'atr'); };
     var conta = function (s) { return no.filter(function (m) { return cabe(m, s); }).length; };
@@ -167,7 +168,7 @@
   var SIST = [['postos', 'Patentes'], ['funcoes', 'Funções do militar'], ['situacoes', 'Situações do militar'], ['tipos', 'Tipos de afastamento'], ['travas', 'Travas'], ['quem', 'Quem vê o quê'], ['evid', 'Módulos em evidência', true], ['imgs', 'Imagens dos módulos', true]];
   var EVIDS = [{ m: 'Pecúlio Digital', ate: '20/12/2026', por: '1º Sgt NOGUEIRA', de: '1ª SB' }, { m: 'Instruções', ate: '15/12/2026', por: '1º Sgt NOGUEIRA', de: '1ª SB' }, { m: 'Publicações', ate: '17/12/2026', por: 'Cap MOURA', de: '2º GB', herdada: true }];
   function cfg() {
-    var el = document.querySelector('[data-v5-cfg]'), gestor = E.nivel === 'gestor';
+    var el = document.querySelector('[data-v5-cfg]'), gestor = E.nivel === 'gestor'; if (!el) return;
     var sec = gestor ? E.sec : 'pref';
     var bt = function (v, n, novo) { return '<li><button type="button" data-v5="sec:' + v + '"' + (sec === v ? ' aria-current="page"' : '') + '>' + n + (novo ? '<span class="novo">Nova</span>' : '') + '</button></li>'; };
     var menu = '<nav class="v5-menu" aria-label="Seção das configurações"><div><h4>Minhas preferências</h4><ul>' + bt('pref', 'Preferências') + '</ul></div>' +
@@ -175,7 +176,7 @@
     var c;
     if (sec === 'pref') {
       c = '<section class="v5-sec"><h4>Preferências</h4><p>Valem só para você, neste aparelho e nos outros em que você entrar.</p>' +
-        '<div class="v5-pref"><span class="rot" id="v5-tema">Tema</span><span class="v5-seg" role="group" aria-labelledby="v5-tema"><button type="button" aria-pressed="false">Claro</button><button type="button" aria-pressed="true">Escuro</button><button type="button" aria-pressed="false">Igual ao aparelho</button></span><span class="ajuda">Pedido à parte (item 195): o desenho do tema escuro nas outras telas vem com ele.</span></div>' +
+        '<div class="v5-pref"><span class="rot" id="v5-tema">Tema</span><span class="v5-seg" role="group" aria-labelledby="v5-tema"><button type="button" aria-pressed="true">Padrão</button><button type="button" aria-pressed="false">Claro</button><button type="button" aria-pressed="false">Escuro</button></span><span class="ajuda">Pedido à parte (item 195): o desenho está na prancha "Temas claro e escuro".</span></div>' +
         '<div class="v5-pref"><label class="marcar"><input type="checkbox" checked><span>Animação de entrada</span></label><span class="ajuda">A animação do login até a tela inicial. Como hoje.</span></div>' +
         '<div class="v5-pref"><label class="marcar"><input type="checkbox" checked><span>Som e vibração</span></label><span class="ajuda">Ao entrar num módulo e ao cumprir uma missão. Como hoje.</span></div></section>';
     } else if (sec === 'evid') {
@@ -256,6 +257,7 @@
       ['borda', 'Borda dos blocos', [['hoje', 'Como está hoje'], ['proposta', 'Proposta']]],
       ['foto', 'Confecção de escalas', [['arte', 'Arte do sistema'], ['foto', 'Foto da unidade']]]],
     blocos: [['luz', 'Luz da tela', [['normal', 'Normal'], ['pouca', 'Pouca luz']]]],
+    temas: [['evid', 'Em evidência', [['nenhum', 'Nenhum'], ['peculio', 'Pecúlio'], ['missoes', 'Missões']]], ['foto', 'Confecção de escalas', [['arte', 'Arte do sistema'], ['foto', 'Foto da unidade']]]],
     cfg: [['nivel', 'Quem abre', [['gestor', 'Gestor da 1ª SB'], ['comum', 'Militar sem nível de acesso']]]]
   };
   function escolhas() {
