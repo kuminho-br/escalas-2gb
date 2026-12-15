@@ -153,10 +153,10 @@ function achatar(no: NoDaArvore, maeId: string | null = null): { no: NoDaArvore;
 }
 const dentroDe = (no: NoDaArvore): Set<string> => new Set(achatar(no).map((x) => x.no.id));
 
-/** O que uma unidade passa a herdar (ou deixa de herdar), em uma linha: "DivOp: 1 feriados, 2 serviços". */
+/** O que uma unidade passa a herdar (ou deixa de herdar), em uma linha: "DivOp: 1 feriado, 2 serviços". */
 export function fraseDaHeranca(h: HerancaDaUnidade): string {
-  const partes = [[h.parametros, 'parâmetros'], [h.feriados, 'feriados'], [h.funcoes, 'funções'], [h.servicos, 'serviços'], [h.guarnicoes, 'guarnições'], [h.escalas, 'escalas']] as const;
-  return `${h.unidadeSigla}: ${partes.filter(([n]) => n).map(([n, nome]) => `${n} ${nome}`).join(', ')}`;
+  const partes = [[h.parametros, 'parâmetro', 'parâmetros'], [h.feriados, 'feriado', 'feriados'], [h.funcoes, 'função', 'funções'], [h.servicos, 'serviço', 'serviços'], [h.guarnicoes, 'guarnição', 'guarnições'], [h.escalas, 'escala', 'escalas']] as const;
+  return `${h.unidadeSigla}: ${partes.filter(([n]) => n).map(([n, um, varios]) => `${n} ${n === 1 ? um : varios}`).join(', ')}`;
 }
 
 /**

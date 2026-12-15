@@ -243,8 +243,8 @@ describe('mover para… (6.25)', () => {
     await destinos(janela);
     await userEvent.click(within(janela).getByRole('treeitem', { name: /^DivOp/ }));
     const efeito = await within(janela).findByLabelText('O que muda');
-    expect(within(efeito).getByText('DivOp: 1 feriados, 2 serviços, 3 guarnições, 4 escalas')).toBeInTheDocument();
-    expect(within(efeito).getByText('DA: 1 escalas')).toBeInTheDocument();
+    expect(within(efeito).getByText('DivOp: 1 feriado, 2 serviços, 3 guarnições, 4 escalas')).toBeInTheDocument();
+    expect(within(efeito).getByText('DA: 1 escala')).toBeInTheDocument();
   });
 
   it('abre a árvore de destino só com as unidades permitidas (sem a própria unidade e as de baixo) e mostra o efeito antes de salvar', async () => {
@@ -264,7 +264,7 @@ describe('mover para… (6.25)', () => {
     expect(within(efeito).getByText('SD LATERAL, Gestor em DivOp')).toBeInTheDocument();
     expect(within(efeito).getByText('Deixam de alcançar a unidade')).toBeInTheDocument();
     expect(within(efeito).getByText('CB FULANO, Gestor em DA')).toBeInTheDocument();
-    expect(within(efeito).getByText('DivOp: 1 feriados')).toBeInTheDocument();
+    expect(within(efeito).getByText('DivOp: 1 feriado')).toBeInTheDocument();
     expect(within(efeito).getByText('4ª SB')).toBeInTheDocument();
     // só o "Mover" grava
     expect(chamadasA(f, 'PATCH /api/unidades/u-da')).toBe(0);
