@@ -237,11 +237,11 @@ export async function acionar(c: Consulta, p: Pessoa, d: z.output<typeof NovaOco
   if (noFuturo(acionadaEm, p.agora)) throw new Falha('O acionamento não pode ser no futuro.');
   const quando = new Date(acionadaEm);
   const { rows } = await c.query<{ id: string }>(
-    `insert into ocorrencia (unidade_id, codigo_ibge, natureza_id, grupo_id, subgrupo_id, outro, acionada_em, dia_de_servico, turno_do_mapa, endereco, latitude, longitude, relato, origem_do_chamado,
+    `insert into ocorrencia (id, unidade_id, codigo_ibge, natureza_id, grupo_id, subgrupo_id, outro, acionada_em, dia_de_servico, turno_do_mapa, endereco, latitude, longitude, relato, origem_do_chamado,
                              protocolo_externo, numero_de_vitimas, estado_das_vitimas, oficial_acionado, registrada_por, atualizado_em)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) returning id`,
+     values (coalesce($21::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) returning id`,
     [d.unidadeId, d.codigoIbge, k.naturezaId, k.grupoId, k.subgrupoId, k.outro, acionadaEm, diaDeServico(quando), turnoDoMapa(quando), d.endereco ?? null, d.latitude ?? null, d.longitude ?? null,
-      d.relato ?? null, d.origemDoChamado ?? null, d.protocoloExterno ?? null, d.numeroDeVitimas ?? null, d.estadoDasVitimas ?? null, d.oficialAcionado ?? null, p.usuarioId, p.agora.toISOString()],
+      d.relato ?? null, d.origemDoChamado ?? null, d.protocoloExterno ?? null, d.numeroDeVitimas ?? null, d.estadoDasVitimas ?? null, d.oficialAcionado ?? null, p.usuarioId, p.agora.toISOString(), d.id ?? null],
   );
   return rows[0]!.id;
 }
@@ -291,8 +291,8 @@ export async function registrarAndamento(c: Consulta, p: Pessoa, id: string, d: 
   if (!(await editaOcorrencia(c, p, noAcesso(l), 'andamento'))) throw new Falha(MSG_SEM_ACESSO_A_OCORRENCIA, 403);
   if (noFuturo(d.quando, p.agora)) throw new Falha('O andamento não pode ser no futuro.');
   await c.query(
-    'insert into ocorrencia_andamento (ocorrencia_id, quando, registrado_por, registrado_em, situacao, acoes, riscos, precisa_reforco, apoio, previsao) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
-    [id, d.quando, p.usuarioId, p.agora.toISOString(), d.situacao ?? null, d.acoes ?? null, d.riscos ?? null, d.precisaReforco ?? null, d.apoio ?? null, d.previsao ?? null],
+    'insert into ocorrencia_andamento (id, ocorrencia_id, quando, registrado_por, registrado_em, situacao, acoes, riscos, precisa_reforco, apoio, previsao) values (coalesce($11::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
+    [id, d.quando, p.usuarioId, p.agora.toISOString(), d.situacao ?? null, d.acoes ?? null, d.riscos ?? null, d.precisaReforco ?? null, d.apoio ?? null, d.previsao ?? null, d.id ?? null],
   );
   await c.query("update ocorrencia set estado = 'em_andamento', atualizado_em = $2 where id = $1", [id, p.agora.toISOString()]);
 }
@@ -348,7 +348,7 @@ export async function empenhar(c: Consulta, p: Pessoa, id: string, d: z.output<t
   if (d.desviarDe && !abertos.length) throw new Falha('Não há empenho aberto desta guarnição para desviar.', 409);
   const empenhadaEm = d.empenhadaEm ?? p.agora.toISOString();
   if (noFuturo(empenhadaEm, p.agora)) throw new Falha('O empenho não pode ser no futuro.');
-  const empenhoId = (await c.query<{ id: string }>('insert into ocorrencia_empenho (ocorrencia_id, guarnicao_id, empenhada_em, empenhada_por) values ($1, $2, $3, $4) returning id', [id, d.guarnicaoId, empenhadaEm, p.usuarioId])).rows[0]!.id;
+  const empenhoId = (await c.query<{ id: string }>('insert into ocorrencia_empenho (id, ocorrencia_id, guarnicao_id, empenhada_em, empenhada_por) values (coalesce($5::uuid, gen_random_uuid()), $1, $2, $3, $4) returning id', [id, d.guarnicaoId, empenhadaEm, p.usuarioId, d.id ?? null])).rows[0]!.id;
   // quem estava na guarnição naquela hora fica gravado (decisão 9)
   await c.query(
     `insert into ocorrencia_empenho_militar (empenho_id, militar_id, funcao_id) select distinct $4::uuid, s.militar_id, s.funcao_id from ${NA_ESCALA_AGORA} s where s.guarnicao_id = $3`,

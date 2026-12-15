@@ -17,9 +17,13 @@
 //   POST   /guarnicoes/:id/baixa           BaixaDaGuarnicao         -> { id }
 //   POST   /guarnicoes/:id/voltou                                   -> { id }
 //   POST   /ocorrencias/despacho/assumir                            -> ServicoDeOcorrencias['eu']
+// As gravações levam, se a pessoa estava sem sinal, o cabeçalho `X-Chave-Do-Pedido` (um uuid): a repetição de uma chave já gravada responde 200 `{ repetido: true }`, sem gravar de novo (6.210.5). A ocorrência, o andamento e o empenho aceitam o `id` gerado no aparelho.
 // Recusas: 400 com `erro` (e `campos` no formulário), 403 sem acesso, 404 não existe, 409 estado que não permite.
 import { z } from 'zod';
 import { Id } from './comum.ts';
+
+/** O cabeçalho com a chave do pedido, para a API gravar uma vez só (a fila sem sinal, 6.210.5). */
+export const CABECALHO_DA_CHAVE = 'x-chave-do-pedido';
 
 const Instante = z.iso.datetime({ offset: true, error: 'Informe a data e a hora.' });
 /** Texto livre: sem espaços nas pontas, vazio vira null. */
@@ -56,7 +60,7 @@ const Acionamento = {
   oficialAcionado: z.boolean().nullable(),
 };
 /** No acionamento bastam a SB, o município e a natureza; sem `acionadaEm`, vale agora. */
-export const NovaOcorrencia = z.object(Acionamento).partial().required({ unidadeId: true, codigoIbge: true, naturezaId: true });
+export const NovaOcorrencia = z.object({ ...Acionamento, id: Id }).partial().required({ unidadeId: true, codigoIbge: true, naturezaId: true });
 export type NovaOcorrencia = z.input<typeof NovaOcorrencia>;
 /** Corrigir o acionamento: só o que vier é mudado. */
 export const AlteracaoDaOcorrencia = z.object(Acionamento).partial();
@@ -64,7 +68,7 @@ export type AlteracaoDaOcorrencia = z.input<typeof AlteracaoDaOcorrencia>;
 
 // ---- o andamento e o encerramento ----
 export const NovoAndamento = z
-  .object({ quando: Instante, situacao: Texto(2000), acoes: Texto(2000), riscos: Texto(2000), precisaReforco: z.boolean().nullable(), apoio: Texto(500), previsao: Texto(500) })
+  .object({ id: Id, quando: Instante, situacao: Texto(2000), acoes: Texto(2000), riscos: Texto(2000), precisaReforco: z.boolean().nullable(), apoio: Texto(500), previsao: Texto(500) })
   .partial()
   .required({ quando: true })
   .refine((a) => [a.situacao, a.acoes, a.riscos, a.apoio, a.previsao].some(Boolean) || a.precisaReforco != null, 'Escreva o andamento.');
@@ -95,6 +99,8 @@ export type FinalizacaoDaOcorrencia = z.input<typeof FinalizacaoDaOcorrencia>;
 
 // ---- as guarnições ----
 export const NovoEmpenho = z.object({
+  /** O id gerado no aparelho, para a fila sem sinal empenhar e marcar horários numa ocorrência criada sem sinal. */
+  id: Id.optional(),
   guarnicaoId: Id,
   /** A guarnição voltando de outra ocorrência: o empenho que fica sem "chegou no zero", marcado "desviada para…". */
   desviarDe: Id.nullable().optional(),
