@@ -11,6 +11,8 @@ const Contexto = createContext<Registro | null>(null);
 // Só há uma ficha aberta por vez. O conjunto fica aqui, e não no provedor, para quem está fora da ficha
 // (o botão Sair do topo) e para quem decide por conta própria (trocar de versão) poderem perguntar.
 const sujas = new Set<string>();
+// a pergunta própria de uma pendência (a fila sem sinal das Ocorrências tem a dela); sem frase, vale a da ficha
+const frases = new Map<string, string>();
 
 /** Há alteração não salva na ficha aberta (ou, com `chave`, naquele bloco)? */
 export function haAlteracoesPendentes(chave?: string): boolean {
@@ -23,25 +25,38 @@ export function haAlteracoesPendentes(chave?: string): boolean {
  */
 export function descartarPendencias(): void {
   sujas.clear();
+  frases.clear();
+}
+
+/** A pergunta do "Sair": a frase própria quando todas as pendências a têm; senão, a da ficha. */
+function mensagemDaPendencia(): string {
+  const todas = [...sujas];
+  return todas.length > 0 && todas.every((k) => frases.has(k)) ? [...new Set(todas.map((k) => frases.get(k)!))].join(' ') : MENSAGEM_PENDENTE;
 }
 
 /**
  * Registra (ou retira) uma alteração pendente de uma tela que não usa o provedor (a Minha ficha, 6.127, que pergunta por conta própria ao sair da página): o "Sair" do topo pergunta e a sessão que termina a limpa
  * (`descartarPendencias`), como nas outras telas com formulário.
  */
-export function registrarPendencia(chave: string, sujo: boolean): void {
-  if (sujo) sujas.add(chave);
-  else sujas.delete(chave);
+export function registrarPendencia(chave: string, sujo: boolean, frase?: string): void {
+  if (sujo) {
+    sujas.add(chave);
+    if (frase) frases.set(chave, frase);
+    else frases.delete(chave);
+  } else {
+    sujas.delete(chave);
+    frases.delete(chave);
+  }
 }
 
 /** Pergunta se pode descartar as alterações pendentes; sem pendência, deixa passar. */
 export function podeDescartar(chave?: string): boolean {
-  return !haAlteracoesPendentes(chave) || window.confirm(MENSAGEM_PENDENTE);
+  return !haAlteracoesPendentes(chave) || window.confirm(chave && !frases.has(chave) ? MENSAGEM_PENDENTE : mensagemDaPendencia());
 }
 
 // funções fixas: o bloqueio não é refeito a cada renderização
 // true bloqueia a navegação: sem pendência passa direto; com pendência, só segue se a pessoa confirmar
-const bloquearNavegacao = () => sujas.size > 0 && !window.confirm(MENSAGEM_PENDENTE);
+const bloquearNavegacao = () => sujas.size > 0 && !window.confirm(mensagemDaPendencia());
 
 /**
  * Junta as alterações pendentes dos blocos da ficha. Com alguma pendente, trocar de ficha ou sair da tela
