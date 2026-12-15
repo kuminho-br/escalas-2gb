@@ -267,7 +267,8 @@ describe('copiar sem o índice único (antes da migração 0013 ser aplicada)', 
 describe('uma cota por serviço em vigor (6.178.1)', () => {
   let deCima: string;
   let adaptada: string;
-  const mensagem = (outra: string, mes: string) => `Já existe uma cota de ${outra} em ${mesPorExtenso(mes)}, que vale para o mesmo serviço. Aumente a quantidade dela.`;
+  // 6.218: a frase diz o serviço e a unidade dona de cada lado (o de cima é do 2º GB; a adaptação, da 1ª SB)
+  const mensagem = (outra: string, dona: string, nova: string, donaDaNova: string, mes: string) => `Já existe uma cota de ${outra} (${dona}) em ${mesPorExtenso(mes)}, que vale para o mesmo serviço que ${nova} (${donaDaNova}). Aumente a quantidade dela.`;
   const cotaInserida = (mes: string, servicoId: string, prioridade: number) =>
     inserir(api.banco, 'cota', { mes: `${mes}-01`, unidade_id: api.ids.secao, servico_id: servicoId, quantidade: 5, prioridade });
   const nova = (mes: string, servicoId: string, prioridade = 1) => api.pedir('escalante', 'POST', `${secao()}/cotas`, { mes, servicoId, quantidade: 5, prioridade });
@@ -281,11 +282,11 @@ describe('uma cota por serviço em vigor (6.178.1)', () => {
     expect((await nova('2031-05', deCima)).status).toBe(201);
     const r = await nova('2031-05', adaptada, 2);
     expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe(mensagem('Diária do GB', '2031-05'));
+    expect((await r.json()).erro).toBe(mensagem('Diária do GB', '2º GB', 'Diária adaptada', '1ª SB', '2031-05'));
     expect((await nova('2031-06', adaptada)).status).toBe(201);
     const contrario = await nova('2031-06', deCima, 2);
     expect(contrario.status).toBe(409);
-    expect((await contrario.json()).erro).toBe(mensagem('Diária adaptada', '2031-06'));
+    expect((await contrario.json()).erro).toBe(mensagem('Diária adaptada', '1ª SB', 'Diária do GB', '2º GB', '2031-06'));
     expect((await lista('2031-05')).map((c) => c.servico)).toEqual(['Diária do GB']);
   });
 
@@ -307,7 +308,7 @@ describe('uma cota por serviço em vigor (6.178.1)', () => {
     const outra = (await (await nova('2031-08', peSeguro, 2)).json()) as Cota;
     const troca = await api.pedir('escalante', 'PATCH', `/api/cotas/${outra.id}`, { servicoId: adaptada });
     expect(troca.status).toBe(409);
-    expect((await troca.json()).erro).toBe(mensagem('Diária do GB', '2031-08'));
+    expect((await troca.json()).erro).toBe(mensagem('Diária do GB', '2º GB', 'Diária adaptada', '1ª SB', '2031-08'));
     const mantem = await api.pedir('escalante', 'PATCH', `/api/cotas/${dela.id}`, { servicoId: deCima, quantidade: 9 });
     expect(mantem.status).toBe(200);
     expect(await mantem.json()).toMatchObject({ servico: 'Diária do GB', quantidade: 9 });
