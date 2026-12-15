@@ -44,12 +44,12 @@ const linha = async (rotulo: string) => (await screen.findByText(rotulo, { selec
 afterEach(() => localStorage.clear());
 
 describe('a seção Ajuda nas Configurações da escala (6.91)', () => {
-  it('a seção Ajuda lista as 14 chaves com a origem de cada texto', async () => {
+  it('a seção Ajuda lista as 15 chaves com a origem de cada texto', async () => {
     api();
     aba();
     await linha('Grade geral');
     const itens = screen.getAllByRole('listitem').filter((li) => li.querySelector('[data-rotulo-da-ajuda]'));
-    expect(itens).toHaveLength(14);
+    expect(itens).toHaveLength(15);
     expect(itens.map((li) => li.querySelector('[data-rotulo-da-ajuda]')!.textContent)).toEqual(CHAVES_DE_AJUDA.map((c) => ROTULO_DA_AJUDA[c]));
     expect(within(await linha('Grade geral')).getByText('Desta unidade')).toBeInTheDocument();
     expect(within(await linha('Cotas')).getByText('Vem do 2º GB')).toBeInTheDocument();

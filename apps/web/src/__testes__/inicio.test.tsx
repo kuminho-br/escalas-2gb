@@ -83,13 +83,13 @@ describe('tela inicial', () => {
     expect(within(nav).queryByText('Abrir')).toBeNull();
   });
 
-  it('o militar comum vê cinco cartas de módulo, mais a do Laboratório: Visualização, Meu voluntariado, Minha ficha, Pecúlio Digital e Configurações', async () => {
+  it('o militar comum vê sete cartas de módulo, mais a do Laboratório: Visualização, Meu voluntariado, Minha ficha, Instruções, Quiz, Pecúlio Digital e Configurações', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: comum } });
     abrir('/');
     await screen.findByRole('heading', { level: 1 });
     await cartasProntas();
     const nav = screen.getByRole('navigation', { name: 'Módulos' });
-    expect(within(nav).getAllByRole('listitem').map((li) => li.querySelector('b')?.textContent)).toEqual(['Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Pecúlio Digital', 'Configurações', 'Laboratório']);
+    expect(within(nav).getAllByRole('listitem').map((li) => li.querySelector('b')?.textContent)).toEqual(['Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Instruções', 'Quiz da instrução', 'Pecúlio Digital', 'Configurações', 'Laboratório']);
     expect(within(nav).getByRole('link', { name: /Pecúlio Digital/ })).toHaveAttribute('href', '/peculio/pesquisar');
     expect(screen.queryByText('Confecção de escalas')).toBeNull();
   });

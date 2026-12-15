@@ -10,8 +10,8 @@ import { cn } from '@/lib/utils';
  */
 export function GestaoAVista({ dados }: { dados: Dados }) {
   const titulo = useId();
-  // as Instruções ainda são só do Laboratório: fora dele, o número delas não aparece (6.188, item 182). É o mesmo teste do módulo em `lib/modulos.ts` ('instrucoes', `ve`): quando ele sair de lá, sai este
-  const numeros = emLaboratorio() ? dados.numeros : dados.numeros.filter((n) => !n.instrucao);
+  // as Instruções são do real e não existem no Laboratório (6.205): lá o número delas não aparece. É o mesmo teste do módulo em `lib/modulos.ts` ('instrucoes', `ve`)
+  const numeros = emLaboratorio() ? dados.numeros.filter((n) => !n.instrucao) : dados.numeros;
   return (
     <section aria-labelledby={titulo} className="quinas-vermelhas chanfrado grid min-w-0 content-start gap-2.5 overflow-clip bg-casco px-4 py-3.5">
       <h2 id={titulo} className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 font-cond text-nome leading-none font-semibold">
