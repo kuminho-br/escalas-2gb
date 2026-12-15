@@ -1,4 +1,4 @@
-// A Tabela e o Histórico (6.210.4): uma tela só, trocada pelo dia de serviço. O dia que corre é a "Tabela"; um dia anterior é o "Histórico", com a faixa de quem ainda corrige. Uma linha por
+// A Tabela e o Histórico (6.210.4, RN-161): uma tela só, trocada pelo dia de serviço. O dia que corre é a "Tabela"; um dia anterior é o "Histórico", com a faixa de quem ainda corrige. Uma linha por
 // ocorrência, da mais recente para a mais antiga, com o filtro por estado e por SB; a anulada fica na lista, riscada e em cinza. Clicar na linha abre o detalhe da tela das ocorrências.
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';

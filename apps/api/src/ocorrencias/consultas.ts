@@ -1,4 +1,4 @@
-// As consultas de depois do serviço (6.210.4): a Tabela e o Histórico, o Espelho do Mapa e os Incêndios florestais. Sem tabela nova: tudo sai das ocorrências, e toda consulta (e a planilha dela) lê só o
+// As consultas de depois do serviço (6.210.4; RN-161 a RN-164): a Tabela e o Histórico, o Espelho do Mapa e os Incêndios florestais. Sem tabela nova: tudo sai das ocorrências, e toda consulta (e a planilha dela) lê só o
 // que a pessoa vê (`leituraDa`). O estado das vítimas não entra aqui: o Espelho e o relatório nem o leem, e a Tabela devolve a ocorrência como o serviço devolve (sem o dado a quem só lê).
 import {
   ConsultaDaTabela, ConsultaDoDia, type EspelhoDoMapa, type FiltroDeEstado, type IncendioFlorestal, type IncendiosFlorestais, type LinhaDoEspelho,

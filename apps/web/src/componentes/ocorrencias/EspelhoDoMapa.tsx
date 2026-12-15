@@ -1,4 +1,4 @@
-// O Espelho do Mapa (6.210.4): a matriz que o despachante passa para a planilha oficial da DInter/1, como foi desenhada (decisão de 15/12/2026): as naturezas nas linhas, depois as linhas próprias
+// O Espelho do Mapa (6.210.4, RN-162): a matriz que o despachante passa para a planilha oficial da DInter/1, como foi desenhada (decisão de 15/12/2026): as naturezas nas linhas, depois as linhas próprias
 // dos motivos; as SBs nas colunas, cada uma com o 1º e o 2º turno; os totais. Ninguém preenche: os números saem das ocorrências finalizadas. Cada número é um botão que lista as ocorrências que soma.
 import { useQuery } from '@tanstack/react-query';
 import { LAYOUT_DO_ESPELHO, somadasNoEspelho, type EspelhoDoMapa as Espelho, type NumeroDoTurno } from 'contratos';

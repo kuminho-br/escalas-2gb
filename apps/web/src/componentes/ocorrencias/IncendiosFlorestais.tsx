@@ -1,4 +1,4 @@
-// Os Incêndios florestais (6.210.4): o relatório da DInter/1, pronto por dia de serviço. Entram os incêndios em vegetação finalizados como "Atendida"; a área é a informada ao finalizar, e o tempo
+// Os Incêndios florestais (6.210.4, RN-163): o relatório da DInter/1, pronto por dia de serviço. Entram os incêndios em vegetação finalizados como "Atendida"; a área é a informada ao finalizar, e o tempo
 // de atuação sai dos horários que as guarnições marcaram (da primeira chegada à última saída do local).
 import { useQuery } from '@tanstack/react-query';
 import { ErroApi, mensagemDe } from '@/api/cliente';
