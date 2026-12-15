@@ -108,15 +108,24 @@
 :root[data-inicial='clara'] .ultimas-pesquisas button { background: rgba(255, 255, 255, .86); border-color: rgba(28, 36, 48, .22); color: var(--color-tinta); }
 :root[data-inicial='clara'] .ultimas-pesquisas button:hover { background: #fff; border-color: var(--color-encaixe); }
 
-/* o bloco do módulo: a arte fica, o tom aparece mais suave e o texto escurece */
-:root[data-inicial='clara'] .v5-carta { --borda: #7D8A9C; --medio: #5B6675; --casco: #FFFFFF; --casco3: #E4E8EE; color: var(--color-tinta); }
-:root[data-inicial='clara'] .v5-carta .fundo { background: linear-gradient(155deg, color-mix(in srgb, var(--tom) 30%, #fff), #fff 78%); }
-:root[data-inicial='clara'] .v5-carta .fundo .arte-do-modulo { color: color-mix(in srgb, var(--tom) 78%, #1C2430); opacity: .42; }
-:root[data-inicial='clara'] .v5-carta .fundo::after { background: linear-gradient(20deg, rgba(255, 255, 255, .94) 0%, rgba(255, 255, 255, .62) 38%, transparent 70%); }
-:root[data-inicial='clara'] .v5-carta .fundo .veu { background: linear-gradient(180deg, rgba(255, 255, 255, .30), rgba(255, 255, 255, .90)); }
+/* o painel de avisos (6.212; prancha dos temas): branco a 82% sobre a foto, que mora atrás dele (.foto-do-painel, a mesma da faixa, sob o véu claro), com contorno e sombra suaves e desfoque.
+   O texto secundário e os botões vão a #3F4A58: o apagado (#5B6675) dá 3,8:1 sobre a pior foto (um ponto preto) e este dá 5,9:1; o título fica na tinta (10,2:1). */
+.foto-do-painel { display: none; }
+:root[data-inicial='clara'] .foto-do-painel { display: block; background: linear-gradient(180deg, rgba(237, 239, 242, .30), rgba(237, 239, 242, .62) 58%, var(--fundo-da-inicial)), url('/boas-vindas.jpg') 100% 40% / cover; }
+:root[data-inicial='clara'] [data-painel-de-avisos] { background: rgba(255, 255, 255, .82); border-color: rgba(28, 36, 48, .16); box-shadow: 0 6px 18px rgba(28, 36, 48, .10); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+:root[data-inicial='clara'] [data-painel-de-avisos] li { border-color: rgba(28, 36, 48, .12); }
+:root[data-inicial='clara'] [data-painel-de-avisos] :is(p, li small, button) { color: #3F4A58; }
+:root[data-inicial='clara'] [data-painel-de-avisos] button:hover { color: var(--color-tinta); }
+
+/* o bloco do módulo: a arte fica, o tom aparece mais suave e o texto escurece. A amostra das Imagens dos módulos (Configurações) leva `data-amostra="clara"` quando a conta está no Claro e se pinta igual (6.212). */
+.v5-carta[data-amostra='clara'], :root[data-inicial='clara'] .v5-carta { --borda: #7D8A9C; --medio: #5B6675; --casco: #FFFFFF; --casco3: #E4E8EE; color: var(--color-tinta); }
+.v5-carta[data-amostra='clara'] .fundo, :root[data-inicial='clara'] .v5-carta .fundo { background: linear-gradient(155deg, color-mix(in srgb, var(--tom) 30%, #fff), #fff 78%); }
+.v5-carta[data-amostra='clara'] .fundo .arte-do-modulo, :root[data-inicial='clara'] .v5-carta .fundo .arte-do-modulo { color: color-mix(in srgb, var(--tom) 78%, #1C2430); opacity: .42; }
+.v5-carta[data-amostra='clara'] .fundo::after, :root[data-inicial='clara'] .v5-carta .fundo::after { background: linear-gradient(20deg, rgba(255, 255, 255, .94) 0%, rgba(255, 255, 255, .62) 38%, transparent 70%); }
+.v5-carta[data-amostra='clara'] .fundo .veu, :root[data-inicial='clara'] .v5-carta .fundo .veu { background: linear-gradient(180deg, rgba(255, 255, 255, .30), rgba(255, 255, 255, .90)); }
 :root[data-inicial='clara'] .v5-carta .txt small { color: #3F4A58; }
 :root[data-inicial='clara'] .v5-carta .txt small.v5-marca { background: rgba(255, 255, 255, .86); color: var(--color-tinta); box-shadow: inset 0 0 0 1px rgba(28, 36, 48, .22); }
-:root[data-inicial='clara'] .v5-carta .luz { background: linear-gradient(90deg, rgba(255, 255, 255, .9), transparent 80%); }
+.v5-carta[data-amostra='clara'] .luz, :root[data-inicial='clara'] .v5-carta .luz { background: linear-gradient(90deg, rgba(255, 255, 255, .9), transparent 80%); }
 :root[data-inicial='clara'] .v5-carta.carta-com-contorno:hover,
 :root[data-inicial='clara'] .v5-carta.carta-com-contorno:focus-visible { filter: drop-shadow(0 8px 16px rgba(28, 36, 48, .22)); }
 :root[data-inicial='clara'] .v5-carta .icone-de-fundo { color: rgb(28 36 48 / .08); }

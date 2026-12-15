@@ -8,6 +8,8 @@ import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
 import { Textarea } from '@/componentes/ui/textarea';
+import { formatarCoordenadas, lerCoordenadas } from '@/lib/coordenadas';
+import { CampoDoEndereco } from './CampoDoEndereco';
 import { classificacaoDe, EscolherClassificacao, paraApi } from './EscolherClassificacao';
 import { horaDoCampo, horaQueJaPassou } from './formatos';
 import { Janela } from './Janela';
@@ -35,6 +37,8 @@ export function NovaOcorrencia({ ocorrencia: o, catalogos, sbSugerida, quem, aco
   // a SB que a pessoa escolheu não é trocada pela da cidade
   const [sbEscolhida, setSbEscolhida] = useState(!!o);
   const [endereco, setEndereco] = useState(o?.endereco ?? '');
+  // as coordenadas do local, coladas ou marcadas no mapa (6.210.3): o texto do campo; vale o que ele diz
+  const [coordenadas, setCoordenadas] = useState(o && o.latitude !== null && o.longitude !== null ? formatarCoordenadas({ lat: o.latitude, lng: o.longitude }) : '');
   const [relato, setRelato] = useState(o?.relato ?? '');
   const [origem, setOrigem] = useState(o ? (o.origemDoChamado ?? '') : ORIGENS[0]!);
   // sem mexer, vale a hora que o campo mostra: a de quando o formulário abriu (na nova, a da ligação) ou a que já está (na correção)
@@ -61,11 +65,14 @@ export function NovaOcorrencia({ ocorrencia: o, catalogos, sbSugerida, quem, aco
 
   function campos() {
     const texto = (t: string) => t.trim() || null;
+    const local = coordenadas.trim() ? lerCoordenadas(coordenadas) : null;
     return {
       unidadeId: sb,
       codigoIbge,
       ...paraApi(classe),
       endereco: texto(endereco),
+      latitude: local?.lat ?? null,
+      longitude: local?.lng ?? null,
       relato: texto(relato),
       origemDoChamado: texto(origem),
       protocoloExterno: texto(protocolo),
@@ -80,6 +87,7 @@ export function NovaOcorrencia({ ocorrencia: o, catalogos, sbSugerida, quem, aco
     if (classe.subgrupo === 'outro' && !classe.outro.trim()) return setErro('Escreva o que não achou na lista.');
     if (!codigoIbge) return setErro('Escolha o município.');
     if (!sb) return setErro('Escolha a SB.');
+    if (coordenadas.trim() && !lerCoordenadas(coordenadas)) return setErro('Confira as coordenadas: cole como -8.05, -34.9 ou apague o campo.');
     const v = campos();
     const lida = hora === null ? null : horaQueJaPassou(hora, 'Informe a hora do acionamento, que já passou.', acionadaAoAbrir);
     if (lida && lida.recusa !== undefined) return setErro(lida.recusa);
@@ -152,9 +160,7 @@ export function NovaOcorrencia({ ocorrencia: o, catalogos, sbSugerida, quem, aco
           />
         </CampoDoFormulario>
       </div>
-      <CampoDoFormulario rotulo="Endereço (opcional)" para="oc-endereco">
-        <Input id="oc-endereco" value={endereco} maxLength={300} onChange={(e) => setEndereco(e.target.value)} />
-      </CampoDoFormulario>
+      <CampoDoEndereco valor={endereco} aoMudar={setEndereco} coordenadas={coordenadas} aoMudarCoordenadas={setCoordenadas} />
       <CampoDoFormulario rotulo="Relato de quem ligou (opcional)" para="oc-relato">
         <Textarea id="oc-relato" rows={3} value={relato} maxLength={2000} placeholder="O que a pessoa contou" onChange={(e) => setRelato(e.target.value)} />
       </CampoDoFormulario>

@@ -10,7 +10,7 @@ import { cargaDoEspelho } from '../src/laboratorio/espelho.ts';
 import { bancoDeTeste, inserir } from './banco-teste.ts';
 
 export const URL_BASE = 'http://localhost:8787';
-const SENHA = 'senha-de-teste-123';
+export const SENHA = 'senha-de-teste-123';
 /** O segredo do auth dos testes, que também é o dos resumos do código de acesso por e-mail. */
 export const SEGREDO_DE_TESTE = 'segredo-de-teste-com-tamanho-suficiente-123';
 
@@ -114,7 +114,7 @@ export async function montarApi(
 export interface Pessoa {
   usuarioId: string;
   militarId: string;
-  pedir(metodo: string, caminho: string, corpo?: unknown): Promise<Response>;
+  pedir(metodo: string, caminho: string, corpo?: unknown, cabecalhos?: Record<string, string>): Promise<Response>;
 }
 
 /**
@@ -135,8 +135,8 @@ export async function entrarComo(api: ApiDeTeste, d: { matricula: string; nome: 
   return {
     usuarioId,
     militarId,
-    async pedir(metodo, caminho, corpo) {
-      const headers: Record<string, string> = { Cookie: cookie, Origin: URL_BASE };
+    async pedir(metodo, caminho, corpo, cabecalhos) {
+      const headers: Record<string, string> = { Cookie: cookie, Origin: URL_BASE, ...cabecalhos };
       // o arquivo vai como formulário (o navegador põe o tipo e a fronteira)
       if (corpo instanceof FormData) return api.app.request(`${URL_BASE}${caminho}`, { method: metodo, headers, body: corpo });
       if (corpo !== undefined) headers['Content-Type'] = 'application/json';

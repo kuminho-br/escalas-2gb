@@ -13,6 +13,9 @@ export const MENSAGEM_MIGRACAO_PENDENTE = 'O sistema está sendo atualizado. Ten
 
 async function pendentesDe(banco: Banco, esperadas: string[], tabela = 'migracao_aplicada'): Promise<string[]> {
   try {
+    // 6.213: em dia (o caso de quase toda partida), uma linha só (a contagem), e não a lista inteira; só quando falta alguma é que se lê quais
+    const contadas = (await banco.query<{ n: number }>(`select count(*)::int as n from ${tabela} where nome = any($1::text[])`, [esperadas])).rows[0]?.n ?? 0;
+    if (contadas >= new Set(esperadas).size) return [];
     const { rows } = await banco.query<{ nome: string }>(`select nome from ${tabela}`);
     const feitas = new Set(rows.map((r) => r.nome));
     return esperadas.filter((n) => !feitas.has(n));

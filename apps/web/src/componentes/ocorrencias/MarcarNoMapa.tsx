@@ -1,0 +1,92 @@
+// "Marcar no mapa" no formulário da ocorrência (6.210.3): um mapa pequeno que abre embaixo do endereço, só quando a pessoa pede; o clique marca o ponto e "Usar este ponto" põe as coordenadas no campo.
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/componentes/ui/button';
+import type { Coordenadas } from '@/lib/coordenadas';
+import { aoLimite, carregarGoogleMaps, codigoDoMapa, MapaIndisponivel, type MapaDoGoogle, type MarcadorDoGoogle, type MotivoDoMapa } from '@/lib/google-maps';
+import { AvisoDeMapa } from './pecas';
+
+/** O centro de partida quando ainda não há ponto: Pernambuco inteiro. */
+const CENTRO_DE_PERNAMBUCO = { lat: -8.28, lng: -35.07 };
+
+export function MarcarNoMapa({ inicial, aoUsar, aoFechar }: { inicial: Coordenadas | null; aoUsar: (c: Coordenadas) => void; aoFechar: () => void }) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const [indisponivel, setIndisponivel] = useState<MotivoDoMapa | null>(null);
+  const [ponto, setPonto] = useState<Coordenadas | null>(inicial);
+  const [tentativa, setTentativa] = useState(0);
+
+  useEffect(() => aoLimite(() => setIndisponivel('limite')), []);
+
+  useEffect(() => {
+    let vivo = true;
+    let mapa: MapaDoGoogle | null = null;
+    let marcador: MarcadorDoGoogle | null = null;
+    let escuta: { remove(): void } | null = null;
+    setIndisponivel(null);
+    void (async () => {
+      try {
+        const google = await carregarGoogleMaps();
+        const [{ Map }, { AdvancedMarkerElement }] = await Promise.all([google.importLibrary('maps'), google.importLibrary('marker')]);
+        if (!vivo || !caixa.current) return;
+        mapa = new Map(caixa.current, {
+          center: inicial ?? CENTRO_DE_PERNAMBUCO,
+          zoom: inicial ? 16 : 8,
+          mapId: codigoDoMapa(),
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false,
+          clickableIcons: false,
+          gestureHandling: 'greedy',
+        });
+        const pino = () => {
+          const el = document.createElement('div');
+          el.className = 'pino-de-ocorrencia';
+          el.dataset.estado = 'acionada';
+          return el;
+        };
+        const marcar = (c: Coordenadas) => {
+          if (marcador) marcador.position = c;
+          else marcador = new AdvancedMarkerElement({ map: mapa, position: c, content: pino(), title: 'Local da ocorrência' });
+        };
+        if (inicial) marcar(inicial);
+        escuta = mapa.addListener('click', (e) => {
+          if (!e.latLng) return;
+          const c = { lat: e.latLng.lat(), lng: e.latLng.lng() };
+          marcar(c);
+          setPonto(c);
+        });
+      } catch (e) {
+        if (vivo) setIndisponivel(e instanceof MapaIndisponivel ? e.motivo : 'falhou');
+      }
+    })();
+    return () => {
+      vivo = false;
+      escuta?.remove();
+      if (marcador) marcador.map = null;
+    };
+    // o ponto de partida vale só ao abrir
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tentativa]);
+
+  return (
+    <section role="region" aria-label="Mapa para marcar o local" className="grid gap-2 rounded-controle border border-linha bg-passa p-2.5">
+      {indisponivel ? (
+        <AvisoDeMapa motivo={indisponivel} aoTentarDeNovo={() => setTentativa((t) => t + 1)} />
+      ) : (
+        <>
+          <p className="text-apoio text-apagado">Toque no lugar da ocorrência. Dá para mexer o ponto tocando de novo.</p>
+          <div ref={caixa} aria-label="Mapa" className="h-64 w-full overflow-hidden rounded-controle bg-passa" />
+        </>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="secundario" onClick={aoFechar}>
+          Fechar
+        </Button>
+        {!indisponivel && (
+          <Button type="button" disabled={!ponto} onClick={() => ponto && aoUsar(ponto)}>
+            Usar este ponto
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+}

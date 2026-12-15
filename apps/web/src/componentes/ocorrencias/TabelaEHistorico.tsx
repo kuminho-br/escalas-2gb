@@ -24,12 +24,12 @@ import { SeloDaAnulada, SeloDoEstado } from './pecas';
 import { SeletorDeDia, useHojeDeServico } from './SeletorDeDia';
 import { FalhaDoServico, nomeDe } from './TelaDeOcorrencias';
 import { useHorarios } from './useHorarios';
+import { chaveDaReabertura, useTrava } from './useTrava';
 
 export type BuscaDaTabela = { dia?: string; estado?: FiltroDeEstado; sb?: string; ocorrencia?: string };
 
 const ESTADOS_DO_FILTRO: [FiltroDeEstado | 'todas', string][] = [['todas', 'Todas'], ['acionada', 'Acionadas'], ['em_andamento', 'Em andamento'], ['finalizada', 'Finalizadas'], ['anulada', 'Anuladas']];
-export const MSG_DIA_ENCERRADO =
-  'Dia de serviço encerrado. Quem despachava corrigia só até as 08h. Agora, só quem tem nível de acesso na SB, ou a competência Ocorrências, corrige, reabre ou anula. Toda mudança fica na auditoria.';
+export const MSG_DIA_ENCERRADO = 'Quem despacha corrige a finalizada até as 08h seguintes à finalização; depois, só quem tem nível de acesso ou a competência Ocorrências.';
 
 const ehAnulada = (o: Ocorrencia) => o.encerramento?.motivo.contaNoMapa === 'nao_conta';
 
@@ -85,6 +85,7 @@ export function TabelaEHistorico({ eu, busca, aoMudar, padrao = 'hoje' }: { eu: 
   const catalogos = useQuery(consultaCatalogos()).data;
   const acoes = useAcoes();
   const horarios = useHorarios(acoes);
+  const trava = useTrava();
   const avisar = useAviso();
   const navegar = useNavigate();
   const celular = useEhCelular();
@@ -99,8 +100,8 @@ export function TabelaEHistorico({ eu, busca, aoMudar, padrao = 'hoje' }: { eu: 
     // empenhar guarnição é da tela das ocorrências, onde está o painel das guarnições
     if (acao === 'empenhar') return void navegar({ to: '/ocorrencias', search: { ocorrencia: escolhida.id } });
     if (acao !== 'reabrir') return setJanela({ tipo: acao, ocorrenciaId: escolhida.id });
-    void acoes.reabrir(escolhida.id).then(
-      () => avisar({ texto: 'Ocorrência reaberta. Ela volta para "Em andamento".' }),
+    void trava.gravar(chaveDaReabertura(escolhida.id), () => acoes.reabrir(escolhida.id)).then(
+      (gravou) => gravou && avisar({ texto: 'Ocorrência reaberta. Ela volta para "Em andamento".' }),
       (e: unknown) => avisar({ texto: mensagemDe(e), erro: true }),
     );
   };
@@ -193,6 +194,7 @@ export function TabelaEHistorico({ eu, busca, aoMudar, padrao = 'hoje' }: { eu: 
               ocorrencia={escolhida}
               horarios={horarios}
               aoAgir={agir}
+              reabrindo={trava.travada(chaveDaReabertura(escolhida.id))}
               fechar={
                 <Button variant="discreto" size="icon" aria-label="Fechar o detalhe" onClick={fechar}>
                   <X aria-hidden />

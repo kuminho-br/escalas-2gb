@@ -7,7 +7,7 @@ import { avaliarAtivacao, avaliarOpcionais, intervaloDoTurno, linhasDaGuarnicao,
 import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
-import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
+import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { cotasDoMes } from '../cadastros/cotas.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
@@ -35,7 +35,7 @@ function horaDoRelogio(minutos: number): string {
  * O vínculo cuja faixa não é mais a de nenhum turno dos serviços da escala (turno editado depois) não conta: a lista "Escolher
  * militar" recusaria essa faixa.
  */
-async function vinculosDoDia(c: Consulta, unidadeId: string, mes: string): Promise<Map<string, VinculoNoDia[]>> {
+async function vinculosDoDia(c: Consulta, unidadeId: string, mes: string, memo: MemoDoPedido): Promise<Map<string, VinculoNoDia[]>> {
   const escalas = (await escalasParaLeitura(c, unidadeId, mes)).sort((a, b) => ALFABETICA(a.nome, b.nome));
   const porGuarnicao = new Map<string, VinculoNoDia[]>();
   for (const e of escalas) {
@@ -48,7 +48,7 @@ async function vinculosDoDia(c: Consulta, unidadeId: string, mes: string): Promi
         )
       ).rows.map((r) => r.faixa),
     );
-    const vigente = (await vinculosDaEscala(c, e.id, { unidadeId, mes })).find((v) => v.vigencia <= mes);
+    const vigente = (await vinculosDaEscala(c, e.id, { unidadeId, mes }, memo)).find((v) => v.vigencia <= mes);
     for (const it of vigente?.itens ?? []) {
       const inicio = it.inicio.slice(0, 5);
       const fim = it.fim.slice(0, 5);
@@ -195,7 +195,9 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
   const mes = data.slice(0, 7);
   const meta = await metaDoDia(c, unidadeId, data);
   const entradas = await entradasDoDia(c, unidadeId, data);
-  const vinculos = await vinculosDoDia(c, unidadeId, mes);
+  // 6.213: as versões das guarnições (as mesmas servem a várias escalas) são lidas uma vez só no pedido
+  const memo = novoMemoDoPedido();
+  const vinculos = await vinculosDoDia(c, unidadeId, mes, memo);
   const semFuncao = await semFuncaoDoDia(c, unidadeId, data);
   const semEscala = await semEscalaDoDia(c, unidadeId, data);
 
@@ -205,7 +207,7 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
   const todas = [...naMeta, ...foraDaMeta];
   // "Desativadas hoje": as da meta padrão do dia que não estão na meta do dia (só quando o dia tem meta própria)
   const doPadrao = meta.origem === 'dia' ? (await metaPadraoDoDia(c, unidadeId, data)).guarnicoes.filter((g) => !naMeta.includes(g.guarnicaoId)) : [];
-  const versoesDasDesativadas = await versoesDasGuarnicoes(c, doPadrao.map((g) => g.guarnicaoId));
+  const versoesDasDesativadas = await versoesDasGuarnicoes(c, doPadrao.map((g) => g.guarnicaoId), memo);
   const desativadas = doPadrao.map((g) => ({ guarnicaoId: g.guarnicaoId, nome: g.nome, viatura: versaoNoMes(versoesDasDesativadas.get(g.guarnicaoId) ?? [], mes)?.viatura ?? null }));
   if (!todas.length) return { data, meta: { origem: meta.origem, total: 0, ativadas: 0 }, guarnicoes: [], desativadas, cotas: await cotasRestantes(c, unidadeId, mes), semEscala, semFuncao };
 
@@ -213,7 +215,7 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
   const funcoes = new Map(
     (await c.query<{ id: string; nome: string }>('select id, nome from funcao where id = any($1::uuid[])', [[...new Set(entradas.map((e) => e.funcaoId))]])).rows.map((f) => [f.id, f.nome]),
   );
-  const versoes = await versoesDasGuarnicoes(c, todas);
+  const versoes = await versoesDasGuarnicoes(c, todas, memo);
 
   // "Função Guarnição" de cada entrada; no acúmulo, a vaga original da alocação; na vaga original, os acúmulos dela
   const vagaDe = (e: Entrada) => `${funcoes.get(e.funcaoId) ?? ''} ${nomes.get(e.guarnicaoId) ?? ''}`.trim();

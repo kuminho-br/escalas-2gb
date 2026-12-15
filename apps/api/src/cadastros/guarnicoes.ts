@@ -11,6 +11,7 @@ import {
   VersaoGuarnicao,
   type ComposicaoSalva,
   type FichaGuarnicao,
+  type Escala,
   type Funcao,
   type LinhaGuarnicao,
   type VersaoSalva,
@@ -45,8 +46,22 @@ export async function funcoesVisiveis(c: Consulta, unidadeId: string): Promise<(
   return rows.sort(porNome).map((f) => ({ ...f, chave: normalizar(f.nome) }));
 }
 
-/** Versões de cada guarnição, a mais recente primeiro, com a composição na ordem gravada. */
-export async function versoesDasGuarnicoes(c: Consulta, ids: string[]): Promise<Map<string, VersaoSalva[]>> {
+/**
+ * O que UM pedido já leu das guarnições (6.213): as versões de cada guarnição e os vínculos de cada escala. Criado no começo do pedido e passado por parâmetro a quem lê; nunca fica guardado entre pedidos
+ * (os dados mudam), e não vale num pedido que grava guarnição, vínculo ou composição e depois relê.
+ */
+export type MemoDoPedido = { versoes: Map<string, VersaoSalva[]>; vinculos: Map<string, Escala['vinculos']> };
+export const novoMemoDoPedido = (): MemoDoPedido => ({ versoes: new Map(), vinculos: new Map() });
+
+/** Versões de cada guarnição, a mais recente primeiro, com a composição na ordem gravada. Com o `memo` do pedido, só vai ao banco pelas guarnições que o pedido ainda não leu (todas de uma vez). */
+export async function versoesDasGuarnicoes(c: Consulta, ids: string[], memo?: MemoDoPedido): Promise<Map<string, VersaoSalva[]>> {
+  if (!memo) return lerVersoes(c, ids);
+  const faltam = [...new Set(ids)].filter((id) => !memo.versoes.has(id));
+  if (faltam.length) for (const [id, v] of await lerVersoes(c, faltam)) memo.versoes.set(id, v);
+  return new Map(ids.map((id) => [id, memo.versoes.get(id)!]));
+}
+
+async function lerVersoes(c: Consulta, ids: string[]): Promise<Map<string, VersaoSalva[]>> {
   const mapa = new Map<string, VersaoSalva[]>(ids.map((id) => [id, []]));
   if (!ids.length) return mapa;
   const vs = await c.query<{ id: string; guarnicao_id: string; vigencia: string; viatura: string | null; tipo_viatura: string | null; telefone_funcional: string | null; prioridade: number | null; ativa: boolean }>(

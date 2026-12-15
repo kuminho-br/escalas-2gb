@@ -5,7 +5,7 @@ import { enviarArquivo, ErroApi, navegador, pedir, saida } from '@/api/cliente';
 import { haAlteracoesPendentes } from '@/componentes/AlteracoesPendentes';
 import { ErroAoAbrir } from '@/componentes/TelasDeFalha';
 import { render } from '@testing-library/react';
-import { deveTentarDeNovo } from '@/lib/consultas';
+import { CANAL_ENTRE_ABAS, criarQueryClient, deveTentarDeNovo, fecharCanalDaAba } from '@/lib/consultas';
 import { lerUltimaInteira } from '@/lib/transicao-login/regra';
 import { aplicarTema } from '@/lib/tema-da-inicial';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
@@ -158,5 +158,28 @@ describe('o "Sair" sem resposta do servidor (item 6)', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Sair' }));
     expect(await screen.findByText('Não foi possível sair. Confira a conexão e tente de novo.')).toBeInTheDocument();
     await waitFor(() => expect(window.location.pathname).toBe('/'));
+  });
+
+  it('6.213: o "Sair" que deu certo avisa as outras abas do navegador (uma vez), e o que falhou não avisa', async () => {
+    criarQueryClient(); // liga o canal desta aba, como o site faz
+    const recebidas: unknown[] = [];
+    const ponta = new BroadcastChannel(CANAL_ENTRE_ABAS);
+    ponta.onmessage = (e) => recebidas.push(e.data);
+    try {
+      simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, '/api/auth/sign-out': 'rede' });
+      abrir('/');
+      await userEvent.click(await screen.findByRole('button', { name: /SD ANDRADE/ }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Sair' }));
+      await screen.findByText('Não foi possível sair. Confira a conexão e tente de novo.');
+      await new Promise((r) => setTimeout(r, 100));
+      expect(recebidas).toEqual([]);
+      simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, '/api/auth/sign-out': { status: 200, corpo: { success: true } } });
+      await userEvent.click(await screen.findByRole('button', { name: /SD ANDRADE/ }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Sair' }));
+      await vi.waitFor(() => expect(recebidas).toEqual([{ tipo: 'saiu' }]));
+    } finally {
+      ponta.close();
+      fecharCanalDaAba();
+    }
   });
 });

@@ -8,7 +8,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { fraseDoDesfazer, type MotivoDaCota, recusaDaCotaComMotivo } from '../cadastros/cota-do-servico.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
-import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
+import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
 import { avaliarFaixa, motivoDeFora, podeTirarDe, podeTirarDoExpediente, SEM_VOLUNTARIADO } from './elegibilidade.ts';
 import { turnosSemEscala } from './sem-escala.ts';
 
@@ -45,10 +45,11 @@ type VagaConferida = { funcao: string; maximo: number | null; cnhExigida: string
 export const cabeMaisUm = (ocupantes: number, maximo: number | null): boolean => maximo === null || ocupantes < maximo;
 
 /** A vaga existe nesta faixa neste mês: guarnição vinculada à faixa (vínculo vigente), ativa, e função da composição dela. */
-async function conferirVaga(tx: Consulta, escalaId: string, mes: string, faixa: { inicio: string; fim: string }, guarnicaoId: string, funcaoId: string, unidadeId: string): Promise<VagaConferida> {
-  const vinculo = (await vinculosDaEscala(tx, escalaId, { unidadeId, mes })).find((v) => v.vigencia <= mes);
+async function conferirVaga(tx: Consulta, escalaId: string, mes: string, faixa: { inicio: string; fim: string }, guarnicaoId: string, funcaoId: string, unidadeId: string, memo: MemoDoPedido = novoMemoDoPedido()): Promise<VagaConferida> {
+  // 6.213: o vínculo já leu a versão desta guarnição; quem confere várias vagas no mesmo pedido passa o `memo` e lê cada vínculo e cada versão uma vez só
+  const vinculo = (await vinculosDaEscala(tx, escalaId, { unidadeId, mes }, memo)).find((v) => v.vigencia <= mes);
   const naFaixa = vinculo?.itens.some((i) => i.guarnicaoId === guarnicaoId && i.inicio === faixa.inicio && i.fim === faixa.fim);
-  const versao = versaoNoMes((await versoesDasGuarnicoes(tx, [guarnicaoId])).get(guarnicaoId) ?? [], mes);
+  const versao = versaoNoMes((await versoesDasGuarnicoes(tx, [guarnicaoId], memo)).get(guarnicaoId) ?? [], mes);
   if (!naFaixa || !versao?.ativa) throw new Recusa('Esta guarnição não está nesta faixa neste mês.');
   const f = versao.composicao.find((x) => x.funcaoId === funcaoId);
   if (!f) throw new Recusa('Esta função não está na composição da guarnição.');
@@ -292,10 +293,11 @@ export async function acumular(tx: Consulta, alocacaoId: string, d: NovoAcumulo)
   const mes = a.data.slice(0, 7);
   if (!a.guarnicao_id || !a.funcao_id) throw new Recusa('Escolha uma vaga de guarnição para este militar antes de acumular.');
   // a vaga que ele já ocupa precisa ser de um card (vinculada à faixa neste mês, guarnição ativa, função na composição); senão ele está em "Sem guarnição"
-  await conferirVaga(tx, a.escala_id, mes, a, a.guarnicao_id, a.funcao_id, a.unidade_id).catch((e) => {
+  const memo = novoMemoDoPedido();
+  await conferirVaga(tx, a.escala_id, mes, a, a.guarnicao_id, a.funcao_id, a.unidade_id, memo).catch((e) => {
     throw e instanceof Recusa ? new Recusa('Escolha uma vaga de guarnição para este militar antes de acumular.') : e;
   });
-  const vaga = await conferirVaga(tx, a.escala_id, mes, a, d.guarnicaoId, d.funcaoId, a.unidade_id);
+  const vaga = await conferirVaga(tx, a.escala_id, mes, a, d.guarnicaoId, d.funcaoId, a.unidade_id, memo);
 
   await travaDaFaixa(tx, a.escala_id, a.data, a);
   const jaOcupaMsg = `Este militar já ocupa uma vaga de ${vaga.funcao} nesta guarnição.`;
@@ -385,10 +387,11 @@ export async function moverNoTurno(tx: Consulta, movimentos: Movimento[]): Promi
   if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = any($1::uuid[]) limit 1', [ids])).rows.length > 0) throw new Recusa(MSG_TIRE_O_ACUMULO);
   // as vagas de destino, por turno: a conferência e a contagem de depois de gravar valem no turno da alocação que se move
   const vagas = new Map<string, { vaga: VagaConferida; turno: (typeof lidas)[number]; guarnicaoId: string; funcaoId: string }>();
+  const memo = novoMemoDoPedido();
   for (const m of movimentos) {
     if (!m.para) continue;
     const a = alocacao.get(m.alocacaoId)!;
-    const vaga = await conferirVaga(tx, a.escala_id!, a.data.slice(0, 7), a, m.para.guarnicaoId, m.para.funcaoId, a.unidade_id);
+    const vaga = await conferirVaga(tx, a.escala_id!, a.data.slice(0, 7), a, m.para.guarnicaoId, m.para.funcaoId, a.unidade_id, memo);
     if (vaga.cnhExigida) {
       const motivo = motivoDaCnh(a, vaga.cnhExigida);
       if (motivo) throw new Recusa(motivo);

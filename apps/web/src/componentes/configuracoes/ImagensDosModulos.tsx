@@ -11,6 +11,7 @@ import { Button } from '@/componentes/ui/button';
 import { enderecoDaFoto } from '@/lib/evidencia';
 import { MODULOS } from '@/lib/modulos';
 import { daUnidade, nomeDoModulo } from '@/lib/modulos-da-inicial';
+import { useTemaDaConta } from '@/lib/tema-da-inicial';
 import { cn } from '@/lib/utils';
 
 const TIPOS = 'image/jpeg,image/png,image/webp';
@@ -18,12 +19,12 @@ const dataPorExtenso = (iso: string) => new Date(iso).toLocaleDateString('pt-BR'
 
 const iconeDe = (m: ModuloComBloco): LucideIcon => (m === 'laboratorio' ? FlaskConical : MODULOS.find((x) => x.id === m)!.icone);
 
-/** A amostra do bloco do módulo na tela inicial: a arte do sistema ou a foto da unidade sob o véu, com a borda e o nome. Só para ver; não é um link. */
-function Amostra({ modulo, unidadeId, imagem }: { modulo: ModuloComBloco; unidadeId: string; imagem: ImagemDoModulo }) {
+/** A amostra do bloco do módulo na tela inicial: a arte do sistema ou a foto da unidade sob o véu, com a borda e o nome. Só para ver; não é um link. No tema Claro da conta ela se pinta como o bloco claro da tela inicial (`data-amostra`). */
+function Amostra({ modulo, unidadeId, imagem, clara }: { modulo: ModuloComBloco; unidadeId: string; imagem: ImagemDoModulo; clara: boolean }) {
   const Icone = iconeDe(modulo);
   const foto = imagem.origem !== 'arte' && imagem.postaEm ? enderecoDaFoto(modulo, unidadeId, imagem.postaEm) : null;
   return (
-    <div data-modulo={modulo} className="v5-carta relative h-24 text-white">
+    <div data-modulo={modulo} data-amostra={clara ? 'clara' : undefined} className="v5-carta relative h-24 text-white">
       <span aria-hidden className="fundo chanfrado absolute inset-0 isolate overflow-hidden bg-casco2">
         {foto ? (
           <>
@@ -67,6 +68,7 @@ export function ImagensDosModulos({ unidadeId, sigla }: { unidadeId: string; sig
   const queryClient = useQueryClient();
   const { data, error, isPending } = useQuery(consultaImagens(unidadeId));
   const { salvando, travar } = useTrava();
+  const clara = useTemaDaConta() === 'claro';
   const [erro, setErro] = useState<string | null>(null);
   const escolhendo = useRef<ModuloComBloco | null>(null);
   const campo = useRef<HTMLInputElement>(null);
@@ -120,7 +122,7 @@ export function ImagensDosModulos({ unidadeId, sigla }: { unidadeId: string; sig
           const imagem = data.find((i) => i.modulo === m) ?? { modulo: m, origem: 'arte' as const, daUnidade: null, postaPor: null, postaEm: null };
           return (
             <li key={m} aria-label={nomeDoModulo(m)} className="grid content-start gap-2">
-              <Amostra modulo={m} unidadeId={unidadeId} imagem={imagem} />
+              <Amostra modulo={m} unidadeId={unidadeId} imagem={imagem} clara={clara} />
               <p className="text-apoio text-apagado"><Origem imagem={imagem} /></p>
               <div className={cn('flex flex-wrap gap-1.5')}>
                 {imagem.origem === 'propria' ? (

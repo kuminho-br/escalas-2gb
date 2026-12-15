@@ -1,6 +1,9 @@
 import { somarMeses, type EscalaDoMes, type FaixaDoDia } from 'contratos';
 import { diasDoMes } from 'dominio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Consulta } from '../src/banco/banco.ts';
+import { guarnicoesPorFaixa, montarEscalaDoMes } from '../src/escala/leitura.ts';
+import { ordemDoMes } from '../src/escala/ordem-do-mes.ts';
 import { hojeRecife } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
@@ -247,5 +250,37 @@ describe('na mesma guarnição e função, do mais antigo ao mais moderno (6.180
     } finally {
       await limpar(ids);
     }
+  });
+});
+
+// 6.213: as guarnições, as versões e os vínculos são lidos uma vez por pedido, e não de novo a cada função que precisa deles. Medido antes do corte, nesta escala (2 guarnições, 2 faixas): `guarnicoesPorFaixa` lia as
+// versões e a composição 4 vezes cada; `ordemDoMes`, 2 vezes cada; a Escala do mês inteira, 4. Agora, uma vez só.
+describe('as guarnições lidas uma vez por pedido (6.213)', () => {
+  /** Quantas vezes cada leitura de guarnição foi ao banco enquanto `fazer` rodava. */
+  async function leituras(fazer: (c: Consulta) => Promise<unknown>) {
+    const n = { versoes: 0, composicao: 0, vinculos: 0 };
+    const contador = {
+      query: (sql: string, params?: unknown[]) => {
+        if (/from guarnicao_versao where guarnicao_id = any/.test(sql)) n.versoes++;
+        if (/from composicao co join funcao/.test(sql)) n.composicao++;
+        if (/from escala_vinculo_versao where escala_id/.test(sql)) n.vinculos++;
+        return api.banco.query(sql, params);
+      },
+      exec: (sql: string) => api.banco.exec(sql),
+    } as Consulta;
+    await fazer(contador);
+    return n;
+  }
+
+  it('as guarnições de cada faixa leem as versões, a composição e os vínculos uma vez só', async () => {
+    expect(await leituras((c) => guarnicoesPorFaixa(c, escalaId, atual, api.ids.secao))).toEqual({ versoes: 1, composicao: 1, vinculos: 1 });
+  });
+
+  it('a ordem de escalação do mês lê uma vez só', async () => {
+    expect(await leituras((c) => ordemDoMes(c, escalaId, atual, api.ids.secao))).toEqual({ versoes: 1, composicao: 1, vinculos: 1 });
+  });
+
+  it('a Escala do mês inteira lê uma vez só (o conteúdo dela é o que os outros testes deste arquivo conferem)', async () => {
+    expect(await leituras((c) => montarEscalaDoMes(c, escalaId, atual, undefined, api.ids.secao))).toEqual({ versoes: 1, composicao: 1, vinculos: 1 });
   });
 });

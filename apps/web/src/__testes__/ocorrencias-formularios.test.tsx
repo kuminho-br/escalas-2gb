@@ -4,7 +4,9 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { abrir, chamadasA, corpoEnviado } from './apoio';
-import { ACIONADA, apiDeOcorrencias, CATALOGOS, DESPACHANTE, EM_ANDAMENTO, FINALIZADA, noDiaDoServico, ocorrencia, quando, servico } from './apoio-ocorrencias';
+import { googleDeMentira } from './apoio-google';
+import { limiteDoDiaAtingido } from '@/lib/google-maps';
+import { ACIONADA, apiDeOcorrencias, CATALOGOS, DESPACHANTE, EM_ANDAMENTO, FINALIZADA, noDiaDoServico, ocorrencia, PODE_TUDO, quando, servico } from './apoio-ocorrencias';
 
 noDiaDoServico();
 
@@ -436,5 +438,163 @@ describe('finalizar a reaberta', () => {
     await userEvent.click(within(janela).getByRole('button', { name: 'Finalizar como Trote' }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias/o-acionada/finalizar')).toBe(1));
     expect(corpoEnviado(f, 'POST /api/ocorrencias/o-acionada/finalizar')).toMatchObject({ encerradaEm: new Date(quando('18h52')).toISOString() });
+  });
+});
+
+// 6.210.3: o endereço (com as sugestões do Google), as coordenadas coladas e "Marcar no mapa". O Google é de mentira; sem a chave, nada vai ao Google.
+describe('o endereço e as coordenadas', () => {
+  const scripts = () => document.querySelectorAll('script[src*="googleapis"]');
+  const NOVA = ocorrencia({ id: 'o-nova', natureza: { id: 'n-aph', nome: 'Atendimento pré-hospitalar' } });
+  const abrirNova = async () => {
+    const api = apiDeOcorrencias(servico(), { 'POST /api/ocorrencias': { status: 201, corpo: NOVA } });
+    abrir('/ocorrencias');
+    await userEvent.click(await screen.findByRole('button', { name: 'Nova ocorrência' }));
+    const janela = await screen.findByRole('dialog', { name: 'Nova ocorrência' });
+    await escolher(janela, /^Natureza/, 'Atendimento pré-hospitalar');
+    await userEvent.selectOptions(within(janela).getByLabelText('Cidade'), 'Caruaru');
+    return { ...api, janela };
+  };
+  const registrar = (janela: HTMLElement) => userEvent.click(within(janela).getByRole('button', { name: 'Registrar e empenhar' }));
+
+  describe('sem a chave do Google', () => {
+    it('o endereço escrito vai com a ocorrência, não há "Marcar no mapa" e nada é pedido ao Google', async () => {
+      vi.stubEnv('VITE_GOOGLE_MAPS_KEY', '');
+      const { f, janela } = await abrirNova();
+      expect(scripts()).toHaveLength(0);
+      await userEvent.type(within(janela).getByLabelText('Endereço (opcional)'), 'Rua das Acácias, 120');
+      expect(within(janela).queryByRole('button', { name: 'Marcar no mapa' })).not.toBeInTheDocument();
+      expect(within(janela).queryByRole('listbox')).not.toBeInTheDocument();
+      await registrar(janela);
+      await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias')).toBe(1));
+      expect(corpoEnviado(f, 'POST /api/ocorrencias')).toMatchObject({ endereco: 'Rua das Acácias, 120' });
+      expect(corpoEnviado(f, 'POST /api/ocorrencias')).not.toHaveProperty('latitude');
+      expect(scripts()).toHaveLength(0);
+    });
+
+    it('as coordenadas coladas marcam o local e vão com a ocorrência', async () => {
+      vi.stubEnv('VITE_GOOGLE_MAPS_KEY', '');
+      const { f, janela } = await abrirNova();
+      await userEvent.click(within(janela).getByLabelText('Coordenadas (opcional)'));
+      await userEvent.paste('-8.0476, -34.877');
+      expect(within(janela).getByRole('status')).toHaveTextContent('Local marcado: -8.04760, -34.87700');
+      await registrar(janela);
+      await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias')).toBe(1));
+      expect(corpoEnviado(f, 'POST /api/ocorrencias')).toMatchObject({ latitude: -8.0476, longitude: -34.877 });
+    });
+
+    it('coordenadas em graus também valem; o que não é coordenada é dito, e a ocorrência não é registrada com ele', async () => {
+      vi.stubEnv('VITE_GOOGLE_MAPS_KEY', '');
+      const { f, janela } = await abrirNova();
+      const campo = within(janela).getByLabelText('Coordenadas (opcional)');
+      await userEvent.click(campo);
+      await userEvent.paste(`8°03'12"S 34°52'30"W`);
+      expect(within(janela).getByRole('status')).toHaveTextContent('Local marcado: -8.05333, -34.87500');
+      await userEvent.clear(campo);
+      await userEvent.type(campo, 'perto da ponte');
+      expect(within(janela).queryByRole('status')).not.toBeInTheDocument();
+      expect(within(janela).getByText('Não reconheci como coordenadas. Cole como -8.05, -34.9.')).toBeInTheDocument();
+      await registrar(janela);
+      expect(within(janela).getByRole('alert')).toHaveTextContent('Confira as coordenadas: cole como -8.05, -34.9 ou apague o campo.');
+      expect(chamadasA(f, 'POST /api/ocorrencias')).toBe(0);
+    });
+
+    it('na correção, as coordenadas da ocorrência vêm no campo e apagá-las manda as duas nulas', async () => {
+      vi.stubEnv('VITE_GOOGLE_MAPS_KEY', '');
+      const com = ocorrencia({ id: 'o-loc', latitude: -8.05, longitude: -34.9, endereco: 'Rua das Flores, 10', pode: PODE_TUDO });
+      const api = apiDeOcorrencias(servico({ ocorrencias: [com] }), { 'PATCH /api/ocorrencias/o-loc': { status: 200, corpo: com } });
+      abrir('/ocorrencias');
+      const detalhe = await abrirDetalhe(/Rua das Flores|Incêndio/);
+      await userEvent.click(within(detalhe).getByRole('button', { name: 'Editar' }));
+      const janela = await screen.findByRole('dialog', { name: 'Editar o acionamento' });
+      const campo = within(janela).getByLabelText('Coordenadas (opcional)');
+      expect(campo).toHaveValue('-8.05000, -34.90000');
+      await userEvent.clear(campo);
+      await userEvent.click(within(janela).getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(chamadasA(api.f, 'PATCH /api/ocorrencias/o-loc')).toBe(1));
+      expect(corpoEnviado(api.f, 'PATCH /api/ocorrencias/o-loc')).toEqual({ latitude: null, longitude: null });
+    });
+  });
+
+  describe('com a chave do Google (de mentira)', () => {
+    it('abrir a tela e o formulário não carrega o Google; só o texto do endereço (a partir de três letras) o pede', async () => {
+      vi.stubEnv('VITE_GOOGLE_MAPS_KEY', 'chave-ficticia-de-teste');
+      const { janela } = await abrirNova();
+      expect(scripts()).toHaveLength(0);
+      await userEvent.type(within(janela).getByLabelText('Endereço (opcional)'), 'Ru');
+      expect(scripts()).toHaveLength(0);
+      await userEvent.type(within(janela).getByLabelText('Endereço (opcional)'), 'a');
+      await waitFor(() => expect(scripts()).toHaveLength(1));
+      scripts().forEach((s) => s.remove());
+    });
+
+    it('sugere o endereço enquanto se digita (uma chamada depois da pausa) e escolher uma sugestão preenche o campo', async () => {
+      vi.stubEnv('VITE_GOOGLE_MAPS_KEY', 'chave-ficticia-de-teste');
+      const google = googleDeMentira({ sugestoes: ['Rua das Acácias, Boa Vista, Caruaru', 'Rua das Açucenas, Indianópolis, Caruaru'] });
+      const { janela } = await abrirNova();
+      const campo = within(janela).getByLabelText('Endereço (opcional)');
+      await userEvent.type(campo, 'Rua das Ac');
+      const lista = await within(janela).findByRole('listbox', { name: 'Sugestões de endereço' });
+      expect(within(lista).getAllByRole('option').map((o) => o.textContent)).toEqual(['Rua das Acácias, Boa Vista, Caruaru', 'Rua das Açucenas, Indianópolis, Caruaru']);
+      // uma chamada só para o texto inteiro: a pausa, e não uma por letra
+      expect(google.textos).toEqual(['Rua das Ac']);
+      await userEvent.click(within(lista).getByRole('option', { name: /Açucenas/ }));
+      expect(campo).toHaveValue('Rua das Açucenas, Indianópolis, Caruaru');
+      expect(within(janela).queryByRole('listbox')).not.toBeInTheDocument();
+      // escolher não pede de novo
+      await new Promise((r) => setTimeout(r, 600));
+      expect(google.textos).toEqual(['Rua das Ac']);
+      google.remover();
+    });
+
+    it('"Marcar no mapa" abre o mapa a pedido; o clique marca o ponto e "Usar este ponto" põe as coordenadas no campo', async () => {
+      vi.stubEnv('VITE_GOOGLE_MAPS_KEY', 'chave-ficticia-de-teste');
+      const google = googleDeMentira();
+      const { f, janela } = await abrirNova();
+      expect(google.mapas).toHaveLength(0);
+      await userEvent.click(within(janela).getByRole('button', { name: 'Marcar no mapa' }));
+      const mapa = await within(janela).findByRole('region', { name: 'Mapa para marcar o local' });
+      await waitFor(() => expect(google.mapas).toHaveLength(1));
+      expect(within(mapa).getByRole('button', { name: 'Usar este ponto' })).toBeDisabled();
+      google.clicarNoMapa(-8.0476, -34.877);
+      await userEvent.click(await within(mapa).findByRole('button', { name: 'Usar este ponto' }));
+      expect(within(janela).getByLabelText('Coordenadas (opcional)')).toHaveValue('-8.04760, -34.87700');
+      expect(within(janela).queryByRole('region', { name: 'Mapa para marcar o local' })).not.toBeInTheDocument();
+      await registrar(janela);
+      await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias')).toBe(1));
+      expect(corpoEnviado(f, 'POST /api/ocorrencias')).toMatchObject({ latitude: -8.0476, longitude: -34.877 });
+      google.remover();
+    });
+
+    it('a chave recusada nas sugestões (REQUEST_DENIED) não vira o limite do dia: o mapa segue disponível', async () => {
+      vi.stubEnv('VITE_GOOGLE_MAPS_KEY', 'chave-ficticia-de-teste');
+      localStorage.clear();
+      const google = googleDeMentira({ falhaDasSugestoes: new Error('REQUEST_DENIED') });
+      const { janela } = await abrirNova();
+      await userEvent.type(within(janela).getByLabelText('Endereço (opcional)'), 'Rua das Ac');
+      await waitFor(() => expect(google.textos).toHaveLength(1));
+      await new Promise((r) => setTimeout(r, 100));
+      expect(limiteDoDiaAtingido()).toBe(false);
+      google.remover();
+      localStorage.clear();
+    });
+
+    it('o limite do dia nas sugestões: avisa, guarda o limite e não pede mais; o endereço escrito segue valendo', async () => {
+      vi.stubEnv('VITE_GOOGLE_MAPS_KEY', 'chave-ficticia-de-teste');
+      localStorage.clear();
+      const google = googleDeMentira({ falhaDasSugestoes: new Error('OVER_QUERY_LIMIT') });
+      const { f, janela } = await abrirNova();
+      const campo = within(janela).getByLabelText('Endereço (opcional)');
+      await userEvent.type(campo, 'Rua das Ac');
+      expect(await within(janela).findByText('As sugestões voltam amanhã. Escreva o endereço inteiro.')).toBeInTheDocument();
+      expect(limiteDoDiaAtingido()).toBe(true);
+      await userEvent.type(campo, 'ácias');
+      await new Promise((r) => setTimeout(r, 600));
+      expect(google.textos).toHaveLength(1);
+      await registrar(janela);
+      await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias')).toBe(1));
+      expect(corpoEnviado(f, 'POST /api/ocorrencias')).toMatchObject({ endereco: 'Rua das Acácias' });
+      google.remover();
+      localStorage.clear();
+    });
   });
 });

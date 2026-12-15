@@ -78,7 +78,7 @@ describe('a Tabela e o Histórico', () => {
     rotas[ROTA_DA_TABELA] = { status: 200, corpo: tabela({ dia: '2026-12-13', emAndamento: false, ocorrencias: [COM_AREA], contagens: { todas: 1, acionada: 0, em_andamento: 0, finalizada: 1, anulada: 0 } }) };
     await userEvent.click(within(screen.getByRole('group', { name: 'Dia de serviço' })).getByRole('button', { name: '13/12' }));
     expect(await screen.findByRole('heading', { name: 'Histórico' })).toBeInTheDocument();
-    expect(screen.getByText(MSG_DIA_ENCERRADO)).toHaveTextContent(/até as 08h.*nível de acesso.*competência Ocorrências.*auditoria/);
+    expect(screen.getByText(MSG_DIA_ENCERRADO).textContent).toBe('Quem despacha corrige a finalizada até as 08h seguintes à finalização; depois, só quem tem nível de acesso ou a competência Ocorrências.');
     expect(pedidosA(f, '/api/ocorrencias/tabela').some((u) => u.includes('dia=2026-12-13'))).toBe(true);
     await userEvent.click(within(screen.getByRole('group', { name: 'Dia de serviço' })).getByRole('button', { name: /14\/12/ }));
     expect(await screen.findByRole('heading', { name: 'Tabela' })).toBeInTheDocument();
@@ -121,8 +121,14 @@ describe('a Tabela e o Histórico', () => {
     expect(within(leitura).queryByRole('button', { name: /Reabrir|Corrigir encerramento|Finalizar|Atualizar andamento/ })).not.toBeInTheDocument();
     await userEvent.click(within(leitura).getByRole('button', { name: 'Fechar o detalhe' }));
     await userEvent.click(await screen.findByRole('button', { name: /Atendimento pré-hospitalar/ }));
-    await userEvent.click(await screen.findByRole('button', { name: /Reabrir/ }));
+    const reabrir = await screen.findByRole('button', { name: /Reabrir/ });
+    await userEvent.click(reabrir);
     await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias/o-finalizada/reabrir')).toBe(1));
+    // o toque duplo não reabre de novo: o botão fica desligado enquanto grava e uns 2 s depois
+    expect(reabrir).toBeDisabled();
+    await userEvent.click(reabrir);
+    expect(chamadasA(f, 'POST /api/ocorrencias/o-finalizada/reabrir')).toBe(1);
+    await waitFor(() => expect(reabrir).toBeEnabled(), { timeout: 3500 });
   });
 });
 
