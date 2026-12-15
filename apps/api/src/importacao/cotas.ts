@@ -19,7 +19,7 @@ const COLUNAS = {
   prioridade: { rotulo: 'PRIORIDADE', obrigatoria: false, ajuda: `1 é preenchida primeiro (até ${MAX_PRIORIDADE}). Vazio segue a ordem das linhas do mês.` },
 } satisfies Record<string, ColunaModelo>;
 
-type Linha = { linha: number; mes: string; servicoId: string; servico: string; dona: string; fixo: boolean; daCadeia: boolean; quantidade: number; prioridade: number; vale: string };
+type Linha = { linha: number; mes: string; servicoId: string; servico: string; dona: string; daCadeia: boolean; quantidade: number; prioridade: number; vale: string };
 type Plano = { novas: Linha[]; alteradas: { id: string; quantidade: number; prioridade: number }[] };
 
 /**
@@ -203,7 +203,7 @@ export const importadorCotas: Importador<Plano> = {
       // prioridade vazia: a posição da linha entre as aceitas do mês
       const posicao = (ordemNoMes.get(mes) ?? 0) + 1;
       ordemNoMes.set(mes, posicao);
-      lidas.push({ linha: l.linha, mes, servicoId: servico.id, servico: servico.nome, dona: servico.dona, fixo: servico.fixo, daCadeia: servico.da_cadeia, quantidade, prioridade: pBruta ? Number(pBruta) : posicao, vale: valeAgora });
+      lidas.push({ linha: l.linha, mes, servicoId: servico.id, servico: servico.nome, dona: servico.dona, daCadeia: servico.da_cadeia, quantidade, prioridade: pBruta ? Number(pBruta) : posicao, vale: valeAgora });
     }
 
     // contra o que já está no sistema (só os meses da planilha)

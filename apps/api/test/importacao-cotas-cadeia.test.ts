@@ -129,9 +129,12 @@ describe('a importação igual à tela (6.218.1)', () => {
   });
 
   it('a importação repetida não grava nada (a linha recusada não vira cota, e a que entrou segue igual)', async () => {
-    const linhas: Celula[][] = [['2027-07', '', '', 'JES', 5, 2]];
+    const linhas: Celula[][] = [['2027-09', '', '', 'JES', 5, 2], ['2027-09', '', 'Plantão do GB', '', 4, 1]];
+    // a primeira vez: a linha da escala com serviço de cima é recusada, a do JES entra
+    expect((await importar(semProprio, linhas, true)).gravados).toBe(1);
     const previa = await importar(semProprio, linhas);
-    expect(previa).toMatchObject({ novos: [], alterados: [], iguais: 1, problemas: [] });
+    expect(previa).toMatchObject({ novos: [], alterados: [], iguais: 1 });
+    expect(previa.problemas).toHaveLength(1);
     expect((await importar(semProprio, linhas, true)).gravados).toBe(0);
   });
 });
