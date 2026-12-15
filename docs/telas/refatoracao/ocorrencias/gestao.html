@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Registro de ocorrências: depois do serviço</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../minha-ficha/minha-ficha.css">
+<link rel="stylesheet" href="ocorrencias.css">
+<link rel="stylesheet" href="gestao.css">
+</head>
+<body>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>Registro de ocorrências: depois do serviço</h1>
+  <p>A segunda prancha do módulo de ocorrências. A <a class="voltar" href="index.html">primeira</a> cobre o serviço em si: o despachante, o chefe da guarnição, as guarnições e o mapa. Esta cobre o que vem depois e em volta: consultar o que houve, tirar os números para a DInter/1 e manter as listas que o módulo usa.</p>
+  <p class="menor">Prancha 2, de 14/12/2026, pedida pela CONCEPÇÃO com a modelagem de <code>docs/ideias/ocorrencias.md</code>. Tudo aqui é inventado: nomes, viaturas, números e os municípios de cada SB. <b>O Espelho do Mapa foi desenhado pela descrição da modelagem</b> (natureza por SB por turno), sem o modelo da planilha da DInter/1, e você o aprovou assim. Aprovada por você em 15/12/2026 e enviada à PLANEJAMENTO.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#menu">O menu</a><a href="#tabela">Tabela e histórico</a><a href="#espelho">Espelho do Mapa</a><a href="#florestais">Incêndios florestais</a><a href="#quem">Quem despacha</a><a href="#classificacao">Classificação</a><a href="#motivos">Motivos</a><a href="#area">Área de atendimento</a><a href="#regras">As regras</a><a href="#decidir">O que você decidiu</a></nav>
+</header>
+
+<section class="bloco" id="menu">
+  <div class="regra">
+    <h2>O menu do módulo</h2>
+    <p>Três grupos. O primeiro é o do serviço, que todos os que veem ocorrências usam. O segundo é o dos números. O terceiro só aparece para quem mantém as listas.</p>
+  </div>
+  <div class="og-menu">
+    <section><h3>O serviço</h3><ul><li>Ocorrências<small>Os cartões por estado. É onde o módulo abre.</small></li><li>Guarnições do dia<small>Disponível, empenhada ou indisponível.</small></li><li>Mapa<small>Só carrega quando alguém abre.</small></li></ul></section>
+    <section><h3>Os números</h3><ul><li>Tabela<small>O serviço de hoje, uma linha por ocorrência.</small></li><li>Histórico<small>Os serviços anteriores, na mesma tabela.</small></li><li>Espelho do Mapa<small>A matriz da DInter/1, por dia de serviço.</small></li><li>Incêndios florestais<small>O relatório, por dia de serviço.</small></li></ul></section>
+    <section><h3>As listas</h3><ul><li>Quem despacha<small>O gestor mantém os habilitados.</small></li><li>Classificação<small>Natureza, grupo e subgrupo. Do administrador.</small></li><li>Motivos de finalização<small>Do administrador.</small></li><li>Área de atendimento<small>Do 2º GB, ou de quem tem a competência Ocorrências.</small></li></ul></section>
+  </div>
+</section>
+
+<section class="bloco largo" id="tabela">
+  <div class="regra">
+    <h2>Tabela e histórico</h2>
+    <p>São a mesma tela. "Tabela" é o dia de serviço que está correndo; ao escolher um dia anterior, ela vira "Histórico". Uma linha por ocorrência, da mais recente para a mais antiga, com o filtro pelo estado e pela SB.</p>
+    <p>No histórico, uma faixa lembra que o dia está encerrado e quem ainda pode corrigir. A anulada continua na lista, riscada e em cinza, e não entra em conta nenhuma.</p>
+    <p class="nota">Troque o dia e os filtros. No sistema, clicar numa linha abre o mesmo detalhe da primeira prancha.</p>
+  </div>
+  <figure><div class="oc-moldura"><div data-og-tabela></div></div></figure>
+</section>
+
+<section class="bloco largo" id="espelho">
+  <div class="regra">
+    <h2>Espelho do Mapa</h2>
+    <p>A matriz que o despachante passa para a planilha oficial: as naturezas nas linhas, as SBs nas colunas, cada uma com o 1º e o 2º turno. Embaixo das naturezas, as linhas próprias dos motivos que não contam pela natureza. Ninguém preenche nada: os números saem das ocorrências finalizadas.</p>
+    <p><b>Cada número se explica.</b> Clicar num número mostra, logo abaixo, as ocorrências que ele soma. É o que faltava para conferir uma diferença sem abrir a planilha.</p>
+    <p>No dia que ainda está correndo, uma faixa amarela avisa que os números mudam e quantas ocorrências abertas ainda não entraram.</p>
+    <p class="nota">Clique num número. Troque o dia para ver o serviço em andamento.</p>
+  </div>
+  <figure><div class="oc-moldura"><div data-og-espelho></div></div></figure>
+</section>
+
+<section class="bloco largo" id="florestais">
+  <div class="regra">
+    <h2>Incêndios florestais</h2>
+    <p>O relatório da DInter/1, pronto por dia de serviço. Entram os incêndios em vegetação finalizados como "Atendida". A área é a que foi informada ao finalizar, e o tempo de atuação sai dos horários que a guarnição marcou.</p>
+  </div>
+  <figure><div class="oc-moldura"><div data-og-relatorio></div></div></figure>
+</section>
+
+<section class="bloco largo" id="quem">
+  <div class="regra">
+    <h2>Quem despacha</h2>
+    <p>A tela junta os três caminhos, para o gestor ver de uma vez quem pode registrar ocorrência agora: quem a escala pôs na função de despachante, quem assumiu o despacho neste serviço e os habilitados, que despacham a qualquer hora. Só a lista de habilitados se altera aqui; as outras duas são consulta.</p>
+    <p class="nota">Habilite um militar e tire outro. "Quem só consulta" vê a mesma tela, sem os botões.</p>
+  </div>
+  <div class="mf-escolhas" data-og-escolhas></div>
+  <figure><div class="oc-moldura"><div data-og-despacho></div></div></figure>
+</section>
+
+<section class="bloco largo" id="classificacao">
+  <div class="regra">
+    <h2>Classificação das ocorrências</h2>
+    <p>Os três níveis lado a lado: escolher a natureza mostra os grupos dela, e escolher o grupo mostra os subgrupos. No subgrupo fica a marca "Pede área atingida", que faz o formulário de finalizar pedir a área e põe a ocorrência no relatório de incêndios florestais.</p>
+    <p>Embaixo, o que os despachantes escreveram como "Outro", com quantas vezes apareceu. "Virar item da lista" cria o subgrupo e passa as ocorrências antigas para ele.</p>
+    <p class="nota">Navegue pelos níveis e transforme um "Outro" em item.</p>
+  </div>
+  <figure><div class="oc-moldura"><div data-og-tax></div></div></figure>
+</section>
+
+<section class="bloco largo" id="motivos">
+  <div class="regra">
+    <h2>Motivos de finalização</h2>
+    <p>Uma linha por motivo. O que importa é como cada um conta no Mapa: pela natureza, numa linha própria ou não conta. O nome da linha só existe quando a linha é própria.</p>
+  </div>
+  <figure><div class="oc-moldura"><div data-og-motivos></div></div></figure>
+</section>
+
+<section class="bloco largo" id="area">
+  <div class="regra">
+    <h2>Área de atendimento</h2>
+    <p>Cada município aponta para uma SB. O município sem SB fica em amarelo, para ninguém esquecer. Ao lado, as SBs que atuam em qualquer lugar, como o Mergulho.</p>
+  </div>
+  <figure><div class="oc-moldura"><div data-og-area></div></div></figure>
+</section>
+
+<section class="bloco" id="regras">
+  <div class="regra">
+    <h2>As regras</h2>
+    <ul class="mf-lista">
+      <li><b>Tabela e histórico:</b> a mesma tabela. O seletor do dia de serviço troca o nome da tela. Colunas: acionada (com o turno), estado, ocorrência, cidade e SB, guarnições, encerramento e despachante.</li>
+      <li><b>Dia encerrado:</b> faixa no alto dizendo quem ainda corrige. Para os outros, a linha abre só para ler.</li>
+      <li><b>Anulada:</b> riscada e em cinza, com o selo próprio. Aparece na tabela e no histórico; não aparece no Espelho nem no relatório.</li>
+      <li><b>Espelho:</b> linhas na ordem do cadastro (as naturezas, depois as linhas próprias), colunas por SB com 1º e 2º turno, e os totais. Zero aparece apagado. Cada número é um botão que lista as ocorrências somadas.</li>
+      <li><b>Serviço em andamento:</b> faixa amarela no Espelho, com quantas ocorrências abertas faltam entrar.</li>
+      <li><b>Exportar:</b> no Espelho e nos incêndios florestais, baixa a planilha no modelo da DInter/1.</li>
+      <li><b>Incêndios florestais:</b> hora, cidade e SB, subgrupo, área como foi informada, tempo de atuação (de "chegou ao local" a "saiu do local") e guarnições.</li>
+      <li><b>Quem despacha:</b> três quadros (pela escala, assumiram, habilitados). O gestor inclui e tira habilitados; cada um mostra quem incluiu e quando.</li>
+      <li><b>Classificação:</b> três colunas, uma por nível. "Pede área atingida" fica no subgrupo. Carga por planilha no modelo fixo, com prévia e erro linha a linha.</li>
+      <li><b>"Outro" para revisar:</b> o texto, onde foi escrito, quantas vezes e "Virar item da lista".</li>
+      <li><b>Área de atendimento:</b> uma SB por município; o município sem SB em amarelo; as SBs que atuam em qualquer lugar numa lista à parte.</li>
+      <li><b>No celular:</b> as tabelas rolam para os lados dentro do próprio quadro; os três níveis da classificação empilham.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>O que você decidiu (15/12/2026)</h2>
+  <ul>
+    <li><b>O Espelho do Mapa</b> como está desenhado: naturezas nas linhas, SBs nas colunas com 1º e 2º turno, as linhas próprias dos motivos embaixo e os totais.</li>
+    <li><b>Tabela e histórico numa tela só</b>, trocada pelo dia de serviço.</li>
+    <li><b>O histórico sem a miniatura do mapa</b>; o mapa só carrega a pedido.</li>
+    <li><b>Cada número do Espelho é um botão</b> que lista as ocorrências que ele soma.</li>
+    <li><b>A faixa "Em paralelo com o AppSheet"</b> no Espelho, com os dias seguidos sem diferença, até a virada.</li>
+    <li><b>"Quem despacha" numa tela só</b>, com os escalados, quem assumiu e os habilitados.</li>
+    <li><b>Aprovada</b> e enviada à PLANEJAMENTO; a VALIDAÇÃO e a CONCEPÇÃO foram avisadas.</li>
+  </ul>
+  <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
+</section>
+</div>
+<div class="og-recado" data-og-aviso hidden></div>
+<script src="gestao.js"></script>
+</body>
+</html>
