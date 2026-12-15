@@ -356,7 +356,7 @@ function GradeGeral() {
         )}
         {grade && podePermutar && (
           <div className="ml-auto flex flex-wrap items-center gap-2 self-end">
-            <Button type="button" variant="secundario" data-botao-lote aria-pressed={lote.ligado} onClick={() => (lote.ligado ? lote.concluir() : lote.ligar())} className="aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-white aria-pressed:hover:bg-tinta">
+            <Button type="button" variant="secundario" data-botao-lote aria-pressed={lote.ligado} onClick={() => (lote.ligado ? lote.concluir() : lote.ligar())} className="aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-superficie aria-pressed:hover:bg-tinta">
               <ListChecks aria-hidden />
               Em lote
             </Button>

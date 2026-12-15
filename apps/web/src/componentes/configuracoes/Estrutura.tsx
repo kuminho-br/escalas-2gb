@@ -86,7 +86,7 @@ export function Estrutura({ raizes, unidadeDoCabecalho }: { raizes: UnidadeDeTra
               <ChevronRight aria-hidden className={`size-4 transition-transform ${aberta ? 'rotate-90' : ''}`} />
             </Button>
           ) : <span aria-hidden className="size-8 shrink-0" />}
-          <span className={`font-cond text-nome font-semibold ${profundidade === 0 ? 'text-vinho' : ''}`}>{no.sigla}</span>
+          <span className={`font-cond text-nome font-semibold ${profundidade === 0 ? 'text-vinho-texto' : ''}`}>{no.sigla}</span>
           <span className="min-w-0 flex-[1_1_9rem] truncate text-sm text-apagado">{no.nome}</span>
           <span className="rounded border border-linha px-1.5 text-apoio text-apagado">{no.tipo.nome}</span>
           {no.ligados.militaresNaArvore > 0 && (

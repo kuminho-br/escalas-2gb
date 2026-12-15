@@ -61,7 +61,7 @@ export function FaixaDoMes({ etapa, ocupado, podeAbrir, aoAbrir, semSaldo, extra
                   aria-hidden
                   className={cn(
                     'mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border text-apoio leading-none font-semibold',
-                    i === atual ? 'border-tinta bg-tinta text-white' : i < atual ? 'border-tinta text-tinta' : 'border-encaixe text-apagado',
+                    i === atual ? 'border-tinta bg-tinta text-superficie' : i < atual ? 'border-tinta text-tinta' : 'border-encaixe text-apagado',
                   )}
                 >
                   {i < atual ? <Check className="size-3.5" strokeWidth={2.5} /> : i + 1}

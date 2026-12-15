@@ -126,7 +126,7 @@ describe('serviços', () => {
     expect(linhas[0]).toHaveStyle({ left: '0%' });
     expect(linhas[1]).toHaveStyle({ left: '100%' });
     for (const l of linhas) {
-      expect(l).toHaveClass('bg-vinho');
+      expect(l).toHaveClass('bg-vinho-texto');
       expect(l).not.toHaveClass('border-dashed');
     }
   });

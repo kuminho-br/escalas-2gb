@@ -67,7 +67,7 @@ const BOTAO_DA_FOTO = 'max-sm:min-h-11';
 
 function Miniatura({ src, numero }: { src: string; numero: number }) {
   return (
-    <a href={src} target="_blank" rel="noreferrer" className={`${QUADRO} block focus-visible:outline-2 focus-visible:outline-vinho`}>
+    <a href={src} target="_blank" rel="noreferrer" className={`${QUADRO} block focus-visible:outline-2 focus-visible:outline-vinho-texto`}>
       <img src={src} alt={`Foto ${numero} da instrução`} className="size-full object-cover" />
     </a>
   );
@@ -137,7 +137,7 @@ export function FotosDoRegistro({ unidadeId, guardadas, podeApagar, novas }: { u
         ))}
         {novas && (
           <li>
-            <label className={`${QUADRO} grid cursor-pointer place-content-center justify-items-center gap-1 border-dashed border-encaixe bg-superficie text-corpo font-medium transition-colors hover:bg-passa focus-within:outline-2 focus-within:outline-vinho`}>
+            <label className={`${QUADRO} grid cursor-pointer place-content-center justify-items-center gap-1 border-dashed border-encaixe bg-superficie text-corpo font-medium transition-colors hover:bg-passa focus-within:outline-2 focus-within:outline-vinho-texto`}>
               <Camera aria-hidden className="size-5" />
               Pôr foto
               <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { const escolhidas = [...(e.target.files ?? [])]; e.target.value = ''; void novas.acrescentar(escolhidas); }} />

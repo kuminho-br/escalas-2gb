@@ -126,6 +126,12 @@ export type MinhaFicha = {
   abonoPermanencia: boolean;
 };
 
-/** As preferências da própria conta (6.102.9): hoje, "Som e vibração", que vale em todo aparelho em que a pessoa entrar. Desligado por padrão. */
-export const PreferenciasDaConta = z.object({ somEVibracao: z.boolean() });
+/** O tema da conta (6.208): "padrao" é a tela inicial escura e o resto claro; "escuro", tudo escuro; "claro" (a tela inicial clara) ainda não é oferecido pelo site. */
+export const Tema = z.enum(['padrao', 'claro', 'escuro']);
+export type Tema = z.infer<typeof Tema>;
+
+/** As preferências da própria conta, que valem em todo aparelho em que a pessoa entrar: "Som e vibração" (6.102.9) e o tema (6.208). Cada pedido leva o que mudou; o resto fica como está. */
+export const PreferenciasDaConta = z
+  .object({ somEVibracao: z.boolean().optional(), tema: Tema.optional() })
+  .refine((p) => p.somEVibracao !== undefined || p.tema !== undefined, { message: 'Diga o que mudar.' });
 export type PreferenciasDaConta = z.infer<typeof PreferenciasDaConta>;

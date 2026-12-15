@@ -46,7 +46,7 @@ function Missoes() {
               type="button"
               aria-pressed={aba === chave}
               onClick={() => void navegar({ search: { aba: chave } })}
-              className="inline-flex min-h-8 items-center rounded-xs px-3 text-apoio font-medium text-tinta transition-colors hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-white max-md:min-h-11"
+              className="inline-flex min-h-8 items-center rounded-xs px-3 text-apoio font-medium text-tinta transition-colors hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-superficie max-md:min-h-11"
             >
               {rotulo}
             </button>

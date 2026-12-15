@@ -11,8 +11,8 @@ export function AvisoDeSalaAberta() {
   return (
     <section aria-label="Quiz aberto" className="mt-4 grid gap-2">
       {salas.map((s) => (
-        <div key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-superficie border-2 border-vinho bg-superficie px-4 py-3">
-          <Gauge aria-hidden className="size-8 shrink-0 text-vinho" strokeWidth={1.75} />
+        <div key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-superficie border-2 border-vinho-texto bg-superficie px-4 py-3">
+          <Gauge aria-hidden className="size-8 shrink-0 text-vinho-texto" strokeWidth={1.75} />
           <p className="min-w-0 flex-1 text-corpo">
             <span className="block font-cond text-nome font-semibold">O quiz da instrução está aberto</span>
             {`${s.baralho}, ${s.unidadeSigla}`}

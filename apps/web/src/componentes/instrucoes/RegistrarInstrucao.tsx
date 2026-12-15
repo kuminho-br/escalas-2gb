@@ -39,7 +39,7 @@ function QuemSaiu({ s }: { s: SaiuPorAfastamento }) {
       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-apoio text-apagado">
         <SetaDeSaida />
         <span>
-          saiu {s.posto} <b className="font-cond text-corpo leading-[18px] font-semibold line-through decoration-vinho decoration-[1.5px]">{s.nomeGuerra}</b> <span>{motivoDoAfastamento(s.afastamento)}</span>
+          saiu {s.posto} <b className="font-cond text-corpo leading-[18px] font-semibold line-through decoration-vinho-texto decoration-[1.5px]">{s.nomeGuerra}</b> <span>{motivoDoAfastamento(s.afastamento)}</span>
         </span>
       </span>
     </li>

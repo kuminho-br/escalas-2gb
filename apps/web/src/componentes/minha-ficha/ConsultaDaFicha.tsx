@@ -20,7 +20,7 @@ export function CabecalhoDoMilitar({ ficha: f }: { ficha: MinhaFicha }) {
     f.comportamento ? `Comportamento ${f.comportamento.toLowerCase()}` : null,
   ];
   return (
-    <section aria-label="Resumo do militar" className="grid gap-0.5 rounded-superficie border border-linha bg-superficie px-4.5 py-4 shadow-[inset_4px_0_0_var(--color-vinho)]">
+    <section aria-label="Resumo do militar" className="grid gap-0.5 rounded-superficie border border-linha bg-superficie px-4.5 py-4 shadow-[inset_4px_0_0_var(--color-vinho-texto)]">
       <p className="font-cond text-titulo font-semibold tracking-[0.01em]">
         <span className="font-sans text-nome font-medium tracking-normal text-apagado">{f.postoGrad}</span> <span>{f.nomeGuerra}</span>
       </p>

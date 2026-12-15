@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, redirect, useLocation } from '@tanstack/react-router';
 import { JustificarPassado } from '@/componentes/JustificarPassado';
 import { PesquisaDoPeculio } from '@/componentes/peculio/EstadoDaPesquisa';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { consultaEu, temAssunto, type Eu } from '@/api/eu';
 import { ProvedorDeAjuda } from '@/componentes/ajuda/ProvedorDeAjuda';
 import { ProvedorDeResposta } from '@/componentes/resposta/ProvedorDeResposta';
@@ -17,6 +17,7 @@ import { Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useContarEntradas } from '@/lib/acessos';
 import { sincronizarSomEVibracao } from '@/lib/sensacao';
+import { aplicarTema } from '@/lib/tema-da-inicial';
 import { useSomDoClique } from '@/lib/som-do-clique';
 import { moduloDoEndereco, TELAS_DE_LEITURA } from '@/lib/modulos';
 import { escolherUnidade, lerUnidadeDeConsulta, lerUnidadeGuardada } from '@/lib/unidade-de-trabalho';
@@ -58,6 +59,11 @@ function Casca() {
   useSomDoClique(local.pathname === '/');
   // "Som e vibração" (6.102.9): ao entrar vale o da conta, e o aparelho a copia
   useEffect(() => sincronizarSomEVibracao(eu.somEVibracao), [eu.usuario.id]);
+  // o tema da conta (6.208) vale em todas as telas de dentro; ao sair (login), volta o claro
+  useLayoutEffect(() => {
+    aplicarTema(eu.tema ?? 'padrao');
+    return () => aplicarTema('padrao');
+  }, [eu.usuario.id, eu.tema]);
   const modulo = moduloDoEndereco(local.pathname, local.search as Record<string, unknown>);
   // o trilho é do módulo em que a pessoa está; na tela inicial e na Minha ficha não há
   const comTrilho = modulo !== null && modulo.itens.length > 0;

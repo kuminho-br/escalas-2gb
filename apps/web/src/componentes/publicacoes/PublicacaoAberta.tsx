@@ -140,7 +140,7 @@ function Anexo({ publicacao: p }: { publicacao: Publicada }) {
   const a = p.anexo!;
   const Icone = a.tipo === 'link' ? Link2 : FileText;
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-controle border-l-4 border-vinho bg-passa px-3.5 py-3">
+    <div className="flex flex-wrap items-center gap-3 rounded-controle border-l-4 border-vinho-texto bg-passa px-3.5 py-3">
       <Icone aria-hidden className="size-6 flex-none" />
       <span className="grid min-w-0 flex-1">
         <b className="text-corpo font-semibold [overflow-wrap:anywhere]">{a.nome}</b>

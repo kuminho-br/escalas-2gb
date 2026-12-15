@@ -139,7 +139,7 @@ export function DegrausDaUnidade({ arvore, unidade, soConsulta, acessoDe, aoEsco
               role="option"
               aria-selected={escolhida}
               onClick={() => escolherOpcao(i, n)}
-              className="flex w-full items-center gap-2.5 rounded-controle border-l-3 border-transparent p-2 text-left hover:bg-fundo focus-visible:bg-fundo aria-selected:border-vinho"
+              className="flex w-full items-center gap-2.5 rounded-controle border-l-3 border-transparent p-2 text-left hover:bg-fundo focus-visible:bg-fundo aria-selected:border-vinho-texto"
             >
               <span className="grid min-w-0 flex-1 gap-0.5">
                 <b className="font-cond text-corpo leading-none font-semibold text-tinta">{n.sigla}</b>
@@ -238,7 +238,7 @@ export function DegrausDaUnidade({ arvore, unidade, soConsulta, acessoDe, aoEsco
               aria-haspopup="listbox"
               onClick={() => (aberto === caminho.length ? fechar() : setAberto(caminho.length))}
               title={proximo.obrigatorio ? undefined : proximo.rotulo}
-              className={cn(DEGRAU, 'border-dashed', proximo.obrigatorio && 'border-vinho text-vinho hover:text-vinho')}
+              className={cn(DEGRAU, 'border-dashed', proximo.obrigatorio && 'border-vinho-texto text-vinho-texto hover:text-vinho-texto')}
             >
               <span className={cn('truncate', !proximo.obrigatorio && 'md:max-lg:sr-only')}>{proximo.obrigatorio ? `Escolha: ${proximo.rotulo.toLocaleLowerCase('pt-BR')}` : proximo.rotulo}</span>
               <ChevronDown aria-hidden className="size-3.5 shrink-0" />
