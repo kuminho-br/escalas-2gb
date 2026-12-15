@@ -382,3 +382,21 @@ describe('as cotas das unidades de baixo', () => {
     expect((await abaixo(api.ids.gb, MES, 'semPapel')).status).toBe(403);
   });
 });
+
+// 6.206: as siglas na ordem dos números: a "10ª SB" vem depois da "2ª SB"
+describe('a ordem das unidades de baixo (6.206)', () => {
+  it('1ª, 2ª e 10ª SB, nessa ordem', async () => {
+    const MES = '2045-07';
+    const decima = await inserir(api.banco, 'unidade', { mae_id: api.ids.gb, sigla: '10ª SB', nome: '10ª Seção de Bombeiros', tipo: 'secao', desde: '2026-01-01' });
+    const servico = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Operação da ordem', tipo: 'diaria', cor: '#123456' });
+    try {
+      for (const u of [decima, outraSecao, api.ids.secao]) await inserir(api.banco, 'cota', { mes: `${MES}-01`, unidade_id: u, servico_id: servico, quantidade: 1, prioridade: 1 });
+      const corpo = (await (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.gb}/cotas/abaixo?mes=${MES}`)).json()) as CotasDaUnidadeAbaixo[];
+      expect(corpo.map((x) => x.sigla)).toEqual(['1ª SB', '2ª SB', '10ª SB']);
+    } finally {
+      await api.banco.query('delete from cota where servico_id = $1', [servico]);
+      await api.banco.query('delete from servico where id = $1', [servico]);
+      await api.banco.query('delete from unidade where id = $1', [decima]);
+    }
+  });
+});

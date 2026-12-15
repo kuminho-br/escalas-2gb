@@ -26,6 +26,7 @@ import {
 } from 'contratos';
 import { cnhHabilitadas, diasDoMes } from 'dominio';
 import { Hono, type Context } from 'hono';
+import { porSigla } from '../arvore.ts';
 import { alcancesDe, CADASTRO, ehAdministrador, exigirAdministradorRaiz, exigirAlgumPapel, exigirPapel, exigirSessao, podeNoAssunto, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
@@ -410,9 +411,10 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (negado) return negado;
     const hoje = hojeRecife();
     const { rows } = await dep.banco.query<UnidadeDeLotacao>(
-      `select u.id, u.sigla, u.nome, u.mae_id as "maeId" from unidade u where (u.ate is null or u.ate >= $1::date) order by u.sigla, u.caminho`,
+      `select u.id, u.sigla, u.nome, u.mae_id as "maeId" from unidade u where (u.ate is null or u.ate >= $1::date) order by u.caminho`,
       [hoje],
     );
+    rows.sort((a, b) => porSigla(a.sigla, b.sigla));
     // a soma (6.93.1): as unidades que a pessoa cuida no Pecúlio, pela hierarquia (as de baixo do nível dela) e pelas competências (a unidade fixa, com ou sem as de baixo)
     const alcances = await alcancesDe(dep.banco, c.get('usuarioId'), 'peculio', hoje);
     const cobertas = new Set(

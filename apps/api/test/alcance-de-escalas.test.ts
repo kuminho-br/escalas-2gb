@@ -73,6 +73,18 @@ describe('o alcance de Escalas', () => {
     ]);
   });
 
+  it('a ordem pela sigla segue os números: a 2ª SB antes da 10ª SB (6.206)', async () => {
+    await apagar();
+    const gb = await idDe('2º GB');
+    const decima = await inserir(banco, 'unidade', { mae_id: gb, sigla: '10ª SB', nome: '10ª Seção de Bombeiros', tipo: 'secao', desde: '2026-01-01' });
+    await competencia({ unidade: sb1, alcance: decima });
+    await competencia({ unidade: sb1, alcance: outra });
+    expect((await dezembro()).map((x) => x.sigla)).toEqual(['2ª SB', '10ª SB']);
+    expect((await competenciasDeEscalas(banco, divisao, '2026-12-01', '2026-12-31')).map((x) => x.sigla)).toEqual(['2ª SB', '10ª SB']);
+    await apagar();
+    await banco.query('delete from unidade where id = $1', [decima]);
+  });
+
   it('noAlcance diz se a unidade está num alcance: a própria sempre, as de baixo só quando inclui', async () => {
     const dentro = async (unidade: string, abaixo: boolean) =>
       (await banco.query<{ ok: boolean }>(`select ${noAlcance('$1::uuid', 2, 3)} as ok`, [unidade, [da], [abaixo]])).rows[0]!.ok;

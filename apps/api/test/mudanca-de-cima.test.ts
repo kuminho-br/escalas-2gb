@@ -274,6 +274,13 @@ describe('6.98.7: forçar, voltar a usar e ficar ciente', () => {
     expect(await linha('select 1 from aviso_de_mudanca where adaptacao_id = $1', [x.copia])).toEqual([]);
   });
 
+  it('as unidades que adaptaram vêm na ordem dos números das siglas: a 1ª SB antes da 10ª SB (6.206)', async () => {
+    const decima = await inserir(api.banco, 'unidade', { mae_id: api.ids.gb, sigla: '10ª SB', nome: '10ª Seção de Bombeiros', tipo: 'secao', desde: '2026-01-01' });
+    const x = await servicoAdaptado();
+    await criar(`/api/servicos/${x.origem}/adaptar`, { unidadeId: decima, desde: prox });
+    expect((await ficha(x.origem, 'gestorGb')).abaixo!.unidades.map((u: { sigla: string }) => u.sigla)).toEqual(['1ª SB', '10ª SB']);
+  });
+
   it('a ficha da dona traz as unidades que adaptaram e a última mudança; a da cópia, o aviso e a guarda', async () => {
     const x = await servicoAdaptado();
     await criar(`/api/servicos/${x.origem}/adaptar`, { unidadeId: sb2, desde: prox });

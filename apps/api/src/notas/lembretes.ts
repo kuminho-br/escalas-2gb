@@ -1,6 +1,7 @@
 // Os lembretes da nota do militar (6.130): cada lembrete vira uma Missão (6.102.4) no painel de quem recebe. A pessoa recebe a dela; a unidade, por um assunto, lembra quem cuida dele nela, na hora em que a
 // nota é escrita (quem chega depois não recebe). "Cumprida" é a marca de cada destinatário na Missão; encerrar a nota cancela as missões.
 import { detalheDoLembrete, rotuloDoLembrete, type LembreteDaNota, type LembreteNovo, type ModuloDaNota, type SugestoesDeLembrete } from 'contratos';
+import { porSigla } from '../arvore.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { unidadeAtualDoMilitar } from '../cadastros/alterar-situacao.ts';
 import { gravarMissao } from '../missoes/gravar.ts';
@@ -137,9 +138,9 @@ export async function sugestoesDeLembrete(c: Consulta, militarId: string, busca:
   const proximas = cadeia.slice(0, 2);
 
   const unidades = (await c.query<{ id: string; sigla: string; nome: string }>(
-    'select id, sigla, nome from unidade where desde <= $1::date and (ate is null or ate >= $1::date) and mae_id is not null order by sigla', [hoje])).rows;
+    'select id, sigla, nome from unidade where desde <= $1::date and (ate is null or ate >= $1::date) and mae_id is not null', [hoje])).rows;
   const ordem = (id: string) => { const i = cadeia.indexOf(id); return i < 0 ? 99 : i; };
-  const candidatas = (q ? unidades : unidades.filter((u) => proximas.includes(u.id))).sort((a, b) => ordem(a.id) - ordem(b.id) || a.sigla.localeCompare(b.sigla, 'pt-BR'));
+  const candidatas = (q ? unidades : unidades.filter((u) => proximas.includes(u.id))).sort((a, b) => ordem(a.id) - ordem(b.id) || porSigla(a.sigla, b.sigla));
   const linhas = candidatas
     .flatMap((u) => (['peculio', 'escalas'] as const).map((assunto) => ({ u, assunto, rotulo: rotuloDoLembrete(assunto, u.sigla), detalhe: detalheDoLembrete(assunto, u.sigla) })))
     .filter((l) => !q || sem(`${l.rotulo} ${l.detalhe} ${l.u.nome}`).includes(q))
