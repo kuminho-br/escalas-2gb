@@ -20,7 +20,7 @@ export class Falha extends Error {
 export const MSG_NAO_ENCONTRADA = 'Ocorrência não encontrada.';
 const MSG_GUARNICAO_NAO_ENCONTRADA = 'Guarnição não encontrada.';
 /** A folga do relógio do aparelho para o "não pode ser no futuro". */
-const FOLGA_DO_RELOGIO = 5 * 60_000;
+export const FOLGA_DO_RELOGIO = 5 * 60_000;
 
 const iso = (v: Date | string | null): string | null => (v === null ? null : new Date(v).toISOString());
 const num = (v: string | number | null): number | null => (v === null ? null : Number(v));
@@ -395,6 +395,8 @@ export async function desfazerHorario(c: Consulta, p: Pessoa, empenhoId: string,
   const ultimo = ultimoHorario(tempos);
   if (ultimo !== horario) throw new Falha('Só o último horário se desfaz.', 409);
   if (ultimo === 'chegou_no_zero' && (await empenhosQueOcupam(c, e.guarnicao_id, p.agora)).length) throw new Falha('A guarnição já está em outra ocorrência: não dá para desfazer.', 409);
+  // desfazer devolve o empenho aberto: com a guarnição baixada ela ficaria baixada e empenhada ao mesmo tempo (RN-158)
+  if (ultimo === 'chegou_no_zero' && (await c.query('select 1 from guarnicao_baixa where guarnicao_id = $1 and voltou_em is null', [e.guarnicao_id])).rows.length) throw new Falha('A guarnição está baixada: marque a volta antes de desfazer.', 409);
   await c.query(`update ocorrencia_empenho set ${ultimo} = null where id = $1`, [empenhoId]);
   await tocar(c, o.id, p.agora);
   return o.id;

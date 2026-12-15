@@ -169,6 +169,22 @@ describe('o que a revisão apontou (6.210.1)', () => {
     await ler(await c.p.desp.pedir('POST', `/api/guarnicoes/${c.ids.abt}/voltou`));
   });
 
+  it('o "chegou no zero" não se desfaz com a guarnição baixada: marque a volta antes (RN-158)', async () => {
+    const o = await nova();
+    const e = (await ler<Ocorrencia>(await empenhar(o, c.ids.abt), 201)).empenhos[0]!;
+    await ler(await horario('desp', e.id, 'chegou_no_zero'));
+    await ler(await c.p.desp.pedir('POST', `/api/guarnicoes/${c.ids.abt}/baixa`, { motivo: 'Pane na bomba' }));
+    for (const quem of ['desp', 'chefe'] as const) {
+      expect(await erro(await c.p[quem].pedir('DELETE', `/api/empenhos/${e.id}/horarios/chegou_no_zero`), 409), quem).toBe('A guarnição está baixada: marque a volta antes de desfazer.');
+    }
+    expect((await guarnicao(c.ids.abt)).baixa).toMatchObject({ motivo: 'Pane na bomba' });
+    expect((await lerUma(o.id)).empenhos[0]!.tempos.chegou_no_zero).not.toBeNull();
+    await ler(await c.p.desp.pedir('POST', `/api/guarnicoes/${c.ids.abt}/voltou`));
+    await ler(await c.p.desp.pedir('DELETE', `/api/empenhos/${e.id}/horarios/chegou_no_zero`));
+    expect((await lerUma(o.id)).empenhos[0]!.tempos.chegou_no_zero).toBeNull();
+    await ler(await horario('desp', e.id, 'chegou_no_zero')); // a guarnição volta a Disponível para os outros testes
+  });
+
   it('o encerramento alguns minutos à frente vale como agora (não estica o prazo da correção)', async () => {
     const o = await nova();
     const r = await ler<Ocorrencia>(await finalizar('desp', o, 'Trote', { encerradaEm: '2027-03-10T15:04:00Z' }));

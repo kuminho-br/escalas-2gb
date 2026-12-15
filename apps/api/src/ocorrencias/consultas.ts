@@ -174,8 +174,8 @@ export function consultasDasOcorrencias(r: Hono<AmbienteApi>, dep: { banco: Banc
       const so = lida.error.issues.length === 1 && lida.error.issues[0]!.path[0] === 'dia';
       return { ok: false, resposta: so ? c.json({ erro: MSG_DIA_INVALIDO }, 400) : recusaDoEsquema(c, lida.error) };
     }
-    // o dia de serviço vira às 08h: o que corre vale, o seguinte ainda não começou
-    if (lida.data.dia && lida.data.dia > diaDeServico(agora())) return { ok: false, resposta: c.json({ erro: MSG_DIA_FUTURO }, 400) };
+    // o dia de serviço vira às 08h: o que corre vale, o seguinte ainda não começou (com a folga do relógio do aparelho, que calcula o dia)
+    if (lida.data.dia && lida.data.dia > diaDeServico(new Date(agora().getTime() + ciclo.FOLGA_DO_RELOGIO))) return { ok: false, resposta: c.json({ erro: MSG_DIA_FUTURO }, 400) };
     return { ok: true, dados: lida.data };
   };
   /** A leitura dos números: a pessoa precisa de um caminho até as ocorrências do grupamento. */

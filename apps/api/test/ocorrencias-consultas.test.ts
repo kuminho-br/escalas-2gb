@@ -298,6 +298,27 @@ describe('a Tabela e o Histórico', () => {
     }
   });
 
+  it('o relógio do aparelho até 5 minutos adiantado não derruba a tela: o dia seguinte vale a 4 minutos das 08h, não a 6 (6.212)', async () => {
+    const SEGUINTE = '2027-03-11';
+    const caminhos = (dia: string) => [`tabela?dia=${dia}`, `espelho?dia=${dia}`, `incendios-florestais?dia=${dia}`];
+    try {
+      // 07:56 de Recife do dia 11: o aparelho 4 minutos adiantado já pede o dia 11
+      vi.setSystemTime(new Date('2027-03-11T10:56:00Z'));
+      for (const caminho of caminhos(SEGUINTE)) expect((await pedirComo('escalante', caminho)).status, caminho).toBe(200);
+      // o dia depois desse continua no futuro
+      for (const caminho of caminhos('2027-03-12')) expect((await pedirComo('escalante', caminho)).status, caminho).toBe(400);
+      // 07:54: seis minutos antes, passa da folga
+      vi.setSystemTime(new Date('2027-03-11T10:54:00Z'));
+      for (const caminho of caminhos(SEGUINTE)) {
+        const r = await pedirComo('escalante', caminho);
+        expect(r.status, caminho).toBe(400);
+        expect(((await r.json()) as { erro: string }).erro, caminho).toBe('Esse dia ainda não começou.');
+      }
+    } finally {
+      vi.setSystemTime(new Date(`${DIA}T15:00:00Z`));
+    }
+  });
+
   it('o filtro inválido é recusado', async () => {
     expect((await pedirComo('escalante', 'tabela?estado=qualquer')).status).toBe(400);
     expect((await pedirComo('escalante', 'tabela?sb=nao-e-id')).status).toBe(400);
