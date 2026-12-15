@@ -74,8 +74,8 @@ describe('os módulos pelo assunto', () => {
   it('as Instruções e o Quiz: no real, para quem tem militar ou a competência Instrução; no Laboratório, para ninguém', () => {
     const veModulo = (id: string, eu: EuDaApi) => MODULOS.find((m) => m.id === id)!.ve(eu);
     const comum = comAssuntos([], { papeis: [] });
-    const semMilitar = comAssuntos([A('u-1sb', 'instrucao')], { militar: null });
-    const semNada = comAssuntos([], { militar: null, papeis: [] });
+    const semMilitar = comAssuntos([A('u-1sb', 'instrucao')], { militar: undefined });
+    const semNada = comAssuntos([], { militar: undefined, papeis: [] });
     for (const id of ['instrucoes', 'quiz']) {
       expect(veModulo(id, comum), id).toBe(true);
       expect(veModulo(id, semMilitar), id).toBe(true);
