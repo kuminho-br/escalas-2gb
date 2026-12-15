@@ -12,6 +12,7 @@ import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { CalendarioDoVoluntariado } from '@/componentes/voluntariado/CalendarioDoVoluntariado';
 import { guiaJaFechado, lembrarGuiaFechado } from '@/componentes/voluntariado/GuiaComoMarcar';
 import { ListaDoVoluntariado } from '@/componentes/voluntariado/ListaDoVoluntariado';
+import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { mesAtual } from '@/lib/meses';
 import { useEhCelular } from '@/lib/useEhCelular';
 import { diaParaLancarSemMudanca, proximoQueFalta } from '@/lib/voluntariado';
@@ -33,8 +34,9 @@ function Voluntariado() {
   const navigate = Route.useNavigate();
   const queryClient = useQueryClient();
   const confirmar = useConfirmar();
-  // o voluntariado se lança antes de o mês começar: a tela abre no mês seguinte
-  const mes = busca.mes ?? somarMeses(mesAtual(), 1);
+  // abre no último mês visto (6.207), lido uma vez; sem ele, no mês seguinte (o voluntariado se lança antes de o mês começar)
+  const [lembradoAoAbrir] = useState(mesLembrado);
+  const mes = busca.mes ?? lembradoAoAbrir ?? somarMeses(mesAtual(), 1);
   const lista = useQuery(consultaVoluntariadoDoMes(eu.unidade.id, mes));
   const [texto, setTexto] = useState('');
   const [todosLancados, setTodosLancados] = useState(false);
@@ -60,7 +62,7 @@ function Voluntariado() {
       <Moldura titulo="Voluntariado" ajuda="voluntariado">
         <div className="grid gap-1.5">
           <Label htmlFor="vo-mes">Mês</Label>
-          <CampoDeMes id="vo-mes" valor={mes} aoMudar={(m) => void navigate({ search: { mes: m } })} />
+          <CampoDeMes id="vo-mes" valor={mes} aoMudar={(m) => { lembrarMes(m); void navigate({ search: { mes: m } }); }} />
         </div>
         {lista.isPending && <Espera />}
         {lista.error && <p role="alert" className="text-alerta">{mensagemDe(lista.error)}</p>}

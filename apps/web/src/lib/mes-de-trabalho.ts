@@ -1,4 +1,4 @@
-// O último mês escolhido pela pessoa (6.89): a Grade, a Escala do mês e o Efetivo por dia abrem nele, em vez de voltar ao mês atual. Fica só no navegador dela, como o último dia do Efetivo por dia (`lib/efetivo.ts`).
+// O último mês escolhido pela pessoa (6.89): a Grade, a Escala do mês, o Efetivo por dia, as Cotas, o Voluntariado e os Oficiais (6.207) abrem nele, em vez de voltar ao mês atual. Fica só no navegador dela, como o último dia do Efetivo por dia (`lib/efetivo.ts`).
 // 6.146: o mês lembrado vale até 2 meses do atual (para trás e para a frente), e a Escala do mês lembra também a última escala aberta em cada unidade.
 import { Mes } from 'contratos';
 import { mesAtual } from '@/lib/meses';

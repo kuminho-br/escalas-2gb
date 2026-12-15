@@ -416,15 +416,32 @@ describe('os dias da cota em calendário (6.81)', () => {
     expect(within(calendario).getByLabelText('Máximo do dia 7')).toHaveValue(null);
   });
 
-  it('"Metas: 3 de 10" acompanha as mudanças e fica âmbar quando passa do total (sem impedir)', async () => {
+  it('"Metas: 3 de 10" acompanha as mudanças, e o "+" desliga quando a soma chega à cota, com a dica (6.207)', async () => {
     const { calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 3, maximo: null }]);
     expect(within(calendario).getByText('Metas: 3 de 10')).not.toHaveClass('text-pendencia');
     await userEvent.click(dia(calendario, 8));
-    await userEvent.click(within(calendario).getByRole('button', { name: 'Aumentar meta do dia 8' }));
+    const mais = within(calendario).getByRole('button', { name: 'Aumentar meta do dia 8' });
+    await userEvent.click(mais);
     expect(within(calendario).getByText('Metas: 4 de 10')).toBeInTheDocument();
-    for (let i = 0; i < 7; i++) await userEvent.click(within(calendario).getByRole('button', { name: 'Aumentar meta do dia 8' }));
+    expect(within(calendario).queryByText('A soma das metas chegou à cota do mês.')).toBeNull();
+    for (let i = 0; i < 6; i++) await userEvent.click(mais);
+    expect(within(calendario).getByText('Metas: 10 de 10')).not.toHaveClass('text-pendencia');
+    expect(mais).toBeDisabled();
+    expect(within(calendario).getByText('A soma das metas chegou à cota do mês.')).toBeInTheDocument();
+    // o "−" continua, e devolve o "+"; o máximo do dia sobe junto com a meta
+    fireEvent.change(within(calendario).getByLabelText('Máximo do dia 8'), { target: { value: '7' } });
+    await userEvent.click(within(calendario).getByRole('button', { name: 'Diminuir meta do dia 8' }));
+    expect(mais).toBeEnabled();
+    await userEvent.click(mais);
+    expect(within(calendario).getByLabelText('Máximo do dia 8')).toHaveValue(7);
+  });
+
+  it('a soma que já passou da cota fica âmbar, com o "+" desligado e o "−" livre', async () => {
+    const { calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 11, maximo: null }]);
     expect(within(calendario).getByText('Metas: 11 de 10')).toHaveClass('text-pendencia');
-    expect(within(calendario).getByRole('button', { name: 'Aumentar meta do dia 8' })).toBeEnabled();
+    await userEvent.click(dia(calendario, 7));
+    expect(within(calendario).getByRole('button', { name: 'Aumentar meta do dia 7' })).toBeDisabled();
+    expect(within(calendario).getByRole('button', { name: 'Diminuir meta do dia 7' })).toBeEnabled();
   });
 
   it('Copiar do mês anterior traz os dias que existem no mês, ignora os que não existem e diz quantos', async () => {
@@ -456,45 +473,74 @@ describe('os dias da cota em calendário (6.81)', () => {
     expect(await within(calendario).findByRole('status')).toHaveTextContent('Nenhum dia para copiar');
   });
 
-  it('fechar grava e avisa; fechar sem mudar não grava e não avisa', async () => {
+  const aberto = () => screen.queryByRole('dialog', { name: 'Dias da cota de JES' });
+  const porMeta = async (calendario: HTMLElement, n: number) => {
+    await userEvent.click(dia(calendario, n));
+    await userEvent.click(within(calendario).getByRole('button', { name: `Aumentar meta do dia ${n}` }));
+  };
+  const salvar = (calendario: HTMLElement) => within(calendario).getByRole('button', { name: 'Salvar' });
+
+  it('mexer nas metas não grava; "Salvar" grava, avisa e fecha (6.207)', async () => {
     const { f, calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 2, maximo: null }], { 'PUT /api/cotas/c1/dias': { status: 200, corpo: JES() } });
-    // sem mudar nada: fecha sem gravar
-    await fechar();
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dias da cota de JES' })).toBeNull());
+    expect(salvar(calendario)).toBeDisabled();
+    await porMeta(calendario, 2);
     expect(chamadasA(f, 'PUT /api/cotas/c1/dias')).toBe(0);
-    expect(screen.queryByText('Dias da cota de JES salvos.')).toBeNull();
-    // mudando: grava ao fechar (clicando fora), com a lista toda ordenada por data
-    await userEvent.click(screen.getByRole('button', { name: 'Dias da cota de JES' }));
-    const aberto = await screen.findByRole('dialog', { name: 'Dias da cota de JES' });
-    await userEvent.click(dia(aberto, 2));
-    await userEvent.click(within(aberto).getByRole('button', { name: 'Aumentar meta do dia 2' }));
-    await userEvent.click(document.body);
+    await userEvent.click(salvar(calendario));
     await waitFor(() => expect(corpoEnviado(f, 'PUT /api/cotas/c1/dias')).toEqual({ dias: [{ data: `${ABR}-02`, minimo: 1, maximo: null }, { data: `${ABR}-07`, minimo: 2, maximo: null }] }));
     expect(await screen.findByText('Dias da cota de JES salvos.')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dias da cota de JES' })).toBeNull());
+    await waitFor(() => expect(aberto()).toBeNull());
+  });
+
+  it('"Cancelar" desfaz e fecha, sem gravar; reabrir mostra os dias como estavam', async () => {
+    const { f, calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 2, maximo: null }]);
+    await porMeta(calendario, 2);
+    await userEvent.click(within(calendario).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(aberto()).toBeNull());
+    expect(chamadasA(f, 'PUT /api/cotas/c1/dias')).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Dias da cota de JES' }));
+    expect(dia(await screen.findByRole('dialog', { name: 'Dias da cota de JES' }), 2)).not.toHaveAccessibleName(/meta/);
+  });
+
+  it('fechar sem mudar fecha direto; com mudança pergunta se descarta (Esc e clique fora)', async () => {
+    const { f, calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 2, maximo: null }]);
+    await fechar();
+    await waitFor(() => expect(aberto()).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: 'Dias da cota de JES' }));
+    const outra = await screen.findByRole('dialog', { name: 'Dias da cota de JES' });
+    await porMeta(outra, 2);
+    // o Esc pergunta; "Continuar editando" volta ao que estava
+    await fechar();
+    expect(await within(outra).findByText('Descartar as mudanças dos dias?')).toBeInTheDocument();
+    await userEvent.click(within(outra).getByRole('button', { name: 'Continuar editando' }));
+    expect(within(outra).queryByText('Descartar as mudanças dos dias?')).toBeNull();
+    expect(dia(outra, 2)).toHaveAccessibleName(/meta 1/);
+    // o clique fora também pergunta; "Descartar" fecha sem gravar
+    fireEvent.pointerDown(document.body);
+    fireEvent.click(document.body);
+    await userEvent.click(await within(outra).findByRole('button', { name: 'Descartar' }));
+    await waitFor(() => expect(aberto()).toBeNull());
+    expect(chamadasA(f, 'PUT /api/cotas/c1/dias')).toBe(0);
     void calendario;
   });
 
-  it('erro ao gravar deixa o calendário aberto com a frase do servidor, com o que foi digitado', async () => {
-    const { calendario } = await abrirCalendario([], { 'PUT /api/cotas/c1/dias': { status: 400, corpo: { erro: 'O máximo não pode ser menor que a meta.' } } });
-    await userEvent.click(dia(calendario, 9));
-    await userEvent.click(within(calendario).getByRole('button', { name: 'Aumentar meta do dia 9' }));
-    await fechar();
-    expect(await within(calendario).findByRole('alert')).toHaveTextContent('O máximo não pode ser menor que a meta.');
-    expect(screen.getByRole('dialog', { name: 'Dias da cota de JES' })).toBeInTheDocument();
-    expect(dia(calendario, 9)).toHaveAccessibleName(/meta 1/);
-    expect(screen.queryByText('Dias da cota de JES salvos.')).toBeNull();
+  it('o clique fora não chega à página: a seta do mês e o resto não respondem, e o rascunho não se perde', async () => {
+    const { calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 2, maximo: null }]);
+    await porMeta(calendario, 2);
+    expect(document.body.style.pointerEvents).toBe('none');
+    await expect(userEvent.click(screen.getByRole('button', { name: 'Próximo mês', hidden: true }))).rejects.toThrow(/pointer-events/);
+    expect(dia(calendario, 2)).toHaveAccessibleName(/meta 1/);
   });
 
-  it('com erro, "Descartar as mudanças e fechar" fecha sem gravar mais nada', async () => {
-    const { f, calendario } = await abrirCalendario([], { 'PUT /api/cotas/c1/dias': { status: 400, corpo: { erro: 'A soma das metas dos dias passa da cota do mês.' } } });
-    await userEvent.click(dia(calendario, 9));
-    await userEvent.click(within(calendario).getByRole('button', { name: 'Aumentar meta do dia 9' }));
-    await fechar();
-    await within(calendario).findByRole('alert');
-    expect(chamadasA(f, 'PUT /api/cotas/c1/dias')).toBe(1);
-    await userEvent.click(within(calendario).getByRole('button', { name: 'Descartar as mudanças e fechar' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dias da cota de JES' })).toBeNull());
+  it('erro ao gravar deixa o calendário aberto com a frase do servidor, com o que foi digitado; "Cancelar" sai sem gravar mais', async () => {
+    const { f, calendario } = await abrirCalendario([], { 'PUT /api/cotas/c1/dias': { status: 400, corpo: { erro: 'O máximo não pode ser menor que a meta.' } } });
+    await porMeta(calendario, 9);
+    await userEvent.click(salvar(calendario));
+    expect(await within(calendario).findByRole('alert')).toHaveTextContent('O máximo não pode ser menor que a meta.');
+    expect(aberto()).toBeInTheDocument();
+    expect(dia(calendario, 9)).toHaveAccessibleName(/meta 1/);
+    expect(screen.queryByText('Dias da cota de JES salvos.')).toBeNull();
+    await userEvent.click(within(calendario).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(aberto()).toBeNull());
     expect(chamadasA(f, 'PUT /api/cotas/c1/dias')).toBe(1);
   });
 
