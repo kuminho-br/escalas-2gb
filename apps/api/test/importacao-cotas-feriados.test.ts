@@ -302,7 +302,8 @@ describe('importação de cotas: duas linhas no mesmo serviço em vigor (6.178.1
         aba: 'COTAS',
         linha: 3,
         mensagem: `Já existe uma cota de Diária base (1ª SB) em ${mesPorExtenso('2028-08')}, que vale para o mesmo serviço que Diária base adaptada (1ª SB)`,
-        solucao: 'Aumente a quantidade dela.',
+        // entre duas linhas da mesma planilha, a solução é somar numa linha só (6.218.1)
+        solucao: 'Some as quantidades numa linha só, na cota de Diária base.',
       },
     ]);
     // a adaptação só vale a partir de agosto: em julho a linha é de outro serviço e entra

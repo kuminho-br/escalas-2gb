@@ -19,16 +19,16 @@ const COLUNAS = {
   prioridade: { rotulo: 'PRIORIDADE', obrigatoria: false, ajuda: `1 é preenchida primeiro (até ${MAX_PRIORIDADE}). Vazio segue a ordem das linhas do mês.` },
 } satisfies Record<string, ColunaModelo>;
 
-type Linha = { linha: number; mes: string; servicoId: string; servico: string; dona: string; daCadeia: boolean; quantidade: number; prioridade: number; vale: string };
+type Linha = { linha: number; mes: string; servicoId: string; servico: string; dona: string; daCadeia: boolean; quantidade: number; prioridade: number; vale: string; prioridadeEscrita: number | null };
 type Plano = { novas: Linha[]; alteradas: { id: string; quantidade: number; prioridade: number }[] };
 
 /**
  * O problema da linha cujo serviço dá no mesmo serviço em vigor de outra cota do mês (6.178.1): a frase da tela Cotas (6.218), partida na mensagem e na solução da linha:
  * "Já existe uma cota de JES (DInter/1) em janeiro de 2027, que vale para o mesmo serviço que JES (2ª SB). Aumente a quantidade dela." A importação faz o que a tela faria com a mesma linha.
  */
-const jaTemOutra = (outra: { servico: string; dona: string }, nova: { servico: string; dona: string }, mes: string) => ({
+const jaTemOutra = (outra: { servico: string; dona: string }, nova: { servico: string; dona: string }, mes: string, solucao = 'Aumente a quantidade dela.') => ({
   mensagem: `Já existe uma cota de ${outra.servico} (${outra.dona}) em ${mesPorExtenso(mes)}, que vale para o mesmo serviço que ${nova.servico} (${nova.dona})`,
-  solucao: 'Aumente a quantidade dela.',
+  solucao,
 });
 
 const pega = (cel: string[], i: number) => (i < 0 ? '' : (cel[i] ?? '').trim());
@@ -131,6 +131,7 @@ export const importadorCotas: Importador<Plano> = {
       if (!valeNoMes.has(chave)) valeNoMes.set(chave, (await tx.query<{ v: string }>(`select ${chaveDaCotaSql('$1::uuid', '$2::uuid', '$3::date')} as v`, [servicoId, unidadeId, mesParaData(mes)])).rows[0]!.v);
       return valeNoMes.get(chave)!;
     };
+    // as linhas já aceitas por cota (mês e chave), para a segunda linha da mesma cota ser recusada; só entra nela a linha que o sistema também aceita
     const vistas = new Map<string, { servicoId: string; servico: string; dona: string }>();
     const ordemNoMes = new Map<string, number>();
     const plano: Plano = { novas: [], alteradas: [] };
@@ -188,22 +189,8 @@ export const importadorCotas: Importador<Plano> = {
         continue;
       }
       const valeAgora = await vale(mes, servico.id);
-      const chave = `${mes}|${valeAgora}`;
-      const vista = vistas.get(chave);
-      if (vista && vista.servicoId === servico.id) {
-        problema(`Cota repetida: ${servico.nome} em ${mesPorExtenso(mes)}`, 'Apague a linha repetida e mantenha só a certa.');
-        continue;
-      }
-      if (vista) {
-        const outra = jaTemOutra(vista, { servico: servico.nome, dona: servico.dona }, mes);
-        problema(outra.mensagem, outra.solucao);
-        continue;
-      }
-      vistas.set(chave, { servicoId: servico.id, servico: servico.nome, dona: servico.dona });
-      // prioridade vazia: a posição da linha entre as aceitas do mês
-      const posicao = (ordemNoMes.get(mes) ?? 0) + 1;
-      ordemNoMes.set(mes, posicao);
-      lidas.push({ linha: l.linha, mes, servicoId: servico.id, servico: servico.nome, dona: servico.dona, daCadeia: servico.da_cadeia, quantidade, prioridade: pBruta ? Number(pBruta) : posicao, vale: valeAgora });
+      // as linhas que dão na mesma cota (a chave) se conferem depois, uma a uma, contra o que já está no sistema: a que o sistema recusa não pode bloquear uma linha válida que vem depois dela
+      lidas.push({ linha: l.linha, mes, servicoId: servico.id, servico: servico.nome, dona: servico.dona, daCadeia: servico.da_cadeia, quantidade, prioridade: 0, vale: valeAgora, prioridadeEscrita: pBruta ? Number(pBruta) : null });
     }
 
     // contra o que já está no sistema (só os meses da planilha)
@@ -232,6 +219,19 @@ export const importadorCotas: Importador<Plano> = {
       // o JES de cima e o próprio são o mesmo serviço para a cota (6.211): a cota que já está num deles é a desta linha, seja qual for o JES em que foi lançada (a do nome, na planilha, é sempre a do mais próximo).
       // Só vale entre os que a chave trata como um (os dois da cadeia); a adaptação (6.98.6) é outro serviço, e a tela a recusa com 409: a importação também, na linha (6.218.1)
       const atual = doMes.find((v) => v.servicoId === x.servicoId) ?? (x.daCadeia ? doMes.find((v) => v.daCadeia && normalizar(v.servico) === normalizar(x.servico)) : undefined);
+      const chaveDaLinha = `${x.mes}|${x.vale}`;
+      const vista = vistas.get(chaveDaLinha);
+      // a linha que é cópia de outra já aceita da mesma planilha sai antes de tudo, e não conta na posição
+      const copia = !!vista && !(!atual && doMes.length) && !(atual && x.quantidade < (metasDasCotas.get(atual.id) ?? 0));
+      if (copia) {
+        if (vista.servicoId === x.servicoId) problemas.push({ aba: ABA, linha: x.linha, mensagem: `Cota repetida: ${x.servico} em ${mesPorExtenso(x.mes)}`, solucao: 'Apague a linha repetida e mantenha só a certa.' });
+        else problemas.push({ aba: ABA, linha: x.linha, ...jaTemOutra(vista, { servico: x.servico, dona: x.dona }, x.mes, `Some as quantidades numa linha só, na cota de ${vista.servico}.`) });
+        continue;
+      }
+      // prioridade vazia: a posição da linha entre as do mês que não são cópia
+      const posicao = (ordemNoMes.get(x.mes) ?? 0) + 1;
+      ordemNoMes.set(x.mes, posicao);
+      x.prioridade = x.prioridadeEscrita ?? posicao;
       if (!atual && doMes.length) {
         problemas.push({ aba: ABA, linha: x.linha, ...jaTemOutra(doMes[0]!, { servico: x.servico, dona: x.dona }, x.mes) });
         continue;
@@ -240,6 +240,7 @@ export const importadorCotas: Importador<Plano> = {
         problemas.push({ aba: ABA, linha: x.linha, mensagem: `A quantidade ${x.quantidade} de ${x.servico} em ${mesPorExtenso(x.mes)} fica abaixo da soma das metas dos dias (${metasDasCotas.get(atual.id)})`, solucao: 'Aumente a quantidade na planilha, ou ajuste os dias na tela Cotas e importe de novo.' });
         continue;
       }
+      vistas.set(chaveDaLinha, { servicoId: x.servicoId, servico: x.servico, dona: x.dona });
       const quem = `${x.servico} em ${mesPorExtenso(x.mes)}`;
       if (!atual) {
         plano.novas.push(x);

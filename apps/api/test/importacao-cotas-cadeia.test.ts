@@ -128,6 +128,41 @@ describe('a importação igual à tela (6.218.1)', () => {
     expect(await doBanco(adaptando, mes)).toEqual([{ servico_id: jes.dinter, quantidade: 4 }]);
   });
 
+  describe('duas linhas que dão na mesma cota (a adaptação JES adaptado do JES da DInter/1)', () => {
+    let adapta: string;
+    let adaptado: string;
+    beforeAll(async () => {
+      adapta = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'SB Adapta2', nome: 'Seção fictícia que adapta o JES (2)', mae_id: api.ids.gb, desde: '2026-01-01' });
+      adaptado = await inserir(api.banco, 'servico', { unidade_id: adapta, nome: 'JES adaptado', tipo: 'pjes', cor: '#6E56A8', adapta_id: jes.dinter, adaptacao_desde: '2027-01-01' });
+    });
+
+    it('a linha recusada contra o sistema não bloqueia a válida que vem depois, e a ordem das linhas não muda o resultado (M1)', async () => {
+      const mes = '2027-10';
+      expect((await api.pedir('admin', 'POST', `/api/unidades/${adapta}/cotas`, { mes, servicoId: adaptado, quantidade: 4, prioridade: 1 })).status).toBe(201);
+      const jesDeCima: Celula[] = [mes, '', '', 'JES', 3, 1];
+      const adaptada: Celula[] = [mes, '', '', 'JES adaptado', 6, 2];
+      for (const linhas of [[jesDeCima, adaptada], [adaptada, jesDeCima]]) {
+        const previa = await importar(adapta, linhas);
+        // o JES de cima é recusado como a tela o recusaria; a adaptação é a cota que existe e é alterada
+        expect(previa.problemas).toHaveLength(1);
+        expect(previa.problemas[0].mensagem).toBe(`Já existe uma cota de JES adaptado (SB Adapta2) em ${mesPorExtenso(mes)}, que vale para o mesmo serviço que JES (DInter/1)`);
+        expect(previa.problemas[0].solucao).toBe('Aumente a quantidade dela.');
+        expect(previa.alterados).toHaveLength(1);
+        expect(previa.alterados[0].mudancas).toEqual(['quantidade: 4 → 6', 'prioridade: 1 → 2']);
+        expect(previa.novos).toEqual([]);
+      }
+    });
+
+    it('duas linhas da mesma planilha na mesma cota: a mensagem é a da tela e a solução é somar numa linha só (M2)', async () => {
+      const mes = '2027-11';
+      const previa = await importar(adapta, [[mes, '', '', 'JES', 3, 1], [mes, '', '', 'JES adaptado', 6, 2]]);
+      expect(previa.novos).toHaveLength(1);
+      expect(previa.problemas).toEqual([
+        { aba: 'COTAS', linha: 3, mensagem: `Já existe uma cota de JES (DInter/1) em ${mesPorExtenso(mes)}, que vale para o mesmo serviço que JES adaptado (SB Adapta2)`, solucao: 'Some as quantidades numa linha só, na cota de JES.' },
+      ]);
+    });
+  });
+
   it('a importação repetida não grava nada (a linha recusada não vira cota, e a que entrou segue igual)', async () => {
     const linhas: Celula[][] = [['2027-09', '', '', 'JES', 5, 2], ['2027-09', '', 'Plantão do GB', '', 4, 1]];
     // a primeira vez: a linha da escala com serviço de cima é recusada, a do JES entra
