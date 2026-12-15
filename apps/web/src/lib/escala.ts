@@ -34,3 +34,23 @@ export function nomeDaVaga(guarnicao: string, funcao: string, funcoesNaComposica
 export function listaComE(itens: string[]): string {
   return itens.length <= 1 ? (itens[0] ?? '') : `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}`;
 }
+
+/**
+ * Como um militar livre aparece na lista com a chave "Marcaram o voluntariado neste horário" (6.221): `null` quando a chave o esconde.
+ * Sem a chave (o serviço não considera o voluntariado) todos aparecem. Marcada, só quem marcou o horário (sem `voluntario: false`), com os serviços de sempre.
+ * Desmarcada, quem não marcou (todos os serviços dele são "mesmo assim") e também quem já é livre num serviço (o Pronto) e só não marcou o horário de outro (o JES):
+ * esse vem com o JES na frente, para o escalante combinar com ele, e o Pronto logo depois. `mesmoAssim(turnoId)` diz se o serviço escolhido é um desses.
+ */
+export function livreNaChave(
+  c: { voluntario?: false; servicos: { servicoId: string; turnoId: string; nome: string }[]; servicosSemVoluntariado?: { servicoId: string; turnoId: string; nome: string }[] },
+  considera: boolean,
+  soVoluntarios: boolean,
+): { servicos: { servicoId: string; turnoId: string; nome: string }[]; mesmoAssim: (turnoId: string) => boolean } | null {
+  if (!considera) return { servicos: c.servicos, mesmoAssim: () => false };
+  if (soVoluntarios) return c.voluntario === false ? null : { servicos: c.servicos, mesmoAssim: () => false };
+  if (c.voluntario === false) return { servicos: c.servicos, mesmoAssim: () => true };
+  const sem = c.servicosSemVoluntariado ?? [];
+  if (sem.length === 0) return null;
+  const ids = new Set(sem.map((s) => s.turnoId));
+  return { servicos: [...sem, ...c.servicos], mesmoAssim: (turnoId) => ids.has(turnoId) };
+}
