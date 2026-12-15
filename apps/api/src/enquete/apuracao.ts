@@ -1,7 +1,7 @@
 // A participação, a apuração e o voto de cada um (6.122).
 import type { Acompanhamento, EnqueteNaLista, Escolha, MinhaEnquete, Participacao } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
-import { ordemDaArvore } from '../grade/grade.ts';
+import { ordemDaArvore } from '../arvore.ts';
 import { categoriasDa, enqueteDaPessoa, gruposDas, militarDaConta, pessoas, situacaoDaConta, todasAsEnquetes, votantes, type LinhaDaEnquete } from './quem.ts';
 
 /** "N de M" (decisão leve 5): M são os votantes de hoje mais quem já votou e não é mais votante; N é quem votou. */

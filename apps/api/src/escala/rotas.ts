@@ -488,7 +488,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     // a vaga (6.187) é o par guarnição e função: os dois ou nenhum
     if (Boolean(guarnicaoId) !== Boolean(funcaoId)) return c.json({ erro: 'Escolha a vaga: a guarnição e a função.' }, 400);
     const vaga = guarnicaoId && funcaoId ? { guarnicaoId, funcaoId } : undefined;
-    const mapa = await mapaDoLote(dep.banco, id, mes, turnoId, unidadeId, { vaga });
+    const mapa = await mapaDoLote(dep.banco, id, mes, turnoId, unidadeId, { vaga, usuarioId: c.get('usuarioId') });
     if (!mapa) return c.json({ erro: vaga ? 'Esta vaga não faz parte deste turno neste mês.' : 'Este turno não faz parte desta escala.' }, 404);
     return c.json(mapa);
   });

@@ -2,6 +2,7 @@
 // padrão é só avisar; forçar é um passo a mais, sobre a última mudança do item.
 import { mesParaData, mesPorExtenso, somarMeses, VoltarAUsarAdaptacao, type NaFicha } from 'contratos';
 import { Hono } from 'hono';
+import { porSigla } from '../arvore.ts';
 import { CADASTRO, exigirPapel, exigirSessao, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
@@ -92,10 +93,10 @@ export async function mudancaNaFicha(banco: Consulta, usuarioId: string, tipo: H
   const copias = (
     await banco.query<{ sigla: string; guardadaDesde: string | null }>(
       `select u.sigla, (select to_char(g.desde, 'YYYY-MM') from adaptacao_guardada g where g.adaptacao_id = x.id and g.ate is null) as "guardadaDesde"
-         from ${tipo} x join unidade u on u.id = x.unidade_id where x.adapta_id = $1 and (x.adaptacao_ate is null or x.adaptacao_ate >= $2::date) order by u.sigla, u.id`,
+         from ${tipo} x join unidade u on u.id = x.unidade_id where x.adapta_id = $1 and (x.adaptacao_ate is null or x.adaptacao_ate >= $2::date) order by u.id`,
       [id, mesParaData(hoje.slice(0, 7))],
     )
-  ).rows;
+  ).rows.sort((a, b) => porSigla(a.sigla, b.sigla));
   if (copias.length) {
     const m = await ultimaDoItem(banco, id);
     resposta.abaixo = {

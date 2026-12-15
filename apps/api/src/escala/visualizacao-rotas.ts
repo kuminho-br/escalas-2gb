@@ -2,6 +2,7 @@
 // estado está em `visibilidade.ts`; não toca nas camadas de visão da "escala em montagem": o rascunho continua só de quem já via.
 import { Data, Id, LIMITE_DE_PROXIMOS, Mes, mesParaData, PedidoDeDocumento, type DocumentoNoHistorico, type EscalaDoMes, type EscalaVisivel, type MeuServico, type MinhaEscala, type ProximosServicos } from 'contratos';
 import { Hono } from 'hono';
+import { porSigla } from '../arvore.ts';
 import { exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
 import type { Auth } from '../auth.ts';
@@ -137,9 +138,11 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
       `select e.id, e.nome, k.unidade_id, u.sigla, k.estado, k.em_retificacao, to_char(k.mudou_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as em, (e.distribuicao <> 'pre_escala') as oficiais
          from escala_estado k join escala e on e.id = k.escala_id join unidade u on u.id = k.unidade_id
         where k.mes = $1::date and (u.ate is null or u.ate >= $2::date)
-        order by u.sigla, e.nome`,
+        order by e.nome`,
       [mesParaData(mes), hojeRecife()],
     );
+    // pela sigla da unidade e, dentro dela, pelo nome (a ordem estável guarda a do banco)
+    rows.sort((a, b) => porSigla(a.sigla, b.sigla));
     const pode = visibilidadeDoMes(dep.banco, c.get('usuarioId'), mes);
     const lista: EscalaVisivel[] = [];
     for (const x of rows) {
