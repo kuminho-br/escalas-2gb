@@ -1,13 +1,15 @@
 import type { AplicacaoDoDia, Instrucao, MinhasInstrucoes, PainelDaSemana } from 'contratos';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { somarDiasDe } from '@/lib/instrucoes';
+import { diaDeServicoHoje } from '@/lib/instrucoes';
 import { hoje } from '@/lib/meses';
 import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, cartasProntas } from './apoio';
+import { simularImagens } from './imagens-falsas';
 
-// 6.88, Task 4: as telas da Instrução do dia, no modo Laboratório. Dados fictícios (D7).
+// 6.88, Task 4: as telas da Instrução do dia. 6.205: no real, e não no Laboratório. Dados fictícios (D7).
 const HOJE = hoje();
 const COMUM = { ...EU_EXEMPLO, papeis: [] };
 const GESTOR = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
@@ -22,44 +24,44 @@ const instrucao = (extra: Partial<Instrucao> = {}): Instrucao => ({
 const minhas = (extra: Partial<MinhasInstrucoes> = {}): MinhasInstrucoes => ({
   vigentes: [instrucao()], proximas: [{ id: 'i-2', titulo: 'Desencarcerador hidráulico', inicio: somarDiasDe(HOJE, 5), fim: somarDiasDe(HOJE, 11), quemMinistra: 'Técnico da empresa' }], naoLidas: 1, registrarHoje: null, deServicoHoje: null, ...extra,
 });
-const LAB = (rota: string) => rota.replace(/(^| )\/api\//, '$1/api/lab/');
 function api(rotas: Parameters<typeof simularApi>[0] = {}, eu: typeof EU_EXEMPLO = COMUM) {
   const f = simularApi({
-    '/api/lab/eu': { status: 200, corpo: eu },
-    '/api/lab/minhas-instrucoes': { status: 200, corpo: minhas() },
-    ...Object.fromEntries(Object.entries(rotas).map(([k, v]) => [LAB(k), v])),
+    '/api/eu': { status: 200, corpo: eu },
+    '/api/minhas-instrucoes': { status: 200, corpo: minhas() },
+    ...rotas,
   });
   return f;
 }
 
+/** Põe uma foto de mentira no campo "Pôr foto" e espera a miniatura. */
+async function porFoto() {
+  await userEvent.upload(await screen.findByLabelText('Pôr foto'), new File([new Uint8Array(100)], 'f.jpg', { type: 'image/jpeg' }));
+  await screen.findByRole('button', { name: /^Tirar a foto/ });
+}
 beforeEach(() => {
   sessionStorage.clear();
-  entrarNoModo();
+  simularImagens();
 });
 afterEach(() => {
   sairDoModo();
   sessionStorage.clear();
 });
 
-describe('o módulo Instruções no Laboratório (6.88)', () => {
-  it('fora do Laboratório o módulo não aparece (nem o cartão, nem o endereço)', async () => {
-    sairDoModo();
-    simularApi({ '/api/eu': { status: 200, corpo: COMUM } });
-    abrir('/');
-    await screen.findByRole('navigation', { name: 'Módulos' });
+describe('o módulo Instruções no real (6.205)', () => {
+  // Review Focus 2
+  it('no Laboratório o módulo não aparece (nem a carta, nem o endereço)', async () => {
+    entrarNoModo();
+    simularApi({ '/api/lab/eu': { status: 200, corpo: COMUM } });
+    const router = abrir('/instrucoes');
+    expect(await screen.findByText('Essa área é de outro nível de acesso.')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.queryByRole('heading', { name: 'Instruções' })).toBeNull();
     await cartasProntas();
     expect(screen.queryByRole('link', { name: /Instruções/ })).toBeNull();
   });
 
-  it('fora do Laboratório o endereço do módulo volta ao início com o aviso', async () => {
-    sairDoModo();
-    simularApi({ '/api/eu': { status: 200, corpo: COMUM } });
-    abrir('/instrucoes');
-    expect(await screen.findByText('Essa área é de outro nível de acesso.')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Instruções' })).toBeNull();
-  });
-
-  it('no Laboratório o cartão aparece, com a marca de quem ainda não leu', async () => {
+  // Review Focus 1
+  it('no real a carta aparece, com a marca de quem ainda não leu', async () => {
     api();
     abrir('/');
     const cartao = await screen.findByRole('link', { name: /Instruções/ });
@@ -117,10 +119,10 @@ describe('Esta semana (6.88)', () => {
     abrir('/instrucoes');
     await userEvent.click(await screen.findByRole('button', { name: 'Li o material' }));
     expect(await screen.findByText('Você marcou que leu.')).toBeInTheDocument();
-    expect(chamadasA(f, 'POST /api/lab/instrucoes/i-1/leitura')).toBe(1);
+    expect(chamadasA(f, 'POST /api/instrucoes/i-1/leitura')).toBe(1);
     await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
     expect(await screen.findByRole('button', { name: 'Li o material' })).toBeInTheDocument();
-    expect(chamadasA(f, 'DELETE /api/lab/instrucoes/i-1/leitura')).toBe(1);
+    expect(chamadasA(f, 'DELETE /api/instrucoes/i-1/leitura')).toBe(1);
   });
 
   it('sem instrução vigente, diz que não há', async () => {
@@ -136,19 +138,20 @@ describe('Registrar a instrução de hoje (6.88)', () => {
   const LISTA_B = [pessoa('m-vie', 'SD VIEIRA', 'Pronto B')];
   const NO_DIA: AplicacaoDoDia['deServicoNoDia'] = [{ militarId: 'm-alm', nome: 'SD ALMEIDA' }, { militarId: 'm-cor', nome: 'SD CORREIA' }, { militarId: 'm-fal', nome: 'SD FALCAO' }, { militarId: 'm-vie', nome: 'SD VIEIRA' }];
   const aplicacao = (lista: AplicacaoDoDia['lista'], noDia = NO_DIA, sairam: AplicacaoDoDia['sairamPorAfastamento'] = []): AplicacaoDoDia => ({
-    data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: true, adjuntoEscalado: { militarId: 'm-fal', nome: 'SD FALCAO' }, deServicoNoDia: noDia, registro: null, lista, sairamPorAfastamento: sairam, adjuntoQueSaiu: null,
+    data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: true, podeApagarFoto: false, adjuntoEscalado: { militarId: 'm-fal', nome: 'SD FALCAO' }, deServicoNoDia: noDia, registro: null, lista, sairamPorAfastamento: sairam, adjuntoQueSaiu: null,
   });
   /** A API simulada responde pela lista do horário pedido (10:00 e 12:00 são o turno A; 20:00, o B). */
   function abrirRegistro(extra: Parameters<typeof simularApi>[0] = {}, daTurmaA: AplicacaoDoDia['lista'] = LISTA_A, noDia = NO_DIA, sairam: AplicacaoDoDia['sairamPorAfastamento'] = []) {
     const f = api({
       '/api/minhas-instrucoes': { status: 200, corpo: minhas({ registrarHoje: { unidadeId: 'u-1sb', data: HOJE, enviado: false } }) },
       'PUT /api/unidades/u-1sb/aplicacao': { status: 200, corpo: aplicacao([]) },
+      'POST /api/unidades/u-1sb/aplicacao/fotos': { status: 201, corpo: { id: 'f-1' } },
       ...extra,
     });
     const padrao = f.getMockImplementation()!;
     f.mockImplementation(async (e, i) => {
       const url = new URL(String(e), 'http://localhost');
-      if (url.pathname === '/api/lab/unidades/u-1sb/aplicacao' && (i?.method ?? 'GET').toUpperCase() === 'GET') {
+      if (url.pathname === '/api/unidades/u-1sb/aplicacao' && (i?.method ?? 'GET').toUpperCase() === 'GET') {
         const h = url.searchParams.get('horario');
         const lista = !h ? [] : h >= '19:00' ? LISTA_B : daTurmaA;
         return new Response(JSON.stringify(aplicacao(lista.map((x) => ({ ...x })), noDia, h && h < '19:00' ? sairam : [])), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -200,9 +203,10 @@ describe('Registrar a instrução de hoje (6.88)', () => {
     expect(screen.getByText('3 militares, pela escala do dia')).toBeInTheDocument();
     // o registro enviado leva só quem está de serviço
     await userEvent.type(screen.getByLabelText('Quem ministrou'), 'O adjunto de dia');
+    await porFoto();
     await userEvent.click(screen.getByRole('button', { name: 'Enviar o registro' }));
-    await waitFor(() => expect(chamadasA(f, 'PUT /api/lab/unidades/u-1sb/aplicacao')).toBe(1));
-    expect((corpoEnviado(f, 'PUT /api/lab/unidades/u-1sb/aplicacao') as { participacao: { militarId: string }[] }).participacao.map((x) => x.militarId)).toEqual(['m-fal', 'm-alm', 'm-cor']);
+    await waitFor(() => expect(chamadasA(f, 'PUT /api/unidades/u-1sb/aplicacao')).toBe(1));
+    expect((corpoEnviado(f, 'PUT /api/unidades/u-1sb/aplicacao') as { participacao: { militarId: string }[] }).participacao.map((x) => x.militarId)).toEqual(['m-fal', 'm-alm', 'm-cor']);
   });
 
   it('quem saiu não está nas opções do adjunto', async () => {
@@ -217,7 +221,7 @@ describe('Registrar a instrução de hoje (6.88)', () => {
   it('a frase do adjunto que saiu aparece embaixo da lista', async () => {
     const guardado: AplicacaoDoDia = {
       ...aplicacao(LISTA_A.map((x) => ({ ...x }))), adjuntoQueSaiu: { posto: '3º Sgt', nomeGuerra: 'LIMA' },
-      registro: { horario: '10:00', quemMinistrou: 'O adjunto de dia', adjuntoId: 'm-lim', observacao: null, registradaPor: 'SD FALCAO', enviadaEm: '2026-12-03T13:00:00Z' },
+      registro: { horario: '10:00', quemMinistrou: 'O adjunto de dia', adjuntoId: 'm-lim', observacao: null, registradaPor: 'SD FALCAO', enviadaEm: '2026-12-03T13:00:00Z', fotos: [] },
     };
     api({ 'GET /api/unidades/u-1sb/aplicacao': { status: 200, corpo: guardado }, '/api/minhas-instrucoes': { status: 200, corpo: minhas({ registrarHoje: { unidadeId: 'u-1sb', data: HOJE, enviado: true } }) } });
     abrir('/instrucoes/registrar');
@@ -280,12 +284,12 @@ describe('Registrar a instrução de hoje (6.88)', () => {
     const lista = within(await screen.findByRole('list', { name: 'Quem estava de serviço' }));
     await userEvent.click(lista.getByRole('checkbox', { name: /SD CORREIA/ }));
     await userEvent.type(await screen.findByLabelText('Motivo da ausência de SD CORREIA'), 'Curso');
-    expect(screen.getByText('Fotos: em breve.')).toBeInTheDocument();
+    await porFoto();
     await userEvent.click(screen.getByRole('button', { name: 'Enviar o registro' }));
-    await waitFor(() => expect(chamadasA(f, 'PUT /api/lab/unidades/u-1sb/aplicacao')).toBe(1));
-    expect(corpoEnviado(f, 'PUT /api/lab/unidades/u-1sb/aplicacao')).toEqual({
-      instrucaoId: 'i-1', data: HOJE, horario: '10:00', quemMinistrou: '1º SGT FALCÃO', adjuntoId: 'm-alm',
-      participacao: [{ militarId: 'm-fal', presente: true }, { militarId: 'm-alm', presente: true }, { militarId: 'm-cor', presente: false, motivo: 'Curso' }],
+    await waitFor(() => expect(chamadasA(f, 'PUT /api/unidades/u-1sb/aplicacao')).toBe(1));
+    expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/aplicacao')).toEqual({
+      instrucaoId: 'i-1', data: diaDeServicoHoje(), horario: '10:00', quemMinistrou: '1º SGT FALCÃO', adjuntoId: 'm-alm',
+      participacao: [{ militarId: 'm-fal', presente: true }, { militarId: 'm-alm', presente: true }, { militarId: 'm-cor', presente: false, motivo: 'Curso' }], fotos: ['f-1'],
     });
     expect(await screen.findByText('Registro enviado.')).toBeInTheDocument();
   });
@@ -296,8 +300,121 @@ describe('Registrar a instrução de hoje (6.88)', () => {
     expect(screen.getByRole('button', { name: 'Enviar o registro' })).toBeDisabled();
     fireEvent.change(await horario(), { target: { value: '10:00' } });
     await screen.findByRole('list', { name: 'Quem estava de serviço' });
+    await porFoto();
     await userEvent.click(screen.getByRole('button', { name: 'Enviar o registro' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('O registro só pode ser corrigido até o fim do dia.');
+  });
+});
+
+describe('as fotos no registro (6.204)', () => {
+  const base = (extra: Partial<AplicacaoDoDia> = {}): AplicacaoDoDia => ({
+    data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: true, podeApagarFoto: false, adjuntoEscalado: null, deServicoNoDia: [], registro: null, sairamPorAfastamento: [], adjuntoQueSaiu: null,
+    lista: [{ militarId: 'm-alm', nome: 'SD ALMEIDA', servico: 'Pronto A', presente: true, motivo: null }], ...extra,
+  });
+  const registro = (fotos: NonNullable<AplicacaoDoDia['registro']>['fotos']): AplicacaoDoDia['registro'] => ({ horario: '10:00', quemMinistrou: 'X', adjuntoId: null, observacao: null, registradaPor: 'SD ALMEIDA', enviadaEm: '2026-12-14 10:00:00+00', fotos });
+  const VIVA = { id: 'f-9', enviadaEm: '2026-12-14 10:00:00+00', enviadaPor: 'SD ALMEIDA', apagadaEm: null };
+  const APAGADA = { id: 'f-8', enviadaEm: '2026-12-13 10:00:00+00', enviadaPor: 'SD ALMEIDA', apagadaEm: '2026-12-14' };
+
+  it('sem foto o envio fica desligado, com a dica; a foto entra, sai e volta, e só sobe ao enviar', async () => {
+    const f = api({
+      'GET /api/unidades/u-1sb/aplicacao': { status: 200, corpo: base() },
+      'POST /api/unidades/u-1sb/aplicacao/fotos': { status: 201, corpo: { id: 'f-1' } },
+      'PUT /api/unidades/u-1sb/aplicacao': { status: 200, corpo: base() },
+    });
+    abrir('/instrucoes/registrar');
+    fireEvent.change(await screen.findByLabelText('Horário da instrução'), { target: { value: '10:00' } });
+    await screen.findByRole('list', { name: 'Quem estava de serviço' });
+    const enviar = screen.getByRole('button', { name: 'Enviar o registro' });
+    expect(enviar).toBeDisabled();
+    expect(screen.getByText('Ponha pelo menos uma foto da instrução.')).toBeInTheDocument();
+    await porFoto();
+    expect(enviar).toBeEnabled();
+    expect(screen.queryByText('Ponha pelo menos uma foto da instrução.')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Tirar a foto 1' }));
+    expect(enviar).toBeDisabled();
+    await porFoto();
+    expect(chamadasA(f, 'POST /api/unidades/u-1sb/aplicacao/fotos')).toBe(0);
+    await userEvent.click(enviar);
+    await waitFor(() => expect(chamadasA(f, 'PUT /api/unidades/u-1sb/aplicacao')).toBe(1));
+    expect(chamadasA(f, 'POST /api/unidades/u-1sb/aplicacao/fotos')).toBe(1);
+    expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/aplicacao')).toMatchObject({ fotos: ['f-1'] });
+  });
+
+  it('o registro enviado mostra as fotos; a apagada diz quando; quem pode apaga, com confirmação', async () => {
+    const f = api({
+      'GET /api/unidades/u-1sb/aplicacao': { status: 200, corpo: base({ podeApagarFoto: true, registro: registro([APAGADA, VIVA]) }) },
+      'GET /api/unidades/u-1sb/aplicacao/fotos/f-9': { status: 200, corpo: 'conteudo' },
+      'DELETE /api/unidades/u-1sb/aplicacao/fotos/f-9': { status: 200, corpo: { id: 'f-9' } },
+    });
+    abrir('/instrucoes/registrar');
+    expect(await screen.findByText('foto apagada em 14/12/2026')).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'Foto 2 da instrução' })).toHaveAttribute('src', expect.stringMatching(/^blob:/));
+    await userEvent.click(screen.getByRole('button', { name: 'Apagar a foto 2' }));
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Apagar esta foto?' }));
+    expect(chamadasA(f, 'DELETE /api/unidades/u-1sb/aplicacao/fotos/f-9')).toBe(0);
+    await userEvent.click(dialogo.getByRole('button', { name: 'Apagar' }));
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/unidades/u-1sb/aplicacao/fotos/f-9')).toBe(1));
+  });
+
+  it('enquanto uma foto ainda está sendo reduzida, o envio espera', async () => {
+    api({ 'GET /api/unidades/u-1sb/aplicacao': { status: 200, corpo: base() } });
+    abrir('/instrucoes/registrar');
+    fireEvent.change(await screen.findByLabelText('Horário da instrução'), { target: { value: '10:00' } });
+    await screen.findByRole('list', { name: 'Quem estava de serviço' });
+    // a primeira é lida; a segunda fica presa
+    let lidas = 0;
+    let soltar: (v: unknown) => void = () => {};
+    vi.stubGlobal('createImageBitmap', () => (++lidas === 1 ? Promise.resolve({ width: 800, height: 600, close: () => {} }) : new Promise((r) => { soltar = r; })));
+    const foto = () => new File([new Uint8Array(100)], 'f.jpg', { type: 'image/jpeg' });
+    await userEvent.upload(screen.getByLabelText('Pôr foto'), [foto(), foto()]);
+    await screen.findByRole('button', { name: 'Tirar a foto 1' });
+    expect(screen.getByRole('button', { name: 'Preparando as fotos…' })).toBeDisabled();
+    soltar({ width: 800, height: 600, close: () => {} });
+    await screen.findByRole('button', { name: 'Tirar a foto 2' });
+    expect(await screen.findByRole('button', { name: 'Enviar o registro' })).toBeEnabled();
+  });
+
+  it('na madrugada, a lista diz de que dia é o horário', async () => {
+    api({ 'GET /api/unidades/u-1sb/aplicacao': { status: 200, corpo: base({ diaDoHorario: '2026-12-15' }) } });
+    abrir('/instrucoes/registrar');
+    fireEvent.change(await screen.findByLabelText('Horário da instrução'), { target: { value: '02:00' } });
+    expect(await screen.findByRole('heading', { name: /De serviço às 02:00 de 15\/12/ })).toBeInTheDocument();
+  });
+
+  it('quem não pode apagar não vê o botão', async () => {
+    api({ 'GET /api/unidades/u-1sb/aplicacao': { status: 200, corpo: base({ registro: registro([VIVA]) }) }, 'GET /api/unidades/u-1sb/aplicacao/fotos/f-9': { status: 200, corpo: 'conteudo' } });
+    abrir('/instrucoes/registrar');
+    await screen.findByRole('img', { name: 'Foto 1 da instrução' });
+    expect(screen.queryByRole('button', { name: /Apagar a foto/ })).toBeNull();
+  });
+});
+
+describe('o zeramento das fotos (6.204)', () => {
+  const rotas = (fotos: Parameters<typeof simularApi>[0][string], extra: Parameters<typeof simularApi>[0] = {}) => api({
+    'GET /api/unidades/u-1sb/instrucoes': { status: 200, corpo: [instrucao()] },
+    'GET /api/unidades/u-1sb/instrucoes/config': { status: 200, corpo: { funcaoAdjuntoId: null, propria: null, daUnidade: null } },
+    'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: [] },
+    'GET /api/unidades/u-1sb/instrucoes/fotos': fotos,
+    ...extra,
+  }, GESTOR);
+
+  it('a SICT apaga as fotos de um mês, depois de confirmar', async () => {
+    const f = rotas({ status: 200, corpo: { meses: [{ mes: `${HOJE.slice(0, 4)}-11`, fotos: 12 }] } }, { 'POST /api/unidades/u-1sb/instrucoes/fotos/apagar-mes': { status: 200, corpo: { apagadas: 12 } } });
+    abrir('/instrucoes/cronograma');
+    await userEvent.click(await screen.findByRole('button', { name: 'Apagar as fotos de novembro' }));
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Apagar as fotos de novembro da 1ª SB?' }));
+    expect(dialogo.getByText('Os registros continuam valendo. As fotos não voltam.')).toBeInTheDocument();
+    await userEvent.click(dialogo.getByRole('button', { name: 'Apagar' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-1sb/instrucoes/fotos/apagar-mes')).toEqual({ mes: `${HOJE.slice(0, 4)}-11` }));
+  });
+
+  it('para quem não é da SICT, o quadro não aparece', async () => {
+    const f = rotas({ status: 403, corpo: { erro: 'Só a SICT apaga as fotos do mês.' } });
+    abrir('/instrucoes/cronograma');
+    await screen.findByRole('button', { name: /Salvamento aquático/ });
+    await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-1sb/instrucoes/fotos')).toBe(1));
+    expect(screen.queryByRole('button', { name: /Apagar as fotos/ })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
@@ -324,8 +441,8 @@ describe('o cronograma (6.88)', () => {
     // o período cruza com a instrução que já existe: o aviso aparece, sem impedir de salvar
     expect(await form.findByText(/O período cruza com outra instrução desta unidade\./)).toBeInTheDocument();
     await userEvent.click(form.getByRole('button', { name: 'Salvar' }));
-    await waitFor(() => expect(chamadasA(f, 'POST /api/lab/unidades/u-1sb/instrucoes')).toBe(1));
-    expect(corpoEnviado(f, 'POST /api/lab/unidades/u-1sb/instrucoes')).toMatchObject({ titulo: 'Mangueiras', inicio: somarDiasDe(HOJE, 1), fim: somarDiasDe(HOJE, 8), quemMinistra: '2º SGT RAMALHO' });
+    await waitFor(() => expect(chamadasA(f, 'POST /api/unidades/u-1sb/instrucoes')).toBe(1));
+    expect(corpoEnviado(f, 'POST /api/unidades/u-1sb/instrucoes')).toMatchObject({ titulo: 'Mangueiras', inicio: somarDiasDe(HOJE, 1), fim: somarDiasDe(HOJE, 8), quemMinistra: '2º SGT RAMALHO' });
   });
 
   it('arquivo de 5 MB mostra a frase sem enviar', async () => {
@@ -338,7 +455,7 @@ describe('o cronograma (6.88)', () => {
     await userEvent.upload(screen.getByLabelText('Arquivo (até 4 MB)'), grande);
     expect(await screen.findByText('O arquivo passa de 4 MB.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Juntar o material' })).toBeDisabled();
-    expect(chamadasA(f, 'POST /api/lab/instrucoes/i-1/materiais')).toBe(0);
+    expect(chamadasA(f, 'POST /api/instrucoes/i-1/materiais')).toBe(0);
   });
 
   it('tipo fora da lista mostra a frase do tipo; a função do adjunto de dia se escolhe entre as funções da unidade', async () => {
@@ -349,7 +466,7 @@ describe('o cronograma (6.88)', () => {
     await userEvent.upload(screen.getByLabelText('Arquivo (até 4 MB)'), new File(['x'], 'programa.exe', { type: 'application/x-msdownload' }), { applyAccept: false });
     expect(await screen.findByText('Este tipo de arquivo não é aceito. Envie PDF, Word, Excel, PowerPoint, JPG ou PNG.')).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Função do adjunto de dia'), 'f-adj');
-    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/lab/unidades/u-1sb/instrucoes/config')).toEqual({ funcaoAdjuntoId: 'f-adj' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/instrucoes/config')).toEqual({ funcaoAdjuntoId: 'f-adj' }));
   });
 });
 
@@ -380,7 +497,7 @@ describe('o painel (6.88)', () => {
     expect(nao.getByText('ainda não criou o acesso')).toBeInTheDocument();
     expect(nao.getAllByRole('button', { name: /Registrar a leitura/ })).toHaveLength(1);
     await userEvent.click(nao.getByRole('button', { name: 'Registrar a leitura de CB TAVARES' }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/lab/instrucoes/i-1/leituras')).toEqual({ militarId: 'm-tav' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/instrucoes/i-1/leituras')).toEqual({ militarId: 'm-tav' }));
     // os que estiveram de serviço e não participaram, com o motivo
     const ausentes = within(screen.getByRole('region', { name: /Estiveram de serviço e não participaram/ }));
     expect(ausentes.getByText(/consulta médica/)).toBeInTheDocument();
@@ -414,8 +531,8 @@ describe('a segunda volta (6.117)', () => {
   it('o substituto registra na unidade da lotação, em que está de serviço', async () => {
     const f = api({ '/api/minhas-instrucoes': { status: 200, corpo: minhas({ deServicoHoje: { unidadeId: 'u-lot' } }) } });
     abrir('/instrucoes/registrar');
-    await waitFor(() => expect(chamadasA(f, 'GET /api/lab/unidades/u-lot/aplicacao')).toBeGreaterThan(0));
-    expect(chamadasA(f, 'GET /api/lab/unidades/u-1sb/aplicacao')).toBe(0);
+    await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-lot/aplicacao')).toBeGreaterThan(0));
+    expect(chamadasA(f, 'GET /api/unidades/u-1sb/aplicacao')).toBe(0);
   });
 
   // quem não é gestor só registra onde está de serviço (a API recusa o resto): o nível de escalante na unidade de trabalho não muda isso
@@ -423,18 +540,18 @@ describe('a segunda volta (6.117)', () => {
     const rotas = { '/api/minhas-instrucoes': { status: 200, corpo: minhas({ deServicoHoje: { unidadeId: 'u-lot' } }) } };
     const escalante = api(rotas, EU_EXEMPLO);
     abrir('/instrucoes/registrar');
-    await waitFor(() => expect(chamadasA(escalante, 'GET /api/lab/unidades/u-lot/aplicacao')).toBeGreaterThan(0));
-    expect(chamadasA(escalante, 'GET /api/lab/unidades/u-1sb/aplicacao')).toBe(0);
+    await waitFor(() => expect(chamadasA(escalante, 'GET /api/unidades/u-lot/aplicacao')).toBeGreaterThan(0));
+    expect(chamadasA(escalante, 'GET /api/unidades/u-1sb/aplicacao')).toBe(0);
     cleanup();
     const gestor = api(rotas, GESTOR);
     abrir('/instrucoes/registrar');
-    await waitFor(() => expect(chamadasA(gestor, 'GET /api/lab/unidades/u-1sb/aplicacao')).toBeGreaterThan(0));
-    expect(chamadasA(gestor, 'GET /api/lab/unidades/u-lot/aplicacao')).toBe(0);
+    await waitFor(() => expect(chamadasA(gestor, 'GET /api/unidades/u-1sb/aplicacao')).toBeGreaterThan(0));
+    expect(chamadasA(gestor, 'GET /api/unidades/u-lot/aplicacao')).toBe(0);
   });
 
   it('fora do próprio dia a tela diz o porquê e desliga o envio', async () => {
     const aplicacao: AplicacaoDoDia = {
-      data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: false, adjuntoEscalado: null, deServicoNoDia: [], registro: null, sairamPorAfastamento: [], adjuntoQueSaiu: null,
+      data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: false, podeApagarFoto: false, adjuntoEscalado: null, deServicoNoDia: [], registro: null, sairamPorAfastamento: [], adjuntoQueSaiu: null,
       lista: [{ militarId: 'm-alm', nome: 'SD ALMEIDA', servico: 'Pronto A', presente: true, motivo: null }],
     };
     api({ 'GET /api/unidades/u-1sb/aplicacao': { status: 200, corpo: aplicacao } });

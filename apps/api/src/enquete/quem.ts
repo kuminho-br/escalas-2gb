@@ -6,7 +6,7 @@ import type { CategoriaDaEnquete, PessoaDaEnquete, SituacaoDaConta } from 'contr
 import { compararAntiguidade, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
-import { ordemDaArvore } from '../grade/grade.ts';
+import { ordemDaArvore } from '../arvore.ts';
 
 export type LinhaDaEnquete = { id: string; titulo: string; unidadeId: string; abreEm: Date; fechaEm: Date; deTeste: boolean; oficiaisVotam: boolean };
 export type Papel = 'votante' | 'oficial';

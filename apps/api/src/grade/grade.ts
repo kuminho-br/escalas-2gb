@@ -11,6 +11,7 @@ import {
   type AlocChoque,
   type Militar,
 } from 'dominio';
+import { ordemDaArvore } from '../arvore.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
@@ -35,15 +36,6 @@ type Origem = { jornada: Jornada; deOnde?: DeOnde };
 
 /** O período (com início e fim) que vale no dia. */
 const noDia = (p: { desde: string; ate: string | null }, d: string) => p.desde <= d && (p.ate === null || p.ate >= d);
-const SIGLAS = new Intl.Collator('pt-BR', { numeric: true });
-/** A ordem da árvore (a mãe antes das filhas, as irmãs pela sigla, a 2ª SB antes da 10ª SB), pelas siglas do alto até a unidade. */
-export function ordemDaArvore(x: string[], y: string[]): number {
-  for (let i = 0; i < Math.min(x.length, y.length); i++) {
-    const n = SIGLAS.compare(x[i]!, y[i]!);
-    if (n) return n;
-  }
-  return x.length - y.length;
-}
 /** A origem como a linha a escreve: "SPQ / 2º GB · ADM", com o rótulo da lotação (6.121, item 105). */
 const origemDe = (o: DeOnde, rotulos: Map<string, string>) => `${rotulos.get(o.unidadeId) ?? o.sigla} · ${o.jornada === 'adm' ? 'ADM' : (o.equipe ?? 'Sem equipe')}`;
 

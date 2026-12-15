@@ -18,7 +18,7 @@ import {
 import { candidatos, COLUNAS_DA_ADAPTACAO, encobrir, marcasDaAdaptacao, unidadeQueLe, type LinhaDaAdaptacao } from './heranca.ts';
 import { normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
-import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
+import { CADASTRO, exigirPapel, exigirSessao, GESTAO, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
@@ -35,7 +35,7 @@ const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompa
 /** Funções da unidade e das de cima (RN-94), com a chave normalizada do nome. */
 export async function funcoesVisiveis(c: Consulta, unidadeId: string): Promise<(Funcao & { chave: string })[]> {
   const { rows } = await c.query<Funcao>(
-    `select f.id, f.nome, un.sigla as "unidadeSigla", f.unidade_id <> alvo.id as herdada
+    `select f.id, f.nome, un.sigla as "unidadeSigla", f.unidade_id <> alvo.id as herdada, f.despacha_ocorrencias as "despachaOcorrencias", f.chefe_da_guarnicao as "chefeDaGuarnicao"
        from funcao f
        join unidade un on un.id = f.unidade_id
        join unidade alvo on alvo.id = $1
@@ -49,8 +49,8 @@ export async function funcoesVisiveis(c: Consulta, unidadeId: string): Promise<(
 export async function versoesDasGuarnicoes(c: Consulta, ids: string[]): Promise<Map<string, VersaoSalva[]>> {
   const mapa = new Map<string, VersaoSalva[]>(ids.map((id) => [id, []]));
   if (!ids.length) return mapa;
-  const vs = await c.query<{ id: string; guarnicao_id: string; vigencia: string; viatura: string | null; tipo_viatura: string | null; prioridade: number | null; ativa: boolean }>(
-    `select id, guarnicao_id, to_char(vigencia_desde, 'YYYY-MM') as vigencia, viatura, tipo_viatura, prioridade, ativa
+  const vs = await c.query<{ id: string; guarnicao_id: string; vigencia: string; viatura: string | null; tipo_viatura: string | null; telefone_funcional: string | null; prioridade: number | null; ativa: boolean }>(
+    `select id, guarnicao_id, to_char(vigencia_desde, 'YYYY-MM') as vigencia, viatura, tipo_viatura, telefone_funcional, prioridade, ativa
        from guarnicao_versao where guarnicao_id = any($1) order by vigencia_desde desc`,
     [ids],
   );
@@ -68,7 +68,7 @@ export async function versoesDasGuarnicoes(c: Consulta, ids: string[]): Promise<
     const composicao: ComposicaoSalva[] = cs
       .filter((x) => x.guarnicao_versao_id === v.id)
       .map((x) => ({ funcaoId: x.funcao_id, funcao: x.funcao, minimo: x.minimo, maximo: x.maximo, cnhExigida: x.cnh_exigida }));
-    mapa.get(v.guarnicao_id)!.push({ vigencia: v.vigencia, viatura: v.viatura, tipoViatura: v.tipo_viatura, prioridade: v.prioridade, ativa: v.ativa, composicao });
+    mapa.get(v.guarnicao_id)!.push({ vigencia: v.vigencia, viatura: v.viatura, tipoViatura: v.tipo_viatura, telefoneFuncional: v.telefone_funcional, prioridade: v.prioridade, ativa: v.ativa, composicao });
   }
   return mapa;
 }
@@ -77,12 +77,14 @@ export async function versoesDasGuarnicoes(c: Consulta, ids: string[]): Promise<
 export async function gravarVersao(tx: Consulta, guarnicaoId: string, vigencia: string, v: VersaoGuarnicao): Promise<void> {
   const id = (
     await tx.query<{ id: string }>(
-      `insert into guarnicao_versao (guarnicao_id, vigencia_desde, viatura, tipo_viatura, prioridade, ativa)
-       values ($1, $2, $3, $4, $5, $6)
+      // o telefone que não veio (a planilha, uma tela que não o tem) continua: o da própria versão ou, numa versão nova, o da anterior
+      `insert into guarnicao_versao (guarnicao_id, vigencia_desde, viatura, tipo_viatura, prioridade, ativa, telefone_funcional)
+       values ($1, $2, $3, $4, $5, $6, case when $7 then $8 else (select telefone_funcional from guarnicao_versao where guarnicao_id = $1 and vigencia_desde < $2::date order by vigencia_desde desc limit 1) end)
        on conflict (guarnicao_id, vigencia_desde)
-       do update set viatura = excluded.viatura, tipo_viatura = excluded.tipo_viatura, prioridade = excluded.prioridade, ativa = excluded.ativa
+       do update set viatura = excluded.viatura, tipo_viatura = excluded.tipo_viatura, prioridade = excluded.prioridade, ativa = excluded.ativa,
+                     telefone_funcional = case when $7 then excluded.telefone_funcional else guarnicao_versao.telefone_funcional end
        returning id`,
-      [guarnicaoId, mesParaData(vigencia), v.viatura, v.tipoViatura, v.prioridade, v.ativa],
+      [guarnicaoId, mesParaData(vigencia), v.viatura, v.tipoViatura, v.prioridade, v.ativa, v.telefoneFuncional !== undefined, v.telefoneFuncional ?? null],
     )
   ).rows[0]!.id;
   await tx.query('delete from composicao where guarnicao_versao_id = $1', [id]);
@@ -180,7 +182,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
       const funcao = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         const id = (await tx.query<{ id: string }>('insert into funcao (unidade_id, nome) values ($1, $2) returning id', [u, corpo.dados.nome])).rows[0]!.id;
         const sigla = (await tx.query<{ sigla: string }>('select sigla from unidade where id = $1', [u])).rows[0]!.sigla;
-        const f: Funcao = { id, nome: corpo.dados.nome, unidadeSigla: sigla, herdada: false };
+        const f: Funcao = { id, nome: corpo.dados.nome, unidadeSigla: sigla, herdada: false, despachaOcorrencias: false, chefeDaGuarnicao: false };
         return f;
       });
       return c.json(funcao, 201);
@@ -203,13 +205,23 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     // mudar só a caixa ou o acento do próprio nome é permitido
     const igual = visiveis.find((f) => f.id !== id && f.chave === normalizar(corpo.dados.nome));
     if (igual) return c.json({ erro: `Já existe a função "${igual.nome}" (${igual.unidadeSigla}).` }, 409);
+    const atual = visiveis.find((f) => f.id === id)!;
+    const { nome, despachaOcorrencias, chefeDaGuarnicao } = corpo.dados;
+    // a marca que dá o despacho abre as ocorrências do grupamento (com o estado das vítimas) a quem for escalado na função: é do gestor, como a lista de habilitados (6.210.1)
+    if (despachaOcorrencias !== undefined && despachaOcorrencias !== atual.despachaOcorrencias && !(await temPapel(dep.banco, c.get('usuarioId'), unidadeId, GESTAO, hojeRecife()))) {
+      return c.json({ erro: 'Só o gestor marca a função que despacha ocorrências.' }, 403);
+    }
     try {
-      await comUsuario(dep.banco, c.get('usuarioId'), (tx) => tx.query('update funcao set nome = $2 where id = $1', [id, corpo.dados.nome]));
+      await comUsuario(dep.banco, c.get('usuarioId'), (tx) =>
+        tx.query('update funcao set nome = $2, despacha_ocorrencias = coalesce($3, despacha_ocorrencias), chefe_da_guarnicao = coalesce($4, chefe_da_guarnicao) where id = $1', [id, nome, despachaOcorrencias ?? null, chefeDaGuarnicao ?? null]),
+      );
     } catch (e) {
       return respostaDoErroDoBanco(c, e);
     }
-    const sigla = visiveis.find((f) => f.id === id)!.unidadeSigla;
-    const funcao: Funcao = { id, nome: corpo.dados.nome, unidadeSigla: sigla, herdada: false };
+    const funcao: Funcao = {
+      id, nome, unidadeSigla: atual.unidadeSigla, herdada: false,
+      despachaOcorrencias: despachaOcorrencias ?? atual.despachaOcorrencias, chefeDaGuarnicao: chefeDaGuarnicao ?? atual.chefeDaGuarnicao,
+    };
     return c.json(funcao);
   });
 
@@ -332,6 +344,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
         await gravarVersao(tx, id, aPartirDe, {
           viatura: base.viatura,
           tipoViatura: base.tipoViatura,
+          telefoneFuncional: base.telefoneFuncional ?? null,
           prioridade: base.prioridade,
           ativa,
           composicao: base.composicao.map((x) => ({ funcaoId: x.funcaoId, minimo: x.minimo, maximo: x.maximo, cnhExigida: x.cnhExigida as VersaoGuarnicao['composicao'][number]['cnhExigida'] })),

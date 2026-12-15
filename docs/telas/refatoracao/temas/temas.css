@@ -1,0 +1,177 @@
+/* Temas claro e escuro (item 195, 14/12/2026). Prefixo tm-. A prancha reusa as telas aprovadas e troca só as cores:
+   .tm-escuro leva as cores da tela inicial para as telas internas; .tm-claro leva as cores das telas internas para a tela inicial (.v5). */
+
+/* ---- a barra do tema, presa no alto da página ---- */
+.tm-barra{position:sticky;top:env(safe-area-inset-top,0px);z-index:60;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-block:-48px -40px;padding:10px 14px;border:1px solid var(--pg-linha);border-radius:var(--raio-sup);background:color-mix(in srgb,var(--pg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.tm-barra .rot{font:600 var(--t13)/18px var(--texto)}
+.tm-barra .tm-diz{flex:1 1 240px;font-size:var(--t13);line-height:18px;color:var(--pg-apagado)}
+.tm-seg{display:inline-flex;padding:3px;border:1px solid var(--pg-linha);border-radius:var(--raio)}
+.tm-seg button{min-height:32px;padding:0 14px;border:0;border-radius:4px;background:none;color:var(--pg-tinta);font:500 var(--t15)/1 var(--texto);cursor:pointer}
+.tm-seg button[aria-pressed="true"]{background:var(--pg-tinta);color:var(--pg);font-weight:600}
+
+/* ================= o ESCURO nas telas internas ================= */
+.tm-escuro{--tinta:#EEF1F4;--apagado:#A9B3BF;--encaixe:#77828F;--linha:#2C3641;--fundo:#0E1216;--passa:#1E252D;--superficie:#161C22;
+  --pendencia:#E7A33E;--pendencia-fundo:#2C2312;--alerta:#E2483A;--alerta-fundo:#2E1715;--veu:rgba(0,0,0,.62);
+  --apoiada:0 0 0 1px #2C3641;--por-cima:0 18px 44px rgba(0,0,0,.6),0 0 0 1px #3A4450;
+  --vinho-claro:#F29C92;--ocupado:#3A4450;--afastado:#E0A23A;--selo-acumulo:#262F39;--faixa-turno:#222A33;--limao:#C8EE3C}
+.tm-claro{--vinho-claro:var(--vinho)}
+.tm-escuro .gg,.tm-escuro .em-tela,.tm-escuro .v5-claro,.tm-escuro .tm-palco{color-scheme:dark}
+.tm-escuro :focus-visible{outline-color:var(--limao)}
+.tm-escuro .gg-palco,.tm-escuro .v5-claro{border-color:#000}
+/* o que fica por cima da tinta (dica, aviso, contador da aba) passa a texto escuro: a tinta agora é clara */
+.tm-escuro .gg-dica,.tm-escuro .gg-toast,.tm-escuro .aviso,.tm-escuro .es-janela .abas button[aria-selected="true"] .n,.tm-escuro .v5-seg button[aria-pressed="true"]{color:#0E1216}
+.tm-escuro .marcar input:checked{background:var(--tinta);border-color:var(--tinta)}
+/* o vinho como texto ou traço fino clareia */
+.tm-escuro .es-cand .acao,.tm-escuro .v5-menu button[aria-current="page"]{--vinho:var(--vinho-claro)}
+.tm-escuro .es-cand .acao{color:var(--vinho-claro)}
+.tm-escuro .v5-menu button[aria-current="page"]{box-shadow:inset 3px 0 0 var(--vinho-claro)}
+/* selos de estado da v5 que tinham cor fixa */
+.tm-escuro .v5-selo.ok{background:#14281D;color:#5CC98C}
+.tm-escuro .v5-selo.fogo{background:#3A1E0E;color:#FFB07A}
+.tm-escuro .v5-claro select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A9B3BF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+
+/* a Grade: as linhas, as faixas e os realces que tinham cor fixa */
+.tm-escuro .gg-t tbody tr > *{border-bottom-color:#232B34}
+.tm-escuro .gg-t td.c{border-right-color:#232B34}
+.tm-escuro .gg-t td.c.seg{border-left-color:#3A4450}
+.tm-escuro .gg-t tr.lm > th.nome,.tm-escuro .gg-t tr.lm > td.c:not(.fds),.tm-escuro .gg-t tr.lm > td.fim{background:#1A2027}
+.tm-escuro .gg-t td.c.cm{background:#2A1A1A}
+.tm-escuro .gg-t tr.faixa > *{background:var(--passa)}
+.tm-escuro .gg-nb:hover,.tm-escuro .gg-nb:focus-visible{background:rgba(242,156,146,.12)}
+.tm-escuro .gg-nb .cota{background:rgba(255,255,255,.14)}
+.tm-escuro .gg-nb .cota i,.tm-escuro .gg-eq::before,.tm-escuro .gg-t thead th.fer::after{background:var(--vinho-claro)}
+.tm-escuro .gg-nb .ficha,.tm-escuro .gg-t thead th.fds,.tm-escuro .gg-t thead th.fds b{color:var(--vinho-claro)}
+.tm-escuro .gg-cb:hover{background:rgba(255,255,255,.07)}
+.tm-escuro .gg-t td.sel .gg-cb{background:rgba(242,156,146,.16);box-shadow:inset 0 0 0 2px var(--vinho-claro)}
+.tm-escuro .gg-barra-c{background:rgba(255,255,255,.06)}
+.tm-escuro .gg-barra-c i{background:rgba(242,156,146,.28)}
+.tm-escuro .gg-veu{background:rgba(0,0,0,.55)}
+.tm-escuro .gg-rola.rolou-e .nome{box-shadow:7px 0 8px -7px rgba(0,0,0,.9)}
+.tm-escuro .gg-rola.rolou-d .fim.pjes{box-shadow:-7px 0 8px -7px rgba(0,0,0,.9)}
+.tm-escuro [data-af="ambar"] .gg-af{background:linear-gradient(90deg,var(--afastado) 0 62%,transparent 62%) 0 0/calc(var(--w-dia,46px) / 4) 100% repeat-x}
+.tm-escuro .grupo-filtro button[aria-pressed="true"]{color:#0E1216}
+/* a Escala do mês */
+.tm-escuro .em-dia{background:#131920}
+.tm-escuro .p4-C .em-fx-cab{background:var(--faixa-turno)}
+.tm-escuro .em-selo.acu{background:var(--selo-acumulo)}
+.tm-escuro .em-rem-a summary:hover{background:#262F39}
+.tm-escuro .em-conta{background:#2C3641}
+.tm-escuro .em-permitir,.tm-escuro .em-rem-c{color:var(--vinho-claro)}
+
+/* ================= o CLARO na tela inicial ================= */
+.tm-claro .v5{--noite:#EDEFF2;--casco:#FFFFFF;--casco2:#F3F5F8;--casco3:#E4E8EE;--fio:#D8DDE4;--claro:#1C2430;--medio:#5B6675;--fraco:#7D8A9C;
+  --sinal:#B3261E;--falta:#8A5A00;--ok:#24693F;--limao:#1C2430;--borda:#7D8A9C;--brasa-forte:#D9480F;
+  color-scheme:light;border-color:var(--pg-linha)}
+.tm-claro .v5-cel .v5,.tm-claro.v5-cel .v5{outline-color:#2A313B}
+/* o alto: a foto continua, sob um véu claro que some na cor da página */
+.tm-claro .v5-alto::before{background:linear-gradient(180deg,rgba(237,239,242,.30),rgba(237,239,242,.62) 58%,var(--noite)),linear-gradient(90deg,rgba(237,239,242,.94),rgba(237,239,242,.55) 46%,transparent 78%)}
+.tm-claro .v5-saud .foto{color:#fff;border-color:#fff;box-shadow:0 1px 3px rgba(28,36,48,.3)}
+.tm-claro .v5-busca{background:rgba(255,255,255,.9);border-color:var(--borda);color:var(--medio)}
+.tm-claro .v5-avisos{background:rgba(255,255,255,.82);border-color:rgba(28,36,48,.16);box-shadow:0 6px 18px rgba(28,36,48,.10)}
+.tm-claro .v5-avisos h3 .n{color:#fff}
+.tm-claro .v5-avisos li{border-top-color:rgba(28,36,48,.12)}
+/* os painéis e as linhas: superfície branca com sombra baixa, como os cartões das telas internas */
+.tm-claro .v5-serv{box-shadow:0 1px 2px rgba(28,36,48,.10)}
+.tm-claro .v5-painel,.tm-claro .v5-vista div{filter:drop-shadow(0 1px 1.5px rgba(28,36,48,.16))}
+.tm-claro .v5-losango{background:#FF8A3D;color:#1b0d03}
+.tm-claro .v5-miss .atr{background:#FCF1D6}
+.tm-claro .v5-link span{box-shadow:none;color:var(--claro)}
+/* os blocos dos módulos: a arte fica, o tom do módulo aparece mais suave, o texto escurece */
+.tm-claro .v5-carta{color:var(--claro)}
+.tm-claro .v5-carta:hover{filter:drop-shadow(0 8px 16px rgba(28,36,48,.22))}
+.tm-claro .v5-mosaico li{filter:drop-shadow(0 1px 1.5px rgba(28,36,48,.18))}
+.tm-claro .v5-carta .fundo{background:linear-gradient(155deg,color-mix(in srgb,var(--tom) 30%,#fff),#fff 78%)}
+.tm-claro .v5-carta .fundo svg{color:color-mix(in srgb,var(--tom) 78%,#1C2430);opacity:.42}
+.tm-claro .v5-carta .fundo::after{background:linear-gradient(20deg,rgba(255,255,255,.94) 0%,rgba(255,255,255,.62) 38%,transparent 70%)}
+.tm-claro .v5-carta .fundo .veu{background:linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,.90))}
+.tm-claro .v5-carta .txt small{color:#3F4A58}
+.tm-claro .v5-carta .luz{background:linear-gradient(90deg,rgba(255,255,255,.9),transparent 80%)}
+.tm-claro .v5-carta .v5-marca{background:rgba(255,255,255,.86);color:var(--claro);box-shadow:inset 0 0 0 1px rgba(28,36,48,.22)}
+/* o bloco em evidência no claro: contorno laranja mais grosso, fundo de brasa clara e chamas densas, como tinta */
+.tm-claro .v5-mosaico li.evid .fundo{background:linear-gradient(180deg,#FFF3E8,#FFE2CC);box-shadow:inset 0 0 0 2.5px var(--brasa-forte),inset 0 0 30px rgba(255,120,40,.28)}
+.tm-claro .v5-mosaico li.evid .fundo svg{color:#B4430F;opacity:.34}
+.tm-claro .v5-mosaico li.evid .fundo::after{background:linear-gradient(20deg,rgba(255,243,232,.95) 0%,rgba(255,243,232,.6) 38%,transparent 70%)}
+.tm-claro .v5-mosaico li.evid .anel{background:var(--brasa-forte)}
+.tm-claro .v5 .fogo-fora{filter:saturate(1.7) drop-shadow(0 0 1.5px #D9480F) drop-shadow(0 0 6px rgba(217,72,15,.6))}
+.tm-claro .v5 .fogo-dentro{mix-blend-mode:normal;filter:saturate(1.6) drop-shadow(0 0 2px rgba(217,72,15,.7))}
+.tm-claro .v5-painel.evid .corpo{box-shadow:inset 0 0 0 2.5px var(--brasa-forte),inset 0 30px 40px -20px rgba(255,120,40,.3);background:linear-gradient(180deg,#FFE9D9,var(--casco) 120px)}
+.tm-claro .v5-evid-tag{color:#fff}
+@media (prefers-reduced-motion:reduce){.tm-claro .v5-mosaico li.evid .fundo{box-shadow:inset 0 0 0 3.5px var(--brasa-forte),inset 0 0 34px rgba(255,138,61,.4)}}
+
+/* ---- "Minhas preferências": as três opções do tema, cada uma com o desenho do que muda ---- */
+.tm-opcoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;max-width:760px}
+.tm-op{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--encaixe);border-radius:var(--raio-sup);background:var(--superficie);color:var(--tinta);font:inherit;text-align:left;cursor:pointer}
+.tm-op:hover{border-color:var(--tinta);background:var(--passa)}
+.tm-op[aria-checked="true"]{border-color:var(--tinta);box-shadow:inset 0 0 0 1.5px var(--tinta)}
+.tm-op .txt{display:grid;gap:2px;min-width:0}
+.tm-op b{display:flex;align-items:center;gap:8px;font:600 var(--t17)/22px var(--cond)}
+.tm-op[aria-checked="true"] b::after{content:"";width:16px;height:16px;border-radius:50%;background:var(--tinta) var(--marca-visto) center/11px no-repeat}
+.tm-claro .tm-op,.tm-escuro .tm-op{--marca-visto:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+.tm-escuro .tm-op{--marca-visto:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230E1216' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+.tm-op small{font-size:var(--t13);line-height:17px;color:var(--apagado)}
+/* a miniatura: em cima a tela inicial, embaixo as outras telas */
+.tm-mini{display:grid;grid-template-rows:1fr 1fr;gap:3px;width:58px;height:64px;padding:3px;border-radius:6px;background:#7D8A9C}
+.tm-mini i{position:relative;display:flex;align-items:flex-end;gap:2px;padding:3px;border-radius:3px;overflow:hidden}
+.tm-mini i.e{background:#0E1216}.tm-mini i.c{background:#EDEFF2}
+.tm-mini u{flex:1;height:9px;border-radius:1.5px}
+.tm-mini i.e u{background:#262F39;box-shadow:inset 0 0 0 1px #8C99AA}.tm-mini i.c u{background:#fff;box-shadow:inset 0 0 0 1px #7D8A9C}
+.tm-mini .ini::before{content:"";position:absolute;inset:0 0 auto 0;height:10px;background:linear-gradient(90deg,#8E1B1B,#C2410C)}
+.tm-mini .int{align-items:stretch;padding:0;gap:0}
+.tm-mini .int u{flex:none;height:auto;border-radius:0;box-shadow:none}
+.tm-mini .int u:first-child{width:11px;background:#8E1B1B}
+.tm-mini .int u:nth-child(2){flex:1;margin:4px 3px;border-radius:1.5px}
+.tm-mini .int.c u:nth-child(2){background:#fff}.tm-mini .int.e u:nth-child(2){background:#161C22;box-shadow:inset 0 0 0 1px #2C3641}
+.tm-mini .int u:nth-child(3){display:none}
+
+/* ---- a janela sobre a Escala do mês ---- */
+.tm-palco{position:relative;height:660px;overflow:hidden;border-radius:var(--raio-sup);border:1px solid var(--pg-linha);background:var(--fundo);color:var(--tinta);font:400 var(--t15)/22px var(--texto)}
+.tm-escuro .tm-palco{border-color:#000}
+.tm-palco .tm-fundo{pointer-events:none}
+.tm-palco .em-tela{border-radius:0}
+@media (max-width:640px){.tm-palco{height:600px}}
+
+/* ---- os celulares das telas internas ---- */
+.tm-celulares{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start;margin-top:28px}
+.tm-celulares figure{flex:none;width:400px;max-width:100%;min-width:0;display:grid;gap:8px}
+.tm-celulares figcaption{font-size:var(--t13);line-height:18px;color:var(--pg-apagado)}
+.tm-celulares figcaption b{color:var(--pg-tinta)}
+@media (max-width:440px){.tm-celulares .gg.cel{zoom:.9}}
+
+/* ---- as cores dos serviços nos dois temas ---- */
+.tm-dupla,.tm-tabelas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:20px;align-items:start}
+.tm-serv{--sup:#FFFFFF;--tx:#1C2430;--ap:#5B6675;--ln:#D8DDE4;--anel:rgba(28,36,48,.55);min-width:0;padding:16px 18px;border-radius:var(--raio-sup);border:1px solid var(--pg-linha);background:var(--sup);color:var(--tx);overflow-x:auto}
+.tm-serv.tm-escuro{--sup:#161C22;--tx:#EEF1F4;--ap:#A9B3BF;--ln:#2C3641;--anel:rgba(255,255,255,.6);border-color:#000;color-scheme:dark}
+.tm-serv h3,.tm-cores h3{margin-bottom:8px;font:600 var(--t20)/26px var(--cond)}
+.tm-serv table,.tm-cores table{width:100%;border-collapse:collapse;font-size:var(--t15)}
+.tm-serv th,.tm-serv td{padding:8px 10px 8px 0;text-align:left;vertical-align:middle;border-top:1px solid var(--ln)}
+.tm-serv thead th{border-top:0;font:600 var(--t13)/18px var(--texto);color:var(--ap);white-space:nowrap}
+.tm-serv tbody th{font-weight:500}
+.tm-serv tbody th small,.tm-serv td small{display:block;font:400 var(--t13)/16px var(--texto);color:var(--ap)}
+.tm-serv tr.extremo th{font-weight:400;color:var(--ap)}
+.tm-serv td.num{white-space:nowrap}
+.tm-selo{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:4px;font:600 var(--t13)/1 var(--texto);white-space:nowrap}
+.tm-placa{position:relative;display:inline-grid;min-width:118px;padding:5px 10px 5px 14px;border-radius:var(--raio);border:1px solid var(--ln);background:var(--sup)}
+.tm-placa::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;border-radius:5px 0 0 5px;background:var(--cor)}
+.tm-placa small{font-size:12px;line-height:14px;color:var(--ap)}
+.tm-placa b{font:600 var(--t15)/18px var(--cond);color:var(--tx)}
+.tm-quad{display:inline-block;width:18px;height:18px;border-radius:3px;vertical-align:middle}
+.tm-selo.borda,.tm-quad.borda{box-shadow:inset 0 0 0 1px var(--anel)}
+.tm-placa.borda::before{box-shadow:inset 0 0 0 1px var(--anel)}
+
+/* ---- as tabelas das cores ---- */
+.tm-cores{min-width:0;overflow-x:auto}
+.tm-cores th,.tm-cores td{padding:7px 12px 7px 0;text-align:left;border-top:1px solid var(--pg-linha);vertical-align:middle}
+.tm-cores thead th{border-top:0;font:600 var(--t13)/18px var(--texto);color:var(--pg-apagado);white-space:nowrap}
+.tm-cores tbody th{font-weight:400}
+.tm-am{display:inline-flex;align-items:center;gap:8px;font:500 var(--t13)/1 var(--texto);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tm-am i{width:22px;height:22px;border-radius:4px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pg-tinta) 30%,transparent)}
+.tm-nova{margin-left:8px;padding:1px 7px;border-radius:3px;background:var(--pendencia-fundo);color:var(--pendencia);font:600 12px/16px var(--texto);white-space:nowrap}
+
+/* as âncoras param abaixo da barra do tema */
+.pagina > .bloco,.pagina > .fecho{scroll-margin-top:76px}
+.tm-escuro .marcar input[type="checkbox"]:checked::after{border-color:#0E1216}
+.tm-escuro .marcar input[type="radio"]:checked::after{background:#0E1216}
+.tm-celulares .gg.cel{margin:8px;outline:8px solid #2A313B;border-radius:var(--raio-sup)}
+.tm-celulares figure:first-child{width:406px}
+/* no celular a saudação fica sobre a foto: o véu claro fecha mais */
+@container v5 (max-width:720px){.tm-claro .v5-alto::before{background:linear-gradient(180deg,rgba(237,239,242,.74),rgba(237,239,242,.84) 58%,var(--noite))}}

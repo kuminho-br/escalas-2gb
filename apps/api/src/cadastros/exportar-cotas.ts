@@ -4,6 +4,7 @@
 import { CAMPOS_DA_EXPORTACAO_DAS_COTAS, LIMITE_DA_EXPORTACAO_DAS_COTAS, mesParaData, quantidadeDeCotas, type PedidoDeExportacaoDasCotas } from 'contratos';
 import { duracaoMinutos } from 'dominio';
 import ExcelJS from 'exceljs';
+import { ordemDaArvore } from '../arvore.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { somarDias } from '../datas.ts';
 import { sobrasDoMesAnterior } from './cota-do-servico.ts';
@@ -134,12 +135,12 @@ export async function exportarCotas(
   const abaixo = pedido.abaixo ?? [];
   const deBaixo = abaixo.length
     ? (
-        await c.query<{ id: string }>(
-          `select d.id from unidade d join unidade alvo on alvo.id = $1 where d.id = any($2::uuid[]) and d.caminho <@ alvo.caminho and d.id <> alvo.id
-            order by array(select a.sigla from unidade a where d.caminho <@ a.caminho order by nlevel(a.caminho))`,
+        await c.query<{ id: string; trilha: string[] }>(
+          `select d.id, array(select a.sigla::text from unidade a where d.caminho <@ a.caminho order by nlevel(a.caminho)) as trilha
+             from unidade d join unidade alvo on alvo.id = $1 where d.id = any($2::uuid[]) and d.caminho <@ alvo.caminho and d.id <> alvo.id`,
           [unidadeId, abaixo.map((x) => x.unidadeId)],
         )
-      ).rows.map((r) => r.id)
+      ).rows.sort((a, b) => ordemDaArvore(a.trilha, b.trilha)).map((r) => r.id)
     : [];
   if (deBaixo.length !== abaixo.length) return { ok: false, status: 400, erro: MSG_COTAS };
   const fontes = [{ unidadeId, servicoIds: pedido.servicoIds }, ...deBaixo.map((id) => abaixo.find((x) => x.unidadeId === id)!)];

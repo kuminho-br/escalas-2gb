@@ -18,12 +18,12 @@ const hhmm = (minutos: number) => `${String(Math.floor(minutos / 60)).padStart(2
  * dia, vale a escala como está, em qualquer estado. `$1` é o dia e `$2` a hora de Recife.
  */
 export const NA_ESCALA_AGORA = `(
-  select a.militar_id, a.unidade_id, a.guarnicao_id, a.funcao_id
+  select a.militar_id, a.unidade_id, a.guarnicao_id, a.funcao_id, t.inicio, t.fim
     from alocacao a join turno t on t.id = a.turno_id
    where ((a.data = $1::date and $2::time >= t.inicio and (t.inicio >= t.fim or $2::time < t.fim)) or (a.data = $1::date - 1 and t.inicio >= t.fim and $2::time < t.fim))
      and not exists (select 1 from afastamento f where f.militar_id = a.militar_id and f.inicio <= $1::date and f.fim >= $1::date)
   union all
-  select a.militar_id, a.unidade_id, x.guarnicao_id, x.funcao_id
+  select a.militar_id, a.unidade_id, x.guarnicao_id, x.funcao_id, t.inicio, t.fim
     from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id join turno t on t.id = a.turno_id
    where ((a.data = $1::date and $2::time >= t.inicio and (t.inicio >= t.fim or $2::time < t.fim)) or (a.data = $1::date - 1 and t.inicio >= t.fim and $2::time < t.fim))
      and not exists (select 1 from afastamento f where f.militar_id = a.militar_id and f.inicio <= $1::date and f.fim >= $1::date)
@@ -42,13 +42,13 @@ export async function emServicoAgora(c: Consulta, militarId: string, agora: Date
   return rows.map((r) => ({ unidadeId: r.unidade_id, guarnicaoId: r.guarnicao_id, funcaoId: r.funcao_id, despacha: r.despacha, chefe: r.chefe }));
 }
 
-/** O grupamento de uma unidade (ela ou a de cima); sem grupamento acima, ela mesma. É o alcance de quem despacha. */
-export async function grupamentoDe(c: Consulta, unidadeId: string): Promise<string> {
+/** O grupamento de uma unidade (ela ou a de cima), o alcance de quem despacha; null para a unidade acima dos grupamentos, de onde não se despacha (senão o alcance seria o de todos eles). */
+export async function grupamentoDe(c: Consulta, unidadeId: string): Promise<string | null> {
   const { rows } = await c.query<{ id: string }>(
-    "select g.id from unidade u join unidade g on g.caminho @> u.caminho where u.id = $1 and g.tipo = 'grupamento' order by nlevel(g.caminho) desc limit 1",
+    'select g.id from unidade u join unidade g on g.caminho @> u.caminho join tipo_unidade t on t.codigo = g.tipo where u.id = $1 and t.reune_ocorrencias order by nlevel(g.caminho) desc limit 1',
     [unidadeId],
   );
-  return rows[0]?.id ?? unidadeId;
+  return rows[0]?.id ?? null;
 }
 
 export async function militarDaConta(c: Consulta, usuarioId: string): Promise<string | null> {
@@ -67,8 +67,15 @@ export async function pessoaNoInstante(c: Consulta, usuarioId: string, agora: Da
   const porEscala = emServico.filter((s) => s.despacha).map((s) => s.unidadeId);
   const caminhos: [Despacho['por'], string[]][] = [['escala', porEscala], ['habilitado', habilitado], ['assumido', assumido]];
   const gbs = new Set<string>();
-  for (const [, unidades] of caminhos) for (const u of unidades) gbs.add(await grupamentoDe(c, u));
-  const por = caminhos.find(([, unidades]) => unidades.length)?.[0] ?? null;
+  let por: Despacho['por'] = null;
+  for (const [caminho, unidades] of caminhos) {
+    for (const u of unidades) {
+      const gb = await grupamentoDe(c, u);
+      if (!gb) continue;
+      gbs.add(gb);
+      por ??= caminho;
+    }
+  }
   return { usuarioId, militarId, emServico, despacho: { despacha: por !== null, por, gbs: [...gbs] }, agora };
 }
 
@@ -84,23 +91,29 @@ export async function despachaNa(c: Consulta, p: Pessoa, unidadeId: string): Pro
 }
 
 /**
- * Se a pessoa é da guarnição empenhada: de serviço agora numa guarnição empenhada nesta ocorrência, ou de serviço agora e na lista de quem estava no empenho. Vale enquanto o empenho está aberto e, fechado,
- * até o fim do dia de serviço da ocorrência: a guarnição de amanhã não vê a de ontem.
+ * Se a pessoa é da guarnição que atendeu (decisão 1), e está de serviço. Com o empenho aberto numa ocorrência não finalizada: quem está de serviço agora naquela guarnição (a rendição continua o
+ * atendimento). Fora disso (o empenho fechado, ou a ocorrência finalizada): só quem está na lista do empenho, e só no dia de serviço do atendimento (o do acionamento, o do empenho ou o do
+ * encerramento). Assim a turma de outro dia, ou a que rendeu depois, não lê o que não atendeu.
  */
 export async function daGuarnicaoEmpenhada(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso): Promise<boolean> {
   if (!p.militarId || !p.emServico.length) return false;
-  const guarnicoes = p.emServico.map((s) => s.guarnicaoId).filter(Boolean);
-  return (await c.query(
-    `select 1 from ocorrencia_empenho e
-      where e.ocorrencia_id = $1 and ($2 or (e.chegou_no_zero is null and e.desviada_para is null))
-        and (e.guarnicao_id = any($3::uuid[]) or exists (select 1 from ocorrencia_empenho_militar m where m.empenho_id = e.id and m.militar_id = $4))
-      limit 1`,
-    [o.id, o.diaDeServico === diaDeServico(p.agora), guarnicoes, p.militarId],
-  )).rows.length > 0;
+  const { rows } = await c.query<{ guarnicao_id: string; empenhada_em: Date | string; aberto: boolean; na_lista: boolean }>(
+    `select e.guarnicao_id, e.empenhada_em, (e.chegou_no_zero is null and e.desviada_para is null) as aberto,
+            exists (select 1 from ocorrencia_empenho_militar m where m.empenho_id = e.id and m.militar_id = $2) as na_lista
+       from ocorrencia_empenho e where e.ocorrencia_id = $1`,
+    [o.id, p.militarId],
+  );
+  const hoje = diaDeServico(p.agora);
+  const minhas = new Set(p.emServico.map((s) => s.guarnicaoId));
+  return rows.some((e) => {
+    const doAtendimento = [o.diaDeServico, diaDeServico(new Date(e.empenhada_em)), ...(o.encerradaEm ? [diaDeServico(new Date(o.encerradaEm))] : [])].includes(hoje);
+    if (e.aberto && o.estado !== 'finalizada' && minhas.has(e.guarnicao_id)) return true;
+    return e.na_lista && doAtendimento;
+  });
 }
 
 /** O nível de acesso na SB ou acima, ou a competência Ocorrências que alcance a SB (e o administrador). */
-const porNivelOuCompetencia = (c: Consulta, usuarioId: string, unidadeId: string, agora: Date, papeis?: Papel[]) =>
+export const porNivelOuCompetencia = (c: Consulta, usuarioId: string, unidadeId: string, agora: Date, papeis?: Papel[]) =>
   podeNoAssunto(c, usuarioId, 'ocorrencias', { unidadeId }, hojeRecife(agora), papeis);
 
 /** Quem vê (decisão 4): nível ou competência, quem despacha no grupamento e a guarnição empenhada. */
@@ -109,6 +122,27 @@ export async function veOcorrencia(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso
 }
 export async function podeVerOcorrencia(c: Consulta, usuarioId: string, o: OcorrenciaNoAcesso, agora: Date): Promise<boolean> {
   return veOcorrencia(c, await pessoaNoInstante(c, usuarioId, agora), o);
+}
+
+/**
+ * Só para ler, sem o número e o estado das vítimas: quem está escalado agora numa guarnição lê as ocorrências do dia de serviço do grupamento (o chefe abre na dele e navega pelas outras). Editar
+ * continua a regra de sempre. Provisório até a decisão do usuário.
+ */
+async function leComoGuarnicao(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso): Promise<boolean> {
+  if (o.diaDeServico !== diaDeServico(p.agora)) return false;
+  const gbs: string[] = [];
+  for (const s of p.emServico) {
+    const gb = s.guarnicaoId ? await grupamentoDe(c, s.unidadeId) : null;
+    if (gb) gbs.push(gb);
+  }
+  return despachaNa(c, { ...p, despacho: { ...p.despacho, gbs } }, o.unidadeId);
+}
+
+/** O que a pessoa lê: tudo (quem vê), tudo menos os dados das vítimas (quem só está numa guarnição de serviço) ou nada. */
+export type Leitura = 'completa' | 'sem_vitimas' | null;
+export async function leituraDa(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso): Promise<Leitura> {
+  if (await veOcorrencia(c, p, o)) return 'completa';
+  return (await leComoGuarnicao(c, p, o)) ? 'sem_vitimas' : null;
 }
 
 /** Até quando quem atendeu corrige a finalizada: até as 08h seguintes à finalização. */
@@ -130,4 +164,16 @@ export async function editaOcorrencia(c: Consulta, p: Pessoa, o: OcorrenciaNoAce
 }
 export async function podeEditar(c: Consulta, usuarioId: string, o: OcorrenciaNoAcesso, parte: ParteDaOcorrencia, agora: Date): Promise<boolean> {
   return editaOcorrencia(c, await pessoaNoInstante(c, usuarioId, agora), o, parte);
+}
+
+/** O militar que registrou, escreveu o andamento, finalizou, empenhou ou esteve numa guarnição: os registros são oficiais, e o cadastro dele não se apaga. */
+export async function temRegistroEmOcorrencia(c: Consulta, militarId: string): Promise<boolean> {
+  return (await c.query(
+    `select 1 where exists (select 1 from ocorrencia_empenho_militar where militar_id = $1)
+        or exists (select 1 from usuario u where u.militar_id = $1 and (
+             exists (select 1 from ocorrencia o where o.registrada_por = u.id or o.finalizada_por = u.id)
+          or exists (select 1 from ocorrencia_andamento a where a.registrado_por = u.id)
+          or exists (select 1 from ocorrencia_empenho e where e.empenhada_por = u.id)))`,
+    [militarId],
+  )).rows.length > 0;
 }

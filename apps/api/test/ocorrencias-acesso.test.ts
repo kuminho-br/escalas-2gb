@@ -23,6 +23,8 @@ async function ocorrencia(extra: Record<string, unknown> = {}): Promise<Ocorrenc
   return { id, unidadeId: r.unidade_id, diaDeServico: r.dia, estado: r.estado, encerradaEm: r.encerrada_em ? new Date(r.encerrada_em).toISOString() : null };
 }
 const empenhar = (o: OcorrenciaNoAcesso, extra: Record<string, unknown> = {}) => inserir(api.banco, 'ocorrencia_empenho', { ocorrencia_id: o.id, guarnicao_id: ids.abt, empenhada_em: '2027-03-10T13:05:00Z', ...extra });
+/** Põe o militar na lista de quem estava no empenho. */
+const naLista = (empenhoId: string, quem: string) => inserir(api.banco, 'ocorrencia_empenho_militar', { empenho_id: empenhoId, militar_id: p[quem]!.militarId });
 
 beforeAll(async () => {
   api = await montarApi();
@@ -112,6 +114,47 @@ describe('quem vê (decisão 4)', () => {
   });
 });
 
+describe('a guarnição empenhada é a que atendeu (revisão do acesso, 6.210.1)', () => {
+  const NO_DIA_SEGUINTE = em('2027-03-11T15:00:00Z');
+
+  it('quem estava na lista não volta a ver em outro dia, de serviço noutra função', async () => {
+    const o = await ocorrencia();
+    await naLista(await empenhar(o), 'aux');
+    // o AUX está no dia seguinte numa outra guarnição, e o "chegou no zero" nunca foi marcado
+    await inserir(api.banco, 'alocacao', { militar_id: p.aux!.militarId, escala_id: ids.escala, servico_id: ids.servico, turno_id: ids.turno, data: '2027-03-11', funcao_id: ids.funcaoAux, guarnicao_id: ids.apoio, origem: 'manual' });
+    try {
+      expect(await ver('aux', o, NO_DIA_SEGUINTE)).toBe(false);
+    } finally {
+      await api.banco.query("delete from alocacao where militar_id = $1 and data = '2027-03-11'", [p.aux!.militarId]);
+    }
+  });
+
+  it('o empenho fechado só abre a quem está na lista dele, e não a quem rende a guarnição', async () => {
+    const o = await ocorrencia();
+    await naLista(await empenhar(o, { chegou_no_zero: '2027-03-10T15:00:00Z' }), 'chefe');
+    expect(await ver('chefe', o)).toBe(true);
+    expect(await ver('aux', o)).toBe(false);
+    expect(await edita('aux', o, 'encerramento')).toBe(false);
+  });
+
+  it('o empenho esquecido aberto numa ocorrência finalizada não a abre às guarnições seguintes', async () => {
+    const motivo = (await api.banco.query<{ id: string }>("select id from ocorrencia_motivo where nome = 'Atendida'")).rows[0]!.id;
+    const o = await ocorrencia({ estado: 'finalizada', motivo_id: motivo, encerrada_em: '2027-03-10T14:00:00Z' });
+    await naLista(await empenhar(o), 'chefe');
+    expect(await ver('chefe', o)).toBe(true);
+    expect(await ver('aux', o)).toBe(false);
+  });
+
+  it('sem grupamento acima, ninguém despacha (não vira o alcance da corporação)', async () => {
+    await inserir(api.banco, 'despachante_habilitado', { unidade_id: api.ids.raiz, militar_id: p.nada!.militarId });
+    try {
+      expect(await despacha('nada')).toMatchObject({ despacha: false, por: null, gbs: [] });
+    } finally {
+      await api.banco.query('delete from despachante_habilitado where militar_id = $1', [p.nada!.militarId]);
+    }
+  });
+});
+
 describe('quem edita (decisões 1 e 6)', () => {
   it('aberta: o acionamento é de quem despacha; o andamento e o encerramento, também da guarnição empenhada (Review Focus 2)', async () => {
     const o = await ocorrencia();
@@ -130,7 +173,7 @@ describe('quem edita (decisões 1 e 6)', () => {
   it('finalizada: até as 08h do dia em que foi finalizada, quem despacha e a guarnição; depois, só nível ou competência', async () => {
     const motivo = (await api.banco.query<{ id: string }>("select id from ocorrencia_motivo where nome = 'Atendida'")).rows[0]!.id;
     const o = await ocorrencia({ estado: 'finalizada', motivo_id: motivo, encerrada_em: '2027-03-10T14:00:00Z' });
-    await empenhar(o, { chegou_no_zero: '2027-03-10T15:00:00Z' });
+    await naLista(await empenhar(o, { chegou_no_zero: '2027-03-10T15:00:00Z' }), 'aux');
     for (const quem of ['desp', 'aux']) expect(await edita(quem, o, 'reabrir'), quem).toBe(true);
     expect(await edita('aux', o, 'andamento')).toBe(false);
     for (const quem of ['desp', 'aux']) expect(await edita(quem, o, 'reabrir', FIM_DO_SERVICO), quem).toBe(false);

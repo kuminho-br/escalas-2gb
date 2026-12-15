@@ -169,6 +169,17 @@ Gerar de novo só completa lacunas: ninguém é tirado, e quem foi removido não
 
 ${FIM}`,
 
+  quiz: `No Quiz da instrução, quem conduz libera uma pergunta por vez e cada militar responde no próprio celular. Entra na sala quem está de serviço no horário da instrução.
+
+Como funcionam os pontos:
+- O acerto vale de 500 a 1000: quanto mais rápido, mais pontos.
+- Errar ou não responder vale 0.
+- A cada 3 acertos seguidos, mais 200.
+
+Quem montou o baralho não compete nele, nem numa cópia dele. Pode conduzir a sessão.
+
+${FIM}`,
+
   ocorrencias: `As ocorrências do serviço, ao vivo. O dia de serviço vai das 08h às 08h.
 
 - Despacha quem está escalado como despachante, quem o gestor habilitou e quem, de serviço, apertar "Assumir o despacho".

@@ -8,12 +8,12 @@ const COMUM: EuDaApi = { ...EU_EXEMPLO, papeis: [] };
 const quemVe = (eu: EuDaApi) => MODULOS.filter((m) => m.ve({ ...eu, unidade: eu.unidades[0]! })).map((m) => m.id);
 
 describe('os módulos e quem os vê', () => {
-  it('o militar comum vê o Pecúlio Digital (só o Pecúlio Geral), a Visualização, o Meu voluntariado, as Ocorrências, a Minha ficha e as Configurações', () => {
-    expect(quemVe(COMUM)).toEqual(['peculio', 'visualizacao', 'meu-voluntariado', 'ocorrencias', 'minha-ficha', 'configuracoes']);
+  it('o militar comum vê o Pecúlio Digital (só o Pecúlio Geral), a Visualização, o Meu voluntariado, as Instruções, o Quiz, as Ocorrências, a Minha ficha e as Configurações', () => {
+    expect(quemVe(COMUM)).toEqual(['peculio', 'visualizacao', 'meu-voluntariado', 'instrucoes', 'quiz', 'ocorrencias', 'minha-ficha', 'configuracoes']);
   });
 
-  it('o auxiliar, o gestor e o administrador veem os oito', () => {
-    for (const papel of ['escalante', 'gestor', 'administrador'] as const) expect(quemVe(comPapel(papel))).toEqual(['escalas', 'peculio', 'estrutura', 'visualizacao', 'meu-voluntariado', 'ocorrencias', 'minha-ficha', 'configuracoes']);
+  it('o auxiliar, o gestor e o administrador veem os dez', () => {
+    for (const papel of ['escalante', 'gestor', 'administrador'] as const) expect(quemVe(comPapel(papel))).toEqual(['escalas', 'peculio', 'estrutura', 'visualizacao', 'meu-voluntariado', 'instrucoes', 'quiz', 'ocorrencias', 'minha-ficha', 'configuracoes']);
     // a conta sem militar não tem voluntariado
     expect(quemVe({ ...comPapel('administrador'), militar: null } as unknown as EuDaApi)).not.toContain('meu-voluntariado');
   });

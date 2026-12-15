@@ -14,7 +14,8 @@ Origem: catálogo do claude.ai (rev. 160, 15/11/2026), feito para o protótipo. 
 | [cotas-voluntariado-permutas.md](cotas-voluntariado-permutas.md) | Cotas, voluntariado (quando se edita, o que o militar marca e o que o serviço apaga), distribuição dos extras, situações boas e ruins, permutas |
 | [estados-e-visualizacao.md](estados-e-visualizacao.md) | Estados da escala (rascunho a remessada), a trava do passado, o registro e a Minha escala |
 | [escala-dos-oficiais.md](escala-dos-oficiais.md) | Escala dos oficiais: participantes, cota de saldo, momentos do mês, saldo, dias vermelhos e memorial |
-| [sistema-e-interface.md](sistema-e-interface.md) | Escopo e árvore de unidades, níveis de acesso e camadas de visão, cadastro do militar, configurações, interface e requisitos RS-XX |
+| [ocorrencias.md](ocorrencias.md) | Registro de ocorrências: ciclo, quem despacha, quem vê e edita, guarnições e listas |
+| [sistema-e-interface.md](sistema-e-interface.md) | Escopo e árvore de unidades, níveis de acesso e camadas de visão, cadastro do militar, instruções e quiz, configurações, interface e requisitos RS-XX |
 | [normativo-a-validar.md](normativo-a-validar.md) | Regras do normativo (a validar), pendências P-XX e regras que saíram |
 
 Regra de negócio (RN) é como o serviço funciona no quartel: valeria mesmo sem sistema. Requisito de sistema (RS) é o que o sistema tem de oferecer para dar conta delas.
@@ -31,7 +32,7 @@ O andamento do trabalho (planejado, em execução) é do roadmap, não deste cat
 
 ## Como mudar o catálogo
 
-- O ID nunca é reaproveitado. A próxima regra nova é a **RN-147** (a RN-140 ficou sem uso); o próximo requisito, o **RS-09**.
+- O ID nunca é reaproveitado. A próxima regra nova é a **RN-161** (a RN-140 ficou sem uso); o próximo requisito, o **RS-09**.
 - Regra que deixa de valer vai para "Regras que saíram", em [normativo-a-validar.md](normativo-a-validar.md), com o motivo. Regra trocada por outra fica no lugar, como `Substituída por RN-XX`.
 - Decisão do usuário que cria ou muda uma regra ganha uma linha em [decisoes.md](../../decisoes.md), no mesmo PR (sem adendos).
 - O código deve citar o ID da regra que implementa (ex.: `// RN-36`).

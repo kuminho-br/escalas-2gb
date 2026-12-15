@@ -2,11 +2,11 @@
 
 Avisos, publicações e leituras, arquivos e links, missões, instruções com aplicação e participação, o quiz e a enquete dos destaques.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0106_funcao_padrao_reserva.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0109_ocorrencias.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (29):** `aviso`, `publicacao`, `publicacao_leitura`, `arquivo`, `link_util`, `link_da_unidade`, `modulo_em_evidencia`, `imagem_do_modulo`, `ajuda_texto`, `missao`, `missao_destinatario`, `instrucao`, `instrucao_config`, `instrucao_material`, `instrucao_aplicacao`, `instrucao_participacao`, `instrucao_leitura`, `quiz_tema`, `quiz_baralho`, `quiz_cartao`, `quiz_sessao`, `quiz_jogador`, `quiz_resposta`, `enquete`, `enquete_categoria`, `enquete_voto`, `enquete_visto`, `modulo_em_evidencia`, `imagem_do_modulo`.
+- **Tabelas do bloco (30):** `aviso`, `publicacao`, `publicacao_leitura`, `arquivo`, `link_util`, `link_da_unidade`, `modulo_em_evidencia`, `imagem_do_modulo`, `ajuda_texto`, `missao`, `missao_destinatario`, `instrucao`, `instrucao_config`, `instrucao_material`, `instrucao_aplicacao`, `instrucao_participacao`, `instrucao_foto`, `instrucao_leitura`, `quiz_tema`, `quiz_baralho`, `quiz_cartao`, `quiz_sessao`, `quiz_jogador`, `quiz_resposta`, `enquete`, `enquete_categoria`, `enquete_voto`, `enquete_visto`, `modulo_em_evidencia`, `imagem_do_modulo`.
 - **De outros blocos, só como caixa:** `equipe`, `funcao`, `militar`, `unidade`, `usuario`.
-- **Relações:** 76. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 80. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -179,6 +179,15 @@ erDiagram
         bool presente
         text motivo
     }
+    instrucao_foto {
+        uuid id PK
+        uuid aplicacao_id FK
+        uuid arquivo_id FK
+        uuid enviada_por FK
+        timestamptz enviada_em
+        uuid apagada_por FK
+        timestamptz apagada_em
+    }
     instrucao_leitura {
         uuid id UK
         uuid instrucao_id PK,FK
@@ -336,6 +345,10 @@ erDiagram
     unidade ||--o{ instrucao_aplicacao : "unidade_id"
     funcao |o--o{ instrucao_config : "funcao_adjunto_id"
     unidade ||--o{ instrucao_config : "unidade_id"
+    usuario |o--o{ instrucao_foto : "apagada_por"
+    instrucao_aplicacao |o--o{ instrucao_foto : "aplicacao_id"
+    arquivo |o--o{ instrucao_foto : "arquivo_id"
+    usuario |o--o{ instrucao_foto : "enviada_por"
     instrucao ||--o{ instrucao_leitura : "instrucao_id"
     militar ||--o{ instrucao_leitura : "militar_id"
     usuario |o--o{ instrucao_leitura : "registrada_por"

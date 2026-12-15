@@ -149,15 +149,15 @@ export const MODULOS: Modulo[] = [
     ve: (eu) => Boolean(eu.militar),
     itens: [],
   },
-  // as Instruções (6.88): nascem no Laboratório, para o militar com conta. "Esta semana" é de todos; o cronograma é da gestão da unidade (a linha) e o painel e o registro, de quem cuida do assunto Instrução
+  // as Instruções (6.88): no real, e não no Laboratório (6.205), para quem é militar ou tem a competência Instrução. "Esta semana" é de todos; o cronograma é da gestão da unidade (a linha) e o painel e o registro, de quem cuida do assunto Instrução
   {
     id: 'instrucoes',
     nome: 'Instruções',
     situacao: () => 'O que estudar e quem leu',
     rota: '/instrucoes',
     icone: GraduationCap,
-    // a Gestão à vista esconde o número das instruções pelo mesmo teste (`componentes/inicio/GestaoAVista.tsx`)
-    ve: (eu) => emLaboratorio() && Boolean(eu.militar),
+    // no Laboratório, a Gestão à vista também tira o número das instruções (`componentes/inicio/GestaoAVista.tsx`)
+    ve: (eu) => !emLaboratorio() && (Boolean(eu.militar) || temAssunto(eu, 'instrucao')),
     itens: [[
       { nome: 'Esta semana', icone: GraduationCap, para: '/instrucoes', exato: true },
       // de quem cuida do assunto e de quem está de serviço hoje na unidade da lotação (o adjunto ou quem o substitui, 6.117)
@@ -166,14 +166,14 @@ export const MODULOS: Modulo[] = [
       { nome: 'Painel', icone: PieChart, para: '/instrucoes/painel', ve: (eu) => temAssunto(eu, 'instrucao') },
     ]],
   },
-  // o quiz da instrução (6.118): só no Laboratório; o militar entra na sala e quem pode conduzir abre a dela
+  // o quiz da instrução (6.118): no real, e não no Laboratório (6.205); o militar entra na sala e quem pode conduzir abre a dela
   {
     id: 'quiz',
     nome: 'Quiz da instrução',
     situacao: () => 'Ao vivo no fim da instrução',
     rota: '/quiz',
     icone: Gauge,
-    ve: (eu) => emLaboratorio() && (Boolean(eu.militar) || temAssunto(eu, 'instrucao')),
+    ve: (eu) => !emLaboratorio() && (Boolean(eu.militar) || temAssunto(eu, 'instrucao')),
     itens: [[
       { nome: 'Salas', icone: Gauge, para: '/quiz', exato: true },
       { nome: 'Acervo', icone: Layers, para: '/quiz/acervo', ve: (eu) => temAssunto(eu, 'instrucao') },
@@ -243,6 +243,6 @@ export function moduloDoEndereco(caminho: string, busca: Record<string, unknown>
 /** A carta da tela inicial a que o endereço pertence, para contar os acessos (6.102.2): a do módulo do endereço; null na tela inicial e no que não tem carta. */
 export function cartaDoEndereco(caminho: string, busca: Record<string, unknown>): CartaContada | null {
   const id = moduloDoEndereco(caminho, busca)?.id;
-  // o quiz só existe no Laboratório, e os acessos são contados no real: não conta (6.118); as Ocorrências ainda não estão na lista do banco (0079)
+  // o quiz e as Ocorrências não estão entre as cartas contadas (o banco só aceita as de `CARTAS_CONTADAS`): não contam (6.118)
   return id && id !== 'quiz' && id !== 'ocorrencias' ? id : null;
 }

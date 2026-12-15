@@ -2,7 +2,6 @@ import type { BaralhoDeBaixo, BaralhoDoQuiz, CartaoDoQuiz, DeficienciasDoQuiz, P
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simularApi, SO_ESCALAS } from './apoio';
 
 // 6.118, Task 5: o acervo, a planilha e as deficiências no site. Só no Laboratório. Dados fictícios (D7).
@@ -21,20 +20,16 @@ const CARTOES: CartaoDoQuiz[] = [{ id: 'c1', ordem: 1, pergunta: 'O que levar na
 
 const rotas = {
   '/api/eu': { status: 200, corpo: EU_EXEMPLO },
-  '/api/lab/eu': { status: 200, corpo: EU_EXEMPLO },
-  '/api/laboratorio/eu': { status: 200, corpo: { perfilId: 'p-aux', nome: 'Auxiliar de teste', nivel: 'escalante' } },
-  '/api/lab/quiz/temas': { status: 200, corpo: TEMAS },
-  '/api/lab/quiz/temas/t1': { status: 200, corpo: TEMA },
-  '/api/lab/quiz/baralhos-de-baixo': { status: 200, corpo: DE_BAIXO },
-  '/api/lab/quiz/baralhos/b1': { status: 200, corpo: { baralho: TEMA.baralhos[0], cartoes: CARTOES } },
+  '/api/quiz/temas': { status: 200, corpo: TEMAS },
+  '/api/quiz/temas/t1': { status: 200, corpo: TEMA },
+  '/api/quiz/baralhos-de-baixo': { status: 200, corpo: DE_BAIXO },
+  '/api/quiz/baralhos/b1': { status: 200, corpo: { baralho: TEMA.baralhos[0], cartoes: CARTOES } },
 } as const;
 
 beforeEach(() => {
   sessionStorage.clear();
-  entrarNoModo();
 });
 afterEach(() => {
-  sairDoModo();
   sessionStorage.clear();
 });
 
@@ -55,28 +50,28 @@ describe('o acervo', () => {
   });
 
   it('cria um tema dentro de outro', async () => {
-    const f = simularApi({ ...rotas, 'POST /api/lab/quiz/temas': { status: 201, corpo: { id: 't4' } } });
+    const f = simularApi({ ...rotas, 'POST /api/quiz/temas': { status: 201, corpo: { id: 't4' } } });
     abrir('/quiz/acervo?tema=t1');
     await userEvent.click(await screen.findByRole('button', { name: 'Novo tema' }));
     const janela = await screen.findByRole('dialog');
     await userEvent.type(within(janela).getByLabelText('Nome do tema'), 'Salvamento em altura');
     await userEvent.selectOptions(within(janela).getByLabelText('Dentro de'), 't1');
     await userEvent.click(within(janela).getByRole('button', { name: 'Criar o tema' }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/lab/quiz/temas')).toEqual({ nome: 'Salvamento em altura', temaPaiId: 't1', unidadeId: 'u-1sb' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/quiz/temas')).toEqual({ nome: 'Salvamento em altura', temaPaiId: 't1', unidadeId: 'u-1sb' }));
   });
 
   it('cria um baralho no tema', async () => {
-    const f = simularApi({ ...rotas, 'POST /api/lab/quiz/baralhos': { status: 201, corpo: { id: 'b3' } } });
+    const f = simularApi({ ...rotas, 'POST /api/quiz/baralhos': { status: 201, corpo: { id: 'b3' } } });
     abrir('/quiz/acervo?tema=t1');
     await userEvent.click(await screen.findByRole('button', { name: 'Novo baralho' }));
     const janela = await screen.findByRole('dialog');
     await userEvent.type(within(janela).getByLabelText('Nome do baralho'), 'Sinais de afogamento');
     await userEvent.click(within(janela).getByRole('button', { name: 'Criar o baralho' }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/lab/quiz/baralhos')).toEqual({ temaId: 't1', nome: 'Sinais de afogamento' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/quiz/baralhos')).toEqual({ temaId: 't1', nome: 'Sinais de afogamento' }));
   });
 
   it('"Ver e pegar" mostra os baralhos de baixo e faz a cópia no tema', async () => {
-    const f = simularApi({ ...rotas, 'POST /api/lab/quiz/baralhos/b9/copiar': { status: 201, corpo: { id: 'b10' } } });
+    const f = simularApi({ ...rotas, 'POST /api/quiz/baralhos/b9/copiar': { status: 201, corpo: { id: 'b10' } } });
     abrir('/quiz/acervo?tema=t1');
     expect(await screen.findByText('Das unidades de baixo: 1 baralho.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Ver e pegar' }));
@@ -84,7 +79,7 @@ describe('o acervo', () => {
     expect(within(janela).getByRole('listitem')).toHaveTextContent('Nós e amarrações');
     expect(within(janela).getByRole('listitem')).toHaveTextContent('6 perguntas, 2ª SB');
     await userEvent.click(within(janela).getByRole('button', { name: 'Pegar Nós e amarrações, da 2ª SB' }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/lab/quiz/baralhos/b9/copiar')).toEqual({ temaId: 't1' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/quiz/baralhos/b9/copiar')).toEqual({ temaId: 't1' }));
     expect(await screen.findByText('Cópia criada em Salvamento.')).toBeInTheDocument();
   });
 
@@ -96,7 +91,7 @@ describe('o acervo', () => {
       ],
       prontas: 1, comErro: 1,
     };
-    const f = simularApi({ ...rotas, 'POST /api/lab/quiz/baralhos/b1/planilha/previa': { status: 200, corpo: PREVIA }, 'POST /api/lab/quiz/baralhos/b1/planilha/gravar': { status: 200, corpo: { gravados: 1 } } });
+    const f = simularApi({ ...rotas, 'POST /api/quiz/baralhos/b1/planilha/previa': { status: 200, corpo: PREVIA }, 'POST /api/quiz/baralhos/b1/planilha/gravar': { status: 200, corpo: { gravados: 1 } } });
     abrir('/quiz/acervo?tema=t1');
     await userEvent.click(within(await doBaralho('Abordagem da vítima')).getByRole('button', { name: 'Carregar planilha' }));
     const janela = await screen.findByRole('dialog');
@@ -107,11 +102,11 @@ describe('o acervo', () => {
     expect(linhas[2]).toHaveTextContent('A certa é "E", mas só existem A a D.');
     await userEvent.click(within(janela).getByRole('button', { name: 'Gravar a 1 pronta' }));
     expect(await screen.findByText('1 pergunta gravada.')).toBeInTheDocument();
-    expect(chamadasA(f, 'POST /api/lab/quiz/baralhos/b1/planilha/gravar')).toBe(1);
+    expect(chamadasA(f, 'POST /api/quiz/baralhos/b1/planilha/gravar')).toBe(1);
   });
 
   it('"Ver perguntas" mostra a certa; dá para pôr e tirar pergunta', async () => {
-    const f = simularApi({ ...rotas, 'POST /api/lab/quiz/baralhos/b1/cartoes': { status: 201, corpo: { id: 'c2' } }, 'DELETE /api/lab/quiz/cartoes/c1': { status: 204 } });
+    const f = simularApi({ ...rotas, 'POST /api/quiz/baralhos/b1/cartoes': { status: 201, corpo: { id: 'c2' } }, 'DELETE /api/quiz/cartoes/c1': { status: 204 } });
     abrir('/quiz/acervo?tema=t1');
     const abordagem = await doBaralho('Abordagem da vítima');
     await userEvent.click(within(abordagem).getByRole('button', { name: 'Ver perguntas' }));
@@ -125,15 +120,15 @@ describe('o acervo', () => {
     await userEvent.clear(within(janela).getByLabelText('Tempo (segundos)'));
     await userEvent.type(within(janela).getByLabelText('Tempo (segundos)'), '15');
     await userEvent.click(within(janela).getByRole('button', { name: 'Gravar a pergunta' }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/lab/quiz/baralhos/b1/cartoes')).toEqual({ pergunta: 'A vítima em pânico é abordada de frente.', a: 'Verdadeiro', b: 'Falso', c: null, d: null, certa: 'B', tempoSegundos: 15 }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/quiz/baralhos/b1/cartoes')).toEqual({ pergunta: 'A vítima em pânico é abordada de frente.', a: 'Verdadeiro', b: 'Falso', c: null, d: null, certa: 'B', tempoSegundos: 15 }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await userEvent.click(within(abordagem).getByRole('button', { name: 'Tirar a pergunta "O que levar na aproximação?"' }));
     await responderConfirmacao('Tirar');
-    await waitFor(() => expect(chamadasA(f, 'DELETE /api/lab/quiz/cartoes/c1')).toBe(1));
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/quiz/cartoes/c1')).toBe(1));
   });
 
   it('o Acervo aparece no menu só para quem cuida da Instrução', async () => {
-    simularApi({ ...rotas, '/api/eu': { status: 200, corpo: SO_ESCALAS }, '/api/lab/eu': { status: 200, corpo: SO_ESCALAS }, '/api/lab/quiz/salas-abertas': { status: 200, corpo: [] } });
+    simularApi({ ...rotas, '/api/eu': { status: 200, corpo: SO_ESCALAS }, '/api/quiz/salas-abertas': { status: 200, corpo: [] } });
     abrir('/quiz');
     const menu = await screen.findByRole('navigation', { name: 'Navegação principal' });
     expect(within(menu).getByRole('link', { name: 'Deficiências' })).toBeInTheDocument();
@@ -155,14 +150,14 @@ describe('as deficiências', () => {
     const padrao = f.getMockImplementation()!;
     f.mockImplementation(async (entrada, init) => {
       const url = new URL(typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url, 'http://localhost');
-      if (url.pathname === '/api/lab/quiz/deficiencias') return new Response(JSON.stringify(url.searchParams.get('militarId') === 'm2' ? DE_OUTRO : MINHAS), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (url.pathname === '/api/quiz/deficiencias') return new Response(JSON.stringify(url.searchParams.get('militarId') === 'm2' ? DE_OUTRO : MINHAS), { status: 200, headers: { 'Content-Type': 'application/json' } });
       return padrao(entrada, init);
     });
     return f;
   }
 
   it('o acerto por tema e o que mais erra; quem cuida da Instrução escolhe de quem', async () => {
-    api({ '/api/lab/quiz/deficiencias/militares': { status: 200, corpo: [{ id: 'm2', nome: 'SD BRAVO' }] } });
+    api({ '/api/quiz/deficiencias/militares': { status: 200, corpo: [{ id: 'm2', nome: 'SD BRAVO' }] } });
     abrir('/quiz/deficiencias');
     expect(await screen.findByRole('heading', { name: 'SD ANDRADE, últimos 3 meses' })).toBeInTheDocument();
     const temas = within(screen.getByRole('list', { name: 'Acerto por tema' })).getAllByRole('listitem');
@@ -174,7 +169,7 @@ describe('as deficiências', () => {
   });
 
   it('quem não cuida da Instrução vê só as dele, sem escolher', async () => {
-    api({ '/api/lab/quiz/deficiencias/militares': { status: 403, corpo: { erro: 'Você não cuida da Instrução desta unidade.' } } });
+    api({ '/api/quiz/deficiencias/militares': { status: 403, corpo: { erro: 'Você não cuida da Instrução desta unidade.' } } });
     abrir('/quiz/deficiencias');
     expect(await screen.findByRole('heading', { name: 'SD ANDRADE, últimos 3 meses' })).toBeInTheDocument();
     expect(screen.queryByLabelText('De quem')).toBeNull();

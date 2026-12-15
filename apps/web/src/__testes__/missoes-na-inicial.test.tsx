@@ -62,14 +62,14 @@ describe('o painel das missões (6.102.4)', () => {
   it('o losango soma as automáticas e as cadastradas abertas', async () => {
     const { fetchFalso } = montar(minhas({ abertas: [aberta(), aberta({ id: 'm2', texto: 'Conferir o material', prazo: null, atrasada: true, autor: { posto: 'CAP', nomeGuerra: 'LIMA' } })] }), AUTOMATICAS);
     const p = await painel();
-    // a instrução só aparece para quem vê o módulo (por ora, no Laboratório): três automáticas e duas cadastradas
-    await waitFor(() => expect(within(p).getByRole('img', { name: '5 missões pendentes' })).toHaveTextContent('5'));
+    // a instrução aparece para quem vê o módulo (no real, 6.205): quatro automáticas e duas cadastradas
+    await waitFor(() => expect(within(p).getByRole('img', { name: '6 missões pendentes' })).toHaveTextContent('6'));
     expect(within(p).getByRole('link', { name: /Aprovar a permuta nº 13/ })).toHaveAttribute('href', '/grade?mes=2026-12&permuta=p-13');
     const vagas = within(p).getByRole('link', { name: /Preencher as vagas vazias de dezembro/ });
     expect(vagas).toHaveAttribute('href', '/escala-do-mes?escala=e1&mes=2026-12');
     expect(within(vagas).getByText('41/44')).toBeInTheDocument();
     expect(within(p).getByRole('link', { name: /Atualizar o telefone na ficha/ })).toHaveAttribute('href', '/minha-ficha');
-    expect(within(p).queryByText(/Ler a instrução/)).toBeNull();
+    expect(within(p).getByRole('link', { name: /Ler a instrução "Salvamento aquático"/ })).toHaveAttribute('href', '/instrucoes');
     expect(within(p).getByText('Cadastrada por 1º SGT FALCÃO, até sexta, 4')).toBeInTheDocument();
     expect(within(p).getByText('Cadastrada por CAP LIMA, sem prazo')).toBeInTheDocument();
     expect(chamadasA(fetchFalso, AUTO)).toBe(1);

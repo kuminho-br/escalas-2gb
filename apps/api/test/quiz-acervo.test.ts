@@ -52,6 +52,8 @@ describe('o acervo', () => {
     expect((await api.pedir('semPapel', 'POST', '/api/quiz/baralhos', { temaId: t, nome: 'x' })).status).toBe(403);
     expect((await api.pedir('semPapel', 'POST', `/api/quiz/baralhos/${b}/cartoes`, MULTIPLA)).status).toBe(403);
     expect((await api.pedir('semPapel', 'GET', `/api/quiz/baralhos/${b}`)).status).toBe(403);
+    // copiar leva as respostas junto: pede a Instrução da unidade de destino (a varredura de isolamento não cobre esta rota, que valida o corpo antes)
+    expect((await api.pedir('semPapel', 'POST', `/api/quiz/baralhos/${b}/copiar`, { temaId: t })).status).toBe(403);
     expect((await api.pedir('semPapel', 'GET', `/api/quiz/temas?unidade=${api.ids.secao}`)).status).toBe(403);
   });
 

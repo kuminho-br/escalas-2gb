@@ -30,7 +30,7 @@ function mensagemDaConfirmacao(e: unknown): string {
 
 /** Importar da planilha sandbox: escolher o .xlsx, ver o que vai entrar e importar. */
 /** `unidadeId`: a unidade da importação, quando não é a unidade em que as telas trabalham (o módulo Pecúlio importa pelo 2º GB). */
-export function ImportarPlanilha({ cadastro, rotulo, aoConcluir, unidadeId, destino }: { cadastro: string; rotulo: string; aoConcluir: () => void; unidadeId?: string; destino?: string }) {
+export function ImportarPlanilha({ cadastro, rotulo, aoConcluir, unidadeId, destino, semSandbox, botao = 'Importar' }: { cadastro: string; rotulo: string; aoConcluir: () => void; unidadeId?: string; destino?: string; /** o cadastro não está na planilha sandbox: a tela não a menciona */ semSandbox?: boolean; botao?: string }) {
   // a unidade em que a tela trabalha: a mesma conta do `_app` (a escolha vale por aba, então as duas leituras coincidem)
   const { data: eu } = useQuery(consultaEu);
   const [aberto, setAberto] = useState(false);
@@ -115,7 +115,7 @@ export function ImportarPlanilha({ cadastro, rotulo, aoConcluir, unidadeId, dest
       <DialogTrigger asChild>
         <Button variant="secundario">
           <FileUp aria-hidden />
-          Importar
+          {botao}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
@@ -128,7 +128,7 @@ export function ImportarPlanilha({ cadastro, rotulo, aoConcluir, unidadeId, dest
         {etapa.tipo === 'escolher' && (
           <form onSubmit={verPrevia} className="grid gap-3">
             <p className="text-sm text-apagado">
-              Baixe o modelo, cole os dados nas abas dele e envie o arquivo aqui. A planilha sandbox baixada em .xlsx também serve.
+              Baixe o modelo, cole os dados nas abas dele e envie o arquivo aqui.{semSandbox ? '' : ' A planilha sandbox baixada em .xlsx também serve.'}
             </p>
             <a
               href={`${caminho}/modelo`}

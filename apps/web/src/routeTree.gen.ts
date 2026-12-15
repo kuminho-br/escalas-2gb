@@ -59,6 +59,10 @@ import { Route as AppMilitaresIndexRouteImport } from './routes/_app/militares/i
 import { Route as AppMilitaresIdRouteImport } from './routes/_app/militares/$id'
 import { Route as AppOcorrenciasIndexRouteImport } from './routes/_app/ocorrencias/index'
 import { Route as AppOcorrenciasGuarnicoesRouteImport } from './routes/_app/ocorrencias/guarnicoes'
+import { Route as AppOcorrenciasAreaDeAtendimentoRouteImport } from './routes/_app/ocorrencias_.area-de-atendimento'
+import { Route as AppOcorrenciasClassificacaoRouteImport } from './routes/_app/ocorrencias_.classificacao'
+import { Route as AppOcorrenciasMotivosRouteImport } from './routes/_app/ocorrencias_.motivos'
+import { Route as AppOcorrenciasQuemDespachaRouteImport } from './routes/_app/ocorrencias_.quem-despacha'
 import { Route as AppPeculioAniversariosRouteImport } from './routes/_app/peculio_.aniversarios'
 import { Route as AppPeculioAtualizacoesRouteImport } from './routes/_app/peculio_.atualizacoes'
 import { Route as AppPeculioPesquisarRouteImport } from './routes/_app/peculio_.pesquisar'
@@ -328,6 +332,29 @@ const AppOcorrenciasGuarnicoesRoute =
     path: '/ocorrencias/guarnicoes',
     getParentRoute: () => AppRoute,
   } as any)
+const AppOcorrenciasAreaDeAtendimentoRoute =
+  AppOcorrenciasAreaDeAtendimentoRouteImport.update({
+    id: '/ocorrencias_/area-de-atendimento',
+    path: '/ocorrencias/area-de-atendimento',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppOcorrenciasClassificacaoRoute =
+  AppOcorrenciasClassificacaoRouteImport.update({
+    id: '/ocorrencias_/classificacao',
+    path: '/ocorrencias/classificacao',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppOcorrenciasMotivosRoute = AppOcorrenciasMotivosRouteImport.update({
+  id: '/ocorrencias_/motivos',
+  path: '/ocorrencias/motivos',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOcorrenciasQuemDespachaRoute =
+  AppOcorrenciasQuemDespachaRouteImport.update({
+    id: '/ocorrencias_/quem-despacha',
+    path: '/ocorrencias/quem-despacha',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppPeculioAniversariosRoute = AppPeculioAniversariosRouteImport.update({
   id: '/peculio_/aniversarios',
   path: '/peculio/aniversarios',
@@ -456,6 +483,10 @@ export interface FileRoutesByFullPath {
   '/laboratorio/retornos': typeof AppLaboratorioRetornosRoute
   '/militares/$id': typeof AppMilitaresIdRoute
   '/ocorrencias/guarnicoes': typeof AppOcorrenciasGuarnicoesRoute
+  '/ocorrencias/area-de-atendimento': typeof AppOcorrenciasAreaDeAtendimentoRoute
+  '/ocorrencias/classificacao': typeof AppOcorrenciasClassificacaoRoute
+  '/ocorrencias/motivos': typeof AppOcorrenciasMotivosRoute
+  '/ocorrencias/quem-despacha': typeof AppOcorrenciasQuemDespachaRoute
   '/peculio/aniversarios': typeof AppPeculioAniversariosRoute
   '/peculio/atualizacoes': typeof AppPeculioAtualizacoesRoute
   '/peculio/pesquisar': typeof AppPeculioPesquisarRoute
@@ -519,6 +550,10 @@ export interface FileRoutesByTo {
   '/laboratorio/retornos': typeof AppLaboratorioRetornosRoute
   '/militares/$id': typeof AppMilitaresIdRoute
   '/ocorrencias/guarnicoes': typeof AppOcorrenciasGuarnicoesRoute
+  '/ocorrencias/area-de-atendimento': typeof AppOcorrenciasAreaDeAtendimentoRoute
+  '/ocorrencias/classificacao': typeof AppOcorrenciasClassificacaoRoute
+  '/ocorrencias/motivos': typeof AppOcorrenciasMotivosRoute
+  '/ocorrencias/quem-despacha': typeof AppOcorrenciasQuemDespachaRoute
   '/peculio/aniversarios': typeof AppPeculioAniversariosRoute
   '/peculio/atualizacoes': typeof AppPeculioAtualizacoesRoute
   '/peculio/pesquisar': typeof AppPeculioPesquisarRoute
@@ -587,6 +622,10 @@ export interface FileRoutesById {
   '/_app/laboratorio/retornos': typeof AppLaboratorioRetornosRoute
   '/_app/militares/$id': typeof AppMilitaresIdRoute
   '/_app/ocorrencias/guarnicoes': typeof AppOcorrenciasGuarnicoesRoute
+  '/_app/ocorrencias_/area-de-atendimento': typeof AppOcorrenciasAreaDeAtendimentoRoute
+  '/_app/ocorrencias_/classificacao': typeof AppOcorrenciasClassificacaoRoute
+  '/_app/ocorrencias_/motivos': typeof AppOcorrenciasMotivosRoute
+  '/_app/ocorrencias_/quem-despacha': typeof AppOcorrenciasQuemDespachaRoute
   '/_app/peculio_/aniversarios': typeof AppPeculioAniversariosRoute
   '/_app/peculio_/atualizacoes': typeof AppPeculioAtualizacoesRoute
   '/_app/peculio_/pesquisar': typeof AppPeculioPesquisarRoute
@@ -656,6 +695,10 @@ export interface FileRouteTypes {
     | '/laboratorio/retornos'
     | '/militares/$id'
     | '/ocorrencias/guarnicoes'
+    | '/ocorrencias/area-de-atendimento'
+    | '/ocorrencias/classificacao'
+    | '/ocorrencias/motivos'
+    | '/ocorrencias/quem-despacha'
     | '/peculio/aniversarios'
     | '/peculio/atualizacoes'
     | '/peculio/pesquisar'
@@ -719,6 +762,10 @@ export interface FileRouteTypes {
     | '/laboratorio/retornos'
     | '/militares/$id'
     | '/ocorrencias/guarnicoes'
+    | '/ocorrencias/area-de-atendimento'
+    | '/ocorrencias/classificacao'
+    | '/ocorrencias/motivos'
+    | '/ocorrencias/quem-despacha'
     | '/peculio/aniversarios'
     | '/peculio/atualizacoes'
     | '/peculio/pesquisar'
@@ -786,6 +833,10 @@ export interface FileRouteTypes {
     | '/_app/laboratorio/retornos'
     | '/_app/militares/$id'
     | '/_app/ocorrencias/guarnicoes'
+    | '/_app/ocorrencias_/area-de-atendimento'
+    | '/_app/ocorrencias_/classificacao'
+    | '/_app/ocorrencias_/motivos'
+    | '/_app/ocorrencias_/quem-despacha'
     | '/_app/peculio_/aniversarios'
     | '/_app/peculio_/atualizacoes'
     | '/_app/peculio_/pesquisar'
@@ -1170,6 +1221,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppOcorrenciasGuarnicoesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/ocorrencias_/area-de-atendimento': {
+      id: '/_app/ocorrencias_/area-de-atendimento'
+      path: '/ocorrencias/area-de-atendimento'
+      fullPath: '/ocorrencias/area-de-atendimento'
+      preLoaderRoute: typeof AppOcorrenciasAreaDeAtendimentoRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ocorrencias_/classificacao': {
+      id: '/_app/ocorrencias_/classificacao'
+      path: '/ocorrencias/classificacao'
+      fullPath: '/ocorrencias/classificacao'
+      preLoaderRoute: typeof AppOcorrenciasClassificacaoRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ocorrencias_/motivos': {
+      id: '/_app/ocorrencias_/motivos'
+      path: '/ocorrencias/motivos'
+      fullPath: '/ocorrencias/motivos'
+      preLoaderRoute: typeof AppOcorrenciasMotivosRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ocorrencias_/quem-despacha': {
+      id: '/_app/ocorrencias_/quem-despacha'
+      path: '/ocorrencias/quem-despacha'
+      fullPath: '/ocorrencias/quem-despacha'
+      preLoaderRoute: typeof AppOcorrenciasQuemDespachaRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/peculio_/aniversarios': {
       id: '/_app/peculio_/aniversarios'
       path: '/peculio/aniversarios'
@@ -1379,6 +1458,10 @@ interface AppRouteChildren {
   AppInstrucoesRegistrarRoute: typeof AppInstrucoesRegistrarRoute
   AppLaboratorioRetornosRoute: typeof AppLaboratorioRetornosRoute
   AppOcorrenciasGuarnicoesRoute: typeof AppOcorrenciasGuarnicoesRoute
+  AppOcorrenciasAreaDeAtendimentoRoute: typeof AppOcorrenciasAreaDeAtendimentoRoute
+  AppOcorrenciasClassificacaoRoute: typeof AppOcorrenciasClassificacaoRoute
+  AppOcorrenciasMotivosRoute: typeof AppOcorrenciasMotivosRoute
+  AppOcorrenciasQuemDespachaRoute: typeof AppOcorrenciasQuemDespachaRoute
   AppPeculioAniversariosRoute: typeof AppPeculioAniversariosRoute
   AppPeculioAtualizacoesRoute: typeof AppPeculioAtualizacoesRoute
   AppPeculioPesquisarRoute: typeof AppPeculioPesquisarRoute
@@ -1434,6 +1517,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppInstrucoesRegistrarRoute: AppInstrucoesRegistrarRoute,
   AppLaboratorioRetornosRoute: AppLaboratorioRetornosRoute,
   AppOcorrenciasGuarnicoesRoute: AppOcorrenciasGuarnicoesRoute,
+  AppOcorrenciasAreaDeAtendimentoRoute: AppOcorrenciasAreaDeAtendimentoRoute,
+  AppOcorrenciasClassificacaoRoute: AppOcorrenciasClassificacaoRoute,
+  AppOcorrenciasMotivosRoute: AppOcorrenciasMotivosRoute,
+  AppOcorrenciasQuemDespachaRoute: AppOcorrenciasQuemDespachaRoute,
   AppPeculioAniversariosRoute: AppPeculioAniversariosRoute,
   AppPeculioAtualizacoesRoute: AppPeculioAtualizacoesRoute,
   AppPeculioPesquisarRoute: AppPeculioPesquisarRoute,

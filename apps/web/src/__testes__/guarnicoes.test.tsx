@@ -185,6 +185,25 @@ describe('ficha da guarnição', () => {
     );
   });
 
+  it('o telefone funcional vai no envio quando muda (6.210.1)', async () => {
+    const f = api({ 'PUT /api/guarnicoes/g1/versoes/2099-03': { status: 200, corpo: FICHA } });
+    abrir('/configuracoes/modelos-de-guarnicao/g1');
+    await userEvent.type(await screen.findByLabelText('Telefone funcional'), '(81) 91111-1111');
+    await salvarEm('2099-03', 'março de 2099');
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/versoes/2099-03')).toMatchObject({ telefoneFuncional: '(81) 91111-1111' }));
+  });
+
+  it('na renomeação da função vão as marcas das ocorrências (6.210.1)', async () => {
+    const f = api({ 'PATCH /api/funcoes/f-comb': { status: 200, corpo: { ...FUNCOES[0], despachaOcorrencias: true, chefeDaGuarnicao: false } } });
+    abrir('/configuracoes/modelos-de-guarnicao/g1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Renomear Combatente' }));
+    expect(screen.getByRole('button', { name: 'Salvar nome' })).toBeEnabled();
+    expect(screen.getByRole('checkbox', { name: 'Chefe da guarnição' })).not.toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Despacha ocorrências' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar nome e marcas' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/funcoes/f-comb')).toEqual({ nome: 'Combatente', despachaOcorrencias: true }));
+  });
+
   it('os dois campos "Vale desde" aceitam um mês anterior ao atual', async () => {
     api();
     abrir('/configuracoes?aba=modelos');

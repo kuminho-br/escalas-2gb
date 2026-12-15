@@ -26,6 +26,7 @@ import {
 } from 'contratos';
 import { cnhHabilitadas, diasDoMes } from 'dominio';
 import { Hono, type Context } from 'hono';
+import { porSigla } from '../arvore.ts';
 import { alcancesDe, CADASTRO, ehAdministrador, exigirAdministradorRaiz, exigirAlgumPapel, exigirPapel, exigirSessao, podeNoAssunto, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
@@ -35,6 +36,7 @@ import { unidadeDoMilitarNoMes, voluntariadoDoMilitar } from '../voluntariado/le
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { removerServicosDoAfastamento, removerSoOExpedienteDoAfastamento, servicosNoAfastamento } from './afastamento-e-escala.ts';
 import { temVotoDeVerdade } from '../enquete/quem.ts';
+import { temRegistroEmOcorrencia } from '../ocorrencias/acesso.ts';
 import { apagarMilitar, oQueVaiJunto } from './apagar-militar.ts';
 import { aplicarAlteracaoDeSituacao, conferirAlteracaoDeSituacao, corpoDaRecusa, RecusaDaAlteracao, unidadeAtualDoMilitar, unidadesDoAcesso } from './alterar-situacao.ts';
 import { cancelarPeriodo, editarPeriodo, periodosQueQuemPedePodeMexer } from './mudanca-do-rastreio.ts';
@@ -410,9 +412,10 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (negado) return negado;
     const hoje = hojeRecife();
     const { rows } = await dep.banco.query<UnidadeDeLotacao>(
-      `select u.id, u.sigla, u.nome, u.mae_id as "maeId" from unidade u where (u.ate is null or u.ate >= $1::date) order by u.sigla, u.caminho`,
+      `select u.id, u.sigla, u.nome, u.mae_id as "maeId" from unidade u where (u.ate is null or u.ate >= $1::date) order by u.caminho`,
       [hoje],
     );
+    rows.sort((a, b) => porSigla(a.sigla, b.sigla));
     // a soma (6.93.1): as unidades que a pessoa cuida no Pecúlio, pela hierarquia (as de baixo do nível dela) e pelas competências (a unidade fixa, com ou sem as de baixo)
     const alcances = await alcancesDe(dep.banco, c.get('usuarioId'), 'peculio', hoje);
     const cobertas = new Set(
@@ -609,6 +612,8 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (meu === id) return c.json({ erro: 'Você não pode apagar o seu próprio cadastro.' }, 409);
     // 6.122: o voto da enquete não se apaga
     if (await temVotoDeVerdade(dep.banco, id)) return c.json({ erro: 'Este militar tem voto na enquete dos destaques e não pode ser apagado.' }, 409);
+    // 6.210.1: o registro de ocorrência é oficial; apagar levaria as ocorrências que ele registrou e o tiraria das guarnições
+    if (await temRegistroEmOcorrencia(dep.banco, id)) return c.json({ erro: 'Este militar tem registros em ocorrências e não pode ser apagado.' }, 409);
     try {
       await comUsuario(dep.banco, c.get('usuarioId'), (tx) => apagarMilitar(tx, id));
     } catch (e) {

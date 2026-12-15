@@ -48,6 +48,11 @@ describe('migração 0109: o registro de ocorrências', () => {
     expect(await motivos()).toHaveLength(6);
   });
 
+  it('o tipo Grupamento reúne as ocorrências e o tipo Seção as atende; os outros, não (a regra lê a marca, não o tipo)', async () => {
+    const { rows } = await banco.query<{ codigo: string; reune: boolean; atende: boolean }>('select codigo, reune_ocorrencias as reune, atende_ocorrencias as atende from tipo_unidade where reune_ocorrencias or atende_ocorrencias order by codigo');
+    expect(rows).toEqual([{ codigo: 'grupamento', reune: true, atende: false }, { codigo: 'secao', reune: false, atende: true }]);
+  });
+
   it('as marcas novas nascem desligadas, e a competência aceita o assunto Ocorrências', async () => {
     ids.unidade = (await um<{ id: string }>('select id from unidade limit 1')).id;
     ids.funcao = await inserir(banco, 'funcao', { unidade_id: ids.unidade, nome: 'F' });

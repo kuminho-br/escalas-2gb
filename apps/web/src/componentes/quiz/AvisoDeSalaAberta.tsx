@@ -4,7 +4,7 @@ import { Gauge } from 'lucide-react';
 import { consultaSalasAbertas } from '@/api/quiz';
 import { Button } from '@/componentes/ui/button';
 
-/** A sala do quiz aberta, no alto da tela inicial do Laboratório (6.118): quem está de serviço no horário entra por aqui, sem código; quem abriu volta à condução. */
+/** A sala do quiz aberta, no alto da tela inicial (6.118): quem está de serviço no horário entra por aqui, sem código; quem abriu volta à condução. */
 export function AvisoDeSalaAberta() {
   const salas = useQuery(consultaSalasAbertas()).data;
   if (!salas?.length) return null;
