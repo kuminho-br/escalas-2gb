@@ -8,18 +8,18 @@ const COMUM: EuDaApi = { ...EU_EXEMPLO, papeis: [] };
 const quemVe = (eu: EuDaApi) => MODULOS.filter((m) => m.ve({ ...eu, unidade: eu.unidades[0]! })).map((m) => m.id);
 
 describe('os módulos e quem os vê', () => {
-  it('o militar comum vê o Pecúlio Digital (só o Pecúlio Geral), a Visualização, o Meu voluntariado, a Minha ficha e as Configurações', () => {
-    expect(quemVe(COMUM)).toEqual(['peculio', 'visualizacao', 'meu-voluntariado', 'minha-ficha', 'configuracoes']);
+  it('o militar comum vê o Pecúlio Digital (só o Pecúlio Geral), a Visualização, o Meu voluntariado, as Ocorrências, a Minha ficha e as Configurações', () => {
+    expect(quemVe(COMUM)).toEqual(['peculio', 'visualizacao', 'meu-voluntariado', 'ocorrencias', 'minha-ficha', 'configuracoes']);
   });
 
-  it('o auxiliar, o gestor e o administrador veem os sete', () => {
-    for (const papel of ['escalante', 'gestor', 'administrador'] as const) expect(quemVe(comPapel(papel))).toEqual(['escalas', 'peculio', 'estrutura', 'visualizacao', 'meu-voluntariado', 'minha-ficha', 'configuracoes']);
+  it('o auxiliar, o gestor e o administrador veem os oito', () => {
+    for (const papel of ['escalante', 'gestor', 'administrador'] as const) expect(quemVe(comPapel(papel))).toEqual(['escalas', 'peculio', 'estrutura', 'visualizacao', 'meu-voluntariado', 'ocorrencias', 'minha-ficha', 'configuracoes']);
     // a conta sem militar não tem voluntariado
     expect(quemVe({ ...comPapel('administrador'), militar: null } as unknown as EuDaApi)).not.toContain('meu-voluntariado');
   });
 
   it('cada módulo tem a sua rota (a Visualização abre em Minha escala, 7.5)', () => {
-    expect(MODULOS.map((m) => [m.id, m.rota])).toEqual([['escalas', '/grade'], ['peculio', '/peculio'], ['estrutura', '/estrutura'], ['visualizacao', '/minha-escala'], ['meu-voluntariado', '/meu-voluntariado'], ['instrucoes', '/instrucoes'], ['quiz', '/quiz'], ['minha-ficha', '/minha-ficha'], ['configuracoes', '/configuracoes']]);
+    expect(MODULOS.map((m) => [m.id, m.rota])).toEqual([['escalas', '/grade'], ['peculio', '/peculio'], ['estrutura', '/estrutura'], ['visualizacao', '/minha-escala'], ['meu-voluntariado', '/meu-voluntariado'], ['instrucoes', '/instrucoes'], ['quiz', '/quiz'], ['ocorrencias', '/ocorrencias'], ['minha-ficha', '/minha-ficha'], ['configuracoes', '/configuracoes']]);
   });
 });
 
