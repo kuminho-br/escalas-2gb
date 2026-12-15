@@ -10,6 +10,7 @@ import { Button } from '@/componentes/ui/button';
 import { Contador } from '@/componentes/ui/contador';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
+import { mesmaCota } from '@/lib/cotas';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { diaDaSemanaPorExtenso } from '@/lib/meses';
 import { cn } from '@/lib/utils';
@@ -114,7 +115,9 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
     setCopiando(true);
     try {
       const cotas = await queryClient.fetchQuery(consultaCotas(unidadeId, anterior));
-      const deAntes = cotas.find((c) => c.servicoId === cota.servicoId)?.dias ?? [];
+      // a cota do mês anterior se acha pela chave: o JES de cima e o próprio são o mesmo serviço para a cota (6.218)
+      // (a do próprio serviço vem antes: com duas na mesma chave, dado de antes da 6.211, vale a que já era a desta)
+      const deAntes = (cotas.find((c) => c.servicoId === cota.servicoId) ?? cotas.find((c) => mesmaCota(c, cota)))?.dias ?? [];
       if (deAntes.length === 0) {
         setSituacao(`Nenhum dia para copiar: ${mesPorExtenso(anterior)} não tem dias com meta em ${cota.servico}.`);
         return;
