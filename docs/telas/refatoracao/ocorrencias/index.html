@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Registro de ocorrências: o serviço</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../minha-ficha/minha-ficha.css">
+<link rel="stylesheet" href="ocorrencias.css">
+</head>
+<body>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>Registro de ocorrências: o serviço</h1>
+  <p>O módulo novo que substitui o sistema do AppSheet. Esta prancha cobre o que acontece durante o serviço: o despachante registra e acompanha, o chefe da guarnição marca os horários no celular, e todos veem as guarnições e o mapa. O despachante e as guarnições vêm da escala: ninguém escolhe o próprio nome nem ativa viatura.</p>
+  <p class="menor">Prancha 1, de 14/12/2026, pedida pela CONCEPÇÃO com a modelagem de <code>docs/ideias/ocorrencias.md</code>. As capturas do sistema atual serviram de referência e ficaram fora do repositório. Tudo aqui é inventado: nomes, viaturas, endereços, telefones e protocolos. "Agora" é 14/12/2026, 18h52. A segunda prancha traz a tabela, o histórico, o Espelho do Mapa, o relatório de incêndios florestais, os habilitados e os cadastros.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#despacho">O despachante</a><a href="#celular">O chefe, no celular</a><a href="#formularios">Os formulários</a><a href="#guarnicoes">As guarnições do dia</a><a href="#mapa">O mapa</a><a href="#sem-sinal">Sem sinal</a><a href="#regras">As regras</a><a href="#decidir">Para a sua revisão</a></nav>
+</header>
+
+<section class="bloco largo" id="despacho">
+  <div class="regra">
+    <h2>A tela do despachante</h2>
+    <p>Os cartões continuam agrupados pelo estado, com as cores que os despachantes já conhecem: vermelho para a acionada, amarelo para a que está em andamento, verde para a finalizada. Agora são três colunas, lado a lado, e cada estado tem também um ícone e o nome, para não depender só da cor. O detalhe abre ao lado, sem sair da lista.</p>
+    <p><b>O cartão</b> mostra a hora do acionamento, o que é, onde é, o começo do relato e as guarnições empenhadas com a fase de cada uma ("no local", "no hospital"). A ocorrência sem guarnição avisa em vermelho.</p>
+    <p><b>O detalhe</b> começa pelo que muda: as guarnições e os horários delas, depois o andamento em linha do tempo, e por último os dados do acionamento. Os botões "Atualizar andamento" e "Finalizar" ficam no alto.</p>
+    <p class="nota">Tudo responde. Clique num cartão, marque um horário de uma guarnição, registre um andamento, finalize, empenhe. "Militar de serviço, sem despacho" mostra a tela de quem só consulta, com o "Assumir o despacho". "Sem sinal" mostra o que fica guardado no aparelho.</p>
+  </div>
+  <div class="mf-escolhas" data-oc-escolhas="despacho"></div>
+  <figure><div class="oc-moldura" data-oc-palco><div data-oc-tela="pc"></div></div><figcaption class="oc-leg">Computador, 1440 px. No celular do despachante, as três colunas viram abas e o detalhe ocupa a tela toda.</figcaption></figure>
+</section>
+
+<section class="bloco largo" id="celular">
+  <div class="regra">
+    <h2>O chefe da guarnição, no celular</h2>
+    <p>O chefe abre o aplicativo e cai direto na ocorrência em que a guarnição dele está empenhada. O que ele mais faz é marcar um horário, muitas vezes com uma mão, na viatura. Por isso o próximo horário é <b>um botão só, grande, embaixo</b>, ao alcance do polegar, com a hora que vai ser gravada escrita nele.</p>
+    <p>O toque grava na hora. Como botão grande também se toca sem querer, aparece "Desfazer" e "Ajustar hora" logo acima dele. Depois de "Saiu do local", voltar ao zero é o botão grande e o hospital fica num botão menor, embaixo.</p>
+    <p>Embaixo de tudo, três abas: a ocorrência dele, todas as ocorrências do serviço e a guarnição. Ele abre qualquer uma para ler e edita só a dele.</p>
+    <p class="nota">Toque no botão grande: o horário entra no trilho, e a tela do despachante, lá em cima, muda junto.</p>
+  </div>
+  <div class="oc-celulares">
+    <figure><div data-oc-tela="cel"></div><figcaption class="oc-leg">Celular, 390 px. 2º Sgt BARRETO, chefe da ABT 101, empenhada no incêndio em residência.</figcaption></figure>
+    <div class="oc-estados" data-oc-estados></div>
+  </div>
+</section>
+
+<section class="bloco largo" id="formularios">
+  <div class="regra">
+    <h2>Os formulários</h2>
+    <p>São os mesmos no computador e no celular: janela num, tela cheia no outro. Cada um pede o mínimo para a hora em que é usado. Na ligação, bastam a natureza e a cidade. Na finalização, os campos mudam com o motivo.</p>
+    <p><b>A classificação</b> tem três níveis: natureza, grupo e subgrupo. Escolhida a natureza, aparecem só os grupos dela; escolhido o grupo, os subgrupos dele, com "Outro" no fim para escrever o que não está na lista. O caminho escolhido fica escrito embaixo.</p>
+    <p class="nota">Troque a natureza, o grupo e o motivo: os campos acompanham. Em "Atendida" com incêndio em vegetação, aparece a área atingida.</p>
+  </div>
+  <div class="oc-formularios">
+    <figure><div data-oc-form="acionar"></div><figcaption><b>Nova ocorrência.</b> O endereço sugere enquanto se digita; "Marcar no mapa" só carrega o mapa se a pessoa pedir.</figcaption></figure>
+    <figure><div data-oc-form="fim"></div><figcaption><b>Finalizar.</b> Seis motivos, cada um dizendo como conta no Mapa. A "Anulada" pede só o porquê.</figcaption></figure>
+    <figure><div data-oc-form="andamento"></div><figcaption><b>Atualizar andamento.</b> Cada registro entra na linha do tempo e não se edita depois.</figcaption></figure>
+    <figure><div data-oc-form="empenho"></div><figcaption><b>Empenhar guarnição.</b> Primeiro as da SB da ocorrência. Só entra quem tem gente escalada agora.</figcaption></figure>
+    <figure><div data-oc-form="baixa"></div><figcaption><b>Baixar a guarnição.</b> Feita por quem despacha ou pelo chefe.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco largo" id="guarnicoes">
+  <div class="regra">
+    <h2>As guarnições do dia</h2>
+    <p>O painel que substitui a tela "Guarnições" do AppSheet. Ninguém ativa viatura nem digita chefe: quem está em cada guarnição vem da escala, hora a hora. Cada guarnição está em uma de três situações: <b>disponível</b> (tem gente e nenhuma ocorrência aberta), <b>empenhada</b> (mostra a ocorrência e a fase) ou <b>indisponível</b> (sem ninguém escalado agora, ou baixada, com o motivo).</p>
+    <p>A empenhada é o cartão escuro, de propósito sem vermelho nem amarelo: essas cores são dos estados das ocorrências, e misturar as duas coisas confundiria.</p>
+    <p class="nota">Marque um horário na tela do despachante: o cartão da guarnição muda aqui. "Chegou no zero" devolve a guarnição ao verde.</p>
+  </div>
+  <figure><div class="oc-moldura"><div data-oc-painel></div></div></figure>
+</section>
+
+<section class="bloco largo" id="mapa">
+  <div class="regra">
+    <h2>O mapa</h2>
+    <p>Os pontos têm a cor do estado, e o detalhe abre ao lado, o mesmo da lista. O mapa é o Google Maps e só carrega quando alguém abre esta tela ou pede o local de uma ocorrência. Quando o limite de uso do dia acaba, a tela explica e o serviço segue pelo endereço escrito.</p>
+  </div>
+  <div class="mf-escolhas" data-oc-escolhas="mapa"></div>
+  <figure><div class="oc-moldura"><div data-oc-mapa></div></div><figcaption class="oc-leg">Clique num ponto. Ao lado abre o mesmo detalhe da lista; aqui, sem os botões.</figcaption></figure>
+</section>
+
+<section class="bloco largo" id="sem-sinal">
+  <div class="regra">
+    <h2>Sem sinal</h2>
+    <p>O aplicativo continua funcionando. Uma faixa escura no alto diz que está sem sinal e quantos registros estão guardados. Cada coisa feita sem sinal leva a etiqueta "Não enviado": no cartão, no detalhe e na linha do tempo. Quando o sinal volta, tudo segue sozinho, na ordem, e a faixa some com um aviso.</p>
+    <p class="nota">Na tela do despachante, escolha "Sem sinal", faça alguma coisa e volte para "Com sinal".</p>
+  </div>
+  <figure><div data-oc-fila></div><figcaption class="oc-leg">A lista do que falta enviar, aberta pela faixa.</figcaption></figure>
+</section>
+
+<section class="bloco" id="regras">
+  <div class="regra">
+    <h2>As regras</h2>
+    <ul class="mf-lista">
+      <li><b>Estados:</b> acionada (vermelho, sino), em andamento (amarelo, relógio), finalizada (verde, visto). Sempre cor, ícone e nome juntos. O estado só muda por "Atualizar andamento", "Finalizar" e "Reabrir".</li>
+      <li><b>A tela do despachante:</b> três colunas, uma por estado; a de finalizadas mostra só as do dia de serviço. Filtro por SB, com a contagem das abertas. O detalhe abre ao lado, com 452 px.</li>
+      <li><b>O cartão:</b> hora do acionamento, SB, o subgrupo (ou o grupo, ou a natureza, o mais específico que houver), a natureza e a cidade, duas linhas do relato e as guarnições com a fase. Sem guarnição: "Sem guarnição empenhada", em vermelho.</li>
+      <li><b>O trilho dos horários:</b> acionada, saiu do quartel, chegou ao local, saiu do local, chegou no zero. O hospital só aparece no trilho quando a guarnição foi para lá. Ponto cheio é horário marcado; o anel marca a fase de agora.</li>
+      <li><b>Quem marca os horários:</b> quem despacha, no detalhe, e o chefe da guarnição, no celular. O toque grava a hora de agora, com "Desfazer" e "Ajustar hora".</li>
+      <li><b>O botão do chefe:</b> 76 px de altura, na largura da tela, preso embaixo. Um só de cada vez; a segunda opção (hospital) tem 52 px e fica abaixo dele.</li>
+      <li><b>O chefe vê todas as ocorrências</b> do serviço, na aba "Todas", e edita só aquela em que a guarnição dele está empenhada. Sem empenho, a primeira aba diz que a guarnição está disponível.</li>
+      <li><b>A classificação:</b> na ligação, só a natureza é obrigatória. Ao finalizar como "Atendida", os três níveis ficam obrigatórios e o formulário pede para confirmar.</li>
+      <li><b>Finalizar:</b> o motivo vem primeiro e decide os campos. "Anulada" pede o porquê, tem botão de alerta e avisa que não conta no Mapa.</li>
+      <li><b>Empenhar:</b> primeiro as guarnições da SB da ocorrência, depois as outras. Disponível tem "Empenhar"; a que está voltando tem "Desviar para cá"; indisponível e já empenhada no local aparecem sem botão, com o motivo.</li>
+      <li><b>Guarnições do dia:</b> disponível (verde), empenhada (cartão escuro, com a ocorrência e a fase) e indisponível (tracejado, com o motivo). Telefone funcional com os atalhos de ligar e mandar mensagem.</li>
+      <li><b>Assumir o despacho:</b> quem está de serviço e não despacha vê as ocorrências sem os botões de mudar, com "Assumir o despacho" no alto. Ao assumir, passa a despachar junto com o escalado, até as 08h.</li>
+      <li><b>Sem sinal:</b> faixa escura no alto, etiqueta "Não enviado" em cada coisa guardada e a lista do que falta enviar. Nada se perde nem pede para repetir.</li>
+      <li><b>O mapa:</b> só carrega a pedido. Com o limite do dia atingido, a tela explica e oferece o endereço e o "Traçar rota".</li>
+    </ul>
+  </div>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>Para a sua revisão</h2>
+  <p>Você decidiu que o chefe abre direto na ocorrência dele e pode navegar pelas outras. O resto seguiu com a minha recomendação e é provisório:</p>
+  <ul>
+    <li><b>Três colunas por estado</b>, no lugar dos cartões em grade agrupados por SB. A SB virou filtro no alto. A alternativa é manter a grade de hoje, com a SB na lateral.</li>
+    <li><b>O detalhe começa pelas guarnições e pelo andamento</b>, e os dados do acionamento descem para o fim. Hoje a ordem é a inversa.</li>
+    <li><b>A guarnição empenhada é o cartão escuro</b>, sem vermelho nem amarelo, para não confundir com o estado da ocorrência. Hoje a viatura é verde ou vermelha.</li>
+    <li><b>O toque no horário grava na hora</b>, com "Desfazer". A alternativa é pedir confirmação a cada toque, mais segura e mais lenta com uma mão.</li>
+    <li><b>O hospital só aparece no trilho quando a guarnição foi para lá.</b> A alternativa é mostrar sempre os sete horários.</li>
+    <li><b>Duas pranchas.</b> Esta é o serviço. A segunda traz a tabela, o histórico, o Espelho, o relatório de incêndios florestais, a lista de habilitados e os cadastros.</li>
+  </ul>
+  <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
+</section>
+</div>
+<script src="ocorrencias.js"></script>
+</body>
+</html>
