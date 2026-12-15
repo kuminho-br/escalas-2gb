@@ -86,6 +86,13 @@ export async function painel(c: Consulta, p: Pessoa): Promise<GuarnicaoDoDia[]> 
   });
 }
 
+/** A hora da baixa e da volta: a do toque (a fila sem sinal manda a hora em que a pessoa tocou), com a mesma folga de relógio do resto; sem ela, a do servidor. */
+function horaDoToque(em: string | undefined, agora: Date): string {
+  if (!em) return agora.toISOString();
+  if (Date.parse(em) > agora.getTime() + 5 * 60_000) throw new Falha('A hora não pode ser no futuro.');
+  return em;
+}
+
 /** A baixa e a volta são de quem despacha e do chefe da guarnição de serviço (decisão 12). */
 export async function conferirBaixa(c: Consulta, p: Pessoa, id: string): Promise<void> {
   const g = (await c.query<{ unidade_id: string }>('select unidade_id from guarnicao where id = $1', [id])).rows[0];
@@ -99,11 +106,11 @@ export async function baixar(c: Consulta, p: Pessoa, id: string, d: z.output<typ
   if ((await c.query('select 1 from guarnicao_baixa where guarnicao_id = $1 and voltou_em is null', [id])).rows.length) throw new Falha('A guarnição já está baixada.', 409);
   // a tela já desliga o botão; aqui a API não deixa baixar a que ainda está numa ocorrência (o mesmo critério do empenho)
   if ((await empenhosQueOcupam(c, id, p.agora)).length) throw new Falha('A guarnição está empenhada. Marque Chegou no zero antes de baixar.', 409);
-  await c.query('insert into guarnicao_baixa (guarnicao_id, desde, motivo, previsao_de_volta, marcada_por) values ($1, $2, $3, $4, $5)', [id, p.agora.toISOString(), d.motivo, d.previsaoDeVolta ?? null, p.usuarioId]);
+  await c.query('insert into guarnicao_baixa (guarnicao_id, desde, motivo, previsao_de_volta, marcada_por) values ($1, $2, $3, $4, $5)', [id, horaDoToque(d.em, p.agora), d.motivo, d.previsaoDeVolta ?? null, p.usuarioId]);
 }
 
-export async function voltar(c: Consulta, p: Pessoa, id: string): Promise<void> {
+export async function voltar(c: Consulta, p: Pessoa, id: string, em?: string): Promise<void> {
   await conferirBaixa(c, p, id);
-  const { rows } = await c.query('update guarnicao_baixa set voltou_em = $2, voltou_por = $3 where guarnicao_id = $1 and voltou_em is null returning id', [id, p.agora.toISOString(), p.usuarioId]);
+  const { rows } = await c.query('update guarnicao_baixa set voltou_em = $2, voltou_por = $3 where guarnicao_id = $1 and voltou_em is null returning id', [id, horaDoToque(em, p.agora), p.usuarioId]);
   if (!rows.length) throw new Falha('A guarnição não está baixada.', 409);
 }
