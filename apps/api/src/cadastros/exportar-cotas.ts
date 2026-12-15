@@ -12,7 +12,7 @@ import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
 import { cabecalho } from '../importacao/modelo.ts';
 import { COLUNAS } from '../importacao/peculio.ts';
 import { celulaDoMilitar, visaoDaExportacao, type LinhaDoMilitar, type RespostaDaExportacao } from '../visao/exportar.ts';
-import { chaveDaCotaSql } from './chave-da-cota.ts';
+import { chaveDaCotaSql, contaComoSql } from './chave-da-cota.ts';
 
 const MSG_FORMA_MILITAR = 'Na linha por militar, a data e o turno variam: saem o total de cotas e o número de serviços.';
 const MSG_FORMA_SERVICO = 'O total de cotas e o número de serviços só saem na linha por militar.';
@@ -67,7 +67,7 @@ async function servicosDaCota(c: Consulta, unidadeId: string, servicoId: string,
        left join equipe ae on ae.id = l.equipe_id
        left join quadro aq on aq.id = l.quadro_id
        left join situacao_militar asm on asm.id = l.situacao_id
-      where a.unidade_id = $1 and a.servico_id = $2 and a.data >= $3::date and a.data < ($3::date + interval '1 month')`,
+      where a.unidade_id = $1 and ${contaComoSql('a.servico_id', 'a.unidade_id')} = $2 and a.data >= $3::date and a.data < ($3::date + interval '1 month')`,
     [unidadeId, servicoId, mesParaData(mes), mesParaData(hoje.slice(0, 7))],
   );
   return rows;

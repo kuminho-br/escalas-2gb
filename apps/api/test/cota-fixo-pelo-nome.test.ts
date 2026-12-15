@@ -1,7 +1,9 @@
 import type { Cota } from 'contratos';
+import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cotaDoServico, escaladosDosServicos, recusaDaCota } from '../src/cadastros/cota-do-servico.ts';
 import { cotasDoMes } from '../src/cadastros/cotas.ts';
+import { jesDoMes } from '../src/oficiais/leitura.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { fixarHoje } from './relogio-fixo.ts';
@@ -161,5 +163,66 @@ describe('a sobra (6.178, 6.200) com o JES equivalente (Review Focus 5)', () => 
     await alocar('P4', 'raiz', piloto, `${JAN}-12`);
     expect((await lista(piloto, DEZ))[0]).toMatchObject({ distribuidas: 1, usadaPeloSeguinte: 1 });
     expect((await lista(piloto, JAN))[0]).toMatchObject({ distribuidas: 3, disponivel: 4 });
+  });
+});
+
+// a revisão final (6.211): a planilha de pagamento, o que a Escala do mês lê, duas cotas na mesma chave e o JES dos oficiais.
+describe('a planilha das cotas (a de pagamento) traz o serviço que a escala usa', () => {
+  it('a cota lançada no JES da DInter/1, com os escalados no JES da raiz: uma linha por escalado (Critical da revisão)', async () => {
+    await cota(piloto, JAN, jes.dinter, 5);
+    await alocar('P1', 'raiz', piloto, `${JAN}-10`);
+    await alocar('P2', 'raiz', piloto, `${JAN}-11`);
+    await alocar('P3', 'dinter', piloto, `${JAN}-12`);
+    const r = await api.pedir('admin', 'POST', `${daUnidade(piloto)}/cotas/exportar`, { mes: JAN, forma: 'servico', servicoIds: [jes.dinter], colunas: ['NOME COMPLETO', 'SERVIÇO'] });
+    expect(r.status, await r.clone().text()).toBe(200);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await r.arrayBuffer());
+    const ws = wb.getWorksheet('COTAS')!;
+    expect(ws.rowCount - 1).toBe(3);
+  });
+
+  it('o que outra unidade escalou no mesmo JES de cima não entra na planilha do piloto', async () => {
+    await cota(piloto, JAN, jes.dinter, 5);
+    await alocar('P1', 'raiz', piloto, `${JAN}-10`);
+    await alocar('S1', 'raiz', api.ids.secao, `${JAN}-10`);
+    const r = await api.pedir('admin', 'POST', `${daUnidade(piloto)}/cotas/exportar`, { mes: JAN, forma: 'servico', servicoIds: [jes.dinter], colunas: ['NOME COMPLETO', 'SERVIÇO'] });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await r.arrayBuffer());
+    expect(wb.getWorksheet('COTAS')!.rowCount - 1).toBe(1);
+  });
+});
+
+describe('a Escala do mês casa a cota com os serviços da escala', () => {
+  it('a cota do JES da DInter/1 traz o JES da raiz entre os equivalentes, e a da 1ª SB não traz o do piloto', async () => {
+    await cota(piloto, JAN, jes.dinter, 5);
+    await cota(api.ids.secao, JAN, jes.sb1, 5);
+    const doPiloto = (await lista(piloto, JAN))[0]!;
+    expect(doPiloto.equivalentes).toEqual(expect.arrayContaining([jes.dinter, jes.raiz]));
+    expect(doPiloto.equivalentes).not.toContain(jes.sb1);
+    const daSb1 = (await lista(api.ids.secao, JAN))[0]!;
+    expect(daSb1.equivalentes).toEqual(expect.arrayContaining([jes.sb1, jes.dinter, jes.raiz]));
+  });
+});
+
+describe('duas cotas do mesmo mês na mesma chave (dado de antes, que a regra nova recusa)', () => {
+  it('a quantidade recebida soma as duas, e a lista não conta o que foi escalado duas vezes', async () => {
+    // gravadas direto: a API recusa a segunda, mas o banco de antes da 6.211 pode ter as duas
+    await inserir(api.banco, 'cota', { mes: `${JAN}-01`, unidade_id: piloto, servico_id: jes.dinter, quantidade: 3, prioridade: 1, acumula: false });
+    await inserir(api.banco, 'cota', { mes: `${JAN}-01`, unidade_id: piloto, servico_id: jes.raiz, quantidade: 2, prioridade: 2, acumula: false });
+    await alocar('P1', 'raiz', piloto, `${JAN}-10`);
+    await alocar('P2', 'dinter', piloto, `${JAN}-11`);
+    expect(await cotaDoServico(api.banco, piloto, jes.raiz, JAN)).toMatchObject({ quantidade: 5 });
+    const linhas = await lista(piloto, JAN);
+    expect(linhas.reduce((t, c) => t + c.distribuidas, 0)).toBe(2);
+    expect(linhas.reduce((t, c) => t + c.disponivel, 0)).toBe(5);
+  });
+});
+
+describe('o JES dos oficiais conta só o que é da unidade', () => {
+  it('o que outra unidade escalou no JES da raiz não desconta do "restam" do piloto; o que o piloto escalou, sim', async () => {
+    await cota(piloto, JAN, jes.dinter, 5);
+    await alocar('P1', 'raiz', piloto, `${JAN}-10`);
+    await alocar('S1', 'raiz', api.ids.secao, `${JAN}-10`);
+    expect(await jesDoMes(api.banco, piloto, jes.raiz, JAN)).toMatchObject({ cota: 5, usados: 1 });
   });
 });

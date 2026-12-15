@@ -9,7 +9,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
-import { chaveDaCotaSql } from './chave-da-cota.ts';
+import { chaveDaCotaSql, servicosEquivalentes } from './chave-da-cota.ts';
 import { diasDasCotas, escaladosDosServicos, lerContaDasCotas } from './cota-do-servico.ts';
 import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
 import { exportarCotas } from './exportar-cotas.ts';
@@ -43,15 +43,21 @@ export async function cotasDoMes(c: Consulta, unidadeId: string, mes: string): P
   const escalados = await escaladosDosServicos(c, unidadeId, [...comCota, ...soSobra.map(([valeId]) => valeId)], mes);
   const dias = await diasDasCotas(c, rows.map((r) => r.id));
   const cotas: Cota[] = [];
+  // 6.211: os serviços que contam como o da cota (o JES de cima e o da escala): a Escala do mês casa a cota com os serviços dela por eles
+  const equivalentes = async (servicoId: string) => [...new Set([servicoId, ...(await servicosEquivalentes(c, unidadeId, servicoId, mes))])];
+  // duas cotas do mês na mesma chave (dado de antes da regra nova) dividem uma contagem só: o que foi escalado, a sobra e o "usado pelo seguinte" saem na primeira (a de maior prioridade)
+  const vistas = new Set<string>();
   for (const { valeId, ...r } of rows) {
-    const sobra = sobras.get(valeId);
-    const distribuidas = escalados.get(valeId)?.total ?? 0;
-    cotas.push({ ...r, distribuidas, usadaPeloSeguinte: conta.doSeguinte(valeId, mes, r.servicoId).usada, dias: dias.get(r.id) ?? [], sobra: sobra ? { quantidade: sobra.quantidade, mes: sobra.mes } : null, disponivel: r.quantidade + (sobra?.quantidade ?? 0) });
+    const primeira = !vistas.has(valeId);
+    vistas.add(valeId);
+    const sobra = primeira ? sobras.get(valeId) : undefined;
+    const distribuidas = primeira ? (escalados.get(valeId)?.total ?? 0) : 0;
+    cotas.push({ ...r, distribuidas, usadaPeloSeguinte: primeira ? conta.doSeguinte(valeId, mes, r.servicoId).usada : 0, dias: dias.get(r.id) ?? [], sobra: sobra ? { quantidade: sobra.quantidade, mes: sobra.mes } : null, disponivel: r.quantidade + (sobra?.quantidade ?? 0), equivalentes: await equivalentes(r.servicoId) });
   }
   for (const [valeId, s] of soSobra) {
     cotas.push({
       id: null, mes, servicoId: valeId, quantidade: 0, prioridade: s.prioridade, acumula: false, servico: s.servico, cor: s.cor,
-      distribuidas: escalados.get(valeId)?.total ?? 0, usadaPeloSeguinte: 0, dias: [], sobra: { quantidade: s.quantidade, mes: s.mes }, disponivel: s.quantidade,
+      distribuidas: escalados.get(valeId)?.total ?? 0, usadaPeloSeguinte: 0, dias: [], sobra: { quantidade: s.quantidade, mes: s.mes }, disponivel: s.quantidade, equivalentes: await equivalentes(valeId),
     });
   }
   return soSobra.length ? cotas.sort((a, b) => a.prioridade - b.prioridade || a.servico.localeCompare(b.servico, 'pt-BR')) : cotas;

@@ -113,10 +113,10 @@ export async function jesDoMes(c: Consulta, unidadeId: string, servicoJesId: str
     [unidadeId, servicoJesId, inicio],
   )).rows[0]!.total;
   const { sobra, usada } = await contaDoServico(c, unidadeId, servicoJesId, mes);
-  // o que já era contado (o JES da escala, de qualquer unidade) segue igual; o que está nos outros JES que contam como ele entra só se foi lançado por esta unidade
+  // só o que a unidade lançou, no JES da escala e nos que contam como ele: o JES de cima é de várias unidades, e o que as outras escalaram nele não é desta cota
   const equivalentes = await servicosEquivalentes(c, unidadeId, servicoJesId, mes);
   const usados = (await c.query<{ n: number }>(
-    'select count(*)::int as n from alocacao where data between $2::date and $3::date and (servico_id = $1 or (servico_id = any($4::uuid[]) and unidade_id = $5))',
+    'select count(*)::int as n from alocacao where unidade_id = $5 and data between $2::date and $3::date and (servico_id = $1 or servico_id = any($4::uuid[]))',
     [servicoJesId, inicio, fim, equivalentes, unidadeId],
   )).rows[0]!.n;
   return { cota: cota === null && sobra === 0 ? null : Number(cota ?? 0) + sobra, usados, usadaPeloSeguinte: usada };

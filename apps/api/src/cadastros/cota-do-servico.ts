@@ -43,9 +43,11 @@ export async function lerContaDasCotas(c: Consulta, unidadeId: string) {
   if (cotas.length) {
     const { rows } = await c.query<{ servico_id: string; mes: string; n: number }>(
       // as alocações contam no serviço da chave: as do JES de cima e as do da escala somam no mesmo (6.211); o serviço que não é fixo conta no próprio, como sempre
-      `select k.servico_id, to_char(a.data, 'YYYY-MM') as mes, count(*)::int as n from alocacao a
-         cross join lateral (select ${contaComoSql('a.servico_id', 'a.unidade_id')} as servico_id) k
-        where a.unidade_id = $1 and k.servico_id = any($2::uuid[]) and a.data >= $3::date group by 1, 2`,
+      // agrupa primeiro por serviço e mês e só então calcula o serviço da chave de cada par (a contagem não roda a consulta da cadeia por alocação)
+      `select k.servico_id, x.mes, sum(x.n)::int as n
+         from (select a.servico_id, to_char(a.data, 'YYYY-MM') as mes, count(*)::int as n from alocacao a where a.unidade_id = $1 and a.data >= $3::date group by 1, 2) x
+         cross join lateral (select ${contaComoSql('x.servico_id', '$1::uuid')} as servico_id) k
+        where k.servico_id = any($2::uuid[]) group by 1, 2`,
       [unidadeId, [...new Set(cotas.flatMap((x) => [x.vale, x.valeSeguinte]))], mesParaData(cotas[0]!.mes)],
     );
     for (const r of rows) contagem.set(`${r.servico_id}|${r.mes}`, r.n);
@@ -139,12 +141,15 @@ export async function diasDasCotas(c: Consulta, cotaIds: string[]): Promise<Map<
 
 /** A cota que o serviço tem no mês (6.98.6: casa pelo serviço que vale para a unidade no mês, a do próprio serviço pedido primeiro): o id e a quantidade recebida, sem a sobra. */
 async function cotaRecebida(c: Consulta, unidadeId: string, servicoId: string, mes: string): Promise<{ id: string; quantidade: number; servicoId: string } | undefined> {
-  return (
-    await c.query<{ id: string; quantidade: number; servicoId: string }>(
-      `select id, quantidade, servico_id as "servicoId" from cota where unidade_id = $1 and mes = $3::date and ${chaveDaCotaSql('servico_id', '$1', '$3::date')} = ${chaveDaCotaSql('$2', '$1', '$3::date')} order by (servico_id = $2) desc limit 1`,
+  const linha = (
+    await c.query<{ id: string | null; quantidade: number | null; servicoId: string | null }>(
+      // 6.211: duas cotas na mesma chave (dado de antes da regra nova) somam; o id e o serviço são os da do próprio serviço pedido, ou da de maior prioridade
+      `select (array_agg(id order by (servico_id = $2) desc, prioridade, id::text))[1] as id, sum(quantidade)::int as quantidade, (array_agg(servico_id order by (servico_id = $2) desc, prioridade, id::text))[1] as "servicoId"
+         from cota where unidade_id = $1 and mes = $3::date and ${chaveDaCotaSql('servico_id', '$1', '$3::date')} = ${chaveDaCotaSql('$2', '$1', '$3::date')}`,
       [unidadeId, servicoId, mesParaData(mes)],
     )
   ).rows[0];
+  return linha?.id ? { id: linha.id, quantidade: linha.quantidade ?? 0, servicoId: linha.servicoId! } : undefined;
 }
 
 /** A sobra que o serviço recebe no mês e o que os meses seguintes já usaram da sobra dele (6.200), numa leitura só. */
@@ -171,13 +176,14 @@ export async function escaladosDosServicos(c: Consulta, unidadeId: string, servi
   if (!servicoIds.length) return resultado;
   // 6.211: cada serviço pedido conta as alocações do serviço da chave dele (as do JES de cima e as do da escala somam); o que não é fixo conta só no próprio
   const { rows } = await c.query<{ servico_id: string; data: string; n: number }>(
-    `select p.id as servico_id, to_char(a.data, 'YYYY-MM-DD') as data, count(*)::int as n
+    `select p.id as servico_id, to_char(x.data, 'YYYY-MM-DD') as data, sum(x.n)::int as n
        from unnest($2::uuid[]) as p(id)
        cross join lateral (select ${contaComoSql('p.id', '$1::uuid')} as chave) pc
-       join alocacao a on a.unidade_id = $1 and a.data >= $3::date and a.data < ($3::date + interval '1 month')
-       cross join lateral (select ${contaComoSql('a.servico_id', 'a.unidade_id')} as chave) ac
-      where ac.chave = pc.chave
-      group by p.id, a.data`,
+       cross join (select a.servico_id, a.data, count(*)::int as n from alocacao a
+                    where a.unidade_id = $1 and a.data >= $3::date and a.data < ($3::date + interval '1 month') group by 1, 2) x
+       cross join lateral (select ${contaComoSql('x.servico_id', '$1::uuid')} as chave) xc
+      where xc.chave = pc.chave
+      group by p.id, x.data`,
     [unidadeId, servicoIds, mesParaData(mes)],
   );
   for (const r of rows) {
