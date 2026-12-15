@@ -92,7 +92,7 @@ function Entrar() {
       descricao="Use o e-mail cadastrado pela sua seção."
       marcaEhTitulo
       cena={cena}
-      aviso={sessao === 'terminou' && <p role="alert" className="mt-2 text-sm font-medium text-alerta lg:text-white">Sua sessão terminou. Entre de novo.</p>}
+      aviso={sessao === 'terminou' && <p role="alert" className="mt-2 text-sm font-medium text-alerta lg:text-white">A sua sessão terminou. Entre de novo com o seu e-mail e a sua senha para continuar.</p>}
     >
         <form onSubmit={enviar} className="grid gap-4 px-[22px] pt-5 pb-8 lg:p-6" noValidate>
           <div className="grid gap-1.5">
