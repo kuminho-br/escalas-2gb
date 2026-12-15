@@ -221,6 +221,9 @@ Quantas vezes cada conta abriu cada cartão da tela inicial, por dia, para orden
 ### trafego_por_rota
 O medidor de tráfego do banco: por dia (de Recife), rota e método, quantas chamadas, consultas ao banco, linhas e bytes lidos e enviados. A rota é o padrão do Hono (`/api/militares/:id`), nunca o caminho; nenhuma coluna guarda usuário, militar ou parâmetro. É contador, não dado: sem auditoria. Chave: `dia`, `rota` e `metodo`. Migração `0110_trafego_por_rota`.
 
+### pedido_da_fila
+As chaves dos envios da fila sem sinal das ocorrências: cada gravação vem com uma chave (um uuid), reservada na mesma transação da gravação, para um envio repetido nunca gravar duas vezes. Guarda só a chave, a conta, a rota e a hora, nada do corpo (que traz as vítimas); as de mais de 7 dias são apagadas a cada reserva. Sem auditoria: é registro técnico. Migração `0111_pedido_da_fila`.
+
 ### secao_editavel
 Que seções da própria ficha o militar pode pedir para mudar, por unidade: `identificacao`, `contato`, `dados_pessoais` e `habilitacoes`. Cada linha diz em `editavel` se a seção está liberada (sim ou não), com quem definiu e quando; uma por unidade e seção. Vale a linha da unidade mais próxima, subindo a árvore. Migração `0081_pedido_de_atualizacao`.
 

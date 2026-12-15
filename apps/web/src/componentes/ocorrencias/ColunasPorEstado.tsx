@@ -1,14 +1,17 @@
 // Os cartões das ocorrências (6.210.2): três colunas por estado no computador, abas com a contagem no celular. Cada estado tem cor, ícone e nome juntos.
 import type { EstadoDaOcorrencia, Ocorrencia } from 'contratos';
+import { usePendentes } from '@/api/ocorrencias';
 import { useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
 import { cn } from '@/lib/utils';
 import { emCurso, ESTADOS, faseCurta, faseDoEmpenho, hora, ORDEM_DOS_ESTADOS, tituloDe } from './formatos';
 import { IconeDaViatura } from './pecas';
+import { SeloNaoEnviado } from './SemSinal';
 
 export function Cartao({ ocorrencia: o, selecionado, aoEscolher }: { ocorrencia: Ocorrencia; selecionado?: boolean; aoEscolher: () => void }) {
   const titulo = tituloDe(o);
   const chips = o.empenhos.filter((e) => !e.tempos.chegou_no_zero);
+  const naoEnviada = usePendentes().ocorrencias.has(o.id);
   return (
     <button
       type="button"
@@ -20,6 +23,7 @@ export function Cartao({ ocorrencia: o, selecionado, aoEscolher }: { ocorrencia:
       <span className="flex items-center gap-2">
         <b className="font-cond text-bloco leading-6 font-bold">{hora(o.acionadaEm)}</b>{' '}
         <span className="rounded-xs bg-passa px-1.5 text-apoio font-medium text-apagado">{o.unidade.sigla}</span>
+        {naoEnviada && <SeloNaoEnviado className="ml-auto" />}
       </span>
       <span className="font-cond text-nome leading-5.5 font-semibold">{titulo}</span>
       <span className="text-apoio text-apagado">{o.natureza.nome === titulo ? o.municipio.nome : `${o.natureza.nome}, ${o.municipio.nome}`}</span>

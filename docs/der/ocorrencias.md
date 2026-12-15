@@ -1,12 +1,12 @@
 # DER: Ocorrências
 
-O registro de ocorrências do 2º GB: os catálogos (natureza, grupo, subgrupo, motivo, município), a área de atendimento, quem despacha, a baixa das guarnições e a ocorrência com o andamento e o empenho.
+O registro de ocorrências do 2º GB: os catálogos (natureza, grupo, subgrupo, motivo, município), a área de atendimento, quem despacha, a baixa das guarnições, a ocorrência com o andamento e o empenho e as chaves da fila sem sinal.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0110_trafego_por_rota.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0111_pedido_da_fila.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (13):** `ocorrencia`, `ocorrencia_andamento`, `ocorrencia_empenho`, `ocorrencia_empenho_militar`, `ocorrencia_natureza`, `ocorrencia_grupo`, `ocorrencia_subgrupo`, `ocorrencia_motivo`, `municipio`, `ocorrencia_area_de_atendimento`, `despachante_habilitado`, `despacho_assumido`, `guarnicao_baixa`.
+- **Tabelas do bloco (14):** `ocorrencia`, `ocorrencia_andamento`, `ocorrencia_empenho`, `ocorrencia_empenho_militar`, `ocorrencia_natureza`, `ocorrencia_grupo`, `ocorrencia_subgrupo`, `ocorrencia_motivo`, `municipio`, `ocorrencia_area_de_atendimento`, `despachante_habilitado`, `despacho_assumido`, `guarnicao_baixa`, `pedido_da_fila`.
 - **De outros blocos, só como caixa:** `funcao`, `guarnicao`, `militar`, `unidade`, `usuario`.
-- **Relações:** 30. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 31. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -139,6 +139,12 @@ erDiagram
         timestamptz voltou_em
         uuid voltou_por FK
     }
+    pedido_da_fila {
+        uuid chave PK
+        uuid usuario_id FK
+        text rota
+        timestamptz feito_em
+    }
     funcao
     guarnicao
     militar
@@ -174,4 +180,5 @@ erDiagram
     militar ||--o{ ocorrencia_empenho_militar : "militar_id"
     ocorrencia_natureza ||--o{ ocorrencia_grupo : "natureza_id"
     ocorrencia_grupo ||--o{ ocorrencia_subgrupo : "grupo_id"
+    usuario ||--o{ pedido_da_fila : "usuario_id"
 ```

@@ -11,11 +11,12 @@ import { Vazio } from '@/componentes/resposta/Vazio';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { BaixarGuarnicao } from './BaixarGuarnicao';
 import { nomeDaGuarnicao, PainelDasGuarnicoes, ResumoDasGuarnicoes } from './GuarnicoesDoDia';
+import { FaixaSemSinal } from './SemSinal';
 import { AvisoDeVelho, FalhaDoServico, nomeDe, useServico } from './TelaDeOcorrencias';
 import { chaveDaVolta, useTrava } from './useTrava';
 
 export function TelaDasGuarnicoes({ eu }: { eu: Eu }) {
-  const { servico, erro, velho, tentar } = useServico();
+  const { servico, erro, velho, tentar, fila } = useServico();
   const unidades = useQuery(consultaCatalogos()).data?.unidades ?? [];
   const acoes = useAcoes();
   const avisar = useAviso();
@@ -37,7 +38,7 @@ export function TelaDasGuarnicoes({ eu }: { eu: Eu }) {
       ajuda="ocorrencias"
       subtitulo="Quem está em cada guarnição vem da escala, hora a hora. A situação muda com as ocorrências."
       contexto={servico && <ResumoDasGuarnicoes guarnicoes={servico.guarnicoes} />}
-      aviso={velho ? <AvisoDeVelho texto={velho} /> : undefined}
+      aviso={fila.semSinal || fila.itens.length > 0 ? <FaixaSemSinal fila={fila} servico={servico} /> : velho ? <AvisoDeVelho texto={velho} /> : undefined}
     >
       {!servico ? (
         erro ? <FalhaDoServico erro={erro} tentar={tentar} /> : <Espera altura={420} />

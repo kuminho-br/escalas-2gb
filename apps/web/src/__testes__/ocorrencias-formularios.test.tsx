@@ -40,7 +40,7 @@ describe('a nova ocorrência', () => {
     await userEvent.selectOptions(within(janela).getByLabelText('Cidade'), 'Caruaru');
     await userEvent.click(within(janela).getByRole('button', { name: 'Registrar e empenhar' }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias')).toBe(1));
-    expect(corpoEnviado(f, 'POST /api/ocorrencias')).toEqual({ unidadeId: 'u-1sb', codigoIbge: '2602803', naturezaId: 'n-aph', origemDoChamado: 'Telefone 193', acionadaEm: new Date(quando('18h52')).toISOString() });
+    expect(corpoEnviado(f, 'POST /api/ocorrencias')).toEqual({ unidadeId: 'u-1sb', codigoIbge: '2602803', naturezaId: 'n-aph', origemDoChamado: 'Telefone 193', acionadaEm: new Date(quando('18h52')).toISOString(), id: expect.any(String) });
     expect(await screen.findByRole('dialog', { name: 'Empenhar guarnição' })).toBeInTheDocument();
   });
 
@@ -94,7 +94,7 @@ describe('a nova ocorrência', () => {
     await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias')).toBe(1));
     expect(corpoEnviado(f, 'POST /api/ocorrencias')).toEqual({
       unidadeId: 'u-1sb', codigoIbge: '2602803', naturezaId: 'n-inc', grupoId: 'g-edif', outro: 'Fogo em quiosque', origemDoChamado: 'Telefone 193', endereco: 'Rua Nova, 15', relato: 'Muita fumaça.',
-      numeroDeVitimas: 2, protocoloExterno: 'CAD 2026-000001', acionadaEm: new Date(quando('18h52')).toISOString(),
+      numeroDeVitimas: 2, protocoloExterno: 'CAD 2026-000001', acionadaEm: new Date(quando('18h52')).toISOString(), id: expect.any(String),
     });
   });
 
@@ -325,7 +325,7 @@ describe('atualizar o andamento', () => {
     await userEvent.click(within(janela).getByRole('button', { name: 'Registrar andamento' }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias/o-andamento/andamentos')).toBe(1));
     const corpo = corpoEnviado(f, 'POST /api/ocorrencias/o-andamento/andamentos') as Record<string, unknown>;
-    expect(corpo).toEqual({ quando: expect.any(String), situacao: 'Rescaldo terminado.', precisaReforco: false });
+    expect(corpo).toEqual({ quando: expect.any(String), situacao: 'Rescaldo terminado.', precisaReforco: false, id: expect.any(String) });
     expect(Math.abs(Date.parse(corpo.quando as string) - Date.now())).toBeLessThan(60_000);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });

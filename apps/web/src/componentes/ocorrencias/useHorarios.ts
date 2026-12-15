@@ -4,8 +4,10 @@ import type { EmpenhoDaOcorrencia, HorarioDaGuarnicao } from 'contratos';
 import { recusaDoHorario } from 'dominio';
 import { useEffect, useRef, useState } from 'react';
 import { ErroApi, mensagemDe } from '@/api/cliente';
+import { useFila } from '@/api/fila-sem-sinal';
 import type { Acoes } from '@/api/ocorrencias';
 import { useAviso } from '@/componentes/resposta/useAviso';
+import { ajustarToque, tirarToque } from '@/lib/fila-sem-sinal';
 import { ROTULO_DO_HORARIO, ultimoMarcado } from './formatos';
 
 export type Toque = { empenhoId: string; horario: HorarioDaGuarnicao; em: string };
@@ -21,6 +23,7 @@ const JA_REGISTRADO = 'Este horário já foi registrado.';
 
 export function useHorarios(acoes: Acoes) {
   const avisar = useAviso();
+  const fila = useFila();
   const [toque, setToque] = useState<Toque | null>(null);
   const [gravando, setGravando] = useState(false);
   const [emPausa, setEmPausa] = useState<string[]>([]);
@@ -57,7 +60,8 @@ export function useHorarios(acoes: Acoes) {
     desfazer: () =>
       fazer(async () => {
         if (!toque) return;
-        await acoes.desfazerHorario(toque.empenhoId, toque.horario);
+        // o toque ainda não foi enviado (sem sinal): sai da fila, e nada vai para a API (decisão 6)
+        if (!fila.trocarItens((itens) => tirarToque(itens, toque.empenhoId, toque.horario))) await acoes.desfazerHorario(toque.empenhoId, toque.horario);
         setToque(null);
       }),
     /** A frase da recusa (a janela a mostra), ou null se a hora foi trocada. */
@@ -67,6 +71,11 @@ export function useHorarios(acoes: Acoes) {
       const { empenhoId, horario } = toque;
       const recusa = recusaDoHorario({ ...empenho.tempos, [horario]: null }, empenho.empenhadaEm, horario, em);
       if (recusa) return recusa;
+      // o toque ainda não foi enviado: só a hora do item muda (decisão 6)
+      if (fila.trocarItens((itens) => ajustarToque(itens, empenhoId, horario, em))) {
+        setToque({ empenhoId, horario, em });
+        return null;
+      }
       // a hora nova não entrou (ou não se sabe se a de antes saiu): a de antes volta, para o horário não se perder
       const voltar = async (falha: unknown): Promise<string> => {
         try {

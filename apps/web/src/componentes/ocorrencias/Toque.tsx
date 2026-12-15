@@ -5,13 +5,16 @@ import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { Button } from '@/componentes/ui/button';
 import { cn } from '@/lib/utils';
+import { usePendentes } from '@/api/ocorrencias';
 import { hora, horaDoCampo, instanteDaHora, ROTULO_DO_HORARIO } from './formatos';
 import { Janela } from './Janela';
+import { SeloNaoEnviado } from './SemSinal';
 import { toqueAindaVale, type Horarios } from './useHorarios';
 
 export function LinhaDoToque({ empenho, horarios, className }: { empenho: EmpenhoDaOcorrencia; horarios: Horarios; className?: string }) {
   const [ajustando, setAjustando] = useState(false);
   const { toque } = horarios;
+  const naoEnviado = usePendentes().horarios;
   if (!toque || toque.empenhoId !== empenho.id) return null;
   // a janela aberta fica mesmo sem a linha: o próprio ajuste tira o horário por um instante, e a recusa precisa aparecer nela
   const vale = toqueAindaVale(empenho, toque);
@@ -23,6 +26,7 @@ export function LinhaDoToque({ empenho, horarios, className }: { empenho: Empenh
           <span className="mr-auto">
             {ROTULO_DO_HORARIO[toque.horario]} às {hora(toque.em)}.
           </span>
+          {naoEnviado.has(`${empenho.id}:${toque.horario}`) && <SeloNaoEnviado />}
           <button type="button" className={botao} disabled={horarios.gravando} onClick={() => void horarios.desfazer()}>
             Desfazer
           </button>

@@ -5,12 +5,13 @@ import type { EmpenhoDaOcorrencia, Ocorrencia } from 'contratos';
 import { diaDeServico } from 'dominio';
 import { Copy, MapPin, MessageCircle, Pencil, Phone, Plus, Route, Undo2 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { consultaMensagem } from '@/api/ocorrencias';
+import { consultaMensagem, usePendentes } from '@/api/ocorrencias';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
 import { atalhosDoTelefone, classeDe, diaCurto, emCurso, faseComHora, faseDoEmpenho, hora, ordemDosBotoes, ROTULO_DO_HORARIO, tituloDe } from './formatos';
 import { LinhaDoTempo } from './LinhaDoTempo';
 import { IconeDaViatura, SeloDoEstado } from './pecas';
+import { SeloNaoEnviado } from './SemSinal';
 import { LinhaDoToque } from './Toque';
 import { TrilhoDosHorarios } from './TrilhoDosHorarios';
 import type { Horarios } from './useHorarios';
@@ -39,11 +40,13 @@ export function DetalheDaOcorrencia({ ocorrencia: o, horarios, aoAgir, soLeitura
   const pode = soLeitura ? null : o.pode;
   const rota = rotaAte(o);
   const doDia = diaDeServico(new Date(o.acionadaEm));
+  const naoEnviada = usePendentes().ocorrencias.has(o.id);
   return (
     <div className="grid content-start">
       <header className="grid gap-1 border-b border-linha px-4.5 py-3.5">
         <div className="flex min-h-9 items-center gap-2.5">
           <SeloDoEstado estado={o.estado} />
+          {naoEnviada && <SeloNaoEnviado />}
           <span className="text-apoio whitespace-nowrap text-apagado">
             acionada {doDia !== o.diaDeServico ? `em ${diaCurto(doDia)} ` : ''}às {hora(o.acionadaEm)}
           </span>

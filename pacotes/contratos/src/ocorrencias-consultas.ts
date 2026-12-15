@@ -16,8 +16,10 @@ import type { Ocorrencia } from './ocorrencias.ts';
 export const FILTROS_DE_ESTADO = ['acionada', 'em_andamento', 'finalizada', 'anulada'] as const;
 export type FiltroDeEstado = (typeof FILTROS_DE_ESTADO)[number];
 
-export const ConsultaDoDia = z.object({ dia: Data.optional() });
-export const ConsultaDaTabela = z.object({ dia: Data.optional(), estado: z.enum(FILTROS_DE_ESTADO).optional(), sb: Id.optional() });
+/** A marca que a tela recebeu na última resposta do dia (6.216): igual à de agora, a resposta é só `SemMudanca`. */
+const Marca = z.string().min(1).max(64);
+export const ConsultaDoDia = z.object({ dia: Data.optional(), marca: Marca.optional() });
+export const ConsultaDaTabela = z.object({ dia: Data.optional(), estado: z.enum(FILTROS_DE_ESTADO).optional(), sb: Id.optional(), marca: Marca.optional() });
 export type ConsultaDaTabela = z.input<typeof ConsultaDaTabela>;
 
 export type TabelaDeOcorrencias = {
@@ -28,6 +30,8 @@ export type TabelaDeOcorrencias = {
   ocorrencias: Ocorrencia[];
   /** Quantas há de cada estado no dia (sem o filtro de estado, com o filtro de SB), para os botões do filtro. */
   contagens: Record<'todas' | FiltroDeEstado, number>;
+  /** A marca do dia (6.216). */
+  marca?: string;
 };
 
 /**
@@ -65,6 +69,8 @@ export type EspelhoDoMapa = {
   somadas: OcorrenciaSomada[];
   /** O paralelo com o AppSheet (decisão 21): os dias de serviço seguidos sem diferença. Nulo enquanto nenhuma fonte de comparação existe no sistema. */
   paralelo: { diasSeguidosSemDiferenca: number; meta: number; ultimaDiferenca: string | null } | null;
+  /** A marca do dia (6.216). */
+  marca?: string;
 };
 
 /** As ocorrências que um número do Espelho soma (cada filtro que faltar vale "todas"), na ordem do dia. */
@@ -85,4 +91,4 @@ export type IncendioFlorestal = {
   tempoDeAtuacaoMinutos: number | null;
   guarnicoes: string[];
 };
-export type IncendiosFlorestais = { dia: string; incendios: IncendioFlorestal[]; parcial: boolean };
+export type IncendiosFlorestais = { dia: string; incendios: IncendioFlorestal[]; parcial: boolean; /** A marca do dia (6.216). */ marca?: string };
