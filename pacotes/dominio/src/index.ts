@@ -17,3 +17,4 @@ export * from './linhas-do-tempo.ts';
 export * from './oficiais.ts';
 export * from './cota-do-mes.ts';
 export * from './equipes.ts';
+export * from './ocorrencias.ts';
