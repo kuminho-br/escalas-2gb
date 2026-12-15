@@ -2,7 +2,8 @@
 // (o TanStack Query para o intervalo com a aba escondida) e logo depois de cada ação da própria pessoa.
 import { queryOptions, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
-  BaixaDaGuarnicao, CatalogosDeOcorrencias, HorarioDaGuarnicao, MensagemDaOcorrencia, NovoEmpenho, NovoHorario, Ocorrencia, ServicoDeOcorrencias,
+  AlteracaoDaOcorrencia, BaixaDaGuarnicao, CatalogosDeOcorrencias, FinalizacaoDaOcorrencia, HorarioDaGuarnicao, MensagemDaOcorrencia, NovaOcorrencia, NovoAndamento, NovoEmpenho, NovoHorario, Ocorrencia,
+  ServicoDeOcorrencias,
 } from 'contratos';
 import { useMemo } from 'react';
 import { pedir } from './cliente';
@@ -46,6 +47,11 @@ export function useAcoes() {
         return o;
       });
     return {
+      acionar: (corpo: NovaOcorrencia) => daOcorrencia('POST', '/api/ocorrencias', corpo),
+      alterar: (id: string, corpo: AlteracaoDaOcorrencia) => daOcorrencia('PATCH', `/api/ocorrencias/${id}`, corpo),
+      andamento: (id: string, corpo: NovoAndamento) => daOcorrencia('POST', `/api/ocorrencias/${id}/andamentos`, corpo),
+      finalizar: (id: string, corpo: FinalizacaoDaOcorrencia) => daOcorrencia('POST', `/api/ocorrencias/${id}/finalizar`, corpo),
+      reabrir: (id: string) => daOcorrencia('POST', `/api/ocorrencias/${id}/reabrir`),
       empenhar: (ocorrenciaId: string, corpo: NovoEmpenho) => daOcorrencia('POST', `/api/ocorrencias/${ocorrenciaId}/empenhos`, corpo),
       marcarHorario: (empenhoId: string, corpo: NovoHorario) => daOcorrencia('POST', `/api/empenhos/${empenhoId}/horarios`, corpo),
       desfazerHorario: (empenhoId: string, horario: HorarioDaGuarnicao) => daOcorrencia('DELETE', `/api/empenhos/${empenhoId}/horarios/${horario}`),

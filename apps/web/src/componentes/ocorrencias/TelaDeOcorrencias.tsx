@@ -19,7 +19,7 @@ import { useEhTelaLarga } from '@/lib/useEhTelaLarga';
 import { cn } from '@/lib/utils';
 import { AbasPorEstado, ColunasPorEstado } from './ColunasPorEstado';
 import { DetalheDaOcorrencia, type AcaoDoDetalhe } from './DetalheDaOcorrencia';
-import { Empenhar } from './Empenhar';
+import { Formularios, type JanelaAberta } from './Formularios';
 import { diaCurto, hora, useAgora } from './formatos';
 import { ResumoDasGuarnicoes } from './GuarnicoesDoDia';
 import { useHorarios } from './useHorarios';
@@ -84,12 +84,11 @@ export function Assumir({ servico, acoes }: { servico: ServicoDeOcorrencias; aco
 const quemDespacha = (eu: Eu, por: ServicoDeOcorrencias['eu']['por']) =>
   por === 'assumido' ? 'Você assumiu o despacho até as 08h' : `Despachando: ${nomeDe(eu)}, ${por === 'habilitado' ? 'habilitado' : 'pela escala'}`;
 
-type JanelaAberta = { tipo: 'empenho'; ocorrenciaId: string };
-
 export function TelaDeOcorrencias({ eu, selecionada, aoEscolher }: { eu: Eu; selecionada?: string; aoEscolher: (id: string | undefined) => void }) {
   const { servico, erro, velho, tentar } = useServico();
   const catalogos = useQuery(consultaCatalogos()).data;
   const acoes = useAcoes();
+  const avisar = useAviso();
   const horarios = useHorarios(acoes);
   const agora = useAgora();
   const celular = useEhCelular();
@@ -108,13 +107,31 @@ export function TelaDeOcorrencias({ eu, selecionada, aoEscolher }: { eu: Eu; sel
   const lista = !sb || celular ? servico.ocorrencias : servico.ocorrencias.filter((o) => o.unidade.id === sb);
   const escolhida = servico.ocorrencias.find((o) => o.id === selecionada);
   const agir = (acao: AcaoDoDetalhe) => {
-    if (acao === 'empenhar' && escolhida) setJanela({ tipo: 'empenho', ocorrenciaId: escolhida.id });
+    if (!escolhida) return;
+    if (acao !== 'reabrir') return setJanela({ tipo: acao === 'empenhar' ? 'empenho' : acao, ocorrenciaId: escolhida.id });
+    void acoes.reabrir(escolhida.id).then(
+      () => avisar({ texto: 'Ocorrência reaberta. Ela volta para "Em andamento".' }),
+      (e: unknown) => avisar({ texto: mensagemDe(e), erro: true }),
+    );
   };
   const detalhe = (fechar?: React.ReactNode) => escolhida && <DetalheDaOcorrencia key={escolhida.id} ocorrencia={escolhida} horarios={horarios} aoAgir={agir} fechar={fechar} />;
-  const daJanela = janela && servico.ocorrencias.find((o) => o.id === janela.ocorrenciaId);
-  const janelas = janela?.tipo === 'empenho' && daJanela && <Empenhar ocorrencia={daJanela} guarnicoes={servico.guarnicoes} ocorrencias={servico.ocorrencias} acoes={acoes} aoFechar={() => setJanela(null)} />;
+  const janelas = (
+    <Formularios
+      janela={janela}
+      servico={servico}
+      catalogos={catalogos}
+      quem={nomeDe(eu)}
+      acoes={acoes}
+      aoFechar={() => setJanela(null)}
+      aoRegistrar={(id) => {
+        aoEscolher(id);
+        setJanela({ tipo: 'empenho', ocorrenciaId: id });
+      }}
+    />
+  );
   const nova = despacha && (
     <Button
+      onClick={() => setJanela({ tipo: 'nova' })}
       size={celular ? 'lg' : 'default'}
       className={cn(celular && 'h-14 w-full rounded-superficie font-cond text-bloco font-bold')}
     >

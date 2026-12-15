@@ -1,10 +1,26 @@
 // Os dados fictícios das telas de ocorrências (6.210.2). Nada daqui é real: nomes, viaturas, telefones e endereços são inventados. O dia de serviço é 14/12/2026.
 import type { CatalogosDeOcorrencias, EmpenhoDaOcorrencia, GuarnicaoDoDia, GuarnicaoResumo, HorarioDaGuarnicao, Ocorrencia, ServicoDeOcorrencias } from 'contratos';
-import { vi } from 'vitest';
+import { afterAll, beforeEach, vi } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
 import { EU_EXEMPLO, simularApi } from './apoio';
 
 export const quando = (hhmm: string) => `2026-12-14T${hhmm.replace('h', ':')}:00.000-03:00`;
+
+/**
+ * O "agora" das telas: 14/12 às 18h52, depois de todos os horários dos dados. Só o `Date` é falso (como o `fixarHoje`, que para ao meio-dia e deixaria tudo no futuro).
+ * Chame no alto do arquivo de teste.
+ */
+export function noDiaDoServico() {
+  const instalar = () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(quando('18h52')));
+  };
+  instalar();
+  beforeEach(instalar);
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+}
 
 const SB1 = { id: 'u-1sb', sigla: '1ª SB' };
 const SB2 = { id: 'u-2sb', sigla: '2ª SB' };

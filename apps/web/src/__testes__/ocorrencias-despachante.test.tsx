@@ -6,9 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MODULOS, moduloDoEndereco, cartaDoEndereco } from '@/lib/modulos';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO } from './apoio';
 import {
-  ABT101, ACIONADA, apiDeOcorrencias, DE_SERVICO, DESPACHANTE, doDia, EM_ANDAMENTO, empenho, FINALIZADA, GUARNICOES, PODE_NADA, quando, servico, SOLDADO,
+  ABT101, ACIONADA, apiDeOcorrencias, DE_SERVICO, DESPACHANTE, doDia, EM_ANDAMENTO, empenho, FINALIZADA, GUARNICOES, noDiaDoServico, PODE_NADA, quando, servico, SOLDADO,
 } from './apoio-ocorrencias';
 
+noDiaDoServico();
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -83,7 +84,7 @@ describe('a tela do despachante', () => {
   });
 
   it('relê o serviço sozinha a cada 10 segundos e mostra o que outra pessoa gravou', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(quando('18h52')) });
     const api = apiDeOcorrencias();
     abrir('/ocorrencias');
     await screen.findByRole('button', { name: /Incêndio em residência/ });
@@ -227,7 +228,7 @@ describe('as guarnições do dia', () => {
   });
 
   it('a tela muda sozinha quando a guarnição chega no zero em outro aparelho', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(quando('18h52')) });
     const api = apiDeOcorrencias();
     abrir('/ocorrencias/guarnicoes');
     await screen.findByRole('region', { name: '1ª SB' });
