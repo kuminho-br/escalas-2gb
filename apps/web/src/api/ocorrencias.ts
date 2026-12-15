@@ -7,12 +7,13 @@ import type {
 } from 'contratos';
 import { useMemo } from 'react';
 import { pedir } from './cliente';
+import { comMarca, lerComMarca } from './ocorrencias-marca';
 
 const CHAVE_DO_SERVICO = ['ocorrencias', 'servico'] as const;
 export const DE_QUANTO_EM_QUANTO = 10_000;
 
 export const consultaServico = () =>
-  queryOptions({ queryKey: CHAVE_DO_SERVICO, queryFn: () => pedir<ServicoDeOcorrencias>('GET', '/api/ocorrencias/servico'), refetchInterval: DE_QUANTO_EM_QUANTO,
+  queryOptions({ queryKey: CHAVE_DO_SERVICO, queryFn: ({ client, queryKey }) => lerComMarca<ServicoDeOcorrencias>(client, queryKey, (marca) => comMarca('/api/ocorrencias/servico', marca)), refetchInterval: DE_QUANTO_EM_QUANTO,
     // dado ao vivo (6.213): relê a cada 10 s e ao voltar à aba, sem esperar; o cache padrão de 30 s não vale aqui, porque o formulário e o "Desfazer" não podem gravar por cima do que outra pessoa fez
     staleTime: 0, refetchOnWindowFocus: true });
 
