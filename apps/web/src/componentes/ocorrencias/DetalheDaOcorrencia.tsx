@@ -103,7 +103,7 @@ export function DetalheDaOcorrencia({ ocorrencia: o, horarios, aoAgir, soLeitura
           <p className="text-apoio text-alerta">
             Nenhuma guarnição empenhada ainda.{' '}
             {pode?.empenhar && aberta && (
-              <button type="button" className="font-semibold text-vinho underline underline-offset-3 max-md:min-h-11" onClick={() => aoAgir('empenhar')}>
+              <button type="button" className="font-semibold text-vinho-texto underline underline-offset-3 max-md:min-h-11" onClick={() => aoAgir('empenhar')}>
                 Empenhar agora
               </button>
             )}

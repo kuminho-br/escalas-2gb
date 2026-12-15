@@ -197,10 +197,10 @@ export const MODULOS: Modulo[] = [
       [],
       // as listas, só para quem mantém; as telas vêm com os cadastros (6.210.1): o `as` sai quando as rotas existirem
       [
-        { nome: 'Quem despacha', icone: UserCheck, para: '/ocorrencias/quem-despacha' as Item['para'], ve: (eu) => ehGestorOuAdministrador(eu) || temAssunto(eu, 'ocorrencias') },
-        { nome: 'Classificação', icone: ListTree, para: '/ocorrencias/classificacao' as Item['para'], ve: (eu) => ehAdministrador(eu) },
-        { nome: 'Motivos de finalização', icone: ClipboardCheck, para: '/ocorrencias/motivos' as Item['para'], ve: (eu) => ehAdministrador(eu) },
-        { nome: 'Área de atendimento', icone: MapPinned, para: '/ocorrencias/area-de-atendimento' as Item['para'], ve: (eu) => ehGestorOuAdministrador(eu) || temAssunto(eu, 'ocorrencias') },
+        { nome: 'Quem despacha', icone: UserCheck, para: '/ocorrencias/quem-despacha', ve: (eu) => ehGestorOuAdministrador(eu) || temAssunto(eu, 'ocorrencias') },
+        { nome: 'Classificação', icone: ListTree, para: '/ocorrencias/classificacao', ve: (eu) => ehAdministrador(eu) },
+        { nome: 'Motivos de finalização', icone: ClipboardCheck, para: '/ocorrencias/motivos', ve: (eu) => ehAdministrador(eu) },
+        { nome: 'Área de atendimento', icone: MapPinned, para: '/ocorrencias/area-de-atendimento', ve: (eu) => ehGestorOuAdministrador(eu) || temAssunto(eu, 'ocorrencias') },
       ],
     ],
   },

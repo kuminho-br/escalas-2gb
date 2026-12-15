@@ -110,7 +110,7 @@ export function CelularDoChefe({ eu, servico, catalogos, guarnicao, acoes, horar
               type="button"
               aria-current={aba === id ? 'page' : undefined}
               onClick={() => trocar(id)}
-              className="grid min-h-14 justify-items-center gap-0.5 py-1.5 text-apoio font-medium text-apagado aria-[current=page]:font-semibold aria-[current=page]:text-vinho aria-[current=page]:shadow-[inset_0_3px_0_var(--color-vinho)]"
+              className="grid min-h-14 justify-items-center gap-0.5 py-1.5 text-apoio font-medium text-apagado aria-[current=page]:font-semibold aria-[current=page]:text-vinho-texto aria-[current=page]:shadow-[inset_0_3px_0_var(--color-vinho-texto)]"
             >
               <Icone aria-hidden className="size-4.5" strokeWidth={1.8} />
               {nome}
@@ -290,7 +290,7 @@ function Todas({ servico, acoes, horarios, minha, selecionada, aoEscolher }: {
                 <span className="text-apoio text-apagado">
                   {hora(o.acionadaEm)}, {o.municipio.nome}
                 </span>
-                {o.id === minha && <span className="text-apoio font-semibold text-vinho">Sua guarnição</span>}
+                {o.id === minha && <span className="text-apoio font-semibold text-vinho-texto">Sua guarnição</span>}
               </button>
             </li>
           ))}
