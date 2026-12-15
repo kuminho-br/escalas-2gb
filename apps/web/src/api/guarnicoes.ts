@@ -16,7 +16,8 @@ export const criarGuarnicao = (unidadeId: string, d: NovaGuarnicao) => pedir<Fic
 export const editarGuarnicao = (id: string, d: EdicaoGuarnicao) => pedir<FichaGuarnicao>('PATCH', `/api/guarnicoes/${id}`, d);
 export const salvarVersao = (id: string, mes: string, v: VersaoGuarnicao) => pedir<FichaGuarnicao>('PUT', `/api/guarnicoes/${id}/versoes/${mes}`, v);
 export const mudarSituacao = (id: string, d: SituacaoGuarnicao) => pedir<FichaGuarnicao>('POST', `/api/guarnicoes/${id}/situacao`, d);
-export const renomearFuncao = (id: string, nome: string) => pedir<Funcao>('PATCH', `/api/funcoes/${id}`, { nome });
+/** As marcas das ocorrências (6.210.1) só vão quando mudam: sem vir, ficam como estão. */
+export const renomearFuncao = (id: string, nome: string, marcas: { despachaOcorrencias?: boolean; chefeDaGuarnicao?: boolean } = {}) => pedir<Funcao>('PATCH', `/api/funcoes/${id}`, { nome, ...marcas });
 export const criarFuncao = (unidadeId: string, nome: string) => pedir<Funcao>('POST', `/api/unidades/${unidadeId}/funcoes`, { nome });
 
 /** Depois de gravar: lista, funções (a importação cria) e fichas abertas voltam a buscar. */

@@ -35,7 +35,7 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
   const funcoesTravadas = useTravadoPor(unidadeId, 'funcoes') !== null;
   const [criando, setCriando] = useState<number | null>(null);
   const [nomeNovo, setNomeNovo] = useState('');
-  const [renomeando, setRenomeando] = useState<{ chave: number; nome: string } | null>(null);
+  const [renomeando, setRenomeando] = useState<{ chave: number; nome: string; despacha: boolean; chefe: boolean } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   // criar e renomear gravam na hora: travados, dois cliques seguidos mandam um pedido só; o nome novo digitado e não criado é alteração pendente
   const { salvando: gravando, travar } = useTrava();
@@ -88,11 +88,17 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
     }
   });
 
+  const marcasMudadas = (f: Funcao) => ({
+    ...(renomeando && renomeando.despacha !== !!f.despachaOcorrencias ? { despachaOcorrencias: renomeando.despacha } : {}),
+    ...(renomeando && renomeando.chefe !== !!f.chefeDaGuarnicao ? { chefeDaGuarnicao: renomeando.chefe } : {}),
+  });
+
   const renomear = travar(async (funcaoId: string) => {
     if (!renomeando) return;
     setErro(null);
     try {
-      const f = await renomearFuncao(funcaoId, renomeando.nome.trim());
+      const atual = funcoes.find((x) => x.id === funcaoId)!;
+      const f = await renomearFuncao(funcaoId, renomeando.nome.trim(), marcasMudadas(atual));
       aoMudarFuncao(f);
       void queryClient.invalidateQueries({ queryKey: ['funcoes'] });
       void queryClient.invalidateQueries({ queryKey: ['guarnicao'] });
@@ -132,7 +138,7 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
                     {!funcoesTravadas && <option value={NOVA}>Nova função…</option>}
                   </Selecao>
                   {funcao && !funcao.herdada && !funcoesTravadas && (
-                    <Button type="button" variant="discreto" size="icon-sm" aria-label={`Renomear ${funcao.nome}`} onClick={() => setRenomeando({ chave: l.chave, nome: funcao.nome })}>
+                    <Button type="button" variant="discreto" size="icon-sm" aria-label={`Renomear ${funcao.nome}`} onClick={() => setRenomeando({ chave: l.chave, nome: funcao.nome, despacha: !!funcao.despachaOcorrencias, chefe: !!funcao.chefeDaGuarnicao })}>
                       <Pencil aria-hidden />
                     </Button>
                   )}
@@ -199,13 +205,24 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
                     <Input
                       aria-label={`Novo nome de ${funcao.nome}`}
                       value={renomeando.nome}
-                      onChange={(e) => setRenomeando({ chave: l.chave, nome: e.target.value })}
+                      onChange={(e) => setRenomeando({ ...renomeando, nome: e.target.value })}
                       className="max-w-xs"
                     />
-                    <Button type="button" size="sm" disabled={!renomeando.nome.trim() || gravando} onClick={() => void renomear(funcao.id)}>Salvar nome</Button>
+                    <Button type="button" size="sm" disabled={!renomeando.nome.trim() || gravando} onClick={() => void renomear(funcao.id)}>{Object.keys(marcasMudadas(funcao)).length ? 'Salvar nome e marcas' : 'Salvar nome'}</Button>
                     <Button type="button" size="sm" variant="discreto" onClick={() => setRenomeando(null)}>Cancelar</Button>
                   </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1">
+                    <label className="inline-flex min-h-9 items-center gap-1.5">
+                      <Checkbox checked={renomeando.despacha} onChange={(e) => setRenomeando({ ...renomeando, despacha: e.target.checked })} />
+                      Despacha ocorrências
+                    </label>
+                    <label className="inline-flex min-h-9 items-center gap-1.5">
+                      <Checkbox checked={renomeando.chefe} onChange={(e) => setRenomeando({ ...renomeando, chefe: e.target.checked })} />
+                      Chefe da guarnição
+                    </label>
+                  </div>
                   <p className="text-xs text-apagado">O nome muda em todas as guarnições.</p>
+                  <p className="text-xs text-apagado">As marcas valem para as ocorrências. A que despacha, só o gestor liga ou desliga.</p>
                 </div>
               )}
               {criando === l.chave && (

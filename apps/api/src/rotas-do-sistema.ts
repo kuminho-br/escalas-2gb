@@ -42,6 +42,7 @@ import { rotasEvidencia } from './inicio/evidencia.ts';
 import { rotasImagens } from './inicio/imagens.ts';
 import { rotasInicio } from './inicio/rotas.ts';
 import { rotasMissoes } from './missoes/rotas.ts';
+import { rotasOcorrencias } from './ocorrencias/rotas.ts';
 import { rotasPublicacoes } from './publicacoes/rotas.ts';
 import { rotasVisualizacao } from './escala/visualizacao-rotas.ts';
 import { rotasVoluntariado } from './voluntariado/rotas.ts';
@@ -91,6 +92,7 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasAvisos({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasLinksDaUnidade({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasMissoes({ ...comAuth, agora: opcoes.agora }));
+  app.route(prefixo, rotasOcorrencias({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasInicio({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasEvidencia({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasImagens(comAuth));

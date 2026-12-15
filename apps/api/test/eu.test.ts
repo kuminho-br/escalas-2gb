@@ -134,17 +134,17 @@ describe('os alcances por assunto no /api/eu (6.93.1)', () => {
   const doEu = async (quem: Quem) => (await (await api.pedir(quem, 'GET', '/api/eu')).json()) as { assuntos: A[] };
   const nome = (a: A) => `${a.assunto}@${a.unidadeId === api.ids.gb ? 'gb' : a.unidadeId === api.ids.secao ? 'sb' : a.unidadeId === api.ids.raiz ? 'raiz' : '?'}:${a.origem}${a.incluiAbaixo ? '' : ':so'}`;
 
-  it('o /api/eu traz a hierarquia: cada unidade em que a pessoa tem nível, nos três assuntos, com as de baixo', async () => {
-    expect((await doEu('gestorGb')).assuntos.map(nome).sort()).toEqual(['escalas@gb:hierarquia', 'instrucao@gb:hierarquia', 'peculio@gb:hierarquia']);
+  it('o /api/eu traz a hierarquia: cada unidade em que a pessoa tem nível, nos quatro assuntos, com as de baixo', async () => {
+    expect((await doEu('gestorGb')).assuntos.map(nome).sort()).toEqual(['escalas@gb:hierarquia', 'instrucao@gb:hierarquia', 'ocorrencias@gb:hierarquia', 'peculio@gb:hierarquia']);
     // (o escalante também tem nível na 2ª SB, dado por um teste anterior deste arquivo: aqui só a 1ª SB)
-    expect((await doEu('escalante')).assuntos.map(nome).filter((x) => x.includes('@sb')).sort()).toEqual(['escalas@sb:hierarquia', 'instrucao@sb:hierarquia', 'peculio@sb:hierarquia']);
+    expect((await doEu('escalante')).assuntos.map(nome).filter((x) => x.includes('@sb')).sort()).toEqual(['escalas@sb:hierarquia', 'instrucao@sb:hierarquia', 'ocorrencias@sb:hierarquia', 'peculio@sb:hierarquia']);
     const gb = (await doEu('gestorGb')).assuntos[0]!;
     expect(gb.alcanceCaminho.at(-1)).toBe('2º GB');
   });
 
-  it('o militar comum não tem assunto; o administrador tem os três na raiz', async () => {
+  it('o militar comum não tem assunto; o administrador tem os quatro na raiz', async () => {
     expect((await doEu('semPapel')).assuntos).toEqual([]);
-    expect((await doEu('admin')).assuntos.map(nome).sort()).toEqual(['escalas@raiz:hierarquia', 'instrucao@raiz:hierarquia', 'peculio@raiz:hierarquia']);
+    expect((await doEu('admin')).assuntos.map(nome).sort()).toEqual(['escalas@raiz:hierarquia', 'instrucao@raiz:hierarquia', 'ocorrencias@raiz:hierarquia', 'peculio@raiz:hierarquia']);
   });
 
   it('a competência soma o alcance dela à hierarquia, com a marca das de baixo, e some quando acaba', async () => {

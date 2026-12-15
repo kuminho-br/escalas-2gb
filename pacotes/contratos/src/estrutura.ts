@@ -71,10 +71,10 @@ export const AlteracaoDeTipoDeUnidade = NovoTipoDeUnidade.partial().strict().ref
 export type AlteracaoDeTipoDeUnidade = z.infer<typeof AlteracaoDeTipoDeUnidade>;
 
 /** Os assuntos de que uma unidade pode cuidar (6.93); acompanham os módulos e crescem com eles. */
-export const ASSUNTOS = ['peculio', 'escalas', 'instrucao'] as const;
+export const ASSUNTOS = ['peculio', 'escalas', 'instrucao', 'ocorrencias'] as const;
 export type Assunto = (typeof ASSUNTOS)[number];
 /** Como o assunto aparece na tela. */
-export const NOME_DO_ASSUNTO: Record<Assunto, string> = { peculio: 'Pecúlio', escalas: 'Escalas', instrucao: 'Instrução' };
+export const NOME_DO_ASSUNTO: Record<Assunto, string> = { peculio: 'Pecúlio', escalas: 'Escalas', instrucao: 'Instrução', ocorrencias: 'Ocorrências' };
 /**
  * Um alcance da pessoa num assunto (6.93.1): a unidade `unidadeId` (com `alcanceCaminho`, as siglas dela da raiz até ela) e se vale também para as de baixo. Vem de dois poderes que se somam:
  * a `hierarquia` (o nível de acesso numa unidade vale para ela e as de baixo, em todos os assuntos) e a `competencia` (uma unidade fixa, com a marca "inclui as unidades de baixo").

@@ -2,6 +2,8 @@
 
 14/12/2026 · modelada · CONCEPÇÃO · origem: usuário, 14/12/2026
 
+**Construção:** a 6.210.1 (o banco, a API do ciclo, o acesso, o painel das guarnições e os cadastros) segue este documento; as regras estão em [regras/ocorrencias.md](../negocio/regras/ocorrencias.md). As telas do serviço são a 6.210.2, e o endereço e o mapa, a 6.210.3.
+
 ## A ideia
 
 O 2º GB tem hoje um sistema de registro de ocorrências feito no AppSheet, sobre uma planilha Google. Ele é usado pelos despachantes no serviço: registra o acionamento, empenha as viaturas, acompanha o andamento, finaliza e preenche sozinho o Espelho do Mapa de Ocorrências da DInter/1. O usuário quer trazê-lo para este sistema, como um módulo novo, mais robusto.
