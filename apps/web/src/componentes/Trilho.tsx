@@ -24,7 +24,8 @@ function ItemTrilho({ item, aoNavegar, recolhido }: { item: Item; aoNavegar: () 
         // a cor vem de um só lado (ativo ou não): as duas juntas brigariam, e o texto branco sumiria no fundo branco do item ativo
         activeProps={{ className: 'bg-white font-semibold text-vinho' }}
         inactiveProps={{ className: 'text-white/90 hover:bg-white/12 hover:text-white' }}
-        activeOptions={item.exato ? { exact: true } : undefined}
+        // o item exato continua marcado quando o endereço só ganha a busca (?ocorrencia=…)
+        activeOptions={item.exato ? { exact: true, includeSearch: false } : undefined}
       >
         <Icone className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />
         {item.nome}

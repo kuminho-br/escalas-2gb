@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { abrir, chamadasA, corpoEnviado } from './apoio';
-import { ACIONADA, apiDeOcorrencias, EM_ANDAMENTO, FINALIZADA, noDiaDoServico, ocorrencia, servico } from './apoio-ocorrencias';
+import { ACIONADA, apiDeOcorrencias, EM_ANDAMENTO, FINALIZADA, noDiaDoServico, ocorrencia, quando, servico } from './apoio-ocorrencias';
 
 noDiaDoServico();
 
@@ -213,5 +213,22 @@ describe('finalizar', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await userEvent.click(within(detalhe).getByRole('button', { name: 'Reabrir' }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias/o-finalizada/reabrir')).toBe(1));
+  });
+});
+
+describe('finalizar a reaberta', () => {
+  it('o que foi escrito volta, mas a hora é a de agora, e não a do encerramento desfeito', async () => {
+    const reaberta = { ...ACIONADA, estado: 'em_andamento' as const, encerramentoAnterior: FINALIZADA.encerramento };
+    const { f } = apiDeOcorrencias(servico({ ocorrencias: [reaberta] }), { 'POST /api/ocorrencias/o-acionada/finalizar': { status: 200, corpo: reaberta } });
+    abrir('/ocorrencias');
+    const detalhe = await abrirDetalhe(/Incêndio em vegetação/);
+    await userEvent.click(within(detalhe).getByRole('button', { name: 'Finalizar' }));
+    const janela = await screen.findByRole('dialog', { name: 'Finalizar ocorrência' });
+    expect(within(janela).getByRole('radio', { name: 'Trote' })).toBeChecked();
+    expect(within(janela).getByLabelText('Resumo final')).toHaveValue('Não havia nada no local.');
+    expect(within(janela).getByLabelText('Encerrada às')).toHaveValue('18:52');
+    await userEvent.click(within(janela).getByRole('button', { name: 'Finalizar como Trote' }));
+    await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias/o-acionada/finalizar')).toBe(1));
+    expect(corpoEnviado(f, 'POST /api/ocorrencias/o-acionada/finalizar')).toMatchObject({ encerradaEm: new Date(quando('18h52')).toISOString() });
   });
 });

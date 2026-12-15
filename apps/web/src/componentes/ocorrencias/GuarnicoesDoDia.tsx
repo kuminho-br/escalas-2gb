@@ -21,8 +21,17 @@ export function ResumoDasGuarnicoes({ guarnicoes, children }: { guarnicoes: Guar
   const numero = 'ml-2 font-cond text-bloco leading-none font-bold text-tinta';
   return (
     <div role="group" aria-label="Guarnições agora" className="flex flex-wrap items-baseline gap-x-1.5 text-apoio text-apagado">
-      <span className="mr-1 font-semibold text-tinta">Guarnições agora</span> <b className={cn(numero, 'text-aprovado')}>{c.disponivel}</b> disponíveis <b className={numero}>{c.empenhada}</b> empenhadas{' '}
-      <b className={numero}>{c.indisponivel}</b> indisponíveis {children}
+      <span className="mr-1 font-semibold text-tinta">Guarnições agora</span>{' '}
+      <span className="whitespace-nowrap">
+        <b className={cn(numero, 'text-aprovado')}>{c.disponivel}</b> disponíveis
+      </span>{' '}
+      <span className="whitespace-nowrap">
+        <b className={numero}>{c.empenhada}</b> empenhadas
+      </span>{' '}
+      <span className="whitespace-nowrap">
+        <b className={numero}>{c.indisponivel}</b> indisponíveis
+      </span>{' '}
+      {children}
     </div>
   );
 }
@@ -105,6 +114,11 @@ function CartaoDaGuarnicaoDoDia({ guarnicao: g, ocorrencias, aoBaixar, aoVoltar,
           Voltou ao serviço
         </Button>
       )}
+      {s.tipo === 'disponivel' && g.podeBaixar && (
+        <Button variant="link" size="sm" className="-ml-3 justify-self-start text-apoio max-md:h-11" aria-label={`Baixar a ${viatura}`} onClick={() => aoBaixar(g)}>
+          Baixar
+        </Button>
+      )}
       {g.escalados.length > 0 && (
         <p className="flex flex-wrap gap-x-3 font-cond text-apoio font-semibold">
           {g.escalados.slice(0, 2).map((m) => (
@@ -115,24 +129,15 @@ function CartaoDaGuarnicaoDoDia({ guarnicao: g, ocorrencias, aoBaixar, aoVoltar,
           {g.escalados.length > 2 && <span className="font-normal opacity-75">e mais {g.escalados.length - 2}</span>}
         </p>
       )}
-      {(g.telefoneFuncional || (s.tipo === 'disponivel' && g.podeBaixar)) && (
+      {g.telefoneFuncional && (
         <div className={cn('mt-0.5 flex items-center gap-1 border-t pt-1.5', escura ? 'border-superficie/20' : 'border-linha')}>
-          {g.telefoneFuncional && (
-            <>
-              <a href={atalhosDoTelefone(g.telefoneFuncional).ligar} aria-label={`Ligar para a ${viatura}`} className="inline-flex min-h-8 items-center gap-1.5 rounded-controle px-1.5 text-apoio max-md:min-h-11">
-                <Phone aria-hidden className="size-3.5" />
-                {g.telefoneFuncional}
-              </a>
-              <a href={atalhosDoTelefone(g.telefoneFuncional).mensagem} target="_blank" rel="noreferrer" aria-label={`Mandar mensagem para a ${viatura}`} className="inline-grid size-8 place-items-center rounded-controle max-md:size-11">
-                <MessageCircle aria-hidden className="size-3.5" />
-              </a>
-            </>
-          )}
-          {s.tipo === 'disponivel' && g.podeBaixar && (
-            <Button variant="discreto" size="sm" className="ml-auto max-md:h-11" aria-label={`Baixar a ${viatura}`} onClick={() => aoBaixar(g)}>
-              Baixar
-            </Button>
-          )}
+          <a href={atalhosDoTelefone(g.telefoneFuncional).ligar} aria-label={`Ligar para a ${viatura}`} className="inline-flex min-h-8 items-center gap-1.5 rounded-controle px-1.5 text-apoio whitespace-nowrap max-md:min-h-11">
+            <Phone aria-hidden className="size-3.5" />
+            {g.telefoneFuncional}
+          </a>
+          <a href={atalhosDoTelefone(g.telefoneFuncional).mensagem} target="_blank" rel="noreferrer" aria-label={`Mandar mensagem para a ${viatura}`} className="ml-auto inline-grid size-8 place-items-center rounded-controle max-md:size-11">
+            <MessageCircle aria-hidden className="size-3.5" />
+          </a>
         </div>
       )}
     </li>

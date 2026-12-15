@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MODULOS, moduloDoEndereco, cartaDoEndereco } from '@/lib/modulos';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO } from './apoio';
 import {
-  ABT101, ACIONADA, apiDeOcorrencias, DE_SERVICO, DESPACHANTE, doDia, EM_ANDAMENTO, empenho, FINALIZADA, GUARNICOES, noDiaDoServico, PODE_NADA, quando, servico, SOLDADO,
+  ABT101, ACIONADA, apiDeOcorrencias, DE_SERVICO, DESPACHANTE, doDia, EM_ANDAMENTO, empenho, FINALIZADA, GUARNICOES, noCelular, noDiaDoServico, PODE_NADA, quando, servico, SOLDADO,
 } from './apoio-ocorrencias';
 
 noDiaDoServico();
@@ -277,5 +277,40 @@ describe('a ajuda do módulo', () => {
     expect(await screen.findByRole('dialog', { name: 'Ajuda: Ocorrências' })).toHaveTextContent('Para registrar, bastam a natureza e a cidade.');
     await act(() => router.navigate({ to: '/ocorrencias/guarnicoes' }));
     expect(await screen.findByRole('button', { name: 'Ajuda: Ocorrências' })).toBeInTheDocument();
+  });
+});
+
+describe('o menu do módulo', () => {
+  it('"Ocorrências" continua marcada com uma ocorrência aberta (o endereço leva o id dela)', async () => {
+    apiDeOcorrencias();
+    abrir('/ocorrencias?ocorrencia=o-andamento');
+    await screen.findByRole('complementary', { name: 'Detalhe da ocorrência' });
+    const menu = screen.getByRole('navigation', { name: 'Navegação principal' });
+    expect(within(menu).getByRole('link', { name: 'Ocorrências' })).toHaveAttribute('aria-current', 'page');
+    expect(within(menu).getByRole('link', { name: 'Guarnições do dia' })).not.toHaveAttribute('aria-current');
+  });
+});
+
+describe('o despachante no celular', () => {
+  it('as colunas viram abas com a contagem; o detalhe ocupa a tela e o formulário abre por cima dele', async () => {
+    noCelular();
+    const { f } = apiDeOcorrencias(servico(), { 'POST /api/ocorrencias/o-andamento/andamentos': { status: 200, corpo: EM_ANDAMENTO } });
+    abrir('/ocorrencias');
+    const abas = await screen.findByRole('tablist', { name: 'Estado' });
+    expect(within(abas).getByRole('tab', { name: 'Acionadas 1' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: 'Nova ocorrência' })).toBeInTheDocument();
+    await userEvent.click(within(abas).getByRole('tab', { name: 'Em andamento 1' }));
+    await userEvent.click(screen.getByRole('button', { name: /Incêndio em residência/ }));
+    const detalhe = await screen.findByRole('dialog', { name: 'Detalhe da ocorrência' });
+    await userEvent.click(within(detalhe).getByRole('button', { name: 'Atualizar andamento' }));
+    const janela = await screen.findByRole('dialog', { name: 'Atualizar andamento' });
+    await userEvent.type(within(janela).getByLabelText('Situação constatada no local'), 'Fogo controlado.');
+    await userEvent.click(within(janela).getByRole('button', { name: 'Registrar andamento' }));
+    await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias/o-andamento/andamentos')).toBe(1));
+    // o detalhe continua aberto, e o "Ocorrências" volta à lista
+    const aberto = await screen.findByRole('dialog', { name: 'Detalhe da ocorrência' });
+    await userEvent.click(within(aberto).getByRole('button', { name: 'Ocorrências' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('tab', { name: 'Em andamento 1' })).toHaveAttribute('aria-selected', 'true');
   });
 });

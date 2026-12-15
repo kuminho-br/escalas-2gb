@@ -35,6 +35,8 @@ export function Finalizar({ ocorrencia: o, catalogos, acoes, aoFechar }: { ocorr
   const corrigindo = o.estado === 'finalizada';
   // o que já foi escrito volta: o encerramento atual, ou o de antes da reabertura
   const f = o.encerramento ?? o.encerramentoAnterior;
+  // a hora de antes só vale na correção: na reaberta, a ocorrência encerra agora
+  const horaGravada = corrigindo ? o.encerramento?.encerradaEm : undefined;
   const motivos = catalogos.motivos
     .filter((m) => (m.contaNoMapa === 'nao_conta' ? o.pode.anular : o.pode.encerramento))
     .sort((a, b) => PESO[a.contaNoMapa] - PESO[b.contaNoMapa] || a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -67,7 +69,7 @@ export function Finalizar({ ocorrencia: o, catalogos, acoes, aoFechar }: { ocorr
     const texto = (t: string) => t.trim() || null;
     if (anulada && !porque.trim()) return setErro('Diga por que anular.');
     // a hora que não foi mexida vale como está: a gravada, ou a deste toque
-    const encerradaEm = hora === null ? (f && !anulada ? f.encerradaEm : new Date().toISOString()) : instanteDaHora(hora, f ? new Date(f.encerradaEm) : new Date(), { ate: new Date() });
+    const encerradaEm = hora === null ? (horaGravada ?? new Date().toISOString()) : instanteDaHora(hora, horaGravada ? new Date(horaGravada) : new Date(), { ate: new Date() });
     if (!encerradaEm) return setErro('Informe a hora do encerramento, que já passou.');
     const niveis = paraApi(classe);
     const areaAtingida = pedeArea ? numeroDaArea(area) : null;
@@ -152,7 +154,7 @@ export function Finalizar({ ocorrencia: o, catalogos, acoes, aoFechar }: { ocorr
             )}
             <div className="grid gap-3.5 sm:grid-cols-2">
               <CampoDoFormulario rotulo="Encerrada às" para="oc-encerrada" ajuda={corrigindo ? undefined : 'A hora de agora. Ajuste se precisar.'}>
-                <Input id="oc-encerrada" type="time" value={hora ?? horaDoCampo(f?.encerradaEm ?? abertaEm)} onChange={(e) => setHora(e.target.value)} />
+                <Input id="oc-encerrada" type="time" value={hora ?? horaDoCampo(horaGravada ?? abertaEm)} onChange={(e) => setHora(e.target.value)} />
               </CampoDoFormulario>
               {pedeArea && (
                 <CampoDoFormulario rotulo="Área atingida" para="oc-area" ajuda="Pedida nos incêndios em vegetação.">
