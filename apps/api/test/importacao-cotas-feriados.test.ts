@@ -270,8 +270,9 @@ describe('importação de cotas: o serviço em vigor (6.178.1)', () => {
       {
         aba: 'COTAS',
         linha: 2,
-        mensagem: `Já existe uma cota de Diária do GB em ${mesPorExtenso(mes)}, que vale para o mesmo serviço`,
-        solucao: 'Some as quantidades numa linha só, na cota de Diária do GB.',
+        // a frase da tela Cotas (6.218), partida na mensagem e na solução: a importação faz o que a tela faria
+        mensagem: `Já existe uma cota de Diária do GB (2º GB) em ${mesPorExtenso(mes)}, que vale para o mesmo serviço que Diária adaptada (1ª SB)`,
+        solucao: 'Aumente a quantidade dela.',
       },
     ]);
     expect(previa.novos).toEqual([]);
@@ -300,8 +301,8 @@ describe('importação de cotas: duas linhas no mesmo serviço em vigor (6.178.1
       {
         aba: 'COTAS',
         linha: 3,
-        mensagem: `Já existe uma cota de Diária base em ${mesPorExtenso('2028-08')}, que vale para o mesmo serviço`,
-        solucao: 'Some as quantidades numa linha só, na cota de Diária base.',
+        mensagem: `Já existe uma cota de Diária base (1ª SB) em ${mesPorExtenso('2028-08')}, que vale para o mesmo serviço que Diária base adaptada (1ª SB)`,
+        solucao: 'Aumente a quantidade dela.',
       },
     ]);
     // a adaptação só vale a partir de agosto: em julho a linha é de outro serviço e entra

@@ -95,6 +95,47 @@ describe('a importação de cotas e o fixo da cadeia', () => {
     }
   });
 
+// 6.218.1: a importação faz o que a tela Cotas faria com a mesma linha: o que a tela não oferece é recusado na linha (a frase de hoje), o que ela recusaria com 409 é recusado com a frase dela, e nunca há erro do sistema.
+describe('a importação igual à tela (6.218.1)', () => {
+  it('a escala da operação com um serviço de cima que não é fixo recusa a linha (sem erro do sistema), e o resto da planilha entra', async () => {
+    const deCima = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Diária do GB', tipo: 'diaria', cor: '#C08A1E' });
+    const escala = await inserir(api.banco, 'escala', { unidade_id: semProprio, nome: 'Plantão do GB', titulo: 'PLANTÃO DO GB', militares_doc: 'todos', dias_doc: 'todos' });
+    await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [escala, deCima]);
+    const r = await api.pedir('admin', 'POST', `/api/unidades/${semProprio}/importacao/cotas`, formulario(await planilha({ COTAS: [CAB, ['2027-07', '', 'Plantão do GB', '', 4, 1], ['2027-07', '', '', 'JES', 5, 2]] })));
+    expect(r.status).toBe(200);
+    const previa = await r.json();
+    expect(previa.problemas).toEqual([{ aba: 'COTAS', linha: 2, mensagem: 'Serviço Diária do GB não cadastrado', solucao: 'Cadastre o serviço na tela de Turnos (ou importe as abas TURNOS e ESCALAS) e importe de novo.' }]);
+    expect(previa.novos).toEqual([{ chave: '2027-07|JES', descricao: `JES em ${mesPorExtenso('2027-07')}: 5` }]);
+    expect((await importar(semProprio, [['2027-07', '', '', 'JES', 5, 2]], true)).gravados).toBe(1);
+  });
+
+  it('a adaptação "JES" na seção, com a cota no JES de cima, recebe a mesma recusa da tela e nunca altera a cota do outro serviço', async () => {
+    const adaptando = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'SB Adapta', nome: 'Seção fictícia que adapta o JES', mae_id: api.ids.gb, desde: '2026-01-01' });
+    const adaptacao = await inserir(api.banco, 'servico', { unidade_id: adaptando, nome: 'JES', tipo: 'pjes', cor: '#6E56A8', adapta_id: jes.dinter, adaptacao_desde: '2027-01-01' });
+    const mes = '2027-08';
+    expect((await api.pedir('admin', 'POST', `/api/unidades/${adaptando}/cotas`, { mes, servicoId: jes.dinter, quantidade: 4, prioridade: 1 })).status).toBe(201);
+    // o que a tela diz da mesma cota
+    const daTela = await api.pedir('admin', 'POST', `/api/unidades/${adaptando}/cotas`, { mes, servicoId: adaptacao, quantidade: 9, prioridade: 2 });
+    expect(daTela.status).toBe(409);
+    const frase = ((await daTela.json()) as { erro: string }).erro;
+    expect(frase).toBe(`Já existe uma cota de JES (DInter/1) em ${mesPorExtenso(mes)}, que vale para o mesmo serviço que JES (SB Adapta). Aumente a quantidade dela.`);
+    const previa = await importar(adaptando, [[mes, '', '', 'JES', 9, 1]]);
+    expect(previa.alterados).toEqual([]);
+    expect(previa.novos).toEqual([]);
+    // a frase da tela, partida na mensagem e na solução da linha
+    expect(previa.problemas).toEqual([{ aba: 'COTAS', linha: 2, mensagem: frase.replace('. Aumente a quantidade dela.', ''), solucao: 'Aumente a quantidade dela.' }]);
+    expect((await importar(adaptando, [[mes, '', '', 'JES', 9, 1]], true)).gravados).toBe(0);
+    expect(await doBanco(adaptando, mes)).toEqual([{ servico_id: jes.dinter, quantidade: 4 }]);
+  });
+
+  it('a importação repetida não grava nada (a linha recusada não vira cota, e a que entrou segue igual)', async () => {
+    const linhas: Celula[][] = [['2027-07', '', '', 'JES', 5, 2]];
+    const previa = await importar(semProprio, linhas);
+    expect(previa).toMatchObject({ novos: [], alterados: [], iguais: 1, problemas: [] });
+    expect((await importar(semProprio, linhas, true)).gravados).toBe(0);
+  });
+});
+
   it('a seção que só tem o JES próprio segue como sempre: a cota vai para o dele', async () => {
     const sb1 = (await api.banco.query<{ id: string }>("select id from servico where unidade_id = $1 and nome = 'JES'", [api.ids.secao])).rows[0]!.id;
     expect((await importar(api.ids.secao, [['2027-05', '', '', 'JES', 7, 1]], true)).gravados).toBe(1);
