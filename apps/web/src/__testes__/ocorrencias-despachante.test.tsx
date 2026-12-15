@@ -259,11 +259,15 @@ describe('a carta e o menu do módulo', () => {
 
   it('o soldado vê o serviço; as listas são de quem cuida', () => {
     expect(modulo().ve(SOLDADO)).toBe(true);
-    expect(nomes(SOLDADO)).toEqual([[['Ocorrências', '/ocorrencias'], ['Guarnições do dia', '/ocorrencias/guarnicoes']]]);
+    // o serviço e os números (6.210.4) são de todos; as listas, de quem cuida
+    expect(nomes(SOLDADO)).toEqual([
+      [['Ocorrências', '/ocorrencias'], ['Guarnições do dia', '/ocorrencias/guarnicoes']],
+      [['Tabela', '/ocorrencias/tabela'], ['Histórico', '/ocorrencias/historico'], ['Espelho do Mapa', '/ocorrencias/espelho'], ['Incêndios florestais', '/ocorrencias/incendios-florestais']],
+    ]);
     const gestor = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
-    expect(nomes(gestor)[1]).toEqual([['Quem despacha', '/ocorrencias/quem-despacha'], ['Área de atendimento', '/ocorrencias/area-de-atendimento']]);
+    expect(nomes(gestor)[2]).toEqual([['Quem despacha', '/ocorrencias/quem-despacha'], ['Área de atendimento', '/ocorrencias/area-de-atendimento']]);
     const admin = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
-    expect(nomes(admin)[1]!.map((i) => i[0])).toEqual(['Quem despacha', 'Classificação', 'Motivos de finalização', 'Área de atendimento']);
+    expect(nomes(admin)[2]!.map((i) => i[0])).toEqual(['Quem despacha', 'Classificação', 'Motivos de finalização', 'Área de atendimento']);
   });
 
   it('a tela inicial tem a carta Ocorrências', async () => {

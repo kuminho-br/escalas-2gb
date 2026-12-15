@@ -11,8 +11,11 @@ import {
   Contact,
   Eye,
   FileText,
+  Flame,
   Gauge,
+  Grid3x3,
   GraduationCap,
+  History,
   LayoutGrid,
   ListTree,
   MapPinned,
@@ -23,6 +26,7 @@ import {
   Settings,
   Siren,
   Sun,
+  Table2,
   Truck,
   UserCheck,
   UserRound,
@@ -193,8 +197,13 @@ export const MODULOS: Modulo[] = [
         { nome: 'Ocorrências', icone: Siren, para: '/ocorrencias', exato: true },
         { nome: 'Guarnições do dia', icone: Truck, para: '/ocorrencias/guarnicoes' },
       ],
-      // os números (Tabela, Histórico, Espelho do Mapa, Incêndios florestais) entram na 6.210.4
-      [],
+      // os números (6.210.4): a Tabela e o Histórico são a mesma tela, o Espelho do Mapa e o relatório de Incêndios florestais saem das finalizadas
+      [
+        { nome: 'Tabela', icone: Table2, para: '/ocorrencias/tabela' },
+        { nome: 'Histórico', icone: History, para: '/ocorrencias/historico' },
+        { nome: 'Espelho do Mapa', icone: Grid3x3, para: '/ocorrencias/espelho' },
+        { nome: 'Incêndios florestais', icone: Flame, para: '/ocorrencias/incendios-florestais' },
+      ],
       // as listas, só para quem mantém; as telas vêm com os cadastros (6.210.1): o `as` sai quando as rotas existirem
       [
         { nome: 'Quem despacha', icone: UserCheck, para: '/ocorrencias/quem-despacha', ve: (eu) => ehGestorOuAdministrador(eu) || temAssunto(eu, 'ocorrencias') },
