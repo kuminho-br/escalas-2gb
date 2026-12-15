@@ -9,7 +9,7 @@ import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { recusaDaCota } from '../cadastros/cota-do-servico.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
-import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
+import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
 import { noAlcanceNoDia, noAlcanceNoPeriodo } from '../escala/alcance-de-escalas.ts';
 import { cabeMaisUm, ocupantesDaFuncao } from '../escala/alocacoes.ts';
@@ -85,6 +85,8 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
   const mes = data.slice(0, 7);
   const m = await dadosDoMilitar(c, unidadeId, militarId, data);
   if (!m) return null;
+  // 6.215: o que o pedido lê das guarnições (versões e vínculos) vale para todas as escalas e faixas dele; o painel só lê, nada o muda no meio
+  const memo = novoMemoDoPedido();
   const jornada = m.jornada ?? m.jornada_real ?? 'pronto';
 
   // o afastamento que cobre o dia, com o período inteiro (o painel escreve "Afastado: Férias, de 10 a 19/12/2026"). Também para quem só a busca acha (decisão de 3/12, 6.103)
@@ -145,9 +147,9 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
 
   // o afastado também tem opções: dá para escalar mesmo assim (o painel mostra o aviso e manda `mesmoAfastado`); nada é bloqueado
   // fora do vínculo no dia (6.95): o painel mostra os serviços e o motivo, sem opções
-  const daLinha = m.pode_lancar ? await opcoesDoDia(c, unidadeId, militarId, data, mes, cnhParaEscala(m), !!afastamento) : [];
+  const daLinha = m.pode_lancar ? await opcoesDoDia(c, unidadeId, militarId, data, mes, cnhParaEscala(m), memo, !!afastamento) : [];
   // 6.121: na linha de uma unidade de baixo, aberta da Grade de cima, também as escalas da unidade da Grade em que ele pode entrar
-  const opcoes = daGrade === unidadeId ? daLinha : await comAsDaGrade(c, daLinha, daGrade, militarId, data, mes, !!afastamento);
+  const opcoes = daGrade === unidadeId ? daLinha : await comAsDaGrade(c, daLinha, daGrade, militarId, data, mes, memo, !!afastamento);
 
   // 6.96: quem não é lotado aqui (um trazido de outra unidade) leva o rótulo da lotação dele. 6.99: também quem saiu da unidade no meio do mês, nos dias depois da saída (e antes da chegada).
   // 6.121: é a lotação que cobre o dia, fora da unidade do painel e da árvore dela; se nenhuma de fora cobre o dia, não aparece
@@ -184,10 +186,10 @@ const semOsTurnos = (opcoes: OpcaoDeServico[], fora: (o: OpcaoDeServico, s: Serv
  * As opções da linha de baixo com as da unidade da Grade (6.121), na elegibilidade de quando ela escala o militar sem o botão. As da unidade da Grade levam a sigla e lançam nela (`unidadeId`). Sem
  * repetir o mesmo serviço e turno: a escala (ou o serviço sem escala) que é da própria unidade da Grade, lida também pela linha, fica a da Grade; nos outros casos, fica a da linha.
  */
-async function comAsDaGrade(c: Consulta, daLinha: OpcaoDeServico[], daGrade: string, militarId: string, data: string, mes: string, afastado: boolean): Promise<OpcaoDeServico[]> {
+async function comAsDaGrade(c: Consulta, daLinha: OpcaoDeServico[], daGrade: string, militarId: string, data: string, mes: string, memo: MemoDoPedido, afastado: boolean): Promise<OpcaoDeServico[]> {
   const m = await dadosDoMilitar(c, daGrade, militarId, data);
   if (!m?.pode_lancar) return daLinha;
-  const deCima = await opcoesDoDia(c, daGrade, militarId, data, mes, cnhParaEscala(m), afastado);
+  const deCima = await opcoesDoDia(c, daGrade, militarId, data, mes, cnhParaEscala(m), memo, afastado);
   if (!deCima.length) return daLinha;
   const donaDe = (o: OpcaoDeServico) => o.escalaId ?? o.servicos[0]!.servicoId;
   const { rows } = await c.query<{ sigla: string; proprias: string[] }>(
@@ -235,7 +237,7 @@ async function cotaAceitaNoDia(c: Consulta, unidadeId: string, servicoId: string
  * "Adicionar serviço neste dia": para cada escala ativa e cada faixa dos turnos dela, onde ele entra (vagas com função livre e CNH que vale para a escala, e "Sem guarnição"); depois, os serviços
  * sem escala (6.106), um turno por opção. As leituras que se repetem entre as faixas (os candidatos, os horários, o que o militar tem) vão ao banco uma vez só.
  */
-async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: string, data: string, mes: string, habilitadas: string[], ignorarAfastamento = false): Promise<OpcaoDeServico[]> {
+async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: string, data: string, mes: string, habilitadas: string[], memo: MemoDoPedido, ignorarAfastamento = false): Promise<OpcaoDeServico[]> {
   const c = comMemoria(consulta);
   const escalas = await escalasParaLeitura(c, unidadeId, mes);
   const resultado: OpcaoDeServico[] = [];
@@ -248,7 +250,7 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
         [e.id, unidadeId, data],
       )
     ).rows;
-    const vinculo = (await vinculosDaEscala(c, e.id, { unidadeId, mes })).find((v) => v.vigencia <= mes);
+    const vinculo = (await vinculosDaEscala(c, e.id, { unidadeId, mes }, memo)).find((v) => v.vigencia <= mes);
     for (const f of faixas) {
       const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, unidadeId, data, inicio: f.inicio, fim: f.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId);
       const a = avaliados[0];
@@ -270,7 +272,7 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
       const guarnicaoIds = (vinculo?.itens ?? []).filter((i) => i.inicio.slice(0, 5) === f.inicio && i.fim.slice(0, 5) === f.fim).map((i) => i.guarnicaoId);
       const vagas: { guarnicaoId: string; guarnicao: string; funcaoId: string; funcao: string }[] = [];
       if (guarnicaoIds.length) {
-        const versoes = await versoesDasGuarnicoes(c, guarnicaoIds);
+        const versoes = await versoesDasGuarnicoes(c, guarnicaoIds, memo);
         const nomes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [guarnicaoIds])).rows.map((g) => [g.id, g.nome]));
         for (const gid of guarnicaoIds) {
           const versao = versaoNoMes(versoes.get(gid) ?? [], mes);

@@ -148,19 +148,27 @@ const copiaDasRegras = (r: HorariosDeChoque): HorariosDeChoque => ({
 });
 
 /**
+ * Os turnos da faixa (de início e fim iguais) nos serviços que a escala tem para a unidade. O serviço que vale para a unidade é o do mês (`servico_em_vigor` arredonda a data para o mês): a resposta é a
+ * mesma em todo dia do mês, e quem avalia o mês inteiro (o mapa do lote, 6.215) a lê uma vez e a passa em `VagaConsultada.turnos`.
+ */
+export async function turnosDaFaixa(c: Consulta, escalaId: string | null, unidadeId: string, inicio: string, fim: string, data: string): Promise<TurnoDaFaixa[]> {
+  return (
+    await c.query<{ id: string; servico_id: string; nome: string; dona: string; tipo: Tipo; tira: boolean; considera: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
+      `select t.id, s.id as servico_id, s.nome, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, s.considera_voluntariado as considera, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
+         from servicos_da_escala($1, $4, $5::date) es join servico s on s.id = es.servico_id join unidade d on d.id = s.unidade_id join turno t on t.servico_id = s.id
+        where t.inicio = $2::time and t.fim = $3::time order by es.ordem, t.letra`,
+      [escalaId, inicio, fim, unidadeId, data],
+    )
+  ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, donaSigla: t.dona, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira, consideraVoluntariado: t.considera }));
+}
+
+/**
  * Avalia, para uma faixa e um dia, cada militar da unidade, do alcance da competência Escalas dela (6.95) e os trazidos: o motivo de não poder (ou nulo) e, por turno da faixa, o motivo de cada turno.
  * `soDaUnidade`: sem o alcance (a pré-escala do Pronto segue as equipes da própria unidade). `doMes`: as leituras do mês já feitas (6.103); o resultado é o mesmo de ler no dia.
  */
 export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean; doMes?: LeiturasDoMes; /** a CNH da vaga já lida por quem avalia o mês inteiro (6.187): não se busca a composição de novo a cada dia */ cnhExigida?: string | null; /** as guarnições que o pedido já leu (6.213): a CNH da vaga e a conferência de quem acumula leem uma vez só */ memo?: MemoDoPedido } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
   const unidadeId = v.unidadeId;
-  const turnos = v.turnos?.filter((t) => t.inicio === v.inicio && t.fim === v.fim) ?? (
-    await c.query<{ id: string; servico_id: string; nome: string; dona: string; tipo: Tipo; tira: boolean; considera: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
-      `select t.id, s.id as servico_id, s.nome, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, s.considera_voluntariado as considera, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
-         from servicos_da_escala($1, $4, $5::date) es join servico s on s.id = es.servico_id join unidade d on d.id = s.unidade_id join turno t on t.servico_id = s.id
-        where t.inicio = $2::time and t.fim = $3::time order by es.ordem, t.letra`,
-      [v.escalaId, v.inicio, v.fim, unidadeId, v.data],
-    )
-  ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, donaSigla: t.dona, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira, consideraVoluntariado: t.considera }));
+  const turnos = v.turnos?.filter((t) => t.inicio === v.inicio && t.fim === v.fim) ?? (await turnosDaFaixa(c, v.escalaId, unidadeId, v.inicio, v.fim, v.data));
 
   // quem tem lotação na seção ou no alcance dela (6.95, o que vale no dia da vaga) em algum momento do mês da vaga (ou só o militar pedido)
   // (uma consulta só, com o alcance e os externos em `union all`: o painel do dia conta as consultas)
