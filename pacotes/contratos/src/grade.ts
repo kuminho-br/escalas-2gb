@@ -19,6 +19,8 @@ export type BlocoDaGrade = {
   deOutraUnidade?: { unidadeSigla: string; emRascunho: boolean };
   /** só na Grade da Visualização (6.159): o serviço é de uma escala em prévia (a conta a vê por ser da unidade ou de uma de baixo, ou por estar escalada nela) */
   previa?: true;
+  /** 6.206: por que o Remover do lote não tira este serviço (o turno que já começou ou a escala remessada, fora do rascunho); sem o campo, tira. O painel do dia não olha */
+  travaNoLote?: string;
 };
 
 /**

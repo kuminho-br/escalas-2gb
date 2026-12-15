@@ -463,6 +463,28 @@ describe('a planilha da unidade de cima (6.202)', () => {
     expect(linhas.map((l) => l['Nº'])).toEqual(linhas.map((_, i) => String(i + 1)));
   });
 
+  it('as de baixo saem na ordem dos números das siglas: a 2ª SB antes da 10ª SB (6.206)', async () => {
+    const decima = await inserir(api.banco, 'unidade', { mae_id: api.ids.gb, sigla: '10ª SB', nome: '10ª Seção de Bombeiros', tipo: 'secao', desde: '2026-01-01' });
+    const criados: string[] = [];
+    try {
+      const pedidas: { unidadeId: string; servicoIds: string[] }[] = [];
+      for (const [unidadeId, nome] of [[decima, 'DEZ'], [sb2, 'DOIS']] as const) {
+        const servico = await inserir(api.banco, 'servico', { unidade_id: unidadeId, nome: `Diária ${nome}`, tipo: 'diaria', cor: '#C08A1E', sem_escala: true });
+        criados.push(servico);
+        turno[nome] = await inserir(api.banco, 'turno', { servico_id: servico, letra: 'A', inicio: '07:00', fim: '19:00' });
+        await inserir(api.banco, 'cota', { mes: `${MES}-01`, unidade_id: unidadeId, servico_id: servico, quantidade: 2, prioridade: 1 });
+        await criarMilitar(nome, { posto: 'TS-B', antiguidade: 60, unidade: unidadeId });
+        await alocar(nome, servico, nome, dia(20), unidadeId);
+        pedidas.push({ unidadeId, servicoIds: [servico] });
+      }
+      const { linhas } = await lerArquivo(await daCima({ abaixo: pedidas }));
+      expect(linhas.map((l) => l.UNIDADE)).toEqual(['2ª SB', '10ª SB']);
+    } finally {
+      await api.banco.query('delete from alocacao where servico_id = any($1::uuid[])', [criados]);
+      await api.banco.query('delete from cota where servico_id = any($1::uuid[])', [criados]);
+    }
+  });
+
   it('a exportação sem as de baixo segue sem a coluna UNIDADE', async () => {
     const { cab } = await lerArquivo(await exportar('escalante', { colunas: ['MATRÍCULA', 'SERVIÇO'] }));
     expect(cab).not.toContain('UNIDADE');
