@@ -106,6 +106,14 @@ describe('ordem de escalação: montar a ordem', () => {
     expect(quadrado('Chefe AR, vaga 1, posição 2')).toBeInTheDocument();
   });
 
+  it('o número de cada vaga na lista tem nome para quem usa leitor de tela: "Posição N"', async () => {
+    api();
+    abrir('/escalas/e1/ordem');
+    await screen.findByRole('heading', { name: 'Ordem de escalação — Ordinário' });
+    const lista = screen.getByRole('list', { name: 'Ordem de preenchimento' });
+    expect(within(lista).getAllByRole('img').map((n) => n.getAttribute('aria-label'))).toEqual(['Posição 1', 'Posição 2', 'Posição 3']);
+  });
+
   it('"Limpar" tira todas as vagas da ordem', async () => {
     api();
     abrir('/escalas/e1/ordem');
