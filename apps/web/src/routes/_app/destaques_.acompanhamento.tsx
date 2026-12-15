@@ -6,13 +6,13 @@ import { Acompanhamento } from '@/componentes/enquete/Acompanhamento';
 import { RecadoDaEnquete } from '@/componentes/enquete/TopoDaEnquete';
 import { Espera } from '@/componentes/resposta/Espera';
 import { useModoLaboratorio } from '@/laboratorio/useModoLaboratorio';
-import { usarTemaDaInicial } from '@/lib/tema-da-inicial';
+import { usarSempreEscuro } from '@/lib/tema-da-inicial';
 
 /** O acompanhamento da votação, dos oficiais (6.122): no tema escuro, sem o cabeçalho do sistema. Quem não é oficial vê o recado da API. Só no real. */
 export const Route = createFileRoute('/_app/destaques_/acompanhamento')({ component: AcompanhamentoDosDestaques });
 
 function AcompanhamentoDosDestaques() {
-  usarTemaDaInicial();
+  usarSempreEscuro();
   const emLaboratorio = useModoLaboratorio();
   const consulta = useQuery({ ...consultaMinhaEnquete, enabled: !emLaboratorio, refetchInterval: 30_000 });
   if (!emLaboratorio && consulta.isPending) return <RecadoDaEnquete><Espera /></RecadoDaEnquete>;

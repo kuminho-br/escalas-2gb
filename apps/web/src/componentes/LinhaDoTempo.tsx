@@ -20,7 +20,7 @@ export function LinhaDoTempo({ vigencias, escolhida, aoEscolher }: { vigencias: 
             aria-pressed={v === escolhida}
             data-futura={v > mes ? '' : undefined}
             onClick={() => aoEscolher(v)}
-            className={cn('rounded-md border px-2.5 py-1 text-sm', v === escolhida ? 'border-tinta bg-tinta text-white' : 'border-linha', v > mes && 'border-dashed')}
+            className={cn('rounded-md border px-2.5 py-1 text-sm', v === escolhida ? 'border-tinta bg-tinta text-superficie' : 'border-linha', v > mes && 'border-dashed')}
           >
             {mesPorExtenso(v)}
             {v === vigente && <span className="ml-1.5 text-xs opacity-80">em vigor</span>}

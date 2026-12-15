@@ -36,14 +36,14 @@ export function ReguaDoDia({ servico }: { servico: Servico }) {
         {dica && turnoDaDica && (
           <span
             role="tooltip"
-            className="pointer-events-none absolute bottom-full z-30 mb-1.5 -translate-x-1/2 rounded-md bg-tinta px-2 py-1 text-xs whitespace-nowrap text-white shadow-sm"
+            className="pointer-events-none absolute bottom-full z-30 mb-1.5 -translate-x-1/2 rounded-md bg-tinta px-2 py-1 text-xs whitespace-nowrap text-superficie shadow-sm"
             style={{ left: pct(Math.min(Math.max((dica.ini + dica.fim) / 2, fim * 0.12), fim * 0.88)) }}
           >
             Turno {turnoDaDica.letra}, das {textoHora(turnoDaDica.inicio)} às {textoHora(turnoDaDica.fim)}
           </span>
         )}
         <div role="img" aria-label={rotulo} className="relative h-8 overflow-hidden rounded-md border border-linha bg-fundo">
-          {temDiaSeguinte && <span aria-hidden className="absolute inset-y-0 right-0 bg-black/[0.06]" style={{ left: pct(1440) }} />}
+          {temDiaSeguinte && <span aria-hidden className="absolute inset-y-0 right-0 bg-realce/[0.06]" style={{ left: pct(1440) }} />}
           {segmentos.map((s, i) => (
             <span
               key={i}
@@ -64,7 +64,7 @@ export function ReguaDoDia({ servico }: { servico: Servico }) {
             key={m}
             data-limite-do-dia
             aria-hidden
-            className="pointer-events-none absolute -inset-y-1 z-10 w-0.5 -translate-x-1/2 rounded-full bg-vinho"
+            className="pointer-events-none absolute -inset-y-1 z-10 w-0.5 -translate-x-1/2 rounded-full bg-vinho-texto"
             style={{ left: pct(m) }}
           />
         ))}

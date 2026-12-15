@@ -19,7 +19,7 @@ export function FaixaDaGrade({ texto, acoes, aviso, aoCancelar, semCancelar = fa
     return () => document.removeEventListener('keydown', aoTeclar);
   }, []);
   return (
-    <section aria-label={nome} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-linha border-l-4 border-l-vinho bg-superficie px-3 py-2.5">
+    <section aria-label={nome} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-linha border-l-4 border-l-vinho-texto bg-superficie px-3 py-2.5">
       <div className="min-w-0 flex-1">
         <p role="status" className="text-corpo font-medium">{texto}</p>
         {aviso && <p role="alert" className="mt-0.5 text-sm text-alerta">{aviso}</p>}

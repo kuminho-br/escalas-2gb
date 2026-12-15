@@ -459,9 +459,9 @@ describe('a aba Escala do mês', () => {
       expect(screen.queryByText(/JES restam/)).toBeNull();
       for (const n of ['CEL ALFA', 'CAP BRAVO', 'CAP CHARLIE']) expect(doOficial(n)).toHaveAttribute('aria-pressed', 'false');
       const alfa = doOficial('CEL ALFA').closest('li')!;
-      expect(alfa).toHaveClass('border-vinho', 'bg-vinho/10');
+      expect(alfa).toHaveClass('border-vinho-texto', 'bg-vinho-texto/10');
       expect(alfa).not.toHaveClass('ring-2');
-      expect(doOficial('CAP BRAVO').closest('li')).not.toHaveClass('border-vinho');
+      expect(doOficial('CAP BRAVO').closest('li')).not.toHaveClass('border-vinho-texto');
     });
 
     it('qualquer oficial se escolhe, em qualquer ordem: do mais moderno ao mais antigo e de volta, e cada clique lança o escolhido', async () => {
@@ -474,7 +474,7 @@ describe('a aba Escala do mês', () => {
       }
       await waitFor(() => expect(lancados.map((l) => l.militarId)).toEqual(['m-3', 'm-2', 'm-1', 'm-3']));
       // o oficial da vez segue destacado, mas não é o que está escolhido
-      expect(doOficial('CEL ALFA').closest('li')).toHaveClass('border-vinho', 'bg-vinho/10');
+      expect(doOficial('CEL ALFA').closest('li')).toHaveClass('border-vinho-texto', 'bg-vinho-texto/10');
     });
 
     it('o oficial que completa a cota continua escolhido (nada passa sozinho para a vez)', async () => {
@@ -1230,9 +1230,9 @@ describe('o painel largo, com todos os dados do oficial (6.22)', () => {
     const lista = await screen.findByRole('list', { name: 'Cotas de janeiro de 2027' });
     expect(screen.queryByLabelText('Vez de escolher')).toBeNull();
     const alfa = within(lista).getByRole('checkbox', { name: 'CEL ALFA participa da rodada' }).closest('li')!;
-    expect(alfa).toHaveClass('border-vinho', 'bg-vinho/10');
+    expect(alfa).toHaveClass('border-vinho-texto', 'bg-vinho-texto/10');
     expect(within(alfa).getByText('a vez')).toBeInTheDocument();
-    expect(within(lista).getByRole('checkbox', { name: 'CAP BRAVO participa da rodada' }).closest('li')).not.toHaveClass('border-vinho');
+    expect(within(lista).getByRole('checkbox', { name: 'CAP BRAVO participa da rodada' }).closest('li')).not.toHaveClass('border-vinho-texto');
   });
 
   it('o painel não tem texto abaixo de 13 px, e o parágrafo solto do pé saiu (6.29.1): fica o botão "Como as cotas foram calculadas"', async () => {

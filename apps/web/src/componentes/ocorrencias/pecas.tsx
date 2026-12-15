@@ -1,6 +1,6 @@
 // As peças comuns das telas de ocorrências (6.210.2): o selo do estado (sempre cor, ícone e nome juntos) e o ícone da viatura.
 import type { EstadoDaOcorrencia } from 'contratos';
-import { Ambulance, Car, MapPinOff, Truck } from 'lucide-react';
+import { Ambulance, Ban, Car, MapPinOff, Truck } from 'lucide-react';
 import { Button } from '@/componentes/ui/button';
 import { cn } from '@/lib/utils';
 import { ESTADOS } from './formatos';
@@ -42,5 +42,15 @@ export function AvisoDeMapa({ motivo, aoTentarDeNovo }: { motivo: 'sem-chave' | 
         </Button>
       )}
     </div>
+  );
+}
+
+/** A anulada: cinza, com o ícone e o nome (não conta em lugar nenhum). */
+export function SeloDaAnulada({ pequeno }: { pequeno?: boolean }) {
+  return (
+    <span className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full bg-passa pr-2.5 pl-2 text-apoio leading-none font-semibold whitespace-nowrap text-apagado ring-1 ring-encaixe ring-inset', pequeno ? 'h-5.5' : 'h-6.5')}>
+      <Ban aria-hidden className={pequeno ? 'size-3.5' : 'size-4'} strokeWidth={1.8} />
+      Anulada
+    </span>
   );
 }

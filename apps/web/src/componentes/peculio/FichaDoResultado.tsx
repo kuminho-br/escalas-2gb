@@ -33,7 +33,7 @@ export function FichaDoResultado({ m, texto, nao, palavras, em, selecionavel = f
   const veEscala = Boolean(m.jornada);
   const embaixo = [m.quadro, m.jornada ? JORNADA[m.jornada] : null, m.situacao].filter(Boolean);
   return (
-    <li className={cn('relative grid items-center gap-x-3 gap-y-1 rounded-superficie border border-linha bg-superficie px-3 py-2.5 transition-colors hover:border-encaixe', selecionavel ? 'grid-cols-[auto_minmax(0,1fr)] md:grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_auto]', selecionado && 'border-tinta shadow-[inset_4px_0_0_var(--color-vinho)]')}>
+    <li className={cn('relative grid items-center gap-x-3 gap-y-1 rounded-superficie border border-linha bg-superficie px-3 py-2.5 transition-colors hover:border-encaixe', selecionavel ? 'grid-cols-[auto_minmax(0,1fr)] md:grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_auto]', selecionado && 'border-tinta shadow-[inset_4px_0_0_var(--color-vinho-texto)]')}>
       {selecionavel && (
         <span className="relative z-10 row-span-2 grid place-items-center self-center md:row-span-1">
           <Checkbox

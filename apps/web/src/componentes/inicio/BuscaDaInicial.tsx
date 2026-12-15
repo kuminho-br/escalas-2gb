@@ -233,7 +233,7 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
       <div className="relative">
         <div className="focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-limao">
           <label className="caixa-de-busca flex h-[50px] items-center gap-3 pr-3 pl-4 md:h-14">
-            <Search aria-hidden className="size-5 flex-none text-vinho" />
+            <Search aria-hidden className="size-5 flex-none text-vinho-texto" />
             <input
               ref={caixa}
               type="text"
@@ -275,7 +275,7 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
       </div>
       {ultimas.length > 0 && (
         // a linha do mockup (proposta F): o relógio e o rótulo, e até 4 atalhos em pílulas escuras; no celular o rótulo fica numa linha e as pílulas rolam para o lado
-        <div role="group" aria-labelledby={`${id}-ultimas`} className="mt-2.5 flex flex-wrap items-center gap-2 max-md:flex-col max-md:flex-nowrap max-md:items-stretch max-md:gap-1.5">
+        <div role="group" aria-labelledby={`${id}-ultimas`} className="ultimas-pesquisas mt-2.5 flex flex-wrap items-center gap-2 max-md:flex-col max-md:flex-nowrap max-md:items-stretch max-md:gap-1.5">
           <span id={`${id}-ultimas`} className="inline-flex items-center gap-1.5 text-apoio font-medium text-white/90">
             <Clock aria-hidden className="size-3.75" strokeWidth={2} />
             Últimas pesquisas

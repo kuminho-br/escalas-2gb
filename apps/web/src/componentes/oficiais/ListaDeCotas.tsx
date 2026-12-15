@@ -101,7 +101,7 @@ export function ListaDeCotas({ escala: e, aoOrdenar, aoMarcar, desabilitado, esc
     const comVermelhos = comCota && e.diasVermelhos.length > 0;
     const rotulo = 'text-apoio leading-[18px] text-apagado';
     return (
-      <li key={o.militarId} className={cn('grid gap-1.5 rounded-xl border p-2.5', daVez ? 'border-vinho bg-vinho/10' : 'border-linha bg-superficie', !o.participa && 'text-apagado', o.militarId === escolhido && 'ring-2 ring-tinta')}>
+      <li key={o.militarId} className={cn('grid gap-1.5 rounded-xl border p-2.5', daVez ? 'border-vinho-texto bg-vinho-texto/10' : 'border-linha bg-superficie', !o.participa && 'text-apagado', o.militarId === escolhido && 'ring-2 ring-tinta')}>
         <div className="flex items-start gap-3">
           <Checkbox
             aria-label={`${o.posto} ${o.nomeGuerra} participa da rodada`}

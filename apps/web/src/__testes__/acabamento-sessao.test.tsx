@@ -7,6 +7,7 @@ import { ErroAoAbrir } from '@/componentes/TelasDeFalha';
 import { render } from '@testing-library/react';
 import { deveTentarDeNovo } from '@/lib/consultas';
 import { lerUltimaInteira } from '@/lib/transicao-login/regra';
+import { aplicarTema } from '@/lib/tema-da-inicial';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 
 // Entrega 6.17, Task 5: sessão, carregamento e telas de falha.
@@ -32,6 +33,15 @@ describe('a sessão que termina (itens 2 a 4)', () => {
     await expect(pedir('GET', '/api/qualquer')).rejects.toMatchObject({ status: 401 });
     expect(ir).toHaveBeenCalledWith(expect.stringContaining('sessao=terminou'));
     expect(haAlteracoesPendentes()).toBe(false);
+  });
+
+  it('a sessão que termina também esquece o tema guardado: a tela de entrada abre clara', async () => {
+    vi.spyOn(navegador, 'ir').mockImplementation(() => {});
+    aplicarTema('escuro');
+    simularApi({ 'GET /api/qualquer': { status: 401, corpo: { erro: 'Sessão inválida.' } } });
+    await expect(pedir('GET', '/api/qualquer')).rejects.toMatchObject({ status: 401 });
+    expect(localStorage.getItem('escalas2gb.tema')).toBeNull();
+    expect(document.documentElement.dataset.tema).toBeUndefined();
   });
 
   it('item 3: importar uma planilha com a sessão terminada leva a entrar, com o aviso', async () => {

@@ -47,7 +47,7 @@ export function FaixaDoLote({ campos, aoMudar, aoAlternarHistorico, aoConcluir }
                 type="button"
                 aria-pressed={modo === m}
                 onClick={() => aoMudar({ modo: m })}
-                className="h-(--altura-controle) bg-superficie px-3 font-cond text-corpo font-semibold transition-colors hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-white max-md:h-11"
+                className="h-(--altura-controle) bg-superficie px-3 font-cond text-corpo font-semibold transition-colors hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-superficie max-md:h-11"
               >
                 {m === 'escalar' ? 'Escalar' : 'Remover'}
               </button>

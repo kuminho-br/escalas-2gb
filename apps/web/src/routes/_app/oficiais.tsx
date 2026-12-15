@@ -94,7 +94,7 @@ function Oficiais() {
           )}
           {e && !e.escala && (
             <p className="text-apagado">
-              A unidade ainda não tem uma escala com rodada de cotas. Cadastre uma em <Link to="/escalas" className="font-medium text-vinho underline underline-offset-2">Escalas</Link>, escolhendo o jeito de distribuir "rodada de cotas".
+              A unidade ainda não tem uma escala com rodada de cotas. Cadastre uma em <Link to="/escalas" className="font-medium text-vinho-texto underline underline-offset-2">Escalas</Link>, escolhendo o jeito de distribuir "rodada de cotas".
             </p>
           )}
           {e?.escala && doEstado.data && (

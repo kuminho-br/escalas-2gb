@@ -186,9 +186,9 @@ describe('grade geral: a tabela', () => {
     abrir(`/?mes=${MES}`);
     const sabado = await screen.findByRole('columnheader', { name: /^Dia 5, sábado/ });
     expect(within(sabado).getByText('Sáb')).toBeInTheDocument();
-    expect(within(sabado).getByText('5')).toHaveClass('text-vinho');
+    expect(within(sabado).getByText('5')).toHaveClass('text-vinho-texto');
     expect(screen.getByRole('columnheader', { name: /^Dia 1, terça/ })).toHaveTextContent('Ter');
-    expect(within(screen.getByRole('columnheader', { name: /^Dia 1, terça/ })).getByText('1')).not.toHaveClass('text-vinho');
+    expect(within(screen.getByRole('columnheader', { name: /^Dia 1, terça/ })).getByText('1')).not.toHaveClass('text-vinho-texto');
     expect(document.querySelectorAll('[class*="F6F7F9"]')).toHaveLength(0);
     expect(sabado).toHaveAttribute('data-fim-de-semana');
     expect(celula('SD1', 5, 'Pronto A, JES A').closest('td')).toHaveAttribute('data-fim-de-semana');
@@ -196,7 +196,7 @@ describe('grade geral: a tabela', () => {
     const feriado = screen.getByRole('columnheader', { name: /^Dia 8, terça, feriado: Feriado de teste/ });
     expect(feriado).toHaveAttribute('data-feriado');
     expect(feriado).toHaveAttribute('title', 'Feriado de teste');
-    expect(within(feriado).getByText('8')).toHaveClass('text-vinho');
+    expect(within(feriado).getByText('8')).toHaveClass('text-vinho-texto');
     expect(within(feriado).getByText('8')).not.toHaveClass('text-alerta');
     expect(feriado.querySelector('[data-ponto-feriado]')).not.toBeNull();
     expect(sabado.querySelector('[data-ponto-feriado]')).toBeNull();
@@ -207,14 +207,14 @@ describe('grade geral: a tabela', () => {
     api({ ...GRADE, dias: DIAS.map((d) => (d.data === dia(7) ? { ...d, feriado: 'Feriado de segunda' } : d.data === dia(8) ? { ...d, feriado: null } : d)) });
     abrir(`/?mes=${MES}`);
     const segunda = await screen.findByRole('columnheader', { name: /^Dia 7, segunda, feriado: Feriado de segunda/ });
-    expect(segunda).toHaveClass('border-l-[#C9CED6]');
-    expect(within(segunda).getByText('7')).toHaveClass('text-vinho');
+    expect(segunda).toHaveClass('border-l-grade-semana');
+    expect(within(segunda).getByText('7')).toHaveClass('text-vinho-texto');
     expect(segunda.querySelector('[data-ponto-feriado]')).not.toBeNull();
-    expect(celula('CABO', 7, 'sem serviço').closest('td')).toHaveClass('border-l-[#C9CED6]');
-    expect(screen.getByRole('columnheader', { name: /^Dia 14, segunda/ })).toHaveClass('border-l-[#C9CED6]');
-    expect(screen.getByRole('columnheader', { name: /^Dia 6, domingo/ })).not.toHaveClass('border-l-[#C9CED6]');
-    expect(screen.getByRole('columnheader', { name: /^Dia 8, terça/ })).not.toHaveClass('border-l-[#C9CED6]');
-    expect(celula('CABO', 8, 'sem serviço').closest('td')).not.toHaveClass('border-l-[#C9CED6]');
+    expect(celula('CABO', 7, 'sem serviço').closest('td')).toHaveClass('border-l-grade-semana');
+    expect(screen.getByRole('columnheader', { name: /^Dia 14, segunda/ })).toHaveClass('border-l-grade-semana');
+    expect(screen.getByRole('columnheader', { name: /^Dia 6, domingo/ })).not.toHaveClass('border-l-grade-semana');
+    expect(screen.getByRole('columnheader', { name: /^Dia 8, terça/ })).not.toHaveClass('border-l-grade-semana');
+    expect(celula('CABO', 8, 'sem serviço').closest('td')).not.toHaveClass('border-l-grade-semana');
   });
 
   it('o militar aparece com posto e nome na mesma linha e a matrícula embaixo', async () => {
@@ -253,12 +253,12 @@ describe('grade geral: a tabela', () => {
     await userEvent.click(celula('CABO', 2, 'Pronto A'));
     await waitFor(() => expect(linhaDe('CABO')).toHaveAttribute('data-linha-marcada'));
     // com o mouse em cima da célula clicada, a marca da linha não some: a linha marcada não tem o fundo de "passar o mouse", que cobriria a marca
-    expect(linhaDe('CABO')).not.toHaveClass('hover:bg-black/[0.03]');
-    expect(linhaDe('CABO')).toHaveClass('bg-vinho/[0.06]');
-    expect(screen.getByRole('rowheader', { name: /CABO/ })).not.toHaveClass('group-hover:bg-[#F7F7F8]');
+    expect(linhaDe('CABO')).not.toHaveClass('hover:bg-realce/[0.03]');
+    expect(linhaDe('CABO')).toHaveClass('bg-vinho-texto/[0.06]');
+    expect(screen.getByRole('rowheader', { name: /CABO/ })).not.toHaveClass('group-hover:bg-grade-passa');
     // as outras linhas seguem com o fundo de passar o mouse
-    expect(linhaDe('SD1')).toHaveClass('hover:bg-black/[0.03]');
-    expect(screen.getByRole('rowheader', { name: /SD1/ })).toHaveClass('group-hover:bg-[#F7F7F8]');
+    expect(linhaDe('SD1')).toHaveClass('hover:bg-realce/[0.03]');
+    expect(screen.getByRole('rowheader', { name: /SD1/ })).toHaveClass('group-hover:bg-grade-passa');
     // só a linha do CABO; só a coluna do dia 2, em todas as linhas (e no cabeçalho do dia)
     expect(document.querySelectorAll('[data-linha-marcada]')).toHaveLength(1);
     const colunaMarcada = [...document.querySelectorAll('[data-coluna-marcada]')];
@@ -296,8 +296,8 @@ describe('grade geral: a tabela', () => {
     await waitFor(() => expect(c).toHaveAttribute('data-escolhida'));
     expect(c).toHaveAttribute('data-choque');
     // o contorno é um pseudo-elemento sobre a célula (6.70: o traço do afastado nunca o esconde)
-    expect(c).toHaveClass('after:border-alerta', 'bg-vinho/15');
-    expect(c).not.toHaveClass('after:ring-vinho');
+    expect(c).toHaveClass('after:border-alerta', 'bg-vinho-texto/15');
+    expect(c).not.toHaveClass('after:ring-vinho-texto');
   });
 
   it('a célula com choque tem contorno vermelho e "choque" no nome; o expediente lançado é um quadrado como os outros, com a letra do turno', async () => {
@@ -456,8 +456,8 @@ describe('a fronteira da rolagem na Grade geral (6.46 e 6.70)', () => {
 
   it('as linhas de dentro continuam fracas: entre dias, entre militares e a de segunda-feira', async () => {
     await abrirGrade();
-    expect(celula('CABO', 8, 'sem serviço').closest('td')).toHaveClass('border-b-[#EEF0F3]', 'border-r-[#EEF0F3]');
-    expect(celula('CABO', 7, 'sem serviço').closest('td')).toHaveClass('border-l-[#C9CED6]');
+    expect(celula('CABO', 8, 'sem serviço').closest('td')).toHaveClass('border-b-grade-linha', 'border-r-grade-linha');
+    expect(celula('CABO', 7, 'sem serviço').closest('td')).toHaveClass('border-l-grade-semana');
   });
 });
 
@@ -488,7 +488,7 @@ describe('o grupo de filtro das equipes (6.46)', () => {
     const grupo = await abrirGrade(`&equipes=${encodeURIComponent('["eq-bravo"]')}`);
     const bravo = within(grupo).getByRole('button', { name: 'Bravo' });
     expect(bravo).toHaveAttribute('aria-pressed', 'true');
-    expect(bravo).toHaveClass('aria-pressed:bg-tinta', 'aria-pressed:text-white');
+    expect(bravo).toHaveClass('aria-pressed:bg-tinta', 'aria-pressed:text-superficie');
     const visto = (b: HTMLElement) => b.querySelector<SVGElement>('svg')!;
     expect(visto(bravo)).toHaveAttribute('aria-hidden', 'true');
     expect(bravo.firstElementChild).toBe(visto(bravo));

@@ -37,7 +37,7 @@ export function SeletorDeServico({ servico, aoMudar, jes, temJes }: Props) {
                 onClick={() => aoMudar(s)}
                 className={cn(
                   'h-9 min-w-16 px-3.5 text-corpo font-medium transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta',
-                  escolhido ? 'bg-tinta text-white' : 'bg-superficie text-tinta hover:bg-passa',
+                  escolhido ? 'bg-tinta text-superficie' : 'bg-superficie text-tinta hover:bg-passa',
                   desligado && 'cursor-not-allowed bg-linha text-apagado hover:bg-linha',
                   s === 'saldo' && 'border-l border-encaixe',
                 )}

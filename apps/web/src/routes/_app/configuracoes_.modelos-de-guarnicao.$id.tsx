@@ -36,7 +36,7 @@ function Pagina() {
       aviso={<AvisoDeTrava assunto="guarnicoes" unidadeId={eu.unidade.id} />}
       acoes={
         <>
-          <Link to="/configuracoes-da-escala" search={{ aba: 'modelos' }} className="self-center text-sm font-medium text-vinho hover:underline">
+          <Link to="/configuracoes-da-escala" search={{ aba: 'modelos' }} className="self-center text-sm font-medium text-vinho-texto hover:underline">
             Voltar para Configurações da escala
           </Link>
           <AcoesDosModelos unidadeId={eu.unidade.id} />
@@ -206,7 +206,7 @@ function UsadaEm({ ficha }: { ficha: FichaGuarnicao }) {
         <ul className="grid gap-1.5 text-sm">
           {ficha.usadaEm.map((u) => (
             <li key={u.escalaId} className="flex gap-3">
-              <Link to="/escalas/$id" params={{ id: u.escalaId }} className="font-medium text-vinho hover:underline">{u.escala}</Link>
+              <Link to="/escalas/$id" params={{ id: u.escalaId }} className="font-medium text-vinho-texto hover:underline">{u.escala}</Link>
               <span className="text-apagado">{u.faixas.map((f) => textoFaixa(f.inicio, f.fim)).join(', ')}</span>
             </li>
           ))}

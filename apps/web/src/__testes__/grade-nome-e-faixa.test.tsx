@@ -37,7 +37,7 @@ describe('a célula do nome', () => {
     expect(b).toHaveTextContent('CABO');
     expect(b).toHaveTextContent('107001-1');
     expect(b.className).not.toContain('hover:underline');
-    expect(b.className).toContain('hover:bg-vinho/8');
+    expect(b.className).toContain('hover:bg-vinho-texto/8');
     expect(b.className).toContain('w-full');
     // o contorno do foco fica por dentro da célula
     expect(b.className).toContain('focus-visible:-outline-offset-4');

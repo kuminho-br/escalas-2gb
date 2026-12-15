@@ -15,14 +15,14 @@ export const porUnidades = (grupos: GrupoDaGrade[] | undefined) => !!grupos?.som
 export function BotaoDeBaixo({ valor, aoMudar }: { valor: UnidadesDeBaixo; aoMudar: (v: UnidadesDeBaixo) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 self-end max-md:w-full">
-      <Button type="button" variant="secundario" aria-pressed={valor.ligado} onClick={() => aoMudar({ ...valor, ligado: !valor.ligado })} className="max-md:h-11 aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-white aria-pressed:hover:bg-tinta">
+      <Button type="button" variant="secundario" aria-pressed={valor.ligado} onClick={() => aoMudar({ ...valor, ligado: !valor.ligado })} className="max-md:h-11 aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-superficie aria-pressed:hover:bg-tinta">
         <Network aria-hidden />
         Unidades subordinadas
       </Button>
       {valor.ligado && (
         <span role="group" aria-label="Agrupar" className="inline-flex overflow-hidden rounded-controle border border-encaixe">
           {(['unidade', 'equipe'] as const).map((a) => (
-            <button key={a} type="button" aria-pressed={valor.agrupar === a} onClick={() => aoMudar({ ...valor, agrupar: a })} className="h-(--altura-controle) bg-superficie px-3 font-cond text-corpo font-semibold transition-colors hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-white max-md:h-11">
+            <button key={a} type="button" aria-pressed={valor.agrupar === a} onClick={() => aoMudar({ ...valor, agrupar: a })} className="h-(--altura-controle) bg-superficie px-3 font-cond text-corpo font-semibold transition-colors hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-superficie max-md:h-11">
               {a === 'unidade' ? 'Por unidade' : 'Por equipe'}
             </button>
           ))}
@@ -58,7 +58,7 @@ export function FiltroDeEquipes({ grupos, ligadas, aoAlternar }: { grupos: Grupo
               aria-pressed={ligado}
               onClick={() => aoAlternar(s.chave)}
               className={cn(
-                'col-span-2 inline-flex h-11 items-center justify-center gap-1.5 bg-superficie px-3 font-cond text-corpo font-semibold whitespace-nowrap uppercase transition-colors hover:bg-passa focus-visible:-outline-offset-2 aria-pressed:bg-tinta aria-pressed:text-white aria-pressed:focus-visible:outline-white md:h-(--altura-controle) md:grow',
+                'col-span-2 inline-flex h-11 items-center justify-center gap-1.5 bg-superficie px-3 font-cond text-corpo font-semibold whitespace-nowrap uppercase transition-colors hover:bg-passa focus-visible:-outline-offset-2 aria-pressed:bg-tinta aria-pressed:text-superficie aria-pressed:focus-visible:outline-superficie md:h-(--altura-controle) md:grow',
                 estica(i),
               )}
             >
@@ -83,7 +83,7 @@ function ListaDeEquipes({ rotulo, grupos, ligadas, aoAlternar }: { rotulo: 'Equi
       <Popover.Root>
         <Popover.Trigger className="inline-flex h-11 items-center justify-between gap-2 rounded-controle border border-encaixe bg-superficie px-3 font-cond text-corpo font-semibold hover:bg-passa md:h-(--altura-controle)">
           {`${rotulo}s`}
-          {ligadas.length > 0 && <span className="rounded-full bg-tinta px-1.5 text-apoio text-white">{ligadas.length}</span>}
+          {ligadas.length > 0 && <span className="rounded-full bg-tinta px-1.5 text-apoio text-superficie">{ligadas.length}</span>}
           <ChevronDown aria-hidden className="size-4 text-apagado" />
         </Popover.Trigger>
         <Popover.Portal>
