@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { consultaEu, temAssunto, type Eu } from '@/api/eu';
 import { ProvedorDeAjuda } from '@/componentes/ajuda/ProvedorDeAjuda';
 import { ProvedorDeResposta } from '@/componentes/resposta/ProvedorDeResposta';
+import { ProvedorDaFila } from '@/api/fila-sem-sinal';
 import { Topo } from '@/componentes/Topo';
 import { Trilho } from '@/componentes/Trilho';
 import { FaixaSoConsulta } from '@/componentes/FaixaSoConsulta';
@@ -122,6 +123,7 @@ function Casca() {
 
   return (
     <ProvedorDeResposta>
+    <ProvedorDaFila key={eu.usuario.id} usuarioId={eu.usuario.id}>
     <JustificarPassado>
     <ProvedorDeAjuda>
     {emLaboratorio && <Faixa />}
@@ -153,6 +155,7 @@ function Casca() {
     </div>
     </ProvedorDeAjuda>
     </JustificarPassado>
+    </ProvedorDaFila>
     </ProvedorDeResposta>
   );
 }

@@ -1,0 +1,327 @@
+// A fila sem sinal do registro de ocorrências (6.210.5): o envio. Cada gravação das ocorrências passa por `fazer`: com sinal e a fila vazia, vai na hora, com a chave do pedido; sem sinal, com itens na fila ou com a
+// conexão que falhou, fica guardada no aparelho (`localStorage`, uma fila por pessoa) com a hora do toque e segue sozinha, na ordem, quando o sinal volta. A API grava uma vez só por chave: repetir um envio é seguro.
+// A fila guarda só o que a pessoa fez, nunca uma cópia do serviço.
+import { useQueryClient } from '@tanstack/react-query';
+import { CABECALHO_DA_CHAVE } from 'contratos';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { haAlteracoesPendentes, registrarPendencia } from '@/componentes/AlteracoesPendentes';
+import { useAviso } from '@/componentes/resposta/useAviso';
+import { rotaDoItem, type AcaoDaFila, type ItemDaFila } from '@/lib/fila-sem-sinal';
+import { ErroApi, pedir } from './cliente';
+import { CHAVE_DO_SERVICO, ehOcorrencia, guardarOcorrencia } from './ocorrencias-cache';
+
+/** Sem resposta neste prazo, o envio vale como falta de sinal e o item segue guardado. */
+const PRAZO_DO_ENVIO_MS = 20_000;
+/** Enquanto houver itens, o aparelho tenta de novo a cada tanto (além de quando o sinal volta e do "Tentar agora"). */
+const DE_QUANTO_EM_QUANTO_MS = 30_000;
+export const FRASE_SEM_SINAL = 'Sem sinal. Tente de novo quando o sinal voltar.';
+const AVISO_GUARDADO = 'Guardado neste aparelho. Segue quando o sinal voltar.';
+const CHAVE_DA_PENDENCIA = 'fila-sem-sinal';
+/** Quantas respostas de erro do servidor (5xx) um item aguenta antes de ir para "Não entraram": um defeito do servidor não pode travar a fila inteira. */
+const TENTATIVAS_COM_ERRO_DO_SERVIDOR = 3;
+/** O prazo da fila: o servidor guarda a chave por 7 dias; depois disso um reenvio não se reconheceria, e rodaria de novo. */
+const PRAZO_DA_FILA_MS = 7 * 86_400_000;
+const MSG_ERRO_DO_SERVIDOR = 'O sistema não conseguiu gravar este registro (erro do servidor). Avise quem cuida do sistema.';
+const MSG_MUITO_VELHO = 'Este registro ficou guardado por mais de 7 dias e não foi enviado.';
+
+export type EstadoDoEnvio = { semSinal: boolean; itens: ItemDaFila[]; enviando: boolean };
+export type Fila = EstadoDoEnvio & {
+  /** Com a fila vazia e sinal: envia na hora, com a chave, e devolve a resposta. Com itens na fila, sem sinal ou com falha de conexão: guarda e devolve `null`. A recusa (4xx) com sinal lança, como sempre. */
+  fazer<T>(acao: AcaoDaFila): Promise<T | null>;
+  tentarAgora(): void;
+  tirarDaLista(chave: string): void;
+  /** Troca os itens (o `null` da função é "nada mudou"); `false`: nada mudou. */
+  trocarItens(f: (itens: ItemDaFila[]) => ItemDaFila[] | null): boolean;
+  /** Lança a frase "Sem sinal…" se não há sinal: para as ações que dependem do servidor na hora. */
+  exigirSinal(): void;
+};
+
+const estaOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+const ehFalhaDeConexao = (e: unknown) => e instanceof ErroApi && (e.status === 0 || e.status >= 500);
+const chaveDoPedido = () => crypto.randomUUID();
+
+function enviarItem<T>(item: ItemDaFila): Promise<T> {
+  const { metodo, caminho, corpo } = rotaDoItem(item.acao);
+  return pedir<T>(metodo, caminho, corpo, { cabecalhos: { [CABECALHO_DA_CHAVE]: item.chave }, prazoMs: PRAZO_DO_ENVIO_MS });
+}
+
+/** O que falta na ação para ela esperar na fila: o horário de agora no empenho que não o trazia (o servidor usaria o dele). */
+function completar(acao: AcaoDaFila, feitoEm: string): AcaoDaFila {
+  // a baixa e a volta valem a hora do toque, e não a do envio
+  if (acao.tipo === 'baixar' && !acao.corpo.em) return { ...acao, corpo: { ...acao.corpo, em: feitoEm } };
+  if (acao.tipo === 'voltou' && !acao.em) return { ...acao, em: feitoEm };
+  return acao.tipo === 'empenhar' && !acao.corpo.empenhadaEm ? { ...acao, corpo: { ...acao.corpo, empenhadaEm: feitoEm } } : acao;
+}
+
+// sem o provedor (as telas fora do `_app`, os testes de peças soltas): envia direto, sem fila
+const SEM_PROVEDOR: Fila = {
+  semSinal: false,
+  itens: [],
+  enviando: false,
+  fazer: (acao) => enviarItem({ chave: chaveDoPedido(), feitoEm: new Date().toISOString(), acao, recusa: null }),
+  tentarAgora: () => {},
+  tirarDaLista: () => {},
+  trocarItens: () => false,
+  exigirSinal: () => {},
+};
+const Contexto = createContext<Fila>(SEM_PROVEDOR);
+export const useFila = (): Fila => useContext(Contexto);
+
+function ler(chave: string): ItemDaFila[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(chave) ?? '[]');
+    // o que a API recusou há mais de 7 dias já teve tempo de ser visto: sai sozinho (o dado guardado não fica no aparelho para sempre)
+    return Array.isArray(v) ? (v as ItemDaFila[]).filter((i) => i && typeof i.chave === 'string' && i.acao && !(i.recusa && Date.now() - Date.parse(i.feitoEm) > PRAZO_DA_FILA_MS)) : [];
+  } catch {
+    return [];
+  }
+}
+function gravar(chave: string, itens: ItemDaFila[]) {
+  try {
+    if (itens.length) localStorage.setItem(chave, JSON.stringify(itens));
+    else localStorage.removeItem(chave);
+  } catch {
+    // sem armazenamento (modo privado cheio): a fila vale só enquanto a aba está aberta
+  }
+}
+
+/** Monta uma vez por pessoa (a `key` é o usuário): a fila é dela, e outra pessoa no mesmo aparelho nunca a envia. */
+export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const avisar = useAviso();
+  const armazenamento = `fila-sem-sinal:${usuarioId}`;
+  // o que estava no ar quando o aplicativo fechou (a resposta nunca chegou) volta para a fila, com a mesma chave: a API não grava duas vezes
+  const noAr = `${armazenamento}:em-voo`;
+  const [itens, setItensDoEstado] = useState<ItemDaFila[]>(() => {
+    const guardados = ler(armazenamento);
+    const perdidos = ler(noAr).filter((i) => !guardados.some((g) => g.chave === i.chave)).map((i) => ({ ...i, acao: completar(i.acao, i.feitoEm) }));
+    if (perdidos.length) gravar(armazenamento, [...guardados, ...perdidos]);
+    gravar(noAr, []);
+    return [...guardados, ...perdidos];
+  });
+  const itensRef = useRef(itens);
+  const [online, setOnline] = useState(estaOnline);
+  const [falhou, setFalhou] = useState(false);
+  const falhouRef = useRef(false);
+  const [enviando, setEnviando] = useState(false);
+  const enviandoRef = useRef(false);
+  const cadeia = useRef<Promise<unknown>>(Promise.resolve());
+  /** A chave do item que o laço está enviando agora: ele não pode ser tirado nem trocado da lista (a resposta pode já estar a caminho). */
+  const enviandoChave = useRef<string | null>(null);
+
+  const setItens = useCallback(
+    (f: (atual: ItemDaFila[]) => ItemDaFila[]) => {
+      const novo = f(itensRef.current);
+      itensRef.current = novo;
+      setItensDoEstado(novo);
+      gravar(armazenamento, novo);
+    },
+    [armazenamento],
+  );
+  const marcarFalha = useCallback((v: boolean) => {
+    falhouRef.current = v;
+    setFalhou(v);
+  }, []);
+  const faltam = () => itensRef.current.some((i) => !i.recusa);
+
+  /** O que ainda está no ar (enviado na hora, sem resposta): guardado à parte, para o que o navegador matar com a aba não se perder. */
+  const marcarNoAr = useCallback(
+    (item: ItemDaFila, noArAgora: boolean) => {
+      const l = ler(noAr).filter((i) => i.chave !== item.chave);
+      gravar(noAr, noArAgora ? [...l, item] : l);
+    },
+    [noAr],
+  );
+
+  const enviarFila = useCallback(async () => {
+    if (enviandoRef.current || !estaOnline() || !faltam()) return;
+    enviandoRef.current = true;
+    setEnviando(true);
+    let enviados = 0;
+    try {
+      for (;;) {
+        const item = itensRef.current.find((i) => !i.recusa);
+        if (!item) break;
+        // o servidor guarda a chave por 7 dias: um item mais velho não se reconheceria num reenvio e podia rodar de novo
+        if (Date.now() - Date.parse(item.feitoEm) > PRAZO_DA_FILA_MS) {
+          setItens((l) => l.map((i) => (i.chave === item.chave ? { ...i, recusa: MSG_MUITO_VELHO } : i)));
+          enviados++;
+          continue;
+        }
+        enviandoChave.current = item.chave;
+        try {
+          const r = await enviarItem<unknown>(item);
+          setItens((l) => l.filter((i) => i.chave !== item.chave));
+          marcarFalha(false);
+          enviados++;
+          // a ocorrência que a gravação devolveu entra na tela sem esperar a releitura (e uma releitura que começou antes do envio não a cobre)
+          if (ehOcorrencia(r)) {
+            await queryClient.cancelQueries({ queryKey: CHAVE_DO_SERVICO });
+            guardarOcorrencia(queryClient, r);
+          }
+        } catch (e) {
+          if (e instanceof ErroApi && e.status === 401) break; // a sessão terminou: a fila fica guardada e segue na próxima entrada
+          if (e instanceof ErroApi && e.status >= 500) {
+            // erro do servidor: tenta de novo mais tarde, mas um item que ele sempre devolve com erro não trava os de trás
+            const falhas = (item.falhas ?? 0) + 1;
+            if (falhas >= TENTATIVAS_COM_ERRO_DO_SERVIDOR) {
+              setItens((l) => l.map((i) => (i.chave === item.chave ? { ...i, falhas, recusa: MSG_ERRO_DO_SERVIDOR } : i)));
+              enviados++;
+              continue;
+            }
+            setItens((l) => l.map((i) => (i.chave === item.chave ? { ...i, falhas } : i)));
+            marcarFalha(true);
+            break;
+          }
+          if (!(e instanceof ErroApi) || e.status === 0) {
+            marcarFalha(true);
+            break;
+          }
+          // a API recusou (outra pessoa finalizou antes, o prazo passou…): o item vai para "Não entraram", com a frase dela, e os seguintes seguem
+          const frase = e.message;
+          setItens((l) => l.map((i) => (i.chave === item.chave ? { ...i, recusa: frase } : i)));
+          enviados++;
+        } finally {
+          enviandoChave.current = null;
+        }
+      }
+    } finally {
+      enviandoRef.current = false;
+      setEnviando(false);
+    }
+    if (enviados) {
+      void queryClient.invalidateQueries({ queryKey: ['ocorrencias'] });
+      if (!faltam() && !falhouRef.current) {
+        // o que a API recusou fica na lista "Não entraram", e o aviso não diz que tudo entrou
+        if (itensRef.current.length) avisar({ texto: 'Alguns registros não entraram. Veja o que falta enviar.', atencao: true });
+        else avisar({ texto: 'Tudo enviado.' });
+      }
+    }
+  }, [avisar, marcarFalha, queryClient, setItens]);
+
+  const guardarItem = useCallback(
+    (item: ItemDaFila, aviso = true) => {
+      setItens((l) => [...l, item]);
+      // o aviso entra depois do que quem chamou diz ao terminar ("Andamento registrado…"): o último a falar é este
+      if (aviso) setTimeout(() => avisar({ texto: AVISO_GUARDADO }), 0);
+    },
+    [avisar, setItens],
+  );
+
+  const fazer = useCallback(
+    <T,>(acao: AcaoDaFila): Promise<T | null> => {
+      // o item nasce no toque, com a hora do toque, e fica guardado no aparelho desde já (em "em voo"): se o navegador matar a aba antes da resposta, ele volta para a fila na próxima abertura
+      const feitoEm = new Date().toISOString();
+      const item: ItemDaFila = { chave: chaveDoPedido(), feitoEm, acao, recusa: null };
+      marcarNoAr(item, true);
+      const executar = async (): Promise<T | null> => {
+        try {
+          // com itens na fila, sem sinal ou com a conexão que falhou, a ação entra atrás dos itens: nada passa na frente
+          if (faltam() || !estaOnline() || falhouRef.current) {
+            guardarItem({ ...item, acao: completar(acao, feitoEm) });
+            if (!falhouRef.current) void enviarFila();
+            return null;
+          }
+          try {
+            return await enviarItem<T>(item);
+          } catch (e) {
+            if (!ehFalhaDeConexao(e)) throw e;
+            // não se sabe se a API gravou: o item guarda a MESMA chave, e a repetição não grava duas vezes
+            marcarFalha(true);
+            guardarItem({ ...item, acao: completar(acao, feitoEm) });
+            return null;
+          }
+        } finally {
+          marcarNoAr(item, false);
+        }
+      };
+      // um de cada vez, na ordem em que a pessoa tocou
+      const resultado = cadeia.current.then(executar, executar);
+      cadeia.current = resultado.then(() => {}, () => {});
+      return resultado;
+    },
+    [enviarFila, guardarItem, marcarFalha, marcarNoAr],
+  );
+
+  // o sinal voltou: tenta já; o aparelho avisa quando o sinal vai e volta
+  useEffect(() => {
+    const voltou = () => {
+      setOnline(true);
+      marcarFalha(false);
+      void enviarFila();
+    };
+    const foi = () => setOnline(false);
+    // a pessoa volta ao aplicativo: se o sinal já voltou, não precisa esperar o relógio
+    const voltouAoAplicativo = () => {
+      if (document.visibilityState === 'visible') {
+        marcarFalha(false);
+        void enviarFila();
+      }
+    };
+    window.addEventListener('online', voltou);
+    window.addEventListener('offline', foi);
+    document.addEventListener('visibilitychange', voltouAoAplicativo);
+    return () => {
+      window.removeEventListener('online', voltou);
+      window.removeEventListener('offline', foi);
+      document.removeEventListener('visibilitychange', voltouAoAplicativo);
+    };
+  }, [enviarFila, marcarFalha]);
+
+  // o que ficou guardado de antes (a pessoa fechou e abriu de novo) segue assim que o aplicativo abre
+  useEffect(() => {
+    void enviarFila();
+  }, [enviarFila]);
+
+  const aEnviar = itens.filter((i) => !i.recusa).length;
+  // a cada 30 s enquanto houver itens; o "Sair" pergunta e fechar a aba usa o aviso do navegador
+  useEffect(() => {
+    if (!aEnviar) return;
+    const t = setInterval(() => {
+      marcarFalha(false);
+      void enviarFila();
+    }, DE_QUANTO_EM_QUANTO_MS);
+    return () => clearInterval(t);
+  }, [aEnviar, enviarFila, marcarFalha]);
+  useEffect(() => {
+    registrarPendencia(CHAVE_DA_PENDENCIA, aEnviar > 0);
+    if (!aEnviar) return;
+    // a sessão que termina limpa as pendências (`descartarPendencias`): aí o aviso "Sair do site?" não faz sentido, e a fila segue guardada
+    const avisarAoFechar = (e: BeforeUnloadEvent) => {
+      if (haAlteracoesPendentes(CHAVE_DA_PENDENCIA)) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', avisarAoFechar);
+    return () => {
+      window.removeEventListener('beforeunload', avisarAoFechar);
+      registrarPendencia(CHAVE_DA_PENDENCIA, false);
+    };
+  }, [aEnviar]);
+
+  const valor = useMemo<Fila>(
+    () => ({
+      semSinal: !online || falhou,
+      itens,
+      enviando,
+      fazer,
+      tentarAgora: () => {
+        marcarFalha(false);
+        void enviarFila();
+      },
+      tirarDaLista: (chave) => setItens((l) => l.filter((i) => i.chave !== chave)),
+      trocarItens: (f) => {
+        const novo = f(itensRef.current);
+        if (!novo) return false;
+        // o item que está saindo agora não se tira nem se troca: o pedido pode já estar no servidor (quem chamou segue pela API, atrás dele)
+        const saindo = itensRef.current.find((i) => i.chave === enviandoChave.current);
+        if (saindo && !novo.includes(saindo)) return false;
+        setItens(() => novo);
+        return true;
+      },
+      exigirSinal: () => {
+        if (!estaOnline() || falhouRef.current) throw new ErroApi(FRASE_SEM_SINAL, 0);
+      },
+    }),
+    [online, falhou, itens, enviando, fazer, enviarFila, marcarFalha, setItens],
+  );
+  return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
+}

@@ -1,11 +1,12 @@
 // As rotas do registro de ocorrências (6.210.1): o serviço do dia, o ciclo, as guarnições e o despacho. Toda rota passa pelo "quem vê" e pelo "quem edita" (o estado das vítimas é dado de saúde).
 import {
-  AlteracaoDaOcorrencia, BaixaDaGuarnicao, Data, FinalizacaoDaOcorrencia, Id, MilitaresDoEmpenho, MSG_SO_QUEM_DESPACHA, NovaOcorrencia, NovoAndamento, NovoEmpenho, NovoHorario,
+  AlteracaoDaOcorrencia, BaixaDaGuarnicao, CABECALHO_DA_CHAVE, Data, FinalizacaoDaOcorrencia, Id, MilitaresDoEmpenho, MSG_SO_QUEM_DESPACHA, NovaOcorrencia, NovoAndamento, NovoEmpenho, NovoHorario, VoltaDaGuarnicao,
   type CatalogosDeOcorrencias, type ServicoDeOcorrencias,
 } from 'contratos';
 import { createHash } from 'node:crypto';
 import { diaDeServico } from 'dominio';
 import { Hono, type Context } from 'hono';
+import { routePath } from 'hono/route';
 import { exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
@@ -15,6 +16,7 @@ import { cadastrosDasOcorrencias } from './cadastros.ts';
 import * as ciclo from './ciclo.ts';
 import { consultasDasOcorrencias } from './consultas.ts';
 import { mensagemDa } from './mensagem.ts';
+import { CHAVE_VALIDA, chaveDoPedido, JaFeito, MSG_CHAVE_INVALIDA, repetirSeJaFeito, reservarChave } from './repeticao.ts';
 import { baixar, conferirBaixa, painel, voltar } from './painel.ts';
 
 const MSG_SO_EM_SERVICO = 'Só quem está de serviço assume o despacho.';
@@ -80,6 +82,15 @@ export function rotasOcorrencias(dep: { banco: Banco; auth: Auth; agora?: () => 
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
   for (const caminho of ['/ocorrencias', '/ocorrencias/*', '/empenhos/*', '/guarnicoes/:id/baixa', '/guarnicoes/:id/voltou', '/unidades/:u/ocorrencias/*']) r.use(caminho, sessao);
+  // a fila sem sinal (6.210.5): a repetição de um envio já gravado responde 200, sem gravar de novo. Ficam fora o "Assumir o despacho" e o ajuste de quem estava na guarnição (dependem do servidor na hora)
+  const repete = repetirSeJaFeito();
+  r.post('/ocorrencias', repete);
+  r.patch('/ocorrencias/:id', repete);
+  for (const fim of ['andamentos', 'finalizar', 'reabrir', 'empenhos']) r.post(`/ocorrencias/:id/${fim}`, repete);
+  r.post('/empenhos/:id/horarios', repete);
+  r.delete('/empenhos/:id/horarios/:horario', repete);
+  r.post('/guarnicoes/:id/baixa', repete);
+  r.post('/guarnicoes/:id/voltou', repete);
   cadastrosDasOcorrencias(r, dep);
   consultasDasOcorrencias(r, dep);
 
@@ -96,6 +107,8 @@ export function rotasOcorrencias(dep: { banco: Banco; auth: Auth; agora?: () => 
     try {
       return await f();
     } catch (e) {
+      // dois envios da mesma chave ao mesmo tempo: o outro gravou, este só confirma
+      if (e instanceof JaFeito) return c.json({ repetido: true }, 200);
       if (e instanceof ciclo.Falha) return c.json({ erro: e.message }, e.status);
       // dois toques ao mesmo tempo (ou a fila repetindo um envio): o banco guarda um só
       if ((e as { code?: string } | null)?.code === '23505') return c.json({ erro: 'Isso acabou de ser registrado. Confira a tela e tente de novo.' }, 409);
@@ -103,7 +116,13 @@ export function rotasOcorrencias(dep: { banco: Banco; auth: Auth; agora?: () => 
     }
   };
   const gravar = <T>(c: Context<AmbienteApi>, f: (tx: Consulta, p: Pessoa) => Promise<T>): Promise<T> =>
-    comUsuario(dep.banco, c.get('usuarioId'), async (tx) => f(tx, await pessoa(c, tx)));
+    comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+      // a chave do pedido (a fila sem sinal) é reservada na mesma transação: a recusa a desfaz junto
+      const chave = chaveDoPedido(c.req.header(CABECALHO_DA_CHAVE));
+      if (chave && !CHAVE_VALIDA.test(chave)) throw new ciclo.Falha(MSG_CHAVE_INVALIDA, 400);
+      if (chave) await reservarChave(tx, chave, c.get('usuarioId'), routePath(c), agora());
+      return f(tx, await pessoa(c, tx));
+    });
 
   r.get('/ocorrencias/catalogos', async (c) => c.json(await catalogos(dep.banco)));
 
@@ -213,7 +232,10 @@ export function rotasOcorrencias(dep: { banco: Banco; auth: Auth; agora?: () => 
   r.post('/guarnicoes/:id/voltou', (c) =>
     responder(c, async () => {
       const guarnicaoId = id(c, 'Guarnição não encontrada.');
-      await gravar(c, (tx, p) => voltar(tx, p, guarnicaoId));
+      // o corpo é opcional: a fila sem sinal manda a hora do toque
+      const volta = VoltaDaGuarnicao.safeParse(await c.req.json().catch(() => ({})));
+      if (!volta.success) return c.json({ erro: volta.error.issues[0]?.message ?? 'Hora inválida.' }, 400);
+      await gravar(c, (tx, p) => voltar(tx, p, guarnicaoId, volta.data.em));
       return c.json({ id: guarnicaoId });
     }),
   );
