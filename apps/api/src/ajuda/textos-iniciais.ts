@@ -179,4 +179,16 @@ Como funcionam os pontos:
 Quem montou o baralho não compete nele, nem numa cópia dele. Pode conduzir a sessão.
 
 ${FIM}`,
+
+  ocorrencias: `As ocorrências do serviço, ao vivo. O dia de serviço vai das 08h às 08h.
+
+- Despacha quem está escalado como despachante, quem o gestor habilitou e quem, de serviço, apertar "Assumir o despacho".
+- Para registrar, bastam a natureza e a cidade. O resto entra depois.
+- Empenhe a guarnição pelo detalhe da ocorrência. A que está voltando pode ser desviada.
+- Os horários são de quem despacha e do chefe da guarnição. O toque grava a hora de agora; dá para desfazer e ajustar.
+- A guarnição só volta a Disponível com "Chegou no zero".
+- Um andamento não se edita: o erro se corrige com outro.
+- Na Atendida, a natureza, o grupo e o subgrupo são obrigatórios. A Anulada não conta no Mapa.
+
+${FIM}`,
 };

@@ -7,7 +7,8 @@ import type { Cota, CotaRestante } from 'contratos';
 export function restantesPorServico(cotas: Cota[], servicoIds?: string[]): CotaRestante[] {
   const porServico = new Map<string, CotaRestante>();
   for (const c of cotas) {
-    if (servicoIds && !servicoIds.includes(c.servicoId)) continue;
+    // a cota vale para os serviços equivalentes (o JES lançado no de cima vale para o da escala, 6.211)
+    if (servicoIds && ![c.servicoId, ...(c.equivalentes ?? [])].some((id) => servicoIds.includes(id))) continue;
     const atual = porServico.get(c.servicoId) ?? { servicoId: c.servicoId, servico: c.servico, cor: c.cor, quantidade: 0, usadas: 0 };
     atual.quantidade += c.disponivel;
     atual.usadas += c.distribuidas + c.usadaPeloSeguinte;

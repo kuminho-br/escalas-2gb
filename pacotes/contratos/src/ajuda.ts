@@ -18,6 +18,7 @@ export const CHAVES_DE_AJUDA = [
   'lote',
   'pre-escala',
   'quiz',
+  'ocorrencias',
 ] as const;
 export type ChaveDeAjuda = (typeof CHAVES_DE_AJUDA)[number];
 
@@ -37,6 +38,7 @@ export const ROTULO_DA_AJUDA: Record<ChaveDeAjuda, string> = {
   lote: 'Escalar e remover em lote',
   'pre-escala': 'Pré-escala',
   quiz: 'Quiz da instrução',
+  ocorrencias: 'Ocorrências',
 };
 
 export const ChaveDeAjudaEsquema = z.enum(CHAVES_DE_AJUDA);

@@ -8,6 +8,7 @@ import { authCliente } from '@/auth-cliente';
 import { contaDoLaboratorio, sairDoModo } from '@/laboratorio/modo';
 import { avisarOutrasAbasQueSaiu } from '@/lib/consultas';
 import { esquecerPesquisas } from '@/lib/ultimas-pesquisas';
+import { esquecerTemaDoAparelho } from '@/lib/tema-da-inicial';
 
 /** O "Sair": só sai da tela quando o servidor confirmou (num computador compartilhado, a sessão não pode ficar válida). */
 export function useSair() {
@@ -36,6 +37,8 @@ export function useSair() {
     sairDoModo();
     // as outras abas deste navegador também saem (6.213: voltar a elas não busca mais, e o 401 que as levava ao login não vem)
     avisarOutrasAbasQueSaiu();
+    // a tela de entrada abre clara, mesmo de uma tela de fora do app (criar a senha, sem lotação), onde nada a limpou
+    esquecerTemaDoAparelho();
     queryClient.clear();
     queryClient.setQueryData(consultaEu.queryKey, null);
     await navigate({ to: '/entrar', ignoreBlocker: true });

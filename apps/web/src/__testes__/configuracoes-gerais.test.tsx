@@ -245,14 +245,15 @@ describe('o tema da conta (6.208)', () => {
   const tema = () => document.documentElement.dataset.tema;
   const grupo = async () => within(await screen.findByRole('radiogroup', { name: 'Tema' }));
 
-  it('mostra Padrão (marcado) e Escuro, sem o Claro, acima da animação de entrada', async () => {
+  it('mostra Padrão (marcado), Claro e Escuro, acima da animação de entrada', async () => {
     api(COMUM);
     abrir('/configuracoes');
     const g = await grupo();
-    expect(g.getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual(['Padrão', 'Escuro']);
+    expect(g.getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual(['Padrão', 'Claro', 'Escuro']);
     expect(g.getByRole('radio', { name: 'Padrão' })).toBeChecked();
     expect(g.getByRole('radio', { name: 'Padrão' })).toHaveAccessibleDescription('Início escuro, outras telas claras. Como hoje.');
-    expect(screen.getByText('PDF e impressão saem sempre claros. As telas de Destaques são sempre escuras. O tema claro para a tela inicial chega depois.')).toBeInTheDocument();
+    expect(g.getByRole('radio', { name: 'Claro' })).toHaveAccessibleDescription('Tudo claro, a tela inicial também.');
+    expect(screen.getByText('PDF e impressão saem sempre claros. As telas de Destaques são sempre escuras.')).toBeInTheDocument();
     const animacao = screen.getByRole('radiogroup', { name: 'Animação de entrada' });
     expect(screen.getByRole('radiogroup', { name: 'Tema' }).compareDocumentPosition(animacao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(tema()).toBeUndefined();
@@ -269,6 +270,21 @@ describe('o tema da conta (6.208)', () => {
     await userEvent.click(g.getByRole('radio', { name: 'Padrão' }));
     expect(tema()).toBeUndefined();
     await waitFor(() => expect(corpoEnviado(f, PUT)).toEqual({ tema: 'padrao' }));
+  });
+
+  it('escolher Claro grava na conta, mantém as telas internas claras e marca a opção; a conta com Claro abre a tela inicial clara', async () => {
+    const f = api(COMUM, { [PUT]: { status: 204 } });
+    abrir('/configuracoes');
+    const g = await grupo();
+    await userEvent.click(g.getByRole('radio', { name: 'Claro' }));
+    await waitFor(() => expect(corpoEnviado(f, PUT)).toEqual({ tema: 'claro' }));
+    expect(g.getByRole('radio', { name: 'Claro' })).toBeChecked();
+    expect(tema()).toBeUndefined();
+    cleanup();
+    api({ ...COMUM, tema: 'claro' });
+    abrir('/');
+    await waitFor(() => expect(document.documentElement.dataset.inicial).toBe('clara'));
+    expect(tema()).toBeUndefined();
   });
 
   it('a conta com Escuro abre as telas internas já escuras (outro aparelho, ou depois de recarregar), e sair do site devolve o claro', async () => {

@@ -29,7 +29,7 @@ describe('os textos de ajuda (GET /unidades/:u/ajuda)', () => {
   it('sem nenhum texto gravado, vale o inicial: uma entrada por chave, na ordem da lista, com o rótulo', async () => {
     const lista = await ler('escalante', api.ids.secao);
     expect(lista.map((t) => t.chave)).toEqual([...CHAVES_DE_AJUDA]);
-    expect(CHAVES_DE_AJUDA).toHaveLength(15);
+    expect(CHAVES_DE_AJUDA).toHaveLength(16);
     for (const t of lista) {
       expect(t).toMatchObject({ rotulo: ROTULO_DA_AJUDA[t.chave], texto: TEXTOS_INICIAIS[t.chave], origem: 'inicial', deQuem: null });
     }

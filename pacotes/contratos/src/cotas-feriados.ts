@@ -74,6 +74,8 @@ export type Cota = Omit<NovaCota, 'acumula'> & {
   disponivel: number;
   /** os dias com meta, em ordem de data; vazio quando só o total do mês vale */
   dias: DiaDaCota[];
+  /** os serviços que contam como o da cota para a unidade (6.211): o fixo de cima e o da escala (o JES) são o mesmo serviço; a Escala do mês casa a cota com os serviços dela por esta lista */
+  equivalentes?: string[];
 };
 
 export type ResultadoDaCopia = { copiados: number };

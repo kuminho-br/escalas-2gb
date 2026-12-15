@@ -13,6 +13,7 @@ import { lerCorpo } from '../erros.ts';
 import { grupamentoDe, leituraDa, pessoaNoInstante, type Pessoa } from './acesso.ts';
 import { cadastrosDasOcorrencias } from './cadastros.ts';
 import * as ciclo from './ciclo.ts';
+import { consultasDasOcorrencias } from './consultas.ts';
 import { mensagemDa } from './mensagem.ts';
 import { baixar, conferirBaixa, painel, voltar } from './painel.ts';
 
@@ -56,6 +57,13 @@ async function catalogos(c: Consulta): Promise<CatalogosDeOcorrencias> {
         and exists (select 1 from unidade gb join tipo_unidade t on t.codigo = gb.tipo where t.reune_ocorrencias and gb.caminho @> u.caminho)
       order by u.sigla`,
   )).rows;
+  // o grupamento (que reúne as ocorrências) e as unidades de baixo, em vigor; a mãe que ficou fora da árvore vira "sem mãe"
+  const dentro = (await c.query<{ id: string; sigla: string; mae_id: string | null }>(
+    `select u.id, u.sigla, u.mae_id from unidade u
+      where u.ate is null and exists (select 1 from unidade gb join tipo_unidade t on t.codigo = gb.tipo where t.reune_ocorrencias and gb.caminho @> u.caminho)
+      order by nlevel(u.caminho), u.sigla`,
+  )).rows;
+  const ids = new Set(dentro.map((u) => u.id));
   return {
     naturezas: naturezas.map((n) => ({
       ...n,
@@ -64,6 +72,7 @@ async function catalogos(c: Consulta): Promise<CatalogosDeOcorrencias> {
     motivos: motivos.map((m) => ({ id: m.id, nome: m.nome, contaNoMapa: m.conta_no_mapa, exigeClassificacao: m.exige_classificacao })),
     municipios: municipios.map((m) => ({ codigoIbge: m.codigo_ibge, nome: m.nome, unidadeId: m.unidade_id })),
     unidades: unidades.map((u) => ({ id: u.id, sigla: u.sigla, atuaEmQualquerLugar: u.atua })),
+    arvore: dentro.map((u) => ({ id: u.id, sigla: u.sigla, maeId: u.mae_id && ids.has(u.mae_id) ? u.mae_id : null })),
   };
 }
 
@@ -72,6 +81,7 @@ export function rotasOcorrencias(dep: { banco: Banco; auth: Auth; agora?: () => 
   const sessao = exigirSessao(dep.banco, dep.auth);
   for (const caminho of ['/ocorrencias', '/ocorrencias/*', '/empenhos/*', '/guarnicoes/:id/baixa', '/guarnicoes/:id/voltou', '/unidades/:u/ocorrencias/*']) r.use(caminho, sessao);
   cadastrosDasOcorrencias(r, dep);
+  consultasDasOcorrencias(r, dep);
 
   const agora = () => dep.agora?.() ?? new Date();
   const pessoa = (c: Context<AmbienteApi>, banco: Consulta = dep.banco) => pessoaNoInstante(banco, c.get('usuarioId'), agora());

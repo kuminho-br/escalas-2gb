@@ -9,6 +9,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { chaveDaCotaSql, equivalentesSql } from './chave-da-cota.ts';
 import { diasDasCotas, escaladosDosServicos, lerContaDasCotas } from './cota-do-servico.ts';
 import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
 import { exportarCotas } from './exportar-cotas.ts';
@@ -26,9 +27,9 @@ type LinhaCota = Omit<Cota, 'id' | 'distribuidas' | 'dias' | 'sobra' | 'disponiv
  */
 export async function cotasDoMes(c: Consulta, unidadeId: string, mes: string): Promise<Cota[]> {
   // `valeId` (6.98.6): o serviço que vale para a unidade no mês; as distribuídas se contam nele
-  const { rows } = await c.query<LinhaCota & { valeId: string }>(
+  const { rows } = await c.query<LinhaCota & { valeId: string; equivalentes: string[] }>(
     `select c.id, to_char(c.mes, 'YYYY-MM') as mes, c.servico_id as "servicoId", c.quantidade, c.prioridade, c.acumula,
-            s.nome as servico, s.cor, servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as "valeId"
+            s.nome as servico, s.cor, ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} as "valeId", ${equivalentesSql('c.servico_id', 'c.unidade_id')} as equivalentes
        from cota c join servico s on s.id = c.servico_id
       where c.unidade_id = $1 and c.mes = $2::date
       order by c.prioridade, s.nome`,
@@ -42,15 +43,25 @@ export async function cotasDoMes(c: Consulta, unidadeId: string, mes: string): P
   const escalados = await escaladosDosServicos(c, unidadeId, [...comCota, ...soSobra.map(([valeId]) => valeId)], mes);
   const dias = await diasDasCotas(c, rows.map((r) => r.id));
   const cotas: Cota[] = [];
-  for (const { valeId, ...r } of rows) {
-    const sobra = sobras.get(valeId);
-    const distribuidas = escalados.get(valeId)?.total ?? 0;
-    cotas.push({ ...r, distribuidas, usadaPeloSeguinte: conta.doSeguinte(valeId, mes, r.servicoId).usada, dias: dias.get(r.id) ?? [], sobra: sobra ? { quantidade: sobra.quantidade, mes: sobra.mes } : null, disponivel: r.quantidade + (sobra?.quantidade ?? 0) });
+  // 6.211: os serviços que contam como o da cota (o JES de cima e o da escala) vêm na consulta; as linhas só da sobra, que quase nunca existem, perguntam todas de uma vez
+  const equivalentesDaSobra = new Map<string, string[]>();
+  if (soSobra.length) {
+    const { rows: linhas } = await c.query<{ id: string; equivalentes: string[] }>(`select p.id, ${equivalentesSql('p.id', '$1::uuid')} as equivalentes from unnest($2::uuid[]) as p(id)`, [unidadeId, soSobra.map(([valeId]) => valeId)]);
+    for (const l of linhas) equivalentesDaSobra.set(l.id, l.equivalentes);
+  }
+  // duas cotas do mês na mesma chave (dado de antes da regra nova) dividem uma contagem só: o que foi escalado, a sobra e o "usado pelo seguinte" saem na primeira (a de maior prioridade)
+  const vistas = new Set<string>();
+  for (const { valeId, equivalentes, ...r } of rows) {
+    const primeira = !vistas.has(valeId);
+    vistas.add(valeId);
+    const sobra = primeira ? sobras.get(valeId) : undefined;
+    const distribuidas = primeira ? (escalados.get(valeId)?.total ?? 0) : 0;
+    cotas.push({ ...r, distribuidas, usadaPeloSeguinte: primeira ? conta.doSeguinte(valeId, mes, r.servicoId).usada : 0, dias: dias.get(r.id) ?? [], sobra: sobra ? { quantidade: sobra.quantidade, mes: sobra.mes } : null, disponivel: r.quantidade + (sobra?.quantidade ?? 0), equivalentes });
   }
   for (const [valeId, s] of soSobra) {
     cotas.push({
       id: null, mes, servicoId: valeId, quantidade: 0, prioridade: s.prioridade, acumula: false, servico: s.servico, cor: s.cor,
-      distribuidas: escalados.get(valeId)?.total ?? 0, usadaPeloSeguinte: 0, dias: [], sobra: { quantidade: s.quantidade, mes: s.mes }, disponivel: s.quantidade,
+      distribuidas: escalados.get(valeId)?.total ?? 0, usadaPeloSeguinte: 0, dias: [], sobra: { quantidade: s.quantidade, mes: s.mes }, disponivel: s.quantidade, equivalentes: equivalentesDaSobra.get(valeId) ?? [valeId],
     });
   }
   return soSobra.length ? cotas.sort((a, b) => a.prioridade - b.prioridade || a.servico.localeCompare(b.servico, 'pt-BR')) : cotas;
@@ -106,7 +117,7 @@ const msgServicoDesativado = (nome: string) => ({ servicoId: `O serviço ${nome}
 async function cotaIgual(c: Consulta, unidadeId: string, mes: string, servicoId: string, exceto?: string): Promise<{ servico: string; servicoId: string } | null> {
   const { rows } = await c.query<{ id: string; servico: string; servicoId: string }>(
     `select c.id, s.nome as servico, c.servico_id as "servicoId" from cota c join servico s on s.id = c.servico_id
-      where c.unidade_id = $1 and c.mes = $2::date and servico_em_vigor(c.servico_id, c.unidade_id, c.mes) = servico_em_vigor($3, $1, $2::date)
+      where c.unidade_id = $1 and c.mes = $2::date and ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} = ${chaveDaCotaSql('$3', '$1', '$2::date')}
       order by (c.servico_id = $3) desc`,
     [unidadeId, mesParaData(mes), servicoId],
   );
@@ -308,7 +319,7 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
              union all
              select k.raiz, x.adapta_id, k.n + 1 from cadeia k join servico x on x.id = k.adapta_id where k.n < 10
            ), origem as (
-             select o.*, servico_em_vigor(o.servico_id, o.unidade_id, $3::date) as vale, (select max(k.n) from cadeia k where k.raiz = o.servico_id) as profundidade
+             select o.*, ${chaveDaCotaSql('o.servico_id', 'o.unidade_id', '$3::date')} as vale, (select max(k.n) from cadeia k where k.raiz = o.servico_id) as profundidade
                from cota o join servico s on s.id = o.servico_id and s.ativo
               where o.unidade_id = $1 and o.mes = $2::date
            )
@@ -318,7 +329,7 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
                   -- delas nasce ligada, para a sobra do primeiro mês do sistema não se perder em silêncio
                   case when o.mes < date '2026-12-01' then true else o.acumula end
              from origem o
-            where not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and servico_em_vigor(x.servico_id, x.unidade_id, $3::date) = o.vale)
+            where not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and ${chaveDaCotaSql('x.servico_id', 'x.unidade_id', '$3::date')} = o.vale)
               and not exists (select 1 from origem p where p.vale = o.vale and p.id <> o.id and (p.profundidade, -p.prioridade, p.id::text) > (o.profundidade, -o.prioridade, o.id::text))
            on conflict do nothing
            returning id`,
@@ -329,7 +340,7 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
           `select count(*)::int as n
              from cota o join servico s on s.id = o.servico_id and not s.ativo
             where o.unidade_id = $1 and o.mes = $2::date
-              and not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and servico_em_vigor(x.servico_id, x.unidade_id, $3::date) = servico_em_vigor(o.servico_id, o.unidade_id, $3::date))`,
+              and not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and ${chaveDaCotaSql('x.servico_id', 'x.unidade_id', '$3::date')} = ${chaveDaCotaSql('o.servico_id', 'o.unidade_id', '$3::date')})`,
           [u, mesParaData(de), mesParaData(para)],
         );
         return { copiados: feito.rows.length, puladas: puladas.rows[0]!.n };
