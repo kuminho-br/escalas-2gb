@@ -45,7 +45,7 @@ export async function emServicoAgora(c: Consulta, militarId: string, agora: Date
 /** O grupamento de uma unidade (ela ou a de cima), o alcance de quem despacha; null para a unidade acima dos grupamentos, de onde não se despacha (senão o alcance seria o de todos eles). */
 export async function grupamentoDe(c: Consulta, unidadeId: string): Promise<string | null> {
   const { rows } = await c.query<{ id: string }>(
-    "select g.id from unidade u join unidade g on g.caminho @> u.caminho where u.id = $1 and g.tipo = 'grupamento' order by nlevel(g.caminho) desc limit 1",
+    'select g.id from unidade u join unidade g on g.caminho @> u.caminho join tipo_unidade t on t.codigo = g.tipo where u.id = $1 and t.reune_ocorrencias order by nlevel(g.caminho) desc limit 1',
     [unidadeId],
   );
   return rows[0]?.id ?? null;
@@ -122,6 +122,27 @@ export async function veOcorrencia(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso
 }
 export async function podeVerOcorrencia(c: Consulta, usuarioId: string, o: OcorrenciaNoAcesso, agora: Date): Promise<boolean> {
   return veOcorrencia(c, await pessoaNoInstante(c, usuarioId, agora), o);
+}
+
+/**
+ * Só para ler, sem o número e o estado das vítimas: quem está escalado agora numa guarnição lê as ocorrências do dia de serviço do grupamento (o chefe abre na dele e navega pelas outras). Editar
+ * continua a regra de sempre. Provisório até a decisão do usuário.
+ */
+async function leComoGuarnicao(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso): Promise<boolean> {
+  if (o.diaDeServico !== diaDeServico(p.agora)) return false;
+  const gbs: string[] = [];
+  for (const s of p.emServico) {
+    const gb = s.guarnicaoId ? await grupamentoDe(c, s.unidadeId) : null;
+    if (gb) gbs.push(gb);
+  }
+  return despachaNa(c, { ...p, despacho: { ...p.despacho, gbs } }, o.unidadeId);
+}
+
+/** O que a pessoa lê: tudo (quem vê), tudo menos os dados das vítimas (quem só está numa guarnição de serviço) ou nada. */
+export type Leitura = 'completa' | 'sem_vitimas' | null;
+export async function leituraDa(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso): Promise<Leitura> {
+  if (await veOcorrencia(c, p, o)) return 'completa';
+  return (await leComoGuarnicao(c, p, o)) ? 'sem_vitimas' : null;
 }
 
 /** Até quando quem atendeu corrige a finalizada: até as 08h seguintes à finalização. */

@@ -25,8 +25,8 @@ export function mensagemDa(o: Ocorrencia): string {
     `Endereço: ${definir(o.endereco)}`,
     `Acionada: ${quando(o.acionadaEm)}`,
     `Relato: ${definir(o.relato)}`,
-    `Vítimas: ${seAplica(o.numeroDeVitimas)}`,
-    `Estado das vítimas: ${seAplica(o.estadoDasVitimas)}`,
+    // quem só lê não recebe os dados das vítimas: as duas linhas saem, em vez de dizer que não há
+    ...(o.vitimasOmitidas ? [] : [`Vítimas: ${seAplica(o.numeroDeVitimas)}`, `Estado das vítimas: ${seAplica(o.estadoDasVitimas)}`]),
     `Oficial de operações acionado: ${simNao(o.oficialAcionado)}`,
     'Guarnições:',
     ...(o.empenhos.length

@@ -152,6 +152,8 @@ export type Ocorrencia = {
   protocoloExterno: string | null;
   numeroDeVitimas: number | null;
   estadoDasVitimas: string | null;
+  /** Quem só lê por estar numa guarnição de serviço não recebe o número nem o estado das vítimas: os dois vêm nulos e esta marca diz por quê. */
+  vitimasOmitidas: boolean;
   oficialAcionado: boolean | null;
   registradaPor: string;
   /** Nulo na aberta. Na reaberta também: o encerramento anterior volta no formulário de finalizar por `encerramentoAnterior`. */

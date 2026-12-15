@@ -10,7 +10,7 @@ import { exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { lerCorpo } from '../erros.ts';
-import { grupamentoDe, pessoaNoInstante, veOcorrencia, type Pessoa } from './acesso.ts';
+import { grupamentoDe, leituraDa, pessoaNoInstante, type Pessoa } from './acesso.ts';
 import { cadastrosDasOcorrencias } from './cadastros.ts';
 import * as ciclo from './ciclo.ts';
 import { mensagemDa } from './mensagem.ts';
@@ -27,10 +27,13 @@ function euDe(p: Pessoa): ServicoDeOcorrencias['eu'] {
 }
 
 async function servicoDoDia(c: Consulta, p: Pessoa, dia: string): Promise<ServicoDeOcorrencias> {
-  // no dia que está correndo, as abertas de antes continuam na tela
-  const candidatas = dia === diaDeServico(p.agora) ? await ciclo.linhas(c, "o.dia_de_servico = $1::date or o.estado <> 'finalizada'", [dia]) : await ciclo.linhas(c, 'o.dia_de_servico = $1::date', [dia]);
+  // no dia que está correndo continuam na tela as abertas de antes e toda ocorrência com guarnição ainda fora (sem "chegou no zero" nem desvio), para alguém poder marcar
+  const comGuarnicaoFora = 'exists (select 1 from ocorrencia_empenho e where e.ocorrencia_id = o.id and e.chegou_no_zero is null and e.desviada_para is null)';
+  const candidatas = dia === diaDeServico(p.agora)
+    ? await ciclo.linhas(c, `o.dia_de_servico = $1::date or o.estado <> 'finalizada' or ${comGuarnicaoFora}`, [dia])
+    : await ciclo.linhas(c, 'o.dia_de_servico = $1::date', [dia]);
   const visiveis: ciclo.Linha[] = [];
-  for (const l of candidatas) if (await veOcorrencia(c, p, ciclo.noAcesso(l))) visiveis.push(l);
+  for (const l of candidatas) if (await leituraDa(c, p, ciclo.noAcesso(l))) visiveis.push(l);
   const ocorrencias = await ciclo.montar(c, p, visiveis);
   const guarnicoes = await painel(c, p);
   // a marca sai do conteúdo: muda com qualquer coisa que mude na tela (a escala e a baixa também), e não depende do relógio de quem gravou
@@ -49,7 +52,9 @@ async function catalogos(c: Consulta): Promise<CatalogosDeOcorrencias> {
   )).rows;
   const unidades = (await c.query<{ id: string; sigla: string; atua: boolean }>(
     `select u.id, u.sigla, u.atua_em_qualquer_lugar as atua from unidade u
-      where u.tipo = 'secao' and u.ate is null and exists (select 1 from unidade gb where gb.tipo = 'grupamento' and gb.caminho @> u.caminho) order by u.sigla`,
+      where u.ate is null and exists (select 1 from tipo_unidade t where t.codigo = u.tipo and t.atende_ocorrencias)
+        and exists (select 1 from unidade gb join tipo_unidade t on t.codigo = gb.tipo where t.reune_ocorrencias and gb.caminho @> u.caminho)
+      order by u.sigla`,
   )).rows;
   return {
     naturezas: naturezas.map((n) => ({

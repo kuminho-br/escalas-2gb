@@ -229,6 +229,17 @@ describe('a tela do serviço, o despacho e a mensagem', () => {
     as(AGORA);
   });
 
+  it('a finalizada com empenho aberto continua na tela depois das 08h, até o "chegou no zero"', async () => {
+    // acionada às 06h e finalizada às 07h50 (dia de serviço 09/03), com o ABT ainda voltando; agora é meio-dia do dia 10
+    const o = await nova({ acionadaEm: '2027-03-10T06:00:00-03:00' });
+    await c.api.banco.query('insert into ocorrencia_empenho (ocorrencia_id, guarnicao_id, empenhada_em) values ($1, $2, $3)', [o.id, c.ids.abt, '2027-03-10T09:05:00Z']);
+    await ler(await finalizar('desp', o, 'Trote', { encerradaEm: '2027-03-10T10:50:00Z' }));
+    const presa = (await servico('desp')).ocorrencias.find((x) => x.id === o.id);
+    expect(presa).toMatchObject({ diaDeServico: '2027-03-09', estado: 'finalizada' });
+    await ler(await horario('desp', presa!.empenhos[0]!.id, 'chegou_no_zero'));
+    expect((await servico('desp')).ocorrencias.some((x) => x.id === o.id)).toBe(false);
+  });
+
   it('quem está de serviço assume o despacho; quem não está recebe 403', async () => {
     expect((await servico('aux')).eu).toMatchObject({ despacha: false, podeAssumir: true });
     expect((await c.p.folga.pedir('POST', '/api/ocorrencias/despacho/assumir')).status).toBe(403);
@@ -263,5 +274,48 @@ describe('a tela do serviço, o despacho e a mensagem', () => {
     expect(await msg()).toContain('Motivo: Cancelada');
     await ler(await finalizar('desp', o, 'Anulada'));
     expect(await erro(await c.p.desp.pedir('GET', `/api/ocorrencias/${o.id}/mensagem`), 409)).toBe('Ocorrência anulada não gera mensagem.');
+  });
+});
+
+// 6.210.1, decisão provisória da PLANEJAMENTO (15/12) até o usuário voltar: o chefe abre direto na dele e pode navegar pelas outras.
+describe('quem está numa guarnição de serviço lê as do dia, sem os dados das vítimas', () => {
+  it('lê a de outra guarnição com o número e o estado das vítimas nulos, e não muda nada nela; na dele, vê tudo', async () => {
+    const o = await nova({ numeroDeVitimas: 2, estadoDasVitimas: 'Estável' });
+    const e = (await ler<Ocorrencia>(await empenhar(o, c.ids.ur), 201)).empenhos[0]!;
+    const lida = await lerUma(o.id, 'chefe');
+    expect(lida).toMatchObject({ numeroDeVitimas: null, estadoDasVitimas: null, vitimasOmitidas: true });
+    expect(lida.pode).toEqual({ acionamento: false, andamento: false, encerramento: false, reabrir: false, anular: false, empenhar: false });
+    expect(lida.empenhos[0]).toMatchObject({ podeMarcar: false, podeAjustar: false });
+    const escritas: [string, string, unknown?][] = [
+      ['PATCH', `/api/ocorrencias/${o.id}`, { endereco: 'x' }], ['POST', `/api/ocorrencias/${o.id}/andamentos`, { quando: AGORA, situacao: 'x' }],
+      ['POST', `/api/ocorrencias/${o.id}/finalizar`, { motivoId: await c.motivo('Trote'), encerradaEm: AGORA }], ['POST', `/api/ocorrencias/${o.id}/empenhos`, { guarnicaoId: c.ids.abt }],
+      ['POST', `/api/empenhos/${e.id}/horarios`, { horario: 'saiu_do_quartel', em: AGORA }], ['DELETE', `/api/empenhos/${e.id}/horarios/saiu_do_quartel`], ['PUT', `/api/empenhos/${e.id}/militares`, { militares: [] }],
+    ];
+    for (const [metodo, caminho, corpo] of escritas) expect((await c.p.chefe.pedir(metodo, caminho, corpo)).status, `${metodo} ${caminho}`).toBe(403);
+    const { texto } = await ler<MensagemDaOcorrencia>(await c.p.chefe.pedir('GET', `/api/ocorrencias/${o.id}/mensagem`));
+    expect(texto).not.toMatch(/vítimas/i);
+    // quem despacha continua vendo tudo
+    expect(await lerUma(o.id)).toMatchObject({ numeroDeVitimas: 2, estadoDasVitimas: 'Estável', vitimasOmitidas: false });
+    // a guarnição dele empenhada: vê tudo
+    await ler(await empenhar(o, c.ids.abt), 201);
+    expect(await lerUma(o.id, 'chefe')).toMatchObject({ numeroDeVitimas: 2, estadoDasVitimas: 'Estável', vitimasOmitidas: false });
+    for (const g of [c.ids.ur, c.ids.abt]) {
+      const empenho = (await lerUma(o.id)).empenhos.find((x) => x.guarnicao.id === g)!;
+      await ler(await horario('desp', empenho.id, 'chegou_no_zero'));
+    }
+  });
+
+  it('só as do dia de serviço: a de ontem fica de fora, e quem não está numa guarnição não lê', async () => {
+    const ontem = await nova({ acionadaEm: '2027-03-09T10:00:00-03:00' });
+    const hoje = await nova();
+    const doChefe = (await servico('chefe')).ocorrencias.map((o) => o.id);
+    expect(doChefe).toContain(hoje.id);
+    expect(doChefe).not.toContain(ontem.id);
+    // a finalizada de hoje ele lê e não reabre
+    await ler(await finalizar('desp', hoje, 'Trote'));
+    expect((await lerUma(hoje.id, 'chefe')).vitimasOmitidas).toBe(true);
+    expect((await c.p.chefe.pedir('POST', `/api/ocorrencias/${hoje.id}/reabrir`)).status).toBe(403);
+    expect((await servico('nada')).ocorrencias).toEqual([]);
+    expect((await c.p.folga.pedir('GET', `/api/ocorrencias/${hoje.id}/mensagem`)).status).toBe(403);
   });
 });

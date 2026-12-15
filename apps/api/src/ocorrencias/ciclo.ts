@@ -8,7 +8,7 @@ import { diaDeServico, horariosSeguintes, HORARIOS_DO_EMPENHO, recusaDoHorario, 
 import type { z } from 'zod';
 import type { Consulta } from '../banco/banco.ts';
 import {
-  aindaNoDiaDaFinalizacao, despachaNa, editaOcorrencia, grupamentoDe, instanteNaEscala, NA_ESCALA_AGORA, porNivelOuCompetencia, veOcorrencia, type OcorrenciaNoAcesso, type Pessoa,
+  aindaNoDiaDaFinalizacao, despachaNa, editaOcorrencia, grupamentoDe, instanteNaEscala, NA_ESCALA_AGORA, leituraDa, porNivelOuCompetencia, veOcorrencia, type OcorrenciaNoAcesso, type Pessoa,
 } from './acesso.ts';
 
 /** Uma recusa com o status da resposta (400: o pedido; 403: quem pede; 404: não existe; 409: o estado não permite). */
@@ -58,7 +58,8 @@ export const noAcesso = (l: Linha): OcorrenciaNoAcesso => ({ id: l.id, unidadeId
 export async function ocorrenciaVista(c: Consulta, p: Pessoa, id: string): Promise<Linha> {
   const l = (await linhas(c, 'o.id = $1', [id]))[0];
   if (!l) throw new Falha(MSG_NAO_ENCONTRADA, 404);
-  if (!(await veOcorrencia(c, p, noAcesso(l)))) throw new Falha(MSG_SEM_ACESSO_A_OCORRENCIA, 403);
+  // quem só lê também passa: cada ação confere em seguida se a pessoa pode editar
+  if (!(await leituraDa(c, p, noAcesso(l)))) throw new Falha(MSG_SEM_ACESSO_A_OCORRENCIA, 403);
   return l;
 }
 
@@ -182,11 +183,13 @@ export async function montar(c: Consulta, p: Pessoa, ls: Linha[]): Promise<Ocorr
       });
     }
     const encerramento = encerramentoDe(l);
+    // o estado das vítimas é dado de saúde: quem só lê por estar numa guarnição não o recebe
+    const completa = await veOcorrencia(c, p, o);
     saida.push({
       id: l.id, unidade: { id: l.unidade_id, sigla: l.sigla }, municipio: { codigoIbge: l.codigo_ibge, nome: l.municipio }, natureza: { id: l.natureza_id, nome: l.natureza },
       grupo: l.grupo_id ? { id: l.grupo_id, nome: l.grupo! } : null, subgrupo: l.subgrupo_id ? { id: l.subgrupo_id, nome: l.subgrupo!, pedeArea: l.pede_area! } : null, outro: l.outro,
       estado: l.estado, acionadaEm: iso(l.acionada_em)!, diaDeServico: l.dia, turnoDoMapa: l.turno_do_mapa, endereco: l.endereco, latitude: num(l.latitude), longitude: num(l.longitude), relato: l.relato,
-      origemDoChamado: l.origem_do_chamado, protocoloExterno: l.protocolo_externo, numeroDeVitimas: l.numero_de_vitimas, estadoDasVitimas: l.estado_das_vitimas, oficialAcionado: l.oficial_acionado,
+      origemDoChamado: l.origem_do_chamado, protocoloExterno: l.protocolo_externo, numeroDeVitimas: completa ? l.numero_de_vitimas : null, estadoDasVitimas: completa ? l.estado_das_vitimas : null, vitimasOmitidas: !completa, oficialAcionado: l.oficial_acionado,
       registradaPor: l.registrada_por_nome, encerramento: l.estado === 'finalizada' ? encerramento : null, encerramentoAnterior: l.estado === 'finalizada' ? null : encerramento,
       andamentos: andamentos.get(l.id) ?? [], empenhos: doEmpenho,
       pode: {

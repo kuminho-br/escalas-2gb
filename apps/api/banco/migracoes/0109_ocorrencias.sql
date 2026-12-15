@@ -52,6 +52,12 @@ create table if not exists ocorrencia_area_de_atendimento (
   unidade_id uuid not null references unidade (id)
 );
 alter table unidade add column if not exists atua_em_qualquer_lugar boolean not null default false;
+-- as marcas do tipo de unidade (como as da 0060): que unidades reúnem as ocorrências (de onde se despacha e o alcance de quem despacha) e quais atendem (a unidade que se escolhe na ocorrência).
+-- A regra lê as marcas, nunca o código do tipo (6.25): os códigos "grupamento" e "secao" só servem à carga abaixo.
+alter table tipo_unidade add column if not exists reune_ocorrencias boolean not null default false;
+alter table tipo_unidade add column if not exists atende_ocorrencias boolean not null default false;
+update tipo_unidade set reune_ocorrencias = true where codigo = 'grupamento';
+update tipo_unidade set atende_ocorrencias = true where codigo = 'secao';
 create table if not exists despachante_habilitado (
   id uuid primary key default gen_random_uuid(),
   unidade_id uuid not null references unidade (id),

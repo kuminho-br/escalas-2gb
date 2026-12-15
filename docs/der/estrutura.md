@@ -37,6 +37,8 @@ erDiagram
         uuid id
         bool aparece_na_lotacao
         bool mostra_unidade_de_cima
+        bool reune_ocorrencias
+        bool atende_ocorrencias
     }
     competencia {
         uuid id PK

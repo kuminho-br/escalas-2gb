@@ -20,7 +20,7 @@ async function guarnicoes(c: Consulta, mes: string): Promise<LinhaDaGuarnicao[]>
               exists (select 1 from ocorrencia_empenho e where e.guarnicao_id = g.id and e.chegou_no_zero is null and e.desviada_para is null) as aberta
          from guarnicao g join unidade u on u.id = g.unidade_id
          left join lateral (select viatura, tipo_viatura, telefone_funcional, ativa from guarnicao_versao v where v.guarnicao_id = g.id and v.vigencia_desde <= $1::date order by v.vigencia_desde desc limit 1) v on true
-        where exists (select 1 from unidade gb where gb.tipo = 'grupamento' and gb.caminho @> u.caminho)
+        where exists (select 1 from unidade gb join tipo_unidade t on t.codigo = gb.tipo where t.reune_ocorrencias and gb.caminho @> u.caminho)
      ) x where x.ativa or x.aberta`,
     [`${mes}-01`],
   )).rows.sort((a, b) => a.sigla.localeCompare(b.sigla, 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'));

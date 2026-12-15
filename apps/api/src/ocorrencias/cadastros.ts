@@ -153,7 +153,7 @@ export function cadastrosDasOcorrencias(r: Hono<AmbienteApi>, dep: { banco: Banc
   /** As SBs do grupamento. */
   const secoesDe = async (gb: string) =>
     (await dep.banco.query<{ id: string; sigla: string; atua: boolean }>(
-      "select u.id, u.sigla, u.atua_em_qualquer_lugar as atua from unidade u join unidade g on g.caminho @> u.caminho where g.id = $1 and u.tipo = 'secao' and u.ate is null order by u.sigla",
+      'select u.id, u.sigla, u.atua_em_qualquer_lugar as atua from unidade u join unidade g on g.caminho @> u.caminho join tipo_unidade t on t.codigo = u.tipo where g.id = $1 and t.atende_ocorrencias and u.ate is null order by u.sigla',
       [gb],
     )).rows;
 
