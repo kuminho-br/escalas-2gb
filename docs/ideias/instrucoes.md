@@ -1,14 +1,16 @@
 # Módulo de instruções
 
-28/11/2026 · modelada (estrutura) · CONCEPÇÃO · origem: usuário (25/11/2026), esclarecida em 28/11/2026
+28/11/2026 · modelada (estrutura); saída do Laboratório modelada em 14/12/2026 · CONCEPÇÃO · origem: usuário (25/11/2026), esclarecida em 28/11/2026
 
 ## A ideia
 
 Um módulo novo, com foco em aprendizado, em três áreas:
 
-1. **Instrução do dia:** o cronograma de instruções da unidade, para publicar o que há de estudo e instrução em cada semana. É a área detalhada neste documento.
-2. **Acervo:** documentos arquivados para consulta. Fica para um próximo documento.
-3. **Quiz:** perguntas e respostas em cartões, no estilo Kahoot. Fica para depois: a Instrução do dia já deixa o gancho (um baralho ligado ao tema da semana).
+1. **Cronograma de instruções** (a "Instrução do dia"): o cronograma da unidade e as atividades ligadas a ele, como o registro da instrução do dia. É a área detalhada neste documento.
+2. **Quiz:** a competição ao vivo, os baralhos e as deficiências. Está em `quiz.md`.
+3. **Acervo:** a biblioteca, com o registro dos documentos, para uso nas instruções e para consulta geral. Fica para depois.
+
+O usuário confirmou essa divisão em 14/12/2026.
 
 ## Instrução do dia
 
@@ -60,15 +62,37 @@ Mostra, por unidade e semana, e nunca guarda dado próprio (tudo sai das tabelas
 - **Militares pendentes:** quem esteve de serviço e não aparece como presente, e quem ainda não leu.
 - Painel sucinto, com pouca informação na tela. Nada trava: o painel só mostra, não bloqueia o fechamento da escala.
 
+## Saída do Laboratório (decisões do usuário, 14/12/2026)
+
+O cronograma foi construído e testado no Laboratório (6.88 e 6.117). Agora vai para o sistema real.
+
+12. **O cronograma e o quiz saem do Laboratório** e vão para o sistema real, com o efetivo real. O Laboratório continua existindo, sem essas duas ferramentas. O que foi gravado nos testes fica no espelho: no real, as duas começam vazias.
+13. **O registro do adjunto vale até o fim do dia de serviço,** das 08h às 08h: a instrução dada às 21h pode ser registrada até as 08h da manhã seguinte por quem não é gestor. Hoje, fora da gestão, só se registra no próprio dia do calendário (pendência da 6.117).
+14. **As fotos de comprovação entram agora e são obrigatórias:** o registro só é enviado com pelo menos uma foto, também quando o gestor registra depois do prazo. Não há limite de fotos por registro, por enquanto. Sem foto, o dia fica "sem registro" no painel; nada mais trava.
+15. **O gestor e o efetivo da SICT excluem fotos,** para gerenciar o armazenamento.
+16. **O zeramento das fotos é manual e mensal:** a SICT apaga as fotos de um mês da sua unidade quando quiser (por exemplo, "Apagar as fotos de novembro"). O registro do adjunto continua valendo, com a marca "foto apagada em…", como o material que mostra "arquivo apagado".
+17. **O quiz da semana não ganha campo novo:** a sessão do quiz já guarda, opcional, a instrução em que foi aberta (`quiz_sessao.instrucao_id`). Com as duas no real, o vínculo já funciona.
+
+### O que muda na estrutura
+
+- **Foto da aplicação** (sai da "etapa seguinte" e entra agora): aplicação, arquivo (ou "arquivo apagado"), quem enviou, quando; e, se apagada, quando e por quem. Várias por aplicação.
+- **A regra de envio:** a aplicação só se envia com pelo menos uma foto. Uma aplicação já enviada cujas fotos foram apagadas continua enviada.
+- **O depósito de arquivos** (`arquivo`, 0057) recebe as fotos.
+
+### Para o plano
+
+- **Reduzir a foto no celular, antes do envio** (por exemplo, o lado maior com 1600 px, em JPEG): cerca de 300 KB por foto. Com a estimativa do usuário, 15 fotos por dia, dá uns 450 por mês: **cerca de 135 MB por mês** reduzidas, contra 1 a 2 GB sem redução (2 a 5 MB cada). O depósito guarda os arquivos no próprio banco e aceita até 4 MB por arquivo; muita foto de celular passa disso, e seria recusada.
+- **O zeramento** apaga só as fotos, nunca os registros nem o material.
+- **A saída do Laboratório** troca a carta "Instruções" e as rotas do quiz, hoje só no Laboratório, para o real; as tabelas já existem nas duas estruturas.
+
 ## Perguntas em aberto
 
-1. **Como a SICT entra nos níveis de acesso:** o gestor já existe; como o auxiliar administrativo ganha o poder de cadastrar o cronograma ainda não está definido. Depende da ontologia da estrutura organizacional (sessão DOMÍNIO). Até lá, o plano não deve fixar a regra: cadastrar o cronograma fica com o gestor, e o auxiliar entra quando a estrutura for definida.
-2. **Limite do depósito:** tamanho e tipos de arquivo aceitos no material (decisão técnica, da PLANEJAMENTO com a DESENVOLVIMENTO).
+Nenhuma. A forma como a SICT entra nos níveis de acesso foi resolvida pela competência Instrução (6.93), e o limite do depósito pela 6.88 (até 4 MB por arquivo).
 
 ## Mockups
 
 **Aprovados pelo usuário na versão 2 (28/11/2026).** A DESIGN desenhou as telas no computador e no celular: militar ("Esta semana"), adjunto de dia ("Registrar a instrução de hoje", com o horário e quem ministrou, e a lista de quem estava de serviço nesse horário), SICT ("Cronograma") e painel, além do cartão na tela inicial em três estados. Estão na área "Instrução do dia" do Manual de Identidade Visual e em `docs/telas/refatoracao/instrucoes/`, na branch `docs-manual-instrucoes-v2`. O mockup é guia, não gabarito: as propostas da DESIGN vêm marcadas na própria página.
 
-## Para o Laboratório
+## Para o Laboratório (histórico)
 
 A área nasce como ferramenta em teste (ver `laboratorio.md`): o retorno do efetivo já tem lugar. Sugestão de corte da primeira etapa: cronograma, material com arquivo ou link, leitura, aplicação e participação, e o painel. Ficam de fora fotos, Acervo e Quiz.

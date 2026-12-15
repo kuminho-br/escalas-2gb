@@ -1,6 +1,6 @@
 # Quiz da instrução
 
-03/12/2026 · modelada; pronta para a PLANEJAMENTO elaborar o plano, no Laboratório · CONCEPÇÃO · origem: usuário, 29/11/2026 (parte do [Módulo de instruções](instrucoes.md))
+03/12/2026 · modelada; em produção no Laboratório (6.118); saída do Laboratório modelada em 14/12/2026 · CONCEPÇÃO · origem: usuário, 29/11/2026 (parte do [Módulo de instruções](instrucoes.md))
 
 ## A ideia
 
@@ -44,11 +44,22 @@ O mockup é guia, não gabarito: as peças se adaptam aos componentes do site.
 12. **O acervo, por agora, guarda só os baralhos, por tema.** Os documentos do acervo ficam para depois. A instrução continua com o material dela (6.88).
 13. **O quiz nasce no Laboratório,** como ferramenta em teste, com o retorno de quem testa.
 
-## O Laboratório
+**14/12/2026** (saída do Laboratório; o usuário confirmou as propostas da PLANEJAMENTO na 6.118)
+
+14. **O quiz sai do Laboratório** e vai para o sistema real, junto com o cronograma de instruções (`instrucoes.md`, decisão 12). No real, começa vazio.
+15. **Pontos:** o acerto vale de 500 a 1000, conforme a rapidez (`round(1000 × (1 − 0,5 × segundos / tempo da pergunta))`); erro e sem resposta valem 0; a cada 3 acertos seguidos, +200.
+16. **Um lugar explica os pontos:** "Como funcionam os pontos", na sala do militar (abre por cima, sem tirar da sessão) e no texto de ajuda do módulo. Proposta da CONCEPÇÃO quanto ao lugar.
+17. **Quem conduz:** quem tem nível de acesso ou a competência Instrução na unidade, ou quem pode registrar a instrução do dia (o adjunto ou quem está de serviço).
+18. **Sala esquecida:** quem conduz ou quem cuida da Instrução a encerra; sem isso, fecha sozinha depois de 12 horas.
+19. **Pergunta já usada:** mudar vira uma versão nova; as respostas antigas ficam com a pergunta de antes.
+20. **As respostas aparecem** quando todos responderam ou quando o tempo acaba.
+21. **Quem montou o baralho não compete nele:** não responde na sessão desse baralho. Vale nas cópias: quem montou o original não compete numa cópia dele, e quem copiou não compete na própria cópia (proposta da CONCEPÇÃO quanto às cópias). Pode conduzir a sessão.
+
+## O Laboratório (histórico)
 
 Pelo [Laboratório](laboratorio.md) (6.58 a 6.60), quem testa entra com a própria conta e escolhe o nível de acesso. O que se grava fica no **espelho**, com dados de teste, e nunca no banco real.
 
-Consequências para o quiz:
+Consequências para o quiz, enquanto esteve no Laboratório (até a saída, decisão 14):
 - As escalas, as guarnições do dia e os militares de serviço que formam a sala e as equipes são os do espelho.
 - Os baralhos, as sessões e as respostas gravados no Laboratório ficam no espelho.
 - As tabelas novas nascem nas duas estruturas, a real e a do espelho, como manda o Laboratório. Só o espelho recebe registros enquanto o quiz estiver em teste.
