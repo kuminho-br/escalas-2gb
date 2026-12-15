@@ -15,6 +15,9 @@ let divOp: string;
 let sb3: string;
 let sb4: string;
 const MES = '2026-12';
+const EMPATE_PRONTO = 'ffffffff-0000-4000-8000-000000000001';
+const EMPATE_JES = '00000000-0000-4000-8000-000000000001';
+let empateId: string;
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 
 beforeAll(async () => {
@@ -56,6 +59,13 @@ beforeAll(async () => {
       for (let d = 1; d <= 14; d++) await alocar(id, api.ids.secao, escala, pronto, d % 2 ? 'A' : 'B', dia(d + (i % 3)));
       if (k % 3 === 0) await alocar(id, api.ids.secao, escala, jes, 'A', dia(20 + i));
     }
+    // 6.219: o empate de início: o Pronto A e o JES A do mesmo militar, no mesmo dia e na mesma hora (08:00). O id do JES é menor que o do Pronto, ao contrário da ordem de gravação
+    if (i === 0) {
+      const id = await militar('EMPATE', api.ids.secao, equipe, 'pronto');
+      await inserir(api.banco, 'alocacao', { id: EMPATE_PRONTO, militar_id: id, escala_id: escala, unidade_id: api.ids.secao, servico_id: pronto.id, turno_id: pronto.t.A, data: dia(5), origem: 'pre_escala' });
+      await inserir(api.banco, 'alocacao', { id: EMPATE_JES, militar_id: id, escala_id: escala, unidade_id: api.ids.secao, servico_id: jes.id, turno_id: jes.t.A, data: dia(5), origem: 'pre_escala' });
+      empateId = id;
+    }
   }
   for (let k = 1; k <= 3; k++) {
     const id = await militar(`ADM${k}`, api.ids.secao, null, 'adm');
@@ -81,10 +91,18 @@ afterAll(async () => {
 describe('a Grade da Confecção', () => {
   it('da seção: lê menos bytes do banco', async () => {
     const { resultado, medida } = await noPedido(() => montarGradeDoMes(api.banco, api.ids.secao, MES));
-    expect(resultado.grupos.flatMap((g) => g.linhas)).toHaveLength(30);
-    // antes: 14 consultas, 869 linhas e 203.929 bytes (a coluna da unidade, o turno e a guarnição de cada alocação e a trilha de cada lotado não eram usados)
+    expect(resultado.grupos.flatMap((g) => g.linhas)).toHaveLength(31);
+    // 6.215: antes 14 consultas, 869 linhas e 203.929 bytes; 6.219: antes 14 consultas, 875 linhas e 175.755 bytes (as mesmas 402 alocações eram lidas duas vezes: na consulta da unidade e na janela); agora a consulta da unidade traz só quem tem serviço no mês
     expect(medida.consultas).toBeLessThanOrEqual(14);
-    expect(medida.bytesLidos).toBeLessThanOrEqual(175_000);
+    expect(medida.linhas).toBeLessThanOrEqual(502);
+    expect(medida.bytesLidos).toBeLessThanOrEqual(112_000);
+  });
+
+  it('no empate de início do mesmo dia e hora, a ordem é por alocação, e as duas leituras dão a mesma', async () => {
+    const ler = async () => (await montarGradeDoMes(api.banco, api.ids.secao, MES)).grupos.flatMap((g) => g.linhas).find((l) => l.militarId === empateId)!.dias[dia(5)]!.map((b) => b.alocacaoId);
+    const primeira = await ler();
+    expect(primeira).toEqual([EMPATE_JES, EMPATE_PRONTO]);
+    expect(await ler()).toEqual(primeira);
   });
 
   it('da DivOp, com as unidades de baixo: lê menos bytes do banco', async () => {
@@ -92,7 +110,8 @@ describe('a Grade da Confecção', () => {
     expect(resultado.grupos.flatMap((g) => g.linhas)).toHaveLength(10);
     // antes: 16 consultas, 177 linhas e 35.673 bytes (as alocações das unidades de baixo nos dias de fora do mês também não eram usadas)
     expect(medida.consultas).toBeLessThanOrEqual(16);
-    expect(medida.linhas).toBeLessThanOrEqual(157);
-    expect(medida.bytesLidos).toBeLessThanOrEqual(29_500);
+    // 6.219: antes 16 consultas, 157 linhas e 29.233 bytes
+    expect(medida.linhas).toBeLessThanOrEqual(127);
+    expect(medida.bytesLidos).toBeLessThanOrEqual(21_800);
   });
 });
