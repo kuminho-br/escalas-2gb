@@ -3,6 +3,7 @@ import type { Auth } from './auth.ts';
 import type { Banco } from './banco/banco.ts';
 import { rotasAcessoPorEmail } from './acesso-por-email/rotas.ts';
 import type { EnviarEmail } from './acesso-por-email/enviar-email.ts';
+import { medidorDeTrafego } from './banco/trafego.ts';
 import { exigirMigracoesEmDia } from './migracoes-pendentes.ts';
 import { limiteDeEnvio } from './limites.ts';
 import { rotasDoLaboratorio } from './laboratorio/rotas.ts';
@@ -28,10 +29,14 @@ export interface Dependencias {
   segredo?: string;
   /** O envio de e-mail (Brevo na Vercel). `null` ou ausente: o envio de códigos está fora do ar (503), e o resto do sistema funciona. */
   enviarEmail?: EnviarEmail | null;
+  /** O medidor de tráfego do banco (6.214): grava, depois de cada resposta, o que a rota leu e mandou. Ligado no servidor (Vercel e local); os testes o ligam só onde ele é o assunto. */
+  medirTrafego?: boolean;
 }
 
 export function criarApp(dep: Dependencias): Hono {
   const app = new Hono();
+  // o primeiro da fila: mede também o que os outros recusam (429, 409, 503)
+  if (dep.medirTrafego) app.use('/api/*', medidorDeTrafego(dep.banco, { agora: dep.agora }));
   app.use('/api/*', limiteDeEnvio);
   // o real recusa o pedido do Laboratório (o site em modo Laboratório manda o cabeçalho): nada do espelho vai parar no real por engano
   app.use('/api/*', async (c, next) => (!c.req.path.startsWith('/api/lab/') && c.req.header(CABECALHO_DO_LABORATORIO) ? c.json({ erro: SO_NO_LABORATORIO }, 409) : next()));

@@ -218,6 +218,9 @@ Cada vez que alguém pede um código, para limitar abusos: por e-mail, por orige
 ### acesso_a_modulo
 Quantas vezes cada conta abriu cada cartão da tela inicial, por dia, para ordenar os cartões pelo uso. Chave: conta, `carta` e `dia`; `vezes` soma. A lista de cartas aceitas está no check (a `0079_cartas_da_inicial` a atualizou). Migração `0069_acesso_a_modulo`.
 
+### trafego_por_rota
+O medidor de tráfego do banco: por dia (de Recife), rota e método, quantas chamadas, consultas ao banco, linhas e bytes lidos e enviados. A rota é o padrão do Hono (`/api/militares/:id`), nunca o caminho; nenhuma coluna guarda usuário, militar ou parâmetro. É contador, não dado: sem auditoria. Chave: `dia`, `rota` e `metodo`. Migração `0110_trafego_por_rota`.
+
 ### secao_editavel
 Que seções da própria ficha o militar pode pedir para mudar, por unidade: `identificacao`, `contato`, `dados_pessoais` e `habilitacoes`. Cada linha diz em `editavel` se a seção está liberada (sim ou não), com quem definiu e quando; uma por unidade e seção. Vale a linha da unidade mais próxima, subindo a árvore. Migração `0081_pedido_de_atualizacao`.
 
