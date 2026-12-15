@@ -261,6 +261,19 @@ describe('as sugestões do "Lembrar" (6.130)', () => {
     expect((await sugestoes('ZECA')).pessoas).toEqual([]);
   });
 
+  it('as unidades vêm na ordem dos números das siglas: a 7ª SB antes da 10ª SB (6.206)', async () => {
+    const gb = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2º GB'")).rows[0]!.id;
+    const decima = await inserir(api.banco, 'unidade', { mae_id: gb, sigla: '10ª SB', nome: '10ª Seção de Bombeiros', tipo: 'secao', desde: '2026-01-01' });
+    try {
+      const rotulos = (await sugestoes('Pecúlio da')).unidades.map((u) => u.rotulo).filter((r) => /\dª SB$/.test(r));
+      // a do militar vem primeiro (a cadeia dele); as outras, na ordem dos números
+      expect(rotulos.indexOf('Pecúlio da 7ª SB')).toBeGreaterThan(rotulos.indexOf('Pecúlio da 2ª SB'));
+      expect(rotulos.at(-1)).toBe('Pecúlio da 10ª SB');
+    } finally {
+      await api.banco.query('delete from unidade where id = $1', [decima]);
+    }
+  });
+
   it('sem busca, traz a unidade do militar e as de cima, e quem pede sem poder recebe 403', async () => {
     const s = await sugestoes('');
     expect(s.unidades.map((u) => u.rotulo)).toEqual(['Pecúlio da 1ª SB', 'Escalante da 1ª SB', 'Pecúlio do 2º GB', 'Escalante do 2º GB']);

@@ -790,3 +790,56 @@ describe('o lote move para a vaga quem está no turno sem guarnição (6.196)', 
     await livre('ANDRADE', 5);
   });
 });
+
+// 6.206: o Remover não tem mapa: a Grade diz, em cada serviço, por que o clique seria recusado (o turno que já começou, a escala remessada)
+describe('o Remover trava antes do clique (6.206)', () => {
+  const COMECOU = 'Turno que já começou: use o painel do dia.';
+  const comTrava = (b: BlocoDaGrade, travaNoLote = COMECOU): BlocoDaGrade => ({ ...b, travaNoLote });
+  const APAGAR = { 'DELETE /api/alocacoes/a-1': { status: 200, corpo: { escalaId: null, remocaoId: 'r-1' } }, 'DELETE /api/alocacoes/a-2': { status: 200, corpo: { escalaId: null, remocaoId: 'r-2' } } };
+  const remover = async () => {
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    return faixa;
+  };
+
+  it('a célula do turno que já começou aparece travada, com a dica, e o clique não chama o servidor', async () => {
+    const f = api(APAGAR, gradeCom({ [dia(5)]: [comTrava(bloco('a-1', JES))] }, { [dia(5)]: [comTrava(bloco('a-2', PRONTO)), comTrava(bloco('a-1', JES))] }));
+    await remover();
+    // com um ou com dois serviços travados, a célula é um botão só, travado
+    for (const nome of ['ANDRADE', 'BRAVO']) {
+      const c = await celula(nome, 5);
+      expect(c).toHaveAttribute('data-lote-estado', 'travada');
+      expect(c).toHaveAttribute('title', COMECOU);
+      expect(c).toHaveAttribute('aria-disabled', 'true');
+      expect(c.querySelectorAll('[data-aceso]')).toHaveLength(0);
+    }
+    await userEvent.click(await celula('ANDRADE', 5));
+    expect(await screen.findByRole('alert')).toHaveTextContent(COMECOU);
+    expect(chamadasA(f, 'DELETE /api/alocacoes/a-1')).toBe(0);
+  });
+
+  it('a frase é a que veio na Grade (a escala remessada)', async () => {
+    const FRASE = 'Esta escala já foi remessada. Só o administrador altera.';
+    api(APAGAR, gradeCom({ [dia(20)]: [comTrava(bloco('a-1', JES), FRASE)] }));
+    await remover();
+    const c = await celula('ANDRADE', 20);
+    expect(c).toHaveAttribute('data-lote-estado', 'travada');
+    expect(c).toHaveAttribute('title', FRASE);
+  });
+
+  it('com um serviço travado e outro não, o clique tira só o que não começou; com o travado escolhido no Serviço, a célula trava', async () => {
+    const f = api(APAGAR, gradeCom({ [dia(5)]: [comTrava(bloco('a-1', JES)), bloco('a-2', PRONTO)] }));
+    const faixa = await remover();
+    const c = await celula('ANDRADE', 5);
+    expect(c).toHaveAttribute('data-lote-estado', 'alvo');
+    expect(c.querySelectorAll('[data-aceso]')).toHaveLength(1);
+    await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Serviço' }), 'e-1|s-jes');
+    expect(await celula('ANDRADE', 5)).toHaveAttribute('data-lote-estado', 'travada');
+    expect(await celula('ANDRADE', 5)).toHaveAttribute('title', COMECOU);
+    await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Serviço' }), 'todos');
+    await userEvent.click(await celula('ANDRADE', 5));
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-2')).toBe(1));
+    expect(chamadasA(f, 'DELETE /api/alocacoes/a-1')).toBe(0);
+  });
+});

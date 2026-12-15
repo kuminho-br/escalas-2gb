@@ -47,7 +47,7 @@ describe('a migração 0057 (instruções)', () => {
 
   it('as tabelas novas têm a auditoria (menos o arquivo, que leva o conteúdo)', async () => {
     const triggers = (await api.banco.query<{ tabela: string }>("select c.relname as tabela from pg_trigger t join pg_class c on c.oid = t.tgrelid where t.tgname = 'auditoria_registro' and c.relname like 'instrucao%'")).rows.map((r) => r.tabela).sort();
-    expect(triggers).toEqual(['instrucao', 'instrucao_aplicacao', 'instrucao_config', 'instrucao_leitura', 'instrucao_material', 'instrucao_participacao']);
+    expect(triggers).toEqual(['instrucao', 'instrucao_aplicacao', 'instrucao_config', 'instrucao_foto', 'instrucao_leitura', 'instrucao_material', 'instrucao_participacao']);
     const feita = await api.banco.query("select 1 from auditoria where tabela = 'instrucao' and registro_id = $1", [instrucao]);
     expect(feita.rows.length).toBeGreaterThan(0);
   });
