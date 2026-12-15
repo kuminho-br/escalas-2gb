@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { consultaMensagem } from '@/api/ocorrencias';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
-import { atalhosDoTelefone, classeDe, diaCurto, emCurso, faseComHora, faseDoEmpenho, hora, ROTULO_DO_HORARIO, tituloDe } from './formatos';
+import { atalhosDoTelefone, classeDe, diaCurto, emCurso, faseComHora, faseDoEmpenho, hora, ordemDosBotoes, ROTULO_DO_HORARIO, tituloDe } from './formatos';
 import { LinhaDoTempo } from './LinhaDoTempo';
 import { IconeDaViatura, SeloDoEstado } from './pecas';
 import { LinhaDoToque } from './Toque';
@@ -224,7 +224,7 @@ function Empenho({ empenho: e, horarios, soLeitura }: { empenho: EmpenhoDaOcorre
       {marca && (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-auto text-apoio font-medium first-letter:uppercase">{faseComHora(fase, desde)}</span>
-          {e.proximos.map((h, i) => (
+          {ordemDosBotoes(e.proximos).map((h, i) => (
             <Button key={h} variant={i ? 'discreto' : 'secundario'} size="sm" className="max-md:h-11" disabled={horarios.gravando} aria-label={`${ROTULO_DO_HORARIO[h]}, ${viatura}`} onClick={() => void horarios.marcar(e.id, h)}>
               {ROTULO_DO_HORARIO[h]}
             </Button>

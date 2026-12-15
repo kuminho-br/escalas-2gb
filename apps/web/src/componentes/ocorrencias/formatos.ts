@@ -74,6 +74,9 @@ export const faseCurta = (fase: Fase): string => FASE[fase].curta;
 /** "no local desde 17h51". */
 export const faseComHora = (fase: Fase, desde: string): string => `${FASE[fase].curta} ${FASE[fase].liga} ${hora(desde)}`;
 
+/** A ordem dos botões: depois de "saiu do local", voltar ao zero é o principal; o hospital vem depois. */
+export const ordemDosBotoes = (proximos: HorarioDaGuarnicao[]): HorarioDaGuarnicao[] => [...proximos].sort((a, b) => Number(b === 'chegou_no_zero') - Number(a === 'chegou_no_zero'));
+
 const HORARIOS = Object.keys(ROTULO_DO_HORARIO) as HorarioDaGuarnicao[];
 /** O último horário marcado no empenho, ou null. */
 export const ultimoMarcado = (e: EmpenhoDaOcorrencia): HorarioDaGuarnicao | null => [...HORARIOS].reverse().find((h) => e.tempos[h]) ?? null;

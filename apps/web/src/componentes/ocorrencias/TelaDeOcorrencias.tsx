@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { useEhCelular } from '@/lib/useEhCelular';
 import { useEhTelaLarga } from '@/lib/useEhTelaLarga';
 import { cn } from '@/lib/utils';
+import { CelularDoChefe } from './CelularDoChefe';
 import { AbasPorEstado, ColunasPorEstado } from './ColunasPorEstado';
 import { DetalheDaOcorrencia, type AcaoDoDetalhe } from './DetalheDaOcorrencia';
 import { Formularios, type JanelaAberta } from './Formularios';
@@ -103,6 +104,11 @@ export function TelaDeOcorrencias({ eu, selecionada, aoEscolher }: { eu: Eu; sel
   }
 
   const { despacha, por } = servico.eu;
+  // quem não despacha e pode baixar uma guarnição é o chefe dela (a API só dá isso a quem despacha e ao chefe de serviço)
+  const minha = despacha ? undefined : servico.guarnicoes.find((g) => g.podeBaixar);
+  if (celular && minha) {
+    return <CelularDoChefe eu={eu} servico={servico} catalogos={catalogos} guarnicao={minha} acoes={acoes} horarios={horarios} selecionada={selecionada} aoEscolher={aoEscolher} velho={velho} />;
+  }
   const nadaParaVer = !despacha && !servico.eu.podeAssumir && !servico.ocorrencias.length;
   const lista = !sb || celular ? servico.ocorrencias : servico.ocorrencias.filter((o) => o.unidade.id === sb);
   const escolhida = servico.ocorrencias.find((o) => o.id === selecionada);
