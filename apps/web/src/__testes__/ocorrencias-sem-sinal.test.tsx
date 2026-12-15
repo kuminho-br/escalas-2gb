@@ -222,6 +222,8 @@ describe('o que não entra na fila', () => {
     const botao = await screen.findByRole('button', { name: 'Assumir o despacho' });
     semSinal();
     await userEvent.click(botao);
+    // a 6.212 pede a confirmação antes de assumir
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Assumir' }));
     expect(await screen.findByText('Sem sinal. Tente de novo quando o sinal voltar.')).toBeInTheDocument();
     expect(chamadasA(api.f, 'POST /api/ocorrencias/despacho/assumir')).toBe(0);
     expect(guardados()).toHaveLength(0);

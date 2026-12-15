@@ -113,19 +113,20 @@ describe('a chave do pedido', () => {
   });
 
   it('a baixa e a volta levam a hora do toque, e não a do envio; no futuro é recusada', async () => {
-    const baixa = (corpo: unknown, chave = randomUUID()) => comChave('chefe', 'POST', `/api/guarnicoes/${c.ids.abt}/baixa`, corpo, chave);
+    // a guarnição de apoio está livre (a ABT está empenhada em ocorrências de outros testes); quem despacha baixa e dá a volta
+    const baixa = (corpo: unknown, chave = randomUUID()) => comChave('desp', 'POST', `/api/guarnicoes/${c.ids.apoio}/baixa`, corpo, chave);
     expect(await erroDe(await baixa({ motivo: 'Pane na bomba', em: '2027-03-10T16:00:00Z' }), 400)).toBe('A hora não pode ser no futuro.');
     await corpoDe(await baixa({ motivo: 'Pane na bomba', em: '2027-03-10T13:00:00Z' }), 200);
-    const l = (await c.api.banco.query<{ desde: Date }>('select desde from guarnicao_baixa where guarnicao_id = $1 and voltou_em is null', [c.ids.abt])).rows[0]!;
+    const l = (await c.api.banco.query<{ desde: Date }>('select desde from guarnicao_baixa where guarnicao_id = $1 and voltou_em is null', [c.ids.apoio])).rows[0]!;
     expect(l.desde.toISOString()).toBe('2027-03-10T13:00:00.000Z');
-    const volta = (corpo: unknown) => comChave('chefe', 'POST', `/api/guarnicoes/${c.ids.abt}/voltou`, corpo);
+    const volta = (corpo: unknown) => comChave('desp', 'POST', `/api/guarnicoes/${c.ids.apoio}/voltou`, corpo);
     expect(await erroDe(await volta({ em: '2027-03-10T16:00:00Z' }), 400)).toBe('A hora não pode ser no futuro.');
     await corpoDe(await volta({ em: '2027-03-10T14:00:00Z' }), 200);
-    const v = (await c.api.banco.query<{ voltou_em: Date }>('select voltou_em from guarnicao_baixa where guarnicao_id = $1 order by desde desc limit 1', [c.ids.abt])).rows[0]!;
+    const v = (await c.api.banco.query<{ voltou_em: Date }>('select voltou_em from guarnicao_baixa where guarnicao_id = $1 order by desde desc limit 1', [c.ids.apoio])).rows[0]!;
     expect(v.voltou_em.toISOString()).toBe('2027-03-10T14:00:00.000Z');
     // sem corpo, vale a hora do servidor, como antes
     await corpoDe(await baixa({ motivo: 'Outra' }), 200);
-    await corpoDe(await comChave('chefe', 'POST', `/api/guarnicoes/${c.ids.abt}/voltou`, undefined), 200);
+    await corpoDe(await comChave('desp', 'POST', `/api/guarnicoes/${c.ids.apoio}/voltou`, undefined), 200);
   });
 
   it('um cabeçalho que não é uuid também é recusado nas rotas sem o middleware (nada de erro 500)', async () => {
