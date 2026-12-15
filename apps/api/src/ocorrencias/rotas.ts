@@ -13,6 +13,7 @@ import { lerCorpo } from '../erros.ts';
 import { grupamentoDe, leituraDa, pessoaNoInstante, type Pessoa } from './acesso.ts';
 import { cadastrosDasOcorrencias } from './cadastros.ts';
 import * as ciclo from './ciclo.ts';
+import { consultasDasOcorrencias } from './consultas.ts';
 import { mensagemDa } from './mensagem.ts';
 import { baixar, conferirBaixa, painel, voltar } from './painel.ts';
 
@@ -80,6 +81,7 @@ export function rotasOcorrencias(dep: { banco: Banco; auth: Auth; agora?: () => 
   const sessao = exigirSessao(dep.banco, dep.auth);
   for (const caminho of ['/ocorrencias', '/ocorrencias/*', '/empenhos/*', '/guarnicoes/:id/baixa', '/guarnicoes/:id/voltou', '/unidades/:u/ocorrencias/*']) r.use(caminho, sessao);
   cadastrosDasOcorrencias(r, dep);
+  consultasDasOcorrencias(r, dep);
 
   const agora = () => dep.agora?.() ?? new Date();
   const pessoa = (c: Context<AmbienteApi>, banco: Consulta = dep.banco) => pessoaNoInstante(banco, c.get('usuarioId'), agora());

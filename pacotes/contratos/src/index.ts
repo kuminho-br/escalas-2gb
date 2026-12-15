@@ -43,3 +43,4 @@ export * from './pedido-da-ficha.ts';
 export * from './notas.ts';
 export * from './ocorrencias.ts';
 export * from './ocorrencias-cadastros.ts';
+export * from './ocorrencias-consultas.ts';

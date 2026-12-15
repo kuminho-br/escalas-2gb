@@ -15,6 +15,14 @@ export const hora = (iso: string | Date): string => emRecife(new Date(iso)).hhmm
 export const horaDoCampo = (iso: string | Date): string => emRecife(new Date(iso)).hhmm;
 /** "14/12" de um 'aaaa-mm-dd'. */
 export const diaCurto = (dia: string): string => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+/** "14/12/2026" de um 'aaaa-mm-dd'. */
+export const diaCompleto = (dia: string): string => `${diaCurto(dia)}/${dia.slice(0, 4)}`;
+/** O dia de serviço `n` dias depois (ou antes, com `n` negativo) de um 'aaaa-mm-dd'. */
+export const somarDiasDeServico = (dia: string, n: number): string => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** "2h10" de uma duração em minutos. */
+export const duracao = (minutos: number): string => `${Math.floor(minutos / 60)}h${String(minutos % 60).padStart(2, '0')}`;
+/** A área como foi informada: "3,5 ha" ou "300 m²". */
+export const areaInformada = (a: { valor: number; unidade: 'm2' | 'ha' }): string => `${a.valor.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} ${a.unidade === 'ha' ? 'ha' : 'm²'}`;
 
 /**
  * O instante de um "17:32" digitado: o mais perto de `perto` entre a véspera, o dia e o seguinte dele, sem passar de `ate` nem ficar antes de `de`. Assim, às 00h30 um "23:50"
