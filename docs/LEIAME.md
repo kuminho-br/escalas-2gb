@@ -85,6 +85,7 @@
 | Documento | Para que serve | Quem cuida | Situação |
 |---|---|---|---|
 | [superpowers/plans/2026-11-16-roadmap-migracao.md](superpowers/plans/2026-11-16-roadmap-migracao.md) | Roadmap: a ordem das fases, a situação de cada entrega e as pendências conhecidas | PLANEJAMENTO | vigente |
+| [medidor-de-trafego.md](medidor-de-trafego.md) | O medidor de tráfego do banco (6.214): o que mede, onde ver (Configurações › Tráfego do banco) e a consulta SQL pronta para rodar direto no banco | DESENVOLVIMENTO | vigente |
 | [pendencias.md](pendencias.md) | Pendências conhecidas, achadas nas revisões e validações, ainda sem entrega | PLANEJAMENTO | vigente |
 | [superpowers/plans/LEIAME.md](superpowers/plans/LEIAME.md) | Índice dos planos: um por entrega ou lote, com a situação de cada um | DOCUMENTAÇÃO | vigente |
 
