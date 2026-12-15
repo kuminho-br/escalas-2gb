@@ -4,7 +4,7 @@ import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { HorarioDaGuarnicao, Ocorrencia, ServicoDeOcorrencias } from 'contratos';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { abrir, chamadasA, corpoEnviado } from './apoio';
 import { ABT101, ACIONADA, apiDeOcorrencias, DE_SERVICO, EM_ANDAMENTO, empenho, FINALIZADA, GUARNICOES, noCelular, noDiaDoServico, PODE_NADA, quando, servico, SOLDADO } from './apoio-ocorrencias';
 
@@ -212,8 +212,10 @@ describe('o toque duplo no botão grande', () => {
   });
 });
 
-describe('"Ajustar hora" quando a gravação falha no meio', () => {
-  const APAGADO = 'O horário de Saiu do local foi apagado. Marque de novo e ajuste a hora.';
+// 6.210.5: a falta de conexão no meio do ajuste não precisa mais de remendo: o apagar e a hora nova vão para a fila, na ordem, com a chave, e a tela já mostra a hora nova. A recusa da API continua sendo recusa.
+describe('"Ajustar hora" quando a conexão cai no meio', () => {
+  afterEach(() => localStorage.clear());
+  const guardados = (): { acao: { tipo: string; corpo?: { em: string } } }[] => JSON.parse(localStorage.getItem('fila-sem-sinal:u1') ?? '[]');
   const ajustar = async (api: Awaited<ReturnType<typeof tocar>>, falhas: Parameters<typeof apiDeOcorrencias>[1]) => {
     await userEvent.click(screen.getByRole('button', { name: 'Ajustar hora' }));
     const janela = await screen.findByRole('dialog', { name: 'Ajustar hora' });
@@ -223,41 +225,25 @@ describe('"Ajustar hora" quando a gravação falha no meio', () => {
     await userEvent.click(within(janela).getByRole('button', { name: 'Salvar hora' }));
     return janela;
   };
-  const semALinha = async () => {
-    expect(await screen.findByText(APAGADO)).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByText(LINHA)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Desfazer' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Ajustar hora' })).not.toBeInTheDocument();
-  };
 
-  it('a hora nova e a de antes não entram: a linha do toque sai e o aviso diz que o horário foi apagado', async () => {
-    const api = await tocar();
-    await ajustar(api, { [POSTA]: 'rede', 'GET /api/ocorrencias/servico': { status: 200, corpo: doChefe() } });
-    await semALinha();
-  });
-
-  it('a resposta do apagar se perde e a de antes não volta: o mesmo aviso', async () => {
+  it('o apagar e a hora nova ficam guardados, na ordem, e a tela já mostra a hora nova', async () => {
     const api = await tocar();
     await ajustar(api, { [APAGA]: 'rede', [POSTA]: 'rede', 'GET /api/ocorrencias/servico': { status: 200, corpo: doChefe() } });
-    await semALinha();
+    expect(await screen.findByText('Saiu do local às 18h40.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText(LINHA)).not.toBeInTheDocument();
+    expect(guardados().map((i) => i.acao.tipo)).toEqual(['desfazer', 'horario']);
+    expect(guardados()[1]!.acao.corpo!.em).toBe(new Date(quando('18h40')).toISOString());
+    // nenhum pedido a mais saiu: só o do toque
+    expect(chamadasA(api.f, POSTA)).toBe(1);
   });
 
-  it('a resposta do apagar se perde: a hora de antes é regravada, e a nova nem é tentada', async () => {
+  it('o apagar entrou e a hora nova não: a hora nova fica guardada, sem aviso de apagado', async () => {
     const api = await tocar();
-    const janela = await ajustar(api, { [APAGA]: 'rede' });
-    expect(await within(janela).findByRole('alert')).toHaveTextContent('Sem conexão com o servidor. Tente de novo.');
-    expect(chamadasA(api.f, POSTA)).toBe(2);
-    expect(corpoEnviado(api.f, POSTA)).toEqual({ horario: 'saiu_do_local', em: new Date(quando('18h52')).toISOString() });
-    expect(screen.getByText(LINHA)).toBeInTheDocument();
-  });
-
-  it('a resposta do apagar se perde mas nada foi apagado: a linha fica, sem aviso de apagado', async () => {
-    const api = await tocar();
-    const janela = await ajustar(api, { [APAGA]: 'rede', [POSTA]: { status: 400, corpo: { erro: 'Este horário já foi registrado.' } } });
-    expect(await within(janela).findByRole('alert')).toHaveTextContent('Sem conexão com o servidor. Tente de novo.');
-    expect(screen.queryByText(APAGADO)).not.toBeInTheDocument();
-    expect(screen.getByText(LINHA)).toBeInTheDocument();
+    await ajustar(api, { [POSTA]: 'rede', 'GET /api/ocorrencias/servico': { status: 200, corpo: doChefe() } });
+    expect(await screen.findByText('Saiu do local às 18h40.')).toBeInTheDocument();
+    expect(guardados().map((i) => i.acao.tipo)).toEqual(['horario']);
+    expect(screen.queryByText(/foi apagado/)).not.toBeInTheDocument();
   });
 
   it('o apagar recusado pela API não regrava nada', async () => {

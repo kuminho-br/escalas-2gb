@@ -4,8 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ServicoDeOcorrencias } from 'contratos';
 import { ArrowLeft, Plus, X } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
+import { useFila } from '@/api/fila-sem-sinal';
 import type { Eu } from '@/api/eu';
 import { consultaCatalogos, consultaServico, useAcoes, type Acoes } from '@/api/ocorrencias';
 import { BotaoDeAjuda } from '@/componentes/ajuda/BotaoDeAjuda';
@@ -15,6 +16,7 @@ import { Vazio } from '@/componentes/resposta/Vazio';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/componentes/ui/dialog';
+import { aplicarFila } from '@/lib/fila-sem-sinal';
 import { useEhCelular } from '@/lib/useEhCelular';
 import { useEhTelaLarga } from '@/lib/useEhTelaLarga';
 import { cn } from '@/lib/utils';
@@ -28,11 +30,18 @@ import { useHorarios } from './useHorarios';
 
 export const nomeDe = (eu: Eu) => `${eu.militar.postoGrad} ${eu.militar.nomeGuerra}`;
 
-/** O serviço, com a espera e a falha resolvidas num lugar só. A releitura que falha não apaga o que está na tela: avisa que ficou velho. */
+/**
+ * O serviço, com a espera e a falha resolvidas num lugar só. A releitura que falha não apaga o que está na tela: avisa que ficou velho. O que a pessoa fez sem sinal e ainda não foi enviado (a fila, 6.210.5) é
+ * deitado sobre a leitura do servidor: a tela mostra o servidor mais o que falta enviar, com `pendentes` para o selo "Não enviado".
+ */
 export function useServico() {
   const consulta = useQuery(consultaServico());
+  const fila = useFila();
+  // os nomes dos catálogos só fazem falta para desenhar o que está na fila
+  const catalogos = useQuery({ ...consultaCatalogos(), enabled: fila.itens.length > 0 });
+  const servico = useMemo(() => (consulta.data ? aplicarFila(consulta.data, fila.itens, catalogos.data) : undefined), [consulta.data, fila.itens, catalogos.data]);
   const velho = consulta.isError && consulta.data ? `Não deu para atualizar agora. O que está na tela é de ${hora(new Date(consulta.dataUpdatedAt))}.` : null;
-  return { servico: consulta.data, erro: consulta.isError && !consulta.data ? mensagemDe(consulta.error) : null, velho, tentar: () => void consulta.refetch() };
+  return { servico, erro: consulta.isError && !consulta.data ? mensagemDe(consulta.error) : null, velho, tentar: () => void consulta.refetch(), fila };
 }
 
 export function FalhaDoServico({ erro, tentar }: { erro: string; tentar: () => void }) {

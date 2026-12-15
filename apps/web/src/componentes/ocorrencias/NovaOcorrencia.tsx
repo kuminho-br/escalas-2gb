@@ -24,7 +24,7 @@ export function NovaOcorrencia({ ocorrencia: o, catalogos, sbSugerida, quem, aco
   quem: string;
   acoes: Acoes;
   aoFechar: () => void;
-  aoRegistrar?: (o: Ocorrencia) => void;
+  aoRegistrar?: (o: { id: string }) => void;
 }) {
   // as SBs que se escolhem (as que atendem ocorrências), com a mãe de cada uma, que vem da árvore do grupamento
   const dasSbs = catalogos.unidades.map((u) => ({ id: u.id, sigla: u.sigla, maeId: catalogos.arvore.find((x) => x.id === u.id)?.maeId ?? null }));

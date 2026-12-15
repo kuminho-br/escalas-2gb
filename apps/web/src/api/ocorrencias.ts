@@ -1,14 +1,16 @@
 // O registro de ocorrências (6.210.2), sobre as rotas da 6.210.1 (pacotes/contratos/src/ocorrencias.ts). A tela relê o serviço a cada 10 segundos enquanto está aberta e visível
 // (o TanStack Query para o intervalo com a aba escondida) e logo depois de cada ação da própria pessoa.
-import { queryOptions, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { queryOptions, useQueryClient } from '@tanstack/react-query';
 import type {
   AlteracaoDaOcorrencia, BaixaDaGuarnicao, CatalogosDeOcorrencias, FinalizacaoDaOcorrencia, HorarioDaGuarnicao, MensagemDaOcorrencia, NovaOcorrencia, NovoAndamento, NovoEmpenho, NovoHorario, Ocorrencia,
   ServicoDeOcorrencias,
 } from 'contratos';
 import { useMemo } from 'react';
 import { pedir } from './cliente';
+import { useFila } from './fila-sem-sinal';
+import { CHAVE_DO_SERVICO, ehOcorrencia, guardarOcorrencia } from './ocorrencias-cache';
+import type { AcaoDaFila } from '@/lib/fila-sem-sinal';
 
-const CHAVE_DO_SERVICO = ['ocorrencias', 'servico'] as const;
 export const DE_QUANTO_EM_QUANTO = 10_000;
 
 export const consultaServico = () =>
@@ -21,16 +23,13 @@ export const consultaCatalogos = () =>
 export const consultaMensagem = (id: string, atualizadoEm: string) =>
   queryOptions({ queryKey: ['ocorrencias', 'mensagem', id, atualizadoEm], queryFn: () => pedir<MensagemDaOcorrencia>('GET', `/api/ocorrencias/${id}/mensagem`), retry: false, staleTime: Infinity });
 
-/** A ocorrência que a gravação devolveu entra na lista na hora; a releitura logo em seguida traz o resto (as guarnições, a versão). */
-function guardar(queryClient: QueryClient, o: Ocorrencia) {
-  queryClient.setQueryData<ServicoDeOcorrencias>(CHAVE_DO_SERVICO, (s) =>
-    s && { ...s, ocorrencias: s.ocorrencias.some((x) => x.id === o.id) ? s.ocorrencias.map((x) => (x.id === o.id ? o : x)) : [o, ...s.ocorrencias] },
-  );
-}
-
-/** As ações sobre o serviço. Depois de cada uma (também da recusada) a tela relê: o que outra pessoa fez no meio aparece na hora. */
+/**
+ * As ações sobre o serviço. Cada uma passa pela fila sem sinal (6.210.5): com sinal vai na hora; sem sinal fica guardada no aparelho e a ação devolve só o `{ id }`. Depois de cada uma (também da recusada) a tela relê:
+ * o que outra pessoa fez no meio aparece na hora. "Assumir o despacho" fica fora da fila: depende do servidor na hora.
+ */
 export function useAcoes() {
   const queryClient = useQueryClient();
+  const { fazer: naFila, exigirSinal } = useFila();
   return useMemo(() => {
     const reler = () => queryClient.invalidateQueries({ queryKey: CHAVE_DO_SERVICO });
     const fazer = async <T,>(f: () => Promise<T>): Promise<T> => {
@@ -40,25 +39,39 @@ export function useAcoes() {
         void reler();
       }
     };
-    const daOcorrencia = (metodo: 'POST' | 'PATCH' | 'DELETE', caminho: string, corpo?: unknown) =>
+    /** Envia (ou guarda) a ação; a ocorrência que a API devolve entra na lista na hora. Guardada, só o id se sabe. */
+    const daOcorrencia = (acao: AcaoDaFila, id: string): Promise<{ id: string }> =>
       fazer(async () => {
-        const o = await pedir<Ocorrencia>(metodo, caminho, corpo);
-        guardar(queryClient, o);
-        return o;
+        const r = await naFila<unknown>(acao);
+        if (ehOcorrencia(r)) {
+          guardarOcorrencia(queryClient, r);
+          return r;
+        }
+        return { id };
       });
+    const doServidor = <T,>(acao: AcaoDaFila): Promise<T | null> => fazer(() => naFila<T>(acao));
+    const novoId = () => crypto.randomUUID();
     return {
-      acionar: (corpo: NovaOcorrencia) => daOcorrencia('POST', '/api/ocorrencias', corpo),
-      alterar: (id: string, corpo: AlteracaoDaOcorrencia) => daOcorrencia('PATCH', `/api/ocorrencias/${id}`, corpo),
-      andamento: (id: string, corpo: NovoAndamento) => daOcorrencia('POST', `/api/ocorrencias/${id}/andamentos`, corpo),
-      finalizar: (id: string, corpo: FinalizacaoDaOcorrencia) => daOcorrencia('POST', `/api/ocorrencias/${id}/finalizar`, corpo),
-      reabrir: (id: string) => daOcorrencia('POST', `/api/ocorrencias/${id}/reabrir`),
-      empenhar: (ocorrenciaId: string, corpo: NovoEmpenho) => daOcorrencia('POST', `/api/ocorrencias/${ocorrenciaId}/empenhos`, corpo),
-      marcarHorario: (empenhoId: string, corpo: NovoHorario) => daOcorrencia('POST', `/api/empenhos/${empenhoId}/horarios`, corpo),
-      desfazerHorario: (empenhoId: string, horario: HorarioDaGuarnicao) => daOcorrencia('DELETE', `/api/empenhos/${empenhoId}/horarios/${horario}`),
-      baixar: (guarnicaoId: string, corpo: BaixaDaGuarnicao) => fazer(() => pedir<{ id: string }>('POST', `/api/guarnicoes/${guarnicaoId}/baixa`, corpo)),
-      voltou: (guarnicaoId: string) => fazer(() => pedir<{ id: string }>('POST', `/api/guarnicoes/${guarnicaoId}/voltou`)),
-      assumir: () => fazer(() => pedir<ServicoDeOcorrencias['eu']>('POST', '/api/ocorrencias/despacho/assumir')),
+      acionar: (corpo: NovaOcorrencia) => {
+        const id = novoId();
+        return daOcorrencia({ tipo: 'acionar', corpo: { ...corpo, id, acionadaEm: corpo.acionadaEm ?? new Date().toISOString() } }, id);
+      },
+      alterar: (id: string, corpo: AlteracaoDaOcorrencia) => daOcorrencia({ tipo: 'alterar', ocorrenciaId: id, corpo }, id),
+      andamento: (id: string, corpo: NovoAndamento) => daOcorrencia({ tipo: 'andamento', ocorrenciaId: id, corpo: { ...corpo, id: novoId() } }, id),
+      finalizar: (id: string, corpo: FinalizacaoDaOcorrencia) => daOcorrencia({ tipo: 'finalizar', ocorrenciaId: id, corpo }, id),
+      reabrir: (id: string) => daOcorrencia({ tipo: 'reabrir', ocorrenciaId: id }, id),
+      empenhar: (ocorrenciaId: string, corpo: NovoEmpenho) => daOcorrencia({ tipo: 'empenhar', ocorrenciaId, corpo: { ...corpo, id: novoId() } }, ocorrenciaId),
+      marcarHorario: (empenhoId: string, corpo: NovoHorario) => daOcorrencia({ tipo: 'horario', empenhoId, corpo }, empenhoId),
+      desfazerHorario: (empenhoId: string, horario: HorarioDaGuarnicao) => daOcorrencia({ tipo: 'desfazer', empenhoId, horario }, empenhoId),
+      baixar: (guarnicaoId: string, corpo: BaixaDaGuarnicao) => doServidor<{ id: string }>({ tipo: 'baixar', guarnicaoId, corpo }),
+      voltou: (guarnicaoId: string) => doServidor<{ id: string }>({ tipo: 'voltou', guarnicaoId }),
+      assumir: () =>
+        fazer(() => {
+          // o servidor decide quem despacha: sem sinal não há o que guardar
+          exigirSinal();
+          return pedir<ServicoDeOcorrencias['eu']>('POST', '/api/ocorrencias/despacho/assumir');
+        }),
     };
-  }, [queryClient]);
+  }, [queryClient, naFila, exigirSinal]);
 }
 export type Acoes = ReturnType<typeof useAcoes>;
