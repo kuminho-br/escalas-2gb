@@ -192,6 +192,7 @@
 | [2026-12-15-fase6-213-economia-de-trafego.md](2026-12-15-fase6-213-economia-de-trafego.md) | 6.213: a economia de tráfego do banco | PLANEJAMENTO | em produção (#718) |
 | [2026-12-15-fase6-214-medidor-de-trafego.md](2026-12-15-fase6-214-medidor-de-trafego.md) | 6.214: o medidor de tráfego por rota (migração 0110) | PLANEJAMENTO | em produção (#716) |
 | [2026-12-15-fase6-210-5-ocorrencias-fila-sem-sinal.md](2026-12-15-fase6-210-5-ocorrencias-fila-sem-sinal.md) | 6.210.5: ocorrências, a fila sem sinal (migração 0111) | PLANEJAMENTO | com a DESENVOLVIMENTO |
+| [2026-12-15-fase6-215-segundo-corte-do-trafego.md](2026-12-15-fase6-215-segundo-corte-do-trafego.md) | 6.215: o segundo corte do tráfego do banco | PLANEJAMENTO | com a DESENVOLVIMENTO 2 |
 | [2026-12-12-fase6-176-acabamentos-da-pipeline.md](2026-12-12-fase6-176-acabamentos-da-pipeline.md) | 6.176: os acabamentos da pipeline de 11 e 12/12 (o âmbar das permutas, o PDF com a aba bloqueada, a pesquisa guardada, a Gestão à vista guardada, o contorno do Em choque e dois testes) | PLANEJAMENTO | em produção (#632) |
 | [2026-12-12-fase6-177-codigo-vale-7-dias.md](2026-12-12-fase6-177-codigo-vale-7-dias.md) | 6.177: o código de acesso vale 7 dias, até 3 vivos por militar, e as tentativas contam por militar (migração 0096) | PLANEJAMENTO | em produção (#624) |
 | [2026-12-10-fase6-163-1-resto-do-adjunto.md](2026-12-10-fase6-163-1-resto-do-adjunto.md) | 6.163.1: o aviso do graduado de dia com menos consultas, também no serviço sem escala, e o teste do lote | PLANEJAMENTO | em produção (#597) |
