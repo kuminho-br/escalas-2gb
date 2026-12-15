@@ -1,7 +1,10 @@
 import type { ImagemDoModulo } from 'contratos';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { aplicarTema } from '@/lib/tema-da-inicial';
 import { guardarUnidade } from '@/lib/unidade-de-trabalho';
 import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
 
@@ -15,8 +18,8 @@ const lista = (extra: Record<string, Partial<ImagemDoModulo>> = {}): ImagemDoMod
 const PROPRIA = { origem: 'propria', daUnidade: { id: 'u-1sb', sigla: '1ª SB' }, postaPor: '1º SGT NOGUEIRA', postaEm: '2026-12-02T15:00:00.000Z' } as const;
 const HERDADA = { origem: 'herdada', daUnidade: { id: 'u-gb', sigla: '2º GB' }, postaPor: 'CAP MOURA', postaEm: '2026-12-01T15:00:00.000Z' } as const;
 
-function api(imagens: ImagemDoModulo[], extra: Parameters<typeof simularApi>[0] = {}) {
-  return simularApi({ '/api/eu': { status: 200, corpo: GESTOR }, [`GET ${ROTA}`]: { status: 200, corpo: imagens }, ...extra });
+function api(imagens: ImagemDoModulo[], extra: Parameters<typeof simularApi>[0] = {}, tema: 'padrao' | 'claro' | 'escuro' = 'padrao') {
+  return simularApi({ '/api/eu': { status: 200, corpo: { ...GESTOR, tema } }, [`GET ${ROTA}`]: { status: 200, corpo: imagens }, ...extra });
 }
 const abrirSecao = async () => {
   guardarUnidade('u-1sb');
@@ -90,5 +93,32 @@ describe('Imagens dos módulos (6.183)', () => {
     await userEvent.click(within(item(s, 'Quiz da instrução')).getByRole('button', { name: 'Pôr a foto da 1ª SB' }));
     fireEvent.change(within(s).getByLabelText('Foto do módulo'), { target: { files: [foto('relatorio.jpg', 'image/jpeg')] } });
     expect(await within(s).findByRole('alert')).toHaveTextContent('Escolha uma imagem JPG, PNG ou WebP.');
+  });
+});
+
+// 6.212: a amostra mostra o bloco como a tela inicial vai mostrá-lo no tema da conta (no Claro, o bloco claro).
+describe('Imagens dos módulos: a pré-visualização segue o tema da conta (6.212)', () => {
+  afterEach(() => aplicarTema('padrao'));
+
+  it('no Claro, as amostras levam a marca da amostra clara; no Padrão e no Escuro, não', async () => {
+    api(lista(), {}, 'claro');
+    const s = await abrirSecao();
+    const amostras = Array.from(s.querySelectorAll('.v5-carta'));
+    expect(amostras).toHaveLength(10);
+    for (const a of amostras) expect(a).toHaveAttribute('data-amostra', 'clara');
+  });
+
+  it('no Padrão, as amostras ficam como estão (escuras)', async () => {
+    api(lista());
+    const s = await abrirSecao();
+    for (const a of Array.from(s.querySelectorAll('.v5-carta'))) expect(a).not.toHaveAttribute('data-amostra');
+  });
+
+  it('o CSS do bloco claro vale também para a amostra: o fundo, a arte, o véu, a luz e a cor do texto', () => {
+    const css = readFileSync(join(process.cwd(), 'src', 'estilo-inicio-v5.css'), 'utf8').replace(/\r\n/g, '\n');
+    for (const parte of ['.v5-carta', '.v5-carta .fundo', '.v5-carta .fundo .arte-do-modulo', '.v5-carta .fundo::after', '.v5-carta .fundo .veu', '.v5-carta .luz']) {
+      const dentro = parte.replace('.v5-carta', ".v5-carta[data-amostra='clara']");
+      expect(css, parte).toContain(`${dentro}, :root[data-inicial='clara'] ${parte} {`);
+    }
   });
 });
