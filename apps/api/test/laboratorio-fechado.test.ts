@@ -1,5 +1,6 @@
 import { LABORATORIO_ABERTO, LABORATORIO_FECHADO } from 'contratos';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { criarApp } from '../src/app.ts';
 import { definirLaboratorioAberto, laboratorioAberto } from '../src/laboratorio/aberto.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
@@ -34,5 +35,39 @@ describe('o Laboratório fechado', () => {
     definirLaboratorioAberto(true);
     const r = await api.pedir('admin', 'GET', '/api/lab/postos', undefined, LAB);
     expect(await r.text()).not.toContain(FRASE);
+  });
+});
+
+// 6.217: o Laboratório fechado por inteiro: antes da checagem de migração e do espelho, nada responde 503, e as rotas do real que mexem no Laboratório também fecham.
+describe('o Laboratório fechado, antes de qualquer manutenção', () => {
+  it('/api/lab/* responde 404 mesmo com migração pendente (e, aberto, a pendência volta a valer: 503)', async () => {
+    const atrasado = criarApp({ banco: api.banco, auth: api.auth, migracoesEsperadas: ['9999_futura.sql'], intervaloMs: 0 });
+    definirLaboratorioAberto(false);
+    const fechado = await atrasado.request('http://localhost:8787/api/lab/postos', { headers: LAB });
+    expect(fechado.status).toBe(404);
+    expect(await fechado.json()).toEqual({ erro: FRASE });
+    definirLaboratorioAberto(true);
+    expect((await atrasado.request('http://localhost:8787/api/lab/postos', { headers: LAB })).status).toBe(503);
+  });
+
+  it('/api/laboratorio/eu fechado devolve null (e não 503 do espelho que não existe)', async () => {
+    definirLaboratorioAberto(false);
+    const r = await api.pedir('admin', 'GET', '/api/laboratorio/eu');
+    expect(r.status).toBe(200);
+    expect(await r.json()).toBeNull();
+    definirLaboratorioAberto(true);
+    // aberto, sem espelho neste banco, é a manutenção de sempre
+    expect((await api.pedir('admin', 'GET', '/api/laboratorio/eu')).status).toBe(503);
+  });
+
+  it('escolher o perfil e recomeçar o Laboratório fechado: 404 com a frase, para o administrador também', async () => {
+    definirLaboratorioAberto(false);
+    for (const [metodo, caminho, corpo] of [['PUT', '/api/laboratorio/perfil', { perfilId: '0f8b1c1e-6c1a-4a7e-9d2b-1a2b3c4d5e6f' }], ['POST', '/api/laboratorio/recomecar', {}]] as const) {
+      const r = await api.pedir('admin', metodo, caminho, corpo);
+      expect(r.status, caminho).toBe(404);
+      expect(await r.json(), caminho).toEqual({ erro: FRASE });
+    }
+    // sem sessão continua 401: fechar não abre nada
+    expect((await api.app.request('http://localhost:8787/api/laboratorio/eu')).status).toBe(401);
   });
 });
