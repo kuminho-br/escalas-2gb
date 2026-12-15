@@ -21,6 +21,7 @@ import { AjudaNaFaixa, Assumir, AvisoDeVelho, nomeDe } from './TelaDeOcorrencias
 import { LinhaDoToque } from './Toque';
 import { TrilhoDosHorarios } from './TrilhoDosHorarios';
 import { toqueAindaVale, type Horarios } from './useHorarios';
+import { chaveDaVolta, useTrava } from './useTrava';
 
 type Aba = 'minha' | 'todas' | 'guarnicao';
 const ABAS: { id: Aba; nome: string; Icone: typeof Bell }[] = [
@@ -52,6 +53,7 @@ export function CelularDoChefe({ eu, servico, catalogos, guarnicao, acoes, horar
 }) {
   const avisar = useAviso();
   const fila = useFila();
+  const trava = useTrava();
   const meu = empenhoNaLista(servico.ocorrencias, guarnicao.empenhoAbertoId);
   // o último toque foi num empenho desta guarnição: depois do "Chegou no zero" o "Desfazer" continua à mão
   const tocado = empenhoNaLista(servico.ocorrencias, horarios.toque?.empenhoId);
@@ -65,10 +67,11 @@ export function CelularDoChefe({ eu, servico, catalogos, guarnicao, acoes, horar
     if (selecionada) aoEscolher(undefined);
   };
   const voltar = () =>
-    void acoes.voltou(guarnicao.id).then(
-      () => avisar({ texto: `${viatura} voltou ao serviço.` }),
+    void trava.gravar(chaveDaVolta(guarnicao.id), () => acoes.voltou(guarnicao.id)).then(
+      (gravou) => gravou && avisar({ texto: `${viatura} voltou ao serviço.` }),
       (e: unknown) => avisar({ texto: mensagemDe(e), erro: true }),
     );
+  const voltando = trava.travada(chaveDaVolta(guarnicao.id));
   const agir = (o: Ocorrencia) => (acao: AcaoDoDetalhe) => {
     if (acao === 'andamento' || acao === 'finalizar') setJanela({ tipo: acao, ocorrenciaId: o.id });
   };
@@ -94,10 +97,10 @@ export function CelularDoChefe({ eu, servico, catalogos, guarnicao, acoes, horar
           (meu ? (
             <Minha o={meu.o} e={meu.e} aoAgir={agir(meu.o)} />
           ) : (
-            <SemOcorrencia guarnicao={guarnicao} aoVoltar={voltar} aoVerTodas={() => trocar('todas')} />
+            <SemOcorrencia guarnicao={guarnicao} aoVoltar={voltar} voltando={voltando} aoVerTodas={() => trocar('todas')} />
           ))}
         {aba === 'todas' && <Todas servico={servico} acoes={acoes} horarios={horarios} minha={meu?.o.id} selecionada={selecionada} aoEscolher={aoEscolher} />}
-        {aba === 'guarnicao' && <Guarnicao guarnicao={guarnicao} aoBaixar={() => setBaixando(true)} aoVoltar={voltar} />}
+        {aba === 'guarnicao' && <Guarnicao guarnicao={guarnicao} aoBaixar={() => setBaixando(true)} aoVoltar={voltar} voltando={voltando} />}
       </div>
 
       <div className="sticky bottom-0">
@@ -226,7 +229,7 @@ function BotoesDosHorarios({ empenho: e, horarios }: { empenho: EmpenhoDaOcorren
   );
 }
 
-function SemOcorrencia({ guarnicao: g, aoVoltar, aoVerTodas }: { guarnicao: GuarnicaoDoDia; aoVoltar: () => void; aoVerTodas: () => void }) {
+function SemOcorrencia({ guarnicao: g, aoVoltar, voltando, aoVerTodas }: { guarnicao: GuarnicaoDoDia; aoVoltar: () => void; voltando: boolean; aoVerTodas: () => void }) {
   const viatura = nomeDaGuarnicao(g);
   const s = g.situacao;
   return (
@@ -245,7 +248,7 @@ function SemOcorrencia({ guarnicao: g, aoVoltar, aoVerTodas }: { guarnicao: Guar
               : `Nenhuma ocorrência para a sua guarnição agora. Quando o despachante empenhar a ${viatura}, a ocorrência abre aqui.`}
       </p>
       {g.baixa && (
-        <Button className="h-11" onClick={aoVoltar}>
+        <Button className="h-11" disabled={voltando} onClick={aoVoltar}>
           Voltou ao serviço
         </Button>
       )}
@@ -308,7 +311,7 @@ function Todas({ servico, acoes, horarios, minha, selecionada, aoEscolher }: {
   );
 }
 
-function Guarnicao({ guarnicao: g, aoBaixar, aoVoltar }: { guarnicao: GuarnicaoDoDia; aoBaixar: () => void; aoVoltar: () => void }) {
+function Guarnicao({ guarnicao: g, aoBaixar, aoVoltar, voltando }: { guarnicao: GuarnicaoDoDia; aoBaixar: () => void; aoVoltar: () => void; voltando: boolean }) {
   const viatura = nomeDaGuarnicao(g);
   const empenhada = g.situacao.tipo === 'empenhada';
   return (
@@ -338,7 +341,7 @@ function Guarnicao({ guarnicao: g, aoBaixar, aoVoltar }: { guarnicao: GuarnicaoD
         <div className="grid gap-1.5 rounded-superficie bg-pendencia-fundo p-3 text-pendencia">
           <b>Baixada</b>
           <span>{textoDaBaixa(g.baixa)}</span>
-          <Button className="h-11" onClick={aoVoltar}>
+          <Button className="h-11" disabled={voltando} onClick={aoVoltar}>
             Voltou ao serviço
           </Button>
         </div>

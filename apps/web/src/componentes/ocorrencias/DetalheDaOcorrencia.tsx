@@ -24,7 +24,7 @@ export function rotaAte(o: Ocorrencia): string | null {
   return destino && `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino)}`;
 }
 
-export function DetalheDaOcorrencia({ ocorrencia: o, horarios, aoAgir, soLeitura, fechar }: {
+export function DetalheDaOcorrencia({ ocorrencia: o, horarios, aoAgir, soLeitura, fechar, reabrindo }: {
   ocorrencia: Ocorrencia;
   horarios: Horarios;
   aoAgir: (acao: AcaoDoDetalhe) => void;
@@ -32,6 +32,8 @@ export function DetalheDaOcorrencia({ ocorrencia: o, horarios, aoAgir, soLeitura
   soLeitura?: boolean;
   /** O botão de fechar, no alto, ao lado do estado. */
   fechar?: ReactNode;
+  /** "Reabrir" está gravando (ou acabou de gravar): o botão fica desligado, para o toque duplo não reabrir de novo. */
+  reabrindo?: boolean;
 }) {
   const aberta = o.estado !== 'finalizada';
   const anulada = o.encerramento?.motivo.contaNoMapa === 'nao_conta';
@@ -68,7 +70,7 @@ export function DetalheDaOcorrencia({ ocorrencia: o, horarios, aoAgir, soLeitura
             </Button>
           )}
           {!aberta && pode?.reabrir && (
-            <Button variant="secundario" onClick={() => aoAgir('reabrir')}>
+            <Button variant="secundario" disabled={reabrindo} onClick={() => aoAgir('reabrir')}>
               <Undo2 aria-hidden />
               Reabrir
             </Button>

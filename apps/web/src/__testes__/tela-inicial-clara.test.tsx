@@ -100,3 +100,49 @@ describe('o que não clareia com a tela inicial', () => {
     expect(ler('estilo.css')).toMatch(/--color-camada: #161C22;/);
   });
 });
+
+describe('o painel de avisos, translúcido sobre a foto (6.212, prancha dos temas)', () => {
+  const regra = (seletor: string) => {
+    const i = css().indexOf(seletor);
+    expect(i, seletor).toBeGreaterThan(-1);
+    return css().slice(i, css().indexOf('}', i));
+  };
+  const painel = () => regra(":root[data-inicial='clara'] [data-painel-de-avisos] {");
+  const foto = () => regra(":root[data-inicial='clara'] .foto-do-painel {");
+  const texto = () => regra(":root[data-inicial='clara'] [data-painel-de-avisos] :is(");
+
+  it('o painel fica branco a 82%, com contorno e sombra suaves e desfoque do que há atrás, como na prancha', () => {
+    expect(painel()).toMatch(/background: rgba\(255, 255, 255, \.82\)/);
+    expect(painel()).toMatch(/border-color: rgba\(28, 36, 48, \.16\)/);
+    expect(painel()).toMatch(/box-shadow: 0 6px 18px rgba\(28, 36, 48, \.10\)/);
+    expect(painel()).toMatch(/backdrop-filter: blur\(10px\)/);
+    expect(css()).toMatch(/\[data-inicial='clara'\] \[data-painel-de-avisos\] li \{[^}]*border-color: rgba\(28, 36, 48, \.12\)/);
+  });
+
+  it('a foto mora atrás do painel (a mesma da faixa, sob o véu claro), só no claro', () => {
+    expect(ler('componentes/inicio/AltoDaInicial.tsx')).toMatch(/aria-hidden[^>]*foto-do-painel|foto-do-painel[^>]*aria-hidden/);
+    expect(css()).toMatch(/\n\.foto-do-painel \{ display: none; \}/);
+    expect(foto()).toContain('display: block');
+    expect(foto()).toMatch(/linear-gradient\(180deg, rgba\(237, 239, 242, \.30\)/);
+    expect(foto()).toContain("url('/boas-vindas.jpg')");
+  });
+
+  // O pior caso: um ponto da foto preto (a foto tem pontos pretos), com só o início do véu por cima (o véu clareia mais para baixo). A mistura é feita nos canais sRGB, como o navegador faz.
+  const canais = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const lin = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const lum = (c: number[]) => 0.2126 * lin(c[0]!) + 0.7152 * lin(c[1]!) + 0.0722 * lin(c[2]!);
+  const contraste = (a: number[], b: number[]) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  const sobre = (frente: number[], alfa: number, fundo: number[]) => frente.map((c, i) => c * alfa + fundo[i]! * (1 - alfa));
+
+  it('o texto do painel lê com contraste de pelo menos 4,5 sobre a pior foto: texto secundário e botões em #3F4A58, título em tinta', () => {
+    const alfaDoPainel = Number(/background: rgba\(255, 255, 255, ([.\d]+)\)/.exec(painel())![1]);
+    const alfaDoVeu = Number(/linear-gradient\(180deg, rgba\(237, 239, 242, ([.\d]+)\)/.exec(foto())![1]);
+    const fundo = sobre([255, 255, 255], alfaDoPainel, sobre([237, 239, 242], alfaDoVeu, [0, 0, 0]));
+    const secundario = /color: (#[0-9A-Fa-f]{6})/.exec(texto())![1]!;
+    expect(contraste(canais(secundario), fundo)).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(canais('#1C2430'), fundo)).toBeGreaterThanOrEqual(4.5);
+    // o apagado de antes (#5B6675) não passava: é por isso que o painel o troca
+    expect(contraste(canais('#5B6675'), fundo)).toBeLessThan(4.5);
+    expect(css()).toMatch(/\[data-inicial='clara'\] \[data-painel-de-avisos\] button:hover \{[^}]*color: var\(--color-tinta\)/);
+  });
+});

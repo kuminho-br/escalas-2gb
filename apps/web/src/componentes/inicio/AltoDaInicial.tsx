@@ -49,7 +49,9 @@ export function AltoDaInicial({ eu, agora, avisos, painelDosAvisos, chegadaDaSau
         </div>
       </div>
       {comPainel && (
-        <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.avisos, chegadaDosCartoes)} className="cartao-da-chegada relative flex min-w-0 flex-col lg:min-h-0">
+        <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.avisos, chegadaDosCartoes)} className="cartao-da-chegada relative isolate flex min-w-0 flex-col lg:min-h-0">
+          {/* a foto atrás do painel: só aparece no tema Claro, em que o painel é translúcido (estilo-inicio-v5.css) */}
+          <div aria-hidden className="foto-do-painel pointer-events-none absolute inset-0 -z-10 rounded-superficie" />
           {/* ao lado da foto, o painel ocupa a altura dela e rola por dentro, sem esticar a linha */}
           <QuadroDeAvisos quadro={avisos} {...painelDosAvisos} className="max-h-[420px] lg:absolute lg:inset-0 lg:max-h-none" />
         </div>

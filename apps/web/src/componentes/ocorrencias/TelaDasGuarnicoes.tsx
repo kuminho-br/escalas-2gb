@@ -13,6 +13,7 @@ import { BaixarGuarnicao } from './BaixarGuarnicao';
 import { nomeDaGuarnicao, PainelDasGuarnicoes, ResumoDasGuarnicoes } from './GuarnicoesDoDia';
 import { FaixaSemSinal } from './SemSinal';
 import { AvisoDeVelho, FalhaDoServico, nomeDe, useServico } from './TelaDeOcorrencias';
+import { chaveDaVolta, useTrava } from './useTrava';
 
 export function TelaDasGuarnicoes({ eu }: { eu: Eu }) {
   const { servico, erro, velho, tentar, fila } = useServico();
@@ -20,17 +21,13 @@ export function TelaDasGuarnicoes({ eu }: { eu: Eu }) {
   const acoes = useAcoes();
   const avisar = useAviso();
   const [baixando, setBaixando] = useState<string | null>(null);
-  const [voltando, setVoltando] = useState(false);
+  const trava = useTrava();
 
   async function voltar(g: GuarnicaoDoDia) {
-    setVoltando(true);
     try {
-      await acoes.voltou(g.id);
-      avisar({ texto: `${nomeDaGuarnicao(g)} voltou ao serviço.` });
+      if (await trava.gravar(chaveDaVolta(g.id), () => acoes.voltou(g.id))) avisar({ texto: `${nomeDaGuarnicao(g)} voltou ao serviço.` });
     } catch (e) {
       avisar({ texto: mensagemDe(e), erro: true });
-    } finally {
-      setVoltando(false);
     }
   }
 
@@ -46,7 +43,7 @@ export function TelaDasGuarnicoes({ eu }: { eu: Eu }) {
       {!servico ? (
         erro ? <FalhaDoServico erro={erro} tentar={tentar} /> : <Espera altura={420} />
       ) : servico.guarnicoes.length ? (
-        <PainelDasGuarnicoes guarnicoes={servico.guarnicoes} ocorrencias={servico.ocorrencias} unidades={unidades} aoBaixar={(g) => setBaixando(g.id)} aoVoltar={(g) => void voltar(g)} voltando={voltando} />
+        <PainelDasGuarnicoes guarnicoes={servico.guarnicoes} ocorrencias={servico.ocorrencias} unidades={unidades} aoBaixar={(g) => setBaixando(g.id)} aoVoltar={(g) => void voltar(g)} voltando={(g) => trava.travada(chaveDaVolta(g.id))} />
       ) : (
         <Vazio titulo="Nenhuma guarnição para você ver agora." frase="Elas aparecem para quem está despachando, para quem está escalado nelas e para quem tem nível de acesso." />
       )}

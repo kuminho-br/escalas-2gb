@@ -15,7 +15,7 @@ import { Espera } from '@/componentes/resposta/Espera';
 import { Vazio } from '@/componentes/resposta/Vazio';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/componentes/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { useEhCelular } from '@/lib/useEhCelular';
 import { useEhTelaLarga } from '@/lib/useEhTelaLarga';
 import { cn } from '@/lib/utils';
@@ -27,6 +27,7 @@ import { diaCurto, hora, useAgora } from './formatos';
 import { FaixaSemSinal } from './SemSinal';
 import { ResumoDasGuarnicoes } from './GuarnicoesDoDia';
 import { useHorarios } from './useHorarios';
+import { chaveDaReabertura, useTrava } from './useTrava';
 
 export const nomeDe = (eu: Eu) => `${eu.militar.postoGrad} ${eu.militar.nomeGuerra}`;
 
@@ -60,31 +61,50 @@ export const AvisoDeVelho = ({ texto }: { texto: string }) => (
   </p>
 );
 
-/** "Assumir o despacho", para quem está de serviço e não despacha. */
+/** "Assumir o despacho", para quem está de serviço e não despacha. Pede confirmação: assumir vale até as 08h e passa a registrar e empenhar em nome da pessoa. */
 export function Assumir({ servico, acoes }: { servico: ServicoDeOcorrencias; acoes: Acoes }) {
   const avisar = useAviso();
+  const [confirmando, setConfirmando] = useState(false);
   const [assumindo, setAssumindo] = useState(false);
   if (!servico.eu.podeAssumir) return null;
   const minha = servico.guarnicoes.find((g) => g.podeBaixar);
+  const assumir = () => {
+    setAssumindo(true);
+    void acoes
+      .assumir()
+      .then(
+        () => avisar({ texto: 'Você assumiu o despacho até as 08h.' }),
+        (e: unknown) => avisar({ texto: mensagemDe(e), erro: true }),
+      )
+      .finally(() => {
+        setAssumindo(false);
+        setConfirmando(false);
+      });
+  };
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-superficie border border-linha bg-superficie py-2 pr-2 pl-3.5 text-apoio text-tinta">
       <span>Você está de serviço{minha ? ` na ${minha.viatura ?? minha.nome}` : ''} e não está despachando.</span>
-      <Button
-        variant="secundario"
-        ocupado={assumindo ? 'Assumindo…' : undefined}
-        onClick={() => {
-          setAssumindo(true);
-          void acoes
-            .assumir()
-            .then(
-              () => avisar({ texto: 'Você assumiu o despacho até as 08h.' }),
-              (e: unknown) => avisar({ texto: mensagemDe(e), erro: true }),
-            )
-            .finally(() => setAssumindo(false));
-        }}
-      >
+      <Button variant="secundario" onClick={() => setConfirmando(true)}>
         Assumir o despacho
       </Button>
+      {confirmando && (
+        <Dialog open onOpenChange={(aberta) => !aberta && !assumindo && setConfirmando(false)}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Assumir o despacho até as 08h?</DialogTitle>
+              <DialogDescription>Você passa a registrar e empenhar ocorrências do grupamento até o fim deste serviço.</DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2 sm:justify-start">
+              <Button type="button" ocupado={assumindo ? 'Assumindo…' : undefined} onClick={assumir}>
+                Assumir
+              </Button>
+              <Button type="button" variant="discreto" disabled={assumindo} onClick={() => setConfirmando(false)}>
+                Cancelar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
@@ -98,6 +118,7 @@ export function TelaDeOcorrencias({ eu, selecionada, aoEscolher }: { eu: Eu; sel
   const acoes = useAcoes();
   const avisar = useAviso();
   const horarios = useHorarios(acoes);
+  const trava = useTrava();
   const agora = useAgora();
   const celular = useEhCelular();
   const larga = useEhTelaLarga(1280);
@@ -124,12 +145,12 @@ export function TelaDeOcorrencias({ eu, selecionada, aoEscolher }: { eu: Eu; sel
   const agir = (acao: AcaoDoDetalhe) => {
     if (!escolhida) return;
     if (acao !== 'reabrir') return setJanela({ tipo: acao === 'empenhar' ? 'empenho' : acao, ocorrenciaId: escolhida.id });
-    void acoes.reabrir(escolhida.id).then(
-      () => avisar({ texto: 'Ocorrência reaberta. Ela volta para "Em andamento".' }),
+    void trava.gravar(chaveDaReabertura(escolhida.id), () => acoes.reabrir(escolhida.id)).then(
+      (gravou) => gravou && avisar({ texto: 'Ocorrência reaberta. Ela volta para "Em andamento".' }),
       (e: unknown) => avisar({ texto: mensagemDe(e), erro: true }),
     );
   };
-  const detalhe = (fechar?: React.ReactNode) => escolhida && <DetalheDaOcorrencia key={escolhida.id} ocorrencia={escolhida} horarios={horarios} aoAgir={agir} fechar={fechar} />;
+  const detalhe = (fechar?: React.ReactNode) => escolhida && <DetalheDaOcorrencia key={escolhida.id} ocorrencia={escolhida} horarios={horarios} aoAgir={agir} fechar={fechar} reabrindo={trava.travada(chaveDaReabertura(escolhida.id))} />;
   const janelas = (
     <Formularios
       janela={janela}

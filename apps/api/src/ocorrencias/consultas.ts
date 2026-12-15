@@ -16,6 +16,7 @@ import { planilhaDoEspelho, planilhaDosIncendios, TIPO_DA_PLANILHA } from './pla
 
 export const MSG_SEM_ACESSO_AOS_NUMEROS = 'Você não tem acesso às ocorrências do grupamento.';
 const MSG_DIA_INVALIDO = 'Use o dia de serviço no formato aaaa-mm-dd.';
+const MSG_DIA_FUTURO = 'Esse dia ainda não começou.';
 const emOrdem = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { numeric: true });
 
 const estadoDaTabela = (l: ciclo.Linha): FiltroDeEstado => (l.estado === 'finalizada' ? (l.conta_no_mapa === 'nao_conta' ? 'anulada' : 'finalizada') : l.estado);
@@ -173,6 +174,8 @@ export function consultasDasOcorrencias(r: Hono<AmbienteApi>, dep: { banco: Banc
       const so = lida.error.issues.length === 1 && lida.error.issues[0]!.path[0] === 'dia';
       return { ok: false, resposta: so ? c.json({ erro: MSG_DIA_INVALIDO }, 400) : recusaDoEsquema(c, lida.error) };
     }
+    // o dia de serviço vira às 08h: o que corre vale, o seguinte ainda não começou (com a folga do relógio do aparelho, que calcula o dia)
+    if (lida.data.dia && lida.data.dia > diaDeServico(new Date(agora().getTime() + ciclo.FOLGA_DO_RELOGIO))) return { ok: false, resposta: c.json({ erro: MSG_DIA_FUTURO }, 400) };
     return { ok: true, dados: lida.data };
   };
   /** A leitura dos números: a pessoa precisa de um caminho até as ocorrências do grupamento. */
