@@ -35,8 +35,12 @@
 | 4. Montagem da escala | Montar e conferir a escala do mês à mão, nas telas de trabalho | Você e os escalantes | concluída |
 | 5. Pecúlio | A base de militares do 2º GB inteiro e o módulo Pecúlio | Você e a administração do GB | concluída |
 | 6.210 | O registro de ocorrências do 2º GB, módulo novo migrado do AppSheet (ideia `docs/ideias/ocorrencias.md`, modelada com o usuário em 14/12 pela CONCEPÇÃO): o despachante pela escala, o empenho da guarnição do dia, a linha do tempo do andamento, os horários por guarnição, o painel diário, a taxonomia e os motivos como catálogos, o endereço e o mapa (Google Maps), o Espelho do Mapa e o relatório de incêndios florestais, a fila sem sinal. Em etapas: 6.210.1 o ciclo da ocorrência com o despachante, as guarnições pela escala, o painel, o endereço e o mapa; 6.210.2 o Espelho e o relatório de incêndios florestais; 6.210.3 a fila sem sinal. Espera: os mockups da DESIGN (recebeu o documento), a conta do Google Cloud da unidade (do usuário) e a confirmação das duas escolhas da CONCEPÇÃO | Sem plano; espera os mockups |
-| 6.204 | Instruções: a foto obrigatória no registro e o registro até o fim do dia de serviço (ideia `docs/ideias/instrucoes.md`, decisões 13 a 16, modelada com o usuário em 14/12 pela CONCEPÇÃO): o registro só se envia com pelo menos uma foto, reduzida no celular (1600 px, JPEG, ~300 KB); o gestor e a SICT excluem fotos; a SICT apaga as fotos de um mês da unidade (o registro fica, com "foto apagada em …"); quem não é gestor registra até as 08h do dia seguinte. Migração 0107 | Plano pronto: [2026-12-14-fase6-204-fotos-da-instrucao-e-dia-de-servico.md](2026-12-14-fase6-204-fotos-da-instrucao-e-dia-de-servico.md) |
-| 6.205 | Instruções e Quiz saem do Laboratório para o real (ideia `instrucoes.md`, decisões 12 e 17, e `quiz.md`, decisões 14 a 21): o cronograma e o quiz no real, com o efetivo real, começando vazios; o Laboratório fica sem eles; "Como funcionam os pontos" na sala e na ajuda; quem montou o baralho (e o autor do original, nas cópias) não compete, mas pode conduzir. Sem migração; depois da 6.204 | Plano pronto: [2026-12-14-fase6-205-instrucoes-e-quiz-no-real.md](2026-12-14-fase6-205-instrucoes-e-quiz-no-real.md) |
+| 6.208 | O tema da conta: Padrão e Escuro (item 195, mockup aprovado pelo usuário em 15/12): a escolha nas Preferências, da conta, em todo aparelho; as cores escuras das telas internas; PDF sempre claro, Destaques e a animação de entrada sempre escuros. Migração 0108 | Plano pronto: [2026-12-14-fase6-208-tema-escuro.md](2026-12-14-fase6-208-tema-escuro.md); com a DESENVOLVIMENTO |
+| 6.208.1 | A tela inicial clara e a opção Claro (item 195). Sem migração; depois da 6.208 | Plano pronto: [2026-12-14-fase6-208-1-tela-inicial-clara.md](2026-12-14-fase6-208-1-tela-inicial-clara.md) |
+| 6.210.1 | Ocorrências: o modelo, os cadastros e o ciclo na API (migração 0109) | Plano pronto: [2026-12-14-fase6-210-1-ocorrencias-modelo-e-ciclo.md](2026-12-14-fase6-210-1-ocorrencias-modelo-e-ciclo.md); pronta no #706, recebendo dois acertos |
+| 6.210.2 | Ocorrências: as telas do serviço (o despachante, o celular do chefe, os formulários, as guarnições do dia; o menu do módulo) | Plano pronto: [2026-12-14-fase6-210-2-ocorrencias-telas-do-servico.md](2026-12-14-fase6-210-2-ocorrencias-telas-do-servico.md); com a DESENVOLVIMENTO 2 |
+| 6.210.3 | Ocorrências: o endereço e o mapa (Google Maps; sem a chave da conta da unidade, o estado "sem mapa") | Plano pronto: [2026-12-14-fase6-210-3-ocorrencias-endereco-e-mapa.md](2026-12-14-fase6-210-3-ocorrencias-endereco-e-mapa.md) |
+| 6.210.4 | Ocorrências: a Tabela e o Histórico, o Espelho do Mapa e os Incêndios florestais | Plano pronto: [2026-12-14-fase6-210-4-ocorrencias-tabela-espelho-e-incendios.md](2026-12-14-fase6-210-4-ocorrencias-tabela-espelho-e-incendios.md) |
 | 6. Usuários e módulos | Tipos de usuário, contas, acesso por lotação, tela inicial | Todos os militares | concluída |
 | 7. Visualização de escalas | Estados da escala (prévia, publicada, retificada), Minha escala, próprio voluntariado | Todos os militares | concluída; recebe as melhorias vistas no piloto |
 | 8. Primeiro mês real | Distribuições automáticas, documento e o piloto | ~5 escalantes (piloto 1ª SB) | **em andamento** (o piloto de dezembro) |
@@ -59,14 +63,14 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 
 **A fila agora** (14/12/2026; o usuário saiu à tarde: "cuida da pipeline e crie/implemente o máximo de planos possíveis", com as duas sessões de desenvolvimento em paralelo):
 
-**A fila agora** (14/12/2026, à noite; o usuário: a saída do Laboratório é o mais urgente do módulo de instruções):
+**A fila agora** (15/12/2026, madrugada; o usuário fora desde 14/12 à noite: "cuide da pipeline. implemente todas os planos e tbm pode fazer pequenos ajustes"):
 
-1. **6.204** Instruções: a foto obrigatória no registro e o registro até o fim do dia de serviço (migração 0107): com a DESENVOLVIMENTO desde 14/12.
-2. **6.205** Instruções e Quiz saem do Laboratório para o real (sem migração): com a DESENVOLVIMENTO 2 desde 14/12; mescla depois da 6.204.
+1. **6.210.1** Ocorrências, o modelo e o ciclo (migração 0109): pronta no #706; a DESENVOLVIMENTO faz dois acertos (a guarnição presa como Empenhada depois das 08h; o chefe lê as outras do dia sem os dados das vítimas, provisório até o usuário).
+2. **6.208** O tema da conta, Padrão e Escuro (migração 0108): com a DESENVOLVIMENTO.
+3. **6.210.2** Ocorrências, as telas do serviço: com a DESENVOLVIMENTO 2, a partir do contrato da 6.210.1.
+4. **6.208.1**, **6.210.3** e **6.210.4**: planos prontos, em seguida.
 
-Depois: os assuntos que esperam a modelagem com o usuário, a 6.82 (a escala dos oficiais refeita) e o item 195 (o tema claro e escuro).
-
-O registro de ocorrências (6.210, módulo novo) entra depois dos mockups da DESIGN; a primeira etapa (6.210.1) vai à frente do que não é do piloto.
+Em produção em 15/12: a 6.204 (#701, migração 0107), a 6.205 (#700: as Instruções e o Quiz no real), a 6.206 (#704) e a 6.207 (#703).
 
 Em produção em 14/12: a 6.188 (#677), a 6.189 (#678), a 6.191 (#679, migração 0104), a 6.195 (#682), a 6.194 (#680) a 6.192 (#683, migração 0105), a 6.193 (#685, migração 0106), a 6.196 (#686), a 6.198 (#687), a 6.197 (#688), a 6.199 (#689), a 6.201 (#690), a 6.200 (#691), a 6.203 (#693) e a 6.202 (#694).
 
