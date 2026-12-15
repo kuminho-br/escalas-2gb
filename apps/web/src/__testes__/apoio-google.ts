@@ -6,6 +6,8 @@ type Opcoes = {
   sugestoes?: string[];
   /** A sugestão que falha, como o Google faz quando a cota acaba. */
   falhaDasSugestoes?: Error;
+  /** As primeiras N chamadas ao `importLibrary('maps')` falham (o Google já carregado, mas a biblioteca não vem). */
+  falhasDoImportDoMapa?: number;
 };
 
 export function googleDeMentira(opcoes: Opcoes = {}) {
@@ -22,6 +24,7 @@ export function googleDeMentira(opcoes: Opcoes = {}) {
       mapas.push(this.registro);
     }
     setCenter(p: { lat: number; lng: number }) { this.registro.centro = p; }
+    getCenter() { const c = this.registro.centro; return c ? { lat: () => c.lat, lng: () => c.lng } : undefined; }
     setZoom() {}
     panTo(p: { lat: number; lng: number }) { this.registro.centro = p; }
     fitBounds() {}
@@ -55,7 +58,16 @@ export function googleDeMentira(opcoes: Opcoes = {}) {
       },
     },
   };
-  const maps = { importLibrary: async (nome: keyof typeof bibliotecas) => bibliotecas[nome] } as unknown as GoogleMaps;
+  let faltaFalhar = opcoes.falhasDoImportDoMapa ?? 0;
+  const maps = {
+    importLibrary: async (nome: keyof typeof bibliotecas) => {
+      if (nome === 'maps' && faltaFalhar > 0) {
+        faltaFalhar--;
+        throw new Error('A biblioteca do mapa não veio.');
+      }
+      return bibliotecas[nome];
+    },
+  } as unknown as GoogleMaps;
   (window as unknown as { google: { maps: GoogleMaps } }).google = { maps };
   return {
     /** Os textos que foram pedidos às sugestões. */

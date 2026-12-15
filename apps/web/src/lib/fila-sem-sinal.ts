@@ -113,6 +113,22 @@ export function ajustarToque(itens: ItemDaFila[], empenhoId: string, horario: Ho
   return itens.map((x, j) => (j === i && x.acao.tipo === 'horario' ? { ...x, acao: { ...x.acao, corpo: { ...x.acao.corpo, em } } } : x));
 }
 
+/** Os itens que dependem de um acionamento que o sistema recusou: os da mesma ocorrência (pelo `ocorrenciaId`) e os dos empenhos criados nela (pelo `empenhoId`). Sem a ocorrência, nenhum deles entra. */
+export function dependentesDoAcionamento(itens: ItemDaFila[], acionamento: ItemDaFila): string[] {
+  if (acionamento.acao.tipo !== 'acionar') return [];
+  const ocorrenciaId = acionamento.acao.corpo.id;
+  const empenhos = new Set(itens.flatMap((i) => (i.acao.tipo === 'empenhar' && i.acao.ocorrenciaId === ocorrenciaId ? [i.acao.corpo.id] : [])));
+  return itens
+    .filter((i) => i.chave !== acionamento.chave && !i.recusa)
+    .filter((i) => {
+      const a = i.acao;
+      if ('ocorrenciaId' in a) return a.ocorrenciaId === ocorrenciaId;
+      if ('empenhoId' in a) return empenhos.has(a.empenhoId);
+      return false;
+    })
+    .map((i) => i.chave);
+}
+
 const pendentesVazios = (): Pendentes => ({ ocorrencias: new Set(), andamentos: new Set(), empenhos: new Set(), horarios: new Set(), guarnicoes: new Set() });
 
 /** Deita os itens ainda não enviados (e não recusados) sobre a leitura, na ordem. O item cujo alvo não está na leitura é pulado (fica na fila); o que a leitura já tem não se repete. */

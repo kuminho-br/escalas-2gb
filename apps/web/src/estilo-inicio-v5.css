@@ -112,9 +112,13 @@
    O texto secundário e os botões vão a #3F4A58: o apagado (#5B6675) dá 3,8:1 sobre a pior foto (um ponto preto) e este dá 5,9:1; o título fica na tinta (10,2:1). */
 .foto-do-painel { display: none; }
 :root[data-inicial='clara'] .foto-do-painel { display: block; background: linear-gradient(180deg, rgba(237, 239, 242, .30), rgba(237, 239, 242, .62) 58%, var(--fundo-da-inicial)), url('/boas-vindas.jpg') 100% 40% / cover; }
+/* abaixo de 1024 px o texto escuro precisa do véu mais forte, o mesmo da foto da faixa */
+@media (max-width: 63.999rem) {
+  :root[data-inicial='clara'] .foto-do-painel { background: linear-gradient(180deg, rgba(237, 239, 242, .74), rgba(237, 239, 242, .84) 58%, var(--fundo-da-inicial)), url('/boas-vindas.jpg') 100% 40% / cover; }
+}
 :root[data-inicial='clara'] [data-painel-de-avisos] { background: rgba(255, 255, 255, .82); border-color: rgba(28, 36, 48, .16); box-shadow: 0 6px 18px rgba(28, 36, 48, .10); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 :root[data-inicial='clara'] [data-painel-de-avisos] li { border-color: rgba(28, 36, 48, .12); }
-:root[data-inicial='clara'] [data-painel-de-avisos] :is(p, li small, button) { color: #3F4A58; }
+:root[data-inicial='clara'] [data-painel-de-avisos] :where(p, li small, button) { color: #3F4A58; }
 :root[data-inicial='clara'] [data-painel-de-avisos] button:hover { color: var(--color-tinta); }
 
 /* o bloco do módulo: a arte fica, o tom aparece mais suave e o texto escurece. A amostra das Imagens dos módulos (Configurações) leva `data-amostra="clara"` quando a conta está no Claro e se pinta igual (6.212). */

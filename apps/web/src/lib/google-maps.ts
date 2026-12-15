@@ -10,6 +10,7 @@ export interface MapaDoGoogle {
   setCenter(p: PosicaoDoGoogle): void;
   setZoom(z: number): void;
   panTo(p: PosicaoDoGoogle): void;
+  getCenter(): { lat(): number; lng(): number } | undefined;
   fitBounds(limites: unknown, margem?: number): void;
   addListener(evento: 'click', f: (e: EventoDeCliqueNoMapa) => void): { remove(): void };
 }
