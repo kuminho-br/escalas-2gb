@@ -20,7 +20,7 @@ import { Espera } from '@/componentes/resposta/Espera';
 
 /**
  * "Escolher militar": quem pode ocupar a vaga (CNH, choque, afastamento, lotação) em quatro grupos (6.174): Da unidade, Externos, Acumulando e Em choque, que abrem e fecham (6.189; abrem todos abertos). Numa vaga de serviço que considera o voluntariado
- * (`consideraVoluntariado`), a chave "Marcaram o voluntariado neste horário" vale para os quatro: marcada (o padrão), só quem marcou; desmarcada, só quem não marcou (RN-48), com "mesmo assim". No rodapé,
+ * (`consideraVoluntariado`), a chave "Marcaram o voluntariado neste horário" vale para os quatro: marcada (o padrão), só quem marcou; desmarcada, quem não marcou (RN-48) e quem já é livre noutro serviço (o Pronto) e só não marcou o JES (6.221), com "mesmo assim" no que não foi marcado. No rodapé,
  * quantos ficaram de fora e por quê.
  */
 export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFechar }: { escalaId: string; /** a unidade de trabalho (6.98.4): os candidatos e a alocação são dela */ unidadeId: string; vaga: VagaDaTela; /** O motivo que o "Trocar militar" já pediu ao tirar quem estava na vaga (turno passado): vai junto ao escalar, para a pessoa não digitar de novo. */ justificativa?: string; /** `escolheu`: fechou porque escalou (ou acumulou) alguém; sem ele, a pessoa desistiu. */ aoFechar: (escolheu?: boolean) => void }) {
@@ -94,7 +94,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   });
 
   const considera = candidatos.data?.consideraVoluntariado === true;
-  // a chave: marcada, só quem marcou o horário (sem `voluntario: false`); desmarcada, só quem não marcou. Sem a chave (o serviço não considera), todos aparecem
+  // a chave: marcada, só quem marcou o horário (sem `voluntario: false`); desmarcada, quem não marcou (acumulando e em choque) e, nos livres, também quem só falta o horário de outro serviço (`livreNaChave`). Sem a chave, todos aparecem
   const passaNaChave = (c: { voluntario?: false }) => !considera || (soVoluntarios ? c.voluntario !== false : c.voluntario === false);
   const visivel = (c: { nomeGuerra: string; matricula: string; voluntario?: false }) => correspondeABusca(`${c.nomeGuerra} ${c.matricula}`, busca) && passaNaChave(c);
   // 6.221: quem já é livre no Pronto e só não marcou o JES também aparece com a chave desmarcada, com o JES na frente (`livreNaChave`)

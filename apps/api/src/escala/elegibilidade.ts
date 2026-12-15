@@ -417,7 +417,7 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
   // quem está no turno só serve se o turno em que ele já está passa em todas as regras da vaga
   const apto = (a: Avaliado) => motivoFinal(a) === null && (!a.noTurno || a.porTurno.find((t) => t.turno.turnoId === a.noTurno!.turnoId)?.motivo === null);
   // 6.174: quem tem turno livre e quem só tem turno "sem voluntariado" (todas as outras regras passam) ficam no mesmo grupo, numa ordem só; esse leva `voluntario: false` e o serviço dos turnos em que só
-  // falta marcar o horário. A tela decide, pela chave, qual das duas turmas mostra. O militar do Pronto (que não considera) numa faixa mista é apto no Pronto, e vem sem o campo.
+  // falta marcar o horário. A tela decide, pela chave, qual das duas turmas mostra. O militar livre (o do Pronto, numa faixa mista) que também tem turno sem voluntariado (o JES) vem sem `voluntario` e com `servicosSemVoluntariado` (6.221); a tela o mostra com a chave desmarcada.
   const livres = avaliados.filter(apto);
   const soSemVoluntariado = avaliados.filter((a) => !livres.includes(a) && a.militarMotivo === null && motivoFinal(a) !== null && a.porTurno.some((t) => t.motivo === SEM_VOLUNTARIADO));
   const semVoluntariadoIds = new Set(soSemVoluntariado.map((a) => a.candidato.militarId));

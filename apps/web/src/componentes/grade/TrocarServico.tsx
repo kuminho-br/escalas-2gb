@@ -69,7 +69,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
   });
 
   const considera = opcoes.data?.livres.consideraVoluntariado === true;
-  // a chave: marcada, só quem marcou o horário (sem `voluntario: false`); desmarcada, só quem não marcou (o escalante pode escalar mesmo assim). Sem a chave, todos aparecem
+  // a chave: marcada, só quem marcou o horário (sem `voluntario: false`); desmarcada, quem não marcou (o escalante pode escalar mesmo assim) e, nos livres, também quem só falta o horário de outro serviço (`livreNaChave`, 6.221). Sem a chave, todos aparecem
   const passaNaChave = (c: { voluntario?: false }) => !considera || (soVoluntarios ? c.voluntario !== false : c.voluntario === false);
   // quem a recusa disse que impede a troca fica à vista no grupo dele, bata ou não com a busca (6.194)
   const naBusca = (c: { militarId: string; nomeGuerra: string; matricula: string }) => c.militarId === impede || correspondeABusca(`${c.nomeGuerra} ${c.matricula}`, busca);
