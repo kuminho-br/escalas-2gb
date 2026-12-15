@@ -131,6 +131,23 @@ export async function apagarCartao(tx: Consulta, id: string, agora: Date): Promi
   else await tx.query('delete from quiz_cartao where id = $1', [id]);
 }
 
+/**
+ * O militar montou o baralho ou um dos que deram origem a ele (a cadeia de cópias: quem copiou e, para trás, quem montou cada original)? A origem apagada corta a cadeia ali
+ * (`origem_baralho_id` fica vazio): quem a montou deixa de ser conhecido.
+ */
+export async function montouOBaralho(c: Consulta, baralhoId: string, militarId: string): Promise<boolean> {
+  const { rows } = await c.query(
+    `with recursive cadeia as (
+       select id, origem_baralho_id, criado_por from quiz_baralho where id = $1
+       union
+       select b.id, b.origem_baralho_id, b.criado_por from quiz_baralho b join cadeia x on b.id = x.origem_baralho_id
+     )
+     select 1 from cadeia x join usuario u on u.id = x.criado_por where u.militar_id = $2`,
+    [baralhoId, militarId],
+  );
+  return rows.length > 0;
+}
+
 /** A unidade `deBaixo` está abaixo (e não é) da unidade `deCima`. */
 export async function estaAbaixo(c: Consulta, deBaixo: string, deCima: string): Promise<boolean> {
   return (await c.query('select 1 from unidade x, unidade y where x.id = $1 and y.id = $2 and x.id <> y.id and x.caminho <@ y.caminho', [deBaixo, deCima])).rows.length > 0;

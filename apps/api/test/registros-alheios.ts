@@ -72,6 +72,11 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   ids.instrucoes = await inserir(api.banco, 'instrucao', { unidade_id: outra, titulo: 'Alheia', inicio: `${atual}-01`, fim: `${atual}-28`, quem_ministra: 'Fulano' });
   ids.arquivos = await inserir(api.banco, 'arquivo', { unidade_id: outra, nome: 'alheio.pdf', tipo: 'application/pdf', tamanho: 3, conteudo: Buffer.from([1, 2, 3]) });
   ids.materiais = await inserir(api.banco, 'instrucao_material', { instrucao_id: ids.instrucoes, titulo: 'Alheio', arquivo_id: ids.arquivos });
+  // um tema, um baralho, uma pergunta e uma sala aberta do quiz da unidade alheia (6.205): o acervo é de quem cuida da Instrução dela, e a sala, de quem está de serviço nela
+  ids.temas = await inserir(api.banco, 'quiz_tema', { unidade_id: outra, nome: 'Alheio' });
+  ids.baralhos = await inserir(api.banco, 'quiz_baralho', { tema_id: ids.temas, unidade_id: outra, nome: 'Alheio' });
+  ids.cartoes = await inserir(api.banco, 'quiz_cartao', { baralho_id: ids.baralhos, pergunta: 'Alheia', tipo: 'multipla', a: 'Sim', b: 'Não', certa: 'A', tempo_segundos: 20, ordem: 1 });
+  ids.sessoes = await inserir(api.banco, 'quiz_sessao', { baralho_id: ids.baralhos, unidade_id: outra, data: `${atual}-05`, horario: '14:00' });
   // uma foto de um registro da instrução alheia (6.204): ver e apagar são da unidade dela (ou da SICT)
   const aplicacaoAlheia = await inserir(api.banco, 'instrucao_aplicacao', { instrucao_id: ids.instrucoes, unidade_id: outra, data: `${atual}-02`, horario: '10:00' });
   const arquivoDaFoto = await inserir(api.banco, 'arquivo', { unidade_id: outra, nome: 'alheia.jpg', tipo: 'image/jpeg', tamanho: 3, conteudo: Buffer.from([1, 2, 3]) });
@@ -133,6 +138,8 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     if (r.path.startsWith('/api/eu/ficha/pedido/campos/')) continue;
     // a imagem do ícone de um link da unidade (6.128) é de quem vê o link (a lotação de hoje e as unidades de cima); para os outros, 404 (testes em links-da-unidade.test.ts)
     if (r.method === 'GET' && r.path === '/api/links-da-unidade/:id/imagem') continue;
+    // no quiz (6.205), responder e avançar são da própria sala (quem entrou e quem conduz) e copiar pede o tema de destino no corpo: o corpo vazio responde 400 antes (testes em quiz-sessao.test.ts e quiz-acervo.test.ts)
+    if (/^\/api\/quiz\/(sessoes\/:id\/(responder|avancar)|baralhos\/:id\/copiar)$/.test(r.path)) continue;
     // as missões (6.102.4) são de quem as recebe e de quem as cadastrou: para os outros, 404 (testes em missoes.test.ts e missoes-do-autor.test.ts)
     if (r.path.startsWith('/api/missoes')) continue;
     // o mural de permutas (6.140.2) é da própria pessoa: escolher e retirar, só quem publicou; responder, só com um serviço seu da mesma unidade (testes em permutas-mural.test.ts)
@@ -140,7 +147,8 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     if (['/api/sistema', '/api/situacoes-do-militar', '/api/funcoes-do-militar', '/api/postos', '/api/quadros', '/api/consulta', '/api/tipos-de-unidade', '/api/visualizacao', '/api/laboratorio'].some((p) => r.path.startsWith(p))) continue;
     // `/api/pedidos-da-ficha/campos/:id/...` (6.116): o campo do pedido é do recurso `pedidos-da-ficha`
     // (e o recurso de `/api/unidades/:u/evidencias/:id` é o último trecho antes do `:id`)
-    const recurso = /^\/api\/([a-z-]+)\/(?:campos\/)?:id/.exec(r.path)?.[1] ?? /\/([a-z-]+)\/:id$/.exec(r.path)?.[1];
+    // (e o do quiz, `/api/quiz/baralhos/:id/...`, é o trecho depois de `quiz`)
+    const recurso = /^\/api\/(?:quiz\/)?([a-z-]+)\/(?:campos\/)?:id/.exec(r.path)?.[1] ?? /\/([a-z-]+)\/:id$/.exec(r.path)?.[1];
     if (r.path.includes(':id') && !(recurso && ids[recurso])) throw new Error(`recurso sem registro de teste: ${r.path}`);
     const caminho = r.path.replace(':u', outra).replace(':id', recurso ? ids[recurso]! : 'x').replace(':mes', mes).replace(':cadastro', 'feriados').replace(':chave', 'grade');
     rotas.push({ metodo: r.method, modelo: r.path, caminho });

@@ -8,6 +8,8 @@ Uma competição ao vivo no fim da instrução, no estilo do Kahoot, com a meta 
 
 **Para que serve:** rastrear as deficiências de cada militar de um jeito divertido.
 
+**Onde está:** desde a 6.205, o quiz está no sistema real, e não no Laboratório (RN-150 e RN-151).
+
 **Mockup:** versão 1 da DESIGN, no branch `docs-manual-quiz` (commit 822084d, ainda fora da `main`), em `docs/telas/refatoracao/quiz/`. Tem quatro partes:
 1. a sessão ao vivo, com três telas ligadas: o celular do instrutor, o celular do militar e a tela projetada;
 2. o acervo por tema;

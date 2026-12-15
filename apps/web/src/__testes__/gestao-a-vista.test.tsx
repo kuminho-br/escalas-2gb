@@ -138,6 +138,8 @@ describe('a Gestão à vista na tela inicial', () => {
       return el as HTMLElement;
     });
     expect(lugar).toHaveAttribute('aria-hidden', 'true');
+    // 6.205: no real são quatro números, em duas linhas no celular
+    expect(lugar).toHaveClass('h-56', 'md:h-32');
     expect(lugar.querySelector('[data-faixa-refletiva]')).not.toBeNull();
     soltar();
     await secao(/Gestão à vista/);
@@ -177,24 +179,26 @@ describe('a Gestão à vista guardada (6.176)', () => {
   });
 });
 
-describe('o número das instruções fora do Laboratório (6.188, item 182)', () => {
+// 6.205: as Instruções saíram do Laboratório para o real; o número delas (6.188) acompanha
+describe('o número das instruções (6.205)', () => {
   const marcada = (d: Dados): Dados => ({ ...d, numeros: d.numeros.map((n) => (/instrução/.test(n.legenda) ? { ...n, instrucao: true } : n)) });
   afterEach(() => sairDoModo());
 
-  it.each([['da gestão', DA_GESTAO], ['do militar', DO_MILITAR]])('no real, os números %s são três, sem o das instruções (Review Focus 5)', (_, dados) => {
+  // Review Focus 1
+  it.each([['da gestão', DA_GESTAO], ['do militar', DO_MILITAR]])('no real, os números %s são os quatro, com o das instruções', (_, dados) => {
     render(<GestaoAVista dados={marcada(dados)} />);
-    const itens = screen.getAllByRole('listitem');
-    expect(itens).toHaveLength(3);
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.getByText(/instrução/)).toBeInTheDocument();
+    expect(screen.getByRole('list')).toHaveClass('grid-cols-2', 'md:grid-cols-4');
+  });
+
+  // Review Focus 2
+  it.each([['da gestão', DA_GESTAO], ['do militar', DO_MILITAR]])('no Laboratório, onde as Instruções não existem, os números %s são três, sem o delas', (_, dados) => {
+    entrarNoModo();
+    render(<GestaoAVista dados={marcada(dados)} />);
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.queryByText(/instrução/)).toBeNull();
     // três colunas, para não sobrar um buraco na grade
     expect(screen.getByRole('list')).toHaveClass('grid-cols-3');
   });
-
-  it('no Laboratório, onde as Instruções existem, são os quatro', () => {
-    entrarNoModo();
-    render(<GestaoAVista dados={marcada(DA_GESTAO)} />);
-    expect(screen.getAllByRole('listitem')).toHaveLength(4);
-    expect(screen.getByRole('list')).toHaveClass('grid-cols-2', 'md:grid-cols-4');
-  });
 });
-

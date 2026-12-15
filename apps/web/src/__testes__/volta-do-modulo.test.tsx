@@ -48,8 +48,8 @@ let desfazer: (() => void)[] = [];
 const menosMovimento = () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener: () => {}, removeEventListener: () => {} }));
 
 type Rotas = Parameters<typeof simularApi>[0];
-function montar(caminho = '/') {
-  const rotas: Rotas = { '/api/eu': { status: 200, corpo: EU_EXEMPLO }, 'GET /api/eu/acessos': { status: 200, corpo: { acessos: {} } }, 'POST /api/eu/acessos': { status: 204 } };
+function montar(caminho = '/', eu: unknown = EU_EXEMPLO) {
+  const rotas: Rotas = { '/api/eu': { status: 200, corpo: eu }, 'GET /api/eu/acessos': { status: 200, corpo: { acessos: {} } }, 'POST /api/eu/acessos': { status: 204 } };
   simularApi(rotas);
   return { rotas, router: abrir(caminho) };
 }
@@ -176,8 +176,9 @@ describe('a volta do módulo (6.102.2)', () => {
 
   it('uma carta que não está no mosaico: a camada só some', async () => {
     const chamadas = animar();
-    marcarCartaAnterior('instrucoes');
-    montar();
+    // sem nível de acesso, a Árvore hierárquica não está no mosaico
+    marcarCartaAnterior('estrutura');
+    montar('/', { ...EU_EXEMPLO, papeis: [] });
     await cartasProntas();
     await waitFor(() => expect(chamadas.some((c) => c.alvo.matches('[data-volta-do-modulo]'))).toBe(true));
     expect(chamadas.find((c) => c.alvo.matches('[data-volta-do-modulo]'))!.quadros.at(-1)).toMatchObject({ opacity: 0 });

@@ -6,7 +6,7 @@ import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
 import { cn } from '@/lib/utils';
 import { abrir, cartasProntas, chamadasA, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simularApi } from './apoio';
 
-// 6.118, Task 4: as telas da sessão ao vivo (conduzir, a sala do militar e a projeção). Só no Laboratório. Dados fictícios (D7).
+// 6.118, Task 4: as telas da sessão ao vivo (conduzir, a sala do militar e a projeção). 6.205: no real, e não no Laboratório. Dados fictícios (D7).
 const NA_SALA: EstadoDoQuiz = {
   id: 's1', estado: 'sala_aberta', baralho: 'Abordagem', unidadeSigla: '1ª SB', data: '2026-12-04', conduzo: true, numero: null, total: 4, cartao: null,
   jogadores: 3, responderam: 0, divisao: null,
@@ -36,11 +36,9 @@ const EU = { equipe: 'ABT', pontos: 0, posicao: 4, acertos: 0, perguntas: 0, seq
 
 const rotas = {
   '/api/eu': { status: 200, corpo: EU_EXEMPLO },
-  '/api/lab/eu': { status: 200, corpo: EU_EXEMPLO },
-  '/api/laboratorio/eu': { status: 200, corpo: { perfilId: 'p-mil', nome: 'Militar de teste', nivel: 'militar' } },
-  'POST /api/lab/quiz/sessoes/s1/entrar': { status: 204 },
-  'POST /api/lab/quiz/sessoes/s1/avancar': { status: 204 },
-  'POST /api/lab/quiz/sessoes/s1/responder': { status: 204 },
+  'POST /api/quiz/sessoes/s1/entrar': { status: 204 },
+  'POST /api/quiz/sessoes/s1/avancar': { status: 204 },
+  'POST /api/quiz/sessoes/s1/responder': { status: 204 },
 } as const;
 
 /** A API com o estado da sala s1 que o teste troca no meio (o `simularApi` responde sempre o mesmo). */
@@ -50,7 +48,7 @@ function api(inicial: EstadoDoQuiz, extra: Parameters<typeof simularApi>[0] = {}
   const padrao = f.getMockImplementation()!;
   f.mockImplementation(async (entrada, init) => {
     const url = new URL(typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url, 'http://localhost');
-    if (url.pathname === '/api/lab/quiz/sessoes/s1/estado' && !('/api/lab/quiz/sessoes/s1/estado' in extra)) {
+    if (url.pathname === '/api/quiz/sessoes/s1/estado' && !('/api/quiz/sessoes/s1/estado' in extra)) {
       await padrao(entrada, init);
       return new Response(JSON.stringify(sala.estado), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
@@ -58,12 +56,11 @@ function api(inicial: EstadoDoQuiz, extra: Parameters<typeof simularApi>[0] = {}
   });
   return { f, sala };
 }
-const AVANCAR = 'POST /api/lab/quiz/sessoes/s1/avancar';
-const ESTADO = 'GET /api/lab/quiz/sessoes/s1/estado';
+const AVANCAR = 'POST /api/quiz/sessoes/s1/avancar';
+const ESTADO = 'GET /api/quiz/sessoes/s1/estado';
 
 beforeEach(() => {
   sessionStorage.clear();
-  entrarNoModo();
 });
 afterEach(() => {
   sairDoModo();
@@ -150,7 +147,7 @@ describe('a sala do militar', () => {
     abrir('/quiz/sala/s1');
     expect(await screen.findByText('Você está na sala.')).toBeInTheDocument();
     expect(screen.getByText('Equipe ABT')).toBeInTheDocument();
-    expect(chamadasA(f, 'POST /api/lab/quiz/sessoes/s1/entrar')).toBe(1);
+    expect(chamadasA(f, 'POST /api/quiz/sessoes/s1/entrar')).toBe(1);
   });
 
   it('as quatro alternativas têm letra, forma e cor; depois de responder, "Resposta enviada"', async () => {
@@ -164,13 +161,13 @@ describe('a sala do militar', () => {
     expect(screen.getByRole('timer')).toHaveAccessibleName('15 segundos');
     sala.estado = noAr({ conduzo: false, eu: { ...EU, respondida: 'B' } });
     await userEvent.click(botoes[1]!);
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/lab/quiz/sessoes/s1/responder')).toEqual({ cartaoId: 'c1', alternativa: 'B' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/quiz/sessoes/s1/responder')).toEqual({ cartaoId: 'c1', alternativa: 'B' }));
     expect(await screen.findByText('Resposta enviada. Espere o tempo acabar.')).toBeInTheDocument();
     for (const b of within(screen.getByRole('group', { name: 'Alternativas' })).getAllByRole('button')) expect(b).toBeDisabled();
   });
 
   it('a recusa da resposta aparece', async () => {
-    api(noAr({ conduzo: false, eu: EU }), { 'POST /api/lab/quiz/sessoes/s1/responder': { status: 409, corpo: { erro: 'O tempo acabou.' } } });
+    api(noAr({ conduzo: false, eu: EU }), { 'POST /api/quiz/sessoes/s1/responder': { status: 409, corpo: { erro: 'O tempo acabou.' } } });
     abrir('/quiz/sala/s1');
     await userEvent.click(await screen.findByRole('button', { name: 'A, triângulo: Jogar a boia' }));
     expect(await screen.findByText('O tempo acabou.')).toBeInTheDocument();
@@ -205,15 +202,68 @@ describe('a sala do militar', () => {
     expect(screen.getByText('Você acertou 2 de 3.')).toBeInTheDocument();
   });
 
+  // 6.205, decisão 21: quem montou o baralho conduz (o estado vem), mas não joga
+  it('quem montou o baralho ouve a frase ao tentar entrar, mesmo conduzindo a sala', async () => {
+    const frase = 'Quem montou este baralho não compete nele. Você pode conduzir a sessão.';
+    api(NA_SALA, { 'POST /api/quiz/sessoes/s1/entrar': { status: 403, corpo: { erro: frase } } });
+    abrir('/quiz/sala/s1');
+    expect(await screen.findByText(frase)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Como funcionam os pontos' })).toBeNull();
+  });
+
   it('quem não está de serviço ouve a frase da recusa', async () => {
     const frase = 'Esta sala é de quem está de serviço no horário da instrução.';
     api(NA_SALA, {
-      'POST /api/lab/quiz/sessoes/s1/entrar': { status: 403, corpo: { erro: frase } },
-      '/api/lab/quiz/sessoes/s1/estado': { status: 403, corpo: { erro: 'Entre na sala para acompanhar.' } },
+      'POST /api/quiz/sessoes/s1/entrar': { status: 403, corpo: { erro: frase } },
+      '/api/quiz/sessoes/s1/estado': { status: 403, corpo: { erro: 'Entre na sala para acompanhar.' } },
     });
     abrir('/quiz/sala/s1');
     expect(await screen.findByText(frase)).toBeInTheDocument();
     expect(screen.queryByText('Você está na sala.')).toBeNull();
+  });
+});
+
+// 6.205, Review Focus 5 (decisões 15 e 16 do quiz)
+describe('como funcionam os pontos', () => {
+  const BOTAO = 'Como funcionam os pontos';
+
+  it('abre por cima da sala com as regras dos pontos e fecha sem tirar o militar da sessão', async () => {
+    const { f } = api({ ...NA_SALA, conduzo: false, eu: EU });
+    const router = abrir('/quiz/sala/s1');
+    await userEvent.click(await screen.findByRole('button', { name: BOTAO }));
+    const folha = await screen.findByRole('dialog', { name: BOTAO });
+    const linhas = within(folha).getAllByRole('term').map((t) => [t.textContent, t.nextElementSibling?.textContent]);
+    expect(linhas).toEqual([
+      ['Acertou na hora', '1000'],
+      ['Acertou na metade do tempo', '750'],
+      ['Acertou no último segundo', '500'],
+      ['Errou ou não respondeu', '0'],
+      ['A cada 3 acertos seguidos', '+200'],
+    ]);
+    expect(folha).toHaveTextContent('O acerto vale de 500 a 1000: quanto mais rápido, mais pontos.');
+    expect(within(folha).queryByText(/continua correndo/)).toBeNull();
+    await userEvent.click(within(folha).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('heading', { name: 'Você está na sala.' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/quiz/sala/s1');
+    expect(chamadasA(f, 'POST /api/quiz/sessoes/s1/entrar')).toBe(1);
+  });
+
+  it('com pergunta no ar, avisa que o tempo continua correndo', async () => {
+    api(noAr({ conduzo: false, eu: EU }));
+    abrir('/quiz/sala/s1');
+    await userEvent.click(await screen.findByRole('button', { name: BOTAO }));
+    expect(within(await screen.findByRole('dialog')).getByText('O tempo da pergunta continua correndo.')).toBeInTheDocument();
+  });
+
+  it('pergunta nova no ar fecha a folha, para o militar não perder o tempo dela', async () => {
+    const { sala } = api({ ...NA_SALA, conduzo: false, eu: EU });
+    abrir('/quiz/sala/s1');
+    await userEvent.click(await screen.findByRole('button', { name: BOTAO }));
+    await screen.findByRole('dialog');
+    sala.estado = noAr({ conduzo: false, eu: EU });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 3000 });
+    expect(screen.getByRole('group', { name: 'Alternativas' })).toBeInTheDocument();
   });
 });
 
@@ -298,18 +348,21 @@ describe('o módulo e as salas', () => {
   const TEMA: TemaDoQuiz = { id: 't1', nome: 'Salvamento', temaPaiId: null, baralhos: 1 };
   const COM_BARALHOS: TemaDoQuizComBaralhos = { id: 't1', nome: 'Salvamento', temaPaiId: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', podeMexer: true, baralhos: [{ id: 'b1', temaId: 't1', nome: 'Abordagem', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', cartoes: 4, copia: null, usadoEm: null }] };
 
-  it('fora do Laboratório o módulo não aparece e o endereço volta ao início', async () => {
-    sairDoModo();
-    simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
+  // 6.205, Review Focus 2
+  it('no Laboratório o módulo não aparece, o endereço volta ao início e a tela inicial nem pergunta pelas salas', async () => {
+    entrarNoModo();
+    const f = simularApi({ '/api/lab/eu': { status: 200, corpo: EU_EXEMPLO }, '/api/lab/quiz/salas-abertas': { status: 200, corpo: [SALA] } });
     const router = abrir('/quiz');
     expect(await screen.findByText('Essa área é de outro nível de acesso.')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     await cartasProntas();
     expect(screen.queryByRole('link', { name: /Quiz da instrução/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Quiz aberto' })).toBeNull();
+    expect(chamadasA(f, 'GET /api/lab/quiz/salas-abertas')).toBe(0);
   });
 
-  it('no Laboratório, a carta do quiz está na tela inicial', async () => {
-    simularApi({ ...rotas, '/api/lab/quiz/salas-abertas': { status: 200, corpo: [] } });
+  it('no real, a carta do quiz está na tela inicial e, sem sala aberta, não há chamada', async () => {
+    simularApi({ ...rotas, '/api/quiz/salas-abertas': { status: 200, corpo: [] } });
     abrir('/');
     await cartasProntas();
     expect(within(screen.getByRole('navigation', { name: 'Módulos' })).getByRole('link', { name: /Quiz da instrução/ })).toHaveAttribute('href', '/quiz');
@@ -317,18 +370,30 @@ describe('o módulo e as salas', () => {
   });
 
   it('com sala aberta, a tela inicial chama o militar de serviço', async () => {
-    simularApi({ ...rotas, '/api/lab/quiz/salas-abertas': { status: 200, corpo: [SALA] } });
+    simularApi({ ...rotas, '/api/quiz/salas-abertas': { status: 200, corpo: [SALA] } });
     abrir('/');
     const aviso = await screen.findByRole('region', { name: 'Quiz aberto' });
     expect(aviso).toHaveTextContent('Abordagem');
     expect(within(aviso).getByRole('link', { name: 'Entrar na sala' })).toHaveAttribute('href', '/quiz/sala/s1');
   });
 
+  // 6.205, decisão 16: o texto de ajuda do módulo também explica os pontos
+  it('a tela das salas tem a ajuda do módulo', async () => {
+    simularApi({
+      ...rotas,
+      '/api/quiz/salas-abertas': { status: 200, corpo: [] },
+      '/api/unidades/u-1sb/ajuda': { status: 200, corpo: [{ chave: 'quiz', rotulo: 'Quiz da instrução', texto: 'Como funcionam os pontos: texto de teste.', origem: 'inicial', deQuem: null }] },
+    });
+    abrir('/quiz');
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajuda: Quiz da instrução' }));
+    expect(await screen.findByRole('dialog', { name: 'Ajuda: Quiz da instrução' })).toHaveTextContent('Como funcionam os pontos: texto de teste.');
+  });
+
   it('nas salas, quem conduz volta à condução ou projeta; quem não conduz entra', async () => {
     simularApi({
       ...rotas,
-      '/api/lab/quiz/salas-abertas': { status: 200, corpo: [{ ...SALA, conduzo: true }, { ...SALA, id: 's2', baralho: 'Incêndio', unidadeSigla: '2ª SB' }] },
-      '/api/lab/quiz/temas': { status: 403, corpo: { erro: 'Você não cuida da Instrução desta unidade.' } },
+      '/api/quiz/salas-abertas': { status: 200, corpo: [{ ...SALA, conduzo: true }, { ...SALA, id: 's2', baralho: 'Incêndio', unidadeSigla: '2ª SB' }] },
+      '/api/quiz/temas': { status: 403, corpo: { erro: 'Você não cuida da Instrução desta unidade.' } },
     });
     abrir('/quiz');
     const minha = (await screen.findByRole('heading', { name: 'Abordagem' })).closest('li')!;
@@ -345,17 +410,17 @@ describe('o módulo e as salas', () => {
   function comSalaAberta(podeMexer: boolean) {
     const f = simularApi({
       ...rotas,
-      '/api/lab/quiz/salas-abertas': { status: 200, corpo: [] },
-      '/api/lab/quiz/temas': { status: 200, corpo: [TEMA] },
-      '/api/lab/quiz/temas/t1': { status: 200, corpo: { ...COM_BARALHOS, podeMexer } },
-      'POST /api/lab/quiz/sessoes': { status: 201, corpo: { id: 's1' } },
-      '/api/lab/quiz/sessoes/s1/estado': { status: 200, corpo: NA_SALA },
+      '/api/quiz/salas-abertas': { status: 200, corpo: [] },
+      '/api/quiz/temas': { status: 200, corpo: [TEMA] },
+      '/api/quiz/temas/t1': { status: 200, corpo: { ...COM_BARALHOS, podeMexer } },
+      'POST /api/quiz/sessoes': { status: 201, corpo: { id: 's1' } },
+      '/api/quiz/sessoes/s1/estado': { status: 200, corpo: NA_SALA },
     });
     const padrao = f.getMockImplementation()!;
     let pedidos = 0;
     f.mockImplementation(async (entrada, init) => {
       const url = new URL(typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url, 'http://localhost');
-      if (url.pathname === '/api/lab/quiz/sessoes' && init?.method === 'POST' && pedidos++ === 0) {
+      if (url.pathname === '/api/quiz/sessoes' && init?.method === 'POST' && pedidos++ === 0) {
         await padrao(entrada, init);
         return new Response(JSON.stringify({ erro: 'Já há uma sala aberta nesta unidade.' }), { status: 409, headers: { 'Content-Type': 'application/json' } });
       }
@@ -369,7 +434,7 @@ describe('o módulo e as salas', () => {
     const router = abrir('/quiz');
     await userEvent.click(await screen.findByRole('button', { name: 'Abrir a sala com Abordagem' }));
     await responderConfirmacao('Encerrar e abrir');
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/lab/quiz/sessoes')).toEqual({ baralhoId: 'b1', substituir: true }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/quiz/sessoes')).toEqual({ baralhoId: 'b1', substituir: true }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/quiz/conduzir/s1'));
   });
 
@@ -379,23 +444,23 @@ describe('o módulo e as salas', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Abrir a sala com Abordagem' }));
     expect(await screen.findByText('Já há uma sala aberta nesta unidade.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(chamadasA(f, 'POST /api/lab/quiz/sessoes')).toBe(1);
+    expect(chamadasA(f, 'POST /api/quiz/sessoes')).toBe(1);
   });
 
   it('quem pode conduzir abre a sala de um baralho e vai para a condução', async () => {
     const f = simularApi({
       ...rotas,
-      '/api/lab/quiz/salas-abertas': { status: 200, corpo: [] },
-      '/api/lab/quiz/temas': { status: 200, corpo: [TEMA] },
-      '/api/lab/quiz/temas/t1': { status: 200, corpo: COM_BARALHOS },
-      '/api/lab/minhas-instrucoes': { status: 200, corpo: { vigentes: [{ id: 'i1', titulo: 'Salvamento aquático' }], proximas: [], naoLidas: 0, registrarHoje: null } },
-      'POST /api/lab/quiz/sessoes': { status: 201, corpo: { id: 's1' } },
-      '/api/lab/quiz/sessoes/s1/estado': { status: 200, corpo: NA_SALA },
+      '/api/quiz/salas-abertas': { status: 200, corpo: [] },
+      '/api/quiz/temas': { status: 200, corpo: [TEMA] },
+      '/api/quiz/temas/t1': { status: 200, corpo: COM_BARALHOS },
+      '/api/minhas-instrucoes': { status: 200, corpo: { vigentes: [{ id: 'i1', titulo: 'Salvamento aquático' }], proximas: [], naoLidas: 0, registrarHoje: null } },
+      'POST /api/quiz/sessoes': { status: 201, corpo: { id: 's1' } },
+      '/api/quiz/sessoes/s1/estado': { status: 200, corpo: NA_SALA },
     });
     const router = abrir('/quiz');
     expect(await screen.findByLabelText('Quiz de qual instrução')).toHaveValue('i1');
     await userEvent.click(await screen.findByRole('button', { name: 'Abrir a sala com Abordagem' }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/lab/quiz/sessoes')).toEqual({ baralhoId: 'b1', instrucaoId: 'i1' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/quiz/sessoes')).toEqual({ baralhoId: 'b1', instrucaoId: 'i1' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/quiz/conduzir/s1'));
   });
 });
