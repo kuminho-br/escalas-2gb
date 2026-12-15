@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { somarDiasDe } from '@/lib/instrucoes';
+import { diaDeServicoHoje } from '@/lib/instrucoes';
 import { hoje } from '@/lib/meses';
 import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, cartasProntas } from './apoio';
@@ -287,7 +288,7 @@ describe('Registrar a instrução de hoje (6.88)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Enviar o registro' }));
     await waitFor(() => expect(chamadasA(f, 'PUT /api/unidades/u-1sb/aplicacao')).toBe(1));
     expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/aplicacao')).toEqual({
-      instrucaoId: 'i-1', data: HOJE, horario: '10:00', quemMinistrou: '1º SGT FALCÃO', adjuntoId: 'm-alm',
+      instrucaoId: 'i-1', data: diaDeServicoHoje(), horario: '10:00', quemMinistrou: '1º SGT FALCÃO', adjuntoId: 'm-alm',
       participacao: [{ militarId: 'm-fal', presente: true }, { militarId: 'm-alm', presente: true }, { militarId: 'm-cor', presente: false, motivo: 'Curso' }], fotos: ['f-1'],
     });
     expect(await screen.findByText('Registro enviado.')).toBeInTheDocument();

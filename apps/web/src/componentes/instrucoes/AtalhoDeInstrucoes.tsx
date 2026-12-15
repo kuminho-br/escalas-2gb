@@ -14,7 +14,8 @@ export const ARTE_DAS_INSTRUCOES = { foto: null, Icone: GraduationCap } as const
 export function AtalhoDeInstrucoes({ tamanho, acessos, fotoDaUnidade, emEvidenciaAte }: { tamanho: TamanhoDaCarta; acessos?: number; fotoDaUnidade?: string; emEvidenciaAte?: string }) {
   const dados = useQuery(consultaMinhasInstrucoes()).data;
   const registrar = dados?.registrarHoje && !dados.registrarHoje.enviado ? dados.registrarHoje : null;
-  const vigente = dados?.vigentes[0];
+  // `?.`: resposta fora do formato (aba antiga, erro no caminho) não pode derrubar a tela inicial
+  const vigente = dados?.vigentes?.[0];
   const situacao = registrar
     ? `Registrar a instrução de hoje, ${diaEMes(registrar.data)}.`
     : vigente
