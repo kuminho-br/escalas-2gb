@@ -16,6 +16,8 @@ Um módulo novo, com foco em aprendizado, em três áreas:
 
 **Quem vê o quê:** a árvore de unidades decide. Cada unidade tem o seu cronograma.
 
+**Onde está:** desde a 6.205, o cronograma está no sistema real, e não no Laboratório (RN-149).
+
 ### Decisões do usuário (28/11/2026)
 
 1. **O cronograma é registrado pelo responsável** da unidade: o efetivo da SICT (Seção de Instrução e Coordenação Técnica), isto é, o gestor e o auxiliar administrativo. Tema, período e material são livres, sem lista fixa no código.
