@@ -1,5 +1,6 @@
 import { PostgresDialect, type Dialect } from 'kysely';
 import pg from 'pg';
+import { medirConsulta } from './medidor.ts';
 
 export interface Consulta {
   query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
@@ -26,7 +27,8 @@ export function comUsuario<T>(banco: Banco, usuarioId: string, fn: (tx: Consulta
 }
 
 function consultaPg(c: pg.Pool | pg.PoolClient): Consulta {
-  return {
+  // 6.214: o que cada consulta lê é somado ao pedido em curso (o medidor de tráfego)
+  return medirConsulta({
     async query<T>(sql: string, params?: unknown[]) {
       const r = await c.query(sql, params as unknown[] | undefined);
       return { rows: r.rows as T[] };
@@ -34,7 +36,7 @@ function consultaPg(c: pg.Pool | pg.PoolClient): Consulta {
     async exec(sql: string) {
       await c.query(sql);
     },
-  };
+  });
 }
 
 export function bancoPg(url: string): Banco {

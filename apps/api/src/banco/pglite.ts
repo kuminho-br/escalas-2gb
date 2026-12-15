@@ -6,11 +6,12 @@ import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
 import { ltree } from '@electric-sql/pglite/contrib/ltree';
 import { PGliteDialect } from 'kysely-pglite-dialect';
 import type { Banco, Consulta } from './banco.ts';
+import { medirConsulta } from './medidor.ts';
 
 type PgliteConsulta = Pick<PGlite, 'query' | 'exec'>;
 
 function consultaPglite(c: PgliteConsulta): Consulta {
-  return {
+  return medirConsulta({
     async query<T>(sql: string, params?: unknown[]) {
       const r = await c.query<T>(sql, params);
       return { rows: r.rows };
@@ -18,7 +19,7 @@ function consultaPglite(c: PgliteConsulta): Consulta {
     async exec(sql: string) {
       await c.exec(sql);
     },
-  };
+  });
 }
 
 /** Sem pasta, o banco fica em memória. */
