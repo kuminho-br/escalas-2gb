@@ -61,7 +61,7 @@ function NaSala({ e }: { e: EstadoDoQuiz }) {
       <p className={cn('text-center text-palco-corpo', APAGADO)}>{`${e.jogadores} na sala`}</p>
       <div className="grid flex-1 content-start justify-center gap-[2cqw]" style={{ gridTemplateColumns: `repeat(${Math.max(1, Math.min(equipes.length, 5))}, minmax(0, 17cqw))` }}>
         {equipes.map((nome) => (
-          <div key={nome} className="grid content-start gap-[0.8cqw] border-t-[0.3cqw] border-vinho pt-[0.8cqw]">
+          <div key={nome} className="grid content-start gap-[0.8cqw] border-t-[0.3cqw] border-vinho-texto pt-[0.8cqw]">
             <h3 className="font-cond text-palco-nome font-semibold">{nome}</h3>
             <ul aria-label={nome} className="grid gap-[0.3cqw] text-palco-corpo">
               {e.sala.filter((p) => p.equipe === nome).map((p) => <li key={p.nome}>{p.nome}</li>)}

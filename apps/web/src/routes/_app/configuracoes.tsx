@@ -7,6 +7,7 @@ import { consultaCatalogo, editarNoCatalogo, incluirNoCatalogo, type Catalogo } 
 import { ehAdministrador, ehMilitarComum } from '@/api/eu';
 import { AnimacaoDeEntrada } from '@/componentes/configuracoes/AnimacaoDeEntrada';
 import { SomEVibracao } from '@/componentes/configuracoes/SomEVibracao';
+import { TemaDaConta } from '@/componentes/configuracoes/TemaDaConta';
 import { FuncoesDoMilitar } from '@/componentes/configuracoes/FuncoesDoMilitar';
 import { ImagensDosModulos } from '@/componentes/configuracoes/ImagensDosModulos';
 import { ModulosEmEvidencia } from '@/componentes/configuracoes/ModulosEmEvidencia';
@@ -59,6 +60,7 @@ function Configuracoes() {
     <Moldura titulo="Configurações">
       <PainelComMenu secoes={secoes} valor={aba} rotulo="Seção das configurações" aoEscolher={(v) => void (v === 'enquetes' ? navigate({ to: '/destaques/enquetes' }) : navigate({ search: { aba: ABAS.find((a) => a === v) }, replace: true }))}>
         <TabsContent value="preferencias">
+          <TemaDaConta />
           <AnimacaoDeEntrada />
           <SomEVibracao />
         </TabsContent>

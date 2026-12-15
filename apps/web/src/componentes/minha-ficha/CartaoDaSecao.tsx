@@ -36,7 +36,7 @@ export function SoConsulta({ texto = 'Só consulta' }: { texto?: string }) {
 /** "Editando": a marca da seção aberta para edição. */
 export function MarcaEditando() {
   return (
-    <span className="inline-flex h-6 items-center gap-1.5 rounded-controle bg-tinta px-2 text-apoio leading-none font-medium text-white">
+    <span className="inline-flex h-6 items-center gap-1.5 rounded-controle bg-tinta px-2 text-apoio leading-none font-medium text-superficie">
       <Pencil aria-hidden className="size-3.25" strokeWidth={2} />
       Editando
     </span>

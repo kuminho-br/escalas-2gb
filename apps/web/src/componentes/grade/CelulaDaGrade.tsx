@@ -109,19 +109,19 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
       className={cn(
         'group/celula relative isolate flex h-7 w-full min-w-12 items-center justify-evenly max-md:h-11 rounded px-px outline-none focus-visible:ring-2 focus-visible:ring-tinta',
         // o lote (6.84): sem verde e sem vermelho: encaixe tracejado, hachura e contorno vinho
-        noLote?.tipo === 'livre' && 'border border-dashed border-encaixe hover:bg-black/[0.04]',
+        noLote?.tipo === 'livre' && 'border border-dashed border-encaixe hover:bg-realce/[0.04]',
         noLote?.tipo === 'travada' && 'lote-travada',
         noLote?.tipo === 'apagada' && 'cursor-default opacity-45',
-        noLote?.tipo === 'feita' && 'ring-2 ring-vinho ring-inset',
+        noLote?.tipo === 'feita' && 'ring-2 ring-vinho-texto ring-inset',
         // o contorno do choque e o da escolhida ficam por cima do traço do afastado (um pseudo-elemento sobre tudo), então o traço nunca os esconde
         // o do choque é de borda (para abrir de um lado quando liga ao vizinho); o da escolhida sem choque é um anel
         choque && contornoDoChoque(ligacao),
         escolhida && !choque && `after:pointer-events-none after:absolute after:inset-0 after:z-20 after:rounded after:ring-2 after:ring-inset after:content-['']`,
         // o choque é o contorno vermelho; a escolhida tem o fundo vinho, também quando há choque (o contorno continua o do choque)
         choque && !escolhida && 'bg-alerta/10',
-        escolhida && 'bg-vinho/15',
-        escolhida && !choque && 'after:ring-vinho',
-        !blocos.length && !choque && !escolhida && 'hover:bg-black/[0.06]',
+        escolhida && 'bg-vinho-texto/15',
+        escolhida && !choque && 'after:ring-vinho-texto',
+        !blocos.length && !choque && !escolhida && 'hover:bg-realce/[0.06]',
       )}
     >
       {noLote?.tipo === 'livre' && blocos.length === 0 && <span aria-hidden className="pointer-events-none absolute inset-0 hidden place-items-center text-corpo font-semibold text-apagado group-hover/celula:grid">+</span>}
@@ -163,7 +163,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
               // no modo Permutas o resto apaga; a pendente fica tracejada; o par aberto ganha o contorno vinho
               permutas && !permutas.mapa.has(b.alocacaoId) && 'opacity-20',
               permutas?.mapa.get(b.alocacaoId)?.pendente && 'outline-[1.5px] outline-offset-1 outline-tinta outline-dashed',
-              permutas && permutas.aberta !== null && permutas.mapa.get(b.alocacaoId)?.id === permutas.aberta && 'outline-[2.5px] outline-offset-2 outline-vinho outline-solid',
+              permutas && permutas.aberta !== null && permutas.mapa.get(b.alocacaoId)?.id === permutas.aberta && 'outline-[2.5px] outline-offset-2 outline-vinho-texto outline-solid',
               foraDoFiltro && 'opacity-20',
             )}
             style={b.previa ? estiloDaPrevia(b.servico.cor) : estiloDaCor(b.servico.cor)}

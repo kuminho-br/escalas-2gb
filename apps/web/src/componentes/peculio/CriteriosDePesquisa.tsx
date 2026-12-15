@@ -67,7 +67,7 @@ export function PesquisarPor({ valor, aoMudar, noCampo = false }: { valor: Procu
       aria-pressed={valor[chave]}
       disabled={valor[chave] && ligados === 1}
       onClick={() => aoMudar({ ...valor, [chave]: !valor[chave] })}
-      className="h-7.5 shrink-0 rounded-full border border-linha bg-superficie px-2.5 text-apoio whitespace-nowrap text-apagado transition-colors hover:text-tinta aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-white disabled:cursor-default"
+      className="h-7.5 shrink-0 rounded-full border border-linha bg-superficie px-2.5 text-apoio whitespace-nowrap text-apagado transition-colors hover:text-tinta aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-superficie disabled:cursor-default"
     >
       {nome}
     </button>

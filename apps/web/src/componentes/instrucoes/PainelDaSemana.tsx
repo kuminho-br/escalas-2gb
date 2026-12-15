@@ -60,7 +60,7 @@ function InstrucaoNoPainel({ i, podeRegistrarLeitura }: { i: PainelDaInstrucao; 
         <div className="grid gap-2 rounded-xl border border-linha bg-superficie p-4">
           <h3 className="text-corpo text-apagado">Leitura</h3>
           <p className="font-cond text-titulo leading-none font-semibold">{i.leitura.leram} de {i.leitura.total} <small className="font-sans text-corpo font-normal text-apagado">leram o material</small></p>
-          <div role="img" aria-label={`${i.leitura.leram} de ${i.leitura.total}, ${porcento}%`} className="h-2 overflow-hidden rounded-full bg-linha"><i className="block h-full bg-vinho" style={{ width: `${porcento}%` }} /></div>
+          <div role="img" aria-label={`${i.leitura.leram} de ${i.leitura.total}, ${porcento}%`} className="h-2 overflow-hidden rounded-full bg-linha"><i className="block h-full bg-vinho-texto" style={{ width: `${porcento}%` }} /></div>
         </div>
         <div className="grid gap-2 rounded-xl border border-linha bg-superficie p-4">
           <h3 className="text-corpo text-apagado">Participação</h3>

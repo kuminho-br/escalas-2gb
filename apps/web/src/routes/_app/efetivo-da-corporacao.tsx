@@ -79,14 +79,14 @@ function EfetivoDaCorporacaoTela() {
             <button type="button" aria-label="Dia anterior" onClick={() => irPara(somarDias(dia, -1))} className="grid w-(--altura-controle) place-items-center text-tinta hover:bg-passa max-md:w-9">
               <ChevronLeft aria-hidden className="size-4" />
             </button>
-            <b className={cn('grid min-w-0 flex-1 place-items-center border-x border-linha px-2.5 text-center font-cond text-nome font-semibold md:min-w-37.5', fimDeSemana && 'text-vinho')}>{diaCurto(dia).replace(/^./, (x) => x.toUpperCase())}</b>
+            <b className={cn('grid min-w-0 flex-1 place-items-center border-x border-linha px-2.5 text-center font-cond text-nome font-semibold md:min-w-37.5', fimDeSemana && 'text-vinho-texto')}>{diaCurto(dia).replace(/^./, (x) => x.toUpperCase())}</b>
             <button type="button" aria-label="Dia seguinte" onClick={() => irPara(somarDias(dia, 1))} className="grid w-(--altura-controle) place-items-center text-tinta hover:bg-passa max-md:w-9">
               <ChevronRight aria-hidden className="size-4" />
             </button>
           </div>
           {dia !== emCurso && (
             // no celular o "Hoje" sobe para a linha do rótulo, à direita: ao lado do dia ele espremeria o nome do dia
-            <Button type="button" variant="link" className="text-vinho max-md:absolute max-md:-top-1 max-md:right-0 max-md:h-6 max-md:px-0 max-md:text-apoio" onClick={() => irPara(undefined)}>
+            <Button type="button" variant="link" className="text-vinho-texto max-md:absolute max-md:-top-1 max-md:right-0 max-md:h-6 max-md:px-0 max-md:text-apoio" onClick={() => irPara(undefined)}>
               Hoje
             </Button>
           )}

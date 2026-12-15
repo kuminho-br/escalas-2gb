@@ -107,7 +107,7 @@ export function MissoesParaMim({ eu, automaticas, automaticasSabidas }: { eu: Eu
                 aria-pressed={situacao === s}
                 aria-label={`${SITUACOES[s]}${contagem(s) === null ? '' : `, ${contagem(s)}`}`}
                 onClick={() => setSituacao(s)}
-                className="inline-flex min-h-8 items-center rounded-xs px-3 text-apoio font-medium text-tinta transition-colors hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-white max-md:min-h-11"
+                className="inline-flex min-h-8 items-center rounded-xs px-3 text-apoio font-medium text-tinta transition-colors hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-superficie max-md:min-h-11"
               >
                 {SITUACOES[s]}
                 <span className="ml-1.5 opacity-70 tabular-nums">{contagem(s)}</span>

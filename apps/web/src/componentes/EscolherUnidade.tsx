@@ -217,7 +217,7 @@ function Arvore({ rotulo, nos, valor, abertos, aoAlternar, aoEscolher }: { rotul
             <span aria-hidden className="size-7 shrink-0" />
           )}
           <span className="min-w-0 flex-1 truncate">{n.sigla}</span>
-          {escolhido && <Check aria-hidden className="size-4 shrink-0 text-vinho" />}
+          {escolhido && <Check aria-hidden className="size-4 shrink-0 text-vinho-texto" />}
         </div>
         {temFilhos && estaAberto && <ul role="group">{n.filhos.map(desenhar)}</ul>}
       </li>

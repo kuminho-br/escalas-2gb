@@ -58,11 +58,11 @@ function AtualizacoesPedidas() {
                     onClick={() => setFiltro(f.id)}
                     className={cn(
                       'inline-flex min-h-8 items-center gap-1.5 rounded-full border border-linha bg-superficie px-3 text-apoio leading-none font-medium text-tinta hover:border-tinta',
-                      filtro === f.id && 'border-tinta bg-tinta text-white',
+                      filtro === f.id && 'border-tinta bg-tinta text-superficie',
                     )}
                   >
                     {f.rotulo}{' '}
-                    <b className={cn('inline-grid h-4.5 min-w-5 place-items-center rounded-full bg-passa px-1.5 font-semibold text-tinta', filtro === f.id && 'bg-white/20 text-white')}>{campos.filter(passa(f.id)).length}</b>
+                    <b className={cn('inline-grid h-4.5 min-w-5 place-items-center rounded-full bg-passa px-1.5 font-semibold text-tinta', filtro === f.id && 'bg-superficie/20 text-superficie')}>{campos.filter(passa(f.id)).length}</b>
                   </button>
                 ))}
               </div>
