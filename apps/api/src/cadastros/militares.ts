@@ -36,6 +36,7 @@ import { unidadeDoMilitarNoMes, voluntariadoDoMilitar } from '../voluntariado/le
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { removerServicosDoAfastamento, removerSoOExpedienteDoAfastamento, servicosNoAfastamento } from './afastamento-e-escala.ts';
 import { temVotoDeVerdade } from '../enquete/quem.ts';
+import { temRegistroEmOcorrencia } from '../ocorrencias/acesso.ts';
 import { apagarMilitar, oQueVaiJunto } from './apagar-militar.ts';
 import { aplicarAlteracaoDeSituacao, conferirAlteracaoDeSituacao, corpoDaRecusa, RecusaDaAlteracao, unidadeAtualDoMilitar, unidadesDoAcesso } from './alterar-situacao.ts';
 import { cancelarPeriodo, editarPeriodo, periodosQueQuemPedePodeMexer } from './mudanca-do-rastreio.ts';
@@ -611,6 +612,8 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (meu === id) return c.json({ erro: 'Você não pode apagar o seu próprio cadastro.' }, 409);
     // 6.122: o voto da enquete não se apaga
     if (await temVotoDeVerdade(dep.banco, id)) return c.json({ erro: 'Este militar tem voto na enquete dos destaques e não pode ser apagado.' }, 409);
+    // 6.210.1: o registro de ocorrência é oficial; apagar levaria as ocorrências que ele registrou e o tiraria das guarnições
+    if (await temRegistroEmOcorrencia(dep.banco, id)) return c.json({ erro: 'Este militar tem registros em ocorrências e não pode ser apagado.' }, 409);
     try {
       await comUsuario(dep.banco, c.get('usuarioId'), (tx) => apagarMilitar(tx, id));
     } catch (e) {

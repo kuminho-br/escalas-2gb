@@ -47,8 +47,8 @@ async function copiar(tx: Consulta, tipo: Herdavel, origemId: string, unidadeId:
     const origem = (await tx.query<{ id: string }>('select id from guarnicao_versao where guarnicao_id = $1 and vigencia_desde <= $2::date order by vigencia_desde desc limit 1', [origemId, inicio])).rows[0]!.id;
     const versao = (
       await tx.query<{ id: string }>(
-        `insert into guarnicao_versao (guarnicao_id, vigencia_desde, viatura, tipo_viatura, prioridade, ativa)
-         select $1, $3::date, viatura, tipo_viatura, prioridade, true from guarnicao_versao where id = $2 returning id`,
+        `insert into guarnicao_versao (guarnicao_id, vigencia_desde, viatura, tipo_viatura, telefone_funcional, prioridade, ativa)
+         select $1, $3::date, viatura, tipo_viatura, telefone_funcional, prioridade, true from guarnicao_versao where id = $2 returning id`,
         [id, origem, inicio],
       )
     ).rows[0]!.id;

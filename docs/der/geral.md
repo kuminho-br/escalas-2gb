@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 111 tabelas e as 258 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 124 tabelas e as 288 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0107_foto_da_aplicacao.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0109_ocorrencias.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -25,6 +25,8 @@ erDiagram
     conta
     cota
     cota_dia
+    despachante_habilitado
+    despacho_assumido
     dia_vermelho
     disponibilidade
     documento_gerado
@@ -47,6 +49,7 @@ erDiagram
     funcao_padrao_acumulo
     funcao_padrao_mes
     guarnicao
+    guarnicao_baixa
     guarnicao_versao
     imagem_do_modulo
     instrucao
@@ -69,8 +72,18 @@ erDiagram
     modelo_impressao
     modulo_em_evidencia
     mudanca_de_cima
+    municipio
     nota_do_militar
     nota_lembrete
+    ocorrencia
+    ocorrencia_andamento
+    ocorrencia_area_de_atendimento
+    ocorrencia_empenho
+    ocorrencia_empenho_militar
+    ocorrencia_grupo
+    ocorrencia_motivo
+    ocorrencia_natureza
+    ocorrencia_subgrupo
     oferta_de_permuta
     oficiais_cobertura
     oficiais_cota
@@ -158,6 +171,12 @@ erDiagram
     servico ||--o{ cota : "servico_id"
     unidade ||--o{ cota : "unidade_id"
     cota ||--o{ cota_dia : "cota_id"
+    usuario |o--o{ despachante_habilitado : "incluido_por"
+    militar ||--o{ despachante_habilitado : "militar_id"
+    usuario |o--o{ despachante_habilitado : "tirado_por"
+    unidade ||--o{ despachante_habilitado : "unidade_id"
+    militar ||--o{ despacho_assumido : "militar_id"
+    unidade ||--o{ despacho_assumido : "unidade_id"
     escala ||--o{ dia_vermelho : "escala_id"
     unidade ||--o{ dia_vermelho : "unidade_id"
     militar ||--o{ disponibilidade : "militar_id"
@@ -205,6 +224,9 @@ erDiagram
     guarnicao |o--o{ guarnicao : "adapta_id"
     atividade |o--o{ guarnicao : "atividade_id"
     unidade ||--o{ guarnicao : "unidade_id"
+    guarnicao ||--o{ guarnicao_baixa : "guarnicao_id"
+    usuario |o--o{ guarnicao_baixa : "marcada_por"
+    usuario |o--o{ guarnicao_baixa : "voltou_por"
     guarnicao ||--o{ guarnicao_versao : "guarnicao_id"
     arquivo ||--o{ imagem_do_modulo : "arquivo_id"
     usuario |o--o{ imagem_do_modulo : "posta_por"
@@ -266,6 +288,27 @@ erDiagram
     missao ||--o{ nota_lembrete : "missao_id"
     nota_do_militar ||--o{ nota_lembrete : "nota_id"
     unidade |o--o{ nota_lembrete : "unidade_id"
+    municipio ||--o{ ocorrencia : "codigo_ibge"
+    usuario |o--o{ ocorrencia : "finalizada_por"
+    ocorrencia_grupo |o--o{ ocorrencia : "grupo_id"
+    ocorrencia_motivo |o--o{ ocorrencia : "motivo_id"
+    ocorrencia_natureza ||--o{ ocorrencia : "natureza_id"
+    usuario ||--o{ ocorrencia : "registrada_por"
+    ocorrencia_subgrupo |o--o{ ocorrencia : "subgrupo_id"
+    unidade ||--o{ ocorrencia : "unidade_id"
+    ocorrencia ||--o{ ocorrencia_andamento : "ocorrencia_id"
+    usuario ||--o{ ocorrencia_andamento : "registrado_por"
+    municipio ||--o{ ocorrencia_area_de_atendimento : "codigo_ibge"
+    unidade ||--o{ ocorrencia_area_de_atendimento : "unidade_id"
+    ocorrencia_empenho |o--o{ ocorrencia_empenho : "desviada_para"
+    usuario |o--o{ ocorrencia_empenho : "empenhada_por"
+    guarnicao ||--o{ ocorrencia_empenho : "guarnicao_id"
+    ocorrencia ||--o{ ocorrencia_empenho : "ocorrencia_id"
+    ocorrencia_empenho ||--o{ ocorrencia_empenho_militar : "empenho_id"
+    funcao |o--o{ ocorrencia_empenho_militar : "funcao_id"
+    militar ||--o{ ocorrencia_empenho_militar : "militar_id"
+    ocorrencia_natureza ||--o{ ocorrencia_grupo : "natureza_id"
+    ocorrencia_grupo ||--o{ ocorrencia_subgrupo : "grupo_id"
     alocacao ||--o{ oferta_de_permuta : "alocacao_id"
     permuta |o--o{ oferta_de_permuta : "permuta_id"
     militar ||--o{ oferta_de_permuta : "publicada_por"
