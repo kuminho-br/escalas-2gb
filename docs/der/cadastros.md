@@ -2,7 +2,7 @@
 
 Serviços e turnos, funções e guarnições (com versões e composição), as escalas e as metas que dizem quantas vagas cada dia tem; cotas e dias vermelhos.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0107_foto_da_aplicacao.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0109_ocorrencias.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (20):** `servico`, `turno`, `funcao`, `atividade`, `guarnicao`, `guarnicao_versao`, `composicao`, `escala`, `escala_servico`, `escala_vinculo_versao`, `escala_guarnicao`, `meta_padrao_versao`, `meta_padrao_item`, `meta_dia`, `meta_dia_item`, `ordem_escala_versao`, `ordem_escala_item`, `cota`, `cota_dia`, `dia_vermelho`.
 - **De outros blocos, só como caixa:** `militar`, `unidade`.
@@ -38,6 +38,8 @@ erDiagram
         uuid id PK
         uuid unidade_id FK
         text nome
+        bool despacha_ocorrencias
+        bool chefe_da_guarnicao
     }
     atividade {
         uuid id PK
@@ -61,6 +63,7 @@ erDiagram
         text tipo_viatura
         int4 prioridade
         bool ativa
+        text telefone_funcional
     }
     composicao {
         uuid id PK

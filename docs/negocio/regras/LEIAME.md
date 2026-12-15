@@ -14,6 +14,7 @@ Origem: catálogo do claude.ai (rev. 160, 15/11/2026), feito para o protótipo. 
 | [cotas-voluntariado-permutas.md](cotas-voluntariado-permutas.md) | Cotas, voluntariado (quando se edita, o que o militar marca e o que o serviço apaga), distribuição dos extras, situações boas e ruins, permutas |
 | [estados-e-visualizacao.md](estados-e-visualizacao.md) | Estados da escala (rascunho a remessada), a trava do passado, o registro e a Minha escala |
 | [escala-dos-oficiais.md](escala-dos-oficiais.md) | Escala dos oficiais: participantes, cota de saldo, momentos do mês, saldo, dias vermelhos e memorial |
+| [ocorrencias.md](ocorrencias.md) | Registro de ocorrências: ciclo, quem despacha, quem vê e edita, guarnições e listas |
 | [sistema-e-interface.md](sistema-e-interface.md) | Escopo e árvore de unidades, níveis de acesso e camadas de visão, cadastro do militar, configurações, interface e requisitos RS-XX |
 | [normativo-a-validar.md](normativo-a-validar.md) | Regras do normativo (a validar), pendências P-XX e regras que saíram |
 
