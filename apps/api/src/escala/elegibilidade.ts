@@ -22,7 +22,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
-import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
+import { novoMemoDoPedido, versoesDasGuarnicoes, versoesEmVigor, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
 import { alocacoesDaJanela, type AlocacaoDaJanela, horariosDaUnidade, type HorariosDeChoque, type JanelaLida, nomeNoMotor, type ServicoNoChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
@@ -257,7 +257,10 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
 
   let exigida: string | null = opcoes.cnhExigida ?? null;
   if (opcoes.cnhExigida === undefined && v.guarnicaoId && v.funcaoId) {
-    const versao = versaoNoMes((await versoesDasGuarnicoes(c, [v.guarnicaoId], opcoes.memo)).get(v.guarnicaoId) ?? [], v.data.slice(0, 7));
+    const mesDaVaga = v.data.slice(0, 7);
+    // sem o memo do pedido, só a versão do mês da vaga (6.215); com ele, a história que ele já guarda
+    const versoesDaVaga = opcoes.memo ? await versoesDasGuarnicoes(c, [v.guarnicaoId], opcoes.memo) : await versoesEmVigor(c, [v.guarnicaoId], mesDaVaga, mesDaVaga);
+    const versao = versaoNoMes(versoesDaVaga.get(v.guarnicaoId) ?? [], mesDaVaga);
     exigida = versao?.composicao.find((f) => f.funcaoId === v.funcaoId)?.cnhExigida ?? null;
   }
 

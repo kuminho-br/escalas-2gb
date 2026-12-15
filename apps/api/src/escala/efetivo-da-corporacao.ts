@@ -4,7 +4,7 @@
 import type { EfetivoDaCorporacao, EstadoVisivel, GuarnicaoNaCorporacao, LinhaDaFuncaoNaCorporacao, TurnoNaCorporacao } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
-import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
+import { versoesEmVigor } from '../cadastros/guarnicoes.ts';
 import { somarDias } from '../datas.ts';
 import { diaDoServico } from './dia-de-servico.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
@@ -118,7 +118,9 @@ export async function montarEfetivoComPrevias(
   const nomesDasFuncoes = new Map(
     (await c.query<{ id: string; nome: string }>('select id, nome from funcao where id = any($1::uuid[])', [[...new Set(visiveis.map((o) => o.funcaoId))]])).rows.map((f) => [f.id, f.nome]),
   );
-  const versoes = await versoesDasGuarnicoes(c, guarnicaoIds);
+  // 6.215: só as versões que valem nos meses dos turnos do dia (o do dia e, na virada, o vizinho), e não a história inteira de cada guarnição
+  const meses = visiveis.map((o) => o.data.slice(0, 7)).sort();
+  const versoes = await versoesEmVigor(c, guarnicaoIds, meses[0]!, meses.at(-1)!);
   const permutas = await permutasAutorizadas(c, [...new Set(visiveis.map((o) => o.alocacaoId))]);
 
   const blocos = new Map<string, { letra: string; inicio: string; fim: string; data: string; instante: string; ocupacoes: Ocupacao[] }>();

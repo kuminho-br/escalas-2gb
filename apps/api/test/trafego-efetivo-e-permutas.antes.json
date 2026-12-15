@@ -1,0 +1,59 @@
+{
+ "efetivo": {
+  "efetivo": {
+   "dia": "2026-12-10",
+   "unidadeId": "#1",
+   "unidadeSigla": "1ª SB",
+   "turnos": [
+    {
+     "letra": "A",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "fimNoDiaSeguinte": false,
+     "desde": 0,
+     "guarnicoes": [
+      {
+       "guarnicaoId": "#2",
+       "nome": "ABT",
+       "descricao": "Auto bomba tanque",
+       "viatura": "ABT 2026-11",
+       "ativada": false,
+       "escala": {
+        "escalaId": "#3",
+        "nome": "Ordinário",
+        "estado": "publicada"
+       },
+       "linhas": [
+        {
+         "funcao": "Chefe",
+         "vaga": false,
+         "posto": "SD",
+         "nomeGuerra": "UM",
+         "matricula": "101901-1",
+         "servico": {
+          "nome": "Pronto",
+          "cor": "#2F8F5B"
+         }
+        },
+        {
+         "funcao": "Motorista",
+         "vaga": true
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "escalas": [
+    {
+     "escalaId": "#3",
+     "nome": "Ordinário",
+     "cor": "#2F8F5B",
+     "estado": "publicada",
+     "emRetificacao": false
+    }
+   ]
+  },
+  "previas": []
+ }
+}
