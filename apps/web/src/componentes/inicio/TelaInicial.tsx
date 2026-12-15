@@ -46,7 +46,7 @@ import { cn } from '@/lib/utils';
 /** A tela inicial (6.102.1), montada pelo layout que ela divide com a publicação aberta (6.102.5), para abrir e fechar a publicação sem desmontá-la: no tema escuro, a foto com a saudação e os avisos ao lado, os próximos serviços, os links úteis (6.102.3), os módulos com as missões ao lado (6.102.4) e o rodapé. */
 export function TelaInicial({ eu }: { eu: Eu }) {
   // o aviso é do endereço da própria tela inicial; com uma publicação aberta por cima, não há aviso
-  const { aviso: avisoDoEndereco } = useSearch({ strict: false }) as { aviso?: 'outro-papel' | 'laboratorio-encerrado' };
+  const { aviso: avisoDoEndereco } = useSearch({ strict: false }) as { aviso?: 'outro-papel' | 'laboratorio-encerrado' | 'grade-so-na-confeccao' };
   const navigate = useNavigate();
   // o aviso aparece uma vez: depois de mostrado sai do endereço, e recarregar a página não o mostra de novo
   const [aviso, setAviso] = useState(avisoDoEndereco);
@@ -121,6 +121,9 @@ export function TelaInicial({ eu }: { eu: Eu }) {
       <AltoDaInicial eu={eu} agora={agora} avisos={avisos} painelDosAvisos={{ aoAbrirJanela: setJanelaDoAviso, mostrar: publicado }} chegadaDaSaudacao={chegadaDaSaudacao} chegadaDosCartoes={chegadaDosCartoes} busca={<BuscaDaInicial eu={eu} agora={agora} />} />
       {aviso === 'laboratorio-encerrado' && (
         <p role="status" {...daFaixa} className="cartao-da-chegada mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">O Laboratório foi encerrado.</p>
+      )}
+      {aviso === 'grade-so-na-confeccao' && (
+        <p role="status" {...daFaixa} className="cartao-da-chegada mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">A Grade geral agora fica só na Confecção de escalas.</p>
       )}
       {aviso === 'outro-papel' && (
         <p role="status" {...daFaixa} className="cartao-da-chegada mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">Essa área é de outro nível de acesso.</p>
