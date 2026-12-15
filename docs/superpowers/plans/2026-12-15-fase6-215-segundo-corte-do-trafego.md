@@ -16,6 +16,13 @@
 
 **Spec:** as conclusões da revisão final da 6.213, no resumo da DESENVOLVIMENTO 2 de 15/12, partes 5 e 7, com o ranking do `pg_stat_statements` que o usuário mandou pelo SAC. A decisão do usuário de 15/12 vale: economizar tráfego sem mudar o que as telas mostram. O plano anterior é `docs/superpowers/plans/2026-12-15-fase6-213-economia-de-trafego.md`.
 
+## Ajuste depois da medição (15/12, pela DESENVOLVIMENTO 2)
+
+- **O painel do dia:** já lê as versões e os vínculos uma vez por escala e por faixa. O memo da Task 1 vale só para o caso de várias escalas e faixas (`grade/dia.ts:251` e `:273`). Se o ganho for pequeno, o código fica como está.
+- **O lote:** já usa um memo local. O peso dele está nas avaliações de cada dia (~150 consultas e 102 KB num pedido típico), e é para lá que o alvo da Task 1 muda: ler em lote o que hoje se lê por dia, sem mudar nenhum resultado. Se isso pedir mudar a lógica da avaliação, a PLANEJAMENTO é consultada antes.
+- **A janela de alocações (Task 2):** vai em cópias, porque `somarOutrasUnidades` altera os objetos. Um teste prova que a segunda leitura recebe os objetos intactos.
+- **Os números:** onde os do ranking não batem com a medição local, vale a medição. O resumo registra os dois.
+
 ## Global Constraints
 
 - **Nenhum resultado muda:** os testes de hoje das rotas tocadas passam sem mudança. Se algum precisar mudar, pare e avise a PLANEJAMENTO.
