@@ -30,7 +30,6 @@ import { Route as AppEscalasDaCorporacaoRouteImport } from './routes/_app/escala
 import { Route as AppEstruturaRouteImport } from './routes/_app/estrutura'
 import { Route as AppFeriadosRouteImport } from './routes/_app/feriados'
 import { Route as AppGradeRouteImport } from './routes/_app/grade'
-import { Route as AppGradeDaCorporacaoRouteImport } from './routes/_app/grade-da-corporacao'
 import { Route as AppInstrucoesRouteImport } from './routes/_app/instrucoes'
 import { Route as AppMeuVoluntariadoRouteImport } from './routes/_app/meu-voluntariado'
 import { Route as AppMilitaresRouteImport } from './routes/_app/militares'
@@ -180,11 +179,6 @@ const AppFeriadosRoute = AppFeriadosRouteImport.update({
 const AppGradeRoute = AppGradeRouteImport.update({
   id: '/grade',
   path: '/grade',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppGradeDaCorporacaoRoute = AppGradeDaCorporacaoRouteImport.update({
-  id: '/grade-da-corporacao',
-  path: '/grade-da-corporacao',
   getParentRoute: () => AppRoute,
 } as any)
 const AppInstrucoesRoute = AppInstrucoesRouteImport.update({
@@ -446,7 +440,6 @@ export interface FileRoutesByFullPath {
   '/estrutura': typeof AppEstruturaRoute
   '/feriados': typeof AppFeriadosRoute
   '/grade': typeof AppGradeRoute
-  '/grade-da-corporacao': typeof AppGradeDaCorporacaoRoute
   '/instrucoes': typeof AppInstrucoesRoute
   '/meu-voluntariado': typeof AppMeuVoluntariadoRoute
   '/militares': typeof AppMilitaresRouteWithChildren
@@ -513,7 +506,6 @@ export interface FileRoutesByTo {
   '/estrutura': typeof AppEstruturaRoute
   '/feriados': typeof AppFeriadosRoute
   '/grade': typeof AppGradeRoute
-  '/grade-da-corporacao': typeof AppGradeDaCorporacaoRoute
   '/instrucoes': typeof AppInstrucoesRoute
   '/meu-voluntariado': typeof AppMeuVoluntariadoRoute
   '/minha-escala': typeof AppMinhaEscalaRoute
@@ -581,7 +573,6 @@ export interface FileRoutesById {
   '/_app/estrutura': typeof AppEstruturaRoute
   '/_app/feriados': typeof AppFeriadosRoute
   '/_app/grade': typeof AppGradeRoute
-  '/_app/grade-da-corporacao': typeof AppGradeDaCorporacaoRoute
   '/_app/instrucoes': typeof AppInstrucoesRoute
   '/_app/meu-voluntariado': typeof AppMeuVoluntariadoRoute
   '/_app/militares': typeof AppMilitaresRouteWithChildren
@@ -652,7 +643,6 @@ export interface FileRouteTypes {
     | '/estrutura'
     | '/feriados'
     | '/grade'
-    | '/grade-da-corporacao'
     | '/instrucoes'
     | '/meu-voluntariado'
     | '/militares'
@@ -719,7 +709,6 @@ export interface FileRouteTypes {
     | '/estrutura'
     | '/feriados'
     | '/grade'
-    | '/grade-da-corporacao'
     | '/instrucoes'
     | '/meu-voluntariado'
     | '/minha-escala'
@@ -786,7 +775,6 @@ export interface FileRouteTypes {
     | '/_app/estrutura'
     | '/_app/feriados'
     | '/_app/grade'
-    | '/_app/grade-da-corporacao'
     | '/_app/instrucoes'
     | '/_app/meu-voluntariado'
     | '/_app/militares'
@@ -991,13 +979,6 @@ declare module '@tanstack/react-router' {
       path: '/grade'
       fullPath: '/grade'
       preLoaderRoute: typeof AppGradeRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/grade-da-corporacao': {
-      id: '/_app/grade-da-corporacao'
-      path: '/grade-da-corporacao'
-      fullPath: '/grade-da-corporacao'
-      preLoaderRoute: typeof AppGradeDaCorporacaoRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/instrucoes': {
@@ -1397,7 +1378,6 @@ interface AppRouteChildren {
   AppEstruturaRoute: typeof AppEstruturaRoute
   AppFeriadosRoute: typeof AppFeriadosRoute
   AppGradeRoute: typeof AppGradeRoute
-  AppGradeDaCorporacaoRoute: typeof AppGradeDaCorporacaoRoute
   AppInstrucoesRoute: typeof AppInstrucoesRoute
   AppMeuVoluntariadoRoute: typeof AppMeuVoluntariadoRoute
   AppMilitaresRoute: typeof AppMilitaresRouteWithChildren
@@ -1454,7 +1434,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppEstruturaRoute: AppEstruturaRoute,
   AppFeriadosRoute: AppFeriadosRoute,
   AppGradeRoute: AppGradeRoute,
-  AppGradeDaCorporacaoRoute: AppGradeDaCorporacaoRoute,
   AppInstrucoesRoute: AppInstrucoesRoute,
   AppMeuVoluntariadoRoute: AppMeuVoluntariadoRoute,
   AppMilitaresRoute: AppMilitaresRouteWithChildren,
