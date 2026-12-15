@@ -63,7 +63,7 @@ export function criarApp(dep: Dependencias): Hono {
     // o Laboratório vem antes das rotas do real: o prefixo /api/lab nunca cai numa rota do real
     app.route('/api/lab', rotasDoLaboratorioSobreOEspelho({ ...comAuth, agora: dep.agora, limiteDeBuscas: dep.limiteDeBuscas }));
     app.route('/api/eu', rotasEu(dep.banco, auth));
-    montarRotasDoSistema(app, comAuth, { agora: dep.agora, limiteDeBuscas: dep.limiteDeBuscas, comContas: true });
+    montarRotasDoSistema(app, comAuth, { agora: dep.agora, limiteDeBuscas: dep.limiteDeBuscas, noReal: true });
     app.route('/api', rotasDoLaboratorio(comAuth));
   }
   return app;
