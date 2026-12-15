@@ -194,6 +194,8 @@ export type ServicoDeOcorrencias = {
   guarnicoes: GuarnicaoDoDia[];
   /** Muda quando algo muda: a tela relê de tempos em tempos e compara. */
   versao: string;
+  /** A marca do dia (6.216): a tela a devolve em `?marca=` na releitura; se nada mudou, a resposta é só `SemMudanca`. */
+  marca?: string;
   eu: {
     despacha: boolean;
     por: 'escala' | 'habilitado' | 'assumido' | null;
@@ -213,3 +215,5 @@ export type CatalogosDeOcorrencias = {
   arvore: { id: string; sigla: string; maeId: string | null }[];
 };
 export type MensagemDaOcorrencia = { texto: string };
+/** A releitura que mandou a marca de agora: nada mudou desde a última resposta, e a tela segue com o que já tem. */
+export type SemMudanca = { semMudanca: true; marca: string };

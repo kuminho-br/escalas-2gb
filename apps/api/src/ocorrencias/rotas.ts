@@ -1,7 +1,7 @@
 // As rotas do registro de ocorrências (6.210.1): o serviço do dia, o ciclo, as guarnições e o despacho. Toda rota passa pelo "quem vê" e pelo "quem edita" (o estado das vítimas é dado de saúde).
 import {
   AlteracaoDaOcorrencia, BaixaDaGuarnicao, CABECALHO_DA_CHAVE, Data, FinalizacaoDaOcorrencia, Id, MilitaresDoEmpenho, MSG_SO_QUEM_DESPACHA, NovaOcorrencia, NovoAndamento, NovoEmpenho, NovoHorario, VoltaDaGuarnicao,
-  type CatalogosDeOcorrencias, type ServicoDeOcorrencias,
+  type CatalogosDeOcorrencias, type SemMudanca, type ServicoDeOcorrencias,
 } from 'contratos';
 import { createHash } from 'node:crypto';
 import { diaDeServico } from 'dominio';
@@ -15,6 +15,7 @@ import { grupamentoDe, leituraDa, pessoaNoInstante, type Pessoa } from './acesso
 import { cadastrosDasOcorrencias } from './cadastros.ts';
 import * as ciclo from './ciclo.ts';
 import { consultasDasOcorrencias } from './consultas.ts';
+import { candidatasDoDia, marcaDoDia } from './marca.ts';
 import { mensagemDa } from './mensagem.ts';
 import { CHAVE_VALIDA, chaveDoPedido, JaFeito, MSG_CHAVE_INVALIDA, repetirSeJaFeito, reservarChave } from './repeticao.ts';
 import { baixar, conferirBaixa, painel, voltar } from './painel.ts';
@@ -29,20 +30,17 @@ function euDe(p: Pessoa): ServicoDeOcorrencias['eu'] {
   };
 }
 
-async function servicoDoDia(c: Consulta, p: Pessoa, dia: string): Promise<ServicoDeOcorrencias> {
-  // no dia que está correndo continuam na tela as abertas de antes e toda ocorrência com guarnição ainda fora (sem "chegou no zero" nem desvio), para alguém poder marcar
-  const comGuarnicaoFora = 'exists (select 1 from ocorrencia_empenho e where e.ocorrencia_id = o.id and e.chegou_no_zero is null and e.desviada_para is null)';
-  const candidatas = dia === diaDeServico(p.agora)
-    ? await ciclo.linhas(c, `o.dia_de_servico = $1::date or o.estado <> 'finalizada' or ${comGuarnicaoFora}`, [dia])
-    : await ciclo.linhas(c, 'o.dia_de_servico = $1::date', [dia]);
+async function servicoDoDia(c: Consulta, p: Pessoa, dia: string, marca: string): Promise<ServicoDeOcorrencias> {
+  // no dia que está correndo continuam na tela as abertas de antes e toda ocorrência com guarnição ainda fora, para alguém poder marcar (o mesmo critério da marca)
+  const candidatas = await ciclo.linhas(c, candidatasDoDia(dia, p.agora), [dia]);
   const visiveis: ciclo.Linha[] = [];
   for (const l of candidatas) if (await leituraDa(c, p, ciclo.noAcesso(l))) visiveis.push(l);
   const ocorrencias = await ciclo.montar(c, p, visiveis);
   const guarnicoes = await painel(c, p);
-  // a marca sai do conteúdo: muda com qualquer coisa que mude na tela (a escala e a baixa também), e não depende do relógio de quem gravou
+  // a versão sai do conteúdo: muda com qualquer coisa que mude na tela (a escala e a baixa também), e não depende do relógio de quem gravou
   const eu = euDe(p);
   const versao = createHash('sha1').update(JSON.stringify([ocorrencias, guarnicoes, eu])).digest('base64url');
-  return { dia, ocorrencias, guarnicoes, versao, eu };
+  return { dia, ocorrencias, guarnicoes, versao, marca, eu };
 }
 
 async function catalogos(c: Consulta): Promise<CatalogosDeOcorrencias> {
@@ -130,7 +128,10 @@ export function rotasOcorrencias(dep: { banco: Banco; auth: Auth; agora?: () => 
     responder(c, async () => {
       const dia = c.req.query('dia') ?? diaDeServico(agora());
       if (!Data.safeParse(dia).success) return c.json({ erro: 'Dia inválido.' }, 400);
-      return c.json(await servicoDoDia(dep.banco, await pessoa(c), dia));
+      // a marca vem antes de tudo: igual à da tela, nada mudou e a resposta é só isso (a marca da resposta cheia também sai antes da leitura, para uma gravação no meio aparecer na releitura seguinte)
+      const marca = await marcaDoDia(dep.banco, dia, agora(), c.get('usuarioId'));
+      if (c.req.query('marca') === marca) return c.json({ semMudanca: true, marca } satisfies SemMudanca);
+      return c.json(await servicoDoDia(dep.banco, await pessoa(c), dia, marca));
     }),
   );
 
