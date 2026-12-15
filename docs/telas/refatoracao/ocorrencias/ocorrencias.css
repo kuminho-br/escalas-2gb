@@ -342,3 +342,17 @@
 
 .oc-topo > *{min-width:0}
 .oc-g{min-width:0}
+
+/* ---- o celular do despachante: as colunas viram abas ---- */
+.oc-abas-est{display:grid;grid-template-columns:repeat(3,1fr);background:var(--superficie);border-bottom:1px solid var(--linha)}
+.oc-abas-est button{display:grid;justify-items:center;gap:2px;min-height:60px;padding:8px 2px 6px;border:0;border-bottom:3px solid transparent;background:none;color:var(--apagado);font:500 12px/14px var(--texto);cursor:pointer}
+.oc-abas-est button b{font:700 var(--t20)/1 var(--cond)}
+.oc-abas-est button.acionada{color:var(--ac)}.oc-abas-est button.andamento{color:var(--an)}.oc-abas-est button.finalizada{color:var(--fi)}
+.oc-abas-est button[aria-selected="true"]{border-bottom-color:currentColor;font-weight:600}
+.oc-abas-est button.acionada[aria-selected="true"]{background:var(--ac-f)}.oc-abas-est button.andamento[aria-selected="true"]{background:var(--an-f)}.oc-abas-est button.finalizada[aria-selected="true"]{background:var(--fi-f)}
+.oc-cel-cartoes{display:grid;gap:8px}
+.oc-grande.nova{justify-content:center;min-height:56px}
+.oc-grande.nova b{font-size:22px}
+.oc-grande.nova .oi{width:22px;height:22px}
+.oc-cel:has(.oc-abas-est){grid-template-rows:auto auto minmax(0,1fr) auto}
+.oc-cel .oc-det .acoes .botao{min-height:44px}

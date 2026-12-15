@@ -89,7 +89,7 @@
   var titulo = function (o) { return o.sub || o.gru || o.nat; };
 
   // quem está com o aparelho: o despachante no computador, o chefe da ABT 101 no celular
-  var E = { sel: 'o3', quem: 'desp', sinal: 'com', sb: 'todas', jan: null, celJan: null, celVer: '', cel: 'minha', motivo: 'Atendida', nat: 'Incêndio', gru: 'Incêndio em vegetação', sub: 'Incêndio em terreno baldio', mapa: 'aberto', fila: [], aviso: '', avisoCel: '' };
+  var E = { sel: 'o3', quem: 'desp', sinal: 'com', sb: 'todas', jan: null, celJan: null, celVer: '', dAba: 'andamento', dVer: '', dJan: null, cel: 'minha', motivo: 'Atendida', nat: 'Incêndio', gru: 'Incêndio em vegetação', sub: 'Incêndio em terreno baldio', mapa: 'aberto', fila: [], aviso: '', avisoCel: '' };
   var EU = 'abt101';
   function meuEmpenho() { var r = null; O.forEach(function (o) { o.emp.forEach(function (e) { if (e.g === EU && !e.h.z0 && !e.desvio) r = { o: o, e: e }; }); }); return r; }
   function situacao(g) {
@@ -285,6 +285,17 @@
     var folha = E.celJan ? '<div class="oc-cel-folha"><div class="oc-jan" role="dialog" aria-label="Formulário">' + ({ andamento: function () { return formAndamento(alvo); }, fim: function () { return formFim(alvo); }, baixa: formBaixa }[E.celJan])() + '</div></div>' : '';
     el.innerHTML = h + barraCel(E.cel === 'relato' ? 'minha' : E.cel) + folha + '</div>';
   }
+  // o celular do despachante: as três colunas viram abas; o detalhe e os formulários ocupam a tela toda
+  function telaDespachoCel() {
+    var el = document.querySelector('[data-oc-tela="despcel"]'); if (!el) return;
+    var h = '<div class="oc-cel"><header class="oc-cel-topo"><div><b>Ocorrências</b><small>Sd LEMOS, despachando</small></div>' + (E.sinal === 'sem' ? '<span class="oc-pend">' + ic(I.semsinal) + (E.fila.length ? E.fila.length + ' para enviar' : 'Sem sinal') + '</span>' : '<span class="oc-ok">Tudo enviado</span>') + '</header>';
+    var o = E.dVer && achar(E.dVer);
+    if (o) h += '<div class="oc-cel-corpo sem-borda"><button type="button" class="oc-volta" data-oc="dver:">' + ic(I.volta) + 'Ocorrências</button>' + detalhe(o).replace(/data-oc="jan:/g, 'data-oc="djan:').replace(/data-oc="sel:"/g, 'data-oc="dver:" hidden') + '</div>';
+    else h += '<div class="oc-abas-est" role="tablist" aria-label="Estado">' + ['acionada', 'andamento', 'finalizada'].map(function (s) { return '<button type="button" role="tab" class="' + s + '" aria-selected="' + (E.dAba === s) + '" data-oc="daba:' + s + '">' + ic(I[EST[s][1]]) + (s === 'finalizada' ? 'Finalizadas' : s === 'acionada' ? 'Acionadas' : 'Em andamento') + '<b>' + O.filter(function (x) { return x.est === s; }).length + '</b></button>'; }).join('') + '</div>' +
+      '<div class="oc-cel-corpo"><ul class="oc-cel-cartoes">' + (O.filter(function (x) { return x.est === E.dAba; }).map(cartao).join('').replace(/data-oc="sel:/g, 'data-oc="dver:').replace(/ sel"/g, '"') || '<li class="oc-vazio">Nenhuma.</li>') + '</ul></div><div class="oc-cel-pe"><button type="button" class="oc-grande nova" data-oc="djan:acionar">' + ic(I.mais) + '<b>Nova ocorrência</b></button></div>';
+    var f = E.dJan && { acionar: formAcionar, andamento: function () { return formAndamento(o); }, fim: function () { return formFim(o); }, empenho: function () { return formEmpenho(o); }, editar: formAcionar }[E.dJan];
+    el.innerHTML = h + (f ? '<div class="oc-cel-folha"><div class="oc-jan" role="dialog" aria-label="Formulário">' + f() + '</div></div>' : '') + '</div>';
+  }
   // os estados do celular, lado a lado, sem interação: para ver de uma vez
   function estadosDoCelular() {
     var el = document.querySelector('[data-oc-estados]'); if (!el) return;
@@ -349,14 +360,17 @@
       }).join('');
     });
   }
-  function tudo() { escolhas(); telaDespacho(); telaChefe(); formularios(); painel(); mapa(); fila(); }
+  function tudo() { escolhas(); telaDespacho(); telaChefe(); telaDespachoCel(); formularios(); painel(); mapa(); fila(); }
 
   // ---------- os gestos ----------
   var ultimoToque = null;
   function agir(k, v, resto) {
-    var doCel = !!E.celJan, mm = meuEmpenho(), o = doCel && mm ? mm.o : achar(E.sel), quemFez = doCel ? '2º Sgt BARRETO, chefe da ABT 101' : 'Sd LEMOS, despachante';
+    var doCel = !!E.celJan, doD = !!E.dJan, mm = meuEmpenho(), o = doCel && mm ? mm.o : doD && E.dVer ? achar(E.dVer) : achar(E.sel), quemFez = doCel ? '2º Sgt BARRETO, chefe da ABT 101' : 'Sd LEMOS, despachante';
     if (k === 'sel') { E.sel = v; E.jan = null; }
-    else if (k === 'jan') { if (doCel) E.celJan = null; else E.jan = v || null; }
+    else if (k === 'jan') { if (doCel) E.celJan = null; else if (doD) E.dJan = null; else E.jan = v || null; }
+    else if (k === 'djan') E.dJan = v || null;
+    else if (k === 'dver') { E.dVer = v || ''; E.dJan = null; }
+    else if (k === 'daba') E.dAba = v;
     else if (k === 'quem' || k === 'sinal' || k === 'sb' || k === 'mapa' || k === 'cel' || k === 'motivo') { E[k] = v; if (k === 'sinal' && v === 'com' && E.fila.length) { E.aviso = (E.fila.length === 1 ? '1 registro enviado' : E.fila.length + ' registros enviados') + ' agora que o sinal voltou.'; E.fila = []; O.forEach(function (x) { x.pend = false; x.and.forEach(function (a) { a.pend = false; }); }); } if (k === 'quem' && v === 'assumiu') E.aviso = 'Você assumiu o despacho até as 08h. Sd LEMOS continua despachando.'; }
     else if (k === 'nat') { E.nat = v; E.gru = Object.keys(NAT[v])[0] || ''; E.sub = ''; }
     else if (k === 'gru') { E.gru = v; E.sub = ''; }
@@ -366,13 +380,13 @@
     else if (k === 'toque') { var m = meuEmpenho(); if (m) { m.e.h[v] = AGORA; ultimoToque = { e: m.e, p: v }; m.o.pend = true; guardar('ABT 101: "' + ROT[v] + '" na ocorrência ' + titulo(m.o) + ', ' + m.o.cid); E.avisoCel = ROT[v] + ' às ' + AGORA + '.'; } }
     else if (k === 'desfaz') { if (ultimoToque) { delete ultimoToque.e.h[ultimoToque.p]; ultimoToque = null; if (E.fila.length) E.fila.pop(); } E.avisoCel = ''; }
     else if (k === 'ajusta') E.avisoCel = 'Aqui abre o relógio para corrigir a hora do toque.';
-    else if (k === 'empenhar') { var s = situacao(v); if (s.tipo === 'emp') { s.e.desvio = true; s.e.h.z0 = ''; } o.emp.push({ g: v, h: { ac: AGORA } }); o.pend = true; guardar(G[v].v + ' empenhada na ocorrência ' + titulo(o) + ', ' + o.cid); E.jan = null; E.aviso = G[v].v + ' empenhada às ' + AGORA + (s.tipo === 'emp' ? ', desviada de ' + titulo(s.o) + '.' : '. Quem estava na guarnição ficou guardado na ocorrência.'); }
+    else if (k === 'empenhar') { var s = situacao(v); if (s.tipo === 'emp') { s.e.desvio = true; s.e.h.z0 = ''; } o.emp.push({ g: v, h: { ac: AGORA } }); o.pend = true; guardar(G[v].v + ' empenhada na ocorrência ' + titulo(o) + ', ' + o.cid); E.jan = null; E.dJan = null; E.aviso = G[v].v + ' empenhada às ' + AGORA + (s.tipo === 'emp' ? ', desviada de ' + titulo(s.o) + '.' : '. Quem estava na guarnição ficou guardado na ocorrência.'); }
     else if (k === 'salvar') {
       if (v === 'andamento') { o.and.unshift({ h: AGORA, por: quemFez, sit: 'Rescaldo terminado. Guarnição recolhendo o material.', acoes: '', riscos: '', reforco: false, apoio: '', prev: '', pend: true }); if (o.est === 'acionada') o.est = 'andamento'; o.pend = true; guardar('Andamento na ocorrência ' + titulo(o) + ', ' + o.cid); E.aviso = 'Andamento registrado às ' + AGORA + '.'; }
       else if (v === 'fim') { o.est = 'finalizada'; o.fim = { h: AGORA, motivo: E.motivo, resumo: 'Fogo extinto, casa entregue ao morador.', por: quemFez }; o.pend = true; guardar('Ocorrência ' + titulo(o) + ' finalizada como ' + E.motivo); E.aviso = 'Ocorrência finalizada como ' + E.motivo + ' às ' + AGORA + '.'; }
-      else if (v === 'acionar') { var nv = { id: 'n' + O.length, est: 'acionada', h: AGORA, sb: '1', cid: 'Caruaru', nat: E.nat, gru: E.gru, sub: E.sub === 'Outro' ? '' : E.sub, end: 'Rua das Acácias, Boa Vista', relato: 'Registrada agora, sem relato.', origem: 'Telefone 193', prot: '', vit: 0, vitEst: '', oficial: false, por: 'Sd LEMOS', emp: [], and: [], pend: true }; O.unshift(nv); E.sel = nv.id; guardar('Ocorrência nova: ' + titulo(nv) + ', Caruaru'); E.jan = 'empenho'; E.aviso = ''; tudo(); return; }
+      else if (v === 'acionar') { var nv = { id: 'n' + O.length, est: 'acionada', h: AGORA, sb: '1', cid: 'Caruaru', nat: E.nat, gru: E.gru, sub: E.sub === 'Outro' ? '' : E.sub, end: 'Rua das Acácias, Boa Vista', relato: 'Registrada agora, sem relato.', origem: 'Telefone 193', prot: '', vit: 0, vitEst: '', oficial: false, por: 'Sd LEMOS', emp: [], and: [], pend: true }; O.unshift(nv); guardar('Ocorrência nova: ' + titulo(nv) + ', Caruaru'); if (doD) { E.dVer = nv.id; E.dJan = 'empenho'; } else { E.sel = nv.id; E.jan = 'empenho'; } E.aviso = ''; tudo(); return; }
       else if (v === 'baixa') { G[EU].baixa = { desde: AGORA, motivo: 'Pane elétrica', volta: '', por: '2º Sgt BARRETO' }; E.cel = 'guarn'; }
-      E.jan = null; E.celJan = null;
+      E.jan = null; E.celJan = null; E.dJan = null;
     }
     else if (k === 'reabrir') { var r = achar(v); r.est = 'andamento'; delete r.fim; E.aviso = 'Ocorrência reaberta. Ela volta para "Em andamento".'; }
     else if (k === 'voltou') { delete G[v].baixa; E.aviso = G[v].v + ' voltou ao serviço às ' + AGORA + '.'; }
