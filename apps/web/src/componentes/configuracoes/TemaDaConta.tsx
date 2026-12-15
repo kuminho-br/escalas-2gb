@@ -7,9 +7,9 @@ import { consultaEu } from '@/api/eu';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { aplicarTema, useTemaDaConta } from '@/lib/tema-da-inicial';
 
-// o "claro" (a tela inicial clara) entra quando estiver pronto
 const TEMAS: { valor: Tema; nome: string; descricao: string }[] = [
   { valor: 'padrao', nome: 'Padrão', descricao: 'Início escuro, outras telas claras. Como hoje.' },
+  { valor: 'claro', nome: 'Claro', descricao: 'Tudo claro, a tela inicial também.' },
   { valor: 'escuro', nome: 'Escuro', descricao: 'Tudo escuro, os módulos também.' },
 ];
 
@@ -17,7 +17,7 @@ const TEMAS: { valor: Tema; nome: string; descricao: string }[] = [
 function Miniatura({ tema }: { tema: Tema }) {
   return (
     <span aria-hidden className="mini-do-tema">
-      <i className="inicial escura"><u /><u /><u /></i>
+      <i className={tema === 'claro' ? 'inicial clara' : 'inicial escura'}><u /><u /><u /></i>
       <i className={tema === 'escuro' ? 'interna escura' : 'interna clara'}><u /><u /></i>
     </span>
   );
@@ -26,7 +26,7 @@ function Miniatura({ tema }: { tema: Tema }) {
 /** "Tema" nas Preferências (6.208, item 195): a escolha é da conta, muda na hora, sem botão de salvar; se a gravação falhar, a tela volta ao tema anterior e avisa. */
 export function TemaDaConta() {
   const escolhido = useTemaDaConta();
-  const marcado: Tema = escolhido === 'escuro' ? 'escuro' : 'padrao';
+  const marcado: Tema = escolhido;
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const id = useId();
@@ -82,7 +82,7 @@ export function TemaDaConta() {
           </label>
         ))}
       </div>
-      <p className="mt-2 text-apoio text-apagado">PDF e impressão saem sempre claros. As telas de Destaques são sempre escuras. O tema claro para a tela inicial chega depois.</p>
+      <p className="mt-2 text-apoio text-apagado">PDF e impressão saem sempre claros. As telas de Destaques são sempre escuras.</p>
     </div>
   );
 }
