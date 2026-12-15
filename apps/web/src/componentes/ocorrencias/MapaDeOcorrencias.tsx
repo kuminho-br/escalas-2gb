@@ -16,6 +16,7 @@ import { FalhaDoServico, AvisoDeVelho, useServico } from './TelaDeOcorrencias';
 import { useHorarios } from './useHorarios';
 
 const CENTRO_DE_PERNAMBUCO = { lat: -8.28, lng: -35.07 };
+const anulada = (o: Ocorrencia) => o.encerramento?.motivo.contaNoMapa === 'nao_conta';
 const temLocal = (o: Ocorrencia): o is Ocorrencia & { latitude: number; longitude: number } => o.latitude !== null && o.longitude !== null;
 
 /** O mapa aberto: cria o mapa uma vez e mantém os pontos de acordo com as ocorrências (a tela relê o serviço a cada 10 segundos). */
@@ -76,11 +77,14 @@ function AreaDoMapa({ ocorrencias, selecionada, aoEscolher, aoFalhar }: {
       if (antes) {
         antes.marcador.position = posicao;
         antes.elemento.dataset.estado = o.estado;
+        antes.elemento.toggleAttribute('data-anulada', anulada(o));
         continue;
       }
       const elemento = document.createElement('div');
       elemento.className = 'pino-de-ocorrencia';
       elemento.dataset.estado = o.estado;
+      // a anulada não conta em lugar nenhum: o ponto fica cinza, como na lista
+      if (anulada(o)) elemento.dataset.anulada = '';
       const marcador = new Marcador({ map: mapa, position: posicao, content: elemento, title: `${tituloDe(o)}, ${ESTADOS[o.estado].nome}`, gmpClickable: true });
       pontos.current.set(o.id, { marcador, elemento, escuta: marcador.addListener('click', () => escolher.current(o.id)) });
     }

@@ -4,7 +4,7 @@ import { MapPin } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
-import { formatarCoordenadas, lerCoordenadas, type Coordenadas } from '@/lib/coordenadas';
+import { foraDePernambuco, formatarCoordenadas, lerCoordenadas, type Coordenadas } from '@/lib/coordenadas';
 import { carregarGoogleMaps, chaveDoGoogle, limiteDoDiaAtingido, MapaIndisponivel, registrarLimiteDoDia, type SugestaoDoGoogle } from '@/lib/google-maps';
 import { MarcarNoMapa } from './MarcarNoMapa';
 import { CampoDoFormulario } from './Opcoes';
@@ -15,6 +15,7 @@ const MAXIMO_DE_SUGESTOES = 5;
 /** O Google diz que a cota acabou: o resto do dia segue sem sugestão. Uma chave ou uma API recusada (REQUEST_DENIED) é configuração, não cota: só deixa a lista vazia. */
 const SEM_COTA = /OVER_QUERY_LIMIT|RESOURCE_EXHAUSTED|quota|429/i;
 export const AVISO_DO_LIMITE = 'As sugestões voltam amanhã. Escreva o endereço inteiro.';
+export const AVISO_FORA_DE_PERNAMBUCO = 'Essas coordenadas ficam fora de Pernambuco. Confira se a latitude e a longitude não estão trocadas.';
 
 const textoDe = (s: SugestaoDoGoogle) => s.placePrediction?.text.text ?? '';
 
@@ -78,14 +79,34 @@ export function CampoDoEndereco({ valor, aoMudar, coordenadas, aoMudarCoordenada
   const [mexeu, setMexeu] = useState(false);
   const [ativa, setAtiva] = useState(-1);
   const [mapaAberto, setMapaAberto] = useState(false);
+  // a lista fecha com Esc e ao sair do campo; digitar de novo a reabre
+  const [fechada, setFechada] = useState(false);
   const comChave = Boolean(chaveDoGoogle());
   const sugestoes = useSugestoes(valor, mexeu);
   const lida = coordenadas.trim() ? lerCoordenadas(coordenadas) : null;
-  const abertas = sugestoes.lista.length > 0;
+  const abertas = sugestoes.lista.length > 0 && !fechada;
+  // o Esc com a lista aberta fecha SÓ a lista: o diálogo ouve o Esc no documento, antes do campo, então este ouvinte (na janela, ainda antes) o intercepta enquanto a lista está aberta
+  useEffect(() => {
+    if (!abertas) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || (e.target as HTMLElement | null)?.id !== 'oc-endereco') return;
+      e.stopPropagation();
+      e.preventDefault();
+      setFechada(true);
+    };
+    window.addEventListener('keydown', esc, true);
+    return () => window.removeEventListener('keydown', esc, true);
+  }, [abertas]);
+  const idDoErro = `${id}-coordenadas-erro`;
+  const idDoAviso = `${id}-coordenadas-aviso`;
+  const idDoLocal = `${id}-coordenadas-local`;
+  const invalida = Boolean(coordenadas.trim() && !lida);
+  const fora = lida ? foraDePernambuco(lida.lat, lida.lng) : false;
 
   const escolher = (texto: string) => {
     setMexeu(false);
     setAtiva(-1);
+    setFechada(false);
     sugestoes.limpar();
     aoMudar(texto);
   };
@@ -108,8 +129,10 @@ export function CampoDoEndereco({ valor, aoMudar, coordenadas, aoMudarCoordenada
               onChange={(e) => {
                 setMexeu(true);
                 setAtiva(-1);
+                setFechada(false);
                 aoMudar(e.target.value);
               }}
+              onBlur={() => setFechada(true)}
               onKeyDown={(e) => {
                 if (!abertas) return;
                 if (e.key === 'ArrowDown') {
@@ -163,13 +186,32 @@ export function CampoDoEndereco({ valor, aoMudar, coordenadas, aoMudarCoordenada
         />
       )}
       <CampoDoFormulario rotulo="Coordenadas (opcional)" para="oc-coordenadas" ajuda={lida ? undefined : 'Cole do celular ou do Google Maps, como -8.05, -34.9. Vale também sem mapa.'}>
-        <Input id="oc-coordenadas" inputMode="decimal" autoComplete="off" value={coordenadas} maxLength={80} onChange={(e) => aoMudarCoordenadas(e.target.value)} />
+        <Input
+          id="oc-coordenadas"
+          inputMode="decimal"
+          autoComplete="off"
+          value={coordenadas}
+          maxLength={80}
+          aria-invalid={invalida || undefined}
+          aria-describedby={[invalida ? idDoErro : null, lida ? idDoLocal : null, fora ? idDoAviso : null].filter(Boolean).join(' ') || undefined}
+          onChange={(e) => aoMudarCoordenadas(e.target.value)}
+        />
         {lida && (
-          <p role="status" className="mt-1 text-apoio text-aprovado">
+          <p id={idDoLocal} role="status" className="mt-1 text-apoio text-aprovado">
             Local marcado: {formatarCoordenadas(lida)}
           </p>
         )}
-        {coordenadas.trim() && !lida && <p className="mt-1 text-apoio text-alerta">Não reconheci como coordenadas. Cole como -8.05, -34.9.</p>}
+        {/* só avisa: latitude e longitude trocadas passam, e quem salva decide */}
+        {fora && (
+          <p id={idDoAviso} aria-live="polite" className="mt-1 text-apoio font-medium text-pendencia">
+            {AVISO_FORA_DE_PERNAMBUCO}
+          </p>
+        )}
+        {invalida && (
+          <p id={idDoErro} className="mt-1 text-apoio text-alerta">
+            Não reconheci como coordenadas. Cole como -8.05, -34.9.
+          </p>
+        )}
       </CampoDoFormulario>
     </>
   );
