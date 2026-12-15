@@ -187,3 +187,20 @@ describe('tela inicial no Laboratório (6.90)', () => {
     expect(within(secao).getByRole('button', { name: 'Deixar retorno' })).toBeInTheDocument();
   });
 });
+
+// 6.215: a Grade da Visualização saiu na 6.213; quem abre o endereço antigo cai na tela inicial, com o aviso de onde a Grade geral ficou
+describe('o endereço antigo da Grade da Visualização', () => {
+  it('/grade-da-corporacao leva à tela inicial com o aviso, e o aviso aparece uma vez só', async () => {
+    simularApi({ '/api/eu': { status: 200, corpo: { ...EU_EXEMPLO, papeis: [] } } });
+    const router = abrir('/grade-da-corporacao');
+    expect(await screen.findByRole('status')).toHaveTextContent('A Grade geral agora fica só na Confecção de escalas.');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty('aviso', 'grade-so-na-confeccao'));
+  });
+
+  it('o aviso vem também pelo endereço da tela inicial', async () => {
+    simularApi({ '/api/eu': { status: 200, corpo: { ...EU_EXEMPLO, papeis: [] } } });
+    abrir('/?aviso=grade-so-na-confeccao');
+    expect(await screen.findByRole('status')).toHaveTextContent('A Grade geral agora fica só na Confecção de escalas.');
+  });
+});

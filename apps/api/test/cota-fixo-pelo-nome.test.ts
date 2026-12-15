@@ -106,7 +106,7 @@ describe('o caso do piloto: a cota no JES da DInter/1 vale para o JES que a esca
     await cota(piloto, JAN, jes.dinter, 2);
     const outra = await cota(piloto, JAN, jes.raiz, 5);
     expect(outra.status).toBe(409);
-    expect((await outra.json()).erro).toBe('Já existe uma cota de JES em janeiro de 2027, que vale para o mesmo serviço. Aumente a quantidade dela.');
+    expect((await outra.json()).erro).toBe('Já existe uma cota de JES (DInter/1) em janeiro de 2027, que vale para o mesmo serviço que JES (CBMPE). Aumente a quantidade dela.');
     const mesma = await cota(piloto, JAN, jes.dinter, 5);
     expect(mesma.status).toBe(409);
     expect((await mesma.json()).erro).toBe('Já existe uma cota de JES em janeiro de 2027.');

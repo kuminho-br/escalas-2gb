@@ -22,10 +22,10 @@ import type { Consulta } from '../banco/banco.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
-import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
+import { novoMemoDoPedido, versoesDasGuarnicoes, versoesEmVigor, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
-import { alocacoesDaJanela, type AlocacaoDaJanela, horariosDaUnidade, type HorariosDeChoque, nomeNoMotor, type ServicoNoChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
+import { alocacoesDaJanela, type AlocacaoDaJanela, horariosDaUnidade, type HorariosDeChoque, type JanelaLida, nomeNoMotor, type ServicoNoChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
 import { noAlcanceNoDia, noAlcanceNoPeriodo } from './alcance-de-escalas.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
 import { nomeDaVaga } from './vagas.ts';
@@ -148,19 +148,27 @@ const copiaDasRegras = (r: HorariosDeChoque): HorariosDeChoque => ({
 });
 
 /**
- * Avalia, para uma faixa e um dia, cada militar da unidade, do alcance da competência Escalas dela (6.95) e os trazidos: o motivo de não poder (ou nulo) e, por turno da faixa, o motivo de cada turno.
- * `soDaUnidade`: sem o alcance (a pré-escala do Pronto segue as equipes da própria unidade). `doMes`: as leituras do mês já feitas (6.103); o resultado é o mesmo de ler no dia.
+ * Os turnos da faixa (de início e fim iguais) nos serviços que a escala tem para a unidade. O serviço que vale para a unidade é o do mês (`servico_em_vigor` arredonda a data para o mês): a resposta é a
+ * mesma em todo dia do mês, e quem avalia o mês inteiro (o mapa do lote, 6.215) a lê uma vez e a passa em `VagaConsultada.turnos`.
  */
-export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean; doMes?: LeiturasDoMes; /** a CNH da vaga já lida por quem avalia o mês inteiro (6.187): não se busca a composição de novo a cada dia */ cnhExigida?: string | null; /** as guarnições que o pedido já leu (6.213): a CNH da vaga e a conferência de quem acumula leem uma vez só */ memo?: MemoDoPedido } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
-  const unidadeId = v.unidadeId;
-  const turnos = v.turnos?.filter((t) => t.inicio === v.inicio && t.fim === v.fim) ?? (
+export async function turnosDaFaixa(c: Consulta, escalaId: string | null, unidadeId: string, inicio: string, fim: string, data: string): Promise<TurnoDaFaixa[]> {
+  return (
     await c.query<{ id: string; servico_id: string; nome: string; dona: string; tipo: Tipo; tira: boolean; considera: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
       `select t.id, s.id as servico_id, s.nome, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, s.considera_voluntariado as considera, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from servicos_da_escala($1, $4, $5::date) es join servico s on s.id = es.servico_id join unidade d on d.id = s.unidade_id join turno t on t.servico_id = s.id
         where t.inicio = $2::time and t.fim = $3::time order by es.ordem, t.letra`,
-      [v.escalaId, v.inicio, v.fim, unidadeId, v.data],
+      [escalaId, inicio, fim, unidadeId, data],
     )
   ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, donaSigla: t.dona, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira, consideraVoluntariado: t.considera }));
+}
+
+/**
+ * Avalia, para uma faixa e um dia, cada militar da unidade, do alcance da competência Escalas dela (6.95) e os trazidos: o motivo de não poder (ou nulo) e, por turno da faixa, o motivo de cada turno.
+ * `soDaUnidade`: sem o alcance (a pré-escala do Pronto segue as equipes da própria unidade). `doMes`: as leituras do mês já feitas (6.103); o resultado é o mesmo de ler no dia.
+ */
+export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean; doMes?: LeiturasDoMes; /** a CNH da vaga já lida por quem avalia o mês inteiro (6.187): não se busca a composição de novo a cada dia */ cnhExigida?: string | null; /** as guarnições que o pedido já leu (6.213): a CNH da vaga e a conferência de quem acumula leem uma vez só */ memo?: MemoDoPedido; /** as alocações dos militares que o pedido já leu (6.215): a janela do dia sai delas, sem ir ao banco */ janela?: JanelaLida } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
+  const unidadeId = v.unidadeId;
+  const turnos = v.turnos?.filter((t) => t.inicio === v.inicio && t.fim === v.fim) ?? (await turnosDaFaixa(c, v.escalaId, unidadeId, v.inicio, v.fim, v.data));
 
   // quem tem lotação na seção ou no alcance dela (6.95, o que vale no dia da vaga) em algum momento do mês da vaga (ou só o militar pedido)
   // (uma consulta só, com o alcance e os externos em `union all`: o painel do dia conta as consultas)
@@ -238,7 +246,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
   const seguinte = somarDias(v.data, 1);
   const janela = doMes
     ? doMes.alocacoes.filter((a) => a.data >= anterior && a.data <= seguinte && doDia.has(a.militarId)).map((a) => ({ ...a }))
-    : await alocacoesDaJanela(c, ids, anterior, seguinte, unidadeId);
+    : await alocacoesDaJanela(c, ids, anterior, seguinte, unidadeId, opcoes.janela);
   const todas = janela.filter((a) => !v.ignorarAlocacoes?.includes(a.id));
   somarOutrasUnidades(regras, todas);
   const porChave = new Map(todas.map((a) => [chaveAloc({ mat: a.militarId, dia: a.data, servico: a.servico, turno: a.letra }), a] as const));
@@ -249,7 +257,10 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
 
   let exigida: string | null = opcoes.cnhExigida ?? null;
   if (opcoes.cnhExigida === undefined && v.guarnicaoId && v.funcaoId) {
-    const versao = versaoNoMes((await versoesDasGuarnicoes(c, [v.guarnicaoId], opcoes.memo)).get(v.guarnicaoId) ?? [], v.data.slice(0, 7));
+    const mesDaVaga = v.data.slice(0, 7);
+    // sem o memo do pedido, só a versão do mês da vaga (6.215); com ele, a história que ele já guarda
+    const versoesDaVaga = opcoes.memo ? await versoesDasGuarnicoes(c, [v.guarnicaoId], opcoes.memo) : await versoesEmVigor(c, [v.guarnicaoId], mesDaVaga, mesDaVaga);
+    const versao = versaoNoMes(versoesDaVaga.get(v.guarnicaoId) ?? [], mesDaVaga);
     exigida = versao?.composicao.find((f) => f.funcaoId === v.funcaoId)?.cnhExigida ?? null;
   }
 

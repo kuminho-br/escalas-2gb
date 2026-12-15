@@ -38,16 +38,18 @@ function horaDoRelogio(minutos: number): string {
 async function vinculosDoDia(c: Consulta, unidadeId: string, mes: string, memo: MemoDoPedido): Promise<Map<string, VinculoNoDia[]>> {
   const escalas = (await escalasParaLeitura(c, unidadeId, mes)).sort((a, b) => ALFABETICA(a.nome, b.nome));
   const porGuarnicao = new Map<string, VinculoNoDia[]>();
-  for (const e of escalas) {
-    const faixas = new Set(
-      (
-        await c.query<{ faixa: string }>(
-          `select distinct to_char(t.inicio, 'HH24:MI') || '|' || to_char(t.fim, 'HH24:MI') as faixa
-             from servicos_da_escala($1, $2, $3::date) es join turno t on t.servico_id = es.servico_id`,
-          [e.id, unidadeId, `${mes}-01`],
-        )
-      ).rows.map((r) => r.faixa),
+  // 6.215: as faixas de todas as escalas numa consulta só (antes, uma por escala); sem escala, nenhuma consulta
+  const faixasDe = new Map<string, Set<string>>();
+  if (escalas.length) {
+    const { rows } = await c.query<{ escala_id: string; faixa: string }>(
+      `select distinct x.id as escala_id, to_char(t.inicio, 'HH24:MI') || '|' || to_char(t.fim, 'HH24:MI') as faixa
+         from unnest($1::uuid[]) as x(id) cross join lateral servicos_da_escala(x.id, $2, $3::date) es join turno t on t.servico_id = es.servico_id`,
+      [escalas.map((e) => e.id), unidadeId, `${mes}-01`],
     );
+    for (const r of rows) faixasDe.set(r.escala_id, (faixasDe.get(r.escala_id) ?? new Set<string>()).add(r.faixa));
+  }
+  for (const e of escalas) {
+    const faixas = faixasDe.get(e.id) ?? new Set<string>();
     const vigente = (await vinculosDaEscala(c, e.id, { unidadeId, mes }, memo)).find((v) => v.vigencia <= mes);
     for (const it of vigente?.itens ?? []) {
       const inicio = it.inicio.slice(0, 5);

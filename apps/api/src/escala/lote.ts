@@ -10,7 +10,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { cotaDoServico, escaladosDosServicos, frasePelaCota } from '../cadastros/cota-do-servico.ts';
 import { agoraRecife, hojeRecife } from '../datas.ts';
 import { cabeMaisUm } from './alocacoes.ts';
-import { avaliarFaixa, JA_ESCALADO, lerLeiturasDoMes, SEM_VOLUNTARIADO } from './elegibilidade.ts';
+import { avaliarFaixa, JA_ESCALADO, lerLeiturasDoMes, SEM_VOLUNTARIADO, turnosDaFaixa } from './elegibilidade.ts';
 import { estadoDoMes } from './estado.ts';
 import { chaveDaFaixa, guarnicoesPorFaixa } from './leitura.ts';
 import { jaComecou, MSG_DIGA_O_MOTIVO, MSG_SO_ADMINISTRADOR } from './passado.ts';
@@ -112,10 +112,12 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
   const agora = opcoes.agora ?? agoraRecife();
   // por dia ficam só os turnos e os candidatos: os dias vão em blocos de seis ao mesmo tempo (só leituras), e as células voltam na ordem dos dias
   const leituras = opcoes.semLeiturasDoMes ? undefined : await lerLeiturasDoMes(c, unidadeId, mes);
+  // 6.215: os turnos da faixa valem para o mês (o serviço em vigor é o do mês): uma leitura, e não uma por dia
+  const turnosDaFaixaNoMes = await turnosDaFaixa(c, escalaId, unidadeId, turno.inicio, turno.fim, mesParaData(mes));
   const doDia = async (data: string): Promise<MapaDoLote['celulas']> => {
     const { avaliados } = await avaliarFaixa(
       c,
-      { escalaId, unidadeId, data, inicio: turno.inicio, fim: turno.fim, guarnicaoId: olhada?.guarnicaoId ?? null, funcaoId: olhada?.funcaoId ?? null },
+      { escalaId, turnos: turnosDaFaixaNoMes, unidadeId, data, inicio: turno.inicio, fim: turno.fim, guarnicaoId: olhada?.guarnicaoId ?? null, funcaoId: olhada?.funcaoId ?? null },
       undefined,
       { doMes: leituras, cnhExigida: funcao?.cnhExigida ?? null },
     );

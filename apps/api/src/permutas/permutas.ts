@@ -6,7 +6,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
-import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
+import { versoesEmVigor } from '../cadastros/guarnicoes.ts';
 import { Recusa, cabeMaisUm } from '../escala/alocacoes.ts';
 import { comMemoria, JA_ESCALADO, lerLeiturasDoMes, motivoDeFora, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
 
@@ -171,7 +171,7 @@ type Depois = { alocacaoId: string; militarNovo: string; guarnicaoDepois: string
 
 /** A CNH que a vaga exige (null se a vaga não exige ou a guarnição não tem versão no mês). */
 async function cnhDaVaga(tx: Consulta, guarnicaoId: string, funcaoId: string, mes: string): Promise<string | null> {
-  const versao = versaoNoMes((await versoesDasGuarnicoes(tx, [guarnicaoId])).get(guarnicaoId) ?? [], mes);
+  const versao = versaoNoMes((await versoesEmVigor(tx, [guarnicaoId], mes, mes)).get(guarnicaoId) ?? [], mes);
   return versao?.composicao.find((f) => f.funcaoId === funcaoId)?.cnhExigida ?? null;
 }
 
@@ -406,7 +406,7 @@ async function voltar(tx: Consulta, permutaId: string): Promise<void> {
     const { guarnicao_original_id: g, funcao_original_id: f } = i;
     if (!g || !f || (g === i.guarnicao_depois_id && f === i.funcao_depois_id)) continue;
     const a = alocs[k]!;
-    const versao = versaoNoMes((await versoesDasGuarnicoes(tx, [g])).get(g) ?? [], a.data.slice(0, 7));
+    const versao = versaoNoMes((await versoesEmVigor(tx, [g], a.data.slice(0, 7), a.data.slice(0, 7))).get(g) ?? [], a.data.slice(0, 7));
     const maximo = versao?.composicao.find((x) => x.funcaoId === f)?.maximo;
     if (maximo === undefined) continue;
     const voltam = itens.filter((x, j) => x.guarnicao_original_id === g && x.funcao_original_id === f && alocs[j]!.data === a.data && alocs[j]!.turno_id === a.turno_id).length;

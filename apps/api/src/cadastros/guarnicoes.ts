@@ -61,13 +61,27 @@ export async function versoesDasGuarnicoes(c: Consulta, ids: string[], memo?: Me
   return new Map(ids.map((id) => [id, memo.versoes.get(id)!]));
 }
 
-async function lerVersoes(c: Consulta, ids: string[]): Promise<Map<string, VersaoSalva[]>> {
+/**
+ * Só as versões que valem em algum mês de `de` a `ate` (aaaa-mm): a que está em vigor em `de` e as que começam depois, até `ate`. Quem lê a guarnição num mês só (`versaoNoMes`) recebe a mesma versão
+ * que receberia com a história inteira, sem trazer as composições das outras (6.215). Nunca usa o memo do pedido: o memo guarda a história inteira.
+ */
+export async function versoesEmVigor(c: Consulta, ids: string[], de: string, ate: string): Promise<Map<string, VersaoSalva[]>> {
+  return lerVersoes(c, ids, { de, ate });
+}
+
+async function lerVersoes(c: Consulta, ids: string[], meses?: { de: string; ate: string }): Promise<Map<string, VersaoSalva[]>> {
   const mapa = new Map<string, VersaoSalva[]>(ids.map((id) => [id, []]));
   if (!ids.length) return mapa;
   const vs = await c.query<{ id: string; guarnicao_id: string; vigencia: string; viatura: string | null; tipo_viatura: string | null; telefone_funcional: string | null; prioridade: number | null; ativa: boolean }>(
-    `select id, guarnicao_id, to_char(vigencia_desde, 'YYYY-MM') as vigencia, viatura, tipo_viatura, telefone_funcional, prioridade, ativa
-       from guarnicao_versao where guarnicao_id = any($1) order by vigencia_desde desc`,
-    [ids],
+    meses
+      ? `select v.id, v.guarnicao_id, to_char(v.vigencia_desde, 'YYYY-MM') as vigencia, v.viatura, v.tipo_viatura, v.telefone_funcional, v.prioridade, v.ativa
+           from guarnicao_versao v
+          where v.guarnicao_id = any($1) and v.vigencia_desde <= $3::date
+            and v.vigencia_desde >= coalesce((select max(x.vigencia_desde) from guarnicao_versao x where x.guarnicao_id = v.guarnicao_id and x.vigencia_desde <= $2::date), date '0001-01-01')
+          order by v.vigencia_desde desc`
+      : `select id, guarnicao_id, to_char(vigencia_desde, 'YYYY-MM') as vigencia, viatura, tipo_viatura, telefone_funcional, prioridade, ativa
+           from guarnicao_versao where guarnicao_id = any($1) order by vigencia_desde desc`,
+    meses ? [ids, mesParaData(meses.de), mesParaData(meses.ate)] : [ids],
   );
   const cs = vs.rows.length
     ? (
