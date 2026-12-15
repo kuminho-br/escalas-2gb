@@ -29,7 +29,7 @@ import { chaveDaReabertura, useTrava } from './useTrava';
 export type BuscaDaTabela = { dia?: string; estado?: FiltroDeEstado; sb?: string; ocorrencia?: string };
 
 const ESTADOS_DO_FILTRO: [FiltroDeEstado | 'todas', string][] = [['todas', 'Todas'], ['acionada', 'Acionadas'], ['em_andamento', 'Em andamento'], ['finalizada', 'Finalizadas'], ['anulada', 'Anuladas']];
-export const MSG_DIA_ENCERRADO = 'Quem despacha corrige a finalizada até as 08h seguintes à finalização; depois, só quem tem nível de acesso ou a competência Ocorrências.';
+export const MSG_DIA_ENCERRADO = 'Quem despacha e a guarnição empenhada corrigem a finalizada até as 08h seguintes à finalização; depois, só quem tem nível de acesso ou a competência Ocorrências.';
 
 const ehAnulada = (o: Ocorrencia) => o.encerramento?.motivo.contaNoMapa === 'nao_conta';
 

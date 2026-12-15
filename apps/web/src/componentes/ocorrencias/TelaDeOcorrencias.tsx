@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ServicoDeOcorrencias } from 'contratos';
 import { ArrowLeft, Plus, X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { useFila } from '@/api/fila-sem-sinal';
 import type { Eu } from '@/api/eu';
@@ -65,40 +65,60 @@ export const AvisoDeVelho = ({ texto }: { texto: string }) => (
 export function Assumir({ servico, acoes }: { servico: ServicoDeOcorrencias; acoes: Acoes }) {
   const avisar = useAviso();
   const [confirmando, setConfirmando] = useState(false);
-  const [assumindo, setAssumindo] = useState(false);
+  const trava = useTrava();
+  const [erro, setErro] = useState<string | null>(null);
+  const cancelar = useRef<HTMLButtonElement>(null);
   if (!servico.eu.podeAssumir) return null;
+  const assumindo = trava.travada('assumir');
   const minha = servico.guarnicoes.find((g) => g.podeBaixar);
-  const assumir = () => {
-    setAssumindo(true);
-    void acoes
-      .assumir()
-      .then(
-        () => avisar({ texto: 'Você assumiu o despacho até as 08h.' }),
-        (e: unknown) => avisar({ texto: mensagemDe(e), erro: true }),
-      )
-      .finally(() => {
-        setAssumindo(false);
+  // a trava por ref: o toque duplo grava uma vez só; se falhar, a janela fica aberta com a frase do erro dentro dela
+  const assumir = async () => {
+    setErro(null);
+    try {
+      if (await trava.gravar('assumir', () => acoes.assumir())) {
+        avisar({ texto: 'Você assumiu o despacho até as 08h.' });
         setConfirmando(false);
-      });
+      }
+    } catch (e) {
+      setErro(mensagemDe(e));
+    }
   };
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-superficie border border-linha bg-superficie py-2 pr-2 pl-3.5 text-apoio text-tinta">
       <span>Você está de serviço{minha ? ` na ${minha.viatura ?? minha.nome}` : ''} e não está despachando.</span>
-      <Button variant="secundario" onClick={() => setConfirmando(true)}>
+      <Button
+        variant="secundario"
+        onClick={() => {
+          setErro(null);
+          setConfirmando(true);
+        }}
+      >
         Assumir o despacho
       </Button>
       {confirmando && (
         <Dialog open onOpenChange={(aberta) => !aberta && !assumindo && setConfirmando(false)}>
-          <DialogContent className="sm:max-w-md">
+          <DialogContent
+            className="sm:max-w-md"
+            // o foco abre no botão que não faz nada: assumir é uma decisão, e o Enter solto não a toma
+            onOpenAutoFocus={(e) => {
+              e.preventDefault();
+              cancelar.current?.focus();
+            }}
+          >
             <DialogHeader>
               <DialogTitle>Assumir o despacho até as 08h?</DialogTitle>
               <DialogDescription>Você passa a registrar e empenhar ocorrências do grupamento até o fim deste serviço.</DialogDescription>
             </DialogHeader>
+            {erro && (
+              <p role="alert" className="rounded-controle bg-alerta-fundo px-3 py-2 text-apoio font-medium text-alerta">
+                {erro}
+              </p>
+            )}
             <DialogFooter className="gap-2 sm:justify-start">
-              <Button type="button" ocupado={assumindo ? 'Assumindo…' : undefined} onClick={assumir}>
+              <Button type="button" ocupado={assumindo ? 'Assumindo…' : undefined} onClick={() => void assumir()}>
                 Assumir
               </Button>
-              <Button type="button" variant="discreto" disabled={assumindo} onClick={() => setConfirmando(false)}>
+              <Button ref={cancelar} type="button" variant="discreto" disabled={assumindo} onClick={() => setConfirmando(false)}>
                 Cancelar
               </Button>
             </DialogFooter>

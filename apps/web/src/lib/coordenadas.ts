@@ -59,3 +59,9 @@ export function lerCoordenadas(texto: string): Coordenadas | null {
 
 /** Como o campo mostra o local marcado: cinco casas, e dá para colar de volta. */
 export const formatarCoordenadas = ({ lat, lng }: Coordenadas): string => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+/**
+ * O ponto cai fora de Pernambuco? A caixa vai de -10 a -3 de latitude e de -42 a -32 de longitude: o estado inteiro e Fernando de Noronha. Serve só para avisar de latitude e longitude trocadas ("-34.9, -8.05"),
+ * nunca para recusar.
+ */
+export const foraDePernambuco = (lat: number, lng: number): boolean => lat < -10 || lat > -3 || lng < -42 || lng > -32;

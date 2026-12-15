@@ -109,7 +109,7 @@ describe('o painel de avisos, translúcido sobre a foto (6.212, prancha dos tema
   };
   const painel = () => regra(":root[data-inicial='clara'] [data-painel-de-avisos] {");
   const foto = () => regra(":root[data-inicial='clara'] .foto-do-painel {");
-  const texto = () => regra(":root[data-inicial='clara'] [data-painel-de-avisos] :is(");
+  const texto = () => regra(":root[data-inicial='clara'] [data-painel-de-avisos] :where(");
 
   it('o painel fica branco a 82%, com contorno e sombra suaves e desfoque do que há atrás, como na prancha', () => {
     expect(painel()).toMatch(/background: rgba\(255, 255, 255, \.82\)/);
@@ -125,6 +125,20 @@ describe('o painel de avisos, translúcido sobre a foto (6.212, prancha dos tema
     expect(foto()).toContain('display: block');
     expect(foto()).toMatch(/linear-gradient\(180deg, rgba\(237, 239, 242, \.30\)/);
     expect(foto()).toContain("url('/boas-vindas.jpg')");
+  });
+
+  it('abaixo de 1024 px a foto do painel leva o mesmo véu da foto da faixa (o texto escuro precisa do véu mais forte)', () => {
+    const media = css().slice(css().indexOf('@media (max-width: 63.999rem)'));
+    const veuDaFaixa = /\.veu-da-foto \{ background: (linear-gradient\(180deg, rgba\(237, 239, 242, \.74\)[^;]*\)); \}/.exec(media)![1]!;
+    const regraDaFoto = /:root\[data-inicial='clara'\] \.foto-do-painel \{ background: ([^;]*); \}/.exec(media);
+    expect(regraDaFoto, 'a foto do painel no @media').not.toBeNull();
+    expect(regraDaFoto![1]).toContain(veuDaFaixa);
+    expect(regraDaFoto![1]).toContain("url('/boas-vindas.jpg')");
+  });
+
+  it('o texto do painel usa :where: um botão de fundo cheio (especificidade maior) vence a cor do painel', () => {
+    expect(css()).toContain("[data-painel-de-avisos] :where(p, li small, button) { color: #3F4A58; }");
+    expect(css()).not.toContain("[data-painel-de-avisos] :is(p, li small, button)");
   });
 
   // O pior caso: um ponto da foto preto (a foto tem pontos pretos), com só o início do véu por cima (o véu clareia mais para baixo). A mistura é feita nos canais sRGB, como o navegador faz.
