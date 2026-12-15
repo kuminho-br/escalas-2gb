@@ -62,6 +62,22 @@ export async function ocorrenciaVista(c: Consulta, p: Pessoa, id: string): Promi
   return l;
 }
 
+/** Prende a linha até o fim da transação: duas gravações ao mesmo tempo (dois despachantes, a fila de um celular) passam uma de cada vez e conferem o estado já gravado. */
+export const travar = (c: Consulta, tabela: 'ocorrencia' | 'guarnicao', id: string) => c.query(`select 1 from ${tabela} where id = $1 for update`, [id]);
+
+/**
+ * Os empenhos da guarnição que ainda a ocupam: sem "chegou no zero" nem desvio, fora os de ocorrência anulada. O de ocorrência finalizada em dia de serviço anterior (o "chegou no zero" esquecido) não a
+ * prende.
+ */
+async function empenhosQueOcupam(c: Consulta, guarnicaoId: string, agora: Date): Promise<{ id: string; ocorrencia_id: string }[]> {
+  return (await c.query<{ id: string; ocorrencia_id: string }>(
+    `select e.id, e.ocorrencia_id from ocorrencia_empenho e join ocorrencia o on o.id = e.ocorrencia_id left join ocorrencia_motivo mo on mo.id = o.motivo_id
+      where e.guarnicao_id = $1 and e.chegou_no_zero is null and e.desviada_para is null and not (o.estado = 'finalizada' and mo.conta_no_mapa = 'nao_conta')
+        and (o.estado <> 'finalizada' or ((e.empenhada_em at time zone 'America/Recife') - interval '8 hours')::date = $2::date)`,
+    [guarnicaoId, diaDeServico(agora)],
+  )).rows;
+}
+
 // ---- quem marca os horários e quem ajusta a lista do empenho ----
 const chefeAgora = (p: Pessoa, guarnicaoId: string) => p.emServico.some((s) => s.guarnicaoId === guarnicaoId && s.chefe);
 
@@ -228,6 +244,7 @@ export async function acionar(c: Consulta, p: Pessoa, d: z.output<typeof NovaOco
 }
 
 export async function alterar(c: Consulta, p: Pessoa, id: string, d: z.output<typeof AlteracaoDaOcorrencia>): Promise<void> {
+  await travar(c, 'ocorrencia', id);
   const l = await ocorrenciaVista(c, p, id);
   const o = noAcesso(l);
   if (!(await editaOcorrencia(c, p, o, 'acionamento'))) throw new Falha(MSG_SO_QUEM_DESPACHA, 403);
@@ -265,6 +282,7 @@ export async function alterar(c: Consulta, p: Pessoa, id: string, d: z.output<ty
 
 // ---- o andamento, o encerramento e a reabertura ----
 export async function registrarAndamento(c: Consulta, p: Pessoa, id: string, d: z.output<typeof NovoAndamento>): Promise<void> {
+  await travar(c, 'ocorrencia', id);
   const l = await ocorrenciaVista(c, p, id);
   if (l.estado === 'finalizada') throw new Falha('Reabra a ocorrência para atualizar o andamento.', 409);
   if (!(await editaOcorrencia(c, p, noAcesso(l), 'andamento'))) throw new Falha(MSG_SEM_ACESSO_A_OCORRENCIA, 403);
@@ -277,6 +295,7 @@ export async function registrarAndamento(c: Consulta, p: Pessoa, id: string, d: 
 }
 
 export async function finalizar(c: Consulta, p: Pessoa, id: string, d: z.output<typeof FinalizacaoDaOcorrencia>): Promise<void> {
+  await travar(c, 'ocorrencia', id);
   const l = await ocorrenciaVista(c, p, id);
   const motivo = (await c.query<{ conta_no_mapa: string; exige_classificacao: boolean }>('select conta_no_mapa, exige_classificacao from ocorrencia_motivo where id = $1', [d.motivoId])).rows[0];
   if (!(await editaOcorrencia(c, p, noAcesso(l), motivo?.conta_no_mapa === 'nao_conta' ? 'anular' : 'encerramento'))) throw new Falha(MSG_SEM_ACESSO_A_OCORRENCIA, 403);
@@ -288,17 +307,20 @@ export async function finalizar(c: Consulta, p: Pessoa, id: string, d: z.output<
   const areaUnidade = novo(d.areaUnidade, l.area_unidade);
   const acionadaEm = iso(l.acionada_em)!;
   if (noFuturo(d.encerradaEm, p.agora)) throw new Falha('O encerramento não pode ser no futuro.');
-  const falta = validarEncerramento({ acionadaEm, encerradaEm: d.encerradaEm, grupoId: k.grupoId, subgrupoId: k.subgrupoId, outro: k.outro, area, areaUnidade }, { exigeClassificacao: motivo.exige_classificacao }, subgrupo);
+  // o relógio do aparelho uns minutos à frente vale como agora: a hora do encerramento é o prazo da correção, e não pode cair no dia de serviço seguinte
+  const encerradaEm = Date.parse(d.encerradaEm) > p.agora.getTime() ? p.agora.toISOString() : d.encerradaEm;
+  const falta = validarEncerramento({ acionadaEm, encerradaEm, grupoId: k.grupoId, subgrupoId: k.subgrupoId, outro: k.outro, area, areaUnidade }, { exigeClassificacao: motivo.exige_classificacao }, subgrupo);
   if (falta.length) throw new Falha(falta.join(' '));
   await c.query(
     `update ocorrencia set estado = 'finalizada', motivo_id = $2, encerrada_em = $3, natureza_id = $4, grupo_id = $5, subgrupo_id = $6, outro = $7, resumo_final = $8, danos_materiais = $9, houve_apoio = $10,
             apoio_quais = $11, causa_provavel = $12, situacao_do_local = $13, avcb = $14, area_atingida = $15, area_unidade = $16, finalizada_por = $17, atualizado_em = $18 where id = $1`,
-    [id, d.motivoId, d.encerradaEm, k.naturezaId, k.grupoId, k.subgrupoId, k.outro, novo(d.resumoFinal, l.resumo_final), novo(d.danosMateriais, l.danos_materiais), novo(d.houveApoio, l.houve_apoio),
+    [id, d.motivoId, encerradaEm, k.naturezaId, k.grupoId, k.subgrupoId, k.outro, novo(d.resumoFinal, l.resumo_final), novo(d.danosMateriais, l.danos_materiais), novo(d.houveApoio, l.houve_apoio),
       novo(d.apoioQuais, l.apoio_quais), novo(d.causaProvavel, l.causa_provavel), novo(d.situacaoDoLocal, l.situacao_do_local), novo(d.avcb, l.avcb), area, areaUnidade, p.usuarioId, p.agora.toISOString()],
   );
 }
 
 export async function reabrir(c: Consulta, p: Pessoa, id: string): Promise<void> {
+  await travar(c, 'ocorrencia', id);
   const l = await ocorrenciaVista(c, p, id);
   if (l.estado !== 'finalizada') throw new Falha('Só a ocorrência finalizada se reabre.', 409);
   if (!(await editaOcorrencia(c, p, noAcesso(l), 'reabrir'))) throw new Falha(MSG_SEM_ACESSO_A_OCORRENCIA, 403);
@@ -307,18 +329,18 @@ export async function reabrir(c: Consulta, p: Pessoa, id: string): Promise<void>
 
 // ---- o empenho e os horários ----
 export async function empenhar(c: Consulta, p: Pessoa, id: string, d: z.output<typeof NovoEmpenho>): Promise<void> {
+  await travar(c, 'ocorrencia', id);
+  // e a guarnição: dois despachantes não a põem em duas ocorrências ao mesmo tempo
+  await travar(c, 'guarnicao', d.guarnicaoId);
   const l = await ocorrenciaVista(c, p, id);
   if (l.estado === 'finalizada') throw new Falha('Reabra a ocorrência para empenhar outra guarnição.', 409);
   if (!(await despachaNa(c, p, l.unidade_id))) throw new Falha(MSG_SO_QUEM_DESPACHA, 403);
   const g = (await c.query<{ unidade_id: string; qualquer: boolean }>('select g.unidade_id, u.atua_em_qualquer_lugar as qualquer from guarnicao g join unidade u on u.id = g.unidade_id where g.id = $1', [d.guarnicaoId])).rows[0];
-  if (!g || !(g.qualquer || (await grupamentoDe(c, g.unidade_id)) === (await grupamentoDe(c, l.unidade_id)))) throw new Falha(MSG_GUARNICAO_NAO_ENCONTRADA);
+  const gbDaGuarnicao = g ? await grupamentoDe(c, g.unidade_id) : null;
+  if (!g || !(g.qualquer || (gbDaGuarnicao && gbDaGuarnicao === (await grupamentoDe(c, l.unidade_id))))) throw new Falha(MSG_GUARNICAO_NAO_ENCONTRADA);
   if ((await c.query('select 1 from guarnicao_baixa where guarnicao_id = $1 and voltou_em is null', [d.guarnicaoId])).rows.length) throw new Falha('A guarnição está baixada: marque a volta antes.', 409);
   if ((await c.query('select 1 from ocorrencia_empenho where ocorrencia_id = $1 and guarnicao_id = $2', [id, d.guarnicaoId])).rows.length) throw new Falha('Esta guarnição já está nesta ocorrência.', 409);
-  const abertos = (await c.query<{ id: string; ocorrencia_id: string }>(
-    `select e.id, e.ocorrencia_id from ocorrencia_empenho e join ocorrencia o on o.id = e.ocorrencia_id left join ocorrencia_motivo mo on mo.id = o.motivo_id
-      where e.guarnicao_id = $1 and e.chegou_no_zero is null and e.desviada_para is null and not (o.estado = 'finalizada' and mo.conta_no_mapa = 'nao_conta')`,
-    [d.guarnicaoId],
-  )).rows;
+  const abertos = await empenhosQueOcupam(c, d.guarnicaoId, p.agora);
   if (abertos.some((a) => a.id !== d.desviarDe)) throw new Falha('A guarnição está em outra ocorrência: confirme o desvio.', 409);
   if (d.desviarDe && !abertos.length) throw new Falha('Não há empenho aberto desta guarnição para desviar.', 409);
   const empenhadaEm = d.empenhadaEm ?? p.agora.toISOString();
@@ -339,8 +361,11 @@ export async function empenhar(c: Consulta, p: Pessoa, id: string, d: z.output<t
 type Empenho = { id: string; ocorrencia_id: string; guarnicao_id: string; empenhada_em: Date | string; desviada_para: string | null } & Record<HorarioDaGuarnicao, Date | string | null>;
 /** O empenho e a ocorrência dele, que a pessoa vê. */
 async function empenhoVisto(c: Consulta, p: Pessoa, empenhoId: string): Promise<{ e: Empenho; o: OcorrenciaNoAcesso }> {
-  const e = (await c.query<Empenho>('select * from ocorrencia_empenho where id = $1', [empenhoId])).rows[0];
-  if (!e) throw new Falha('Empenho não encontrado.', 404);
+  const de = (await c.query<{ ocorrencia_id: string; guarnicao_id: string }>('select ocorrencia_id, guarnicao_id from ocorrencia_empenho where id = $1', [empenhoId])).rows[0];
+  if (!de) throw new Falha('Empenho não encontrado.', 404);
+  await travar(c, 'ocorrencia', de.ocorrencia_id);
+  await travar(c, 'guarnicao', de.guarnicao_id);
+  const e = (await c.query<Empenho>('select * from ocorrencia_empenho where id = $1', [empenhoId])).rows[0]!;
   return { e, o: noAcesso(await ocorrenciaVista(c, p, e.ocorrencia_id)) };
 }
 async function conferirHorario(c: Consulta, p: Pessoa, e: Empenho, o: OcorrenciaNoAcesso): Promise<TemposDoEmpenho> {
@@ -366,6 +391,7 @@ export async function desfazerHorario(c: Consulta, p: Pessoa, empenhoId: string,
   const tempos = await conferirHorario(c, p, e, o);
   const ultimo = ultimoHorario(tempos);
   if (ultimo !== horario) throw new Falha('Só o último horário se desfaz.', 409);
+  if (ultimo === 'chegou_no_zero' && (await empenhosQueOcupam(c, e.guarnicao_id, p.agora)).length) throw new Falha('A guarnição já está em outra ocorrência: não dá para desfazer.', 409);
   await c.query(`update ocorrencia_empenho set ${ultimo} = null where id = $1`, [empenhoId]);
   await tocar(c, o.id, p.agora);
   return o.id;

@@ -82,6 +82,8 @@ export function rotasOcorrencias(dep: { banco: Banco; auth: Auth; agora?: () => 
       return await f();
     } catch (e) {
       if (e instanceof ciclo.Falha) return c.json({ erro: e.message }, e.status);
+      // dois toques ao mesmo tempo (ou a fila repetindo um envio): o banco guarda um só
+      if ((e as { code?: string } | null)?.code === '23505') return c.json({ erro: 'Isso acabou de ser registrado. Confira a tela e tente de novo.' }, 409);
       throw e;
     }
   };
@@ -101,10 +103,12 @@ export function rotasOcorrencias(dep: { banco: Banco; auth: Auth; agora?: () => 
   r.post('/ocorrencias/despacho/assumir', (c) =>
     responder(c, async () => {
       const eu = await gravar(c, async (tx, p) => {
-        const onde = p.emServico[0];
-        if (!p.militarId || !onde) throw new ciclo.Falha(MSG_SO_EM_SERVICO, 403);
+        if (!p.militarId || !p.emServico.length) throw new ciclo.Falha(MSG_SO_EM_SERVICO, 403);
+        let gb: string | null = null;
+        for (const s of p.emServico) gb ??= await grupamentoDe(tx, s.unidadeId);
+        if (!gb) throw new ciclo.Falha('O despacho se assume de serviço numa unidade de um grupamento.', 403);
         await tx.query('insert into despacho_assumido (militar_id, unidade_id, dia_de_servico, assumido_em) values ($1, $2, $3, $4) on conflict (militar_id, unidade_id, dia_de_servico) do nothing', [
-          p.militarId, await grupamentoDe(tx, onde.unidadeId), diaDeServico(p.agora), p.agora.toISOString(),
+          p.militarId, gb, diaDeServico(p.agora), p.agora.toISOString(),
         ]);
         return euDe(await pessoa(c, tx));
       });

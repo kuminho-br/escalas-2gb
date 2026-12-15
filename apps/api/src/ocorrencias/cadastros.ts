@@ -17,6 +17,7 @@ const MSG_SO_O_ADMINISTRADOR = 'Só o administrador edita as listas das ocorrên
 const MSG_SEM_GRUPAMENTO = 'Só quem tem nível de acesso no grupamento, ou a competência Ocorrências, vê este cadastro.';
 const MSG_SO_O_GESTOR = 'Só o gestor do grupamento, ou a competência Ocorrências, mantém os despachantes habilitados.';
 const NAO_ENCONTRADO = 'Cadastro não encontrado.';
+const MSG_SEM_GB = 'Escolha uma unidade de um grupamento.';
 
 /** O que a pessoa escreveu como o nome da conta, o posto e o nome de guerra. */
 const NOME = "po.sigla || ' ' || m.nome_guerra";
@@ -142,7 +143,7 @@ export function cadastrosDasOcorrencias(r: Hono<AmbienteApi>, dep: { banco: Banc
   };
   const vendo = async (c: Context<AmbienteApi>): Promise<string | Response> => {
     const gb = await grupamento(c);
-    if (!gb) return c.json({ erro: 'Unidade não encontrada.' }, 404);
+    if (!gb) return c.json({ erro: MSG_SEM_GB }, 404);
     return (await porNivelOuCompetencia(dep.banco, c.get('usuarioId'), gb, agora())) ? gb : c.json({ erro: MSG_SEM_GRUPAMENTO }, 403);
   };
   const mantemHabilitados = async (usuarioId: string, gb: string): Promise<boolean> => {
@@ -241,7 +242,7 @@ export function cadastrosDasOcorrencias(r: Hono<AmbienteApi>, dep: { banco: Banc
 
   r.post('/unidades/:u/ocorrencias/despachantes', async (c) => {
     const gb = await grupamento(c);
-    if (!gb) return c.json({ erro: 'Unidade não encontrada.' }, 404);
+    if (!gb) return c.json({ erro: MSG_SEM_GB }, 404);
     if (!(await mantemHabilitados(c.get('usuarioId'), gb))) return c.json({ erro: MSG_SO_O_GESTOR }, 403);
     const corpo = await lerCorpo(c, NovoDespachante);
     if (!corpo.ok) return corpo.resposta;
@@ -254,7 +255,7 @@ export function cadastrosDasOcorrencias(r: Hono<AmbienteApi>, dep: { banco: Banc
 
   r.delete('/unidades/:u/ocorrencias/despachantes/:id', async (c) => {
     const gb = await grupamento(c);
-    if (!gb) return c.json({ erro: 'Unidade não encontrada.' }, 404);
+    if (!gb) return c.json({ erro: MSG_SEM_GB }, 404);
     if (!(await mantemHabilitados(c.get('usuarioId'), gb))) return c.json({ erro: MSG_SO_O_GESTOR }, 403);
     const id = idDoCaminho(c);
     const tirado = id

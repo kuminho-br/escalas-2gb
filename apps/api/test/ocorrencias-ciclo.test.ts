@@ -137,6 +137,44 @@ describe('o empenho e os horários', () => {
   });
 });
 
+describe('o que a revisão apontou (6.210.1)', () => {
+  it('o empenho esquecido de ocorrência finalizada em dia anterior não prende a guarnição', async () => {
+    const velha = await nova({ acionadaEm: '2027-03-09T10:00:00-03:00' });
+    await c.api.banco.query('insert into ocorrencia_empenho (ocorrencia_id, guarnicao_id, empenhada_em) values ($1, $2, $3)', [velha.id, c.ids.ur, '2027-03-09T13:05:00Z']);
+    await ler(await finalizar('desp', velha, 'Trote', { encerradaEm: '2027-03-09T13:30:00Z' }));
+    const outra = await nova();
+    const e = (await ler<Ocorrencia>(await empenhar(outra, c.ids.ur), 201)).empenhos[0]!;
+    await ler(await horario('desp', e.id, 'chegou_no_zero'));
+  });
+
+  it('o "chegou no zero" não se desfaz com a guarnição já em outra ocorrência', async () => {
+    const primeira = await nova();
+    const segunda = await nova();
+    const e1 = (await ler<Ocorrencia>(await empenhar(primeira, c.ids.abt), 201)).empenhos[0]!;
+    await ler(await horario('desp', e1.id, 'chegou_no_zero'));
+    const e2 = (await ler<Ocorrencia>(await empenhar(segunda, c.ids.abt), 201)).empenhos[0]!;
+    expect(await erro(await c.p.desp.pedir('DELETE', `/api/empenhos/${e1.id}/horarios/chegou_no_zero`), 409)).toBe('A guarnição já está em outra ocorrência: não dá para desfazer.');
+    await ler(await horario('desp', e2.id, 'chegou_no_zero'));
+  });
+
+  it('o encerramento alguns minutos à frente vale como agora (não estica o prazo da correção)', async () => {
+    const o = await nova();
+    const r = await ler<Ocorrencia>(await finalizar('desp', o, 'Trote', { encerradaEm: '2027-03-10T15:04:00Z' }));
+    expect(r.encerramento!.encerradaEm).toBe('2027-03-10T15:00:00.000Z');
+  });
+
+  it('o militar com registro em ocorrência não se apaga', async () => {
+    const o = await nova();
+    await ler(await empenhar(o, c.ids.ur), 201);
+    for (const quem of ['desp', 'socorro'] as const) {
+      const matricula = (await c.api.banco.query<{ matricula: string }>('select matricula from militar where id = $1', [c.p[quem].militarId])).rows[0]!.matricula;
+      const r = await c.api.pedir('admin', 'DELETE', `/api/militares/${c.p[quem].militarId}`, { matricula });
+      expect(await erro(r, 409), quem).toBe('Este militar tem registros em ocorrências e não pode ser apagado.');
+    }
+    await ler(await horario('desp', (await lerUma(o.id)).empenhos[0]!.id, 'chegou_no_zero'));
+  });
+});
+
 describe('o andamento, o encerramento e a reabertura', () => {
   it('o andamento é uma linha do tempo e põe em andamento; a guarnição empenhada também escreve', async () => {
     const o = await nova();
