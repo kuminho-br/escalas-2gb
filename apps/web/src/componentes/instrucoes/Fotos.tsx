@@ -16,6 +16,8 @@ type Nova = { chave: number; foto: Blob; url: string; id?: string };
 export function useFotosNovas() {
   const [novas, setNovas] = useState<Nova[]>([]);
   const [erro, setErro] = useState<string | null>(null);
+  // quantas ainda estão sendo reduzidas: enquanto houver, o envio espera (senão elas ficariam de fora sem aviso)
+  const [porPreparar, setPorPreparar] = useState(0);
   const proxima = useRef(0);
   const atuais = useRef(novas);
   atuais.current = novas;
@@ -23,8 +25,10 @@ export function useFotosNovas() {
   return {
     novas,
     erro,
+    preparando: porPreparar > 0,
     async acrescentar(arquivos: File[]) {
       setErro(null);
+      setPorPreparar((n) => n + arquivos.length);
       // uma de cada vez: várias fotos de celular abertas juntas pesam demais no aparelho
       for (const arquivo of arquivos) {
         try {
@@ -33,6 +37,8 @@ export function useFotosNovas() {
           setNovas((antes) => [...antes, nova]);
         } catch (e) {
           setErro((e as Error).message);
+        } finally {
+          setPorPreparar((n) => n - 1);
         }
       }
     },

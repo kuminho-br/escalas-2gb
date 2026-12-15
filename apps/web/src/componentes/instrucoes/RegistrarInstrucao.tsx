@@ -178,7 +178,7 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
 
       <section aria-labelledby="registro-presenca" className="grid gap-2 rounded-xl border border-linha bg-superficie p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 id="registro-presenca" className="font-cond text-nome font-semibold">De serviço às {horario || '—'} <small className="font-sans text-apoio font-normal text-apagado">{d.lista.length} militares, pela escala do dia</small></h3>
+          <h3 id="registro-presenca" className="font-cond text-nome font-semibold">De serviço às {horario || '—'}{d.diaDoHorario && horario < '08:00' ? ` de ${diaEMes(d.diaDoHorario)}` : ''} <small className="font-sans text-apoio font-normal text-apagado">{d.lista.length} militares, pela escala do dia</small></h3>
           <span className="text-corpo"><b>{presentes}</b> presentes · <b>{ausentes}</b> {ausentes === 1 ? 'ausente' : 'ausentes'}</span>
         </div>
         {d.lista.length === 0 && <p className="text-corpo text-apagado">{horario ? 'Ninguém estava de serviço neste horário.' : 'Escreva o horário da instrução para ver quem estava de serviço.'}</p>}
@@ -214,7 +214,7 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* fora da gestão, só no próprio dia (6.117): a API é quem diz */}
           <p className="text-apoio text-apagado">{d.podeCorrigir ? 'Você pode corrigir o registro até o fim do dia.' : 'Fora da gestão, a instrução só é registrada no próprio dia.'}</p>
-          <Button type="button" className="max-sm:min-h-11 max-sm:w-full" disabled={salvando || !d.podeCorrigir || !horario || d.lista.length === 0 || semFoto || dados.isPlaceholderData} aria-describedby={semFoto ? 'registro-sem-foto' : undefined} onClick={() => void enviar()}>Enviar o registro</Button>
+          <Button type="button" className="max-sm:min-h-11 max-sm:w-full" disabled={salvando || !d.podeCorrigir || !horario || d.lista.length === 0 || semFoto || fotos.preparando || dados.isPlaceholderData} aria-describedby={semFoto ? 'registro-sem-foto' : undefined} onClick={() => void enviar()}>{fotos.preparando ? 'Preparando as fotos…' : 'Enviar o registro'}</Button>
         </div>
       </div>
     </div>

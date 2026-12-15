@@ -2,7 +2,7 @@
 import type { AplicacaoDoDia, Instrucao, ItemDaPresenca, NovoRegistroDoAdjunto, PessoaDeServico, RegistroDoAdjunto, SaiuPorAfastamento } from 'contratos';
 import { GESTAO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
-import { hojeRecife } from '../datas.ts';
+import { hojeRecife, somarDias } from '../datas.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { noDiaDeServico } from '../escala/dia-de-servico.ts';
 import { cadeiaDaUnidade, configDoAdjunto, vigentesNaUnidade } from './cronograma.ts';
@@ -66,6 +66,19 @@ export async function sairamPorAfastamento(c: Consulta, unidadeId: string, data:
 }
 type ComOrdem = { ordem: { ordem: number; antiguidade: number | null; nome_guerra: string } };
 const porAntiguidade = (x: ComOrdem, y: ComOrdem) => y.ordem.ordem - x.ordem.ordem || (x.ordem.antiguidade ?? 1e9) - (y.ordem.antiguidade ?? 1e9) || x.ordem.nome_guerra.localeCompare(y.ordem.nome_guerra, 'pt-BR');
+
+/**
+ * O dia do calendário em que cai o horário de um registro do dia de serviço `data` (6.204). Antes das 8h, se nenhum turno da unidade que começa em `data` já cobre o horário, é a madrugada seguinte
+ * (às 02:00 do serviço do dia 3 é o dia 4); às 7h30, com o turno das 7h já em serviço, é o próprio dia. O quiz não passa por aqui: ele já guarda a data do calendário.
+ */
+export async function diaDoHorario(c: Consulta, unidadeId: string, data: string, horario: string): Promise<string> {
+  if (horario >= '08:00') return data;
+  const { rows } = await c.query(
+    'select 1 from alocacao a join turno t on t.id = a.turno_id where a.unidade_id = $1 and a.data = $2::date and $3::time >= t.inicio and (t.inicio >= t.fim or $3::time < t.fim) limit 1',
+    [unidadeId, data, horario],
+  );
+  return rows.length ? data : somarDias(data, 1);
+}
 
 /** A guarnição do militar no horário (a da alocação dele que cobre o horário na unidade), ou null: é a equipe dele no quiz da instrução (6.118). */
 export async function guarnicaoNoHorario(c: Consulta, unidadeId: string, militarId: string, data: string, horario: string): Promise<string | null> {
@@ -160,7 +173,8 @@ export async function lerAplicacao(c: Consulta, d: { unidadeId: string; data: st
   const registro: RegistroDoAdjunto | null = guardado ? { horario: guardado.horario, quemMinistrou: guardado.quem_ministrou, adjuntoId: guardado.adjunto_id, observacao: guardado.observacao, registradaPor: guardado.registrada_por, enviadaEm: guardado.enviada_em, fotos: await fotosDaAplicacao(c, guardado.id) } : null;
   // o horário da lista: o pedido ou, sem ele, o do registro guardado; sem nenhum, a lista e quem saiu vêm vazios
   const horarioDaLista = d.horario ?? guardado?.horario ?? null;
-  const sairam = horarioDaLista ? await sairamPorAfastamento(c, d.unidadeId, d.data, horarioDaLista) : [];
+  const quando = horarioDaLista ? await diaDoHorario(c, d.unidadeId, d.data, horarioDaLista) : d.data;
+  const sairam = horarioDaLista ? await sairamPorAfastamento(c, d.unidadeId, quando, horarioDaLista) : [];
   let lista: ItemDaPresenca[] = [];
   const salvos = guardado
     ? (await c.query<{ militar_id: string; nome: string; presente: boolean; motivo: string | null; ordem: number; antiguidade: number | null; nome_guerra: string }>(
@@ -175,7 +189,7 @@ export async function lerAplicacao(c: Consulta, d: { unidadeId: string; data: st
     const naoSaiu = (id: string) => !sairam.some((x) => x.militarId === id);
     lista = salvos.filter((s) => naoSaiu(s.militar_id)).map((s) => ({ militarId: s.militar_id, nome: s.nome, servico: null, presente: s.presente, motivo: s.motivo, ordem: s })).sort(porAntiguidade).map(({ ordem: _o, ...x }) => x);
   } else if (d.horario || guardado) {
-    const agora = await deServicoNoHorario(c, d.unidadeId, d.data, (d.horario ?? guardado!.horario));
+    const agora = await deServicoNoHorario(c, d.unidadeId, quando, (d.horario ?? guardado!.horario));
     lista = agora.map((p) => {
       const antes = salvos.find((s) => s.militar_id === p.militarId);
       return { militarId: p.militarId, nome: p.nome, servico: p.servico, presente: antes ? antes.presente : true, motivo: antes && !antes.presente ? antes.motivo : null };
@@ -185,6 +199,7 @@ export async function lerAplicacao(c: Consulta, d: { unidadeId: string; data: st
     // fora da gestão, só até o fim do dia de serviço (6.117, 6.204), com registro ou sem ele
     data: d.data, instrucoes, instrucaoId, podeCorrigir: gestor || noDiaDeServico(d.data), podeApagarFoto: await podeApagarFoto(c, d.usuarioId, d.unidadeId),
     adjuntoEscalado: await adjuntoEscalado(c, d.unidadeId, d.data), deServicoNoDia: await deServicoNoDia(c, d.unidadeId, d.data), registro, lista,
+    ...(quando !== d.data ? { diaDoHorario: quando } : {}),
     sairamPorAfastamento: sairam, adjuntoQueSaiu: await adjuntoQueSaiu(c, d.unidadeId, d.data, guardado?.adjunto_id ?? null),
   };
 }
@@ -203,7 +218,7 @@ export async function gravarAplicacao(tx: Consulta, unidadeId: string, usuarioId
     const saiu = existente?.adjunto_id === d.adjuntoId ? await adjuntoQueSaiu(tx, unidadeId, d.data, d.adjuntoId) : null;
     throw saiu ? new RecusaDoAdjuntoQueSaiu(fraseDoAdjuntoQueSaiu(saiu)) : new Recusa(MSG_ADJUNTO_DE_SERVICO);
   }
-  const naLista = new Set((await deServicoNoHorario(tx, unidadeId, d.data, d.horario)).map((p) => p.militarId));
+  const naLista = new Set((await deServicoNoHorario(tx, unidadeId, await diaDoHorario(tx, unidadeId, d.data, d.horario), d.horario)).map((p) => p.militarId));
   if (d.participacao.some((p) => !naLista.has(p.militarId))) throw new Recusa(MSG_FORA_DA_LISTA);
   const aplicacaoId = (
     await tx.query<{ id: string }>(

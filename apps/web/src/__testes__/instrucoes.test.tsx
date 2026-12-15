@@ -1,7 +1,7 @@
 import type { AplicacaoDoDia, Instrucao, MinhasInstrucoes, PainelDaSemana } from 'contratos';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { somarDiasDe } from '@/lib/instrucoes';
 import { hoje } from '@/lib/meses';
 import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
@@ -359,6 +359,31 @@ describe('as fotos no registro (6.204)', () => {
     expect(chamadasA(f, 'DELETE /api/lab/unidades/u-1sb/aplicacao/fotos/f-9')).toBe(0);
     await userEvent.click(dialogo.getByRole('button', { name: 'Apagar' }));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/lab/unidades/u-1sb/aplicacao/fotos/f-9')).toBe(1));
+  });
+
+  it('enquanto uma foto ainda está sendo reduzida, o envio espera', async () => {
+    api({ 'GET /api/unidades/u-1sb/aplicacao': { status: 200, corpo: base() } });
+    abrir('/instrucoes/registrar');
+    fireEvent.change(await screen.findByLabelText('Horário da instrução'), { target: { value: '10:00' } });
+    await screen.findByRole('list', { name: 'Quem estava de serviço' });
+    // a primeira é lida; a segunda fica presa
+    let lidas = 0;
+    let soltar: (v: unknown) => void = () => {};
+    vi.stubGlobal('createImageBitmap', () => (++lidas === 1 ? Promise.resolve({ width: 800, height: 600, close: () => {} }) : new Promise((r) => { soltar = r; })));
+    const foto = () => new File([new Uint8Array(100)], 'f.jpg', { type: 'image/jpeg' });
+    await userEvent.upload(screen.getByLabelText('Pôr foto'), [foto(), foto()]);
+    await screen.findByRole('button', { name: 'Tirar a foto 1' });
+    expect(screen.getByRole('button', { name: 'Preparando as fotos…' })).toBeDisabled();
+    soltar({ width: 800, height: 600, close: () => {} });
+    await screen.findByRole('button', { name: 'Tirar a foto 2' });
+    expect(await screen.findByRole('button', { name: 'Enviar o registro' })).toBeEnabled();
+  });
+
+  it('na madrugada, a lista diz de que dia é o horário', async () => {
+    api({ 'GET /api/unidades/u-1sb/aplicacao': { status: 200, corpo: base({ diaDoHorario: '2026-12-15' }) } });
+    abrir('/instrucoes/registrar');
+    fireEvent.change(await screen.findByLabelText('Horário da instrução'), { target: { value: '02:00' } });
+    expect(await screen.findByRole('heading', { name: /De serviço às 02:00 de 15\/12/ })).toBeInTheDocument();
   });
 
   it('quem não pode apagar não vê o botão', async () => {

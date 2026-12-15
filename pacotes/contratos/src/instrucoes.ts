@@ -122,6 +122,8 @@ export type AplicacaoDoDia = {
   deServicoNoDia: PessoaDeServico[];
   registro: RegistroDoAdjunto | null;
   lista: ItemDaPresenca[];
+  /** O dia do calendário do horário da lista, só quando é a madrugada seguinte à `data`, o dia de serviço (6.204). */
+  diaDoHorario?: string;
   /** Quem saiu da função por afastamento no horário da lista (vazia sem horário): fora da lista, da contagem e do adjunto. */
   sairamPorAfastamento: SaiuPorAfastamento[];
   /** O adjunto guardado no registro que hoje saiu por afastamento no dia (6.184): a tela diz isso embaixo da lista e pede outro. Nulo sem registro, ou com o adjunto de serviço. */

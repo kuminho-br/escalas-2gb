@@ -99,8 +99,8 @@ describe('quem estava de serviço no horário (6.88)', () => {
     expect(nomes((await ler('gestorGb', DATA, '07:00')).lista)).toContain(nome('FALCAO'));
   });
 
-  it('às 03:00 entra quem está no turno de 19h às 7h que começou no dia anterior', async () => {
-    const lista = nomes((await ler('gestorGb', DATA, '03:00')).lista);
+  it('às 03:00 do dia de serviço 02/12 entra quem está no turno de 19h às 7h que começou nele (6.204)', async () => {
+    const lista = nomes((await ler('gestorGb', '2026-12-02', '03:00')).lista);
     expect(lista).toEqual([nome('DUARTE')]);
     // às 07:00 o turno da madrugada já acabou
     expect(nomes((await ler('gestorGb', DATA, '07:00')).lista)).not.toContain(nome('DUARTE'));
@@ -133,8 +133,8 @@ describe('quem estava de serviço no horário (6.88)', () => {
     // DUARTE está no B de 02/12, que passa da meia-noite; o afastamento dele cobre só 03/12 (e sai ao fim do teste, para não mudar os outros)
     const af = await inserir(api.banco, 'afastamento', { militar_id: militar.DUARTE, tipo_afastamento_id: await tipoDeAfastamento('Curso'), inicio: DATA, fim: DATA });
     try {
-      // às 03:00 de 03/12 ele cobre o horário, e o afastamento cobre 03/12 (o dia da instrução, o dia D): sai da lista
-      const as03 = await ler('gestorGb', DATA, '03:00');
+      // às 03:00 de 03/12 (a madrugada do serviço de 02/12) ele cobre o horário, e o afastamento cobre 03/12, o dia em que a instrução é dada: sai da lista
+      const as03 = await ler('gestorGb', '2026-12-02', '03:00');
       expect(nomes(as03.lista)).not.toContain(nome('DUARTE'));
       expect(as03.sairamPorAfastamento.map((x) => [x.nomeGuerra, x.afastamento])).toEqual([['DUARTE', 'Curso']]);
       // às 23:00 de 02/12 o mesmo turno vale para o dia 02/12, que o afastamento não cobre: continua na lista
@@ -630,6 +630,23 @@ describe('o registro até o fim do dia de serviço (6.204)', () => {
   });
   afterAll(() => {
     vi.setSystemTime(new Date(`${DATA}T15:00:00Z`));
+  });
+
+  it('antes das 8h o horário é a madrugada seguinte, a não ser que um turno do dia já o cubra', async () => {
+    // 02:00 do dia de serviço 3 é a madrugada do dia 4: está o B que começou no dia 3, e não o que veio da véspera
+    const madrugada = (await (await api.pedir('gestorGb', 'GET', `${secao()}/aplicacao?data=${DATA}&horario=02:00&instrucaoId=${daNoite}`)).json()) as Resposta & { diaDoHorario?: string };
+    expect(nomes(madrugada.lista)).toEqual([nome('VIEIRA')]);
+    expect(madrugada.diaDoHorario).toBe('2026-12-04');
+    // às 07:30 o turno A do próprio dia 3 já começou: a instrução é dele
+    const passagem = (await (await api.pedir('gestorGb', 'GET', `${secao()}/aplicacao?data=${DATA}&horario=07:30&instrucaoId=${daNoite}`)).json()) as Resposta & { diaDoHorario?: string };
+    expect(nomes(passagem.lista)).toContain(nome('FALCAO'));
+    expect(nomes(passagem.lista)).not.toContain(nome('VIEIRA'));
+    expect(passagem.diaDoHorario).toBeUndefined();
+    // e o envio confere a lista pela mesma conta
+    as('2026-12-04T05:30:00Z'); // 02:30 do dia 4
+    const outra = await inserir(api.banco, 'instrucao', { unidade_id: api.ids.secao, titulo: 'Da madrugada', inicio: '2026-12-01', fim: '2026-12-06', quem_ministra: 'X' });
+    const r = await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, await comFoto(pessoa.FALCAO!, corpo({ instrucaoId: outra, horario: '02:00' })));
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
   });
 
   it('a instrução das 21h é registrada à 1h30 e corrigida às 7h59; às 8h01 já não (Review Focus 2)', async () => {
