@@ -118,11 +118,11 @@ describe('onde o texto procura (6.63, linha "Pesquisar por" desde a 6.63.1)', ()
     const etiquetas = await screen.findByRole('group', { name: 'Critérios em uso' });
     expect(etiquetas).toHaveTextContent('Procura também no nome completo');
     expect(screen.getByRole('button', { name: /^Critérios de pesquisa.*1 em uso/ })).toBeInTheDocument();
-    // o x tira o nome completo e busca de novo, no padrão
+    // o x tira o nome completo e volta à busca do padrão; ela é a mesma de 30 s antes, e o cache de 30 s (6.213) a mostra sem pedir de novo ao servidor
     await userEvent.click(within(etiquetas).getByRole('button', { name: /^Tirar o critério: Procura também/ }));
-    await waitFor(() => expect(corpos(f)).toHaveLength(3));
-    expect(corpos(f)[2]).toEqual({ texto: 'julio' });
-    expect(screen.queryByRole('group', { name: 'Critérios em uso' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Critérios em uso' })).toBeNull());
+    await lista();
+    expect(corpos(f)).toHaveLength(2);
   });
 
   it('o trecho achado fica marcado na linha, sem diferenciar maiúsculas nem acentos, e só nos campos em que a busca procurou', async () => {
