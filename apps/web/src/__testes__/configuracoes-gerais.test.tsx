@@ -1,7 +1,7 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { abrir, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
 // Entrega 6.26: as configurações gerais saem do módulo de escalas para um painel aberto pela tela inicial; as de escala ficam no módulo. Dados fictícios.
 const GB = { id: 'u-gb', sigla: '2º GB', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB'], nivel: 3, tipo: 'grupamento', maeId: null };
@@ -236,5 +236,66 @@ describe('as configurações da escala ficam no módulo de escalas (6.26)', () =
     });
     const router = abrir('/configuracoes-da-escala');
     await waitFor(() => expect(router.state.location.pathname).toBe('/grade'));
+  });
+});
+
+// 6.208 (item 195): o tema da conta, em "Minhas preferências".
+describe('o tema da conta (6.208)', () => {
+  const PUT = 'PUT /api/eu/preferencias';
+  const tema = () => document.documentElement.dataset.tema;
+  const grupo = async () => within(await screen.findByRole('radiogroup', { name: 'Tema' }));
+
+  it('mostra Padrão (marcado) e Escuro, sem o Claro, acima da animação de entrada', async () => {
+    api(COMUM);
+    abrir('/configuracoes');
+    const g = await grupo();
+    expect(g.getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual(['Padrão', 'Escuro']);
+    expect(g.getByRole('radio', { name: 'Padrão' })).toBeChecked();
+    expect(g.getByRole('radio', { name: 'Padrão' })).toHaveAccessibleDescription('Início escuro, outras telas claras. Como hoje.');
+    expect(screen.getByText('PDF e impressão saem sempre claros. As telas de Destaques são sempre escuras. O tema claro para a tela inicial chega depois.')).toBeInTheDocument();
+    const animacao = screen.getByRole('radiogroup', { name: 'Animação de entrada' });
+    expect(screen.getByRole('radiogroup', { name: 'Tema' }).compareDocumentPosition(animacao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tema()).toBeUndefined();
+  });
+
+  it('escolher Escuro escurece a tela na hora e grava na conta; Padrão volta a clarear', async () => {
+    const f = api(COMUM, { [PUT]: { status: 204 } });
+    abrir('/configuracoes');
+    const g = await grupo();
+    await userEvent.click(g.getByRole('radio', { name: 'Escuro' }));
+    expect(tema()).toBe('escuro');
+    expect(g.getByRole('radio', { name: 'Escuro' })).toBeChecked();
+    await waitFor(() => expect(corpoEnviado(f, PUT)).toEqual({ tema: 'escuro' }));
+    await userEvent.click(g.getByRole('radio', { name: 'Padrão' }));
+    expect(tema()).toBeUndefined();
+    await waitFor(() => expect(corpoEnviado(f, PUT)).toEqual({ tema: 'padrao' }));
+  });
+
+  it('a conta com Escuro abre as telas internas já escuras (outro aparelho, ou depois de recarregar), e sair do site devolve o claro', async () => {
+    api({ ...COMUM, tema: 'escuro' });
+    abrir('/configuracoes');
+    expect((await grupo()).getByRole('radio', { name: 'Escuro' })).toBeChecked();
+    expect(tema()).toBe('escuro');
+    cleanup();
+    expect(tema()).toBeUndefined();
+  });
+
+  it('com Escuro, ir à tela inicial e voltar mantém o escuro', async () => {
+    api({ ...COMUM, tema: 'escuro' });
+    const router = abrir('/');
+    await waitFor(() => expect(tema()).toBe('escuro'));
+    await act(() => router.navigate({ to: '/configuracoes' }));
+    await grupo();
+    expect(tema()).toBe('escuro');
+  });
+
+  it('se a gravação falha, a tela volta ao tema anterior e avisa', async () => {
+    api(COMUM, { [PUT]: 'rede' });
+    abrir('/configuracoes');
+    const g = await grupo();
+    await userEvent.click(g.getByRole('radio', { name: 'Escuro' }));
+    await waitFor(() => expect(g.getByRole('radio', { name: 'Padrão' })).toBeChecked());
+    expect(tema()).toBeUndefined();
+    expect(await screen.findByText(/Sem conexão/)).toBeInTheDocument();
   });
 });

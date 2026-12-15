@@ -38,3 +38,14 @@ describe('o que aparece sobre a tela escura (6.102.1)', () => {
     expect(escuro()).not.toMatch(/--color-laboratorio:/);
   });
 });
+
+// 6.208: o escuro vale na tela; o que se imprime sai sempre claro.
+describe('o papel sai sempre claro (6.208)', () => {
+  it('as cores escuras só valem na tela, e não na impressão', () => {
+    const css = ler('estilo.css').replace(/\r\n/g, '\n');
+    const inicio = css.indexOf("@media screen {\n  :root[data-tema='escuro'] {");
+    expect(inicio).toBeGreaterThan(-1);
+    // não há outro bloco de cores escuras fora do @media screen
+    expect(css.match(/:root\[data-tema='escuro'\] \{/g)).toHaveLength(1);
+  });
+});

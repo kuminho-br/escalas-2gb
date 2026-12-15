@@ -157,40 +157,43 @@
   --color-popover-foreground: var(--color-tinta);
 }
 
-/* O tema escuro da tela inicial (6.102.1, lib/tema-da-inicial.ts): os mesmos nomes de cor, com os valores da noite. Vale para a tela e para o que abre por cima dela. */
-:root[data-tema='escuro'] {
-  --color-fundo: #0E1216;
-  --color-superficie: #161C22;
-  --color-background: #161C22;
-  --color-card: #161C22;
-  --color-popover: #161C22;
-  --color-passa: var(--color-casco2);
-  --color-accent: var(--color-casco2);
-  --color-secondary: var(--color-casco2);
-  --color-muted: var(--color-casco2);
-  --color-linha: #2C3641;
-  --color-border: #2C3641;
-  --color-tinta: #EEF1F4;
-  --color-foreground: #EEF1F4;
-  --color-card-foreground: #EEF1F4;
-  --color-popover-foreground: #EEF1F4;
-  --color-accent-foreground: #EEF1F4;
-  --color-secondary-foreground: #EEF1F4;
-  --color-apagado: #A9B3BF;
-  --color-muted-foreground: #A9B3BF;
-  --color-encaixe: #77828F;
-  --color-input: #77828F;
-  --color-alerta: #E2483A;
-  --color-alerta-fundo: #2E1715;
-  --color-pendencia: var(--color-falta);
-  --color-pendencia-fundo: #2C2312;
-  --color-ring: var(--color-limao);
-  --color-veu: #000000;
-  --color-fita: var(--color-casco);
-  --color-laboratorio-texto: #B9AEF2;
-  /* a caixa marcada enche de tinta, que aqui é clara: o visto fica escuro */
-  --marca-de-visto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230E1216' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
-  color-scheme: dark;
+/* O tema escuro (6.102.1, lib/tema-da-inicial.ts): os mesmos nomes de cor, com os valores da noite. Vale nas telas sempre escuras (a inicial e os Destaques) e, com a escolha "Escuro" da conta,
+   em todas (6.208). Só na tela: o que se imprime sai sempre claro. */
+@media screen {
+  :root[data-tema='escuro'] {
+    --color-fundo: #0E1216;
+    --color-superficie: #161C22;
+    --color-background: #161C22;
+    --color-card: #161C22;
+    --color-popover: #161C22;
+    --color-passa: var(--color-casco2);
+    --color-accent: var(--color-casco2);
+    --color-secondary: var(--color-casco2);
+    --color-muted: var(--color-casco2);
+    --color-linha: #2C3641;
+    --color-border: #2C3641;
+    --color-tinta: #EEF1F4;
+    --color-foreground: #EEF1F4;
+    --color-card-foreground: #EEF1F4;
+    --color-popover-foreground: #EEF1F4;
+    --color-accent-foreground: #EEF1F4;
+    --color-secondary-foreground: #EEF1F4;
+    --color-apagado: #A9B3BF;
+    --color-muted-foreground: #A9B3BF;
+    --color-encaixe: #77828F;
+    --color-input: #77828F;
+    --color-alerta: #E2483A;
+    --color-alerta-fundo: #2E1715;
+    --color-pendencia: var(--color-falta);
+    --color-pendencia-fundo: #2C2312;
+    --color-ring: var(--color-limao);
+    --color-veu: #000000;
+    --color-fita: var(--color-casco);
+    --color-laboratorio-texto: #B9AEF2;
+    /* a caixa marcada enche de tinta, que aqui é clara: o visto fica escuro */
+    --marca-de-visto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230E1216' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+    color-scheme: dark;
+  }
 }
 
 /* a altura de controle sobe para 44 px no toque e abaixo do ponto de quebra do site (768 px) */
@@ -891,8 +894,10 @@
      `apagado` passa de 4,5:1. No tema escuro é um lilás escuro, com o mesmo papel. */
   --color-laboratorio-fundo: #EBE6F7;
 }
-:root[data-tema='escuro'][data-laboratorio] {
-  --color-laboratorio-fundo: #1B1630;
+@media screen {
+  :root[data-tema='escuro'][data-laboratorio] {
+    --color-laboratorio-fundo: #1B1630;
+  }
 }
 /* só a página muda de fundo (html e body); o que usa `--color-fundo` dentro dos cartões (trilhas, selos) continua cinza */
 :root[data-laboratorio],
@@ -1404,4 +1409,61 @@
 @keyframes pisca-bloco {
   30% { transform: translateX(-2px); }
   60% { transform: translateX(2px); }
+}
+
+/* O desenho das opções de tema nas Preferências (6.208, mockup temas `.tm-mini`): em cima a tela inicial, embaixo as outras. Cores fixas: cada desenho mostra o seu tema, seja qual for o que está valendo. */
+.mini-do-tema {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 3px;
+  width: 58px;
+  height: 64px;
+  padding: 3px;
+  border-radius: 6px;
+  background: #7D8A9C;
+}
+.mini-do-tema i {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  border-radius: 3px;
+}
+.mini-do-tema i.escura {
+  background: #0E1216;
+}
+.mini-do-tema i.clara {
+  background: #EDEFF2;
+}
+.mini-do-tema .inicial {
+  align-items: flex-end;
+  gap: 2px;
+  padding: 3px;
+}
+.mini-do-tema .inicial::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background: linear-gradient(90deg, #8E1B1B, #C2410C);
+}
+.mini-do-tema .inicial u {
+  flex: 1;
+  height: 9px;
+  border-radius: 1.5px;
+  background: #262F39;
+  box-shadow: inset 0 0 0 1px #8C99AA;
+}
+.mini-do-tema .interna u:first-child {
+  width: 11px;
+  background: #8E1B1B;
+}
+.mini-do-tema .interna u:last-child {
+  flex: 1;
+  margin: 4px 3px;
+  border-radius: 1.5px;
+  background: #FFFFFF;
+}
+.mini-do-tema .interna.escura u:last-child {
+  background: #161C22;
+  box-shadow: inset 0 0 0 1px #2C3641;
 }
