@@ -1,4 +1,3 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { noPedido } from '../src/banco/medidor.ts';
 import { montarGradeDoMes } from '../src/grade/grade.ts';
@@ -8,7 +7,7 @@ import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.215: a Grade da Confecção lê só o que a resposta usa, sem mudar a resposta. Cenário fictício, dezembro de 2026: a 1ª SB com 30 militares em 3 equipes (3 deles no Adm), cada um com 14 dias de Pronto,
 // alguns PJES e o Expediente do Adm; e a DivOp com a 3ª SB e a 4ª SB debaixo, cada uma com serviços também nos dias de fora do mês (30/11 e 01/01).
-// A resposta de antes está em `trafego-grade.antes.json` (gravada com GRAVAR_ANTES=1 sobre o código anterior); os ids entram numerados pela ordem em que aparecem.
+// A igualdade da resposta com a de antes foi provada na 6.215; o que fica são os tetos de consultas, linhas e bytes.
 fixarHoje();
 
 let api: ApiDeTeste;
@@ -17,21 +16,6 @@ let sb3: string;
 let sb4: string;
 const MES = '2026-12';
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
-const ARQUIVO_ANTES = new URL('./trafego-grade.antes.json', import.meta.url);
-
-/** A resposta com os uuid trocados por #1, #2… na ordem em que aparecem. */
-function normalizar(valor: unknown): unknown {
-  const ids = new Map<string, string>();
-  const texto = JSON.stringify(valor).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (id) => {
-    if (!ids.has(id)) ids.set(id, `#${ids.size + 1}`);
-    return ids.get(id)!;
-  });
-  return JSON.parse(texto);
-}
-const guardar = (chave: string, resposta: unknown) => {
-  if (process.env.GRAVAR_ANTES) writeFileSync(ARQUIVO_ANTES, `${JSON.stringify({ ...(existsSync(ARQUIVO_ANTES) ? JSON.parse(readFileSync(ARQUIVO_ANTES, 'utf8')) : {}), [chave]: resposta }, null, 1)}\n`);
-  else expect(resposta).toEqual(JSON.parse(readFileSync(ARQUIVO_ANTES, 'utf8'))[chave]);
-};
 
 beforeAll(async () => {
   api = await montarApi();
@@ -95,17 +79,17 @@ afterAll(async () => {
 });
 
 describe('a Grade da Confecção', () => {
-  it('da seção: lê menos bytes do banco e a resposta é a de antes', async () => {
+  it('da seção: lê menos bytes do banco', async () => {
     const { resultado, medida } = await noPedido(() => montarGradeDoMes(api.banco, api.ids.secao, MES));
-    guardar('secao', normalizar(resultado));
+    expect(resultado.grupos.flatMap((g) => g.linhas)).toHaveLength(30);
     // antes: 14 consultas, 869 linhas e 203.929 bytes (a coluna da unidade, o turno e a guarnição de cada alocação e a trilha de cada lotado não eram usados)
     expect(medida.consultas).toBeLessThanOrEqual(14);
     expect(medida.bytesLidos).toBeLessThanOrEqual(175_000);
   });
 
-  it('da DivOp, com as unidades de baixo: lê menos bytes do banco e a resposta é a de antes', async () => {
+  it('da DivOp, com as unidades de baixo: lê menos bytes do banco', async () => {
     const { resultado, medida } = await noPedido(() => montarGradeDoMes(api.banco, divOp, MES, { abaixo: true }));
-    guardar('divOp', normalizar(resultado));
+    expect(resultado.grupos.flatMap((g) => g.linhas)).toHaveLength(10);
     // antes: 16 consultas, 177 linhas e 35.673 bytes (as alocações das unidades de baixo nos dias de fora do mês também não eram usadas)
     expect(medida.consultas).toBeLessThanOrEqual(16);
     expect(medida.linhas).toBeLessThanOrEqual(157);

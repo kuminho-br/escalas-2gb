@@ -9,7 +9,7 @@ import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.215: a janela de alocações do militar (o dia anterior ao seguinte, em todas as unidades) vai ao banco uma vez por pedido. Cenário fictício: o Pronto B (20–08) do último dia de dezembro passa da
-// meia-noite para janeiro, e o painel de 31/12 e o de 01/01 enxergam o mesmo turno. A resposta de antes está em `trafego-janela-de-alocacoes.antes.json` (gravada com GRAVAR_ANTES=1 sobre o código anterior).
+// meia-noite para janeiro, e o painel de 31/12 e o de 01/01 enxergam o mesmo turno. O gabarito `trafego-janela-de-alocacoes.gabarito.json` é a resposta gravada antes das mudanças da 6.215; mude só se a resposta mudar de propósito, e então diga no commit por quê. (Para regravar: GRAVAR_GABARITO=1.)
 fixarHoje();
 
 let api: ApiDeTeste;
@@ -17,7 +17,7 @@ let outraSecao: string;
 const militar: Record<string, string> = {};
 const ULTIMO = '2026-12-31';
 const PRIMEIRO = '2027-01-01';
-const ARQUIVO_ANTES = new URL('./trafego-janela-de-alocacoes.antes.json', import.meta.url);
+const ARQUIVO_GABARITO = new URL('./trafego-janela-de-alocacoes.gabarito.json', import.meta.url);
 
 /** Roda o pedido com o medidor e conta as leituras da janela de alocações. */
 async function medir<T>(fn: (c: Consulta) => Promise<T>): Promise<{ resultado: T; janela: number }> {
@@ -43,8 +43,8 @@ function normalizar(valor: unknown): unknown {
   return JSON.parse(texto);
 }
 const guardar = (chave: string, resposta: unknown) => {
-  if (process.env.GRAVAR_ANTES) writeFileSync(ARQUIVO_ANTES, `${JSON.stringify({ ...(existsSync(ARQUIVO_ANTES) ? JSON.parse(readFileSync(ARQUIVO_ANTES, 'utf8')) : {}), [chave]: resposta }, null, 1)}\n`);
-  else expect(resposta).toEqual(JSON.parse(readFileSync(ARQUIVO_ANTES, 'utf8'))[chave]);
+  if (process.env.GRAVAR_GABARITO) writeFileSync(ARQUIVO_GABARITO, `${JSON.stringify({ ...(existsSync(ARQUIVO_GABARITO) ? JSON.parse(readFileSync(ARQUIVO_GABARITO, 'utf8')) : {}), [chave]: resposta }, null, 1)}\n`);
+  else expect(resposta).toEqual(JSON.parse(readFileSync(ARQUIVO_GABARITO, 'utf8'))[chave]);
 };
 
 beforeAll(async () => {
@@ -86,7 +86,7 @@ afterAll(async () => {
 });
 
 describe('o painel do dia', () => {
-  it.each([[ULTIMO], [PRIMEIRO]])('em %s lê a janela uma vez por pedido, com a Grade de cima também, e a resposta é a de antes', async (data) => {
+  it.each([[ULTIMO], [PRIMEIRO]])('em %s lê a janela uma vez por pedido, com a Grade de cima também, e a resposta é a do gabarito', async (data) => {
     const daUnidade = await medir((c) => montarPainelDoDia(c, api.ids.secao, militar.MIL1!, data));
     const deCima = await medir((c) => montarPainelDoDia(c, api.ids.secao, militar.MIL1!, data, api.ids.gb));
     guardar(`painel ${data}`, normalizar({ daUnidade: daUnidade.resultado, deCima: deCima.resultado }));

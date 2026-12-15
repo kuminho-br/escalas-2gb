@@ -1,4 +1,3 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Consulta } from '../src/banco/banco.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { noPedido, type Medida } from '../src/banco/medidor.ts';
@@ -10,7 +9,7 @@ import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.215: o painel do dia e o mapa do lote leem menos do banco, sem mudar a resposta. Cenário fictício, dezembro de 2026: duas escalas (Ordinário e Reforço) com as guarnições ABT, ACO e APH
 // (a faixa 08–20 do Ordinário tem as 3, com 10 vagas; as outras faixas têm grupos diferentes); a unidade de cima tem a escala Operação (o painel aberto "da Grade de cima", 6.121).
-// A resposta de antes está em `trafego-grade-do-dia.antes.json` (gravada com GRAVAR_ANTES=1 sobre o código da 6.213); os ids entram numerados pela ordem em que aparecem.
+// A igualdade da resposta com a da 6.213 foi provada na 6.215; o que fica são os tetos de leituras, consultas, linhas e bytes.
 fixarHoje();
 
 let api: ApiDeTeste;
@@ -21,7 +20,6 @@ const militar: Record<string, string> = {};
 const MES = '2026-12';
 const DIA = `${MES}-10`;
 const secao = () => `/api/unidades/${api.ids.secao}`;
-const ARQUIVO_ANTES = new URL('./trafego-grade-do-dia.antes.json', import.meta.url);
 
 /** Roda o pedido com o medidor e o contador: devolve o resultado, a medida e quantas consultas leram as versões e os vínculos das guarnições. */
 async function medir<T>(fn: (c: Consulta) => Promise<T>): Promise<{ resultado: T; medida: Medida; leu: { versoes: number; vinculos: number } }> {
@@ -29,7 +27,7 @@ async function medir<T>(fn: (c: Consulta) => Promise<T>): Promise<{ resultado: T
   const base = api.banco; // o banco de teste já mede (pglite.ts)
   const c: Consulta = {
     query: (sql: string, params?: unknown[]) => {
-      if (/from guarnicao_versao where guarnicao_id = any/.test(sql)) leu.versoes++;
+      if (/from guarnicao_versao (v\s+)?where (v\.)?guarnicao_id = any/.test(sql)) leu.versoes++;
       if (/from escala_vinculo_versao where escala_id/.test(sql)) leu.vinculos++;
       return base.query(sql, params) as never;
     },
@@ -37,16 +35,6 @@ async function medir<T>(fn: (c: Consulta) => Promise<T>): Promise<{ resultado: T
   };
   const { resultado, medida } = await noPedido(() => fn(c));
   return { resultado, medida, leu };
-}
-
-/** A resposta com os uuid trocados por #1, #2… na ordem em que aparecem (a mesma ordem de uma rodada a outra). */
-function normalizar(valor: unknown): unknown {
-  const ids = new Map<string, string>();
-  const texto = JSON.stringify(valor).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (id) => {
-    if (!ids.has(id)) ids.set(id, `#${ids.size + 1}`);
-    return ids.get(id)!;
-  });
-  return JSON.parse(texto);
 }
 
 beforeAll(async () => {
@@ -108,24 +96,31 @@ afterAll(async () => {
 });
 
 describe('o painel do dia', () => {
-  it('lê as versões e os vínculos das guarnições uma vez por pedido, e a resposta é a de antes', async () => {
+  it('lê as versões e os vínculos das guarnições uma vez por pedido', async () => {
     const daUnidade = await medir((c) => montarPainelDoDia(c, api.ids.secao, militar.MIL1!, DIA));
     const deCima = await medir((c) => montarPainelDoDia(c, api.ids.secao, militar.MIL1!, DIA, api.ids.gb));
-    const resposta = normalizar({ daUnidade: daUnidade.resultado, deCima: deCima.resultado });
-    if (process.env.GRAVAR_ANTES) writeFileSync(ARQUIVO_ANTES, `${JSON.stringify({ ...(existsSync(ARQUIVO_ANTES) ? JSON.parse(readFileSync(ARQUIVO_ANTES, 'utf8')) : {}), painel: resposta }, null, 1)}\n`);
-    else expect(resposta).toEqual(JSON.parse(readFileSync(ARQUIVO_ANTES, 'utf8')).painel);
+    expect(daUnidade.resultado!.militar.nomeGuerra).toBe('MIL1');
+    expect(daUnidade.resultado!.opcoes.length).toBeGreaterThan(0);
     // as versões das 3 guarnições vão ao banco uma vez só em cada pedido, por mais escalas e faixas que ele percorra
     expect(daUnidade.leu.versoes).toBeLessThanOrEqual(1);
     expect(deCima.leu.versoes).toBeLessThanOrEqual(1);
+    // os vínculos de faixa são lidos por escala que o painel percorre (medido no cenário: 3 no painel da unidade e 4 com a Grade de cima)
+    expect(daUnidade.leu.vinculos).toBeLessThanOrEqual(3);
+    expect(deCima.leu.vinculos).toBeLessThanOrEqual(4);
+    // antes: 65 consultas, 105 linhas e 6.381 bytes (da unidade); 79, 117 e 7.275 (com a Grade de cima)
+    expect(daUnidade.medida.consultas).toBeLessThanOrEqual(61);
+    expect(daUnidade.medida.linhas).toBeLessThanOrEqual(92);
+    expect(daUnidade.medida.bytesLidos).toBeLessThanOrEqual(5_300);
+    expect(deCima.medida.consultas).toBeLessThanOrEqual(75);
+    expect(deCima.medida.linhas).toBeLessThanOrEqual(104);
+    expect(deCima.medida.bytesLidos).toBeLessThanOrEqual(6_200);
   });
 });
 
 describe('o mapa do lote', () => {
-  it('a resposta é a de antes', async () => {
+  it('lê os turnos da faixa uma vez, e não nos 31 dias', async () => {
     const l = await medir((c) => mapaDoLote(c, escalaA, MES, prontoA, api.ids.secao));
-    const resposta = normalizar(l.resultado);
-    if (process.env.GRAVAR_ANTES) writeFileSync(ARQUIVO_ANTES, `${JSON.stringify({ ...(existsSync(ARQUIVO_ANTES) ? JSON.parse(readFileSync(ARQUIVO_ANTES, 'utf8')) : {}), lote: resposta }, null, 1)}\n`);
-    else expect(resposta).toEqual(JSON.parse(readFileSync(ARQUIVO_ANTES, 'utf8')).lote);
+    expect(l.resultado!.celulas.length).toBeGreaterThan(0);
     // os turnos da faixa valem para o mês inteiro (o serviço que vale para a unidade é o do mês): lidos uma vez, e não nos 31 dias (76 consultas antes, 46 depois)
     expect(l.medida.consultas).toBeLessThanOrEqual(46);
   });

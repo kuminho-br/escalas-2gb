@@ -83,7 +83,8 @@ export async function lerJanela(c: Consulta, ids: string[], de: string, ate: str
       where a.militar_id = any($1::uuid[]) and a.data between $2::date and $3::date`,
     [ids, de, ate],
   );
-  return { ids: new Set(ids), de, ate, enxuta, linhas: rows };
+  // o id pode chegar em maiúsculas (a URL aceita); o banco devolve em minúsculas, e é com elas que a janela confere quem leu
+  return { ids: new Set(ids.map((id) => id.toLowerCase())), de, ate, enxuta, linhas: rows };
 }
 
 /**
@@ -92,8 +93,8 @@ export async function lerJanela(c: Consulta, ids: string[], de: string, ate: str
  */
 export async function alocacoesDaJanela(c: Consulta, ids: string[], de: string, ate: string, unidadeId: string, lida?: JanelaLida, enxuta = false): Promise<AlocacaoDaJanela[]> {
   if (!ids.length) return [];
-  const cobre = !!lida && (enxuta || !lida.enxuta) && lida.de <= de && lida.ate >= ate && ids.every((id) => lida.ids.has(id));
-  const pedidos = new Set(ids);
+  const pedidos = new Set(ids.map((id) => id.toLowerCase()));
+  const cobre = !!lida && (enxuta || !lida.enxuta) && lida.de <= de && lida.ate >= ate && [...pedidos].every((id) => lida.ids.has(id));
   const linhas = cobre ? lida.linhas.filter((r) => pedidos.has(r.militar_id) && r.data >= de && r.data <= ate) : (await lerJanela(c, ids, de, ate, enxuta)).linhas;
   const daUnidade = unidadeId.toLowerCase();
   return linhas.map((r) => {

@@ -10,8 +10,8 @@ import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.215: o Efetivo da corporação e as Permutas leem só as versões da guarnição que valem nos meses que o pedido olha, e não a história inteira dela. Cenário fictício, dezembro de 2026: a ABT tem
-// 6 versões (2026-03, 06, 09, 11 e 2027-03, esta ainda no futuro, e 2026-12 sem mudar nada); o Pronto A do dia 10 (Chefe) e o do dia 11 (Motorista) são de dois militares.
-// A resposta de antes está em `trafego-efetivo-e-permutas.antes.json` (gravada com GRAVAR_ANTES=1 sobre o código anterior); os ids entram numerados pela ordem em que aparecem.
+// 5 versões (2026-03, 06, 09, 11 e 2027-03, esta ainda no futuro; a de 2026-11 é a que vale em dezembro); o Pronto A do dia 10 (Chefe) e o do dia 11 (Motorista) são de dois militares.
+// O gabarito `trafego-efetivo-e-permutas.gabarito.json` é a resposta gravada antes das mudanças da 6.215; mude só se a resposta mudar de propósito, e então diga no commit por quê. (Para regravar: GRAVAR_GABARITO=1; os ids entram numerados pela ordem em que aparecem.)
 fixarHoje();
 
 let api: ApiDeTeste;
@@ -21,7 +21,7 @@ let motorista: string;
 let a10: string;
 let a11: string;
 const MES = '2026-12';
-const ARQUIVO_ANTES = new URL('./trafego-efetivo-e-permutas.antes.json', import.meta.url);
+const ARQUIVO_GABARITO = new URL('./trafego-efetivo-e-permutas.gabarito.json', import.meta.url);
 const VIGENCIAS = ['2026-03', '2026-06', '2026-09', '2026-11', '2027-03'];
 
 function normalizar(valor: unknown): unknown {
@@ -33,8 +33,8 @@ function normalizar(valor: unknown): unknown {
   return JSON.parse(texto);
 }
 const guardar = (chave: string, resposta: unknown) => {
-  if (process.env.GRAVAR_ANTES) writeFileSync(ARQUIVO_ANTES, `${JSON.stringify({ ...(existsSync(ARQUIVO_ANTES) ? JSON.parse(readFileSync(ARQUIVO_ANTES, 'utf8')) : {}), [chave]: resposta }, null, 1)}\n`);
-  else expect(resposta).toEqual(JSON.parse(readFileSync(ARQUIVO_ANTES, 'utf8'))[chave]);
+  if (process.env.GRAVAR_GABARITO) writeFileSync(ARQUIVO_GABARITO, `${JSON.stringify({ ...(existsSync(ARQUIVO_GABARITO) ? JSON.parse(readFileSync(ARQUIVO_GABARITO, 'utf8')) : {}), [chave]: resposta }, null, 1)}\n`);
+  else expect(resposta).toEqual(JSON.parse(readFileSync(ARQUIVO_GABARITO, 'utf8'))[chave]);
 };
 
 beforeAll(async () => {
@@ -93,7 +93,7 @@ describe('as versões da guarnição que valem nos meses olhados', () => {
 });
 
 describe('o Efetivo da corporação', () => {
-  it('lê só as versões do mês do dia, e a resposta é a de antes', async () => {
+  it('lê só as versões do mês do dia, e a resposta é a do gabarito', async () => {
     const { resultado, medida } = await noPedido(() => montarEfetivoComPrevias(api.banco, api.usuarios.admin, api.ids.secao, `${MES}-10`));
     guardar('efetivo', normalizar(resultado));
     expect(resultado.efetivo.turnos[0]!.guarnicoes[0]!.viatura).toBe('ABT 2026-11');
