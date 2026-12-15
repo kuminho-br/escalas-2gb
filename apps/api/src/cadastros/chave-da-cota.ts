@@ -24,6 +24,13 @@ export const fixoDaCadeiaSql = (servico: string, unidade: string): string =>
 const semAdaptacaoNaCadeia = (servico: string, unidade: string): string =>
   `(${servico}.adapta_id is null and not exists (select 1 from servico z join unidade dz on dz.id = z.unidade_id where z.adapta_id = ${servico}.id and dz.caminho @> ${unidade}.caminho))`;
 
+/** Os serviços que contam como o do argumento para a unidade (ele e, se é fixo da cadeia, os fixos de mesmo nome da cadeia), como uma lista na mesma consulta: sem consulta a mais por cota (6.211). */
+export const equivalentesSql = (servico: string, unidade: string): string =>
+  `array(select f.id from servico s0 join unidade d0 on d0.id = s0.unidade_id join unidade u0 on u0.id = ${unidade}
+      join servico f on f.fixo and lower(btrim(f.nome)) = lower(btrim(s0.nome)) join unidade df on df.id = f.unidade_id and df.caminho @> u0.caminho
+     where s0.id = ${servico} and s0.fixo and d0.caminho @> u0.caminho and ${semAdaptacaoNaCadeia('s0', 'u0')} and ${semAdaptacaoNaCadeia('f', 'u0')}
+     union select ${servico})`;
+
 /** A chave da cota do serviço para a unidade no mês: o fixo da cadeia, ou o serviço em vigor. Cabe em qualquer `select` e `where`. */
 export const chaveDaCotaSql = (servico: string, unidade: string, mes: string): string => `coalesce(${fixoDaCadeiaSql(servico, unidade)}, servico_em_vigor(${servico}, ${unidade}, ${mes}))`;
 

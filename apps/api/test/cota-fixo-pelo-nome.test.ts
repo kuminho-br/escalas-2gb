@@ -218,6 +218,15 @@ describe('duas cotas do mesmo mês na mesma chave (dado de antes, que a regra no
   });
 });
 
+describe('a linha só da sobra também traz os equivalentes', () => {
+  it('janeiro sem cota e com sobra de dezembro: a linha da sobra casa com o JES da escala', async () => {
+    await cota(piloto, DEZ, jes.dinter, 3);
+    const linha = (await lista(piloto, JAN)).find((c) => c.id === null)!;
+    expect(linha).toMatchObject({ quantidade: 0, disponivel: 3 });
+    expect(linha.equivalentes).toEqual(expect.arrayContaining([jes.dinter, jes.raiz]));
+  });
+});
+
 describe('o JES dos oficiais conta só o que é da unidade', () => {
   it('o que outra unidade escalou no JES da raiz não desconta do "restam" do piloto; o que o piloto escalou, sim', async () => {
     await cota(piloto, JAN, jes.dinter, 5);
