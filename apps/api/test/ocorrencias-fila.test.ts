@@ -22,7 +22,7 @@ const corpoDe = async <T>(r: Response, status: number): Promise<T> => {
   expect(r.status, JSON.stringify(await r.clone().json())).toBe(status);
   return (await r.json()) as T;
 };
-const comChave = (quem: Quem, metodo: string, caminho: string, corpo: unknown, chave = randomUUID()) => c.p[quem].pedir(metodo, caminho, corpo, { [CABECALHO_DA_CHAVE]: chave });
+const comChave = (quem: Quem, metodo: string, caminho: string, corpo: unknown, chave: string = randomUUID()) => c.p[quem].pedir(metodo, caminho, corpo, { [CABECALHO_DA_CHAVE]: chave });
 const nova = async (extra: Record<string, unknown> = {}) =>
   corpoDe<Ocorrencia>(await c.p.desp.pedir('POST', '/api/ocorrencias', { unidadeId: c.ids.sb, codigoIbge: '2600001', naturezaId: c.ids.natureza, ...extra }), 201);
 const quantos = async (tabela: string) => Number((await c.api.banco.query<{ n: string }>(`select count(*) as n from ${tabela}`)).rows[0]!.n);
