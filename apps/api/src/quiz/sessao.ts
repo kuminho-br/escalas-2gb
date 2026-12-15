@@ -1,13 +1,14 @@
-// A sessão ao vivo do quiz (6.118): abrir a sala, entrar (quem está de serviço no horário, na equipe da guarnição), responder dentro do tempo medido aqui, avançar (só quem conduz) e o
+// A sessão ao vivo do quiz (6.118): abrir a sala, entrar (quem está de serviço no horário, na equipe da guarnição, menos quem montou o baralho), responder dentro do tempo medido aqui, avançar (só quem conduz) e o
 // estado que as três telas leem a cada segundo (uma consulta só).
 import {
-  LETRAS_DO_QUIZ, MSG_SALA_ABERTA, MSG_SO_DE_SERVICO, NO_PLACAR, SEM_GUARNICAO,
+  LETRAS_DO_QUIZ, MSG_AUTOR_NAO_COMPETE, MSG_SALA_ABERTA, MSG_SO_DE_SERVICO, NO_PLACAR, SEM_GUARNICAO,
   type AvancoDaSessao, type BaralhoDoQuiz, type EstadoDaSessao, type EstadoDoQuiz, type LetraDoQuiz, type RespostaDoQuiz, type SalaAberta, type TelaDoQuiz, type TipoDoCartao,
 } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { agoraRecife, hojeRecife } from '../datas.ts';
 import { vigentesNaUnidade } from '../instrucoes/cronograma.ts';
 import { deServicoNoHorario, guarnicaoNoHorario } from '../instrucoes/aplicacao.ts';
+import { montouOBaralho } from './acervo.ts';
 import { cuidaDaInstrucao, militarDaConta } from './acesso.ts';
 import { bonusDaSequencia, pontosDoAcerto, tetoDoBaralho } from './pontos.ts';
 import { limiteDaSala } from './validade.ts';
@@ -72,6 +73,7 @@ export async function entrar(tx: Consulta, sessaoId: string, usuarioId: string):
   const s = await prender(tx, sessaoId, 'share');
   if (s.estado === 'encerrada') throw new DaSala('Esta sala já foi encerrada.', 409);
   const militarId = await militarDaConta(tx, usuarioId);
+  if (militarId && (await montouOBaralho(tx, s.baralho_id, militarId))) throw new DaSala(MSG_AUTOR_NAO_COMPETE, 403);
   if (!militarId || !(await deServicoNoHorario(tx, s.unidade_id, s.data, s.horario)).some((p) => p.militarId === militarId)) throw new DaSala(MSG_SO_DE_SERVICO, 403);
   const equipe = (await guarnicaoNoHorario(tx, s.unidade_id, militarId, s.data, s.horario)) ?? SEM_GUARNICAO;
   await tx.query('insert into quiz_jogador (sessao_id, militar_id, equipe) values ($1, $2, $3) on conflict (sessao_id, militar_id) do nothing', [sessaoId, militarId, equipe]);
