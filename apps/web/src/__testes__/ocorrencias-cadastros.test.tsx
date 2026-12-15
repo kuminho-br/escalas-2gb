@@ -2,7 +2,7 @@ import type { AreaDeAtendimento, ClassificacaoDasOcorrencias, MotivoCadastrado, 
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, chamadasA, corpoEnviado, escolherNaArvore, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.210.1: as telas dos cadastros das ocorrências (prancha 2 do mockup). Dados fictícios (D7).
 const U = EU_EXEMPLO.unidades[0]!.id;
@@ -143,18 +143,25 @@ describe('Motivos de finalização', () => {
 
 describe('Área de atendimento', () => {
   const A: AreaDeAtendimento = {
-    municipios: [{ codigoIbge: '2600001', nome: 'Vila Fictícia', unidadeId: null }],
+    municipios: [{ codigoIbge: '2600001', nome: 'Vila Fictícia', unidadeId: null }, { codigoIbge: '2600002', nome: 'Vila Exemplo', unidadeId: 'sb7' }],
     unidades: [{ id: 'sb1', sigla: '1ª SB', atuaEmQualquerLugar: false }, { id: 'sb7', sigla: '7ª SB', atuaEmQualquerLugar: true }],
+    // o grupamento e as unidades do meio, para a árvore (6.45): a escolha da SB é pela árvore, como em todo o site
+    arvore: [{ id: 'gb', sigla: '2º GB', maeId: null }, { id: 'sb1', sigla: '1ª SB', maeId: 'gb' }, { id: 'sb7', sigla: '7ª SB', maeId: 'gb' }],
   };
   const B = `/api/unidades/${U}/ocorrencias`;
 
   it('o município sem SB fica marcado; escolher a SB e a marca de atuar em qualquer lugar gravam', async () => {
-    const f = api({ [`GET ${B}/area`]: { status: 200, corpo: A }, [`PUT ${B}/area/2600001`]: { status: 200, corpo: {} }, [`PUT ${B}/em-qualquer-lugar`]: { status: 200, corpo: {} } });
+    const f = api({ [`GET ${B}/area`]: { status: 200, corpo: A }, [`PUT ${B}/area/2600001`]: { status: 200, corpo: {} }, [`PUT ${B}/area/2600002`]: { status: 200, corpo: {} }, [`PUT ${B}/em-qualquer-lugar`]: { status: 200, corpo: {} } });
     abrir('/ocorrencias/area-de-atendimento');
     const sb = await screen.findByLabelText('SB que atende Vila Fictícia');
     expect(sb.closest('li')).toHaveAttribute('data-sem-sb');
-    await userEvent.selectOptions(sb, 'sb1');
+    expect(sb).toHaveTextContent('Sem SB');
+    await escolherNaArvore(sb, '1ª SB, em 2º GB');
     await waitFor(() => expect(corpoEnviado(f, `PUT ${B}/area/2600001`)).toEqual({ unidadeId: 'sb1' }));
+    // tirar a SB do município: "Limpar"
+    await userEvent.click(screen.getByLabelText('SB que atende Vila Exemplo'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Limpar' }));
+    await waitFor(() => expect(corpoEnviado(f, `PUT ${B}/area/2600002`)).toEqual({ unidadeId: null }));
     expect(screen.getByRole('checkbox', { name: '7ª SB' })).toBeChecked();
     await userEvent.click(screen.getByRole('checkbox', { name: '1ª SB' }));
     await waitFor(() => expect(corpoEnviado(f, `PUT ${B}/em-qualquer-lugar`)).toEqual({ unidadeId: 'sb1', atua: true }));

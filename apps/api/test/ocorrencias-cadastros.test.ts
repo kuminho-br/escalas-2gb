@@ -108,6 +108,10 @@ describe('a área de atendimento (quem tem nível no 2º GB ou a competência)',
     const a = await ler<AreaDeAtendimento>(await chefeDoGb.pedir('GET', area()));
     expect(a.municipios.find((m) => m.codigoIbge === '2600001')!.unidadeId).toBe(outra);
     expect(a.unidades.find((u) => u.id === outra)!.atuaEmQualquerLugar).toBe(true);
+    // a árvore para a escolha da SB: o grupamento, as unidades de baixo e a mãe de cada uma (o tipo não entra na regra)
+    expect(a.arvore.find((u) => u.id === outra)).toEqual({ id: outra, sigla: '8ª SB', maeId: c.api.ids.gb });
+    expect(a.arvore.find((u) => u.id === c.api.ids.gb)).toMatchObject({ sigla: '2º GB' });
+    expect(a.arvore.every((u) => a.arvore.some((x) => x.id === u.maeId) || u.id === c.api.ids.gb)).toBe(true);
     await ler(await chefeDoGb.pedir('PUT', `${area()}/2600001`, { unidadeId: null }));
     expect((await ler<AreaDeAtendimento>(await chefeDoGb.pedir('GET', area()))).municipios.find((m) => m.codigoIbge === '2600001')!.unidadeId).toBeNull();
     expect((await chefeDoGb.pedir('PUT', `${area()}/2600001`, { unidadeId: c.api.ids.gb })).status).toBe(400);

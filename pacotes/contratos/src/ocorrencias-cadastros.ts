@@ -43,6 +43,8 @@ export type MotivoCadastrado = Nomeado & { contaNoMapa: ContaNoMapa; linhaNoMapa
 export type AreaDeAtendimento = {
   municipios: { codigoIbge: string; nome: string; unidadeId: string | null }[];
   unidades: { id: string; sigla: string; atuaEmQualquerLugar: boolean }[];
+  /** O grupamento e as unidades de baixo, com a mãe de cada uma: a escolha da SB é pela árvore (6.45), e as unidades do meio entram como passagem. */
+  arvore: { id: string; sigla: string; maeId: string | null }[];
 };
 export type QuemDespacha = {
   /** Se quem abre inclui e tira habilitados (o gestor do grupamento ou a competência). */

@@ -3,8 +3,9 @@ import { mensagemDe } from '@/api/cliente';
 import { consultaArea } from '@/api/ocorrencias-cadastros';
 import { QUADRO, Recusa, TITULO_DO_QUADRO, useGravarCadastro } from '@/componentes/ocorrencias/comum';
 import { Espera } from '@/componentes/resposta/Espera';
-import { Selecao } from '@/componentes/Selecao';
+import { EscolherUnidade } from '@/componentes/EscolherUnidade';
 import { Checkbox } from '@/componentes/ui/checkbox';
+import type { UnidadeDaArvore } from '@/lib/arvore-de-unidades';
 import { cn } from '@/lib/utils';
 
 /** "Área de atendimento" (6.210.1): a SB de cada município (sem SB, em destaque) e as SBs que atuam em qualquer lugar. A mudança grava na hora. */
@@ -13,7 +14,10 @@ export function AreaDeAtendimento({ unidadeId }: { unidadeId: string }) {
   const { gravar, erro, gravando } = useGravarCadastro();
   if (dados.isPending) return <Espera />;
   if (dados.error) return <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>;
-  const { municipios, unidades } = dados.data;
+  const { municipios, unidades, arvore } = dados.data;
+  // as SBs são as que se escolhem; o grupamento e as unidades do meio dão lugar a elas (passagem)
+  const todas: UnidadeDaArvore[] = arvore;
+  const escolhiveis: UnidadeDaArvore[] = unidades.map((u) => ({ id: u.id, sigla: u.sigla, maeId: arvore.find((x) => x.id === u.id)?.maeId ?? null }));
   const base = `/api/unidades/${unidadeId}/ocorrencias`;
 
   return (
@@ -27,10 +31,17 @@ export function AreaDeAtendimento({ unidadeId }: { unidadeId: string }) {
             {municipios.map((m) => (
               <li key={m.codigoIbge} data-sem-sb={m.unidadeId ? undefined : ''} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-linha py-1">
                 <span className={cn('text-corpo', !m.unidadeId && 'font-semibold text-pendencia')}>{m.nome}</span>
-                <Selecao aria-label={`SB que atende ${m.nome}`} className="w-44" disabled={gravando} value={m.unidadeId ?? ''} onChange={(e) => void gravar('PUT', `${base}/area/${m.codigoIbge}`, { unidadeId: e.target.value || null })}>
-                  <option value="">Sem SB</option>
-                  {unidades.map((u) => <option key={u.id} value={u.id}>{u.sigla}</option>)}
-                </Selecao>
+                <EscolherUnidade
+                  rotulo={`SB que atende ${m.nome}`}
+                  className="w-44"
+                  disabled={gravando}
+                  unidades={escolhiveis}
+                  todas={todas}
+                  valor={m.unidadeId ?? ''}
+                  permiteLimpar
+                  textoVazio="Sem SB"
+                  aoEscolher={(unidadeId) => void gravar('PUT', `${base}/area/${m.codigoIbge}`, { unidadeId: unidadeId || null })}
+                />
               </li>
             ))}
             {municipios.length === 0 && <li className="border-t border-linha py-2 text-apoio text-apagado">Nenhum município carregado ainda.</li>}

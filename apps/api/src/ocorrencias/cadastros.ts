@@ -157,6 +157,13 @@ export function cadastrosDasOcorrencias(r: Hono<AmbienteApi>, dep: { banco: Banc
       [gb],
     )).rows;
 
+  /** O grupamento e as unidades de baixo (as em vigor), para a árvore da escolha. */
+  const arvoreDe = async (gb: string) =>
+    (await dep.banco.query<{ id: string; sigla: string; mae_id: string | null }>(
+      'select u.id, u.sigla, case when u.id = $1 then null else u.mae_id end as mae_id from unidade u join unidade g on g.caminho @> u.caminho where g.id = $1 and u.ate is null order by nlevel(u.caminho), u.sigla',
+      [gb],
+    )).rows.map((u) => ({ id: u.id, sigla: u.sigla, maeId: u.mae_id }));
+
   r.get('/unidades/:u/ocorrencias/area', async (c) => {
     const gb = await vendo(c);
     if (gb instanceof Response) return gb;
@@ -166,6 +173,7 @@ export function cadastrosDasOcorrencias(r: Hono<AmbienteApi>, dep: { banco: Banc
     const resposta: AreaDeAtendimento = {
       municipios: municipios.map((m) => ({ codigoIbge: m.codigo_ibge, nome: m.nome, unidadeId: m.unidade_id })),
       unidades: (await secoesDe(gb)).map((u) => ({ id: u.id, sigla: u.sigla, atuaEmQualquerLugar: u.atua })),
+      arvore: await arvoreDe(gb),
     };
     return c.json(resposta);
   });
