@@ -114,7 +114,7 @@ describe('a tela inicial e o painel geral (6.26)', () => {
     api(ADMIN);
     abrir('/configuracoes');
     const menu = await screen.findByRole('tablist', { name: 'Seção das configurações' });
-    const titulos = [...menu.querySelectorAll('p')].map((p) => p.textContent);
+    const titulos = [...menu.querySelectorAll('[role=presentation] > span')].map((t) => t.textContent);
     expect(titulos).toEqual(['Minhas preferências', 'Configurações do Sistema']);
     // a ordem: o bloco das preferências vem antes do do sistema, e cada seção fica no seu bloco
     const blocos = [...menu.children].map((b) => [...b.querySelectorAll('[role=tab]')].map((t) => t.textContent));
@@ -131,6 +131,9 @@ describe('a tela inicial e o painel geral (6.26)', () => {
     abrir('/configuracoes');
     const menu = await screen.findByRole('tablist', { name: 'Seção das configurações' });
     for (const titulo of ['Minhas preferências', 'Configurações do Sistema']) expect(within(menu).getByText(titulo).closest('[aria-hidden="true"]')).toBeNull();
+    // 6.206: o `tablist` não leva parágrafo: o título do bloco é texto em linha, no seu próprio bloco
+    expect(menu.querySelector('p')).toBeNull();
+    for (const titulo of ['Minhas preferências', 'Configurações do Sistema']) expect(within(menu).getByText(titulo)).toHaveClass('block');
     expect(within(menu).getByRole('tab', { name: 'Preferências' })).toHaveAccessibleDescription('Minhas preferências');
     for (const nome of ['Patentes', 'Quem vê o quê', 'Imagens dos módulos Nova']) expect(within(menu).getByRole('tab', { name: nome })).toHaveAccessibleDescription('Configurações do Sistema');
   });

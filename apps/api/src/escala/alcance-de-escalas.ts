@@ -3,6 +3,7 @@
 // nada de sigla, nome ou tipo de unidade aqui, a não ser no artigo do nome do grupo.
 import { artigoDaSigla } from 'contratos';
 import { poderDaCompetenciaChega } from '../acesso.ts';
+import { porSigla } from '../arvore.ts';
 import type { Consulta } from '../banco/banco.ts';
 
 /** `desde` e `ate`: o período das competências deste alcance. */
@@ -18,7 +19,7 @@ export async function competenciasDeEscalas(c: Consulta, unidadeId: string, de: 
   );
   return rows
     .map((r) => ({ unidadeId: r.unidade_id, sigla: r.sigla, incluiAbaixo: r.inclui_abaixo, desde: r.desde, ate: r.ate }))
-    .sort((x, y) => x.sigla.localeCompare(y.sigla, 'pt-BR') || x.unidadeId.localeCompare(y.unidadeId) || x.desde.localeCompare(y.desde));
+    .sort((x, y) => porSigla(x.sigla, y.sigla) || x.unidadeId.localeCompare(y.unidadeId) || x.desde.localeCompare(y.desde));
 }
 
 /** Os alcances da unidade no período, sem repetir a unidade alcançada (as de baixo somam e o período cobre os dois), pela sigla. */

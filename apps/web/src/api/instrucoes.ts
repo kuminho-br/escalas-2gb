@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlteracaoDaInstrucao, AplicacaoDoDia, ConfigDoAdjunto, Instrucao, MaterialNovo, MinhasInstrucoes, NovaInstrucao, NovoRegistroDoAdjunto, PainelDaSemana } from 'contratos';
-import { baixarPorGet, enviarArquivo, pedir } from './cliente';
+import type { AlteracaoDaInstrucao, AplicacaoDoDia, ConfigDoAdjunto, FotosDaUnidade, Instrucao, MaterialNovo, MinhasInstrucoes, NovaInstrucao, NovoRegistroDoAdjunto, PainelDaSemana } from 'contratos';
+import { baixarPorGet, buscar, enviarArquivo, ErroApi, pedir } from './cliente';
 
 // O módulo Instruções (6.88). Toda gravação invalida `['instrucoes']`: o cartão da tela inicial, "Esta semana", o cronograma e o painel leem de novo.
 
@@ -43,3 +43,23 @@ export const enviarRegistro = (qc: QueryClient, unidadeId: string, d: NovoRegist
 
 /** Baixa o arquivo de um material, com o nome dele. */
 export const baixarMaterial = (arquivoId: string, nome: string) => baixarPorGet(`/api/arquivos/${arquivoId}`, nome);
+
+// ---- as fotos do registro (6.204) ----
+/** Sobe uma foto já reduzida; ela fica à espera do envio do registro, que a anexa. */
+export const enviarFoto = (unidadeId: string, data: string, foto: Blob) => enviarArquivo<{ id: string }>(`/api/unidades/${unidadeId}/aplicacao/fotos`, new File([foto], 'foto.jpg', { type: 'image/jpeg' }), { data });
+/** O conteúdo de uma foto guardada. Vem por `buscar`, e não por um endereço no `<img>`: no Laboratório o pedido leva um cabeçalho que a imagem não leva. A foto não muda, por isso não é buscada de novo. */
+export const consultaFoto = (unidadeId: string, fotoId: string) =>
+  queryOptions({
+    queryKey: ['foto-da-instrucao', unidadeId, fotoId],
+    queryFn: async () => {
+      const r = await buscar(`/api/unidades/${unidadeId}/aplicacao/fotos/${fotoId}`, { credentials: 'include' });
+      if (!r.ok) throw new ErroApi('Não deu para abrir a foto.', r.status);
+      return r.blob();
+    },
+    staleTime: Infinity,
+    retry: false,
+  });
+export const apagarFoto = (qc: QueryClient, unidadeId: string, fotoId: string) => gravando(qc, pedir<{ id: string }>('DELETE', `/api/unidades/${unidadeId}/aplicacao/fotos/${fotoId}`));
+/** Os meses com fotos; só a SICT recebe (para os outros, 403: o quadro do zeramento não aparece). */
+export const consultaFotosDaUnidade = (unidadeId: string) => queryOptions({ queryKey: ['instrucoes', 'fotos', unidadeId], queryFn: () => pedir<FotosDaUnidade>('GET', `/api/unidades/${unidadeId}/instrucoes/fotos`), retry: false });
+export const apagarFotosDoMes = (qc: QueryClient, unidadeId: string, mes: string) => gravando(qc, pedir<{ apagadas: number }>('POST', `/api/unidades/${unidadeId}/instrucoes/fotos/apagar-mes`, { mes }));
