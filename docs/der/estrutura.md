@@ -76,6 +76,7 @@ erDiagram
         bool ativo
         timestamptz senha_provisoria_ate
         bool som_e_vibracao
+        text tema
     }
     conta {
         uuid id PK
