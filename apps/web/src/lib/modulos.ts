@@ -15,6 +15,7 @@ import {
   GraduationCap,
   LayoutGrid,
   ListTree,
+  Map as MapIcon,
   MapPinned,
   Medal,
   Network,
@@ -192,6 +193,7 @@ export const MODULOS: Modulo[] = [
       [
         { nome: 'Ocorrências', icone: Siren, para: '/ocorrencias', exato: true },
         { nome: 'Guarnições do dia', icone: Truck, para: '/ocorrencias/guarnicoes' },
+        { nome: 'Mapa', icone: MapIcon, para: '/ocorrencias/mapa' },
       ],
       // os números (Tabela, Histórico, Espelho do Mapa, Incêndios florestais) entram na 6.210.4
       [],

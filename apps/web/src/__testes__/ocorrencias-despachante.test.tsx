@@ -259,7 +259,7 @@ describe('a carta e o menu do módulo', () => {
 
   it('o soldado vê o serviço; as listas são de quem cuida', () => {
     expect(modulo().ve(SOLDADO)).toBe(true);
-    expect(nomes(SOLDADO)).toEqual([[['Ocorrências', '/ocorrencias'], ['Guarnições do dia', '/ocorrencias/guarnicoes']]]);
+    expect(nomes(SOLDADO)).toEqual([[['Ocorrências', '/ocorrencias'], ['Guarnições do dia', '/ocorrencias/guarnicoes'], ['Mapa', '/ocorrencias/mapa']]]);
     const gestor = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
     expect(nomes(gestor)[1]).toEqual([['Quem despacha', '/ocorrencias/quem-despacha'], ['Área de atendimento', '/ocorrencias/area-de-atendimento']]);
     const admin = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
