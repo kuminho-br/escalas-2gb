@@ -6,6 +6,7 @@ import { Eye, Lock, Pencil } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { mensagemDe } from '@/api/cliente';
 import { usePendencia, useTrava } from '@/componentes/AlteracoesPendentes';
+import { QuadradoDaCor } from '@/componentes/QuadradoDaCor';
 import { Button } from '@/componentes/ui/button';
 import {
   copiarDoMes, cortesDosBlocos, diasMudados, dividirMarcas, estadoDoBloco, faixasForaDosBlocos, faixasSoNosServicos, fimDeSemana, horaDe, juntar, marcarBloco, marcasDoServidor, mesclarComOServidor, servicosDoBloco,
@@ -32,7 +33,7 @@ function recadoDe(situacao: 'ocupado' | 'travado', servico: ServicoNoVoluntariad
  * O mês do militar em blocos: cada dia tem uma faixa com os blocos do dia (tirados dos serviços que pedem voluntariado), em largura
  * proporcional à duração. Clicar no bloco marca só ele; no número, marca o dia inteiro; arrastar pelos blocos aplica a ação do primeiro.
  * 6.186.1 (sem coleta): só se mexe nos dias da janela (`dados.editavel`, de hoje ao fim do mês seguinte). O serviço em que o militar está escalado ocupa o bloco que toca (cinza, não se marca) e, se
- * considera o voluntariado, trava a marca que houver (cadeado). "Salvar" manda só os dias que mudaram.
+ * considera o voluntariado, trava a marca que houver (cadeado). "Salvar" manda só os dias que mudaram. Que serviço é, diz a cor da faixa (com a legenda no alto), a dica do bloco e o toque nele (6.207).
  */
 export function CalendarioDoVoluntariado({
   militar,
@@ -89,6 +90,8 @@ export function CalendarioDoVoluntariado({
   const [recado, setRecado] = useState<string | null>(null);
   const [piscando, setPiscando] = useState<string | null>(null);
   const servicos = dados.servicos ?? [];
+  // a legenda: um quadradinho por serviço do mês (não por dia nem por turno)
+  const legenda = [...new Map(servicos.map((x) => [`${x.servico}|${x.cor}`, x])).values()].sort((a, b) => a.servico.localeCompare(b.servico, 'pt-BR'));
   const hojeData = hoje();
   // a janela do mês: só nela se mexe; sem ela (mês passado, depois do seguinte, ou quem só consulta), o mês é só para ver
   const editavelNoDia = (d: string) => !soLeitura && dados.podeEditar && dados.editavel != null && d >= dados.editavel.de && d <= dados.editavel.ate;
@@ -232,6 +235,17 @@ export function CalendarioDoVoluntariado({
 
       {guiaAberto && algumEditavel && <GuiaComoMarcar blocos={blocos} celular={celular} aoFechar={() => aoFecharGuia?.()} />}
 
+      {legenda.length > 0 && (
+        <ul aria-label="Serviços do mês" className="flex flex-wrap gap-x-4 gap-y-1 text-apoio">
+          {legenda.map((x) => (
+            <li key={`${x.servico}|${x.cor}`} className="inline-flex items-center gap-1.5">
+              <QuadradoDaCor cor={x.cor} />
+              {x.servico}
+            </li>
+          ))}
+        </ul>
+      )}
+
       {/* só no celular: a régua dos cortes, parada no topo da rolagem, com as mesmas colunas e bordas das linhas dos dias (no computador, o horário aparece ao passar o mouse e no guia) */}
       {celular && (
         <div aria-hidden className="sticky top-0 z-10 grid gap-1 bg-superficie">
@@ -264,12 +278,11 @@ export function CalendarioDoVoluntariado({
           const ocupadoInteiro = livres.length === 0;
           const cheioNosLivres = livres.length > 0 && livres.every((b) => estadoDoBloco(efetivas, d, b) === 'cheio');
           const algum = situacoes.some((x) => x.situacao === 'marcado' || x.situacao === 'travado');
-          const doDia = servicos.filter((x) => x.data === d).sort((a, b) => a.inicio.localeCompare(b.inicio) || a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
           const numero = (
             <>
               {n}
               {celular && <span data-diasemana className="ml-1 text-xs font-normal text-apagado">{SEMANA[diaDaSemana(d)]}</span>}
-              {d === hojeData && !celular && <span className="ml-1 rounded-xs bg-vinho px-1 text-xs font-semibold text-white @max-[7rem]:sr-only">hoje</span>}
+              {d === hojeData && !celular && <span className="ml-1 text-xs font-semibold text-vinho @max-[7rem]:sr-only">hoje</span>}
             </>
           );
           return (
@@ -361,11 +374,14 @@ export function CalendarioDoVoluntariado({
                   const { situacao, servico } = situacoes[k]!;
                   const e = estadoDoBloco(efetivas, d, b);
                   const horario = `${hh(b.inicio)} às ${hh(b.fim % 1440)}`;
+                  // todos os serviços que tocam o bloco vão na dica e no recado (o nome acessível fica com o que explica a situação)
+                  const rotulos = servicosDoBloco(servicos, d, b).map((x) => x.rotulo).join(' e ');
+                  const dica = situacao === 'travado' ? `Escalado em ${rotulos}` : situacao === 'ocupado' ? rotulos : horario;
                   const nome = `${rotuloDoBloco(n, b)}${situacao === 'ocupado' ? `: ocupado, ${servico!.rotulo}` : situacao === 'travado' ? `: marcado e travado, ${servico!.rotulo}` : ''}`;
                   const comum = cn(
                     'min-w-0 border-r border-linha first:rounded-l last:rounded-r last:border-r-0',
-                    situacao === 'ocupado' && 'bg-ocupado after:absolute after:inset-x-0 after:bottom-0 after:h-1 after:bg-[var(--serv)]',
-                    situacao === 'travado' && 'bg-vinho after:absolute after:inset-x-0 after:bottom-0 after:h-1 after:bg-[var(--serv)]',
+                    situacao === 'ocupado' && 'bg-ocupado after:absolute after:inset-x-0 after:bottom-0 after:h-1.5 after:bg-[var(--serv)]',
+                    situacao === 'travado' && 'bg-vinho after:absolute after:inset-x-0 after:bottom-0 after:h-1.5 after:bg-[var(--serv)]',
                     situacao === 'marcado' && e === 'cheio' && 'bg-vinho',
                     situacao === 'marcado' && e === 'parcial' && 'bg-[repeating-linear-gradient(135deg,var(--color-vinho)_0_4px,#fff_4px_8px)]',
                     situacao === 'livre' && 'bg-superficie',
@@ -373,13 +389,20 @@ export function CalendarioDoVoluntariado({
                     piscando === `${d}|${k}` && 'pisca-bloco',
                   );
                   const estilo = { flex: b.fim - b.inicio, ...(servico ? { '--serv': servico.cor } : {}) } as CSSProperties;
+                  const cadeado = situacao === 'travado' && <Lock aria-hidden className="absolute top-[calc(50%-3px)] left-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 text-white" />;
+                  // só para ver, mas com serviço: o toque diz qual é (no celular não há dica ao passar o dedo)
+                  if (!editavel && (situacao === 'ocupado' || situacao === 'travado')) {
+                    return (
+                      <button key={k} type="button" aria-label={nome} title={dica} data-estado={e} style={estilo} className={comum} onClick={() => avisarBloco(d, k, situacao, { ...servico!, rotulo: rotulos })} onAnimationEnd={() => setPiscando(null)}>
+                        {cadeado}
+                      </button>
+                    );
+                  }
                   if (!editavel) {
                     // só para ver: o mesmo desenho do bloco, sem botão; o estado vai no nome (a cor sozinha não diz nada ao leitor de tela)
-                    const estado = situacao === 'ocupado' ? '' : situacao === 'travado' ? '' : e === 'cheio' ? ': marcado' : e === 'parcial' ? ': marcado em parte' : ': não marcado';
+                    const estado = e === 'cheio' ? ': marcado' : e === 'parcial' ? ': marcado em parte' : ': não marcado';
                     return (
-                      <div key={k} role="img" aria-label={`${nome}${estado}`} title={servico?.rotulo ?? horario} data-estado={e} style={estilo} className={comum}>
-                        {situacao === 'travado' && <Lock aria-hidden className="absolute top-[calc(50%-2px)] left-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 text-white" />}
-                      </div>
+                      <div key={k} role="img" aria-label={`${nome}${estado}`} title={horario} data-estado={e} style={estilo} className={comum} />
                     );
                   }
                   return (
@@ -389,7 +412,7 @@ export function CalendarioDoVoluntariado({
                       aria-label={nome}
                       aria-disabled={situacao === 'ocupado' || situacao === 'travado' ? true : undefined}
                       aria-pressed={situacao === 'travado' ? true : situacao === 'ocupado' ? undefined : e === 'cheio' ? true : e === 'parcial' ? 'mixed' : false}
-                      title={situacao === 'travado' ? `Escalado em ${servico!.rotulo}` : situacao === 'ocupado' ? servico!.rotulo : horario}
+                      title={dica}
                       data-estado={e}
                       onAnimationEnd={() => setPiscando(null)}
                       onPointerDown={(ev) => {
@@ -408,7 +431,7 @@ export function CalendarioDoVoluntariado({
                         if (acao && ev.pointerType === 'mouse' && situacao !== 'ocupado' && situacao !== 'travado') setPar((p) => alternarSe(p, d, b, acao));
                       }}
                       onClick={(ev) => {
-                        if (situacao === 'ocupado' || situacao === 'travado') return avisarBloco(d, k, situacao, servico!);
+                        if (situacao === 'ocupado' || situacao === 'travado') return avisarBloco(d, k, situacao, { ...servico!, rotulo: rotulos });
                         if (ev.detail === 0 || ponteiro.current !== 'mouse') {
                           setRecado(null);
                           setPar((p) => alternarSe(p, d, b, 'alternar'));
@@ -418,7 +441,7 @@ export function CalendarioDoVoluntariado({
                       style={estilo}
                       className={cn('group', comum, situacao === 'ocupado' || situacao === 'travado' ? 'cursor-not-allowed focus-visible:z-10' : 'hover:brightness-95 focus-visible:z-10')}
                     >
-                      {situacao === 'travado' && <Lock aria-hidden className="absolute top-[calc(50%-2px)] left-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 text-white" />}
+                      {cadeado}
                       {situacao !== 'ocupado' && situacao !== 'travado' && (
                         <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 hidden -translate-x-1/2 rounded bg-tinta px-1.5 py-0.5 text-xs whitespace-nowrap text-white group-hover:block group-focus-visible:block">
                           {horario}
@@ -431,16 +454,6 @@ export function CalendarioDoVoluntariado({
               {faixasForaDosBlocos(efetivas, d, cortes).length > 0 && (
                 <p data-outras className={cn('flex flex-wrap gap-x-2 text-xs leading-4 text-apagado', celular && 'col-span-2 col-start-2 row-start-2')}>
                   {faixasForaDosBlocos(efetivas, d, cortes).map((f) => <span key={f.inicio}>{`${horaDe(f.inicio)} às ${horaDe(f.fim)}`}</span>)}
-                </p>
-              )}
-              {doDia.length > 0 && (
-                <p className={cn('grid gap-px text-xs leading-4 text-tinta', celular && cn('col-span-2 col-start-2 grid-flow-col justify-start gap-2.5', faixasForaDosBlocos(efetivas, d, cortes).length > 0 ? 'row-start-3' : 'row-start-2'))}>
-                  {doDia.map((x) => (
-                    <span key={`${x.inicio}|${x.rotulo}`} data-servico style={{ '--serv': x.cor } as CSSProperties} className="flex items-start gap-1.5">
-                      <i aria-hidden className="mt-1 size-2 shrink-0 rounded-xs bg-[var(--serv)]" />
-                      <span className="min-w-0">{x.rotulo}</span>
-                    </span>
-                  ))}
                 </p>
               )}
             </div>
