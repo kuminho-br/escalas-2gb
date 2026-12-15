@@ -144,8 +144,8 @@ describe('a janela de alocações', () => {
     const completa = await horarios.alocacoesDaJanela(api.banco, ids, de, ate, api.ids.secao);
     const daEnxuta = await horarios.alocacoesDaJanela(api.banco, ids, de, ate, api.ids.secao, enxuta, true);
     expect(daEnxuta.every((a) => a.guarnicaoId === null && a.turnoId === '')).toBe(true);
-    const semVaga = (l: { guarnicaoId: unknown; turnoId: unknown }[]) => l.map(({ guarnicaoId: _g, turnoId: _t, ...resto }) => resto);
-    expect(semVaga(daEnxuta as never).sort((x, y) => x.data.localeCompare(y.data))).toEqual(semVaga(completa as never).sort((x, y) => x.data.localeCompare(y.data)));
+    const semVaga = (l: horarios.AlocacaoDaJanela[]) => l.map(({ guarnicaoId: _g, turnoId: _t, ...resto }) => resto).sort((x, y) => x.data.localeCompare(y.data));
+    expect(semVaga(daEnxuta)).toEqual(semVaga(completa));
     // quem pede a janela completa não recebe a enxuta: a leitura vai ao banco e traz o turno
     const { resultado, janela } = await medir((c) => horarios.alocacoesDaJanela(c, ids, de, ate, api.ids.secao, enxuta));
     expect(janela).toBe(1);
