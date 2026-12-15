@@ -56,18 +56,28 @@ async function conferirVaga(tx: Consulta, escalaId: string, mes: string, faixa: 
   return { funcao: f.funcao, maximo: f.maximo, cnhExigida: f.cnhExigida };
 }
 
+/**
+ * Quantos ocupam cada vaga das guarnições na faixa do dia, numa consulta só (6.219; chave `guarnicaoId|funcaoId`, em minúsculas; a vaga sem ninguém não entra no mapa): as alocações com a vaga como posto
+ * e os acúmulos dela (um acúmulo ocupa a função como qualquer outro). Sem guarnição, não consulta.
+ */
+export async function ocupantesDasFuncoes(tx: Consulta, escalaId: string, data: string, faixa: { inicio: string; fim: string }, guarnicaoIds: string[], unidadeId: string): Promise<Map<string, number>> {
+  if (!guarnicaoIds.length) return new Map();
+  const { rows } = await tx.query<{ guarnicao_id: string; funcao_id: string; n: number }>(
+    `select o.guarnicao_id, o.funcao_id, count(*)::int as n from (
+       select a.guarnicao_id, a.funcao_id from alocacao a join turno t on t.id = a.turno_id
+        where a.escala_id = $1 and a.unidade_id = $6 and a.data = $2::date and a.guarnicao_id = any($3::uuid[]) and t.inicio = $4::time and t.fim = $5::time
+       union all
+       select x.guarnicao_id, x.funcao_id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id join turno t on t.id = a.turno_id
+        where a.escala_id = $1 and a.unidade_id = $6 and a.data = $2::date and x.guarnicao_id = any($3::uuid[]) and t.inicio = $4::time and t.fim = $5::time
+     ) o group by o.guarnicao_id, o.funcao_id`,
+    [escalaId, data, guarnicaoIds, faixa.inicio, faixa.fim, unidadeId],
+  );
+  return new Map(rows.map((r) => [`${r.guarnicao_id.toLowerCase()}|${r.funcao_id.toLowerCase()}`, r.n]));
+}
+
 /** Quantos ocupam a vaga na faixa do dia: as alocações com ela como posto e os acúmulos dela (um acúmulo ocupa a função como qualquer outro). */
 export async function ocupantesDaFuncao(tx: Consulta, escalaId: string, data: string, faixa: { inicio: string; fim: string }, guarnicaoId: string, funcaoId: string, unidadeId: string): Promise<number> {
-  const { rows } = await tx.query<{ n: number }>(
-    `select (
-       (select count(*) from alocacao a join turno t on t.id = a.turno_id
-         where a.escala_id = $1 and a.unidade_id = $7 and a.data = $2::date and a.guarnicao_id = $3 and a.funcao_id = $4 and t.inicio = $5::time and t.fim = $6::time)
-     + (select count(*) from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id join turno t on t.id = a.turno_id
-         where a.escala_id = $1 and a.unidade_id = $7 and a.data = $2::date and x.guarnicao_id = $3 and x.funcao_id = $4 and t.inicio = $5::time and t.fim = $6::time)
-     )::int as n`,
-    [escalaId, data, guarnicaoId, funcaoId, faixa.inicio, faixa.fim, unidadeId],
-  );
-  return rows[0]!.n;
+  return (await ocupantesDasFuncoes(tx, escalaId, data, faixa, [guarnicaoId], unidadeId)).get(`${guarnicaoId.toLowerCase()}|${funcaoId.toLowerCase()}`) ?? 0;
 }
 
 /**
