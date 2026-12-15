@@ -2,7 +2,7 @@
 // que a pessoa vê (`leituraDa`). O estado das vítimas não entra aqui: o Espelho e o relatório nem o leem, e a Tabela devolve a ocorrência como o serviço devolve (sem o dado a quem só lê).
 import {
   ConsultaDaTabela, ConsultaDoDia, type EspelhoDoMapa, type FiltroDeEstado, type IncendioFlorestal, type IncendiosFlorestais, type LinhaDoEspelho,
-  type NumeroDoTurno, type OcorrenciaSomada, type TabelaDeOcorrencias,
+  type NumeroDoTurno, type OcorrenciaSomada, type SemMudanca, type TabelaDeOcorrencias,
 } from 'contratos';
 import { diaDeServico } from 'dominio';
 import type { Context, Hono } from 'hono';
@@ -12,6 +12,7 @@ import type { Banco, Consulta } from '../banco/banco.ts';
 import { recusaDoEsquema } from '../erros.ts';
 import { despachaNa, leituraDa, pessoaNoInstante, porNivelOuCompetencia, type Pessoa } from './acesso.ts';
 import * as ciclo from './ciclo.ts';
+import { marcaDoDia } from './marca.ts';
 import { planilhaDoEspelho, planilhaDosIncendios, TIPO_DA_PLANILHA } from './planilhas.ts';
 
 export const MSG_SEM_ACESSO_AOS_NUMEROS = 'Você não tem acesso às ocorrências do grupamento.';
@@ -178,31 +179,42 @@ export function consultasDasOcorrencias(r: Hono<AmbienteApi>, dep: { banco: Banc
     if (lida.data.dia && lida.data.dia > diaDeServico(new Date(agora().getTime() + ciclo.FOLGA_DO_RELOGIO))) return { ok: false, resposta: c.json({ erro: MSG_DIA_FUTURO }, 400) };
     return { ok: true, dados: lida.data };
   };
-  /** A leitura dos números: a pessoa precisa de um caminho até as ocorrências do grupamento. */
-  const doRelatorio = async <T>(c: Context<AmbienteApi>, f: (p: Pessoa, dia: string) => Promise<T>, formato: (dados: T, dia: string) => Promise<Response>): Promise<Response> => {
+  /** A marca do dia (6.216): igual à que a tela mandou, a resposta é só "sem mudança", antes de ler a pessoa e as ocorrências. Senão, `seguir` recebe a marca de agora (lida antes da leitura). */
+  const comMarca = async (c: Context<AmbienteApi>, dados: { dia?: string; marca?: string }, seguir: (marca: string) => Promise<Response>): Promise<Response> => {
+    const marca = await marcaDoDia(dep.banco, dados.dia ?? diaDeServico(agora()), agora(), c.get('usuarioId'));
+    if (dados.marca === marca) return c.json({ semMudanca: true, marca } satisfies SemMudanca);
+    return seguir(marca);
+  };
+  /** A leitura dos números: a pessoa precisa de um caminho até as ocorrências do grupamento. A planilha não usa a marca. */
+  const doRelatorio = async <T>(c: Context<AmbienteApi>, f: (p: Pessoa, dia: string) => Promise<T>, formato: (dados: T, dia: string, marca: string) => Promise<Response>, comAMarca = false): Promise<Response> => {
     const consulta = lerConsulta(c, ConsultaDoDia);
     if (!consulta.ok) return consulta.resposta;
-    const p = await pessoa(c);
-    if (!(await temAcesso(dep.banco, p))) return c.json({ erro: MSG_SEM_ACESSO_AOS_NUMEROS }, 403);
-    const dia = consulta.dados.dia ?? diaDeServico(p.agora);
-    return formato(await f(p, dia), dia);
+    const ler = async (marca: string) => {
+      const p = await pessoa(c);
+      if (!(await temAcesso(dep.banco, p))) return c.json({ erro: MSG_SEM_ACESSO_AOS_NUMEROS }, 403);
+      const dia = consulta.dados.dia ?? diaDeServico(p.agora);
+      return formato(await f(p, dia), dia, marca);
+    };
+    return comAMarca ? comMarca(c, consulta.dados, ler) : ler('');
   };
-  const emJson = async (dados: unknown) => Response.json(dados);
+  const emJson = async (dados: object, _dia: string, marca: string) => Response.json({ ...dados, marca });
   const emPlanilha = (nome: (dia: string) => string, montar: (dados: never) => Promise<ArrayBuffer>) => async (dados: unknown, dia: string) =>
     new Response(await montar(dados as never), { headers: { 'Content-Type': TIPO_DA_PLANILHA, 'Content-Disposition': `attachment; filename="${nome(dia)}"`, 'Cache-Control': 'no-store' } });
 
   r.get('/ocorrencias/tabela', async (c) => {
     const consulta = lerConsulta(c, ConsultaDaTabela);
     if (!consulta.ok) return consulta.resposta;
-    const p = await pessoa(c);
-    const dia = consulta.dados.dia ?? diaDeServico(p.agora);
-    return c.json(await tabelaDoDia(dep.banco, p, dia, { estado: consulta.dados.estado, sb: consulta.dados.sb }));
+    return comMarca(c, consulta.dados, async (marca) => {
+      const p = await pessoa(c);
+      const dia = consulta.dados.dia ?? diaDeServico(p.agora);
+      return c.json({ ...(await tabelaDoDia(dep.banco, p, dia, { estado: consulta.dados.estado, sb: consulta.dados.sb })), marca });
+    });
   });
-  r.get('/ocorrencias/espelho', (c) => doRelatorio(c, (p, dia) => espelhoDoDia(dep.banco, p, dia), (e) => emJson(e)));
+  r.get('/ocorrencias/espelho', (c) => doRelatorio(c, (p, dia) => espelhoDoDia(dep.banco, p, dia), emJson, true));
   r.get('/ocorrencias/espelho/exportar', (c) =>
     doRelatorio(c, (p, dia) => espelhoDoDia(dep.banco, p, dia), emPlanilha((dia) => `espelho-do-mapa-${dia}.xlsx`, (e: EspelhoDoMapa) => planilhaDoEspelho(e))),
   );
-  r.get('/ocorrencias/incendios-florestais', (c) => doRelatorio(c, (p, dia) => incendiosDoDia(dep.banco, p, dia), (i) => emJson(i)));
+  r.get('/ocorrencias/incendios-florestais', (c) => doRelatorio(c, (p, dia) => incendiosDoDia(dep.banco, p, dia), emJson, true));
   r.get('/ocorrencias/incendios-florestais/exportar', (c) =>
     doRelatorio(c, (p, dia) => incendiosDoDia(dep.banco, p, dia), emPlanilha((dia) => `incendios-florestais-${dia}.xlsx`, (i: IncendiosFlorestais) => planilhaDosIncendios(i))),
   );
