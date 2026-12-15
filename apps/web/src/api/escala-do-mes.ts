@@ -4,20 +4,20 @@ import { pedir } from './cliente';
 
 /** 6.98.4: a escala do mês é da escala, da unidade e do mês: toda chamada manda a unidade de trabalho em `?unidade=` e a chave do cache a leva (sem isso, a tela mostraria o mês de outra unidade). */
 export const consultaEscalaDoMes = (escalaId: string, unidadeId: string, mes: string) =>
-  queryOptions({ queryKey: ['escala-do-mes', escalaId, unidadeId, mes], queryFn: () => pedir<EscalaDoMes>('GET', `/api/escalas/${escalaId}/mes/${mes}?unidade=${unidadeId}`) });
+  queryOptions({ queryKey: ['escala-do-mes', escalaId, unidadeId, mes], queryFn: () => pedir<EscalaDoMes>('GET', `/api/escalas/${escalaId}/mes/${mes}?unidade=${unidadeId}`), staleTime: 60_000 });
 
 /** Depois de escalar, remover ou desfazer: a API devolve a escala do mês inteira, e ela entra no lugar da que estava. */
 export function atualizarEscalaDoMes(queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string, dados: EscalaDoMes) {
   queryClient.setQueryData(['escala-do-mes', escalaId, unidadeId, mes], dados);
 }
 
-/** Quem pode ocupar a vaga (dia, faixa, guarnição e função). Sempre busca de novo: o que vale hoje pode não valer daqui a pouco. */
+/** Quem pode ocupar a vaga (dia, faixa, guarnição e função). Vale por 60 s (6.213) e sai do cache ao fechar a janela; toda gravação de escala invalida `['candidatos']`, e a API confere de novo ao gravar. */
 export const consultaCandidatos = (escalaId: string, unidadeId: string, mes: string, v: { data: string; inicio: string; fim: string; guarnicaoId: string; funcaoId: string }) =>
   queryOptions({
     queryKey: ['candidatos', escalaId, unidadeId, v],
     queryFn: () => pedir<Candidatos>('GET', `/api/escalas/${escalaId}/mes/${mes}/candidatos?${new URLSearchParams({ ...v, unidade: unidadeId })}`),
     gcTime: 0,
-    staleTime: 0,
+    staleTime: 60_000,
   });
 
 /** Escalar ou remover gasta (ou devolve) cota e muda o efetivo do dia: as cotas restantes e o painel do dia voltam a ser buscados. */

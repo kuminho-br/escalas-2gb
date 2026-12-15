@@ -50,9 +50,19 @@ function sessaoTerminou(caminho: string) {
 export function buscar(caminho: string, init: RequestInit = {}): Promise<Response> {
   const final = caminhoDoModo(caminho);
   const extra = cabecalhosDoModo(final);
-  if (!Object.keys(extra).length) return fetch(final, init);
-  return fetch(final, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), ...extra } });
+  const feito = Object.keys(extra).length ? fetch(final, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), ...extra } }) : fetch(final, init);
+  if (!GRAVA.has((init.method ?? 'GET').toUpperCase()) || SO_LE_OU_CONTA.test(caminho)) return feito;
+  return feito.then((r) => {
+    if (r.ok) aoGravar?.();
+    return r;
+  });
 }
+
+// 6.213: quem avisa o cache das consultas que algo foi gravado (o `lib/consultas.ts` o liga). Só o que muda dado conta: as buscas por POST, a contagem de acessos, o "visto" da enquete, as respostas do quiz e o PDF não.
+const GRAVA = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const SO_LE_OU_CONTA = /^\/api\/(eu\/acessos|consulta\/|quiz\/sessoes\/|visualizacao\/documentos)|\/visto$/;
+let aoGravar: (() => void) | null = null;
+export const definirAoGravar = (f: (() => void) | null): void => { aoGravar = f; };
 
 async function resposta<T>(r: Response): Promise<T> {
   const dados = (await r.json().catch(() => null)) as { erro?: string; campos?: Record<string, string>; resolvivel?: 'expediente'; militarId?: string } | null;

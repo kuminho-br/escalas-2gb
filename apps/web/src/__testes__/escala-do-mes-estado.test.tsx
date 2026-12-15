@@ -461,11 +461,11 @@ describe('o motivo do passado, uma vez por ação (6.53, Task 2)', () => {
   it('o aviso "ficou em retificação" aparece só quando a retificação veio de uma gravação desta tela: uma nova leitura (outra pessoa mexeu) só acende a etiqueta', async () => {
     const f = api(ESCALA({ estado: 'publicada', em: EM }, GESTOR));
     fila(f, ROTA_MES, [{ status: 200, corpo: ESCALA({ estado: 'publicada', em: EM }, GESTOR) }, { status: 200, corpo: ESCALA({ estado: 'publicada', em: EM, emRetificacao: true }, GESTOR) }]);
-    abrir('/escala-do-mes');
+    const router = abrir('/escala-do-mes');
     const bloco = await screen.findByRole('region', { name: 'Estado da escala' });
     expect(within(bloco).queryByText('Escala em retificação')).toBeNull();
-    // outra pessoa mexeu: a janela volta ao foco e a escala é lida de novo
-    window.dispatchEvent(new Event('visibilitychange'));
+    // outra pessoa mexeu e a escala é lida de novo (6.213: voltar à aba não busca mais; a leitura nova vem por uma invalidação)
+    await router.options.context.queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
     expect(await within(bloco).findByText('Escala em retificação')).toBeInTheDocument();
     expect(within(bloco).queryByText(/ficou em retificação/)).toBeNull();
   });
