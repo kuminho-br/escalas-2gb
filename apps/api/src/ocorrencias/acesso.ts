@@ -18,12 +18,12 @@ const hhmm = (minutos: number) => `${String(Math.floor(minutos / 60)).padStart(2
  * dia, vale a escala como está, em qualquer estado. `$1` é o dia e `$2` a hora de Recife.
  */
 export const NA_ESCALA_AGORA = `(
-  select a.militar_id, a.unidade_id, a.guarnicao_id, a.funcao_id
+  select a.militar_id, a.unidade_id, a.guarnicao_id, a.funcao_id, t.inicio, t.fim
     from alocacao a join turno t on t.id = a.turno_id
    where ((a.data = $1::date and $2::time >= t.inicio and (t.inicio >= t.fim or $2::time < t.fim)) or (a.data = $1::date - 1 and t.inicio >= t.fim and $2::time < t.fim))
      and not exists (select 1 from afastamento f where f.militar_id = a.militar_id and f.inicio <= $1::date and f.fim >= $1::date)
   union all
-  select a.militar_id, a.unidade_id, x.guarnicao_id, x.funcao_id
+  select a.militar_id, a.unidade_id, x.guarnicao_id, x.funcao_id, t.inicio, t.fim
     from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id join turno t on t.id = a.turno_id
    where ((a.data = $1::date and $2::time >= t.inicio and (t.inicio >= t.fim or $2::time < t.fim)) or (a.data = $1::date - 1 and t.inicio >= t.fim and $2::time < t.fim))
      and not exists (select 1 from afastamento f where f.militar_id = a.militar_id and f.inicio <= $1::date and f.fim >= $1::date)

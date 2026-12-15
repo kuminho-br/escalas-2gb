@@ -204,35 +204,37 @@ export function cadastrosDasOcorrencias(r: Hono<AmbienteApi>, dep: { banco: Banc
     const gb = await vendo(c);
     if (gb instanceof Response) return gb;
     const doGrupamento = 'exists (select 1 from unidade g where g.id = $3 and g.caminho @> un.caminho)';
-    const pelaEscala = (await dep.banco.query<{ militar_id: string; nome: string; sigla: string; funcao: string }>(
-      `select distinct s.militar_id, ${NOME} as nome, un.sigla, f.nome as funcao from ${NA_ESCALA_AGORA} s
+    const pelaEscala = (await dep.banco.query<{ militar_id: string; nome: string; sigla: string; funcao: string; inicio: string; fim: string }>(
+      `select distinct s.militar_id, ${NOME} as nome, un.sigla, f.nome as funcao, to_char(s.inicio, 'HH24:MI') as inicio, to_char(s.fim, 'HH24:MI') as fim from ${NA_ESCALA_AGORA} s
          join funcao f on f.id = s.funcao_id join militar m on m.id = s.militar_id join posto_grad po on po.id = m.posto_grad_id join unidade un on un.id = s.unidade_id
         where f.despacha_ocorrencias and ${doGrupamento} order by 2`,
       [...instanteNaEscala(agora()), gb],
     )).rows;
-    const assumiram = (await dep.banco.query<{ militar_id: string; nome: string; sigla: string; assumido_em: Date | string }>(
-      `select d.militar_id, ${NOME} as nome, coalesce(un.sigla, '') as sigla, d.assumido_em from despacho_assumido d
+    const assumiram = (await dep.banco.query<{ militar_id: string; nome: string; sigla: string; fazendo: string | null; assumido_em: Date | string }>(
+      `select d.militar_id, ${NOME} as nome, coalesce(un.sigla, '') as sigla, d.assumido_em,
+              (select concat_ws(', ', f.nome, g.nome) from ${NA_ESCALA_AGORA.replaceAll('$1', '$3').replaceAll('$2::time', '$4::time')} s left join funcao f on f.id = s.funcao_id left join guarnicao g on g.id = s.guarnicao_id where s.militar_id = m.id limit 1) as fazendo
+         from despacho_assumido d
          join militar m on m.id = d.militar_id join posto_grad po on po.id = m.posto_grad_id
          left join lateral (select r.unidade_id from rastreio r where r.militar_id = m.id and r.desde <= $2::date and (r.ate is null or r.ate >= $2::date) order by r.desde desc limit 1) l on true
          left join unidade un on un.id = l.unidade_id
         where d.unidade_id = $1 and d.dia_de_servico = $2::date order by d.assumido_em`,
-      [gb, diaDeServico(agora())],
+      [gb, diaDeServico(agora()), ...instanteNaEscala(agora())],
     )).rows;
-    const habilitados = (await dep.banco.query<{ id: string; militar_id: string; nome: string; sigla: string; incluido_por: string | null; incluido_em: Date | string }>(
-      `select h.id, h.militar_id, ${NOME} as nome, coalesce(un.sigla, '') as sigla, coalesce(pi.sigla || ' ' || mi.nome_guerra, us.nome) as incluido_por, h.incluido_em
+    const habilitados = (await dep.banco.query<{ id: string; militar_id: string; nome: string; matricula: string; sigla: string; incluido_por: string | null; incluido_em: Date | string }>(
+      `select h.id, h.militar_id, m.matricula, ${NOME} as nome, coalesce(un.sigla, '') as sigla, coalesce(pi.sigla || ' ' || mi.nome_guerra, us.nome) as incluido_por, h.incluido_em
          from despachante_habilitado h join militar m on m.id = h.militar_id join posto_grad po on po.id = m.posto_grad_id
          left join lateral (select r.unidade_id from rastreio r where r.militar_id = m.id and r.desde <= $2::date and (r.ate is null or r.ate >= $2::date) order by r.desde desc limit 1) l on true
          left join unidade un on un.id = l.unidade_id
          left join usuario us on us.id = h.incluido_por left join militar mi on mi.id = us.militar_id left join posto_grad pi on pi.id = mi.posto_grad_id
-        where h.unidade_id = $1 and h.tirado_em is null order by 3`,
+        where h.unidade_id = $1 and h.tirado_em is null order by 4`,
       [gb, hojeRecife(agora())],
     )).rows;
     const iso = (v: Date | string) => new Date(v).toISOString();
     const resposta: QuemDespacha = {
       podeEditar: await mantemHabilitados(c.get('usuarioId'), gb),
-      pelaEscala: pelaEscala.map((x) => ({ militarId: x.militar_id, nome: x.nome, unidadeSigla: x.sigla, funcao: x.funcao })),
-      assumiram: assumiram.map((x) => ({ militarId: x.militar_id, nome: x.nome, unidadeSigla: x.sigla, assumidoEm: iso(x.assumido_em) })),
-      habilitados: habilitados.map((x) => ({ id: x.id, militarId: x.militar_id, nome: x.nome, unidadeSigla: x.sigla, incluidoPor: x.incluido_por, incluidoEm: iso(x.incluido_em) })),
+      pelaEscala: pelaEscala.map((x) => ({ militarId: x.militar_id, nome: x.nome, unidadeSigla: x.sigla, funcao: x.funcao, inicio: x.inicio, fim: x.fim })),
+      assumiram: assumiram.map((x) => ({ militarId: x.militar_id, nome: x.nome, unidadeSigla: x.sigla, fazendo: x.fazendo || null, assumidoEm: iso(x.assumido_em) })),
+      habilitados: habilitados.map((x) => ({ id: x.id, militarId: x.militar_id, nome: x.nome, matricula: x.matricula, unidadeSigla: x.sigla, incluidoPor: x.incluido_por, incluidoEm: iso(x.incluido_em) })),
     };
     return c.json(resposta);
   });

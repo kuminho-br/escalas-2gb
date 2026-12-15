@@ -141,7 +141,7 @@ describe('o andamento, o encerramento e a reabertura', () => {
   it('o andamento é uma linha do tempo e põe em andamento; a guarnição empenhada também escreve', async () => {
     const o = await nova();
     await ler(await empenhar(o, c.ids.abt), 201);
-    const r = await ler<Ocorrencia>(await c.p.aux.pedir('POST', `/api/ocorrencias/${o.id}/andamentos`, { quando: AGORA, situacao: 'Fogo alto', precisaReforco: true }));
+    const r = await ler<Ocorrencia>(await c.p.aux.pedir('POST', `/api/ocorrencias/${o.id}/andamentos`, { quando: '2027-03-10T14:50:00Z', situacao: 'Fogo alto', precisaReforco: true }));
     expect(r.estado).toBe('em_andamento');
     const dois = await ler<Ocorrencia>(await c.p.desp.pedir('POST', `/api/ocorrencias/${o.id}/andamentos`, { quando: AGORA, situacao: 'Controlado' }));
     expect(dois.andamentos.map((a) => [a.situacao, a.registradoPor])).toEqual([['Fogo alto', 'SD AUX'], ['Controlado', 'SD DESP']]);

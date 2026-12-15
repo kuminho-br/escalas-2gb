@@ -47,7 +47,8 @@ export type AreaDeAtendimento = {
 export type QuemDespacha = {
   /** Se quem abre inclui e tira habilitados (o gestor do grupamento ou a competência). */
   podeEditar: boolean;
-  pelaEscala: { militarId: string; nome: string; unidadeSigla: string; funcao: string }[];
-  assumiram: { militarId: string; nome: string; unidadeSigla: string; assumidoEm: string }[];
-  habilitados: { id: string; militarId: string; nome: string; unidadeSigla: string; incluidoPor: string | null; incluidoEm: string }[];
+  pelaEscala: { militarId: string; nome: string; unidadeSigla: string; funcao: string; inicio: string; fim: string }[];
+  /** `fazendo`: a função e a guarnição dele agora ("Chefe, ABT"), se está de serviço. */
+  assumiram: { militarId: string; nome: string; unidadeSigla: string; fazendo: string | null; assumidoEm: string }[];
+  habilitados: { id: string; militarId: string; nome: string; matricula: string; unidadeSigla: string; incluidoPor: string | null; incluidoEm: string }[];
 };

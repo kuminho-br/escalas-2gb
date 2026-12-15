@@ -129,8 +129,9 @@ describe('quem despacha', () => {
     const t = await ler<QuemDespacha>(await c.api.pedir('gestorGb', 'GET', tela()));
     expect(t.podeEditar).toBe(true);
     expect(t.pelaEscala.map((x) => x.nome)).toEqual(['SD DESP']);
-    expect(t.assumiram.map((x) => x.nome)).toEqual(['SD AUX']);
-    expect(t.habilitados.map((x) => x.nome)).toEqual(['SD NADA']);
+    expect(t.pelaEscala[0]).toMatchObject({ funcao: 'Despachante 1', inicio: '08:00', fim: '08:00' });
+    expect(t.assumiram.map((x) => [x.nome, x.fazendo])).toEqual([['SD AUX', 'Auxiliar, ABT']]);
+    expect(t.habilitados.map((x) => [x.nome, x.matricula])).toEqual([['SD NADA', '100965-6']]);
     expect((await c.api.pedir('gestorGb', 'DELETE', `${habilitados()}/${t.habilitados[0]!.id}`)).status).toBe(204);
     expect((await ler<QuemDespacha>(await c.api.pedir('gestorGb', 'GET', tela()))).habilitados).toEqual([]);
     await c.api.banco.query('delete from despacho_assumido');
