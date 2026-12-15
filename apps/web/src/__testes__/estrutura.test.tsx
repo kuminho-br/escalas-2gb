@@ -162,6 +162,17 @@ describe('a árvore de unidades (6.25)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('com a lista de tipos fora do ar, "Criar unidade" apagado diz por quê: a lista não carregou (6.220)', async () => {
+    comEstrutura({ 'GET /api/tipos-de-unidade': { status: 500, corpo: { erro: 'Falha.' } } });
+    abrir('/estrutura');
+    await abrirMenu('2º GB');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Nova unidade abaixo' }));
+    const janela = await screen.findByRole('dialog', { name: 'Nova unidade abaixo de 2º GB' });
+    expect(await within(janela).findByText('Não deu para carregar a lista. Recarregue a página.')).toBeInTheDocument();
+    expect(within(janela).getByLabelText('Tipo')).toHaveAccessibleDescription('Não deu para carregar a lista. Recarregue a página.');
+    expect(within(janela).getByRole('button', { name: 'Criar unidade' })).toBeDisabled();
+  });
+
   it('cria uma unidade abaixo de outra: sigla, nome, tipo e o mês em que passa a valer', async () => {
     const f = comEstrutura({ 'POST /api/unidades': { status: 201, corpo: no('u-nova', 'DEns', 'Divisão de Ensino', 'divisao') } });
     abrir('/estrutura');
