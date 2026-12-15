@@ -1,9 +1,12 @@
 // O andamento em linha do tempo (6.210.2), o mais novo primeiro. Um registro não se edita nem se apaga.
 import type { AndamentoDaOcorrencia } from 'contratos';
 import { diaDeServico } from 'dominio';
+import { usePendentes } from '@/api/ocorrencias';
 import { diaCurto, hora } from './formatos';
+import { SeloNaoEnviado } from './SemSinal';
 
 export function LinhaDoTempo({ andamentos, dia }: { andamentos: AndamentoDaOcorrencia[]; dia: string }) {
+  const naoEnviados = usePendentes().andamentos;
   const novos = [...andamentos].sort((a, b) => Date.parse(b.quando) - Date.parse(a.quando));
   return (
     <ol className="grid">
@@ -26,6 +29,7 @@ export function LinhaDoTempo({ andamentos, dia }: { andamentos: AndamentoDaOcorr
                 {hora(a.quando)}
               </b>
               <span className="text-apoio text-apagado">{a.registradoPor}</span>
+              {naoEnviados.has(a.id) && <SeloNaoEnviado />}
             </div>
             {a.situacao && <p>{a.situacao}</p>}
             <dl className="mt-1.5 grid gap-1 text-apoio">

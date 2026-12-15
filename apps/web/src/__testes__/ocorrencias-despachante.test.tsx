@@ -199,12 +199,12 @@ describe('empenhar uma guarnição', () => {
     let janela = await abrirEmpenho();
     await userEvent.click(within(linha(janela, 'ABS 103')).getByRole('button', { name: 'Empenhar ABS 103' }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias/o-acionada/empenhos')).toBe(1));
-    expect(corpoEnviado(f, 'POST /api/ocorrencias/o-acionada/empenhos')).toEqual({ guarnicaoId: 'gu-abs103' });
+    expect(corpoEnviado(f, 'POST /api/ocorrencias/o-acionada/empenhos')).toEqual({ guarnicaoId: 'gu-abs103', id: expect.any(String) });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     janela = await abrirEmpenho();
     await userEvent.click(within(linha(janela, 'ABT 501')).getByRole('button', { name: 'Desviar para cá: ABT 501' }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias/o-acionada/empenhos')).toBe(2));
-    expect(corpoEnviado(f, 'POST /api/ocorrencias/o-acionada/empenhos')).toEqual({ guarnicaoId: 'gu-abt501', desviarDe: 'e-abt501' });
+    expect(corpoEnviado(f, 'POST /api/ocorrencias/o-acionada/empenhos')).toEqual({ guarnicaoId: 'gu-abt501', desviarDe: 'e-abt501', id: expect.any(String) });
   });
 
   it('a que já está na ocorrência aparece sem botão, com o motivo', async () => {

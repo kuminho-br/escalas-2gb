@@ -115,27 +115,32 @@ export const justificativa = {
   },
 };
 
-export async function pedir<T>(metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', caminho: string, corpo?: unknown): Promise<T> {
+/** Cabeçalhos a mais e um prazo: sem resposta nele, o pedido falha como a falta de conexão (a fila sem sinal manda a chave do pedido e espera até 20 s). */
+export type OpcoesDoPedido = { cabecalhos?: Record<string, string>; prazoMs?: number };
+
+export async function pedir<T>(metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', caminho: string, corpo?: unknown, opcoes?: OpcoesDoPedido): Promise<T> {
   try {
-    return await pedirUma<T>(metodo, caminho, corpo);
+    return await pedirUma<T>(metodo, caminho, corpo, opcoes);
   } catch (e) {
     // só as mudanças: a API pede o motivo de alterar o passado com 400 no campo `justificativa`, e o diálogo repete a chamada com o texto
     if (metodo !== 'GET' && e instanceof ErroApi && e.status === 400 && e.campos?.justificativa && justificador) {
       const base = corpo !== null && typeof corpo === 'object' ? (corpo as Record<string, unknown>) : {};
-      return justificador<T>(e.campos.justificativa, (texto) => pedirUma<T>(metodo, caminho, { ...base, justificativa: texto }));
+      return justificador<T>(e.campos.justificativa, (texto) => pedirUma<T>(metodo, caminho, { ...base, justificativa: texto }, opcoes));
     }
     throw e;
   }
 }
 
-async function pedirUma<T>(metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', caminho: string, corpo?: unknown): Promise<T> {
+async function pedirUma<T>(metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', caminho: string, corpo?: unknown, opcoes?: OpcoesDoPedido): Promise<T> {
   let r: Response;
+  const cabecalhos = { ...(corpo === undefined ? {} : { 'Content-Type': 'application/json' }), ...opcoes?.cabecalhos };
   try {
     r = await buscar(caminho, {
       method: metodo,
       credentials: 'include',
-      headers: corpo === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: Object.keys(cabecalhos).length ? cabecalhos : undefined,
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      signal: opcoes?.prazoMs ? AbortSignal.timeout(opcoes.prazoMs) : undefined,
     });
   } catch {
     throw new ErroApi(SEM_CONEXAO, 0);
