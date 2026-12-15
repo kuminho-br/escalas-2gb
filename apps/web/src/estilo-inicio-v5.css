@@ -71,3 +71,69 @@
 /* ---------- o alto da coluna pegando fogo (Missões e Publicações não têm bloco) ---------- */
 .v5-painel.evid > section { box-shadow: inset 0 0 0 2px rgba(255, 138, 61, .9), inset 0 30px 40px -20px rgba(255, 120, 40, .35); background: linear-gradient(180deg, #25140C, var(--color-casco) 120px); }
 .v5-painel .fogo-fora, .v5-carta .fogo-fora { position: absolute; z-index: -1; max-width: none; pointer-events: none; }
+
+/* ================= a tela inicial clara (6.208.1, item 195; mockup temas, a tabela "O claro na tela inicial") =================
+   No Claro a tela inicial leva `data-inicial="clara"` no <html> (lib/tema-da-inicial.ts), só enquanto está montada: os tons dela passam aos das telas internas, a foto do alto fica sob um véu claro, o
+   texto escurece e o bloco do módulo mantém a arte, o chanfro e o anel, com o tom mais suave. O fogo mantém as partículas, pintadas mais densas, como tinta e não como luz. */
+:root[data-inicial='clara'] {
+  --color-casco: #FFFFFF;
+  --color-casco2: #F3F5F8;
+  --color-casco3: #E4E8EE;
+  --color-falta: #8A5A00;
+  --color-ok: #24693F;
+  --color-limao: #1C2430;
+  --color-prata: #7D8A9C;
+  --color-sinal: #B3261E;
+  --brasa-forte: #D9480F;
+  color-scheme: light;
+}
+
+/* o alto: a foto continua, sob um véu claro que some na cor da página; o texto sobre ela escurece */
+:root[data-inicial='clara'] .veu-da-foto { background: linear-gradient(180deg, rgba(237, 239, 242, .30), rgba(237, 239, 242, .62) 58%, #EDEFF2), linear-gradient(90deg, rgba(237, 239, 242, .94), rgba(237, 239, 242, .55) 46%, transparent 78%); }
+@media (max-width: 63.999rem) {
+  :root[data-inicial='clara'] .veu-da-foto { background: linear-gradient(180deg, rgba(237, 239, 242, .74), rgba(237, 239, 242, .84) 58%, #EDEFF2); }
+}
+:root[data-inicial='clara'] [data-faixa-boas-vindas] { color: var(--color-tinta); }
+:root[data-inicial='clara'] [data-faixa-boas-vindas] .data { color: var(--color-apagado); }
+:root[data-inicial='clara'] .saudacao-sobre-a-foto { text-shadow: none; }
+
+/* o bloco do módulo: a arte fica, o tom aparece mais suave e o texto escurece */
+:root[data-inicial='clara'] .v5-carta { --borda: #7D8A9C; --medio: #5B6675; --casco: #FFFFFF; --casco3: #E4E8EE; color: var(--color-tinta); }
+:root[data-inicial='clara'] .v5-carta .fundo { background: linear-gradient(155deg, color-mix(in srgb, var(--tom) 30%, #fff), #fff 78%); }
+:root[data-inicial='clara'] .v5-carta .fundo .arte-do-modulo { color: color-mix(in srgb, var(--tom) 78%, #1C2430); opacity: .42; }
+:root[data-inicial='clara'] .v5-carta .fundo::after { background: linear-gradient(20deg, rgba(255, 255, 255, .94) 0%, rgba(255, 255, 255, .62) 38%, transparent 70%); }
+:root[data-inicial='clara'] .v5-carta .fundo .veu { background: linear-gradient(180deg, rgba(255, 255, 255, .30), rgba(255, 255, 255, .90)); }
+:root[data-inicial='clara'] .v5-carta .txt small { color: #3F4A58; }
+:root[data-inicial='clara'] .v5-carta .txt small.v5-marca { background: rgba(255, 255, 255, .86); color: var(--color-tinta); box-shadow: inset 0 0 0 1px rgba(28, 36, 48, .22); }
+:root[data-inicial='clara'] .v5-carta .luz { background: linear-gradient(90deg, rgba(255, 255, 255, .9), transparent 80%); }
+:root[data-inicial='clara'] .carta-com-contorno:hover,
+:root[data-inicial='clara'] .carta-com-contorno:focus-visible { filter: drop-shadow(0 8px 16px rgba(28, 36, 48, .22)); }
+
+/* o bloco em evidência no claro: contorno laranja mais grosso, fundo de brasa clara e chamas mais densas, como tinta */
+:root[data-inicial='clara'] .v5-carta.evid .fundo { background: linear-gradient(180deg, #FFF3E8, #FFE2CC); box-shadow: inset 0 0 0 2.5px var(--brasa-forte), inset 0 0 30px rgba(255, 120, 40, .28); }
+:root[data-inicial='clara'] .v5-carta.evid .fundo .arte-do-modulo { color: #B4430F; opacity: .34; }
+:root[data-inicial='clara'] .v5-carta.evid .fundo::after { background: linear-gradient(20deg, rgba(255, 243, 232, .95) 0%, rgba(255, 243, 232, .6) 38%, transparent 70%); }
+:root[data-inicial='clara'] .v5-carta.evid .anel { background: var(--brasa-forte); }
+:root[data-inicial='clara'] .v5-carta.evid.calmo .fundo { box-shadow: inset 0 0 0 3.5px var(--brasa-forte), inset 0 0 34px rgba(255, 138, 61, .4); }
+:root[data-inicial='clara'] :is(.v5-painel, .v5-carta) .fogo-fora { filter: saturate(1.7) drop-shadow(0 0 1.5px #D9480F) drop-shadow(0 0 6px rgba(217, 72, 15, .6)); }
+:root[data-inicial='clara'] .v5-carta .fogo-dentro { mix-blend-mode: normal; filter: saturate(1.6) drop-shadow(0 0 2px rgba(217, 72, 15, .7)); }
+:root[data-inicial='clara'] .v5-painel.evid > section { box-shadow: inset 0 0 0 2.5px var(--brasa-forte), inset 0 30px 40px -20px rgba(255, 120, 40, .3); background: linear-gradient(180deg, #FFE9D9, var(--color-casco) 120px); }
+
+/* o mapa das unidades (rodapé): os ladrilhos sem o escurecimento, e o nome do ponto sobre branco */
+:root[data-inicial='clara'] .mapa-das-unidades .leaflet-tile-pane { filter: none; }
+:root[data-inicial='clara'] .pino-no-mapa b { background: rgba(255, 255, 255, .95); }
+
+/* a carta da enquete (os Destaques) continua escura: volta a paleta da noite só para ela */
+:root[data-inicial='clara'] .enq-tile {
+  --color-casco: #161C22;
+  --color-casco2: #1E252D;
+  --color-casco3: #262F39;
+  --color-superficie: #161C22;
+  --color-tinta: #EEF1F4;
+  --color-apagado: #A9B3BF;
+  --color-linha: #2C3641;
+  --color-falta: #E7A33E;
+  --color-ok: #3FB37F;
+  --color-limao: #C8EE3C;
+  --color-prata: #C9CED4;
+}

@@ -58,9 +58,9 @@ export function TemaDaConta() {
   };
 
   return (
-    <div className="mb-4 max-w-xl rounded-xl border border-linha bg-superficie p-4">
+    <div className="mb-4 max-w-3xl rounded-xl border border-linha bg-superficie p-4">
       <h2 id={id} className="mb-3 font-cond text-lg font-semibold">Tema</h2>
-      <div role="radiogroup" aria-labelledby={id} className="grid grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-2.5">
+      <div role="radiogroup" aria-labelledby={id} className="grid grid-cols-[repeat(auto-fit,minmax(12.5rem,1fr))] gap-2.5">
         {TEMAS.map((t) => (
           <label
             key={t.valor}

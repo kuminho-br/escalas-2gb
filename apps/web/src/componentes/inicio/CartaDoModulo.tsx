@@ -93,7 +93,7 @@ export function CartaDoModulo({ chave, nome, situacao, situacaoInteira, Icone, f
           {emEvidenciaAte && (
             <SeloDeEvidencia ate={emEvidenciaAte} />
           )}
-          {suaFuncao && <small className="rounded-xs bg-black/45 px-1.5 text-apoio font-medium whitespace-nowrap text-white">Sua função</small>}
+          {suaFuncao && <small className="v5-marca rounded-xs bg-black/45 px-1.5 text-apoio font-medium whitespace-nowrap text-white">Sua função</small>}
           {marca && <span className="ml-auto flex-none">{marca}</span>}
         </span>
       </span>

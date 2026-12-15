@@ -103,6 +103,12 @@
   --color-casco: #161C22;
   --color-casco2: #1E252D;
   --color-casco3: #262F39;
+  /* a camada de entrar e voltar de um módulo (6.102.2): escura em qualquer tema, também sobre a tela inicial clara */
+  --color-camada: #161C22;
+  /* a faixa refletiva (6.102.2): o limão e a prata do refletivo, fixos; os tons da tela inicial escurecem no Claro */
+  --color-refletivo: #C8EE3C;
+  --color-refletivo-prata: #C9CED4;
+  --color-camada2: #262F39;
   /* o véu atrás das janelas e o texto no roxo do Laboratório: no claro são a tinta e o roxo; o tema escuro os troca */
   --color-veu: var(--color-tinta);
   /* a fita escura da faixa refletiva (6.102.2) */
@@ -735,7 +741,7 @@
    (prefers-reduced-motion), ficam cheias. */
 .faixa-refletiva {
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--color-limao) 22%, transparent) 0 33%, color-mix(in srgb, var(--color-prata) 22%, transparent) 33% 67%, color-mix(in srgb, var(--color-limao) 22%, transparent) 67%) content-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--color-refletivo) 22%, transparent) 0 33%, color-mix(in srgb, var(--color-refletivo-prata) 22%, transparent) 33% 67%, color-mix(in srgb, var(--color-refletivo) 22%, transparent) 67%) content-box,
     var(--color-fita);
   padding: 1px;
 }
@@ -747,7 +753,7 @@
   width: calc(100% - 2px);
   overflow: hidden;
   border-radius: 999px;
-  background: linear-gradient(180deg, var(--color-limao) 0 33%, var(--color-prata) 33% 67%, var(--color-limao) 67%);
+  background: linear-gradient(180deg, var(--color-refletivo) 0 33%, var(--color-refletivo-prata) 33% 67%, var(--color-refletivo) 67%);
 }
 [data-modo='enchendo'] > .faixa-acesa {
   animation: faixa-enche 1.6s linear infinite;
@@ -773,7 +779,7 @@
 
 /* As camadas de entrar e voltar de um módulo (6.102.2): o fundo escuro fixo das cartas sem foto, e o texto que aparece enquanto a carta cresce. */
 .fundo-da-camada {
-  background: linear-gradient(160deg, var(--color-casco3), var(--color-casco));
+  background: linear-gradient(160deg, var(--color-camada2), var(--color-camada));
 }
 .miolo-da-camada {
   animation: miolo-aparece 0.3s 0.2s ease-out both;
