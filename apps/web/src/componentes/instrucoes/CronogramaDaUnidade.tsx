@@ -6,6 +6,7 @@ import { camposDe, foiCancelado, mensagemDe } from '@/api/cliente';
 import { adicionarLink, alterarInstrucao, apagarInstrucao, consultaConfigDoAdjunto, consultaCronograma, criarInstrucao, enviarMaterial, escolherFuncaoDoAdjunto, tirarMaterial } from '@/api/instrucoes';
 import { consultaFuncoes } from '@/api/guarnicoes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
+import { ZeramentoDasFotos } from '@/componentes/instrucoes/ZeramentoDasFotos';
 import { Campo } from '@/componentes/Campo';
 import { Espera } from '@/componentes/resposta/Espera';
 import { useAviso } from '@/componentes/resposta/useAviso';
@@ -87,6 +88,7 @@ export function CronogramaDaUnidade({ unidadeId, sigla }: { unidadeId: string; s
     <div className="grid gap-4">
       <AvisoDeTrava assunto="cronograma" unidadeId={unidadeId} />
       <AreaTravada assunto="cronograma" unidadeId={unidadeId}><FuncaoDoAdjunto unidadeId={unidadeId} /></AreaTravada>
+      <ZeramentoDasFotos unidadeId={unidadeId} sigla={sigla} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <section aria-labelledby="cron-lista" className={cn('grid gap-3', selecionada !== null && 'max-lg:hidden')}>
           <div className="flex flex-wrap items-center justify-between gap-2">
