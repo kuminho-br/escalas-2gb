@@ -2,6 +2,7 @@ import { ArrowLeftRight, CircleAlert, Copy, Ellipsis } from 'lucide-react';
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/componentes/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { anelDaCor } from '@/lib/cores';
 
 /** Uma ação do menu da placa. "Remover do turno" é o texto de quem está em "Sem guarnição". */
 export type AcaoDaPlaca = { rotulo: 'Trocar militar' | 'Remover da vaga' | 'Remover do turno'; aoEscolher: () => void };
@@ -79,7 +80,7 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
   );
   const corpo = (
     <>
-      <i aria-hidden data-faixa-servico className="absolute inset-y-0 left-0 w-[5px] bg-linha" style={servico ? { backgroundColor: servico.cor } : undefined} />
+      <i aria-hidden data-faixa-servico className="absolute inset-y-0 left-0 w-[5px] bg-linha" style={servico ? { backgroundColor: servico.cor, ...anelDaCor(servico.cor) } : undefined} />
       <span data-linhas className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 leading-tight">
         {/* com as ações, a primeira linha tem a altura do botão delas, que fica na ponta direita */}
         {/* a linha da patente tem 28 px com os pontinhos; com a permuta, os pontinhos sobem para a linha de quem saiu e ela baixa para 22 px (mockup aprovado, 6.125) */}
@@ -133,7 +134,7 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
             )}
             {comSeloDoServico && (
               <span data-selo-servico className="inline-flex max-w-full min-h-5 min-w-0 items-center gap-1 rounded-sm border border-linha bg-superficie px-1.5 py-px text-apoio leading-3.5 font-medium text-tinta">
-                <i aria-hidden data-quadradinho className="size-[7px] shrink-0 rounded-xs" style={{ backgroundColor: servico.cor }} />
+                <i aria-hidden data-quadradinho className="size-[7px] shrink-0 rounded-xs" style={{ backgroundColor: servico.cor, ...anelDaCor(servico.cor) }} />
                 <span className="min-w-0 break-words">{servico.nome}</span>
                 {depoisDoServico && <span className="shrink-0">{depoisDoServico}</span>}
               </span>

@@ -36,7 +36,7 @@ function Ficha() {
     <ProvedorDePendencias>
       <FichaPainel titulo={e.nome} voltarPara="/escalas" etiqueta={e.ativa ? undefined : 'desativada'} resumo={`Título no documento: ${e.titulo}.`} aviso={<><AvisoDeHerdado sigla={e.herdadoDe} /><AvisosDaAdaptacao tipo="escalas" id={e.id} ficha={e} herdadoDe={e.herdadoDe} /></>} acoes={
           <div className="grid justify-items-end gap-2">
-            <Link to="/escalas/$id/ordem" params={{ id: e.id }} className="text-sm font-medium text-vinho underline underline-offset-2">Ordem de escalação</Link>
+            <Link to="/escalas/$id/ordem" params={{ id: e.id }} className="text-sm font-medium text-vinho-texto underline underline-offset-2">Ordem de escalação</Link>
             {!travado && !e.herdadoDe && <Situacao key={`s-${e.id}`} e={e} />}
             <div className="flex flex-wrap items-center justify-end gap-2"><AcoesDoItem tipo="escalas" id={e.id} nome={e.nome} ficha={e} herdadoDe={e.herdadoDe} /></div>
           </div>

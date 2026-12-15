@@ -38,12 +38,24 @@
   --color-ambar: #C98A12;
   --color-fechada: #F8F9FB;
   --color-decidida: #FBFCFD;
+  /* o vinho como texto ou traço fino (6.208): no claro é o próprio vinho; no escuro clareia. Botões e selos cheios continuam em `vinho` */
+  --color-vinho-texto: var(--color-vinho);
+  /* o realce translúcido ao passar o mouse e nas faixas leves (6.208): escurece no claro, clareia no escuro */
+  --color-realce: #000000;
+  /* as linhas e os realces da Grade geral */
+  --color-grade-linha: #EEF0F3;
+  --color-grade-semana: #C9CED6;
+  --color-grade-faixa: #F1F3F6;
+  --color-grade-passa: #F7F7F8;
+  --color-grade-marca: #F7EFEF;
+  /* a sombra que nasce ao lado das colunas presas ao rolar a tabela */
+  --color-sombra-presa: color-mix(in srgb, var(--color-tinta) 45%, transparent);
   /* quem vem do dia anterior no Efetivo por dia (6.133, forma B do mockup aprovado): o nome e o rótulo "do dia 6, até 08h" em cinza bem claro, e a patente ainda mais clara. De propósito pouco contrastados: é
      o que continua de ontem, só para ler de relance; o que a linha não escreve (a função, de que dia vem, até que horas) vai no nome acessível e na dica. */
   --color-ontem: #A7B0BC;
   --color-ontem-patente: #B9C0CA;
   /* a seção aberta para edição na Minha ficha: o fio vinho à esquerda e uma sombra baixa */
-  --shadow-secao-aberta: inset 4px 0 0 var(--color-vinho), 0 6px 18px rgba(28, 36, 48, 0.08);
+  --shadow-secao-aberta: inset 4px 0 0 var(--color-vinho-texto), 0 6px 18px rgba(28, 36, 48, 0.08);
 
   /* texto de apoio em 13 px (o padrão do Tailwind é 12) */
   --text-xs: 0.8125rem;
@@ -188,11 +200,52 @@
     --color-pendencia-fundo: #2C2312;
     --color-ring: var(--color-limao);
     --color-veu: #000000;
+    /* as telas internas (6.208, a tabela "As cores de cada tema" do mockup) */
+    --color-vinho-texto: #F29C92;
+    --color-realce: #FFFFFF;
+    --color-ocupado: #3A4450;
+    --color-afastado: #E0A23A;
+    --color-selo-acumulo: #262F39;
+    --color-faixa-do-turno: #222A33;
+    --color-analise: #7DB4EC;
+    --color-aprovado: #5CC98C;
+    --color-aprovado-fundo: #14281D;
+    --color-fechada: #131920;
+    --color-decidida: #131920;
+    --color-ontem: #5E6976;
+    --color-ontem-patente: #4E5866;
+    --color-grade-linha: #232B34;
+    --color-grade-semana: #3A4450;
+    --color-grade-faixa: var(--color-casco2);
+    --color-grade-passa: #1A2027;
+    --color-grade-marca: #2A1A1A;
+    --color-sombra-presa: rgb(0 0 0 / 0.9);
+    /* a sombra não aparece sobre fundo escuro: o que flutua ganha um fio de 1 px */
+    --shadow-apoiada: 0 0 0 1px var(--color-linha);
+    --shadow-por-cima: 0 18px 44px rgb(0 0 0 / 0.6), 0 0 0 1px #3A4450;
     --color-fita: var(--color-casco);
     --color-laboratorio-texto: #B9AEF2;
     /* a caixa marcada enche de tinta, que aqui é clara: o visto fica escuro */
     --marca-de-visto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230E1216' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
     color-scheme: dark;
+  }
+  :root[data-tema='escuro'] :is(.shadow-por-cima, .shadow-2xl, .shadow-xl, .shadow-lg, .shadow-md) {
+    --tw-shadow: 0 18px 44px rgb(0 0 0 / 0.6), 0 0 0 1px #3A4450;
+  }
+  /* a escala em prévia: o contorno fica na cor do serviço, e a letra vai na tinta, que se lê no painel escuro */
+  :root[data-tema='escuro'] .bloco-em-previa {
+    color: var(--color-tinta) !important;
+  }
+  /* as barras e a marca que enchem de vinho: no escuro, o vinho cheio sobre o painel não se vê */
+  :root[data-tema='escuro'] .cota-de-saldo {
+    --saldo-cheio: var(--color-vinho-texto);
+    --saldo-cheio-topo: #F7B8B0;
+  }
+  :root[data-tema='escuro'] [style*='--anel-no-claro']:not(:focus-visible) {
+    box-shadow: none;
+  }
+  :root[data-tema='escuro'] [style*='--anel-no-escuro']:not(:focus-visible) {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6);
   }
 }
 
@@ -306,12 +359,12 @@
    contêiner (`data-rolagem`, ligados por `useSombraDaRolagem`); são utilitários, então aceitam as variantes (`min-[1440px]:sombra-presa-dir`). */
 @utility sombra-presa-esq {
   [data-rolagem][data-rolou-x] & {
-    box-shadow: 7px 0 8px -7px color-mix(in srgb, var(--color-tinta) 45%, transparent);
+    box-shadow: 7px 0 8px -7px var(--color-sombra-presa);
   }
 }
 @utility sombra-presa-dir {
   [data-rolagem][data-resta-x] & {
-    box-shadow: -7px 0 8px -7px color-mix(in srgb, var(--color-tinta) 45%, transparent);
+    box-shadow: -7px 0 8px -7px var(--color-sombra-presa);
   }
 }
 
@@ -925,7 +978,7 @@
    o que não pode fica hachurado e apagado (o motivo na dica) e o que já foi escolhido para sair leva um contorno vinho duplo. Sem verde nem vermelho. */
 .escolha-alvo {
   cursor: pointer;
-  outline: 1.5px dashed var(--color-vinho);
+  outline: 1.5px dashed var(--color-vinho-texto);
   outline-offset: 2px;
 }
 .escolha-alvo:hover,
@@ -1000,7 +1053,7 @@
   pointer-events: none;
 }
 .escolha-sai {
-  box-shadow: 0 0 0 2px var(--color-superficie), 0 0 0 4px var(--color-vinho);
+  box-shadow: 0 0 0 2px var(--color-superficie), 0 0 0 4px var(--color-vinho-texto);
 }
 
 /* O quiz da instrução (6.118). As alternativas levam texto branco; a tela projetada é sempre escura, e as letras dela são medidas na largura do palco (cqw), para ler do fundo da sala. */
@@ -1204,12 +1257,12 @@
    direita (a classe do passo vai no componente; o menos movimento o desliga). Na tela cheia do celular (`data-cheia`), encolhe: ícone 14 × 12, letra 11 px, 2 px de espaço. */
 .marca-de-motorista {
   --motorista-topo: #C0392B;
-  --motorista-base: var(--color-vinho);
+  --motorista-base: var(--color-vinho-texto);
   display: inline-flex;
   align-items: center;
   gap: 3px;
   height: 16px;
-  color: var(--color-vinho);
+  color: var(--color-vinho-texto);
   /* o passo é a propriedade translate (Tailwind 4) */
   transition: translate 0.15s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
@@ -1466,4 +1519,9 @@
 .mini-do-tema .interna.escura u:last-child {
   background: #161C22;
   box-shadow: inset 0 0 0 1px #2C3641;
+}
+
+/* A borda fina da cor do serviço (6.208, lib/cores.ts `anelDaCor`): entra quando a cor quase se confunde com o fundo do painel. No escuro, as regras do `@media screen` lá em cima trocam. */
+[style*='--anel-no-claro']:not(:focus-visible) {
+  box-shadow: inset 0 0 0 1px rgb(28 36 48 / 0.55);
 }

@@ -32,7 +32,7 @@ export function Manometro({ nome, pressao, teto, jogadores }: { nome: string; pr
         })}
         <text x="100" y="152" textAnchor="middle" fontSize="38" fontWeight="800" className="fill-casco font-numero">{pressao}</text>
         <g style={{ transform: `rotate(${graus}deg)`, transformOrigin: '100px 100px', transition: 'transform 1.2s cubic-bezier(0.3, 1.35, 0.5, 1)' }}>
-          <path d="M97 112 L99 34 L101 34 L103 112 Z" className="fill-vinho" />
+          <path d="M97 112 L99 34 L101 34 L103 112 Z" className="fill-vinho-texto" />
         </g>
         <circle cx="100" cy="100" r="9" className="fill-casco" />
         <circle cx="100" cy="100" r="3" className="fill-prata" />

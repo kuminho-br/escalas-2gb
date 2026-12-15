@@ -44,7 +44,7 @@ export function PaginaNaoEncontrada() {
     <div className="grid min-h-dvh place-content-center justify-items-center gap-3 p-6 text-center">
       <h1 className="font-cond text-2xl font-semibold">Esta página não existe.</h1>
       <p className="max-w-sm text-apagado">O endereço pode ter mudado ou estar digitado errado.</p>
-      <Link to="/" className="font-medium text-vinho hover:underline">Voltar para o início</Link>
+      <Link to="/" className="font-medium text-vinho-texto hover:underline">Voltar para o início</Link>
     </div>
   );
 }

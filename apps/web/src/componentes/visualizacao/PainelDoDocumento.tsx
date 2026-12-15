@@ -52,7 +52,7 @@ export function PainelDoDocumento({ aberto, aoFechar, gerado, unidadeId, unidade
           </Dialog.Close>
           {gerado && (
             <section aria-label="Documento gerado agora" className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-superficie border border-aprovado bg-aprovado-fundo px-3.5 py-3 motion-safe:animate-in motion-safe:zoom-in-95">
-              <span aria-hidden className="row-span-2 grid size-10 place-items-center rounded-full bg-aprovado text-white">
+              <span aria-hidden className="row-span-2 grid size-10 place-items-center rounded-full bg-aprovado text-superficie">
                 <Check className="size-5" strokeWidth={2.5} />
               </span>
               <b className="font-cond text-nome leading-tight font-semibold">{rotuloDoDocumento(gerado)}</b>
@@ -83,7 +83,7 @@ export function PainelDoDocumento({ aberto, aoFechar, gerado, unidadeId, unidade
                       <b className="font-cond text-corpo leading-5 font-semibold">{rotuloDoDocumento(d)}</b>
                       {d.previa && <Etiqueta tipo="falta" className="font-semibold">Prévia</Etiqueta>}
                     </span>
-                    <Button type="button" variant="link" className="row-span-2 h-auto px-0 text-vinho" aria-label={`Abrir ${rotuloDoDocumento(d)}`} onClick={() => void baixar(d)}>
+                    <Button type="button" variant="link" className="row-span-2 h-auto px-0 text-vinho-texto" aria-label={`Abrir ${rotuloDoDocumento(d)}`} onClick={() => void baixar(d)}>
                       Abrir
                     </Button>
                     <small className="col-start-2 text-apoio text-apagado">{`${quandoFoiGerado(d.geradoEm)}, por ${por(d)}`}</small>

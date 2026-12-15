@@ -72,7 +72,7 @@ export function MetaDeAtivacao({ unidadeId, podeMudar }: { unidadeId: string; po
           {versoes.data.map((v) => (
             <li key={v.desde} className="flex flex-wrap items-center gap-x-3 px-4 py-2.5 text-sm">
               <span>{frase(v)}</span>
-              {v === emVigor && <span className="rounded-full bg-black/[0.06] px-2 py-0.5 text-xs font-medium">em vigor</span>}
+              {v === emVigor && <span className="rounded-full bg-realce/[0.06] px-2 py-0.5 text-xs font-medium">em vigor</span>}
             </li>
           ))}
         </ul>

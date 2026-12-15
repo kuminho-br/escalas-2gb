@@ -58,7 +58,7 @@ function AtualizacoesPedidas() {
                     onClick={() => setFiltro(f.id)}
                     className={cn(
                       'inline-flex min-h-8 items-center gap-1.5 rounded-full border border-linha bg-superficie px-3 text-apoio leading-none font-medium text-tinta hover:border-tinta',
-                      filtro === f.id && 'border-tinta bg-tinta text-white',
+                      filtro === f.id && 'border-tinta bg-tinta text-superficie',
                     )}
                   >
                     {f.rotulo}{' '}
