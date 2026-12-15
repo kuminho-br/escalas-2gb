@@ -154,6 +154,21 @@ describe('o chefe abre direto na ocorrência da guarnição dele', () => {
     await waitFor(() => expect(chamadasA(api.f, 'DELETE /api/empenhos/e-abt101/horarios/chegou_no_zero')).toBe(1));
   });
 
+  it('"Desfazer" o "Chegou no zero" com a guarnição baixada: o aviso traz a frase da API e nada muda na tela (6.212)', async () => {
+    const antes = minha({ saiu_do_quartel: quando('17h36'), chegou_ao_local: quando('17h51'), saiu_do_local: quando('18h40') });
+    const zerada = minha({ saiu_do_quartel: quando('17h36'), chegou_ao_local: quando('17h51'), saiu_do_local: quando('18h40'), chegou_no_zero: quando('18h52') });
+    const api = abrirNoCelular(doChefe(antes), {
+      'POST /api/empenhos/e-abt101/horarios': { status: 200, corpo: zerada },
+      'DELETE /api/empenhos/e-abt101/horarios/chegou_no_zero': { status: 409, corpo: { erro: 'A guarnição está baixada: marque a volta antes de desfazer.' } },
+    });
+    const botao = await screen.findByRole('button', { name: 'Chegou no zero 18h52' });
+    api.rotas['GET /api/ocorrencias/servico'] = { status: 200, corpo: doChefe(zerada, { guarnicoes: livre().guarnicoes }) };
+    await userEvent.click(botao);
+    await userEvent.click(within(await screen.findByRole('status')).getByRole('button', { name: 'Desfazer' }));
+    expect(await screen.findByText('A guarnição está baixada: marque a volta antes de desfazer.')).toBeInTheDocument();
+    expect(chamadasA(api.f, 'DELETE /api/empenhos/e-abt101/horarios/chegou_no_zero')).toBe(1);
+  });
+
   it('na finalizada, continua só para os horários', async () => {
     const fim: Ocorrencia = { ...minha(), estado: 'finalizada', encerramento: FINALIZADA.encerramento, pode: { ...PODE_NADA, encerramento: true } };
     abrirNoCelular(doChefe(fim));
@@ -357,8 +372,14 @@ describe('as outras abas do chefe', () => {
     api.rotas['GET /api/ocorrencias/servico'] = { status: 200, corpo: { ...s, guarnicoes: s.guarnicoes.map((g) => (g.id === ABT101.id ? { ...g, situacao: { tipo: 'indisponivel', motivo: 'Baixada: Pane elétrica' }, baixa: { motivo: 'Pane elétrica', desde: quando('18h52'), previsaoDeVolta: null } } : g)) } };
     await userEvent.click(within(janela).getByRole('button', { name: 'Baixar guarnição' }));
     expect(await screen.findByText('Pane elétrica, desde 18h52.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Voltou ao serviço' }));
+    const voltou = screen.getByRole('button', { name: 'Voltou ao serviço' });
+    await userEvent.click(voltou);
     await waitFor(() => expect(chamadasA(api.f, 'POST /api/guarnicoes/gu-abt101/voltou')).toBe(1));
+    // o toque duplo não grava de novo: o botão fica desligado enquanto grava e uns 2 s depois
+    expect(voltou).toBeDisabled();
+    await userEvent.click(voltou);
+    expect(chamadasA(api.f, 'POST /api/guarnicoes/gu-abt101/voltou')).toBe(1);
+    await waitFor(() => expect(voltou).toBeEnabled(), { timeout: 3500 });
   });
 });
 

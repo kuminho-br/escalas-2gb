@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { LAYOUT_DO_ESPELHO, somadasNoEspelho, type EspelhoDoMapa, type IncendiosFlorestais, type TabelaDeOcorrencias } from 'contratos';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cenarioDeOcorrencias, DIA, type CenarioDeOcorrencias } from './apoio-ocorrencias.ts';
 import { inserir } from './banco-teste.ts';
 import { fixarHoje } from './relogio-fixo.ts';
@@ -274,6 +274,49 @@ describe('a Tabela e o Histórico', () => {
       expect(vazia.contagens.todas, quem).toBe(0);
     }
     expect((await ler<TabelaDeOcorrencias>(await pedirComo('semPapel', `tabela?dia=${DIA}`))).ocorrencias).toEqual([]);
+  });
+
+  it('o dia futuro é recusado na Tabela, no Espelho e nos Incêndios (e nas planilhas); o dia que corre vale até as 08h seguintes (6.212)', async () => {
+    const FUTURO = '2027-03-11';
+    const caminhos = (dia: string) => [`tabela?dia=${dia}`, `espelho?dia=${dia}`, `espelho/exportar?dia=${dia}`, `incendios-florestais?dia=${dia}`, `incendios-florestais/exportar?dia=${dia}`];
+    for (const caminho of caminhos(FUTURO)) {
+      const r = await pedirComo('escalante', caminho);
+      expect(r.status, caminho).toBe(400);
+      expect(((await r.json()) as { erro: string }).erro, caminho).toBe('Esse dia ainda não começou.');
+    }
+    for (const caminho of caminhos(DIA)) expect((await pedirComo('escalante', caminho)).status, caminho).toBe(200);
+    try {
+      // 07:30 de Recife do dia 11: o serviço do dia 10 ainda corre, o do dia 11 ainda não começou
+      vi.setSystemTime(new Date('2027-03-11T10:30:00Z'));
+      expect((await pedirComo('escalante', `tabela?dia=${FUTURO}`)).status).toBe(400);
+      expect((await pedirComo('escalante', `tabela?dia=${DIA}`)).status).toBe(200);
+      // 08:30: o dia 11 começou
+      vi.setSystemTime(new Date('2027-03-11T11:30:00Z'));
+      expect((await pedirComo('escalante', `tabela?dia=${FUTURO}`)).status).toBe(200);
+    } finally {
+      vi.setSystemTime(new Date(`${DIA}T15:00:00Z`));
+    }
+  });
+
+  it('o relógio do aparelho até 5 minutos adiantado não derruba a tela: o dia seguinte vale a 4 minutos das 08h, não a 6 (6.212)', async () => {
+    const SEGUINTE = '2027-03-11';
+    const caminhos = (dia: string) => [`tabela?dia=${dia}`, `espelho?dia=${dia}`, `incendios-florestais?dia=${dia}`];
+    try {
+      // 07:56 de Recife do dia 11: o aparelho 4 minutos adiantado já pede o dia 11
+      vi.setSystemTime(new Date('2027-03-11T10:56:00Z'));
+      for (const caminho of caminhos(SEGUINTE)) expect((await pedirComo('escalante', caminho)).status, caminho).toBe(200);
+      // o dia depois desse continua no futuro
+      for (const caminho of caminhos('2027-03-12')) expect((await pedirComo('escalante', caminho)).status, caminho).toBe(400);
+      // 07:54: seis minutos antes, passa da folga
+      vi.setSystemTime(new Date('2027-03-11T10:54:00Z'));
+      for (const caminho of caminhos(SEGUINTE)) {
+        const r = await pedirComo('escalante', caminho);
+        expect(r.status, caminho).toBe(400);
+        expect(((await r.json()) as { erro: string }).erro, caminho).toBe('Esse dia ainda não começou.');
+      }
+    } finally {
+      vi.setSystemTime(new Date(`${DIA}T15:00:00Z`));
+    }
   });
 
   it('o filtro inválido é recusado', async () => {

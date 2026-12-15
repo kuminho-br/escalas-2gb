@@ -5,7 +5,7 @@ import type { z } from 'zod';
 import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { despachaNa, instanteNaEscala, NA_ESCALA_AGORA, porNivelOuCompetencia, type Pessoa } from './acesso.ts';
-import { Falha, travar } from './ciclo.ts';
+import { empenhosQueOcupam, Falha, travar } from './ciclo.ts';
 
 const iso = (v: Date | string | null): string | null => (v === null ? null : new Date(v).toISOString());
 const chefeDela = (p: Pessoa, guarnicaoId: string) => p.emServico.some((s) => s.guarnicaoId === guarnicaoId && s.chefe);
@@ -97,6 +97,8 @@ export async function baixar(c: Consulta, p: Pessoa, id: string, d: z.output<typ
   await travar(c, 'guarnicao', id);
   await conferirBaixa(c, p, id);
   if ((await c.query('select 1 from guarnicao_baixa where guarnicao_id = $1 and voltou_em is null', [id])).rows.length) throw new Falha('A guarnição já está baixada.', 409);
+  // a tela já desliga o botão; aqui a API não deixa baixar a que ainda está numa ocorrência (o mesmo critério do empenho)
+  if ((await empenhosQueOcupam(c, id, p.agora)).length) throw new Falha('A guarnição está empenhada. Marque Chegou no zero antes de baixar.', 409);
   await c.query('insert into guarnicao_baixa (guarnicao_id, desde, motivo, previsao_de_volta, marcada_por) values ($1, $2, $3, $4, $5)', [id, p.agora.toISOString(), d.motivo, d.previsaoDeVolta ?? null, p.usuarioId]);
 }
 

@@ -20,7 +20,7 @@ export class Falha extends Error {
 export const MSG_NAO_ENCONTRADA = 'Ocorrência não encontrada.';
 const MSG_GUARNICAO_NAO_ENCONTRADA = 'Guarnição não encontrada.';
 /** A folga do relógio do aparelho para o "não pode ser no futuro". */
-const FOLGA_DO_RELOGIO = 5 * 60_000;
+export const FOLGA_DO_RELOGIO = 5 * 60_000;
 
 const iso = (v: Date | string | null): string | null => (v === null ? null : new Date(v).toISOString());
 const num = (v: string | number | null): number | null => (v === null ? null : Number(v));
@@ -70,7 +70,7 @@ export const travar = (c: Consulta, tabela: 'ocorrencia' | 'guarnicao', id: stri
  * Os empenhos da guarnição que ainda a ocupam: sem "chegou no zero" nem desvio, fora os de ocorrência anulada. O de ocorrência finalizada em dia de serviço anterior (o "chegou no zero" esquecido) não a
  * prende.
  */
-async function empenhosQueOcupam(c: Consulta, guarnicaoId: string, agora: Date): Promise<{ id: string; ocorrencia_id: string }[]> {
+export async function empenhosQueOcupam(c: Consulta, guarnicaoId: string, agora: Date): Promise<{ id: string; ocorrencia_id: string }[]> {
   return (await c.query<{ id: string; ocorrencia_id: string }>(
     `select e.id, e.ocorrencia_id from ocorrencia_empenho e join ocorrencia o on o.id = e.ocorrencia_id left join ocorrencia_motivo mo on mo.id = o.motivo_id
       where e.guarnicao_id = $1 and e.chegou_no_zero is null and e.desviada_para is null and not (o.estado = 'finalizada' and mo.conta_no_mapa = 'nao_conta')
@@ -395,6 +395,8 @@ export async function desfazerHorario(c: Consulta, p: Pessoa, empenhoId: string,
   const ultimo = ultimoHorario(tempos);
   if (ultimo !== horario) throw new Falha('Só o último horário se desfaz.', 409);
   if (ultimo === 'chegou_no_zero' && (await empenhosQueOcupam(c, e.guarnicao_id, p.agora)).length) throw new Falha('A guarnição já está em outra ocorrência: não dá para desfazer.', 409);
+  // desfazer devolve o empenho aberto: com a guarnição baixada ela ficaria baixada e empenhada ao mesmo tempo (RN-158)
+  if (ultimo === 'chegou_no_zero' && (await c.query('select 1 from guarnicao_baixa where guarnicao_id = $1 and voltou_em is null', [e.guarnicao_id])).rows.length) throw new Falha('A guarnição está baixada: marque a volta antes de desfazer.', 409);
   await c.query(`update ocorrencia_empenho set ${ultimo} = null where id = $1`, [empenhoId]);
   await tocar(c, o.id, p.agora);
   return o.id;
