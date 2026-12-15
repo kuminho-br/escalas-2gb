@@ -409,6 +409,11 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
     // quem está no turno só vai para a vaga no serviço em que já está
     servicos: a.porTurno.filter((t) => t.motivo === motivo && (!a.noTurno || t.turno.turnoId === a.noTurno.turnoId)).map((t) => ({ servicoId: t.turno.servicoId, turnoId: t.turno.turnoId, nome: t.turno.nome })),
   });
+  // 6.221: quem já é livre (o militar do Pronto, que não considera o voluntariado) e tem também turnos em que só falta o voluntariado (o JES) leva esses turnos à parte: com a chave desmarcada a tela o mostra neles
+  const doJesSemVoluntariado = (a: Avaliado) => {
+    const sem = comServicos(a, SEM_VOLUNTARIADO).servicos;
+    return sem.length ? { servicosSemVoluntariado: sem } : {};
+  };
   // quem está no turno só serve se o turno em que ele já está passa em todas as regras da vaga
   const apto = (a: Avaliado) => motivoFinal(a) === null && (!a.noTurno || a.porTurno.find((t) => t.turno.turnoId === a.noTurno!.turnoId)?.motivo === null);
   // 6.174: quem tem turno livre e quem só tem turno "sem voluntariado" (todas as outras regras passam) ficam no mesmo grupo, numa ordem só; esse leva `voluntario: false` e o serviço dos turnos em que só
@@ -419,7 +424,7 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
   const aptos: Candidato[] = [...livres, ...soSemVoluntariado]
     .sort(ordem)
     .map((a) => ({
-      ...(semVoluntariadoIds.has(a.candidato.militarId) ? { ...comServicos(a, SEM_VOLUNTARIADO), voluntario: false as const } : comServicos(a, null)),
+      ...(semVoluntariadoIds.has(a.candidato.militarId) ? { ...comServicos(a, SEM_VOLUNTARIADO), voluntario: false as const } : { ...comServicos(a, null), ...doJesSemVoluntariado(a) }),
       ...(a.externo ? { externo: true as const } : {}),
     }));
   // em choque (6.38): sem turno livre nem "só falta o voluntariado", e ao menos um turno que só não passa porque choca; aparece com o que choca
