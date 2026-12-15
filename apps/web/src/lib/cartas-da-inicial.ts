@@ -18,7 +18,7 @@ export type Carta = {
 export type EvidenciaDaCarta = Pick<ModuloEmEvidencia, 'modulo' | 'ate'>;
 
 /** A ordem padrão: primeiro as cartas da função. Vale entre cartas com o mesmo uso e para as sem nenhum acesso. */
-const ORDEM: IdModulo[] = ['escalas', 'peculio', 'estrutura', 'visualizacao', 'meu-voluntariado', 'minha-ficha', 'instrucoes', 'quiz', 'configuracoes'];
+const ORDEM: IdModulo[] = ['escalas', 'peculio', 'estrutura', 'visualizacao', 'meu-voluntariado', 'minha-ficha', 'instrucoes', 'quiz', 'ocorrencias', 'configuracoes'];
 /** Para quem não cuida do Pecúlio, a carta dele não é da função: fica depois do que é da pessoa, antes das Configurações. */
 const ordemDe = (eu: Eu): IdModulo[] => (temAssunto(eu, 'peculio') ? ORDEM : ORDEM.filter((id) => id !== 'peculio').flatMap((id) => (id === 'configuracoes' ? ['peculio' as const, id] : [id])));
 
@@ -30,8 +30,8 @@ const ordemDe = (eu: Eu): IdModulo[] => (temAssunto(eu, 'peculio') ? ORDEM : ORD
  * (a regra da enquete pendente, que rebaixa a grande de hoje para larga, segue valendo, e a carta da enquete vem antes de todas). Missões e Publicações não têm bloco: ficam com as colunas. No Laboratório, sem evidência.
  */
 export function cartasDaInicial(eu: Eu, emLaboratorio: boolean, acessos: Partial<Record<CartaContada, number>> = {}, enquete: EstadoDaCartaDaEnquete | null = null, evidencias: EvidenciaDaCarta[] = []): Carta[] {
-  // o quiz não conta acessos (6.118)
-  const usos = (m: Modulo) => (m.id === 'quiz' ? 0 : (acessos[m.id] ?? 0));
+  // o quiz não conta acessos (6.118), nem as Ocorrências (ainda não estão na lista do banco)
+  const usos = (m: Modulo) => (m.id === 'quiz' || m.id === 'ocorrencias' ? 0 : (acessos[m.id] ?? 0));
   // a ordenação é estável: o empate (e quem não tem acesso) segue a ordem padrão
   const modulos: Carta['modulo'][] = ordemDe(eu).map((id) => MODULOS.find((m) => m.id === id)!).filter((m) => m.ve(eu)).sort((a, b) => usos(b) - usos(a));
   if (!emLaboratorio && ehAdministrador(eu)) modulos.push('retornos');

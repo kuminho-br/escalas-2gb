@@ -15,17 +15,21 @@ import {
   GraduationCap,
   LayoutGrid,
   ListTree,
+  MapPinned,
   Medal,
   Network,
   PieChart,
   Search,
   Settings,
+  Siren,
   Sun,
+  Truck,
+  UserCheck,
   UserRound,
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import { ehGestorNaUnidade, ehMilitarComum, temAssunto, type Eu, type EuDaApi } from '@/api/eu';
+import { ehAdministrador, ehGestorNaUnidade, ehGestorOuAdministrador, ehMilitarComum, temAssunto, type Eu, type EuDaApi } from '@/api/eu';
 import { emLaboratorio } from '@/laboratorio/modo';
 import { mesPorExtenso } from '@/lib/saudacao';
 
@@ -33,7 +37,7 @@ import { mesPorExtenso } from '@/lib/saudacao';
 const nomeDoMes = (mes: string) => mesPorExtenso(new Date(`${mes}-15T12:00:00Z`));
 
 export type Item = { nome: string; icone: LucideIcon; para?: LinkProps['to']; /** O item só aparece para quem passa neste teste (sem ele, todos veem). `hoje`: o que o menu sabe do dia da pessoa (6.117). */ ve?: (eu: Eu | EuDaApi, hoje?: { deServico: boolean }) => boolean; /** Só o endereço exato deixa o item destacado (e não os de baixo dele, que são itens à parte). */ exato?: boolean };
-export type IdModulo = 'quiz' | 'instrucoes' | 'escalas' | 'peculio' | 'visualizacao' | 'meu-voluntariado' | 'minha-ficha' | 'configuracoes' | 'estrutura';
+export type IdModulo = 'quiz' | 'instrucoes' | 'escalas' | 'peculio' | 'visualizacao' | 'meu-voluntariado' | 'minha-ficha' | 'configuracoes' | 'estrutura' | 'ocorrencias';
 
 /**
  * Um módulo do sistema: o atalho da tela inicial e o trilho de dentro dele. `itens` são os blocos do trilho (vazio = sem trilho) e `pe` os itens
@@ -176,6 +180,30 @@ export const MODULOS: Modulo[] = [
       { nome: 'Deficiências', icone: PieChart, para: '/quiz/deficiencias' },
     ]],
   },
+  // o registro de ocorrências (6.210): o serviço é de quem despacha, da guarnição empenhada e de quem tem nível (a API diz o que cada um vê; a tela não sabe quem está de serviço, por isso a carta é de todo militar)
+  {
+    id: 'ocorrencias',
+    nome: 'Ocorrências',
+    situacao: () => 'O serviço e as guarnições',
+    rota: '/ocorrencias',
+    icone: Siren,
+    ve: (eu) => Boolean(eu.militar) || temPapel(eu),
+    itens: [
+      [
+        { nome: 'Ocorrências', icone: Siren, para: '/ocorrencias', exato: true },
+        { nome: 'Guarnições do dia', icone: Truck, para: '/ocorrencias/guarnicoes' },
+      ],
+      // os números (Tabela, Histórico, Espelho do Mapa, Incêndios florestais) entram na 6.210.4
+      [],
+      // as listas, só para quem mantém; as telas vêm com os cadastros (6.210.1): o `as` sai quando as rotas existirem
+      [
+        { nome: 'Quem despacha', icone: UserCheck, para: '/ocorrencias/quem-despacha', ve: (eu) => ehGestorOuAdministrador(eu) || temAssunto(eu, 'ocorrencias') },
+        { nome: 'Classificação', icone: ListTree, para: '/ocorrencias/classificacao', ve: (eu) => ehAdministrador(eu) },
+        { nome: 'Motivos de finalização', icone: ClipboardCheck, para: '/ocorrencias/motivos', ve: (eu) => ehAdministrador(eu) },
+        { nome: 'Área de atendimento', icone: MapPinned, para: '/ocorrencias/area-de-atendimento', ve: (eu) => ehGestorOuAdministrador(eu) || temAssunto(eu, 'ocorrencias') },
+      ],
+    ],
+  },
   { id: 'minha-ficha', nome: 'Minha ficha', situacao: () => 'Seus dados e o seu telefone', rota: '/minha-ficha', icone: UserRound, ve: () => true, itens: [] },
   // o painel das configurações gerais (entrega 6.26): todos abrem, e cada seção só aparece para quem a vê; as configurações da escala ficam no módulo de escalas
   { id: 'configuracoes', nome: 'Configurações', situacao: () => 'Suas preferências', rota: '/configuracoes', icone: Settings, ve: () => true, itens: [] },
@@ -201,6 +229,7 @@ export function moduloDoEndereco(caminho: string, busca: Record<string, unknown>
   if (primeiro === 'estrutura') return porId('estrutura');
   if (primeiro === 'instrucoes') return porId('instrucoes');
   if (primeiro === 'quiz') return porId('quiz');
+  if (primeiro === 'ocorrencias') return porId('ocorrencias');
   if (primeiro === 'meu-voluntariado') return porId('meu-voluntariado');
   if (primeiro === 'minha-escala' || primeiro === 'escalas-da-corporacao' || primeiro === 'grade-da-corporacao' || primeiro === 'efetivo-da-corporacao') return porId('visualizacao');
   // o modelo de guarnição abre de dentro das configurações da escala (o endereço antigo /configuracoes/modelos-de-guarnicao/:id continua valendo)
@@ -214,6 +243,6 @@ export function moduloDoEndereco(caminho: string, busca: Record<string, unknown>
 /** A carta da tela inicial a que o endereço pertence, para contar os acessos (6.102.2): a do módulo do endereço; null na tela inicial e no que não tem carta. */
 export function cartaDoEndereco(caminho: string, busca: Record<string, unknown>): CartaContada | null {
   const id = moduloDoEndereco(caminho, busca)?.id;
-  // o quiz não está entre as cartas contadas (o banco só aceita as de `CARTAS_CONTADAS`): não conta (6.118)
-  return id && id !== 'quiz' ? id : null;
+  // o quiz e as Ocorrências não estão entre as cartas contadas (o banco só aceita as de `CARTAS_CONTADAS`): não contam (6.118)
+  return id && id !== 'quiz' && id !== 'ocorrencias' ? id : null;
 }
