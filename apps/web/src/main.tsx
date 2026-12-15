@@ -11,6 +11,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { criarQueryClient } from './lib/consultas';
 import { criarRoteador } from './roteador';
+import { pintarTemaGuardado } from './lib/tema-da-inicial';
+
+// o tema que este aparelho guardou, antes do primeiro desenho (o que vale é o da conta, que chega depois)
+pintarTemaGuardado();
 
 const queryClient = criarQueryClient();
 const router = criarRoteador(queryClient);

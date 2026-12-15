@@ -31,7 +31,7 @@ export function EntradaNoModulo() {
   return null;
 }
 
-const CLASSE_DA_CAMADA = 'pointer-events-none fixed inset-0 z-50 overflow-hidden bg-casco text-white';
+const CLASSE_DA_CAMADA = 'pointer-events-none fixed inset-0 z-50 overflow-hidden bg-camada text-white';
 
 /** A volta: a camada cobre a tela com a arte da carta e encolhe até ela, o inverso da entrada. */
 function Voltando({ entrada: { arte, destino } }: { entrada: EstadoDaEntrada }) {

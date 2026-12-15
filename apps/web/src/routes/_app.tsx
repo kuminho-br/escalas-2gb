@@ -17,7 +17,7 @@ import { Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useContarEntradas } from '@/lib/acessos';
 import { sincronizarSomEVibracao } from '@/lib/sensacao';
-import { aplicarTema } from '@/lib/tema-da-inicial';
+import { aplicarTema, esquecerTemaDoAparelho } from '@/lib/tema-da-inicial';
 import { useSomDoClique } from '@/lib/som-do-clique';
 import { moduloDoEndereco, TELAS_DE_LEITURA } from '@/lib/modulos';
 import { escolherUnidade, lerUnidadeDeConsulta, lerUnidadeGuardada } from '@/lib/unidade-de-trabalho';
@@ -26,6 +26,8 @@ export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ context, location }) => {
     const dados = await context.queryClient.ensureQueryData(consultaEu);
     // quem colou o endereço de uma publicação sem estar logado cai nela depois de entrar (6.102.5)
+    // sem sessão: a entrada abre clara, mesmo que este aparelho tenha guardado o Escuro
+    if (!dados) esquecerTemaDoAparelho();
     if (!dados) throw redirect({ to: '/entrar', search: location.pathname.toLowerCase().startsWith('/publicacoes/') ? { voltar: location.pathname } : {} });
     // o Laboratório foi encerrado por trás (outra aba saiu, ou o espelho está em manutenção): a aba voltou ao real, e a tela inicial diz isso
     if (consumirEncerrado()) throw redirect({ to: '/', search: { aviso: 'laboratorio-encerrado' } });
@@ -62,7 +64,7 @@ function Casca() {
   // o tema da conta (6.208) vale em todas as telas de dentro; ao sair (login), volta o claro
   useLayoutEffect(() => {
     aplicarTema(eu.tema ?? 'padrao');
-    return () => aplicarTema('padrao');
+    return () => esquecerTemaDoAparelho();
   }, [eu.usuario.id, eu.tema]);
   const modulo = moduloDoEndereco(local.pathname, local.search as Record<string, unknown>);
   // o trilho é do módulo em que a pessoa está; na tela inicial e na Minha ficha não há
