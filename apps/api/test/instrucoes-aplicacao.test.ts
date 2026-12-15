@@ -523,12 +523,12 @@ describe('as fotos da instrução (6.204)', () => {
     expect((await enviarDe(pessoa.FALCAO!, corpo())).status).toBe(200);
   });
 
-  it('a foto da instrução vai com ETag e cache de uma hora; com o ETag igual, 304 sem ler o conteúdo, e só para quem tem acesso (6.213)', async () => {
+  it('a foto da instrução vai com ETag e cache que revalida sempre; com o ETag igual, 304 sem ler o conteúdo, e só para quem tem acesso (6.213)', async () => {
     const { id } = (await tela(pessoa.FALCAO!)).registro!.fotos[0]!;
     const url = `${secao()}/aplicacao/fotos/${id}`;
     const primeira = await pessoa.FALCAO!.pedir('GET', url);
     expect(primeira.status).toBe(200);
-    expect(primeira.headers.get('cache-control')).toBe('private, max-age=3600');
+    expect(primeira.headers.get('cache-control')).toBe('private, no-cache');
     const etag = primeira.headers.get('etag')!;
     expect(etag).toBeTruthy();
     const espiao = vi.spyOn(api.banco, 'query');

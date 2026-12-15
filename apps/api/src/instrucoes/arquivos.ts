@@ -42,8 +42,8 @@ export async function guardarArquivo(tx: Consulta, unidadeId: string, usuarioId:
   return { id: rows[0]!.id, nome, tipo, tamanho: f.conteudo.byteLength };
 }
 
-/** O cache do arquivo de uma instrução e da foto de um registro (6.213): uma hora no navegador; o conteúdo de um arquivo nunca muda. */
-export const CACHE_DO_ARQUIVO = 'private, max-age=3600';
+/** O cache do arquivo de uma instrução e da foto de um registro (6.213): o navegador guarda, mas pergunta sempre (`no-cache` + ETag): sem mudança é 304 sem ler o conteúdo, e quem perdeu o acesso ou a foto apagada não continua vista. */
+export const CACHE_DO_ARQUIVO = 'private, no-cache';
 
 export type ArquivoSemConteudo = { id: string; unidadeId: string; nome: string; tipo: string };
 

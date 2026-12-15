@@ -114,14 +114,14 @@ describe('o cronograma (6.88)', () => {
     expect((await soldado.pedir('GET', `/api/arquivos/${arquivoId}`)).status).toBe(404);
   });
 
-  it('o arquivo do material vai com ETag e cache de uma hora; com o ETag igual, 304 sem ler o conteúdo, e só para quem tem acesso (6.213)', async () => {
+  it('o arquivo do material vai com ETag e cache que revalida sempre; com o ETag igual, 304 sem ler o conteúdo, e só para quem tem acesso (6.213)', async () => {
     await limpar();
     const i = await nova();
     const com = (await (await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, arquivoDe('manual.pdf', 'application/pdf', 2000))).json()) as Instrucao;
     const url = `/api/arquivos/${com.materiais[0]!.arquivo!.id}`;
     const primeira = await soldado.pedir('GET', url);
     expect(primeira.status).toBe(200);
-    expect(primeira.headers.get('cache-control')).toBe('private, max-age=3600');
+    expect(primeira.headers.get('cache-control')).toBe('private, no-cache');
     const etag = primeira.headers.get('etag')!;
     expect(etag).toBeTruthy();
     expect(etag).not.toContain(com.materiais[0]!.arquivo!.id);
