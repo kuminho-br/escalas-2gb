@@ -203,4 +203,84 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
     const { dialogo } = await abrirVaga({ ...COM_CHAVE, fora: [{ motivo: 'Afastado', quantidade: 2 }] });
     expect(await within(dialogo).findByText('Ficaram de fora 2: 2 afastados')).toBeInTheDocument();
   });
+
+  // 6.221: o militar do Pronto livre na faixa que só não marcou o horário do JES aparece com a chave desmarcada, com o JES e o Pronto
+  describe('o militar do Pronto livre e o JES com a chave desmarcada (6.221)', () => {
+    const pronto = { servicoId: 's-pronto', turnoId: 't-pronto', nome: 'Pronto' };
+    const jes = { servicoId: 's2', turnoId: 't-jes', nome: 'JES' };
+    // o Pronto é livre na faixa (e não tem como marcar voluntariado); o JES só falta o horário marcado
+    const LISTA_MISTA = {
+      consideraVoluntariado: true,
+      aptos: [
+        { ...pessoa('pr', 'PRONTINHO', 2), servicos: [pronto], servicosSemVoluntariado: [jes] },
+        pessoa('marc', 'MARCOU', 3),
+        pessoa('dantas', 'DANTAS', 4, { voluntario: false }),
+        // quem não é voluntário JES: só o Pronto, sem o campo (não ganha o JES)
+        { ...pessoa('nj', 'NAOJES', 5), servicos: [pronto] },
+        { ...pessoa('ext', 'EXTPRONTO', 6, { externo: true }), servicos: [pronto], servicosSemVoluntariado: [jes] },
+      ],
+      acumular: [], emChoque: [], fora: [],
+    };
+
+    it('com a chave marcada (o padrão), o militar do Pronto vem só com o Pronto, e quem só falta o horário não aparece', async () => {
+      const { dialogo } = await abrirVaga({ ...LISTA_MISTA, aptos: [LISTA_MISTA.aptos[0]!, LISTA_MISTA.aptos[1]!, LISTA_MISTA.aptos[2]!] });
+      const linha = await within(dialogo).findByRole('button', { name: /PRONTINHO/ });
+      expect(within(linha).getByText('Escolher')).toBeInTheDocument();
+      // só o Pronto: sem seletor de serviço e sem o JES
+      expect(within(dialogo).queryByRole('combobox', { name: 'Serviço de PRONTINHO' })).toBeNull();
+      expect(within(dialogo).queryByText('JES')).toBeNull();
+      expect(within(dialogo).queryByRole('button', { name: /DANTAS/ })).toBeNull();
+    });
+
+    it('desmarcada, ele aparece uma vez, com o JES marcado e o Pronto no seletor, e o botão diz "Escalar mesmo assim"', async () => {
+      const { f, dialogo } = await abrirVaga(LISTA_MISTA, { 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: ESCALA } });
+      await userEvent.click(await within(dialogo).findByRole('checkbox', { name: CHAVE }));
+      const linha = within(dialogo).getByRole('button', { name: /PRONTINHO/ });
+      expect(linha).toHaveTextContent('Escalar mesmo assim');
+      const seletor = within(dialogo).getByRole('combobox', { name: 'Serviço de PRONTINHO' });
+      expect(seletor).toHaveValue('t-jes');
+      expect(within(seletor).getAllByRole('option').map((o) => o.textContent)).toEqual(['JES', 'Pronto']);
+      // quem marcou o horário não aparece com a chave desmarcada; o que não marcou (antes da 6.221) segue como estava
+      expect(within(dialogo).queryByRole('button', { name: /MARCOU/ })).toBeNull();
+      expect(within(dialogo).getByRole('button', { name: /DANTAS/ })).toHaveTextContent('Escalar mesmo assim');
+      // quem não é voluntário JES não ganha o JES (não aparece com a chave desmarcada)
+      expect(within(dialogo).queryByRole('button', { name: /NAOJES/ })).toBeNull();
+      // ninguém aparece duas vezes e a contagem diz o mesmo da lista
+      expect(within(dialogo).getAllByRole('button', { name: /PRONTINHO/ })).toHaveLength(1);
+      expect(grupo(dialogo, 'Externos').getByRole('button', { name: /EXTPRONTO/ })).toHaveTextContent('Escalar mesmo assim');
+      expect(contagens(dialogo)).toEqual(['Da unidade (2)', 'Externos (1)', 'Acumulando (0)', 'Em choque (0)']);
+      await userEvent.click(linha);
+      await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-pr', data: `${MES}-02`, turnoId: 't-jes', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+    });
+
+    it('trocando para o Pronto no seletor o botão volta a dizer "Escolher" e escala no Pronto, sem aviso', async () => {
+      const { f, dialogo } = await abrirVaga(LISTA_MISTA, { 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: ESCALA } });
+      await userEvent.click(await within(dialogo).findByRole('checkbox', { name: CHAVE }));
+      await userEvent.selectOptions(within(dialogo).getByRole('combobox', { name: 'Serviço de PRONTINHO' }), 't-pronto');
+      const linha = within(dialogo).getByRole('button', { name: /PRONTINHO/ });
+      expect(linha).not.toHaveTextContent('mesmo assim');
+      await userEvent.click(linha);
+      await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toMatchObject({ militarId: 'm-pr', turnoId: 't-pronto' }));
+    });
+
+    it('o JES escolhido com a chave desmarcada não vai se a pessoa marca a chave de novo: o Pronto volta a ser o serviço', async () => {
+      const { f, dialogo } = await abrirVaga(LISTA_MISTA, { 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: ESCALA } });
+      const chave = await within(dialogo).findByRole('checkbox', { name: CHAVE });
+      await userEvent.click(chave);
+      await userEvent.selectOptions(within(dialogo).getByRole('combobox', { name: 'Serviço de PRONTINHO' }), 't-jes');
+      await userEvent.click(chave);
+      const linha = within(dialogo).getByRole('button', { name: /PRONTINHO/ });
+      expect(within(linha).getByText('Escolher')).toBeInTheDocument();
+      await userEvent.click(linha);
+      await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toMatchObject({ militarId: 'm-pr', turnoId: 't-pronto' }));
+    });
+
+    it('a busca vale para quem aparece pela chave desmarcada', async () => {
+      const { dialogo } = await abrirVaga(LISTA_MISTA);
+      await userEvent.click(await within(dialogo).findByRole('checkbox', { name: CHAVE }));
+      await userEvent.type(within(dialogo).getByRole('textbox', { name: 'Buscar por nome ou matrícula' }), 'prontinho');
+      expect(contagens(dialogo)).toEqual(['Da unidade (1)', 'Externos (0)', 'Acumulando (0)', 'Em choque (0)']);
+      expect(within(dialogo).getByRole('button', { name: /PRONTINHO/ })).toBeInTheDocument();
+    });
+  });
 });

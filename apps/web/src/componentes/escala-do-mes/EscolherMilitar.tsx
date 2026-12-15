@@ -12,7 +12,7 @@ import { Selecao } from '@/componentes/Selecao';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
-import { frasesDeFora } from '@/lib/escala';
+import { frasesDeFora, livreNaChave } from '@/lib/escala';
 import { correspondeABusca } from '@/lib/texto';
 import type { VagaDaTela } from './CardDaGuarnicao';
 import { ItemEmChoque } from './ItemEmChoque';
@@ -97,9 +97,13 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   // a chave: marcada, só quem marcou o horário (sem `voluntario: false`); desmarcada, só quem não marcou. Sem a chave (o serviço não considera), todos aparecem
   const passaNaChave = (c: { voluntario?: false }) => !considera || (soVoluntarios ? c.voluntario !== false : c.voluntario === false);
   const visivel = (c: { nomeGuerra: string; matricula: string; voluntario?: false }) => correspondeABusca(`${c.nomeGuerra} ${c.matricula}`, busca) && passaNaChave(c);
-  const aptos = (candidatos.data?.aptos ?? []).filter(visivel);
-  const daUnidade = aptos.filter((c) => !c.externo);
-  const externos = aptos.filter((c) => c.externo);
+  // 6.221: quem já é livre no Pronto e só não marcou o JES também aparece com a chave desmarcada, com o JES na frente (`livreNaChave`)
+  const aptos = (candidatos.data?.aptos ?? []).flatMap((c) => {
+    const naChave = livreNaChave(c, considera, soVoluntarios);
+    return naChave && correspondeABusca(`${c.nomeGuerra} ${c.matricula}`, busca) ? [{ c, ...naChave }] : [];
+  });
+  const daUnidade = aptos.filter(({ c }) => !c.externo);
+  const externos = aptos.filter(({ c }) => c.externo);
   const paraAcumular = (candidatos.data?.acumular ?? []).filter(visivel);
   const emChoque = (candidatos.data?.emChoque ?? []).filter(visivel);
   // com a chave desmarcada o botão diz que é "mesmo assim": o escalante combina direto com o militar
@@ -109,9 +113,11 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   const grupo = (titulo: string, itens: unknown[]) => ({ titulo, quantos: itens.length, abertoAoAbrir: true, comBusca: busca.trim() !== '' });
 
   /** Uma linha da lista (da unidade ou externo): o botão de escolher ("Escalar mesmo assim" com a chave desmarcada) e, havendo mais de um serviço, a troca de serviço. */
-  const itemDe = (c: Candidato) => {
-    const acao = mesmoAssim ? 'Escalar mesmo assim' : undefined;
-    const turnoId = turnoDe[c.militarId] ?? c.servicos[0]!.turnoId;
+  const itemDe = ({ c, servicos, mesmoAssim: mesmoAssimNeste }: { c: Candidato; servicos: Candidato['servicos']; mesmoAssim: (turnoId: string) => boolean }) => {
+    // o serviço que a pessoa escolheu só vale se ainda está na lista (desmarcar e marcar a chave muda os serviços do militar)
+    const escolhido = turnoDe[c.militarId];
+    const turnoId = escolhido && servicos.some((s) => s.turnoId === escolhido) ? escolhido : servicos[0]!.turnoId;
+    const acao = mesmoAssimNeste(turnoId) ? 'Escalar mesmo assim' : undefined;
     return (
       <li key={c.militarId} className="flex items-center gap-2">
         <button
@@ -131,9 +137,9 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
           {c.noTurno && <span className="text-apoio font-medium text-pendencia">No turno, sem função</span>}
           <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden={acao ? undefined : true}>{acao ?? 'Escolher'}</span>
         </button>
-        {c.servicos.length > 1 && (
+        {servicos.length > 1 && (
           <Selecao aria-label={`Serviço de ${c.nomeGuerra}`} value={turnoId} onChange={(e) => setTurnoDe({ ...turnoDe, [c.militarId]: e.target.value })} className="w-28">
-            {c.servicos.map((s) => <option key={s.turnoId} value={s.turnoId}>{s.nome}</option>)}
+            {servicos.map((s) => <option key={s.turnoId} value={s.turnoId}>{s.nome}</option>)}
           </Selecao>
         )}
       </li>
@@ -175,10 +181,10 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
         {candidatos.data && (
           <div className="grid min-w-0 gap-3">
             <GrupoRecolhivel {...grupo('Da unidade', daUnidade)}>
-              <ul className="grid gap-1.5">{daUnidade.map((c) => itemDe(c))}</ul>
+              <ul className="grid gap-1.5">{daUnidade.map((x) => itemDe(x))}</ul>
             </GrupoRecolhivel>
             <GrupoRecolhivel {...grupo('Externos', externos)}>
-              <ul className="grid gap-1.5">{externos.map((c) => itemDe(c))}</ul>
+              <ul className="grid gap-1.5">{externos.map((x) => itemDe(x))}</ul>
             </GrupoRecolhivel>
             <GrupoRecolhivel {...grupo('Acumulando', paraAcumular)}>
               <ul className="grid gap-1.5">
