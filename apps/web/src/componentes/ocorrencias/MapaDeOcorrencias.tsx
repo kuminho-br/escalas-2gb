@@ -85,7 +85,7 @@ function AreaDoMapa({ ocorrencias, selecionada, aoEscolher, aoFalhar }: {
       elemento.dataset.estado = o.estado;
       // a anulada não conta em lugar nenhum: o ponto fica cinza, como na lista
       if (anulada(o)) elemento.dataset.anulada = '';
-      const marcador = new Marcador({ map: mapa, position: posicao, content: elemento, title: `${tituloDe(o)}, ${ESTADOS[o.estado].nome}`, gmpClickable: true });
+      const marcador = new Marcador({ map: mapa, position: posicao, content: elemento, title: `${tituloDe(o)}, ${anulada(o) ? 'Anulada' : ESTADOS[o.estado].nome}`, gmpClickable: true });
       pontos.current.set(o.id, { marcador, elemento, escuta: marcador.addListener('click', () => escolher.current(o.id)) });
     }
     // o primeiro enquadramento abraça os pontos; depois o mapa fica onde a pessoa deixou

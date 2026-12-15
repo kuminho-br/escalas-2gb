@@ -14,6 +14,7 @@ export function MarcarNoMapa({ inicial, aoUsar, aoFechar }: { inicial: Coordenad
   const caixa = useRef<HTMLDivElement>(null);
   // o centro do mapa, para quem marca pelo teclado: preenchido quando o mapa existe
   const marcarCentro = useRef<(() => void) | null>(null);
+  const [mapaPronto, setMapaPronto] = useState(false);
   const [indisponivel, setIndisponivel] = useState<MotivoDoMapa | null>(null);
   const [ponto, setPonto] = useState<Coordenadas | null>(inicial);
   const [tentativa, setTentativa] = useState(0);
@@ -53,6 +54,7 @@ export function MarcarNoMapa({ inicial, aoUsar, aoFechar }: { inicial: Coordenad
           else marcador = new AdvancedMarkerElement({ map: mapa, position: c, content: pino(), title: 'Local da ocorrência' });
         };
         if (inicial) marcar(inicial);
+        setMapaPronto(true);
         marcarCentro.current = () => {
           const centro = mapa?.getCenter();
           if (!centro) return;
@@ -72,6 +74,7 @@ export function MarcarNoMapa({ inicial, aoUsar, aoFechar }: { inicial: Coordenad
     })();
     return () => {
       vivo = false;
+      setMapaPronto(false);
       marcarCentro.current = null;
       escuta?.remove();
       if (marcador) marcador.map = null;
@@ -93,7 +96,7 @@ export function MarcarNoMapa({ inicial, aoUsar, aoFechar }: { inicial: Coordenad
           Fechar
         </Button>
         {!indisponivel && (
-          <Button type="button" variant="secundario" onClick={() => marcarCentro.current?.()}>
+          <Button type="button" variant="secundario" disabled={!mapaPronto} onClick={() => marcarCentro.current?.()}>
             <Crosshair aria-hidden />
             Usar o centro do mapa
           </Button>

@@ -89,12 +89,14 @@ function lerSeHouver(chave: string): ItemDaFila[] | null {
   }
   return ler(chave);
 }
-function gravar(chave: string, itens: ItemDaFila[]) {
+/** Grava a lista; devolve se gravou. Sem armazenamento (modo privado, ou cheio), a fila vale só enquanto a aba está aberta e segue pela memória. */
+function gravar(chave: string, itens: ItemDaFila[]): boolean {
   try {
     if (itens.length) localStorage.setItem(chave, JSON.stringify(itens));
     else localStorage.removeItem(chave);
+    return true;
   } catch {
-    // sem armazenamento (modo privado cheio): a fila vale só enquanto a aba está aberta
+    return false;
   }
 }
 
@@ -121,16 +123,19 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
   const cadeia = useRef<Promise<unknown>>(Promise.resolve());
   /** A chave do item que o laço está enviando agora: ele não pode ser tirado nem trocado da lista (a resposta pode já estar a caminho). */
   const enviandoChave = useRef<string | null>(null);
+  /** A última gravação no armazenamento falhou: a cópia da memória é a verdadeira, e reler o armazenamento a trocaria por uma lista velha. */
+  const semArmazenamento = useRef(false);
+  const lerAgora = useCallback(() => (semArmazenamento.current ? null : lerSeHouver(armazenamento)), [armazenamento]);
 
   const setItens = useCallback(
     (f: (atual: ItemDaFila[]) => ItemDaFila[]) => {
       // duas abas da mesma pessoa: a mudança parte do que está guardado AGORA (a outra aba pode ter guardado ou enviado algo), e não da cópia desta aba; assim uma não apaga a outra
-      const novo = f(lerSeHouver(armazenamento) ?? itensRef.current);
+      const novo = f(lerAgora() ?? itensRef.current);
       itensRef.current = novo;
       setItensDoEstado(novo);
-      gravar(armazenamento, novo);
+      semArmazenamento.current = !gravar(armazenamento, novo);
     },
-    [armazenamento],
+    [armazenamento, lerAgora],
   );
   const marcarFalha = useCallback((v: boolean) => {
     falhouRef.current = v;
@@ -155,7 +160,7 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
     try {
       for (;;) {
         // a outra aba pode ter enviado este item: confere no que está guardado agora
-        const agora = lerSeHouver(armazenamento);
+        const agora = lerAgora();
         if (agora) {
           itensRef.current = agora;
           setItensDoEstado(agora);
@@ -219,7 +224,7 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
         else avisar({ texto: 'Tudo enviado.' });
       }
     }
-  }, [armazenamento, avisar, marcarFalha, queryClient, setItens]);
+  }, [avisar, lerAgora, marcarFalha, queryClient, setItens]);
 
   const guardarItem = useCallback(
     (item: ItemDaFila, aviso: string = AVISO_GUARDADO) => {
@@ -344,11 +349,12 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
       },
       tirarDaLista: (chave) => setItens((l) => l.filter((i) => i.chave !== chave)),
       trocarItens: (f) => {
-        const novo = f(lerSeHouver(armazenamento) ?? itensRef.current);
+        const novo = f(lerAgora() ?? itensRef.current);
         if (!novo) return false;
         // o item que está saindo agora não se tira nem se troca: o pedido pode já estar no servidor (quem chamou segue pela API, atrás dele)
         const saindo = itensRef.current.find((i) => i.chave === enviandoChave.current);
-        if (saindo && !novo.includes(saindo)) return false;
+        const nele = saindo && novo.find((i) => i.chave === saindo.chave);
+        if (saindo && (!nele || JSON.stringify(nele) !== JSON.stringify(saindo))) return false;
         setItens(() => novo);
         return true;
       },
@@ -356,7 +362,7 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
         if (!estaOnline() || falhouRef.current) throw new ErroApi(FRASE_SEM_SINAL, 0);
       },
     }),
-    [armazenamento, online, falhou, itens, enviando, fazer, enviarFila, marcarFalha, setItens],
+    [lerAgora, online, falhou, itens, enviando, fazer, enviarFila, marcarFalha, setItens],
   );
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

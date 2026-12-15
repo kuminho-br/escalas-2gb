@@ -70,13 +70,13 @@ export const definirAoGravar = (f: (() => void) | null): void => { aoGravar = f;
 
 async function resposta<T>(r: Response): Promise<T> {
   const dados = (await r.json().catch(() => null)) as { erro?: string; campos?: Record<string, string>; resolvivel?: 'expediente'; militarId?: string } | null;
-  // a hospedagem recusa envio grande demais com texto puro, antes de a API ser chamada
   // o Laboratório fechou com esta aba ainda em modo Laboratório (6.217): a aba volta ao real sozinha, sem mostrar erro
   if (r.status === 404 && dados?.erro === LABORATORIO_FECHADO) {
     sairDoModo();
     navegador.ir('/');
     throw new Cancelado();
   }
+  // a hospedagem recusa envio grande demais com texto puro, antes de a API ser chamada
   if (r.status === 413 && !dados?.erro) throw new ErroApi('O envio é grande demais. Confira os dados e tente de novo.', 413);
   if (!r.ok) throw new ErroApi(dados?.erro ?? `Erro inesperado (${r.status}). Tente de novo.`, r.status, dados?.campos, !dados?.erro, dados?.resolvivel, dados?.militarId);
   return dados as T;

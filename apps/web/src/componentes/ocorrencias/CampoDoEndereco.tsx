@@ -201,12 +201,14 @@ export function CampoDoEndereco({ valor, aoMudar, coordenadas, aoMudarCoordenada
             Local marcado: {formatarCoordenadas(lida)}
           </p>
         )}
-        {/* só avisa: latitude e longitude trocadas passam, e quem salva decide */}
-        {fora && (
-          <p id={idDoAviso} aria-live="polite" className="mt-1 text-apoio font-medium text-pendencia">
-            {AVISO_FORA_DE_PERNAMBUCO}
-          </p>
-        )}
+        {/* só avisa: latitude e longitude trocadas passam, e quem salva decide. A região fica sempre na página: o leitor de tela só anuncia o que ENTRA numa região que já existia */}
+        <div aria-live="polite">
+          {fora && (
+            <p id={idDoAviso} className="mt-1 text-apoio font-medium text-pendencia">
+              {AVISO_FORA_DE_PERNAMBUCO}
+            </p>
+          )}
+        </div>
         {invalida && (
           <p id={idDoErro} className="mt-1 text-apoio text-alerta">
             Não reconheci como coordenadas. Cole como -8.05, -34.9.

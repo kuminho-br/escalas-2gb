@@ -1,4 +1,6 @@
 // 6.217, Task 2: os menores da 6.210.5 (a fila sem sinal): duas abas, o acionamento recusado, o aviso da fila, o "Sair" e o trilho. Dados fictícios.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -219,5 +221,70 @@ describe('o trilho dos horários', () => {
     const doQuartel = passos.find((p) => p.textContent?.includes('Saiu do quartel'))!;
     expect(within(doQuartel).queryByText('Não enviado')).not.toBeInTheDocument();
     expect(CABECALHO_DA_CHAVE).toBeTruthy();
+  });
+});
+
+// ---- o que a revisão pediu ----
+describe('a revisão da 6.217', () => {
+  const chefe = () => {
+    noCelular();
+    const api = apiDeOcorrencias(doChefe(), { [HORARIOS]: { status: 200, corpo: minha() }, 'DELETE /api/empenhos/e-abt101/horarios/chegou_no_zero': { status: 200, corpo: minha() } }, CHEFE);
+    abrir('/ocorrencias');
+    return api;
+  };
+
+  it('desfazer um toque ainda guardado, com OUTRO item a caminho, tira só o toque da lista (nada vai para a API)', async () => {
+    const api = chefe();
+    await screen.findByRole('button', { name: 'Saiu do local 18h52' });
+    let solta!: () => void;
+    const presa = new Promise<void>((r) => (solta = r));
+    const inicial = api.f.getMockImplementation()!;
+    vi.stubGlobal('fetch', vi.fn(async (e: RequestInfo | URL, init?: RequestInit) => {
+      if (String(e).includes('/horarios') && init?.method === 'POST') await presa;
+      return inicial(e, init);
+    }));
+    semSinal();
+    await tocar('Saiu do local 18h52');
+    await tocar('Chegou no zero 18h52');
+    await waitFor(() => expect(guardados()).toHaveLength(2));
+    comSinal(); // o primeiro sai (e demora); o segundo ainda está só guardado
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([, i]) => i?.method === 'POST')).toHaveLength(1));
+    await userEvent.click(within((await screen.findByText('Chegou no zero às 18h52.')).closest('p')!).getByRole('button', { name: 'Desfazer' }));
+    await waitFor(() => expect(guardados().map((i) => i.acao.tipo === 'horario' && i.acao.corpo.horario)).toEqual(['saiu_do_local']));
+    solta();
+    await waitFor(() => expect(guardados()).toHaveLength(0));
+    expect(vi.mocked(fetch).mock.calls.filter(([, i]) => i?.method === 'DELETE')).toHaveLength(0);
+    expect(vi.mocked(fetch).mock.calls.filter(([, i]) => i?.method === 'POST')).toHaveLength(1);
+  });
+
+  it('com o armazenamento cheio, a fila segue pela memória e não perde nada', async () => {
+    const original = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, chave: string, valor: string) {
+      if (chave.startsWith('fila-sem-sinal:')) throw new DOMException('cheio', 'QuotaExceededError');
+      return original.call(this, chave, valor);
+    });
+    const maos: { f?: Fila } = {};
+    function Sonda() {
+      const f = useFila();
+      maos.f = f;
+      return <p>{f.itens.length} na memória</p>;
+    }
+    semSinal();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProvedorDeResposta>
+          <ProvedorDaFila usuarioId="u1"><Sonda /></ProvedorDaFila>
+        </ProvedorDeResposta>
+      </QueryClientProvider>,
+    );
+    for (const h of ['saiu_do_quartel', 'chegou_ao_local'] as const) await act(async () => void (await maos.f!.fazer({ tipo: 'horario', empenhoId: 'e-1', corpo: { horario: h, em: quando('18h40') } })));
+    expect(await screen.findByText('2 na memória')).toBeInTheDocument();
+    expect(guardados()).toHaveLength(0);
+  });
+
+  it('o aviso de fora de Pernambuco mora numa região que já estava na página (o leitor de tela anuncia o que entra nela)', () => {
+    // o contêiner `aria-live` fica sempre montado; só o texto entra e sai (vale também para "Local marcado")
+    const fonte = readFileSync(join(process.cwd(), 'src', 'componentes', 'ocorrencias', 'CampoDoEndereco.tsx'), 'utf8');
+    expect(fonte).toMatch(/<div aria-live="polite">[\s\S]*AVISO_FORA_DE_PERNAMBUCO/);
   });
 });

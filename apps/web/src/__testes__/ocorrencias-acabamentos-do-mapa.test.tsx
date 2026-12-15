@@ -50,7 +50,7 @@ describe('as coordenadas no formulário', () => {
     const { f, janela } = await abrirNova();
     await userEvent.type(within(janela).getByLabelText('Coordenadas (opcional)'), '-34.9, -8.05');
     const aviso = await within(janela).findByText(FORA);
-    expect(aviso).toHaveAttribute('aria-live', 'polite');
+    expect(aviso.closest('[aria-live]')).toHaveAttribute('aria-live', 'polite');
     await registrar(janela);
     await waitFor(() => expect(chamadasA(f, 'POST /api/ocorrencias')).toBe(1));
     expect(corpoEnviado(f, 'POST /api/ocorrencias')).toMatchObject({ latitude: -34.9, longitude: -8.05 });
