@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Assunto } from 'contratos';
 import type { EuDaApi } from '@/api/eu';
 import { temAssunto } from '@/api/eu';
@@ -6,7 +6,11 @@ import { MODULOS } from '@/lib/modulos';
 import { EU_EXEMPLO } from './apoio';
 
 // 6.93, Tarefa 5: os módulos aparecem pelo assunto que o /api/eu traz, e não pelo nível de acesso. Dados fictícios.
-vi.mock('@/laboratorio/modo', () => ({ emLaboratorio: () => true }));
+const modo = vi.hoisted(() => ({ laboratorio: false }));
+vi.mock('@/laboratorio/modo', () => ({ emLaboratorio: () => modo.laboratorio }));
+afterEach(() => {
+  modo.laboratorio = false;
+});
 
 const GB = { id: 'u-gb', sigla: '2º GB', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB'], nivel: 3, tipo: 'grupamento', maeId: null };
 const SB = EU_EXEMPLO.unidades[0]!;
@@ -64,6 +68,24 @@ describe('os módulos pelo assunto', () => {
     // gerir as escalas é da linha: a Confecção abre pelo nível de acesso, qualquer que seja o assunto (o assunto Escalas entra na 6.95)
     expect(MODULOS.find((m) => m.id === 'escalas')!.ve(comAssuntos([A('u-1sb', 'peculio')]))).toBe(true);
     expect(MODULOS.find((m) => m.id === 'escalas')!.ve(comAssuntos([], { papeis: [] }))).toBe(false);
+  });
+
+  // 6.205, Review Focus 1 e 2
+  it('as Instruções e o Quiz: no real, para quem tem militar ou a competência Instrução; no Laboratório, para ninguém', () => {
+    const veModulo = (id: string, eu: EuDaApi) => MODULOS.find((m) => m.id === id)!.ve(eu);
+    const comum = comAssuntos([], { papeis: [] });
+    const semMilitar = comAssuntos([A('u-1sb', 'instrucao')], { militar: null });
+    const semNada = comAssuntos([], { militar: null, papeis: [] });
+    for (const id of ['instrucoes', 'quiz']) {
+      expect(veModulo(id, comum), id).toBe(true);
+      expect(veModulo(id, semMilitar), id).toBe(true);
+      expect(veModulo(id, semNada), id).toBe(false);
+    }
+    modo.laboratorio = true;
+    for (const id of ['instrucoes', 'quiz']) {
+      expect(veModulo(id, comum), id).toBe(false);
+      expect(veModulo(id, semMilitar), id).toBe(false);
+    }
   });
 
   it('o Painel e o Registrar das instruções aparecem para quem tem o assunto Instrução', () => {

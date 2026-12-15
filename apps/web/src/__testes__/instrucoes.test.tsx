@@ -7,7 +7,7 @@ import { hoje } from '@/lib/meses';
 import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, cartasProntas } from './apoio';
 
-// 6.88, Task 4: as telas da Instrução do dia, no modo Laboratório. Dados fictícios (D7).
+// 6.88, Task 4: as telas da Instrução do dia. 6.205: no real, e não no Laboratório. Dados fictícios (D7).
 const HOJE = hoje();
 const COMUM = { ...EU_EXEMPLO, papeis: [] };
 const GESTOR = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
@@ -22,44 +22,38 @@ const instrucao = (extra: Partial<Instrucao> = {}): Instrucao => ({
 const minhas = (extra: Partial<MinhasInstrucoes> = {}): MinhasInstrucoes => ({
   vigentes: [instrucao()], proximas: [{ id: 'i-2', titulo: 'Desencarcerador hidráulico', inicio: somarDiasDe(HOJE, 5), fim: somarDiasDe(HOJE, 11), quemMinistra: 'Técnico da empresa' }], naoLidas: 1, registrarHoje: null, deServicoHoje: null, ...extra,
 });
-const LAB = (rota: string) => rota.replace(/(^| )\/api\//, '$1/api/lab/');
 function api(rotas: Parameters<typeof simularApi>[0] = {}, eu: typeof EU_EXEMPLO = COMUM) {
   const f = simularApi({
-    '/api/lab/eu': { status: 200, corpo: eu },
-    '/api/lab/minhas-instrucoes': { status: 200, corpo: minhas() },
-    ...Object.fromEntries(Object.entries(rotas).map(([k, v]) => [LAB(k), v])),
+    '/api/eu': { status: 200, corpo: eu },
+    '/api/minhas-instrucoes': { status: 200, corpo: minhas() },
+    ...rotas,
   });
   return f;
 }
 
 beforeEach(() => {
   sessionStorage.clear();
-  entrarNoModo();
 });
 afterEach(() => {
   sairDoModo();
   sessionStorage.clear();
 });
 
-describe('o módulo Instruções no Laboratório (6.88)', () => {
-  it('fora do Laboratório o módulo não aparece (nem o cartão, nem o endereço)', async () => {
-    sairDoModo();
-    simularApi({ '/api/eu': { status: 200, corpo: COMUM } });
-    abrir('/');
-    await screen.findByRole('navigation', { name: 'Módulos' });
+describe('o módulo Instruções no real (6.205)', () => {
+  // Review Focus 2
+  it('no Laboratório o módulo não aparece (nem a carta, nem o endereço)', async () => {
+    entrarNoModo();
+    simularApi({ '/api/lab/eu': { status: 200, corpo: COMUM } });
+    const router = abrir('/instrucoes');
+    expect(await screen.findByText('Essa área é de outro nível de acesso.')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.queryByRole('heading', { name: 'Instruções' })).toBeNull();
     await cartasProntas();
     expect(screen.queryByRole('link', { name: /Instruções/ })).toBeNull();
   });
 
-  it('fora do Laboratório o endereço do módulo volta ao início com o aviso', async () => {
-    sairDoModo();
-    simularApi({ '/api/eu': { status: 200, corpo: COMUM } });
-    abrir('/instrucoes');
-    expect(await screen.findByText('Essa área é de outro nível de acesso.')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Instruções' })).toBeNull();
-  });
-
-  it('no Laboratório o cartão aparece, com a marca de quem ainda não leu', async () => {
+  // Review Focus 1
+  it('no real a carta aparece, com a marca de quem ainda não leu', async () => {
     api();
     abrir('/');
     const cartao = await screen.findByRole('link', { name: /Instruções/ });
@@ -117,10 +111,10 @@ describe('Esta semana (6.88)', () => {
     abrir('/instrucoes');
     await userEvent.click(await screen.findByRole('button', { name: 'Li o material' }));
     expect(await screen.findByText('Você marcou que leu.')).toBeInTheDocument();
-    expect(chamadasA(f, 'POST /api/lab/instrucoes/i-1/leitura')).toBe(1);
+    expect(chamadasA(f, 'POST /api/instrucoes/i-1/leitura')).toBe(1);
     await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
     expect(await screen.findByRole('button', { name: 'Li o material' })).toBeInTheDocument();
-    expect(chamadasA(f, 'DELETE /api/lab/instrucoes/i-1/leitura')).toBe(1);
+    expect(chamadasA(f, 'DELETE /api/instrucoes/i-1/leitura')).toBe(1);
   });
 
   it('sem instrução vigente, diz que não há', async () => {
@@ -148,7 +142,7 @@ describe('Registrar a instrução de hoje (6.88)', () => {
     const padrao = f.getMockImplementation()!;
     f.mockImplementation(async (e, i) => {
       const url = new URL(String(e), 'http://localhost');
-      if (url.pathname === '/api/lab/unidades/u-1sb/aplicacao' && (i?.method ?? 'GET').toUpperCase() === 'GET') {
+      if (url.pathname === '/api/unidades/u-1sb/aplicacao' && (i?.method ?? 'GET').toUpperCase() === 'GET') {
         const h = url.searchParams.get('horario');
         const lista = !h ? [] : h >= '19:00' ? LISTA_B : daTurmaA;
         return new Response(JSON.stringify(aplicacao(lista.map((x) => ({ ...x })), noDia, h && h < '19:00' ? sairam : [])), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -201,8 +195,8 @@ describe('Registrar a instrução de hoje (6.88)', () => {
     // o registro enviado leva só quem está de serviço
     await userEvent.type(screen.getByLabelText('Quem ministrou'), 'O adjunto de dia');
     await userEvent.click(screen.getByRole('button', { name: 'Enviar o registro' }));
-    await waitFor(() => expect(chamadasA(f, 'PUT /api/lab/unidades/u-1sb/aplicacao')).toBe(1));
-    expect((corpoEnviado(f, 'PUT /api/lab/unidades/u-1sb/aplicacao') as { participacao: { militarId: string }[] }).participacao.map((x) => x.militarId)).toEqual(['m-fal', 'm-alm', 'm-cor']);
+    await waitFor(() => expect(chamadasA(f, 'PUT /api/unidades/u-1sb/aplicacao')).toBe(1));
+    expect((corpoEnviado(f, 'PUT /api/unidades/u-1sb/aplicacao') as { participacao: { militarId: string }[] }).participacao.map((x) => x.militarId)).toEqual(['m-fal', 'm-alm', 'm-cor']);
   });
 
   it('quem saiu não está nas opções do adjunto', async () => {
@@ -282,8 +276,8 @@ describe('Registrar a instrução de hoje (6.88)', () => {
     await userEvent.type(await screen.findByLabelText('Motivo da ausência de SD CORREIA'), 'Curso');
     expect(screen.getByText('Fotos: em breve.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Enviar o registro' }));
-    await waitFor(() => expect(chamadasA(f, 'PUT /api/lab/unidades/u-1sb/aplicacao')).toBe(1));
-    expect(corpoEnviado(f, 'PUT /api/lab/unidades/u-1sb/aplicacao')).toEqual({
+    await waitFor(() => expect(chamadasA(f, 'PUT /api/unidades/u-1sb/aplicacao')).toBe(1));
+    expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/aplicacao')).toEqual({
       instrucaoId: 'i-1', data: HOJE, horario: '10:00', quemMinistrou: '1º SGT FALCÃO', adjuntoId: 'm-alm',
       participacao: [{ militarId: 'm-fal', presente: true }, { militarId: 'm-alm', presente: true }, { militarId: 'm-cor', presente: false, motivo: 'Curso' }],
     });
@@ -324,8 +318,8 @@ describe('o cronograma (6.88)', () => {
     // o período cruza com a instrução que já existe: o aviso aparece, sem impedir de salvar
     expect(await form.findByText(/O período cruza com outra instrução desta unidade\./)).toBeInTheDocument();
     await userEvent.click(form.getByRole('button', { name: 'Salvar' }));
-    await waitFor(() => expect(chamadasA(f, 'POST /api/lab/unidades/u-1sb/instrucoes')).toBe(1));
-    expect(corpoEnviado(f, 'POST /api/lab/unidades/u-1sb/instrucoes')).toMatchObject({ titulo: 'Mangueiras', inicio: somarDiasDe(HOJE, 1), fim: somarDiasDe(HOJE, 8), quemMinistra: '2º SGT RAMALHO' });
+    await waitFor(() => expect(chamadasA(f, 'POST /api/unidades/u-1sb/instrucoes')).toBe(1));
+    expect(corpoEnviado(f, 'POST /api/unidades/u-1sb/instrucoes')).toMatchObject({ titulo: 'Mangueiras', inicio: somarDiasDe(HOJE, 1), fim: somarDiasDe(HOJE, 8), quemMinistra: '2º SGT RAMALHO' });
   });
 
   it('arquivo de 5 MB mostra a frase sem enviar', async () => {
@@ -338,7 +332,7 @@ describe('o cronograma (6.88)', () => {
     await userEvent.upload(screen.getByLabelText('Arquivo (até 4 MB)'), grande);
     expect(await screen.findByText('O arquivo passa de 4 MB.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Juntar o material' })).toBeDisabled();
-    expect(chamadasA(f, 'POST /api/lab/instrucoes/i-1/materiais')).toBe(0);
+    expect(chamadasA(f, 'POST /api/instrucoes/i-1/materiais')).toBe(0);
   });
 
   it('tipo fora da lista mostra a frase do tipo; a função do adjunto de dia se escolhe entre as funções da unidade', async () => {
@@ -349,7 +343,7 @@ describe('o cronograma (6.88)', () => {
     await userEvent.upload(screen.getByLabelText('Arquivo (até 4 MB)'), new File(['x'], 'programa.exe', { type: 'application/x-msdownload' }), { applyAccept: false });
     expect(await screen.findByText('Este tipo de arquivo não é aceito. Envie PDF, Word, Excel, PowerPoint, JPG ou PNG.')).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Função do adjunto de dia'), 'f-adj');
-    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/lab/unidades/u-1sb/instrucoes/config')).toEqual({ funcaoAdjuntoId: 'f-adj' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/instrucoes/config')).toEqual({ funcaoAdjuntoId: 'f-adj' }));
   });
 });
 
@@ -380,7 +374,7 @@ describe('o painel (6.88)', () => {
     expect(nao.getByText('ainda não criou o acesso')).toBeInTheDocument();
     expect(nao.getAllByRole('button', { name: /Registrar a leitura/ })).toHaveLength(1);
     await userEvent.click(nao.getByRole('button', { name: 'Registrar a leitura de CB TAVARES' }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/lab/instrucoes/i-1/leituras')).toEqual({ militarId: 'm-tav' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/instrucoes/i-1/leituras')).toEqual({ militarId: 'm-tav' }));
     // os que estiveram de serviço e não participaram, com o motivo
     const ausentes = within(screen.getByRole('region', { name: /Estiveram de serviço e não participaram/ }));
     expect(ausentes.getByText(/consulta médica/)).toBeInTheDocument();
@@ -414,8 +408,8 @@ describe('a segunda volta (6.117)', () => {
   it('o substituto registra na unidade da lotação, em que está de serviço', async () => {
     const f = api({ '/api/minhas-instrucoes': { status: 200, corpo: minhas({ deServicoHoje: { unidadeId: 'u-lot' } }) } });
     abrir('/instrucoes/registrar');
-    await waitFor(() => expect(chamadasA(f, 'GET /api/lab/unidades/u-lot/aplicacao')).toBeGreaterThan(0));
-    expect(chamadasA(f, 'GET /api/lab/unidades/u-1sb/aplicacao')).toBe(0);
+    await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-lot/aplicacao')).toBeGreaterThan(0));
+    expect(chamadasA(f, 'GET /api/unidades/u-1sb/aplicacao')).toBe(0);
   });
 
   // quem não é gestor só registra onde está de serviço (a API recusa o resto): o nível de escalante na unidade de trabalho não muda isso
@@ -423,13 +417,13 @@ describe('a segunda volta (6.117)', () => {
     const rotas = { '/api/minhas-instrucoes': { status: 200, corpo: minhas({ deServicoHoje: { unidadeId: 'u-lot' } }) } };
     const escalante = api(rotas, EU_EXEMPLO);
     abrir('/instrucoes/registrar');
-    await waitFor(() => expect(chamadasA(escalante, 'GET /api/lab/unidades/u-lot/aplicacao')).toBeGreaterThan(0));
-    expect(chamadasA(escalante, 'GET /api/lab/unidades/u-1sb/aplicacao')).toBe(0);
+    await waitFor(() => expect(chamadasA(escalante, 'GET /api/unidades/u-lot/aplicacao')).toBeGreaterThan(0));
+    expect(chamadasA(escalante, 'GET /api/unidades/u-1sb/aplicacao')).toBe(0);
     cleanup();
     const gestor = api(rotas, GESTOR);
     abrir('/instrucoes/registrar');
-    await waitFor(() => expect(chamadasA(gestor, 'GET /api/lab/unidades/u-1sb/aplicacao')).toBeGreaterThan(0));
-    expect(chamadasA(gestor, 'GET /api/lab/unidades/u-lot/aplicacao')).toBe(0);
+    await waitFor(() => expect(chamadasA(gestor, 'GET /api/unidades/u-1sb/aplicacao')).toBeGreaterThan(0));
+    expect(chamadasA(gestor, 'GET /api/unidades/u-lot/aplicacao')).toBe(0);
   });
 
   it('fora do próprio dia a tela diz o porquê e desliga o envio', async () => {
