@@ -18,7 +18,7 @@ import { chaveDaCotaSql } from '../cadastros/chave-da-cota.ts';
 import { diasDasCotas, escaladosDosServicos } from '../cadastros/cota-do-servico.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
-import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
+import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
 import { ordemDoMes } from './ordem-do-mes.ts';
@@ -50,10 +50,10 @@ export type ModeloNaFaixa = { guarnicaoId: string; nome: string; viatura: string
  * As guarnições de cada faixa da escala no mês, pela chave "início|fim" (`chaveDaFaixa`): as do vínculo vigente cuja versão no mês está ativa, na ordem dos cards da Escala do mês.
  * É a fonte das vagas da Escala do mês e da vaga do adjunto de dia na pré-escala (6.163).
  */
-export async function guarnicoesPorFaixa(c: Consulta, escalaId: string, mes: string, unidadeId: string): Promise<Map<string, ModeloNaFaixa[]>> {
-  // vínculo vigente no mês (a maior vigência até ele) e a versão de cada guarnição no mês
-  const vinculo = (await vinculosDaEscala(c, escalaId, { unidadeId, mes })).find((v) => v.vigencia <= mes);
-  const versoes = await versoesDasGuarnicoes(c, [...new Set((vinculo?.itens ?? []).map((i) => i.guarnicaoId))]);
+export async function guarnicoesPorFaixa(c: Consulta, escalaId: string, mes: string, unidadeId: string, memo: MemoDoPedido = novoMemoDoPedido()): Promise<Map<string, ModeloNaFaixa[]>> {
+  // vínculo vigente no mês (a maior vigência até ele) e a versão de cada guarnição no mês; o vínculo já traz as versões (6.213: uma leitura só, que a ordem de escalação, logo abaixo, reaproveita)
+  const vinculo = (await vinculosDaEscala(c, escalaId, { unidadeId, mes }, memo)).find((v) => v.vigencia <= mes);
+  const versoes = await versoesDasGuarnicoes(c, [...new Set((vinculo?.itens ?? []).map((i) => i.guarnicaoId))], memo);
   const modeloPorFaixa = new Map<string, ModeloNaFaixa[]>();
   for (const it of vinculo?.itens ?? []) {
     const v = versaoNoMes(versoes.get(it.guarnicaoId) ?? [], mes);
@@ -63,7 +63,7 @@ export async function guarnicoesPorFaixa(c: Consulta, escalaId: string, mes: str
   }
   // os cards seguem a ordem de escalação: a guarnição vale pela primeira vez das vagas dela (sem ordem cadastrada: prioridade e nome, como sempre)
   const vezDaGuarnicao = new Map<string, number>();
-  sequenciaDePreenchimento((await ordemDoMes(c, escalaId, mes, unidadeId)).vagas).forEach((v, i) => {
+  sequenciaDePreenchimento((await ordemDoMes(c, escalaId, mes, unidadeId, memo)).vagas).forEach((v, i) => {
     if (!vezDaGuarnicao.has(v.guarnicaoId)) vezDaGuarnicao.set(v.guarnicaoId, i);
   });
   const ultima = Number.MAX_SAFE_INTEGER;

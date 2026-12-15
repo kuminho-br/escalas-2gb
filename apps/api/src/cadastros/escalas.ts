@@ -24,7 +24,7 @@ import { exigirLeituraDaEscala } from '../visao/leitura.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
-import { mesPassado, versoesDasGuarnicoes } from './guarnicoes.ts';
+import { mesPassado, versoesDasGuarnicoes, type MemoDoPedido } from './guarnicoes.ts';
 import { faixasDosTurnos } from './escalas-regras.ts';
 import { versaoNoMes } from './guarnicoes-regras.ts';
 import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
@@ -61,7 +61,15 @@ export async function faixasDaEscala(c: Consulta, servicoIds: string[]) {
  * Versões de vínculos, a mais recente primeiro, com a situação da guarnição em cada vigência. Com `vista` (6.98.6), como a unidade as lê no mês: cada guarnição é a que vale para ela, e a faixa acompanha
  * o serviço adaptado (o vínculo das 07h do GB passa às 08h quando o turno da mesma letra, na adaptação da unidade, começa às 08h). Sem `vista`, o que a dona gravou. Uma consulta só para os itens.
  */
-export async function vinculosDaEscala(c: Consulta, escalaId: string, vista?: { unidadeId: string; mes: string }): Promise<Escala['vinculos']> {
+export async function vinculosDaEscala(c: Consulta, escalaId: string, vista?: { unidadeId: string; mes: string }, memo?: MemoDoPedido): Promise<Escala['vinculos']> {
+  if (!memo) return lerVinculos(c, escalaId, vista);
+  const chave = `${escalaId}|${vista ? `${vista.unidadeId}|${vista.mes}` : ''}`;
+  const lidos = memo.vinculos.get(chave) ?? (await lerVinculos(c, escalaId, vista, memo));
+  memo.vinculos.set(chave, lidos);
+  return lidos;
+}
+
+async function lerVinculos(c: Consulta, escalaId: string, vista?: { unidadeId: string; mes: string }, memo?: MemoDoPedido): Promise<Escala['vinculos']> {
   const vs = (
     await c.query<{ id: string; vigencia: string }>(
       `select id, to_char(vigencia_desde, 'YYYY-MM') as vigencia from escala_vinculo_versao where escala_id = $1 order by vigencia_desde desc`,
@@ -85,7 +93,7 @@ export async function vinculosDaEscala(c: Consulta, escalaId: string, vista?: { 
       vista ? [vs.map((v) => v.id), vista.unidadeId, mesParaData(vista.mes), escalaId] : [vs.map((v) => v.id)],
     )
   ).rows;
-  const versoesG = await versoesDasGuarnicoes(c, [...new Set(itens.map((i) => i.guarnicao_id))]);
+  const versoesG = await versoesDasGuarnicoes(c, [...new Set(itens.map((i) => i.guarnicao_id))], memo);
   return vs.map((v) => ({
     vigencia: v.vigencia,
     itens: itens

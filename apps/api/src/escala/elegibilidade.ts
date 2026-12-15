@@ -22,7 +22,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
-import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
+import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
 import { alocacoesDaJanela, type AlocacaoDaJanela, horariosDaUnidade, type HorariosDeChoque, nomeNoMotor, type ServicoNoChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
@@ -151,7 +151,7 @@ const copiaDasRegras = (r: HorariosDeChoque): HorariosDeChoque => ({
  * Avalia, para uma faixa e um dia, cada militar da unidade, do alcance da competência Escalas dela (6.95) e os trazidos: o motivo de não poder (ou nulo) e, por turno da faixa, o motivo de cada turno.
  * `soDaUnidade`: sem o alcance (a pré-escala do Pronto segue as equipes da própria unidade). `doMes`: as leituras do mês já feitas (6.103); o resultado é o mesmo de ler no dia.
  */
-export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean; doMes?: LeiturasDoMes; /** a CNH da vaga já lida por quem avalia o mês inteiro (6.187): não se busca a composição de novo a cada dia */ cnhExigida?: string | null } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
+export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean; doMes?: LeiturasDoMes; /** a CNH da vaga já lida por quem avalia o mês inteiro (6.187): não se busca a composição de novo a cada dia */ cnhExigida?: string | null; /** as guarnições que o pedido já leu (6.213): a CNH da vaga e a conferência de quem acumula leem uma vez só */ memo?: MemoDoPedido } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
   const unidadeId = v.unidadeId;
   const turnos = v.turnos?.filter((t) => t.inicio === v.inicio && t.fim === v.fim) ?? (
     await c.query<{ id: string; servico_id: string; nome: string; dona: string; tipo: Tipo; tira: boolean; considera: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
@@ -249,7 +249,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
 
   let exigida: string | null = opcoes.cnhExigida ?? null;
   if (opcoes.cnhExigida === undefined && v.guarnicaoId && v.funcaoId) {
-    const versao = versaoNoMes((await versoesDasGuarnicoes(c, [v.guarnicaoId])).get(v.guarnicaoId) ?? [], v.data.slice(0, 7));
+    const versao = versaoNoMes((await versoesDasGuarnicoes(c, [v.guarnicaoId], opcoes.memo)).get(v.guarnicaoId) ?? [], v.data.slice(0, 7));
     exigida = versao?.composicao.find((f) => f.funcaoId === v.funcaoId)?.cnhExigida ?? null;
   }
 
@@ -359,7 +359,7 @@ export const porAntiguidade = (x: Avaliado, y: Avaliado) =>
  * Quem já está escalado nesta faixa (desta escala, com vaga de guarnição) e pode acumular esta vaga: cumpre os requisitos dela
  * (a CNH é conferida antes de "já escalado") e ainda não ocupa essa função nessa guarnição, nem como posto nem como acúmulo.
  */
-async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avaliado[]): Promise<{ a: Avaliado; alocacaoId: string; turnoId: string; vaga: string }[]> {
+async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avaliado[], memo: MemoDoPedido): Promise<{ a: Avaliado; alocacaoId: string; turnoId: string; vaga: string }[]> {
   const doFaixa = (
     await c.query<{ id: string; militar_id: string; turno_id: string; guarnicao_id: string; funcao_id: string }>(
       `select a.id, a.militar_id, a.turno_id, a.guarnicao_id, a.funcao_id from alocacao a join turno t on t.id = a.turno_id
@@ -373,10 +373,10 @@ async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avali
   ).rows;
   const guarnicaoIds = [...new Set(doFaixa.map((a) => a.guarnicao_id))];
   const nomes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1)', [guarnicaoIds])).rows.map((g) => [g.id, g.nome]));
-  const versoes = await versoesDasGuarnicoes(c, guarnicaoIds);
+  const versoes = await versoesDasGuarnicoes(c, guarnicaoIds, memo);
   const mes = v.data.slice(0, 7);
   // só conta como vaga de card a que ainda está vinculada a esta faixa neste mês (a original de quem ficou sem guarnição aparece em "Sem guarnição")
-  const vinculo = (await vinculosDaEscala(c, v.escalaId!, { unidadeId: v.unidadeId, mes })).find((x) => x.vigencia <= mes);
+  const vinculo = (await vinculosDaEscala(c, v.escalaId!, { unidadeId: v.unidadeId, mes }, memo)).find((x) => x.vigencia <= mes);
   const lista: { a: Avaliado; alocacaoId: string; turnoId: string; vaga: string }[] = [];
   const jaVistos = new Set<string>();
   for (const al of doFaixa) {
@@ -396,8 +396,9 @@ async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avali
 
 /** Os que podem ocupar a vaga (a própria unidade antes do alcance, o Pronto antes do Adm, depois por posto e antiguidade), os que podem acumulá-la e quantos ficaram de fora, por motivo. */
 export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: { usuarioId: string; hoje: string }): Promise<Candidatos> {
-  const { turnos, avaliados } = await avaliarFaixa(c, v);
-  const acumulando = v.guarnicaoId && v.funcaoId ? await quemPodeAcumular(c, v, avaliados) : [];
+  const memo = novoMemoDoPedido();
+  const { turnos, avaliados } = await avaliarFaixa(c, v, undefined, { memo });
+  const acumulando = v.guarnicaoId && v.funcaoId ? await quemPodeAcumular(c, v, avaliados, memo) : [];
   const idsAcumulando = new Set(acumulando.map((x) => x.a.candidato.militarId));
   // quem já está no turno sem guarnição vem primeiro (6.40); depois a própria unidade (e os trazidos) antes do alcance (6.95), o Pronto antes do Adm, por posto e antiguidade
   const ordem = (x: Avaliado, y: Avaliado) =>

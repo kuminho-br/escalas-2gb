@@ -10,7 +10,7 @@ import { cargaDoEspelho } from '../src/laboratorio/espelho.ts';
 import { bancoDeTeste, inserir } from './banco-teste.ts';
 
 export const URL_BASE = 'http://localhost:8787';
-const SENHA = 'senha-de-teste-123';
+export const SENHA = 'senha-de-teste-123';
 /** O segredo do auth dos testes, que também é o dos resumos do código de acesso por e-mail. */
 export const SEGREDO_DE_TESTE = 'segredo-de-teste-com-tamanho-suficiente-123';
 

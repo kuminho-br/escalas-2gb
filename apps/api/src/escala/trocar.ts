@@ -5,7 +5,7 @@ import { compararAntiguidade, intervaloDoTurno, motivoDaCnh, type Militar } from
 import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
-import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
+import { novoMemoDoPedido, versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { Recusa, acumular, cabeMaisUm, escalar, escalarResolvendo, mudarDeVaga, ocupantesDaFuncao, remover } from './alocacoes.ts';
 import { avaliarCandidatos, JA_ESCALADO } from './elegibilidade.ts';
 
@@ -61,8 +61,9 @@ async function carregar(c: Consulta, id: string): Promise<Aloc | null> {
  */
 async function vagasDoTurno(c: Consulta, a: Aloc): Promise<VagaDoTurno[]> {
   const mes = a.data.slice(0, 7);
+  const memo = novoMemoDoPedido();
   const [vinculo, militar, acumulos] = await Promise.all([
-    vinculosDaEscala(c, a.escala_id, { unidadeId: a.unidade_id, mes }).then((vs) => vs.find((v) => v.vigencia <= mes)),
+    vinculosDaEscala(c, a.escala_id, { unidadeId: a.unidade_id, mes }, memo).then((vs) => vs.find((v) => v.vigencia <= mes)),
     c.query<{ motorista: boolean; cnh: string[] }>('select motorista, cnh from militar where id = $1', [a.militar_id]).then((r) => r.rows[0]!),
     c.query('select 1 from alocacao_acumulo where alocacao_id = $1 limit 1', [a.id]).then((r) => r.rows.length),
   ]);
@@ -70,7 +71,7 @@ async function vagasDoTurno(c: Consulta, a: Aloc): Promise<VagaDoTurno[]> {
   const guarnicaoIds = [...new Set(vinculo.itens.filter((i) => i.inicio === a.inicio && i.fim === a.fim).map((i) => i.guarnicaoId))];
   if (!guarnicaoIds.length) return [];
   const [versoes, nomes] = await Promise.all([
-    versoesDasGuarnicoes(c, guarnicaoIds),
+    versoesDasGuarnicoes(c, guarnicaoIds, memo),
     c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [guarnicaoIds]).then((r) => new Map(r.rows.map((x) => [x.id, x.nome] as const))),
   ]);
   const vagas: VagaDoTurno[] = [];

@@ -1,11 +1,25 @@
 // O modo Laboratório do site (6.59). Vive na ABA (`sessionStorage`): duas abas, uma no real e outra no Laboratório, não se misturam, e uma aba nova abre sempre no real.
 // É o `cliente.ts` quem decide o endereço de todo pedido: com o modo ligado, o pedido vai para `/api/lab/…` e leva o cabeçalho do Laboratório.
+import { LABORATORIO_ABERTO } from 'contratos';
+
 const CHAVE = 'laboratorio:modo';
+const CHAVE_DA_CONTA = 'laboratorio:conta';
 const EVENTO = 'laboratorio:modo-mudou';
 export const CABECALHO = 'x-laboratorio';
 
+// O Laboratório está aberto? Vale `LABORATORIO_ABERTO` (contratos, 6.213); só os testes o trocam (`definirLaboratorioAberto`), para os dos dois estados.
+let aberto = LABORATORIO_ABERTO;
+export const laboratorioAberto = () => aberto;
+export const definirLaboratorioAberto = (v: boolean) => { aberto = v; };
+
 export function emLaboratorio(): boolean {
   try {
+    if (!aberto) {
+      // fechado: quem tinha o modo guardado na aba volta ao real (a conta guardada também sai)
+      if (sessionStorage.getItem(CHAVE) !== null) sessionStorage.removeItem(CHAVE);
+      if (sessionStorage.getItem(CHAVE_DA_CONTA) !== null) sessionStorage.removeItem(CHAVE_DA_CONTA);
+      return false;
+    }
     return sessionStorage.getItem(CHAVE) === '1';
   } catch {
     return false;
@@ -23,7 +37,6 @@ function mudar(ligado: boolean) {
 }
 
 // a conta real de quem está no Laboratório (6.188): lá dentro o `eu` é o do perfil de teste, e o que é da pessoa (as últimas pesquisas, o "Sair") precisa dela
-const CHAVE_DA_CONTA = 'laboratorio:conta';
 export function contaDoLaboratorio(): string | null {
   try {
     return sessionStorage.getItem(CHAVE_DA_CONTA);
@@ -34,6 +47,7 @@ export function contaDoLaboratorio(): string | null {
 
 /** Liga o modo. `contaReal`: só ao vir do real; ao trocar de perfil fica a que já está. */
 export const entrarNoModo = (contaReal?: string) => {
+  if (!aberto) return;
   try {
     if (contaReal) sessionStorage.setItem(CHAVE_DA_CONTA, contaReal);
   } catch {

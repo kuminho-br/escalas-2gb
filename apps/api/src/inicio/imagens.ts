@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 import { GESTAO, exigirPapel, exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
-import { apagarArquivo, TAMANHO_MAXIMO } from '../instrucoes/arquivos.ts';
+import { apagarArquivo, etagConfere, TAMANHO_MAXIMO } from '../instrucoes/arquivos.ts';
 import { MSG_ARQUIVO_GRANDE } from 'contratos';
 import { unidadeValida } from './evidencia.ts';
 
@@ -113,11 +113,15 @@ export function rotasImagens(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const u = await unidadeValida(dep.banco, c.req.query('unidade'));
     if (!IMAGEM(modulo) || !u) return c.json({ erro: 'Imagem não encontrada.' }, 404);
     const f = (await fotosDaCadeia(dep.banco, u)).find((x) => x.modulo === modulo);
-    const a = f ? (await dep.banco.query<{ tipo: string; conteudo: Uint8Array }>('select tipo, conteudo from arquivo where id = $1', [f.arquivo_id])).rows[0] : undefined;
-    if (!f || !a) return c.json({ erro: 'Imagem não encontrada.' }, 404);
-    return new Response(new Uint8Array(a.conteudo), {
-      headers: { 'Content-Type': a.tipo, 'Content-Disposition': 'inline', 'Cache-Control': 'private, max-age=300', ETag: `"${new Date(f.posta_em).getTime().toString(36)}"`, 'X-Content-Type-Options': 'nosniff' },
-    });
+    if (!f) return c.json({ erro: 'Imagem não encontrada.' }, 404);
+    // 6.213: o ETag só depende de `posta_em` (trocar a foto muda a data): com ele igual, 304 sem ler o conteúdo do banco. Com `&v=` no endereço (o site o muda a cada troca) o navegador guarda por um dia sem perguntar
+    const etag = `"${new Date(f.posta_em).getTime().toString(36)}"`;
+    const cache = c.req.query('v') ? 'private, max-age=86400, immutable' : 'private, max-age=3600';
+    const comuns = { 'Cache-Control': cache, ETag: etag, 'X-Content-Type-Options': 'nosniff' };
+    if (etagConfere(c.req.raw, etag)) return new Response(null, { status: 304, headers: comuns });
+    const a = (await dep.banco.query<{ tipo: string; conteudo: Uint8Array }>('select tipo, conteudo from arquivo where id = $1', [f.arquivo_id])).rows[0];
+    if (!a) return c.json({ erro: 'Imagem não encontrada.' }, 404);
+    return new Response(new Uint8Array(a.conteudo), { headers: { 'Content-Type': a.tipo, 'Content-Disposition': 'inline', ...comuns } });
   });
 
   return r;
