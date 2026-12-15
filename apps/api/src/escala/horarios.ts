@@ -66,32 +66,35 @@ type LinhaDaJanela = {
  * O que um pedido já leu das alocações de uns militares entre `de` e `ate` (6.215): as linhas como vêm do banco, sem a marca de "outra unidade" (que é de quem lê) e sem nenhum objeto que alguém
  * possa mudar. Passada a `alocacoesDaJanela`, serve a leitura de qualquer unidade e de qualquer janela e grupo de militares menores que ela, sem ir ao banco; cada leitura monta objetos novos.
  */
-export type JanelaLida = { ids: ReadonlySet<string>; de: string; ate: string; linhas: readonly LinhaDaJanela[] };
+export type JanelaLida = { ids: ReadonlySet<string>; de: string; ate: string; /** sem a guarnição e o turno (ver `lerJanela`): só serve a quem também os dispensa */ enxuta: boolean; linhas: readonly LinhaDaJanela[] };
 
-/** Lê as alocações dos militares entre `de` e `ate` em serviços de qualquer unidade, numa consulta só. Sem militar, não consulta. */
-export async function lerJanela(c: Consulta, ids: string[], de: string, ate: string): Promise<JanelaLida> {
-  if (!ids.length) return { ids: new Set(), de, ate, linhas: [] };
+/**
+ * Lê as alocações dos militares entre `de` e `ate` em serviços de qualquer unidade, numa consulta só. Sem militar, não consulta. `enxuta` (a Grade, 6.215): não traz a guarnição nem o turno,
+ * que só a elegibilidade e o choque do lançamento usam; vêm `null` (guarnição) e '' (turno).
+ */
+export async function lerJanela(c: Consulta, ids: string[], de: string, ate: string, enxuta = false): Promise<JanelaLida> {
+  if (!ids.length) return { ids: new Set(), de, ate, enxuta, linhas: [] };
   const { rows } = await c.query<LinhaDaJanela>(
     `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, s.nome, un.sigla, s.id as servico_id, s.cor, s.tipo, s.tira_do_expediente as tira, t.letra,
-            to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, e.id as escala_id, coalesce(e.nome, '') as escala, coalesce(e.distribuicao, '') as distribuicao, a.unidade_id, a.guarnicao_id, a.turno_id, d.sigla as dona,
+            to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, e.id as escala_id, coalesce(e.nome, '') as escala, coalesce(e.distribuicao, '') as distribuicao, a.unidade_id, ${enxuta ? 'null::uuid' : 'a.guarnicao_id'} as guarnicao_id, ${enxuta ? "''" : 'a.turno_id'} as turno_id, d.sigla as dona,
             (a.escala_id is not null and coalesce(k.estado, 'rascunho') in ('rascunho', 'previa')) as em_rascunho
        from alocacao a join servico s on s.id = a.servico_id join unidade d on d.id = s.unidade_id join unidade un on un.id = a.unidade_id join turno t on t.id = a.turno_id left join escala e on e.id = a.escala_id
        left join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date
       where a.militar_id = any($1::uuid[]) and a.data between $2::date and $3::date`,
     [ids, de, ate],
   );
-  return { ids: new Set(ids), de, ate, linhas: rows };
+  return { ids: new Set(ids), de, ate, enxuta, linhas: rows };
 }
 
 /**
  * As alocações dos militares entre `de` e `ate` em serviços de qualquer unidade (a da seção `unidadeId` e as outras), numa consulta só. Com a `lida` do pedido que já cobre os militares e as datas,
  * não vai ao banco. `outra` é a marca de quem lê: o serviço de uma unidade que não é `unidadeId`.
  */
-export async function alocacoesDaJanela(c: Consulta, ids: string[], de: string, ate: string, unidadeId: string, lida?: JanelaLida): Promise<AlocacaoDaJanela[]> {
+export async function alocacoesDaJanela(c: Consulta, ids: string[], de: string, ate: string, unidadeId: string, lida?: JanelaLida, enxuta = false): Promise<AlocacaoDaJanela[]> {
   if (!ids.length) return [];
-  const cobre = !!lida && lida.de <= de && lida.ate >= ate && ids.every((id) => lida.ids.has(id));
+  const cobre = !!lida && (enxuta || !lida.enxuta) && lida.de <= de && lida.ate >= ate && ids.every((id) => lida.ids.has(id));
   const pedidos = new Set(ids);
-  const linhas = cobre ? lida.linhas.filter((r) => pedidos.has(r.militar_id) && r.data >= de && r.data <= ate) : (await lerJanela(c, ids, de, ate)).linhas;
+  const linhas = cobre ? lida.linhas.filter((r) => pedidos.has(r.militar_id) && r.data >= de && r.data <= ate) : (await lerJanela(c, ids, de, ate, enxuta)).linhas;
   const daUnidade = unidadeId.toLowerCase();
   return linhas.map((r) => {
     const outra = r.unidade_id.toLowerCase() !== daUnidade;

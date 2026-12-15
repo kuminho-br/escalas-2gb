@@ -138,6 +138,21 @@ describe('a janela de alocações', () => {
     expect(segunda.every((a) => !primeira.includes(a))).toBe(true);
   });
 
+  it('a janela enxuta (a Grade) não traz a guarnição nem o turno e só serve a quem também os dispensa', async () => {
+    const ids = [militar.MIL1!];
+    const enxuta = await horarios.lerJanela(api.banco, ids, de, ate, true);
+    const completa = await horarios.alocacoesDaJanela(api.banco, ids, de, ate, api.ids.secao);
+    const daEnxuta = await horarios.alocacoesDaJanela(api.banco, ids, de, ate, api.ids.secao, enxuta, true);
+    expect(daEnxuta.every((a) => a.guarnicaoId === null && a.turnoId === '')).toBe(true);
+    const semVaga = (l: { guarnicaoId: unknown; turnoId: unknown }[]) => l.map(({ guarnicaoId: _g, turnoId: _t, ...resto }) => resto);
+    expect(semVaga(daEnxuta as never).sort((x, y) => x.data.localeCompare(y.data))).toEqual(semVaga(completa as never).sort((x, y) => x.data.localeCompare(y.data)));
+    // quem pede a janela completa não recebe a enxuta: a leitura vai ao banco e traz o turno
+    const { resultado, janela } = await medir((c) => horarios.alocacoesDaJanela(c, ids, de, ate, api.ids.secao, enxuta));
+    expect(janela).toBe(1);
+    expect(resultado.every((a) => a.turnoId !== '')).toBe(true);
+    expect(completa.some((a) => a.guarnicaoId !== null)).toBe(true);
+  });
+
   it('sem militar, nada vai ao banco (nem lista vazia lê a tabela inteira)', async () => {
     const { resultado, janela } = await medir(async (c) => [await horarios.lerJanela(c, [], de, ate), await horarios.alocacoesDaJanela(c, [], de, ate, api.ids.secao)] as const);
     expect(janela).toBe(0);
