@@ -288,7 +288,7 @@ export function CalendarioDoVoluntariado({
             <>
               {n}
               {celular && <span data-diasemana className="ml-1 text-xs font-normal text-apagado">{SEMANA[diaDaSemana(d)]}</span>}
-              {d === hojeData && !celular && <span className="ml-1 text-xs font-semibold text-vinho @max-[7rem]:sr-only">hoje</span>}
+              {d === hojeData && !celular && <span className="ml-1 text-xs font-semibold text-vinho-texto @max-[7rem]:sr-only">hoje</span>}
             </>
           );
           return (

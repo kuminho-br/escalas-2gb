@@ -62,7 +62,7 @@ function AtualizacoesPedidas() {
                     )}
                   >
                     {f.rotulo}{' '}
-                    <b className={cn('inline-grid h-4.5 min-w-5 place-items-center rounded-full bg-passa px-1.5 font-semibold text-tinta', filtro === f.id && 'bg-white/20 text-white')}>{campos.filter(passa(f.id)).length}</b>
+                    <b className={cn('inline-grid h-4.5 min-w-5 place-items-center rounded-full bg-passa px-1.5 font-semibold text-tinta', filtro === f.id && 'bg-superficie/20 text-superficie')}>{campos.filter(passa(f.id)).length}</b>
                   </button>
                 ))}
               </div>

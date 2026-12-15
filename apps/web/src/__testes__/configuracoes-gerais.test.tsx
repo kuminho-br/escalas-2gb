@@ -289,6 +289,27 @@ describe('o tema da conta (6.208)', () => {
     expect(tema()).toBe('escuro');
   });
 
+  it('dois cliques seguidos, com a primeira resposta demorando: grava um de cada vez, na ordem, e vale o último', async () => {
+    let responder = () => {};
+    const primeiro = api(COMUM, { [PUT]: { status: 204, espera: new Promise<void>((r) => (responder = r)) } });
+    const router = abrir('/configuracoes');
+    const g = await grupo();
+    await userEvent.click(g.getByRole('radio', { name: 'Escuro' }));
+    await waitFor(() => expect(corpoEnviado(primeiro, PUT)).toEqual({ tema: 'escuro' }));
+    const segundo = api(COMUM, { [PUT]: { status: 204 } });
+    await userEvent.click(g.getByRole('radio', { name: 'Padrão' }));
+    expect(tema()).toBeUndefined();
+    // o segundo pedido espera o primeiro: a conta não pode ficar com a escolha antiga
+    expect(() => corpoEnviado(segundo, PUT)).toThrow();
+    await act(async () => responder());
+    await waitFor(() => expect(corpoEnviado(segundo, PUT)).toEqual({ tema: 'padrao' }));
+    // sair e voltar à tela não traz de volta a escolha antiga
+    await act(() => router.navigate({ to: '/' }));
+    await act(() => router.navigate({ to: '/configuracoes' }));
+    expect((await grupo()).getByRole('radio', { name: 'Padrão' })).toBeChecked();
+    expect(tema()).toBeUndefined();
+  });
+
   it('se a gravação falha, a tela volta ao tema anterior e avisa', async () => {
     api(COMUM, { [PUT]: 'rede' });
     abrir('/configuracoes');

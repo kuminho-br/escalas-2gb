@@ -241,11 +241,10 @@
     --saldo-cheio: var(--color-vinho-texto);
     --saldo-cheio-topo: #F7B8B0;
   }
-  :root[data-tema='escuro'] [style*='--anel-no-claro']:not(:focus-visible) {
-    box-shadow: none;
-  }
-  :root[data-tema='escuro'] [style*='--anel-no-escuro']:not(:focus-visible) {
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6);
+  /* o foco do teclado em verde-limão também onde a peça pede o contorno ou o anel na cor do texto, que no escuro é quase branca */
+  :root[data-tema='escuro'] :focus-visible {
+    outline-color: var(--color-limao);
+    --tw-ring-color: var(--color-limao);
   }
 }
 
@@ -1521,7 +1520,20 @@
   box-shadow: inset 0 0 0 1px #2C3641;
 }
 
-/* A borda fina da cor do serviço (6.208, lib/cores.ts `anelDaCor`): entra quando a cor quase se confunde com o fundo do painel. No escuro, as regras do `@media screen` lá em cima trocam. */
-[style*='--anel-no-claro']:not(:focus-visible) {
-  box-shadow: inset 0 0 0 1px rgb(28 36 48 / 0.55);
+/* A borda fina da cor do serviço (6.208, lib/cores.ts `anelDaCor`): entra quando a cor quase se confunde com o fundo do painel. Fica na camada de base, abaixo das classes e das regras sem
+   camada: o anel de seleção, o contorno duplo da permuta e qualquer sombra da própria peça valem mais que ela. */
+@layer base {
+  :where([style*='--anel-no-claro']) {
+    box-shadow: inset 0 0 0 1px rgb(28 36 48 / 0.55);
+  }
+}
+@media screen {
+  @layer base {
+    :root[data-tema='escuro'] :where([style*='--anel-no-claro']) {
+      box-shadow: none;
+    }
+    :root[data-tema='escuro'] :where([style*='--anel-no-escuro']) {
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6);
+    }
+  }
 }

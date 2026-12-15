@@ -111,7 +111,7 @@ describe('o calendário sem coleta: a janela e o que o serviço faz (6.186.1)', 
     const cal = await abrirTela();
     const hoje = linha(cal, 13);
     expect(within(hoje).getByText('hoje')).not.toHaveClass('bg-vinho');
-    expect(hoje.className).toContain('shadow-[inset_0_3px_0_var(--color-vinho)]');
+    expect(hoje.className).toContain('shadow-[inset_0_3px_0_var(--color-vinho-texto)]');
   });
 
   it('o bloco que um serviço toca fica ocupado (cinza), com o nome do serviço no leitor de tela; clicar dá o recado e não marca', async () => {

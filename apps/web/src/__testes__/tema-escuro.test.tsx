@@ -86,6 +86,14 @@ describe('as telas internas no escuro (6.208)', () => {
     expect(css().match(/-?7px 0 8px -7px var\(--color-sombra-presa\);/g)).toHaveLength(2);
   });
 
+  it('o contador do filtro marcado das Atualizações não escreve branco sobre a ficha, que no escuro é clara', () => {
+    expect(ler('routes/_app/peculio_.atualizacoes.tsx')).not.toMatch(/bg-white|text-white/);
+  });
+
+  it('o foco do teclado é verde-limão no escuro também onde a peça pede o contorno ou o anel na cor do texto (mockup `.tm-escuro :focus-visible`)', () => {
+    expect(css()).toMatch(/\n {2}:root\[data-tema='escuro'\] :focus-visible \{\n {4}outline-color: var\(--color-limao\);\n {4}--tw-ring-color: var\(--color-limao\);/);
+  });
+
   it('os realces translúcidos usam a cor do realce (preta no claro, branca no escuro)', () => {
     expect(acha((l) => /bg-black\/\[/.test(l))).toEqual([]);
   });

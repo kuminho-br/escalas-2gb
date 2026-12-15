@@ -31,16 +31,28 @@ export function TemaDaConta() {
   const avisar = useAviso();
   const id = useId();
   const ultimo = useRef(0);
+  // uma gravação por vez, na ordem dos cliques: uma resposta atrasada não devolve a conta a uma escolha antiga
+  const fila = useRef<Promise<unknown>>(Promise.resolve());
+  const naConta = useRef<Tema | null>(null);
+
+  /** A tela e a resposta guardada do `/api/eu` andam juntas: a próxima entrada numa tela não desfaz a escolha. */
+  const mostrar = (tema: Tema) => {
+    aplicarTema(tema);
+    queryClient.setQueryData(consultaEu.queryKey, (eu) => (eu ? { ...eu, tema } : eu));
+  };
 
   const escolher = (tema: Tema) => {
     const pedido = (ultimo.current += 1);
-    aplicarTema(tema);
-    pedir<void>('PUT', '/api/eu/preferencias', { tema })
-      // a resposta guardada do `/api/eu` passa a dizer o que a conta tem agora (a próxima entrada na tela não desfaz a escolha)
-      .then(() => queryClient.setQueryData(consultaEu.queryKey, (eu) => (eu ? { ...eu, tema } : eu)))
+    naConta.current ??= queryClient.getQueryData(consultaEu.queryKey)?.tema ?? 'padrao';
+    mostrar(tema);
+    fila.current = fila.current
+      .then(() => pedir<void>('PUT', '/api/eu/preferencias', { tema }))
+      .then(() => {
+        naConta.current = tema;
+      })
       .catch((e: unknown) => {
         // volta ao que a conta tem, a não ser que a pessoa já tenha escolhido outra vez
-        if (pedido === ultimo.current) aplicarTema(queryClient.getQueryData(consultaEu.queryKey)?.tema ?? 'padrao');
+        if (pedido === ultimo.current) mostrar(naConta.current!);
         avisar({ texto: mensagemDe(e), erro: true });
       });
   };
