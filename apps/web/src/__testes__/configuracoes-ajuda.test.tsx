@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
-// 6.91, Tarefa 4: a seção "Ajuda" nas Configurações da escala: os 15 textos com a origem de cada um, "Mudar" e "Voltar ao texto de cima". Dados fictícios.
+// 6.91, Tarefa 4: a seção "Ajuda" nas Configurações da escala: os 16 textos com a origem de cada um, "Mudar" e "Voltar ao texto de cima". Dados fictícios.
 const GESTOR: EuDaApi = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor', unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
 const inicial = (chave: ChaveDeAjuda): TextoDeAjuda => ({ chave, rotulo: ROTULO_DA_AJUDA[chave], texto: `Texto inicial de ${ROTULO_DA_AJUDA[chave]}.`, origem: 'inicial', deQuem: null });
 const DE_CIMA: Record<string, TextoDeAjuda> = { cotas: { ...inicial('cotas'), texto: 'Cotas, segundo o 2º GB.', origem: 'herdada', deQuem: { id: 'u-gb', sigla: '2º GB' } } };
@@ -44,12 +44,12 @@ const linha = async (rotulo: string) => (await screen.findByText(rotulo, { selec
 afterEach(() => localStorage.clear());
 
 describe('a seção Ajuda nas Configurações da escala (6.91)', () => {
-  it('a seção Ajuda lista as 15 chaves com a origem de cada texto', async () => {
+  it('a seção Ajuda lista as 16 chaves com a origem de cada texto', async () => {
     api();
     aba();
     await linha('Grade geral');
     const itens = screen.getAllByRole('listitem').filter((li) => li.querySelector('[data-rotulo-da-ajuda]'));
-    expect(itens).toHaveLength(15);
+    expect(itens).toHaveLength(16);
     expect(itens.map((li) => li.querySelector('[data-rotulo-da-ajuda]')!.textContent)).toEqual(CHAVES_DE_AJUDA.map((c) => ROTULO_DA_AJUDA[c]));
     expect(within(await linha('Grade geral')).getByText('Desta unidade')).toBeInTheDocument();
     expect(within(await linha('Cotas')).getByText('Vem do 2º GB')).toBeInTheDocument();
