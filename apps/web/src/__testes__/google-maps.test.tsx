@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { aoLimite, carregarGoogleMaps, chaveDoGoogle, limiteDoDiaAtingido, MapaIndisponivel, registrarLimiteDoDia } from '@/lib/google-maps';
+import { aoLimite, carregarGoogleMaps, chaveDoGoogle, esquecerLimiteDoDia, limiteDoDiaAtingido, MapaIndisponivel, registrarLimiteDoDia } from '@/lib/google-maps';
 import { hoje } from '@/lib/meses';
 
 // 6.210.3: o Google Maps só carrega quando alguém pede, e nunca sem a chave (que é da conta da unidade: aqui só uma fictícia). Nenhuma chamada ao Google nos testes.
@@ -87,6 +87,31 @@ describe('com a chave', () => {
     localStorage.setItem('escalas2gb.mapa-limite', '2000-01-01');
     expect(limiteDoDiaAtingido()).toBe(false);
     expect(localStorage.getItem('escalas2gb.mapa-limite')).not.toBe(hoje() + 'x');
+  });
+
+  it('esquecer o limite deixa tentar de novo (a chave pode ter sido corrigida no Google Cloud)', async () => {
+    registrarLimiteDoDia();
+    esquecerLimiteDoDia();
+    expect(limiteDoDiaAtingido()).toBe(false);
+  });
+
+  it('o script que não responde em 15 s falha com "falhou" e deixa tentar de novo', async () => {
+    vi.stubEnv('VITE_GOOGLE_MAPS_KEY', 'chave-ficticia-de-teste');
+    vi.useFakeTimers();
+    try {
+      const p = recusa(carregarGoogleMaps());
+      await vi.advanceTimersByTimeAsync(15_001);
+      expect(await p).toBe('falhou');
+      expect(scripts()).toHaveLength(0);
+      const outra = carregarGoogleMaps();
+      expect(scripts()).toHaveLength(1);
+      // termina o carregamento, para não deixar pedido pendente para o teste seguinte
+      janela.google = { maps: {} };
+      (janela.__iniciarGoogleMaps as () => void)();
+      await outra;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('o Google avisa que a chave ou a cota falhou (gm_authFailure): vira limite do dia e quem escuta é avisado', async () => {

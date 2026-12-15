@@ -12,8 +12,8 @@ import { CampoDoFormulario } from './Opcoes';
 const MINIMO_DE_LETRAS = 3;
 const PAUSA_DA_DIGITACAO = 400;
 const MAXIMO_DE_SUGESTOES = 5;
-/** O Google diz que a cota acabou ou que a chave foi recusada: o resto do dia segue sem sugestão. */
-const SEM_COTA = /OVER_QUERY_LIMIT|RESOURCE_EXHAUSTED|REQUEST_DENIED|PERMISSION_DENIED|quota|429/i;
+/** O Google diz que a cota acabou: o resto do dia segue sem sugestão. Uma chave ou uma API recusada (REQUEST_DENIED) é configuração, não cota: só deixa a lista vazia. */
+const SEM_COTA = /OVER_QUERY_LIMIT|RESOURCE_EXHAUSTED|quota|429/i;
 export const AVISO_DO_LIMITE = 'As sugestões voltam amanhã. Escreva o endereço inteiro.';
 
 const textoDe = (s: SugestaoDoGoogle) => s.placePrediction?.text.text ?? '';
@@ -61,7 +61,7 @@ function useSugestoes(texto: string, pedir: boolean) {
     semCota,
     limpar: () => {
       setLista([]);
-      // a sessão de sugestões acaba quando a pessoa escolhe: a próxima digitação abre outra (o Google cobra por sessão)
+      // a sessão de sugestões acaba quando a pessoa escolhe: a próxima digitação abre outra (a sessão agrupa as sugestões de uma digitação; a pausa e o mínimo de letras é que seguram o número de pedidos)
       sessao.current = null;
     },
   };

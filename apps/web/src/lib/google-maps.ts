@@ -70,6 +70,15 @@ export function registrarLimiteDoDia(): void {
   ouvintes.forEach((f) => f());
 }
 
+/** Esquece a marca do limite do dia: a pessoa quer tentar de novo (a chave ou a restrição pode ter sido corrigida no Google Cloud). Se o Google ainda recusar, a marca volta. */
+export function esquecerLimiteDoDia(): void {
+  try {
+    localStorage.removeItem(CHAVE_DO_LIMITE);
+  } catch {
+    // sem armazenamento: nada a esquecer
+  }
+}
+
 /** Quem quer saber quando o limite chega (devolve como parar de escutar). */
 export function aoLimite(f: () => void): () => void {
   ouvintes.add(f);
@@ -77,6 +86,8 @@ export function aoLimite(f: () => void): () => void {
 }
 
 const CALLBACK = '__iniciarGoogleMaps';
+/** O script que não responde nesse prazo (conexão de celular que trava) falha como os outros: a pessoa pode tentar de novo. */
+const PRAZO_DO_SCRIPT_MS = 15_000;
 let carregando: Promise<GoogleMaps> | null = null;
 
 const doGoogle = (): GoogleMaps | undefined => (window as unknown as { google?: { maps?: GoogleMaps } }).google?.maps;
@@ -97,14 +108,21 @@ export function carregarGoogleMaps(): Promise<GoogleMaps> {
   carregando = new Promise<GoogleMaps>((resolve, reject) => {
     const script = document.createElement('script');
     const parametros = new URLSearchParams({ key: chave, loading: 'async', v: 'weekly', language: 'pt-BR', region: 'BR', callback: CALLBACK });
+    const prazo = setTimeout(() => {
+      script.remove();
+      carregando = null;
+      reject(new MapaIndisponivel('falhou'));
+    }, PRAZO_DO_SCRIPT_MS);
     janela[CALLBACK] = () => {
       // carregado: daqui em diante vale o que a página já tem
+      clearTimeout(prazo);
       carregando = null;
       resolve(doGoogle()!);
     };
     script.src = `https://maps.googleapis.com/maps/api/js?${parametros}`;
     script.async = true;
     script.addEventListener('error', () => {
+      clearTimeout(prazo);
       script.remove();
       carregando = null;
       reject(new MapaIndisponivel('falhou'));

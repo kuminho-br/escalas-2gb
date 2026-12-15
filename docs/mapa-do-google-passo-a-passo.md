@@ -23,13 +23,13 @@ Não ative outros: o sistema não usa.
 
 1. **APIs e serviços › Credenciais › Criar credenciais › Chave de API**.
 2. Abra a chave criada e, antes de qualquer outra coisa, **restrinja**:
-   - **Restrições de aplicativo: Sites (referenciadores HTTP).** Acrescente o endereço do sistema com `/*` no fim (por exemplo `https://endereco-do-sistema.vercel.app/*`) e, se quiser testar nas prévias, o das prévias.
+   - **Restrições de aplicativo: Sites (referenciadores HTTP).** Acrescente o endereço do sistema com `/*` no fim (por exemplo `https://endereco-do-sistema.vercel.app/*`). **Nunca** use um curinga como `*.vercel.app/*`: ele libera a chave para qualquer site da Vercel. Para testar prévias ou a sua máquina (`http://localhost:5173/*`), crie uma **segunda chave**, só de testes, com as mesmas restrições de API e os endereços de teste, e use essa nas prévias e no `.env.local`.
    - **Restrições de API: Restringir chave**, marcando só as duas do passo 2.
 3. Salve. A chave fica visível no navegador de quem abre o mapa, é assim que o Google funciona; é a restrição por endereço que a protege.
 
 ## 4. Limite diário de uso
 
-Em **APIs e serviços › Maps JavaScript API › Cotas e limites do sistema** (e o mesmo na Places API (New)), reduza as **solicitações por dia** para um número que caiba no uso gratuito do mês dividido por 30. Quando o limite do dia chega, o Google recusa a chave, o sistema mostra "O mapa volta amanhã" e o serviço segue pelo endereço escrito. Amanhã volta sozinho.
+Em **APIs e serviços › Maps JavaScript API › Cotas e limites do sistema** (e o mesmo na Places API (New)), reduza as **solicitações por dia** (no Maps JavaScript API, os carregamentos de mapa; na Places API (New), as sugestões de endereço; confira os nomes no console, que o Google muda) para um número que caiba no uso gratuito do mês dividido por 30. Quando o limite do dia chega, o Google recusa a chave, o sistema mostra "O mapa volta amanhã" e o serviço segue pelo endereço escrito. Amanhã volta sozinho. O mesmo aviso aparece quando o Google recusa a chave por outro motivo (veja o passo 8).
 
 ## 5. Alerta de gasto
 
@@ -52,10 +52,10 @@ Depois, **refaça o deploy** (Deployments › Redeploy): as variáveis que come�
 
 ## 8. Conferir
 
-Abra Ocorrências › **Mapa**. Se o mapa aparece com os pontos, está ligado. Se aparecer "O mapa ainda não está ligado", a variável não chegou ao deploy (confira o nome e refaça o deploy). Se aparecer "Não deu para carregar o mapa", confira se o endereço do sistema está nos referenciadores do passo 3.
+Abra Ocorrências › **Mapa**. Se o mapa aparece com os pontos, está ligado. Se aparecer "O mapa ainda não está ligado", a variável não chegou ao deploy (confira o nome e refaça o deploy). Se aparecer "Não deu para carregar o mapa", é a conexão ou o script que não chegou: tente de novo. Se já na primeira vez aparecer **"O mapa volta amanhã"**, o Google recusou a chave: confira se o endereço do sistema está nos referenciadores do passo 3, se as duas APIs do passo 2 estão ativas e se o faturamento está ligado. Depois de corrigir, toque em **Tentar de novo** (ele esquece a recusa guardada no aparelho).
 
 ## Desligar ou trocar a chave
 
 - **Desligar:** apague `VITE_GOOGLE_MAPS_KEY` na Vercel e refaça o deploy.
 - **Chave vazou ou apareceu onde não devia:** no Google Cloud, apague a chave (Credenciais) e crie outra com as mesmas restrições; troque o valor na Vercel e refaça o deploy.
-- **Para testar na sua máquina:** ponha as mesmas variáveis num arquivo `.env.local` em `apps/web` (ele não vai para o repositório) e reinicie o site local.
+- **Para testar na sua máquina:** ponha as variáveis, com a chave de testes do passo 3, num arquivo `.env.local` em `apps/web` (ele não vai para o repositório) e reinicie o site local.

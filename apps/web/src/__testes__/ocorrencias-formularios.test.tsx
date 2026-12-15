@@ -565,6 +565,19 @@ describe('o endereço e as coordenadas', () => {
       google.remover();
     });
 
+    it('a chave recusada nas sugestões (REQUEST_DENIED) não vira o limite do dia: o mapa segue disponível', async () => {
+      vi.stubEnv('VITE_GOOGLE_MAPS_KEY', 'chave-ficticia-de-teste');
+      localStorage.clear();
+      const google = googleDeMentira({ falhaDasSugestoes: new Error('REQUEST_DENIED') });
+      const { janela } = await abrirNova();
+      await userEvent.type(within(janela).getByLabelText('Endereço (opcional)'), 'Rua das Ac');
+      await waitFor(() => expect(google.textos).toHaveLength(1));
+      await new Promise((r) => setTimeout(r, 100));
+      expect(limiteDoDiaAtingido()).toBe(false);
+      google.remover();
+      localStorage.clear();
+    });
+
     it('o limite do dia nas sugestões: avisa, guarda o limite e não pede mais; o endereço escrito segue valendo', async () => {
       vi.stubEnv('VITE_GOOGLE_MAPS_KEY', 'chave-ficticia-de-teste');
       localStorage.clear();

@@ -2,6 +2,7 @@
 import type { EstadoDaOcorrencia } from 'contratos';
 import { Ambulance, Ban, Car, MapPinOff, Truck } from 'lucide-react';
 import { Button } from '@/componentes/ui/button';
+import { esquecerLimiteDoDia } from '@/lib/google-maps';
 import { cn } from '@/lib/utils';
 import { ESTADOS } from './formatos';
 
@@ -28,7 +29,7 @@ export function IconeDaViatura({ tipo, className }: { tipo: string | null; class
 export function AvisoDeMapa({ motivo, aoTentarDeNovo }: { motivo: 'sem-chave' | 'limite' | 'falhou'; aoTentarDeNovo?: () => void }) {
   const { titulo, texto } = {
     'sem-chave': { titulo: 'O mapa ainda não está ligado', texto: 'As ocorrências continuam normais: use o endereço escrito e o "Traçar rota", que abre o aplicativo de mapas do celular. Quem cuida do sistema liga o mapa.' },
-    limite: { titulo: 'O mapa volta amanhã', texto: 'O limite de uso de hoje acabou. As ocorrências continuam normais: use o endereço escrito e o "Traçar rota", que abre o aplicativo de mapas do celular.' },
+    limite: { titulo: 'O mapa volta amanhã', texto: 'O Google recusou o mapa hoje: o limite de uso do dia acabou ou a chave precisa de ajuste. As ocorrências continuam normais: use o endereço escrito e o "Traçar rota", que abre o aplicativo de mapas do celular.' },
     falhou: { titulo: 'Não deu para carregar o mapa', texto: 'Confira a conexão e tente de novo. Enquanto isso, use o endereço escrito e o "Traçar rota".' },
   }[motivo];
   return (
@@ -36,8 +37,16 @@ export function AvisoDeMapa({ motivo, aoTentarDeNovo }: { motivo: 'sem-chave' | 
       <MapPinOff aria-hidden className="size-11 text-apagado" strokeWidth={1.4} />
       <h3 className="font-cond text-bloco leading-6.5 font-semibold">{titulo}</h3>
       <p className="max-w-[52ch] text-apagado">{texto}</p>
-      {motivo === 'falhou' && aoTentarDeNovo && (
-        <Button type="button" variant="secundario" onClick={aoTentarDeNovo}>
+      {aoTentarDeNovo && (motivo === 'falhou' || motivo === 'limite') && (
+        <Button
+          type="button"
+          variant="secundario"
+          onClick={() => {
+            // o limite do dia pode ter sido uma chave ou uma restrição errada, já corrigida: esquece a marca e tenta; se o Google ainda recusar, a marca volta
+            if (motivo === 'limite') esquecerLimiteDoDia();
+            aoTentarDeNovo();
+          }}
+        >
           Tentar de novo
         </Button>
       )}

@@ -113,9 +113,19 @@ describe('com a chave', () => {
     apiDeOcorrencias(DADOS());
     abrir('/ocorrencias/mapa');
     expect(await screen.findByText('O mapa volta amanhã')).toBeInTheDocument();
-    expect(screen.getByText(/O limite de uso de hoje acabou/)).toBeInTheDocument();
+    expect(screen.getByText(/O Google recusou o mapa hoje/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Abrir o mapa' })).not.toBeInTheDocument();
     expect(scripts()).toHaveLength(0);
+  });
+
+  it('o limite do dia deixa tentar de novo (a chave pode ter sido corrigida): apaga a marca e pede o mapa', async () => {
+    registrarLimiteDoDia();
+    apiDeOcorrencias(DADOS());
+    abrir('/ocorrencias/mapa');
+    await screen.findByText('O mapa volta amanhã');
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(limiteDoDiaAtingido()).toBe(false);
+    expect(await screen.findByRole('button', { name: 'Abrir o mapa' })).toBeInTheDocument();
   });
 
   it('o limite que chega com o mapa aberto (o Google recusa a cota) troca a tela pelo estado do limite', async () => {
