@@ -25,7 +25,7 @@ import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
-import { alocacoesDaJanela, type AlocacaoDaJanela, horariosDaUnidade, type HorariosDeChoque, nomeNoMotor, type ServicoNoChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
+import { alocacoesDaJanela, type AlocacaoDaJanela, horariosDaUnidade, type HorariosDeChoque, type JanelaLida, nomeNoMotor, type ServicoNoChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
 import { noAlcanceNoDia, noAlcanceNoPeriodo } from './alcance-de-escalas.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
 import { nomeDaVaga } from './vagas.ts';
@@ -166,7 +166,7 @@ export async function turnosDaFaixa(c: Consulta, escalaId: string | null, unidad
  * Avalia, para uma faixa e um dia, cada militar da unidade, do alcance da competência Escalas dela (6.95) e os trazidos: o motivo de não poder (ou nulo) e, por turno da faixa, o motivo de cada turno.
  * `soDaUnidade`: sem o alcance (a pré-escala do Pronto segue as equipes da própria unidade). `doMes`: as leituras do mês já feitas (6.103); o resultado é o mesmo de ler no dia.
  */
-export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean; doMes?: LeiturasDoMes; /** a CNH da vaga já lida por quem avalia o mês inteiro (6.187): não se busca a composição de novo a cada dia */ cnhExigida?: string | null; /** as guarnições que o pedido já leu (6.213): a CNH da vaga e a conferência de quem acumula leem uma vez só */ memo?: MemoDoPedido } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
+export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean; doMes?: LeiturasDoMes; /** a CNH da vaga já lida por quem avalia o mês inteiro (6.187): não se busca a composição de novo a cada dia */ cnhExigida?: string | null; /** as guarnições que o pedido já leu (6.213): a CNH da vaga e a conferência de quem acumula leem uma vez só */ memo?: MemoDoPedido; /** as alocações dos militares que o pedido já leu (6.215): a janela do dia sai delas, sem ir ao banco */ janela?: JanelaLida } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
   const unidadeId = v.unidadeId;
   const turnos = v.turnos?.filter((t) => t.inicio === v.inicio && t.fim === v.fim) ?? (await turnosDaFaixa(c, v.escalaId, unidadeId, v.inicio, v.fim, v.data));
 
@@ -246,7 +246,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
   const seguinte = somarDias(v.data, 1);
   const janela = doMes
     ? doMes.alocacoes.filter((a) => a.data >= anterior && a.data <= seguinte && doDia.has(a.militarId)).map((a) => ({ ...a }))
-    : await alocacoesDaJanela(c, ids, anterior, seguinte, unidadeId);
+    : await alocacoesDaJanela(c, ids, anterior, seguinte, unidadeId, opcoes.janela);
   const todas = janela.filter((a) => !v.ignorarAlocacoes?.includes(a.id));
   somarOutrasUnidades(regras, todas);
   const porChave = new Map(todas.map((a) => [chaveAloc({ mat: a.militarId, dia: a.data, servico: a.servico, turno: a.letra }), a] as const));

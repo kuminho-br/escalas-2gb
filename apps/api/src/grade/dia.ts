@@ -17,7 +17,10 @@ import { avaliarFaixa, comMemoria, SEM_VOLUNTARIADO } from '../escala/elegibilid
 import { turnosSemEscala } from '../escala/sem-escala.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
-import { alocacoesDaJanela, horariosDaUnidade, somarOutrasUnidades, type HorariosDeChoque } from '../escala/horarios.ts';
+import { alocacoesDaJanela, horariosDaUnidade, lerJanela, somarOutrasUnidades, type HorariosDeChoque, type JanelaLida } from '../escala/horarios.ts';
+
+/** O que o pedido do painel lê uma vez e todas as suas partes usam (6.215): as guarnições (versões e vínculos) e as alocações do militar do dia anterior ao seguinte. */
+type LidoNoPedido = { memo: MemoDoPedido; janela: JanelaLida };
 
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const diaMes = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
@@ -85,8 +88,8 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
   const mes = data.slice(0, 7);
   const m = await dadosDoMilitar(c, unidadeId, militarId, data);
   if (!m) return null;
-  // 6.215: o que o pedido lê das guarnições (versões e vínculos) vale para todas as escalas e faixas dele; o painel só lê, nada o muda no meio
-  const memo = novoMemoDoPedido();
+  // 6.215: o painel só lê, nada o muda no meio: o que ele lê das guarnições e das alocações do militar vale para todas as escalas e faixas dele e para a Grade de cima
+  const lido: LidoNoPedido = { memo: novoMemoDoPedido(), janela: await lerJanela(c, [militarId], somarDias(data, -1), somarDias(data, 1)) };
   const jornada = m.jornada ?? m.jornada_real ?? 'pronto';
 
   // o afastamento que cobre o dia, com o período inteiro (o painel escreve "Afastado: Férias, de 10 a 19/12/2026"). Também para quem só a busca acha (decisão de 3/12, 6.103)
@@ -143,13 +146,13 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
   // (quem saiu daqui e tira o Pronto de outra unidade) não conta
   const lotadoNoDia = !!m.jornada && !!m.desde && m.desde <= data && (m.ate === null || m.ate >= data);
   const doPronto = violacoesProntoAdm(servicos.map((s) => ({ mat: militarId, dia: data, servico: s.servico.nome, turno: s.letra })), { adm: lotadoNoDia && jornada === 'adm' ? { [militarId]: true } : {} });
-  const choques = [...(await frasesDeChoque(c, unidadeId, militarId, data, await horariosDaUnidade(c, unidadeId, data.slice(0, 7)))), ...new Set(doPronto.map((v) => v.texto))];
+  const choques = [...(await frasesDeChoque(c, unidadeId, militarId, data, await horariosDaUnidade(c, unidadeId, data.slice(0, 7)), lido.janela)), ...new Set(doPronto.map((v) => v.texto))];
 
   // o afastado também tem opções: dá para escalar mesmo assim (o painel mostra o aviso e manda `mesmoAfastado`); nada é bloqueado
   // fora do vínculo no dia (6.95): o painel mostra os serviços e o motivo, sem opções
-  const daLinha = m.pode_lancar ? await opcoesDoDia(c, unidadeId, militarId, data, mes, cnhParaEscala(m), memo, !!afastamento) : [];
+  const daLinha = m.pode_lancar ? await opcoesDoDia(c, unidadeId, militarId, data, mes, cnhParaEscala(m), lido, !!afastamento) : [];
   // 6.121: na linha de uma unidade de baixo, aberta da Grade de cima, também as escalas da unidade da Grade em que ele pode entrar
-  const opcoes = daGrade === unidadeId ? daLinha : await comAsDaGrade(c, daLinha, daGrade, militarId, data, mes, memo, !!afastamento);
+  const opcoes = daGrade === unidadeId ? daLinha : await comAsDaGrade(c, daLinha, daGrade, militarId, data, mes, lido, !!afastamento);
 
   // 6.96: quem não é lotado aqui (um trazido de outra unidade) leva o rótulo da lotação dele. 6.99: também quem saiu da unidade no meio do mês, nos dias depois da saída (e antes da chegada).
   // 6.121: é a lotação que cobre o dia, fora da unidade do painel e da árvore dela; se nenhuma de fora cobre o dia, não aparece
@@ -186,10 +189,10 @@ const semOsTurnos = (opcoes: OpcaoDeServico[], fora: (o: OpcaoDeServico, s: Serv
  * As opções da linha de baixo com as da unidade da Grade (6.121), na elegibilidade de quando ela escala o militar sem o botão. As da unidade da Grade levam a sigla e lançam nela (`unidadeId`). Sem
  * repetir o mesmo serviço e turno: a escala (ou o serviço sem escala) que é da própria unidade da Grade, lida também pela linha, fica a da Grade; nos outros casos, fica a da linha.
  */
-async function comAsDaGrade(c: Consulta, daLinha: OpcaoDeServico[], daGrade: string, militarId: string, data: string, mes: string, memo: MemoDoPedido, afastado: boolean): Promise<OpcaoDeServico[]> {
+async function comAsDaGrade(c: Consulta, daLinha: OpcaoDeServico[], daGrade: string, militarId: string, data: string, mes: string, lido: LidoNoPedido, afastado: boolean): Promise<OpcaoDeServico[]> {
   const m = await dadosDoMilitar(c, daGrade, militarId, data);
   if (!m?.pode_lancar) return daLinha;
-  const deCima = await opcoesDoDia(c, daGrade, militarId, data, mes, cnhParaEscala(m), memo, afastado);
+  const deCima = await opcoesDoDia(c, daGrade, militarId, data, mes, cnhParaEscala(m), lido, afastado);
   if (!deCima.length) return daLinha;
   const donaDe = (o: OpcaoDeServico) => o.escalaId ?? o.servicos[0]!.servicoId;
   const { rows } = await c.query<{ sigla: string; proprias: string[] }>(
@@ -207,11 +210,11 @@ async function comAsDaGrade(c: Consulta, daLinha: OpcaoDeServico[], daGrade: str
 
 /** Os choques que tocam o dia, como frases. Usa as alocações do dia anterior ao seguinte, em todas as unidades; o expediente é só o lançado pela pré-escala (6.71). */
 async function frasesDeChoque(
-  c: Consulta, unidadeId: string, militarId: string, data: string, regras: HorariosDeChoque,
+  c: Consulta, unidadeId: string, militarId: string, data: string, regras: HorariosDeChoque, lida: JanelaLida,
 ): Promise<string[]> {
   const { horarios } = regras;
   // 6.37: o choque olha todas as unidades (o serviço de outra seção leva a sigla: "Pronto (2ª SB)")
-  const janela = await alocacoesDaJanela(c, [militarId], somarDias(data, -1), somarDias(data, 1), unidadeId);
+  const janela = await alocacoesDaJanela(c, [militarId], somarDias(data, -1), somarDias(data, 1), unidadeId, lida);
   somarOutrasUnidades(regras, janela);
   const existentes: AlocChoque[] = janela.map((a) => ({ mat: militarId, dia: a.data, turno: a.letra, servico: a.servico }));
   const faixa = (servico: string, turno: string) => {
@@ -237,7 +240,7 @@ async function cotaAceitaNoDia(c: Consulta, unidadeId: string, servicoId: string
  * "Adicionar serviço neste dia": para cada escala ativa e cada faixa dos turnos dela, onde ele entra (vagas com função livre e CNH que vale para a escala, e "Sem guarnição"); depois, os serviços
  * sem escala (6.106), um turno por opção. As leituras que se repetem entre as faixas (os candidatos, os horários, o que o militar tem) vão ao banco uma vez só.
  */
-async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: string, data: string, mes: string, habilitadas: string[], memo: MemoDoPedido, ignorarAfastamento = false): Promise<OpcaoDeServico[]> {
+async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: string, data: string, mes: string, habilitadas: string[], lido: LidoNoPedido, ignorarAfastamento = false): Promise<OpcaoDeServico[]> {
   const c = comMemoria(consulta);
   const escalas = await escalasParaLeitura(c, unidadeId, mes);
   const resultado: OpcaoDeServico[] = [];
@@ -250,9 +253,9 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
         [e.id, unidadeId, data],
       )
     ).rows;
-    const vinculo = (await vinculosDaEscala(c, e.id, { unidadeId, mes }, memo)).find((v) => v.vigencia <= mes);
+    const vinculo = (await vinculosDaEscala(c, e.id, { unidadeId, mes }, lido.memo)).find((v) => v.vigencia <= mes);
     for (const f of faixas) {
-      const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, unidadeId, data, inicio: f.inicio, fim: f.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId);
+      const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, unidadeId, data, inicio: f.inicio, fim: f.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela });
       const a = avaliados[0];
       if (!a || a.militarMotivo) continue;
       // 6.72: serviço PJES ou diária só aparece se o mês tem cota dele que aceita este dia; Pronto, Saldo e Expediente (ordinários) não dependem da cota
@@ -272,7 +275,7 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
       const guarnicaoIds = (vinculo?.itens ?? []).filter((i) => i.inicio.slice(0, 5) === f.inicio && i.fim.slice(0, 5) === f.fim).map((i) => i.guarnicaoId);
       const vagas: { guarnicaoId: string; guarnicao: string; funcaoId: string; funcao: string }[] = [];
       if (guarnicaoIds.length) {
-        const versoes = await versoesDasGuarnicoes(c, guarnicaoIds, memo);
+        const versoes = await versoesDasGuarnicoes(c, guarnicaoIds, lido.memo);
         const nomes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [guarnicaoIds])).rows.map((g) => [g.id, g.nome]));
         for (const gid of guarnicaoIds) {
           const versao = versaoNoMes(versoes.get(gid) ?? [], mes);
@@ -297,7 +300,7 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
     }
   }
   for (const t of await turnosSemEscala(c, unidadeId, mes)) {
-    const { avaliados } = await avaliarFaixa(c, { escalaId: null, turnos: [t], unidadeId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId);
+    const { avaliados } = await avaliarFaixa(c, { escalaId: null, turnos: [t], unidadeId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela });
     const a = avaliados[0];
     const motivo = a?.porTurno[0]?.motivo;
     if (!a || a.militarMotivo || (motivo !== null && motivo !== SEM_VOLUNTARIADO)) continue;

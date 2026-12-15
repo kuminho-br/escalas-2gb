@@ -1,0 +1,876 @@
+{
+ "painel 2026-12-31": {
+  "daUnidade": {
+   "militar": {
+    "militarId": "#1",
+    "posto": "SD",
+    "nomeGuerra": "MIL1",
+    "matricula": "101601-1",
+    "equipe": "Alfa",
+    "jornada": "pronto",
+    "cnh": [],
+    "voluntarioPjes": false
+   },
+   "data": "2026-12-31",
+   "unidadeDeOrigem": null,
+   "afastamento": null,
+   "disponibilidade": [],
+   "servicos": [
+    {
+     "alocacaoId": "#2",
+     "escalaId": "#3",
+     "escala": "Ordinário",
+     "servico": {
+      "id": "#4",
+      "nome": "Pronto",
+      "cor": "#2F8F5B",
+      "tipo": "ordinario"
+     },
+     "letra": "B",
+     "inicio": "20:00",
+     "fim": "08:00",
+     "guarnicao": "ABT",
+     "funcao": "Motorista",
+     "acumulaCom": []
+    }
+   ],
+   "choques": [],
+   "opcoes": [
+    {
+     "escalaId": "#3",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#4",
+       "turnoId": "#5",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#6",
+     "guarnicao": "ABT",
+     "funcaoId": "#7",
+     "funcao": "Motorista"
+    },
+    {
+     "escalaId": "#3",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#4",
+       "turnoId": "#5",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#6",
+     "guarnicao": "ABT",
+     "funcaoId": "#8",
+     "funcao": "Auxiliar"
+    },
+    {
+     "escalaId": "#3",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#4",
+       "turnoId": "#5",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#9",
+     "guarnicao": "ACO",
+     "funcaoId": "#7",
+     "funcao": "Motorista"
+    },
+    {
+     "escalaId": "#3",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#4",
+       "turnoId": "#5",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#9",
+     "guarnicao": "ACO",
+     "funcaoId": "#8",
+     "funcao": "Auxiliar"
+    },
+    {
+     "escalaId": "#3",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#4",
+       "turnoId": "#5",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": null,
+     "guarnicao": null,
+     "funcaoId": null,
+     "funcao": null
+    }
+   ],
+   "semLancar": null
+  },
+  "deCima": {
+   "militar": {
+    "militarId": "#1",
+    "posto": "SD",
+    "nomeGuerra": "MIL1",
+    "matricula": "101601-1",
+    "equipe": "Alfa",
+    "jornada": "pronto",
+    "cnh": [],
+    "voluntarioPjes": false
+   },
+   "data": "2026-12-31",
+   "unidadeDeOrigem": null,
+   "afastamento": null,
+   "disponibilidade": [],
+   "servicos": [
+    {
+     "alocacaoId": "#2",
+     "escalaId": "#3",
+     "escala": "Ordinário",
+     "servico": {
+      "id": "#4",
+      "nome": "Pronto",
+      "cor": "#2F8F5B",
+      "tipo": "ordinario"
+     },
+     "letra": "B",
+     "inicio": "20:00",
+     "fim": "08:00",
+     "guarnicao": "ABT",
+     "funcao": "Motorista",
+     "acumulaCom": []
+    }
+   ],
+   "choques": [],
+   "opcoes": [
+    {
+     "escalaId": "#3",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#4",
+       "turnoId": "#5",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#6",
+     "guarnicao": "ABT",
+     "funcaoId": "#7",
+     "funcao": "Motorista"
+    },
+    {
+     "escalaId": "#3",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#4",
+       "turnoId": "#5",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#6",
+     "guarnicao": "ABT",
+     "funcaoId": "#8",
+     "funcao": "Auxiliar"
+    },
+    {
+     "escalaId": "#3",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#4",
+       "turnoId": "#5",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#9",
+     "guarnicao": "ACO",
+     "funcaoId": "#7",
+     "funcao": "Motorista"
+    },
+    {
+     "escalaId": "#3",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#4",
+       "turnoId": "#5",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#9",
+     "guarnicao": "ACO",
+     "funcaoId": "#8",
+     "funcao": "Auxiliar"
+    },
+    {
+     "escalaId": "#3",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#4",
+       "turnoId": "#5",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": null,
+     "guarnicao": null,
+     "funcaoId": null,
+     "funcao": null
+    }
+   ],
+   "semLancar": null
+  }
+ },
+ "painel 2027-01-01": {
+  "daUnidade": {
+   "militar": {
+    "militarId": "#1",
+    "posto": "SD",
+    "nomeGuerra": "MIL1",
+    "matricula": "101601-1",
+    "equipe": "Alfa",
+    "jornada": "pronto",
+    "cnh": [],
+    "voluntarioPjes": false
+   },
+   "data": "2027-01-01",
+   "unidadeDeOrigem": null,
+   "afastamento": null,
+   "disponibilidade": [],
+   "servicos": [],
+   "choques": [],
+   "opcoes": [
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#4",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#5",
+     "guarnicao": "ABT",
+     "funcaoId": "#6",
+     "funcao": "Motorista"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#4",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#5",
+     "guarnicao": "ABT",
+     "funcaoId": "#7",
+     "funcao": "Auxiliar"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#4",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#8",
+     "guarnicao": "ACO",
+     "funcaoId": "#6",
+     "funcao": "Motorista"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#4",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#8",
+     "guarnicao": "ACO",
+     "funcaoId": "#7",
+     "funcao": "Auxiliar"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#4",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": null,
+     "guarnicao": null,
+     "funcaoId": null,
+     "funcao": null
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "20:00",
+     "fim": "08:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#9",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#5",
+     "guarnicao": "ABT",
+     "funcaoId": "#6",
+     "funcao": "Motorista"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "20:00",
+     "fim": "08:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#9",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#5",
+     "guarnicao": "ABT",
+     "funcaoId": "#7",
+     "funcao": "Auxiliar"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "20:00",
+     "fim": "08:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#9",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#8",
+     "guarnicao": "ACO",
+     "funcaoId": "#6",
+     "funcao": "Motorista"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "20:00",
+     "fim": "08:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#9",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#8",
+     "guarnicao": "ACO",
+     "funcaoId": "#7",
+     "funcao": "Auxiliar"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "20:00",
+     "fim": "08:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#9",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": null,
+     "guarnicao": null,
+     "funcaoId": null,
+     "funcao": null
+    }
+   ],
+   "semLancar": null
+  },
+  "deCima": {
+   "militar": {
+    "militarId": "#1",
+    "posto": "SD",
+    "nomeGuerra": "MIL1",
+    "matricula": "101601-1",
+    "equipe": "Alfa",
+    "jornada": "pronto",
+    "cnh": [],
+    "voluntarioPjes": false
+   },
+   "data": "2027-01-01",
+   "unidadeDeOrigem": null,
+   "afastamento": null,
+   "disponibilidade": [],
+   "servicos": [],
+   "choques": [],
+   "opcoes": [
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#4",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#5",
+     "guarnicao": "ABT",
+     "funcaoId": "#6",
+     "funcao": "Motorista"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#4",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#5",
+     "guarnicao": "ABT",
+     "funcaoId": "#7",
+     "funcao": "Auxiliar"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#4",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#8",
+     "guarnicao": "ACO",
+     "funcaoId": "#6",
+     "funcao": "Motorista"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#4",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#8",
+     "guarnicao": "ACO",
+     "funcaoId": "#7",
+     "funcao": "Auxiliar"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "08:00",
+     "fim": "20:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#4",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": null,
+     "guarnicao": null,
+     "funcaoId": null,
+     "funcao": null
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "20:00",
+     "fim": "08:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#9",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#5",
+     "guarnicao": "ABT",
+     "funcaoId": "#6",
+     "funcao": "Motorista"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "20:00",
+     "fim": "08:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#9",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#5",
+     "guarnicao": "ABT",
+     "funcaoId": "#7",
+     "funcao": "Auxiliar"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "20:00",
+     "fim": "08:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#9",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#8",
+     "guarnicao": "ACO",
+     "funcaoId": "#6",
+     "funcao": "Motorista"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "20:00",
+     "fim": "08:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#9",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": "#8",
+     "guarnicao": "ACO",
+     "funcaoId": "#7",
+     "funcao": "Auxiliar"
+    },
+    {
+     "escalaId": "#2",
+     "escala": "Ordinário",
+     "inicio": "20:00",
+     "fim": "08:00",
+     "servicos": [
+      {
+       "servicoId": "#3",
+       "turnoId": "#9",
+       "nome": "Pronto",
+       "semVoluntariado": false
+      }
+     ],
+     "semVoluntariado": false,
+     "ordinario": true,
+     "guarnicaoId": null,
+     "guarnicao": null,
+     "funcaoId": null,
+     "funcao": null
+    }
+   ],
+   "semLancar": null
+  }
+ },
+ "janela direta": {
+  "secao": [
+   {
+    "id": "#1",
+    "militarId": "#2",
+    "data": "2026-12-30",
+    "servico": "Expediente (2ª SB)",
+    "tipo": "ordinario",
+    "letra": "A",
+    "inicio": "08:00",
+    "fim": "16:00",
+    "tira": false,
+    "outra": true,
+    "servicoNome": "Expediente",
+    "donaSigla": "2ª SB",
+    "emRascunho": false,
+    "escalaId": null,
+    "escala": "",
+    "distribuicao": "",
+    "unidadeId": "#3",
+    "unidadeSigla": "2ª SB",
+    "guarnicaoId": null,
+    "turnoId": "#4",
+    "servicoId": "#5",
+    "cor": "#C0392B"
+   },
+   {
+    "id": "#6",
+    "militarId": "#2",
+    "data": "2026-12-31",
+    "servico": "Pronto",
+    "tipo": "ordinario",
+    "letra": "B",
+    "inicio": "20:00",
+    "fim": "08:00",
+    "tira": false,
+    "outra": false,
+    "servicoNome": "Pronto",
+    "donaSigla": "1ª SB",
+    "emRascunho": true,
+    "escalaId": "#7",
+    "escala": "Ordinário",
+    "distribuicao": "pre_escala",
+    "unidadeId": "#8",
+    "unidadeSigla": "1ª SB",
+    "guarnicaoId": "#9",
+    "turnoId": "#10",
+    "servicoId": "#11",
+    "cor": "#2F8F5B"
+   },
+   {
+    "id": "#12",
+    "militarId": "#13",
+    "data": "2027-01-01",
+    "servico": "Pronto",
+    "tipo": "ordinario",
+    "letra": "A",
+    "inicio": "08:00",
+    "fim": "20:00",
+    "tira": false,
+    "outra": false,
+    "servicoNome": "Pronto",
+    "donaSigla": "1ª SB",
+    "emRascunho": true,
+    "escalaId": "#7",
+    "escala": "Ordinário",
+    "distribuicao": "pre_escala",
+    "unidadeId": "#8",
+    "unidadeSigla": "1ª SB",
+    "guarnicaoId": "#9",
+    "turnoId": "#14",
+    "servicoId": "#11",
+    "cor": "#2F8F5B"
+   }
+  ],
+  "irma": [
+   {
+    "id": "#1",
+    "militarId": "#2",
+    "data": "2026-12-30",
+    "servico": "Expediente",
+    "tipo": "ordinario",
+    "letra": "A",
+    "inicio": "08:00",
+    "fim": "16:00",
+    "tira": false,
+    "outra": false,
+    "servicoNome": "Expediente",
+    "donaSigla": "2ª SB",
+    "emRascunho": false,
+    "escalaId": null,
+    "escala": "",
+    "distribuicao": "",
+    "unidadeId": "#3",
+    "unidadeSigla": "2ª SB",
+    "guarnicaoId": null,
+    "turnoId": "#4",
+    "servicoId": "#5",
+    "cor": "#C0392B"
+   },
+   {
+    "id": "#6",
+    "militarId": "#2",
+    "data": "2026-12-31",
+    "servico": "Pronto (1ª SB)",
+    "tipo": "ordinario",
+    "letra": "B",
+    "inicio": "20:00",
+    "fim": "08:00",
+    "tira": false,
+    "outra": true,
+    "servicoNome": "Pronto",
+    "donaSigla": "1ª SB",
+    "emRascunho": true,
+    "escalaId": "#7",
+    "escala": "Ordinário",
+    "distribuicao": "pre_escala",
+    "unidadeId": "#8",
+    "unidadeSigla": "1ª SB",
+    "guarnicaoId": "#9",
+    "turnoId": "#10",
+    "servicoId": "#11",
+    "cor": "#2F8F5B"
+   },
+   {
+    "id": "#12",
+    "militarId": "#13",
+    "data": "2027-01-01",
+    "servico": "Pronto (1ª SB)",
+    "tipo": "ordinario",
+    "letra": "A",
+    "inicio": "08:00",
+    "fim": "20:00",
+    "tira": false,
+    "outra": true,
+    "servicoNome": "Pronto",
+    "donaSigla": "1ª SB",
+    "emRascunho": true,
+    "escalaId": "#7",
+    "escala": "Ordinário",
+    "distribuicao": "pre_escala",
+    "unidadeId": "#8",
+    "unidadeSigla": "1ª SB",
+    "guarnicaoId": "#9",
+    "turnoId": "#14",
+    "servicoId": "#11",
+    "cor": "#2F8F5B"
+   }
+  ]
+ }
+}
