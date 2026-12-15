@@ -120,8 +120,16 @@ describe('quem está de serviço e não despacha', () => {
     for (const nome of ['Atualizar andamento', 'Finalizar', 'Empenhar', 'Editar', /Saiu do local/]) expect(within(detalhe).queryByRole('button', { name: nome })).not.toBeInTheDocument();
     expect(screen.getByText('Você está de serviço e não está despachando.')).toBeInTheDocument();
     api.rotas['GET /api/ocorrencias/servico'] = { status: 200, corpo: servico({ eu: { ...DESPACHANTE, por: 'assumido' } }) };
+    // pede confirmação: cancelar não assume
     await userEvent.click(screen.getByRole('button', { name: 'Assumir o despacho' }));
-    expect(chamadasA(api.f, 'POST /api/ocorrencias/despacho/assumir')).toBe(1);
+    const confirmacao = await screen.findByRole('dialog', { name: 'Assumir o despacho até as 08h?' });
+    expect(confirmacao).toHaveTextContent('Você passa a registrar e empenhar ocorrências do grupamento até o fim deste serviço.');
+    await userEvent.click(within(confirmacao).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Assumir o despacho até as 08h?' })).not.toBeInTheDocument());
+    expect(chamadasA(api.f, 'POST /api/ocorrencias/despacho/assumir')).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Assumir o despacho' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Assumir o despacho até as 08h?' })).getByRole('button', { name: 'Assumir' }));
+    await waitFor(() => expect(chamadasA(api.f, 'POST /api/ocorrencias/despacho/assumir')).toBe(1));
     expect(await screen.findByRole('button', { name: 'Nova ocorrência' })).toBeInTheDocument();
     expect(await within(detalhe).findByRole('button', { name: 'Atualizar andamento' })).toBeInTheDocument();
     expect(screen.getByText('Você assumiu o despacho até as 08h')).toBeInTheDocument();
@@ -221,8 +229,14 @@ describe('as guarnições do dia', () => {
     });
     abrir('/ocorrencias/guarnicoes');
     await screen.findByRole('region', { name: '1ª SB' });
-    await userEvent.click(within(card('ABT 401')).getByRole('button', { name: 'Voltou ao serviço' }));
+    const voltou = within(card('ABT 401')).getByRole('button', { name: 'Voltou ao serviço' });
+    await userEvent.click(voltou);
     await waitFor(() => expect(chamadasA(api.f, 'POST /api/guarnicoes/gu-abt401/voltou')).toBe(1));
+    // o toque duplo não grava de novo: o botão fica desligado enquanto grava e uns 2 s depois
+    expect(voltou).toBeDisabled();
+    await userEvent.click(voltou);
+    expect(chamadasA(api.f, 'POST /api/guarnicoes/gu-abt401/voltou')).toBe(1);
+    await waitFor(() => expect(voltou).toBeEnabled(), { timeout: 3500 });
     await userEvent.click(within(card('ABS 103')).getByRole('button', { name: 'Baixar a ABS 103' }));
     const janela = await screen.findByRole('dialog', { name: 'Baixar a ABS 103' });
     await userEvent.click(within(janela).getByRole('button', { name: 'Baixar guarnição' }));

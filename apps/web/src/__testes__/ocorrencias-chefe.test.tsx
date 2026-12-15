@@ -357,8 +357,14 @@ describe('as outras abas do chefe', () => {
     api.rotas['GET /api/ocorrencias/servico'] = { status: 200, corpo: { ...s, guarnicoes: s.guarnicoes.map((g) => (g.id === ABT101.id ? { ...g, situacao: { tipo: 'indisponivel', motivo: 'Baixada: Pane elétrica' }, baixa: { motivo: 'Pane elétrica', desde: quando('18h52'), previsaoDeVolta: null } } : g)) } };
     await userEvent.click(within(janela).getByRole('button', { name: 'Baixar guarnição' }));
     expect(await screen.findByText('Pane elétrica, desde 18h52.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Voltou ao serviço' }));
+    const voltou = screen.getByRole('button', { name: 'Voltou ao serviço' });
+    await userEvent.click(voltou);
     await waitFor(() => expect(chamadasA(api.f, 'POST /api/guarnicoes/gu-abt101/voltou')).toBe(1));
+    // o toque duplo não grava de novo: o botão fica desligado enquanto grava e uns 2 s depois
+    expect(voltou).toBeDisabled();
+    await userEvent.click(voltou);
+    expect(chamadasA(api.f, 'POST /api/guarnicoes/gu-abt101/voltou')).toBe(1);
+    await waitFor(() => expect(voltou).toBeEnabled(), { timeout: 3500 });
   });
 });
 

@@ -45,7 +45,7 @@ export function PainelDasGuarnicoes({ guarnicoes, ocorrencias, unidades, aoBaixa
   unidades: CatalogosDeOcorrencias['unidades'];
   aoBaixar: (g: GuarnicaoDoDia) => void;
   aoVoltar: (g: GuarnicaoDoDia) => void;
-  voltando: boolean;
+  voltando: (g: GuarnicaoDoDia) => boolean;
 }) {
   // as SBs na ordem do catálogo; a que não estiver nele vai para o fim, pela sigla
   const ordem = (sigla: string) => {
@@ -62,7 +62,7 @@ export function PainelDasGuarnicoes({ guarnicoes, ocorrencias, unidades, aoBaixa
             {guarnicoes
               .filter((g) => g.unidadeSigla === sigla)
               .map((g) => (
-                <CartaoDaGuarnicaoDoDia key={g.id} guarnicao={g} ocorrencias={ocorrencias} aoBaixar={aoBaixar} aoVoltar={aoVoltar} voltando={voltando} />
+                <CartaoDaGuarnicaoDoDia key={g.id} guarnicao={g} ocorrencias={ocorrencias} aoBaixar={aoBaixar} aoVoltar={aoVoltar} voltando={voltando(g)} />
               ))}
           </ul>
         </section>
