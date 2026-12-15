@@ -61,6 +61,7 @@ import { Route as AppOcorrenciasEspelhoRouteImport } from './routes/_app/ocorren
 import { Route as AppOcorrenciasGuarnicoesRouteImport } from './routes/_app/ocorrencias/guarnicoes'
 import { Route as AppOcorrenciasHistoricoRouteImport } from './routes/_app/ocorrencias/historico'
 import { Route as AppOcorrenciasIncendiosFlorestaisRouteImport } from './routes/_app/ocorrencias/incendios-florestais'
+import { Route as AppOcorrenciasMapaRouteImport } from './routes/_app/ocorrencias/mapa'
 import { Route as AppOcorrenciasTabelaRouteImport } from './routes/_app/ocorrencias/tabela'
 import { Route as AppOcorrenciasAreaDeAtendimentoRouteImport } from './routes/_app/ocorrencias_.area-de-atendimento'
 import { Route as AppOcorrenciasClassificacaoRouteImport } from './routes/_app/ocorrencias_.classificacao'
@@ -346,6 +347,11 @@ const AppOcorrenciasIncendiosFlorestaisRoute =
     path: '/ocorrencias/incendios-florestais',
     getParentRoute: () => AppRoute,
   } as any)
+const AppOcorrenciasMapaRoute = AppOcorrenciasMapaRouteImport.update({
+  id: '/ocorrencias/mapa',
+  path: '/ocorrencias/mapa',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppOcorrenciasTabelaRoute = AppOcorrenciasTabelaRouteImport.update({
   id: '/ocorrencias/tabela',
   path: '/ocorrencias/tabela',
@@ -504,6 +510,7 @@ export interface FileRoutesByFullPath {
   '/ocorrencias/guarnicoes': typeof AppOcorrenciasGuarnicoesRoute
   '/ocorrencias/historico': typeof AppOcorrenciasHistoricoRoute
   '/ocorrencias/incendios-florestais': typeof AppOcorrenciasIncendiosFlorestaisRoute
+  '/ocorrencias/mapa': typeof AppOcorrenciasMapaRoute
   '/ocorrencias/tabela': typeof AppOcorrenciasTabelaRoute
   '/ocorrencias/area-de-atendimento': typeof AppOcorrenciasAreaDeAtendimentoRoute
   '/ocorrencias/classificacao': typeof AppOcorrenciasClassificacaoRoute
@@ -574,6 +581,7 @@ export interface FileRoutesByTo {
   '/ocorrencias/guarnicoes': typeof AppOcorrenciasGuarnicoesRoute
   '/ocorrencias/historico': typeof AppOcorrenciasHistoricoRoute
   '/ocorrencias/incendios-florestais': typeof AppOcorrenciasIncendiosFlorestaisRoute
+  '/ocorrencias/mapa': typeof AppOcorrenciasMapaRoute
   '/ocorrencias/tabela': typeof AppOcorrenciasTabelaRoute
   '/ocorrencias/area-de-atendimento': typeof AppOcorrenciasAreaDeAtendimentoRoute
   '/ocorrencias/classificacao': typeof AppOcorrenciasClassificacaoRoute
@@ -649,6 +657,7 @@ export interface FileRoutesById {
   '/_app/ocorrencias/guarnicoes': typeof AppOcorrenciasGuarnicoesRoute
   '/_app/ocorrencias/historico': typeof AppOcorrenciasHistoricoRoute
   '/_app/ocorrencias/incendios-florestais': typeof AppOcorrenciasIncendiosFlorestaisRoute
+  '/_app/ocorrencias/mapa': typeof AppOcorrenciasMapaRoute
   '/_app/ocorrencias/tabela': typeof AppOcorrenciasTabelaRoute
   '/_app/ocorrencias_/area-de-atendimento': typeof AppOcorrenciasAreaDeAtendimentoRoute
   '/_app/ocorrencias_/classificacao': typeof AppOcorrenciasClassificacaoRoute
@@ -725,6 +734,7 @@ export interface FileRouteTypes {
     | '/ocorrencias/guarnicoes'
     | '/ocorrencias/historico'
     | '/ocorrencias/incendios-florestais'
+    | '/ocorrencias/mapa'
     | '/ocorrencias/tabela'
     | '/ocorrencias/area-de-atendimento'
     | '/ocorrencias/classificacao'
@@ -795,6 +805,7 @@ export interface FileRouteTypes {
     | '/ocorrencias/guarnicoes'
     | '/ocorrencias/historico'
     | '/ocorrencias/incendios-florestais'
+    | '/ocorrencias/mapa'
     | '/ocorrencias/tabela'
     | '/ocorrencias/area-de-atendimento'
     | '/ocorrencias/classificacao'
@@ -869,6 +880,7 @@ export interface FileRouteTypes {
     | '/_app/ocorrencias/guarnicoes'
     | '/_app/ocorrencias/historico'
     | '/_app/ocorrencias/incendios-florestais'
+    | '/_app/ocorrencias/mapa'
     | '/_app/ocorrencias/tabela'
     | '/_app/ocorrencias_/area-de-atendimento'
     | '/_app/ocorrencias_/classificacao'
@@ -1272,6 +1284,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppOcorrenciasIncendiosFlorestaisRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/ocorrencias/mapa': {
+      id: '/_app/ocorrencias/mapa'
+      path: '/ocorrencias/mapa'
+      fullPath: '/ocorrencias/mapa'
+      preLoaderRoute: typeof AppOcorrenciasMapaRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/ocorrencias/tabela': {
       id: '/_app/ocorrencias/tabela'
       path: '/ocorrencias/tabela'
@@ -1518,6 +1537,7 @@ interface AppRouteChildren {
   AppOcorrenciasGuarnicoesRoute: typeof AppOcorrenciasGuarnicoesRoute
   AppOcorrenciasHistoricoRoute: typeof AppOcorrenciasHistoricoRoute
   AppOcorrenciasIncendiosFlorestaisRoute: typeof AppOcorrenciasIncendiosFlorestaisRoute
+  AppOcorrenciasMapaRoute: typeof AppOcorrenciasMapaRoute
   AppOcorrenciasTabelaRoute: typeof AppOcorrenciasTabelaRoute
   AppOcorrenciasAreaDeAtendimentoRoute: typeof AppOcorrenciasAreaDeAtendimentoRoute
   AppOcorrenciasClassificacaoRoute: typeof AppOcorrenciasClassificacaoRoute
@@ -1581,6 +1601,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppOcorrenciasHistoricoRoute: AppOcorrenciasHistoricoRoute,
   AppOcorrenciasIncendiosFlorestaisRoute:
     AppOcorrenciasIncendiosFlorestaisRoute,
+  AppOcorrenciasMapaRoute: AppOcorrenciasMapaRoute,
   AppOcorrenciasTabelaRoute: AppOcorrenciasTabelaRoute,
   AppOcorrenciasAreaDeAtendimentoRoute: AppOcorrenciasAreaDeAtendimentoRoute,
   AppOcorrenciasClassificacaoRoute: AppOcorrenciasClassificacaoRoute,

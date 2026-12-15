@@ -18,6 +18,7 @@ import {
   History,
   LayoutGrid,
   ListTree,
+  Map as MapIcon,
   MapPinned,
   Medal,
   Network,
@@ -194,6 +195,7 @@ export const MODULOS: Modulo[] = [
       [
         { nome: 'Ocorrências', icone: Siren, para: '/ocorrencias', exato: true },
         { nome: 'Guarnições do dia', icone: Truck, para: '/ocorrencias/guarnicoes' },
+        { nome: 'Mapa', icone: MapIcon, para: '/ocorrencias/mapa' },
       ],
       // os números (6.210.4): a Tabela e o Histórico são a mesma tela, o Espelho do Mapa e o relatório de Incêndios florestais saem das finalizadas
       [

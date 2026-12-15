@@ -261,7 +261,7 @@ describe('a carta e o menu do módulo', () => {
     expect(modulo().ve(SOLDADO)).toBe(true);
     // o serviço e os números (6.210.4) são de todos; as listas, de quem cuida
     expect(nomes(SOLDADO)).toEqual([
-      [['Ocorrências', '/ocorrencias'], ['Guarnições do dia', '/ocorrencias/guarnicoes']],
+      [['Ocorrências', '/ocorrencias'], ['Guarnições do dia', '/ocorrencias/guarnicoes'], ['Mapa', '/ocorrencias/mapa']],
       [['Tabela', '/ocorrencias/tabela'], ['Histórico', '/ocorrencias/historico'], ['Espelho do Mapa', '/ocorrencias/espelho'], ['Incêndios florestais', '/ocorrencias/incendios-florestais']],
     ]);
     const gestor = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
