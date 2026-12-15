@@ -15,3 +15,4 @@ Situação: `rascunho` (registrada, com perguntas em aberto), `modelada` (esclar
 | [Quiz da instrução](quiz.md) | usuário, 29/11/2026 | em produção no Laboratório (6.118); saída para o real modelada em 14/12 |
 | [Enquete dos destaques do 2º GB](enquete-destaques.md) | usuário, 05/12/2026 | no roadmap (6.122 e 6.123, em produção) |
 | [Painel do mês das escalas](painel-do-mes.md) | usuário, 07/12/2026 | modelada, com mockup aprovado (urgente) |
+| [Registro de ocorrências do 2º GB](ocorrencias.md) | usuário, 14/12/2026 | modelada |
