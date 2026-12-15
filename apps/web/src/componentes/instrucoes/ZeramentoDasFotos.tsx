@@ -31,12 +31,12 @@ export function ZeramentoDasFotos({ unidadeId, sigla }: { unidadeId: string; sig
   });
 
   return (
-    <section aria-labelledby="cron-fotos" className="grid gap-2 rounded-xl border border-linha bg-superficie p-4">
+    <section aria-labelledby="cron-fotos" className="grid max-w-xl gap-2 rounded-xl border border-linha bg-superficie p-4">
       <h2 id="cron-fotos" className="font-cond text-nome font-semibold">Fotos guardadas</h2>
       <ul className="grid gap-2">
         {meses.map((m) => (
           <li key={m.mes} className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-corpo">{nomeDoMes(m.mes)}: {m.fotos} {m.fotos === 1 ? 'foto' : 'fotos'}</span>
+            <span className="inline-block text-corpo first-letter:uppercase">{nomeDoMes(m.mes)}: {m.fotos} {m.fotos === 1 ? 'foto' : 'fotos'}</span>
             <Button type="button" variant="secundario" size="sm" className="max-sm:min-h-11" onClick={() => setMes(m.mes)}>Apagar as fotos de {nomeDoMes(m.mes)}</Button>
           </li>
         ))}
