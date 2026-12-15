@@ -15,6 +15,7 @@ import { PainelDeSaldo } from '@/componentes/oficiais/PainelDeSaldo';
 import { Selecao } from '@/componentes/Selecao';
 import { Label } from '@/componentes/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
+import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { mesAtual } from '@/lib/meses';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
@@ -40,7 +41,9 @@ function Oficiais() {
   const { eu } = Route.useRouteContext();
   const busca = Route.useSearch();
   const navigate = Route.useNavigate();
-  const mes = busca.mes ?? somarMeses(mesAtual(), 1);
+  // abre no último mês visto (6.207), lido uma vez; sem ele, no mês seguinte
+  const [lembradoAoAbrir] = useState(mesLembrado);
+  const mes = busca.mes ?? lembradoAoAbrir ?? somarMeses(mesAtual(), 1);
   const aba = busca.aba ?? 'escala';
   const unidadeId = eu.unidade.id;
   const escala = useQuery(consultaEscalaDosOficiais(unidadeId, mes, busca.escala));
@@ -59,7 +62,7 @@ function Oficiais() {
       <div className="flex flex-wrap items-end gap-4">
         <div className="grid gap-1.5">
           <Label htmlFor="oficiais-mes">Mês</Label>
-          <CampoDeMes id="oficiais-mes" valor={mes} aoMudar={(m) => void navigate({ search: (s) => ({ ...s, mes: m }) })} />
+          <CampoDeMes id="oficiais-mes" valor={mes} aoMudar={(m) => { lembrarMes(m); void navigate({ search: (s) => ({ ...s, mes: m }) }); }} />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="oficiais-escala">Escala</Label>
