@@ -9,6 +9,7 @@ import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Button } from '@/componentes/ui/button';
 import { cn } from '@/lib/utils';
+import { ComoFuncionamOsPontos } from './ComoFuncionamOsPontos';
 import { ALTERNATIVAS, Marca, nomeDaAlternativa } from './letras';
 import { nosSegundos, segundos, useRestante } from './useRestante';
 
@@ -25,6 +26,7 @@ export function SalaDoMilitar({ id }: { id: string }) {
           <>
             {sala.isError && <p role="alert" className="text-corpo text-alerta">Sem conexão com o servidor. Tentando de novo.</p>}
             <Momento id={id} e={e} eu={e.eu} lidoEm={sala.dataUpdatedAt} />
+            <ComoFuncionamOsPontos perguntaNoAr={e.estado === 'pergunta_no_ar' ? (e.cartao?.id ?? null) : null} />
           </>
         ) : recusa || e ? (
           <>

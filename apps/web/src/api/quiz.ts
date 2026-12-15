@@ -2,7 +2,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { AvancoDaSessao, BaralhoDeBaixo, BaralhoDoQuiz, CartaoDoQuiz, DadosCartao, DeficienciasDoQuiz, EstadoDoQuiz, MilitarDoQuiz, NovaSessaoDoQuiz, NovoBaralho, NovoTema, PreviaDaPlanilha, RespostaDoQuiz, SalaAberta, TelaDoQuiz, TemaDoQuiz, TemaDoQuizComBaralhos } from 'contratos';
 import { baixarPorGet, ErroApi, enviarArquivo, pedir } from './cliente';
 
-// O quiz da instrução (6.118), só no Laboratório. Toda gravação invalida `['quiz']`.
+// O quiz da instrução (6.118). Toda gravação invalida `['quiz']`.
 
 /** O estado da sala para uma das telas, lido a cada segundo até a sala encerrar (ou a API dizer que a pessoa não a vê). */
 export const consultaEstado = (id: string, para: TelaDoQuiz) =>

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASTA_MIGRACOES } from '../src/banco/migrar.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
-// 6.118, Task 1: as tabelas do quiz e as rotas só no Laboratório (gravando só no espelho). Dados fictícios (D7).
+// 6.118, Task 1: as tabelas do quiz. 6.205: as rotas saem do Laboratório e valem no real, gravando só no public (e, com elas, as Instruções saem do espelho). Dados fictícios (D7).
 let api: ApiDeTeste;
 const NO_LAB = { 'x-laboratorio': '1' };
 const quantos = async (esquema: 'public' | 'laboratorio', tabela: string) => (await api.banco.query<{ n: number }>(`select count(*)::int as n from ${esquema}.${tabela}`)).rows[0]!.n;
@@ -29,24 +29,43 @@ describe('a migração 0075', () => {
   });
 });
 
-describe('as rotas só no Laboratório (Review Focus 1)', () => {
-  it('no real, 404 e nenhuma linha no public', async () => {
-    expect((await api.pedir('admin', 'GET', '/api/quiz/temas')).status).toBe(404);
-    expect((await api.pedir('admin', 'POST', '/api/quiz/temas', { nome: 'Salvamento' })).status).toBe(404);
-    expect(await quantos('public', 'quiz_tema')).toBe(0);
-  });
-
-  it('no Laboratório, com um perfil de teste, lê e grava só no espelho', async () => {
-    const lista = await api.pedir('semPapel', 'GET', '/api/lab/quiz/temas', undefined, NO_LAB);
-    expect(lista.status).toBe(200);
+// 6.205, Review Focus 2: o cronograma e o quiz existem no real e não existem no Laboratório
+describe('as rotas no real (6.205)', () => {
+  it('no real, lê e grava no public, e o espelho não muda', async () => {
+    const lista = await api.pedir('admin', 'GET', '/api/quiz/temas');
+    expect(lista.status, await lista.clone().text()).toBe(200);
     expect(await lista.json()).toEqual([]);
-    const criado = await api.pedir('semPapel', 'POST', '/api/lab/quiz/temas', { nome: 'Salvamento' }, NO_LAB);
-    expect(criado.status).toBe(201);
-    expect(await quantos('laboratorio', 'quiz_tema')).toBe(1);
-    expect(await quantos('public', 'quiz_tema')).toBe(0);
+    expect((await api.pedir('admin', 'POST', '/api/quiz/temas', { nome: 'Salvamento' })).status).toBe(201);
+    expect(await quantos('public', 'quiz_tema')).toBe(1);
+    expect(await quantos('laboratorio', 'quiz_tema')).toBe(0);
+    expect((await api.pedir('admin', 'GET', '/api/minhas-instrucoes')).status).toBe(200);
+    expect((await api.pedir('admin', 'GET', `/api/unidades/${api.ids.secao}/instrucoes`)).status).toBe(200);
   });
 
-  it('sem o cabeçalho do Laboratório, o pedido ao /api/lab é recusado', async () => {
-    expect((await api.pedir('semPapel', 'GET', '/api/lab/quiz/temas')).status).toBe(409);
+  it('no Laboratório, com um perfil de teste, o quiz e as Instruções respondem 404 e nada é gravado', async () => {
+    const secao = (await api.banco.query<{ id: string }>("select id from laboratorio.unidade where sigla = '1ª SB'")).rows[0]!.id;
+    for (const [metodo, caminho] of [
+      ['GET', '/quiz/temas'],
+      ['POST', '/quiz/temas'],
+      ['GET', '/quiz/salas-abertas'],
+      ['POST', '/quiz/sessoes'],
+      ['GET', '/quiz/deficiencias'],
+      ['GET', '/quiz/modelo.xlsx'],
+      ['GET', '/minhas-instrucoes'],
+      ['GET', `/unidades/${secao}/instrucoes`],
+      ['POST', `/unidades/${secao}/instrucoes`],
+      ['GET', `/unidades/${secao}/instrucoes/painel`],
+      ['GET', `/unidades/${secao}/instrucoes/config`],
+      ['GET', `/unidades/${secao}/aplicacao`],
+    ] as const) {
+      const r = await api.pedir('semPapel', metodo, `/api/lab${caminho}`, metodo === 'POST' ? { nome: 'Salvamento' } : undefined, NO_LAB);
+      expect(r.status, `${metodo} ${caminho}`).toBe(404);
+    }
+    expect(await quantos('laboratorio', 'quiz_tema')).toBe(0);
+    expect(await quantos('laboratorio', 'instrucao')).toBe(0);
+  });
+
+  it('o pedido do Laboratório direto ao real é recusado', async () => {
+    expect((await api.pedir('admin', 'GET', '/api/quiz/temas', undefined, NO_LAB)).status).toBe(409);
   });
 });

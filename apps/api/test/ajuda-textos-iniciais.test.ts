@@ -23,6 +23,14 @@ describe('os textos iniciais da ajuda', () => {
     expect(t).not.toContain('cota e voluntariado');
   });
 
+  it('a ajuda do quiz explica os pontos e quem não compete (6.205, decisões 15, 16 e 21)', () => {
+    const t = TEXTOS_INICIAIS.quiz;
+    expect(t).toContain('O acerto vale de 500 a 1000: quanto mais rápido, mais pontos.');
+    expect(t).toContain('Errar ou não responder vale 0.');
+    expect(t).toContain('A cada 3 acertos seguidos, mais 200.');
+    expect(t).toMatch(/Quem montou o baralho não compete nele/);
+  });
+
   it('nenhum texto passa de 1200 caracteres (e todos cabem no limite do banco)', () => {
     for (const chave of CHAVES_DE_AJUDA) {
       expect(TEXTOS_INICIAIS[chave].length, chave).toBeLessThanOrEqual(1200);
