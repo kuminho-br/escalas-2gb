@@ -467,6 +467,23 @@ describe('os dias da cota em calendário (6.81)', () => {
     expect(within(calendario).getByText('Metas: 3 de 10')).toBeInTheDocument();
   });
 
+  // 6.220: o Esc do menu do celular fecha só a camada de cima: com uma janela aberta por cima, o Esc a fecha e o menu fica como estava
+  it('Esc com uma janela aberta por cima fecha a janela, e não o menu do celular', async () => {
+    api();
+    abrir('/cotas');
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir menu' }));
+    const menu = () => screen.getByRole('navigation', { name: 'Navegação principal' });
+    expect(menu().className).not.toContain('-translate-x-full');
+    await userEvent.click(await screen.findByRole('button', { name: 'Adicionar cota' }));
+    await screen.findByRole('dialog');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(menu().className).not.toContain('-translate-x-full');
+    // e, sem janela, o Esc volta a fechar o menu
+    await userEvent.keyboard('{Escape}');
+    expect(menu().className).toContain('-translate-x-full');
+  });
+
   it('Copiar do mês anterior sem cota nem dias no mês anterior diz isso', async () => {
     const { calendario } = await abrirCalendario();
     await userEvent.click(within(calendario).getByRole('button', { name: 'Copiar do mês anterior' }));
