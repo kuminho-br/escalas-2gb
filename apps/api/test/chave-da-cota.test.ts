@@ -62,6 +62,18 @@ describe('a chave da cota', () => {
   });
 });
 
+describe('a adaptação segue como sempre (6.98.6)', () => {
+  it('o fixo que uma unidade da cadeia adapta não entra na equivalência pelo nome: a chave é o serviço em vigor no mês, com as datas da adaptação', async () => {
+    const saldoRaiz = await inserir(api.banco, 'servico', { unidade_id: api.ids.raiz, nome: 'Saldo', tipo: 'ordinario', cor: '#2B7BB9' });
+    const saldoSb1 = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Saldo', tipo: 'ordinario', cor: '#2B7BB9', adapta_id: saldoRaiz, adaptacao_desde: '2027-02-01' });
+    // antes da adaptação vale o de cima; depois, o da seção; e a seção da outra ponta da árvore continua com o de cima
+    expect(await chaveDaCota(api.banco, api.ids.secao, saldoRaiz, '2027-01')).toBe(saldoRaiz);
+    expect(await chaveDaCota(api.banco, api.ids.secao, saldoRaiz, '2027-02')).toBe(saldoSb1);
+    expect(await chaveDaCota(api.banco, sb2, saldoRaiz, '2027-02')).toBe(saldoRaiz);
+    expect(await servicosEquivalentes(api.banco, api.ids.secao, saldoRaiz, '2027-01')).toEqual([saldoRaiz]);
+  });
+});
+
 describe('os serviços equivalentes', () => {
   it('da 2ª SB, o JES de CBMPE traz os dois de cima e não o da 1ª SB', async () => {
     expect(await servicosEquivalentes(api.banco, sb2, jes.raiz, MES)).toEqual([jes.raiz, jes.dinter].sort());

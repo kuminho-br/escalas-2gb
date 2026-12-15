@@ -12,6 +12,7 @@ import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
 import { cabecalho } from '../importacao/modelo.ts';
 import { COLUNAS } from '../importacao/peculio.ts';
 import { celulaDoMilitar, visaoDaExportacao, type LinhaDoMilitar, type RespostaDaExportacao } from '../visao/exportar.ts';
+import { chaveDaCotaSql } from './chave-da-cota.ts';
 
 const MSG_FORMA_MILITAR = 'Na linha por militar, a data e o turno variam: saem o total de cotas e o número de serviços.';
 const MSG_FORMA_SERVICO = 'O total de cotas e o número de serviços só saem na linha por militar.';
@@ -99,14 +100,14 @@ async function cotasMarcadas(c: Consulta, unidadeId: string, mes: string, servic
          union all
          select k.raiz, x.adapta_id, k.n + 1 from cadeia k join servico x on x.id = k.adapta_id where k.n < 10
        )
-       select c.id, s.nome, c.prioridade, servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as "valeId",
+       select c.id, s.nome, c.prioridade, ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} as "valeId",
               (select max(k.n) from cadeia k where k.raiz = c.servico_id)::int as profundidade
          from cota c join servico s on s.id = c.servico_id
         where c.unidade_id = $1 and c.mes = $2::date and c.servico_id = any($3::uuid[])`,
       [unidadeId, mesParaData(mes), pedidos],
     )
   ).rows;
-  const comCota = new Set((await c.query<{ vale: string }>('select servico_em_vigor(servico_id, unidade_id, mes) as vale from cota where unidade_id = $1 and mes = $2::date', [unidadeId, mesParaData(mes)])).rows.map((r) => r.vale));
+  const comCota = new Set((await c.query<{ vale: string }>(`select ${chaveDaCotaSql('servico_id', 'unidade_id', 'mes')} as vale from cota where unidade_id = $1 and mes = $2::date`, [unidadeId, mesParaData(mes)])).rows.map((r) => r.vale));
   for (const [valeId, s] of await sobrasDoMesAnterior(c, unidadeId, mes)) {
     if (!comCota.has(valeId) && pedidos.includes(valeId)) cotas.push({ id: null, nome: s.servico, prioridade: s.prioridade, valeId, profundidade: 0 });
   }

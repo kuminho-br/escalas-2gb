@@ -4,6 +4,7 @@ import { mesParaData, mesPorExtenso, type ItemPrevia, type ProblemaImportacao } 
 import { normalizar, servicoDaOperacao } from 'dominio';
 import { coluna, lerMes } from './planilha.ts';
 import type { ColunaModelo, Importador } from './tipos.ts';
+import { chaveDaCotaSql } from '../cadastros/chave-da-cota.ts';
 
 const ABA = 'COTAS';
 const MAX_QUANTIDADE = 10000;
@@ -106,7 +107,7 @@ export const importadorCotas: Importador<Plano> = {
     const valeNoMes = new Map<string, string>();
     const vale = async (mes: string, servicoId: string) => {
       const chave = `${mes}|${servicoId}`;
-      if (!valeNoMes.has(chave)) valeNoMes.set(chave, (await tx.query<{ v: string }>('select servico_em_vigor($1, $2, $3::date) as v', [servicoId, unidadeId, mesParaData(mes)])).rows[0]!.v);
+      if (!valeNoMes.has(chave)) valeNoMes.set(chave, (await tx.query<{ v: string }>(`select ${chaveDaCotaSql('$1::uuid', '$2::uuid', '$3::date')} as v`, [servicoId, unidadeId, mesParaData(mes)])).rows[0]!.v);
       return valeNoMes.get(chave)!;
     };
     const vistas = new Map<string, { servicoId: string; servico: string }>();
@@ -188,7 +189,7 @@ export const importadorCotas: Importador<Plano> = {
     const meses = [...new Set(lidas.map((x) => x.mes))];
     if (meses.length) {
       const { rows } = await tx.query<{ id: string; mes: string; servico_id: string; servico: string; vale: string; quantidade: number; prioridade: number }>(
-        `select c.id, to_char(c.mes, 'YYYY-MM') as mes, c.servico_id, s.nome as servico, servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as vale, c.quantidade, c.prioridade
+        `select c.id, to_char(c.mes, 'YYYY-MM') as mes, c.servico_id, s.nome as servico, ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} as vale, c.quantidade, c.prioridade
            from cota c join servico s on s.id = c.servico_id where c.unidade_id = $1 and c.mes = any($2::date[])`,
         [unidadeId, meses.map(mesParaData)],
       );

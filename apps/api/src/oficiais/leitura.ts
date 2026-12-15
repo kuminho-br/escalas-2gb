@@ -2,6 +2,7 @@
 import type { EscalaDosOficiais, EtapaDosOficiais, OficialDoMes, OficialNoSaldo } from 'contratos';
 import { diasDoMes, normalizar, ordemDeEscolha, rotuloDoTurno } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
+import { chaveDaCotaSql, servicosEquivalentes } from '../cadastros/chave-da-cota.ts';
 import { contaDoServico } from '../cadastros/cota-do-servico.ts';
 import { hojeRecife } from '../datas.ts';
 import { afastamentosDoMes, elegiveisDoMes, limitesDoMes, marcasDoMes, postoCurto, type AfastamentoDoMes } from './participantes.ts';
@@ -106,9 +107,18 @@ export async function lancamentosDoMes(c: Consulta, escalaId: string, mes: strin
 export async function jesDoMes(c: Consulta, unidadeId: string, servicoJesId: string | null, mes: string): Promise<{ cota: number | null; usados: number; usadaPeloSeguinte: number }> {
   if (!servicoJesId) return { cota: null, usados: 0, usadaPeloSeguinte: 0 };
   const { inicio, fim } = limitesDoMes(mes);
-  const cota = (await c.query<{ total: string | null }>('select sum(quantidade)::text as total from cota where unidade_id = $1 and servico_id = $2 and mes = $3::date', [unidadeId, servicoJesId, inicio])).rows[0]!.total;
+  // 6.211: o JES lançado no de cima e o JES da escala são o mesmo serviço da cota (a chave da cota)
+  const cota = (await c.query<{ total: string | null }>(
+    `select sum(quantidade)::text as total from cota where unidade_id = $1 and mes = $3::date and ${chaveDaCotaSql('servico_id', '$1', '$3::date')} = ${chaveDaCotaSql('$2', '$1', '$3::date')}`,
+    [unidadeId, servicoJesId, inicio],
+  )).rows[0]!.total;
   const { sobra, usada } = await contaDoServico(c, unidadeId, servicoJesId, mes);
-  const usados = (await c.query<{ n: number }>('select count(*)::int as n from alocacao where servico_id = $1 and data between $2::date and $3::date', [servicoJesId, inicio, fim])).rows[0]!.n;
+  // o que já era contado (o JES da escala, de qualquer unidade) segue igual; o que está nos outros JES que contam como ele entra só se foi lançado por esta unidade
+  const equivalentes = await servicosEquivalentes(c, unidadeId, servicoJesId, mes);
+  const usados = (await c.query<{ n: number }>(
+    'select count(*)::int as n from alocacao where data between $2::date and $3::date and (servico_id = $1 or (servico_id = any($4::uuid[]) and unidade_id = $5))',
+    [servicoJesId, inicio, fim, equivalentes, unidadeId],
+  )).rows[0]!.n;
   return { cota: cota === null && sobra === 0 ? null : Number(cota ?? 0) + sobra, usados, usadaPeloSeguinte: usada };
 }
 

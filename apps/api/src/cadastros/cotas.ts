@@ -9,6 +9,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { chaveDaCotaSql } from './chave-da-cota.ts';
 import { diasDasCotas, escaladosDosServicos, lerContaDasCotas } from './cota-do-servico.ts';
 import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
 import { exportarCotas } from './exportar-cotas.ts';
@@ -28,7 +29,7 @@ export async function cotasDoMes(c: Consulta, unidadeId: string, mes: string): P
   // `valeId` (6.98.6): o serviço que vale para a unidade no mês; as distribuídas se contam nele
   const { rows } = await c.query<LinhaCota & { valeId: string }>(
     `select c.id, to_char(c.mes, 'YYYY-MM') as mes, c.servico_id as "servicoId", c.quantidade, c.prioridade, c.acumula,
-            s.nome as servico, s.cor, servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as "valeId"
+            s.nome as servico, s.cor, ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} as "valeId"
        from cota c join servico s on s.id = c.servico_id
       where c.unidade_id = $1 and c.mes = $2::date
       order by c.prioridade, s.nome`,
@@ -106,7 +107,7 @@ const msgServicoDesativado = (nome: string) => ({ servicoId: `O serviço ${nome}
 async function cotaIgual(c: Consulta, unidadeId: string, mes: string, servicoId: string, exceto?: string): Promise<{ servico: string; servicoId: string } | null> {
   const { rows } = await c.query<{ id: string; servico: string; servicoId: string }>(
     `select c.id, s.nome as servico, c.servico_id as "servicoId" from cota c join servico s on s.id = c.servico_id
-      where c.unidade_id = $1 and c.mes = $2::date and servico_em_vigor(c.servico_id, c.unidade_id, c.mes) = servico_em_vigor($3, $1, $2::date)
+      where c.unidade_id = $1 and c.mes = $2::date and ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} = ${chaveDaCotaSql('$3', '$1', '$2::date')}
       order by (c.servico_id = $3) desc`,
     [unidadeId, mesParaData(mes), servicoId],
   );
@@ -308,7 +309,7 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
              union all
              select k.raiz, x.adapta_id, k.n + 1 from cadeia k join servico x on x.id = k.adapta_id where k.n < 10
            ), origem as (
-             select o.*, servico_em_vigor(o.servico_id, o.unidade_id, $3::date) as vale, (select max(k.n) from cadeia k where k.raiz = o.servico_id) as profundidade
+             select o.*, ${chaveDaCotaSql('o.servico_id', 'o.unidade_id', '$3::date')} as vale, (select max(k.n) from cadeia k where k.raiz = o.servico_id) as profundidade
                from cota o join servico s on s.id = o.servico_id and s.ativo
               where o.unidade_id = $1 and o.mes = $2::date
            )
@@ -318,7 +319,7 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
                   -- delas nasce ligada, para a sobra do primeiro mês do sistema não se perder em silêncio
                   case when o.mes < date '2026-12-01' then true else o.acumula end
              from origem o
-            where not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and servico_em_vigor(x.servico_id, x.unidade_id, $3::date) = o.vale)
+            where not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and ${chaveDaCotaSql('x.servico_id', 'x.unidade_id', '$3::date')} = o.vale)
               and not exists (select 1 from origem p where p.vale = o.vale and p.id <> o.id and (p.profundidade, -p.prioridade, p.id::text) > (o.profundidade, -o.prioridade, o.id::text))
            on conflict do nothing
            returning id`,
@@ -329,7 +330,7 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
           `select count(*)::int as n
              from cota o join servico s on s.id = o.servico_id and not s.ativo
             where o.unidade_id = $1 and o.mes = $2::date
-              and not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and servico_em_vigor(x.servico_id, x.unidade_id, $3::date) = servico_em_vigor(o.servico_id, o.unidade_id, $3::date))`,
+              and not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and ${chaveDaCotaSql('x.servico_id', 'x.unidade_id', '$3::date')} = ${chaveDaCotaSql('o.servico_id', 'o.unidade_id', '$3::date')})`,
           [u, mesParaData(de), mesParaData(para)],
         );
         return { copiados: feito.rows.length, puladas: puladas.rows[0]!.n };

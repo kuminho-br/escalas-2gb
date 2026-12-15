@@ -14,6 +14,7 @@ import { GESTAO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
+import { chaveDaCotaSql } from '../cadastros/chave-da-cota.ts';
 import { diasDasCotas, escaladosDosServicos } from '../cadastros/cota-do-servico.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
@@ -212,8 +213,9 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   if (servicos.length) {
     const cotas = (
       await c.query<{ id: string; servico_id: string; servico: string }>(
-        // 6.98.6: a cota casa com o serviço que vale para a unidade no mês (a lançada no de cima vale para o adaptado)
-        'select c.id, s.id as servico_id, s.nome as servico from cota c join servico s on s.id = servico_em_vigor(c.servico_id, c.unidade_id, c.mes) where c.unidade_id = $1 and c.mes = $2::date and s.id = any($3::uuid[]) order by s.nome',
+        // 6.98.6: a cota casa com o serviço que vale para a unidade no mês (a lançada no de cima vale para o adaptado); 6.211: e o JES lançado no de cima vale para o JES desta escala (a chave da cota)
+        `select c.id, s.id as servico_id, s.nome as servico from cota c join servico s on s.id = any($3::uuid[])
+          where c.unidade_id = $1 and c.mes = $2::date and ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} = ${chaveDaCotaSql('s.id', 'c.unidade_id', 'c.mes')} order by s.nome`,
         [unidadeId, inicioDoMes, servicos.map((s) => s.id)],
       )
     ).rows;

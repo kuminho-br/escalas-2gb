@@ -14,7 +14,15 @@ export const fixoDaCadeiaSql = (servico: string, unidade: string): string =>
       join servico f on f.fixo and lower(btrim(f.nome)) = lower(btrim(s0.nome))
       join unidade df on df.id = f.unidade_id and df.caminho @> u0.caminho
      where s0.id = ${servico} and s0.fixo and d0.caminho @> u0.caminho
+       and ${semAdaptacaoNaCadeia('s0', 'u0')} and ${semAdaptacaoNaCadeia('f', 'u0')}
      order by nlevel(df.caminho) desc limit 1)`;
+
+/**
+ * O fixo que a adaptação (6.98.6) já liga a outro não entra na equivalência pelo nome: ele nem adapta outro serviço nem é adaptado por uma unidade da cadeia. Nesses, que têm datas de início e de fim
+ * (a adaptação que começa em dezembro), vale o serviço em vigor, como sempre.
+ */
+const semAdaptacaoNaCadeia = (servico: string, unidade: string): string =>
+  `(${servico}.adapta_id is null and not exists (select 1 from servico z join unidade dz on dz.id = z.unidade_id where z.adapta_id = ${servico}.id and dz.caminho @> ${unidade}.caminho))`;
 
 /** A chave da cota do serviço para a unidade no mês: o fixo da cadeia, ou o serviço em vigor. Cabe em qualquer `select` e `where`. */
 export const chaveDaCotaSql = (servico: string, unidade: string, mes: string): string => `coalesce(${fixoDaCadeiaSql(servico, unidade)}, servico_em_vigor(${servico}, ${unidade}, ${mes}))`;
@@ -38,7 +46,7 @@ export async function servicosEquivalentes(c: Consulta, unidadeId: string, servi
        union all
        select f.id from servico s0 join unidade d0 on d0.id = s0.unidade_id join unidade u0 on u0.id = $2::uuid
          join servico f on f.fixo and lower(btrim(f.nome)) = lower(btrim(s0.nome)) join unidade df on df.id = f.unidade_id and df.caminho @> u0.caminho
-        where s0.id = $1::uuid and s0.fixo and d0.caminho @> u0.caminho
+        where s0.id = $1::uuid and s0.fixo and d0.caminho @> u0.caminho and ${semAdaptacaoNaCadeia('s0', 'u0')} and ${semAdaptacaoNaCadeia('f', 'u0')}
      ) x order by id`,
     [servicoId, unidadeId, mesParaData(mes)],
   );
