@@ -1,5 +1,5 @@
 import type { EspelhoDoMapa, IncendiosFlorestais, Ocorrencia, ServicoDeOcorrencias, TabelaDeOcorrencias } from 'contratos';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { noPedido } from '../src/banco/medidor.ts';
 import { cenarioDeOcorrencias, DIA, type CenarioDeOcorrencias } from './apoio-ocorrencias.ts';
 import { inserir } from './banco-teste.ts';
@@ -158,6 +158,79 @@ describe('o relógio: o dia e o bloco de 5 minutos (Review Focus 3)', () => {
     como(`${DIA}T15:05:00Z`);
     expect(await marcaDe()).not.toBe(a);
     como(MEIO_DIA);
+  });
+});
+
+describe('a escala e os afastamentos mudam a marca (I-1: o painel e o acesso leem essas linhas)', () => {
+  /** Roda a mudança e confere que a marca continua a mesma. */
+  async function naoMudaAMarca(mudar: () => Promise<unknown>): Promise<void> {
+    const antes = await marcaDe();
+    await mudar();
+    expect(await marcaDe(), 'a marca não muda').toBe(antes);
+  }
+  const tipoDeAfastamento = async () => (await c.api.banco.query<{ id: string }>('select id from tipo_afastamento limit 1')).rows[0]!.id;
+  // um teste que falha no meio não deixa linha para o seguinte
+  afterEach(async () => {
+    await c.api.banco.query('delete from alocacao where militar_id = $1', [c.p.folga.militarId]);
+    await c.api.banco.query('delete from afastamento where militar_id = $1', [c.p.aux.militarId]);
+  });
+  const aloc = (id: string, sets: string, params: unknown[] = []) => c.api.banco.query(`update alocacao set ${sets} where id = $1`, [id, ...params]);
+
+  it('a alocação do dia criada, trocada (a função, a guarnição) e removida', async () => {
+    let id = '';
+    await mudaAMarca(async () => {
+      id = await c.alocar('folga', c.ids.funcaoAux, c.ids.ur);
+    });
+    await mudaAMarca(() => aloc(id, 'funcao_id = $2', [c.ids.funcaoChefe]));
+    await mudaAMarca(() => aloc(id, 'guarnicao_id = $2', [c.ids.abt]));
+    await mudaAMarca(() => c.api.banco.query('delete from alocacao where id = $1', [id]));
+  });
+
+  it('a alocação da noite de ontem (o turno que passa da meia-noite) também conta', async () => {
+    let id = '';
+    await mudaAMarca(async () => {
+      id = await c.alocar('folga', c.ids.funcaoAux, c.ids.ur, '2027-03-09');
+    });
+    await mudaAMarca(() => c.api.banco.query('delete from alocacao where id = $1', [id]));
+  });
+
+  it('um afastamento que passa a cobrir hoje', async () => {
+    let id = '';
+    await mudaAMarca(async () => {
+      id = await inserir(c.api.banco, 'afastamento', { militar_id: c.p.aux.militarId, tipo_afastamento_id: await tipoDeAfastamento(), inicio: DIA, fim: DIA });
+    });
+    await mudaAMarca(() => c.api.banco.query('delete from afastamento where id = $1', [id]));
+  });
+
+  it('o afastamento de outros dias não muda a marca', async () => {
+    const id = await inserir(c.api.banco, 'afastamento', { militar_id: c.p.aux.militarId, tipo_afastamento_id: await tipoDeAfastamento(), inicio: '2027-07-01', fim: '2027-07-10' });
+    await naoMudaAMarca(() => c.api.banco.query('update afastamento set fim = $2 where id = $1', [id, '2027-07-15']));
+    await c.api.banco.query('delete from afastamento where id = $1', [id]);
+  });
+
+  it('a função acumulada (alocacao_acumulo) criada, trocada e removida', async () => {
+    const id = await c.alocar('folga', c.ids.funcaoAux, c.ids.ur);
+    let acumulo = '';
+    await mudaAMarca(async () => {
+      acumulo = await inserir(c.api.banco, 'alocacao_acumulo', { alocacao_id: id, guarnicao_id: c.ids.abt, funcao_id: c.ids.funcaoAux });
+    });
+    await mudaAMarca(() => c.api.banco.query('update alocacao_acumulo set funcao_id = $2 where id = $1', [acumulo, c.ids.funcaoChefe]));
+    await mudaAMarca(() => c.api.banco.query('delete from alocacao_acumulo where id = $1', [acumulo]));
+    await c.api.banco.query('delete from alocacao where id = $1', [id]);
+  });
+
+  it('a escala de um mês longe do dia não muda a marca (a marca não lê demais)', async () => {
+    const longe = await c.alocar('folga', c.ids.funcaoAux, c.ids.ur, '2027-01-15');
+    const acumuloLonge = await inserir(c.api.banco, 'alocacao_acumulo', { alocacao_id: longe, guarnicao_id: c.ids.abt, funcao_id: c.ids.funcaoAux });
+    await naoMudaAMarca(() => aloc(longe, 'funcao_id = $2', [c.ids.funcaoChefe]));
+    await naoMudaAMarca(() => c.api.banco.query('update alocacao_acumulo set funcao_id = $2 where id = $1', [acumuloLonge, c.ids.funcaoChefe]));
+    await naoMudaAMarca(() => c.api.banco.query('delete from alocacao where id = $1', [longe]));
+  });
+
+  it('marcar a presença do militar (não entra no painel) não muda a marca', async () => {
+    const id = await c.alocar('folga', c.ids.funcaoAux, c.ids.ur);
+    await naoMudaAMarca(() => aloc(id, 'presente = true'));
+    await c.api.banco.query('delete from alocacao where id = $1', [id]);
   });
 });
 

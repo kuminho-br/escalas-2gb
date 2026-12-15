@@ -4,6 +4,8 @@
 //  - os empenhos abertos de qualquer dia (o painel das guarnições os mostra) com o estado da ocorrência deles;
 //  - as baixas abertas (e as dos dois últimos dias);
 //  - o despacho: quem assumiu no dia de serviço e os habilitados (incluído e tirado);
+//  - a escala que o painel e o acesso leem (`NA_ESCALA_AGORA`): as alocações de hoje e de ontem (o turno que passa da meia-noite), as funções acumuladas delas e os afastamentos que cobrem hoje, só as colunas
+//    que eles usam (marcar a presença, por exemplo, não muda a marca). As funções e os turnos (cadastros) e a hora do turno entram pelo bloco de 5 minutos;
 //  - o dia, o bloco de 5 minutos do relógio de Recife (o que muda com a hora, como quem está escalado agora, aparece em até 5 minutos) e a pessoa.
 // Os resumos são md5 do texto das linhas, e não só `atualizado_em`: instâncias da hospedagem têm relógios um pouco diferentes, e duas gravações na mesma hora não podem passar despercebidas.
 import { createHash } from 'node:crypto';
@@ -31,7 +33,7 @@ export function blocoDeRecife(agora: Date): string {
 
 /** A marca de agora para o dia e a pessoa. Uma consulta, uma linha. */
 export async function marcaDoDia(c: Consulta, dia: string, agora: Date, usuarioId: string): Promise<string> {
-  const { rows } = await c.query<Record<'ocorrencias' | 'empenhos_abertos' | 'baixas' | 'assumidos' | 'habilitados', string>>(
+  const { rows } = await c.query<Record<'ocorrencias' | 'empenhos_abertos' | 'baixas' | 'assumidos' | 'habilitados' | 'escala', string>>(
     `select
        (select md5(coalesce(string_agg(x.h, ',' order by x.id), '')) from (
           select o.id,
@@ -44,9 +46,16 @@ export async function marcaDoDia(c: Consulta, dia: string, agora: Date, usuarioI
           from ocorrencia_empenho e join ocorrencia o on o.id = e.ocorrencia_id where e.chegou_no_zero is null and e.desviada_para is null) as empenhos_abertos,
        (select md5(coalesce(string_agg(b::text, ',' order by b.id), '')) from guarnicao_baixa b where b.voltou_em is null or b.desde >= $2::timestamptz) as baixas,
        (select md5(coalesce(string_agg(d::text, ',' order by d.id), '')) from despacho_assumido d where d.dia_de_servico = $3::date) as assumidos,
-       (select md5(coalesce(string_agg(h::text, ',' order by h.id), '')) from despachante_habilitado h) as habilitados`,
-    [dia, new Date(agora.getTime() - DOIS_DIAS).toISOString(), diaDeServico(agora)],
+       (select md5(coalesce(string_agg(h::text, ',' order by h.id), '')) from despachante_habilitado h) as habilitados,
+       (select md5(coalesce(string_agg(l.t, ',' order by l.t), '')) from (
+          select 'a' || (a.id, a.militar_id, a.unidade_id, a.turno_id, a.data, a.guarnicao_id, a.funcao_id)::text as t from alocacao a where a.data between $4::date - 1 and $4::date
+          union all
+          select 'x' || (x.id, x.alocacao_id, x.guarnicao_id, x.funcao_id)::text from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where a.data between $4::date - 1 and $4::date
+          union all
+          select 'f' || (f.id, f.militar_id, f.inicio, f.fim)::text from afastamento f where f.inicio <= $4::date and f.fim >= $4::date
+       ) l) as escala`,
+    [dia, new Date(agora.getTime() - DOIS_DIAS).toISOString(), diaDeServico(agora), agoraRecife(agora).dia],
   );
   const r = rows[0]!;
-  return createHash('sha1').update(JSON.stringify([usuarioId, dia, diaDeServico(agora), blocoDeRecife(agora), r.ocorrencias, r.empenhos_abertos, r.baixas, r.assumidos, r.habilitados])).digest('base64url');
+  return createHash('sha1').update(JSON.stringify([usuarioId, dia, diaDeServico(agora), blocoDeRecife(agora), r.ocorrencias, r.empenhos_abertos, r.baixas, r.assumidos, r.habilitados, r.escala])).digest('base64url');
 }
