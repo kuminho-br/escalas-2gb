@@ -4,12 +4,15 @@ import { useState } from 'react';
 import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaTrocas, trocar } from '@/api/escala-do-mes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
+import { GrupoRecolhivel } from '@/componentes/GrupoRecolhivel';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
+import { Input } from '@/componentes/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
 import { frasesDeFora, listaComE } from '@/lib/escala';
+import { correspondeABusca } from '@/lib/texto';
 import { Espera } from '@/componentes/resposta/Espera';
 import { ItemEmChoque } from '@/componentes/escala-do-mes/ItemEmChoque';
 
@@ -26,6 +29,7 @@ type Aba = 'militar' | 'funcao';
 /**
  * "Trocar" um serviço: "Por outro militar" (um militar livre, da unidade ou externo; quem já está noutra vaga do turno e acumula a vaga (6.174.1); quem está em choque e é tirado de lá (6.174.1); ou de lugar com quem já está escalado no dia: o diálogo mostra onde ele está antes de confirmar;
  * entre dois serviços ordinários o botão diz "Trocar os serviços": a troca do painel do dia não é permuta, 6.109) ou "Por outra função" (o mesmo militar vai para outra vaga livre do mesmo turno, 6.74). A recusa fica no diálogo.
+ * Em "Por outro militar", a busca e os grupos que abrem e fecham (6.189): só "Já escalados neste dia" abre fechado.
  */
 export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFechar }: { alocacaoId: string; nomeAtual: string; acumulaCom: string[]; /** o dia da vaga: o choque de outro dia diz "do dia dd/mm" */ data: string; aoFechar: () => void }) {
   const queryClient = useQueryClient();
@@ -35,6 +39,9 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
   const [aba, setAba] = useState<Aba>('militar');
   // 6.174: a chave de voluntariado abre marcada; só existe quando algum serviço do turno considera o voluntariado
   const [soVoluntarios, setSoVoluntarios] = useState(true);
+  const [busca, setBusca] = useState('');
+  // como a pessoa deixou cada grupo: a confirmação desmonta a lista, e o "Voltar" a monta de novo como estava
+  const [abertos, setAbertos] = useState<Record<string, boolean>>({});
   const [erro, setErro] = useState<string | null>(null);
   // quem impede a troca, segundo a API (6.70): a lista volta com o texto e a linha dele marcada
   const [impede, setImpede] = useState<string | null>(null);
@@ -64,12 +71,25 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
   const considera = opcoes.data?.livres.consideraVoluntariado === true;
   // a chave: marcada, só quem marcou o horário (sem `voluntario: false`); desmarcada, só quem não marcou (o escalante pode escalar mesmo assim). Sem a chave, todos aparecem
   const passaNaChave = (c: { voluntario?: false }) => !considera || (soVoluntarios ? c.voluntario !== false : c.voluntario === false);
-  const livres = (opcoes.data?.livres.aptos ?? []).filter(passaNaChave);
+  // quem a recusa disse que impede a troca fica à vista no grupo dele, bata ou não com a busca (6.194)
+  const naBusca = (c: { militarId: string; nomeGuerra: string; matricula: string }) => c.militarId === impede || correspondeABusca(`${c.nomeGuerra} ${c.matricula}`, busca);
+  const visivel = (c: { militarId: string; nomeGuerra: string; matricula: string; voluntario?: false }) => naBusca(c) && passaNaChave(c);
+  const livres = (opcoes.data?.livres.aptos ?? []).filter(visivel);
   const daUnidade = livres.filter((c) => !c.externo);
   const externos = livres.filter((c) => c.externo);
   // 6.174.1: quem já está noutra vaga do turno (acumula a vaga de quem sai) e quem está em choque (é tirado de lá): a mesma chave vale para os dois
-  const acumulando = (opcoes.data?.livres.acumular ?? []).filter(passaNaChave);
-  const emChoque = (opcoes.data?.livres.emChoque ?? []).filter(passaNaChave);
+  const acumulando = (opcoes.data?.livres.acumular ?? []).filter(visivel);
+  const emChoque = (opcoes.data?.livres.emChoque ?? []).filter(visivel);
+  // quem já está escalado no dia: só a busca vale (a chave do voluntariado é de quem está livre)
+  const escalados = (opcoes.data?.escalados ?? []).filter(naBusca);
+  /** O cabeçalho e o estado de um grupo. O grupo de quem impede a troca abre sozinho, para o contorno dele aparecer. */
+  const grupo = (titulo: string, itens: { militarId: string }[], abreAberto = true) => ({
+    titulo,
+    quantos: itens.length,
+    comBusca: busca.trim() !== '',
+    abertoAoAbrir: itens.some((i) => i.militarId === impede) || (abertos[titulo] ?? abreAberto),
+    aoAlternar: (aberto: boolean) => setAbertos((a) => ({ ...a, [titulo]: aberto })),
+  });
   const dd = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
   const fora = opcoes.data?.livres.fora ?? [];
   const linhaDoLivre = (c: Candidato) => {
@@ -159,6 +179,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
                   <TabsTrigger value="funcao">Por outra função</TabsTrigger>
                 </TabsList>
                 <TabsContent value="militar" className="grid gap-3 pt-2">
+                <Input aria-label="Buscar por nome ou matrícula" placeholder="Buscar por nome ou matrícula" value={busca} onChange={(e) => setBusca(e.target.value)} />
                 {considera && (
                   <div className="grid gap-1">
                     <label htmlFor="tr-so-voluntarios" className="flex items-center gap-2 text-sm font-medium">
@@ -168,79 +189,62 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
                     {!soVoluntarios && <p id="tr-so-voluntarios-ajuda" className="text-apoio text-apagado">Quem não marcou o voluntariado neste horário. Dá para escalar mesmo assim, combinando com o militar.</p>}
                   </div>
                 )}
-                <section aria-label="Da unidade" className="grid gap-1.5">
-                  <h3 className="text-sm font-medium">Da unidade</h3>
-                  {daUnidade.length === 0 ? (
-                    <p className="text-sm text-apagado">Ninguém livre pode ocupar este serviço agora.</p>
-                  ) : (
-                    <ul className="grid max-h-60 gap-1.5 overflow-y-auto">{daUnidade.map((c) => linhaDoLivre(c))}</ul>
-                  )}
-                </section>
-                {externos.length > 0 && (
-                  <section aria-label="Externos" className="grid gap-1.5">
-                    <h3 className="text-sm font-medium">Externos</h3>
-                    <ul className="grid max-h-40 gap-1.5 overflow-y-auto">{externos.map((c) => linhaDoLivre(c))}</ul>
-                  </section>
-                )}
-                {acumulando.length > 0 && (
-                  <section aria-label="Acumulando" className="grid gap-1.5">
-                    <h3 className="text-sm font-medium">Acumulando</h3>
-                    <ul className="grid max-h-40 gap-1.5 overflow-y-auto">
-                      {acumulando.map((item) => (
-                        <li key={item.alocacaoId}>
-                          <button
-                            type="button"
-                            data-impede={impede === item.militarId ? '' : undefined}
-                            onClick={() => { setErro(null); setEscolha({ tipo: 'acumular', item }); }}
-                            className={`flex w-full min-w-0 flex-wrap items-baseline gap-x-2 rounded-md border px-3 py-2 text-left hover:bg-accent ${impede === item.militarId ? 'border-alerta ring-2 ring-alerta' : 'border-linha'}`}
-                          >
-                            <span className="text-xs text-apagado">{item.posto}</span>
-                            <span className="font-cond text-base font-semibold">{item.nomeGuerra}</span>
-                            <span className="text-xs text-apagado">hoje em {item.vaga}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-                {emChoque.length > 0 && (
-                  <section aria-label="Em choque" className="grid gap-1.5">
-                    <h3 className="text-sm font-medium">Em choque</h3>
-                    <ul className="grid max-h-60 gap-2 overflow-y-auto">
-                      {emChoque.map((c) => (
-                        <ItemEmChoque key={c.militarId} c={c} dataDaVaga={data} salvando={salvando} rotuloDoBotao="Tirar e trocar" impede={impede === c.militarId} aoResolver={(s) => { setErro(null); setEscolha({ tipo: 'choque', c, s }); }} />
-                      ))}
-                    </ul>
-                  </section>
-                )}
+                <GrupoRecolhivel {...grupo('Da unidade', daUnidade)}>
+                  <ul className="grid gap-1.5">{daUnidade.map((c) => linhaDoLivre(c))}</ul>
+                </GrupoRecolhivel>
+                <GrupoRecolhivel {...grupo('Externos', externos)}>
+                  <ul className="grid gap-1.5">{externos.map((c) => linhaDoLivre(c))}</ul>
+                </GrupoRecolhivel>
+                <GrupoRecolhivel {...grupo('Acumulando', acumulando)}>
+                  <ul className="grid gap-1.5">
+                    {acumulando.map((item) => (
+                      <li key={item.alocacaoId}>
+                        <button
+                          type="button"
+                          data-impede={impede === item.militarId ? '' : undefined}
+                          onClick={() => { setErro(null); setEscolha({ tipo: 'acumular', item }); }}
+                          className={`flex w-full min-w-0 flex-wrap items-baseline gap-x-2 rounded-md border px-3 py-2 text-left hover:bg-accent ${impede === item.militarId ? 'border-alerta ring-2 ring-alerta' : 'border-linha'}`}
+                        >
+                          <span className="text-xs text-apagado">{item.posto}</span>
+                          <span className="font-cond text-base font-semibold">{item.nomeGuerra}</span>
+                          <span className="text-xs text-apagado">hoje em {item.vaga}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </GrupoRecolhivel>
+                <GrupoRecolhivel {...grupo('Em choque', emChoque)}>
+                  <ul className="grid gap-2">
+                    {emChoque.map((c) => (
+                      <ItemEmChoque key={c.militarId} c={c} dataDaVaga={data} salvando={salvando} rotuloDoBotao="Tirar e trocar" impede={impede === c.militarId} aoResolver={(s) => { setErro(null); setEscolha({ tipo: 'choque', c, s }); }} />
+                    ))}
+                  </ul>
+                </GrupoRecolhivel>
                 {fora.length > 0 && <p className="text-xs text-apagado">Ficaram de fora: {frasesDeFora(fora)}</p>}
 
-                {opcoes.data.escalados.length > 0 && (
-                  <section className="grid gap-2">
-                    <h3 className="text-sm font-medium">Já escalados neste dia</h3>
-                    <ul className="grid max-h-60 gap-2 overflow-y-auto">
-                      {opcoes.data.escalados.map((e) => (
-                        <li key={e.militarId} className="grid gap-1">
-                          <p className="font-cond text-base font-semibold">{e.posto} {e.nomeGuerra}</p>
-                          <ul className="grid gap-1">
-                            {e.alocacoes.map((a) => (
-                              <li key={a.alocacaoId}>
-                                <button
-                                  type="button"
-                                  data-impede={impede === e.militarId ? '' : undefined}
-                                  onClick={() => { setErro(null); setEscolha({ tipo: 'escalado', escalado: e, alocacaoId: a.alocacaoId, onde: a.onde, permuta: a.permuta }); }}
-                                  className={`w-full rounded-md border px-3 py-2 text-left text-sm hover:bg-accent ${impede === e.militarId ? 'border-alerta ring-2 ring-alerta' : 'border-linha'}`}
-                                >
-                                  {a.onde}
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
+                <GrupoRecolhivel {...grupo('Já escalados neste dia', escalados, false)}>
+                  <ul className="grid gap-2">
+                    {escalados.map((e) => (
+                      <li key={e.militarId} className="grid gap-1">
+                        <p className="font-cond text-base font-semibold">{e.posto} {e.nomeGuerra}</p>
+                        <ul className="grid gap-1">
+                          {e.alocacoes.map((a) => (
+                            <li key={a.alocacaoId}>
+                              <button
+                                type="button"
+                                data-impede={impede === e.militarId ? '' : undefined}
+                                onClick={() => { setErro(null); setEscolha({ tipo: 'escalado', escalado: e, alocacaoId: a.alocacaoId, onde: a.onde, permuta: a.permuta }); }}
+                                className={`w-full rounded-md border px-3 py-2 text-left text-sm hover:bg-accent ${impede === e.militarId ? 'border-alerta ring-2 ring-alerta' : 'border-linha'}`}
+                              >
+                                {a.onde}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    ))}
+                  </ul>
+                </GrupoRecolhivel>
                 </TabsContent>
                 <TabsContent value="funcao" className="grid gap-2 pt-2">
                   {opcoes.data.vagas.length === 0 ? (

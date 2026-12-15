@@ -12,7 +12,7 @@ const ESCALA: EscalaDoMes = { escalaId: 'e1', unidadeId: 'u-1sb', nome: 'Ordiná
 const EQUIPES = [{ id: 'q1', nome: 'Alfa' }, { id: 'q2', nome: 'Bravo' }, { id: 'q3', nome: 'Charlie' }, { id: 'q4', nome: 'Delta' }];
 const previa = (extra: Partial<PreviaDaPreEscala> = {}): PreviaDaPreEscala => ({
   mes: MES, equipes: EQUIPES, equipeDetectada: { equipeId: 'q2', motivo: '' }, equipeNoMes: null, equipeUsada: { id: 'q2', nome: 'Bravo' }, entramNoTurno: 24, entramNoExpediente: 10,
-  removidosQueNaoVoltam: 0, adjuntos: 0, funcaoDoAdjunto: null, naFuncaoPadrao: 0, semFuncao: { total: 0, semPadrao: 0 }, naoCouberam: [], adjuntoTrocado: [], avisos: [], ...extra,
+  removidosQueNaoVoltam: 0, adjuntos: 0, funcaoDoAdjunto: null, naFuncaoPadrao: 0, acumulos: 0, semFuncao: { total: 0, semPadrao: 0 }, naoCouberam: [], adjuntoTrocado: [], avisos: [], ...extra,
 });
 const ROTA = `/api/escalas/e1/mes/${MES}/pre-escala`;
 
@@ -219,5 +219,43 @@ describe('gerar pré-escala com a função padrão (6.182)', () => {
     expect(await within(d).findByText('Entram 24 militares no turno do Pronto e 10 no expediente.')).toBeInTheDocument();
     expect(within(d).queryByText(/Na função padrão/)).toBeNull();
     expect(within(d).queryByRole('button', { name: 'Funções padrão' })).toBeNull();
+  });
+});
+
+// 6.192: os acúmulos das funções padrão na prévia e no aviso da gravação
+describe('a pré-escala com acúmulos (6.192)', () => {
+  const abrirPrevia = async () => {
+    abrir(`/escala-do-mes?mes=${MES}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Gerar pré-escala' }));
+    return screen.findByRole('dialog', { name: 'Gerar pré-escala' });
+  };
+
+  it('conta os acúmulos e separa o que não coube como acúmulo do que entra sem função', async () => {
+    api(COM_PADRAO({
+      acumulos: 12,
+      naoCouberam: [
+        { motivo: 'cnh', texto: 'Sem a CNH. SD PINTO está como Motorista do ABT, que pede CNH D, e no cadastro não tem CNH.', servicos: 4 },
+        { motivo: 'vaga_ocupada', acumulo: true, texto: 'Vaga já ocupada. Dia 9, turno A: Chefe do ABT já tem o CB LIMA, posto à mão. SD DIAS fica sem o acúmulo.', servicos: 1 },
+      ],
+    }));
+    const d = await abrirPrevia();
+    expect(await within(d).findByText('12 acúmulos das funções padrão.')).toBeInTheDocument();
+    const semFuncao = within(d).getByRole('heading', { name: 'Entram sem função, por estes motivos' }).nextElementSibling as HTMLElement;
+    const semAcumulo = within(d).getByRole('heading', { name: 'Ficam sem o acúmulo, por estes motivos' }).nextElementSibling as HTMLElement;
+    expect(within(semFuncao).getAllByRole('listitem')).toHaveLength(1);
+    expect(semFuncao).toHaveTextContent('Sem a CNH.');
+    expect(within(semAcumulo).getAllByRole('listitem')).toHaveLength(1);
+    expect(semAcumulo).toHaveTextContent('SD DIAS fica sem o acúmulo. (1 acúmulo)');
+    expect(semFuncao).toHaveTextContent('(4 serviços)');
+  });
+
+  it('só o acúmulo não coube: o quadro traz só ele; um acúmulo vai no singular; o aviso da gravação conta os dois', async () => {
+    api(COM_PADRAO({ acumulos: 1, naoCouberam: [{ motivo: 'sem_o_turno', acumulo: true, texto: 'SALV não tem o turno B. SD ROCHA fica sem o acúmulo nesse turno.', servicos: 8 }] }), { [`POST ${ROTA}`]: { status: 201, corpo: { escala: ESCALA, gravadas: 22, acumulos: 3 } } });
+    const d = await abrirPrevia();
+    expect(await within(d).findByText('1 acúmulo das funções padrão.')).toBeInTheDocument();
+    expect(within(d).queryByRole('heading', { name: 'Entram sem função, por estes motivos' })).toBeNull();
+    expect(within(d).getByRole('status', { name: 'Ficam sem o acúmulo, por estes motivos' })).toHaveTextContent('(8 acúmulos)');
+    await userEvent.click(within(d).getByRole('button', { name: 'Gravar pré-escala' }));
+    expect(await screen.findByText('Pré-escala gravada: 22 serviços e 3 acúmulos.')).toBeInTheDocument();
   });
 });

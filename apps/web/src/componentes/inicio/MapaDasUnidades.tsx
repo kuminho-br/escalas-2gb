@@ -17,6 +17,17 @@ const escapar = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<':
 /** O losango de cada unidade: o nome vai como texto (o leitor de tela o lê; na tela, aparece com o ponto escolhido, com o mouse em cima ou com o foco). */
 const htmlDoPino = (u: UnidadeNoMapa, sua: boolean) =>
   `<span class="pino-no-mapa${sua ? ' sua' : ''}"><i aria-hidden="true"></i><b>${escapar(u.sigla)}</b>${sua ? '<span class="sr-only">, a sua unidade</span>' : ''}</span>`;
+/**
+ * A unidade que a janela destaca como a da pessoa (6.203): a dela ou, sem posição, a primeira de cima que está no mapa. As siglas se repetem entre grupamentos: a de cima é conferida com a mãe dela.
+ */
+function suaNoMapa(unidades: UnidadeNoMapa[], suaId: string, caminho: string[]): string | null {
+  if (unidades.some((u) => u.id === suaId)) return suaId;
+  for (let i = caminho.length - 2; i >= 0; i--) {
+    const deCima = unidades.find((u) => u.sigla === caminho[i] && u.deCima === (caminho[i - 1] ?? null));
+    if (deCima) return deCima.id;
+  }
+  return null;
+}
 const calmo = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 type Escopo = 'grupamento' | 'todas';
@@ -27,15 +38,18 @@ type Leaflet = { L: typeof import('leaflet'); mapa: MapaDoLeaflet; pinos: LayerG
  * unidade (a da pessoa em vermelho, com o pulso; a escolhida em brasa, com o nome); a lista ao lado (embaixo, no celular), em que a escolhida mostra o endereço, "Abrir a rota" e "Ver na Árvore
  * hierárquica"; "N unidades no mapa" e "Voltar à tela inicial". O Leaflet só carrega quando a janela abre; se o mapa não carregar, a lista continua valendo.
  */
-export function MapaDasUnidades({ dados, suaId, veArvore, aoFechar, voltarFoco }: {
+export function MapaDasUnidades({ dados, suaId: daPessoa, caminho, veArvore, aoFechar, voltarFoco }: {
   dados: UnidadesNoMapa;
   suaId: string;
+  /** as siglas do alto até a unidade da pessoa: por elas se acha a de cima quando a dela não tem posição (6.203) */
+  caminho: string[];
   /** a pessoa vê o módulo Árvore hierárquica (quem não vê seria mandado de volta à tela inicial): só então a escolhida traz "Ver na Árvore hierárquica" */
   veArvore: boolean;
   aoFechar: () => void;
   voltarFoco?: () => void;
 }) {
   const { unidades, grupamento } = dados;
+  const suaId = suaNoMapa(unidades, daPessoa, caminho);
   const doGrupamento = useMemo(() => (grupamento ? unidades.filter((u) => grupamento.ids.includes(u.id)) : []), [unidades, grupamento]);
   // abre no grupamento (decisão C); sem nenhuma unidade dele no mapa, em "Todas"
   const [escopo, setEscopo] = useState<Escopo>(doGrupamento.length ? 'grupamento' : 'todas');

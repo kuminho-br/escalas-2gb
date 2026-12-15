@@ -62,23 +62,29 @@ async function abrirVaga(candidatos: object, extra: Parameters<typeof simularApi
   await userEvent.click(await screen.findByRole('button', { name: 'Escolher militar para Combatente de ABT' }));
   return { f, dialogo: await screen.findByRole('dialog', { name: 'Escolher militar' }) };
 }
-const aba = (dialogo: HTMLElement, nome: RegExp) => within(dialogo).getByRole('tab', { name: nome });
-const irPara = async (dialogo: HTMLElement, nome: RegExp) => userEvent.click(await within(dialogo).findByRole('tab', { name: nome }));
+const GRUPOS = ['Da unidade', 'Externos', 'Acumulando', 'Em choque'];
+// os grupos recolhíveis (6.189): o cabeçalho é o botão "{título} ({quantos})" e a região leva o nome do grupo
+const cabecalho = (dialogo: HTMLElement, titulo: string) => within(dialogo).getByRole('button', { name: new RegExp(`^${titulo} \\(\\d+\\)$`) });
+const grupo = (dialogo: HTMLElement, nome: string) => within(within(dialogo).getByRole('region', { name: nome }));
+const contagens = (dialogo: HTMLElement) => GRUPOS.map((g) => cabecalho(dialogo, g).textContent);
+const todos = (um: number) => GRUPOS.map((g) => `${g} (${um})`);
 const nomes = (dialogo: HTMLElement) => within(dialogo).queryAllByRole('listitem').map((li) => li.textContent);
-const aparece = (dialogo: HTMLElement, nome: RegExp) => within(dialogo).queryByText(nome) !== null;
+const aparece = (dialogo: HTMLElement, onde: string, nome: RegExp) => grupo(dialogo, onde).queryByText(nome) !== null;
 
 describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
-  it('as abas são Da unidade, Externos, Acumulando e Em choque, cada uma com a contagem de quem aparece; abre em Da unidade; não existe a aba "Sem voluntariado"', async () => {
+  it('os grupos são Da unidade, Externos, Acumulando e Em choque, todos abertos, cada um com a contagem; não há abas nem o grupo "Sem voluntariado" (6.189)', async () => {
     const { dialogo } = await abrirVaga(COM_CHAVE);
-    const abas = await within(dialogo).findAllByRole('tab');
-    expect(abas.map((a) => a.textContent?.replace(/[0-9]+$/, ''))).toEqual(['Da unidade', 'Externos', 'Acumulando', 'Em choque']);
-    expect(abas[0]).toHaveAttribute('aria-selected', 'true');
-    expect(within(dialogo).queryByRole('tab', { name: /Sem voluntariado/ })).toBeNull();
+    await within(dialogo).findByRole('button', { name: /ZULU/ });
+    expect(within(dialogo).queryByRole('tab')).toBeNull();
+    expect(within(dialogo).getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(GRUPOS);
+    for (const g of GRUPOS) expect(cabecalho(dialogo, g)).toHaveAttribute('aria-expanded', 'true');
     // com a chave marcada (o padrão), a contagem é só de quem marcou
-    expect(aba(dialogo, /^Da unidade\s*1$/)).toBeInTheDocument();
-    expect(aba(dialogo, /^Externos\s*1$/)).toBeInTheDocument();
-    expect(aba(dialogo, /^Acumulando\s*1$/)).toBeInTheDocument();
-    expect(aba(dialogo, /^Em choque\s*1$/)).toBeInTheDocument();
+    expect(contagens(dialogo)).toEqual(todos(1));
+    // um grupo se fecha sem mexer nos outros
+    await userEvent.click(cabecalho(dialogo, 'Da unidade'));
+    expect(cabecalho(dialogo, 'Da unidade')).toHaveAttribute('aria-expanded', 'false');
+    expect(within(dialogo).queryByRole('button', { name: /ZULU/ })).toBeNull();
+    expect(grupo(dialogo, 'Externos').getByRole('button', { name: /EXTE/ })).toBeInTheDocument();
   });
 
   it('com consideraVoluntariado, a chave abre marcada e só aparecem os que marcaram o horário, nos quatro grupos', async () => {
@@ -88,15 +94,12 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
     expect(within(dialogo).queryByText(LINHA_DA_CHAVE)).toBeNull();
     expect(within(dialogo).getByRole('button', { name: /ZULU/ })).toBeInTheDocument();
     expect(within(dialogo).queryByRole('button', { name: /DANTAS/ })).toBeNull();
-    await irPara(dialogo, /^Externos/);
-    expect(within(dialogo).getByRole('button', { name: /EXTE(?!SEM)/ })).toBeInTheDocument();
+    expect(grupo(dialogo, 'Externos').getByRole('button', { name: /EXTE(?!SEM)/ })).toBeInTheDocument();
     expect(within(dialogo).queryByRole('button', { name: /EXTSEM/ })).toBeNull();
-    await irPara(dialogo, /^Acumulando/);
-    expect(within(dialogo).getByRole('button', { name: /AMARELO/ })).toBeInTheDocument();
+    expect(grupo(dialogo, 'Acumulando').getByRole('button', { name: /AMARELO/ })).toBeInTheDocument();
     expect(within(dialogo).queryByRole('button', { name: /ROXO/ })).toBeNull();
-    await irPara(dialogo, /^Em choque/);
-    expect(aparece(dialogo, /^BRAVO$/)).toBe(true);
-    expect(aparece(dialogo, /^CHOQSEM$/)).toBe(false);
+    expect(aparece(dialogo, 'Em choque', /^BRAVO$/)).toBe(true);
+    expect(aparece(dialogo, 'Em choque', /^CHOQSEM$/)).toBe(false);
   });
 
   it('desmarcada, a chave mostra a linha de explicação e só os que não marcaram, nos quatro grupos, com "Escalar mesmo assim" e "Acumular mesmo assim"', async () => {
@@ -105,27 +108,22 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
     expect(within(dialogo).getByRole('checkbox', { name: CHAVE })).not.toBeChecked();
     expect(within(dialogo).getByText(LINHA_DA_CHAVE)).toBeInTheDocument();
     // a contagem acompanha a chave
-    expect(aba(dialogo, /^Da unidade\s*1$/)).toBeInTheDocument();
-    expect(aba(dialogo, /^Externos\s*1$/)).toBeInTheDocument();
+    expect(contagens(dialogo)).toEqual(todos(1));
     const dantas = within(dialogo).getByRole('button', { name: /DANTAS/ });
     expect(dantas).toHaveTextContent('Escalar mesmo assim');
     expect(within(dialogo).queryByRole('button', { name: /ZULU/ })).toBeNull();
-    await irPara(dialogo, /^Externos/);
-    expect(within(dialogo).getByRole('button', { name: /EXTSEM/ })).toHaveTextContent('Escalar mesmo assim');
+    expect(grupo(dialogo, 'Externos').getByRole('button', { name: /EXTSEM/ })).toHaveTextContent('Escalar mesmo assim');
     expect(within(dialogo).queryByRole('button', { name: /EXTE(?!SEM)/ })).toBeNull();
-    await irPara(dialogo, /^Acumulando/);
-    expect(within(dialogo).getByRole('button', { name: /ROXO/ })).toHaveTextContent('Acumular mesmo assim');
+    expect(grupo(dialogo, 'Acumulando').getByRole('button', { name: /ROXO/ })).toHaveTextContent('Acumular mesmo assim');
     expect(within(dialogo).queryByRole('button', { name: /AMARELO/ })).toBeNull();
-    await irPara(dialogo, /^Em choque/);
-    expect(aparece(dialogo, /^CHOQSEM$/)).toBe(true);
-    expect(aparece(dialogo, /^BRAVO$/)).toBe(false);
+    expect(aparece(dialogo, 'Em choque', /^CHOQSEM$/)).toBe(true);
+    expect(aparece(dialogo, 'Em choque', /^BRAVO$/)).toBe(false);
   });
 
   it('com a chave marcada os botões dizem Escolher e Acumular, como antes', async () => {
     const { dialogo } = await abrirVaga(COM_CHAVE);
     expect(within(await within(dialogo).findByRole('button', { name: /ZULU/ })).getByText('Escolher')).toBeInTheDocument();
-    await irPara(dialogo, /^Acumulando/);
-    expect(within(dialogo).getByRole('button', { name: /AMARELO/ })).toHaveTextContent(/Acumular$/);
+    expect(grupo(dialogo, 'Acumulando').getByRole('button', { name: /AMARELO/ })).toHaveTextContent(/Acumular$/);
   });
 
   it('sem consideraVoluntariado (o serviço da vaga não considera), a chave não aparece e todos aparecem', async () => {
@@ -133,45 +131,58 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
     await within(dialogo).findByRole('button', { name: /ZULU/ });
     expect(within(dialogo).queryByRole('checkbox', { name: CHAVE })).toBeNull();
     expect(within(dialogo).queryByText(LINHA_DA_CHAVE)).toBeNull();
-    expect(aba(dialogo, /^Da unidade\s*1$/)).toBeInTheDocument();
-    await irPara(dialogo, /^Acumulando/);
-    expect(within(dialogo).getByRole('button', { name: /AMARELO/ })).toHaveTextContent(/Acumular$/);
-    await irPara(dialogo, /^Em choque/);
-    expect(aparece(dialogo, /^BRAVO$/)).toBe(true);
+    expect(contagens(dialogo)).toEqual(todos(1));
+    expect(grupo(dialogo, 'Acumulando').getByRole('button', { name: /AMARELO/ })).toHaveTextContent(/Acumular$/);
+    expect(aparece(dialogo, 'Em choque', /^BRAVO$/)).toBe(true);
   });
 
   it('o externo vai para Externos, e não para Da unidade', async () => {
     const { dialogo } = await abrirVaga(SEM_CHAVE);
     await within(dialogo).findByRole('button', { name: /ZULU/ });
-    expect(within(dialogo).queryByRole('button', { name: /EXTE(?!SEM)/ })).toBeNull();
-    await irPara(dialogo, /^Externos/);
-    expect(within(dialogo).getByRole('button', { name: /EXTE(?!SEM)/ })).toBeInTheDocument();
-    expect(within(dialogo).queryByRole('button', { name: /ZULU/ })).toBeNull();
+    expect(grupo(dialogo, 'Da unidade').queryByRole('button', { name: /EXTE/ })).toBeNull();
+    expect(grupo(dialogo, 'Externos').getByRole('button', { name: /EXTE/ })).toBeInTheDocument();
+    expect(grupo(dialogo, 'Externos').queryByRole('button', { name: /ZULU/ })).toBeNull();
   });
 
-  it('a aba sem ninguém não some: diz "Ninguém nesta aba."', async () => {
+  it('o grupo sem ninguém não some: diz "Ninguém neste grupo."', async () => {
     const { dialogo } = await abrirVaga({ ...SEM_CHAVE, aptos: [pessoa('zulu', 'ZULU', 2)] });
     await within(dialogo).findByRole('button', { name: /ZULU/ });
-    expect(aba(dialogo, /^Externos\s*0$/)).toBeInTheDocument();
-    await irPara(dialogo, /^Externos/);
-    expect(within(dialogo).getByText('Ninguém nesta aba.')).toBeInTheDocument();
+    expect(cabecalho(dialogo, 'Externos').textContent).toBe('Externos (0)');
+    expect(grupo(dialogo, 'Externos').getByText('Ninguém neste grupo.')).toBeInTheDocument();
   });
 
   it('a busca vale para todos os grupos e respeita a chave', async () => {
     const { dialogo } = await abrirVaga(COM_CHAVE);
     await within(dialogo).findByRole('button', { name: /ZULU/ });
     await userEvent.type(within(dialogo).getByLabelText('Buscar por nome ou matrícula'), 'dantas');
-    // com a chave marcada, DANTAS (que não marcou) não aparece nem na busca; nenhuma aba tem ninguém com esse nome
-    expect(within(dialogo).getByText('Ninguém com esse nome nesta aba.')).toBeInTheDocument();
-    expect(aba(dialogo, /^Da unidade\s*0$/)).toBeInTheDocument();
+    // com a chave marcada, DANTAS (que não marcou) não aparece nem na busca; nenhum grupo tem ninguém com esse nome
+    expect(within(dialogo).getAllByText('Ninguém com esse nome neste grupo.')).toHaveLength(4);
+    expect(contagens(dialogo)).toEqual(todos(0));
     // desmarcada, a busca acha o DANTAS, e só ele
     await userEvent.click(within(dialogo).getByRole('checkbox', { name: CHAVE }));
     expect(within(dialogo).getByRole('button', { name: /DANTAS/ })).toBeInTheDocument();
-    expect(aba(dialogo, /^Da unidade\s*1$/)).toBeInTheDocument();
-    expect(aba(dialogo, /^Externos\s*0$/)).toBeInTheDocument();
-    expect(aba(dialogo, /^Acumulando\s*0$/)).toBeInTheDocument();
-    expect(aba(dialogo, /^Em choque\s*0$/)).toBeInTheDocument();
+    expect(contagens(dialogo)).toEqual(['Da unidade (1)', 'Externos (0)', 'Acumulando (0)', 'Em choque (0)']);
     expect(nomes(dialogo).length).toBeGreaterThan(0);
+  });
+
+  it('a busca acha sem acento', async () => {
+    const { dialogo } = await abrirVaga({ ...SEM_CHAVE, aptos: [pessoa('jose', 'JOSÉ', 1), pessoa('zulu', 'ZULU', 2)] });
+    await within(dialogo).findByRole('button', { name: /ZULU/ });
+    await userEvent.type(within(dialogo).getByLabelText('Buscar por nome ou matrícula'), 'jose');
+    expect(within(dialogo).getByRole('button', { name: /JOSÉ/ })).toBeInTheDocument();
+    expect(within(dialogo).queryByRole('button', { name: /ZULU/ })).toBeNull();
+  });
+
+  it('a busca acha a matrícula com e sem o hífen (6.194)', async () => {
+    const { dialogo } = await abrirVaga(SEM_CHAVE);
+    await within(dialogo).findByRole('button', { name: /ZULU/ });
+    const busca = within(dialogo).getByLabelText('Buscar por nome ou matrícula');
+    for (const digitado of ['1000088', '100008-8']) {
+      await userEvent.clear(busca);
+      await userEvent.type(busca, digitado);
+      expect(contagens(dialogo)).toEqual(['Da unidade (0)', 'Externos (0)', 'Acumulando (0)', 'Em choque (1)']);
+      expect(aparece(dialogo, 'Em choque', /^BRAVO$/)).toBe(true);
+    }
   });
 
   it('escolher quem não marcou, com a chave desmarcada, manda a mesma alocação dos aptos (a API deixa passar só o voluntariado)', async () => {
@@ -184,7 +195,6 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
   it('"Acumular mesmo assim" acumula quem já está na faixa e não marcou o horário', async () => {
     const { f, dialogo } = await abrirVaga(COM_CHAVE, { 'POST /api/alocacoes/a-naomarcou/acumulos': { status: 201, corpo: ESCALA } });
     await userEvent.click(await within(dialogo).findByRole('checkbox', { name: CHAVE }));
-    await irPara(dialogo, /^Acumulando/);
     await userEvent.click(within(dialogo).getByRole('button', { name: /ROXO/ }));
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-naomarcou/acumulos')).toEqual({ guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
   });

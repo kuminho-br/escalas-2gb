@@ -114,13 +114,14 @@ export function linhasDaGuarnicao(composicao: FuncaoExigida[], ocupacoes: Ocupac
     const vagas: TrechoDaLinha[] = faltas
       .filter((x) => x.funcaoId === f.funcaoId)
       .flatMap((x) => Array.from({ length: x.faltam }, () => ({ inicio: x.inicio, fim: x.fim, tipo: 'vaga' as const })));
-    // as vagas opcionais (6.134) têm as linhas delas, depois das de quem ocupa e das faltas: nunca dividem linha com elas
+    // as vagas opcionais (6.134) entram no buraco da linha de quem ocupa quando cabem (13/12); a linha fina da função sem limite tem a linha dela, por último
     const abertas: TrechoDaLinha[] = opcionais
       .filter((x) => x.funcaoId === f.funcaoId)
       .flatMap((x) => (x.quantas === null ? [{ inicio: x.inicio, fim: x.fim, tipo: 'opcional' as const, aberta: true as const }] : Array.from({ length: x.quantas }, () => ({ inicio: x.inicio, fim: x.fim, tipo: 'opcional' as const }))));
-    const todos = [...ocupados, ...vagas];
-    if (!todos.length && !abertas.length) continue;
-    resultado.push({ funcaoId: f.funcaoId, funcao: f.funcao, minimo: f.minimo, linhas: [...(todos.length ? distribuir(todos) : []), ...(abertas.length ? distribuir(abertas) : [])] });
+    const finas = abertas.filter((t) => t.tipo === 'opcional' && t.aberta);
+    const todos = [...ocupados, ...vagas, ...abertas.filter((t) => !finas.includes(t))];
+    if (!todos.length && !finas.length) continue;
+    resultado.push({ funcaoId: f.funcaoId, funcao: f.funcao, minimo: f.minimo, linhas: [...(todos.length ? distribuir(todos) : []), ...(finas.length ? distribuir(finas) : [])] });
   }
   return resultado;
 }

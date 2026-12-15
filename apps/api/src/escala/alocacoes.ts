@@ -1,6 +1,6 @@
 // Escalar, remover e desfazer a remoção (telas: "Escolher militar", "Remover", "Desfazer").
 // A conferência e a gravação acontecem na mesma transação; a recusa sai como Recusa (409) com a frase que a tela mostra.
-import type { DesfazerResolucao, Movimento, NovaAlocacao, NovaAlocacaoSemEscala, NovoAcumulo, ResolverChoque } from 'contratos';
+import type { AlocacaoResolvida, DesfazerResolucao, Movimento, NovaAlocacao, NovaAlocacaoSemEscala, NovoAcumulo, ResolverChoque } from 'contratos';
 import { ehExpediente } from 'contratos';
 import { motivoDaCnh } from 'dominio';
 import { CADASTRO, temPapel } from '../acesso.ts';
@@ -87,8 +87,11 @@ const travaDaFaixa = (tx: Consulta, escalaId: string, data: string, faixa: { ini
   // dois escalantes na mesma vaga ao mesmo tempo: o segundo espera o primeiro e confere de novo
   tx.query('select pg_advisory_xact_lock(hashtext($1))', [`${escalaId}|${data}|${faixa.inicio}|${faixa.fim}`]);
 
-/** Escala o militar na vaga e devolve o mês da alocação. */
-export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocacao, 'resolverChoque'>, unidadeId: string, opcoes: { tirarDoExpediente?: boolean; /** a troca tira e põe de volta: o total do serviço não muda, então a cota não é conferida (6.72); o "Desfazer" confere (6.81) */ cotaJaContada?: boolean } = {}): Promise<string> {
+/**
+ * Escala o militar na vaga e devolve o mês da alocação e `movida`: se, em vez de criar, ela moveu para a vaga quem já estava no turno sem guarnição (6.40). Quem chama não adivinha pela tela nem
+ * relendo depois: o "Desfazer" do movido devolve ao turno, e o do criado apaga (6.198).
+ */
+export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocacao, 'resolverChoque'>, unidadeId: string, opcoes: { tirarDoExpediente?: boolean; /** a troca tira e põe de volta: o total do serviço não muda, então a cota não é conferida (6.72); o "Desfazer" confere (6.81) */ cotaJaContada?: boolean; /** as alocações que a busca de choques deixa de fora (6.199) */ ignorarAlocacoes?: string[] } = {}): Promise<{ mes: string; movida: boolean }> {
   const turno = (
     await tx.query<{ servico_id: string; inicio: string; fim: string; servico: string; tipo: string }>(
       `select t.servico_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.nome as servico, s.tipo
@@ -115,13 +118,13 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
   // 6.98.4: só se move a linha desta unidade: a que a dona (ou outra unidade) pôs no turno não é desta, e escolhê-lo aqui é "já escalado"
   const mover = igual && igual.escala_id === escalaId && igual.unidade_id === unidadeId && igual.guarnicao_id === null && d.guarnicaoId !== null ? igual : null;
   if (igual && !mover) throw new Recusa(JA_ESCALADO_NO_TURNO);
-  const motivo = await motivoDeFora(tx, { escalaId, unidadeId, data: d.data, inicio: turno.inicio, fim: turno.fim, guarnicaoId: d.guarnicaoId, funcaoId: d.funcaoId, militarId: d.militarId, turnoId: d.turnoId, tirarDoExpediente: opcoes.tirarDoExpediente, ignorarAfastamento: d.mesmoAfastado });
+  const motivo = await motivoDeFora(tx, { escalaId, unidadeId, data: d.data, inicio: turno.inicio, fim: turno.fim, guarnicaoId: d.guarnicaoId, funcaoId: d.funcaoId, militarId: d.militarId, turnoId: d.turnoId, tirarDoExpediente: opcoes.tirarDoExpediente, ignorarAfastamento: d.mesmoAfastado, ignorarAlocacoes: opcoes.ignorarAlocacoes });
   // só o voluntariado pode ser contornado: o escalante combina direto com o militar; as demais regras continuam recusando
   if (motivo && motivo !== SEM_VOLUNTARIADO) throw new Recusa(motivo);
 
   if (mover) {
     await tx.query('update alocacao set guarnicao_id = $2, funcao_id = $3 where id = $1', [mover.id, d.guarnicaoId, d.funcaoId]);
-    return mes;
+    return { mes, movida: true };
   }
   // 6.72: a cota esgotada bloqueia escalar mais um militar em PJES ou diária (a alocação movida acima já está contada); remover nunca é bloqueado
   if (turno.tipo !== 'ordinario' && !opcoes.cotaJaContada) {
@@ -140,7 +143,7 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
     if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(JA_ESCALADO_NO_TURNO);
     throw e;
   }
-  return mes;
+  return { mes, movida: false };
 }
 
 /**
@@ -229,7 +232,7 @@ export const NAO_DA_PARA_DESFAZER = 'A escala mudou desde então. Não dá mais 
  * As mesmas regras de escalar valem de novo: se a vaga já foi ocupada, a guarnição saiu da faixa ou o militar já não pode ocupá-la, recusa com NAO_DA_PARA_DESFAZER e nada muda.
  * A remoção antiga, que não guardou a vaga, também recusa: nela só vale "Permitir de novo".
  */
-export async function devolverRemocao(tx: Consulta, remocaoId: string): Promise<{ escalaId: string | null; mes: string; alocacaoId: string }> {
+export async function devolverRemocao(tx: Consulta, remocaoId: string, opcoes: { /** o "Desfazer" da resolução do movido (6.199): o choque com essa alocação já existia antes */ ignorarAlocacoes?: string[] } = {}): Promise<{ escalaId: string | null; mes: string; alocacaoId: string }> {
   const r = (
     await tx.query<{ escala_id: string | null; unidade_id: string; militar_id: string; servico_id: string; turno_id: string; data: string; guarnicao_id: string | null; funcao_id: string | null; acumulos: { guarnicaoId: string; funcaoId: string }[]; devolvivel: boolean }>(
       `select escala_id, unidade_id, militar_id, servico_id, turno_id, to_char(data, 'YYYY-MM-DD') as data, guarnicao_id, funcao_id, acumulos, devolvivel from remocao where id = $1 for update`,
@@ -257,7 +260,7 @@ export async function devolverRemocao(tx: Consulta, remocaoId: string): Promise<
     return { escalaId: null, mes: r.data.slice(0, 7), alocacaoId: volta };
   }
   try {
-    await escalar(tx, r.escala_id, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id, guarnicaoId: r.guarnicao_id, funcaoId: r.funcao_id }, r.unidade_id);
+    await escalar(tx, r.escala_id, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id, guarnicaoId: r.guarnicao_id, funcaoId: r.funcao_id }, r.unidade_id, opcoes);
   } catch (e) {
     // o serviço tinha saído da conta da cota: voltar passa pela mesma conferência do escalar (6.81)
     if (e instanceof RecusaDaCota) throw new Recusa(fraseDoDesfazer(e));
@@ -412,6 +415,8 @@ export async function tirarAcumulo(tx: Consulta, acumuloId: string): Promise<{ e
       [acumuloId],
     )
   ).rows[0]!;
+  // o que foi tirado à mão fica guardado: gerar a pré-escala de novo não o devolve (6.192)
+  await tx.query('insert into alocacao_acumulo_retirado (alocacao_id, guarnicao_id, funcao_id) select alocacao_id, guarnicao_id, funcao_id from alocacao_acumulo where id = $1 on conflict do nothing', [acumuloId]);
   await tx.query('delete from alocacao_acumulo where id = $1', [acumuloId]);
   return { escalaId: a.escala_id, mes: a.data.slice(0, 7) };
 }
@@ -428,8 +433,12 @@ export const MSG_SEM_PODER_NA_LOTACAO = 'Você não pode tirar o militar do expe
  */
 export async function escalarResolvendo(
   tx: Consulta, escalaId: string, d: Omit<NovaAlocacao, 'resolverChoque'>, resolver: ResolverChoque, usuarioId: string, hoje: string, unidadeId: string,
-): Promise<{ mes: string; desfazer: { alocacaoId: string; remocaoId: string | null } }> {
-  const novaAlocacao = async () => (await tx.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2::date and turno_id = $3', [d.militarId, d.data, d.turnoId])).rows[0]!.id;
+): Promise<{ mes: string; desfazer: AlocacaoResolvida['desfazer'] }> {
+  // o que o "Desfazer" precisa da alocação daqui: o id e, se ela foi movida do turno sem função (6.199), a vaga para onde foi
+  const daqui = async (movida: boolean) => ({
+    alocacaoId: (await tx.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2::date and turno_id = $3', [d.militarId, d.data, d.turnoId])).rows[0]!.id,
+    movida: movida ? { guarnicaoId: d.guarnicaoId!, funcaoId: d.funcaoId! } : null,
+  });
   const turnoDaVaga = (await tx.query<{ inicio: string; fim: string; tira: boolean }>(
     "select to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.tira_do_expediente as tira from turno t join servico s on s.id = t.servico_id where t.id = $1", [d.turnoId],
   )).rows[0];
@@ -444,8 +453,8 @@ export async function escalarResolvendo(
     if (turnoDaVaga.tira && lotacao && !(await podeTirarDoExpediente(tx, { usuarioId, hoje }, lotacao.unidade_id, lancado?.unidadeId))) throw new Proibida(MSG_SEM_PODER_NA_LOTACAO);
     let remocaoId: string | null = null;
     if (lancado) remocaoId = (await remover(tx, lancado.id, usuarioId)).remocaoId;
-    const mes = await escalar(tx, escalaId, d, unidadeId, { tirarDoExpediente: true });
-    return { mes, desfazer: { alocacaoId: await novaAlocacao(), remocaoId } };
+    const { mes, movida } = await escalar(tx, escalaId, d, unidadeId, { tirarDoExpediente: true });
+    return { mes, desfazer: { ...(await daqui(movida)), remocaoId } };
   }
 
   // o serviço de lá precisa chocar de verdade com esta vaga, e ser do mesmo militar (senão o pedido removeria um serviço qualquer)
@@ -454,16 +463,24 @@ export async function escalarResolvendo(
   if (!ali) throw new Recusa(noTurno?.motivo && !noTurno.conflito ? noTurno.motivo : MSG_NAO_CHOCA);
   if (!(await podeTirarDe(tx, { usuarioId, hoje }, ali, unidadeId))) throw new Proibida(MSG_SEM_PODER_LA);
   const { remocaoId } = await remover(tx, ali.id, usuarioId);
-  await escalar(tx, escalaId, d, unidadeId);
-  return { mes: d.data.slice(0, 7), desfazer: { alocacaoId: await novaAlocacao(), remocaoId } };
+  const { movida } = await escalar(tx, escalaId, d, unidadeId);
+  return { mes: d.data.slice(0, 7), desfazer: { ...(await daqui(movida)), remocaoId } };
 }
 
-/** "Desfazer" a resolução (6.38): tira a alocação nova (sem deixar marca de remoção) e devolve a de lá; nada muda se a escala mudou desde então. */
+/**
+ * "Desfazer" a resolução (6.38): tira a alocação nova (sem deixar marca de remoção) e devolve a de lá; nada muda se a escala mudou desde então.
+ * A que foi movida do turno para a vaga (6.199) nunca é apagada: volta ao turno sem função, com a mesma origem.
+ */
 export async function desfazerResolucao(tx: Consulta, d: DesfazerResolucao): Promise<{ escalaId: string; mes: string }> {
-  const nova = (await tx.query<{ escala_id: string; data: string }>("delete from alocacao where id = $1 returning escala_id, to_char(data, 'YYYY-MM-DD') as data", [d.alocacaoId])).rows[0];
-  if (!nova) throw new Recusa(NAO_DA_PARA_DESFAZER);
-  if (d.remocaoId) await devolverRemocao(tx, d.remocaoId);
-  return { escalaId: nova.escala_id!, mes: nova.data.slice(0, 7) };
+  let daqui: { escalaId: string; mes: string };
+  if (d.movida) daqui = await voltarAoTurno(tx, d.alocacaoId, d.movida);
+  else {
+    const nova = (await tx.query<{ escala_id: string; data: string }>("delete from alocacao where id = $1 returning escala_id, to_char(data, 'YYYY-MM-DD') as data", [d.alocacaoId])).rows[0];
+    if (!nova) throw new Recusa(NAO_DA_PARA_DESFAZER);
+    daqui = { escalaId: nova.escala_id, mes: nova.data.slice(0, 7) };
+  }
+  if (d.remocaoId) await devolverRemocao(tx, d.remocaoId, d.movida ? { ignorarAlocacoes: [d.alocacaoId] } : {});
+  return daqui;
 }
 
 /**

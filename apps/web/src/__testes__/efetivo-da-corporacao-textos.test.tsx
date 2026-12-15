@@ -20,9 +20,9 @@ describe('as horas e os dias', () => {
   });
 
   it('o turno: "8h às 20h" e, quando o fim cai no dia seguinte, "20h às 8h de qua 9"', () => {
-    expect(textoDoTurno({ inicio: '08:00', fim: '20:00', fimNoDiaSeguinte: false }, '2026-12-08')).toBe('8h às 20h');
-    expect(textoDoTurno({ inicio: '20:00', fim: '08:00', fimNoDiaSeguinte: true }, '2026-12-08')).toBe('20h às 8h de qua 9');
-    expect(textoDoTurno({ inicio: '20:00', fim: '08:00', fimNoDiaSeguinte: true }, '2026-12-31')).toBe('20h às 8h de sex 1 jan');
+    expect(textoDoTurno({ inicio: '08:00', fim: '20:00', fimNoDiaSeguinte: false, desde: 0 }, '2026-12-08')).toBe('8h às 20h');
+    expect(textoDoTurno({ inicio: '20:00', fim: '08:00', fimNoDiaSeguinte: true, desde: 720 }, '2026-12-08')).toBe('20h às 8h de qua 9');
+    expect(textoDoTurno({ inicio: '20:00', fim: '08:00', fimNoDiaSeguinte: true, desde: 720 }, '2026-12-31')).toBe('20h às 8h de sex 1 jan');
   });
 
   it('o dia de serviço em curso: antes das 08h de Recife ainda é o dia anterior', () => {
@@ -35,15 +35,30 @@ describe('as horas e os dias', () => {
 });
 
 describe('a régua do turno nas 24 h do dia de serviço', () => {
+  const regua = (desde: number, inicio: string, fim: string) => reguaDoTurno({ desde, inicio, fim });
+
   it('o A (8h às 20h) ocupa a primeira metade, o B (20h às 8h) a segunda', () => {
-    expect(reguaDoTurno('08:00', '20:00')).toEqual({ de: 0, ate: 50 });
-    expect(reguaDoTurno('20:00', '08:00')).toEqual({ de: 50, ate: 50 });
+    expect(regua(0, '08:00', '20:00')).toEqual({ de: 0, ate: 50 });
+    expect(regua(720, '20:00', '08:00')).toEqual({ de: 50, ate: 50 });
   });
 
   it('o turno que começa às 06h do dia seguinte fica no fim da régua, sem passar dela', () => {
-    const r = reguaDoTurno('06:00', '18:00');
+    const r = regua(1320, '06:00', '18:00');
     expect(r.de).toBeCloseTo(91.67, 1);
     expect(r.de + r.ate).toBeLessThanOrEqual(100);
+  });
+
+  // 6.202: quem começa antes das 8h e é do próprio dia entra pela esquerda, cortado no começo da régua
+  it('o das 07h às 19h do próprio dia começa no começo da régua e vai até as 19h', () => {
+    const r = regua(-60, '07:00', '19:00');
+    expect(r.de).toBe(0);
+    expect(r.ate).toBeCloseTo((660 * 100) / 1440, 5);
+  });
+
+  it('o que vem da véspera diz de que dia vem', () => {
+    expect(regua(-600, '22:00', '20:00')).toEqual({ de: 0, ate: 50 });
+    expect(textoDoTurno({ inicio: '22:00', fim: '20:00', fimNoDiaSeguinte: false, desde: -600 }, '2026-12-08')).toBe('22h de seg 7 às 20h');
+    expect(textoDoTurno({ inicio: '07:00', fim: '19:00', fimNoDiaSeguinte: false, desde: -60 }, '2026-12-08')).toBe('7h às 19h');
   });
 });
 

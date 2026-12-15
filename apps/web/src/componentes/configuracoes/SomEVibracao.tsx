@@ -72,7 +72,7 @@ export function SomEVibracao() {
     <div className="mt-4 max-w-xl rounded-xl border border-linha bg-superficie p-4">
       <h2 className="mb-3 font-cond text-lg font-semibold">Som e vibração</h2>
       <ChaveSomEVibracao />
-      <p className="mt-2 text-xs text-apagado">Sons curtos ao soltar um militar na escala e ao abrir um serviço, e a vibração no celular.</p>
+      <p className="mt-2 text-xs text-apagado">Sons curtos e vibração ao usar o sistema.</p>
       <p className="mt-1 text-xs text-apagado">Vale em todos os aparelhos em que você entrar.</p>
     </div>
   );

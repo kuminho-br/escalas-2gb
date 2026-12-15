@@ -1,5 +1,5 @@
 import type { EscalaDoMes, LinhaEscala, PadroesDoMes } from 'contratos';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
@@ -9,7 +9,7 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio'
 const MES = '2027-01';
 const LISTA: LinhaEscala[] = [{ id: 'e1', nome: 'Ordinário', ativa: true, servicos: ['Pronto'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala' }];
 const ESCALA: EscalaDoMes = { escalaId: 'e1', unidadeId: 'u-1sb', nome: 'Ordinário', mes: MES, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false };
-const fn = (funcaoId: string, funcao: string, maximo: number | null = 1, cnhExigida: string | null = null) => ({ funcaoId, funcao, maximo, cnhExigida });
+const fn = (funcaoId: string, funcao: string, maximo: number | null = 1, cnhExigida: string | null = null, minimo = 1) => ({ funcaoId, funcao, minimo, maximo, cnhExigida });
 const GUARNICOES: PadroesDoMes['guarnicoes'] = [
   { guarnicaoId: 'g-abt', nome: 'Incêndio', sigla: 'ABT', turnos: ['A', 'B'], funcoes: [fn('f-chefe', 'Chefe'), fn('f-mot', 'Motorista', 1, 'D'), fn('f-cl', 'Chefe de Linha'), fn('f-al', 'Auxiliar de Linha')] },
   { guarnicaoId: 'g-ar', nome: 'Resgate', sigla: 'AR', turnos: ['A', 'B'], funcoes: [fn('f-chefe', 'Chefe'), fn('f-mot', 'Motorista', 1, 'C'), fn('f-res', 'Resgatista')] },
@@ -18,10 +18,10 @@ const GUARNICOES: PadroesDoMes['guarnicoes'] = [
 ];
 type Militar = PadroesDoMes['equipes'][number]['militares'][number];
 const mil = (id: string, posto: string, nomeGuerra: string, matricula: string, cnh: string[], padrao: [string, string] | null, extra: Partial<Militar> = {}): Militar => ({
-  militarId: id, posto, nomeGuerra, matricula, cnh, motorista: cnh.length > 0, afastamento: null, padrao: padrao ? { guarnicaoId: padrao[0], funcaoId: padrao[1] } : null, sugestao: false, avisoCnh: null, ...extra,
+  militarId: id, posto, nomeGuerra, matricula, cnh, motorista: cnh.length > 0, afastamento: null, afastadoOMesInteiro: false, acumulosQueSairam: [], padrao: padrao ? { guarnicaoId: padrao[0], funcaoId: padrao[1], acumulos: [], reservaId: null } : null, sugestao: false, avisoCnh: null, avisoGuarnicao: null, ...extra,
 });
 const PADROES = (origem: PadroesDoMes['origem'] = 'copiado'): PadroesDoMes => ({
-  mes: MES, origem, copiadoDe: origem === 'copiado' ? '2026-12' : null, guarnicoes: GUARNICOES,
+  mes: MES, origem, copiadoDe: origem === 'copiado' ? '2026-12' : null, funcaoDoAdjuntoId: 'f-adj', guarnicoes: GUARNICOES,
   equipes: [
     { equipeId: 'q-alfa', nome: 'ALFA', militares: [mil('a1', '2º Sgt', 'BARRETO', '102300-0', ['B'], ['g-abt', 'f-chefe']), mil('a2', 'Cb', 'MORAES', '102411-1', ['D'], ['g-abt', 'f-mot']), mil('a3', 'Sd', 'PINTO', '102485-5', [], ['g-abt', 'f-al'])] },
     {
@@ -156,10 +156,11 @@ describe('a janela Funções padrão (6.182)', () => {
     await escolher(funcaoDe(d, 'Cb LUIZ FERNANDO'), 'Resgatista');
     await userEvent.click(within(d).getByRole('button', { name: 'Salvar padrões' }));
     await waitFor(() => expect(chamadasA(f, `PUT ${ROTA}`)).toBe(1));
+    const v = (militarId: string, guarnicaoId: string, funcaoId: string) => ({ militarId, guarnicaoId, funcaoId, acumulos: [], reservaId: null });
     expect(corpoEnviado(f, `PUT ${ROTA}`)).toEqual({
       padroes: [
-        { militarId: 'a1', guarnicaoId: 'g-abt', funcaoId: 'f-chefe' }, { militarId: 'a2', guarnicaoId: 'g-abt', funcaoId: 'f-mot' }, { militarId: 'a3', guarnicaoId: 'g-abt', funcaoId: 'f-al' },
-        { militarId: 'b1', guarnicaoId: 'g-apoio', funcaoId: 'f-adj' }, { militarId: 'b2', guarnicaoId: 'g-abt', funcaoId: 'f-chefe' }, { militarId: 'b3', guarnicaoId: 'g-ar', funcaoId: 'f-res' }, { militarId: 'b4', guarnicaoId: 'g-abt', funcaoId: 'f-mot' },
+        v('a1', 'g-abt', 'f-chefe'), v('a2', 'g-abt', 'f-mot'), v('a3', 'g-abt', 'f-al'),
+        v('b1', 'g-apoio', 'f-adj'), v('b2', 'g-abt', 'f-chefe'), v('b3', 'g-ar', 'f-res'), v('b4', 'g-abt', 'f-mot'),
       ],
     });
     expect(await screen.findByText('Padrões de janeiro salvos.')).toBeInTheDocument();
@@ -191,6 +192,38 @@ describe('a janela Funções padrão (6.182)', () => {
     await userEvent.click(within(d).getByRole('button', { name: 'Sair sem salvar' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Funções padrão' })).toBeNull());
     expect(chamadasA(f, `PUT ${ROTA}`)).toBe(0);
+  });
+
+  it('a guarnição do padrão que saiu da escala aparece com o aviso e abre o painel (6.182.1)', async () => {
+    const base = PADROES();
+    const saiu = 'A guarnição do padrão (Praia) não está mais nesta escala. Ele fica sem padrão até você trocar.';
+    const alfa = base.equipes[0]!;
+    // a ALFA, sem pendência, vem fechada; com o TAVARES sem padrão por causa da guarnição que saiu, abre sozinha e conta como sem padrão
+    api({ ...base, equipes: [{ ...alfa, militares: [...alfa.militares, mil('a4', 'Sd', 'TAVARES', '102900-0', [], null, { avisoGuarnicao: saiu })] }, base.equipes[1]!] });
+    const d = await abrirJanela();
+    expect(equipe(d, 'ALFA')).toHaveAttribute('aria-expanded', 'true');
+    expect(equipe(d, 'ALFA')).toHaveTextContent('4 militares, 3 com função padrão');
+    expect(equipe(d, 'ALFA')).toHaveTextContent('1 sem padrão');
+    expect(within(d).getByText(saiu)).toBeInTheDocument();
+    expect(guarnicaoDe(d, 'Sd TAVARES')).toHaveValue('');
+    // escolhida a guarnição nova, o aviso sai: ele já não fica sem padrão
+    await escolher(guarnicaoDe(d, 'Sd TAVARES'), 'Resgate (AR)');
+    expect(within(d).queryByText(saiu)).toBeNull();
+  });
+
+  it('a troca do rodapé para Sair sem salvar tem role status: a conta é uma região que anuncia a mudança (6.182.1)', async () => {
+    api();
+    const d = await abrirJanela();
+    await escolher(guarnicaoDe(d, 'Cb LUIZ FERNANDO'), 'Resgate (AR)');
+    await escolher(funcaoDe(d, 'Cb LUIZ FERNANDO'), 'Resgatista');
+    const conta = within(d).getByText('1 mudança sem salvar');
+    expect(conta).toHaveAttribute('role', 'status');
+    await userEvent.click(within(d).getByRole('button', { name: 'Fechar' }));
+    // a mesma região muda de texto (uma região nova não seria anunciada)
+    expect(conta).toBeInTheDocument();
+    expect(conta).toHaveTextContent('Sair sem salvar? A mudança se perde.');
+    await userEvent.click(within(d).getByRole('button', { name: 'Continuar editando' }));
+    expect(conta).toHaveTextContent('1 mudança sem salvar');
   });
 
   it('sem mudança, Esc e Fechar fecham direto', async () => {
@@ -239,6 +272,242 @@ describe('a janela Funções padrão (6.182)', () => {
     await userEvent.click(within(d).getByRole('button', { name: 'Salvar padrões' }));
     expect(await within(d).findByRole('alert')).toHaveTextContent('Há padrões que não cabem nesta escala.');
     expect(screen.getByRole('dialog', { name: 'Funções padrão' })).toBeInTheDocument();
-    expect(fireEvent).toBeDefined();
+  });
+});
+
+// 6.192: o acúmulo e as vagas descobertas
+const LUIZ = 'Cb LUIZ FERNANDO';
+const maisUma = (d: HTMLElement, quem: string) => within(d).getByRole('button', { name: `Acumular outra função para ${quem}` });
+const guarnicaoDoAcumulo = (d: HTMLElement, n: number, quem: string) => within(d).getByLabelText(`Guarnição do acúmulo ${n} de ${quem}`) as HTMLSelectElement;
+const funcaoDoAcumulo = (d: HTMLElement, n: number, quem: string) => within(d).getByLabelText(`Função do acúmulo ${n} de ${quem}`) as HTMLSelectElement;
+async function principalDoLuiz(d: HTMLElement) {
+  await escolher(guarnicaoDe(d, LUIZ), 'Resgate (AR)');
+  await escolher(funcaoDe(d, LUIZ), 'Resgatista');
+}
+
+describe('o acúmulo na janela Funções padrão (6.192)', () => {
+  it('o "+" só liga com a guarnição e a função principais escolhidas', async () => {
+    api();
+    const d = await abrirJanela();
+    expect(maisUma(d, LUIZ)).toBeDisabled();
+    await escolher(guarnicaoDe(d, LUIZ), 'Resgate (AR)');
+    expect(maisUma(d, LUIZ)).toBeDisabled();
+    await escolher(funcaoDe(d, LUIZ), 'Resgatista');
+    expect(maisUma(d, LUIZ)).toBeEnabled();
+  });
+
+  it('acrescenta e tira acúmulos; a função do adjunto não é oferecida e a que ele já tem vem desligada; salvar manda a lista', async () => {
+    const f = api();
+    const d = await abrirJanela();
+    await principalDoLuiz(d);
+    await userEvent.click(maisUma(d, LUIZ));
+    expect(funcaoDoAcumulo(d, 1, LUIZ)).toBeDisabled();
+    expect(within(d).getByRole('button', { name: 'Tirar o acúmulo ainda sem função' })).toBeInTheDocument();
+    await escolher(guarnicaoDoAcumulo(d, 1, LUIZ), 'Apoio Aquartelado');
+    expect(within(funcaoDoAcumulo(d, 1, LUIZ)).getAllByRole('option').map((o) => o.textContent)).toEqual(['Escolha a função', 'Despachante']);
+    await escolher(guarnicaoDoAcumulo(d, 1, LUIZ), 'Resgate (AR)');
+    expect(within(funcaoDoAcumulo(d, 1, LUIZ)).getByRole('option', { name: 'Resgatista (já é dele)' })).toBeDisabled();
+    expect(within(funcaoDoAcumulo(d, 1, LUIZ)).getByRole('option', { name: 'Motorista (pede CNH C)' })).toBeDisabled();
+    await escolher(funcaoDoAcumulo(d, 1, LUIZ), 'Chefe');
+    // o segundo, só para ser tirado; o terceiro fica sem função e não vai na lista
+    await userEvent.click(maisUma(d, LUIZ));
+    await escolher(guarnicaoDoAcumulo(d, 2, LUIZ), 'Apoio Aquartelado');
+    await escolher(funcaoDoAcumulo(d, 2, LUIZ), 'Despachante');
+    await userEvent.click(within(d).getByRole('button', { name: 'Tirar o acúmulo Despachante, Apoio Aquartelado' }));
+    await userEvent.click(maisUma(d, LUIZ));
+    expect(within(d).getByText('Escolha a função, ou o acúmulo não é salvo.')).toBeInTheDocument();
+    await userEvent.click(within(d).getByRole('button', { name: 'Salvar padrões' }));
+    await waitFor(() => expect(chamadasA(f, `PUT ${ROTA}`)).toBe(1));
+    const enviados = (corpoEnviado(f, `PUT ${ROTA}`) as { padroes: { militarId: string; acumulos: unknown[] }[] }).padroes;
+    expect(enviados.find((p) => p.militarId === 'b3')!.acumulos).toEqual([{ guarnicaoId: 'g-ar', funcaoId: 'f-chefe' }]);
+  });
+
+  it('no máximo 3; "Sem padrão" tira os acúmulos; a principal que repete um acúmulo o tira', async () => {
+    api();
+    const d = await abrirJanela();
+    await principalDoLuiz(d);
+    for (let i = 0; i < 3; i++) await userEvent.click(maisUma(d, LUIZ));
+    expect(maisUma(d, LUIZ)).toBeDisabled();
+    await escolher(guarnicaoDe(d, LUIZ), 'Sem padrão');
+    expect(within(d).queryByLabelText(`Guarnição do acúmulo 1 de ${LUIZ}`)).toBeNull();
+    await principalDoLuiz(d);
+    await userEvent.click(maisUma(d, LUIZ));
+    await escolher(guarnicaoDoAcumulo(d, 1, LUIZ), 'Salvamento (ABSA), só turno A');
+    await escolher(funcaoDoAcumulo(d, 1, LUIZ), 'Salva-vidas');
+    await escolher(guarnicaoDe(d, LUIZ), 'Salvamento (ABSA), só turno A');
+    await escolher(funcaoDe(d, LUIZ), 'Salva-vidas');
+    expect(within(d).queryByLabelText(`Guarnição do acúmulo 1 de ${LUIZ}`)).toBeNull();
+  });
+
+  it('o mês que já vem com acúmulo abre com ele, sem contar como mudança; tirá-lo conta', async () => {
+    const base = PADROES('gravado');
+    const bravo = base.equipes[1]!;
+    const militares = bravo.militares.map((m) => (m.militarId === 'b2' ? { ...m, padrao: { ...m.padrao!, acumulos: [{ guarnicaoId: 'g-apoio', funcaoId: 'f-desp' }] } } : m));
+    api({ ...base, equipes: [base.equipes[0]!, { ...bravo, militares }] });
+    const d = await abrirJanela();
+    expect(funcaoDoAcumulo(d, 1, '2º Sgt PAIVA')).toHaveValue('f-desp');
+    expect(within(d).getByText('Nenhuma mudança')).toBeInTheDocument();
+    await userEvent.click(within(d).getByRole('button', { name: 'Tirar o acúmulo Despachante, Apoio Aquartelado' }));
+    expect(within(d).getByText('1 mudança sem salvar')).toBeInTheDocument();
+  });
+});
+
+describe('o quadro das vagas descobertas (6.192)', () => {
+  const pequeno = (): PadroesDoMes => ({
+    ...PADROES('gravado'),
+    guarnicoes: [
+      { guarnicaoId: 'g-abt', nome: 'Incêndio', sigla: 'ABT', turnos: ['A', 'B'], funcoes: [fn('f-chefe', 'Chefe'), fn('f-mot', 'Motorista', 1, 'D'), fn('f-desp', 'Despachante')] },
+      { guarnicaoId: 'g-apoio', nome: 'Apoio', sigla: null, turnos: ['A', 'B'], funcoes: [fn('f-desp', 'Despachante', null, null, 2)] },
+    ],
+    equipes: [{ equipeId: 'q-alfa', nome: 'ALFA', militares: [mil('a1', 'Cb', 'MORAES', '102411-1', ['D'], ['g-abt', 'f-mot']), mil('a2', 'Sd', 'PINTO', '102485-5', [], null)] }],
+  });
+  const quadro = (d: HTMLElement) => within(d).getByRole('group', { name: 'Vagas descobertas da ALFA' });
+
+  it('diz o que falta, muda na hora e, sem faltar nada, avisa que todas as vagas do mínimo têm alguém', async () => {
+    api(pequeno());
+    const d = await abrirJanela();
+    expect(quadro(d)).toHaveTextContent('Faltam: Chefe, Despachante (Incêndio), Despachante (Apoio) (2)');
+    await escolher(guarnicaoDe(d, 'Sd PINTO'), 'Incêndio (ABT)');
+    await escolher(funcaoDe(d, 'Sd PINTO'), 'Chefe');
+    expect(quadro(d)).toHaveTextContent('Faltam: Despachante (Incêndio), Despachante (Apoio) (2)');
+    await userEvent.click(maisUma(d, 'Sd PINTO'));
+    await escolher(guarnicaoDoAcumulo(d, 1, 'Sd PINTO'), 'Apoio');
+    await escolher(funcaoDoAcumulo(d, 1, 'Sd PINTO'), 'Despachante');
+    await userEvent.click(maisUma(d, 'Cb MORAES'));
+    await escolher(guarnicaoDoAcumulo(d, 1, 'Cb MORAES'), 'Apoio');
+    await escolher(funcaoDoAcumulo(d, 1, 'Cb MORAES'), 'Despachante');
+    await userEvent.click(maisUma(d, 'Cb MORAES'));
+    await escolher(guarnicaoDoAcumulo(d, 2, 'Cb MORAES'), 'Incêndio (ABT)');
+    await escolher(funcaoDoAcumulo(d, 2, 'Cb MORAES'), 'Despachante');
+    expect(quadro(d)).toHaveTextContent('Todas as vagas do mínimo têm alguém.');
+  });
+
+  it('tocar numa vaga abre "Podem cobrir", tocar de novo fecha; sem ninguém, diz isso', async () => {
+    const base = pequeno();
+    api(base);
+    const d = await abrirJanela();
+    const vaga = within(quadro(d)).getByRole('button', { name: 'Chefe' });
+    expect(vaga).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(vaga);
+    expect(vaga).toHaveAttribute('aria-expanded', 'true');
+    const lista = within(quadro(d)).getByRole('list', { name: 'Podem cobrir Chefe, Incêndio' });
+    expect(within(lista).getAllByRole('listitem').map((i) => i.textContent)).toEqual(['Cb MORAES', 'Sd PINTO']);
+    await userEvent.click(vaga);
+    expect(within(quadro(d)).queryByRole('list')).toBeNull();
+  });
+
+  it('a vaga que ninguém da equipe pode cobrir', async () => {
+    const base = pequeno();
+    api({ ...base, equipes: [{ ...base.equipes[0]!, militares: [mil('a2', 'Sd', 'PINTO', '102485-5', [], null)] }] });
+    const d = await abrirJanela();
+    await userEvent.click(within(quadro(d)).getByRole('button', { name: 'Motorista' }));
+    expect(within(quadro(d)).getByText('Ninguém da equipe pode cobrir esta vaga.')).toBeInTheDocument();
+  });
+});
+
+describe('o aviso de quem acumula (6.192)', () => {
+  const AVISO = 'Com acúmulo, a permuta e a troca pedem que o acúmulo saia antes.';
+
+  it('aparece na linha de quem tem acúmulo, e some quando o último sai', async () => {
+    api();
+    const d = await abrirJanela();
+    expect(within(d).queryByText(AVISO)).toBeNull();
+    await principalDoLuiz(d);
+    expect(within(d).queryByText(AVISO)).toBeNull();
+    await userEvent.click(maisUma(d, LUIZ));
+    await userEvent.click(maisUma(d, LUIZ));
+    // um aviso por militar, e não um por acúmulo
+    expect(within(d).getAllByText(AVISO)).toHaveLength(1);
+    for (let i = 0; i < 2; i++) await userEvent.click(within(d).getAllByRole('button', { name: 'Tirar o acúmulo ainda sem função' })[0]!);
+    expect(within(d).queryByText(AVISO)).toBeNull();
+  });
+});
+
+describe('a lista Reserva na janela Funções padrão (6.193)', () => {
+  const reservaDe = (d: HTMLElement, quem: string) => within(d).getByLabelText(`Reserva de ${quem}`) as HTMLSelectElement;
+  const opcoes = (el: HTMLSelectElement) => within(el).getAllByRole('option').map((o) => o.textContent);
+  const enviados = (f: ReturnType<typeof api>) => (corpoEnviado(f, `PUT ${ROTA}`) as { padroes: { militarId: string; reservaId: string | null }[] }).padroes;
+
+  it('liga só com a principal escolhida e traz os da mesma equipe, sem o próprio, na ordem', async () => {
+    api();
+    const d = await abrirJanela();
+    expect(reservaDe(d, LUIZ)).toBeDisabled();
+    await escolher(guarnicaoDe(d, LUIZ), 'Resgate (AR)');
+    expect(reservaDe(d, LUIZ)).toBeDisabled();
+    await escolher(funcaoDe(d, LUIZ), 'Resgatista');
+    expect(reservaDe(d, LUIZ)).toBeEnabled();
+    expect(opcoes(reservaDe(d, LUIZ))).toEqual(['Sem reserva', '1º Sgt CARDOSO', '2º Sgt PAIVA', 'Cb BRANDÃO']);
+  });
+
+  it('na vaga do adjunto fica desligada, com o motivo', async () => {
+    api();
+    const d = await abrirJanela();
+    expect(reservaDe(d, '1º Sgt CARDOSO')).toBeDisabled();
+    expect(within(d).getByText('O adjunto sai pela antiguidade, sem reserva.')).toBeInTheDocument();
+  });
+
+  it('escolher conta como mudança, salvar manda a reserva, e "Sem padrão" a leva junto', async () => {
+    const f = api();
+    const d = await abrirJanela();
+    await escolher(reservaDe(d, '2º Sgt PAIVA'), 'Cb LUIZ FERNANDO');
+    expect(within(d).getByText('1 mudança sem salvar')).toBeInTheDocument();
+    await principalDoLuiz(d);
+    await escolher(reservaDe(d, LUIZ), '2º Sgt PAIVA');
+    await escolher(guarnicaoDe(d, LUIZ), 'Sem padrão');
+    expect(reservaDe(d, LUIZ)).toHaveValue('');
+    await userEvent.click(within(d).getByRole('button', { name: 'Salvar padrões' }));
+    await waitFor(() => expect(chamadasA(f, `PUT ${ROTA}`)).toBe(1));
+    expect(enviados(f).find((p) => p.militarId === 'b2')!.reservaId).toBe('b3');
+    expect(enviados(f).find((p) => p.militarId === 'b3')).toBeUndefined();
+    expect(enviados(f).find((p) => p.militarId === 'b4')!.reservaId).toBeNull();
+  });
+
+  it('a reserva salva vem escolhida, sem contar como mudança; sem a CNH da vaga, a linha avisa', async () => {
+    const base = PADROES('gravado');
+    const bravo = base.equipes[1]!;
+    const militares = bravo.militares.map((m) => (m.militarId === 'b4' ? { ...m, padrao: { ...m.padrao!, reservaId: 'b3' } } : m));
+    api({ ...base, equipes: [base.equipes[0]!, { ...bravo, militares }] });
+    const d = await abrirJanela();
+    expect(reservaDe(d, 'Cb BRANDÃO')).toHaveValue('b3');
+    expect(within(d).getByText('Nenhuma mudança')).toBeInTheDocument();
+    // o BRANDÃO é Motorista do ABT (CNH D) e o LUIZ FERNANDO só tem B
+    expect(within(d).getByText('Sem a CNH D: não cobre esta vaga.')).toBeInTheDocument();
+  });
+});
+
+describe('o acúmulo que saiu (6.197)', () => {
+  const comSaidas = (saidas: string[], origem: PadroesDoMes['origem'] = 'gravado'): PadroesDoMes => {
+    const base = PADROES(origem);
+    const bravo = base.equipes[1]!;
+    return { ...base, equipes: [base.equipes[0]!, { ...bravo, militares: bravo.militares.map((m) => (m.militarId === 'b2' ? { ...m, acumulosQueSairam: saidas } : m)) }] };
+  };
+
+  it('a linha diz qual acúmulo não vale mais, e "Salvar padrões" liga mesmo sem outra mudança', async () => {
+    const f = api(comSaidas(['Resgatista, Resgate', 'Despachante, Apoio Aquartelado']));
+    const d = await abrirJanela();
+    expect(within(d).getByText('O acúmulo Resgatista, Resgate não vale mais e sai ao salvar.')).toBeInTheDocument();
+    expect(within(d).getByText('O acúmulo Despachante, Apoio Aquartelado não vale mais e sai ao salvar.')).toBeInTheDocument();
+    expect(within(d).getByText('Nenhuma mudança sua. 2 acúmulos saem ao salvar.')).toBeInTheDocument();
+    expect(within(d).getByRole('button', { name: 'Descartar' })).toBeDisabled();
+    await userEvent.click(within(d).getByRole('button', { name: 'Salvar padrões' }));
+    await waitFor(() => expect(chamadasA(f, `PUT ${ROTA}`)).toBe(1));
+  });
+
+  it('um só no singular; sem nenhum, o rodapé e o botão ficam como antes', async () => {
+    api(comSaidas(['Resgatista, Resgate']));
+    const d = await abrirJanela();
+    expect(within(d).getByText('Nenhuma mudança sua. 1 acúmulo sai ao salvar.')).toBeInTheDocument();
+    await userEvent.click(within(d).getByRole('button', { name: 'Fechar' }));
+    // sair sem mudança própria não pergunta
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Funções padrão' })).toBeNull());
+  });
+});
+
+describe('o quadro Faltam com mais de um (6.197)', () => {
+  it('a quantidade vem depois do nome', async () => {
+    const base = PADROES('gravado');
+    api({ ...base, guarnicoes: [{ guarnicaoId: 'g-abt', nome: 'Incêndio', sigla: 'ABT', turnos: ['A', 'B'], funcoes: [fn('f-cl', 'Combatente', 3, null, 2)] }], equipes: [{ equipeId: 'q-alfa', nome: 'ALFA', militares: [mil('a1', 'Sd', 'PINTO', '102485-5', [], null)] }] });
+    const d = await abrirJanela();
+    expect(within(d).getByRole('group', { name: 'Vagas descobertas da ALFA' })).toHaveTextContent('Faltam: Combatente (2)');
   });
 });

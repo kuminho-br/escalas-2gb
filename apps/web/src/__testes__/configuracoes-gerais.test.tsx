@@ -60,7 +60,7 @@ describe('a tela inicial e o painel geral (6.26)', () => {
     api(AUXILIAR);
     abrir('/configuracoes?aba=quem-ve-o-que');
     expect(await screen.findByRole('radiogroup', { name: 'Animação de entrada' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Minhas preferências' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Preferências' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('com menos movimento, o aviso aparece nas preferências', async () => {
@@ -74,7 +74,7 @@ describe('a tela inicial e o painel geral (6.26)', () => {
   it('o auxiliar vê as preferências e os catálogos só para leitura', async () => {
     api(AUXILIAR);
     abrir('/configuracoes');
-    expect(await abas()).toEqual(['Minhas preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas']);
+    expect(await abas()).toEqual(['Preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas']);
     await userEvent.click(screen.getByRole('tab', { name: 'Patentes' }));
     expect(await screen.findByRole('list', { name: 'Patentes' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Corrigir/ })).toBeNull();
@@ -95,19 +95,62 @@ describe('a tela inicial e o painel geral (6.26)', () => {
     expect(screen.queryByText(/posto/i)).toBeNull();
   });
 
-  it('o gestor vê as mesmas seções do auxiliar; os catálogos continuam só para leitura, e a Estrutura não está mais aqui', async () => {
+  it('o gestor vê as seções do auxiliar e as duas novas (6.183); os catálogos continuam só para leitura, e a Estrutura não está mais aqui', async () => {
     api(GESTOR);
     abrir('/configuracoes');
-    expect(await abas()).toEqual(['Minhas preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas']);
+    expect(await abas()).toEqual(['Preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Módulos em evidência Nova', 'Imagens dos módulos Nova']);
     expect(screen.queryByRole('tab', { name: 'Estrutura' })).toBeNull();
   });
 
   it('o administrador vê também Quem vê o quê, e edita os catálogos', async () => {
     api(ADMIN);
     abrir('/configuracoes');
-    expect(await abas()).toEqual(['Minhas preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Enquetes']);
+    expect(await abas()).toEqual(['Preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Módulos em evidência Nova', 'Imagens dos módulos Nova']);
     await userEvent.click(screen.getByRole('tab', { name: 'Patentes' }));
     expect(await screen.findByRole('button', { name: 'Corrigir SD' })).toBeInTheDocument();
+  });
+
+  it('o menu tem dois blocos: Minhas preferências para todos e Configurações do Sistema para quem tem nível de acesso, sem Enquetes (6.183)', async () => {
+    api(ADMIN);
+    abrir('/configuracoes');
+    const menu = await screen.findByRole('tablist', { name: 'Seção das configurações' });
+    const titulos = [...menu.querySelectorAll('p')].map((p) => p.textContent);
+    expect(titulos).toEqual(['Minhas preferências', 'Configurações do Sistema']);
+    // a ordem: o bloco das preferências vem antes do do sistema, e cada seção fica no seu bloco
+    const blocos = [...menu.children].map((b) => [...b.querySelectorAll('[role=tab]')].map((t) => t.textContent));
+    expect(blocos[0]).toEqual(['Preferências']);
+    expect(blocos[1]).toEqual(['Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Módulos em evidência Nova', 'Imagens dos módulos Nova']);
+    expect(screen.queryByRole('tab', { name: /Enquetes/ })).toBeNull();
+    // no celular, os mesmos blocos viram grupos da lista de opções
+    const lista = screen.getByRole('combobox', { name: 'Seção das configurações' });
+    expect([...lista.querySelectorAll('optgroup')].map((g) => g.label)).toEqual(['Minhas preferências', 'Configurações do Sistema']);
+  });
+
+  it('no computador o leitor de tela lê o título de cada bloco do menu: no texto e na descrição de cada seção dele (6.195)', async () => {
+    api(ADMIN);
+    abrir('/configuracoes');
+    const menu = await screen.findByRole('tablist', { name: 'Seção das configurações' });
+    for (const titulo of ['Minhas preferências', 'Configurações do Sistema']) expect(within(menu).getByText(titulo).closest('[aria-hidden="true"]')).toBeNull();
+    expect(within(menu).getByRole('tab', { name: 'Preferências' })).toHaveAccessibleDescription('Minhas preferências');
+    for (const nome of ['Patentes', 'Quem vê o quê', 'Imagens dos módulos Nova']) expect(within(menu).getByRole('tab', { name: nome })).toHaveAccessibleDescription('Configurações do Sistema');
+  });
+
+  it('as duas seções novas só aparecem para o gestor e o administrador: o auxiliar (escalante) não as vê, nem pelo endereço (6.183)', async () => {
+    api(AUXILIAR);
+    abrir('/configuracoes?aba=evidencias');
+    expect(await screen.findByRole('radiogroup', { name: 'Animação de entrada' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Módulos em evidência/ })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /Imagens dos módulos/ })).toBeNull();
+    cleanup();
+    api(AUXILIAR);
+    abrir('/configuracoes?aba=imagens');
+    expect(await screen.findByRole('radiogroup', { name: 'Animação de entrada' })).toBeInTheDocument();
+  });
+
+  it('o endereço antigo das Enquetes continua levando aos Destaques (6.183)', async () => {
+    api(ADMIN, { 'GET /api/enquetes': { status: 200, corpo: [] } });
+    const router = abrir('/configuracoes?aba=enquetes');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/destaques/enquetes'));
   });
 
   it('o menu é vertical, com a seção escolhida marcada; no celular a lista de opções fica no alto e muda a seção', async () => {
@@ -115,12 +158,12 @@ describe('a tela inicial e o painel geral (6.26)', () => {
     abrir('/configuracoes');
     const menu = await screen.findByRole('tablist', { name: 'Seção das configurações' });
     expect(menu).toHaveAttribute('aria-orientation', 'vertical');
-    expect(screen.getByRole('tab', { name: 'Minhas preferências' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Preferências' })).toHaveAttribute('aria-selected', 'true');
     // no celular o menu some e a lista de opções aparece (as classes decidem; os dois existem na página)
     expect(menu.className).toMatch(/\bhidden\b/);
     const lista = screen.getByRole('combobox', { name: 'Seção das configurações' });
     expect(lista.parentElement!.className).toMatch(/md:hidden/);
-    expect(within(lista).getAllByRole('option').map((o) => o.textContent)).toEqual(['Minhas preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Enquetes']);
+    expect(within(lista).getAllByRole('option').map((o) => o.textContent)).toEqual(['Preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Módulos em evidência', 'Imagens dos módulos']);
     await userEvent.selectOptions(lista, 'funcoes');
     expect(await screen.findByText('Chefe de seção')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Funções do militar' })).toHaveAttribute('aria-selected', 'true');

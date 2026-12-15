@@ -7,6 +7,8 @@ import { criarRegistrosAlheios, rotasDaVarredura } from './registros-alheios.ts'
 
 // O escalante da 1ª SB não pode ler nem mexer em nada da 2ª SB, em nenhuma rota. Os registros da 2ª SB são criados pelo
 // administrador (papel na raiz); a varredura troca :u e :id pelos da 2ª SB e exige 403.
+// A exceção é de propósito (6.186, "todos veem o de todos"): o voluntariado de um militar e o registro dele, que toda conta lê (só ler: gravar segue 403).
+const DE_TODA_CONTA = /^GET \/api\/militares\/[^/]+\/voluntariado\/[^/]+(\/registro)?$/;
 let api: ApiDeTeste;
 let hono: Hono;
 let outra: string;
@@ -29,7 +31,7 @@ describe('isolamento entre unidades', () => {
     for (const rota of new Set(rotas)) {
       const [metodo, caminho] = rota.split(' ') as [string, string];
       const r = await api.pedir('escalante', metodo, caminho, metodo === 'GET' || metodo === 'DELETE' ? undefined : {});
-      if (r.status !== 403) diferentes.push(`${rota} → ${r.status}`);
+      if (r.status !== (DE_TODA_CONTA.test(rota) ? 200 : 403)) diferentes.push(`${rota} → ${r.status}`);
     }
     expect(diferentes).toEqual([]);
   });

@@ -9,7 +9,7 @@ export const TEXTOS_INICIAIS: Record<ChaveDeAjuda, string> = {
   grade: `A Grade geral mostra todo o efetivo da unidade no mês, em equipes, com um dia por coluna. Clique num dia de um militar para ver como ele está e pôr ou tirar serviço.
 
 Para produzir a escala do mês, na ordem do processo do mês:
-1. O gestor abre a coleta do voluntariado, e os militares marcam o mês em Meu voluntariado.
+1. Os militares marcam o voluntariado em Meu voluntariado, de hoje até o fim do mês seguinte.
 2. Confira a meta de ativação das guarnições, no Efetivo do dia.
 3. Cadastre as cotas do mês, na tela Cotas.
 4. Confira os militares e os afastamentos.
@@ -26,7 +26,7 @@ ${FIM}`,
   'escala-do-mes': `A Escala do mês mostra uma escala dia a dia: cada dia tem turnos, e cada turno tem as vagas das guarnições.
 
 - Escolha a escala e o mês no alto.
-- "Gerar pré-escala" põe a equipe de cada dia no turno do Pronto e o ADM no expediente dos dias úteis. Quem já está escalado não é mexido.
+- "Gerar pré-escala" põe a equipe de cada dia no turno do Pronto e o ADM no expediente dos dias úteis. Quem já está escalado não é mexido, a não ser para a reserva das funções padrão assumir a vaga de um titular afastado.
 - Clique numa vaga para escolher quem entra. A lista diz por que alguém não pode (afastamento, choque de horário, CNH, voluntariado ou cota).
 - Arraste um militar de uma vaga para outra para dar função.
 - "Remover" tira o militar da vaga, e o aviso tem "Desfazer".
@@ -59,8 +59,9 @@ ${FIM}`,
 
   voluntariado: `O Voluntariado mostra, por militar e dia, quando cada um se ofereceu para tirar JES e diárias no mês.
 
-- O gestor abre a coleta do mês em Configurações da escala, na aba Voluntariado. Aberta a coleta, cada militar marca o próprio mês em Meu voluntariado.
-- O escalante pode lançar por quem não marcou. Corrigir o que o militar marcou também é possível, mas fica no registro.
+- Cada militar marca o próprio em Meu voluntariado, de hoje até o fim do mês seguinte. Dia que passou não muda.
+- O horário de um serviço em que ele está escalado, a partir da prévia, não se marca. Se o serviço considera o voluntariado, a marca que havia fica travada enquanto o serviço existir.
+- O escalante pode marcar pelo militar. O que outra pessoa muda fica nas Correções, embaixo do calendário.
 - Para ser escalado num serviço do tipo PJES (JES, CPRH, Defensoria…), o militar precisa ter o atributo "voluntário PJES" no cadastro. Quem não marcou o horário aparece na lista com o motivo, e o escalante decide se combina direto com o militar.
 
 ${FIM}`,
@@ -124,7 +125,7 @@ ${FIM}`,
 
 - Regras do processo: os valores em vigor, com vigência por mês. Uma mudança vale a partir do mês escolhido, e os meses anteriores ficam como estavam. A unidade mais próxima vence.
 - Equipes: as equipes do Pronto e do ADM que a unidade usa, e o tamanho do ciclo do Pronto.
-- Voluntariado: o gestor abre e fecha a coleta do mês e escolhe quais escalas entram nos blocos do dia.
+- Voluntariado: quais escalas entram nos blocos do dia (a flexibilidade em horas fica nas Regras do processo).
 - Modelos de guarnição: o que cada guarnição leva (funções, mínimo e máximo, CNH).
 - Meta de ativação: as guarnições que o dia precisa ter, na ordem.
 - Ajuda: os textos do botão "?" das telas.
@@ -147,12 +148,14 @@ ${FIM}`,
   lote: `O lote escala ou tira vários militares seguidos, sem abrir o painel de cada dia.
 
 1. Ligue "Em lote", ao lado de "Permutas".
-2. Na faixa, escolha Escalar ou Remover, o serviço e o turno. No Escalar, escolha também a vaga: sem função ou "escolher a cada clique".
-3. Clique nas células livres. Cada clique grava na hora.
+2. Na faixa, escolha Escalar ou Remover, o serviço e o turno. No Escalar, escolha também a vaga: sem função, "escolher a cada clique" ou uma função de guarnição, em que cada clique já grava.
+3. Clique nas células livres. Cada clique grava na hora. Com uma vaga (ou "escolher a cada clique"), quem já está no turno sem função é movido para ela.
 4. A célula hachurada está travada: o motivo aparece ao passar o mouse (no celular, na faixa). A de contorno vinho foi feita neste lote.
 5. "Desfazer" abre o histórico, onde dá para desfazer um clique ou tudo. "Concluir" fecha o lote e conta o que foi feito.
 
-No Remover, "Qualquer serviço" tira o que estiver na célula, seja qual for: confira antes de clicar.
+No Escalar, "Ignorar voluntariado" destrava só quem não marcou o horário: os outros motivos continuam travando.
+
+No Remover, o serviço começa em "Todos": clique no quadradinho do serviço que sai (com um só na célula, clicar em qualquer parte dela o tira). Escolhendo um serviço e um turno, só os quadradinhos dele acendem.
 
 ${FIM}`,
 

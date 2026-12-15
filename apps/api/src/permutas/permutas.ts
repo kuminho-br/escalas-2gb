@@ -13,7 +13,7 @@ import { comMemoria, JA_ESCALADO, lerLeiturasDoMes, motivoDeFora, SEM_VOLUNTARIA
 export const MSG_ESCALA_MUDOU_DESDE_O_REGISTRO = 'A escala mudou desde o registro. Registre a permuta de novo.';
 export const MSG_NAO_DA_PARA_DESFAZER = 'Alguém mexeu num dos dois serviços depois da permuta. Não dá para desfazer.';
 export const MSG_JA_NUMA_PERMUTA = 'Este serviço já está numa permuta.';
-const MSG_ACUMULOS = 'Tire os acúmulos antes de permutar.';
+const MSG_ACUMULOS = 'Tire os acúmulos na escala antes de permutar.';
 const MSG_SO_AUTORIZADA = 'Só se desfaz uma permuta autorizada.';
 const MSG_JA_DECIDIDA = 'Esta permuta já foi decidida.';
 const MSG_SERVICO_PASSADO = 'Este serviço já passou. Peça ao gestor, que registra pela Grade.';
@@ -465,15 +465,15 @@ export async function alocacoesDaPermuta(c: Consulta, permutaId: string): Promis
  * As alocações que estão numa permuta autorizada e vigente (a marca da Grade e o "original riscado" do Efetivo do dia): por alocação, a permuta e o militar que ficou com o serviço antes.
  * A pendente, a recusada e a desfeita não aparecem: antes de autorizada, a Grade não muda.
  */
-export async function permutasAutorizadas(c: Consulta, alocacaoIds: string[]): Promise<Map<string, { id: string; numero: string; original: { militarId: string; posto: string; nomeGuerra: string; matricula: string } }>> {
+export async function permutasAutorizadas(c: Consulta, alocacaoIds: string[]): Promise<Map<string, { id: string; numero: string; numeroSei: string | null; original: { militarId: string; posto: string; nomeGuerra: string; matricula: string } }>> {
   if (!alocacaoIds.length) return new Map();
-  const { rows } = await c.query<{ alocacao_id: string; id: string; numero: number; ano: number; militar_id: string; posto: string; nome_guerra: string; matricula: string }>(
-    `select i.alocacao_id, p.id, p.numero, p.ano, mo.id as militar_id, po.sigla as posto, mo.nome_guerra, mo.matricula
+  const { rows } = await c.query<{ alocacao_id: string; id: string; numero: number; ano: number; numero_sei: string | null; militar_id: string; posto: string; nome_guerra: string; matricula: string }>(
+    `select i.alocacao_id, p.id, p.numero, p.ano, p.numero_sei, mo.id as militar_id, po.sigla as posto, mo.nome_guerra, mo.matricula
        from permuta_item i join permuta p on p.id = i.permuta_id join militar mo on mo.id = i.militar_original_id join posto_grad po on po.id = mo.posto_grad_id
       where i.alocacao_id = any($1::uuid[]) and i.vigente and p.situacao = 'autorizada'`,
     [alocacaoIds],
   );
-  return new Map(rows.map((r) => [r.alocacao_id, { id: r.id, numero: `${r.numero}/${r.ano}`, original: { militarId: r.militar_id, posto: r.posto, nomeGuerra: r.nome_guerra, matricula: r.matricula } }]));
+  return new Map(rows.map((r) => [r.alocacao_id, { id: r.id, numero: `${r.numero}/${r.ano}`, numeroSei: r.numero_sei, original: { militarId: r.militar_id, posto: r.posto, nomeGuerra: r.nome_guerra, matricula: r.matricula } }]));
 }
 
 type LinhaDaPermuta = {

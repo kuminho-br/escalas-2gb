@@ -1,8 +1,8 @@
 import { useTravadoPor } from '@/api/travas';
 import { useQueryClient } from '@tanstack/react-query';
 import { CategoriaCnh, QuantidadeDeMilitares, type Funcao } from 'contratos';
-import { Pencil } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowDown, ArrowUp, Pencil } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { criarFuncao, renomearFuncao } from '@/api/guarnicoes';
 import { usePendencia, useTrava } from '@/componentes/AlteracoesPendentes';
@@ -21,7 +21,7 @@ const LIMITE_DE_MILITARES = 99;
 // as categorias da carteira vêm do contrato (uma fonte só)
 const CATEGORIAS = CategoriaCnh.options;
 
-/** Uma linha por função, lida como frase: "Chefe de 1 a 2 militares, exige CNH D"; com a caixa "Sem limite", "de 1 a sem limite" vira só "sem limite" no lugar do máximo. */
+/** Uma linha por função, lida como frase: "Chefe de 1 a 2 militares, exige CNH D"; com a caixa "Sem limite", "de 1 a sem limite" vira só "sem limite" no lugar do máximo. A ordem das linhas é a ordem das funções gravada: "Subir" e "Descer" trocam com a vizinha (6.189). */
 export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao }: {
   linhas: LinhaEdicao[];
   aoMudar: (l: LinhaEdicao[]) => void;
@@ -44,6 +44,26 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
 
   const mudar = (chave: number, parte: Partial<LinhaEdicao>) => aoMudar(linhas.map((l) => (l.chave === chave ? { ...l, ...parte } : l)));
   const funcaoDe = (l: LinhaEdicao) => funcoes.find((f) => f.id === l.funcaoId);
+  const mover = (chave: number, passo: -1 | 1) => {
+    const de = linhas.findIndex((l) => l.chave === chave);
+    const para = de + passo;
+    if (de < 0 || para < 0 || para >= linhas.length) return;
+    const nova = [...linhas];
+    [nova[de], nova[para]] = [nova[para]!, nova[de]!];
+    movida.current = { chave, passo };
+    aoMudar(nova);
+  };
+  // o foco segue a função movida (6.194): a mesma seta na posição nova; na ponta ela apaga, e o foco vai à outra
+  const lista = useRef<HTMLUListElement>(null);
+  const movida = useRef<{ chave: number; passo: -1 | 1 } | null>(null);
+  useLayoutEffect(() => {
+    const m = movida.current;
+    if (!m) return;
+    movida.current = null;
+    const seta = (passo: number) => lista.current?.querySelector<HTMLButtonElement>(`[data-seta="${m.chave}:${passo}"]`);
+    const mesma = seta(m.passo);
+    (mesma && !mesma.disabled ? mesma : seta(-m.passo))?.focus();
+  }, [linhas]);
   // a linha some com o que estava aberto nela (nome novo, renomear): um número de linha reaproveitado não herda a caixa de ninguém
   const remover = (chave: number) => {
     if (criando === chave) {
@@ -84,14 +104,14 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
 
   return (
     <div className="grid gap-3">
-      <ul className="grid gap-2">
+      <ul ref={lista} className="grid gap-2">
         {linhas.map((l, i) => {
           const funcao = funcaoDe(l);
           const nome = funcao?.nome ?? `linha ${i + 1}`;
           const exige = l.cnh !== '';
           return (
             <li key={l.chave} className="grid gap-2 rounded-lg border border-linha px-3 py-2">
-              {/* no computador, cada função cabe numa linha: função, mínimo e máximo, CNH (largura reservada) e Remover */}
+              {/* no computador, cada função cabe numa linha: função, mínimo e máximo, CNH (largura reservada) e as setas com o Remover */}
               <div className="grid items-center gap-x-3 gap-y-2 text-sm sm:grid-cols-[minmax(12rem,1fr)_auto_10.5rem_auto]">
                 <span className="flex items-center gap-1">
                   <Selecao
@@ -158,9 +178,20 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
                     </Selecao>
                   )}
                 </span>
-                <Button type="button" variant="discreto" size="xs" aria-label={`Remover ${nome}`} className="justify-self-end" onClick={() => remover(l.chave)}>
-                  Remover
-                </Button>
+                {/* no computador as setas ficam em cima do "Remover": lado a lado, a linha ficava mais larga que o cartão (achado da foto, a 1440 px) */}
+                <span className="flex items-center justify-end gap-0.5 sm:flex-col sm:items-end">
+                  <span className="inline-flex">
+                    <Button type="button" variant="discreto" size="icon-sm" className="max-md:size-11" aria-label={`Subir ${nome}`} data-seta={`${l.chave}:-1`} disabled={i === 0} onClick={() => mover(l.chave, -1)}>
+                      <ArrowUp aria-hidden />
+                    </Button>
+                    <Button type="button" variant="discreto" size="icon-sm" className="max-md:size-11" aria-label={`Descer ${nome}`} data-seta={`${l.chave}:1`} disabled={i === linhas.length - 1} onClick={() => mover(l.chave, 1)}>
+                      <ArrowDown aria-hidden />
+                    </Button>
+                  </span>
+                  <Button type="button" variant="discreto" size="xs" aria-label={`Remover ${nome}`} onClick={() => remover(l.chave)}>
+                    Remover
+                  </Button>
+                </span>
               </div>
               {renomeando?.chave === l.chave && funcao && (
                 <div className="grid gap-1.5">

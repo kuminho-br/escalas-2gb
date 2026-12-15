@@ -50,7 +50,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Oficial | Perfil de quem é de um quadro de oficiais (QOC ou QOA): vê mais que o militar comum em qualquer unidade, pela camada de visão do oficial. | Em uso |
 | Nível de acesso | O poder dado a uma pessoa numa unidade, por período: auxiliar administrativo, gestor ou administrador. Vale no espaço da unidade; fora dele, vale o perfil (RN-115). | Em uso |
 | Auxiliar administrativo | Opera os assuntos: escalar, remover, cadastrar, editar e excluir. Nos textos de ajuda, é **o escalante**; no banco, `escalante`. Não trava configurações. | Em uso |
-| Gestor | O que o auxiliar faz, mais as configurações do módulo, a estrutura, os níveis de acesso, as competências e as travas. Só ele publica a escala, altera o passado, abre a coleta e autoriza a permuta. | Em uso |
+| Gestor | O que o auxiliar faz, mais as configurações do módulo, a estrutura, os níveis de acesso, as competências e as travas. Só ele publica a escala, altera o passado e autoriza a permuta. | Em uso |
 | Gestor delegado | Auxiliar administrativo que recebe do gestor titular os poderes de gestor numa unidade, com início e fim opcional, menos o de mexer no nível de gestor. Acaba junto com o poder que a originou (RN-138). | Funciona (6.100) |
 | Administrador (Admin do Sistema) | A equipe de TI. Nível dado na raiz, com espaço na corporação inteira; cuida dos catálogos únicos e nunca é travado. Os poderes a mais são o atalho para o que só se faria direto no banco. | Em uso |
 | Coordenador | O antigo quinto nível (`gestor_lateral`). Saiu em 30/11/2026: quem o tinha virou gestor na mesma unidade. | Fora de uso |
@@ -68,7 +68,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Matrícula | O identificador do militar. Não diz se o militar é de teste (a faixa `990xxx-x` é de militares reais); no banco, quem diz é a marca `de_teste`. | Em uso |
 | Pecúlio | A ficha do militar e o assunto de quem cuida dela; é a origem dos dados do militar (RN-135). A planilha do Pecúlio importa tudo, e só a matrícula é obrigatória. | Em uso |
 | Pecúlio Digital | O módulo do Pecúlio, uma carta só na tela inicial, aberta a todo militar: Pecúlio da unidade, Pecúlio Geral e Aniversários. Quem cuida do Pecúlio entra pelo da unidade (com "Sua função"); os outros, direto no Pecúlio Geral. | Em uso (Entrega 6.113) |
-| Meu voluntariado | Carta própria de todo militar na tela inicial, com o voluntariado do mês (coleta aberta, ou "Marque os dias em que pode trabalhar"). Antes ficava dentro da Visualização de escalas. | Em uso (Entrega 6.113) |
+| Meu voluntariado | Carta própria de todo militar na tela inicial: nela ele marca o voluntariado de hoje até o fim do mês seguinte. Do dia 1º ao 10, quem não marcou nada no mês seguinte vê o selo "Lembrete". Antes ficava dentro da Visualização de escalas. | Em uso (Entrega 6.113; sem coleta desde a 6.186) |
 | Pecúlio da unidade | A lista de fichas da unidade, para quem cuida do Pecúlio (a carta leva a marca "Sua função"). | Em uso |
 | Pecúlio Geral | A pesquisa de qualquer militar da corporação, com critérios, exportar, importar e a atualização em lote. Antes "Pesquisar militares". | Em uso |
 | Atualização pedida | Mudança na própria ficha que o militar pede em Minha ficha; quem tem o Pecúlio na unidade dele ou acima aprova ou recusa, campo a campo. | Entrega 6.116 |
@@ -126,8 +126,9 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Ordem de escalação | A sequência das vagas, por escala e mês. A tela existe; quem a usará é a automação da fase 8 (RN-102). | Fase 8 |
 | Acúmulo | Um militar já escalado na faixa ocupando também outra vaga vazia, com a marca "acumula com …" (RN-104). | Em uso |
 | Alocados sem função | Quem está no turno sem vaga. Recebe função arrastando (ou tocando) para uma vaga onde cabe. | Em uso |
-| Função padrão | A guarnição e a função em que a pré-escala põe o militar do Pronto nos turnos A e B, por escala, unidade e mês. Sem padrão, ele entra no turno sem função. O mês novo copia o anterior; o mais antigo de cada equipe, se não está afastado no dia 1, vem sugerido como adjunto de dia (RN-144). | Em uso |
+| Função padrão | A guarnição e a função em que a pré-escala põe o militar do Pronto nos turnos A e B, por escala, unidade e mês. Sem padrão, ele entra no turno sem função. Além da principal, o padrão pode ter até 3 funções acumuladas, que a pré-escala também aplica (RN-104), e uma reserva da mesma equipe, que assume a principal nos dias de afastamento do titular (RN-144). O mês novo copia o anterior; o mais antigo de cada equipe, se não está afastado no dia 1, vem sugerido como adjunto de dia (RN-144). | Em uso |
 | Pré-escala | A sugestão automática do mês: a equipe do dia nos turnos do Pronto e o ADM no expediente (também o ADM do alcance sem pré-escala própria); o escalante distribui nas vagas. Gerar de novo só completa lacunas e respeita as remoções (RN-22, RN-112, RN-113). | Em uso |
+| Módulo em evidência | Um módulo da tela inicial que o gestor (ou o administrador) da unidade destaca até uma data: o bloco pega fogo e sobe para o alto, com o selo "Em evidência até dd/mm", para quem está na unidade e nas de baixo; Missões e Publicações, que não têm bloco, pegam fogo no alto da coluna. O que veio de cima só se tira lá (RN-145). | Em uso |
 | Choque | Dois serviços do mesmo militar com horários sobrepostos, em qualquer unidade. Trava a alocação, não o fechamento da escala (RN-23). | Em uso |
 | Descanso depois do PJES | Depois de um PJES, o Pronto, o Saldo e os outros ordinários só começam 12h depois do fim dele; outro PJES pode vir colado, num bloco de no máximo 24h, ou 12h depois; a Diária e o Expediente, a qualquer hora. O inverso é livre. Regra fixa, sem parâmetro (RN-24, 6.108). O dado já gravado que fere a regra fica marcado em vermelho. | Em uso |
 | Carga horária mensal | 160 h do Pronto no mês, parâmetro (RN-15); quem a usa são as distribuições. | Fase 8 |
@@ -146,12 +147,13 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 |---|---|---|
 | Cota | Quantas vezes a unidade pode (e deve) escalar militares num serviço PJES ou diária no mês. Cada vaga preenchida consome uma (RN-33, RN-82); acabada, bloqueia escalar mais (RN-126). Uma por serviço, unidade e mês; sem cadastro e sem sobra do mês anterior, vale zero. O que faltou escalar num mês passa para o seguinte, se a cota acumula (sobra da cota, RN-143). Não confundir com a cota de saldo. | Em uso |
 | Dias da cota | A lista opcional de dias de uma cota, cada um com a meta (o mínimo de militares) e um máximo. O resto do total vale nos outros dias (RN-125). | Em uso |
-| Cota restante | Cota disponível do mês (a recebida mais a sobra do mês anterior) menos as alocações no serviço ("JES: restam 32 de 46") (RN-114). | Em uso |
-| Sobra da cota | O que faltou escalar de uma cota no mês anterior e entra na cota do mês: só da cota que acumula, só do mês imediatamente anterior (não encadeia) e nunca negativa. A tela Cotas mostra "40 do mês + 6 de novembro" (RN-143). | Em uso |
+| Cota restante | Cota disponível do mês (a recebida mais a sobra do mês anterior) menos as alocações no serviço e o que o mês seguinte já usou da sobra dele ("JES: restam 32 de 46") (RN-114). | Em uso |
+| Sobra da cota | O que restou da cota própria do mês anterior (que gasta primeiro a sobra que recebeu) e entra na cota do mês: só da cota que acumula, só do mês imediatamente anterior (não encadeia) e nunca negativa. A tela Cotas mostra "40 do mês + 6 de novembro" (RN-143). | Em uso |
 | Voluntariado | Em que faixas de horário de cada dia o militar aceita tirar JES e diárias, por mês. É do militar e vale em todas as seções que o escalam (RN-105, RN-124). | Em uso |
 | Bloco do dia | Faixa de horário pronta para marcar, vinda dos turnos dos serviços que pedem voluntariado (RN-107). | Em uso |
 | Outro horário | Botão do dia para marcar faixas fora dos blocos. | Em uso |
-| Coleta | O período em que o militar pode marcar o próprio voluntariado de um mês, aberto e fechado pelo gestor da unidade (RN-122). | Em uso |
+| Coleta | O período que o gestor abria e fechava para o militar marcar o voluntariado de um mês. Não existe mais: o voluntariado se edita de hoje até o fim do mês seguinte (RN-122). | Saiu (6.186) |
+| Janela de edição | Os dias em que o voluntariado se muda: de hoje até o último dia do mês seguinte. Dia que passou não muda. O serviço em que o militar está escalado ocupa o horário a partir da prévia da escala (RN-146). | Em uso (6.186) |
 | Fase voluntária e compulsória | Os extras vão primeiro a quem marcou voluntariado, depois de forma compulsória, até cumprir as cotas (RN-40, RN-41). | Fase 8 |
 | Situação boa ou ruim | A qualidade de um serviço pela combinação com os outros do militar, para equilibrar a compulsória (RN-42, RN-43). | Fase 10 |
 

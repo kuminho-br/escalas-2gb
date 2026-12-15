@@ -120,13 +120,19 @@ export type DiaDaEscala = {
 /** A resposta de remover da vaga: a escala do mês e o id da remoção que ficou (o "Desfazer" do aviso usa). */
 export type RemocaoFeita = EscalaDoMes & { remocaoId: string };
 
-/** O que escalar à mão devolve: a escala do mês, o id da alocação criada (6.84) e, sem travar, o aviso de quem é mais antigo que o adjunto de dia (6.163). */
-export type AlocacaoCriada = EscalaDoMes & { alocacaoId?: string; aviso?: string };
-/** A resposta de escalar resolvendo um choque: o que o "Desfazer" precisa (a alocação nova e a remoção de lá; `remocaoId` nulo quando só se passou por cima do expediente). */
-export type AlocacaoResolvida = EscalaDoMes & { desfazer: { alocacaoId: string; remocaoId: string | null }; aviso?: string };
+/**
+ * O que escalar à mão devolve: a escala do mês, o id da alocação (6.84), `movida` (6.198: ela já existia no turno sem guarnição e foi para a vaga, em vez de ser criada) e, sem travar, o aviso de quem
+ * é mais antigo que o adjunto de dia (6.163).
+ */
+export type AlocacaoCriada = EscalaDoMes & { alocacaoId?: string; movida: boolean; aviso?: string };
+/**
+ * A resposta de escalar resolvendo um choque: o que o "Desfazer" precisa (a alocação daqui e a remoção de lá; `remocaoId` nulo quando só se passou por cima do expediente). `movida` (6.199): a alocação
+ * já existia no turno sem guarnição e foi para esta vaga; o "Desfazer" a devolve ao turno. Nula: ela foi criada, e o "Desfazer" a apaga.
+ */
+export type AlocacaoResolvida = EscalaDoMes & { desfazer: { alocacaoId: string; remocaoId: string | null; movida: { guarnicaoId: string; funcaoId: string } | null }; aviso?: string };
 
-/** "Desfazer" a resolução: tira a alocação nova e devolve a de lá. */
-export const DesfazerResolucao = z.object({ alocacaoId: Id, remocaoId: Id.nullable(), justificativa: Justificativa });
+/** "Desfazer" a resolução: tira a alocação nova (ou, com `movida`, devolve ao turno sem função a que foi movida daquela vaga) e devolve a de lá. */
+export const DesfazerResolucao = z.object({ alocacaoId: Id, remocaoId: Id.nullable(), movida: z.object({ guarnicaoId: Id, funcaoId: Id }).nullish(), justificativa: Justificativa });
 export type DesfazerResolucao = z.infer<typeof DesfazerResolucao>;
 
 export type EscalaDoMes = {
@@ -294,10 +300,22 @@ export type OpcoesDeTroca = { livres: Candidatos; escalados: EscaladoNoDia[]; va
 export type ResultadoDaTroca = { escalas: { escalaId: string; mes: string }[] };
 
 // 6.84: escalar e remover em lote na Grade geral.
-/** A célula de um militar num dia, para o serviço e o turno do lote: `motivo` nulo quer dizer livre; senão é a frase de por que a célula trava (só no lote). */
-export type CelulaDoLote = { militarId: string; data: string; motivo: string | null };
-/** O mapa do lote no mês: uma célula por militar e dia, e a cota do serviço (só PJES e diária com cota cadastrada) com o que já foi escalado. */
-export type MapaDoLote = { turnoId: string; servico: string; cota: { quantidade: number; usadas: number } | null; celulas: CelulaDoLote[] };
+/**
+ * A célula de um militar num dia, para o serviço e o turno do lote: `motivo` nulo quer dizer livre; senão é a frase de por que a célula trava (só no lote).
+ * `motivoSemVoluntariado` (6.187) só vem quando o motivo é o do voluntariado: o que sobra sem ele (a vaga cheia ou a cota), ou null se a célula ficaria livre.
+ */
+export type CelulaDoLote = {
+  militarId: string; data: string; motivo: string | null; motivoSemVoluntariado?: string | null;
+  /** 6.196: está neste turno sem guarnição: o clique numa vaga move esta alocação (sem gastar cota), em vez de escalar de novo */
+  moverAlocacaoId?: string;
+  /** 6.196: só no mapa sem vaga, para o "escolher a cada clique": o que trava o movimento (os mesmos campos da célula) e as vagas do dia em que ele cabe; sem nenhuma, o motivo diz por quê (6.198) */
+  aoEscolher?: MovimentoDoLote;
+};
+export type MovimentoDoLote = { motivo: string | null; motivoSemVoluntariado?: string | null; vagas: VagaDoLote[] };
+/** Uma vaga de função que o lote pode escolher antes dos cliques (6.187): "Motorista, ABT". */
+export type VagaDoLote = { guarnicaoId: string; funcaoId: string; rotulo: string };
+/** O mapa do lote no mês: uma célula por militar e dia, a cota do serviço (só PJES e diária com cota cadastrada) com o que já foi escalado, e as vagas das guarnições do turno. */
+export type MapaDoLote = { turnoId: string; servico: string; cota: { quantidade: number; usadas: number } | null; celulas: CelulaDoLote[]; vagas: VagaDoLote[] };
 
 /** Desfazer uma escalada do lote: a vaga é a que a tela escalou (a API confere que a alocação continua nela). */
 export const DesfazerEscalada = z.object({ guarnicaoId: Id.nullable(), funcaoId: Id.nullable(), justificativa: Justificativa });

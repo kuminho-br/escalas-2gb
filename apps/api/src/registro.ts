@@ -1,7 +1,9 @@
-// O registro das exceções (tabela `registro_de_alteracao`, migração 0044): a correção do escalante num voluntariado que o próprio militar marcou (7.1) e a alteração
-// no passado de uma escala lançada (7.3). Só de acréscimo: a aplicação grava e lê, nunca atualiza nem apaga.
+// O registro das exceções (tabela `registro_de_alteracao`, migração 0044): o que outra pessoa mudou no voluntariado de um militar (7.1; por dia desde a 6.186), a marca que um serviço apagou
+// (6.186, gravada pelo gatilho da migração 0102) e a alteração no passado de uma escala lançada (7.3). Só de acréscimo: a aplicação grava e lê, nunca atualiza nem apaga.
 import { mesParaData, type FaixaDeDisponibilidade, type RegistroDeAlteracao } from 'contratos';
+import type { Faixa } from 'dominio';
 import type { Consulta } from './banco/banco.ts';
+import { horaCurta } from './voluntariado/leitura.ts';
 
 export type TipoDeRegistro = RegistroDeAlteracao['tipo'];
 
@@ -35,13 +37,51 @@ export function textoDaCorrecaoDoVoluntariado(antes: FaixaDeDisponibilidade[], d
   return `Pôs ${plural(postas.length, 'faixa', 'faixas')} ${emDias}`;
 }
 
+/** O tempo de `a` que não está em `b` (minutos do dia; `b` sem sobreposição entre si). */
+export function subtrairFaixas(a: Faixa[], b: Faixa[]): Faixa[] {
+  return b.reduce((sobra, x) => sobra.flatMap((f) => [{ inicio: f.inicio, fim: Math.min(f.fim, x.inicio) }, { inicio: Math.max(f.inicio, x.fim), fim: f.fim }].filter((p) => p.fim > p.inicio)), a);
+}
+
+/** "08:00" -> 480; "24:00" -> 1440. */
+export const minutosDoDia = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3));
+const emMinutos = (faixas: { inicio: string; fim: string }[]): Faixa[] => faixas.map((f) => ({ inicio: minutosDoDia(f.inicio), fim: minutosDoDia(f.fim) }));
+
+/** "das 08h às 16h e das 20h às 00h" (o fim do dia se diz 00h). */
+const intervalos = (faixas: Faixa[]) => {
+  const hora = (min: number) => horaCurta(`${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`);
+  return faixas.map((f) => `das ${hora(f.inicio)} às ${hora(f.fim)}`).join(' e ');
+};
+const diaDe = (data: string) => `Dia ${Number(data.slice(8, 10))}`;
+
+/** A frase da mudança de um dia: "Dia 23: marcou das 16h às 00h; tirou a marca das 08h às 12h." */
+export function textoDoDiaDoVoluntariado(data: string, antes: FaixaDeDisponibilidade[], depois: FaixaDeDisponibilidade[]): string {
+  const postas = subtrairFaixas(emMinutos(depois), emMinutos(antes));
+  const tiradas = subtrairFaixas(emMinutos(antes), emMinutos(depois));
+  const partes = [...(postas.length ? [`marcou ${intervalos(postas)}`] : []), ...(tiradas.length ? [`tirou a marca ${intervalos(tiradas)}`] : [])];
+  return `${diaDe(data)}: ${partes.join('; ')}.`;
+}
+
+/** A frase da marca apagada: "Dia 21: o Pronto 08h–08h ocupou o horário e apagou a marca das 08h às 16h." */
+function textoDaMarcaApagada(data: string, apagadas: FaixaDeDisponibilidade[], turno: { servico: string; inicio: string; fim: string }): string {
+  return `${diaDe(data)}: o ${turno.servico} ${horaCurta(turno.inicio)}–${horaCurta(turno.fim)} ocupou o horário e apagou a marca ${intervalos(emMinutos(apagadas))}.`;
+}
+
+function textoDaLinha(r: Linha): string {
+  if (r.tipo === 'escala_no_passado') return textoDaAlteracaoNoPassado(r.antes as RetratoDaVaga | null, r.depois as RetratoDaVaga | null);
+  if (r.tipo === 'voluntariado_apagado') return textoDaMarcaApagada(r.data!, r.antes as FaixaDeDisponibilidade[], r.depois as { servico: string; inicio: string; fim: string });
+  const antes = (r.antes ?? []) as FaixaDeDisponibilidade[];
+  const depois = (r.depois ?? []) as FaixaDeDisponibilidade[];
+  // as linhas de antes da 6.186 são do mês inteiro (sem dia)
+  return r.data ? textoDoDiaDoVoluntariado(r.data, antes, depois) : textoDaCorrecaoDoVoluntariado(antes, depois);
+}
+
 type Linha = {
   id: string; em: string; patente: string | null; nome_guerra: string | null; tipo: TipoDeRegistro; data: string | null;
   antes: unknown; depois: unknown; justificativa: string | null;
 };
 
 /** O registro de um militar (ou de uma escala) num mês, do mais novo para o mais velho. */
-export async function lerRegistro(c: Consulta, filtro: { militarId?: string; escalaId?: string; /** 6.98.4: só o registro desta unidade */ unidadeId?: string; mes: string; tipo?: TipoDeRegistro }): Promise<RegistroDeAlteracao[]> {
+export async function lerRegistro(c: Consulta, filtro: { militarId?: string; escalaId?: string; /** 6.98.4: só o registro desta unidade */ unidadeId?: string; mes: string; tipo?: TipoDeRegistro | TipoDeRegistro[] }): Promise<RegistroDeAlteracao[]> {
   const { rows } = await c.query<Linha>(
     `select r.id, to_char(r.em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as em, p.sigla as patente, m.nome_guerra, r.tipo,
             to_char(r.data, 'YYYY-MM-DD') as data, r.antes, r.depois, r.justificativa
@@ -49,9 +89,9 @@ export async function lerRegistro(c: Consulta, filtro: { militarId?: string; esc
        left join usuario u on u.id = r.usuario_id
        left join militar m on m.id = u.militar_id
        left join posto_grad p on p.id = m.posto_grad_id
-      where r.mes = $1::date and ($2::uuid is null or r.militar_id = $2) and ($3::uuid is null or r.escala_id = $3) and ($4::text is null or r.tipo = $4) and ($5::uuid is null or r.unidade_id = $5)
-      order by r.em desc, r.id desc`,
-    [mesParaData(filtro.mes), filtro.militarId ?? null, filtro.escalaId ?? null, filtro.tipo ?? null, filtro.unidadeId ?? null],
+      where r.mes = $1::date and ($2::uuid is null or r.militar_id = $2) and ($3::uuid is null or r.escala_id = $3) and ($4::text[] is null or r.tipo = any($4::text[])) and ($5::uuid is null or r.unidade_id = $5)
+      order by r.em desc, r.ordem desc`,
+    [mesParaData(filtro.mes), filtro.militarId ?? null, filtro.escalaId ?? null, filtro.tipo ? [filtro.tipo].flat() : null, filtro.unidadeId ?? null],
   );
   return rows.map(
     (r): RegistroDeAlteracao => ({
@@ -63,10 +103,7 @@ export async function lerRegistro(c: Consulta, filtro: { militarId?: string; esc
       antes: r.antes,
       depois: r.depois,
       justificativa: r.justificativa,
-      texto:
-        r.tipo === 'voluntariado_corrigido'
-          ? textoDaCorrecaoDoVoluntariado((r.antes ?? []) as FaixaDeDisponibilidade[], (r.depois ?? []) as FaixaDeDisponibilidade[])
-          : textoDaAlteracaoNoPassado(r.antes as RetratoDaVaga | null, r.depois as RetratoDaVaga | null),
+      texto: textoDaLinha(r),
     }),
   );
 }

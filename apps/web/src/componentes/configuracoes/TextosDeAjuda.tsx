@@ -90,7 +90,11 @@ function MudarTexto({ unidadeId, texto, aoFechar }: { unidadeId: string; texto: 
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{`Mudar a ajuda: ${texto.rotulo}`}</DialogTitle>
-          <DialogDescription>Texto simples. Uma linha em branco separa os parágrafos, e cada linha que começa com "1." ou "- " é um item.</DialogDescription>
+          <DialogDescription>
+            Texto simples. Uma linha em branco separa os parágrafos, e cada linha que começa com "1." ou "- " é um item.
+            {/* 6.203: a ajuda é lida por qualquer conta */}
+            <span className="mt-1 block">Todos podem ler este texto. Não ponha dados confidenciais.</span>
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={salvar} className="grid gap-3">
           <div className="grid gap-1.5">

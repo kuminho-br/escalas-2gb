@@ -1,4 +1,4 @@
-import { mesPorExtenso, somarMeses, type Cota, type DiaDaCota, type Servico } from 'contratos';
+import { mesPorExtenso, nomeDoMes, somarMeses, type Cota, type DiaDaCota, type Servico } from 'contratos';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava, responde
 const mes = mesAtual();
 const anterior = somarMeses(mes, -1);
 const cota = (c: Partial<Cota>): Cota => ({
-  id: 'c1', mes, servicoId: 'sv-jes', quantidade: 30, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 12, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 30, ...c,
+  id: 'c1', mes, servicoId: 'sv-jes', quantidade: 30, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 12, usadaPeloSeguinte: 0, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 30, ...c,
 });
 const COTAS: Cota[] = [
   cota({}),
@@ -27,6 +27,7 @@ function api(extra: Parameters<typeof simularApi>[0] = {}, cotas: Cota[] = COTAS
   return simularApi({
     '/api/eu': { status: 200, corpo: EU_EXEMPLO },
     'GET /api/unidades/u-1sb/cotas': { status: 200, corpo: cotas },
+    'GET /api/unidades/u-1sb/cotas/abaixo': { status: 200, corpo: [] },
     'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: SERVICOS },
     ...extra,
   });
@@ -169,6 +170,24 @@ describe('cotas', () => {
     const jes = await linhaDe('JES');
     expect(within(jes).getByRole('progressbar')).not.toHaveAttribute('aria-valuetext');
     expect(within(await linhaDe('PE Seguro')).getByRole('progressbar')).toHaveAttribute('aria-valuetext', '47 de 46: passou da cota');
+  });
+
+  it('6.200: o que o mês seguinte já usou da sobra conta na barra, e a linha embaixo explica (a etiqueta nunca vira "passou da cota" por causa disso)', async () => {
+    const [aqui, seguinte] = [nomeDoMes(mes), nomeDoMes(somarMeses(mes, 1))];
+    api({}, [
+      cota({ quantidade: 166, distribuidas: 165, usadaPeloSeguinte: 1 }),
+      cota({ id: 'c2', servicoId: 'sv-pe', servico: 'PE Seguro', quantidade: 10, distribuidas: 5, usadaPeloSeguinte: 2, prioridade: 2 }),
+    ]);
+    abrir('/cotas');
+    const jes = await linhaDe('JES');
+    expect(within(jes).getByText('166 de 166')).toBeInTheDocument();
+    expect(within(jes).getByText(`165 em ${aqui} + 1 usada em ${seguinte}`)).toBeInTheDocument();
+    const barra = within(jes).getByRole('progressbar');
+    expect(barra).toHaveAttribute('aria-valuenow', '166');
+    expect(barra).not.toHaveAttribute('aria-valuetext');
+    const pe = await linhaDe('PE Seguro');
+    expect(within(pe).getByText('7 de 10')).toBeInTheDocument();
+    expect(within(pe).getByText(`5 em ${aqui} + 2 usadas em ${seguinte}`)).toBeInTheDocument();
   });
 
   it('a linha só da sobra (sem cota no mês) mostra "0 do mês + 6 de dezembro" e não tem editar, remover nem o calendário dos dias', async () => {
@@ -516,10 +535,53 @@ describe('restantesPorServico', () => {
     expect(r).toEqual([{ servicoId: 'sv-jes', servico: 'JES', cor: '#6E56A8', quantidade: 40, usadas: 5 }]);
   });
 
+  it('6.200: o que o mês seguinte usou entra nas usadas', () => {
+    expect(restantesPorServico([jes({ id: 'a', quantidade: 166, distribuidas: 165, usadaPeloSeguinte: 1 })])[0]).toMatchObject({ quantidade: 166, usadas: 166 });
+  });
+
   it('mantém os serviços na ordem das cotas e filtra pelos serviços pedidos', () => {
     const todas = [jes({ id: 'a' }), cota({ id: 'b', servicoId: 'sv-pe', servico: 'PE Seguro', quantidade: 10, distribuidas: 3 })];
     expect(restantesPorServico(todas).map((r) => r.servico)).toEqual(['JES', 'PE Seguro']);
     expect(restantesPorServico(todas, ['sv-pe']).map((r) => r.servico)).toEqual(['PE Seguro']);
     expect(restantesPorServico(todas, [])).toEqual([]);
+  });
+});
+
+// 6.202 (item 202): a unidade de cima vê, abaixo das dela, as cotas de cada unidade de baixo, só para ver
+describe('as cotas das unidades de baixo (6.202)', () => {
+  const ABAIXO = [
+    { unidadeId: 'u-a', sigla: '1º PEL', cotas: [cota({ id: 'a1', servicoId: 'sv-jes', quantidade: 12, distribuidas: 5 })] },
+    { unidadeId: 'u-b', sigla: '2º PEL', cotas: [cota({ id: 'b1', servicoId: 'sv-pe', servico: 'PE Seguro', quantidade: 8, distribuidas: 8 })] },
+  ];
+  const com = () => api({ 'GET /api/unidades/u-1sb/cotas/abaixo': { status: 200, corpo: ABAIXO } });
+
+  it('um bloco por unidade, com a sigla, o que se faz para alterar e sem botões de alterar', async () => {
+    com();
+    abrir('/cotas');
+    const primeiro = await screen.findByRole('region', { name: '1º PEL' });
+    expect(within(primeiro).getByText('Para alterar, entre na 1º PEL.')).toBeInTheDocument();
+    expect(within(primeiro).getByText('5 de 12')).toBeInTheDocument();
+    expect(within(primeiro).queryByRole('button')).toBeNull();
+    expect(within(screen.getByRole('region', { name: '2º PEL' })).getByText('8 de 8')).toBeInTheDocument();
+    // as da própria unidade seguem com os botões
+    expect(screen.getAllByRole('button', { name: /^Editar cota de/ }).length).toBeGreaterThan(0);
+  });
+
+  it('na unidade só de consulta, as de baixo não são pedidas nem dão erro', async () => {
+    const eu = { ...EU_EXEMPLO, papeis: [], unidades: [], unidadesSoConsulta: EU_EXEMPLO.unidades };
+    const f = api({ '/api/eu': { status: 200, corpo: eu }, 'GET /api/unidades/u-1sb/cotas/abaixo': { status: 403, corpo: { erro: 'Você não tem nível de acesso nesta unidade.' } } });
+    abrir('/cotas');
+    await linhaDe('JES');
+    expect(chamadasA(f, 'GET /api/unidades/u-1sb/cotas/abaixo')).toBe(0);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Adicionar cota' })).toBeNull();
+  });
+
+  it('a unidade sem unidades abaixo mostra a tela como hoje', async () => {
+    api();
+    abrir('/cotas');
+    await linhaDe('JES');
+    expect(screen.queryByRole('region', { name: /PEL/ })).toBeNull();
+    expect(screen.queryByText(/Para alterar, entre na/)).toBeNull();
   });
 });

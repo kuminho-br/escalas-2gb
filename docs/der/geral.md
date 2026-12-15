@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 106 tabelas e as 241 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 110 tabelas e as 254 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0099_escala_assinante.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0106_funcao_padrao_reserva.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -12,6 +12,7 @@ erDiagram
     ajuda_texto
     alocacao
     alocacao_acumulo
+    alocacao_acumulo_retirado
     ancora_do_ciclo
     arquivo
     atividade
@@ -43,8 +44,11 @@ erDiagram
     funcao
     funcao_militar
     funcao_padrao
+    funcao_padrao_acumulo
+    funcao_padrao_mes
     guarnicao
     guarnicao_versao
+    imagem_do_modulo
     instrucao
     instrucao_aplicacao
     instrucao_config
@@ -62,6 +66,7 @@ erDiagram
     missao
     missao_destinatario
     modelo_impressao
+    modulo_em_evidencia
     mudanca_de_cima
     nota_do_militar
     nota_lembrete
@@ -110,7 +115,6 @@ erDiagram
     verificacao
     vinculo_externo
     visao_bloco
-    voluntariado_coleta
     voluntariado_lancamento
     usuario ||--o{ acesso_a_modulo : "usuario_id"
     mudanca_de_cima ||--o{ adaptacao_guardada : "mudanca_id"
@@ -130,6 +134,9 @@ erDiagram
     alocacao ||--o{ alocacao_acumulo : "alocacao_id"
     funcao ||--o{ alocacao_acumulo : "funcao_id"
     guarnicao ||--o{ alocacao_acumulo : "guarnicao_id"
+    alocacao ||--o{ alocacao_acumulo_retirado : "alocacao_id"
+    funcao ||--o{ alocacao_acumulo_retirado : "funcao_id"
+    guarnicao ||--o{ alocacao_acumulo_retirado : "guarnicao_id"
     usuario |o--o{ ancora_do_ciclo : "definida_por"
     unidade ||--o{ ancora_do_ciclo : "unidade_id"
     usuario |o--o{ arquivo : "enviado_por"
@@ -186,11 +193,21 @@ erDiagram
     funcao ||--o{ funcao_padrao : "funcao_id"
     guarnicao ||--o{ funcao_padrao : "guarnicao_id"
     militar ||--o{ funcao_padrao : "militar_id"
+    militar |o--o{ funcao_padrao : "reserva_militar_id"
     unidade ||--o{ funcao_padrao : "unidade_id"
+    funcao_padrao ||--o{ funcao_padrao_acumulo : "escala_id,unidade_id,mes,militar_id"
+    funcao ||--o{ funcao_padrao_acumulo : "funcao_id"
+    guarnicao ||--o{ funcao_padrao_acumulo : "guarnicao_id"
+    escala ||--o{ funcao_padrao_mes : "escala_id"
+    usuario |o--o{ funcao_padrao_mes : "salvo_por"
+    unidade ||--o{ funcao_padrao_mes : "unidade_id"
     guarnicao |o--o{ guarnicao : "adapta_id"
     atividade |o--o{ guarnicao : "atividade_id"
     unidade ||--o{ guarnicao : "unidade_id"
     guarnicao ||--o{ guarnicao_versao : "guarnicao_id"
+    arquivo ||--o{ imagem_do_modulo : "arquivo_id"
+    usuario |o--o{ imagem_do_modulo : "posta_por"
+    unidade ||--o{ imagem_do_modulo : "unidade_id"
     usuario |o--o{ instrucao : "cadastrada_por"
     unidade ||--o{ instrucao : "unidade_id"
     militar |o--o{ instrucao_aplicacao : "adjunto_id"
@@ -232,6 +249,8 @@ erDiagram
     usuario |o--o{ missao_destinatario : "tirado_por"
     usuario |o--o{ modelo_impressao : "enviado_por"
     unidade ||--o{ modelo_impressao : "unidade_id"
+    usuario |o--o{ modulo_em_evidencia : "posto_por"
+    unidade ||--o{ modulo_em_evidencia : "unidade_id"
     usuario ||--o{ mudanca_de_cima : "feita_por"
     usuario |o--o{ mudanca_de_cima : "forcada_por"
     unidade ||--o{ mudanca_de_cima : "unidade_id"
@@ -321,7 +340,7 @@ erDiagram
     escala |o--o{ registro_de_alteracao : "escala_id"
     militar |o--o{ registro_de_alteracao : "militar_id"
     unidade ||--o{ registro_de_alteracao : "unidade_id"
-    usuario ||--o{ registro_de_alteracao : "usuario_id"
+    usuario |o--o{ registro_de_alteracao : "usuario_id"
     escala |o--o{ remocao : "escala_id"
     funcao |o--o{ remocao : "funcao_id"
     guarnicao |o--o{ remocao : "guarnicao_id"
@@ -349,8 +368,6 @@ erDiagram
     militar ||--o{ usuario : "militar_id"
     militar ||--o{ vinculo_externo : "militar_id"
     unidade ||--o{ vinculo_externo : "unidade_id"
-    usuario |o--o{ voluntariado_coleta : "aberta_por"
-    unidade ||--o{ voluntariado_coleta : "unidade_id"
     usuario |o--o{ voluntariado_lancamento : "lancado_por"
     militar ||--o{ voluntariado_lancamento : "militar_id"
 ```

@@ -207,13 +207,13 @@ describe('as regras do par', () => {
     expect(await donoDe(a2)).toBe(militar.F);
   });
 
-  it('alocação com acúmulo: 409 "Tire os acúmulos antes de permutar."', async () => {
+  it('alocação com acúmulo: 409 "Tire os acúmulos na escala antes de permutar."', async () => {
     const a1 = await alocar('H', 'Pronto', 'a', dia(29));
     const a2 = await alocar('A', 'Pronto', 'a', dia(30));
     await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [a1, abt, motorista]);
     const r = await registrar(a1, a2);
     expect(r.status).toBe(409);
-    expect(await erro(r)).toBe('Tire os acúmulos antes de permutar.');
+    expect(await erro(r)).toBe('Tire os acúmulos na escala antes de permutar.');
   });
 
   it('a mesma alocação em duas permutas: 409 "Este serviço já está numa permuta."', async () => {

@@ -2,11 +2,11 @@
 
 O que o escalante lança no mês: alocações, acúmulos, as funções padrão do Pronto e remoções, o estado da escala, o registro das alterações, o voluntariado, as permutas e os documentos gerados.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0099_escala_assinante.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0106_funcao_padrao_reserva.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (14):** `alocacao`, `alocacao_acumulo`, `funcao_padrao`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_coleta`, `voluntariado_lancamento`, `permuta`, `permuta_item`, `oferta_de_permuta`, `resposta_a_oferta`, `modelo_impressao`, `documento_gerado`.
+- **Tabelas do bloco (16):** `alocacao`, `alocacao_acumulo`, `alocacao_acumulo_retirado`, `funcao_padrao`, `funcao_padrao_acumulo`, `funcao_padrao_mes`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_lancamento`, `permuta`, `permuta_item`, `oferta_de_permuta`, `resposta_a_oferta`, `modelo_impressao`, `documento_gerado`.
 - **De outros blocos, só como caixa:** `escala`, `funcao`, `guarnicao`, `militar`, `servico`, `turno`, `unidade`, `usuario`.
-- **Relações:** 60. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 68. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -31,6 +31,12 @@ erDiagram
         uuid guarnicao_id FK
         uuid funcao_id FK
     }
+    alocacao_acumulo_retirado {
+        uuid id UK
+        uuid alocacao_id PK,FK
+        uuid guarnicao_id PK,FK
+        uuid funcao_id PK,FK
+    }
     funcao_padrao {
         uuid id UK
         uuid escala_id PK,FK
@@ -39,6 +45,25 @@ erDiagram
         uuid militar_id PK,FK
         uuid guarnicao_id FK
         uuid funcao_id FK
+        uuid reserva_militar_id FK
+    }
+    funcao_padrao_acumulo {
+        uuid id UK
+        uuid escala_id PK,FK
+        uuid unidade_id PK,FK
+        date mes PK,FK
+        uuid militar_id PK,FK
+        uuid guarnicao_id PK,FK
+        uuid funcao_id PK,FK
+        int2 ordem
+    }
+    funcao_padrao_mes {
+        uuid id UK
+        uuid escala_id PK,FK
+        uuid unidade_id PK,FK
+        date mes PK
+        uuid salvo_por FK
+        timestamptz salvo_em
     }
     remocao {
         uuid id PK
@@ -78,13 +103,7 @@ erDiagram
         jsonb antes
         jsonb depois
         text justificativa
-    }
-    voluntariado_coleta {
-        uuid id UK
-        uuid unidade_id PK,FK
-        date mes PK
-        uuid aberta_por FK
-        timestamptz aberta_em
+        int8 ordem
     }
     voluntariado_lancamento {
         uuid id PK
@@ -189,6 +208,9 @@ erDiagram
     alocacao ||--o{ alocacao_acumulo : "alocacao_id"
     funcao ||--o{ alocacao_acumulo : "funcao_id"
     guarnicao ||--o{ alocacao_acumulo : "guarnicao_id"
+    alocacao ||--o{ alocacao_acumulo_retirado : "alocacao_id"
+    funcao ||--o{ alocacao_acumulo_retirado : "funcao_id"
+    guarnicao ||--o{ alocacao_acumulo_retirado : "guarnicao_id"
     escala |o--o{ documento_gerado : "escala_id"
     usuario |o--o{ documento_gerado : "gerado_por"
     modelo_impressao |o--o{ documento_gerado : "modelo_id"
@@ -200,7 +222,14 @@ erDiagram
     funcao ||--o{ funcao_padrao : "funcao_id"
     guarnicao ||--o{ funcao_padrao : "guarnicao_id"
     militar ||--o{ funcao_padrao : "militar_id"
+    militar |o--o{ funcao_padrao : "reserva_militar_id"
     unidade ||--o{ funcao_padrao : "unidade_id"
+    funcao_padrao ||--o{ funcao_padrao_acumulo : "escala_id,unidade_id,mes,militar_id"
+    funcao ||--o{ funcao_padrao_acumulo : "funcao_id"
+    guarnicao ||--o{ funcao_padrao_acumulo : "guarnicao_id"
+    escala ||--o{ funcao_padrao_mes : "escala_id"
+    usuario |o--o{ funcao_padrao_mes : "salvo_por"
+    unidade ||--o{ funcao_padrao_mes : "unidade_id"
     usuario |o--o{ modelo_impressao : "enviado_por"
     unidade ||--o{ modelo_impressao : "unidade_id"
     alocacao ||--o{ oferta_de_permuta : "alocacao_id"
@@ -222,7 +251,7 @@ erDiagram
     escala |o--o{ registro_de_alteracao : "escala_id"
     militar |o--o{ registro_de_alteracao : "militar_id"
     unidade ||--o{ registro_de_alteracao : "unidade_id"
-    usuario ||--o{ registro_de_alteracao : "usuario_id"
+    usuario |o--o{ registro_de_alteracao : "usuario_id"
     escala |o--o{ remocao : "escala_id"
     funcao |o--o{ remocao : "funcao_id"
     guarnicao |o--o{ remocao : "guarnicao_id"
@@ -234,8 +263,6 @@ erDiagram
     alocacao ||--o{ resposta_a_oferta : "alocacao_id"
     militar ||--o{ resposta_a_oferta : "militar_id"
     oferta_de_permuta ||--o{ resposta_a_oferta : "oferta_id"
-    usuario |o--o{ voluntariado_coleta : "aberta_por"
-    unidade ||--o{ voluntariado_coleta : "unidade_id"
     usuario |o--o{ voluntariado_lancamento : "lancado_por"
     militar ||--o{ voluntariado_lancamento : "militar_id"
 ```

@@ -449,3 +449,33 @@ describe('o acesso e o pedido', () => {
     expect(cabe.ok).toBe(true);
   });
 });
+
+// 6.202: a unidade de cima leva na planilha as cotas das de baixo, com a coluna UNIDADE
+describe('a planilha da unidade de cima (6.202)', () => {
+  const daCima = (corpo: Record<string, unknown>) => api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/cotas/exportar`, { mes: MES, forma: 'servico', servicoIds: [], colunas: ['MATRÍCULA', 'SERVIÇO'], ...corpo });
+
+  it('a coluna UNIDADE diz de quem é cada linha, e sem cota própria marcada vêm só as de baixo', async () => {
+    const { cab, linhas } = await lerArquivo(await daCima({ abaixo: [{ unidadeId: sb1, servicoIds: [pjes, diaria] }] }));
+    expect(cab.slice(0, 2)).toEqual(['Nº', 'UNIDADE']);
+    expect(new Set(linhas.map((l) => l.UNIDADE))).toEqual(new Set(['1ª SB']));
+    expect(linhas.length).toBeGreaterThan(1);
+    // a numeração segue corrida
+    expect(linhas.map((l) => l['Nº'])).toEqual(linhas.map((_, i) => String(i + 1)));
+  });
+
+  it('a exportação sem as de baixo segue sem a coluna UNIDADE', async () => {
+    const { cab } = await lerArquivo(await exportar('escalante', { colunas: ['MATRÍCULA', 'SERVIÇO'] }));
+    expect(cab).not.toContain('UNIDADE');
+  });
+
+  it('recusa a unidade que não é de baixo, o pedido sem cota nenhuma e a cota que não é da unidade marcada', async () => {
+    const recusa = async (corpo: Record<string, unknown>) => {
+      const r = await daCima(corpo);
+      expect(r.status).toBe(400);
+      return ((await r.json()) as { erro: string }).erro;
+    };
+    await recusa({ abaixo: [{ unidadeId: api.ids.gb, servicoIds: [pjes] }] });
+    await recusa({ abaixo: [] });
+    expect(await recusa({ abaixo: [{ unidadeId: sb2, servicoIds: [pjes] }] })).toBe('Escolha cotas deste mês.');
+  });
+});

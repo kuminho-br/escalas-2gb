@@ -6,17 +6,18 @@ import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.179: o botão "Exportar" da tela Cotas e a janela dos campos. Dados fictícios (D7), dezembro de 2026.
 const MES = '2026-12';
-const cota = (c: Partial<Cota>): Cota => ({ id: 'c1', mes: MES, servicoId: 'sv-jes', quantidade: 30, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 12, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 30, ...c });
+const cota = (c: Partial<Cota>): Cota => ({ id: 'c1', mes: MES, servicoId: 'sv-jes', quantidade: 30, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 12, usadaPeloSeguinte: 0, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 30, ...c });
 const COTAS: Cota[] = [cota({}), cota({ id: 'c2', servicoId: 'sv-pe', servico: 'PE Seguro', cor: '#3C5F9C', quantidade: 10, prioridade: 2, distribuidas: 13 })];
 const EXPORTAR = '/api/unidades/u-1sb/cotas/exportar';
 const SO_CONSULTA = { ...EU_EXEMPLO, unidadesSoConsulta: EU_EXEMPLO.unidades };
 const PADRAO_A = ['POSTO/GRAD', 'MATRÍCULA', 'NOME COMPLETO', 'LOTAÇÃO', 'SERVIÇO', 'INÍCIO', 'TÉRMINO', 'QT. COTAS', 'AFASTADO NO DIA'];
 const PADRAO_B = ['POSTO/GRAD', 'MATRÍCULA', 'NOME COMPLETO', 'LOTAÇÃO', 'SERVIÇO', 'TOTAL DE COTAS', 'SERVIÇOS'];
 
-function api(cotas: Cota[] = COTAS, eu: unknown = EU_EXEMPLO, exportada: { status: number; corpo?: unknown } = { status: 200 }) {
+function api(cotas: Cota[] = COTAS, eu: unknown = EU_EXEMPLO, exportada: { status: number; corpo?: unknown } = { status: 200 }, abaixo: unknown[] = []) {
   const f = simularApi({
     '/api/eu': { status: 200, corpo: eu },
     'GET /api/unidades/u-1sb/cotas': { status: 200, corpo: cotas },
+    'GET /api/unidades/u-1sb/cotas/abaixo': { status: 200, corpo: abaixo },
     'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: [] },
   });
   const padrao = f.getMockImplementation()!;
@@ -220,5 +221,29 @@ describe('Baixar planilha', () => {
     expect(await within(d).findByRole('alert')).toHaveTextContent('Escolha cotas deste mês.');
     expect(baixados).toEqual([]);
     expect(screen.getByRole('dialog', { name: 'Exportar as cotas de dezembro de 2026' })).toBeInTheDocument();
+  });
+});
+
+describe('a exportação com as cotas das unidades de baixo (6.202)', () => {
+  const ABAIXO = [{ unidadeId: '8f9d2c4e-1111-4222-8333-000000000001', sigla: '1º PEL', cotas: [cota({ id: 'a1', quantidade: 12 })] }];
+
+  it('a janela traz as cotas de cada unidade de baixo, marcadas, e o pedido as manda à parte', async () => {
+    const f = api(COTAS, EU_EXEMPLO, { status: 200 }, ABAIXO);
+    abrir('/cotas?mes=2026-12');
+    await screen.findByRole('region', { name: '1º PEL' });
+    const d = await abrirJanela();
+    const grupo = within(d).getByRole('group', { name: 'Cotas de 1º PEL' });
+    expect(within(grupo).getByRole('checkbox', { name: /JES/ })).toBeChecked();
+    await userEvent.click(within(d).getByRole('button', { name: 'Baixar planilha' }));
+    await waitFor(() => expect(corpoExportado(f)).toBeTruthy());
+    expect(corpoExportado(f).abaixo).toEqual([{ unidadeId: ABAIXO[0]!.unidadeId, servicoIds: ['sv-jes'] }]);
+    expect(corpoExportado(f).servicoIds).toEqual(['sv-jes', 'sv-pe']);
+  });
+
+  it('sem cota própria no mês, o botão fica ligado pelas de baixo', async () => {
+    api([], EU_EXEMPLO, { status: 200 }, ABAIXO);
+    abrir('/cotas?mes=2026-12');
+    await screen.findByRole('region', { name: '1º PEL' });
+    expect(screen.getByRole('button', { name: 'Exportar' })).toBeEnabled();
   });
 });

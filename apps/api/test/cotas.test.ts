@@ -1,4 +1,4 @@
-import { mesPorExtenso, somarMeses, type Cota } from 'contratos';
+import { mesPorExtenso, somarMeses, type Cota, type CotasDaUnidadeAbaixo } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
@@ -333,5 +333,52 @@ describe('uma cota por serviço em vigor (6.178.1)', () => {
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ copiados: 1, puladas: 0 });
     expect((await lista('2031-12')).map((c) => [c.servico, c.prioridade])).toEqual([['Diária adaptada', 2]]);
+  });
+});
+
+// 6.202 (item 202): a unidade de cima vê as cotas de todas as unidades abaixo, separadas por unidade, só para ver
+describe('as cotas das unidades de baixo', () => {
+  const abaixo = async (unidadeId: string, mes: string, quem: 'gestorGb' | 'escalante' | 'semPapel' = 'gestorGb') => api.pedir(quem, 'GET', `/api/unidades/${unidadeId}/cotas/abaixo?mes=${mes}`);
+  const MES = '2044-07';
+  const limpar = () => api.banco.query("delete from cota where mes >= '2044-01-01' and mes < '2045-01-01'");
+
+  it('cada unidade abaixo com cota vem separada, na ordem da árvore, com a sigla; a própria não entra', async () => {
+    const servico = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Operação de cima', tipo: 'diaria', cor: '#123456' });
+    try {
+      for (const [u, quantidade] of [[api.ids.gb, 9], [outraSecao, 3], [api.ids.secao, 5]] as const) await inserir(api.banco, 'cota', { mes: `${MES}-01`, unidade_id: u, servico_id: servico, quantidade, prioridade: 1 });
+      const r = await abaixo(api.ids.gb, MES);
+      expect(r.status).toBe(200);
+      const corpo = (await r.json()) as CotasDaUnidadeAbaixo[];
+      expect(corpo.map((x) => [x.sigla, x.unidadeId, x.cotas.map((c) => c.quantidade)])).toEqual([['1ª SB', api.ids.secao, [5]], ['2ª SB', outraSecao, [3]]]);
+      // a leitura de sempre continua só com as da unidade
+      expect(((await (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.gb}/cotas?mes=${MES}`)).json()) as Cota[]).map((c) => c.quantidade)).toEqual([9]);
+    } finally {
+      await limpar();
+      await api.banco.query('delete from servico where id = $1', [servico]);
+    }
+  });
+
+  it('a unidade já extinta continua com o nome no mês em que ainda existia', async () => {
+    const servico = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Operação antiga', tipo: 'diaria', cor: '#123456' });
+    const antes = (await api.banco.query<{ desde: string; ate: string | null }>("select to_char(desde, 'YYYY-MM-DD') as desde, to_char(ate, 'YYYY-MM-DD') as ate from unidade where id = $1", [outraSecao])).rows[0]!;
+    try {
+      await api.banco.query("update unidade set desde = '2020-01-01', ate = '2020-06-30' where id = $1", [outraSecao]);
+      await inserir(api.banco, 'cota', { mes: '2020-03-01', unidade_id: outraSecao, servico_id: servico, quantidade: 4, prioridade: 1 });
+      const corpo = (await (await abaixo(api.ids.gb, '2020-03')).json()) as CotasDaUnidadeAbaixo[];
+      expect(corpo.map((x) => x.sigla)).toEqual(['2ª SB']);
+    } finally {
+      await api.banco.query('update unidade set desde = $2::date, ate = $3::date where id = $1', [outraSecao, antes.desde, antes.ate]);
+      await api.banco.query('delete from cota where servico_id = $1', [servico]);
+      await api.banco.query('delete from servico where id = $1', [servico]);
+    }
+  });
+
+  it('a unidade sem unidades abaixo, e o mês sem cota nas de baixo, vêm vazios', async () => {
+    expect(await (await abaixo(api.ids.secao, MES, 'escalante')).json()).toEqual([]);
+    expect(await (await abaixo(api.ids.gb, MES)).json()).toEqual([]);
+  });
+
+  it('quem não vê a unidade não vê as de baixo', async () => {
+    expect((await abaixo(api.ids.gb, MES, 'semPapel')).status).toBe(403);
   });
 });

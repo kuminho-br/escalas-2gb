@@ -483,58 +483,25 @@ describe('configurações: blocos do voluntariado', () => {
   });
 });
 
-describe('configurações: a coleta do voluntariado (7.2)', () => {
-  const atual = mesAtual();
-  const MESES = [atual, somarMeses(atual, 1), somarMeses(atual, 2)];
-  const doMes = (mes: string, coletaAberta: boolean) => ({ [`GET /api/unidades/u-1sb/voluntariado/${mes}`]: { status: 200, corpo: { mes, militares: [], coletaAberta } } });
+describe('configurações: a seção Voluntariado sem o quadro da coleta (6.186.1)', () => {
   const aba = async () => {
     abrir('/configuracoes-da-escala');
     await userEvent.click(await screen.findByRole('tab', { name: 'Voluntariado' }));
   };
-  const coleta = (mes: string) => screen.findByRole('checkbox', { name: `Aceitar o voluntariado de ${mesPorExtenso(mes)}` });
 
-  it('a aba tem um interruptor por mês (o atual e os dois seguintes), com o estado que a API diz', async () => {
-    api({ [`GET ${ESCALAS}`]: { status: 200, corpo: ESCALAS_LISTA }, ...doMes(MESES[0]!, false), ...doMes(MESES[1]!, true), ...doMes(MESES[2]!, false) }, GESTOR);
+  it('não há coleta a abrir nem a fechar, e os blocos do voluntariado continuam', async () => {
+    const f = api({ [`GET ${ESCALAS}`]: { status: 200, corpo: ESCALAS_LISTA } }, GESTOR);
     await aba();
-    await waitFor(async () => expect(await coleta(MESES[1]!)).toBeChecked());
-    expect(await coleta(MESES[0]!)).not.toBeChecked();
-    expect(await coleta(MESES[2]!)).not.toBeChecked();
-  });
-
-  it('o gestor liga a coleta: o PUT sai na hora e o interruptor mostra o estado novo', async () => {
-    const f = api({
-      [`GET ${ESCALAS}`]: { status: 200, corpo: ESCALAS_LISTA }, ...doMes(MESES[0]!, false), ...doMes(MESES[1]!, false), ...doMes(MESES[2]!, false),
-      [`PUT /api/unidades/u-1sb/voluntariado/${MESES[1]}/coleta`]: { status: 200, corpo: { mes: MESES[1], militares: [], coletaAberta: true } },
-    }, GESTOR);
-    await aba();
-    await userEvent.click(await coleta(MESES[1]!));
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/unidades/u-1sb/voluntariado/${MESES[1]}/coleta`)).toEqual({ aberta: true }));
-    await waitFor(async () => expect(await coleta(MESES[1]!)).toBeChecked());
-  });
-
-  it('o escalante vê o estado e não muda: o interruptor fica desabilitado, com a frase de quem muda', async () => {
-    api({ [`GET ${ESCALAS}`]: { status: 200, corpo: ESCALAS_LISTA }, ...doMes(MESES[0]!, true), ...doMes(MESES[1]!, false), ...doMes(MESES[2]!, false) });
-    await aba();
-    await waitFor(async () => expect(await coleta(MESES[0]!)).toBeChecked());
-    expect(await coleta(MESES[0]!)).toBeDisabled();
-    expect(screen.getByText(/Só o gestor liga ou desliga a coleta/)).toBeInTheDocument();
-  });
-
-  it('M3: quem é gestor em OUTRA unidade vê o interruptor da coleta desabilitado (só o gestor da unidade de trabalho liga)', async () => {
-    // gestor numa unidade que não alcança a 1ª SB (a unidade de trabalho): podeMudarParametro diria sim, mas a coleta é do gestor NA unidade
-    const outra = { id: 'u-outra', sigla: 'OUTRA', caminho: ['CBMPE', 'DGO', 'OUTRA'], nivel: 2, tipo: 'divisao' as const, maeId: null };
-    const gestorDeOutra = { ...EU_EXEMPLO, papeis: [{ papel: 'escalante' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }, { papel: 'gestor' as const, unidadeId: 'u-outra', unidadeSigla: 'OUTRA' }], unidades: [...EU_EXEMPLO.unidades, outra] };
-    api({ [`GET ${ESCALAS}`]: { status: 200, corpo: ESCALAS_LISTA }, ...doMes(MESES[0]!, true), ...doMes(MESES[1]!, false), ...doMes(MESES[2]!, false) }, gestorDeOutra);
-    await aba();
-    await waitFor(async () => expect(await coleta(MESES[0]!)).toBeChecked());
-    expect(await coleta(MESES[0]!)).toBeDisabled();
-    expect(screen.getByText(/Só o gestor liga ou desliga a coleta/)).toBeInTheDocument();
+    expect((await screen.findAllByRole('checkbox', { name: /entra nos blocos do voluntariado/ })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('checkbox', { name: /Aceitar o voluntariado de/ })).toBeNull();
+    expect(screen.queryByText(/coleta/i)).toBeNull();
+    expect(f.mock.calls.some(([u]) => String(u).includes('/voluntariado/'))).toBe(false);
   });
 
   it('Review Focus 5 (6.53): o gestor de OUTRA unidade vê os blocos do voluntariado sem poder ligar nem desligar', async () => {
     const outra = { id: 'u-outra', sigla: 'OUTRA', caminho: ['CBMPE', 'DGO', 'OUTRA'], nivel: 2, tipo: 'divisao' as const, maeId: null };
     const gestorDeOutra = { ...EU_EXEMPLO, papeis: [{ papel: 'escalante' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }, { papel: 'gestor' as const, unidadeId: 'u-outra', unidadeSigla: 'OUTRA' }], unidades: [...EU_EXEMPLO.unidades, outra] };
-    const f = api({ [`GET ${ESCALAS}`]: { status: 200, corpo: ESCALAS_LISTA }, ...doMes(MESES[0]!, false), ...doMes(MESES[1]!, false), ...doMes(MESES[2]!, false) }, gestorDeOutra);
+    const f = api({ [`GET ${ESCALAS}`]: { status: 200, corpo: ESCALAS_LISTA } }, gestorDeOutra);
     await aba();
     const marcas = await screen.findAllByRole('checkbox', { name: /entra nos blocos do voluntariado/ });
     for (const marca of marcas) expect(marca).toBeDisabled();
@@ -542,26 +509,6 @@ describe('configurações: a coleta do voluntariado (7.2)', () => {
     // 6.96: os militares de outras unidades saíram daqui (são a aba "De outras unidades" de Militares)
     expect(screen.queryByRole('heading', { name: 'Militares de outras unidades' })).toBeNull();
     expect(f.mock.calls.some(ehGravacao)).toBe(false);
-  });
-
-  it('o gestor da unidade de trabalho (ou de uma acima dela) liga normalmente', async () => {
-    const acima = { id: 'u-gb', sigla: '2º GB', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB'], nivel: 3, tipo: 'grupamento' as const, maeId: null };
-    const gestorAcima = { ...EU_EXEMPLO, papeis: [{ papel: 'escalante' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }, { papel: 'gestor' as const, unidadeId: 'u-gb', unidadeSigla: '2º GB' }], unidades: [acima, ...EU_EXEMPLO.unidades] };
-    api({ [`GET ${ESCALAS}`]: { status: 200, corpo: ESCALAS_LISTA }, ...doMes(MESES[0]!, false), ...doMes(MESES[1]!, false), ...doMes(MESES[2]!, false) }, gestorAcima);
-    await aba();
-    await waitFor(async () => expect(await coleta(MESES[0]!)).toBeEnabled());
-  });
-
-  it('o erro da API aparece e o interruptor volta ao que estava', async () => {
-    api({
-      [`GET ${ESCALAS}`]: { status: 200, corpo: ESCALAS_LISTA },
-      ...doMes(MESES[0]!, false), ...doMes(MESES[1]!, false), ...doMes(MESES[2]!, false),
-      [`PUT /api/unidades/u-1sb/voluntariado/${MESES[0]}/coleta`]: { status: 403, corpo: { erro: 'Você não tem permissão nesta seção.' } },
-    }, GESTOR);
-    await aba();
-    await userEvent.click(await coleta(MESES[0]!));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Você não tem permissão nesta seção.');
-    expect(await coleta(MESES[0]!)).not.toBeChecked();
   });
 });
 
@@ -638,7 +585,7 @@ describe('configurações: quem vê o quê (6.11)', () => {
     for (const [eu, aparece] of [[EU_EXEMPLO, false], [GESTOR, false], [ADMIN, true]] as const) {
       comBorda({}, eu);
       abrir('/configuracoes');
-      await screen.findByRole('tab', { name: 'Minhas preferências' });
+      await screen.findByRole('tab', { name: 'Preferências' });
       expect(screen.queryAllByRole('tab', { name: 'Quem vê o quê' }), String(eu.papeis[0]?.papel)).toHaveLength(aparece ? 1 : 0);
       cleanup();
     }

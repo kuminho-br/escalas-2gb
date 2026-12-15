@@ -37,6 +37,8 @@ const ROTULOS: Record<string, [string, string]> = {
   escala: ['escala', 'escalas'],
   cota: ['cota', 'cotas'],
   equipe: ['equipe', 'equipes'],
+  modulo_em_evidencia: ['módulo em evidência na tela inicial', 'módulos em evidência na tela inicial'],
+  imagem_do_modulo: ['foto de módulo da tela inicial', 'fotos de módulos da tela inicial'],
   documento_gerado: ['documento gerado', 'documentos gerados'],
   modelo_impressao: ['modelo de impressão', 'modelos de impressão'],
   meta_dia: ['meta do dia', 'metas do dia'],
@@ -74,14 +76,21 @@ async function tabelasQueApontamParaUnidade(c: Consulta) {
   return lidas;
 }
 
-/** O histórico de cada unidade (em palavras): tudo o que um dia foi ligado a ela, mesmo o que já passou. As filhas, ainda que extintas, contam. */
-async function historicoDas(c: Consulta, ids: string[]): Promise<Map<string, string[]>> {
+/**
+ * O histórico de cada unidade (em palavras): tudo o que um dia foi ligado a ela, mesmo o que já passou. As filhas, ainda que extintas, contam. A exceção é a evidência da tela inicial vencida em `hoje`
+ * (6.195): ela já saiu da tela sozinha e não prende a unidade.
+ */
+async function historicoDas(c: Consulta, ids: string[], hoje: string): Promise<Map<string, string[]>> {
   const itens = new Map<string, string[]>(ids.map((id) => [id, []]));
   const filhas = await c.query<{ mae_id: string; n: number }>('select mae_id, count(*)::int as n from unidade where mae_id = any($1::uuid[]) group by mae_id', [ids]);
   for (const f of filhas.rows) itens.get(f.mae_id)!.push(`${f.n} ${f.n === 1 ? 'unidade abaixo' : 'unidades abaixo'}`);
   for (const { tabela, coluna } of await tabelasQueApontamParaUnidade(c)) {
     const conta = tabela === 'rastreio' ? 'count(distinct militar_id)' : 'count(*)';
-    const { rows } = await c.query<{ unidade: string; n: number }>(`select ${coluna} as unidade, ${conta}::int as n from ${tabela} where ${coluna} = any($1::uuid[]) group by ${coluna}`, [ids]);
+    const soVigente = tabela === 'modulo_em_evidencia';
+    const { rows } = await c.query<{ unidade: string; n: number }>(
+      `select ${coluna} as unidade, ${conta}::int as n from ${tabela} where ${coluna} = any($1::uuid[])${soVigente ? ' and ate >= $2::date' : ''} group by ${coluna}`,
+      soVigente ? [ids, hoje] : [ids],
+    );
     for (const r of rows) itens.get(r.unidade)!.push(rotulo(tabela, r.n));
   }
   return itens;
@@ -111,7 +120,7 @@ export async function arvoreDaUnidade(c: Consulta, raizId: string, usuarioId: st
       where r.id = $1 and (u.id = r.id or u.ate is null or u.ate >= $2::date)`,
     [raizId, hoje, usuarioId, GESTAO],
   );
-  const historico = await historicoDas(c, rows.map((l) => l.id));
+  const historico = await historicoDas(c, rows.map((l) => l.id), hoje);
   const no = (l: Linha): NoDaArvore => ({
     id: l.id, sigla: l.sigla, nome: l.nome, tipo: { codigo: l.codigo, nome: l.tipo_nome, ordem: l.ordem }, desde: l.desde, ate: l.ate,
     filhas: rows.filter((f) => f.mae_id === l.id).sort((a, b) => ORDEM.compare(a.sigla, b.sigla)).map(no),
@@ -329,9 +338,13 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (!un) return c.json({ erro: MSG_NAO_ENCONTRADA }, 404);
     if (un.mae_id === null) return c.json({ erro: MSG_RAIZ_NAO_EXCLUI }, 400);
     if (!(await temPapelAcima(banco, c.get('usuarioId'), un.id, GESTAO, hoje))) return c.json({ erro: MSG_SEM_ACIMA }, 403);
-    const historico = (await historicoDas(banco, [un.id])).get(un.id)!;
+    const historico = (await historicoDas(banco, [un.id], hoje)).get(un.id)!;
     if (historico.length) return c.json({ erro: msgComHistorico(historico), historico }, 409);
-    await comUsuario(banco, c.get('usuarioId'), (tx) => tx.query('delete from unidade where id = $1', [un.id]));
+    await comUsuario(banco, c.get('usuarioId'), async (tx) => {
+      // as evidências vencidas, que não contam no histórico, saem junto com a unidade (a chave estrangeira não as deixaria para trás)
+      await tx.query('delete from modulo_em_evidencia where unidade_id = $1 and ate < $2::date', [un.id, hoje]);
+      await tx.query('delete from unidade where id = $1', [un.id]);
+    });
     return c.body(null, 204);
   });
 

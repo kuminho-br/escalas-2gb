@@ -137,6 +137,8 @@ export async function entrarComo(api: ApiDeTeste, d: { matricula: string; nome: 
     militarId,
     async pedir(metodo, caminho, corpo) {
       const headers: Record<string, string> = { Cookie: cookie, Origin: URL_BASE };
+      // o arquivo vai como formulário (o navegador põe o tipo e a fronteira)
+      if (corpo instanceof FormData) return api.app.request(`${URL_BASE}${caminho}`, { method: metodo, headers, body: corpo });
       if (corpo !== undefined) headers['Content-Type'] = 'application/json';
       return api.app.request(`${URL_BASE}${caminho}`, { method: metodo, headers, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
     },

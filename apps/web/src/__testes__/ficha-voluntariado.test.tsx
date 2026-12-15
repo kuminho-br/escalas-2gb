@@ -23,7 +23,7 @@ const FICHA: FichaMilitar = {
 };
 const BLOCOS = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '24:00' }];
 const dia = (n: number, mes = MES) => `${mes}-${String(n).padStart(2, '0')}`;
-const DO_MES = (mes: string, faixas: VoluntariadoDoMilitar['faixas'] = []): VoluntariadoDoMilitar => ({ militarId: 'm1', mes, faixas, doMesAnterior: [], blocos: BLOCOS, folgas: null });
+const DO_MES = (mes: string, faixas: VoluntariadoDoMilitar['faixas'] = []): VoluntariadoDoMilitar => ({ militarId: 'm1', mes, faixas, doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: null, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' } });
 const PATCH = 'PATCH /api/militares/m1';
 const CONFERIR = 'PUT /api/militares/m1/voluntariado/conferido';
 

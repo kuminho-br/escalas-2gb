@@ -179,13 +179,13 @@ async function semEscalaDoDia(c: Consulta, unidadeId: string, data: string): Pro
   return [...grupos.values()];
 }
 
-/** Soma, por serviço, as cotas disponíveis do mês (a recebida mais a sobra do mês anterior, 6.178; interna e externa) e as alocações já distribuídas nelas, na ordem de prioridade. */
+/** Soma, por serviço, as cotas disponíveis do mês (a recebida mais a sobra do mês anterior, 6.178; interna e externa) e as alocações já distribuídas nelas, mais a sobra que o mês seguinte já usou (6.200), na ordem de prioridade. */
 async function cotasRestantes(c: Consulta, unidadeId: string, mes: string): Promise<CotaRestante[]> {
   const porServico = new Map<string, CotaRestante>();
   for (const cota of await cotasDoMes(c, unidadeId, mes)) {
     const atual = porServico.get(cota.servicoId) ?? { servicoId: cota.servicoId, servico: cota.servico, cor: cota.cor, quantidade: 0, usadas: 0 };
     atual.quantidade += cota.disponivel;
-    atual.usadas += cota.distribuidas;
+    atual.usadas += cota.distribuidas + cota.usadaPeloSeguinte;
     porServico.set(cota.servicoId, atual);
   }
   return [...porServico.values()];

@@ -7,7 +7,7 @@ import { exigirLeituraDaEscala } from '../visao/leitura.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { mesPassado } from '../cadastros/guarnicoes.ts';
-import { hojeRecife } from '../datas.ts';
+import { agoraRecife, hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { acumular, desfazerEscalada, desfazerRemocao, desfazerResolucao, devolverRemocao, escalar, escalarResolvendo, escalarSemEscala, MSG_ESCALA_MUDOU, moverNoTurno, NAO_DA_PARA_DESFAZER, Proibida, Recusa, remover, tirarAcumulo, UsaEscala, voltarAoTurno } from './alocacoes.ts';
 import { avaliarCandidatos } from './elegibilidade.ts';
@@ -20,7 +20,7 @@ import { marcarRetificacao, mudarEstado, MSG_SO_GESTOR_MONTA_OFICIAIS, MSG_SO_GE
 import { registrarMudanca } from '../cadastros/mudanca.ts';
 import { gravarOrdem, ordemDoMes } from './ordem-do-mes.ts';
 import { gravarPadroes, PadraoInvalido, padroesDoMes } from './funcoes-padrao.ts';
-import { planejarPreEscala, PreEscalaInvalida } from './pre-escala.ts';
+import { EM_PERMUTA_OU_NO_MURAL, planejarPreEscala, PreEscalaInvalida } from './pre-escala.ts';
 import { previaDoZerar, zerar } from './zerar.ts';
 import { NaoEncontrada, opcoesDeTroca, trocar } from './trocar.ts';
 
@@ -100,7 +100,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     const corpo = await lerCorpo(c, NovosPadroes);
     if (!corpo.ok) return corpo.resposta;
     try {
-      await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarPadroes(tx, d.id, d.unidadeId, d.mes, corpo.dados));
+      await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarPadroes(tx, c.get('usuarioId'), d.id, d.unidadeId, d.mes, corpo.dados));
     } catch (e) {
       if (e instanceof PadraoInvalido) return c.json({ erro: e.message, campos: e.campos }, 400);
       return respostaDoErroDoBanco(c, e);
@@ -142,11 +142,13 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     const equipe = c.req.query('equipe');
     if (equipe !== undefined && !Id.safeParse(equipe).success) return c.json({ erro: 'Equipe inválida.', campos: { equipe: 'Equipe inválida.' } }, 400);
     try {
-      const plano = await planejarPreEscala(dep.banco, id, mes, equipe ?? null, unidadeId);
+      const agora = agoraRecife();
+      const plano = await planejarPreEscala(dep.banco, id, mes, equipe ?? null, unidadeId, agora);
       // fora do rascunho, o que já começou não é preenchido (o POST não os grava): a prévia conta só o que será gravado
-      const { novas } = await semOsQueJaComecaram(dep.banco, c.get('usuarioId'), id, mes, plano.novas, unidadeId);
+      const { novas } = await semOsQueJaComecaram(dep.banco, c.get('usuarioId'), id, mes, plano.novas, unidadeId, agora);
       plano.previa.entramNoTurno = novas.filter((n) => n.escalaId !== null).length;
       plano.previa.entramNoExpediente = novas.filter((n) => n.escalaId === null).length;
+      plano.previa.acumulos = (await semOsQueJaComecaram(dep.banco, c.get('usuarioId'), id, mes, plano.acumulos, unidadeId, agora)).novas.length;
       return c.json(plano.previa);
     } catch (e) {
       if (e instanceof PreEscalaInvalida) return c.json({ erro: e.message, campos: { equipe: e.message } }, 400);
@@ -177,12 +179,13 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     try {
       const gravadas = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`pre-escala|${id}|${mes}`]);
-        const planejada = await planejarPreEscala(tx, id, mes, corpo.dados.equipeDia1Id, unidadeId);
+        const agora = agoraRecife();
+        const planejada = await planejarPreEscala(tx, id, mes, corpo.dados.equipeDia1Id, unidadeId, agora);
         if (planejada.conflito) throw new Recusa(planejada.conflito);
         // fora do rascunho, o que já começou não é preenchido (e não deixa registro); a escala publicada que recebe o preenchimento entra em retificação
-        const { novas, retificar } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.novas, unidadeId);
+        const { novas, retificar } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.novas, unidadeId, agora);
         // 6.163: a vaga do adjunto de dia dada a quem a pré-escala já tinha posto no turno: só a guarnição e a função mudam (e só se ele continua sem elas); o que já começou fica como está
-        const { novas: atualizar, retificar: retificarDoAdjunto } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.atualizar, unidadeId);
+        const { novas: atualizar, retificar: retificarDoAdjunto } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.atualizar, unidadeId, agora);
         const atualizadas = atualizar.length
           ? (
               await tx.query<{ id: string }>(
@@ -194,13 +197,37 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
               )
             ).rows.length
           : 0;
-        // a escala publicada que recebe o preenchimento (novas ou a vaga do adjunto) entra em retificação: as duas listas são a mesma escala do mês
-        const aRetificar = retificar.length ? retificar : retificarDoAdjunto;
-        if (!novas.length) {
-          if (atualizadas) await marcarRetificacao(tx, aRetificar);
-          return atualizadas;
+        const { novas: acumulos, retificar: retificarDoAcumulo } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.acumulos, unidadeId, agora);
+        // 6.193: o titular afastado sai e a reserva muda de vaga, só no que a pré-escala pôs e ainda não começou (o plano já filtra o começado, também no rascunho)
+        const { novas: saem, retificar: retificarDaSaida } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.saem, unidadeId, agora);
+        const { novas: movem, retificar: retificarDaMovida } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.movem, unidadeId, agora);
+        // só sai o que continua como o plano viu (militar e vaga); se algo mudou no meio, a transação inteira é desfeita
+        const sairam = saem.length
+          ? (
+              await tx.query<{ id: string }>(
+                `delete from alocacao a using unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::uuid[]) as x(id, m, g, f)
+                  where a.id = x.id and a.militar_id = x.m and a.guarnicao_id is not distinct from x.g and a.funcao_id is not distinct from x.f and a.origem = 'pre_escala' and not ${EM_PERMUTA_OU_NO_MURAL}
+                  returning a.id`,
+                [saem.map((x) => x.alocacaoId), saem.map((x) => x.militarId), saem.map((x) => x.g), saem.map((x) => x.f)],
+              )
+            ).rows.length
+          : 0;
+        if (sairam !== saem.length) throw new Recusa(MSG_ESCALA_MUDOU);
+        let movidas = 0;
+        for (const x of movem) {
+          const mudou = await tx.query<{ id: string }>(
+            `update alocacao a set guarnicao_id = $4, funcao_id = $5
+              where a.id = $1 and a.guarnicao_id = $2 and a.funcao_id = $3 and a.origem = 'pre_escala' and not ${EM_PERMUTA_OU_NO_MURAL} returning a.id`,
+            [x.alocacaoId, x.de.guarnicaoId, x.de.funcaoId, x.para.guarnicaoId, x.para.funcaoId],
+          );
+          if (!mudou.rows.length) throw new Recusa(MSG_ESCALA_MUDOU);
+          // os acúmulos dela eram da vaga que deixou: na do titular, como na geração de primeira, ela não acumula
+          await tx.query("delete from alocacao_acumulo where alocacao_id = $1 and guarnicao_id::text || '|' || funcao_id::text = any($2::text[])", [x.alocacaoId, x.acumulos]);
+          movidas++;
         }
-        const { rows } = await tx.query<{ id: string }>(
+        // a escala publicada que recebe o preenchimento (novas, a vaga do adjunto ou um acúmulo) entra em retificação: as três listas são a mesma escala do mês
+        const aRetificar = [retificar, retificarDoAdjunto, retificarDoAcumulo, retificarDaSaida, retificarDaMovida].find((l) => l.length) ?? [];
+        const { rows } = !novas.length ? { rows: [] } : await tx.query<{ id: string }>(
           `insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, guarnicao_id, funcao_id, origem)
            select x.m, x.e, $8::uuid, x.s, x.t, x.d, x.g, x.f, 'pre_escala'
              from unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::date[], $5::uuid[], $6::uuid[], $7::uuid[]) as x(m, s, t, d, g, f, e)
@@ -208,10 +235,33 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
           // o expediente do Adm (6.40) não tem escala: `escalaId` nulo
           [novas.map((n) => n.militarId), novas.map((n) => n.servicoId), novas.map((n) => n.turnoId), novas.map((n) => n.data), novas.map((n) => n.guarnicaoId), novas.map((n) => n.funcaoId), novas.map((n) => (n.escalaId === null ? null : id)), unidadeId],
         );
-        if (rows.length || atualizadas) await marcarRetificacao(tx, aRetificar);
-        return rows.length + atualizadas;
+        // 6.192: o acúmulo entra na alocação que a pré-escala pôs na vaga principal do padrão (a de agora ou a de antes); o que já existe não se repete
+        const acumuladas = acumulos.length
+          ? (
+              await tx.query<{ id: string }>(
+                `insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id)
+                 select a.id, x.g, x.f from unnest($1::uuid[], $2::date[], $3::uuid[], $4::uuid[], $5::uuid[], $6::uuid[], $7::uuid[]) as x(m, d, t, g, f, pg, pf)
+                   join alocacao a on a.militar_id = x.m and a.data = x.d and a.turno_id = x.t and a.guarnicao_id = x.pg and a.funcao_id = x.pf
+                  where a.escala_id = $8 and a.unidade_id = $9 and a.origem = 'pre_escala'
+                 on conflict do nothing returning id`,
+                [acumulos.map((a) => a.militarId), acumulos.map((a) => a.data), acumulos.map((a) => a.turnoId), acumulos.map((a) => a.guarnicaoId), acumulos.map((a) => a.funcaoId), acumulos.map((a) => a.principal.guarnicaoId), acumulos.map((a) => a.principal.funcaoId), id, unidadeId],
+              )
+            ).rows.length
+          : 0;
+        // o titular só sai com a reserva de fato na vaga dele (movida, lançada agora ou já acumulando)
+        if (saem.length) {
+          const semReserva = await tx.query(
+            `select 1 from unnest($1::uuid[], $2::date[], $3::uuid[], $4::uuid[], $5::uuid[]) as x(m, d, t, g, f)
+              where not exists (select 1 from alocacao a where a.escala_id = $6 and a.militar_id = x.m and a.data = x.d and a.turno_id = x.t
+                and ((a.guarnicao_id = x.g and a.funcao_id = x.f) or exists (select 1 from alocacao_acumulo c where c.alocacao_id = a.id and c.guarnicao_id = x.g and c.funcao_id = x.f))) limit 1`,
+            [saem.map((x) => x.reserva.militarId), saem.map((x) => x.data), saem.map((x) => x.turnoId), saem.map((x) => x.reserva.guarnicaoId), saem.map((x) => x.reserva.funcaoId), id],
+          );
+          if (semReserva.rows.length) throw new Recusa(MSG_ESCALA_MUDOU);
+        }
+        if (rows.length || atualizadas || acumuladas || sairam || movidas) await marcarRetificacao(tx, aRetificar);
+        return { gravadas: rows.length + atualizadas + movidas, acumulos: acumuladas };
       });
-      return c.json({ escala: await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId), gravadas }, 201);
+      return c.json({ escala: await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId), ...gravadas }, 201);
     } catch (e) {
       if (e instanceof PreEscalaInvalida) return c.json({ erro: e.message, campos: { equipeDia1Id: e.message } }, 400);
       if (e instanceof Proibida) return c.json({ erro: e.message }, 403);
@@ -283,10 +333,10 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
         const feito = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, justificativa, () => escalarResolvendo(tx, id, vaga, resolverChoque, c.get('usuarioId'), hojeRecife(), unidadeId)));
         return c.json({ ...(await montarEscalaDoMes(dep.banco, id, feito.mes, c.get('usuarioId'), unidadeId)), desfazer: feito.desfazer, ...(await avisoDoDia()) }, 201);
       }
-      const mes = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, justificativa, () => escalar(tx, id, vaga, unidadeId)));
-      // o id da alocação criada (6.84): o histórico do lote desfaz por ele
+      const { mes, movida } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, justificativa, () => escalar(tx, id, vaga, unidadeId)));
+      // o id da alocação criada ou movida (6.84): o histórico do lote desfaz por ele, e `movida` diz como (6.198)
       const criada = (await dep.banco.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2::date and turno_id = $3', [vaga.militarId, vaga.data, vaga.turnoId])).rows[0];
-      return c.json({ ...(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId)), ...(criada ? { alocacaoId: criada.id } : {}), ...(await avisoDoDia()) }, 201);
+      return c.json({ ...(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId)), ...(criada ? { alocacaoId: criada.id } : {}), movida, ...(await avisoDoDia()) }, 201);
     } catch (e) {
       const p = respostaDoPassado(c, e);
       if (p) return p;
@@ -432,10 +482,14 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (await daRodada(id)) return c.json({ erro: MSG_RODADA }, 409);
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
-    const q = z.object({ turnoId: Id }).safeParse(c.req.query());
+    const q = z.object({ turnoId: Id, guarnicaoId: Id.optional(), funcaoId: Id.optional() }).safeParse(c.req.query());
     if (!q.success) return c.json({ erro: 'Escolha o turno.', campos: { turnoId: 'Escolha o turno.' } }, 400);
-    const mapa = await mapaDoLote(dep.banco, id, mes, q.data.turnoId, unidadeId);
-    if (!mapa) return c.json({ erro: 'Este turno não faz parte desta escala.' }, 404);
+    const { turnoId, guarnicaoId, funcaoId } = q.data;
+    // a vaga (6.187) é o par guarnição e função: os dois ou nenhum
+    if (Boolean(guarnicaoId) !== Boolean(funcaoId)) return c.json({ erro: 'Escolha a vaga: a guarnição e a função.' }, 400);
+    const vaga = guarnicaoId && funcaoId ? { guarnicaoId, funcaoId } : undefined;
+    const mapa = await mapaDoLote(dep.banco, id, mes, turnoId, unidadeId, { vaga });
+    if (!mapa) return c.json({ erro: vaga ? 'Esta vaga não faz parte deste turno neste mês.' : 'Este turno não faz parte desta escala.' }, 404);
     return c.json(mapa);
   });
 

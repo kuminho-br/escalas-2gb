@@ -72,7 +72,7 @@ const FAIXA: FaixaDoDia = {
 const DIA_DA_ESCALA: DiaDaEscala = { data: dia(1), diaDaSemana: 2, feriado: null, faixas: [FAIXA], obrigatoriasVazias: 1, metasAbaixo: [] };
 const ESCALA: EscalaDoMes = { escalaId: 'e1', unidadeId: 'u-1sb', nome: 'Ordinário', mes: MES, dias: [DIA_DA_ESCALA], resumo: { preenchidas: 1, obrigatorias: 2, obrigatoriasVazias: 1 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false };
 const ESCALAS: LinhaEscala[] = [{ id: 'e1', nome: 'Ordinário', ativa: true, servicos: ['Pronto'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala' }];
-const COTAS: Cota[] = [{ id: 'c1', mes: MES, servicoId: 'sv-jes', quantidade: 30, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 12, dias: [], acumula: true, sobra: null, disponivel: 30 }];
+const COTAS: Cota[] = [{ id: 'c1', mes: MES, servicoId: 'sv-jes', quantidade: 30, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 12, usadaPeloSeguinte: 0, dias: [], acumula: true, sobra: null, disponivel: 30 }];
 const DIA_DO_EFETIVO = hoje();
 const trecho = (inicio: number, fim: number, ocupado: boolean): TrechoNoEfetivo => ({
   inicio, fim, opcoes: ocupado ? [] : [{ escalaId: 'e1', escala: 'Ordinário', inicio: '08:00', fim: '20:00' }],
@@ -93,9 +93,9 @@ const MES_DO_VOLUNTARIADO = (() => {
   return `${proximo.getFullYear()}-${String(proximo.getMonth() + 1).padStart(2, '0')}`;
 })();
 const BLOCOS = [{ inicio: '00:00', fim: '12:00' }, { inicio: '12:00', fim: '24:00' }];
-const LISTA: VoluntariadoDoMes = { mes: MES_DO_VOLUNTARIADO, militares: MILITARES, coletaAberta: false };
+const LISTA: VoluntariadoDoMes = { mes: MES_DO_VOLUNTARIADO, militares: MILITARES };
 const DO_MILITAR: VoluntariadoDoMilitar = {
-  militarId: 'm1', mes: MES_DO_VOLUNTARIADO, faixas: [{ data: `${MES_DO_VOLUNTARIADO}-05`, inicio: '00:00', fim: '12:00' }], doMesAnterior: [], blocos: BLOCOS, folgas: null,
+  militarId: 'm1', mes: MES_DO_VOLUNTARIADO, faixas: [{ data: `${MES_DO_VOLUNTARIADO}-05`, inicio: '00:00', fim: '12:00' }], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: { de: `${MES_DO_VOLUNTARIADO}-01`, ate: `${MES_DO_VOLUNTARIADO}-31` }, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' },
 };
 
 // o jsdom não tem scrollIntoView (a Grade rola até a coluna de hoje)
@@ -264,7 +264,7 @@ describe('as cinco telas numa unidade só de consulta', () => {
     const calendario = await screen.findByRole('group', { name: 'Calendário do voluntariado' });
     // o bloco marcado e o que não está marcado, ditos no nome (a cor sozinha não diz nada ao leitor de tela)
     expect(within(calendario).getByRole('img', { name: 'Dia 5, 00h às 12h: marcado' })).toBeInTheDocument();
-    expect(within(calendario).getByRole('img', { name: 'Dia 5, 12h às 24h: não marcado' })).toBeInTheDocument();
+    expect(within(calendario).getByRole('img', { name: 'Dia 5, 12h às 00h: não marcado' })).toBeInTheDocument();
     expect(within(calendario).queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryByText(/Como marcar|Atalhos de teclado/)).toBeNull();
     // o militar aberto não está "lançando": a lista só diz quantos dias ele tem

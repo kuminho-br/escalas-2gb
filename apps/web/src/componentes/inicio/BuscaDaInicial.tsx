@@ -10,9 +10,11 @@ import { consultaLinksDaUnidade } from '@/api/links-da-unidade';
 import { consultaLinks } from '@/api/links-uteis';
 import { abrirDocumento, consultaEscalasVisiveis, consultaHistoricoDeDocumentos } from '@/api/visualizacao';
 import { useAviso } from '@/componentes/resposta/useAviso';
+import { useModoLaboratorio } from '@/laboratorio/useModoLaboratorio';
 import { documentosQueCasam, escalasQueCasam, modulosQueCasam, sistemasQueCasam } from '@/lib/busca-da-inicial';
 import { quandoFoiGerado, rotuloDoDocumento } from '@/lib/documento-pdf';
 import { mesAtual } from '@/lib/meses';
+import { useEhCelular } from '@/lib/useEhCelular';
 import { guardarPesquisa, lerUltimas } from '@/lib/ultimas-pesquisas';
 import { cn } from '@/lib/utils';
 
@@ -66,6 +68,11 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
   const [escolhida, setEscolhida] = useState<string | null>(null);
   // 6.102.8: as últimas pesquisas ficam no navegador, por conta; sem acesso ao armazenamento a lista é vazia e a linha não aparece
   const [ultimas, setUltimas] = useState(() => lerUltimas(eu.usuario.id));
+  // trocar de ambiente (ou de conta) com a tela aberta não a monta de novo: a linha dos atalhos é lida outra vez, para não mostrar os do outro lado (6.188)
+  const noLaboratorio = useModoLaboratorio();
+  useEffect(() => setUltimas(lerUltimas(eu.usuario.id)), [noLaboratorio, eu.usuario.id]);
+  // no celular o texto é mais curto, para caber no campo (6.188, item 181); o corte é o mesmo de 768 px das classes `max-md` daqui
+  const rotulo = useEhCelular() ? 'Buscar militar, escala, sistema…' : 'Buscar militar, escala, documento ou sistema';
   const termo = texto.trim();
   const parado = useTextoParado(termo);
 
@@ -231,14 +238,14 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
               ref={caixa}
               type="text"
               role="combobox"
-              aria-label="Buscar militar, escala, documento ou sistema"
+              aria-label={rotulo}
               aria-expanded={mostrar}
               aria-controls={`${id}-lista`}
               aria-activedescendant={atual ? idDaOpcao(atual) : undefined}
               aria-autocomplete="list"
               autoComplete="off"
               spellCheck={false}
-              placeholder="Buscar militar, escala, documento ou sistema"
+              placeholder={rotulo}
               value={texto}
               onChange={(e) => {
                 setTexto(e.target.value);

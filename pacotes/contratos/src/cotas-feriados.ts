@@ -66,6 +66,8 @@ export type Cota = Omit<NovaCota, 'acumula'> & {
   acumula: boolean;
   /** alocações do serviço no mês, em escalas da unidade */
   distribuidas: number;
+  /** quanto da sobra própria deste mês o seguinte já usou (6.200): não resta mais aqui, e as telas descontam */
+  usadaPeloSeguinte: number;
   /** o que faltou escalar no mês anterior e entra neste (`mes` é o mês anterior, `aaaa-mm`); `null` sem sobra (RN-143) */
   sobra: { quantidade: number; mes: string } | null;
   /** a cota disponível no mês: a quantidade recebida mais a sobra; é por ela que a trava da cota acabada (RN-126) conta */
@@ -78,3 +80,6 @@ export type ResultadoDaCopia = { copiados: number };
 
 /** A cópia de cotas também diz quantas do mês de origem ficaram de fora por serem de serviço desativado (e o destino ainda não tinha). */
 export type ResultadoDaCopiaDeCotas = ResultadoDaCopia & { puladas: number };
+
+/** As cotas de uma unidade abaixo da que se está vendo (6.202): só para ver; `sigla` é o rótulo da unidade (o mesmo das exportações). */
+export type CotasDaUnidadeAbaixo = { unidadeId: string; sigla: string; cotas: Cota[] };

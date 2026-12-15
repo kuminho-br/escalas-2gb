@@ -116,6 +116,44 @@ describe('as vagas opcionais (6.134)', () => {
   const HORARIO = [{ inicio: 480, fim: 1920 }];
   const aux = (minimo: number, maximo: number | null): FuncaoComTeto => ({ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo, maximo });
 
+  // 00h às 28h, como no cartão do defeito (6.185)
+  const HORARIO_DIA = [{ inicio: 0, fim: 1680 }];
+
+  it('mínimo 0 e máximo 1: a vaga opcional fica no buraco da linha de quem está, não numa linha só dela', () => {
+    proximo = 0;
+    const f = aux(0, 1);
+    const ocupacoes = [oc(AUXILIAR, 0, 480, 'm1|pronto'), oc(AUXILIAR, 960, 1440, 'm2|pronto')];
+    const opcionais = avaliarOpcionais(HORARIO_DIA, [f], ocupacoes);
+    expect(linhasDaGuarnicao([f], ocupacoes, [], opcionais)[0]!.linhas).toEqual([
+      [
+        { inicio: 0, fim: 480, tipo: 'ocupado', indices: [0] },
+        { inicio: 480, fim: 960, tipo: 'opcional' },
+        { inicio: 960, fim: 1440, tipo: 'ocupado', indices: [1] },
+        { inicio: 1440, fim: 1680, tipo: 'opcional' },
+      ],
+    ]);
+  });
+
+  it('com um militar só no começo do dia, a vaga opcional segue na mesma linha até o fim', () => {
+    proximo = 0;
+    const f = aux(0, 1);
+    const ocupacoes = [oc(AUXILIAR, 0, 480, 'm1|pronto')];
+    expect(linhasDaGuarnicao([f], ocupacoes, [], avaliarOpcionais(HORARIO_DIA, [f], ocupacoes))[0]!.linhas).toEqual([
+      [{ inicio: 0, fim: 480, tipo: 'ocupado', indices: [0] }, { inicio: 480, fim: 1680, tipo: 'opcional' }],
+    ]);
+  });
+
+  it('duas opcionais no mesmo trecho: uma ocupa o buraco, a outra tem linha própria', () => {
+    proximo = 0;
+    const f = aux(0, 2);
+    const ocupacoes = [oc(AUXILIAR, 0, 480, 'm1|pronto')];
+    // avaliarOpcionais dá 0–480 com 1 e 480–1680 com 2; na segunda linha as duas opcionais vizinhas viram uma só
+    expect(linhasDaGuarnicao([f], ocupacoes, [], avaliarOpcionais(HORARIO_DIA, [f], ocupacoes))[0]!.linhas).toEqual([
+      [{ inicio: 0, fim: 480, tipo: 'ocupado', indices: [0] }, { inicio: 480, fim: 1680, tipo: 'opcional' }],
+      [{ inicio: 0, fim: 1680, tipo: 'opcional' }],
+    ]);
+  });
+
   it('mínimo 2 e máximo 4 com 2 ocupados: duas vagas opcionais, nenhuma falta', () => {
     proximo = 0;
     const ocupacoes = [oc(AUXILIAR, 480, 1920, 'm1|pronto'), oc(AUXILIAR, 480, 1920, 'm2|pronto')];

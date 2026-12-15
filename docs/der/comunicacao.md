@@ -2,11 +2,11 @@
 
 Avisos, publicações e leituras, arquivos e links, missões, instruções com aplicação e participação, o quiz e a enquete dos destaques.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0099_escala_assinante.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0106_funcao_padrao_reserva.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (25):** `aviso`, `publicacao`, `publicacao_leitura`, `arquivo`, `link_util`, `link_da_unidade`, `ajuda_texto`, `missao`, `missao_destinatario`, `instrucao`, `instrucao_config`, `instrucao_material`, `instrucao_aplicacao`, `instrucao_participacao`, `instrucao_leitura`, `quiz_tema`, `quiz_baralho`, `quiz_cartao`, `quiz_sessao`, `quiz_jogador`, `quiz_resposta`, `enquete`, `enquete_categoria`, `enquete_voto`, `enquete_visto`.
+- **Tabelas do bloco (29):** `aviso`, `publicacao`, `publicacao_leitura`, `arquivo`, `link_util`, `link_da_unidade`, `modulo_em_evidencia`, `imagem_do_modulo`, `ajuda_texto`, `missao`, `missao_destinatario`, `instrucao`, `instrucao_config`, `instrucao_material`, `instrucao_aplicacao`, `instrucao_participacao`, `instrucao_leitura`, `quiz_tema`, `quiz_baralho`, `quiz_cartao`, `quiz_sessao`, `quiz_jogador`, `quiz_resposta`, `enquete`, `enquete_categoria`, `enquete_voto`, `enquete_visto`, `modulo_em_evidencia`, `imagem_do_modulo`.
 - **De outros blocos, só como caixa:** `equipe`, `funcao`, `militar`, `unidade`, `usuario`.
-- **Relações:** 71. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 76. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -81,6 +81,22 @@ erDiagram
         text cor
         bytea imagem
         timestamptz criado_em
+    }
+    modulo_em_evidencia {
+        uuid id PK
+        uuid unidade_id FK
+        text modulo
+        date ate
+        uuid posto_por FK
+        timestamptz posto_em
+    }
+    imagem_do_modulo {
+        uuid id UK
+        uuid unidade_id PK,FK
+        text modulo PK
+        uuid arquivo_id FK
+        uuid posta_por FK
+        timestamptz posta_em
     }
     ajuda_texto {
         uuid id PK
@@ -272,6 +288,22 @@ erDiagram
         int8 ate_ordem
         timestamptz visto_em
     }
+    modulo_em_evidencia {
+        uuid id PK
+        uuid unidade_id FK
+        text modulo
+        date ate
+        uuid posto_por FK
+        timestamptz posto_em
+    }
+    imagem_do_modulo {
+        uuid id UK
+        uuid unidade_id PK,FK
+        text modulo PK
+        uuid arquivo_id FK
+        uuid posta_por FK
+        timestamptz posta_em
+    }
     equipe
     funcao
     militar
@@ -293,6 +325,9 @@ erDiagram
     enquete ||--o{ enquete_voto : "enquete_id"
     militar ||--o{ enquete_voto : "votado_id"
     militar ||--o{ enquete_voto : "votante_id"
+    arquivo ||--o{ imagem_do_modulo : "arquivo_id"
+    usuario |o--o{ imagem_do_modulo : "posta_por"
+    unidade ||--o{ imagem_do_modulo : "unidade_id"
     usuario |o--o{ instrucao : "cadastrada_por"
     unidade ||--o{ instrucao : "unidade_id"
     militar |o--o{ instrucao_aplicacao : "adjunto_id"
@@ -322,6 +357,8 @@ erDiagram
     militar ||--o{ missao_destinatario : "militar_id"
     missao ||--o{ missao_destinatario : "missao_id"
     usuario |o--o{ missao_destinatario : "tirado_por"
+    usuario |o--o{ modulo_em_evidencia : "posto_por"
+    unidade ||--o{ modulo_em_evidencia : "unidade_id"
     arquivo |o--o{ publicacao : "anexo_arquivo_id"
     usuario ||--o{ publicacao : "autor_id"
     arquivo |o--o{ publicacao : "capa_id"

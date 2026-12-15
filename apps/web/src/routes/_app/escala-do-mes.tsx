@@ -66,7 +66,7 @@ function EscalaDoMes() {
   const [erro, setErro] = useState<string | null>(null);
   const [gerando, setGerando] = useState(false);
   const [editandoPadroes, setEditandoPadroes] = useState(false);
-  const [gravadas, setGravadas] = useState<number | null>(null);
+  const [gravadas, setGravadas] = useState<{ gravadas: number; acumulos: number } | null>(null);
   // a escala de rodada de cotas (a dos oficiais) é montada na Escala dos oficiais: não aparece aqui
   // a adaptação fora dos meses em que vale não se oferece (6.98.6)
   const daPreEscala = escalas.data?.filter((e) => e.distribuicao === 'pre_escala' && (!e.adaptacao || (e.adaptacao.desde <= mes && (!e.adaptacao.ate || mes <= e.adaptacao.ate)))) ?? [];
@@ -191,7 +191,7 @@ function EscalaDoMes() {
 
       {dados.data && <EstadoDaEscala escala={dados.data} soConsulta={soConsulta} />}
       <CotasRestantes cotas={restantesPorServico(cotas.data ?? [], servicosDaEscala)} />
-      {gravadas !== null && <p role="status" className="text-sm text-apagado">Pré-escala gravada: {gravadas} {gravadas === 1 ? 'serviço' : 'serviços'}.</p>}
+      {gravadas !== null && <p role="status" className="text-sm text-apagado">Pré-escala gravada: {gravadas.gravadas} {gravadas.gravadas === 1 ? 'serviço' : 'serviços'}{gravadas.acumulos > 0 && ` e ${gravadas.acumulos} ${gravadas.acumulos === 1 ? 'acúmulo' : 'acúmulos'}`}.</p>}
       {erro && <p role="alert" className="text-alerta">{erro}</p>}
       {dados.isPending && <Espera />}
       {dados.error && <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>}

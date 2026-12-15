@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alternarBloco, copiarDoMes, estadoDoBloco, faixasParaEnviar, fimDeSemana, marcarDias, proximoQueFalta, textoDoRodape, tirarBloco, type Marcas } from '@/lib/voluntariado';
+import { alternarBloco, copiarDoMes, estadoDoBloco, faixasParaEnviar, fimDeSemana, proximoQueFalta, textoDoRodape, tirarBloco, type Marcas } from '@/lib/voluntariado';
 
 // Cenário fictício: os blocos da 1ª SB de hoje são 00–08, 08–16, 16–20 e 20–24 (cortes 0, 480, 960, 1200 e 1440).
 const BLOCO_08_20 = { inicio: 480, fim: 1200 };
@@ -28,11 +28,6 @@ describe('estado e alternância dos blocos', () => {
     const m = com('2026-11-05', BLOCO_08_16, BLOCO_16_20);
     expect(faixasParaEnviar(m)).toEqual([{ data: '2026-11-05', inicio: '08:00', fim: '20:00' }]);
     expect(faixasParaEnviar(com('2026-11-06', { inicio: 1200, fim: 1440 }))).toEqual([{ data: '2026-11-06', inicio: '20:00', fim: '24:00' }]);
-  });
-
-  it('marcar dias acrescenta o dia inteiro e não tira o que já está marcado', () => {
-    const r = marcarDias(com('2026-11-02', BLOCO_08_16), ['2026-11-02', '2026-11-03']);
-    expect(faixasParaEnviar(r)).toEqual([{ data: '2026-11-02', inicio: '00:00', fim: '24:00' }, { data: '2026-11-03', inicio: '00:00', fim: '24:00' }]);
   });
 });
 

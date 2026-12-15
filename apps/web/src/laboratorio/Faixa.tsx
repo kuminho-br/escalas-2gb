@@ -2,11 +2,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { FlaskConical } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { authCliente } from '@/auth-cliente';
 import { podeDescartar } from '@/componentes/AlteracoesPendentes';
 import { buscarPerfilEmUso, consultaFerramentas, consultaPerfisDeTeste, encerrarSessaoNoLaboratorio } from '@/api/laboratorio';
 import { Selecao } from '@/componentes/Selecao';
 import { nomeDoNivelDeTeste } from '@/lib/papeis';
 import { DeixarRetorno } from './DeixarRetorno';
+import { contaDoLaboratorio, entrarNoModo } from './modo';
 import { trocarDeMundo } from './trocar-de-mundo';
 import { useTrocarDePerfil } from './trocar-de-perfil';
 
@@ -35,12 +37,20 @@ export function Faixa() {
   const niveis = atual ? [...new Set([...perfis.map((x) => x.nivel), atual.nivel])] : [];
   const usuarios = atual ? (perfis.some((x) => x.perfilId === atual.perfilId) ? perfis.filter((x) => x.nivel === atual.nivel) : [atual]) : [];
 
+  // a conta real da sessão (o login nunca é do Laboratório): conferida ao abrir e a cada volta à aba
+  const conta = useQuery({ queryKey: ['laboratorio', 'conta'], queryFn: async () => (await authCliente.getSession()).data?.user.id ?? null, refetchOnWindowFocus: true, retry: false, staleTime: 0 });
+  // a aba ficou no Laboratório de uma conta e outra entrou noutra aba (6.188): as pesquisas de uma não podem cair na lista da outra, e o "Sair" daqui apagaria as da conta errada
+  const trocouDeConta = Boolean(conta.data && contaDoLaboratorio() && contaDoLaboratorio() !== conta.data);
+  useEffect(() => {
+    // aba que já estava no Laboratório antes de a conta ser guardada: guarda a da sessão
+    if (conta.data && !contaDoLaboratorio()) entrarNoModo(conta.data);
+  }, [conta.data]);
   useEffect(() => {
     // `null` é a resposta "não há sessão no Laboratório"; erro ou carregando não desligam nada
-    if (emUso.data !== null) return;
+    if (emUso.data !== null && !trocouDeConta) return;
     trocarDeMundo(false, queryClient);
     void router.invalidate().then(() => router.navigate({ to: '/', search: { aviso: AVISO_LABORATORIO_ENCERRADO } as never, ignoreBlocker: true }));
-  }, [emUso.data, queryClient, router]);
+  }, [emUso.data, trocouDeConta, queryClient, router]);
 
   async function sair() {
     // quem tem alteração pendente é avisado antes (como no Sair da conta): ao desistir, nada muda

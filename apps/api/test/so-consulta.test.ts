@@ -65,7 +65,9 @@ const statusDasLeituras = async (quem: Parameters<typeof ler>[0]) => {
   for (const e of enderecos()) r[e.replace(outra, 'OUTRA').replace(ids.escalas!, 'ESCALA').replace(ids.militares!, 'MILITAR')] = (await ler(quem, e)).status;
   return r;
 };
-const todas = (status: number) => Object.fromEntries(enderecos().map((e) => [e.replace(outra, 'OUTRA').replace(ids.escalas!, 'ESCALA').replace(ids.militares!, 'MILITAR'), status]));
+// 6.186: o voluntariado de um militar e o registro dele são de toda conta com sessão (todos veem o de todos): essas duas leituras respondem 200 a qualquer um
+const DE_TODA_CONTA = /^\/api\/militares\/[^/]+\/voluntariado\//;
+const todas = (status: number) => Object.fromEntries(enderecos().map((e) => [e.replace(outra, 'OUTRA').replace(ids.escalas!, 'ESCALA').replace(ids.militares!, 'MILITAR'), DE_TODA_CONTA.test(e) ? 200 : status]));
 const marca = (bloco: string, camada: string, valor: boolean) => api.banco.query('update visao_bloco set ve = $3 where bloco = $1 and camada = $2', [bloco, camada, valor]);
 
 beforeAll(async () => {
@@ -176,6 +178,21 @@ describe('a visão pela borda: o oficial e o militar comum', () => {
       await marca('escala_em_montagem', 'todos', false);
     }
     expect((await exportar()).status).toBe(403);
+  });
+
+  // 6.202: as cotas das unidades de baixo pedem o nível na unidade de cima: a visão, que se dá unidade a unidade, não as abre, nem na tela nem na planilha
+  it('as cotas das unidades de baixo não abrem pela visão, só pelo nível', async () => {
+    const baixo = () => comum.pedir('GET', `/api/unidades/${da}/cotas/abaixo?mes=${proximo}`);
+    const exportar = () => comum.pedir('POST', `/api/unidades/${da}/cotas/exportar`, { mes, forma: 'servico', servicoIds: [], abaixo: [{ unidadeId: outra, servicoIds: ['00000000-0000-4000-8000-000000000000'] }], colunas: ['SERVIÇO'] });
+    await marca('escala_em_montagem', 'todos', true);
+    try {
+      expect((await baixo()).status).toBe(403);
+      expect((await exportar()).status).toBe(403);
+      // quem tem nível na unidade de cima lê (o gestor do grupamento, acima da DA)
+      expect((await ler('gestorGb', `/api/unidades/${da}/cotas/abaixo?mes=${proximo}`)).status).toBe(200);
+    } finally {
+      await marca('escala_em_montagem', 'todos', false);
+    }
   });
 
   it('quem só vê não grava: com a camada ligada para todos, todo pedido que não é leitura continua 403', async () => {

@@ -3,7 +3,12 @@ import { Button } from '@/componentes/ui/button';
 import { cn } from '@/lib/utils';
 import type { ItemDoHistorico } from './lote';
 
-const descricao = (i: ItemDoHistorico) => `${i.quem}, dia ${Number(i.data.slice(8))}, ${i.servico}${i.vaga ? `, ${i.vaga}` : ''}`;
+const VERBO = { escalou: 'Escalou:', moveu: 'Moveu', removeu: 'Removeu:' } as const;
+const descricao = (i: ItemDoHistorico) => {
+  const dia = `dia ${Number(i.data.slice(8))}`;
+  // 6.196: quem já estava no turno só ganhou a função: "Moveu SD ALFA para Motorista, ABT"
+  return i.tipo === 'moveu' ? `${i.quem} para ${i.vaga}, ${dia}` : `${i.quem}, ${dia}, ${i.servico}${i.vaga ? `, ${i.vaga}` : ''}`;
+};
 
 /**
  * O histórico do lote (6.84): cada clique numa linha (quem, que dia, que serviço, que vaga), o mais novo em cima, cada um com o seu "Desfazer"; embaixo, "Desfazer tudo", que vai do mais novo
@@ -29,7 +34,7 @@ export function HistoricoDoLote({ itens, ocupado, aviso, aoDesfazer, aoDesfazerT
         {novos.map((i) => (
           <li key={i.id} data-estado={i.estado} className="grid gap-1 rounded-controle border border-linha p-2">
             <p className={cn('text-corpo', i.estado !== 'feito' && 'text-apagado line-through')}>
-              <span className="font-medium">{i.tipo === 'escalou' ? 'Escalou' : 'Removeu'}: </span>
+              <span className="font-medium">{VERBO[i.tipo]} </span>
               {descricao(i)}
             </p>
             {i.estado === 'desfeito' && <p className="text-apoio text-apagado">desfeito</p>}
