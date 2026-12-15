@@ -62,53 +62,68 @@ export async function faixasDaEscala(c: Consulta, servicoIds: string[]) {
  * o serviço adaptado (o vínculo das 07h do GB passa às 08h quando o turno da mesma letra, na adaptação da unidade, começa às 08h). Sem `vista`, o que a dona gravou. Uma consulta só para os itens.
  */
 export async function vinculosDaEscala(c: Consulta, escalaId: string, vista?: { unidadeId: string; mes: string }, memo?: MemoDoPedido): Promise<Escala['vinculos']> {
-  if (!memo) return lerVinculos(c, escalaId, vista);
-  const chave = `${escalaId}|${vista ? `${vista.unidadeId}|${vista.mes}` : ''}`;
-  const lidos = memo.vinculos.get(chave) ?? (await lerVinculos(c, escalaId, vista, memo));
-  memo.vinculos.set(chave, lidos);
-  return lidos;
+  return (await vinculosDasEscalas(c, [escalaId], vista, memo)).get(escalaId.toLowerCase()) ?? [];
 }
 
-async function lerVinculos(c: Consulta, escalaId: string, vista?: { unidadeId: string; mes: string }, memo?: MemoDoPedido): Promise<Escala['vinculos']> {
+/**
+ * Os vínculos de várias escalas de uma vez (6.219): uma leitura das versões e uma dos itens para todas, em vez de uma de cada por escala. Cada escala sai como sai de `vinculosDaEscala`; a que não
+ * tem versão devolve a lista vazia (e, sem nenhuma versão, nem os itens são lidos). O mapa tem os ids em minúsculas. Com o `memo` do pedido, só vai ao banco pelas escalas que ele ainda não leu. Sem escala, não consulta.
+ */
+export async function vinculosDasEscalas(c: Consulta, escalaIds: string[], vista?: { unidadeId: string; mes: string }, memo?: MemoDoPedido): Promise<Map<string, Escala['vinculos']>> {
+  const sufixo = vista ? `|${vista.unidadeId}|${vista.mes}` : '|';
+  const chaveDe = (id: string) => `${id}${sufixo}`;
+  const pedidas = [...new Set(escalaIds.map((id) => id.toLowerCase()))];
+  const faltam = memo ? pedidas.filter((id) => !memo.vinculos.has(chaveDe(id))) : pedidas;
+  const lidos = faltam.length ? await lerVinculos(c, faltam, vista, memo) : new Map<string, Escala['vinculos']>();
+  if (memo) for (const [id, v] of lidos) memo.vinculos.set(chaveDe(id), v);
+  return new Map(pedidas.map((id) => [id, (memo ? memo.vinculos.get(chaveDe(id)) : lidos.get(id)) ?? []]));
+}
+
+async function lerVinculos(c: Consulta, escalaIds: string[], vista?: { unidadeId: string; mes: string }, memo?: MemoDoPedido): Promise<Map<string, Escala['vinculos']>> {
   const vs = (
-    await c.query<{ id: string; vigencia: string }>(
-      `select id, to_char(vigencia_desde, 'YYYY-MM') as vigencia from escala_vinculo_versao where escala_id = $1 order by vigencia_desde desc`,
-      [escalaId],
+    await c.query<{ id: string; escala_id: string; vigencia: string }>(
+      `select id, escala_id, to_char(vigencia_desde, 'YYYY-MM') as vigencia from escala_vinculo_versao where escala_id = any($1::uuid[]) order by escala_id, vigencia_desde desc`,
+      [escalaIds],
     )
   ).rows;
-  if (!vs.length) return [];
+  const porEscala = new Map<string, Escala['vinculos']>(escalaIds.map((id) => [id, []]));
+  if (!vs.length) return porEscala;
   const itens = (
     await c.query<{ versao_id: string; guarnicao_id: string; guarnicao: string; inicio: string; fim: string }>(
       vista
         ? `select distinct eg.versao_id, g.id as guarnicao_id, g.nome as guarnicao, to_char(coalesce(f.inicio, eg.inicio), 'HH24:MI') as inicio, to_char(coalesce(f.fim, eg.fim), 'HH24:MI') as fim
-             from escala_guarnicao eg join guarnicao g on g.id = guarnicao_em_vigor(eg.guarnicao_id, $2, $3::date)
+             from escala_guarnicao eg join escala_vinculo_versao ev on ev.id = eg.versao_id
+             join guarnicao g on g.id = guarnicao_em_vigor(eg.guarnicao_id, $2, $3::date)
              left join lateral (
                select n.inicio, n.fim from escala_servico es join turno t on t.servico_id = es.servico_id
                       join turno n on n.servico_id = servico_em_vigor(es.servico_id, $2, $3::date) and n.letra = t.letra
-                where es.escala_id = $4 and t.inicio = eg.inicio and t.fim = eg.fim) f on true
+                where es.escala_id = ev.escala_id and t.inicio = eg.inicio and t.fim = eg.fim) f on true
             where eg.versao_id = any($1) order by g.nome, inicio, fim`
         : `select eg.versao_id, eg.guarnicao_id, g.nome as guarnicao, to_char(eg.inicio, 'HH24:MI') as inicio, to_char(eg.fim, 'HH24:MI') as fim
              from escala_guarnicao eg join guarnicao g on g.id = eg.guarnicao_id
             where eg.versao_id = any($1) order by g.nome, eg.inicio, eg.fim`,
-      vista ? [vs.map((v) => v.id), vista.unidadeId, mesParaData(vista.mes), escalaId] : [vs.map((v) => v.id)],
+      vista ? [vs.map((v) => v.id), vista.unidadeId, mesParaData(vista.mes)] : [vs.map((v) => v.id)],
     )
   ).rows;
   const versoesG = await versoesDasGuarnicoes(c, [...new Set(itens.map((i) => i.guarnicao_id))], memo);
-  return vs.map((v) => ({
-    vigencia: v.vigencia,
-    itens: itens
-      .filter((i) => i.versao_id === v.id)
-      .map(
-        (i): VinculoSalvo => ({
-          guarnicaoId: i.guarnicao_id,
-          guarnicao: i.guarnicao,
-          // guarnição que só começa depois não está desativada
-          ativaNoMes: versaoNoMes(versoesG.get(i.guarnicao_id) ?? [], v.vigencia)?.ativa ?? true,
-          inicio: i.inicio,
-          fim: i.fim,
-        }),
-      ),
-  }));
+  for (const v of vs) {
+    porEscala.get(v.escala_id)!.push({
+      vigencia: v.vigencia,
+      itens: itens
+        .filter((i) => i.versao_id === v.id)
+        .map(
+          (i): VinculoSalvo => ({
+            guarnicaoId: i.guarnicao_id,
+            guarnicao: i.guarnicao,
+            // guarnição que só começa depois não está desativada
+            ativaNoMes: versaoNoMes(versoesG.get(i.guarnicao_id) ?? [], v.vigencia)?.ativa ?? true,
+            inicio: i.inicio,
+            fim: i.fim,
+          }),
+        ),
+    });
+  }
+  return porEscala;
 }
 
 async function carregarEscala(c: Consulta, id: string): Promise<Escala> {
