@@ -1,10 +1,11 @@
 import type { LinhaEscala } from 'contratos';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHAVE_DO_MES, escalaLembrada, lembrarEscala, lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { mesAtual } from '@/lib/meses';
 import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
+import { apiDaMinhaEscala } from './apoio-minha-escala';
 import { fixarHoje } from './relogio-fixo';
 
 // 6.89, Task 6: a Grade, a Escala do mês e o Efetivo por dia lembram o último mês (só no navegador). `?mes=` no endereço vence sempre. Dados fictícios.
@@ -232,5 +233,44 @@ describe('as telas lembram o mês (6.89)', () => {
     const f = simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, [`GET /api/unidades/u-1sb/grade/${mesAtual()}`]: { status: 200, corpo: { ...VAZIA, mes: mesAtual() } } });
     abrir('/grade');
     await waitFor(() => expect(chamadasA(f, `GET /api/unidades/u-1sb/grade/${mesAtual()}`)).toBe(1));
+  });
+});
+
+describe('Cotas, Voluntariado e Oficiais lembram o mês (6.207, item 71)', () => {
+  const GB = { id: 'u-gb', sigla: '2º GB', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB'], nivel: 3, tipo: 'grupamento', maeId: null };
+  const GESTOR_DO_GB = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-gb', unidadeSigla: '2º GB' }], unidades: [GB] };
+  const TELAS = [
+    ['Cotas', '/cotas', EU_EXEMPLO],
+    ['Voluntariado', '/voluntariado', EU_EXEMPLO],
+    ['Oficiais', '/oficiais', GESTOR_DO_GB],
+  ] as const;
+
+  it.each(TELAS)('%s abre no último mês visto', async (_nome, endereco, eu) => {
+    lembrarMes('2026-11');
+    simularApi({ '/api/eu': { status: 200, corpo: eu } });
+    abrir(endereco);
+    expect(await screen.findByLabelText('Mês')).toHaveValue('2026-11');
+  });
+
+  it.each(TELAS)('escolher outro mês na tela %s o lembra', async (_nome, endereco, eu) => {
+    simularApi({ '/api/eu': { status: 200, corpo: eu } });
+    abrir(endereco);
+    fireEvent.change(await screen.findByLabelText('Mês'), { target: { value: '2026-10' } });
+    await waitFor(() => expect(mesLembrado()).toBe('2026-10'));
+  });
+
+  it('o ?mes= do endereço vence o lembrado', async () => {
+    lembrarMes('2026-11');
+    simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
+    abrir('/cotas?mes=2026-10');
+    expect(await screen.findByLabelText('Mês')).toHaveValue('2026-10');
+  });
+
+  it('a Minha escala continua no mês atual', async () => {
+    lembrarMes('2026-11');
+    const f = apiDaMinhaEscala([]);
+    abrir('/minha-escala');
+    await waitFor(() => expect(chamadas(f, '/api/eu/escala/2026-12').length).toBeGreaterThan(0));
+    expect(chamadas(f, '/api/eu/escala/2026-11')).toHaveLength(0);
   });
 });

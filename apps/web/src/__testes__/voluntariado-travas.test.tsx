@@ -62,13 +62,56 @@ describe('o calendário sem coleta: a janela e o que o serviço faz (6.186.1)', 
     expect(within(linha(cal, 12)).queryByText('hoje')).toBeNull();
   });
 
-  it('os serviços do dia vão escritos embaixo da barra, com o quadradinho na cor do cadastro, e o dia seguinte diz "Pronto até 08h"', async () => {
+  it('os dias não trazem o texto dos serviços; a legenda no alto lista os serviços do mês, cada um na sua cor (6.207)', async () => {
     api();
     const cal = await abrirTela();
-    expect(within(linha(cal, 16)).getByText('Pronto 08h–08h')).toBeInTheDocument();
-    expect(within(linha(cal, 17)).getByText('Pronto até 08h')).toBeInTheDocument();
-    const s = within(linha(cal, 18)).getByText('PJES 16h–00h').closest('[data-servico]') as HTMLElement;
-    expect(s.style.getPropertyValue('--serv')).toBe('#6E56A8');
+    expect(cal.querySelectorAll('[data-servico]')).toHaveLength(0);
+    expect(within(cal).queryByText('Pronto 08h–08h')).toBeNull();
+    const legenda = screen.getByRole('list', { name: 'Serviços do mês' });
+    const itens = within(legenda).getAllByRole('listitem');
+    // um por serviço (e não um por dia nem por turno), em ordem de nome
+    expect(itens.map((i) => i.textContent)).toEqual(['PJES', 'Pronto']);
+    expect(itens.map((i) => i.querySelector<HTMLElement>('span[aria-hidden]')!.style.backgroundColor)).toEqual(['rgb(110, 86, 168)', 'rgb(47, 143, 91)']);
+    // a legenda vem antes do calendário
+    expect(legenda.compareDocumentPosition(cal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('a dica do bloco diz o serviço e o horário; com dois serviços no mesmo bloco, os dois, e o toque também', async () => {
+    api(meu({ servicos: [...SERVICOS, servico(22, '08:00', '12:00', 'PJES 08h–12h', '#6E56A8'), servico(22, '12:00', '16:00', 'Bioma 12h–16h', '#C08A1E')] }));
+    const cal = await abrirTela();
+    expect(bloco(cal, 16, '08h', '16h', ': ocupado, Pronto 08h–08h')).toHaveAttribute('title', 'Pronto 08h–08h');
+    expect(bloco(cal, 18, '16h', '00h', ': marcado e travado, PJES 16h–00h')).toHaveAttribute('title', 'Escalado em PJES 16h–00h');
+    const dois = bloco(cal, 22, '08h', '16h', ': ocupado, PJES 08h–12h');
+    expect(dois).toHaveAttribute('title', 'PJES 08h–12h e Bioma 12h–16h');
+    await userEvent.click(dois);
+    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Você já está escalado: PJES 08h–12h e Bioma 12h–16h. Este horário não se marca.');
+  });
+
+  it('no dia que passou, tocar no bloco ocupado ainda diz o serviço', async () => {
+    api(meu({ servicos: [...SERVICOS, servico(11, '08:00', '16:00', 'PJES 08h–16h', '#6E56A8')] }));
+    const cal = await abrirTela();
+    await userEvent.click(bloco(cal, 11, '08h', '16h', ': ocupado, PJES 08h–16h'));
+    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('PJES 08h–16h');
+    // o bloco sem serviço do dia que passou continua só de ver
+    expect(within(linha(cal, 11)).getByRole('img', { name: 'Dia 11, 00h às 08h: não marcado' })).toBeInTheDocument();
+  });
+
+  it('Enter no bloco ocupado do dia que passou diz o serviço, e não salva', async () => {
+    const f = api(meu({ servicos: [...SERVICOS, servico(11, '08:00', '16:00', 'PJES 08h–16h', '#6E56A8')] }), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu() } });
+    const cal = await abrirTela();
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar' }));
+    bloco(cal, 11, '08h', '16h', ': ocupado, PJES 08h–16h').focus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('PJES 08h–16h');
+    expect(chamadasA(f, `PATCH /api/eu/voluntariado/${MES}`)).toBe(0);
+  });
+
+  it('o selo de hoje vem sem o fundo vinho; o fio no alto do cartão do dia continua', async () => {
+    api();
+    const cal = await abrirTela();
+    const hoje = linha(cal, 13);
+    expect(within(hoje).getByText('hoje')).not.toHaveClass('bg-vinho');
+    expect(hoje.className).toContain('shadow-[inset_0_3px_0_var(--color-vinho)]');
   });
 
   it('o bloco que um serviço toca fica ocupado (cinza), com o nome do serviço no leitor de tela; clicar dá o recado e não marca', async () => {
@@ -169,7 +212,8 @@ describe('o calendário sem coleta: a janela e o que o serviço faz (6.186.1)', 
     api(meu({ editavel: null, podeMarcar: false, motivo: 'Dezembro já passou: fica só para ver.' }));
     const cal = await abrirTela();
     expect(screen.getByText('Dezembro já passou: fica só para ver.')).toBeInTheDocument();
-    expect(within(cal).queryAllByRole('button')).toHaveLength(0);
+    // sobra só o bloco com serviço, que diz qual é ao tocar (6.207)
+    for (const b of within(cal).queryAllByRole('button')) expect(b).toHaveAccessibleName(/: (ocupado|marcado e travado), /);
     expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Limpar' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Todos os sábados/ })).toBeNull();
@@ -307,16 +351,19 @@ describe('os acabamentos das telas (6.191)', () => {
     expect(screen.queryByRole('status', { name: 'Alterações' })).toBeNull();
   });
 
-  it('no celular, os serviços vão na linha de baixo da barra, sem a linha vazia dos outros horários', async () => {
+  it('no celular, sem o texto dos serviços: os outros horários vão logo abaixo da barra, e o toque no bloco ocupado diz o serviço (6.207)', async () => {
     const original = window.matchMedia;
     window.matchMedia = ((consulta: string) => ({ matches: consulta === '(max-width: 767px)', media: consulta, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
     try {
       api(meu({ faixas: [faixa(17, '09:00', '09:30')] }));
       const cal = await abrirTela();
-      const servicos = (n: number) => within(linha(cal, n)).getByText(/Pronto/).closest('p')!;
-      expect(servicos(16)).toHaveClass('row-start-2');
-      // com um "outro horário" no dia, a linha dele vem antes
-      expect(servicos(17)).toHaveClass('row-start-3');
+      expect(within(cal).queryByText(/Pronto/)).toBeNull();
+      expect(linha(cal, 17).querySelector('[data-outras]')).toHaveClass('row-start-2');
+      await userEvent.click(bloco(cal, 16, '08h', '16h', ': ocupado, Pronto 08h–08h'));
+      const aviso = screen.getByRole('status', { name: 'Aviso do calendário' });
+      expect(aviso).toHaveTextContent('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
+      // o recado vai na barra fixa de baixo: depois das 31 linhas, ele ficaria fora da tela
+      expect(aviso.closest('[data-barra-de-salvar]')).not.toBeNull();
     } finally {
       window.matchMedia = original;
     }
