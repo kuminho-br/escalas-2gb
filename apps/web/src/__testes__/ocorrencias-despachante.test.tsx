@@ -266,3 +266,16 @@ describe('a carta e o menu do módulo', () => {
     expect(await screen.findByRole('link', { name: /^Ocorrências/ }, { timeout: 10_000 })).toHaveAttribute('href', '/ocorrencias');
   });
 });
+
+describe('a ajuda do módulo', () => {
+  const AJUDA = [{ chave: 'ocorrencias', rotulo: 'Ocorrências', texto: 'Para registrar, bastam a natureza e a cidade.', origem: 'inicial', deQuem: null }];
+
+  it('o "?" ao lado do título abre o texto, nas ocorrências e nas guarnições do dia', async () => {
+    apiDeOcorrencias(servico(), { 'GET /api/unidades/u-1sb/ajuda': { status: 200, corpo: AJUDA } });
+    const router = abrir('/ocorrencias');
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajuda: Ocorrências' }));
+    expect(await screen.findByRole('dialog', { name: 'Ajuda: Ocorrências' })).toHaveTextContent('Para registrar, bastam a natureza e a cidade.');
+    await act(() => router.navigate({ to: '/ocorrencias/guarnicoes' }));
+    expect(await screen.findByRole('button', { name: 'Ajuda: Ocorrências' })).toBeInTheDocument();
+  });
+});

@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import type { Eu } from '@/api/eu';
 import { consultaCatalogos, consultaServico, useAcoes, type Acoes } from '@/api/ocorrencias';
+import { BotaoDeAjuda } from '@/componentes/ajuda/BotaoDeAjuda';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Vazio } from '@/componentes/resposta/Vazio';
@@ -149,9 +150,12 @@ export function TelaDeOcorrencias({ eu, selecionada, aoEscolher }: { eu: Eu; sel
   if (celular) {
     return (
       <div className="-mx-4 -my-6 flex min-h-[calc(100dvh-3.5rem-var(--faixa))] flex-col">
-        <header className="bg-vinho px-3.5 py-2.5 text-white">
-          <h1 className="font-cond text-nome leading-5 font-semibold">Ocorrências</h1>
-          <p className="text-apoio text-white/80">{despacha ? (por === 'assumido' ? quemDespacha(eu, por) : `${nomeDe(eu)}, despachando`) : nomeDe(eu)}</p>
+        <header className="flex items-center gap-2 bg-vinho px-3.5 py-2.5 text-white">
+          <div className="mr-auto min-w-0">
+            <h1 className="font-cond text-nome leading-5 font-semibold">Ocorrências</h1>
+            <p className="text-apoio text-white/80">{despacha ? (por === 'assumido' ? quemDespacha(eu, por) : `${nomeDe(eu)}, despachando`) : nomeDe(eu)}</p>
+          </div>
+          <AjudaNaFaixa />
         </header>
         {(velho || servico.eu.podeAssumir) && (
           <div className="grid gap-2 px-4 pt-3">
@@ -188,6 +192,7 @@ export function TelaDeOcorrencias({ eu, selecionada, aoEscolher }: { eu: Eu; sel
   return (
     <Moldura
       titulo="Ocorrências"
+      ajuda="ocorrencias"
       subtitulo={`Dia de serviço de ${diaCurto(servico.dia)}, das 08h às 08h. Agora são ${hora(agora)}.`}
       contexto={
         <>
@@ -263,6 +268,13 @@ export function TelaDeOcorrencias({ eu, selecionada, aoEscolher }: { eu: Eu; sel
     </Moldura>
   );
 }
+
+/** O "?" sobre a faixa vinho do celular. */
+export const AjudaNaFaixa = () => (
+  <span className="shrink-0 [&_button]:border-white/60 [&_button]:text-white">
+    <BotaoDeAjuda chave="ocorrencias" />
+  </span>
+);
 
 export const NadaParaVer = () => <Vazio titulo="Nenhuma ocorrência para você ver agora." frase="Elas aparecem para quem está despachando, para a guarnição empenhada e para quem tem nível de acesso." />;
 

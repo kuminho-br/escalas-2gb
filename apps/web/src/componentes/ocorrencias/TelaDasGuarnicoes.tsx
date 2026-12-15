@@ -37,6 +37,7 @@ export function TelaDasGuarnicoes({ eu }: { eu: Eu }) {
   return (
     <Moldura
       titulo="Guarnições do dia"
+      ajuda="ocorrencias"
       subtitulo="Quem está em cada guarnição vem da escala, hora a hora. A situação muda com as ocorrências."
       contexto={servico && <ResumoDasGuarnicoes guarnicoes={servico.guarnicoes} />}
       aviso={velho ? <AvisoDeVelho texto={velho} /> : undefined}

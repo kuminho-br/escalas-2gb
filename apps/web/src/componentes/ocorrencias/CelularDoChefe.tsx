@@ -15,7 +15,7 @@ import { atalhosDoTelefone, ESTADOS, faseComHora, faseDoEmpenho, hora, ordemDosB
 import { Formularios, type JanelaAberta } from './Formularios';
 import { nomeDaGuarnicao, textoDaBaixa } from './GuarnicoesDoDia';
 import { IconeDaViatura, SeloDoEstado } from './pecas';
-import { Assumir, AvisoDeVelho, nomeDe } from './TelaDeOcorrencias';
+import { AjudaNaFaixa, Assumir, AvisoDeVelho, nomeDe } from './TelaDeOcorrencias';
 import { LinhaDoToque } from './Toque';
 import { TrilhoDosHorarios } from './TrilhoDosHorarios';
 import type { Horarios } from './useHorarios';
@@ -74,10 +74,11 @@ export function CelularDoChefe({ eu, servico, catalogos, guarnicao, acoes, horar
     <div className="-mx-4 -my-6 flex min-h-[calc(100dvh-3.5rem-var(--faixa))] flex-col">
       <header className="flex items-center gap-2.5 bg-vinho px-3.5 py-2.5 text-white">
         <IconeDaViatura tipo={guarnicao.tipoViatura} />
-        <div className="min-w-0">
+        <div className="mr-auto min-w-0">
           <h1 className="font-cond text-nome leading-5 font-semibold">{viatura}</h1>
           <p className="text-apoio text-white/80">{nomeDe(eu)}, chefe</p>
         </div>
+        <AjudaNaFaixa />
       </header>
       {velho && (
         <div className="px-4 pt-3">
