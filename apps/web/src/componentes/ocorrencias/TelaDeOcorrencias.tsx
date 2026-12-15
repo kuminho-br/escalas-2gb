@@ -4,11 +4,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ServicoDeOcorrencias } from 'contratos';
 import { ArrowLeft, Plus, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { useFila } from '@/api/fila-sem-sinal';
 import type { Eu } from '@/api/eu';
-import { consultaCatalogos, consultaServico, useAcoes, type Acoes } from '@/api/ocorrencias';
+import { consultaCatalogos, useAcoes, useServicoNaTela, type Acoes } from '@/api/ocorrencias';
 import { BotaoDeAjuda } from '@/componentes/ajuda/BotaoDeAjuda';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
@@ -16,7 +16,6 @@ import { Vazio } from '@/componentes/resposta/Vazio';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/componentes/ui/dialog';
-import { aplicarFila } from '@/lib/fila-sem-sinal';
 import { useEhCelular } from '@/lib/useEhCelular';
 import { useEhTelaLarga } from '@/lib/useEhTelaLarga';
 import { cn } from '@/lib/utils';
@@ -25,6 +24,7 @@ import { AbasPorEstado, ColunasPorEstado } from './ColunasPorEstado';
 import { DetalheDaOcorrencia, type AcaoDoDetalhe } from './DetalheDaOcorrencia';
 import { Formularios, type JanelaAberta } from './Formularios';
 import { diaCurto, hora, useAgora } from './formatos';
+import { FaixaSemSinal } from './SemSinal';
 import { ResumoDasGuarnicoes } from './GuarnicoesDoDia';
 import { useHorarios } from './useHorarios';
 
@@ -35,11 +35,8 @@ export const nomeDe = (eu: Eu) => `${eu.militar.postoGrad} ${eu.militar.nomeGuer
  * deitado sobre a leitura do servidor: a tela mostra o servidor mais o que falta enviar, com `pendentes` para o selo "Não enviado".
  */
 export function useServico() {
-  const consulta = useQuery(consultaServico());
+  const { servico, consulta } = useServicoNaTela();
   const fila = useFila();
-  // os nomes dos catálogos só fazem falta para desenhar o que está na fila
-  const catalogos = useQuery({ ...consultaCatalogos(), enabled: fila.itens.length > 0 });
-  const servico = useMemo(() => (consulta.data ? aplicarFila(consulta.data, fila.itens, catalogos.data) : undefined), [consulta.data, fila.itens, catalogos.data]);
   const velho = consulta.isError && consulta.data ? `Não deu para atualizar agora. O que está na tela é de ${hora(new Date(consulta.dataUpdatedAt))}.` : null;
   return { servico, erro: consulta.isError && !consulta.data ? mensagemDe(consulta.error) : null, velho, tentar: () => void consulta.refetch(), fila };
 }
@@ -96,7 +93,7 @@ const quemDespacha = (eu: Eu, por: ServicoDeOcorrencias['eu']['por']) =>
   por === 'assumido' ? 'Você assumiu o despacho até as 08h' : `Despachando: ${nomeDe(eu)}, ${por === 'habilitado' ? 'habilitado' : 'pela escala'}`;
 
 export function TelaDeOcorrencias({ eu, selecionada, aoEscolher }: { eu: Eu; selecionada?: string; aoEscolher: (id: string | undefined) => void }) {
-  const { servico, erro, velho, tentar } = useServico();
+  const { servico, erro, velho, tentar, fila } = useServico();
   const catalogos = useQuery(consultaCatalogos()).data;
   const acoes = useAcoes();
   const avisar = useAviso();
@@ -113,6 +110,8 @@ export function TelaDeOcorrencias({ eu, selecionada, aoEscolher }: { eu: Eu; sel
     );
   }
 
+  // sem sinal (ou com o que falta enviar) a faixa dá o recado, e o aviso de tela velha, que diria o mesmo de outro jeito, cede o lugar
+  const sinal = fila.semSinal || fila.itens.length > 0 ? <FaixaSemSinal fila={fila} servico={servico} /> : null;
   const { despacha, por } = servico.eu;
   // quem não despacha e pode baixar uma guarnição é o chefe dela (a API só dá isso a quem despacha e ao chefe de serviço)
   const minha = despacha ? undefined : servico.guarnicoes.find((g) => g.podeBaixar);
@@ -166,9 +165,9 @@ export function TelaDeOcorrencias({ eu, selecionada, aoEscolher }: { eu: Eu; sel
           </div>
           <AjudaNaFaixa />
         </header>
-        {(velho || servico.eu.podeAssumir) && (
+        {(velho || sinal || servico.eu.podeAssumir) && (
           <div className="grid gap-2 px-4 pt-3">
-            {velho && <AvisoDeVelho texto={velho} />}
+            {sinal ?? (velho && <AvisoDeVelho texto={velho} />)}
             <Assumir servico={servico} acoes={acoes} />
           </div>
         )}
@@ -210,7 +209,7 @@ export function TelaDeOcorrencias({ eu, selecionada, aoEscolher }: { eu: Eu; sel
         </>
       }
       acaoPrincipal={nova || undefined}
-      aviso={velho ? <AvisoDeVelho texto={velho} /> : undefined}
+      aviso={sinal ?? (velho ? <AvisoDeVelho texto={velho} /> : undefined)}
       filtros={
         nadaParaVer ? undefined : (
           <>

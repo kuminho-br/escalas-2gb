@@ -5,7 +5,8 @@ import { ArrowLeft, Bell, CircleCheck, Hospital, List, Route, Users } from 'luci
 import { useId, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import type { Eu } from '@/api/eu';
-import type { Acoes } from '@/api/ocorrencias';
+import { useFila } from '@/api/fila-sem-sinal';
+import { usePendentes, type Acoes } from '@/api/ocorrencias';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
 import { cn } from '@/lib/utils';
@@ -15,6 +16,7 @@ import { atalhosDoTelefone, ESTADOS, faseComHora, faseDoEmpenho, hora, ordemDosB
 import { Formularios, type JanelaAberta } from './Formularios';
 import { nomeDaGuarnicao, textoDaBaixa } from './GuarnicoesDoDia';
 import { IconeDaViatura, SeloDoEstado } from './pecas';
+import { EstadoDoEnvioNoTopo, FaixaSemSinal, SeloNaoEnviado } from './SemSinal';
 import { AjudaNaFaixa, Assumir, AvisoDeVelho, nomeDe } from './TelaDeOcorrencias';
 import { LinhaDoToque } from './Toque';
 import { TrilhoDosHorarios } from './TrilhoDosHorarios';
@@ -49,6 +51,7 @@ export function CelularDoChefe({ eu, servico, catalogos, guarnicao, acoes, horar
   velho: string | null;
 }) {
   const avisar = useAviso();
+  const fila = useFila();
   const meu = empenhoNaLista(servico.ocorrencias, guarnicao.empenhoAbertoId);
   // o último toque foi num empenho desta guarnição: depois do "Chegou no zero" o "Desfazer" continua à mão
   const tocado = empenhoNaLista(servico.ocorrencias, horarios.toque?.empenhoId);
@@ -78,11 +81,12 @@ export function CelularDoChefe({ eu, servico, catalogos, guarnicao, acoes, horar
           <h1 className="font-cond text-nome leading-5 font-semibold">{viatura}</h1>
           <p className="text-apoio text-white/80">{nomeDe(eu)}, chefe</p>
         </div>
+        <EstadoDoEnvioNoTopo fila={fila} servico={servico} />
         <AjudaNaFaixa />
       </header>
-      {velho && (
+      {(fila.semSinal || fila.itens.length > 0 || velho) && (
         <div className="px-4 pt-3">
-          <AvisoDeVelho texto={velho} />
+          {fila.semSinal || fila.itens.length > 0 ? <FaixaSemSinal fila={fila} servico={servico} /> : <AvisoDeVelho texto={velho!} />}
         </div>
       )}
       <div className="flex-1">
@@ -129,12 +133,14 @@ function Minha({ o, e, aoAgir }: { o: Ocorrencia; e: EmpenhoDaOcorrencia; aoAgir
   const [relato, setRelato] = useState(false);
   const rota = rotaAte(o);
   const viatura = e.guarnicao.viatura ?? e.guarnicao.nome;
+  const naoEnviada = usePendentes().ocorrencias.has(o.id);
   const aberta = o.estado !== 'finalizada';
   const vitimas = o.numeroDeVitimas ? `Vítimas: ${o.numeroDeVitimas}${o.estadoDasVitimas ? `, ${o.estadoDasVitimas.charAt(0).toLowerCase()}${o.estadoDasVitimas.slice(1)}` : ''}.` : '';
   return (
     <div className="grid content-start gap-2.5 px-4 py-3.5">
       <div className="flex items-center gap-2.5 text-apoio text-apagado">
         <SeloDoEstado estado={o.estado} />
+        {naoEnviada && <SeloNaoEnviado />}
         <span>acionada às {hora(o.acionadaEm)}</span>
       </div>
       <h2 className="font-cond text-titulo leading-7.5 font-semibold text-balance">{tituloDe(o)}</h2>

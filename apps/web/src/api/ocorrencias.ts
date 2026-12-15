@@ -1,6 +1,6 @@
 // O registro de ocorrências (6.210.2), sobre as rotas da 6.210.1 (pacotes/contratos/src/ocorrencias.ts). A tela relê o serviço a cada 10 segundos enquanto está aberta e visível
 // (o TanStack Query para o intervalo com a aba escondida) e logo depois de cada ação da própria pessoa.
-import { queryOptions, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   AlteracaoDaOcorrencia, BaixaDaGuarnicao, CatalogosDeOcorrencias, FinalizacaoDaOcorrencia, HorarioDaGuarnicao, MensagemDaOcorrencia, NovaOcorrencia, NovoAndamento, NovoEmpenho, NovoHorario, Ocorrencia,
   ServicoDeOcorrencias,
@@ -9,7 +9,7 @@ import { useMemo } from 'react';
 import { pedir } from './cliente';
 import { useFila } from './fila-sem-sinal';
 import { CHAVE_DO_SERVICO, ehOcorrencia, guardarOcorrencia } from './ocorrencias-cache';
-import type { AcaoDaFila } from '@/lib/fila-sem-sinal';
+import { aplicarFilaEmCache, SEM_PENDENTES, type AcaoDaFila, type Pendentes, type ServicoNaTela } from '@/lib/fila-sem-sinal';
 
 export const DE_QUANTO_EM_QUANTO = 10_000;
 
@@ -22,6 +22,26 @@ export const consultaCatalogos = () =>
 /** A mensagem do WhatsApp, pelo estado atual: relida quando a ocorrência muda. */
 export const consultaMensagem = (id: string, atualizadoEm: string) =>
   queryOptions({ queryKey: ['ocorrencias', 'mensagem', id, atualizadoEm], queryFn: () => pedir<MensagemDaOcorrencia>('GET', `/api/ocorrencias/${id}/mensagem`), retry: false, staleTime: Infinity });
+
+/**
+ * A leitura do servidor com o que falta enviar (a fila sem sinal, 6.210.5) deitado por cima: o que a tela mostra. Sem a leitura, `undefined`.
+ */
+export function useServicoNaTela(): { servico: ServicoNaTela | undefined; consulta: ReturnType<typeof useQuery<ServicoDeOcorrencias>> } {
+  const consulta = useQuery(consultaServico());
+  const fila = useFila();
+  // os nomes dos catálogos só fazem falta para desenhar o que está na fila
+  const catalogos = useQuery({ ...consultaCatalogos(), enabled: fila.itens.length > 0 });
+  const servico = consulta.data ? aplicarFilaEmCache(consulta.data, fila.itens, catalogos.data) : undefined;
+  return { servico, consulta };
+}
+
+/** O que ainda não foi enviado, para o selo "Não enviado" das peças da tela: lê o que já está na memória, sem pedir nada ao servidor. */
+export function usePendentes(): Pendentes {
+  const fila = useFila();
+  const leitura = useQuery({ ...consultaServico(), enabled: false, refetchInterval: false });
+  const catalogos = useQuery({ ...consultaCatalogos(), enabled: false });
+  return leitura.data && fila.itens.length ? aplicarFilaEmCache(leitura.data, fila.itens, catalogos.data).pendentes : SEM_PENDENTES;
+}
 
 /**
  * As ações sobre o serviço. Cada uma passa pela fila sem sinal (6.210.5): com sinal vai na hora; sem sinal fica guardada no aparelho e a ação devolve só o `{ id }`. Depois de cada uma (também da recusada) a tela relê:

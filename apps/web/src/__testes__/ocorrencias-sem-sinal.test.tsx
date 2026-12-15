@@ -1,3 +1,4 @@
+import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CABECALHO_DA_CHAVE, type HorarioDaGuarnicao, type Ocorrencia, type ServicoDeOcorrencias } from 'contratos';
@@ -198,7 +199,7 @@ describe('sem sinal, o registro continua', () => {
     semSinal();
     await tocar('Saiu do local 18h52');
     await waitFor(() => expect(guardados()).toHaveLength(1));
-    await userEvent.click(within(await screen.findByRole('status')).getByRole('button', { name: 'Desfazer' }));
+    await userEvent.click(within((await screen.findByText('Saiu do local às 18h52.')).closest('p')!).getByRole('button', { name: 'Desfazer' }));
     await waitFor(() => expect(guardados()).toHaveLength(0));
     expect(chamadasA(api.f, HORARIOS)).toBe(0);
     expect(chamadasA(api.f, 'DELETE /api/empenhos/e-abt101/horarios/saiu_do_local')).toBe(0);
@@ -236,5 +237,123 @@ describe('o prazo do envio', () => {
     });
     await expect(pedir('POST', '/api/x', {}, { prazoMs: 30, cabecalhos: { [CABECALHO_DA_CHAVE]: 'k' } })).rejects.toMatchObject({ status: 0 });
     expect(cabecalhos).toEqual({ 'Content-Type': 'application/json', [CABECALHO_DA_CHAVE]: 'k' });
+  });
+});
+
+// ---- as telas (Task 4): a faixa, o selo "Não enviado" e a lista do que falta enviar, como no mockup aprovado ----
+const naTelaGrande = () =>
+  vi.stubGlobal('matchMedia', (consulta: string) => ({
+    matches: !consulta.includes('max-width'), media: consulta, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {},
+  }));
+const item = (acao: ItemDaFila['acao'], feitoEm = quando('18h53'), extra: Partial<ItemDaFila> = {}): ItemDaFila => ({ chave: crypto.randomUUID(), feitoEm, acao, recusa: null, ...extra });
+const ANDAMENTO = item({ tipo: 'andamento', ocorrenciaId: 'o-andamento', corpo: { id: 'a-pendente', quando: quando('18h49'), situacao: 'Rescaldo terminado.' } }, quando('18h49'));
+const TOQUE = item({ tipo: 'horario', empenhoId: 'e-abt101', corpo: { horario: 'saiu_do_local', em: quando('18h46') } }, quando('18h46'));
+const deixarGuardado = (...itens: ItemDaFila[]) => localStorage.setItem(CHAVE_DA_FILA, JSON.stringify(itens));
+const abrirNoComputador = (s = servico()) => {
+  naTelaGrande();
+  const api = apiDeOcorrencias(s, { [HORARIOS]: { status: 200, corpo: minha() } });
+  abrir('/ocorrencias');
+  return api;
+};
+
+describe('as telas mostram o que falta enviar', () => {
+  it('a faixa diz quantos registros estão guardados e leva à lista', async () => {
+    deixarGuardado(ANDAMENTO, TOQUE);
+    semSinal();
+    abrirNoComputador();
+    const faixa = await screen.findByText(/2 registros guardados neste aparelho\. Seguem sozinhos quando o sinal voltar\./);
+    expect(faixa.closest('[role="status"]')).toHaveTextContent('Sem sinal.');
+    expect(screen.getByRole('button', { name: 'Ver o que falta enviar' })).toBeInTheDocument();
+  });
+
+  it('sem nada guardado, a faixa diz que dá para continuar', async () => {
+    semSinal();
+    abrirNoComputador();
+    expect(await screen.findByText('Você pode continuar: o que registrar fica guardado neste aparelho e segue sozinho quando o sinal voltar.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ver o que falta enviar' })).not.toBeInTheDocument();
+  });
+
+  it('o cartão, o detalhe e a linha do tempo mostram "Não enviado"', async () => {
+    deixarGuardado(ANDAMENTO);
+    semSinal();
+    abrirNoComputador();
+    const cartao = await screen.findByRole('button', { name: /Incêndio em residência/ });
+    expect(within(cartao).getByText('Não enviado')).toBeInTheDocument();
+    // a outra ocorrência não tem nada guardado
+    expect(within(screen.getByRole('button', { name: /Incêndio em vegetação/ })).queryByText('Não enviado')).not.toBeInTheDocument();
+    await userEvent.click(cartao);
+    const detalhe = await screen.findByRole('heading', { level: 2, name: 'Incêndio em residência' });
+    expect(within(detalhe.closest('header')!).getByText('Não enviado')).toBeInTheDocument();
+    const linha = screen.getByText('Rescaldo terminado.').closest('li')!;
+    expect(within(linha).getByText('Não enviado')).toBeInTheDocument();
+    // o andamento já gravado não leva o selo
+    expect(within(screen.getByText('Fogo controlado.').closest('li')!).queryByText('Não enviado')).not.toBeInTheDocument();
+  });
+
+  it('a lista mostra a hora do toque, o que foi feito e "Tentar agora" (desligado sem sinal)', async () => {
+    deixarGuardado(ANDAMENTO, TOQUE);
+    semSinal();
+    abrirNoComputador();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver o que falta enviar' }));
+    const janela = await screen.findByRole('dialog', { name: '2 para enviar' });
+    expect(janela).toHaveTextContent('Guardados neste aparelho. Seguem sozinhos, na ordem, quando o sinal voltar. Não feche o aplicativo antes disso.');
+    const linhas = within(janela).getAllByRole('listitem');
+    expect(linhas).toHaveLength(2);
+    expect(linhas[0]).toHaveTextContent('18h49');
+    expect(linhas[0]).toHaveTextContent('Andamento na ocorrência Incêndio em residência, Caruaru');
+    expect(linhas[0]).toHaveTextContent('Esperando sinal');
+    expect(linhas[1]).toHaveTextContent('18h46');
+    expect(linhas[1]).toHaveTextContent('ABT 101: "Saiu do local" na ocorrência Incêndio em residência, Caruaru');
+    expect(janela).toHaveTextContent('Cada registro leva a hora do toque, e não a hora do envio.');
+    expect(within(janela).getByRole('button', { name: 'Tentar agora' })).toBeDisabled();
+  });
+
+  it('a recusa fica em "Não entraram", com a frase da API, e "Tirar da lista" a remove', async () => {
+    deixarGuardado({ ...ANDAMENTO, recusa: 'Reabra a ocorrência para atualizar o andamento.' });
+    abrirNoComputador();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver o que falta enviar' }));
+    const janela = await screen.findByRole('dialog');
+    expect(within(janela).getByRole('heading', { name: 'Não entraram' })).toBeInTheDocument();
+    expect(janela).toHaveTextContent('Reabra a ocorrência para atualizar o andamento.');
+    expect(janela).toHaveTextContent('Andamento na ocorrência Incêndio em residência, Caruaru');
+    await userEvent.click(within(janela).getByRole('button', { name: 'Tirar da lista' }));
+    await waitFor(() => expect(guardados()).toHaveLength(0));
+    // sem nada mais a dizer do sinal, a faixa e a lista se vão
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('o celular do chefe mostra "2 para enviar" e depois "Tudo enviado"', async () => {
+    const api = abrirNoCelular();
+    await screen.findByRole('button', { name: 'Saiu do local 18h52' });
+    expect(await screen.findByText('Tudo enviado')).toBeInTheDocument();
+    semSinal();
+    await tocar('Saiu do local 18h52');
+    await tocar('Chegou no zero 18h52');
+    expect(await screen.findByRole('button', { name: '2 para enviar' })).toBeInTheDocument();
+    expect(screen.getByText(/2 registros guardados neste aparelho/)).toBeInTheDocument();
+    comSinal();
+    await waitFor(() => expect(posts(api.f)).toHaveLength(2));
+    await waitFor(() => expect(guardados()).toHaveLength(0));
+    expect(await screen.findByText('Tudo enviado')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /para enviar/ })).not.toBeInTheDocument();
+  });
+
+  it('sem sinal, a faixa substitui o aviso de tela velha', async () => {
+    deixarGuardado(TOQUE);
+    // o envio falha por conexão: sem sinal, mesmo com o navegador dizendo que está online
+    naTelaGrande();
+    const api = apiDeOcorrencias(servico(), { [HORARIOS]: 'rede' });
+    abrir('/ocorrencias');
+    await screen.findByText(/Sem sinal\./);
+    api.rotas['GET /api/ocorrencias/servico'] = 'rede';
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(chamadasA(api.f, 'GET /api/ocorrencias/servico')).toBeGreaterThan(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(/Não deu para atualizar agora/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Sem sinal\./)).toBeInTheDocument();
+    focusManager.setFocused(undefined);
   });
 });

@@ -3,10 +3,12 @@
 import type { CatalogosDeOcorrencias, GuarnicaoDoDia, Ocorrencia } from 'contratos';
 import { Clock3, MessageCircle, Phone } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { usePendentes } from '@/api/ocorrencias';
 import { Button } from '@/componentes/ui/button';
 import { cn } from '@/lib/utils';
 import { atalhosDoTelefone, faseComHora, hora, tituloDe } from './formatos';
 import { IconeDaViatura } from './pecas';
+import { SeloNaoEnviado } from './SemSinal';
 
 export const nomeDaGuarnicao = (g: { viatura: string | null; nome: string }) => g.viatura ?? g.nome;
 
@@ -76,6 +78,7 @@ function CartaoDaGuarnicaoDoDia({ guarnicao: g, ocorrencias, aoBaixar, aoVoltar,
   const s = g.situacao;
   const escura = s.tipo === 'empenhada';
   const fora = s.tipo === 'indisponivel';
+  const naoEnviada = usePendentes().guarnicoes.has(g.id);
   const daOcorrencia = s.tipo === 'empenhada' ? ocorrencias.find((o) => o.id === s.ocorrenciaId) : undefined;
   return (
     <li
@@ -86,6 +89,7 @@ function CartaoDaGuarnicaoDoDia({ guarnicao: g, ocorrencias, aoBaixar, aoVoltar,
       <div className={cn('flex items-center gap-2', fora && 'text-apagado')}>
         <IconeDaViatura tipo={g.tipoViatura} />
         <b className="font-cond text-bloco leading-6 font-semibold">{viatura}</b>{' '}
+        {naoEnviada && <SeloNaoEnviado />}
         <span className={cn('ml-auto text-apoio font-semibold', s.tipo === 'disponivel' && 'text-aprovado', escura && 'rounded-full bg-superficie px-2 py-px text-tinta')}>
           {s.tipo === 'disponivel' && <i aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-aprovado" />}
           {s.tipo === 'disponivel' ? 'Disponível' : escura ? 'Empenhada' : g.baixa ? 'Baixada' : 'Indisponível'}

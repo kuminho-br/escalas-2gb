@@ -290,3 +290,18 @@ export function aplicarFila(servico: ServicoDeOcorrencias, itens: ItemDaFila[], 
   }
   return { ...servico, ocorrencias, guarnicoes, pendentes };
 }
+
+const SEM_PENDENTES: Pendentes = Object.freeze(pendentesVazios()) as Pendentes;
+let ultimo: { servico: ServicoDeOcorrencias; itens: ItemDaFila[]; catalogos: CatalogosDeOcorrencias | undefined; resultado: ServicoNaTela } | null = null;
+
+/**
+ * `aplicarFila` com uma memória de uma entrada: as peças da tela (o cartão, o detalhe, a linha do tempo) perguntam o que falta enviar ao mesmo tempo, e o cálculo é um só por leitura e por fila.
+ * Sem itens, devolve a leitura com os pendentes vazios, sem refazer nada.
+ */
+export function aplicarFilaEmCache(servico: ServicoDeOcorrencias, itens: ItemDaFila[], catalogos: CatalogosDeOcorrencias | undefined): ServicoNaTela {
+  if (ultimo && ultimo.servico === servico && ultimo.itens === itens && ultimo.catalogos === catalogos) return ultimo.resultado;
+  const resultado = itens.some((i) => !i.recusa) ? aplicarFila(servico, itens, catalogos) : { ...servico, pendentes: SEM_PENDENTES };
+  ultimo = { servico, itens, catalogos, resultado };
+  return resultado;
+}
+export { SEM_PENDENTES };
