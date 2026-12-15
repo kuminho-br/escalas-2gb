@@ -852,7 +852,15 @@ describe('gerar de novo move a reserva (6.193)', () => {
       await comAfastamento('ROCHA', d1, d1, 'Férias', () => comAfastamento('DIAS', d1, d1, 'Férias', async () => {
         const { previa } = await naoMexe();
         // no turno B, sem a SALV, ele segue escalado sem vaga: o segundo aviso é desse turno
-        expect(daReserva(previa.avisos)).toEqual([`${dia1}: SD ROCHA e a reserva SD DIAS afastados; SD ROCHA continua na vaga Combatente, SALV: tire-o.`, `${dia1}: SD ROCHA está afastado e continua na escala; tire à mão.`]);
+        // 6.206: o mesmo dia dito de dois jeitos, um por turno: cada aviso diz o turno, para não parecerem repetidos
+        expect(daReserva(previa.avisos)).toEqual([`${dia1}, turno A: SD ROCHA e a reserva SD DIAS afastados; SD ROCHA continua na vaga Combatente, SALV: tire-o.`, `${dia1}, turno B: SD ROCHA está afastado e continua na escala; tire à mão.`]);
+      }));
+      // com o atestado até o dia seguinte da equipe, os dias de cada turno seguem juntos
+      const d2 = diasDaAlfa[2]!;
+      const dias = `Dias ${Number(d1.slice(8))} e ${Number(d2.slice(8))}`;
+      await comAfastamento('ROCHA', d1, d2, 'Férias', () => comAfastamento('DIAS', d1, d2, 'Férias', async () => {
+        const { previa } = await naoMexe();
+        expect(daReserva(previa.avisos)).toEqual([`${dias}, turno A: SD ROCHA e a reserva SD DIAS afastados; SD ROCHA continua na vaga Combatente, SALV: tire-o.`, `${dias}, turno B: SD ROCHA está afastado e continua na escala; tire à mão.`]);
       }));
     } finally {
       await desfazer();

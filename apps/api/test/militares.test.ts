@@ -103,6 +103,18 @@ describe('unidades para a lotação', () => {
   });
 });
 
+describe('a ordem das unidades para a lotação (6.206)', () => {
+  it('as siglas vêm na ordem dos números: a 7ª SB antes da 10ª SB', async () => {
+    const decima = await inserir(api.banco, 'unidade', { mae_id: api.ids.gb, sigla: '10ª SB', nome: '10ª Seção de Bombeiros', tipo: 'secao', desde: '2026-01-01' });
+    try {
+      const todas = ((await (await api.pedir('admin', 'GET', '/api/unidades-de-lotacao')).json()) as { sigla: string }[]).map((x) => x.sigla);
+      expect(todas.filter((s) => /^\d+ª SB$/.test(s))).toEqual(['1ª SB', '2ª SB', '3ª SB', '4ª SB', '5ª SB', '6ª SB', '7ª SB', '10ª SB']);
+    } finally {
+      await api.banco.query('delete from unidade where id = $1', [decima]);
+    }
+  });
+});
+
 describe('alterar situação (rastreio)', () => {
   let bravo: string;
   let equipeDeOutra: string;

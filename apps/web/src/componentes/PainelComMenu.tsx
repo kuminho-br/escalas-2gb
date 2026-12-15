@@ -53,7 +53,7 @@ export function PainelComMenu({ secoes, valor, aoEscolher, rotulo, children }: {
         {blocos.map((b, i) => (
           <div key={b.titulo ?? i} role="presentation" className={i > 0 ? 'mt-4' : undefined}>
             {/* o leitor de tela lê o título na ordem do texto e, ao passar pelas seções, como a descrição de cada uma (o `tablist` não aceita um grupo no meio) */}
-            {b.titulo && <p id={`${idDosTitulos}-${i}`} className="px-3 pb-1 text-apoio text-apagado">{b.titulo}</p>}
+            {b.titulo && <span id={`${idDosTitulos}-${i}`} className="block px-3 pb-1 text-apoio text-apagado">{b.titulo}</span>}
             {b.secoes.map((s) => (
               <TabsTrigger
                 key={s.valor}

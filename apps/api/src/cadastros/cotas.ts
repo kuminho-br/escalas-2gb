@@ -12,6 +12,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { diasDasCotas, escaladosDosServicos, lerContaDasCotas } from './cota-do-servico.ts';
 import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
 import { exportarCotas } from './exportar-cotas.ts';
+import { ordemDaArvore } from '../arvore.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
 
 type Ctx = Context<AmbienteApi>;
@@ -60,14 +61,15 @@ export async function cotasDoMes(c: Consulta, unidadeId: string, mes: string): P
  * duas unidades têm o mesmo nome.
  */
 export async function cotasDasUnidadesAbaixo(c: Consulta, unidadeId: string, mes: string): Promise<CotasDaUnidadeAbaixo[]> {
-  const { rows } = await c.query<{ id: string }>(
-    `select d.id from unidade d join unidade alvo on alvo.id = $1
+  const { rows } = await c.query<{ id: string; trilha: string[] }>(
+    `select d.id, array(select a.sigla::text from unidade a where d.caminho <@ a.caminho order by nlevel(a.caminho)) as trilha
+       from unidade d join unidade alvo on alvo.id = $1
       where d.caminho <@ alvo.caminho and d.id <> alvo.id and d.desde <= $2::date and (d.ate is null or d.ate >= $2::date)
-        and exists (select 1 from cota x where x.unidade_id = d.id and x.mes in ($2::date, ($2::date - interval '1 month')::date))
-      order by array(select a.sigla from unidade a where d.caminho <@ a.caminho order by nlevel(a.caminho))`,
+        and exists (select 1 from cota x where x.unidade_id = d.id and x.mes in ($2::date, ($2::date - interval '1 month')::date))`,
     [unidadeId, mesParaData(mes)],
   );
   if (!rows.length) return [];
+  rows.sort((a, b) => ordemDaArvore(a.trilha, b.trilha));
   // as extintas depois do mês também se rotulam
   const rotulos = await rotulosDoBanco(c, hojeRecife(), rows.map((r) => r.id));
   const lista: CotasDaUnidadeAbaixo[] = [];
