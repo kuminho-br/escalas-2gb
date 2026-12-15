@@ -4,7 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { abrir, chamadasA, corpoEnviado } from './apoio';
-import { ACIONADA, apiDeOcorrencias, EM_ANDAMENTO, FINALIZADA, noDiaDoServico, ocorrencia, quando, servico } from './apoio-ocorrencias';
+import { ACIONADA, apiDeOcorrencias, CATALOGOS, DESPACHANTE, EM_ANDAMENTO, FINALIZADA, noDiaDoServico, ocorrencia, quando, servico } from './apoio-ocorrencias';
 
 noDiaDoServico();
 
@@ -42,17 +42,36 @@ describe('a nova ocorrência', () => {
     expect(await screen.findByRole('dialog', { name: 'Empenhar guarnição' })).toBeInTheDocument();
   });
 
-  it('a SB vem a do despachante, muda com a cidade e fica a que a pessoa escolheu', async () => {
+  it('a SB vem a do despachante, muda com a cidade e fica a que a pessoa escolheu, pela árvore', async () => {
     const { janela } = await abrirNova();
-    const sb = within(janela).getByLabelText('SB da ocorrência');
-    expect(sb).toHaveDisplayValue('1ª SB');
+    const sb = within(janela).getByRole('combobox', { name: 'SB da ocorrência' });
+    expect(sb).toHaveTextContent('1ª SB');
     await userEvent.selectOptions(within(janela).getByLabelText('Cidade'), 'Bezerros');
-    expect(sb).toHaveDisplayValue('2ª SB');
+    expect(sb).toHaveTextContent('2ª SB');
     expect(within(janela).getByText('Atendida pela 2ª SB.')).toBeInTheDocument();
-    await userEvent.selectOptions(sb, '1ª SB');
+    // a árvore tem o grupamento (só passagem, que não se escolhe) e as duas SBs
+    await userEvent.click(sb);
+    const arvore = await screen.findByRole('tree');
+    expect(within(arvore).getAllByRole('treeitem').map((n) => n.getAttribute('aria-label') ?? '')).toEqual(['2º GB', '1ª SB, em 2º GB', '2ª SB, em 2º GB']);
+    await userEvent.click(within(arvore).getByText('1ª SB'));
+    expect(sb).toHaveTextContent('1ª SB');
     await userEvent.selectOptions(within(janela).getByLabelText('Cidade'), 'Caruaru');
     await userEvent.selectOptions(within(janela).getByLabelText('Cidade'), 'Bezerros');
-    expect(sb).toHaveDisplayValue('1ª SB');
+    expect(sb).toHaveTextContent('1ª SB');
+  });
+
+  it('sem SB sugerida a caixa diz "Escolha a SB" e registrar sem escolher é recusado', async () => {
+    const semSb = { ...CATALOGOS, municipios: [{ codigoIbge: '2602803', nome: 'Caruaru', unidadeId: null }] };
+    apiDeOcorrencias(servico({ eu: { ...DESPACHANTE, unidadeSugeridaId: null } }), { 'GET /api/ocorrencias/catalogos': { status: 200, corpo: semSb } });
+    abrir('/ocorrencias');
+    await userEvent.click(await screen.findByRole('button', { name: 'Nova ocorrência' }));
+    const janela = await screen.findByRole('dialog', { name: 'Nova ocorrência' });
+    expect(within(janela).getByRole('combobox', { name: 'SB da ocorrência' })).toHaveTextContent('Escolha a SB');
+    await escolher(janela, /^Natureza/, 'Atendimento pré-hospitalar');
+    await userEvent.selectOptions(within(janela).getByLabelText('Cidade'), 'Caruaru');
+    expect(within(janela).getByRole('combobox', { name: 'SB da ocorrência' })).toHaveTextContent('Escolha a SB');
+    await userEvent.click(within(janela).getByRole('button', { name: 'Registrar e empenhar' }));
+    expect(await within(janela).findByText('Escolha a SB.')).toBeInTheDocument();
   });
 
   it('a classificação abre nível a nível, com "Outro" no fim, e o que for preenchido vai junto', async () => {

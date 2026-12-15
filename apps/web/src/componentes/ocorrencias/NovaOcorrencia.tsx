@@ -3,6 +3,7 @@ import type { AlteracaoDaOcorrencia, CatalogosDeOcorrencias, NovaOcorrencia as N
 import { useState } from 'react';
 import { mensagemComCampo } from '@/api/cliente';
 import type { Acoes } from '@/api/ocorrencias';
+import { EscolherUnidade } from '@/componentes/EscolherUnidade';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
@@ -25,6 +26,8 @@ export function NovaOcorrencia({ ocorrencia: o, catalogos, sbSugerida, quem, aco
   aoFechar: () => void;
   aoRegistrar?: (o: Ocorrencia) => void;
 }) {
+  // as SBs que se escolhem (as que atendem ocorrências), com a mãe de cada uma, que vem da árvore do grupamento
+  const dasSbs = catalogos.unidades.map((u) => ({ id: u.id, sigla: u.sigla, maeId: catalogos.arvore.find((x) => x.id === u.id)?.maeId ?? null }));
   const daLista = (id: string | null | undefined) => (catalogos.unidades.some((u) => u.id === id) ? id! : '');
   const [classe, setClasse] = useState(() => classificacaoDe(o));
   const [codigoIbge, setCidade] = useState(o?.municipio.codigoIbge ?? '');
@@ -135,21 +138,18 @@ export function NovaOcorrencia({ ocorrencia: o, catalogos, sbSugerida, quem, aco
           </Selecao>
         </CampoDoFormulario>
         <CampoDoFormulario rotulo="SB da ocorrência" para="oc-sb" ajuda="Vem com a da cidade. Você pode trocar.">
-          <Selecao
+          <EscolherUnidade
             id="oc-sb"
-            value={sb}
-            onChange={(e) => {
-              setSb(e.target.value);
+            rotulo="SB da ocorrência"
+            unidades={dasSbs}
+            todas={catalogos.arvore}
+            valor={sb}
+            textoVazio="Escolha a SB"
+            aoEscolher={(id) => {
+              setSb(id);
               setSbEscolhida(true);
             }}
-          >
-            {!sb && <option value="">Escolha a SB</option>}
-            {catalogos.unidades.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.sigla}
-              </option>
-            ))}
-          </Selecao>
+          />
         </CampoDoFormulario>
       </div>
       <CampoDoFormulario rotulo="Endereço (opcional)" para="oc-endereco">

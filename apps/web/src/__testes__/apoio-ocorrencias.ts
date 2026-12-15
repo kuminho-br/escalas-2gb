@@ -50,6 +50,8 @@ export const CATALOGOS: CatalogosDeOcorrencias = {
     { ...SB1, atuaEmQualquerLugar: false },
     { ...SB2, atuaEmQualquerLugar: false },
   ],
+  // o grupamento no alto e as duas SBs debaixo dele (a árvore da escolha da SB)
+  arvore: [{ id: 'u-2gb', sigla: '2º GB', maeId: null }, { ...SB1, maeId: 'u-2gb' }, { ...SB2, maeId: 'u-2gb' }],
 };
 
 export function guarnicaoResumo(id: string, viatura: string, sb = SB1, tipo = 'ABT'): GuarnicaoResumo {
