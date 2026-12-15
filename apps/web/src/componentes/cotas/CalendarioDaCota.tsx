@@ -116,7 +116,8 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
     try {
       const cotas = await queryClient.fetchQuery(consultaCotas(unidadeId, anterior));
       // a cota do mês anterior se acha pela chave: o JES de cima e o próprio são o mesmo serviço para a cota (6.218)
-      const deAntes = cotas.find((c) => mesmaCota(c, cota))?.dias ?? [];
+      // (a do próprio serviço vem antes: com duas na mesma chave, dado de antes da 6.211, vale a que já era a desta)
+      const deAntes = (cotas.find((c) => c.servicoId === cota.servicoId) ?? cotas.find((c) => mesmaCota(c, cota)))?.dias ?? [];
       if (deAntes.length === 0) {
         setSituacao(`Nenhum dia para copiar: ${mesPorExtenso(anterior)} não tem dias com meta em ${cota.servico}.`);
         return;

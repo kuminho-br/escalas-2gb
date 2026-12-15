@@ -498,6 +498,14 @@ describe('os dias da cota em calendário (6.81)', () => {
     expect(await within(calendario).findByRole('status')).toHaveTextContent('1 dia copiado de março de 2027.');
   });
 
+  it('com duas cotas na mesma chave no mês anterior (dado de antes da 6.211), a do próprio serviço vence a equivalente', async () => {
+    const esta = { ...JES([]), servicoId: 'sv-jes', equivalentes: ['sv-jes', 'sv-jes-de-cima'] };
+    const deCima = cota({ id: 'c-cima', mes: '2027-03', servicoId: 'sv-jes-de-cima', equivalentes: ['sv-jes-de-cima', 'sv-jes'], prioridade: 1, dias: [] });
+    const propria = cota({ id: 'c-propria', mes: '2027-03', servicoId: 'sv-jes', equivalentes: ['sv-jes', 'sv-jes-de-cima'], prioridade: 2, dias: DIAS_DE_MARCO });
+    const { calendario } = await copiarComMesAnterior(esta, [deCima, propria]);
+    expect(await within(calendario).findByRole('status')).toHaveTextContent('1 dia copiado de março de 2027.');
+  });
+
   it('o serviço que não é equivalente (outro serviço, ou um JES de fora da cadeia) não entra: nenhum dia para copiar', async () => {
     const esta = { ...JES([]), equivalentes: ['sv-jes'] };
     const deOutro = cota({ id: 'c-marco', mes: '2027-03', servicoId: 'sv-jes-da-1sb', equivalentes: ['sv-jes-da-1sb'], dias: DIAS_DE_MARCO });

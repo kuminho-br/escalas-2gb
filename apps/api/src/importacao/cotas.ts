@@ -74,8 +74,8 @@ export const importadorCotas: Importador<Plano> = {
     // os serviços da unidade e os fixos das unidades de cima (6.218, a mesma regra da tela Cotas, 6.211): o fixo de uma unidade fora da cadeia nunca entra. Do mais próximo ao mais distante: com o mesmo
     // nome, vale o da unidade (ou o da de baixo mais perto), como a chave da cota.
     const servicos = (
-      await tx.query<{ id: string; nome: string; tipo: string; operacao: string | null; ativo: boolean; fixo: boolean }>(
-        `select s.id, s.nome, s.tipo, s.operacao, s.ativo, s.fixo from servico s join unidade d on d.id = s.unidade_id join unidade u on u.id = $1
+      await tx.query<{ id: string; nome: string; tipo: string; operacao: string | null; ativo: boolean; fixo: boolean; proprio: boolean }>(
+        `select s.id, s.nome, s.tipo, s.operacao, s.ativo, s.fixo, (s.unidade_id = $1) as proprio from servico s join unidade d on d.id = s.unidade_id join unidade u on u.id = $1
           where s.unidade_id = $1 or (s.fixo and d.caminho @> u.caminho) order by nlevel(d.caminho) desc, s.nome`,
         [unidadeId],
       )
@@ -102,7 +102,8 @@ export const importadorCotas: Importador<Plano> = {
       if (!operacao) return { problema: { mensagem: 'Cota sem serviço nem operação', solucao: 'Preencha a coluna SERVIÇO (ou OPERAÇÃO).' } };
       const alvo = normalizar(operacao);
       // o fixo de mesmo nome em duas unidades da cadeia é um só: fica o mais próximo (que vem primeiro)
-      const candidatos = servicos.filter((x) => normalizar(x.operacao) === alvo || normalizar(x.nome) === alvo).filter((x, i, todos) => !x.fixo || todos.findIndex((y) => y.fixo && normalizar(y.nome) === normalizar(x.nome)) === i);
+      // o fixo de uma unidade de cima só casa pelo nome (a operação é um atributo dos serviços da própria unidade; hoje só a diária a tem, e os fixos são pjes ou ordinários, então é uma guarda para o dia em que um fixo a tiver)
+      const candidatos = servicos.filter((x) => (x.proprio && normalizar(x.operacao) === alvo) || normalizar(x.nome) === alvo).filter((x, i, todos) => !x.fixo || todos.findIndex((y) => y.fixo && normalizar(y.nome) === normalizar(x.nome)) === i);
       if (candidatos.length === 1) return { servico: candidatos[0]! };
       if (candidatos.length > 1) {
         return { problema: { mensagem: `A operação "${operacao}" casa com mais de um serviço (${candidatos.map((x) => x.nome).join(', ')})`, solucao: 'Escreva o nome do serviço na coluna SERVIÇO.' } };
