@@ -467,6 +467,44 @@ describe('os dias da cota em calendário (6.81)', () => {
     expect(within(calendario).getByText('Metas: 3 de 10')).toBeInTheDocument();
   });
 
+  // 6.218: a cota do mês anterior se acha pela chave (o JES de cima e o próprio são o mesmo serviço para a cota, 6.211), e não só pelo id do serviço
+  const copiarComMesAnterior = async (esta: Cota, doMes: Cota[]) => {
+    const f = api({ 'GET /api/unidades/u-1sb/feriados': { status: 200, corpo: FERIADOS } }, [esta, COTAS[1]!]);
+    const resposta = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => {
+      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+      return url.includes('/cotas?mes=2027-03') ? new Response(JSON.stringify(doMes), { status: 200, headers: { 'Content-Type': 'application/json' } }) : resposta(entrada, init);
+    });
+    abrir('/cotas');
+    await userEvent.click(await screen.findByRole('button', { name: 'Dias da cota de JES' }));
+    const calendario = await screen.findByRole('dialog', { name: 'Dias da cota de JES' });
+    await userEvent.click(within(calendario).getByRole('button', { name: 'Copiar do mês anterior' }));
+    return { f, calendario };
+  };
+  const DIAS_DE_MARCO: DiaDaCota[] = [{ data: '2027-03-10', minimo: 2, maximo: null }];
+
+  it('Copiar do mês anterior acha a cota que estava no JES de cima (a deste mês é do JES próprio)', async () => {
+    const esta = { ...JES([]), servicoId: 'sv-jes', equivalentes: ['sv-jes', 'sv-jes-de-cima'] };
+    const doMesAnterior = cota({ id: 'c-marco', mes: '2027-03', servicoId: 'sv-jes-de-cima', equivalentes: ['sv-jes-de-cima', 'sv-jes'], dias: DIAS_DE_MARCO });
+    const { calendario } = await copiarComMesAnterior(esta, [doMesAnterior]);
+    expect(await within(calendario).findByRole('status')).toHaveTextContent('1 dia copiado de março de 2027.');
+    expect(dia(calendario, 10)).toHaveAccessibleName(/meta 2/);
+  });
+
+  it('e ao contrário: a deste mês é do JES de cima e a do mês anterior estava no JES próprio', async () => {
+    const esta = { ...JES([]), servicoId: 'sv-jes-de-cima', equivalentes: ['sv-jes-de-cima', 'sv-jes'] };
+    const doMesAnterior = cota({ id: 'c-marco', mes: '2027-03', servicoId: 'sv-jes', equivalentes: ['sv-jes', 'sv-jes-de-cima'], dias: DIAS_DE_MARCO });
+    const { calendario } = await copiarComMesAnterior(esta, [doMesAnterior]);
+    expect(await within(calendario).findByRole('status')).toHaveTextContent('1 dia copiado de março de 2027.');
+  });
+
+  it('o serviço que não é equivalente (outro serviço, ou um JES de fora da cadeia) não entra: nenhum dia para copiar', async () => {
+    const esta = { ...JES([]), equivalentes: ['sv-jes'] };
+    const deOutro = cota({ id: 'c-marco', mes: '2027-03', servicoId: 'sv-jes-da-1sb', equivalentes: ['sv-jes-da-1sb'], dias: DIAS_DE_MARCO });
+    const { calendario } = await copiarComMesAnterior(esta, [deOutro]);
+    expect(await within(calendario).findByRole('status')).toHaveTextContent('Nenhum dia para copiar');
+  });
+
   it('Copiar do mês anterior sem cota nem dias no mês anterior diz isso', async () => {
     const { calendario } = await abrirCalendario();
     await userEvent.click(within(calendario).getByRole('button', { name: 'Copiar do mês anterior' }));

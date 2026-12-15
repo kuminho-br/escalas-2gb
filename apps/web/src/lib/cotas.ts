@@ -16,3 +16,9 @@ export function restantesPorServico(cotas: Cota[], servicoIds?: string[]): CotaR
   }
   return [...porServico.values()];
 }
+
+/**
+ * As duas cotas são a mesma, de meses diferentes? O mesmo serviço, ou o JES de cima e o próprio, que valem como um só para a cota (6.211): cada cota traz os serviços equivalentes dela. "Copiar os dias do
+ * mês anterior" acha assim a cota que estava no outro JES (6.218). O serviço que não é fixo da cadeia só se equivale a si mesmo.
+ */
+export const mesmaCota = (a: Cota, b: Cota): boolean => a.servicoId === b.servicoId || (a.equivalentes ?? []).includes(b.servicoId) || (b.equivalentes ?? []).includes(a.servicoId);
