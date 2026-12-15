@@ -44,3 +44,4 @@ export * from './notas.ts';
 export * from './ocorrencias.ts';
 export * from './ocorrencias-cadastros.ts';
 export * from './ocorrencias-consultas.ts';
+export * from './trafego.ts';

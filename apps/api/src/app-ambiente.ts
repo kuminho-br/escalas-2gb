@@ -27,5 +27,5 @@ export function criarAppDoAmbiente(env: Ambiente): Hono {
   const migracoesEsperadas = typeof __MIGRACOES_ESPERADAS__ === 'undefined' ? undefined : __MIGRACOES_ESPERADAS__;
   // sem BREVO_API_KEY e EMAIL_REMETENTE (postos no Vercel pelo usuário), o envio de códigos fica fora do ar e o resto funciona
   const enviarEmail = env.BREVO_API_KEY && env.EMAIL_REMETENTE ? enviarPeloBrevo({ chave: env.BREVO_API_KEY, remetente: env.EMAIL_REMETENTE }) : null;
-  return criarApp({ banco, auth, cronSecret: env.CRON_SECRET, migracoesEsperadas, segredo: env.BETTER_AUTH_SECRET, enviarEmail });
+  return criarApp({ banco, auth, cronSecret: env.CRON_SECRET, migracoesEsperadas, segredo: env.BETTER_AUTH_SECRET, enviarEmail, medirTrafego: true });
 }

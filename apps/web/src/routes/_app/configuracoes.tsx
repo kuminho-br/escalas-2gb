@@ -14,6 +14,7 @@ import { ModulosEmEvidencia } from '@/componentes/configuracoes/ModulosEmEvidenc
 import { Postos } from '@/componentes/configuracoes/Postos';
 import { QuemVeOQue } from '@/componentes/configuracoes/QuemVeOQue';
 import { SituacoesDoMilitar } from '@/componentes/configuracoes/SituacoesDoMilitar';
+import { TrafegoDoBanco } from '@/componentes/configuracoes/TrafegoDoBanco';
 import { TravasDaUnidade } from '@/componentes/configuracoes/TravasDaUnidade';
 import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
@@ -92,6 +93,11 @@ function Configuracoes() {
         {admin && (
           <TabsContent value="quem-ve-o-que">
             <QuemVeOQue />
+          </TabsContent>
+        )}
+        {admin && (
+          <TabsContent value="trafego">
+            <TrafegoDoBanco />
           </TabsContent>
         )}
         {secoes.some((x) => x.valor === 'evidencias') && (
