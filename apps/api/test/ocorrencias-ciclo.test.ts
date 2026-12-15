@@ -256,6 +256,17 @@ describe('a tela do serviço, o despacho e a mensagem', () => {
     expect(cat.unidades.map((u) => u.id)).toContain(c.ids.sb);
   });
 
+  it('os catálogos trazem a árvore do grupamento para a escolha da SB: o grupamento no alto e a mãe de cada unidade', async () => {
+    const cat = await ler<CatalogosDeOcorrencias>(await c.p.chefe.pedir('GET', '/api/ocorrencias/catalogos'));
+    expect(cat.arvore.find((u) => u.id === c.api.ids.gb)).toEqual({ id: c.api.ids.gb, sigla: '2º GB', maeId: null });
+    expect(cat.arvore.find((u) => u.id === c.ids.sb)).toEqual({ id: c.ids.sb, sigla: '1ª SB', maeId: c.api.ids.gb });
+    // a corporação, acima do grupamento, não entra; toda mãe citada está na árvore
+    expect(cat.arvore.some((u) => u.id === c.api.ids.raiz)).toBe(false);
+    expect(cat.arvore.every((u) => u.maeId === null || cat.arvore.some((x) => x.id === u.maeId))).toBe(true);
+    // toda unidade que atende ocorrências está na árvore
+    expect(cat.unidades.every((u) => cat.arvore.some((x) => x.id === u.id))).toBe(true);
+  });
+
   it('a mensagem segue o estado, com os textos padrão no que falta; a anulada não gera', async () => {
     const o = await nova({ relato: 'Fumaça no terreno', acionadaEm: '2027-03-10T14:05:00Z' });
     const msg = async () => (await ler<MensagemDaOcorrencia>(await c.p.desp.pedir('GET', `/api/ocorrencias/${o.id}/mensagem`))).texto;

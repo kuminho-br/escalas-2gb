@@ -57,6 +57,8 @@ import { Route as AppInstrucoesRegistrarRouteImport } from './routes/_app/instru
 import { Route as AppLaboratorioRetornosRouteImport } from './routes/_app/laboratorio.retornos'
 import { Route as AppMilitaresIndexRouteImport } from './routes/_app/militares/index'
 import { Route as AppMilitaresIdRouteImport } from './routes/_app/militares/$id'
+import { Route as AppOcorrenciasIndexRouteImport } from './routes/_app/ocorrencias/index'
+import { Route as AppOcorrenciasGuarnicoesRouteImport } from './routes/_app/ocorrencias/guarnicoes'
 import { Route as AppOcorrenciasAreaDeAtendimentoRouteImport } from './routes/_app/ocorrencias_.area-de-atendimento'
 import { Route as AppOcorrenciasClassificacaoRouteImport } from './routes/_app/ocorrencias_.classificacao'
 import { Route as AppOcorrenciasMotivosRouteImport } from './routes/_app/ocorrencias_.motivos'
@@ -319,6 +321,17 @@ const AppMilitaresIdRoute = AppMilitaresIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AppMilitaresRoute,
 } as any)
+const AppOcorrenciasIndexRoute = AppOcorrenciasIndexRouteImport.update({
+  id: '/ocorrencias/',
+  path: '/ocorrencias/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOcorrenciasGuarnicoesRoute =
+  AppOcorrenciasGuarnicoesRouteImport.update({
+    id: '/ocorrencias/guarnicoes',
+    path: '/ocorrencias/guarnicoes',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppOcorrenciasAreaDeAtendimentoRoute =
   AppOcorrenciasAreaDeAtendimentoRouteImport.update({
     id: '/ocorrencias_/area-de-atendimento',
@@ -469,6 +482,7 @@ export interface FileRoutesByFullPath {
   '/instrucoes/registrar': typeof AppInstrucoesRegistrarRoute
   '/laboratorio/retornos': typeof AppLaboratorioRetornosRoute
   '/militares/$id': typeof AppMilitaresIdRoute
+  '/ocorrencias/guarnicoes': typeof AppOcorrenciasGuarnicoesRoute
   '/ocorrencias/area-de-atendimento': typeof AppOcorrenciasAreaDeAtendimentoRoute
   '/ocorrencias/classificacao': typeof AppOcorrenciasClassificacaoRoute
   '/ocorrencias/motivos': typeof AppOcorrenciasMotivosRoute
@@ -482,6 +496,7 @@ export interface FileRoutesByFullPath {
   '/escalas/': typeof AppEscalasIndexRoute
   '/guarnicoes/': typeof AppGuarnicoesIndexRoute
   '/militares/': typeof AppMilitaresIndexRoute
+  '/ocorrencias/': typeof AppOcorrenciasIndexRoute
   '/publicacoes/': typeof AppPublicacoesIndexRoute
   '/quiz/': typeof AppQuizIndexRoute
   '/servicos/': typeof AppServicosIndexRoute
@@ -534,6 +549,7 @@ export interface FileRoutesByTo {
   '/instrucoes/registrar': typeof AppInstrucoesRegistrarRoute
   '/laboratorio/retornos': typeof AppLaboratorioRetornosRoute
   '/militares/$id': typeof AppMilitaresIdRoute
+  '/ocorrencias/guarnicoes': typeof AppOcorrenciasGuarnicoesRoute
   '/ocorrencias/area-de-atendimento': typeof AppOcorrenciasAreaDeAtendimentoRoute
   '/ocorrencias/classificacao': typeof AppOcorrenciasClassificacaoRoute
   '/ocorrencias/motivos': typeof AppOcorrenciasMotivosRoute
@@ -547,6 +563,7 @@ export interface FileRoutesByTo {
   '/escalas': typeof AppEscalasIndexRoute
   '/guarnicoes': typeof AppGuarnicoesIndexRoute
   '/militares': typeof AppMilitaresIndexRoute
+  '/ocorrencias': typeof AppOcorrenciasIndexRoute
   '/publicacoes': typeof AppPublicacoesIndexRoute
   '/quiz': typeof AppQuizIndexRoute
   '/servicos': typeof AppServicosIndexRoute
@@ -604,6 +621,7 @@ export interface FileRoutesById {
   '/_app/instrucoes_/registrar': typeof AppInstrucoesRegistrarRoute
   '/_app/laboratorio/retornos': typeof AppLaboratorioRetornosRoute
   '/_app/militares/$id': typeof AppMilitaresIdRoute
+  '/_app/ocorrencias/guarnicoes': typeof AppOcorrenciasGuarnicoesRoute
   '/_app/ocorrencias_/area-de-atendimento': typeof AppOcorrenciasAreaDeAtendimentoRoute
   '/_app/ocorrencias_/classificacao': typeof AppOcorrenciasClassificacaoRoute
   '/_app/ocorrencias_/motivos': typeof AppOcorrenciasMotivosRoute
@@ -618,6 +636,7 @@ export interface FileRoutesById {
   '/_app/escalas/': typeof AppEscalasIndexRoute
   '/_app/guarnicoes/': typeof AppGuarnicoesIndexRoute
   '/_app/militares/': typeof AppMilitaresIndexRoute
+  '/_app/ocorrencias/': typeof AppOcorrenciasIndexRoute
   '/_app/publicacoes/': typeof AppPublicacoesIndexRoute
   '/_app/quiz/': typeof AppQuizIndexRoute
   '/_app/servicos/': typeof AppServicosIndexRoute
@@ -675,6 +694,7 @@ export interface FileRouteTypes {
     | '/instrucoes/registrar'
     | '/laboratorio/retornos'
     | '/militares/$id'
+    | '/ocorrencias/guarnicoes'
     | '/ocorrencias/area-de-atendimento'
     | '/ocorrencias/classificacao'
     | '/ocorrencias/motivos'
@@ -688,6 +708,7 @@ export interface FileRouteTypes {
     | '/escalas/'
     | '/guarnicoes/'
     | '/militares/'
+    | '/ocorrencias/'
     | '/publicacoes/'
     | '/quiz/'
     | '/servicos/'
@@ -740,6 +761,7 @@ export interface FileRouteTypes {
     | '/instrucoes/registrar'
     | '/laboratorio/retornos'
     | '/militares/$id'
+    | '/ocorrencias/guarnicoes'
     | '/ocorrencias/area-de-atendimento'
     | '/ocorrencias/classificacao'
     | '/ocorrencias/motivos'
@@ -753,6 +775,7 @@ export interface FileRouteTypes {
     | '/escalas'
     | '/guarnicoes'
     | '/militares'
+    | '/ocorrencias'
     | '/publicacoes'
     | '/quiz'
     | '/servicos'
@@ -809,6 +832,7 @@ export interface FileRouteTypes {
     | '/_app/instrucoes_/registrar'
     | '/_app/laboratorio/retornos'
     | '/_app/militares/$id'
+    | '/_app/ocorrencias/guarnicoes'
     | '/_app/ocorrencias_/area-de-atendimento'
     | '/_app/ocorrencias_/classificacao'
     | '/_app/ocorrencias_/motivos'
@@ -823,6 +847,7 @@ export interface FileRouteTypes {
     | '/_app/escalas/'
     | '/_app/guarnicoes/'
     | '/_app/militares/'
+    | '/_app/ocorrencias/'
     | '/_app/publicacoes/'
     | '/_app/quiz/'
     | '/_app/servicos/'
@@ -1182,6 +1207,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMilitaresIdRouteImport
       parentRoute: typeof AppMilitaresRoute
     }
+    '/_app/ocorrencias/': {
+      id: '/_app/ocorrencias/'
+      path: '/ocorrencias'
+      fullPath: '/ocorrencias/'
+      preLoaderRoute: typeof AppOcorrenciasIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ocorrencias/guarnicoes': {
+      id: '/_app/ocorrencias/guarnicoes'
+      path: '/ocorrencias/guarnicoes'
+      fullPath: '/ocorrencias/guarnicoes'
+      preLoaderRoute: typeof AppOcorrenciasGuarnicoesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/ocorrencias_/area-de-atendimento': {
       id: '/_app/ocorrencias_/area-de-atendimento'
       path: '/ocorrencias/area-de-atendimento'
@@ -1418,6 +1457,7 @@ interface AppRouteChildren {
   AppInstrucoesPainelRoute: typeof AppInstrucoesPainelRoute
   AppInstrucoesRegistrarRoute: typeof AppInstrucoesRegistrarRoute
   AppLaboratorioRetornosRoute: typeof AppLaboratorioRetornosRoute
+  AppOcorrenciasGuarnicoesRoute: typeof AppOcorrenciasGuarnicoesRoute
   AppOcorrenciasAreaDeAtendimentoRoute: typeof AppOcorrenciasAreaDeAtendimentoRoute
   AppOcorrenciasClassificacaoRoute: typeof AppOcorrenciasClassificacaoRoute
   AppOcorrenciasMotivosRoute: typeof AppOcorrenciasMotivosRoute
@@ -1428,6 +1468,7 @@ interface AppRouteChildren {
   AppQuizAcervoRoute: typeof AppQuizAcervoRoute
   AppQuizDeficienciasRoute: typeof AppQuizDeficienciasRoute
   AppGuarnicoesIndexRoute: typeof AppGuarnicoesIndexRoute
+  AppOcorrenciasIndexRoute: typeof AppOcorrenciasIndexRoute
   AppPublicacoesIndexRoute: typeof AppPublicacoesIndexRoute
   AppQuizIndexRoute: typeof AppQuizIndexRoute
   AppConfiguracoesModelosDeGuarnicaoIdRoute: typeof AppConfiguracoesModelosDeGuarnicaoIdRoute
@@ -1475,6 +1516,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppInstrucoesPainelRoute: AppInstrucoesPainelRoute,
   AppInstrucoesRegistrarRoute: AppInstrucoesRegistrarRoute,
   AppLaboratorioRetornosRoute: AppLaboratorioRetornosRoute,
+  AppOcorrenciasGuarnicoesRoute: AppOcorrenciasGuarnicoesRoute,
   AppOcorrenciasAreaDeAtendimentoRoute: AppOcorrenciasAreaDeAtendimentoRoute,
   AppOcorrenciasClassificacaoRoute: AppOcorrenciasClassificacaoRoute,
   AppOcorrenciasMotivosRoute: AppOcorrenciasMotivosRoute,
@@ -1485,6 +1527,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppQuizAcervoRoute: AppQuizAcervoRoute,
   AppQuizDeficienciasRoute: AppQuizDeficienciasRoute,
   AppGuarnicoesIndexRoute: AppGuarnicoesIndexRoute,
+  AppOcorrenciasIndexRoute: AppOcorrenciasIndexRoute,
   AppPublicacoesIndexRoute: AppPublicacoesIndexRoute,
   AppQuizIndexRoute: AppQuizIndexRoute,
   AppConfiguracoesModelosDeGuarnicaoIdRoute:

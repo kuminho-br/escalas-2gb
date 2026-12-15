@@ -200,5 +200,7 @@ export type CatalogosDeOcorrencias = {
   motivos: (Nomeado & { contaNoMapa: ContaNoMapa; exigeClassificacao: boolean })[];
   municipios: { codigoIbge: string; nome: string; /** a SB que atende o município (só sugere) */ unidadeId: string | null }[];
   unidades: { id: string; sigla: string; atuaEmQualquerLugar: boolean }[];
+  /** O grupamento e as unidades de baixo (as em vigor), com a mãe de cada uma: a escolha da SB é pela árvore (6.45), e as unidades do meio entram como passagem. */
+  arvore: { id: string; sigla: string; maeId: string | null }[];
 };
 export type MensagemDaOcorrencia = { texto: string };
