@@ -35,7 +35,7 @@ export function AtalhoDeInstrucoes({ tamanho, acessos, fotoDaUnidade, emEvidenci
       acessos={acessos}
       destaque={!!registrar}
       para={registrar ? '/instrucoes/registrar' : '/instrucoes'}
-      marca={marca > 0 && <span role="img" aria-label={`${marca} para ler`} className="grid h-5 min-w-5 place-items-center rounded-full bg-falta px-1.5 text-apoio leading-none font-semibold text-black">{marca}</span>}
+      marca={marca > 0 && <span role="img" aria-label={`${marca} para ler`} className="v5-contador grid h-5 min-w-5 place-items-center rounded-full bg-falta px-1.5 text-apoio leading-none font-semibold text-black">{marca}</span>}
     />
   );
 }

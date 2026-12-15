@@ -74,7 +74,7 @@ export function CartaDoModulo({ chave, nome, situacao, situacaoInteira, Icone, f
         ) : modulo ? (
           <ArteDoModulo modulo={modulo} />
         ) : (
-          <Icone className="absolute -right-3 -bottom-4 size-28 text-white/10" />
+          <Icone className="icone-de-fundo absolute -right-3 -bottom-4 size-28 text-white/10" />
         )}
         <span className="brilho-da-carta absolute inset-y-0 -left-3/5 w-2/5 group-hover:left-[120%] group-focus-visible:left-[120%] motion-safe:transition-[left] motion-safe:duration-500" />
       </span>
@@ -93,7 +93,7 @@ export function CartaDoModulo({ chave, nome, situacao, situacaoInteira, Icone, f
           {emEvidenciaAte && (
             <SeloDeEvidencia ate={emEvidenciaAte} />
           )}
-          {suaFuncao && <small className="rounded-xs bg-black/45 px-1.5 text-apoio font-medium whitespace-nowrap text-white">Sua função</small>}
+          {suaFuncao && <small className="v5-marca rounded-xs bg-black/45 px-1.5 text-apoio font-medium whitespace-nowrap text-white">Sua função</small>}
           {marca && <span className="ml-auto flex-none">{marca}</span>}
         </span>
       </span>

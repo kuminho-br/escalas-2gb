@@ -8,7 +8,7 @@ import { RecadoDaEnquete } from '@/componentes/enquete/TopoDaEnquete';
 import { diaEMes } from '@/componentes/enquete/datas';
 import { Espera } from '@/componentes/resposta/Espera';
 import { useModoLaboratorio } from '@/laboratorio/useModoLaboratorio';
-import { usarTemaDaInicial } from '@/lib/tema-da-inicial';
+import { usarSempreEscuro } from '@/lib/tema-da-inicial';
 
 /** A tela de votar nos destaques (6.122): no tema escuro, sem o cabeçalho do sistema. Só no real. */
 export const Route = createFileRoute('/_app/destaques')({ component: Destaques });
@@ -17,7 +17,7 @@ export const Route = createFileRoute('/_app/destaques')({ component: Destaques }
 const A_CADA = 30_000;
 
 function Destaques() {
-  usarTemaDaInicial();
+  usarSempreEscuro();
   const emLaboratorio = useModoLaboratorio();
   const consulta = useQuery({ ...consultaMinhaEnquete, enabled: !emLaboratorio, refetchInterval: A_CADA });
   const minha = consulta.data;
