@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// 6.91: o botão de ajuda das telas de escalas. A lista de chaves é fixa; os textos são de cada unidade (herdam de cima) e o sistema traz um texto inicial.
+// 6.91: o botão de ajuda das telas de escalas (e, desde a 6.205, a do quiz). A lista de chaves é fixa; os textos são de cada unidade (herdam de cima) e o sistema traz um texto inicial.
 /** A tela ou a função que cada texto explica. O "dar função arrastando" não tem chave: a ajuda da Escala do mês e a do Efetivo por dia o explicam. */
 export const CHAVES_DE_AJUDA = [
   'grade',
@@ -17,6 +17,7 @@ export const CHAVES_DE_AJUDA = [
   'permutas',
   'lote',
   'pre-escala',
+  'quiz',
 ] as const;
 export type ChaveDeAjuda = (typeof CHAVES_DE_AJUDA)[number];
 
@@ -35,6 +36,7 @@ export const ROTULO_DA_AJUDA: Record<ChaveDeAjuda, string> = {
   permutas: 'Permutas',
   lote: 'Escalar e remover em lote',
   'pre-escala': 'Pré-escala',
+  quiz: 'Quiz da instrução',
 };
 
 export const ChaveDeAjudaEsquema = z.enum(CHAVES_DE_AJUDA);

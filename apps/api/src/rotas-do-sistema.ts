@@ -1,5 +1,5 @@
 // As rotas de negócio do sistema, montadas num lugar só: o real as monta em `/api` sobre o banco real e o Laboratório (6.59) em `/api/lab` sobre o espelho,
-// as duas vezes pela mesma lista. Quem entra de um lado entra do outro, e a rota nova nasce nos dois.
+// as duas vezes pela mesma lista. Quem entra de um lado entra do outro, e a rota nova nasce nos dois, salvo o que é só do real (`noReal`).
 import type { Hono } from 'hono';
 import type { Auth } from './auth.ts';
 import type { Banco } from './banco/banco.ts';
@@ -31,6 +31,7 @@ import { rotasOficiais } from './oficiais/rotas.ts';
 import { rotasInstrucoes } from './instrucoes/rotas.ts';
 import { rotasAjuda } from './ajuda/rotas.ts';
 import { rotasPermutas } from './permutas/rotas.ts';
+import { rotasQuiz } from './quiz/rotas.ts';
 import { rotasEscalaDoMes } from './escala/rotas.ts';
 import { rotasEnquete } from './enquete/rotas.ts';
 import { rotasGrade } from './grade/rotas.ts';
@@ -50,8 +51,8 @@ import { rotasAcesso } from './usuarios/rotas.ts';
 export interface OpcoesDasRotas {
   agora?: () => Date;
   limiteDeBuscas?: number;
-  /** As rotas das contas de usuário reais (dar nível, senha provisória, desativar): só o real. O Laboratório não as tem (404). */
-  comContas: boolean;
+  /** O que é só do real, e no Laboratório não existe (404): as contas de usuário (dar nível, senha provisória, desativar), a enquete dos destaques, as Instruções e o quiz (6.205). */
+  noReal: boolean;
 }
 
 /** Monta as rotas de negócio em `/api` da aplicação dada (a do real) ou em qualquer app que a pessoa dê: o prefixo vem de quem monta. */
@@ -62,9 +63,9 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasPedidosDaFicha(comAuth));
   app.route(prefixo, rotasNotas({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasDoLote(comAuth));
-  if (opcoes.comContas) app.route(prefixo, rotasAcesso(comAuth));
+  if (opcoes.noReal) app.route(prefixo, rotasAcesso(comAuth));
   // a enquete dos destaques (6.122) é votação de verdade: só no real
-  if (opcoes.comContas) app.route(prefixo, rotasEnquete({ ...comAuth, agora: opcoes.agora }));
+  if (opcoes.noReal) app.route(prefixo, rotasEnquete({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasServicos(comAuth));
   app.route(prefixo, rotasSituacoes(comAuth));
   app.route(prefixo, rotasFuncoesDoMilitar(comAuth));
@@ -82,7 +83,9 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasEscalas(comAuth));
   app.route(prefixo, rotasEscalaDoMes(comAuth));
   app.route(prefixo, rotasPermutas(comAuth));
-  app.route(prefixo, rotasInstrucoes(comAuth));
+  // o cronograma das instruções (6.88) e o quiz (6.118) saíram do Laboratório (6.205): só no real, com o efetivo real
+  if (opcoes.noReal) app.route(prefixo, rotasInstrucoes(comAuth));
+  if (opcoes.noReal) app.route(prefixo, rotasQuiz({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasAjuda(comAuth));
   app.route(prefixo, rotasVisualizacao({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasAvisos({ ...comAuth, agora: opcoes.agora }));

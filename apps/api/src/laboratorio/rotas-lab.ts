@@ -1,10 +1,9 @@
 // O sistema sobre o espelho (6.59): `/api/lab/*` monta as MESMAS rotas de negócio do real (`montarRotasDoSistema`), mas sobre `bancoDoEspelho` (o papel `laboratorio_app`,
-// sem acesso ao `public`) e agindo como o perfil de teste da sessão no Laboratório, não como a conta real. Não entram: login, contas e senhas (404).
+// sem acesso ao `public`) e agindo como o perfil de teste da sessão no Laboratório, não como a conta real. Não entram o que é só do real (`noReal`): login, contas e senhas, a enquete, as Instruções e o quiz (404).
 import { Hono } from 'hono';
 import type { Auth } from '../auth.ts';
 import { conferirSessao } from '../acesso.ts';
 import type { Banco } from '../banco/banco.ts';
-import { rotasQuiz } from '../quiz/rotas.ts';
 import { rotasEu } from '../rotas/eu.ts';
 import { montarRotasDoSistema } from '../rotas-do-sistema.ts';
 import { bancoDoEspelho } from './banco-do-espelho.ts';
@@ -47,8 +46,6 @@ export function rotasDoLaboratorioSobreOEspelho(dep: { banco: Banco; auth: Auth;
   // quem é o perfil em uso (o site pergunta como no real); a troca de senha não existe no Laboratório
   lab.all('/eu/senha', (c) => c.json({ erro: 'Não encontrado.' }, 404));
   lab.route('/eu', rotasEu(comAuth.banco, comAuth.auth));
-  montarRotasDoSistema(lab, comAuth, { agora: dep.agora, limiteDeBuscas: dep.limiteDeBuscas, comContas: false }, '/');
-  // o que nasce no Laboratório e ainda não existe no real: o quiz da instrução (6.118)
-  lab.route('/', rotasQuiz({ ...comAuth, agora: dep.agora }));
+  montarRotasDoSistema(lab, comAuth, { agora: dep.agora, limiteDeBuscas: dep.limiteDeBuscas, noReal: false }, '/');
   return lab;
 }

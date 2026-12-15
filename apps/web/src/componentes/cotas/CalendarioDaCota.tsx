@@ -23,8 +23,9 @@ const igual = (a: DiaDaCota[], b: DiaDaCota[]) => JSON.stringify(a) === JSON.str
 
 /**
  * "Dias da cota" (6.81): um calendário pequeno e flutuante do mês. Cada dia mostra a meta (o mínimo de militares naquele dia); clicar num dia abre ali, embaixo da semana dele,
- * o "− n +" da meta e o máximo (opcional). O "−" até zero tira a meta e o máximo do dia. O que se muda fica no rascunho e grava ao fechar (clicar fora ou Esc), só se algo mudou:
- * com erro, o calendário continua aberto com a frase do servidor. O fim de semana e o feriado da unidade aparecem marcados; a soma das metas passar do total só deixa o "Metas" âmbar.
+ * o "− n +" da meta e o máximo (opcional). O "−" até zero tira a meta e o máximo do dia. O que se muda fica no rascunho e só grava no "Salvar"; "Cancelar" desfaz, e fechar de outro jeito (clicar fora,
+ * Esc) com mudança pergunta se descarta (6.207). Com erro, o calendário continua aberto com a frase do servidor. O "+" para quando a soma das metas chega à cota; a soma que já passou dela (cópia do
+ * mês anterior, ou cota reduzida depois) só deixa o "Metas" âmbar. O fim de semana e o feriado da unidade aparecem marcados.
  */
 export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota: Cota & { id: string } }) {
   const queryClient = useQueryClient();
@@ -38,6 +39,8 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
   const [situacao, setSituacao] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [copiando, setCopiando] = useState(false);
+  // fechar com mudança: a pergunta toma o lugar dos botões, dentro do próprio calendário
+  const [perguntando, setPerguntando] = useState(false);
   const feriados = useQuery({ ...consultaFeriados(unidadeId, Number(cota.mes.slice(0, 4))), enabled: aberto });
   const feriadoDe = new Map((feriados.data ?? []).map((f) => [f.data, f.descricao]));
 
@@ -52,6 +55,7 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
       setEscolhido(null);
       setErro(null);
       setSituacao(null);
+      setPerguntando(false);
       setAberto(true);
       return;
     }
@@ -60,7 +64,7 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
       setAberto(false);
       return;
     }
-    void gravar();
+    setPerguntando(true);
   }
 
   async function gravar() {
@@ -149,7 +153,8 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
   const semanas = Array.from({ length: celulas.length / 7 }, (_, i) => celulas.slice(i * 7, i * 7 + 7));
 
   return (
-    <Popover.Root open={aberto} onOpenChange={aoMudarAberto}>
+    // modal: o clique fora não chega à página (a seta do mês ou o menu trocariam a tela junto com a pergunta, e o rascunho se perderia)
+    <Popover.Root modal open={aberto} onOpenChange={aoMudarAberto}>
       <Popover.Trigger asChild>
         <Button type="button" size="sm" variant="secundario" aria-label={`Dias da cota de ${cota.servico}`}>
           Dias da cota
@@ -163,6 +168,12 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
           sticky="always"
           aria-label={`Dias da cota de ${cota.servico}`}
           onInteractOutside={(e) => salvando && e.preventDefault()}
+          // com a pergunta na tela, o Esc volta à edição
+          onEscapeKeyDown={(e) => {
+            if (!perguntando) return;
+            e.preventDefault();
+            setPerguntando(false);
+          }}
           className="z-50 grid max-h-(--radix-popover-content-available-height) w-[min(22rem,calc(100vw-2rem))] gap-3 overflow-y-auto rounded-controle border border-linha bg-superficie p-3 font-sans text-tinta shadow-por-cima"
         >
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -187,7 +198,7 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
                     {semana.map((data, j) => (data ? <Dia key={data} data={data} meta={rascunho[data]?.minimo ?? 0} cor={cota.cor} feriado={feriadoDe.get(data)} escolhido={escolhido === data} aoEscolher={() => setEscolhido((atual) => (atual === data ? null : data))} /> : <span key={`b${j}`} />))}
                   </div>
                   {escolhido && semana.includes(escolhido) && (
-                    <ControleDoDia data={escolhido} dia={rascunho[escolhido]} feriado={feriadoDe.get(escolhido)} aoMudarMeta={(n) => mudarMeta(escolhido, n)} aoMudarMaximo={(t) => mudarMaximo(escolhido, t)} aoSairDoMaximo={() => acertarMaximo(escolhido)} />
+                    <ControleDoDia data={escolhido} dia={rascunho[escolhido]} falta={Math.max(0, cota.quantidade - soma)} feriado={feriadoDe.get(escolhido)} aoMudarMeta={(n) => mudarMeta(escolhido, n)} aoMudarMaximo={(t) => mudarMaximo(escolhido, t)} aoSairDoMaximo={() => acertarMaximo(escolhido)} />
                   )}
                 </div>
               ))}
@@ -195,12 +206,23 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
           </div>
 
           {situacao && <p role="status" className="text-apoio text-apagado">{situacao}</p>}
-          {erro && (
-            <div className="grid gap-2">
-              <p role="alert" className="text-apoio text-alerta">{erro}</p>
-              <Button type="button" size="sm" variant="discreto" disabled={salvando} onClick={() => setAberto(false)}>Descartar as mudanças e fechar</Button>
-            </div>
-          )}
+          {erro && <p role="alert" className="text-apoio text-alerta">{erro}</p>}
+
+          {/* o pé fica à vista com o mês rolado */}
+          <div className="sticky -bottom-3 -mx-3 -mb-3 flex flex-wrap items-center justify-end gap-2 border-t border-linha bg-superficie px-3 py-2">
+            {perguntando ? (
+              <>
+                <p role="status" className="mr-auto text-apoio font-medium">Descartar as mudanças dos dias?</p>
+                <Button type="button" size="sm" variant="secundario" autoFocus onClick={() => setPerguntando(false)}>Continuar editando</Button>
+                <Button type="button" size="sm" variant="perigoso" onClick={() => setAberto(false)}>Descartar</Button>
+              </>
+            ) : (
+              <>
+                <Button type="button" size="sm" variant="discreto" disabled={salvando} onClick={() => setAberto(false)}>Cancelar</Button>
+                <Button type="button" size="sm" disabled={salvando || !mudou} onClick={() => void gravar()}>Salvar</Button>
+              </>
+            )}
+          </div>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -237,14 +259,14 @@ function Dia({ data, meta, cor, feriado, escolhido, aoEscolher }: { data: string
 }
 
 /** O controle do dia escolhido, logo abaixo da semana dele: o "− n +" da meta e o máximo (que só existe com meta). */
-function ControleDoDia({ data, dia, feriado, aoMudarMeta, aoMudarMaximo, aoSairDoMaximo }: { data: string; dia: { minimo: number; maximo: number | null } | undefined; feriado: string | undefined; aoMudarMeta: (n: number) => void; aoMudarMaximo: (texto: string) => void; aoSairDoMaximo: () => void }) {
+function ControleDoDia({ data, dia, falta, feriado, aoMudarMeta, aoMudarMaximo, aoSairDoMaximo }: { data: string; dia: { minimo: number; maximo: number | null } | undefined; /** quanto a soma das metas ainda pode subir até a cota */ falta: number; feriado: string | undefined; aoMudarMeta: (n: number) => void; aoMudarMaximo: (texto: string) => void; aoSairDoMaximo: () => void }) {
   const n = Number(data.slice(8, 10));
   const meta = dia?.minimo ?? 0;
   return (
     <div className="grid gap-2 rounded-controle border border-linha bg-fundo p-2">
       <p className="text-apoio text-apagado">{`Dia ${n}, ${diaDaSemanaPorExtenso(data)}.${feriado ? ` Feriado: ${feriado}.` : ''}`}</p>
       <div className="flex flex-wrap items-center gap-3">
-        <Contador rotulo={`Meta do dia ${n}`} valor={meta} minimo={0} maximo={10000} aoMudar={aoMudarMeta} />
+        <Contador rotulo={`Meta do dia ${n}`} valor={meta} minimo={0} maximo={Math.min(10000, meta + falta)} aoMudar={aoMudarMeta} />
         <div className="flex items-center gap-2">
           <Label htmlFor={`maximo-${data}`} className="text-apoio text-apagado">Máximo</Label>
           <Input
@@ -262,6 +284,7 @@ function ControleDoDia({ data, dia, feriado, aoMudarMeta, aoMudarMaximo, aoSairD
           />
         </div>
       </div>
+      {falta === 0 && <p className="text-apoio text-pendencia">A soma das metas chegou à cota do mês.</p>}
     </div>
   );
 }

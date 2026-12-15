@@ -21,6 +21,7 @@ import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
+import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { mesAtual } from '@/lib/meses';
 import { Moldura } from '@/componentes/Moldura';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
@@ -41,7 +42,9 @@ function Cotas() {
   const travado = useTravadoPor(eu.unidade.id, 'cotas');
   const soConsulta = eu.soConsulta || travado !== null;
   const queryClient = useQueryClient();
-  const [mes, setMes] = useState(Route.useSearch().mes ?? mesAtual());
+  // abre no último mês visto, como a Escala do mês (6.207); o mês do endereço vence
+  const busca = Route.useSearch();
+  const [mes, setMes] = useState(() => busca.mes ?? mesLembrado() ?? mesAtual());
   const cotas = useQuery(consultaCotas(eu.unidade.id, mes));
   // 6.202: as das unidades de baixo, só para ver; pedem o nível nesta unidade (na só de consulta, nem se pedem)
   const abaixo = useQuery({ ...consultaCotasAbaixo(eu.unidade.id, mes), enabled: !eu.soConsulta });
@@ -109,7 +112,7 @@ function Cotas() {
         <div className="flex flex-wrap items-end gap-4 border-b border-linha p-4">
           <div className="grid gap-1.5">
             <Label htmlFor="cotas-mes">Mês</Label>
-            <CampoDeMes id="cotas-mes" valor={mes} aoMudar={setMes} />
+            <CampoDeMes id="cotas-mes" valor={mes} aoMudar={(m) => { lembrarMes(m); setMes(m); }} />
           </div>
           {/* o destino é de quem grava (adicionar e copiar); na consulta não há nada para gravar */}
           {!soConsulta && <p className="pb-2 text-sm text-apagado">Destino: {eu.unidade.sigla}</p>}
