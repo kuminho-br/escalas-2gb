@@ -2,7 +2,7 @@ import type { ImagemDoModulo } from 'contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { criarApp } from '../src/app.ts';
 import type { Banco } from '../src/banco/banco.ts';
-import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+import { entrarComo, montarApi, URL_BASE, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
 // 6.183, Tarefa 1: as imagens dos módulos. Cenário fictício (D7): o 2º GB (gestorGb) e a 1ª SB embaixo dele (gestorSb); o escalante da 1ª SB e o militar comum. O relógio é injetado.
 let api: ApiDeTeste;
@@ -12,6 +12,8 @@ let gb: string;
 let sb: string;
 /** Os comandos que as transações mandaram ao banco, na ordem. */
 const comandos: { sql: string; params: unknown[] }[] = [];
+/** O SQL das consultas feitas fora de transação (as leituras das rotas GET), na ordem. */
+const leituras: string[] = [];
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
 const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 1, 2, 3]);
 const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20]);
@@ -36,7 +38,7 @@ const erro = async (r: Response, status: number, frase?: string) => {
 
 beforeAll(async () => {
   api = await montarApi(({ banco, auth }) => {
-    const registrando: Banco = { ...banco, transacao: (fn) => banco.transacao((tx) => fn({ ...tx, query: ((sql: string, params?: unknown[]) => { comandos.push({ sql, params: params ?? [] }); return tx.query(sql, params); }) as typeof tx.query })) };
+    const registrando: Banco = { ...banco, query: ((sql: string, params?: unknown[]) => { leituras.push(sql); return banco.query(sql, params); }) as Banco['query'], transacao: (fn) => banco.transacao((tx) => fn({ ...tx, query: ((sql: string, params?: unknown[]) => { comandos.push({ sql, params: params ?? [] }); return tx.query(sql, params); }) as typeof tx.query })) };
     return criarApp({ banco: registrando, auth, limiteDeBuscas: Infinity, agora: () => relogio });
   });
   gb = api.ids.gb;
@@ -183,3 +185,47 @@ describe('as imagens dos módulos (6.183)', () => {
     expect(m.imagens.find((i) => i.modulo === 'minha-ficha')).toMatchObject({ origem: 'herdada', daUnidade: { sigla: '2º GB' } });
   });
 });
+
+// 6.213: a imagem do módulo vai com ETag e cache; com o mesmo ETag a resposta é 304 e o conteúdo (bytea) nem é lido do banco
+describe('a imagem do módulo com 304 e cache (6.213)', () => {
+  const LE_O_CONTEUDO = 'select tipo, conteudo from arquivo';
+  const pedirImagem = (u: string, extra = '', cabecalhos: Record<string, string> = {}) => api.pedir('semPapel', 'GET', `/api/modulos/visualizacao/imagem?unidade=${u}${extra}`, undefined, cabecalhos);
+
+  it('com o If-None-Match igual, responde 304 sem corpo e sem ler o conteúdo da foto', async () => {
+    await por('gestorGb', gb, 'visualizacao', form('foto.png', 'image/png', PNG));
+    const primeira = await pedirImagem(sb);
+    expect(primeira.status).toBe(200);
+    const etag = primeira.headers.get('etag')!;
+    expect(leituras.some((q) => q.includes(LE_O_CONTEUDO))).toBe(true);
+    leituras.length = 0;
+    const segunda = await pedirImagem(sb, '', { 'If-None-Match': etag });
+    expect(segunda.status).toBe(304);
+    expect(await segunda.text()).toBe('');
+    expect(segunda.headers.get('etag')).toBe(etag);
+    expect(segunda.headers.get('cache-control')).toBe('private, max-age=3600');
+    expect(leituras.filter((q) => q.includes(LE_O_CONTEUDO))).toEqual([]);
+  });
+
+  it('com outro ETag (a foto foi trocada), responde 200 com a foto nova', async () => {
+    await por('gestorGb', gb, 'visualizacao', form('foto.png', 'image/png', PNG));
+    const antigo = (await pedirImagem(sb)).headers.get('etag')!;
+    await por('gestorGb', gb, 'visualizacao', form('nova.jpg', 'image/jpeg', JPG));
+    const r = await pedirImagem(sb, '', { 'If-None-Match': antigo });
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toBe('image/jpeg');
+  });
+
+  it('o endereço com `&v=` (muda a cada troca) vai com cache de um dia e imutável; sem ele, uma hora', async () => {
+    await por('gestorGb', gb, 'visualizacao', form('foto.png', 'image/png', PNG));
+    expect((await pedirImagem(sb, '&v=2027-03-10T15:00:00.000Z')).headers.get('cache-control')).toBe('private, max-age=86400, immutable');
+    expect((await pedirImagem(sb)).headers.get('cache-control')).toBe('private, max-age=3600');
+  });
+
+  it('sem sessão a imagem continua recusada, mesmo com o ETag', async () => {
+    await por('gestorGb', gb, 'visualizacao', form('foto.png', 'image/png', PNG));
+    const etag = (await pedirImagem(sb)).headers.get('etag')!;
+    const r = await api.app.request(`${URL_BASE}/api/modulos/visualizacao/imagem?unidade=${sb}`, { headers: { Origin: URL_BASE, 'If-None-Match': etag } });
+    expect(r.status).toBe(401);
+  });
+});
+

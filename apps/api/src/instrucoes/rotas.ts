@@ -11,7 +11,7 @@ import { diaDeServicoDe, noDiaDeServico } from '../escala/dia-de-servico.ts';
 import { adjuntoEscalado, deServicoNoDia, gravarAplicacao, lerAplicacao, MSG_SO_NO_PROPRIO_DIA, podeRegistrar, RecusaDoAdjuntoQueSaiu } from './aplicacao.ts';
 import { apagarFotos, apagarFotosDoMes, ehSictDe, fotoDaUnidade, guardarFoto, mesesComFoto, MSG_FOTO_NAO_ENCONTRADA, podeApagarFoto } from './fotos.ts';
 import { painelDaSemana } from './painel.ts';
-import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE, respostaDoArquivo } from './arquivos.ts';
+import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE, responderArquivo, CACHE_DO_ARQUIVO } from './arquivos.ts';
 import { cadeiaDaUnidade, configDoAdjunto, instrucoesDaUnidade, lerInstrucao, lotacaoVigente, militarVeAUnidade, minhasInstrucoes, unidadeDaInstrucao, vigentesNaUnidade } from './cronograma.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
 
@@ -167,7 +167,8 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const militarId = await militarDaConta(c);
     const pode = (await temPapel(dep.banco, c.get('usuarioId'), a.unidadeId, CADASTRO, hoje)) || (!!militarId && (await militarVeAUnidade(dep.banco, militarId, a.unidadeId, hoje)));
     if (!pode) return c.json({ erro: 'Você não tem acesso a este arquivo.' }, 403);
-    return respostaDoArquivo(a);
+    // 6.213: o arquivo de um material não muda (trocar é arquivo novo): uma hora no navegador e, passada ela, 304 sem ler o conteúdo
+    return (await responderArquivo(dep.banco, c.req.raw, a, CACHE_DO_ARQUIVO)) ?? c.json({ erro: 'Arquivo não encontrado.' }, 404);
   });
 
   // ---- o que o militar vê e a leitura ----
@@ -296,7 +297,7 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const pode = (await podeRegistrar(dep.banco, unidadeId, foto.data, usuarioId)) || (await temPapel(dep.banco, usuarioId, unidadeId, CADASTRO, hojeRecife())) || (await ehSictDe(dep.banco, usuarioId, unidadeId));
     if (!pode) return c.json({ erro: 'Você não tem acesso a esta foto.' }, 403);
     const a = foto.arquivoId ? await lerArquivo(dep.banco, foto.arquivoId) : null;
-    return a ? respostaDoArquivo(a, 'inline') : c.json({ erro: MSG_FOTO_NAO_ENCONTRADA }, 404);
+    return (a ? await responderArquivo(dep.banco, c.req.raw, a, CACHE_DO_ARQUIVO, 'inline') : null) ?? c.json({ erro: MSG_FOTO_NAO_ENCONTRADA }, 404);
   });
   r.delete('/unidades/:u/aplicacao/fotos/:id', async (c) => {
     const unidadeId = await unidadeDoCaminho(c);

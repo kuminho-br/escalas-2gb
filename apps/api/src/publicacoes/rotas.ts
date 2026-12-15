@@ -6,7 +6,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
-import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, respostaDoArquivo, TAMANHO_MAXIMO, tipoAceito } from '../instrucoes/arquivos.ts';
+import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, responderArquivo, TAMANHO_MAXIMO, tipoAceito } from '../instrucoes/arquivos.ts';
 import { enderecoDoTitulo, enderecoLivre } from './endereco.ts';
 import { noAr, ondePublicar, podePublicarNa, podeVerPublicacao, publicacaoDoEndereco, publicacoesVisiveis } from './publicacoes.ts';
 
@@ -159,7 +159,8 @@ export function rotasPublicacoes(dep: { banco: Banco; auth: Auth; agora?: () => 
         ? (await dep.banco.query<{ a: string | null }>(`select ${onde === 'capa' ? 'capa_id' : 'anexo_arquivo_id'} as a from publicacao where id = $1 and retirada_em is null`, [id])).rows[0]?.a
         : null;
       const a = arquivoId ? await lerArquivo(dep.banco, arquivoId) : null;
-      return a ? respostaDoArquivo(a, onde === 'capa' ? 'inline' : 'attachment') : naoAchada(c);
+      // 6.213: com ETag e sempre revalidando (`no-cache`): sem mudança é 304 sem ler o conteúdo, e a retirada da publicação vale na hora
+      return (a ? await responderArquivo(dep.banco, c.req.raw, a, 'private, no-cache', onde === 'capa' ? 'inline' : 'attachment') : null) ?? naoAchada(c);
     });
   }
 

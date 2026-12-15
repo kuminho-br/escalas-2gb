@@ -1,4 +1,5 @@
 // O depósito de arquivos (6.88): o conteúdo fica no Postgres (`bytea`), até 4 MB, porque um pedido na Vercel vai até 4,5 MB. Serve ao material da instrução agora e às fotos e ao Acervo depois.
+import { createHash } from 'node:crypto';
 import type { Consulta } from '../banco/banco.ts';
 
 import { LIMITE_DO_ARQUIVO, MSG_ARQUIVO_GRANDE, MSG_ARQUIVO_TIPO } from 'contratos';
@@ -41,19 +42,40 @@ export async function guardarArquivo(tx: Consulta, unidadeId: string, usuarioId:
   return { id: rows[0]!.id, nome, tipo, tamanho: f.conteudo.byteLength };
 }
 
-/** O arquivo com o conteúdo e a unidade dona (quem chama confere o acesso a ela); null se não existe. */
-export async function lerArquivo(c: Consulta, id: string): Promise<{ unidadeId: string; nome: string; tipo: string; conteudo: Uint8Array } | null> {
-  const r = (await c.query<{ unidade_id: string; nome: string; tipo: string; conteudo: Uint8Array }>('select unidade_id, nome, tipo, conteudo from arquivo where id = $1', [id])).rows[0];
-  return r ? { unidadeId: r.unidade_id, nome: r.nome, tipo: r.tipo, conteudo: r.conteudo } : null;
+/** O cache do arquivo de uma instrução e da foto de um registro (6.213): uma hora no navegador; o conteúdo de um arquivo nunca muda. */
+export const CACHE_DO_ARQUIVO = 'private, max-age=3600';
+
+export type ArquivoSemConteudo = { id: string; unidadeId: string; nome: string; tipo: string };
+
+/** O arquivo sem o conteúdo (6.213): a unidade dona, o nome e o tipo, para conferir o acesso e o ETag sem trazer os bytes; null se não existe. */
+export async function lerArquivo(c: Consulta, id: string): Promise<ArquivoSemConteudo | null> {
+  const r = (await c.query<{ unidade_id: string; nome: string; tipo: string }>('select unidade_id, nome, tipo from arquivo where id = $1', [id])).rows[0];
+  return r ? { id, unidadeId: r.unidade_id, nome: r.nome, tipo: r.tipo } : null;
 }
 
-/** A resposta com o arquivo: o nome no cabeçalho (com o de reserva sem acentos), sem guardar no navegador e sem adivinhar o tipo. `inline` mostra na própria página (a capa de uma publicação). */
-export function respostaDoArquivo(a: { nome: string; tipo: string; conteudo: Uint8Array }, disposicao: 'attachment' | 'inline' = 'attachment'): Response {
+/** O ETag do arquivo: o conteúdo de um arquivo nunca muda (trocar é arquivo novo, com id novo), então o id basta; vai em resumo, para não mostrar o id do depósito. */
+export const etagDoArquivo = (id: string): string => `"${createHash('sha256').update(`arquivo:${id}`).digest('base64url').slice(0, 22)}"`;
+
+/** O `If-None-Match` do pedido aceita este ETag? (um ETag, uma lista deles ou `*`; o fraco `W/` vale igual) */
+export function etagConfere(pedido: Request, etag: string): boolean {
+  const lista = pedido.headers.get('if-none-match');
+  if (!lista) return false;
+  return lista.split(',').map((x) => x.trim().replace(/^W\//, '')).some((x) => x === '*' || x === etag);
+}
+
+/**
+ * A resposta com o arquivo (6.213): o nome no cabeçalho (com o de reserva sem acentos), sem adivinhar o tipo, com ETag. Com o mesmo ETag no pedido, 304 sem ler o conteúdo do banco (só quem chama já conferiu o
+ * acesso). `cache`: o `Cache-Control` (as instruções e as fotos guardam uma hora; as publicações revalidam sempre, para a retirada valer na hora). `inline` mostra na própria página.
+ */
+export async function responderArquivo(c: Consulta, pedido: Request, a: ArquivoSemConteudo, cache: string, disposicao: 'attachment' | 'inline' = 'attachment'): Promise<Response | null> {
+  const etag = etagDoArquivo(a.id);
+  const comuns = { 'Cache-Control': cache, ETag: etag, 'X-Content-Type-Options': 'nosniff' };
+  if (etagConfere(pedido, etag)) return new Response(null, { status: 304, headers: comuns });
+  const conteudo = (await c.query<{ conteudo: Uint8Array }>('select conteudo from arquivo where id = $1', [a.id])).rows[0]?.conteudo;
+  if (!conteudo) return null;
   const ascii = a.nome.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
-  const completo = encodeURIComponent(a.nome).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
-  return new Response(new Uint8Array(a.conteudo), {
-    headers: { 'Content-Type': a.tipo, 'Content-Disposition': `${disposicao}; filename="${ascii}"; filename*=UTF-8''${completo}`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
-  });
+  const completo = encodeURIComponent(a.nome).replace(/['()*]/g, (x) => '%' + x.charCodeAt(0).toString(16).toUpperCase());
+  return new Response(new Uint8Array(conteudo), { headers: { 'Content-Type': a.tipo, 'Content-Disposition': `${disposicao}; filename="${ascii}"; filename*=UTF-8''${completo}`, ...comuns } });
 }
 
 /** Apaga o arquivo; os materiais que o usavam ficam, marcados como "arquivo apagado". */
