@@ -54,8 +54,8 @@ async function temAcesso(c: Consulta, p: Pessoa): Promise<boolean> {
 }
 
 /** As guarnições de cada ocorrência (a viatura ou o nome) e o primeiro "chegou ao local" e o último "saiu do local" entre elas. */
-async function guarnicoesDas(c: Consulta, ocorrenciaIds: string[]): Promise<Map<string, { nomes: string[]; chegou: number | null; saiu: number | null }>> {
-  const mapa = new Map<string, { nomes: string[]; chegou: number | null; saiu: number | null }>();
+async function guarnicoesDas(c: Consulta, ocorrenciaIds: string[]): Promise<Map<string, { nomes: string[]; chegou: number | null; saiu: number | null; semSaida: boolean }>> {
+  const mapa = new Map<string, { nomes: string[]; chegou: number | null; saiu: number | null; semSaida: boolean }>();
   if (!ocorrenciaIds.length) return mapa;
   const { rows } = await c.query<{ ocorrencia_id: string; nome: string; chegou_ao_local: Date | string | null; saiu_do_local: Date | string | null }>(
     `select e.ocorrencia_id, coalesce(v.viatura, g.nome) as nome, e.chegou_ao_local, e.saiu_do_local
@@ -65,12 +65,14 @@ async function guarnicoesDas(c: Consulta, ocorrenciaIds: string[]): Promise<Map<
     [ocorrenciaIds],
   );
   for (const r of rows) {
-    const m = mapa.get(r.ocorrencia_id) ?? { nomes: [], chegou: null, saiu: null };
+    const m = mapa.get(r.ocorrencia_id) ?? { nomes: [], chegou: null, saiu: null, semSaida: false };
     if (!m.nomes.includes(r.nome)) m.nomes.push(r.nome);
     const chegou = r.chegou_ao_local ? new Date(r.chegou_ao_local).getTime() : null;
     const saiu = r.saiu_do_local ? new Date(r.saiu_do_local).getTime() : null;
     if (chegou !== null && (m.chegou === null || chegou < m.chegou)) m.chegou = chegou;
     if (saiu !== null && (m.saiu === null || saiu > m.saiu)) m.saiu = saiu;
+    // uma guarnição que chegou e não marcou a saída deixa o tempo sem fim: em branco, e não o das outras
+    if (chegou !== null && saiu === null) m.semSaida = true;
     mapa.set(r.ocorrencia_id, m);
   }
   for (const m of mapa.values()) m.nomes.sort(emOrdem);
@@ -151,7 +153,7 @@ export async function incendiosDoDia(c: Consulta, p: Pessoa, dia: string): Promi
     return {
       id: l.id, acionadaEm: iso(l.acionada_em), municipio: l.municipio, sbSigla: l.sigla, subgrupo: l.subgrupo!,
       area: l.area_atingida !== null && l.area_unidade ? { valor: Number(l.area_atingida), unidade: l.area_unidade } : null,
-      tempoDeAtuacaoMinutos: g && g.chegou !== null && g.saiu !== null && g.saiu >= g.chegou ? Math.round((g.saiu - g.chegou) / 60_000) : null,
+      tempoDeAtuacaoMinutos: g && !g.semSaida && g.chegou !== null && g.saiu !== null && g.saiu >= g.chegou ? Math.round((g.saiu - g.chegou) / 60_000) : null,
       guarnicoes: g?.nomes ?? [],
     };
   });

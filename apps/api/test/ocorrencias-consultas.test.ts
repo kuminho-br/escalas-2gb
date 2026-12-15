@@ -62,6 +62,8 @@ beforeAll(async () => {
   await empenho(o.mata!, c.ids.abt, '10:05', '11:40');
   await empenho(o.mata!, c.ids.ur, '09:50', '11:00');
   await empenho(o.outraSb!, c.ids.apoio, '14:10', null);
+  // a UR chega e sai (14:05 às 14:50), a de apoio chega e esquece de marcar a saída: o tempo não pode ser só o da UR
+  await empenho(o.outraSb!, c.ids.ur, '14:05', '14:50');
   // a SB 10 existe só para a ordem das colunas ("10ª SB" depois da "2ª SB")
   await nova('naSb10', { unidade_id: ids.sb3, acionada_em: recife(DIA, '16:00') });
   await fim('naSb10', 'Destaque', recife(DIA, '16:30'));
@@ -207,7 +209,7 @@ describe('os Incêndios florestais', () => {
     expect(todos).not.toContain(o.ontem);
   });
 
-  it('sem os dois horários o tempo de atuação fica em branco', async () => {
+  it('se uma guarnição chegou e não marcou a saída, o tempo de atuação fica em branco, e não o das outras', async () => {
     const todos = (await ler<IncendiosFlorestais>(await pedirComo('gestorGb', `incendios-florestais?dia=${DIA}`))).incendios;
     expect(todos.find((i) => i.id === o.outraSb)).toMatchObject({ tempoDeAtuacaoMinutos: null, area: { valor: 400, unidade: 'm2' }, sbSigla: '2ª SB' });
   });
