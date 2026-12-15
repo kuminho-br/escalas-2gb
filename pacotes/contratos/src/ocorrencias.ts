@@ -15,7 +15,7 @@
 //   DELETE /empenhos/:id/horarios/:horario  (o "Desfazer": só o último) -> Ocorrencia
 //   PUT    /empenhos/:id/militares         MilitaresDoEmpenho       -> Ocorrencia
 //   POST   /guarnicoes/:id/baixa           BaixaDaGuarnicao         -> { id }
-//   POST   /guarnicoes/:id/voltou                                   -> { id }
+//   POST   /guarnicoes/:id/voltou          VoltaDaGuarnicao (opcional) -> { id }
 //   POST   /ocorrencias/despacho/assumir                            -> ServicoDeOcorrencias['eu']
 // As gravações levam, se a pessoa estava sem sinal, o cabeçalho `X-Chave-Do-Pedido` (um uuid): a repetição de uma chave já gravada responde 200 `{ repetido: true }`, sem gravar de novo (6.210.5). A ocorrência, o andamento e o empenho aceitam o `id` gerado no aparelho.
 // Recusas: 400 com `erro` (e `campos` no formulário), 403 sem acesso, 404 não existe, 409 estado que não permite.
@@ -111,8 +111,11 @@ export const NovoHorario = z.object({ horario: z.enum(HORARIOS_DA_GUARNICAO), em
 export type NovoHorario = z.input<typeof NovoHorario>;
 export const MilitaresDoEmpenho = z.object({ militares: z.array(z.object({ militarId: Id, funcaoId: Id.nullable() })).max(30) });
 export type MilitaresDoEmpenho = z.input<typeof MilitaresDoEmpenho>;
-export const BaixaDaGuarnicao = z.object({ motivo: z.string().trim().min(1, 'Diga o motivo.').max(300, 'Use no máximo 300 caracteres.'), previsaoDeVolta: Instante.nullable().optional() });
+export const BaixaDaGuarnicao = z.object({ /** A hora do toque (a fila sem sinal): sem ela, vale a do servidor. */ em: Instante.optional(), motivo: z.string().trim().min(1, 'Diga o motivo.').max(300, 'Use no máximo 300 caracteres.'), previsaoDeVolta: Instante.nullable().optional() });
 export type BaixaDaGuarnicao = z.input<typeof BaixaDaGuarnicao>;
+/** A volta ao serviço: o corpo é opcional, e a hora do toque (a fila sem sinal) vale no lugar da do servidor. */
+export const VoltaDaGuarnicao = z.object({ em: Instante.optional() });
+export type VoltaDaGuarnicao = z.input<typeof VoltaDaGuarnicao>;
 
 // ---- as saídas ----
 export type Nomeado = { id: string; nome: string };

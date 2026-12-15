@@ -17,10 +17,10 @@ export type AcaoDaFila =
   | { tipo: 'horario'; empenhoId: string; corpo: NovoHorario }
   | { tipo: 'desfazer'; empenhoId: string; horario: HorarioDaGuarnicao }
   | { tipo: 'baixar'; guarnicaoId: string; corpo: BaixaDaGuarnicao }
-  | { tipo: 'voltou'; guarnicaoId: string };
+  | { tipo: 'voltou'; guarnicaoId: string; /** a hora do toque: a volta vale a hora em que a pessoa tocou, e não a do envio */ em?: string };
 
 /** Um item da fila: a chave do pedido (o uuid que a API reserva), a hora em que a pessoa fez, a ação e, se o servidor recusou na chegada, a frase dele. */
-export type ItemDaFila = { chave: string; feitoEm: string; acao: AcaoDaFila; recusa: string | null };
+export type ItemDaFila = { chave: string; feitoEm: string; acao: AcaoDaFila; recusa: string | null; /** quantas vezes o servidor respondeu com erro 5xx a este item (depois de algumas, vai para "Não entraram") */ falhas?: number };
 
 /** O que a tela ainda não tem do servidor, para o selo "Não enviado". */
 export type Pendentes = { ocorrencias: Set<string>; andamentos: Set<string>; empenhos: Set<string>; /** `${empenhoId}:${horario}` */ horarios: Set<string>; guarnicoes: Set<string> };
@@ -40,7 +40,7 @@ export function rotaDoItem(a: AcaoDaFila): { metodo: 'POST' | 'PATCH' | 'DELETE'
     case 'horario': return { metodo: 'POST', caminho: `/api/empenhos/${a.empenhoId}/horarios`, corpo: a.corpo };
     case 'desfazer': return { metodo: 'DELETE', caminho: `/api/empenhos/${a.empenhoId}/horarios/${a.horario}` };
     case 'baixar': return { metodo: 'POST', caminho: `/api/guarnicoes/${a.guarnicaoId}/baixa`, corpo: a.corpo };
-    case 'voltou': return { metodo: 'POST', caminho: `/api/guarnicoes/${a.guarnicaoId}/voltou` };
+    case 'voltou': return { metodo: 'POST', caminho: `/api/guarnicoes/${a.guarnicaoId}/voltou`, ...(a.em ? { corpo: { em: a.em } } : {}) };
   }
 }
 
@@ -53,6 +53,8 @@ export function horaDoItem(item: ItemDaFila): string {
     case 'finalizar': return a.corpo.encerradaEm;
     case 'empenhar': return a.corpo.empenhadaEm ?? item.feitoEm;
     case 'horario': return a.corpo.em;
+    case 'baixar': return a.corpo.em ?? item.feitoEm;
+    case 'voltou': return a.em ?? item.feitoEm;
     default: return item.feitoEm;
   }
 }
@@ -273,7 +275,7 @@ export function aplicarFila(servico: ServicoDeOcorrencias, itens: ItemDaFila[], 
         const g = guarnicoes.find((x) => x.id === a.guarnicaoId);
         if (!g || g.baixa) break;
         trocarGuarnicao(g.id, (x) => ({
-          ...x, baixa: { motivo: a.corpo.motivo, desde: item.feitoEm, previsaoDeVolta: a.corpo.previsaoDeVolta ?? null },
+          ...x, baixa: { motivo: a.corpo.motivo, desde: a.corpo.em ?? item.feitoEm, previsaoDeVolta: a.corpo.previsaoDeVolta ?? null },
           situacao: { tipo: 'indisponivel', motivo: `Baixada: ${a.corpo.motivo}` },
         }));
         pendentes.guarnicoes.add(g.id);

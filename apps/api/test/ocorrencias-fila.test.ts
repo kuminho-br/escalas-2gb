@@ -25,6 +25,7 @@ const corpoDe = async <T>(r: Response, status: number): Promise<T> => {
 const comChave = (quem: Quem, metodo: string, caminho: string, corpo: unknown, chave: string = randomUUID()) => c.p[quem].pedir(metodo, caminho, corpo, { [CABECALHO_DA_CHAVE]: chave });
 const nova = async (extra: Record<string, unknown> = {}) =>
   corpoDe<Ocorrencia>(await c.p.desp.pedir('POST', '/api/ocorrencias', { unidadeId: c.ids.sb, codigoIbge: '2600001', naturezaId: c.ids.natureza, ...extra }), 201);
+const erroDe = async (r: Response, status: number) => ((await corpoDe<{ erro: string }>(r, status)).erro);
 const quantos = async (tabela: string) => Number((await c.api.banco.query<{ n: string }>(`select count(*) as n from ${tabela}`)).rows[0]!.n);
 
 describe('a chave do pedido', () => {
@@ -109,6 +110,27 @@ describe('a chave do pedido', () => {
     const respostas = await Promise.all([1, 2].map(() => comChave('desp', 'POST', `/api/ocorrencias/${o.id}/andamentos`, { quando: ANTES, situacao: 'Ao mesmo tempo' }, chave)));
     expect(respostas.map((r) => r.status)).toEqual([200, 200]);
     expect((await c.api.banco.query('select 1 from ocorrencia_andamento where ocorrencia_id = $1', [o.id])).rows).toHaveLength(1);
+  });
+
+  it('a baixa e a volta levam a hora do toque, e não a do envio; no futuro é recusada', async () => {
+    const baixa = (corpo: unknown, chave = randomUUID()) => comChave('chefe', 'POST', `/api/guarnicoes/${c.ids.abt}/baixa`, corpo, chave);
+    expect(await erroDe(await baixa({ motivo: 'Pane na bomba', em: '2027-03-10T16:00:00Z' }), 400)).toBe('A hora não pode ser no futuro.');
+    await corpoDe(await baixa({ motivo: 'Pane na bomba', em: '2027-03-10T13:00:00Z' }), 200);
+    const l = (await c.api.banco.query<{ desde: Date }>('select desde from guarnicao_baixa where guarnicao_id = $1 and voltou_em is null', [c.ids.abt])).rows[0]!;
+    expect(l.desde.toISOString()).toBe('2027-03-10T13:00:00.000Z');
+    const volta = (corpo: unknown) => comChave('chefe', 'POST', `/api/guarnicoes/${c.ids.abt}/voltou`, corpo);
+    expect(await erroDe(await volta({ em: '2027-03-10T16:00:00Z' }), 400)).toBe('A hora não pode ser no futuro.');
+    await corpoDe(await volta({ em: '2027-03-10T14:00:00Z' }), 200);
+    const v = (await c.api.banco.query<{ voltou_em: Date }>('select voltou_em from guarnicao_baixa where guarnicao_id = $1 order by desde desc limit 1', [c.ids.abt])).rows[0]!;
+    expect(v.voltou_em.toISOString()).toBe('2027-03-10T14:00:00.000Z');
+    // sem corpo, vale a hora do servidor, como antes
+    await corpoDe(await baixa({ motivo: 'Outra' }), 200);
+    await corpoDe(await comChave('chefe', 'POST', `/api/guarnicoes/${c.ids.abt}/voltou`, undefined), 200);
+  });
+
+  it('um cabeçalho que não é uuid também é recusado nas rotas sem o middleware (nada de erro 500)', async () => {
+    const r = await c.p.desp.pedir('POST', '/api/ocorrencias/despacho/assumir', undefined, { [CABECALHO_DA_CHAVE]: 'nao-e-uuid' });
+    expect(r.status).toBe(400);
   });
 
   it('sem o cabeçalho tudo segue como antes, e a tabela só guarda a chave, quem, a rota e a hora', async () => {

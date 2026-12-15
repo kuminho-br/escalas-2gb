@@ -1,6 +1,6 @@
 // As rotas do registro de ocorrências (6.210.1): o serviço do dia, o ciclo, as guarnições e o despacho. Toda rota passa pelo "quem vê" e pelo "quem edita" (o estado das vítimas é dado de saúde).
 import {
-  AlteracaoDaOcorrencia, BaixaDaGuarnicao, CABECALHO_DA_CHAVE, Data, FinalizacaoDaOcorrencia, Id, MilitaresDoEmpenho, MSG_SO_QUEM_DESPACHA, NovaOcorrencia, NovoAndamento, NovoEmpenho, NovoHorario,
+  AlteracaoDaOcorrencia, BaixaDaGuarnicao, CABECALHO_DA_CHAVE, Data, FinalizacaoDaOcorrencia, Id, MilitaresDoEmpenho, MSG_SO_QUEM_DESPACHA, NovaOcorrencia, NovoAndamento, NovoEmpenho, NovoHorario, VoltaDaGuarnicao,
   type CatalogosDeOcorrencias, type ServicoDeOcorrencias,
 } from 'contratos';
 import { createHash } from 'node:crypto';
@@ -16,7 +16,7 @@ import { cadastrosDasOcorrencias } from './cadastros.ts';
 import * as ciclo from './ciclo.ts';
 import { consultasDasOcorrencias } from './consultas.ts';
 import { mensagemDa } from './mensagem.ts';
-import { chaveDoPedido, JaFeito, repetirSeJaFeito, reservarChave } from './repeticao.ts';
+import { CHAVE_VALIDA, chaveDoPedido, JaFeito, MSG_CHAVE_INVALIDA, repetirSeJaFeito, reservarChave } from './repeticao.ts';
 import { baixar, conferirBaixa, painel, voltar } from './painel.ts';
 
 const MSG_SO_EM_SERVICO = 'Só quem está de serviço assume o despacho.';
@@ -119,6 +119,7 @@ export function rotasOcorrencias(dep: { banco: Banco; auth: Auth; agora?: () => 
     comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
       // a chave do pedido (a fila sem sinal) é reservada na mesma transação: a recusa a desfaz junto
       const chave = chaveDoPedido(c.req.header(CABECALHO_DA_CHAVE));
+      if (chave && !CHAVE_VALIDA.test(chave)) throw new ciclo.Falha(MSG_CHAVE_INVALIDA, 400);
       if (chave) await reservarChave(tx, chave, c.get('usuarioId'), routePath(c), agora());
       return f(tx, await pessoa(c, tx));
     });
@@ -231,7 +232,10 @@ export function rotasOcorrencias(dep: { banco: Banco; auth: Auth; agora?: () => 
   r.post('/guarnicoes/:id/voltou', (c) =>
     responder(c, async () => {
       const guarnicaoId = id(c, 'Guarnição não encontrada.');
-      await gravar(c, (tx, p) => voltar(tx, p, guarnicaoId));
+      // o corpo é opcional: a fila sem sinal manda a hora do toque
+      const volta = VoltaDaGuarnicao.safeParse(await c.req.json().catch(() => ({})));
+      if (!volta.success) return c.json({ erro: volta.error.issues[0]?.message ?? 'Hora inválida.' }, 400);
+      await gravar(c, (tx, p) => voltar(tx, p, guarnicaoId, volta.data.em));
       return c.json({ id: guarnicaoId });
     }),
   );

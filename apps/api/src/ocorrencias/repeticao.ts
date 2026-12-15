@@ -7,7 +7,7 @@ import type { Consulta } from '../banco/banco.ts';
 
 export const MSG_CHAVE_INVALIDA = 'Chave do pedido inválida.';
 export const MSG_CHAVE_USADA = 'Chave do pedido já usada.';
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const CHAVE_VALIDA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DIAS_GUARDADOS = 7;
 
 /** Outra transação com a mesma chave já gravou: este envio é uma repetição. */
@@ -40,7 +40,7 @@ export function repetirSeJaFeito(): MiddlewareHandler<AmbienteApi> {
   return async (c, next) => {
     const chave = chaveDoPedido(c.req.header(CABECALHO_DA_CHAVE));
     if (!chave) return next();
-    if (!UUID.test(chave)) return c.json({ erro: MSG_CHAVE_INVALIDA }, 400);
+    if (!CHAVE_VALIDA.test(chave)) return c.json({ erro: MSG_CHAVE_INVALIDA }, 400);
     const antes = await feitoAntes(c.get('banco'), chave, c.get('usuarioId'));
     if (antes === 'de-outro') return c.json({ erro: MSG_CHAVE_USADA }, 409);
     if (antes) return c.json({ repetido: true }, 200);

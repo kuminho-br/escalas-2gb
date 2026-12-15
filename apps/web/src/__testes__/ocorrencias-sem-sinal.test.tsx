@@ -48,7 +48,7 @@ const comSinal = () =>
   });
 function abrirNoCelular(s = doChefe()) {
   noCelular();
-  const api = apiDeOcorrencias(s, { [HORARIOS]: { status: 200, corpo: minha() } }, CHEFE);
+  const api = apiDeOcorrencias(s, { [HORARIOS]: { status: 200, corpo: minha() }, 'DELETE /api/empenhos/e-abt101/horarios/saiu_do_local': { status: 200, corpo: minha() } }, CHEFE);
   abrir('/ocorrencias');
   return api;
 }
@@ -316,7 +316,7 @@ describe('as telas mostram o que falta enviar', () => {
     expect(within(janela).getByRole('heading', { name: 'Não entraram' })).toBeInTheDocument();
     expect(janela).toHaveTextContent('Reabra a ocorrência para atualizar o andamento.');
     expect(janela).toHaveTextContent('Andamento na ocorrência Incêndio em residência, Caruaru');
-    await userEvent.click(within(janela).getByRole('button', { name: 'Tirar da lista' }));
+    await userEvent.click(within(janela).getByRole('button', { name: /Tirar da lista/ }));
     await waitFor(() => expect(guardados()).toHaveLength(0));
     // sem nada mais a dizer do sinal, a faixa e a lista se vão
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -355,5 +355,94 @@ describe('as telas mostram o que falta enviar', () => {
     expect(screen.queryByText(/Não deu para atualizar agora/)).not.toBeInTheDocument();
     expect(screen.getByText(/Sem sinal\./)).toBeInTheDocument();
     focusManager.setFocused(undefined);
+  });
+});
+
+describe('o que a revisão pediu', () => {
+  const EM_VOO = 'fila-sem-sinal:u1:em-voo';
+  const emVoo = (): ItemDaFila[] => JSON.parse(localStorage.getItem(EM_VOO) ?? '[]');
+
+  it('desfazer um toque que já está saindo não o tira da fila: o desfazer vai atrás dele', async () => {
+    const api = abrirNoCelular();
+    await screen.findByRole('button', { name: 'Saiu do local 18h52' });
+    let solta!: () => void;
+    const presa = new Promise<void>((r) => (solta = r));
+    const inicial = api.f.getMockImplementation()!;
+    vi.stubGlobal('fetch', vi.fn(async (e: RequestInfo | URL, init?: RequestInit) => {
+      if (String(e).includes('/horarios') && init?.method === 'POST') await presa;
+      return inicial(e, init);
+    }));
+    semSinal();
+    await tocar('Saiu do local 18h52');
+    await waitFor(() => expect(guardados()).toHaveLength(1));
+    comSinal();
+    // o toque está saindo (a resposta demora): o "Desfazer" não pode apagar o item da lista
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([, i]) => i?.method === 'POST')).toHaveLength(1));
+    await userEvent.click(within((await screen.findByText('Saiu do local às 18h52.')).closest('p')!).getByRole('button', { name: 'Desfazer' }));
+    await waitFor(() => expect(guardados().map((i) => i.acao.tipo)).toEqual(['horario', 'desfazer']));
+    solta();
+    await waitFor(() => expect(guardados()).toHaveLength(0));
+    const chamadas = vi.mocked(fetch).mock.calls.filter(([, i]) => i?.method === 'POST' || i?.method === 'DELETE').map(([, i]) => i!.method);
+    expect(chamadas).toEqual(['POST', 'DELETE']);
+  });
+
+  it('a ação enviada na hora fica guardada enquanto espera a resposta, e sai de lá quando ela chega', async () => {
+    const api = abrirNoCelular();
+    await screen.findByRole('button', { name: 'Saiu do local 18h52' });
+    let solta!: () => void;
+    const presa = new Promise<void>((r) => (solta = r));
+    const inicial = api.f.getMockImplementation()!;
+    vi.stubGlobal('fetch', vi.fn(async (e: RequestInfo | URL, init?: RequestInit) => {
+      if (String(e).includes('/horarios') && init?.method === 'POST') await presa;
+      return inicial(e, init);
+    }));
+    await tocar('Saiu do local 18h52');
+    await waitFor(() => expect(emVoo()).toHaveLength(1));
+    expect(emVoo()[0]).toMatchObject({ acao: { tipo: 'horario', corpo: { horario: 'saiu_do_local' } } });
+    // a fila (o que vai ser reenviado) ainda não tem nada: só o que está no ar
+    expect(guardados()).toHaveLength(0);
+    solta();
+    await waitFor(() => expect(emVoo()).toHaveLength(0));
+  });
+
+  it('o que estava no ar quando o aplicativo fechou volta para a fila, com a mesma chave, e segue', async () => {
+    const perdido = item({ tipo: 'horario', empenhoId: 'e-abt101', corpo: { horario: 'saiu_do_local', em: quando('18h46') } }, quando('18h46'));
+    localStorage.setItem(EM_VOO, JSON.stringify([perdido]));
+    const api = abrirNoCelular();
+    await waitFor(() => expect(posts(api.f)).toHaveLength(1));
+    expect(posts(api.f)[0]!.chave).toBe(perdido.chave);
+    await waitFor(() => expect(emVoo()).toHaveLength(0));
+    expect(guardados()).toHaveLength(0);
+  });
+
+  it('um item que o servidor devolve sempre com erro vai para "Não entraram" depois de três tentativas, e os seguintes seguem', async () => {
+    deixarGuardado(TOQUE, ANDAMENTO);
+    naTelaGrande();
+    const api = apiDeOcorrencias(servico(), { [HORARIOS]: { status: 500, corpo: { erro: 'Erro interno.' } }, 'POST /api/ocorrencias/o-andamento/andamentos': { status: 200, corpo: minha() } });
+    abrir('/ocorrencias');
+    for (let i = 0; i < 3; i++) {
+      await waitFor(() => expect(posts(api.f)).toHaveLength(i + 1));
+      await waitFor(() => expect(guardados()[0]!.falhas).toBe(i + 1));
+      comSinal();
+    }
+    await waitFor(() => expect(guardados().filter((x) => x.recusa)).toHaveLength(1));
+    expect(guardados().find((x) => x.recusa)!.recusa).toMatch(/não conseguiu gravar/);
+    // o seguinte (o andamento) foi enviado depois que o primeiro saiu do caminho
+    await waitFor(() => expect(guardados().filter((x) => !x.recusa)).toHaveLength(0));
+  });
+
+  it('o item guardado há mais de 7 dias não é enviado: vai para "Não entraram" (a chave do servidor já foi apagada)', async () => {
+    const velho = item({ tipo: 'horario', empenhoId: 'e-abt101', corpo: { horario: 'saiu_do_local', em: quando('18h46') } }, new Date(Date.now() - 8 * 86_400_000).toISOString());
+    deixarGuardado(velho);
+    const api = abrirNoCelular();
+    await waitFor(() => expect(guardados()[0]?.recusa).toMatch(/mais de 7 dias/));
+    expect(posts(api.f)).toHaveLength(0);
+  });
+
+  it('os "Tirar da lista" dizem qual registro tiram', async () => {
+    deixarGuardado({ ...ANDAMENTO, recusa: 'Reabra a ocorrência para atualizar o andamento.' });
+    abrirNoComputador();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver o que falta enviar' }));
+    expect(within(await screen.findByRole('dialog')).getByRole('button', { name: /Tirar da lista: Andamento na ocorrência Incêndio em residência, Caruaru/ })).toBeInTheDocument();
   });
 });

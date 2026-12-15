@@ -135,7 +135,7 @@ export function ListaDoQueFaltaEnviar({ fila, servico, aoFechar }: { fila: Fila;
             {fora.map((i) => (
               <Linha key={i.chave} item={i} servico={servico} catalogos={catalogos} rotulo="Não entrou">
                 <p className="col-span-full text-apoio font-medium text-alerta">{i.recusa}</p>
-                <Button type="button" variant="link" size="sm" className="col-span-full -ml-3 justify-self-start" onClick={() => fila.tirarDaLista(i.chave)}>
+                <Button type="button" variant="link" size="sm" className="col-span-full -ml-3 justify-self-start" aria-label={`Tirar da lista: ${descricaoDoItem(i, servico, catalogos)}`} onClick={() => fila.tirarDaLista(i.chave)}>
                   Tirar da lista
                 </Button>
               </Linha>

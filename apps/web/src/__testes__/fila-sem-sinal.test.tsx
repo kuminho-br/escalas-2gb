@@ -149,6 +149,8 @@ describe('o texto e a rota de cada item', () => {
     expect(horaDoItem(item({ tipo: 'empenhar', ocorrenciaId: 'o', corpo: { id: 'e', guarnicaoId: 'g', empenhadaEm: quando('18h51') } }, quando('19h00')))).toBe(quando('18h51'));
     expect(horaDoItem(horario('e', 'saiu_do_quartel', quando('18h52')))).toBe(quando('18h52'));
     expect(horaDoItem(item({ tipo: 'reabrir', ocorrenciaId: 'o' }, quando('19h00')))).toBe(quando('19h00'));
+    expect(horaDoItem(item({ tipo: 'baixar', guarnicaoId: 'g', corpo: { motivo: 'm', em: quando('18h30') } }, quando('19h00')))).toBe(quando('18h30'));
+    expect(horaDoItem(item({ tipo: 'voltou', guarnicaoId: 'g', em: quando('18h31') }, quando('19h00')))).toBe(quando('18h31'));
   });
 
   it('rotaDoItem dá o método e o caminho de cada tipo', () => {
@@ -163,6 +165,8 @@ describe('o texto e a rota de cada item', () => {
     expect(r({ tipo: 'desfazer', empenhoId: 'e1', horario: 'chegou_ao_local' })).toEqual({ metodo: 'DELETE', caminho: '/api/empenhos/e1/horarios/chegou_ao_local' });
     expect(r({ tipo: 'baixar', guarnicaoId: 'g1', corpo: { motivo: 'm' } }).caminho).toBe('/api/guarnicoes/g1/baixa');
     expect(r({ tipo: 'voltou', guarnicaoId: 'g1' })).toEqual({ metodo: 'POST', caminho: '/api/guarnicoes/g1/voltou' });
+    // a hora do toque vai junto: a baixa e a volta valem a hora em que a pessoa tocou, e não a do envio
+    expect(r({ tipo: 'voltou', guarnicaoId: 'g1', em: 'q' })).toEqual({ metodo: 'POST', caminho: '/api/guarnicoes/g1/voltou', corpo: { em: 'q' } });
     expect(EM_ANDAMENTO.id).toBe('o-andamento');
   });
 });
