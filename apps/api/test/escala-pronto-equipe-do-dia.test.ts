@@ -4,6 +4,7 @@ import type { Consulta } from '../src/banco/banco.ts';
 import { cicloDoDia, novosCiclosLidos } from '../src/escala/ciclo-do-mes.ts';
 import { avaliarFaixa, FORA_DO_DIA_DA_EQUIPE } from '../src/escala/elegibilidade.ts';
 import { mapaDoLote } from '../src/escala/lote.ts';
+import { planejarPreEscala } from '../src/escala/pre-escala.ts';
 import { divisoesDoGb, montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { equipePadrao, inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { fixarHoje } from './relogio-fixo.ts';
@@ -250,6 +251,54 @@ describe('o mapa do lote da Grade e o "Adicionar serviço"', () => {
     expect(oferecidos(await painelDe('BRAVO1', dia(1)))).toEqual(['JES']);
     expect(oferecidos(await painelDe('BRAVO1', dia(2)))).toContain('Pronto');
     expect(oferecidos(await painelDe('ALFA1', dia(1)))).toContain('Pronto');
+  });
+});
+
+describe('o que não muda: a regra vale só nas listas', () => {
+  afterAll(async () => {
+    await api.banco.exec('delete from permuta_item; delete from permuta; delete from alocacao');
+  });
+  const vagaDoDia = (nome: string, data: string) => ({ militarId: militar[nome], data, turnoId: turno['Pronto A'], guarnicaoId: abt, funcaoId: combatente });
+
+  it('a gravação não confere a equipe do dia: o escalante põe a Bravo no Pronto A do dia 1', async () => {
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, vagaDoDia('BRAVO1', dia(1)));
+    expect(r.status).toBe(201);
+    await limparAlocacoes('BRAVO1');
+  });
+
+  it('o "Desfazer" da remoção devolve o Pronto de quem é de outra equipe', async () => {
+    const alocacaoId = await alocar('BRAVO1', servico.Pronto!, 'Pronto A', dia(1), abt, combatente);
+    const removida = await api.pedir('escalante', 'DELETE', `/api/alocacoes/${alocacaoId}`);
+    expect(removida.status).toBe(200);
+    const { remocaoId } = (await removida.json()) as { remocaoId: string };
+    expect((await api.banco.query('select 1 from alocacao where militar_id = $1 and data = $2::date', [militar.BRAVO1, dia(1)])).rows).toHaveLength(0);
+    const devolvida = await api.pedir('escalante', 'POST', `/api/remocoes/${remocaoId}/desfazer`);
+    expect(devolvida.status).toBe(200);
+    expect((await api.banco.query('select 1 from alocacao where militar_id = $1 and data = $2::date', [militar.BRAVO1, dia(1)])).rows).toHaveLength(1);
+    await limparAlocacoes('BRAVO1');
+  });
+
+  it('a pré-escala não muda: com a escolha "Bravo no dia 1" ela põe a Bravo nos dias 1, 5, 9… mesmo com a âncora da Alfa', async () => {
+    const { novas } = await planejarPreEscala(api.banco, escalaId, MES, equipe.Bravo!, api.ids.secao);
+    const diasDe = (nome: string, turnoId: string) => new Set(novas.filter((n) => n.militarId === militar[nome] && n.turnoId === turnoId).map((n) => n.data));
+    const doBravo = diasDe('BRAVO1', turno['Pronto A']!);
+    expect([1, 5, 9].every((d) => doBravo.has(dia(d)))).toBe(true);
+    expect(doBravo.has(dia(2))).toBe(false);
+    // e a Alfa, que a âncora põe no dia 1, só entra no dia 4
+    const daAlfa = diasDe('ALFA1', turno['Pronto A']!);
+    expect(daAlfa.has(dia(1))).toBe(false);
+    expect(daAlfa.has(dia(4))).toBe(true);
+  });
+
+  it('a permuta continua: a Bravo assume o Pronto A do dia 1 da Alfa, e a Alfa o do dia 2 da Bravo', async () => {
+    const alfa = await alocar('ALFA1', servico.Pronto!, 'Pronto A', dia(1), abt, combatente);
+    const bravo = await alocar('BRAVO1', servico.Pronto!, 'Pronto A', dia(2), abt, combatente);
+    const r = await api.pedir('gestorGb', 'POST', '/api/permutas', { alocacaoA: alfa, alocacaoB: bravo, motivo: 'Troca combinada entre os dois', comoGestor: 'autorizar' });
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
+    expect(((await r.json()) as { situacao: string }).situacao).toBe('autorizada');
+    const dono = async (id: string) => (await api.banco.query<{ militar_id: string }>('select militar_id from alocacao where id = $1', [id])).rows[0]!.militar_id;
+    expect(await dono(alfa)).toBe(militar.BRAVO1);
+    expect(await dono(bravo)).toBe(militar.ALFA1);
   });
 });
 
