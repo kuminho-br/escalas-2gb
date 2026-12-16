@@ -52,7 +52,6 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 
 **Motor e contratos:**
 - código repetido entre domínio e contratos (`mesVizinho`/`somarMeses`, `TurnoPadrao`, CNH);
-- "hoje" calculado de três jeitos (`hojeRecife` na API, o navegador no site, `getFullYear` em feriados);
 - testes que passariam com o código quebrado (`distribuicao-adm.test.ts`, `casos.test.ts`, `pre-escala.test.ts`, refine de serviço repetido);
 
 **Da entrega 4.3:**
