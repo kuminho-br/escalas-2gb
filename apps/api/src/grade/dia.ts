@@ -12,7 +12,7 @@ import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
 import { noAlcanceNoDia, noAlcanceNoPeriodo } from '../escala/alcance-de-escalas.ts';
-import { cabeMaisUm, ocupantesDaFuncao } from '../escala/alocacoes.ts';
+import { cabeMaisUm, ocupantesDasFuncoes } from '../escala/alocacoes.ts';
 import { avaliarFaixa, comMemoria, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
 import { turnosSemEscala } from '../escala/sem-escala.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
@@ -277,14 +277,15 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
       if (guarnicaoIds.length) {
         const versoes = await versoesDasGuarnicoes(c, guarnicaoIds, lido.memo);
         const nomes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [guarnicaoIds])).rows.map((g) => [g.id, g.nome]));
-        for (const gid of guarnicaoIds) {
+        // as vagas da faixa com a CNH que ele tem; quantos ocupam cada uma vem de uma consulta só para a faixa (6.219), e só se há vaga para conferir
+        const candidatas = guarnicaoIds.flatMap((gid) => {
           const versao = versaoNoMes(versoes.get(gid) ?? [], mes);
-          if (!versao?.ativa) continue;
-          for (const fn of versao.composicao) {
-            if (fn.cnhExigida && !habilitadas.includes(fn.cnhExigida as never)) continue;
-            if (!cabeMaisUm(await ocupantesDaFuncao(c, e.id, data, f, gid, fn.funcaoId, unidadeId), fn.maximo)) continue;
-            vagas.push({ guarnicaoId: gid, guarnicao: nomes.get(gid) ?? '', funcaoId: fn.funcaoId, funcao: fn.funcao });
-          }
+          return versao?.ativa ? versao.composicao.filter((fn) => !fn.cnhExigida || habilitadas.includes(fn.cnhExigida as never)).map((fn) => ({ gid, fn })) : [];
+        });
+        const ocupantes = await ocupantesDasFuncoes(c, e.id, data, f, candidatas.length ? guarnicaoIds : [], unidadeId);
+        for (const { gid, fn } of candidatas) {
+          if (!cabeMaisUm(ocupantes.get(`${gid.toLowerCase()}|${fn.funcaoId.toLowerCase()}`) ?? 0, fn.maximo)) continue;
+          vagas.push({ guarnicaoId: gid, guarnicao: nomes.get(gid) ?? '', funcaoId: fn.funcaoId, funcao: fn.funcao });
         }
       }
       // da aba Ordinário só os serviços fixos (Pronto, Saldo, Expediente, JES); uma diária reunida na mesma escala, mesmo na mesma faixa, é opção

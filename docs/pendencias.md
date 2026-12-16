@@ -8,31 +8,10 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 
 **Escala dos oficiais (P1.3)** (lista no PR #102): a tela não recarrega após um 409; o item "Oficiais" não olha o papel na unidade escolhida; o diálogo de troca e as células com pouca informação para o leitor de tela; pequenas diferenças do mockup.
 
-**Tela inicial e módulos (6.3):**
-- a ficha aberta pelo Pecúlio aparece dentro da tela Militares, e clicar na lista perde o `?de`;
-- com a senha provisória pendente, `GET /api/eu/ficha` responde (a rota `PATCH /api/eu/telefone` saiu na 6.131: o telefone só muda pelo pedido);
-- o auxiliar não consegue desativar de novo um colega já desativado (dá 403);
-- `?aviso=outro-papel` reaparece ao recarregar.
-
-**Unidade de trabalho (6.2):**
-- o vazio da Escala do mês não convida a escolher uma seção;
-- "Alterar situação" com o 2º GB escolhido sugere o GB como destino para militar sem rastreio de hoje;
-- o recuo do seletor é só visual (o leitor de tela não ouve o nível);
-- papel só em unidade extinta cai em `/sem-lotacao` com um texto que não serve;
-- trocar de unidade descarta `?mes=` e fecha a ficha;
-- "Desativar acesso" aparece sem poder (dá 403);
-- papel dado ou encerrado só aparece no seletor depois de recarregar.
-
 **Contas e papéis (6.1):**
-- "Encerrar" aparece num papel fora do alcance de quem vê a ficha (dá 403);
-- os formulários "Dar papel" e "Encerrar" fecham mesmo com erro;
-- a tela "Crie a sua senha" não tem "Sair";
-- dar papel numa unidade extinta não é barrado;
 - corrida teórica na regra do último gestor e na criação simultânea do usuário;
-- a sessão é conferida duas vezes nas rotas de acesso;
-- sem decisão: o administrador pode encerrar o próprio último papel de administrador; `/api/auth/change-password` continua aberto com a senha provisória.
-
-**Com alocações gravadas:** mudar a letra de um turno com militares escalados não dá 409.
+- a sessão é conferida duas vezes nas rotas de acesso (o GET do acesso e o dar nível já conferem uma vez só, com teste: item 9 de `acabamento-acesso.test.ts`; faltam encerrar e desativar);
+- sem decisão: o administrador pode encerrar o próprio último papel de administrador; `/api/auth/change-password` continua aberto com a senha provisória (a 6.224 achou os dois já barrados e com teste, itens 10 e 13 de `acabamento-acesso.test.ts`: a PLANEJAMENTO decide se saem da lista).
 
 **API e importação:**
 - unicidade de nome só na aplicação ("ABT" e "Abt" ao mesmo tempo);
