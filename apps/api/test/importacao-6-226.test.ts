@@ -132,6 +132,7 @@ describe('lote: a gravação do Pecúlio não lê o banco linha a linha', () => 
   });
 
   it('confirmar 100 militares que mudam de posto faz só a gravação de cada um (o período aberto e o quadro do posto vêm em lote)', async () => {
+    await confirmar('SD'); // os 100 existem antes da mudança, sem depender de outro teste (repetir a mesma planilha não muda nada)
     const { corpo, medida } = await confirmar('CB');
     expect(corpo.gravados).toBe(N);
     expect(medida.consultas).toBeLessThanOrEqual(N + 30);
