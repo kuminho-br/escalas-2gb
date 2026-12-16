@@ -232,24 +232,31 @@ describe('o relatório em PDF', () => {
     vi.restoreAllMocks();
   });
 
-  it('o oficial baixa o arquivo pelo botão, com o nome do dia', async () => {
-    const f = simularApi(rotas(ACOMPANHAMENTO, ENQUETE_OFICIAL, { [RELATORIO]: { status: 200 } }));
+  it('o oficial baixa o arquivo pelo botão, com o mesmo nome que o servidor manda', async () => {
+    const nome = 'relatorio-destaques-do-2o-gb-2027-03-12.pdf';
+    const f = simularApi(rotas(ACOMPANHAMENTO, ENQUETE_OFICIAL, { [RELATORIO]: { status: 200, cabecalhos: { 'Content-Disposition': `attachment; filename="${nome}"` } } }));
     abrir('/destaques/acompanhamento');
     await user.click(await screen.findByRole('button', BOTAO));
     await waitFor(() => expect(baixados).toHaveLength(1));
-    expect(baixados[0]).toMatch(/^relatorio-destaques-\d{4}-\d{2}-\d{2}\.pdf$/);
+    expect(baixados[0]).toBe(nome);
     expect(chamadasA(f, `GET ${RELATORIO}`)).toBe(1);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('enquanto o arquivo vem, o botão diz "Baixando…" e fica desligado; depois volta', async () => {
+  it('enquanto o arquivo vem, o botão diz "Baixando…", fica ocupado e sem efeito (sem sair do foco); depois volta', async () => {
     const t = trava();
     simularApi(rotas(ACOMPANHAMENTO, ENQUETE_OFICIAL, { [RELATORIO]: { status: 200, espera: t.espera } }));
     abrir('/destaques/acompanhamento');
     await user.click(await screen.findByRole('button', BOTAO));
-    expect(await screen.findByRole('button', { name: 'Baixando…' })).toBeDisabled();
+    const botao = await screen.findByRole('button', { name: 'Baixando…' });
+    expect(botao).toHaveAttribute('aria-busy', 'true');
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toBeDisabled();
+    await user.click(botao);
     t.soltar();
-    expect(await screen.findByRole('button', BOTAO)).toBeEnabled();
+    const volta = await screen.findByRole('button', BOTAO);
+    expect(volta).toHaveAttribute('aria-busy', 'false');
+    expect(volta).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('o erro da API aparece na tela, e o botão volta', async () => {
@@ -258,7 +265,7 @@ describe('o relatório em PDF', () => {
     await user.click(await screen.findByRole('button', BOTAO));
     expect(await screen.findByRole('alert')).toHaveTextContent('Vote primeiro para acompanhar a votação.');
     expect(baixados).toEqual([]);
-    expect(screen.getByRole('button', BOTAO)).toBeEnabled();
+    expect(screen.getByRole('button', BOTAO)).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('quem não vê o acompanhamento (o QBMG, 403) não vê o botão, e nada é pedido', async () => {

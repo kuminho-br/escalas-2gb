@@ -209,12 +209,12 @@ describe('a categoria sem candidatos', () => {
 
 describe('o relatório de uma votação grande', () => {
   it('passa de uma folha, cada texto fica dentro da folha e nenhum voto some', async () => {
-    const pessoa = (i: number, lotacao = 'Seção de Operações do 1º Grupamento de Bombeiros') => ({ id: `p${i}`, posto: i % 2 ? 'SD' : '3º SGT', nomeGuerra: `FICTICIO${i} COMPRIDO`, lotacao });
+    const pessoa = (i: number, nomeGuerra = `FICTICIO${i} COMPRIDO`, lotacao = 'Seção de Operações do 1º Grupamento de Bombeiros') => ({ id: `p${i}`, posto: i % 2 ? 'SD' : '3º SGT', nomeGuerra, lotacao });
     const n = 240;
     const grupos = Array.from({ length: 12 }, (_, g) => `Unidade ${g} / Grupamento fictício`);
-    const votos = Array.from({ length: n }, (_, i) => ({ votante: { ...pessoa(i), grupo: grupos[i % 12]! }, escolhas: [{ categoriaId: 'k1', votado: pessoa(i + 1) }, { categoriaId: 'k2', votado: pessoa(i + 2) }], votadoEm: '2027-03-12T15:00:00.000Z' }));
+    const votos = Array.from({ length: n }, (_, i) => ({ votante: { ...pessoa(i, `VOTANTE${i}`), grupo: grupos[i % 12]! }, escolhas: [{ categoriaId: 'k1', votado: pessoa(i + 1) }, { categoriaId: 'k2', votado: pessoa(i + 2) }], votadoEm: '2027-03-12T15:00:00.000Z' }));
     const r: RelatorioDaEnquete = {
-      titulo: 'Destaques do 2º GB', abreEm: '2027-03-10T11:00:00.000Z', fechaEm: '2027-03-17T21:00:00.000Z', parcial: true, geradoEm: '2027-03-12T15:00:00.000Z', participacao: { votaram: n, total: 300 },
+      titulo: 'Destaques do 2º GB', abreEm: '2027-03-10T11:00:00.000Z', fechaEm: '2027-03-17T21:00:00.000Z', parcial: true, naoAbriu: false, geradoEm: '2027-03-12T15:00:00.000Z', participacao: { votaram: n, total: 300 },
       categorias: [
         { id: 'k1', nome: 'Destaque operacional', ordem: 1, jornada: 'pronto', arte: 'operacional', semCandidatos: false, ranking: Array.from({ length: 100 }, (_, i) => ({ votado: pessoa(i), votos: 100 - i })) },
         { id: 'k2', nome: 'Destaque administrativo', ordem: 2, jornada: 'adm', arte: 'administrativo', semCandidatos: false, ranking: [] },
@@ -226,8 +226,71 @@ describe('o relatório de uma votação grande', () => {
     const registro: TextoNaFolha[] = [];
     const pdf = await desenharFolhas(documentoDoRelatorio(r, { linhaDaUnidade: '1ª SB / 2º GB · Caruaru', por: 'TEN FICTICIO' }), { registro });
     expect((await PDFDocument.load(pdf)).getPageCount()).toBeGreaterThan(5);
+    // a margem da direita e a de baixo (o conteúdo não desce abaixo do chão da folha; o rodapé fica abaixo dele)
+    const rodape = (t: TextoNaFolha) => t.y < 30;
     expect(registro.filter((t) => t.x + t.largura > 595.28 - 40 + 0.5 && t.texto !== '').map((t) => t.texto)).toEqual([]);
-    // cada voto nominal aparece uma vez (a linha do militar) na parte dos votos
-    for (const i of [0, 119, 239]) expect(registro.filter((t) => t.texto === `${i % 2 ? 'SD' : '3º SGT'} FICTICIO${i} COMPRIDO`).length).toBeGreaterThanOrEqual(1);
+    expect(registro.filter((t) => !rodape(t) && t.y < 50).map((t) => t.texto)).toEqual([]);
+    expect(registro.filter(rodape).length).toBeGreaterThan(5);
+    // cada um dos 240 votantes aparece exatamente uma vez, e depois do título da parte dos votos
+    const titulo = registro.findIndex((t) => t.texto === 'Relatório de votos');
+    expect(titulo).toBeGreaterThan(0);
+    for (let i = 0; i < n; i++) {
+      const nome = `${i % 2 ? 'SD' : '3º SGT'} VOTANTE${i}`;
+      const onde = registro.map((t, k) => (t.texto === nome ? k : -1)).filter((k) => k >= 0);
+      expect(onde, nome).toHaveLength(1);
+      expect(onde[0]!, nome).toBeGreaterThan(titulo);
+    }
   }, 60_000);
+});
+
+
+describe('as correções da revisão', () => {
+  let militarId = '';
+  beforeAll(async () => {
+    // o afastamento que passa para o ano seguinte, de quem ainda não votou na enquete da SB1
+    await militarSemConta(api, cenario, 'SDETAAN', { posto: 'SD', quadro: 'QBMG', unidade: 'SB1', jornada: 'pronto' });
+    militarId = cenario.militares.SDETAAN!;
+    const t = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Férias'")).rows[0]!.id;
+    await inserir(api.banco, 'afastamento', { militar_id: militarId, tipo_afastamento_id: t, inicio: '2027-03-01', fim: '2028-01-15' });
+  });
+  const faltaDoSolo = async () => (await montar((await api.banco.query<{ id: string }>("select id from enquete where titulo = 'Só o Pronto'")).rows[0]!.id, 'CAPOMEGA')).faltam;
+
+  it('o afastamento que termina em outro ano diz o ano; no mesmo ano, só o dia e o mês', async () => {
+    const faltam = await faltaDoSolo();
+    expect(faltam.find((f) => f.pessoa.nomeGuerra === 'SDETAAN')!.afastado).toBe('afastado (Férias, até 15/01/2028)');
+    expect(faltam.find((f) => f.pessoa.nomeGuerra === 'SDETA')!.afastado).toBe('afastado (Férias, até 20/03)');
+  });
+
+  it('antes de abrir o relatório não é parcial: a marca é a própria, "A votação ainda não abriu."', async () => {
+    const id = await inserir(api.banco, 'enquete', { titulo: 'Ainda não abriu', unidade_id: cenario.ids.GB, abre_em: '2027-04-01T08:00:00-03:00', fecha_em: '2027-04-08T18:00:00-03:00', de_teste: false, oficiais_votam: false, criada_por: api.usuarios.admin });
+    await inserir(api.banco, 'enquete_categoria', { enquete_id: id, nome: 'Destaque operacional', ordem: 1, jornada: 'pronto', arte: 'operacional' });
+    await inserir(api.banco, 'enquete_categoria', { enquete_id: id, nome: 'Destaque administrativo', ordem: 2, jornada: 'adm', arte: 'administrativo' });
+    const r = await montar(id);
+    expect([r.parcial, r.naoAbriu]).toEqual([false, true]);
+    const textos = await textosDoDocumento(r);
+    expect(textos).toContain('A votação ainda não abriu.');
+    expect(textos.some((t) => t.includes('parcial') || t.includes('Resultado final'))).toBe(false);
+    // aberta ou encerrada, não é "não abriu"
+    expect((await montar()).naoAbriu).toBe(false);
+  });
+
+  it('sem voto: "Nenhum voto ainda" com a votação aberta e "Nenhum voto" depois do encerramento', async () => {
+    const vazia = await novaEnqueteDeTeste(api, cenario, 'Sem voto nenhum');
+    const aberta = await textosDoDocumento(await montar(vazia.id));
+    expect(aberta).toContain('Nenhum voto ainda');
+    const encerrada = await textosDoDocumento(await montar(vazia.id, 'TENDELTA', new Date('2027-03-18T09:00:00-03:00')));
+    expect(encerrada).toContain('Nenhum voto');
+    expect(encerrada).not.toContain('Nenhum voto ainda');
+  });
+
+  it('duas categorias da mesma arte: os títulos das colunas dos votos passam a ser os nomes delas', async () => {
+    const r = await montar();
+    const igual: RelatorioDaEnquete = { ...r, categorias: r.categorias.map((k, i) => ({ ...k, arte: 'operacional' as const, nome: `Categoria ${i + 1}` })) };
+    const colunas = (x: RelatorioDaEnquete) => {
+      const bloco = documentoDoRelatorio(x, { linhaDaUnidade: 'U', por: 'P' }).blocos.find((b) => b.tipo === 'secao' && b.titulo === 'Relatório de votos');
+      return bloco && bloco.tipo === 'secao' ? bloco.tabelas[0]!.colunas.map((c) => c.titulo) : [];
+    };
+    expect(colunas(igual)).toEqual(['Militar', 'Categoria 1', 'Categoria 2', 'Quando']);
+    expect(colunas(r)).toEqual(['Militar', 'Operacional', 'Administrativo', 'Quando']);
+  });
 });

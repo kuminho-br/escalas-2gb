@@ -22,7 +22,8 @@ export const EU_EXEMPLO: EuDaApi = {
 export const SO_ESCALAS: EuDaApi = { ...EU_EXEMPLO, assuntos: [{ assunto: 'escalas', unidadeId: 'u-1sb', incluiAbaixo: true, origem: 'hierarquia', alcanceCaminho: EU_EXEMPLO.unidades[0]!.caminho }] };
 
 /** `espera`: a resposta só sai quando a promessa se resolve (para testar o que acontece enquanto grava). */
-type Resposta = { status: number; corpo?: unknown; espera?: Promise<unknown> } | 'rede';
+/** `cabecalhos`: cabeçalhos da resposta (o `Content-Disposition` de um arquivo, por exemplo). */
+type Resposta = { status: number; corpo?: unknown; espera?: Promise<unknown>; cabecalhos?: Record<string, string> } | 'rede';
 
 /**
  * Simula a API: cada rota devolve um status e um corpo JSON, ou falha de rede.
@@ -38,7 +39,7 @@ export function simularApi(rotas: Record<string, Resposta>) {
     if (r.espera) await r.espera;
     // 204 e afins não têm corpo (o Response recusa um)
     const semCorpo = [204, 205, 304].includes(r.status);
-    return new Response(semCorpo ? null : JSON.stringify(r.corpo === undefined ? {} : r.corpo), { status: r.status, headers: semCorpo ? undefined : { 'Content-Type': 'application/json' } });
+    return new Response(semCorpo ? null : JSON.stringify(r.corpo === undefined ? {} : r.corpo), { status: r.status, headers: semCorpo ? undefined : { 'Content-Type': 'application/json', ...r.cabecalhos } });
   });
   vi.stubGlobal('fetch', fetchFalso);
   return fetchFalso;

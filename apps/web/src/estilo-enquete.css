@@ -264,7 +264,7 @@
 .of-filtro button[aria-pressed="true"]{border-color:var(--refl);color:var(--claro);background:var(--casco3)}
 .of-copiar{min-height:36px;padding:0 14px;border:0;background:var(--vinho);color:#fff;font:600 var(--t13)/1 var(--texto);cursor:pointer}
 .of-baixar{min-height:36px;padding:0 14px;border:1px solid var(--fio);background:transparent;color:var(--claro);font:600 var(--t13)/1 var(--texto);cursor:pointer}
-.of-baixar:disabled{opacity:.6;cursor:default}
+.of-baixar[aria-disabled="true"]{opacity:.6;cursor:default}
 .of-erro{font-size:var(--t13);color:#FF9D92}
 .of-copiou{width:100%;font-size:var(--t13);color:var(--ok)}
 .of-copiou:empty{display:none}

@@ -14,8 +14,10 @@ export type RelatorioDaEnquete = {
   titulo: string;
   abreEm: string;
   fechaEm: string;
-  /** a votação ainda está aberta: o relatório é parcial */
+  /** a votação está aberta (já abriu e ainda não fechou): o relatório é parcial */
   parcial: boolean;
+  /** a votação ainda não abriu: não há o que contar */
+  naoAbriu: boolean;
   geradoEm: string;
   participacao: Participacao;
   /** `semCandidatos`: ninguém pode ser votado na categoria (a jornada dela não tem militar na unidade) */
@@ -28,16 +30,16 @@ export type RelatorioDaEnquete = {
   votos: { votante: PessoaDaEnquete & { grupo: string }; escolhas: Escolha[]; votadoEm: string }[];
 };
 
-/** Quem está afastado no dia, com o tipo e o último dia do afastamento: "afastado (Férias, até 20/03)". */
+/** Quem está afastado no dia, com o tipo e o último dia do afastamento: "afastado (Férias, até 20/03)"; de outro ano que o do dia, com o ano: "até 15/01/2028". */
 async function afastadosNoDia(c: Consulta, militarIds: string[], dia: string): Promise<Map<string, string>> {
   if (!militarIds.length) return new Map();
-  const { rows } = await c.query<{ militar_id: string; tipo: string; ate: string }>(
-    `select a.militar_id, t.nome as tipo, to_char(a.fim, 'DD/MM') as ate
+  const { rows } = await c.query<{ militar_id: string; tipo: string; ate: string; ano: string }>(
+    `select a.militar_id, t.nome as tipo, to_char(a.fim, 'DD/MM') as ate, to_char(a.fim, 'YYYY') as ano
        from afastamento a join tipo_afastamento t on t.id = a.tipo_afastamento_id
       where a.militar_id = any($1::uuid[]) and a.inicio <= $2::date and a.fim >= $2::date`,
     [militarIds, dia],
   );
-  return new Map(rows.map((x) => [x.militar_id, `afastado (${x.tipo}, até ${x.ate})`]));
+  return new Map(rows.map((x) => [x.militar_id, `afastado (${x.tipo}, até ${x.ano === dia.slice(0, 4) ? x.ate : `${x.ate}/${x.ano}`})`]));
 }
 
 /** Os dados do relatório, a partir do acompanhamento da enquete (`hoje`: o dia de Recife; `agora`: o relógio). */
@@ -70,7 +72,8 @@ export async function relatorioDaEnquete(c: Consulta, enquete: LinhaDaEnquete, u
     titulo: enquete.titulo,
     abreEm: enquete.abreEm.toISOString(),
     fechaEm: enquete.fechaEm.toISOString(),
-    parcial: agora < enquete.fechaEm,
+    parcial: enquete.abreEm <= agora && agora < enquete.fechaEm,
+    naoAbriu: agora < enquete.abreEm,
     geradoEm: agora.toISOString(),
     participacao: ac.participacao,
     categorias: categorias.map((k) => ({ ...k, semCandidatos: semCandidatos.get(k.id)!, ranking: ac.apuracao.find((a) => a.categoriaId === k.id)?.ranking ?? [] })),
@@ -84,7 +87,6 @@ export async function relatorioDaEnquete(c: Consulta, enquete: LinhaDaEnquete, u
 }
 
 const SEM_CANDIDATOS = 'Ninguém para escolher nesta categoria';
-const SEM_VOTO = 'Nenhum voto ainda';
 const CONTA: Record<SituacaoDaConta, string> = { ativa: 'Conta ativa', 'sem-conta': 'Sem conta', 'nao-ativada': 'Conta não ativada' };
 const CURTO = { operacional: 'Operacional', administrativo: 'Administrativo' } as const;
 const nome = (p: Pick<PessoaDaEnquete, 'posto' | 'nomeGuerra'>) => `${p.posto} ${p.nomeGuerra}`;
@@ -92,6 +94,10 @@ const quantos = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um 
 
 /** As quatro partes, no desenho da folha: o ranking total, quem não votou, a votação por unidade e os votos. */
 function secoes(r: RelatorioDaEnquete): BlocoDaFolha[] {
+  // "ainda" só enquanto a votação não terminou
+  const semVoto = r.parcial || r.naoAbriu ? 'Nenhum voto ainda' : 'Nenhum voto';
+  // o título curto da coluna ("Operacional") vale quando distingue as categorias; com duas da mesma arte, vale o nome delas
+  const artesDistintas = new Set(r.categorias.map((k) => k.arte)).size === r.categorias.length;
   const ranking: BlocoDaFolha = {
     tipo: 'secao',
     titulo: 'Ranking total',
@@ -100,7 +106,7 @@ function secoes(r: RelatorioDaEnquete): BlocoDaFolha[] {
       titulo: k.nome,
       colunas: [{ titulo: '#', peso: 0.6, direita: true }, { titulo: 'Militar', peso: 3, negrito: true }, { titulo: 'Lotação', peso: 3 }, { titulo: 'Votos', peso: 1, direita: true }],
       linhas: k.ranking.map((x, i) => [String(i + 1), nome(x.votado), x.votado.lotacao, String(x.votos)]),
-      vazio: k.semCandidatos ? SEM_CANDIDATOS : SEM_VOTO,
+      vazio: k.semCandidatos ? SEM_CANDIDATOS : semVoto,
     })),
   };
 
@@ -156,7 +162,7 @@ function secoes(r: RelatorioDaEnquete): BlocoDaFolha[] {
           return {
             titulo: g,
             detalhe: quantos(deles.length, 'voto', 'votos'),
-            colunas: [{ titulo: 'Militar', peso: 3, negrito: true }, ...r.categorias.map((k) => ({ titulo: CURTO[k.arte], peso: 3 })), { titulo: 'Quando', peso: 2.4 }],
+            colunas: [{ titulo: 'Militar', peso: 3, negrito: true }, ...r.categorias.map((k) => ({ titulo: artesDistintas ? CURTO[k.arte] : k.nome, peso: 3 })), { titulo: 'Quando', peso: 2.4 }],
             linhas: deles.map((v) => [
               nome(v.votante),
               ...r.categorias.map((k) => {
@@ -167,7 +173,7 @@ function secoes(r: RelatorioDaEnquete): BlocoDaFolha[] {
             ]),
           };
         })
-      : [{ colunas: [], linhas: [], vazio: SEM_VOTO }],
+      : [{ colunas: [], linhas: [], vazio: semVoto }],
   };
   return [ranking, faltam, porUnidade, votos];
 }
@@ -177,13 +183,15 @@ export function documentoDoRelatorio(r: RelatorioDaEnquete, o: { linhaDaUnidade:
   const quando = geradoEm(new Date(r.geradoEm));
   const fecha = geradoEm(new Date(r.fechaEm));
   return {
-    cabecalho: { linhaDaUnidade: o.linhaDaUnidade, estado: { previa: false, rotulo: r.parcial ? 'Relatório parcial' : 'Resultado final', em: quando } },
+    cabecalho: { linhaDaUnidade: o.linhaDaUnidade, estado: { previa: false, rotulo: r.naoAbriu ? 'Votação não aberta' : r.parcial ? 'Relatório parcial' : 'Resultado final', em: quando } },
     titulo: `Relatório · ${r.titulo}`,
     subtitulo: `Votação de ${dataDoInstante(r.abreEm)} a ${dataDoInstante(r.fechaEm)} · ${r.participacao.votaram} de ${r.participacao.total} votaram`,
     blocos: [
-      r.parcial
-        ? { tipo: 'nota', titulo: 'Relatório parcial: a votação ainda está aberta.', texto: `Números de ${quando}. Eles mudam até o encerramento, em ${fecha}.`, tom: 'pendencia' }
-        : { tipo: 'nota', titulo: 'Resultado final', texto: `A votação terminou em ${fecha}.`, tom: 'neutro' },
+      r.naoAbriu
+        ? { tipo: 'nota', titulo: 'A votação ainda não abriu.', texto: `Ela abre em ${geradoEm(new Date(r.abreEm))}. Por enquanto não há votos para contar.`, tom: 'pendencia' }
+        : r.parcial
+          ? { tipo: 'nota', titulo: 'Relatório parcial: a votação ainda está aberta.', texto: `Números de ${quando}. Eles mudam até o encerramento, em ${fecha}.`, tom: 'pendencia' }
+          : { tipo: 'nota', titulo: 'Resultado final', texto: `A votação terminou em ${fecha}.`, tom: 'neutro' },
       ...secoes(r),
     ],
     assinatura: null,

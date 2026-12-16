@@ -7,7 +7,6 @@ import { RecadoDaEnquete, TopoDaEnquete } from '@/componentes/enquete/TopoDaEnqu
 import { diaEMes, diaMesEHora, prazo } from '@/componentes/enquete/datas';
 import { Espera } from '@/componentes/resposta/Espera';
 import { podeAnimar } from '@/lib/entrada-no-modulo';
-import { hoje } from '@/lib/meses';
 import { normalizarBusca } from '@/lib/texto';
 import { cn } from '@/lib/utils';
 
@@ -89,10 +88,12 @@ function Sala({ minha, dados }: { minha: NonNullable<MinhaEnquete>; dados: Dados
   const [baixando, setBaixando] = useState(false);
   const [erroDoRelatorio, setErroDoRelatorio] = useState('');
   async function baixarRelatorio() {
+    // ocupado, não desligado: o botão desligado perde o foco do teclado
+    if (baixando) return;
     setBaixando(true);
     setErroDoRelatorio('');
     try {
-      await baixarRelatorioDaEnquete(id, `relatorio-destaques-${hoje()}.pdf`);
+      await baixarRelatorioDaEnquete(id);
     } catch (e) {
       setErroDoRelatorio(mensagemDe(e));
     } finally {
@@ -105,7 +106,7 @@ function Sala({ minha, dados }: { minha: NonNullable<MinhaEnquete>; dados: Dados
       <div className="enq-of">
         <TopoDaEnquete>
           <span className="prazo">{encerrada ? `A votação terminou em ${diaEMes(fechaEm)}` : `Votação aberta até ${prazo(fechaEm)}`}</span>
-          <button type="button" className="of-baixar" disabled={baixando} onClick={() => void baixarRelatorio()}>{baixando ? 'Baixando…' : 'Baixar o relatório em PDF'}</button>
+          <button type="button" className="of-baixar" aria-busy={baixando} aria-disabled={baixando} onClick={() => void baixarRelatorio()}>{baixando ? 'Baixando…' : 'Baixar o relatório em PDF'}</button>
         </TopoDaEnquete>
         {erroDoRelatorio && <p role="alert" className="of-erro">{erroDoRelatorio}</p>}
         {desde !== null && desde > 0 && (

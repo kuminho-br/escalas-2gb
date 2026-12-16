@@ -31,8 +31,8 @@ export const consultaAcompanhamento = (enqueteId: string) =>
     retry: false,
   });
 
-/** O relatório da enquete em PDF (6.233): o servidor o monta para quem vê o acompanhamento (403 para os outros) e o arquivo desce com o nome dado. */
-export const baixarRelatorioDaEnquete = (enqueteId: string, nome: string) => baixarPorGet(`/api/enquetes/${enqueteId}/relatorio`, nome);
+/** O relatório da enquete em PDF (6.233): o servidor o monta para quem vê o acompanhamento (403 para os outros) e o arquivo desce com o nome que ele manda. */
+export const baixarRelatorioDaEnquete = (enqueteId: string) => baixarPorGet(`/api/enquetes/${enqueteId}/relatorio`);
 
 /** A marca do visto: o último voto mostrado, sem esperar resposta; vai mesmo se a página fechar logo depois. Falhar não muda nada na tela. */
 export function marcarVisto(enqueteId: string, ateOrdem: number): void {
