@@ -209,6 +209,13 @@ describe('o "chega a N militares" da janela de publicar', () => {
     expect(await (await alcance('CHEFEGB', 'VAZIA')).json()).toEqual({ militares: 0 });
   });
 
+  it('quem publica na unidade por competência (sem papel nela) também pergunta', async () => {
+    await pessoa('COMPET', ['OUTRA'], { papel: 'escalante', unidade: 'OUTRA' });
+    expect((await alcance('COMPET', 'SB')).status).toBe(403);
+    await inserir(api.banco, 'competencia', { unidade_id: ids.OUTRA, assunto: 'escalas', alcance_unidade_id: ids.SB, inclui_abaixo: true, desde: '2026-01-01' });
+    expect((await alcance('COMPET', 'SB')).status).toBe(200);
+  });
+
   it('só quem tem nível de acesso na unidade (ou em cima) pergunta; o militar comum recebe 403', async () => {
     expect((await alcance('NASB', 'SB')).status).toBe(403);
     expect((await alcance('CHEFEGB', 'SB')).status).toBe(200);

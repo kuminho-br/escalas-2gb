@@ -129,7 +129,7 @@ export function JanelaDaPublicacao({ eu, ondePublicar, publicacao, aoFechar, aoP
               {ondePublicar.map((u) => <option key={u.id} value={u.id}>{u.rotulo}</option>)}
             </Selecao>
           </Campo>
-          {!editando && <ChegaAN unidadeId={unidade} sigla={ondePublicar.find((u) => u.id === unidade)?.rotulo ?? ''} />}
+          {!editando && <ChegaAN unidadeId={unidade} sigla={(ondePublicar.find((u) => u.id === unidade)?.rotulo ?? '').split(' / ').pop() ?? ''} />}
           <Campo id={`${ids}-titulo`} rotulo="Título" erro={campos.titulo}>
             <Input id={`${ids}-titulo`} value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={LIMITE_DO_TITULO_DA_PUBLICACAO} />
           </Campo>
