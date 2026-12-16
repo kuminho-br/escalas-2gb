@@ -19,7 +19,7 @@ describe('os módulos e quem os vê', () => {
   });
 
   it('cada módulo tem a sua rota (a Visualização abre em Minha escala, 7.5)', () => {
-    expect(MODULOS.map((m) => [m.id, m.rota])).toEqual([['escalas', '/grade'], ['peculio', '/peculio'], ['estrutura', '/estrutura'], ['visualizacao', '/minha-escala'], ['meu-voluntariado', '/meu-voluntariado'], ['instrucoes', '/instrucoes'], ['quiz', '/quiz'], ['ocorrencias', '/ocorrencias'], ['minha-ficha', '/minha-ficha'], ['configuracoes', '/configuracoes']]);
+    expect(MODULOS.map((m) => [m.id, m.rota])).toEqual([['escalas', '/efetivo-por-dia'], ['peculio', '/peculio'], ['estrutura', '/estrutura'], ['visualizacao', '/minha-escala'], ['meu-voluntariado', '/meu-voluntariado'], ['instrucoes', '/instrucoes'], ['quiz', '/quiz'], ['ocorrencias', '/ocorrencias'], ['minha-ficha', '/minha-ficha'], ['configuracoes', '/configuracoes']]);
   });
 });
 
@@ -81,7 +81,7 @@ describe('o módulo de cada endereço', () => {
 
   it('o trilho da Confecção tem os blocos de hoje e o do Pecúlio, as quatro telas (6.50, 6.116)', () => {
     const nomes = (m: string) => MODULOS.find((x) => x.id === m)!.itens.flat().map((i) => i.nome);
-    expect(nomes('escalas')).toEqual(['Grade geral', 'Escala do mês', 'Efetivo do dia', 'Escala dos oficiais', 'Painel do mês', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Escalas', 'Feriados']);
+    expect(nomes('escalas')).toEqual(['Efetivo do dia', 'Grade geral', 'Escala do mês', 'Escala dos oficiais', 'Painel do mês', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Escalas', 'Feriados']);
     expect(nomes('peculio')).toEqual(['Pecúlio da unidade', 'Pecúlio Geral', 'Aniversários', 'Atualizações pedidas']);
   });
 });

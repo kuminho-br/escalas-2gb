@@ -229,13 +229,13 @@ describe('as configurações da escala ficam no módulo de escalas (6.26)', () =
     }
   });
 
-  it('uma unidade só de consulta não abre as configurações da escala (volta à Grade geral)', async () => {
+  it('uma unidade só de consulta não abre as configurações da escala (volta ao Efetivo do dia, a entrada da Confecção, 6.232)', async () => {
     simularApi({
       '/api/eu': { status: 200, corpo: { ...COMUM, unidadesSoConsulta: EU_EXEMPLO.unidades } },
       'GET /api/unidades/u-1sb/grade/2026-11': { status: 200, corpo: { dias: [] } },
     });
     const router = abrir('/configuracoes-da-escala');
-    await waitFor(() => expect(router.state.location.pathname).toBe('/grade'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/efetivo-por-dia'));
   });
 });
 

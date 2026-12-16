@@ -65,7 +65,7 @@ describe('tela inicial', () => {
     await screen.findByRole('heading', { level: 1 });
     await cartasProntas();
     const nav = screen.getByRole('navigation', { name: 'Módulos' });
-    expect(within(nav).getByRole('link', { name: /Confecção de escalas/ })).toHaveAttribute('href', '/grade');
+    expect(within(nav).getByRole('link', { name: /Confecção de escalas/ })).toHaveAttribute('href', '/efetivo-por-dia');
     // a unidade não entra na frase: já está no Topo, e o artigo erraria o gênero ("da 2º GB")
     expect(within(nav).getByRole('link', { name: /Confecção de escalas/ })).toHaveTextContent('Escalas de novembro');
     expect(within(nav).getByRole('link', { name: /Confecção de escalas/ })).not.toHaveTextContent('1ª SB');

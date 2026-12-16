@@ -170,7 +170,7 @@ describe('casca', () => {
 });
 
 describe('trilho', () => {
-  const NOMES = ['Grade geral', 'Escala do mês', 'Efetivo do dia', 'Painel do mês', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Escalas', 'Feriados', 'Configurações da escala'];
+  const NOMES = ['Efetivo do dia', 'Grade geral', 'Escala do mês', 'Painel do mês', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Escalas', 'Feriados', 'Configurações da escala'];
   const menu = () => screen.getByRole('navigation', { name: 'Navegação principal' });
 
   it('no computador o menu abre largo (240 px); o trilho de 84 px é o estado recolhido (6.70)', async () => {
@@ -214,7 +214,7 @@ describe('trilho', () => {
     await screen.findByText('SD ANDRADE');
     await userEvent.click(screen.getByRole('button', { name: 'Abrir menu' }));
     // o foco vai para o primeiro item por um efeito: espera o efeito rodar
-    await waitFor(() => expect(within(menu()).getByRole('link', { name: 'Grade geral' })).toHaveFocus());
+    await waitFor(() => expect(within(menu()).getByRole('link', { name: 'Efetivo do dia' })).toHaveFocus());
   });
 
   it('Esc fecha o menu do celular e devolve o foco ao botão que o abriu', async () => {

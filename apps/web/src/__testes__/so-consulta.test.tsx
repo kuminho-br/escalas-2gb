@@ -286,22 +286,22 @@ describe('as cinco telas numa unidade só de consulta', () => {
 });
 
 describe('o trilho e o endereço numa unidade só de consulta', () => {
-  it('o trilho tem só Grade geral, Escala do mês, Efetivo por dia, Voluntariado e Cotas, e o pé não aparece', async () => {
+  it('o trilho tem só Efetivo do dia, Grade geral, Escala do mês, Painel do mês, Voluntariado e Cotas, e o pé não aparece', async () => {
     api();
     abrirEmConsulta('/grade');
     const trilho = await screen.findByRole('navigation', { name: 'Navegação principal' });
-    expect(within(trilho).getAllByRole('link').filter((l) => l.getAttribute('aria-label') !== 'Ir para o início').map((l) => l.textContent)).toEqual(['Grade geral', 'Escala do mês', 'Efetivo do dia', 'Painel do mês', 'Voluntariado', 'Cotas']);
+    expect(within(trilho).getAllByRole('link').filter((l) => l.getAttribute('aria-label') !== 'Ir para o início').map((l) => l.textContent)).toEqual(['Efetivo do dia', 'Grade geral', 'Escala do mês', 'Painel do mês', 'Voluntariado', 'Cotas']);
     for (const fora of ['Escala dos oficiais', 'Militares', 'Turnos', 'Escalas', 'Feriados', 'Configurações', 'Estrutura', 'Histórico', 'Ajuda']) expect(within(trilho).queryByText(fora), fora).toBeNull();
   });
 
-  it('abrir uma tela de cadastro nesse modo leva à Grade geral (Militares, Turnos, Escalas, Feriados, Oficiais e Configurações da escala)', async () => {
+  it('abrir uma tela de cadastro nesse modo leva ao Efetivo do dia, a entrada da Confecção (6.232) (Militares, Turnos, Escalas, Feriados, Oficiais e Configurações da escala)', async () => {
     for (const caminho of ['/militares', '/servicos', '/escalas', '/feriados', '/oficiais', '/configuracoes-da-escala']) {
       guardarUnidadeDeConsulta('u-2sb');
       api();
       const router = abrir(caminho);
-      await waitFor(() => expect(router.state.location.pathname, caminho).toBe('/grade'));
+      await waitFor(() => expect(router.state.location.pathname, caminho).toBe('/efetivo-por-dia'));
       expect(await screen.findByText(FAIXA_DE_CONSULTA)).toBeInTheDocument();
-      screen.getByRole('heading', { name: 'Grade geral' });
+      screen.getByRole('heading', { name: 'Efetivo do dia' });
       document.body.innerHTML = '';
     }
   });
@@ -320,7 +320,7 @@ describe('quem só tem unidades de consulta: o oficial, com a marca ligada', () 
     api(OFICIAL);
     abrir('/');
     const cartao = await screen.findByRole('link', { name: /Confecção de escalas/ });
-    expect(cartao).toHaveAttribute('href', '/grade');
+    expect(cartao).toHaveAttribute('href', '/efetivo-por-dia');
     // a pesquisa de militares é de todos: a carta do Pecúlio Digital (6.102.1)
     expect(screen.getByRole('link', { name: /Pecúlio Digital/ })).toHaveAttribute('href', '/peculio/pesquisar');
   });

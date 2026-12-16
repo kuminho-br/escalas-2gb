@@ -43,7 +43,7 @@ describe('o menu largo (o estado de quem nunca escolheu)', () => {
   it('traz os itens da lista fixa, na ordem e nos grupos dela; sem Estrutura, Histórico nem Ajuda', async () => {
     await entrar();
     const grupos = within(menu()).getAllByRole('list').map((l) => within(l).getAllByRole('listitem').map((i) => i.textContent));
-    expect(grupos).toEqual([['Grade geral', 'Escala do mês', 'Efetivo do dia'], ['Painel do mês', 'Voluntariado', 'Cotas'], ['Militares', 'Turnos', 'Escalas', 'Feriados'], ['Configurações da escala']]);
+    expect(grupos).toEqual([['Efetivo do dia', 'Grade geral', 'Escala do mês'], ['Painel do mês', 'Voluntariado', 'Cotas'], ['Militares', 'Turnos', 'Escalas', 'Feriados'], ['Configurações da escala']]);
     for (const fora of ['Estrutura', 'Histórico', 'Ajuda']) expect(within(menu()).queryByText(fora)).toBeNull();
   });
 
@@ -57,7 +57,7 @@ describe('o menu largo (o estado de quem nunca escolheu)', () => {
     expect(casa).toHaveTextContent('Sistema de Gestão - 2º GB');
     const recolher = within(menu()).getByRole('button', { name: 'Recolher' });
     const esconder = within(menu()).getByRole('button', { name: 'Esconder' });
-    const primeiroItem = within(menu()).getByRole('link', { name: 'Grade geral' });
+    const primeiroItem = within(menu()).getByRole('link', { name: 'Efetivo do dia' });
     expect(casa.compareDocumentPosition(recolher) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(recolher.compareDocumentPosition(esconder) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(esconder.compareDocumentPosition(primeiroItem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -147,7 +147,7 @@ describe('esconder e trazer de volta', () => {
     await entrar();
     await userEvent.click(within(menu()).getByRole('button', { name: 'Esconder' }));
     await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    await waitFor(() => expect(within(menu()).getByRole('link', { name: 'Grade geral' })).toHaveFocus());
+    await waitFor(() => expect(within(menu()).getByRole('link', { name: 'Efetivo do dia' })).toHaveFocus());
   });
 });
 
