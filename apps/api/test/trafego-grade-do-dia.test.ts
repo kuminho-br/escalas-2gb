@@ -122,13 +122,13 @@ describe('o painel do dia', () => {
     expect(daUnidade.leu.ocupantes).toBeLessThanOrEqual(4);
     expect(deCima.leu.ocupantes).toBeLessThanOrEqual(4);
     // 6.215: antes 65 consultas, 105 linhas e 6.381 bytes (da unidade); 79, 117 e 7.275 (com a Grade de cima)
-    // 6.219: antes 60 consultas, 92 linhas e 5.186 bytes (da unidade); 73, 104 e 6.080 (com a Grade de cima). Com a faixa numa consulta só, caem as consultas e as linhas; os bytes sobem um pouco (a linha agora leva a vaga e a conta)
+    // 6.219: antes 60 consultas, 92 linhas e 5.186 bytes (da unidade); 73, 104 e 6.080 (com a Grade de cima). Com a faixa numa consulta só, caem as consultas e as linhas; os bytes sobem um pouco (a linha agrupada leva a vaga e a conta; a leitura dos vínculos em lote traz a escala de cada versão): 5.354 e 6.248 depois da Task 3
     expect(daUnidade.medida.consultas).toBeLessThanOrEqual(36);
     expect(daUnidade.medida.linhas).toBeLessThanOrEqual(68);
-    expect(daUnidade.medida.bytesLidos).toBeLessThanOrEqual(5_300);
+    expect(daUnidade.medida.bytesLidos).toBeLessThanOrEqual(5_400);
     expect(deCima.medida.consultas).toBeLessThanOrEqual(49);
     expect(deCima.medida.linhas).toBeLessThanOrEqual(80);
-    expect(deCima.medida.bytesLidos).toBeLessThanOrEqual(6_200);
+    expect(deCima.medida.bytesLidos).toBeLessThanOrEqual(6_300);
   });
 });
 
