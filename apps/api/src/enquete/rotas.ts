@@ -1,5 +1,5 @@
 // A enquete dos destaques (6.122): GET /enquetes/minha (a da conta, com o próprio voto e a participação), GET /enquetes/:id/candidatos (sem a própria pessoa), POST /enquetes/:id/voto (as escolhas,
-// de uma vez), e para os oficiais GET /enquetes/:id/acompanhamento e POST /enquetes/:id/visto, e para o administrador o cadastro (GET e POST /enquetes, PUT /enquetes/:id para editar e DELETE
+// de uma vez), e para os oficiais GET /enquetes/:id/acompanhamento, GET /enquetes/:id/relatorio (o PDF, 6.233) e POST /enquetes/:id/visto, e para o administrador o cadastro (GET e POST /enquetes, PUT /enquetes/:id para editar e DELETE
 // /enquetes/:id para excluir). Montadas só no sistema real (`comContas`): no Laboratório não existem.
 import { EditarEnquete, MarcarVisto, MSG_SO_TITULO_E_PRAZO, NovaEnquete, NovoVoto, type CandidatosDaEnquete } from 'contratos';
 import { Hono, type Context } from 'hono';
@@ -9,6 +9,7 @@ import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { acompanhamento, listaDoCadastro, marcarVisto, minhaEnquete } from './apuracao.ts';
+import { pdfDoRelatorio } from './relatorio.ts';
 import { antiguidadeDe, candidatos, categoriasDa, ehOficialDa, enquetePorId, militarDaConta, pessoas, porAntiguidade, votantes, type LinhaDaEnquete } from './quem.ts';
 
 const NAO_ACHADA = 'Enquete não encontrada.';
@@ -73,6 +74,14 @@ export function rotasEnquete(dep: { banco: Banco; auth: Auth; agora?: () => Date
     const acesso = await comoOficial(c, c.req.param('id'));
     if ('resposta' in acesso) return acesso.resposta;
     return c.json(await acompanhamento(dep.banco, acesso.enquete, c.get('usuarioId'), acesso.dia));
+  });
+
+  // 6.233: o relatório em PDF, só para quem vê o acompanhamento (a mesma conferência dele: 404, 403 para quem não é oficial e para o oficial que ainda não votou); não é guardado
+  r.get('/enquetes/:id/relatorio', async (c) => {
+    const acesso = await comoOficial(c, c.req.param('id'));
+    if ('resposta' in acesso) return acesso.resposta;
+    const { pdf, nome } = await pdfDoRelatorio(dep.banco, acesso.enquete, c.get('usuarioId'), acesso.dia, agora());
+    return c.body(Buffer.from(pdf), 200, { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${nome}"` });
   });
 
   r.post('/enquetes/:id/visto', async (c) => {
