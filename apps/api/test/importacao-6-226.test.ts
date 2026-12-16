@@ -90,6 +90,12 @@ describe('número cru do Excel: a importação cita o que a pessoa vê', () => {
     expect(p.novos.map((n: { chave: string }) => n.chave)).toEqual(['012345-6', '123456-7']);
   });
 
+  it('uma matrícula de 7 dígitos que o formato de 8 zeros deixa com 8 dígitos é recusada como a tela recusaria, citando o que a pessoa vê', async () => {
+    const p = await previaDoPeculio([{ numero: 1234567, formato: '00000000' }]); // a pessoa vê 01234567
+    expect(p.problemas.map((x: { mensagem: string }) => x.mensagem)).toEqual(['Matrícula inválida: "01234567".']);
+    expect(p.novos).toEqual([]);
+  });
+
   it.each([['0.00'], ['0.0'], ['0/0'], ['0.00;-0.00']])('um inteiro com o formato %j numa coluna que não é matrícula vale o número cru (MÍNIMO 2 e MÁXIMO 12), sem recusa nem aviso', async (formato) => {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('GUARNIÇÕES');
