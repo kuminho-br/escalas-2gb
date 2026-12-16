@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Acompanhamento, MinhaEnquete } from 'contratos';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava } from './apoio';
 import { ACOMPANHAMENTO, ACOMPANHAMENTO_NA_VOLTA, CAT_OP, ENQUETE_ID, ENQUETE_OFICIAL, ENQUETE_PENDENTE, pessoaFicticia } from './apoio-enquete';
 
 // 6.122, Tarefa 8: o acompanhamento dos oficiais. Nomes fictícios.
@@ -213,5 +213,66 @@ describe('o acompanhamento dos oficiais', () => {
     abrir('/destaques/acompanhamento');
     expect(await screen.findByText('A votação terminou em 17/03')).toBeInTheDocument();
     expect(within(await regiao('Destaque operacional')).getByText('Resultado')).toBeInTheDocument();
+  });
+});
+
+// 6.233: o relatório da enquete em PDF, só para quem vê o acompanhamento
+describe('o relatório em PDF', () => {
+  const RELATORIO = `/api/enquetes/${ENQUETE_ID}/relatorio`;
+  const BOTAO = { name: 'Baixar o relatório em PDF' };
+  let baixados: string[];
+  beforeEach(() => {
+    baixados = [];
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:pdf-ficticio'), revokeObjectURL: vi.fn() }));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      baixados.push(this.download);
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('o oficial baixa o arquivo pelo botão, com o mesmo nome que o servidor manda', async () => {
+    const nome = 'relatorio-destaques-do-2o-gb-2027-03-12.pdf';
+    const f = simularApi(rotas(ACOMPANHAMENTO, ENQUETE_OFICIAL, { [RELATORIO]: { status: 200, cabecalhos: { 'Content-Disposition': `attachment; filename="${nome}"` } } }));
+    abrir('/destaques/acompanhamento');
+    await user.click(await screen.findByRole('button', BOTAO));
+    await waitFor(() => expect(baixados).toHaveLength(1));
+    expect(baixados[0]).toBe(nome);
+    expect(chamadasA(f, `GET ${RELATORIO}`)).toBe(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('enquanto o arquivo vem, o botão diz "Baixando…", fica ocupado e sem efeito (sem sair do foco); depois volta', async () => {
+    const t = trava();
+    simularApi(rotas(ACOMPANHAMENTO, ENQUETE_OFICIAL, { [RELATORIO]: { status: 200, espera: t.espera } }));
+    abrir('/destaques/acompanhamento');
+    await user.click(await screen.findByRole('button', BOTAO));
+    const botao = await screen.findByRole('button', { name: 'Baixando…' });
+    expect(botao).toHaveAttribute('aria-busy', 'true');
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toBeDisabled();
+    await user.click(botao);
+    t.soltar();
+    const volta = await screen.findByRole('button', BOTAO);
+    expect(volta).toHaveAttribute('aria-busy', 'false');
+    expect(volta).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('o erro da API aparece na tela, e o botão volta', async () => {
+    simularApi(rotas(ACOMPANHAMENTO, ENQUETE_OFICIAL, { [RELATORIO]: { status: 403, corpo: { erro: 'Vote primeiro para acompanhar a votação.' } } }));
+    abrir('/destaques/acompanhamento');
+    await user.click(await screen.findByRole('button', BOTAO));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vote primeiro para acompanhar a votação.');
+    expect(baixados).toEqual([]);
+    expect(screen.getByRole('button', BOTAO)).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('quem não vê o acompanhamento (o QBMG, 403) não vê o botão, e nada é pedido', async () => {
+    const f = simularApi(rotas(ACOMPANHAMENTO, ENQUETE_PENDENTE, { [DADOS]: { status: 403, corpo: { erro: 'Só os oficiais acompanham a votação.' } } }));
+    abrir('/destaques/acompanhamento');
+    expect(await screen.findByText('Só os oficiais acompanham a votação.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', BOTAO)).toBeNull();
+    expect(chamadasA(f, `GET ${RELATORIO}`)).toBe(0);
   });
 });

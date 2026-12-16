@@ -138,6 +138,7 @@ O cartão entra no mosaico de módulos da tela inicial v4.
    - a marca da conta em cada nome: "Sem conta" em vermelho, "Conta não ativada" em âmbar, ou nenhuma marca (conta ativa);
    - "Copiar a lista" copia os nomes de uma SB, para mandar no grupo de mensagens.
 4. **"Votos":** a tabela nominal com o votante, o voto operacional, o voto administrativo e o horário, com busca por nome e filtro por SB.
+5. **"Baixar o relatório em PDF" (6.233):** no alto da sala, só para quem a vê (o servidor recusa os outros com 403). O PDF traz, nesta ordem, o ranking total, quem não votou (por unidade, com a conta e a marca "afastado (tipo, até dd/mm)" de quem está afastado no dia), a votação por unidade ("votaram N de M" e o ranking dos votos dados pelos militares de cada unidade) e os votos nominais, um militar por linha, por unidade e antiguidade. Com a votação aberta leva "Relatório parcial: a votação ainda está aberta." com a data e a hora; depois do encerramento, "Resultado final". A categoria sem candidatos diz "Ninguém para escolher nesta categoria". Não é guardado como documento gerado.
 
 ### Ao vivo e na volta (decisão 9)
 

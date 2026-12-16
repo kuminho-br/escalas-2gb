@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { Acompanhamento, CandidatosDaEnquete, EditarEnquete, EnqueteNaLista, MinhaEnquete, NovaEnquete, NovoVoto } from 'contratos';
-import { buscar, ErroApi, pedir } from './cliente';
+import { baixarPorGet, buscar, ErroApi, pedir } from './cliente';
 
 /** A enquete dos destaques da pessoa (6.122). Só no sistema real; sem resposta (ou 404), não há carta. */
 export const consultaMinhaEnquete = queryOptions({ queryKey: ['enquete', 'minha'], queryFn: () => pedir<MinhaEnquete>('GET', '/api/enquetes/minha'), staleTime: 30_000, retry: false });
@@ -30,6 +30,9 @@ export const consultaAcompanhamento = (enqueteId: string) =>
     gcTime: 0,
     retry: false,
   });
+
+/** O relatório da enquete em PDF (6.233): o servidor o monta para quem vê o acompanhamento (403 para os outros) e o arquivo desce com o nome que ele manda. */
+export const baixarRelatorioDaEnquete = (enqueteId: string) => baixarPorGet(`/api/enquetes/${enqueteId}/relatorio`);
 
 /** A marca do visto: o último voto mostrado, sem esperar resposta; vai mesmo se a página fechar logo depois. Falhar não muda nada na tela. */
 export function marcarVisto(enqueteId: string, ateOrdem: number): void {
