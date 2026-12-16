@@ -130,7 +130,7 @@ describe('a gravação, o painel do dia e o mapa do lote', () => {
 
   it('o painel do dia do Adm não oferece o Pronto (só o Saldo), e o do militar do Pronto oferece o Pronto', async () => {
     const servicosDoDia = async (nome: string) => {
-      const p = (await montarPainelDoDia(api.banco, api.ids.secao, militar[nome]!, dia(12))) as PainelDoDia;
+      const p = (await montarPainelDoDia(api.banco, api.ids.secao, militar[nome]!, dia(13))) as PainelDoDia;
       return [...new Set(p.opcoes.flatMap((o) => o.servicos.map((s) => s.nome)))].sort();
     };
     expect(await servicosDoDia('ADM3')).toEqual(['Saldo']);
@@ -140,17 +140,17 @@ describe('a gravação, o painel do dia e o mapa do lote', () => {
   it('Review Focus 4: o mapa do lote do Pronto trava a célula do Adm com o motivo e deixa livre a do Pronto; o do Saldo, ao contrário', async () => {
     const pronto = (await mapaDoLote(api.banco, escala, MES, servico.Pronto!.a, api.ids.secao))!;
     const celula = (mapa: typeof pronto, nome: string, d: string) => mapa.celulas.find((c) => c.militarId === militar[nome] && c.data === d)!.motivo;
-    for (const d of [dia(5), dia(6), dia(8), dia(15)]) {
-      expect(celula(pronto, 'ADM1', d), `Adm no Pronto A em ${d}`).toBe(MOTIVO);
-      expect(celula(pronto, 'P1', d), `Pronto no Pronto A em ${d}`).toBeNull();
-    }
+    for (const d of [dia(5), dia(6), dia(8), dia(15)]) expect(celula(pronto, 'ADM1', d), `Adm no Pronto A em ${d}`).toBe(MOTIVO);
+    // 6.234: o Pronto só é do militar no dia da equipe dele; com o Pronto da Alfa gravado no dia 9, a Alfa trabalha nos dias 1, 5, 9, 13, 17…
+    for (const d of [dia(5), dia(9), dia(13), dia(17)]) expect(celula(pronto, 'P1', d), `Pronto no Pronto A em ${d}`).toBeNull();
+    expect(celula(pronto, 'P1', dia(6))).toBe('Não é o dia da equipe');
     const prontoB = (await mapaDoLote(api.banco, escala, MES, servico.Pronto!.b!, api.ids.secao))!;
     expect(celula(prontoB, 'ADM1', dia(8))).toBe(MOTIVO);
     const saldo = (await mapaDoLote(api.banco, escala, MES, servico.Saldo!.a, api.ids.secao))!;
     expect(celula(saldo, 'ADM1', dia(8))).toBeNull();
     expect(celula(saldo, 'P1', dia(8))).toBe('Saldo só para militar do ADM');
     // quem mudou de jornada: o dia da célula decide
-    expect(celula(pronto, 'MUDOU', dia(8))).toBeNull();
+    expect(celula(pronto, 'MUDOU', dia(9))).toBeNull();
     expect(celula(pronto, 'MUDOU', dia(14))).toBe(MOTIVO);
   });
 });

@@ -9,6 +9,7 @@ import {
   detectarChoques,
   diasDoMes,
   ehPronto,
+  ehSaldo,
   turnoCoberto,
   unirFaixas,
   type Faixa,
@@ -289,7 +290,9 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
     const ciclo = m.jornada === 'pronto' ? ciclos.get(m.lotacao_unidade) : undefined;
     const jaNoTurno = ciclo ? new Set(todas.filter((a) => a.militarId === m.id && a.data === v.data && a.inicio === v.inicio && a.fim === v.fim).map((a) => a.turnoId)) : null;
     const foraDoDia = (t: TurnoDaFaixa) => !!ciclo && ehTurnoDoPronto(t) && foraDoDiaDaEquipe(ciclo, m.equipe_id, v.data) && !jaNoTurno!.has(t.turnoId);
-    const foraDoDiaDaEquipeNaFaixa = !!ciclo && turnos.length > 0 && turnos.every(foraDoDia);
+    // o Saldo (do Adm, no horário do Pronto) não conta: quem é do Pronto nunca o tira, e não é ele que o mantém na lista
+    const soSaldo = (t: TurnoDaFaixa) => t.tipo === 'ordinario' && ehSaldo(t.nome);
+    const foraDoDiaDaEquipeNaFaixa = !!ciclo && turnos.some(foraDoDia) && turnos.every((t) => foraDoDia(t) || soSaldo(t));
     let noTurno: AlocacaoDaJanela | undefined;
     const pronto = (militarMotivo: string | null, porTurno: Avaliado['porTurno'] = []): Avaliado => ({ voluntario, externo, origem: m.origem, candidato: base, militarMotivo, porTurno, antig: m.antiguidade, postoOrdem: m.posto_ordem, cnh: cnhParaEscala(m), habilitacao: { motorista: m.motorista, cnh: m.cnh }, lotacaoUnidadeId: m.lotacao_unidade, foraDoDiaDaEquipe: foraDoDiaDaEquipeNaFaixa, ...(noTurno ? { noTurno: { alocacaoId: noTurno.id, turnoId: noTurno.turnoId } } : {}) });
     if (!m.lotado_no_dia) return pronto(NAO_LOTADO);

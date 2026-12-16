@@ -65,6 +65,8 @@ beforeAll(async () => {
   };
   await novoServico('Pronto', 'ordinario', [['A', '08:00', '20:00'], ['B', '20:00', '08:00']]);
   await novoServico('JES', 'pjes', [['A', '09:00', '17:00'], ['B', '20:00', '08:00']]);
+  // o Saldo tem o horário do Pronto A (a faixa mais comum): quem é do Pronto nunca o tira, e isso não pode trazer a Bravo de volta nem para "Ficaram de fora"
+  await novoServico('Saldo', 'ordinario', [['A', '08:00', '20:00']]);
   combatente = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Combatente' });
   apoio = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Apoio' });
   abt = (
@@ -75,7 +77,7 @@ beforeAll(async () => {
     ).json()
   ).id;
   escalaId = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id;
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: [servico.Pronto, servico.JES] })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: [servico.Pronto, servico.JES, servico.Saldo] })).status).toBe(200);
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${MES}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }] })).status).toBe(200);
 
   await criarMilitar('ALFA1', 'Alfa', { jes: true });
@@ -154,6 +156,18 @@ describe('o Pronto só no dia da equipe', () => {
       expect(c.fora).toEqual([{ motivo: 'Afastado', quantidade: 1 }]);
     } finally {
       await api.banco.query('delete from afastamento where militar_id = any($1)', [[militar.BRAVO1, militar.ALFA2]]);
+    }
+  });
+
+  it('quem é de outra equipe e já está escalado no JES no horário não vai para "Em choque" nem para "Ficaram de fora" numa vaga só de Pronto', async () => {
+    await alocar('BRAVO2', servico.JES!, 'JES A', dia(1));
+    try {
+      const c = await candidatosDe(dia(1), FAIXA.PRONTO_A);
+      expect(nomes(c)).toEqual(['ALFA1', 'ALFA2']);
+      expect(c.emChoque).toEqual([]);
+      expect(emFora(c)).toBe(0);
+    } finally {
+      await limparAlocacoes('BRAVO2');
     }
   });
 
