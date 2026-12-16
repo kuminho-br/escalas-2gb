@@ -657,3 +657,52 @@ describe('serviços fixos', () => {
     expect(screen.queryByText(/Serviço fixo do sistema/)).toBeNull();
   });
 });
+
+// 6.220.1: o turno muda no servidor (outra pessoa gravou) enquanto a linha está na tela
+describe('a linha de turno diante de um turno que muda no servidor', () => {
+  type Rota = { status: number; corpo: Servico };
+  const comTurno = (turnos: Servico['turnos']): Servico => ({ ...BIOMA, turnos });
+  const T1 = { id: 't1', letra: 'A' as const, inicio: '00:00', fim: '08:00', duracaoMinutos: 480, turnosPadrao: [] };
+  async function mudarNoServidor(router: ReturnType<typeof abrir>, rota: Rota, novo: Servico) {
+    rota.corpo = novo;
+    const queryClient = (router.options.context as { queryClient: import('@tanstack/react-query').QueryClient }).queryClient;
+    await queryClient.invalidateQueries({ queryKey: ['servico'] });
+    // a releitura chegou e a tela já a desenhou
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+  }
+
+  it('a linha suja não perde o que foi digitado, e continua marcada como não salva', async () => {
+    const rota: Rota = { status: 200, corpo: comTurno([T1]) };
+    api({ 'GET /api/servicos/s3': rota });
+    const router = abrir('/servicos/s3');
+    const fim = await screen.findByLabelText('Fim do turno A');
+    fireEvent.change(fim, { target: { value: '09:30' } });
+    await mudarNoServidor(router, rota, comTurno([{ ...T1, fim: '10:00' }]));
+    expect(screen.getByLabelText('Fim do turno A')).toBe(fim);
+    expect(fim).toHaveValue('09:30');
+    expect(within(fim.closest('li')!).getByText('Alterações não salvas')).toBeInTheDocument();
+  });
+
+  it('a linha limpa mostra o turno novo do servidor', async () => {
+    const rota: Rota = { status: 200, corpo: comTurno([T1]) };
+    api({ 'GET /api/servicos/s3': rota });
+    const router = abrir('/servicos/s3');
+    const fim = await screen.findByLabelText('Fim do turno A');
+    await mudarNoServidor(router, rota, comTurno([{ ...T1, fim: '10:00' }]));
+    await waitFor(() => expect(screen.getByLabelText('Fim do turno A')).toHaveValue('10:00'));
+    expect(screen.getByLabelText('Fim do turno A')).toBe(fim);
+    expect(within(fim.closest('li')!).queryByText('Alterações não salvas')).toBeNull();
+  });
+
+  it('um turno novo criado por outra pessoa aparece sem remontar as outras linhas (a edição da primeira fica)', async () => {
+    const rota: Rota = { status: 200, corpo: comTurno([T1]) };
+    api({ 'GET /api/servicos/s3': rota });
+    const router = abrir('/servicos/s3');
+    const fim = await screen.findByLabelText('Fim do turno A');
+    fireEvent.change(fim, { target: { value: '09:30' } });
+    await mudarNoServidor(router, rota, comTurno([T1, { id: 't2', letra: 'B', inicio: '08:00', fim: '20:00', duracaoMinutos: 720, turnosPadrao: [] }]));
+    expect(await screen.findByLabelText('Início do turno B')).toBeInTheDocument();
+    expect(screen.getByLabelText('Fim do turno A')).toBe(fim);
+    expect(fim).toHaveValue('09:30');
+  });
+});
