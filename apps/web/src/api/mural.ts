@@ -38,5 +38,7 @@ export function useCaixasDoMural(painel: PainelDoMural) {
       queryClient.setQueryData(consultaEu.queryKey, antes);
     }
   }
-  return { origens, comCaixas, comAbaixo: comCaixas, mudar };
+  // quem só tem nível de acesso em unidade extinta não tem o que ver "abaixo": a caixa não aparece
+  const comAbaixo = comCaixas && !eu?.nivelSoEmUnidadeExtinta;
+  return { origens, comCaixas, comAbaixo, mudar };
 }

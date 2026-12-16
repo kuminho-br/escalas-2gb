@@ -118,12 +118,24 @@ describe('a posição e as caixas dos avisos', () => {
     }
   });
 
-  it('a unidade extinta não conta como posição', async () => {
+  it('a lotação numa unidade extinta vale só para o "acima": o militar sem nível continua vendo o que chega até ele desde a raiz (a raiz e o 2º GB), e nada da própria unidade extinta nem de baixo', async () => {
     const extinta = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'EXT', nome: 'Seção extinta', mae_id: ids.GB, desde: '2019-01-01', ate: '2020-12-31' });
     await pessoa('NAEXTINTA', []);
     await inserir(api.banco, 'rastreio', { militar_id: gente.NAEXTINTA!.militarId, unidade_id: extinta, jornada: 'adm', desde: '2019-06-01' });
+    await aviso('ADMSEMLOT', 'RAIZ', 'Da raiz');
     await aviso('CHEFEGB', 'GB', 'Do 2º GB');
-    expect(await dosAvisos('NAEXTINTA', 'acima,minha,abaixo')).toEqual([]);
+    await aviso('CHEFEGB', 'SB', 'Da 1ª SB');
+    await aviso('CHEFEGB', 'OUTRA', 'Da seção ao lado');
+    // o padrão: a raiz e o 2º GB (acima); a irmã e a 1ª SB não
+    expect(await dosAvisos('NAEXTINTA')).toEqual(['Da raiz', 'Do 2º GB']);
+    // com todas as caixas nada muda: a unidade extinta não é "minha", e sem nível não há "abaixo"
+    expect(await dosAvisos('NAEXTINTA', 'acima,minha,abaixo')).toEqual(['Da raiz', 'Do 2º GB']);
+    expect(await dosAvisos('NAEXTINTA', 'minha')).toEqual([]);
+    expect(await dasPublicacoes('NAEXTINTA')).toEqual([]);
+    await publicacao('CHEFEGB', 'GB', 'Do 2º GB');
+    expect(await dasPublicacoes('NAEXTINTA')).toEqual(['Do 2º GB']);
+    await link('CHEFEGB', 'GB', 'Link do 2º GB');
+    expect(await dosLinks('NAEXTINTA')).toContain('Link do 2º GB');
   });
 
   it('sem nenhuma caixa marcada só sobram os próprios avisos; o militar comum sem nível nunca ganha o "abaixo"', async () => {

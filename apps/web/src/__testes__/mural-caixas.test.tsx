@@ -51,6 +51,14 @@ describe('as caixas do painel de avisos', () => {
     expect(pedidos(f, '/api/avisos').map((u) => u.searchParams.get('origem'))).toContain('acima,minha');
   });
 
+  it('quem só tem nível de acesso em unidade extinta não vê a caixa "abaixo" (as outras duas ficam)', async () => {
+    montar({ ...EU_EXEMPLO, nivelSoEmUnidadeExtinta: true });
+    const painel = await painelDeAvisos();
+    expect(await within(painel).findByRole('checkbox', { name: 'Da minha unidade' })).toBeInTheDocument();
+    expect(within(painel).getByRole('checkbox', { name: 'Das unidades acima' })).toBeInTheDocument();
+    expect(within(painel).queryByRole('checkbox', { name: 'Das unidades abaixo' })).toBeNull();
+  });
+
   it('o militar comum não vê caixa nenhuma, nem a "abaixo", e recebe o padrão da conta (o pedido não leva a query)', async () => {
     const f = montar({ ...COMUM, filtrosDoMural: undefined }, { 'GET /api/avisos': { status: 200, corpo: { ...AVISOS, podePublicar: false } } });
     const painel = await painelDeAvisos();
