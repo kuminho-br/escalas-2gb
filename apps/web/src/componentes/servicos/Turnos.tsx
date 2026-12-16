@@ -81,7 +81,9 @@ function LinhaTurno({
   const sujo = assinatura(letra, inicio, fim) !== salvo;
   usePendencia(`turno-${turno?.id ?? 'novo'}`, sujo);
   // o turno mudou no servidor (outra pessoa gravou): a linha limpa mostra o novo; a suja guarda o que foi digitado (a linha não é recriada: a chave é só o id)
-  useSincronizar(assinatura(base.letra, base.inicio, base.fim), sujo, () => {
+  // (a linha nova não acompanha o servidor: a letra livre que ela sugere pode mudar sem a pessoa ter mexido)
+  useSincronizar(turno ? assinatura(turno.letra, turno.inicio, turno.fim) : salvo, sujo, () => {
+    setErro(null);
     setLetra(base.letra);
     setInicio(base.inicio);
     setFim(base.fim);

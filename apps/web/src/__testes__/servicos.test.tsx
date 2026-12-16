@@ -705,4 +705,17 @@ describe('a linha de turno diante de um turno que muda no servidor', () => {
     expect(screen.getByLabelText('Fim do turno A')).toBe(fim);
     expect(fim).toHaveValue('09:30');
   });
+
+  it('editar, o servidor mudar e a pessoa desfazer a edição: a linha mostra o valor do servidor, limpa', async () => {
+    const rota: Rota = { status: 200, corpo: comTurno([T1]) };
+    api({ 'GET /api/servicos/s3': rota });
+    const router = abrir('/servicos/s3');
+    const fim = await screen.findByLabelText('Fim do turno A');
+    fireEvent.change(fim, { target: { value: '09:30' } });
+    await mudarNoServidor(router, rota, comTurno([{ ...T1, fim: '10:00' }]));
+    expect(fim).toHaveValue('09:30');
+    fireEvent.change(fim, { target: { value: '08:00' } });
+    await waitFor(() => expect(screen.getByLabelText('Fim do turno A')).toHaveValue('10:00'));
+    expect(within(fim.closest('li')!).queryByText('Alterações não salvas')).toBeNull();
+  });
 });
