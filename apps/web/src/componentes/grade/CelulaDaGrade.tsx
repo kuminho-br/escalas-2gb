@@ -55,7 +55,8 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
   /** como o contorno do choque se liga aos dias vizinhos (6.83); sem choque, não importa */
   ligacao?: LigacaoDoChoque;
   escolhida: boolean;
-  aoEscolher: () => void;
+  /** `alocacaoId`: o quadradinho clicado (6.231, quando o dia tem duas permutas); sem ele, o clique é na célula toda */
+  aoEscolher: (alocacaoId?: string) => void;
   /** o afastamento que cobre o dia (`afastamentoDoDia`); sem ele, a célula é a de sempre */
   afastado?: AfastamentoDoDia | null;
   /** o modo Permutas (6.85): só os serviços das permutas ficam acesos (os das pendentes, tracejados) e clicar nelas abre a permuta */
@@ -85,7 +86,14 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
   });
   if (escolha) return <CelulaDeEscolha linha={linha} dia={dia} data={data} blocos={blocos} choque={choque} ligacao={ligacao} afastado={afastado} escolha={escolha} filtro={filtro} />;
   // no Remover com mais de um serviço aceso (6.187), cada quadradinho é um botão: a célula vira um grupo (botão não vai dentro de botão)
-  const porQuadradinho = noLote?.tipo === 'alvo' && (noLote.acesos?.size ?? 0) > 1;
+  const tiraPorQuadradinho = noLote?.tipo === 'alvo' && (noLote.acesos?.size ?? 0) > 1;
+  // no modo Permutas (6.231) é igual: com duas ou mais permutas diferentes no dia, cada quadradinho abre a permuta dele; com uma só (ou nenhuma), o dia continua sendo um botão
+  const permutaDe = (b: BlocoDaGrade) => permutas?.mapa.get(b.alocacaoId);
+  const permutasDoDia = new Set(blocos.flatMap((b) => permutaDe(b)?.id ?? []));
+  const abrePorQuadradinho = !!permutas && !lote && permutasDoDia.size > 1;
+  const porQuadradinho = tiraPorQuadradinho || abrePorQuadradinho;
+  // os quadradinhos de um dia com permuta ganham um vão (a marca da permuta avança 5 px sobre o vizinho); a largura da coluna não muda
+  const comVao = !!permutas && blocos.length > 1 && permutasDoDia.size > 0;
   const Celula = porQuadradinho ? 'div' : 'button';
   // o mesmo serviço e turno em escalas diferentes: o nome do botão diz a escala
   const nomeDoBloco = (b: BlocoDaGrade) => `${b.servico.nome} ${b.letra}${b.escalaNome && blocos.some((o) => o !== b && o.servico.nome === b.servico.nome && o.letra === b.letra) ? ` (${b.escalaNome})` : ''}`;
@@ -93,7 +101,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
     <Celula
       ref={raiz as never}
       {...(porQuadradinho ? { role: 'group' } : { type: 'button' as const })}
-      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (noLote?.tipo === 'travada' ? `, travada: ${noLote.motivo}` : noLote?.tipo === 'livre' ? ', livre no lote' : noLote?.tipo === 'feita' ? ', feito neste lote' : '') + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
+      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (noLote?.tipo === 'travada' ? `, travada: ${noLote.motivo}` : noLote?.tipo === 'livre' ? ', livre no lote' : noLote?.tipo === 'feita' ? ', feito neste lote' : '') + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && !abrePorQuadradinho && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
       title={noLote?.tipo === 'travada' ? (noLote.motivo ?? undefined) : afastado ? dicaDoAfastamento(afastado) : undefined}
       data-data={data}
       data-lote-estado={noLote?.tipo}
@@ -105,9 +113,10 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
       data-choque-seguinte={choque ? (ligacao.seguinte ?? undefined) : undefined}
       data-escolhida={escolhida ? '' : undefined}
       data-afastado={afastado ? '' : undefined}
-      onClick={lote ? (e: React.MouseEvent<HTMLElement>) => lote.aoClicar(linha, data, e.currentTarget) : aoEscolher}
+      onClick={lote ? (e: React.MouseEvent<HTMLElement>) => lote.aoClicar(linha, data, e.currentTarget) : abrePorQuadradinho ? undefined : () => aoEscolher()}
       className={cn(
         'group/celula relative isolate flex h-7 w-full min-w-12 items-center justify-evenly max-md:h-11 rounded px-px outline-none focus-visible:ring-2 focus-visible:ring-tinta',
+        comVao && 'gap-1.5',
         // o lote (6.84): sem verde e sem vermelho: encaixe tracejado, hachura e contorno vinho
         noLote?.tipo === 'livre' && 'border border-dashed border-encaixe hover:bg-realce/[0.04]',
         noLote?.tipo === 'travada' && 'lote-travada',
@@ -130,8 +139,9 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
       {blocos.map((b, i) => {
         // o serviço que o lote vai tirar continua aceso, mesmo fora do filtro
         const foraDoFiltro = !passaNoFiltro(b, filtro) && !noLote?.acesos?.has(b.alocacaoId);
-        const tira = porQuadradinho && !!noLote?.acesos?.has(b.alocacaoId);
-        const Bloco = tira ? 'button' : 'span';
+        const tira = tiraPorQuadradinho && !!noLote?.acesos?.has(b.alocacaoId);
+        const abre = abrePorQuadradinho ? permutaDe(b) : undefined;
+        const Bloco = tira || abre ? 'button' : 'span';
         return (
           <Bloco
             key={`${b.alocacaoId}|${i}`}
@@ -145,14 +155,23 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
                     lote!.aoClicarNoBloco(linha, data, b.alocacaoId);
                   },
                 }
-              : { 'aria-hidden': true })}
+              : abre
+                ? {
+                    type: 'button' as const,
+                    'aria-label': `${nomeDoBloco(b)} do dia ${dia}: permuta nº ${abre.numero}`,
+                    onClick: (e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      aoEscolher(b.alocacaoId);
+                    },
+                  }
+                : { 'aria-hidden': true })}
             data-bloco={b.servico.id}
             data-fora-do-filtro={foraDoFiltro ? '' : undefined}
             data-aceso={noLote?.acesos?.has(b.alocacaoId) ? '' : undefined}
             className={cn(
               'relative z-10 grid h-[18px] w-5 shrink-0 place-items-center rounded-[3px] font-cond text-[11px] leading-none font-bold',
               // o quadradinho que se clica: foco à vista e, no celular, do tamanho do dedo
-              tira && 'cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-tinta max-md:h-7 max-md:w-7',
+              (tira || abre) && 'cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-tinta max-md:h-7 max-md:w-7',
               b.deOutraUnidade && 'de-outra-unidade',
               // a escala em prévia (6.159, na Grade da Visualização): vazado, com o contorno tracejado na cor do serviço (estilo.css)
               b.previa && 'bloco-em-previa',
@@ -175,7 +194,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
             data-par={permutas && permutas.aberta !== null && permutas.mapa.get(b.alocacaoId)?.id === permutas.aberta ? '' : undefined}
           >
             {b.letra}
-            {b.permuta && <MarcaDePermuta />}
+            {b.permuta && <MarcaDePermuta className={comVao ? '-right-[3px]' : undefined} />}
           </Bloco>
         );
       })}
