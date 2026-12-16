@@ -8,6 +8,7 @@ import { unidadeDoRegistro } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { janelaDeEdicao, mensagemSemJanela, quemEdita } from './edicao.ts';
 import { ancoraQueVale } from '../escala/ancora-do-ciclo.ts';
+import { marcaDosBlocosSql } from './marca-dos-blocos.ts';
 import { tamanhoDoCiclo } from '../escala/ciclo-do-pronto.ts';
 import { buscarMilitares } from '../visao/consulta.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
@@ -21,7 +22,7 @@ export const horaDe = (min: number): string => `${String(Math.floor(min / 60)).p
 
 /**
  * Os blocos do dia da seção: cortados nos horários dos turnos dos serviços ativos que consideram o voluntariado (a opção do cadastro do serviço, RN-141, e não o tipo) e estão em
- * alguma escala ativa que o gestor marcou para montar os blocos; sem nenhum, o dia é um bloco só.
+ * alguma escala ativa marcada para montar os blocos, com a marca que vale para a unidade (a dela, a da unidade acima mais próxima que marcou ou a da dona, 6.236); sem nenhum, o dia é um bloco só.
  */
 export async function blocosDaSecao(c: Consulta, unidadeId: string, mes: string = hojeRecife().slice(0, 7)): Promise<Faixa[]> {
   const { rows } = await c.query<{ inicio: string; fim: string }>(
@@ -30,7 +31,7 @@ export async function blocosDaSecao(c: Consulta, unidadeId: string, mes: string 
       where s.id = any($1::uuid[]) and s.ativo and s.considera_voluntariado
         and exists (
           select 1 from escala e cross join lateral servicos_da_escala(e.id, $3, $4::date) es
-           where es.servico_id = s.id and e.id = any($2::uuid[]) and e.ativa and e.monta_blocos_voluntariado
+           where es.servico_id = s.id and e.id = any($2::uuid[]) and e.ativa and ${marcaDosBlocosSql('e.id', '$3')}
         )`,
     // 6.98.5: os serviços e as escalas que a unidade enxerga (os dela e os que descem)
     [await idsParaLeitura(c, 'servico', unidadeId, mes), await idsParaLeitura(c, 'escala', unidadeId, mes), unidadeId, mesParaData(mes)],

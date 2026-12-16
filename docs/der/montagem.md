@@ -2,11 +2,11 @@
 
 O que o escalante lança no mês: alocações, acúmulos, as funções padrão do Pronto e remoções, o estado da escala, o registro das alterações, o voluntariado, as permutas e os documentos gerados.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0112_usuario_filtros_do_mural.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0113_marca_de_blocos.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (16):** `alocacao`, `alocacao_acumulo`, `alocacao_acumulo_retirado`, `funcao_padrao`, `funcao_padrao_acumulo`, `funcao_padrao_mes`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_lancamento`, `permuta`, `permuta_item`, `oferta_de_permuta`, `resposta_a_oferta`, `modelo_impressao`, `documento_gerado`.
+- **Tabelas do bloco (17):** `alocacao`, `alocacao_acumulo`, `alocacao_acumulo_retirado`, `funcao_padrao`, `funcao_padrao_acumulo`, `funcao_padrao_mes`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_lancamento`, `marca_de_blocos`, `permuta`, `permuta_item`, `oferta_de_permuta`, `resposta_a_oferta`, `modelo_impressao`, `documento_gerado`.
 - **De outros blocos, só como caixa:** `escala`, `funcao`, `guarnicao`, `militar`, `servico`, `turno`, `unidade`, `usuario`.
-- **Relações:** 68. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 71. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -112,6 +112,13 @@ erDiagram
         uuid lancado_por FK
         timestamptz lancado_em
         bool pelo_militar
+    }
+    marca_de_blocos {
+        uuid escala_id PK,FK
+        uuid unidade_id PK,FK
+        bool monta
+        uuid definida_por FK
+        timestamptz definida_em
     }
     permuta {
         uuid id PK
@@ -230,6 +237,9 @@ erDiagram
     escala ||--o{ funcao_padrao_mes : "escala_id"
     usuario |o--o{ funcao_padrao_mes : "salvo_por"
     unidade ||--o{ funcao_padrao_mes : "unidade_id"
+    usuario |o--o{ marca_de_blocos : "definida_por"
+    escala ||--o{ marca_de_blocos : "escala_id"
+    unidade ||--o{ marca_de_blocos : "unidade_id"
     usuario |o--o{ modelo_impressao : "enviado_por"
     unidade ||--o{ modelo_impressao : "unidade_id"
     alocacao ||--o{ oferta_de_permuta : "alocacao_id"

@@ -12,6 +12,7 @@ import { exigirItemSemTrava, exigirSemTrava, podeTravar, travaDoItem, travarSeOT
 import { ASSUNTO_DO_HERDAVEL, COLUNAS_DA_ADAPTACAO, marcasDaAdaptacao, type Herdavel, type LinhaDaAdaptacao } from './heranca.ts';
 import { CAMINHO, MSG_NAO_E_ADAPTACAO, NAO_ENCONTRADO, ultimoMesLancado } from './itens-adaptaveis.ts';
 import { mudancaNaFicha } from './mudanca.ts';
+import { marcaDosBlocosSql } from '../voluntariado/marca-dos-blocos.ts';
 
 type Ctx = Context<AmbienteApi>;
 
@@ -58,7 +59,7 @@ async function copiar(tx: Consulta, tipo: Herdavel, origemId: string, unidadeId:
   const id = (
     await tx.query<{ id: string }>(
       `insert into escala (unidade_id, nome, titulo, militares_doc, dias_doc, resumo_por_militar, ativa, monta_blocos_voluntariado, distribuicao, adapta_id, adaptacao_desde)
-       select $2, $4, titulo, militares_doc, dias_doc, resumo_por_militar, true, monta_blocos_voluntariado, distribuicao, id, $3::date from escala where id = $1 returning id`,
+       select $2, $4, titulo, militares_doc, dias_doc, resumo_por_militar, true, ${marcaDosBlocosSql('escala.id', '$2')}, distribuicao, id, $3::date from escala where id = $1 returning id`,
       params,
     )
   ).rows[0]!.id;

@@ -30,6 +30,7 @@ import { versaoNoMes } from './guarnicoes-regras.ts';
 import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
 import { adaptacaoNaFicha } from './adaptacao.ts';
 import { registrarMudanca } from './mudanca.ts';
+import { marcaDosBlocosSql, marcaQueVem, quemMarcou } from '../voluntariado/marca-dos-blocos.ts';
 
 type Ctx = Context<AmbienteApi>;
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR');
@@ -207,7 +208,7 @@ export async function listaDeEscalas(c: Consulta, u: string, mes?: string): Prom
   const escalas = (
     await c.query<LinhaDaAdaptacao & { id: string; nome: string; ativa: boolean; montaBlocosVoluntariado: boolean; distribuicao: LinhaEscala['distribuicao']; herdadoDe: string | null }>(
       // 6.98.5: as escalas da unidade e as que descem; a rodada dos oficiais é só da dona e não desce
-      `select x.id, x.nome, x.ativa, x.monta_blocos_voluntariado as "montaBlocosVoluntariado", x.distribuicao, case when x.unidade_id = $2 then null else un.sigla end as "herdadoDe", ${COLUNAS_DA_ADAPTACAO('escala').colunas}
+      `select x.id, x.nome, x.ativa, ${marcaDosBlocosSql('x.id', '$2')} as "montaBlocosVoluntariado", x.distribuicao, case when x.unidade_id = $2 then null else un.sigla end as "herdadoDe", ${COLUNAS_DA_ADAPTACAO('escala').colunas}
          from escala x join unidade un on un.id = x.unidade_id where x.id = any($1::uuid[]) and (x.unidade_id = $2 or x.distribuicao = 'pre_escala')`,
       [vistos.map((v) => v.id), u],
     )
@@ -219,8 +220,10 @@ export async function listaDeEscalas(c: Consulta, u: string, mes?: string): Prom
       [escalas.map((e) => e.id)],
     )
   ).rows;
+  // 6.236: na escala que desce, quem decide a marca dos blocos (a sigla); nulo quando é da unidade (a dona ou a marca própria que vale)
+  const quem = await quemMarcou(c, escalas.filter((e) => e.herdadoDe !== null).map((e) => e.id), u);
   const linhas: LinhaEscala[] = escalas
-    .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde, ...e }) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde }, guardados.get(e.id), { mes, vale: valem.get(e.id) }) }))
+    .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde, ...e }) => ({ ...e, ...(e.herdadoDe === null ? {} : { blocosDe: quem.get(e.id)?.unidadeId === u ? null : (quem.get(e.id)?.sigla ?? e.herdadoDe) }), servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde }, guardados.get(e.id), { mes, vale: valem.get(e.id) }) }))
     .sort(porNome);
   return linhas;
 }
@@ -228,7 +231,7 @@ export async function listaDeEscalas(c: Consulta, u: string, mes?: string): Prom
 export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
-  for (const caminho of ['/unidades/:u/escalas', '/escalas/*']) r.use(caminho, sessao);
+  for (const caminho of ['/unidades/:u/escalas', '/unidades/:u/escalas/*', '/escalas/*']) r.use(caminho, sessao);
 
   async function daEscala(c: Ctx, id: string): Promise<{ resposta: Response } | { unidadeId: string }> {
     const unidadeId = await unidadeDoRegistro(dep.banco, 'escala', id);
@@ -342,7 +345,35 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     return c.json(e);
   });
 
-  // só o gestor e o administrador decidem quais escalas montam os blocos do dia no voluntariado
+  // 6.236: a marca "Entra nos blocos" da unidade, numa escala dela ou herdada. Quem grava: o gestor da unidade e o administrador, sem a trava "Voluntariado" de cima. A dona grava a coluna; a de baixo
+  // grava a marca dela (voltar ao valor que vem de cima apaga a linha, e a unidade volta a seguir a de cima). Responde com a linha da escala como a unidade a vê.
+  r.patch('/unidades/:u/escalas/:id/blocos-do-voluntariado', async (c) => {
+    const u = c.req.param('u');
+    const id = c.req.param('id');
+    const negado = await exigirPapel(c, u, GESTAO);
+    if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'voluntariado');
+    if (travado) return travado;
+    const dona = await unidadeDoRegistro(dep.banco, 'escala', id);
+    if (!dona || (dona !== u && !(await listaDeEscalas(dep.banco, u)).some((e) => e.id === id))) return c.json({ erro: 'Escala não encontrada.' }, 404);
+    const corpo = await lerCorpo(c, MarcaDeBlocos);
+    if (!corpo.ok) return corpo.resposta;
+    const linha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+      if (dona === u) await tx.query('update escala set monta_blocos_voluntariado = $2 where id = $1', [id, corpo.dados.montaBlocos]);
+      else if (corpo.dados.montaBlocos === (await marcaQueVem(tx, id, u)).monta) await tx.query('delete from marca_de_blocos where escala_id = $1 and unidade_id = $2', [id, u]);
+      else {
+        await tx.query(
+          `insert into marca_de_blocos (escala_id, unidade_id, monta, definida_por) values ($1, $2, $3, $4)
+           on conflict (escala_id, unidade_id) do update set monta = excluded.monta, definida_por = excluded.definida_por, definida_em = now()`,
+          [id, u, corpo.dados.montaBlocos, c.get('usuarioId')],
+        );
+      }
+      return (await listaDeEscalas(tx, u)).find((e) => e.id === id)!;
+    });
+    return c.json(linha);
+  });
+
+  // só o gestor e o administrador decidem quais escalas montam os blocos do dia no voluntariado (a rota da dona, sem a unidade: vale a coluna)
   r.patch('/escalas/:id/blocos-do-voluntariado', async (c) => {
     const id = c.req.param('id');
     const unidadeId = await unidadeDoRegistro(dep.banco, 'escala', id);
