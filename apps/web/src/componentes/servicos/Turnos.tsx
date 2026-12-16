@@ -117,15 +117,18 @@ function LinhaTurno({
     }
   }
 
+  // o turno de um serviço herdado (6.98.5) só se lê: os campos ficam desabilitados e nada vira pendência (6.223)
+  const lido = Boolean(servico.herdadoDe);
+
   return (
     <li className="grid gap-1 rounded-lg border border-linha px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-        <Selecao aria-label={`Letra do ${nome}`} value={letra} onChange={(e) => setLetra(LetraTurno.parse(e.target.value))} className="w-16">
+        <Selecao aria-label={`Letra do ${nome}`} value={letra} disabled={lido} onChange={(e) => { if (!lido) setLetra(LetraTurno.parse(e.target.value)); }} className="w-16">
           {LetraTurno.options.map((l) => <option key={l} value={l}>{l}</option>)}
         </Selecao>
-        <Input aria-label={`Início do ${nome}`} type="time" value={inicio} onChange={(e) => setInicio(e.target.value)} className="w-28" />
+        <Input aria-label={`Início do ${nome}`} type="time" value={inicio} disabled={lido} onChange={(e) => { if (!lido) setInicio(e.target.value); }} className="w-28" />
         <span className="text-apagado">às</span>
-        <Input aria-label={`Fim do ${nome}`} type="time" value={fim} onChange={(e) => setFim(e.target.value)} className="w-28" />
+        <Input aria-label={`Fim do ${nome}`} type="time" value={fim} disabled={lido} onChange={(e) => { if (!lido) setFim(e.target.value); }} className="w-28" />
         <BlocoDeDuracao cor={servico.cor} duracao={duracao} />
         {/* o turno de um serviço herdado (6.98.5) só se lê */}
         {!servico.herdadoDe && (

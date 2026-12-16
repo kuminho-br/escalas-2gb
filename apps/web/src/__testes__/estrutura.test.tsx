@@ -173,6 +173,26 @@ describe('a árvore de unidades (6.25)', () => {
     expect(within(janela).getByRole('button', { name: 'Criar unidade' })).toBeDisabled();
   });
 
+  it('"Nova unidade" aberta antes de a lista de tipos chegar: quando ela chega o tipo é preenchido e o "Criar unidade" acende (6.223)', async () => {
+    const tipos = { status: 200, corpo: [] as TipoDeUnidadeComUso[] };
+    comEstrutura({ 'GET /api/tipos-de-unidade': tipos });
+    const router = abrir('/estrutura');
+    await abrirMenu('2º GB');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Nova unidade abaixo' }));
+    const janela = await screen.findByRole('dialog', { name: 'Nova unidade abaixo de 2º GB' });
+    await userEvent.type(within(janela).getByLabelText('Sigla'), 'DEns');
+    await userEvent.type(within(janela).getByLabelText('Nome'), 'Divisão de Ensino');
+    expect(within(janela).getByRole('button', { name: 'Criar unidade' })).toBeDisabled();
+    // a lista chega depois
+    tipos.corpo = TIPOS;
+    const queryClient = (router.options.context as { queryClient: import('@tanstack/react-query').QueryClient }).queryClient;
+    await queryClient.invalidateQueries({ queryKey: ['tipos-de-unidade'] });
+    await waitFor(() => expect(within(janela).getByRole('button', { name: 'Criar unidade' })).toBeEnabled());
+    expect((within(janela).getByLabelText('Tipo') as HTMLSelectElement).value).not.toBe('');
+    // o que a pessoa já tinha digitado continua lá
+    expect(within(janela).getByLabelText('Sigla')).toHaveValue('DEns');
+  });
+
   it('cria uma unidade abaixo de outra: sigla, nome, tipo e o mês em que passa a valer', async () => {
     const f = comEstrutura({ 'POST /api/unidades': { status: 201, corpo: no('u-nova', 'DEns', 'Divisão de Ensino', 'divisao') } });
     abrir('/estrutura');

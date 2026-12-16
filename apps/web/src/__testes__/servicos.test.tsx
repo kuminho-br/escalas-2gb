@@ -719,3 +719,25 @@ describe('a linha de turno diante de um turno que muda no servidor', () => {
     expect(within(fim.closest('li')!).queryByText('Alterações não salvas')).toBeNull();
   });
 });
+
+// 6.223: os turnos do serviço que desce de cima só se leem
+describe('os turnos de um serviço herdado', () => {
+  it('os campos de letra, início e fim ficam desabilitados, sem pendência, e não há Salvar nem Remover', async () => {
+    api({ 'GET /api/servicos/s3': { status: 200, corpo: { ...BIOMA, herdadoDe: 'CBMPE' } } });
+    abrir('/servicos/s3');
+    const inicio = await screen.findByLabelText('Início do turno A');
+    expect(inicio).toBeDisabled();
+    expect(screen.getByLabelText('Fim do turno A')).toBeDisabled();
+    expect(screen.getByLabelText('Letra do turno A')).toBeDisabled();
+    expect(within(inicio.closest('li')!).queryByRole('button')).toBeNull();
+    fireEvent.change(inicio, { target: { value: '01:00' } });
+    expect(inicio).toHaveValue('00:00');
+    expect(screen.queryByText('Alterações não salvas')).toBeNull();
+  });
+
+  it('no serviço da própria unidade os campos seguem editáveis', async () => {
+    api();
+    abrir('/servicos/s3');
+    expect(await screen.findByLabelText('Início do turno A')).toBeEnabled();
+  });
+});

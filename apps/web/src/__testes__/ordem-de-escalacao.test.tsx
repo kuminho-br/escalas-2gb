@@ -111,7 +111,12 @@ describe('ordem de escalação: montar a ordem', () => {
     abrir('/escalas/e1/ordem');
     await screen.findByRole('heading', { name: 'Ordem de escalação — Ordinário' });
     const lista = screen.getByRole('list', { name: 'Ordem de preenchimento' });
-    expect(within(lista).getAllByRole('img').map((n) => n.getAttribute('aria-label'))).toEqual(['Posição 1', 'Posição 2', 'Posição 3']);
+    // o leitor de tela ouve "Posição N" (texto só para ele), e não "imagem"; o número visível fica escondido dele para não ser lido duas vezes
+    expect(within(lista).queryAllByRole('img')).toHaveLength(0);
+    const posicoes = within(lista).getAllByText(/^Posição \d$/);
+    expect(posicoes.map((n) => n.textContent)).toEqual(['Posição 1', 'Posição 2', 'Posição 3']);
+    for (const p of posicoes) expect(p).toHaveClass('sr-only');
+    expect(lista.querySelectorAll('[aria-hidden="true"]:not(svg)')).toHaveLength(3);
   });
 
   it('"Limpar" tira todas as vagas da ordem', async () => {
