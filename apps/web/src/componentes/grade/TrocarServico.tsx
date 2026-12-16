@@ -11,7 +11,7 @@ import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
-import { frasesDeFora, listaComE } from '@/lib/escala';
+import { frasesDeFora, listaComE, livreNaChave } from '@/lib/escala';
 import { correspondeABusca } from '@/lib/texto';
 import { Espera } from '@/componentes/resposta/Espera';
 import { ItemEmChoque } from '@/componentes/escala-do-mes/ItemEmChoque';
@@ -69,14 +69,18 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
   });
 
   const considera = opcoes.data?.livres.consideraVoluntariado === true;
-  // a chave: marcada, só quem marcou o horário (sem `voluntario: false`); desmarcada, só quem não marcou (o escalante pode escalar mesmo assim). Sem a chave, todos aparecem
+  // a chave: marcada, só quem marcou o horário (sem `voluntario: false`); desmarcada, quem não marcou (o escalante pode escalar mesmo assim) e, nos livres, também quem só falta o horário de outro serviço (`livreNaChave`, 6.221). Sem a chave, todos aparecem
   const passaNaChave = (c: { voluntario?: false }) => !considera || (soVoluntarios ? c.voluntario !== false : c.voluntario === false);
   // quem a recusa disse que impede a troca fica à vista no grupo dele, bata ou não com a busca (6.194)
   const naBusca = (c: { militarId: string; nomeGuerra: string; matricula: string }) => c.militarId === impede || correspondeABusca(`${c.nomeGuerra} ${c.matricula}`, busca);
   const visivel = (c: { militarId: string; nomeGuerra: string; matricula: string; voluntario?: false }) => naBusca(c) && passaNaChave(c);
-  const livres = (opcoes.data?.livres.aptos ?? []).filter(visivel);
-  const daUnidade = livres.filter((c) => !c.externo);
-  const externos = livres.filter((c) => c.externo);
+  // 6.221: quem já é livre no Pronto e só não marcou o JES também aparece com a chave desmarcada, com o JES na frente (`livreNaChave`)
+  const livres = (opcoes.data?.livres.aptos ?? []).flatMap((c) => {
+    const naChave = livreNaChave(c, considera, soVoluntarios);
+    return naChave && naBusca(c) ? [{ c, ...naChave }] : [];
+  });
+  const daUnidade = livres.filter(({ c }) => !c.externo);
+  const externos = livres.filter(({ c }) => c.externo);
   // 6.174.1: quem já está noutra vaga do turno (acumula a vaga de quem sai) e quem está em choque (é tirado de lá): a mesma chave vale para os dois
   const acumulando = (opcoes.data?.livres.acumular ?? []).filter(visivel);
   const emChoque = (opcoes.data?.livres.emChoque ?? []).filter(visivel);
@@ -92,9 +96,11 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
   });
   const dd = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
   const fora = opcoes.data?.livres.fora ?? [];
-  const linhaDoLivre = (c: Candidato) => {
-    const semVol = c.voluntario === false;
-    const turnoId = turnoDe[c.militarId] ?? c.servicos[0]!.turnoId;
+  const linhaDoLivre = ({ c, servicos, mesmoAssim }: { c: Candidato; servicos: Candidato['servicos']; mesmoAssim: (turnoId: string) => boolean }) => {
+    // o serviço que a pessoa escolheu só vale se ainda está na lista (desmarcar e marcar a chave muda os serviços do militar)
+    const escolhido = turnoDe[c.militarId];
+    const turnoId = escolhido && servicos.some((s) => s.turnoId === escolhido) ? escolhido : servicos[0]!.turnoId;
+    const semVol = mesmoAssim(turnoId);
     return (
       <li key={c.militarId} className="flex items-center gap-2">
         <button
@@ -107,9 +113,9 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
           <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
           <span className="text-xs text-apagado">{c.equipe ?? 'ADM'}</span>
         </button>
-        {c.servicos.length > 1 && (
+        {servicos.length > 1 && (
           <Selecao aria-label={`Serviço de ${c.nomeGuerra}`} value={turnoId} onChange={(e) => setTurnoDe({ ...turnoDe, [c.militarId]: e.target.value })} className="w-28">
-            {c.servicos.map((s) => <option key={s.turnoId} value={s.turnoId}>{s.nome}</option>)}
+            {servicos.map((s) => <option key={s.turnoId} value={s.turnoId}>{s.nome}</option>)}
           </Selecao>
         )}
       </li>
@@ -189,11 +195,11 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
                     {!soVoluntarios && <p id="tr-so-voluntarios-ajuda" className="text-apoio text-apagado">Quem não marcou o voluntariado neste horário. Dá para escalar mesmo assim, combinando com o militar.</p>}
                   </div>
                 )}
-                <GrupoRecolhivel {...grupo('Da unidade', daUnidade)}>
-                  <ul className="grid gap-1.5">{daUnidade.map((c) => linhaDoLivre(c))}</ul>
+                <GrupoRecolhivel {...grupo('Da unidade', daUnidade.map(({ c }) => c))}>
+                  <ul className="grid gap-1.5">{daUnidade.map((x) => linhaDoLivre(x))}</ul>
                 </GrupoRecolhivel>
-                <GrupoRecolhivel {...grupo('Externos', externos)}>
-                  <ul className="grid gap-1.5">{externos.map((c) => linhaDoLivre(c))}</ul>
+                <GrupoRecolhivel {...grupo('Externos', externos.map(({ c }) => c))}>
+                  <ul className="grid gap-1.5">{externos.map((x) => linhaDoLivre(x))}</ul>
                 </GrupoRecolhivel>
                 <GrupoRecolhivel {...grupo('Acumulando', acumulando)}>
                   <ul className="grid gap-1.5">

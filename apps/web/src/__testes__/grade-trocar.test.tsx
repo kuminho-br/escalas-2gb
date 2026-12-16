@@ -205,6 +205,45 @@ describe('grade geral: trocar', () => {
       expect(within(d).getByRole('button', { name: /DELTA/ })).toBeInTheDocument();
     });
 
+    // 6.221: quem é livre no Pronto e só não marcou o horário do JES aparece com a chave desmarcada, com o JES na frente
+    it('o militar do Pronto livre aparece com a chave desmarcada, com o JES marcado e o Pronto no seletor; com ela marcada, só o Pronto', async () => {
+      const prontinho = { militarId: 'm-pr', posto: 'SD', nomeGuerra: 'PRONTINHO', matricula: '100007-7', equipe: 'Alfa', jornada: 'pronto' as const, servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto' }], servicosSemVoluntariado: [{ servicoId: 's-jes', turnoId: 't-jes', nome: 'JES' }] };
+      const naoJes = { militarId: 'm-nj', posto: 'SD', nomeGuerra: 'NAOJES', matricula: '100008-8', equipe: 'Alfa', jornada: 'pronto' as const, servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto' }] };
+      const f = api(trocas({ consideraVoluntariado: true, aptos: [...TROCAS.livres.aptos, prontinho, naoJes] }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      // marcada: o Pronto só (sem seletor, sem o JES); quem só falta o horário não está entre os que marcaram
+      await within(d).findByRole('button', { name: /PRONTINHO/ });
+      expect(within(d).queryByRole('combobox', { name: 'Serviço de PRONTINHO' })).toBeNull();
+      await userEvent.click(within(d).getByRole('checkbox', { name: CHAVE }));
+      expect(within(d).getAllByRole('button', { name: /PRONTINHO/ })).toHaveLength(1);
+      const seletor = within(d).getByRole('combobox', { name: 'Serviço de PRONTINHO' });
+      expect(seletor).toHaveValue('t-jes');
+      expect(within(seletor).getAllByRole('option').map((o) => o.textContent)).toEqual(['JES', 'Pronto']);
+      // quem não é voluntário JES não ganha o JES; quem marcou o horário (CHARLIE) não está com a chave desmarcada
+      expect(within(d).queryByRole('button', { name: /NAOJES/ })).toBeNull();
+      expect(within(d).queryByRole('button', { name: /CHARLIE/ })).toBeNull();
+      expect(within(d).getByRole('heading', { name: 'Da unidade (1)' })).toBeInTheDocument();
+      // escolhido no JES: confirma com o aviso e troca no JES
+      await userEvent.click(within(d).getByRole('button', { name: /PRONTINHO/ }));
+      expect(within(d).getByText('Não marcou voluntariado neste horário.')).toBeInTheDocument();
+      await userEvent.click(within(d).getByRole('button', { name: 'Trocar' }));
+      await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-pr', turnoId: 't-jes' }));
+    });
+
+    it('com o Pronto escolhido no seletor, a confirmação não leva o aviso e troca no Pronto', async () => {
+      const prontinho = { militarId: 'm-pr', posto: 'SD', nomeGuerra: 'PRONTINHO', matricula: '100007-7', equipe: 'Alfa', jornada: 'pronto' as const, servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto' }], servicosSemVoluntariado: [{ servicoId: 's-jes', turnoId: 't-jes', nome: 'JES' }] };
+      const f = api(trocas({ consideraVoluntariado: true, aptos: [prontinho] }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      await userEvent.click(await within(d).findByRole('checkbox', { name: CHAVE }));
+      await userEvent.selectOptions(within(d).getByRole('combobox', { name: 'Serviço de PRONTINHO' }), 't-a');
+      await userEvent.click(within(d).getByRole('button', { name: /PRONTINHO/ }));
+      expect(within(d).queryByText('Não marcou voluntariado neste horário.')).toBeNull();
+      await userEvent.click(within(d).getByRole('button', { name: 'Trocar' }));
+      await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-pr', turnoId: 't-a' }));
+    });
+
     it('o rodapé "Ficaram de fora" mostra os motivos que a API manda, sem filtrar o do voluntariado (a API não o conta mais)', async () => {
       api(trocas({ fora: [{ motivo: 'Afastado', quantidade: 1 }, { motivo: 'Não marcou voluntariado neste horário', quantidade: 3 }] }));
       abrir(ABERTA);
