@@ -287,8 +287,8 @@ describe('as correções da revisão', () => {
     const r = await montar();
     const igual: RelatorioDaEnquete = { ...r, categorias: r.categorias.map((k, i) => ({ ...k, arte: 'operacional' as const, nome: `Categoria ${i + 1}` })) };
     const colunas = (x: RelatorioDaEnquete) => {
-      const bloco = documentoDoRelatorio(x, { linhaDaUnidade: 'U', por: 'P' }).blocos.find((b) => b.tipo === 'secao' && b.titulo === 'Relatório de votos');
-      return bloco && bloco.tipo === 'secao' ? bloco.tabelas[0]!.colunas.map((c) => c.titulo) : [];
+      const bloco = documentoDoRelatorio(x, { linhaDaUnidade: 'U', por: 'P' }).blocos.find((b) => b.tipo === 'parte' && b.titulo === 'Relatório de votos');
+      return bloco && bloco.tipo === 'parte' ? bloco.tabelas[0]!.colunas.map((c) => c.titulo) : [];
     };
     expect(colunas(igual)).toEqual(['Militar', 'Categoria 1', 'Categoria 2', 'Quando']);
     expect(colunas(r)).toEqual(['Militar', 'Operacional', 'Administrativo', 'Quando']);

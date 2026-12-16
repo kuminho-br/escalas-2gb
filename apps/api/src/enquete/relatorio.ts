@@ -5,7 +5,7 @@
 import type { ApuracaoDaCategoria, CategoriaDaEnquete, Escolha, Participacao, PessoaDaEnquete, SituacaoDaConta } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { dataDoInstante, geradoEm, linhaDaUnidade, paraArquivo, quemGerou } from '../documentos/comum.ts';
-import { desenharFolhas, type BlocoDaFolha, type Documento, type TabelaDaSecao } from '../documentos/folha.ts';
+import { desenharFolhas, type BlocoDaFolha, type Documento, type TabelaDaParte } from '../documentos/folha.ts';
 import { acompanhamento } from './apuracao.ts';
 import { antiguidadeDe, candidatos, categoriasDa, porAntiguidade, type LinhaDaEnquete } from './quem.ts';
 
@@ -99,10 +99,10 @@ function secoes(r: RelatorioDaEnquete): BlocoDaFolha[] {
   // o título curto da coluna ("Operacional") vale quando distingue as categorias; com duas da mesma arte, vale o nome delas
   const artesDistintas = new Set(r.categorias.map((k) => k.arte)).size === r.categorias.length;
   const ranking: BlocoDaFolha = {
-    tipo: 'secao',
+    tipo: 'parte',
     titulo: 'Ranking total',
     quantos: `${r.participacao.votaram} de ${r.participacao.total} votaram`,
-    tabelas: r.categorias.map((k): TabelaDaSecao => ({
+    tabelas: r.categorias.map((k): TabelaDaParte => ({
       titulo: k.nome,
       colunas: [{ titulo: '#', peso: 0.6, direita: true }, { titulo: 'Militar', peso: 3, negrito: true }, { titulo: 'Lotação', peso: 3 }, { titulo: 'Votos', peso: 1, direita: true }],
       linhas: k.ranking.map((x, i) => [String(i + 1), nome(x.votado), x.votado.lotacao, String(x.votos)]),
@@ -112,11 +112,11 @@ function secoes(r: RelatorioDaEnquete): BlocoDaFolha[] {
 
   const unidades = [...new Set(r.faltam.map((f) => f.grupo))];
   const faltam: BlocoDaFolha = {
-    tipo: 'secao',
+    tipo: 'parte',
     titulo: 'Quem não votou',
     quantos: quantos(r.faltam.length, 'militar', 'militares'),
     tabelas: unidades.length
-      ? unidades.map((g): TabelaDaSecao => {
+      ? unidades.map((g): TabelaDaParte => {
           const deles = r.faltam.filter((f) => f.grupo === g);
           return {
             titulo: g,
@@ -129,10 +129,10 @@ function secoes(r: RelatorioDaEnquete): BlocoDaFolha[] {
   };
 
   const porUnidade: BlocoDaFolha = {
-    tipo: 'secao',
+    tipo: 'parte',
     titulo: 'Votação por unidade',
     quantos: quantos(r.grupos.length, 'unidade', 'unidades'),
-    tabelas: r.grupos.map((g): TabelaDaSecao => {
+    tabelas: r.grupos.map((g): TabelaDaParte => {
       const linhas = Math.max(1, ...g.rankings.map((x) => x.ranking.length));
       return {
         titulo: g.nome,
@@ -153,11 +153,11 @@ function secoes(r: RelatorioDaEnquete): BlocoDaFolha[] {
 
   const grupos = [...new Set(r.votos.map((v) => v.votante.grupo))];
   const votos: BlocoDaFolha = {
-    tipo: 'secao',
+    tipo: 'parte',
     titulo: 'Relatório de votos',
     quantos: `${quantos(r.votos.length, 'militar', 'militares')}, por unidade e antiguidade`,
     tabelas: grupos.length
-      ? grupos.map((g): TabelaDaSecao => {
+      ? grupos.map((g): TabelaDaParte => {
           const deles = r.votos.filter((v) => v.votante.grupo === g);
           return {
             titulo: g,

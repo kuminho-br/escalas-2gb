@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { LinhaDoResumo } from '../src/documentos/resumo-por-militar.ts';
-import { desenharFolhas, type Assinatura, type BlocoDaFolha, type TabelaDaSecao, type DiaNaFolha, type FioNaFolha, type FundoNaFolha, type GuarnicaoNaFolha, type IconeNaFolha, type LinhaDaGuarnicao, type TextoNaFolha } from '../src/documentos/folha.ts';
+import { desenharFolhas, type Assinatura, type BlocoDaFolha, type TabelaDaParte, type DiaNaFolha, type FioNaFolha, type FundoNaFolha, type GuarnicaoNaFolha, type IconeNaFolha, type LinhaDaGuarnicao, type TextoNaFolha } from '../src/documentos/folha.ts';
 
 // 6.161, Task 2: a folha A4 do documento, desenhada com o pdf-lib, sem banco. Os textos desenhados vão para um registro (página, texto, posição): é por ele que o teste lê a folha. Nomes fictícios.
 const CABECALHO_PUBLICADA = { linhaDaUnidade: '1ª SB / 2º GB · Caruaru · DInter 1', estado: { previa: false as const, em: '28/11/2026' } };
@@ -787,7 +787,7 @@ describe('o resumo por militar na folha (6.173)', () => {
 // 6.233: as seções e a nota do relatório da enquete, o rótulo do cabeçalho no lugar de "Publicada"
 describe('a seção e a nota do relatório', () => {
   const colunas = [{ titulo: '#', peso: 1, direita: true }, { titulo: 'Militar', peso: 4, negrito: true }];
-  const tabela = (n: number, titulo = 'Destaque operacional'): TabelaDaSecao => ({ titulo, detalhe: 'votaram 3 de 6', colunas, linhas: Array.from({ length: n }, (_, i) => [String(i + 1), `MIL${titulo.length}X${i}`]), vazio: 'Ninguém para escolher nesta categoria' });
+  const tabela = (n: number, titulo = 'Destaque operacional'): TabelaDaParte => ({ titulo, detalhe: 'votaram 3 de 6', colunas, linhas: Array.from({ length: n }, (_, i) => [String(i + 1), `MIL${titulo.length}X${i}`]), vazio: 'Ninguém para escolher nesta categoria' });
   async function relatorio(blocos: BlocoDaFolha[], estado: { previa: false; em: string; rotulo?: string } = { previa: false, em: '16/12/2026 às 14:05', rotulo: 'Relatório parcial' }) {
     const registro: TextoNaFolha[] = [];
     const pdf = await desenharFolhas({ cabecalho: { linhaDaUnidade: '1ª SB / 2º GB', estado }, titulo: 'Relatório · Destaques', subtitulo: 'Votação · 4 de 7 votaram', blocos, assinatura: null, rodape: RODAPE }, { registro });
@@ -796,7 +796,7 @@ describe('a seção e a nota do relatório', () => {
   const textos = (r: TextoNaFolha[], p?: number) => r.filter((t) => p === undefined || t.pagina === p).map((t) => t.texto);
 
   it('o cabeçalho diz o rótulo e o texto como está, e não "Publicada em"', async () => {
-    const { registro } = await relatorio([{ tipo: 'secao', titulo: 'Ranking total', tabelas: [tabela(2)] }]);
+    const { registro } = await relatorio([{ tipo: 'parte', titulo: 'Ranking total', tabelas: [tabela(2)] }]);
     expect(textos(registro)).toEqual(expect.arrayContaining(['Relatório parcial', '16/12/2026 às 14:05']));
     expect(textos(registro)).not.toContain('Publicada');
   });
@@ -807,13 +807,13 @@ describe('a seção e a nota do relatório', () => {
   });
 
   it('a tabela sem linhas diz o `vazio` no lugar do cabeçalho e das linhas', async () => {
-    const { registro } = await relatorio([{ tipo: 'secao', titulo: 'Ranking total', tabelas: [tabela(0)] }]);
+    const { registro } = await relatorio([{ tipo: 'parte', titulo: 'Ranking total', tabelas: [tabela(0)] }]);
     expect(textos(registro)).toContain('Ninguém para escolher nesta categoria');
     expect(textos(registro)).not.toContain('Militar');
   });
 
   it('a seção grande passa de uma folha sem partir linha: repete o título "· continuação", o título da tabela e o cabeçalho das colunas', async () => {
-    const { registro, doc } = await relatorio([{ tipo: 'secao', titulo: 'Ranking total', quantos: '4 de 7 votaram', tabelas: [tabela(120), tabela(3, 'Destaque administrativo')] }]);
+    const { registro, doc } = await relatorio([{ tipo: 'parte', titulo: 'Ranking total', quantos: '4 de 7 votaram', tabelas: [tabela(120), tabela(3, 'Destaque administrativo')] }]);
     expect(doc.getPageCount()).toBeGreaterThanOrEqual(2);
     for (let p = 1; p < doc.getPageCount(); p++) {
       const da = textos(registro, p);
@@ -825,7 +825,7 @@ describe('a seção e a nota do relatório', () => {
 
   it('o título da tabela não fica sozinho no pé da folha: vai com o cabeçalho e a primeira linha', async () => {
     for (let n = 30; n <= 60; n++) {
-      const { registro } = await relatorio([{ tipo: 'secao', titulo: 'Ranking total', tabelas: [tabela(n), tabela(2, 'Destaque administrativo')] }]);
+      const { registro } = await relatorio([{ tipo: 'parte', titulo: 'Ranking total', tabelas: [tabela(n), tabela(2, 'Destaque administrativo')] }]);
       const titulo = registro.find((t) => t.texto === 'Destaque administrativo');
       const primeira = registro.find((t) => t.texto === `MIL${'Destaque administrativo'.length}X0`);
       expect(titulo, `${n} linhas`).toBeDefined();
@@ -835,7 +835,7 @@ describe('a seção e a nota do relatório', () => {
 
   it('o texto da célula longa quebra na coluna e a linha cresce, sem cortar', async () => {
     const longo = 'Soldado com um nome muito comprido que não cabe numa linha só da coluna do militar nem de longe, e que segue pela linha de baixo sem perder nenhuma palavra no caminho até o fim';
-    const { registro } = await relatorio([{ tipo: 'secao', titulo: 'Ranking total', tabelas: [{ colunas, linhas: [['1', longo]] }] }]);
+    const { registro } = await relatorio([{ tipo: 'parte', titulo: 'Ranking total', tabelas: [{ colunas, linhas: [['1', longo]] }] }]);
     const partes = registro.filter((t) => longo.includes(t.texto) && t.texto.length > 10);
     expect(partes.length).toBeGreaterThanOrEqual(2);
     expect(partes.map((t) => t.texto).join(' ')).toBe(longo);
