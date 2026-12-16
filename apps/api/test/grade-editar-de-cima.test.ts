@@ -80,11 +80,12 @@ describe('de cima também edita', () => {
     expect(await alocacaoDe(3)).toHaveLength(1);
   });
 
+  // 6.234: o Pronto só é da equipe no dia dela; com o Pronto da Alfa gravado no dia 3, a Alfa trabalha nos dias 3, 7, 11, 15, 19…
   it('o lote de cima escala a linha de baixo na unidade dela', async () => {
     const mapa = (await (await gestorDivOp.pedir('GET', `/api/escalas/${escala.sb3}/mes/${MES}/lote?unidade=${sb3}&turnoId=${servico.pronto!.a}`)).json()) as MapaDoLote;
-    expect(mapa.celulas.find((x) => x.militarId === erick && x.data === dia(9))).toMatchObject({ motivo: null });
-    expect((await escalar(gestorDivOp, 9)).status).toBe(201);
-    expect((await alocacaoDe(9))[0]).toMatchObject({ unidade_id: sb3 });
+    expect(mapa.celulas.find((x) => x.militarId === erick && x.data === dia(7))).toMatchObject({ motivo: null });
+    expect((await escalar(gestorDivOp, 7)).status).toBe(201);
+    expect((await alocacaoDe(7))[0]).toMatchObject({ unidade_id: sb3 });
   });
 
   it('o painel aberto da Grade de cima trata o serviço da unidade da Grade como serviço daqui, com a escala; sem dizer de que Grade vem, como outra unidade', async () => {
@@ -139,7 +140,7 @@ describe('na linha de baixo, também as escalas da unidade da Grade (6.121)', ()
   });
 
   it('o painel oferece as escalas da seção e as da DivOp em que ele entra, a da DivOp com a sigla; a mesma escala não aparece duas vezes', async () => {
-    const o = opcoes(await painelDe(erick, sb3, 20, `?daGrade=${divOp}`));
+    const o = opcoes(await painelDe(erick, sb3, 19, `?daGrade=${divOp}`));
     expect(o).toContain('Escala Pronto||Pronto');
     expect(o).toContain('Escala Operação (DivOp)|DivOp|Operação');
     expect(o).not.toContain('Escala Operação||Operação');

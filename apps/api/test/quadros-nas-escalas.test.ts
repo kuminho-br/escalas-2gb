@@ -76,7 +76,8 @@ describe('só o QBMG (e quem está sem quadro) nas telas de escala de praças', 
   });
 
   it('os candidatos de uma vaga são o SD e o MAJ, sem os oficiais', async () => {
-    const q = new URLSearchParams({ data: `${mes}-12`, ...FAIXA });
+    // 6.234: o Pronto só é da equipe no dia dela; o Pronto da Alfa gravado no dia 9 faz da Alfa a equipe dos dias 9, 13, 17…
+    const q = new URLSearchParams({ data: `${mes}-13`, ...FAIXA });
     const c: Candidatos = await (await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${mes}/candidatos?${q}`)).json();
     const nomes = c.aptos.map((x) => x.nomeGuerra).sort();
     expect(nomes).toEqual(['MAJOR', 'SOLDADO']);
