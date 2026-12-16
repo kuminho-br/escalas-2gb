@@ -2,7 +2,7 @@
 
 O registro de ocorrências do 2º GB: os catálogos (natureza, grupo, subgrupo, motivo, município), a área de atendimento, quem despacha, a baixa das guarnições, a ocorrência com o andamento e o empenho e as chaves da fila sem sinal.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0111_pedido_da_fila.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0112_usuario_filtros_do_mural.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (14):** `ocorrencia`, `ocorrencia_andamento`, `ocorrencia_empenho`, `ocorrencia_empenho_militar`, `ocorrencia_natureza`, `ocorrencia_grupo`, `ocorrencia_subgrupo`, `ocorrencia_motivo`, `municipio`, `ocorrencia_area_de_atendimento`, `despachante_habilitado`, `despacho_assumido`, `guarnicao_baixa`, `pedido_da_fila`.
 - **De outros blocos, só como caixa:** `funcao`, `guarnicao`, `militar`, `unidade`, `usuario`.

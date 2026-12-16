@@ -30,7 +30,8 @@ export function AltoDaInicial({ eu, agora, avisos, painelDosAvisos, chegadaDaSau
   useEffect(() => {
     if (chegadaDaSaudacao === 'entrando') titulo.current?.focus({ preventScroll: true });
   }, [chegadaDaSaudacao]);
-  const comPainel = !!avisos && (avisos.avisos.length > 0 || avisos.podePublicar);
+  // com as caixas à mão (quem tem nível de acesso, 6.228) o painel fica mesmo vazio: é nele que se marcam de novo
+  const comPainel = !!avisos && (avisos.avisos.length > 0 || avisos.podePublicar || !!painelDosAvisos.caixas);
   return (
     <div data-alto-da-inicial className={cn('grid grid-cols-[minmax(0,1fr)] gap-3', comPainel && 'lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-4')}>
       <div data-faixa-boas-vindas className="relative isolate z-10 flex min-h-[330px] min-w-0 flex-col rounded-superficie p-4 text-white lg:min-h-[400px] lg:p-7">

@@ -68,7 +68,7 @@ describe('a grade das colunas quando uma falta (revisão final, 6.183)', () => {
   const colunas = async () => (await prontas()).closest('.v5-colunas')!;
 
   it('sem publicações (a unidade não tem e a pessoa não publica), a grade fica sem a coluna da direita: os módulos não deixam um buraco', async () => {
-    montar({}, { 'GET /api/publicacoes': { status: 200, corpo: { publicacoes: [], ondePublicar: [] } } });
+    montar({}, { 'GET /api/publicacoes': { status: 200, corpo: { publicacoes: [], ondePublicar: [] } }, '/api/eu': { status: 200, corpo: { ...EU_EXEMPLO, papeis: [] } } });
     const c = await colunas();
     await waitFor(() => expect(c).toHaveClass('v5-sem-publicacoes'));
     expect(c).not.toHaveClass('v5-sem-missoes');

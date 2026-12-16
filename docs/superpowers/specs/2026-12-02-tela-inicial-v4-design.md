@@ -172,7 +172,7 @@ Esse ajuste é da entrega da Entrada, a spec `2026-11-20-transicao-login-design.
 - **O último encaixe** é sempre "Adicionar".
 - **Editar:** cada link ganha um "×" para tirar, e os ícones tremem de leve. O botão vira "Concluir".
 - **Ao abrir:** o link abre o endereço numa aba nova.
-- **Links da unidade (06/12/2026, entrega 6.128):** além dos links da pessoa ("Meus links"), a faixa mostra os "Links da unidade": públicos, cadastrados por quem publica aviso na unidade (hierarquia e competência) e vistos por toda conta lotada nela ou abaixo, sem opção de esconder. Os pessoais continuam como estão.
+- **Links da unidade (06/12/2026, entrega 6.128):** além dos links da pessoa ("Meus links"), a faixa mostra os "Links da unidade": públicos, cadastrados por quem publica aviso na unidade (hierarquia e competência) e vistos por quem tem a unidade na posição ou acima dela (a lotação e as unidades dos níveis de acesso, 6.228, RN-166), sem opção de esconder. Os pessoais continuam como estão.
 
 **O formulário "Novo link"**
 
@@ -306,7 +306,7 @@ Fica na coluna da direita, abaixo das missões. O título é "Publicações". Pa
 
 **As regras**
 
-- **Quem vê:** os lotados na unidade da publicação e nas de baixo, como o aviso.
+- **Quem vê:** quem tem a unidade da publicação na posição ou acima dela, mais, com a caixa "Das unidades abaixo", quem tem nível de acesso acima dela; o autor sempre a vê (6.228, RN-166). Vale também para o aviso.
 - **Quem publica:** o gestor e os auxiliares, conforme a hierarquia e a competência.
 - **O anexo:** usa o depósito de arquivos das Instruções (6.88), com arquivo ou link.
 

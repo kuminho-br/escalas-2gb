@@ -7,6 +7,7 @@ import { consultaUnidadesDaBusca } from '@/api/consulta';
 import type { Eu } from '@/api/eu';
 import { Campo } from '@/componentes/Campo';
 import { EscolherUnidade } from '@/componentes/EscolherUnidade';
+import { ChegaAN } from '@/componentes/inicio/ChegaAN';
 import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
@@ -127,6 +128,7 @@ export function JanelaDoAviso({ eu, modo, aoFechar, aoConcluir }: { eu: Eu; modo
           <Campo id="av-unidade" rotulo="Unidade" erro={campos.unidadeId}>
             <EscolherUnidade id="av-unidade" rotulo="Unidade" unidades={eu.unidades} todas={todas.data} valor={unidade} aoEscolher={setUnidade} disabled={Boolean(aviso)} textoDoValor={aviso?.unidadeSigla} />
           </Campo>
+          {!aviso && <ChegaAN unidadeId={unidade} sigla={todas.data?.find((u) => u.id === unidade)?.sigla ?? eu.unidades.find((u) => u.id === unidade)?.sigla ?? ''} />}
           <Campo id="av-titulo" rotulo="Título" erro={campos.titulo}>
             <Input id="av-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} />
           </Campo>
