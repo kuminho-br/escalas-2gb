@@ -70,7 +70,7 @@ describe('as publicações na tela inicial (6.102.5)', () => {
   });
 
   it('sem publicações o painel não aparece para quem não publica', async () => {
-    const { fetchFalso } = montar(lista([]));
+    const { fetchFalso } = montar(lista([]), '/', { '/api/eu': { status: 200, corpo: { ...EU_EXEMPLO, papeis: [] } } });
     await screen.findByRole('heading', { name: 'Módulos' });
     await waitFor(() => expect(chamadasA(fetchFalso, GET)).toBe(1));
     await waitFor(() => expect(document.querySelector('[data-lugar-das-publicacoes]')).toBeNull());

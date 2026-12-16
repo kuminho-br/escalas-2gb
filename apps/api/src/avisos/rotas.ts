@@ -6,6 +6,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
+import { origensDoPedido } from '../mural/posicao.ts';
 import { avisosVisiveis, podePublicarEmAlgumaUnidade, umAviso } from './avisos.ts';
 
 const SEM_NIVEL = 'Você não tem nível de acesso nesta unidade.';
@@ -22,7 +23,7 @@ export function rotasAvisos(dep: { banco: Banco; auth: Auth; agora?: () => Date 
 
   r.get('/avisos', async (c) => {
     const usuarioId = c.get('usuarioId');
-    const quadro: QuadroDeAvisos = { avisos: await avisosVisiveis(dep.banco, usuarioId, hoje()), podePublicar: await podePublicarEmAlgumaUnidade(dep.banco, usuarioId, hoje()) };
+    const quadro: QuadroDeAvisos = { avisos: await avisosVisiveis(dep.banco, usuarioId, hoje(), await origensDoPedido(dep.banco, usuarioId, 'avisos', c.req.query('origem'))), podePublicar: await podePublicarEmAlgumaUnidade(dep.banco, usuarioId, hoje()) };
     return c.json(quadro);
   });
 

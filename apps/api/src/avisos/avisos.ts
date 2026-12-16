@@ -1,7 +1,9 @@
 // Os avisos da tela inicial (6.56): quem vê (pela lotação de hoje), a ordem e quem pode alterar.
 import type { Aviso } from 'contratos';
+import type { OrigemNoMural } from 'contratos';
 import { CADASTRO } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
+import { origensSql, ORIGENS_PADRAO } from '../mural/posicao.ts';
 
 type Linha = {
   id: string; unidade_id: string; sigla: string; titulo: string; texto: string; fixado: boolean; vale_ate: string | null; publicado_em: string; patente: string; nome_guerra: string; pode_alterar: boolean;
@@ -26,17 +28,16 @@ const SELECIONAR = `select a.id, a.unidade_id, u.sigla, a.titulo, a.texto, a.fix
     join posto_grad p on p.id = m.posto_grad_id`;
 
 /**
- * Os avisos que a conta vê: os da unidade em que o militar está lotado hoje e os das de cima dela (o aviso do 2º GB chega a quem está na 1ª SB), sem os retirados e sem os vencidos
- * (`vale_ate` é o último dia em que o aviso aparece). Os fixados primeiro, do mais novo ao mais velho; depois os outros, do mais novo ao mais velho. Sem lotação hoje, nenhum.
+ * Os avisos que a conta vê (6.228): os que a posição dela alcança nas caixas marcadas (`origens`: das unidades acima, da minha, das de baixo; o padrão é acima e minha) e os que ela mesma publicou, sem os retirados e sem os vencidos
+ * (`vale_ate` é o último dia em que o aviso aparece). A posição é a lotação de hoje mais as unidades dos níveis de acesso (`mural/posicao.ts`). Os fixados primeiro, do mais novo ao mais velho; depois os outros, do mais novo ao mais velho.
  */
-export async function avisosVisiveis(c: Consulta, usuarioId: string, hoje: string): Promise<Aviso[]> {
+export async function avisosVisiveis(c: Consulta, usuarioId: string, hoje: string, origens: OrigemNoMural[] = ORIGENS_PADRAO): Promise<Aviso[]> {
   const { rows } = await c.query<Linha>(
     `${SELECIONAR}
       where a.retirado_em is null and (a.vale_ate is null or a.vale_ate >= $2::date)
-        and u.caminho @> (select lu.caminho from rastreio r join usuario x on x.militar_id = r.militar_id join unidade lu on lu.id = r.unidade_id
-                           where x.id = $1 and r.desde <= $2::date and (r.ate is null or r.ate >= $2::date) limit 1)
+        and (a.autor_id = $1 or ${origensSql('u')} && $4::text[])
       order by a.fixado desc, a.publicado_em desc, a.id`,
-    [usuarioId, hoje, CADASTRO],
+    [usuarioId, hoje, CADASTRO, origens],
   );
   return rows.map(paraAviso);
 }

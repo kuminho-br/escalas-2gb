@@ -2,6 +2,7 @@
 import type { LinkDaUnidade, UnidadeParaLink } from 'contratos';
 import { alcanceDeCadastro } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
+import { origensSql } from '../mural/posicao.ts';
 import { paraLink, type Linha } from '../rotas/links-uteis.ts';
 
 export type LinhaDaUnidade = Linha & { unidade_id: string; sigla: string; versao: string | null };
@@ -29,20 +30,19 @@ export const COLUNAS_DO_LINK = 'l.id, l.nome, l.endereco, l.icone, l.galeria, l.
 
 const paraLinkDaUnidade = (l: LinhaDaUnidade, podeAlterar: boolean): LinkDaUnidade => ({ ...paraLink(l), unidadeId: l.unidade_id, unidadeSigla: l.sigla, podeAlterar, ...(l.versao ? { versaoDaImagem: l.versao } : {}) });
 
-/** A unidade em que a conta está lotada hoje: o caminho dela, de onde se sobe (sem lotação hoje, nenhuma). */
-const CAMINHO_DA_LOTACAO = `(select lu.caminho from rastreio r join usuario x on x.militar_id = r.militar_id join unidade lu on lu.id = r.unidade_id
-                              where x.id = $1 and r.desde <= $2::date and (r.ate is null or r.ate >= $2::date) limit 1)`;
+/** O link da unidade (u) chega à conta ($1, hoje $2): a unidade está na posição dela ou acima dela (6.228). Os links não têm as caixas do mural: o "abaixo" não entra na faixa. */
+const CHEGA_A_CONTA = `${origensSql('u')} && array['acima', 'minha']`;
 
 /**
- * Os links que a conta vê: os da unidade em que o militar está lotado hoje e os das de cima dela (o link do 2º GB chega a quem está na 1ª SB), sem opção de esconder. Os da unidade mais alta primeiro
- * (da raiz para baixo) e, dentro de cada unidade, na ordem dela. Sem lotação hoje, nenhum. `podeAlterar`: a conta tem alcance de cadastro sobre a unidade do link.
+ * Os links que a conta vê: os da posição dela (a lotação de hoje e as unidades dos níveis de acesso) e os das de cima (o link do 2º GB chega a quem está na 1ª SB), sem opção de esconder (6.228). Os da unidade mais alta primeiro
+ * (da raiz para baixo) e, dentro de cada unidade, na ordem dela. Sem lotação nem nível de acesso, nenhum. `podeAlterar`: a conta tem alcance de cadastro sobre a unidade do link.
  */
 export async function linksVisiveis(c: Consulta, usuarioId: string, hoje: string): Promise<LinkDaUnidade[]> {
   const { unidades, abaixo } = await alcanceEmListas(c, usuarioId, hoje);
   const { rows } = await c.query<LinhaDaUnidade & { pode_alterar: boolean }>(
     `select ${COLUNAS_DO_LINK}, ${NO_ALCANCE('u', '$3', '$4')} as pode_alterar
        from link_da_unidade l join unidade u on u.id = l.unidade_id
-      where u.caminho @> ${CAMINHO_DA_LOTACAO}
+      where ${CHEGA_A_CONTA}
       order by nlevel(u.caminho), l.ordem, l.criado_em, l.id`,
     [usuarioId, hoje, unidades, abaixo],
   );
@@ -61,7 +61,7 @@ export { paraLinkDaUnidade };
 export async function imagemVisivel(c: Consulta, usuarioId: string, hoje: string, id: string): Promise<{ imagem: Uint8Array; resumo: string } | null> {
   const { rows } = await c.query<{ imagem: Uint8Array; resumo: string }>(
     `select l.imagem, md5(l.imagem) as resumo from link_da_unidade l join unidade u on u.id = l.unidade_id
-      where l.id = $3 and l.icone = 'imagem' and u.caminho @> ${CAMINHO_DA_LOTACAO}`,
+      where l.id = $3 and l.icone = 'imagem' and ${CHEGA_A_CONTA}`,
     [usuarioId, hoje, id],
   );
   return rows[0] ?? null;

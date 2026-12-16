@@ -37,7 +37,8 @@ describe('o painel de avisos', () => {
   });
 
   it('sem aviso e sem poder publicar, o painel não aparece', async () => {
-    await abrirComAvisos(quadro([], false));
+    // quem não tem nível de acesso (6.228: quem tem fica com as caixas no painel, mesmo vazio)
+    await abrirComAvisos(quadro([], false), { '/api/eu': { status: 200, corpo: { ...EU_EXEMPLO, papeis: [] } } });
     await screen.findByRole('navigation', { name: 'Módulos' });
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByRole('region', { name: 'Avisos' })).toBeNull();

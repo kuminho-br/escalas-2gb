@@ -1,8 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ListaDePublicacoes } from 'contratos';
 import { useId } from 'react';
+import { useCaixasDoMural, type CaixasDoPainel } from '@/api/mural';
 import { consultaPublicacoes } from '@/api/publicacoes';
+import { CaixasDoMural } from '@/componentes/inicio/CaixasDoMural';
 import { SeloDeEvidencia } from '@/componentes/inicio/SeloDeEvidencia';
 import { ItemDaPublicacao } from '@/componentes/publicacoes/ItemDaPublicacao';
 
@@ -11,14 +13,16 @@ export const NA_TELA_INICIAL = 4;
 
 /** As publicações da tela inicial (6.102.5): o painel aparece quando há alguma ou quando a pessoa pode publicar; com a falha, some sem mensagem. */
 export function usePublicacoes() {
-  const consulta = useQuery(consultaPublicacoes(NA_TELA_INICIAL));
+  const caixas = useCaixasDoMural('publicacoes');
+  const consulta = useQuery({ ...consultaPublicacoes(NA_TELA_INICIAL, caixas.origens), placeholderData: keepPreviousData });
   const dados = Array.isArray(consulta.data?.publicacoes) ? consulta.data : undefined;
-  const estado: 'esperando' | 'pronto' | 'fora' = dados ? (dados.publicacoes.length || dados.ondePublicar.length ? 'pronto' : 'fora') : consulta.isPending ? 'esperando' : 'fora';
-  return { estado, dados };
+  // com as caixas à mão (quem tem nível de acesso), o painel não some mesmo com a lista vazia: é nele que se marcam de novo
+  const estado: 'esperando' | 'pronto' | 'fora' = dados ? (dados.publicacoes.length || dados.ondePublicar.length || caixas.comCaixas ? 'pronto' : 'fora') : consulta.isPending ? 'esperando' : 'fora';
+  return { estado, dados, caixas };
 }
 
 /** O painel "Publicações", de cantos arredondados como os de texto: "Publicar", a primeira em destaque, as outras e "Ver todas as publicações". */
-export function PainelDePublicacoes({ dados, aoPublicar, emEvidenciaAte }: { dados: ListaDePublicacoes; aoPublicar: () => void; /** 6.183: a coluna está em evidência até este dia: o selo vai no cabeçalho (o fogo é do invólucro) */ emEvidenciaAte?: string }) {
+export function PainelDePublicacoes({ dados, aoPublicar, caixas, emEvidenciaAte }: { dados: ListaDePublicacoes; aoPublicar: () => void; /** as três caixas (6.228), só para quem tem nível de acesso */ caixas?: CaixasDoPainel; /** 6.183: a coluna está em evidência até este dia: o selo vai no cabeçalho (o fogo é do invólucro) */ emEvidenciaAte?: string }) {
   const titulo = useId();
   return (
     <section aria-labelledby={titulo} className="grid min-w-0 content-start rounded-superficie bg-casco px-4 py-3.5">
@@ -31,6 +35,8 @@ export function PainelDePublicacoes({ dados, aoPublicar, emEvidenciaAte }: { dad
           </button>
         )}
       </header>
+      {caixas && <CaixasDoMural rotulo="De onde vêm as publicações" origens={caixas.origens} comAbaixo={caixas.comAbaixo} aoMudar={caixas.mudar} />}
+      {dados.publicacoes.length === 0 && caixas && <p className="py-2 text-corpo text-apagado">Nenhuma publicação.</p>}
       {dados.publicacoes.length > 0 && (
         <>
           <ul className="grid divide-y divide-linha">
