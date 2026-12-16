@@ -38,3 +38,26 @@ describe('guarnições: o que a tela recusa, a importação recusa na linha', ()
     expect(rows.map((f) => f.nome)).toEqual([certa]);
   });
 });
+
+describe('CNH repetida e nome da aba', () => {
+  it('guarnições: "D/D" e "C D C" valem como uma categoria só (D/D vira D; C D C vira C, a que a outra habilita) e não viram problema', async () => {
+    const linhas: Linha[] = [['', 'Cnh Repetida', '', '', '', '', 'D/D', 'Motorista', 1, 1], ['', 'Cnh Repetida', '', '', '', '', 'C D C', 'Combatente', 1, 1]];
+    const previa = await guarnicoes(linhas);
+    expect(previa.corpo.problemas).toEqual([]);
+    expect((await guarnicoes(linhas, true)).corpo.gravados).toBe(1);
+    const g = (await api.banco.query<{ funcao: string; cnh: string | null }>(
+      `select f.nome as funcao, c.cnh_exigida as cnh from guarnicao g join guarnicao_versao v on v.guarnicao_id = g.id join composicao c on c.guarnicao_versao_id = v.id join funcao f on f.id = c.funcao_id where g.nome = 'Cnh Repetida'`,
+    )).rows;
+    expect(g.sort((a, b) => a.funcao.localeCompare(b.funcao))).toEqual([{ funcao: 'Combatente', cnh: 'C' }, { funcao: 'Motorista', cnh: 'D' }]);
+  });
+
+  it('o nome da aba vale sem caixa, acento e espaços nas pontas, em todas as importações de abas fixas', async () => {
+    for (const aba of ['guarnicoes', ' Guarnições ', 'GUARNIÇÕES']) {
+      const r = await guarnicoes([['', 'Aba Qualquer', '', '', '', '', '', 'Motorista', 1, 1]], false, aba);
+      expect(r.status, aba).toBe(200);
+    }
+    const sem = await guarnicoes([], false, 'OUTRA COISA');
+    expect(sem.status).toBe(400);
+    expect(sem.corpo.erro).toBe('A planilha não tem a aba "GUARNIÇÕES". Baixe o modelo na tela de importação e cole os dados nele, ou confira o nome da aba.');
+  });
+});
