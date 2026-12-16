@@ -87,6 +87,14 @@ export function usePendencia(chave: string, sujo: boolean): void {
 export function useTrava() {
   const [salvando, setSalvando] = useState(false);
   const ocupado = useRef(false);
+  // a gravação pode terminar depois de a tela sair (ou de o teste acabar): sem componente na tela, o estado não se mexe
+  const montado = useRef(true);
+  useEffect(() => {
+    montado.current = true;
+    return () => {
+      montado.current = false;
+    };
+  }, []);
   const travar =
     <A extends unknown[]>(f: (...a: A) => Promise<void>) =>
     async (...a: A): Promise<void> => {
@@ -97,7 +105,7 @@ export function useTrava() {
         await f(...a);
       } finally {
         ocupado.current = false;
-        setSalvando(false);
+        if (montado.current) setSalvando(false);
       }
     };
   return { salvando, travar };
