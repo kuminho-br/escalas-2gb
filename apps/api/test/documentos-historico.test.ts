@@ -60,7 +60,7 @@ describe('o histórico dos documentos gerados', () => {
     expect(new Date(lista[0]!.geradoEm).toISOString()).toBe('2026-12-02T10:00:00.000Z');
   });
 
-  it('a prévia da escala da 1ª SB não aparece para a conta da 2ª SB, a irmã, que não a abre, nem o efetivo do dia que a leva; a publicada e o efetivo do dia sem prévia, sim (6.229, C1)', async () => {
+  it('a prévia da escala da 1ª SB não aparece para a conta da 2ª SB, a irmã, que não a abre; o efetivo do dia que a leva, a publicada e o efetivo do dia sem prévia, sim (6.229; decisão de 16/12/2026)', async () => {
     const previa = await guardar({ previa: true, titulo: 'Escala ordinária (prévia)' }, '2026-12-03T10:00:00Z');
     const doDia = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: `${mes}-09`, previa: true, titulo: 'Efetivo do dia · 1ª SB (prévia)' }, '2026-12-04T10:00:00Z');
     const publicada = await guardar({ escalaId: escalaPublicada, titulo: 'Escala ordinária (publicada)' }, '2026-12-05T10:00:00Z');
@@ -68,7 +68,7 @@ describe('o histórico dos documentos gerados', () => {
     const deB = (await historicoDaUnidade(api.banco, daB.usuarioId, secao())).map((d) => d.id);
     expect(deB).toContain(publicada);
     expect(deB).not.toContain(previa);
-    expect(deB).not.toContain(doDia);
+    expect(deB).toContain(doDia);
     expect(deB).toContain(semPrevia);
     const daUnidade = (await historicoDaUnidade(api.banco, gerador.usuarioId, secao())).map((d) => d.id);
     expect(daUnidade).toEqual(expect.arrayContaining([previa, doDia, publicada]));
@@ -117,7 +117,8 @@ describe('a busca da inicial faz um número fixo de consultas', () => {
   async function esperados(usuarioId: string, ids: { id: string; escalaId: string | null; referencia: string; previas: { escalaId: string; mes: string }[] }[]) {
     const abertos: string[] = [];
     for (const d of ids) {
-      const confere = d.escalaId ? [[d.escalaId, d.referencia.slice(0, 7)] as const] : d.previas.map((p) => [p.escalaId, p.mes] as const);
+      // o do dia abre para toda conta, com a prévia que leva (RN-118, decisão de 16/12/2026); o da escala, para quem abre a escala
+      const confere = d.escalaId ? [[d.escalaId, d.referencia.slice(0, 7)] as const] : [];
       let ok = true;
       for (const [e, m] of confere) ok &&= await podeVerEscala(api.banco, usuarioId, e, m, filha);
       if (ok) abertos.push(d.id);

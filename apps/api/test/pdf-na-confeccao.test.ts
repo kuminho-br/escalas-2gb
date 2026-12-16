@@ -173,21 +173,17 @@ describe('quem vê a lista e abre o PDF (a foto do que o gerador via, inclusive 
     expect((await dosPdfs(daB, `escala=${ordinaria}&mes=${mes}`)).status).toBe(200);
   });
 
-  // revisão final (C1): o PDF do dia é a foto, mas não mostra a quem a regra da prévia (RN-118) nega: a conta abre se abre CADA escala em prévia que o PDF leva
-  it('o efetivo do dia com a prévia da JES: abre para quem abre a JES (lotado na 1ª SB, quem só consulta); a conta de outra unidade recebe 404 e o PDF some da lista', async () => {
+  // decisão do usuário de 16/12/2026: o PDF do dia é a foto pura e abre para toda conta que abre o Efetivo do dia, com a prévia dentro (o do mês segue a regra da escala)
+  it('o efetivo do dia com a prévia da JES abre para toda conta: o lotado na 1ª SB, quem só consulta e a conta de outra unidade', async () => {
     expect(doDiaComPrevia.previa).toBe(true);
-    for (const quem of [daA, soConsulta]) {
+    for (const quem of [daA, soConsulta, daB]) {
       const lista = (await (await dosPdfs(quem, `unidade=${secao()}&dia=${dia(20)}`)).json()) as DocumentoNoHistorico[];
       expect(lista.map((d) => d.id)).toContain(doDiaComPrevia.id);
       expect((await quem.pedir('GET', `/api/visualizacao/documentos/${doDiaComPrevia.id}/pdf`)).status).toBe(200);
     }
-    const deB = await dosPdfs(daB, `unidade=${secao()}&dia=${dia(20)}`);
-    expect(deB.status).toBe(200);
-    expect(((await deB.json()) as DocumentoNoHistorico[]).map((d) => d.id)).not.toContain(doDiaComPrevia.id);
-    expect((await daB.pedir('GET', `/api/visualizacao/documentos/${doDiaComPrevia.id}/pdf`)).status).toBe(404);
   });
 
-  it('o efetivo do dia com a prévia da escala dos oficiais: só os oficiais a abrem (o soldado lotado na 1ª SB recebe 404)', async () => {
+  it('o efetivo do dia com a prévia da escala dos oficiais abre para toda conta, o soldado lotado na 1ª SB e a de outra unidade inclusive', async () => {
     const oficiais = await inserir(api.banco, 'escala', { unidade_id: secao(), nome: 'Oficiais', titulo: 'Escala dos oficiais', militares_doc: 'escalados', dias_doc: 'todos', distribuicao: 'rodada_de_cotas' });
     await inserir(api.banco, 'escala_servico', { escala_id: oficiais, servico_id: servico.Pronto!.id, ordem: 1 }, 'escala_id');
     await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, 'previa', false)", [oficiais, `${mes}-01`]);
@@ -195,14 +191,28 @@ describe('quem vê a lista e abre o PDF (a foto do que o gerador via, inclusive 
     const doc = (await (await gerarPor('escalante', { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(22) })).json()) as DocumentoNoHistorico;
     expect(doc.previa).toBe(true);
     const idsDa = async (quem: Pessoa) => ((await (await dosPdfs(quem, `unidade=${secao()}&dia=${dia(22)}`)).json()) as DocumentoNoHistorico[]).map((d) => d.id);
-    expect((await daA.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
-    expect(await idsDa(daA)).not.toContain(doc.id);
-    expect((await soConsulta.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(200);
-    expect(await idsDa(soConsulta)).toContain(doc.id);
     // a busca da tela inicial segue a mesma regra
     const busca = async (quem: Pessoa) => ((await (await quem.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[]).map((d) => d.id);
-    expect(await busca(daA)).not.toContain(doc.id);
-    expect(await busca(soConsulta)).toContain(doc.id);
+    for (const quem of [daA, soConsulta, daB]) {
+      expect((await quem.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(200);
+      expect(await idsDa(quem)).toContain(doc.id);
+      expect(await busca(quem)).toContain(doc.id);
+    }
+  });
+
+  // 16/12/2026: o gerador do PDF dos oficiais é o da Confecção; o do mês segue a regra da escala (a prévia dos oficiais só os oficiais abrem)
+  it('a escala dos oficiais em prévia: quem confecciona gera o PDF do mês, e só os oficiais o abrem (o soldado lotado na 1ª SB recebe 404 na lista e no PDF)', async () => {
+    const oficiais = await inserir(api.banco, 'escala', { unidade_id: secao(), nome: 'Oficiais do mês', titulo: 'Escala dos oficiais do mês', militares_doc: 'escalados', dias_doc: 'todos', distribuicao: 'rodada_de_cotas' });
+    await inserir(api.banco, 'escala_servico', { escala_id: oficiais, servico_id: servico.Pronto!.id, ordem: 1 }, 'escala_id');
+    await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, 'previa', false)", [oficiais, `${mes}-01`]);
+    const r = await gerarPor('escalante', { tipo: 'escala_do_mes', escalaId: oficiais, mes });
+    expect(r.status).toBe(201);
+    const doc = (await r.json()) as DocumentoNoHistorico;
+    expect(doc).toMatchObject({ previa: true, desatualizado: false });
+    expect((await gerarPor(soConsulta, { tipo: 'escala_do_mes', escalaId: oficiais, mes })).status).toBe(403);
+    expect((await dosPdfs(daA, `escala=${oficiais}&mes=${mes}`)).status).toBe(404);
+    expect((await daA.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
+    expect((await soConsulta.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(200);
   });
 
   it('o efetivo do dia sem prévia abre para toda conta, a de outra unidade inclusive', async () => {
@@ -341,7 +351,7 @@ describe('"Desatualizado": a escala mudou depois do PDF', () => {
     const turnoB = await inserir(api.banco, 'turno', { servico_id: outroServico, letra: 'A', inicio: '08:00', fim: '20:00' });
     const escalaB = await inserir(api.banco, 'escala', { unidade_id: outraSecao, nome: 'DiaB', titulo: 'Escala DiaB', militares_doc: 'todos', dias_doc: 'todos' });
     await inserir(api.banco, 'escala_servico', { escala_id: escalaB, servico_id: outroServico, ordem: 1 }, 'escala_id');
-    const lista = () => documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(16) });
+    const lista = () => documentosDoDia(api.banco, { unidadeId: secao(), dia: dia(16) });
     await esperar();
     const pdf = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(16), titulo: 'Efetivo do dia' });
     await esperar();
@@ -359,7 +369,7 @@ describe('"Desatualizado": a escala mudou depois do PDF', () => {
     await esperar();
     const pdf = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(23), titulo: 'Efetivo do dia' });
     await esperar();
-    const marcadoDoDia = async () => (await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(23) })).find((d) => d.id === pdf)!.desatualizado;
+    const marcadoDoDia = async () => (await documentosDoDia(api.banco, { unidadeId: secao(), dia: dia(23) })).find((d) => d.id === pdf)!.desatualizado;
     await alocar('MARTINS', e, dia(23), 'Pronto', { unidade_id: filha });
     await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao, unidade_id) values ($1, $2::date, 'publicada', false, $3)", [e, `${mes}-01`, filha]);
     expect(await marcadoDoDia()).toBe(false);
@@ -374,7 +384,7 @@ describe('"Desatualizado": a escala mudou depois do PDF', () => {
     await esperar();
     const pdf = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(24), titulo: 'Efetivo do dia' });
     await esperar();
-    const marcadoDoDia = async () => (await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(24) })).find((d) => d.id === pdf)!.desatualizado;
+    const marcadoDoDia = async () => (await documentosDoDia(api.banco, { unidadeId: secao(), dia: dia(24) })).find((d) => d.id === pdf)!.desatualizado;
     expect(await marcadoDoDia()).toBe(false);
     await alocar('MARTINS', e, dia(25), 'Madrugada2');
     expect(await marcadoDoDia()).toBe(true);
@@ -388,7 +398,7 @@ describe('"Desatualizado": a escala mudou depois do PDF', () => {
     const pdf = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: ultimo, titulo: 'Efetivo do dia' });
     const pdfDia1 = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: `${mes}-01`, titulo: 'Efetivo do dia 1' });
     await esperar();
-    const marcadoEm = async (d: string, id: string) => (await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: d })).find((x) => x.id === id)!.desatualizado;
+    const marcadoEm = async (d: string, id: string) => (await documentosDoDia(api.banco, { unidadeId: secao(), dia: d })).find((x) => x.id === id)!.desatualizado;
     expect(await marcadoEm(ultimo, pdf)).toBe(false);
     await api.banco.query("update escala_estado set estado = 'publicada' where escala_id = $1 and mes = $2::date", [e, `${outroMes}-01`]);
     expect(await marcadoEm(ultimo, pdf)).toBe(true);
@@ -404,7 +414,7 @@ describe('"Desatualizado": a escala mudou depois do PDF', () => {
     await esperar();
     const pdf = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(26), titulo: 'Efetivo do dia' });
     await esperar();
-    const marcadoDoDia = async () => (await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(26) })).find((d) => d.id === pdf)!.desatualizado;
+    const marcadoDoDia = async () => (await documentosDoDia(api.banco, { unidadeId: secao(), dia: dia(26) })).find((d) => d.id === pdf)!.desatualizado;
     expect(await marcadoDoDia()).toBe(false);
     await gravarMetaDoDia(api.banco, secao(), dia(27), [abt]);
     await gravarMetaDoDia(api.banco, outraSecao, dia(26), []);
@@ -415,9 +425,9 @@ describe('"Desatualizado": a escala mudou depois do PDF', () => {
     expect(await marcadoDoDia()).toBe(true);
     const outro = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(26), titulo: 'Efetivo do dia 2' });
     await esperar();
-    expect((await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(26) })).find((d) => d.id === outro)!.desatualizado).toBe(false);
+    expect((await documentosDoDia(api.banco, { unidadeId: secao(), dia: dia(26) })).find((d) => d.id === outro)!.desatualizado).toBe(false);
     await gravarMetaDoDia(api.banco, secao(), dia(26), []);
-    expect((await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(26) })).find((d) => d.id === outro)!.desatualizado).toBe(true);
+    expect((await documentosDoDia(api.banco, { unidadeId: secao(), dia: dia(26) })).find((d) => d.id === outro)!.desatualizado).toBe(true);
   });
 
   it('no dia: o afastamento que toca o dia, de quem está escalado nele, marca', async () => {
@@ -427,9 +437,9 @@ describe('"Desatualizado": a escala mudou depois do PDF', () => {
     const pdf = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(18), titulo: 'Efetivo do dia' });
     await esperar();
     await afastar('SOUSA', dia(18), dia(19));
-    expect((await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(18) })).find((d) => d.id === pdf)!.desatualizado).toBe(false);
+    expect((await documentosDoDia(api.banco, { unidadeId: secao(), dia: dia(18) })).find((d) => d.id === pdf)!.desatualizado).toBe(false);
     await afastar('ROCHA', dia(18), dia(22));
-    expect((await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(18) })).find((d) => d.id === pdf)!.desatualizado).toBe(true);
+    expect((await documentosDoDia(api.banco, { unidadeId: secao(), dia: dia(18) })).find((d) => d.id === pdf)!.desatualizado).toBe(true);
   });
 });
 
@@ -476,7 +486,7 @@ describe('a lista: do mais novo ao mais velho, sem limite, e um número fixo de 
     // o dia também: um número fixo
     for (let i = 0; i < 30; i++) await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(28), titulo: `D${i}` }, new Date(base + i * 1000));
     const doDia = contando();
-    expect(await documentosDoDia(doDia, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(28) })).toHaveLength(30);
+    expect(await documentosDoDia(doDia, { unidadeId: secao(), dia: dia(28) })).toHaveLength(30);
     expect(doDia.n).toBe(2);
   });
 });

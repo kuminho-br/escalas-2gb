@@ -215,7 +215,7 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
 
   /**
    * Os PDFs gerados (6.229), do mais novo ao mais velho e sem limite, cada um com "desatualizado": `?escala=&mes=` (e `&unidade=`, a unidade do mês, como na leitura da escala) para a escala no mês,
-   * de quem abre aquela escala (404 para quem não a abre); `?unidade=&dia=` para o efetivo do dia, só os PDFs que a conta abre (o que leva prévia que ela não vê fica de fora, RN-118).
+   * de quem abre aquela escala (404 para quem não a abre); `?unidade=&dia=` para o efetivo do dia, de toda conta, com a prévia que cada PDF leva (RN-118).
    */
   r.get('/visualizacao/documentos', async (c) => {
     const { escala, mes, unidade, dia } = c.req.query();
@@ -231,7 +231,7 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     if (unidade === undefined || dia === undefined) return c.json({ erro: LISTA_SEM_ALVO }, 400);
     if (!Data.safeParse(dia).success) return c.json({ erro: DIA_INVALIDO }, 400);
     if (!(await unidadeExiste(unidade))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
-    return c.json(await documentosDoDia(dep.banco, { usuarioId: c.get('usuarioId'), unidadeId: unidade, dia }));
+    return c.json(await documentosDoDia(dep.banco, { unidadeId: unidade, dia }));
   });
 
   /** A lista dos documentos gerados da unidade (6.161): os 20 mais novos que a conta pode ver. Só a busca da tela inicial a usa (6.102.8); a Visualização lista por escala e por dia. */

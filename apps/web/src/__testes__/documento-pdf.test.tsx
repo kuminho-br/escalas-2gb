@@ -69,6 +69,19 @@ describe('"PDFs gerados" na escala aberta', () => {
     expect(screen.queryByRole('button', { name: 'Gerar PDF' })).toBeNull();
   });
 
+  // 16/12/2026: a Visualização da escala dos oficiais tem a mesma página, com "PDFs gerados" (o que quem confecciona gerou na Escala dos oficiais)
+  it('a escala dos oficiais, aberta pela Visualização, também tem "PDFs gerados" e a lista dela', async () => {
+    const f = api({
+      'GET /api/visualizacao/escalas/e-of/mes/2026-12': { status: 200, corpo: { ...ESCALA, escalaId: 'e-of', nome: 'Oficiais', documento: { titulo: 'Escala dos oficiais', militares: 'escalados', dias: 'todos' } } },
+    });
+    abrir('/escalas-da-corporacao/e-of?mes=2026-12&unidade=u-1sb');
+    await screen.findByRole('heading', { name: 'Escala dos oficiais' });
+    await userEvent.click(screen.getByRole('button', { name: 'PDFs gerados' }));
+    await within(await screen.findByRole('dialog', { name: 'PDFs gerados' })).findByRole('list', { name: 'PDFs gerados' });
+    expect(pedidosDaLista(f)).toEqual(['/api/visualizacao/documentos?escala=e-of&mes=2026-12&unidade=u-1sb']);
+    expect(screen.queryByRole('button', { name: 'Gerar PDF' })).toBeNull();
+  });
+
   it('abre a lista da escala e do mês, na unidade do mês, e só então a pede', async () => {
     const f = api();
     abrir('/escalas-da-corporacao/e1?mes=2026-12&unidade=u-1sb');

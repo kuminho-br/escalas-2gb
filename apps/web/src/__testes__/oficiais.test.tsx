@@ -1682,3 +1682,38 @@ describe('o estado da escala dos oficiais (6.141)', () => {
     await waitFor(() => expect(corpos).toEqual([{}, { justificativa: 'Troca combinada na véspera' }]));
   });
 });
+
+// 16/12/2026 (6.229): o "Gerar PDF" da escala dos oficiais mora na Confecção, na tela da Escala dos oficiais, com a mesma regra e o mesmo painel das outras escalas
+describe('Gerar PDF na Escala dos oficiais', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const GERADO = { id: 'doc-of', tipo: 'escala_do_mes', titulo: 'Escala dos oficiais', referencia: `${MES}-01`, previa: true, geradoEm: '2026-12-30T17:32:00.000Z', por: 'CEL ALFA', desatualizado: false };
+
+  it('quem confecciona vê o botão; o clique pede a escala dos oficiais do mês na unidade e abre o PDF gerado', async () => {
+    const f = abrirEscala(escala(), { 'POST /api/visualizacao/documentos': { status: 201, corpo: GERADO }, ...noEstado('publicada') });
+    const botao = await screen.findByRole('button', { name: 'Gerar PDF' });
+    await waitFor(() => expect(botao).toBeEnabled());
+    await userEvent.click(botao);
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/visualizacao/documentos')).toEqual({ tipo: 'escala_do_mes', escalaId: 'e-of', mes: MES, unidadeId: 'u-gb' }));
+    const painel = within(await screen.findByRole('dialog', { name: 'PDF gerado' }));
+    expect(painel.getByText(/^Escala dos oficiais · /)).toBeInTheDocument();
+    expect(painel.getByRole('button', { name: 'Baixar o PDF' })).toBeInTheDocument();
+  });
+
+  it('em rascunho, o botão está desligado e o texto de apoio diz por quê', async () => {
+    abrirEscala(escala());
+    const texto = await screen.findByText('O PDF sai quando a escala sair do rascunho.');
+    const botao = screen.getByRole('button', { name: 'Gerar PDF' });
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAttribute('aria-describedby', texto.id);
+  });
+
+  it('sem escala escolhida, não há botão', async () => {
+    abrirEscala(escala({ escala: null, escalas: [] }));
+    await screen.findByText(/ainda não tem uma escala com rodada de cotas/);
+    expect(screen.queryByRole('button', { name: 'Gerar PDF' })).toBeNull();
+  });
+});

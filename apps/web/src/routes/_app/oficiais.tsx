@@ -7,6 +7,7 @@ import { mensagemDe } from '@/api/cliente';
 import { consultaEscalaDoMes } from '@/api/escala-do-mes';
 import { consultaEscalaDosOficiais, consultaSaldoDosOficiais } from '@/api/oficiais';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
+import { GerarPdf } from '@/componentes/documento/GerarPdf';
 import { EstadoDaEscala } from '@/componentes/escala-do-mes/EstadoDaEscala';
 import { EscalaDoMes } from '@/componentes/oficiais/EscalaDoMes';
 import { MemorialDeCalculo } from '@/componentes/oficiais/MemorialDeCalculo';
@@ -58,7 +59,22 @@ function Oficiais() {
   const [gravando, setGravando] = useState(false);
 
   return (
-    <Moldura titulo="Escala dos oficiais" ajuda="oficiais" subtitulo="Oficiais QOC e QOA.">
+    // 6.229: o "Gerar PDF" é de quem confecciona (a mesma regra e o mesmo painel das outras escalas); o servidor não gera PDF de rascunho
+    <Moldura
+      titulo="Escala dos oficiais"
+      ajuda="oficiais"
+      subtitulo="Oficiais QOC e QOA."
+      acaoPrincipal={
+        eu.soConsulta || !e?.escala ? undefined : (
+          <GerarPdf
+            pedido={{ tipo: 'escala_do_mes', escalaId: e.escala.id, mes, unidadeId }}
+            unidadeSigla={eu.unidade.sigla}
+            desligado={!doEstado.data}
+            motivoDesligado={doEstado.data?.estado.estado === 'rascunho' ? 'O PDF sai quando a escala sair do rascunho.' : undefined}
+          />
+        )
+      }
+    >
       <div className="flex flex-wrap items-end gap-4">
         <div className="grid gap-1.5">
           <Label htmlFor="oficiais-mes">Mês</Label>
