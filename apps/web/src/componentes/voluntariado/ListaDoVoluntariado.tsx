@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import type { MilitarDoVoluntariado } from 'contratos';
 import { Input } from '@/componentes/ui/input';
+import { correspondeABusca } from '@/lib/texto';
 import { cn } from '@/lib/utils';
 
 function Grupo({ titulo, militares, abertoId, mes, soLeitura }: { titulo: string; militares: MilitarDoVoluntariado[]; abertoId: string | undefined; mes: string; soLeitura: boolean }) {
@@ -41,8 +42,8 @@ function Grupo({ titulo, militares, abertoId, mes, soLeitura }: { titulo: string
 
 /** A lista à esquerda: a busca e os militares em "Já lançados" e "Faltam lançar". */
 export function ListaDoVoluntariado({ militares, abertoId, mes, busca, aoBuscar, soLeitura = false }: { militares: MilitarDoVoluntariado[]; abertoId: string | undefined; mes: string; busca: string; aoBuscar: (t: string) => void; /** unidade só de consulta: o militar aberto não está "lançando" */ soLeitura?: boolean }) {
-  const texto = busca.trim().toLowerCase();
-  const visiveis = militares.filter((m) => !texto || m.nomeGuerra.toLowerCase().includes(texto) || m.matricula.includes(texto));
+  // a mesma busca das outras listas: sem acento nem caixa, e a matrícula também sem o hífen (6.225)
+  const visiveis = militares.filter((m) => correspondeABusca(`${m.nomeGuerra} ${m.matricula}`, busca));
   return (
     <div className="grid content-start gap-3">
       <Input aria-label="Buscar por nome ou matrícula" placeholder="Nome ou matrícula" value={busca} onChange={(e) => aoBuscar(e.target.value)} />
