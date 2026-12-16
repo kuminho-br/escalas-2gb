@@ -12,6 +12,11 @@ const EXPORTAR = '/api/unidades/u-1sb/cotas/exportar';
 const SO_CONSULTA = { ...EU_EXEMPLO, unidadesSoConsulta: EU_EXEMPLO.unidades };
 const PADRAO_A = ['POSTO/GRAD', 'MATRÍCULA', 'NOME COMPLETO', 'LOTAÇÃO', 'SERVIÇO', 'INÍCIO', 'TÉRMINO', 'QT. COTAS', 'AFASTADO NO DIA'];
 const PADRAO_B = ['POSTO/GRAD', 'MATRÍCULA', 'NOME COMPLETO', 'LOTAÇÃO', 'SERVIÇO', 'TOTAL DE COTAS', 'SERVIÇOS'];
+// a linha por militar em cada dia (6.235): Militar, Serviço e Dia, com a DATA marcada ao escolher a forma
+const PADRAO_C = ['POSTO/GRAD', 'MATRÍCULA', 'NOME COMPLETO', 'LOTAÇÃO', 'SERVIÇO', 'DATA', 'QT. COTAS', 'AFASTADO NO DIA'];
+const NOTA_MILITAR = 'Na linha por militar em cada cota, a data e o turno variam: saem o total de cotas e o número de serviços.';
+const NOTA_SERVICO = 'O total de cotas e o número de serviços só saem na linha por militar em cada cota.';
+const NOTA_DIA = 'Na linha por militar em cada dia, o turno varia e as somas são do mês: saem a data e as cotas do dia.';
 
 function api(cotas: Cota[] = COTAS, eu: unknown = EU_EXEMPLO, exportada: { status: number; corpo?: unknown } = { status: 200 }, abaixo: unknown[] = []) {
   const f = simularApi({
@@ -82,6 +87,7 @@ describe('a janela', () => {
     const d = await abrirJanela();
     expect(within(d).getByRole('radio', { name: 'Uma linha por serviço prestado' })).toBeChecked();
     expect(within(d).getByRole('radio', { name: 'Uma linha por militar em cada cota' })).not.toBeChecked();
+    expect(within(d).getByRole('radio', { name: 'Uma linha por militar em cada dia' })).not.toBeChecked();
     expect(within(d).getByRole('checkbox', { name: /JES/ })).toBeChecked();
     expect(within(d).getByRole('checkbox', { name: /PE Seguro/ })).toBeChecked();
     await userEvent.click(within(d).getByRole('button', { name: 'Baixar planilha' }));
@@ -140,9 +146,9 @@ describe('a linha por militar em cada cota', () => {
     const f = api();
     abrir(`/cotas?mes=${MES}`);
     const d = await abrirJanela();
-    expect(within(d).queryByText('Na linha por militar, a data e o turno variam: saem o total de cotas e o número de serviços.')).toBeNull();
+    expect(within(d).queryByText(NOTA_MILITAR)).toBeNull();
     await userEvent.click(within(d).getByRole('radio', { name: 'Uma linha por militar em cada cota' }));
-    expect(within(d).getByText('Na linha por militar, a data e o turno variam: saem o total de cotas e o número de serviços.')).toBeInTheDocument();
+    expect(within(d).getByText(NOTA_MILITAR)).toBeInTheDocument();
     for (const g of ['Turno', 'Dia']) {
       await userEvent.click(grupo(d, g));
       for (const caixa of within(d).getAllByRole('checkbox').filter((c) => ['INÍCIO', 'TÉRMINO', 'TURNO', 'HORAS', 'DATA', 'QT. COTAS', 'AFASTADO NO DIA'].includes(c.parentElement!.textContent!.trim()))) expect(caixa).toBeDisabled();
@@ -162,12 +168,61 @@ describe('a linha por militar em cada cota', () => {
     const d = await abrirJanela();
     await userEvent.click(grupo(d, 'Soma'));
     expect(within(d).getByRole('checkbox', { name: 'TOTAL DE COTAS' })).toBeDisabled();
-    expect(within(d).getByText('O total de cotas e o número de serviços só saem na linha por militar.')).toBeInTheDocument();
+    expect(within(d).getByText(NOTA_SERVICO)).toBeInTheDocument();
     await userEvent.click(within(d).getByRole('radio', { name: 'Uma linha por militar em cada cota' }));
     await userEvent.click(within(d).getByRole('radio', { name: 'Uma linha por serviço prestado' }));
     await userEvent.click(within(d).getByRole('button', { name: 'Baixar planilha' }));
     await waitFor(() => expect(corpoExportado(f)).toBeDefined());
     expect(corpoExportado(f).colunas).toEqual(PADRAO_A);
+  });
+});
+
+describe('a linha por militar em cada dia (6.235)', () => {
+  it('Turno e Soma ficam desligados, Militar, Serviço e Dia ligados, a nota é a da forma e o pedido leva a DATA, sem INÍCIO, TÉRMINO e somas', async () => {
+    const f = api();
+    abrir(`/cotas?mes=${MES}`);
+    const d = await abrirJanela();
+    await userEvent.click(within(d).getByRole('radio', { name: 'Uma linha por militar em cada dia' }));
+    expect(within(d).getByRole('radio', { name: 'Uma linha por militar em cada dia' })).toBeChecked();
+    expect(within(d).getByText(NOTA_DIA)).toBeInTheDocument();
+    expect(grupo(d, 'Turno')).toHaveTextContent('Turno (desligado)');
+    expect(grupo(d, 'Soma')).toHaveTextContent('Soma (desligado)');
+    expect(grupo(d, 'Militar')).not.toHaveTextContent('(desligado)');
+    expect(grupo(d, 'Serviço')).not.toHaveTextContent('(desligado)');
+    // a DATA vem marcada: o grupo Dia tem 3 de 3
+    expect(grupo(d, 'Dia')).toHaveTextContent('Dia (3 de 3)');
+    await userEvent.click(grupo(d, 'Turno'));
+    for (const caixa of within(d).getAllByRole('checkbox').filter((c) => ['TURNO', 'INÍCIO', 'TÉRMINO', 'HORAS'].includes(c.parentElement!.textContent!.trim()))) expect(caixa).toBeDisabled();
+    await userEvent.click(grupo(d, 'Soma'));
+    expect(within(d).getByRole('checkbox', { name: 'TOTAL DE COTAS' })).toBeDisabled();
+    await userEvent.click(within(d).getByRole('button', { name: 'Baixar planilha' }));
+    await waitFor(() => expect(corpoExportado(f)).toBeDefined());
+    expect(corpoExportado(f)).toEqual({ mes: MES, forma: 'dia', servicoIds: ['sv-jes', 'sv-pe'], colunas: PADRAO_C });
+  });
+
+  it('voltar à linha por serviço devolve INÍCIO e TÉRMINO como estavam, e a DATA fica marcada', async () => {
+    const f = api();
+    abrir(`/cotas?mes=${MES}`);
+    const d = await abrirJanela();
+    await userEvent.click(within(d).getByRole('radio', { name: 'Uma linha por militar em cada dia' }));
+    await userEvent.click(within(d).getByRole('radio', { name: 'Uma linha por serviço prestado' }));
+    expect(grupo(d, 'Turno')).toHaveTextContent('Turno (2 de 4)');
+    await userEvent.click(within(d).getByRole('button', { name: 'Baixar planilha' }));
+    await waitFor(() => expect(corpoExportado(f)).toBeDefined());
+    expect(corpoExportado(f).colunas).toEqual(CAMPOS_DA_EXPORTACAO_DAS_COTAS.map((c) => c.rotulo).filter((r) => [...PADRAO_A, 'DATA'].includes(r)));
+  });
+
+  it('a DATA vem marcada ao escolher a forma, mas pode ser desmarcada depois', async () => {
+    const f = api();
+    abrir(`/cotas?mes=${MES}`);
+    const d = await abrirJanela();
+    await userEvent.click(within(d).getByRole('radio', { name: 'Uma linha por militar em cada dia' }));
+    await userEvent.click(grupo(d, 'Dia'));
+    await userEvent.click(within(d).getByRole('checkbox', { name: 'DATA' }));
+    expect(grupo(d, 'Dia')).toHaveTextContent('Dia (2 de 3)');
+    await userEvent.click(within(d).getByRole('button', { name: 'Baixar planilha' }));
+    await waitFor(() => expect(corpoExportado(f)).toBeDefined());
+    expect(corpoExportado(f).colunas).not.toContain('DATA');
   });
 });
 
