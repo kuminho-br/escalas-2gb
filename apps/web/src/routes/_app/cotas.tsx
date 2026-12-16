@@ -203,7 +203,7 @@ function LinhaCota({ c, comAcoes, aoEditar, aoRemover, unidadeId }: { c: Cota; c
       <td className="px-4 py-2.5 font-cond text-base font-semibold">{c.prioridade}</td>
       <td className="px-4 py-2.5">
         <span className="flex items-center gap-2">
-          <QuadradoDaCor cor={c.cor} />
+          <QuadradoDaCor cor={c.cor} ajustada />
           <span className="font-medium">{c.servico}</span>
         </span>
       </td>
