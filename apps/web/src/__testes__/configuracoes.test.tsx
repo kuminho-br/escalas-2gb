@@ -552,7 +552,8 @@ describe('meta de ativação', () => {
     await screen.findByRole('checkbox', { name: 'ABT' });
     await userEvent.click(screen.getByRole('checkbox', { name: 'ACO' }));
     const lista = screen.getByRole('list', { name: 'Ordem de ativação' });
-    expect(within(lista).getAllByRole('img').map((n) => n.getAttribute('aria-label'))).toEqual(['Posição 1', 'Posição 2']);
+    expect(within(lista).queryAllByRole('img')).toHaveLength(0);
+    expect(within(lista).getAllByText(/^Posição \d$/).map((n) => n.textContent)).toEqual(['Posição 1', 'Posição 2']);
   });
 
   it('a data não aceita dia que já passou', async () => {

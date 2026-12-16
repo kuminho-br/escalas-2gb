@@ -13,7 +13,7 @@ export const ATRASO_DA_CHEGADA = {
   links: 450,
   /** a primeira carta de módulo; cada uma das outras entra `PASSO_DAS_CARTAS` depois da anterior */
   cartas: 450,
-  /** as missões e as publicações, a gestão à vista e o rodapé */
+  /** as missões, as publicações e o rodapé */
   resto: 450,
 } as const;
 export const PASSO_DAS_CARTAS = 135;

@@ -48,7 +48,8 @@ export function EditorDaMeta({ opcoes, escolhidos, aoMudar, semNenhum }: { opcoe
         <ol aria-label="Ordem de ativação" className="grid gap-1 rounded-lg border border-linha p-2">
           {escolhidos.map((id, i) => (
             <li key={id} className="flex items-center gap-2 text-sm">
-              <span role="img" aria-label={`Posição ${i + 1}`} className="w-6 text-center font-cond text-lg font-semibold">{i + 1}º</span>
+              <span aria-hidden="true" className="w-6 text-center font-cond text-lg font-semibold">{i + 1}º</span>
+              <span className="sr-only">{`Posição ${i + 1}`}</span>
               <span className="flex-1">{nomeDe(id)}</span>
               <Button type="button" variant="secundario" size="sm" aria-label={`Subir ${nomeDe(id)}`} disabled={i === 0} onClick={() => mover(i, -1)}>
                 <ArrowUp aria-hidden /> Subir

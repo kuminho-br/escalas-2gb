@@ -15,9 +15,7 @@ const aberta = (extra: Partial<MissaoCadastrada> = {}): MissaoCadastrada => ({ i
 const minhas = (extra: Partial<MinhasMissoes> = {}): MinhasMissoes => ({ abertas: [], cumpridas: [], podeCadastrar: false, cadastrei: false, ...extra });
 const AUTOMATICAS: MissaoAutomatica[] = [
   { tipo: 'permuta', permutaId: 'p-13', numero: 13, mes: '2026-12' },
-  { tipo: 'vagas', mes: '2026-12', escalaId: 'e1', preenchidas: 41, obrigatorias: 44 },
   { tipo: 'instrucao', instrucaoId: 'i1', titulo: 'Salvamento aquático' },
-  { tipo: 'telefone' },
 ];
 
 type Rotas = Parameters<typeof simularApi>[0];
@@ -51,9 +49,7 @@ describe('o prazo e o destino de cada automática (6.102.4)', () => {
   it('cada automática leva à tela que a resolve', () => {
     expect(AUTOMATICAS.map(linkDaAutomatica)).toEqual([
       { to: '/grade', search: { mes: '2026-12', permuta: 'p-13' } },
-      { to: '/escala-do-mes', search: { escala: 'e1', mes: '2026-12' } },
       { to: '/instrucoes' },
-      { to: '/minha-ficha' },
     ]);
   });
 });
@@ -62,13 +58,11 @@ describe('o painel das missões (6.102.4)', () => {
   it('o losango soma as automáticas e as cadastradas abertas', async () => {
     const { fetchFalso } = montar(minhas({ abertas: [aberta(), aberta({ id: 'm2', texto: 'Conferir o material', prazo: null, atrasada: true, autor: { posto: 'CAP', nomeGuerra: 'LIMA' } })] }), AUTOMATICAS);
     const p = await painel();
-    // a instrução aparece para quem vê o módulo (no real, 6.205): quatro automáticas e duas cadastradas
-    await waitFor(() => expect(within(p).getByRole('img', { name: '6 missões pendentes' })).toHaveTextContent('6'));
+    // a instrução aparece para quem vê o módulo (no real, 6.205): duas automáticas (permuta e instrução) e duas cadastradas
+    await waitFor(() => expect(within(p).getByRole('img', { name: '4 missões pendentes' })).toHaveTextContent('4'));
     expect(within(p).getByRole('link', { name: /Aprovar a permuta nº 13/ })).toHaveAttribute('href', '/grade?mes=2026-12&permuta=p-13');
-    const vagas = within(p).getByRole('link', { name: /Preencher as vagas vazias de dezembro/ });
-    expect(vagas).toHaveAttribute('href', '/escala-do-mes?escala=e1&mes=2026-12');
-    expect(within(vagas).getByText('41/44')).toBeInTheDocument();
-    expect(within(p).getByRole('link', { name: /Atualizar o telefone na ficha/ })).toHaveAttribute('href', '/minha-ficha');
+    // 6.222: as de vagas vazias e de telefone saíram
+    expect(within(p).queryByRole('link', { name: /Preencher as vagas vazias|Atualizar o telefone/ })).toBeNull();
     expect(within(p).getByRole('link', { name: /Ler a instrução "Salvamento aquático"/ })).toHaveAttribute('href', '/instrucoes');
     expect(within(p).getByText('Cadastrada por 1º SGT FALCÃO, até sexta, 4')).toBeInTheDocument();
     expect(within(p).getByText('Cadastrada por CAP LIMA, sem prazo')).toBeInTheDocument();
@@ -88,7 +82,7 @@ describe('o painel das missões (6.102.4)', () => {
   });
 
   it('o título Missões com o losango', async () => {
-    montar(minhas({ abertas: [aberta(), aberta({ id: 'm2', texto: 'Conferir o material', prazo: null })] }), [{ tipo: 'telefone' }]);
+    montar(minhas({ abertas: [aberta(), aberta({ id: 'm2', texto: 'Conferir o material', prazo: null })] }), [{ tipo: 'instrucao', instrucaoId: 'i1', titulo: 'Salvamento aquático' }]);
     const p = await painel();
     const titulo = within(p).getByRole('heading', { level: 2, name: 'Missões' });
     expect(titulo).toHaveTextContent(/^Missões$/);
@@ -201,11 +195,11 @@ describe('o painel das missões (6.102.4)', () => {
     expect(chamadasA(fetchFalso, 'POST /api/missoes/m4/desmarcar')).toBe(1);
   });
 
-  it('a carta da Confecção mostra o losango com as missões dela', async () => {
+  it('a carta da Confecção mostra o losango com a permuta dela, e a Minha ficha não tem mais (o telefone saiu, 6.222)', async () => {
     montar(minhas(), AUTOMATICAS);
     const escalas = await screen.findByRole('link', { name: /Confecção de escalas/ });
-    await waitFor(() => expect(within(escalas).getByRole('img', { name: '2 missões pendentes' })).toHaveTextContent('2'));
-    expect(within(screen.getByRole('link', { name: /Minha ficha/ })).getByRole('img', { name: '1 missão pendente' })).toBeInTheDocument();
+    await waitFor(() => expect(within(escalas).getByRole('img', { name: '1 missão pendente' })).toHaveTextContent('1'));
+    expect(within(screen.getByRole('link', { name: /Minha ficha/ })).queryByRole('img', { name: /pendente/ })).toBeNull();
     expect(within(screen.getByRole('link', { name: /Visualização de escalas/ })).queryByRole('img', { name: /pendente/ })).toBeNull();
   });
 });
