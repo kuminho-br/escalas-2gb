@@ -80,10 +80,13 @@ export async function vinculosDasEscalas(c: Consulta, escalaIds: string[], vista
 }
 
 async function lerVinculos(c: Consulta, escalaIds: string[], vista?: { unidadeId: string; mes: string }, memo?: MemoDoPedido): Promise<Map<string, Escala['vinculos']>> {
+  // com uma escala só (o painel do dia lê uma por vez), todas as versões são dela: a linha não traz o escala_id (menos bytes)
   const vs = (
-    await c.query<{ id: string; escala_id: string; vigencia: string }>(
-      `select id, escala_id, to_char(vigencia_desde, 'YYYY-MM') as vigencia from escala_vinculo_versao where escala_id = any($1::uuid[]) order by escala_id, vigencia_desde desc`,
-      [escalaIds],
+    await c.query<{ id: string; escala_id?: string; vigencia: string }>(
+      escalaIds.length === 1
+        ? `select id, to_char(vigencia_desde, 'YYYY-MM') as vigencia from escala_vinculo_versao where escala_id = $1::uuid order by vigencia_desde desc`
+        : `select id, escala_id, to_char(vigencia_desde, 'YYYY-MM') as vigencia from escala_vinculo_versao where escala_id = any($1::uuid[]) order by escala_id, vigencia_desde desc`,
+      escalaIds.length === 1 ? [escalaIds[0]] : [escalaIds],
     )
   ).rows;
   const porEscala = new Map<string, Escala['vinculos']>(escalaIds.map((id) => [id, []]));
@@ -107,7 +110,7 @@ async function lerVinculos(c: Consulta, escalaIds: string[], vista?: { unidadeId
   ).rows;
   const versoesG = await versoesDasGuarnicoes(c, [...new Set(itens.map((i) => i.guarnicao_id))], memo);
   for (const v of vs) {
-    porEscala.get(v.escala_id)!.push({
+    porEscala.get(v.escala_id ?? escalaIds[0]!)!.push({
       vigencia: v.vigencia,
       itens: itens
         .filter((i) => i.versao_id === v.id)

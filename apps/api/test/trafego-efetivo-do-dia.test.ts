@@ -90,4 +90,5 @@ describe('o Efetivo do dia', () => {
   });
 });
 
-const TETO = { consultas: 17, linhas: 20, bytes: 1_560 };
+// 6.219: medido 1.559 bytes (antes 1.451: a leitura em lote das 4 escalas traz a escala de cada versão); o teto tem folga para uma variação pequena de texto do cenário, e não de 1 byte
+const TETO = { consultas: 17, linhas: 20, bytes: 1_600 };
