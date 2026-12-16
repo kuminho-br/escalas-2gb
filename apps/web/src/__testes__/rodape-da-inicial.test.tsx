@@ -115,6 +115,6 @@ describe('o rodapé da tela inicial (6.102.1)', () => {
   it('quando o Sair falha, a frase aparece no rodapé', async () => {
     const { rodape } = await abrirRodape({ '/api/auth/sign-out': 'rede' });
     await userEvent.click(within(rodape).getByRole('button', { name: 'Sair' }));
-    expect(await within(rodape).findByRole('alert')).toHaveTextContent('Não foi possível sair. Confira a conexão e tente de novo.');
+    expect(await within(rodape).findByRole('alert')).toHaveTextContent('Não deu para sair agora. Tente de novo.');
   });
 });

@@ -63,7 +63,7 @@ async function nomesDe(c: Consulta) {
 
 /** Quem muda, quem fica de fora e por quê, sem gravar. Lança `RecusaDoLote` para o que recusa o lote inteiro. */
 async function calcular(c: Consulta, usuarioId: string, lote: LoteDeMilitares, hoje: string): Promise<Calculo> {
-  if (!(await papeisVigentes(c, usuarioId, hoje)).length) throw new RecusaDoLote(403, 'Esta tela é dos auxiliares administrativos e gestores.');
+  if (!(await papeisVigentes(c, usuarioId, hoje)).length) throw new RecusaDoLote(403, MSG_SO_AUXILIAR_E_GESTOR);
   const k = lote.campos;
   const mexeNoRastreio = k.unidadeId !== undefined || k.equipe !== undefined || k.jornada !== undefined || k.quadroId !== undefined || k.situacaoId !== undefined;
   if (mexeNoRastreio && !lote.desde) throw new RecusaDoLote(400, MSG_SEM_DESDE);
@@ -182,9 +182,13 @@ async function calcular(c: Consulta, usuarioId: string, lote: LoteDeMilitares, h
   return { previa: { mudam, ficamDeFora, chegamSemEquipe, assinatura }, itens };
 }
 
+const MSG_SO_AUXILIAR_E_GESTOR = 'Esta tela é dos auxiliares administrativos e gestores.';
+
 export function rotasDoLote(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   r.use('/peculio/lote/*', exigirSessao(dep.banco, dep.auth));
+  // a permissão vem antes do formato (6.227): quem não tem nível nenhum recebe 403 sem o corpo ser lido; o resto da conferência (por unidade) segue dentro do cálculo
+  r.use('/peculio/lote/*', async (c, next) => ((await papeisVigentes(dep.banco, c.get('usuarioId'), hojeRecife())).length ? next() : c.json({ erro: MSG_SO_AUXILIAR_E_GESTOR }, 403)));
 
   r.post('/peculio/lote/previa', async (c) => {
     const corpo = await lerCorpo(c, LoteDeMilitares);
