@@ -1478,6 +1478,15 @@ describe('o rastreio da ficha: acabamento (6.16, Task 4)', () => {
     soltar();
     await waitFor(() => expect(caixa.getByRole('button', { name: 'Salvar' })).toBeEnabled());
   });
+
+  it('6.227: enquanto as equipes da lotação carregam, o "Salvar" fica desligado (senão o militar perderia a equipe), e liga quando elas chegam', async () => {
+    const { espera, soltar } = trava();
+    comRastreio([periodo('r1', somarDias(hoje(), -30), null, 'QBMG', 'Ativa')], { 'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [EQUIPE('e-alfa', 'Alfa', 1)], espera } });
+    const caixa = await abrirAlterar();
+    expect(caixa.getByRole('button', { name: 'Salvar' })).toBeDisabled();
+    soltar();
+    await waitFor(() => expect(caixa.getByRole('button', { name: 'Salvar' })).toBeEnabled());
+  });
 });
 
 describe('mover pela hierarquia e quem moveu (6.23)', () => {
