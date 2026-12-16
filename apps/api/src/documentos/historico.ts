@@ -109,7 +109,7 @@ export async function documentoParaAbrir(c: Consulta, usuarioId: string, id: str
   return { documento: paraABusca(l), unidadeId: l.unidade_id, escalaId: l.escala_id, pdf: new Uint8Array(l.pdf) };
 }
 
-/** O que a lista olha para dizer se a escala mudou: a escala e o mês na unidade do mês, ou o dia de serviço na unidade e nas de baixo. */
+/** O que a lista olha para dizer se a escala mudou: a escala e o mês na unidade do mês, ou o dia de serviço na unidade (só nela: o Efetivo do dia lê as alocações da unidade). */
 type Alvo = { tipo: 'escala'; escalaId: string; unidadeId: string; mes: string } | { tipo: 'dia'; unidadeId: string; dia: string };
 
 /**
@@ -118,12 +118,17 @@ type Alvo = { tipo: 'escala'; escalaId: string; unidadeId: string; mes: string }
  * - a alocação (a escala e a unidade do mês) e o estado do mês (a passagem de prévia a publicada ou retificada);
  * - o acúmulo, pela alocação dele;
  * - a permuta autorizada (antes ou depois da mudança) com um item numa alocação do alvo;
- * - o afastamento que toca o mês ou o dia, de quem está escalado nela no mês (ou na unidade, no dia).
- * O `antes` e o `depois` da auditoria trazem a linha inteira em jsonb: as datas são texto 'aaaa-mm-dd', e a comparação de texto vale como a de datas.
+ * - o afastamento que toca o mês ou o dia, de quem está escalado nela no mês (ou na unidade, no dia);
+ * - no dia, a meta do dia da unidade (as guarnições ativadas), só daquele dia: a linha `meta_dia` e os itens dela.
+ * O Efetivo do dia lê de D-1 a D+1 (quem decide o dia é `diaDoServico`, 6.202): o recorte do dia é esse, e o estado vale nos meses dele; um falso positivo na borda é aceito. O `antes` e o `depois`
+ * da auditoria trazem a linha inteira em jsonb: as datas são texto 'aaaa-mm-dd', e a comparação de texto vale como a de datas.
  */
 async function ultimaMudanca(c: Consulta, alvo: Alvo, desde: Date): Promise<Date | null> {
-  const de = alvo.tipo === 'escala' ? `${alvo.mes}-01` : alvo.dia;
-  const ate = alvo.tipo === 'escala' ? `${somarMeses(alvo.mes, 1)}-01` : somarDias(alvo.dia, 1);
+  const de = alvo.tipo === 'escala' ? `${alvo.mes}-01` : somarDias(alvo.dia, -1);
+  const ate = alvo.tipo === 'escala' ? `${somarMeses(alvo.mes, 1)}-01` : somarDias(alvo.dia, 2);
+  // os meses do recorte (o do mês; no dia, os de D-1, D e D+1: na virada do mês são dois)
+  const meses = alvo.tipo === 'escala' ? [de] : [...new Set([de, alvo.dia, somarDias(alvo.dia, 1)].map((x) => `${x.slice(0, 7)}-01`))];
+  const diaDaMeta = alvo.tipo === 'dia' ? alvo.dia : null;
   const escala = alvo.tipo === 'escala' ? alvo.escalaId : null;
   const DE = '$3::text';
   const ATE = '$4::text';
@@ -132,11 +137,9 @@ async function ultimaMudanca(c: Consulta, alvo: Alvo, desde: Date): Promise<Date
   const linha = 'coalesce(a.depois, a.antes)';
   const daEscala = (coluna: string) => `(${ESCALA} is null or ${coluna} = $7::uuid)`;
   const alocacaoDoAlvo = (militar: string) =>
-    `exists (select 1 from alocacao al where ${militar} and al.unidade_id in (select id from sub) and al.data >= ${DE}::date and al.data < ${ATE}::date and ${daEscala('al.escala_id')})`;
+    `exists (select 1 from alocacao al where ${militar} and al.unidade_id = $2::uuid and al.data >= ${DE}::date and al.data < ${ATE}::date and ${daEscala('al.escala_id')})`;
   const { rows } = await c.query<{ em: Date | null }>(
-    `with sub as (
-       select u.id from unidade u join unidade p on p.id = $2::uuid where (${ESCALA} is not null and u.id = p.id) or (${ESCALA} is null and p.caminho @> u.caminho)
-     ), rel as (
+    `with rel as (
        select u.id from unidade u join unidade p on p.id = $2::uuid where u.caminho @> p.caminho or p.caminho @> u.caminho
      )
      select max(a.em) as em
@@ -144,17 +147,19 @@ async function ultimaMudanca(c: Consulta, alvo: Alvo, desde: Date): Promise<Date
       where a.em > $1::timestamptz
         and (
           (a.unidade_id in (select id from rel) and (
-            (a.tabela = 'alocacao' and ${ambos((x) => `((${x}->>'unidade_id')::uuid in (select id from sub) and ${x}->>'data' >= ${DE} and ${x}->>'data' < ${ATE} and (${ESCALA} is null or ${x}->>'escala_id' = ${ESCALA}))`)})
-            or (a.tabela = 'escala_estado' and ${ambos((x) => `((${x}->>'unidade_id')::uuid in (select id from sub) and ${x}->>'mes' = $5::text and (${ESCALA} is null or ${x}->>'escala_id' = ${ESCALA}))`)})
+            (a.tabela = 'alocacao' and ${ambos((x) => `((${x}->>'unidade_id')::uuid = $2::uuid and ${x}->>'data' >= ${DE} and ${x}->>'data' < ${ATE} and (${ESCALA} is null or ${x}->>'escala_id' = ${ESCALA}))`)})
+            or (a.tabela = 'escala_estado' and ${ambos((x) => `((${x}->>'unidade_id')::uuid = $2::uuid and ${x}->>'mes' = any($5::text[]) and (${ESCALA} is null or ${x}->>'escala_id' = ${ESCALA}))`)})
             or (a.tabela = 'alocacao_acumulo' and ${alocacaoDoAlvo(`al.id = (${linha}->>'alocacao_id')::uuid`)})
             or (a.tabela = 'permuta' and (a.antes->>'situacao' = 'autorizada' or a.depois->>'situacao' = 'autorizada')
                 and exists (select 1 from permuta_item i where i.permuta_id = (${linha}->>'id')::uuid and ${alocacaoDoAlvo('al.id = i.alocacao_id')}))
+            or ($8::text is not null and a.tabela = 'meta_dia' and ${ambos((x) => `((${x}->>'unidade_id')::uuid = $2::uuid and ${x}->>'data' = $8::text)`)})
+            or ($8::text is not null and a.tabela = 'meta_dia_item' and exists (select 1 from meta_dia m where m.id = (${linha}->>'meta_dia_id')::uuid and m.unidade_id = $2::uuid and m.data = $8::date))
           ))
           or (a.tabela = 'afastamento'
               and ${ambos((x) => `(${x}->>'inicio' < ${ATE} and ${x}->>'fim' >= ${DE})`)}
               and ${alocacaoDoAlvo(`al.militar_id = (${linha}->>'militar_id')::uuid`)})
         )`,
-    [desde.toISOString(), alvo.unidadeId, de, ate, `${de.slice(0, 7)}-01`, escala, escala],
+    [desde.toISOString(), alvo.unidadeId, de, ate, meses, escala, escala, diaDaMeta],
   );
   return rows[0]?.em ? new Date(rows[0].em) : null;
 }

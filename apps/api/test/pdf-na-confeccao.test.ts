@@ -1,8 +1,9 @@
 import { somarMeses, type DocumentoNoHistorico } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Consulta } from '../src/banco/banco.ts';
-import { hojeRecife } from '../src/datas.ts';
+import { hojeRecife, somarDias } from '../src/datas.ts';
 import { documentosDaEscala, documentosDoDia, guardarDocumento } from '../src/documentos/historico.ts';
+import { gravarMetaDoDia } from '../src/efetivo/meta.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 
@@ -334,11 +335,78 @@ describe('"Desatualizado": a escala mudou depois do PDF', () => {
     const pdf = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(16), titulo: 'Efetivo do dia' });
     await esperar();
     expect((await lista()).find((d) => d.id === pdf)!.desatualizado).toBe(false);
-    await alocar('MARTINS', e, dia(17));
+    await alocar('MARTINS', e, dia(19));
     await inserir(api.banco, 'alocacao', { militar_id: militar.NUNES, escala_id: escalaB, servico_id: outroServico, turno_id: turnoB, data: dia(16), origem: 'manual' });
     expect((await lista()).find((d) => d.id === pdf)!.desatualizado).toBe(false);
-    await alocar('MARTINS', e, dia(16), 'Pronto', { unidade_id: filha });
+    await alocar('MARTINS', e, dia(16));
     expect((await lista()).find((d) => d.id === pdf)!.desatualizado).toBe(true);
+  });
+
+  // revisão final (I1): o Efetivo do dia lê de D-1 a D+1 e o dia de serviço é decidido pela hora; a mudança numa unidade de baixo não aparece nele (a consulta é só da unidade)
+  it('no dia: a mudança só numa unidade de baixo (alocação e estado do mês) não marca; na própria unidade, sim', async () => {
+    const e = await escalaNova('DiaBaixo');
+    await esperar();
+    const pdf = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(23), titulo: 'Efetivo do dia' });
+    await esperar();
+    const marcadoDoDia = async () => (await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(23) })).find((d) => d.id === pdf)!.desatualizado;
+    await alocar('MARTINS', e, dia(23), 'Pronto', { unidade_id: filha });
+    await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao, unidade_id) values ($1, $2::date, 'publicada', false, $3)", [e, `${mes}-01`, filha]);
+    expect(await marcadoDoDia()).toBe(false);
+    await alocar('NUNES', e, dia(23));
+    expect(await marcadoDoDia()).toBe(true);
+  });
+
+  it('no dia: o serviço das 02h às 08h de D+1, que é do dia de serviço D, marca', async () => {
+    const madrugada = await inserir(api.banco, 'servico', { unidade_id: secao(), nome: 'Madrugada2', tipo: 'ordinario', cor: '#3C5F9C' });
+    servico.Madrugada2 = { id: madrugada, turno: await inserir(api.banco, 'turno', { servico_id: madrugada, letra: 'C', inicio: '02:00', fim: '08:00' }) };
+    const e = await escalaNova('DiaMadrugada', 'Madrugada2');
+    await esperar();
+    const pdf = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(24), titulo: 'Efetivo do dia' });
+    await esperar();
+    const marcadoDoDia = async () => (await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(24) })).find((d) => d.id === pdf)!.desatualizado;
+    expect(await marcadoDoDia()).toBe(false);
+    await alocar('MARTINS', e, dia(25), 'Madrugada2');
+    expect(await marcadoDoDia()).toBe(true);
+  });
+
+  it('no dia: a mudança de estado do mês seguinte (a virada do mês) marca, e a do mês anterior também', async () => {
+    const e = await escalaNova('DiaVirada');
+    await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, 'previa', false)", [e, `${outroMes}-01`]);
+    const ultimo = somarDias(`${outroMes}-01`, -1);
+    await esperar();
+    const pdf = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: ultimo, titulo: 'Efetivo do dia' });
+    const pdfDia1 = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: `${mes}-01`, titulo: 'Efetivo do dia 1' });
+    await esperar();
+    const marcadoEm = async (d: string, id: string) => (await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: d })).find((x) => x.id === id)!.desatualizado;
+    expect(await marcadoEm(ultimo, pdf)).toBe(false);
+    await api.banco.query("update escala_estado set estado = 'publicada' where escala_id = $1 and mes = $2::date", [e, `${outroMes}-01`]);
+    expect(await marcadoEm(ultimo, pdf)).toBe(true);
+    // o dia 1 do mês: o estado do mês anterior entra no recorte (D-1)
+    expect(await marcadoEm(`${mes}-01`, pdfDia1)).toBe(false);
+    await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, 'previa', false)", [e, `${somarMeses(mes, -1)}-01`]);
+    expect(await marcadoEm(`${mes}-01`, pdfDia1)).toBe(true);
+  });
+
+  it('no dia: a meta do dia (as guarnições ativadas) mudada depois do PDF marca, nos itens também; a de outro dia, não', async () => {
+    const abt2 = await inserir(api.banco, 'guarnicao', { unidade_id: secao(), nome: 'ABT-meta' });
+    await gravarMetaDoDia(api.banco, secao(), dia(26), [abt]);
+    await esperar();
+    const pdf = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(26), titulo: 'Efetivo do dia' });
+    await esperar();
+    const marcadoDoDia = async () => (await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(26) })).find((d) => d.id === pdf)!.desatualizado;
+    expect(await marcadoDoDia()).toBe(false);
+    await gravarMetaDoDia(api.banco, secao(), dia(27), [abt]);
+    await gravarMetaDoDia(api.banco, outraSecao, dia(26), []);
+    expect(await marcadoDoDia()).toBe(false);
+    // só um item novo na meta do dia (a linha meta_dia não muda)
+    const metaId = (await api.banco.query<{ id: string }>('select id from meta_dia where unidade_id = $1 and data = $2::date', [secao(), dia(26)])).rows[0]!.id;
+    await api.banco.query('insert into meta_dia_item (meta_dia_id, guarnicao_id, ordem) values ($1, $2, 2)', [metaId, abt2]);
+    expect(await marcadoDoDia()).toBe(true);
+    const outro = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(26), titulo: 'Efetivo do dia 2' });
+    await esperar();
+    expect((await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(26) })).find((d) => d.id === outro)!.desatualizado).toBe(false);
+    await gravarMetaDoDia(api.banco, secao(), dia(26), []);
+    expect((await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(26) })).find((d) => d.id === outro)!.desatualizado).toBe(true);
   });
 
   it('no dia: o afastamento que toca o dia, de quem está escalado nele, marca', async () => {
