@@ -92,12 +92,12 @@ function Entrar() {
       descricao="Use o e-mail cadastrado pela sua seção."
       marcaEhTitulo
       cena={cena}
-      aviso={sessao === 'terminou' && <p role="alert" className="mt-2 text-sm font-medium text-alerta lg:text-white">A sua sessão terminou. Entre de novo com o seu e-mail e a sua senha para continuar.</p>}
+      aviso={sessao === 'terminou' && <p id="aviso-da-sessao" role="alert" className="mt-2 text-sm font-medium text-alerta lg:text-white">A sua sessão terminou. Entre de novo com o seu e-mail e a sua senha para continuar.</p>}
     >
         <form onSubmit={enviar} className="grid gap-4 px-[22px] pt-5 pb-8 lg:p-6" noValidate>
           <div className="grid gap-1.5">
             <Label htmlFor="email">E-mail</Label>
-            <Input id="email" name="email" type="email" autoComplete="username" required autoFocus className="h-[46px] lg:h-10" />
+            <Input id="email" name="email" type="email" autoComplete="username" required autoFocus aria-describedby={sessao === 'terminou' ? 'aviso-da-sessao' : undefined} className="h-[46px] lg:h-10" />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="senha">Senha</Label>

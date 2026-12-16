@@ -101,6 +101,19 @@ describe('voluntariado: lista e cabeçalho', () => {
   });
 });
 
+// 6.225: a busca por matrícula não depende da pontuação ("1000241" acha "100024-1"), como nas outras listas
+describe('voluntariado: a busca por matrícula sem o hífen', () => {
+  it('achar pela matrícula digitada sem o hífen', async () => {
+    api();
+    abrir('/voluntariado');
+    await screen.findByRole('region', { name: 'Faltam lançar' });
+    await userEvent.type(screen.getByLabelText('Buscar por nome ou matrícula'), '1000241');
+    const faltam = screen.getByRole('region', { name: 'Faltam lançar' });
+    expect(within(faltam).getByText('DANTAS')).toBeInTheDocument();
+    expect(within(faltam).queryByText('ANDRADE')).toBeNull();
+  });
+});
+
 describe('voluntariado: calendário e salvar', () => {
   it('"Salvar e ir para o próximo" manda o mês do militar e abre o próximo que falta lançar', async () => {
     const f = depoisDeGravar(api({ [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m3') } }), DEPOIS_DO_ANDRADE);
