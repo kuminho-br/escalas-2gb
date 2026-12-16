@@ -115,3 +115,22 @@ describe('lote: a gravação do Pecúlio não lê o banco linha a linha', () => 
     expect(medida.consultas).toBeLessThanOrEqual(N + 30);
   });
 });
+
+describe('TURNOS: o horário escrito errado nunca vira outro horário válido', () => {
+  const CAB_T = ['SERVIÇO', 'TURNO', 'HORÁRIO INÍCIO', 'HORÁRIO FIM', 'DURAÇÃO', 'TIPO DE SERVIÇO', 'ORIGEM'];
+  it.each([['08:60'], ['8:5'], ['24:01'], ['25:00'], ['08:00h'], ['0800'], ['8h'], ['08:00:00x']])('o horário %j é problema na linha, com a frase da tela, e nada entra', async (ruim) => {
+    const arquivo = await planilha({
+      TURNOS: [CAB_T, ['Servico Horario', 'A', ruim, '20:00', 12, 'Ordinário', ''], ['Servico Horario', 'B', '20:00', ruim, 12, 'Ordinário', '']],
+      ESCALAS: [['ESCALA', 'SERVIÇOS', 'TÍTULO', 'MILITARES', 'DIAS']],
+      'GUARNIÇÕES POR ESCALA': [['VIGÊNCIA (A PARTIR DE)', 'ESCALA', 'TURNO', 'GUARNIÇÃO']],
+    });
+    const r = await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/importacao/servicos-escalas`, formulario(arquivo));
+    expect(r.status).toBe(200);
+    const previa = await r.json();
+    expect(previa.problemas).toEqual([
+      { aba: 'TURNOS', linha: 2, mensagem: `Horário "${ruim}" de Servico Horario A`, solucao: 'Use HH:MM (ex.: 08:00).' },
+      { aba: 'TURNOS', linha: 3, mensagem: `Horário "${ruim}" de Servico Horario B`, solucao: 'Use HH:MM (ex.: 08:00).' },
+    ]);
+    expect(previa.novos).toEqual([]);
+  });
+});
