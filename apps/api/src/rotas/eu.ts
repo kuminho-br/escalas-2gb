@@ -2,7 +2,7 @@ import { hashPassword } from 'better-auth/crypto';
 import { ASSUNTOS, NovaSenha, NovoAcesso, PreferenciasDaConta, type AcessosDaPessoa, type AssuntoDaUnidade, type CartaContada, type MinhaFicha, type Tema, type UnidadeDeTrabalho } from 'contratos';
 import { cnhHabilitadas } from 'dominio';
 import { Hono } from 'hono';
-import { alcancesDe, papeisVigentes, type Papel } from '../acesso.ts';
+import { alcancesDe, conferirSessao, papeisVigentes, type Papel } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
@@ -185,11 +185,11 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
     return gravou ? c.body(null, 204) : c.json({ erro: 'Não autenticado' }, 401);
   });
 
-  // a própria ficha: confere a sessão aqui, como no GET (não passa pelo `exigirSessao`, que barra quem ainda não trocou a senha provisória)
+  // a própria ficha: com a senha provisória pendente ela espera a troca (6.224), como o resto do sistema; só a tela de criar a senha abre antes
   r.get('/ficha', async (c) => {
-    const sessao = await auth.api.getSession({ headers: c.req.raw.headers });
-    if (!sessao) return c.json({ erro: 'Não autenticado' }, 401);
-    const ficha = await minhaFicha(banco, sessao.user.id, hojeRecife());
+    const sessao = await conferirSessao(banco, auth, c.req.raw.headers);
+    if (!sessao.ok) return c.json({ erro: sessao.erro }, sessao.status);
+    const ficha = await minhaFicha(banco, sessao.usuarioId, hojeRecife());
     return ficha ? c.json(ficha) : c.json({ erro: 'Não autenticado' }, 401);
   });
 

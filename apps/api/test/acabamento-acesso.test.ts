@@ -108,6 +108,18 @@ describe('contas e níveis de acesso: o que o servidor recusa ou aceita (6.16, T
     expect((await entrar(m.email, senha)).status).toBe(200);
   });
 
+  it('6.224: com a senha provisória pendente, a ficha da própria conta (GET /api/eu/ficha) espera a troca: 403 "Crie a sua senha antes de continuar."; depois de criar a senha, responde', async () => {
+    const m = await novoMilitar();
+    const { senha } = await (await api.pedir('escalante', 'POST', `/api/militares/${m.id}/senha-provisoria`)).json();
+    const cookie = cookieDe(await entrar(m.email, senha));
+    const barrada = await como(cookie, 'GET', '/api/eu/ficha');
+    expect(barrada.status).toBe(403);
+    expect(await barrada.json()).toEqual({ erro: 'Crie a sua senha antes de continuar.' });
+    // a criação da senha segue aberta; depois dela a ficha responde
+    expect((await como(cookie, 'POST', '/api/eu/senha', { novaSenha: 'outra-senha-bem-longa-1' })).status).toBe(204);
+    expect((await como(cookie, 'GET', '/api/eu/ficha')).status).toBe(200);
+  });
+
   it('item 11: "Encerrar" um nível com "até" no futuro vale antes da data: o "até" passa a ser hoje; já passado continua 409', async () => {
     const m = await novoMilitar();
     const acesso: AcessoDoMilitar = await (await dar(m.id, { papel: 'escalante', unidadeId: api.ids.secao, desde: inicioDoMes, ate: mais(30) })).json();
