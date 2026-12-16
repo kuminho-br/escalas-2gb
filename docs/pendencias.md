@@ -51,8 +51,7 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 - a tela de falha das rotas sugere problema de conexão para qualquer erro e não leva o foco ao título.
 
 **Motor e contratos:**
-- código repetido entre domínio e contratos (`mesVizinho`/`somarMeses`, `TurnoPadrao`, CNH);
-- testes que passariam com o código quebrado (`casos.test.ts`);
+- código repetido entre domínio e contratos (`mesVizinho`/`somarMeses`, `TurnoPadrao`, CNH) (refatoração, fora da conferência da 6.226).
 
 **Da entrega 4.3:**
 - a mensagem 503 do aviso de migração traz comando de terminal e cita o banco de teste, e devolve os nomes dos arquivos de migração a quem não está logado;
