@@ -313,9 +313,10 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                           choque={l.choques.includes(d.data)}
                           ligacao={ligacaoDoChoque(l, d.data, diasDoMes)}
                           escolhida={linhaMarcada && escolhida?.dia === d.data}
-                          aoEscolher={() => {
+                          aoEscolher={(alocacaoId) => {
                             if (!permutas) return aoEscolher(l.militarId, d.data, l.unidadeId);
-                            const doPar = (l.dias[d.data] ?? []).map((b) => permutas.mapa.get(b.alocacaoId)).find(Boolean);
+                            // o quadradinho clicado (6.231); sem ele, o primeiro serviço do dia que está numa permuta
+                            const doPar = (l.dias[d.data] ?? []).filter((b) => !alocacaoId || b.alocacaoId === alocacaoId).map((b) => permutas.mapa.get(b.alocacaoId)).find(Boolean);
                             if (doPar) permutas.aoAbrir(doPar.id);
                           }}
                           permutas={permutas}
