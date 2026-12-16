@@ -10,7 +10,7 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 
 **Contas e papéis (6.1):**
 - corrida teórica na regra do último gestor e na criação simultânea do usuário;
-- a sessão é conferida duas vezes nas rotas de acesso;
+- a sessão é conferida duas vezes nas rotas de acesso (o GET do acesso e o dar nível já conferem uma vez só, com teste: item 9 de `acabamento-acesso.test.ts`; faltam encerrar e desativar);
 - sem decisão: o administrador pode encerrar o próprio último papel de administrador; `/api/auth/change-password` continua aberto com a senha provisória (a 6.224 achou os dois já barrados e com teste, itens 10 e 13 de `acabamento-acesso.test.ts`: a PLANEJAMENTO decide se saem da lista).
 
 **API e importação:**
