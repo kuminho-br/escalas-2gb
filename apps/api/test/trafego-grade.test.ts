@@ -105,6 +105,23 @@ describe('a Grade da Confecção', () => {
     expect(await ler()).toEqual(primeira);
   });
 
+  it('no empate de início entre a unidade e outra unidade, o da unidade vem primeiro, mesmo com o id maior', async () => {
+    // o serviço da 3ª SB no mesmo dia e hora (08:00), com id MENOR que os dois da 1ª SB: a ordem entre as fontes é a de sempre (da unidade, depois de outra unidade), e não a do id
+    const OUTRA = '00000000-0000-4000-8000-000000000000';
+    const s = await inserir(api.banco, 'servico', { unidade_id: sb3, nome: 'Serviço do empate', tipo: 'ordinario', cor: '#2F8F5B' });
+    const t = await inserir(api.banco, 'turno', { servico_id: s, letra: 'A', inicio: '08:00', fim: '20:00' });
+    const escalaId = (await (await api.pedir('admin', 'POST', `/api/unidades/${sb3}/escalas`, { nome: 'Escala do empate' })).json()).id as string;
+    expect((await api.pedir('admin', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: [s] })).status).toBe(200);
+    await inserir(api.banco, 'alocacao', { id: OUTRA, militar_id: empateId, escala_id: escalaId, unidade_id: sb3, servico_id: s, turno_id: t, data: dia(5), origem: 'pre_escala' });
+    try {
+      const celula = (await montarGradeDoMes(api.banco, api.ids.secao, MES)).grupos.flatMap((g) => g.linhas).find((l) => l.militarId === empateId)!.dias[dia(5)]!;
+      expect(celula.map((b) => b.alocacaoId)).toEqual([EMPATE_JES, EMPATE_PRONTO, OUTRA]);
+      expect(celula[2]!.deOutraUnidade).toBeDefined();
+    } finally {
+      await api.banco.query('delete from alocacao where id = $1', [OUTRA]);
+    }
+  });
+
   it('da DivOp, com as unidades de baixo: lê menos bytes do banco', async () => {
     const { resultado, medida } = await noPedido(() => montarGradeDoMes(api.banco, divOp, MES, { abaixo: true }));
     expect(resultado.grupos.flatMap((g) => g.linhas)).toHaveLength(10);

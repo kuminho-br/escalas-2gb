@@ -276,7 +276,9 @@ export async function montarGradeDoMes(
     const blocos: Record<string, BlocoDaGrade[]> = {};
     // os serviços daqui: os da unidade da Grade e, na linha de uma unidade de baixo, os que ela lançou
     const daUnidadeDaLinha = unidade.id === unidadeId ? [] : deBaixo.filter((a) => a.unidadeId === unidade.id && a.militarId === p.id && dentro(a.data));
-    for (const a of [...(externoDeBaixo ? [] : dele), ...daUnidadeDaLinha.map((x) => ({ ...x, nome: x.servicoNome }))].filter((x) => doMes(x.data, mes))) {
+    // 6.219: cada fonte entra na ordem do id da alocação (o banco não ordena); a ordem entre as fontes é a de sempre: da unidade, depois da unidade de baixo, depois de outra unidade
+    const porId = (x: { id: string }, y: { id: string }) => x.id.localeCompare(y.id);
+    for (const a of [...(externoDeBaixo ? [] : [...dele].sort(porId)), ...daUnidadeDaLinha.map((x) => ({ ...x, nome: x.servicoNome })).sort(porId)].filter((x) => doMes(x.data, mes))) {
       (blocos[a.data] ??= []).push({
         alocacaoId: a.id, servico: { id: a.servicoId, nome: a.nome, cor: a.cor, tipo: a.tipo }, letra: a.letra, inicio: a.inicio, fim: a.fim, escalaNome: a.escala || null,
         // só o serviço numa permuta autorizada leva a marca; sem permuta, o campo nem vai
@@ -286,15 +288,15 @@ export async function montarGradeDoMes(
 
     // 6.96: o serviço do militar em outra unidade aparece com a marca (só para ler): na unidade de origem, na que o trouxe e nas outras onde ele aparece
     const marcadas = externoDeBaixo ? janela.filter((x) => x.unidadeId !== unidade.id) : deOutras.filter((x) => unidade.id === unidadeId || x.unidadeId !== unidade.id);
-    for (const a of marcadas.filter((x) => x.militarId === p.id && doMes(x.data, mes) && dentro(x.data))) {
+    for (const a of marcadas.filter((x) => x.militarId === p.id && doMes(x.data, mes) && dentro(x.data)).sort(porId)) {
       (blocos[a.data] ??= []).push({
         alocacaoId: a.id, servico: { id: a.servicoId, nome: a.servicoNome, cor: a.cor, tipo: a.tipo }, letra: a.letra, inicio: a.inicio, fim: a.fim, deOutraUnidade: { unidadeSigla: a.unidadeSigla, emRascunho: a.emRascunho },
       });
     }
 
     // 6.71: o expediente é só o serviço Expediente lançado pela pré-escala (já vem em `dele`, como um serviço comum); a Grade não calcula mais o expediente do Adm
-    // no empate de início (dois serviços do mesmo dia e hora) a ordem é a do id da alocação: estável, e não a que o banco devolver (6.219)
-    for (const lista of Object.values(blocos)) lista.sort((x, y) => x.inicio.localeCompare(y.inicio) || x.alocacaoId.localeCompare(y.alocacaoId));
+    // no empate de início (dois serviços do mesmo dia e hora) vale a ordem em que entraram (estável): por fonte e, dentro da fonte, pelo id da alocação (6.219)
+    for (const lista of Object.values(blocos)) lista.sort((x, y) => x.inicio.localeCompare(y.inicio));
 
     // choques: do motor, entre os serviços de qualquer unidade; as células dos dois lados dentro do mês são marcadas
     const deOutrasDele = deOutras.filter((a) => a.militarId === p.id && dentro(a.data));
