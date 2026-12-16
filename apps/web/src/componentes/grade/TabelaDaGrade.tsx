@@ -67,7 +67,9 @@ const COLUNAS_FINAIS = [
   { nome: 'PJES', largura: 'w-16 min-w-16 max-w-16', direita: 'min-[1440px]:right-16', separador: 'min-[1440px]:border-l-3 min-[1440px]:border-l-tinta min-[1440px]:sombra-presa-dir' },
   { nome: 'Diárias', largura: 'w-16 min-w-16 max-w-16', direita: 'min-[1440px]:right-0', separador: '' },
 ] as const;
-const CELULA_FINAL = 'border-b border-b-grade-linha bg-superficie px-2 py-1 group-hover:bg-grade-passa min-[1440px]:sticky min-[1440px]:z-10';
+const CELULA_FINAL = 'border-b border-b-grade-linha px-2 py-1 min-[1440px]:sticky min-[1440px]:z-10';
+/** O fundo da célula final: o da marca na linha escolhida; senão o da linha, com o de passar o mouse. */
+const fundoDaFinal = (linhaMarcada: boolean) => (linhaMarcada ? FUNDO_DA_MARCA_NO_CABECALHO : 'bg-superficie group-hover:bg-grade-passa');
 
 /** O fundo leve da marca (linha e coluna da célula escolhida) nas partes presas, que são opacas: o mesmo tom vinho, já misturado com o branco. */
 const FUNDO_DA_MARCA_NO_CABECALHO = 'bg-grade-marca';
@@ -328,8 +330,8 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                   })}
                   {!semColunasFinais && (
                     <>
-                      <td className={cn(CELULA_FINAL, COLUNAS_FINAIS[0].largura, COLUNAS_FINAIS[0].direita, COLUNAS_FINAIS[0].separador)}><BarraComparativa valor={l.pjes} maximo={maximos.pjes} /></td>
-                      <td className={cn(CELULA_FINAL, COLUNAS_FINAIS[1].largura, COLUNAS_FINAIS[1].direita)}><BarraComparativa valor={l.diarias} maximo={maximos.diarias} /></td>
+                      <td className={cn(CELULA_FINAL, fundoDaFinal(linhaMarcada), COLUNAS_FINAIS[0].largura, COLUNAS_FINAIS[0].direita, COLUNAS_FINAIS[0].separador)}><BarraComparativa valor={l.pjes} maximo={maximos.pjes} /></td>
+                      <td className={cn(CELULA_FINAL, fundoDaFinal(linhaMarcada), COLUNAS_FINAIS[1].largura, COLUNAS_FINAIS[1].direita)}><BarraComparativa valor={l.diarias} maximo={maximos.diarias} /></td>
                     </>
                   )}
                 </tr>

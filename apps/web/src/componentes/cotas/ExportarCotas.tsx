@@ -163,7 +163,7 @@ function CotasParaMarcar({ cotas, marcada, alternar }: { cotas: Cota[]; marcada:
       {cotas.map((c) => (
         <label key={c.servicoId} className="flex min-w-0 items-center gap-2 text-corpo">
           <Checkbox checked={marcada(c)} onChange={() => alternar(c)} />
-          <QuadradoDaCor cor={c.cor} className="size-2.5" />
+          <QuadradoDaCor cor={c.cor} ajustada className="size-2.5" />
           <span className="min-w-0 truncate">{c.servico}</span>
           <span className="shrink-0 text-apoio text-apagado">{c.distribuidas} distribuídas</span>
         </label>

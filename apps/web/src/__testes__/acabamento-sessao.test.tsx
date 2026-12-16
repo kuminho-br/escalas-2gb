@@ -151,13 +151,22 @@ describe('o aviso da lista que falhou (item 10)', () => {
 });
 
 describe('o "Sair" sem resposta do servidor (item 6)', () => {
-  it('diz "Não foi possível sair. Confira a conexão e tente de novo."', async () => {
+  it('diz "Não deu para sair agora. Tente de novo."', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, '/api/auth/sign-out': 'rede' });
     abrir('/');
     await userEvent.click(await screen.findByRole('button', { name: /SD ANDRADE/ }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Sair' }));
-    expect(await screen.findByText('Não foi possível sair. Confira a conexão e tente de novo.')).toBeInTheDocument();
+    expect(await screen.findByText('Não deu para sair agora. Tente de novo.')).toBeInTheDocument();
     await waitFor(() => expect(window.location.pathname).toBe('/'));
+  });
+
+  it('com o servidor respondendo 500 ao sair, a frase é a mesma e a pessoa continua na tela (6.227)', async () => {
+    simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, '/api/auth/sign-out': { status: 500, corpo: { message: 'Falha.' } } });
+    abrir('/');
+    await userEvent.click(await screen.findByRole('button', { name: /SD ANDRADE/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sair' }));
+    expect(await screen.findByText('Não deu para sair agora. Tente de novo.')).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/');
   });
 
   it('6.213: o "Sair" que deu certo avisa as outras abas do navegador (uma vez), e o que falhou não avisa', async () => {
@@ -170,7 +179,7 @@ describe('o "Sair" sem resposta do servidor (item 6)', () => {
       abrir('/');
       await userEvent.click(await screen.findByRole('button', { name: /SD ANDRADE/ }));
       await userEvent.click(await screen.findByRole('menuitem', { name: 'Sair' }));
-      await screen.findByText('Não foi possível sair. Confira a conexão e tente de novo.');
+      await screen.findByText('Não deu para sair agora. Tente de novo.');
       await new Promise((r) => setTimeout(r, 100));
       expect(recebidas).toEqual([]);
       simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, '/api/auth/sign-out': { status: 200, corpo: { success: true } } });
