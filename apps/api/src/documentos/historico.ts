@@ -2,10 +2,10 @@
 // escala e do mês, ou a do dia (`documentosDaEscala` e `documentosDoDia`), de quem abre aquela escala (a regra de `visibilidade.ts`) ou, no dia, de quem abre cada escala em prévia que o PDF leva, e cada PDF leva
 // "desatualizado" quando a escala mudou depois da hora em que ele foi gerado. A lista da unidade com os 20 mais novos (`historicoDaUnidade`) segue só para a busca da tela inicial (6.102.8), com
 // os documentos que a conta abre. O documento em prévia guarda as escalas em prévia que ele leva (com o mês e se é a dos oficiais).
-import { somarMeses, type DocumentoDaBusca, type DocumentoNoHistorico } from 'contratos';
+import { somarMeses, type DocumentoDaBusca, type DocumentoNoHistorico, type EstadoDoMes } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { somarDias } from '../datas.ts';
-import { podeVerEscala } from '../escala/visibilidade.ts';
+import { visibilidadeDoMes } from '../escala/visibilidade.ts';
 
 export type DocumentoParaGuardar = {
   documento: 'escala_publicada' | 'efetivo_dia';
@@ -53,21 +53,50 @@ const SELECIONAR = `select d.id, d.documento, d.unidade_id, d.escala_id, to_char
                       left join militar m on m.id = u.militar_id
                       left join posto_grad p on p.id = m.posto_grad_id`;
 
+/** Uma escala num mês e numa unidade: o que `podeVerEscala` decide. */
+type Par = { escalaId: string; mes: string; unidadeId: string };
+const chaveDoPar = (p: Par) => `${p.escalaId.toLowerCase()}|${p.mes}|${p.unidadeId.toLowerCase()}`;
+
+/** As escalas que a conta precisa abrir para abrir o documento: a dele (a escala do mês) ou cada prévia que ele leva (o do dia, na unidade do dia, RN-118); null se nunca abre. */
+function paresDoDocumento(l: Linha): Par[] | null {
+  if (l.documento === 'efetivo_dia') return (l.previas ?? []).map((p) => ({ escalaId: p.escalaId, mes: p.mes, unidadeId: l.unidade_id }));
+  return l.escala_id ? [{ escalaId: l.escala_id, mes: l.referencia.slice(0, 7), unidadeId: l.unidade_id }] : null;
+}
+
 /**
- * A conta abre o documento? O da escala, quem abre aquela escala, no mês e na unidade dele (`podeVerEscala`). O do dia, quem abre CADA escala em prévia que o PDF leva (`previas`, na unidade do dia): o
- * PDF é a foto do que quem o gerou via, mas não mostra a quem a regra da prévia nega (RN-118); sem prévia, abre para toda conta. As respostas ficam em `vistas`, uma por escala, mês e unidade.
+ * A conferência de quem abre o quê, para uma conta (6.229). A conta abre o documento da escala se abre aquela escala, no mês e na unidade dele (a regra de `podeVerEscala`); o do dia, se abre CADA
+ * escala em prévia que o PDF leva (`previas`, na unidade do dia): o PDF é a foto do que quem o gerou via, mas não mostra a quem a regra da prévia nega (RN-118); sem prévia, abre para toda conta.
+ * Para não fazer consultas por documento: os estados de todos os pares ainda não decididos vêm numa consulta só, uma `visibilidadeDoMes` serve a todas as escalas do mês, e a regra só roda para a escala
+ * em rascunho ou em prévia (a publicada, a retificada e a remessada abrem para toda conta). A resposta de cada par fica guardada para as chamadas seguintes (os lotes da busca).
  */
-async function podeAbrir(c: Consulta, usuarioId: string, l: Linha, vistas: Map<string, Promise<boolean>>): Promise<boolean> {
-  const abre = (escalaId: string, mes: string) => {
-    const chave = `${escalaId}|${mes}|${l.unidade_id}`;
-    if (!vistas.has(chave)) vistas.set(chave, podeVerEscala(c, usuarioId, escalaId, mes, l.unidade_id));
-    return vistas.get(chave)!;
+function conferencia(c: Consulta, usuarioId: string): (linhas: Linha[]) => Promise<Set<string>> {
+  const decididos = new Map<string, boolean>();
+  const porMes = new Map<string, ReturnType<typeof visibilidadeDoMes>>();
+  return async (linhas) => {
+    const novos = new Map<string, Par>();
+    for (const l of linhas) for (const p of paresDoDocumento(l) ?? []) if (!decididos.has(chaveDoPar(p))) novos.set(chaveDoPar(p), p);
+    if (novos.size) {
+      const pares = [...novos.values()];
+      const { rows } = await c.query<{ i: string; oficiais: boolean | null; estado: EstadoDoMes['estado'] | null }>(
+        `select x.i, (e.distribuicao <> 'pre_escala') as oficiais, k.estado
+           from unnest($1::uuid[], $2::text[], $3::uuid[]) with ordinality as x(escala_id, mes, unidade_id, i)
+           left join escala e on e.id = x.escala_id
+           left join escala_estado k on k.escala_id = x.escala_id and k.unidade_id = x.unidade_id and k.mes = (x.mes || '-01')::date`,
+        [pares.map((p) => p.escalaId), pares.map((p) => p.mes), pares.map((p) => p.unidadeId)],
+      );
+      for (const r of rows) {
+        const p = pares[Number(r.i) - 1]!;
+        // a escala que não existe não abre; a sem linha de estado é rascunho
+        if (r.oficiais === null) {
+          decididos.set(chaveDoPar(p), false);
+          continue;
+        }
+        if (!porMes.has(p.mes)) porMes.set(p.mes, visibilidadeDoMes(c, usuarioId, p.mes));
+        decididos.set(chaveDoPar(p), await porMes.get(p.mes)!({ id: p.escalaId, unidadeId: p.unidadeId, dosOficiais: r.oficiais, estado: r.estado ?? 'rascunho' }));
+      }
+    }
+    return new Set(linhas.filter((l) => paresDoDocumento(l)?.every((p) => decididos.get(chaveDoPar(p)) === true)).map((l) => l.id));
   };
-  if (l.documento === 'efetivo_dia') {
-    for (const p of l.previas ?? []) if (!(await abre(p.escalaId, p.mes))) return false;
-    return true;
-  }
-  return l.escala_id ? abre(l.escala_id, l.referencia.slice(0, 7)) : false;
 }
 
 const paraABusca = (l: Linha): DocumentoDaBusca => ({
@@ -85,13 +114,14 @@ const paraABusca = (l: Linha): DocumentoDaBusca => ({
  * conta não abre ficam de fora, e muitos deles, mais novos, não escondem o documento que ela abre.
  */
 export async function historicoDaUnidade(c: Consulta, usuarioId: string, unidadeId: string): Promise<DocumentoDaBusca[]> {
-  const vistas = new Map<string, Promise<boolean>>();
+  const abrem = conferencia(c, usuarioId);
   const vistos: DocumentoDaBusca[] = [];
   for (let lidos = 0; vistos.length < NO_HISTORICO; lidos += LOTE) {
     const { rows } = await c.query<Linha>(`${SELECIONAR} where d.unidade_id = $1 and d.pdf is not null order by d.gerado_em desc, d.id desc limit $2 offset $3`, [unidadeId, LOTE, lidos]);
+    const abertos = await abrem(rows);
     for (const l of rows) {
       if (vistos.length === NO_HISTORICO) break;
-      if (await podeAbrir(c, usuarioId, l, vistas)) vistos.push(paraABusca(l));
+      if (abertos.has(l.id)) vistos.push(paraABusca(l));
     }
     if (rows.length < LOTE) break;
   }
@@ -105,7 +135,7 @@ export async function historicoDaUnidade(c: Consulta, usuarioId: string, unidade
 export async function documentoParaAbrir(c: Consulta, usuarioId: string, id: string): Promise<{ documento: DocumentoDaBusca; unidadeId: string; escalaId: string | null; pdf: Uint8Array<ArrayBuffer> } | null> {
   const l = (await c.query<Linha & { pdf: Uint8Array | null }>(`${SELECIONAR.replace('select d.id,', 'select d.pdf, d.id,')} where d.id = $1`, [id])).rows[0];
   if (!l?.pdf) return null;
-  if (!(await podeAbrir(c, usuarioId, l, new Map()))) return null;
+  if (!(await conferencia(c, usuarioId)([l])).has(l.id)) return null;
   return { documento: paraABusca(l), unidadeId: l.unidade_id, escalaId: l.escala_id, pdf: new Uint8Array(l.pdf) };
 }
 
@@ -174,10 +204,8 @@ async function ultimaMudanca(c: Consulta, alvo: Alvo, desde: Date): Promise<Date
 async function listar(c: Consulta, alvo: Alvo, onde: string, parametros: unknown[], usuarioId?: string): Promise<DocumentoNoHistorico[]> {
   let rows = (await c.query<Linha>(`${SELECIONAR} where ${onde} and d.pdf is not null order by d.gerado_em desc, d.id desc`, parametros)).rows;
   if (usuarioId) {
-    const vistas = new Map<string, Promise<boolean>>();
-    const abertos: Linha[] = [];
-    for (const l of rows) if (await podeAbrir(c, usuarioId, l, vistas)) abertos.push(l);
-    rows = abertos;
+    const abertos = await conferencia(c, usuarioId)(rows);
+    rows = rows.filter((l) => abertos.has(l.id));
   }
   if (!rows.length) return [];
   const maisAntigo = rows.reduce((m, l) => (new Date(l.gerado_em) < m ? new Date(l.gerado_em) : m), new Date(rows[0]!.gerado_em));

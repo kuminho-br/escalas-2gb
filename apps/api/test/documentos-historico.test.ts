@@ -1,4 +1,6 @@
 import { somarMeses } from 'contratos';
+import type { Consulta } from '../src/banco/banco.ts';
+import { podeVerEscala } from '../src/escala/visibilidade.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { guardarDocumento, historicoDaUnidade } from '../src/documentos/historico.ts';
@@ -89,5 +91,82 @@ describe('o histórico dos documentos gerados', () => {
     const doGerador = await historicoDaUnidade(api.banco, gerador.usuarioId, secao());
     expect(doGerador).toHaveLength(20);
     expect(doGerador[0]!.titulo).toBe('Prévia 119');
+  });
+});
+
+// revisão final (I4): a busca da tela inicial confere a escala de cada documento; num lote de 100, o número de consultas não cresce com os documentos (os estados vêm de uma consulta só, e a
+// visibilidade de cada mês é calculada uma vez). As respostas são as de `podeVerEscala` documento a documento.
+describe('a busca da inicial faz um número fixo de consultas', () => {
+  const contando = () => {
+    const c = { n: 0, query: ((...a: Parameters<Consulta['query']>) => (c.n++, api.banco.query(...a))) as Consulta['query'] } as unknown as Consulta & { n: number };
+    return c;
+  };
+  let filha: string;
+  let doFilha: Pessoa;
+  const escalas: Record<string, string> = {};
+  const meses = [mes, somarMeses(mes, 1)];
+  const ESTADOS: Record<string, [string | null, string | null]> = { A: ['previa', 'previa'], B: ['publicada', 'publicada'], C: [null, 'previa'], D: ['retificada', 'previa'], E: ['previa', null] };
+  async function guardarNaFilha(escalaId: string | null, referencia: string, previas: { escalaId: string; mes: string; oficiais: boolean }[], em: number) {
+    return (
+      await guardarDocumento(api.banco, {
+        documento: escalaId ? 'escala_publicada' : 'efetivo_dia', unidadeId: filha, escalaId, referencia, previa: previas.length > 0, titulo: `Doc ${em}`, pdf: PDF, geradoPor: gerador.usuarioId, previas, geradoEm: new Date(Date.UTC(2026, 11, 20, 8, 0, em)),
+      })
+    ).id;
+  }
+  /** O que a regra por documento (podeVerEscala, um a um) diz que a conta abre. */
+  async function esperados(usuarioId: string, ids: { id: string; escalaId: string | null; referencia: string; previas: { escalaId: string; mes: string }[] }[]) {
+    const abertos: string[] = [];
+    for (const d of ids) {
+      const confere = d.escalaId ? [[d.escalaId, d.referencia.slice(0, 7)] as const] : d.previas.map((p) => [p.escalaId, p.mes] as const);
+      let ok = true;
+      for (const [e, m] of confere) ok &&= await podeVerEscala(api.banco, usuarioId, e, m, filha);
+      if (ok) abertos.push(d.id);
+    }
+    return abertos;
+  }
+
+  beforeAll(async () => {
+    filha = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'Filha', nome: 'Unidade abaixo da 1ª SB', mae_id: secao(), desde: '2026-11-01' });
+    for (const nome of Object.keys(ESTADOS)) {
+      escalas[nome] = await inserir(api.banco, 'escala', { unidade_id: filha, nome: `Escala ${nome}`, titulo: `Escala ${nome}`, militares_doc: 'todos', dias_doc: 'todos' });
+      for (const [i, estado] of ESTADOS[nome]!.entries()) if (estado) await api.banco.query('insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, $3, false)', [escalas[nome], `${meses[i]}-01`, estado]);
+    }
+    doFilha = await entrarComo(api, { matricula: '100983-3', nome: 'DAFILHA' });
+    await lotar(doFilha, filha);
+  });
+
+  /** n documentos, variados: da escala (cada escala e mês) e do dia (com as prévias de escalas e meses variados). */
+  async function guardarVarios(n: number) {
+    const docs: { id: string; escalaId: string | null; referencia: string; previas: { escalaId: string; mes: string }[] }[] = [];
+    const nomes = Object.keys(ESTADOS);
+    for (let i = 0; i < n; i++) {
+      if (i % 4 === 3) {
+        const previas = [{ escalaId: escalas[nomes[i % 5]!]!, mes: meses[i % 2]!, oficiais: false }, { escalaId: escalas[nomes[(i + 1) % 5]!]!, mes: meses[(i + 1) % 2]!, oficiais: i % 3 === 0 }];
+        docs.push({ id: await guardarNaFilha(null, `${meses[i % 2]}-15`, previas, i), escalaId: null, referencia: `${meses[i % 2]}-15`, previas });
+      } else {
+        const e = escalas[nomes[i % 5]!]!;
+        docs.push({ id: await guardarNaFilha(e, `${meses[i % 2]}-01`, [], i), escalaId: e, referencia: `${meses[i % 2]}-01`, previas: [] });
+      }
+    }
+    return docs;
+  }
+
+  it('99 documentos de escalas e meses variados fazem as mesmas consultas que 20, e as respostas são as da regra documento a documento', async () => {
+    const docs = await guardarVarios(99);
+    for (const quem of [doFilha, daB, gerador]) {
+      const todos = await esperados(quem.usuarioId, docs.slice().reverse());
+      const c = contando();
+      const lista = await historicoDaUnidade(c, quem.usuarioId, filha);
+      expect(lista.map((d) => d.id)).toEqual(todos.slice(0, 20));
+      // 2 (os documentos e os estados de todos os pares) mais a visibilidade de cada um dos 2 meses; eram 64 só para a conta da unidade, uma por documento
+      expect(c.n).toBeLessThanOrEqual(20);
+    }
+    // as consultas não crescem com os documentos: os mesmos pares, 99 ou 20 documentos
+    const grande = contando();
+    await historicoDaUnidade(grande, daB.usuarioId, filha);
+    await api.banco.query('delete from documento_gerado where unidade_id = $1 and gerado_em < $2', [filha, new Date(Date.UTC(2026, 11, 20, 8, 1, 20))]);
+    const pequeno = contando();
+    await historicoDaUnidade(pequeno, daB.usuarioId, filha);
+    expect(grande.n).toBe(pequeno.n);
   });
 });
