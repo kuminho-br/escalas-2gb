@@ -65,10 +65,10 @@ export async function ocupantesDasFuncoes(tx: Consulta, escalaId: string, data: 
   const { rows } = await tx.query<{ guarnicao_id: string; funcao_id: string; n: number }>(
     `select o.guarnicao_id, o.funcao_id, count(*)::int as n from (
        select a.guarnicao_id, a.funcao_id from alocacao a join turno t on t.id = a.turno_id
-        where a.escala_id = $1 and a.unidade_id = $6 and a.data = $2::date and a.guarnicao_id = any($3::uuid[]) and t.inicio = $4::time and t.fim = $5::time
+        where a.escala_id = $1 and a.unidade_id = $6 and a.data = $2::date and a.guarnicao_id = any($3::uuid[]) and a.funcao_id is not null and t.inicio = $4::time and t.fim = $5::time
        union all
        select x.guarnicao_id, x.funcao_id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id join turno t on t.id = a.turno_id
-        where a.escala_id = $1 and a.unidade_id = $6 and a.data = $2::date and x.guarnicao_id = any($3::uuid[]) and t.inicio = $4::time and t.fim = $5::time
+        where a.escala_id = $1 and a.unidade_id = $6 and a.data = $2::date and x.guarnicao_id = any($3::uuid[]) and x.funcao_id is not null and t.inicio = $4::time and t.fim = $5::time
      ) o group by o.guarnicao_id, o.funcao_id`,
     [escalaId, data, guarnicaoIds, faixa.inicio, faixa.fim, unidadeId],
   );

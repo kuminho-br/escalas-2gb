@@ -2,6 +2,7 @@ import type { Consulta } from '../src/banco/banco.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { noPedido, type Medida } from '../src/banco/medidor.ts';
 import { mapaDoLote } from '../src/escala/lote.ts';
+import { ocupantesDasFuncoes } from '../src/escala/alocacoes.ts';
 import { montarPainelDoDia } from '../src/grade/dia.ts';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
@@ -138,6 +139,20 @@ describe('a função acumulada', () => {
     const doOrdinarioDeDia = opcoes.filter((o) => o.escalaId === escalaA && o.inicio === '08:00' && o.fim === '20:00' && o.funcaoId === sapadorId);
     expect(doOrdinarioDeDia.map((o) => o.guarnicaoId).sort()).toEqual([acoId].sort());
     expect(doOrdinarioDeDia.map((o) => o.guarnicaoId)).not.toContain(abtId);
+  });
+});
+
+describe('a alocação com a guarnição e sem a função', () => {
+  it('não quebra o painel nem a contagem dos ocupantes (o esquema permite, e a consulta antiga a deixava de fora)', async () => {
+    const servicoId = (await api.banco.query<{ servico_id: string }>('select servico_id from turno where id = $1', [prontoA])).rows[0]!.servico_id;
+    const id = await inserir(api.banco, 'alocacao', { militar_id: militar.MIL12, escala_id: escalaA, servico_id: servicoId, turno_id: prontoA, data: DIA, guarnicao_id: abtId, funcao_id: null, origem: 'manual' });
+    try {
+      const antes = await ocupantesDasFuncoes(api.banco, escalaA, DIA, { inicio: '08:00', fim: '20:00' }, [abtId, acoId], api.ids.secao);
+      expect([...antes.keys()].every((k) => !k.endsWith('|null') && !k.endsWith('|'))).toBe(true);
+      expect((await montarPainelDoDia(api.banco, api.ids.secao, militar.MIL1!, DIA))!.opcoes.length).toBeGreaterThan(0);
+    } finally {
+      await api.banco.query('delete from alocacao where id = $1', [id]);
+    }
   });
 });
 
