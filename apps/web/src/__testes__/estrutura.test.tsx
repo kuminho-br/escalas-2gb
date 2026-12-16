@@ -173,6 +173,47 @@ describe('a árvore de unidades (6.25)', () => {
     expect(within(janela).getByRole('button', { name: 'Criar unidade' })).toBeDisabled();
   });
 
+  it('"Nova unidade" aberta antes de a lista de tipos chegar: quando ela chega o tipo é preenchido e o "Criar unidade" acende (6.223)', async () => {
+    const tipos = { status: 200, corpo: [] as TipoDeUnidadeComUso[] };
+    comEstrutura({ 'GET /api/tipos-de-unidade': tipos });
+    const router = abrir('/estrutura');
+    await abrirMenu('2º GB');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Nova unidade abaixo' }));
+    const janela = await screen.findByRole('dialog', { name: 'Nova unidade abaixo de 2º GB' });
+    await userEvent.type(within(janela).getByLabelText('Sigla'), 'DEns');
+    await userEvent.type(within(janela).getByLabelText('Nome'), 'Divisão de Ensino');
+    expect(within(janela).getByRole('button', { name: 'Criar unidade' })).toBeDisabled();
+    // a lista chega depois
+    tipos.corpo = TIPOS;
+    const queryClient = (router.options.context as { queryClient: import('@tanstack/react-query').QueryClient }).queryClient;
+    await queryClient.invalidateQueries({ queryKey: ['tipos-de-unidade'] });
+    await waitFor(() => expect(within(janela).getByRole('button', { name: 'Criar unidade' })).toBeEnabled());
+    expect((within(janela).getByLabelText('Tipo') as HTMLSelectElement).value).not.toBe('');
+    // o que a pessoa já tinha digitado continua lá
+    expect(within(janela).getByLabelText('Sigla')).toHaveValue('DEns');
+  });
+
+  it('a escolha do tipo vale quando a lista recarrega com ele; se o tipo saiu da lista, volta ao padrão (6.223)', async () => {
+    const tipos = { status: 200, corpo: TIPOS };
+    comEstrutura({ 'GET /api/tipos-de-unidade': tipos });
+    const router = abrir('/estrutura');
+    await abrirMenu('2º GB');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Nova unidade abaixo' }));
+    const janela = await screen.findByRole('dialog', { name: 'Nova unidade abaixo de 2º GB' });
+    const seletor = within(janela).getByLabelText('Tipo') as HTMLSelectElement;
+    const codigos = [...seletor.options].map((o) => o.value);
+    const outro = codigos.find((c) => c !== seletor.value)!;
+    await userEvent.selectOptions(seletor, outro);
+    const queryClient = (router.options.context as { queryClient: import('@tanstack/react-query').QueryClient }).queryClient;
+    await queryClient.invalidateQueries({ queryKey: ['tipos-de-unidade'] });
+    expect((within(janela).getByLabelText('Tipo') as HTMLSelectElement).value).toBe(outro);
+    // o tipo escolhido sai da lista: o select volta a um tipo que existe
+    tipos.corpo = TIPOS.filter((t) => t.codigo !== outro);
+    await queryClient.invalidateQueries({ queryKey: ['tipos-de-unidade'] });
+    await waitFor(() => expect((within(janela).getByLabelText('Tipo') as HTMLSelectElement).value).not.toBe(outro));
+    expect((within(janela).getByLabelText('Tipo') as HTMLSelectElement).value).not.toBe('');
+  });
+
   it('cria uma unidade abaixo de outra: sigla, nome, tipo e o mês em que passa a valer', async () => {
     const f = comEstrutura({ 'POST /api/unidades': { status: 201, corpo: no('u-nova', 'DEns', 'Divisão de Ensino', 'divisao') } });
     abrir('/estrutura');
