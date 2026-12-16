@@ -249,6 +249,17 @@ describe('"Desatualizado": a escala mudou depois do PDF', () => {
     expect(await marcado(e, terceiro)).toBe(true);
   });
 
+  // revisão final (M2): o id da escala em maiúsculas (a URL aceita) marca igual: a comparação é de uuid, não de texto
+  it('o id da escala em maiúsculas marca como em minúsculas', async () => {
+    const e = await escalaNova('Maiusculas');
+    await alocar('SOUSA', e, dia(28));
+    const pdf = await fotografar(e);
+    const emMaiusculas = () => documentosDaEscala(api.banco, { escalaId: e.toUpperCase(), unidadeId: secao().toUpperCase(), mes });
+    expect((await emMaiusculas()).find((d) => d.id === pdf)!.desatualizado).toBe(false);
+    await alocar('ROCHA', e, dia(28));
+    expect((await emMaiusculas()).find((d) => d.id === pdf)!.desatualizado).toBe(true);
+  });
+
   it('a escala que passa de prévia a publicada depois do PDF fica desatualizada (Review Focus 3)', async () => {
     const e = await escalaNova('Previa', 'Pronto', 'previa');
     await alocar('MARTINS', e, dia(6));
