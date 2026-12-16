@@ -53,7 +53,8 @@ describe('PedidoDeExportacaoDasCotas', () => {
   it('aceita o pedido completo e recusa mês, forma ou campo que não existe', () => {
     expect(PedidoDeExportacaoDasCotas.safeParse(pedido()).success).toBe(true);
     expect(PedidoDeExportacaoDasCotas.safeParse(pedido({ mes: '12/2026' })).success).toBe(false);
-    expect(PedidoDeExportacaoDasCotas.safeParse(pedido({ forma: 'dia' })).success).toBe(false);
+    expect(PedidoDeExportacaoDasCotas.safeParse(pedido({ forma: 'dia' })).success).toBe(true); // a terceira forma (6.235)
+    expect(PedidoDeExportacaoDasCotas.safeParse(pedido({ forma: 'semana' })).success).toBe(false);
     expect(PedidoDeExportacaoDasCotas.safeParse(pedido({ colunas: ['CAMPO INVENTADO'] })).success).toBe(false);
     expect(PedidoDeExportacaoDasCotas.safeParse(pedido({ servicoIds: ['não-é-id'] })).success).toBe(false);
   });

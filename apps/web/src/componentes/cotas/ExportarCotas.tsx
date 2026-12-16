@@ -16,15 +16,18 @@ const GRUPOS: { grupo: GrupoDaExportacaoDasCotas; titulo: string }[] = [
   { grupo: 'dia', titulo: 'Dia' },
   { grupo: 'soma', titulo: 'Soma' },
 ];
-/** Os grupos que cabem em cada forma: na linha por militar a data e o turno variam, então saem as somas; na linha por serviço, as somas não existem. */
+/** Os grupos que cabem em cada forma: na linha por militar em cada cota a data e o turno variam, então saem as somas; na linha por serviço, as somas não existem; na linha por militar em cada dia o turno varia e as somas são do mês, então saem a data e as cotas do dia. */
 const DA_FORMA: Record<FormaDaExportacaoDasCotas, ReadonlySet<GrupoDaExportacaoDasCotas>> = {
   servico: new Set(['militar', 'servico', 'turno', 'dia']),
   militar: new Set(['militar', 'servico', 'soma']),
+  dia: new Set(['militar', 'servico', 'dia']),
 };
 const NOTA_DA_FORMA: Record<FormaDaExportacaoDasCotas, string> = {
-  militar: 'Na linha por militar, a data e o turno variam: saem o total de cotas e o número de serviços.',
-  servico: 'O total de cotas e o número de serviços só saem na linha por militar.',
+  militar: 'Na linha por militar em cada cota, a data e o turno variam: saem o total de cotas e o número de serviços.',
+  servico: 'O total de cotas e o número de serviços só saem na linha por militar em cada cota.',
+  dia: 'Na linha por militar em cada dia, o turno varia e as somas são do mês: saem a data e as cotas do dia.',
 };
+const FORMAS: readonly (readonly [FormaDaExportacaoDasCotas, string])[] = [['servico', 'Uma linha por serviço prestado'], ['militar', 'Uma linha por militar em cada cota'], ['dia', 'Uma linha por militar em cada dia']];
 const INICIAIS = CAMPOS_DA_EXPORTACAO_DAS_COTAS.filter((c) => c.padrao).map((c) => c.rotulo);
 
 /**
@@ -63,6 +66,12 @@ function Janela({ unidadeId, mes, cotas, abaixo, aoFechar }: { unidadeId: string
     definir(n);
   };
 
+  // a planilha por dia não serve sem a data: ao escolher a forma, a DATA entra nas marcas (sem desmarcar nada)
+  const escolherForma = (valor: FormaDaExportacaoDasCotas) => {
+    setForma(valor);
+    if (valor === 'dia' && !marcadas.has('DATA')) setMarcadas(new Set([...marcadas, 'DATA']));
+  };
+
   const marcadasDe = (u: string, lista: Cota[]) => lista.filter((c) => escolhidas.has(chave(u, c.servicoId))).map((c) => c.servicoId);
   const servicoIds = marcadasDe('', cotas);
   const deBaixo = abaixo.map((u) => ({ unidadeId: u.unidadeId, servicoIds: marcadasDe(u.unidadeId, u.cotas) })).filter((u) => u.servicoIds.length > 0);
@@ -92,9 +101,9 @@ function Janela({ unidadeId, mes, cotas, abaixo, aoFechar }: { unidadeId: string
 
         <fieldset className="grid gap-2">
           <legend className="mb-1 font-cond text-base font-semibold">Forma da linha</legend>
-          {([['servico', 'Uma linha por serviço prestado'], ['militar', 'Uma linha por militar em cada cota']] as const).map(([valor, rotulo]) => (
+          {FORMAS.map(([valor, rotulo]) => (
             <label key={valor} className="flex items-center gap-2 text-corpo">
-              <Radio name="exportar-cotas-forma" checked={forma === valor} onChange={() => setForma(valor)} />
+              <Radio name="exportar-cotas-forma" checked={forma === valor} onChange={() => escolherForma(valor)} />
               {rotulo}
             </label>
           ))}
