@@ -45,8 +45,7 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 **Site:**
 - fechar o diálogo de criação descarta o que foi digitado sem perguntar;
 - criar ou renomear função sem pendência nem trava;
-- regras repetidas no site (categorias de CNH, jornadas, expressão do mês);
-- linha de turno recriada quando o mesmo turno muda no servidor (a chave da linha leva a letra e os horários: a edição não gravada se perde; a 6.220 leu o código, não mexeu e deixou para a PLANEJAMENTO decidir).
+- regras repetidas no site (categorias de CNH, jornadas, expressão do mês).
 
 **Revisão final da revisão 3:**
 - `useSincronizar` deixa o campo defasado se a pessoa desfaz a edição depois de dado novo do servidor;

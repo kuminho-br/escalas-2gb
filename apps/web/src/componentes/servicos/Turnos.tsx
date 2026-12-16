@@ -4,7 +4,7 @@ import { duracaoMinutos } from 'dominio';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { atualizarServicos, editarTurno, incluirTurno, removerTurno } from '@/api/servicos';
-import { EtiquetaPendente, usePendencia, useTrava } from '@/componentes/AlteracoesPendentes';
+import { EtiquetaPendente, usePendencia, useSincronizar, useTrava } from '@/componentes/AlteracoesPendentes';
 import { Secao } from '@/componentes/militares/Secao';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
@@ -23,7 +23,7 @@ export function Turnos({ servico }: { servico: Servico }) {
     <Secao titulo="Turnos">
       <ReguaDoDia servico={servico} />
       <ul className="grid gap-2">
-        {servico.turnos.map((t) => <LinhaTurno key={`${t.id}:${t.letra}:${t.inicio}:${t.fim}`} servico={servico} turno={t} />)}
+        {servico.turnos.map((t) => <LinhaTurno key={t.id} servico={servico} turno={t} />)}
         {novo && <LinhaTurno servico={servico} padrao={{ letra: livre, inicio: '08:00', fim: '20:00' }} aoCancelar={() => setNovo(false)} />}
       </ul>
       {servico.turnos.length === 0 && !novo && <p className="text-sm text-apagado">Nenhum turno ainda.</p>}
@@ -80,6 +80,15 @@ function LinhaTurno({
   const [salvo, setSalvo] = useState(() => assinatura(base.letra, base.inicio, base.fim));
   const sujo = assinatura(letra, inicio, fim) !== salvo;
   usePendencia(`turno-${turno?.id ?? 'novo'}`, sujo);
+  // o turno mudou no servidor (outra pessoa gravou): a linha limpa mostra o novo; a suja guarda o que foi digitado (a linha não é recriada: a chave é só o id)
+  // (a linha nova não acompanha o servidor: a letra livre que ela sugere pode mudar sem a pessoa ter mexido)
+  useSincronizar(turno ? assinatura(turno.letra, turno.inicio, turno.fim) : salvo, sujo, () => {
+    setErro(null);
+    setLetra(base.letra);
+    setInicio(base.inicio);
+    setFim(base.fim);
+    setSalvo(assinatura(base.letra, base.inicio, base.fim));
+  });
   const nome = turno ? `turno ${turno.letra}` : 'turno novo';
   const duracao = duracaoDe(inicio, fim);
 
