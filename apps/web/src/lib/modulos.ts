@@ -78,16 +78,17 @@ export const MODULOS: Modulo[] = [
     nome: 'Confecção de escalas',
     // a unidade não entra na frase: já está no Topo, e o artigo erraria o gênero ("da 2º GB")
     situacao: (eu, agora) => `Escalas de ${mesPorExtenso(agora)}${eu.soConsulta ? ', só para ver' : ''}`,
-    rota: '/grade',
+    // a Confecção abre no Efetivo do dia (6.232, item 212 da validação): a Grade geral carrega o mês inteiro de todos os militares, e só abre quando a pessoa a escolhe (o menu e os links diretos continuam levando a ela)
+    rota: '/efetivo-por-dia',
     icone: LayoutGrid,
     // gerir as escalas da unidade é da linha (o nível de acesso); o assunto Escalas (o efetivo do alcance) entra na 6.95. Quem não tem nível de acesso mas vê a escala em montagem de alguma unidade (as camadas de visão) também a abre, só para consulta
     ve: (eu) => temPapel(eu) || eu.unidadesSoConsulta.length > 0,
     daFuncao: () => true,
     itens: [
       [
+        { nome: 'Efetivo do dia', icone: Sun, para: '/efetivo-por-dia' },
         { nome: 'Grade geral', icone: LayoutGrid, para: '/grade' },
         { nome: 'Escala do mês', icone: ListTree, para: '/escala-do-mes' },
-        { nome: 'Efetivo do dia', icone: Sun, para: '/efetivo-por-dia' },
         { nome: 'Escala dos oficiais', icone: Medal, para: '/oficiais', ve: (eu) => 'unidade' in eu && ehGestorNaUnidade(eu) && foraDaConsulta(eu) },
       ],
       [

@@ -41,12 +41,12 @@ describe('o item Oficiais e a rota', () => {
     expect(within(nav).queryByRole('link', { name: /^Oficiais$/ })).toBeNull();
   });
 
-  it('o gestor vê "Escala dos oficiais" logo depois de "Efetivo por dia", e o auxiliar não vê', async () => {
+  it('o gestor vê "Escala dos oficiais" no fim do primeiro bloco do menu (Efetivo do dia, Grade geral, Escala do mês, Escala dos oficiais), e o auxiliar não vê', async () => {
     simularApi(rotas(GESTOR));
     abrir('/grade');
     const nav = await screen.findByRole('navigation', { name: 'Navegação principal' });
     const nomes = within(nav).getAllByRole('link').map((l) => l.textContent);
-    expect(nomes.indexOf('Escala dos oficiais')).toBe(nomes.indexOf('Efetivo do dia') + 1);
+    expect(nomes.slice(nomes.indexOf('Efetivo do dia'), nomes.indexOf('Efetivo do dia') + 4)).toEqual(['Efetivo do dia', 'Grade geral', 'Escala do mês', 'Escala dos oficiais']);
     cleanup();
     simularApi(rotas(comPapel('escalante')));
     abrir('/grade');

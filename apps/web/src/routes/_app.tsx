@@ -46,8 +46,8 @@ export const Route = createFileRoute('/_app')({
     // quem não cuida do Pecúlio só abre a pesquisa e a ficha de consulta dentro dele (a lista da unidade e os aniversários são de quem cuida); /consulta redireciona
     const segundo = (location.pathname.split('/')[2] ?? '').toLowerCase();
     if (modulo?.id === 'peculio' && primeiro !== 'consulta' && !temAssunto(eu, 'peculio') && !['pesquisar', 'militar'].includes(segundo)) throw redirect({ to: '/', search: { aviso: 'outro-papel' } });
-    // numa unidade só de consulta a Confecção abre só nas telas de leitura: as outras (Militares, Turnos, Escalas, Feriados, Escala dos oficiais, Configurações) levam à Grade geral
-    if (eu.soConsulta && modulo?.id === 'escalas' && !TELAS_DE_LEITURA.has((location.pathname.split('/')[1] ?? '').toLowerCase())) throw redirect({ to: '/grade' });
+    // numa unidade só de consulta a Confecção abre só nas telas de leitura: as outras (Militares, Turnos, Escalas, Feriados, Escala dos oficiais, Configurações) levam à entrada da Confecção, o Efetivo do dia (6.232)
+    if (eu.soConsulta && modulo?.id === 'escalas' && !TELAS_DE_LEITURA.has((location.pathname.split('/')[1] ?? '').toLowerCase())) throw redirect({ to: '/efetivo-por-dia' });
     return { eu };
   },
   component: Casca,
