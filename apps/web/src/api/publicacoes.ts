@@ -1,9 +1,11 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { ListaDePublicacoes, MudarPublicacao, NovaPublicacao, PublicacaoAberta } from 'contratos';
+import type { ListaDePublicacoes, MudarPublicacao, NovaPublicacao, OrigemNoMural, PublicacaoAberta } from 'contratos';
 import { buscar, enviarArquivo, ErroApi, pedir } from './cliente';
+import { textoDasOrigens } from './mural';
 
 /** As publicações que a pessoa vê (6.102.5), as mais novas primeiro; a tela inicial pede 4, a tela "Publicações", até 100. Guardadas enquanto a aba vive: ao voltar, o painel já está no lugar. */
-export const consultaPublicacoes = (limite: number) => queryOptions({ queryKey: ['publicacoes', 'lista', limite], queryFn: () => pedir<ListaDePublicacoes>('GET', `/api/publicacoes?limite=${limite}`), retry: false, gcTime: Infinity });
+export const consultaPublicacoes = (limite: number, origens?: OrigemNoMural[]) =>
+  queryOptions({ queryKey: ['publicacoes', 'lista', limite, origens ? textoDasOrigens(origens) : 'da-conta'], queryFn: () => pedir<ListaDePublicacoes>('GET', `/api/publicacoes?limite=${limite}${origens ? `&origem=${textoDasOrigens(origens)}` : ''}`), retry: false, gcTime: Infinity });
 
 export const consultaPublicacao = (endereco: string) => queryOptions({ queryKey: ['publicacoes', 'aberta', endereco], queryFn: () => pedir<PublicacaoAberta>('GET', `/api/publicacoes/${encodeURIComponent(endereco)}`), retry: false });
 

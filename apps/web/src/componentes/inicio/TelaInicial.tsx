@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { MessageSquareText } from 'lucide-react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
@@ -6,6 +6,7 @@ import type { AcessosDaPessoa, CartaContada, MinhaEnquete } from 'contratos';
 import { consultaMinhaEnquete, estadoDaCarta, type EstadoDaCartaDaEnquete } from '@/api/enquete';
 import type { Eu } from '@/api/eu';
 import { consultaAvisos } from '@/api/avisos';
+import { useCaixasDoMural } from '@/api/mural';
 import { consultaAcessos, consultaModulosDaInicial } from '@/api/inicio';
 import { consultaMeuPedido } from '@/api/pedidos-da-ficha';
 import { consultaMinhasPermutas, consultaMuralDaInicial } from '@/api/permutas';
@@ -57,7 +58,8 @@ export function TelaInicial({ eu }: { eu: Eu }) {
   // os próximos serviços (6.55): se a API não responde (404 de conta que não é de militar, ou erro), a área inteira some, sem mensagem
   const proximos = useQuery(consultaProximosServicos()).data?.servicos;
   // os avisos (6.56): idem; sem resposta, o painel não aparece
-  const dosAvisos = useQuery(consultaAvisos()).data;
+  const caixasDosAvisos = useCaixasDoMural('avisos');
+  const dosAvisos = useQuery({ ...consultaAvisos(caixasDosAvisos.origens), placeholderData: keepPreviousData }).data;
   const avisos = Array.isArray(dosAvisos?.avisos) ? dosAvisos : undefined;
   // a janela de publicar, editar e retirar mora aqui, fora do painel
   const [janelaDoAviso, setJanelaDoAviso] = useState<ModoDaJanela | null>(null);
@@ -100,7 +102,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
   const comColuna = missoes.estado !== 'fora' || publicacoes.estado !== 'fora';
   const painelDePublicacoes =
     publicacoes.estado === 'pronto' ? (
-      <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.resto, chegadaDosCartoes)} className="cartao-da-chegada min-w-0"><FogoNoAlto ate={ateDa('publicacoes')}><PainelDePublicacoes dados={publicacoes.dados!} aoPublicar={() => setPublicando(true)} emEvidenciaAte={ateDa('publicacoes')} /></FogoNoAlto></div>
+      <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.resto, chegadaDosCartoes)} className="cartao-da-chegada min-w-0"><FogoNoAlto ate={ateDa('publicacoes')}><PainelDePublicacoes dados={publicacoes.dados!} caixas={publicacoes.caixas.comCaixas ? publicacoes.caixas : undefined} aoPublicar={() => setPublicando(true)} emEvidenciaAte={ateDa('publicacoes')} /></FogoNoAlto></div>
     ) : publicacoes.estado === 'esperando' ? (
       <div aria-hidden="true" data-lugar-das-publicacoes className="h-56 rounded-superficie bg-casco/60" />
     ) : null;
@@ -113,7 +115,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
   return (
     // com a carta (ou o módulo em evidência) pegando fogo, as pontas das chamas passam um pouco da carta: nada rola para o lado
     <div className={cn('-mt-3', (estadoDaEnquete === 'pendente' || evidencias.length > 0) && '-mx-4 overflow-x-clip px-4 md:-mx-8 md:px-8')}>
-      <AltoDaInicial eu={eu} agora={agora} avisos={avisos} painelDosAvisos={{ aoAbrirJanela: setJanelaDoAviso, mostrar: publicado }} chegadaDaSaudacao={chegadaDaSaudacao} chegadaDosCartoes={chegadaDosCartoes} busca={<BuscaDaInicial eu={eu} agora={agora} />} />
+      <AltoDaInicial eu={eu} agora={agora} avisos={avisos} painelDosAvisos={{ aoAbrirJanela: setJanelaDoAviso, mostrar: publicado, caixas: caixasDosAvisos.comCaixas ? caixasDosAvisos : undefined }} chegadaDaSaudacao={chegadaDaSaudacao} chegadaDosCartoes={chegadaDosCartoes} busca={<BuscaDaInicial eu={eu} agora={agora} />} />
       {aviso === 'laboratorio-encerrado' && (
         <p role="status" {...daFaixa} className="cartao-da-chegada mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">O Laboratório foi encerrado.</p>
       )}

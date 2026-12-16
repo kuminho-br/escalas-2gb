@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { ASSUNTOS, type Assunto, type AssuntoDaUnidade, type Tema, type UnidadeDeTrabalho } from 'contratos';
+import { ASSUNTOS, type Assunto, type AssuntoDaUnidade, type FiltrosDoMural, type Tema, type UnidadeDeTrabalho } from 'contratos';
 import { esquecerUnidadeDaAba } from '@/lib/unidade-de-trabalho';
 import { emLaboratorio, marcarEncerrado, sairDoModo } from '@/laboratorio/modo';
 import { buscar, ErroApi, SEM_CONEXAO } from './cliente';
@@ -30,6 +30,8 @@ export interface EuDaApi {
   somEVibracao?: boolean;
   /** O tema da conta (6.208); a API sempre manda, mas as respostas antigas não têm. */
   tema?: Tema;
+  /** As caixas marcadas no mural da tela inicial (6.228), cada painel à parte; a API sempre manda, mas as respostas antigas não têm (vale acima e minha). */
+  filtrosDoMural?: FiltrosDoMural;
 }
 
 /**

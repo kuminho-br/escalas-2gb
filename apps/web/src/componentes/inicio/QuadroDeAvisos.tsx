@@ -2,12 +2,16 @@ import { useEffect, useId, useRef } from 'react';
 import type { QuadroDeAvisos as Quadro } from 'contratos';
 import { diaEMesBr } from '@/lib/meses';
 import { cn } from '@/lib/utils';
+import type { CaixasDoPainel } from '@/api/mural';
+import { CaixasDoMural } from './CaixasDoMural';
 import type { ModoDaJanela } from './JanelaDoAviso';
 
 export type PainelDosAvisos = {
   aoAbrirJanela: (modo: ModoDaJanela) => void;
   /** o aviso recém-publicado: quem publica passa a vê-lo, mesmo que ele fique fora da parte à vista da lista */
   mostrar?: string | null;
+  /** as caixas "Das unidades acima", "Da minha unidade" e "Das unidades abaixo" (6.228): só para quem tem nível de acesso; o militar comum não as vê */
+  caixas?: CaixasDoPainel;
 };
 
 const acao = 'inline-flex min-h-[var(--altura-controle)] items-center rounded-xs text-apoio font-medium text-apagado underline underline-offset-4 hover:text-tinta';
@@ -18,7 +22,7 @@ const acao = 'inline-flex min-h-[var(--altura-controle)] items-center rounded-xs
  * "Editar" e "Retirar" nele. Quem pode publicar em alguma unidade vê "Novo aviso". Sem aviso, o painel só existe para quem pode publicar. A janela
  * mora fora do painel (`aoAbrirJanela`).
  */
-export function QuadroDeAvisos({ quadro, aoAbrirJanela, mostrar, className }: { quadro: Quadro; className?: string } & PainelDosAvisos) {
+export function QuadroDeAvisos({ quadro, aoAbrirJanela, mostrar, caixas, className }: { quadro: Quadro; className?: string } & PainelDosAvisos) {
   const titulo = useId();
   const lista = useRef<HTMLUListElement>(null);
   const total = quadro.avisos.length;
@@ -26,7 +30,8 @@ export function QuadroDeAvisos({ quadro, aoAbrirJanela, mostrar, className }: { 
   useEffect(() => {
     if (chegou) lista.current?.querySelector(`[data-aviso="${mostrar}"]`)?.scrollIntoView?.({ block: 'nearest' });
   }, [chegou, mostrar]);
-  if (total === 0 && !quadro.podePublicar) return null;
+  // com as caixas à mão o painel não some mesmo vazio: é nele que se marcam de novo
+  if (total === 0 && !quadro.podePublicar && !caixas) return null;
 
   return (
     // o painel recebe o foco quando um aviso é retirado (o botão "Retirar" saiu da tela)
@@ -41,6 +46,7 @@ export function QuadroDeAvisos({ quadro, aoAbrirJanela, mostrar, className }: { 
         )}
         {!quadro.podePublicar && <span aria-hidden className="min-h-[var(--altura-controle)]" />}
       </header>
+      {caixas && <CaixasDoMural rotulo="De onde vêm os avisos" origens={caixas.origens} comAbaixo={caixas.comAbaixo} aoMudar={caixas.mudar} />}
       {total === 0 ? (
         <p className="text-corpo text-apagado">Nenhum aviso.</p>
       ) : (

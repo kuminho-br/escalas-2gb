@@ -8,6 +8,7 @@ import type { Eu } from '@/api/eu';
 import { atualizarPublicacoes, enviarAnexo, enviarCapa, mudarPublicacao, publicar } from '@/api/publicacoes';
 import { Campo } from '@/componentes/Campo';
 import { Selecao } from '@/componentes/Selecao';
+import { ChegaAN } from '@/componentes/inicio/ChegaAN';
 import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
@@ -128,6 +129,7 @@ export function JanelaDaPublicacao({ eu, ondePublicar, publicacao, aoFechar, aoP
               {ondePublicar.map((u) => <option key={u.id} value={u.id}>{u.rotulo}</option>)}
             </Selecao>
           </Campo>
+          {!editando && <ChegaAN unidadeId={unidade} sigla={ondePublicar.find((u) => u.id === unidade)?.rotulo ?? ''} />}
           <Campo id={`${ids}-titulo`} rotulo="Título" erro={campos.titulo}>
             <Input id={`${ids}-titulo`} value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={LIMITE_DO_TITULO_DA_PUBLICACAO} />
           </Campo>
