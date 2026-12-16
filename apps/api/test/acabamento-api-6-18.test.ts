@@ -42,6 +42,14 @@ describe('item 3: o 403 vem antes do 400 do contrato', () => {
     expect((await api.pedir('gestorGb', 'POST', '/api/unidades', { sigla: '' })).status).toBe(400);
   });
 
+  it('6.227: o lote do Pecúlio (prévia e aplicar) e o cadastro de militar: sem nível, 403 antes de o corpo ser lido; com nível e corpo malformado, 400', async () => {
+    const rotas: [string, string][] = [['POST', '/api/peculio/lote/previa'], ['POST', '/api/peculio/lote/aplicar'], ['POST', `/api/unidades/${api.ids.secao}/militares`]];
+    for (const [metodo, rota] of rotas) {
+      expect((await api.pedir('semPapel', metodo, rota, {})).status, `semPapel ${rota}`).toBe(403);
+      expect((await api.pedir('gestorGb', metodo, rota, {})).status, `gestorGb ${rota}`).toBe(400);
+    }
+  });
+
   it('o pedido da Minha ficha com a senha provisória pendente e um corpo malformado: 403 "Crie a sua senha…" (não 400; a rota do telefone saiu na 6.131)', async () => {
     const m = await novoMilitar();
     const { senha } = await (await api.pedir('escalante', 'POST', `/api/militares/${m.id}/senha-provisoria`)).json();
