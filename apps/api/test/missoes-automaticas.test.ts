@@ -66,43 +66,15 @@ beforeEach(async () => {
   }
 });
 
-describe('as vagas vazias (6.102.4)', () => {
-  it('vagas vazias somam as escalas do mês', async () => {
-    await preencher(0, ATUAL, [3, 20]);
-    await preencher(1, ATUAL, [22]);
-    await preencher(0, PROXIMO);
-    await preencher(1, PROXIMO);
-    // a vaga do dia 3 já passou, mas conta na soma do mês; o link vai à escala com mais vagas de hoje em diante
-    expect(await doTipo('escalante', 'vagas')).toEqual([{ tipo: 'vagas', mes: ATUAL, escalaId: escalas[0]!.id, preenchidas: 59, obrigatorias: 62 }]);
-    // sem nenhuma preenchida no mês seguinte, vêm os dois meses, o corrente primeiro
-    await api.banco.query("delete from alocacao where data >= '2027-04-01'");
-    expect(await doTipo('escalante', 'vagas')).toEqual([
-      { tipo: 'vagas', mes: ATUAL, escalaId: escalas[0]!.id, preenchidas: 59, obrigatorias: 62 },
-      { tipo: 'vagas', mes: PROXIMO, escalaId: expect.any(String), preenchidas: 0, obrigatorias: 60 },
-    ]);
-  });
-
-  it('a vaga de hoje conta, e a escala inativa não', async () => {
-    await preencher(0, ATUAL, [10]);
-    await preencher(1, ATUAL, [11, 12]);
-    await preencher(0, PROXIMO);
-    await preencher(1, PROXIMO);
-    expect(await doTipo('escalante', 'vagas')).toEqual([expect.objectContaining({ mes: ATUAL, escalaId: escalas[1]!.id, obrigatorias: 62, preenchidas: 59 })]);
-    await api.banco.query('update escala set ativa = false where id = $1', [escalas[1]!.id]);
-    expect(await doTipo('escalante', 'vagas')).toEqual([{ tipo: 'vagas', mes: ATUAL, escalaId: escalas[0]!.id, preenchidas: 30, obrigatorias: 31 }]);
-  });
-
-  it('mês cheio não gera missão', async () => {
-    for (const i of [0, 1]) for (const mes of [ATUAL, PROXIMO]) await preencher(i, mes);
-    expect(await doTipo('escalante', 'vagas')).toEqual([]);
-  });
-
-  it('mês corrente com vaga vazia só no passado não gera missão', async () => {
-    await preencher(0, ATUAL, [1, 9]);
-    await preencher(1, ATUAL);
-    await preencher(0, PROXIMO, [3]);
-    await preencher(1, PROXIMO);
-    expect(await doTipo('escalante', 'vagas')).toEqual([{ tipo: 'vagas', mes: PROXIMO, escalaId: escalas[0]!.id, preenchidas: 59, obrigatorias: 60 }]);
+describe('as automáticas são só as de permuta e de instrução (6.222)', () => {
+  it('escala com vagas vazias e ficha sem telefone não geram missão: a gestão só vê a permuta, e quem não tem nível, a instrução', async () => {
+    // nada preenchido (todas as vagas dos dois meses vazias) e o telefone da ficha em branco
+    for (const quem of ['gestorGb', 'escalante', 'semPapel'] as const) await api.banco.query('update militar set telefone = null where id = $1', [await militarDe(quem)]);
+    expect(await automaticas('gestorGb')).toEqual([]);
+    expect(await automaticas('escalante')).toEqual([]);
+    const instrucao = await inserir(api.banco, 'instrucao', { unidade_id: sb, titulo: 'Nós e amarrações', inicio: '2027-03-01', fim: '2027-03-31', quem_ministra: 'Fulano' });
+    expect((await automaticas('escalante')).map((m) => m.tipo)).toEqual(['instrucao']);
+    expect(await automaticas('semPapel')).toEqual([{ tipo: 'instrucao', instrucaoId: instrucao, titulo: 'Nós e amarrações' }]);
   });
 });
 
@@ -135,25 +107,12 @@ describe('as outras automáticas (6.102.4)', () => {
     expect(await automaticas('semPapel')).toEqual([]);
   });
 
-  it('sem telefone na ficha aparece a missão do telefone', async () => {
-    for (const i of [0, 1]) for (const mes of [ATUAL, PROXIMO]) await preencher(i, mes);
-    const militar = await militarDe('semPapel');
-    for (const vazio of [null, '']) {
-      await api.banco.query('update militar set telefone = $2 where id = $1', [militar, vazio]);
-      expect(await automaticas('semPapel')).toEqual([{ tipo: 'telefone' }]);
-    }
-  });
-
-  it('militar sem nível de acesso não recebe vagas nem permutas', async () => {
+  it('militar sem nível de acesso não recebe permutas; a ordem é permutas e instruções; sem unidade só as da própria pessoa', async () => {
     await permuta(14);
-    await api.banco.query("delete from alocacao where data = '2027-03-25'");
-    await api.banco.query('update militar set telefone = null where id = $1', [await militarDe('semPapel')]);
-    expect(await automaticas('semPapel')).toEqual([{ tipo: 'telefone' }]);
-    // a ordem: permutas, vagas, instruções, telefone
+    expect(await automaticas('semPapel')).toEqual([]);
     await inserir(api.banco, 'instrucao', { unidade_id: sb, titulo: 'Nós e amarrações', inicio: '2027-03-01', fim: '2027-03-31', quem_ministra: 'Fulano' });
-    await api.banco.query('update militar set telefone = null where id = $1', [await militarDe('gestorGb')]);
-    expect((await automaticas('gestorGb')).map((m) => m.tipo)).toEqual(['permuta', 'vagas', 'instrucao', 'telefone']);
+    expect((await automaticas('gestorGb')).map((m) => m.tipo)).toEqual(['permuta', 'instrucao']);
     // sem a unidade de trabalho, ou com uma que não existe, só as da própria pessoa
-    for (const unidade of [null, 'nao-e-id', '00000000-0000-4000-8000-000000000000']) expect((await automaticas('gestorGb', unidade)).map((m) => m.tipo), String(unidade)).toEqual(['instrucao', 'telefone']);
+    for (const unidade of [null, 'nao-e-id', '00000000-0000-4000-8000-000000000000']) expect((await automaticas('gestorGb', unidade)).map((m) => m.tipo), String(unidade)).toEqual(['instrucao']);
   });
 });

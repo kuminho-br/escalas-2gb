@@ -16,7 +16,7 @@ type Leitor = { militar_id: string; nome: string; leu: boolean; sem_acesso: bool
 
 /**
  * Quem conta numa instrução e se leu: os lotados na unidade ou abaixo no dia de referência (hoje, se está dentro do período; senão o início ou o fim), sem os afastados o período todo, por posto,
- * antiguidade e nome. É a conta do painel e da "Gestão à vista" da tela inicial (6.102.6: "leram/total").
+ * antiguidade e nome. É a conta do painel ("leram/total").
  */
 export async function leitoresDaInstrucao(c: Consulta, unidadeId: string, i: { id: string; inicio: string; fim: string }, hoje: string): Promise<Leitor[]> {
   const referencia = hoje < i.inicio ? i.inicio : hoje > i.fim ? i.fim : hoje;

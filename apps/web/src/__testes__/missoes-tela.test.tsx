@@ -15,7 +15,7 @@ const feita = (extra: Partial<MissaoCadastrada> = {}): MissaoCadastrada => ({
 });
 const minhas = (extra: Partial<MinhasMissoes> = {}): MinhasMissoes => ({ abertas: [], cumpridas: [], podeCadastrar: true, cadastrei: true, ...extra });
 const lista = (itens: MissaoCadastrada[], contagens = { pendentes: 3, atrasadas: 1, cumpridas: 2, todas: 5 }): MissoesParaMim => ({ itens, contagens });
-const AUTOMATICAS: MissaoAutomatica[] = [{ tipo: 'telefone' }, { tipo: 'vagas', mes: '2026-12', escalaId: 'e1', preenchidas: 41, obrigatorias: 44 }];
+const AUTOMATICAS: MissaoAutomatica[] = [{ tipo: 'instrucao', instrucaoId: 'i1', titulo: 'Salvamento aquático' }, { tipo: 'permuta', permutaId: 'p-13', numero: 13, mes: '2026-12' }];
 
 type Rotas = Parameters<typeof simularApi>[0];
 function montar(caminho = '/missoes', extra: Rotas = {}, quadro = minhas(), paraMim = lista([feita(), feita({ id: 'm2', texto: 'Entregar o relatório', prazo: '2026-12-12', atrasada: true })])) {
@@ -91,25 +91,25 @@ describe('a tela de Missões (6.183.1)', () => {
 
   it('as automáticas só aparecem em Pendentes e em Todas, fora do período, e entram nas contagens delas', async () => {
     const { fetchFalso } = montar('/missoes', { 'GET /api/missoes/automaticas': { status: 200, corpo: AUTOMATICAS } });
-    const telefone = await screen.findByText('Atualizar o telefone na ficha');
-    expect(within(telefone.closest('li')!).getByText('Automática')).toBeInTheDocument();
-    expect(within(telefone.closest('li')!).getByRole('link', { name: 'Resolver' })).toHaveAttribute('href', '/minha-ficha');
-    expect(screen.getByText('Preencher as vagas vazias de dezembro')).toBeInTheDocument();
+    const instrucao = await screen.findByText('Ler a instrução "Salvamento aquático"');
+    expect(within(instrucao.closest('li')!).getByText('Automática')).toBeInTheDocument();
+    expect(within(instrucao.closest('li')!).getByRole('link', { name: 'Resolver' })).toHaveAttribute('href', '/instrucoes');
+    expect(screen.getByText('Aprovar a permuta nº 13')).toBeInTheDocument();
     // 3 da API mais 2 automáticas; as atrasadas e as cumpridas ficam como a API disse; Todas, 5 mais 2
     expect(within(screen.getByRole('button', { name: /^Pendentes/ })).getByText('5')).toBeInTheDocument();
     expect(within(screen.getByRole('button', { name: /^Atrasadas/ })).getByText('1')).toBeInTheDocument();
     expect(within(screen.getByRole('button', { name: /^Cumpridas/ })).getByText('2')).toBeInTheDocument();
     expect(within(screen.getByRole('button', { name: /^Todas/ })).getByText('7')).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Período' }), '7d');
-    expect(screen.getByText('Atualizar o telefone na ficha')).toBeInTheDocument();
+    expect(screen.getByText('Ler a instrução "Salvamento aquático"')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Atrasadas/ }));
     await waitFor(() => expect(pedidos(fetchFalso)).toContain('?situacao=atrasadas&periodo=7d'));
-    expect(screen.queryByText('Atualizar o telefone na ficha')).toBeNull();
+    expect(screen.queryByText('Ler a instrução "Salvamento aquático"')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /^Cumpridas/ }));
     await waitFor(() => expect(pedidos(fetchFalso)).toContain('?situacao=cumpridas&periodo=7d'));
-    expect(screen.queryByText('Atualizar o telefone na ficha')).toBeNull();
+    expect(screen.queryByText('Ler a instrução "Salvamento aquático"')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /^Todas/ }));
-    expect(await screen.findByText('Atualizar o telefone na ficha')).toBeInTheDocument();
+    expect(await screen.findByText('Ler a instrução "Salvamento aquático"')).toBeInTheDocument();
   });
 
   it('a cumprida mostra o selo e a data do cumprimento; sem missões, a mensagem de vazio', async () => {

@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { Aviso, GestaoAVista, ListaDePublicacoes, LinkDaUnidade, MeuPedidoDaFicha, MeuServico, MinhasMissoes, QuadroDeAvisos } from 'contratos';
+import type { Aviso, ListaDePublicacoes, LinkDaUnidade, MeuPedidoDaFicha, MeuServico, MinhasMissoes, QuadroDeAvisos } from 'contratos';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
 import { abrir, cartasProntas, EU_EXEMPLO, simularApi } from './apoio';
@@ -156,7 +156,6 @@ describe('a ordem da chegada depois do login (6.102.10)', () => {
     publicacoes: [{ id: 'p1', endereco: 'publicacao-1', titulo: 'Publicação 1', resumo: 'Resumo 1', autor: { posto: '2º TEN', nomeGuerra: 'MARQUES' }, publicadaEm: '2026-12-01T13:00:00.000Z', temCapa: false, anexo: null, nova: false }],
     ondePublicar: [],
   };
-  const VISTA: GestaoAVista = { perfil: 'gestao', titulo: 'Gestão à vista', aoLado: '1ª SB, agora', numeros: [{ valor: '3', legenda: 'vagas vazias em dezembro', atencao: true }, { valor: '24', legenda: 'de serviço hoje', atencao: false }] };
 
   const PEDIDO_ANALISADO: MeuPedidoDaFicha = { secoesEditaveis: ['contato'], aguardando: null, ultimo: null, analisadoNaoVisto: true };
 
@@ -171,7 +170,6 @@ describe('a ordem da chegada depois do login (6.102.10)', () => {
       'GET /api/missoes': { status: 200, corpo: MISSOES },
       'GET /api/missoes/automaticas': { status: 200, corpo: [] },
       'GET /api/publicacoes': { status: 200, corpo: PUBLICACOES },
-      'GET /api/inicio/gestao-a-vista': { status: 200, corpo: VISTA },
       // as duas faixas de aviso da tela: a ficha analisada e a oferta de permuta que a pessoa pode atender
       'GET /api/eu/ficha/pedido': { status: 200, corpo: PEDIDO_ANALISADO },
       'GET /api/minhas-permutas/mural': { status: 200, corpo: { ofertas: [{}] } },
@@ -185,7 +183,6 @@ describe('a ordem da chegada depois do login (6.102.10)', () => {
       links: await regiao('Links úteis'),
       missoes: await regiao('Missões'),
       publicacoes: await regiao('Publicações'),
-      vista: await regiao(/Gestão à vista/),
       // o título "Módulos" entra junto da primeira carta: sozinho na tela, sem cartas embaixo, ficaria solto
       modulos: screen.getByRole('heading', { level: 2, name: 'Módulos' }).closest<HTMLElement>('[data-chegada]')!,
     };
@@ -214,7 +211,7 @@ describe('a ordem da chegada depois do login (6.102.10)', () => {
     expect(atraso(grupos.links)).toBe('450ms');
     expect(cartas.length).toBeGreaterThan(2);
     expect(cartas.slice(0, 3).map(atraso)).toEqual(['450ms', '585ms', '720ms']);
-    for (const g of [grupos.missoes, grupos.publicacoes, grupos.vista, grupos.modulos]) expect(atraso(g)).toBe('450ms');
+    for (const g of [grupos.missoes, grupos.publicacoes, grupos.modulos]) expect(atraso(g)).toBe('450ms');
     expect(rodape).toHaveAttribute('data-chegada', 'entrando');
     expect(atraso(rodape)).toBe('450ms');
     for (const g of Object.values(grupos)) expect(g).toHaveAttribute('data-chegada', 'entrando');

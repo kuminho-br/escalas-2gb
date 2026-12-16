@@ -159,7 +159,6 @@ export const MODULOS: Modulo[] = [
     situacao: () => 'O que estudar e quem leu',
     rota: '/instrucoes',
     icone: GraduationCap,
-    // no Laboratório, a Gestão à vista também tira o número das instruções (`componentes/inicio/GestaoAVista.tsx`)
     ve: (eu) => !emLaboratorio() && (Boolean(eu.militar) || temAssunto(eu, 'instrucao')),
     itens: [[
       { nome: 'Esta semana', icone: GraduationCap, para: '/instrucoes', exato: true },

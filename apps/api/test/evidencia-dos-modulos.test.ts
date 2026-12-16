@@ -39,6 +39,11 @@ beforeEach(async () => {
 });
 
 describe('os módulos em evidência (6.183)', () => {
+  // 6.222: a Gestão à vista saiu da tela inicial; uma aba ou um endereço antigo que ainda a peça recebe 404
+  it('a rota antiga /api/inicio/gestao-a-vista não existe mais (404)', async () => {
+    expect((await api.pedir('escalante', 'GET', `/api/inicio/gestao-a-vista?unidade=${api.ids.secao}`)).status).toBe(404);
+  });
+
   it('o gestor põe um módulo em evidência até uma data, e a unidade e as de baixo veem', async () => {
     const r = await por('gestorGb', gb, 'visualizacao', '2027-03-20');
     expect(r.status, await r.clone().text()).toBe(201);
