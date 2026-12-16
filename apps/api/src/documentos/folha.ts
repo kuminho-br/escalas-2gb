@@ -11,7 +11,8 @@ import type { LinhaDoResumo } from './resumo-por-militar.ts';
 import { TEXTOS } from './textos.ts';
 
 /** `aviso`: na prévia, a caixa de explicação e "pode mudar até o dia do serviço" (a escala do mês); sem ele ficam o carimbo e a marca d'água (o efetivo do dia, 6.161.3). */
-export type Cabecalho = { linhaDaUnidade: string; estado: { previa: true; sigla: string; aviso: boolean } | { previa: false; em: string } };
+/** `rotulo` (6.233): no lugar de "Publicada", o que o documento é ("Relatório parcial"), com `em` escrito como está embaixo (e não "em dd/mm/aaaa"). */
+export type Cabecalho = { linhaDaUnidade: string; estado: { previa: true; sigla: string; aviso: boolean } | { previa: false; em: string; rotulo?: string } };
 export type Rodape = { geradoEm: string; por: string };
 /** `cargo` nulo: a assinante não tem função digitada, e a segunda linha não é desenhada (6.161.1). */
 export type Assinatura = { nome: string | null; posto: string | null; cargo: string | null };
@@ -27,8 +28,16 @@ export type LinhaDaGuarnicao =
   | { funcao: string; vaga: false; posto: string; nome: string; matricula: string; servico: string; saiu: { posto: string; nome: string; matricula: string; /** 6.196: o número do SEI da permuta */ sei?: string | null } | null };
 /** `viatura`: a sigla na plaquinha; `horario`: o da guarnição que não é o do turno ("8h às 16h"), embaixo do nome. */
 export type GuarnicaoNaFolha = { nome: string; viatura: string | null; horario: string | null; linhas: LinhaDaGuarnicao[] };
+/** Uma coluna de uma tabela do relatório (6.233): `peso` reparte a largura da folha; `direita` alinha o texto pela direita (os números); `negrito` põe o texto em destaque (o nome). */
+export type ColunaDaParte = { titulo: string; peso: number; direita?: boolean; negrito?: boolean };
+/** Uma tabela de uma seção do relatório: `titulo` e `detalhe` ("1ª SB / 2º GB", "votaram 3 de 6") antes dela; sem linhas, sai `vazio` no lugar do cabeçalho e das linhas. */
+export type TabelaDaParte = { titulo?: string; detalhe?: string; colunas: ColunaDaParte[]; linhas: string[][]; vazio?: string };
 export type BlocoDaFolha =
   | { tipo: 'tabela-do-mes'; dias: DiaNaFolha[] }
+  /** Uma seção do relatório da enquete (6.233): o título (com `quantos` ao lado), e uma ou mais tabelas; a linha nunca se parte, e a folha seguinte repete o título ("· continuação") e o cabeçalho da tabela. */
+  | { tipo: 'parte'; titulo: string; quantos?: string; tabelas: TabelaDaParte[] }
+  /** Uma caixa de aviso do relatório (6.233): `titulo` em negrito e o `texto`; `pendencia` é o âmbar da prévia, `neutro` o cinza. */
+  | { tipo: 'nota'; titulo: string; texto: string; tom: 'pendencia' | 'neutro' }
   | { tipo: 'turno'; titulo: string; horario: string; guarnicoes: GuarnicaoNaFolha[] }
   /** O resumo por militar (6.173): depois da tabela do mês e antes da assinatura; sem linhas, nada é desenhado. */
   | { tipo: 'resumo'; linhas: LinhaDoResumo[] };
@@ -132,6 +141,20 @@ const ER = {
   cabecalho: { tamanho: 10 * PX, negrito: true, cor: C.t777 },
   posto: { tamanho: 11 * PX, cor: C.t333 }, nome: { tamanho: 11 * PX, negrito: true, cor: C.preto }, matricula: { tamanho: 11 * PX, cor: C.t444 }, total: { tamanho: 12 * PX, negrito: true, cor: C.preto },
   dia: { tamanho: 11 * PX, negrito: true, cor: C.preto }, turno: { tamanho: 11 * PX, cor: C.t444 },
+};
+/** As medidas e os estilos das seções do relatório da enquete (6.233), no desenho do resumo por militar: o título e o cabeçalho das colunas são os dele. */
+const SECAO = {
+  /** o espaço entre uma seção e a anterior, e entre duas tabelas da mesma seção */
+  espaco: RESUMO.espaco, entreTabelas: 12 * PX,
+  alturaDoTitulo: RESUMO.alturaDoTitulo, alturaDoCabecalho: RESUMO.alturaDoCabecalho,
+  /** o título da tabela: a linha de 14 px e 4 px até o cabeçalho */
+  alturaDoSubtitulo: 14 * PX + 4 * PX,
+  /** a linha: 4 px em cima e embaixo, 6 px dos lados, a linha de texto de 14 px e o fio de baixo de 1 px */
+  padVertical: 4 * PX, lado: 6 * PX, linha: 14 * PX, fio: 1 * PX,
+};
+const ES = {
+  subtitulo: { tamanho: 12 * PX, negrito: true, cor: C.preto }, detalhe: { tamanho: 11 * PX, cor: C.t555 },
+  celula: { tamanho: 11 * PX, cor: C.t333 }, negrito: { tamanho: 11 * PX, negrito: true, cor: C.preto }, vazio: { tamanho: 11 * PX, italico: true, cor: C.vaga },
 };
 /** A linha de base do texto numa linha de altura `alta` que começa em `topo`: as maiúsculas no meio da linha. */
 const linhaDeBase = (topo: number, alta: number, tamanho: number) => topo - (alta + 0.72 * tamanho) / 2;
@@ -315,8 +338,8 @@ class Folhas {
       this.texto(TEXTOS.carimbo, x0 + dx * Math.cos(rad) - dy * Math.sin(rad), y0 + dx * Math.sin(rad) + dy * Math.cos(rad), { ...e, rotacao: giro });
       if (estado.aviso) this.aDireita(TEXTOS.podeMudar, DIREITA, y0 - 13 * PX, { tamanho: 10.5 * PX, cor: C.t444 });
     } else {
-      this.aDireita(TEXTOS.publicada, DIREITA, topo - lado / 2 + 2, { tamanho: 12 * PX, negrito: true });
-      this.aDireita(TEXTOS.publicadaEm(estado.em), DIREITA, topo - lado / 2 - 10 * PX, { tamanho: 10.5 * PX, cor: C.t444 });
+      this.aDireita(estado.rotulo ?? TEXTOS.publicada, DIREITA, topo - lado / 2 + 2, { tamanho: 12 * PX, negrito: true });
+      this.aDireita(estado.rotulo ? estado.em : TEXTOS.publicadaEm(estado.em), DIREITA, topo - lado / 2 - 10 * PX, { tamanho: 10.5 * PX, cor: C.t444 });
     }
     // a instituição, ao lado do brasão
     const x = ESQUERDA + lado + 16 * PX;
@@ -821,6 +844,137 @@ class Folhas {
     }
   }
 
+  // ---------- o relatório da enquete (6.233) ----------
+  /** A caixa de aviso do relatório: o título em negrito e o texto quebrado na largura; o âmbar da prévia ou o cinza. Não se parte entre folhas. */
+  nota(b: Extract<BlocoDaFolha, { tipo: 'nota' }>) {
+    const e = { tamanho: 11 * PX };
+    const eb = { ...e, negrito: true };
+    const pad = 8 * PX;
+    const pendencia = b.tom === 'pendencia';
+    const titulo = this.quebrar(b.titulo, LARGURA - 2 * pad, eb);
+    const linhas = this.quebrar(b.texto, LARGURA - 2 * pad, e);
+    const altura = (titulo.length + linhas.length) * 14 * PX + 2 * pad;
+    if (!this.cabe(altura) && this.paginaTemConteudo()) this.novaPagina();
+    const base = this.y - altura;
+    this.pagina.drawRectangle({ x: ESQUERDA, y: base, width: LARGURA, height: altura, color: pendencia ? C.notaFundo : C.cinza, borderColor: pendencia ? C.pendencia : C.t666, borderWidth: 1 * PX });
+    let y = this.y - pad - e.tamanho * 0.8;
+    for (const l of titulo) {
+      this.texto(l, ESQUERDA + pad, y, { ...eb, cor: pendencia ? C.pendencia : C.preto });
+      y -= 14 * PX;
+    }
+    for (const l of linhas) {
+      this.texto(l, ESQUERDA + pad, y, { ...e, cor: pendencia ? C.pendencia : C.t333 });
+      y -= 14 * PX;
+    }
+    this.y = base;
+  }
+  /** As colunas de uma tabela da seção (a largura da folha repartida pelos pesos) e as linhas medidas: o texto quebrado na largura de cada coluna, a altura pela célula mais alta. */
+  private medirTabela(t: TabelaDaParte) {
+    const S = SECAO;
+    const total = t.colunas.reduce((soma, c) => soma + c.peso, 0);
+    const larguras = t.colunas.map((c) => (LARGURA * c.peso) / total);
+    const x = larguras.map((_, i) => ESQUERDA + larguras.slice(0, i).reduce((a, b) => a + b, 0));
+    const estilo = (i: number): Estilo => (t.colunas[i]!.negrito ? ES.negrito : ES.celula);
+    const linhas = t.linhas.map((l) => {
+      const celulas = t.colunas.map((_, i) => this.quebrar(l[i] ?? '', larguras[i]! - 2 * S.lado, estilo(i)));
+      return { celulas, altura: 2 * S.padVertical + Math.max(1, ...celulas.map((c) => c.length)) * S.linha + S.fio };
+    });
+    return { larguras, x, estilo, linhas };
+  }
+  private tituloDaParte(b: Extract<BlocoDaFolha, { tipo: 'parte' }>, continuacao: boolean) {
+    const topo = this.y;
+    const y = linhaDeBase(topo, 17.6 * PX, ER.titulo.tamanho);
+    const w = this.texto(b.titulo, ESQUERDA, y, ER.titulo);
+    const resto = continuacao ? TEXTOS.continuacao : b.quantos;
+    if (resto) this.texto(resto, ESQUERDA + w + 10 * PX, y, ER.quantos);
+    this.fio(ESQUERDA, topo - SECAO.alturaDoTitulo + 1 * PX, DIREITA, 2 * PX, C.preto);
+    this.y = topo - SECAO.alturaDoTitulo;
+  }
+  private subtituloDaTabela(t: TabelaDaParte, continuacao: boolean) {
+    if (!t.titulo) return;
+    const topo = this.y;
+    const y = linhaDeBase(topo, 14 * PX, ES.subtitulo.tamanho);
+    const w = this.texto(this.cortar(t.titulo, LARGURA, ES.subtitulo), ESQUERDA, y, ES.subtitulo);
+    const resto = continuacao ? TEXTOS.continuacao : t.detalhe;
+    if (resto) this.texto(this.cortar(resto, LARGURA - w - 8 * PX, ES.detalhe), ESQUERDA + w + 8 * PX, y, ES.detalhe);
+    this.y = topo - SECAO.alturaDoSubtitulo;
+  }
+  private cabecalhoDaParte(t: TabelaDaParte, m: ReturnType<Folhas['medirTabela']>) {
+    const topo = this.y;
+    const y = linhaDeBase(topo - 5 * PX, 12 * PX, ER.cabecalho.tamanho);
+    t.colunas.forEach((c, i) => {
+      const texto = this.cortar(c.titulo, m.larguras[i]! - 2 * SECAO.lado, ER.cabecalho);
+      if (c.direita) this.aDireita(texto, m.x[i]! + m.larguras[i]! - SECAO.lado, y, ER.cabecalho);
+      else this.texto(texto, m.x[i]! + SECAO.lado, y, ER.cabecalho);
+    });
+    this.fio(ESQUERDA, topo - SECAO.alturaDoCabecalho + 0.5 * PX, DIREITA, 1 * PX, C.preto);
+    this.y = topo - SECAO.alturaDoCabecalho;
+  }
+  private desenharLinhaDaParte(t: TabelaDaParte, m: ReturnType<Folhas['medirTabela']>, l: { celulas: string[][]; altura: number }) {
+    const S = SECAO;
+    const topo = this.y;
+    l.celulas.forEach((linhas, i) => {
+      const e = m.estilo(i);
+      linhas.forEach((texto, k) => {
+        const y = linhaDeBase(topo - S.padVertical - k * S.linha, S.linha, e.tamanho);
+        if (t.colunas[i]!.direita) this.aDireita(texto, m.x[i]! + m.larguras[i]! - S.lado, y, e);
+        else this.texto(texto, m.x[i]! + S.lado, y, e);
+      });
+    });
+    this.fio(ESQUERDA, topo - l.altura + S.fio / 2, DIREITA, S.fio, C.fioDoResumo);
+    this.y = topo - l.altura;
+  }
+  /**
+   * Uma seção do relatório: o título e as tabelas, uma depois da outra. A linha nunca se parte; a que não cabe no resto da folha vai inteira para a seguinte, com o título "· continuação", o
+   * título da tabela e o cabeçalho das colunas. O título e o começo de cada tabela (o título dela, o cabeçalho e a primeira linha) não ficam sozinhos no pé da folha.
+   */
+  parte(b: Extract<BlocoDaFolha, { tipo: 'parte' }>) {
+    const S = SECAO;
+    const alturaDoVazio = 2 * S.padVertical + S.linha;
+    const tabelas = b.tabelas.map((t) => ({ t, m: this.medirTabela(t) }));
+    const comeco = ({ t, m }: (typeof tabelas)[number]) => (t.titulo ? S.alturaDoSubtitulo : 0) + (t.linhas.length ? S.alturaDoCabecalho + m.linhas[0]!.altura : alturaDoVazio);
+    if (this.paginaTemConteudo()) {
+      if (this.cabe(S.espaco + S.alturaDoTitulo + (tabelas[0] ? comeco(tabelas[0]) : 0))) this.y -= S.espaco;
+      else this.novaPagina();
+    }
+    this.tituloDaParte(b, false);
+    // a folha acabou de abrir quando o espaço livre é o de depois do cabeçalho dela: o que não cabe nela inteiro é desenhado assim mesmo
+    let fresca = Number.NaN;
+    let virou = false;
+    tabelas.forEach((x, k) => {
+      const { t, m } = x;
+      if (k > 0) {
+        if (this.cabe(S.entreTabelas + comeco(x))) this.y -= S.entreTabelas;
+        else {
+          this.novaPagina();
+          this.tituloDaParte(b, true);
+          virou = true;
+        }
+      }
+      this.subtituloDaTabela(t, false);
+      if (!t.linhas.length) {
+        this.texto(t.vazio ?? '', ESQUERDA + S.lado, linhaDeBase(this.y - S.padVertical, S.linha, ES.vazio.tamanho), ES.vazio);
+        this.y -= alturaDoVazio;
+        return;
+      }
+      this.cabecalhoDaParte(t, m);
+      if (virou) {
+        fresca = this.y;
+        virou = false;
+      }
+      for (const l of m.linhas) {
+        if (!this.cabe(l.altura) && this.y !== fresca) {
+          this.novaPagina();
+          this.tituloDaParte(b, true);
+          this.subtituloDaTabela(t, true);
+          this.cabecalhoDaParte(t, m);
+          fresca = this.y;
+        }
+        this.desenharLinhaDaParte(t, m, l);
+      }
+    });
+  }
+
   assinatura(a: Assinatura) {
     const e = { tamanho: 11.5 * PX };
     const alto = 40 * PX + 6 * PX + 15 * PX * (a.cargo ? 2 : 1) + 4;
@@ -887,8 +1041,10 @@ export async function desenharFolhas(d: Documento, opcoes: { registro?: TextoNaF
   d.blocos.forEach((b) => {
     // o resumo leva o espaço dele (22 px) e a conta de caber: o título e o cabeçalho não ficam sozinhos no pé
     if (b.tipo === 'resumo') return f.resumo(b.linhas);
+    if (b.tipo === 'parte') return f.parte(b);
     if (f.paginaTemConteudo()) f.y -= VAO;
-    if (b.tipo === 'tabela-do-mes') f.tabelaDoMes(b.dias);
+    if (b.tipo === 'nota') f.nota(b);
+    else if (b.tipo === 'tabela-do-mes') f.tabelaDoMes(b.dias);
     else f.turno(b);
   });
   if (d.assinatura) f.assinatura(d.assinatura);

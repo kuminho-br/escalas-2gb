@@ -183,15 +183,15 @@ export async function baixarArquivo(caminho: string, corpo: unknown, nome: strin
   return entregarArquivo(r, caminho, nome);
 }
 
-/** Baixa um arquivo de um GET (o documento .docx de uma permuta, 6.87): o arquivo sai com o nome dado, e um erro da API (409, 403) chega como erro. */
-export async function baixarPorGet(caminho: string, nome: string): Promise<void> {
+/** Baixa um arquivo de um GET (o documento .docx de uma permuta, 6.87): o arquivo sai com o nome dado (sem nome, com o que a API manda no `Content-Disposition`), e um erro da API (409, 403) chega como erro. */
+export async function baixarPorGet(caminho: string, nome?: string): Promise<void> {
   let r: Response;
   try {
     r = await buscar(caminho, { method: 'GET', credentials: 'include' });
   } catch {
     throw new ErroApi(SEM_CONEXAO, 0);
   }
-  return entregarArquivo(r, caminho, nome);
+  return entregarArquivo(r, caminho, nome ?? nomeDoArquivo(r));
 }
 
 /** O nome do arquivo que a API manda no `Content-Disposition` (`filename*` com acento ou `filename`); sem ele, `documento.pdf`. */

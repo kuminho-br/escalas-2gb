@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { Acompanhamento as Dados, CategoriaDaEnquete, MinhaEnquete, PessoaDaEnquete } from 'contratos';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
-import { consultaAcompanhamento, marcarVisto } from '@/api/enquete';
+import { baixarRelatorioDaEnquete, consultaAcompanhamento, marcarVisto } from '@/api/enquete';
 import { RecadoDaEnquete, TopoDaEnquete } from '@/componentes/enquete/TopoDaEnquete';
 import { diaEMes, diaMesEHora, prazo } from '@/componentes/enquete/datas';
 import { Espera } from '@/componentes/resposta/Espera';
@@ -84,13 +84,31 @@ function Sala({ minha, dados }: { minha: NonNullable<MinhaEnquete>; dados: Dados
   usarTrocaDePosicao(ranks, quadro);
   const { votaram, total } = agora.participacao;
   const mudou = antes !== null && antes.participacao.votaram !== votaram;
+  // o relatório em PDF (6.233): o servidor o monta na hora, com os números de agora
+  const [baixando, setBaixando] = useState(false);
+  const [erroDoRelatorio, setErroDoRelatorio] = useState('');
+  async function baixarRelatorio() {
+    // ocupado, não desligado: o botão desligado perde o foco do teclado
+    if (baixando) return;
+    setBaixando(true);
+    setErroDoRelatorio('');
+    try {
+      await baixarRelatorioDaEnquete(id);
+    } catch (e) {
+      setErroDoRelatorio(mensagemDe(e));
+    } finally {
+      setBaixando(false);
+    }
+  }
 
   return (
     <div className="ti enq-of-pagina">
       <div className="enq-of">
         <TopoDaEnquete>
           <span className="prazo">{encerrada ? `A votação terminou em ${diaEMes(fechaEm)}` : `Votação aberta até ${prazo(fechaEm)}`}</span>
+          <button type="button" className="of-baixar" aria-busy={baixando} aria-disabled={baixando} onClick={() => void baixarRelatorio()}>{baixando ? 'Baixando…' : 'Baixar o relatório em PDF'}</button>
         </TopoDaEnquete>
+        {erroDoRelatorio && <p role="alert" className="of-erro">{erroDoRelatorio}</p>}
         {desde !== null && desde > 0 && (
           <p role="status" className="of-desde">Desde a sua última visita: <b>+{desde}</b> {desde === 1 ? 'voto' : 'votos'}</p>
         )}
