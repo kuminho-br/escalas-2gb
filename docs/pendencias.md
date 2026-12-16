@@ -51,7 +51,6 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 - a tela de falha das rotas sugere problema de conexão para qualquer erro e não leva o foco ao título.
 
 **Motor e contratos:**
-- o título padrão da escala pode passar de 120;
 - horário digitado errado vira horário válido na importação de TURNOS;
 - código repetido entre domínio e contratos (`mesVizinho`/`somarMeses`, `TurnoPadrao`, CNH, `proximoMes` sem uso);
 - "hoje" calculado de três jeitos (`hojeRecife` na API, o navegador no site, `getFullYear` em feriados);
