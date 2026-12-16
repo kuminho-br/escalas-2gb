@@ -53,6 +53,7 @@ const ROTULOS: Record<string, [string, string]> = {
   missao: ['missão', 'missões'],
   publicacao: ['publicação', 'publicações'],
   secao_editavel: ['configuração das seções que o militar edita', 'configurações das seções que o militar edita'],
+  marca_de_blocos: ['marca de escala nos blocos do voluntariado', 'marcas de escala nos blocos do voluntariado'],
 };
 const rotulo = (tabela: string, n: number) => {
   const [um, varios] = ROTULOS[tabela] ?? [`registro em ${tabela}`, `registros em ${tabela}`];
