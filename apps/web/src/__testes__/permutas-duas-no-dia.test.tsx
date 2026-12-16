@@ -18,6 +18,10 @@ const linha = (nome: string, posto: string, dias: LinhaDaGrade['dias']): LinhaDa
 const P20 = { id: 'p-20', numero: '20/2026' };
 const P21 = { id: 'p-21', numero: '21/2026' };
 const P22 = { id: 'p-22', numero: '22/2026' };
+const P23 = { id: 'p-23', numero: '23/2026' };
+const P24 = { id: 'p-24', numero: '24/2026' };
+const P25 = { id: 'p-25', numero: '25/2026' };
+const P26 = { id: 'p-26', numero: '26/2026' };
 const GRADE: GradeDoMes = {
   mes: MES, dias: DIAS,
   grupos: [{
@@ -28,6 +32,11 @@ const GRADE: GradeDoMes = {
         [`${MES}-12`]: [bloco('a-c12a', { permuta: P20 }), bloco('a-c12b', { ...doB, permuta: P21 })],
         [`${MES}-15`]: [bloco('a-c15a', { permuta: P22 }), bloco('a-c15b', { ...doB, permuta: P22 })],
         [`${MES}-18`]: [bloco('a-c18')],
+      }),
+      // dia 20: a 23 (pendente, no A) e a 20 (autorizada, no B); dia 22: três serviços, dois em permutas diferentes
+      linha('FARIAS', 'SD', {
+        [`${MES}-20`]: [bloco('a-f20a', { permuta: P23 }), bloco('a-f20b', { ...doB, permuta: P24 })],
+        [`${MES}-22`]: [bloco('a-f22a', { permuta: P25 }), bloco('a-f22b', { ...doB, permuta: P26 }), bloco('a-f22c', { letra: 'C', inicio: '08:00', fim: '08:00' })],
       }),
       linha('DIAS', 'SD', { [`${MES}-03`]: [bloco('a-d3', { permuta: P20 })] }),
       linha('EVA', 'CB', { [`${MES}-04`]: [bloco('a-e4', { ...doB, permuta: P21 })] }),
@@ -43,6 +52,10 @@ const permuta = (id: string, numero: string, itens: Permuta['itens']): Permuta =
 const PERMUTAS: Permuta[] = [
   permuta('p-20', '20/2026', [item('a-c12a', 'COSTA', 'DIAS', `${MES}-12`), item('a-d3', 'DIAS', 'COSTA', `${MES}-03`)]),
   permuta('p-21', '21/2026', [item('a-c12b', 'COSTA', 'EVA', `${MES}-12`, 'B'), item('a-e4', 'EVA', 'COSTA', `${MES}-04`, 'B')]),
+  { ...permuta('p-23', '23/2026', [item('a-f20a', 'FARIAS', 'DIAS', `${MES}-20`), item('a-x1', 'DIAS', 'FARIAS', `${MES}-02`)]), situacao: 'aguardando_aprovacao', decididaPor: null, decididaEm: null },
+  permuta('p-24', '24/2026', [item('a-f20b', 'FARIAS', 'DIAS', `${MES}-20`, 'B'), item('a-x2', 'DIAS', 'FARIAS', `${MES}-02`, 'B')]),
+  permuta('p-25', '25/2026', [item('a-f22a', 'FARIAS', 'DIAS', `${MES}-22`), item('a-x3', 'DIAS', 'FARIAS', `${MES}-02`)]),
+  permuta('p-26', '26/2026', [item('a-f22b', 'FARIAS', 'DIAS', `${MES}-22`, 'B'), item('a-x4', 'DIAS', 'FARIAS', `${MES}-02`, 'B')]),
   permuta('p-22', '22/2026', [item('a-c15a', 'COSTA', 'DIAS', `${MES}-15`), item('a-c15b', 'DIAS', 'COSTA', `${MES}-15`, 'B')]),
 ];
 
@@ -119,6 +132,8 @@ describe('duas permutas no mesmo dia, no modo Permutas da Grade (6.231)', () => 
     expect(within(dia).queryAllByRole('button')).toHaveLength(0);
     expect(dia.className).not.toMatch(/gap-1\.5/);
     await userEvent.click(dia);
+    // o clique escolhe a célula (o painel do dia abre por ela)
+    await waitFor(() => expect(celula('COSTA', 12)).toHaveAttribute('data-escolhida'));
     expect(screen.queryByRole('complementary', { name: /^Permuta/ })).toBeNull();
   });
 
@@ -133,6 +148,8 @@ describe('duas permutas no mesmo dia, no modo Permutas da Grade (6.231)', () => 
     expect(grupo.className).toMatch(/gap-1\.5/);
     expect(grupo.className).toMatch(/min-w-12/);
     expect(grupo.querySelector('[data-permuta]')!.className).toMatch(/-right-\[3px\]/);
+    // três serviços (dia 22 do FARIAS): sem vão, para a coluna não crescer mais do que já cresce; mas cada permuta diferente ainda abre pelo quadradinho dela
+    expect(celula('FARIAS', 22, 'group').className).not.toMatch(/gap-1\.5/);
     // a mesma permuta nas duas pontas (dia 15) também ganha o vão; um serviço só (dia 18, dia 3 do DIAS), não
     expect(celula('COSTA', 15).className).toMatch(/gap-1\.5/);
     expect(celula('COSTA', 18).className).not.toMatch(/gap-1\.5/);
@@ -140,13 +157,35 @@ describe('duas permutas no mesmo dia, no modo Permutas da Grade (6.231)', () => 
     expect(celula('DIAS', 3).querySelector('[data-permuta]')!.className).toMatch(/-right-\[5px\]/);
   });
 
-  it('no celular o botão do quadradinho cresce para o dedo, sem crescer o desenho no computador', async () => {
+  it('no celular a área de toque do quadradinho cresce (um pseudo-elemento), sem crescer o desenho nem a coluna', async () => {
     entrar();
     await ligarModo();
     const a = await waitFor(() => quadradinho('COSTA', 12, 'A'));
-    expect(a.className).toMatch(/max-md:h-7/);
-    expect(a.className).toMatch(/max-md:w-7/);
+    expect(a.className).toMatch(/max-md:after:-inset-x-\[3px\]/);
+    expect(a.className).toMatch(/max-md:after:-inset-y-\[5px\]/);
+    expect(a.className).not.toMatch(/max-md:w-7|max-md:h-7/);
     expect(a.className).toMatch(/w-5/);
     expect(a.className).toMatch(/focus-visible:ring-2/);
+  });
+
+  it('a permuta que ainda espera a aprovação diz "pendente" no nome do quadradinho, e abre a dela', async () => {
+    entrar();
+    await ligarModo();
+    await screen.findByRole('group', { name: /FARIAS, dia 20:/ });
+    const a = quadradinho('FARIAS', 20, 'A');
+    expect(a).toHaveAccessibleName('Pronto A do dia 20: permuta nº 23/2026, pendente');
+    expect(quadradinho('FARIAS', 20, 'B')).toHaveAccessibleName('Pronto B do dia 20: permuta nº 24/2026');
+    await userEvent.click(a);
+    expect(await screen.findByRole('complementary', { name: 'Permuta 23/2026' })).toBeInTheDocument();
+  });
+
+  it('três serviços no dia, dois deles em permutas diferentes: cada quadradinho abre a sua e o terceiro (sem permuta) não faz nada', async () => {
+    entrar();
+    await ligarModo();
+    await screen.findByRole('group', { name: /FARIAS, dia 22:/ });
+    const grupo = within(celula('FARIAS', 22, 'group'));
+    expect(grupo.getAllByRole('button')).toHaveLength(2);
+    await userEvent.click(grupo.getByRole('button', { name: /^Pronto B do dia 22/ }));
+    expect(await screen.findByRole('complementary', { name: 'Permuta 26/2026' })).toBeInTheDocument();
   });
 });

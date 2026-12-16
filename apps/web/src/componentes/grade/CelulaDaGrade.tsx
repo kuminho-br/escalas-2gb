@@ -92,8 +92,8 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
   const permutasDoDia = new Set(blocos.flatMap((b) => permutaDe(b)?.id ?? []));
   const abrePorQuadradinho = !!permutas && !lote && permutasDoDia.size > 1;
   const porQuadradinho = tiraPorQuadradinho || abrePorQuadradinho;
-  // os quadradinhos de um dia com permuta ganham um vão (a marca da permuta avança 5 px sobre o vizinho); a largura da coluna não muda
-  const comVao = !!permutas && blocos.length > 1 && permutasDoDia.size > 0;
+  // os quadradinhos de um dia com permuta ganham um vão (a marca da permuta avança 5 px sobre o vizinho). Só com dois: 20 + 20 + 6 = 46 cabe nos 48 px da coluna; com três ela já cresce, e o vão a faria crescer mais
+  const comVao = !!permutas && !lote && blocos.length === 2 && permutasDoDia.size > 0;
   const Celula = porQuadradinho ? 'div' : 'button';
   // o mesmo serviço e turno em escalas diferentes: o nome do botão diz a escala
   const nomeDoBloco = (b: BlocoDaGrade) => `${b.servico.nome} ${b.letra}${b.escalaNome && blocos.some((o) => o !== b && o.servico.nome === b.servico.nome && o.letra === b.letra) ? ` (${b.escalaNome})` : ''}`;
@@ -158,7 +158,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
               : abre
                 ? {
                     type: 'button' as const,
-                    'aria-label': `${nomeDoBloco(b)} do dia ${dia}: permuta nº ${abre.numero}`,
+                    'aria-label': `${nomeDoBloco(b)} do dia ${dia}: permuta nº ${abre.numero}${abre.pendente ? ', pendente' : ''}`,
                     onClick: (e: React.MouseEvent) => {
                       e.stopPropagation();
                       aoEscolher(b.alocacaoId);
@@ -171,7 +171,9 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
             className={cn(
               'relative z-10 grid h-[18px] w-5 shrink-0 place-items-center rounded-[3px] font-cond text-[11px] leading-none font-bold',
               // o quadradinho que se clica: foco à vista e, no celular, do tamanho do dedo
-              (tira || abre) && 'cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-tinta max-md:h-7 max-md:w-7',
+              tira && 'cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-tinta max-md:h-7 max-md:w-7',
+              // o quadradinho da permuta (6.231): no celular a área de toque cresce (3 px de cada lado, 5 em cima e embaixo) sem crescer o desenho, e a coluna não muda
+              abre && "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-tinta max-md:after:absolute max-md:after:-inset-x-[3px] max-md:after:-inset-y-[5px] max-md:after:content-['']",
               b.deOutraUnidade && 'de-outra-unidade',
               // a escala em prévia (6.159, na Grade da Visualização): vazado, com o contorno tracejado na cor do serviço (estilo.css)
               b.previa && 'bloco-em-previa',
