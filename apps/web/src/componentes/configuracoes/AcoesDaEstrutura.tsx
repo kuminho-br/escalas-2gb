@@ -66,7 +66,8 @@ export function NovaUnidadeAbaixo({ no, tipos, avisoDosTipos, aoFechar }: Comum 
   const [nome, setNome] = useState('');
   // o tipo é o da unidade de cima, ou o primeiro da lista, até a pessoa escolher; se a lista chega depois de a janela abrir, o tipo se preenche quando ela chega (6.223)
   const [escolhido, setTipo] = useState<string | null>(null);
-  const tipo = escolhido ?? tipos.find((t) => t.codigo === no.tipo.codigo)?.codigo ?? tipos[0]?.codigo ?? '';
+  // a escolha só vale enquanto o tipo ainda está na lista (se alguém o apagou com a janela aberta, volta ao padrão)
+  const tipo = (escolhido && tipos.some((t) => t.codigo === escolhido) ? escolhido : null) ?? tipos.find((t) => t.codigo === no.tipo.codigo)?.codigo ?? tipos[0]?.codigo ?? '';
   const [mes, setMes] = useState(mesAtual());
   const salvar = travar(async () => {
     limpar();
