@@ -306,17 +306,22 @@ export async function montarGradeDoMes(
     // no empate de início (dois serviços do mesmo dia e hora) vale a ordem em que entraram (estável): por fonte e, dentro da fonte, pelo id da alocação (6.219)
     for (const lista of Object.values(blocos)) lista.sort((x, y) => x.inicio.localeCompare(y.inicio));
 
-    // choques: do motor, entre os serviços de qualquer unidade; as células dos dois lados dentro do mês são marcadas
-    const deOutrasDele = deOutras.filter((a) => a.militarId === p.id && dentro(a.data));
+    // choques: do motor, entre os serviços de qualquer unidade; as células dos dois lados dentro do mês são marcadas.
+    // 6.230: o militar que mudou de período no mês tem uma linha por período, e o choque na virada (o turno que passa a meia-noite do último dia de um período contra o serviço da manhã seguinte,
+    // que está na outra linha) vale para as duas: a conta olha os serviços dele nos dois períodos, e cada linha marca só os dias dela. É o mesmo choque que o painel do dia já mostra.
+    const doMilitar = alocacoes.filter((a) => a.militarId === p.id);
+    const deOutrasDele = deOutras.filter((a) => a.militarId === p.id);
     const existentes: AlocChoque[] = [
-      ...dele.map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: nomeNoChoque.get(a.id) ?? a.nome })),
+      ...doMilitar.map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: nomeNoChoque.get(a.id) ?? a.nome })),
       ...deOutrasDele.map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: a.servico })),
     ];
     const marcados = new Set<string>();
     const pares = new Map<string, { de: string; ate: string }>();
     // 6.108: o descanso depois do PJES e o bloco de PJES contam como choque, sem parâmetro que os libere
     for (const x of detectarChoques(existentes, horarios, { mes, tiramDoExpediente: regras.tiramDoExpediente, descansoDoPjes: regras.descansoDoPjes }).choques) {
-      for (const lado of [x.a.dia, x.b.dia]) if (doMes(lado, mes)) marcados.add(lado);
+      // o choque que não toca nenhum dia desta linha é da outra (o do outro período, sozinho)
+      if (!dentro(x.a.dia) && !dentro(x.b.dia)) continue;
+      for (const lado of [x.a.dia, x.b.dia]) if (doMes(lado, mes) && dentro(lado)) marcados.add(lado);
       // os dois dias do choque em ordem, inclusive o que fica fora do mês (6.83)
       const [de, ate] = [x.a.dia, x.b.dia].sort() as [string, string];
       pares.set(`${de}|${ate}`, { de, ate });
