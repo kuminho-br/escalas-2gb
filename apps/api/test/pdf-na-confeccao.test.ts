@@ -2,7 +2,7 @@ import { somarMeses, type DocumentoNoHistorico } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Consulta } from '../src/banco/banco.ts';
 import { hojeRecife, somarDias } from '../src/datas.ts';
-import { documentosDaEscala, documentosDoDia, guardarDocumento } from '../src/documentos/historico.ts';
+import { consultaDaUltimaMudanca, documentosDaEscala, documentosDoDia, guardarDocumento } from '../src/documentos/historico.ts';
 import { gravarMetaDoDia } from '../src/efetivo/meta.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
@@ -419,6 +419,25 @@ describe('"Desatualizado": a escala mudou depois do PDF', () => {
     expect((await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(18) })).find((d) => d.id === pdf)!.desatualizado).toBe(false);
     await afastar('ROCHA', dia(18), dia(22));
     expect((await documentosDoDia(api.banco, { usuarioId: api.usuarios.escalante, unidadeId: secao(), dia: dia(18) })).find((d) => d.id === pdf)!.desatualizado).toBe(true);
+  });
+});
+
+// revisão final (I2): a consulta do "Desatualizado" não varre a auditoria inteira: cada ramo usa um índice dela (a unidade e a hora; a tabela do afastamento). Com a varredura sequencial desligada
+// (as tabelas do teste são pequenas demais para o planejador escolher índice), o plano não pode ter "Seq Scan on auditoria".
+describe('o Desatualizado lê a auditoria pelos índices', () => {
+  it.each([
+    ['da escala', { tipo: 'escala' as const, escalaId: '00000000-0000-4000-8000-000000000001', unidadeId: '00000000-0000-4000-8000-000000000002', mes: '2026-12' }],
+    ['do dia', { tipo: 'dia' as const, unidadeId: '00000000-0000-4000-8000-000000000002', dia: '2026-12-20' }],
+  ])('a consulta %s usa auditoria_unidade_em e auditoria_registro, sem Seq Scan na auditoria', async (_nome, alvo) => {
+    const { sql, parametros } = consultaDaUltimaMudanca(alvo, new Date('2026-12-01T00:00:00Z'));
+    const plano = await api.banco.transacao(async (tx) => {
+      await tx.query('set local enable_seqscan = off');
+      return (await tx.query<Record<string, string>>(`explain ${sql}`, parametros)).rows.map((r) => Object.values(r)[0]).join('\n');
+    });
+    expect(plano).not.toMatch(/Seq Scan on auditoria/);
+    // a unidade é condição do índice (unidade_id, em), e não só a hora: o ramo do afastamento fica fora do filtro da unidade, e um OR com subconsulta não usa o índice
+    expect(plano).toMatch(/Index Scan on auditoria_unidade_em[^\n]*\n\s*Index Cond: \(\(unidade_id = [^\n]*em > /);
+    expect(plano).toMatch(/Index Scan on auditoria_registro[^\n]*\n\s*Index Cond: \(tabela = 'afastamento'::text\)/);
   });
 });
 

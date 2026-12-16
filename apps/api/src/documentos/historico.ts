@@ -110,7 +110,7 @@ export async function documentoParaAbrir(c: Consulta, usuarioId: string, id: str
 }
 
 /** O que a lista olha para dizer se a escala mudou: a escala e o mês na unidade do mês, ou o dia de serviço na unidade (só nela: o Efetivo do dia lê as alocações da unidade). */
-type Alvo = { tipo: 'escala'; escalaId: string; unidadeId: string; mes: string } | { tipo: 'dia'; unidadeId: string; dia: string };
+export type Alvo = { tipo: 'escala'; escalaId: string; unidadeId: string; mes: string } | { tipo: 'dia'; unidadeId: string; dia: string };
 
 /**
  * A hora da última mudança que toca o alvo depois de `desde`, ou null. UMA consulta, para todos os PDFs da lista (nunca uma por PDF): lê a `auditoria` pelo índice `(unidade_id, em)`, nas unidades
@@ -123,7 +123,7 @@ type Alvo = { tipo: 'escala'; escalaId: string; unidadeId: string; mes: string }
  * O Efetivo do dia lê de D-1 a D+1 (quem decide o dia é `diaDoServico`, 6.202): o recorte do dia é esse, e o estado vale nos meses dele; um falso positivo na borda é aceito. O `antes` e o `depois`
  * da auditoria trazem a linha inteira em jsonb: as datas são texto 'aaaa-mm-dd', e a comparação de texto vale como a de datas.
  */
-async function ultimaMudanca(c: Consulta, alvo: Alvo, desde: Date): Promise<Date | null> {
+export function consultaDaUltimaMudanca(alvo: Alvo, desde: Date): { sql: string; parametros: unknown[] } {
   const de = alvo.tipo === 'escala' ? `${alvo.mes}-01` : somarDias(alvo.dia, -1);
   const ate = alvo.tipo === 'escala' ? `${somarMeses(alvo.mes, 1)}-01` : somarDias(alvo.dia, 2);
   // os meses do recorte (o do mês; no dia, os de D-1, D e D+1: na virada do mês são dois)
@@ -138,29 +138,33 @@ async function ultimaMudanca(c: Consulta, alvo: Alvo, desde: Date): Promise<Date
   const daEscala = (coluna: string) => `(${ESCALA} is null or ${coluna} = $7::uuid)`;
   const alocacaoDoAlvo = (militar: string) =>
     `exists (select 1 from alocacao al where ${militar} and al.unidade_id = $2::uuid and al.data >= ${DE}::date and al.data < ${ATE}::date and ${daEscala('al.escala_id')})`;
-  const { rows } = await c.query<{ em: Date | null }>(
-    `with rel as (
+  // duas subconsultas, para o planejador usar um índice em cada uma (um OR com subconsulta não usa nenhum): as tabelas da unidade, pelo índice (unidade_id, em), e o afastamento, que não tem
+  // unidade da escala, pelo prefixo `tabela` do índice (tabela, registro_id). Uma data nula não conta: `greatest` ignora o que não achou
+  const sql = `with rel as (
        select u.id from unidade u join unidade p on p.id = $2::uuid where u.caminho @> p.caminho or p.caminho @> u.caminho
      )
-     select max(a.em) as em
-       from auditoria a
-      where a.em > $1::timestamptz
-        and (
-          (a.unidade_id in (select id from rel) and (
-            (a.tabela = 'alocacao' and ${ambos((x) => `((${x}->>'unidade_id')::uuid = $2::uuid and ${x}->>'data' >= ${DE} and ${x}->>'data' < ${ATE} and (${ESCALA} is null or ${x}->>'escala_id' = ${ESCALA}))`)})
-            or (a.tabela = 'escala_estado' and ${ambos((x) => `((${x}->>'unidade_id')::uuid = $2::uuid and ${x}->>'mes' = any($5::text[]) and (${ESCALA} is null or ${x}->>'escala_id' = ${ESCALA}))`)})
-            or (a.tabela = 'alocacao_acumulo' and ${alocacaoDoAlvo(`al.id = (${linha}->>'alocacao_id')::uuid`)})
-            or (a.tabela = 'permuta' and (a.antes->>'situacao' = 'autorizada' or a.depois->>'situacao' = 'autorizada')
-                and exists (select 1 from permuta_item i where i.permuta_id = (${linha}->>'id')::uuid and ${alocacaoDoAlvo('al.id = i.alocacao_id')}))
-            or ($8::text is not null and a.tabela = 'meta_dia' and ${ambos((x) => `((${x}->>'unidade_id')::uuid = $2::uuid and ${x}->>'data' = $8::text)`)})
-            or ($8::text is not null and a.tabela = 'meta_dia_item' and exists (select 1 from meta_dia m where m.id = (${linha}->>'meta_dia_id')::uuid and m.unidade_id = $2::uuid and m.data = $8::date))
-          ))
-          or (a.tabela = 'afastamento'
-              and ${ambos((x) => `(${x}->>'inicio' < ${ATE} and ${x}->>'fim' >= ${DE})`)}
-              and ${alocacaoDoAlvo(`al.militar_id = (${linha}->>'militar_id')::uuid`)})
-        )`,
-    [desde.toISOString(), alvo.unidadeId, de, ate, meses, escala, escala, diaDaMeta],
-  );
+     select greatest(
+       (select max(a.em) from auditoria a
+         where a.unidade_id = any(array(select id from rel)) and a.em > $1::timestamptz and (
+           (a.tabela = 'alocacao' and ${ambos((x) => `((${x}->>'unidade_id')::uuid = $2::uuid and ${x}->>'data' >= ${DE} and ${x}->>'data' < ${ATE} and (${ESCALA} is null or ${x}->>'escala_id' = ${ESCALA}))`)})
+           or (a.tabela = 'escala_estado' and ${ambos((x) => `((${x}->>'unidade_id')::uuid = $2::uuid and ${x}->>'mes' = any($5::text[]) and (${ESCALA} is null or ${x}->>'escala_id' = ${ESCALA}))`)})
+           or (a.tabela = 'alocacao_acumulo' and ${alocacaoDoAlvo(`al.id = (${linha}->>'alocacao_id')::uuid`)})
+           or (a.tabela = 'permuta' and (a.antes->>'situacao' = 'autorizada' or a.depois->>'situacao' = 'autorizada')
+               and exists (select 1 from permuta_item i where i.permuta_id = (${linha}->>'id')::uuid and ${alocacaoDoAlvo('al.id = i.alocacao_id')}))
+           or ($8::text is not null and a.tabela = 'meta_dia' and ${ambos((x) => `((${x}->>'unidade_id')::uuid = $2::uuid and ${x}->>'data' = $8::text)`)})
+           or ($8::text is not null and a.tabela = 'meta_dia_item' and exists (select 1 from meta_dia m where m.id = (${linha}->>'meta_dia_id')::uuid and m.unidade_id = $2::uuid and m.data = $8::date))
+         )),
+       (select max(a.em) from auditoria a
+         where a.tabela = 'afastamento' and a.em > $1::timestamptz
+           and ${ambos((x) => `(${x}->>'inicio' < ${ATE} and ${x}->>'fim' >= ${DE})`)}
+           and ${alocacaoDoAlvo(`al.militar_id = (${linha}->>'militar_id')::uuid`)})
+     ) as em`;
+  return { sql, parametros: [desde.toISOString(), alvo.unidadeId, de, ate, meses, escala, escala, diaDaMeta] };
+}
+
+async function ultimaMudanca(c: Consulta, alvo: Alvo, desde: Date): Promise<Date | null> {
+  const { sql, parametros } = consultaDaUltimaMudanca(alvo, desde);
+  const { rows } = await c.query<{ em: Date | null }>(sql, parametros);
   return rows[0]?.em ? new Date(rows[0].em) : null;
 }
 
