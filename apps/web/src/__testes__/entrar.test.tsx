@@ -44,6 +44,14 @@ describe('entrar depois de uma sessão que terminou', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('A sua sessão terminou. Entre de novo com o seu e-mail e a sua senha para continuar.');
   });
 
+  // 6.225: um alerta que já nasce com a página nem sempre é anunciado; o campo de e-mail, que recebe o foco, leva o aviso como descrição
+  it('o campo de e-mail, que recebe o foco, descreve o aviso de sessão terminada para o leitor de tela', async () => {
+    simularApi({ '/api/eu': { status: 401 } });
+    abrir('/entrar?sessao=terminou');
+    const email = await screen.findByLabelText('E-mail');
+    expect(email).toHaveAccessibleDescription('A sua sessão terminou. Entre de novo com o seu e-mail e a sua senha para continuar.');
+  });
+
   it('sem sessao=terminou (quem nunca entrou) não mostra o aviso (Review Focus 2)', async () => {
     simularApi({ '/api/eu': { status: 401 } });
     abrir('/entrar');
