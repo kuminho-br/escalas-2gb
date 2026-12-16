@@ -36,7 +36,6 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 
 **API e importação:**
 - unicidade de nome só na aplicação ("ABT" e "Abt" ao mesmo tempo);
-- importação de CONFIGURAÇÕES e GUARNIÇÕES POR ESCALA grava mês passado que a tela recusa;
 - CNH com categoria repetida; nome da aba precisa ser exato;
 - número cru do Excel (data serial, matrícula com zero à esquerda) citado diferente do que a pessoa vê;
 - milhares de linhas na importação fazem 2 a 3 consultas por linha.
