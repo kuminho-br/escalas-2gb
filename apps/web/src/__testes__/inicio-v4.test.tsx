@@ -100,7 +100,7 @@ describe('o alto da tela inicial (6.102.1)', () => {
   });
 
   it('sem avisos a foto ocupa a linha', async () => {
-    const { titulo } = await abrirInicial({ avisos: quadro([], false) });
+    const { titulo } = await abrirInicial({ avisos: quadro([], false), eu: { ...EU, papeis: [] } });
     await screen.findByRole('navigation', { name: 'Módulos' });
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByRole('region', { name: 'Avisos' })).toBeNull();
