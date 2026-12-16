@@ -52,6 +52,10 @@ beforeAll(async () => {
   await troca('SEMCHOQUE');
   await alocar('SEMCHOQUE', 'pronto', pronto.id, pronto.a, dia(14));
   await alocar('SEMCHOQUE', 'madrugada', madrugada.id, madrugada.a, dia(16));
+  // SOMENTEBRAVO: o choque inteiro (dias 20 e 21) é da linha da Bravo; a linha da Alfa não pode herdá-lo
+  await troca('SOMENTEBRAVO');
+  await alocar('SOMENTEBRAVO', 'pronto', pronto.id, pronto.b, dia(20));
+  await alocar('SOMENTEBRAVO', 'madrugada', madrugada.id, madrugada.a, dia(21));
   // SOLO: uma linha só, com o mesmo choque dentro dela
   await criar('SOLO', [{ equipe: alfa, desde: '2026-11-01' }]);
   await alocar('SOLO', 'pronto', pronto.id, pronto.b, dia(14));
@@ -85,6 +89,15 @@ describe('o choque na virada do período', () => {
       expect(l.choques, chave).toEqual([]);
       expect(l.paresDeChoque, chave).toEqual([]);
     }
+  });
+
+  it('o choque que é todo de uma linha não vaza para a outra: a da Alfa fica sem marca e sem par, e a da Bravo mostra o seu', async () => {
+    const g = await lerGrade();
+    const naAlfa = linhas(g, alfa, 'SOMENTEBRAVO')[0]!;
+    const naBravo = linhas(g, bravo, 'SOMENTEBRAVO')[0]!;
+    expect([naAlfa.choques, naAlfa.paresDeChoque]).toEqual([[], []]);
+    expect(naBravo.choques).toEqual([dia(20), dia(21)]);
+    expect(naBravo.paresDeChoque).toEqual([{ de: dia(20), ate: dia(21) }]);
   });
 
   it('quem tem uma linha só fica como estava: o choque dentro dela aparece, e nada mais', async () => {
