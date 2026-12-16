@@ -27,7 +27,7 @@ export function useSair() {
       if (error) throw error;
     } catch {
       saida.marcar(false);
-      setErroSair('Não foi possível sair. Confira a conexão e tente de novo.');
+      setErroSair('Não deu para sair agora. Tente de novo.');
       return;
     }
     // as últimas pesquisas saem com a conta (6.188): a que sai é a real, também de dentro do Laboratório

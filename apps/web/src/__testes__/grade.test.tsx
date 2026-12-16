@@ -259,6 +259,10 @@ describe('grade geral: a tabela', () => {
     // as outras linhas seguem com o fundo de passar o mouse
     expect(linhaDe('SD1')).toHaveClass('hover:bg-realce/[0.03]');
     expect(screen.getByRole('rowheader', { name: /SD1/ })).toHaveClass('group-hover:bg-grade-passa');
+    // 6.227: as colunas presas à direita (PJES e Diárias), que são opacas, também levam a marca na linha do CABO, e só nela
+    const finais = (nome: string) => [...linhaDe(nome).querySelectorAll('td')].slice(-2);
+    for (const td of finais('CABO')) expect(td).toHaveClass('bg-grade-marca');
+    for (const td of finais('SD1')) expect(td).not.toHaveClass('bg-grade-marca');
     // só a linha do CABO; só a coluna do dia 2, em todas as linhas (e no cabeçalho do dia)
     expect(document.querySelectorAll('[data-linha-marcada]')).toHaveLength(1);
     const colunaMarcada = [...document.querySelectorAll('[data-coluna-marcada]')];

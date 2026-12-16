@@ -1,4 +1,5 @@
 import { mesPorExtenso, nomeDoMes, somarMeses, type Cota, type DiaDaCota, type Servico } from 'contratos';
+import { corLegivel } from '@/lib/cores';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +7,7 @@ import { restantesPorServico } from '@/lib/cotas';
 import { mesAtual } from '@/lib/meses';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava, responderConfirmacao } from './apoio';
 
+const hexParaRgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 const mes = mesAtual();
 const anterior = somarMeses(mes, -1);
 const cota = (c: Partial<Cota>): Cota => ({
@@ -47,6 +49,19 @@ describe('cotas', () => {
     expect(screen.queryByText('Interna')).toBeNull();
     expect(screen.queryByText('Externa')).toBeNull();
     expect(screen.queryByText('não conta para a meta')).toBeNull();
+  });
+
+  // 6.227: o quadrado e a barra da cota mostram a mesma cor das células da Grade (a cor ajustada para contraste); a salva não muda
+  it('o quadrado e a barra do serviço usam a cor ajustada, a mesma das células', async () => {
+    api({}, [cota({ cor: '#3C78D8' })]);
+    abrir('/cotas');
+    const jes = await linhaDe('JES');
+    const ajustada = corLegivel('#3C78D8').fundo;
+    expect(ajustada).not.toBe('#3C78D8');
+    const quadrado = jes.querySelector('span[aria-hidden].size-3') as HTMLElement;
+    expect(quadrado.style.backgroundColor).toBe(hexParaRgb(ajustada));
+    const preenchido = within(jes).getByRole('progressbar').firstElementChild as HTMLElement;
+    expect(preenchido.style.backgroundColor).toBe(hexParaRgb(ajustada));
   });
 
   it('barra de progresso com recebidas e distribuídas', async () => {
