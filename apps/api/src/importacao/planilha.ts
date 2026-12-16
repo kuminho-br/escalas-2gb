@@ -20,11 +20,11 @@ const ehDataDoExcel = (cel: ExcelJS.Cell) => {
 };
 
 /**
- * O inteiro como a célula o mostra quando o formato é só de zeros e separadores ('0000000', '000000-0'): o ExcelJS devolve o número cru, e a matrícula
+ * O inteiro como a célula o mostra quando o formato é só de zeros, hífen e espaço ('0000000', '000000-0'; o ponto e a barra ficam de fora, pois no Excel são a vírgula decimal e a fração): o ExcelJS devolve o número cru, e a matrícula
  * 0123456 chegaria como 123456, diferente do que a pessoa vê. Qualquer outro formato fica como o número cru.
  */
 function numeroComoVisto(n: number, formato: string | undefined): string {
-  if (!formato || !Number.isInteger(n) || n < 0 || !/^[0.\-/ ]*0[0.\-/ ]*$/.test(formato)) return String(n);
+  if (!formato || !Number.isInteger(n) || n < 0 || !/^[0\- ]*0[0\- ]*$/.test(formato)) return String(n);
   let digitos = String(n);
   let visto = '';
   for (let i = formato.length - 1; i >= 0; i--) {

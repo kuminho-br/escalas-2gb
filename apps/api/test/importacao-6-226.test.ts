@@ -89,6 +89,22 @@ describe('número cru do Excel: a importação cita o que a pessoa vê', () => {
     expect(p.avisos.join('\n')).toContain('Matrícula 0123456 corrigida para 012345-6 (linha 2).');
     expect(p.novos.map((n: { chave: string }) => n.chave)).toEqual(['012345-6', '123456-7']);
   });
+
+  it.each([['0.00'], ['0.0'], ['0/0'], ['0.00;-0.00']])('um inteiro com o formato %j numa coluna que não é matrícula vale o número cru (MÍNIMO 2 e MÁXIMO 12), sem recusa nem aviso', async (formato) => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('GUARNIÇÕES');
+    ws.addRow(CAB_G);
+    const r = ws.addRow(['', 'Numero Formatado', '', '', '', '', '', 'Motorista', 2, 12]);
+    r.getCell(9).numFmt = formato;
+    r.getCell(10).numFmt = formato;
+    const arquivo = new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer).slice().buffer;
+    const resposta = await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/importacao/guarnicoes`, formulario(arquivo));
+    expect(resposta.status).toBe(200);
+    const previa = await resposta.json();
+    expect(previa.problemas).toEqual([]);
+    expect(previa.avisos.filter((a: string) => !a.startsWith('Funções novas'))).toEqual([]);
+    expect(previa.novos.map((n: { chave: string }) => n.chave)).toEqual(['Numero Formatado']);
+  });
 });
 
 describe('lote: a gravação do Pecúlio não lê o banco linha a linha', () => {
