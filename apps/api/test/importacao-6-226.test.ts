@@ -38,6 +38,19 @@ describe('guarnições: o que a tela recusa, a importação recusa na linha', ()
     const { rows } = await api.banco.query<{ nome: string }>('select nome from funcao where unidade_id = $1', [api.ids.secao]);
     expect(rows.map((f) => f.nome)).toEqual([certa]);
   });
+
+  it('função já cadastrada com nome acima do limite (criada antes da conferência) não recusa a reimportação: o limite vale só para a função nova', async () => {
+    const antiga = 'A'.repeat(LIMITE_NOME + 5);
+    await api.banco.query('insert into funcao (unidade_id, nome) values ($1, $2)', [api.ids.secao, antiga]);
+    try {
+      const previa = await guarnicoes([['', 'Funcao Antiga', '', '', '', '', '', antiga, 1, 1]]);
+      expect(previa.status).toBe(200);
+      expect(previa.corpo.problemas).toEqual([]);
+      expect(previa.corpo.novos.map((n: { chave: string }) => n.chave)).toEqual(['Funcao Antiga']);
+    } finally {
+      await api.banco.query('delete from funcao where unidade_id = $1 and nome = $2', [api.ids.secao, antiga]);
+    }
+  });
 });
 
 describe('CNH repetida e nome da aba', () => {
