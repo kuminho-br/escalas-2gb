@@ -27,6 +27,7 @@ import { Button } from '@/componentes/ui/button';
 import { Label } from '@/componentes/ui/label';
 import { mesAtual } from '@/lib/meses';
 import { cn } from '@/lib/utils';
+import { GerarPdf } from '@/componentes/documento/GerarPdf';
 import { Moldura } from '@/componentes/Moldura';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Espera } from '@/componentes/resposta/Espera';
@@ -149,7 +150,21 @@ function EscalaDoMes() {
   // as cotas dos serviços que aparecem nos turnos das faixas do mês
   const servicosDaEscala = [...new Set((dados.data?.dias ?? []).flatMap((d) => d.faixas.flatMap((f) => f.turnos.map((t) => t.servicoId))))];
   const corpo = (
-    <Moldura titulo="Escala do mês" ajuda="escala-do-mes">
+    // 6.229: o "Gerar PDF" do mês é de quem confecciona; quem só consulta não o vê. O servidor não gera PDF de rascunho
+    <Moldura
+      titulo="Escala do mês"
+      ajuda="escala-do-mes"
+      acaoPrincipal={
+        soConsulta ? undefined : (
+          <GerarPdf
+            pedido={{ tipo: 'escala_do_mes', escalaId, mes, unidadeId: eu.unidade.id }}
+            unidadeSigla={eu.unidade.sigla}
+            desligado={!dados.data}
+            motivoDesligado={dados.data?.estado.estado === 'rascunho' ? 'O PDF sai quando a escala sair do rascunho.' : undefined}
+          />
+        )
+      }
+    >
       <div className="flex flex-wrap items-end gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor="em-escala">Escala</Label>

@@ -3,7 +3,7 @@
 import { Data, Id, LIMITE_DE_PROXIMOS, Mes, mesParaData, PedidoDeDocumento, type DocumentoNoHistorico, type EscalaDoMes, type EscalaVisivel, type MeuServico, type MinhaEscala, type ProximosServicos } from 'contratos';
 import { Hono } from 'hono';
 import { porSigla } from '../arvore.ts';
-import { exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
+import { CADASTRO, exigirSessao, recusaDePapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
 import type { Auth } from '../auth.ts';
 import type { Banco, Consulta } from '../banco/banco.ts';
@@ -12,7 +12,7 @@ import { lerRegistro } from '../registro.ts';
 import { paraArquivo, quemGerou } from '../documentos/comum.ts';
 import { NADA_NO_DIA, documentoDoDia } from '../documentos/efetivo-do-dia.ts';
 import { documentoDaEscala } from '../documentos/escala-do-mes.ts';
-import { documentoParaAbrir, guardarDocumento, historicoDaUnidade } from '../documentos/historico.ts';
+import { documentoParaAbrir, documentosDaEscala, documentosDoDia, guardarDocumento, historicoDaUnidade } from '../documentos/historico.ts';
 import { lerCorpo } from '../erros.ts';
 import { montarEfetivoDaCorporacao } from './efetivo-da-corporacao.ts';
 import { montarEscalaDoMes } from './leitura.ts';
@@ -24,6 +24,8 @@ const NAO_ABERTA = 'Esta escala não está aberta para você.';
 const DIA_INVALIDO = 'Dia inválido: use o formato aaaa-mm-dd.';
 const UNIDADE_INEXISTENTE = 'Unidade não encontrada.';
 const DOCUMENTO_INEXISTENTE = 'Documento não encontrado.';
+const SO_QUEM_CONFECCIONA = 'Só quem confecciona a escala gera o PDF.';
+const LISTA_SEM_ALVO = 'Informe a escala e o mês, ou a unidade e o dia.';
 
 /** A escala como a corporação a vê: só quem está onde, sem a matrícula, a cota de saldo, as remoções nem o que falta para a montagem (esses vêm vazios). O tipo do afastamento fica (6.175.1). */
 function paraACorporacao({ preEscala: _preEscala, ...e }: EscalaDoMes): EscalaDoMes {
@@ -175,9 +177,12 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
   /** 6.159: a unidade da rota existe? (o id inválido também é "não encontrada") */
   const unidadeExiste = async (u: string) => Id.safeParse(u).success && (await dep.banco.query('select 1 from unidade where id = $1', [u])).rows.length > 0;
 
+  /** A conta confecciona na unidade (nível de acesso de auxiliar para cima nela ou acima)? Quem só consulta, pelas camadas de visão, não: a mesma conferência das rotas que alteram a escala (6.229). */
+  const confecciona = async (usuarioId: string, unidadeId: string) => !(await recusaDePapel(dep.banco, usuarioId, unidadeId, CADASTRO, hojeRecife()));
+
   /**
-   * Gera o documento em PDF (6.161) e o guarda no histórico da unidade: a escala do mês (de quem a vê, fora do rascunho) ou o efetivo do dia (de toda conta, com o que ela vê). 201 com o documento;
-   * 404 quando a conta não vê a escala; 400 no dia sem nada aberto para ela.
+   * Gera o documento em PDF (6.161) e o guarda: a escala do mês ou o efetivo do dia, com o que quem gera vê. Só gera quem confecciona (6.229): 403 para os outros. 201 com o documento; 404 quando a
+   * escala ou a unidade não existe; 400 no dia sem nada aberto.
    */
   r.post('/visualizacao/documentos', async (c) => {
     const corpo = await lerCorpo(c, PedidoDeDocumento);
@@ -191,29 +196,52 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
       const doMes = await resolverUnidadeDoMes(dep.banco, p.escalaId, p.unidadeId);
       if (doMes === 'nao-encontrada') return c.json({ erro: 'Escala não encontrada.' }, 404);
       if (doMes === 'fora') return c.json({ erro: MSG_ESCALA_FORA }, 400);
+      if (!(await confecciona(usuarioId, doMes.unidadeId))) return c.json({ erro: SO_QUEM_CONFECCIONA }, 403);
       const d = await documentoDaEscala(dep.banco, usuarioId, p.escalaId, p.mes, doMes.unidadeId, agora);
       if (!d) return c.json({ erro: NAO_ABERTA }, 404);
       documento = { tipo: 'escala_do_mes', titulo: d.titulo, referencia: `${p.mes}-01`, previa: d.previa };
       guardado = await guardarDocumento(dep.banco, { documento: 'escala_publicada', unidadeId: d.unidadeId, escalaId: p.escalaId, referencia: documento.referencia, previa: d.previa, titulo: d.titulo, pdf: d.pdf, geradoPor: usuarioId, geradoEm: agora, previas: d.previas });
     } else {
       if (!(await unidadeExiste(p.unidadeId))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+      if (!(await confecciona(usuarioId, p.unidadeId))) return c.json({ erro: SO_QUEM_CONFECCIONA }, 403);
       const d = await documentoDoDia(dep.banco, usuarioId, p.unidadeId, p.dia, agora);
       if (d === 'vazio') return c.json({ erro: NADA_NO_DIA }, 400);
       documento = { tipo: 'efetivo_do_dia', titulo: d.titulo, referencia: p.dia, previa: d.previa };
       guardado = await guardarDocumento(dep.banco, { documento: 'efetivo_dia', unidadeId: p.unidadeId, escalaId: null, referencia: p.dia, previa: d.previa, titulo: d.titulo, pdf: d.pdf, geradoPor: usuarioId, geradoEm: agora, previas: d.previas });
     }
-    const resposta: DocumentoNoHistorico = { id: guardado.id, ...documento, geradoEm: guardado.geradoEm, por: await quemGerou(dep.banco, usuarioId) };
+    const resposta: DocumentoNoHistorico = { id: guardado.id, ...documento, geradoEm: guardado.geradoEm, por: await quemGerou(dep.banco, usuarioId), desatualizado: false };
     return c.json(resposta, 201);
   });
 
-  /** O histórico dos documentos gerados da unidade (6.161): os 20 mais novos que a conta pode ver. */
+  /**
+   * Os PDFs gerados (6.229), do mais novo ao mais velho e sem limite, cada um com "desatualizado": `?escala=&mes=` (e `&unidade=`, a unidade do mês, como na leitura da escala) para a escala no mês,
+   * de quem abre aquela escala (404 para quem não a abre); `?unidade=&dia=` para o efetivo do dia, de toda conta, com a prévia que cada PDF leva (RN-118).
+   */
+  r.get('/visualizacao/documentos', async (c) => {
+    const { escala, mes, unidade, dia } = c.req.query();
+    if (escala !== undefined) {
+      if (!mes || !Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
+      if (unidade !== undefined && !Id.safeParse(unidade).success) return c.json({ erro: 'Unidade inválida.' }, 400);
+      const doMes = await resolverUnidadeDoMes(dep.banco, escala, unidade);
+      if (doMes === 'nao-encontrada') return c.json({ erro: 'Escala não encontrada.' }, 404);
+      if (doMes === 'fora') return c.json({ erro: MSG_ESCALA_FORA }, 400);
+      if (!(await podeVerEscala(dep.banco, c.get('usuarioId'), escala, mes, doMes.unidadeId))) return c.json({ erro: NAO_ABERTA }, 404);
+      return c.json(await documentosDaEscala(dep.banco, { escalaId: escala, unidadeId: doMes.unidadeId, mes }));
+    }
+    if (unidade === undefined || dia === undefined) return c.json({ erro: LISTA_SEM_ALVO }, 400);
+    if (!Data.safeParse(dia).success) return c.json({ erro: DIA_INVALIDO }, 400);
+    if (!(await unidadeExiste(unidade))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+    return c.json(await documentosDoDia(dep.banco, { unidadeId: unidade, dia }));
+  });
+
+  /** A lista dos documentos gerados da unidade (6.161): os 20 mais novos que a conta pode ver. Só a busca da tela inicial a usa (6.102.8); a Visualização lista por escala e por dia. */
   r.get('/visualizacao/unidades/:u/documentos', async (c) => {
     const u = c.req.param('u');
     if (!(await unidadeExiste(u))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
     return c.json(await historicoDaUnidade(dep.banco, c.get('usuarioId'), u));
   });
 
-  /** O PDF de um documento do histórico (6.161), como anexo: "escala-{nome}-{aaaa-mm}.pdf" ou "efetivo-{sigla}-{aaaa-mm-dd}.pdf"; 404 se não existe ou se a conta não o vê. */
+  /** O PDF de um documento gerado (6.161), como anexo: "escala-{nome}-{aaaa-mm}.pdf" ou "efetivo-{sigla}-{aaaa-mm-dd}.pdf"; 404 se não existe ou se a conta não abre aquela escala (6.229). */
   r.get('/visualizacao/documentos/:id/pdf', async (c) => {
     const id = c.req.param('id');
     const d = Id.safeParse(id).success ? await documentoParaAbrir(dep.banco, c.get('usuarioId'), id) : null;

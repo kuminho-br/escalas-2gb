@@ -12,7 +12,7 @@ import { Espera } from '@/componentes/resposta/Espera';
 import { Button } from '@/componentes/ui/button';
 import { Etiqueta } from '@/componentes/ui/etiqueta';
 import { Label } from '@/componentes/ui/label';
-import { GerarPdf } from '@/componentes/visualizacao/GerarPdf';
+import { PainelDoDocumento } from '@/componentes/visualizacao/PainelDoDocumento';
 import { TurnoDoDia } from '@/componentes/visualizacao/TurnoDoDia';
 import { montarArvore, todosOsNos } from '@/lib/arvore-de-unidades';
 import { diaCurto, diaDeServicoEmCurso, diaPorExtenso, fimDoDiaDeServico, textoDoEstado } from '@/lib/efetivo-da-corporacao';
@@ -100,16 +100,8 @@ function EfetivoDaCorporacaoTela() {
       titulo="Efetivo do dia"
       contexto={campos}
       classeDoContexto="max-md:w-full max-md:items-end"
-      // 6.161: o documento do dia; desligado enquanto carrega e no dia sem nada aberto para a pessoa
-      acaoPrincipal={
-        <GerarPdf
-          pedido={{ tipo: 'efetivo_do_dia', unidadeId: unidadeId ?? '', dia }}
-          unidadeId={unidadeId}
-          unidadeSigla={e?.unidadeSigla ?? eu.lotacao?.sigla ?? ''}
-          desligado={!e || vazio}
-          meuNome={eu.militar ? `${eu.militar.postoGrad} ${eu.militar.nomeGuerra}` : null}
-        />
-      }
+      // 6.229: a lista dos PDFs deste dia; gerar é da Confecção
+      acaoPrincipal={unidadeId ? <PainelDoDocumento alvo={{ tipo: 'dia', unidadeId, dia }} unidadeSigla={e?.unidadeSigla ?? eu.lotacao?.sigla ?? ''} /> : undefined}
     >
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-corpo">
         <span className="font-cond text-bloco leading-snug font-semibold">{diaPorExtenso(dia)}</span>

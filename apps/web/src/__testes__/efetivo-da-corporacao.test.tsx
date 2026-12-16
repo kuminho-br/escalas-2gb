@@ -226,11 +226,12 @@ describe('o dia na tela', () => {
     expect(screen.queryByTestId('resumo-do-dia')).toBeNull();
   });
 
-  it('é só leitura: abrir não grava nada; o único botão de pedido é o "Gerar PDF" (6.161)', async () => {
+  it('é só leitura: abrir não grava nada; o único botão de pedido é o "PDFs gerados", que só lista (6.229)', async () => {
     const f = api();
     abrir('/efetivo-da-corporacao?dia=2026-12-08');
     await screen.findByTestId('resumo-do-dia');
-    expect(screen.getByRole('button', { name: 'Gerar PDF' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'PDFs gerados' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Gerar PDF' })).toBeNull();
     expect(f.mock.calls.some(ehGravacao)).toBe(false);
   });
 

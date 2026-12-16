@@ -1,6 +1,6 @@
 // A busca da tela inicial (6.102.1): os módulos são filtrados aqui, no site; os militares vêm da Consulta. Puro, sem React.
 import type { LinkProps } from '@tanstack/react-router';
-import type { DocumentoNoHistorico, EscalaVisivel, LinkUtil } from 'contratos';
+import type { DocumentoDaBusca, EscalaVisivel, LinkUtil } from 'contratos';
 import type { Eu } from '@/api/eu';
 import { emLaboratorio } from '@/laboratorio/modo';
 import { cartasDaInicial } from '@/lib/cartas-da-inicial';
@@ -36,7 +36,7 @@ export function escalasQueCasam(escalas: EscalaVisivel[], texto: string): Escala
 }
 
 /** Os documentos do histórico (6.161) cujo nome, como a Visualização o mostra ("Escala JES · dezembro", "Efetivo do dia · ter 8 dez"), bate com o texto. Já vêm do mais novo para o mais velho. */
-export function documentosQueCasam(documentos: DocumentoNoHistorico[], texto: string, agora: Date): DocumentoNoHistorico[] {
+export function documentosQueCasam(documentos: DocumentoDaBusca[], texto: string, agora: Date): DocumentoDaBusca[] {
   if (!texto.trim()) return [];
   return documentos.filter((d) => correspondeABusca(rotuloDoDocumento(d, agora), texto));
 }

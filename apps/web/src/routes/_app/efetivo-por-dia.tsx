@@ -20,6 +20,7 @@ import { ConfirmarVoltarAoPadrao } from '@/componentes/efetivo-por-dia/Confirmar
 import { Desativadas } from '@/componentes/efetivo-por-dia/Desativadas';
 import { DesativarGuarnicao } from '@/componentes/efetivo-por-dia/DesativarGuarnicao';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
+import { GerarPdf } from '@/componentes/documento/GerarPdf';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
@@ -165,7 +166,8 @@ function EfetivoPorDia() {
     };
   };
   const corpo = (
-    <Moldura titulo="Efetivo do dia" ajuda="efetivo-por-dia">
+    // 6.229: o "Gerar PDF" do dia é de quem confecciona; quem só consulta não o vê
+    <Moldura titulo="Efetivo do dia" ajuda="efetivo-por-dia" acaoPrincipal={soConsulta ? undefined : <GerarPdf pedido={{ tipo: 'efetivo_do_dia', unidadeId: eu.unidade.id, dia: data }} unidadeSigla={eu.unidade.sigla} desligado={!e} />}>
       <div className="flex flex-wrap items-end gap-3">
         <Button type="button" variant="secundario" size="icon" aria-label="Dia anterior" onClick={() => irPara(somarDias(data, -1))}>
           <ChevronLeft aria-hidden />

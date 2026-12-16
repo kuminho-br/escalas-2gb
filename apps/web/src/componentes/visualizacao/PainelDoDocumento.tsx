@@ -1,30 +1,29 @@
 import { useQuery } from '@tanstack/react-query';
 import type { DocumentoNoHistorico } from 'contratos';
-import { Check, FileText, X } from 'lucide-react';
+import { FileText, History, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
-import { baixarDocumento, consultaHistoricoDeDocumentos } from '@/api/visualizacao';
+import { baixarDocumento, consultaPdfsGerados, type AlvoDosPdfs } from '@/api/visualizacao';
+import { Espera } from '@/componentes/resposta/Espera';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
 import { Etiqueta } from '@/componentes/ui/etiqueta';
-import { nomeDoArquivo, quandoFoiGerado, rotuloDoDocumento } from '@/lib/documento-pdf';
+import { geradoEmPor, nomeDoArquivo, rotuloDoDocumento } from '@/lib/documento-pdf';
 
 /**
- * O painel do documento em PDF (6.161, `painelDoc` do mockup): o documento gerado agora, com "Baixar o PDF", e a lista dos já gerados da unidade, cada um com "Abrir". Entra pela direita, sobre
- * um véu; no celular sobe como folha. Quem gerou o documento aparece como "você".
+ * "PDFs gerados" (6.229): o botão da Visualização e o painel com a lista dos PDFs daquela escala e mês, ou daquele dia, do mais novo ao mais velho, cada um com "Abrir". Só lista e abre: gerar é da
+ * Confecção. O PDF é a foto do que quem o gerou via, a prévia inclusive ("Prévia"); o que ficou para trás leva "Desatualizado: a escala mudou depois". Entra pela direita, sobre um véu; no celular
+ * sobe como folha. A lista só é pedida quando o painel abre.
  */
-export function PainelDoDocumento({ aberto, aoFechar, gerado, unidadeId, unidadeSigla, meuNome }: {
-  aberto: boolean;
-  aoFechar: () => void;
-  gerado: DocumentoNoHistorico | null;
-  unidadeId: string;
+export function PainelDoDocumento({ alvo, unidadeSigla }: {
+  alvo: AlvoDosPdfs;
+  /** a sigla da unidade, para o nome do arquivo do efetivo do dia */
   unidadeSigla: string;
-  /** o posto e o nome de guerra da conta ("SD ANDRADE"): o documento gerado por ela diz "por você" */
-  meuNome: string | null;
 }) {
+  const [aberto, setAberto] = useState(false);
   const avisar = useAviso();
-  const historico = useQuery({ ...consultaHistoricoDeDocumentos(unidadeId), enabled: aberto });
+  const lista = useQuery({ ...consultaPdfsGerados(alvo), enabled: aberto });
   const idDaLista = useId();
   const baixar = async (d: DocumentoNoHistorico) => {
     try {
@@ -33,10 +32,16 @@ export function PainelDoDocumento({ aberto, aoFechar, gerado, unidadeId, unidade
       avisar({ texto: mensagemDe(e), erro: true });
     }
   };
-  const por = (d: DocumentoNoHistorico) => (meuNome && d.por === meuNome ? 'você' : d.por);
-  const lista = historico.data ?? [];
+  const itens = lista.data ?? [];
+  const vazio = alvo.tipo === 'escala' ? 'Ainda não há PDF desta escala neste mês.' : 'Ainda não há PDF deste dia.';
   return (
-    <Dialog.Root open={aberto} onOpenChange={(v) => !v && aoFechar()}>
+    <Dialog.Root open={aberto} onOpenChange={setAberto}>
+      <Dialog.Trigger asChild>
+        <Button type="button" variant="secundario" className="max-md:h-11">
+          <FileText aria-hidden />
+          PDFs gerados
+        </Button>
+      </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-veu/45 motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0" />
         <Dialog.Content
@@ -44,53 +49,46 @@ export function PainelDoDocumento({ aberto, aoFechar, gerado, unidadeId, unidade
           className="fixed z-50 grid content-start gap-4 bg-superficie shadow-2xl outline-none max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[85dvh] max-md:overflow-y-auto max-md:rounded-t-2xl max-md:px-4 max-md:pt-4.5 max-md:pb-6 md:inset-y-0 md:right-0 md:w-100 md:overflow-y-auto md:px-6 md:py-5.5 motion-safe:data-[state=open]:animate-in motion-safe:max-md:data-[state=open]:slide-in-from-bottom-10 motion-safe:md:data-[state=open]:slide-in-from-right-6"
         >
           <span aria-hidden className="mx-auto -mt-2 mb-1 block h-1 w-10 rounded-full bg-linha md:hidden" />
-          <Dialog.Title className="pr-10 font-cond text-bloco leading-tight font-bold">Documento em PDF</Dialog.Title>
+          <Dialog.Title className="pr-10 font-cond text-bloco leading-tight font-bold">PDFs gerados</Dialog.Title>
           <Dialog.Close asChild>
             <Button type="button" variant="discreto" size="icon" aria-label="Fechar" className="absolute top-3.5 right-4 rounded-full max-md:size-11">
               <X aria-hidden />
             </Button>
           </Dialog.Close>
-          {gerado && (
-            <section aria-label="Documento gerado agora" className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-superficie border border-aprovado bg-aprovado-fundo px-3.5 py-3 motion-safe:animate-in motion-safe:zoom-in-95">
-              <span aria-hidden className="row-span-2 grid size-10 place-items-center rounded-full bg-aprovado text-superficie">
-                <Check className="size-5" strokeWidth={2.5} />
-              </span>
-              <b className="font-cond text-nome leading-tight font-semibold">{rotuloDoDocumento(gerado)}</b>
-              <small className="text-apoio text-apagado">Gerado agora, por você. Fica guardado aqui e na unidade.</small>
-              <Button type="button" className="col-span-2 mt-1.5 max-md:h-11" onClick={() => void baixar(gerado)}>
-                <FileText aria-hidden />
-                Baixar o PDF
-              </Button>
-            </section>
-          )}
-          {/* 6.161.4: o histórico que falha não some sem aviso; o documento gerado agora segue em cima */}
-          {historico.isError && !historico.data && (
-            <section aria-label="Já gerados" className="grid gap-2 rounded-superficie border border-alerta bg-superficie px-3.5 py-3">
-              <p role="alert" className="text-corpo text-alerta">Não deu para carregar os documentos já gerados.</p>
-              <Button type="button" variant="secundario" className="justify-self-start max-md:h-11" disabled={historico.isFetching} onClick={() => void historico.refetch()}>
+          {lista.isPending && <Espera />}
+          {/* o que falha não some sem aviso, e dá para tentar de novo */}
+          {lista.isError && (
+            <section aria-label="Erro" className="grid gap-2 rounded-superficie border border-alerta bg-superficie px-3.5 py-3">
+              <p role="alert" className="text-corpo text-alerta">Não deu para carregar os PDFs gerados.</p>
+              <small className="text-apoio text-apagado">{mensagemDe(lista.error)}</small>
+              <Button type="button" variant="secundario" className="justify-self-start max-md:h-11" disabled={lista.isFetching} onClick={() => void lista.refetch()}>
                 Tentar de novo
               </Button>
             </section>
           )}
-          {lista.length > 0 && (
-            <section className="grid gap-0.5">
-              <h3 id={idDaLista} className="mb-1 text-corpo font-semibold text-apagado">{`Já gerados da ${unidadeSigla}`}</h3>
-              <ul aria-labelledby={idDaLista} className="grid gap-0.5">
-                {lista.map((d) => (
-                  <li key={d.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 rounded-controle px-2 py-2 hover:bg-passa">
-                    <FileText aria-hidden className="row-span-2 size-4.5 text-apagado" />
-                    <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                      <b className="font-cond text-corpo leading-5 font-semibold">{rotuloDoDocumento(d)}</b>
-                      {d.previa && <Etiqueta tipo="falta" className="font-semibold">Prévia</Etiqueta>}
-                    </span>
-                    <Button type="button" variant="link" className="row-span-2 h-auto px-0 text-vinho-texto" aria-label={`Abrir ${rotuloDoDocumento(d)}`} onClick={() => void baixar(d)}>
-                      Abrir
-                    </Button>
-                    <small className="col-start-2 text-apoio text-apagado">{`${quandoFoiGerado(d.geradoEm)}, por ${por(d)}`}</small>
-                  </li>
-                ))}
-              </ul>
-            </section>
+          {lista.data && itens.length === 0 && <p className="text-corpo text-apagado">{vazio}</p>}
+          {itens.length > 0 && (
+            <ul aria-label="PDFs gerados" id={idDaLista} className="grid gap-0.5">
+              {itens.map((d) => (
+                <li key={d.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 rounded-controle px-2 py-2 hover:bg-passa">
+                  <FileText aria-hidden className="row-span-3 size-4.5 text-apagado" />
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+                    <b className="font-cond text-corpo leading-5 font-semibold">{rotuloDoDocumento(d)}</b>
+                    {d.previa && <Etiqueta tipo="falta" className="font-semibold">Prévia</Etiqueta>}
+                  </span>
+                  <Button type="button" variant="link" className="row-span-3 h-auto px-0 text-vinho-texto max-md:min-h-11 max-md:px-2" aria-label={`Abrir ${rotuloDoDocumento(d)}`} onClick={() => void baixar(d)}>
+                    Abrir
+                  </Button>
+                  <small className="col-start-2 text-apoio text-apagado">{geradoEmPor(d)}</small>
+                  {d.desatualizado && (
+                    <small className="col-start-2 inline-flex items-center gap-1 text-apoio font-medium text-pendencia">
+                      <History aria-hidden className="size-3.5 shrink-0" />
+                      Desatualizado: a escala mudou depois
+                    </small>
+                  )}
+                </li>
+              ))}
+            </ul>
           )}
         </Dialog.Content>
       </Dialog.Portal>

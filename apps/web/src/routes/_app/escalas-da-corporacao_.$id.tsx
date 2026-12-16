@@ -11,7 +11,7 @@ import { Button } from '@/componentes/ui/button';
 import { Label } from '@/componentes/ui/label';
 import { DiaCompacto } from '@/componentes/visualizacao/DiaCompacto';
 import { EtiquetaDoEstado } from '@/componentes/visualizacao/EtiquetaDoEstado';
-import { GerarPdf } from '@/componentes/visualizacao/GerarPdf';
+import { PainelDoDocumento } from '@/componentes/visualizacao/PainelDoDocumento';
 import { consultaUnidadesDaBusca } from '@/api/consulta';
 import { diaEMesBr, mesAtual } from '@/lib/meses';
 
@@ -50,8 +50,7 @@ function EscalaAberta() {
   const dias = e ? diasDoDocumento(e.dias, e.documento?.dias ?? 'todos') : [];
   // o título vazio não acontece (o cadastro o exige); se vier, vale o nome
   const titulo = e?.documento?.titulo.trim() ? e.documento.titulo : (e?.nome ?? 'Escala');
-  const { eu } = Route.useRouteContext();
-  // a sigla da unidade do mês, para o histórico dos documentos (6.161)
+  // a sigla da unidade do mês, para o nome do arquivo dos PDFs
   const unidades = useQuery(consultaUnidadesDaBusca);
   const unidadeId = e?.unidadeId ?? busca.unidade;
   const sigla = unidades.data?.find((u) => u.id === unidadeId)?.sigla ?? '';
@@ -59,17 +58,8 @@ function EscalaAberta() {
     <Moldura
       titulo={titulo}
       antes={<Button asChild variant="discreto" size="sm"><Link to="/escalas-da-corporacao" search={{ mes }}>Voltar às escalas</Link></Button>}
-      acaoPrincipal={
-        <GerarPdf
-          pedido={{ tipo: 'escala_do_mes', escalaId: id, mes, ...(busca.unidade ? { unidadeId: busca.unidade } : {}) }}
-          unidadeId={unidadeId}
-          unidadeSigla={sigla}
-          desligado={!e}
-          // 6.161.4: quem lê pelo nível de acesso vê o rascunho, mas o servidor não gera PDF dele
-          motivoDesligado={e?.estado.estado === 'rascunho' ? 'O PDF sai quando a escala sair do rascunho.' : undefined}
-          meuNome={eu.militar ? `${eu.militar.postoGrad} ${eu.militar.nomeGuerra}` : null}
-        />
-      }
+      // 6.229: a lista dos PDFs desta escala neste mês; gerar é da Confecção
+      acaoPrincipal={<PainelDoDocumento alvo={{ tipo: 'escala', escalaId: id, mes, ...(busca.unidade ? { unidadeId: busca.unidade } : {}) }} unidadeSigla={sigla} />}
     >
       <div className="grid gap-1.5">
         <Label htmlFor="ea-mes">Mês</Label>
