@@ -5,7 +5,7 @@ import type { AlocacaoNoTrecho, CotaRestante, EfetivoDoDia, FaltaNoEfetivo, Func
 import { escalasParaLeitura } from '../cadastros/heranca.ts';
 import { avaliarAtivacao, avaliarOpcionais, intervaloDoTurno, linhasDaGuarnicao, unirIntervalos, type Intervalo, type Ocupacao, type OcupacaoNaLinha } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { vinculosDaEscala } from '../cadastros/escalas.ts';
+import { vinculosDasEscalas } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
@@ -48,9 +48,11 @@ async function vinculosDoDia(c: Consulta, unidadeId: string, mes: string, memo: 
     );
     for (const r of rows) faixasDe.set(r.escala_id, (faixasDe.get(r.escala_id) ?? new Set<string>()).add(r.faixa));
   }
+  // 6.219: os vínculos de todas as escalas de uma vez (antes, três consultas por escala)
+  const vinculosDeCada = await vinculosDasEscalas(c, escalas.map((e) => e.id), { unidadeId, mes }, memo);
   for (const e of escalas) {
     const faixas = faixasDe.get(e.id) ?? new Set<string>();
-    const vigente = (await vinculosDaEscala(c, e.id, { unidadeId, mes }, memo)).find((v) => v.vigencia <= mes);
+    const vigente = (vinculosDeCada.get(e.id.toLowerCase()) ?? []).find((v) => v.vigencia <= mes);
     for (const it of vigente?.itens ?? []) {
       const inicio = it.inicio.slice(0, 5);
       const fim = it.fim.slice(0, 5);

@@ -2,6 +2,7 @@ import type { Consulta } from '../src/banco/banco.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { noPedido, type Medida } from '../src/banco/medidor.ts';
 import { mapaDoLote } from '../src/escala/lote.ts';
+import { ocupantesDasFuncoes } from '../src/escala/alocacoes.ts';
 import { montarPainelDoDia } from '../src/grade/dia.ts';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
@@ -17,18 +18,23 @@ let escalaA: string;
 let escalaB: string;
 let prontoA: string;
 const militar: Record<string, string> = {};
+let sapadorId: string;
+let abtId: string;
+let acoId: string;
 const MES = '2026-12';
 const DIA = `${MES}-10`;
 const secao = () => `/api/unidades/${api.ids.secao}`;
 
 /** Roda o pedido com o medidor e o contador: devolve o resultado, a medida e quantas consultas leram as versões e os vínculos das guarnições. */
-async function medir<T>(fn: (c: Consulta) => Promise<T>): Promise<{ resultado: T; medida: Medida; leu: { versoes: number; vinculos: number } }> {
-  const leu = { versoes: 0, vinculos: 0 };
+async function medir<T>(fn: (c: Consulta) => Promise<T>): Promise<{ resultado: T; medida: Medida; leu: { versoes: number; vinculos: number; ocupantes: number } }> {
+  const leu = { versoes: 0, vinculos: 0, ocupantes: 0 };
   const base = api.banco; // o banco de teste já mede (pglite.ts)
   const c: Consulta = {
     query: (sql: string, params?: unknown[]) => {
       if (/from guarnicao_versao (v\s+)?where (v\.)?guarnicao_id = any/.test(sql)) leu.versoes++;
       if (/from escala_vinculo_versao where escala_id/.test(sql)) leu.vinculos++;
+      // as consultas que contam quem ocupa a função (as alocações e os acúmulos juntos)
+      if (/from alocacao_acumulo x join alocacao a/.test(sql)) leu.ocupantes++;
       return base.query(sql, params) as never;
     },
     exec: (sql: string) => base.exec(sql),
@@ -70,6 +76,8 @@ beforeAll(async () => {
   };
   // cada faixa tem o seu grupo de guarnições: o Ordinário põe as 3 na faixa do dia e a ABT e a ACO na da noite; o Reforço, a ABT e a ACO no dia e a APH na noite
   const [abt, aco, aph] = guarnicoes as [string, string, string];
+  abtId = abt;
+  acoId = aco;
   const faixa = (inicio: string, fim: string, ids: string[]) => ids.map((guarnicaoId) => ({ guarnicaoId, inicio, fim }));
   escalaA = await criarEscala(api.ids.secao, 'Ordinário', pronto.id, [...faixa('08:00', '20:00', [abt, aco, aph]), ...faixa('20:00', '08:00', [abt, aco])]);
   escalaB = await criarEscala(api.ids.secao, 'Reforço', reforco.id, [...faixa('08:00', '20:00', [abt, aco]), ...faixa('20:00', '08:00', [aph])]);
@@ -90,6 +98,10 @@ beforeAll(async () => {
   await alocar('MIL2', escalaA, pronto.a, pronto.id, guarnicoes[0]!, motorista);
   await alocar('MIL3', escalaA, pronto.a, pronto.id, guarnicoes[0]!, chefe);
   await alocar('MIL4', escalaB, reforco.b, reforco.id, guarnicoes[1]!, auxiliar);
+  // 6.219: MIL5 é Auxiliar da ABT no Pronto A e acumula o Sapador dela (que tem 1 vaga): o acúmulo ocupa a função como qualquer outro
+  const doMil5 = await alocar('MIL5', escalaA, pronto.a, pronto.id, guarnicoes[0]!, auxiliar);
+  await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doMil5, guarnicao_id: guarnicoes[0]!, funcao_id: sapador });
+  sapadorId = sapador;
 });
 afterAll(async () => {
   await api.fechar();
@@ -107,13 +119,40 @@ describe('o painel do dia', () => {
     // os vínculos de faixa são lidos por escala que o painel percorre (medido no cenário: 3 no painel da unidade e 4 com a Grade de cima)
     expect(daUnidade.leu.vinculos).toBeLessThanOrEqual(3);
     expect(deCima.leu.vinculos).toBeLessThanOrEqual(4);
-    // antes: 65 consultas, 105 linhas e 6.381 bytes (da unidade); 79, 117 e 7.275 (com a Grade de cima)
-    expect(daUnidade.medida.consultas).toBeLessThanOrEqual(61);
-    expect(daUnidade.medida.linhas).toBeLessThanOrEqual(92);
+    // 6.219: os ocupantes da função são lidos uma consulta por faixa (4 faixas: 08–20 e 20–08 nas 2 escalas), e não uma por vaga (28 antes)
+    expect(daUnidade.leu.ocupantes).toBeLessThanOrEqual(4);
+    expect(deCima.leu.ocupantes).toBeLessThanOrEqual(4);
+    // 6.215: antes 65 consultas, 105 linhas e 6.381 bytes (da unidade); 79, 117 e 7.275 (com a Grade de cima)
+    // 6.219: antes 60 consultas, 92 linhas e 5.186 bytes (da unidade); 73, 104 e 6.080 (com a Grade de cima). Com a faixa numa consulta só, caem as consultas e as linhas; os bytes sobem um pouco (a linha agrupada leva a vaga e a conta; o painel lê os vínculos de uma escala por vez e não paga a escala de cada versão): 5.282 e 6.176
+    expect(daUnidade.medida.consultas).toBeLessThanOrEqual(36);
+    expect(daUnidade.medida.linhas).toBeLessThanOrEqual(68);
     expect(daUnidade.medida.bytesLidos).toBeLessThanOrEqual(5_300);
-    expect(deCima.medida.consultas).toBeLessThanOrEqual(75);
-    expect(deCima.medida.linhas).toBeLessThanOrEqual(104);
+    expect(deCima.medida.consultas).toBeLessThanOrEqual(49);
+    expect(deCima.medida.linhas).toBeLessThanOrEqual(80);
     expect(deCima.medida.bytesLidos).toBeLessThanOrEqual(6_200);
+  });
+});
+
+describe('a função acumulada', () => {
+  it('continua ocupando a vaga: a ABT já tem quem acumula o Sapador, a ACO não', async () => {
+    const { opcoes } = (await montarPainelDoDia(api.banco, api.ids.secao, militar.MIL1!, DIA))!;
+    const doOrdinarioDeDia = opcoes.filter((o) => o.escalaId === escalaA && o.inicio === '08:00' && o.fim === '20:00' && o.funcaoId === sapadorId);
+    expect(doOrdinarioDeDia.map((o) => o.guarnicaoId).sort()).toEqual([acoId].sort());
+    expect(doOrdinarioDeDia.map((o) => o.guarnicaoId)).not.toContain(abtId);
+  });
+});
+
+describe('a alocação com a guarnição e sem a função', () => {
+  it('não quebra o painel nem a contagem dos ocupantes (o esquema permite, e a consulta antiga a deixava de fora)', async () => {
+    const servicoId = (await api.banco.query<{ servico_id: string }>('select servico_id from turno where id = $1', [prontoA])).rows[0]!.servico_id;
+    const id = await inserir(api.banco, 'alocacao', { militar_id: militar.MIL12, escala_id: escalaA, servico_id: servicoId, turno_id: prontoA, data: DIA, guarnicao_id: abtId, funcao_id: null, origem: 'manual' });
+    try {
+      const antes = await ocupantesDasFuncoes(api.banco, escalaA, DIA, { inicio: '08:00', fim: '20:00' }, [abtId, acoId], api.ids.secao);
+      expect([...antes.keys()].every((k) => !k.endsWith('|null') && !k.endsWith('|'))).toBe(true);
+      expect((await montarPainelDoDia(api.banco, api.ids.secao, militar.MIL1!, DIA))!.opcoes.length).toBeGreaterThan(0);
+    } finally {
+      await api.banco.query('delete from alocacao where id = $1', [id]);
+    }
   });
 });
 
