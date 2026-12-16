@@ -51,7 +51,6 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 - a tela de falha das rotas sugere problema de conexão para qualquer erro e não leva o foco ao título.
 
 **Motor e contratos:**
-- ordem de antiguidade instável quando um lado não tem `ordem`;
 - o tipo `Militar` aceita campo errado (`antiguidade` em vez de `antig`);
 - o título padrão da escala pode passar de 120;
 - horário digitado errado vira horário válido na importação de TURNOS;
