@@ -338,8 +338,8 @@ function AlterarSituacao({ ficha, unidadeAtualId, aoFechar, periodo }: { ficha: 
           {jornada === 'pronto' && !equipeId && equipes.isSuccess && <p className="text-xs text-alerta">Sem equipe, o militar não entra na pré-escala do Pronto.</p>}
           {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
           <DialogFooter>
-            {/* sem a lista de seções a lotação sugerida pode ser a da tela, e não a do período: espera chegar */}
-            <Button type="submit" disabled={salvando || !desde || !secoes.data || !unidadeId}>Salvar</Button>
+            {/* sem a lista de seções a lotação sugerida pode ser a da tela, e não a do período: espera chegar; e sem as equipes o campo mostra "Sem equipe" e o salvar tiraria a do militar (6.227) */}
+            <Button type="submit" disabled={salvando || !desde || !secoes.data || !unidadeId || equipes.isLoading}>Salvar</Button>
           </DialogFooter>
         </form>
       </DialogContent>
