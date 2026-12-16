@@ -30,7 +30,6 @@ const automaticas = async (quem: Quem, unidade: string | null = sb) => {
   expect(r.status).toBe(200);
   return (await r.json()) as MissaoAutomatica[];
 };
-const doTipo = async (quem: Quem, tipo: MissaoAutomatica['tipo']) => (await automaticas(quem)).filter((m) => m.tipo === tipo);
 const militarDe = async (quem: Quem) => (await api.banco.query<{ militar_id: string }>('select militar_id from usuario where id = $1', [api.usuarios[quem]])).rows[0]!.militar_id;
 
 beforeAll(async () => {
@@ -79,7 +78,7 @@ describe('as automáticas são só as de permuta e de instrução (6.222)', () =
 });
 
 describe('as outras automáticas (6.102.4)', () => {
-  /** Uma permuta aguardando aprovação na 1ª SB, com a escala cheia nos dois meses (as vagas não atrapalham). */
+  /** Uma permuta aguardando aprovação na 1ª SB,. */
   async function permuta(numero: number) {
     for (const i of [0, 1]) for (const mes of [ATUAL, PROXIMO]) await preencher(i, mes);
     const alocacoes = (await api.banco.query<{ id: string; militar_id: string; data: string }>("select id, militar_id, to_char(data, 'YYYY-MM-DD') as data from alocacao where data = '2027-03-20' order by militar_id")).rows;

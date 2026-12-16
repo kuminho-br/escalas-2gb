@@ -5,7 +5,7 @@ import { pedir } from './cliente';
 /** As missões cadastradas que a pessoa recebeu (6.102.4). Guardadas enquanto a aba vive: ao voltar de um módulo, o painel já está no lugar. */
 export const consultaMissoes = queryOptions({ queryKey: ['missoes', 'minhas'], queryFn: () => pedir<MinhasMissoes>('GET', '/api/missoes'), retry: false, gcTime: Infinity });
 
-/** As que o sistema junta sozinho, para a unidade de trabalho: à parte, porque montar o mês das escalas demora mais. */
+/** As que o sistema junta sozinho, para a unidade de trabalho: em consulta à parte das cadastradas. */
 export const consultaMissoesAutomaticas = (unidadeId: string) =>
   queryOptions({
     queryKey: ['missoes', 'automaticas', unidadeId],

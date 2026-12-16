@@ -24,7 +24,7 @@ import { Losango } from './Losango';
 const TEMPO_DO_CARIMBO = 700;
 
 /**
- * As missões da tela inicial (6.102.4): as cadastradas e as automáticas, em consultas à parte (as automáticas demoram mais e o painel não espera). A instrução por ler só aparece a quem vê o módulo.
+ * As missões da tela inicial (6.102.4): as cadastradas e as automáticas, em consultas à parte. A instrução por ler só aparece a quem vê o módulo.
  */
 export function useMissoes(eu: Eu) {
   const minhas = useQuery(consultaMissoes);

@@ -1,4 +1,4 @@
-// As missões que o sistema junta sozinho (6.102.4): não têm tabela, são consultas. Somem quando resolvidas. A tela as pede à parte, para não esperar por elas.
+// As missões que o sistema junta sozinho (6.102.4): não têm tabela, são consultas. Somem quando resolvidas. A tela as pede à parte das cadastradas.
 import type { MissaoAutomatica } from 'contratos';
 import { GESTAO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
