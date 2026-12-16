@@ -263,6 +263,9 @@
 .of-filtro button{min-height:34px;padding:0 12px;border:1px solid var(--fio);border-radius:17px;background:transparent;color:var(--medio);font:500 var(--t13)/1 var(--texto);cursor:pointer}
 .of-filtro button[aria-pressed="true"]{border-color:var(--refl);color:var(--claro);background:var(--casco3)}
 .of-copiar{min-height:36px;padding:0 14px;border:0;background:var(--vinho);color:#fff;font:600 var(--t13)/1 var(--texto);cursor:pointer}
+.of-baixar{min-height:36px;padding:0 14px;border:1px solid var(--fio);background:transparent;color:var(--claro);font:600 var(--t13)/1 var(--texto);cursor:pointer}
+.of-baixar:disabled{opacity:.6;cursor:default}
+.of-erro{font-size:var(--t13);color:#FF9D92}
 .of-copiou{width:100%;font-size:var(--t13);color:var(--ok)}
 .of-copiou:empty{display:none}
 .of-rol{max-height:430px;overflow:auto;padding-right:6px}
@@ -285,7 +288,7 @@
 @keyframes enq-pisca{0%,35%{background:rgba(200,238,60,.26)}100%{background:transparent}}
 /* no toque, tudo o que se toca tem pelo menos 44 px */
 @media (pointer:coarse),(max-width:47.99rem){
-  .of-ver,.of-copiar,.of-filtro button,.of-votos .enq-busca,.enq-busca{min-height:44px}
+  .of-ver,.of-copiar,.of-baixar,.of-filtro button,.of-votos .enq-busca,.enq-busca{min-height:44px}
   .of-votos .enq-busca{height:44px}
   .of-filtro button{border-radius:22px}
 }

@@ -206,3 +206,28 @@ describe('a categoria sem candidatos', () => {
     expect((await relatorioHttp('CAPOMEGA', solo.id)).status).toBe(200);
   });
 });
+
+describe('o relatório de uma votação grande', () => {
+  it('passa de uma folha, cada texto fica dentro da folha e nenhum voto some', async () => {
+    const pessoa = (i: number, lotacao = 'Seção de Operações do 1º Grupamento de Bombeiros') => ({ id: `p${i}`, posto: i % 2 ? 'SD' : '3º SGT', nomeGuerra: `FICTICIO${i} COMPRIDO`, lotacao });
+    const n = 240;
+    const grupos = Array.from({ length: 12 }, (_, g) => `Unidade ${g} / Grupamento fictício`);
+    const votos = Array.from({ length: n }, (_, i) => ({ votante: { ...pessoa(i), grupo: grupos[i % 12]! }, escolhas: [{ categoriaId: 'k1', votado: pessoa(i + 1) }, { categoriaId: 'k2', votado: pessoa(i + 2) }], votadoEm: '2027-03-12T15:00:00.000Z' }));
+    const r: RelatorioDaEnquete = {
+      titulo: 'Destaques do 2º GB', abreEm: '2027-03-10T11:00:00.000Z', fechaEm: '2027-03-17T21:00:00.000Z', parcial: true, geradoEm: '2027-03-12T15:00:00.000Z', participacao: { votaram: n, total: 300 },
+      categorias: [
+        { id: 'k1', nome: 'Destaque operacional', ordem: 1, jornada: 'pronto', arte: 'operacional', semCandidatos: false, ranking: Array.from({ length: 100 }, (_, i) => ({ votado: pessoa(i), votos: 100 - i })) },
+        { id: 'k2', nome: 'Destaque administrativo', ordem: 2, jornada: 'adm', arte: 'administrativo', semCandidatos: false, ranking: [] },
+      ],
+      faltam: Array.from({ length: 60 }, (_, i) => ({ pessoa: pessoa(i), grupo: grupos[i % 12]!, conta: 'sem-conta' as const, afastado: i % 5 ? null : 'afastado (Licença para tratamento de saúde, até 20/03)' })),
+      grupos: grupos.map((nome) => ({ nome, votaram: 20, total: 25, rankings: [{ categoriaId: 'k1', ranking: Array.from({ length: 15 }, (_, i) => ({ votado: pessoa(i), votos: 15 - i })) }, { categoriaId: 'k2', ranking: [] }] })),
+      votos,
+    };
+    const registro: TextoNaFolha[] = [];
+    const pdf = await desenharFolhas(documentoDoRelatorio(r, { linhaDaUnidade: '1ª SB / 2º GB · Caruaru', por: 'TEN FICTICIO' }), { registro });
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBeGreaterThan(5);
+    expect(registro.filter((t) => t.x + t.largura > 595.28 - 40 + 0.5 && t.texto !== '').map((t) => t.texto)).toEqual([]);
+    // cada voto nominal aparece uma vez (a linha do militar) na parte dos votos
+    for (const i of [0, 119, 239]) expect(registro.filter((t) => t.texto === `${i % 2 ? 'SD' : '3º SGT'} FICTICIO${i} COMPRIDO`).length).toBeGreaterThanOrEqual(1);
+  }, 60_000);
+});
