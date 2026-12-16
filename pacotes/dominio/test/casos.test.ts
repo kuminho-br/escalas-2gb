@@ -1,6 +1,6 @@
 // Reproduz os casos gravados do protótipo (casos/<funcao_>.json) contra o motor em TypeScript.
 // funcao_ do protótipo = export funcao de src/index.ts.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as dominio from '../src/index.ts';
@@ -52,4 +52,31 @@ for (const [modulo, funcoes] of Object.entries(catalogo)) {
 
 it('toda função do catálogo tem port', () => {
   expect(pendentes).toEqual([]);
+});
+
+// 6.226: o que faria este arquivo passar com o motor (ou os casos) quebrado
+describe('os casos gravados são conferidos de verdade', () => {
+  const nomes = Object.values(catalogo).flat();
+  const doDisco = readdirSync(pastaCasos).filter((f) => f.endsWith('.json') && f !== 'catalogo.json').map((f) => f.replace(/\.json$/, ''));
+
+  it('todo arquivo de caso está no catálogo (arquivo fora dele nunca rodaria) e todo item do catálogo tem arquivo', () => {
+    expect(doDisco.filter((f) => !nomes.includes(f))).toEqual([]);
+    expect(nomes.filter((f) => !doDisco.includes(f))).toEqual([]);
+  });
+
+  it('todo caso diz o que esperar: uma saída ou um erro (sem isso, undefined == undefined passaria)', () => {
+    const sem: string[] = [];
+    for (const funcao of nomes) {
+      const { casos } = JSON.parse(readFileSync(join(pastaCasos, `${funcao}.json`), 'utf8')) as { casos: Caso[] };
+      casos.forEach((c, n) => {
+        if (!('saida' in c) && c.erro === undefined) sem.push(`${funcao} #${n}`);
+      });
+    }
+    expect(sem).toEqual([]);
+  });
+
+  it('só a novaBaseGuarnicao_ fica sem casos gravados (tem teste próprio em guarnicao.test.ts); nenhuma outra função perdeu os seus', () => {
+    const vazias = nomes.filter((f) => (JSON.parse(readFileSync(join(pastaCasos, `${f}.json`), 'utf8')) as { casos: Caso[] }).casos.length === 0);
+    expect(vazias).toEqual(['novaBaseGuarnicao_']);
+  });
 });

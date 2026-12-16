@@ -15,11 +15,7 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 
 **API e importação:**
 - unicidade de nome só na aplicação ("ABT" e "Abt" ao mesmo tempo);
-- importação de guarnições não confere tamanhos de viatura, tipo e nomes;
-- importação de CONFIGURAÇÕES e GUARNIÇÕES POR ESCALA grava mês passado que a tela recusa;
-- CNH com categoria repetida; nome da aba precisa ser exato;
-- número cru do Excel (data serial, matrícula com zero à esquerda) citado diferente do que a pessoa vê;
-- milhares de linhas na importação fazem 2 a 3 consultas por linha.
+- as importações de configurações, cotas, feriados, guarnições, serviços/escalas e ocorrências ainda não tiveram as consultas por linha medidas com o medidor do banco (`noPedido`); com milhares de linhas, cada uma pode fazer 2 a 3 consultas. A gravação do Pecúlio já está medida e feita em lote; falta medir as outras e, onde passar, levar a leitura para o lote.
 
 **Site:**
 - fechar o diálogo de criação descarta o que foi digitado sem perguntar;
@@ -30,14 +26,7 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 - a migração 0012 conta papéis encerrados e convites vencidos (só se corrige por SQL no banco real).
 
 **Motor e contratos:**
-- ordem de antiguidade instável quando um lado não tem `ordem`;
-- o tipo `Militar` aceita campo errado (`antiguidade` em vez de `antig`);
-- o título padrão da escala pode passar de 120;
-- horário digitado errado vira horário válido na importação de TURNOS;
-- código repetido entre domínio e contratos (`mesVizinho`/`somarMeses`, `TurnoPadrao`, CNH, `proximoMes` sem uso);
-- "hoje" calculado de três jeitos (`hojeRecife` na API, o navegador no site, `getFullYear` em feriados);
-- testes que passariam com o código quebrado (`distribuicao-adm.test.ts`, `casos.test.ts`, `pre-escala.test.ts`, refine de serviço repetido);
-- `postosDoModelo` devolve a lista do modelo, não uma cópia.
+- código repetido entre domínio e contratos (`mesVizinho`/`somarMeses`, `TurnoPadrao`, CNH) (refatoração, fora da conferência da 6.226).
 
 **Conferências visuais, da sandbox** (4.3 a 4.5; o código e os testes de classes já existem, falta ver nos tamanhos de tela):
 - a rolagem fixa da Grade (computador de 1440 px e celular de 390 px);

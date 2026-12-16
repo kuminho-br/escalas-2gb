@@ -27,8 +27,12 @@ describe('pré-escala com remoções', () => {
   it('removido nao volta mesmo gerando de novo sobre o que já existe', () => {
     const remocoes: Remocao[] = [{ mat: doDia12, dia: '2026-11-12', servico: 'Pronto', turno: 'A' }];
     const primeira = gerarPreEscala([], militares, { ...op, remocoes });
+    // a primeira já não traz o removido (sem isso, ele existiria e a segunda geração também não criaria nada)
+    expect(tem(primeira.novas, doDia12, '2026-11-12', 'A')).toBe(false);
     const segunda = gerarPreEscala(primeira.novas, militares, { ...op, remocoes });
     expect(segunda.novas).toEqual([]);
+    expect(segunda.puladas).toContainEqual({ chave: `${doDia12}|2026-11-12|A`, existente: 'removido' });
+    expect(tem([...primeira.novas, ...segunda.novas], doDia12, '2026-11-12', 'A')).toBe(false);
   });
 
   it('remocao de outro servico nao bloqueia', () => {
