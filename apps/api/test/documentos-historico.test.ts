@@ -58,14 +58,16 @@ describe('o histórico dos documentos gerados', () => {
     expect(new Date(lista[0]!.geradoEm).toISOString()).toBe('2026-12-02T10:00:00.000Z');
   });
 
-  it('a prévia da escala da 1ª SB não aparece para a conta da 2ª SB, a irmã, que não a abre; a publicada e o efetivo do dia, sim (6.229)', async () => {
+  it('a prévia da escala da 1ª SB não aparece para a conta da 2ª SB, a irmã, que não a abre, nem o efetivo do dia que a leva; a publicada e o efetivo do dia sem prévia, sim (6.229, C1)', async () => {
     const previa = await guardar({ previa: true, titulo: 'Escala ordinária (prévia)' }, '2026-12-03T10:00:00Z');
     const doDia = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: `${mes}-09`, previa: true, titulo: 'Efetivo do dia · 1ª SB (prévia)' }, '2026-12-04T10:00:00Z');
     const publicada = await guardar({ escalaId: escalaPublicada, titulo: 'Escala ordinária (publicada)' }, '2026-12-05T10:00:00Z');
+    const semPrevia = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: `${mes}-10`, titulo: 'Efetivo do dia · 1ª SB (sem prévia)' }, '2026-12-04T11:00:00Z');
     const deB = (await historicoDaUnidade(api.banco, daB.usuarioId, secao())).map((d) => d.id);
     expect(deB).toContain(publicada);
     expect(deB).not.toContain(previa);
-    expect(deB).toContain(doDia);
+    expect(deB).not.toContain(doDia);
+    expect(deB).toContain(semPrevia);
     const daUnidade = (await historicoDaUnidade(api.banco, gerador.usuarioId, secao())).map((d) => d.id);
     expect(daUnidade).toEqual(expect.arrayContaining([previa, doDia, publicada]));
   });

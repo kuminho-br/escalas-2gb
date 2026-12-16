@@ -410,17 +410,18 @@ describe('o PDF do efetivo do dia', () => {
     }
   });
 
-  it('o efetivo com a prévia dos oficiais, gerado por quem a vê, abre para o soldado da unidade: o PDF é a foto do que o gerador via (6.229)', async () => {
+  it('o efetivo com a prévia dos oficiais, gerado por quem a vê, NÃO abre para o soldado da unidade: o PDF não mostra a quem a regra da prévia nega (RN-118, revisão final C1)', async () => {
     const r = await api.pedir('escalante', 'POST', '/api/visualizacao/documentos', { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(22) });
     expect(r.status).toBe(201);
     const doc = (await r.json()) as DocumentoNoHistorico;
     expect(doc.previa).toBe(true);
-    expect((await daA.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(200);
+    expect((await daA.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
     const deA = (await (await daA.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[];
-    expect(deA.map((d) => d.id)).toContain(doc.id);
+    expect(deA.map((d) => d.id)).not.toContain(doc.id);
+    expect((await gerador.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(200);
   });
 
-  it('no último dia do mês, o turno das 06h do dia 1 em prévia faz o documento ser prévia, e o efetivo do dia abre para toda conta (revisão final, achado 2; 6.229)', async () => {
+  it('no último dia do mês, o turno das 06h do dia 1 em prévia faz o documento ser prévia, e o efetivo do dia abre para quem abre essa prévia, e não para a conta de outra unidade (revisão final, achado 2; C1; 6.229)', async () => {
     const r = await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: diasDoMes(mes).at(-1)! });
     expect(r.status).toBe(201);
     const doc = (await r.json()) as DocumentoNoHistorico;
@@ -431,7 +432,8 @@ describe('o PDF do efetivo do dia', () => {
     expect(turnos.map((t) => [t.titulo, t.horario])).toEqual([['Turno A', '8h às 20h'], ['Turno B', '20h às 8h']]);
     expect(turnos[1]!.guarnicoes.map((g) => [g.nome, g.horario])).toEqual([['ABT', '6h às 8h']]);
     expect(turnos[1]!.guarnicoes[0]!.linhas.flatMap((l) => (l.vaga ? [] : [[l.nome, l.servico]]))).toEqual([['SOUSA', 'Madrugada']]);
-    expect((await daB.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(200);
+    expect((await daA.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(200);
+    expect((await daB.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
   });
 
   // 6.202 (item 166): o serviço das 07h às 19h é do próprio dia, no Turno A, antes do das 08h, com o horário dele
