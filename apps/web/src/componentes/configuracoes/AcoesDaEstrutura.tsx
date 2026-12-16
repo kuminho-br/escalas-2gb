@@ -58,13 +58,16 @@ function Janela({ titulo, descricao, aoFechar, children }: { titulo: string; des
 const OpcoesDeTipo = ({ tipos }: { tipos: TipoDeUnidadeComUso[] }) => tipos.map((t) => <option key={t.codigo} value={t.codigo}>{t.nome}</option>);
 
 /** "Nova unidade abaixo de X": sigla, nome, tipo e o mês em que a unidade passa a valer. */
-export function NovaUnidadeAbaixo({ no, tipos, aoFechar }: Comum & { tipos: TipoDeUnidadeComUso[] }) {
+export function NovaUnidadeAbaixo({ no, tipos, avisoDosTipos, aoFechar }: Comum & { tipos: TipoDeUnidadeComUso[]; /** a frase de `avisoDaLista` quando a lista de tipos não carregou: sem ela o "Criar unidade" ficaria apagado sem explicação */ avisoDosTipos?: string }) {
   const atualizar = useAtualizarArvore();
   const { campos, erro, limpar, registrar } = useErros();
   const { salvando, travar } = useTrava();
   const [sigla, setSigla] = useState('');
   const [nome, setNome] = useState('');
-  const [tipo, setTipo] = useState(tipos.find((t) => t.codigo === no.tipo.codigo)?.codigo ?? tipos[0]?.codigo ?? '');
+  // o tipo é o da unidade de cima, ou o primeiro da lista, até a pessoa escolher; se a lista chega depois de a janela abrir, o tipo se preenche quando ela chega (6.223)
+  const [escolhido, setTipo] = useState<string | null>(null);
+  // a escolha só vale enquanto o tipo ainda está na lista (se alguém o apagou com a janela aberta, volta ao padrão)
+  const tipo = (escolhido && tipos.some((t) => t.codigo === escolhido) ? escolhido : null) ?? tipos.find((t) => t.codigo === no.tipo.codigo)?.codigo ?? tipos[0]?.codigo ?? '';
   const [mes, setMes] = useState(mesAtual());
   const salvar = travar(async () => {
     limpar();
@@ -82,7 +85,7 @@ export function NovaUnidadeAbaixo({ no, tipos, aoFechar }: Comum & { tipos: Tipo
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); void salvar(); }} className="grid gap-3">
         <Campo id="nu-sigla" rotulo="Sigla" erro={campos.sigla}><Input id="nu-sigla" value={sigla} onChange={(e) => setSigla(e.target.value)} maxLength={20} required autoFocus /></Campo>
         <Campo id="nu-nome" rotulo="Nome" erro={campos.nome}><Input id="nu-nome" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={80} required /></Campo>
-        <Campo id="nu-tipo" rotulo="Tipo" erro={campos.tipo}><Selecao id="nu-tipo" value={tipo} onChange={(e) => setTipo(e.target.value)}><OpcoesDeTipo tipos={tipos} /></Selecao></Campo>
+        <Campo id="nu-tipo" rotulo="Tipo" erro={campos.tipo ?? avisoDosTipos}><Selecao id="nu-tipo" value={tipo} onChange={(e) => setTipo(e.target.value)}><OpcoesDeTipo tipos={tipos} /></Selecao></Campo>
         <Campo id="nu-mes" rotulo="Vale a partir de" erro={campos.desde}><Input id="nu-mes" type="month" value={mes} onChange={(e) => setMes(e.target.value)} required /></Campo>
         <Erro texto={erro} />
         <DialogFooter>
@@ -153,10 +156,10 @@ function achatar(no: NoDaArvore, maeId: string | null = null): { no: NoDaArvore;
 }
 const dentroDe = (no: NoDaArvore): Set<string> => new Set(achatar(no).map((x) => x.no.id));
 
-/** O que uma unidade passa a herdar (ou deixa de herdar), em uma linha: "DivOp: 1 feriados, 2 serviços". */
+/** O que uma unidade passa a herdar (ou deixa de herdar), em uma linha: "DivOp: 1 feriado, 2 serviços". */
 export function fraseDaHeranca(h: HerancaDaUnidade): string {
-  const partes = [[h.parametros, 'parâmetros'], [h.feriados, 'feriados'], [h.funcoes, 'funções'], [h.servicos, 'serviços'], [h.guarnicoes, 'guarnições'], [h.escalas, 'escalas']] as const;
-  return `${h.unidadeSigla}: ${partes.filter(([n]) => n).map(([n, nome]) => `${n} ${nome}`).join(', ')}`;
+  const partes = [[h.parametros, 'parâmetro', 'parâmetros'], [h.feriados, 'feriado', 'feriados'], [h.funcoes, 'função', 'funções'], [h.servicos, 'serviço', 'serviços'], [h.guarnicoes, 'guarnição', 'guarnições'], [h.escalas, 'escala', 'escalas']] as const;
+  return `${h.unidadeSigla}: ${partes.filter(([n]) => n).map(([n, um, varios]) => `${n} ${n === 1 ? um : varios}`).join(', ')}`;
 }
 
 /**

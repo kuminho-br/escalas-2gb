@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import type { GestaoAVista, ListaDePublicacoes, ModuloEmEvidencia, ModulosDaInicial, MinhasMissoes } from 'contratos';
+import type { ListaDePublicacoes, ModuloEmEvidencia, ModulosDaInicial, MinhasMissoes } from 'contratos';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
-import { abrir, cartasProntas, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, cartasProntas, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
 import { fixarHoje } from './relogio-fixo';
 
-// 6.183: a tela inicial, versão 5: as três colunas, o bloco com a arte e a borda, a foto da unidade, o módulo em evidência e a Gestão à vista embaixo. Nomes fictícios.
+// 6.183: a tela inicial, versão 5: as três colunas, o bloco com a arte e a borda, a foto da unidade, e o módulo em evidência. Nomes fictícios.
 fixarHoje('2026-12-14');
 
 const PUBLICACOES: ListaDePublicacoes = {
@@ -13,7 +13,6 @@ const PUBLICACOES: ListaDePublicacoes = {
   ondePublicar: [],
 };
 const MISSOES: MinhasMissoes = { abertas: [], cumpridas: [], podeCadastrar: false, cadastrei: false };
-const VISTA: GestaoAVista = { perfil: 'gestao', titulo: 'Gestão à vista', aoLado: '1ª SB, agora', numeros: [{ valor: '3', legenda: 'vagas vazias', atencao: false }, { valor: '1', legenda: 'de serviço hoje', atencao: false }, { valor: '0', legenda: 'permutas aguardando', atencao: false }, { valor: '2', legenda: 'leram a instrução', atencao: false }] };
 const evid = (modulo: ModuloEmEvidencia['modulo'], ate = '2026-12-20'): ModuloEmEvidencia => ({ id: `ev-${modulo}`, modulo, ate, postoPor: 'MAJ SILVA', daUnidade: { id: 'u-1sb', sigla: '1ª SB' }, podeTirar: false });
 const arte = (): ModulosDaInicial['imagens'] => ['escalas', 'peculio', 'estrutura', 'visualizacao', 'meu-voluntariado', 'minha-ficha', 'instrucoes', 'quiz', 'configuracoes', 'laboratorio'].map((modulo) => ({ modulo, origem: 'arte', daUnidade: null, postaPor: null, postaEm: null }) as ModulosDaInicial['imagens'][number]);
 
@@ -24,7 +23,6 @@ function montar(modulos: Partial<ModulosDaInicial> = {}, extra: Parameters<typeo
     'GET /api/missoes': { status: 200, corpo: MISSOES },
     'GET /api/missoes/automaticas': { status: 200, corpo: [] },
     'GET /api/publicacoes': { status: 200, corpo: PUBLICACOES },
-    'GET /api/inicio/gestao-a-vista': { status: 200, corpo: VISTA },
     'GET /api/inicio/modulos': { status: 200, corpo: { evidencias: [], imagens: arte(), ...modulos } },
     ...extra,
   });
@@ -45,22 +43,22 @@ afterEach(() => {
 });
 
 describe('as três colunas (6.183)', () => {
-  it('missões, módulos e publicações, nessa ordem (que é a do celular), e a Gestão à vista abaixo das três', async () => {
-    montar();
+  it('missões, módulos e publicações, nessa ordem (que é a do celular), e a Gestão à vista não existe mais (6.222)', async () => {
+    const f = montar();
     const nav = await prontas();
     const missoes = await screen.findByRole('region', { name: 'Missões' });
     const publicacoes = await screen.findByRole('region', { name: 'Publicações' });
-    const vista = await screen.findByRole('region', { name: /Gestão à vista/ });
     expect(antes(missoes, nav)).toBe(true);
     expect(antes(nav, publicacoes)).toBe(true);
-    expect(antes(publicacoes, vista)).toBe(true);
-    expect(antes(missoes, vista)).toBe(true);
-    // as colunas são filhas da mesma grade `.v5-colunas`, e a Gestão à vista não está dentro dela
+    // as colunas são filhas da mesma grade `.v5-colunas`
     const colunas = nav.closest('.v5-colunas')!;
     expect(colunas).not.toBeNull();
     expect(colunas.contains(missoes)).toBe(true);
     expect(colunas.contains(publicacoes)).toBe(true);
-    expect(colunas.contains(vista)).toBe(false);
+    // a Gestão à vista saiu: nem o bloco, nem o lugar reservado, nem o pedido à API
+    expect(screen.queryByRole('region', { name: /Gestão à vista/ })).toBeNull();
+    expect(document.querySelector('[data-lugar-da-vista]')).toBeNull();
+    expect(chamadasA(f, 'GET /api/inicio/gestao-a-vista')).toBe(0);
     // a coluna das publicações é a que desce entre 720 e 1100 px (o CSS do mockup usa essa classe)
     expect(publicacoes.closest('.v5-pub')).not.toBeNull();
   });

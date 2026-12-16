@@ -83,7 +83,7 @@ async function militarDaConta(banco: Banco, usuarioId: string): Promise<string |
 
 /**
  * Os serviços do militar no mês que a Minha escala mostra (os das escalas que não são rascunho e os lançados sem escala, menos o Expediente), em ordem de dia e hora. A regra de visibilidade é esta, num
- * lugar só: a Minha escala e a "Gestão à vista" da tela inicial (6.102.6) contam a partir dela.
+ * lugar só: a Minha escala conta a partir dela.
  */
 export async function servicosDaMinhaEscala(banco: Consulta, militarId: string, mes: string): Promise<LinhaDoServico[]> {
   const { rows } = await banco.query<LinhaDoServico>(

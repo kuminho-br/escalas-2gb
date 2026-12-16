@@ -99,10 +99,8 @@ export type MissaoEnviada = {
 
 /** As que o sistema junta sozinho: somem quando resolvidas. */
 export type MissaoAutomatica =
-  | { tipo: 'vagas'; mes: string; escalaId: string; preenchidas: number; obrigatorias: number }
   | { tipo: 'permuta'; permutaId: string; numero: number; mes: string }
-  | { tipo: 'instrucao'; instrucaoId: string; titulo: string }
-  | { tipo: 'telefone' };
+  | { tipo: 'instrucao'; instrucaoId: string; titulo: string };
 
 /** Onde a pessoa pode mandar missão: as unidades (as do nível de acesso podem ser o "em nome de") e as equipes do Pronto. */
 export type AlcanceDaMissao = {

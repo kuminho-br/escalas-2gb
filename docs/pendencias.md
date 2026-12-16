@@ -43,17 +43,9 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 - milhares de linhas na importação fazem 2 a 3 consultas por linha.
 
 **Site:**
-- sessão expirada numa aba aberta há dias diz "Entre no sistema para continuar." sem dizer como;
-- erro 4xx de consulta fica uns 7 s em "Carregando…";
 - fechar o diálogo de criação descarta o que foi digitado sem perguntar;
-- clique duplo em "Copiar" (cotas e feriados) troca a mensagem;
-- menu do celular sem Esc e sem levar o foco;
-- "Incluir serviço…" age já na mudança da lista;
-- nomes acessíveis: X dos diálogos "Close", valores de mínimo e máximo, número da ordem;
-- "1 escalas"; criar ou renomear função sem pendência nem trava;
-- botão apagado sem explicar quando a consulta de postos ou tipos falha;
-- regras repetidas no site (categorias de CNH, jornadas, expressão do mês);
-- importação reaberta mostra o resultado anterior; linha de turno recriada quando o mesmo turno muda no servidor.
+- criar ou renomear função sem pendência nem trava;
+- regras repetidas no site (categorias de CNH, jornadas, expressão do mês).
 
 **Revisão final da revisão 3:**
 - `useSincronizar` deixa o campo defasado se a pessoa desfaz a edição depois de dado novo do servidor;

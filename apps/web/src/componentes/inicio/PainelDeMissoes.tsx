@@ -24,7 +24,7 @@ import { Losango } from './Losango';
 const TEMPO_DO_CARIMBO = 700;
 
 /**
- * As missões da tela inicial (6.102.4): as cadastradas e as automáticas, em consultas à parte (as automáticas demoram mais e o painel não espera). A instrução por ler só aparece a quem vê o módulo.
+ * As missões da tela inicial (6.102.4): as cadastradas e as automáticas, em consultas à parte. A instrução por ler só aparece a quem vê o módulo.
  */
 export function useMissoes(eu: Eu) {
   const minhas = useQuery(consultaMissoes);
@@ -138,14 +138,6 @@ export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas, em
               <Link {...linkDaAutomatica(m)} className="group grid min-h-11 grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 rounded-xs py-2 hover:bg-casco2">
                 <span className="text-corpo font-semibold">{textoDaAutomatica(m)}</span>
                 <ChevronRight aria-hidden className="size-4 text-apagado group-hover:text-tinta" />
-                {m.tipo === 'vagas' && (
-                  <span className="col-span-2 flex items-center gap-2">
-                    <span aria-hidden className="h-1 min-w-0 flex-1 overflow-hidden bg-casco3">
-                      <span className="block h-full bg-linear-to-r from-alerta to-brasa" style={{ width: `${m.obrigatorias ? Math.round((100 * m.preenchidas) / m.obrigatorias) : 0}%` }} />
-                    </span>
-                    <span className="font-numero text-corpo leading-none font-bold text-brasa tabular-nums">{`${m.preenchidas}/${m.obrigatorias}`}</span>
-                  </span>
-                )}
               </Link>
             </li>
           ))}

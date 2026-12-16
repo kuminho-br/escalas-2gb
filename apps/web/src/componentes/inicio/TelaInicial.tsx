@@ -6,7 +6,7 @@ import type { AcessosDaPessoa, CartaContada, MinhaEnquete } from 'contratos';
 import { consultaMinhaEnquete, estadoDaCarta, type EstadoDaCartaDaEnquete } from '@/api/enquete';
 import type { Eu } from '@/api/eu';
 import { consultaAvisos } from '@/api/avisos';
-import { consultaAcessos, consultaGestaoAVista, consultaModulosDaInicial } from '@/api/inicio';
+import { consultaAcessos, consultaModulosDaInicial } from '@/api/inicio';
 import { consultaMeuPedido } from '@/api/pedidos-da-ficha';
 import { consultaMinhasPermutas, consultaMuralDaInicial } from '@/api/permutas';
 import { consultaProximosServicos } from '@/api/visualizacao';
@@ -19,14 +19,12 @@ import { ProximosServicos } from '@/componentes/inicio/ProximosServicos';
 import { LinksUteis } from '@/componentes/inicio/LinksUteis';
 import { textoDaFaixa } from '@/componentes/minha-escala/texto';
 import { Losango } from '@/componentes/inicio/Losango';
-import { GestaoAVista } from '@/componentes/inicio/GestaoAVista';
 import { FogoNoAlto } from '@/componentes/inicio/FogoNoAlto';
 import { PainelDeMissoes, useMissoes } from '@/componentes/inicio/PainelDeMissoes';
 import { PainelDePublicacoes, usePublicacoes } from '@/componentes/inicio/PainelDePublicacoes';
 import { JanelaDaPublicacao } from '@/componentes/publicacoes/JanelaDaPublicacao';
 import { ARTE_DAS_INSTRUCOES, AtalhoDeInstrucoes } from '@/componentes/instrucoes/AtalhoDeInstrucoes';
 import { AvisoDeSalaAberta } from '@/componentes/quiz/AvisoDeSalaAberta';
-import { FaixaRefletiva } from '@/componentes/FaixaRefletiva';
 import { CartaoLaboratorio } from '@/laboratorio/CartaoLaboratorio';
 import { FerramentasEmTeste } from '@/laboratorio/FerramentasEmTeste';
 import { useModoLaboratorio } from '@/laboratorio/useModoLaboratorio';
@@ -96,9 +94,6 @@ export function TelaInicial({ eu }: { eu: Eu }) {
   const daFaixa = { 'data-chegada': chegadaDosCartoes, style: atrasoDaChegada(ATRASO_DA_CHEGADA.proximos, chegadaDosCartoes) };
   // as missões (6.102.4): o painel na coluna da direita, e o losango nas cartas dos módulos que resolvem as automáticas
   const missoes = useMissoes(eu);
-  // a gestão à vista (6.102.6): embaixo dos módulos, na coluna da esquerda; pedida à parte; sem resposta, ou com a resposta nula (conta sem nível e sem militar), a seção não aparece
-  const vista = useQuery(consultaGestaoAVista(eu.unidade.id));
-  const dadosDaVista = vista.data && Array.isArray(vista.data.numeros) ? vista.data : null;
   // as publicações (6.102.5), abaixo das missões na mesma coluna
   const publicacoes = usePublicacoes();
   const [publicando, setPublicando] = useState(false);
@@ -194,13 +189,6 @@ export function TelaInicial({ eu }: { eu: Eu }) {
       )}
       </div>
       </div>
-      {/* a gestão à vista (6.102.6) desce para baixo das colunas (6.183); até a resposta chegar o lugar fica reservado, com a faixa refletiva, para a tela não pular */}
-      {dadosDaVista ? (
-        <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.resto, chegadaDosCartoes)} className="cartao-da-chegada min-w-0 pb-8 md:pb-10"><GestaoAVista dados={dadosDaVista} /></div>
-      ) : vista.isPending ? (
-        // no celular o lugar tem a altura do que vem: quatro números em duas linhas, ou três numa só no Laboratório (6.205)
-        <div aria-hidden="true" data-lugar-da-vista className={cn('chanfrado mb-8 bg-casco/60 p-4 md:mb-10 md:h-32', emLaboratorio ? 'h-32' : 'h-56')}><FaixaRefletiva modo="enchendo" tamanho="fina" /></div>
-      ) : null}
       <RodapeDaInicial eu={eu} chegada={chegadaDosCartoes} />
       {/* a janela de publicar (6.102.5): ao publicar, abre a publicação nova */}
       {publicando && publicacoes.dados && (
@@ -253,7 +241,7 @@ const chaveDaCarta = ({ modulo }: Carta) => (typeof modulo === 'string' ? modulo
 
 /** Quantas missões automáticas a carta resolve (a das Instruções continua com a marca âmbar própria). */
 const pendentesDaCarta = (chave: string, automaticas: MissaoAutomatica[]) =>
-  automaticas.filter((m) => (chave === 'escalas' ? m.tipo === 'vagas' || m.tipo === 'permuta' : chave === 'minha-ficha' && m.tipo === 'telefone')).length;
+  automaticas.filter((m) => chave === 'escalas' && m.tipo === 'permuta').length;
 
 const CLASSE_DO_TAMANHO: Record<TamanhoDaCarta, string> = { grande: 'col-span-2 row-span-2', largo: 'col-span-2', normal: '' };
 

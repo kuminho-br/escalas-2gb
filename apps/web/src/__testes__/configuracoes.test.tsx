@@ -547,6 +547,15 @@ describe('meta de ativação', () => {
     await vi.waitFor(() => expect(corpoEnviado(f, `PUT ${META}`)).toEqual({ desde: hoje(), guarnicoes: ['g2', 'g1'] }));
   });
 
+  it('o número de cada guarnição na ordem de ativação tem nome para leitor de tela: "Posição N"', async () => {
+    abaMeta({}, GESTOR);
+    await screen.findByRole('checkbox', { name: 'ABT' });
+    await userEvent.click(screen.getByRole('checkbox', { name: 'ACO' }));
+    const lista = screen.getByRole('list', { name: 'Ordem de ativação' });
+    expect(within(lista).queryAllByRole('img')).toHaveLength(0);
+    expect(within(lista).getAllByText(/^Posição \d$/).map((n) => n.textContent)).toEqual(['Posição 1', 'Posição 2']);
+  });
+
   it('a data não aceita dia que já passou', async () => {
     abaMeta({}, GESTOR);
     expect(await screen.findByLabelText('Vale a partir de')).toHaveAttribute('min', hoje());

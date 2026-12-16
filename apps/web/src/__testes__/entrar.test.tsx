@@ -22,7 +22,7 @@ describe('entrar depois de uma sessão que terminou', () => {
   it('mostra o aviso e, depois de entrar, volta para a página em que a pessoa estava (Review Focus 1)', async () => {
     const api = simularApi({ '/api/eu': { status: 401 } });
     const router = abrir(`/entrar?sessao=terminou&voltar=${encodeURIComponent('/militares?busca=x')}`);
-    expect(await screen.findByText('Sua sessão terminou. Entre de novo.')).toBeInTheDocument();
+    expect(await screen.findByText('A sua sessão terminou. Entre de novo com o seu e-mail e a sua senha para continuar.')).toBeInTheDocument();
     depoisDeEntrar(api);
     await preencherEEntrar();
     await waitFor(() => expect(router.state.location.pathname).toBe('/militares'));
@@ -32,7 +32,7 @@ describe('entrar depois de uma sessão que terminou', () => {
   it.each(['https://mal.test/x', '//mal.test/x', '/\\mal.test'])('um voltar que não é um caminho interno (%s) é ignorado e vai para a página inicial', async (voltar) => {
     const api = simularApi({ '/api/eu': { status: 401 } });
     const router = abrir(`/entrar?sessao=terminou&voltar=${encodeURIComponent(voltar)}`);
-    await screen.findByText('Sua sessão terminou. Entre de novo.');
+    await screen.findByText('A sua sessão terminou. Entre de novo com o seu e-mail e a sua senha para continuar.');
     depoisDeEntrar(api);
     await preencherEEntrar();
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
@@ -41,14 +41,14 @@ describe('entrar depois de uma sessão que terminou', () => {
   it('o aviso é um alerta, para o leitor de tela anunciar na hora', async () => {
     simularApi({ '/api/eu': { status: 401 } });
     abrir('/entrar?sessao=terminou');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Sua sessão terminou. Entre de novo.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('A sua sessão terminou. Entre de novo com o seu e-mail e a sua senha para continuar.');
   });
 
   it('sem sessao=terminou (quem nunca entrou) não mostra o aviso (Review Focus 2)', async () => {
     simularApi({ '/api/eu': { status: 401 } });
     abrir('/entrar');
     await screen.findByLabelText('E-mail');
-    expect(screen.queryByText('Sua sessão terminou. Entre de novo.')).toBeNull();
+    expect(screen.queryByText('A sua sessão terminou. Entre de novo com o seu e-mail e a sua senha para continuar.')).toBeNull();
   });
 });
 

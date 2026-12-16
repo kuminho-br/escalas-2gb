@@ -140,7 +140,8 @@ export function OrdemDeEscalacao({ escalaId, unidadeId, mes, dados, soLeitura = 
                 const v = porChave.get(k)!;
                 return (
                   <li key={k} className="flex items-center gap-1.5 text-sm">
-                    <span className="w-6 text-right font-cond font-semibold">{i + 1}</span>
+                    <span aria-hidden="true" className="w-6 text-right font-cond font-semibold">{i + 1}</span>
+                    <span className="sr-only">{`Posição ${i + 1}`}</span>
                     <span className="min-w-0 flex-1">{nomeDaVaga(v)}</span>
                     {!soLeitura && (
                       <>
