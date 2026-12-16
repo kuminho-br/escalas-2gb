@@ -61,3 +61,31 @@ describe('CNH repetida e nome da aba', () => {
     expect(sem.corpo.erro).toBe('A planilha não tem a aba "GUARNIÇÕES". Baixe o modelo na tela de importação e cole os dados nele, ou confira o nome da aba.');
   });
 });
+
+describe('número cru do Excel: a importação cita o que a pessoa vê', () => {
+  const CAB_P = ['MATRÍCULA', 'POSTO/GRAD', 'NOME DE GUERRA', 'LOTAÇÃO'];
+  async function previaDoPeculio(linhas: { numero: number; formato: string }[]) {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('PECÚLIO');
+    ws.addRow(CAB_P);
+    linhas.forEach((l, i) => {
+      const r = ws.addRow([l.numero, 'SD', `FORMATO${i}`, '1ª SB']);
+      r.getCell(1).numFmt = l.formato;
+    });
+    const arquivo = new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer).slice().buffer;
+    const r = await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/importacao/peculio`, formulario(arquivo));
+    expect(r.status).toBe(200);
+    return r.json();
+  }
+
+  it('a matrícula numérica com zeros à esquerda do formato vale como aparece na célula, e a recusa cita o mesmo texto', async () => {
+    const p = await previaDoPeculio([
+      { numero: 123456, formato: '0000000' }, // a pessoa vê 0123456
+      { numero: 99, formato: '00000' }, // a pessoa vê 00099
+      { numero: 1234567, formato: '000000-0' }, // a pessoa vê 123456-7
+    ]);
+    expect(p.problemas.map((x: { mensagem: string }) => x.mensagem)).toEqual(['Matrícula inválida: "00099".']);
+    expect(p.avisos.join('\n')).toContain('Matrícula 0123456 corrigida para 012345-6 (linha 2).');
+    expect(p.novos.map((n: { chave: string }) => n.chave)).toEqual(['012345-6', '123456-7']);
+  });
+});

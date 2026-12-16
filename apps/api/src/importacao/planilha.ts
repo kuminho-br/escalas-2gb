@@ -19,10 +19,30 @@ const ehDataDoExcel = (cel: ExcelJS.Cell) => {
   return v instanceof Date || (v != null && typeof v === 'object' && 'result' in v && v.result instanceof Date);
 };
 
+/**
+ * O inteiro como a célula o mostra quando o formato é só de zeros e separadores ('0000000', '000000-0'): o ExcelJS devolve o número cru, e a matrícula
+ * 0123456 chegaria como 123456, diferente do que a pessoa vê. Qualquer outro formato fica como o número cru.
+ */
+function numeroComoVisto(n: number, formato: string | undefined): string {
+  if (!formato || !Number.isInteger(n) || n < 0 || !/^[0.\-/ ]*0[0.\-/ ]*$/.test(formato)) return String(n);
+  let digitos = String(n);
+  let visto = '';
+  for (let i = formato.length - 1; i >= 0; i--) {
+    if (formato[i] !== '0') {
+      visto = formato[i] + visto;
+      continue;
+    }
+    visto = (digitos.slice(-1) || '0') + visto;
+    digitos = digitos.slice(0, -1);
+  }
+  return digitos + visto;
+}
+
 function textoDaCelula(cel: ExcelJS.Cell): string {
   const v = cel.value;
   if (v == null) return '';
   if (v instanceof Date) return textoDaData(v);
+  if (typeof v === 'number') return numeroComoVisto(v, cel.numFmt);
   if (typeof v === 'object' && 'result' in v) {
     const r = v.result;
     if (r instanceof Date) return textoDaData(r);
