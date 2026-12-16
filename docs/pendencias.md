@@ -4,9 +4,6 @@ Achadas nas revisões e nas validações, ainda sem entrega. Quem cuida: PLANEJA
 
 Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6.15 a 6.18, e saem daqui quando cada uma for mesclada.
 
-
-**Rastreio por dia (6.5)** (PR #104): a Grade não marca o choque entre o último dia de um período e o primeiro do seguinte, porque cada período é uma linha e cada linha só vê as alocações dos seus dias (`apps/api/src/grade/grade.ts`, `montarLinha`); o painel do dia mostra o choque. Fica para depois da 6.219, que mexe no mesmo arquivo.
-
 **Escala dos oficiais (P1.3)** (lista no PR #102): a tela não recarrega após um 409; o item "Oficiais" não olha o papel na unidade escolhida; o diálogo de troca e as células com pouca informação para o leitor de tela; pequenas diferenças do mockup.
 
 **Contas e papéis (6.1):**
