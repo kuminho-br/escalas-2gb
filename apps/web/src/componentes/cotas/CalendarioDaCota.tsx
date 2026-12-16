@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { corLegivel } from '@/lib/cores';
 import { mesPorExtenso, somarMeses, type Cota, type DiaDaCota } from 'contratos';
 import { diaDaSemana, diasDoMes } from 'dominio';
 import { Popover } from 'radix-ui';
@@ -254,7 +255,7 @@ function Dia({ data, meta, cor, feriado, escolhido, aoEscolher }: { data: string
       {meta > 0 && (
         <>
           <span aria-hidden className="font-cond text-nome font-semibold tabular-nums">{meta}</span>
-          <span aria-hidden className="absolute inset-x-1.5 bottom-0.5 h-0.5 rounded-full" style={{ backgroundColor: cor }} />
+          <span aria-hidden className="absolute inset-x-1.5 bottom-0.5 h-0.5 rounded-full" style={{ backgroundColor: corLegivel(cor).fundo }} />
         </>
       )}
     </button>

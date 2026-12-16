@@ -14,6 +14,7 @@ import { ExportarCotas } from '@/componentes/cotas/ExportarCotas';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
 import { QuadradoDaCor } from '@/componentes/QuadradoDaCor';
+import { corLegivel } from '@/lib/cores';
 import { Selecao } from '@/componentes/Selecao';
 import { useDescartarDigitado } from '@/componentes/DescartarDigitado';
 import { Button } from '@/componentes/ui/button';
@@ -220,7 +221,7 @@ function LinhaCota({ c, comAcoes, aoEditar, aoRemover, unidadeId }: { c: Cota; c
             >
               <div
                 className={passou ? 'h-full bg-alerta' : 'h-full'}
-                style={{ width: `${Math.min(100, (usadas / c.disponivel) * 100)}%`, backgroundColor: passou ? undefined : c.cor }}
+                style={{ width: `${Math.min(100, (usadas / c.disponivel) * 100)}%`, backgroundColor: passou ? undefined : corLegivel(c.cor).fundo }}
               />
             </div>
             <span className={passou ? 'font-medium text-alerta' : ''}>{usadas} de {c.disponivel}</span>
