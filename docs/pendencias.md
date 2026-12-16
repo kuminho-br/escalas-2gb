@@ -52,7 +52,7 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 
 **Motor e contratos:**
 - código repetido entre domínio e contratos (`mesVizinho`/`somarMeses`, `TurnoPadrao`, CNH);
-- testes que passariam com o código quebrado (`casos.test.ts`, refine de serviço repetido);
+- testes que passariam com o código quebrado (`casos.test.ts`);
 
 **Da entrega 4.3:**
 - a mensagem 503 do aviso de migração traz comando de terminal e cita o banco de teste, e devolve os nomes dos arquivos de migração a quem não está logado;
