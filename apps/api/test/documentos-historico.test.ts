@@ -10,6 +10,7 @@ import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 let api: ApiDeTeste;
 let outraSecao: string;
 let escala: string;
+let escalaPublicada: string;
 let gerador: Pessoa;
 let daB: Pessoa;
 const mes = somarMeses(hojeRecife().slice(0, 7), 1);
@@ -34,6 +35,9 @@ beforeAll(async () => {
   outraSecao = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
   escala = await inserir(api.banco, 'escala', { unidade_id: secao(), nome: 'Ordinária', titulo: 'Escala ordinária', militares_doc: 'todos', dias_doc: 'todos' });
   await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, 'previa', false)", [escala, `${mes}-01`]);
+  // 6.229: o PDF abre para quem abre a escala; a prévia da escala acima só para quem a vê, e esta, publicada, para toda conta
+  escalaPublicada = await inserir(api.banco, 'escala', { unidade_id: secao(), nome: 'Publicada', titulo: 'Escala publicada', militares_doc: 'todos', dias_doc: 'todos' });
+  await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, 'publicada', false)", [escalaPublicada, `${mes}-01`]);
   gerador = await entrarComo(api, { matricula: '100981-1', nome: 'FICTICIO', posto: '2º SGT' });
   await lotar(gerador, secao());
   daB = await entrarComo(api, { matricula: '100982-2', nome: 'DASEGUNDA' });
@@ -54,14 +58,14 @@ describe('o histórico dos documentos gerados', () => {
     expect(new Date(lista[0]!.geradoEm).toISOString()).toBe('2026-12-02T10:00:00.000Z');
   });
 
-  it('a prévia da 1ª SB não aparece para a conta da 2ª SB, a irmã; a publicada, sim', async () => {
+  it('a prévia da escala da 1ª SB não aparece para a conta da 2ª SB, a irmã, que não a abre; a publicada e o efetivo do dia, sim (6.229)', async () => {
     const previa = await guardar({ previa: true, titulo: 'Escala ordinária (prévia)' }, '2026-12-03T10:00:00Z');
     const doDia = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: `${mes}-09`, previa: true, titulo: 'Efetivo do dia · 1ª SB (prévia)' }, '2026-12-04T10:00:00Z');
-    const publicada = await guardar({ titulo: 'Escala ordinária (publicada)' }, '2026-12-05T10:00:00Z');
+    const publicada = await guardar({ escalaId: escalaPublicada, titulo: 'Escala ordinária (publicada)' }, '2026-12-05T10:00:00Z');
     const deB = (await historicoDaUnidade(api.banco, daB.usuarioId, secao())).map((d) => d.id);
     expect(deB).toContain(publicada);
     expect(deB).not.toContain(previa);
-    expect(deB).not.toContain(doDia);
+    expect(deB).toContain(doDia);
     const daUnidade = (await historicoDaUnidade(api.banco, gerador.usuarioId, secao())).map((d) => d.id);
     expect(daUnidade).toEqual(expect.arrayContaining([previa, doDia, publicada]));
   });
@@ -75,7 +79,7 @@ describe('o histórico dos documentos gerados', () => {
 
   // 6.161.4 (Review Focus 2): as prévias que a conta não vê não escondem o documento que ela vê
   it('mais de 100 prévias escondidas, mais novas que um documento publicado: o publicado aparece', async () => {
-    const publicado = await guardar({ titulo: 'Publicada antes das prévias' }, '2026-12-11T08:00:00Z');
+    const publicado = await guardar({ escalaId: escalaPublicada, titulo: 'Publicada antes das prévias' }, '2026-12-11T08:00:00Z');
     for (let i = 0; i < 120; i++) await guardar({ previa: true, titulo: `Prévia ${i}` }, new Date(Date.UTC(2026, 11, 11, 9, i)).toISOString());
     const daB_ = (await historicoDaUnidade(api.banco, daB.usuarioId, secao())).map((d) => d.id);
     expect(daB_).toContain(publicado);

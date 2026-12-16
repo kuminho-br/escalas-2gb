@@ -31,6 +31,8 @@ let virada: string;
 let abt: string;
 let daA: Pessoa;
 let daB: Pessoa;
+// 6.229: quem gera é quem confecciona (nível de acesso de auxiliar na 1ª SB); as contas daA e daB só leem
+let gerador: Pessoa;
 // o relógio das rotas: o de verdade, até um teste fixar a hora (6.161.4)
 let relogio: Date | null = null;
 const funcao: Record<string, string> = {};
@@ -108,6 +110,7 @@ beforeAll(async () => {
   await alocar('SOUSA', virada, 'Madrugada', `${somarMeses(mes, 1)}-01`);
   daA = await conta('100991-1', 'DAPRIMEIRA', secao());
   daB = await conta('100992-2', 'DASEGUNDA', outraSecao);
+  gerador = await entrarComo(api, { matricula: '100993-3', nome: 'GERADOR', nivel: { papel: 'escalante', unidadeId: secao() } });
 });
 afterAll(async () => {
   await api.fechar();
@@ -118,10 +121,10 @@ beforeEach(() => {
 
 describe('o PDF da escala do mês', () => {
   it('gerar a publicada responde 201 com o documento, e o histórico da unidade o lista', async () => {
-    const r = await gerar(daB, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+    const r = await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
     expect(r.status).toBe(201);
     const doc = (await r.json()) as DocumentoNoHistorico;
-    expect(doc).toMatchObject({ tipo: 'escala_do_mes', titulo: 'Escala Ordinária Caruaru', referencia: `${mes}-01`, previa: false, por: 'SD DASEGUNDA' });
+    expect(doc).toMatchObject({ tipo: 'escala_do_mes', titulo: 'Escala Ordinária Caruaru', referencia: `${mes}-01`, previa: false, por: 'SD GERADOR' });
     const lista = (await (await daA.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[];
     expect(lista.map((d) => d.id)).toContain(doc.id);
   });
@@ -130,7 +133,7 @@ describe('o PDF da escala do mês', () => {
   it('a hora do rodapé do PDF e o geradoEm do histórico são a mesma, a do relógio da rota', async () => {
     relogio = new Date('2026-12-11T17:32:00.000Z'); // 14h32 em Recife
     try {
-      const doc = (await (await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes })).json()) as DocumentoNoHistorico;
+      const doc = (await (await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes })).json()) as DocumentoNoHistorico;
       expect(ultimo().rodape.geradoEm).toBe('11/12/2026 às 14:32');
       expect(doc.geradoEm).toBe('2026-12-11T17:32:00.000Z');
       const lista = (await (await daA.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[];
@@ -141,7 +144,7 @@ describe('o PDF da escala do mês', () => {
   });
 
   it('o PDF baixado começa com %PDF e tem o nome do arquivo sem acento nem espaço', async () => {
-    const doc = (await (await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes })).json()) as DocumentoNoHistorico;
+    const doc = (await (await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes })).json()) as DocumentoNoHistorico;
     const r = await daB.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`);
     expect(r.status).toBe(200);
     expect(r.headers.get('Content-Type')).toBe('application/pdf');
@@ -150,7 +153,7 @@ describe('o PDF da escala do mês', () => {
   });
 
   it('"Todos" no cadastro: a vaga sem ninguém sai com o traço, e não há mais a lista dos militares (6.161.2)', async () => {
-    await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+    await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
     const d = ultimo();
     expect(d.titulo).toBe('Escala Ordinária Caruaru');
     expect(d.subtitulo).toMatch(/ · 2 dias com escalados$/);
@@ -180,24 +183,24 @@ describe('o PDF da escala do mês', () => {
     });
     it('com o militar e a função, a assinatura traz "NOME COMPLETO · Posto" e a função', async () => {
       await assinante(ordinaria, assina, 'Comandante da 1ª SB');
-      await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
       expect(ultimo().assinatura).toEqual({ nome: 'JOAO DA SILVA ASSINA', posto: 'SD', cargo: 'Comandante da 1ª SB' });
     });
     it('com o militar e sem a função, só a primeira linha', async () => {
       await assinante(ordinaria, assina, null);
-      await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
       expect(ultimo().assinatura).toEqual({ nome: 'JOAO DA SILVA ASSINA', posto: 'SD', cargo: null });
     });
     it('sem o militar, "Comandante da {sigla}", e a função digitada é ignorada', async () => {
       await assinante(ordinaria, null, 'Chefe da seção');
-      await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
       expect(ultimo().assinatura).toEqual({ nome: null, posto: null, cargo: 'Comandante da 1ª SB' });
     });
     it('o militar sem nome completo assina pelo nome de guerra', async () => {
       await api.banco.query('update militar set nome_completo = null where id = $1', [assina]);
       try {
         await assinante(ordinaria, assina, null);
-        await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+        await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
         expect(ultimo().assinatura).toMatchObject({ nome: 'ASSINA', posto: 'SD' });
       } finally {
         await api.banco.query("update militar set nome_completo = 'JOAO DA SILVA ASSINA' where id = $1", [assina]);
@@ -207,7 +210,7 @@ describe('o PDF da escala do mês', () => {
       const apagado = await inserir(api.banco, 'militar', { matricula: '107777-7', posto_grad_id: (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id, nome_guerra: 'APAGADO', de_teste: true });
       await assinante(ordinaria, apagado, 'Comandante');
       await api.banco.query('delete from militar where id = $1', [apagado]);
-      await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
       expect(ultimo().assinatura).toEqual({ nome: null, posto: null, cargo: 'Comandante da 1ª SB' });
     });
     it('a escala que desce da unidade de cima não imprime o assinante da dona na de baixo: lá sai "Comandante da {sigla}" (revisão final)', async () => {
@@ -230,13 +233,13 @@ describe('o PDF da escala do mês', () => {
   it('o cabeçalho diz a unidade e a de cima, a cidade e a próxima unidade de cima que aparece (achada pela posição na árvore, não pelo tipo)', async () => {
     await api.banco.query("update unidade set cidade = 'Caruaru', uf = 'PE' where id = $1", [secao()]);
     const acima = (await api.banco.query<{ sigla: string }>('select m.sigla from unidade g join unidade m on m.id = g.mae_id where g.id = $1', [api.ids.gb])).rows[0]!.sigla;
-    await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+    await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
     expect(ultimo().cabecalho.linhaDaUnidade).toBe(`1ª SB / 2º GB · Caruaru · ${acima}`);
     await api.banco.query('update unidade set cidade = null, uf = null where id = $1', [secao()]);
   });
 
   it('"Só os escalados" no cadastro: só as linhas com militar; o dia vazio leva uma linha só, com traço (6.161.2)', async () => {
-    await gerar(daA, { tipo: 'escala_do_mes', escalaId: completa, mes });
+    await gerar(gerador, { tipo: 'escala_do_mes', escalaId: completa, mes });
     const d = ultimo();
     expect(d.subtitulo).toMatch(/ · todos os dias do mês$/);
     const tabela = d.blocos.find((b) => b.tipo === 'tabela-do-mes');
@@ -247,13 +250,13 @@ describe('o PDF da escala do mês', () => {
     expect(doDia(1)).toEqual([{ funcao: '', posto: '', nome: '', matricula: '' }]);
   });
 
-  it('a prévia: a conta da unidade gera com a marca; a da irmã recebe 404 ao gerar e ao baixar, e o histórico dela não a lista', async () => {
-    const r = await gerar(daA, { tipo: 'escala_do_mes', escalaId: jes, mes });
+  it('a prévia: quem confecciona gera com a marca; a conta da irmã recebe 403 ao gerar e 404 ao baixar, e a lista dela não a traz', async () => {
+    const r = await gerar(gerador, { tipo: 'escala_do_mes', escalaId: jes, mes });
     expect(r.status).toBe(201);
     const doc = (await r.json()) as DocumentoNoHistorico;
     expect(doc.previa).toBe(true);
     expect(ultimo().cabecalho.estado).toEqual({ previa: true, sigla: '1ª SB', aviso: true });
-    expect((await gerar(daB, { tipo: 'escala_do_mes', escalaId: jes, mes })).status).toBe(404);
+    expect((await gerar(daB, { tipo: 'escala_do_mes', escalaId: jes, mes })).status).toBe(403);
     expect((await daB.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
     const deB = (await (await daB.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[];
     expect(deB.map((x) => x.id)).not.toContain(doc.id);
@@ -276,7 +279,7 @@ describe('a tabela da guarnição no PDF segue a ordem da antiguidade (6.180)', 
       ids.push(await inserir(api.banco, 'alocacao', { militar_id: novos[nome], escala_id: ordinaria, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno, data: dia(25), origem: 'manual', guarnicao_id: abt, funcao_id: funcao.Chefe }));
     }
     try {
-      await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
       const tabela = ultimo().blocos.find((b) => b.tipo === 'tabela-do-mes')!;
       const linhas = tabela.tipo === 'tabela-do-mes' ? tabela.dias.find((x) => x.dia === 25)!.turnos[0]!.linhas : [];
       expect(linhas.map((l) => [l.funcao, l.nome])).toEqual([['Chefe', 'CHEFE'], ['Chefe', 'ANTIGO'], ['Chefe', 'MODERNO'], ['Chefe', 'SEM'], ['Motorista', '']]);
@@ -299,7 +302,7 @@ describe('o resumo por militar no PDF da escala do mês (6.173)', () => {
     // na tabela o ROCHA aparece primeiro (dia 3), mas o SOUSA é o mais antigo
     await api.banco.query('update militar set antiguidade = case id when $1 then 1 when $2 then 5 end where id in ($1, $2)', [militar.SOUSA, militar.ROCHA]);
     try {
-      await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
       expect(ultimo().blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes', 'resumo']);
       // só os serviços desta escala: o ROCHA tem outros na Virada e nos oficiais, que não entram
       expect(linhasDoResumo()).toEqual([
@@ -312,14 +315,14 @@ describe('o resumo por militar no PDF da escala do mês (6.173)', () => {
   });
 
   it('o resumo não depende de "Militares no documento": com "só os escalados" ele também vem', async () => {
-    await gerar(daA, { tipo: 'escala_do_mes', escalaId: completa, mes });
+    await gerar(gerador, { tipo: 'escala_do_mes', escalaId: completa, mes });
     expect(linhasDoResumo()).toEqual([{ posto: 'SD', nome: 'SOUSA', matricula: expect.any(String), servicos: [{ dia: 5, turno: '1º' }] }]);
   });
 
   it('com "Resumo por militar no documento" em Não, o PDF fica como antes: só a tabela', async () => {
     await api.banco.query('update escala set resumo_por_militar = false where id = $1', [ordinaria]);
     try {
-      await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
       expect(ultimo().blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes']);
     } finally {
       await api.banco.query('update escala set resumo_por_militar = true where id = $1', [ordinaria]);
@@ -330,19 +333,19 @@ describe('o resumo por militar no PDF da escala do mês (6.173)', () => {
     const vazia = await inserir(api.banco, 'escala', { unidade_id: secao(), nome: 'Vazia', titulo: 'Escala Vazia', militares_doc: 'todos', dias_doc: 'todos' });
     await inserir(api.banco, 'escala_servico', { escala_id: vazia, servico_id: servico.Pronto!.id, ordem: 1 }, 'escala_id');
     await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao, mudou_em) values ($1, $2::date, 'publicada', false, '2026-11-28T15:00:00Z')", [vazia, `${mes}-01`]);
-    expect((await gerar(daA, { tipo: 'escala_do_mes', escalaId: vazia, mes })).status).toBe(201);
+    expect((await gerar(gerador, { tipo: 'escala_do_mes', escalaId: vazia, mes })).status).toBe(201);
     expect(ultimo().blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes']);
     expect(linhasDoResumo()).toBeNull();
   });
 
   it('a prévia leva o resumo, com o carimbo no cabeçalho', async () => {
-    await gerar(daA, { tipo: 'escala_do_mes', escalaId: jes, mes });
+    await gerar(gerador, { tipo: 'escala_do_mes', escalaId: jes, mes });
     expect(ultimo().cabecalho.estado).toEqual({ previa: true, sigla: '1ª SB', aviso: true });
     expect(linhasDoResumo()).toEqual([{ posto: 'SD', nome: 'SOUSA', matricula: expect.any(String), servicos: [{ dia: 20, turno: '1º' }] }]);
   });
 
   it('o PDF do efetivo do dia não leva o resumo', async () => {
-    const r = await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(14) });
+    const r = await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(14) });
     expect(r.status).toBe(201);
     expect(ultimo().blocos.map((b) => b.tipo)).not.toContain('resumo');
   });
@@ -350,14 +353,14 @@ describe('o resumo por militar no PDF da escala do mês (6.173)', () => {
 
 describe('o PDF do efetivo do dia', () => {
   it('o dia sem nada visível responde 400 com a frase, e não guarda documento', async () => {
-    const r = await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(21) });
+    const r = await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(21) });
     expect(r.status).toBe(400);
     expect(((await r.json()) as { erro: string }).erro).toBe('Nenhuma escala está aberta para você neste dia.');
     expect(desenhados).toHaveLength(0);
   });
 
   it('cada cartão obedece aos "Dias no documento" da escala dele: com "só os dias com escalados", só a guarnição ativada entra', async () => {
-    const r14 = await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(14) });
+    const r14 = await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(14) });
     expect(r14.status).toBe(201);
     expect(((await r14.json()) as DocumentoNoHistorico)).toMatchObject({ tipo: 'efetivo_do_dia', titulo: 'Efetivo do dia · 1ª SB', referencia: dia(14) });
     const d14 = ultimo();
@@ -371,7 +374,7 @@ describe('o PDF do efetivo do dia', () => {
     expect(d14.subtitulo).toBe(diaPorExtenso(dia(14)));
     expect(d14.assinatura).toBeNull();
     desenhados.length = 0;
-    await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(3) });
+    await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(3) });
     expect(ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes : []))).toEqual([]);
   });
 
@@ -383,7 +386,7 @@ describe('o PDF do efetivo do dia', () => {
     const a = await alocar('ROCHA', ordinaria, 'Pronto', dia(26), 'Motorista');
     const af = await inserir(api.banco, 'afastamento', { militar_id: militar.ROCHA, tipo_afastamento_id: curso, inicio: dia(26), fim: dia(26) });
     try {
-      expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(26) })).status).toBe(201);
+      expect((await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(26) })).status).toBe(201);
       const guarnicoes = ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes : []));
       expect(guarnicoes.map((g) => g.nome)).toEqual(['ABT']);
       expect(guarnicoes[0]!.linhas).toEqual([
@@ -400,25 +403,25 @@ describe('o PDF do efetivo do dia', () => {
     // dia 27: só o SOUSA, na Chefe da ABT; falta o Motorista, e ninguém saiu por afastamento
     const a = await alocar('SOUSA', ordinaria, 'Pronto', dia(27), 'Chefe');
     try {
-      expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(27) })).status).toBe(201);
+      expect((await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(27) })).status).toBe(201);
       expect(ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes : []))).toEqual([]);
     } finally {
       await api.banco.query('delete from alocacao where id = $1', [a]);
     }
   });
 
-  it('o efetivo com a prévia dos oficiais, gerado por quem a vê, não abre para o soldado da unidade (revisão final, achado 1)', async () => {
+  it('o efetivo com a prévia dos oficiais, gerado por quem a vê, abre para o soldado da unidade: o PDF é a foto do que o gerador via (6.229)', async () => {
     const r = await api.pedir('escalante', 'POST', '/api/visualizacao/documentos', { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(22) });
     expect(r.status).toBe(201);
     const doc = (await r.json()) as DocumentoNoHistorico;
     expect(doc.previa).toBe(true);
-    expect((await daA.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
+    expect((await daA.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(200);
     const deA = (await (await daA.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[];
-    expect(deA.map((d) => d.id)).not.toContain(doc.id);
+    expect(deA.map((d) => d.id)).toContain(doc.id);
   });
 
-  it('no último dia do mês, o turno das 06h do dia 1 em prévia faz o documento ser prévia, e a irmã não o vê (revisão final, achado 2)', async () => {
-    const r = await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: diasDoMes(mes).at(-1)! });
+  it('no último dia do mês, o turno das 06h do dia 1 em prévia faz o documento ser prévia, e o efetivo do dia abre para toda conta (revisão final, achado 2; 6.229)', async () => {
+    const r = await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: diasDoMes(mes).at(-1)! });
     expect(r.status).toBe(201);
     const doc = (await r.json()) as DocumentoNoHistorico;
     expect(doc.previa).toBe(true);
@@ -428,7 +431,7 @@ describe('o PDF do efetivo do dia', () => {
     expect(turnos.map((t) => [t.titulo, t.horario])).toEqual([['Turno A', '8h às 20h'], ['Turno B', '20h às 8h']]);
     expect(turnos[1]!.guarnicoes.map((g) => [g.nome, g.horario])).toEqual([['ABT', '6h às 8h']]);
     expect(turnos[1]!.guarnicoes[0]!.linhas.flatMap((l) => (l.vaga ? [] : [[l.nome, l.servico]]))).toEqual([['SOUSA', 'Madrugada']]);
-    expect((await daB.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
+    expect((await daB.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(200);
   });
 
   // 6.202 (item 166): o serviço das 07h às 19h é do próprio dia, no Turno A, antes do das 08h, com o horário dele
@@ -441,7 +444,7 @@ describe('o PDF do efetivo do dia', () => {
       await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: completa, servico_id: cedo, turno_id: turnoCedo, data: dia(27), origem: 'manual', guarnicao_id: abt, funcao_id: funcao.Chefe }),
     ];
     try {
-      expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(27) })).status).toBe(201);
+      expect((await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(27) })).status).toBe(201);
       const linhas = ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes.map((g) => [b.titulo, g.nome, g.horario]) : []));
       expect(linhas).toEqual([['Turno A', 'ABT', '7h às 19h'], ['Turno A', 'ABT', null]]);
     } finally {
@@ -463,9 +466,9 @@ describe('o PDF do efetivo do dia', () => {
     }
     await gravarMetaDoDia(api.banco, secao(), dia(9), [abt]);
     const ordem = () => ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes.map((g) => [b.titulo, g.nome, g.horario]) : []));
-    expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(9) })).status).toBe(201);
+    expect((await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(9) })).status).toBe(201);
     expect(ordem()).toEqual([['Turno A', 'ABT', '10h às 18h'], ['Turno A', 'APH', null]]);
-    expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(10) })).status).toBe(201);
+    expect((await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(10) })).status).toBe(201);
     expect(ordem()).toEqual([['Turno A', 'APH', null], ['Turno A', 'ABT', '10h às 18h']]);
   });
 
@@ -488,7 +491,7 @@ describe('o PDF do efetivo do dia', () => {
       return id;
     });
     const doChefe = async () => {
-      expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(24) })).status).toBe(201);
+      expect((await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(24) })).status).toBe(201);
       return ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes : []))[0]!.linhas[0]!;
     };
     expect(await doChefe()).toMatchObject({ nome: 'SOUSA', saiu: { nome: 'LIMA', sei: null } });
@@ -501,15 +504,15 @@ describe('o PDF do efetivo do dia', () => {
   });
 
   it('o arquivo do efetivo se chama efetivo-{sigla}-{dia}.pdf', async () => {
-    const doc = (await (await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(14) })).json()) as DocumentoNoHistorico;
+    const doc = (await (await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(14) })).json()) as DocumentoNoHistorico;
     const r = await daA.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`);
     expect(r.headers.get('Content-Disposition')).toBe(`attachment; filename="efetivo-1a-sb-${dia(14)}.pdf"`);
   });
 
   it('o pedido inválido responde 400; a escala ou a unidade que não existe, 404', async () => {
-    expect((await gerar(daA, { tipo: 'escala_do_mes', escalaId: 'nao-e-id', mes })).status).toBe(400);
-    expect((await gerar(daA, { tipo: 'escala_do_mes', escalaId: '00000000-0000-4000-8000-000000000000', mes })).status).toBe(404);
-    expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: '00000000-0000-4000-8000-000000000000', dia: dia(14) })).status).toBe(404);
+    expect((await gerar(gerador, { tipo: 'escala_do_mes', escalaId: 'nao-e-id', mes })).status).toBe(400);
+    expect((await gerar(gerador, { tipo: 'escala_do_mes', escalaId: '00000000-0000-4000-8000-000000000000', mes })).status).toBe(404);
+    expect((await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: '00000000-0000-4000-8000-000000000000', dia: dia(14) })).status).toBe(404);
     expect((await daA.pedir('GET', '/api/visualizacao/documentos/00000000-0000-4000-8000-000000000000/pdf')).status).toBe(404);
   });
 

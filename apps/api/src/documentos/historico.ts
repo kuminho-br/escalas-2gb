@@ -1,8 +1,11 @@
-// O histórico dos documentos em PDF gerados pelo servidor (6.161): guardar cada documento e listar os da unidade que a conta pode ver. O documento em prévia guarda as escalas em prévia que ele
-// leva (com o mês e se é a dos oficiais), e só quem vê cada uma delas, pela regra de `visibilidade.ts`, o vê no histórico e o abre.
-import type { DocumentoNoHistorico } from 'contratos';
+// O histórico dos documentos em PDF gerados pelo servidor (6.161): guardar cada documento e listá-lo. Desde a 6.229 o PDF é a foto do que quem confecciona via, inclusive a prévia: a lista é a da
+// escala e do mês, ou a do dia (`documentosDaEscala` e `documentosDoDia`), de quem abre aquela escala (a regra de `visibilidade.ts`) ou o Efetivo daquele dia (toda conta), e cada PDF leva
+// "desatualizado" quando a escala mudou depois da hora em que ele foi gerado. A lista da unidade com os 20 mais novos (`historicoDaUnidade`) segue só para a busca da tela inicial (6.102.8), com
+// os documentos que a conta abre. O documento em prévia guarda as escalas em prévia que ele leva (com o mês e se é a dos oficiais).
+import { somarMeses, type DocumentoDaBusca, type DocumentoNoHistorico } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
-import { visibilidadeDoMes } from '../escala/visibilidade.ts';
+import { somarDias } from '../datas.ts';
+import { podeVerEscala } from '../escala/visibilidade.ts';
 
 export type DocumentoParaGuardar = {
   documento: 'escala_publicada' | 'efetivo_dia';
@@ -51,22 +54,18 @@ const SELECIONAR = `select d.id, d.documento, d.unidade_id, d.escala_id, to_char
                       left join posto_grad p on p.id = m.posto_grad_id`;
 
 /**
- * A conta vê o documento? O que não é prévia, toda conta; a prévia, quem vê cada escala em prévia que ele leva, no mês dela e na unidade do documento. O documento em prévia sem a lista
- * (não deveria existir) fica só para quem lê a unidade pelo nível de acesso.
+ * A conta abre o documento? O do dia, toda conta (como o próprio Efetivo do dia); o da escala, quem abre aquela escala, no mês e na unidade dele (`podeVerEscala`). Não há mais conferência da prévia
+ * que o documento leva: o PDF é a foto do que quem o gerou via (6.229). As respostas ficam em `vistas`, uma por escala, mês e unidade.
  */
-async function podeVer(c: Consulta, usuarioId: string, l: Linha, regras: Map<string, ReturnType<typeof visibilidadeDoMes>>): Promise<boolean> {
-  if (!l.previa) return true;
-  const regra = (mes: string) => {
-    if (!regras.has(mes)) regras.set(mes, visibilidadeDoMes(c, usuarioId, mes));
-    return regras.get(mes)!;
-  };
-  const previas = l.previas ?? [];
-  if (!previas.length) return regra(l.referencia.slice(0, 7))({ id: l.id, unidadeId: l.unidade_id, dosOficiais: true, estado: 'rascunho' });
-  for (const p of previas) if (!(await regra(p.mes)({ id: p.escalaId, unidadeId: l.unidade_id, dosOficiais: p.oficiais, estado: 'previa' }))) return false;
-  return true;
+async function podeAbrir(c: Consulta, usuarioId: string, l: Linha, vistas: Map<string, Promise<boolean>>): Promise<boolean> {
+  if (l.documento === 'efetivo_dia') return true;
+  if (!l.escala_id) return false;
+  const chave = `${l.escala_id}|${l.referencia.slice(0, 7)}|${l.unidade_id}`;
+  if (!vistas.has(chave)) vistas.set(chave, podeVerEscala(c, usuarioId, l.escala_id, l.referencia.slice(0, 7), l.unidade_id));
+  return vistas.get(chave)!;
 }
 
-const noHistorico = (l: Linha): DocumentoNoHistorico => ({
+const paraABusca = (l: Linha): DocumentoDaBusca => ({
   id: l.id,
   tipo: l.documento === 'escala_publicada' ? 'escala_do_mes' : 'efetivo_do_dia',
   titulo: l.titulo,
@@ -77,26 +76,99 @@ const noHistorico = (l: Linha): DocumentoNoHistorico => ({
 });
 
 /**
- * Os documentos mais novos da unidade que a conta pode ver, do mais novo para o mais velho. Lê em lotes de 100 até juntar os 20 que aparecem ou acabarem os documentos (6.161.4): as prévias que
- * a conta não vê ficam de fora, e muitas delas, mais novas, não escondem o documento que ela vê.
+ * Os documentos mais novos da unidade que a conta abre, do mais novo para o mais velho. Lê em lotes de 100 até juntar os 20 que aparecem ou acabarem os documentos (6.161.4): os de escalas que a
+ * conta não abre ficam de fora, e muitos deles, mais novos, não escondem o documento que ela abre.
  */
-export async function historicoDaUnidade(c: Consulta, usuarioId: string, unidadeId: string): Promise<DocumentoNoHistorico[]> {
-  const regras = new Map<string, ReturnType<typeof visibilidadeDoMes>>();
-  const vistos: DocumentoNoHistorico[] = [];
+export async function historicoDaUnidade(c: Consulta, usuarioId: string, unidadeId: string): Promise<DocumentoDaBusca[]> {
+  const vistas = new Map<string, Promise<boolean>>();
+  const vistos: DocumentoDaBusca[] = [];
   for (let lidos = 0; vistos.length < NO_HISTORICO; lidos += LOTE) {
     const { rows } = await c.query<Linha>(`${SELECIONAR} where d.unidade_id = $1 and d.pdf is not null order by d.gerado_em desc, d.id desc limit $2 offset $3`, [unidadeId, LOTE, lidos]);
     for (const l of rows) {
       if (vistos.length === NO_HISTORICO) break;
-      if (await podeVer(c, usuarioId, l, regras)) vistos.push(noHistorico(l));
+      if (await podeAbrir(c, usuarioId, l, vistas)) vistos.push(paraABusca(l));
     }
     if (rows.length < LOTE) break;
   }
   return vistos;
 }
 
-/** Um documento para abrir: o PDF e o que o nome do arquivo precisa; null se não existe ou se a conta não o vê. */
-export async function documentoParaAbrir(c: Consulta, usuarioId: string, id: string): Promise<{ documento: DocumentoNoHistorico; unidadeId: string; escalaId: string | null; pdf: Uint8Array<ArrayBuffer> } | null> {
+/**
+ * Um documento para abrir: o PDF e o que o nome do arquivo precisa; null se não existe ou se a conta não abre aquela escala. O PDF é a foto do que quem o gerou via (a prévia inclusive, 6.229): o do mês
+ * abre para quem abre a escala, no mês e na unidade dele, e o do dia, para toda conta.
+ */
+export async function documentoParaAbrir(c: Consulta, usuarioId: string, id: string): Promise<{ documento: DocumentoDaBusca; unidadeId: string; escalaId: string | null; pdf: Uint8Array<ArrayBuffer> } | null> {
   const l = (await c.query<Linha & { pdf: Uint8Array | null }>(`${SELECIONAR.replace('select d.id,', 'select d.pdf, d.id,')} where d.id = $1`, [id])).rows[0];
-  if (!l?.pdf || !(await podeVer(c, usuarioId, l, new Map()))) return null;
-  return { documento: noHistorico(l), unidadeId: l.unidade_id, escalaId: l.escala_id, pdf: new Uint8Array(l.pdf) };
+  if (!l?.pdf) return null;
+  if (!(await podeAbrir(c, usuarioId, l, new Map()))) return null;
+  return { documento: paraABusca(l), unidadeId: l.unidade_id, escalaId: l.escala_id, pdf: new Uint8Array(l.pdf) };
+}
+
+/** O que a lista olha para dizer se a escala mudou: a escala e o mês na unidade do mês, ou o dia de serviço na unidade e nas de baixo. */
+type Alvo = { tipo: 'escala'; escalaId: string; unidadeId: string; mes: string } | { tipo: 'dia'; unidadeId: string; dia: string };
+
+/**
+ * A hora da última mudança que toca o alvo depois de `desde`, ou null. UMA consulta, para todos os PDFs da lista (nunca uma por PDF): lê a `auditoria` pelo índice `(unidade_id, em)`, nas unidades
+ * do alvo e nas de cima (o acúmulo e a permuta guardam a unidade da dona da escala), com `em` depois do PDF mais antigo da lista. O que conta, no mês (ou no dia, em qualquer escala):
+ * - a alocação (a escala e a unidade do mês) e o estado do mês (a passagem de prévia a publicada ou retificada);
+ * - o acúmulo, pela alocação dele;
+ * - a permuta autorizada (antes ou depois da mudança) com um item numa alocação do alvo;
+ * - o afastamento que toca o mês ou o dia, de quem está escalado nela no mês (ou na unidade, no dia).
+ * O `antes` e o `depois` da auditoria trazem a linha inteira em jsonb: as datas são texto 'aaaa-mm-dd', e a comparação de texto vale como a de datas.
+ */
+async function ultimaMudanca(c: Consulta, alvo: Alvo, desde: Date): Promise<Date | null> {
+  const de = alvo.tipo === 'escala' ? `${alvo.mes}-01` : alvo.dia;
+  const ate = alvo.tipo === 'escala' ? `${somarMeses(alvo.mes, 1)}-01` : somarDias(alvo.dia, 1);
+  const escala = alvo.tipo === 'escala' ? alvo.escalaId : null;
+  const DE = '$3::text';
+  const ATE = '$4::text';
+  const ESCALA = '$6::text';
+  const ambos = (f: (x: string) => string) => `(${f('a.antes')} or ${f('a.depois')})`;
+  const linha = 'coalesce(a.depois, a.antes)';
+  const daEscala = (coluna: string) => `(${ESCALA} is null or ${coluna} = $7::uuid)`;
+  const alocacaoDoAlvo = (militar: string) =>
+    `exists (select 1 from alocacao al where ${militar} and al.unidade_id in (select id from sub) and al.data >= ${DE}::date and al.data < ${ATE}::date and ${daEscala('al.escala_id')})`;
+  const { rows } = await c.query<{ em: Date | null }>(
+    `with sub as (
+       select u.id from unidade u join unidade p on p.id = $2::uuid where (${ESCALA} is not null and u.id = p.id) or (${ESCALA} is null and p.caminho @> u.caminho)
+     ), rel as (
+       select u.id from unidade u join unidade p on p.id = $2::uuid where u.caminho @> p.caminho or p.caminho @> u.caminho
+     )
+     select max(a.em) as em
+       from auditoria a
+      where a.em > $1::timestamptz
+        and (
+          (a.unidade_id in (select id from rel) and (
+            (a.tabela = 'alocacao' and ${ambos((x) => `((${x}->>'unidade_id')::uuid in (select id from sub) and ${x}->>'data' >= ${DE} and ${x}->>'data' < ${ATE} and (${ESCALA} is null or ${x}->>'escala_id' = ${ESCALA}))`)})
+            or (a.tabela = 'escala_estado' and ${ambos((x) => `((${x}->>'unidade_id')::uuid in (select id from sub) and ${x}->>'mes' = $5::text and (${ESCALA} is null or ${x}->>'escala_id' = ${ESCALA}))`)})
+            or (a.tabela = 'alocacao_acumulo' and ${alocacaoDoAlvo(`al.id = (${linha}->>'alocacao_id')::uuid`)})
+            or (a.tabela = 'permuta' and (a.antes->>'situacao' = 'autorizada' or a.depois->>'situacao' = 'autorizada')
+                and exists (select 1 from permuta_item i where i.permuta_id = (${linha}->>'id')::uuid and ${alocacaoDoAlvo('al.id = i.alocacao_id')}))
+          ))
+          or (a.tabela = 'afastamento'
+              and ${ambos((x) => `(${x}->>'inicio' < ${ATE} and ${x}->>'fim' >= ${DE})`)}
+              and ${alocacaoDoAlvo(`al.militar_id = (${linha}->>'militar_id')::uuid`)})
+        )`,
+    [desde.toISOString(), alvo.unidadeId, de, ate, `${de.slice(0, 7)}-01`, escala, escala],
+  );
+  return rows[0]?.em ? new Date(rows[0].em) : null;
+}
+
+/** A lista de PDFs do alvo, do mais novo ao mais velho, sem limite, cada um com "desatualizado": 2 consultas, quantos PDFs houver. */
+async function listar(c: Consulta, alvo: Alvo, onde: string, parametros: unknown[]): Promise<DocumentoNoHistorico[]> {
+  const { rows } = await c.query<Linha>(`${SELECIONAR} where ${onde} and d.pdf is not null order by d.gerado_em desc, d.id desc`, parametros);
+  if (!rows.length) return [];
+  const maisAntigo = rows.reduce((m, l) => (new Date(l.gerado_em) < m ? new Date(l.gerado_em) : m), new Date(rows[0]!.gerado_em));
+  const mudou = await ultimaMudanca(c, alvo, maisAntigo);
+  return rows.map((l) => ({ ...paraABusca(l), desatualizado: mudou !== null && mudou > new Date(l.gerado_em) }));
+}
+
+/** Os PDFs da escala no mês, na unidade do mês, do mais novo ao mais velho, com "desatualizado" (6.229). A conta já foi conferida por `podeVerEscala`. */
+export function documentosDaEscala(c: Consulta, { escalaId, unidadeId, mes }: { escalaId: string; unidadeId: string; mes: string }): Promise<DocumentoNoHistorico[]> {
+  return listar(c, { tipo: 'escala', escalaId, unidadeId, mes }, "d.documento = 'escala_publicada' and d.escala_id = $1 and d.unidade_id = $2 and d.referencia = $3::date", [escalaId, unidadeId, `${mes}-01`]);
+}
+
+/** Os PDFs do efetivo do dia da unidade, do mais novo ao mais velho, com "desatualizado" (6.229). */
+export function documentosDoDia(c: Consulta, { unidadeId, dia }: { unidadeId: string; dia: string }): Promise<DocumentoNoHistorico[]> {
+  return listar(c, { tipo: 'dia', unidadeId, dia }, "d.documento = 'efetivo_dia' and d.unidade_id = $1 and d.referencia = $2::date", [unidadeId, dia]);
 }
