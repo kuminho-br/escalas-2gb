@@ -114,9 +114,10 @@ const msgServicoDesativado = (nome: string) => ({ servicoId: `O serviço ${nome}
  * A cota do mês que dá no mesmo serviço em vigor (fora a `exceto`), se houver (6.178.1, RN-35): o serviço de cima e a adaptação dele pela seção, a partir do mês em que ela vale, são um serviço só e têm
  * uma cota só. A do próprio serviço vem antes, para a frase dizer "a mesma cota" quando é ela.
  */
-async function cotaIgual(c: Consulta, unidadeId: string, mes: string, servicoId: string, exceto?: string): Promise<{ servico: string; servicoId: string } | null> {
-  const { rows } = await c.query<{ id: string; servico: string; servicoId: string }>(
-    `select c.id, s.nome as servico, c.servico_id as "servicoId" from cota c join servico s on s.id = c.servico_id
+type CotaIgual = { servico: string; servicoId: string; dona: string };
+async function cotaIgual(c: Consulta, unidadeId: string, mes: string, servicoId: string, exceto?: string): Promise<CotaIgual | null> {
+  const { rows } = await c.query<{ id: string; servico: string; servicoId: string; dona: string }>(
+    `select c.id, s.nome as servico, c.servico_id as "servicoId", d.sigla as dona from cota c join servico s on s.id = c.servico_id join unidade d on d.id = s.unidade_id
       where c.unidade_id = $1 and c.mes = $2::date and ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} = ${chaveDaCotaSql('$3', '$1', '$2::date')}
       order by (c.servico_id = $3) desc`,
     [unidadeId, mesParaData(mes), servicoId],
@@ -124,11 +125,15 @@ async function cotaIgual(c: Consulta, unidadeId: string, mes: string, servicoId:
   return rows.find((x) => x.id !== exceto) ?? null;
 }
 
-/** A frase do 409 de cota repetida: a de sempre para o mesmo serviço, e a que manda aumentar a outra cota quando é a adaptação (ou o serviço de cima) dele. */
-function fraseDaCotaRepetida(igual: { servico: string; servicoId: string }, servicoId: string, mes: string): string {
-  return igual.servicoId === servicoId
-    ? `Já existe uma cota de ${igual.servico} em ${mesPorExtenso(mes)}.`
-    : `Já existe uma cota de ${igual.servico} em ${mesPorExtenso(mes)}, que vale para o mesmo serviço. Aumente a quantidade dela.`;
+/**
+ * A frase do 409 de cota repetida: a de sempre para o mesmo serviço; para o outro serviço que vale pelo mesmo (o JES de cima e o próprio, ou a adaptação), diz o serviço e a unidade dona de cada lado
+ * (6.218): "Já existe uma cota de JES (DInter/1) em janeiro de 2027, que vale para o mesmo serviço que JES (2ª SB). Aumente a quantidade dela."
+ */
+async function fraseDaCotaRepetida(c: Consulta, igual: CotaIgual, servicoId: string, mes: string): Promise<string> {
+  if (igual.servicoId === servicoId) return `Já existe uma cota de ${igual.servico} em ${mesPorExtenso(mes)}.`;
+  const nova = (await c.query<{ nome: string; dona: string }>('select s.nome, d.sigla as dona from servico s join unidade d on d.id = s.unidade_id where s.id = $1', [servicoId])).rows[0];
+  const dela = nova ? `${nova.nome} (${nova.dona})` : 'este serviço';
+  return `Já existe uma cota de ${igual.servico} (${igual.dona}) em ${mesPorExtenso(mes)}, que vale para o mesmo serviço que ${dela}. Aumente a quantidade dela.`;
 }
 
 const MSG_COTA_REPETIDA = { '23505': 'Já existe uma cota deste serviço neste mês.' };
@@ -202,7 +207,7 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const desativado = await servicoDesativado(dep.banco, d.servicoId);
     if (desativado) return c.json({ erro: 'Confira os campos destacados.', campos: msgServicoDesativado(desativado) }, 400);
     const igual = await cotaIgual(dep.banco, u, d.mes, d.servicoId);
-    if (igual) return c.json({ erro: fraseDaCotaRepetida(igual, d.servicoId, d.mes) }, 409);
+    if (igual) return c.json({ erro: await fraseDaCotaRepetida(dep.banco, igual, d.servicoId, d.mes) }, 409);
     try {
       const cota = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         const id = (
@@ -241,7 +246,7 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
       const atual = (await dep.banco.query<{ mes: string; servico_id: string }>("select to_char(mes, 'YYYY-MM') as mes, servico_id from cota where id = $1", [id])).rows[0]!;
       // manter o serviço da própria cota (a tela sempre manda o servicoId) não confere: um par antigo no mesmo serviço em vigor continua editável (6.178.1)
       const igual = d.servicoId === atual.servico_id ? null : await cotaIgual(dep.banco, acesso.unidadeId, atual.mes, d.servicoId, id);
-      if (igual) return c.json({ erro: fraseDaCotaRepetida(igual, d.servicoId, atual.mes) }, 409);
+      if (igual) return c.json({ erro: await fraseDaCotaRepetida(dep.banco, igual, d.servicoId, atual.mes) }, 409);
     }
     // 6.72: baixar a quantidade abaixo da soma das metas dos dias deixaria as metas impossíveis de cumprir
     if (d.quantidade !== undefined) {

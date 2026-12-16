@@ -198,6 +198,11 @@ export type Candidato = {
   voluntario?: false;
   /** serviços da escala em que ele pode entrar nesta faixa, na ordem da escala */
   servicos: { servicoId: string; turnoId: string; nome: string }[];
+  /**
+   * Só em quem já é livre em algum serviço (`servicos`) e tem também turnos em que só falta o voluntariado (6.221): o militar do Pronto, que não considera o voluntariado, e o JES, que considera. Com a chave
+   * "Marcaram o voluntariado" desmarcada, a tela o mostra também nesses (o JES com "Escalar mesmo assim"); com ela marcada, vale só `servicos`. Sem o campo, não há esses turnos.
+   */
+  servicosSemVoluntariado?: { servicoId: string; turnoId: string; nome: string }[];
 };
 
 /**

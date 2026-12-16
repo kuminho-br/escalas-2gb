@@ -181,6 +181,8 @@ describe('quem pode ocupar a vaga', () => {
     // quem marcou o horário vem sem o campo; quem não marcou (JESSEM, ADMJES) vem no mesmo grupo com voluntario: false (6.174)
     expect(r.aptos.filter((c) => c.voluntario !== false).map((c) => c.nomeGuerra)).toEqual(['JESVOL']);
     expect(nomes(r)).toEqual(['ADMJES', 'JESSEM', 'JESVOL']);
+    // 6.221: quem só está na lista por não ter marcado o horário (voluntario: false) não ganha o campo novo: ele é só de quem já é livre
+    expect(r.aptos.filter((c) => 'servicosSemVoluntariado' in c)).toEqual([]);
   });
 
   it('6.115, Review Focus 3: o "Conferido" do voluntariado PJES não entra na elegibilidade: com ou sem ele, quem marcou o horário continua apto', async () => {
@@ -415,9 +417,41 @@ describe('a opção "Considera o voluntariado" do serviço decide o voluntariado
       const apto = r.aptos.find((a) => a.nomeGuerra === 'APTO')!;
       expect(apto).not.toHaveProperty('voluntario');
       expect(apto.servicos).toEqual([{ servicoId: servico.Pronto, turnoId: T('Pronto A'), nome: 'Pronto' }]);
+      // o Saldo é do Adm: quem é do Pronto não tem turno sem voluntariado nesta faixa, e o campo não vem
+      expect(apto).not.toHaveProperty('servicosSemVoluntariado');
       expect(await motivo('APTO', D26, FAIXA.A, T('Pronto A'))).toBeNull();
     } finally {
       await opcaoDoServico('Saldo', false);
+    }
+  });
+
+  // 6.221: o militar do Pronto livre na faixa que também tem um turno de JES (que considera o voluntariado) em que só falta marcar o horário: o campo traz o JES à parte, para a tela mostrá-lo com a chave desmarcada
+  it('6.221: o voluntário JES do Pronto livre vem sem voluntario, com o Pronto em servicos e o JES em servicosSemVoluntariado; quem não é voluntário JES e quem marcou o horário não ganham o campo', async () => {
+    const jesDoze = await inserir(api.banco, 'turno', { servico_id: servico.JES, letra: 'C', inicio: FAIXA.A.inicio, fim: FAIXA.A.fim });
+    try {
+      const r = await avaliarCandidatos(api.banco, vaga(D26, FAIXA.A));
+      const jessem = r.aptos.find((a) => a.nomeGuerra === 'JESSEM')!;
+      expect(jessem).not.toHaveProperty('voluntario');
+      expect(jessem.servicos).toEqual([{ servicoId: servico.Pronto, turnoId: T('Pronto A'), nome: 'Pronto' }]);
+      expect(jessem.servicosSemVoluntariado).toEqual([{ servicoId: servico.JES, turnoId: jesDoze, nome: 'JES' }]);
+      // quem não é voluntário JES não ganha o JES (o motivo do turno é outro)
+      expect(r.aptos.find((a) => a.nomeGuerra === 'APTO')).not.toHaveProperty('servicosSemVoluntariado');
+      // o Adm voluntário JES livre no Saldo também leva o JES à parte (a regra é a mesma, vale para qualquer livre)
+      const adm = r.aptos.find((a) => a.nomeGuerra === 'ADMJES')!;
+      expect(adm.servicos.map((s) => s.nome)).toEqual(['Saldo']);
+      expect(adm.servicosSemVoluntariado).toEqual([{ servicoId: servico.JES, turnoId: jesDoze, nome: 'JES' }]);
+      // quem marcou o horário (livre nos dois) vem igual nas duas posições da chave: sem o campo
+      await voluntariar('JESSEM', D26, 'A');
+      const marcou = (await avaliarCandidatos(api.banco, vaga(D26, FAIXA.A))).aptos.find((a) => a.nomeGuerra === 'JESSEM')!;
+      expect(marcou).not.toHaveProperty('servicosSemVoluntariado');
+      expect(marcou.servicos.map((s) => s.nome).sort()).toEqual(['JES', 'Pronto']);
+      await api.banco.query('delete from disponibilidade where militar_id = $1 and data = $2::date', [militar.JESSEM, D26]);
+      // gravar o JES escolhido assim não é recusado: o voluntariado é o único motivo que o escalante contorna
+      const gravou = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.JESSEM, data: D26, turnoId: jesDoze, guarnicaoId: null, funcaoId: null });
+      expect([gravou.status, gravou.status === 201 ? null : ((await gravou.json()) as { erro?: string }).erro]).toEqual([201, null]);
+      await api.banco.query('delete from alocacao where militar_id = $1 and data = $2::date', [militar.JESSEM, D26]);
+    } finally {
+      await api.banco.query('delete from turno where id = $1', [jesDoze]);
     }
   });
 
