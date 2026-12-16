@@ -15,8 +15,9 @@ export const mudarSituacaoEscala = (id: string, ativa: boolean) => pedir<Escala>
 export const salvarServicosDaEscala = (id: string, servicoIds: string[]) => pedir<Escala>('PUT', `/api/escalas/${id}/servicos`, { servicoIds });
 export const salvarVinculos = (id: string, mes: string, d: VinculosDaEscala) => pedir<Escala>('PUT', `/api/escalas/${id}/vinculos/${mes}`, d);
 
-/** O gestor decide se a escala monta os blocos do dia no voluntariado. */
-export const marcarBlocosDoVoluntariado = (id: string, montaBlocos: boolean) => pedir<Escala>('PATCH', `/api/escalas/${id}/blocos-do-voluntariado`, { montaBlocos });
+/** 6.236: o gestor da unidade decide se a escala (dela ou herdada) monta os blocos do dia no voluntariado, só para a unidade. */
+export const marcarBlocosDaUnidade = (unidadeId: string, escalaId: string, montaBlocos: boolean) =>
+  pedir<LinhaEscala>('PATCH', `/api/unidades/${unidadeId}/escalas/${escalaId}/blocos-do-voluntariado`, { montaBlocos });
 
 export function atualizarEscalas(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ['escalas'] });

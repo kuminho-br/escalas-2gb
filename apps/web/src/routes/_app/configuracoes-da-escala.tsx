@@ -4,7 +4,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { mesPorExtenso, somarMeses, type Parametro } from 'contratos';
 import { useState, type FormEvent } from 'react';
 import { mensagemDe } from '@/api/cliente';
-import { atualizarEscalas, consultaEscalas, marcarBlocosDoVoluntariado } from '@/api/escalas';
+import { atualizarEscalas, consultaEscalas, marcarBlocosDaUnidade } from '@/api/escalas';
 import { consultaParametros, salvarParametro } from '@/api/configuracoes';
 import { ehAdministrador, ehGestorNaUnidade, ehGestorOuAdministrador, ehMilitarComum, podeMudarParametro } from '@/api/eu';
 import { useTravadoPor } from '@/api/travas';
@@ -105,7 +105,7 @@ function ConfiguracoesDaEscala() {
   );
 }
 
-/** Quais escalas montam os blocos do dia no voluntariado: cada interruptor grava na hora. */
+/** Quais escalas montam os blocos do dia no voluntariado: cada interruptor grava na hora, só para esta unidade (6.236: a herdada também; a trava de cima desliga o interruptor). */
 function BlocosDoVoluntariado({ unidadeId, podeMudar }: { unidadeId: string; podeMudar: boolean }) {
   const queryClient = useQueryClient();
   const { data, error, isPending } = useQuery(consultaEscalas(unidadeId));
@@ -114,7 +114,7 @@ function BlocosDoVoluntariado({ unidadeId, podeMudar }: { unidadeId: string; pod
   const mudar = travar(async (id: string, montaBlocos: boolean) => {
     setErroAoMudar(null);
     try {
-      await marcarBlocosDoVoluntariado(id, montaBlocos);
+      await marcarBlocosDaUnidade(unidadeId, id, montaBlocos);
       atualizarEscalas(queryClient);
       void queryClient.invalidateQueries({ queryKey: ['voluntariado'] });
       void queryClient.invalidateQueries({ queryKey: ['voluntariado-militar'] });
@@ -141,12 +141,13 @@ function BlocosDoVoluntariado({ unidadeId, podeMudar }: { unidadeId: string; pod
               <span className="font-medium">{e.nome}</span>
               <span className="ml-2 inline-flex gap-1"><MarcasDoCadastro item={e} /></span>
               <span className="block text-sm text-apagado">{e.servicos.join(', ') || 'sem serviços'}</span>
+              {e.herdadoDe && <span className="block text-sm text-apagado">{e.blocosDe ? `Segue o ${e.blocosDe}` : 'Marca desta unidade'}</span>}
             </span>
             <label className="flex shrink-0 items-center gap-2 text-sm">
               <Checkbox
                 aria-label={`${e.nome}: entra nos blocos do voluntariado`}
                 checked={e.montaBlocosVoluntariado}
-                disabled={!podeMudar || salvando || Boolean(e.herdadoDe)}
+                disabled={!podeMudar || salvando}
                 onChange={(ev) => void mudar(e.id, ev.target.checked)}
               />
               Entra nos blocos
