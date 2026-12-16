@@ -13,6 +13,7 @@ import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../ca
 import { hojeRecife, somarDias } from '../datas.ts';
 import { noAlcanceNoDia, noAlcanceNoPeriodo } from '../escala/alcance-de-escalas.ts';
 import { cabeMaisUm, ocupantesDasFuncoes } from '../escala/alocacoes.ts';
+import { novosCiclosLidos } from '../escala/ciclo-do-mes.ts';
 import { avaliarFaixa, comMemoria, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
 import { turnosSemEscala } from '../escala/sem-escala.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
@@ -242,6 +243,8 @@ async function cotaAceitaNoDia(c: Consulta, unidadeId: string, servicoId: string
  */
 async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: string, data: string, mes: string, habilitadas: string[], lido: LidoNoPedido, ignorarAfastamento = false): Promise<OpcaoDeServico[]> {
   const c = comMemoria(consulta);
+  // 6.234 (RN-167): o militar do Pronto só tem o Pronto como opção no dia da equipe dele; o ciclo da lotação é lido uma vez no pedido
+  const equipeDoDia = novosCiclosLidos();
   const escalas = await escalasParaLeitura(c, unidadeId, mes);
   const resultado: OpcaoDeServico[] = [];
   const cotaAceita = new Map<string, boolean>();
@@ -255,7 +258,7 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
     ).rows;
     const vinculo = (await vinculosDaEscala(c, e.id, { unidadeId, mes }, lido.memo)).find((v) => v.vigencia <= mes);
     for (const f of faixas) {
-      const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, unidadeId, data, inicio: f.inicio, fim: f.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela });
+      const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, unidadeId, data, inicio: f.inicio, fim: f.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela, equipeDoDia });
       const a = avaliados[0];
       if (!a || a.militarMotivo) continue;
       // 6.72: serviço PJES ou diária só aparece se o mês tem cota dele que aceita este dia; Pronto, Saldo e Expediente (ordinários) não dependem da cota
@@ -301,7 +304,7 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
     }
   }
   for (const t of await turnosSemEscala(c, unidadeId, mes)) {
-    const { avaliados } = await avaliarFaixa(c, { escalaId: null, turnos: [t], unidadeId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela });
+    const { avaliados } = await avaliarFaixa(c, { escalaId: null, turnos: [t], unidadeId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela, equipeDoDia });
     const a = avaliados[0];
     const motivo = a?.porTurno[0]?.motivo;
     if (!a || a.militarMotivo || (motivo !== null && motivo !== SEM_VOLUNTARIADO)) continue;

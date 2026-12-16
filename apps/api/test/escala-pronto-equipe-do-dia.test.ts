@@ -1,7 +1,9 @@
-import type { Candidatos } from 'contratos';
+import { mesParaData, type Candidatos, type MapaDoLote, type PainelDoDia } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { novosCiclosLidos } from '../src/escala/ciclo-do-mes.ts';
+import type { Consulta } from '../src/banco/banco.ts';
+import { cicloDoDia, novosCiclosLidos } from '../src/escala/ciclo-do-mes.ts';
 import { avaliarFaixa, FORA_DO_DIA_DA_EQUIPE } from '../src/escala/elegibilidade.ts';
+import { mapaDoLote } from '../src/escala/lote.ts';
 import { divisoesDoGb, montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { equipePadrao, inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { fixarHoje } from './relogio-fixo.ts';
@@ -196,6 +198,58 @@ describe('o Pronto só no dia da equipe', () => {
     expect(comRegra.porTurno[0]!.motivo).toBe(FORA_DO_DIA_DA_EQUIPE);
     expect(comRegra.foraDoDiaDaEquipe).toBe(true);
     expect(FORA_DO_DIA_DA_EQUIPE).toBe('Não é o dia da equipe');
+  });
+});
+
+describe('o mapa do lote da Grade e o "Adicionar serviço"', () => {
+  /** O banco que conta as consultas do ciclo (as das equipes do ciclo da unidade). */
+  const comContagem = () => {
+    const contagem = { ciclo: 0 };
+    const c = {
+      query: (sql: string, params?: unknown[]) => {
+        if (sql.includes('from equipe e join unidade un')) contagem.ciclo++;
+        return api.banco.query(sql, params);
+      },
+      exec: (sql: string) => api.banco.exec(sql),
+    } as Consulta;
+    return { c, contagem };
+  };
+  const celulaDe = (m: MapaDoLote, nome: string, data: string) => m.celulas.find((x) => x.militarId === militar[nome] && x.data === data);
+
+  it('no mapa do Pronto A, a Bravo no dia 1 está travada com "Não é o dia da equipe" e no dia 2 está livre; o ciclo é lido uma vez no pedido todo', async () => {
+    const { c: umaLeitura, contagem: lida } = comContagem();
+    await cicloDoDia(umaLeitura, api.ids.secao, MES);
+    const { c, contagem } = comContagem();
+    const m = (await mapaDoLote(c, escalaId, MES, turno['Pronto A']!, api.ids.secao))!;
+    expect(celulaDe(m, 'BRAVO1', dia(1))!.motivo).toBe('Não é o dia da equipe');
+    expect(celulaDe(m, 'CHARLIE1', dia(1))!.motivo).toBe('Não é o dia da equipe');
+    expect(celulaDe(m, 'ALFA1', dia(1))!.motivo).toBeNull();
+    expect(celulaDe(m, 'BRAVO1', dia(2))!.motivo).toBeNull();
+    expect(celulaDe(m, 'ALFA1', dia(2))!.motivo).toBe('Não é o dia da equipe');
+    // a leitura de uma unidade num mês custa o mesmo no mês inteiro (31 dias) que num dia
+    expect(lida.ciclo).toBeGreaterThan(0);
+    expect(contagem.ciclo).toBe(lida.ciclo);
+  });
+
+  it('no mapa do JES, que não é Pronto, o ciclo não é lido e a Bravo no dia 1 não é travada pela equipe', async () => {
+    const { c, contagem } = comContagem();
+    const m = (await mapaDoLote(c, escalaId, MES, turno['JES A']!, api.ids.secao))!;
+    expect(contagem.ciclo).toBe(0);
+    expect(m.celulas.some((x) => x.motivo === 'Não é o dia da equipe')).toBe(false);
+  });
+
+  it('o "Adicionar serviço" da Bravo no dia 1 não oferece o Pronto e oferece o JES; no dia 2 oferece o Pronto', async () => {
+    // o JES (PJES) só é oferecido com cota no mês
+    await inserir(api.banco, 'cota', { mes: mesParaData(MES), unidade_id: api.ids.secao, servico_id: servico.JES, quantidade: 100, prioridade: 1 });
+    const painelDe = async (nome: string, data: string): Promise<PainelDoDia> => {
+      const r = await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/grade/${MES}/militares/${militar[nome]}/dias/${data}`);
+      expect(r.status).toBe(200);
+      return r.json();
+    };
+    const oferecidos = (p: PainelDoDia) => [...new Set(p.opcoes.flatMap((o) => o.servicos.map((s) => s.nome)))].sort();
+    expect(oferecidos(await painelDe('BRAVO1', dia(1)))).toEqual(['JES']);
+    expect(oferecidos(await painelDe('BRAVO1', dia(2)))).toContain('Pronto');
+    expect(oferecidos(await painelDe('ALFA1', dia(1)))).toContain('Pronto');
   });
 });
 
