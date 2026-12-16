@@ -55,7 +55,8 @@ export function Trilho({ modulo, eu, aberto, aoFechar, estado, aoMudarEstado }: 
     if (!aberto) return;
     nav.current?.querySelector<HTMLElement>('ul a[href]')?.focus();
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') fechar.current(true);
+      // com uma janela aberta por cima, o Esc é dela (ela já o tratou): o menu fica como estava; a janela de ajuda não conta (não é modal)
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role="dialog"]:not([data-ajuda]), [role="alertdialog"]')) fechar.current(true);
     };
     document.addEventListener('keydown', aoTeclar);
     return () => document.removeEventListener('keydown', aoTeclar);

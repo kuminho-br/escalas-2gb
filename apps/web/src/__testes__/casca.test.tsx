@@ -229,6 +229,23 @@ describe('trilho', () => {
     expect(abrirMenu).toHaveFocus();
   });
 
+  it('a janela de ajuda aberta (não modal) não segura o Esc: o menu do celular fecha (6.220)', async () => {
+    simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
+    abrir('/grade');
+    await screen.findByText('SD ANDRADE');
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir menu' }));
+    const ajuda = document.createElement('div');
+    ajuda.setAttribute('role', 'dialog');
+    ajuda.setAttribute('data-ajuda', '');
+    document.body.append(ajuda);
+    try {
+      await userEvent.keyboard('{Escape}');
+      expect(menu().className).toContain('-translate-x-full');
+    } finally {
+      ajuda.remove();
+    }
+  });
+
   it('o botão "Fechar menu" também devolve o foco, e clicar fora continua fechando', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
     abrir('/grade');

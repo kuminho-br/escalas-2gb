@@ -13,6 +13,7 @@ import { EscolherUnidade } from '@/componentes/EscolherUnidade';
 import { Button } from '@/componentes/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/componentes/ui/dropdown-menu';
 import { Espera } from '@/componentes/resposta/Espera';
+import { avisoDaLista } from '@/componentes/militares/Secao';
 
 type Acao = { qual: 'nova' | 'renomear' | 'endereco' | 'competencias' | 'mover' | 'extinguir' | 'excluir'; no: NoDaArvore };
 
@@ -129,7 +130,7 @@ export function Estrutura({ raizes, unidadeDoCabecalho }: { raizes: UnidadeDeTra
         <div className="border-b border-linha px-4 py-3"><PlanilhaDaEstrutura arvore={arvore} /></div>
         <ul aria-label={`Estrutura de ${arvore.sigla}`} className="p-2">{linha(arvore, 0)}</ul>
       </div>
-      {acao?.qual === 'nova' && <NovaUnidadeAbaixo no={acao.no} tipos={tipos.data ?? []} aoFechar={() => setAcao(null)} />}
+      {acao?.qual === 'nova' && <NovaUnidadeAbaixo no={acao.no} tipos={tipos.data ?? []} avisoDosTipos={avisoDaLista(tipos)} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'renomear' && <RenomearUnidade no={acao.no} tipos={tipos.data ?? []} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'endereco' && <EnderecoDaUnidade no={acao.no} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'competencias' && <CompetenciasDaUnidade no={acao.no} arvore={arvore} tipos={tipos.data ?? []} aoFechar={() => setAcao(null)} />}
