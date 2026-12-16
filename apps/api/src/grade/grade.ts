@@ -40,6 +40,14 @@ const noDia = (p: { desde: string; ate: string | null }, d: string) => p.desde <
 const origemDe = (o: DeOnde, rotulos: Map<string, string>) => `${rotulos.get(o.unidadeId) ?? o.sigla} · ${o.jornada === 'adm' ? 'ADM' : (o.equipe ?? 'Sem equipe')}`;
 
 /**
+ * Os dias da linha em ordem de data (6.219). Cada fonte de serviços (da unidade, de baixo, de outra unidade) entra na ordem do id da alocação, e o banco não ordena; a ordem das chaves do
+ * objeto seguiria a de entrada. A tela desenha por data, mas a resposta tem de sair sempre igual: as chaves em ordem de data, o conteúdo de cada dia como estava.
+ */
+export function emOrdemDeDia<T>(blocos: Record<string, T[]>): Record<string, T[]> {
+  return Object.fromEntries(Object.keys(blocos).sort().map((dia) => [dia, blocos[dia]!]));
+}
+
+/**
  * Junta os dias seguidos do mesmo tipo de afastamento em períodos. `dias` são os dias que valem (em ordem, podem ter buracos: dias que não são seguidos nunca se juntam) e
  * `tipoDoDia` diz o tipo do afastamento em cada um (null: sem afastamento).
  */
@@ -330,7 +338,7 @@ export async function montarGradeDoMes(
     const doTipo = extrasDoMes.filter((a) => a.militarId === p.id && dentro(a.data));
     return {
       militarId: p.id, posto: p.posto, nomeGuerra: p.nomeGuerra, matricula: p.matricula, motorista: p.motorista, cnh: p.motorista ? p.cnh : null, unidadeId: unidade.id, unidadeSigla: unidade.sigla, jornada, ...(jornada === 'adm' ? { saldos: cotas.get(p.id) } : {}),
-      dias: blocos, choques: [...marcados].sort(), paresDeChoque: [...pares.values()].sort((p, q) => p.de.localeCompare(q.de) || p.ate.localeCompare(q.ate)), afastamentos: daLinha,
+      dias: emOrdemDeDia(blocos), choques: [...marcados].sort(), paresDeChoque: [...pares.values()].sort((p, q) => p.de.localeCompare(q.de) || p.ate.localeCompare(q.ate)), afastamentos: daLinha,
       pjes: doTipo.filter((a) => a.tipo === 'pjes').length,
       diarias: doTipo.filter((a) => a.tipo === 'diaria').length,
       horasTiradas: doTipo.reduce((soma, a) => soma + duracao(a), 0),
