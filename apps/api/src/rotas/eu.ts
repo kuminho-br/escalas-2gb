@@ -1,5 +1,5 @@
 import { hashPassword } from 'better-auth/crypto';
-import { ASSUNTOS, NovaSenha, NovoAcesso, PreferenciasDaConta, type AcessosDaPessoa, type AssuntoDaUnidade, type CartaContada, type MinhaFicha, type Tema, type UnidadeDeTrabalho } from 'contratos';
+import { ASSUNTOS, NovaSenha, NovoAcesso, NovosFiltrosDoMural, PreferenciasDaConta, type AcessosDaPessoa, type AssuntoDaUnidade, type CartaContada, type FiltrosDoMural, type MinhaFicha, type Tema, type UnidadeDeTrabalho } from 'contratos';
 import { cnhHabilitadas } from 'dominio';
 import { Hono } from 'hono';
 import { alcancesDe, papeisVigentes, type Papel } from '../acesso.ts';
@@ -8,6 +8,7 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { COM_CAMINHO, paraUnidade, porCaminho, type LinhaDaUnidade } from '../arvore.ts';
 import { hojeRecife } from '../datas.ts';
+import { filtrosDaConta } from '../mural/posicao.ts';
 import { lerCorpo } from '../erros.ts';
 import { unidadesComEscalaEmMontagem } from '../visao/visao.ts';
 import { lembreteDoVoluntariado } from '../voluntariado/leitura.ts';
@@ -40,6 +41,8 @@ export interface Eu {
   somEVibracao: boolean;
   /** O tema da conta (6.208), que vale em todo aparelho. "padrao" até a pessoa escolher outro. */
   tema: Tema;
+  /** As caixas marcadas no mural da tela inicial (6.228), cada painel à parte; o padrão é acima e minha. */
+  filtrosDoMural: FiltrosDoMural;
 }
 
 /**
@@ -168,6 +171,7 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
       assuntos: await assuntosDaPessoa(banco, u.id, hoje),
       somEVibracao: u.som_e_vibracao,
       tema: u.tema,
+      filtrosDoMural: await filtrosDaConta(banco, u.id),
     };
     return c.json(eu);
   });
@@ -182,6 +186,17 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
       'update usuario set som_e_vibracao = coalesce($2, som_e_vibracao), tema = coalesce($3, tema), atualizado_em = now() where id = $1 and ativo returning 1 as ok',
       [sessao.user.id, corpo.dados.somEVibracao ?? null, corpo.dados.tema ?? null],
     )).rows.length > 0);
+    return gravou ? c.body(null, 204) : c.json({ erro: 'Não autenticado' }, 401);
+  });
+
+  // as caixas do mural (6.228): a escolha de cada painel, na conta; o painel que não vier fica como está
+  r.put('/filtros-do-mural', async (c) => {
+    const sessao = await auth.api.getSession({ headers: c.req.raw.headers });
+    if (!sessao) return c.json({ erro: 'Não autenticado' }, 401);
+    const corpo = await lerCorpo(c, NovosFiltrosDoMural);
+    if (!corpo.ok) return corpo.resposta;
+    const novo = { ...(await filtrosDaConta(banco, sessao.user.id)), ...(corpo.dados.avisos ? { avisos: corpo.dados.avisos } : {}), ...(corpo.dados.publicacoes ? { publicacoes: corpo.dados.publicacoes } : {}) };
+    const gravou = await comUsuario(banco, sessao.user.id, async (tx) => (await tx.query('update usuario set filtros_do_mural = $2::jsonb, atualizado_em = now() where id = $1 and ativo returning 1 as ok', [sessao.user.id, JSON.stringify(novo)])).rows.length > 0);
     return gravou ? c.body(null, 204) : c.json({ erro: 'Não autenticado' }, 401);
   });
 

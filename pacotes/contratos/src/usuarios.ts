@@ -135,3 +135,18 @@ export const PreferenciasDaConta = z
   .object({ somEVibracao: z.boolean().optional(), tema: Tema.optional() })
   .refine((p) => p.somEVibracao !== undefined || p.tema !== undefined, { message: 'Diga o que mudar.' });
 export type PreferenciasDaConta = z.infer<typeof PreferenciasDaConta>;
+
+/** De onde vem o que aparece no mural (avisos e publicações, 6.228): das unidades acima da posição da pessoa, da própria posição (a lotação e as unidades dos níveis de acesso) ou das unidades abaixo dos níveis dela. */
+export const OrigemNoMural = z.enum(['acima', 'minha', 'abaixo']);
+export type OrigemNoMural = z.infer<typeof OrigemNoMural>;
+
+/** As caixas marcadas em cada painel do mural: a escolha da conta. O padrão é acima e minha. */
+export const FiltrosDoMural = z.object({ avisos: z.array(OrigemNoMural).max(3), publicacoes: z.array(OrigemNoMural).max(3) });
+export type FiltrosDoMural = z.infer<typeof FiltrosDoMural>;
+export const ORIGENS_PADRAO_DO_MURAL: OrigemNoMural[] = ['acima', 'minha'];
+
+/** A gravação das caixas: um painel ou os dois; o que não vier fica como está. */
+export const NovosFiltrosDoMural = z
+  .object({ avisos: z.array(OrigemNoMural).max(3).optional(), publicacoes: z.array(OrigemNoMural).max(3).optional() })
+  .refine((p) => p.avisos !== undefined || p.publicacoes !== undefined, { message: 'Diga o que mudar.' });
+export type NovosFiltrosDoMural = z.infer<typeof NovosFiltrosDoMural>;

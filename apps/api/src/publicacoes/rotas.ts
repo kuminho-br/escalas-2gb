@@ -8,6 +8,7 @@ import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, responderArquivo, TAMANHO_MAXIMO, tipoAceito } from '../instrucoes/arquivos.ts';
 import { enderecoDoTitulo, enderecoLivre } from './endereco.ts';
+import { origensDoPedido } from '../mural/posicao.ts';
 import { noAr, ondePublicar, podePublicarNa, podeVerPublicacao, publicacaoDoEndereco, publicacoesVisiveis } from './publicacoes.ts';
 
 const LIMITE_DA_LISTA = 100;
@@ -34,7 +35,7 @@ export function rotasPublicacoes(dep: { banco: Banco; auth: Auth; agora?: () => 
     const pedido = Number(c.req.query('limite'));
     const limite = Number.isInteger(pedido) && pedido > 0 ? Math.min(pedido, LIMITE_DA_LISTA) : LIMITE_DA_LISTA;
     const usuarioId = c.get('usuarioId');
-    return c.json({ publicacoes: await publicacoesVisiveis(dep.banco, usuarioId, hoje(), limite), ondePublicar: await ondePublicar(dep.banco, usuarioId, hoje()) } satisfies ListaDePublicacoes);
+    return c.json({ publicacoes: await publicacoesVisiveis(dep.banco, usuarioId, hoje(), limite, await origensDoPedido(dep.banco, usuarioId, 'publicacoes', c.req.query('origem'))), ondePublicar: await ondePublicar(dep.banco, usuarioId, hoje()) } satisfies ListaDePublicacoes);
   });
 
   r.post('/publicacoes', async (c) => {

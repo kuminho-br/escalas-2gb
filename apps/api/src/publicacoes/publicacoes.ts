@@ -1,23 +1,22 @@
 // As publicações (6.102.5): quem vê (os lotados hoje na unidade e nas de baixo, o autor e, pelo endereço, quem pode alterar), onde se publica, e a leitura de uma e de várias.
-import type { AnexoDaPublicacao, ListaDePublicacoes, PublicacaoAberta, ResumoDaPublicacao } from 'contratos';
+import type { AnexoDaPublicacao, ListaDePublicacoes, OrigemNoMural, PublicacaoAberta, ResumoDaPublicacao } from 'contratos';
 import { alcanceDeCadastro, CADASTRO } from '../acesso.ts';
 import { COM_CAMINHO, paraUnidade, porCaminho, type LinhaDaUnidade } from '../arvore.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
+import { origensSql, ORIGENS_PADRAO } from '../mural/posicao.ts';
 import { iso } from '../missoes/missoes.ts';
 
 /** A conta ($1) é a autora ou tem nível de acesso na unidade da publicação (u) ou numa de cima, hoje ($2; $3 são os papéis): altera e retira. */
 const PODE_ALTERAR = `(p.autor_id = $1 or exists (
   select 1 from papel_usuario pu join unidade pa on pa.id = pu.unidade_id
    where pu.usuario_id = $1 and pu.desde <= $2::date and (pu.ate is null or pu.ate >= $2::date) and pu.papel = any($3) and pa.caminho @> u.caminho))`;
-/** O militar da conta ($1) está lotado hoje ($2) na unidade da publicação (u) ou numa de baixo. */
-const LOTADO = `u.caminho @> (
-  select lu.caminho from rastreio r join usuario x on x.militar_id = r.militar_id join unidade lu on lu.id = r.unidade_id
-   where x.id = $1 and r.desde <= $2::date and (r.ate is null or r.ate >= $2::date) limit 1)`;
-/** A conta abre pelo endereço: pode alterar, ou está lotada. */
-const VE = `(${PODE_ALTERAR} or ${LOTADO})`;
-/** A lista (a tela inicial e "Todas as publicações") segue a lotação, como a do aviso, mais as da própria pessoa: quem só pode alterar chega pelo endereço. */
-const NA_LISTA = `(p.autor_id = $1 or ${LOTADO})`;
+/** As classes da unidade da publicação (u) para a conta ($1, hoje $2): 'minha', 'acima' e 'abaixo' (a posição na árvore, 6.228). */
+const ORIGENS = origensSql('u');
+/** A conta abre pelo endereço: pode alterar, é a autora, ou a publicação cai em alguma das três classes (as caixas não valem aqui). */
+const VE = `(${PODE_ALTERAR} or p.autor_id = $1 or cardinality(${ORIGENS}) > 0)`;
+/** A lista (a tela inicial e "Todas as publicações"): as da própria pessoa e as das classes marcadas ($5); quem só pode alterar chega pelo endereço. */
+const NA_LISTA = `(p.autor_id = $1 or ${ORIGENS} && $5::text[])`;
 const MEU_MILITAR = '(select militar_id from usuario where id = $1)';
 
 type Linha = {
@@ -47,8 +46,8 @@ const anexoDe = (x: Linha): AnexoDaPublicacao | null =>
       : x.apagado ? { tipo: 'apagado', nome: x.anexo_nome! } : null;
 
 /** As publicações da lista da conta, sem as retiradas, da mais nova para a mais velha. */
-export async function publicacoesVisiveis(c: Consulta, usuarioId: string, hoje: string, limite: number): Promise<ResumoDaPublicacao[]> {
-  const { rows } = await c.query<Linha>(`${SELECIONAR(false)} where p.retirada_em is null and ${NA_LISTA} order by p.publicada_em desc, p.id limit $4`, [usuarioId, hoje, CADASTRO, limite]);
+export async function publicacoesVisiveis(c: Consulta, usuarioId: string, hoje: string, limite: number, origens: OrigemNoMural[] = ORIGENS_PADRAO): Promise<ResumoDaPublicacao[]> {
+  const { rows } = await c.query<Linha>(`${SELECIONAR(false)} where p.retirada_em is null and ${NA_LISTA} order by p.publicada_em desc, p.id limit $4`, [usuarioId, hoje, CADASTRO, limite, origens]);
   return rows.map(resumoDe);
 }
 
