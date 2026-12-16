@@ -115,6 +115,8 @@ export const importadorGuarnicoes: Importador<Plano> = {
     const linhas: LinhaDaAba[] = [];
     /** guarnições com alguma linha grande demais: a guarnição é montada juntando as linhas (uma por função), então pular só uma deixaria o resto entrar incompleto */
     const deFora = new Map<string, string>();
+    /** funções que o sistema já tem (da unidade e das de cima): o limite de tamanho vale só para a função nova */
+    const conhecidas = new Set((await funcoesVisiveis(tx, unidadeId)).map((f) => f.chave));
     for (const l of aba.linhas) {
       const bruta = pega(l.celulas, c.vigencia);
       const vigencia = lerMes(bruta);
@@ -128,6 +130,8 @@ export const importadorGuarnicoes: Importador<Plano> = {
         { rotulo: 'Nome da guarnição', valor: nome, esquema: Nome, limite: LIMITE_NOME },
         { rotulo: `Viatura de ${nome}`, valor: pega(l.celulas, c.viatura), esquema: VersaoGuarnicao.shape.viatura, limite: LIMITE_VIATURA },
         { rotulo: `Tipo da viatura de ${nome}`, valor: pega(l.celulas, c.tipo), esquema: VersaoGuarnicao.shape.tipoViatura, limite: LIMITE_TIPO_VIATURA },
+        // a função nova é criada com o nome da planilha, e a tela de Funções recusa o que passa do limite (6.226)
+        { rotulo: `Função de ${nome}`, valor: conhecidas.has(normalizar(pega(l.celulas, c.funcao))) ? '' : pega(l.celulas, c.funcao), esquema: Nome, limite: LIMITE_NOME },
       ].filter((x) => x.valor !== '' && !x.esquema.safeParse(x.valor).success);
       if (grandes.length) {
         for (const g of grandes) problemas.push({ aba: ABA, linha: l.linha, mensagem: `${g.rotulo} grande demais: ${g.valor.length} caracteres`, solucao: `Encurte para até ${g.limite} caracteres.` });
@@ -227,8 +231,6 @@ export const importadorGuarnicoes: Importador<Plano> = {
     const existentes = (await tx.query<{ id: string; nome: string }>('select id, nome from guarnicao where unidade_id = $1', [unidadeId])).rows;
     const porChave = new Map(existentes.map((g) => [normalizar(g.nome), g]));
     const doSistema = await versoesDasGuarnicoes(tx, existentes.map((g) => g.id));
-    const funcoes = await funcoesVisiveis(tx, unidadeId);
-    const conhecidas = new Set(funcoes.map((f) => f.chave));
 
     const novos: ItemPrevia[] = [];
     const alterados: ItemPrevia[] = [];

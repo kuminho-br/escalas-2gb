@@ -17,7 +17,20 @@ export async function quadroParaOPosto(
 ): Promise<{ quadroId: string | null } | { erro: string }> {
   if (pedido === null) return { quadroId: null };
   const { rows } = await c.query<{ quadro_id: string }>('select quadro_id from quadro_posto_grad where posto_grad_id = $1', [postoGradId]);
-  const doPosto = rows.map((r) => r.quadro_id);
+  return escolherQuadro(rows.map((r) => r.quadro_id), pedido, atual);
+}
+
+/** Os quadros de cada posto-graduação (posto -> ids dos quadros), lidos de uma vez: quem grava muitos militares escolhe o quadro de cada um sem uma leitura por linha. */
+export async function quadrosDosPostos(c: Consulta): Promise<Map<string, string[]>> {
+  const { rows } = await c.query<{ posto_grad_id: string; quadro_id: string }>('select posto_grad_id, quadro_id from quadro_posto_grad');
+  const mapa = new Map<string, string[]>();
+  for (const r of rows) mapa.set(r.posto_grad_id, [...(mapa.get(r.posto_grad_id) ?? []), r.quadro_id]);
+  return mapa;
+}
+
+/** A regra de `quadroParaOPosto`, sobre os quadros do posto já lidos (`pedido` null é tratado por quem chama). */
+export function escolherQuadro(doPosto: string[], pedido: string | undefined | null, atual: string | null): { quadroId: string | null } | { erro: string } {
+  if (pedido === null) return { quadroId: null };
   if (pedido !== undefined) return doPosto.includes(pedido) ? { quadroId: pedido } : { erro: MSG_POSTO_FORA_DO_QUADRO };
   if (atual && doPosto.includes(atual)) return { quadroId: atual };
   return { quadroId: doPosto.length === 1 ? doPosto[0]! : null };
