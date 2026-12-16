@@ -4,8 +4,8 @@
 import { COMPORTAMENTOS, mesParaData, MSG_SEM_PECULIO, type CelulaIgnorada, type ItemPrevia, type ProblemaImportacao } from 'contratos';
 import { conferirEquipeEJornada, normalizar } from 'dominio';
 import { equipesVisiveis } from '../cadastros/equipes.ts';
-import { mudarPeriodoAberto } from '../cadastros/periodo-aberto.ts';
-import { quadroParaOPosto } from '../cadastros/quadros.ts';
+import { mudarPeriodoAberto, periodosAbertos } from '../cadastros/periodo-aberto.ts';
+import { escolherQuadro, quadrosDosPostos } from '../cadastros/quadros.ts';
 import { podeNoAssunto } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
@@ -472,6 +472,10 @@ export const importadorPeculio: Importador<Plano> = {
 
   async aplicar(plano, { tx, hoje }) {
     const desde = mesParaData(plano.mes);
+    // o que se lê por linha vem de uma leitura só: os quadros de cada posto e o período aberto de quem já existe (milhares de linhas não fazem 2 a 3 consultas cada)
+    const quadrosDoPosto = await quadrosDosPostos(tx);
+    const abertos = await periodosAbertos(tx, plano.itens.flatMap((it) => (it.id ? [it.id] : [])));
+    const quadroDoPosto = (postoGradId: unknown, atual: string | null) => escolherQuadro(quadrosDoPosto.get(String(postoGradId)) ?? [], undefined, atual);
     for (const it of plano.itens) {
       const nomes = Object.keys(it.campos);
       if (!it.id) {
@@ -480,7 +484,7 @@ export const importadorPeculio: Importador<Plano> = {
           [it.matricula, ...nomes.map((n) => it.campos[n])],
         )).rows[0]!.id;
         // lotação na seção da linha, a partir do mês atual; sem as colunas, Pronto, sem equipe, o quadro do posto (quando só um serve) e a situação padrão
-        const quadro = it.rastreio.quadroId !== undefined ? { quadroId: it.rastreio.quadroId } : await quadroParaOPosto(tx, String(it.campos.posto_grad_id), undefined, null);
+        const quadro = it.rastreio.quadroId !== undefined ? { quadroId: it.rastreio.quadroId } : quadroDoPosto(it.campos.posto_grad_id, null);
         const jornada = it.rastreio.jornada ?? 'pronto';
         const equipeId = it.rastreio.equipe?.id ?? null;
         const comSituacao = it.rastreio.situacaoId !== undefined;
@@ -500,14 +504,17 @@ export const importadorPeculio: Importador<Plano> = {
       if (it.rastreio.equipe !== undefined) mudanca.equipeId = it.rastreio.equipe.id;
       // o quadro acompanha o posto (mesma regra da ficha), quando a linha não trouxe QUADRO
       if (it.quadroPeloPosto) {
-        const aberto = (await tx.query<{ quadro_id: string | null }>('select quadro_id from rastreio where militar_id = $1 and ate is null', [it.id])).rows[0];
+        const aberto = abertos.get(it.id);
         if (aberto) {
-          const quadro = await quadroParaOPosto(tx, String(it.campos.posto_grad_id), undefined, aberto.quadro_id);
+          const quadro = quadroDoPosto(it.campos.posto_grad_id, aberto.quadro_id);
           if (!('erro' in quadro)) mudanca.quadroId = quadro.quadroId;
         }
       }
       // várias mudanças de uma vez viram um período só, a partir de hoje
-      if (Object.keys(mudanca).length) await mudarPeriodoAberto(tx, it.id, hoje, mudanca);
+      if (Object.keys(mudanca).length) {
+        const aberto = abertos.get(it.id);
+        if (aberto) await mudarPeriodoAberto(tx, it.id, hoje, mudanca, aberto);
+      }
     }
     return plano.itens.length;
   },

@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { LIMITE_NOME } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { noPedido } from '../src/banco/medidor.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { formulario, planilha } from './planilha-teste.ts';
 
@@ -87,5 +88,30 @@ describe('número cru do Excel: a importação cita o que a pessoa vê', () => {
     expect(p.problemas.map((x: { mensagem: string }) => x.mensagem)).toEqual(['Matrícula inválida: "00099".']);
     expect(p.avisos.join('\n')).toContain('Matrícula 0123456 corrigida para 012345-6 (linha 2).');
     expect(p.novos.map((n: { chave: string }) => n.chave)).toEqual(['012345-6', '123456-7']);
+  });
+});
+
+describe('lote: a gravação do Pecúlio não lê o banco linha a linha', () => {
+  const CAB_P = ['MATRÍCULA', 'POSTO/GRAD', 'NOME DE GUERRA', 'LOTAÇÃO'];
+  const N = 100;
+  const matricula = (i: number) => `88${String(1000 + i).slice(-4)}-${i % 10}`; // fictícias (nunca 990xxx)
+  async function confirmar(posto: string) {
+    const linhas = Array.from({ length: N }, (_, i) => [matricula(i), posto, `LOTE${i}`, '1ª SB']);
+    const arquivo = await planilha({ 'PECÚLIO': [CAB_P, ...linhas] });
+    const { resultado: r, medida } = await noPedido(() => api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/importacao/peculio?confirmar=1`, formulario(arquivo)));
+    expect(r.status).toBe(200);
+    return { corpo: await r.json(), medida };
+  }
+
+  it('confirmar 100 militares novos faz só as duas gravações por linha (militar e período); o resto é leitura em lote', async () => {
+    const { corpo, medida } = await confirmar('SD');
+    expect(corpo.gravados).toBe(N);
+    expect(medida.consultas).toBeLessThanOrEqual(2 * N + 30);
+  });
+
+  it('confirmar 100 militares que mudam de posto faz só a gravação de cada um (o período aberto e o quadro do posto vêm em lote)', async () => {
+    const { corpo, medida } = await confirmar('CB');
+    expect(corpo.gravados).toBe(N);
+    expect(medida.consultas).toBeLessThanOrEqual(N + 30);
   });
 });

@@ -36,7 +36,6 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 
 **API e importação:**
 - unicidade de nome só na aplicação ("ABT" e "Abt" ao mesmo tempo);
-- milhares de linhas na importação fazem 2 a 3 consultas por linha.
 
 **Site:**
 - fechar o diálogo de criação descarta o que foi digitado sem perguntar;
