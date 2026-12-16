@@ -48,12 +48,7 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 - regras repetidas no site (categorias de CNH, jornadas, expressão do mês).
 
 **Revisão final da revisão 3:**
-- `useSincronizar` deixa o campo defasado se a pessoa desfaz a edição depois de dado novo do servidor;
-- faltam testes de recarregamento sem pendência em Motorista, Identificação da escala, Identificação da guarnição e Serviços da escala;
-- o erro genérico da confirmação da importação manda "enviar de novo" mesmo quando repetir não resolve;
-- "está lotado na X" vale também para lotação só marcada para o futuro;
-- a migração 0012 conta papéis encerrados e convites vencidos (só se corrige por SQL);
-- a tela de falha das rotas sugere problema de conexão para qualquer erro e não leva o foco ao título.
+- a migração 0012 conta papéis encerrados e convites vencidos (só se corrige por SQL no banco real).
 
 **Motor e contratos:**
 - ordem de antiguidade instável quando um lado não tem `ordem`;
@@ -65,36 +60,10 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 - testes que passariam com o código quebrado (`distribuicao-adm.test.ts`, `casos.test.ts`, `pre-escala.test.ts`, refine de serviço repetido);
 - `postosDoModelo` devolve a lista do modelo, não uma cópia.
 
-**Da entrega 4.3:**
-- a mensagem 503 do aviso de migração traz comando de terminal e cita o banco de teste, e devolve os nomes dos arquivos de migração a quem não está logado;
-- clicar numa categoria de CNH acesa só pela hierarquia a põe na carteira sem mudar a aparência;
-- a recusa da troca diz quem não pode, mas não o que fazer;
-- o teste das edições simultâneas do militar não prova a trava no banco em memória;
-- a rolagem fixa da Grade só tem teste de classes; a conferência visual (computador e celular de 390 px) é da sandbox.
-
-**Da entrega 4.4** (lista completa no PR #59):
-- as colunas finais da Grade não têm largura fixa de verdade;
-- "Desfazer" com a alocação promovida já removida diz "Os dados para desfazer não são desta seção." em vez de "a escala mudou desde então";
-- faltam testes do "Desfazer" para promovida que mudou de vaga, de outra seção e corpo sem promovidas;
-- a busca por matrícula compara com a pontuação;
-- os botões "Escalar" têm o mesmo nome acessível;
-- a aba ativa do "Adicionar serviço" pode ficar desabilitada depois de uma recusa (409);
-- a conferência visual da rolagem (computador de 1440 px e celular de 390 px) e da largura da lista da vaga fica para a sandbox.
-
-**Da entrega 4.5** (lista no PR #61):
-- importar planilha com a sessão terminada não leva para entrar;
-- um 401 com alteração não salva abre o aviso do navegador "Sair do site?";
-- um pedido atendido logo depois do "Sair" pode levar a entrar com o aviso de sessão terminada;
-- o aviso "Sua sessão terminou" pode não ser lido pelo leitor de tela;
-- o texto do Voluntariado pode ser cortado num mês com muitas horas.
-
-**Da entrega 4.6** (lista no PR #63):
-- "Mês já passou" não diz qual chave ou escala é a linha;
-- fechar a importação durante a confirmação: o erro que vier depois some, e uma segunda confirmação pode sair;
-- pendência fantasma da função nova depois de "Remover"; o "Cancelar" da função nova não trava;
-- "Não deu para carregar a lista" aparece também quando a lista já estava carregada e uma nova busca falha;
-- 408 e 429 também não tentam de novo;
-- um teste de configuração com '1/2031' quebra em fevereiro de 2031.
+**Conferências visuais, da sandbox** (4.3 a 4.5; o código e os testes de classes já existem, falta ver nos tamanhos de tela):
+- a rolagem fixa da Grade (computador de 1440 px e celular de 390 px);
+- as colunas finais da Grade com a largura fixa, e a largura da lista da vaga;
+- o texto do Voluntariado num mês com muitas horas.
 
 **Da entrega 4.7** (lista no PR #68):
 - dado novo do servidor durante a edição aparece até a nova busca; "Sair" sem resposta mostra só "Sessão inválida."; "Mês já passou" mostra a chave técnica.
