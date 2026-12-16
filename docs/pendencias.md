@@ -106,7 +106,8 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 
 **Da fase 5, entrega 4** (lista no PR #82):
 - no toque, o horário do trecho (Efetivo por dia) fica aceso por baixo da janela que o mesmo toque abre (aceso no iPhone);
-- a etiqueta do serviço, a faixa e o quadradinho da placa (Escala do mês e Efetivo por dia) e o calendário dos oficiais ainda mostram a cor salva, e não a ajustada das células.
+- a etiqueta do serviço, a faixa e o quadradinho da placa (Escala do mês e Efetivo por dia), as faixas e amostras do Voluntariado, o `DiaCompacto` da Visualização e o calendário dos oficiais ainda mostram a cor salva, e não a ajustada das células (o quadradinho de legenda já é o ajustado);
+- em "Alterar situação", com a busca das equipes em erro, salvar ainda tira a equipe do militar (manda `equipeId: null`).
 
 **Regras próprias por vaga** (pendentes desde a ordem de escala, 18/11/2026, sem fase): o chefe é o mais antigo da guarnição. O graduado de dia (o mais antigo do dia) ficou feito na 6.163 (RN-139).
 
