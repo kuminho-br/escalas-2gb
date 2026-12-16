@@ -4,7 +4,7 @@ Achadas nas revisões e nas validações, ainda sem entrega. Quem cuida: PLANEJA
 
 Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6.15 a 6.18, e saem daqui quando cada uma for mesclada.
 
-**Rastreio por dia (6.5)** (PR #104): Grade sem choque na virada do período; período só futuro = "Sem lotação".
+**Rastreio por dia (6.5)** (PR #104): a Grade não marca o choque entre o último dia de um período e o primeiro do seguinte, porque cada período é uma linha e cada linha só vê as alocações dos seus dias (`apps/api/src/grade/grade.ts`, `montarLinha`); o painel do dia mostra o choque. Fica para depois da 6.219, que mexe no mesmo arquivo.
 
 **Escala dos oficiais (P1.3)** (lista no PR #102): a tela não recarrega após um 409; o item "Oficiais" não olha o papel na unidade escolhida; o diálogo de troca e as células com pouca informação para o leitor de tela; pequenas diferenças do mockup.
 
@@ -96,31 +96,18 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 - 408 e 429 também não tentam de novo;
 - um teste de configuração com '1/2031' quebra em fevereiro de 2031.
 
-**Da entrega 4.7** (lista no PR #68):
-- dado novo do servidor durante a edição aparece até a nova busca; "Sair" sem resposta mostra só "Sessão inválida."; "Mês já passou" mostra a chave técnica.
-
-**Da fase 5, entrega 1** (lista no PR #73):
-- "Use o mês do período aberto ou um mês depois." não diz qual mês;
-- o painel do dia mostra a etiqueta "CNH D" de quem está fora do quadro;
-- "Sem a CNH exigida" engana para quem tem CNH fora do quadro ("Fora do quadro de motoristas" seria mais claro);
-- no diálogo "Alterar situação", enquanto a lista de seções carrega, a opção provisória pode não bater com o valor enviado;
-- a linha do tempo não mostra o intervalo entre dois períodos.
+**Da entrega 4.7** (lista no PR #68): dado novo do servidor durante a edição só aparece quando o bloco fica limpo, e não avisa que mudou (decisão de comportamento).
 
 **Da fase 5, entregas 2 e 3** (listas nos PRs #79 e #80):
 - **pergunta aberta:** "a faixa do serviço fica mais grossa" (lote de 21/11, entrega 4) — qual elemento;
-- sem um usuário com papel no 2º GB, só o administrador cadastra militar, registra afastamento e importa o Pecúlio;
-- o 400 do contrato vem antes do 403; e-mail com tab ou quebra de linha dá 500; o botão "Novo militar" aparece para quem não pode cadastrar; a validação do navegador fala antes da do contrato no e-mail;
-- "Nome completo em falta" conta para todos os que já existiam, inclusive para quem não pode resolver;
-- a solução "cadastre pela ficha" na importação de MILITARES aponta para algo que também exige o papel de cima; linha recusada ainda cria a equipe nova na prévia;
-- siglas de unidade não são únicas (com outro GB que tenha "1ª SB", a importação pela raiz lotaria errado);
-- militar sem período, importado pelo Pecúlio, não ganha rastreio nem aviso; antiguidade repetida não é conferida nessa importação;
-- o escalante da seção vê o botão de importar o Pecúlio; aniversariantes incluem inativos; a lista do módulo não tem paginação.
+- em Minha ficha o e-mail pessoal é `type="email"` num formulário sem `noValidate`, e o do "Novo militar" tem `required` do navegador: a validação do navegador fala antes da do contrato;
+- quem abre a ficha só pela competência Escalas vê "Nome completo em falta" e não pode editar o campo;
+- militar sem período, importado pelo Pecúlio, não ganha rastreio e, sem nenhuma das colunas de rastreio na planilha, nenhum aviso (`importacao/peculio.ts`).
 
 **Da fase 5, entrega 4** (lista no PR #82):
-- **texto a decidir:** o contador diz "Faltam 1" no singular (sugestão: "Falta 1");
-- a marca da linha não chega às colunas fixas da Grade; no toque, o horário fica por baixo da janela (aceso no iPhone);
-- a legenda e as cotas mostram a cor crua do serviço, e as células a ajustada.
+- no toque, o horário do trecho (Efetivo por dia) fica aceso por baixo da janela que o mesmo toque abre (aceso no iPhone);
+- a etiqueta do serviço, a faixa e o quadradinho da placa (Escala do mês e Efetivo por dia) e o calendário dos oficiais ainda mostram a cor salva, e não a ajustada das células.
 
 **Regras próprias por vaga** (pendentes desde a ordem de escala, 18/11/2026, sem fase): o chefe é o mais antigo da guarnição. O graduado de dia (o mais antigo do dia) ficou feito na 6.163 (RN-139).
 
-**Validação das entregas 3.3 e 4:** o selo "ativada" e o tom do "Falta…" no Efetivo por dia.
+**Validação das entregas 3.3 e 4:** o selo "ativada" e a vaga vazia no Efetivo por dia (o "Falta…" saiu do texto): conferir o tom na tela, com o usuário.
