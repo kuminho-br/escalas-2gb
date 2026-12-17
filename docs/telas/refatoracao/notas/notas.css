@@ -159,3 +159,83 @@
 .nt-resto i{display:block;height:12px;margin-top:10px;border-radius:3px;background:var(--passa)}
 .nt-resto i:nth-child(odd){width:70%}
 @media (prefers-reduced-motion:reduce){.nt-lembra svg{transition:none}}
+
+/* ---------- o quadro em quadrados (item 228, 17/12/2026) ---------- */
+/* a moldura sem o friso escuro de cima: a borda fina das outras partes da ficha */
+.nt-notas.q{box-shadow:none;padding:12px 12px 6px}
+.nt-notas.q > header{margin-bottom:10px}
+.nt-qs{display:grid;grid-template-columns:repeat(var(--por,3),minmax(0,1fr));gap:8px;align-items:start}
+.nt-q{position:relative;display:flex;flex-direction:column;min-width:0;min-height:128px;padding:10px 10px 8px 12px;border:1px solid var(--linha);border-radius:var(--raio);background:var(--superficie);text-align:left;font:inherit;color:inherit}
+/* o canto dobrado, discreto: o bilhete */
+.nt-q:not(.nova)::after{content:"";position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;background:linear-gradient(135deg,var(--linha) 50%,var(--superficie) 50%);border-top-left-radius:2px;pointer-events:none}
+.nt-q .txt{padding-right:22px;font-weight:500;font-size:var(--t15);line-height:20px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.nt-q.com-info .txt,.nt-q.encerrando .txt{display:block;-webkit-line-clamp:none}
+.nt-q .nt-selo + .nt-i + .txt{margin-top:2px}
+.nt-selo{align-self:flex-start;margin:-2px 0 5px;padding:1px 6px;border-radius:3px;background:var(--passa);font:500 12px/16px var(--texto);color:var(--tinta)}
+.nt-i{position:absolute;top:5px;right:5px;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--apagado);cursor:pointer}
+.nt-i svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nt-i:hover,.nt-i[aria-expanded="true"]{background:var(--passa);color:var(--tinta)}
+.nt-i:focus-visible,.nt-encq:focus-visible,.nt-aviso-q:focus-visible,.nt-q.nova:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.nt-q footer{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:auto;padding-top:8px}
+.nt-aviso-q{display:inline-flex;align-items:center;gap:3px;min-height:22px;padding:0 6px;border:0;border-radius:4px;background:var(--passa);font:500 12px/1 var(--texto);color:var(--tinta)}
+.nt-aviso-q.venc{background:none;padding:0;color:var(--pendencia);font-weight:600}
+.nt-aviso-q.sino{cursor:pointer}
+.nt-aviso-q.sino svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nt-aviso-q.sino[aria-expanded="true"]{background:var(--tinta);color:#fff}
+.nt-aviso-q.sino.todos{color:#2F8F5B}
+.nt-encq{display:inline-flex;align-items:center;gap:4px;min-height:28px;margin-left:auto;padding:0 6px;border:0;border-radius:var(--raio);background:none;color:var(--apagado);font:500 var(--t13)/1 var(--texto);cursor:pointer}
+.nt-encq svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.nt-encq:hover{background:var(--passa);color:var(--tinta)}
+.nt-det{display:grid;gap:4px;margin-top:8px;padding-top:7px;border-top:1px solid var(--linha);font-size:var(--t13);line-height:18px}
+.nt-det dt{color:var(--apagado);font-size:12px;line-height:15px}
+.nt-det dd{margin:0}
+.nt-det .vencido{color:var(--pendencia);font-weight:600}
+.nt-pessoas.q{margin-top:8px;padding:2px 8px}
+.nt-pessoas.q li{grid-template-columns:16px minmax(0,1fr);align-items:start;padding:5px 0;min-height:0}
+.nt-pessoas.q li svg{margin-top:2px}
+.nt-pessoas.q li span{display:grid}
+.nt-pessoas.q li em{font-size:12px;line-height:16px}
+/* encerrando: o quadrado se abre na largura toda do quadro */
+.nt-q.encerrando{grid-column:1 / -1;min-height:0}
+/* a lista de quem foi lembrado pede espaço: o quadrado ocupa dois lugares */
+.nt-q.com-lista{grid-column:span 2}
+.nt-q.encerrando .nt-i{display:none}
+.nt-q.nova{align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--encaixe);background:none;color:var(--apagado);cursor:pointer;font-weight:500;font-size:var(--t15)}
+.nt-q.nova svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.nt-q.nova small{font-size:12px;font-weight:400}
+.nt-q.nova:hover{border-color:var(--tinta);color:var(--tinta);background:var(--passa)}
+
+/* ---------- a placa da lista Escolher militar ---------- */
+.nt-esc{max-width:576px}
+.nt-esc-cel{width:390px;max-width:100%}
+.nt-esc-cab{padding:14px 16px 10px}
+.nt-esc-cab b{display:block;font:600 var(--t20)/24px var(--cond)}
+.nt-esc-cab small{font-size:var(--t13);color:var(--apagado)}
+.nt-esc-l{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:4px 16px 16px}
+.nt-esc-l li{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.nt-cartao{position:relative;display:flex;flex-direction:column;flex:1 1 0;min-width:0;padding:8px 12px;border:1px solid var(--linha);border-radius:6px;background:var(--superficie);text-align:left;font:inherit;color:inherit;cursor:pointer;overflow:hidden}
+.nt-cartao:hover{background:var(--passa)}
+.nt-cartao .l1{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.nt-cartao .l1 small{font-size:12px;color:var(--apagado)}
+.nt-cartao .l1 small.u{font-weight:600}
+.nt-cartao .l1 small.m{display:inline-flex;align-items:center;gap:6px}
+.nt-cartao .l1 strong{font:600 16px/24px var(--cond)}
+.nt-cartao .l1 em{margin-left:auto;font-style:normal;font-size:var(--t13);font-weight:500;color:var(--vinho)}
+.nt-cota{display:inline-flex;gap:2px}
+.nt-cota i{width:7.5px;height:8px;transform:skewX(-20deg);background:var(--linha)}
+.nt-cota i.ch{background:var(--vinho)}
+.nt-serv-sel{display:flex;align-items:center;width:112px;height:40px;padding:0 12px;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie);font-size:var(--t15)}
+.nt-nl{display:flex;align-items:center;gap:5px;min-width:0;font-size:var(--t13);line-height:18px;color:var(--vinho)}
+.nt-nl svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.nt-nl span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tinta)}
+.nt-nl b{flex:none;font-weight:600}
+.nt-nl .venc{color:var(--pendencia)}
+/* como está hoje: a faixa na linha toda e a nota solta embaixo */
+.nt-esc-l.hoje li.faixa::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:5px;border-radius:0 3px 3px 0;background:var(--vinho)}
+.nt-esc-l.hoje .nt-nl{flex-basis:100%}
+/* a proposta: a nota dentro do cartão, depois de um fio, e a faixa como borda do cartão */
+.nt-esc-l.nova .nt-cartao.com-nota{padding-left:15px}
+.nt-esc-l.nova .nt-cartao.com-nota::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--vinho)}
+.nt-esc-l.nova .nt-cartao .nt-nl{margin-top:6px;padding-top:6px;border-top:1px solid var(--linha)}
+.nt-esc-cel .nt-esc-l{padding:4px 12px 14px}
+.nt-esc-cel .nt-serv-sel{width:96px}

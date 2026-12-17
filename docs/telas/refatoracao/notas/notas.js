@@ -12,9 +12,12 @@
     check: ic('<path d="m5 12 5 5L20 7"/>'),
     seta: ic('<path d="m6 9 6 6 6-6"/>'),
     pessoa: ic('<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'),
-    unidade: ic('<path d="M4 21V7l8-4 8 4v14"/><path d="M9 21v-5h6v5"/>')
+    unidade: ic('<path d="M4 21V7l8-4 8 4v14"/><path d="M9 21v-5h6v5"/>'),
+    info: ic('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/>'),
+    sino: ic('<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/>'),
+    x: ic('<path d="M6 6l12 12M18 6 6 18"/>')
   };
-  var E = { marca: 'faixa', espiada: 'tav', largura: 'pc', quadro: 'duas', aberta: {}, encerrando: null, encerradas: {}, mostrando: null, aviso: null };
+  var E = { marca: 'faixa', espiada: 'tav', largura: 'pc', quadro: 'quadrados', por: '3', info: {}, placa: 'nova', aberta: {}, encerrando: null, encerradas: {}, mostrando: null, aviso: null };
 
   // ---------- os militares do pedaço da Grade ----------
   var PR = 'var(--pronto)', JE = 'var(--jes)';
@@ -147,7 +150,7 @@
     return '<article class="nt-nota" aria-label="Nota: ' + n.texto + '"><p class="txt">' + n.texto + '</p>' + acao +
       '<p class="meta"><span>' + (n.modulo ? '<span class="origem">' + n.modulo + '</span> ' : '') + n.autor + ', ' + n.em + '</span>' + prazo(n) + lembrete + semPoder + '</p>' + pessoas + encerrar + '</article>';
   }
-  function quadro(alvo) {
+  function quadroDuas(alvo) {
     var abertas = NOTAS.filter(function (n) { return !E.encerradas[n.id]; });
     var enc = ENCERRADAS.concat(NOTAS.filter(function (n) { return E.encerradas[n.id]; }).map(function (n) { return { texto: n.texto, por: 'você', em: '17/12', como: E.encerradas[n.id] === true ? null : E.encerradas[n.id] }; }));
     $('[data-quadro="' + alvo + '"]').innerHTML = '<div class="nt-ficha"><section class="nt-notas" aria-label="Notas"><header><h4>' + I.nota + 'Notas' + (abertas.length ? '<span class="n">' + abertas.length + '</span>' : '') + '</h4><button type="button" class="nt-pequeno">' + I.mais + 'Escrever nota</button></header>' +
@@ -157,8 +160,61 @@
       (E.aviso ? '<p class="nt-aviso" role="status">' + E.aviso + '</p>' : '') + '</div>';
   }
 
+  // ---------- o quadro em quadrados (item 228) ----------
+  function quadrado(n, onde) {
+    if (E.encerradas[n.id]) return '';
+    var k = onde + n.id, c = contagem(n), info = E.info[k], lista = E.aberta[k], enc = E.encerrando === k, todos = c.tot && c.ok === c.tot;
+    var venc = n.prazo && n.prazo < '2026-12-17';
+    var avisos = (venc ? '<span class="nt-aviso-q venc">venceu ' + ddmm(n.prazo) + '</span>' : '') +
+      (c.tot ? '<button type="button" class="nt-aviso-q sino' + (todos ? ' todos' : '') + '" data-lembra="' + k + '" aria-expanded="' + !!lista + '" aria-label="Lembrete: ' + c.ok + ' de ' + c.tot + (c.ok === 1 ? ' cumpriu' : ' cumpriram') + '">' + I.sino + c.ok + ' de ' + c.tot + '</button>' : '');
+    var pessoas = lista ? '<ul class="nt-pessoas q">' + n.lembra.map(function (l) {
+      if (l.u) return '<li class="' + (l.cumpriram >= l.pessoas ? 'feito' : '') + '">' + I.unidade + '<span><b>' + l.u + '</b><em>' + l.pessoas + ' pessoas, ' + (l.cumpriram ? l.cumpriram + ' cumpriram' : 'nenhuma cumpriu') + '</em></span></li>';
+      return '<li class="' + (l.ok ? 'feito' : '') + '">' + (l.ok ? I.check : I.pessoa) + '<span><b>' + l.p + '</b><em>' + (l.ok ? 'cumpriu em ' + l.quando : 'não cumpriu') + '</em></span></li>';
+    }).join('') + '</ul>' : '';
+    var detalhe = info ? '<dl class="nt-det"><div><dt>Escrita por</dt><dd>' + n.autor + ', ' + n.em + '</dd></div><div><dt>Prazo</dt><dd>' + prazo(n) + '</dd></div>' +
+      (n.modulo ? '<div><dt>Encerrar</dt><dd>só quem cuida do Pecúlio</dd></div>' : '') + '</dl>' : '';
+    var encerrar = enc ? '<div class="nt-encerrar" role="group" aria-label="Encerrar a nota"><label for="como-' + k + '">O que foi feito <small>(opcional)</small></label><textarea id="como-' + k + '" maxlength="200"></textarea><div class="acoes"><button type="button" class="botao principal" data-sim="' + n.id + '">Encerrar nota</button><button type="button" class="botao discreto" data-volta>Voltar</button></div></div>' : '';
+    var pe = enc ? '' : '<footer>' + avisos + (n.pode ? '<button type="button" class="nt-encq" data-encerra="' + k + '">' + I.check + 'Encerrar</button>' : '') + '</footer>';
+    return '<article class="nt-q' + (info ? ' com-info' : '') + (enc ? ' encerrando' : '') + (lista ? ' com-lista' : '') + '" aria-label="Nota: ' + n.texto + '">' +
+      (n.modulo ? '<span class="nt-selo">' + n.modulo + '</span>' : '') +
+      '<button type="button" class="nt-i" data-info="' + k + '" aria-expanded="' + !!info + '" aria-label="' + (info ? 'Esconder os detalhes' : 'Quem escreveu, quando e o prazo') + '">' + (info ? I.x : I.info) + '</button>' +
+      '<p class="txt">' + n.texto + '</p>' + detalhe + pessoas + encerrar + pe + '</article>';
+  }
+  function quadroQuadrados(alvo) {
+    var abertas = NOTAS.filter(function (n) { return !E.encerradas[n.id]; });
+    var enc = ENCERRADAS.concat(NOTAS.filter(function (n) { return E.encerradas[n.id]; }).map(function (n) { return { texto: n.texto, por: 'você', em: '17/12', como: E.encerradas[n.id] === true ? null : E.encerradas[n.id] }; }));
+    var por = alvo === 'cel' ? 2 : +E.por;
+    $('[data-quadro="' + alvo + '"]').innerHTML = '<div class="nt-ficha"><section class="nt-notas q" aria-label="Notas"><header><h4>' + I.nota + 'Notas' + (abertas.length ? '<span class="n">' + abertas.length + '</span>' : '') + '</h4></header>' +
+      '<div class="nt-qs" style="--por:' + por + '">' + NOTAS.map(function (n) { return quadrado(n, alvo); }).join('') +
+      '<button type="button" class="nt-q nova">' + I.mais + '<span>Escrever nota</span>' + (abertas.length ? '' : '<small>Nenhuma nota aberta.</small>') + '</button></div>' +
+      '<details class="nt-pe"><summary>Notas encerradas (' + enc.length + ')</summary>' + enc.map(function (x) { return '<article class="nt-nota"><p class="txt">' + x.texto + '</p><p class="feita">Encerrada por ' + x.por + ' em ' + x.em + (x.como ? ': ' + x.como : '.') + '</p></article>'; }).join('') + '</details></section>' +
+      '<div class="nt-resto"><b>Sd NOGUEIRA<small>104512-3</small></b><p>1ª SB / 2º GB, Pronto (Alfa) desde 26/11/2026</p><i></i><i></i><i></i></div>' +
+      (E.aviso ? '<p class="nt-aviso" role="status">' + E.aviso + '</p>' : '') + '</div>';
+  }
+  function quadro(alvo) { if (E.quadro === 'duas') quadroDuas(alvo); else quadroQuadrados(alvo); }
+
+  // ---------- a placa da lista Escolher militar (Alocações e Escala do mês) ----------
+  var ESC = [
+    { posto: '1º Sgt', nome: 'BARRETO', uni: 'SP', cota: [4, 6], mat: '107433-2', eq: 'ADM', acao: 'Escalar mesmo assim', serv: 'Saldo', nota: { primeira: 'Não escalar de 8 a 10, nem aos domingos', prazo: null, n: 1 } },
+    { posto: '2º Sgt', nome: 'FONSECA', uni: 'SP', cota: [2, 6], mat: '106120-8', eq: 'ADM', acao: 'Escolher', serv: 'Saldo', nota: { primeira: 'Entregar a cópia da CNH renovada antes do próximo saldo', prazo: '2026-12-15', n: 3 } },
+    { posto: 'Cb', nome: 'MORAES', uni: 'SP', cota: [6, 6], mat: '108201-5', eq: 'ADM', acao: 'Escolher', serv: 'Saldo' }
+  ];
+  function cota(c) { var h = ''; for (var i = 0; i < c[1]; i++) h += '<i' + (i < c[0] ? ' class="ch"' : '') + '></i>'; return '<span class="nt-cota" role="img" aria-label="' + c[0] + ' de ' + c[1] + ' saldos no mês">' + h + '</span>'; }
+  function placaLista(alvo) {
+    var nova = E.placa === 'nova';
+    $('[data-placa="' + alvo + '"]').innerHTML = '<div class="nt-esc-cab"><b>Escolher militar</b><small>Dia 22 de dezembro, 08h–18h: Saldo</small></div><ul class="nt-esc-l' + (nova ? ' nova' : ' hoje') + '">' + ESC.map(function (c) {
+      var m = c.nota;
+      var linha = m ? '<span class="nt-nl">' + I.nota + '<span>' + m.primeira + '</span>' + (m.prazo && m.prazo < '2026-12-17' ? '<b class="venc">prazo venceu em ' + ddmm(m.prazo) + '</b>' : '') + (m.n > 1 ? '<b>+' + (m.n - 1) + '</b>' : '') + '</span>' : '';
+      var info = '<span class="l1"><small>' + c.posto + '</small><strong>' + c.nome + '</strong><small class="u">' + c.uni + '</small><small class="m">' + cota(c.cota) + c.mat + '</small><small>' + c.eq + '</small><em>' + c.acao + '</em></span>';
+      var cartao = '<button type="button" class="nt-cartao' + (m && nova ? ' com-nota' : '') + '">' + info + (nova ? linha : '') + '</button>';
+      return '<li class="' + (m && !nova ? 'faixa' : '') + '">' + cartao + '<span class="nt-serv-sel">' + c.serv + '</span>' + (nova ? '' : linha) + '</li>';
+    }).join('') + '</ul>';
+  }
+
   // ---------- as escolhas ----------
   var GRUPOS = {
+    quadro: [['quadro', 'Arrumação', [['quadrados', 'Quadrados (a proposta)'], ['duas', 'Duas linhas (6.249, hoje)']]], ['por', 'Na janela', [['3', 'Três por linha'], ['2', 'Dois por linha']]]],
+    placa: [['placa', 'Placa', [['nova', 'A nota dentro do cartão (a proposta)'], ['hoje', 'Como está hoje']]]],
     grade: [['marca', 'Marca', [['faixa', 'Só a faixa (a sua escolha)'], ['duas', 'Etiqueta e faixa'], ['etiqueta', 'Só a etiqueta'], ['hoje', 'Como está hoje']]], ['largura', 'Largura', [['pc', 'Computador'], ['cel', 'Celular em tela cheia']]]]
   };
   function escolhas() {
@@ -167,13 +223,15 @@
       el.innerHTML = g.map(function (gr) { return '<div class="mf-grupo" role="radiogroup" aria-label="' + gr[1] + '"><span class="rot">' + gr[1] + '</span>' + gr[2].map(function (o) { return '<button type="button" role="radio" aria-checked="' + (E[gr[0]] === o[0]) + '" data-e="' + gr[0] + ':' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'; }).join('');
     });
   }
-  function tudo() { escolhas(); grade(); posicionaEspiada(); lista(); quadro('pc'); quadro('cel'); }
+  function tudo() { escolhas(); grade(); posicionaEspiada(); lista(); quadro('pc'); quadro('cel'); placaLista('pc'); placaLista('cel'); }
 
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-e]');
     if (t) { var p = t.dataset.e.split(':'); E[p[0]] = p[1]; tudo(); return; }
     t = ev.target.closest('[data-mostra]');
     if (t) { E.mostrando = E.mostrando === t.dataset.mostra ? null : t.dataset.mostra; lista(); return; }
+    t = ev.target.closest('[data-info]');
+    if (t) { E.info[t.dataset.info] = !E.info[t.dataset.info]; quadro('pc'); quadro('cel'); var b = $('[data-info="' + t.dataset.info + '"]'); if (b) b.focus(); return; }
     t = ev.target.closest('[data-lembra]');
     if (t) { E.aberta[t.dataset.lembra] = !E.aberta[t.dataset.lembra]; quadro('pc'); quadro('cel'); return; }
     t = ev.target.closest('[data-encerra]');
