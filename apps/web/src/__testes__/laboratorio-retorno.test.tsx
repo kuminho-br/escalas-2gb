@@ -126,14 +126,16 @@ describe('deixar retorno', () => {
 describe('os retornos e o cadastro, para o administrador', () => {
   const rotasDoAdmin = { ...base, '/api/eu': { status: 200, corpo: ADMIN }, '/api/laboratorio/retornos': { status: 200, corpo: RETORNOS } };
 
-  it('só o administrador real vê o cartão "Retornos do Laboratório"; ele leva à tela', async () => {
+  it('não há mais o cartão "Retornos do Laboratório" na tela inicial (6.244.3): o administrador abre a tela pelo endereço e pelo trilho do Laboratório', async () => {
     simularApi(rotasDoAdmin);
     const router = abrir('/');
-    await userEvent.click(await screen.findByRole('link', { name: /Retornos do Laboratório/ }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/laboratorio/retornos'));
+    await cartasProntas();
+    expect(screen.queryByRole('link', { name: /Retornos do Laboratório/ })).not.toBeInTheDocument();
+    await router.navigate({ to: '/laboratorio/retornos' });
+    expect(await screen.findByRole('link', { name: 'Retornos' })).toHaveAttribute('href', '/laboratorio/retornos');
   });
 
-  it('quem não é administrador não vê o cartão e, se abrir o endereço, volta ao início', async () => {
+  it('quem não é administrador não vê o item e, se abrir o endereço, volta ao início', async () => {
     simularApi({ ...base, '/api/laboratorio/retornos': { status: 200, corpo: RETORNOS } });
     const router = abrir('/laboratorio/retornos');
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));

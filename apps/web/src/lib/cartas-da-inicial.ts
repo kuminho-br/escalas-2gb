@@ -1,13 +1,13 @@
 // As cartas do mosaico da tela inicial (6.102.1): quais aparecem, em que ordem e de que tamanho. Puro: a busca da tela inicial filtra esta mesma lista.
 import type { CartaContada, ModuloEmEvidencia } from 'contratos';
 import type { EstadoDaCartaDaEnquete } from '@/api/enquete';
-import { ehAdministrador, temAssunto, type Eu } from '@/api/eu';
+import { temAssunto, type Eu } from '@/api/eu';
 import { MODULOS, vePelaSituacao, type IdModulo, type Modulo } from '@/lib/modulos';
 
 export type TamanhoDaCarta = 'grande' | 'largo' | 'normal';
 const TAMANHO_DA_ENQUETE: Record<EstadoDaCartaDaEnquete, TamanhoDaCarta> = { pendente: 'grande', votado: 'normal', oficial: 'largo' };
 export type Carta = {
-  modulo: Modulo | 'laboratorio' | 'retornos' | 'enquete';
+  modulo: Modulo | 'laboratorio' | 'enquete';
   tamanho: TamanhoDaCarta;
   /** os acessos da pessoa nos últimos 30 dias; 0 sem registro */
   acessos: number;
@@ -18,23 +18,22 @@ export type Carta = {
 export type EvidenciaDaCarta = Pick<ModuloEmEvidencia, 'modulo' | 'ate'>;
 
 /** A ordem padrão: primeiro as cartas da função. Vale entre cartas com o mesmo uso e para as sem nenhum acesso. */
-const ORDEM: IdModulo[] = ['escalas', 'peculio', 'estrutura', 'visualizacao', 'meu-voluntariado', 'minha-ficha', 'instrucoes', 'quiz', 'ocorrencias', 'configuracoes'];
+const ORDEM: IdModulo[] = ['escalas', 'peculio', 'estrutura', 'visualizacao', 'meu-voluntariado', 'minha-ficha', 'instrucoes', 'ocorrencias', 'configuracoes'];
 /** Para quem não cuida do Pecúlio, a carta dele não é da função: fica depois do que é da pessoa, antes das Configurações. */
 const ordemDe = (eu: Eu): IdModulo[] => (temAssunto(eu, 'peculio') ? ORDEM : ORDEM.filter((id) => id !== 'peculio').flatMap((id) => (id === 'configuracoes' ? ['peculio' as const, id] : [id])));
 
 /**
- * As cartas que a pessoa vê, da mais usada nos últimos 30 dias para a menos usada (6.102.2); sem os acessos, na ordem padrão. Os Retornos são do administrador e o Laboratório vem
- * sempre no fim; dentro do Laboratório nenhum dos dois aparece. A enquete dos destaques (6.122) entra em primeiro: grande enquanto o voto está pendente (a que era grande vira larga), pequena
+ * As cartas que a pessoa vê, da mais usada nos últimos 30 dias para a menos usada (6.102.2); sem os acessos, na ordem padrão. O Laboratório vem sempre no fim e, dentro dele, não aparece
+ * (o Quiz e os Retornos não têm carta: são itens do menu das Instruções e do Laboratório, 6.244.3). A enquete dos destaques (6.122) entra em primeiro: grande enquanto o voto está pendente (a que era grande vira larga), pequena
  * depois do voto e larga para o oficial; no Laboratório, nunca.
  * 6.183: os módulos em evidência (`evidencias`, as vigentes da unidade de trabalho) vão antes dos blocos do uso, todos grandes e pegando fogo, desde que a pessoa veja o módulo; o primeiro do uso continua grande
  * (a regra da enquete pendente, que rebaixa a grande de hoje para larga, segue valendo, e a carta da enquete vem antes de todas). Missões e Publicações não têm bloco: ficam com as colunas. No Laboratório, sem evidência.
  */
 export function cartasDaInicial(eu: Eu, emLaboratorio: boolean, acessos: Partial<Record<CartaContada, number>> = {}, enquete: EstadoDaCartaDaEnquete | null = null, evidencias: EvidenciaDaCarta[] = []): Carta[] {
-  // o quiz não conta acessos (6.118), nem as Ocorrências (ainda não estão na lista do banco)
-  const usos = (m: Modulo) => (m.id === 'quiz' || m.id === 'ocorrencias' ? 0 : (acessos[m.id] ?? 0));
+  // as Ocorrências não contam acessos (ainda não estão na lista do banco); o Laboratório não é carta de `MODULOS`
+  const usos = (m: Modulo) => (m.id === 'ocorrencias' || m.id === 'laboratorio' ? 0 : (acessos[m.id] ?? 0));
   // a ordenação é estável: o empate (e quem não tem acesso) segue a ordem padrão
   const modulos: Carta['modulo'][] = ordemDe(eu).map((id) => MODULOS.find((m) => m.id === id)!).filter((m) => m.ve(eu)).sort((a, b) => usos(b) - usos(a));
-  if (!emLaboratorio && ehAdministrador(eu)) modulos.push('retornos');
   // o Laboratório é um módulo sempre em desenvolvimento (6.244.2): a carta é do administrador e dos liberados
   if (!emLaboratorio && vePelaSituacao(eu, 'laboratorio')) modulos.push('laboratorio');
   const idDe = (m: Carta['modulo']) => (typeof m === 'string' ? m : m.id);

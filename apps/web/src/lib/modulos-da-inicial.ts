@@ -5,6 +5,8 @@ import { MODULOS } from '@/lib/modulos';
 export function nomeDoModulo(modulo: ModuloDaInicial): string {
   if (modulo === 'laboratorio') return 'Laboratório';
   if (modulo === 'missoes') return 'Missões';
+  // o Quiz não tem bloco desde a 6.244.3 (é do menu das Instruções); o nome serve a uma evidência antiga
+  if (modulo === 'quiz') return 'Quiz da instrução';
   if (modulo === 'publicacoes') return 'Publicações';
   return MODULOS.find((m) => m.id === modulo)?.nome ?? modulo;
 }

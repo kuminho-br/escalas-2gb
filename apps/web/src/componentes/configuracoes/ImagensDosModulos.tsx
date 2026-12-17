@@ -19,6 +19,9 @@ const dataPorExtenso = (iso: string) => new Date(iso).toLocaleDateString('pt-BR'
 
 const iconeDe = (m: ModuloComBloco): LucideIcon => (m === 'laboratorio' ? FlaskConical : MODULOS.find((x) => x.id === m)!.icone);
 
+/** Os módulos que têm bloco na tela inicial: o Quiz não tem mais (6.244.3), a API ainda o lista. */
+const COM_BLOCO_NA_INICIAL = MODULOS_COM_BLOCO.filter((m) => m !== 'quiz');
+
 /** A amostra do bloco do módulo na tela inicial: a arte do sistema ou a foto da unidade sob o véu, com a borda e o nome. Só para ver; não é um link. No tema Claro da conta ela se pinta como o bloco claro da tela inicial (`data-amostra`). */
 function Amostra({ modulo, unidadeId, imagem, clara }: { modulo: ModuloComBloco; unidadeId: string; imagem: ImagemDoModulo; clara: boolean }) {
   const Icone = iconeDe(modulo);
@@ -118,7 +121,7 @@ export function ImagensDosModulos({ unidadeId, sigla }: { unidadeId: string; sig
       />
       {erro && <p role="alert" className="text-alerta">{erro}</p>}
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
-        {MODULOS_COM_BLOCO.map((m) => {
+        {COM_BLOCO_NA_INICIAL.map((m) => {
           const imagem = data.find((i) => i.modulo === m) ?? { modulo: m, origem: 'arte' as const, daUnidade: null, postaPor: null, postaEm: null };
           return (
             <li key={m} aria-label={nomeDoModulo(m)} className="grid content-start gap-2">

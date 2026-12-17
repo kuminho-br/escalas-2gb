@@ -1,6 +1,6 @@
 // O título da aba do navegador: "{tela} · Sistema de Gestão - 2º GB". O nome da tela é o do menu; na ficha, "Militar"; no login, "Entrar";
 // na tela inicial, só o nome do sistema. Nenhum nome de militar vai para o título (ele fica no histórico do navegador e nos favoritos).
-import { MODULOS } from './modulos';
+import { MODULO_DO_LABORATORIO, MODULOS } from './modulos';
 
 export const NOME_DO_SISTEMA = 'Sistema de Gestão - 2º GB';
 
@@ -24,7 +24,7 @@ const FORA_DO_MENU: Record<string, string> = {
 
 /** O endereço de cada item do menu, sem a barra do começo, e o nome dele: 'grade' → 'Grade geral', 'peculio/pesquisar' → 'Pecúlio Geral'. */
 const DO_MENU = new Map<string, string>(
-  MODULOS.flatMap((m) => [...m.itens.flat(), ...(m.pe ?? []), ...(m.rota && m.itens.length === 0 ? [{ nome: m.nome, para: m.rota }] : [])])
+  [...MODULOS, MODULO_DO_LABORATORIO].flatMap((m) => [...m.itens.flat(), ...(m.pe ?? []), ...(m.rota && m.itens.length === 0 ? [{ nome: m.nome, para: m.rota }] : [])])
     .filter((i): i is typeof i & { para: string } => typeof i.para === 'string')
     .map((i) => [i.para.slice(1), i.nome]),
 );

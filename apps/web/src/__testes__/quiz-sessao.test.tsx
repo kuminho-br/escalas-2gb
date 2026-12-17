@@ -359,11 +359,11 @@ describe('o módulo e as salas', () => {
     expect(chamadasA(f, 'GET /api/quiz/salas-abertas')).toBe(0);
   });
 
-  it('no real, a carta do quiz está na tela inicial e, sem sala aberta, não há chamada', async () => {
+  it('no real, o Quiz não tem carta (6.244.3: é item do menu das Instruções) e, sem sala aberta, não há chamada', async () => {
     simularApi({ ...rotas, '/api/quiz/salas-abertas': { status: 200, corpo: [] } });
     abrir('/');
     await cartasProntas();
-    expect(within(screen.getByRole('navigation', { name: 'Módulos' })).getByRole('link', { name: /Quiz da instrução/ })).toHaveAttribute('href', '/quiz');
+    expect(within(screen.getByRole('navigation', { name: 'Módulos' })).queryByRole('link', { name: /Quiz da instrução/ })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Quiz aberto' })).toBeNull();
   });
 

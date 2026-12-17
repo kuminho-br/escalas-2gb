@@ -57,7 +57,7 @@ describe('os módulos pelo assunto', () => {
 
   it('sem nível de acesso, os módulos de todos continuam: Minha ficha, Visualização e Consulta', () => {
     const comum = comAssuntos([], { papeis: [] });
-    expect(MODULOS.filter((m) => m.ve(comum)).map((m) => m.id).sort()).toEqual(['configuracoes', 'instrucoes', 'meu-voluntariado', 'minha-ficha', 'ocorrencias', 'peculio', 'quiz', 'visualizacao']);
+    expect(MODULOS.filter((m) => m.ve(comum)).map((m) => m.id).sort()).toEqual(['configuracoes', 'instrucoes', 'meu-voluntariado', 'minha-ficha', 'ocorrencias', 'peculio', 'visualizacao']);
     expect(ve('peculio', 'Pecúlio Geral', comum)).toBe(true);
     expect(ve('peculio', 'Pecúlio da unidade', comum)).toBe(false);
     // gerir as escalas é da linha: a Confecção abre pelo nível de acesso, qualquer que seja o assunto (o assunto Escalas entra na 6.95)
@@ -65,26 +65,32 @@ describe('os módulos pelo assunto', () => {
     expect(MODULOS.find((m) => m.id === 'escalas')!.ve(comAssuntos([], { papeis: [] }))).toBe(false);
   });
 
-  // 6.205, Review Focus 1 e 2
-  it('as Instruções e o Quiz: para quem tem militar ou a competência Instrução, e só se o módulo é publicado ou a conta foi liberada (6.244.2)', () => {
-    const veModulo = (id: string, eu: EuDaApi) => MODULOS.find((m) => m.id === id)!.ve(eu);
+  // 6.205, Review Focus 1 e 2; o Quiz entrou no módulo das Instruções (6.244.3)
+  it('as Instruções (com o Quiz): para quem tem militar ou a competência Instrução, e só se o módulo é publicado ou a conta foi liberada (6.244.2)', () => {
+    const veModulo = (eu: EuDaApi) => MODULOS.find((m) => m.id === 'instrucoes')!.ve(eu);
     const comum = comAssuntos([], { papeis: [] });
     const semMilitar = comAssuntos([A('u-1sb', 'instrucao')], { militar: undefined });
     const semNada = comAssuntos([], { militar: undefined, papeis: [] });
-    for (const id of ['instrucoes', 'quiz']) {
-      expect(veModulo(id, comum), id).toBe(true);
-      expect(veModulo(id, semMilitar), id).toBe(true);
-      expect(veModulo(id, semNada), id).toBe(false);
-    }
-    // em desenvolvimento (6.244): só a conta liberada vê, e o Quiz segue a situação das Instruções
+    expect(veModulo(comum)).toBe(true);
+    expect(veModulo(semMilitar)).toBe(true);
+    expect(veModulo(semNada)).toBe(false);
+    // em desenvolvimento (6.244): só a conta liberada vê
     const emDesenvolvimento = (liberado: IdDoModuloComSituacao[]) => ({ modulos: { emDesenvolvimento: ['instrucoes' as const], liberado } });
-    for (const id of ['instrucoes', 'quiz']) {
-      expect(veModulo(id, { ...comum, ...emDesenvolvimento([]) }), id).toBe(false);
-      expect(veModulo(id, { ...semMilitar, ...emDesenvolvimento([]) }), id).toBe(false);
-      expect(veModulo(id, { ...comum, ...emDesenvolvimento(['instrucoes']) }), id).toBe(true);
-      // liberado, mas sem militar nem a competência: continua sem ver
-      expect(veModulo(id, { ...semNada, ...emDesenvolvimento(['instrucoes']) }), id).toBe(false);
-    }
+    expect(veModulo({ ...comum, ...emDesenvolvimento([]) })).toBe(false);
+    expect(veModulo({ ...semMilitar, ...emDesenvolvimento([]) })).toBe(false);
+    expect(veModulo({ ...comum, ...emDesenvolvimento(['instrucoes']) })).toBe(true);
+    // liberado, mas sem militar nem a competência: continua sem ver
+    expect(veModulo({ ...semNada, ...emDesenvolvimento(['instrucoes']) })).toBe(false);
+  });
+
+  it('o trilho das Instruções traz o bloco do Quiz depois dos de hoje: Salas e Deficiências para todos, o Acervo para quem tem o assunto Instrução', () => {
+    const papeis = EU_EXEMPLO.papeis;
+    expect(MODULOS.find((m) => m.id === 'instrucoes')!.itens.map((b) => b.map((i) => i.nome))).toEqual([['Esta semana', 'Registrar a instrução de hoje', 'Cronograma', 'Painel'], ['Salas', 'Acervo', 'Deficiências']]);
+    expect(MODULOS.find((m) => m.id === ('quiz' as never))).toBeUndefined();
+    expect(ve('instrucoes', 'Salas', comAssuntos([], { papeis }))).toBe(true);
+    expect(ve('instrucoes', 'Deficiências', comAssuntos([], { papeis }))).toBe(true);
+    expect(ve('instrucoes', 'Acervo', comAssuntos([A('u-1sb', 'instrucao')], { papeis }))).toBe(true);
+    expect(ve('instrucoes', 'Acervo', comAssuntos([A('u-1sb', 'peculio')], { papeis }))).toBe(false);
   });
 
   it('o Painel e o Registrar das instruções aparecem para quem tem o assunto Instrução', () => {

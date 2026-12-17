@@ -33,7 +33,9 @@ describe('Imagens dos módulos (6.183)', () => {
   it('a origem de cada uma: Arte do sistema, Foto da 1ª SB (posta por … em …) e Foto do 2º GB (vem da unidade de cima), com os botões de cada caso', async () => {
     api(lista({ escalas: PROPRIA, instrucoes: HERDADA }));
     const s = await abrirSecao();
-    expect(within(s).getAllByRole('listitem')).toHaveLength(10);
+    // o Quiz não tem bloco na tela inicial desde a 6.244.3 (é item do menu das Instruções): a API ainda o lista, e a tela não
+    expect(within(s).getAllByRole('listitem')).toHaveLength(9);
+    expect(within(s).queryByRole('listitem', { name: 'Quiz da instrução' })).toBeNull();
     const propria = item(s, 'Confecção de escalas');
     expect(propria).toHaveTextContent('Foto da 1ª SB, posta por 1º SGT NOGUEIRA em 02/12/2026');
     expect(within(propria).getByRole('button', { name: 'Trocar a foto' })).toBeInTheDocument();
@@ -62,15 +64,15 @@ describe('Imagens dos módulos (6.183)', () => {
   });
 
   it('o campo do arquivo aceita JPG, PNG e WebP; "Pôr a foto da 1ª SB" manda o arquivo como está, num PUT do formulário', async () => {
-    const f = api(lista(), { [`PUT ${ROTA}/quiz`]: { status: 204 } });
+    const f = api(lista(), { [`PUT ${ROTA}/instrucoes`]: { status: 204 } });
     const s = await abrirSecao();
     const campo = within(s).getByLabelText('Foto do módulo') as HTMLInputElement;
     expect(campo).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp');
-    await userEvent.click(within(item(s, 'Quiz da instrução')).getByRole('button', { name: 'Pôr a foto da 1ª SB' }));
+    await userEvent.click(within(item(s, 'Instruções')).getByRole('button', { name: 'Pôr a foto da 1ª SB' }));
     const arquivo = foto();
     fireEvent.change(campo, { target: { files: [arquivo] } });
-    await waitFor(() => expect(chamadasA(f, `PUT ${ROTA}/quiz`)).toBe(1));
-    const chamada = f.mock.calls.find(([e, i]) => String(e).endsWith(`${ROTA}/quiz`) && i?.method === 'PUT')!;
+    await waitFor(() => expect(chamadasA(f, `PUT ${ROTA}/instrucoes`)).toBe(1));
+    const chamada = f.mock.calls.find(([e, i]) => String(e).endsWith(`${ROTA}/instrucoes`) && i?.method === 'PUT')!;
     const corpo = chamada[1]!.body as FormData;
     expect(corpo).toBeInstanceOf(FormData);
     expect((corpo.get('arquivo') as File).name).toBe('fachada.png');
@@ -88,9 +90,9 @@ describe('Imagens dos módulos (6.183)', () => {
   });
 
   it('o erro da API (a foto que não é imagem) aparece', async () => {
-    api(lista(), { [`PUT ${ROTA}/quiz`]: { status: 400, corpo: { erro: 'Escolha uma imagem JPG, PNG ou WebP.' } } });
+    api(lista(), { [`PUT ${ROTA}/instrucoes`]: { status: 400, corpo: { erro: 'Escolha uma imagem JPG, PNG ou WebP.' } } });
     const s = await abrirSecao();
-    await userEvent.click(within(item(s, 'Quiz da instrução')).getByRole('button', { name: 'Pôr a foto da 1ª SB' }));
+    await userEvent.click(within(item(s, 'Instruções')).getByRole('button', { name: 'Pôr a foto da 1ª SB' }));
     fireEvent.change(within(s).getByLabelText('Foto do módulo'), { target: { files: [foto('relatorio.jpg', 'image/jpeg')] } });
     expect(await within(s).findByRole('alert')).toHaveTextContent('Escolha uma imagem JPG, PNG ou WebP.');
   });
@@ -104,7 +106,7 @@ describe('Imagens dos módulos: a pré-visualização segue o tema da conta (6.2
     api(lista(), {}, 'claro');
     const s = await abrirSecao();
     const amostras = Array.from(s.querySelectorAll('.v5-carta'));
-    expect(amostras).toHaveLength(10);
+    expect(amostras).toHaveLength(9);
     for (const a of amostras) expect(a).toHaveAttribute('data-amostra', 'clara');
   });
 
