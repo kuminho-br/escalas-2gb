@@ -56,7 +56,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Coordenador | O antigo quinto nível (`gestor_lateral`). Saiu em 30/11/2026: quem o tinha virou gestor na mesma unidade. | Fora de uso |
 | Camada de visão | De onde vem o direito de **ver** o que a pessoa não edita: todos e oficial. As camadas se somam (RN-133). | Em uso |
 | Borda | A tabela de Configurações › Quem vê o quê: que bloco da ficha (Identificação, Contato, Situação…) cada camada vê. | Em uso |
-| Módulo | Carta da tela inicial (Confecção de escalas, Visualização de escalas, Meu voluntariado, Pecúlio Digital, Árvore hierárquica, Instruções, Quiz da instrução, Minha ficha, Configurações). O tamanho segue o uso da pessoa nos últimos 30 dias. | Em uso |
+| Módulo | Carta da tela inicial (Confecção de escalas, Visualização de escalas, Meu voluntariado, Pecúlio Digital, Árvore hierárquica, Instruções, Minha ficha, Configurações). O tamanho segue o uso da pessoa nos últimos 30 dias. O Quiz e os Retornos do Laboratório não têm carta: são itens do menu das Instruções e do Laboratório (6.244.3). | Em uso |
 | Senha provisória | Senha gerada na ficha do militar para o primeiro acesso: aparece uma vez, vale 7 dias e só serve para criar a senha (RS-08). É a reserva do código por e-mail. | Em uso |
 | Código de acesso | Código mandado ao e-mail institucional da ficha, no primeiro acesso e no "Esqueci minha senha" (o mesmo mecanismo). | Em uso |
 
@@ -220,7 +220,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Instrução | Um tema com vigência (em geral uma semana), material e quem ministra (texto livre). Cadastrada no cronograma pela SICT. | Em desenvolvimento (só os liberados, com dados de teste) |
 | Material da instrução | Arquivo (no depósito de arquivos) ou link, que o militar lê e marca como lido. Quem não tem conta, a SICT registra por ele. | Em desenvolvimento (só os liberados, com dados de teste) |
 | Aplicação | O registro do adjunto de dia: o horário e quem ministrou. A participação é de quem estava de serviço no horário; quem manteve o serviço num afastamento entra, com o tipo entre parênteses (6.175.1). | Em desenvolvimento (só os liberados, com dados de teste) |
-| Quiz da instrução | Competição ao vivo no fim da instrução: o instrutor libera as perguntas, cada militar responde pelo próprio sistema e a tela projetada mostra o placar. Equipes pela guarnição do dia. | Em desenvolvimento (só os liberados, com dados de teste) |
+| Quiz da instrução | Competição ao vivo no fim da instrução: o instrutor libera as perguntas, cada militar responde pelo próprio sistema e a tela projetada mostra o placar. Equipes pela guarnição do dia. É parte do módulo Instruções: Salas, Acervo e Deficiências são itens do menu delas, nos mesmos endereços de sempre (`/quiz`). | Em desenvolvimento (só os liberados, com dados de teste) |
 | Baralho e cartão | O baralho é um conjunto de perguntas (cartões) de um tema do acervo; a SICT carrega por planilha. Pegar o baralho de uma unidade de baixo faz uma cópia que guarda a origem. | Em desenvolvimento (só os liberados, com dados de teste) |
 
 ## Ocorrências
@@ -237,7 +237,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 
 | Termo | Definição | Situação |
 |---|---|---|
-| Laboratório | Módulo onde as pessoas testam ferramentas em ideia ou em construção, com dados falsos, e deixam um retorno. É um módulo sempre em desenvolvimento (6.244): aparece para os administradores e as matrículas liberadas, e não pode ser publicado. | Em uso |
+| Laboratório | Módulo onde as pessoas testam ferramentas em ideia ou em construção, com dados falsos, e deixam um retorno. É um módulo sempre em desenvolvimento (6.244): aparece para os administradores e as matrículas liberadas, e não pode ser publicado. Os Retornos são o item do menu dele, só para os administradores (a carta solta saiu, 6.244.3). | Em uso |
 | Módulo em desenvolvimento | Módulo que o administrador marca em Configurações › Módulos. Aparece na tela inicial só dos administradores e das matrículas liberadas ("Quem testa", módulo a módulo); os demais não o veem nem fazem pedido a ele. Lá dentro a pessoa usa só os dados de teste (o espelho): escolhe um perfil de teste, o sistema lembra a última escolha, uma faixa no alto diz "Em desenvolvimento: dados de teste" e deixa trocar de perfil ou voltar ao sistema. O que já foi gravado de verdade fica guardado, sem aparecer, e volta quando o módulo é publicado. Hoje: Instruções (com o Quiz), Ocorrências e o Laboratório. | Em uso |
 | Espelho | Área à parte do banco, com as mesmas tabelas do real e só registros de teste. Toda migração vale para os dois. | Em uso |
 | Perfil de teste | Usuário de teste do espelho, um por nível de acesso, que a pessoa escolhe ao entrar no Laboratório com a própria conta. | Em uso |
