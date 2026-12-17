@@ -432,7 +432,7 @@ describe('voluntariado: celular', () => {
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
     const rotulos = document.querySelector('[data-rotulos-dos-cortes]') as HTMLElement;
     const linhaDeRotulos = rotulos.parentElement as HTMLElement;
-    expect(linhaDeRotulos.parentElement).toHaveClass('sticky', 'top-0');
+    expect(linhaDeRotulos.parentElement).toHaveClass('sticky', 'top-[calc(var(--faixa)+3.5rem)]'); // 6.243 (item 220): logo abaixo do cabeçalho de 3,5 rem, e não no topo da janela
     expect(linhaDeRotulos).toHaveClass('grid-cols-[3.5rem_1fr_2.75rem]', 'border', 'p-1.5');
     expect(rotulos).toHaveClass('border');
     const linhaDoDia = bloco(5, '08h', '16h').closest('[data-linha-do-dia]') as HTMLElement;

@@ -17,6 +17,7 @@ import { guiaJaFechado, lembrarGuiaFechado } from '@/componentes/voluntariado/Gu
 import { RegistroDeCorrecoes } from '@/componentes/voluntariado/RegistroDeCorrecoes';
 import { VerVoluntariadoDe } from '@/componentes/voluntariado/VerVoluntariadoDe';
 import { hoje, mesAtual } from '@/lib/meses';
+import { useEhCelular } from '@/lib/useEhCelular';
 import { fimDoMesSeguinte } from '@/lib/voluntariado';
 
 export const Route = createFileRoute('/_app/meu-voluntariado')({
@@ -54,6 +55,8 @@ function MeuVoluntariadoDaConta() {
   const navigate = Route.useNavigate();
   const mes = busca.mes ?? mesAtual();
   const [salvo, setSalvo] = useState<string | null>(null);
+  // no celular a frase de "salvo" vai para a barra de baixo do calendário (6.243, item 221); no computador fica depois dele
+  const celular = useEhCelular();
   const [guiaAberto, setGuiaAberto] = useState(() => !guiaJaFechado());
   const guia = {
     guiaAberto,
@@ -92,21 +95,21 @@ function MeuVoluntariadoDaConta() {
           <>
             {outro.isPending && <Espera />}
             {outro.error && <p role="alert" className="text-alerta">{mensagemDe(outro.error)}</p>}
-            {outro.data && quem && <DeOutro key={`${busca.de}|${mes}`} militarId={busca.de} quem={quem} mes={mes} dados={outro.data} guia={guia} antesDeSalvar={antesDeSalvar} aoSalvo={aoSalvo} />}
+            {outro.data && quem && <DeOutro key={`${busca.de}|${mes}`} militarId={busca.de} quem={quem} mes={mes} dados={outro.data} guia={guia} antesDeSalvar={antesDeSalvar} aoSalvo={aoSalvo} salvo={salvo} />}
           </>
         ) : (
-          <DoProprio key={mes} eu={eu} mes={mes} guia={guia} antesDeSalvar={antesDeSalvar} aoSalvo={aoSalvo} />
+          <DoProprio key={mes} eu={eu} mes={mes} guia={guia} antesDeSalvar={antesDeSalvar} aoSalvo={aoSalvo} salvo={salvo} />
         )}
-        {salvo && <p role="status" className="text-sm text-apagado">{salvo}</p>}
+        {salvo && !celular && <p role="status" className="text-sm text-apagado">{salvo}</p>}
       </Moldura>
     </ProvedorDePendencias>
   );
 }
 
 type Guia = { guiaAberto: boolean; aoAbrirGuia: () => void; aoFecharGuia: () => void };
-type Gravacao = { guia: Guia; antesDeSalvar: () => void; aoSalvo: (dias: number) => void };
+type Gravacao = { guia: Guia; antesDeSalvar: () => void; aoSalvo: (dias: number) => void; salvo: string | null };
 
-function DoProprio({ eu, mes, guia, antesDeSalvar, aoSalvo }: Gravacao & { eu: EuDaApi; mes: string }) {
+function DoProprio({ eu, mes, guia, antesDeSalvar, aoSalvo, salvo }: Gravacao & { eu: EuDaApi; mes: string }) {
   const queryClient = useQueryClient();
   const dados = useQuery(consultaMeuVoluntariado(mes));
   return (
@@ -128,6 +131,7 @@ function DoProprio({ eu, mes, guia, antesDeSalvar, aoSalvo }: Gravacao & { eu: E
             mes={mes}
             dados={dados.data}
             {...guia}
+            avisoDeSalvo={salvo}
             aoAlterar={antesDeSalvar}
             aoSalvar={async (dias, soltarPendencia) => {
               antesDeSalvar();
@@ -143,7 +147,7 @@ function DoProprio({ eu, mes, guia, antesDeSalvar, aoSalvo }: Gravacao & { eu: E
   );
 }
 
-function DeOutro({ militarId, quem, mes, dados, guia, antesDeSalvar, aoSalvo }: Gravacao & { militarId: string; quem: string; mes: string; dados: VoluntariadoDoMilitar }) {
+function DeOutro({ militarId, quem, mes, dados, guia, antesDeSalvar, aoSalvo, salvo }: Gravacao & { militarId: string; quem: string; mes: string; dados: VoluntariadoDoMilitar }) {
   const queryClient = useQueryClient();
   const confirmar = useConfirmar();
   return (
@@ -155,6 +159,7 @@ function DeOutro({ militarId, quem, mes, dados, guia, antesDeSalvar, aoSalvo }: 
         mes={mes}
         dados={dados}
         {...guia}
+        avisoDeSalvo={salvo}
         aoAlterar={antesDeSalvar}
         aoSalvar={async (dias, soltarPendencia) => {
           // mudar o voluntariado de outro fica registrado: a confirmação vem antes; cancelar deixa a marcação na tela
