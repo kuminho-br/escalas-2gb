@@ -1,7 +1,7 @@
 // O Painel do mês (6.139): as horas lançadas no mês de uma unidade, por dia de serviço, por serviço, por modelo de guarnição e por cota.
 // Conta o que a Grade conta: o que a unidade lançou nas escalas dela (e, com as subordinadas, o que as de baixo lançaram); o removido já não existe; a permuta autorizada trocou o militar da
 // alocação, então vale quem faz. Uma consulta só, agrupada no banco; as somas por dia saem daqui.
-import { ehExpediente, ESTADOS_DO_PAINEL, mesParaData, type CotaDoPainel, type EstadoDaEscala, type EstadoDoPainel, type GuarnicaoDoPainel, type PainelDoMes, type ServicoDoPainel } from 'contratos';
+import { ehExpediente, ESTADOS_DO_PAINEL, mesParaData, type CotaDoPainel, type EstadoDaEscala, type EstadoDoPainel, type FuncaoDoPainel, type GuarnicaoDoPainel, type PainelDoMes, type ServicoDoPainel } from 'contratos';
 import { diasDoMes, duracaoMinutos } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { diasDasCotas } from '../cadastros/cota-do-servico.ts';
@@ -11,7 +11,7 @@ import { visibilidadeDoMes } from '../escala/visibilidade.ts';
 
 /** Um grupo de alocações iguais num dia: mesma escala, unidade, serviço, guarnição e horário. */
 type Grupo = {
-  data: string; escalaId: string | null; unidadeId: string; servicoId: string; guarnicaoId: string | null; inicio: string; fim: string;
+  data: string; escalaId: string | null; unidadeId: string; servicoId: string; guarnicaoId: string | null; funcaoId: string | null; funcaoNome: string | null; inicio: string; fim: string;
   estado: EstadoDaEscala; distribuicao: string | null; n: number; militares: string[];
 };
 
@@ -36,14 +36,15 @@ export async function montarPainelDoMes(
   const grupos = (
     await c.query<Grupo>(
       `select to_char(a.data, 'YYYY-MM-DD') as data, a.escala_id as "escalaId", a.unidade_id as "unidadeId", a.servico_id as "servicoId", a.guarnicao_id as "guarnicaoId",
-              to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, coalesce(k.estado, 'rascunho') as estado, e.distribuicao,
+              a.funcao_id as "funcaoId", fu.nome as "funcaoNome", to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, coalesce(k.estado, 'rascunho') as estado, e.distribuicao,
               count(*)::int as n, array_agg(a.militar_id::text) as militares
          from alocacao a
          join turno t on t.id = a.turno_id
          left join escala e on e.id = a.escala_id
+         left join funcao fu on fu.id = a.funcao_id
          left join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = $2::date
         where ${noAlcance('a.unidade_id')} and a.data >= $2::date and a.data < ($2::date + interval '1 month')
-        group by a.data, a.escala_id, a.unidade_id, a.servico_id, a.guarnicao_id, t.inicio, t.fim, k.estado, e.distribuicao`,
+        group by a.data, a.escala_id, a.unidade_id, a.servico_id, a.guarnicao_id, a.funcao_id, fu.nome, t.inicio, t.fim, k.estado, e.distribuicao`,
       [unidadeId, primeiro],
     )
   ).rows;
@@ -109,7 +110,20 @@ export async function montarPainelDoMes(
   // ---- as guarnições: as da meta padrão (na ordem dela) e depois as outras que têm gente no mês, pelo nome
   const meta = (await metaPadraoDoDia(c, unidadeId, dias[dias.length - 1]!)).guarnicoes;
   const idsDeGuarnicao = [...new Set(visiveis.flatMap((g) => (g.guarnicaoId ? [g.guarnicaoId] : [])))];
-  const nomes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [idsDeGuarnicao])).rows.map((g) => [g.id, g.nome]));
+  // o nome de cada guarnição e, 6.252, a composição dela em vigor no mês (as funções do modo Funções), na mesma consulta
+  const dasGuarnicoes = (
+    await c.query<{ id: string; nome: string; funcaoId: string | null; funcaoNome: string | null }>(
+      `select g.id, g.nome, co.funcao_id as "funcaoId", f.nome as "funcaoNome"
+         from guarnicao g
+         left join guarnicao_versao v on v.guarnicao_id = g.id
+          and v.vigencia_desde = (select max(x.vigencia_desde) from guarnicao_versao x where x.guarnicao_id = g.id and x.vigencia_desde <= $2::date)
+         left join composicao co on co.guarnicao_versao_id = v.id
+         left join funcao f on f.id = co.funcao_id
+        where g.id = any($1::uuid[])`,
+      [[...new Set([...meta.map((g) => g.guarnicaoId), ...idsDeGuarnicao])], primeiro],
+    )
+  ).rows;
+  const nomes = new Map(dasGuarnicoes.map((g) => [g.id, g.nome]));
   const guarnicaoDoNome = new Map<string, { id: string; nome: string }>();
   for (const g of meta) guarnicaoDoNome.set(chave(g.nome), { id: g.guarnicaoId, nome: g.nome });
   const daMeta = [...guarnicaoDoNome.values()];
@@ -127,6 +141,26 @@ export async function montarPainelDoMes(
     grupoDaGuarnicao.set(g.guarnicaoId, item.id);
   }
   const guarnicoes: GuarnicaoDoPainel[] = [...daMeta, ...outras.sort(porNome)].map((g, ordem) => ({ id: g.id, nome: g.nome, ordem }));
+
+  // ---- 6.252: as funções, uma por nome (como as guarnições): as da composição das guarnições no mês e as que têm hora lançada; cada uma diz em que guarnições existe
+  const unificada = (id: string) => grupoDaGuarnicao.get(id) ?? id; // a guarnição da meta que ninguém usou no mês é ela mesma
+  const funcaoDoNome = new Map<string, { id: string; nome: string; guarnicaoIds: Set<string> }>();
+  const grupoDaFuncao = new Map<string, string>(); // id gravado -> id da função no Painel
+  const registrarFuncao = (id: string, nome: string, guarnicaoId: string | null) => {
+    const item = funcaoDoNome.get(chave(nome)) ?? { id, nome, guarnicaoIds: new Set<string>() };
+    if (guarnicaoId) item.guarnicaoIds.add(guarnicaoId);
+    funcaoDoNome.set(chave(nome), item);
+    grupoDaFuncao.set(id, item.id);
+  };
+  for (const x of dasGuarnicoes) if (x.funcaoId) registrarFuncao(x.funcaoId, x.funcaoNome!, unificada(x.id));
+  for (const g of visiveis) {
+    if (!g.funcaoId || foraDaConta.has(grupoDoServico.get(g.servicoId)!) || (g.escalaId !== null && g.distribuicao !== 'pre_escala')) continue;
+    registrarFuncao(g.funcaoId, g.funcaoNome!, g.guarnicaoId ? grupoDaGuarnicao.get(g.guarnicaoId)! : null);
+  }
+  const funcoes: FuncaoDoPainel[] = [
+    ...[...funcaoDoNome.values()].sort(porNome).map((f, ordem) => ({ id: f.id, nome: f.nome, ordem, guarnicaoIds: [...f.guarnicaoIds].sort() })),
+    { id: null, nome: 'Sem função', ordem: funcaoDoNome.size, guarnicaoIds: [] },
+  ];
 
   // ---- as cotas, uma por nome de serviço
   const metasDe = await diasDasCotas(c, cotas.map((x) => x.id));
@@ -170,7 +204,7 @@ export async function montarPainelDoMes(
     for (const m of g.militares) s.militares.add(m);
     mapa.set(k, s);
   };
-  const porDia = new Map(dias.map((data) => [data, { servicos: new Map<string, Soma>(), guarnicoes: new Map<string | null, Soma>(), cotas: new Map<string, Soma>() }]));
+  const porDia = new Map(dias.map((data) => [data, { servicos: new Map<string, Soma>(), guarnicoes: new Map<string | null, Soma>(), funcoes: new Map<string, Soma & { guarnicaoId: string | null; funcaoId: string | null }>(), cotas: new Map<string, Soma>() }]));
   for (const g of noFiltro) {
     const dia = porDia.get(g.data)!;
     // a cota conta tudo o que a consome (a rodada dos oficiais também), como a tela Cotas
@@ -179,7 +213,15 @@ export async function montarPainelDoMes(
     if (g.escalaId !== null && g.distribuicao !== 'pre_escala') continue; // a Grade não mostra a rodada dos oficiais
     const servico = grupoDoServico.get(g.servicoId)!;
     somar(dia.servicos, servico, g);
-    if (!foraDaConta.has(servico)) somar(dia.guarnicoes, g.guarnicaoId ? grupoDaGuarnicao.get(g.guarnicaoId)! : null, g);
+    if (!foraDaConta.has(servico)) {
+      const guarnicao = g.guarnicaoId ? grupoDaGuarnicao.get(g.guarnicaoId)! : null;
+      somar(dia.guarnicoes, guarnicao, g);
+      // 6.252: o modo Funções: a mesma conta, por guarnição e função (quem tem guarnição e não tem função, ou nenhuma das duas, é "Sem função")
+      const funcao = g.funcaoId ? grupoDaFuncao.get(g.funcaoId)! : null;
+      const chaveDaParte = `${guarnicao}|${funcao}`;
+      somar(dia.funcoes as Map<string, Soma>, chaveDaParte, g);
+      Object.assign(dia.funcoes.get(chaveDaParte)!, { guarnicaoId: guarnicao, funcaoId: funcao });
+    }
   }
 
   const feriados = new Map<string, string>();
@@ -195,6 +237,7 @@ export async function montarPainelDoMes(
     feriados: [...feriados].map(([data, descricao]) => ({ data, descricao })).sort((a, b) => a.data.localeCompare(b.data)),
     servicos,
     guarnicoes,
+    funcoes,
     cotas: listaDeCotas,
     dias: dias.map((data) => {
       const d = porDia.get(data)!;
@@ -202,6 +245,7 @@ export async function montarPainelDoMes(
         data,
         porServico: linhas(d.servicos),
         porGuarnicao: linhas(d.guarnicoes),
+        porFuncao: [...d.funcoes.values()].map((s) => ({ guarnicaoId: s.guarnicaoId, funcaoId: s.funcaoId, horas: s.horas, militares: s.militares.size, quem: [...s.militares].map(numeroDe) })),
         porCota: [...d.cotas].map(([id, s]) => ({ id, horas: s.horas, vagas: s.n })),
       };
     }),
