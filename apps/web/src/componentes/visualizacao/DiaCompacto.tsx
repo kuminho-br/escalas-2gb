@@ -1,6 +1,6 @@
 import { nomeComAfastamento, type DiaDaEscala, type FaixaDoDia, type OcupanteDaVaga } from 'contratos';
 import { cn } from '@/lib/utils';
-import { anelDaCor } from '@/lib/cores';
+import { estiloDaMarca } from '@/lib/cores';
 
 const SEMANA_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 /** '07:00' -> '7h'; '07:30' -> '7h30' (o painel não leva o zero da frente, como no mockup). */
@@ -25,7 +25,7 @@ function Linha({ funcao, nome, permuta, servico }: { funcao: string; nome: strin
           {permuta && <span className="ml-1.5 font-sans text-apoio leading-4 font-normal text-apagado">permuta</span>}
           {servico && (
             <span className="ml-1.5 inline-flex items-center gap-1 align-baseline font-sans text-apoio leading-4 font-normal whitespace-nowrap text-apagado">
-              <i aria-hidden className="inline-block size-2 rounded-xs" style={{ background: servico.cor, ...anelDaCor(servico.cor) }} />
+              <i aria-hidden className="inline-block size-2 rounded-xs" style={estiloDaMarca(servico.cor)} />
               {servico.nome}
             </span>
           )}
