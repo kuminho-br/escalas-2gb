@@ -125,12 +125,6 @@ export const importadorCotas: Importador<Plano> = {
 
     // 6.178.1: a cota é uma só por serviço em vigor no mês (o serviço de cima e a adaptação dele pela seção dão no mesmo serviço): a chave é o mês e o serviço que vale nele
     const doSistema = new Map<string, { id: string; servicoId: string; servico: string; dona: string; daCadeia: boolean; quantidade: number; prioridade: number }[]>();
-    const valeNoMes = new Map<string, string>();
-    const vale = async (mes: string, servicoId: string) => {
-      const chave = `${mes}|${servicoId}`;
-      if (!valeNoMes.has(chave)) valeNoMes.set(chave, (await tx.query<{ v: string }>(`select ${chaveDaCotaSql('$1::uuid', '$2::uuid', '$3::date')} as v`, [servicoId, unidadeId, mesParaData(mes)])).rows[0]!.v);
-      return valeNoMes.get(chave)!;
-    };
     // as linhas já aceitas por cota (mês e chave), para a segunda linha da mesma cota ser recusada; só entra nela a linha que o sistema também aceita
     const vistas = new Map<string, { servicoId: string; servico: string; dona: string }>();
     const ordemNoMes = new Map<string, number>();
@@ -188,9 +182,23 @@ export const importadorCotas: Importador<Plano> = {
         problema(`Prioridade "${pBruta}" de ${alvo}`, `Use um número inteiro de 1 a ${MAX_PRIORIDADE} na coluna PRIORIDADE.`);
         continue;
       }
-      const valeAgora = await vale(mes, servico.id);
-      // as linhas que dão na mesma cota (a chave) se conferem depois, uma a uma, contra o que já está no sistema: a que o sistema recusa não pode bloquear uma linha válida que vem depois dela
-      lidas.push({ linha: l.linha, mes, servicoId: servico.id, servico: servico.nome, dona: servico.dona, daCadeia: servico.da_cadeia, quantidade, prioridade: 0, vale: valeAgora, prioridadeEscrita: pBruta ? Number(pBruta) : null });
+      // as linhas que dão na mesma cota (a chave) se conferem depois, uma a uma, contra o que já está no sistema: a que o sistema recusa não pode bloquear uma linha válida que vem depois dela.
+      // A chave (`vale`) vem logo abaixo, numa consulta só para todos os pares de mês e serviço
+      lidas.push({ linha: l.linha, mes, servicoId: servico.id, servico: servico.nome, dona: servico.dona, daCadeia: servico.da_cadeia, quantidade, prioridade: 0, vale: '', prioridadeEscrita: pBruta ? Number(pBruta) : null });
+    }
+
+    // o serviço que vale em cada par de mês e serviço da planilha (6.178.1): uma leitura só, em vez de uma por par
+    const pares = new Map(lidas.map((x) => [`${x.mes}|${x.servicoId}`, { mes: x.mes, servicoId: x.servicoId }] as const));
+    if (pares.size) {
+      const lista = [...pares.values()];
+      // volta só a posição do par e a chave (a posição, no lugar de repetir o serviço e o mês, mantém pequeno o que a leitura traz)
+      const { rows } = await tx.query<{ i: number; v: string }>(
+        `select p.i::int as i, ${chaveDaCotaSql('p.servico_id', '$2::uuid', 'p.mes')}::text as v
+           from unnest($1::uuid[], $3::date[]) with ordinality as p(servico_id, mes, i)`,
+        [lista.map((p) => p.servicoId), unidadeId, lista.map((p) => mesParaData(p.mes))],
+      );
+      const vale = new Map(rows.map((r) => [`${lista[r.i - 1]!.mes}|${lista[r.i - 1]!.servicoId}`, r.v] as const));
+      for (const x of lidas) x.vale = vale.get(`${x.mes}|${x.servicoId}`)!;
     }
 
     // contra o que já está no sistema (só os meses da planilha)
