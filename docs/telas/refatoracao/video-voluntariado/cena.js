@@ -1,5 +1,4 @@
 // Vídeo do voluntariado: 60 s, 1080×1920, 30 quadros por segundo. await window.quadro(t) desenha o instante t (sempre para a frente: os toques no site acontecem de verdade).
-// ?cinza=b na página troca a legenda do bloco cinza (ver roteiro.md).
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
@@ -14,7 +13,6 @@
 
   // ---------- os textos ----------
   var DUR = 60;
-  var CINZA = /cinza=b/.test(location.search) ? 'Cinza: você já está de serviço nesse horário. Não dá para marcar.' : 'Cinza: você foi escalado e a escala já foi publicada.';
   var CUES = [
     [3.6, 8.2, 'Na tela inicial, abra o Meu voluntariado.'],
     [8.4, 12.0, 'Cada dia é uma linha. Toque num bloco para marcar o horário.'],
@@ -25,7 +23,7 @@
     [27.0, 31.9, 'Vale de hoje até o último dia do mês que vem. Virou o mês, abre mais um.'],
     [32.1, 36.6, 'O mês atual também pode mudar, menos onde você já está escalado.'],
     [36.6, 43.8, 'Cadeado: o escalante já te colocou num serviço, mesmo sem a escala publicada. Para tirar a marca, fale com ele.', 'trav'],
-    [43.8, 47.6, CINZA, 'ocup'],
+    [43.8, 47.6, 'Cinza: você já está de serviço nesse horário. Não dá para marcar.', 'ocup'],
     [47.6, 50.3, 'Mais claro: o dia já passou e não muda.', 'passado'],
     [50.3, 52.6, 'A faixa vinho marca o dia de hoje.', 'hoje'],
     [52.6, 57.0, 'Marcou? Toque em Salvar. Sem salvar, nada vale.']
@@ -72,9 +70,10 @@
   var fixo = function (t1, t2, f) { return [[t1, f], [t2, f]]; };
   var blocos = function (n, a, b) { return function () { return junta(R(bl(n, a), 12), R(bl(n, b), 12)); }; };
   var FOCO = [].concat(
+    fixo(5.9, 7.1, function () { return R(carta(), 4); }),
     fixo(9.2, 11.9, blocos(18, 0, 3)), fixo(12.6, 15.0, function () { return R(linha(19), 8); }), fixo(33.2, 36.4, function () { return R(linha(23), 8); }), fixo(37.3, 43.5, blocos(20, 2, 3)), fixo(44.4, 47.3, blocos(21, 1, 3)),
     fixo(48.1, 50.1, function () { return junta(R(linha(15), 8), R(linha(16), 8)); }), fixo(50.8, 52.4, function () { return R(linha(17), 8); }), fixo(53.3, 54.9, function () { return R(barra(), 6); }), fixo(55.4, 57.4, function () { return junta(R(barra(), 6), R(salvo(), 10)); }));
-  var FOCO_ON = [[9.0, 15.2], [33.0, 52.6], [53.2, 58]];
+  var FOCO_ON = [[5.9, 7.1], [9.0, 15.2], [33.0, 52.6], [53.2, 58]];
   var fora = function () { return { x: 900, y: 1990 }; };
   var DEDO = [
     [5.6, fora], [6.8, function () { return meio(carta()); }], [7.5, function () { return meio(carta()) || { x: 540, y: 1100 }; }],
@@ -85,7 +84,7 @@
     [53.5, fora], [54.5, function () { return meio(botao('Salvar')); }], [55.1, function () { return meio(botao('Salvar')); }], [56.0, fora]
   ];
   var DEDO_ON = [[5.8, 7.6], [9.1, 15.0], [33.3, 35.8], [38.7, 41.2], [44.7, 46.9], [53.6, 56.0]];
-  var paraCarta = function () { var c = carta(); return c ? c.getBoundingClientRect().top + W().scrollY - 150 : 0; };
+  var paraCarta = function () { var c = carta(); return c ? c.getBoundingClientRect().top + W().scrollY - 270 : 0; };
   var fim = function () { return D().documentElement.scrollHeight - 640; };
   var ROLA = [
     [0, function () { return 0; }], [4.4, function () { return 0; }], [5.8, paraCarta], [7.3, paraCarta],

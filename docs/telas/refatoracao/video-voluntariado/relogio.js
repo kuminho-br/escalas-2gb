@@ -1,5 +1,5 @@
 // Posto antes de tudo em cada página (render.mjs): o relógio do site passa a ser o do vídeo. O dia é sempre 17/12/2026, e, depois de __congela(), o tempo só anda com __passo(ms):
-// as animações, o fogo da tela inicial e as esperas do site ficam iguais em toda gravação, seja qual for a velocidade da máquina.
+// as animações e as esperas do site ficam iguais em toda gravação, seja qual for a velocidade da máquina.
 (() => {
   const D0 = Date, base = D0.parse('2026-12-17T09:00:00-03:00'), p0 = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window), st = window.setTimeout.bind(window), ct = window.clearTimeout.bind(window);
   const t0 = p0(); let frio = false, v = 0; const agora = () => (frio ? v : p0() - t0);

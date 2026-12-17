@@ -1,7 +1,7 @@
 // Grava os quadros do vídeo (1080×1920, 30 por segundo) num Edge sem janela. Dentro do celular roda o site de verdade, com respostas fictícias.
 //   1) o site: `pnpm --filter web build`, e `node servidor.mjs <pasta dist>` (porta 5199)
 //   2) msedge --headless=new --remote-debugging-port=9333 --user-data-dir=<pasta> about:blank
-//   3) node render.mjs <pasta-dos-quadros> [--so 5,12.5,30] [--busca "?cinza=b"]     (--so grava só esses instantes, para conferir)
+//   3) node render.mjs <pasta-dos-quadros> [--so 5,12.5,30]     (--so grava só esses instantes, para conferir)
 //   4) node musica.mjs <pasta acima dos quadros>/toques.json musica.wav, e o ffmpeg do fim deste arquivo
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -34,7 +34,7 @@ await cmd('Network.setCacheDisabled', { cacheDisabled: true });
 await cmd('Emulation.setDeviceMetricsOverride', { width: 1080, height: 1920, deviceScaleFactor: 1, mobile: false });
 const aqui = dirname(fileURLToPath(import.meta.url));
 await cmd('Page.addScriptToEvaluateOnNewDocument', { source: await readFile(join(aqui, 'relogio.js'), 'utf8') });
-await cmd('Page.navigate', { url: 'http://127.0.0.1:5199/video/cena.html' + (opcao('--busca') || '') });
+await cmd('Page.navigate', { url: 'http://127.0.0.1:5199/video/cena.html' });
 await pausa(2000);
 await js('window.prepara().then(() => 1)');
 const dur = await js('window.DURACAO');

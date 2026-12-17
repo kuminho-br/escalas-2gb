@@ -35,7 +35,7 @@ const API = {
   'GET /api/eu': EU,
   'GET /api/eu/acessos': { acessos: {} },
   'GET /api/saude': { ok: true },
-  'GET /api/inicio/modulos': { evidencias: [{ id: 'ev1', modulo: 'meu-voluntariado', ate: '2026-12-31' }], imagens: [] },
+  'GET /api/inicio/modulos': { evidencias: [], imagens: [] },
   'GET /api/unidades/u-1sb/rodape': { sigla: '1ª SB', nome: '1ª Seção de Bombeiros', endereco: null, daUnidade: null },
 };
 createServer(async (req, res) => {
