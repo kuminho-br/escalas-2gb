@@ -51,9 +51,10 @@ describe('as marcas de nota (6.237)', () => {
   it('traz a contagem e a primeira nota aberta', async () => {
     await nota(quirino, { texto: 'Sem prazo, a mais velha', criadaEm: '2027-02-01T12:00:00Z' });
     await nota(quirino, { texto: 'Entregar a CNH', prazo: '2027-12-20' });
+    await nota(quirino, { texto: 'Renovar o cadastro', prazo: '2028-04-01' });
     await nota(quirino, { texto: 'Sem prazo, a mais nova', criadaEm: '2027-03-09T12:00:00Z' });
     await nota(quirino, { texto: 'Já encerrada', prazo: '2027-03-11', encerrada: true });
-    expect(await marcas('escalante', [quirino])).toEqual({ [quirino]: { abertas: 3, primeira: 'Entregar a CNH', prazo: '2027-12-20' } });
+    expect(await marcas('escalante', [quirino])).toEqual({ [quirino]: { abertas: 4, primeira: 'Entregar a CNH', prazo: '2027-12-20' } });
   });
 
   it('sem prazo, a primeira é a mais nova', async () => {

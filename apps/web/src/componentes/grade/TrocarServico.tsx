@@ -239,7 +239,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
                   <ul className="grid gap-2">
                     {escalados.map((e) => (
                       <li key={e.militarId} className="grid gap-1">
-                        <p className="flex items-baseline gap-x-2 font-cond text-base font-semibold"><MarcaDeNota marca={marcas[e.militarId]} hoje={dia0} className="self-center" />{e.posto} {e.nomeGuerra}</p>
+                        <p className="flex items-baseline gap-x-2 font-cond text-base font-semibold">{e.posto} <MarcaDeNota marca={marcas[e.militarId]} hoje={dia0} className="self-center" />{e.nomeGuerra}</p>
                         <ul className="grid gap-1">
                           {e.alocacoes.map((a) => (
                             <li key={a.alocacaoId}>

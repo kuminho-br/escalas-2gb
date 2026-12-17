@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { MarcaDeNota as Marca, MarcasDeNota } from 'contratos';
 import { consultaMarcasDeNota } from '@/api/notas';
-import { hoje as hojeDeRecife } from '@/lib/meses';
 import { cn } from '@/lib/utils';
 
 const ddmm = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
