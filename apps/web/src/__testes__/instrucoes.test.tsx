@@ -17,7 +17,7 @@ const instrucao = (extra: Partial<Instrucao> = {}): Instrucao => ({
   id: 'i-1', unidade: { id: 'u-1sb', sigla: '1ª SB' }, titulo: 'Salvamento aquático', objetivo: 'Reconhecer os sinais de afogamento.', inicio: somarDiasDe(HOJE, -2), fim: somarDiasDe(HOJE, 4), quemMinistra: '1º SGT FALCÃO',
   materiais: [
     { id: 'm-1', titulo: 'Manual de Salvamento, capítulo 3', link: null, arquivo: { id: 'a-1', nome: 'manual-sa.pdf', tipo: 'application/pdf', tamanho: 2400000 }, arquivoApagado: false, acervoMaterialId: null, materialApagado: false },
-    { id: 'm-2', titulo: 'Vídeo: abordagem da vítima', link: 'https://videos.exemplo.br/abordagem', arquivo: null, arquivoApagado: false },
+    { id: 'm-2', titulo: 'Vídeo: abordagem da vítima', link: 'https://videos.exemplo.br/abordagem', arquivo: null, arquivoApagado: false, acervoMaterialId: null, materialApagado: false },
   ],
   lidaPorMim: false, avisos: [], ...extra,
 });
