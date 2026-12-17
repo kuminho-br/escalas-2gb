@@ -1,6 +1,6 @@
 // As rotas do acervo das Instruções (6.245.1). Todas com sessão. A unidade é o `:u` da URL, como nas Instruções: quem lê como `:u` vê o que é de `:u` e de cima; quem monta em `:u` cria com `:u` por dona.
 // Alterar e apagar valem na unidade dona: quem monta nela (ou acima, pelo nível de gestão) e mais ninguém (ponto 13).
-import { MSG_MATERIAL_DE_CIMA, MSG_PASTA_DE_CIMA, Id, NomeDaPasta, NovaPasta, NovoMaterial, MudarMaterial, OrdemDosMateriais, TagDoAcervo, type AchadoNoAcervo, type ConteudoDaPasta } from 'contratos';
+import { MSG_MATERIAL_DE_CIMA, MSG_PASTA_DE_CIMA, Espalhar, Id, NomeDaPasta, NovaPasta, NovoMaterial, MudarMaterial, OrdemDosMateriais, TagDoAcervo, type AchadoNoAcervo, type ConteudoDaPasta } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -9,6 +9,7 @@ import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { apagarPasta, buscarNoAcervo, conteudoDaPasta, criarMaterial, criarPasta, lerMaterial, lerPasta, mudarMaterial, ordenarMateriais, pastaDeCimaVisivel } from './acervo.ts';
+import { adaptarNome, avisarQuemEspalhou, deixarDeEspalhar, destravarAdaptacao, espalhar, lerEspalhado, pastaVisivelSemMontar, RecusaDoAcervo, tirarAdaptacao, travarAdaptacao } from './espalhar.ts';
 import { podeLerComo, podeMontarAcervo } from './visao.ts';
 
 type Ctx = Context<AmbienteApi>;
@@ -37,6 +38,7 @@ export function rotasDoAcervo(dep: { banco: Banco; auth: Auth; agora?: () => Dat
     try {
       return ok(await comUsuario(banco, c.get('usuarioId'), fn));
     } catch (e) {
+      if (e instanceof RecusaDoAcervo) return c.json({ erro: e.message }, e.status);
       if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
       throw e;
     }
@@ -91,7 +93,10 @@ export function rotasDoAcervo(dep: { banco: Banco; auth: Auth; agora?: () => Dat
   r.delete('/acervo/pastas/:id', async (c) => {
     const p = await pastaDaDona(c);
     if (!p.pasta) return p.resposta;
-    return gravar(c, (tx) => apagarPasta(tx, p.pasta.id), () => c.body(null, 204));
+    return gravar(c, async (tx) => {
+      await avisarQuemEspalhou(tx, { pastaId: p.pasta.id }, c.get('usuarioId'));
+      await apagarPasta(tx, p.pasta.id);
+    }, () => c.body(null, 204));
   });
 
   r.post('/unidades/:u/acervo/materiais', async (c) => {
@@ -121,7 +126,10 @@ export function rotasDoAcervo(dep: { banco: Banco; auth: Auth; agora?: () => Dat
   r.delete('/acervo/materiais/:id', async (c) => {
     const m = await materialDaDona(c);
     if (!m.material) return m.resposta;
-    return gravar(c, (tx) => tx.query('delete from acervo_material where id = $1', [m.material.id]), () => c.body(null, 204));
+    return gravar(c, async (tx) => {
+      await avisarQuemEspalhou(tx, { materialId: m.material.id }, c.get('usuarioId'));
+      await tx.query('delete from acervo_material where id = $1', [m.material.id]);
+    }, () => c.body(null, 204));
   });
 
   r.put('/acervo/pastas/:id/ordem', async (c) => {
@@ -130,6 +138,62 @@ export function rotasDoAcervo(dep: { banco: Banco; auth: Auth; agora?: () => Dat
     const corpo = await lerCorpo(c, OrdemDosMateriais);
     if (!corpo.ok) return corpo.resposta;
     return gravar(c, (tx) => ordenarMateriais(tx, p.pasta.id, corpo.dados.ids), () => c.body(null, 204));
+  });
+
+  // ---- adaptar o nome, travar a adaptação e espalhar (6.245.2): a unidade é a da URL, e quem monta nela decide ----
+  /** A pasta da URL, para a unidade da URL (que monta): 404 se ela não a vê. */
+  const pastaDaUnidade = async (c: Ctx) => {
+    const u = await daUnidade(c, true);
+    if ('resposta' in u) return u;
+    const id = idValido(c.req.param('id'));
+    if (!id || !(await pastaVisivelSemMontar(banco, u.unidadeId, id))) return { resposta: naoAchado(c, 'Pasta') };
+    return { unidadeId: u.unidadeId, pastaId: id };
+  };
+
+  r.put('/unidades/:u/acervo/pastas/:id/nome', async (c) => {
+    const id = idValido(c.req.param('id'));
+    const u = await daUnidade(c, true);
+    if ('resposta' in u) return u.resposta;
+    if (!id) return naoAchado(c, 'Pasta');
+    const corpo = await lerCorpo(c, NomeDaPasta);
+    if (!corpo.ok) return corpo.resposta;
+    return gravar(c, (tx) => adaptarNome(tx, u.unidadeId, c.get('usuarioId'), id, corpo.dados.nome), () => c.body(null, 204));
+  });
+
+  r.delete('/unidades/:u/acervo/pastas/:id/nome', async (c) => {
+    const p = await pastaDaUnidade(c);
+    if ('resposta' in p) return p.resposta;
+    return gravar(c, (tx) => tirarAdaptacao(tx, p.unidadeId, p.pastaId), () => c.body(null, 204));
+  });
+
+  r.post('/unidades/:u/acervo/pastas/:id/trava', async (c) => {
+    const p = await pastaDaUnidade(c);
+    if ('resposta' in p) return p.resposta;
+    return gravar(c, (tx) => travarAdaptacao(tx, p.unidadeId, c.get('usuarioId'), p.pastaId), () => c.body(null, 204));
+  });
+
+  r.delete('/unidades/:u/acervo/pastas/:id/trava', async (c) => {
+    const p = await pastaDaUnidade(c);
+    if ('resposta' in p) return p.resposta;
+    return gravar(c, (tx) => destravarAdaptacao(tx, p.unidadeId, p.pastaId), () => c.body(null, 204));
+  });
+
+  r.post('/unidades/:u/acervo/espalhar', async (c) => {
+    const u = await daUnidade(c, true);
+    if ('resposta' in u) return u.resposta;
+    const corpo = await lerCorpo(c, Espalhar);
+    if (!corpo.ok) return corpo.resposta;
+    const alvo = corpo.dados.pastaId ? { pastaId: corpo.dados.pastaId } : { materialId: corpo.dados.materialId! };
+    return gravar(c, (tx) => espalhar(tx, u.unidadeId, c.get('usuarioId'), alvo), (feito) => c.json({ id: feito.id }, feito.jaExistia ? 200 : 201));
+  });
+
+  /** Deixar de espalhar: quem monta na unidade que espalhou. */
+  r.delete('/acervo/espalhados/:id', async (c) => {
+    const id = idValido(c.req.param('id'));
+    const e = id ? await lerEspalhado(banco, id) : null;
+    if (!e) return c.json({ erro: 'Registro não encontrado.' }, 404);
+    if (!(await podeMontarAcervo(banco, c.get('usuarioId'), e.unidadeId, hoje()))) return c.json({ erro: MSG_NAO_MONTA }, 403);
+    return gravar(c, (tx) => deixarDeEspalhar(tx, e.id), () => c.body(null, 204));
   });
 
   return r;

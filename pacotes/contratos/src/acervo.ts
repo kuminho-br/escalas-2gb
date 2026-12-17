@@ -14,6 +14,9 @@ export const MSG_PASTA_DE_CIMA = 'Esta pasta é de uma unidade acima.';
 export const MSG_MATERIAL_DE_CIMA = 'Este material é de uma unidade acima.';
 export const MSG_PASTA_CHEIA = 'A pasta tem subpastas, materiais ou baralhos.';
 export const MSG_LINK = 'Use um link que comece com http:// ou https://.';
+export const MSG_ADAPTACAO_TRAVADA = 'A adaptação desta pasta está travada.';
+export const MSG_PASTA_DA_UNIDADE = 'Esta pasta é da própria unidade: use Renomear.';
+export const MSG_SO_DE_BAIXO = 'Só dá para espalhar o que é de uma unidade abaixo.';
 
 const Link = z.string().trim().min(1, 'Informe o link.').max(2000, 'Use no máximo 2000 caracteres.').refine((l) => /^https?:\/\/\S+$/i.test(l), MSG_LINK);
 const Tags = z.array(TagDoAcervo).max(TAGS_DO_ACERVO.length).transform((t) => [...new Set(t)]);
@@ -37,6 +40,10 @@ export const MudarMaterial = z
   .refine((d) => Object.keys(d).length > 0, 'Informe o que mudar.');
 export type MudarMaterial = z.infer<typeof MudarMaterial>;
 
+/** Espalhar: uma pasta ou um material (um só dos dois). */
+export const Espalhar = z.object({ pastaId: Id.optional(), materialId: Id.optional() }).refine((d) => (d.pastaId ? 1 : 0) + (d.materialId ? 1 : 0) === 1, 'Escolha uma pasta ou um material.');
+export type Espalhar = z.infer<typeof Espalhar>;
+
 export const OrdemDosMateriais = z.object({ ids: z.array(Id).min(1) });
 export type OrdemDosMateriais = z.infer<typeof OrdemDosMateriais>;
 
@@ -55,9 +62,18 @@ export type PastaNoAcervo = {
   quemCriou: QuemCriou;
   /** É de uma unidade abaixo da que monta: só aparece para quem monta (e serve para espalhar). */
   deBaixo: boolean;
+  /** A sigla de quem espalhou a pasta para a unidade (a pasta espalhada continua da dona). */
   espalhadaPor: string | null;
+  /** O registro de espalhar que a própria unidade fez (para deixar de espalhar); null se não espalhou. */
+  espalhadaAquiId: string | null;
   podeMudar: boolean;
+  /** A adaptação desta pasta está travada para a unidade por uma de cima (travadaPor, a sigla). */
   travada: boolean;
+  travadaPor: string | null;
+  /** A própria unidade travou a adaptação (vale para as de baixo). */
+  travadaAqui: boolean;
+  /** Quem monta pode dar outro nome à pasta que não é dela (de cima ou espalhada por ela), se a adaptação não está travada. */
+  podeAdaptar: boolean;
 };
 
 export type MaterialNoAcervo = {
@@ -69,6 +85,7 @@ export type MaterialNoAcervo = {
   quemCriou: QuemCriou;
   deBaixo: boolean;
   espalhadoPor: string | null;
+  espalhadoAquiId: string | null;
   podeMudar: boolean;
 };
 

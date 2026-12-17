@@ -4,18 +4,23 @@ import { normalizar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { NOME_DA_CONTA } from '../notas/notas.ts';
+import { gravarMissao } from '../missoes/gravar.ts';
+import { ADAPTACAO_QUE_VALE, BARALHO_VISIVEL, ESPALHADA_AQUI, ESPALHADA_POR, MATERIAL_VISIVEL, MATERIAIS_ESPALHADOS, NOME_QUE_VALE, PASTA_VISIVEL, TRAVADA_AQUI, TRAVADA_POR } from './regras.ts';
 import { DE_BAIXO_SQL, podeMontarAcervo, VE_SQL } from './visao.ts';
 
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' });
 
-/** O trecho SQL "a dona `d` é visível para `l`": é de L ou de cima; quem monta vê também as de baixo. */
-const VISIVEL = (d: string, montar: boolean) => (montar ? `(${VE_SQL(d, 'l')} or ${DE_BAIXO_SQL(d, 'l')})` : VE_SQL(d, 'l'));
-
-type LinhaDaPasta = { id: string; nome: string; pasta_pai_id: string | null; dona: string; dona_id: string; de_baixo: boolean; pessoa: string | null };
+type LinhaDaPasta = {
+  id: string; nome: string; nome_da_dona: string; adaptada_por: string | null; pasta_pai_id: string | null; dona: string; dona_id: string; de_baixo: boolean; pessoa: string | null;
+  espalhada_por: string | null; espalhada_aqui_id: string | null; travada_por: string | null; travada_aqui: boolean; visivel_sem_montar: boolean;
+};
+/** As pastas que a unidade `l` ($1) vê, com o nome que vale para ela e o que o adaptar, o travar e o espalhar dizem de cada uma. */
 const PASTAS = (montar: boolean, filtro: string) =>
-  `select pa.id, pa.nome, pa.pasta_pai_id, d.sigla as dona, d.id as dona_id, ${DE_BAIXO_SQL('d', 'l')} as de_baixo, ${NOME_DA_CONTA('pa.criado_por')} as pessoa
+  `select pa.id, ${NOME_QUE_VALE('pa')} as nome, pa.nome as nome_da_dona, ${ADAPTACAO_QUE_VALE('pa', 'ua.sigla')} as adaptada_por, pa.pasta_pai_id, d.sigla as dona, d.id as dona_id,
+          ${DE_BAIXO_SQL('d', 'l')} as de_baixo, ${NOME_DA_CONTA('pa.criado_por')} as pessoa, ${ESPALHADA_POR('pa')} as espalhada_por, ${ESPALHADA_AQUI('pa')} as espalhada_aqui_id,
+          ${TRAVADA_POR('pa')} as travada_por, ${TRAVADA_AQUI('pa')} as travada_aqui, ${PASTA_VISIVEL('pa', 'd', false)} as visivel_sem_montar
      from acervo_pasta pa join unidade d on d.id = pa.unidade_id, unidade l
-    where l.id = $1 and ${VISIVEL('d', montar)} and ${filtro}`;
+    where l.id = $1 and ${PASTA_VISIVEL('pa', 'd', montar)} and ${filtro}`;
 
 /** Um memo de "pode montar na unidade dona?", por unidade (cada uma é uma consulta). */
 function podeMudarEm(c: Consulta, usuarioId: string, hoje: string): (donaId: string) => Promise<boolean> {
@@ -26,6 +31,25 @@ function podeMudarEm(c: Consulta, usuarioId: string, hoje: string): (donaId: str
   };
 }
 
+type LinhaDoMaterial = {
+  id: string; titulo: string; link: string; descricao: string | null; tags: TagDoAcervo[]; dona: string; dona_id: string; de_baixo: boolean; pessoa: string | null; pasta_id: string;
+  espalhado_por: string | null; espalhado_aqui_id: string | null;
+};
+type MaterialSolto = LinhaDoMaterial;
+/** Os materiais que a unidade `l` ($1) vê, com quem criou e o que o espalhar diz de cada um. */
+const MATERIAIS = (montar: boolean) =>
+  `select ma.id, ma.titulo, ma.link, ma.descricao, ma.tags, ma.pasta_id, d.sigla as dona, d.id as dona_id, ${DE_BAIXO_SQL('d', 'l')} as de_baixo, ${NOME_DA_CONTA('ma.criado_por')} as pessoa,
+          (select ue.sigla from acervo_espalhado ae join unidade ue on ue.id = ae.unidade_id where ae.material_id = ma.id and ue.caminho @> l.caminho order by nlevel(ue.caminho) desc limit 1) as espalhado_por,
+          (select ae.id from acervo_espalhado ae where ae.material_id = ma.id and ae.unidade_id = l.id) as espalhado_aqui_id
+     from acervo_material ma join unidade d on d.id = ma.unidade_id, unidade l
+    where l.id = $1 and ${MATERIAL_VISIVEL('ma', 'd', montar)}`;
+const paraMaterial = async (m: LinhaDoMaterial, quem: (p: string | null, u: string) => QuemCriou, pode: (donaId: string) => Promise<boolean>): Promise<MaterialNoAcervo> => ({
+  id: m.id, titulo: m.titulo, link: m.link, descricao: m.descricao, tags: m.tags, quemCriou: quem(m.pessoa, m.dona), deBaixo: m.de_baixo, espalhadoPor: m.espalhado_por, espalhadoAquiId: m.espalhado_aqui_id, podeMudar: await pode(m.dona_id),
+});
+/** Os materiais espalhados um a um para a unidade (ou por ela): na raiz entram os que ela não vê pela pasta. */
+const materiaisSoltos = async (c: Consulta, unidadeId: string, montar: boolean): Promise<MaterialSolto[]> =>
+  (await c.query<LinhaDoMaterial>(`${MATERIAIS(montar)} and ma.id in ${MATERIAIS_ESPALHADOS} order by ma.ordem, ma.criado_em, ma.id`, [unidadeId])).rows;
+
 /**
  * O conteúdo da pasta, como a unidade `unidadeId` o vê (sem `pastaId`, as pastas raiz). `null` quando a pasta não é visível para ela: de outro ramo ou de baixo para quem não monta; a rota responde 404,
  * e não 403, para o id direto na URL não dizer que a pasta existe.
@@ -35,56 +59,65 @@ export async function conteudoDaPasta(c: Consulta, usuarioId: string, unidadeId:
   const pode = podeMudarEm(c, usuarioId, hoje);
   const quem = (pessoa: string | null, unidade: string): QuemCriou => ({ pessoa, unidade });
   const paraPasta = async (r: LinhaDaPasta): Promise<PastaNoAcervo> => ({
-    id: r.id, nome: r.nome, nomeOriginal: null, adaptadoPor: null, dona: r.dona, quemCriou: quem(r.pessoa, r.dona), deBaixo: r.de_baixo, espalhadaPor: null, podeMudar: await pode(r.dona_id), travada: false,
+    id: r.id, nome: r.nome, nomeOriginal: r.adaptada_por ? r.nome_da_dona : null, adaptadoPor: r.adaptada_por, dona: r.dona, quemCriou: quem(r.pessoa, r.dona), deBaixo: r.de_baixo,
+    espalhadaPor: r.espalhada_por, espalhadaAquiId: r.espalhada_aqui_id, podeMudar: await pode(r.dona_id), travada: r.travada_por !== null, travadaPor: r.travada_por, travadaAqui: r.travada_aqui,
+    podeAdaptar: montar && r.travada_por === null && r.dona_id !== unidadeId && r.visivel_sem_montar,
   });
   let pasta: PastaNoAcervo | null = null;
-  let caminho: { id: string; nome: string }[] = [];
+  const caminho: { id: string; nome: string }[] = [];
   if (pastaId) {
     const propria = (await c.query<LinhaDaPasta>(PASTAS(montar, 'pa.id = $2'), [unidadeId, pastaId])).rows[0];
     if (!propria) return null;
     pasta = await paraPasta(propria);
-    caminho = (
-      await c.query<{ id: string; nome: string }>(
+    // a pasta e as de cima, da raiz até ela: só as que a unidade vê (a pasta espalhada pode ter o pai fora da vista dela, e o caminho começa nela)
+    const cadeia = (
+      await c.query<{ id: string }>(
         `with recursive acima as (
-           select id, nome, pasta_pai_id, 0 as n from acervo_pasta where id = $1
-           union all select p.id, p.nome, p.pasta_pai_id, a.n + 1 from acervo_pasta p join acima a on p.id = a.pasta_pai_id
-         ) select id, nome from acima order by n desc`,
+           select id, pasta_pai_id, 0 as n from acervo_pasta where id = $1
+           union all select p.id, p.pasta_pai_id, a.n + 1 from acervo_pasta p join acima a on p.id = a.pasta_pai_id
+         ) select id from acima order by n`,
         [pastaId],
       )
-    ).rows;
+    ).rows.map((r) => r.id);
+    const vistas = new Map((await c.query<LinhaDaPasta>(PASTAS(montar, 'pa.id = any($2::uuid[])'), [unidadeId, cadeia])).rows.map((r) => [r.id, r.nome]));
+    for (const id of cadeia) {
+      if (!vistas.has(id)) break;
+      caminho.unshift({ id, nome: vistas.get(id)! });
+    }
   }
-  const filhas = (await c.query<LinhaDaPasta>(PASTAS(montar, pastaId ? 'pa.pasta_pai_id = $2' : 'pa.pasta_pai_id is null and $2::uuid is null'), [unidadeId, pastaId])).rows;
+  let filhas: LinhaDaPasta[];
+  let soltos: MaterialSolto[] = [];
+  if (pastaId) filhas = (await c.query<LinhaDaPasta>(PASTAS(montar, 'pa.pasta_pai_id = $2'), [unidadeId, pastaId])).rows;
+  else {
+    // a raiz: as pastas sem pai e as que a unidade vê sem ver o pai (a espalhada); e os materiais espalhados um a um cuja pasta ela não vê
+    const todas = (await c.query<LinhaDaPasta>(PASTAS(montar, 'true'), [unidadeId])).rows;
+    const vistos = new Set(todas.map((r) => r.id));
+    filhas = todas.filter((r) => r.pasta_pai_id === null || !vistos.has(r.pasta_pai_id));
+    soltos = (await materiaisSoltos(c, unidadeId, montar)).filter((m) => !vistos.has(m.pasta_id));
+  }
   const pastas = (await Promise.all(filhas.map(paraPasta))).sort(porNome);
   let materiais: MaterialNoAcervo[] = [];
   let baralhos: BaralhoNoAcervo[] = [];
   if (pastaId) {
-    const ms = (
-      await c.query<{ id: string; titulo: string; link: string; descricao: string | null; tags: TagDoAcervo[]; dona: string; dona_id: string; de_baixo: boolean; pessoa: string | null }>(
-        `select ma.id, ma.titulo, ma.link, ma.descricao, ma.tags, d.sigla as dona, d.id as dona_id, ${DE_BAIXO_SQL('d', 'l')} as de_baixo, ${NOME_DA_CONTA('ma.criado_por')} as pessoa
-           from acervo_material ma join unidade d on d.id = ma.unidade_id, unidade l
-          where l.id = $1 and ma.pasta_id = $2 and ${VISIVEL('d', montar)} order by ma.ordem, ma.criado_em, ma.id`,
-        [unidadeId, pastaId],
-      )
-    ).rows;
-    materiais = await Promise.all(
-      ms.map(async (m): Promise<MaterialNoAcervo> => ({ id: m.id, titulo: m.titulo, link: m.link, descricao: m.descricao, tags: m.tags, quemCriou: quem(m.pessoa, m.dona), deBaixo: m.de_baixo, espalhadoPor: null, podeMudar: await pode(m.dona_id) })),
-    );
+    const ms = (await c.query<LinhaDoMaterial>(`${MATERIAIS(montar)} and ma.pasta_id = $2 order by ma.ordem, ma.criado_em, ma.id`, [unidadeId, pastaId])).rows;
+    materiais = await Promise.all(ms.map((m) => paraMaterial(m, quem, pode)));
     const bs = (
       await c.query<{ id: string; nome: string; dona: string; dona_id: string; pessoa: string | null }>(
         `select b.id, b.nome, d.sigla as dona, d.id as dona_id, ${NOME_DA_CONTA('b.criado_por')} as pessoa
            from quiz_baralho b join unidade d on d.id = b.unidade_id, unidade l
-          where l.id = $1 and b.pasta_id = $2 and ${VISIVEL('d', montar)}`,
+          where l.id = $1 and b.pasta_id = $2 and ${BARALHO_VISIVEL('b', 'd', montar)}`,
         [unidadeId, pastaId],
       )
     ).rows;
     baralhos = (await Promise.all(bs.map(async (b): Promise<BaralhoNoAcervo> => ({ id: b.id, nome: b.nome, quemCriou: quem(b.pessoa, b.dona), podeMudar: await pode(b.dona_id) })))).sort(porNome);
   }
+  if (!pastaId) materiais = await Promise.all(soltos.map((m) => paraMaterial(m, quem, pode)));
   return { pasta, caminho, pastas, materiais, baralhos, podeMontar: montar };
 }
 
 /** Os caminhos ("Pasta › Subpasta") das pastas que a unidade vê, pelo id da pasta. */
 export async function caminhosDasPastas(c: Consulta, unidadeId: string, montar: boolean): Promise<(pastaId: string | null) => string> {
-  const pastas = (await c.query<{ id: string; nome: string; pasta_pai_id: string | null }>(`select p.id, p.nome, p.pasta_pai_id from acervo_pasta p join unidade d on d.id = p.unidade_id, unidade l where l.id = $1 and ${VISIVEL('d', montar)}`, [unidadeId])).rows;
+  const pastas = (await c.query<{ id: string; nome: string; pasta_pai_id: string | null }>(`select p.id, ${NOME_QUE_VALE('p')} as nome, p.pasta_pai_id from acervo_pasta p join unidade d on d.id = p.unidade_id, unidade l where l.id = $1 and ${PASTA_VISIVEL('p', 'd', montar)}`, [unidadeId])).rows;
   const porId = new Map(pastas.map((p) => [p.id, p]));
   return (pastaId) => {
     const nomes: string[] = [];
@@ -96,7 +129,7 @@ export async function caminhosDasPastas(c: Consulta, unidadeId: string, montar: 
 /** A busca em tudo que a unidade vê: pelo nome (sem caixa e sem acento) e, nos materiais, pela tag. No máximo 50. */
 export async function buscarNoAcervo(c: Consulta, usuarioId: string, unidadeId: string, q: string, tag: TagDoAcervo | null, hoje: string): Promise<AchadoNoAcervo[]> {
   const montar = await podeMontarAcervo(c, usuarioId, unidadeId, hoje);
-  const pastas = (await c.query<{ id: string; nome: string; pasta_pai_id: string | null; de_baixo: boolean }>(`select p.id, p.nome, p.pasta_pai_id, ${DE_BAIXO_SQL('d', 'l')} as de_baixo from acervo_pasta p join unidade d on d.id = p.unidade_id, unidade l where l.id = $1 and ${VISIVEL('d', montar)}`, [unidadeId])).rows;
+  const pastas = (await c.query<{ id: string; nome: string; pasta_pai_id: string | null; de_baixo: boolean }>(`select p.id, ${NOME_QUE_VALE('p')} as nome, p.pasta_pai_id, ${DE_BAIXO_SQL('d', 'l')} as de_baixo from acervo_pasta p join unidade d on d.id = p.unidade_id, unidade l where l.id = $1 and ${PASTA_VISIVEL('p', 'd', montar)}`, [unidadeId])).rows;
   const porId = new Map(pastas.map((p) => [p.id, p]));
   const caminhoDe = (pastaId: string | null): string => {
     const nomes: string[] = [];
@@ -109,13 +142,13 @@ export async function buscarNoAcervo(c: Consulta, usuarioId: string, unidadeId: 
   if (!tag) for (const p of pastas) if (bate(p.nome)) achados.push({ tipo: 'pasta', id: p.id, nome: p.nome, pastaId: p.id, caminho: caminhoDe(p.pasta_pai_id), deBaixo: p.de_baixo });
   const materiais = (
     await c.query<{ id: string; titulo: string; descricao: string | null; tags: string[]; pasta_id: string; de_baixo: boolean }>(
-      `select m.id, m.titulo, m.descricao, m.tags, m.pasta_id, ${DE_BAIXO_SQL('d', 'l')} as de_baixo from acervo_material m join unidade d on d.id = m.unidade_id, unidade l where l.id = $1 and ${VISIVEL('d', montar)}`,
+      `select m.id, m.titulo, m.descricao, m.tags, m.pasta_id, ${DE_BAIXO_SQL('d', 'l')} as de_baixo from acervo_material m join unidade d on d.id = m.unidade_id, unidade l where l.id = $1 and ${MATERIAL_VISIVEL('m', 'd', montar)}`,
       [unidadeId],
     )
   ).rows;
   for (const m of materiais) if ((!tag || m.tags.includes(tag)) && bate(m.titulo, m.descricao)) achados.push({ tipo: 'material', id: m.id, nome: m.titulo, pastaId: m.pasta_id, caminho: caminhoDe(m.pasta_id), deBaixo: m.de_baixo });
   if (!tag) {
-    const baralhos = (await c.query<{ id: string; nome: string; pasta_id: string; de_baixo: boolean }>(`select b.id, b.nome, b.pasta_id, ${DE_BAIXO_SQL('d', 'l')} as de_baixo from quiz_baralho b join unidade d on d.id = b.unidade_id, unidade l where l.id = $1 and ${VISIVEL('d', montar)}`, [unidadeId])).rows;
+    const baralhos = (await c.query<{ id: string; nome: string; pasta_id: string; de_baixo: boolean }>(`select b.id, b.nome, b.pasta_id, ${DE_BAIXO_SQL('d', 'l')} as de_baixo from quiz_baralho b join unidade d on d.id = b.unidade_id, unidade l where l.id = $1 and ${BARALHO_VISIVEL('b', 'd', montar)}`, [unidadeId])).rows;
     for (const b of baralhos) if (bate(b.nome)) achados.push({ tipo: 'baralho', id: b.id, nome: b.nome, pastaId: b.pasta_id, caminho: caminhoDe(b.pasta_id), deBaixo: b.de_baixo });
   }
   const ordemDoTipo = { pasta: 0, material: 1, baralho: 2 };
@@ -141,7 +174,7 @@ export async function pastaDeCimaVisivel(c: Consulta, unidadeId: string, pastaId
 
 /** O material é visível para a unidade (de cima ou dela), sem contar o "de baixo". É o que a instrução pode apontar. */
 export async function materialVisivelPara(c: Consulta, unidadeId: string, materialId: string): Promise<{ id: string; titulo: string } | null> {
-  return (await c.query<{ id: string; titulo: string }>(`select m.id, m.titulo from acervo_material m join unidade d on d.id = m.unidade_id, unidade l where m.id = $2 and l.id = $1 and ${VE_SQL('d', 'l')}`, [unidadeId, materialId])).rows[0] ?? null;
+  return (await c.query<{ id: string; titulo: string }>(`select m.id, m.titulo from acervo_material m join unidade d on d.id = m.unidade_id, unidade l where m.id = $2 and l.id = $1 and ${MATERIAL_VISIVEL('m', 'd', false)}`, [unidadeId, materialId])).rows[0] ?? null;
 }
 
 export async function criarPasta(tx: Consulta, unidadeId: string, usuarioId: string, nome: string, paiId: string | null): Promise<string> {

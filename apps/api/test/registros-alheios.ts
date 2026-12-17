@@ -75,6 +75,7 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   // uma pasta e um material do acervo da unidade alheia (6.245.1), e um baralho, uma pergunta e uma sala aberta do quiz dela (6.205): o acervo é de quem monta na unidade dona (e o que é de cima, de quem lê como ela), e a sala, de quem está de serviço nela
   ids.pastas = await inserir(api.banco, 'acervo_pasta', { unidade_id: outra, nome: 'Alheia' });
   ids['materiais-do-acervo'] = await inserir(api.banco, 'acervo_material', { pasta_id: ids.pastas, unidade_id: outra, titulo: 'Material alheio', link: 'https://exemplo.test/alheio' });
+  ids.espalhados = await inserir(api.banco, 'acervo_espalhado', { pasta_id: ids.pastas, unidade_id: outra });
   ids.baralhos = await inserir(api.banco, 'quiz_baralho', { pasta_id: ids.pastas, unidade_id: outra, nome: 'Alheio' });
   ids.cartoes = await inserir(api.banco, 'quiz_cartao', { baralho_id: ids.baralhos, pergunta: 'Alheia', tipo: 'multipla', a: 'Sim', b: 'Não', certa: 'A', tempo_segundos: 20, ordem: 1 });
   ids.sessoes = await inserir(api.banco, 'quiz_sessao', { baralho_id: ids.baralhos, unidade_id: outra, data: `${atual}-05`, horario: '14:00' });
@@ -149,10 +150,10 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     // `/api/pedidos-da-ficha/campos/:id/...` (6.116): o campo do pedido é do recurso `pedidos-da-ficha`
     // (e o recurso de `/api/unidades/:u/evidencias/:id` é o último trecho antes do `:id`)
     // (e o do quiz, `/api/quiz/baralhos/:id/...`, é o trecho depois de `quiz`)
-    // (e o da ordem dos materiais do acervo, 6.245.1, `/api/acervo/pastas/:id/ordem`, é `pastas`)
+    // (e o da ordem dos materiais do acervo, 6.245.1, `/api/acervo/pastas/:id/ordem`, e o do nome e da trava, 6.245.2, `/api/unidades/:u/acervo/pastas/:id/nome|trava`, é `pastas`)
     // (e o da marca dos blocos da unidade, 6.236, `/api/unidades/:u/escalas/:id/blocos-do-voluntariado`, é `escalas`)
     // (o material do acervo, `/api/acervo/materiais/:id`, não é o material da instrução, `/api/materiais/:id`: tem o registro dele)
-    const recurso = r.path.startsWith('/api/acervo/materiais/') ? 'materiais-do-acervo' : /^\/api\/(?:quiz\/)?([a-z-]+)\/(?:campos\/)?:id/.exec(r.path)?.[1] ?? /\/([a-z-]+)\/:id(?:\/blocos-do-voluntariado|\/ordem)?$/.exec(r.path)?.[1];
+    const recurso = r.path.startsWith('/api/acervo/materiais/') ? 'materiais-do-acervo' : /^\/api\/(?:quiz\/)?([a-z-]+)\/(?:campos\/)?:id/.exec(r.path)?.[1] ?? /\/([a-z-]+)\/:id(?:\/blocos-do-voluntariado|\/ordem|\/nome|\/trava)?$/.exec(r.path)?.[1];
     if (r.path.includes(':id') && !(recurso && ids[recurso])) throw new Error(`recurso sem registro de teste: ${r.path}`);
     const caminho = r.path.replace(':u', outra).replace(':id', recurso ? ids[recurso]! : 'x').replace(':mes', mes).replace(':cadastro', 'feriados').replace(':chave', 'grade');
     rotas.push({ metodo: r.method, modelo: r.path, caminho });
