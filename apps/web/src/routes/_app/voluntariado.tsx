@@ -118,7 +118,8 @@ function Voluntariado() {
                     if (dias.length > 0) await alterarVoluntariado(queryClient, aberto.militarId, mes, dias);
                     soltarPendencia();
                     const nova = queryClient.getQueryData(consultaVoluntariadoDoMes(eu.unidade.id, mes).queryKey) ?? lista.data!;
-                    const proximo = proximoQueFalta(nova.militares, aberto.militarId);
+                    // na ordem da tela (por seção): a lista nova pode ter outras seções, e a API manda por nome
+                    const proximo = proximoQueFalta(naOrdemDaLista(nova.militares, nova.secoes), aberto.militarId);
                     if (celular) {
                       // celular: salvar volta à lista, no mesmo lugar
                       if (!proximo) setTodosLancados(true);

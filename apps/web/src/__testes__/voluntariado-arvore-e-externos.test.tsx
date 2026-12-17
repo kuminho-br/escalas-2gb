@@ -1,10 +1,10 @@
 import type { MilitarDoVoluntariado, VoluntariadoDoMes, VoluntariadoDoMilitar } from 'contratos';
 import { somarMeses } from 'contratos';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mesAtual } from '@/lib/meses';
-import { abrir, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, EU_EXEMPLO, responderConfirmacao, simularApi } from './apoio';
 
 // 6.247: a lista do Voluntariado agrupada por seção, com os externos num bloco no fim, só para ver. Dados fictícios.
 // O 2º GB (u-gb) com a 1ª SB (u-1sb) e a 2ª SB (u-2sb); o EXTERNO8 é da 8ª SB e foi puxado para as escalas da 1ª SB.
@@ -108,5 +108,34 @@ describe('a lista do Voluntariado por seção (6.247)', () => {
     api();
     abrir('/voluntariado');
     expect(await screen.findByRole('heading', { name: 'SD ALFA1' })).toBeInTheDocument();
+  });
+
+  it('"Salvar e ir para o próximo" segue a ordem da lista na tela (por seção), e não a ordem alfabética da API', async () => {
+    // na tela: 2º GB [BRAVO, ZULU] e depois 1ª SB [ALFA, CHARLIE]; a API manda por nome (ALFA, BRAVO, CHARLIE, ZULU)
+    const lista: VoluntariadoDoMes = {
+      mes: MES,
+      secoes: [GB, SB1],
+      militares: [militar('m1', 'ALFA', SB1), militar('m2', 'BRAVO', GB), militar('m3', 'CHARLIE', SB1), militar('m4', 'ZULU', GB)],
+    };
+    const f = api(lista);
+    const antes = f.getMockImplementation()!;
+    let gravado = false;
+    f.mockImplementation(async (entrada, init) => {
+      if (init?.method === 'PATCH') {
+        gravado = true;
+        return new Response(JSON.stringify(doMilitar('m2')), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (gravado && String(entrada).includes('/unidades/u-1sb/voluntariado/')) {
+        return new Response(JSON.stringify({ ...lista, militares: lista.militares.map((m) => (m.militarId === 'm2' ? { ...m, lancado: true, dias: 1 } : m)) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return antes(entrada, init);
+    });
+    const router = abrir('/voluntariado');
+    await screen.findByRole('heading', { name: 'SD BRAVO' });
+    await userEvent.click(within(screen.getByRole('group', { name: 'Calendário do voluntariado' })).getByRole('button', { name: 'Dia 5, 00h às 12h' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar e ir para o próximo' }));
+    await responderConfirmacao('Alterar');
+    await screen.findByRole('heading', { name: 'SD ZULU' });
+    await waitFor(() => expect((router.state.location.search as { militar?: string }).militar).toBe('m4'));
   });
 });
