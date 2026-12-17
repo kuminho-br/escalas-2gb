@@ -243,6 +243,9 @@ export const MODULOS: Modulo[] = MODULOS_SEM_SITUACAO.map((m) => {
   return situacao ? { ...m, ve: (eu) => vePelaSituacao(eu, situacao) && m.ve(eu) } : m;
 });
 
+/** A linha da carta de um módulo em desenvolvimento para quem foi liberado (6.244.2): a carta não consulta o módulo no real. */
+export const SITUACAO_EM_DESENVOLVIMENTO = 'Em desenvolvimento: abre com dados de teste.';
+
 /** O módulo em desenvolvimento a que a rota pertence (`/instrucoes*` e `/quiz*`: Instruções; `/ocorrencias*`: Ocorrências); o resto, `null`. */
 export function moduloDaRota(pathname: string): IdDoModuloComSituacao | null {
   const primeiro = (pathname.split('/')[1] ?? '').toLowerCase();

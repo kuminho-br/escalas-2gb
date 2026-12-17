@@ -4,6 +4,7 @@ import { consultaMinhasInstrucoes } from '@/api/instrucoes';
 import { CartaDoModulo } from '@/componentes/inicio/CartaDoModulo';
 import type { TamanhoDaCarta } from '@/lib/cartas-da-inicial';
 import { diaEMes } from '@/lib/instrucoes';
+import { SITUACAO_EM_DESENVOLVIMENTO } from '@/lib/modulos';
 
 export const ARTE_DAS_INSTRUCOES = { foto: null, Icone: GraduationCap } as const;
 
@@ -19,7 +20,7 @@ export function AtalhoDeInstrucoes({ tamanho, acessos, fotoDaUnidade, emEvidenci
   const situacao = registrar
     ? `Registrar a instrução de hoje, ${diaEMes(registrar.data)}.`
     : emDesenvolvimento
-      ? 'Em desenvolvimento: abre com dados de teste.'
+      ? SITUACAO_EM_DESENVOLVIMENTO
       : vigente
       ? `Esta semana: ${vigente.titulo}. ${dados!.naoLidas > 0 ? 'Falta ler.' : 'Você já leu.'}`
       : 'Nenhuma instrução para esta semana.';

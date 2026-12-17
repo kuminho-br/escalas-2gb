@@ -7,26 +7,34 @@ import { situacoesDosModulos } from './situacao.ts';
 
 type Situacoes = Record<IdDoModuloComSituacao, SituacaoDoModulo>;
 
-/** Quanto tempo o processo guarda a situação dos módulos. O `PUT` da situação limpa na hora, neste processo; em outro processo vale até o fim do prazo. */
-const VALE_MS = 30_000;
+/**
+ * Quanto tempo o processo guarda a situação dos módulos. A API roda em vários processos e o `PUT` só limpa o do próprio pedido: nos outros a mudança (publicar, recolher, liberar) leva até este prazo,
+ * por isso ele é curto. A consulta é de poucas linhas.
+ */
+const VALE_MS = 5_000;
 let guardadas = new WeakMap<Banco, { ate: number; situacoes: Situacoes }>();
+/** Sobe a cada limpeza: a leitura que estava no ar quando alguém limpou não regrava a cópia velha. */
+let geracao = 0;
 
-/** A situação de cada módulo, guardada no processo por 30 s por banco (uma consulta só a cada meio minuto, e não uma por pedido). */
+/** A situação de cada módulo, guardada no processo por 5 s por banco (uma consulta a cada tanto, e não uma por pedido). */
 export async function situacoesDoProcesso(banco: Banco): Promise<Situacoes> {
   const agora = Date.now();
   const g = guardadas.get(banco);
   if (g && g.ate > agora) return g.situacoes;
+  const daLeitura = geracao;
   const situacoes = await situacoesDosModulos(banco);
-  guardadas.set(banco, { ate: agora + VALE_MS, situacoes });
+  // o `PUT` limpou enquanto a leitura corria: ela responde ao pedido que a fez, mas o que leu pode já ser velho
+  if (daLeitura === geracao) guardadas.set(banco, { ate: agora + VALE_MS, situacoes });
   return situacoes;
 }
 
 /** Esquece o que o processo guardou: o `PUT` da situação a chama, e os testes que mudam a tabela direto. */
 export function limparCacheDasSituacoes(): void {
+  geracao++;
   guardadas = new WeakMap();
 }
 
-/** 404 com a frase se o módulo está em desenvolvimento; senão segue. Uma consulta, a de `situacoesDosModulos`, no máximo a cada 30 s. */
+/** 404 com a frase se o módulo está em desenvolvimento; senão segue. Uma consulta, a de `situacoesDosModulos`, no máximo a cada 5 s. */
 export function guardaDoModulo(banco: Banco, modulo: IdDoModuloComSituacao): MiddlewareHandler {
   return async (c, next) => {
     if ((await situacoesDoProcesso(banco))[modulo] === 'em_desenvolvimento') return c.json({ erro: MSG_MODULO_EM_DESENVOLVIMENTO }, 404);

@@ -25,11 +25,19 @@ export function sairDoModuloSeSaiu(queryClient: QueryClient, pathname: string): 
  * (a) A rota é de um módulo em desenvolvimento a que a conta foi liberada e a aba ainda está no real: pergunta ao servidor o perfil de teste da conta. Com perfil, liga o modo do módulo e lê o `eu` do perfil
  * (`dados` novo). Sem perfil, devolve `escolherPerfilDe`: a casca mostra a escolha do perfil no lugar da tela, e a escolha liga o modo. Qualquer outro caso devolve o `eu` como veio.
  */
-export async function entrarNoModuloDaRota(queryClient: QueryClient, pathname: string, dados: EuDaApi): Promise<{ dados: EuDaApi | null; escolherPerfilDe: IdDoModuloComSituacao | null }> {
+export async function entrarNoModuloDaRota(
+  queryClient: QueryClient,
+  pathname: string,
+  dados: EuDaApi,
+  /** `preload`: a rota está só sendo carregada de antemão (o mouse sobre o link): não mexe no modo. `abortada`: a navegação que chamou já foi trocada por outra. */
+  navegacao: { preload?: boolean; abortada?: () => boolean } = {},
+): Promise<{ dados: EuDaApi | null; escolherPerfilDe: IdDoModuloComSituacao | null }> {
   const modulo = moduloDaRota(pathname);
-  const doModulo = modulo !== null && moduloEmTeste() !== modulo && !!dados.modulos?.emDesenvolvimento.includes(modulo) && !!dados.modulos.liberado.includes(modulo);
+  const doModulo = !navegacao.preload && modulo !== null && moduloEmTeste() !== modulo && !!dados.modulos?.emDesenvolvimento.includes(modulo) && !!dados.modulos.liberado.includes(modulo);
   if (!doModulo) return { dados, escolherPerfilDe: null };
   const perfil = await buscarPerfilEmUso().catch(() => null);
+  // a pessoa foi para outra tela enquanto o servidor respondia: ligar o modo agora o deixaria ligado fora do módulo
+  if (navegacao.abortada?.()) return { dados, escolherPerfilDe: null };
   if (!perfil) return { dados, escolherPerfilDe: modulo };
   trocarDeMundo(true, queryClient, modulo);
   const doPerfil = await queryClient.ensureQueryData(consultaEu);

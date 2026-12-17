@@ -1,8 +1,13 @@
 import { MSG_MODULO_EM_DESENVOLVIMENTO, type IdDoModuloComSituacao, type MissaoAutomatica, type SituacaoDoModulo } from 'contratos';
+import { Hono } from 'hono';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { limparCacheDasSituacoes } from '../src/modulos/guarda.ts';
+import { criarApp } from '../src/app.ts';
+import { guardaDoEspelho } from '../src/laboratorio/aberto.ts';
+import type { Banco } from '../src/banco/banco.ts';
+import { limparCacheDasSituacoes, situacoesDoProcesso } from '../src/modulos/guarda.ts';
+import { noPedido } from '../src/banco/medidor.ts';
 import { inserir } from './banco-teste.ts';
-import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
+import { montarApi, SENHA, URL_BASE, type ApiDeTeste, type Quem } from './apoio-api.ts';
 
 // 6.244.2: o real recusa as rotas do módulo em desenvolvimento (404), o espelho atende só o administrador e o liberado, e a Missão da instrução some. Nomes fictícios.
 const FRASE = 'Este módulo está em desenvolvimento.';
@@ -194,5 +199,102 @@ describe('a Missão da instrução', () => {
     const instrucao = await inserir(api.banco, 'instrucao', { unidade_id: sb, titulo: 'Nós e amarrações', inicio: '2000-01-01', fim: '2999-12-31', quem_ministra: 'Fulano' });
     await situar('instrucoes', 'publicado');
     expect(await automaticas('semPapel')).toEqual([{ tipo: 'instrucao', instrucaoId: instrucao, titulo: 'Nós e amarrações' }]);
+  });
+});
+
+// I3 da revisão: a situação guardada vale poucos segundos (há vários processos da API: o PUT só limpa o seu), e uma leitura que estava no ar quando o PUT limpou não regrava a cópia velha
+describe('a situação guardada no processo', () => {
+  /** Um banco que só responde à leitura das situações, uma resposta de cada vez, e conta as consultas. */
+  function bancoFalso() {
+    const pendentes: ((rows: { modulo: string; situacao: string }[]) => void)[] = [];
+    let consultas = 0;
+    const banco = { query: () => { consultas++; return new Promise((resolve) => pendentes.push((rows) => resolve({ rows }))); } } as unknown as Banco;
+    return { banco, consultas: () => consultas, responder: (rows: { modulo: string; situacao: string }[] = []) => { const resolver = pendentes.shift(); if (!resolver) throw new Error('nenhuma consulta pendente'); resolver(rows); } };
+  }
+
+  it('vale por 5 segundos e depois lê de novo', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const b = bancoFalso();
+      const p = situacoesDoProcesso(b.banco);
+      b.responder();
+      await p;
+      await situacoesDoProcesso(b.banco);
+      expect(b.consultas()).toBe(1);
+      vi.setSystemTime(Date.now() + 4_000);
+      await situacoesDoProcesso(b.banco);
+      expect(b.consultas()).toBe(1);
+      vi.setSystemTime(Date.now() + 2_000);
+      const de_novo = situacoesDoProcesso(b.banco);
+      b.responder();
+      await de_novo;
+      expect(b.consultas()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a leitura que estava no ar quando o PUT limpou (número de geração) responde ao seu pedido, mas não regrava a cópia velha', async () => {
+    limparCacheDasSituacoes();
+    const b = bancoFalso();
+    const emVoo = situacoesDoProcesso(b.banco);
+    // o administrador publica as Instruções (o PUT limpa) enquanto a leitura velha ainda não voltou
+    limparCacheDasSituacoes();
+    b.responder([{ modulo: 'instrucoes', situacao: 'em_desenvolvimento' }]);
+    expect((await emVoo).instrucoes).toBe('em_desenvolvimento');
+    // o pedido seguinte lê de novo, e não encontra a cópia velha guardada
+    const seguinte = situacoesDoProcesso(b.banco);
+    b.responder([{ modulo: 'instrucoes', situacao: 'publicado' }]);
+    expect((await seguinte).instrucoes).toBe('publicado');
+    expect(b.consultas()).toBe(2);
+  });
+});
+
+// M3 e M10 da revisão: o guarda do espelho vem antes da checagem de migração (o comum recebe 404, nunca 503), e, com a 0114 ainda não aplicada, deixa seguir para o 503 da migração (e não dá 500)
+describe('o guarda do espelho e a migração pendente', () => {
+  const EMAILS: Partial<Record<Quem, string>> = { admin: 'admin@exemplo.test', semPapel: 'comum@exemplo.test' };
+  async function cookieDe(quem: Quem) {
+    const r = await api.app.request(`${URL_BASE}/api/auth/sign-in/email`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: URL_BASE }, body: JSON.stringify({ email: EMAILS[quem], password: SENHA }) });
+    return r.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  }
+  const pedido = (cookie: string) => ({ headers: { Cookie: cookie, Origin: URL_BASE, ...LAB } });
+
+  it('com migração pendente, o comum recebe 404 "em desenvolvimento" (e não 503), e o administrador, o 503 da migração', async () => {
+    const atrasado = criarApp({ banco: api.banco, auth: api.auth, migracoesEsperadas: ['9999_futura.sql'], intervaloMs: 0 });
+    const comum = await atrasado.request(`${URL_BASE}/api/lab/postos`, pedido(await cookieDe('semPapel')));
+    expect(comum.status).toBe(404);
+    expect(await comum.json()).toEqual({ erro: FRASE });
+    expect((await atrasado.request(`${URL_BASE}/api/lab/postos`, pedido(await cookieDe('admin')))).status).toBe(503);
+  });
+
+  it('com a 0114 ainda não aplicada (sem as tabelas dos módulos), o guarda não quebra: deixa seguir, e a checagem de migração responde 503', async () => {
+    const cookie = await cookieDe('semPapel');
+    const m = new Hono();
+    m.use('*', guardaDoEspelho(api.banco, api.auth));
+    m.get('/x', (c) => c.text('passou'));
+    await api.banco.exec('alter table modulo_liberado rename to modulo_liberado_x; alter table modulo_situacao rename to modulo_situacao_x');
+    limparCacheDasSituacoes();
+    try {
+      const r = await m.request('http://localhost/x', { headers: { Cookie: cookie, Origin: URL_BASE } });
+      expect(r.status, await r.clone().text()).toBe(200);
+      const atrasado = criarApp({ banco: api.banco, auth: api.auth, migracoesEsperadas: ['9999_futura.sql'], intervaloMs: 0 });
+      expect((await atrasado.request(`${URL_BASE}/api/lab/postos`, pedido(cookie))).status).toBe(503);
+    } finally {
+      await api.banco.exec('alter table modulo_liberado_x rename to modulo_liberado; alter table modulo_situacao_x rename to modulo_situacao');
+      limparCacheDasSituacoes();
+    }
+  });
+});
+
+// M4 da revisão: o medidor de tráfego (`noPedido`) conta as consultas do pedido: o comum não faz nenhuma consulta ao schema do espelho
+describe('o espelho não é consultado para quem não pode usá-lo', () => {
+  it('o pedido do comum ao /api/lab mede consultas só ao real, e nenhuma delas toca o schema laboratorio', async () => {
+    const sqls: string[] = [];
+    const consulta = api.banco.query.bind(api.banco);
+    vi.spyOn(api.banco, 'query').mockImplementation(((sql: string, params?: unknown[]) => { sqls.push(sql); return consulta(sql, params); }) as never);
+    const { resultado, medida } = await noPedido(() => lab('semPapel', '/postos'));
+    await recusa(resultado);
+    expect(medida.consultas).toBeGreaterThan(0);
+    expect(sqls.filter((q) => /laboratorio/i.test(q) && !/modulo_|usuario|papel/i.test(q))).toEqual([]);
   });
 });

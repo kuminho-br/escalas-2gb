@@ -63,8 +63,16 @@ function ligar(contaReal: string | undefined, modulo: IdDoModuloComSituacao | nu
 export const entrarNoModo = (contaReal?: string) => ligar(contaReal, null);
 /** Liga o modo preso a um módulo em desenvolvimento (6.244.2): os pedidos vão ao espelho, e a aba sai do modo ao deixar as rotas do módulo. */
 export const entrarNoModulo = (modulo: IdDoModuloComSituacao, contaReal?: string) => ligar(contaReal, modulo);
+// a aba saiu do modo de um módulo há pouco: a tela que saía ainda pode pedir ao real o que era do módulo, e o 404 desse pedido atrasado não é um `eu` velho (o `cliente.ts` o ignora nesta janela)
+let saiuDoModuloAte = 0;
+const JANELA_DA_SAIDA_MS = 3_000;
+export const saiuDoModuloHaPouco = (): boolean => Date.now() < saiuDoModuloAte;
+/** Só os testes: cada um começa sem a janela de um teste anterior. */
+export const esquecerASaidaDoModulo = (): void => { saiuDoModuloAte = 0; };
+
 export const sairDoModo = () => {
   try {
+    if (sessionStorage.getItem(CHAVE_DO_MODULO)) saiuDoModuloAte = Date.now() + JANELA_DA_SAIDA_MS;
     sessionStorage.removeItem(CHAVE_DA_CONTA);
     sessionStorage.removeItem(CHAVE_DO_MODULO);
   } catch {

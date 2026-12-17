@@ -32,7 +32,7 @@ import { useModoLaboratorio } from '@/laboratorio/useModoLaboratorio';
 import { cartasDaInicial, type Carta, type TamanhoDaCarta } from '@/lib/cartas-da-inicial';
 import { fotoDoModulo } from '@/lib/evidencia';
 import type { ArteDaCarta } from '@/lib/entrada-no-modulo';
-import { MODULOS } from '@/lib/modulos';
+import { MODULOS, SITUACAO_EM_DESENVOLVIMENTO } from '@/lib/modulos';
 import type { MissaoAutomatica, ModuloDaInicial } from 'contratos';
 import { useVoltaDoModulo } from '@/lib/volta-do-modulo';
 import { CartaDoModulo } from '@/componentes/inicio/CartaDoModulo';
@@ -239,9 +239,6 @@ function desenhoDa(carta: CartaContada): { nome: string; arte: ArteDaCarta } {
   const modulo = MODULOS.find((m) => m.id === carta)!;
   return { nome: modulo.nome, arte: { foto: null, Icone: modulo.icone } };
 }
-
-/** A linha da carta de um módulo em desenvolvimento para quem foi liberado (6.244.2): a carta não consulta o módulo no real. */
-export const SITUACAO_EM_DESENVOLVIMENTO = 'Em desenvolvimento: abre com dados de teste.';
 
 const chaveDaCarta = ({ modulo }: Carta) => (typeof modulo === 'string' ? modulo : modulo.id);
 

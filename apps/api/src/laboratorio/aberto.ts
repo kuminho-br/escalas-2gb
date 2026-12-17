@@ -28,7 +28,11 @@ export async function podeUsarOEspelho(banco: Banco, usuarioId: string): Promise
 export function guardaDoEspelho(banco: Banco, auth: Auth): MiddlewareHandler {
   return async (c, next) => {
     const conta = await conferirSessao(banco, auth, c.req.raw.headers);
-    if (conta.ok && !(await podeUsarOEspelho(banco, conta.usuarioId))) return c.json({ erro: MSG_MODULO_EM_DESENVOLVIMENTO }, 404);
+    if (conta.ok) {
+      // sem as tabelas dos módulos (a 0114 ainda não foi aplicada) a pergunta falha: o pedido segue, e a checagem de migração (ou o guarda do Laboratório) responde 503, e não 500
+      const pode = await podeUsarOEspelho(banco, conta.usuarioId).catch(() => true);
+      if (!pode) return c.json({ erro: MSG_MODULO_EM_DESENVOLVIMENTO }, 404);
+    }
     await next();
   };
 }

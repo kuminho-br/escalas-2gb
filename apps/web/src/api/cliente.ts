@@ -1,6 +1,6 @@
 import { MSG_MODULO_EM_DESENVOLVIMENTO } from 'contratos';
 import { descartarPendencias } from '@/componentes/AlteracoesPendentes';
-import { cabecalhosDoModo, caminhoDoModo, emLaboratorio, sairDoModo } from '@/laboratorio/modo';
+import { cabecalhosDoModo, caminhoDoModo, emLaboratorio, sairDoModo, saiuDoModuloHaPouco } from '@/laboratorio/modo';
 import { esquecerTemaDoAparelho } from '@/lib/tema-da-inicial';
 
 // Chamadas à API: devolvem o JSON ou lançam ErroApi com a mensagem para mostrar na tela.
@@ -68,15 +68,24 @@ const SO_LE_OU_CONTA = /^\/api\/(eu\/acessos|consulta\/|quiz\/sessoes\/|visualiz
 let aoGravar: (() => void) | null = null;
 export const definirAoGravar = (f: (() => void) | null): void => { aoGravar = f; };
 
+/** Quem trata o `eu` velho (a casca do `_app` registra: lê o `eu` de novo e leva à tela inicial); sem ele (telas fora do `_app`), recarrega a página no início. */
+let aoEuVelho: (() => void) | null = null;
+export const definirAoEuVelho = (f: (() => void) | null): void => { aoEuVelho = f; };
+let ultimaVoltaPeloEuVelho = 0;
+const UMA_VEZ_MS = 10_000;
+
 async function resposta<T>(r: Response): Promise<T> {
   const dados = (await r.json().catch(() => null)) as { erro?: string; campos?: Record<string, string>; resolvivel?: 'expediente'; militarId?: string } | null;
-  // o módulo em desenvolvimento deixou de valer para esta conta (a liberação saiu, ou o módulo foi publicado) com a aba ainda no modo de teste (6.244.2): a aba volta ao real sozinha, sem mostrar erro; a página
-  // recarrega na tela inicial, e o `eu` novo diz o que a pessoa vê agora
+  // o módulo em desenvolvimento deixou de valer para esta conta (6.244.2). Com a aba no modo de teste (a liberação saiu): a aba volta ao real e a página recarrega na tela inicial. Fora do modo, é a aba com o `eu` velho
+  // (o módulo foi recolhido com a tela aberta): o `eu` é lido de novo e a pessoa volta à tela inicial, uma vez só (sem laço). Logo depois de a própria aba sair do modo do módulo, o 404 é de um pedido atrasado da tela que saía: nada acontece.
   if (r.status === 404 && dados?.erro === MSG_MODULO_EM_DESENVOLVIMENTO) {
-    // fora do modo de teste o 404 é de um pedido atrasado (a aba acabou de voltar ao real, e a tela que saía ainda pediu): a tela já está indo embora, e nada é recarregado
     if (emLaboratorio()) {
       sairDoModo();
       navegador.ir('/');
+    } else if (!saiuDoModuloHaPouco() && Date.now() - ultimaVoltaPeloEuVelho > UMA_VEZ_MS) {
+      ultimaVoltaPeloEuVelho = Date.now();
+      if (aoEuVelho) aoEuVelho();
+      else navegador.ir('/');
     }
     throw new Cancelado();
   }

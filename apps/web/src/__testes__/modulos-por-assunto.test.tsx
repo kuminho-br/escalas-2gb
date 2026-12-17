@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Assunto, IdDoModuloComSituacao } from 'contratos';
 import type { EuDaApi } from '@/api/eu';
 import { temAssunto } from '@/api/eu';
@@ -6,11 +6,6 @@ import { MODULOS } from '@/lib/modulos';
 import { EU_EXEMPLO } from './apoio';
 
 // 6.93, Tarefa 5: os módulos aparecem pelo assunto que o /api/eu traz, e não pelo nível de acesso. Dados fictícios.
-const modo = vi.hoisted(() => ({ laboratorio: false }));
-vi.mock('@/laboratorio/modo', () => ({ emLaboratorio: () => modo.laboratorio }));
-afterEach(() => {
-  modo.laboratorio = false;
-});
 
 const GB = { id: 'u-gb', sigla: '2º GB', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB'], nivel: 3, tipo: 'grupamento', maeId: null };
 const SB = EU_EXEMPLO.unidades[0]!;
