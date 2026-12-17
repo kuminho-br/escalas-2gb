@@ -40,11 +40,11 @@ const SEM_TRAVA_ACIMA = (adaptou: string, pasta: string): string =>
 
 /**
  * A adaptação que vale para `l` na pasta: a da unidade mais próxima de `l`, entre `l` e as de cima, que não esteja sob uma trava. `campo`: `an.nome` (o nome) ou `ua.sigla` (quem adaptou).
- * `semPropria`: sem contar a de `l` (o nome que viria de cima).
+ * A dona da pasta nunca recebe a adaptação (a autoria fica com quem criou; decisão do usuário de 17/12/2026): para ela vale sempre o nome que ela deu. `semPropria`: sem contar a de `l` (o nome que viria de cima).
  */
 export const ADAPTACAO_QUE_VALE = (pasta: string, campo: 'an.nome' | 'ua.sigla', semPropria = false): string =>
   `(select ${campo} from acervo_nome_adaptado an join unidade ua on ua.id = an.unidade_id
-     where an.pasta_id = ${pasta}.id and ua.caminho @> l.caminho ${semPropria ? 'and ua.id <> l.id' : ''} and ${SEM_TRAVA_ACIMA('ua', pasta)}
+     where an.pasta_id = ${pasta}.id and ua.caminho @> l.caminho and l.id <> ${pasta}.unidade_id ${semPropria ? 'and ua.id <> l.id' : ''} and ${SEM_TRAVA_ACIMA('ua', pasta)}
      order by nlevel(ua.caminho) desc limit 1)`;
 
 /** A unidade `l` tem adaptação própria da pasta (guardada, valendo ou não). */

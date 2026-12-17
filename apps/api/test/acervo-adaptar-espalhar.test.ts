@@ -183,6 +183,8 @@ describe('espalhar', () => {
     expect((await espalhar('gestorGb', api.ids.gb, { pastaId: aberta })).status).toBe(201);
     expect(await nomaAdaptadoOk('gestorGb', api.ids.gb, aberta, 'Aberta (nome do GB)')).toBe(204);
     expect(await nomeDe('esc2', sb2, aberta)).toMatchObject({ nome: 'Aberta (nome do GB)', nomeOriginal: 'Aberta para o GB', adaptadoPor: '2º GB', dona: '1ª SB', espalhadaPor: '2º GB' });
+    // a dona nunca vê a adaptação de cima: a autoria fica com quem criou (decisão do usuário de 17/12), e o nome dela vale para ela
+    expect(await nomeDe('escalante', api.ids.secao, aberta)).toMatchObject({ nome: 'Aberta para o GB', nomeOriginal: null, adaptadoPor: null, adaptadaAqui: false });
     const id = (await nomeDe('gestorGb', api.ids.gb, aberta))!.espalhadaAquiId!;
     expect((await api.pedir('escalante', 'DELETE', `/api/acervo/espalhados/${id}`)).status).toBe(403);
     expect((await api.pedir('gestorGb', 'DELETE', `/api/acervo/espalhados/${id}`)).status).toBe(204);
