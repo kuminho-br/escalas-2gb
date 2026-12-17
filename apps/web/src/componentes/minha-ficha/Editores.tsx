@@ -103,7 +103,7 @@ function FormDaSecao({ envio, n, abertos, aoEnviar, aoFechar, aoMudar, children 
     if (perguntando) continuar.current?.focus();
   }, [perguntando]);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); aoEnviar(); }} className="grid gap-3.5">
+    <form noValidate onSubmit={(e) => { e.preventDefault(); aoEnviar(); }} className="grid gap-3.5">
       {children}
       <NotaDoPedido abertos={abertos} />
       {perguntando ? (

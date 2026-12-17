@@ -1,4 +1,4 @@
-import type { ListaDoPeculio } from 'contratos';
+import { NovoMilitar, type ListaDoPeculio } from 'contratos';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -451,6 +451,25 @@ describe('o Novo militar, no Pecúlio', () => {
     const dialogo = await abrirODialogo();
     await waitFor(() => expect(dialogo.getByText('Não deu para carregar a lista. Recarregue a página.')).toBeInTheDocument());
     expect(dialogo.getByRole('button', { name: 'Criar' })).toBeDisabled();
+  });
+
+  // 6.238: o formulário tem noValidate; salvar vazio vai ao servidor e as mensagens do contrato aparecem nos campos (o "required" do navegador não fala antes)
+  it('salvar com os campos vazios mostra as mensagens do contrato nos campos', async () => {
+    const vazio = NovoMilitar.safeParse({ matricula: '', postoGradId: '', nomeCompleto: '', nomeGuerra: '' });
+    const mensagens: Record<string, string> = {};
+    if (!vazio.success) for (const i of vazio.error.issues) mensagens[i.path.join('.')] ??= i.message;
+    expect(Object.keys(mensagens)).toEqual(expect.arrayContaining(['matricula', 'nomeCompleto']));
+    const f = rotas({ 'POST /api/unidades/u-1sb/militares': { status: 400, corpo: { erro: 'Confira os campos destacados.', campos: mensagens } } });
+    abrir('/peculio');
+    const dialogo = await abrirODialogo();
+    expect(dialogo.getByLabelText('Matrícula').closest('form')).toHaveAttribute('novalidate');
+    await userEvent.click(dialogo.getByLabelText('Unidade'));
+    await screen.findAllByRole('tree');
+    await userEvent.click(await screen.findByRole('treeitem', { name: '1ª SB' }));
+    await userEvent.click(dialogo.getByRole('button', { name: 'Criar' }));
+    expect(await dialogo.findByText(mensagens.matricula!)).toBeInTheDocument();
+    expect(dialogo.getAllByText(mensagens.nomeCompleto!).length).toBeGreaterThanOrEqual(1);
+    expect(chamadasA(f, 'POST /api/unidades/u-1sb/militares')).toBe(1);
   });
 
   it('o diálogo pede os dados do Pecúlio e a lotação, e não pede equipe, jornada, motorista, CNH nem voluntário', async () => {
