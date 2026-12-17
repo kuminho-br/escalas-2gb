@@ -79,6 +79,15 @@ export function estiloDaCor(cor: string): { backgroundColor: string; color: stri
 }
 
 /**
+ * O estilo de uma faixa ou de um quadradinho sem texto na cor de um serviço (6.240): a mesma cor ajustada da célula e da legenda (`corLegivel`), com a marca da borda fina sobre ela.
+ * Cor que não é #RRGGBB passa como veio (a tela não quebra). A cor salva no cadastro não muda.
+ */
+export function estiloDaMarca(cor: string): { backgroundColor: string } & Record<string, string> {
+  const fundo = /^#[0-9a-f]{6}$/i.test(cor) ? corLegivel(cor).fundo : cor;
+  return { backgroundColor: fundo, ...anelDaCor(fundo) };
+}
+
+/**
  * O serviço de escala em prévia (6.159): o quadrado fica vazado, com o contorno tracejado na cor do serviço e a letra nela, sobre o fundo claro. Da cor que não dá contraste
  * com o fundo claro (a que pede texto escuro), a letra vai na tinta e só o contorno fica na cor.
  */

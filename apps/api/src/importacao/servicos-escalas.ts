@@ -17,7 +17,7 @@ import {
 } from 'contratos';
 import { normalizar, normalizarHora } from 'dominio';
 import { faixasDosTurnos } from '../cadastros/escalas-regras.ts';
-import { gravarServicosDaEscala, gravarVinculos, mensagemServicoComAlocacao, servicoComAlocacaoQueSai } from '../cadastros/escalas.ts';
+import { gravarServicosDaEscala, gravarVinculos, mensagemServicoComAlocacao } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { coluna, lerMes, type Aba } from './planilha.ts';
@@ -335,8 +335,10 @@ export const importadorServicosEscalas: Importador<Plano> = {
     ).rows;
     const servicosDasEscalas = escalasSistema.length
       ? (
-          await tx.query<{ escala_id: string; servico_id: string; nome: string }>(
-            'select es.escala_id, es.servico_id, s.nome from escala_servico es join servico s on s.id = es.servico_id where es.escala_id = any($1) order by es.ordem',
+          // com_alocacao: o serviço já tem militares escalados nessa escala (a conferência de quem sai da lista, abaixo, é por esta leitura e não por uma consulta por escala)
+          await tx.query<{ escala_id: string; servico_id: string; nome: string; com_alocacao: boolean }>(
+            `select es.escala_id, es.servico_id, s.nome, exists (select 1 from alocacao a where a.escala_id = es.escala_id and a.servico_id = es.servico_id) as com_alocacao
+               from escala_servico es join servico s on s.id = es.servico_id where es.escala_id = any($1) order by es.ordem`,
             [escalasSistema.map((e) => e.id)],
           )
         ).rows
@@ -381,8 +383,9 @@ export const importadorServicosEscalas: Importador<Plano> = {
       const antes = servicosDaEscala.get(chave) ?? [];
       let novosServicos: string[] | null = null;
       if (antes.join('|') !== servicos.join('|')) {
-        const ids = servicos.map((s) => sistemaPorChave.get(s)?.id).filter((x): x is string => Boolean(x));
-        const sai = await servicoComAlocacaoQueSai(tx, ex.id, ids);
+        const ficam = new Set(servicos.map((s) => sistemaPorChave.get(s)?.id).filter((x): x is string => Boolean(x)));
+        // o primeiro serviço (na ordem da escala) que sai da lista e já tem militares escalados
+        const sai = servicosDasEscalas.find((x) => x.escala_id === ex.id && x.com_alocacao && !ficam.has(x.servico_id))?.nome;
         if (sai) {
           problemas.push({ aba: ABA_E, linha: g.linha, mensagem: `Escala ${g.nome}: ${mensagemServicoComAlocacao(sai)}`, solucao: 'Mantenha o serviço em SERVIÇOS ou tire os militares dele antes.' });
           continue;

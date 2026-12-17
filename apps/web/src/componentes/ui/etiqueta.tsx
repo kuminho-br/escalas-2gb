@@ -1,5 +1,6 @@
 import { CircleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { estiloDaMarca } from '@/lib/cores';
 import { cn } from '@/lib/utils';
 
 const BASE = 'inline-flex h-6 shrink-0 items-center gap-1.5 rounded-controle px-2 text-apoio leading-none font-medium whitespace-nowrap';
@@ -23,7 +24,7 @@ export function Etiqueta({ tipo, cor, className, children }: { tipo: 'servico' |
         className,
       )}
     >
-      {tipo === 'servico' && <i data-quadradinho aria-hidden className="size-2 shrink-0 rounded-xs" style={cor ? { backgroundColor: cor } : undefined} />}
+      {tipo === 'servico' && <i data-quadradinho aria-hidden className="size-2 shrink-0 rounded-xs" style={cor ? estiloDaMarca(cor) : undefined} />}
       {tipo === 'erro' && <CircleAlert aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />}
       <span className="min-w-0 truncate">{children}</span>
     </span>

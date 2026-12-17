@@ -12,6 +12,7 @@ import {
   copiarDoMes, cortesDosBlocos, diasMudados, dividirMarcas, estadoDoBloco, faixasForaDosBlocos, faixasSoNosServicos, fimDeSemana, horaDe, juntar, marcarBloco, marcasDoServidor, mesclarComOServidor, servicosDoBloco,
   semOsBlocosCinzas, situacaoDoBloco, textoDoRodape, tirarBloco, type Estado, type Marcas, type SituacaoDoBloco,
 } from '@/lib/voluntariado';
+import { estiloDaMarca } from '@/lib/cores';
 import { hoje } from '@/lib/meses';
 import { cn } from '@/lib/utils';
 import { useEhCelular } from '@/lib/useEhCelular';
@@ -162,7 +163,7 @@ export function CalendarioDoVoluntariado({
   const algumEditavel = dias.some(editavelNoDia);
   const amostraDe = (considera: boolean) => {
     const cor = servicos.find((x) => x.consideraVoluntariado === considera)?.cor;
-    return (cor ? { '--serv': cor } : {}) as CSSProperties;
+    return (cor ? { '--serv': estiloDaMarca(cor).backgroundColor } : {}) as CSSProperties;
   };
   const servicosDoDia = (d: string) => servicos.filter((x) => x.data === d);
   const livresNoDia = (d: string) => blocos.filter((b) => servicosDoBloco(servicos, d, b).length === 0);
@@ -245,7 +246,7 @@ export function CalendarioDoVoluntariado({
         <ul aria-label="Serviços do mês" className="flex flex-wrap gap-x-4 gap-y-1 text-apoio">
           {legenda.map((x) => (
             <li key={`${x.servico}|${x.cor}`} className="inline-flex items-center gap-1.5">
-              <QuadradoDaCor cor={x.cor} />
+              <QuadradoDaCor cor={x.cor} ajustada />
               {x.servico}
             </li>
           ))}
@@ -394,7 +395,7 @@ export function CalendarioDoVoluntariado({
                     'relative',
                     piscando === `${d}|${k}` && 'pisca-bloco',
                   );
-                  const estilo = { flex: b.fim - b.inicio, ...(servico ? { '--serv': servico.cor } : {}) } as CSSProperties;
+                  const estilo = { flex: b.fim - b.inicio, ...(servico ? { '--serv': estiloDaMarca(servico.cor).backgroundColor } : {}) } as CSSProperties;
                   const cadeado = situacao === 'travado' && <Lock aria-hidden className="absolute top-[calc(50%-3px)] left-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 text-white" />;
                   // só para ver, mas com serviço: o toque diz qual é (no celular não há dica ao passar o dedo)
                   if (!editavel && (situacao === 'ocupado' || situacao === 'travado')) {
