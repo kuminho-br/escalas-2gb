@@ -34,7 +34,7 @@ export function EscolherPerfil({ aberto, aoFechar, aoEscolher, atual, modulo, pa
           ))}
         </ul>
         {paraRetornos && (
-          <Link to="/laboratorio/retornos" onClick={aoFechar} className="text-corpo font-medium text-vinho underline underline-offset-2">
+          <Link to="/laboratorio/retornos" onClick={aoFechar} className="text-corpo font-medium text-vinho-texto underline underline-offset-2">
             Ver os retornos
           </Link>
         )}
