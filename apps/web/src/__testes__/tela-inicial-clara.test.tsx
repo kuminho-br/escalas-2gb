@@ -44,7 +44,7 @@ describe('a tela inicial clara: as cores da tabela do mockup', () => {
     expect(css()).toMatch(/\.v5-carta \.txt small\.v5-marca \{[^}]*rgba\(255, 255, 255, \.86\)[^}]*color: var\(--color-tinta\)/);
   });
 
-  it('o selo "Em evidência até" continua em texto branco sobre o vermelho do claro', () => {
+  it('o selo "Em evidência" continua em texto branco sobre o vermelho do claro', () => {
     expect(css()).toMatch(/\.v5-evid-tag \{[^}]*background: var\(--color-sinal, #E2483A\)[^}]*color: #fff/);
   });
 });

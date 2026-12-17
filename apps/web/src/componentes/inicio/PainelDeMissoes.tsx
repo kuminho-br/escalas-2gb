@@ -123,7 +123,7 @@ export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas, em
       <header className="flex min-h-[var(--altura-controle)] flex-wrap items-center gap-2">
         <h2 id={titulo} className="font-cond text-nome font-semibold">Missões</h2>
         {total > 0 && <Losango key={total} n={total} className={chegou && !calmo ? 'losango-pop' : undefined} />}
-        {emEvidenciaAte && <SeloDeEvidencia ate={emEvidenciaAte} />}
+        {emEvidenciaAte && <SeloDeEvidencia />}
         {dados.podeCadastrar && (
           <Button type="button" variant="link" className="ml-auto min-h-[var(--altura-controle)] px-1 text-apoio text-apagado hover:text-tinta" onClick={() => setCadastrando(true)}>
             Nova missão

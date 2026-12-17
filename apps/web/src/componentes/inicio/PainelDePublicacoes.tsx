@@ -28,7 +28,7 @@ export function PainelDePublicacoes({ dados, aoPublicar, caixas, emEvidenciaAte 
     <section aria-labelledby={titulo} className="grid min-w-0 content-start rounded-superficie bg-casco px-4 py-3.5">
       <header className="flex min-h-[var(--altura-controle)] flex-wrap items-center gap-2">
         <h2 id={titulo} className="font-cond text-nome font-semibold">Publicações</h2>
-        {emEvidenciaAte && <SeloDeEvidencia ate={emEvidenciaAte} />}
+        {emEvidenciaAte && <SeloDeEvidencia />}
         {dados.ondePublicar.length > 0 && (
           <button type="button" onClick={aoPublicar} className="ml-auto inline-flex min-h-[var(--altura-controle)] items-center rounded-xs px-1 text-apoio text-apagado underline underline-offset-4 hover:text-tinta">
             Publicar

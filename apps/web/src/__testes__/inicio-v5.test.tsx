@@ -93,24 +93,26 @@ describe('a grade das colunas quando uma falta (revisão final, 6.183)', () => {
 });
 
 describe('o módulo em evidência (6.183)', () => {
-  it('vem primeiro, grande, com o selo "Em evidência até 20/12", e o resto segue o uso (Review Focus 5)', async () => {
+  it('vem primeiro, grande, com o selo "Em evidência" (sem a data, 6.243), e o resto segue o uso (Review Focus 5)', async () => {
     montar({ evidencias: [evid('peculio', '2026-12-20')] });
     const nav = await prontas();
     const itens = within(nav).getAllByRole('listitem');
     expect(itens[0]).toHaveAttribute('data-carta', 'peculio');
     expect(itens[0]).toHaveClass('col-span-2', 'row-span-2');
     expect(itens[0]).toHaveAttribute('data-em-evidencia');
-    expect(within(itens[0]!).getByText('Em evidência até 20/12')).toBeInTheDocument();
+    expect(within(itens[0]!).getByText('Em evidência')).toBeInTheDocument();
     // o primeiro do uso continua grande
     expect(itens[1]).toHaveClass('col-span-2', 'row-span-2');
     expect(itens.slice(1).some((li) => li.hasAttribute('data-em-evidencia'))).toBe(false);
-    expect(within(nav).getAllByText(/Em evidência até/)).toHaveLength(1);
+    expect(within(nav).getAllByText(/Em evidência/)).toHaveLength(1);
   });
 
-  it('o dia do "até" aparece com dois dígitos', async () => {
+  it('6.243 (item 219): o selo diz só "Em evidência", sem a data; a data fica para encerrar a evidência', async () => {
     montar({ evidencias: [evid('peculio', '2026-12-05')] });
     const nav = await prontas();
-    expect(within(nav).getByText('Em evidência até 05/12')).toBeInTheDocument();
+    const selo = within(nav).getByText('Em evidência');
+    expect(selo.textContent).toBe('Em evidência');
+    expect(nav.textContent).not.toMatch(/05\/12/);
   });
 
   it('com o fogo, o bloco tem os canvases das chamas e não leva a marca de calmo', async () => {
@@ -129,7 +131,7 @@ describe('o módulo em evidência (6.183)', () => {
     const calma = carta(nav, /Pecúlio/);
     expect(calma.querySelectorAll('canvas')).toHaveLength(0);
     expect(calma).toHaveClass('evid', 'calmo');
-    expect(within(calma).getByText('Em evidência até 20/12')).toBeInTheDocument();
+    expect(within(calma).getByText('Em evidência')).toBeInTheDocument();
   });
 
   it('a foto da unidade aparece sob o véu; sem foto, a arte do módulo', async () => {
@@ -172,7 +174,7 @@ describe('o módulo em evidência (6.183)', () => {
     const invólucro = missoes.closest('[data-em-evidencia]')!;
     expect(invólucro).not.toBeNull();
     expect(invólucro.querySelectorAll('canvas')).toHaveLength(1);
-    expect(within(missoes).getByText('Em evidência até 18/12')).toBeInTheDocument();
+    expect(within(missoes).getByText('Em evidência')).toBeInTheDocument();
     const publicacoes = await screen.findByRole('region', { name: 'Publicações' });
     expect(publicacoes.closest('[data-em-evidencia]')).toBeNull();
     expect(within(publicacoes).queryByText(/Em evidência/)).toBeNull();
@@ -186,7 +188,7 @@ describe('o módulo em evidência (6.183)', () => {
     const invólucro = publicacoes.closest('[data-em-evidencia]')!;
     expect(invólucro).not.toBeNull();
     expect(invólucro.querySelectorAll('canvas')).toHaveLength(0);
-    expect(within(publicacoes).getByText('Em evidência até 17/12')).toBeInTheDocument();
+    expect(within(publicacoes).getByText('Em evidência')).toBeInTheDocument();
     expect(invólucro).toHaveClass('calmo');
   });
 
