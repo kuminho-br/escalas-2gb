@@ -46,6 +46,9 @@ const TROCAS: OpcoesDeTroca = {
 };
 const ESCALA: EscalaDoMes = { escalaId: 'e-ord', unidadeId: 'u-1sb', nome: 'Ordinário', mes: MES, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false };
 const ROTA_GRADE = `GET /api/unidades/u-1sb/grade/${MES}`;
+// 6.251: depois de trocar, a Grade relê só as linhas de quem mudou
+const ROTA_LINHAS = `GET /api/unidades/u-1sb/grade/${MES}/linhas`;
+const LINHAS_DO_CABO = { status: 200, corpo: { grupos: [{ chave: 'eq-alfa', linhas: [CABO] }] } };
 const POST = 'POST /api/alocacoes/a-1/trocar';
 const ABERTA = `/grade?mes=${MES}&militar=m-CABO&dia=${DIA}`;
 
@@ -84,7 +87,7 @@ describe('grade geral: trocar', () => {
   });
 
   it('escolher um livre e confirmar manda { militarId, turnoId }, com o serviço escolhido', async () => {
-    const f = api();
+    const f = api({ [ROTA_LINHAS]: LINHAS_DO_CABO });
     abrir(ABERTA);
     const d = await abrirTroca();
     await userEvent.selectOptions(await within(d).findByLabelText('Serviço de CHARLIE'), 't-jes');
@@ -93,7 +96,9 @@ describe('grade geral: trocar', () => {
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar' }));
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-livre', turnoId: 't-jes' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Trocar' })).toBeNull());
-    await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
+    // 6.251: o CABO (dono da alocação) e o CHARLIE (que entra) são relidos pela rota das linhas; o mês inteiro não
+    await waitFor(() => expect(chamadasA(f, ROTA_LINHAS)).toBe(1));
+    expect(chamadasA(f, ROTA_GRADE)).toBe(1);
   });
 
   it('escolher o lugar de um escalado mostra onde ele está e "Trocar os serviços" quando os dois são ordinários; confirmar manda { comAlocacaoId }', async () => {
@@ -606,7 +611,7 @@ describe('grade geral: trocar, "Por outra função" (6.74)', () => {
   });
 
   it('cada vaga é um botão "{função} do {guarnição}"; clicar pergunta, e "Mudar de função" manda { paraVaga } e fecha', async () => {
-    const f = api();
+    const f = api({ [ROTA_LINHAS]: LINHAS_DO_CABO });
     abrir(ABERTA);
     const d = await abrirAbaDaFuncao();
     expect(within(d).getByRole('button', { name: 'Motorista do ABT' })).toBeInTheDocument();
@@ -615,7 +620,9 @@ describe('grade geral: trocar, "Por outra função" (6.74)', () => {
     await userEvent.click(within(d).getByRole('button', { name: 'Mudar de função' }));
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ paraVaga: { guarnicaoId: 'g-asu', funcaoId: 'f-combatente' } }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Trocar' })).toBeNull());
-    await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
+    // 6.251: o mesmo militar muda de função: só a linha dele é relida
+    await waitFor(() => expect(chamadasA(f, ROTA_LINHAS)).toBe(1));
+    expect(chamadasA(f, ROTA_GRADE)).toBe(1);
   });
 
   it('"Voltar" da confirmação volta à mesma aba', async () => {

@@ -74,6 +74,10 @@ const doMes = (d: string, mes: string) => d.slice(0, 7) === mes;
  * resultado traz só o grupo "Achados pela busca", com no máximo esse tanto de linhas (as de menor antiguidade, entre os de fora que `maximoDeExtras` deixou passar): quem está na Grade é descoberto só pelos
  * ids (os lotados, o alcance, os vínculos e quem tem serviço no mês, como sempre), e o resto (o que a linha de cada um lê) só é lido para os que ficam. A linha de cada um sai do mesmo `montarLinha`.
  *
+ * `soOsMilitares` (6.251): depois de lançar, a Grade que está na tela só quer reler a linha de quem mudou (a do lançamento, as duas da permuta). Quem está na Grade e quem não está continua sendo
+ * descoberto pelos ids (como na busca); o que a linha lê (as alocações, os afastamentos, as horas pedidas, os saldos) só é lido para estes ids, e só as linhas deles são montadas, no mesmo `montarLinha`.
+ * O resultado traz esses militares nos grupos em que a Grade inteira os poria (um militar com mais de um período no mês tem mais de uma linha), sem os dias e sem os outros.
+ *
  * `abaixo` (6.111): entram também os lotados nas unidades de baixo, cada um numa linha da unidade dele, com os serviços lançados por ela como serviços daqui. `agrupar`: um grupo por unidade (o padrão)
  * ou os grupos de equipe, juntando as unidades. E os externos delas (6.121): quem elas trouxeram com vínculo em algum dia do mês e quem elas escalaram no mês, uma linha por unidade, com a marca de
  * externo. Sem consulta por unidade de baixo.
@@ -82,10 +86,11 @@ export async function montarGradeDoMes(
   c: Consulta,
   unidadeId: string,
   mes: string,
-  opcoes: { extras?: string[]; maximoDeExtras?: number; soAsLinhasDaBusca?: number; abaixo?: boolean; agrupar?: AgrupamentoDaGrade } = {},
+  opcoes: { extras?: string[]; maximoDeExtras?: number; soAsLinhasDaBusca?: number; soOsMilitares?: string[]; abaixo?: boolean; agrupar?: AgrupamentoDaGrade } = {},
 ): Promise<GradeDoMes> {
   const porUnidade = !!opcoes.abaixo && opcoes.agrupar !== 'equipe';
   const soABusca = opcoes.soAsLinhasDaBusca !== undefined;
+  const soLinhas = opcoes.soOsMilitares ? new Set(opcoes.soOsMilitares) : null;
   // as unidades cujos lotados são "daqui": só a da Grade ou, com o botão ligado, a árvore dela
   const daqui = opcoes.abaixo ? 'l.unidade_id in (select d.id from unidade d join unidade g on g.id = $1 where d.caminho <@ g.caminho)' : 'l.unidade_id = $1';
   const dias = diasDoMes(mes);
@@ -94,9 +99,9 @@ export async function montarGradeDoMes(
   const antes = somarDias(primeiro, -1);
   const depois = somarDias(ultimo, 1);
 
-  // os feriados só vão para a resposta (a coluna do dia), que a busca descarta
+  // os feriados só vão para a resposta (a coluna do dia), que a busca e a releitura de linhas descartam
   const feriados = new Map<string, string>();
-  if (!soABusca) {
+  if (!soABusca && !soLinhas) {
     for (const ano of new Set([antes, depois].map((d) => Number(d.slice(0, 4))))) {
       for (const f of await feriadosDoAno(c, unidadeId, ano)) if (!feriados.has(f.data)) feriados.set(f.data, f.descricao);
     }
@@ -243,7 +248,8 @@ export async function montarGradeDoMes(
     );
   const aParte = soABusca ? todosOsAParte.sort(daAntiguidade).slice(0, opcoes.soAsLinhasDaBusca) : todosOsAParte;
 
-  const ids = soABusca ? aParte.map((p) => p.id) : [...idsLotados, ...linhasDoAlcance.map((p) => p.id), ...idsAParte];
+  const todosOsIds = [...idsLotados, ...linhasDoAlcance.map((p) => p.id), ...idsAParte];
+  const ids = soABusca ? aParte.map((p) => p.id) : soLinhas ? todosOsIds.filter((id) => soLinhas.has(id)) : todosOsIds;
   const afastamentos = ids.length
     ? (
         await c.query<{ militar_id: string; tipo: string; inicio: string; fim: string }>(
@@ -418,6 +424,7 @@ export async function montarGradeDoMes(
       return;
     }
     for (const { l, periodos } of porLinha.values()) {
+      if (soLinhas && !soLinhas.has(l.id)) continue;
       // a linha fica se ele pode ser escalado em algum dos períodos dela (ou se já tem escala no mês)
       const escalado = temAlocacaoNoMes(l.id) || deBaixo.some((a) => a.militarId === l.id && a.unidadeId === l.unidadeId && doMes(a.data, mes));
       if (!periodos.some((p) => p.ativo) && !escalado) continue;
@@ -434,12 +441,14 @@ export async function montarGradeDoMes(
       for (const g of repetidos) g.nome = `${g.nome} (${g.linhas[0]!.unidadeSigla})`;
     }
     for (const p of linhasDoAlcance) {
+      if (soLinhas && !soLinhas.has(p.id)) continue;
       const linha = montarLinha(p, p.referencia.jornada, p.periodos);
       const { unidadeId: alcance, sigla } = p.competencia;
       poe(`alcance:${alcance}`, nomeDoGrupoDoAlcance(sigla), 1_500_000 + unidadesDoAlcance.indexOf(alcance), { ...comFora(linha, p.fora), origem: origemDe(p.referencia, rotulos) }, p.antiguidade);
     }
     // agrupando por unidade, cada externo no grupo de quem trouxe; senão, em "Externos"
     for (const x of dosExternos) {
+      if (soLinhas && !soLinhas.has(x.militarId)) continue;
       const p = pessoaAParte.get(x.militarId)!;
       const unidade = { id: x.unidadeId, sigla: unidadeDaArvore.get(x.unidadeId)!.sigla };
       // os dias sem vínculo com a unidade ficam marcados (o vínculo que acaba ou começa no meio do mês); quem foi escalado sem vínculo nenhum no mês fica com todos (6.103)
