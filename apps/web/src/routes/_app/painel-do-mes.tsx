@@ -22,7 +22,7 @@ import { listaComE } from '@/lib/escala';
 import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { mesAtual } from '@/lib/meses';
 import {
-  chavesLigadas, colunasDoModo, fraseDoMes, guardarPreferencias, itensDoModo, lerPreferencias, nomeDoMes, referenciaDoMes, totaisPorItem, totalDoMes,
+  chavesLigadas, colunasDoModo, fraseDoMes, guardarPreferencias, guarnicaoDoSeletor, itensDoModo, lerPreferencias, nomeDoMes, referenciaDoMes, totaisPorItem, totalDoMes,
   type ItemDoPainel, type PreferenciasDoPainel,
 } from '@/lib/painel-do-mes';
 import { guardarUnidadesDeBaixo, lerUnidadesDeBaixo } from '@/lib/unidades-de-baixo';
@@ -95,9 +95,11 @@ function TelaDoPainelDoMes() {
   // no modo Guarnições, quem não usa guarnição fica de fora, e a legenda diz quem
   const deFora = modo === 'guarnicoes' && p ? p.servicos.filter((s) => s.expediente || s.semEscala).map((s) => s.nome) : [];
   const aviso = deFora.length ? `${listaComE(deFora)} ${deFora.length > 1 ? 'não usam guarnição e ficam' : 'não usa guarnição e fica'} de fora.` : null;
-  const itens = p ? itensDoModo(p, modo) : [];
+  // o seletor de guarnição só vale no modo Funções; uma guarnição guardada que não existe neste mês vale como "Todas"
+  const guarnicaoId = p && modo === 'funcoes' ? guarnicaoDoSeletor(p, preferencias.guarnicaoDasFuncoes) : null;
+  const itens = p ? itensDoModo(p, modo, guarnicaoId) : [];
   const ligados = chavesLigadas(itens, preferencias.ligados[modo]);
-  const colunas = p ? colunasDoModo(p, modo, ligados, medida) : [];
+  const colunas = p ? colunasDoModo(p, modo, ligados, medida, guarnicaoId) : [];
   const referencia = p ? referenciaDoMes(p, modo, ligados, medida, colunas) : 0;
   const nenhumLigado = itens.length > 0 && ligados.size === 0;
   const temOQueDesenhar = ligados.size > 0 && totalDoMes(colunas) > 0;
@@ -132,7 +134,7 @@ function TelaDoPainelDoMes() {
       {dados.error && <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>}
       {p && (
         <div className="pm">
-          <Frase frase={fraseDoMes({ p, modo, ligados, medida, colunas })} marcado={dia} aoEscolher={marcar} />
+          <Frase frase={fraseDoMes({ p, modo, ligados, medida, colunas, guarnicaoId })} marcado={dia} aoEscolher={marcar} />
           <div className="pm-largura">
           <div className={detalhe && !deitado ? 'pm-corpo com-dia' : 'pm-corpo'}>
             <div className="pm-cartao">
@@ -141,6 +143,9 @@ function TelaDoPainelDoMes() {
                 medida={medida}
                 aoMudarModo={(m) => mudar((x) => ({ ...x, modo: m }))}
                 aoMudarMedida={(m) => mudar((x) => ({ ...x, medida: m }))}
+                guarnicoes={p.guarnicoes}
+                guarnicaoId={guarnicaoId}
+                aoEscolherGuarnicao={(id) => mudar((x) => ({ ...x, guarnicaoDasFuncoes: id ? (p.guarnicoes.find((g) => g.id === id)?.nome.trim().toLowerCase() ?? null) : null }))}
                 aviso={aviso}
                 itens={itens}
                 ligados={ligados}
