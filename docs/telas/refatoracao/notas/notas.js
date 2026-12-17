@@ -14,18 +14,20 @@
     pessoa: ic('<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'),
     unidade: ic('<path d="M4 21V7l8-4 8 4v14"/><path d="M9 21v-5h6v5"/>')
   };
-  var E = { marca: 'duas', largura: 'pc', quadro: 'duas', aberta: {}, encerrando: null, encerradas: {}, mostrando: null, aviso: null };
+  var E = { marca: 'faixa', espiada: 'tav', largura: 'pc', quadro: 'duas', aberta: {}, encerrando: null, encerradas: {}, mostrando: null, aviso: null };
 
   // ---------- os militares do pedaço da Grade ----------
   var PR = 'var(--pronto)', JE = 'var(--jes)';
   var GRADE = [
-    { equipe: 'Alfa · 6 militares' },
-    { posto: 'Sd', nome: 'NOGUEIRA', mat: '104512-3', nota: { n: 1, primeira: 'Não escalar de 10 a 20: curso de mergulho.', prazo: null }, dias: 'A.B...A' },
-    { posto: '3º Sgt', nome: 'TAVARES', mat: '102231-7', moto: ['abt', 'D'], nota: { n: 3, primeira: 'Entregar a cópia da CNH renovada.', prazo: '2026-12-15' }, dias: '.A.B.A.' },
-    { posto: 'Sd', nome: 'LACERDA BRANDÃO', mat: '105078-2', ext: true, nota: { n: 1, primeira: 'Só escalar no ABT 21: pediu para ficar perto de casa.', prazo: '2026-12-31' }, dias: 'B...A.B' },
+    { equipe: 'Alfa · 8 militares' },
+    { id: 'nog', posto: 'Sd', nome: 'NOGUEIRA', mat: '104512-3', nota: { n: 1, primeira: 'Não escalar de 10 a 20: curso de mergulho.', prazo: null }, dias: 'A.B...A' },
+    { id: 'tav', posto: '3º Sgt', nome: 'TAVARES', mat: '102231-7', moto: ['abt', 'D'], nota: { n: 3, primeira: 'Entregar a cópia da CNH renovada.', prazo: '2026-12-15' }, dias: '.A.B.A.' },
+    { id: 'lac', posto: 'Sd', nome: 'LACERDA BRANDÃO', mat: '105078-2', ext: true, nota: { n: 1, primeira: 'Só escalar no ABT 21: pediu para ficar perto de casa.', prazo: '2026-12-31' }, dias: 'B...A.B' },
     { posto: 'Cb', nome: 'GALVÃO', mat: '103390-4', moto: ['carro', 'B'], dias: '..A.B..', peculio: true },
     { posto: 'Sd', nome: 'MACEDO', mat: '104876-0', dias: 'A.B..A.' },
-    { posto: '2º Sgt', nome: 'CARDOSO', mat: '101945-5', moto: ['abt', 'E'], dias: '.B..A.B' }
+    { posto: '2º Sgt', nome: 'CARDOSO', mat: '101945-5', moto: ['abt', 'E'], dias: '.B..A.B' },
+    { posto: 'Sd', nome: 'PAIVA', mat: '105311-9', dias: 'B..A..A' },
+    { posto: 'Cb', nome: 'QUEIROZ', mat: '103702-1', moto: ['carro', 'B'], dias: '.A..B..' }
   ];
   var DIAS = [[14, 'seg'], [15, 'ter'], [16, 'qua'], [17, 'qui'], [18, 'sex'], [19, 'sáb'], [20, 'dom']];
   var ddmm = function (d) { return d.slice(8, 10) + '/' + d.slice(5, 7); };
@@ -45,7 +47,7 @@
     else if (m && comEtq()) canto += etiqueta(m, cel);
     if (l.moto) canto += '<span class="nt-moto">' + I[l.moto[0]] + '<b>' + l.moto[1] + '</b></span>';
     var bolinha = hoje === 'hoje' && m ? '<span class="bolinha" title="' + dica(m) + '"></span>' : '';
-    return '<div class="nt-placa' + (m && hoje !== 'hoje' && comFaixa() ? ' faixa' : '') + '">' +
+    return '<div' + (m && !cel && hoje !== 'hoje' ? ' data-espia="' + l.id + '"' : '') + ' class="nt-placa' + (m && hoje !== 'hoje' && comFaixa() ? ' faixa' : '') + '">' +
       '<span class="nt-l1">' + bolinha + '<small>' + l.posto + '</small><strong>' + l.nome + '</strong>' + (l.ext ? '<span class="nt-ext">Externo</span>' : '') + '</span>' +
       '<span class="nt-mat">' + l.mat + (l.ext ? ' · 2ª SB' : '') + '</span>' +
       (canto ? '<span class="nt-canto">' + canto + '</span>' : '') + '</div>';
@@ -61,13 +63,34 @@
       }).join('') + (cel ? '' : '<td class="resto"></td>') + '</tr>';
     }).join('');
     var el = $('[data-grade]');
-    el.className = 'nt-moldura' + (cel ? ' nt-grade-cel' : '');
+    el.className = 'nt-moldura' + (cel ? ' nt-grade-cel' : ' nt-grade-pc');
     el.style.maxWidth = cel ? '390px' : '';
-    el.innerHTML = '<table class="nt-t">' + cab + '<tbody>' + corpo + '</tbody></table>';
+    el.innerHTML = '<table class="nt-t">' + cab + '<tbody>' + corpo + '</tbody></table>' + espiada();
     $('[data-leg-grade]').textContent = E.marca === 'hoje'
       ? 'Como está hoje: a bolinha antes da patente, de 8 px. Tem também a nota do Pecúlio do Cb GALVÃO, que hoje conta.'
-      : cel ? 'Celular em tela cheia: a coluna do militar tem 112 px. A etiqueta fica no canto, em cima da marca de motorista, e é o nome que corta.' : 'Computador: a coluna do militar tem 208 px, como hoje. A etiqueta fica no canto direito, antes da marca de motorista.';
+      : cel ? (E.marca === 'faixa' ? 'Celular em tela cheia: a coluna do militar tem 112 px, e a faixa fica inteira. Sem mouse, não há espiada: tocar no nome abre a ficha, com as notas no alto, como hoje.' : 'Celular em tela cheia: a coluna do militar tem 112 px. A etiqueta fica no canto, em cima da marca de motorista, e é o nome que corta.')
+        : E.marca === 'faixa' ? 'Computador: pare o mouse no nome de quem tem a faixa. Depois de meio segundo abre a espiada, ao lado da coluna, com as notas abertas; ela fecha quando o mouse sai. A do 3º Sgt TAVARES está aberta para você ver.' : 'Computador: a coluna do militar tem 208 px, como hoje. A etiqueta fica no canto direito, antes da marca de motorista.';
     if (E.marca === 'hoje') $$('[data-grade] .nt-placa').forEach(function (p, i) { var l = GRADE.filter(function (x) { return !x.equipe; })[i]; if (l.peculio) p.querySelector('.nt-l1').insertAdjacentHTML('afterbegin', '<span class="bolinha" title="Atualizar o telefone de contato."></span>'); });
+  }
+
+  // a espiada: as notas abertas das Escalas de quem tem a faixa (até três; o resto, "e mais N"). Os textos chegam numa consulta só desse militar, ao abrir: a Grade segue só com a contagem e a primeira.
+  var ESPIA = {
+    nog: [{ t: 'Não escalar de 10 a 20: curso de mergulho.', de: '3º Sgt TAVARES, 16/12', prazo: 'sem prazo' }],
+    tav: [{ t: 'Entregar a cópia da CNH renovada.', de: 'você, 09/12', venc: 'prazo venceu em 15/12' }, { t: 'Conferir o turno trocado do dia 22.', de: 'Cb PAIVA, 14/12', prazo: 'prazo 22/12' }, { t: 'Não escalar no ABT 21 à noite.', de: '1º Ten SAMPAIO, 11/12', prazo: 'sem prazo' }],
+    lac: [{ t: 'Só escalar no ABT 21: pediu para ficar perto de casa.', de: '2º Sgt CARDOSO, 12/12', prazo: 'prazo 31/12' }]
+  };
+  function espiada() {
+    if (E.marca !== 'faixa' || E.largura !== 'pc' || !E.espiada) return '';
+    var n = ESPIA[E.espiada], l = GRADE.filter(function (x) { return x.id === E.espiada; })[0];
+    return '<div class="nt-espiada" data-espiada="' + E.espiada + '" role="tooltip"><header><i></i>' + n.length + (n.length === 1 ? ' nota' : ' notas') + ' das Escalas<small>' + l.posto + ' ' + l.nome + '</small></header><ul>' +
+      n.map(function (x) { return '<li><p>' + x.t + '</p><small>' + x.de + ' · ' + (x.venc ? '<span class="venc">' + x.venc + '</span>' : x.prazo) + '</small></li>'; }).join('') +
+      '</ul><footer>Clique no nome para abrir a ficha, com as notas no alto.</footer></div>';
+  }
+  function posicionaEspiada() {
+    var c = $('[data-espiada]'); if (!c) return;
+    var p = $('[data-espia="' + c.dataset.espiada + '"]'), g = $('[data-grade]'); if (!p) return;
+    var rp = p.getBoundingClientRect(), rg = g.getBoundingClientRect();
+    c.style.left = rp.right - rg.left + 12 + 'px'; c.style.top = rp.top - rg.top - 4 + 'px';
   }
 
   // ---------- a lista "Escolher militar" ----------
@@ -82,11 +105,12 @@
     $('[data-lista]').innerHTML = '<div class="nt-lista-cab"><b>Escolher militar</b><small>Pronto, quinta 17/12, 08h–08h · ABT 21, motorista</small></div>' +
       LISTA.map(function (l) {
         var m = l.nota, aberto = m && E.mostrando === l.id;
+        var linhaNota = m && E.marca === 'faixa' ? '<span class="linha-da-nota">' + I.nota + '<span>' + m.primeira + '</span>' + (m.prazo && m.prazo < '2026-12-17' ? '<b class="venc">prazo venceu em ' + ddmm(m.prazo) + '</b>' : '') + (m.n > 1 ? '<b>+' + (m.n - 1) + '</b>' : '') + '</span>' : '';
         return '<div class="nt-item' + (m && faixa ? ' faixa' : '') + '"><span class="nome"><small>' + l.posto + '</small><span>' + l.nome + '</span>' +
           (m && etq ? etiqueta(m, false, l.id) : '') + (m && E.marca === 'hoje' ? '<span class="bolinha" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--tinta)"></span>' : '') + '</span>' +
           '<button type="button" class="botao secundario escolher" style="min-height:32px;padding:0 12px;font-size:var(--t13)">Escolher</button>' +
-          '<span class="info">' + l.info + '</span>' +
-          (aberto ? '<p class="texto-da-nota">' + I.nota + '<span>' + dica(m) + '</span></p>' : '') + '</div>';
+          '<span class="info">' + l.info + '</span>' + linhaNota +
+          (aberto && E.marca !== 'faixa' ? '<p class="texto-da-nota">' + I.nota + '<span>' + dica(m) + '</span></p>' : '') + '</div>';
       }).join('');
   }
 
@@ -135,7 +159,7 @@
 
   // ---------- as escolhas ----------
   var GRUPOS = {
-    grade: [['marca', 'Marca', [['duas', 'Etiqueta e faixa (recomendada)'], ['etiqueta', 'Só a etiqueta'], ['faixa', 'Só a faixa'], ['hoje', 'Como está hoje']]], ['largura', 'Largura', [['pc', 'Computador'], ['cel', 'Celular em tela cheia']]]]
+    grade: [['marca', 'Marca', [['faixa', 'Só a faixa (a sua escolha)'], ['duas', 'Etiqueta e faixa'], ['etiqueta', 'Só a etiqueta'], ['hoje', 'Como está hoje']]], ['largura', 'Largura', [['pc', 'Computador'], ['cel', 'Celular em tela cheia']]]]
   };
   function escolhas() {
     $$('[data-escolhas]').forEach(function (el) {
@@ -143,7 +167,7 @@
       el.innerHTML = g.map(function (gr) { return '<div class="mf-grupo" role="radiogroup" aria-label="' + gr[1] + '"><span class="rot">' + gr[1] + '</span>' + gr[2].map(function (o) { return '<button type="button" role="radio" aria-checked="' + (E[gr[0]] === o[0]) + '" data-e="' + gr[0] + ':' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'; }).join('');
     });
   }
-  function tudo() { escolhas(); grade(); lista(); quadro('pc'); quadro('cel'); }
+  function tudo() { escolhas(); grade(); posicionaEspiada(); lista(); quadro('pc'); quadro('cel'); }
 
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-e]');
@@ -161,6 +185,15 @@
       quadro('pc'); quadro('cel'); return;
     }
     if (ev.target.closest('[data-volta]')) { E.encerrando = null; quadro('pc'); quadro('cel'); }
+  });
+  var espera = null;
+  document.addEventListener('mouseover', function (ev) {
+    if (E.marca !== 'faixa' || E.largura !== 'pc') return;
+    var t = ev.target.closest('[data-espia]');
+    if (ev.target.closest('[data-espiada]')) return;
+    clearTimeout(espera);
+    if (t && t.dataset.espia !== E.espiada) espera = setTimeout(function () { E.espiada = t.dataset.espia; grade(); posicionaEspiada(); }, 500);
+    else if (!t && E.espiada && ev.target.closest('[data-grade]')) espera = setTimeout(function () { E.espiada = null; grade(); }, 250);
   });
   // a dica, como o title do site, desenhada para dar para ver na prancha
   var bal = null;
