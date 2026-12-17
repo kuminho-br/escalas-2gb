@@ -168,12 +168,12 @@ const MODULOS_SEM_SITUACAO: Modulo[] = [
       { nome: 'Registrar a instrução de hoje', icone: CalendarCheck, para: '/instrucoes/registrar', ve: (eu, hoje) => temAssunto(eu, 'instrucao') || !!hoje?.deServico },
       { nome: 'Cronograma', icone: CalendarDays, para: '/instrucoes/cronograma', ve: (eu) => 'unidade' in eu && ehGestorNaUnidade(eu) && foraDaConsulta(eu) },
       { nome: 'Painel', icone: PieChart, para: '/instrucoes/painel', ve: (eu) => temAssunto(eu, 'instrucao') },
+      // o acervo único das Instruções (6.245.1): as pastas, os materiais e os baralhos do quiz; todo militar vê (o que cada um alcança, a API diz); é o único "Acervo" do módulo
+      { nome: 'Acervo', icone: Layers, para: '/instrucoes/acervo' },
     ],
     // o quiz da instrução (6.118) é do módulo das Instruções (6.244.3): o militar entra na sala e quem pode conduzir abre a dela; os endereços /quiz continuam os mesmos
     [
       { nome: 'Salas', icone: Gauge, para: '/quiz', exato: true },
-      // o Acervo do quiz: a 6.245.1 troca o destino (o acervo único das Instruções); é um item só, e é aqui que se muda
-      { nome: 'Acervo', icone: Layers, para: '/quiz/acervo', ve: (eu) => temAssunto(eu, 'instrucao') },
       { nome: 'Deficiências', icone: PieChart, para: '/quiz/deficiencias' },
     ]],
   },

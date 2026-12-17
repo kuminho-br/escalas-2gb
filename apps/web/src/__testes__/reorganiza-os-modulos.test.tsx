@@ -39,10 +39,12 @@ describe('o Quiz é do módulo Instruções', () => {
     }
   });
 
-  it('o trilho das Instruções ganha o bloco Salas, Acervo e Deficiências, depois dos de hoje; os endereços de hoje continuam', () => {
+  it('o trilho das Instruções ganha o bloco Salas e Deficiências, depois dos de hoje, e o Acervo é um item só, do bloco de hoje, para /instrucoes/acervo; os endereços de hoje continuam', () => {
     const blocos = MODULOS.find((m) => m.id === 'instrucoes')!.itens;
-    expect(blocos.map((b) => b.map((i) => i.nome))).toEqual([['Esta semana', 'Registrar a instrução de hoje', 'Cronograma', 'Painel'], ['Salas', 'Acervo', 'Deficiências']]);
-    expect(blocos[1]!.map((i) => i.para)).toEqual(['/quiz', '/quiz/acervo', '/quiz/deficiencias']);
+    expect(blocos.map((b) => b.map((i) => i.nome))).toEqual([['Esta semana', 'Registrar a instrução de hoje', 'Cronograma', 'Painel', 'Acervo'], ['Salas', 'Deficiências']]);
+    expect(blocos[0]!.find((i) => i.nome === 'Acervo')!.para).toBe('/instrucoes/acervo');
+    expect(blocos[1]!.map((i) => i.para)).toEqual(['/quiz', '/quiz/deficiencias']);
+    expect(blocos.flat().filter((i) => i.nome === 'Acervo')).toHaveLength(1);
   });
 
   it('a carta do Quiz sai da inicial (a das Instruções fica), para o comum e para o administrador', () => {
@@ -66,9 +68,10 @@ describe('o Quiz é do módulo Instruções', () => {
   it('a aba do navegador do Quiz diz o nome da tela do menu', () => {
     expect(tituloDaAba('/quiz')).toBe('Salas · Sistema de Gestão - 2º GB');
     expect(tituloDaAba('/quiz/deficiencias')).toBe('Deficiências · Sistema de Gestão - 2º GB');
+    expect(tituloDaAba('/instrucoes/acervo')).toBe('Acervo · Sistema de Gestão - 2º GB');
   });
 
-  it('o comum abre /quiz/deficiencias e vê o trilho das Instruções com Salas, Acervo (só com o assunto) e Deficiências, esta marcada; a mesma tela', async () => {
+  it('o comum abre /quiz/deficiencias e vê o trilho das Instruções com Salas, Acervo e Deficiências, esta marcada; a mesma tela', async () => {
     const base = { ...EU_EXEMPLO, assuntos: ASSUNTO_INSTRUCAO };
     simularApi({ '/api/eu': { status: 200, corpo: base }, ...DEFICIENCIAS, '/api/minhas-instrucoes': { status: 200, corpo: VAZIAS } });
     abrir('/quiz/deficiencias');
@@ -84,7 +87,7 @@ describe('o Quiz é do módulo Instruções', () => {
     abrir('/quiz');
     const trilho = await screen.findByRole('navigation', { name: 'Navegação principal' });
     expect(await within(trilho).findByRole('link', { name: 'Salas' })).toBeInTheDocument();
-    expect(within(trilho).queryByRole('link', { name: 'Acervo' })).toBeNull();
+    expect(within(trilho).getByRole('link', { name: 'Acervo' })).toHaveAttribute('href', '/instrucoes/acervo');
     expect(within(trilho).getByRole('link', { name: 'Deficiências' })).toBeInTheDocument();
   });
 

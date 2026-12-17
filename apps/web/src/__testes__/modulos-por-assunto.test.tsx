@@ -83,14 +83,15 @@ describe('os módulos pelo assunto', () => {
     expect(veModulo({ ...semNada, ...emDesenvolvimento(['instrucoes']) })).toBe(false);
   });
 
-  it('o trilho das Instruções traz o bloco do Quiz depois dos de hoje: Salas e Deficiências para todos, o Acervo para quem tem o assunto Instrução', () => {
+  it('o trilho das Instruções traz o bloco do Quiz depois dos de hoje: Salas e Deficiências para todos; o Acervo, um só, é do bloco de hoje e é de todos que veem as Instruções', () => {
     const papeis = EU_EXEMPLO.papeis;
-    expect(MODULOS.find((m) => m.id === 'instrucoes')!.itens.map((b) => b.map((i) => i.nome))).toEqual([['Esta semana', 'Registrar a instrução de hoje', 'Cronograma', 'Painel'], ['Salas', 'Acervo', 'Deficiências']]);
+    expect(MODULOS.find((m) => m.id === 'instrucoes')!.itens.map((b) => b.map((i) => i.nome))).toEqual([['Esta semana', 'Registrar a instrução de hoje', 'Cronograma', 'Painel', 'Acervo'], ['Salas', 'Deficiências']]);
     expect(MODULOS.find((m) => m.id === ('quiz' as never))).toBeUndefined();
     expect(ve('instrucoes', 'Salas', comAssuntos([], { papeis }))).toBe(true);
     expect(ve('instrucoes', 'Deficiências', comAssuntos([], { papeis }))).toBe(true);
     expect(ve('instrucoes', 'Acervo', comAssuntos([A('u-1sb', 'instrucao')], { papeis }))).toBe(true);
-    expect(ve('instrucoes', 'Acervo', comAssuntos([A('u-1sb', 'peculio')], { papeis }))).toBe(false);
+    expect(ve('instrucoes', 'Acervo', comAssuntos([A('u-1sb', 'peculio')], { papeis }))).toBe(true);
+    expect(ve('instrucoes', 'Acervo', comAssuntos([], { papeis }))).toBe(true);
   });
 
   it('o Painel e o Registrar das instruções aparecem para quem tem o assunto Instrução', () => {
