@@ -3,11 +3,12 @@ import { mensagemDe } from '@/api/cliente';
 import type { Eu } from '@/api/eu';
 import { consultaFicha } from '@/api/militares';
 import { FichaEmJanela } from '@/componentes/militares/FichaCompleta';
+import { NotasDoMilitar } from '@/componentes/militares/NotasDoMilitar';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/componentes/ui/dialog';
 
 /**
- * A ficha do militar na escala (os mesmos blocos de `/militares/$id`, 6.32, em sequência: a janela da Grade fica como está, 6.130) numa janela por cima da Grade geral (6.65): a Grade fica onde está (a seleção, a rolagem e o painel do dia
+ * A ficha do militar na escala (os mesmos blocos de `/militares/$id`, 6.32, em sequência: a janela da Grade fica como está, 6.130, e ganha o quadro de notas no alto, das Escalas, 6.237) numa janela por cima da Grade geral (6.65): a Grade fica onde está (a seleção, a rolagem e o painel do dia
  * continuam), e fechar a janela devolve o foco ao militar que a abriu. A ficha enxuta: Dados pessoais e Comportamento são da ficha completa do Pecúlio.
  */
 export function FichaNaGrade({ militarId, eu, aoFechar }: { militarId: string; eu: Eu; aoFechar: () => void }) {
@@ -32,6 +33,12 @@ export function FichaNaGrade({ militarId, eu, aoFechar }: { militarId: string; e
         <DialogDescription className="sr-only">A ficha do militar na escala. Esc fecha a janela.</DialogDescription>
         {isPending && <Espera className="p-4" />}
         {error && <p role="alert" className="p-4 text-alerta">{mensagemDe(error)}</p>}
+        {/* o quadro de notas no alto (6.237): a nota escrita aqui é das Escalas, como na tela Militares; com 403 (a conta do próprio militar) o quadro some e a ficha segue */}
+        {ficha && (
+          <div className="p-4 pb-0 empty:hidden">
+            <NotasDoMilitar militarId={ficha.id} nomeDoMilitar={`${ficha.posto} ${ficha.nomeGuerra}`} modulo="escalas" eu={eu} />
+          </div>
+        )}
         {ficha && <FichaEmJanela ficha={ficha} eu={eu} voltarPara="/grade" />}
       </DialogContent>
     </Dialog>

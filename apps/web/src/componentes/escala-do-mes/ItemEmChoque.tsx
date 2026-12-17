@@ -1,11 +1,13 @@
-import { textoHora, type CandidatoEmChoque } from 'contratos';
+import { textoHora, type CandidatoEmChoque, type MarcaDeNota as MarcaDaNota } from 'contratos';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
 import { Placa } from '@/componentes/Placa';
+import { MarcaDeNota } from '@/componentes/militares/MarcaDeNota';
 import { Button } from '@/componentes/ui/button';
+import { hoje } from '@/lib/meses';
 import { cn } from '@/lib/utils';
 
 /** Quem só não pode porque choca: a placa com a frase do que choca e, quando dá para resolver, o botão de tirar de lá e escalar aqui. */
-export function ItemEmChoque({ c, dataDaVaga, salvando, aoResolver, rotuloDoBotao, impede }: {
+export function ItemEmChoque({ c, dataDaVaga, salvando, aoResolver, rotuloDoBotao, impede, marca }: {
   c: CandidatoEmChoque;
   dataDaVaga: string;
   salvando: boolean;
@@ -14,6 +16,8 @@ export function ItemEmChoque({ c, dataDaVaga, salvando, aoResolver, rotuloDoBota
   rotuloDoBotao?: string;
   /** a recusa da troca disse que é este militar quem impede (6.176): a linha ganha o contorno de alerta, como nas outras seções do "Trocar" */
   impede?: boolean;
+  /** a nota aberta do militar (6.237): a bolinha antes do nome */
+  marca?: MarcaDaNota;
 }) {
   // o serviço que mostra: o primeiro que dá para resolver (o Saldo, para o Adm no expediente); senão, o primeiro
   const s = c.servicos.find((x) => x.choque.podeResolver) ?? c.servicos[0]!;
@@ -26,6 +30,7 @@ export function ItemEmChoque({ c, dataDaVaga, salvando, aoResolver, rotuloDoBota
     <li data-impede={impede ? '' : undefined} className={cn('grid gap-1.5', impede && 'rounded-md border border-alerta p-1.5 ring-2 ring-alerta')}>
       <Placa
         patente={c.posto} nome={c.nomeGuerra} matricula={c.matricula} estado="choque" choque={frase}
+        antesDoNome={marca ? <MarcaDeNota marca={marca} hoje={hoje()} className="mr-1.5 align-middle" /> : undefined}
         antesDaMatricula={c.saldos ? <CotaDeSaldo feitos={c.saldos.feitos} total={c.saldos.total} /> : undefined}
         extra={c.unidade ? <span className="font-semibold">{c.unidade}</span> : undefined}
       />

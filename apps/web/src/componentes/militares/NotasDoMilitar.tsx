@@ -169,6 +169,8 @@ export function NotasDoMilitar({ militarId, nomeDoMilitar, modulo, eu }: { milit
   const encerradas = notas.data.filter((n) => n.encerrada);
   const aoMudar = () => {
     void queryClient.invalidateQueries({ queryKey: ['notas-do-militar', militarId] });
+    // a bolinha da Grade e das listas (6.237) acompanha a nota escrita ou encerrada, sem recarregar a página
+    void queryClient.invalidateQueries({ queryKey: ['notas-marcas'] });
     void atualizarMissoes(queryClient);
   };
   return (
