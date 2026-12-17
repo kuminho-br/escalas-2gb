@@ -10,8 +10,7 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 - corrida teórica na regra do último gestor e na criação simultânea do usuário;
 
 **API e importação:**
-- unicidade de nome só na aplicação ("ABT" e "Abt" ao mesmo tempo);
-- as importações de configurações, cotas, feriados, guarnições, serviços/escalas e ocorrências ainda não tiveram as consultas por linha medidas com o medidor do banco (`noPedido`); com milhares de linhas, cada uma pode fazer 2 a 3 consultas. A gravação do Pecúlio já está medida e feita em lote; falta medir as outras e, onde passar, levar a leitura para o lote.
+- unicidade de nome só na aplicação ("ABT" e "Abt" ao mesmo tempo).
 
 **Site:**
 - fechar o diálogo de criação descarta o que foi digitado sem perguntar;
