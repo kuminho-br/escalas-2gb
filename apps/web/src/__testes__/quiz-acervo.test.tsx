@@ -15,12 +15,12 @@ afterEach(() => {
 });
 
 describe('o menu do quiz', () => {
-  it('o Acervo aparece no menu só para quem cuida da Instrução', async () => {
+  it('o Acervo é item do menu das Instruções para todos que as veem, e leva ao acervo único (/instrucoes/acervo)', async () => {
     simularApi({ ...rotas, '/api/eu': { status: 200, corpo: SO_ESCALAS }, '/api/quiz/salas-abertas': { status: 200, corpo: [] } });
     abrir('/quiz');
     const menu = await screen.findByRole('navigation', { name: 'Navegação principal' });
     expect(within(menu).getByRole('link', { name: 'Deficiências' })).toBeInTheDocument();
-    expect(within(menu).queryByRole('link', { name: 'Acervo' })).toBeNull();
+    expect(within(menu).getByRole('link', { name: 'Acervo' })).toHaveAttribute('href', '/instrucoes/acervo');
   });
 });
 

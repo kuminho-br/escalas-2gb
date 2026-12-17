@@ -1,11 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { MessageSquareText } from 'lucide-react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import type { AcessosDaPessoa, CartaContada, MinhaEnquete } from 'contratos';
 import { consultaMinhaEnquete, estadoDaCarta, type EstadoDaCartaDaEnquete } from '@/api/enquete';
-import type { Eu } from '@/api/eu';
 import { consultaAvisos } from '@/api/avisos';
+import { ehAdministrador, type Eu } from '@/api/eu';
 import { useCaixasDoMural } from '@/api/mural';
 import { consultaAcessos, consultaModulosDaInicial } from '@/api/inicio';
 import { consultaMeuPedido } from '@/api/pedidos-da-ficha';
@@ -32,7 +31,7 @@ import { useModoLaboratorio } from '@/laboratorio/useModoLaboratorio';
 import { cartasDaInicial, type Carta, type TamanhoDaCarta } from '@/lib/cartas-da-inicial';
 import { fotoDoModulo } from '@/lib/evidencia';
 import type { ArteDaCarta } from '@/lib/entrada-no-modulo';
-import { MODULOS, SITUACAO_EM_DESENVOLVIMENTO } from '@/lib/modulos';
+import { MODULOS, SITUACAO_EM_DESENVOLVIMENTO, type IdModulo } from '@/lib/modulos';
 import type { MissaoAutomatica, ModuloDaInicial } from 'contratos';
 import { useVoltaDoModulo } from '@/lib/volta-do-modulo';
 import { CartaDoModulo } from '@/componentes/inicio/CartaDoModulo';
@@ -240,6 +239,9 @@ function desenhoDa(carta: CartaContada): { nome: string; arte: ArteDaCarta } {
   return { nome: modulo.nome, arte: { foto: null, Icone: modulo.icone } };
 }
 
+/** A carta que se conta e anima: as Ocorrências e o Laboratório não estão entre as contadas. */
+const contada = (id: IdModulo): CartaContada | undefined => (id === 'ocorrencias' || id === 'laboratorio' ? undefined : id);
+
 const chaveDaCarta = ({ modulo }: Carta) => (typeof modulo === 'string' ? modulo : modulo.id);
 
 /** Quantas missões automáticas a carta resolve (a das Instruções continua com a marca âmbar própria). */
@@ -251,11 +253,9 @@ const CLASSE_DO_TAMANHO: Record<TamanhoDaCarta, string> = { grande: 'col-span-2 
 function CartaDaInicial({ carta: { modulo, tamanho, acessos, emEvidenciaAte }, eu, agora, comDica, pendentes, foto, enquete }: { carta: Carta; eu: Eu; agora: Date; comDica: boolean; pendentes: number; /** 6.183: o endereço da foto da unidade para este módulo, ou nada (a arte do sistema) */ foto?: string; enquete: { minha: NonNullable<MinhaEnquete>; estado: EstadoDaCartaDaEnquete; recem: boolean } | null }) {
   if (modulo === 'enquete') return enquete && <CartaDaEnquete {...enquete} />;
   // o Laboratório (6.59): para todo militar com conta
-  if (modulo === 'laboratorio') return <CartaoLaboratorio tamanho={tamanho} fotoDaUnidade={foto} emEvidenciaAte={emEvidenciaAte} />;
-  // o administrador lê o que as pessoas acharam das ferramentas em teste (6.60)
-  if (modulo === 'retornos') return <CartaDoModulo chave="retornos" nome="Retornos do Laboratório" situacao="O que acharam das ferramentas em teste." Icone={MessageSquareText} foto={null} tamanho={tamanho} para="/laboratorio/retornos" />;
+  if (modulo === 'laboratorio') return <CartaoLaboratorio tamanho={tamanho} fotoDaUnidade={foto} emEvidenciaAte={emEvidenciaAte} paraRetornos={ehAdministrador(eu)} />;
   // a carta das Instruções (6.88) lê do servidor o que há de novo para a pessoa
   const usos = comDica ? acessos : undefined;
   if (modulo.id === 'instrucoes') return <AtalhoDeInstrucoes tamanho={tamanho} acessos={usos} fotoDaUnidade={foto} emEvidenciaAte={emEvidenciaAte} emDesenvolvimento={eu.modulos?.emDesenvolvimento.includes('instrucoes')} />;
-  return <CartaDoModulo chave={modulo.id === 'quiz' || modulo.id === 'ocorrencias' ? undefined : modulo.id} nome={modulo.nome} situacao={(modulo.id === 'ocorrencias' || modulo.id === 'quiz') && eu.modulos?.emDesenvolvimento.includes(modulo.id === 'quiz' ? 'instrucoes' : modulo.id) ? SITUACAO_EM_DESENVOLVIMENTO : modulo.situacao(eu, agora)} situacaoInteira={modulo.id === 'meu-voluntariado' && Boolean(eu.lembreteVoluntariado)} Icone={modulo.icone} foto={null} modulo={modulo.id === 'ocorrencias' ? undefined : modulo.id} fotoDaUnidade={foto} emEvidenciaAte={emEvidenciaAte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao?.(eu)} marca={modulo.id === 'meu-voluntariado' && eu.lembreteVoluntariado ? <span className="v5-lembra"><i aria-hidden />Lembrete</span> : pendentes > 0 && <Losango n={pendentes} />} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
+  return <CartaDoModulo chave={contada(modulo.id)} nome={modulo.nome} situacao={modulo.id === 'ocorrencias' && eu.modulos?.emDesenvolvimento.includes('ocorrencias') ? SITUACAO_EM_DESENVOLVIMENTO : modulo.situacao(eu, agora)} situacaoInteira={modulo.id === 'meu-voluntariado' && Boolean(eu.lembreteVoluntariado)} Icone={modulo.icone} foto={null} modulo={contada(modulo.id)} fotoDaUnidade={foto} emEvidenciaAte={emEvidenciaAte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao?.(eu)} marca={modulo.id === 'meu-voluntariado' && eu.lembreteVoluntariado ? <span className="v5-lembra"><i aria-hidden />Lembrete</span> : pendentes > 0 && <Losango n={pendentes} />} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
 }

@@ -7,6 +7,7 @@ import type { Banco } from '../src/banco/banco.ts';
 import { limparCacheDasSituacoes, situacoesDoProcesso } from '../src/modulos/guarda.ts';
 import { noPedido } from '../src/banco/medidor.ts';
 import { inserir } from './banco-teste.ts';
+import { formulario, planilha } from './planilha-teste.ts';
 import { montarApi, SENHA, URL_BASE, type ApiDeTeste, type Quem } from './apoio-api.ts';
 
 // 6.244.2: o real recusa as rotas do módulo em desenvolvimento (404), o espelho atende só o administrador e o liberado, e a Missão da instrução some. Nomes fictícios.
@@ -104,6 +105,42 @@ describe('o real recusa o módulo em desenvolvimento', () => {
     await recusa(await api.pedir('semPapel', 'GET', '/api/ocorrencias/servico'));
     await situar('ocorrencias', 'publicado');
     expect((await api.pedir('admin', 'GET', '/api/ocorrencias/catalogos')).status).toBe(200);
+  });
+
+  // 6.244.3 (M9): a importação da classificação grava no catálogo real das Ocorrências; com o módulo em desenvolvimento ela responde 404, como as rotas do módulo
+  it('a importação da classificação das Ocorrências: 404 com o módulo em desenvolvimento (prévia, confirmação e modelo); publicado, segue como sempre', async () => {
+    const caminho = `/api/unidades/${api.ids.raiz}/importacao/ocorrencias-classificacao`;
+    const arquivo = async () => formulario(await planilha({ CLASSIFICACAO: [['NATUREZA', 'GRUPO', 'SUBGRUPO', 'PEDE_AREA'], ['Salvamento marítimo', 'Afogamento', 'Em rio', 'NAO']] }));
+    const naturezas = async () => (await api.banco.query("select 1 from ocorrencia_natureza where nome = 'Salvamento marítimo'")).rows.length;
+    await recusa(await api.pedir('admin', 'POST', caminho, await arquivo()));
+    await recusa(await api.pedir('admin', 'POST', `${caminho}?confirmar=1`, await arquivo()));
+    await recusa(await api.pedir('admin', 'GET', `${caminho}/modelo`));
+    expect(await naturezas()).toBe(0);
+    // a importação de outro cadastro não é alcançada pelo guarda das Ocorrências
+    expect((await api.pedir('admin', 'GET', `/api/unidades/${api.ids.raiz}/importacao/feriados/modelo`)).status).toBe(200);
+    await situar('ocorrencias', 'publicado');
+    expect((await api.pedir('admin', 'GET', `${caminho}/modelo`)).status).toBe(200);
+    expect((await api.pedir('admin', 'POST', caminho, await arquivo())).status).toBe(200);
+    expect((await api.pedir('admin', 'POST', `${caminho}?confirmar=1`, await arquivo())).status).toBe(200);
+    expect(await naturezas()).toBe(1);
+    await api.banco.exec("delete from ocorrencia_subgrupo where nome = 'Em rio'; delete from ocorrencia_grupo where nome = 'Afogamento'; delete from ocorrencia_natureza where nome = 'Salvamento marítimo'");
+  });
+
+  // 6.244.3 (M-b): a tabela `municipio` só é usada pelas Ocorrências: a importação dos municípios segue a situação do módulo
+  it('a importação dos municípios: 404 com as Ocorrências em desenvolvimento (prévia, confirmação e modelo); publicadas, segue como sempre', async () => {
+    const caminho = `/api/unidades/${api.ids.raiz}/importacao/municipios`;
+    const arquivo = async () => formulario(await planilha({ MUNICIPIOS: [['CODIGO_IBGE', 'MUNICIPIO'], ['2699901', 'Vila Fictícia do Sul']] }));
+    const municipios = async () => (await api.banco.query("select 1 from municipio where codigo_ibge = '2699901'")).rows.length;
+    await recusa(await api.pedir('admin', 'POST', caminho, await arquivo()));
+    await recusa(await api.pedir('admin', 'POST', `${caminho}?confirmar=1`, await arquivo()));
+    await recusa(await api.pedir('admin', 'GET', `${caminho}/modelo`));
+    expect(await municipios()).toBe(0);
+    await situar('ocorrencias', 'publicado');
+    expect((await api.pedir('admin', 'GET', `${caminho}/modelo`)).status).toBe(200);
+    expect((await api.pedir('admin', 'POST', caminho, await arquivo())).status).toBe(200);
+    expect((await api.pedir('admin', 'POST', `${caminho}?confirmar=1`, await arquivo())).status).toBe(200);
+    expect(await municipios()).toBe(1);
+    await api.banco.exec("delete from municipio where codigo_ibge = '2699901'");
   });
 
   it('a situação de um módulo não alcança as rotas de outro: com as Instruções em desenvolvimento, as Ocorrências publicadas respondem, e as rotas do resto também', async () => {

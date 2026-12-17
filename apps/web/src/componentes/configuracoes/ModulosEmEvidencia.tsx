@@ -32,7 +32,8 @@ export function ModulosEmEvidencia({ unidadeId, sigla }: { unidadeId: string; si
   if (isPending) return <Espera className="py-6" />;
   if (error) return <p role="alert" className="py-6 text-alerta">{mensagemDe(error)}</p>;
   const emEvidencia = new Set(data.map((e) => e.modulo));
-  const livres = MODULOS_DA_INICIAL.filter((m) => !emEvidencia.has(m));
+  // o Quiz não tem bloco desde a 6.244.3 (é do menu das Instruções): não se põe em evidência
+  const livres = MODULOS_DA_INICIAL.filter((m) => m !== 'quiz' && !emEvidencia.has(m));
 
   const abrir = () => {
     setErro(null);

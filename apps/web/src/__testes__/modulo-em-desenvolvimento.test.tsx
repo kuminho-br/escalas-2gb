@@ -286,6 +286,87 @@ describe('o modo preso ao módulo e a faixa', () => {
     expect(moduloEmTeste()).toBe('instrucoes');
   });
 
+  // 6.244.3 (M2): o `eu` da aba não era relido: depois de publicar ou de tirar a liberação, o liberado entrava pelo caminho do modo e caía na escolha do perfil ou no "Algo deu errado"
+  describe('o eu velho ao entrar no módulo em desenvolvimento (M2)', () => {
+    /** As rotas em que o `/api/eu` muda de resposta: `agora.eu` é o que o servidor responde a partir da próxima leitura, e `agora.perfil` o que o servidor guardou do perfil de teste. */
+    function servidor(agora: { eu: unknown; perfil: unknown }) {
+      const api = rotas(LIBERADO);
+      Object.defineProperty(api, '/api/eu', { enumerable: true, get: () => ({ status: 200, corpo: agora.eu }) });
+      Object.defineProperty(api, 'GET /api/laboratorio/eu', { enumerable: true, get: () => ({ status: 200, corpo: agora.perfil }) });
+      return simularApi(api);
+    }
+    /** Deixa o `eu` guardado com a idade pedida, como o de uma aba aberta há tempo. */
+    const envelhecer = (queryClient: ReturnType<typeof abrirComClient>['queryClient'], segundos: number) => queryClient.setQueryData(['eu'], queryClient.getQueryData(['eu']), { updatedAt: Date.now() - segundos * 1000 });
+    const leiturasDoEu = (f: ReturnType<typeof simularApi>) => chamadas(f).filter((c) => c.caminho === '/api/eu' && c.metodo === 'GET').length;
+
+    it('o liberado que perdeu a liberação, com o eu velho na aba, cai na tela inicial: sem escolha de perfil, sem erro, sem pedido ao Laboratório', async () => {
+      const agora = { eu: LIBERADO as unknown, perfil: PERFIS[0] as unknown };
+      const f = servidor(agora);
+      const { router, queryClient } = abrirComClient('/');
+      await screen.findByRole('link', { name: /Instruções/ });
+      // a liberação saiu e a aba não soube: o servidor diz que não há perfil (o guarda do `eu` do Laboratório) e o PUT daria 404
+      agora.eu = COMUM;
+      agora.perfil = null;
+      envelhecer(queryClient, 20);
+      await act(() => router.navigate({ to: '/instrucoes' }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+      expect(await screen.findByText('Essa área é de outro nível de acesso.')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByText(/Algo deu errado/)).toBeNull();
+      expect(moduloEmTeste()).toBeNull();
+      expect(aosModulos(f)).toEqual([]);
+    });
+
+    it('o módulo publicado depois de a aba abrir: o eu relido diz publicado, e a pessoa abre as Instruções no real, sem faixa nem modo', async () => {
+      const agora = { eu: LIBERADO as unknown, perfil: PERFIS[0] as unknown };
+      const f = servidor(agora);
+      const { router, queryClient } = abrirComClient('/');
+      await screen.findByRole('link', { name: /Instruções/ });
+      agora.eu = { ...EU_EXEMPLO, modulos: { emDesenvolvimento: ['ocorrencias', 'laboratorio'], liberado: ['instrucoes'] } };
+      envelhecer(queryClient, 20);
+      const antes = chamadas(f).length;
+      await act(() => router.navigate({ to: '/instrucoes' }));
+      await waitFor(() => expect(chamadas(f).slice(antes).some((c) => c.caminho === '/api/minhas-instrucoes')).toBe(true));
+      expect(router.state.location.pathname).toBe('/instrucoes');
+      expect(moduloEmTeste()).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Módulo em desenvolvimento' })).toBeNull();
+      expect(chamadas(f).slice(antes).filter((c) => c.caminho.startsWith('/api/lab/') || c.caminho === '/api/laboratorio/eu')).toEqual([]);
+    });
+
+    it('com o eu ainda liberado (relido), o modo entra como sempre', async () => {
+      const agora = { eu: LIBERADO as unknown, perfil: PERFIS[0] as unknown };
+      const f = servidor(agora);
+      const { router, queryClient } = abrirComClient('/');
+      await screen.findByRole('link', { name: /Instruções/ });
+      envelhecer(queryClient, 20);
+      const antes = chamadas(f).length;
+      await act(() => router.navigate({ to: '/instrucoes' }));
+      expect(await screen.findByRole('region', { name: 'Módulo em desenvolvimento' })).toBeInTheDocument();
+      expect(moduloEmTeste()).toBe('instrucoes');
+      expect(leiturasDoEu(f)).toBe(2);
+      // nenhum pedido às Instruções no real enquanto a navegação decidia o modo
+      expect(chamadas(f).slice(antes).filter((c) => c.caminho === '/api/minhas-instrucoes')).toEqual([]);
+    });
+
+    it('sem aumentar o tráfego: com o eu recente (menos de 5 s) ou fora das rotas de módulo em desenvolvimento, o eu não é relido', async () => {
+      const agora = { eu: LIBERADO as unknown, perfil: PERFIS[0] as unknown };
+      const f = servidor(agora);
+      const { router, queryClient } = abrirComClient('/');
+      await screen.findByRole('link', { name: /Instruções/ });
+      expect(leiturasDoEu(f)).toBe(1);
+      // outra tela que não é de módulo em desenvolvimento, mesmo com o eu velho: nenhuma leitura nova
+      envelhecer(queryClient, 20);
+      await act(() => router.navigate({ to: '/minha-escala' }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/minha-escala'));
+      expect(leiturasDoEu(f)).toBe(1);
+      // eu recente: entrar no módulo não relê
+      queryClient.setQueryData(['eu'], queryClient.getQueryData(['eu']), { updatedAt: Date.now() - 1000 });
+      await act(() => router.navigate({ to: '/instrucoes' }));
+      await screen.findByRole('region', { name: 'Módulo em desenvolvimento' });
+      expect(leiturasDoEu(f)).toBe(1);
+    });
+  });
+
   it('o administrador abre o módulo do mesmo jeito (todos liberados); fora das rotas do módulo, a aba não fica no modo', async () => {
     simularApi(rotas(eu([...EM_DESENVOLVIMENTO])));
     const router = abrir('/instrucoes');

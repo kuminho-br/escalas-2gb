@@ -7,8 +7,8 @@ import { pedeMenosMovimento } from './transicao-login/regra';
 
 /** O desenho da carta, que a camada repete em tela cheia: a foto do quartel (e o ponto dela) ou o ícone grande em marca d'água. */
 export type ArteDaCarta = { foto: 'quartel' | null; corte?: string; Icone: LucideIcon };
-/** As cartas que animam: as contadas e a dos Retornos (que não é um módulo e não conta). */
-export type CartaAnimada = CartaContada | 'retornos';
+/** As cartas que animam: as contadas. */
+export type CartaAnimada = CartaContada;
 /** O lugar de uma carta na página (já somada a rolagem, para valer depois que a tela rola). */
 export type Lugar = { left: number; top: number; width: number; height: number };
 

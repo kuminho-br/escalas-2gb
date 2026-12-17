@@ -9,7 +9,7 @@ import { abrir, chamadasA, EU_EXEMPLO, simularApi, trava } from './apoio';
 // 6.102.2, Tarefa 2: contar as entradas em cada carta e ordenar o mosaico pelo uso. Nomes fictícios.
 const GET = 'GET /api/eu/acessos';
 const POST = 'POST /api/eu/acessos';
-const PADRAO = ['Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica', 'Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Instruções', 'Quiz da instrução', 'Ocorrências', 'Configurações', 'Laboratório'];
+const PADRAO = ['Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica', 'Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Instruções', 'Ocorrências', 'Configurações', 'Laboratório'];
 const ADMINISTRADOR: EuDaApi = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador', unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
 
 type Rotas = Parameters<typeof simularApi>[0];
@@ -98,15 +98,16 @@ describe('contar as entradas (6.102.2)', () => {
 describe('a ordem pelo uso (6.102.2)', () => {
   it('a carta mais usada fica grande e as duas seguintes largas', async () => {
     montar({ 'minha-ficha': 9, visualizacao: 4, configuracoes: 4 });
-    expect(await cartasNaTela()).toEqual(['Minha ficha', 'Visualização de escalas', 'Configurações', 'Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica', 'Meu voluntariado', 'Instruções', 'Quiz da instrução', 'Ocorrências', 'Laboratório']);
-    expect(within(mosaico()).getAllByRole('listitem').map(tamanho)).toEqual(['grande', 'largo', 'largo', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal']);
+    expect(await cartasNaTela()).toEqual(['Minha ficha', 'Visualização de escalas', 'Configurações', 'Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica', 'Meu voluntariado', 'Instruções', 'Ocorrências', 'Laboratório']);
+    expect(within(mosaico()).getAllByRole('listitem').map(tamanho)).toEqual(['grande', 'largo', 'largo', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal']);
   });
 
   it('o Laboratório continua no fim, depois dos Retornos', async () => {
     montar({ configuracoes: 99, escalas: 1, peculio: 2 }, '/', ADMINISTRADOR);
     const lista = await cartasNaTela();
     expect(lista.slice(0, 3)).toEqual(['Configurações', 'Pecúlio Digital', 'Confecção de escalas']);
-    expect(lista.slice(-2)).toEqual(['Retornos do Laboratório', 'Laboratório']);
+    expect(lista.at(-1)).toBe('Laboratório');
+    expect(lista).not.toContain('Retornos do Laboratório');
   });
 
   it('sem os acessos vale a ordem padrão', async () => {
@@ -124,8 +125,8 @@ describe('a ordem pelo uso (6.102.2)', () => {
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('link', { name: /Minha ficha/ })).toBeNull();
     const lugares = mosaico().querySelectorAll('li[data-lugar-da-carta]');
-    expect(lugares).toHaveLength(11);
-    expect([...lugares].map((li) => tamanho(li as HTMLElement))).toEqual(['grande', 'largo', 'largo', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal']);
+    expect(lugares).toHaveLength(10);
+    expect([...lugares].map((li) => tamanho(li as HTMLElement))).toEqual(['grande', 'largo', 'largo', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal']);
     for (const li of lugares) expect(li).toHaveAttribute('aria-hidden', 'true');
     t.soltar();
     expect((await cartasNaTela())[0]).toBe('Minha ficha');

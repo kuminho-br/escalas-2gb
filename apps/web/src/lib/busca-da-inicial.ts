@@ -9,6 +9,9 @@ import { correspondeABusca } from '@/lib/texto';
 
 export type ModuloNaBusca = { id: string; nome: string; situacao: string; para: LinkProps['to'] };
 
+/** O Quiz não tem carta (6.244.3: é item do menu das Instruções), mas a busca ainda o acha, e só junto da carta das Instruções (vale a situação do módulo). */
+const QUIZ_NA_BUSCA: ModuloNaBusca = { id: 'quiz', nome: 'Quiz da instrução', situacao: 'Ao vivo no fim da instrução', para: '/quiz' };
+
 /** Os módulos das cartas que a pessoa vê, cujo nome ou linha de situação bate com o texto. A carta do Laboratório não entra: ela abre uma janela, e não um endereço. */
 export function modulosQueCasam(eu: Eu, texto: string, agora: Date): ModuloNaBusca[] {
   if (!texto.trim()) return [];
@@ -16,9 +19,9 @@ export function modulosQueCasam(eu: Eu, texto: string, agora: Date): ModuloNaBus
     .flatMap(({ modulo }): ModuloNaBusca[] => {
       // a enquete dos destaques (6.122) só entra no mosaico, pelo estado dela: a busca não a pede
       if (modulo === 'laboratorio' || modulo === 'enquete') return [];
-      if (modulo === 'retornos') return [{ id: 'retornos', nome: 'Retornos do Laboratório', situacao: 'O que acharam das ferramentas em teste.', para: '/laboratorio/retornos' }];
       const para = modulo.rotaDe?.(eu) ?? modulo.rota;
-      return para ? [{ id: modulo.id, nome: modulo.nome, situacao: modulo.situacao(eu, agora), para }] : [];
+      const proprio: ModuloNaBusca[] = para ? [{ id: modulo.id, nome: modulo.nome, situacao: modulo.situacao(eu, agora), para }] : [];
+      return modulo.id === 'instrucoes' ? [...proprio, QUIZ_NA_BUSCA] : proprio;
     })
     .filter((m) => correspondeABusca(m.nome, texto) || correspondeABusca(m.situacao, texto));
 }

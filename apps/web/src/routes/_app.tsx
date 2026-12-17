@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Outlet, redirect, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
+import { createFileRoute, Outlet, redirect, useLocation, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { JustificarPassado } from '@/componentes/JustificarPassado';
 import { PesquisaDoPeculio } from '@/componentes/peculio/EstadoDaPesquisa';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -95,7 +95,14 @@ function Casca() {
     aplicarTema(eu.tema ?? 'padrao');
     return () => esquecerTemaDoAparelho();
   }, [eu.usuario.id, eu.tema]);
-  const modulo = moduloDoEndereco(local.pathname, local.search as Record<string, unknown>);
+  // 6.244.3: enquanto a navegação decide o modo de um módulo em desenvolvimento (o `beforeLoad` lê o `eu` e o perfil de teste), a tela e o trilho continuam os de antes: o trilho das Instruções, montado nesse
+  // intervalo, pediria as Instruções ao real, que as recusa (404) e mandaria a pessoa de volta à tela inicial
+  const decidindoOModo = useRouterState({ select: (s) => s.isLoading && s.resolvedLocation?.pathname !== s.location.pathname });
+  const doModuloAbrindo = moduloDaRota(local.pathname);
+  const aguardaOModo = decidindoOModo && doModuloAbrindo !== null && moduloEmTeste() !== doModuloAbrindo && Boolean(eu.modulos?.emDesenvolvimento.includes(doModuloAbrindo)) && Boolean(eu.modulos?.liberado.includes(doModuloAbrindo));
+  const resolvido = useRouterState({ select: (s) => s.resolvedLocation });
+  const [caminhoDaTela, buscaDaTela] = aguardaOModo && resolvido ? [resolvido.pathname, resolvido.search] : [local.pathname, local.search];
+  const modulo = moduloDoEndereco(caminhoDaTela, buscaDaTela as Record<string, unknown>);
   // o trilho é do módulo em que a pessoa está; na tela inicial e na Minha ficha não há
   // (sem o trilho enquanto se escolhe o perfil de teste do módulo: ele pediria dados do real, que o módulo em desenvolvimento recusa)
   const comTrilho = !escolherPerfilDe && modulo !== null && modulo.itens.length > 0;

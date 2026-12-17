@@ -40,7 +40,6 @@
 .v5-carta[data-modulo="meu-voluntariado"] { --tom: #3FB37F; }
 .v5-carta[data-modulo="minha-ficha"] { --tom: #A487E0; }
 .v5-carta[data-modulo="instrucoes"] { --tom: #FF8A3D; }
-.v5-carta[data-modulo="quiz"] { --tom: #C8EE3C; }
 .v5-carta[data-modulo="configuracoes"] { --tom: #9AA6B4; }
 .v5-carta[data-modulo="laboratorio"] { --tom: #E8C93A; }
 .v5-carta .fundo { background: linear-gradient(155deg, color-mix(in srgb, var(--tom) 26%, var(--casco3)), var(--casco) 75%); }

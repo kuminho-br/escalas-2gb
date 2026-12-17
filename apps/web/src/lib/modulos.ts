@@ -12,6 +12,7 @@ import {
   Eye,
   FileText,
   Flame,
+  FlaskConical,
   Gauge,
   Grid3x3,
   GraduationCap,
@@ -20,6 +21,7 @@ import {
   ListTree,
   Map as MapIcon,
   MapPinned,
+  MessageSquareText,
   Medal,
   Network,
   PieChart,
@@ -41,7 +43,7 @@ import { mesPorExtenso } from '@/lib/saudacao';
 const nomeDoMes = (mes: string) => mesPorExtenso(new Date(`${mes}-15T12:00:00Z`));
 
 export type Item = { nome: string; icone: LucideIcon; para?: LinkProps['to']; /** O item só aparece para quem passa neste teste (sem ele, todos veem). `hoje`: o que o menu sabe do dia da pessoa (6.117). */ ve?: (eu: Eu | EuDaApi, hoje?: { deServico: boolean }) => boolean; /** Só o endereço exato deixa o item destacado (e não os de baixo dele, que são itens à parte). */ exato?: boolean };
-export type IdModulo = 'quiz' | 'instrucoes' | 'escalas' | 'peculio' | 'visualizacao' | 'meu-voluntariado' | 'minha-ficha' | 'configuracoes' | 'estrutura' | 'ocorrencias';
+export type IdModulo = 'laboratorio' | 'instrucoes' | 'escalas' | 'peculio' | 'visualizacao' | 'meu-voluntariado' | 'minha-ficha' | 'configuracoes' | 'estrutura' | 'ocorrencias';
 
 /**
  * Um módulo do sistema: o atalho da tela inicial e o trilho de dentro dele. `itens` são os blocos do trilho (vazio = sem trilho) e `pe` os itens
@@ -166,19 +168,12 @@ const MODULOS_SEM_SITUACAO: Modulo[] = [
       { nome: 'Registrar a instrução de hoje', icone: CalendarCheck, para: '/instrucoes/registrar', ve: (eu, hoje) => temAssunto(eu, 'instrucao') || !!hoje?.deServico },
       { nome: 'Cronograma', icone: CalendarDays, para: '/instrucoes/cronograma', ve: (eu) => 'unidade' in eu && ehGestorNaUnidade(eu) && foraDaConsulta(eu) },
       { nome: 'Painel', icone: PieChart, para: '/instrucoes/painel', ve: (eu) => temAssunto(eu, 'instrucao') },
-    ]],
-  },
-  // o quiz da instrução (6.118): segue a situação das Instruções (6.244); o militar entra na sala e quem pode conduzir abre a dela
-  {
-    id: 'quiz',
-    nome: 'Quiz da instrução',
-    situacao: () => 'Ao vivo no fim da instrução',
-    rota: '/quiz',
-    icone: Gauge,
-    ve: (eu) => Boolean(eu.militar) || temAssunto(eu, 'instrucao'),
-    itens: [[
+      // o acervo único das Instruções (6.245.1): as pastas, os materiais e os baralhos do quiz; todo militar vê (o que cada um alcança, a API diz); é o único "Acervo" do módulo
+      { nome: 'Acervo', icone: Layers, para: '/instrucoes/acervo' },
+    ],
+    // o quiz da instrução (6.118) é do módulo das Instruções (6.244.3): o militar entra na sala e quem pode conduzir abre a dela; os endereços /quiz continuam os mesmos
+    [
       { nome: 'Salas', icone: Gauge, para: '/quiz', exato: true },
-      { nome: 'Acervo', icone: Layers, para: '/quiz/acervo', ve: (eu) => temAssunto(eu, 'instrucao') },
       { nome: 'Deficiências', icone: PieChart, para: '/quiz/deficiencias' },
     ]],
   },
@@ -228,20 +223,34 @@ export function vePelaSituacao(eu: Eu | EuDaApi, id: IdDoModuloComSituacao): boo
 }
 
 /**
- * Os ids do site e os da lista de situações (contratos) andam juntos: o Quiz segue a situação das Instruções, e as Configurações são sempre publicadas. Um id novo num lado sem o outro faz esta
- * linha deixar de compilar (o tipo vira `never`).
+ * Os ids do site e os da lista de situações (contratos) andam juntos: o Quiz é do módulo das Instruções e segue a situação delas (6.244.3), o Laboratório não é uma carta de `MODULOS` e as
+ * Configurações são sempre publicadas. Um id novo num lado sem o outro faz esta linha deixar de compilar (o tipo vira `never`).
  */
 type Igual<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
-export const IDS_DOS_MODULOS_CONFEREM: Igual<Exclude<IdModulo, 'quiz' | 'configuracoes'>, Exclude<IdDoModuloComSituacao, 'laboratorio'>> = true;
+export const IDS_DOS_MODULOS_CONFEREM: Igual<Exclude<IdModulo, 'laboratorio' | 'configuracoes'>, Exclude<IdDoModuloComSituacao, 'laboratorio'>> = true;
 
 /** O id da situação que vale para o módulo do site; `null`: sem situação (sempre publicado). */
-const idDaSituacao = (id: IdModulo): IdDoModuloComSituacao | null => (id === 'configuracoes' ? null : id === 'quiz' ? 'instrucoes' : id);
+const idDaSituacao = (id: IdModulo): IdDoModuloComSituacao | null => (id === 'configuracoes' ? null : id);
 
 /** Os módulos, cada um com o `ve` passando antes pela situação dele. */
 export const MODULOS: Modulo[] = MODULOS_SEM_SITUACAO.map((m) => {
   const situacao = idDaSituacao(m.id);
   return situacao ? { ...m, ve: (eu) => vePelaSituacao(eu, situacao) && m.ve(eu) } : m;
 });
+
+/**
+ * O Laboratório como módulo do trilho (6.244.3): o endereço `/laboratorio/…` é dele, com um item só, os Retornos, que são do administrador. Não é uma carta (a do Laboratório abre a escolha do perfil
+ * de teste, e os acessos dela não se contam), por isso não está em `MODULOS`.
+ */
+export const MODULO_DO_LABORATORIO: Modulo = {
+  id: 'laboratorio',
+  nome: 'Laboratório',
+  situacao: () => 'O que acharam das ferramentas em teste.',
+  rota: null,
+  icone: FlaskConical,
+  ve: (eu) => vePelaSituacao(eu, 'laboratorio') && ehAdministrador(eu),
+  itens: [[{ nome: 'Retornos', icone: MessageSquareText, para: '/laboratorio/retornos', exato: true }]],
+};
 
 /** A linha da carta de um módulo em desenvolvimento para quem foi liberado (6.244.2): a carta não consulta o módulo no real. */
 export const SITUACAO_EM_DESENVOLVIMENTO = 'Em desenvolvimento: abre com dados de teste.';
@@ -272,7 +281,9 @@ export function moduloDoEndereco(caminho: string, busca: Record<string, unknown>
   if (primeiro === 'destaques') return (caminho.split('/')[2] ?? '').toLowerCase() === 'enquetes' ? porId('configuracoes') : null;
   if (primeiro === 'estrutura') return porId('estrutura');
   if (primeiro === 'instrucoes') return porId('instrucoes');
-  if (primeiro === 'quiz') return porId('quiz');
+  // o quiz da instrução é do módulo das Instruções (6.244.3); os acessos a ele contam para a carta delas
+  if (primeiro === 'quiz') return porId('instrucoes');
+  if (primeiro === 'laboratorio') return MODULO_DO_LABORATORIO;
   if (primeiro === 'ocorrencias') return porId('ocorrencias');
   if (primeiro === 'meu-voluntariado') return porId('meu-voluntariado');
   if (primeiro === 'minha-escala' || primeiro === 'escalas-da-corporacao' || primeiro === 'efetivo-da-corporacao') return porId('visualizacao');
@@ -287,6 +298,6 @@ export function moduloDoEndereco(caminho: string, busca: Record<string, unknown>
 /** A carta da tela inicial a que o endereço pertence, para contar os acessos (6.102.2): a do módulo do endereço; null na tela inicial e no que não tem carta. */
 export function cartaDoEndereco(caminho: string, busca: Record<string, unknown>): CartaContada | null {
   const id = moduloDoEndereco(caminho, busca)?.id;
-  // o quiz e as Ocorrências não estão entre as cartas contadas (o banco só aceita as de `CARTAS_CONTADAS`): não contam (6.118)
-  return id && id !== 'quiz' && id !== 'ocorrencias' ? id : null;
+  // as Ocorrências e o Laboratório não estão entre as cartas contadas (o banco só aceita as de `CARTAS_CONTADAS`): não contam
+  return id && id !== 'laboratorio' && id !== 'ocorrencias' ? id : null;
 }

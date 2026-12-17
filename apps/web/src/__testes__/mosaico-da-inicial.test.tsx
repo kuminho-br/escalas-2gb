@@ -64,8 +64,8 @@ describe('os módulos em evidência no mosaico (6.183)', () => {
 describe('o mosaico dos módulos (6.102.1)', () => {
   it('o escalante vê as cartas da função primeiro, a primeira grande e as duas seguintes largas', async () => {
     const { itens, nomes } = await cartas();
-    expect(nomes).toEqual(['Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica', 'Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Instruções', 'Quiz da instrução', 'Ocorrências', 'Configurações', 'Laboratório']);
-    expect(itens.map(tamanho)).toEqual(['grande', 'largo', 'largo', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal']);
+    expect(nomes).toEqual(['Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica', 'Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Instruções', 'Ocorrências', 'Configurações', 'Laboratório']);
+    expect(itens.map(tamanho)).toEqual(['grande', 'largo', 'largo', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal']);
     expect(itens[0]).toHaveClass('col-span-2', 'row-span-2');
     // a grade (6.183): quatro colunas e, na tela inicial estreita (até 720 px), duas, sem buracos: o CSS do mockup, `.v5-mosaico`
     const lista = itens[0]!.parentElement!;
@@ -74,7 +74,7 @@ describe('o mosaico dos módulos (6.102.1)', () => {
 
   it('o militar sem nível de acesso não vê a Árvore hierárquica e vê o Pecúlio Digital e o Meu voluntariado', async () => {
     const { nomes, itens } = await cartas(COMUM);
-    expect(nomes).toEqual(['Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Instruções', 'Quiz da instrução', 'Ocorrências', 'Pecúlio Digital', 'Configurações', 'Laboratório']);
+    expect(nomes).toEqual(['Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Instruções', 'Ocorrências', 'Pecúlio Digital', 'Configurações', 'Laboratório']);
     expect(tamanho(itens[0]!)).toBe('grande');
   });
 
@@ -123,13 +123,16 @@ describe('o mosaico dos módulos (6.102.1)', () => {
     const { nomes, itens } = await cartas(EU_EXEMPLO, { 'GET /api/eu/acessos': { status: 200, corpo: { acessos: { peculio: 12 } } } });
     expect(nomes[0]).toBe('Pecúlio Digital');
     expect(tamanho(itens[0]!)).toBe('grande');
-    expect([...nomes].sort()).toEqual([...['Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica', 'Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Instruções', 'Quiz da instrução', 'Ocorrências', 'Configurações', 'Laboratório']].sort());
+    expect([...nomes].sort()).toEqual([...['Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica', 'Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Instruções', 'Ocorrências', 'Configurações', 'Laboratório']].sort());
   });
 
-  it('o Laboratório é a última carta, e os Retornos são só do administrador', async () => {
+  // 6.244.3: os Retornos viram item de dentro do Laboratório; a carta solta e a do Quiz saem
+  it('o Laboratório é a última carta; nem para o administrador há carta dos Retornos nem do Quiz', async () => {
     const { nomes } = await cartas({ ...EU_EXEMPLO, papeis: [{ papel: 'administrador', unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] });
-    expect(nomes.slice(-2)).toEqual(['Retornos do Laboratório', 'Laboratório']);
-    expect(screen.getByRole('link', { name: /Retornos do Laboratório/ })).toHaveAttribute('href', '/laboratorio/retornos');
+    expect(nomes.at(-1)).toBe('Laboratório');
+    expect(nomes).not.toContain('Retornos do Laboratório');
+    expect(nomes).not.toContain('Quiz da instrução');
+    expect(screen.queryByRole('link', { name: /Retornos do Laboratório/ })).toBeNull();
   });
 
   // 6.244.2: as Instruções e o quiz existem no espelho: no Laboratório as cartas aparecem; a do Laboratório e a dos Retornos, não
@@ -139,13 +142,12 @@ describe('o mosaico dos módulos (6.102.1)', () => {
     expect(nomes).not.toContain('Laboratório');
     expect(nomes).not.toContain('Retornos do Laboratório');
     expect(nomes).toContain('Instruções');
-    expect(nomes).toContain('Quiz da instrução');
   });
 
   it('"Sua função" só nas cartas da função', async () => {
     const { itens, nomes } = await cartas();
     expect(itens.filter((li) => within(li).queryByText('Sua função')).map((li) => li.querySelector('b')!.textContent)).toEqual(['Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica']);
-    expect(nomes).toHaveLength(11);
+    expect(nomes).toHaveLength(10);
   });
 
   it('a carta com foco mostra o anel por dentro (o chanfro cortaria o contorno)', async () => {
