@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import type { MarcaDeNota as Marca, MarcasDeNota } from 'contratos';
-import { consultaMarcasDeNota } from '@/api/notas';
+import { consultaMarcasDeNota, partesDeMarcas } from '@/api/notas';
 import { cn } from '@/lib/utils';
 
 const ddmm = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
@@ -25,8 +25,16 @@ export function MarcaDeNota({ marca, hoje, className }: { marca: Marca | undefin
   return <span role="img" data-marca-de-nota aria-label={`Nota aberta: ${dica}`} title={dica} className={cn('inline-block size-2 shrink-0 rounded-full bg-tinta ring-2 ring-tinta/25', className)} />;
 }
 
-/** As marcas de nota dos militares da tela: vazio enquanto carrega ou se a rota falhar (a marca é apoio: nada de mensagem de erro). */
+/**
+ * As marcas de nota dos militares da tela: vazio enquanto carrega ou se a rota falhar (a marca é apoio: nada de mensagem de erro). Acima de 2000 ids o pedido sai em partes (6.239), uma consulta
+ * por parte: a parte que falhar fica sem bolinha e as outras aparecem. A chave de cada consulta são os ids da parte, em ordem: os mesmos ids vêm do cache, sem pedido novo. Uma lista que
+ * cresce aos poucos (os achados da busca) deve ir numa chamada própria, para não mudar as partes da lista que já foi pedida.
+ */
 export function useMarcasDeNota(militarIds: string[]): MarcasDeNota {
-  return useQuery(consultaMarcasDeNota(militarIds)).data ?? SEM_MARCAS;
+  return useQueries({ queries: partesDeMarcas(militarIds).map(consultaMarcasDeNota), combine: juntarMarcas });
 }
 const SEM_MARCAS: MarcasDeNota = {};
+function juntarMarcas(partes: { data?: MarcasDeNota }[]): MarcasDeNota {
+  const dadas = partes.flatMap((p) => (p.data ? [p.data] : []));
+  return dadas.length ? Object.assign({}, ...dadas) : SEM_MARCAS;
+}

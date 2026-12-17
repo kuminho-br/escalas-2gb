@@ -1,7 +1,7 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, ListChecks, Maximize2, Minimize2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { ehMilitarComum } from '@/api/eu';
 import { consultaBuscaNaGrade, consultaGrade } from '@/api/grade';
@@ -206,8 +206,11 @@ function GradeGeral() {
   const resultados = useQueries({ queries: aBuscar.map((t) => ({ ...consultaBuscaNaGrade(eu.unidade.id, mes, t), enabled: !!grade })) });
   const naGrade = new Set(grade?.grupos.flatMap((g) => g.linhas.map((l) => l.militarId)));
   // 6.237: a bolinha de quem tem nota aberta, uma consulta por mês e unidade (todas as linhas da Grade); quem só consulta não vê as notas, e nem pergunta. Se a rota falhar, a Grade segue sem a bolinha
-  const marcasDeNota = useMarcasDeNota(eu.soConsulta ? [] : [...naGrade]);
+  const marcasDoMes = useMarcasDeNota(eu.soConsulta ? [] : [...naGrade]);
   const achados = [...new Map(resultados.flatMap((r) => r.data ?? []).filter((l) => !naGrade.has(l.militarId)).map((l) => [l.militarId, l])).values()];
+  // 6.239: os achados da busca (fora do mês) têm a bolinha também; vão numa consulta à parte, e a lista do mês, já pedida, não muda a cada achado
+  const marcasDosAchados = useMarcasDeNota(eu.soConsulta ? [] : achados.map((l) => l.militarId));
+  const marcasDeNota = useMemo(() => ({ ...marcasDoMes, ...marcasDosAchados }), [marcasDoMes, marcasDosAchados]);
   const procurando = procura !== '' && (buscado !== texto.trim() || buscado2 !== texto2.trim() || resultados.some((r) => r.isFetching));
   const erroDaBusca = procura ? resultados.find((r) => r.error)?.error : undefined;
   // a busca olha o nome de guerra e a matrícula, sem acento e sem maiúscula; o grupo que fica sem ninguém some. Os achados fora do mês vão no fim, fora do filtro de equipes e dos máximos
