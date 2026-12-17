@@ -55,7 +55,7 @@ export function MarcaDeNota({ marca, hoje, className, aoTocar, aberta }: { marca
 /** O texto da primeira nota, numa linha embaixo do nome (o toque na etiqueta, nas listas de escolha): sem abrir a ficha. */
 export function TextoDaNota({ marca, hoje }: { marca: Marca; hoje: string }) {
   return (
-    <p data-texto-da-nota className="mt-1 flex basis-full gap-1.5 rounded-controle bg-passa px-2.5 py-1.5 text-apoio leading-[18px] text-tinta">
+    <p data-texto-da-nota className="mt-1 flex basis-full gap-1.5 rounded-controle bg-passa px-[9px] py-1.5 text-apoio leading-[18px] text-tinta">
       <StickyNote aria-hidden className="mt-0.5 size-3.5 shrink-0 text-apagado" strokeWidth={2} />
       <span>{dicaDaNota(marca, hoje)}</span>
     </p>

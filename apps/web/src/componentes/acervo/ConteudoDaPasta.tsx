@@ -97,7 +97,7 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
       // uma confirmação só: em uso, a janela com a lista (que já pede o "Apagar mesmo assim"); sem uso, a de sempre
       const usam = await usoDoMaterial(m.id);
       if (usam.length) return setEmUso({ material: m, instrucoes: usam });
-      if (!(await confirmar({ titulo: `Apagar o material ${m.titulo}?`, verbo: 'Apagar', perigoso: true }))) return;
+      if (!(await confirmar({ titulo: `Apagar o material ${m.titulo}?`, texto: 'As instruções que já terminaram e usam este material passam a mostrar "material apagado".', verbo: 'Apagar', perigoso: true }))) return;
       await apagarMaterial(queryClient, m.id);
     } catch (e) {
       // usado em instrução em andamento ou futura: a lista e a confirmação (6.245.3)

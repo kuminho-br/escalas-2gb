@@ -123,7 +123,7 @@ function Nota({ nota: n, eu, dia, aoMudar }: { nota: NotaDoMilitar; eu: Eu; dia:
           Encerrar
         </Button>
       )}
-      <p className="col-span-full flex flex-wrap items-center text-apoio leading-[19px] text-apagado">
+      <p className="col-span-full flex flex-wrap items-center text-apoio leading-[19px] text-apagado [&>span]:whitespace-nowrap">
         {partes.map((p, i) => (
           <Fragment key={i}>
             {i > 0 && <span aria-hidden className="mx-[7px] text-encaixe">·</span>}
