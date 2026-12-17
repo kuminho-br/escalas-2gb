@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
 import { abrir, cartasProntas, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { corLegivel } from '@/lib/cores';
 import { fixarHoje } from './relogio-fixo';
 
 // 6.186.1, Tarefa 1: o calendário sem coleta: a janela de edição, os serviços que ocupam e travam. Dados fictícios: hoje é 13/12/2026.
@@ -33,6 +34,8 @@ const abrirTela = async () => {
   abrir(`/meu-voluntariado?mes=${MES}`);
   return screen.findByRole('group', { name: 'Calendário do voluntariado' });
 };
+/** A cor como o jsdom a devolve em `style.backgroundColor` (rgb). */
+const emRgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 const linha = (cal: HTMLElement, n: number) => cal.querySelector<HTMLElement>(`[data-linha-do-dia="${dia(n)}"]`)!;
 const bloco = (cal: HTMLElement, n: number, de: string, ate: string, resto = '') => within(cal).getByRole('button', { name: `Dia ${n}, ${de} às ${ate}${resto}` });
 
@@ -71,7 +74,7 @@ describe('o calendário sem coleta: a janela e o que o serviço faz (6.186.1)', 
     const itens = within(legenda).getAllByRole('listitem');
     // um por serviço (e não um por dia nem por turno), em ordem de nome
     expect(itens.map((i) => i.textContent)).toEqual(['PJES', 'Pronto']);
-    expect(itens.map((i) => i.querySelector<HTMLElement>('span[aria-hidden]')!.style.backgroundColor)).toEqual(['rgb(110, 86, 168)', 'rgb(47, 143, 91)']);
+    expect(itens.map((i) => i.querySelector<HTMLElement>('span[aria-hidden]')!.style.backgroundColor)).toEqual(['rgb(110, 86, 168)', emRgb(corLegivel('#2F8F5B').fundo)]);
     // a legenda vem antes do calendário
     expect(legenda.compareDocumentPosition(cal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -138,6 +141,15 @@ describe('o calendário sem coleta: a janela e o que o serviço faz (6.186.1)', 
     expect(bloco(cal, 18, '16h', '00h', ': marcado e travado, PJES 16h–00h')).toBeInTheDocument();
     // escalado sem ter marcado: ocupado, sem marca
     expect(bloco(cal, 30, '08h', '16h', ': ocupado, PJES 08h–16h')).toBeInTheDocument();
+  });
+
+  // 6.240: o fio do serviço nas amostras (e nos blocos) é a cor ajustada, a mesma da legenda do alto; a salva (#2F8F5B, que o texto branco não alcança) não aparece
+  it('6.240: o fio da amostra "Ocupado por um serviço" leva a cor ajustada do serviço', async () => {
+    api();
+    await abrirTela();
+    const amostra = screen.getByText('Ocupado por um serviço').firstElementChild as HTMLElement;
+    expect(amostra.style.getPropertyValue('--serv')).toBe(corLegivel('#2F8F5B').fundo);
+    expect(corLegivel('#2F8F5B').fundo).not.toBe('#2F8F5B');
   });
 
   it('a legenda explica as três marcas', async () => {

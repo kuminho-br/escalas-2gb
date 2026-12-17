@@ -1,4 +1,4 @@
-import { anelDaCor } from '@/lib/cores';
+import { estiloDaMarca } from '@/lib/cores';
 import { textoHora, type EscalaDosOficiais } from 'contratos';
 import { AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -37,7 +37,7 @@ export function LegendaDosTurnos({ turnos, escala }: { turnos: Turno[]; escala?:
       ))}
       {escala && (['jes', 'saldo'] as const).filter((s) => escala.servicos[s]).map((s) => (
         <span key={s} className="inline-flex items-center gap-1.5">
-          <i aria-hidden data-cor-do-servico={s} className="inline-block h-3.5 w-1.5 rounded-sm" style={{ backgroundColor: corDoServico(escala, s), ...anelDaCor(corDoServico(escala, s)) }} />
+          <i aria-hidden data-cor-do-servico={s} className="inline-block h-3.5 w-1.5 rounded-sm" style={estiloDaMarca(corDoServico(escala, s))} />
           {NOME_DO_SERVICO[s]}
         </span>
       ))}
@@ -145,7 +145,7 @@ export function CalendarioDosOficiais({ escala: e, aoClicarTurno, aoMarcarDia, o
     const conteudo = (
       <>
         {/* a faixa da cor do serviço, na altura toda da placa; o nome do serviço vai na dica e no texto para o leitor de tela */}
-        <i aria-hidden data-faixa-do-servico={servico} className="absolute inset-y-0 left-0 w-[5px] rounded-l-[5px]" style={{ backgroundColor: corDoServico(e, servico), ...anelDaCor(corDoServico(e, servico)) }} />
+        <i aria-hidden data-faixa-do-servico={servico} className="absolute inset-y-0 left-0 w-[5px] rounded-l-[5px]" style={estiloDaMarca(corDoServico(e, servico))} />
         <span className="sr-only">{`${base} (${NOME_DO_SERVICO[servico]})${saiu ? `, cobriu ${saiu.nomeGuerra}` : ''}`}</span>
         {/* com a célula estreita (menos de 8,5 rem), a patente sai da placa para o nome caber inteiro; ela continua na dica e no texto do leitor de tela */}
         {dono && <span aria-hidden className="hidden shrink-0 text-apoio font-medium text-apagado @[8.5rem]:inline">{dono.posto}</span>}

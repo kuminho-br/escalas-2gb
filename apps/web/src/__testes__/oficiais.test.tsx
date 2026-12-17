@@ -3,6 +3,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
+import { corLegivel } from '@/lib/cores';
 import { guardarUnidade } from '@/lib/unidade-de-trabalho';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simularApi, trava } from './apoio';
 
@@ -1106,6 +1107,18 @@ describe('o calendário compacto (6.29)', () => {
     expect(faixa.style.backgroundColor).toBe('rgb(43, 123, 185)');
     // sem bloco preto nem texto branco no calendário
     expect(screen.getByLabelText('Calendário do mês').innerHTML).not.toMatch(/bg-tinta|text-white/);
+  });
+
+  // 6.240: a faixa da placa e a amostra da legenda levam a cor ajustada do serviço (a verde #2F8F5B, que o texto branco não alcança, vira #2A8152), e não a salva
+  it('6.240: a faixa e a legenda mostram a cor ajustada do serviço', async () => {
+    abrirEscala(turnoCom({ [`${dia(2)}|t-a`]: 'm-1' }, { servicos: { jes: { id: 's-jes', nome: 'JES', cor: '#2F8F5B' }, saldo: { id: 's-op', nome: 'Saldo', cor: '#2F8F5B' } } }));
+    await screen.findByText('1 de 62 turnos com nome');
+    const ajustada = corLegivel('#2F8F5B').fundo;
+    expect(ajustada).not.toBe('#2F8F5B');
+    const emRgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+    expect((placa('CEL ALFA').querySelector('[data-faixa-do-servico]') as HTMLElement).style.backgroundColor).toBe(emRgb(ajustada));
+    const legenda = screen.getByLabelText('Legenda dos turnos');
+    expect((legenda.querySelector('[data-cor-do-servico="jes"]') as HTMLElement).style.backgroundColor).toBe(emRgb(ajustada));
   });
 
   it('a placa não escreve o serviço: a faixa de cor diz, e a dica e o leitor de tela dizem o nome ("JES" ou "Saldo")', async () => {
