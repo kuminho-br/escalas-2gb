@@ -5,7 +5,7 @@ import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaTrocas, trocar } from '@/api/escala-do-mes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { GrupoRecolhivel } from '@/componentes/GrupoRecolhivel';
-import { FAIXA_DE_NOTA_NA_LISTA, NotaNaLista, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
+import { FAIXA_DE_NOTA_NA_LISTA, FAIXA_DE_NOTA_NO_CARTAO, NotaNaLista, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
@@ -107,23 +107,24 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
     const turnoId = escolhido && servicos.some((s) => s.turnoId === escolhido) ? escolhido : servicos[0]!.turnoId;
     const semVol = mesmoAssim(turnoId);
     return (
-      <li key={c.militarId} data-faixa-de-nota={marcas[c.militarId] ? '' : undefined} className={`flex flex-wrap items-center gap-2 ${marcas[c.militarId] ? FAIXA_DE_NOTA_NA_LISTA : ''}`}>
+      <li key={c.militarId} className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           data-impede={impede === c.militarId ? '' : undefined}
+          data-faixa-de-nota={marcas[c.militarId] ? '' : undefined}
           onClick={() => { setErro(null); setEscolha({ tipo: 'livre', livre: c, turnoId, semVoluntariado: semVol }); }}
-          className={`flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border px-3 py-2 text-left hover:bg-accent ${impede === c.militarId ? 'border-alerta ring-2 ring-alerta' : 'border-linha'}`}
+          className={`flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border px-3 py-2 text-left hover:bg-accent ${impede === c.militarId ? 'border-alerta ring-2 ring-alerta' : 'border-linha'} ${marcas[c.militarId] ? FAIXA_DE_NOTA_NO_CARTAO : ''}`}
         >
           <span className="text-xs text-apagado">{c.posto}</span>
           <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
           <span className="text-xs text-apagado">{c.equipe ?? 'ADM'}</span>
+          <NotaNaLista marca={marcas[c.militarId]} hoje={dia0} noCartao />
         </button>
         {servicos.length > 1 && (
           <Selecao aria-label={`Serviço de ${c.nomeGuerra}`} value={turnoId} onChange={(e) => setTurnoDe({ ...turnoDe, [c.militarId]: e.target.value })} className="w-28">
             {servicos.map((s) => <option key={s.turnoId} value={s.turnoId}>{s.nome}</option>)}
           </Selecao>
         )}
-        <NotaNaLista marca={marcas[c.militarId]} hoje={dia0} />
       </li>
     );
   };
@@ -210,18 +211,19 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
                 <GrupoRecolhivel {...grupo('Acumulando', acumulando)}>
                   <ul className="grid gap-1.5">
                     {acumulando.map((item) => (
-                      <li key={item.alocacaoId} data-faixa-de-nota={marcas[item.militarId] ? '' : undefined} className={`flex flex-wrap items-center gap-2 ${marcas[item.militarId] ? FAIXA_DE_NOTA_NA_LISTA : ''}`}>
+                      <li key={item.alocacaoId} className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           data-impede={impede === item.militarId ? '' : undefined}
+                          data-faixa-de-nota={marcas[item.militarId] ? '' : undefined}
                           onClick={() => { setErro(null); setEscolha({ tipo: 'acumular', item }); }}
-                          className={`flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border px-3 py-2 text-left hover:bg-accent ${impede === item.militarId ? 'border-alerta ring-2 ring-alerta' : 'border-linha'}`}
+                          className={`flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border px-3 py-2 text-left hover:bg-accent ${impede === item.militarId ? 'border-alerta ring-2 ring-alerta' : 'border-linha'} ${marcas[item.militarId] ? FAIXA_DE_NOTA_NO_CARTAO : ''}`}
                         >
                           <span className="text-xs text-apagado">{item.posto}</span>
                           <span className="font-cond text-base font-semibold">{item.nomeGuerra}</span>
                           <span className="text-xs text-apagado">hoje em {item.vaga}</span>
+                          <NotaNaLista marca={marcas[item.militarId]} hoje={dia0} noCartao />
                         </button>
-                        <NotaNaLista marca={marcas[item.militarId]} hoje={dia0} />
                       </li>
                     ))}
                   </ul>
