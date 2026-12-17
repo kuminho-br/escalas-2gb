@@ -6,7 +6,7 @@ import { hoje, somarDias } from '@/lib/meses';
 import { apiDaFicha } from './apoio-ficha';
 import { abrir, chamadasA, corpoEnviado } from './apoio';
 
-// 6.130, Task 4: o quadro de notas e a janela "Escrever nota". Dados fictícios; os dias saem do dia de hoje.
+// 6.130, Task 4: o quadro de notas e a janela "Escrever nota"; 6.248: o quadro em duas linhas por nota (prancha do item 223). Dados fictícios; os dias saem do dia de hoje.
 const nota = (n: Partial<NotaDoMilitar> & Pick<NotaDoMilitar, 'id' | 'texto'>): NotaDoMilitar => ({
   prazo: null, modulo: 'peculio', autor: 'SD QUIRINO', autorId: 'u-outro', criadaEm: '2026-12-03', lembretes: [], podeEncerrar: true, encerrada: null, ...n,
 });
@@ -36,61 +36,90 @@ beforeEach(() => {
 });
 
 describe('o quadro de notas da ficha (6.130)', () => {
-  it('o quadro mostra a nota com a folha de calendário do prazo', async () => {
+  // 6.248: cada nota em duas linhas: o texto (e o "Encerrar", pequeno, à direita) e, em cinza, autor e data · prazo · lembrete
+  it('cada nota em duas linhas: o texto e, embaixo, "autor, dd/mm · prazo · Lembrete: X de N cumpriram"', async () => {
     apiDaFicha({}, undefined, undefined, [NOTA_COM_PRAZO, NOTA_SEM_PRAZO]);
     abrir('/peculio/militar/m1');
     const q = await quadro();
     expect(q.getByRole('heading', { name: /Notas/ })).toHaveTextContent('Notas2');
-    const comPrazo = within(q.getByRole('article', { name: 'Nota de SD QUIRINO' }));
     const dia = somarDias(hoje(), 5);
-    // a folhinha: o dia grande e o mês pequeno
-    expect(comPrazo.getByText(String(Number(dia.slice(8, 10))))).toBeInTheDocument();
-    expect(comPrazo.getByText(['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(dia.slice(5, 7)) - 1]!)).toBeInTheDocument();
-    expect(comPrazo.getByText(/Prazo: .*, faltam 5 dias\./)).toBeInTheDocument();
-    // sem prazo: a folha tracejada e "Sem prazo."
+    const comPrazo = q.getByRole('article', { name: 'Nota de SD QUIRINO' });
+    const linhas = comPrazo.querySelectorAll(':scope > p');
+    expect(linhas).toHaveLength(2);
+    expect(linhas[0]).toHaveTextContent('Pedir a cópia da certidão de casamento para trocar o nome completo.');
+    // a segunda linha: o selo do Pecúlio, o autor e o dia, o prazo e o lembrete (a pessoa conta 1 e a unidade, as pessoas dela: 1 de 3 cumpriu (no singular, como na prancha))
+    expect(linhas[1]!.textContent).toBe(`PecúlioSD QUIRINO, 03/12·prazo ${dia.slice(8)}/${dia.slice(5, 7)}, faltam 5 dias·Lembrete: 1 de 3 cumpriu`);
+    // sem a folhinha do prazo
+    expect(comPrazo.querySelector('span.w-14')).toBeNull();
+    // o "Encerrar" na primeira linha, à direita
+    expect(within(comPrazo).getByRole('button', { name: /^Encerrar a nota:/ })).toHaveTextContent('Encerrar');
+    // sem lembrete, a linha não fala dele; sem poder, diz quem encerra
     const semPrazo = within(q.getByRole('article', { name: 'Nota de CB SOUZA' }));
     expect(semPrazo.getByText('sem prazo')).toBeInTheDocument();
-    expect(semPrazo.getByText(/Sem prazo\./)).toBeInTheDocument();
-    expect(semPrazo.getByText('Só na ficha: não lembra ninguém.')).toBeInTheDocument();
+    expect(semPrazo.queryByText(/Lembrete/)).toBeNull();
+    expect(semPrazo.getByText('só quem escala o militar encerra')).toBeInTheDocument();
   });
 
-  it('"Escrita por X no Pecúlio em dd/mm"', async () => {
-    apiDaFicha({}, undefined, undefined, [NOTA_COM_PRAZO, NOTA_SEM_PRAZO, NOTA_ATRASADA]);
+  it('os textos do prazo: "sem prazo", "prazo dd/mm, faltam N dias" (hoje e amanhã) e "prazo venceu em dd/mm" no tom de pendência', async () => {
+    const ddmm = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
+    apiDaFicha({}, undefined, undefined, [
+      nota({ id: 'p0', texto: 'Sem data', autor: 'CB A' }),
+      nota({ id: 'p1', texto: 'Para hoje', prazo: hoje(), autor: 'CB B' }),
+      nota({ id: 'p2', texto: 'Para amanhã', prazo: somarDias(hoje(), 1), autor: 'CB C' }),
+      nota({ id: 'p3', texto: 'Mais adiante', prazo: somarDias(hoje(), 3), autor: 'CB D' }),
+      nota({ id: 'p4', texto: 'Já passou', prazo: somarDias(hoje(), -3), autor: 'CB E' }),
+    ]);
     abrir('/peculio/militar/m1');
     const q = await quadro();
-    expect(q.getByText(/Escrita por SD QUIRINO no Pecúlio em 03\/12\./)).toBeInTheDocument();
-    expect(q.getByText(/Escrita por CB SOUZA nas Escalas em 03\/12\./)).toBeInTheDocument();
-    // a nota da própria pessoa diz "você"
-    expect(q.getByText(/Escrita por você no Pecúlio em 03\/12\./)).toBeInTheDocument();
+    expect(q.getByText('sem prazo')).toBeInTheDocument();
+    expect(q.getByText(`prazo ${ddmm(hoje())}, hoje`)).toBeInTheDocument();
+    expect(q.getByText(`prazo ${ddmm(somarDias(hoje(), 1))}, amanhã`)).toBeInTheDocument();
+    expect(q.getByText(`prazo ${ddmm(somarDias(hoje(), 3))}, faltam 3 dias`)).toBeInTheDocument();
+    const vencido = q.getByText(`prazo venceu em ${ddmm(somarDias(hoje(), -3))}`);
+    expect(vencido.className).toContain('text-pendencia');
+    // só o vencido leva a cor de pendência; não há mais selo "Atrasada" nem o tom âmbar da nota inteira
+    expect(q.getByText('sem prazo').className).not.toContain('text-pendencia');
+    expect(q.queryByText('Atrasada')).toBeNull();
+    expect(q.getByRole('article', { name: 'Nota de CB E' }).className).not.toContain('border-ambar');
   });
 
-  it('quem a nota lembra: a pessoa cumpriu ou não, e a unidade diz quantas pessoas e quantas cumpriram', async () => {
+  it('o lembrete abre a lista de pessoas, uma por linha (a pessoa cumpriu ou não; a unidade, quantas pessoas e quantas cumpriram); fica verde quando todos cumpriram', async () => {
     apiDaFicha({}, undefined, undefined, [NOTA_COM_PRAZO, NOTA_ATRASADA]);
     abrir('/peculio/militar/m1');
     const q = await quadro();
-    const lembra = within(q.getByRole('article', { name: 'Nota de SD QUIRINO' }).querySelector('ul[aria-label="Lembra"]') as HTMLElement);
+    const quirino = q.getByRole('article', { name: 'Nota de SD QUIRINO' });
+    const lembrete = within(quirino).getByRole('button', { name: /^Lembrete: 1 de 3 cumpriu/ });
+    expect(lembrete).toHaveAttribute('aria-expanded', 'false');
+    expect(lembrete.className).not.toContain('text-aprovado');
+    expect(within(quirino).queryByRole('list', { name: 'Lembra' })).toBeNull();
+    await userEvent.click(lembrete);
+    expect(lembrete).toHaveAttribute('aria-expanded', 'true');
+    const lembra = within(within(quirino).getByRole('list', { name: 'Lembra' }));
+    expect(lembra.getAllByRole('listitem')).toHaveLength(2);
     expect(lembra.getByText('CB SOUZA')).toBeInTheDocument();
-    expect(lembra.getByText('ainda não cumpriu')).toBeInTheDocument();
+    expect(lembra.getByText('não cumpriu')).toBeInTheDocument();
     expect(lembra.getByText('Pecúlio do 2º GB')).toBeInTheDocument();
     expect(lembra.getByText('2 pessoas, 1 cumpriu')).toBeInTheDocument();
-    // quem é a própria pessoa aparece como "Você", com o dia em que cumpriu
-    expect(within(q.getByRole('article', { name: 'Nota de SD ANDRADE' })).getByText('Você')).toBeInTheDocument();
-    expect(within(q.getByRole('article', { name: 'Nota de SD ANDRADE' })).getByText('cumpriu hoje')).toBeInTheDocument();
+    await userEvent.click(lembrete);
+    expect(within(quirino).queryByRole('list', { name: 'Lembra' })).toBeNull();
+    // a pessoa que cumpriu é a própria: "Você"; todos cumpriram, o lembrete fica verde
+    const andrade = q.getByRole('article', { name: 'Nota de SD ANDRADE' });
+    const verde = within(andrade).getByRole('button', { name: /^Lembrete: 1 de 1 cumpriu/ });
+    expect(verde.className).toContain('text-aprovado');
+    await userEvent.click(verde);
+    expect(within(andrade).getByText('Você')).toBeInTheDocument();
+    expect(within(andrade).getByText(/^cumpriu em \d\d\/\d\d$/)).toBeInTheDocument();
   });
 
-  // Review Focus 6: o prazo vencido deixa a folha âmbar, com o selo "Atrasada"
-  it('o prazo vencido deixa a folha âmbar e diz "Atrasada" e "O prazo era …"', async () => {
-    apiDaFicha({}, undefined, undefined, [NOTA_ATRASADA, NOTA_COM_PRAZO]);
+  it('a nota do Pecúlio leva o selo "Pecúlio" antes do autor; a das Escalas não; a nota da própria pessoa diz "você"', async () => {
+    apiDaFicha({}, undefined, undefined, [NOTA_COM_PRAZO, NOTA_SEM_PRAZO, NOTA_ATRASADA]);
     abrir('/peculio/militar/m1');
     const q = await quadro();
-    const atrasada = q.getByRole('article', { name: 'Nota de SD ANDRADE' });
-    expect(within(atrasada).getByText('Atrasada')).toBeInTheDocument();
-    expect(within(atrasada).getByText(/O prazo era /)).toBeInTheDocument();
-    expect(atrasada.className).toContain('border-ambar');
-    // a nota no prazo não é atrasada
-    const noPrazo = q.getByRole('article', { name: 'Nota de SD QUIRINO' });
-    expect(within(noPrazo).queryByText('Atrasada')).toBeNull();
-    expect(noPrazo.className).not.toContain('border-ambar');
+    const selo = within(q.getByRole('article', { name: 'Nota de SD QUIRINO' })).getByText('Pecúlio');
+    expect(selo.parentElement).toHaveTextContent('PecúlioSD QUIRINO, 03/12');
+    expect(within(q.getByRole('article', { name: 'Nota de CB SOUZA' })).queryByText('Pecúlio')).toBeNull();
+    expect(within(q.getByRole('article', { name: 'Nota de CB SOUZA' })).getByText('CB SOUZA, 03/12')).toBeInTheDocument();
+    expect(q.getByText('você, 03/12')).toBeInTheDocument();
   });
 
   it('as encerradas ficam recolhidas no pé, com quem encerrou, quando e o que foi feito', async () => {
@@ -133,8 +162,8 @@ describe('"Encerrar" a nota (6.130)', () => {
     apiDaFicha({}, undefined, undefined, [nota({ id: 'a', texto: 'Nota do Pecúlio', modulo: 'peculio', podeEncerrar: false }), nota({ id: 'b', texto: 'Nota das Escalas', modulo: 'escalas', podeEncerrar: false, autor: 'CB SOUZA' }), nota({ id: 'c', texto: 'Nota que posso encerrar', podeEncerrar: true })]);
     abrir('/peculio/militar/m1');
     const q = await quadro();
-    expect(q.getByText('Quem cuida do Pecúlio encerra esta nota.')).toBeInTheDocument();
-    expect(q.getByText('Quem escala o militar encerra esta nota.')).toBeInTheDocument();
+    expect(q.getByText('só quem cuida do Pecúlio encerra')).toBeInTheDocument();
+    expect(q.getByText('só quem escala o militar encerra')).toBeInTheDocument();
     expect(q.getAllByRole('button', { name: /^Encerrar a nota:/ })).toHaveLength(1);
   });
 
