@@ -58,9 +58,10 @@ const nomesDaGrade = (g: GradeDoMes) => g.grupos.flatMap((x) => x.linhas.map((l)
 
 describe('o quadro por período', () => {
   it('QBMG até o dia 14 e QOA a partir do 15: candidato de praça no dia 10, e não no dia 20', async () => {
-    expect(await candidatos(dia(10))).toContain('MUDOU');
-    expect(await candidatos(dia(20))).not.toContain('MUDOU');
-    expect(await candidatos(dia(20))).toContain('PRACA');
+    // 6.234: o Pronto só é da equipe no dia dela; com o Pronto da Alfa gravado no dia 5, a Alfa trabalha nos dias 1, 5, 9… 21 (por isso os dias 9 e 21, e não o 10 e o 20)
+    expect(await candidatos(dia(9))).toContain('MUDOU');
+    expect(await candidatos(dia(21))).not.toContain('MUDOU');
+    expect(await candidatos(dia(21))).toContain('PRACA');
   });
 
   it('aparece na Grade das praças no mês da mudança (o período de QBMG está nele)', async () => {

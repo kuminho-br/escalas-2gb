@@ -10,6 +10,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { cotaDoServico, escaladosDosServicos, frasePelaCota } from '../cadastros/cota-do-servico.ts';
 import { agoraRecife, hojeRecife } from '../datas.ts';
 import { cabeMaisUm } from './alocacoes.ts';
+import { novosCiclosLidos } from './ciclo-do-mes.ts';
 import { avaliarFaixa, JA_ESCALADO, lerLeiturasDoMes, SEM_VOLUNTARIADO, turnosDaFaixa } from './elegibilidade.ts';
 import { estadoDoMes } from './estado.ts';
 import { chaveDaFaixa, guarnicoesPorFaixa } from './leitura.ts';
@@ -114,12 +115,14 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
   const leituras = opcoes.semLeiturasDoMes ? undefined : await lerLeiturasDoMes(c, unidadeId, mes);
   // 6.215: os turnos da faixa valem para o mês (o serviço em vigor é o do mês): uma leitura, e não uma por dia
   const turnosDaFaixaNoMes = await turnosDaFaixa(c, escalaId, unidadeId, turno.inicio, turno.fim, mesParaData(mes));
+  // 6.234 (RN-167): o ciclo de cada lotação é lido uma vez por mês e não por dia; no mapa do lote o militar de outra equipe fica travado no turno do Pronto
+  const equipeDoDia = novosCiclosLidos();
   const doDia = async (data: string): Promise<MapaDoLote['celulas']> => {
     const { avaliados } = await avaliarFaixa(
       c,
       { escalaId, turnos: turnosDaFaixaNoMes, unidadeId, data, inicio: turno.inicio, fim: turno.fim, guarnicaoId: olhada?.guarnicaoId ?? null, funcaoId: olhada?.funcaoId ?? null },
       undefined,
-      { doMes: leituras, cnhExigida: funcao?.cnhExigida ?? null },
+      { doMes: leituras, cnhExigida: funcao?.cnhExigida ?? null, equipeDoDia },
     );
     // a cota (PJES e diária): sem cota no mês, esgotada, no máximo do dia ou com o que resta reservado, toda célula livre do dia trava com a frase da cota
     const recusaDaCotaNoDia = turno.tipo === 'ordinario' ? null : frasePelaCota(daCota, escalados, { nomeDoServico: turno.servico, data });

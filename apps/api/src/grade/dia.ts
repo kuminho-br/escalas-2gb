@@ -13,6 +13,7 @@ import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../ca
 import { hojeRecife, somarDias } from '../datas.ts';
 import { noAlcanceNoDia, noAlcanceNoPeriodo } from '../escala/alcance-de-escalas.ts';
 import { cabeMaisUm, ocupantesDasFuncoes } from '../escala/alocacoes.ts';
+import { novosCiclosLidos, type CiclosLidos } from '../escala/ciclo-do-mes.ts';
 import { avaliarFaixa, comMemoria, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
 import { turnosSemEscala } from '../escala/sem-escala.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
@@ -20,7 +21,7 @@ import { SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
 import { alocacoesDaJanela, horariosDaUnidade, lerJanela, somarOutrasUnidades, type HorariosDeChoque, type JanelaLida } from '../escala/horarios.ts';
 
 /** O que o pedido do painel lê uma vez e todas as suas partes usam (6.215): as guarnições (versões e vínculos) e as alocações do militar do dia anterior ao seguinte. */
-type LidoNoPedido = { memo: MemoDoPedido; janela: JanelaLida };
+type LidoNoPedido = { memo: MemoDoPedido; janela: JanelaLida; /** 6.234: o ciclo de cada lotação do Pronto, lido uma vez no pedido (a linha e a Grade de cima dividem) */ equipeDoDia: CiclosLidos };
 
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const diaMes = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
@@ -89,7 +90,7 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
   const m = await dadosDoMilitar(c, unidadeId, militarId, data);
   if (!m) return null;
   // 6.215: o painel só lê, nada o muda no meio: o que ele lê das guarnições e das alocações do militar vale para todas as escalas e faixas dele e para a Grade de cima
-  const lido: LidoNoPedido = { memo: novoMemoDoPedido(), janela: await lerJanela(c, [militarId], somarDias(data, -1), somarDias(data, 1)) };
+  const lido: LidoNoPedido = { memo: novoMemoDoPedido(), janela: await lerJanela(c, [militarId], somarDias(data, -1), somarDias(data, 1)), equipeDoDia: novosCiclosLidos() };
   const jornada = m.jornada ?? m.jornada_real ?? 'pronto';
 
   // o afastamento que cobre o dia, com o período inteiro (o painel escreve "Afastado: Férias, de 10 a 19/12/2026"). Também para quem só a busca acha (decisão de 3/12, 6.103)
@@ -242,6 +243,8 @@ async function cotaAceitaNoDia(c: Consulta, unidadeId: string, servicoId: string
  */
 async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: string, data: string, mes: string, habilitadas: string[], lido: LidoNoPedido, ignorarAfastamento = false): Promise<OpcaoDeServico[]> {
   const c = comMemoria(consulta);
+  // 6.234 (RN-167): o militar do Pronto só tem o Pronto como opção no dia da equipe dele; o ciclo da lotação é lido uma vez no pedido
+  const { equipeDoDia } = lido;
   const escalas = await escalasParaLeitura(c, unidadeId, mes);
   const resultado: OpcaoDeServico[] = [];
   const cotaAceita = new Map<string, boolean>();
@@ -255,7 +258,7 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
     ).rows;
     const vinculo = (await vinculosDaEscala(c, e.id, { unidadeId, mes }, lido.memo)).find((v) => v.vigencia <= mes);
     for (const f of faixas) {
-      const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, unidadeId, data, inicio: f.inicio, fim: f.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela });
+      const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, unidadeId, data, inicio: f.inicio, fim: f.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela, equipeDoDia });
       const a = avaliados[0];
       if (!a || a.militarMotivo) continue;
       // 6.72: serviço PJES ou diária só aparece se o mês tem cota dele que aceita este dia; Pronto, Saldo e Expediente (ordinários) não dependem da cota
@@ -301,7 +304,7 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
     }
   }
   for (const t of await turnosSemEscala(c, unidadeId, mes)) {
-    const { avaliados } = await avaliarFaixa(c, { escalaId: null, turnos: [t], unidadeId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela });
+    const { avaliados } = await avaliarFaixa(c, { escalaId: null, turnos: [t], unidadeId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela, equipeDoDia });
     const a = avaliados[0];
     const motivo = a?.porTurno[0]?.motivo;
     if (!a || a.militarMotivo || (motivo !== null && motivo !== SEM_VOLUNTARIADO)) continue;
