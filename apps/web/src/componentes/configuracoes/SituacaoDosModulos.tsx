@@ -81,11 +81,11 @@ export function SituacaoDosModulos() {
 function QuemTesta({ modulos }: { modulos: ModuloNaConfiguracao[] }) {
   const queryClient = useQueryClient();
   const { salvando, travar } = useTrava();
-  const [escolhido, setEscolhido] = useState<IdDoModuloComSituacao | null>(null);
+  // o primeiro em desenvolvimento (ou, sem nenhum, o primeiro da lista) vem escolhido uma vez só: depois a escolha só muda pelo seletor, mesmo que o administrador publique o módulo mostrado
+  const [escolhido, setEscolhido] = useState<IdDoModuloComSituacao>(() => (modulos.find((m) => m.situacao === 'em_desenvolvimento') ?? modulos[0]!).modulo);
   const [matricula, setMatricula] = useState('');
   const [erro, setErro] = useState<string | null>(null);
-  // o primeiro em desenvolvimento vem escolhido; sem nenhum, o primeiro da lista
-  const modulo = modulos.find((m) => m.modulo === escolhido) ?? modulos.find((m) => m.situacao === 'em_desenvolvimento') ?? modulos[0]!;
+  const modulo = modulos.find((m) => m.modulo === escolhido) ?? modulos[0]!;
 
   const liberar = travar(async () => {
     if (!matricula.trim()) return;

@@ -10,6 +10,8 @@ create table if not exists modulo_situacao (
   id uuid not null unique default gen_random_uuid(),
   modulo text primary key check (modulo in ('escalas', 'peculio', 'visualizacao', 'meu-voluntariado', 'minha-ficha', 'estrutura', 'instrucoes', 'ocorrencias', 'laboratorio')),
   situacao text not null check (situacao in ('publicado', 'em_desenvolvimento')),
+  -- o Laboratório fica sempre em desenvolvimento: nem a API nem um comando direto o publicam
+  constraint modulo_situacao_laboratorio check (modulo <> 'laboratorio' or situacao = 'em_desenvolvimento'),
   mudado_por uuid references usuario (id),
   mudado_em timestamptz not null default now()
 );

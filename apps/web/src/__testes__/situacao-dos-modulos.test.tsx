@@ -107,6 +107,27 @@ describe('Configurações › Módulos (6.244.1)', () => {
     expect(within(bloco).getByText(/Publicado: todos veem/)).toBeInTheDocument();
   });
 
+  it('publicar o módulo mostrado em Quem testa não troca o módulo escolhido', async () => {
+    let atual = LISTA;
+    simularApi({
+      '/api/eu': { status: 200, corpo: ADMIN },
+      get 'GET /api/modulos'() {
+        return { status: 200, corpo: atual };
+      },
+      'PUT /api/modulos/instrucoes/situacao': { status: 204 },
+    });
+    const s = await abrirSecao();
+    const bloco = within(s).getByRole('group', { name: 'Quem testa' });
+    expect(within(bloco).getByLabelText('Módulo')).toHaveValue('instrucoes');
+    // o que o administrador publica sai da lista de em desenvolvimento, mas a escolha do bloco continua nele
+    atual = LISTA.map((m) => (m.modulo === 'instrucoes' ? { ...m, situacao: 'publicado' as const } : m));
+    await userEvent.selectOptions(within(s).getByRole('combobox', { name: 'Situação de Instruções' }), 'publicado');
+    await waitFor(() => expect(within(s).getByRole('combobox', { name: 'Situação de Instruções' })).toHaveValue('publicado'));
+    expect(within(bloco).getByLabelText('Módulo')).toHaveValue('instrucoes');
+    expect(within(bloco).getByText(/Publicado: todos veem/)).toBeInTheDocument();
+    expect(within(bloco).getByText('SD TESTEIRO')).toBeInTheDocument();
+  });
+
   it('o gestor não vê a seção nem o bloco, e o endereço dela abre as preferências', async () => {
     const f = api({}, GESTOR);
     abrir('/configuracoes?aba=modulos');

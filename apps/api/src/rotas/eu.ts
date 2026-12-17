@@ -175,7 +175,7 @@ export function rotasEu(banco: Banco, auth: Auth, opcoes: { noReal: boolean } = 
       somEVibracao: u.som_e_vibracao,
       tema: u.tema,
       filtrosDoMural: await filtrosDaConta(banco, u.id),
-      modulos: opcoes.noReal ? await modulosDoEu(banco, u.id, hoje) : { emDesenvolvimento: [], liberado: [] },
+      modulos: opcoes.noReal ? await modulosDoEu(banco, u.id, papeis.some((p) => p.papel === 'administrador')) : { emDesenvolvimento: [], liberado: [] },
     };
     return c.json(eu);
   });

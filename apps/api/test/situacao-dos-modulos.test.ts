@@ -1,14 +1,16 @@
 import { ID_DOS_MODULOS, SITUACAO_PADRAO, type ModuloNaConfiguracao, type ModulosDoEu } from 'contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { comUsuario } from '../src/banco/banco.ts';
-import { hojeRecife } from '../src/datas.ts';
-import { modulosDoEu, situacoesDosModulos } from '../src/modulos/situacao.ts';
+import { noPedido } from '../src/banco/medidor.ts';
+import { modulosDoEu as modulosDaConta, situacoesDosModulos } from '../src/modulos/situacao.ts';
 import { URL_BASE, entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
 // 6.244.1: a situação dos módulos (publicado ou em desenvolvimento) e quem foi liberado. Nomes fictícios; o banco tem o espelho (o teste da migração no espelho).
 let api: ApiDeTeste;
 let militarComum: string;
-const hoje = hojeRecife();
+
+// o `eu` já sabe se a conta é de administrador (pelos níveis dela): o teste diz o mesmo
+const modulosDoEu = (c: Parameters<typeof modulosDaConta>[0], usuarioId: string) => modulosDaConta(c, usuarioId, usuarioId === api.usuarios.admin);
 
 beforeAll(async () => {
   api = await montarApi(undefined, { espelho: true });
@@ -39,12 +41,12 @@ describe('a situação dos módulos (6.244.1)', () => {
   });
 
   it('o administrador vê todos os em desenvolvimento', async () => {
-    expect(await modulosDoEu(api.banco, api.usuarios.admin, hoje)).toEqual({
+    expect(await modulosDoEu(api.banco, api.usuarios.admin)).toEqual({
       emDesenvolvimento: ['instrucoes', 'ocorrencias', 'laboratorio'],
       liberado: ['instrucoes', 'ocorrencias', 'laboratorio'],
     });
     await api.banco.query("insert into modulo_situacao (modulo, situacao) values ('instrucoes', 'publicado'), ('escalas', 'em_desenvolvimento')");
-    expect(await modulosDoEu(api.banco, api.usuarios.admin, hoje)).toEqual({
+    expect(await modulosDoEu(api.banco, api.usuarios.admin)).toEqual({
       emDesenvolvimento: ['escalas', 'ocorrencias', 'laboratorio'],
       liberado: ['escalas', 'ocorrencias', 'laboratorio'],
     });
@@ -52,17 +54,35 @@ describe('a situação dos módulos (6.244.1)', () => {
 
   it('o liberado vê só o módulo dele, e só enquanto ele está em desenvolvimento', async () => {
     await api.banco.query("insert into modulo_liberado (modulo, militar_id) values ('instrucoes', $1), ('escalas', $1)", [militarComum]);
-    expect(await modulosDoEu(api.banco, api.usuarios.semPapel, hoje)).toEqual({ emDesenvolvimento: ['instrucoes', 'ocorrencias', 'laboratorio'], liberado: ['instrucoes'] });
+    expect(await modulosDoEu(api.banco, api.usuarios.semPapel)).toEqual({ emDesenvolvimento: ['instrucoes', 'ocorrencias', 'laboratorio'], liberado: ['instrucoes'] });
     // a liberação fica guardada: com o módulo publicado ela não vale (e a lista de quem vê só tem o que está em desenvolvimento)
     await api.banco.query("insert into modulo_situacao (modulo, situacao) values ('instrucoes', 'publicado')");
-    expect(await modulosDoEu(api.banco, api.usuarios.semPapel, hoje)).toEqual({ emDesenvolvimento: ['ocorrencias', 'laboratorio'], liberado: [] });
+    expect(await modulosDoEu(api.banco, api.usuarios.semPapel)).toEqual({ emDesenvolvimento: ['ocorrencias', 'laboratorio'], liberado: [] });
   });
 
   it('o militar comum: liberado vazio', async () => {
-    expect(await modulosDoEu(api.banco, api.usuarios.semPapel, hoje)).toEqual({ emDesenvolvimento: ['instrucoes', 'ocorrencias', 'laboratorio'], liberado: [] });
+    expect(await modulosDoEu(api.banco, api.usuarios.semPapel)).toEqual({ emDesenvolvimento: ['instrucoes', 'ocorrencias', 'laboratorio'], liberado: [] });
     // o gestor e o escalante não são administradores: sem linha, nada liberado
-    expect((await modulosDoEu(api.banco, api.usuarios.gestorGb, hoje)).liberado).toEqual([]);
-    expect((await modulosDoEu(api.banco, api.usuarios.escalante, hoje)).liberado).toEqual([]);
+    expect((await modulosDoEu(api.banco, api.usuarios.gestorGb)).liberado).toEqual([]);
+    expect((await modulosDoEu(api.banco, api.usuarios.escalante)).liberado).toEqual([]);
+  });
+
+  it('modulosDoEu faz no máximo duas consultas, para o administrador, o liberado e o comum, e as respostas não mudam', async () => {
+    await api.banco.query("insert into modulo_liberado (modulo, militar_id) values ('instrucoes', $1)", [militarComum]);
+    for (const quem of ['admin', 'semPapel', 'gestorGb'] as const) {
+      const { resultado, medida } = await noPedido(() => modulosDaConta(api.banco, api.usuarios[quem], quem === 'admin'));
+      // o banco de teste já mede as consultas de cada pedido (6.214)
+      expect(medida.consultas, quem).toBeLessThanOrEqual(2);
+      expect(medida.consultas, quem).toBeGreaterThan(0);
+      expect(resultado, quem).toEqual(await modulosDoEu(api.banco, api.usuarios[quem]));
+    }
+    expect((await modulosDoEu(api.banco, api.usuarios.semPapel)).liberado).toEqual(['instrucoes']);
+  });
+
+  it('o banco recusa publicar o Laboratório, direto na tabela', async () => {
+    await expect(api.banco.query("insert into modulo_situacao (modulo, situacao) values ('laboratorio', 'publicado')")).rejects.toThrow();
+    await api.banco.query("insert into modulo_situacao (modulo, situacao) values ('laboratorio', 'em_desenvolvimento')");
+    await expect(api.banco.query("update modulo_situacao set situacao = 'publicado' where modulo = 'laboratorio'")).rejects.toThrow();
   });
 
   it('a auditoria grava as duas tabelas', async () => {
@@ -135,7 +155,7 @@ describe('as rotas de Configurações e o eu (6.244.1)', () => {
     expect(l.find((m) => m.modulo === 'instrucoes')!.situacao).toBe('publicado');
     expect(l.find((m) => m.modulo === 'escalas')!.situacao).toBe('em_desenvolvimento');
     expect((await api.banco.query('select 1 from modulo_situacao')).rows).toHaveLength(2);
-    expect(await modulosDoEu(api.banco, api.usuarios.admin, hoje)).toMatchObject({ emDesenvolvimento: ['escalas', 'ocorrencias', 'laboratorio'] });
+    expect(await modulosDoEu(api.banco, api.usuarios.admin)).toMatchObject({ emDesenvolvimento: ['escalas', 'ocorrencias', 'laboratorio'] });
     // a gravação é auditada, em nome do administrador
     const aud = (await api.banco.query<{ usuario_id: string }>("select usuario_id from auditoria where tabela = 'modulo_situacao' order by id desc limit 1")).rows[0]!;
     expect(aud.usuario_id).toBe(api.usuarios.admin);
@@ -165,10 +185,10 @@ describe('as rotas de Configurações e o eu (6.244.1)', () => {
     // a liberação é módulo a módulo: no outro módulo é uma liberação nova
     expect((await api.pedir('admin', 'POST', '/api/modulos/ocorrencias/liberados', { matricula })).status).toBe(201);
     expect((await lista()).find((m) => m.modulo === 'instrucoes')!.liberados).toEqual([{ militarId: militarComum, posto: 'SD', nomeGuerra: 'COMUM', matricula }]);
-    expect(await modulosDoEu(api.banco, api.usuarios.semPapel, hoje)).toMatchObject({ liberado: ['instrucoes', 'ocorrencias'] });
+    expect(await modulosDoEu(api.banco, api.usuarios.semPapel)).toMatchObject({ liberado: ['instrucoes', 'ocorrencias'] });
     await erro(await api.pedir('admin', 'DELETE', `/api/modulos/instrucoes/liberados/${militarComum}`), 204);
     expect((await lista()).find((m) => m.modulo === 'instrucoes')!.liberados).toEqual([]);
-    expect(await modulosDoEu(api.banco, api.usuarios.semPapel, hoje)).toMatchObject({ liberado: ['ocorrencias'] });
+    expect(await modulosDoEu(api.banco, api.usuarios.semPapel)).toMatchObject({ liberado: ['ocorrencias'] });
     // tirar quem já saiu, ou um id que não é id, não quebra
     await erro(await api.pedir('admin', 'DELETE', `/api/modulos/instrucoes/liberados/${militarComum}`), 204);
     await erro(await api.pedir('admin', 'DELETE', '/api/modulos/instrucoes/liberados/x'), 204);
