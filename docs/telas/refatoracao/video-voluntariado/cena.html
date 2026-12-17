@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080">
+<title>Vídeo: como preencher o voluntariado</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../voluntariado/voluntariado.css">
+<link rel="stylesheet" href="cena.css">
+</head>
+<body>
+<!-- Vídeo de 60 s, 1080×1920. Cada quadro é uma função do tempo: window.quadro(t). Ver roteiro.md e render.mjs. -->
+<div id="palco">
+  <div id="fundo"></div>
+
+  <section id="abertura" class="camada">
+    <div class="ab-barra" id="ab-barra"><i></i><i></i><i></i><i></i></div>
+    <h1>Voluntariado</h1>
+    <p>Diga quando você pode tirar serviço extra</p>
+  </section>
+
+  <div id="leg" class="cap"><span class="amostra" id="leg-am"></span><p id="leg-tx"></p></div>
+
+  <div id="ap-cel" class="aparelho">
+    <div class="escala">
+      <div class="inicio" id="inicio"></div>
+      <div class="vo-tela" id="cel"></div>
+    </div>
+    <div id="foco"></div>
+  </div>
+
+  <div id="ap-pc" class="aparelho janela">
+    <div class="escala">
+      <div class="barra-janela"><i></i><i></i><i></i><span>Sistema de Escalas</span></div>
+      <div class="vo-tela" id="pc"></div>
+    </div>
+  </div>
+
+  <section id="blocos" class="camada"></section>
+
+  <section id="fecho" class="camada">
+    <h2>Dúvidas? Fale com o escalante da sua seção.</h2>
+    <p>Sistema de Escalas · 2º GB</p>
+  </section>
+
+  <div id="dica"></div>
+  <div id="dedo"></div>
+  <div id="progresso"><i></i></div>
+</div>
+<script src="cena.js"></script>
+</body>
+</html>
