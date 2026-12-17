@@ -32,8 +32,9 @@ export function VisorDoMaterial({ titulo, link }: { titulo: string; link: string
           allowFullScreen
           allow={tipo === 'youtube' ? 'encrypted-media; picture-in-picture; fullscreen' : undefined}
           referrerPolicy={tipo === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'}
-          // o YouTube e o Drive precisam dos próprios scripts; o PDF de um servidor qualquer não ganha nada além de abrir
-          sandbox={tipo === 'pdf' ? undefined : 'allow-scripts allow-same-origin allow-presentation allow-popups'}
+          // o quadro nunca manda na aba do sistema (sem `allow-top-navigation`): o YouTube e o Drive precisam dos scripts deles e abrem janelas fora da proteção; o PDF de um servidor qualquer abre com a proteção
+          // e os downloads (se o leitor de PDF do navegador não abrir assim, o botão "Abrir em nova aba" continua ali)
+          sandbox={tipo === 'pdf' ? 'allow-scripts allow-same-origin allow-popups allow-downloads' : 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox'}
           className="h-[60dvh] w-full rounded-controle border border-linha bg-superficie"
         />
       )}

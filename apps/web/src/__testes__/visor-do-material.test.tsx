@@ -17,6 +17,9 @@ describe('o visor do material', () => {
     const quadro = container.querySelector('iframe')!;
     expect(quadro).toHaveAttribute('src', 'https://www.youtube-nocookie.com/embed/AbC123_-xyZ');
     expect(quadro).toHaveAttribute('title', 'Aula em vídeo');
+    // o quadro não manda na aba: sem `allow-top-navigation`; o YouTube abre as janelas dele fora da proteção
+    expect(quadro.getAttribute('sandbox')).toContain('allow-popups-to-escape-sandbox');
+    expect(quadro.getAttribute('sandbox')).not.toContain('allow-top-navigation');
     abrirEmNovaAba(link);
     expect(screen.queryByText(/qualquer pessoa com o link/)).toBeNull();
   });
@@ -34,6 +37,9 @@ describe('o visor do material', () => {
     const { container } = render(<VisorDoMaterial titulo="Regulamento" link={link} />);
     const quadro = container.querySelector('iframe')!;
     expect(quadro).toHaveAttribute('src', link);
+    // o PDF vem de um servidor qualquer: o quadro tem proteção e não troca a aba do sistema
+    expect(quadro.getAttribute('sandbox')).toContain('allow-scripts');
+    expect(quadro.getAttribute('sandbox')).not.toContain('allow-top-navigation');
     abrirEmNovaAba(link);
     fireEvent.error(quadro);
     expect(container.querySelector('iframe')).toBeNull();
