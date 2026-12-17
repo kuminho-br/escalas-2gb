@@ -93,7 +93,7 @@ function PrimeiraLinha({ linha, cheia, apagado, trazidoPor, comMarca, marcaDeNot
   return (
     <span data-nome-do-militar className={cn('col-start-1 row-start-1 flex items-baseline gap-1.5 whitespace-nowrap', externo && 'gap-1', externo && !comMarca && 'col-end-3 pr-4', className, cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-start max-md:justify-center max-md:gap-0', externo && cheia && 'max-md:flex-row max-md:flex-wrap max-md:content-center max-md:items-baseline max-md:justify-start max-md:gap-x-1')}>
       {marcaDeNota ? <span className="inline-flex shrink-0 items-center gap-1.5"><MarcaDeNota marca={marcaDeNota} hoje={diaDeHoje} />{patente}</span> : patente}
-      <strong title={externo ? linha.nomeGuerra : undefined} className={cn('min-w-0 truncate text-[15px] leading-tight font-semibold', apagado && 'text-apagado', externo && cheia && 'max-md:order-last max-md:basis-full')}>{linha.nomeGuerra}</strong>
+      <strong title={linha.nomeGuerra} className={cn('min-w-0 truncate text-[15px] leading-tight font-semibold', apagado && 'text-apagado', externo && cheia && 'max-md:order-last max-md:basis-full')}>{linha.nomeGuerra}</strong>
       {externo && (
         <span data-externo title={trazidoPor ? `Externo ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : undefined} className="inline-flex shrink-0 divide-x divide-linha rounded-[4px] border border-linha font-cond text-[11px] leading-4 font-semibold text-apagado">
           <span className="px-[3px]">Externo</span>

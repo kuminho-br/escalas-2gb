@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { partesDeMarcas } from '@/api/notas';
 import { dicaDaNota, MarcaDeNota, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 import { apiDaFicha, FICHA } from './apoio-ficha';
@@ -364,6 +365,20 @@ describe('o pedido das marcas em partes (6.239)', () => {
   });
 });
 
+describe('as partes do pedido (6.239)', () => {
+  it('ordena e tira os repetidos antes de cortar: 4500 ids embaralhados, com uma repetição na fronteira, dão as partes da lista ordenada', () => {
+    const ordenados = IDS(4500);
+    // embaralhado de forma fixa (passo coprimo com 4500); o id 1999 (último da 1ª parte) e o 2000 (primeiro da 2ª) vêm repetidos
+    const embaralhados = Array.from({ length: 4500 }, (_, i) => ordenados[(i * 7) % 4500]!);
+    const entrada = [...embaralhados, ordenados[1999]!, ordenados[2000]!, ordenados[1999]!];
+    const partes = partesDeMarcas(entrada);
+    expect(partes.map((p) => p.length)).toEqual([2000, 2000, 500]);
+    expect(partes.flat()).toEqual(ordenados);
+    expect(partes[0]!.at(-1)).toBe(ordenados[1999]);
+    expect(partes[1]![0]).toBe(ordenados[2000]);
+  });
+});
+
 describe('os achados da busca da Grade (6.239)', () => {
   const ROTA_BUSCA = `GET /api/unidades/u-1sb/grade/${MES}/busca`;
   it('o militar de fora do mês que tem nota aparece com a bolinha; a lista do mês não é pedida de novo', async () => {
@@ -417,6 +432,8 @@ describe('o botão da linha, o nome comprido e o Em lote na Grade (6.239)', () =
     expect(nome.className).toContain('min-w-0');
     expect(nome.className).toContain('truncate');
     expect(bolinha.className).toContain('shrink-0');
+    // cortado com reticências, o nome inteiro fica na dica
+    expect(nome).toHaveAttribute('title', NOME);
     // a bolinha vem antes do texto do nome
     expect(bolinha.compareDocumentPosition(nome) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
