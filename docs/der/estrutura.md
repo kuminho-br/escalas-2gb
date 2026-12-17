@@ -2,11 +2,11 @@
 
 A árvore de unidades e o que cada unidade recebe por competência; contas, sessões, níveis de acesso e o que cada camada vê; as configurações herdadas de cima e a auditoria.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0113_marca_de_blocos.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0114_situacao_dos_modulos.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (20):** `unidade`, `tipo_unidade`, `competencia`, `parametro`, `feriado`, `usuario`, `conta`, `sessao`, `verificacao`, `codigo_de_acesso`, `pedido_de_codigo`, `papel_usuario`, `acesso_a_modulo`, `trafego_por_rota`, `visao_bloco`, `trava`, `mudanca_de_cima`, `aviso_de_mudanca`, `adaptacao_guardada`, `auditoria`.
+- **Tabelas do bloco (22):** `unidade`, `tipo_unidade`, `competencia`, `parametro`, `feriado`, `usuario`, `conta`, `sessao`, `verificacao`, `codigo_de_acesso`, `pedido_de_codigo`, `papel_usuario`, `acesso_a_modulo`, `modulo_situacao`, `modulo_liberado`, `trafego_por_rota`, `visao_bloco`, `trava`, `mudanca_de_cima`, `aviso_de_mudanca`, `adaptacao_guardada`, `auditoria`.
 - **De outros blocos, só como caixa:** `militar`.
-- **Relações:** 27. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 30. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -143,6 +143,20 @@ erDiagram
         date dia PK
         int4 vezes
     }
+    modulo_situacao {
+        uuid id UK
+        text modulo PK
+        text situacao
+        uuid mudado_por FK
+        timestamptz mudado_em
+    }
+    modulo_liberado {
+        uuid id UK
+        text modulo PK
+        uuid militar_id PK,FK
+        uuid liberado_por FK
+        timestamptz liberado_em
+    }
     trafego_por_rota {
         date dia PK
         text rota PK
@@ -222,6 +236,9 @@ erDiagram
     unidade ||--o{ competencia : "unidade_id"
     usuario ||--o{ conta : "usuario_id"
     unidade ||--o{ feriado : "unidade_id"
+    usuario |o--o{ modulo_liberado : "liberado_por"
+    militar ||--o{ modulo_liberado : "militar_id"
+    usuario |o--o{ modulo_situacao : "mudado_por"
     usuario ||--o{ mudanca_de_cima : "feita_por"
     usuario |o--o{ mudanca_de_cima : "forcada_por"
     unidade ||--o{ mudanca_de_cima : "unidade_id"
