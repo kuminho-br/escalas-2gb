@@ -18,12 +18,13 @@ export async function permutasAguardando(c: Consulta, unidadeId: string): Promis
 /**
  * As automáticas da conta, na ordem: permutas (a gestão da unidade de trabalho) e instruções vigentes não lidas. Sem o nível, as da unidade não vêm (nunca é recusa). Já foram dela as vagas vazias do mês
  * e o telefone que falta na ficha (6.222: saíram da tela inicial a pedido do usuário).
+ * `comInstrucoes` (6.244.2): com as Instruções em desenvolvimento no real, a Missão de ler a instrução não existe para ninguém e a consulta das instruções nem é feita.
  */
-export async function missoesAutomaticas(c: Consulta, usuarioId: string, unidadeId: string | undefined, hoje: string): Promise<MissaoAutomatica[]> {
+export async function missoesAutomaticas(c: Consulta, usuarioId: string, unidadeId: string | undefined, hoje: string, comInstrucoes = true): Promise<MissaoAutomatica[]> {
   const unidade = unidadeId && UUID.test(unidadeId) ? unidadeId : null;
   const gestao = unidade ? await temPapel(c, usuarioId, unidade, GESTAO, hoje) : false;
   const eu = (await c.query<{ militar_id: string }>('select m.id as militar_id from usuario u join militar m on m.id = u.militar_id where u.id = $1', [usuarioId])).rows[0];
-  const [permutas, instrucoes] = await Promise.all([gestao ? permutasAguardando(c, unidade!) : [], eu ? minhasInstrucoes(c, eu.militar_id, hoje) : null]);
+  const [permutas, instrucoes] = await Promise.all([gestao ? permutasAguardando(c, unidade!) : [], eu && comInstrucoes ? minhasInstrucoes(c, eu.militar_id, hoje) : null]);
   return [
     ...permutas,
     ...(instrucoes?.vigentes.filter((i) => !i.lidaPorMim).map((i): MissaoAutomatica => ({ tipo: 'instrucao', instrucaoId: i.id, titulo: i.titulo })) ?? []),

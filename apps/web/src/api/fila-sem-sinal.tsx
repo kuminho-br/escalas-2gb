@@ -3,11 +3,12 @@
 // A fila guarda só o que a pessoa fez, nunca uma cópia do serviço.
 import { useQueryClient } from '@tanstack/react-query';
 import { CABECALHO_DA_CHAVE } from 'contratos';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { haAlteracoesPendentes, registrarPendencia } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
-import { dependentesDoAcionamento, rotaDoItem, type AcaoDaFila, type ItemDaFila } from '@/lib/fila-sem-sinal';
-import { ErroApi, pedir } from './cliente';
+import { aoMudarModo, emLaboratorio } from '@/laboratorio/modo';
+import { dependentesDoAcionamento, mundoDoItem, rotaDoItem, type AcaoDaFila, type ItemDaFila, type MundoDoItem } from '@/lib/fila-sem-sinal';
+import { ErroApi, foiCancelado, pedir } from './cliente';
 import { CHAVE_DO_SERVICO, ehOcorrencia, guardarOcorrencia } from './ocorrencias-cache';
 
 /** Sem resposta neste prazo, o envio vale como falta de sinal e o item segue guardado. */
@@ -40,11 +41,22 @@ export type Fila = EstadoDoEnvio & {
   exigirSinal(): void;
 };
 
+/** O mundo desta aba agora (6.244.2): o espelho no Laboratório e no modo de teste de um módulo; senão o real. */
+const mundoAgora = (): MundoDoItem => (emLaboratorio() ? 'espelho' : 'real');
 const estaOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
 const ehFalhaDeConexao = (e: unknown) => e instanceof ErroApi && (e.status === 0 || e.status >= 500);
 const chaveDoPedido = () => crypto.randomUUID();
 
+/** O item é de outro mundo que o desta aba na hora de enviar (a aba entrou ou saiu do modo de teste no meio da cadeia): não se envia, para o endereço não sair do mundo errado. */
+class DeOutroMundo extends Error {
+  constructor() {
+    super('O item é de outro mundo.');
+  }
+}
+
 function enviarItem<T>(item: ItemDaFila): Promise<T> {
+  // o endereço sai do modo da aba (`cliente.ts`) na hora do envio: o item só vai se o mundo dele é o de agora (6.244.2)
+  if (mundoDoItem(item) !== mundoAgora()) return Promise.reject(new DeOutroMundo());
   const { metodo, caminho, corpo } = rotaDoItem(item.acao);
   return pedir<T>(metodo, caminho, corpo, { cabecalhos: { [CABECALHO_DA_CHAVE]: item.chave }, prazoMs: PRAZO_DO_ENVIO_MS });
 }
@@ -62,7 +74,7 @@ const SEM_PROVEDOR: Fila = {
   semSinal: false,
   itens: [],
   enviando: false,
-  fazer: (acao) => enviarItem({ chave: chaveDoPedido(), feitoEm: new Date().toISOString(), acao, recusa: null }),
+  fazer: (acao) => enviarItem({ chave: chaveDoPedido(), feitoEm: new Date().toISOString(), acao, recusa: null, mundo: mundoAgora() }),
   tentarAgora: () => {},
   tirarDaLista: () => {},
   trocarItens: () => false,
@@ -101,7 +113,7 @@ function gravar(chave: string, itens: ItemDaFila[]): boolean {
 }
 
 /** Monta uma vez por pessoa (a `key` é o usuário): a fila é dela, e outra pessoa no mesmo aparelho nunca a envia. */
-export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; children: ReactNode }) {
+export function ProvedorDaFila({ usuarioId, ocorrenciasEmDesenvolvimento = false, children }: { usuarioId: string; /** O `eu` do real diz que as Ocorrências estão em desenvolvimento (6.244.2): o item do real fica guardado, e o provedor nem tenta enviá-lo (o real o recusaria). */ ocorrenciasEmDesenvolvimento?: boolean; children: ReactNode }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const armazenamento = `fila-sem-sinal:${usuarioId}`;
@@ -141,7 +153,11 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
     falhouRef.current = v;
     setFalhou(v);
   }, []);
-  const faltam = () => itensRef.current.some((i) => !i.recusa);
+  // só o que é do mundo desta aba espera envio: o item feito no modo de teste nunca vai ao real, nem o do real ao espelho (6.244.2)
+  const seguraOsReais = useRef(ocorrenciasEmDesenvolvimento);
+  seguraOsReais.current = ocorrenciasEmDesenvolvimento;
+  const doMundo = (i: ItemDaFila) => mundoDoItem(i) === mundoAgora() && !(mundoDoItem(i) === 'real' && seguraOsReais.current);
+  const faltam = () => itensRef.current.some((i) => !i.recusa && doMundo(i));
 
   /** O que ainda está no ar (enviado na hora, sem resposta): guardado à parte, para o que o navegador matar com a aba não se perder. */
   const marcarNoAr = useCallback(
@@ -165,7 +181,7 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
           itensRef.current = agora;
           setItensDoEstado(agora);
         }
-        const item = itensRef.current.find((i) => !i.recusa);
+        const item = itensRef.current.find((i) => !i.recusa && doMundo(i));
         if (!item) break;
         // o servidor guarda a chave por 7 dias: um item mais velho não se reconheceria num reenvio e podia rodar de novo
         if (Date.now() - Date.parse(item.feitoEm) > PRAZO_DA_FILA_MS) {
@@ -185,6 +201,8 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
             guardarOcorrencia(queryClient, r);
           }
         } catch (e) {
+          // a aba mudou de mundo no meio do envio, ou o servidor respondeu "módulo em desenvolvimento" (o `eu` estava velho): o item fica guardado, sem recusa e sem falta de sinal
+          if (e instanceof DeOutroMundo || foiCancelado(e)) break;
           if (e instanceof ErroApi && e.status === 401) break; // a sessão terminou: a fila fica guardada e segue na próxima entrada
           if (e instanceof ErroApi && e.status >= 500) {
             // erro do servidor: tenta de novo mais tarde, mas um item que ele sempre devolve com erro não trava os de trás
@@ -239,7 +257,7 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
     <T,>(acao: AcaoDaFila): Promise<T | null> => {
       // o item nasce no toque, com a hora do toque, e fica guardado no aparelho desde já (em "em voo"): se o navegador matar a aba antes da resposta, ele volta para a fila na próxima abertura
       const feitoEm = new Date().toISOString();
-      const item: ItemDaFila = { chave: chaveDoPedido(), feitoEm, acao, recusa: null };
+      const item: ItemDaFila = { chave: chaveDoPedido(), feitoEm, acao, recusa: null, mundo: mundoAgora() };
       marcarNoAr(item, true);
       const executar = async (): Promise<T | null> => {
         try {
@@ -253,6 +271,11 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
           try {
             return await enviarItem<T>(item);
           } catch (e) {
+            // a aba mudou de mundo enquanto o item esperava a vez: fica guardado, do mundo em que nasceu
+            if (e instanceof DeOutroMundo) {
+              guardarItem({ ...item, acao: completar(acao, feitoEm) });
+              return null;
+            }
             if (!ehFalhaDeConexao(e)) throw e;
             // não se sabe se a API gravou: o item guarda a MESMA chave, e a repetição não grava duas vezes
             marcarFalha(true);
@@ -313,7 +336,14 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
     void enviarFila();
   }, [enviarFila]);
 
-  const aEnviar = itens.filter((i) => !i.recusa).length;
+  // a aba muda de mundo (o modo de teste liga ou desliga): a lista que a tela mostra e a contagem seguem o mundo de agora
+  const espelho = useSyncExternalStore(aoMudarModo, emLaboratorio, () => false);
+  const doMundoDaAba = useMemo(() => itens.filter((i) => mundoDoItem(i) === (espelho ? 'espelho' : 'real')), [itens, espelho]);
+  const aEnviar = doMundoDaAba.filter((i) => !i.recusa).length;
+  // voltou ao mundo de um item guardado (saiu do modo de teste, ou voltou a ele): o que é daqui segue
+  useEffect(() => {
+    void enviarFila();
+  }, [espelho, ocorrenciasEmDesenvolvimento, enviarFila]);
   // a cada 30 s enquanto houver itens; o "Sair" pergunta e fechar a aba usa o aviso do navegador
   useEffect(() => {
     if (!aEnviar) return;
@@ -340,7 +370,7 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
   const valor = useMemo<Fila>(
     () => ({
       semSinal: !online || falhou,
-      itens,
+      itens: doMundoDaAba,
       enviando,
       fazer,
       tentarAgora: () => {
@@ -362,7 +392,7 @@ export function ProvedorDaFila({ usuarioId, children }: { usuarioId: string; chi
         if (!estaOnline() || falhouRef.current) throw new ErroApi(FRASE_SEM_SINAL, 0);
       },
     }),
-    [lerAgora, online, falhou, itens, enviando, fazer, enviarFila, marcarFalha, setItens],
+    [lerAgora, online, falhou, doMundoDaAba, enviando, fazer, enviarFila, marcarFalha, setItens],
   );
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

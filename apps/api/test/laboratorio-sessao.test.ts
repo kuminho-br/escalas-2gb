@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { URL_BASE, entrarComo, montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { URL_BASE, entrarComo, liberarNoModulo, montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // 6.59, Task 1: a sessão no Laboratório (a conta real escolhe um dos oito perfis de teste do espelho, dois por nível). Dados fictícios (D7).
 let api: ApiDeTeste;
@@ -8,6 +8,7 @@ const NIVEIS = ['administrador', 'administrador', 'gestor', 'gestor', 'escalante
 
 beforeAll(async () => {
   api = await montarApi(undefined, { espelho: true });
+  await liberarNoModulo(api, 'laboratorio');
 }, 240000);
 afterAll(async () => {
   await api.fechar();
@@ -81,6 +82,7 @@ describe('os perfis de teste e a sessão no Laboratório', () => {
   it('conta apagada leva a sessão junto (cascade)', async () => {
     const [primeiro] = await perfis();
     const pessoa = await entrarComo(api, { matricula: '100931-1', nome: 'EFEMERO' });
+    await liberarNoModulo(api, 'laboratorio', [pessoa.militarId]);
     expect((await pessoa.pedir('PUT', '/api/laboratorio/perfil', { perfilId: primeiro!.perfilId })).status).toBe(200);
     expect((await linhas()).some((l) => l.usuario_id === pessoa.usuarioId)).toBe(true);
     await api.banco.query('delete from sessao where usuario_id = $1', [pessoa.usuarioId]);

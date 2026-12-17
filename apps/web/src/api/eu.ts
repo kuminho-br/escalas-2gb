@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { ASSUNTOS, type Assunto, type AssuntoDaUnidade, type FiltrosDoMural, type ModulosDoEu, type Tema, type UnidadeDeTrabalho } from 'contratos';
+import { ASSUNTOS, MSG_MODULO_EM_DESENVOLVIMENTO, type Assunto, type AssuntoDaUnidade, type FiltrosDoMural, type ModulosDoEu, type Tema, type UnidadeDeTrabalho } from 'contratos';
 import { esquecerUnidadeDaAba } from '@/lib/unidade-de-trabalho';
 import { emLaboratorio, marcarEncerrado, sairDoModo } from '@/laboratorio/modo';
 import { buscar, ErroApi, SEM_CONEXAO } from './cliente';
@@ -53,10 +53,12 @@ export async function buscarEu(): Promise<EuDaApi | null> {
   }
   // em modo Laboratório, o /api/lab/eu recusado (sessão acabou, outra aba saiu do Laboratório, senha provisória, espelho em manutenção) devolve a aba ao real e pergunta de novo:
   // quem decide o que acontece é o real (entrar, criar a senha, ou seguir). A aba nunca fica presa num modo que o servidor já encerrou.
-  if (emLaboratorio() && [401, 403, 409, 503].includes(r.status)) {
+  // 6.244.2: o 404 "Este módulo está em desenvolvimento." é o do guarda do espelho para quem perdeu o acesso (a liberação saiu, ou o módulo foi publicado): o mesmo encerramento, com o aviso
+  const perdeuOAcesso = emLaboratorio() && r.status === 404 && ((await r.clone().json().catch(() => null)) as { erro?: string } | null)?.erro === MSG_MODULO_EM_DESENVOLVIMENTO;
+  if (emLaboratorio() && ([401, 403, 409, 503].includes(r.status) || perdeuOAcesso)) {
     sairDoModo();
     esquecerUnidadeDaAba();
-    if (r.status === 409 || r.status === 503) marcarEncerrado();
+    if (r.status === 409 || r.status === 503 || perdeuOAcesso) marcarEncerrado();
     return buscarEu();
   }
   if (r.status === 401) return null;

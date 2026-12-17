@@ -1,10 +1,11 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { IdDoModuloComSituacao, LiberarMatricula, ModuloNaConfiguracao, MudarSituacao } from 'contratos';
+import type { IdDoModuloComSituacao, LiberarMatricula, MatriculaLiberada, ModuloNaConfiguracao, MudarSituacao } from 'contratos';
 import { pedir } from './cliente';
 
 // 6.244.1: a situação dos módulos (Configurações › Módulos, só o administrador). Mexer nela muda o que a pessoa vê: o `eu` (`modulos`) volta a ser lido na hora, junto com a lista.
+// 6.244.2: publicar ou recolher um módulo muda de onde vêm os dados dele (o real ou o espelho): as outras consultas da aba, guardadas com os dados de antes, são dadas como velhas e voltam a ser lidas.
 const atualizar = async (queryClient: QueryClient) => {
-  await Promise.all([queryClient.invalidateQueries({ queryKey: ['modulos'] }), queryClient.refetchQueries({ queryKey: ['eu'] })]);
+  await Promise.all([queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'eu' }), queryClient.refetchQueries({ queryKey: ['eu'] })]);
 };
 
 /** A situação de cada módulo e quem está liberado. Sempre busca de novo. */
@@ -18,9 +19,10 @@ export async function mudarSituacao(queryClient: QueryClient, modulo: IdDoModulo
   }
 }
 
-export async function liberarMatricula(queryClient: QueryClient, modulo: IdDoModuloComSituacao, d: LiberarMatricula): Promise<void> {
+/** Libera a matrícula. A resposta diz se ela já tem conta ativa: sem conta, a liberação é aceita e vale quando a pessoa entrar no sistema. */
+export async function liberarMatricula(queryClient: QueryClient, modulo: IdDoModuloComSituacao, d: LiberarMatricula): Promise<MatriculaLiberada> {
   try {
-    await pedir('POST', `/api/modulos/${modulo}/liberados`, d);
+    return await pedir<MatriculaLiberada>('POST', `/api/modulos/${modulo}/liberados`, d);
   } finally {
     await atualizar(queryClient);
   }

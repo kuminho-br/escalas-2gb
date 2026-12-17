@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASTA_MIGRACOES } from '../src/banco/migrar.ts';
 import { hojeRecife } from '../src/datas.ts';
 import { recomecarEspelho } from '../src/laboratorio/recomecar.ts';
-import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { liberarNoModulo, montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // 6.59, Task 3: "Recomeçar" refaz o espelho. Dados fictícios (D7).
 let api: ApiDeTeste;
@@ -26,6 +26,7 @@ async function fotoDoReal() {
 
 beforeAll(async () => {
   api = await montarApi(undefined, { espelho: true });
+  await liberarNoModulo(api, 'laboratorio');
 }, 600000);
 afterAll(async () => {
   await api.fechar();

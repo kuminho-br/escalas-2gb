@@ -4,8 +4,7 @@ import type { Banco } from './banco/banco.ts';
 import { rotasAcessoPorEmail } from './acesso-por-email/rotas.ts';
 import type { EnviarEmail } from './acesso-por-email/enviar-email.ts';
 import { medidorDeTrafego } from './banco/trafego.ts';
-import { LABORATORIO_FECHADO } from 'contratos';
-import { laboratorioAberto } from './laboratorio/aberto.ts';
+import { guardaDoEspelho } from './laboratorio/aberto.ts';
 import { exigirMigracoesEmDia } from './migracoes-pendentes.ts';
 import { limiteDeEnvio } from './limites.ts';
 import { rotasDoLaboratorio } from './laboratorio/rotas.ts';
@@ -42,8 +41,8 @@ export function criarApp(dep: Dependencias): Hono {
   app.use('/api/*', limiteDeEnvio);
   // o real recusa o pedido do Laboratório (o site em modo Laboratório manda o cabeçalho): nada do espelho vai parar no real por engano
   app.use('/api/*', async (c, next) => (!c.req.path.startsWith('/api/lab/') && c.req.header(CABECALHO_DO_LABORATORIO) ? c.json({ erro: SO_NO_LABORATORIO }, 409) : next()));
-  // o Laboratório fechado (6.213, `LABORATORIO_ABERTO`) vem antes da manutenção: nenhum pedido a /api/lab recebe 503 de migração pendente, e o espelho nem é consultado
-  app.use('/api/lab/*', async (c, next) => (laboratorioAberto() ? next() : c.json({ erro: LABORATORIO_FECHADO }, 404)));
+  // o espelho é do administrador e dos liberados (6.244.2); para os outros o guarda vem antes da manutenção: nenhum pedido a /api/lab recebe 503 de migração pendente, e o espelho nem é consultado
+  if (dep.auth) app.use('/api/lab/*', guardaDoEspelho(dep.banco, dep.auth));
   // com a lista de migrações esperadas (o build da Vercel a embute), a API responde 503 enquanto falta alguma; sem a lista, não confere
   if (dep.migracoesEsperadas) app.use('/api/*', exigirMigracoesEmDia(dep.banco, dep.migracoesEsperadas, { intervaloMs: dep.intervaloMs }));
   app.route('/api/saude', rotasSaude(dep.banco, dep.cronSecret));

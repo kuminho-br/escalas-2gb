@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { comUsuario } from '../src/banco/banco.ts';
 import { noPedido } from '../src/banco/medidor.ts';
 import { modulosDoEu as modulosDaConta, situacoesDosModulos } from '../src/modulos/situacao.ts';
-import { URL_BASE, entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+import { URL_BASE, criarMilitar, entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
 // 6.244.1: a situação dos módulos (publicado ou em desenvolvimento) e quem foi liberado. Nomes fictícios; o banco tem o espelho (o teste da migração no espelho).
 let api: ApiDeTeste;
@@ -77,6 +77,19 @@ describe('a situação dos módulos (6.244.1)', () => {
       expect(resultado, quem).toEqual(await modulosDoEu(api.banco, api.usuarios[quem]));
     }
     expect((await modulosDoEu(api.banco, api.usuarios.semPapel)).liberado).toEqual(['instrucoes']);
+  });
+
+  it('a lista de módulos do contrato é a mesma do check das duas tabelas (um id novo num lado só quebra aqui)', async () => {
+    for (const tabela of ['modulo_situacao', 'modulo_liberado']) {
+      const defs = (await api.banco.query<{ def: string }>(
+        "select pg_get_constraintdef(c.oid) as def from pg_constraint c join pg_class t on t.oid = c.conrelid where t.relname = $1 and c.contype = 'c'",
+        [tabela],
+      )).rows.map((r) => r.def);
+      const doModulo = defs.find((d) => d.includes("'escalas'"));
+      expect(doModulo, tabela).toBeDefined();
+      const ids = [...doModulo!.matchAll(/'([a-z-]+)'(?:::text)?/g)].map((m) => m[1]!);
+      expect([...new Set(ids)].sort(), tabela).toEqual([...ID_DOS_MODULOS].sort());
+    }
   });
 
   it('o banco recusa publicar o Laboratório, direto na tabela', async () => {
@@ -196,6 +209,27 @@ describe('as rotas de Configurações e o eu (6.244.1)', () => {
     await erro(await api.pedir('admin', 'POST', '/api/modulos/instrucoes/liberados', { matricula: '   ' }), 400);
   });
 
+  it('liberar uma matrícula sem conta ativa é aceito (201) e a resposta diz contaAtiva: false; com conta ativa, true (a tela avisa)', async () => {
+    const liberar = async (matricula: string) => {
+      const r = await api.pedir('admin', 'POST', '/api/modulos/instrucoes/liberados', { matricula });
+      expect(r.status, await r.clone().text()).toBe(201);
+      return (await r.json()) as { contaAtiva: boolean; matricula: string };
+    };
+    expect(await liberar(await matriculaDoComum())).toMatchObject({ contaAtiva: true });
+    // um militar que ainda não entrou no sistema: sem conta
+    await criarMilitar(api, { matricula: '100955-5', email: null, unidadeId: api.ids.secao });
+    expect(await liberar('100955-5')).toMatchObject({ contaAtiva: false, matricula: '100955-5' });
+    // a conta desativada também não vale: a liberação fica guardada, e vale quando a conta voltar
+    await api.banco.query('delete from modulo_liberado');
+    await api.banco.query('update usuario set ativo = false where id = $1', [api.usuarios.semPapel]);
+    try {
+      expect(await liberar(await matriculaDoComum())).toMatchObject({ contaAtiva: false });
+    } finally {
+      await api.banco.query('update usuario set ativo = true where id = $1', [api.usuarios.semPapel]);
+    }
+    expect((await lista()).find((m) => m.modulo === 'instrucoes')!.liberados.map((l) => l.matricula)).toEqual([await matriculaDoComum()]);
+  });
+
   describe('o eu traz modulos', () => {
     let liberado: Pessoa;
     const eu = async (quem: 'admin' | 'semPapel' | 'gestorGb') => ((await (await api.pedir(quem, 'GET', '/api/eu')).json()) as { modulos: ModulosDoEu }).modulos;
@@ -214,6 +248,8 @@ describe('as rotas de Configurações e o eu (6.244.1)', () => {
     });
 
     it('o eu do espelho (/api/lab/eu): modulos vazio, sem erro', async () => {
+      // o espelho é do administrador e dos liberados (6.244.2)
+      await api.banco.query("insert into modulo_liberado (modulo, militar_id) values ('laboratorio', $1)", [militarComum]);
       const perfis = (await (await api.pedir('semPapel', 'GET', '/api/laboratorio/perfis')).json()) as { perfilId: string }[];
       expect((await api.pedir('semPapel', 'PUT', '/api/laboratorio/perfil', { perfilId: perfis[0]!.perfilId })).status).toBe(200);
       const r = await api.pedir('semPapel', 'GET', '/api/lab/eu', undefined, { 'x-laboratorio': '1' });

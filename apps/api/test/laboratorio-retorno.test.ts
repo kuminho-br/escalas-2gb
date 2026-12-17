@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { telaSemParametros } from '../src/laboratorio/retornos.ts';
-import { montarApi, entrarComo, type ApiDeTeste } from './apoio-api.ts';
+import { montarApi, entrarComo, liberarNoModulo, type ApiDeTeste } from './apoio-api.ts';
 
 // 6.60, Task 1: as ferramentas em teste e o retorno (do REAL, ligados à conta real). Dados fictícios (D7).
 let api: ApiDeTeste;
@@ -22,6 +22,7 @@ const retorno = (quem: 'semPapel' | 'escalante' | 'gestorGb' | 'admin', corpo: R
 
 beforeAll(async () => {
   api = await montarApi(undefined, { espelho: true });
+  await liberarNoModulo(api, 'laboratorio');
   for (const p of (await (await api.pedir('semPapel', 'GET', '/api/laboratorio/perfis')).json()) as { perfilId: string; nivel: string }[]) perfil[p.nivel] ??= p.perfilId;
   adm = api.usuarios.admin;
 }, 600000);
@@ -158,6 +159,7 @@ describe('o retorno', () => {
     await entrarNoLab();
     const f = await cadastrar('Retorno de quem sai');
     const pessoa = await entrarComo(api, { matricula: '100971-9', nome: 'RETORNANTE' });
+    await liberarNoModulo(api, 'laboratorio', [pessoa.militarId]);
     expect((await pessoa.pedir('PUT', '/api/laboratorio/perfil', { perfilId: perfil.militar })).status).toBe(200);
     expect((await pessoa.pedir('POST', '/api/laboratorio/retornos', { ferramentaId: f.id, tela: '/grade', texto: 'Vou sair.', nota: 3 })).status).toBe(201);
     const apagar = await api.pedir('admin', 'DELETE', `/api/militares/${pessoa.militarId}`, { matricula: '100971-9' });
@@ -171,6 +173,7 @@ describe('o retorno', () => {
   it('a limpeza dos dados de teste (separar-teste) também não quebra com um retorno de conta de teste', async () => {
     const f = await cadastrar('Retorno de teste');
     const pessoa = await entrarComo(api, { matricula: '100972-9', nome: 'CONTADETESTE' });
+    await liberarNoModulo(api, 'laboratorio', [pessoa.militarId]);
     expect((await pessoa.pedir('PUT', '/api/laboratorio/perfil', { perfilId: perfil.militar })).status).toBe(200);
     expect((await pessoa.pedir('POST', '/api/laboratorio/retornos', { ferramentaId: f.id, tela: '/grade', texto: 'Conta de teste.', nota: 4 })).status).toBe(201);
     const { contagemParaVarios } = await import('../src/cadastros/apagar-militar.ts');

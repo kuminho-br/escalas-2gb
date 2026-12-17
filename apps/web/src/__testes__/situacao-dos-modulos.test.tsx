@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, abrirComClient, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.244.1, Tarefa 3: Configurações › Módulos (só o administrador): a situação de cada módulo e quem testa. Dados fictícios.
 const ADMIN = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador' as const, unidadeId: 'raiz', unidadeSigla: 'CBMPE' }] };
@@ -84,6 +84,43 @@ describe('Configurações › Módulos (6.244.1)', () => {
     await waitFor(() => expect(chamadasA(f, 'GET /api/modulos')).toBeGreaterThan(1));
     await userEvent.click(within(bloco).getByRole('button', { name: 'Tirar SD TESTEIRO' }));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/modulos/instrucoes/liberados/m-1')).toBe(1));
+  });
+
+  it('liberar uma matrícula sem conta ativa mostra o aviso e a liberação continua aceita; com conta ativa, sem aviso (6.244.2)', async () => {
+    const AVISO = 'Esta matrícula ainda não tem conta ativa: a liberação vale quando ela entrar no sistema.';
+    let contaAtiva = false;
+    const f = simularApi({
+      '/api/eu': { status: 200, corpo: ADMIN },
+      'GET /api/modulos': { status: 200, corpo: LISTA },
+      get 'POST /api/modulos/instrucoes/liberados'() {
+        return { status: 201, corpo: { militarId: 'm-2', posto: 'CB', nomeGuerra: 'PROVADOR', matricula: '100888-8', contaAtiva } };
+      },
+    });
+    const s = await abrirSecao();
+    const bloco = within(s).getByRole('group', { name: 'Quem testa' });
+    await userEvent.type(within(bloco).getByLabelText('Matrícula'), '100888-8');
+    await userEvent.click(within(bloco).getByRole('button', { name: 'Liberar' }));
+    expect(await within(bloco).findByRole('status')).toHaveTextContent(AVISO);
+    expect(chamadasA(f, 'POST /api/modulos/instrucoes/liberados')).toBe(1);
+    expect(within(bloco).getByLabelText('Matrícula')).toHaveValue('');
+    // a conta ativa não leva aviso, e o aviso anterior sai na próxima liberação
+    contaAtiva = true;
+    await userEvent.type(within(bloco).getByLabelText('Matrícula'), '100889-9');
+    await userEvent.click(within(bloco).getByRole('button', { name: 'Liberar' }));
+    await waitFor(() => expect(chamadasA(f, 'POST /api/modulos/instrucoes/liberados')).toBe(2));
+    await waitFor(() => expect(within(bloco).queryByText(AVISO)).toBeNull());
+  });
+
+  it('mudar a situação dá as outras consultas da aba como velhas: o que estava guardado volta a ser lido (6.244.2)', async () => {
+    const f = api({ 'PUT /api/modulos/instrucoes/situacao': { status: 204 }, '/api/avisos-de-teste': { status: 200, corpo: [] } });
+    const { queryClient } = abrirComClient('/configuracoes?aba=modulos');
+    await screen.findByRole('region', { name: 'Módulos' });
+    queryClient.setQueryData(['instrucoes', 'minhas'], { vigentes: [] });
+    expect(queryClient.getQueryState(['instrucoes', 'minhas'])!.isInvalidated).toBe(false);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Situação de Instruções' }), 'publicado');
+    await waitFor(() => expect(chamadasA(f, 'PUT /api/modulos/instrucoes/situacao')).toBe(1));
+    await waitFor(() => expect(queryClient.getQueryState(['instrucoes', 'minhas'])!.isInvalidated).toBe(true));
+    await waitFor(() => expect(chamadasA(f, 'GET /api/eu')).toBeGreaterThan(1));
   });
 
   it('liberar uma matrícula que não existe mostra o erro e mantém o que foi escrito', async () => {

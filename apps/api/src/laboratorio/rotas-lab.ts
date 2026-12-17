@@ -1,13 +1,11 @@
 // O sistema sobre o espelho (6.59): `/api/lab/*` monta as MESMAS rotas de negócio do real (`montarRotasDoSistema`), mas sobre `bancoDoEspelho` (o papel `laboratorio_app`,
-// sem acesso ao `public`) e agindo como o perfil de teste da sessão no Laboratório, não como a conta real. Não entram o que é só do real (`noReal`): login, contas e senhas, a enquete, as Instruções e o quiz (404).
-import { LABORATORIO_FECHADO } from 'contratos';
+// sem acesso ao `public`) e agindo como o perfil de teste da sessão no Laboratório, não como a conta real. Não entram o que é só do real (`noReal`): login, contas e senhas, a enquete (404).
 import { Hono } from 'hono';
 import type { Auth } from '../auth.ts';
 import { conferirSessao } from '../acesso.ts';
 import type { Banco } from '../banco/banco.ts';
 import { rotasEu } from '../rotas/eu.ts';
 import { montarRotasDoSistema } from '../rotas-do-sistema.ts';
-import { laboratorioAberto } from './aberto.ts';
 import { bancoDoEspelho } from './banco-do-espelho.ts';
 import { EM_MANUTENCAO, espelhoExiste, perfilDoLaboratorio } from './sessao.ts';
 
@@ -34,8 +32,6 @@ export function rotasDoLaboratorioSobreOEspelho(dep: { banco: Banco; auth: Auth;
   const lab = new Hono();
   const espelho = bancoDoEspelho(dep.banco);
 
-  // fechado (6.213, `LABORATORIO_ABERTO`): nada do Laboratório responde, nem para o administrador, e o espelho não é tocado
-  lab.use('*', async (c, next) => (laboratorioAberto() ? next() : c.json({ erro: LABORATORIO_FECHADO }, 404)));
   // o guarda: o pedido é do Laboratório (cabeçalho), de uma conta real válida, com um perfil de teste escolhido
   lab.use('*', async (c, next) => {
     if (!c.req.header(CABECALHO_DO_LABORATORIO)) return c.json({ erro: FORA_DO_LABORATORIO }, 409);

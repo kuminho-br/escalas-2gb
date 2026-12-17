@@ -1,4 +1,4 @@
-// O quiz da instrução (6.118). Montado SÓ no real (6.205, `rotas-do-sistema.ts`), sobre o banco real: no Laboratório, `/api/lab/quiz/*` não existe.
+// O quiz da instrução (6.118). Montado no real e no espelho (6.244.2, `rotas-do-sistema.ts`): no real, com a situação das Instruções (em desenvolvimento, 404); no espelho (`/api/lab/quiz/*`), sobre os dados de teste.
 import { Hono } from 'hono';
 import { exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';

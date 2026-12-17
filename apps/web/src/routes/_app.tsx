@@ -1,7 +1,9 @@
-import { createFileRoute, Outlet, redirect, useLocation } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { createFileRoute, Outlet, redirect, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { JustificarPassado } from '@/componentes/JustificarPassado';
 import { PesquisaDoPeculio } from '@/componentes/peculio/EstadoDaPesquisa';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { definirAoEuVelho } from '@/api/cliente';
 import { consultaEu, temAssunto, type Eu } from '@/api/eu';
 import { ProvedorDeAjuda } from '@/componentes/ajuda/ProvedorDeAjuda';
 import { ProvedorDeResposta } from '@/componentes/resposta/ProvedorDeResposta';
@@ -10,8 +12,10 @@ import { Topo } from '@/componentes/Topo';
 import { Trilho } from '@/componentes/Trilho';
 import { FaixaSoConsulta } from '@/componentes/FaixaSoConsulta';
 import { Faixa } from '@/laboratorio/Faixa';
-import { consumirEncerrado } from '@/laboratorio/modo';
+import { EscolherPerfil } from '@/laboratorio/EscolherPerfil';
+import { consumirEncerrado, moduloEmTeste } from '@/laboratorio/modo';
 import { useModoLaboratorio } from '@/laboratorio/useModoLaboratorio';
+import { entrarNoModuloDaRota, sairDoModuloSeSaiu } from '@/laboratorio/useModoDoModulo';
 import { guardarEstadoDoMenu, lerEstadoDoMenu, type EstadoDoMenu } from '@/lib/estado-do-menu';
 import { useTelaEstreita } from '@/lib/useTelaEstreita';
 import { Menu } from 'lucide-react';
@@ -20,12 +24,15 @@ import { useContarEntradas } from '@/lib/acessos';
 import { sincronizarSomEVibracao } from '@/lib/sensacao';
 import { aplicarTema, esquecerTemaDoAparelho } from '@/lib/tema-da-inicial';
 import { useSomDoClique } from '@/lib/som-do-clique';
-import { moduloDoEndereco, TELAS_DE_LEITURA } from '@/lib/modulos';
+import { moduloDaRota, moduloDoEndereco, TELAS_DE_LEITURA } from '@/lib/modulos';
 import { escolherUnidade, lerUnidadeDeConsulta, lerUnidadeGuardada } from '@/lib/unidade-de-trabalho';
 
 export const Route = createFileRoute('/_app')({
-  beforeLoad: async ({ context, location }) => {
-    const dados = await context.queryClient.ensureQueryData(consultaEu);
+  beforeLoad: async ({ context, location, abortController, preload }) => {
+    // 6.244.2: a aba no modo de um módulo em desenvolvimento que saiu das rotas dele volta ao real antes de tudo (o `eu` abaixo já é o da conta)
+    // (o preload de outra rota, com o mouse sobre um link, não tira a aba do modo)
+    if (!preload) sairDoModuloSeSaiu(context.queryClient, location.pathname);
+    let dados = await context.queryClient.ensureQueryData(consultaEu);
     // quem colou o endereço de uma publicação sem estar logado cai nela depois de entrar (6.102.5)
     // sem sessão: a entrada abre clara, mesmo que este aparelho tenha guardado o Escuro
     if (!dados) esquecerTemaDoAparelho();
@@ -34,6 +41,10 @@ export const Route = createFileRoute('/_app')({
     if (consumirEncerrado()) throw redirect({ to: '/', search: { aviso: 'laboratorio-encerrado' } });
     // entrou com a senha provisória: nada abre antes de criar a senha
     if (dados.trocarSenha) throw redirect({ to: '/criar-senha' });
+    // a rota é de um módulo em desenvolvimento a que esta conta foi liberada: entra no modo de teste dele (ou pede o perfil de teste) antes de a tela ser desenhada
+    const entrada = await entrarNoModuloDaRota(context.queryClient, location.pathname, dados, { preload, abortada: () => abortController.signal.aborted });
+    if (!entrada.dados) throw redirect({ to: '/entrar', search: {} });
+    dados = entrada.dados;
     // a unidade em que as telas trabalham: a de consulta escolhida nesta aba, a última escolhida neste navegador (se ainda vale) ou a do papel mais baixo; sem nenhuma, a orientação
     const unidade = escolherUnidade(dados, lerUnidadeGuardada(), lerUnidadeDeConsulta());
     if (!unidade) throw redirect({ to: '/sem-lotacao' });
@@ -48,14 +59,31 @@ export const Route = createFileRoute('/_app')({
     if (modulo?.id === 'peculio' && primeiro !== 'consulta' && !temAssunto(eu, 'peculio') && !['pesquisar', 'militar'].includes(segundo)) throw redirect({ to: '/', search: { aviso: 'outro-papel' } });
     // numa unidade só de consulta a Confecção abre só nas telas de leitura: as outras (Militares, Turnos, Escalas, Feriados, Escala dos oficiais, Configurações) levam à entrada da Confecção, o Efetivo do dia (6.232)
     if (eu.soConsulta && modulo?.id === 'escalas' && !TELAS_DE_LEITURA.has((location.pathname.split('/')[1] ?? '').toLowerCase())) throw redirect({ to: '/efetivo-por-dia' });
-    return { eu };
+    return { eu, escolherPerfilDe: entrada.escolherPerfilDe };
   },
   component: Casca,
 });
 
 function Casca() {
-  const { eu } = Route.useRouteContext();
+  const { eu, escolherPerfilDe } = Route.useRouteContext();
   const local = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  // rede de segurança: a tela que aparece não é do módulo em que a aba está testando (uma navegação interrompida deixou o modo ligado): a aba volta ao real
+  const router = useRouter();
+  useEffect(() => {
+    if (!moduloEmTeste() || moduloDaRota(local.pathname) === moduloEmTeste()) return;
+    sairDoModuloSeSaiu(queryClient, local.pathname);
+    void router.invalidate();
+  }, [local.pathname, queryClient, router]);
+  // o 404 "em desenvolvimento" do real (6.244.2: a aba com o `eu` velho): o `eu` é lido de novo e a pessoa volta à tela inicial
+  useEffect(() => {
+    definirAoEuVelho(() => {
+      queryClient.removeQueries({ queryKey: consultaEu.queryKey });
+      void navigate({ to: '/', ignoreBlocker: true });
+    });
+    return () => definirAoEuVelho(null);
+  }, [queryClient, navigate]);
   // cada entrada numa carta da tela inicial é contada, por qualquer caminho (6.102.2)
   useContarEntradas();
   // o clique que soa nos botões com peso (6.102.9), só na tela inicial (6.196)
@@ -69,7 +97,8 @@ function Casca() {
   }, [eu.usuario.id, eu.tema]);
   const modulo = moduloDoEndereco(local.pathname, local.search as Record<string, unknown>);
   // o trilho é do módulo em que a pessoa está; na tela inicial e na Minha ficha não há
-  const comTrilho = modulo !== null && modulo.itens.length > 0;
+  // (sem o trilho enquanto se escolhe o perfil de teste do módulo: ele pediria dados do real, que o módulo em desenvolvimento recusa)
+  const comTrilho = !escolherPerfilDe && modulo !== null && modulo.itens.length > 0;
   const [menuAberto, setMenuAberto] = useState(false);
   // o Laboratório (6.59): a faixa no alto de toda tela, e o atributo na página inteira (o que gruda no alto desce a altura da faixa)
   const emLaboratorio = useModoLaboratorio();
@@ -123,7 +152,7 @@ function Casca() {
 
   return (
     <ProvedorDeResposta>
-    <ProvedorDaFila key={eu.usuario.id} usuarioId={eu.usuario.id}>
+    <ProvedorDaFila key={eu.usuario.id} usuarioId={eu.usuario.id} ocorrenciasEmDesenvolvimento={Boolean(eu.modulos?.emDesenvolvimento.includes('ocorrencias'))}>
     <JustificarPassado>
     <ProvedorDeAjuda>
     {emLaboratorio && <Faixa />}
@@ -148,7 +177,8 @@ function Casca() {
           {eu.soConsulta && modulo?.id === 'escalas' && <FaixaSoConsulta unidade={eu.unidade.sigla} />}
           {/* a pesquisa do Pecúlio e a seleção vivem aqui, acima das rotas: abrir a ficha de um militar e voltar não as perde; sair do módulo as zera */}
           <PesquisaDoPeculio ativa={modulo?.id === 'peculio'}>
-            <Outlet />
+            {/* módulo em desenvolvimento sem perfil de teste (6.244.2): a escolha vem no lugar da tela; escolher liga o modo e a tela abre com os dados de teste, desistir leva à tela inicial */}
+            {escolherPerfilDe ? <EscolherPerfil aberto modulo={escolherPerfilDe} aoEscolher={() => {}} aoFechar={() => void navigate({ to: '/', ignoreBlocker: true })} /> : <Outlet />}
           </PesquisaDoPeculio>
         </main>
       </div>

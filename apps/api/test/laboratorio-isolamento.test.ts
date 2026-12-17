@@ -4,7 +4,7 @@ import { criarApp } from '../src/app.ts';
 import { bancoDoEspelho } from '../src/laboratorio/banco-do-espelho.ts';
 import { ESCOLHA_UM_PERFIL, FORA_DO_LABORATORIO, SO_NO_LABORATORIO } from '../src/laboratorio/rotas-lab.ts';
 import { hojeRecife } from '../src/datas.ts';
-import { URL_BASE, entrarComo, montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
+import { URL_BASE, entrarComo, liberarNoModulo, montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
 import { formulario, planilha } from './planilha-teste.ts';
 
 // 6.59, Task 2: o sistema sobre o espelho, com o isolamento provado. Dados fictícios (D7).
@@ -41,6 +41,7 @@ async function instantaneo(schema: string): Promise<Record<string, string>> {
 
 beforeAll(async () => {
   api = await montarApi(({ banco, auth }) => (hono = criarApp({ banco, auth, limiteDeBuscas: Infinity })), { espelho: true });
+  await liberarNoModulo(api, 'laboratorio');
   for (const p of (await (await api.pedir('semPapel', 'GET', '/api/laboratorio/perfis')).json()) as { perfilId: string; nivel: string }[]) perfil[p.nivel] ??= p.perfilId;
   const un = async (sigla: string) => (await api.banco.query<{ id: string }>('select id from laboratorio.unidade where sigla = $1', [sigla])).rows[0]!.id;
   labGb = await un('2º GB');
@@ -120,6 +121,7 @@ describe('as recusas dos dois lados', () => {
   /** Uma conta fictícia com sessão aberta e perfil escolhido, e o pedido ao Laboratório feito com o cookie dela. */
   async function contaNoLaboratorio(matricula: string, nome: string) {
     const pessoa = await entrarComo(api, { matricula, nome });
+    await liberarNoModulo(api, 'laboratorio', [pessoa.militarId]);
     expect((await pessoa.pedir('PUT', '/api/laboratorio/perfil', { perfilId: perfil.gestor })).status).toBe(200);
     const cookie = (await api.app.request(`${URL_BASE}/api/auth/sign-in/email`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Origin: URL_BASE }, body: JSON.stringify({ email: `${nome.toLowerCase()}@exemplo.test`, password: 'senha-de-teste-123' }),

@@ -2,8 +2,7 @@
 import type { CartaContada, ModuloEmEvidencia } from 'contratos';
 import type { EstadoDaCartaDaEnquete } from '@/api/enquete';
 import { ehAdministrador, temAssunto, type Eu } from '@/api/eu';
-import { laboratorioAberto } from '@/laboratorio/modo';
-import { MODULOS, type IdModulo, type Modulo } from '@/lib/modulos';
+import { MODULOS, vePelaSituacao, type IdModulo, type Modulo } from '@/lib/modulos';
 
 export type TamanhoDaCarta = 'grande' | 'largo' | 'normal';
 const TAMANHO_DA_ENQUETE: Record<EstadoDaCartaDaEnquete, TamanhoDaCarta> = { pendente: 'grande', votado: 'normal', oficial: 'largo' };
@@ -36,8 +35,8 @@ export function cartasDaInicial(eu: Eu, emLaboratorio: boolean, acessos: Partial
   // a ordenação é estável: o empate (e quem não tem acesso) segue a ordem padrão
   const modulos: Carta['modulo'][] = ordemDe(eu).map((id) => MODULOS.find((m) => m.id === id)!).filter((m) => m.ve(eu)).sort((a, b) => usos(b) - usos(a));
   if (!emLaboratorio && ehAdministrador(eu)) modulos.push('retornos');
-  // fechado (6.213), a carta do Laboratório não existe; reabrir é a constante `LABORATORIO_ABERTO`
-  if (!emLaboratorio && laboratorioAberto()) modulos.push('laboratorio');
+  // o Laboratório é um módulo sempre em desenvolvimento (6.244.2): a carta é do administrador e dos liberados
+  if (!emLaboratorio && vePelaSituacao(eu, 'laboratorio')) modulos.push('laboratorio');
   const idDe = (m: Carta['modulo']) => (typeof m === 'string' ? m : m.id);
   // a evidência: só o que a pessoa vê, uma vez cada, na ordem em que o servidor mandou; sai do uso, e não conta para o tamanho dele
   const ateDe = new Map(emLaboratorio ? [] : evidencias.map((e) => [e.modulo as string, e.ate] as const));

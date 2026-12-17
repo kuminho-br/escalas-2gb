@@ -1,5 +1,5 @@
 import type { LinkProps } from '@tanstack/react-router';
-import type { CartaContada } from 'contratos';
+import type { CartaContada, IdDoModuloComSituacao } from 'contratos';
 import {
   CalendarCheck,
   CalendarDays,
@@ -35,7 +35,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { ehAdministrador, ehGestorNaUnidade, ehGestorOuAdministrador, ehMilitarComum, temAssunto, type Eu, type EuDaApi } from '@/api/eu';
-import { emLaboratorio } from '@/laboratorio/modo';
 import { mesPorExtenso } from '@/lib/saudacao';
 
 /** O nome do mês de um 'aaaa-mm' ('2026-12' -> 'dezembro'). */
@@ -72,7 +71,7 @@ const foraDaConsulta = (eu: Eu | EuDaApi) => !soConsulta(eu);
 /** As telas de escala que abrem numa unidade só de consulta (a Confecção só lê nelas); o primeiro trecho do endereço de cada uma. */
 export const TELAS_DE_LEITURA = new Set(['grade', 'escala-do-mes', 'efetivo-por-dia', 'efetivo-do-dia', 'painel-do-mes', 'voluntariado', 'cotas']);
 
-export const MODULOS: Modulo[] = [
+const MODULOS_SEM_SITUACAO: Modulo[] = [
   {
     id: 'escalas',
     nome: 'Confecção de escalas',
@@ -153,14 +152,14 @@ export const MODULOS: Modulo[] = [
     ve: (eu) => Boolean(eu.militar),
     itens: [],
   },
-  // as Instruções (6.88): no real, e não no Laboratório (6.205), para quem é militar ou tem a competência Instrução. "Esta semana" é de todos; o cronograma é da gestão da unidade (a linha) e o painel e o registro, de quem cuida do assunto Instrução
+  // as Instruções (6.88), com a situação do módulo (6.244), para quem é militar ou tem a competência Instrução. "Esta semana" é de todos; o cronograma é da gestão da unidade (a linha) e o painel e o registro, de quem cuida do assunto Instrução
   {
     id: 'instrucoes',
     nome: 'Instruções',
     situacao: () => 'O que estudar e quem leu',
     rota: '/instrucoes',
     icone: GraduationCap,
-    ve: (eu) => !emLaboratorio() && (Boolean(eu.militar) || temAssunto(eu, 'instrucao')),
+    ve: (eu) => Boolean(eu.militar) || temAssunto(eu, 'instrucao'),
     itens: [[
       { nome: 'Esta semana', icone: GraduationCap, para: '/instrucoes', exato: true },
       // de quem cuida do assunto e de quem está de serviço hoje na unidade da lotação (o adjunto ou quem o substitui, 6.117)
@@ -169,14 +168,14 @@ export const MODULOS: Modulo[] = [
       { nome: 'Painel', icone: PieChart, para: '/instrucoes/painel', ve: (eu) => temAssunto(eu, 'instrucao') },
     ]],
   },
-  // o quiz da instrução (6.118): no real, e não no Laboratório (6.205); o militar entra na sala e quem pode conduzir abre a dela
+  // o quiz da instrução (6.118): segue a situação das Instruções (6.244); o militar entra na sala e quem pode conduzir abre a dela
   {
     id: 'quiz',
     nome: 'Quiz da instrução',
     situacao: () => 'Ao vivo no fim da instrução',
     rota: '/quiz',
     icone: Gauge,
-    ve: (eu) => !emLaboratorio() && (Boolean(eu.militar) || temAssunto(eu, 'instrucao')),
+    ve: (eu) => Boolean(eu.militar) || temAssunto(eu, 'instrucao'),
     itens: [[
       { nome: 'Salas', icone: Gauge, para: '/quiz', exato: true },
       { nome: 'Acervo', icone: Layers, para: '/quiz/acervo', ve: (eu) => temAssunto(eu, 'instrucao') },
@@ -217,6 +216,42 @@ export const MODULOS: Modulo[] = [
   // o painel das configurações gerais (entrega 6.26): todos abrem, e cada seção só aparece para quem a vê; as configurações da escala ficam no módulo de escalas
   { id: 'configuracoes', nome: 'Configurações', situacao: () => 'Suas preferências', rota: '/configuracoes', icone: Settings, ve: () => true, itens: [] },
 ];
+
+/**
+ * A situação do módulo (6.244): publicado, todos veem; em desenvolvimento, só quem foi liberado (o administrador, todos). Sem a lista `modulos` (resposta antiga) vale publicado. No Laboratório o `eu` é o do
+ * perfil de teste, que nunca traz módulo em desenvolvimento: lá tudo é visível.
+ */
+export function vePelaSituacao(eu: Eu | EuDaApi, id: IdDoModuloComSituacao): boolean {
+  const m = eu.modulos;
+  if (!m || !m.emDesenvolvimento.includes(id)) return true;
+  return m.liberado.includes(id);
+}
+
+/**
+ * Os ids do site e os da lista de situações (contratos) andam juntos: o Quiz segue a situação das Instruções, e as Configurações são sempre publicadas. Um id novo num lado sem o outro faz esta
+ * linha deixar de compilar (o tipo vira `never`).
+ */
+type Igual<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+export const IDS_DOS_MODULOS_CONFEREM: Igual<Exclude<IdModulo, 'quiz' | 'configuracoes'>, Exclude<IdDoModuloComSituacao, 'laboratorio'>> = true;
+
+/** O id da situação que vale para o módulo do site; `null`: sem situação (sempre publicado). */
+const idDaSituacao = (id: IdModulo): IdDoModuloComSituacao | null => (id === 'configuracoes' ? null : id === 'quiz' ? 'instrucoes' : id);
+
+/** Os módulos, cada um com o `ve` passando antes pela situação dele. */
+export const MODULOS: Modulo[] = MODULOS_SEM_SITUACAO.map((m) => {
+  const situacao = idDaSituacao(m.id);
+  return situacao ? { ...m, ve: (eu) => vePelaSituacao(eu, situacao) && m.ve(eu) } : m;
+});
+
+/** A linha da carta de um módulo em desenvolvimento para quem foi liberado (6.244.2): a carta não consulta o módulo no real. */
+export const SITUACAO_EM_DESENVOLVIMENTO = 'Em desenvolvimento: abre com dados de teste.';
+
+/** O módulo em desenvolvimento a que a rota pertence (`/instrucoes*` e `/quiz*`: Instruções; `/ocorrencias*`: Ocorrências); o resto, `null`. */
+export function moduloDaRota(pathname: string): IdDoModuloComSituacao | null {
+  const primeiro = (pathname.split('/')[1] ?? '').toLowerCase();
+  if (primeiro === 'instrucoes' || primeiro === 'quiz') return 'instrucoes';
+  return primeiro === 'ocorrencias' ? 'ocorrencias' : null;
+}
 
 const porId = (id: IdModulo) => MODULOS.find((m) => m.id === id)!;
 /** O primeiro trecho do endereço de cada tela e o módulo dela (as fichas em /militares dependem da origem). */

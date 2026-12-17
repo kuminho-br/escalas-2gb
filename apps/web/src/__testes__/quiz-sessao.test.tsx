@@ -348,17 +348,15 @@ describe('o módulo e as salas', () => {
   // 6.245.1: quem conduz escolhe entre os baralhos que a unidade vê, por pasta do acervo
   const GRUPOS = (podeMexer: boolean): GrupoDeBaralhos[] => [{ pastaId: 'p1', pasta: 'Salvamento', podeMexer, baralhos: [{ id: 'b1', pastaId: 'p1', nome: 'Abordagem', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', cartoes: 4, copia: null, usadoEm: null }] }];
 
-  // 6.205, Review Focus 2
-  it('no Laboratório o módulo não aparece, o endereço volta ao início e a tela inicial nem pergunta pelas salas', async () => {
+  // 6.244.2: o Quiz voltou ao espelho (o Laboratório e o modo de teste dos módulos em desenvolvimento), sobre os dados de teste
+  it('no Laboratório o módulo abre, e os pedidos vão ao espelho (/api/lab), nunca ao real', async () => {
     entrarNoModo();
     const f = simularApi({ '/api/lab/eu': { status: 200, corpo: EU_EXEMPLO }, '/api/lab/quiz/salas-abertas': { status: 200, corpo: [SALA] } });
     const router = abrir('/quiz');
-    expect(await screen.findByText('Essa área é de outro nível de acesso.')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/');
-    await cartasProntas();
-    expect(screen.queryByRole('link', { name: /Quiz da instrução/ })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Quiz aberto' })).toBeNull();
-    expect(chamadasA(f, 'GET /api/lab/quiz/salas-abertas')).toBe(0);
+    await waitFor(() => expect(chamadasA(f, 'GET /api/lab/quiz/salas-abertas')).toBeGreaterThan(0));
+    expect(router.state.location.pathname).toBe('/quiz');
+    expect(screen.queryByText('Essa área é de outro nível de acesso.')).toBeNull();
+    expect(chamadasA(f, 'GET /api/quiz/salas-abertas')).toBe(0);
   });
 
   it('no real, a carta do quiz está na tela inicial e, sem sala aberta, não há chamada', async () => {
