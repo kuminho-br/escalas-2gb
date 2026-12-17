@@ -191,12 +191,13 @@ export const importadorCotas: Importador<Plano> = {
     const pares = new Map(lidas.map((x) => [`${x.mes}|${x.servicoId}`, { mes: x.mes, servicoId: x.servicoId }] as const));
     if (pares.size) {
       const lista = [...pares.values()];
-      const { rows } = await tx.query<{ servico_id: string; mes: string; v: string }>(
-        `select p.servico_id::text as servico_id, to_char(p.mes, 'YYYY-MM') as mes, ${chaveDaCotaSql('p.servico_id', '$2::uuid', 'p.mes')}::text as v
-           from unnest($1::uuid[], $3::date[]) as p(servico_id, mes)`,
+      // volta só a posição do par e a chave (a posição, no lugar de repetir o serviço e o mês, mantém pequeno o que a leitura traz)
+      const { rows } = await tx.query<{ i: number; v: string }>(
+        `select p.i::int as i, ${chaveDaCotaSql('p.servico_id', '$2::uuid', 'p.mes')}::text as v
+           from unnest($1::uuid[], $3::date[]) with ordinality as p(servico_id, mes, i)`,
         [lista.map((p) => p.servicoId), unidadeId, lista.map((p) => mesParaData(p.mes))],
       );
-      const vale = new Map(rows.map((r) => [`${r.mes}|${r.servico_id}`, r.v] as const));
+      const vale = new Map(rows.map((r) => [`${lista[r.i - 1]!.mes}|${lista[r.i - 1]!.servicoId}`, r.v] as const));
       for (const x of lidas) x.vale = vale.get(`${x.mes}|${x.servicoId}`)!;
     }
 
