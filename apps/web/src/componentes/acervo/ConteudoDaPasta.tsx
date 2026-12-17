@@ -1,14 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ROTULO_DA_TAG, type BaralhoDoQuiz, type ConteudoDaPasta, type MaterialNoAcervo, type QuemCriou } from 'contratos';
-import { ArrowDown, ArrowUp, ExternalLink, FileUp, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Ellipsis, ExternalLink, FileUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { apagarMaterial, apagarPasta, criarPasta, ordenarMateriais, renomearPasta } from '@/api/acervo';
+import { adaptarNome, apagarMaterial, apagarPasta, criarPasta, deixarDeEspalhar, destravarAdaptacao, espalhar, ordenarMateriais, renomearPasta, travarAdaptacao, voltarAoNomeDeCima } from '@/api/acervo';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaDeBaixo, criarBaralho } from '@/api/quiz';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/componentes/ui/dropdown-menu';
 import { Etiqueta } from '@/componentes/ui/etiqueta';
 import { BaralhosDeBaixo } from '@/componentes/quiz/BaralhosDeBaixo';
 import { CargaPorPlanilha } from '@/componentes/quiz/CargaPorPlanilha';
@@ -27,7 +28,7 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const confirmar = useConfirmar();
-  const [janela, setJanela] = useState<'pasta' | 'renomear' | 'material' | 'baralho' | null>(null);
+  const [janela, setJanela] = useState<'pasta' | 'renomear' | 'adaptar' | 'material' | 'baralho' | null>(null);
   const [editando, setEditando] = useState<MaterialNoAcervo | null>(null);
   const { pasta, podeMontar } = conteudo;
   const navigate = useNavigate();
@@ -47,6 +48,32 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
       </section>
     );
   }
+  const aoGravar = (fn: () => Promise<unknown>, texto?: string) => async () => {
+    try {
+      await fn();
+      if (texto) avisar({ texto });
+    } catch (e) {
+      falhou(e);
+    }
+  };
+  const podeEspalhar = podeMontar && pasta.deBaixo && !pasta.espalhadaAquiId;
+  // travar pede uma pasta que a unidade vê sem montar: a de baixo só depois de espalhada
+  const podeTravar = !pasta.deBaixo || pasta.espalhadaPor !== null;
+  const menuDaPasta = (pasta.podeAdaptar || podeTravar || podeEspalhar || pasta.espalhadaAquiId) && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="discreto" size="icon-sm" aria-label="Ações da pasta"><Ellipsis aria-hidden className="size-4" /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-52">
+        {pasta.podeAdaptar && <DropdownMenuItem onSelect={() => setJanela('adaptar')}>Adaptar nome</DropdownMenuItem>}
+        {pasta.podeAdaptar && pasta.adaptadaAqui && <DropdownMenuItem onSelect={() => void aoGravar(() => voltarAoNomeDeCima(queryClient, unidadeId, pasta.id), 'Voltou ao nome de cima.')()}>Voltar ao nome de cima</DropdownMenuItem>}
+        {podeTravar && !pasta.travadaAqui && <DropdownMenuItem onSelect={() => void aoGravar(() => travarAdaptacao(queryClient, unidadeId, pasta.id), 'Adaptação travada para as unidades de baixo.')()}>Travar adaptação</DropdownMenuItem>}
+        {podeTravar && pasta.travadaAqui && <DropdownMenuItem onSelect={() => void aoGravar(() => destravarAdaptacao(queryClient, unidadeId, pasta.id), 'Adaptação destravada.')()}>Destravar adaptação</DropdownMenuItem>}
+        {podeEspalhar && <DropdownMenuItem onSelect={() => void aoGravar(() => espalhar(queryClient, unidadeId, { pastaId: pasta.id }), 'Pasta espalhada para as suas unidades.')()}>Espalhar</DropdownMenuItem>}
+        {pasta.espalhadaAquiId && <DropdownMenuItem onSelect={() => void aoGravar(() => deixarDeEspalhar(queryClient, pasta.espalhadaAquiId!), 'Deixou de espalhar.')()}>Deixar de espalhar</DropdownMenuItem>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
   // criar dentro de uma pasta de baixo a API não aceita (só dentro da da unidade ou de cima)
   const podeCriar = podeMontar && !pasta.deBaixo;
   const apagarEssaPasta = async () => {
@@ -84,7 +111,11 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
         <div className="min-w-0 flex-1">
           <h2 id="pasta-aberta" className="font-cond text-bloco font-semibold">{pasta.nome}</h2>
           <p className="text-apoio text-apagado">{`Pasta de ${quemCriouEmTexto(pasta.quemCriou)}`}</p>
+          {pasta.nomeOriginal && <p className="text-apoio text-apagado">{`Adaptada pela ${pasta.adaptadoPor} · original: ${pasta.nomeOriginal}`}</p>}
+          {pasta.travada && <p className="text-apoio text-apagado">{`Adaptação travada pela ${pasta.travadaPor}`}</p>}
+          {pasta.espalhadaPor && <p className="text-apoio text-apagado">{`Espalhada pela ${pasta.espalhadaPor} · de ${pasta.dona}`}</p>}
         </div>
+        {podeMontar && menuDaPasta}
         {pasta.podeMudar && (
           <>
             <Button type="button" variant="discreto" onClick={() => setJanela('renomear')}><Pencil aria-hidden />Renomear</Button>
@@ -110,6 +141,9 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
                   <ExternalLink aria-hidden className="size-4 shrink-0 text-apagado" />
                 </a>
                 {m.deBaixo && <Etiqueta tipo="neutra">de baixo</Etiqueta>}
+                {m.espalhadoPor && <Etiqueta tipo="neutra">{`espalhado pela ${m.espalhadoPor}`}</Etiqueta>}
+                {podeMontar && m.deBaixo && !m.espalhadoAquiId && <Button type="button" variant="discreto" aria-label={`Espalhar ${m.titulo}`} onClick={() => void aoGravar(() => espalhar(queryClient, unidadeId, { materialId: m.id }), 'Material espalhado para as suas unidades.')()}>Espalhar</Button>}
+                {m.espalhadoAquiId && <Button type="button" variant="discreto" aria-label={`Deixar de espalhar ${m.titulo}`} onClick={() => void aoGravar(() => deixarDeEspalhar(queryClient, m.espalhadoAquiId!), 'Deixou de espalhar.')()}>Deixar de espalhar</Button>}
                 {m.podeMudar && (
                   <>
                     {pasta.podeMudar && conteudo.materiais.length > 1 && (
@@ -140,6 +174,7 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
       {podeCriar && <DeBaixo unidadeId={unidadeId} pasta={{ id: pasta.id, nome: pasta.nome }} />}
       {janela === 'pasta' && <NovaPastaJanela unidadeId={unidadeId} paiId={pasta.id} aoFechar={() => setJanela(null)} />}
       {janela === 'renomear' && <JanelaDoNome titulo="Renomear a pasta" rotulo="Nome da pasta" verbo="Salvar" inicial={pasta.nome} aoFechar={() => setJanela(null)} aoGravar={async (nome) => void (await renomearPasta(queryClient, pasta.id, nome))} />}
+      {janela === 'adaptar' && <JanelaDoNome titulo="Adaptar o nome" rotulo="Nome para a sua unidade e as de baixo" verbo="Adaptar" inicial={pasta.nome} aoFechar={() => setJanela(null)} aoGravar={async (nome) => void (await adaptarNome(queryClient, unidadeId, pasta.id, nome))} />}
       {janela === 'material' && <JanelaDoMaterial unidadeId={unidadeId} pastaId={pasta.id} aoFechar={() => setJanela(null)} />}
       {editando && <JanelaDoMaterial unidadeId={unidadeId} pastaId={pasta.id} material={editando} aoFechar={() => setEditando(null)} />}
       {janela === 'baralho' && <JanelaDoNome titulo="Novo baralho" rotulo="Nome do baralho" verbo="Criar o baralho" aoFechar={() => setJanela(null)} aoGravar={async (nome) => void (await criarBaralho(queryClient, { pastaId: pasta.id, nome, unidadeId }))} />}

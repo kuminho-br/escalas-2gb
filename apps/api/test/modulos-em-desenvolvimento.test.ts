@@ -60,6 +60,27 @@ describe('o real recusa o módulo em desenvolvimento', () => {
       await recusa(await api.pedir(quem, 'GET', '/api/quiz/baralhos'));
       await recusa(await api.pedir(quem, 'GET', `/api/unidades/${sb}/acervo`));
       await recusa(await api.pedir(quem, 'POST', `/api/unidades/${sb}/acervo/pastas`, { nome: 'Salvamento', pastaPaiId: null }));
+      // todas as rotas do acervo (6.245.1 e 6.245.2) estão sob o guarda das Instruções
+      const outro = '00000000-0000-4000-8000-000000000002';
+      for (const [metodo, caminho] of [
+        ['GET', `/api/unidades/${sb}/acervo/busca?q=nos`],
+        ['PATCH', `/api/acervo/pastas/${outro}`],
+        ['DELETE', `/api/acervo/pastas/${outro}`],
+        ['POST', `/api/unidades/${sb}/acervo/materiais`],
+        ['PATCH', `/api/acervo/materiais/${outro}`],
+        ['DELETE', `/api/acervo/materiais/${outro}`],
+        ['PUT', `/api/acervo/pastas/${outro}/ordem`],
+        ['PUT', `/api/unidades/${sb}/acervo/pastas/${outro}/nome`],
+        ['DELETE', `/api/unidades/${sb}/acervo/pastas/${outro}/nome`],
+        ['POST', `/api/unidades/${sb}/acervo/pastas/${outro}/trava`],
+        ['DELETE', `/api/unidades/${sb}/acervo/pastas/${outro}/trava`],
+        ['POST', `/api/unidades/${sb}/acervo/espalhar`],
+        ['DELETE', `/api/acervo/espalhados/${outro}`],
+      ] as const) {
+        const r = await api.pedir(quem, metodo, caminho, metodo === 'GET' || metodo === 'DELETE' ? undefined : {});
+        expect(r.status, `${quem} ${metodo} ${caminho}`).toBe(404);
+        expect(((await r.json()) as { erro: string }).erro, `${quem} ${metodo} ${caminho}`).toBe(FRASE);
+      }
       await recusa(await api.pedir(quem, 'GET', '/api/arquivos/00000000-0000-4000-8000-000000000001'));
     }
   });
