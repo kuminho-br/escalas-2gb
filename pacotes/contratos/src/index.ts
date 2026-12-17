@@ -45,3 +45,4 @@ export * from './ocorrencias.ts';
 export * from './ocorrencias-cadastros.ts';
 export * from './ocorrencias-consultas.ts';
 export * from './trafego.ts';
+export * from './modulos.ts';
