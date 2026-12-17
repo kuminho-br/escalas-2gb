@@ -8,7 +8,7 @@ import type { FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { CABECALHO_PRESO, COLUNA_PRESA_ESQUERDA, useSombraDaRolagem } from '@/lib/tabela-com-rolagem';
 import { cn } from '@/lib/utils';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
-import { dicaDaNota, MarcaDeNota } from '@/componentes/militares/MarcaDeNota';
+import { dicaDaNota, ETIQUETA_PEQUENA_NO_CELULAR, FAIXA_DE_NOTA, MarcaDeNota } from '@/componentes/militares/MarcaDeNota';
 import { MarcaDeMotorista, marcaDeMotorista } from '@/componentes/grade/MarcaDeMotorista';
 import { BarraComparativa } from './BarraComparativa';
 import type { EscolhaNaTabela } from '@/componentes/permutas/escolha-da-permuta';
@@ -87,12 +87,12 @@ const PASSO_DA_MARCA = 'motion-safe:group-hover/nome:translate-x-0.5 motion-safe
  * celular, onde
  * a matrícula não aparece, a patente e a marca dividem a primeira linha, e o nome fica embaixo.
  */
-function PrimeiraLinha({ linha, cheia, apagado, trazidoPor, comMarca, marcaDeNota, diaDeHoje, className }: { linha: LinhaDaGrade; cheia: boolean; apagado: boolean; trazidoPor?: string; comMarca: boolean; /** a bolinha de quem tem nota aberta, antes da patente (6.237) */ marcaDeNota?: MarcasDeNota[string]; diaDeHoje: string; className?: string }) {
+function PrimeiraLinha({ linha, cheia, apagado, trazidoPor, comMarca, className }: { linha: LinhaDaGrade; cheia: boolean; apagado: boolean; trazidoPor?: string; comMarca: boolean; className?: string }) {
   const externo = !!linha.externo;
   const patente = <span className="text-sm text-apagado">{linha.posto}</span>;
   return (
     <span data-nome-do-militar className={cn('col-start-1 row-start-1 flex items-baseline gap-1.5 whitespace-nowrap', externo && 'gap-1', externo && !comMarca && 'col-end-3 pr-4', className, cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-start max-md:justify-center max-md:gap-0', externo && cheia && 'max-md:flex-row max-md:flex-wrap max-md:content-center max-md:items-baseline max-md:justify-start max-md:gap-x-1')}>
-      {marcaDeNota ? <span className="inline-flex shrink-0 items-center gap-1.5"><MarcaDeNota marca={marcaDeNota} hoje={diaDeHoje} />{patente}</span> : patente}
+      {patente}
       <strong title={linha.nomeGuerra} className={cn('min-w-0 truncate text-[15px] leading-tight font-semibold', apagado && 'text-apagado', externo && cheia && 'max-md:order-last max-md:basis-full')}>{linha.nomeGuerra}</strong>
       {externo && (
         <span data-externo title={trazidoPor ? `Externo ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : undefined} className="inline-flex shrink-0 divide-x divide-linha rounded-[4px] border border-linha font-cond text-[11px] leading-4 font-semibold text-apagado">
@@ -120,7 +120,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
   grade: GradeDoMes;
   grupos: GrupoDaGrade[];
   maximos: { pjes: number; diarias: number };
-  /** as notas abertas por militar (6.237): a bolinha antes da patente; sem elas (ou com a rota falhando), a tabela é a de sempre */
+  /** as notas abertas das Escalas por militar (6.237, 6.248): a etiqueta no canto da placa e a faixa na borda; sem elas (ou com a rota falhando), a tabela é a de sempre */
   marcasDeNota?: MarcasDeNota;
   /** `linha`: a unidade da linha escolhida (o mesmo militar pode ter mais de uma linha, 6.121) */
   escolhida: { militarId: string; dia: string; linha?: string } | null;
@@ -272,23 +272,27 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
                         data-abrir-ficha
                         aria-label={`Abrir a ficha de ${l.posto} ${l.nomeGuerra}${marcasDeNota?.[l.militarId] ? `, nota aberta: ${dicaDaNota(marcasDeNota[l.militarId]!, diaDeHoje)}` : ''}${l.externo ? ', externo' : ''}${trazidoPor ? ` ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : ''}${marca ? `, motorista CNH ${marca.categoria}` : ''}`}
                         onClick={() => aoAbrirFicha(l.militarId)}
-                        className={cn('group/nome grid h-11 w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left outline-none hover:bg-vinho-texto/8 focus-visible:bg-vinho-texto/8 focus-visible:outline-2 focus-visible:outline-tinta focus-visible:-outline-offset-4', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2')}
+                        data-faixa-de-nota={marcasDeNota?.[l.militarId] ? '' : undefined}
+                        className={cn('group/nome grid h-11 w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left outline-none hover:bg-vinho-texto/8 focus-visible:bg-vinho-texto/8 focus-visible:outline-2 focus-visible:outline-tinta focus-visible:-outline-offset-4', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2', marcasDeNota?.[l.militarId] && FAIXA_DE_NOTA)}
                       >
-                        <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} comMarca={comMarca} marcaDeNota={marcasDeNota?.[l.militarId]} diaDeHoje={diaDeHoje} className="overflow-hidden" />
+                        <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} comMarca={comMarca} className="overflow-hidden" />
                         <SegundaLinha linha={l} cheia={cheia} />
                         {/* o canto de cima: o ícone da ficha (aparece ao passar o mouse ou com o foco) e, depois dele, a marca de motorista (6.162) */}
-                        <span data-canto className={cn('col-start-2 row-start-1 flex h-4 items-center justify-end gap-1.5', cheia && 'max-md:row-span-2 max-md:self-center')}>
+                        <span data-canto className={cn('col-start-2 row-start-1 flex min-h-4 items-center justify-end gap-1.5', cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-end max-md:justify-center max-md:gap-[3px] max-md:self-center')}>
                           <IdCard aria-hidden data-icone-da-ficha className={cn('size-4 text-vinho-texto opacity-0 transition-opacity group-hover/nome:opacity-100 group-focus-visible/nome:opacity-100', cheia && 'max-md:hidden')} />
+                          {/* a etiqueta da nota das Escalas (6.248): antes da marca de motorista, e não encolhe (quem corta é o nome); no celular em tela cheia fica em cima da marca, com 15 px */}
+                          <MarcaDeNota marca={marcasDeNota?.[l.militarId]} hoje={diaDeHoje} className={cheia ? ETIQUETA_PEQUENA_NO_CELULAR : undefined} />
                           <MarcaDeMotorista linha={l} cheia={cheia} className={PASSO_DA_MARCA} />
                         </span>
                         {l.saldos && <span className={cn('col-start-2 row-start-2 self-center', cheia && 'max-md:hidden')}><CotaDeSaldo key={grade.mes} feitos={l.saldos.feitos} total={l.saldos.total} /></span>}
                       </button>
                     ) : (
-                      <div className={cn('grid h-11 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2')}>
-                        <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} comMarca={comMarca} marcaDeNota={marcasDeNota?.[l.militarId]} diaDeHoje={diaDeHoje} />
+                      <div data-faixa-de-nota={marcasDeNota?.[l.militarId] ? '' : undefined} className={cn('grid h-11 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2', marcasDeNota?.[l.militarId] && FAIXA_DE_NOTA)}>
+                        <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} comMarca={comMarca} />
                         <SegundaLinha linha={l} cheia={cheia} />
-                        {comMarca && (
-                          <span data-canto className={cn('col-start-2 row-start-1 flex h-4 items-center justify-end gap-1.5', cheia && 'max-md:row-span-2 max-md:self-center')}>
+                        {(comMarca || marcasDeNota?.[l.militarId]) && (
+                          <span data-canto className={cn('col-start-2 row-start-1 flex min-h-4 items-center justify-end gap-1.5', cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-end max-md:justify-center max-md:gap-[3px] max-md:self-center')}>
+                            <MarcaDeNota marca={marcasDeNota?.[l.militarId]} hoje={diaDeHoje} className={cheia ? ETIQUETA_PEQUENA_NO_CELULAR : undefined} />
                             <MarcaDeMotorista linha={l} cheia={cheia} />
                           </span>
                         )}
