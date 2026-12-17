@@ -7,7 +7,7 @@ import { acumular, consultaCandidatos, desfazerResolucao, escalar, escalarResolv
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
 import { GrupoRecolhivel } from '@/componentes/GrupoRecolhivel';
-import { FAIXA_DE_NOTA_NA_LISTA, MarcaDeNota, TextoDaNota, useMarcasDeNota, useNotaMostrada } from '@/componentes/militares/MarcaDeNota';
+import { FAIXA_DE_NOTA_NA_LISTA, NotaNaLista, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { Selecao } from '@/componentes/Selecao';
@@ -33,7 +33,6 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   const mes = vaga.data.slice(0, 7);
   const candidatos = useQuery(consultaCandidatos(escalaId, unidadeId, mes, { data: vaga.data, inicio: vaga.inicio, fim: vaga.fim, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }));
   // 6.237: a bolinha de quem tem nota aberta, ao lado do nome; uma consulta para a lista toda (a busca e a chave não a refazem). Nada bloqueia a escalação
-  const [notaAberta, alternarNota] = useNotaMostrada();
   const marcas = useMarcasDeNota(candidatos.data ? [...(candidatos.data.aptos ?? []), ...(candidatos.data.acumular ?? []), ...(candidatos.data.emChoque ?? [])].map((c) => c.militarId) : []);
   const dia0 = hoje();
   const [busca, setBusca] = useState('');
@@ -146,8 +145,6 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
           {c.noTurno && <span className="text-apoio font-medium text-pendencia">No turno, sem função</span>}
           <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden={acao ? undefined : true}>{acao ?? 'Escolher'}</span>
         </button>
-        {/* a etiqueta fica fora do botão da linha (botão dentro de botão não vale): tocar nela mostra a nota e não escala */}
-        <MarcaDeNota marca={marcas[c.militarId]} hoje={dia0} aoTocar={() => alternarNota(c.militarId)} aberta={notaAberta === c.militarId} />
         {servicos.length === 1 && faixaTemMaisDeUmServico && (
           <span role="img" aria-label={`Serviço de ${c.nomeGuerra}: ${servicos[0]!.nome}`} className="flex h-(--altura-controle) w-28 shrink-0 items-center rounded-controle border border-encaixe bg-superficie px-3 text-corpo">
             <span className="truncate">{servicos[0]!.nome}</span>
@@ -158,7 +155,8 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
             {servicos.map((s) => <option key={s.turnoId} value={s.turnoId}>{s.nome}</option>)}
           </Selecao>
         )}
-        {marcas[c.militarId] && notaAberta === c.militarId && <TextoDaNota marca={marcas[c.militarId]!} hoje={dia0} />}
+        {/* a primeira nota à vista, embaixo do item (6.249): só texto, o clique na linha segue escalando */}
+        <NotaNaLista marca={marcas[c.militarId]} hoje={dia0} />
       </li>
     );
   };
@@ -219,14 +217,13 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
                       <span className="text-xs text-apagado">hoje em {c.vaga}</span>
                       <span className="ml-auto text-apoio font-medium text-vinho-texto">{mesmoAssim ? 'Acumular mesmo assim' : 'Acumular'}</span>
                     </button>
-                    <MarcaDeNota marca={marcas[c.militarId]} hoje={dia0} aoTocar={() => alternarNota(c.militarId)} aberta={notaAberta === c.militarId} />
-                    {marcas[c.militarId] && notaAberta === c.militarId && <TextoDaNota marca={marcas[c.militarId]!} hoje={dia0} />}
+                    <NotaNaLista marca={marcas[c.militarId]} hoje={dia0} />
                   </li>
                 ))}
               </ul>
             </GrupoRecolhivel>
             <GrupoRecolhivel {...grupo('Em choque', emChoque)}>
-              <ul className="grid gap-2">{emChoque.map((c) => <ItemEmChoque key={c.militarId} c={c} marca={marcas[c.militarId]} notaAberta={notaAberta === c.militarId} aoTocarNaNota={() => alternarNota(c.militarId)} dataDaVaga={vaga.data} salvando={salvando} aoResolver={(s) => void resolver(c, s)} />)}</ul>
+              <ul className="grid gap-2">{emChoque.map((c) => <ItemEmChoque key={c.militarId} c={c} marca={marcas[c.militarId]} dataDaVaga={vaga.data} salvando={salvando} aoResolver={(s) => void resolver(c, s)} />)}</ul>
             </GrupoRecolhivel>
             {candidatos.data.fora.length > 0 && (
               <p className="text-xs text-apagado">

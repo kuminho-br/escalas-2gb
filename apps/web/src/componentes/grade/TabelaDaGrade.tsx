@@ -8,7 +8,8 @@ import type { FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { CABECALHO_PRESO, COLUNA_PRESA_ESQUERDA, useSombraDaRolagem } from '@/lib/tabela-com-rolagem';
 import { cn } from '@/lib/utils';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
-import { dicaDaNota, ETIQUETA_PEQUENA_NO_CELULAR, FAIXA_DE_NOTA, MarcaDeNota } from '@/componentes/militares/MarcaDeNota';
+import { dicaDaNota, FAIXA_DE_NOTA } from '@/componentes/militares/MarcaDeNota';
+import { useEspiadaDasNotas } from './EspiadaDasNotas';
 import { MarcaDeMotorista, marcaDeMotorista } from '@/componentes/grade/MarcaDeMotorista';
 import { BarraComparativa } from './BarraComparativa';
 import type { EscolhaNaTabela } from '@/componentes/permutas/escolha-da-permuta';
@@ -120,7 +121,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
   grade: GradeDoMes;
   grupos: GrupoDaGrade[];
   maximos: { pjes: number; diarias: number };
-  /** as notas abertas das Escalas por militar (6.237, 6.248): a etiqueta no canto da placa e a faixa na borda; sem elas (ou com a rota falhando), a tabela é a de sempre */
+  /** as notas abertas das Escalas por militar (6.237, 6.249): a faixa vinho na borda da placa e a espiada ao parar o mouse; sem elas (ou com a rota falhando), a tabela é a de sempre */
   marcasDeNota?: MarcasDeNota;
   /** `linha`: a unidade da linha escolhida (o mesmo militar pode ter mais de uma linha, 6.121) */
   escolhida: { militarId: string; dia: string; linha?: string } | null;
@@ -153,6 +154,14 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
   const colunaDeHoje = useRef<HTMLTableCellElement>(null);
   const jaRolou = useRef(false);
   const caixa = useSombraDaRolagem();
+  // a espiada das notas (6.249): o cartão que abre ao parar o mouse no nome de quem tem a faixa (só no computador)
+  const espiada = useEspiadaDasNotas({
+    hoje: diaDeHoje,
+    rotuloDe: (militarId, unidadeId) => {
+      const l = grade.grupos.flatMap((g) => g.linhas).find((x) => x.militarId === militarId && x.unidadeId === unidadeId);
+      return l ? `${l.posto} ${l.nomeGuerra}` : null;
+    },
+  });
   // com linhas de mais de uma unidade (as subordinadas juntas), o externo no grupo "Externos" diz quem o trouxe (6.121)
   const variasUnidades = new Set(grade.grupos.flatMap((g) => g.linhas.map((l) => l.unidadeId))).size > 1;
   // a linha escolhida é a da unidade dela; sem linha do militar nessa unidade (um endereço antigo), todas as dele
@@ -170,7 +179,8 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
     // a tabela rola nas duas direções dentro da própria caixa: assim o cabeçalho dos dias e a coluna "Militar" grudam nela (com
     // `overflow-x-auto` e a página rolando na vertical, o cabeçalho não tinha onde grudar). Vale também no celular. O `scroll-p*` deixa folga
     // para as partes presas (cabeçalho, coluna Militar e, a partir de 1440px, as duas colunas finais): a célula que rola à vista não para debaixo delas.
-    <div ref={caixa} data-rolagem="grade" className={cn(cheia ? 'max-h-[calc(100dvh-8rem)]' : 'max-h-[calc(100dvh-13rem)]', 'scroll-pt-16 scroll-pl-52 overflow-auto', !semColunasFinais && 'min-[1440px]:scroll-pr-32', cheia && 'max-md:scroll-pl-28')}>
+    <div ref={caixa} data-rolagem="grade" onMouseMove={marcasDeNota ? espiada.aoMover : undefined} onMouseLeave={marcasDeNota ? espiada.aoSair : undefined} onScroll={marcasDeNota ? espiada.aoEncerrar : undefined} onClickCapture={marcasDeNota ? espiada.aoEncerrar : undefined} className={cn(cheia ? 'max-h-[calc(100dvh-8rem)]' : 'max-h-[calc(100dvh-13rem)]', 'scroll-pt-16 scroll-pl-52 overflow-auto', !semColunasFinais && 'min-[1440px]:scroll-pr-32', cheia && 'max-md:scroll-pl-28')}>
+      {espiada.cartao}
       <table aria-label={`Grade geral de ${mesPorExtenso(grade.mes)}`} className="w-full border-separate border-spacing-0 font-cond">
         <thead>
           <tr>
@@ -280,8 +290,6 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
                         {/* o canto de cima: o ícone da ficha (aparece ao passar o mouse ou com o foco) e, depois dele, a marca de motorista (6.162) */}
                         <span data-canto className={cn('col-start-2 row-start-1 flex min-h-4 items-center justify-end gap-1.5', cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-end max-md:justify-center max-md:gap-[3px] max-md:self-center')}>
                           <IdCard aria-hidden data-icone-da-ficha className={cn('size-4 text-vinho-texto opacity-0 transition-opacity group-hover/nome:opacity-100 group-focus-visible/nome:opacity-100', cheia && 'max-md:hidden')} />
-                          {/* a etiqueta da nota das Escalas (6.248): antes da marca de motorista, e não encolhe (quem corta é o nome); no celular em tela cheia fica em cima da marca, com 15 px */}
-                          <MarcaDeNota marca={marcasDeNota?.[l.militarId]} hoje={diaDeHoje} className={cheia ? ETIQUETA_PEQUENA_NO_CELULAR : undefined} />
                           <MarcaDeMotorista linha={l} cheia={cheia} className={PASSO_DA_MARCA} />
                         </span>
                         {l.saldos && <span className={cn('col-start-2 row-start-2 self-center', cheia && 'max-md:hidden')}><CotaDeSaldo key={grade.mes} feitos={l.saldos.feitos} total={l.saldos.total} /></span>}
@@ -290,9 +298,8 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
                       <div data-faixa-de-nota={marcasDeNota?.[l.militarId] ? '' : undefined} className={cn('grid h-11 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2', marcasDeNota?.[l.militarId] && FAIXA_DE_NOTA)}>
                         <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} comMarca={comMarca} />
                         <SegundaLinha linha={l} cheia={cheia} />
-                        {(comMarca || marcasDeNota?.[l.militarId]) && (
+                        {comMarca && (
                           <span data-canto className={cn('col-start-2 row-start-1 flex min-h-4 items-center justify-end gap-1.5', cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-end max-md:justify-center max-md:gap-[3px] max-md:self-center')}>
-                            <MarcaDeNota marca={marcasDeNota?.[l.militarId]} hoje={diaDeHoje} className={cheia ? ETIQUETA_PEQUENA_NO_CELULAR : undefined} />
                             <MarcaDeMotorista linha={l} cheia={cheia} />
                           </span>
                         )}
