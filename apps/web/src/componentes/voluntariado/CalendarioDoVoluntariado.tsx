@@ -52,6 +52,7 @@ export function CalendarioDoVoluntariado({
   seguirParaOProximo = false,
   avisoDoCabecalho,
   naFicha = false,
+  avisoDeSalvo = null,
 }: {
   /** quem se marca; na tela do próprio militar só o nome e o posto importam */
   militar: Pick<MilitarDoVoluntariado, 'posto' | 'nomeGuerra' | 'equipe' | 'jornada' | 'voluntarioPjes'>;
@@ -59,6 +60,8 @@ export function CalendarioDoVoluntariado({
   dados: VoluntariadoDoMilitar;
   /** grava os dias que mudaram (na Confecção, sem mudança, uma lista vazia só passa ao próximo); `soltarPendencia` tira o aviso de alteração pendente antes de navegar */
   aoSalvar: (dias: DiaDoVoluntariado[], soltarPendencia: () => void) => Promise<void>;
+  /** A frase de "salvo" da tela (6.243, item 221): no celular ela aparece na barra de baixo, no lugar de "Alterações não salvas", até a próxima mudança; no computador a tela a põe depois do calendário. */
+  avisoDeSalvo?: string | null;
   /** o mês passou a ter mudança por salvar: a tela tira o aviso de "salvo" */
   aoAlterar?: () => void;
   /** veio de "Salvar e ir para o próximo": o foco vai para o dia 1, e o teclado segue de onde parou */
@@ -255,7 +258,7 @@ export function CalendarioDoVoluntariado({
 
       {/* só no celular: a régua dos cortes, parada no topo da rolagem, com as mesmas colunas e bordas das linhas dos dias (no computador, o horário aparece ao passar o mouse e no guia) */}
       {celular && (
-        <div aria-hidden className="sticky top-0 z-10 grid gap-1 bg-superficie">
+        <div aria-hidden className="sticky top-[calc(var(--faixa)+3.5rem)] z-10 grid gap-1 bg-superficie">
           <div className="grid grid-cols-[3.5rem_1fr_2.75rem] gap-x-2 rounded-md border border-transparent p-1.5">
             <span />
             <div data-rotulos-dos-cortes className="relative h-4 border border-transparent text-xs text-apagado">
@@ -501,11 +504,13 @@ export function CalendarioDoVoluntariado({
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="secundario" onClick={limpar} disabled={salvando}>Limpar</Button>
               <Button type="button" onClick={() => void gravar()} disabled={salvando || (!seguirParaOProximo && !sujo)}>{seguirParaOProximo && !celular ? 'Salvar e ir para o próximo' : 'Salvar'}</Button>
-              {sujo && (
+              {sujo ? (
                 <span role="status" aria-label="Alterações" className="text-xs text-pendencia">
                   {`Alterações não salvas: ${mudados.length} ${mudados.length === 1 ? 'dia' : 'dias'}`}
                 </span>
-              )}
+              ) : celular && avisoDeSalvo ? (
+                <span role="status" aria-label="Salvo" className="text-xs text-apagado">{avisoDeSalvo}</span>
+              ) : null}
             </div>
             {erro && <p role="alert" className="text-apoio text-alerta">{erro}</p>}
           </>

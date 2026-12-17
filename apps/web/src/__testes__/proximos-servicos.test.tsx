@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import type { MeuServico } from 'contratos';
 import { describe, expect, it } from 'vitest';
 import { ProximosServicos } from '@/componentes/inicio/ProximosServicos';
+import { corLegivel } from '@/lib/cores';
 import { diaDaSemanaCurto, diaDaSemanaLongo, diaDoMes, emServicoAgora, horarioCurto, rotuloDoCartao } from '@/lib/proximos-servicos';
 
 // 6.55 e 6.102.1: o texto dos próximos serviços e as placas. Datas e nomes fictícios.
@@ -73,6 +74,7 @@ describe('em serviço agora (6.102.1)', () => {
 });
 
 /** A faixa sozinha, com um roteador de memória (ela tem um link). */
+const emRgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 const desenhar = async (servicos: MeuServico[], agora = em('2026-11-20T10:00:00')) => {
   const raiz = createRootRoute({ component: () => <ProximosServicos servicos={servicos} agora={agora} /> });
   render(<RouterProvider router={createRouter({ routeTree: raiz, history: createMemoryHistory({ initialEntries: ['/'] }) }) as never} />);
@@ -97,10 +99,10 @@ describe('as placas', () => {
     expect(within(primeiro).getByText('26').className).toMatch(/font-numero/);
   });
 
-  it('o fio de cima de cada placa é a cor do serviço, sobre o casco; nenhuma tem o contorno branco', async () => {
+  it('o fio de cima de cada placa é a cor do serviço (a ajustada para leitura, 6.246), sobre o casco; nenhuma tem o contorno branco', async () => {
     const secao = await desenhar([servico('2026-11-26', { cor: '#3C5F9C' }), servico('2026-11-27')]);
     const [um, dois] = within(secao).getAllByRole('button', { name: /Abrir o serviço$/ });
-    expect(um!.querySelector<HTMLElement>('[data-fio]')!.style.background).toContain('rgb(60, 95, 156)');
+    expect(um!.querySelector<HTMLElement>('[data-fio]')!.style.backgroundColor).toBe(emRgb(corLegivel('#3C5F9C').fundo));
     expect(um!.style.background).toBe('');
     for (const placa of [um!, dois!]) expect(placa.className).not.toMatch(/ring-/);
     expect(um!.className).toMatch(/bg-superficie/);

@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { LIMITE_DE_PROXIMOS, type MeuServico } from 'contratos';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { DetalheDoServico } from '@/componentes/inicio/DetalheDoServico';
+import { estiloDaMarca } from '@/lib/cores';
 import { sentir } from '@/lib/sensacao';
 import { diaDaSemanaCurto, diaDoMes, emServicoAgora, horarioCurto, rotuloDoCartao } from '@/lib/proximos-servicos';
 import { cn } from '@/lib/utils';
@@ -126,10 +127,10 @@ export function ProximosServicos({ servicos, agora }: { servicos: MeuServico[]; 
                     aria-controls={estaAberta ? idDaRegiao : undefined}
                     aria-label={`${rotuloDoCartao(s)}${acesa ? ', em serviço agora' : ''}${previa ? ', em prévia, pode mudar' : ''}. Abrir o serviço`}
                     onClick={() => alternar(s)}
-                    style={{ '--cor': s.cor } as CSSProperties}
+                    style={{ '--cor': estiloDaMarca(s.cor).backgroundColor } as CSSProperties}
                     className={cn('placa-com-peso relative grid w-[136px] content-start overflow-hidden rounded-controle border border-linha bg-superficie px-3 pt-3.5 pb-3 text-left', acesa && 'placa-acesa border-brasa')}
                   >
-                    <span aria-hidden data-fio className="absolute inset-x-0 top-0 h-1" style={{ background: s.cor }} />
+                    <span aria-hidden data-fio className="absolute inset-x-0 top-0 h-1" style={estiloDaMarca(s.cor)} />
                     <div aria-hidden className="grid min-w-0 gap-1">
                       <div className="flex items-baseline justify-between gap-1.5">
                         <b className="font-numero text-placa font-bold tabular-nums">{diaDoMes(s.data)}</b>
@@ -151,7 +152,7 @@ export function ProximosServicos({ servicos, agora }: { servicos: MeuServico[]; 
             })}
           </ol>
           {/* o painel do serviço (forma B): desce sob as placas, com o bico na placa aberta; some da leitura de tela quando fechado */}
-          <div ref={painel} data-painel data-aberto={aberto ? '' : undefined} aria-hidden={aberto ? undefined : true} inert={!aberto} style={{ '--cor': mostrado?.cor ?? 'transparent', '--x': `${bicoX}px`, '--dir': troca.dir } as CSSProperties} className="detalhe-painel -mt-0.5">
+          <div ref={painel} data-painel data-aberto={aberto ? '' : undefined} aria-hidden={aberto ? undefined : true} inert={!aberto} style={{ '--cor': mostrado ? estiloDaMarca(mostrado.cor).backgroundColor : 'transparent', '--x': `${bicoX}px`, '--dir': troca.dir } as CSSProperties} className="detalhe-painel -mt-0.5">
             <div>
               <div aria-hidden className="detalhe-bico"><i /></div>
               {mostrado && (

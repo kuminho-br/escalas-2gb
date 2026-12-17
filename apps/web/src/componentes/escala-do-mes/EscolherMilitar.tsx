@@ -111,6 +111,8 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   const externos = aptos.filter(({ c }) => c.externo);
   const paraAcumular = (candidatos.data?.acumular ?? []).filter(visivel);
   const emChoque = (candidatos.data?.emChoque ?? []).filter(visivel);
+  // 6.243 (item 217): a faixa tem mais de um serviço quando os candidatos (da unidade, externos e em choque, com o serviço em que só falta o horário marcado, antes da chave e da busca) somam mais de um nome de serviço; só então o serviço fica fixo na placa de quem tem um só
+  const faixaTemMaisDeUmServico = new Set([...(candidatos.data?.aptos ?? []), ...(candidatos.data?.emChoque ?? [])].flatMap((c) => [...c.servicos, ...(c.servicosSemVoluntariado ?? [])].map((x) => x.nome))).size > 1;
   // com a chave desmarcada o botão diz que é "mesmo assim": o escalante combina direto com o militar
   const mesmoAssim = considera && !soVoluntarios;
 
@@ -143,6 +145,11 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
           {c.noTurno && <span className="text-apoio font-medium text-pendencia">No turno, sem função</span>}
           <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden={acao ? undefined : true}>{acao ?? 'Escolher'}</span>
         </button>
+        {servicos.length === 1 && faixaTemMaisDeUmServico && (
+          <span role="img" aria-label={`Serviço de ${c.nomeGuerra}: ${servicos[0]!.nome}`} className="flex h-(--altura-controle) w-28 shrink-0 items-center rounded-controle border border-encaixe bg-superficie px-3 text-corpo">
+            <span className="truncate">{servicos[0]!.nome}</span>
+          </span>
+        )}
         {servicos.length > 1 && (
           <Selecao aria-label={`Serviço de ${c.nomeGuerra}`} value={turnoId} onChange={(e) => setTurnoDe({ ...turnoDe, [c.militarId]: e.target.value })} className="w-28">
             {servicos.map((s) => <option key={s.turnoId} value={s.turnoId}>{s.nome}</option>)}
