@@ -1,0 +1,177 @@
+// As notas de escalas (item 223, 17/12/2026): a marca na Grade e nas listas, e o quadro "Notas". Nomes e matrículas são inventados; hoje é 17/12/2026.
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var ic = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
+  var I = {
+    nota: ic('<path d="M15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9z"/><path d="M15 3v6h6"/>'),
+    carro: ic('<path d="M3 16V11l2-5h14l2 5v5"/><path d="M3 16h18"/><circle cx="7" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/><path d="M5 11h14"/>'),
+    abt: ic('<path d="M2 16V8h11v8"/><path d="M13 10h5l3 3v3H13"/><circle cx="6" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/><path d="M4 6h7"/>'),
+    mais: ic('<path d="M12 5v14M5 12h14"/>'),
+    check: ic('<path d="m5 12 5 5L20 7"/>'),
+    seta: ic('<path d="m6 9 6 6 6-6"/>'),
+    pessoa: ic('<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'),
+    unidade: ic('<path d="M4 21V7l8-4 8 4v14"/><path d="M9 21v-5h6v5"/>')
+  };
+  var E = { marca: 'duas', largura: 'pc', quadro: 'duas', aberta: {}, encerrando: null, encerradas: {}, mostrando: null, aviso: null };
+
+  // ---------- os militares do pedaço da Grade ----------
+  var PR = 'var(--pronto)', JE = 'var(--jes)';
+  var GRADE = [
+    { equipe: 'Alfa · 6 militares' },
+    { posto: 'Sd', nome: 'NOGUEIRA', mat: '104512-3', nota: { n: 1, primeira: 'Não escalar de 10 a 20: curso de mergulho.', prazo: null }, dias: 'A.B...A' },
+    { posto: '3º Sgt', nome: 'TAVARES', mat: '102231-7', moto: ['abt', 'D'], nota: { n: 3, primeira: 'Entregar a cópia da CNH renovada.', prazo: '2026-12-15' }, dias: '.A.B.A.' },
+    { posto: 'Sd', nome: 'LACERDA BRANDÃO', mat: '105078-2', ext: true, nota: { n: 1, primeira: 'Só escalar no ABT 21: pediu para ficar perto de casa.', prazo: '2026-12-31' }, dias: 'B...A.B' },
+    { posto: 'Cb', nome: 'GALVÃO', mat: '103390-4', moto: ['carro', 'B'], dias: '..A.B..', peculio: true },
+    { posto: 'Sd', nome: 'MACEDO', mat: '104876-0', dias: 'A.B..A.' },
+    { posto: '2º Sgt', nome: 'CARDOSO', mat: '101945-5', moto: ['abt', 'E'], dias: '.B..A.B' }
+  ];
+  var DIAS = [[14, 'seg'], [15, 'ter'], [16, 'qua'], [17, 'qui'], [18, 'sex'], [19, 'sáb'], [20, 'dom']];
+  var ddmm = function (d) { return d.slice(8, 10) + '/' + d.slice(5, 7); };
+  function dica(m) {
+    var venc = m.prazo && m.prazo < '2026-12-17' ? ' (prazo vencido em ' + ddmm(m.prazo) + ')' : '';
+    var mais = m.n > 1 ? ' · +' + (m.n - 1) + (m.n === 2 ? ' nota' : ' notas') : '';
+    return m.primeira + venc + mais;
+  }
+  var comEtq = function () { return E.marca !== 'faixa'; }, comFaixa = function () { return E.marca !== 'etiqueta'; };
+  function etiqueta(m, pequena, id) {
+    return '<button type="button" class="nt-etq' + (pequena ? ' pequena' : '') + '" data-dica="' + dica(m).replace(/"/g, '&quot;') + '"' + (id ? ' data-mostra="' + id + '"' : '') + ' aria-label="' + m.n + (m.n === 1 ? ' nota' : ' notas') + ' das Escalas: ' + dica(m).replace(/"/g, '&quot;') + '">' + I.nota + m.n + '</button>';
+  }
+  function placa(l, cel) {
+    var m = l.nota, hoje = E.marca;
+    var canto = '';
+    if (hoje === 'hoje') canto = '';
+    else if (m && comEtq()) canto += etiqueta(m, cel);
+    if (l.moto) canto += '<span class="nt-moto">' + I[l.moto[0]] + '<b>' + l.moto[1] + '</b></span>';
+    var bolinha = hoje === 'hoje' && m ? '<span class="bolinha" title="' + dica(m) + '"></span>' : '';
+    return '<div class="nt-placa' + (m && hoje !== 'hoje' && comFaixa() ? ' faixa' : '') + '">' +
+      '<span class="nt-l1">' + bolinha + '<small>' + l.posto + '</small><strong>' + l.nome + '</strong>' + (l.ext ? '<span class="nt-ext">Externo</span>' : '') + '</span>' +
+      '<span class="nt-mat">' + l.mat + (l.ext ? ' · 2ª SB' : '') + '</span>' +
+      (canto ? '<span class="nt-canto">' + canto + '</span>' : '') + '</div>';
+  }
+  function grade() {
+    var cel = E.largura === 'cel';
+    var cab = '<thead><tr><th class="mil">Militar</th>' + DIAS.map(function (d) { return '<th' + (d[0] > 18 ? ' class="fds"' : '') + '><b>' + d[0] + '</b>' + d[1] + '</th>'; }).join('') + (cel ? '' : '<th class="resto"></th>') + '</tr></thead>';
+    var corpo = GRADE.map(function (l) {
+      if (l.equipe) return '<tr class="equipe"><th>' + l.equipe + '</th><td colspan="' + (DIAS.length + (cel ? 0 : 1)) + '"></td></tr>';
+      return '<tr><th class="mil">' + placa(l, cel) + '</th>' + l.dias.split('').map(function (c, i) {
+        var s = c === 'A' ? '<span class="nt-serv" style="--cor:' + PR + '">A</span>' : c === 'B' ? '<span class="nt-serv" style="--cor:' + JE + '">J</span>' : '';
+        return '<td' + (DIAS[i][0] > 18 ? ' class="fds"' : '') + '>' + s + '</td>';
+      }).join('') + (cel ? '' : '<td class="resto"></td>') + '</tr>';
+    }).join('');
+    var el = $('[data-grade]');
+    el.className = 'nt-moldura' + (cel ? ' nt-grade-cel' : '');
+    el.style.maxWidth = cel ? '390px' : '';
+    el.innerHTML = '<table class="nt-t">' + cab + '<tbody>' + corpo + '</tbody></table>';
+    $('[data-leg-grade]').textContent = E.marca === 'hoje'
+      ? 'Como está hoje: a bolinha antes da patente, de 8 px. Tem também a nota do Pecúlio do Cb GALVÃO, que hoje conta.'
+      : cel ? 'Celular em tela cheia: a coluna do militar tem 112 px. A etiqueta fica no canto, em cima da marca de motorista, e é o nome que corta.' : 'Computador: a coluna do militar tem 208 px, como hoje. A etiqueta fica no canto direito, antes da marca de motorista.';
+    if (E.marca === 'hoje') $$('[data-grade] .nt-placa').forEach(function (p, i) { var l = GRADE.filter(function (x) { return !x.equipe; })[i]; if (l.peculio) p.querySelector('.nt-l1').insertAdjacentHTML('afterbegin', '<span class="bolinha" title="Atualizar o telefone de contato."></span>'); });
+  }
+
+  // ---------- a lista "Escolher militar" ----------
+  var LISTA = [
+    { posto: 'Sd', nome: 'NOGUEIRA', info: 'Folga · 28 h desde o último serviço', nota: GRADE[1].nota, id: 'nog' },
+    { posto: 'Sd', nome: 'MACEDO', info: 'Folga · 52 h desde o último serviço' },
+    { posto: '3º Sgt', nome: 'TAVARES', info: 'Folga · voluntário nesse horário', nota: GRADE[2].nota, id: 'tav' },
+    { posto: 'Cb', nome: 'GALVÃO', info: 'Folga · 76 h desde o último serviço' }
+  ];
+  function lista() {
+    var faixa = E.marca !== 'etiqueta' && E.marca !== 'hoje', etq = E.marca !== 'faixa' && E.marca !== 'hoje';
+    $('[data-lista]').innerHTML = '<div class="nt-lista-cab"><b>Escolher militar</b><small>Pronto, quinta 17/12, 08h–08h · ABT 21, motorista</small></div>' +
+      LISTA.map(function (l) {
+        var m = l.nota, aberto = m && E.mostrando === l.id;
+        return '<div class="nt-item' + (m && faixa ? ' faixa' : '') + '"><span class="nome"><small>' + l.posto + '</small><span>' + l.nome + '</span>' +
+          (m && etq ? etiqueta(m, false, l.id) : '') + (m && E.marca === 'hoje' ? '<span class="bolinha" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--tinta)"></span>' : '') + '</span>' +
+          '<button type="button" class="botao secundario escolher" style="min-height:32px;padding:0 12px;font-size:var(--t13)">Escolher</button>' +
+          '<span class="info">' + l.info + '</span>' +
+          (aberto ? '<p class="texto-da-nota">' + I.nota + '<span>' + dica(m) + '</span></p>' : '') + '</div>';
+      }).join('');
+  }
+
+  // ---------- o quadro "Notas" ----------
+  var NOTAS = [
+    { id: 'a', texto: 'Não escalar de 10 a 20: curso de mergulho.', autor: '3º Sgt TAVARES', em: '16/12', prazo: null, pode: true,
+      lembra: [{ u: 'Escalante da 1ª SB', pessoas: 2, cumpriram: 0 }, { p: '2º Sgt CARDOSO', ok: false }, { p: 'Cb PAIVA', ok: false }, { p: 'Você', ok: false }, { p: '1º Ten SAMPAIO', ok: false }] },
+    { id: 'b', texto: 'Entregar a cópia da CNH renovada.', autor: 'você', em: '09/12', prazo: '2026-12-15', pode: true, lembra: [{ p: 'Sd NOGUEIRA', ok: true, quando: '12/12' }] },
+    { id: 'c', texto: 'Atualizar o telefone de contato na ficha.', autor: 'Cb MORAES', em: '02/12', prazo: '2026-12-20', pode: false, modulo: 'Pecúlio', lembra: [] }
+  ];
+  var ENCERRADAS = [{ texto: 'Trocar o turno do dia 05 com o Sd MACEDO.', por: 'você', em: '04/12', como: 'trocado na Grade' }, { texto: 'Conferir o afastamento de novembro.', por: '2º Sgt CARDOSO', em: '28/11', como: null }];
+  function contagem(n) {
+    var tot = 0, ok = 0;
+    n.lembra.forEach(function (l) { if (l.u) { tot += l.pessoas; ok += l.cumpriram; } else { tot += 1; ok += l.ok ? 1 : 0; } });
+    return { tot: tot, ok: ok };
+  }
+  function prazo(n) {
+    if (!n.prazo) return '<span>sem prazo</span>';
+    if (n.prazo < '2026-12-17') return '<span class="vencido">prazo venceu em ' + ddmm(n.prazo) + '</span>';
+    var d = Math.round((Date.parse(n.prazo) - Date.parse('2026-12-17')) / 864e5);
+    return '<span>prazo ' + ddmm(n.prazo) + (d === 0 ? ', hoje' : d === 1 ? ', amanhã' : ', faltam ' + d + ' dias') + '</span>';
+  }
+  function nota(n, onde) {
+    if (E.encerradas[n.id]) return '';
+    var c = contagem(n), aberta = E.aberta[onde + n.id], todos = c.tot && c.ok === c.tot;
+    var lembrete = c.tot ? '<span><button type="button" class="nt-lembra' + (todos ? ' todos' : '') + '" data-lembra="' + onde + n.id + '" aria-expanded="' + !!aberta + '">Lembrete: ' + c.ok + ' de ' + c.tot + (c.ok === 1 ? ' cumpriu' : ' cumpriram') + I.seta + '</button></span>' : '';
+    var acao = !n.pode ? '' : E.encerrando === onde + n.id ? '' : '<button type="button" class="nt-pequeno discreto acao" data-encerra="' + onde + n.id + '">' + I.check + 'Encerrar</button>';
+    var pessoas = aberta ? '<ul class="nt-pessoas">' + n.lembra.map(function (l) {
+      if (l.u) return '<li class="' + (l.cumpriram >= l.pessoas ? 'feito' : '') + '">' + I.unidade + '<span><b>' + l.u + '</b></span><em>' + l.pessoas + ' pessoas, ' + (l.cumpriram ? l.cumpriram + ' cumpriram' : 'nenhuma cumpriu') + '</em></li>';
+      return '<li class="' + (l.ok ? 'feito' : '') + '">' + (l.ok ? I.check : I.pessoa) + '<span><b>' + l.p + '</b></span><em>' + (l.ok ? 'cumpriu em ' + l.quando : 'não cumpriu') + '</em></li>';
+    }).join('') + '</ul>' : '';
+    var encerrar = E.encerrando === onde + n.id ? '<div class="nt-encerrar" role="group" aria-label="Encerrar a nota"><label for="como-' + onde + n.id + '">O que foi feito <small>(opcional)</small></label><textarea id="como-' + onde + n.id + '" maxlength="200"></textarea><div class="acoes"><button type="button" class="botao principal" data-sim="' + n.id + '">Encerrar nota</button><button type="button" class="botao discreto" data-volta>Voltar</button></div></div>' : '';
+    var semPoder = n.pode ? '' : '<span>só quem cuida do Pecúlio encerra</span>';
+    return '<article class="nt-nota" aria-label="Nota: ' + n.texto + '"><p class="txt">' + n.texto + '</p>' + acao +
+      '<p class="meta"><span>' + (n.modulo ? '<span class="origem">' + n.modulo + '</span> ' : '') + n.autor + ', ' + n.em + '</span>' + prazo(n) + lembrete + semPoder + '</p>' + pessoas + encerrar + '</article>';
+  }
+  function quadro(alvo) {
+    var abertas = NOTAS.filter(function (n) { return !E.encerradas[n.id]; });
+    var enc = ENCERRADAS.concat(NOTAS.filter(function (n) { return E.encerradas[n.id]; }).map(function (n) { return { texto: n.texto, por: 'você', em: '17/12', como: E.encerradas[n.id] === true ? null : E.encerradas[n.id] }; }));
+    $('[data-quadro="' + alvo + '"]').innerHTML = '<div class="nt-ficha"><section class="nt-notas" aria-label="Notas"><header><h4>' + I.nota + 'Notas' + (abertas.length ? '<span class="n">' + abertas.length + '</span>' : '') + '</h4><button type="button" class="nt-pequeno">' + I.mais + 'Escrever nota</button></header>' +
+      NOTAS.map(function (n) { return nota(n, alvo); }).join('') +
+      '<details class="nt-pe"><summary>Notas encerradas (' + enc.length + ')</summary>' + enc.map(function (x) { return '<article class="nt-nota"><p class="txt">' + x.texto + '</p><p class="feita">Encerrada por ' + x.por + ' em ' + x.em + (x.como ? ': ' + x.como : '.') + '</p></article>'; }).join('') + '</details></section>' +
+      '<div class="nt-resto"><b>Sd NOGUEIRA<small>104512-3</small></b><p>1ª SB / 2º GB, Pronto (Alfa) desde 26/11/2026</p><i></i><i></i><i></i></div>' +
+      (E.aviso ? '<p class="nt-aviso" role="status">' + E.aviso + '</p>' : '') + '</div>';
+  }
+
+  // ---------- as escolhas ----------
+  var GRUPOS = {
+    grade: [['marca', 'Marca', [['duas', 'Etiqueta e faixa (recomendada)'], ['etiqueta', 'Só a etiqueta'], ['faixa', 'Só a faixa'], ['hoje', 'Como está hoje']]], ['largura', 'Largura', [['pc', 'Computador'], ['cel', 'Celular em tela cheia']]]]
+  };
+  function escolhas() {
+    $$('[data-escolhas]').forEach(function (el) {
+      var g = GRUPOS[el.dataset.escolhas]; if (!g) { el.remove(); return; }
+      el.innerHTML = g.map(function (gr) { return '<div class="mf-grupo" role="radiogroup" aria-label="' + gr[1] + '"><span class="rot">' + gr[1] + '</span>' + gr[2].map(function (o) { return '<button type="button" role="radio" aria-checked="' + (E[gr[0]] === o[0]) + '" data-e="' + gr[0] + ':' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'; }).join('');
+    });
+  }
+  function tudo() { escolhas(); grade(); lista(); quadro('pc'); quadro('cel'); }
+
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-e]');
+    if (t) { var p = t.dataset.e.split(':'); E[p[0]] = p[1]; tudo(); return; }
+    t = ev.target.closest('[data-mostra]');
+    if (t) { E.mostrando = E.mostrando === t.dataset.mostra ? null : t.dataset.mostra; lista(); return; }
+    t = ev.target.closest('[data-lembra]');
+    if (t) { E.aberta[t.dataset.lembra] = !E.aberta[t.dataset.lembra]; quadro('pc'); quadro('cel'); return; }
+    t = ev.target.closest('[data-encerra]');
+    if (t) { E.encerrando = t.dataset.encerra; E.aviso = null; quadro('pc'); quadro('cel'); var a = $('#como-' + E.encerrando); if (a) a.focus(); return; }
+    t = ev.target.closest('[data-sim]');
+    if (t) {
+      var como = (t.closest('.nt-encerrar').querySelector('textarea').value || '').trim(), n = NOTAS.filter(function (x) { return x.id === t.dataset.sim; })[0];
+      E.encerradas[n.id] = como || true; E.encerrando = null; E.aviso = n.lembra.length ? 'Nota encerrada. A Missão saiu de todos os lembrados.' : 'Nota encerrada.';
+      quadro('pc'); quadro('cel'); return;
+    }
+    if (ev.target.closest('[data-volta]')) { E.encerrando = null; quadro('pc'); quadro('cel'); }
+  });
+  // a dica, como o title do site, desenhada para dar para ver na prancha
+  var bal = null;
+  document.addEventListener('mouseover', function (ev) {
+    var t = ev.target.closest('[data-dica]');
+    if (!t) { if (bal) { bal.remove(); bal = null; } return; }
+    if (!bal) { bal = document.createElement('div'); bal.className = 'nt-dica'; document.body.appendChild(bal); }
+    bal.textContent = t.dataset.dica;
+    var r = t.getBoundingClientRect();
+    bal.style.left = Math.max(8, Math.min(window.scrollX + r.left - 120, window.scrollX + document.documentElement.clientWidth - 296)) + 'px';
+    bal.style.top = window.scrollY + r.bottom + 8 + 'px';
+  });
+  tudo();
+})();

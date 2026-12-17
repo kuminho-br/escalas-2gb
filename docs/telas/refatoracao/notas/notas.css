@@ -1,0 +1,141 @@
+/* As notas de escalas (item 223, 17/12/2026): a marca na Grade e nas listas, e o quadro "Notas". Tema claro do site (pecas.css). Prefixo nt- em tudo. */
+.nt-quadros{display:grid;gap:24px 32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
+.nt-quadros figure,.nt-fig{margin:0;min-width:0}
+.nt-quadros figcaption,.nt-fig figcaption{margin-top:8px;font-size:var(--t13);line-height:18px;color:var(--pg-apagado)}
+.nt-moldura{overflow:hidden;border:1px solid var(--pg-linha);border-radius:var(--raio-sup);background:var(--superficie);color:var(--tinta);color-scheme:light;font:400 var(--t15)/22px var(--texto)}
+.nt h3{font:600 var(--t20)/26px var(--cond)}
+.nt-casos{display:grid;gap:6px;font-size:var(--t15)}
+.nt-casos li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.nt-casos li i{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--pg-tinta);color:var(--pg);font:600 12px/1 var(--texto);font-style:normal}
+
+/* ---------- a etiqueta: o ícone de nota e o número, cheia na tinta ---------- */
+.nt-etq{display:inline-flex;flex:none;align-items:center;gap:3px;height:18px;padding:0 5px 0 4px;border:0;border-radius:4px;background:var(--tinta);color:#fff;font:700 12px/1 var(--cond);letter-spacing:.02em;cursor:pointer}
+.nt-etq svg{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.nt-etq:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.nt-etq.pequena{height:15px;padding:0 4px 0 3px;gap:2px;font-size:11px}
+.nt-etq.pequena svg{width:10px;height:10px}
+
+/* ---------- um pedaço da Grade ---------- */
+.nt-t{border-collapse:separate;border-spacing:0;font-size:var(--t13);width:100%}
+.nt-t th,.nt-t td{padding:0;border-bottom:1px solid #EEF0F3}
+.nt-t thead th{height:44px;background:var(--superficie);font-weight:500;color:var(--apagado);text-align:center;vertical-align:bottom;padding-bottom:4px;border-bottom:2px solid var(--tinta);width:44px}
+.nt-t thead th b{display:block;font:600 var(--t15)/1 var(--cond);color:var(--tinta)}
+.nt-t thead th.fds b{color:var(--vinho)}
+.nt-t th.mil{position:relative;width:var(--col,208px);min-width:var(--col,208px);max-width:var(--col,208px);text-align:left;font-weight:400;background:var(--superficie);height:44px;border-right:3px solid var(--tinta)}
+.nt-t thead th.mil{vertical-align:bottom;padding:0 0 6px 16px;color:var(--apagado)}
+.nt-t tr.equipe th{height:28px;padding:0 16px;background:#F1F3F6;text-align:left;font:600 var(--t13)/1 var(--texto);color:var(--apagado);border-right:3px solid var(--tinta)}
+.nt-t tr.equipe td{background:#F1F3F6}
+.nt-t td{text-align:center;vertical-align:middle;height:44px;padding:3px 1px}
+.nt-t td.fds{background:rgba(0,0,0,.025)}
+.nt-t td.resto{width:auto}
+.nt-serv{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:5px;background:var(--cor);color:#fff;font:700 var(--t15)/1 var(--cond)}
+.nt-t tr:hover > *{background:#F7F7F8}
+
+.nt-placa{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:6px;row-gap:2px;align-content:center;width:100%;height:44px;padding:0 10px 0 16px;border:0;background:transparent;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.nt-placa:hover{background:rgba(142,27,27,.08)}
+/* a faixa: 4 px na borda esquerda, na tinta */
+.nt-placa.faixa::before{content:"";position:absolute;left:0;top:3px;bottom:3px;width:4px;border-radius:0 3px 3px 0;background:var(--tinta)}
+.nt-placa .nt-l1{grid-column:1;grid-row:1;display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap;overflow:hidden}
+.nt-placa .nt-l1 small{flex:none;font:400 var(--t13)/1 var(--texto);color:var(--apagado)}
+.nt-placa .nt-l1 strong{min-width:0;font:600 15px/1.2 var(--texto);overflow:hidden;text-overflow:ellipsis}
+.nt-placa .nt-ext{flex:none;display:inline-flex;border:1px solid var(--linha);border-radius:4px;font:600 11px/16px var(--cond);color:var(--apagado);padding:0 3px}
+.nt-placa .nt-mat{grid-column:1;grid-row:2;font:400 12px/1.2 var(--texto);color:var(--apagado);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nt-placa .nt-canto{grid-column:2;grid-row:1 / span 2;display:flex;align-items:center;justify-content:flex-end;gap:6px;align-self:start;margin-top:5px}
+.nt-placa .nt-moto{display:inline-flex;align-items:center;gap:2px;height:16px;color:var(--vinho)}
+.nt-placa .nt-moto svg{width:18px;height:16px;fill:none;stroke:var(--vinho);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nt-placa .nt-moto b{font:700 12px/1 var(--cond)}
+.nt-placa .bolinha{display:inline-block;flex:none;width:8px;height:8px;margin-right:2px;border-radius:50%;background:var(--tinta);box-shadow:0 0 0 2px rgba(28,36,48,.25);align-self:center}
+
+/* a coluna estreita do celular em tela cheia (6.70): 112 px, o posto em cima do nome, sem a matrícula */
+.nt-grade-cel{width:390px;max-width:100%;border:8px solid #1C2430;border-radius:28px}
+.nt-grade-cel .nt-t th.mil{--col:112px}
+.nt-grade-cel .nt-placa{grid-template-rows:auto;height:48px;padding:0 4px 0 9px}
+.nt-grade-cel .nt-placa .nt-l1{flex-direction:column;align-items:flex-start;gap:0}
+.nt-grade-cel .nt-placa .nt-l1 small{font-size:11px}
+.nt-grade-cel .nt-placa .nt-l1 strong{font-size:13px;max-width:100%}
+.nt-grade-cel .nt-placa .nt-mat,.nt-grade-cel .nt-placa .nt-ext{display:none}
+.nt-grade-cel .nt-placa .nt-canto{grid-row:1;flex-direction:column;align-items:flex-end;gap:3px;margin-top:0;align-self:center}
+.nt-grade-cel .nt-placa .nt-moto svg{width:14px;height:12px}
+.nt-grade-cel .nt-placa .nt-moto b{font-size:11px}
+.nt-grade-cel .nt-t thead th{width:40px}
+.nt-grade-cel .nt-t thead th.mil{padding-left:9px}
+.nt-grade-cel .nt-t tr.equipe th{padding-left:9px}
+.nt-grade-cel .nt-serv{width:26px;height:26px}
+
+/* a dica (o title do site, desenhado para a prancha) */
+.nt-dica{position:absolute;z-index:5;max-width:280px;padding:6px 9px;border-radius:6px;background:var(--tinta);color:#fff;font:400 12px/16px var(--texto);pointer-events:none;box-shadow:var(--por-cima)}
+
+/* ---------- a lista "Escolher militar" ---------- */
+.nt-lista-larg{max-width:560px}
+.nt-lista-cab{padding:14px 16px 10px;border-bottom:1px solid var(--linha)}
+.nt-lista-cab b{display:block;font:600 var(--t20)/24px var(--cond)}
+.nt-lista-cab small{font-size:var(--t13);color:var(--apagado)}
+.nt-item{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--linha)}
+.nt-item.faixa::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:4px;border-radius:0 3px 3px 0;background:var(--tinta)}
+.nt-item .nome{display:flex;align-items:center;gap:6px;min-width:0;font:600 var(--t17)/22px var(--cond)}
+.nt-item .nome small{font:500 var(--t13)/1 var(--texto);color:var(--apagado)}
+.nt-item .nome span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nt-item .info{grid-column:1;font-size:var(--t13);line-height:18px;color:var(--apagado)}
+.nt-item .texto-da-nota{grid-column:1 / -1;display:flex;gap:6px;margin-top:4px;padding:6px 9px;border-radius:var(--raio);background:var(--passa);font-size:var(--t13);line-height:18px;color:var(--tinta)}
+.nt-item .texto-da-nota svg{width:14px;height:14px;flex:none;margin-top:2px;fill:none;stroke:var(--apagado);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nt-item .escolher{grid-column:2;grid-row:1 / span 2}
+
+/* ---------- o quadro "Notas" ---------- */
+.nt-janela{max-width:660px}
+.nt-cel-fig{max-width:390px}
+.nt-cel{width:390px;max-width:100%;height:760px;overflow-y:auto;border:8px solid #1C2430;border-radius:28px;scrollbar-width:none}
+.nt-ficha{padding:14px}
+.nt-cel .nt-ficha{padding:10px}
+.nt-notas{border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie);box-shadow:inset 0 4px 0 var(--tinta);padding:12px 14px 6px}
+.nt-notas > header{display:flex;align-items:center;gap:10px;min-height:32px;margin-bottom:4px}
+.nt-notas h4{display:flex;align-items:center;gap:8px;margin-right:auto;font:600 var(--t20)/1 var(--cond)}
+.nt-notas h4 svg{width:18px;height:18px;fill:none;stroke:var(--apagado);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nt-notas h4 .n{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--tinta);color:#fff;font:600 var(--t13)/1 var(--texto)}
+.nt-pequeno{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 9px;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie);color:var(--tinta);font:500 var(--t13)/1 var(--texto);cursor:pointer;white-space:nowrap}
+.nt-pequeno:hover{background:var(--passa);border-color:var(--tinta)}
+.nt-pequeno svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nt-pequeno.discreto{border-color:transparent;background:none;color:var(--apagado)}
+.nt-pequeno.discreto:hover{background:var(--passa);color:var(--tinta)}
+
+.nt-nota{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:10px 0;border-top:1px solid var(--linha)}
+.nt-nota > p.txt{grid-column:1;font-weight:500;line-height:21px;overflow-wrap:anywhere}
+.nt-nota > .acao{grid-column:2;grid-row:1;align-self:start;margin-top:-4px}
+.nt-nota > p.meta{grid-column:1 / -1;font-size:var(--t13);line-height:19px;color:var(--apagado)}
+.nt-nota > p.meta > span{white-space:nowrap}
+.nt-nota > p.meta > span:not(:last-child)::after{content:"·";margin:0 7px;color:var(--encaixe)}
+.nt-nota > p.meta .origem{margin-right:4px}
+.nt-nota .vencido{color:var(--pendencia);font-weight:600}
+.nt-nota .origem{padding:0 5px;border-radius:3px;background:var(--passa);color:var(--tinta);font-weight:500}
+.nt-lembra{display:inline-flex;align-items:center;gap:3px;padding:0;border:0;background:none;color:var(--tinta);font:inherit;font-weight:500;cursor:pointer;text-decoration:underline;text-decoration-color:var(--encaixe);text-underline-offset:3px}
+.nt-lembra svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.nt-lembra[aria-expanded="true"] svg{transform:rotate(180deg)}
+.nt-lembra.todos{color:var(--aprovado,#2F8F5B);text-decoration-color:currentColor}
+.nt-pessoas{grid-column:1 / -1;display:grid;margin-top:4px;border-radius:var(--raio);background:var(--passa);padding:4px 10px}
+.nt-pessoas li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:30px;font-size:var(--t13)}
+.nt-pessoas li + li{border-top:1px solid var(--linha)}
+.nt-pessoas li svg{width:14px;height:14px;fill:none;stroke:var(--apagado);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nt-pessoas li.feito svg{stroke:#2F8F5B}
+.nt-pessoas li b{font-weight:600}
+.nt-pessoas li em{font-style:normal;color:var(--apagado)}
+.nt-pessoas li.feito em{color:#2F8F5B}
+.nt-encerrar{grid-column:1 / -1;display:grid;gap:8px;margin-top:6px;padding:10px;border-radius:var(--raio);background:var(--passa)}
+.nt-encerrar label{font-size:var(--t13);font-weight:500}
+.nt-encerrar label small{font-weight:400;color:var(--apagado)}
+.nt-encerrar textarea{width:100%;min-height:52px;padding:6px 8px;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie);font:inherit;font-size:var(--t13);resize:vertical}
+.nt-encerrar .acoes{display:flex;flex-wrap:wrap;gap:6px}
+.nt-encerrar .botao{min-height:32px;padding:0 11px;font-size:var(--t13)}
+.nt-pe{border-top:1px dashed var(--linha);padding:8px 0 4px}
+.nt-pe summary{display:inline-flex;align-items:center;min-height:30px;cursor:pointer;font-size:var(--t13);font-weight:500;color:var(--apagado)}
+.nt-pe .nt-nota{border-top:1px solid var(--linha)}
+.nt-pe .nt-nota p.txt{font-weight:400;color:var(--apagado)}
+.nt-pe .feita{grid-column:1 / -1;font-size:var(--t13);line-height:19px;color:#2F8F5B}
+.nt-aviso{position:sticky;bottom:8px;margin:10px auto 0;width:max-content;max-width:100%;padding:8px 12px;border-radius:var(--raio);background:var(--tinta);color:#fff;font-size:var(--t13)}
+
+/* o resto da ficha, embaixo do quadro (só para dar o lugar) */
+.nt-resto{margin-top:12px;padding:12px 14px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie)}
+.nt-resto b{font:600 var(--t20)/24px var(--cond)}
+.nt-resto b small{margin-left:8px;font:400 var(--t15)/1 var(--texto);color:var(--apagado)}
+.nt-resto p{font-size:var(--t13);color:var(--apagado)}
+.nt-resto i{display:block;height:12px;margin-top:10px;border-radius:3px;background:var(--passa)}
+.nt-resto i:nth-child(odd){width:70%}
+@media (prefers-reduced-motion:reduce){.nt-lembra svg{transition:none}}
