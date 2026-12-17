@@ -8,7 +8,7 @@ import type { FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { CABECALHO_PRESO, COLUNA_PRESA_ESQUERDA, useSombraDaRolagem } from '@/lib/tabela-com-rolagem';
 import { cn } from '@/lib/utils';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
-import { MarcaDeNota } from '@/componentes/militares/MarcaDeNota';
+import { dicaDaNota, MarcaDeNota } from '@/componentes/militares/MarcaDeNota';
 import { MarcaDeMotorista, marcaDeMotorista } from '@/componentes/grade/MarcaDeMotorista';
 import { BarraComparativa } from './BarraComparativa';
 import type { EscolhaNaTabela } from '@/componentes/permutas/escolha-da-permuta';
@@ -92,8 +92,8 @@ function PrimeiraLinha({ linha, cheia, apagado, trazidoPor, comMarca, marcaDeNot
   const patente = <span className="text-sm text-apagado">{linha.posto}</span>;
   return (
     <span data-nome-do-militar className={cn('col-start-1 row-start-1 flex items-baseline gap-1.5 whitespace-nowrap', externo && 'gap-1', externo && !comMarca && 'col-end-3 pr-4', className, cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-start max-md:justify-center max-md:gap-0', externo && cheia && 'max-md:flex-row max-md:flex-wrap max-md:content-center max-md:items-baseline max-md:justify-start max-md:gap-x-1')}>
-      {marcaDeNota ? <span className="inline-flex items-center gap-1.5"><MarcaDeNota marca={marcaDeNota} hoje={diaDeHoje} />{patente}</span> : patente}
-      <strong title={externo ? linha.nomeGuerra : undefined} className={cn('text-[15px] leading-tight font-semibold', apagado && 'text-apagado', externo && 'min-w-0 truncate', externo && cheia && 'max-md:order-last max-md:basis-full')}>{linha.nomeGuerra}</strong>
+      {marcaDeNota ? <span className="inline-flex shrink-0 items-center gap-1.5"><MarcaDeNota marca={marcaDeNota} hoje={diaDeHoje} />{patente}</span> : patente}
+      <strong title={externo ? linha.nomeGuerra : undefined} className={cn('min-w-0 truncate text-[15px] leading-tight font-semibold', apagado && 'text-apagado', externo && cheia && 'max-md:order-last max-md:basis-full')}>{linha.nomeGuerra}</strong>
       {externo && (
         <span data-externo title={trazidoPor ? `Externo ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : undefined} className="inline-flex shrink-0 divide-x divide-linha rounded-[4px] border border-linha font-cond text-[11px] leading-4 font-semibold text-apagado">
           <span className="px-[3px]">Externo</span>
@@ -270,7 +270,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
                       <button
                         type="button"
                         data-abrir-ficha
-                        aria-label={`Abrir a ficha de ${l.posto} ${l.nomeGuerra}${marcasDeNota?.[l.militarId] ? ', com nota aberta' : ''}${l.externo ? ', externo' : ''}${trazidoPor ? ` ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : ''}${marca ? `, motorista CNH ${marca.categoria}` : ''}`}
+                        aria-label={`Abrir a ficha de ${l.posto} ${l.nomeGuerra}${marcasDeNota?.[l.militarId] ? `, nota aberta: ${dicaDaNota(marcasDeNota[l.militarId]!, diaDeHoje)}` : ''}${l.externo ? ', externo' : ''}${trazidoPor ? ` ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : ''}${marca ? `, motorista CNH ${marca.categoria}` : ''}`}
                         onClick={() => aoAbrirFicha(l.militarId)}
                         className={cn('group/nome grid h-11 w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left outline-none hover:bg-vinho-texto/8 focus-visible:bg-vinho-texto/8 focus-visible:outline-2 focus-visible:outline-tinta focus-visible:-outline-offset-4', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2')}
                       >

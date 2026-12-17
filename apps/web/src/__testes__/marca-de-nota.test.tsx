@@ -99,7 +99,7 @@ describe('a Grade', () => {
     expect(linhaDe('CABO').querySelector('[data-marca-de-nota]')).toBeNull();
     expect(linhaDe('BRAVO').querySelector('[data-marca-de-nota]')).toBeNull();
     // o botão da ficha diz que há nota
-    expect(within(linhaDe('SOLDADO').querySelector('th')!).getByRole('button')).toHaveAccessibleName('Abrir a ficha de SD SOLDADO, com nota aberta');
+    expect(within(linhaDe('SOLDADO').querySelector('th')!).getByRole('button')).toHaveAccessibleName('Abrir a ficha de SD SOLDADO, nota aberta: Conferir o atestado (prazo vencido em 10/12) · +1 nota');
     // uma consulta só, com todas as linhas da Grade
     expect(chamadasA(f, ROTA_MARCAS)).toBe(1);
     expect((corpoEnviado(f, ROTA_MARCAS) as { militarIds: string[] }).militarIds).toEqual(['m-BRAVO', 'm-CABO', 'm-SOLDADO']);
@@ -383,5 +383,78 @@ describe('os achados da busca da Grade (6.239)', () => {
     // a lista do mês (3 ids) foi pedida uma vez só; os achados vão num pedido pequeno, só com eles
     expect(corposDe(f).filter((c) => c.length === 3)).toHaveLength(1);
     expect(corposDe(f).at(-1)).toEqual(['m-ZULU']);
+  });
+});
+
+describe('o botão da linha, o nome comprido e o Em lote na Grade (6.239)', () => {
+  it('o nome do botão diz a nota, com o "+N" e o prazo vencido', async () => {
+    gradeApi({ status: 200, corpo: { 'm-SOLDADO': { abertas: 2, primeira: 'Entregar a CNH', prazo: null } } });
+    abrir(`/grade?mes=${MES}`);
+    await screen.findByRole('rowheader', { name: /SOLDADO/ });
+    await waitFor(() => expect(linhaDe('SOLDADO').querySelector('[data-marca-de-nota]')).not.toBeNull());
+    const botao = within(linhaDe('SOLDADO').querySelector('th')!).getByRole('button');
+    expect(botao.getAttribute('aria-label')).toMatch(/, nota aberta: Entregar a CNH · \+1 nota$/);
+    // quem não tem nota segue com o nome de antes
+    expect(within(linhaDe('CABO').querySelector('th')!).getByRole('button')).toHaveAccessibleName('Abrir a ficha de SD CABO');
+  });
+
+  it('nome de guerra de 30 caracteres: a bolinha fica à vista e o nome corta', async () => {
+    const NOME = 'SARGENTO-ALMEIDA-DO-NASCIMENTO'.slice(0, 30);
+    expect(NOME).toHaveLength(30);
+    simularApi({
+      '/api/eu': { status: 200, corpo: EU_EXEMPLO },
+      [ROTA_GRADE]: { status: 200, corpo: { ...GRADE, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [linha(NOME, '100001-1')] }] } },
+      [ROTA_MARCAS]: { status: 200, corpo: { [`m-${NOME}`]: { abertas: 1, primeira: 'Entregar a CNH', prazo: null } } },
+    });
+    abrir(`/grade?mes=${MES}`);
+    await screen.findByRole('rowheader', { name: new RegExp(NOME) });
+    const bolinha = await waitFor(() => {
+      const b = linhaDe(NOME).querySelector<HTMLElement>('[data-marca-de-nota]');
+      expect(b).not.toBeNull();
+      return b!;
+    });
+    const nome = within(linhaDe(NOME)).getByText(NOME);
+    expect(nome.className).toContain('min-w-0');
+    expect(nome.className).toContain('truncate');
+    expect(bolinha.className).toContain('shrink-0');
+    // a bolinha vem antes do texto do nome
+    expect(bolinha.compareDocumentPosition(nome) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('com o Em lote ligado, a linha de quem tem nota mantém a bolinha', async () => {
+    gradeApi({ status: 200, corpo: MARCAS }, { 'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: [] } });
+    abrir(`/grade?mes=${MES}`);
+    await screen.findByRole('rowheader', { name: /SOLDADO/ });
+    await userEvent.click(await screen.findByRole('button', { name: 'Em lote' }));
+    await screen.findByRole('region', { name: 'Lote' });
+    expect(screen.getByRole('button', { name: 'Em lote' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(linhaDe('SOLDADO').querySelector('[data-marca-de-nota]')).not.toBeNull());
+    expect(linhaDe('CABO').querySelector('[data-marca-de-nota]')).toBeNull();
+  });
+});
+
+describe('escrever uma nota na janela da Grade (6.239)', () => {
+  it('invalida as marcas: um novo pedido, para a bolinha acompanhar', async () => {
+    const f = simularApi({
+      '/api/eu': { status: 200, corpo: EU_EXEMPLO },
+      [ROTA_GRADE]: { status: 200, corpo: { ...GRADE, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [linha('ALENCAR', '100001-1', { militarId: 'm1' })] }] } },
+      [ROTA_MARCAS]: { status: 200, corpo: {} },
+      'GET /api/militares/m1': { status: 200, corpo: FICHA },
+      'GET /api/militares/m1/notas': { status: 200, corpo: [] },
+      'GET /api/militares/m1/notas/sugestoes': { status: 200, corpo: { pessoas: [], unidades: [] } },
+      'POST /api/militares/m1/notas': { status: 201, corpo: { id: 'n9', semDestinatarios: [] } },
+      'GET /api/postos': { status: 200, corpo: [] },
+      'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [] },
+      'GET /api/sistema/tipos-afastamento': { status: 200, corpo: [] },
+    });
+    abrir(`/grade?mes=${MES}&ficha=m1`);
+    const janela = await screen.findByRole('dialog', { name: 'Ficha do militar' });
+    await waitFor(() => expect(chamadasA(f, ROTA_MARCAS)).toBe(1));
+    await userEvent.click(await within(janela).findByRole('button', { name: /Escrever nota/ }));
+    const escrever = await screen.findByRole('dialog', { name: /Escrever nota/ });
+    await userEvent.type(within(escrever).getByRole('textbox', { name: /Nota|Texto|O que/i }), 'Lembrar do exame');
+    await userEvent.click(within(escrever).getByRole('button', { name: /^(Gravar|Salvar|Escrever)/ }));
+    await waitFor(() => expect(chamadasA(f, 'POST /api/militares/m1/notas')).toBe(1));
+    await waitFor(() => expect(chamadasA(f, ROTA_MARCAS)).toBe(2));
   });
 });
