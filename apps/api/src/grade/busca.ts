@@ -1,4 +1,4 @@
-// A busca de quem não está no mês da Grade (6.95, item 123.2): a alocação de militar em serviço e guarnição é informação pública. Acha, pelo nome de guerra ou pela matrícula, quem teve alguma ligação
+// A busca de quem não está no mês da Grade (6.95, item 123.2; 6.250: sem montar o mês de todos): a alocação de militar em serviço e guarnição é informação pública. Acha, pelo nome de guerra ou pela matrícula, quem teve alguma ligação
 // com a unidade (lotação nela ou vínculo, em qualquer data, ou lotação no alcance de hoje) e não aparece na Grade do mês; a linha vem só para ler.
 import type { LinhaDaGrade } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
@@ -10,7 +10,7 @@ import { montarGradeDoMes } from './grade.ts';
 const MINIMO_DE_LETRAS = 3;
 const MINIMO_DE_DIGITOS = 4;
 const LIMITE = 20;
-/** Quantos de fora da Grade, na ordem do nome, ela monta antes de cortar em `LIMITE`. */
+/** Quantos de fora da Grade, na ordem do nome, entram na conta antes de cortar em `LIMITE` pela antiguidade (a conta de sempre: só muda a de quem tem a linha lida, que agora são só os `LIMITE`). */
 const CONFERIDOS = 200;
 
 export async function buscarNaGrade(c: Consulta, unidadeId: string, mes: string, texto: string, hoje: string): Promise<LinhaDaGrade[]> {
@@ -32,7 +32,8 @@ export async function buscarNaGrade(c: Consulta, unidadeId: string, mes: string,
     [unidadeId, hoje, nome, matricula, COM_ACENTO, SEM_ACENTO],
   );
   if (!rows.length) return [];
-  // a linha vem da própria Grade: ela tira os que já estão nela e só então corta (6.103: com um nome comum, nenhum de fora se perde na conta)
-  const grade = await montarGradeDoMes(c, unidadeId, mes, { extras: rows.map((r) => r.id), maximoDeExtras: CONFERIDOS });
-  return (grade.grupos.find((g) => g.chave === 'busca')?.linhas ?? []).slice(0, LIMITE);
+  // a linha vem do mesmo caminho da Grade, que tira os que já estão nela (sabe só pelos ids) e só então corta (6.103: com um nome comum, nenhum de fora se perde na conta). 6.250: só os `LIMITE` que
+  // ficam têm as alocações, os afastamentos e as horas lidos; a Grade do mês de todos não é mais montada para isso
+  const grade = await montarGradeDoMes(c, unidadeId, mes, { extras: rows.map((r) => r.id), maximoDeExtras: CONFERIDOS, soAsLinhasDaBusca: LIMITE });
+  return grade.grupos.find((g) => g.chave === 'busca')?.linhas ?? [];
 }
