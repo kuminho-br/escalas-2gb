@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MeuServico } from 'contratos';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { corLegivel } from '@/lib/cores';
 import { linhaDoDia } from '@/lib/proximos-servicos';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 
@@ -66,8 +67,8 @@ describe('o detalhe do próximo serviço (forma B)', () => {
     expect(linhaDoDia({ data: '2026-12-01', turno: 'B' })).toBe('Terça-feira, 1º de dezembro, turno B');
     expect(p.getByText('Publicada')).toBeInTheDocument();
     expect(p.getByText('Escala ordinária · 1ª SB')).toBeInTheDocument();
-    // a cor do serviço entra na variável do painel; nem viatura nem local
-    expect(painel().closest('[data-painel]')).toHaveStyle({ '--cor': '#2F8F5B' });
+    // a cor do serviço (a ajustada para leitura, 6.246) entra na variável do painel; nem viatura nem local
+    expect(painel().closest('[data-painel]')).toHaveStyle({ '--cor': corLegivel('#2F8F5B').fundo });
     expect(p.queryByText(/viatura/i)).toBeNull();
     expect(p.queryByText(/local/i)).toBeNull();
   });

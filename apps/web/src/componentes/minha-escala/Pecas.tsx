@@ -3,13 +3,15 @@ import type { ServicoDoMilitar } from 'contratos';
 import { ArrowLeftRight, Check, CircleAlert } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import { diaCurto, OBSERVACAO_PARA_O_MILITAR } from '@/componentes/permutas/situacao';
+import { estiloDaMarca } from '@/lib/cores';
 import { diaDaSemanaCurto, horarioCurto } from '@/lib/proximos-servicos';
 import { cn } from '@/lib/utils';
 import { confete, coresDaFesta } from './efeitos';
 
 export type DoServico = { data: string; servico: string; inicio: string; fim: string; cor: string; vaga: string | null };
 
-export const cor = (c: string) => ({ '--cor': c }) as CSSProperties;
+/** A cor do serviço na faixa do cartão: a ajustada para leitura (6.246), a mesma do resto do sistema; a do cadastro não muda. */
+export const cor = (c: string) => ({ '--cor': estiloDaMarca(c).backgroundColor }) as CSSProperties;
 
 /** "ter 15, Pronto 8h às 20h" */
 export const quando = (i: Pick<DoServico, 'data' | 'servico' | 'inicio' | 'fim'>): string => `${diaCurto(i.data)}, ${i.servico} ${horarioCurto(i.inicio, i.fim)}`;
