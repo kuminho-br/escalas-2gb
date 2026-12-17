@@ -21,6 +21,9 @@ export function sairDoModuloSeSaiu(queryClient: QueryClient, pathname: string): 
   if (modulo && moduloDaRota(pathname) !== modulo) trocarDeMundo(false, queryClient);
 }
 
+/** Até quando o `eu` da aba vale ao entrar numa rota de módulo em desenvolvimento (6.244.3): o que a aba leu há menos que isto não é lido de novo. */
+const PRAZO_DO_EU_NO_MODULO_MS = 5_000;
+
 /**
  * (a) A rota é de um módulo em desenvolvimento a que a conta foi liberada e a aba ainda está no real: pergunta ao servidor o perfil de teste da conta. Com perfil, liga o modo do módulo e lê o `eu` do perfil
  * (`dados` novo). Sem perfil, devolve `escolherPerfilDe`: a casca mostra a escolha do perfil no lugar da tela, e a escolha liga o modo. Qualquer outro caso devolve o `eu` como veio.
@@ -33,8 +36,14 @@ export async function entrarNoModuloDaRota(
   navegacao: { preload?: boolean; abortada?: () => boolean } = {},
 ): Promise<{ dados: EuDaApi | null; escolherPerfilDe: IdDoModuloComSituacao | null }> {
   const modulo = moduloDaRota(pathname);
-  const doModulo = !navegacao.preload && modulo !== null && moduloEmTeste() !== modulo && !!dados.modulos?.emDesenvolvimento.includes(modulo) && !!dados.modulos.liberado.includes(modulo);
-  if (!doModulo) return { dados, escolherPerfilDe: null };
+  const doModulo = (e: EuDaApi) => !navegacao.preload && modulo !== null && moduloEmTeste() !== modulo && !!e.modulos?.emDesenvolvimento.includes(modulo) && !!e.modulos.liberado.includes(modulo);
+  if (!modulo || !doModulo(dados)) return { dados, escolherPerfilDe: null };
+  // 6.244.3: o `eu` da aba pode estar velho (o módulo foi publicado ou a liberação saiu depois de a aba abrir): só aqui, a ponto de entrar no modo, ele é lido de novo se passou de 5 s. Sem isso, o perfil
+  // de teste não existe (a escolha abriria à toa) ou o PUT daria 404. Sem conexão, vale o que a aba tem.
+  const lido = await queryClient.fetchQuery({ ...consultaEu, staleTime: PRAZO_DO_EU_NO_MODULO_MS }).catch(() => dados);
+  if (!lido) return { dados: null, escolherPerfilDe: null };
+  dados = lido;
+  if (!doModulo(dados)) return { dados, escolherPerfilDe: null };
   const perfil = await buscarPerfilEmUso().catch(() => null);
   // a pessoa foi para outra tela enquanto o servidor respondia: ligar o modo agora o deixaria ligado fora do módulo
   if (navegacao.abortada?.()) return { dados, escolherPerfilDe: null };
