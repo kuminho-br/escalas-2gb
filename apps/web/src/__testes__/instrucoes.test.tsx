@@ -103,6 +103,17 @@ describe('Esta semana (6.88)', () => {
     expect(within(screen.getByRole('complementary')).getByText('Desencarcerador hidráulico')).toBeInTheDocument();
   });
 
+  // 6.245.3: o link de vídeo, Drive, imagem ou PDF abre na tela; o comum segue em nova aba
+  it('o material de vídeo da instrução abre na tela, com o botão de abrir em nova aba', async () => {
+    const video = instrucao({ materiais: [{ id: 'm-v', titulo: 'Vídeo da abordagem', link: 'https://youtu.be/AbC123_-xyZ', arquivo: null, arquivoApagado: false, acervoMaterialId: 'am-1', materialApagado: false }] });
+    api({ '/api/minhas-instrucoes': { status: 200, corpo: minhas({ vigentes: [video] }) } });
+    abrir('/instrucoes');
+    await userEvent.click(await within(await screen.findByRole('list', { name: 'Material' })).findByRole('button', { name: /Vídeo da abordagem/ }));
+    const janela = await screen.findByRole('dialog', { name: 'Vídeo da abordagem' });
+    expect(janela.querySelector('iframe')).toHaveAttribute('src', 'https://www.youtube-nocookie.com/embed/AbC123_-xyZ');
+    expect(within(janela).getByRole('link', { name: 'Abrir em nova aba' })).toHaveAttribute('href', 'https://youtu.be/AbC123_-xyZ');
+  });
+
   it('Li o material marca, e Desfazer desmarca', async () => {
     const estado = { lida: false };
     const f = api({

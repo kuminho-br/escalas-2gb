@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ROTULO_DA_TAG, type BaralhoDoQuiz, type ConteudoDaPasta, type MaterialNoAcervo, type QuemCriou } from 'contratos';
+import { ROTULO_DA_TAG, tipoDoLink, type BaralhoDoQuiz, type ConteudoDaPasta, type InstrucaoDoMaterial, type MaterialNoAcervo, type QuemCriou } from 'contratos';
 import { ArrowDown, ArrowUp, Ellipsis, ExternalLink, FileUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { adaptarNome, apagarMaterial, apagarPasta, criarPasta, deixarDeEspalhar, destravarAdaptacao, espalhar, ordenarMateriais, renomearPasta, travarAdaptacao, voltarAoNomeDeCima } from '@/api/acervo';
-import { foiCancelado, mensagemDe } from '@/api/cliente';
+import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaDeBaixo, criarBaralho } from '@/api/quiz';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { useAviso } from '@/componentes/resposta/useAviso';
@@ -16,6 +16,8 @@ import { CargaPorPlanilha } from '@/componentes/quiz/CargaPorPlanilha';
 import { JanelaDoNome } from '@/componentes/quiz/JanelaDoNome';
 import { PerguntasDoBaralho } from '@/componentes/quiz/PerguntasDoBaralho';
 import { JanelaDoMaterial } from './JanelaDoMaterial';
+import { IconeDoLink, JanelaDoVisor } from './VisorDoMaterial';
+import { MaterialEmUso } from './MaterialEmUso';
 
 /** "2º SGT QUIRINO · 1ª SB": quem criou e a unidade dona (a conta que saiu fica só com a unidade). */
 export const quemCriouEmTexto = (q: QuemCriou) => (q.pessoa ? `${q.pessoa} · ${q.unidade}` : q.unidade);
@@ -30,6 +32,8 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
   const confirmar = useConfirmar();
   const [janela, setJanela] = useState<'pasta' | 'renomear' | 'adaptar' | 'material' | 'baralho' | null>(null);
   const [editando, setEditando] = useState<MaterialNoAcervo | null>(null);
+  const [vendo, setVendo] = useState<MaterialNoAcervo | null>(null);
+  const [emUso, setEmUso] = useState<{ material: MaterialNoAcervo; instrucoes: InstrucaoDoMaterial[] } | null>(null);
   const { pasta, podeMontar } = conteudo;
   const navigate = useNavigate();
   const falhou = (e: unknown) => {
@@ -93,7 +97,10 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
     try {
       await apagarMaterial(queryClient, m.id);
     } catch (e) {
-      falhou(e);
+      // usado em instrução em andamento ou futura: a lista e a confirmação (6.245.3)
+      const instrucoes = e instanceof ErroApi && e.status === 409 ? (e.corpo as { instrucoes?: InstrucaoDoMaterial[] } | null)?.instrucoes : undefined;
+      if (instrucoes?.length) setEmUso({ material: m, instrucoes });
+      else falhou(e);
     }
   };
   const mover = async (i: number, passo: -1 | 1) => {
@@ -136,10 +143,18 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
           {conteudo.materiais.map((m, i) => (
             <li key={m.id} className="grid gap-1 rounded-superficie border border-linha bg-superficie p-3">
               <div className="flex flex-wrap items-center gap-2">
-                <a href={m.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 flex-1 items-center gap-2 font-cond text-nome font-semibold hover:underline">
-                  <span className="truncate">{m.titulo}</span>
-                  <ExternalLink aria-hidden className="size-4 shrink-0 text-apagado" />
-                </a>
+                {tipoDoLink(m.link).tipo === 'outro' ? (
+                  <a href={m.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 flex-1 items-center gap-2 font-cond text-nome font-semibold hover:underline">
+                    <span className="truncate">{m.titulo}</span>
+                    <ExternalLink aria-hidden className="size-4 shrink-0 text-apagado" />
+                  </a>
+                ) : (
+                  // o tipo reconhecido (vídeo, Drive, imagem, PDF) abre aqui, na tela; a janela tem o "Abrir em nova aba"
+                  <button type="button" aria-label={`Ver ${m.titulo}`} onClick={() => setVendo(m)} className="inline-flex min-w-0 flex-1 items-center gap-2 text-left font-cond text-nome font-semibold hover:underline">
+                    <span className="truncate">{m.titulo}</span>
+                    <IconeDoLink link={m.link} className="size-4 shrink-0 text-apagado" />
+                  </button>
+                )}
                 {m.deBaixo && <Etiqueta tipo="neutra">de baixo</Etiqueta>}
                 {m.espalhadoPor && <Etiqueta tipo="neutra">{`espalhado pela ${m.espalhadoPor}`}</Etiqueta>}
                 {podeMontar && m.deBaixo && !m.espalhadoAquiId && <Button type="button" variant="discreto" aria-label={`Espalhar ${m.titulo}`} onClick={() => void aoGravar(() => espalhar(queryClient, unidadeId, { materialId: m.id }), 'Material espalhado para as suas unidades.')()}>Espalhar</Button>}
@@ -176,6 +191,8 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
       {janela === 'renomear' && <JanelaDoNome titulo="Renomear a pasta" rotulo="Nome da pasta" verbo="Salvar" inicial={pasta.nome} aoFechar={() => setJanela(null)} aoGravar={async (nome) => void (await renomearPasta(queryClient, pasta.id, nome))} />}
       {janela === 'adaptar' && <JanelaDoNome titulo="Adaptar o nome" rotulo="Nome para a sua unidade e as de baixo" verbo="Adaptar" inicial={pasta.nome} aoFechar={() => setJanela(null)} aoGravar={async (nome) => void (await adaptarNome(queryClient, unidadeId, pasta.id, nome))} />}
       {janela === 'material' && <JanelaDoMaterial unidadeId={unidadeId} pastaId={pasta.id} aoFechar={() => setJanela(null)} />}
+      {vendo && <JanelaDoVisor titulo={vendo.titulo} link={vendo.link} aoFechar={() => setVendo(null)} />}
+      {emUso && <MaterialEmUso titulo={emUso.material.titulo} instrucoes={emUso.instrucoes} aoApagarMesmoAssim={async () => void (await apagarMaterial(queryClient, emUso.material.id, true))} aoFechar={() => setEmUso(null)} />}
       {editando && <JanelaDoMaterial unidadeId={unidadeId} pastaId={pasta.id} material={editando} aoFechar={() => setEditando(null)} />}
       {janela === 'baralho' && <JanelaDoNome titulo="Novo baralho" rotulo="Nome do baralho" verbo="Criar o baralho" aoFechar={() => setJanela(null)} aoGravar={async (nome) => void (await criarBaralho(queryClient, { pastaId: pasta.id, nome, unidadeId }))} />}
     </section>

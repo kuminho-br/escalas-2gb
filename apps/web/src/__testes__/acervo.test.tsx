@@ -2,7 +2,7 @@ import type { AchadoNoAcervo, BaralhoDeBaixo, CartaoDoQuiz, ConteudoDaPasta, Mat
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simularApi } from './apoio';
 
 // 6.245.1: a tela do Acervo (Instruções › Acervo): as pastas que descem na hierarquia, o material por link e os baralhos do quiz. Dados fictícios (D7).
 const quem = (pessoa: string | null, unidade: string): QuemCriou => ({ pessoa, unidade });
@@ -319,5 +319,55 @@ describe('o Acervo das Instruções', () => {
     } finally {
       restaurar();
     }
+  });
+
+  // 6.245.3: o link reconhecido abre na tela, e o aviso das instruções antes de apagar o material
+  it('o material de vídeo abre na tela (um quadro e o botão de abrir em nova aba); o de link comum segue abrindo em nova aba', async () => {
+    api();
+    PASTAS.p1 = { ...DENTRO_DA_DOUTRINA, materiais: [material('mv', 'Vídeo da aula', { link: 'https://youtu.be/AbC123_-xyZ' }), material('mo', 'Página comum')] };
+    try {
+      abrir('/instrucoes/acervo?pasta=p1');
+      await userEvent.click(await screen.findByRole('button', { name: 'Ver Vídeo da aula' }));
+      const janela = await screen.findByRole('dialog', { name: 'Vídeo da aula' });
+      expect(janela.querySelector('iframe')).toHaveAttribute('src', 'https://www.youtube-nocookie.com/embed/AbC123_-xyZ');
+      expect(within(janela).getByRole('link', { name: 'Abrir em nova aba' })).toHaveAttribute('href', 'https://youtu.be/AbC123_-xyZ');
+      await userEvent.keyboard('{Escape}');
+      // o comum não vira botão: é o link, em nova aba
+      expect(screen.queryByRole('button', { name: 'Ver Página comum' })).toBeNull();
+      expect(screen.getByRole('link', { name: 'Página comum' })).toHaveAttribute('target', '_blank');
+    } finally {
+      PASTAS.p1 = DENTRO_DA_DOUTRINA;
+    }
+  });
+
+  it('apagar um material usado em instruções em andamento ou futuras lista as instruções e pede "Apagar mesmo assim"; sem uso, apaga direto', async () => {
+    const f = api();
+    const padrao = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => {
+      const url = new URL(typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url, 'http://localhost');
+      if (url.pathname === '/api/acervo/materiais/m1' && init?.method === 'DELETE') {
+        if (url.searchParams.get('confirmar') === '1') return new Response(null, { status: 204 });
+        return new Response(JSON.stringify({ erro: 'Este material está em instruções em andamento ou futuras.', instrucoes: [{ id: 'i1', titulo: 'Salvamento aquático', inicio: '2026-12-14', fim: '2026-12-20', unidade: '1ª SB' }, { id: 'i2', titulo: 'Abordagem', inicio: '2026-12-28', fim: '2026-12-30', unidade: '2º GB' }] }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.pathname === '/api/acervo/materiais/m2' && init?.method === 'DELETE') return new Response(null, { status: 204 });
+      return padrao(entrada, init);
+    });
+    abrir('/instrucoes/acervo?pasta=p1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Apagar Manual de abordagem' }));
+    await responderConfirmacao('Apagar');
+    const janela = await screen.findByRole('dialog', { name: 'Este material está em uso' });
+    expect(within(janela).getByText('Este material está em instruções em andamento ou futuras.')).toBeInTheDocument();
+    const lista = within(within(janela).getByRole('list', { name: 'Instruções que usam o material' })).getAllByRole('listitem');
+    expect(lista[0]).toHaveTextContent('Salvamento aquático');
+    expect(lista[0]).toHaveTextContent('1ª SB');
+    expect(lista[0]).toHaveTextContent('14/12 a 20/12');
+    expect(lista[1]).toHaveTextContent('Abordagem');
+    // cancelar não apaga
+    await userEvent.click(within(janela).getByRole('button', { name: 'Cancelar' }));
+    expect(f.mock.calls.filter(([u]) => String(u).includes('confirmar=1'))).toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Apagar Manual de abordagem' }));
+    await responderConfirmacao('Apagar');
+    await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Este material está em uso' })).findByRole('button', { name: 'Apagar mesmo assim' }));
+    await waitFor(() => expect(f.mock.calls.filter(([u]) => String(u).includes('/api/acervo/materiais/m1?confirmar=1'))).toHaveLength(1));
   });
 });

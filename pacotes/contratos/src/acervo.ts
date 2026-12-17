@@ -108,3 +108,44 @@ export type ConteudoDaPasta = {
 /** `pastaId`: a pasta que se abre para ver o achado (a própria pasta, ou a que guarda o material ou o baralho); `caminho`: onde ele está ("Pasta › Subpasta"). */
 /** `deBaixo`: é de uma unidade abaixo da que busca (só quem monta o acha); a instrução não aceita o material de baixo. */
 export type AchadoNoAcervo = { tipo: 'pasta' | 'material' | 'baralho'; id: string; nome: string; pastaId: string; caminho: string; deBaixo: boolean };
+
+// `URL` existe no navegador e no Node; este pacote não carrega os tipos de nenhum dos dois (só o que `tipoDoLink` lê dela)
+declare const URL: { new (endereco: string): { protocol: string; hostname: string; pathname: string; searchParams: { get(nome: string): string | null } } };
+
+export type TipoDoLink = 'youtube' | 'drive' | 'imagem' | 'pdf' | 'outro';
+
+const ID_DE_VIDEO = /^[A-Za-z0-9_-]{6,20}$/;
+const ID_DO_ARQUIVO = /^[A-Za-z0-9_-]+$/;
+const IMAGEM = /\.(png|jpe?g|gif|webp)$/i;
+
+/**
+ * O que o link do material é, pelo endereço (6.245.3): YouTube (watch?v=, youtu.be e shorts) e arquivo do Drive viram o endereço de incorporar; imagem e PDF pela extensão do caminho (sem a query);
+ * o resto é "outro" e só abre em nova aba. O servidor tem de ser o do YouTube ou o do Drive (não vale só parecer), e só vale http e https. `embutir` é o endereço que a tela põe no quadro (ou na imagem).
+ */
+export function tipoDoLink(link: string): { tipo: TipoDoLink; embutir: string | null } {
+  const outro = { tipo: 'outro' as const, embutir: null };
+  let u: InstanceType<typeof URL>;
+  try {
+    u = new URL(link);
+  } catch {
+    return outro;
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return outro;
+  const servidor = u.hostname.toLowerCase().replace(/^(www|m)\./, '');
+  const partes = u.pathname.split('/').slice(1);
+  if (servidor === 'youtube.com') {
+    const id = partes[0] === 'watch' ? u.searchParams.get('v') : partes[0] === 'shorts' ? partes[1] : null;
+    return id && ID_DE_VIDEO.test(id) ? { tipo: 'youtube', embutir: `https://www.youtube-nocookie.com/embed/${id}` } : outro;
+  }
+  if (servidor === 'youtu.be') return partes[0] && ID_DE_VIDEO.test(partes[0]) ? { tipo: 'youtube', embutir: `https://www.youtube-nocookie.com/embed/${partes[0]}` } : outro;
+  if (servidor === 'drive.google.com') {
+    return partes[0] === 'file' && partes[1] === 'd' && partes[2] && ID_DO_ARQUIVO.test(partes[2]) ? { tipo: 'drive', embutir: `https://drive.google.com/file/d/${partes[2]}/preview` } : outro;
+  }
+  if (IMAGEM.test(u.pathname)) return { tipo: 'imagem', embutir: link };
+  if (/\.pdf$/i.test(u.pathname)) return { tipo: 'pdf', embutir: link };
+  return outro;
+}
+
+/** Uma instrução em andamento ou futura que usa o material (para avisar antes de apagá-lo). */
+export type InstrucaoDoMaterial = { id: string; titulo: string; inicio: string; fim: string; unidade: string };
+export const MSG_MATERIAL_EM_USO = 'Este material está em instruções em andamento ou futuras.';

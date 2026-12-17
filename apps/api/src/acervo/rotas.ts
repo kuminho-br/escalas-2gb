@@ -1,6 +1,6 @@
 // As rotas do acervo das Instruções (6.245.1). Todas com sessão. A unidade é o `:u` da URL, como nas Instruções: quem lê como `:u` vê o que é de `:u` e de cima; quem monta em `:u` cria com `:u` por dona.
 // Alterar e apagar valem na unidade dona: quem monta nela (ou acima, pelo nível de gestão) e mais ninguém (ponto 13).
-import { MSG_MATERIAL_DE_CIMA, MSG_PASTA_DE_CIMA, Espalhar, Id, NomeDaPasta, NovaPasta, NovoMaterial, MudarMaterial, OrdemDosMateriais, TagDoAcervo, type AchadoNoAcervo, type ConteudoDaPasta } from 'contratos';
+import { MSG_MATERIAL_DE_CIMA, MSG_MATERIAL_EM_USO, MSG_PASTA_DE_CIMA, Espalhar, Id, NomeDaPasta, NovaPasta, NovoMaterial, MudarMaterial, OrdemDosMateriais, TagDoAcervo, type AchadoNoAcervo, type ConteudoDaPasta } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -8,7 +8,7 @@ import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
-import { apagarPasta, buscarNoAcervo, conteudoDaPasta, criarMaterial, criarPasta, lerMaterial, lerPasta, mudarMaterial, ordenarMateriais, pastaDeCimaVisivel } from './acervo.ts';
+import { apagarPasta, buscarNoAcervo, conteudoDaPasta, criarMaterial, instrucoesQueUsam, criarPasta, lerMaterial, lerPasta, mudarMaterial, ordenarMateriais, pastaDeCimaVisivel } from './acervo.ts';
 import { adaptarNome, avisarQuemEspalhou, deixarDeEspalhar, destravarAdaptacao, espalhar, lerEspalhado, pastaVisivelSemMontar, RecusaDoAcervo, tirarAdaptacao, travarAdaptacao } from './espalhar.ts';
 import { podeLerComo, podeMontarAcervo } from './visao.ts';
 
@@ -123,9 +123,17 @@ export function rotasDoAcervo(dep: { banco: Banco; auth: Auth; agora?: () => Dat
     return gravar(c, (tx) => mudarMaterial(tx, m.material.id, corpo.dados), () => c.body(null, 204));
   });
 
+  /**
+   * Apagar o material (6.245.3): se uma instrução em andamento ou futura o usa, pede a confirmação antes (409, com as instruções, 6.245.3); com `?confirmar=1` apaga, e as instruções (as passadas também)
+   * mostram "material apagado".
+   */
   r.delete('/acervo/materiais/:id', async (c) => {
     const m = await materialDaDona(c);
     if (!m.material) return m.resposta;
+    if (c.req.query('confirmar') !== '1') {
+      const usam = await instrucoesQueUsam(banco, m.material.id, hoje());
+      if (usam.length) return c.json({ erro: MSG_MATERIAL_EM_USO, instrucoes: usam }, 409);
+    }
     return gravar(c, async (tx) => {
       await avisarQuemEspalhou(tx, { materialId: m.material.id });
       await tx.query('delete from acervo_material where id = $1', [m.material.id]);
