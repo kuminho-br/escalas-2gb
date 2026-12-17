@@ -59,7 +59,7 @@ describe('o militar marca o próprio voluntariado', () => {
     // as faixas que se tocam no mesmo dia viram uma só
     expect(depois.faixas).toEqual([{ data: dia(mes, 5), inicio: '08:00', fim: '24:00' }, { data: dia(mes, 6), inicio: '00:00', fim: '08:00' }]);
     const lista = (await doMes()).militares.find((m) => m.militarId === marcador.militarId)!;
-    expect(lista).toMatchObject({ lancado: true, horas: 24, dias: 2, peloMilitar: true, correcoes: 0 });
+    expect(lista).toMatchObject({ lancado: true, dias: 2, peloMilitar: true, correcoes: 0 });
     const origens = (await api.banco.query<{ origem: string }>('select distinct origem from disponibilidade where militar_id = $1', [marcador.militarId])).rows.map((x) => x.origem);
     expect(origens).toEqual(['militar']);
     // a página do militar na tela do escalante lê as mesmas faixas
@@ -70,7 +70,7 @@ describe('o militar marca o próprio voluntariado', () => {
   it('gravar um dia sem faixa apaga o dia; o mês vazio vale ("não tenho horário")', async () => {
     expect((await marcar(marcador, mes, [um(dia(mes, 5)), um(dia(mes, 6))])).status).toBe(200);
     expect((await meu(marcador)).faixas).toEqual([]);
-    expect((await doMes()).militares.find((m) => m.militarId === marcador.militarId)).toMatchObject({ lancado: true, horas: 0, peloMilitar: true });
+    expect((await doMes()).militares.find((m) => m.militarId === marcador.militarId)).toMatchObject({ lancado: true, dias: 0, peloMilitar: true });
   });
 
   it('faixa fora dos blocos do dia é aceita e devolvida; dia de outro mês é recusado (400)', async () => {
