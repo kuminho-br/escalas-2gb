@@ -9,16 +9,19 @@ import { abrir, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simularApi } fro
 // Cenário fictício: o CABRAL (m1) preencheu o próprio mês e o escalante já o corrigiu duas vezes; o ESTEVES (m2) preencheu e nunca foi corrigido;
 // o DANTAS (m4) foi lançado pelo escalante. O mês é o seguinte ao atual.
 const MES = somarMeses(mesAtual(), 1);
+// 6.247: a lista é agrupada por seção; neste cenário todos são da 1ª SB
+const SECAO = { unidadeId: 'u-1sb', sigla: '1ª SB' };
 const militar = (id: string, nomeGuerra: string, extra: Partial<MilitarDoVoluntariado> = {}): MilitarDoVoluntariado => ({
-  militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: true, horas: 8, dias: 1, peloMilitar: false, correcoes: 0, ...extra,
+  militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: true, dias: 1, peloMilitar: false, correcoes: 0, secao: SECAO, ...extra,
 });
 const LISTA: VoluntariadoDoMes = {
   mes: MES,
+  secoes: [SECAO],
   militares: [
     militar('m1', 'CABRAL', { peloMilitar: true, correcoes: 2 }),
     militar('m2', 'ESTEVES', { peloMilitar: true, correcoes: 1 }),
     militar('m4', 'DANTAS'),
-    militar('m5', 'FALCAO', { lancado: false, horas: 0, dias: 0 }),
+    militar('m5', 'FALCAO', { lancado: false, dias: 0 }),
   ],
 };
 const BLOCOS = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '24:00' }];
@@ -64,7 +67,7 @@ describe('a lista marca quem preencheu e quantas vezes foi corrigido (7.2)', () 
   it('"Preenchido pelo militar" e "Corrigido n vez(es)" só em quem tem; quem o escalante lançou fica sem marca', async () => {
     api();
     abrir(`/voluntariado?militar=m5`);
-    const lancados = await screen.findByRole('region', { name: 'Já lançados' });
+    const lancados = await screen.findByRole('region', { name: '1ª SB' });
     const linha = (nome: string) => within(lancados).getByText(nome).closest('li')!;
     expect(linha('CABRAL')).toHaveTextContent('Preenchido pelo militar');
     expect(linha('CABRAL')).toHaveTextContent('Corrigido 2 vezes');

@@ -72,14 +72,14 @@ afterAll(async () => {
 });
 
 describe('voluntariado do mês', () => {
-  it('a lista traz quem tem lotação na seção em algum dia do mês, em ordem de nome, com lançado, horas e dias', async () => {
+  it('a lista traz quem tem lotação na seção em algum dia do mês, em ordem de nome, com lançado e dias', async () => {
     const r = await doMes();
     expect(r.mes).toBe(mes);
     expect(r.militares.map((m) => m.nomeGuerra)).toEqual(['ADM1', 'ANDRADE', 'BRAVO1', 'CHARLIE1', 'SAINDO']);
     const andrade = r.militares.find((m) => m.nomeGuerra === 'ANDRADE')!;
-    expect([andrade.lancado, andrade.horas, andrade.dias, andrade.equipe, andrade.jornada]).toEqual([true, 28, 2, 'Alfa', 'pronto']);
+    expect([andrade.lancado, andrade.dias, andrade.equipe, andrade.jornada]).toEqual([true, 2, 'Alfa', 'pronto']);
     const bravo = r.militares.find((m) => m.nomeGuerra === 'BRAVO1')!;
-    expect([bravo.lancado, bravo.horas, bravo.dias]).toEqual([false, 0, 0]);
+    expect([bravo.lancado, bravo.dias]).toEqual([false, 0]);
     expect(r.militares.find((m) => m.nomeGuerra === 'ADM1')).toMatchObject({ equipe: null, jornada: 'adm' });
   });
 
@@ -189,7 +189,7 @@ describe('gravar o voluntariado de um militar', () => {
     const r = await gravar('BRAVO1', [um(`${mes}-03`, ['08:00', '16:00'], ['16:00', '20:00']), um(`${mes}-04`, ['08:00', '20:00']), um(`${mes}-05`)]);
     expect(r.status).toBe(200);
     const lista = await doMes();
-    expect([daLista(lista, 'BRAVO1').lancado, daLista(lista, 'BRAVO1').horas, daLista(lista, 'BRAVO1').dias]).toEqual([true, 24, 2]);
+    expect([daLista(lista, 'BRAVO1').lancado, daLista(lista, 'BRAVO1').dias]).toEqual([true, 2]);
     // quem lançou foi outra pessoa: o mês não é "preenchido pelo militar"
     expect(daLista(lista, 'BRAVO1').peloMilitar).toBe(false);
     const quem = (await api.banco.query<{ lancado_por: string }>('select lancado_por from voluntariado_lancamento where militar_id = $1', [militar.BRAVO1])).rows;
@@ -213,7 +213,7 @@ describe('gravar o voluntariado de um militar', () => {
     expect(daLista(await doMes(), 'CHARLIE1').lancado).toBe(false);
     expect((await gravar('CHARLIE1', [um(`${mes}-01`)])).status).toBe(200);
     const c = daLista(await doMes(), 'CHARLIE1');
-    expect([c.lancado, c.horas, c.dias]).toEqual([true, 0, 0]);
+    expect([c.lancado, c.dias]).toEqual([true, 0]);
   });
 
   it('dia de outro mês é 400 com o campo; fim antes do início também; nada é gravado', async () => {
@@ -239,7 +239,7 @@ describe('militar com transferência cadastrada (Fase 4.2, revisão final)', () 
     await inserir(api.banco, 'rastreio', { militar_id: militar.TRANSF, unidade_id: outra, jornada: 'adm', desde: `${somarMeses(mes, 1)}-01` });
     expect((await api.pedir('escalante', 'GET', `/api/militares/${militar.TRANSF}/voluntariado/${mes}`)).status).toBe(200);
     expect((await gravar('TRANSF', [um(`${mes}-05`, ['08:00', '20:00'])])).status).toBe(200);
-    expect(daLista(await doMes(), 'TRANSF').horas).toBe(12);
+    expect(daLista(await doMes(), 'TRANSF').dias).toBe(1);
     expect((await api.pedir('escalante', 'GET', `/api/militares/${militar.TRANSF}/voluntariado/${somarMeses(mes, 1)}`)).status).toBe(200);
   });
 });
