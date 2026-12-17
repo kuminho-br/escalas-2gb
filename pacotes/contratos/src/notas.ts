@@ -85,3 +85,12 @@ export type SugestoesDeLembrete = {
   pessoas: { militarId: string; nome: string; detalhe: string }[];
   unidades: { unidadeId: string; sigla: string; assunto: ModuloDaNota; rotulo: string; detalhe: string; pessoas: number }[];
 };
+
+/** Os militares que a tela mostra, para saber quais têm nota aberta (6.237). Sem lista não há consulta: a Grade de um GB manda centenas. */
+export const PedidoDeMarcasDeNota = z.object({ militarIds: z.array(Id).max(2000) });
+export type PedidoDeMarcasDeNota = z.infer<typeof PedidoDeMarcasDeNota>;
+
+/** A marca de nota de um militar (a bolinha da Grade e das listas): quantas notas abertas e o texto e o prazo da primeira (a de `notasDoMilitar`). `prazo` em aaaa-mm-dd. */
+export type MarcaDeNota = { abertas: number; primeira: string; prazo: string | null };
+/** Só os militares com nota aberta que quem pergunta pode ver pelas Escalas, pelo id. */
+export type MarcasDeNota = Record<string, MarcaDeNota>;
