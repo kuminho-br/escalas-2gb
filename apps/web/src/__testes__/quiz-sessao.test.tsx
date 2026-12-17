@@ -1,4 +1,4 @@
-import type { CartaoNoAr, EstadoDoQuiz, SalaAberta, TemaDoQuiz, TemaDoQuizComBaralhos } from 'contratos';
+import type { CartaoNoAr, EstadoDoQuiz, GrupoDeBaralhos, SalaAberta } from 'contratos';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -345,8 +345,8 @@ describe('a tela projetada', () => {
 
 describe('o módulo e as salas', () => {
   const SALA: SalaAberta = { id: 's1', baralho: 'Abordagem', unidadeSigla: '1ª SB', estado: 'sala_aberta', conduzo: false, entrei: false };
-  const TEMA: TemaDoQuiz = { id: 't1', nome: 'Salvamento', temaPaiId: null, baralhos: 1 };
-  const COM_BARALHOS: TemaDoQuizComBaralhos = { id: 't1', nome: 'Salvamento', temaPaiId: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', podeMexer: true, baralhos: [{ id: 'b1', temaId: 't1', nome: 'Abordagem', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', cartoes: 4, copia: null, usadoEm: null }] };
+  // 6.245.1: quem conduz escolhe entre os baralhos que a unidade vê, por pasta do acervo
+  const GRUPOS = (podeMexer: boolean): GrupoDeBaralhos[] => [{ pastaId: 'p1', pasta: 'Salvamento', podeMexer, baralhos: [{ id: 'b1', pastaId: 'p1', nome: 'Abordagem', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', cartoes: 4, copia: null, usadoEm: null }] }];
 
   // 6.205, Review Focus 2
   it('no Laboratório o módulo não aparece, o endereço volta ao início e a tela inicial nem pergunta pelas salas', async () => {
@@ -393,7 +393,7 @@ describe('o módulo e as salas', () => {
     simularApi({
       ...rotas,
       '/api/quiz/salas-abertas': { status: 200, corpo: [{ ...SALA, conduzo: true }, { ...SALA, id: 's2', baralho: 'Incêndio', unidadeSigla: '2ª SB' }] },
-      '/api/quiz/temas': { status: 403, corpo: { erro: 'Você não cuida da Instrução desta unidade.' } },
+      '/api/quiz/baralhos': { status: 403, corpo: { erro: 'Você não cuida da Instrução desta unidade.' } },
     });
     abrir('/quiz');
     const minha = (await screen.findByRole('heading', { name: 'Abordagem' })).closest('li')!;
@@ -411,8 +411,7 @@ describe('o módulo e as salas', () => {
     const f = simularApi({
       ...rotas,
       '/api/quiz/salas-abertas': { status: 200, corpo: [] },
-      '/api/quiz/temas': { status: 200, corpo: [TEMA] },
-      '/api/quiz/temas/t1': { status: 200, corpo: { ...COM_BARALHOS, podeMexer } },
+      '/api/quiz/baralhos': { status: 200, corpo: GRUPOS(podeMexer) },
       'POST /api/quiz/sessoes': { status: 201, corpo: { id: 's1' } },
       '/api/quiz/sessoes/s1/estado': { status: 200, corpo: NA_SALA },
     });
@@ -451,8 +450,7 @@ describe('o módulo e as salas', () => {
     const f = simularApi({
       ...rotas,
       '/api/quiz/salas-abertas': { status: 200, corpo: [] },
-      '/api/quiz/temas': { status: 200, corpo: [TEMA] },
-      '/api/quiz/temas/t1': { status: 200, corpo: COM_BARALHOS },
+      '/api/quiz/baralhos': { status: 200, corpo: GRUPOS(true) },
       '/api/minhas-instrucoes': { status: 200, corpo: { vigentes: [{ id: 'i1', titulo: 'Salvamento aquático' }], proximas: [], naoLidas: 0, registrarHoje: null } },
       'POST /api/quiz/sessoes': { status: 201, corpo: { id: 's1' } },
       '/api/quiz/sessoes/s1/estado': { status: 200, corpo: NA_SALA },

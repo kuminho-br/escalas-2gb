@@ -16,8 +16,8 @@ const GESTOR = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 
 const instrucao = (extra: Partial<Instrucao> = {}): Instrucao => ({
   id: 'i-1', unidade: { id: 'u-1sb', sigla: '1ª SB' }, titulo: 'Salvamento aquático', objetivo: 'Reconhecer os sinais de afogamento.', inicio: somarDiasDe(HOJE, -2), fim: somarDiasDe(HOJE, 4), quemMinistra: '1º SGT FALCÃO',
   materiais: [
-    { id: 'm-1', titulo: 'Manual de Salvamento, capítulo 3', link: null, arquivo: { id: 'a-1', nome: 'manual-sa.pdf', tipo: 'application/pdf', tamanho: 2400000 }, arquivoApagado: false },
-    { id: 'm-2', titulo: 'Vídeo: abordagem da vítima', link: 'https://videos.exemplo.br/abordagem', arquivo: null, arquivoApagado: false },
+    { id: 'm-1', titulo: 'Manual de Salvamento, capítulo 3', link: null, arquivo: { id: 'a-1', nome: 'manual-sa.pdf', tipo: 'application/pdf', tamanho: 2400000 }, arquivoApagado: false, acervoMaterialId: null, materialApagado: false },
+    { id: 'm-2', titulo: 'Vídeo: abordagem da vítima', link: 'https://videos.exemplo.br/abordagem', arquivo: null, arquivoApagado: false, acervoMaterialId: null, materialApagado: false },
   ],
   lidaPorMim: false, avisos: [], ...extra,
 });
@@ -445,26 +445,48 @@ describe('o cronograma (6.88)', () => {
     expect(corpoEnviado(f, 'POST /api/unidades/u-1sb/instrucoes')).toMatchObject({ titulo: 'Mangueiras', inicio: somarDiasDe(HOJE, 1), fim: somarDiasDe(HOJE, 8), quemMinistra: '2º SGT RAMALHO' });
   });
 
-  it('arquivo de 5 MB mostra a frase sem enviar', async () => {
-    const f = abrirCronograma();
+  // 6.245.1: o material da instrução vem do acervo; link solto e arquivo novo saíram, e os que já existem seguem na lista
+  it('"Escolher do acervo" busca o material e o junta à instrução; o material antigo de arquivo continua na lista', async () => {
+    const f = abrirCronograma({
+      'GET /api/unidades/u-1sb/acervo/busca': { status: 200, corpo: [{ tipo: 'material', id: 'am-1', nome: 'Vídeo de abordagem', pastaId: 'p1', caminho: 'Doutrina', deBaixo: false }, { tipo: 'material', id: 'am-2', nome: 'Vídeo de baixo', pastaId: 'p2', caminho: 'Da SB', deBaixo: true }, { tipo: 'pasta', id: 'p1', nome: 'Doutrina', pastaId: 'p1', caminho: '', deBaixo: false }] },
+      'POST /api/instrucoes/i-1/materiais': { status: 201, corpo: instrucao() },
+    });
     abrir('/instrucoes/cronograma');
     await userEvent.click(await screen.findByRole('button', { name: /Salvamento aquático/ }));
     await screen.findByRole('form', { name: 'Editar instrução' });
-    await userEvent.type(screen.getByLabelText('Título do material'), 'Manual grande');
-    const grande = new File([new Uint8Array(5 * 1024 * 1024)], 'grande.pdf', { type: 'application/pdf' });
-    await userEvent.upload(screen.getByLabelText('Arquivo (até 4 MB)'), grande);
-    expect(await screen.findByText('O arquivo passa de 4 MB.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Juntar o material' })).toBeDisabled();
-    expect(chamadasA(f, 'POST /api/instrucoes/i-1/materiais')).toBe(0);
+    // o material de arquivo que já existe fica na lista, e já não há onde juntar arquivo ou link solto
+    expect(screen.getByText(/Arquivo: manual-sa.pdf/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Arquivo (até 4 MB)')).toBeNull();
+    expect(screen.queryByLabelText('Título do material')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Escolher do acervo' }));
+    const janela = await screen.findByRole('dialog');
+    expect(within(janela).getByText('Digite pelo menos 2 letras ou escolha uma tag.')).toBeInTheDocument();
+    await userEvent.type(within(janela).getByLabelText('Buscar material no acervo'), 'abord');
+    const lista = await within(janela).findByRole('list', { name: 'Materiais do acervo' });
+    // só o material que a unidade da instrução vê: a pasta achada e o material de baixo não se juntam
+    expect(within(lista).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(lista).queryByText('Vídeo de baixo')).toBeNull();
+    await userEvent.click(within(lista).getByRole('button', { name: 'Juntar Vídeo de abordagem' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/instrucoes/i-1/materiais')).toEqual({ acervoMaterialId: 'am-1' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('tipo fora da lista mostra a frase do tipo; a função do adjunto de dia se escolhe entre as funções da unidade', async () => {
+  it('o material do acervo que foi apagado fica na lista como "Material apagado"', async () => {
+    const apagada = instrucao();
+    apagada.materiais = [{ id: 'mat-9', titulo: 'Vídeo antigo', link: null, arquivo: null, arquivoApagado: false, acervoMaterialId: null, materialApagado: true }];
+    abrirCronograma({ 'GET /api/unidades/u-1sb/instrucoes': { status: 200, corpo: [apagada] } });
+    abrir('/instrucoes/cronograma');
+    await userEvent.click(await screen.findByRole('button', { name: /Salvamento aquático/ }));
+    await screen.findByRole('form', { name: 'Editar instrução' });
+    expect(screen.getByText('Vídeo antigo')).toBeInTheDocument();
+    expect(screen.getByText('Material apagado')).toBeInTheDocument();
+  });
+
+  it('a função do adjunto de dia se escolhe entre as funções da unidade', async () => {
     const f = abrirCronograma({ 'PUT /api/unidades/u-1sb/instrucoes/config': { status: 200, corpo: { funcaoAdjuntoId: 'f-adj', propria: 'f-adj', daUnidade: { id: 'u-1sb', sigla: '1ª SB' } } } });
     abrir('/instrucoes/cronograma');
     await userEvent.click(await screen.findByRole('button', { name: /Salvamento aquático/ }));
     await screen.findByRole('form', { name: 'Editar instrução' });
-    await userEvent.upload(screen.getByLabelText('Arquivo (até 4 MB)'), new File(['x'], 'programa.exe', { type: 'application/x-msdownload' }), { applyAccept: false });
-    expect(await screen.findByText('Este tipo de arquivo não é aceito. Envie PDF, Word, Excel, PowerPoint, JPG ou PNG.')).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Função do adjunto de dia'), 'f-adj');
     await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/instrucoes/config')).toEqual({ funcaoAdjuntoId: 'f-adj' }));
   });

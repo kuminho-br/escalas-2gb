@@ -1,14 +1,8 @@
-// O quiz da instrução (6.118): o acervo de temas e baralhos, a carga por planilha, a sessão ao vivo e as deficiências. Só existe no Laboratório.
+// O quiz da instrução (6.118): os baralhos (nas pastas do acervo, desde a 6.245.1), a carga por planilha, a sessão ao vivo e as deficiências. Só existe no Laboratório.
 import { z } from 'zod';
 import { Id } from './comum.ts';
 
 const Texto = (limite: number, obrigatorio: string) => z.string().trim().min(1, obrigatorio).max(limite, `Use no máximo ${limite} caracteres.`);
-
-export const NovoTema = z.object({ nome: Texto(80, 'Dê um nome ao tema.'), temaPaiId: Id.nullable().optional(), unidadeId: Id.optional() });
-export type NovoTema = z.infer<typeof NovoTema>;
-
-/** Um tema do acervo da unidade; `baralhos`: quantos ele tem. */
-export type TemaDoQuiz = { id: string; nome: string; temaPaiId: string | null; baralhos: number };
 
 export const LetraDoQuiz = z.enum(['A', 'B', 'C', 'D']);
 export type LetraDoQuiz = z.infer<typeof LetraDoQuiz>;
@@ -39,18 +33,18 @@ export type DadosCartao = z.infer<typeof DadosCartao>;
 export const tipoDoCartao = (x: { a: string; b: string; c: string | null; d: string | null }): TipoDoCartao =>
   !x.c && !x.d && x.a.toLowerCase() === 'verdadeiro' && x.b.toLowerCase() === 'falso' ? 'vf' : 'multipla';
 
-export const NovoBaralho = z.object({ temaId: Id, nome: Texto(120, 'Dê um nome ao baralho.') });
+export const NovoBaralho = z.object({ pastaId: Id, nome: Texto(120, 'Dê um nome ao baralho.'), unidadeId: Id.optional() });
 export type NovoBaralho = z.infer<typeof NovoBaralho>;
-export const NomeDoTema = z.object({ nome: Texto(80, 'Dê um nome ao tema.') });
 export const NomeDoBaralho = z.object({ nome: Texto(120, 'Dê um nome ao baralho.') });
-export const CopiaDeBaralho = z.object({ temaId: Id });
+export const CopiaDeBaralho = z.object({ pastaId: Id, unidadeId: Id.optional() });
 
 export type CartaoDoQuiz = { id: string; ordem: number; pergunta: string; tipo: TipoDoCartao; a: string; b: string; c: string | null; d: string | null; certa: LetraDoQuiz; tempoSegundos: number };
 /** `copia`: de que unidade veio e quando (nulo no próprio); `usadoEm`: o dia da última sessão com ele. */
-export type BaralhoDoQuiz = { id: string; temaId: string; nome: string; unidadeId: string; unidadeSigla: string; cartoes: number; copia: { de: string | null; em: string } | null; usadoEm: string | null };
-export type TemaDoQuizComBaralhos = { id: string; nome: string; temaPaiId: string | null; unidadeId: string; unidadeSigla: string; podeMexer: boolean; baralhos: BaralhoDoQuiz[] };
-/** Um baralho de uma unidade de baixo; `mesmoTema`: o tema dele tem o nome do tema em que se está. */
-export type BaralhoDeBaixo = { id: string; nome: string; cartoes: number; unidadeSigla: string; tema: string; mesmoTema: boolean; jaCopiado: boolean };
+export type BaralhoDoQuiz = { id: string; pastaId: string; nome: string; unidadeId: string; unidadeSigla: string; cartoes: number; copia: { de: string | null; em: string } | null; usadoEm: string | null };
+/** Os baralhos da unidade, por pasta do acervo: é de onde quem conduz escolhe. `pasta`: o caminho da pasta ("Primeiros socorros › Trauma"); `podeMexer`: quem pede cuida da Instrução da unidade. */
+export type GrupoDeBaralhos = { pastaId: string; pasta: string; podeMexer: boolean; baralhos: BaralhoDoQuiz[] };
+/** Um baralho de uma unidade de baixo; `mesmaPasta`: a pasta dele tem o nome da pasta em que se está. */
+export type BaralhoDeBaixo = { id: string; nome: string; cartoes: number; unidadeSigla: string; pasta: string; mesmaPasta: boolean; jaCopiado: boolean };
 
 export type LinhaDaPlanilha = { linha: number; pergunta: string; certa: string; tempo: string; erro: string | null };
 export type PreviaDaPlanilha = { linhas: LinhaDaPlanilha[]; prontas: number; comErro: number };

@@ -28,8 +28,8 @@ export const AlteracaoDaInstrucao = z
   .refine((d) => Object.keys(d).length > 0, 'Informe o que mudar.');
 export type AlteracaoDaInstrucao = z.infer<typeof AlteracaoDaInstrucao>;
 
-/** Um material: um link ou (já enviado ao depósito) um arquivo; nunca os dois. */
-export const MaterialNovo = z.union([z.object({ titulo: Titulo, link: z.string().trim().url('Use um endereço completo, com https://.').max(500).refine((l) => l.toLowerCase().startsWith('http://') || l.toLowerCase().startsWith('https://'), 'Use um endereço com http:// ou https://.') }), z.object({ titulo: Titulo, arquivoId: Id })]);
+/** Um material da instrução: o do acervo (6.245.1). Link solto e arquivo não entram mais; os antigos continuam abrindo como estão. */
+export const MaterialNovo = z.object({ acervoMaterialId: Id });
 export type MaterialNovo = z.infer<typeof MaterialNovo>;
 
 export type MaterialDaInstrucao = {
@@ -39,6 +39,10 @@ export type MaterialDaInstrucao = {
   arquivo: { id: string; nome: string; tipo: string; tamanho: number } | null;
   /** O arquivo foi apagado do depósito: o material fica, sem ele. */
   arquivoApagado: boolean;
+  /** O material veio do acervo (o link e o título são os de lá, que mudam com ele). */
+  acervoMaterialId: string | null;
+  /** O material do acervo foi apagado: a instrução guarda o título e fica sem o link. */
+  materialApagado: boolean;
 };
 
 export type Instrucao = {

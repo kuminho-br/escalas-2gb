@@ -21,8 +21,8 @@ beforeAll(async () => {
   }
   const cartoes: Record<string, { baralho: string; id: string }> = {};
   for (const [tema, sigla] of [['Salvamento', 'SALV'], ['APH', 'APH']] as const) {
-    const t = await inserir(api.banco, 'quiz_tema', { unidade_id: sb, nome: tema });
-    const b = await inserir(api.banco, 'quiz_baralho', { tema_id: t, unidade_id: sb, nome: `Baralho ${sigla}` });
+    const t = await inserir(api.banco, 'acervo_pasta', { unidade_id: sb, nome: tema });
+    const b = await inserir(api.banco, 'quiz_baralho', { pasta_id: t, unidade_id: sb, nome: `Baralho ${sigla}` });
     for (let n = 1; n <= 4; n++) cartoes[`${sigla} ${n}`] = { baralho: b, id: await inserir(api.banco, 'quiz_cartao', { baralho_id: b, pergunta: `${sigla} ${n}`, tipo: 'multipla', a: 'x', b: 'y', certa: 'A', tempo_segundos: 20, ordem: n }) };
   }
   /** Uma sessão encerrada (ou com a pergunta `noAr`) e as respostas de ALFA nela: true acertou, false errou, null deixou o tempo acabar. */

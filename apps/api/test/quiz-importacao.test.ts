@@ -16,8 +16,8 @@ const cartoes = async () => (await api.banco.query<{ n: number }>('select count(
 
 beforeAll(async () => {
   api = await apiComQuiz();
-  const t = ((await (await api.pedir('escalante', 'POST', '/api/quiz/temas', { nome: 'Salvamento', unidadeId: api.ids.secao })).json()) as { id: string }).id;
-  baralho = ((await (await api.pedir('escalante', 'POST', '/api/quiz/baralhos', { temaId: t, nome: 'Planilha' })).json()) as { id: string }).id;
+  const t = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/acervo/pastas`, { nome: 'Salvamento', pastaPaiId: null })).json()) as { id: string }).id;
+  baralho = ((await (await api.pedir('escalante', 'POST', '/api/quiz/baralhos', { pastaId: t, nome: 'Planilha', unidadeId: api.ids.secao })).json()) as { id: string }).id;
 });
 afterAll(async () => {
   await api.fechar();
