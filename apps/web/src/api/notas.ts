@@ -6,9 +6,22 @@ import { pedir } from './cliente';
 export const consultaNotasDoMilitar = (militarId: string) =>
   queryOptions({ queryKey: ['notas-do-militar', militarId], queryFn: () => pedir<NotaDoMilitar[]>('GET', `/api/militares/${militarId}/notas`), retry: false });
 
+/** O máximo de ids por pedido de marcas: o limite do contrato `PedidoDeMarcasDeNota` (6.239). */
+export const MARCAS_POR_PEDIDO = 2000;
+
 /**
- * As marcas de nota (6.237): de cada militar da lista que a tela mostra, quantas notas abertas e a primeira (a bolinha da Grade e das listas de escolha). Uma consulta por tela; a chave leva os ids
- * em ordem, e `['notas-marcas']` inteiro se invalida quando uma nota é escrita ou encerrada. A marca é apoio: se falhar, a tela segue sem ela (sem nova tentativa).
+ * Os ids de uma tela divididos nos pedidos de marcas (6.239): sem repetição, em ordem e em partes de até `MARCAS_POR_PEDIDO`. A ordem fixa faz a mesma lista de ids dar sempre as mesmas partes,
+ * qualquer que seja a ordem em que a tela os entrega.
+ */
+export const partesDeMarcas = (militarIds: string[]): string[][] => {
+  const ids = [...new Set(militarIds)].sort();
+  return Array.from({ length: Math.ceil(ids.length / MARCAS_POR_PEDIDO) }, (_, i) => ids.slice(i * MARCAS_POR_PEDIDO, (i + 1) * MARCAS_POR_PEDIDO));
+};
+
+/**
+ * As marcas de nota (6.237): de cada militar da lista que a tela mostra, quantas notas abertas e a primeira (a bolinha da Grade e das listas de escolha). Uma consulta por parte de até 2000 ids
+ * (`partesDeMarcas`); a chave leva os ids da parte em ordem, e `['notas-marcas']` inteiro se invalida quando uma nota é escrita ou encerrada. A marca é apoio: se falhar, a tela segue sem ela
+ * (sem nova tentativa).
  */
 export const consultaMarcasDeNota = (militarIds: string[]) => {
   const ids = [...new Set(militarIds)].sort();

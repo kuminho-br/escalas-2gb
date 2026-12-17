@@ -1,8 +1,10 @@
 import type { EscalaDoMes, GradeDoMes, LinhaDaGrade, LinhaEscala, MarcaDeNota as Marca, MarcasDeNota, NotaDoMilitar, OpcoesDeTroca, PainelDoDia, BlocoDaGrade } from 'contratos';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { dicaDaNota, MarcaDeNota } from '@/componentes/militares/MarcaDeNota';
+import { partesDeMarcas } from '@/api/notas';
+import { dicaDaNota, MarcaDeNota, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 import { apiDaFicha, FICHA } from './apoio-ficha';
 import { fixarHoje } from './relogio-fixo';
@@ -98,7 +100,7 @@ describe('a Grade', () => {
     expect(linhaDe('CABO').querySelector('[data-marca-de-nota]')).toBeNull();
     expect(linhaDe('BRAVO').querySelector('[data-marca-de-nota]')).toBeNull();
     // o botão da ficha diz que há nota
-    expect(within(linhaDe('SOLDADO').querySelector('th')!).getByRole('button')).toHaveAccessibleName('Abrir a ficha de SD SOLDADO, com nota aberta');
+    expect(within(linhaDe('SOLDADO').querySelector('th')!).getByRole('button')).toHaveAccessibleName('Abrir a ficha de SD SOLDADO, nota aberta: Conferir o atestado (prazo vencido em 10/12) · +1 nota');
     // uma consulta só, com todas as linhas da Grade
     expect(chamadasA(f, ROTA_MARCAS)).toBe(1);
     expect((corpoEnviado(f, ROTA_MARCAS) as { militarIds: string[] }).militarIds).toEqual(['m-BRAVO', 'm-CABO', 'm-SOLDADO']);
@@ -290,3 +292,186 @@ describe('Trocar', () => {
   });
 });
 
+
+// ---- 6.239: as sobras ----
+type Chamada = Parameters<typeof fetch>;
+/** Uma API falsa em que a rota das marcas responde conforme o pedido (só os ids pedidos que têm marca) e o resto vai para `base`. `falha(ids)` devolve 500 para a parte que ele escolher. */
+function marcasConformeOPedido(todas: MarcasDeNota, base?: ReturnType<typeof simularApi>, falha?: (ids: string[]) => boolean) {
+  const f = vi.fn(async (entrada: Chamada[0], init?: Chamada[1]) => {
+    const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+    if (new URL(url, 'http://localhost').pathname === '/api/notas/marcas') {
+      const ids = (JSON.parse(String(init?.body)) as { militarIds: string[] }).militarIds;
+      if (falha?.(ids)) return new Response(JSON.stringify({ erro: 'Erro interno.' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify(Object.fromEntries(ids.filter((id) => todas[id]).map((id) => [id, todas[id]]))), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return base ? base(entrada, init) : new Response('{}', { status: 404 });
+  });
+  vi.stubGlobal('fetch', f);
+  return f;
+}
+const corposDe = (f: ReturnType<typeof marcasConformeOPedido>) =>
+  f.mock.calls.filter(([e, init]) => init?.method === 'POST' && String(e).endsWith('/api/notas/marcas')).map(([, init]) => (JSON.parse(String(init?.body)) as { militarIds: string[] }).militarIds);
+const IDS = (n: number) => Array.from({ length: n }, (_, i) => `m-${String(i).padStart(5, '0')}`);
+const todasAsMarcas = (ids: string[]): MarcasDeNota => Object.fromEntries(ids.map((id) => [id, marca({ primeira: `Nota de ${id}` })]));
+
+function Lista({ ids }: { ids: string[] }) {
+  const marcas = useMarcasDeNota(ids);
+  return <ul>{Object.entries(marcas).map(([id, m]) => <li key={id} data-marcado={id}>{m.primeira}</li>)}</ul>;
+}
+const comCliente = (ids: string[]) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Lista ids={ids} /></QueryClientProvider>;
+const marcados = () => [...document.querySelectorAll('[data-marcado]')].map((e) => e.getAttribute('data-marcado'));
+
+describe('o pedido das marcas em partes (6.239)', () => {
+  it('4500 ids viram 3 pedidos (2000, 2000 e 500) e as marcas das três partes aparecem', async () => {
+    const ids = IDS(4500);
+    const f = marcasConformeOPedido(todasAsMarcas(ids));
+    render(comCliente(ids));
+    await waitFor(() => expect(marcados()).toHaveLength(4500));
+    expect(corposDe(f).map((c) => c.length).sort((a, b) => b - a)).toEqual([2000, 2000, 500]);
+    // cada id vai em um pedido só
+    expect(new Set(corposDe(f).flat()).size).toBe(4500);
+  });
+
+  it('uma parte com erro: as marcas das outras aparecem, a que falhou fica sem bolinha e sem mensagem', async () => {
+    const ids = IDS(4500);
+    const f = marcasConformeOPedido(todasAsMarcas(ids), undefined, (c) => c[0] === ids[2000]);
+    render(comCliente(ids));
+    await waitFor(() => expect(marcados()).toHaveLength(2500));
+    expect(marcados()).toContain(ids[0]);
+    expect(marcados()).toContain(ids[4499]);
+    expect(marcados()).not.toContain(ids[2000]);
+    expect(f).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('ids repetidos saem antes do pedido: [A, A, B] vai como { militarIds: [A, B] }', async () => {
+    const f = marcasConformeOPedido(todasAsMarcas(['m-A', 'm-B']));
+    render(comCliente(['m-B', 'm-A', 'm-A']));
+    await waitFor(() => expect(marcados()).toEqual(['m-A', 'm-B']));
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(corposDe(f)).toEqual([['m-A', 'm-B']]);
+  });
+
+  it('os mesmos ids, em outra ordem ou com repetição, vêm do cache: nenhum pedido novo', async () => {
+    const f = marcasConformeOPedido(todasAsMarcas(['m-A', 'm-B']));
+    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tela = (ids: string[]) => <QueryClientProvider client={cliente}><Lista ids={ids} /></QueryClientProvider>;
+    const { rerender } = render(tela(['m-A', 'm-B']));
+    await waitFor(() => expect(marcados()).toHaveLength(2));
+    rerender(tela(['m-B', 'm-A', 'm-B']));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(marcados()).toHaveLength(2);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('as partes do pedido (6.239)', () => {
+  it('ordena e tira os repetidos antes de cortar: 4500 ids embaralhados, com uma repetição na fronteira, dão as partes da lista ordenada', () => {
+    const ordenados = IDS(4500);
+    // embaralhado de forma fixa (passo coprimo com 4500); o id 1999 (último da 1ª parte) e o 2000 (primeiro da 2ª) vêm repetidos
+    const embaralhados = Array.from({ length: 4500 }, (_, i) => ordenados[(i * 7) % 4500]!);
+    const entrada = [...embaralhados, ordenados[1999]!, ordenados[2000]!, ordenados[1999]!];
+    const partes = partesDeMarcas(entrada);
+    expect(partes.map((p) => p.length)).toEqual([2000, 2000, 500]);
+    expect(partes.flat()).toEqual(ordenados);
+    expect(partes[0]!.at(-1)).toBe(ordenados[1999]);
+    expect(partes[1]![0]).toBe(ordenados[2000]);
+  });
+});
+
+describe('os achados da busca da Grade (6.239)', () => {
+  const ROTA_BUSCA = `GET /api/unidades/u-1sb/grade/${MES}/busca`;
+  it('o militar de fora do mês que tem nota aparece com a bolinha; a lista do mês não é pedida de novo', async () => {
+    const ZULU = linha('ZULU', '100099-9');
+    const base = simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, [ROTA_GRADE]: { status: 200, corpo: GRADE }, [ROTA_BUSCA]: { status: 200, corpo: [ZULU] } });
+    const f = marcasConformeOPedido({ ...MARCAS, 'm-ZULU': { abertas: 1, primeira: 'Pedir o atestado', prazo: null } }, base);
+    abrir(`/grade?mes=${MES}`);
+    await screen.findByRole('rowheader', { name: /SOLDADO/ });
+    await waitFor(() => expect(linhaDe('SOLDADO').querySelector('[data-marca-de-nota]')).not.toBeNull());
+    await userEvent.type(screen.getByLabelText('Buscar militar'), 'zulu');
+    const bolinha = await waitFor(() => {
+      const b = linhaDe('ZULU')?.querySelector<HTMLElement>('[data-marca-de-nota]');
+      expect(b).toBeTruthy();
+      return b!;
+    });
+    expect(bolinha).toHaveAttribute('title', 'Pedir o atestado');
+    // a lista do mês (3 ids) foi pedida uma vez só; os achados vão num pedido pequeno, só com eles
+    expect(corposDe(f).filter((c) => c.length === 3)).toHaveLength(1);
+    expect(corposDe(f).at(-1)).toEqual(['m-ZULU']);
+  });
+});
+
+describe('o botão da linha, o nome comprido e o Em lote na Grade (6.239)', () => {
+  it('o nome do botão diz a nota, com o "+N" e o prazo vencido', async () => {
+    gradeApi({ status: 200, corpo: { 'm-SOLDADO': { abertas: 2, primeira: 'Entregar a CNH', prazo: null } } });
+    abrir(`/grade?mes=${MES}`);
+    await screen.findByRole('rowheader', { name: /SOLDADO/ });
+    await waitFor(() => expect(linhaDe('SOLDADO').querySelector('[data-marca-de-nota]')).not.toBeNull());
+    const botao = within(linhaDe('SOLDADO').querySelector('th')!).getByRole('button');
+    expect(botao.getAttribute('aria-label')).toMatch(/, nota aberta: Entregar a CNH · \+1 nota$/);
+    // quem não tem nota segue com o nome de antes
+    expect(within(linhaDe('CABO').querySelector('th')!).getByRole('button')).toHaveAccessibleName('Abrir a ficha de SD CABO');
+  });
+
+  it('nome de guerra de 30 caracteres: a bolinha fica à vista e o nome corta', async () => {
+    const NOME = 'SARGENTO-ALMEIDA-DO-NASCIMENTO'.slice(0, 30);
+    expect(NOME).toHaveLength(30);
+    simularApi({
+      '/api/eu': { status: 200, corpo: EU_EXEMPLO },
+      [ROTA_GRADE]: { status: 200, corpo: { ...GRADE, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [linha(NOME, '100001-1')] }] } },
+      [ROTA_MARCAS]: { status: 200, corpo: { [`m-${NOME}`]: { abertas: 1, primeira: 'Entregar a CNH', prazo: null } } },
+    });
+    abrir(`/grade?mes=${MES}`);
+    await screen.findByRole('rowheader', { name: new RegExp(NOME) });
+    const bolinha = await waitFor(() => {
+      const b = linhaDe(NOME).querySelector<HTMLElement>('[data-marca-de-nota]');
+      expect(b).not.toBeNull();
+      return b!;
+    });
+    const nome = within(linhaDe(NOME)).getByText(NOME);
+    expect(nome.className).toContain('min-w-0');
+    expect(nome.className).toContain('truncate');
+    expect(bolinha.className).toContain('shrink-0');
+    // cortado com reticências, o nome inteiro fica na dica
+    expect(nome).toHaveAttribute('title', NOME);
+    // a bolinha vem antes do texto do nome
+    expect(bolinha.compareDocumentPosition(nome) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('com o Em lote ligado, a linha de quem tem nota mantém a bolinha', async () => {
+    gradeApi({ status: 200, corpo: MARCAS }, { 'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: [] } });
+    abrir(`/grade?mes=${MES}`);
+    await screen.findByRole('rowheader', { name: /SOLDADO/ });
+    await userEvent.click(await screen.findByRole('button', { name: 'Em lote' }));
+    await screen.findByRole('region', { name: 'Lote' });
+    expect(screen.getByRole('button', { name: 'Em lote' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(linhaDe('SOLDADO').querySelector('[data-marca-de-nota]')).not.toBeNull());
+    expect(linhaDe('CABO').querySelector('[data-marca-de-nota]')).toBeNull();
+  });
+});
+
+describe('escrever uma nota na janela da Grade (6.239)', () => {
+  it('invalida as marcas: um novo pedido, para a bolinha acompanhar', async () => {
+    const f = simularApi({
+      '/api/eu': { status: 200, corpo: EU_EXEMPLO },
+      [ROTA_GRADE]: { status: 200, corpo: { ...GRADE, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [linha('ALENCAR', '100001-1', { militarId: 'm1' })] }] } },
+      [ROTA_MARCAS]: { status: 200, corpo: {} },
+      'GET /api/militares/m1': { status: 200, corpo: FICHA },
+      'GET /api/militares/m1/notas': { status: 200, corpo: [] },
+      'GET /api/militares/m1/notas/sugestoes': { status: 200, corpo: { pessoas: [], unidades: [] } },
+      'POST /api/militares/m1/notas': { status: 201, corpo: { id: 'n9', semDestinatarios: [] } },
+      'GET /api/postos': { status: 200, corpo: [] },
+      'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [] },
+      'GET /api/sistema/tipos-afastamento': { status: 200, corpo: [] },
+    });
+    abrir(`/grade?mes=${MES}&ficha=m1`);
+    const janela = await screen.findByRole('dialog', { name: 'Ficha do militar' });
+    await waitFor(() => expect(chamadasA(f, ROTA_MARCAS)).toBe(1));
+    await userEvent.click(await within(janela).findByRole('button', { name: /Escrever nota/ }));
+    const escrever = await screen.findByRole('dialog', { name: /Escrever nota/ });
+    await userEvent.type(within(escrever).getByRole('textbox', { name: /Nota|Texto|O que/i }), 'Lembrar do exame');
+    await userEvent.click(within(escrever).getByRole('button', { name: /^(Gravar|Salvar|Escrever)/ }));
+    await waitFor(() => expect(chamadasA(f, 'POST /api/militares/m1/notas')).toBe(1));
+    await waitFor(() => expect(chamadasA(f, ROTA_MARCAS)).toBe(2));
+  });
+});
