@@ -80,6 +80,12 @@ export type GradeDoMes = {
   grupos: GrupoDaGrade[];
 };
 
+/**
+ * 6.251: a releitura das linhas de alguns militares depois de lançar (a Grade que está na tela troca só elas). Cada grupo é o da Grade inteira (`chave`), com só as linhas dos militares pedidos:
+ * a tela confere se o conjunto é o que ela já tem e, sendo, troca cada linha no lugar; se uma linha entrou, saiu ou mudou de grupo, relê a Grade inteira.
+ */
+export type LinhasDaGrade = { grupos: { chave: string; linhas: LinhaDaGrade[] }[] };
+
 /** Um serviço do militar num dia: a alocação, com a escala, o horário, a guarnição e a função. `acumulaCom`: as vagas que ele também ocupa por acúmulo ("Função Guarnição"). */
 export type ServicoNoDia = {
   alocacaoId: string;
