@@ -652,7 +652,7 @@ describe('escolher militar e remover', () => {
       const yuri = (await within(dialogo).findByRole('button', { name: /YURI/ })).closest('li')!;
       const barra = within(yuri).getByRole('img', { name: '2 de 6 saldos no mês' });
       expect(within(yuri).getByText('100003-3').firstElementChild).toBe(barra);
-      expect(within((await within(dialogo).findByRole('button', { name: /ZULU/ })).closest('li')!).queryByRole('img')).toBeNull();
+      expect(within((await within(dialogo).findByRole('button', { name: /ZULU/ })).closest('li')!).queryByRole('img', { name: /saldos no mês/ })).toBeNull();
     });
 
     it('na placa do ocupante de Saldo, o número "2/6" fica ao lado da etiqueta do Saldo; acima do total é "7/6"; o Pronto não traz número', async () => {

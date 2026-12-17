@@ -91,7 +91,7 @@ export function CartaDoModulo({ chave, nome, situacao, situacaoInteira, Icone, f
         <span className="flex items-start gap-2">
           <Icone aria-hidden className="size-5 flex-none md:size-6" />
           {emEvidenciaAte && (
-            <SeloDeEvidencia ate={emEvidenciaAte} />
+            <SeloDeEvidencia />
           )}
           {suaFuncao && <small className="v5-marca rounded-xs bg-black/45 px-1.5 text-apoio font-medium whitespace-nowrap text-white">Sua função</small>}
           {marca && <span className="ml-auto flex-none">{marca}</span>}

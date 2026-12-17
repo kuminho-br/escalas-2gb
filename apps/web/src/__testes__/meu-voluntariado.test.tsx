@@ -1,7 +1,7 @@
 import type { FaixaDeDisponibilidade, MeuVoluntariado } from 'contratos';
 import { nomeDoMes, somarMeses } from 'contratos';
 import { afterEach, describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { EuDaApi } from '@/api/eu';
 import { mesAtual } from '@/lib/meses';
@@ -69,6 +69,64 @@ describe('Meu voluntariado (7.2)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(corpoEnviado(f, `PATCH /api/eu/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '08:00', '16:00')])));
     expect(await screen.findByRole('status')).toHaveTextContent(`Voluntariado de ${nomeDoMes(MES)} salvo: 1 dia mudado.`);
+  });
+
+  /** O celular: a mesma consulta de largura que o componente usa (`useEhCelular`). */
+  const comCelular = async (corpo: () => Promise<void>) => {
+    const original = window.matchMedia;
+    window.matchMedia = ((consulta: string) => ({ matches: consulta === '(max-width: 767px)', media: consulta, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+    try {
+      await corpo();
+    } finally {
+      window.matchMedia = original;
+    }
+  };
+  const SALVO = `Voluntariado de ${nomeDoMes(MES)} salvo: 1 dia mudado.`;
+
+  // 6.243 (item 220): no celular a régua das horas para logo abaixo do cabeçalho (h-14, que fica a --faixa do alto) e fica à vista; no computador não há régua
+  it('6.243 (item 220): no celular a régua das horas fica presa abaixo do cabeçalho; no computador ela não existe', async () => {
+    api();
+    abrir(`/meu-voluntariado?mes=${MES}`);
+    await carregada();
+    expect(document.querySelector('[data-rotulos-dos-cortes]')).toBeNull();
+    cleanup();
+    await comCelular(async () => {
+      api();
+      abrir(`/meu-voluntariado?mes=${MES}`);
+      await carregada();
+      const regua = document.querySelector('[data-rotulos-dos-cortes]')!.closest('.sticky') as HTMLElement;
+      expect(regua).toHaveClass('top-[calc(var(--faixa)+3.5rem)]', 'z-10');
+      expect(regua).not.toHaveClass('top-0');
+    });
+  });
+
+  // 6.243 (item 221): no celular o aviso de "salvo" vai para a barra de baixo, no lugar de "Alterações não salvas", até a próxima mudança; no computador fica depois do calendário
+  it('6.243 (item 221): no celular, depois de salvar, a frase de salvo aparece dentro da barra de baixo; mudar um dia a troca por "Alterações não salvas"', async () => {
+    await comCelular(async () => {
+      api({ [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ faixas: [faixa(dia(5), '08:00', '16:00')] }) } });
+      abrir(`/meu-voluntariado?mes=${MES}`);
+      await carregada();
+      await userEvent.click(bloco(5, '08h', '16h'));
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+      const aviso = await screen.findByRole('status', { name: 'Salvo' });
+      expect(aviso).toHaveTextContent(SALVO);
+      expect(aviso.closest('[data-barra-de-salvar]')).not.toBeNull();
+      // uma frase de "salvo" só (a de depois do calendário não aparece no celular)
+      expect(screen.getAllByText(SALVO)).toHaveLength(1);
+      await userEvent.click(bloco(6, '08h', '16h'));
+      expect(screen.queryByText(SALVO)).toBeNull();
+      expect(screen.getByRole('status', { name: 'Alterações' })).toHaveTextContent('Alterações não salvas: 1 dia');
+    });
+  });
+
+  it('6.243 (item 221): no computador a frase de salvo continua depois do calendário, fora da barra', async () => {
+    api({ [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ faixas: [faixa(dia(5), '08:00', '16:00')] }) } });
+    abrir(`/meu-voluntariado?mes=${MES}`);
+    await carregada();
+    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    const aviso = await screen.findByText(SALVO);
+    expect(aviso.closest('[data-barra-de-salvar]')).toBeNull();
   });
 
   it('o erro da API aparece e as marcações ficam (por exemplo, o militar foi escalado enquanto marcava)', async () => {
