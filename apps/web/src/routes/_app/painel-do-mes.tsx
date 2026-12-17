@@ -92,8 +92,8 @@ function TelaDoPainelDoMes() {
   const p = dados.data;
   const { modo, medida } = preferencias;
   const emCotas = modo === 'cotas' && medida === 'cotas';
-  // no modo Guarnições, quem não usa guarnição fica de fora, e a legenda diz quem
-  const deFora = modo === 'guarnicoes' && p ? p.servicos.filter((s) => s.expediente || s.semEscala).map((s) => s.nome) : [];
+  // nos modos Guarnições e Funções, quem não usa guarnição fica de fora, e a legenda diz quem
+  const deFora = (modo === 'guarnicoes' || modo === 'funcoes') && p ? p.servicos.filter((s) => s.expediente || s.semEscala).map((s) => s.nome) : [];
   const aviso = deFora.length ? `${listaComE(deFora)} ${deFora.length > 1 ? 'não usam guarnição e ficam' : 'não usa guarnição e fica'} de fora.` : null;
   // o seletor de guarnição só vale no modo Funções; uma guarnição guardada que não existe neste mês vale como "Todas"
   const guarnicaoId = p && modo === 'funcoes' ? guarnicaoDoSeletor(p, preferencias.guarnicaoDasFuncoes) : null;

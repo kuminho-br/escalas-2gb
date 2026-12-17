@@ -54,6 +54,8 @@ describe('o modo Funções', () => {
     expect(cor(item('Motorista'))).toBe(PALETA_DE_GUARNICAO[1]);
     expect(cor(item('Sem função'))).toBe(SEM_FUNCAO);
     expect(item('Sem função').querySelector('i')).toHaveClass('listrado');
+    // a legenda diz o que fica de fora, como no modo Guarnições
+    expect(screen.getByText('Expediente e Sobreaviso não usam guarnição e ficam de fora.')).toBeInTheDocument();
   });
 
   it('com "Todas" a função soma as guarnições: o dia 12 tem Motorista 72 h (36 da ABT e 36 da ACO)', async () => {

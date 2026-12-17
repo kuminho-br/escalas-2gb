@@ -119,7 +119,8 @@ export async function montarPainelDoMes(
           and v.vigencia_desde = (select max(x.vigencia_desde) from guarnicao_versao x where x.guarnicao_id = g.id and x.vigencia_desde <= $2::date)
          left join composicao co on co.guarnicao_versao_id = v.id
          left join funcao f on f.id = co.funcao_id
-        where g.id = any($1::uuid[])`,
+        where g.id = any($1::uuid[])
+        order by g.id, co.ordem, co.funcao_id`,
       [[...new Set([...meta.map((g) => g.guarnicaoId), ...idsDeGuarnicao])], primeiro],
     )
   ).rows;
@@ -143,7 +144,8 @@ export async function montarPainelDoMes(
   const guarnicoes: GuarnicaoDoPainel[] = [...daMeta, ...outras.sort(porNome)].map((g, ordem) => ({ id: g.id, nome: g.nome, ordem }));
 
   // ---- 6.252: as funções, uma por nome (como as guarnições): as da composição das guarnições no mês e as que têm hora lançada; cada uma diz em que guarnições existe
-  const unificada = (id: string) => grupoDaGuarnicao.get(id) ?? id; // a guarnição da meta que ninguém usou no mês é ela mesma
+  // a guarnição da meta que ninguém usou no mês é ela mesma; a que só tem hora de Expediente ou de serviço sem guarnição não está na lista do Painel (nulo)
+  const unificada = (id: string) => grupoDaGuarnicao.get(id) ?? guarnicaoDoNome.get(chave(nomes.get(id) ?? ''))?.id ?? null;
   const funcaoDoNome = new Map<string, { id: string; nome: string; guarnicaoIds: Set<string> }>();
   const grupoDaFuncao = new Map<string, string>(); // id gravado -> id da função no Painel
   const registrarFuncao = (id: string, nome: string, guarnicaoId: string | null) => {
@@ -152,7 +154,10 @@ export async function montarPainelDoMes(
     funcaoDoNome.set(chave(nome), item);
     grupoDaFuncao.set(id, item.id);
   };
-  for (const x of dasGuarnicoes) if (x.funcaoId) registrarFuncao(x.funcaoId, x.funcaoNome!, unificada(x.id));
+  for (const x of dasGuarnicoes) {
+    const guarnicao = unificada(x.id);
+    if (x.funcaoId && guarnicao) registrarFuncao(x.funcaoId, x.funcaoNome!, guarnicao);
+  }
   for (const g of visiveis) {
     if (!g.funcaoId || foraDaConta.has(grupoDoServico.get(g.servicoId)!) || (g.escalaId !== null && g.distribuicao !== 'pre_escala')) continue;
     registrarFuncao(g.funcaoId, g.funcaoNome!, g.guarnicaoId ? grupoDaGuarnicao.get(g.guarnicaoId)! : null);

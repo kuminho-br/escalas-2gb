@@ -54,7 +54,7 @@ export function itensDoModo(p: PainelDoMes, modo: Modo, guarnicaoId: string | nu
   if (modo === 'funcoes') {
     return funcoesDaGuarnicao(p, guarnicaoId).map((f) =>
       f.id === null
-        ? { chave: 'sem função', id: null, nome: 'Sem função', cor: SEM_FUNCAO, listrado: true, separado: false, padrao: true, dica: 'Na guarnição, sem função' }
+        ? { chave: 'sem função', id: null, nome: 'Sem função', cor: SEM_FUNCAO, listrado: true, separado: false, padrao: true, dica: 'Sem função (ou sem guarnição e sem função)' }
         : { chave: chaveDe(f.nome), id: f.id, nome: f.nome, cor: PALETA_DE_GUARNICAO[f.ordem % PALETA_DE_GUARNICAO.length]!, separado: false, padrao: true },
     );
   }
