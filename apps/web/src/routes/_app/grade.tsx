@@ -22,6 +22,7 @@ import { useLoteDaGrade } from '@/componentes/grade/lote/useLoteDaGrade';
 import { papelNaUnidade } from '@/lib/papeis';
 import { LegendaDaGrade } from '@/componentes/grade/LegendaDaGrade';
 import { FichaNaGrade } from '@/componentes/grade/FichaNaGrade';
+import { useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
 import { PainelDoDia } from '@/componentes/grade/PainelDoDia';
 import { ResumoDoDia } from '@/componentes/grade/ResumoDoDia';
 import { TabelaDaGrade, maximosDaGrade, nomeDoGrupo } from '@/componentes/grade/TabelaDaGrade';
@@ -204,6 +205,8 @@ function GradeGeral() {
   const aBuscar = [...new Set([buscado, buscado2].filter((t) => t.length >= 3))];
   const resultados = useQueries({ queries: aBuscar.map((t) => ({ ...consultaBuscaNaGrade(eu.unidade.id, mes, t), enabled: !!grade })) });
   const naGrade = new Set(grade?.grupos.flatMap((g) => g.linhas.map((l) => l.militarId)));
+  // 6.237: a bolinha de quem tem nota aberta, uma consulta por mês e unidade (todas as linhas da Grade); quem só consulta não vê as notas, e nem pergunta. Se a rota falhar, a Grade segue sem a bolinha
+  const marcasDeNota = useMarcasDeNota(eu.soConsulta ? [] : [...naGrade]);
   const achados = [...new Map(resultados.flatMap((r) => r.data ?? []).filter((l) => !naGrade.has(l.militarId)).map((l) => [l.militarId, l])).values()];
   const procurando = procura !== '' && (buscado !== texto.trim() || buscado2 !== texto2.trim() || resultados.some((r) => r.isFetching));
   const erroDaBusca = procura ? resultados.find((r) => r.error)?.error : undefined;
@@ -395,6 +398,7 @@ function GradeGeral() {
               grade={grade}
               grupos={semOsAfastados}
               maximos={maximosDaGrade(grade.grupos)}
+              marcasDeNota={marcasDeNota}
               escolhida={modoPermutas || escolha || lote.ligado ? null : escolhida}
               permutas={modoPermutas && !escolha ? { mapa: mapaDePermutas, aberta: permutaAberta, aoAbrir: setPermutaAberta } : undefined}
               escolha={escolhaNaTabela}

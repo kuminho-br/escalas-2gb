@@ -1,4 +1,4 @@
-import { artigoDaSigla, mesPorExtenso, type GradeDoMes, type GrupoDaGrade, type LinhaDaGrade } from 'contratos';
+import { artigoDaSigla, mesPorExtenso, type GradeDoMes, type GrupoDaGrade, type LinhaDaGrade, type MarcasDeNota } from 'contratos';
 import { ChevronDown, ChevronRight, IdCard } from 'lucide-react';
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { afastadoNoMesTodo, afastamentoDoDia } from '@/lib/afastamento-na-grade';
@@ -8,6 +8,7 @@ import type { FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { CABECALHO_PRESO, COLUNA_PRESA_ESQUERDA, useSombraDaRolagem } from '@/lib/tabela-com-rolagem';
 import { cn } from '@/lib/utils';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
+import { MarcaDeNota } from '@/componentes/militares/MarcaDeNota';
 import { MarcaDeMotorista, marcaDeMotorista } from '@/componentes/grade/MarcaDeMotorista';
 import { BarraComparativa } from './BarraComparativa';
 import type { EscolhaNaTabela } from '@/componentes/permutas/escolha-da-permuta';
@@ -86,11 +87,12 @@ const PASSO_DA_MARCA = 'motion-safe:group-hover/nome:translate-x-0.5 motion-safe
  * celular, onde
  * a matrícula não aparece, a patente e a marca dividem a primeira linha, e o nome fica embaixo.
  */
-function PrimeiraLinha({ linha, cheia, apagado, trazidoPor, comMarca, className }: { linha: LinhaDaGrade; cheia: boolean; apagado: boolean; trazidoPor?: string; comMarca: boolean; className?: string }) {
+function PrimeiraLinha({ linha, cheia, apagado, trazidoPor, comMarca, marcaDeNota, diaDeHoje, className }: { linha: LinhaDaGrade; cheia: boolean; apagado: boolean; trazidoPor?: string; comMarca: boolean; /** a bolinha de quem tem nota aberta, antes da patente (6.237) */ marcaDeNota?: MarcasDeNota[string]; diaDeHoje: string; className?: string }) {
   const externo = !!linha.externo;
+  const patente = <span className="text-sm text-apagado">{linha.posto}</span>;
   return (
     <span data-nome-do-militar className={cn('col-start-1 row-start-1 flex items-baseline gap-1.5 whitespace-nowrap', externo && 'gap-1', externo && !comMarca && 'col-end-3 pr-4', className, cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-start max-md:justify-center max-md:gap-0', externo && cheia && 'max-md:flex-row max-md:flex-wrap max-md:content-center max-md:items-baseline max-md:justify-start max-md:gap-x-1')}>
-      <span className="text-sm text-apagado">{linha.posto}</span>
+      {marcaDeNota ? <span className="inline-flex items-center gap-1.5"><MarcaDeNota marca={marcaDeNota} hoje={diaDeHoje} />{patente}</span> : patente}
       <strong title={externo ? linha.nomeGuerra : undefined} className={cn('text-[15px] leading-tight font-semibold', apagado && 'text-apagado', externo && 'min-w-0 truncate', externo && cheia && 'max-md:order-last max-md:basis-full')}>{linha.nomeGuerra}</strong>
       {externo && (
         <span data-externo title={trazidoPor ? `Externo ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : undefined} className="inline-flex shrink-0 divide-x divide-linha rounded-[4px] border border-linha font-cond text-[11px] leading-4 font-semibold text-apagado">
@@ -112,12 +114,14 @@ function SegundaLinha({ linha, cheia }: { linha: LinhaDaGrade; cheia: boolean })
  * A grade: uma linha por militar (o nome fica fixo à esquerda), uma coluna por dia, e no fim PJES e Diárias. `grupos` são os
  * que aparecem (o filtro de equipes já aplicado); `maximos` vêm da grade inteira.
  */
-export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas, escolha, lote, diaMarcado = null, aoMarcarDia, linkDoDia, semColunasFinais = false, filtro = null }: {
+export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas, escolha, lote, diaMarcado = null, aoMarcarDia, linkDoDia, semColunasFinais = false, filtro = null }: {
   /** Na tela cheia (6.70) a tabela ocupa quase a altura toda da janela. */
   cheia?: boolean;
   grade: GradeDoMes;
   grupos: GrupoDaGrade[];
   maximos: { pjes: number; diarias: number };
+  /** as notas abertas por militar (6.237): a bolinha antes da patente; sem elas (ou com a rota falhando), a tabela é a de sempre */
+  marcasDeNota?: MarcasDeNota;
   /** `linha`: a unidade da linha escolhida (o mesmo militar pode ter mais de uma linha, 6.121) */
   escolhida: { militarId: string; dia: string; linha?: string } | null;
   /** `unidadeId`: a unidade da linha (6.111): é nela que o militar é escalado */
@@ -266,11 +270,11 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                       <button
                         type="button"
                         data-abrir-ficha
-                        aria-label={`Abrir a ficha de ${l.posto} ${l.nomeGuerra}${l.externo ? ', externo' : ''}${trazidoPor ? ` ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : ''}${marca ? `, motorista CNH ${marca.categoria}` : ''}`}
+                        aria-label={`Abrir a ficha de ${l.posto} ${l.nomeGuerra}${marcasDeNota?.[l.militarId] ? ', com nota aberta' : ''}${l.externo ? ', externo' : ''}${trazidoPor ? ` ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : ''}${marca ? `, motorista CNH ${marca.categoria}` : ''}`}
                         onClick={() => aoAbrirFicha(l.militarId)}
                         className={cn('group/nome grid h-11 w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left outline-none hover:bg-vinho-texto/8 focus-visible:bg-vinho-texto/8 focus-visible:outline-2 focus-visible:outline-tinta focus-visible:-outline-offset-4', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2')}
                       >
-                        <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} comMarca={comMarca} className="overflow-hidden" />
+                        <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} comMarca={comMarca} marcaDeNota={marcasDeNota?.[l.militarId]} diaDeHoje={diaDeHoje} className="overflow-hidden" />
                         <SegundaLinha linha={l} cheia={cheia} />
                         {/* o canto de cima: o ícone da ficha (aparece ao passar o mouse ou com o foco) e, depois dele, a marca de motorista (6.162) */}
                         <span data-canto className={cn('col-start-2 row-start-1 flex h-4 items-center justify-end gap-1.5', cheia && 'max-md:row-span-2 max-md:self-center')}>
@@ -281,7 +285,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                       </button>
                     ) : (
                       <div className={cn('grid h-11 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2')}>
-                        <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} comMarca={comMarca} />
+                        <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} comMarca={comMarca} marcaDeNota={marcasDeNota?.[l.militarId]} diaDeHoje={diaDeHoje} />
                         <SegundaLinha linha={l} cheia={cheia} />
                         {comMarca && (
                           <span data-canto className={cn('col-start-2 row-start-1 flex h-4 items-center justify-end gap-1.5', cheia && 'max-md:row-span-2 max-md:self-center')}>
