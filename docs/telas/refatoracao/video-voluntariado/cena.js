@@ -1,278 +1,202 @@
-// Vídeo do voluntariado (16/12/2026): 60 s, 1080×1920, 30 quadros por segundo.
-// Tudo é função do tempo: window.quadro(t) desenha o quadro de t segundos. Nomes e matrículas não aparecem; os serviços são fictícios.
+// Vídeo do voluntariado: 60 s, 1080×1920, 30 quadros por segundo. await window.quadro(t) desenha o instante t (sempre para a frente: os toques no site acontecem de verdade).
+// ?cinza=b na página troca a legenda do bloco cinza (ver roteiro.md).
 (function () {
   'use strict';
-  var $ = function (s, r) { return (r || document).querySelector(s); };
-  var ic = function (d) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
-  var I = {
-    cad: ic('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
-    rel: ic('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
-    esq: ic('<path d="m15 18-6-6 6-6"/>'), dir: ic('<path d="m9 18 6-6-6-6"/>'),
-    cal: ic('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>'),
-    seta: ic('<path d="M7 17 17 7M9 7h8v8"/>'),
-    mao: ic('<path d="M7 11V6a1.5 1.5 0 0 1 3 0v5M10 10V4.5a1.5 1.5 0 0 1 3 0V10M13 10V6a1.5 1.5 0 0 1 3 0v5M16 9a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-2-3.5a1.5 1.5 0 0 1 2.5-1.5L7 14"/>'),
-    gente: ic('<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a5.5 5.5 0 0 1 3 5"/>'),
-    troca: ic('<path d="M4 8h14l-3-3M20 16H6l3 3"/>'),
-    voto: ic('<path d="M4 12l5 5L20 6"/>'),
-    fica: ic('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>')
-  };
-  var SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-  var BL = [[0, 8], [8, 16], [16, 20], [20, 24]];                   // os blocos do dia: os cortes dos horários dos serviços
-  var HOJE = 16;                                                    // 16/12/2026
-  var MESES = { dez: { nome: 'dezembro de 2026', curto: 'dezembro', n: 31, w1: 2, ant: null, prox: 'jan' }, jan: { nome: 'janeiro de 2027', curto: 'janeiro', n: 31, w1: 5, ant: 'dez', prox: null } };
-  var PJ = 'var(--jes)', PR = 'var(--pronto)';
-  var SERV = { dez: {}, jan: {} };
-  [2, 3].forEach(function (k) { SERV.dez[18] = SERV.dez[18] || {}; SERV.dez[18][k] = { cor: PJ, txt: 'PJES 16h–00h', vol: true }; });
-  [1, 2, 3].forEach(function (k) { SERV.dez[19] = SERV.dez[19] || {}; SERV.dez[19][k] = { cor: PR, txt: 'Pronto 08h–08h', vol: false }; });
-  SERV.dez[20] = { 0: { cor: PR, txt: 'Pronto até 08h', vol: false } };
-  var ROT = { dez: { 18: [{ cor: PJ, txt: 'PJES 16h–00h' }], 19: [{ cor: PR, txt: 'Pronto 08h–08h' }], 20: [{ cor: PR, txt: 'Pronto até 08h' }] }, jan: {} };
-  var M = { dez: { 14: [0, 1, 1, 0], 15: [1, 1, 0, 0], 18: [0, 1, 1, 1], 22: [0, 1, 0, 0], 24: [1, 1, 1, 1], 28: [0, 1, 1, 0] }, jan: { 2: [1, 1, 0, 0], 9: [0, 1, 1, 0] } };
-  var INI = JSON.parse(JSON.stringify(M));
-  var S = { mes: 'dez', salvo: null, flash: null, sujo: true };
-
-  var dow = function (mes, d) { return (MESES[mes].w1 + d - 1) % 7; };
-  var marc = function (mes, d, k) { return !!(M[mes][d] && M[mes][d][k]); };
-  var serv = function (mes, d, k) { return SERV[mes][d] && SERV[mes][d][k]; };
-  function est(mes, d, k) { var s = serv(mes, d, k), m = marc(mes, d, k); return s ? (s.vol && m ? 'trav' : 'ocup') : m ? 'marc' : 'livre'; }
-  var editavel = function (mes, d) { return mes === 'jan' || d >= HOJE; };
-  var f2 = function (h) { h = h % 24; return (h < 10 ? '0' : '') + h + 'h'; };
-  function mudados(mes) { var n = 0; for (var d = 1; d <= MESES[mes].n; d++) if (JSON.stringify(M[mes][d] || [0, 0, 0, 0]) !== JSON.stringify(INI[mes][d] || [0, 0, 0, 0])) n++; return n; }
-
-  function dia(mes, d) {
-    var passado = mes === 'dez' && d < HOJE, hoje = mes === 'dez' && d === HOJE, w = dow(mes, d), edita = editavel(mes, d);
-    var algum = [0, 1, 2, 3].some(function (k) { var e = est(mes, d, k); return e === 'marc' || e === 'trav'; });
-    var num = d + '<small class="ds">' + SEM[w] + '</small>' + (hoje ? '<span class="vo-hoje">hoje</span>' : '');
-    var topo = edita
-      ? '<button type="button" class="vo-tecla" data-dia="' + d + '">' + num + '</button><button type="button" class="vo-relogio">' + I.rel + '</button>'
-      : '<span class="vo-num">' + num + '</span><span></span>';
-    var barra = BL.map(function (b, k) {
-      var e = est(mes, d, k), s = serv(mes, d, k), dur = b[1] - b[0], at = ' data-d="' + d + '" data-k="' + k + '" style="flex:' + dur + ' 1 0';
-      if (e === 'ocup') return '<button type="button" class="vo-bl ocup"' + at + ';--serv:' + s.cor + '"></button>';
-      if (e === 'trav') return '<button type="button" class="vo-bl trav"' + at + ';--serv:' + s.cor + '">' + I.cad + '</button>';
-      return '<button type="button" class="vo-bl' + (e === 'marc' ? ' marc' : '') + '"' + at + '"></button>';
-    }).join('');
-    var rot = (ROT[mes][d] || []).map(function (r) { return '<span style="--serv:' + r.cor + '"><i></i>' + r.txt + '</span>'; }).join('');
-    return '<div class="vo-dia' + ([0, 6].indexOf(w) >= 0 ? ' fds' : '') + (algum ? ' algum' : '') + (passado ? ' passado' : '') + (hoje ? ' hoje' : '') + '" data-row="' + d + '"><div class="topo">' + topo + '</div><div class="vo-barra">' + barra + '</div>' + (rot ? '<p class="vo-servs">' + rot + '</p>' : '') + '</div>';
-  }
-  function tela(pc) {
-    var o = MESES[S.mes], n = mudados(S.mes), grade = '', i, d;
-    for (d = 1; d <= o.n; d++) grade += dia(S.mes, d);
-    var brancos = ''; for (i = 0; i < o.w1; i++) brancos += '<span class="branco"></span>';
-    var frase = 'Marque os dias e horários em que você aceita tirar serviço extra. Dá para mudar de hoje, 16/12, até 31 de janeiro. Dia que passou não muda.';
-    var pe = '<div class="vo-pe"><div class="acoes"><button type="button" class="botao secundario">Limpar</button><button type="button" class="botao principal" data-salvar' + (n ? '' : ' disabled') + '>Salvar</button>' +
-      (S.salvo ? '<span class="salvo">' + S.salvo + '</span>' : n ? '<span class="pend">Alterações não salvas: ' + n + (n === 1 ? ' dia' : ' dias') + '</span>' : '') + '</div></div>';
-    return '<h3 class="vo-titulo">Meu voluntariado</h3>' +
-      '<div class="vo-alto"><div class="vo-campo"><span class="rot">Mês</span><span class="mes"><button type="button" data-m="ant"' + (o.ant ? '' : ' disabled') + '>' + I.esq + '</button><output>' + o.nome + '</output><button type="button" data-m="prox"' + (o.prox ? '' : ' disabled') + '>' + I.dir + '</button></span></div></div>' +
-      '<p class="vo-frase">' + frase + '</p>' +
-      '<section class="vo-cartao"><header class="vo-cab"></header>' +
-      '<div class="vo-regua"><span></span><div><span style="left:0">00h</span><span style="left:33.33%;transform:translateX(-50%)">08h</span><span style="left:66.67%;transform:translateX(-50%)">16h</span><span style="left:83.33%;transform:translateX(-50%)">20h</span><span style="right:0">00h</span></div><span></span></div>' +
-      '<div class="vo-grade" role="group">' + SEM.map(function (s) { return '<span class="sem">' + s + '</span>'; }).join('') + brancos + grade + '</div>' +
-      pe + '</section>';
-  }
-  function desenha() {
-    var c = $('#cel'), st = c.scrollTop; c.innerHTML = tela(false); c.scrollTop = st;
-    $('#pc').innerHTML = tela(true);
-    S.sujo = false;
-  }
-  function toca(mes, d, k) {
-    var e = est(mes, d, k);
-    if (e === 'trav' || e === 'ocup') { S.flash = { d: d, k: k, t0: T }; return; }
-    S.salvo = null; if (!M[mes][d]) M[mes][d] = [0, 0, 0, 0]; M[mes][d][k] = e === 'marc' ? 0 : 1; S.sujo = true;
-  }
-  function tocaDia(mes, d) {
-    var liv = [0, 1, 2, 3].filter(function (k) { return !serv(mes, d, k); }), todos = liv.every(function (k) { return marc(mes, d, k); });
-    S.salvo = null; if (!M[mes][d]) M[mes][d] = [0, 0, 0, 0]; liv.forEach(function (k) { M[mes][d][k] = todos ? 0 : 1; }); S.sujo = true;
-  }
-  function salvar() {
-    var n = mudados(S.mes);
-    for (var d = 1; d <= MESES[S.mes].n; d++) if (M[S.mes][d]) INI[S.mes][d] = M[S.mes][d].slice();
-    S.salvo = '✓ Voluntariado de ' + MESES[S.mes].curto + ' salvo: ' + n + (n === 1 ? ' dia mudado.' : ' dias mudados.'); S.sujo = true;
-  }
-
-  // ---------- a Início (ilustrativa) ----------
-  var LAD = [['Minha escala', 'cal'], ['Próximo serviço', 'seta'], ['Permutas', 'troca'], ['Meu voluntariado', 'mao'], ['Minha ficha', 'fica'], ['Enquete', 'voto']];
-  $('#inicio').innerHTML = '<div class="topo">' + I.gente + 'Sistema de Escalas</div><div class="ola">Olá, 2º Sgt BARRETO<small>1ª SB / 2º GB</small></div><div class="grade">' +
-    LAD.map(function (l, i) { return '<div class="ladrilho" data-lad="' + i + '"><span class="bola">' + I[l[1]] + '</span>' + l[0] + '</div>'; }).join('') + '</div>';
-
-  // ---------- a cena dos blocos ----------
-  var X = function (h) { return 88 + h / 24 * 904; };
-  var B = $('#blocos'), el = {};
-  function nova(cls, html, css) { var e = document.createElement('div'); e.className = cls; if (html) e.innerHTML = html; if (css) e.style.cssText = css; B.appendChild(e); return e; }
-  el.l1 = nova('bl-rot', 'Horários dos serviços', 'top:690px');
-  el.s = [[0, 8, '00h–08h', 'c1'], [8, 16, '08h–16h', 'c2'], [16, 24, '16h–00h', 'c3']].map(function (s) { return nova('bl-serv ' + s[3], s[2], 'left:' + (X(s[0]) + 3) + 'px;width:' + (X(s[1]) - X(s[0]) - 6) + 'px;top:760px'); });
-  el.s4 = [[0, 8, '20h–08h'], [20, 24, '20h–08h']].map(function (s) { return nova('bl-serv c4', s[2], 'left:' + (X(s[0]) + 3) + 'px;width:' + (X(s[1]) - X(s[0]) - 6) + 'px;top:892px' + (s[0] > 0 ? ';font-size:30px;padding:0 12px' : '')); });
-  el.l2 = nova('bl-rot', 'Blocos do dia', 'top:1100px');
-  el.c = [8, 16, 20].map(function (h) { return nova('bl-corte', '', 'left:' + X(h) + 'px;top:750px;height:0'); });
-  el.b = BL.map(function (b) { return nova('bl-bloco', '', 'top:1170px;left:' + (X(b[0]) + 4) + 'px;width:' + (X(b[1]) - X(b[0]) - 8) + 'px'); });
-  el.h = [0, 8, 16, 20, 24].map(function (h) { return nova('bl-hora', f2(h), 'left:' + X(h) + 'px;top:1408px' + (h === 24 ? ';transform:translateX(-100%)' : '')); });
-
-  // ---------- o que o vídeo mostra, e quando ----------
-  var DUR = 60, T = 0;
-  var CUES = [
-    [4.0, 7.0, 'Início → Meu voluntariado'],
-    [7.2, 10.8, 'Cada dia é uma linha. Toque num bloco para marcar o horário.'],
-    [10.8, 14.0, 'Toque no número do dia para marcar o dia inteiro.'],
-    [14.3, 19.0, 'No computador: clique no bloco. O mouse mostra o horário.'],
-    [19.3, 23.8, 'O dia é dividido em blocos, de acordo com os horários dos serviços.'],
-    [23.8, 28.0, 'Quando dois serviços se cruzam, o bloco se divide em dois.'],
-    [28.3, 36.0, 'Cadeado: o escalante já te colocou num serviço, mesmo sem a escala publicada. Para tirar a marca, fale com ele.', 'trav'],
-    [36.3, 40.0, 'Cinza: você foi escalado e a escala já foi publicada.', 'ocup'],
-    [40.3, 43.3, 'Cinza claro: o dia já passou e não muda.', 'passado'],
-    [43.3, 45.6, 'A faixa vinho marca o dia de hoje.', 'hoje'],
-    [45.8, 49.8, 'Dá para marcar de hoje até o último dia do mês que vem.'],
-    [50.2, 55.0, 'Marcou? Toque em Salvar. Sem salvar, nada vale.']
-  ];
-  var cel = function (d, k) { return '#cel [data-d="' + d + '"][data-k="' + k + '"]'; };
-  var celRow = function (d) { return '#cel [data-row="' + d + '"]'; };
-  var pcb = function (d, k) { return '#pc [data-d="' + d + '"][data-k="' + k + '"]'; };
-  // as ações num instante, uma só vez
-  var ACOES = [
-    [8.55, function () { toca('dez', 17, 1); }, 'toque'],
-    [12.25, function () { tocaDia('dez', 21); }, 'toque'],
-    [16.5, function () { toca('dez', 23, 2); }, 'clique'],
-    [31.0, function () { toca('dez', 18, 2); }, 'toque'],
-    [37.5, function () { toca('dez', 19, 2); }, 'toque'],
-    [48.45, function () { S.mes = 'jan'; S.sujo = true; }, 'toque'],
-    [50.45, function () { S.mes = 'dez'; S.sujo = true; }, 'toque'],
-    [52.75, function () { salvar(); }, 'toque']
-  ];
-  var feitas = {};
-  // retângulos: no palco (x, y, w, h)
-  function R(sel) { var e = $(sel); if (!e) return null; var b = e.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; }
-  function uniao(a, b) { if (!a || !b) return a || b; var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), x2 = Math.max(a.x + a.w, b.x + b.w), y2 = Math.max(a.y + a.h, b.y + b.h); return { x: x, y: y, w: x2 - x, h: y2 - y }; }
-  var pad = function (r, p) { return r && { x: r.x - p, y: r.y - p, w: r.w + 2 * p, h: r.h + 2 * p }; };
-  var centro = function (sel) { var r = R(sel); return r && { x: r.x + r.w / 2, y: r.y + r.h / 2 }; };
-
-  // o holofote: [t, retângulo], intervalos em que fica ligado
-  var FOCO = [
-    [7.4, function () { return pad(R(celRow(17) + ' .vo-barra'), 12); }], [10.5, function () { return pad(R(celRow(17) + ' .vo-barra'), 12); }],
-    [11.1, function () { return pad(R('#cel [data-dia="21"]'), 12); }], [13.6, function () { return pad(R('#cel [data-dia="21"]'), 12); }],
-    [29.0, function () { return pad(uniao(R(cel(18, 2)), R(cel(18, 3))), 10); }], [35.6, function () { return pad(uniao(R(cel(18, 2)), R(celRow(18) + ' .vo-servs')), 14); }],
-    [36.6, function () { return pad(uniao(R(cel(19, 1)), R(celRow(19) + ' .vo-servs')), 14); }], [39.6, function () { return pad(uniao(R(cel(19, 1)), R(celRow(19) + ' .vo-servs')), 14); }],
-    [40.5, function () { return pad(uniao(R(celRow(14)), R(celRow(15))), 8); }], [43.1, function () { return pad(uniao(R(celRow(14)), R(celRow(15))), 8); }],
-    [43.6, function () { return pad(R(celRow(16)), 8); }], [45.4, function () { return pad(R(celRow(16)), 8); }],
-    [46.3, function () { return pad(R('#cel .vo-frase'), 10); }], [47.9, function () { return pad(R('#cel .vo-frase'), 10); }],
-    [48.3, function () { return pad(R('#cel .mes'), 10); }], [49.9, function () { return pad(R('#cel .mes'), 10); }],
-    [51.2, function () { return pad(R('#cel .vo-pe'), 6); }], [54.8, function () { return pad(R('#cel .vo-pe'), 6); }]
-  ];
-  var FOCO_ON = [[7.2, 10.9], [10.9, 14.0], [28.6, 36.0], [36.3, 40.0], [40.3, 43.4], [43.4, 45.7], [46.0, 48.2], [48.2, 49.9], [51.0, 55.0]];
-  // o dedo (celular) e o mouse (computador)
-  var DEDO = [
-    [7.0, function () { return { x: 960, y: 1650 }; }],
-    [8.3, function () { return centro(cel(17, 1)); }], [8.9, function () { return centro(cel(17, 1)); }],
-    [12.0, function () { return centro('#cel [data-dia="21"]'); }], [12.6, function () { return centro('#cel [data-dia="21"]'); }],
-    [13.7, function () { return { x: 960, y: 1700 }; }],
-    [29.0, function () { return { x: 900, y: 1500 }; }], [30.8, function () { return centro(cel(18, 2)); }], [31.5, function () { return centro(cel(18, 2)); }], [32.6, function () { return { x: 900, y: 1500 }; }],
-    [36.1, function () { return { x: 900, y: 1600 }; }], [37.3, function () { return centro(cel(19, 2)); }], [38.0, function () { return centro(cel(19, 2)); }], [38.9, function () { return { x: 900, y: 1600 }; }],
-    [47.6, function () { return { x: 900, y: 900 }; }], [48.3, function () { var r = R('#cel [data-m="prox"]'); return r && { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }], [48.9, function () { var r = R('#cel [data-m="prox"]'); return r && { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }], [49.6, function () { return { x: 900, y: 1200 }; }],
-    [50.1, function () { var r = R('#cel [data-m="ant"]'); return r && { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }], [50.7, function () { var r = R('#cel [data-m="ant"]'); return r && { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }],
-    [52.5, function () { return centro('#cel [data-salvar]'); }], [53.2, function () { return centro('#cel [data-salvar]'); }], [54.2, function () { return { x: 960, y: 1750 }; }]
-  ];
-  var DEDO_ON = [[7.0, 13.8], [29.0, 32.7], [36.1, 39.0], [47.6, 49.7], [50.0, 54.3]];
-  var MOUSE = [
-    [14.4, function () { return { x: 960, y: 1000 }; }],
-    [15.5, function () { return centro(pcb(23, 2)); }], [16.9, function () { return centro(pcb(23, 2)); }],
-    [17.8, function () { return centro(pcb(23, 3)); }], [18.6, function () { return centro(pcb(23, 3)); }]
-  ];
-  var MOUSE_ON = [[14.4, 18.9]];
-  var DICAS = [[15.5, 16.4, 23, 2, '16h às 20h'], [16.9, 17.6, 23, 2, '16h às 20h'], [17.8, 18.8, 23, 3, '20h às 00h']];
-  // a rolagem do celular
-  var ROLA = [
-    [0, function () { return $(celRow(15)).offsetTop - 42; }], [10.0, function () { return $(celRow(15)).offsetTop - 42; }],
-    [27.5, function () { return $(celRow(15)).offsetTop - 42; }], [28.4, function () { return $(celRow(16)).offsetTop - 42; }],
-    [39.5, function () { return $(celRow(16)).offsetTop - 42; }], [40.5, function () { return $(celRow(12)).offsetTop - 42; }],
-    [45.4, function () { return $(celRow(12)).offsetTop - 42; }], [46.2, function () { return 0; }],
-    [50.2, function () { return 0; }], [50.6, function () { return $(celRow(17)).offsetTop - 42; }]
-  ];
-
-  // ---------- as ferramentas ----------
+  var $ = function (s) { return document.querySelector(s); };
+  var site = $('#site');
+  var W = function () { return site.contentWindow; }, D = function () { return site.contentDocument; };
+  var CAD = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   var cl = function (x) { return Math.max(0, Math.min(1, x)); };
   var suav = function (x) { x = cl(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
-  var janela = function (t, a, b, f) { f = f || .35; return Math.min(cl((t - a) / f), cl((b - t) / f)); };
-  var cenaOp = function (t, lista, f) { return Math.max.apply(null, lista.map(function (l) { return janela(t, l[0], l[1], f); })); };
-  function por(t, lista) {      // interpola o valor de [t, f()] entre dois pontos
-    if (t <= lista[0][0]) return lista[0][1]();
-    for (var i = 0; i < lista.length - 1; i++) {
-      if (t <= lista[i + 1][0]) {
-        var a = lista[i][1](), b = lista[i + 1][1](), u = suav((t - lista[i][0]) / (lista[i + 1][0] - lista[i][0]));
-        if (a === null || b === null || a === undefined || b === undefined) return a || b;
-        if (typeof a === 'number') return a + (b - a) * u;
-        var o = {}; Object.keys(a).forEach(function (k) { o[k] = a[k] + (b[k] - a[k]) * u; }); return o;
-      }
-    }
-    return lista[lista.length - 1][1]();
-  }
-  function setTudo() { }
+  var sai = function (x) { x = cl(x); return 1 - Math.pow(1 - x, 3); };
+  var entre = function (t, a, b, f) { return Math.min(cl((t - a) / f), cl((b - t) / f)); };
+  var dias = function (n) { return '2026-12-' + (n < 10 ? '0' : '') + n; };
 
-  window.TOQUES = ACOES.map(function (a) { return a[0]; });
-  window.DURACAO = DUR;
-  window.quadro = function (t) {
-    T = t;
-    ACOES.forEach(function (a, i) { if (t >= a[0] && !feitas[i]) { feitas[i] = 1; a[1](); } });
-    if (S.sujo) desenha();
-    // o fundo e as cenas
-    var ab = janela(t, -1, 4.0, .45), fe = janela(t, 55.0, 61, .5);
-    $('#abertura').style.opacity = ab; $('#fecho').style.opacity = fe;
-    $('#ab-barra').querySelectorAll('i').forEach(function (e, i) { e.classList.toggle('on', t >= .5 + i * .6); });
-    var cop = cenaOp(t, [[4.0, 14.2], [28.0, 55.4]], .4), pop = cenaOp(t, [[14.0, 19.2]], .4), bop = cenaOp(t, [[19.0, 28.3]], .4);
-    $('#ap-cel').style.opacity = cop; $('#ap-pc').style.opacity = pop; $('#blocos').style.opacity = bop;
-    $('#ap-cel').style.transform = 'translateY(' + (1 - cop) * 30 + 'px)'; $('#ap-pc').style.transform = 'translateY(' + (1 - pop) * 30 + 'px)';
-    // Início → Meu voluntariado
-    var ini = $('#inicio'); ini.style.opacity = 1 - suav((t - 6.5) / .5); ini.style.pointerEvents = 'none';
-    ini.querySelectorAll('.ladrilho').forEach(function (e, i) { e.classList.toggle('toque', i === 3 && t > 5.5); });
-    // a legenda
-    var cue = null; CUES.forEach(function (c) { if (t >= c[0] && t < c[1]) cue = c; });
-    var leg = $('#leg'), am = $('#leg-am');
-    if (cue) {
-      if ($('#leg-tx').textContent !== cue[2]) { $('#leg-tx').textContent = cue[2]; var n = cue[2].length; leg.style.setProperty('--tl', (n > 85 ? 62 : n > 60 ? 68 : 74) + 'px'); leg.style.setProperty('--ll', (n > 85 ? 68 : n > 60 ? 74 : 80) + 'px'); }
-      leg.style.opacity = janela(t, cue[0], cue[1], .3); leg.style.transform = 'translateY(' + (1 - janela(t, cue[0], cue[1], .3)) * 14 + 'px)';
-      am.className = 'amostra' + (cue[3] ? ' on ' + cue[3] : '');
-      am.style.setProperty('--cor', cue[3] === 'trav' ? 'var(--jes)' : 'var(--pronto)');
-      am.innerHTML = cue[3] === 'trav' ? I.cad : '';
-    } else leg.style.opacity = 0;
-    // a rolagem
-    if (cop > 0) $('#cel').scrollTop = por(t, ROLA);
-    // o holofote
-    var fo = $('#foco'), fop = cenaOp(t, FOCO_ON, .3);
-    var fr = por(t, FOCO), ap = $('#ap-cel').getBoundingClientRect();
-    if (fr && fop > 0) { fo.style.left = (fr.x - ap.left) + 'px'; fo.style.top = (fr.y - ap.top) + 'px'; fo.style.width = fr.w + 'px'; fo.style.height = fr.h + 'px'; }
-    fo.style.opacity = fop > 0 ? 1 : 0; fo.style.boxShadow = '0 0 0 4000px rgba(22,6,8,' + (.66 * fop) + ')'; fo.style.borderColor = 'rgba(255,255,255,' + fop + ')';
-    // o pisca do bloco que não se marca
-    if (S.flash) { var e = $(cel(S.flash.d, S.flash.k)); var u = (t - S.flash.t0) / .55; if (e) e.style.transform = u < 1 ? 'translateX(' + Math.sin(u * 22) * 3 * (1 - u) + 'px)' : ''; }
-    // o dedo ou o mouse
-    var dd = $('#dedo'), pm = cenaOp(t, MOUSE_ON, .3), pd = cenaOp(t, DEDO_ON, .3);
-    var ponto = pm > 0 ? por(t, MOUSE) : por(t, DEDO);
-    dd.className = pm > 0 ? 'mouse' : '';
-    if (!dd.firstChild) dd.innerHTML = '<span class="onda"></span><span class="anel"></span><svg class="seta" viewBox="0 0 24 24"><path d="M5 3l14 8.5-6.2 1.6 3.4 6.4-2.6 1.4-3.4-6.5L5 18z" fill="#fff" stroke="#10141A" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-    if (ponto) { dd.style.left = ponto.x + 'px'; dd.style.top = ponto.y + 'px'; }
-    dd.style.opacity = Math.max(pm, pd);
-    var onda = dd.querySelector('.onda'), tq = null; ACOES.forEach(function (a) { if (t >= a[0] && t < a[0] + .45) tq = a; });
-    if (tq) { var u2 = (t - tq[0]) / .45; onda.style.opacity = (1 - u2) * .9; onda.style.transform = 'scale(' + (1 + u2 * 1.1) + ')'; } else onda.style.opacity = 0;
-    dd.querySelector('.anel').style.transform = tq && (t - tq[0]) < .16 ? 'scale(.82)' : 'scale(1)';
-    // a dica de horário (computador)
-    var di = $('#dica'), mostra = null; DICAS.forEach(function (x) { if (t >= x[0] && t < x[1]) mostra = x; });
-    if (mostra) { var r = R(pcb(mostra[2], mostra[3])); di.textContent = mostra[4]; di.style.left = (r.x + r.w / 2) + 'px'; di.style.top = (r.y - 16) + 'px'; di.style.opacity = janela(t, mostra[0], mostra[1], .12); } else di.style.opacity = 0;
-    // a cena dos blocos
-    var q = function (a, b) { return suav((t - a) / (b - a)); };
-    el.l1.style.opacity = q(19.5, 20.1);
-    el.s.forEach(function (e, i) { e.style.opacity = q(19.7 + i * .25, 20.3 + i * .25); });
-    el.c.forEach(function (e, i) { var a = i < 2 ? 20.8 + i * .2 : 24.9, h = 650; e.style.height = (q(a, a + .7) * h) + 'px'; });
-    el.l2.style.opacity = q(21.4, 22.0);
-    el.b.forEach(function (e, i) {
-      var b = BL[i], w = X(b[1]) - X(b[0]) - 8, on = i < 2 ? q(21.6 + i * .15, 22.2 + i * .15) : 0;
-      if (i === 2) { var s = q(25.7, 26.3); w = (X(24) - X(16) - 8) + ((X(20) - X(16) - 8) - (X(24) - X(16) - 8)) * s; on = q(21.9, 22.5); e.textContent = s > .5 ? '16h–20h' : '16h–00h'; e.style.fontSize = s > .5 ? '36px' : '46px'; }
-      else if (i === 3) { on = q(25.9, 26.4); e.style.transform = 'scale(' + (.9 + .1 * on) + ')'; e.textContent = '20h–00h'; e.style.fontSize = '36px'; }
-      else e.textContent = f2(b[0]) + '–' + (b[1] === 24 ? '00h' : f2(b[1]));
-      e.style.width = w + 'px'; e.style.opacity = on;
-    });
-    el.s4.forEach(function (e) { e.style.opacity = q(23.9, 24.5); });
-    el.h.forEach(function (e, i) { e.style.opacity = i === 3 ? q(25.2, 25.8) : q(21.6, 22.2); });
-    // o fio de progresso
-    $('#progresso i').style.width = (t / DUR * 100) + '%';
+  // ---------- os textos ----------
+  var DUR = 60;
+  var CINZA = /cinza=b/.test(location.search) ? 'Cinza: você já está de serviço nesse horário. Não dá para marcar.' : 'Cinza: você foi escalado e a escala já foi publicada.';
+  var CUES = [
+    [3.6, 8.2, 'Na tela inicial, abra o Meu voluntariado.'],
+    [8.4, 12.0, 'Cada dia é uma linha. Toque num bloco para marcar o horário.'],
+    [12.0, 15.2, 'Toque no número para marcar o dia inteiro.'],
+    [15.4, 18.8, 'Os horários dos serviços dividem o dia em blocos.'],
+    [18.8, 22.4, 'Quando dois serviços se cruzam, o bloco se divide em dois.'],
+    [22.6, 27.0, 'Sempre aberto: não existe período de abertura nem de encerramento.'],
+    [27.0, 31.9, 'Vale de hoje até o último dia do mês que vem. Virou o mês, abre mais um.'],
+    [32.1, 36.6, 'O mês atual também pode mudar, menos onde você já está escalado.'],
+    [36.6, 43.8, 'Cadeado: o escalante já te colocou num serviço, mesmo sem a escala publicada. Para tirar a marca, fale com ele.', 'trav'],
+    [43.8, 47.6, CINZA, 'ocup'],
+    [47.6, 50.3, 'Mais claro: o dia já passou e não muda.', 'passado'],
+    [50.3, 52.6, 'A faixa vinho marca o dia de hoje.', 'hoje'],
+    [52.6, 57.0, 'Marcou? Toque em Salvar. Sem salvar, nada vale.']
+  ];
+  // ---------- os lugares no site ----------
+  var q = function (s) { return D().querySelector(s); };
+  var linha = function (n) { return q('[data-linha-do-dia="' + dias(n) + '"]'); };
+  var bl = function (n, k) { var l = linha(n); return l && l.querySelectorAll('[data-estado]')[k]; };
+  var num = function (n) { return q('button[data-dia="' + dias(n) + '"]'); };
+  var carta = function () { return q('[data-carta="meu-voluntariado"]'); };
+  var botao = function (txt) { return Array.from(D().querySelectorAll('button')).filter(function (b) { return b.textContent.trim() === txt; })[0]; };
+  var salvo = function () { return Array.from(D().querySelectorAll('p[role="status"]')).filter(function (p) { return /salvo/.test(p.textContent); })[0]; };
+  var barra = function () { return q('[data-barra-de-salvar]'); };
+  // do site para o palco: o celular começa em (111, 494) e o site está ampliado 2,2 vezes
+  function R(e, p) { if (!e) return null; var b = e.getBoundingClientRect(); p = p || 0; return { x: 111 + b.left * 2.2 - p, y: 494 + b.top * 2.2 - p, w: b.width * 2.2 + 2 * p, h: b.height * 2.2 + 2 * p }; }
+  function junta(a, b) { if (!a || !b) return a || b; var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); return { x: x, y: y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }; }
+  var meio = function (e) { var r = R(e); return r && { x: r.x + r.w / 2, y: r.y + r.h / 2 }; };
+  var rola = function (n, sobra) { var l = linha(n); return l ? l.getBoundingClientRect().top + W().scrollY - (sobra || 70) : 0; };
+
+  // ---------- os toques de verdade ----------
+  var TOQUES = [
+    [7.1, function () { var a = carta().querySelector('a'); a.click(); }],
+    [10.2, function () { bl(18, 1).click(); }],
+    [13.5, function () { num(19).click(); }],
+    [34.4, function () { bl(23, 1).click(); }],
+    [39.8, function () { bl(20, 2).click(); }],
+    [45.7, function () { bl(21, 1).click(); }],
+    [54.7, function () { botao('Salvar').click(); }]
+  ];
+  // sem dedo na tela: marca e desmarca um dia fora de vista, só para o recado do bloco cinza sair da barra antes do "Salvar"
+  var CALADO = 48.0;
+  var feitos = {};
+
+  // ---------- a câmera, o destaque, o dedo e a rolagem ----------
+  var REPOUSO = { x: 540, y: 1198, z: 1, X: 540, Y: 1198 };
+  var perto = function (f, z, Y) { return function () { var m = f(); return m ? { x: m.x, y: m.y, z: z, X: 540, Y: Y || 1130 } : REPOUSO; }; };
+  var parado = function () { return REPOUSO; };
+  var centroDaLinha = function (n) { return function () { var r = R(linha(n)); return r && { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }; };
+  var CAMERA = [
+    [0, parado], [8.6, parado], [9.6, perto(centroDaLinha(18), 1.28, 1060)], [11.8, perto(centroDaLinha(18), 1.28, 1060)], [12.8, perto(centroDaLinha(19), 1.28, 1100)], [15.0, perto(centroDaLinha(19), 1.28, 1100)],
+    [15.4, parado], [32.6, parado], [33.6, perto(centroDaLinha(23), 1.28, 1100)], [36.2, perto(centroDaLinha(23), 1.28, 1100)], [37.3, perto(centroDaLinha(20), 1.28, 1060)], [43.5, perto(centroDaLinha(20), 1.28, 1060)],
+    [44.4, perto(centroDaLinha(21), 1.28, 1080)], [47.3, perto(centroDaLinha(21), 1.28, 1080)], [48.2, perto(centroDaLinha(16), 1.28, 1080)], [50.1, perto(centroDaLinha(16), 1.28, 1080)], [50.9, perto(centroDaLinha(17), 1.28, 1080)], [52.4, perto(centroDaLinha(17), 1.28, 1080)], [53.3, parado], [60, parado]
+  ];
+  var fixo = function (t1, t2, f) { return [[t1, f], [t2, f]]; };
+  var blocos = function (n, a, b) { return function () { return junta(R(bl(n, a), 12), R(bl(n, b), 12)); }; };
+  var FOCO = [].concat(
+    fixo(9.2, 11.9, blocos(18, 0, 3)), fixo(12.6, 15.0, function () { return R(linha(19), 8); }), fixo(33.2, 36.4, function () { return R(linha(23), 8); }), fixo(37.3, 43.5, blocos(20, 2, 3)), fixo(44.4, 47.3, blocos(21, 1, 3)),
+    fixo(48.1, 50.1, function () { return junta(R(linha(15), 8), R(linha(16), 8)); }), fixo(50.8, 52.4, function () { return R(linha(17), 8); }), fixo(53.3, 54.9, function () { return R(barra(), 6); }), fixo(55.4, 57.4, function () { return junta(R(barra(), 6), R(salvo(), 10)); }));
+  var FOCO_ON = [[9.0, 15.2], [33.0, 52.6], [53.2, 58]];
+  var fora = function () { return { x: 900, y: 1990 }; };
+  var DEDO = [
+    [5.6, fora], [6.8, function () { return meio(carta()); }], [7.5, function () { return meio(carta()) || { x: 540, y: 1100 }; }],
+    [9.0, fora], [10.0, function () { return meio(bl(18, 1)); }], [10.7, function () { return meio(bl(18, 1)); }], [13.3, function () { return meio(num(19)); }], [14.0, function () { return meio(num(19)); }], [15.0, fora],
+    [33.2, fora], [34.2, function () { return meio(bl(23, 1)); }], [34.9, function () { return meio(bl(23, 1)); }], [35.8, fora],
+    [38.6, fora], [39.6, function () { return meio(bl(20, 2)); }], [40.2, function () { return meio(bl(20, 2)); }], [41.2, fora],
+    [44.6, fora], [45.5, function () { return meio(bl(21, 1)); }], [46.1, function () { return meio(bl(21, 1)); }], [46.9, fora],
+    [53.5, fora], [54.5, function () { return meio(botao('Salvar')); }], [55.1, function () { return meio(botao('Salvar')); }], [56.0, fora]
+  ];
+  var DEDO_ON = [[5.8, 7.6], [9.1, 15.0], [33.3, 35.8], [38.7, 41.2], [44.7, 46.9], [53.6, 56.0]];
+  var paraCarta = function () { var c = carta(); return c ? c.getBoundingClientRect().top + W().scrollY - 150 : 0; };
+  var fim = function () { return D().documentElement.scrollHeight - 640; };
+  var ROLA = [
+    [0, function () { return 0; }], [4.4, function () { return 0; }], [5.8, paraCarta], [7.3, paraCarta],
+    [7.35, function () { return 0; }], [8.3, function () { return 0; }], [9.2, function () { return rola(16); }], [15.6, function () { return rola(16); }],
+    [31.0, function () { return rola(20); }], [36.2, function () { return rola(20); }], [37.2, function () { return rola(17); }], [47.4, function () { return rola(17); }], [48.2, function () { return rola(14); }], [52.4, function () { return rola(14); }], [53.4, fim], [60, fim]
+  ];
+  function valor(t, l) {
+    if (t <= l[0][0]) return l[0][1]();
+    for (var i = 0; i < l.length - 1; i++) if (t <= l[i + 1][0]) {
+      var a = l[i][1](), b = l[i + 1][1](), u = suav((t - l[i][0]) / (l[i + 1][0] - l[i][0]));
+      if (a == null || b == null) return a == null ? b : a;
+      if (typeof a === 'number') return a + (b - a) * u;
+      var o = {}; Object.keys(a).forEach(function (k) { o[k] = a[k] + (b[k] - a[k]) * u; }); return o;
+    }
+    return l[l.length - 1][1]();
+  }
+  var algum = function (t, l, f) { return Math.max.apply(null, l.map(function (x) { return entre(t, x[0], x[1], f); })); };
+
+  // ---------- a cena dos blocos ----------
+  var X = function (h) { return 88 + h / 24 * 904; }, HORA = function (h) { h %= 24; return (h < 10 ? '0' : '') + h + 'h'; };
+  var novo = function (pai, cls, html, css) { var e = document.createElement('div'); e.className = cls; e.innerHTML = html || ''; Object.assign(e.style, css || {}); $(pai).appendChild(e); return e; };
+  var caixa = function (a, b, y, g) { return { left: X(a) + g + 'px', width: X(b) - X(a) - 2 * g + 'px', top: y + 'px' }; };
+  var B = {
+    l1: novo('#blocos', 'rot', 'Horários dos serviços', { top: '660px' }),
+    s: [[0, 8, '#F0D9D9'], [8, 16, '#F6E2B8'], [16, 24, '#CFE0F5']].map(function (s) { return novo('#blocos', 'serv', HORA(s[0]) + ' às ' + HORA(s[1]), Object.assign(caixa(s[0], s[1], 734, 4), { background: s[2] })); }),
+    s4: [[0, 8, '20h às 08h'], [20, 24, '20h às…']].map(function (s) { return novo('#blocos', 'serv', s[2], Object.assign(caixa(s[0], s[1], 862, 4), { background: '#CFE8DA', fontSize: s[0] ? '36px' : '42px' })); }),
+    l2: novo('#blocos', 'rot', 'Blocos do dia', { top: '1078px' }),
+    c: [8, 16, 20].map(function (h) { return novo('#blocos', 'corte', '', { left: X(h) + 'px', top: '716px' }); }),
+    b: [[0, 8], [8, 16], [16, 24], [20, 24]].map(function (b) { return novo('#blocos', 'bloco', HORA(b[0]) + ' às ' + HORA(b[1]), caixa(b[0], b[1], 1152, 7)); })
   };
-  window.reinicia = function () { Object.keys(feitas).forEach(function (k) { delete feitas[k]; }); M = JSON.parse(JSON.stringify(INI0)); INI = JSON.parse(JSON.stringify(INI0)); S.mes = 'dez'; S.salvo = null; S.flash = null; S.sujo = true; };
-  var INI0 = JSON.parse(JSON.stringify(INI));
-  // o fio de progresso
-  var pr = $('#progresso'); pr.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:8px;background:rgba(255,255,255,.12)'; pr.firstChild.style.cssText = 'display:block;height:100%;width:0;background:#fff;opacity:.85';
-  desenha(); window.quadro(0);
+  function cenaDosBlocos(t) {
+    var p = function (a, d) { return sai((t - a) / (d || .5)); };
+    B.l1.style.opacity = p(15.4);
+    B.s.forEach(function (e, i) { e.style.opacity = p(15.6 + i * .15); e.style.transform = 'translateY(' + (1 - p(15.6 + i * .15)) * -24 + 'px)'; });
+    B.c.forEach(function (e, i) { e.style.height = suav((t - (i < 2 ? 16.4 + i * .15 : 19.9)) / .6) * 664 + 'px'; });
+    B.l2.style.opacity = p(16.8);
+    var s = suav((t - 20.5) / .55);
+    B.b.forEach(function (e, i) {
+      var v = i < 3 ? p(16.9 + i * .15) : s; e.style.opacity = i < 3 ? v : cl(s * 2);
+      if (i === 2) { e.style.width = X(24 - 4 * s) - X(16) - 14 + 'px'; e.textContent = s > .5 ? '16h–20h' : '16h às 00h'; e.style.fontSize = s > .5 ? '34px' : '48px'; e.style.background = s > 0 && t < 21.6 ? '#FFE3B8' : '#fff'; }
+      if (i === 3) { e.textContent = '20h–00h'; e.style.fontSize = '34px'; e.style.background = t < 21.6 ? '#FFE3B8' : '#fff'; }
+    });
+    B.s4.forEach(function (e) { e.style.opacity = p(18.9); e.style.transform = 'translateY(' + (1 - p(18.9)) * -24 + 'px)'; });
+  }
+
+  // ---------- a cena "sempre aberto": o dia de hoje anda, e o fim da faixa pula quando o mês vira ----------
+  var MESES = [['dezembro', 31], ['janeiro', 31], ['fevereiro', 28]], CEL = [];
+  MESES.forEach(function (m, i) {
+    var y = 600 + i * 236; novo('#aberto', 'mes-nome', m[0], { top: y + 'px' });
+    for (var d = 1; d <= m[1]; d++) { var c = (d - 1) % 16, l = Math.floor((d - 1) / 16); CEL.push({ m: i, d: d, x: 88 + c * 56.9, y: y + 62 + l * 66, e: novo('#aberto', 'cel', String(d), { left: 88 + c * 56.9 + 'px', top: y + 62 + l * 66 + 'px' }) }); }
+  });
+  var marca = novo('#aberto', '', ''); marca.id = 'marca-hoje';
+  var fh = novo('#aberto', '', ''); fh.id = 'frase-hoje'; fh.style.top = '1360px';
+  var fa = novo('#aberto', '', ''); fa.id = 'frase-ate'; fa.style.top = '1446px';
+  function cenaDoAberto(t) {
+    // 17/12 parado até 27,6; depois um dia a cada passo, até 5/1; a virada do mês (o índice 31) acende fevereiro em cascata
+    var anda = 16 + 20 * suav((t - 27.8) / 3.0), hoje = Math.min(36, Math.round(anda)), virou = null;
+    for (var u = 27.8; u < 31; u += .02) if (16 + 20 * suav((u - 27.8) / 3.0) >= 30.5) { virou = u; break; }
+    CEL.forEach(function (c, i) {
+      var ab = i < 62 ? (i >= hoje ? cl((t - 22.5 - (i - 16) * .018) / .3) : 0) : cl((t - virou - (i - 62) * .014) / .25);
+      c.e.style.setProperty('--ab', ab); c.e.classList.toggle('ab', ab > .5);
+    });
+    var c0 = CEL[Math.floor(Math.min(36, anda))], c1 = CEL[Math.min(36, Math.ceil(anda))], fr = anda - Math.floor(anda), alvo = c0.y === c1.y ? { x: c0.x + (c1.x - c0.x) * fr, y: c0.y } : (fr < .5 ? c0 : c1);
+    marca.style.left = alvo.x - 8 + 'px'; marca.style.top = alvo.y - 8 + 'px'; marca.style.opacity = cl((t - 22.5) / .3);
+    var h = CEL[hoje];
+    fh.innerHTML = 'Hoje, <b>' + (h.d === 1 ? '1º' : h.d) + ' de ' + MESES[h.m][0] + '</b>'; fa.innerHTML = 'aberto até <b>' + (h.m === 0 ? '31 de janeiro' : '28 de fevereiro') + '</b>';
+    var pulo = h.m ? 1 + .05 * Math.sin(cl((t - virou) / .4) * Math.PI) : 1; fa.style.transform = 'scale(' + pulo + ')'; fa.style.transformOrigin = '0 50%';
+    fh.style.opacity = fa.style.opacity = cl((t - 23.0) / .4);
+  }
+
+  // ---------- o quadro ----------
+  var pausa = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  var ultimo = 0;
+  window.TOQUES = TOQUES.map(function (x) { return x[0]; }); window.DURACAO = DUR;
+  window.prepara = async function () {
+    localStorage.setItem('voluntariado.guia', 'fechado'); localStorage.setItem('escalas2gb.tema', 'claro');
+    site.src = '/';
+    for (var i = 0; i < 100; i++) { await pausa(100); if (D() && carta() && carta().querySelector('a')) break; }
+    await pausa(1500);
+    var e = D().createElement('style'); e.textContent = 'html{scrollbar-width:none!important;scroll-behavior:auto!important}::-webkit-scrollbar{display:none!important}[data-carta="quiz"],[data-carta="laboratorio"],[data-carta="retornos"]{display:none!important}*{caret-color:transparent!important}:focus-visible{outline:none!important}'; D().head.appendChild(e);
+    await document.fonts.ready; W().__congela();
+  };
+  window.quadro = async function (t) {
+    for (var i = 0; i < TOQUES.length; i++) if (t >= TOQUES[i][0] && !feitos[i]) {
+      feitos[i] = 1; TOQUES[i][1]();
+      if (i === 0) for (var k = 0; k < 100 && !linha(18); k++) { await pausa(50); W().__passo(0); }   // o site abre a tela do voluntariado
+      else await pausa(250);
+    }
+    if (t >= CALADO && !feitos.calado) { feitos.calado = 1; num(27).click(); await pausa(120); num(27).click(); await pausa(120); }
+    if (t > ultimo) W().__passo((t - ultimo) * 1000); ultimo = t;
+    $('#abertura').style.opacity = entre(t, -1, 3.6, .4);
+    Array.from($('#ab-barra').children).forEach(function (e, j) { e.style.setProperty('--v', sai((t - .35 - j * .45) / .5)); });
+    $('#fecho').style.opacity = cl((t - 57.0) / .5); $('#fecho img').style.transform = 'scale(' + (.92 + .08 * sai((t - 57.0) / 1.1)) + ')';
+    var op = algum(t, [[3.5, 15.4], [31.9, 57.2]], .4), bo = entre(t, 15.2, 22.5, .35), ao = entre(t, 22.4, 32.0, .35);
+    $('#janela').style.opacity = op; $('#blocos').style.opacity = bo; $('#aberto').style.opacity = ao;
+    if (bo > 0) cenaDosBlocos(t); if (ao > 0) cenaDoAberto(t);
+    if (op > 0) {
+      W().scrollTo({ top: valor(t, ROLA), behavior: 'instant' });
+      var c = valor(t, CAMERA); $('#camera').style.transform = 'translate(' + (c.X - c.x * c.z) + 'px,' + (c.Y - c.y * c.z + (1 - op) * 30) + 'px) scale(' + c.z + ')';
+      var fo = $('#foco'), fp = algum(t, FOCO_ON, .3), fr = fp > 0 && valor(t, FOCO);
+      if (fr) { Object.assign(fo.style, { left: fr.x - 111 + 'px', top: fr.y - 494 + 'px', width: fr.w + 'px', height: fr.h + 'px', opacity: 1, borderColor: 'rgba(255,255,255,' + fp + ')', boxShadow: '0 0 0 4000px rgba(20,14,18,' + .56 * fp + ')' }); } else fo.style.opacity = 0;
+      var dd = $('#dedo'), dp = algum(t, DEDO_ON, .25), pt = dp > 0 && valor(t, DEDO);
+      if (pt) { dd.style.left = pt.x + 'px'; dd.style.top = pt.y + 'px'; } dd.style.opacity = pt ? dp : 0;
+      var tq = window.TOQUES.filter(function (x) { return t >= x - .12 && t < x + .45; })[0], on = dd.children[0], an = dd.children[1];
+      on.style.opacity = tq && t >= tq ? (1 - (t - tq) / .45) : 0; on.style.transform = 'scale(' + (tq && t >= tq ? 1 + (t - tq) / .45 * 1.2 : 1) + ')'; an.style.transform = 'scale(' + (tq && t < tq + .14 ? .8 : 1) + ')';
+    }
+    var cue = CUES.filter(function (x) { return t >= x[0] && t < x[1]; })[0], lg = $('#legenda');
+    if (cue) {
+      if ($('#texto').textContent !== cue[2]) { $('#texto').textContent = cue[2]; var n = cue[2].length, tam = n > 90 ? 62 : n > 58 ? 70 : 78; $('#texto').style.fontSize = tam + 'px'; $('#texto').style.lineHeight = Math.round(tam * 1.09) + 'px'; $('#amostra').className = cue[3] ? 'on ' + cue[3] : ''; $('#amostra').innerHTML = cue[3] === 'trav' ? CAD : ''; }
+      var v = entre(t, cue[0], cue[1], .22); lg.style.opacity = v; lg.style.transform = 'translateY(' + (1 - sai(v)) * 16 + 'px)';
+    } else lg.style.opacity = 0;
+    return true;
+  };
 })();

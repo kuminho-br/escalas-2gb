@@ -1,14 +1,14 @@
-// Grava os quadros do vídeo (1080×1920, 30 quadros por segundo) a partir de cena.html, num Edge sem janela.
-// Uso: node render.mjs <pasta-dos-quadros> [porta=9333]
-//   1) msedge --headless=new --remote-debugging-port=9333 --user-data-dir=<pasta> --allow-file-access-from-files about:blank
-//   2) node render.mjs <pasta-dos-quadros>
-//   3) node musica.mjs <pasta-dos-quadros>/../toques.json <pasta-dos-quadros>/../musica.wav
-//   4) ffmpeg: ver o fim deste arquivo
-import { writeFile, mkdir } from 'node:fs/promises';
+// Grava os quadros do vídeo (1080×1920, 30 por segundo) num Edge sem janela. Dentro do celular roda o site de verdade, com respostas fictícias.
+//   1) o site: `pnpm --filter web build`, e `node servidor.mjs <pasta dist>` (porta 5199)
+//   2) msedge --headless=new --remote-debugging-port=9333 --user-data-dir=<pasta> about:blank
+//   3) node render.mjs <pasta-dos-quadros> [--so 5,12.5,30] [--busca "?cinza=b"]     (--so grava só esses instantes, para conferir)
+//   4) node musica.mjs <pasta acima dos quadros>/toques.json musica.wav, e o ffmpeg do fim deste arquivo
+import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
-const pasta = process.argv[2]; const porta = Number(process.argv[3] || 9333);
+const pasta = process.argv[2]; const porta = 9333;
+const opcao = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
 if (!pasta) { console.error('Uso: node render.mjs <pasta-dos-quadros> [porta]'); process.exit(1); }
 const FPS = 30;
 
@@ -33,17 +33,21 @@ await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Network.enable
 await cmd('Network.setCacheDisabled', { cacheDisabled: true });
 await cmd('Emulation.setDeviceMetricsOverride', { width: 1080, height: 1920, deviceScaleFactor: 1, mobile: false });
 const aqui = dirname(fileURLToPath(import.meta.url));
-await cmd('Page.navigate', { url: pathToFileURL(join(aqui, 'cena.html')).href + '?v=' + Date.now() });
-await pausa(3500);
-await js('document.fonts.ready.then(() => 1)');
+await cmd('Page.addScriptToEvaluateOnNewDocument', { source: await readFile(join(aqui, 'relogio.js'), 'utf8') });
+await cmd('Page.navigate', { url: 'http://127.0.0.1:5199/video/cena.html' + (opcao('--busca') || '') });
+await pausa(2000);
+await js('window.prepara().then(() => 1)');
 const dur = await js('window.DURACAO');
 const toques = await js('window.TOQUES');
 await mkdir(pasta, { recursive: true });
 await writeFile(join(pasta, '..', 'toques.json'), JSON.stringify({ toques, duracao: dur }));
 const n = Math.round(dur * FPS);
 const t0 = Date.now();
+const so = opcao('--so')?.split(',').map((x) => Math.round(Number(x) * FPS));
 for (let i = 0; i < n; i++) {
+  if (so && i > Math.max(...so)) break;
   await js(`window.quadro(${(i / FPS).toFixed(4)})`);
+  if (so && !so.includes(i)) continue;
   const d = await cmd('Page.captureScreenshot', { format: 'jpeg', quality: 92 });
   await writeFile(join(pasta, String(i).padStart(5, '0') + '.jpg'), Buffer.from(d.data, 'base64'));
   if (i % 60 === 0) console.log(`quadro ${i}/${n}  ${((Date.now() - t0) / 1000).toFixed(0)} s`);

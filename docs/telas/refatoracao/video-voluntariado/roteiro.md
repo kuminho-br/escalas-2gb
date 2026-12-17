@@ -1,33 +1,31 @@
 # Vídeo: como preencher o voluntariado
 
-Roteiro aprovado em 16/12/2026. Vertical (1080×1920), 60 segundos, 30 quadros por segundo, sem voz: legendas grandes e uma trilha suave. As telas são as do voluntariado sem coleta (hoje, no vídeo, é 16/12/2026), com um militar fictício. O prazo para marcar não entra no vídeo: vai na mensagem do grupo, e o mesmo vídeo serve todo mês.
+Roteiro da segunda versão, de 17/12/2026, com os ajustes que o usuário pediu depois de ver a primeira. Vertical (1080×1920), 60 segundos, sem voz: legendas grandes e uma trilha suave. Dentro do celular roda o site de verdade, com um militar e serviços fictícios. O prazo para marcar vai na mensagem do grupo, não no vídeo.
 
 | Tempo | Cena | Legenda |
 |---|---|---|
-| 0:00–0:04 | Abertura: a barra do dia vai enchendo, bloco a bloco | Voluntariado. Diga quando você pode tirar serviço extra |
-| 0:04–0:07 | Início: toque em "Meu voluntariado" | Início → Meu voluntariado |
-| 0:07–0:14 | **Celular.** Toque num bloco; depois, toque no número do dia | Cada dia é uma linha. Toque num bloco para marcar o horário. / Toque no número do dia para marcar o dia inteiro. |
-| 0:14–0:19 | **Computador.** Clique no bloco; o mouse mostra o horário | No computador: clique no bloco. O mouse mostra o horário. |
-| 0:19–0:28 | **Os blocos.** Os serviços cortam o dia; onde dois se cruzam, o bloco se divide | O dia é dividido em blocos, de acordo com os horários dos serviços. / Quando dois serviços se cruzam, o bloco se divide em dois. |
-| 0:28–0:36 | **Cadeado** | Cadeado: o escalante já te colocou num serviço, mesmo sem a escala publicada. Para tirar a marca, fale com ele. |
-| 0:36–0:40 | **Cinza** | Cinza: você foi escalado e a escala já foi publicada. |
-| 0:40–0:45 | **Dia que passou** e **hoje** | Cinza claro: o dia já passou e não muda. / A faixa vinho marca o dia de hoje. |
-| 0:45–0:50 | **Até quando** | Dá para marcar de hoje até o último dia do mês que vem. |
-| 0:50–0:55 | **Salvar** | Marcou? Toque em Salvar. Sem salvar, nada vale. |
-| 0:55–1:00 | Fecho | Dúvidas? Fale com o escalante da sua seção. |
+| 0:00–0:03 | Abertura: a barra do dia enche, bloco a bloco | Voluntariado. Diga quando você pode tirar serviço extra |
+| 0:03–0:08 | A tela inicial de verdade, com o Meu voluntariado em evidência | Na tela inicial, abra o Meu voluntariado. |
+| 0:08–0:15 | Toque num bloco; depois, no número do dia | Cada dia é uma linha. Toque num bloco para marcar o horário. / Toque no número para marcar o dia inteiro. |
+| 0:15–0:22 | Os blocos: os serviços cortam o dia, e o que se cruza divide o bloco | Os horários dos serviços dividem o dia em blocos. / Quando dois serviços se cruzam, o bloco se divide em dois. |
+| 0:22–0:32 | **Sempre aberto:** o dia de hoje anda; quando o mês vira, o mês novo abre | Sempre aberto: não existe período de abertura nem de encerramento. / Vale de hoje até o último dia do mês que vem. Virou o mês, abre mais um. |
+| 0:32–0:37 | O mês atual: uma marca de dezembro é retirada | O mês atual também pode mudar, menos onde você já está escalado. |
+| 0:37–0:44 | Cadeado | Cadeado: o escalante já te colocou num serviço, mesmo sem a escala publicada. Para tirar a marca, fale com ele. |
+| 0:44–0:48 | Cinza | Cinza: você foi escalado e a escala já foi publicada. |
+| 0:48–0:53 | O dia que passou e o de hoje | Mais claro: o dia já passou e não muda. / A faixa vinho marca o dia de hoje. |
+| 0:53–0:57 | Salvar, até a frase "Voluntariado de dezembro salvo: 3 dias mudados." | Marcou? Toque em Salvar. Sem salvar, nada vale. |
+| 0:57–1:00 | Fecho: o brasão | 2º GB |
 
-## O que mudou depois da primeira versão do roteiro
+## O que ficou de fora
 
-- **Os blocos:** não são "um turno de serviço cada um". São os pedaços que sobram quando os horários dos serviços se cruzam. A cena mostra três serviços (00h–08h, 08h–16h, 16h–00h); entra um quarto (20h–08h) e o bloco das 16h às 00h se divide em dois (16h–20h e 20h–00h).
-- **Cadeado:** o escalante já te colocou num serviço, mesmo que a escala ainda não esteja publicada. Para tirar a marca, só combinando com ele.
-- **Cinza:** você foi escalado e a escala já foi publicada.
-- **Dia que passou:** um cinza mais claro que o do horário ocupado. **Hoje:** a faixa vinho em cima do dia.
+- O computador: o vídeo mostra só o celular.
+- Na tela inicial, o Quiz da instrução e os Retornos do Laboratório. A Confecção de escalas e a Árvore hierárquica também não aparecem, porque o militar sem nível de acesso não as vê.
+- O nome do sistema, que ainda não é definitivo, e a frase sobre dúvidas.
+
+## A legenda do cinza, para o usuário decidir
+
+Pela RN-146, o horário fica cinza desde a prévia da escala, e não só depois de publicada; o que separa o cinza do cadeado é haver marca do militar num serviço que considera o voluntariado (PJES, diária). Por isso há uma opção B, que vale nos dois casos: "Cinza: você já está de serviço nesse horário. Não dá para marcar."
 
 ## Como refazer o vídeo
 
-1. Edge sem janela: `msedge --headless=new --remote-debugging-port=9333 --user-data-dir=<pasta> --allow-file-access-from-files about:blank`.
-2. `node render.mjs <pasta-dos-quadros>` grava os 1800 quadros e o `toques.json` (a pasta acima dos quadros).
-3. `node musica.mjs <pasta>/toques.json <pasta>/musica.wav` gera a trilha.
-4. `ffmpeg -framerate 30 -i <quadros>/%05d.jpg -i musica.wav -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart -shortest saida.mp4`.
-
-`cena.html` (e `cena.css`, `cena.js`) desenha o quadro de qualquer instante: abrir a página e chamar `window.quadro(t)` no console mostra a cena de `t` segundos. Os textos e os tempos estão em `cena.js` (`CUES`, `ACOES`, `FOCO`, `DEDO`).
+Os passos estão no alto de `render.mjs`. `servidor.mjs` serve o build do site com respostas fictícias (o dia, as marcas e os serviços do exemplo estão lá); `relogio.js` fixa o dia em 17/12/2026 e faz o tempo do site andar junto com o do vídeo; `cena.js` tem os textos e os tempos; `musica.mjs` gera a trilha.
