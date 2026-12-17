@@ -448,7 +448,7 @@ describe('o cronograma (6.88)', () => {
   // 6.245.1: o material da instrução vem do acervo; link solto e arquivo novo saíram, e os que já existem seguem na lista
   it('"Escolher do acervo" busca o material e o junta à instrução; o material antigo de arquivo continua na lista', async () => {
     const f = abrirCronograma({
-      'GET /api/unidades/u-1sb/acervo/busca': { status: 200, corpo: [{ tipo: 'material', id: 'am-1', nome: 'Vídeo de abordagem', pastaId: 'p1', caminho: 'Doutrina' }, { tipo: 'pasta', id: 'p1', nome: 'Doutrina', pastaId: 'p1', caminho: '' }] },
+      'GET /api/unidades/u-1sb/acervo/busca': { status: 200, corpo: [{ tipo: 'material', id: 'am-1', nome: 'Vídeo de abordagem', pastaId: 'p1', caminho: 'Doutrina', deBaixo: false }, { tipo: 'material', id: 'am-2', nome: 'Vídeo de baixo', pastaId: 'p2', caminho: 'Da SB', deBaixo: true }, { tipo: 'pasta', id: 'p1', nome: 'Doutrina', pastaId: 'p1', caminho: '', deBaixo: false }] },
       'POST /api/instrucoes/i-1/materiais': { status: 201, corpo: instrucao() },
     });
     abrir('/instrucoes/cronograma');
@@ -463,8 +463,9 @@ describe('o cronograma (6.88)', () => {
     expect(within(janela).getByText('Digite pelo menos 2 letras ou escolha uma tag.')).toBeInTheDocument();
     await userEvent.type(within(janela).getByLabelText('Buscar material no acervo'), 'abord');
     const lista = await within(janela).findByRole('list', { name: 'Materiais do acervo' });
-    // só material: a pasta achada não se junta
+    // só o material que a unidade da instrução vê: a pasta achada e o material de baixo não se juntam
     expect(within(lista).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(lista).queryByText('Vídeo de baixo')).toBeNull();
     await userEvent.click(within(lista).getByRole('button', { name: 'Juntar Vídeo de abordagem' }));
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/instrucoes/i-1/materiais')).toEqual({ acervoMaterialId: 'am-1' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

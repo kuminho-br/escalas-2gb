@@ -14,7 +14,8 @@ export function EscolherDoAcervo({ unidadeId, aoEscolher, aoFechar, desabilitado
   const [tag, setTag] = useState<TagDoAcervo | null>(null);
   const q = texto.trim();
   const busca = useQuery(consultaBuscaDoAcervo(unidadeId, q, tag));
-  const materiais = (busca.data ?? []).filter((a) => a.tipo === 'material');
+  // só o material que a unidade da instrução vê: o de baixo a API recusa
+  const materiais = (busca.data ?? []).filter((a) => a.tipo === 'material' && !a.deBaixo);
   return (
     <Dialog open onOpenChange={(v) => !v && aoFechar()}>
       <DialogContent className="max-h-[85dvh] overflow-y-auto">

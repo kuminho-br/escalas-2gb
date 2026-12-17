@@ -1,5 +1,5 @@
 import type { AchadoNoAcervo, BaralhoDeBaixo, CartaoDoQuiz, ConteudoDaPasta, MaterialNoAcervo, PastaNoAcervo, QuemCriou } from 'contratos';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
@@ -23,13 +23,13 @@ const DENTRO_DA_DOUTRINA: ConteudoDaPasta = {
     material('m1', 'Manual de abordagem', { tags: ['operacionalidade', 'militarismo'], descricao: 'O básico, em vídeo.' }),
     material('m2', 'Regulamento', { quemCriou: quem(null, '2º GB'), deBaixo: true, podeMudar: false }),
   ],
-  baralhos: [{ id: 'b1', nome: 'Abordagem da vítima', quemCriou: quem('3º SGT CHARLIE', '1ª SB') }],
+  baralhos: [{ id: 'b1', nome: 'Abordagem da vítima', quemCriou: quem('3º SGT CHARLIE', '1ª SB'), podeMudar: true }],
   podeMontar: true,
 };
 const PASTAS: Record<string, ConteudoDaPasta> = { p1: DENTRO_DA_DOUTRINA, p2: { pasta: SOCORROS, caminho: [{ id: 'p1', nome: 'Doutrina' }, { id: 'p2', nome: 'Primeiros socorros' }], pastas: [], materiais: [], baralhos: [], podeMontar: true } };
 const DE_BAIXO: BaralhoDeBaixo[] = [{ id: 'b9', nome: 'Nós e amarrações', cartoes: 6, unidadeSigla: '2ª SB', pasta: 'Doutrina', mesmaPasta: true, jaCopiado: false }];
 const CARTOES: CartaoDoQuiz[] = [{ id: 'c1', ordem: 1, pergunta: 'O que levar na aproximação?', tipo: 'multipla', a: 'Nada', b: 'Um flutuador', c: null, d: null, certa: 'B', tempoSegundos: 20 }];
-const ACHADOS: AchadoNoAcervo[] = [{ tipo: 'material', id: 'm1', nome: 'Manual de abordagem', pastaId: 'p1', caminho: 'Doutrina' }];
+const ACHADOS: AchadoNoAcervo[] = [{ tipo: 'material', id: 'm1', nome: 'Manual de abordagem', pastaId: 'p1', caminho: 'Doutrina', deBaixo: false }];
 
 /** A API do acervo: a raiz ou a pasta pedida (o `simularApi` só olha o caminho, não a query). */
 function api(extra: Parameters<typeof simularApi>[0] = {}, raiz: ConteudoDaPasta = RAIZ) {
@@ -109,7 +109,7 @@ describe('o Acervo das Instruções', () => {
 
   it('quem não monta não vê "Nova pasta", "Novo material" nem "Novo baralho", nem os botões de mudar', async () => {
     api({}, RAIZ);
-    PASTAS.p1 = { ...DENTRO_DA_DOUTRINA, podeMontar: false, pasta: { ...DOUTRINA, podeMudar: false }, materiais: DENTRO_DA_DOUTRINA.materiais.map((m) => ({ ...m, podeMudar: false })) };
+    PASTAS.p1 = { ...DENTRO_DA_DOUTRINA, podeMontar: false, pasta: { ...DOUTRINA, podeMudar: false }, materiais: DENTRO_DA_DOUTRINA.materiais.map((m) => ({ ...m, podeMudar: false })), baralhos: DENTRO_DA_DOUTRINA.baralhos.map((b) => ({ ...b, podeMudar: false })) };
     try {
       abrir('/instrucoes/acervo?pasta=p1');
       await screen.findByRole('heading', { name: 'Doutrina' });
@@ -117,6 +117,26 @@ describe('o Acervo das Instruções', () => {
       expect(screen.getByRole('link', { name: 'Manual de abordagem' })).toBeInTheDocument();
     } finally {
       PASTAS.p1 = DENTRO_DA_DOUTRINA;
+    }
+  });
+
+  it('dentro de uma pasta de baixo não há onde criar; o baralho de outra unidade não mostra perguntas nem planilha', async () => {
+    api();
+    PASTAS.p2 = { ...PASTAS.p2!, pasta: { ...SOCORROS, deBaixo: true, podeMudar: false } };
+    PASTAS.p1 = { ...DENTRO_DA_DOUTRINA, baralhos: [{ id: 'b1', nome: 'Abordagem da vítima', quemCriou: quem('3º SGT CHARLIE', '2º GB'), podeMudar: false }] };
+    try {
+      abrir('/instrucoes/acervo?pasta=p2');
+      await screen.findByRole('heading', { name: 'Primeiros socorros' });
+      for (const nome of ['Nova pasta', 'Novo material', 'Novo baralho']) expect(screen.queryByRole('button', { name: nome }), nome).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Ver e pegar' })).toBeNull();
+      cleanup();
+      abrir('/instrucoes/acervo?pasta=p1');
+      const baralho = within(await screen.findByRole('list', { name: 'Baralhos' })).getByRole('listitem');
+      expect(within(baralho).queryByRole('button', { name: 'Ver perguntas' })).toBeNull();
+      expect(within(baralho).queryByRole('button', { name: 'Carregar planilha' })).toBeNull();
+    } finally {
+      PASTAS.p1 = DENTRO_DA_DOUTRINA;
+      PASTAS.p2 = { pasta: SOCORROS, caminho: [{ id: 'p1', nome: 'Doutrina' }, { id: 'p2', nome: 'Primeiros socorros' }], pastas: [], materiais: [], baralhos: [], podeMontar: true };
     }
   });
 

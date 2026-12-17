@@ -72,7 +72,8 @@ export type MaterialNoAcervo = {
   podeMudar: boolean;
 };
 
-export type BaralhoNoAcervo = { id: string; nome: string; quemCriou: QuemCriou };
+/** `podeMudar`: quem pede cuida da Instrução da unidade dona do baralho (ver as perguntas e carregar a planilha). */
+export type BaralhoNoAcervo = { id: string; nome: string; quemCriou: QuemCriou; podeMudar: boolean };
 
 /** O que se abre ao entrar numa pasta (ou na raiz, com `pasta` nulo): só os filhos diretos. */
 export type ConteudoDaPasta = {
@@ -86,4 +87,5 @@ export type ConteudoDaPasta = {
 };
 
 /** `pastaId`: a pasta que se abre para ver o achado (a própria pasta, ou a que guarda o material ou o baralho); `caminho`: onde ele está ("Pasta › Subpasta"). */
-export type AchadoNoAcervo = { tipo: 'pasta' | 'material' | 'baralho'; id: string; nome: string; pastaId: string; caminho: string };
+/** `deBaixo`: é de uma unidade abaixo da que busca (só quem monta o acha); a instrução não aceita o material de baixo. */
+export type AchadoNoAcervo = { tipo: 'pasta' | 'material' | 'baralho'; id: string; nome: string; pastaId: string; caminho: string; deBaixo: boolean };

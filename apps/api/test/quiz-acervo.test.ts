@@ -55,6 +55,15 @@ describe('o acervo', () => {
     expect((await api.pedir('semPapel', 'GET', `/api/quiz/baralhos?unidade=${api.ids.secao}`)).status).toBe(403);
   });
 
+  it('quem conduz escolhe só entre os baralhos da própria unidade: o de cima não aparece (a sala nasce na unidade do baralho)', async () => {
+    const doGb = await baralho(await pasta('Do 2º GB', api.ids.gb), 'Baralho do GB', api.ids.gb);
+    const proprio = await baralho(await pasta('Da 1ª SB', api.ids.secao, 'escalante'), 'Baralho da SB', api.ids.secao, 'escalante');
+    const grupos = (await (await api.pedir('escalante', 'GET', `/api/quiz/baralhos?unidade=${api.ids.secao}`)).json()) as GrupoDeBaralhos[];
+    const ids = grupos.flatMap((g) => g.baralhos.map((b) => b.id));
+    expect(ids).toContain(proprio);
+    expect(ids).not.toContain(doGb);
+  });
+
   it('o cartão conferido: a certa precisa ser uma alternativa preenchida, e a C vem antes da D', async () => {
     const b = await baralho(await pasta('Altura', api.ids.secao), 'Nós', api.ids.secao);
     const semD = await api.pedir('admin', 'POST', `/api/quiz/baralhos/${b}/cartoes`, { ...MULTIPLA, c: null, d: null, certa: 'D' });

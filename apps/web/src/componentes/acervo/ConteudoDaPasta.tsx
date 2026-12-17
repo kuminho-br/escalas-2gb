@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { ROTULO_DA_TAG, type BaralhoDoQuiz, type ConteudoDaPasta, type MaterialNoAcervo, type QuemCriou } from 'contratos';
 import { ArrowDown, ArrowUp, ExternalLink, FileUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -29,6 +30,7 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
   const [janela, setJanela] = useState<'pasta' | 'renomear' | 'material' | 'baralho' | null>(null);
   const [editando, setEditando] = useState<MaterialNoAcervo | null>(null);
   const { pasta, podeMontar } = conteudo;
+  const navigate = useNavigate();
   const falhou = (e: unknown) => {
     if (!foiCancelado(e)) avisar({ texto: mensagemDe(e), erro: true });
   };
@@ -45,11 +47,16 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
       </section>
     );
   }
+  // criar dentro de uma pasta de baixo a API não aceita (só dentro da da unidade ou de cima)
+  const podeCriar = podeMontar && !pasta.deBaixo;
   const apagarEssaPasta = async () => {
     if (!(await confirmar({ titulo: `Apagar a pasta ${pasta.nome}?`, texto: 'Só se apaga a pasta vazia.', verbo: 'Apagar', perigoso: true }))) return;
     try {
       await apagarPasta(queryClient, pasta.id);
       avisar({ texto: 'Pasta apagada.' });
+      // volta para a pasta de cima (ou a raiz): a apagada já não existe
+      const acima = conteudo.caminho[conteudo.caminho.length - 2];
+      void navigate({ to: '/instrucoes/acervo', search: acima ? { pasta: acima.id } : {} });
     } catch (e) {
       falhou(e);
     }
@@ -85,7 +92,7 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
           </>
         )}
       </div>
-      {podeMontar && (
+      {podeCriar && (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secundario" onClick={() => setJanela('pasta')}><Plus aria-hidden />Nova pasta</Button>
           <Button type="button" variant="secundario" onClick={() => setJanela('material')}><Plus aria-hidden />Novo material</Button>
@@ -127,10 +134,10 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
       )}
       {conteudo.baralhos.length > 0 && (
         <ul aria-label="Baralhos" className="grid gap-2">
-          {conteudo.baralhos.map((b) => <Baralho key={b.id} id={b.id} nome={b.nome} quem={b.quemCriou} podeMontar={podeMontar} />)}
+          {conteudo.baralhos.map((b) => <Baralho key={b.id} id={b.id} nome={b.nome} quem={b.quemCriou} podeMexer={b.podeMudar} />)}
         </ul>
       )}
-      {podeMontar && <DeBaixo unidadeId={unidadeId} pasta={{ id: pasta.id, nome: pasta.nome }} />}
+      {podeCriar && <DeBaixo unidadeId={unidadeId} pasta={{ id: pasta.id, nome: pasta.nome }} />}
       {janela === 'pasta' && <NovaPastaJanela unidadeId={unidadeId} paiId={pasta.id} aoFechar={() => setJanela(null)} />}
       {janela === 'renomear' && <JanelaDoNome titulo="Renomear a pasta" rotulo="Nome da pasta" verbo="Salvar" inicial={pasta.nome} aoFechar={() => setJanela(null)} aoGravar={async (nome) => void (await renomearPasta(queryClient, pasta.id, nome))} />}
       {janela === 'material' && <JanelaDoMaterial unidadeId={unidadeId} pastaId={pasta.id} aoFechar={() => setJanela(null)} />}
@@ -145,7 +152,7 @@ function NovaPastaJanela({ unidadeId, paiId, aoFechar }: { unidadeId: string; pa
   return <JanelaDoNome titulo="Nova pasta" rotulo="Nome da pasta" verbo="Criar a pasta" aoFechar={aoFechar} aoGravar={async (nome) => void (await criarPasta(queryClient, unidadeId, { nome, pastaPaiId: paiId }))} />;
 }
 
-function Baralho({ id, nome, quem, podeMontar }: { id: string; nome: string; quem: QuemCriou; podeMontar: boolean }) {
+function Baralho({ id, nome, quem, podeMexer }: { id: string; nome: string; quem: QuemCriou; podeMexer: boolean }) {
   const [perguntas, setPerguntas] = useState(false);
   const [carregando, setCarregando] = useState(false);
   return (
@@ -155,7 +162,7 @@ function Baralho({ id, nome, quem, podeMontar }: { id: string; nome: string; que
           <h3 className="font-cond text-nome font-semibold">{nome}</h3>
           <p className="text-apoio text-apagado">{`Baralho do quiz · ${quemCriouEmTexto(quem)}`}</p>
         </div>
-        {podeMontar && (
+        {podeMexer && (
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="discreto" aria-expanded={perguntas} onClick={() => setPerguntas((x) => !x)}>{perguntas ? 'Esconder perguntas' : 'Ver perguntas'}</Button>
             <Button type="button" variant="secundario" onClick={() => setCarregando(true)}><FileUp aria-hidden />Carregar planilha</Button>

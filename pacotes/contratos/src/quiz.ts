@@ -41,7 +41,7 @@ export const CopiaDeBaralho = z.object({ pastaId: Id, unidadeId: Id.optional() }
 export type CartaoDoQuiz = { id: string; ordem: number; pergunta: string; tipo: TipoDoCartao; a: string; b: string; c: string | null; d: string | null; certa: LetraDoQuiz; tempoSegundos: number };
 /** `copia`: de que unidade veio e quando (nulo no próprio); `usadoEm`: o dia da última sessão com ele. */
 export type BaralhoDoQuiz = { id: string; pastaId: string; nome: string; unidadeId: string; unidadeSigla: string; cartoes: number; copia: { de: string | null; em: string } | null; usadoEm: string | null };
-/** Os baralhos que a unidade vê (os dela e os de cima), por pasta do acervo: é de onde quem conduz escolhe. `pasta`: o caminho da pasta ("Primeiros socorros › Trauma"); `podeMexer`: quem pede cuida da Instrução da unidade. */
+/** Os baralhos da unidade, por pasta do acervo: é de onde quem conduz escolhe. `pasta`: o caminho da pasta ("Primeiros socorros › Trauma"); `podeMexer`: quem pede cuida da Instrução da unidade. */
 export type GrupoDeBaralhos = { pastaId: string; pasta: string; podeMexer: boolean; baralhos: BaralhoDoQuiz[] };
 /** Um baralho de uma unidade de baixo; `mesmaPasta`: a pasta dele tem o nome da pasta em que se está. */
 export type BaralhoDeBaixo = { id: string; nome: string; cartoes: number; unidadeSigla: string; pasta: string; mesmaPasta: boolean; jaCopiado: boolean };

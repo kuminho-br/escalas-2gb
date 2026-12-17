@@ -79,6 +79,12 @@ describe('a pasta de cima com coisas de baixo (Review Focus)', () => {
     expect((await ler('gestorGb', api.ids.gb, subpasta)).corpo.materiais).toMatchObject([{ titulo: 'Aula da 1ª SB', deBaixo: true }]);
     // a do 2º GB, na raiz do 2º GB, não é "de baixo"
     expect((await ler('gestorGb', api.ids.gb)).corpo.pastas.find((p) => p.nome === 'Doutrina')).toMatchObject({ deBaixo: false, podeMudar: true });
+    // a busca de quem monta traz o de baixo marcado (a instrução não o aceita), e o baralho da 1ª SB não é para mexer de quem só lê como a 2ª SB
+    expect((await busca('gestorGb', api.ids.gb, 'q=aula')).map((a) => [a.nome, a.deBaixo])).toEqual([['Aula da 1ª SB', true]]);
+    expect((await busca('escalante', api.ids.secao, 'q=aula')).map((a) => a.deBaixo)).toEqual([false]);
+    const baralhoDoGb = await criar('gestorGb', '/api/quiz/baralhos', { pastaId: doutrina, nome: 'Baralho do GB', unidadeId: api.ids.gb });
+    expect((await ler('escalante', api.ids.secao, doutrina)).corpo.baralhos).toMatchObject([{ id: baralhoDoGb, podeMudar: false }]);
+    expect((await ler('gestorGb', api.ids.gb, doutrina)).corpo.baralhos).toMatchObject([{ id: baralhoDoGb, podeMudar: true }]);
   });
 
   it('ninguém altera nem apaga o que tem dona acima da unidade em que monta (403, com a frase)', async () => {
@@ -191,7 +197,7 @@ describe('o material', () => {
     const reanimar = await material('escalante', api.ids.secao, q, 'Reanimação cardíaca', { tags: ['operacionalidade'] });
     await material('escalante', api.ids.secao, q, 'Reanimação do protocolo', { tags: ['administrativo'] });
     expect((await busca('escalante', api.ids.secao, 'q=REANIMACAO')).map((a) => a.nome).sort()).toEqual(['Reanimação cardíaca', 'Reanimação do protocolo']);
-    expect(await busca('escalante', api.ids.secao, 'q=reanimacao&tag=operacionalidade')).toEqual([{ tipo: 'material', id: reanimar, nome: 'Reanimação cardíaca', pastaId: q, caminho: 'Ressuscitação' }]);
+    expect(await busca('escalante', api.ids.secao, 'q=reanimacao&tag=operacionalidade')).toEqual([{ tipo: 'material', id: reanimar, nome: 'Reanimação cardíaca', pastaId: q, caminho: 'Ressuscitação', deBaixo: false }]);
     expect((await busca('escalante', api.ids.secao, 'q=ressuscitacao')).map((a) => [a.tipo, a.nome])).toContainEqual(['pasta', 'Ressuscitação']);
     expect((await busca('escalante', api.ids.secao, 'tag=administrativo')).map((a) => a.nome)).toContain('Reanimação do protocolo');
     const curta = await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/acervo/busca?q=r`);

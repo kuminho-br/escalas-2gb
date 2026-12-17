@@ -5,7 +5,6 @@ import { normalizar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { caminhosDasPastas } from '../acervo/acervo.ts';
-import { VE_SQL } from '../acervo/visao.ts';
 import { limiteDaSala } from './validade.ts';
 
 export const MSG_BARALHO_USADO = 'Este baralho já foi usado numa sessão.';
@@ -22,9 +21,12 @@ const paraBaralho = (r: LinhaDoBaralho): BaralhoDoQuiz => ({
   copia: r.copiado_em ? { de: r.origem_sigla, em: r.copiado_em } : null, usadoEm: r.usado_em,
 });
 
-/** Os baralhos que a unidade vê (os dela e os de cima), por pasta do acervo, com o caminho da pasta: é de onde quem conduz escolhe. As pastas sem baralho não entram. */
+/**
+ * Os baralhos da unidade, por pasta do acervo, com o caminho da pasta: é de onde quem conduz escolhe. São só os dela: a sala abre na unidade do baralho, e quem conduz em L não abre sala em outra.
+ * As pastas sem baralho da unidade não entram.
+ */
 export async function baralhosParaConduzir(c: Consulta, unidadeId: string, podeMexer: boolean): Promise<GrupoDeBaralhos[]> {
-  const rows = (await c.query<LinhaDoBaralho>(`${BARALHOS}, unidade l where l.id = $1 and ${VE_SQL('u', 'l')} order by lower(b.nome), b.criado_em`, [unidadeId])).rows;
+  const rows = (await c.query<LinhaDoBaralho>(`${BARALHOS}, unidade l where l.id = $1 and u.id = l.id order by lower(b.nome), b.criado_em`, [unidadeId])).rows;
   const caminhoDe = await caminhosDasPastas(c, unidadeId, false);
   const grupos = new Map<string, GrupoDeBaralhos>();
   for (const r of rows) {
