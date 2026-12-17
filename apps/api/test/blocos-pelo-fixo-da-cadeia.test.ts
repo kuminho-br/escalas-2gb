@@ -111,6 +111,23 @@ describe('os blocos pelo fixo da cadeia (6.242)', () => {
     }
   });
 
+  // achado da revisão final: o fixo mais próximo pelo nome não olha a trava, e o serviço de cima travado vence na leitura da unidade; o corte que já existia (o do JES da DInter/1 travado) não pode sumir
+  it('a trava de cima sobre o JES da DInter/1: a seção, que tem o JES próprio guardado, continua cortada pelos horários do JES travado', async () => {
+    const jesSecao = await servico(api.ids.secao, 'JES', 'pjes');
+    await turnos(jesSecao, ['09:00', '15:00']);
+    const escalaDinter = await escala(dinter, 'DInter 6.242', jesDinter);
+    const usuario = (await api.banco.query<{ id: string }>('select id from usuario limit 1')).rows[0]!.id;
+    const trava = await inserir(api.banco, 'trava', { assunto: 'servicos', unidade_id: dinter, item_id: jesDinter, marcada_por: usuario });
+    try {
+      const c = new Set((await blocos(api.ids.secao)).flat().filter((m) => m > 0 && m < 1440));
+      expect([c.has(MIN('08:00')), c.has(MIN('20:00'))]).toEqual([true, true]);
+    } finally {
+      await api.banco.query('delete from trava where id = $1', [trava]);
+      await api.banco.query('update escala set ativa = false where id = $1', [escalaDinter]);
+      await removerServico(jesSecao);
+    }
+  });
+
   it('sem nenhum serviço que corte, o dia é um bloco só', async () => {
     await api.banco.query('update escala set ativa = false');
     try {
