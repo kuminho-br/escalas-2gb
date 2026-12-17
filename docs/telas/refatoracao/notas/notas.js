@@ -195,7 +195,7 @@
 
   // ---------- a placa da lista Escolher militar (Alocações e Escala do mês) ----------
   var ESC = [
-    { posto: '1º Sgt', nome: 'BARRETO', uni: 'SP', cota: [4, 6], mat: '107433-2', eq: 'ADM', acao: 'Escalar mesmo assim', serv: 'Saldo', nota: { primeira: 'Não escalar de 8 a 10, nem aos domingos', prazo: null, n: 1 } },
+    { posto: '1º Sgt', nome: 'BARRETO', uni: 'SP', cota: [4, 6], mat: '107433-2', eq: 'ADM', acao: 'Escolher', mesmo: true, serv: 'Saldo', nota: { primeira: 'Não escalar de 8 a 10, nem aos domingos', prazo: null, n: 1 } },
     { posto: '2º Sgt', nome: 'FONSECA', uni: 'SP', cota: [2, 6], mat: '106120-8', eq: 'ADM', acao: 'Escolher', serv: 'Saldo', nota: { primeira: 'Entregar a cópia da CNH renovada antes do próximo saldo', prazo: '2026-12-15', n: 3 } },
     { posto: 'Cb', nome: 'MORAES', uni: 'SP', cota: [6, 6], mat: '108201-5', eq: 'ADM', acao: 'Escolher', serv: 'Saldo' }
   ];
@@ -206,15 +206,15 @@
       var m = c.nota;
       var linha = m ? '<span class="nt-nl">' + I.nota + '<span>' + m.primeira + '</span>' + (m.prazo && m.prazo < '2026-12-17' ? '<b class="venc">prazo venceu em ' + ddmm(m.prazo) + '</b>' : '') + (m.n > 1 ? '<b>+' + (m.n - 1) + '</b>' : '') + '</span>' : '';
       var info = '<span class="l1"><small>' + c.posto + '</small><strong>' + c.nome + '</strong><small class="u">' + c.uni + '</small><small class="m">' + cota(c.cota) + c.mat + '</small><small>' + c.eq + '</small><em>' + c.acao + '</em></span>';
-      var cartao = '<button type="button" class="nt-cartao' + (m && nova ? ' com-nota' : '') + '">' + info + (nova ? linha : '') + '</button>';
+      var cartao = '<button type="button" class="nt-cartao' + (m && nova ? ' com-nota' : '') + '"' + (c.mesmo ? ' aria-label="Escalar mesmo assim: ' + c.posto + ' ' + c.nome + '"' : '') + '>' + info + (nova ? linha : '') + '</button>';
       return '<li class="' + (m && !nova ? 'faixa' : '') + '">' + cartao + '<span class="nt-serv-sel">' + c.serv + '</span>' + (nova ? '' : linha) + '</li>';
     }).join('') + '</ul>';
   }
 
   // ---------- as escolhas ----------
   var GRUPOS = {
-    quadro: [['quadro', 'Arrumação', [['quadrados', 'Quadrados (a proposta)'], ['duas', 'Duas linhas (6.249, hoje)']]], ['por', 'Na janela', [['3', 'Três por linha'], ['2', 'Dois por linha']]]],
-    placa: [['placa', 'Placa', [['nova', 'A nota dentro do cartão (a proposta)'], ['hoje', 'Como está hoje']]]],
+    quadro: [['quadro', 'Arrumação', [['quadrados', 'Quadrados (a sua escolha)'], ['duas', 'Duas linhas (6.249, hoje)']]], ['por', 'Na janela', [['3', 'Três por linha (a sua escolha)'], ['2', 'Dois por linha']]]],
+    placa: [['placa', 'Placa', [['nova', 'A nota dentro do cartão (a sua escolha)'], ['hoje', 'Como está hoje']]]],
     grade: [['marca', 'Marca', [['faixa', 'Só a faixa (a sua escolha)'], ['duas', 'Etiqueta e faixa'], ['etiqueta', 'Só a etiqueta'], ['hoje', 'Como está hoje']]], ['largura', 'Largura', [['pc', 'Computador'], ['cel', 'Celular em tela cheia']]]]
   };
   function escolhas() {
