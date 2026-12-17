@@ -4,12 +4,12 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { partesDeMarcas } from '@/api/notas';
-import { dicaDaNota, MarcaDeNota, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
+import { dicaDaNota, ETIQUETA_PEQUENA_NO_CELULAR, FAIXA_DE_NOTA, MarcaDeNota, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 import { apiDaFicha, FICHA } from './apoio-ficha';
 import { fixarHoje } from './relogio-fixo';
 
-// 6.237: a bolinha de quem tem nota aberta (Grade, Escolher militar, Trocar) e o quadro de notas na janela da Grade. Dados fictícios (D7); hoje fixo em 16/12/2026.
+// 6.237: a marca de quem tem nota aberta (Grade, Escolher militar, Trocar) e o quadro de notas na janela da Grade; 6.248: a etiqueta com o número e a faixa no lugar da bolinha (só a nota das Escalas). Dados fictícios (D7); hoje fixo em 16/12/2026.
 fixarHoje('2026-12-16');
 
 const HOJE = '2026-12-16';
@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 const marca = (extra: Partial<Marca> = {}): Marca => ({ abertas: 1, primeira: 'Entregar a CNH', prazo: null, ...extra });
 
-describe('o texto da bolinha', () => {
+describe('o texto da etiqueta', () => {
   it('uma nota: o texto dela', () => {
     expect(dicaDaNota(marca(), HOJE)).toBe('Entregar a CNH');
   });
@@ -40,19 +40,35 @@ describe('o texto da bolinha', () => {
   });
 });
 
-describe('a bolinha', () => {
+describe('a etiqueta', () => {
   it('sem marca não desenha nada', () => {
     const { container } = render(<MarcaDeNota marca={undefined} hoje={HOJE} />);
     expect(container).toBeEmptyDOMElement();
   });
-  it('com marca: uma imagem com o texto no leitor de tela e na dica, na cor tinta com o anel claro', () => {
-    render(<MarcaDeNota marca={marca()} hoje={HOJE} />);
-    const bolinha = screen.getByRole('img', { name: 'Nota aberta: Entregar a CNH' });
-    expect(bolinha).toHaveAttribute('title', 'Entregar a CNH');
-    expect(bolinha).toHaveAttribute('data-marca-de-nota');
-    expect(bolinha.className).toContain('bg-tinta');
-    expect(bolinha.className).toContain('ring-tinta/25');
-    expect(bolinha.className).toContain('shrink-0');
+  it('com marca: uma imagem com o texto no leitor de tela e na dica, o número de notas abertas, cheia na tinta e que não encolhe', () => {
+    render(<MarcaDeNota marca={marca({ abertas: 3 })} hoje={HOJE} />);
+    const etiqueta = screen.getByRole('img', { name: 'Nota aberta: Entregar a CNH · +2 notas' });
+    expect(etiqueta).toHaveAttribute('title', 'Entregar a CNH · +2 notas');
+    expect(etiqueta).toHaveAttribute('data-marca-de-nota');
+    expect(etiqueta).toHaveTextContent('3');
+    expect(etiqueta.querySelector('svg')).not.toBeNull();
+    for (const c of ['bg-tinta', 'text-superficie', 'shrink-0', 'h-[18px]']) expect(etiqueta.className).toContain(c);
+    expect(etiqueta.className).not.toContain('ring-');
+  });
+  it('com aoTocar é um botão que diz se a nota está aberta, e tocar chama aoTocar sem passar o clique adiante', async () => {
+    const aoTocar = vi.fn();
+    const aoClicarNaLinha = vi.fn();
+    render(<div onClick={aoClicarNaLinha}><MarcaDeNota marca={marca()} hoje={HOJE} aoTocar={aoTocar} aberta /></div>);
+    const botao = screen.getByRole('button', { name: 'Nota aberta: Entregar a CNH' });
+    expect(botao).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(botao);
+    expect(aoTocar).toHaveBeenCalledTimes(1);
+    expect(aoClicarNaLinha).not.toHaveBeenCalled();
+  });
+  it('as medidas da prancha: a faixa de 4 px e a etiqueta de 15 px no celular em tela cheia', () => {
+    expect(FAIXA_DE_NOTA).toContain('before:w-1');
+    expect(FAIXA_DE_NOTA).toContain('before:bg-tinta');
+    expect(ETIQUETA_PEQUENA_NO_CELULAR).toContain('max-md:h-[15px]');
   });
 });
 
@@ -84,19 +100,24 @@ const gradeApi = (marcas: Parameters<typeof simularApi>[0][string] = { status: 2
   });
 
 describe('a Grade', () => {
-  it('a linha de quem tem nota aberta leva a bolinha antes da patente, com o texto da primeira nota; as outras não', async () => {
+  it('a linha de quem tem nota aberta leva a etiqueta com o número no canto e a faixa na borda, com o texto da primeira nota; as outras não', async () => {
     const f = gradeApi();
     abrir(`/grade?mes=${MES}`);
     await screen.findByRole('rowheader', { name: /SOLDADO/ });
-    const bolinha = await waitFor(() => {
+    const etiqueta = await waitFor(() => {
       const b = linhaDe('SOLDADO').querySelector<HTMLElement>('[data-marca-de-nota]');
       expect(b).not.toBeNull();
       return b!;
     });
-    expect(bolinha).toHaveAttribute('title', 'Conferir o atestado (prazo vencido em 10/12) · +1 nota');
-    // antes da patente
+    expect(etiqueta).toHaveAttribute('title', 'Conferir o atestado (prazo vencido em 10/12) · +1 nota');
+    expect(etiqueta).toHaveTextContent('2');
+    // no canto, depois da patente
     const patente = within(linhaDe('SOLDADO')).getByText('SD');
-    expect(bolinha.compareDocumentPosition(patente) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(patente.compareDocumentPosition(etiqueta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(etiqueta.closest('[data-canto]')).not.toBeNull();
+    // a faixa na borda da placa, só em quem tem nota
+    expect(linhaDe('SOLDADO').querySelector('th [data-faixa-de-nota]')).not.toBeNull();
+    expect(linhaDe('CABO').querySelector('[data-faixa-de-nota]')).toBeNull();
     expect(linhaDe('CABO').querySelector('[data-marca-de-nota]')).toBeNull();
     expect(linhaDe('BRAVO').querySelector('[data-marca-de-nota]')).toBeNull();
     // o botão da ficha diz que há nota
@@ -106,7 +127,7 @@ describe('a Grade', () => {
     expect((corpoEnviado(f, ROTA_MARCAS) as { militarIds: string[] }).militarIds).toEqual(['m-BRAVO', 'm-CABO', 'm-SOLDADO']);
   });
 
-  it('com a rota das marcas respondendo 500, a Grade aparece sem bolinha e sem mensagem de erro', async () => {
+  it('com a rota das marcas respondendo 500, a Grade aparece sem etiqueta e sem mensagem de erro', async () => {
     const f = gradeApi({ status: 500, corpo: { erro: 'Erro interno.' } });
     abrir(`/grade?mes=${MES}`);
     await screen.findByRole('rowheader', { name: /SOLDADO/ });
@@ -186,7 +207,7 @@ describe('a janela do militar na Grade', () => {
     expect(within(janela).queryByText(/aparecem para você/)).toBeNull();
   });
 
-  it('escrever ou encerrar uma nota invalida as marcas: a bolinha acompanha sem recarregar a página', async () => {
+  it('escrever ou encerrar uma nota invalida as marcas: a etiqueta acompanha sem recarregar a página', async () => {
     const f = abrirFicha({ status: 200, corpo: [NOTA()] }, { 'POST /api/notas/n1/encerrar': { status: 204 } });
     abrir(`/grade?mes=${MES}&ficha=m1`);
     const janela = await screen.findByRole('dialog', { name: 'Ficha do militar' });
@@ -219,7 +240,7 @@ const pessoa = (id: string, nome: string, n: number) => ({ militarId: `m-${id}`,
 const CANDIDATOS = { aptos: [pessoa('zulu', 'ZULU', 2), pessoa('dantas', 'DANTAS', 3)], acumular: [], emChoque: [{ ...pessoa('bravo', 'BRAVO', 8), servicos: [{ servicoId: 's2', turnoId: 't-jes', nome: 'JES', choque: { tipo: 'expediente', data: `${MES}-02`, podeResolver: false } }] }], fora: [] };
 
 describe('Escolher militar', () => {
-  it('quem tem nota aberta leva a bolinha ao lado do nome (também em choque); clicar na linha continua escalando', async () => {
+  it('quem tem nota aberta leva a etiqueta e a faixa (também em choque); tocar na etiqueta mostra a nota; clicar na linha continua escalando', async () => {
     const f = simularApi({
       '/api/eu': { status: 200, corpo: EU_EXEMPLO },
       'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: LISTA },
@@ -232,9 +253,19 @@ describe('Escolher militar', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Escolher militar para Combatente de ABT' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Escolher militar' });
     const zulu = await within(dialogo).findByRole('button', { name: /ZULU/ });
-    await waitFor(() => expect(within(zulu).getByRole('img', { name: 'Nota aberta: Entregar a CNH' })).toBeInTheDocument());
-    expect(within(await within(dialogo).findByRole('button', { name: /DANTAS/ })).queryByRole('img')).toBeNull();
-    expect(within(dialogo).getByRole('img', { name: 'Nota aberta: Pedir o atestado · +2 notas' })).toBeInTheDocument();
+    // a etiqueta é um botão ao lado do da linha (botão dentro de botão não vale), com a faixa no item
+    await waitFor(() => expect(within(zulu.closest('li')!).getByRole('button', { name: 'Nota aberta: Entregar a CNH' })).toHaveTextContent('1'));
+    expect(zulu.closest('li')).toHaveAttribute('data-faixa-de-nota');
+    const dantas = (await within(dialogo).findByRole('button', { name: /DANTAS/ })).closest('li')!;
+    expect(within(dantas).queryByRole('button', { name: /Nota aberta/ })).toBeNull();
+    expect(dantas).not.toHaveAttribute('data-faixa-de-nota');
+    expect(within(dialogo).getByRole('button', { name: 'Nota aberta: Pedir o atestado · +2 notas' })).toHaveTextContent('3');
+    // tocar na etiqueta mostra o texto da primeira nota embaixo do nome, sem escalar
+    await userEvent.click(within(zulu.closest('li')!).getByRole('button', { name: 'Nota aberta: Entregar a CNH' }));
+    expect(within(zulu.closest('li')!).getByText('Entregar a CNH', { selector: '[data-texto-da-nota] span' })).toBeInTheDocument();
+    expect(chamadasA(f, 'POST /api/escalas/e1/alocacoes')).toBe(0);
+    await userEvent.click(within(zulu.closest('li')!).getByRole('button', { name: 'Nota aberta: Entregar a CNH' }));
+    expect(zulu.closest('li')!.querySelector('[data-texto-da-nota]')).toBeNull();
     // uma consulta para a lista toda
     expect(chamadasA(f, ROTA_MARCAS)).toBe(1);
     expect((corpoEnviado(f, ROTA_MARCAS) as { militarIds: string[] }).militarIds).toEqual(['m-bravo', 'm-dantas', 'm-zulu']);
@@ -243,7 +274,7 @@ describe('Escolher militar', () => {
     await waitFor(() => expect(chamadasA(f, 'POST /api/escalas/e1/alocacoes')).toBe(1));
   });
 
-  it('com a rota das marcas falhando, a lista aparece normal, sem bolinha e sem mensagem', async () => {
+  it('com a rota das marcas falhando, a lista aparece normal, sem etiqueta e sem mensagem', async () => {
     simularApi({
       '/api/eu': { status: 200, corpo: EU_EXEMPLO },
       'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: LISTA },
@@ -270,7 +301,7 @@ const TROCAS: OpcoesDeTroca = {
 const ESCALA_E_ORD: EscalaDoMes = { ...ESCALA, escalaId: 'e-ord', nome: 'Ordinário', dias: [] };
 
 describe('Trocar', () => {
-  it('quem tem nota aberta leva a bolinha ao lado do nome; escolher a pessoa continua levando à confirmação', async () => {
+  it('quem tem nota aberta leva a etiqueta ao lado do nome; escolher a pessoa continua levando à confirmação', async () => {
     const f = simularApi({
       '/api/eu': { status: 200, corpo: EU_EXEMPLO },
       [ROTA_GRADE]: { status: 200, corpo: GRADE },
@@ -284,7 +315,12 @@ describe('Trocar', () => {
     await userEvent.click(within(servico).getByRole('button', { name: 'Trocar' }));
     const d = await screen.findByRole('dialog', { name: 'Trocar' });
     const charlie = await within(d).findByRole('button', { name: /CHARLIE/ });
-    await waitFor(() => expect(within(charlie).getByRole('img', { name: 'Nota aberta: Entregar a CNH' })).toBeInTheDocument());
+    await waitFor(() => expect(within(charlie.closest('li')!).getByRole('button', { name: 'Nota aberta: Entregar a CNH' })).toBeInTheDocument());
+    // tocar na etiqueta mostra o texto da primeira nota embaixo do nome e não leva à confirmação
+    await userEvent.click(within(charlie.closest('li')!).getByRole('button', { name: 'Nota aberta: Entregar a CNH' }));
+    expect(within(charlie.closest('li')!).getByText('Entregar a CNH', { selector: '[data-texto-da-nota] span' })).toBeInTheDocument();
+    expect(charlie.closest('li')).toHaveAttribute('data-faixa-de-nota');
+    expect(screen.queryByText(/Confirmar|Trocar mesmo/)).toBeNull();
     // um GET de marcas por lista: a Grade pergunta a dela e o Trocar a dele
     expect(chamadasA(f, ROTA_MARCAS)).toBeGreaterThanOrEqual(2);
     await userEvent.click(charlie);
@@ -332,7 +368,7 @@ describe('o pedido das marcas em partes (6.239)', () => {
     expect(new Set(corposDe(f).flat()).size).toBe(4500);
   });
 
-  it('uma parte com erro: as marcas das outras aparecem, a que falhou fica sem bolinha e sem mensagem', async () => {
+  it('uma parte com erro: as marcas das outras aparecem, a que falhou fica sem etiqueta e sem mensagem', async () => {
     const ids = IDS(4500);
     const f = marcasConformeOPedido(todasAsMarcas(ids), undefined, (c) => c[0] === ids[2000]);
     render(comCliente(ids));
@@ -381,7 +417,7 @@ describe('as partes do pedido (6.239)', () => {
 
 describe('os achados da busca da Grade (6.239)', () => {
   const ROTA_BUSCA = `GET /api/unidades/u-1sb/grade/${MES}/busca`;
-  it('o militar de fora do mês que tem nota aparece com a bolinha; a lista do mês não é pedida de novo', async () => {
+  it('o militar de fora do mês que tem nota aparece com a etiqueta; a lista do mês não é pedida de novo', async () => {
     const ZULU = linha('ZULU', '100099-9');
     const base = simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, [ROTA_GRADE]: { status: 200, corpo: GRADE }, [ROTA_BUSCA]: { status: 200, corpo: [ZULU] } });
     const f = marcasConformeOPedido({ ...MARCAS, 'm-ZULU': { abertas: 1, primeira: 'Pedir o atestado', prazo: null } }, base);
@@ -389,12 +425,12 @@ describe('os achados da busca da Grade (6.239)', () => {
     await screen.findByRole('rowheader', { name: /SOLDADO/ });
     await waitFor(() => expect(linhaDe('SOLDADO').querySelector('[data-marca-de-nota]')).not.toBeNull());
     await userEvent.type(screen.getByLabelText('Buscar militar'), 'zulu');
-    const bolinha = await waitFor(() => {
+    const etiqueta = await waitFor(() => {
       const b = linhaDe('ZULU')?.querySelector<HTMLElement>('[data-marca-de-nota]');
       expect(b).toBeTruthy();
       return b!;
     });
-    expect(bolinha).toHaveAttribute('title', 'Pedir o atestado');
+    expect(etiqueta).toHaveAttribute('title', 'Pedir o atestado');
     // a lista do mês (3 ids) foi pedida uma vez só; os achados vão num pedido pequeno, só com eles
     expect(corposDe(f).filter((c) => c.length === 3)).toHaveLength(1);
     expect(corposDe(f).at(-1)).toEqual(['m-ZULU']);
@@ -413,7 +449,7 @@ describe('o botão da linha, o nome comprido e o Em lote na Grade (6.239)', () =
     expect(within(linhaDe('CABO').querySelector('th')!).getByRole('button')).toHaveAccessibleName('Abrir a ficha de SD CABO');
   });
 
-  it('nome de guerra de 30 caracteres: a bolinha fica à vista e o nome corta', async () => {
+  it('nome de guerra de 30 caracteres: a etiqueta fica à vista, sem encolher, e o nome corta', async () => {
     const NOME = 'SARGENTO-ALMEIDA-DO-NASCIMENTO'.slice(0, 30);
     expect(NOME).toHaveLength(30);
     simularApi({
@@ -423,7 +459,7 @@ describe('o botão da linha, o nome comprido e o Em lote na Grade (6.239)', () =
     });
     abrir(`/grade?mes=${MES}`);
     await screen.findByRole('rowheader', { name: new RegExp(NOME) });
-    const bolinha = await waitFor(() => {
+    const etiqueta = await waitFor(() => {
       const b = linhaDe(NOME).querySelector<HTMLElement>('[data-marca-de-nota]');
       expect(b).not.toBeNull();
       return b!;
@@ -431,14 +467,14 @@ describe('o botão da linha, o nome comprido e o Em lote na Grade (6.239)', () =
     const nome = within(linhaDe(NOME)).getByText(NOME);
     expect(nome.className).toContain('min-w-0');
     expect(nome.className).toContain('truncate');
-    expect(bolinha.className).toContain('shrink-0');
+    expect(etiqueta.className).toContain('shrink-0');
     // cortado com reticências, o nome inteiro fica na dica
     expect(nome).toHaveAttribute('title', NOME);
-    // a bolinha vem antes do texto do nome
-    expect(bolinha.compareDocumentPosition(nome) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // a etiqueta vem depois do nome (no canto): o nome é quem corta
+    expect(nome.compareDocumentPosition(etiqueta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('com o Em lote ligado, a linha de quem tem nota mantém a bolinha', async () => {
+  it('com o Em lote ligado, a linha de quem tem nota mantém a etiqueta', async () => {
     gradeApi({ status: 200, corpo: MARCAS }, { 'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: [] } });
     abrir(`/grade?mes=${MES}`);
     await screen.findByRole('rowheader', { name: /SOLDADO/ });
@@ -451,7 +487,7 @@ describe('o botão da linha, o nome comprido e o Em lote na Grade (6.239)', () =
 });
 
 describe('escrever uma nota na janela da Grade (6.239)', () => {
-  it('invalida as marcas: um novo pedido, para a bolinha acompanhar', async () => {
+  it('invalida as marcas: um novo pedido, para a etiqueta acompanhar', async () => {
     const f = simularApi({
       '/api/eu': { status: 200, corpo: EU_EXEMPLO },
       [ROTA_GRADE]: { status: 200, corpo: { ...GRADE, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [linha('ALENCAR', '100001-1', { militarId: 'm1' })] }] } },
@@ -473,5 +509,45 @@ describe('escrever uma nota na janela da Grade (6.239)', () => {
     await userEvent.click(within(escrever).getByRole('button', { name: /^(Gravar|Salvar|Escrever)/ }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/militares/m1/notas')).toBe(1));
     await waitFor(() => expect(chamadasA(f, ROTA_MARCAS)).toBe(2));
+  });
+});
+
+describe('a etiqueta no canto da Grade (6.248)', () => {
+  const comMotorista = () =>
+    simularApi({
+      '/api/eu': { status: 200, corpo: EU_EXEMPLO },
+      [ROTA_GRADE]: { status: 200, corpo: { ...GRADE, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [linha('TAVARES', '100004-4', { motorista: true, cnh: ['D'] })] }] } },
+      [ROTA_MARCAS]: { status: 200, corpo: { 'm-TAVARES': { abertas: 3, primeira: 'Entregar a cópia da CNH', prazo: '2026-12-15' } } },
+    });
+
+  it('vem antes da marca de motorista, no mesmo canto', async () => {
+    comMotorista();
+    abrir(`/grade?mes=${MES}`);
+    await screen.findByRole('rowheader', { name: /TAVARES/ });
+    const etiqueta = await waitFor(() => {
+      const e = linhaDe('TAVARES').querySelector<HTMLElement>('[data-marca-de-nota]');
+      expect(e).not.toBeNull();
+      return e!;
+    });
+    const motorista = linhaDe('TAVARES').querySelector<HTMLElement>('[data-marca-de-motorista]')!;
+    expect(etiqueta.compareDocumentPosition(motorista) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(etiqueta.parentElement).toBe(motorista.parentElement);
+    expect(etiqueta).toHaveTextContent('3');
+  });
+
+  it('no celular em tela cheia: a etiqueta cai para 15 px e o canto empilha a etiqueta em cima da marca de motorista', async () => {
+    comMotorista();
+    abrir(`/grade?mes=${MES}&cheia=true`);
+    await screen.findByRole('rowheader', { name: /TAVARES/ });
+    const etiqueta = await waitFor(() => {
+      const e = linhaDe('TAVARES').querySelector<HTMLElement>('[data-marca-de-nota]');
+      expect(e).not.toBeNull();
+      return e!;
+    });
+    expect(etiqueta.className).toContain('max-md:h-[15px]');
+    expect(etiqueta.className).toContain('max-md:text-[11px]');
+    expect(etiqueta.closest('[data-canto]')!.className).toContain('max-md:flex-col');
+    // fora da tela cheia a etiqueta tem os 18 px de sempre
+    expect(etiqueta.className).toContain('h-[18px]');
   });
 });

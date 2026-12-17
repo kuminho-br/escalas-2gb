@@ -70,9 +70,18 @@ describe('as marcas de nota (6.237)', () => {
     expect(Object.keys(r)).toEqual([quirino]);
   });
 
-  it('nota do Pecúlio também marca', async () => {
+  // 6.248 (item 223): só a nota das Escalas dá a marca; a do Pecúlio fica no quadro da ficha
+  it('nota do Pecúlio não marca', async () => {
     await nota(barreto, { texto: 'Pedir a certidão', modulo: 'peculio' });
-    expect(await marcas('escalante', [barreto])).toEqual({ [barreto]: { abertas: 1, primeira: 'Pedir a certidão', prazo: null } });
+    expect(await marcas('escalante', [barreto])).toEqual({});
+  });
+
+  it('escalas e Pecúlio juntas: conta só as das Escalas, e a primeira é das Escalas', async () => {
+    // a do Pecúlio é a de prazo mais perto (a primeira de hoje, se contasse): não entra
+    await nota(barreto, { texto: 'Pedir a certidão', modulo: 'peculio', prazo: '2027-03-01' });
+    await nota(barreto, { texto: 'Escalar na reserva', prazo: '2027-04-01' });
+    await nota(barreto, { texto: 'Outra das Escalas' });
+    expect(await marcas('escalante', [barreto])).toEqual({ [barreto]: { abertas: 2, primeira: 'Escalar na reserva', prazo: '2027-04-01' } });
   });
 
   it('a nota de prazo vencido continua aberta e traz o prazo', async () => {

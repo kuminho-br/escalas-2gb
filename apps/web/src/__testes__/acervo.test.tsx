@@ -342,9 +342,14 @@ describe('o Acervo das Instruções', () => {
 
   it('apagar um material usado em instruções em andamento ou futuras lista as instruções e pede "Apagar mesmo assim"; sem uso, apaga direto', async () => {
     const f = api();
+    // o 2º material da pasta (editável) é o "sem uso"
+    PASTAS.p1 = { ...DENTRO_DA_DOUTRINA, materiais: [DENTRO_DA_DOUTRINA.materiais[0]!, material('m2', 'Sem uso')] };
     const padrao = f.getMockImplementation()!;
     f.mockImplementation(async (entrada, init) => {
       const url = new URL(typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url, 'http://localhost');
+      const emUso = [{ id: 'i1', titulo: 'Salvamento aquático', inicio: '2026-12-14', fim: '2026-12-20', unidade: '1ª SB' }, { id: 'i2', titulo: 'Abordagem', inicio: '2026-12-28', fim: '2026-12-30', unidade: '2º GB' }];
+      if (url.pathname === '/api/acervo/materiais/m1/uso') return new Response(JSON.stringify(emUso), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (url.pathname === '/api/acervo/materiais/m2/uso') return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
       if (url.pathname === '/api/acervo/materiais/m1' && init?.method === 'DELETE') {
         if (url.searchParams.get('confirmar') === '1') return new Response(null, { status: 204 });
         return new Response(JSON.stringify({ erro: 'Este material está em instruções em andamento ou futuras.', instrucoes: [{ id: 'i1', titulo: 'Salvamento aquático', inicio: '2026-12-14', fim: '2026-12-20', unidade: '1ª SB' }, { id: 'i2', titulo: 'Abordagem', inicio: '2026-12-28', fim: '2026-12-30', unidade: '2º GB' }] }), { status: 409, headers: { 'Content-Type': 'application/json' } });
@@ -353,8 +358,8 @@ describe('o Acervo das Instruções', () => {
       return padrao(entrada, init);
     });
     abrir('/instrucoes/acervo?pasta=p1');
+    // em uso: só a janela da lista, sem a confirmação de sempre antes
     await userEvent.click(await screen.findByRole('button', { name: 'Apagar Manual de abordagem' }));
-    await responderConfirmacao('Apagar');
     const janela = await screen.findByRole('dialog', { name: 'Este material está em uso' });
     expect(within(janela).getByText('Este material está em instruções em andamento ou futuras.')).toBeInTheDocument();
     const lista = within(within(janela).getByRole('list', { name: 'Instruções que usam o material' })).getAllByRole('listitem');
@@ -366,8 +371,13 @@ describe('o Acervo das Instruções', () => {
     await userEvent.click(within(janela).getByRole('button', { name: 'Cancelar' }));
     expect(f.mock.calls.filter(([u]) => String(u).includes('confirmar=1'))).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: 'Apagar Manual de abordagem' }));
-    await responderConfirmacao('Apagar');
     await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Este material está em uso' })).findByRole('button', { name: 'Apagar mesmo assim' }));
     await waitFor(() => expect(f.mock.calls.filter(([u]) => String(u).includes('/api/acervo/materiais/m1?confirmar=1'))).toHaveLength(1));
+    // sem uso: a confirmação de sempre, e apaga direto
+    await userEvent.click(await screen.findByRole('button', { name: 'Apagar Sem uso' }));
+    await responderConfirmacao('Apagar');
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/acervo/materiais/m2')).toBe(1));
+    expect(screen.queryByRole('dialog', { name: 'Este material está em uso' })).toBeNull();
+    PASTAS.p1 = DENTRO_DA_DOUTRINA;
   });
 });

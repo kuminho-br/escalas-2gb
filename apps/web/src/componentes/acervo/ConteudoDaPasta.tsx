@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { ROTULO_DA_TAG, tipoDoLink, type BaralhoDoQuiz, type ConteudoDaPasta, type InstrucaoDoMaterial, type MaterialNoAcervo, type QuemCriou } from 'contratos';
 import { ArrowDown, ArrowUp, Ellipsis, ExternalLink, FileUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { adaptarNome, apagarMaterial, apagarPasta, criarPasta, deixarDeEspalhar, destravarAdaptacao, espalhar, ordenarMateriais, renomearPasta, travarAdaptacao, voltarAoNomeDeCima } from '@/api/acervo';
+import { adaptarNome, apagarMaterial, apagarPasta, criarPasta, deixarDeEspalhar, destravarAdaptacao, espalhar, ordenarMateriais, renomearPasta, travarAdaptacao, usoDoMaterial, voltarAoNomeDeCima } from '@/api/acervo';
 import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaDeBaixo, criarBaralho } from '@/api/quiz';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
@@ -93,8 +93,11 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
     }
   };
   const tirar = async (m: MaterialNoAcervo) => {
-    if (!(await confirmar({ titulo: `Apagar o material ${m.titulo}?`, texto: 'As instruções que usam este material passam a mostrar "material apagado".', verbo: 'Apagar', perigoso: true }))) return;
     try {
+      // uma confirmação só: em uso, a janela com a lista (que já pede o "Apagar mesmo assim"); sem uso, a de sempre
+      const usam = await usoDoMaterial(m.id);
+      if (usam.length) return setEmUso({ material: m, instrucoes: usam });
+      if (!(await confirmar({ titulo: `Apagar o material ${m.titulo}?`, texto: 'As instruções que já terminaram e usam este material passam a mostrar "material apagado".', verbo: 'Apagar', perigoso: true }))) return;
       await apagarMaterial(queryClient, m.id);
     } catch (e) {
       // usado em instrução em andamento ou futura: a lista e a confirmação (6.245.3)

@@ -123,6 +123,13 @@ export function rotasDoAcervo(dep: { banco: Banco; auth: Auth; agora?: () => Dat
     return gravar(c, (tx) => mudarMaterial(tx, m.material.id, corpo.dados), () => c.body(null, 204));
   });
 
+  /** O uso do material em instruções em andamento ou futuras (a lista do 409): a tela pergunta antes de confirmar o apagar. Só quem monta na unidade dona. */
+  r.get('/acervo/materiais/:id/uso', async (c) => {
+    const m = await materialDaDona(c);
+    if (!m.material) return m.resposta;
+    return c.json(await instrucoesQueUsam(banco, m.material.id, hoje()));
+  });
+
   /**
    * Apagar o material (6.245.3): se uma instrução em andamento ou futura o usa, pede a confirmação antes (409, com as instruções, 6.245.3); com `?confirmar=1` apaga, e as instruções (as passadas também)
    * mostram "material apagado".

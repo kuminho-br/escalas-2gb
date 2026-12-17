@@ -227,6 +227,11 @@ describe('a instrução aponta para o material do acervo', () => {
     expect((await api.pedir('escalante', 'PATCH', `/api/acervo/materiais/${m}`, { titulo: 'Vídeo novo' })).status).toBe(204);
     expect((await daSecao(i)).materiais[0]!.titulo).toBe('Vídeo novo');
     // 6.245.3: usado numa instrução em andamento, o apagar pede a confirmação (409, com as instruções); com ?confirmar=1 apaga
+    // a tela pergunta o uso antes de confirmar (uma confirmação só): a mesma lista do 409
+    const uso = await api.pedir('escalante', 'GET', `/api/acervo/materiais/${m}/uso`);
+    expect(uso.status).toBe(200);
+    expect(await uso.json()).toEqual([{ id: i, titulo: 'Salvamento aquático', inicio: somarDias(hoje, -1), fim: somarDias(hoje, 5), unidade: '1ª SB' }]);
+    expect((await api.pedir('semPapel', 'GET', `/api/acervo/materiais/${m}/uso`)).status).toBe(403);
     const aviso = await api.pedir('escalante', 'DELETE', `/api/acervo/materiais/${m}`);
     expect(aviso.status).toBe(409);
     expect(await aviso.json()).toEqual({ erro: MSG_MATERIAL_EM_USO, instrucoes: [{ id: i, titulo: 'Salvamento aquático', inicio: somarDias(hoje, -1), fim: somarDias(hoje, 5), unidade: '1ª SB' }] });
@@ -243,6 +248,8 @@ describe('a instrução aponta para o material do acervo', () => {
     const passada = await instrucao();
     await api.pedir('gestorGb', 'POST', `/api/instrucoes/${passada}/materiais`, { acervoMaterialId: antigo });
     await api.banco.query('update instrucao set inicio = $2, fim = $3 where id = $1', [passada, somarDias(hoje, -10), somarDias(hoje, -3)]);
+    expect(await (await api.pedir('escalante', 'GET', `/api/acervo/materiais/${livre}/uso`)).json()).toEqual([]);
+    expect(await (await api.pedir('escalante', 'GET', `/api/acervo/materiais/${antigo}/uso`)).json()).toEqual([]);
     expect((await api.pedir('escalante', 'DELETE', `/api/acervo/materiais/${livre}`)).status).toBe(204);
     expect((await api.pedir('escalante', 'DELETE', `/api/acervo/materiais/${antigo}`)).status).toBe(204);
     expect((await daSecao(passada)).materiais).toMatchObject([{ materialApagado: true }]);
