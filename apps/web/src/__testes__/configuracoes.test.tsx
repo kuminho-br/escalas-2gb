@@ -455,11 +455,11 @@ describe('configurações: blocos do voluntariado', () => {
   it('o gestor desliga uma escala: manda o PATCH com montaBlocos falso e refaz a lista', async () => {
     const f = api({
       [`GET ${ESCALAS}`]: { status: 200, corpo: ESCALAS_LISTA },
-      'PATCH /api/escalas/e2/blocos-do-voluntariado': { status: 200, corpo: { id: 'e2', montaBlocosVoluntariado: false, distribuicao: 'pre_escala' } },
+      [`PATCH ${ESCALAS}/e2/blocos-do-voluntariado`]: { status: 200, corpo: { id: 'e2', montaBlocosVoluntariado: false, distribuicao: 'pre_escala' } },
     }, GESTOR);
     await aba();
     await userEvent.click(await interruptor('CPRH Eleições'));
-    await vi.waitFor(() => expect(corpoEnviado(f, 'PATCH /api/escalas/e2/blocos-do-voluntariado')).toEqual({ montaBlocos: false }));
+    await vi.waitFor(() => expect(corpoEnviado(f, `PATCH ${ESCALAS}/e2/blocos-do-voluntariado`)).toEqual({ montaBlocos: false }));
     const buscasDaLista = () => f.mock.calls.filter(([e, init]) => String(typeof e === 'string' ? e : e instanceof URL ? e.href : e.url).endsWith(ESCALAS) && (init?.method ?? 'GET') === 'GET').length;
     await vi.waitFor(() => expect(buscasDaLista()).toBe(2));
   });
@@ -474,12 +474,61 @@ describe('configurações: blocos do voluntariado', () => {
   it('erro da API aparece e o interruptor volta ao que estava', async () => {
     api({
       [`GET ${ESCALAS}`]: { status: 200, corpo: ESCALAS_LISTA },
-      'PATCH /api/escalas/e1/blocos-do-voluntariado': { status: 403, corpo: { erro: 'Você não tem permissão nesta seção.' } },
+      [`PATCH ${ESCALAS}/e1/blocos-do-voluntariado`]: { status: 403, corpo: { erro: 'Você não tem permissão nesta seção.' } },
     }, GESTOR);
     await aba();
     await userEvent.click(await interruptor('Ordinário'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Você não tem permissão nesta seção.');
     expect(await interruptor('Ordinário')).toBeChecked();
+  });
+});
+
+describe('configurações: a marca dos blocos da escala herdada decidida pela unidade (6.236)', () => {
+  const aba = async () => {
+    abrir('/configuracoes-da-escala');
+    await userEvent.click(await screen.findByRole('tab', { name: 'Voluntariado' }));
+  };
+  const interruptor = (nome: string) => screen.findByRole('checkbox', { name: `${nome}: entra nos blocos do voluntariado` });
+  const HERDADA = escalaDaLista({ id: 'h1', nome: 'Herdada do GB', herdadoDe: '2º GB', blocosDe: '2º GB' });
+  const PROPRIA = escalaDaLista({ id: 'h2', nome: 'Herdada marcada aqui', herdadoDe: '2º GB', blocosDe: null, montaBlocosVoluntariado: false });
+
+  it('a escala herdada tem o interruptor ligado para o gestor e diz quem decide a marca', async () => {
+    api({ [`GET ${ESCALAS}`]: { status: 200, corpo: [HERDADA, PROPRIA] } }, GESTOR);
+    await aba();
+    const herdada = await interruptor('Herdada do GB');
+    expect(herdada).toBeEnabled();
+    expect(herdada).toBeChecked();
+    expect(within(herdada.closest('li')!).getByText('Segue o 2º GB')).toBeInTheDocument();
+    const propria = await interruptor('Herdada marcada aqui');
+    expect(propria).toBeEnabled();
+    expect(propria).not.toBeChecked();
+    expect(within(propria.closest('li')!).getByText('Marca desta unidade')).toBeInTheDocument();
+  });
+
+  it('o clique na herdada manda o PATCH da rota da unidade', async () => {
+    const f = api({
+      [`GET ${ESCALAS}`]: { status: 200, corpo: [HERDADA] },
+      [`PATCH ${ESCALAS}/h1/blocos-do-voluntariado`]: { status: 200, corpo: { ...HERDADA, montaBlocosVoluntariado: false, blocosDe: null } },
+    }, GESTOR);
+    await aba();
+    await userEvent.click(await interruptor('Herdada do GB'));
+    await vi.waitFor(() => expect(corpoEnviado(f, `PATCH ${ESCALAS}/h1/blocos-do-voluntariado`)).toEqual({ montaBlocos: false }));
+  });
+
+  it('a escala da própria unidade não traz a frase de quem decide', async () => {
+    api({ [`GET ${ESCALAS}`]: { status: 200, corpo: ESCALAS_LISTA } }, GESTOR);
+    await aba();
+    const propria = await interruptor('Ordinário');
+    expect(within(propria.closest('li')!).queryByText(/Segue o|Marca desta unidade/)).toBeNull();
+  });
+
+  it('com a trava Voluntariado de cima, o interruptor da herdada fica desligado para o gestor', async () => {
+    api({
+      [`GET ${ESCALAS}`]: { status: 200, corpo: [HERDADA] },
+      'GET /api/unidades/u-1sb/travas': { status: 200, corpo: [{ assunto: 'voluntariado', travadoPor: { unidadeId: 'u-gb', rotulo: '2º GB' }, travaPropria: false, podeTravar: false }] },
+    }, GESTOR);
+    await aba();
+    await vi.waitFor(async () => expect(await interruptor('Herdada do GB')).toBeDisabled());
   });
 });
 

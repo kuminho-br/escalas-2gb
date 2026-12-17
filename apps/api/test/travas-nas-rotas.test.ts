@@ -68,7 +68,10 @@ const rotasDe = (): Record<AssuntoDaConfiguracao, Rota[]> => ({
     { metodo: 'DELETE', caminho: () => `/api/cotas/${ids.cotas}` },
     { metodo: 'POST', caminho: (s) => `/api/unidades/${s}/cotas/copiar` },
   ],
-  voluntariado: [{ metodo: 'PATCH', caminho: () => `/api/escalas/${ids.escalas}/blocos-do-voluntariado` }],
+  voluntariado: [
+    { metodo: 'PATCH', caminho: () => `/api/escalas/${ids.escalas}/blocos-do-voluntariado` },
+    { metodo: 'PATCH', caminho: (s) => `/api/unidades/${s}/escalas/${ids.escalas}/blocos-do-voluntariado` },
+  ],
   cronograma: [
     { metodo: 'POST', caminho: (s) => `/api/unidades/${s}/instrucoes` },
     { metodo: 'PATCH', caminho: () => `/api/instrucoes/${ids.instrucoes}` },

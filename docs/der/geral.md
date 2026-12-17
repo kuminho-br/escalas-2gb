@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 126 tabelas e as 289 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 127 tabelas e as 292 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0112_usuario_filtros_do_mural.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0113_marca_de_blocos.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -62,6 +62,7 @@ erDiagram
     laboratorio_sessao
     link_da_unidade
     link_util
+    marca_de_blocos
     meta_dia
     meta_dia_item
     meta_padrao_item
@@ -256,6 +257,9 @@ erDiagram
     usuario |o--o{ link_da_unidade : "autor_id"
     unidade ||--o{ link_da_unidade : "unidade_id"
     usuario ||--o{ link_util : "usuario_id"
+    usuario |o--o{ marca_de_blocos : "definida_por"
+    escala ||--o{ marca_de_blocos : "escala_id"
+    unidade ||--o{ marca_de_blocos : "unidade_id"
     unidade ||--o{ meta_dia : "unidade_id"
     guarnicao ||--o{ meta_dia_item : "guarnicao_id"
     meta_dia ||--o{ meta_dia_item : "meta_dia_id"
