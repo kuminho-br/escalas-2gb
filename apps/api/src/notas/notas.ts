@@ -54,7 +54,7 @@ export async function gravarNota(tx: Consulta, n: NotaNova): Promise<string> {
 
 /**
  * As marcas de nota (6.237): de cada militar da lista com nota aberta, quantas são e a primeira (a mesma ordem de `notasDoMilitar`: prazo mais perto, sem prazo no fim, da mais nova à mais velha). Só
- * entram os que quem pergunta vê pelas Escalas; a conta do próprio militar nunca o vê. Sem nota aberta em ninguém, é uma consulta só (a Grade manda centenas de ids).
+ * entram os que quem pergunta vê pelas Escalas, e só a nota das Escalas conta (a do Pecúlio fica no quadro da ficha, 6.248); a conta do próprio militar nunca o vê. Sem nota aberta em ninguém, é uma consulta só (a Grade manda centenas de ids).
  */
 export async function marcasDeNota(c: Consulta, usuarioId: string, militarIds: string[], hoje: string): Promise<MarcasDeNota> {
   const ids = [...new Set(militarIds)];
@@ -62,7 +62,7 @@ export async function marcasDeNota(c: Consulta, usuarioId: string, militarIds: s
   const { rows } = await c.query<{ militar_id: string; texto: string; prazo: string | null; abertas: number; meu: string | null }>(
     `select distinct on (n.militar_id) n.militar_id::text as militar_id, n.texto, to_char(n.prazo, 'YYYY-MM-DD') as prazo,
             (count(*) over (partition by n.militar_id))::int as abertas, (select x.militar_id::text from usuario x where x.id = $2) as meu
-       from nota_do_militar n where n.encerrada_em is null and n.militar_id = any($1::uuid[])
+       from nota_do_militar n where n.encerrada_em is null and n.modulo = 'escalas' and n.militar_id = any($1::uuid[])
       order by n.militar_id, n.prazo nulls last, n.criada_em desc, n.id`,
     [ids, usuarioId],
   );
