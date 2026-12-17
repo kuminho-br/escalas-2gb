@@ -1,4 +1,4 @@
-import { somarMeses } from 'contratos';
+import { mesPorExtenso, somarMeses } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { noPedido, type Medida } from '../src/banco/medidor.ts';
 import { hojeRecife } from '../src/datas.ts';
@@ -30,7 +30,7 @@ const de = (n: number) => Array.from({ length: n }, (_, i) => i);
 async function medir(papel: Parameters<ApiDeTeste['pedir']>[0], unidadeId: string, cadastro: string, arquivo: ArrayBuffer, confirmar: boolean) {
   const { resultado: r, medida } = await noPedido(() => api.pedir(papel, 'POST', `/api/unidades/${unidadeId}/importacao/${cadastro}${confirmar ? '?confirmar=1' : ''}`, formulario(arquivo)));
   expect(r.status).toBe(200);
-  return { corpo: (await r.json()) as { novos: unknown[]; alterados: unknown[]; iguais: number; problemas: unknown[]; avisos: string[]; gravados?: number }, medida: medida as Medida };
+  return { corpo: (await r.json()) as { novos: unknown[]; alterados: unknown[]; iguais: number; problemas: unknown[]; avisos: string[]; gravados?: number; ignoradas?: unknown[] }, medida: medida as Medida };
 }
 
 describe('configurações', () => {
@@ -63,24 +63,36 @@ describe('cotas', () => {
     for (const nome of SERVICOS) await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome, tipo: 'pjes', operacao: null, cor: '#2F8F5B' });
   });
 
-  it.fails('prévia de 100 linhas: no máximo 30 consultas', async () => {
+  it('prévia de 100 linhas: no máximo 30 consultas', async () => {
     const { corpo, medida } = await medir('escalante', api.ids.secao, 'cotas', await arquivo(), false);
     expect(corpo.problemas).toEqual([]);
     expect(corpo.novos).toHaveLength(N);
     expect(medida.consultas).toBeLessThanOrEqual(FOLGA);
   });
 
-  it.fails('confirmar 100 linhas: no máximo 1 × 100 + 30 consultas', async () => {
+  it('confirmar 100 linhas: no máximo 1 × 100 + 30 consultas', async () => {
     const { corpo, medida } = await medir('escalante', api.ids.secao, 'cotas', await arquivo(), true);
     expect(corpo.gravados).toBe(N);
     expect(medida.consultas).toBeLessThanOrEqual(1 * N + FOLGA);
   });
 
-  it.fails('prévia de 100 linhas que já estão no sistema e mudam de quantidade: no máximo 30 consultas', async () => {
+  it('prévia de 100 linhas que já estão no sistema e mudam de quantidade: no máximo 30 consultas', async () => {
     const { corpo, medida } = await medir('escalante', api.ids.secao, 'cotas', await arquivo(9), false);
     expect(corpo.problemas).toEqual([]);
     expect(corpo.alterados).toHaveLength(N);
     expect(medida.consultas).toBeLessThanOrEqual(FOLGA);
+  });
+
+  it('a linha repetida na planilha segue com a mesma mensagem e vale a primeira; a planilha só com o cabeçalho segue sem nada a fazer', async () => {
+    const mes = '2031-05';
+    const previa = (await medir('escalante', api.ids.secao, 'cotas', await planilha({ COTAS: [CAB, [mes, '', '', SERVICOS[0]!, 3, ''], [mes, '', '', SERVICOS[1]!, 4, ''], [mes, '', '', SERVICOS[0]!, 9, '']] }), false)).corpo;
+    expect(previa.novos).toEqual([
+      { chave: `${mes}|${SERVICOS[0]}`, descricao: `${SERVICOS[0]} em ${mesPorExtenso(mes)}: 3` },
+      { chave: `${mes}|${SERVICOS[1]}`, descricao: `${SERVICOS[1]} em ${mesPorExtenso(mes)}: 4` },
+    ]);
+    expect(previa.problemas).toEqual([{ aba: 'COTAS', linha: 4, mensagem: `Cota repetida: ${SERVICOS[0]} em ${mesPorExtenso(mes)}`, solucao: 'Apague a linha repetida e mantenha só a certa.' }]);
+    const vazia = (await medir('escalante', api.ids.secao, 'cotas', await planilha({ COTAS: [CAB] }), false)).corpo;
+    expect(vazia).toEqual({ novos: [], alterados: [], iguais: 0, problemas: [], avisos: [], ignoradas: [] });
   });
 });
 
