@@ -44,11 +44,11 @@ beforeAll(async () => {
   for (const [nome, unidadeId, papel] of [['ANA', ala, 'escalante'], ['BIA', api.ids.secao, 'escalante'], ['CAIO', api.ids.gb, 'gestor']] as const) {
     await inserir(api.banco, 'papel_usuario', { usuario_id: gente[nome]!.usuarioId, unidade_id: unidadeId, papel, desde: '2026-11-01' });
   }
-  const tema = (quem: string, unidadeId: string) => criar(quem, '/api/quiz/temas', { nome: 'Salvamento', unidadeId });
-  baralho.daAla = await criar('ANA', '/api/quiz/baralhos', { temaId: await tema('ANA', ala), nome: 'Nós' });
+  const pasta = (quem: string, unidadeId: string) => criar(quem, `/api/unidades/${unidadeId}/acervo/pastas`, { nome: 'Salvamento', pastaPaiId: null });
+  baralho.daAla = await criar('ANA', '/api/quiz/baralhos', { pastaId: await pasta('ANA', ala), nome: 'Nós', unidadeId: ala });
   await criar('ANA', `/api/quiz/baralhos/${baralho.daAla}/cartoes`, { pergunta: 'Pergunta 1', a: 'Certa', b: 'Errada', c: null, d: null, certa: 'A', tempoSegundos: 20 });
-  baralho.daSecao = await criar('BIA', `/api/quiz/baralhos/${baralho.daAla}/copiar`, { temaId: await tema('BIA', api.ids.secao) });
-  baralho.doGb = await criar('CAIO', `/api/quiz/baralhos/${baralho.daSecao}/copiar`, { temaId: await tema('CAIO', api.ids.gb) });
+  baralho.daSecao = await criar('BIA', `/api/quiz/baralhos/${baralho.daAla}/copiar`, { pastaId: await pasta('BIA', api.ids.secao), unidadeId: api.ids.secao });
+  baralho.doGb = await criar('CAIO', `/api/quiz/baralhos/${baralho.daSecao}/copiar`, { pastaId: await pasta('CAIO', api.ids.gb), unidadeId: api.ids.gb });
 }, 600000);
 afterAll(async () => {
   await api.fechar();

@@ -28,6 +28,7 @@ import { rotasImportacao } from './importacao/rotas.ts';
 import { rotasPlanilhaDaEstrutura } from './importacao/estrutura-rotas.ts';
 import { rotasEfetivo } from './efetivo/rotas.ts';
 import { rotasOficiais } from './oficiais/rotas.ts';
+import { rotasDoAcervo } from './acervo/rotas.ts';
 import { rotasInstrucoes } from './instrucoes/rotas.ts';
 import { rotasAjuda } from './ajuda/rotas.ts';
 import { rotasPermutas } from './permutas/rotas.ts';
@@ -90,6 +91,8 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   // o cronograma das instruções (6.88) e o quiz (6.118) saíram do Laboratório (6.205): só no real, com o efetivo real
   if (opcoes.noReal) app.route(prefixo, rotasInstrucoes(comAuth));
   if (opcoes.noReal) app.route(prefixo, rotasQuiz({ ...comAuth, agora: opcoes.agora }));
+  // o acervo das Instruções (6.245): as pastas, o material por link e os baralhos do quiz dentro delas
+  if (opcoes.noReal) app.route(prefixo, rotasDoAcervo({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasAjuda(comAuth));
   app.route(prefixo, rotasVisualizacao({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasAvisos({ ...comAuth, agora: opcoes.agora }));

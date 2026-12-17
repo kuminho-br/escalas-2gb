@@ -8,10 +8,11 @@ import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { diaDeServicoDe, noDiaDeServico } from '../escala/dia-de-servico.ts';
+import { materialVisivelPara } from '../acervo/acervo.ts';
 import { adjuntoEscalado, deServicoNoDia, gravarAplicacao, lerAplicacao, MSG_SO_NO_PROPRIO_DIA, podeRegistrar, RecusaDoAdjuntoQueSaiu } from './aplicacao.ts';
 import { apagarFotos, apagarFotosDoMes, ehSictDe, fotoDaUnidade, guardarFoto, mesesComFoto, MSG_FOTO_NAO_ENCONTRADA, podeApagarFoto } from './fotos.ts';
 import { painelDaSemana } from './painel.ts';
-import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE, responderArquivo, CACHE_DO_ARQUIVO } from './arquivos.ts';
+import { apagarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE, responderArquivo, CACHE_DO_ARQUIVO } from './arquivos.ts';
 import { cadeiaDaUnidade, configDoAdjunto, instrucoesDaUnidade, lerInstrucao, lotacaoVigente, militarVeAUnidade, minhasInstrucoes, unidadeDaInstrucao, vigentesNaUnidade } from './cronograma.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
 
@@ -97,7 +98,7 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     return c.json({ id: i.id });
   });
 
-  // ---- o material: um link (JSON) ou um arquivo (multipart, campo `arquivo`) ----
+  // ---- o material: o do acervo (6.245.1); link solto e arquivo novo não entram mais ----
   r.post('/instrucoes/:id/materiais', async (c) => {
     const i = await daInstrucao(c);
     if (i instanceof Response) return i;
@@ -105,38 +106,15 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (negado) return negado;
     const travado = await exigirSemTrava(c, i.unidadeId, 'cronograma');
     if (travado) return travado;
-    const usuarioId = c.get('usuarioId');
-    const proximaOrdem = async (tx: Banco | Parameters<Parameters<typeof comUsuario>[2]>[0]) => (await tx.query<{ n: number }>('select coalesce(max(ordem), 0)::int + 1 as n from instrucao_material where instrucao_id = $1', [i.id])).rows[0]!.n;
-    try {
-      if ((c.req.header('content-type') ?? '').startsWith('multipart/form-data')) {
-        const form = await c.req.parseBody().catch(() => null);
-        const arquivo = form?.arquivo;
-        const titulo = typeof form?.titulo === 'string' ? form.titulo.trim() : '';
-        if (!(arquivo instanceof File)) return c.json({ erro: 'Escolha o arquivo do material.' }, 400);
-        if (!titulo) return c.json({ erro: 'Informe o título do material.', campos: { titulo: 'Informe o título do material.' } }, 400);
-        if (arquivo.size > TAMANHO_MAXIMO) return c.json({ erro: MSG_ARQUIVO_GRANDE }, 400);
-        const conteudo = new Uint8Array(await arquivo.arrayBuffer());
-        await comUsuario(dep.banco, usuarioId, async (tx) => {
-          const g = await guardarArquivo(tx, i.unidadeId, usuarioId, { nome: arquivo.name, tipo: arquivo.type, conteudo });
-          await tx.query('insert into instrucao_material (instrucao_id, titulo, arquivo_id, ordem) values ($1, $2, $3, $4)', [i.id, titulo.slice(0, 200), g.id, await proximaOrdem(tx)]);
-        });
-      } else {
-        const corpo = await lerCorpo(c, MaterialNovo);
-        if (!corpo.ok) return corpo.resposta;
-        const d = corpo.dados;
-        if ('arquivoId' in d) {
-          const doDeposito = await lerArquivo(dep.banco, d.arquivoId);
-          // a foto de um registro não vira material (tirar o material apagaria o arquivo dela)
-          if (!doDeposito || doDeposito.unidadeId !== i.unidadeId || (await dep.banco.query('select 1 from instrucao_foto where arquivo_id = $1', [d.arquivoId])).rows.length) return c.json({ erro: 'Arquivo não encontrado.' }, 400);
-        }
-        await comUsuario(dep.banco, usuarioId, async (tx) => {
-          await tx.query('insert into instrucao_material (instrucao_id, titulo, link, arquivo_id, ordem) values ($1, $2, $3, $4, $5)', [i.id, d.titulo, 'link' in d ? d.link : null, 'arquivoId' in d ? d.arquivoId : null, await proximaOrdem(tx)]);
-        });
-      }
-    } catch (e) {
-      if (e instanceof RecusaDoArquivo) return c.json({ erro: e.message }, 400);
-      throw e;
-    }
+    const corpo = await lerCorpo(c, MaterialNovo);
+    if (!corpo.ok) return corpo.resposta;
+    // só o que o acervo mostra para a unidade da instrução (o dela e o de cima); o de outro ramo não existe para ela
+    const material = await materialVisivelPara(dep.banco, i.unidadeId, corpo.dados.acervoMaterialId);
+    if (!material) return c.json({ erro: 'Material do acervo não encontrado.' }, 400);
+    await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+      const ordem = (await tx.query<{ n: number }>('select coalesce(max(ordem), 0)::int + 1 as n from instrucao_material where instrucao_id = $1', [i.id])).rows[0]!.n;
+      await tx.query('insert into instrucao_material (instrucao_id, titulo, acervo_material_id, ordem) values ($1, $2, $3, $4)', [i.id, material.titulo, material.id, ordem]);
+    });
     return c.json(await lerInstrucao(dep.banco, i.id), 201);
   });
 

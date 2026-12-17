@@ -19,25 +19,24 @@ afterAll(async () => {
 });
 
 describe('a migração 0075', () => {
-  it('cria as seis tabelas nos dois lados, e rodar de novo não é erro', async () => {
-    const tabelas = ['quiz_tema', 'quiz_baralho', 'quiz_cartao', 'quiz_sessao', 'quiz_jogador', 'quiz_resposta'];
+  it('cria as cinco tabelas nos dois lados (o tema saiu na 0115: o baralho fica na pasta do acervo)', async () => {
+    const tabelas = ['quiz_baralho', 'quiz_cartao', 'quiz_sessao', 'quiz_jogador', 'quiz_resposta'];
     for (const esquema of ['public', 'laboratorio']) {
       const { rows } = await api.banco.query<{ t: string }>("select table_name as t from information_schema.tables where table_schema = $1 and table_name like 'quiz\\_%' order by 1", [esquema]);
       expect(rows.map((r) => r.t)).toEqual([...tabelas].sort());
     }
-    await api.banco.exec(readFileSync(join(PASTA_MIGRACOES, '0075_quiz.sql'), 'utf8'));
   });
 });
 
 // 6.205, Review Focus 2: o cronograma e o quiz existem no real e não existem no Laboratório
 describe('as rotas no real (6.205)', () => {
   it('no real, lê e grava no public, e o espelho não muda', async () => {
-    const lista = await api.pedir('admin', 'GET', '/api/quiz/temas');
+    const lista = await api.pedir('admin', 'GET', `/api/quiz/baralhos?unidade=${api.ids.secao}`);
     expect(lista.status, await lista.clone().text()).toBe(200);
     expect(await lista.json()).toEqual([]);
-    expect((await api.pedir('admin', 'POST', '/api/quiz/temas', { nome: 'Salvamento' })).status).toBe(201);
-    expect(await quantos('public', 'quiz_tema')).toBe(1);
-    expect(await quantos('laboratorio', 'quiz_tema')).toBe(0);
+    expect((await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/acervo/pastas`, { nome: 'Salvamento', pastaPaiId: null })).status).toBe(201);
+    expect(await quantos('public', 'acervo_pasta')).toBe(1);
+    expect(await quantos('laboratorio', 'acervo_pasta')).toBe(0);
     expect((await api.pedir('admin', 'GET', '/api/minhas-instrucoes')).status).toBe(200);
     expect((await api.pedir('admin', 'GET', `/api/unidades/${api.ids.secao}/instrucoes`)).status).toBe(200);
   });
@@ -45,8 +44,10 @@ describe('as rotas no real (6.205)', () => {
   it('no Laboratório, com um perfil de teste, o quiz e as Instruções respondem 404 e nada é gravado', async () => {
     const secao = (await api.banco.query<{ id: string }>("select id from laboratorio.unidade where sigla = '1ª SB'")).rows[0]!.id;
     for (const [metodo, caminho] of [
-      ['GET', '/quiz/temas'],
-      ['POST', '/quiz/temas'],
+      ['GET', '/quiz/baralhos'],
+      ['POST', '/quiz/baralhos'],
+      ['GET', `/unidades/${secao}/acervo`],
+      ['POST', `/unidades/${secao}/acervo/pastas`],
       ['GET', '/quiz/salas-abertas'],
       ['POST', '/quiz/sessoes'],
       ['GET', '/quiz/deficiencias'],
@@ -61,11 +62,11 @@ describe('as rotas no real (6.205)', () => {
       const r = await api.pedir('semPapel', metodo, `/api/lab${caminho}`, metodo === 'POST' ? { nome: 'Salvamento' } : undefined, NO_LAB);
       expect(r.status, `${metodo} ${caminho}`).toBe(404);
     }
-    expect(await quantos('laboratorio', 'quiz_tema')).toBe(0);
+    expect(await quantos('laboratorio', 'acervo_pasta')).toBe(0);
     expect(await quantos('laboratorio', 'instrucao')).toBe(0);
   });
 
   it('o pedido do Laboratório direto ao real é recusado', async () => {
-    expect((await api.pedir('admin', 'GET', '/api/quiz/temas', undefined, NO_LAB)).status).toBe(409);
+    expect((await api.pedir('admin', 'GET', '/api/quiz/baralhos', undefined, NO_LAB)).status).toBe(409);
   });
 });

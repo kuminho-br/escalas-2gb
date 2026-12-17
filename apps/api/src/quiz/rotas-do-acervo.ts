@@ -1,15 +1,15 @@
 // As rotas do acervo e da planilha do quiz (6.118). O que se vê com a resposta certa (os cartões) é só de quem cuida da Instrução da unidade.
-import { CopiaDeBaralho, DadosCartao, Id, NomeDoBaralho, NomeDoTema, NovoBaralho, NovoTema, type BaralhoDeBaixo, type PreviaDaPlanilha, type TemaDoQuiz } from 'contratos';
+import { CopiaDeBaralho, DadosCartao, Id, NomeDoBaralho, NovoBaralho, type BaralhoDeBaixo, type GrupoDeBaralhos, type PreviaDaPlanilha } from 'contratos';
 import type { Context, Hono } from 'hono';
 import type { AmbienteApi } from '../acesso.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { lerCorpo } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
+import { lerPasta, pastaDeCimaVisivel } from '../acervo/acervo.ts';
 import { lerPlanilha } from '../importacao/planilha.ts';
 import { cuidaDaInstrucao, MSG_SEM_INSTRUCAO, MSG_SEM_UNIDADE, podeConduzir, unidadeDaPessoa } from './acesso.ts';
 import {
-  apagarBaralho, apagarCartao, apagarTema, baralhosDeBaixo, baralhosDoTema, cartoesDoBaralho, copiarBaralho, criarBaralho, criarCartao, criarTema, estaAbaixo, lerBaralho, lerTema,
-  mudarCartao, MSG_SO_DE_BAIXO, temasDaUnidade,
+  apagarBaralho, apagarCartao, baralhosDeBaixo, baralhosParaConduzir, cartoesDoBaralho, copiarBaralho, criarBaralho, criarCartao, estaAbaixo, lerBaralho, mudarCartao, MSG_SO_DE_BAIXO,
 } from './acervo.ts';
 import { lerPerguntas, modeloDoQuiz, type Lida } from './importacao.ts';
 
@@ -21,11 +21,13 @@ export function rotasDoAcervo(r: Hono<AmbienteApi>, dep: { banco: Banco }, hoje:
   const { banco } = dep;
   const naoAchado = (c: Ctx, o: string) => c.json({ erro: `${o} não encontrado.` }, 404);
   const cuida = (c: Ctx, unidadeId: string) => cuidaDaInstrucao(banco, c.get('usuarioId'), unidadeId, hoje());
-  /** O tema, e a recusa se quem pede não cuida da Instrução da unidade dele. */
-  const temaCuidado = async (c: Ctx, id: string | undefined) => {
-    const tema = idValido(id) ? await lerTema(banco, id!) : null;
-    if (!tema) return { resposta: naoAchado(c, 'Tema') };
-    return (await cuida(c, tema.unidadeId)) ? { tema } : { resposta: c.json({ erro: MSG_SEM_INSTRUCAO }, 403) };
+  /** A pasta que a unidade vê, e a recusa se quem pede não cuida da Instrução dela (o baralho nasce com a unidade que pede por dona). */
+  const pastaDaUnidade = async (c: Ctx, pastaId: string | undefined, unidadePedida: string | undefined) => {
+    const unidadeId = await unidadeDaPessoa(banco, c.get('usuarioId'), unidadePedida, hoje());
+    if (!unidadeId || !idValido(unidadeId)) return { resposta: c.json({ erro: MSG_SEM_UNIDADE }, 400) };
+    if (!(await cuida(c, unidadeId))) return { resposta: c.json({ erro: MSG_SEM_INSTRUCAO }, 403) };
+    const pasta = idValido(pastaId) && (await pastaDeCimaVisivel(banco, unidadeId, pastaId!)) ? await lerPasta(banco, pastaId!) : null;
+    return pasta ? { pasta, unidadeId } : { resposta: naoAchado(c, 'Pasta') };
   };
   const baralhoCuidado = async (c: Ctx, id: string | undefined) => {
     const baralho = idValido(id) ? await lerBaralho(banco, id!) : null;
@@ -46,50 +48,20 @@ export function rotasDoAcervo(r: Hono<AmbienteApi>, dep: { banco: Banco }, hoje:
     }
   };
 
-  r.get('/quiz/temas', async (c) => {
+  // quem conduz escolhe aqui (sem as perguntas): os baralhos que a unidade vê, por pasta do acervo
+  r.get('/quiz/baralhos', async (c) => {
     const unidadeId = await unidadeDaPessoa(banco, c.get('usuarioId'), c.req.query('unidade'), hoje());
     if (!unidadeId || !idValido(unidadeId)) return c.json({ erro: MSG_SEM_UNIDADE }, 400);
     if (!(await podeConduzir(banco, c.get('usuarioId'), unidadeId, hoje()))) return c.json({ erro: MSG_SEM_INSTRUCAO }, 403);
-    return c.json<TemaDoQuiz[]>(await temasDaUnidade(banco, unidadeId));
-  });
-
-  r.post('/quiz/temas', async (c) => {
-    const corpo = await lerCorpo(c, NovoTema);
-    if (!corpo.ok) return corpo.resposta;
-    const unidadeId = await unidadeDaPessoa(banco, c.get('usuarioId'), corpo.dados.unidadeId, hoje());
-    if (!unidadeId) return c.json({ erro: MSG_SEM_UNIDADE }, 400);
-    if (!(await cuida(c, unidadeId))) return c.json({ erro: MSG_SEM_INSTRUCAO }, 403);
-    return gravar(c, (tx) => criarTema(tx, unidadeId, c.get('usuarioId'), corpo.dados.nome, corpo.dados.temaPaiId ?? null), (id) => c.json({ id }, 201));
-  });
-
-  // o tema com os baralhos: quem conduz escolhe aqui (sem as perguntas)
-  r.get('/quiz/temas/:id', async (c) => {
-    const tema = idValido(c.req.param('id')) ? await lerTema(banco, c.req.param('id')) : null;
-    if (!tema) return naoAchado(c, 'Tema');
-    if (!(await podeConduzir(banco, c.get('usuarioId'), tema.unidadeId, hoje()))) return c.json({ erro: MSG_SEM_INSTRUCAO }, 403);
-    return c.json({ ...tema, podeMexer: await cuida(c, tema.unidadeId), baralhos: await baralhosDoTema(banco, tema.id) });
-  });
-
-  r.patch('/quiz/temas/:id', async (c) => {
-    const t = await temaCuidado(c, c.req.param('id'));
-    if (!t.tema) return t.resposta;
-    const corpo = await lerCorpo(c, NomeDoTema);
-    if (!corpo.ok) return corpo.resposta;
-    return gravar(c, (tx) => tx.query('update quiz_tema set nome = $2 where id = $1', [t.tema.id, corpo.dados.nome]), () => c.body(null, 204));
-  });
-
-  r.delete('/quiz/temas/:id', async (c) => {
-    const t = await temaCuidado(c, c.req.param('id'));
-    if (!t.tema) return t.resposta;
-    return gravar(c, (tx) => apagarTema(tx, t.tema.id), () => c.body(null, 204));
+    return c.json<GrupoDeBaralhos[]>(await baralhosParaConduzir(banco, unidadeId, await cuida(c, unidadeId)));
   });
 
   r.post('/quiz/baralhos', async (c) => {
     const corpo = await lerCorpo(c, NovoBaralho);
     if (!corpo.ok) return corpo.resposta;
-    const t = await temaCuidado(c, corpo.dados.temaId);
-    if (!t.tema) return t.resposta;
-    return gravar(c, (tx) => criarBaralho(tx, t.tema, c.get('usuarioId'), corpo.dados.nome), (id) => c.json({ id }, 201));
+    const p = await pastaDaUnidade(c, corpo.dados.pastaId, corpo.dados.unidadeId);
+    if (!p.pasta) return p.resposta;
+    return gravar(c, (tx) => criarBaralho(tx, p.pasta.id, p.unidadeId, c.get('usuarioId'), corpo.dados.nome), (id) => c.json({ id }, 201));
   });
 
   r.get('/quiz/baralhos/:id', async (c) => {
@@ -136,20 +108,20 @@ export function rotasDoAcervo(r: Hono<AmbienteApi>, dep: { banco: Banco }, hoje:
 
   // os níveis de cima veem os baralhos dos de baixo e podem pegá-los (decisão 6)
   r.get('/quiz/baralhos-de-baixo', async (c) => {
-    const t = await temaCuidado(c, c.req.query('temaId'));
-    if (!t.tema) return t.resposta;
-    return c.json<BaralhoDeBaixo[]>(await baralhosDeBaixo(banco, t.tema));
+    const p = await pastaDaUnidade(c, c.req.query('pastaId'), c.req.query('unidade'));
+    if (!p.pasta) return p.resposta;
+    return c.json<BaralhoDeBaixo[]>(await baralhosDeBaixo(banco, p.pasta, p.unidadeId));
   });
 
   r.post('/quiz/baralhos/:id/copiar', async (c) => {
     const corpo = await lerCorpo(c, CopiaDeBaralho);
     if (!corpo.ok) return corpo.resposta;
-    const t = await temaCuidado(c, corpo.dados.temaId);
-    if (!t.tema) return t.resposta;
+    const p = await pastaDaUnidade(c, corpo.dados.pastaId, corpo.dados.unidadeId);
+    if (!p.pasta) return p.resposta;
     const origem = idValido(c.req.param('id')) ? await lerBaralho(banco, c.req.param('id')) : null;
     if (!origem) return naoAchado(c, 'Baralho');
-    if (!(await estaAbaixo(banco, origem.unidadeId, t.tema.unidadeId))) return c.json({ erro: MSG_SO_DE_BAIXO }, 403);
-    return gravar(c, (tx) => copiarBaralho(tx, origem, t.tema, c.get('usuarioId')), (id) => c.json({ id }, 201));
+    if (!(await estaAbaixo(banco, origem.unidadeId, p.unidadeId))) return c.json({ erro: MSG_SO_DE_BAIXO }, 403);
+    return gravar(c, (tx) => copiarBaralho(tx, origem, p.pasta.id, p.unidadeId, c.get('usuarioId')), (id) => c.json({ id }, 201));
   });
 
   r.get('/quiz/modelo.xlsx', async (c) =>
