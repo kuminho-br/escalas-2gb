@@ -1,5 +1,5 @@
 // A exportação das cotas do mês para Excel (6.179): POST /api/unidades/:u/cotas/exportar. A planilha (aba COTAS) tem os serviços prestados nas cotas marcadas, para montar os relatórios de pagamento
-// do PJES e das diárias: uma linha por serviço prestado (por alocação no serviço da cota) ou uma linha por militar em cada cota, com as somas. Os campos do militar são os da exportação do Pecúlio
+// do PJES e das diárias: uma linha por serviço prestado (por alocação no serviço da cota), uma linha por militar em cada cota, com as somas, ou uma linha por militar em cada dia (6.235), com as cotas do dia. Os campos do militar são os da exportação do Pecúlio
 // (6.54) e seguem a mesma visão da ficha (as camadas de visão, 6.11): o que a conta não vê sai vazio.
 import { CAMPOS_DA_EXPORTACAO_DAS_COTAS, LIMITE_DA_EXPORTACAO_DAS_COTAS, mesParaData, quantidadeDeCotas, type PedidoDeExportacaoDasCotas } from 'contratos';
 import { duracaoMinutos } from 'dominio';
@@ -14,8 +14,9 @@ import { COLUNAS } from '../importacao/peculio.ts';
 import { celulaDoMilitar, visaoDaExportacao, type LinhaDoMilitar, type RespostaDaExportacao } from '../visao/exportar.ts';
 import { chaveDaCotaSql, contaComoSql } from './chave-da-cota.ts';
 
-const MSG_FORMA_MILITAR = 'Na linha por militar, a data e o turno variam: saem o total de cotas e o número de serviços.';
-const MSG_FORMA_SERVICO = 'O total de cotas e o número de serviços só saem na linha por militar.';
+const MSG_FORMA_MILITAR = 'Na linha por militar em cada cota, a data e o turno variam: saem o total de cotas e o número de serviços.';
+const MSG_FORMA_SERVICO = 'O total de cotas e o número de serviços só saem na linha por militar em cada cota.';
+const MSG_FORMA_DIA = 'Na linha por militar em cada dia, o turno varia e as somas são do mês: saem a data e as cotas do dia.';
 const MSG_COTAS = 'Escolha cotas deste mês.';
 const ABA = 'COTAS';
 
@@ -131,6 +132,7 @@ export async function exportarCotas(
   const grupos = new Set(campos.map((x) => x.grupo));
   if (pedido.forma === 'militar' && (grupos.has('turno') || grupos.has('dia'))) return { ok: false, status: 400, erro: MSG_FORMA_MILITAR };
   if (pedido.forma === 'servico' && grupos.has('soma')) return { ok: false, status: 400, erro: MSG_FORMA_SERVICO };
+  if (pedido.forma === 'dia' && (grupos.has('turno') || grupos.has('soma'))) return { ok: false, status: 400, erro: MSG_FORMA_DIA };
 
   // as unidades da planilha: primeiro a própria, depois as de baixo marcadas (6.202), na ordem da árvore
   const abaixo = pedido.abaixo ?? [];
@@ -157,6 +159,18 @@ export async function exportarCotas(
       if (pedido.forma === 'servico') {
         servicos.sort((a, b) => porDataEHora(a, b) || porAntiguidade(a, b));
         for (const s of servicos) itens.push({ s, cota, unidadeId: fonte.unidadeId, qt: quantidadeDeCotas(horas(s)) });
+        continue;
+      }
+      if (pedido.forma === 'dia') {
+        // uma linha por militar, dia e cota: o dia é o da alocação (o do início do serviço, também o do turno que passa da meia-noite); a ficha e o serviço são os do primeiro serviço do dia
+        const porDia = new Map<string, Servico[]>();
+        for (const s of servicos) porDia.set(`${s.id}|${s.data}`, [...(porDia.get(`${s.id}|${s.data}`) ?? []), s]);
+        const doDia = [...porDia.values()].map((lista) => {
+          const [primeiro] = [...lista].sort(porDataEHora);
+          return { s: primeiro!, cota, unidadeId: fonte.unidadeId, qt: lista.reduce((soma, x) => soma + quantidadeDeCotas(horas(x)), 0) };
+        });
+        doDia.sort((a, b) => porAntiguidade(a.s, b.s) || (a.s.data < b.s.data ? -1 : a.s.data > b.s.data ? 1 : 0));
+        itens.push(...doDia);
         continue;
       }
       // uma linha por militar: a lotação e o resto da ficha são os do último serviço dele no mês

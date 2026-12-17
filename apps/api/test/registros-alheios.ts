@@ -148,7 +148,8 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     // `/api/pedidos-da-ficha/campos/:id/...` (6.116): o campo do pedido é do recurso `pedidos-da-ficha`
     // (e o recurso de `/api/unidades/:u/evidencias/:id` é o último trecho antes do `:id`)
     // (e o do quiz, `/api/quiz/baralhos/:id/...`, é o trecho depois de `quiz`)
-    const recurso = /^\/api\/(?:quiz\/)?([a-z-]+)\/(?:campos\/)?:id/.exec(r.path)?.[1] ?? /\/([a-z-]+)\/:id$/.exec(r.path)?.[1];
+    // (e o da marca dos blocos da unidade, 6.236, `/api/unidades/:u/escalas/:id/blocos-do-voluntariado`, é `escalas`)
+    const recurso = /^\/api\/(?:quiz\/)?([a-z-]+)\/(?:campos\/)?:id/.exec(r.path)?.[1] ?? /\/([a-z-]+)\/:id(?:\/blocos-do-voluntariado)?$/.exec(r.path)?.[1];
     if (r.path.includes(':id') && !(recurso && ids[recurso])) throw new Error(`recurso sem registro de teste: ${r.path}`);
     const caminho = r.path.replace(':u', outra).replace(':id', recurso ? ids[recurso]! : 'x').replace(':mes', mes).replace(':cadastro', 'feriados').replace(':chave', 'grade');
     rotas.push({ metodo: r.method, modelo: r.path, caminho });

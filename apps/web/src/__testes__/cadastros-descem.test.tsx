@@ -101,13 +101,14 @@ describe('escalas que descem (6.98.5)', () => {
     expect(screen.getByRole('button', { name: 'Salvar serviços' })).toBeInTheDocument();
   });
 
-  it('nos blocos do voluntariado, a escala herdada aparece marcada e o interruptor não muda', async () => {
-    api({ 'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: [linhaEscala({ herdadoDe: 'GB' }), linhaEscala({ id: 'e2', nome: 'Própria' })] } }, GESTOR);
+  it('nos blocos do voluntariado, a escala herdada aparece marcada, com o gestor da unidade podendo mudar só para ela (6.236)', async () => {
+    api({ 'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: [linhaEscala({ herdadoDe: 'GB', blocosDe: 'GB' }), linhaEscala({ id: 'e2', nome: 'Própria' })] } }, GESTOR);
     abrir('/configuracoes-da-escala');
     await userEvent.click(await screen.findByRole('tab', { name: 'Voluntariado' }));
     const herdada = await screen.findByRole('checkbox', { name: 'Ordinário: entra nos blocos do voluntariado' });
-    expect(herdada).toBeDisabled();
+    expect(herdada).toBeEnabled();
     expect(within(herdada.closest('li')!).getByText('de GB')).toBeInTheDocument();
+    expect(within(herdada.closest('li')!).getByText('Segue o GB')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Própria: entra nos blocos do voluntariado' })).toBeEnabled();
   });
 

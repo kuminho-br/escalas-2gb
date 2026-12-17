@@ -319,11 +319,116 @@ describe('a linha por militar em cada cota (Review Focus 5)', () => {
     for (const campo of ['DATA', 'INÍCIO', 'TURNO', 'QT. COTAS', 'AFASTADO NO DIA']) {
       const r = await exportar('escalante', { forma: 'militar', colunas: ['NOME COMPLETO', campo] });
       expect([campo, r.status]).toEqual([campo, 400]);
-      expect(((await r.json()) as { erro: string }).erro).toBe('Na linha por militar, a data e o turno variam: saem o total de cotas e o número de serviços.');
+      expect(((await r.json()) as { erro: string }).erro).toBe('Na linha por militar em cada cota, a data e o turno variam: saem o total de cotas e o número de serviços.');
     }
     const soma = await exportar('escalante', { forma: 'servico', colunas: ['NOME COMPLETO', 'TOTAL DE COTAS'] });
     expect(soma.status).toBe(400);
-    expect(((await soma.json()) as { erro: string }).erro).toBe('O total de cotas e o número de serviços só saem na linha por militar.');
+    expect(((await soma.json()) as { erro: string }).erro).toBe('O total de cotas e o número de serviços só saem na linha por militar em cada cota.');
+  });
+});
+
+// 6.235: a terceira forma, "uma linha por militar em cada dia": a chave é o militar, o dia (o do início do serviço) e a cota; a QT. COTAS soma os serviços da chave
+describe('a linha por militar em cada dia (6.235)', () => {
+  const colunas = ['NOME COMPLETO', 'DATA', 'QT. COTAS', 'AFASTADO NO DIA'];
+  const porDia = (corpo: Partial<PedidoDeExportacaoDasCotas> & { colunas: string[] }) => exportar('escalante', { forma: 'dia', ...corpo });
+
+  it('Review Focus 1: dois serviços de 12 h da mesma cota no mesmo dia dão uma linha com QT. COTAS 2', async () => {
+    const { cab, linhas } = await lerArquivo(await porDia({ servicoIds: [pjes], colunas }));
+    expect(cab).toEqual(['Nº', 'NOME COMPLETO', 'DATA', 'QT. COTAS', 'AFASTADO NO DIA']);
+    // o ALFA fez o turno A (07h) e o B (19h) no dia 10: uma linha só
+    expect(linhas.filter((l) => l['NOME COMPLETO'] === 'Fulano ALFA')).toEqual([expect.objectContaining({ 'DATA': '10/12/2026', 'QT. COTAS': '2' })]);
+    expect(linhas.filter((l) => l['NOME COMPLETO'] === 'Fulano BRAVO')).toEqual([expect.objectContaining({ 'DATA': '10/12/2026', 'QT. COTAS': '1' })]);
+  });
+
+  it('um serviço de 24 h dá uma linha com QT. COTAS 2', async () => {
+    const { linhas } = await lerArquivo(await porDia({ servicoIds: [pjes], colunas }));
+    expect(linhas.filter((l) => l['NOME COMPLETO'] === 'Fulano CHARLIE')).toEqual([expect.objectContaining({ 'DATA': '12/12/2026', 'QT. COTAS': '2' })]);
+  });
+
+  it('a soma da QT. COTAS das linhas por dia é a da linha por serviço prestado', async () => {
+    const soma = (linhas: Record<string, string>[]) => linhas.reduce((s, l) => s + Number(l['QT. COTAS']), 0);
+    const doDia = (await lerArquivo(await porDia({ servicoIds: [pjes, diaria], colunas: ['QT. COTAS'] }))).linhas;
+    const doServico = (await lerArquivo(await exportar('escalante', { servicoIds: [pjes, diaria], colunas: ['QT. COTAS'] }))).linhas;
+    expect(soma(doDia)).toBe(soma(doServico));
+    expect(doDia.length).toBeLessThan(doServico.length);
+  });
+
+  it('Review Focus 2: JES e CPRH no mesmo dia saem em duas linhas, a da cota de maior prioridade primeiro (aqui, o PJES e a diária do ALFA no dia 10)', async () => {
+    const { linhas } = await lerArquivo(await porDia({ colunas: ['NOME COMPLETO', 'SERVIÇO', 'DATA', 'QT. COTAS'] }));
+    expect(linhas.filter((l) => l['NOME COMPLETO'] === 'Fulano ALFA').map((l) => [l['SERVIÇO'], l['DATA'], l['QT. COTAS']])).toEqual([
+      ['PJES Teste', '10/12/2026', '2'],
+      ['Diária Teste', '10/12/2026', '1'],
+    ]);
+    expect(linhas.map((l) => l['SERVIÇO'])).toEqual(['PJES Teste', 'PJES Teste', 'PJES Teste', 'PJES Teste', 'PJES Teste', 'Diária Teste', 'Diária Teste']);
+  });
+
+  it('Review Focus 3: o serviço das 20h às 08h conta no dia do início (a DATA é a da alocação)', async () => {
+    const servicoNovo = await inserir(api.banco, 'servico', { unidade_id: sb1, nome: 'Diária da madrugada', tipo: 'diaria', cor: '#3C5F9C', sem_escala: true });
+    turno.madrugada = await inserir(api.banco, 'turno', { servico_id: servicoNovo, letra: 'C', inicio: '20:00', fim: '08:00' });
+    await cotaDe(servicoNovo, 8);
+    try {
+      await alocar('ECO', servicoNovo, 'madrugada', dia(10));
+      const { linhas } = await lerArquivo(await porDia({ servicoIds: [servicoNovo], colunas }));
+      expect(linhas).toEqual([expect.objectContaining({ 'NOME COMPLETO': 'Fulano ECO', 'DATA': '10/12/2026', 'QT. COTAS': '1' })]);
+    } finally {
+      await api.banco.query('delete from alocacao where servico_id = $1', [servicoNovo]);
+      await api.banco.query('delete from cota where servico_id = $1', [servicoNovo]);
+    }
+  });
+
+  it('a ordem dentro da cota é o militar (a antiguidade) e depois a data', async () => {
+    // o ALFA ganha um serviço no dia 12: ALFA tem os dias 10 e 12, DELTA os dias 11 e 13 (e a ordem não é a da data)
+    const extra = await alocar('ALFA', pjes, 'dia', dia(12));
+    try {
+      const { linhas } = await lerArquivo(await porDia({ servicoIds: [pjes], colunas }));
+      expect(linhas.map((l) => [l['NOME COMPLETO'], l['DATA']])).toEqual([
+        ['Fulano BRAVO', '10/12/2026'], // o posto mais antigo primeiro
+        ['Fulano ALFA', '10/12/2026'],
+        ['Fulano ALFA', '12/12/2026'],
+        ['Fulano DELTA', '11/12/2026'],
+        ['Fulano DELTA', '13/12/2026'],
+        ['Fulano CHARLIE', '12/12/2026'],
+      ]);
+    } finally {
+      await api.banco.query('delete from alocacao where id = $1', [extra]);
+    }
+  });
+
+  it('Review Focus 4: AFASTADO NO DIA sai só na linha do dia do afastamento', async () => {
+    const { linhas } = await lerArquivo(await porDia({ servicoIds: [pjes], colunas }));
+    expect(linhas.filter((l) => l['NOME COMPLETO'] === 'Fulano DELTA').map((l) => [l['DATA'], l['AFASTADO NO DIA']])).toEqual([['11/12/2026', 'Curso'], ['13/12/2026', '']]);
+    expect(linhas.filter((l) => l['NOME COMPLETO'] !== 'Fulano DELTA').every((l) => l['AFASTADO NO DIA'] === '')).toBe(true);
+  });
+
+  it('a ficha e o serviço da linha são os do primeiro serviço do dia: o SERVIÇO e a lotação aparecem uma vez', async () => {
+    const { linhas } = await lerArquivo(await porDia({ servicoIds: [pjes], colunas: ['NOME COMPLETO', 'LOTAÇÃO', 'SERVIÇO', 'DATA', 'QT. COTAS'] }));
+    expect(linhas.find((l) => l['NOME COMPLETO'] === 'Fulano ALFA')).toMatchObject({ 'LOTAÇÃO': '1ª SB', 'SERVIÇO': 'PJES Teste', 'QT. COTAS': '2' });
+  });
+
+  it('recusa Turno e Soma na linha por dia (TURNO, INÍCIO, TÉRMINO, HORAS, TOTAL DE COTAS, SERVIÇOS), com a frase', async () => {
+    for (const campo of ['TURNO', 'INÍCIO', 'TÉRMINO', 'HORAS', 'TOTAL DE COTAS', 'SERVIÇOS']) {
+      const r = await porDia({ colunas: ['NOME COMPLETO', campo] });
+      expect([campo, r.status]).toEqual([campo, 400]);
+      expect(((await r.json()) as { erro: string }).erro).toBe('Na linha por militar em cada dia, o turno varia e as somas são do mês: saem a data e as cotas do dia.');
+    }
+  });
+
+  it('as frases das outras duas formas dizem "em cada cota"', async () => {
+    const militar = await exportar('escalante', { forma: 'militar', colunas: ['NOME COMPLETO', 'DATA'] });
+    expect(((await militar.json()) as { erro: string }).erro).toBe('Na linha por militar em cada cota, a data e o turno variam: saem o total de cotas e o número de serviços.');
+  });
+
+  it('o limite conta as linhas já agrupadas: o PJES tem 6 serviços em 5 linhas (militar e dia)', async () => {
+    const pedido = { mes: MES, forma: 'dia' as const, servicoIds: [pjes], colunas: ['NOME COMPLETO', 'DATA'] };
+    const cabe = await exportarCotas(api.banco, api.usuarios.escalante, sb1, pedido, '2026-12-05', 5);
+    expect(cabe.ok).toBe(true);
+    expect(await exportarCotas(api.banco, api.usuarios.escalante, sb1, pedido, '2026-12-05', 4)).toEqual({ ok: false, status: 400, erro: 'Mais de 4 linhas. Marque menos cotas.' });
+  });
+
+  it('as camadas de visão valem: o CPF de quem é de outra unidade sai vazio para o escalante', async () => {
+    const { linhas } = await lerArquivo(await porDia({ servicoIds: [pjes], colunas: ['NOME COMPLETO', 'LOTAÇÃO', 'CPF', 'DATA'] }));
+    expect(linhas.find((l) => l['NOME COMPLETO'] === 'Fulano CHARLIE')).toMatchObject({ 'CPF': '', 'LOTAÇÃO': '2ª SB' });
+    expect(linhas.find((l) => l['NOME COMPLETO'] === 'Fulano ALFA')).toMatchObject({ 'CPF': '52998224725' });
   });
 });
 
@@ -390,6 +495,15 @@ describe('o serviço sai uma vez só, na cota do serviço adaptado (6.179.1)', (
     comAdaptacao(async ({ adaptada }) => {
       const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [adaptada], colunas: ['NOME COMPLETO', 'SERVIÇO'] }));
       expect(linhas.map((l) => [l['SERVIÇO'], l['NOME COMPLETO']]).sort()).toEqual([['Diária adaptada', 'Fulano ALFA'], ['Diária adaptada', 'Fulano BRAVO']]);
+    }));
+
+  it('Review Focus 5 (6.235): na linha por militar em cada dia, o serviço das duas cotas sai uma vez, na cota da adaptada', () =>
+    comAdaptacao(async ({ deCima, adaptada }) => {
+      const { linhas } = await lerArquivo(await exportar('escalante', { forma: 'dia', servicoIds: [deCima, adaptada], colunas: ['NOME COMPLETO', 'SERVIÇO', 'DATA', 'QT. COTAS'] }));
+      expect(linhas.map((l) => [l['SERVIÇO'], l['NOME COMPLETO'], l['DATA'], l['QT. COTAS']])).toEqual([
+        ['Diária adaptada', 'Fulano BRAVO', '16/12/2026', '1'], // o posto mais antigo primeiro
+        ['Diária adaptada', 'Fulano ALFA', '15/12/2026', '1'],
+      ]);
     }));
 
   it('o teto conta as linhas depois de tirar a repetição', () =>
