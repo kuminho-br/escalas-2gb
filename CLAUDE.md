@@ -42,6 +42,8 @@ Cada sessão tem um papel; **só a DESENVOLVIMENTO e a DESENVOLVIMENTO 2 alteram
 | DOCUMENTAÇÃO | Controla os documentos, mede a qualidade e propõe melhorias; checagem quando o usuário pede |
 | CONCEPÇÃO | Esclarece com o usuário as ideias novas que mudam o domínio ou o escopo e faz a modelagem inicial, só de estrutura (entidades, colunas e relações); registra em `docs/ideias/<tema>.md` e envia à PLANEJAMENTO |
 | DOMÍNIO | Dona do modelo do domínio (ontologia, tesauro, restrições): confere se ideias, regras e migrações cabem nele; modela com o usuário numa branch `docs-*` e envia à PLANEJAMENTO |
+| BACK-END | Servidor, deploy, banco de dados e o acompanhamento deles, com foco no tráfego do banco (egress do Supabase): mede, diagnostica e propõe; o que virar entrega vai à PLANEJAMENTO |
+| DEPURAÇÃO | Diagnostica os defeitos do aplicativo (regra, tela ou resposta da API): acha a causa e traz alternativas com recomendação; decidido pelo usuário, pede o plano à PLANEJAMENTO. Causa de servidor, deploy, banco, custo ou tráfego vai à BACK-END |
 | UNIVERSIDADE | Onde o usuário aprende sobre o sistema e as tecnologias dele, do geral ao específico; só explica |
 
 **Ideia nova** (decisão do usuário, 22/11/2026):
