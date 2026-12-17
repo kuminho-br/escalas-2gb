@@ -153,7 +153,7 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     // (e o da ordem dos materiais do acervo, 6.245.1, `/api/acervo/pastas/:id/ordem`, e o do nome e da trava, 6.245.2, `/api/unidades/:u/acervo/pastas/:id/nome|trava`, é `pastas`)
     // (e o da marca dos blocos da unidade, 6.236, `/api/unidades/:u/escalas/:id/blocos-do-voluntariado`, é `escalas`)
     // (o material do acervo, `/api/acervo/materiais/:id`, não é o material da instrução, `/api/materiais/:id`: tem o registro dele)
-    const recurso = r.path.startsWith('/api/acervo/materiais/') ? 'materiais-do-acervo' : /^\/api\/(?:quiz\/)?([a-z-]+)\/(?:campos\/)?:id/.exec(r.path)?.[1] ?? /\/([a-z-]+)\/:id(?:\/blocos-do-voluntariado|\/ordem|\/nome|\/trava)?$/.exec(r.path)?.[1];
+    const recurso = r.path.startsWith('/api/acervo/materiais/') ? 'materiais-do-acervo' : /^\/api\/(?:quiz\/)?([a-z-]+)\/(?:campos\/)?:id/.exec(r.path)?.[1] ?? /\/([a-z-]+)\/:id(?:\/blocos-do-voluntariado|\/ordem|\/nome|\/trava|\/uso)?$/.exec(r.path)?.[1];
     if (r.path.includes(':id') && !(recurso && ids[recurso])) throw new Error(`recurso sem registro de teste: ${r.path}`);
     const caminho = r.path.replace(':u', outra).replace(':id', recurso ? ids[recurso]! : 'x').replace(':mes', mes).replace(':cadastro', 'feriados').replace(':chave', 'grade');
     rotas.push({ metodo: r.method, modelo: r.path, caminho });
