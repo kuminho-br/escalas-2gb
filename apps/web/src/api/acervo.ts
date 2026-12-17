@@ -1,0 +1,34 @@
+import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import type { AchadoNoAcervo, ConteudoDaPasta, MudarMaterial, NovaPasta, NovoMaterial, TagDoAcervo } from 'contratos';
+import { pedir } from './cliente';
+
+// O acervo das Instruções (6.245.1). Toda gravação invalida `['acervo']` (e `['quiz']`: os baralhos ficam nas pastas).
+
+/** O conteúdo de uma pasta como a unidade o vê; sem pasta, a raiz. Só os filhos diretos (um pedido por pasta aberta). */
+export const consultaAcervo = (unidadeId: string, pastaId?: string) =>
+  queryOptions({ queryKey: ['acervo', unidadeId, pastaId ?? 'raiz'], queryFn: () => pedir<ConteudoDaPasta>('GET', `/api/unidades/${unidadeId}/acervo${pastaId ? `?pasta=${pastaId}` : ''}`), retry: false });
+
+/** A busca por nome (2 letras ou mais) e/ou por tag, em tudo o que a unidade vê. */
+export const consultaBuscaDoAcervo = (unidadeId: string, q: string, tag: TagDoAcervo | null) => {
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (tag) params.set('tag', tag);
+  return queryOptions({ queryKey: ['acervo', unidadeId, 'busca', q, tag ?? ''], queryFn: () => pedir<AchadoNoAcervo[]>('GET', `/api/unidades/${unidadeId}/acervo/busca?${params}`), retry: false, enabled: q.length >= 2 || tag !== null });
+};
+
+async function gravando<T>(queryClient: QueryClient, pedido: Promise<T>): Promise<T> {
+  try {
+    return await pedido;
+  } finally {
+    void queryClient.invalidateQueries({ queryKey: ['acervo'] });
+    void queryClient.invalidateQueries({ queryKey: ['quiz'], predicate: (q) => q.queryKey[1] !== 'entrada' });
+  }
+}
+
+export const criarPasta = (qc: QueryClient, unidadeId: string, d: NovaPasta) => gravando(qc, pedir<{ id: string }>('POST', `/api/unidades/${unidadeId}/acervo/pastas`, d));
+export const renomearPasta = (qc: QueryClient, id: string, nome: string) => gravando(qc, pedir<null>('PATCH', `/api/acervo/pastas/${id}`, { nome }));
+export const apagarPasta = (qc: QueryClient, id: string) => gravando(qc, pedir<null>('DELETE', `/api/acervo/pastas/${id}`));
+export const criarMaterial = (qc: QueryClient, unidadeId: string, d: NovoMaterial) => gravando(qc, pedir<{ id: string }>('POST', `/api/unidades/${unidadeId}/acervo/materiais`, d));
+export const mudarMaterial = (qc: QueryClient, id: string, d: MudarMaterial) => gravando(qc, pedir<null>('PATCH', `/api/acervo/materiais/${id}`, d));
+export const apagarMaterial = (qc: QueryClient, id: string) => gravando(qc, pedir<null>('DELETE', `/api/acervo/materiais/${id}`));
+export const ordenarMateriais = (qc: QueryClient, pastaId: string, ids: string[]) => gravando(qc, pedir<null>('PUT', `/api/acervo/pastas/${pastaId}/ordem`, { ids }));

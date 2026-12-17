@@ -1,20 +1,22 @@
 // Voluntariado lançado à mão: a lista do mês (quem já foi lançado e quem falta) e as marcações de um militar.
 import { hojeRecife, somarDias } from '../datas.ts';
 import { fixoDaCadeiaSql } from '../cadastros/chave-da-cota.ts';
+import { porSigla } from '../arvore.ts';
 import { idsParaLeitura } from '../cadastros/heranca.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
-import { mesParaData, somarMeses, type FaixaDeDisponibilidade, type MeuVoluntariado, type MilitarDoVoluntariado, type MilitarParaVerVoluntariado, type ServicoNoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
+import { mesParaData, somarMeses, type FaixaDeDisponibilidade, type MeuVoluntariado, type MilitarDoVoluntariado, type MilitarParaVerVoluntariado, type SecaoDoVoluntariado, type ServicoNoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
 import { blocosDoDia, cicloDe, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, equipeNoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
 import { unidadeDoRegistro } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { janelaDeEdicao, mensagemSemJanela, quemEdita } from './edicao.ts';
+import { alcancesDeEscalas, noAlcance } from '../escala/alcance-de-escalas.ts';
 import { ancoraQueVale } from '../escala/ancora-do-ciclo.ts';
 import { marcaDosBlocosSql } from './marca-dos-blocos.ts';
 import { tamanhoDoCiclo } from '../escala/ciclo-do-pronto.ts';
 import { buscarMilitares } from '../visao/consulta.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
 
-type Lotado = Omit<MilitarDoVoluntariado, 'lancado' | 'horas' | 'dias' | 'peloMilitar' | 'correcoes'>;
+type Lotado = Omit<MilitarDoVoluntariado, 'lancado' | 'dias' | 'peloMilitar' | 'correcoes' | 'secao' | 'externo'>;
 /** O militar lotado com o rótulo do ciclo da equipe dele (pela posição, 6.64): é o que o motor usa, nunca o nome cadastrado. */
 type LotadoNoCiclo = Lotado & { rotuloDoCiclo: string | null };
 
@@ -67,25 +69,83 @@ export async function lotadosNoMes(c: Consulta, unidadeId: string, mes: string, 
     .sort((a, b) => a.nomeGuerra.localeCompare(b.nomeGuerra, 'pt-BR') || a.matricula.localeCompare(b.matricula));
 }
 
+type LotacaoLida = {
+  id: string; matricula: string; nome_guerra: string; voluntario_pjes: boolean; posto: string; jornada: 'pronto' | 'adm'; equipe: string | null; tipo: string | null; posicao_ciclo: number | null;
+  trecho: number; desde: string; unidade_id: string; sigla: string;
+};
+
+/** Das lotações lidas, uma por militar: a que cobre o maior trecho do mês (empate: a mais recente). */
+function melhorLotacaoPorMilitar(rows: LotacaoLida[]): Map<string, LotacaoLida> {
+  const melhor = new Map<string, LotacaoLida>();
+  for (const r of rows) {
+    const atual = melhor.get(r.id);
+    if (!atual || r.trecho > atual.trecho || (r.trecho === atual.trecho && r.desde > atual.desde)) melhor.set(r.id, r);
+  }
+  return melhor;
+}
+
+/**
+ * Os militares da lista do Voluntariado (6.247): os lotados no mês na unidade e nas de baixo, os lotados no alcance da competência Escalas e, só para ver, os externos puxados (vínculo externo) para as
+ * unidades da árvore. Cada um leva a seção, a lotação que cobre o maior trecho do mês (a mesma regra de `lotadosNoMes`); o externo leva também a sigla da lotação dele no mês, a origem. Quem vem por duas origens
+ * aparece uma vez, como lotado. São três leituras, qualquer que seja o tamanho da árvore. Os filtros de quem pode ser escalado valem nas três origens.
+ */
+export async function militaresDaArvoreNoMes(c: Consulta, unidadeId: string, mes: string): Promise<(LotadoNoCiclo & { secao: SecaoDoVoluntariado; externo?: { origem: string } })[]> {
+  const inicio = mesParaData(mes);
+  const fimDoMes = somarDias(mesParaData(somarMeses(mes, 1)), -1);
+  const alcances = await alcancesDeEscalas(c, unidadeId, inicio, fimDoMes);
+  const colunas = `select m.id, m.matricula, m.nome_guerra, m.voluntario_pjes, p.sigla as posto, l.jornada, e.nome as equipe, e.tipo, e.posicao_ciclo, to_char(l.desde, 'YYYY-MM-DD') as desde,
+            (least(coalesce(l.ate, date '9999-12-31'), $2::date) - greatest(l.desde, $1::date) + 1)::int as trecho, l.unidade_id, lu.sigla
+       from militar m join posto_grad p on p.id = m.posto_grad_id
+       join rastreio l on l.militar_id = m.id
+       join unidade lu on lu.id = l.unidade_id
+       left join equipe e on e.id = l.equipe_id
+      where ${PODE_SER_ESCALADO} and ${SO_QBMG_OU_SEM_QUADRO} and l.desde <= $2::date and (l.ate is null or l.ate >= $1::date)`;
+  const daArvore = (
+    await c.query<LotacaoLida>(
+      `${colunas} and (lu.caminho <@ (select caminho from unidade where id = $3) or ${noAlcance('l.unidade_id', 4, 5)})`,
+      [inicio, fimDoMes, unidadeId, alcances.map((a) => a.unidadeId), alcances.map((a) => a.incluiAbaixo)],
+    )
+  ).rows;
+  const lotados = melhorLotacaoPorMilitar(daArvore);
+  // os externos: com vínculo numa unidade da árvore no mês, e que não estão lotados na árvore nem no alcance; a origem é a lotação deles no mês, onde estiver
+  const deFora = (
+    await c.query<LotacaoLida>(
+      `${colunas} and m.id in (select ve.militar_id from vinculo_externo ve join unidade vu on vu.id = ve.unidade_id
+                              where vu.caminho <@ (select caminho from unidade where id = $3) and ve.desde <= $2::date and (ve.ate is null or ve.ate >= $1::date))`,
+      [inicio, fimDoMes, unidadeId],
+    )
+  ).rows.filter((r) => !lotados.has(r.id));
+  const externos = melhorLotacaoPorMilitar(deFora);
+  const montar = (r: LotacaoLida, externo: boolean): LotadoNoCiclo & { secao: SecaoDoVoluntariado; externo?: { origem: string } } => ({
+    militarId: r.id, posto: r.posto, nomeGuerra: r.nome_guerra, matricula: r.matricula, equipe: r.equipe, jornada: r.jornada, voluntarioPjes: r.voluntario_pjes,
+    rotuloDoCiclo: r.tipo === 'pronto' && r.posicao_ciclo !== null ? rotuloDoCiclo(r.posicao_ciclo) : null,
+    secao: { unidadeId: r.unidade_id, sigla: r.sigla },
+    ...(externo ? { externo: { origem: r.sigla } } : {}),
+  });
+  return [...[...lotados.values()].map((r) => montar(r, false)), ...[...externos.values()].map((r) => montar(r, true))]
+    .sort((a, b) => a.nomeGuerra.localeCompare(b.nomeGuerra, 'pt-BR') || a.matricula.localeCompare(b.matricula));
+}
+
+/** Os grupos da lista, sem o bloco dos externos: a unidade do seletor primeiro, depois as outras por sigla; só as que têm alguém. */
+function secoesDaLista(unidadeId: string, militares: { secao: SecaoDoVoluntariado; externo?: unknown }[]): SecaoDoVoluntariado[] {
+  const secoes = new Map<string, SecaoDoVoluntariado>();
+  for (const m of militares) if (!m.externo) secoes.set(m.secao.unidadeId, m.secao);
+  return [...secoes.values()].sort((a, b) => Number(b.unidadeId === unidadeId) - Number(a.unidadeId === unidadeId) || porSigla(a.sigla, b.sigla));
+}
+
 export async function voluntariadoDoMes(c: Consulta, unidadeId: string, mes: string): Promise<VoluntariadoDoMes> {
-  const lotados = await lotadosNoMes(c, unidadeId, mes);
-  if (!lotados.length) return { mes, militares: [] };
+  const lotados = await militaresDaArvoreNoMes(c, unidadeId, mes);
+  if (!lotados.length) return { mes, militares: [], secoes: [] };
   const ids = lotados.map((m) => m.militarId);
   const inicio = mesParaData(mes);
-  const { rows: faixas } = await c.query<{ militar_id: string; data: string; inicio_min: number; fim_min: number }>(
-    `select militar_id, to_char(data, 'YYYY-MM-DD') as data, inicio_min, fim_min from disponibilidade
-      where militar_id = any($1) and data >= $2::date and data < ($2::date + interval '1 month')`,
-    [ids, inicio],
+  // os dias com alguma faixa, contados no banco (sem trazer as faixas: a lista do CBMPE tem milhares de militares)
+  const dias = new Map(
+    (await c.query<{ militar_id: string; dias: number }>(
+      `select militar_id, count(distinct data)::int as dias from disponibilidade
+        where militar_id = any($1) and data >= $2::date and data < ($2::date + interval '1 month') group by militar_id`,
+      [ids, inicio],
+    )).rows.map((r) => [r.militar_id, r.dias]),
   );
-  // por militar e dia, as faixas unidas: as horas contam uma vez só
-  const porDia = new Map<string, Faixa[]>();
-  for (const r of faixas) porDia.set(`${r.militar_id}|${r.data}`, [...(porDia.get(`${r.militar_id}|${r.data}`) ?? []), { inicio: r.inicio_min, fim: r.fim_min }]);
-  const contagem = new Map<string, { minutos: number; dias: number }>();
-  for (const [k, lista] of porDia) {
-    const id = k.split('|')[0]!;
-    const atual = contagem.get(id) ?? { minutos: 0, dias: 0 };
-    contagem.set(id, { minutos: atual.minutos + unirFaixas(lista).reduce((t, f) => t + (f.fim - f.inicio), 0), dias: atual.dias + 1 });
-  }
   const lancamentos = (await c.query<{ militar_id: string; pelo_militar: boolean }>('select militar_id, pelo_militar from voluntariado_lancamento where militar_id = any($1) and mes = $2::date', [ids, inicio])).rows;
   const lancados = new Map(lancamentos.map((r) => [r.militar_id, r.pelo_militar]));
   const correcoes = new Map(
@@ -96,12 +156,12 @@ export async function voluntariadoDoMes(c: Consulta, unidadeId: string, mes: str
   );
   return {
     mes,
+    secoes: secoesDaLista(unidadeId, lotados),
     militares: lotados.map(
-      (m): MilitarDoVoluntariado => ({
+      ({ rotuloDoCiclo: _rotulo, ...m }): MilitarDoVoluntariado => ({
         ...m,
         lancado: lancados.has(m.militarId),
-        horas: (contagem.get(m.militarId)?.minutos ?? 0) / 60,
-        dias: contagem.get(m.militarId)?.dias ?? 0,
+        dias: dias.get(m.militarId) ?? 0,
         peloMilitar: lancados.get(m.militarId) ?? false,
         correcoes: correcoes.get(m.militarId) ?? 0,
       }),

@@ -57,7 +57,9 @@ describe('o real recusa o módulo em desenvolvimento', () => {
       await recusa(await api.pedir(quem, 'GET', `/api/unidades/${sb}/instrucoes`));
       await recusa(await api.pedir(quem, 'GET', `/api/unidades/${sb}/aplicacao`));
       await recusa(await api.pedir(quem, 'POST', '/api/instrucoes/00000000-0000-4000-8000-000000000001/leitura'));
-      await recusa(await api.pedir(quem, 'GET', '/api/quiz/temas'));
+      await recusa(await api.pedir(quem, 'GET', '/api/quiz/baralhos'));
+      await recusa(await api.pedir(quem, 'GET', `/api/unidades/${sb}/acervo`));
+      await recusa(await api.pedir(quem, 'POST', `/api/unidades/${sb}/acervo/pastas`, { nome: 'Salvamento', pastaPaiId: null }));
       await recusa(await api.pedir(quem, 'GET', '/api/arquivos/00000000-0000-4000-8000-000000000001'));
     }
   });
@@ -68,7 +70,8 @@ describe('o real recusa o módulo em desenvolvimento', () => {
     await recusa(await api.pedir('semPapel', 'GET', '/api/minhas-instrucoes'));
     await situar('instrucoes', 'publicado');
     expect(await titulos()).toEqual([id]);
-    expect((await api.pedir('semPapel', 'GET', '/api/quiz/temas')).status).not.toBe(404);
+    expect((await api.pedir('semPapel', 'GET', '/api/quiz/baralhos')).status).not.toBe(404);
+    expect((await api.pedir('semPapel', 'GET', `/api/unidades/${sb}/acervo`)).status).not.toBe(404);
     await situar('instrucoes', 'em_desenvolvimento');
     await recusa(await api.pedir('semPapel', 'GET', '/api/minhas-instrucoes'));
     await situar('instrucoes', 'publicado');
@@ -92,7 +95,7 @@ describe('o real recusa o módulo em desenvolvimento', () => {
   it('sem sessão, a rota segue dando 401 quando o módulo está publicado (o guarda não esconde a recusa de sempre)', async () => {
     await situar('instrucoes', 'publicado');
     await situar('ocorrencias', 'publicado');
-    for (const caminho of ['/api/minhas-instrucoes', '/api/quiz/temas', '/api/ocorrencias/catalogos']) {
+    for (const caminho of ['/api/minhas-instrucoes', '/api/quiz/baralhos', '/api/ocorrencias/catalogos']) {
       expect((await api.app.request(`http://localhost:8787${caminho}`, { headers: { Origin: 'http://localhost:8787' } })).status, caminho).toBe(401);
     }
   });
@@ -128,7 +131,9 @@ describe('o espelho (/api/lab) atende só o administrador e o liberado', () => {
     const r = await lab('semPapel', '/minhas-instrucoes');
     expect(r.status, await r.clone().text()).toBe(200);
     expect(((await r.json()) as { vigentes: unknown[] }).vigentes).toEqual([]);
-    expect((await lab('semPapel', '/quiz/temas')).status).not.toBe(404);
+    expect((await lab('semPapel', '/quiz/baralhos')).status).not.toBe(404);
+    const sbDoEspelho = (await api.banco.query<{ id: string }>("select id from laboratorio.unidade where sigla = '1ª SB'")).rows[0]!.id;
+    expect((await lab('semPapel', `/unidades/${sbDoEspelho}/acervo`)).status).toBe(200);
     expect((await lab('semPapel', '/ocorrencias/catalogos')).status).toBe(200);
   });
 

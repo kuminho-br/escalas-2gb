@@ -86,14 +86,14 @@ const EFETIVO: EfetivoDoDia = {
   }],
   desativadas: [{ guarnicaoId: 'g9', nome: 'Antiga', viatura: null }], cotas: [], semEscala: [], semFuncao: [],
 };
-const MILITARES: MilitarDoVoluntariado[] = [{ militarId: 'm1', posto: 'SD', nomeGuerra: 'CABRAL', matricula: '100021-1', equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: true, horas: 12, dias: 1, peloMilitar: false, correcoes: 0 }];
+const MILITARES: MilitarDoVoluntariado[] = [{ militarId: 'm1', posto: 'SD', nomeGuerra: 'CABRAL', matricula: '100021-1', equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: true, dias: 1, peloMilitar: false, correcoes: 0, secao: { unidadeId: 'u-1sb', sigla: '1ª SB' } }];
 const MES_DO_VOLUNTARIADO = (() => {
   const d = new Date();
   const proximo = new Date(d.getFullYear(), d.getMonth() + 1, 1);
   return `${proximo.getFullYear()}-${String(proximo.getMonth() + 1).padStart(2, '0')}`;
 })();
 const BLOCOS = [{ inicio: '00:00', fim: '12:00' }, { inicio: '12:00', fim: '24:00' }];
-const LISTA: VoluntariadoDoMes = { mes: MES_DO_VOLUNTARIADO, militares: MILITARES };
+const LISTA: VoluntariadoDoMes = { mes: MES_DO_VOLUNTARIADO, secoes: [{ unidadeId: 'u-1sb', sigla: '1ª SB' }], militares: MILITARES };
 const DO_MILITAR: VoluntariadoDoMilitar = {
   militarId: 'm1', mes: MES_DO_VOLUNTARIADO, faixas: [{ data: `${MES_DO_VOLUNTARIADO}-05`, inicio: '00:00', fim: '12:00' }], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: { de: `${MES_DO_VOLUNTARIADO}-01`, ate: `${MES_DO_VOLUNTARIADO}-31` }, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' },
 };
@@ -268,7 +268,7 @@ describe('as cinco telas numa unidade só de consulta', () => {
     expect(within(calendario).queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryByText(/Como marcar|Atalhos de teclado/)).toBeNull();
     // o militar aberto não está "lançando": a lista só diz quantos dias ele tem
-    const lista = screen.getByRole('region', { name: 'Já lançados' });
+    const lista = screen.getByRole('region', { name: '1ª SB' });
     expect(within(lista).getByText('1 dia')).toBeInTheDocument();
     expect(within(lista).queryByText('lançando')).toBeNull();
     semBotaoDeAlterar();

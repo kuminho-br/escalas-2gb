@@ -21,9 +21,9 @@ async function montar(c: Consulta, linhas: Linha[], militarId: string | null): P
   if (!linhas.length) return [];
   const ids = linhas.map((l) => l.id);
   const materiais = (
-    await c.query<{ instrucao_id: string; id: string; titulo: string; link: string | null; arquivo_apagado: boolean; arq_id: string | null; nome: string | null; tipo: string | null; tamanho: number | null }>(
-      `select m.instrucao_id, m.id, m.titulo, m.link, m.arquivo_apagado, a.id as arq_id, a.nome, a.tipo, a.tamanho
-         from instrucao_material m left join arquivo a on a.id = m.arquivo_id where m.instrucao_id = any($1::uuid[]) order by m.ordem, m.id`,
+    await c.query<{ instrucao_id: string; id: string; titulo: string; link: string | null; arquivo_apagado: boolean; arq_id: string | null; nome: string | null; tipo: string | null; tamanho: number | null; acervo_id: string | null; material_apagado: boolean }>(
+      `select m.instrucao_id, m.id, coalesce(am.titulo, m.titulo) as titulo, coalesce(m.link, am.link) as link, m.arquivo_apagado, a.id as arq_id, a.nome, a.tipo, a.tamanho, m.acervo_material_id as acervo_id, m.material_apagado
+         from instrucao_material m left join arquivo a on a.id = m.arquivo_id left join acervo_material am on am.id = m.acervo_material_id where m.instrucao_id = any($1::uuid[]) order by m.ordem, m.id`,
       [ids],
     )
   ).rows;
@@ -38,7 +38,7 @@ async function montar(c: Consulta, linhas: Linha[], militarId: string | null): P
   );
   return linhas.map((l): Instrucao => ({
     id: l.id, unidade: { id: l.unidade_id, sigla: l.sigla }, titulo: l.titulo, objetivo: l.objetivo, inicio: l.inicio, fim: l.fim, quemMinistra: l.quem_ministra,
-    materiais: materiais.filter((m) => m.instrucao_id === l.id).map((m): MaterialDaInstrucao => ({ id: m.id, titulo: m.titulo, link: m.link, arquivo: m.arq_id ? { id: m.arq_id, nome: m.nome!, tipo: m.tipo!, tamanho: m.tamanho! } : null, arquivoApagado: m.arquivo_apagado })),
+    materiais: materiais.filter((m) => m.instrucao_id === l.id).map((m): MaterialDaInstrucao => ({ id: m.id, titulo: m.titulo, link: m.link, arquivo: m.arq_id ? { id: m.arq_id, nome: m.nome!, tipo: m.tipo!, tamanho: m.tamanho! } : null, arquivoApagado: m.arquivo_apagado, acervoMaterialId: m.acervo_id, materialApagado: m.material_apagado })),
     lidaPorMim: militarId ? lidas.has(l.id) : null,
     avisos: cruzadas.has(l.id) ? [AVISO_PERIODO_CRUZADO] : [],
   }));

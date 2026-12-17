@@ -37,6 +37,7 @@ export * from './links-uteis.ts';
 export * from './missoes.ts';
 export * from './publicacoes.ts';
 export * from './quiz.ts';
+export * from './acervo.ts';
 export * from './ancora-do-ciclo.ts';
 export * from './enquete.ts';
 export * from './pedido-da-ficha.ts';

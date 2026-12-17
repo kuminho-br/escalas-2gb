@@ -39,16 +39,23 @@ export type MilitarDoVoluntariado = {
   voluntarioPjes: boolean;
   /** já houve lançamento no mês (mesmo com zero horas) */
   lancado: boolean;
-  /** soma das faixas do mês, em horas, depois de unir as que se tocam */
-  horas: number;
+  /** dias do mês com alguma faixa marcada */
   dias: number;
   /** o mês foi preenchido pelo próprio militar (na área pessoal) */
   peloMilitar: boolean;
   /** quantas vezes o escalante corrigiu o que o militar marcou neste mês (as linhas do registro) */
   correcoes: number;
+  /** a seção do militar no mês: a lotação que cobre o maior trecho (6.247) */
+  secao: SecaoDoVoluntariado;
+  /** puxado de outra unidade para as escalas da árvore, só para ver: a sigla da lotação dele no mês */
+  externo?: { origem: string };
 };
 
-export type VoluntariadoDoMes = { mes: string; militares: MilitarDoVoluntariado[] };
+/** Uma seção da lista do Voluntariado: a unidade da lotação. */
+export type SecaoDoVoluntariado = { unidadeId: string; sigla: string };
+
+/** `secoes`: os grupos da lista, na ordem da tela (a unidade do seletor primeiro; depois as de baixo e as do alcance, por sigla), sem o bloco dos externos. */
+export type VoluntariadoDoMes = { mes: string; militares: MilitarDoVoluntariado[]; secoes: SecaoDoVoluntariado[] };
 
 /** Um serviço em que o militar está escalado, recortado no dia (o que passa da meia-noite aparece nos dois dias). Só a partir da prévia da escala (RN-146): o rascunho não aparece. */
 export type ServicoNoVoluntariado = {

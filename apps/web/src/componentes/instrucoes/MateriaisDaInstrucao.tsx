@@ -34,7 +34,7 @@ export function MateriaisDaInstrucao({ materiais }: { materiais: MaterialDaInstr
           ) : (
             <div className={`${linha} cursor-default text-apagado hover:border-linha hover:bg-superficie`}>
               <FileText aria-hidden className="size-5 shrink-0" />
-              <span className="grid min-w-0"><b className="font-cond text-nome font-semibold">{m.titulo}</b><small className="text-apoio">O arquivo foi removido.</small></span>
+              <span className="grid min-w-0"><b className="font-cond text-nome font-semibold">{m.titulo}</b><small className="text-apoio">{m.materialApagado ? 'Material apagado.' : 'O arquivo foi removido.'}</small></span>
             </div>
           )}
         </li>

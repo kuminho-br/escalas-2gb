@@ -7,7 +7,7 @@ import { lembretesDasNotas } from './lembretes.ts';
 
 const DIA = (coluna: string) => `to_char(${coluna} at time zone 'America/Recife', 'YYYY-MM-DD')`;
 /** O posto (sem " BM") e o nome de guerra de uma conta: "2º SGT QUIRINO". */
-const NOME_DA_CONTA = (usuario: string) =>
+export const NOME_DA_CONTA = (usuario: string) =>
   `(select regexp_replace(p.sigla, ' BM$', '') || ' ' || m.nome_guerra from usuario x join militar m on m.id = x.militar_id join posto_grad p on p.id = m.posto_grad_id where x.id = ${usuario})`;
 
 /** A conta é a do próprio militar da nota: ele não vê as notas sobre ele. */

@@ -218,10 +218,12 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Termo | Definição | Situação |
 |---|---|---|
 | Instrução | Um tema com vigência (em geral uma semana), material e quem ministra (texto livre). Cadastrada no cronograma pela SICT. | Em desenvolvimento (só os liberados, com dados de teste) |
-| Material da instrução | Arquivo (no depósito de arquivos) ou link, que o militar lê e marca como lido. Quem não tem conta, a SICT registra por ele. | Em desenvolvimento (só os liberados, com dados de teste) |
+| Material da instrução | O material do acervo (um link) que a instrução aponta, e os arquivos e links antigos, que o militar lê e marca como lido. Quem não tem conta, a SICT registra por ele. | Em desenvolvimento (só os liberados, com dados de teste) |
 | Aplicação | O registro do adjunto de dia: o horário e quem ministrou. A participação é de quem estava de serviço no horário; quem manteve o serviço num afastamento entra, com o tipo entre parênteses (6.175.1). | Em desenvolvimento (só os liberados, com dados de teste) |
 | Quiz da instrução | Competição ao vivo no fim da instrução: o instrutor libera as perguntas, cada militar responde pelo próprio sistema e a tela projetada mostra o placar. Equipes pela guarnição do dia. | Em desenvolvimento (só os liberados, com dados de teste) |
-| Baralho e cartão | O baralho é um conjunto de perguntas (cartões) de um tema do acervo; a SICT carrega por planilha. Pegar o baralho de uma unidade de baixo faz uma cópia que guarda a origem. | Em desenvolvimento (só os liberados, com dados de teste) |
+| Baralho e cartão | O baralho é um conjunto de perguntas (cartões) de uma pasta do acervo; a SICT carrega por planilha. Pegar o baralho de uma unidade de baixo faz uma cópia que guarda a origem. | Em desenvolvimento (só os liberados, com dados de teste) |
+| Acervo | O conjunto de pastas, materiais e baralhos das Instruções, em árvore que desce na hierarquia: cada unidade vê o que é dela e das de cima (RN-169). | Em desenvolvimento (só os liberados, com dados de teste) |
+| Pasta do acervo | Uma pasta do acervo, com subpastas, materiais (só link, com tags) e baralhos do quiz; a dona é a unidade que a criou, e só se apaga vazia. | Em desenvolvimento (só os liberados, com dados de teste) |
 
 ## Ocorrências
 
