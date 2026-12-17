@@ -178,11 +178,38 @@ describe('serviços e escalas', () => {
     expect(medida.consultas).toBeLessThanOrEqual(8 * N + FOLGA);
   });
 
-  it.fails('prévia de 100 escalas que já estão no sistema e trocam a lista de serviços: no máximo 30 consultas', async () => {
+  it('prévia de 100 escalas que já estão no sistema e trocam a lista de serviços: no máximo 30 consultas', async () => {
     const { corpo, medida } = await medir('escalante', api.ids.secao, 'servicos-escalas', await arquivo((i) => `Servico Lote ${i}, Servico Lote ${(i + 1) % N}`), false);
     expect(corpo.problemas).toEqual([]);
     expect(corpo.alterados.length).toBeGreaterThanOrEqual(N);
     expect(medida.consultas).toBeLessThanOrEqual(FOLGA);
+  });
+
+  it('a escala que perde um serviço com militares escalados segue recusada na linha dela; a que perde um serviço sem ninguém segue aceita', async () => {
+    const t = (...nomes: string[]): Celula[][] => nomes.map((n) => [n, 'A', '08:00', '20:00', 12, 'Diária', '']);
+    const vazias = { 'GUARNIÇÕES POR ESCALA': [CAB_V] };
+    const montar = (servicos: string, livre = 'Aloc C, Aloc A') => planilha({ TURNOS: [CAB_T, ...t('Aloc A', 'Aloc B', 'Aloc C')], ESCALAS: [CAB_E, ['Escala Aloc', servicos, '', '', ''], ['Escala Livre', livre, '', '', '']], ...vazias });
+    await medir('escalante', api.ids.secao, 'servicos-escalas', await montar('Aloc A, Aloc B'), true);
+    const escalaId = (await api.banco.query<{ id: string }>("select id from escala where unidade_id = $1 and nome = 'Escala Aloc'", [api.ids.secao])).rows[0]!.id;
+    const servicoB = (await api.banco.query<{ id: string; turno: string }>("select s.id, t.id as turno from servico s join turno t on t.servico_id = s.id where s.unidade_id = $1 and s.nome = 'Aloc B'", [api.ids.secao])).rows[0]!;
+    const posto = await inserir(api.banco, 'posto_grad', { sigla: 'SD-T', nome: 'Soldado T', ordem: 952 });
+    const militar = await inserir(api.banco, 'militar', { matricula: '100997-3', posto_grad_id: posto, nome_guerra: 'LOTEIMP', de_teste: true });
+    await inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: escalaId, servico_id: servicoB.id, turno_id: servicoB.turno, data: '2026-12-01', origem: 'manual' });
+    const previa = (await medir('escalante', api.ids.secao, 'servicos-escalas', await montar('Aloc A', 'Aloc C'), false)).corpo;
+    expect(previa.problemas).toEqual([{ aba: 'ESCALAS', linha: 2, mensagem: 'Escala Escala Aloc: O serviço Aloc B já tem militares escalados nesta escala.', solucao: 'Mantenha o serviço em SERVIÇOS ou tire os militares dele antes.' }]);
+    expect(previa.alterados.map((a) => (a as { chave: string }).chave)).toEqual(['Escala Escala Livre']);
+  });
+
+  it('a linha repetida na planilha segue com o mesmo aviso e vale a primeira; as abas só com o cabeçalho seguem sem nada a fazer', async () => {
+    const turnos: Celula[][] = [['Repete', 'A', '08:00', '20:00', 12, 'Diária', ''], ['Repete', 'A', '09:00', '21:00', 12, 'Diária', '']];
+    const previa = (await medir('escalante', api.ids.secao, 'servicos-escalas', await planilha({ TURNOS: [CAB_T, ...turnos], ESCALAS: [CAB_E, ['Repete', '', '', '', '']], 'GUARNIÇÕES POR ESCALA': [CAB_V] }), false)).corpo;
+    expect(previa.avisos).toEqual(['Repete: o turno A aparece em mais de uma linha; vale o primeiro.']);
+    expect(previa.novos).toEqual([
+      { chave: 'Serviço Repete', descricao: 'Repete (turnos A)' },
+      { chave: 'Escala Repete', descricao: 'Repete (Repete)' },
+    ]);
+    const vazia = (await medir('escalante', api.ids.secao, 'servicos-escalas', await planilha({ TURNOS: [CAB_T], ESCALAS: [CAB_E], 'GUARNIÇÕES POR ESCALA': [CAB_V] }), false)).corpo;
+    expect(vazia).toEqual({ novos: [], alterados: [], iguais: 0, problemas: [], avisos: [], ignoradas: [] });
   });
 });
 
