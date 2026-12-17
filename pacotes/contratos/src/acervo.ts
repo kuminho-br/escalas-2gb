@@ -109,6 +109,9 @@ export type ConteudoDaPasta = {
 /** `deBaixo`: é de uma unidade abaixo da que busca (só quem monta o acha); a instrução não aceita o material de baixo. */
 export type AchadoNoAcervo = { tipo: 'pasta' | 'material' | 'baralho'; id: string; nome: string; pastaId: string; caminho: string; deBaixo: boolean };
 
+// `URL` existe no navegador e no Node; este pacote não carrega os tipos de nenhum dos dois (só o que `tipoDoLink` lê dela)
+declare const URL: { new (endereco: string): { protocol: string; hostname: string; pathname: string; searchParams: { get(nome: string): string | null } } };
+
 export type TipoDoLink = 'youtube' | 'drive' | 'imagem' | 'pdf' | 'outro';
 
 const ID_DE_VIDEO = /^[A-Za-z0-9_-]{6,20}$/;
@@ -121,7 +124,7 @@ const IMAGEM = /\.(png|jpe?g|gif|webp)$/i;
  */
 export function tipoDoLink(link: string): { tipo: TipoDoLink; embutir: string | null } {
   const outro = { tipo: 'outro' as const, embutir: null };
-  let u: URL;
+  let u: InstanceType<typeof URL>;
   try {
     u = new URL(link);
   } catch {
