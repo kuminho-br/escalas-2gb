@@ -196,6 +196,25 @@ describe('a espiada das notas na Grade (6.249)', () => {
     expect(chamadasA(f, 'GET /api/militares/m-CABO/notas')).toBe(0);
   });
 
+  it('rolar a tabela enquanto espera os 500 ms cancela a abertura: o cartão não abre para o nome que já saiu de baixo do mouse', async () => {
+    const f = await abrirAGrade();
+    passarOMouse('SOLDADO');
+    await avancar(300);
+    fireEvent.scroll(document.querySelector('[data-rolagem="grade"]')!);
+    await avancar(1000);
+    expect(cartao()).toBeNull();
+    expect(chamadasA(f, NOTAS_DO_SOLDADO)).toBe(0);
+  });
+
+  it('clicar no nome com o cartão aberto fecha o cartão (a ficha abre por cima)', async () => {
+    await abrirAGrade();
+    passarOMouse('SOLDADO');
+    await avancar(500);
+    await cartaoPronto();
+    fireEvent.click(placaDe('SOLDADO'));
+    expect(cartao()).toBeNull();
+  });
+
   it('o foco do teclado não abre a espiada', async () => {
     const f = await abrirAGrade();
     act(() => placaDe('SOLDADO').focus());

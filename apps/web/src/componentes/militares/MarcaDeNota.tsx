@@ -14,13 +14,13 @@ export function dicaDaNota(m: Marca, hoje: string): string {
 }
 
 /**
- * A marca da nota das Escalas (6.249, no lugar da etiqueta da 6.248): só a faixa vinho de 5 px na borda esquerda da placa ou do item, de ponta a ponta com 3 px de folga em cima e embaixo, raio
+ * A marca da nota das Escalas (6.249, no lugar da etiqueta da 6.248): só a faixa vinho (`vinho-texto`: o vinho no tema claro e o rosa claro no escuro, onde o vinho cheio some sobre o painel) de 5 px na borda esquerda da placa ou do item, de ponta a ponta com 3 px de folga em cima e embaixo, raio
  * de 0 3 3 0. Sem número e sem ícone: o olho acha o militar ao descer a coluna, e o texto vem da espiada (Grade do computador) ou da linha da nota (listas). Não toma lugar do nome e fica à vista
  * em qualquer largura, inclusive na coluna de 112 px do celular em tela cheia. O elemento precisa ser `relative`.
  */
-export const FAIXA_DE_NOTA = 'relative before:absolute before:top-[3px] before:bottom-[3px] before:left-0 before:w-[5px] before:rounded-r-[3px] before:bg-vinho';
+export const FAIXA_DE_NOTA = 'relative before:absolute before:top-[3px] before:bottom-[3px] before:left-0 before:w-[5px] before:rounded-r-[3px] before:bg-vinho-texto';
 /** A faixa nas listas de escolha: o item é mais alto, então mais afastada das bordas (6 px). */
-export const FAIXA_DE_NOTA_NA_LISTA = 'relative before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-[5px] before:rounded-r-[3px] before:bg-vinho';
+export const FAIXA_DE_NOTA_NA_LISTA = 'relative before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-[5px] before:rounded-r-[3px] before:bg-vinho-texto';
 
 const ddmm = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 

@@ -74,7 +74,8 @@ describe('a linha da nota nas listas (6.249)', () => {
   it('as medidas da prancha: a faixa de 5 px, vinho chapado, com folga de 3 px na Grade e de 6 px nas listas; sem etiqueta nem número', () => {
     for (const faixa of [FAIXA_DE_NOTA, FAIXA_DE_NOTA_NA_LISTA]) {
       expect(faixa).toContain('before:w-[5px]');
-      expect(faixa).toContain('before:bg-vinho');
+      // `vinho-texto`: o vinho no tema claro e o rosa claro no escuro (o vinho cheio some sobre o painel escuro)
+      expect(faixa).toContain('before:bg-vinho-texto');
       expect(faixa).toContain('before:left-0');
       expect(faixa).toContain('before:rounded-r-[3px]');
     }
@@ -119,7 +120,7 @@ describe('a Grade', () => {
     await screen.findByRole('rowheader', { name: /SOLDADO/ });
     await waitFor(() => expect(linhaDe('SOLDADO').querySelector('th [data-faixa-de-nota]')).not.toBeNull());
     const faixa = linhaDe('SOLDADO').querySelector<HTMLElement>('th [data-faixa-de-nota]')!;
-    expect(faixa.className).toContain('before:bg-vinho');
+    expect(faixa.className).toContain('before:bg-vinho-texto');
     expect(faixa.className).toContain('before:w-[5px]');
     // a faixa é a única marca: nada de etiqueta, número ou ícone de nota
     expect(document.querySelector('[data-marca-de-nota]')).toBeNull();
@@ -263,7 +264,7 @@ describe('Escolher militar', () => {
     // a faixa no item e a nota à vista embaixo, sem botão de etiqueta
     await waitFor(() => expect(itemZulu.querySelector('[data-nota-na-lista]')).toHaveTextContent('Entregar a CNH'));
     expect(itemZulu).toHaveAttribute('data-faixa-de-nota');
-    expect(itemZulu.className).toContain('before:bg-vinho');
+    expect(itemZulu.className).toContain('before:bg-vinho-texto');
     expect(within(itemZulu).queryByRole('button', { name: /Nota aberta/ })).toBeNull();
     expect(itemZulu.querySelector('[data-vencida]')).toBeNull();
     const dantas = (await within(dialogo).findByRole('button', { name: /DANTAS/ })).closest('li')!;
@@ -272,6 +273,8 @@ describe('Escolher militar', () => {
     // quem está em choque também: a primeira nota, o prazo vencido e o "+2"
     const bravo = within(dialogo).getByText('BRAVO').closest('li')!;
     expect(bravo).toHaveAttribute('data-faixa-de-nota');
+    // a placa não pinta por cima da faixa: o item recua para a faixa ficar à vista
+    expect(bravo.className).toContain('pl-3');
     const linhaBravo = bravo.querySelector('[data-nota-na-lista]')!;
     expect(linhaBravo).toHaveTextContent('Pedir o atestado');
     expect(linhaBravo.querySelector('[data-vencida]')).toHaveTextContent('prazo venceu em 10/12');
@@ -543,7 +546,7 @@ describe('a faixa no canto da Grade (6.249)', () => {
       expect(e).not.toBeNull();
       return e!;
     });
-    expect(faixa.className).toContain('before:bg-vinho');
+    expect(faixa.className).toContain('before:bg-vinho-texto');
     expect(faixa.className).toContain('before:w-[5px]');
     expect(faixa.className).not.toContain('max-md:before:hidden');
     expect(document.querySelector('[data-marca-de-nota]')).toBeNull();

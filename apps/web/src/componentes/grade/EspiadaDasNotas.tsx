@@ -34,17 +34,18 @@ export function useEspiadaDasNotas({ rotuloDe, hoje }: { rotuloDe: (militarId: s
   const cancelarAbertura = () => { window.clearTimeout(paraAbrir.current); paraAbrir.current = undefined; };
   const cancelarFechamento = () => { window.clearTimeout(paraFechar.current); paraFechar.current = undefined; };
   const fechar = useCallback(() => { window.clearTimeout(paraFechar.current); paraFechar.current = undefined; abertaChave.current = null; setAberta(null); }, []);
+  /** Rolar ou clicar: o nome saiu de baixo do mouse ou a ficha vai abrir. Fecha o cartão e desiste de um que ainda esperava os 500 ms. */
+  const encerrar = useCallback(() => { window.clearTimeout(paraAbrir.current); paraAbrir.current = undefined; fechar(); }, [fechar]);
   const agendarFechamento = () => {
     if (paraFechar.current !== undefined) return;
     paraFechar.current = window.setTimeout(fechar, ESPERA_PARA_FECHAR);
   };
   useEffect(() => () => { window.clearTimeout(paraAbrir.current); window.clearTimeout(paraFechar.current); }, []);
-  // o cartão é fixo na janela: rolar a página o deixaria longe do nome
+  // o cartão é fixo na janela: rolar a página (ou qualquer caixa) o deixaria longe do nome, e uma abertura que esperava os 500 ms cairia em outra linha
   useEffect(() => {
-    if (!aberta) return;
-    window.addEventListener('scroll', fechar, true);
-    return () => window.removeEventListener('scroll', fechar, true);
-  }, [aberta, fechar]);
+    window.addEventListener('scroll', encerrar, true);
+    return () => window.removeEventListener('scroll', encerrar, true);
+  }, [encerrar]);
 
   const aoMover = (e: MouseEvent) => {
     const alvo = e.target as Element;
@@ -79,7 +80,7 @@ export function useEspiadaDasNotas({ rotuloDe, hoje }: { rotuloDe: (militarId: s
   const cartao: ReactNode = aberta && typeof document !== 'undefined'
     ? createPortal(<Cartao key={aberta.chave} alvo={aberta} hoje={hoje} aoEntrar={cancelarFechamento} aoSair={agendarFechamento} />, document.body)
     : null;
-  return { aoMover, aoSair, aoRolar: fechar, cartao };
+  return { aoMover, aoSair, aoEncerrar: encerrar, cartao };
 }
 
 function Cartao({ alvo, hoje, aoEntrar, aoSair }: { alvo: Alvo; hoje: string; aoEntrar: () => void; aoSair: () => void }) {
@@ -118,7 +119,7 @@ function Cartao({ alvo, hoje, aoEntrar, aoSair }: { alvo: Alvo; hoje: string; ao
         className={lugar.bicoNaDireita ? 'absolute -right-[7px] size-3 rotate-45 border-t border-r border-linha bg-superficie' : 'absolute -left-[7px] size-3 rotate-45 border-b border-l border-linha bg-superficie'}
       />
       <header className="mb-2 flex items-center gap-[7px] font-cond text-corpo leading-none font-semibold">
-        <i aria-hidden className="h-4 w-[5px] rounded-[2px] bg-vinho" />
+        <i aria-hidden className="h-4 w-[5px] rounded-[2px] bg-vinho-texto" />
         {abertas.length} {abertas.length === 1 ? 'nota' : 'notas'} das Escalas
         {alvo.rotulo && <small className="ml-auto font-sans text-[12px] leading-none font-normal text-apagado">{alvo.rotulo}</small>}
       </header>

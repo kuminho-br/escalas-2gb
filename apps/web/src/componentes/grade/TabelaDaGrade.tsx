@@ -179,7 +179,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
     // a tabela rola nas duas direções dentro da própria caixa: assim o cabeçalho dos dias e a coluna "Militar" grudam nela (com
     // `overflow-x-auto` e a página rolando na vertical, o cabeçalho não tinha onde grudar). Vale também no celular. O `scroll-p*` deixa folga
     // para as partes presas (cabeçalho, coluna Militar e, a partir de 1440px, as duas colunas finais): a célula que rola à vista não para debaixo delas.
-    <div ref={caixa} data-rolagem="grade" onMouseMove={marcasDeNota ? espiada.aoMover : undefined} onMouseLeave={marcasDeNota ? espiada.aoSair : undefined} onScroll={marcasDeNota ? espiada.aoRolar : undefined} className={cn(cheia ? 'max-h-[calc(100dvh-8rem)]' : 'max-h-[calc(100dvh-13rem)]', 'scroll-pt-16 scroll-pl-52 overflow-auto', !semColunasFinais && 'min-[1440px]:scroll-pr-32', cheia && 'max-md:scroll-pl-28')}>
+    <div ref={caixa} data-rolagem="grade" onMouseMove={marcasDeNota ? espiada.aoMover : undefined} onMouseLeave={marcasDeNota ? espiada.aoSair : undefined} onScroll={marcasDeNota ? espiada.aoEncerrar : undefined} onClickCapture={marcasDeNota ? espiada.aoEncerrar : undefined} className={cn(cheia ? 'max-h-[calc(100dvh-8rem)]' : 'max-h-[calc(100dvh-13rem)]', 'scroll-pt-16 scroll-pl-52 overflow-auto', !semColunasFinais && 'min-[1440px]:scroll-pr-32', cheia && 'max-md:scroll-pl-28')}>
       {espiada.cartao}
       <table aria-label={`Grade geral de ${mesPorExtenso(grade.mes)}`} className="w-full border-separate border-spacing-0 font-cond">
         <thead>
