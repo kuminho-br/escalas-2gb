@@ -7,7 +7,7 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 **Escala dos oficiais (P1.3)** (lista no PR #102): a tela não recarrega após um 409; o item "Oficiais" não olha o papel na unidade escolhida; o diálogo de troca e as células com pouca informação para o leitor de tela; pequenas diferenças do mockup.
 
 **Contas e papéis (6.1):**
-- corrida teórica na regra do último gestor e na criação simultânea do usuário;
+- corrida teórica na regra do último gestor e na criação simultânea do usuário.
 
 **API e importação:**
 - unicidade de nome só na aplicação ("ABT" e "Abt" ao mesmo tempo);
@@ -37,8 +37,7 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 - militar sem período, importado pelo Pecúlio, não ganha rastreio e, sem nenhuma das colunas de rastreio na planilha, nenhum aviso (`importacao/peculio.ts`).
 
 **Da fase 5, entrega 4** (lista no PR #82):
-- no toque, o horário do trecho (Efetivo por dia) fica aceso por baixo da janela que o mesmo toque abre (aceso no iPhone);
-- a etiqueta do serviço, a faixa e o quadradinho da placa (Escala do mês e Efetivo por dia), as faixas e amostras do Voluntariado, o `DiaCompacto` da Visualização e o calendário dos oficiais ainda mostram a cor salva, e não a ajustada das células (o quadradinho de legenda já é o ajustado);
+- no toque, o horário do trecho (Efetivo por dia) fica aceso por baixo da janela que o mesmo toque abre (aceso no iPhone).
 
 **Regras próprias por vaga** (pendentes desde a ordem de escala, 18/11/2026, sem fase): o chefe é o mais antigo da guarnição. O graduado de dia (o mais antigo do dia) ficou feito na 6.163 (RN-139).
 

@@ -235,8 +235,8 @@ function AlterarSituacao({ ficha, unidadeAtualId, aoFechar, periodo }: { ficha: 
   const equipesDaJornada = (equipes.data ?? []).filter((e) => e.ativa && e.tipo === jornada);
   // a equipe sugerida é a de hoje, se a lotação não mudou e ela combina com a jornada; trocar de lotação ou de jornada zera a equipe
   const [equipeEscolhida, setEquipeEscolhida] = useState<string | null>(null);
-  // com a busca das equipes em erro, a equipe do militar não é conhecida pelo id: salvar mandaria `equipeId: null` e tiraria a equipe dele (6.238), então o salvar espera a lista
-  const equipeSemSaber = equipes.isError && equipeEscolhida === null && unidadeId === sugerida && Boolean(atual?.equipe);
+  // com a busca das equipes em erro e nenhuma lista na mão (uma releitura que falha com a lista já carregada não conta), a equipe do militar não é conhecida pelo id: salvar mandaria `equipeId: null` e tiraria a equipe dele (6.238), então o salvar espera a lista
+  const equipeSemSaber = equipes.isError && !equipes.data && equipeEscolhida === null && unidadeId === sugerida && Boolean(atual?.equipe);
   const equipeId = equipeEscolhida ?? (unidadeId === sugerida ? (equipesDaJornada.find((e) => e.nome === atual?.equipe)?.id ?? '') : '');
   // o quadro e a situação do período de hoje valem de novo, se nada for escolhido
   const quadros = useQuery(consultaQuadros);
