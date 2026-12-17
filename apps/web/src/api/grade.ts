@@ -65,6 +65,13 @@ async function relerAsLinhas(queryClient: QueryClient, grade: Query, militares: 
   const [, unidadeId, mes, deBaixo] = chave;
   const inteira = () => void queryClient.invalidateQueries({ queryKey: chave, exact: true });
   const nome = JSON.stringify(chave);
+  // uma leitura inteira já a caminho (de outra invalidação, depois de outra gravação) vale mais que as linhas: cancelá-la, como o TanStack faz, devolve a Grade ao que era antes dela e as linhas
+  // não trariam o que ela traria. A invalidação recomeça essa leitura, agora depois deste lançamento, e as linhas não são pedidas
+  if (grade.state.fetchStatus !== 'idle') {
+    pendentes.delete(nome);
+    geracao.set(nome, (geracao.get(nome) ?? 0) + 1);
+    return inteira();
+  }
   const querem = pendentes.get(nome) ?? new Set<string>();
   for (const m of militares) querem.add(m);
   pendentes.set(nome, querem);
@@ -75,22 +82,22 @@ async function relerAsLinhas(queryClient: QueryClient, grade: Query, militares: 
   const minha = (geracao.get(nome) ?? 0) + 1;
   geracao.set(nome, minha);
   const ids = [...querem];
-  // uma leitura inteira que estava a caminho começou antes deste lançamento: não pode sobrescrever o que vem agora
-  await queryClient.cancelQueries({ queryKey: chave, exact: true });
   const lidaEm = grade.state.dataUpdatedAt;
   try {
     const relidas = await pedir<LinhasDaGrade>('GET', `/api/unidades/${unidadeId}/grade/${mes}/linhas?militares=${ids.join(',')}${deBaixo ? `&abaixo=1&agrupar=${deBaixo}` : ''}`);
     // outro lançamento veio depois e pediu os mesmos militares e mais: vale a resposta dele
     if (geracao.get(nome) !== minha) return;
     pendentes.delete(nome);
-    // a Grade inteira foi lida no meio (de uma invalidação depois do lançamento): ela é mais nova que estas linhas
+    // a Grade inteira foi lida (ou está sendo lida) no meio, de uma invalidação depois do lançamento: ela é mais nova que estas linhas
     if (grade.state.dataUpdatedAt !== lidaEm || grade.state.fetchStatus !== 'idle') return;
     const atual = grade.state.data as GradeDoMes | undefined;
     const nova = atual && trocarAsLinhas(atual, relidas, ids);
     if (nova) queryClient.setQueryData(chave, nova);
     else inteira();
   } catch {
-    if (geracao.get(nome) === minha) pendentes.delete(nome);
+    // a falha de um pedido que outro lançamento já substituiu não pede nada: o pedido dele está a caminho
+    if (geracao.get(nome) !== minha) return;
+    pendentes.delete(nome);
     inteira();
   }
 }
@@ -100,7 +107,8 @@ async function relerAsLinhas(queryClient: QueryClient, grade: Query, militares: 
  * (de outro mês, com ou sem as subordinadas) ficam marcadas e se leem inteiras na próxima vez. Sem `militares` (o lote, o Zerar, a pré-escala, uma recusa), todas se leem inteiras, como antes. O que mais
  * mora sob `['grade']` (o painel do dia, a busca, o painel do mês) volta a ser lido sempre.
  *
- * O lançamento de outro escalante na mesma Grade aparece quando a Grade fica velha (60 s) ou ao reabrir, e não mais no próximo lançamento de quem está com ela na tela.
+ * O lançamento de outro escalante na mesma Grade só aparece quando a Grade é aberta de novo (depois de 60 s dela lida) ou quando uma leitura inteira acontece (o lote, uma recusa, uma linha que entra ou sai),
+ * e não mais no próximo lançamento de quem está com ela na tela: a tela não lê sozinha ao voltar à aba (`refetchOnWindowFocus: false`, 6.213).
  */
 export function atualizarAGrade(queryClient: QueryClient, militares?: string[]): void {
   void queryClient.invalidateQueries({ queryKey: ['grade'], predicate: (q) => !ehAGradeDoMes(q.queryKey) });

@@ -278,19 +278,45 @@ describe('dois lançamentos seguidos (6.251)', () => {
     expect(linhaNoCache(qc, 'm-LIMA').dias[dia(14)]).toBeDefined();
   });
 
-  it('uma leitura inteira que estava a caminho antes do lançamento é cancelada e não sobrescreve as linhas novas', async () => {
-    const lenta = trava();
-    const nova = linha('m-CABO', 'CABO', { [dia(10)]: [bloco('a-1')], [dia(12)]: [bloco('a-9')] });
-    const rotas: Parameters<typeof simularApi>[0] = { 'POST /api/escalas/e-ord/alocacoes': { status: 201, corpo: ESCALA }, [ROTA_LINHAS]: { status: 200, corpo: relidas([nova]) } };
+  it('a primeira resposta, que chega antes da segunda, é descartada: vale a da segunda, que tem os dois lançamentos', async () => {
+    const p1 = trava();
+    const p2 = trava();
+    const depoisDaPrimeira = linha('m-CABO', 'CABO', { [dia(10)]: [bloco('a-1')], [dia(12)]: [bloco('a-9')] });
+    const depoisDasDuas = linha('m-CABO', 'CABO', { [dia(10)]: [bloco('a-1')], [dia(12)]: [bloco('a-9')], [dia(13)]: [bloco('a-10')] });
+    const rotas: Parameters<typeof simularApi>[0] = { 'POST /api/escalas/e-ord/alocacoes': { status: 201, corpo: ESCALA }, [ROTA_LINHAS]: { status: 200, corpo: relidas([depoisDaPrimeira]), espera: p1.espera } };
     const { f, qc } = await abrirAGrade(rotas);
-    // uma leitura inteira (de uma invalidação anterior) está presa, com a Grade de antes
+    await escalar(qc, 'e-ord', U, NOVA);
+    await waitFor(() => expect(militaresPedidos(f)).toHaveLength(1));
+    rotas[ROTA_LINHAS] = { status: 200, corpo: relidas([depoisDasDuas]), espera: p2.espera };
+    await escalar(qc, 'e-ord', U, { ...NOVA, data: dia(13) });
+    await waitFor(() => expect(militaresPedidos(f)).toHaveLength(2));
+    // a primeira sai antes: sem a geração ela seria posta, e a segunda, que vem depois, seria descartada com a linha sem o segundo lançamento
+    p1.soltar();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(Object.keys(linhaNoCache(qc, 'm-CABO').dias)).toEqual([dia(10)]);
+    p2.soltar();
+    await waitFor(() => expect(Object.keys(linhaNoCache(qc, 'm-CABO').dias)).toEqual([dia(10), dia(12), dia(13)]));
+    expect(chamadasA(f, ROTA_GRADE)).toBe(1);
+  });
+
+  it('uma leitura inteira que já estava a caminho não é cancelada: ela recomeça depois do lançamento e traz o que a Grade tem', async () => {
+    const lenta = trava();
+    const nova = gradeCom([linha('m-CABO', 'CABO', { [dia(10)]: [bloco('a-1')], [dia(12)]: [bloco('a-9')] }), SOUSA, LIMA]);
+    const rotas: Parameters<typeof simularApi>[0] = { 'POST /api/escalas/e-ord/alocacoes': { status: 201, corpo: ESCALA }, [ROTA_LINHAS]: { status: 200, corpo: relidas([CABO]) } };
+    const { f, qc } = await abrirAGrade(rotas);
+    // uma leitura inteira (de outra invalidação) está presa, a caminho
     rotas[ROTA_GRADE] = { status: 200, corpo: GRADE, espera: lenta.espera };
     void qc.invalidateQueries({ queryKey: chaveDaGrade, exact: true });
     await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
+    // o lançamento chega com a leitura a caminho: ela recomeça (agora com a Grade de depois do lançamento) e as linhas não são pedidas
+    rotas[ROTA_GRADE] = { status: 200, corpo: nova };
     await escalar(qc, 'e-ord', U, NOVA);
+    await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(3));
     await waitFor(() => expect(Object.keys(linhaNoCache(qc, 'm-CABO').dias)).toEqual([dia(10), dia(12)]));
     lenta.soltar();
     await new Promise((r) => setTimeout(r, 30));
     expect(Object.keys(linhaNoCache(qc, 'm-CABO').dias)).toEqual([dia(10), dia(12)]);
+    expect(militaresPedidos(f)).toEqual([]);
+    expect(qc.getQueryState(chaveDaGrade)!.isInvalidated).toBe(false);
   });
 });
