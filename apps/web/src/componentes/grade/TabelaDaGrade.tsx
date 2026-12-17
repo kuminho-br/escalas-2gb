@@ -8,7 +8,7 @@ import type { FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { CABECALHO_PRESO, COLUNA_PRESA_ESQUERDA, useSombraDaRolagem } from '@/lib/tabela-com-rolagem';
 import { cn } from '@/lib/utils';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
-import { dicaDaNota, ETIQUETA_PEQUENA_NO_CELULAR, FAIXA_DE_NOTA, MarcaDeNota } from '@/componentes/militares/MarcaDeNota';
+import { dicaDaNota, FAIXA_DE_NOTA } from '@/componentes/militares/MarcaDeNota';
 import { MarcaDeMotorista, marcaDeMotorista } from '@/componentes/grade/MarcaDeMotorista';
 import { BarraComparativa } from './BarraComparativa';
 import type { EscolhaNaTabela } from '@/componentes/permutas/escolha-da-permuta';
@@ -280,8 +280,6 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
                         {/* o canto de cima: o ícone da ficha (aparece ao passar o mouse ou com o foco) e, depois dele, a marca de motorista (6.162) */}
                         <span data-canto className={cn('col-start-2 row-start-1 flex min-h-4 items-center justify-end gap-1.5', cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-end max-md:justify-center max-md:gap-[3px] max-md:self-center')}>
                           <IdCard aria-hidden data-icone-da-ficha className={cn('size-4 text-vinho-texto opacity-0 transition-opacity group-hover/nome:opacity-100 group-focus-visible/nome:opacity-100', cheia && 'max-md:hidden')} />
-                          {/* a etiqueta da nota das Escalas (6.248): antes da marca de motorista, e não encolhe (quem corta é o nome); no celular em tela cheia fica em cima da marca, com 15 px */}
-                          <MarcaDeNota marca={marcasDeNota?.[l.militarId]} hoje={diaDeHoje} className={cheia ? ETIQUETA_PEQUENA_NO_CELULAR : undefined} />
                           <MarcaDeMotorista linha={l} cheia={cheia} className={PASSO_DA_MARCA} />
                         </span>
                         {l.saldos && <span className={cn('col-start-2 row-start-2 self-center', cheia && 'max-md:hidden')}><CotaDeSaldo key={grade.mes} feitos={l.saldos.feitos} total={l.saldos.total} /></span>}
@@ -290,9 +288,8 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
                       <div data-faixa-de-nota={marcasDeNota?.[l.militarId] ? '' : undefined} className={cn('grid h-11 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2', marcasDeNota?.[l.militarId] && FAIXA_DE_NOTA)}>
                         <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} comMarca={comMarca} />
                         <SegundaLinha linha={l} cheia={cheia} />
-                        {(comMarca || marcasDeNota?.[l.militarId]) && (
+                        {comMarca && (
                           <span data-canto className={cn('col-start-2 row-start-1 flex min-h-4 items-center justify-end gap-1.5', cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-end max-md:justify-center max-md:gap-[3px] max-md:self-center')}>
-                            <MarcaDeNota marca={marcasDeNota?.[l.militarId]} hoje={diaDeHoje} className={cheia ? ETIQUETA_PEQUENA_NO_CELULAR : undefined} />
                             <MarcaDeMotorista linha={l} cheia={cheia} />
                           </span>
                         )}
