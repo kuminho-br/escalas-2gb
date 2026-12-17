@@ -30,7 +30,10 @@ describe('a ficha das Escalas no estilo da Minha ficha (6.130)', () => {
     // as notas são uma lista só: a escrita nas Escalas, com a marca de onde veio
     const notas = within(await screen.findByRole('region', { name: 'Notas' }));
     expect(notas.getByText('Conferir o atestado antes de escalar à noite.')).toBeInTheDocument();
-    expect(notas.getByText(/Escrita por CB SOUZA nas Escalas em 05\/12\. Sem prazo\./)).toBeInTheDocument();
+    // 6.248: a segunda linha da nota (autor e dia, prazo); a das Escalas não leva o selo do Pecúlio
+    expect(notas.getByText('CB SOUZA, 05/12')).toBeInTheDocument();
+    expect(notas.getByText('sem prazo')).toBeInTheDocument();
+    expect(notas.queryByText('Pecúlio')).toBeNull();
     expect(notas.getByRole('button', { name: 'Escrever nota' })).toBeInTheDocument();
   });
 

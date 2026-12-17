@@ -18,7 +18,7 @@ export function dicaDaNota(m: Marca, hoje: string): string {
 }
 
 /** A etiqueta cheia na tinta (prancha da 6.248): o ícone de nota e o número de notas abertas das Escalas, letra branca de 12 px estreita, 18 px de altura. Não é a cor de nenhum serviço. */
-const ETIQUETA = 'inline-flex h-[18px] shrink-0 items-center gap-[3px] rounded-[4px] bg-tinta pr-[5px] pl-1 font-cond text-xs leading-none font-bold tracking-[0.02em] text-white';
+const ETIQUETA = 'inline-flex h-[18px] shrink-0 items-center gap-[3px] rounded-[4px] bg-tinta pr-[5px] pl-1 font-cond text-xs leading-none font-bold tracking-[0.02em] text-superficie';
 
 /** No celular em tela cheia (a coluna do militar de 112 px, 6.70) a etiqueta cai para 15 px: o ícone e a letra menores. */
 export const ETIQUETA_PEQUENA_NO_CELULAR = 'max-md:h-[15px] max-md:gap-0.5 max-md:pr-1 max-md:pl-[3px] max-md:text-[11px] max-md:[&>svg]:size-2.5';

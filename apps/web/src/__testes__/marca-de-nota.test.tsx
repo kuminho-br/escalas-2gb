@@ -52,7 +52,7 @@ describe('a etiqueta', () => {
     expect(etiqueta).toHaveAttribute('data-marca-de-nota');
     expect(etiqueta).toHaveTextContent('3');
     expect(etiqueta.querySelector('svg')).not.toBeNull();
-    for (const c of ['bg-tinta', 'text-white', 'shrink-0', 'h-[18px]']) expect(etiqueta.className).toContain(c);
+    for (const c of ['bg-tinta', 'text-superficie', 'shrink-0', 'h-[18px]']) expect(etiqueta.className).toContain(c);
     expect(etiqueta.className).not.toContain('ring-');
   });
   it('com aoTocar é um botão que diz se a nota está aberta, e tocar chama aoTocar sem passar o clique adiante', async () => {

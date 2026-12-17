@@ -93,7 +93,7 @@ function Nota({ nota: n, eu, dia, aoMudar }: { nota: NotaDoMilitar; eu: Eu; dia:
   const doPeculio = n.modulo === 'peculio';
   const partes: ReactNode[] = [
     <span key="quem">
-      {doPeculio && <span className="mr-1 rounded-[3px] bg-passa px-[5px] font-medium text-tinta">Pecúlio</span>}
+      {doPeculio && <span className="mr-1 rounded-xs bg-passa px-[5px] font-medium text-tinta">Pecúlio</span>}
       {autor}, {ddmm(n.criadaEm)}
     </span>,
     <Prazo key="prazo" prazo={n.prazo} dia={dia} />,
