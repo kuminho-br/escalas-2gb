@@ -5,11 +5,12 @@ import { Button } from '@/componentes/ui/button';
 import { hoje, mesAtual } from '@/lib/meses';
 import { diaDaSemanaCurto, linhaDoDia, nomeDoEstado } from '@/lib/proximos-servicos';
 import { cn } from '@/lib/utils';
+import { cor as corDoCartao } from './Pecas';
 import { contagem, ehFimDeSemana, horarioDoServico, type PermutaDoServico, rotuloDaPermuta } from './texto';
 
 type Comum = { permutas: Map<string, PermutaDoServico>; unidadeDe: (s: MeuServico) => string; aoPermutar: (s: MeuServico) => void };
 
-const cor = (s: MeuServico) => ({ '--cor': s.cor }) as CSSProperties;
+const cor = (s: MeuServico) => corDoCartao(s.cor);
 const dia = (s: MeuServico) => Number(s.data.slice(8));
 // o serviço lançado sem escala (6.119) e o da escala dos oficiais (6.141) não têm guarnições nem entram em permuta
 const semGuarnicoes = (s: MeuServico) => s.dosOficiais || s.escala === null;
