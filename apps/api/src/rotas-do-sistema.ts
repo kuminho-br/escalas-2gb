@@ -24,7 +24,7 @@ import { rotasPedidosDaFicha } from './pedidos-da-ficha/rotas.ts';
 import { rotasNotas } from './notas/rotas.ts';
 import { rotasServicos } from './cadastros/servicos.ts';
 import { rotasSituacoes } from './cadastros/situacoes.ts';
-import { IMPORTADORES } from './importacao/registro.ts';
+import { IMPORTADORES, MODULO_DA_IMPORTACAO } from './importacao/registro.ts';
 import { rotasImportacao } from './importacao/rotas.ts';
 import { rotasPlanilhaDaEstrutura } from './importacao/estrutura-rotas.ts';
 import { rotasEfetivo } from './efetivo/rotas.ts';
@@ -51,7 +51,7 @@ import { rotasVoluntariado } from './voluntariado/rotas.ts';
 import { rotasVisao } from './visao/rotas.ts';
 import { rotasAcesso } from './usuarios/rotas.ts';
 import { rotasTrafego } from './trafego/rotas.ts';
-import { comGuardaDoModulo } from './modulos/guarda.ts';
+import { comGuardaDoModulo, guardaDoModulo } from './modulos/guarda.ts';
 import { rotasModulos } from './modulos/rotas.ts';
 
 export interface OpcoesDasRotas {
@@ -110,6 +110,14 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasOficiais(comAuth));
   app.route(prefixo, rotasVoluntariado({ ...comAuth, limiteDeBuscas: opcoes.limiteDeBuscas }));
   app.route(prefixo, rotasVisao({ ...comAuth, limiteDeBuscas: opcoes.limiteDeBuscas }));
+  // a importação que grava nos dados de um módulo em desenvolvimento responde 404 no real, como as rotas do módulo (6.244.3): o modelo, a prévia e a confirmação
+  if (opcoes.noReal) {
+    for (const [cadastro, modulo] of Object.entries(MODULO_DA_IMPORTACAO)) {
+      const guarda = guardaDoModulo(comAuth.banco, modulo);
+      app.use(`${prefixo}/unidades/:u/importacao/${cadastro}`, guarda);
+      app.use(`${prefixo}/unidades/:u/importacao/${cadastro}/*`, guarda);
+    }
+  }
   app.route(prefixo, rotasImportacao(comAuth, IMPORTADORES));
   // o medidor de tráfego (6.214) mede o banco real: só no real
   if (opcoes.noReal) app.route(prefixo, rotasTrafego({ ...comAuth, agora: opcoes.agora }));
