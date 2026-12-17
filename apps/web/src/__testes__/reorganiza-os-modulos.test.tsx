@@ -17,6 +17,9 @@ const eu = (liberado: ModulosDoEu['liberado'], extra: Record<string, unknown> = 
 const ADMIN = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador', unidadeId: 'u-raiz', unidadeSigla: 'CBMPE' }] };
 const PERFIL = { perfilId: 'p-gestor', nome: 'Gestor de teste', nivel: 'gestor', unidade: '2º GB' };
 const VAZIAS = { vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, deServicoHoje: null };
+// as rotas que a tela de Deficiências do Quiz usa, no real e no espelho
+const DEFICIENCIAS = { '/api/quiz/deficiencias': { status: 200, corpo: { militar: { id: 'm-1', nome: 'SD ANDRADE' }, meses: 3, porTema: [], maisErra: [] } }, '/api/quiz/deficiencias/militares': { status: 200, corpo: [] } };
+const DEFICIENCIAS_NO_LAB = { '/api/lab/quiz/deficiencias': DEFICIENCIAS['/api/quiz/deficiencias'], '/api/lab/quiz/deficiencias/militares': DEFICIENCIAS['/api/quiz/deficiencias/militares'] };
 const comoEu = (e: unknown) => e as Eu;
 
 beforeEach(() => sessionStorage.clear());
@@ -30,7 +33,7 @@ afterEach(() => {
 describe('o Quiz é do módulo Instruções', () => {
   it('o módulo "quiz" não existe mais; o endereço do Quiz é do módulo Instruções, e os acessos contam para a carta das Instruções', () => {
     expect(MODULOS.map((m) => m.id)).not.toContain('quiz' as never);
-    for (const c of ['/quiz', '/quiz/acervo', '/quiz/deficiencias', '/quiz/sala/s1', '/Quiz/projetar/s1']) {
+    for (const c of ['/quiz', '/quiz/deficiencias', '/quiz/sala/s1', '/Quiz/projetar/s1']) {
       expect(moduloDoEndereco(c, {})?.id, c).toBe('instrucoes');
       expect(cartaDoEndereco(c, {}), c).toBe('instrucoes');
     }
@@ -62,18 +65,17 @@ describe('o Quiz é do módulo Instruções', () => {
 
   it('a aba do navegador do Quiz diz o nome da tela do menu', () => {
     expect(tituloDaAba('/quiz')).toBe('Salas · Sistema de Gestão - 2º GB');
-    expect(tituloDaAba('/quiz/acervo')).toBe('Acervo · Sistema de Gestão - 2º GB');
     expect(tituloDaAba('/quiz/deficiencias')).toBe('Deficiências · Sistema de Gestão - 2º GB');
   });
 
-  it('o comum abre /quiz/acervo e vê o trilho das Instruções com Salas, Acervo (só com o assunto) e Deficiências; a mesma tela', async () => {
+  it('o comum abre /quiz/deficiencias e vê o trilho das Instruções com Salas, Acervo (só com o assunto) e Deficiências, esta marcada; a mesma tela', async () => {
     const base = { ...EU_EXEMPLO, assuntos: ASSUNTO_INSTRUCAO };
-    simularApi({ '/api/eu': { status: 200, corpo: base }, '/api/quiz/temas': { status: 200, corpo: [] }, '/api/minhas-instrucoes': { status: 200, corpo: VAZIAS } });
-    abrir('/quiz/acervo');
+    simularApi({ '/api/eu': { status: 200, corpo: base }, ...DEFICIENCIAS, '/api/minhas-instrucoes': { status: 200, corpo: VAZIAS } });
+    abrir('/quiz/deficiencias');
     const trilho = await screen.findByRole('navigation', { name: 'Navegação principal' });
     for (const nome of ['Esta semana', 'Salas', 'Acervo', 'Deficiências']) expect(await within(trilho).findByRole('link', { name: nome })).toBeInTheDocument();
-    expect(within(trilho).getByRole('link', { name: 'Acervo' })).toHaveAttribute('href', '/quiz/acervo');
-    expect(within(trilho).getByRole('link', { name: 'Acervo' })).toHaveAttribute('aria-current', 'page');
+    expect(within(trilho).getByRole('link', { name: 'Deficiências' })).toHaveAttribute('href', '/quiz/deficiencias');
+    expect(within(trilho).getByRole('link', { name: 'Deficiências' })).toHaveAttribute('aria-current', 'page');
     expect(within(trilho).getByRole('link', { name: 'Salas' })).toHaveAttribute('href', '/quiz');
   });
 
@@ -86,15 +88,15 @@ describe('o Quiz é do módulo Instruções', () => {
     expect(within(trilho).getByRole('link', { name: 'Deficiências' })).toBeInTheDocument();
   });
 
-  it('em desenvolvimento, /quiz/acervo do liberado abre dentro do módulo Instruções: a faixa do modo vale e o trilho é o das Instruções, sobre os dados de teste', async () => {
+  it('em desenvolvimento, /quiz/deficiencias do liberado abre dentro do módulo Instruções: a faixa do modo vale e o trilho é o das Instruções, sobre os dados de teste', async () => {
     const f = simularApi({
       '/api/eu': { status: 200, corpo: eu(['instrucoes']) },
       '/api/lab/eu': { status: 200, corpo: { ...EU_EXEMPLO, assuntos: ASSUNTO_INSTRUCAO } },
       'GET /api/laboratorio/eu': { status: 200, corpo: PERFIL },
-      '/api/lab/quiz/temas': { status: 200, corpo: [] },
+      ...DEFICIENCIAS_NO_LAB,
       '/api/lab/minhas-instrucoes': { status: 200, corpo: VAZIAS },
     });
-    abrir('/quiz/acervo');
+    abrir('/quiz/deficiencias');
     const faixa = await screen.findByRole('region', { name: 'Módulo em desenvolvimento' });
     expect(faixa).toHaveTextContent('Em desenvolvimento: dados de teste');
     expect(moduloEmTeste()).toBe('instrucoes');

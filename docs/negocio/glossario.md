@@ -56,7 +56,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Coordenador | O antigo quinto nível (`gestor_lateral`). Saiu em 30/11/2026: quem o tinha virou gestor na mesma unidade. | Fora de uso |
 | Camada de visão | De onde vem o direito de **ver** o que a pessoa não edita: todos e oficial. As camadas se somam (RN-133). | Em uso |
 | Borda | A tabela de Configurações › Quem vê o quê: que bloco da ficha (Identificação, Contato, Situação…) cada camada vê. | Em uso |
-| Módulo | Carta da tela inicial (Confecção de escalas, Visualização de escalas, Meu voluntariado, Pecúlio Digital, Árvore hierárquica, Instruções, Minha ficha, Configurações). O tamanho segue o uso da pessoa nos últimos 30 dias. O Quiz e os Retornos do Laboratório não têm carta: são itens do menu das Instruções e do Laboratório (6.244.3). | Em uso |
+| Módulo | Carta da tela inicial (Confecção de escalas, Visualização de escalas, Meu voluntariado, Pecúlio Digital, Árvore hierárquica, Instruções, Ocorrências, Minha ficha, Configurações e, para os administradores e os liberados, o Laboratório). O tamanho segue o uso da pessoa nos últimos 30 dias. O Quiz e os Retornos do Laboratório não têm carta: são itens do menu das Instruções e do Laboratório (6.244.3). | Em uso |
 | Senha provisória | Senha gerada na ficha do militar para o primeiro acesso: aparece uma vez, vale 7 dias e só serve para criar a senha (RS-08). É a reserva do código por e-mail. | Em uso |
 | Código de acesso | Código mandado ao e-mail institucional da ficha, no primeiro acesso e no "Esqueci minha senha" (o mesmo mecanismo). | Em uso |
 

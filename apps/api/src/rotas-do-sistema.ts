@@ -113,9 +113,8 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   // a importação que grava nos dados de um módulo em desenvolvimento responde 404 no real, como as rotas do módulo (6.244.3): o modelo, a prévia e a confirmação
   if (opcoes.noReal) {
     for (const [cadastro, modulo] of Object.entries(MODULO_DA_IMPORTACAO)) {
-      const guarda = guardaDoModulo(comAuth.banco, modulo);
-      app.use(`${prefixo}/unidades/:u/importacao/${cadastro}`, guarda);
-      app.use(`${prefixo}/unidades/:u/importacao/${cadastro}/*`, guarda);
+      // no Hono `/x/*` também casa `/x`: um só uso cobre a prévia, a confirmação e o modelo
+      app.use(`${prefixo}/unidades/:u/importacao/${cadastro}/*`, guardaDoModulo(comAuth.banco, modulo));
     }
   }
   app.route(prefixo, rotasImportacao(comAuth, IMPORTADORES));

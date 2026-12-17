@@ -102,6 +102,23 @@ describe('o real recusa o módulo em desenvolvimento', () => {
     await api.banco.exec("delete from ocorrencia_subgrupo where nome = 'Em rio'; delete from ocorrencia_grupo where nome = 'Afogamento'; delete from ocorrencia_natureza where nome = 'Salvamento marítimo'");
   });
 
+  // 6.244.3 (M-b): a tabela `municipio` só é usada pelas Ocorrências: a importação dos municípios segue a situação do módulo
+  it('a importação dos municípios: 404 com as Ocorrências em desenvolvimento (prévia, confirmação e modelo); publicadas, segue como sempre', async () => {
+    const caminho = `/api/unidades/${api.ids.raiz}/importacao/municipios`;
+    const arquivo = async () => formulario(await planilha({ MUNICIPIOS: [['CODIGO_IBGE', 'MUNICIPIO'], ['2699901', 'Vila Fictícia do Sul']] }));
+    const municipios = async () => (await api.banco.query("select 1 from municipio where codigo_ibge = '2699901'")).rows.length;
+    await recusa(await api.pedir('admin', 'POST', caminho, await arquivo()));
+    await recusa(await api.pedir('admin', 'POST', `${caminho}?confirmar=1`, await arquivo()));
+    await recusa(await api.pedir('admin', 'GET', `${caminho}/modelo`));
+    expect(await municipios()).toBe(0);
+    await situar('ocorrencias', 'publicado');
+    expect((await api.pedir('admin', 'GET', `${caminho}/modelo`)).status).toBe(200);
+    expect((await api.pedir('admin', 'POST', caminho, await arquivo())).status).toBe(200);
+    expect((await api.pedir('admin', 'POST', `${caminho}?confirmar=1`, await arquivo())).status).toBe(200);
+    expect(await municipios()).toBe(1);
+    await api.banco.exec("delete from municipio where codigo_ibge = '2699901'");
+  });
+
   it('a situação de um módulo não alcança as rotas de outro: com as Instruções em desenvolvimento, as Ocorrências publicadas respondem, e as rotas do resto também', async () => {
     await situar('ocorrencias', 'publicado');
     expect((await api.pedir('admin', 'GET', '/api/ocorrencias/catalogos')).status).toBe(200);
