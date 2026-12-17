@@ -8,7 +8,6 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 
 **Contas e papéis (6.1):**
 - corrida teórica na regra do último gestor e na criação simultânea do usuário;
-- a sessão é conferida duas vezes nas rotas de acesso (o GET do acesso e o dar nível já conferem uma vez só, com teste: item 9 de `acabamento-acesso.test.ts`; faltam encerrar e desativar).
 
 **API e importação:**
 - unicidade de nome só na aplicação ("ABT" e "Abt" ao mesmo tempo);
@@ -34,14 +33,12 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 
 **Da fase 5, entregas 2 e 3** (listas nos PRs #79 e #80):
 - **pergunta aberta:** "a faixa do serviço fica mais grossa" (lote de 21/11, entrega 4) — qual elemento;
-- em Minha ficha o e-mail pessoal é `type="email"` num formulário sem `noValidate`, e o do "Novo militar" tem `required` do navegador: a validação do navegador fala antes da do contrato;
 - quem abre a ficha só pela competência Escalas vê "Nome completo em falta" e não pode editar o campo;
 - militar sem período, importado pelo Pecúlio, não ganha rastreio e, sem nenhuma das colunas de rastreio na planilha, nenhum aviso (`importacao/peculio.ts`).
 
 **Da fase 5, entrega 4** (lista no PR #82):
 - no toque, o horário do trecho (Efetivo por dia) fica aceso por baixo da janela que o mesmo toque abre (aceso no iPhone);
 - a etiqueta do serviço, a faixa e o quadradinho da placa (Escala do mês e Efetivo por dia), as faixas e amostras do Voluntariado, o `DiaCompacto` da Visualização e o calendário dos oficiais ainda mostram a cor salva, e não a ajustada das células (o quadradinho de legenda já é o ajustado);
-- em "Alterar situação", com a busca das equipes em erro, salvar ainda tira a equipe do militar (manda `equipeId: null`).
 
 **Regras próprias por vaga** (pendentes desde a ordem de escala, 18/11/2026, sem fase): o chefe é o mais antigo da guarnição. O graduado de dia (o mais antigo do dia) ficou feito na 6.163 (RN-139).
 

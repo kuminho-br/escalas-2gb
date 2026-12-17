@@ -1479,6 +1479,16 @@ describe('o rastreio da ficha: acabamento (6.16, Task 4)', () => {
     await waitFor(() => expect(caixa.getByRole('button', { name: 'Salvar' })).toBeEnabled());
   });
 
+  // 6.238: com a busca das equipes em erro, o campo diria "Sem equipe" e o salvar tiraria a do militar (o contrato exige o campo): o "Salvar" fica desligado e a lista pode ser pedida de novo
+  it('6.238: com a busca das equipes em erro, o "Salvar" fica desligado (a equipe do militar não sai), e a lista pode ser pedida de novo', async () => {
+    const f = comRastreio([{ ...periodo('r1', somarDias(hoje(), -30), null, 'QBMG', 'Ativa'), equipe: 'Alfa', jornada: 'pronto' as const }], { 'GET /api/unidades/u-1sb/equipes': { status: 500, corpo: { erro: 'Falhou.' } } });
+    const caixa = await abrirAlterar();
+    expect(await caixa.findByText('Não deu para carregar a lista. Recarregue a página.')).toBeInTheDocument();
+    expect(caixa.getByRole('button', { name: 'Salvar' })).toBeDisabled();
+    expect(caixa.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
+    expect(chamadasA(f, 'POST /api/militares/m1/situacao')).toBe(0);
+  });
+
   it('6.227: enquanto as equipes da lotação carregam, o "Salvar" fica desligado (senão o militar perderia a equipe), e liga quando elas chegam', async () => {
     const { espera, soltar } = trava();
     comRastreio([periodo('r1', somarDias(hoje(), -30), null, 'QBMG', 'Ativa')], { 'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [EQUIPE('e-alfa', 'Alfa', 1)], espera } });

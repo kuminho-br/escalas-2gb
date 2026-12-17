@@ -97,6 +97,22 @@ describe('contas e níveis de acesso: o que o servidor recusa ou aceita (6.16, T
     }
   });
 
+  // 6.238: encerrar um nível e desativar um acesso também conferem a sessão uma vez só (antes, duas)
+  it('6.238: encerrar um nível e desativar um acesso conferem a sessão uma vez só cada', async () => {
+    const colega = await comConta({ papel: 'escalante', unidadeId: api.ids.secao });
+    const outro = await comConta({ papel: 'escalante', unidadeId: api.ids.secao });
+    const espiao = vi.spyOn(api.auth.api, 'getSession');
+    try {
+      expect((await api.pedir('gestorGb', 'POST', `/api/papeis/${colega.papelId}/encerrar`, { ate: hoje })).status).toBe(200);
+      expect(espiao).toHaveBeenCalledTimes(1);
+      espiao.mockClear();
+      expect((await api.pedir('gestorGb', 'POST', `/api/militares/${outro.m.id}/desativar-acesso`)).status).toBe(200);
+      expect(espiao).toHaveBeenCalledTimes(1);
+    } finally {
+      espiao.mockRestore();
+    }
+  });
+
   it('item 10: /api/auth/change-password com a senha provisória pendente é recusado; a troca é só pela rota de criar a senha', async () => {
     const m = await novoMilitar();
     const { senha } = await (await api.pedir('escalante', 'POST', `/api/militares/${m.id}/senha-provisoria`)).json();
