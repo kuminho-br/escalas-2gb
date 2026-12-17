@@ -83,7 +83,7 @@ export function NovoMilitar({ eu, aoFechar }: { eu: Eu; aoFechar: () => void }) 
           <DialogTitle>Novo militar</DialogTitle>
           <DialogDescription>Equipe, jornada, motorista, CNH e afastamentos ficam na ficha e nos dados da escala, depois de cadastrar.</DialogDescription>
         </DialogHeader>
-        <form ref={descarte.ref} onSubmit={cadastrar} className="grid gap-3">
+        <form ref={descarte.ref} noValidate onSubmit={cadastrar} className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">
             <Campo id="nm-matricula" rotulo="Matrícula" erro={campos.matricula}>
               <Input id="nm-matricula" name="matricula" placeholder="123456-7" required />

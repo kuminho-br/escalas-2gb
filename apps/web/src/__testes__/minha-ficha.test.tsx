@@ -315,6 +315,21 @@ describe('Minha ficha: pedir a atualização', () => {
     await waitFor(() => expect(corpoEnviado(f, PEDIR)).toEqual({ campos: [{ secao: 'contato', campo: 'emailPessoal', valor: null }] }));
   });
 
+  // 6.238: o formulário tem noValidate; quem fala é o contrato (a mensagem do e-mail pessoal), e não o balão do navegador do type="email"
+  it('e-mail pessoal malformado mostra a mensagem do contrato, e o formulário não deixa o navegador falar antes', async () => {
+    const f = api();
+    abrir('/minha-ficha');
+    const contato = await editar('Contato');
+    const email = contato.getByLabelText('E-mail pessoal');
+    expect(email.closest('form')).toHaveAttribute('novalidate');
+    await userEvent.clear(email);
+    await userEvent.type(email, 'fulano@');
+    await pedirEm('Contato');
+    expect(await screen.findByText('Use um e-mail válido.')).toBeInTheDocument();
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(chamadasA(f, PEDIR)).toBe(0);
+  });
+
   it('telefone inválido mostra a mensagem no campo e o pedido não é enviado', async () => {
     const f = api();
     abrir('/minha-ficha');
