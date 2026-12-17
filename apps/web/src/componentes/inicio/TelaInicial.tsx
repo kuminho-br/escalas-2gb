@@ -138,8 +138,9 @@ export function TelaInicial({ eu }: { eu: Eu }) {
           <Link to="/minha-ficha" className="font-medium underline underline-offset-2">Ver em Minha ficha</Link>
         </p>
       )}
-      {/* a sala do quiz aberta (6.118), no real e não no Laboratório (6.205) */}
-      {!emLaboratorio && <div {...daFaixa} className="cartao-da-chegada"><AvisoDeSalaAberta /></div>}
+      {/* a sala do quiz aberta (6.118), no real */}
+      {/* e só com as Instruções publicadas: em desenvolvimento, o real não é consultado (6.244.2) */}
+      {!emLaboratorio && !eu.modulos?.emDesenvolvimento.includes('instrucoes') && <div {...daFaixa} className="cartao-da-chegada"><AvisoDeSalaAberta /></div>}
       {proximos && (
         <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.proximos, chegadaDosCartoes)} className="cartao-da-chegada pt-5">
           <ProximosServicos servicos={proximos} agora={agora} />
@@ -239,6 +240,9 @@ function desenhoDa(carta: CartaContada): { nome: string; arte: ArteDaCarta } {
   return { nome: modulo.nome, arte: { foto: null, Icone: modulo.icone } };
 }
 
+/** A linha da carta de um módulo em desenvolvimento para quem foi liberado (6.244.2): a carta não consulta o módulo no real. */
+export const SITUACAO_EM_DESENVOLVIMENTO = 'Em desenvolvimento: abre com dados de teste.';
+
 const chaveDaCarta = ({ modulo }: Carta) => (typeof modulo === 'string' ? modulo : modulo.id);
 
 /** Quantas missões automáticas a carta resolve (a das Instruções continua com a marca âmbar própria). */
@@ -255,6 +259,6 @@ function CartaDaInicial({ carta: { modulo, tamanho, acessos, emEvidenciaAte }, e
   if (modulo === 'retornos') return <CartaDoModulo chave="retornos" nome="Retornos do Laboratório" situacao="O que acharam das ferramentas em teste." Icone={MessageSquareText} foto={null} tamanho={tamanho} para="/laboratorio/retornos" />;
   // a carta das Instruções (6.88) lê do servidor o que há de novo para a pessoa
   const usos = comDica ? acessos : undefined;
-  if (modulo.id === 'instrucoes') return <AtalhoDeInstrucoes tamanho={tamanho} acessos={usos} fotoDaUnidade={foto} emEvidenciaAte={emEvidenciaAte} />;
-  return <CartaDoModulo chave={modulo.id === 'quiz' || modulo.id === 'ocorrencias' ? undefined : modulo.id} nome={modulo.nome} situacao={modulo.situacao(eu, agora)} situacaoInteira={modulo.id === 'meu-voluntariado' && Boolean(eu.lembreteVoluntariado)} Icone={modulo.icone} foto={null} modulo={modulo.id === 'ocorrencias' ? undefined : modulo.id} fotoDaUnidade={foto} emEvidenciaAte={emEvidenciaAte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao?.(eu)} marca={modulo.id === 'meu-voluntariado' && eu.lembreteVoluntariado ? <span className="v5-lembra"><i aria-hidden />Lembrete</span> : pendentes > 0 && <Losango n={pendentes} />} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
+  if (modulo.id === 'instrucoes') return <AtalhoDeInstrucoes tamanho={tamanho} acessos={usos} fotoDaUnidade={foto} emEvidenciaAte={emEvidenciaAte} emDesenvolvimento={eu.modulos?.emDesenvolvimento.includes('instrucoes')} />;
+  return <CartaDoModulo chave={modulo.id === 'quiz' || modulo.id === 'ocorrencias' ? undefined : modulo.id} nome={modulo.nome} situacao={(modulo.id === 'ocorrencias' || modulo.id === 'quiz') && eu.modulos?.emDesenvolvimento.includes(modulo.id === 'quiz' ? 'instrucoes' : modulo.id) ? SITUACAO_EM_DESENVOLVIMENTO : modulo.situacao(eu, agora)} situacaoInteira={modulo.id === 'meu-voluntariado' && Boolean(eu.lembreteVoluntariado)} Icone={modulo.icone} foto={null} modulo={modulo.id === 'ocorrencias' ? undefined : modulo.id} fotoDaUnidade={foto} emEvidenciaAte={emEvidenciaAte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao?.(eu)} marca={modulo.id === 'meu-voluntariado' && eu.lembreteVoluntariado ? <span className="v5-lembra"><i aria-hidden />Lembrete</span> : pendentes > 0 && <Losango n={pendentes} />} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
 }

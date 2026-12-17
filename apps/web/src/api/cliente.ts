@@ -1,6 +1,6 @@
-import { LABORATORIO_FECHADO } from 'contratos';
+import { MSG_MODULO_EM_DESENVOLVIMENTO } from 'contratos';
 import { descartarPendencias } from '@/componentes/AlteracoesPendentes';
-import { cabecalhosDoModo, caminhoDoModo, sairDoModo } from '@/laboratorio/modo';
+import { cabecalhosDoModo, caminhoDoModo, emLaboratorio, sairDoModo } from '@/laboratorio/modo';
 import { esquecerTemaDoAparelho } from '@/lib/tema-da-inicial';
 
 // Chamadas à API: devolvem o JSON ou lançam ErroApi com a mensagem para mostrar na tela.
@@ -70,10 +70,14 @@ export const definirAoGravar = (f: (() => void) | null): void => { aoGravar = f;
 
 async function resposta<T>(r: Response): Promise<T> {
   const dados = (await r.json().catch(() => null)) as { erro?: string; campos?: Record<string, string>; resolvivel?: 'expediente'; militarId?: string } | null;
-  // o Laboratório fechou com esta aba ainda em modo Laboratório (6.217): a aba volta ao real sozinha, sem mostrar erro
-  if (r.status === 404 && dados?.erro === LABORATORIO_FECHADO) {
-    sairDoModo();
-    navegador.ir('/');
+  // o módulo em desenvolvimento deixou de valer para esta conta (a liberação saiu, ou o módulo foi publicado) com a aba ainda no modo de teste (6.244.2): a aba volta ao real sozinha, sem mostrar erro; a página
+  // recarrega na tela inicial, e o `eu` novo diz o que a pessoa vê agora
+  if (r.status === 404 && dados?.erro === MSG_MODULO_EM_DESENVOLVIMENTO) {
+    // fora do modo de teste o 404 é de um pedido atrasado (a aba acabou de voltar ao real, e a tela que saía ainda pediu): a tela já está indo embora, e nada é recarregado
+    if (emLaboratorio()) {
+      sairDoModo();
+      navegador.ir('/');
+    }
     throw new Cancelado();
   }
   // a hospedagem recusa envio grande demais com texto puro, antes de a API ser chamada

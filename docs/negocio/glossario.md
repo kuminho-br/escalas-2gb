@@ -217,11 +217,11 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 
 | Termo | Definição | Situação |
 |---|---|---|
-| Instrução | Um tema com vigência (em geral uma semana), material e quem ministra (texto livre). Cadastrada no cronograma pela SICT. | Em uso, no Laboratório |
-| Material da instrução | Arquivo (no depósito de arquivos) ou link, que o militar lê e marca como lido. Quem não tem conta, a SICT registra por ele. | Em uso, no Laboratório |
-| Aplicação | O registro do adjunto de dia: o horário e quem ministrou. A participação é de quem estava de serviço no horário; quem manteve o serviço num afastamento entra, com o tipo entre parênteses (6.175.1). | Em uso, no Laboratório |
-| Quiz da instrução | Competição ao vivo no fim da instrução: o instrutor libera as perguntas, cada militar responde pelo próprio sistema e a tela projetada mostra o placar. Equipes pela guarnição do dia. | Em uso, no Laboratório |
-| Baralho e cartão | O baralho é um conjunto de perguntas (cartões) de um tema do acervo; a SICT carrega por planilha. Pegar o baralho de uma unidade de baixo faz uma cópia que guarda a origem. | Em uso, no Laboratório |
+| Instrução | Um tema com vigência (em geral uma semana), material e quem ministra (texto livre). Cadastrada no cronograma pela SICT. | Em desenvolvimento (só os liberados, com dados de teste) |
+| Material da instrução | Arquivo (no depósito de arquivos) ou link, que o militar lê e marca como lido. Quem não tem conta, a SICT registra por ele. | Em desenvolvimento (só os liberados, com dados de teste) |
+| Aplicação | O registro do adjunto de dia: o horário e quem ministrou. A participação é de quem estava de serviço no horário; quem manteve o serviço num afastamento entra, com o tipo entre parênteses (6.175.1). | Em desenvolvimento (só os liberados, com dados de teste) |
+| Quiz da instrução | Competição ao vivo no fim da instrução: o instrutor libera as perguntas, cada militar responde pelo próprio sistema e a tela projetada mostra o placar. Equipes pela guarnição do dia. | Em desenvolvimento (só os liberados, com dados de teste) |
+| Baralho e cartão | O baralho é um conjunto de perguntas (cartões) de um tema do acervo; a SICT carrega por planilha. Pegar o baralho de uma unidade de baixo faz uma cópia que guarda a origem. | Em desenvolvimento (só os liberados, com dados de teste) |
 
 ## Ocorrências
 
@@ -237,7 +237,8 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 
 | Termo | Definição | Situação |
 |---|---|---|
-| Laboratório | Módulo onde as pessoas testam ferramentas em ideia ou em construção, com dados falsos, e deixam um retorno. Fechado desde 15/12/2026: nenhuma conta entra e o espelho fica como está; reabrir é mudar a constante `LABORATORIO_ABERTO` e publicar. | Fechado (reversível) |
+| Laboratório | Módulo onde as pessoas testam ferramentas em ideia ou em construção, com dados falsos, e deixam um retorno. É um módulo sempre em desenvolvimento (6.244): aparece para os administradores e as matrículas liberadas, e não pode ser publicado. | Em uso |
+| Módulo em desenvolvimento | Módulo que o administrador marca em Configurações › Módulos. Aparece na tela inicial só dos administradores e das matrículas liberadas ("Quem testa", módulo a módulo); os demais não o veem nem fazem pedido a ele. Lá dentro a pessoa usa só os dados de teste (o espelho): escolhe um perfil de teste, o sistema lembra a última escolha, uma faixa no alto diz "Em desenvolvimento: dados de teste" e deixa trocar de perfil ou voltar ao sistema. O que já foi gravado de verdade fica guardado, sem aparecer, e volta quando o módulo é publicado. Hoje: Instruções (com o Quiz), Ocorrências e o Laboratório. | Em uso |
 | Espelho | Área à parte do banco, com as mesmas tabelas do real e só registros de teste. Toda migração vale para os dois. | Em uso |
 | Perfil de teste | Usuário de teste do espelho, um por nível de acesso, que a pessoa escolhe ao entrar no Laboratório com a própria conta. | Em uso |
 | Ferramenta em teste | O que o Laboratório oferece para testar: nome, o que testar, situação, início e fim. | Em uso |

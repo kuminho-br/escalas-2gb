@@ -132,13 +132,14 @@ describe('o mosaico dos módulos (6.102.1)', () => {
     expect(screen.getByRole('link', { name: /Retornos do Laboratório/ })).toHaveAttribute('href', '/laboratorio/retornos');
   });
 
-  it('no Laboratório não aparecem a carta do Laboratório, a das Instruções nem a do quiz (6.205)', async () => {
+  // 6.244.2: as Instruções e o quiz existem no espelho: no Laboratório as cartas aparecem; a do Laboratório e a dos Retornos, não
+  it('no Laboratório não aparecem a carta do Laboratório nem a dos Retornos; as das Instruções e do quiz aparecem (6.244.2)', async () => {
     entrarNoModo();
     const { nomes } = await cartas(EU_EXEMPLO, { '/api/lab/eu': { status: 200, corpo: EU_EXEMPLO } });
     expect(nomes).not.toContain('Laboratório');
     expect(nomes).not.toContain('Retornos do Laboratório');
-    expect(nomes).not.toContain('Instruções');
-    expect(nomes).not.toContain('Quiz da instrução');
+    expect(nomes).toContain('Instruções');
+    expect(nomes).toContain('Quiz da instrução');
   });
 
   it('"Sua função" só nas cartas da função', async () => {

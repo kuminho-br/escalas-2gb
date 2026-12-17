@@ -45,12 +45,17 @@ export function simularApi(rotas: Record<string, Resposta>) {
   return fetchFalso;
 }
 
-export function abrir(caminho: string) {
+/** Abre o site no endereço e devolve também o cache das consultas (para o teste olhar o que ficou guardado). */
+export function abrirComClient(caminho: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { ...OPCOES_PADRAO_DAS_CONSULTAS, retry: false } } });
   ligarCacheAGravacao(queryClient);
   const router = criarRoteador(queryClient, createMemoryHistory({ initialEntries: [caminho] }));
   render(<RouterProvider router={router} />);
-  return router;
+  return { router, queryClient };
+}
+
+export function abrir(caminho: string) {
+  return abrirComClient(caminho).router;
 }
 
 /**

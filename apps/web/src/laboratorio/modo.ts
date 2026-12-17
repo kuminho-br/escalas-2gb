@@ -1,28 +1,31 @@
 // O modo Laboratório do site (6.59). Vive na ABA (`sessionStorage`): duas abas, uma no real e outra no Laboratório, não se misturam, e uma aba nova abre sempre no real.
 // É o `cliente.ts` quem decide o endereço de todo pedido: com o modo ligado, o pedido vai para `/api/lab/…` e leva o cabeçalho do Laboratório.
-import { LABORATORIO_ABERTO } from 'contratos';
+// 6.244.2: o mesmo modo serve ao módulo em desenvolvimento. A segunda chave da aba (`laboratorio:modulo`) diz em que módulo a aba está; com ela, o modo vale só dentro das rotas do módulo
+// (`useModoDoModulo` e o `_app` tiram a aba do modo ao sair delas). Sem ela, o modo é o do Laboratório inteiro, que vale para o site todo.
+import type { IdDoModuloComSituacao } from 'contratos';
 
 const CHAVE = 'laboratorio:modo';
+const CHAVE_DO_MODULO = 'laboratorio:modulo';
 const CHAVE_DA_CONTA = 'laboratorio:conta';
 const EVENTO = 'laboratorio:modo-mudou';
 export const CABECALHO = 'x-laboratorio';
 
-// O Laboratório está aberto? Vale `LABORATORIO_ABERTO` (contratos, 6.213); só os testes o trocam (`definirLaboratorioAberto`), para os dos dois estados.
-let aberto = LABORATORIO_ABERTO;
-export const laboratorioAberto = () => aberto;
-export const definirLaboratorioAberto = (v: boolean) => { aberto = v; };
-
+/** A aba usa o espelho (os dados de teste), seja no Laboratório inteiro ou num módulo em desenvolvimento? */
 export function emLaboratorio(): boolean {
   try {
-    if (!aberto) {
-      // fechado: quem tinha o modo guardado na aba volta ao real (a conta guardada também sai)
-      if (sessionStorage.getItem(CHAVE) !== null) sessionStorage.removeItem(CHAVE);
-      if (sessionStorage.getItem(CHAVE_DA_CONTA) !== null) sessionStorage.removeItem(CHAVE_DA_CONTA);
-      return false;
-    }
     return sessionStorage.getItem(CHAVE) === '1';
   } catch {
     return false;
+  }
+}
+
+/** O módulo em desenvolvimento em que a aba está testando; `null` fora do modo, ou no Laboratório inteiro. */
+export function moduloEmTeste(): IdDoModuloComSituacao | null {
+  try {
+    if (sessionStorage.getItem(CHAVE) !== '1') return null;
+    return (sessionStorage.getItem(CHAVE_DO_MODULO) as IdDoModuloComSituacao | null) || null;
+  } catch {
+    return null;
   }
 }
 
@@ -45,24 +48,33 @@ export function contaDoLaboratorio(): string | null {
   }
 }
 
-/** Liga o modo. `contaReal`: só ao vir do real; ao trocar de perfil fica a que já está. */
-export const entrarNoModo = (contaReal?: string) => {
-  if (!aberto) return;
+function ligar(contaReal: string | undefined, modulo: IdDoModuloComSituacao | null) {
   try {
     if (contaReal) sessionStorage.setItem(CHAVE_DA_CONTA, contaReal);
+    if (modulo) sessionStorage.setItem(CHAVE_DO_MODULO, modulo);
+    else sessionStorage.removeItem(CHAVE_DO_MODULO);
   } catch {
     // sem armazenamento da aba: o modo também não liga
   }
   mudar(true);
-};
+}
+
+/** Liga o modo do Laboratório inteiro. `contaReal`: só ao vir do real; ao trocar de perfil fica a que já está. */
+export const entrarNoModo = (contaReal?: string) => ligar(contaReal, null);
+/** Liga o modo preso a um módulo em desenvolvimento (6.244.2): os pedidos vão ao espelho, e a aba sai do modo ao deixar as rotas do módulo. */
+export const entrarNoModulo = (modulo: IdDoModuloComSituacao, contaReal?: string) => ligar(contaReal, modulo);
 export const sairDoModo = () => {
   try {
     sessionStorage.removeItem(CHAVE_DA_CONTA);
+    sessionStorage.removeItem(CHAVE_DO_MODULO);
   } catch {
     // sem armazenamento da aba
   }
   mudar(false);
 };
+
+/** Sai do modo preso ao módulo: volta à conta de verdade (o mesmo que `sairDoModo`). A lembrança do perfil de teste fica no servidor, e não é apagada. */
+export const sairDoModulo = sairDoModo;
 
 /** Quem avisa o React quando o modo muda (`useSyncExternalStore`). */
 export function aoMudarModo(f: () => void): () => void {

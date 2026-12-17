@@ -20,7 +20,9 @@ export type AcaoDaFila =
   | { tipo: 'voltou'; guarnicaoId: string; /** a hora do toque: a volta vale a hora em que a pessoa tocou, e não a do envio */ em?: string };
 
 /** Um item da fila: a chave do pedido (o uuid que a API reserva), a hora em que a pessoa fez, a ação e, se o servidor recusou na chegada, a frase dele. */
-export type ItemDaFila = { chave: string; feitoEm: string; acao: AcaoDaFila; recusa: string | null; /** quantas vezes o servidor respondeu com erro 5xx a este item (depois de algumas, vai para "Não entraram") */ falhas?: number };
+/** De que mundo é o item (6.244.2): o real, ou o espelho (o modo de teste de um módulo em desenvolvimento, ou o Laboratório). Um item só é enviado no mundo em que foi feito. */
+export type MundoDoItem = 'real' | 'espelho';
+export type ItemDaFila = { chave: string; feitoEm: string; acao: AcaoDaFila; recusa: string | null; /** o mundo em que a pessoa fez; o item guardado antes de existir este campo vale como `'real'` */ mundo?: MundoDoItem; /** quantas vezes o servidor respondeu com erro 5xx a este item (depois de algumas, vai para "Não entraram") */ falhas?: number };
 
 /** O que a tela ainda não tem do servidor, para o selo "Não enviado". */
 export type Pendentes = { ocorrencias: Set<string>; andamentos: Set<string>; empenhos: Set<string>; /** `${empenhoId}:${horario}` */ horarios: Set<string>; guarnicoes: Set<string> };
@@ -29,6 +31,9 @@ export type ServicoNaTela = ServicoDeOcorrencias & { pendentes: Pendentes };
 const VOCE = 'Você';
 
 /** O método, o caminho e o corpo do pedido de cada ação. */
+/** O mundo do item; sem o campo (item antigo), `'real'`. */
+export const mundoDoItem = (item: Pick<ItemDaFila, 'mundo'>): MundoDoItem => item.mundo ?? 'real';
+
 export function rotaDoItem(a: AcaoDaFila): { metodo: 'POST' | 'PATCH' | 'DELETE'; caminho: string; corpo?: unknown } {
   switch (a.tipo) {
     case 'acionar': return { metodo: 'POST', caminho: '/api/ocorrencias', corpo: a.corpo };

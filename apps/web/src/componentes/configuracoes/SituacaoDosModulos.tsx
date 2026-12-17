@@ -85,13 +85,17 @@ function QuemTesta({ modulos }: { modulos: ModuloNaConfiguracao[] }) {
   const [escolhido, setEscolhido] = useState<IdDoModuloComSituacao>(() => (modulos.find((m) => m.situacao === 'em_desenvolvimento') ?? modulos[0]!).modulo);
   const [matricula, setMatricula] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  // a matrícula liberada ainda sem conta ativa (6.244.2): a liberação foi aceita e vale quando ela entrar no sistema
+  const [semConta, setSemConta] = useState(false);
   const modulo = modulos.find((m) => m.modulo === escolhido) ?? modulos[0]!;
 
   const liberar = travar(async () => {
     if (!matricula.trim()) return;
     setErro(null);
+    setSemConta(false);
     try {
-      await liberarMatricula(queryClient, modulo.modulo, { matricula: matricula.trim() });
+      const liberada = await liberarMatricula(queryClient, modulo.modulo, { matricula: matricula.trim() });
+      setSemConta(liberada.contaAtiva === false);
       setMatricula('');
     } catch (e) {
       setErro(mensagemDe(e));
@@ -99,6 +103,7 @@ function QuemTesta({ modulos }: { modulos: ModuloNaConfiguracao[] }) {
   });
   const tirar = travar(async (militarId: string) => {
     setErro(null);
+    setSemConta(false);
     try {
       await tirarLiberacao(queryClient, modulo.modulo, militarId);
     } catch (e) {
@@ -115,7 +120,7 @@ function QuemTesta({ modulos }: { modulos: ModuloNaConfiguracao[] }) {
       <legend className="px-1.5 font-cond text-nome font-semibold">Quem testa</legend>
       <div className="grid gap-1.5">
         <Label htmlFor="quem-testa-modulo">Módulo</Label>
-        <Selecao id="quem-testa-modulo" value={modulo.modulo} onChange={(e) => { setEscolhido(e.target.value as IdDoModuloComSituacao); setErro(null); }} className="w-56">
+        <Selecao id="quem-testa-modulo" value={modulo.modulo} onChange={(e) => { setEscolhido(e.target.value as IdDoModuloComSituacao); setErro(null); setSemConta(false); }} className="w-56">
           {modulos.map((m) => <option key={m.modulo} value={m.modulo}>{nomeDe(m.modulo)}</option>)}
         </Selecao>
       </div>
@@ -140,6 +145,7 @@ function QuemTesta({ modulos }: { modulos: ModuloNaConfiguracao[] }) {
         </div>
         <Button type="submit" disabled={salvando || !matricula.trim()}>Liberar</Button>
       </form>
+      {semConta && <p role="status" className="max-w-prose text-pendencia">Esta matrícula ainda não tem conta ativa: a liberação vale quando ela entrar no sistema.</p>}
       {erro && <p role="alert" className="text-alerta">{erro}</p>}
     </fieldset>
   );

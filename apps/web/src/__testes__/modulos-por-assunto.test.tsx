@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Assunto } from 'contratos';
+import type { Assunto, IdDoModuloComSituacao } from 'contratos';
 import type { EuDaApi } from '@/api/eu';
 import { temAssunto } from '@/api/eu';
 import { MODULOS } from '@/lib/modulos';
@@ -71,7 +71,7 @@ describe('os módulos pelo assunto', () => {
   });
 
   // 6.205, Review Focus 1 e 2
-  it('as Instruções e o Quiz: no real, para quem tem militar ou a competência Instrução; no Laboratório, para ninguém', () => {
+  it('as Instruções e o Quiz: para quem tem militar ou a competência Instrução, e só se o módulo é publicado ou a conta foi liberada (6.244.2)', () => {
     const veModulo = (id: string, eu: EuDaApi) => MODULOS.find((m) => m.id === id)!.ve(eu);
     const comum = comAssuntos([], { papeis: [] });
     const semMilitar = comAssuntos([A('u-1sb', 'instrucao')], { militar: undefined });
@@ -81,10 +81,14 @@ describe('os módulos pelo assunto', () => {
       expect(veModulo(id, semMilitar), id).toBe(true);
       expect(veModulo(id, semNada), id).toBe(false);
     }
-    modo.laboratorio = true;
+    // em desenvolvimento (6.244): só a conta liberada vê, e o Quiz segue a situação das Instruções
+    const emDesenvolvimento = (liberado: IdDoModuloComSituacao[]) => ({ modulos: { emDesenvolvimento: ['instrucoes' as const], liberado } });
     for (const id of ['instrucoes', 'quiz']) {
-      expect(veModulo(id, comum), id).toBe(false);
-      expect(veModulo(id, semMilitar), id).toBe(false);
+      expect(veModulo(id, { ...comum, ...emDesenvolvimento([]) }), id).toBe(false);
+      expect(veModulo(id, { ...semMilitar, ...emDesenvolvimento([]) }), id).toBe(false);
+      expect(veModulo(id, { ...comum, ...emDesenvolvimento(['instrucoes']) }), id).toBe(true);
+      // liberado, mas sem militar nem a competência: continua sem ver
+      expect(veModulo(id, { ...semNada, ...emDesenvolvimento(['instrucoes']) }), id).toBe(false);
     }
   });
 

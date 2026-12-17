@@ -47,17 +47,16 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-describe('o módulo Instruções no real (6.205)', () => {
-  // Review Focus 2
-  it('no Laboratório o módulo não aparece (nem a carta, nem o endereço)', async () => {
+describe('o módulo Instruções no real (6.205) e no espelho (6.244.2)', () => {
+  // 6.244.2: as Instruções voltaram ao espelho (o Laboratório e o modo de teste do módulo): abrem lá, sobre os dados de teste
+  it('no Laboratório o módulo abre, e os pedidos vão ao espelho (/api/lab), nunca ao real', async () => {
     entrarNoModo();
-    simularApi({ '/api/lab/eu': { status: 200, corpo: COMUM } });
+    const f = simularApi({ '/api/lab/eu': { status: 200, corpo: COMUM }, '/api/lab/minhas-instrucoes': { status: 200, corpo: { vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, deServicoHoje: null } } });
     const router = abrir('/instrucoes');
-    expect(await screen.findByText('Essa área é de outro nível de acesso.')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/');
-    expect(screen.queryByRole('heading', { name: 'Instruções' })).toBeNull();
-    await cartasProntas();
-    expect(screen.queryByRole('link', { name: /Instruções/ })).toBeNull();
+    await waitFor(() => expect(chamadasA(f, 'GET /api/lab/minhas-instrucoes')).toBeGreaterThan(0));
+    expect(router.state.location.pathname).toBe('/instrucoes');
+    expect(screen.queryByText('Essa área é de outro nível de acesso.')).toBeNull();
+    expect(chamadasA(f, 'GET /api/minhas-instrucoes')).toBe(0);
   });
 
   // Review Focus 1
