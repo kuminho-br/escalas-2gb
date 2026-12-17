@@ -224,6 +224,9 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Baralho e cartão | O baralho é um conjunto de perguntas (cartões) de uma pasta do acervo; a SICT carrega por planilha. Pegar o baralho de uma unidade de baixo faz uma cópia que guarda a origem. | Em uso, no Laboratório |
 | Acervo | O conjunto de pastas, materiais e baralhos das Instruções, em árvore que desce na hierarquia: cada unidade vê o que é dela e das de cima (RN-169). |
 | Pasta do acervo | Uma pasta do acervo, com subpastas, materiais (só link, com tags) e baralhos do quiz; a dona é a unidade que a criou, e só se apaga vazia. |
+| Adaptar o nome | Dar outro nome, para a sua unidade e as de baixo, a uma pasta do acervo que é de cima ou que a unidade espalhou; a dona não muda e o nome original aparece (RN-170). |
+| Travar a adaptação | A unidade de cima faz a adaptação de nome das unidades abaixo dela deixar de valer em uma pasta e nas de dentro; as adaptações ficam guardadas e voltam ao destravar (RN-170). |
+| Espalhar | A unidade de cima faz o que é de uma unidade de baixo (pasta ou material) aparecer para as unidades dela; não copia e não muda a dona (RN-170). |
 
 ## Ocorrências
 

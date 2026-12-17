@@ -31,4 +31,11 @@ export const apagarPasta = (qc: QueryClient, id: string) => gravando(qc, pedir<n
 export const criarMaterial = (qc: QueryClient, unidadeId: string, d: NovoMaterial) => gravando(qc, pedir<{ id: string }>('POST', `/api/unidades/${unidadeId}/acervo/materiais`, d));
 export const mudarMaterial = (qc: QueryClient, id: string, d: MudarMaterial) => gravando(qc, pedir<null>('PATCH', `/api/acervo/materiais/${id}`, d));
 export const apagarMaterial = (qc: QueryClient, id: string) => gravando(qc, pedir<null>('DELETE', `/api/acervo/materiais/${id}`));
+// Adaptar o nome, travar a adaptação e espalhar (6.245.2): a unidade é a de quem monta (a da tela).
+export const adaptarNome = (qc: QueryClient, unidadeId: string, pastaId: string, nome: string) => gravando(qc, pedir<null>('PUT', `/api/unidades/${unidadeId}/acervo/pastas/${pastaId}/nome`, { nome }));
+export const voltarAoNomeDeCima = (qc: QueryClient, unidadeId: string, pastaId: string) => gravando(qc, pedir<null>('DELETE', `/api/unidades/${unidadeId}/acervo/pastas/${pastaId}/nome`));
+export const travarAdaptacao = (qc: QueryClient, unidadeId: string, pastaId: string) => gravando(qc, pedir<null>('POST', `/api/unidades/${unidadeId}/acervo/pastas/${pastaId}/trava`));
+export const destravarAdaptacao = (qc: QueryClient, unidadeId: string, pastaId: string) => gravando(qc, pedir<null>('DELETE', `/api/unidades/${unidadeId}/acervo/pastas/${pastaId}/trava`));
+export const espalhar = (qc: QueryClient, unidadeId: string, alvo: { pastaId: string } | { materialId: string }) => gravando(qc, pedir<{ id: string }>('POST', `/api/unidades/${unidadeId}/acervo/espalhar`, alvo));
+export const deixarDeEspalhar = (qc: QueryClient, id: string) => gravando(qc, pedir<null>('DELETE', `/api/acervo/espalhados/${id}`));
 export const ordenarMateriais = (qc: QueryClient, pastaId: string, ids: string[]) => gravando(qc, pedir<null>('PUT', `/api/acervo/pastas/${pastaId}/ordem`, { ids }));

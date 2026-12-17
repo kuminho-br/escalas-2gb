@@ -7,10 +7,10 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio'
 // 6.245.1: a tela do Acervo (Instruções › Acervo): as pastas que descem na hierarquia, o material por link e os baralhos do quiz. Dados fictícios (D7).
 const quem = (pessoa: string | null, unidade: string): QuemCriou => ({ pessoa, unidade });
 const pasta = (id: string, nome: string, extra: Partial<PastaNoAcervo> = {}): PastaNoAcervo => ({
-  id, nome, nomeOriginal: null, adaptadoPor: null, dona: '2º GB', quemCriou: quem('1º SGT FICTÍCIO', '2º GB'), deBaixo: false, espalhadaPor: null, podeMudar: true, travada: false, ...extra,
+  id, nome, nomeOriginal: null, adaptadoPor: null, dona: '2º GB', quemCriou: quem('1º SGT FICTÍCIO', '2º GB'), deBaixo: false, espalhadaPor: null, espalhadaAquiId: null, podeMudar: true, travada: false, travadaPor: null, travadaAqui: false, podeAdaptar: false, adaptadaAqui: false, ...extra,
 });
 const material = (id: string, titulo: string, extra: Partial<MaterialNoAcervo> = {}): MaterialNoAcervo => ({
-  id, titulo, link: `https://exemplo.test/${id}`, descricao: null, tags: [], quemCriou: quem('SD BRAVO', '1ª SB'), deBaixo: false, espalhadoPor: null, podeMudar: true, ...extra,
+  id, titulo, link: `https://exemplo.test/${id}`, descricao: null, tags: [], quemCriou: quem('SD BRAVO', '1ª SB'), deBaixo: false, espalhadoPor: null, espalhadoAquiId: null, podeMudar: true, ...extra,
 });
 const DOUTRINA = pasta('p1', 'Doutrina');
 const SOCORROS = pasta('p2', 'Primeiros socorros', { dona: '1ª SB', quemCriou: quem('2º SGT ALFA', '1ª SB') });
@@ -93,7 +93,8 @@ describe('o Acervo das Instruções', () => {
     // a conta que saiu fica só com a unidade; o de baixo vem marcado e sem os botões de mudar
     expect(materiais[1]).toHaveTextContent('2º GB');
     expect(materiais[1]).toHaveTextContent('de baixo');
-    expect(within(materiais[1]!).queryByRole('button')).toBeNull();
+    // sem editar nem apagar (o de baixo só se espalha)
+    expect(within(materiais[1]!).queryByRole('button', { name: /Editar|Apagar/ })).toBeNull();
     const baralho = within(screen.getByRole('list', { name: 'Baralhos' })).getByRole('listitem');
     expect(baralho).toHaveTextContent('Baralho do quiz · 3º SGT CHARLIE · 1ª SB');
   });
@@ -200,5 +201,123 @@ describe('o Acervo das Instruções', () => {
     await userEvent.click(within(janela).getByRole('button', { name: 'Pegar Nós e amarrações, da 2ª SB' }));
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/quiz/baralhos/b9/copiar')).toEqual({ pastaId: 'p1', unidadeId: 'u-1sb' }));
     expect(await screen.findByText('Cópia criada em Doutrina.')).toBeInTheDocument();
+  });
+
+  // 6.245.2: adaptar o nome, travar a adaptação e espalhar
+  const menu = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Ações da pasta' }));
+    return within(await screen.findByRole('menu'));
+  };
+  const abrirPasta = (p: PastaNoAcervo, extra: Partial<ConteudoDaPasta> = {}) => {
+    cleanup();
+    PASTAS.p1 = { ...DENTRO_DA_DOUTRINA, pasta: p, ...extra };
+    return abrir('/instrucoes/acervo?pasta=p1');
+  };
+  const restaurar = () => {
+    PASTAS.p1 = DENTRO_DA_DOUTRINA;
+  };
+
+  it('a pasta adaptada mostra o nome que vale e, embaixo, quem adaptou e o original', async () => {
+    api();
+    try {
+      abrirPasta(pasta('p1', 'Normas do GB', { nomeOriginal: 'Doutrina', adaptadoPor: '2º GB' }));
+      expect(await screen.findByRole('heading', { name: 'Normas do GB' })).toBeInTheDocument();
+      expect(screen.getByText('Adaptada pela 2º GB · original: Doutrina')).toBeInTheDocument();
+    } finally {
+      restaurar();
+    }
+  });
+
+  it('a travada mostra "Adaptação travada pela CBMPE" e esconde "Adaptar nome" (só destravar e travar ficam, para quem monta)', async () => {
+    api();
+    try {
+      abrirPasta(pasta('p1', 'Doutrina', { travada: true, travadaPor: 'CBMPE', podeAdaptar: false }));
+      expect(await screen.findByText('Adaptação travada pela CBMPE')).toBeInTheDocument();
+      const m = await menu();
+      expect(m.queryByRole('menuitem', { name: 'Adaptar nome' })).toBeNull();
+      expect(m.getByRole('menuitem', { name: 'Travar adaptação' })).toBeInTheDocument();
+    } finally {
+      restaurar();
+    }
+  });
+
+  it('a espalhada mostra "Espalhada pela 2º GB · de 1ª SB"', async () => {
+    api();
+    try {
+      abrirPasta(pasta('p1', 'Treino', { espalhadaPor: '2º GB', dona: '1ª SB', podeMudar: false }), { podeMontar: false });
+      expect(await screen.findByText('Espalhada pela 2º GB · de 1ª SB')).toBeInTheDocument();
+      // quem não monta não tem o menu da pasta
+      expect(screen.queryByRole('button', { name: 'Ações da pasta' })).toBeNull();
+    } finally {
+      restaurar();
+    }
+  });
+
+  it('adaptar o nome, travar e destravar a adaptação, pelo menu da pasta', async () => {
+    const f = api({
+      'PUT /api/unidades/u-1sb/acervo/pastas/p1/nome': { status: 204 },
+      'DELETE /api/unidades/u-1sb/acervo/pastas/p1/nome': { status: 204 },
+      'POST /api/unidades/u-1sb/acervo/pastas/p1/trava': { status: 204 },
+      'DELETE /api/unidades/u-1sb/acervo/pastas/p1/trava': { status: 204 },
+    });
+    try {
+      // adaptada por cima (a 1ª SB não tem o que desfazer): sem "Voltar ao nome de cima"
+      abrirPasta(pasta('p1', 'Doutrina', { podeAdaptar: true, nomeOriginal: 'Doutrina GB', adaptadoPor: '2º GB' }));
+      expect((await menu()).queryByRole('menuitem', { name: 'Voltar ao nome de cima' })).toBeNull();
+      await userEvent.keyboard('{Escape}');
+      abrirPasta(pasta('p1', 'Doutrina', { podeAdaptar: true, nomeOriginal: 'Doutrina GB', adaptadoPor: '1ª SB', adaptadaAqui: true }));
+      await userEvent.click(await (await menu()).findByRole('menuitem', { name: 'Adaptar nome' }));
+      const janela = await screen.findByRole('dialog');
+      const campo = within(janela).getByLabelText('Nome para a sua unidade e as de baixo');
+      await userEvent.clear(campo);
+      await userEvent.type(campo, 'Doutrina da 1ª SB');
+      await userEvent.click(within(janela).getByRole('button', { name: 'Adaptar' }));
+      await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/acervo/pastas/p1/nome')).toEqual({ nome: 'Doutrina da 1ª SB' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await userEvent.click(await (await menu()).findByRole('menuitem', { name: 'Voltar ao nome de cima' }));
+      await waitFor(() => expect(chamadasA(f, 'DELETE /api/unidades/u-1sb/acervo/pastas/p1/nome')).toBe(1));
+      await userEvent.click(await (await menu()).findByRole('menuitem', { name: 'Travar adaptação' }));
+      await waitFor(() => expect(chamadasA(f, 'POST /api/unidades/u-1sb/acervo/pastas/p1/trava')).toBe(1));
+    } finally {
+      restaurar();
+    }
+    try {
+      abrirPasta(pasta('p1', 'Doutrina', { travadaAqui: true }));
+      await userEvent.click(await (await menu()).findByRole('menuitem', { name: 'Destravar adaptação' }));
+      await waitFor(() => expect(chamadasA(f, 'DELETE /api/unidades/u-1sb/acervo/pastas/p1/trava')).toBe(1));
+    } finally {
+      restaurar();
+    }
+  });
+
+  it('quem monta vê o de baixo e "Espalhar" (pasta e material); deixar de espalhar tira o registro; quem não monta não vê o botão', async () => {
+    const f = api({
+      'POST /api/unidades/u-1sb/acervo/espalhar': { status: 201, corpo: { id: 'e1' } },
+      'DELETE /api/acervo/espalhados/e1': { status: 204 },
+    });
+    try {
+      abrirPasta(pasta('p1', 'Treino da 1ª SB', { deBaixo: true, dona: '1ª SB', podeMudar: false }), { materiais: [material('m7', 'Aula de baixo', { deBaixo: true, podeMudar: false })] });
+      await userEvent.click(await (await menu()).findByRole('menuitem', { name: 'Espalhar' }));
+      await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-1sb/acervo/espalhar')).toEqual({ pastaId: 'p1' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Espalhar Aula de baixo' }));
+      await waitFor(() => expect(f.mock.calls.filter(([u, i]) => String(u).endsWith('/acervo/espalhar') && (i as RequestInit | undefined)?.body === JSON.stringify({ materialId: 'm7' }))).toHaveLength(1));
+    } finally {
+      restaurar();
+    }
+    try {
+      abrirPasta(pasta('p1', 'Treino', { deBaixo: true, dona: '1ª SB', podeMudar: false, espalhadaPor: '2º GB', espalhadaAquiId: 'e1' }));
+      await userEvent.click(await (await menu()).findByRole('menuitem', { name: 'Deixar de espalhar' }));
+      await waitFor(() => expect(chamadasA(f, 'DELETE /api/acervo/espalhados/e1')).toBe(1));
+    } finally {
+      restaurar();
+    }
+    // quem só lê não vê o botão no material
+    try {
+      abrirPasta(pasta('p1', 'Treino', { deBaixo: true, dona: '1ª SB', podeMudar: false }), { podeMontar: false, materiais: [material('m7', 'Aula de baixo', { deBaixo: true, podeMudar: false })] });
+      await screen.findByRole('heading', { name: 'Treino' });
+      expect(screen.queryByRole('button', { name: 'Espalhar Aula de baixo' })).toBeNull();
+    } finally {
+      restaurar();
+    }
   });
 });
