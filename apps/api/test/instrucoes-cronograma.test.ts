@@ -74,57 +74,57 @@ describe('o cronograma (6.88)', () => {
     expect(c.avisos).toEqual([]);
   });
 
-  it('material com link e com arquivo; baixar o arquivo de outra unidade é 403; arquivo grande e tipo errado são recusados com a frase', async () => {
+  // o material de arquivo saiu na 6.245.1 (só o do acervo entra); os que já existem seguem abrindo: aqui entram direto no banco
+  const arquivoAntigo = async (instrucaoId: string, nome = 'manual.pdf', bytes = 2000) => {
+    const arquivo = await inserir(api.banco, 'arquivo', { unidade_id: api.ids.secao, nome, tipo: 'application/pdf', tamanho: bytes, conteudo: new Uint8Array(bytes).fill(1) });
+    const material = await inserir(api.banco, 'instrucao_material', { instrucao_id: instrucaoId, titulo: 'Manual', arquivo_id: arquivo });
+    return { arquivo, material };
+  };
+  const doAcervo = async (titulo = 'Vídeo', link = 'https://exemplo.test/video') => {
+    const pasta = await inserir(api.banco, 'acervo_pasta', { unidade_id: api.ids.gb, nome: 'Salvamento' });
+    return inserir(api.banco, 'acervo_material', { pasta_id: pasta, unidade_id: api.ids.gb, titulo, link });
+  };
+
+  it('o material da instrução é o do acervo (título e link de lá); o antigo de arquivo segue abrindo; link solto e arquivo novo são recusados; baixar o arquivo de outra unidade é 403', async () => {
     await limpar();
     const i = await nova();
-    const link = await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, { titulo: 'Vídeo', link: 'https://exemplo.test/video' });
-    expect(link.status).toBe(201);
-    const arq = await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, arquivoDe('manual.pdf', 'application/pdf', 2000));
-    expect(arq.status, JSON.stringify(await arq.clone().json())).toBe(201);
-    const com = (await arq.json()) as Instrucao;
-    expect(com.materiais.map((m) => [m.titulo, m.link, m.arquivo?.nome])).toEqual([['Vídeo', 'https://exemplo.test/video', undefined], ['Manual', null, 'manual.pdf']]);
-    const arquivoId = com.materiais[1]!.arquivo!.id;
+    const doGb = await doAcervo();
+    const link = await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, { acervoMaterialId: doGb });
+    expect(link.status, JSON.stringify(await link.clone().json())).toBe(201);
+    const antigo = await arquivoAntigo(i.id);
+    const com = ((await (await api.pedir('gestorGb', 'GET', `${secao()}/instrucoes`)).json()) as Instrucao[]).find((x) => x.id === i.id)!;
+    expect(com.materiais.map((m) => [m.titulo, m.link, m.arquivo?.nome, m.acervoMaterialId, m.materialApagado])).toEqual([['Manual', null, 'manual.pdf', null, false], ['Vídeo', 'https://exemplo.test/video', undefined, doGb, false]]);
     // quem é da unidade baixa; quem é de outra unidade não
-    const baixou = await soldado.pedir('GET', `/api/arquivos/${arquivoId}`);
+    const baixou = await soldado.pedir('GET', `/api/arquivos/${antigo.arquivo}`);
     expect(baixou.status).toBe(200);
     expect(baixou.headers.get('content-type')).toBe('application/pdf');
     expect(baixou.headers.get('content-disposition')).toContain('manual.pdf');
     expect((await baixou.arrayBuffer()).byteLength).toBe(2000);
-    expect((await fora.pedir('GET', `/api/arquivos/${arquivoId}`)).status).toBe(403);
-    expect((await api.pedir('semPapel', 'GET', `/api/arquivos/${arquivoId}`)).status).toBe(403);
+    expect((await fora.pedir('GET', `/api/arquivos/${antigo.arquivo}`)).status).toBe(403);
+    expect((await api.pedir('semPapel', 'GET', `/api/arquivos/${antigo.arquivo}`)).status).toBe(403);
     expect((await soldado.pedir('GET', '/api/arquivos/00000000-0000-4000-8000-000000000000')).status).toBe(404);
-    // as recusas do depósito
-    const grande = await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, arquivoDe('grande.pdf', 'application/pdf', 4 * 1024 * 1024 + 1));
-    expect(grande.status).toBe(400);
-    expect(((await grande.json()) as { erro: string }).erro).toBe('O arquivo passa de 4 MB.');
-    // bem acima do limite, o pedido nem chega à rota: a mesma frase, com 413
-    const enorme = await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, arquivoDe('enorme.pdf', 'application/pdf', 5 * 1024 * 1024));
-    expect(enorme.status).toBe(413);
-    expect(((await enorme.json()) as { erro: string }).erro).toBe('O arquivo passa de 4 MB.');
-    const tipo = await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, arquivoDe('programa.exe', 'application/x-msdownload', 10));
-    expect(tipo.status).toBe(400);
-    expect(((await tipo.json()) as { erro: string }).erro).toBe('Este tipo de arquivo não é aceito. Envie PDF, Word, Excel, PowerPoint, JPG ou PNG.');
-    // link inválido; escalante não envia material
-    expect((await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, { titulo: 'Ruim', link: 'não é link' })).status).toBe(400);
-    expect((await api.pedir('escalante', 'POST', `/api/instrucoes/${i.id}/materiais`, { titulo: 'X', link: 'https://exemplo.test' })).status).toBe(403);
+    // link solto e arquivo novo não entram mais
+    expect((await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, { titulo: 'Vídeo', link: 'https://exemplo.test/video' })).status).toBe(400);
+    expect((await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, arquivoDe('manual.pdf', 'application/pdf', 2000))).status).toBe(400);
+    // escalante não monta o cronograma
+    expect((await api.pedir('escalante', 'POST', `/api/instrucoes/${i.id}/materiais`, { acervoMaterialId: doGb })).status).toBe(403);
     // tirar o material tira também o arquivo dele; a instrução fica
-    const idDoMaterial = com.materiais[1]!.id;
-    expect((await api.pedir('gestorGb', 'DELETE', `/api/materiais/${idDoMaterial}`)).status).toBe(200);
-    expect((await api.pedir('gestorGb', 'DELETE', `/api/materiais/${idDoMaterial}`)).status).toBe(404);
-    expect((await soldado.pedir('GET', `/api/arquivos/${arquivoId}`)).status).toBe(404);
+    expect((await api.pedir('gestorGb', 'DELETE', `/api/materiais/${antigo.material}`)).status).toBe(200);
+    expect((await api.pedir('gestorGb', 'DELETE', `/api/materiais/${antigo.material}`)).status).toBe(404);
+    expect((await soldado.pedir('GET', `/api/arquivos/${antigo.arquivo}`)).status).toBe(404);
   });
 
   it('o arquivo do material vai com ETag e cache que revalida sempre; com o ETag igual, 304 sem ler o conteúdo, e só para quem tem acesso (6.213)', async () => {
     await limpar();
     const i = await nova();
-    const com = (await (await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, arquivoDe('manual.pdf', 'application/pdf', 2000))).json()) as Instrucao;
-    const url = `/api/arquivos/${com.materiais[0]!.arquivo!.id}`;
+    const antigo = await arquivoAntigo(i.id);
+    const url = `/api/arquivos/${antigo.arquivo}`;
     const primeira = await soldado.pedir('GET', url);
     expect(primeira.status).toBe(200);
     expect(primeira.headers.get('cache-control')).toBe('private, no-cache');
     const etag = primeira.headers.get('etag')!;
     expect(etag).toBeTruthy();
-    expect(etag).not.toContain(com.materiais[0]!.arquivo!.id);
+    expect(etag).not.toContain(antigo.arquivo);
     const espiao = vi.spyOn(api.banco, 'query');
     const segunda = await soldado.pedir('GET', url, undefined, { 'If-None-Match': etag });
     expect(segunda.status).toBe(304);
@@ -138,21 +138,18 @@ describe('o cronograma (6.88)', () => {
     expect((await soldado.pedir('GET', url, undefined, { 'If-None-Match': '"outro"' })).status).toBe(200);
   });
 
-  it('o link só vale com http ou https; o tipo declarado não vence a extensão; o mesmo arquivo em dois materiais só sai com o último', async () => {
+  it('o link solto não vale mais (nem o que não é http); o mesmo arquivo antigo em dois materiais só sai com o último', async () => {
     await limpar();
     const i = await nova();
-    for (const ruim of ['javascript:alert(1)', 'data:text/html,<b>x</b>', 'ftp://exemplo.test/a']) {
+    for (const ruim of ['javascript:alert(1)', 'data:text/html,<b>x</b>', 'ftp://exemplo.test/a', 'https://exemplo.test/ok']) {
       expect((await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, { titulo: 'Ruim', link: ruim })).status, ruim).toBe(400);
     }
-    // um .exe com o tipo de PDF não entra; um .pdf sem tipo declarado entra
-    expect((await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, arquivoDe('programa.exe', 'application/pdf', 10))).status).toBe(400);
-    const com = (await (await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, arquivoDe('ok.pdf', '', 10))).json()) as Instrucao;
-    const arquivoId = com.materiais[0]!.arquivo!.id;
-    // dois materiais com o mesmo arquivo (pelo ramo arquivoId): tirar um não apaga o arquivo do outro
-    const dois = (await (await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, { titulo: 'Repetido', arquivoId })).json()) as Instrucao;
-    expect((await api.pedir('gestorGb', 'DELETE', `/api/materiais/${dois.materiais[1]!.id}`)).status).toBe(200);
-    expect((await soldado.pedir('GET', `/api/arquivos/${arquivoId}`)).status).toBe(200);
-    expect((await soldado.pedir('GET', `/api/arquivos/${arquivoId}`)).headers.get('x-content-type-options')).toBe('nosniff');
+    // dois materiais com o mesmo arquivo: tirar um não apaga o arquivo do outro
+    const um = await arquivoAntigo(i.id, 'ok.pdf', 10);
+    const dois = await inserir(api.banco, 'instrucao_material', { instrucao_id: i.id, titulo: 'Repetido', arquivo_id: um.arquivo });
+    expect((await api.pedir('gestorGb', 'DELETE', `/api/materiais/${dois}`)).status).toBe(200);
+    expect((await soldado.pedir('GET', `/api/arquivos/${um.arquivo}`)).status).toBe(200);
+    expect((await soldado.pedir('GET', `/api/arquivos/${um.arquivo}`)).headers.get('x-content-type-options')).toBe('nosniff');
   });
 
   it('o militar vê a instrução da lotação e, sem ela, a da unidade de cima', async () => {

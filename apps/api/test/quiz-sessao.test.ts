@@ -35,8 +35,8 @@ const pontos = async (nome: string) => (await api.banco.query<{ pontos: number; 
 beforeAll(async () => {
   api = await apiComQuiz(() => agora);
   const sb = api.ids.secao;
-  const t = ((await (await api.pedir('escalante', 'POST', '/api/quiz/temas', { nome: 'Salvamento', unidadeId: sb })).json()) as { id: string }).id;
-  baralho = ((await (await api.pedir('escalante', 'POST', '/api/quiz/baralhos', { temaId: t, nome: 'Abordagem' })).json()) as { id: string }).id;
+  const t = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${sb}/acervo/pastas`, { nome: 'Salvamento', pastaPaiId: null })).json()) as { id: string }).id;
+  baralho = ((await (await api.pedir('escalante', 'POST', '/api/quiz/baralhos', { pastaId: t, nome: 'Abordagem', unidadeId: sb })).json()) as { id: string }).id;
   for (let i = 1; i <= 4; i++) {
     expect((await api.pedir('escalante', 'POST', `/api/quiz/baralhos/${baralho}/cartoes`, { pergunta: `Pergunta ${i}`, a: 'Certa', b: 'Errada', c: null, d: null, certa: 'A', tempoSegundos: 20 })).status).toBe(201);
   }
@@ -232,8 +232,8 @@ describe('a pergunta que já saiu', () => {
   const NOVA = { pergunta: 'Pergunta 1 corrigida', a: 'Certa', b: 'Errada', c: null, d: null, certa: 'B', tempoSegundos: 20 };
 
   it('no ar não se muda nem se tira; depois, mudar ou tirar guarda o que foi respondido', async () => {
-    const tema = (await api.banco.query<{ id: string }>('select tema_id as id from quiz_baralho where id = $1', [baralho])).rows[0]!.id;
-    const outro = ((await (await api.pedir('escalante', 'POST', '/api/quiz/baralhos', { temaId: tema, nome: 'Duas' })).json()) as { id: string }).id;
+    const tema = (await api.banco.query<{ id: string }>('select pasta_id as id from quiz_baralho where id = $1', [baralho])).rows[0]!.id;
+    const outro = ((await (await api.pedir('escalante', 'POST', '/api/quiz/baralhos', { pastaId: tema, nome: 'Duas', unidadeId: api.ids.secao })).json()) as { id: string }).id;
     for (const n of [1, 2]) expect((await api.pedir('escalante', 'POST', `/api/quiz/baralhos/${outro}/cartoes`, { ...NOVA, pergunta: `Pergunta ${n}`, certa: 'A' })).status).toBe(201);
     const lidos = async () => (await (await api.pedir('escalante', 'GET', `/api/quiz/baralhos/${outro}`)).json()) as { baralho: { cartoes: number }; cartoes: { id: string; pergunta: string; certa: string }[] };
     const [um, dois] = (await lidos()).cartoes;

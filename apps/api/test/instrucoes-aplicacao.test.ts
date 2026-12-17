@@ -551,8 +551,6 @@ describe('as fotos da instrução (6.204)', () => {
     // a unidade do caminho tem de ser a da foto
     expect((await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.gb}/aplicacao/fotos/${id}`)).status).toBe(404);
     expect((await api.pedir('gestorGb', 'GET', `/api/arquivos/${await arquivoDaFoto(id)}`)).status).toBe(404);
-    // nem como material de uma instrução
-    expect((await api.pedir('gestorGb', 'POST', `/api/instrucoes/${daFoto}/materiais`, { titulo: 'x', arquivoId: await arquivoDaFoto(id) })).status).toBe(400);
   });
 
   it('o envio da foto recusa quem não registra, o dia que passou, o que não é imagem e o que passa de 4 MB', async () => {
@@ -607,10 +605,10 @@ describe('as fotos da instrução (6.204)', () => {
     const novembro = corpo({ instrucaoId: deNovembro, data: '2026-11-24' });
     expect((await enviarDe('gestorGb', await comFoto('gestorGb', novembro))).status).toBe(200);
     expect((await enviarDe('gestorGb', await comFoto('gestorGb', corpo()))).status).toBe(200);
-    const material = new FormData();
-    material.append('titulo', 'Manual');
-    material.append('arquivo', new File([new Uint8Array(10).fill(1)], 'manual.pdf', { type: 'application/pdf' }));
-    expect((await api.pedir('gestorGb', 'POST', `/api/instrucoes/${deNovembro}/materiais`, material)).status).toBe(201);
+    // um material antigo, de arquivo (o envio de arquivo saiu na 6.245.1, mas os que já existem seguem): entra direto no banco
+    const unidadeDaInstrucao = (await api.banco.query<{ unidade_id: string }>('select unidade_id from instrucao where id = $1', [deNovembro])).rows[0]!.unidade_id;
+    const arquivoDoMaterial = await inserir(api.banco, 'arquivo', { unidade_id: unidadeDaInstrucao, nome: 'manual.pdf', tipo: 'application/pdf', tamanho: 10, conteudo: new Uint8Array(10).fill(1) });
+    await inserir(api.banco, 'instrucao_material', { instrucao_id: deNovembro, titulo: 'Manual', arquivo_id: arquivoDoMaterial });
     const doMaterial = (await api.banco.query<{ arquivo_id: string }>('select arquivo_id from instrucao_material where instrucao_id = $1', [deNovembro])).rows[0]!.arquivo_id;
 
     // o gestor da seção, sem a competência, não zera nem vê a conta (o do 2º GB a herda da SICT, que é de baixo dele: o poder da competência sobe até o alcance, 6.104)

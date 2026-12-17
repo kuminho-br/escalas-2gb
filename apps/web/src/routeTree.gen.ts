@@ -51,6 +51,7 @@ import { Route as AppEscalasIndexRouteImport } from './routes/_app/escalas/index
 import { Route as AppEscalasIdRouteImport } from './routes/_app/escalas/$id'
 import { Route as AppGuarnicoesIndexRouteImport } from './routes/_app/guarnicoes/index'
 import { Route as AppGuarnicoesIdRouteImport } from './routes/_app/guarnicoes/$id'
+import { Route as AppInstrucoesAcervoRouteImport } from './routes/_app/instrucoes_.acervo'
 import { Route as AppInstrucoesCronogramaRouteImport } from './routes/_app/instrucoes_.cronograma'
 import { Route as AppInstrucoesPainelRouteImport } from './routes/_app/instrucoes_.painel'
 import { Route as AppInstrucoesRegistrarRouteImport } from './routes/_app/instrucoes_.registrar'
@@ -296,6 +297,11 @@ const AppGuarnicoesIdRoute = AppGuarnicoesIdRouteImport.update({
   path: '/guarnicoes/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppInstrucoesAcervoRoute = AppInstrucoesAcervoRouteImport.update({
+  id: '/instrucoes_/acervo',
+  path: '/instrucoes/acervo',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppInstrucoesCronogramaRoute = AppInstrucoesCronogramaRouteImport.update({
   id: '/instrucoes_/cronograma',
   path: '/instrucoes/cronograma',
@@ -508,6 +514,7 @@ export interface FileRoutesByFullPath {
   '/escalas-da-corporacao/$id': typeof AppEscalasDaCorporacaoIdRoute
   '/escalas/$id': typeof AppEscalasIdRoute
   '/guarnicoes/$id': typeof AppGuarnicoesIdRoute
+  '/instrucoes/acervo': typeof AppInstrucoesAcervoRoute
   '/instrucoes/cronograma': typeof AppInstrucoesCronogramaRoute
   '/instrucoes/painel': typeof AppInstrucoesPainelRoute
   '/instrucoes/registrar': typeof AppInstrucoesRegistrarRoute
@@ -580,6 +587,7 @@ export interface FileRoutesByTo {
   '/escalas-da-corporacao/$id': typeof AppEscalasDaCorporacaoIdRoute
   '/escalas/$id': typeof AppEscalasIdRoute
   '/guarnicoes/$id': typeof AppGuarnicoesIdRoute
+  '/instrucoes/acervo': typeof AppInstrucoesAcervoRoute
   '/instrucoes/cronograma': typeof AppInstrucoesCronogramaRoute
   '/instrucoes/painel': typeof AppInstrucoesPainelRoute
   '/instrucoes/registrar': typeof AppInstrucoesRegistrarRoute
@@ -657,6 +665,7 @@ export interface FileRoutesById {
   '/_app/escalas-da-corporacao_/$id': typeof AppEscalasDaCorporacaoIdRoute
   '/_app/escalas/$id': typeof AppEscalasIdRoute
   '/_app/guarnicoes/$id': typeof AppGuarnicoesIdRoute
+  '/_app/instrucoes_/acervo': typeof AppInstrucoesAcervoRoute
   '/_app/instrucoes_/cronograma': typeof AppInstrucoesCronogramaRoute
   '/_app/instrucoes_/painel': typeof AppInstrucoesPainelRoute
   '/_app/instrucoes_/registrar': typeof AppInstrucoesRegistrarRoute
@@ -735,6 +744,7 @@ export interface FileRouteTypes {
     | '/escalas-da-corporacao/$id'
     | '/escalas/$id'
     | '/guarnicoes/$id'
+    | '/instrucoes/acervo'
     | '/instrucoes/cronograma'
     | '/instrucoes/painel'
     | '/instrucoes/registrar'
@@ -807,6 +817,7 @@ export interface FileRouteTypes {
     | '/escalas-da-corporacao/$id'
     | '/escalas/$id'
     | '/guarnicoes/$id'
+    | '/instrucoes/acervo'
     | '/instrucoes/cronograma'
     | '/instrucoes/painel'
     | '/instrucoes/registrar'
@@ -883,6 +894,7 @@ export interface FileRouteTypes {
     | '/_app/escalas-da-corporacao_/$id'
     | '/_app/escalas/$id'
     | '/_app/guarnicoes/$id'
+    | '/_app/instrucoes_/acervo'
     | '/_app/instrucoes_/cronograma'
     | '/_app/instrucoes_/painel'
     | '/_app/instrucoes_/registrar'
@@ -1226,6 +1238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGuarnicoesIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/instrucoes_/acervo': {
+      id: '/_app/instrucoes_/acervo'
+      path: '/instrucoes/acervo'
+      fullPath: '/instrucoes/acervo'
+      preLoaderRoute: typeof AppInstrucoesAcervoRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/instrucoes_/cronograma': {
       id: '/_app/instrucoes_/cronograma'
       path: '/instrucoes/cronograma'
@@ -1549,6 +1568,7 @@ interface AppRouteChildren {
   AppDestaquesEnquetesRoute: typeof AppDestaquesEnquetesRoute
   AppEscalasDaCorporacaoIdRoute: typeof AppEscalasDaCorporacaoIdRoute
   AppGuarnicoesIdRoute: typeof AppGuarnicoesIdRoute
+  AppInstrucoesAcervoRoute: typeof AppInstrucoesAcervoRoute
   AppInstrucoesCronogramaRoute: typeof AppInstrucoesCronogramaRoute
   AppInstrucoesPainelRoute: typeof AppInstrucoesPainelRoute
   AppInstrucoesRegistrarRoute: typeof AppInstrucoesRegistrarRoute
@@ -1613,6 +1633,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppDestaquesEnquetesRoute: AppDestaquesEnquetesRoute,
   AppEscalasDaCorporacaoIdRoute: AppEscalasDaCorporacaoIdRoute,
   AppGuarnicoesIdRoute: AppGuarnicoesIdRoute,
+  AppInstrucoesAcervoRoute: AppInstrucoesAcervoRoute,
   AppInstrucoesCronogramaRoute: AppInstrucoesCronogramaRoute,
   AppInstrucoesPainelRoute: AppInstrucoesPainelRoute,
   AppInstrucoesRegistrarRoute: AppInstrucoesRegistrarRoute,

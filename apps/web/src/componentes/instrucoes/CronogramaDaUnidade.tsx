@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AVISO_PERIODO_CRUZADO, EXTENSOES_DO_ARQUIVO, LIMITE_DO_ARQUIVO, MSG_ARQUIVO_GRANDE, MSG_ARQUIVO_TIPO, type Instrucao } from 'contratos';
+import { AVISO_PERIODO_CRUZADO, type Instrucao } from 'contratos';
 import { CircleAlert, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { camposDe, foiCancelado, mensagemDe } from '@/api/cliente';
-import { adicionarLink, alterarInstrucao, apagarInstrucao, consultaConfigDoAdjunto, consultaCronograma, criarInstrucao, enviarMaterial, escolherFuncaoDoAdjunto, tirarMaterial } from '@/api/instrucoes';
+import { alterarInstrucao, apagarInstrucao, consultaConfigDoAdjunto, consultaCronograma, criarInstrucao, escolherFuncaoDoAdjunto, juntarMaterialDoAcervo, tirarMaterial } from '@/api/instrucoes';
 import { consultaFuncoes } from '@/api/guarnicoes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { ZeramentoDasFotos } from '@/componentes/instrucoes/ZeramentoDasFotos';
@@ -15,7 +15,7 @@ import { useTravadoPor } from '@/api/travas';
 import { AreaTravada } from '@/componentes/AreaTravada';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { Button } from '@/componentes/ui/button';
-import { EnvioDeArquivo } from '@/componentes/ui/envio-de-arquivo';
+import { EscolherDoAcervo } from '@/componentes/instrucoes/EscolherDoAcervo';
 import { Input } from '@/componentes/ui/input';
 import { Textarea } from '@/componentes/ui/textarea';
 import { periodoCurto, somarDiasDe } from '@/lib/instrucoes';
@@ -25,7 +25,6 @@ import { cn } from '@/lib/utils';
 type Form = { titulo: string; inicio: string; fim: string; objetivo: string; quemMinistra: string };
 const VAZIO: Form = { titulo: '', inicio: '', fim: '', objetivo: '', quemMinistra: '' };
 const deInstrucao = (i: Instrucao): Form => ({ titulo: i.titulo, inicio: i.inicio, fim: i.fim, objetivo: i.objetivo, quemMinistra: i.quemMinistra });
-const extensaoDe = (nome: string) => nome.toLowerCase().split('.').at(-1) ?? '';
 
 /**
  * O cronograma (6.88, para a gestão da unidade): uma lista por período à esquerda e o formulário ao lado (no celular, em tela cheia com a volta). "Nova instrução", o material com "Enviar arquivo" ou "Adicionar link"
@@ -179,35 +178,18 @@ function FuncaoDoAdjunto({ unidadeId }: { unidadeId: string }) {
   );
 }
 
-/** O material de uma instrução já salva: a lista (com "Tirar"), "Enviar arquivo" e "Adicionar link". */
+/** O material de uma instrução já salva: a lista (com "Tirar") e "Escolher do acervo" (6.245.1: link solto e arquivo novo saíram; os que já existem seguem na lista). */
 function MaterialDaInstrucaoNoForm({ instrucao }: { instrucao: Instrucao }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const { salvando, travar } = useTrava();
-  const [modo, setModo] = useState<'arquivo' | 'link'>('arquivo');
-  const [titulo, setTitulo] = useState('');
-  const [link, setLink] = useState('');
-  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [escolhendo, setEscolhendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const escolherArquivo = (a: File | null) => {
-    setErro(null);
-    setArquivo(a);
-    // a conferência antes de enviar: o tamanho e o tipo (a API confere de novo)
-    if (a && a.size > LIMITE_DO_ARQUIVO) setErro(MSG_ARQUIVO_GRANDE);
-    else if (a && !(EXTENSOES_DO_ARQUIVO as readonly string[]).includes(extensaoDe(a.name))) setErro(MSG_ARQUIVO_TIPO);
-  };
-  const juntar = travar(async () => {
+  const juntar = travar(async (materialId: string) => {
     setErro(null);
     try {
-      if (modo === 'arquivo') {
-        if (!arquivo || erro) return;
-        await enviarMaterial(queryClient, instrucao.id, titulo.trim(), arquivo);
-      } else {
-        await adicionarLink(queryClient, instrucao.id, { titulo: titulo.trim(), link: link.trim() });
-      }
-      setTitulo('');
-      setLink('');
-      setArquivo(null);
+      await juntarMaterialDoAcervo(queryClient, instrucao.id, materialId);
+      setEscolhendo(false);
       avisar({ texto: 'Material juntado.' });
     } catch (e) {
       if (!foiCancelado(e)) setErro(mensagemDe(e));
@@ -227,24 +209,14 @@ function MaterialDaInstrucaoNoForm({ instrucao }: { instrucao: Instrucao }) {
       <ul className="grid gap-2">
         {instrucao.materiais.map((m) => (
           <li key={m.id} className="flex items-center gap-2 rounded-controle border border-linha px-3 py-1.5">
-            <span className="min-w-0 flex-1 text-corpo"><b className="font-semibold">{m.titulo}</b> <small className="text-apagado">{m.link ? 'Link' : m.arquivo ? `Arquivo: ${m.arquivo.nome}` : 'Arquivo removido'}</small></span>
+            <span className="min-w-0 flex-1 text-corpo"><b className="font-semibold">{m.titulo}</b> <small className="text-apagado">{m.link ? 'Link' : m.arquivo ? `Arquivo: ${m.arquivo.nome}` : m.materialApagado ? 'Material apagado' : 'Arquivo removido'}</small></span>
             <Button type="button" variant="discreto" size="icon-sm" className="max-sm:size-11" aria-label={`Tirar o material ${m.titulo}`} disabled={salvando} onClick={() => void tirar(m.id)}><Trash2 aria-hidden /></Button>
           </li>
         ))}
       </ul>
-      <div role="group" aria-label="Como juntar" className="inline-flex w-fit overflow-hidden rounded-controle border border-encaixe">
-        {(['arquivo', 'link'] as const).map((m) => (
-          <button key={m} type="button" aria-pressed={modo === m} onClick={() => { setModo(m); setErro(null); }} className="h-9 bg-superficie px-3 text-corpo font-medium aria-pressed:bg-tinta aria-pressed:text-superficie max-sm:h-11">{m === 'arquivo' ? 'Enviar arquivo' : 'Adicionar link'}</button>
-        ))}
-      </div>
-      <Campo id="mat-titulo" rotulo="Título do material"><Input id="mat-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={200} /></Campo>
-      {modo === 'arquivo' ? (
-        <EnvioDeArquivo id="mat-arquivo" rotulo="Arquivo (até 4 MB)" accept=".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png" arquivo={arquivo} aoEscolher={escolherArquivo} />
-      ) : (
-        <Campo id="mat-link" rotulo="Link"><Input id="mat-link" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" /></Campo>
-      )}
       {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
-      <div><Button type="button" variant="secundario" className="max-sm:min-h-11" disabled={salvando || !titulo.trim() || (modo === 'arquivo' ? !arquivo || !!erro : !link.trim())} onClick={() => void juntar()}>Juntar o material</Button></div>
+      <div><Button type="button" variant="secundario" className="max-sm:min-h-11" disabled={salvando} onClick={() => setEscolhendo(true)}>Escolher do acervo</Button></div>
+      {escolhendo && <EscolherDoAcervo unidadeId={instrucao.unidade.id} desabilitado={salvando} aoEscolher={(id) => juntar(id)} aoFechar={() => setEscolhendo(false)} />}
     </fieldset>
   );
 }

@@ -1,10 +1,10 @@
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { MSG_SALA_ABERTA, type EstadoDaSessao, type SalaAberta, type TemaDoQuiz } from 'contratos';
+import { MSG_SALA_ABERTA, type EstadoDaSessao, type GrupoDeBaralhos, type SalaAberta } from 'contratos';
 import { useState } from 'react';
 import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaMinhasInstrucoes } from '@/api/instrucoes';
-import { abrirSala, consultaSalasAbertas, consultaTema, consultaTemas } from '@/api/quiz';
+import { abrirSala, consultaBaralhosParaConduzir, consultaSalasAbertas } from '@/api/quiz';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { Espera } from '@/componentes/resposta/Espera';
 import { useAviso } from '@/componentes/resposta/useAviso';
@@ -61,24 +61,23 @@ function Sala({ s }: { s: SalaAberta }) {
 }
 
 function Abrir({ unidadeId }: { unidadeId: string }) {
-  const temas = useQuery(consultaTemas(unidadeId));
-  // quem não pode conduzir nesta unidade recebe a recusa dos temas: a parte inteira não aparece
-  if (!temas.data) return null;
-  return <Baralhos temas={temas.data} />;
+  const grupos = useQuery(consultaBaralhosParaConduzir(unidadeId));
+  // quem não pode conduzir nesta unidade recebe a recusa dos baralhos: a parte inteira não aparece
+  if (!grupos.data) return null;
+  return <Baralhos grupos={grupos.data} />;
 }
 
-function Baralhos({ temas }: { temas: TemaDoQuiz[] }) {
+function Baralhos({ grupos }: { grupos: GrupoDeBaralhos[] }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const avisar = useAviso();
   const confirmar = useConfirmar();
   const { salvando, travar } = useTrava();
-  const detalhes = useQueries({ queries: temas.filter((t) => t.baralhos > 0).map((t) => consultaTema(t.id)) });
   const vigentes = useQuery(consultaMinhasInstrucoes()).data?.vigentes ?? [];
   // sem escolha, a primeira instrução vigente: o horário dela decide quem está de serviço
   const [escolha, setEscolha] = useState<string | null>(null);
   const instrucaoId = escolha ?? vigentes[0]?.id ?? '';
-  /** `cuida`: quem cuida da Instrução do tema pode encerrar a sala que ficou aberta (esquecida, ou o celular de quem conduzia morreu). */
+  /** `cuida`: quem cuida da Instrução da unidade pode encerrar a sala que ficou aberta (esquecida, ou o celular de quem conduzia morreu). */
   const abrir = travar(async (baralhoId: string, cuida: boolean) => {
     const pedido = { baralhoId, ...(instrucaoId ? { instrucaoId } : {}) };
     const entrar = ({ id }: { id: string }) => navigate({ to: '/quiz/conduzir/$id', params: { id } });
@@ -94,7 +93,6 @@ function Baralhos({ temas }: { temas: TemaDoQuiz[] }) {
       if (!foiCancelado(e)) avisar({ texto: mensagemDe(e), erro: true });
     }
   });
-  const comBaralhos = detalhes.flatMap((d) => (d.data ? [d.data] : []));
   return (
     <section aria-labelledby="abrir-sala" className="grid gap-3">
       <h2 id="abrir-sala" className="font-cond text-bloco font-semibold">Abrir uma sala</h2>
@@ -108,11 +106,10 @@ function Baralhos({ temas }: { temas: TemaDoQuiz[] }) {
           </select>
         </label>
       )}
-      {temas.every((t) => t.baralhos === 0) && <p className="text-corpo text-apagado">Nenhum baralho no acervo desta unidade ainda.</p>}
-      {detalhes.some((d) => d.isPending) && <Espera />}
-      {comBaralhos.map((t) => (
-        <div key={t.id} className="grid gap-2">
-          <h3 className="font-cond text-nome font-semibold">{t.nome}</h3>
+      {grupos.length === 0 && <p className="text-corpo text-apagado">Nenhum baralho no acervo desta unidade ainda.</p>}
+      {grupos.map((t) => (
+        <div key={t.pastaId} className="grid gap-2">
+          <h3 className="font-cond text-nome font-semibold">{t.pasta}</h3>
           <ul className="divide-y divide-linha rounded-superficie border border-linha bg-superficie">
             {t.baralhos.map((b) => (
               <li key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">

@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AvancoDaSessao, BaralhoDeBaixo, BaralhoDoQuiz, CartaoDoQuiz, DadosCartao, DeficienciasDoQuiz, EstadoDoQuiz, MilitarDoQuiz, NovaSessaoDoQuiz, NovoBaralho, NovoTema, PreviaDaPlanilha, RespostaDoQuiz, SalaAberta, TelaDoQuiz, TemaDoQuiz, TemaDoQuizComBaralhos } from 'contratos';
+import type { AvancoDaSessao, BaralhoDeBaixo, BaralhoDoQuiz, CartaoDoQuiz, DadosCartao, DeficienciasDoQuiz, EstadoDoQuiz, MilitarDoQuiz, GrupoDeBaralhos, NovaSessaoDoQuiz, NovoBaralho, PreviaDaPlanilha, RespostaDoQuiz, SalaAberta, TelaDoQuiz } from 'contratos';
 import { baixarPorGet, ErroApi, enviarArquivo, pedir } from './cliente';
 
 // O quiz da instrução (6.118). Toda gravação invalida `['quiz']`.
@@ -19,9 +19,8 @@ export const consultaEstado = (id: string, para: TelaDoQuiz) =>
 
 /** As salas abertas que a pessoa vê (as que conduz, as em que entrou e as de quem está de serviço no horário). */
 export const consultaSalasAbertas = () => queryOptions({ queryKey: ['quiz', 'salas-abertas'], queryFn: () => pedir<SalaAberta[]>('GET', '/api/quiz/salas-abertas'), refetchInterval: 10_000, retry: false });
-/** Os temas da unidade, para quem pode conduzir (403 para os outros). */
-export const consultaTemas = (unidadeId: string) => queryOptions({ queryKey: ['quiz', 'temas', unidadeId], queryFn: () => pedir<TemaDoQuiz[]>('GET', `/api/quiz/temas?unidade=${unidadeId}`), retry: false });
-export const consultaTema = (id: string) => queryOptions({ queryKey: ['quiz', 'tema', id], queryFn: () => pedir<TemaDoQuizComBaralhos>('GET', `/api/quiz/temas/${id}`), retry: false });
+/** Os baralhos que a unidade vê (os dela e os de cima), por pasta do acervo, para quem pode conduzir (403 para os outros). */
+export const consultaBaralhosParaConduzir = (unidadeId: string) => queryOptions({ queryKey: ['quiz', 'baralhos', unidadeId], queryFn: () => pedir<GrupoDeBaralhos[]>('GET', `/api/quiz/baralhos?unidade=${unidadeId}`), retry: false });
 /** Entrar na sala: gravar de novo não muda nada (a API aceita quem já entrou). */
 export const consultaEntrada = (id: string) =>
   queryOptions({ queryKey: ['quiz', 'entrada', id], queryFn: async () => (await pedir<null>('POST', `/api/quiz/sessoes/${id}/entrar`), true), retry: false, staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false });
@@ -41,14 +40,13 @@ export const responderQuiz = (qc: QueryClient, id: string, d: RespostaDoQuiz) =>
 
 // O acervo, a planilha e as deficiências (Task 5).
 export const consultaBaralho = (id: string) => queryOptions({ queryKey: ['quiz', 'baralho', id], queryFn: () => pedir<{ baralho: BaralhoDoQuiz; cartoes: CartaoDoQuiz[] }>('GET', `/api/quiz/baralhos/${id}`) });
-export const consultaDeBaixo = (temaId: string) => queryOptions({ queryKey: ['quiz', 'de-baixo', temaId], queryFn: () => pedir<BaralhoDeBaixo[]>('GET', `/api/quiz/baralhos-de-baixo?temaId=${temaId}`), retry: false });
+export const consultaDeBaixo = (pastaId: string, unidadeId: string) => queryOptions({ queryKey: ['quiz', 'de-baixo', pastaId, unidadeId], queryFn: () => pedir<BaralhoDeBaixo[]>('GET', `/api/quiz/baralhos-de-baixo?pastaId=${pastaId}&unidade=${unidadeId}`), retry: false });
 export const consultaDeficiencias = (militarId: string | undefined) => queryOptions({ queryKey: ['quiz', 'deficiencias', militarId ?? ''], queryFn: () => pedir<DeficienciasDoQuiz>('GET', `/api/quiz/deficiencias${militarId ? `?militarId=${militarId}` : ''}`), retry: false });
 /** Quem já respondeu, para quem cuida da Instrução escolher (403 para os outros). */
 export const consultaMilitaresDoQuiz = (unidadeId: string) => queryOptions({ queryKey: ['quiz', 'militares', unidadeId], queryFn: () => pedir<MilitarDoQuiz[]>('GET', `/api/quiz/deficiencias/militares?unidade=${unidadeId}`), retry: false });
 
-export const criarTema = (qc: QueryClient, d: NovoTema) => gravando(qc, pedir<{ id: string }>('POST', '/api/quiz/temas', d));
 export const criarBaralho = (qc: QueryClient, d: NovoBaralho) => gravando(qc, pedir<{ id: string }>('POST', '/api/quiz/baralhos', d));
-export const copiarBaralho = (qc: QueryClient, id: string, temaId: string) => gravando(qc, pedir<{ id: string }>('POST', `/api/quiz/baralhos/${id}/copiar`, { temaId }));
+export const copiarBaralho = (qc: QueryClient, id: string, pastaId: string, unidadeId: string) => gravando(qc, pedir<{ id: string }>('POST', `/api/quiz/baralhos/${id}/copiar`, { pastaId, unidadeId }));
 export const criarCartao = (qc: QueryClient, baralhoId: string, d: DadosCartao) => gravando(qc, pedir<{ id: string }>('POST', `/api/quiz/baralhos/${baralhoId}/cartoes`, d));
 export const mudarCartao = (qc: QueryClient, id: string, d: DadosCartao) => gravando(qc, pedir<null>('PATCH', `/api/quiz/cartoes/${id}`, d));
 export const apagarCartao = (qc: QueryClient, id: string) => gravando(qc, pedir<null>('DELETE', `/api/quiz/cartoes/${id}`));

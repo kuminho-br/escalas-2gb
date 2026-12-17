@@ -35,8 +35,8 @@ export const registrarLeituraDe = (qc: QueryClient, id: string, militarId: strin
 export const criarInstrucao = (qc: QueryClient, unidadeId: string, d: NovaInstrucao) => gravando(qc, pedir<Instrucao>('POST', `/api/unidades/${unidadeId}/instrucoes`, d));
 export const alterarInstrucao = (qc: QueryClient, id: string, d: AlteracaoDaInstrucao) => gravando(qc, pedir<Instrucao>('PATCH', `/api/instrucoes/${id}`, d));
 export const apagarInstrucao = (qc: QueryClient, id: string) => gravando(qc, pedir<{ id: string }>('DELETE', `/api/instrucoes/${id}`));
-export const adicionarLink = (qc: QueryClient, id: string, d: Extract<MaterialNovo, { link: string }>) => gravando(qc, pedir<Instrucao>('POST', `/api/instrucoes/${id}/materiais`, d));
-export const enviarMaterial = (qc: QueryClient, id: string, titulo: string, arquivo: File) => gravando(qc, enviarArquivo<Instrucao>(`/api/instrucoes/${id}/materiais`, arquivo, { titulo }));
+/** Junta à instrução um material do acervo (6.245.1): link solto e arquivo novo não entram mais. */
+export const juntarMaterialDoAcervo = (qc: QueryClient, id: string, acervoMaterialId: string) => gravando(qc, pedir<Instrucao>('POST', `/api/instrucoes/${id}/materiais`, { acervoMaterialId }));
 export const tirarMaterial = (qc: QueryClient, id: string) => gravando(qc, pedir<Instrucao>('DELETE', `/api/materiais/${id}`));
 export const escolherFuncaoDoAdjunto = (qc: QueryClient, unidadeId: string, funcaoAdjuntoId: string | null) => gravando(qc, pedir<ConfigDoAdjunto>('PUT', `/api/unidades/${unidadeId}/instrucoes/config`, { funcaoAdjuntoId }));
 export const enviarRegistro = (qc: QueryClient, unidadeId: string, d: NovoRegistroDoAdjunto) => gravando(qc, pedir<AplicacaoDoDia>('PUT', `/api/unidades/${unidadeId}/aplicacao`, d));

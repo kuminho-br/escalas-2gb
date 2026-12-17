@@ -9,7 +9,7 @@ const QUANTAS = 5;
 
 /** As respostas já fechadas do militar `$1` desde há `$2` meses antes de `$3`, com a pergunta e o tema. */
 const RESPOSTAS = `from quiz_resposta r join quiz_sessao s on s.id = r.sessao_id join quiz_cartao k on k.id = r.cartao_id
-  join quiz_baralho b on b.id = k.baralho_id join quiz_tema t on t.id = b.tema_id
+  join quiz_baralho b on b.id = k.baralho_id join acervo_pasta t on t.id = b.pasta_id
   where r.militar_id = $1 and r.em >= $3::timestamptz - make_interval(months => $2) and not (s.estado = 'pergunta_no_ar' and s.cartao_atual_id = r.cartao_id)`;
 
 export async function lerDeficiencias(c: Consulta, militarId: string, meses: number, agora: Date): Promise<DeficienciasDoQuiz | null> {
