@@ -63,7 +63,7 @@ function LinhaDaFuncao({ linha }: { linha: LinhaDaFuncaoNaCorporacao }) {
         <span className="font-cond text-apoio font-medium text-apagado">{linha.posto}</span>
         <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 font-cond font-semibold">
           <span role="img" aria-label={linha.servico.nome} title={linha.servico.nome} className="flex">
-            <QuadradoDaCor cor={linha.servico.cor} className="size-2 rounded-xs" />
+            <QuadradoDaCor cor={linha.servico.cor} ajustada className="size-2 rounded-xs" />
           </span>
           <span className="truncate">{linha.nomeGuerra}</span>
           {/* quem entrou por permuta (6.181, decisão E): o documento já dizia; a tela passa a dizer ao lado do nome (13 px: nenhum texto do sistema fica abaixo disso) */}

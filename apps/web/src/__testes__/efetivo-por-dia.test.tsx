@@ -220,7 +220,7 @@ describe('efetivo por dia: a linha do tempo', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
     expect(alfa).toHaveAttribute('data-placa');
-    expect((alfa.querySelector('[data-faixa-servico]') as HTMLElement).style.backgroundColor).toBe('rgb(47, 143, 91)');
+    expect((alfa.querySelector('[data-faixa-servico]') as HTMLElement).style.backgroundColor).toBe('rgb(42, 129, 82)'); // 6.240: a cor ajustada do verde do Pronto (#2F8F5B → #2A8152)
     expect(within(alfa).getByText('Pronto').closest('[data-selo-servico]')).not.toBeNull();
   });
 

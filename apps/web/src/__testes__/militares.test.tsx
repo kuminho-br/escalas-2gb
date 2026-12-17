@@ -5,6 +5,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { atualizarMilitares } from '@/api/militares';
 import { hoje, mesAtual, somarDias } from '@/lib/meses';
+import { CANAL_ENTRE_ABAS } from '@/lib/consultas';
 import { abrir, chamadasA, corpoEnviado, escolherNaArvore, EU_EXEMPLO, nosDaArvore, simularApi, trava, responderConfirmacao } from './apoio';
 
 /** Uma equipe do Pronto do cadastro (6.64), herdada da corporação. */
@@ -1487,6 +1488,51 @@ describe('o rastreio da ficha: acabamento (6.16, Task 4)', () => {
     expect(caixa.getByRole('button', { name: 'Salvar' })).toBeDisabled();
     expect(caixa.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
     expect(chamadasA(f, 'POST /api/militares/m1/situacao')).toBe(0);
+  });
+
+  // 6.240: o "Tentar de novo" que dá certo leva a lista de volta: o Salvar liga e o envio leva o id da equipe (e não null)
+  it('6.240: "Tentar de novo" que dá certo: o Salvar liga e o envio leva o id da equipe', async () => {
+    let falhar = true;
+    const f = comRastreio([{ ...periodo('r1', somarDias(hoje(), -30), null, 'QBMG', 'Ativa'), equipe: 'Alfa', jornada: 'pronto' as const }], { 'GET /api/unidades/u-1sb/equipes': { status: 500, corpo: { erro: 'Falhou.' } }, 'POST /api/militares/m1/situacao': { status: 200, corpo: FICHA } });
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+      if (url.includes('/api/unidades/u-1sb/equipes') && !falhar) return new Response(JSON.stringify([EQUIPE('e-alfa', 'Alfa', 1), EQUIPE('e-bravo', 'Bravo', 2)]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return original(entrada, init);
+    });
+    const caixa = await abrirAlterar();
+    expect(await caixa.findByText('Não deu para carregar a lista. Recarregue a página.')).toBeInTheDocument();
+    expect(caixa.getByRole('button', { name: 'Salvar' })).toBeDisabled();
+    falhar = false;
+    await userEvent.click(caixa.getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(caixa.getByRole('button', { name: 'Salvar' })).toBeEnabled());
+    expect(caixa.queryByText('Não deu para carregar a lista. Recarregue a página.')).toBeNull();
+    await userEvent.click(caixa.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/militares/m1/situacao')).toMatchObject({ equipeId: 'e-alfa' }));
+  });
+
+  // 6.240: a lista já carregada vale; uma releitura em segundo plano que falha (aqui, o aviso de outra aba de que algo foi gravado) não desliga o Salvar
+  it('6.240: a atualização em segundo plano falha com a lista já carregada: o Salvar continua ligado', async () => {
+    let falhar = false;
+    const f = comRastreio([{ ...periodo('r1', somarDias(hoje(), -30), null, 'QBMG', 'Ativa'), equipe: 'Alfa', jornada: 'pronto' as const }], { 'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [EQUIPE('e-alfa', 'Alfa', 1)] }, 'POST /api/militares/m1/situacao': { status: 200, corpo: FICHA } });
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+      if (url.includes('/api/unidades/u-1sb/equipes') && falhar) return new Response(JSON.stringify({ erro: 'Falhou.' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+      return original(entrada, init);
+    });
+    const caixa = await abrirAlterar();
+    await waitFor(() => expect(caixa.getByRole('button', { name: 'Salvar' })).toBeEnabled());
+    expect((caixa.getByLabelText('Equipe') as HTMLSelectElement).value).toBe('e-alfa');
+    const antes = chamadasA(f, 'GET /api/unidades/u-1sb/equipes');
+    falhar = true;
+    const ponta = new BroadcastChannel(CANAL_ENTRE_ABAS);
+    ponta.postMessage({ tipo: 'gravou' });
+    ponta.close();
+    await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-1sb/equipes')).toBeGreaterThan(antes));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(caixa.getByRole('button', { name: 'Salvar' })).toBeEnabled();
+    expect((caixa.getByLabelText('Equipe') as HTMLSelectElement).value).toBe('e-alfa');
   });
 
   it('6.227: enquanto as equipes da lotação carregam, o "Salvar" fica desligado (senão o militar perderia a equipe), e liga quando elas chegam', async () => {

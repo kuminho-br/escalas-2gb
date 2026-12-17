@@ -49,7 +49,7 @@ export function rotasDoLaboratorioSobreOEspelho(dep: { banco: Banco; auth: Auth;
   const comAuth = { banco: espelho, auth: authDoLaboratorio(dep.banco, dep.auth) };
   // quem é o perfil em uso (o site pergunta como no real); a troca de senha não existe no Laboratório
   lab.all('/eu/senha', (c) => c.json({ erro: 'Não encontrado.' }, 404));
-  lab.route('/eu', rotasEu(comAuth.banco, comAuth.auth));
+  lab.route('/eu', rotasEu(comAuth.banco, comAuth.auth, { noReal: false }));
   montarRotasDoSistema(lab, comAuth, { agora: dep.agora, limiteDeBuscas: dep.limiteDeBuscas, noReal: false }, '/');
   return lab;
 }

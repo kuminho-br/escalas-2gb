@@ -13,6 +13,7 @@ import { ImagensDosModulos } from '@/componentes/configuracoes/ImagensDosModulos
 import { ModulosEmEvidencia } from '@/componentes/configuracoes/ModulosEmEvidencia';
 import { Postos } from '@/componentes/configuracoes/Postos';
 import { QuemVeOQue } from '@/componentes/configuracoes/QuemVeOQue';
+import { SituacaoDosModulos } from '@/componentes/configuracoes/SituacaoDosModulos';
 import { SituacoesDoMilitar } from '@/componentes/configuracoes/SituacoesDoMilitar';
 import { TrafegoDoBanco } from '@/componentes/configuracoes/TrafegoDoBanco';
 import { TravasDaUnidade } from '@/componentes/configuracoes/TravasDaUnidade';
@@ -98,6 +99,11 @@ function Configuracoes() {
         {admin && (
           <TabsContent value="trafego">
             <TrafegoDoBanco />
+          </TabsContent>
+        )}
+        {admin && (
+          <TabsContent value="modulos">
+            <SituacaoDosModulos />
           </TabsContent>
         )}
         {secoes.some((x) => x.valor === 'evidencias') && (
