@@ -1,6 +1,6 @@
 // Voluntariado lançado à mão por faixa de horário: a disponibilidade do mês como um mapa "aaaa-mm-dd" → faixas do dia (em minutos,
 // [início, fim)). Os blocos são os do dia (vêm da API, tirados dos serviços que pedem voluntariado); aqui só se marca, desmarca e conta.
-import type { DiaDoVoluntariado, FaixaDeDisponibilidade, MilitarDoVoluntariado, ServicoNoVoluntariado, VoluntariadoDoMilitar } from 'contratos';
+import type { DiaDoVoluntariado, FaixaDeDisponibilidade, MilitarDoVoluntariado, SecaoDoVoluntariado, ServicoNoVoluntariado, VoluntariadoDoMilitar } from 'contratos';
 import { diaDaSemana, diasDoMes, unirFaixas, type Faixa } from 'dominio';
 
 export type Marcas = Map<string, Faixa[]>;
@@ -95,10 +95,15 @@ export function marcasDoServidor(faixas: FaixaDeDisponibilidade[]): Marcas {
   return novo;
 }
 
-/** O próximo militar que ainda falta lançar, na ordem da lista: o primeiro depois do atual; sem nenhum depois, o primeiro do começo; ninguém, null. */
+/** Os militares na ordem em que a lista os mostra (6.247): por seção, na ordem de `secoes`, e os externos (só para ver) no fim. */
+export function naOrdemDaLista(militares: MilitarDoVoluntariado[], secoes: SecaoDoVoluntariado[]): MilitarDoVoluntariado[] {
+  return [...secoes.flatMap((s) => militares.filter((m) => !m.externo && m.secao.unidadeId === s.unidadeId)), ...militares.filter((m) => m.externo)];
+}
+
+/** O próximo militar que ainda falta lançar, na ordem da lista: o primeiro depois do atual; sem nenhum depois, o primeiro do começo; ninguém, null. O externo não entra: é só para ver. */
 export function proximoQueFalta(militares: MilitarDoVoluntariado[], atualId: string): string | null {
   const i = militares.findIndex((m) => m.militarId === atualId);
-  const faltam = (m: MilitarDoVoluntariado) => !m.lancado && m.militarId !== atualId;
+  const faltam = (m: MilitarDoVoluntariado) => !m.lancado && !m.externo && m.militarId !== atualId;
   return [...militares.slice(i + 1), ...militares.slice(0, Math.max(i, 0))].find(faltam)?.militarId ?? null;
 }
 

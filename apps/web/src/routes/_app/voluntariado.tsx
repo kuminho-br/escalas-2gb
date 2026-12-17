@@ -15,7 +15,7 @@ import { ListaDoVoluntariado } from '@/componentes/voluntariado/ListaDoVoluntari
 import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { mesAtual } from '@/lib/meses';
 import { useEhCelular } from '@/lib/useEhCelular';
-import { diaParaLancarSemMudanca, proximoQueFalta } from '@/lib/voluntariado';
+import { diaParaLancarSemMudanca, naOrdemDaLista, proximoQueFalta } from '@/lib/voluntariado';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Vazio } from '@/componentes/resposta/Vazio';
@@ -42,10 +42,22 @@ function Voluntariado() {
   const [todosLancados, setTodosLancados] = useState(false);
   // o guia "Como marcar" é da tela: o calendário é montado de novo a cada militar, e o "Entendi" não pode se perder (sem armazenamento, vale até sair da tela)
   const [guiaAberto, setGuiaAberto] = useState(() => !guiaJaFechado());
-  const militares = lista.data?.militares ?? [];
-  // no celular, a lista vem primeiro: só abre o militar que a pessoa tocou (modo foco); no computador, o primeiro que falta já vem aberto
+  const secoes = lista.data?.secoes ?? [];
+  // na ordem em que a lista mostra (por seção, os externos no fim): é a ordem do "próximo" e de quem já vem aberto
+  const militares = naOrdemDaLista(lista.data?.militares ?? [], secoes);
+  // no celular, a lista vem primeiro: só abre o militar que a pessoa tocou (modo foco); no computador, o primeiro que falta já vem aberto (o externo só abre se foi escolhido, ou se não há ninguém mais)
   const celular = useEhCelular();
-  const aberto = militares.find((m) => m.militarId === busca.militar) ?? (celular ? undefined : (militares.find((m) => !m.lancado) ?? militares[0]));
+  const aberto = militares.find((m) => m.militarId === busca.militar) ?? (celular ? undefined : (militares.find((m) => !m.lancado && !m.externo) ?? militares[0]));
+  // só para ver: o externo (puxado de outra unidade) e a unidade de consulta
+  const soParaVer = eu.soConsulta || Boolean(aberto?.externo);
+  // salvar no celular volta à lista no mesmo lugar: a linha do militar que estava aberto volta para o meio da tela
+  const voltouDe = useRef<string | null>(null);
+  useEffect(() => {
+    if (celular && !aberto && voltouDe.current) {
+      document.getElementById(`vo-${voltouDe.current}`)?.scrollIntoView?.({ block: 'center' });
+      voltouDe.current = null;
+    }
+  }, [celular, aberto, lista.data]);
   // o militar aberto fica na URL: se a lista mudar (outro escalante lançou, a tela voltou ao foco), a tela não pula para outro militar
   useEffect(() => {
     if (aberto && busca.militar !== aberto.militarId) void navigate({ search: { mes, militar: aberto.militarId }, replace: true });
@@ -70,7 +82,7 @@ function Voluntariado() {
         {celular && !aberto && todosLancados && <p role="status" className="text-sm text-apagado">Todos os militares deste mês foram lançados.</p>}
         {lista.data && militares.length > 0 && (
           <div className={celular ? 'grid gap-4' : 'grid items-start gap-4 lg:grid-cols-[20rem_1fr]'}>
-            {!(celular && aberto) && <ListaDoVoluntariado militares={militares} abertoId={aberto?.militarId} mes={mes} busca={texto} aoBuscar={setTexto} soLeitura={eu.soConsulta} />}
+            {!(celular && aberto) && <ListaDoVoluntariado militares={militares} secoes={secoes} abertoId={aberto?.militarId} mes={mes} busca={texto} aoBuscar={setTexto} soLeitura={soParaVer} />}
             {aberto && (
             <div className="grid gap-3">
               {celular && (
@@ -86,10 +98,11 @@ function Voluntariado() {
                   // o próprio escalante lendo o seu: os recados falam com ele (6.191)
                   proprio={aberto.matricula === eu.militar.matricula}
                   mes={mes}
-                  dados={dados.data}
+                  // o externo é só para ver, mesmo que a conta pudesse editar (6.247): o aviso do painel diz isso
+                  dados={aberto.externo ? { ...dados.data, podeEditar: false, motivoDaEdicao: `Só para ver: ${aberto.posto} ${aberto.nomeGuerra} é da unidade ${aberto.externo.origem}.` } : dados.data}
                   focarAoAbrir={focoAoAbrir.current}
                   aoAbrir={() => (focoAoAbrir.current = false)}
-                  soLeitura={eu.soConsulta}
+                  soLeitura={soParaVer}
                   guiaAberto={guiaAberto}
                   aoAbrirGuia={() => setGuiaAberto(true)}
                   aoFecharGuia={() => {
@@ -100,15 +113,16 @@ function Voluntariado() {
                     // mudar o voluntariado de outro fica registrado: a confirmação vem antes; cancelar deixa a marcação na tela
                     if (mudados.length > 0 && aberto.matricula !== eu.militar.matricula && !(await confirmar({ titulo: `Alterar o voluntariado de ${aberto.posto} ${aberto.nomeGuerra}?`, texto: 'A sua alteração fica no registro, com o seu nome.', verbo: 'Alterar' }))) return;
                     setTodosLancados(false);
-                    // sem mudança, quem ainda falta lançar vai para "Já lançados" mandando um dia como está (nada muda, e nada entra nas Correções)
+                    // sem mudança, quem ainda falta lançar passa a lançado mandando um dia como está (nada muda, e nada entra nas Correções)
                     const dias = mudados.length > 0 ? mudados : aberto.lancado ? [] : diaParaLancarSemMudanca(dados.data!);
                     if (dias.length > 0) await alterarVoluntariado(queryClient, aberto.militarId, mes, dias);
                     soltarPendencia();
                     const nova = queryClient.getQueryData(consultaVoluntariadoDoMes(eu.unidade.id, mes).queryKey) ?? lista.data!;
                     const proximo = proximoQueFalta(nova.militares, aberto.militarId);
                     if (celular) {
-                      // celular: salvar volta à lista; o próximo que falta fica no alto de "Faltam lançar"
+                      // celular: salvar volta à lista, no mesmo lugar
                       if (!proximo) setTodosLancados(true);
+                      voltouDe.current = aberto.militarId;
                       await navigate({ search: { mes } });
                     } else if (proximo) {
                       focoAoAbrir.current = true;

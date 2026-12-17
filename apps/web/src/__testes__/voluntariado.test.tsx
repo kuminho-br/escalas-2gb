@@ -10,20 +10,23 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simul
 
 // Cenário fictício: 5 militares, 2 já lançados; o mês de lançamento é o mês seguinte ao atual.
 const MES = somarMeses(mesAtual(), 1);
+// 6.247: a lista é agrupada por seção; neste cenário todos são da 1ª SB
+const SECAO = { unidadeId: 'u-1sb', sigla: '1ª SB' };
 const militar = (id: string, nomeGuerra: string, extra: Partial<MilitarDoVoluntariado> = {}): MilitarDoVoluntariado => ({
-  militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: false, horas: 0, dias: 0, peloMilitar: false, correcoes: 0, ...extra,
+  militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: false, dias: 0, peloMilitar: false, correcoes: 0, secao: SECAO, ...extra,
 });
 const LISTA: VoluntariadoDoMes = {
   mes: MES,
+  secoes: [SECAO],
   militares: [
     militar('m3', 'ANDRADE', { voluntarioPjes: false }),
-    militar('m1', 'CABRAL', { lancado: true, horas: 48, dias: 9 }),
+    militar('m1', 'CABRAL', { lancado: true, dias: 9 }),
     militar('m4', 'DANTAS'),
-    militar('m2', 'ESTEVES', { lancado: true, horas: 16, dias: 4 }),
+    militar('m2', 'ESTEVES', { lancado: true, dias: 4 }),
     militar('m5', 'FALCAO'),
   ],
 };
-const DEPOIS_DO_ANDRADE: VoluntariadoDoMes = { ...LISTA, militares: LISTA.militares.map((m) => (m.militarId === 'm3' ? { ...m, lancado: true, horas: 12, dias: 1 } : m)) };
+const DEPOIS_DO_ANDRADE: VoluntariadoDoMes = { ...LISTA, militares: LISTA.militares.map((m) => (m.militarId === 'm3' ? { ...m, lancado: true, dias: 1 } : m)) };
 // os blocos do dia da 1ª SB de hoje: 00–08, 08–16, 16–20 e 20–24 (cortes de PE Seguro, Bioma e CPRH)
 const BLOCOS = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '20:00' }, { inicio: '20:00', fim: '24:00' }];
 const doMilitar = (id: string, extra: Partial<VoluntariadoDoMilitar> = {}): VoluntariadoDoMilitar => ({ militarId: id, mes: MES, faixas: [], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: { de: `${MES}-01`, ate: `${MES}-31` }, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' }, ...extra });
@@ -70,15 +73,17 @@ describe('voluntariado: lista e cabeçalho', () => {
     await waitFor(() => expect(chamadasA(f, `GET /api/unidades/u-1sb/voluntariado/${MES}`)).toBe(1));
   });
 
-  it('a lista separa "Já lançados" (com os dias) de "Faltam lançar", e o primeiro que falta já vem aberto', async () => {
+  it('a lista tem um subtítulo por seção (sem "Já lançados" nem "Faltam lançar"), com os dias de quem lançou, e o primeiro que falta já vem aberto', async () => {
     api();
     abrir('/voluntariado');
-    const lancados = await screen.findByRole('region', { name: 'Já lançados' });
-    expect(within(lancados).getByText('CABRAL').closest('li')).toHaveTextContent('9 dias');
-    expect(within(lancados).getByText('ESTEVES').closest('li')).toHaveTextContent('4 dias');
-    const faltam = screen.getByRole('region', { name: 'Faltam lançar' });
-    expect(within(faltam).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringContaining('ANDRADE'), expect.stringContaining('DANTAS'), expect.stringContaining('FALCAO')]);
-    expect(within(faltam).getByText('ANDRADE').closest('li')).toHaveTextContent('lançando');
+    const grupo = await screen.findByRole('region', { name: '1ª SB' });
+    expect(within(grupo).getByRole('heading', { name: '1ª SB' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Já lançados' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Faltam lançar' })).toBeNull();
+    expect(within(grupo).getByText('CABRAL').closest('li')).toHaveTextContent('9 dias');
+    expect(within(grupo).getByText('ESTEVES').closest('li')).toHaveTextContent('4 dias');
+    expect(within(grupo).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringContaining('ANDRADE'), expect.stringContaining('CABRAL'), expect.stringContaining('DANTAS'), expect.stringContaining('ESTEVES'), expect.stringContaining('FALCAO')]);
+    expect(within(grupo).getByText('ANDRADE').closest('li')).toHaveTextContent('lançando');
     expect(await screen.findByRole('heading', { name: 'SD ANDRADE' })).toBeInTheDocument();
   });
 
@@ -93,9 +98,9 @@ describe('voluntariado: lista e cabeçalho', () => {
   it('a busca filtra a lista por nome ou matrícula', async () => {
     api();
     abrir('/voluntariado');
-    await screen.findByRole('region', { name: 'Faltam lançar' });
+    await screen.findByRole('region', { name: '1ª SB' });
     await userEvent.type(screen.getByLabelText('Buscar por nome ou matrícula'), 'dant');
-    const faltam = screen.getByRole('region', { name: 'Faltam lançar' });
+    const faltam = screen.getByRole('region', { name: '1ª SB' });
     expect(within(faltam).queryByText('ANDRADE')).toBeNull();
     expect(within(faltam).getByText('DANTAS')).toBeInTheDocument();
   });
@@ -106,9 +111,9 @@ describe('voluntariado: a busca por matrícula sem o hífen', () => {
   it('achar pela matrícula digitada sem o hífen', async () => {
     api();
     abrir('/voluntariado');
-    await screen.findByRole('region', { name: 'Faltam lançar' });
+    await screen.findByRole('region', { name: '1ª SB' });
     await userEvent.type(screen.getByLabelText('Buscar por nome ou matrícula'), '1000241');
-    const faltam = screen.getByRole('region', { name: 'Faltam lançar' });
+    const faltam = screen.getByRole('region', { name: '1ª SB' });
     expect(within(faltam).getByText('DANTAS')).toBeInTheDocument();
     expect(within(faltam).queryByText('ANDRADE')).toBeNull();
   });
@@ -125,12 +130,12 @@ describe('voluntariado: calendário e salvar', () => {
     await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '08:00', '16:00')])));
     await screen.findByRole('heading', { name: 'SD DANTAS' });
     expect((router.state.location.search as { militar?: string }).militar).toBe('m4');
-    const lancados = screen.getByRole('region', { name: 'Já lançados' });
+    const lancados = screen.getByRole('region', { name: '1ª SB' });
     expect(within(lancados).getByText('ANDRADE').closest('li')).toHaveTextContent('1 dia');
   });
 
   it('sem militares na seção no mês, a tela diz isso', async () => {
-    api({}, { mes: MES, militares: [] });
+    api({}, { mes: MES, militares: [], secoes: [] });
     abrir('/voluntariado');
     expect(await screen.findByText('Nenhum militar neste mês')).toBeInTheDocument();
   });
@@ -517,15 +522,15 @@ describe('voluntariado: celular', () => {
 
 describe('voluntariado: modo foco no celular', () => {
   afterEach(() => emCelular(false));
-  const DEPOIS_DO_DANTAS: VoluntariadoDoMes = { ...LISTA, militares: LISTA.militares.map((m) => (m.militarId === 'm4' ? { ...m, lancado: true, horas: 8, dias: 1 } : m)) };
-  const listaDeFaltam = () => screen.findByRole('region', { name: 'Faltam lançar' });
+  const DEPOIS_DO_DANTAS: VoluntariadoDoMes = { ...LISTA, militares: LISTA.militares.map((m) => (m.militarId === 'm4' ? { ...m, lancado: true, dias: 1 } : m)) };
+  const listaDeFaltam = () => screen.findByRole('region', { name: '1ª SB' });
 
   it('ao abrir, só a lista aparece: nenhum militar abre sozinho e não há calendário', async () => {
     emCelular(true);
     api();
     abrir('/voluntariado');
     await listaDeFaltam();
-    expect(screen.getByRole('region', { name: 'Já lançados' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '1ª SB' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Calendário do voluntariado' })).not.toBeInTheDocument();
   });
 
@@ -538,14 +543,15 @@ describe('voluntariado: modo foco no celular', () => {
     await userEvent.click(await screen.findByRole('link', { name: /DANTAS/ }));
     await screen.findByRole('heading', { name: 'SD DANTAS' });
     expect(calendario()).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Faltam lançar' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Já lançados' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '1ª SB' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: '‹ Militares' })).toBeInTheDocument();
     expect(topo).toHaveBeenCalled();
   });
 
-  it('o botão é "Salvar": grava e volta à lista, com o militar já lançado (no computador seria "Salvar e ir para o próximo")', async () => {
+  it('o botão é "Salvar": grava e volta à lista, com o militar já lançado (no computador seria "Salvar e ir para o próximo") e a lista no mesmo lugar (6.247)', async () => {
     emCelular(true);
+    const rolou = vi.fn();
+    Element.prototype.scrollIntoView = rolou;
     const f = depoisDeGravar(api({ [`PATCH /api/militares/m4/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m4') } }), DEPOIS_DO_DANTAS);
     abrir(`/voluntariado?militar=m4`);
     await screen.findByRole('heading', { name: 'SD DANTAS' });
@@ -554,9 +560,12 @@ describe('voluntariado: modo foco no celular', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await responderConfirmacao('Alterar');
     await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m4/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '08:00', '16:00')])));
-    const lancados = await screen.findByRole('region', { name: 'Já lançados' });
+    const lancados = await screen.findByRole('region', { name: '1ª SB' });
     expect(within(lancados).getByText('DANTAS').closest('li')).toHaveTextContent('1 dia');
     expect(screen.queryByRole('group', { name: 'Calendário do voluntariado' })).not.toBeInTheDocument();
+    // a linha do DANTAS volta para o meio da tela, e não a lista do começo
+    await waitFor(() => expect(rolou).toHaveBeenCalled());
+    expect((rolou.mock.contexts[0] as HTMLElement).id).toBe('vo-m4');
   });
 
   it('a barra de baixo fica fixa e traz o resumo e o Salvar', async () => {
@@ -593,7 +602,7 @@ describe('voluntariado: modo foco no celular', () => {
     api();
     abrir('/voluntariado');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
-    expect(screen.getByRole('region', { name: 'Faltam lançar' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '1ª SB' })).toBeInTheDocument();
     expect(salvar()).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '‹ Militares' })).not.toBeInTheDocument();
   });
@@ -672,12 +681,12 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
     const router = abrir('/voluntariado');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
     await userEvent.click(bloco(5, '08h', '16h'));
-    await userEvent.click(within(screen.getByRole('region', { name: 'Faltam lançar' })).getByRole('link', { name: /DANTAS/ }));
+    await userEvent.click(within(screen.getByRole('region', { name: '1ª SB' })).getByRole('link', { name: /DANTAS/ }));
     expect(confirmar).toHaveBeenCalledWith(MENSAGEM_PENDENTE);
     expect(screen.getByRole('heading', { name: 'SD ANDRADE' })).toBeInTheDocument();
     expect((router.state.location.search as { militar?: string }).militar).not.toBe('m4');
     confirmar.mockReturnValue(true);
-    await userEvent.click(within(screen.getByRole('region', { name: 'Faltam lançar' })).getByRole('link', { name: /DANTAS/ }));
+    await userEvent.click(within(screen.getByRole('region', { name: '1ª SB' })).getByRole('link', { name: /DANTAS/ }));
     await screen.findByRole('heading', { name: 'SD DANTAS' });
     confirmar.mockRestore();
   });
@@ -792,7 +801,7 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
   });
 
   it('abrir sem ?militar= e lançar o último que falta: a tela fica nele, com o aviso (não pula para outro militar)', async () => {
-    const soDantas: VoluntariadoDoMes = { ...LISTA, militares: LISTA.militares.map((m) => ({ ...m, lancado: m.militarId !== 'm4', horas: m.militarId === 'm4' ? 0 : 24, dias: m.militarId === 'm4' ? 0 : 2 })) };
+    const soDantas: VoluntariadoDoMes = { ...LISTA, militares: LISTA.militares.map((m) => ({ ...m, lancado: m.militarId !== 'm4', dias: m.militarId === 'm4' ? 0 : 2 })) };
     const todos: VoluntariadoDoMes = { ...soDantas, militares: soDantas.militares.map((m) => ({ ...m, lancado: true })) };
     api({ [`PATCH /api/militares/m4/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m4') } }, soDantas);
     const router = abrir('/voluntariado');
