@@ -1,5 +1,6 @@
 // Voluntariado lançado à mão: a lista do mês (quem já foi lançado e quem falta) e as marcações de um militar.
 import { hojeRecife, somarDias } from '../datas.ts';
+import { fixoDaCadeiaSql } from '../cadastros/chave-da-cota.ts';
 import { idsParaLeitura } from '../cadastros/heranca.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { mesParaData, somarMeses, type FaixaDeDisponibilidade, type MeuVoluntariado, type MilitarDoVoluntariado, type MilitarParaVerVoluntariado, type ServicoNoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
@@ -23,6 +24,8 @@ export const horaDe = (min: number): string => `${String(Math.floor(min / 60)).p
 /**
  * Os blocos do dia da seção: cortados nos horários dos turnos dos serviços ativos que consideram o voluntariado (a opção do cadastro do serviço, RN-141, e não o tipo) e estão em
  * alguma escala ativa marcada para montar os blocos, com a marca que vale para a unidade (a dela, a da unidade acima mais próxima que marcou ou a da dona, 6.236); sem nenhum, o dia é um bloco só.
+ * O serviço fixo da composição da escala (Pronto, Saldo, JES, Expediente) vale pelo de mesmo nome que a unidade enxerga na própria cadeia, o mais próximo (6.242, como as cotas, RN-111): os horários e
+ * a opção "Considera o voluntariado" vêm desse (o JES do Ordinário, que é do CBMPE, corta os blocos de quem está no 2º GB pelo JES da DInter/1). O serviço gravado na composição continua valendo quando a unidade o enxerga (a trava de cima o mantém à vista e guarda o próprio de mesmo nome): nenhum corte que já existia some.
  */
 export async function blocosDaSecao(c: Consulta, unidadeId: string, mes: string = hojeRecife().slice(0, 7)): Promise<Faixa[]> {
   const { rows } = await c.query<{ inicio: string; fim: string }>(
@@ -31,7 +34,7 @@ export async function blocosDaSecao(c: Consulta, unidadeId: string, mes: string 
       where s.id = any($1::uuid[]) and s.ativo and s.considera_voluntariado
         and exists (
           select 1 from escala e cross join lateral servicos_da_escala(e.id, $3, $4::date) es
-           where es.servico_id = s.id and e.id = any($2::uuid[]) and e.ativa and ${marcaDosBlocosSql('e.id', '$3')}
+           where (es.servico_id = s.id or ${fixoDaCadeiaSql('es.servico_id', '$3')} = s.id) and e.id = any($2::uuid[]) and e.ativa and ${marcaDosBlocosSql('e.id', '$3')}
         )`,
     // 6.98.5: os serviços e as escalas que a unidade enxerga (os dela e os que descem)
     [await idsParaLeitura(c, 'servico', unidadeId, mes), await idsParaLeitura(c, 'escala', unidadeId, mes), unidadeId, mesParaData(mes)],
