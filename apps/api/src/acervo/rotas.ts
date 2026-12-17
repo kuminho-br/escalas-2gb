@@ -94,7 +94,7 @@ export function rotasDoAcervo(dep: { banco: Banco; auth: Auth; agora?: () => Dat
     const p = await pastaDaDona(c);
     if (!p.pasta) return p.resposta;
     return gravar(c, async (tx) => {
-      await avisarQuemEspalhou(tx, { pastaId: p.pasta.id }, c.get('usuarioId'));
+      await avisarQuemEspalhou(tx, { pastaId: p.pasta.id });
       await apagarPasta(tx, p.pasta.id);
     }, () => c.body(null, 204));
   });
@@ -127,7 +127,7 @@ export function rotasDoAcervo(dep: { banco: Banco; auth: Auth; agora?: () => Dat
     const m = await materialDaDona(c);
     if (!m.material) return m.resposta;
     return gravar(c, async (tx) => {
-      await avisarQuemEspalhou(tx, { materialId: m.material.id }, c.get('usuarioId'));
+      await avisarQuemEspalhou(tx, { materialId: m.material.id });
       await tx.query('delete from acervo_material where id = $1', [m.material.id]);
     }, () => c.body(null, 204));
   });

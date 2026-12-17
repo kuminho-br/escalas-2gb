@@ -57,6 +57,8 @@ export type PastaNoAcervo = {
   /** O nome da dona, quando o nome mostrado é adaptado. */
   nomeOriginal: string | null;
   adaptadoPor: string | null;
+  /** O nome adaptado que vale é o da própria unidade (e ela pode voltar ao nome de cima). */
+  adaptadaAqui: boolean;
   /** A sigla da unidade dona. */
   dona: string;
   quemCriou: QuemCriou;

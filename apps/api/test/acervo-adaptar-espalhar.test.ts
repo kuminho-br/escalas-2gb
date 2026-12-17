@@ -46,7 +46,8 @@ describe('adaptar o nome', () => {
 
   it('a adaptação do 2º GB vale para a 1ª SB (com o original e quem adaptou) e não para o alto', async () => {
     expect((await nomaAdaptadoOk('gestorGb', api.ids.gb, regulamentos, 'Normas do GB'))).toBe(204);
-    expect(await nomeDe('escalante', api.ids.secao, regulamentos)).toMatchObject({ nome: 'Normas do GB', nomeOriginal: 'Regulamentos', adaptadoPor: '2º GB' });
+    expect(await nomeDe('escalante', api.ids.secao, regulamentos)).toMatchObject({ nome: 'Normas do GB', nomeOriginal: 'Regulamentos', adaptadoPor: '2º GB', adaptadaAqui: false });
+    expect((await nomeDe('gestorGb', api.ids.gb, regulamentos))!.adaptadaAqui).toBe(true);
     expect(await nomeDe('gestorGb', api.ids.gb, regulamentos)).toMatchObject({ nome: 'Normas do GB', adaptadoPor: '2º GB' });
     // o alto (que é a dona) e quem não está sob o 2º GB leem o original
     expect(await nomeDe('admin', api.ids.raiz, regulamentos)).toMatchObject({ nome: 'Regulamentos', nomeOriginal: null, adaptadoPor: null });
@@ -91,6 +92,8 @@ describe('adaptar o nome', () => {
     // não se adapta enquanto está travada (403, com a frase)
     const recusa = await nomeAdaptado('gestorGb', api.ids.gb, regras, 'Outro');
     expect([recusa.status, (await erro(recusa)).erro]).toEqual([403, 'A adaptação desta pasta está travada.']);
+    // voltar ao nome de cima também é recusado enquanto a trava vale: a adaptação fica guardada
+    expect((await api.pedir('gestorGb', 'DELETE', `/api/unidades/${api.ids.gb}/acervo/pastas/${regras}/nome`)).status).toBe(403);
     // a adaptação ficou guardada
     expect((await api.banco.query('select 1 from acervo_nome_adaptado where pasta_id = $1', [regras])).rows).toHaveLength(1);
     // destravar devolve a adaptação
@@ -199,7 +202,9 @@ describe('espalhar', () => {
     expect((await ler('esc2', sb2)).pastas.map((p) => p.id)).not.toContain(efemera);
     expect((await api.banco.query('select 1 from acervo_espalhado where pasta_id = $1 or material_id = $2', [efemera, material])).rows).toHaveLength(0);
     const gestor = (await api.banco.query<{ militar_id: string }>('select militar_id from usuario where id = $1', [api.usuarios.gestorGb])).rows[0]!.militar_id;
-    const avisos = (await api.banco.query<{ texto: string; prazo: string | null }>('select m.texto, m.prazo from missao m join missao_destinatario d on d.missao_id = m.id where d.militar_id = $1 order by m.texto', [gestor])).rows;
+    const avisos = (await api.banco.query<{ texto: string; prazo: string | null; autor_id: string }>('select m.texto, m.prazo, m.autor_id from missao m join missao_destinatario d on d.missao_id = m.id where d.militar_id = $1 order by m.texto', [gestor])).rows;
+    // o autor é quem espalhou (a lista de Missões dele a mostra, mesmo que quem apagou não tenha militar)
+    expect(avisos.every((a) => a.autor_id === api.usuarios.gestorGb)).toBe(true);
     expect(avisos.map((a) => a.texto)).toEqual(['A pasta "Efêmera" que você espalhou foi apagada pela 1ª SB.', 'O material "Material efêmero" que você espalhou foi apagado pela 1ª SB.']);
     expect(avisos.every((a) => a.prazo === null)).toBe(true);
   });

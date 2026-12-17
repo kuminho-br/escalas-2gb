@@ -5,18 +5,18 @@ import type { Consulta } from '../banco/banco.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { NOME_DA_CONTA } from '../notas/notas.ts';
 import { gravarMissao } from '../missoes/gravar.ts';
-import { ADAPTACAO_QUE_VALE, BARALHO_VISIVEL, ESPALHADA_AQUI, ESPALHADA_POR, MATERIAL_VISIVEL, MATERIAIS_ESPALHADOS, NOME_QUE_VALE, PASTA_VISIVEL, TRAVADA_AQUI, TRAVADA_POR } from './regras.ts';
+import { ADAPTACAO_QUE_VALE, ADAPTADA_AQUI, BARALHO_VISIVEL, ESPALHADA_AQUI, ESPALHADA_POR, MATERIAL_VISIVEL, MATERIAIS_ESPALHADOS, NOME_QUE_VALE, PASTA_VISIVEL, TRAVADA_AQUI, TRAVADA_POR } from './regras.ts';
 import { DE_BAIXO_SQL, podeMontarAcervo, VE_SQL } from './visao.ts';
 
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' });
 
 type LinhaDaPasta = {
-  id: string; nome: string; nome_da_dona: string; adaptada_por: string | null; pasta_pai_id: string | null; dona: string; dona_id: string; de_baixo: boolean; pessoa: string | null;
+  id: string; nome: string; nome_da_dona: string; adaptada_por: string | null; adaptada_aqui: boolean; pasta_pai_id: string | null; dona: string; dona_id: string; de_baixo: boolean; pessoa: string | null;
   espalhada_por: string | null; espalhada_aqui_id: string | null; travada_por: string | null; travada_aqui: boolean; visivel_sem_montar: boolean;
 };
 /** As pastas que a unidade `l` ($1) vê, com o nome que vale para ela e o que o adaptar, o travar e o espalhar dizem de cada uma. */
 const PASTAS = (montar: boolean, filtro: string) =>
-  `select pa.id, ${NOME_QUE_VALE('pa')} as nome, pa.nome as nome_da_dona, ${ADAPTACAO_QUE_VALE('pa', 'ua.sigla')} as adaptada_por, pa.pasta_pai_id, d.sigla as dona, d.id as dona_id,
+  `select pa.id, ${NOME_QUE_VALE('pa')} as nome, pa.nome as nome_da_dona, ${ADAPTACAO_QUE_VALE('pa', 'ua.sigla')} as adaptada_por, ${ADAPTADA_AQUI('pa')} as adaptada_aqui, pa.pasta_pai_id, d.sigla as dona, d.id as dona_id,
           ${DE_BAIXO_SQL('d', 'l')} as de_baixo, ${NOME_DA_CONTA('pa.criado_por')} as pessoa, ${ESPALHADA_POR('pa')} as espalhada_por, ${ESPALHADA_AQUI('pa')} as espalhada_aqui_id,
           ${TRAVADA_POR('pa')} as travada_por, ${TRAVADA_AQUI('pa')} as travada_aqui, ${PASTA_VISIVEL('pa', 'd', false)} as visivel_sem_montar
      from acervo_pasta pa join unidade d on d.id = pa.unidade_id, unidade l
@@ -59,7 +59,7 @@ export async function conteudoDaPasta(c: Consulta, usuarioId: string, unidadeId:
   const pode = podeMudarEm(c, usuarioId, hoje);
   const quem = (pessoa: string | null, unidade: string): QuemCriou => ({ pessoa, unidade });
   const paraPasta = async (r: LinhaDaPasta): Promise<PastaNoAcervo> => ({
-    id: r.id, nome: r.nome, nomeOriginal: r.adaptada_por ? r.nome_da_dona : null, adaptadoPor: r.adaptada_por, dona: r.dona, quemCriou: quem(r.pessoa, r.dona), deBaixo: r.de_baixo,
+    id: r.id, nome: r.nome, nomeOriginal: r.adaptada_por ? r.nome_da_dona : null, adaptadoPor: r.adaptada_por, adaptadaAqui: r.adaptada_por !== null && r.adaptada_aqui, dona: r.dona, quemCriou: quem(r.pessoa, r.dona), deBaixo: r.de_baixo,
     espalhadaPor: r.espalhada_por, espalhadaAquiId: r.espalhada_aqui_id, podeMudar: await pode(r.dona_id), travada: r.travada_por !== null, travadaPor: r.travada_por, travadaAqui: r.travada_aqui,
     podeAdaptar: montar && r.travada_por === null && r.dona_id !== unidadeId && r.visivel_sem_montar,
   });

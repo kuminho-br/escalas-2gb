@@ -66,7 +66,7 @@ export function PastaAberta({ unidadeId, conteudo }: { unidadeId: string; conteu
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-52">
         {pasta.podeAdaptar && <DropdownMenuItem onSelect={() => setJanela('adaptar')}>Adaptar nome</DropdownMenuItem>}
-        {pasta.podeAdaptar && pasta.nomeOriginal && <DropdownMenuItem onSelect={() => void aoGravar(() => voltarAoNomeDeCima(queryClient, unidadeId, pasta.id), 'Voltou ao nome de cima.')()}>Voltar ao nome de cima</DropdownMenuItem>}
+        {pasta.podeAdaptar && pasta.adaptadaAqui && <DropdownMenuItem onSelect={() => void aoGravar(() => voltarAoNomeDeCima(queryClient, unidadeId, pasta.id), 'Voltou ao nome de cima.')()}>Voltar ao nome de cima</DropdownMenuItem>}
         {podeTravar && !pasta.travadaAqui && <DropdownMenuItem onSelect={() => void aoGravar(() => travarAdaptacao(queryClient, unidadeId, pasta.id), 'Adaptação travada para as unidades de baixo.')()}>Travar adaptação</DropdownMenuItem>}
         {podeTravar && pasta.travadaAqui && <DropdownMenuItem onSelect={() => void aoGravar(() => destravarAdaptacao(queryClient, unidadeId, pasta.id), 'Adaptação destravada.')()}>Destravar adaptação</DropdownMenuItem>}
         {podeEspalhar && <DropdownMenuItem onSelect={() => void aoGravar(() => espalhar(queryClient, unidadeId, { pastaId: pasta.id }), 'Pasta espalhada para as suas unidades.')()}>Espalhar</DropdownMenuItem>}

@@ -7,7 +7,7 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio'
 // 6.245.1: a tela do Acervo (Instruções › Acervo): as pastas que descem na hierarquia, o material por link e os baralhos do quiz. Dados fictícios (D7).
 const quem = (pessoa: string | null, unidade: string): QuemCriou => ({ pessoa, unidade });
 const pasta = (id: string, nome: string, extra: Partial<PastaNoAcervo> = {}): PastaNoAcervo => ({
-  id, nome, nomeOriginal: null, adaptadoPor: null, dona: '2º GB', quemCriou: quem('1º SGT FICTÍCIO', '2º GB'), deBaixo: false, espalhadaPor: null, espalhadaAquiId: null, podeMudar: true, travada: false, travadaPor: null, travadaAqui: false, podeAdaptar: false, ...extra,
+  id, nome, nomeOriginal: null, adaptadoPor: null, dona: '2º GB', quemCriou: quem('1º SGT FICTÍCIO', '2º GB'), deBaixo: false, espalhadaPor: null, espalhadaAquiId: null, podeMudar: true, travada: false, travadaPor: null, travadaAqui: false, podeAdaptar: false, adaptadaAqui: false, ...extra,
 });
 const material = (id: string, titulo: string, extra: Partial<MaterialNoAcervo> = {}): MaterialNoAcervo => ({
   id, titulo, link: `https://exemplo.test/${id}`, descricao: null, tags: [], quemCriou: quem('SD BRAVO', '1ª SB'), deBaixo: false, espalhadoPor: null, espalhadoAquiId: null, podeMudar: true, ...extra,
@@ -261,7 +261,11 @@ describe('o Acervo das Instruções', () => {
       'DELETE /api/unidades/u-1sb/acervo/pastas/p1/trava': { status: 204 },
     });
     try {
+      // adaptada por cima (a 1ª SB não tem o que desfazer): sem "Voltar ao nome de cima"
       abrirPasta(pasta('p1', 'Doutrina', { podeAdaptar: true, nomeOriginal: 'Doutrina GB', adaptadoPor: '2º GB' }));
+      expect((await menu()).queryByRole('menuitem', { name: 'Voltar ao nome de cima' })).toBeNull();
+      await userEvent.keyboard('{Escape}');
+      abrirPasta(pasta('p1', 'Doutrina', { podeAdaptar: true, nomeOriginal: 'Doutrina GB', adaptadoPor: '1ª SB', adaptadaAqui: true }));
       await userEvent.click(await (await menu()).findByRole('menuitem', { name: 'Adaptar nome' }));
       const janela = await screen.findByRole('dialog');
       const campo = within(janela).getByLabelText('Nome para a sua unidade e as de baixo');

@@ -48,6 +48,9 @@ export async function adaptarNome(tx: Consulta, unidadeId: string, usuarioId: st
 
 /** Voltar ao nome de cima: tira a adaptação da unidade (sem erro se não havia). */
 export async function tirarAdaptacao(tx: Consulta, unidadeId: string, pastaId: string): Promise<void> {
+  // sob a trava de uma de cima a adaptação fica guardada: não se desfaz às cegas (ao destravar ela volta)
+  const p = await lerParaAdaptar(tx, unidadeId, pastaId);
+  if (p?.travada) throw new RecusaDoAcervo(MSG_ADAPTACAO_TRAVADA, 403);
   await tx.query('delete from acervo_nome_adaptado where pasta_id = $1 and unidade_id = $2', [pastaId, unidadeId]);
 }
 
@@ -107,10 +110,10 @@ export async function deixarDeEspalhar(tx: Consulta, id: string): Promise<void> 
 }
 
 /**
- * Apagar o que foi espalhado: cada pessoa que espalhou ganha uma Missão de aviso, para ela mesma, sem prazo (ponto 14; provisório: o aviso é uma Missão). Na transação de quem apaga, antes de
+ * Apagar o que foi espalhado: cada pessoa que espalhou ganha uma Missão de aviso, para ela mesma (e em nome dela: a lista de Missões a mostra mesmo que quem apagou não tenha militar), sem prazo (ponto 14; provisório: o aviso é uma Missão). Na transação de quem apaga, antes de
  * apagar (o registro de espalhar some junto com a pasta ou o material).
  */
-export async function avisarQuemEspalhou(tx: Consulta, alvo: { pastaId: string } | { materialId: string }, apagouUsuarioId: string): Promise<void> {
+export async function avisarQuemEspalhou(tx: Consulta, alvo: { pastaId: string } | { materialId: string }): Promise<void> {
   const eh = 'pastaId' in alvo;
   const id = eh ? alvo.pastaId : alvo.materialId;
   const dado = (
@@ -123,8 +126,8 @@ export async function avisarQuemEspalhou(tx: Consulta, alvo: { pastaId: string }
   ).rows[0];
   if (!dado) return;
   const quem = (
-    await tx.query<{ militar_id: string; unidade_id: string }>(
-      `select distinct u.militar_id, ae.unidade_id from acervo_espalhado ae join usuario u on u.id = ae.espalhado_por
+    await tx.query<{ militar_id: string; unidade_id: string; usuario_id: string }>(
+      `select distinct u.militar_id, ae.unidade_id, u.id as usuario_id from acervo_espalhado ae join usuario u on u.id = ae.espalhado_por
         where ${eh ? 'ae.pasta_id' : 'ae.material_id'} = $1 and u.militar_id is not null`,
       [id],
     )
@@ -132,7 +135,7 @@ export async function avisarQuemEspalhou(tx: Consulta, alvo: { pastaId: string }
   const texto = `${eh ? 'A pasta' : 'O material'} "${dado.nome}" que você espalhou foi apagad${eh ? 'a' : 'o'} pela ${dado.sigla}.`;
   for (const q of quem) {
     await gravarMissao(tx, {
-      unidadeId: q.unidade_id, autorId: apagouUsuarioId, texto, prazo: null, modo: 'cada_um', destino: { tipo: 'lista', militarIds: [q.militar_id] }, militares: [q.militar_id], criadaEm: new Date(),
+      unidadeId: q.unidade_id, autorId: q.usuario_id, texto, prazo: null, modo: 'cada_um', destino: { tipo: 'lista', militarIds: [q.militar_id] }, militares: [q.militar_id], criadaEm: new Date(),
     });
   }
 }

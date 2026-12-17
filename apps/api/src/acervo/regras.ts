@@ -47,6 +47,9 @@ export const ADAPTACAO_QUE_VALE = (pasta: string, campo: 'an.nome' | 'ua.sigla',
      where an.pasta_id = ${pasta}.id and ua.caminho @> l.caminho ${semPropria ? 'and ua.id <> l.id' : ''} and ${SEM_TRAVA_ACIMA('ua', pasta)}
      order by nlevel(ua.caminho) desc limit 1)`;
 
+/** A unidade `l` tem adaptação própria da pasta (guardada, valendo ou não). */
+export const ADAPTADA_AQUI = (pasta: string): string => `exists (select 1 from acervo_nome_adaptado an where an.pasta_id = ${pasta}.id and an.unidade_id = l.id)`;
+
 /** O nome da pasta para quem lê como `l`: o adaptado que vale, ou o da dona. */
 export const NOME_QUE_VALE = (pasta: string, semPropria = false): string => `coalesce(${ADAPTACAO_QUE_VALE(pasta, 'an.nome', semPropria)}, ${pasta}.nome)`;
 
