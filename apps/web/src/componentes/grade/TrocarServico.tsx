@@ -5,7 +5,7 @@ import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaTrocas, trocar } from '@/api/escala-do-mes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { GrupoRecolhivel } from '@/componentes/GrupoRecolhivel';
-import { FAIXA_DE_NOTA_NA_LISTA, MarcaDeNota, TextoDaNota, useMarcasDeNota, useNotaMostrada } from '@/componentes/militares/MarcaDeNota';
+import { FAIXA_DE_NOTA_NA_LISTA, NotaNaLista, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
@@ -37,7 +37,6 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
   const queryClient = useQueryClient();
   const opcoes = useQuery(consultaTrocas(alocacaoId));
   // 6.237: a bolinha de quem tem nota aberta, ao lado do nome; uma consulta para a lista toda. Nada bloqueia a troca
-  const [notaAberta, alternarNota] = useNotaMostrada();
   const marcas = useMarcasDeNota(opcoes.data ? [...(opcoes.data.livres?.aptos ?? []), ...(opcoes.data.livres?.acumular ?? []), ...(opcoes.data.livres?.emChoque ?? []), ...(opcoes.data.escalados ?? [])].map((c) => c.militarId) : []);
   const dia0 = hoje();
   const [turnoDe, setTurnoDe] = useState<Record<string, string>>({});
@@ -119,13 +118,12 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
           <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
           <span className="text-xs text-apagado">{c.equipe ?? 'ADM'}</span>
         </button>
-        <MarcaDeNota marca={marcas[c.militarId]} hoje={dia0} aoTocar={() => alternarNota(c.militarId)} aberta={notaAberta === c.militarId} />
         {servicos.length > 1 && (
           <Selecao aria-label={`Serviço de ${c.nomeGuerra}`} value={turnoId} onChange={(e) => setTurnoDe({ ...turnoDe, [c.militarId]: e.target.value })} className="w-28">
             {servicos.map((s) => <option key={s.turnoId} value={s.turnoId}>{s.nome}</option>)}
           </Selecao>
         )}
-        {marcas[c.militarId] && notaAberta === c.militarId && <TextoDaNota marca={marcas[c.militarId]!} hoje={dia0} />}
+        <NotaNaLista marca={marcas[c.militarId]} hoje={dia0} />
       </li>
     );
   };
@@ -223,8 +221,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
                           <span className="font-cond text-base font-semibold">{item.nomeGuerra}</span>
                           <span className="text-xs text-apagado">hoje em {item.vaga}</span>
                         </button>
-                        <MarcaDeNota marca={marcas[item.militarId]} hoje={dia0} aoTocar={() => alternarNota(item.militarId)} aberta={notaAberta === item.militarId} />
-                        {marcas[item.militarId] && notaAberta === item.militarId && <TextoDaNota marca={marcas[item.militarId]!} hoje={dia0} />}
+                        <NotaNaLista marca={marcas[item.militarId]} hoje={dia0} />
                       </li>
                     ))}
                   </ul>
@@ -232,7 +229,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
                 <GrupoRecolhivel {...grupo('Em choque', emChoque)}>
                   <ul className="grid gap-2">
                     {emChoque.map((c) => (
-                      <ItemEmChoque key={c.militarId} c={c} marca={marcas[c.militarId]} notaAberta={notaAberta === c.militarId} aoTocarNaNota={() => alternarNota(c.militarId)} dataDaVaga={data} salvando={salvando} rotuloDoBotao="Tirar e trocar" impede={impede === c.militarId} aoResolver={(s) => { setErro(null); setEscolha({ tipo: 'choque', c, s }); }} />
+                      <ItemEmChoque key={c.militarId} c={c} marca={marcas[c.militarId]} dataDaVaga={data} salvando={salvando} rotuloDoBotao="Tirar e trocar" impede={impede === c.militarId} aoResolver={(s) => { setErro(null); setEscolha({ tipo: 'choque', c, s }); }} />
                     ))}
                   </ul>
                 </GrupoRecolhivel>
@@ -241,9 +238,9 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
                 <GrupoRecolhivel {...grupo('Já escalados neste dia', escalados, false)}>
                   <ul className="grid gap-2">
                     {escalados.map((e) => (
-                      <li key={e.militarId} className="grid gap-1">
-                        <p className="flex items-baseline gap-x-2 font-cond text-base font-semibold">{e.posto} {e.nomeGuerra}<MarcaDeNota marca={marcas[e.militarId]} hoje={dia0} aoTocar={() => alternarNota(e.militarId)} aberta={notaAberta === e.militarId} className="self-center" /></p>
-                        {marcas[e.militarId] && notaAberta === e.militarId && <TextoDaNota marca={marcas[e.militarId]!} hoje={dia0} />}
+                      <li key={e.militarId} data-faixa-de-nota={marcas[e.militarId] ? '' : undefined} className={`grid gap-1 ${marcas[e.militarId] ? `pl-3 ${FAIXA_DE_NOTA_NA_LISTA}` : ''}`}>
+                        <p className="flex items-baseline gap-x-2 font-cond text-base font-semibold">{e.posto} {e.nomeGuerra}</p>
+                        <NotaNaLista marca={marcas[e.militarId]} hoje={dia0} />
                         <ul className="grid gap-1">
                           {e.alocacoes.map((a) => (
                             <li key={a.alocacaoId}>

@@ -19,7 +19,7 @@ const EXCECOES: Record<string, string> = {
   'componentes/grade/CelulaDaGrade.tsx': 'a Grade geral (N3): marca provisória',
   'componentes/grade/TabelaDaGrade.tsx': 'a Grade geral (N3): tamanhos próprios da tabela',
   'componentes/grade/LegendaDaGrade.tsx': 'a Grade geral (N3)',
-  'componentes/militares/MarcaDeNota.tsx': 'a etiqueta da nota das Escalas (6.248): as medidas da prancha, de 18 e de 15 px, e o raio de 4 px',
+  'componentes/grade/EspiadaDasNotas.tsx': 'a espiada das notas (6.249): o cartão da prancha, com a barra de 2 px e as letras pequenas de 12 px',
 };
 
 function arquivos(pasta: string): string[] {

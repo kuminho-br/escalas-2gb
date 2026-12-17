@@ -45,8 +45,6 @@ export type PropsDaPlaca = {
   afastamento?: string;
   /** Antes do nome de guerra (a bolinha de quem tem nota aberta, 6.237). */
   antesDoNome?: ReactNode;
-  /** O que vem logo depois do nome (a etiqueta da nota das Escalas, 6.248). */
-  depoisDoNome?: ReactNode;
   /** Na frente da matrícula (a barra da cota de saldo do Adm, 6.38). */
   antesDaMatricula?: ReactNode;
   /** Dentro do selo do serviço, depois do nome (o "2/6" da cota de saldo, 6.38). */
@@ -66,7 +64,7 @@ export const ehServicoPronto = (nome: string) => nome.trim().toLowerCase() === '
  * Nada é cortado com reticências: o nome comprido quebra entre as palavras (no meio, só se a palavra sozinha não couber) e a placa cresce para baixo. A ordem no documento é a que o leitor de
  * tela lê (patente, nome, permuta, matrícula e serviço); a ordem na tela vem de `order`.
  */
-export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, horarioEmbaixo, extra, nota, semNomeDoServico, permuta, afastamento, antesDoNome, depoisDoNome, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
+export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, horarioEmbaixo, extra, nota, semNomeDoServico, permuta, afastamento, antesDoNome, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
   const idDoChoque = useId();
   const semQuemAssume = !patente && !nome;
   const dica = dicaDeFora ?? [`${patente} ${nome}`.trim(), matricula, servico?.nome, afastamento && `afastamento: ${afastamento}`, acumulaCom && `acumula com ${acumulaCom}`, permuta && `no lugar de ${permuta.deixou}${permuta.numero ? ` (permuta nº ${permuta.numero})` : ''}`].filter(Boolean).join(', ');
@@ -89,7 +87,7 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
         {/* com as ações, a primeira linha tem a altura do botão delas, que fica na ponta direita */}
         {/* a linha da patente tem 28 px com os pontinhos; com a permuta, os pontinhos sobem para a linha de quem saiu e ela baixa para 22 px (mockup aprovado, 6.125) */}
         {!semQuemAssume && <span data-linha className={cn('order-1 text-apoio font-medium text-apagado', permuta ? 'flex min-h-5.5 items-center' : temAcoes && 'flex min-h-7 items-center')}>{patente}</span>}
-        {!semQuemAssume && <span data-linha className="order-4 min-w-0 basis-full break-words font-cond text-corpo font-semibold tracking-[0.01em]">{antesDoNome}{nome}{depoisDoNome}</span>}
+        {!semQuemAssume && <span data-linha className="order-4 min-w-0 basis-full break-words font-cond text-corpo font-semibold tracking-[0.01em]">{antesDoNome}{nome}</span>}
         {permuta && (
           <>
             <span data-linha data-permuta-de title={permuta.numero ? `Permuta nº ${permuta.numero}` : 'Permuta'} className={cn('order-first flex min-h-7 min-w-0 basis-full flex-wrap items-center gap-x-2 text-apoio text-apagado', temAcoes && 'pr-7')}>
