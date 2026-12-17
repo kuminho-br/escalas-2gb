@@ -235,6 +235,8 @@ function AlterarSituacao({ ficha, unidadeAtualId, aoFechar, periodo }: { ficha: 
   const equipesDaJornada = (equipes.data ?? []).filter((e) => e.ativa && e.tipo === jornada);
   // a equipe sugerida é a de hoje, se a lotação não mudou e ela combina com a jornada; trocar de lotação ou de jornada zera a equipe
   const [equipeEscolhida, setEquipeEscolhida] = useState<string | null>(null);
+  // com a busca das equipes em erro, a equipe do militar não é conhecida pelo id: salvar mandaria `equipeId: null` e tiraria a equipe dele (6.238), então o salvar espera a lista
+  const equipeSemSaber = equipes.isError && equipeEscolhida === null && unidadeId === sugerida && Boolean(atual?.equipe);
   const equipeId = equipeEscolhida ?? (unidadeId === sugerida ? (equipesDaJornada.find((e) => e.nome === atual?.equipe)?.id ?? '') : '');
   // o quadro e a situação do período de hoje valem de novo, se nada for escolhido
   const quadros = useQuery(consultaQuadros);
@@ -307,6 +309,8 @@ function AlterarSituacao({ ficha, unidadeAtualId, aoFechar, periodo }: { ficha: 
                 <option value="">Sem equipe</option>
                 {equipesDaJornada.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
               </Selecao>
+              {avisoDaLista(equipes) && <p className="text-xs text-alerta">{avisoDaLista(equipes)}</p>}
+              {equipes.isError && <Button type="button" size="sm" variant="secundario" className="justify-self-start" disabled={equipes.isFetching} onClick={() => void equipes.refetch()}>Tentar de novo</Button>}
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="rs-jornada">Jornada</Label>
@@ -338,8 +342,8 @@ function AlterarSituacao({ ficha, unidadeAtualId, aoFechar, periodo }: { ficha: 
           {jornada === 'pronto' && !equipeId && equipes.isSuccess && <p className="text-xs text-alerta">Sem equipe, o militar não entra na pré-escala do Pronto.</p>}
           {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
           <DialogFooter>
-            {/* sem a lista de seções a lotação sugerida pode ser a da tela, e não a do período: espera chegar; e sem as equipes o campo mostra "Sem equipe" e o salvar tiraria a do militar (6.227) */}
-            <Button type="submit" disabled={salvando || !desde || !secoes.data || !unidadeId || equipes.isLoading}>Salvar</Button>
+            {/* sem a lista de seções a lotação sugerida pode ser a da tela, e não a do período: espera chegar; e sem as equipes o campo mostra "Sem equipe" e o salvar tiraria a do militar (6.227; com a busca em erro, 6.238) */}
+            <Button type="submit" disabled={salvando || !desde || !secoes.data || !unidadeId || equipes.isLoading || equipeSemSaber}>Salvar</Button>
           </DialogFooter>
         </form>
       </DialogContent>
