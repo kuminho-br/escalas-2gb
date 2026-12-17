@@ -191,7 +191,7 @@ describe('o material', () => {
     const reanimar = await material('escalante', api.ids.secao, q, 'Reanimação cardíaca', { tags: ['operacionalidade'] });
     await material('escalante', api.ids.secao, q, 'Reanimação do protocolo', { tags: ['administrativo'] });
     expect((await busca('escalante', api.ids.secao, 'q=REANIMACAO')).map((a) => a.nome).sort()).toEqual(['Reanimação cardíaca', 'Reanimação do protocolo']);
-    expect(await busca('escalante', api.ids.secao, 'q=reanimacao&tag=operacionalidade')).toEqual([{ tipo: 'material', id: reanimar, nome: 'Reanimação cardíaca', caminho: 'Ressuscitação' }]);
+    expect(await busca('escalante', api.ids.secao, 'q=reanimacao&tag=operacionalidade')).toEqual([{ tipo: 'material', id: reanimar, nome: 'Reanimação cardíaca', pastaId: q, caminho: 'Ressuscitação' }]);
     expect((await busca('escalante', api.ids.secao, 'q=ressuscitacao')).map((a) => [a.tipo, a.nome])).toContainEqual(['pasta', 'Ressuscitação']);
     expect((await busca('escalante', api.ids.secao, 'tag=administrativo')).map((a) => a.nome)).toContain('Reanimação do protocolo');
     const curta = await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/acervo/busca?q=r`);

@@ -106,17 +106,17 @@ export async function buscarNoAcervo(c: Consulta, usuarioId: string, unidadeId: 
   const procurado = normalizar(q);
   const bate = (...textos: (string | null)[]) => !procurado || textos.some((t) => t !== null && normalizar(t).includes(procurado));
   const achados: AchadoNoAcervo[] = [];
-  if (!tag) for (const p of pastas) if (bate(p.nome)) achados.push({ tipo: 'pasta', id: p.id, nome: p.nome, caminho: caminhoDe(p.pasta_pai_id) });
+  if (!tag) for (const p of pastas) if (bate(p.nome)) achados.push({ tipo: 'pasta', id: p.id, nome: p.nome, pastaId: p.id, caminho: caminhoDe(p.pasta_pai_id) });
   const materiais = (
     await c.query<{ id: string; titulo: string; descricao: string | null; tags: string[]; pasta_id: string }>(
       `select m.id, m.titulo, m.descricao, m.tags, m.pasta_id from acervo_material m join unidade d on d.id = m.unidade_id, unidade l where l.id = $1 and ${VISIVEL('d', montar)}`,
       [unidadeId],
     )
   ).rows;
-  for (const m of materiais) if ((!tag || m.tags.includes(tag)) && bate(m.titulo, m.descricao)) achados.push({ tipo: 'material', id: m.id, nome: m.titulo, caminho: caminhoDe(m.pasta_id) });
+  for (const m of materiais) if ((!tag || m.tags.includes(tag)) && bate(m.titulo, m.descricao)) achados.push({ tipo: 'material', id: m.id, nome: m.titulo, pastaId: m.pasta_id, caminho: caminhoDe(m.pasta_id) });
   if (!tag) {
     const baralhos = (await c.query<{ id: string; nome: string; pasta_id: string }>(`select b.id, b.nome, b.pasta_id from quiz_baralho b join unidade d on d.id = b.unidade_id, unidade l where l.id = $1 and ${VISIVEL('d', montar)}`, [unidadeId])).rows;
-    for (const b of baralhos) if (bate(b.nome)) achados.push({ tipo: 'baralho', id: b.id, nome: b.nome, caminho: caminhoDe(b.pasta_id) });
+    for (const b of baralhos) if (bate(b.nome)) achados.push({ tipo: 'baralho', id: b.id, nome: b.nome, pastaId: b.pasta_id, caminho: caminhoDe(b.pasta_id) });
   }
   const ordemDoTipo = { pasta: 0, material: 1, baralho: 2 };
   return achados.sort((a, b) => ordemDoTipo[a.tipo] - ordemDoTipo[b.tipo] || porNome(a, b)).slice(0, 50);

@@ -1,14 +1,8 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { Acervo } from '@/componentes/quiz/Acervo';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+// O acervo do quiz virou o Acervo das Instruções (6.245.1): os baralhos ficam nas pastas dele. O endereço antigo leva para lá.
 export const Route = createFileRoute('/_app/quiz/acervo')({
-  validateSearch: (s: Record<string, unknown>): { tema?: string } => (typeof s.tema === 'string' ? { tema: s.tema } : {}),
-  component: AcervoDoQuiz,
+  beforeLoad: () => {
+    throw redirect({ to: '/instrucoes/acervo', search: {} });
+  },
 });
-
-function AcervoDoQuiz() {
-  const { eu } = Route.useRouteContext();
-  const { tema } = Route.useSearch();
-  const navigate = useNavigate();
-  return <Acervo key={eu.unidade.id} unidadeId={eu.unidade.id} escolhido={tema} aoEscolher={(id) => void navigate({ to: '/quiz/acervo', search: { tema: id } })} />;
-}

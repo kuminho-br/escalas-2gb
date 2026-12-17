@@ -85,4 +85,5 @@ export type ConteudoDaPasta = {
   podeMontar: boolean;
 };
 
-export type AchadoNoAcervo = { tipo: 'pasta' | 'material' | 'baralho'; id: string; nome: string; caminho: string };
+/** `pastaId`: a pasta que se abre para ver o achado (a própria pasta, ou a que guarda o material ou o baralho); `caminho`: onde ele está ("Pasta › Subpasta"). */
+export type AchadoNoAcervo = { tipo: 'pasta' | 'material' | 'baralho'; id: string; nome: string; pastaId: string; caminho: string };

@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils';
 
 /** "Carregar planilha" (6.118, decisão 1): o modelo fixo, a prévia linha a linha com o erro de cada uma e "Gravar as N prontas". */
-export function CargaPorPlanilha({ baralho, aoFechar }: { baralho: BaralhoDoQuiz; aoFechar: () => void }) {
+export function CargaPorPlanilha({ baralho, aoFechar }: { baralho: Pick<BaralhoDoQuiz, 'id' | 'nome'>; aoFechar: () => void }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const [arquivo, setArquivo] = useState<File | null>(null);
