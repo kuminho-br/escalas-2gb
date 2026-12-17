@@ -55,10 +55,10 @@ const militar: Record<string, string> = {};
 
 let seq = 0;
 const matriculaDe = (base: number, i: number) => `${String(base + i).padStart(6, '0')}-${i % 10}`;
-async function criar(nome: string, periodos: { unidade: string; desde: string; ate?: string | null; situacao?: string }[], extra: { antiguidade?: number | null; posto?: string } = {}) {
+async function criar(nome: string, periodos: { unidade: string; desde: string; ate?: string | null; situacao?: string; jornada?: 'pronto' | 'adm' }[], extra: { antiguidade?: number | null; posto?: string } = {}) {
   seq++;
   militar[nome] = await inserir(api.banco, 'militar', { matricula: matriculaDe(103000, seq), posto_grad_id: extra.posto ?? sdId, nome_guerra: nome, antiguidade: extra.antiguidade ?? null });
-  for (const p of periodos) await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: p.unidade, jornada: 'pronto', desde: p.desde, ate: p.ate ?? null, ...(p.situacao ? { situacao_id: await situacaoDoMilitar(api.banco, p.situacao) } : {}) });
+  for (const p of periodos) await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: p.unidade, jornada: p.jornada ?? 'pronto', desde: p.desde, ate: p.ate ?? null, ...(p.situacao ? { situacao_id: await situacaoDoMilitar(api.banco, p.situacao) } : {}) });
 }
 
 /** A busca nova e a de antes têm de dar o mesmo, linha por linha e na mesma ordem. */
@@ -105,6 +105,17 @@ beforeAll(async () => {
   await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [escalaSb2, servicoSb2]);
   await inserir(api.banco, 'alocacao', { militar_id: militar.LONGEA, escala_id: escalaSb2, unidade_id: sb2, servico_id: servicoSb2, turno_id: turnoSb2, data: dia(12), origem: 'manual' });
   await inserir(api.banco, 'alocacao', { militar_id: militar.LONGEA, escala_id: escalaSb2, unidade_id: sb2, servico_id: servicoSb2, turno_id: turnoSb2, data: dia(13), origem: 'manual' });
+  // o achado do Adm com um Saldo no mês (a barra de saldos da linha) e o achado com choque: dois serviços de outra unidade que se sobrepõem no mesmo dia
+  const saldo = await inserir(api.banco, 'servico', { unidade_id: sb2, nome: 'Saldo', tipo: 'ordinario', cor: '#2F8F5B' });
+  const turnoSaldo = await inserir(api.banco, 'turno', { servico_id: saldo, letra: 'A', inicio: '08:00', fim: '20:00' });
+  const reforco = await inserir(api.banco, 'servico', { unidade_id: sb2, nome: 'Reforço', tipo: 'ordinario', cor: '#2F8F5B' });
+  const turnoReforco = await inserir(api.banco, 'turno', { servico_id: reforco, letra: 'A', inicio: '10:00', fim: '22:00' });
+  await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 2), ($1, $3, 3)', [escalaSb2, saldo, reforco]);
+  await criar('ADMACHA', [{ unidade: api.ids.secao, desde: '2025-01-01', ate: '2025-12-31', jornada: 'adm' }]);
+  await inserir(api.banco, 'alocacao', { militar_id: militar.ADMACHA, escala_id: escalaSb2, unidade_id: sb2, servico_id: saldo, turno_id: turnoSaldo, data: dia(14), origem: 'manual' });
+  await criar('CHOQUEA', [{ unidade: api.ids.secao, desde: '2025-01-01', ate: '2025-12-31' }]);
+  await inserir(api.banco, 'alocacao', { militar_id: militar.CHOQUEA, escala_id: escalaSb2, unidade_id: sb2, servico_id: servicoSb2, turno_id: turnoSb2, data: dia(20), origem: 'manual' });
+  await inserir(api.banco, 'alocacao', { militar_id: militar.CHOQUEA, escala_id: escalaSb2, unidade_id: sb2, servico_id: reforco, turno_id: turnoReforco, data: dia(20), origem: 'manual' });
 
   // o nome comum: 300 achados pelo nome, 290 deles na Grade (lotados aqui) e 10 de fora (lotados na 2ª SB, trazidos só em janeiro), esses espalhados pela ordem do nome e com antiguidade bagunçada
   await api.banco.query(
@@ -161,6 +172,13 @@ describe('a busca da Grade sem montar o mês: o mesmo resultado de antes', () =>
     expect(linha).toMatchObject({ militarId: militar.LONGEA, afastamentos: [{ tipo: 'LTS', inicio: dia(7), fim: dia(9) }], horasPedidas: 720 });
     expect(linha!.dias[dia(12)]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '2ª SB', emRascunho: true });
     expect(linha!.foraDoVinculo).toHaveLength(31);
+  });
+
+  it('o achado do Adm leva os saldos do mês, e o achado com serviços que se chocam leva o choque, como na Grade', async () => {
+    const [adm] = await igualDeAntes('admacha');
+    expect(adm).toMatchObject({ militarId: militar.ADMACHA, jornada: 'adm', saldos: { feitos: 1 } });
+    const [choque] = await igualDeAntes('choquea');
+    expect(choque!.choques).toEqual([dia(20)]);
   });
 
   it('por matrícula, também; e um texto curto não busca', async () => {
