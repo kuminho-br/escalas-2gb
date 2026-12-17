@@ -1,5 +1,5 @@
 import { hashPassword } from 'better-auth/crypto';
-import { ASSUNTOS, NovaSenha, NovoAcesso, NovosFiltrosDoMural, PreferenciasDaConta, type AcessosDaPessoa, type AssuntoDaUnidade, type CartaContada, type FiltrosDoMural, type MinhaFicha, type Tema, type UnidadeDeTrabalho } from 'contratos';
+import { ASSUNTOS, NovaSenha, NovoAcesso, NovosFiltrosDoMural, PreferenciasDaConta, type AcessosDaPessoa, type AssuntoDaUnidade, type CartaContada, type FiltrosDoMural, type MinhaFicha, type ModulosDoEu, type Tema, type UnidadeDeTrabalho } from 'contratos';
 import { cnhHabilitadas } from 'dominio';
 import { Hono } from 'hono';
 import { alcancesDe, conferirSessao, papeisVigentes, type Papel } from '../acesso.ts';
@@ -11,6 +11,7 @@ import { hojeRecife } from '../datas.ts';
 import { filtrosDaConta } from '../mural/posicao.ts';
 import { lerCorpo } from '../erros.ts';
 import { unidadesComEscalaEmMontagem } from '../visao/visao.ts';
+import { modulosDoEu } from '../modulos/situacao.ts';
 import { lembreteDoVoluntariado } from '../voluntariado/leitura.ts';
 import { MSG_CRIE_A_SENHA, MSG_SENHA_VENCIDA } from '../usuarios/mensagens.ts';
 import { rotasLinksUteis } from './links-uteis.ts';
@@ -43,6 +44,8 @@ export interface Eu {
   tema: Tema;
   /** As caixas marcadas no mural da tela inicial (6.228), cada painel à parte; o padrão é acima e minha. */
   filtrosDoMural: FiltrosDoMural;
+  /** Os módulos em desenvolvimento e, entre eles, os que a pessoa vê (6.244.1; o administrador, todos). Vazio no espelho do Laboratório: lá não há situação de módulo. */
+  modulos: ModulosDoEu;
 }
 
 /**
@@ -138,7 +141,7 @@ async function minhaFicha(c: Consulta, usuarioId: string, hoje: string): Promise
 }
 
 /** GET /api/eu: quem está logado, o militar, os papéis vigentes hoje (fuso de Recife) e a unidade. POST /api/eu/senha: a troca da senha provisória. */
-export function rotasEu(banco: Banco, auth: Auth): Hono {
+export function rotasEu(banco: Banco, auth: Auth, opcoes: { noReal: boolean } = { noReal: true }): Hono {
   const r = new Hono();
   r.get('/', async (c) => {
     const sessao = await auth.api.getSession({ headers: c.req.raw.headers });
@@ -172,6 +175,7 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
       somEVibracao: u.som_e_vibracao,
       tema: u.tema,
       filtrosDoMural: await filtrosDaConta(banco, u.id),
+      modulos: opcoes.noReal ? await modulosDoEu(banco, u.id, hoje) : { emDesenvolvimento: [], liberado: [] },
     };
     return c.json(eu);
   });

@@ -50,6 +50,7 @@ import { rotasVoluntariado } from './voluntariado/rotas.ts';
 import { rotasVisao } from './visao/rotas.ts';
 import { rotasAcesso } from './usuarios/rotas.ts';
 import { rotasTrafego } from './trafego/rotas.ts';
+import { rotasModulos } from './modulos/rotas.ts';
 
 export interface OpcoesDasRotas {
   agora?: () => Date;
@@ -109,4 +110,6 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasImportacao(comAuth, IMPORTADORES));
   // o medidor de tráfego (6.214) mede o banco real: só no real
   if (opcoes.noReal) app.route(prefixo, rotasTrafego({ ...comAuth, agora: opcoes.agora }));
+  // a situação dos módulos (6.244.1) é do real: o espelho tem as tabelas, sem uso
+  if (opcoes.noReal) app.route(prefixo, rotasModulos(comAuth));
 }

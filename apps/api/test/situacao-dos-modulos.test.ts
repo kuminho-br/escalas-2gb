@@ -1,9 +1,9 @@
-import { ID_DOS_MODULOS, SITUACAO_PADRAO } from 'contratos';
+import { ID_DOS_MODULOS, SITUACAO_PADRAO, type ModuloNaConfiguracao, type ModulosDoEu } from 'contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { comUsuario } from '../src/banco/banco.ts';
 import { hojeRecife } from '../src/datas.ts';
 import { modulosDoEu, situacoesDosModulos } from '../src/modulos/situacao.ts';
-import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { URL_BASE, entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
 // 6.244.1: a situação dos módulos (publicado ou em desenvolvimento) e quem foi liberado. Nomes fictícios; o banco tem o espelho (o teste da migração no espelho).
 let api: ApiDeTeste;
@@ -90,5 +90,116 @@ describe('a situação dos módulos (6.244.1)', () => {
     expect(tabelas).toEqual(['modulo_liberado', 'modulo_situacao']);
     expect((await api.banco.query('select 1 from laboratorio.modulo_situacao')).rows).toHaveLength(0);
     expect((await api.banco.query('select 1 from laboratorio.modulo_liberado')).rows).toHaveLength(0);
+  });
+});
+
+describe('as rotas de Configurações e o eu (6.244.1)', () => {
+  const lista = async () => {
+    const r = await api.pedir('admin', 'GET', '/api/modulos');
+    expect(r.status, await r.clone().text()).toBe(200);
+    return (await r.json()) as ModuloNaConfiguracao[];
+  };
+  const erro = async (r: Response, status: number, frase?: string) => {
+    expect(r.status, await r.clone().text()).toBe(status);
+    if (frase) expect(((await r.json()) as { erro: string }).erro).toBe(frase);
+  };
+  const matriculaDoComum = () => api.banco.query<{ matricula: string }>('select matricula from militar where id = $1', [militarComum]).then((r) => r.rows[0]!.matricula);
+
+  it('só o administrador: 403 para o gestor, o escalante e o comum, nas quatro rotas; sem login, 401', async () => {
+    const rotas: [string, string, unknown][] = [
+      ['GET', '/api/modulos', undefined],
+      ['PUT', '/api/modulos/instrucoes/situacao', { situacao: 'publicado' }],
+      ['POST', '/api/modulos/instrucoes/liberados', { matricula: await matriculaDoComum() }],
+      ['DELETE', `/api/modulos/instrucoes/liberados/${militarComum}`, undefined],
+    ];
+    for (const quem of ['gestorGb', 'escalante', 'semPapel'] as const) {
+      for (const [metodo, caminho, corpo] of rotas) await erro(await api.pedir(quem, metodo, caminho, corpo), 403);
+    }
+    for (const [metodo, caminho] of rotas) expect((await api.app.request(`${URL_BASE}${caminho}`, { method: metodo, headers: { Origin: URL_BASE } })).status, `${metodo} ${caminho}`).toBe(401);
+    expect((await api.banco.query('select 1 from modulo_situacao')).rows).toHaveLength(0);
+    expect((await api.banco.query('select 1 from modulo_liberado')).rows).toHaveLength(0);
+  });
+
+  it('a lista traz os nove módulos, com a situação em vigor, sem ninguém liberado', async () => {
+    const l = await lista();
+    expect(l.map((m) => m.modulo)).toEqual([...ID_DOS_MODULOS]);
+    expect(l.map((m) => m.situacao)).toEqual(ID_DOS_MODULOS.map((m) => SITUACAO_PADRAO[m]));
+    expect(l.every((m) => m.liberados.length === 0)).toBe(true);
+  });
+
+  it('o administrador muda a situação (204) e a lista e o eu acompanham; um módulo que não existe é 404', async () => {
+    await erro(await api.pedir('admin', 'PUT', '/api/modulos/instrucoes/situacao', { situacao: 'publicado' }), 204);
+    await erro(await api.pedir('admin', 'PUT', '/api/modulos/escalas/situacao', { situacao: 'em_desenvolvimento' }), 204);
+    await erro(await api.pedir('admin', 'PUT', '/api/modulos/escalas/situacao', { situacao: 'em_desenvolvimento' }), 204);
+    const l = await lista();
+    expect(l.find((m) => m.modulo === 'instrucoes')!.situacao).toBe('publicado');
+    expect(l.find((m) => m.modulo === 'escalas')!.situacao).toBe('em_desenvolvimento');
+    expect((await api.banco.query('select 1 from modulo_situacao')).rows).toHaveLength(2);
+    expect(await modulosDoEu(api.banco, api.usuarios.admin, hoje)).toMatchObject({ emDesenvolvimento: ['escalas', 'ocorrencias', 'laboratorio'] });
+    // a gravação é auditada, em nome do administrador
+    const aud = (await api.banco.query<{ usuario_id: string }>("select usuario_id from auditoria where tabela = 'modulo_situacao' order by id desc limit 1")).rows[0]!;
+    expect(aud.usuario_id).toBe(api.usuarios.admin);
+    await erro(await api.pedir('admin', 'PUT', '/api/modulos/quiz/situacao', { situacao: 'publicado' }), 404);
+    await erro(await api.pedir('admin', 'PUT', '/api/modulos/configuracoes/situacao', { situacao: 'publicado' }), 404);
+  });
+
+  it('a situação inválida e o campo a mais são 400', async () => {
+    await erro(await api.pedir('admin', 'PUT', '/api/modulos/escalas/situacao', { situacao: 'pronto' }), 400);
+    await erro(await api.pedir('admin', 'PUT', '/api/modulos/escalas/situacao', { situacao: 'publicado', outro: 1 }), 400);
+    await erro(await api.pedir('admin', 'PUT', '/api/modulos/escalas/situacao', {}), 400);
+  });
+
+  it('publicar o Laboratório: 400 com a frase, e nada é gravado; mantê-lo em desenvolvimento é aceito', async () => {
+    await erro(await api.pedir('admin', 'PUT', '/api/modulos/laboratorio/situacao', { situacao: 'publicado' }), 400, 'O Laboratório fica sempre em desenvolvimento.');
+    expect((await api.banco.query('select 1 from modulo_situacao')).rows).toHaveLength(0);
+    await erro(await api.pedir('admin', 'PUT', '/api/modulos/laboratorio/situacao', { situacao: 'em_desenvolvimento' }), 204);
+  });
+
+  it('liberar uma matrícula que não existe: 404; liberar duas vezes: 409; tirar: 204', async () => {
+    await erro(await api.pedir('admin', 'POST', '/api/modulos/instrucoes/liberados', { matricula: '000000-0' }), 404, 'Militar não encontrado.');
+    const matricula = await matriculaDoComum();
+    const r = await api.pedir('admin', 'POST', '/api/modulos/instrucoes/liberados', { matricula: `  ${matricula} ` });
+    expect(r.status, await r.clone().text()).toBe(201);
+    expect(await r.json()).toMatchObject({ militarId: militarComum, matricula, posto: 'SD', nomeGuerra: 'COMUM' });
+    await erro(await api.pedir('admin', 'POST', '/api/modulos/instrucoes/liberados', { matricula }), 409, 'Esta matrícula já está liberada.');
+    // a liberação é módulo a módulo: no outro módulo é uma liberação nova
+    expect((await api.pedir('admin', 'POST', '/api/modulos/ocorrencias/liberados', { matricula })).status).toBe(201);
+    expect((await lista()).find((m) => m.modulo === 'instrucoes')!.liberados).toEqual([{ militarId: militarComum, posto: 'SD', nomeGuerra: 'COMUM', matricula }]);
+    expect(await modulosDoEu(api.banco, api.usuarios.semPapel, hoje)).toMatchObject({ liberado: ['instrucoes', 'ocorrencias'] });
+    await erro(await api.pedir('admin', 'DELETE', `/api/modulos/instrucoes/liberados/${militarComum}`), 204);
+    expect((await lista()).find((m) => m.modulo === 'instrucoes')!.liberados).toEqual([]);
+    expect(await modulosDoEu(api.banco, api.usuarios.semPapel, hoje)).toMatchObject({ liberado: ['ocorrencias'] });
+    // tirar quem já saiu, ou um id que não é id, não quebra
+    await erro(await api.pedir('admin', 'DELETE', `/api/modulos/instrucoes/liberados/${militarComum}`), 204);
+    await erro(await api.pedir('admin', 'DELETE', '/api/modulos/instrucoes/liberados/x'), 204);
+    await erro(await api.pedir('admin', 'POST', '/api/modulos/quiz/liberados', { matricula }), 404);
+    await erro(await api.pedir('admin', 'POST', '/api/modulos/instrucoes/liberados', { matricula: '   ' }), 400);
+  });
+
+  describe('o eu traz modulos', () => {
+    let liberado: Pessoa;
+    const eu = async (quem: 'admin' | 'semPapel' | 'gestorGb') => ((await (await api.pedir(quem, 'GET', '/api/eu')).json()) as { modulos: ModulosDoEu }).modulos;
+    beforeAll(async () => {
+      liberado = await entrarComo(api, { matricula: '100960-6', nome: 'LIBERADO' });
+    });
+
+    it('o administrador, o liberado e o comum, cada um com o seu', async () => {
+      await api.banco.query("insert into modulo_liberado (modulo, militar_id) values ('ocorrencias', $1)", [liberado.militarId]);
+      const todos = ['instrucoes', 'ocorrencias', 'laboratorio'];
+      expect(await eu('admin')).toEqual({ emDesenvolvimento: todos, liberado: todos });
+      expect(await eu('semPapel')).toEqual({ emDesenvolvimento: todos, liberado: [] });
+      expect(await eu('gestorGb')).toEqual({ emDesenvolvimento: todos, liberado: [] });
+      const doLiberado = (await (await liberado.pedir('GET', '/api/eu')).json()) as { modulos: ModulosDoEu };
+      expect(doLiberado.modulos).toEqual({ emDesenvolvimento: todos, liberado: ['ocorrencias'] });
+    });
+
+    it('o eu do espelho (/api/lab/eu): modulos vazio, sem erro', async () => {
+      const perfis = (await (await api.pedir('semPapel', 'GET', '/api/laboratorio/perfis')).json()) as { perfilId: string }[];
+      expect((await api.pedir('semPapel', 'PUT', '/api/laboratorio/perfil', { perfilId: perfis[0]!.perfilId })).status).toBe(200);
+      const r = await api.pedir('semPapel', 'GET', '/api/lab/eu', undefined, { 'x-laboratorio': '1' });
+      expect(r.status, await r.clone().text()).toBe(200);
+      expect(((await r.json()) as { modulos: ModulosDoEu }).modulos).toEqual({ emDesenvolvimento: [], liberado: [] });
+      await api.pedir('semPapel', 'DELETE', '/api/laboratorio/perfil');
+    });
   });
 });
