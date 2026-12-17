@@ -111,8 +111,8 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   const externos = aptos.filter(({ c }) => c.externo);
   const paraAcumular = (candidatos.data?.acumular ?? []).filter(visivel);
   const emChoque = (candidatos.data?.emChoque ?? []).filter(visivel);
-  // 6.243 (item 217): a faixa tem mais de um serviço quando os candidatos (da unidade e externos, antes da chave e da busca) somam mais de um nome de serviço; só então o serviço fica fixo na placa de quem tem um só
-  const faixaTemMaisDeUmServico = new Set((candidatos.data?.aptos ?? []).flatMap((c) => c.servicos.map((x) => x.nome))).size > 1;
+  // 6.243 (item 217): a faixa tem mais de um serviço quando os candidatos (da unidade, externos e em choque, com o serviço em que só falta o horário marcado, antes da chave e da busca) somam mais de um nome de serviço; só então o serviço fica fixo na placa de quem tem um só
+  const faixaTemMaisDeUmServico = new Set([...(candidatos.data?.aptos ?? []), ...(candidatos.data?.emChoque ?? [])].flatMap((c) => [...c.servicos, ...(c.servicosSemVoluntariado ?? [])].map((x) => x.nome))).size > 1;
   // com a chave desmarcada o botão diz que é "mesmo assim": o escalante combina direto com o militar
   const mesmoAssim = considera && !soVoluntarios;
 

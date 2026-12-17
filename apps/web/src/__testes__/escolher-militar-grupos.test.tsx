@@ -329,6 +329,18 @@ describe('o serviço sempre na placa (6.243, item 217)', () => {
     expect(within(dialogo).queryByRole('combobox', { name: 'Serviço de NAOJES' })).toBeNull();
   });
 
+  // achado da revisão final: ninguém marcou o JES, então todos chegam só com o Pronto e o JES vem em `servicosSemVoluntariado`; a faixa continua tendo dois serviços
+  it('a faixa de dois serviços em que ninguém marcou o JES: o Pronto fica fixo na placa mesmo assim', async () => {
+    const { dialogo } = await abrirVaga({
+      consideraVoluntariado: true,
+      aptos: [{ ...pessoa('pr', 'PRONTINHO', 2), servicos: [pronto], servicosSemVoluntariado: [jes] }, { ...pessoa('pr2', 'PRONTAO', 3), servicos: [pronto], servicosSemVoluntariado: [jes] }],
+      acumular: [], emChoque: [], fora: [],
+    });
+    await within(dialogo).findByRole('button', { name: /PRONTINHO/ });
+    expect(fixo(dialogo, 'PRONTINHO', 'Pronto')).toBeInTheDocument();
+    expect(fixo(dialogo, 'PRONTAO', 'Pronto')).toBeInTheDocument();
+  });
+
   it('faixa de um serviço só: nem caixa nem marca (a placa fica como antes)', async () => {
     const { dialogo } = await abrirVaga(SEM_CHAVE);
     await within(dialogo).findByRole('button', { name: /ZULU/ });
