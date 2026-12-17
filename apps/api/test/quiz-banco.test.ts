@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASTA_MIGRACOES } from '../src/banco/migrar.ts';
-import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { liberarNoModulo, montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // 6.118, Task 1: as tabelas do quiz. 6.205: as rotas saem do Laboratório e valem no real, gravando só no public (e, com elas, as Instruções saem do espelho). Dados fictícios (D7).
 let api: ApiDeTeste;
@@ -11,6 +11,7 @@ const quantos = async (esquema: 'public' | 'laboratorio', tabela: string) => (aw
 
 beforeAll(async () => {
   api = await montarApi(undefined, { espelho: true });
+  await liberarNoModulo(api, 'laboratorio');
   const perfis = (await (await api.pedir('semPapel', 'GET', '/api/laboratorio/perfis')).json()) as { perfilId: string; nivel: string }[];
   expect((await api.pedir('semPapel', 'PUT', '/api/laboratorio/perfil', { perfilId: perfis.find((p) => p.nivel === 'administrador')!.perfilId })).status).toBe(200);
 }, 600000);
@@ -42,26 +43,16 @@ describe('as rotas no real (6.205)', () => {
     expect((await api.pedir('admin', 'GET', `/api/unidades/${api.ids.secao}/instrucoes`)).status).toBe(200);
   });
 
-  it('no Laboratório, com um perfil de teste, o quiz e as Instruções respondem 404 e nada é gravado', async () => {
-    const secao = (await api.banco.query<{ id: string }>("select id from laboratorio.unidade where sigla = '1ª SB'")).rows[0]!.id;
-    for (const [metodo, caminho] of [
-      ['GET', '/quiz/temas'],
-      ['POST', '/quiz/temas'],
-      ['GET', '/quiz/salas-abertas'],
-      ['POST', '/quiz/sessoes'],
-      ['GET', '/quiz/deficiencias'],
-      ['GET', '/quiz/modelo.xlsx'],
-      ['GET', '/minhas-instrucoes'],
-      ['GET', `/unidades/${secao}/instrucoes`],
-      ['POST', `/unidades/${secao}/instrucoes`],
-      ['GET', `/unidades/${secao}/instrucoes/painel`],
-      ['GET', `/unidades/${secao}/instrucoes/config`],
-      ['GET', `/unidades/${secao}/aplicacao`],
-    ] as const) {
-      const r = await api.pedir('semPapel', metodo, `/api/lab${caminho}`, metodo === 'POST' ? { nome: 'Salvamento' } : undefined, NO_LAB);
-      expect(r.status, `${metodo} ${caminho}`).toBe(404);
-    }
-    expect(await quantos('laboratorio', 'quiz_tema')).toBe(0);
+  it('no espelho (6.244.2), com um perfil de teste, o quiz e as Instruções respondem sobre os dados de teste, e o real não muda', async () => {
+    const publicoAntes = await quantos('public', 'quiz_tema');
+    const lista = await api.pedir('semPapel', 'GET', '/api/lab/quiz/temas', undefined, NO_LAB);
+    expect(lista.status, await lista.clone().text()).toBe(200);
+    expect(await lista.json()).toEqual([]);
+    const criou = await api.pedir('semPapel', 'POST', '/api/lab/quiz/temas', { nome: 'Salvamento de teste' }, NO_LAB);
+    expect(criou.status, await criou.clone().text()).toBe(201);
+    expect(await quantos('laboratorio', 'quiz_tema')).toBe(1);
+    expect(await quantos('public', 'quiz_tema')).toBe(publicoAntes);
+    expect((await api.pedir('semPapel', 'GET', '/api/lab/minhas-instrucoes', undefined, NO_LAB)).status).toBe(200);
     expect(await quantos('laboratorio', 'instrucao')).toBe(0);
   });
 

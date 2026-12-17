@@ -1,8 +1,8 @@
 // As rotas do Laboratório no REAL (6.59): escolher o perfil de teste, ver o perfil em uso e sair. Só quem tem conta (a mesma regra de acesso do site).
 // O sistema inteiro sobre o espelho vive em `/api/lab/*` (`rotas-lab.ts`).
-import { Data, EscolherPerfil, LABORATORIO_FECHADO, MudarFerramenta, NovaFerramenta, NovoRetorno } from 'contratos';
+import { Data, EscolherPerfil, MSG_MODULO_EM_DESENVOLVIMENTO, MudarFerramenta, NovaFerramenta, NovoRetorno } from 'contratos';
 import { Hono } from 'hono';
-import { laboratorioAberto } from './aberto.ts';
+import { podeUsarOEspelho } from './aberto.ts';
 import { exigirAdministradorRaiz, exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
@@ -19,12 +19,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function rotasDoLaboratorio(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   r.use('/laboratorio/*', exigirSessao(dep.banco, dep.auth));
-  // fechado (6.213, `LABORATORIO_ABERTO`): ninguém está no Laboratório (`eu` devolve null) e nem escolher o perfil nem recomeçar funciona; antes da checagem do espelho, para a manutenção não aparecer no lugar
+  // quem não é administrador nem liberado (6.244.2): ninguém está no Laboratório (`eu` devolve null) e nem escolher o perfil nem recomeçar funciona; antes da checagem do espelho, para a manutenção não aparecer no lugar
   r.use('/laboratorio/*', async (c, next) => {
-    if (laboratorioAberto()) return next();
-    if (c.req.method === 'GET' && c.req.path.endsWith('/laboratorio/eu')) return c.json(null);
-    if ((c.req.method === 'PUT' && c.req.path.endsWith('/laboratorio/perfil')) || (c.req.method === 'POST' && c.req.path.endsWith('/laboratorio/recomecar'))) return c.json({ erro: LABORATORIO_FECHADO }, 404);
-    return next();
+    const pergunta = c.req.method === 'GET' && c.req.path.endsWith('/laboratorio/eu');
+    const entra = (c.req.method === 'PUT' && c.req.path.endsWith('/laboratorio/perfil')) || (c.req.method === 'POST' && c.req.path.endsWith('/laboratorio/recomecar'));
+    // as outras rotas (a lista de ferramentas, os retornos) seguem com as regras delas: só estas três dependem de poder usar o espelho
+    if (!pergunta && !entra) return next();
+    if (await podeUsarOEspelho(dep.banco, c.get('usuarioId'))) return next();
+    return pergunta ? c.json(null) : c.json({ erro: MSG_MODULO_EM_DESENVOLVIMENTO }, 404);
   });
   // o espelho ainda não foi criado neste banco (migração pendente do lado dele): o real segue normal, o Laboratório avisa
   r.use('/laboratorio/*', async (c, next) => ((await espelhoExiste(dep.banco)) ? next() : c.json({ erro: EM_MANUTENCAO }, 503)));

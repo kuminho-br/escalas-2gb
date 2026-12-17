@@ -7,7 +7,7 @@ import { criarAdmin } from '../src/usuarios/criar-admin.ts';
 import { bancoPglite } from '../src/banco/pglite.ts';
 import { migrar } from '../src/banco/migrar.ts';
 import { cargaDoEspelho } from '../src/laboratorio/espelho.ts';
-import { bancoDeTeste, inserir } from './banco-teste.ts';
+import { bancoDeTeste, inserir, publicarOsModulosDosTestes } from './banco-teste.ts';
 
 export const URL_BASE = 'http://localhost:8787';
 export const SENHA = 'senha-de-teste-123';
@@ -45,6 +45,7 @@ export async function bancoComEspelho(): Promise<Banco> {
   const banco = await bancoPglite();
   await migrar(banco);
   await cargaDoEspelho(banco, `${hojeRecife().slice(0, 7)}-01`);
+  await publicarOsModulosDosTestes(banco);
   return banco;
 }
 
@@ -109,6 +110,15 @@ export async function montarApi(
     },
     fechar: () => banco.fechar(),
   };
+}
+
+/**
+ * Libera no módulo (6.244.2) as matrículas dadas ou, sem elas, todas as contas que já existem. O espelho (`/api/lab`) é do administrador e dos liberados: os testes do Laboratório liberam
+ * as contas de teste, e `modulo_situacao` fica no padrão (o Laboratório sempre em desenvolvimento).
+ */
+export async function liberarNoModulo(api: ApiDeTeste, modulo: string, militarIds?: string[]): Promise<void> {
+  if (militarIds) for (const id of militarIds) await api.banco.query('insert into modulo_liberado (modulo, militar_id) values ($1, $2) on conflict do nothing', [modulo, id]);
+  else await api.banco.query('insert into modulo_liberado (modulo, militar_id) select distinct $1, militar_id from usuario where militar_id is not null on conflict do nothing', [modulo]);
 }
 
 export interface Pessoa {

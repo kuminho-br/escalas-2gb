@@ -5,10 +5,17 @@ import { migrar, PASTA_MIGRACOES } from '../src/banco/migrar.ts';
 /** As migrações só no real, para os testes de uma migração: eles olham o catálogo e partem de pastas parciais, e o espelho (que repete tudo) não é o assunto deles. */
 export const migrarReal = (banco: Banco, pasta = PASTA_MIGRACOES) => migrar(banco, pasta, { espelho: false });
 
+/**
+ * As Instruções e as Ocorrências nascem em desenvolvimento (6.244), e o real recusa as rotas delas. Os testes dessas rotas partem do módulo publicado; quem testa o em desenvolvimento
+ * apaga a linha (`delete from modulo_situacao`) e volta ao padrão do código.
+ */
+export const publicarOsModulosDosTestes = (c: Consulta) => c.exec("insert into modulo_situacao (modulo, situacao) values ('instrucoes', 'publicado'), ('ocorrencias', 'publicado') on conflict (modulo) do nothing");
+
 /** Banco novo em memória, com todas as migrações aplicadas no real (sem o espelho, que dobraria o tempo de cada banco; os testes do espelho o pedem à parte). */
 export async function bancoDeTeste(): Promise<Banco> {
   const banco = await bancoPglite();
   await migrar(banco, PASTA_MIGRACOES, { espelho: false });
+  await publicarOsModulosDosTestes(banco);
   return banco;
 }
 

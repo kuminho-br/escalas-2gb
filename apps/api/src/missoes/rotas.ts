@@ -9,6 +9,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
+import { situacoesDoProcesso } from '../modulos/guarda.ts';
 import { missoesAutomaticas } from './automaticas.ts';
 import { militaresDoDestino, nomesFora } from './destinos.ts';
 import { gravarMissao } from './gravar.ts';
@@ -20,7 +21,8 @@ const MSG_PESSOA_SUMIU = 'Uma das pessoas escolhidas não existe mais. Escolha d
 type Alvo = { id: string; modo: ModoDaMissao; prazo: string | null; autor: boolean; militarId: string; cumpridaEm: string | null; marcadaPor: string | null };
 
 /** `agora`: o relógio (os testes o trocam). */
-export function rotasMissoes(dep: { banco: Banco; auth: Auth; agora?: () => Date }): Hono<AmbienteApi> {
+/** `noReal` (padrão): no real a Missão da instrução segue a situação das Instruções (6.244.2); no espelho, onde o módulo roda em teste, ela existe sempre. */
+export function rotasMissoes(dep: { banco: Banco; auth: Auth; agora?: () => Date; noReal?: boolean }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   r.use('/missoes', exigirSessao(dep.banco, dep.auth));
   r.use('/missoes/*', exigirSessao(dep.banco, dep.auth));
@@ -38,7 +40,10 @@ export function rotasMissoes(dep: { banco: Banco; auth: Auth; agora?: () => Date
   });
 
   // à parte das cadastradas: cada mês de cada escala monta a escala inteira, e a tela não espera por isso
-  r.get('/missoes/automaticas', async (c) => c.json(await missoesAutomaticas(dep.banco, c.get('usuarioId'), c.req.query('unidade'), hoje())));
+  r.get('/missoes/automaticas', async (c) => {
+    const comInstrucoes = dep.noReal === false || (await situacoesDoProcesso(dep.banco)).instrucoes === 'publicado';
+    return c.json(await missoesAutomaticas(dep.banco, c.get('usuarioId'), c.req.query('unidade'), hoje(), comInstrucoes));
+  });
 
   r.get('/missoes/alcance', async (c) => c.json(await alcanceDaMissao(dep.banco, c.get('usuarioId'), hoje())));
 

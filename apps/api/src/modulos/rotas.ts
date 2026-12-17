@@ -1,11 +1,12 @@
 // Configurações › Módulos (6.244.1): o administrador marca cada módulo como publicado ou em desenvolvimento e libera matrículas a ver o que está em desenvolvimento. Só do real; as quatro rotas são só do administrador.
 // Nada aqui apaga o que o módulo gravou: a situação só decide quem vê.
-import { ID_DOS_MODULOS, LiberarMatricula, MSG_LABORATORIO_SEMPRE_EM_DESENVOLVIMENTO, MudarSituacao, type IdDoModuloComSituacao, type ModuloNaConfiguracao } from 'contratos';
+import { ID_DOS_MODULOS, LiberarMatricula, MSG_LABORATORIO_SEMPRE_EM_DESENVOLVIMENTO, MudarSituacao, type IdDoModuloComSituacao, type MatriculaLiberada, type ModuloNaConfiguracao } from 'contratos';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { exigirAdministradorRaiz, exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { lerCorpo } from '../erros.ts';
+import { limparCacheDasSituacoes } from './guarda.ts';
 import { situacoesDosModulos } from './situacao.ts';
 
 const MSG_SO_O_ADMINISTRADOR = 'Só o administrador do sistema vê e altera os módulos.';
@@ -53,6 +54,8 @@ export function rotasModulos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
         [modulo, corpo.dados.situacao, usuarioId],
       ),
     );
+    // o guarda das rotas do módulo guarda a situação no processo: a mudança vale já
+    limparCacheDasSituacoes();
     return c.body(null, 204);
   });
 
@@ -62,8 +65,8 @@ export function rotasModulos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const corpo = await lerCorpo(c, LiberarMatricula);
     if (!corpo.ok) return corpo.resposta;
     const usuarioId = c.get('usuarioId');
-    const militar = (await dep.banco.query<{ id: string; posto: string; nome_guerra: string; matricula: string }>(
-      'select m.id, p.sigla as posto, m.nome_guerra, m.matricula from militar m join posto_grad p on p.id = m.posto_grad_id where m.matricula = $1',
+    const militar = (await dep.banco.query<{ id: string; posto: string; nome_guerra: string; matricula: string; conta_ativa: boolean }>(
+      'select m.id, p.sigla as posto, m.nome_guerra, m.matricula, exists (select 1 from usuario u where u.militar_id = m.id and u.ativo) as conta_ativa from militar m join posto_grad p on p.id = m.posto_grad_id where m.matricula = $1',
       [corpo.dados.matricula],
     )).rows[0];
     if (!militar) return c.json({ erro: 'Militar não encontrado.' }, 404);
@@ -71,7 +74,8 @@ export function rotasModulos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
       (await tx.query('insert into modulo_liberado (modulo, militar_id, liberado_por) values ($1, $2, $3) on conflict (modulo, militar_id) do nothing returning 1 as ok', [modulo, militar.id, usuarioId])).rows.length > 0,
     );
     if (!gravou) return c.json({ erro: 'Esta matrícula já está liberada.' }, 409);
-    return c.json({ militarId: militar.id, posto: militar.posto, nomeGuerra: militar.nome_guerra, matricula: militar.matricula }, 201);
+    // a matrícula sem conta ativa é aceita: a liberação vale quando a pessoa entrar no sistema (a tela avisa)
+    return c.json({ militarId: militar.id, posto: militar.posto, nomeGuerra: militar.nome_guerra, matricula: militar.matricula, contaAtiva: militar.conta_ativa } satisfies MatriculaLiberada, 201);
   });
 
   r.delete('/modulos/:modulo/liberados/:militarId', async (c) => {

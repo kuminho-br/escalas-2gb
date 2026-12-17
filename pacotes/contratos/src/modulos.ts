@@ -24,6 +24,9 @@ export const SITUACAO_PADRAO: Record<IdDoModuloComSituacao, SituacaoDoModulo> = 
   laboratorio: 'em_desenvolvimento',
 };
 
+/** A recusa (404) do real, e do espelho para quem não é liberado, diante de um módulo em desenvolvimento (6.244.2). O site a reconhece para sair do modo de teste. */
+export const MSG_MODULO_EM_DESENVOLVIMENTO = 'Este módulo está em desenvolvimento.';
+
 export const MSG_LABORATORIO_SEMPRE_EM_DESENVOLVIMENTO = 'O Laboratório fica sempre em desenvolvimento.';
 
 export const MudarSituacao = z.object({ situacao: SituacaoDoModulo }).strict();
@@ -38,6 +41,9 @@ export type ModuloNaConfiguracao = {
   situacao: SituacaoDoModulo;
   liberados: { militarId: string; posto: string; nomeGuerra: string; matricula: string }[];
 };
+
+/** A resposta de liberar uma matrícula: quem foi liberado e se ela já tem conta ativa. Sem conta ativa a liberação é aceita e vale quando a pessoa entrar no sistema (6.244.2). */
+export type MatriculaLiberada = ModuloNaConfiguracao['liberados'][number] & { contaAtiva: boolean };
 
 /** O que a pessoa vê (6.244): os módulos em desenvolvimento e, entre eles, aqueles a que ela tem acesso (o administrador, todos). */
 export type ModulosDoEu = { emDesenvolvimento: IdDoModuloComSituacao[]; liberado: IdDoModuloComSituacao[] };

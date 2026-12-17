@@ -1,6 +1,7 @@
 // As rotas de negócio do sistema, montadas num lugar só: o real as monta em `/api` sobre o banco real e o Laboratório (6.59) em `/api/lab` sobre o espelho,
 // as duas vezes pela mesma lista. Quem entra de um lado entra do outro, e a rota nova nasce nos dois, salvo o que é só do real (`noReal`).
-import type { Hono } from 'hono';
+import type { IdDoModuloComSituacao } from 'contratos';
+import type { Env, Hono } from 'hono';
 import type { Auth } from './auth.ts';
 import type { Banco } from './banco/banco.ts';
 import { rotasAdaptacao } from './cadastros/adaptacao.ts';
@@ -50,12 +51,13 @@ import { rotasVoluntariado } from './voluntariado/rotas.ts';
 import { rotasVisao } from './visao/rotas.ts';
 import { rotasAcesso } from './usuarios/rotas.ts';
 import { rotasTrafego } from './trafego/rotas.ts';
+import { comGuardaDoModulo } from './modulos/guarda.ts';
 import { rotasModulos } from './modulos/rotas.ts';
 
 export interface OpcoesDasRotas {
   agora?: () => Date;
   limiteDeBuscas?: number;
-  /** O que é só do real, e no Laboratório não existe (404): as contas de usuário (dar nível, senha provisória, desativar), a enquete dos destaques, as Instruções e o quiz (6.205). */
+  /** O que é só do real, e no Laboratório não existe (404): as contas de usuário (dar nível, senha provisória, desativar), a enquete dos destaques e o medidor de tráfego. As Instruções, o quiz e as Ocorrências existem nos dois, com o guarda de situação no real (6.244.2). */
   noReal: boolean;
 }
 
@@ -87,16 +89,17 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasEscalas(comAuth));
   app.route(prefixo, rotasEscalaDoMes(comAuth));
   app.route(prefixo, rotasPermutas(comAuth));
-  // o cronograma das instruções (6.88) e o quiz (6.118) saíram do Laboratório (6.205): só no real, com o efetivo real
-  if (opcoes.noReal) app.route(prefixo, rotasInstrucoes(comAuth));
-  if (opcoes.noReal) app.route(prefixo, rotasQuiz({ ...comAuth, agora: opcoes.agora }));
+  // as Instruções (com o Quiz) e as Ocorrências têm situação (6.244): no real, em desenvolvimento, as rotas respondem 404; no espelho (o Laboratório e o modo de teste dos módulos) respondem sempre, sobre os dados de teste
+  const doModulo = <T extends Env>(rotas: Hono<T>, modulo: IdDoModuloComSituacao): Hono<T> => (opcoes.noReal ? comGuardaDoModulo(rotas, comAuth.banco, modulo) : rotas);
+  app.route(prefixo, doModulo(rotasInstrucoes(comAuth), 'instrucoes'));
+  app.route(prefixo, doModulo(rotasQuiz({ ...comAuth, agora: opcoes.agora }), 'instrucoes'));
   app.route(prefixo, rotasAjuda(comAuth));
   app.route(prefixo, rotasVisualizacao({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasAvisos({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasDoMural({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasLinksDaUnidade({ ...comAuth, agora: opcoes.agora }));
-  app.route(prefixo, rotasMissoes({ ...comAuth, agora: opcoes.agora }));
-  app.route(prefixo, rotasOcorrencias({ ...comAuth, agora: opcoes.agora }));
+  app.route(prefixo, rotasMissoes({ ...comAuth, agora: opcoes.agora, noReal: opcoes.noReal }));
+  app.route(prefixo, doModulo(rotasOcorrencias({ ...comAuth, agora: opcoes.agora }), 'ocorrencias'));
   app.route(prefixo, rotasInicio({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasEvidencia({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasImagens(comAuth));
