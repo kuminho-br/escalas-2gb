@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LembreteDaNota, ModuloDaNota, NotaDoMilitar } from 'contratos';
-import { Building2, Check, ChevronDown, Plus, StickyNote, User } from 'lucide-react';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Bell, Building2, Check, Info, Plus, StickyNote, User, X } from 'lucide-react';
+import { useState } from 'react';
 import type { Eu } from '@/api/eu';
 import { ErroApi, mensagemDe } from '@/api/cliente';
 import { encerrarNota, consultaNotasDoMilitar } from '@/api/notas';
@@ -32,20 +32,22 @@ function Prazo({ prazo, dia }: { prazo: string | null; dia: string }) {
 const contagem = (lembretes: LembreteDaNota[]) =>
   lembretes.reduce((c, l) => (l.tipo === 'pessoa' ? { tot: c.tot + 1, ok: c.ok + (l.cumpriu ? 1 : 0) } : { tot: c.tot + l.destinatarios, ok: c.ok + l.cumpriram }), { tot: 0, ok: 0 });
 
-/** Quem a nota lembra, uma pessoa por linha (ao tocar no lembrete): a pessoa cumpriu ou não; a unidade, quantas pessoas e quantas cumpriram. */
+/** Quem a nota lembra, uma pessoa por linha (ao tocar no sino): a pessoa cumpriu ou não; a unidade, quantas pessoas e quantas cumpriram. */
 function Pessoas({ lembretes, meuNome }: { lembretes: LembreteDaNota[]; meuNome: string }) {
   return (
-    <ul aria-label="Lembra" className="col-span-full mt-1 grid rounded-controle bg-passa px-2.5 py-1">
+    <ul aria-label="Lembra" className="col-span-full mt-2 grid rounded-controle bg-passa px-2 py-0.5">
       {lembretes.map((l) => {
         const feito = l.tipo === 'pessoa' ? l.cumpriu : l.cumpriram >= l.destinatarios;
         const nome = l.tipo === 'pessoa' ? (l.nome === meuNome ? 'Você' : l.nome) : l.rotulo;
         const estado = l.tipo === 'pessoa' ? (l.cumpriu ? `cumpriu${l.cumpridaEm ? ` em ${ddmm(l.cumpridaEm)}` : ''}` : 'não cumpriu') : `${frase(l.destinatarios, 'pessoa', 'pessoas')}, ${l.cumpriram ? frase(l.cumpriram, 'cumpriu', 'cumpriram') : 'nenhuma cumpriu'}`;
         const Icone = feito ? Check : l.tipo === 'pessoa' ? User : Building2;
         return (
-          <li key={l.missaoId} className="grid min-h-[30px] grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2 border-t border-linha text-apoio first:border-t-0">
-            <Icone aria-hidden className={cn('size-3.5', feito ? 'text-aprovado' : 'text-apagado')} strokeWidth={2} />
-            <span><b className="font-semibold">{nome}</b></span>
-            <em className={cn('not-italic', feito ? 'text-aprovado' : 'text-apagado')}>{estado}</em>
+          <li key={l.missaoId} className="grid grid-cols-[16px_minmax(0,1fr)] items-start gap-2 border-t border-linha py-[5px] text-apoio first:border-t-0">
+            <Icone aria-hidden className={cn('mt-0.5 size-3.5', feito ? 'text-aprovado' : 'text-apagado')} strokeWidth={2} />
+            <span className="grid">
+              <b className="font-semibold">{nome}</b>
+              <em className={cn('leading-4 not-italic', feito ? 'text-aprovado' : 'text-apagado')}>{estado}</em>
+            </span>
           </li>
         );
       })}
@@ -53,14 +55,29 @@ function Pessoas({ lembretes, meuNome }: { lembretes: LembreteDaNota[]; meuNome:
   );
 }
 
+/** Uma nota encerrada (no pé do quadro, recolhida): o texto em cinza e quem encerrou, quando e o que foi feito. */
+function Encerrada({ nota: n }: { nota: NotaDoMilitar & { encerrada: NonNullable<NotaDoMilitar['encerrada']> } }) {
+  return (
+    <article aria-label={`Nota de ${n.autor ?? 'alguém que saiu do sistema'}`} data-nota={n.id} className="grid gap-[3px] border-t border-linha py-2.5">
+      <p className="leading-[21px] font-normal text-apagado [overflow-wrap:anywhere]">{n.texto}</p>
+      <p className="flex items-start gap-1.5 text-apoio leading-[19px] text-aprovado">
+        <Check aria-hidden className="mt-0.5 size-3.5 shrink-0" strokeWidth={2} />
+        <span>Encerrada por {n.encerrada.por ?? 'alguém que saiu do sistema'} em {ddmm(n.encerrada.em)}{n.encerrada.como ? `: ${n.encerrada.como}` : '.'}</span>
+      </p>
+    </article>
+  );
+}
+
 /**
- * Uma nota em duas linhas (6.248, prancha): na primeira, o texto e o "Encerrar" pequeno à direita; na segunda, em cinza, o selo do Pecúlio (se for dele), quem escreveu e quando, o prazo, o lembrete
- * ("Lembrete: 0 de 6 cumpriram", que abre a lista de pessoas ao tocar) e, para quem não encerra, quem encerra. O encerrar continua na própria nota, com "O que foi feito" opcional.
+ * Uma nota aberta num quadrado (item 228, prancha): à vista só o texto (até 4 linhas, com reticências) e, no pé, os avisos que pedem atenção (o prazo vencido, em tom de pendência, e o sino do lembrete com a
+ * conta, "0 de 6") e o "Encerrar", à direita. Quem escreveu, quando e o prazo ficam atrás do botão i, no canto de cima (na nota do Pecúlio, também quem encerra). O sino abre a lista de pessoas e o quadrado
+ * passa a ocupar dois lugares; o "Encerrar" abre o "O que foi feito" e o quadrado ocupa a largura toda.
  */
-function Nota({ nota: n, eu, dia, aoMudar }: { nota: NotaDoMilitar; eu: Eu; dia: string; aoMudar: () => void }) {
+function Quadrado({ nota: n, eu, dia, aoMudar }: { nota: NotaDoMilitar; eu: Eu; dia: string; aoMudar: () => void }) {
   const avisar = useAviso();
   const [encerrando, setEncerrando] = useState(false);
   const [lista, setLista] = useState(false);
+  const [info, setInfo] = useState(false);
   const [como, setComo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const { salvando, travar } = useTrava();
@@ -77,63 +94,56 @@ function Nota({ nota: n, eu, dia, aoMudar }: { nota: NotaDoMilitar; eu: Eu; dia:
     }
     aoMudar();
   });
-  if (n.encerrada) {
-    return (
-      <article aria-label={`Nota de ${n.autor ?? 'alguém que saiu do sistema'}`} data-nota={n.id} className="grid gap-[3px] border-t border-linha py-2.5">
-        <p className="leading-[21px] font-normal text-apagado [overflow-wrap:anywhere]">{n.texto}</p>
-        <p className="flex items-start gap-1.5 text-apoio leading-[19px] text-aprovado">
-          <Check aria-hidden className="mt-0.5 size-3.5 shrink-0" strokeWidth={2} />
-          <span>Encerrada por {n.encerrada.por ?? 'alguém que saiu do sistema'} em {ddmm(n.encerrada.em)}{n.encerrada.como ? `: ${n.encerrada.como}` : '.'}</span>
-        </p>
-      </article>
-    );
-  }
   const c = contagem(n.lembretes);
   const todos = c.tot > 0 && c.ok === c.tot;
   const doPeculio = n.modulo === 'peculio';
-  const partes: ReactNode[] = [
-    <span key="quem">
-      {doPeculio && <span className="mr-1 rounded-xs bg-passa px-[5px] font-medium text-tinta">Pecúlio</span>}
-      {autor}, {ddmm(n.criadaEm)}
-    </span>,
-    <Prazo key="prazo" prazo={n.prazo} dia={dia} />,
-  ];
-  if (c.tot > 0) {
-    partes.push(
-      <span key="lembrete">
+  const vencido = n.prazo !== null && diasAte(n.prazo, dia) < 0;
+  return (
+    <article
+      aria-label={`Nota de ${n.autor ?? 'alguém que saiu do sistema'}`}
+      data-nota={n.id}
+      className={cn(
+        // o bilhete: o canto dobrado, discreto
+        'relative flex min-h-32 min-w-0 flex-col rounded-controle border border-linha bg-superficie py-2.5 pr-2.5 pl-3 text-left after:pointer-events-none after:absolute after:-right-px after:-bottom-px after:size-3 after:rounded-tl-xs after:bg-[linear-gradient(135deg,var(--color-linha)_50%,var(--color-superficie)_50%)] after:content-[""]',
+        encerrando && 'col-span-full min-h-0',
+        lista && !encerrando && 'col-span-2',
+      )}
+    >
+      {doPeculio && <span className="mb-1.5 -mt-0.5 self-start rounded-xs bg-passa px-1.5 text-apoio leading-4 font-medium text-tinta">Pecúlio</span>}
+      {!encerrando && (
         <button
           type="button"
-          aria-expanded={lista}
-          onClick={() => setLista((x) => !x)}
-          className={cn('inline-flex cursor-pointer items-center gap-[3px] font-medium text-tinta underline decoration-encaixe underline-offset-[3px]', todos && 'text-aprovado decoration-current')}
+          aria-expanded={info}
+          aria-label={info ? 'Esconder os detalhes da nota' : 'Detalhes da nota'}
+          title={info ? 'Esconder os detalhes' : 'Quem escreveu, quando e o prazo'}
+          onClick={() => setInfo((x) => !x)}
+          className="absolute top-[5px] right-[5px] grid size-7 cursor-pointer place-items-center rounded-full text-apagado hover:bg-passa hover:text-tinta aria-expanded:bg-passa aria-expanded:text-tinta"
         >
-          {`Lembrete: ${c.ok} de ${c.tot} ${c.ok === 1 ? 'cumpriu' : 'cumpriram'}`}
-          <ChevronDown aria-hidden className={cn('size-[13px] transition-transform motion-reduce:transition-none', lista && 'rotate-180')} strokeWidth={2.2} />
+          {info ? <X aria-hidden className="size-[17px]" strokeWidth={2} /> : <Info aria-hidden className="size-[17px]" strokeWidth={2} />}
         </button>
-      </span>,
-    );
-  }
-  if (!n.podeEncerrar) partes.push(<span key="poder">{doPeculio ? 'só quem cuida do Pecúlio encerra' : 'só quem escala o militar encerra'}</span>);
-  return (
-    <article aria-label={`Nota de ${n.autor ?? 'alguém que saiu do sistema'}`} data-nota={n.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-2.5 gap-y-[3px] border-t border-linha py-2.5">
-      <p className="col-start-1 leading-[21px] font-medium [overflow-wrap:anywhere]">{n.texto}</p>
-      {n.podeEncerrar && !encerrando && (
-        <Button type="button" variant="discreto" size="sm" className="col-start-2 row-start-1 -mt-1 self-start px-2.5 text-apoio text-apagado" aria-label={`Encerrar a nota: ${n.texto}`} onClick={() => setEncerrando(true)}>
-          <Check aria-hidden className="size-3.5" strokeWidth={2} />
-          Encerrar
-        </Button>
       )}
-      <p className="col-span-full flex flex-wrap items-center text-apoio leading-[19px] text-apagado [&>span]:whitespace-nowrap">
-        {partes.map((p, i) => (
-          <Fragment key={i}>
-            {i > 0 && <span aria-hidden className="mx-[7px] text-encaixe">·</span>}
-            {p}
-          </Fragment>
-        ))}
-      </p>
-      {lista && <Pessoas lembretes={n.lembretes} meuNome={meuNome} />}
-      {encerrando && (
-        <div role="group" aria-label="Encerrar a nota" className="col-span-full mt-1.5 grid gap-2 rounded-controle bg-passa p-2.5">
+      <p className={cn('pr-[22px] font-medium leading-5 [overflow-wrap:anywhere]', !info && !encerrando && 'line-clamp-4')}>{n.texto}</p>
+      {info && !encerrando && (
+        <dl className="mt-2 grid gap-1 border-t border-linha pt-[7px] text-apoio leading-[18px]">
+          <div>
+            <dt className="text-apagado leading-[15px]">Escrita por</dt>
+            <dd>{autor}, {ddmm(n.criadaEm)}</dd>
+          </div>
+          <div>
+            <dt className="text-apagado leading-[15px]">Prazo</dt>
+            <dd><Prazo prazo={n.prazo} dia={dia} /></dd>
+          </div>
+          {!n.podeEncerrar && (
+            <div>
+              <dt className="text-apagado leading-[15px]">Encerrar</dt>
+              <dd>{doPeculio ? 'só quem cuida do Pecúlio encerra' : 'só quem escala o militar encerra'}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {lista && !encerrando && <Pessoas lembretes={n.lembretes} meuNome={meuNome} />}
+      {encerrando ? (
+        <div role="group" aria-label="Encerrar a nota" className="mt-2 grid gap-2 rounded-controle bg-passa p-2.5">
           <p className="text-apoio">Encerrar esta nota? Ela vai para as encerradas, e a Missão sai de todos os lembrados.</p>
           <Campo id={`como-${n.id}`} rotulo="O que foi feito" opcional>
             <Textarea id={`como-${n.id}`} value={como} maxLength={200} rows={2} className="bg-superficie" onChange={(e) => setComo(e.target.value)} />
@@ -144,14 +154,37 @@ function Nota({ nota: n, eu, dia, aoMudar }: { nota: NotaDoMilitar; eu: Eu; dia:
           </div>
           {erro && <p role="alert" className="text-apoio text-alerta">{erro}</p>}
         </div>
+      ) : (
+        <footer className="mt-auto flex flex-wrap items-center gap-x-1.5 gap-y-1 pt-2">
+          {vencido && <span className="text-apoio font-semibold text-pendencia">venceu {ddmm(n.prazo!)}</span>}
+          {c.tot > 0 && (
+            <button
+              type="button"
+              aria-expanded={lista}
+              aria-label={`Lembrete: ${c.ok} de ${c.tot} ${c.ok === 1 ? 'cumpriu' : 'cumpriram'}`}
+              onClick={() => setLista((x) => !x)}
+              className={cn('inline-flex min-h-[22px] cursor-pointer items-center gap-[3px] rounded-sm bg-passa px-1.5 text-apoio leading-none font-medium text-tinta aria-expanded:bg-tinta aria-expanded:text-superficie', todos && 'text-aprovado')}
+            >
+              <Bell aria-hidden className="size-[13px]" strokeWidth={2} />
+              {c.ok} de {c.tot}
+            </button>
+          )}
+          {n.podeEncerrar && (
+            <Button type="button" variant="discreto" size="sm" className="ml-auto px-1.5 text-apoio text-apagado" aria-label={`Encerrar a nota: ${n.texto}`} onClick={() => setEncerrando(true)}>
+              <Check aria-hidden className="size-3.5" strokeWidth={2.2} />
+              Encerrar
+            </Button>
+          )}
+        </footer>
       )}
     </article>
   );
 }
 
 /**
- * O quadro de notas da ficha (6.130, prancha da 6.248): uma faixa no alto com as notas abertas de cada módulo numa lista só, cada uma em duas linhas; "Escrever nota" abre a janela (3B); as encerradas ficam
- * recolhidas no pé. O militar não vê as notas sobre ele: com 403 da API, o quadro nem aparece. A nota do Pecúlio fica aqui com o selo "Pecúlio" (só a das Escalas dá a marca na Grade e nas listas).
+ * O quadro de notas da ficha (6.130; em quadrados desde a 6.253, item 228): cada nota aberta é um quadrado (três por linha na janela da Grade e na ficha, dois no celular), e o "Escrever nota" é o último quadrado,
+ * tracejado (abre a janela, 3B); sem notas, ele fica sozinho com "Nenhuma nota aberta.". As encerradas ficam recolhidas no pé. O militar não vê as notas sobre ele: com 403 da API, o quadro nem aparece. A nota do
+ * Pecúlio fica aqui com o selo "Pecúlio" (só a das Escalas dá a marca na Grade e nas listas).
  */
 export function NotasDoMilitar({ militarId, nomeDoMilitar, modulo, eu }: { militarId: string; nomeDoMilitar: string; /** o módulo em que a ficha foi aberta: a nota nova é escrita nele */ modulo: ModuloDaNota; eu: Eu }) {
   const queryClient = useQueryClient();
@@ -171,31 +204,31 @@ export function NotasDoMilitar({ militarId, nomeDoMilitar, modulo, eu }: { milit
     void atualizarMissoes(queryClient);
   };
   return (
-    <section
-      id="pf-sec-notas"
-      aria-label="Notas"
-      className="grid min-w-0 scroll-mt-3 gap-1 rounded-superficie border border-linha bg-superficie px-3.5 pt-3 pb-1.5 shadow-[inset_0_4px_0_var(--color-tinta)]"
-    >
-      <header className="flex min-h-8 flex-wrap items-center gap-x-2.5 gap-y-2">
-        <h3 className="mr-auto flex items-center gap-2 font-cond text-bloco leading-none font-semibold">
+    <section id="pf-sec-notas" aria-label="Notas" className="@container grid min-w-0 scroll-mt-3 gap-2.5 rounded-superficie border border-linha bg-superficie px-3 pt-3 pb-1.5">
+      <header className="flex min-h-8 items-center">
+        <h3 className="flex items-center gap-2 font-cond text-bloco leading-none font-semibold">
           <StickyNote aria-hidden className="size-[18px] text-apagado" strokeWidth={2} />
           Notas
           {abertas.length > 0 && <span className="inline-grid h-[22px] min-w-[22px] place-items-center rounded-full bg-tinta px-1.5 font-sans text-apoio leading-none font-semibold text-superficie">{abertas.length}</span>}
         </h3>
-        <Button type="button" variant="secundario" size="sm" className="px-2.5 text-apoio" onClick={() => setEscrevendo(true)}>
-          <Plus aria-hidden className="size-3.5" strokeWidth={2} />
-          Escrever nota
-        </Button>
       </header>
-      {abertas.length > 0 ? (
-        abertas.map((n) => <Nota key={n.id} nota={n} eu={eu} dia={dia} aoMudar={aoMudar} />)
-      ) : (
-        <p className="pb-2 text-apoio text-apagado">Nenhuma nota aberta. Escreva uma quando houver algo a cobrar ou a lembrar sobre este militar.</p>
-      )}
+      <div className="grid grid-cols-2 items-start gap-2 @min-[34rem]:grid-cols-3">
+        {abertas.map((n) => <Quadrado key={n.id} nota={n} eu={eu} dia={dia} aoMudar={aoMudar} />)}
+        <button
+          type="button"
+          aria-label="Escrever nota"
+          onClick={() => setEscrevendo(true)}
+          className="flex min-h-32 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-controle border-[1.5px] border-dashed border-encaixe px-3 py-2.5 text-center font-medium text-apagado hover:border-tinta hover:bg-passa hover:text-tinta"
+        >
+          <Plus aria-hidden className="size-5" strokeWidth={2} />
+          <span>Escrever nota</span>
+          {abertas.length === 0 && <small className="text-apoio font-normal">Nenhuma nota aberta.</small>}
+        </button>
+      </div>
       {encerradas.length > 0 && (
         <details className="border-t border-dashed border-linha pt-2 pb-1">
           <summary className="inline-flex min-h-[30px] cursor-pointer items-center text-apoio font-medium text-apagado hover:text-tinta">Notas encerradas ({encerradas.length})</summary>
-          {encerradas.map((n) => <Nota key={n.id} nota={n} eu={eu} dia={dia} aoMudar={aoMudar} />)}
+          {encerradas.map((n) => <Encerrada key={n.id} nota={n as NotaDoMilitar & { encerrada: NonNullable<NotaDoMilitar['encerrada']> }} />)}
         </details>
       )}
       {escrevendo && <EscreverNota militarId={militarId} nomeDoMilitar={nomeDoMilitar} modulo={modulo} aoFechar={() => setEscrevendo(false)} aoGravar={aoMudar} />}
