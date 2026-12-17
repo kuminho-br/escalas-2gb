@@ -230,8 +230,11 @@ describe('a busca da Grade sem montar o mês: o tráfego cai de verdade', () => 
     const antes = await noPedido(() => buscarComoHoje(outra.banco, outra.ids.secao, MES, 'distante', HOJE));
     expect(busca.resultado).toHaveLength(3);
     expect(busca.resultado).toEqual(antes.resultado);
-    // eslint-disable-next-line no-console
-    console.log('6.250 medida', JSON.stringify({ grade: grade.medida, antes: antes.medida, depois: busca.medida }));
+    // 6.250, a medida neste cenário: a Grade lê 14 consultas, 6.602 linhas e 1.288.129 bytes; a busca de antes, 16 consultas, 6.611 linhas e 1.288.819 bytes; a de agora, 13 consultas, 411 linhas e 44.419 bytes
     expect(busca.medida.linhas).toBeLessThan(grade.medida.linhas * 0.1);
+    expect(busca.medida.consultas).toBeLessThanOrEqual(14);
+    expect(busca.medida.linhas).toBeLessThanOrEqual(450);
+    expect(busca.medida.bytesLidos).toBeLessThanOrEqual(60_000);
+    expect(antes.medida.linhas).toBeGreaterThan(busca.medida.linhas * 10);
   });
 });
