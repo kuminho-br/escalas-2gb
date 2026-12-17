@@ -1,5 +1,5 @@
 import type { AchadoNoAcervo, ConteudoDaPasta, Instrucao } from 'contratos';
-import { MSG_LINK, MSG_MATERIAL_DE_CIMA, MSG_PASTA_CHEIA, MSG_PASTA_DE_CIMA } from 'contratos';
+import { MSG_LINK, MSG_MATERIAL_DE_CIMA, MSG_MATERIAL_EM_USO, MSG_PASTA_CHEIA, MSG_PASTA_DE_CIMA } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
@@ -226,9 +226,34 @@ describe('a instrução aponta para o material do acervo', () => {
     // mudar o título no acervo muda na instrução
     expect((await api.pedir('escalante', 'PATCH', `/api/acervo/materiais/${m}`, { titulo: 'Vídeo novo' })).status).toBe(204);
     expect((await daSecao(i)).materiais[0]!.titulo).toBe('Vídeo novo');
-    expect((await api.pedir('escalante', 'DELETE', `/api/acervo/materiais/${m}`)).status).toBe(204);
+    // 6.245.3: usado numa instrução em andamento, o apagar pede a confirmação (409, com as instruções); com ?confirmar=1 apaga
+    const aviso = await api.pedir('escalante', 'DELETE', `/api/acervo/materiais/${m}`);
+    expect(aviso.status).toBe(409);
+    expect(await aviso.json()).toEqual({ erro: MSG_MATERIAL_EM_USO, instrucoes: [{ id: i, titulo: 'Salvamento aquático', inicio: somarDias(hoje, -1), fim: somarDias(hoje, 5), unidade: '1ª SB' }] });
+    expect((await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/acervo?pasta=${p}`)).status).toBe(200);
+    expect((await api.pedir('escalante', 'DELETE', `/api/acervo/materiais/${m}?confirmar=1`)).status).toBe(204);
     const depois = await daSecao(i);
     expect(depois.materiais).toMatchObject([{ titulo: 'Vídeo novo', link: null, acervoMaterialId: null, materialApagado: true }]);
+  });
+
+  it('o material usado só em instrução que já acabou, ou em nenhuma, apaga direto; o das passadas e o das futuras mostram "material apagado"', async () => {
+    const p = await pasta('escalante', api.ids.secao, 'Para o aviso');
+    const antigo = await material('escalante', api.ids.secao, p, 'Só numa instrução que acabou');
+    const livre = await material('escalante', api.ids.secao, p, 'Sem uso');
+    const passada = await instrucao();
+    await api.pedir('gestorGb', 'POST', `/api/instrucoes/${passada}/materiais`, { acervoMaterialId: antigo });
+    await api.banco.query('update instrucao set inicio = $2, fim = $3 where id = $1', [passada, somarDias(hoje, -10), somarDias(hoje, -3)]);
+    expect((await api.pedir('escalante', 'DELETE', `/api/acervo/materiais/${livre}`)).status).toBe(204);
+    expect((await api.pedir('escalante', 'DELETE', `/api/acervo/materiais/${antigo}`)).status).toBe(204);
+    expect((await daSecao(passada)).materiais).toMatchObject([{ materialApagado: true }]);
+    // numa futura: pede a confirmação e, confirmada, a futura também mostra "material apagado"
+    const comFutura = await material('escalante', api.ids.secao, p, 'Para a semana que vem');
+    const futura = await instrucao();
+    await api.pedir('gestorGb', 'POST', `/api/instrucoes/${futura}/materiais`, { acervoMaterialId: comFutura });
+    await api.banco.query('update instrucao set inicio = $2, fim = $3 where id = $1', [futura, somarDias(hoje, 7), somarDias(hoje, 9)]);
+    expect((await api.pedir('escalante', 'DELETE', `/api/acervo/materiais/${comFutura}`)).status).toBe(409);
+    expect((await api.pedir('escalante', 'DELETE', `/api/acervo/materiais/${comFutura}?confirmar=1`)).status).toBe(204);
+    expect((await daSecao(futura)).materiais).toMatchObject([{ materialApagado: true }]);
   });
 
   it('a instrução só aceita material do acervo visível para a unidade dela (400 no material da 2ª SB e no que não existe)', async () => {

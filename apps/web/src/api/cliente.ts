@@ -15,6 +15,8 @@ export class ErroApi extends Error {
     readonly resolvivel?: 'expediente',
     /** a recusa da troca diz quem impede (6.70): a tela marca a linha desse militar */
     readonly militarId?: string,
+    /** o corpo da resposta de erro, inteiro, para a recusa que traz mais do que a frase (ex.: as instruções que usam o material, 6.245.3) */
+    readonly corpo?: unknown,
   ) {
     super(mensagem);
   }
@@ -78,7 +80,7 @@ async function resposta<T>(r: Response): Promise<T> {
   }
   // a hospedagem recusa envio grande demais com texto puro, antes de a API ser chamada
   if (r.status === 413 && !dados?.erro) throw new ErroApi('O envio é grande demais. Confira os dados e tente de novo.', 413);
-  if (!r.ok) throw new ErroApi(dados?.erro ?? `Erro inesperado (${r.status}). Tente de novo.`, r.status, dados?.campos, !dados?.erro, dados?.resolvivel, dados?.militarId);
+  if (!r.ok) throw new ErroApi(dados?.erro ?? `Erro inesperado (${r.status}). Tente de novo.`, r.status, dados?.campos, !dados?.erro, dados?.resolvivel, dados?.militarId, dados);
   return dados as T;
 }
 

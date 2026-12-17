@@ -1,5 +1,5 @@
 // O acervo das Instruções (6.245.1): as pastas (árvore que desce), os materiais (só link), a busca e as regras de quem altera o quê. A leitura de uma pasta traz só os filhos diretos (ponto 18).
-import { MSG_PASTA_CHEIA, type AchadoNoAcervo, type BaralhoNoAcervo, type ConteudoDaPasta, type MaterialNoAcervo, type MudarMaterial, type NovoMaterial, type PastaNoAcervo, type QuemCriou, type TagDoAcervo } from 'contratos';
+import { MSG_PASTA_CHEIA, type AchadoNoAcervo, type InstrucaoDoMaterial, type BaralhoNoAcervo, type ConteudoDaPasta, type MaterialNoAcervo, type MudarMaterial, type NovoMaterial, type PastaNoAcervo, type QuemCriou, type TagDoAcervo } from 'contratos';
 import { normalizar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { Recusa } from '../escala/alocacoes.ts';
@@ -191,6 +191,17 @@ export async function apagarPasta(tx: Consulta, id: string): Promise<void> {
   ).rows.length > 0;
   if (cheia) throw new Recusa(MSG_PASTA_CHEIA);
   await tx.query('delete from acervo_pasta where id = $1', [id]);
+}
+
+/** As instruções em andamento ou futuras (que ainda não acabaram) que usam o material: o que se mostra antes de apagá-lo. */
+export async function instrucoesQueUsam(c: Consulta, materialId: string, hoje: string): Promise<InstrucaoDoMaterial[]> {
+  const { rows } = await c.query<{ id: string; titulo: string; inicio: string; fim: string; sigla: string }>(
+    `select i.id, i.titulo, to_char(i.inicio, 'YYYY-MM-DD') as inicio, to_char(i.fim, 'YYYY-MM-DD') as fim, u.sigla
+       from instrucao_material im join instrucao i on i.id = im.instrucao_id join unidade u on u.id = i.unidade_id
+      where im.acervo_material_id = $1 and i.fim >= $2::date order by i.inicio, i.titulo, i.id`,
+    [materialId, hoje],
+  );
+  return rows.map((r) => ({ id: r.id, titulo: r.titulo, inicio: r.inicio, fim: r.fim, unidade: r.sigla }));
 }
 
 export async function criarMaterial(tx: Consulta, unidadeId: string, usuarioId: string, d: NovoMaterial): Promise<string> {
