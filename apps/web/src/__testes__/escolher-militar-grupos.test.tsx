@@ -228,7 +228,9 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
       expect(within(linha).getByText('Escolher')).toBeInTheDocument();
       // só o Pronto: sem seletor de serviço e sem o JES
       expect(within(dialogo).queryByRole('combobox', { name: 'Serviço de PRONTINHO' })).toBeNull();
-      expect(within(dialogo).queryByText('JES')).toBeNull();
+      // 6.243 (item 217): o serviço dele fica fixo na placa (a faixa tem o Pronto e o JES), e é só o Pronto: o JES não é dele
+      expect(within(dialogo).getByLabelText('Serviço de PRONTINHO: Pronto')).toBeInTheDocument();
+      expect(within(dialogo).queryByLabelText('Serviço de PRONTINHO: JES')).toBeNull();
       expect(within(dialogo).queryByRole('button', { name: /DANTAS/ })).toBeNull();
     });
 
@@ -282,5 +284,55 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
       expect(contagens(dialogo)).toEqual(['Da unidade (1)', 'Externos (0)', 'Acumulando (0)', 'Em choque (0)']);
       expect(within(dialogo).getByRole('button', { name: /PRONTINHO/ })).toBeInTheDocument();
     });
+  });
+});
+
+// 6.243 (item 217): o serviço fica sempre na placa. Com um só possível, aparece fixo (ex.: "JES"), sem troca; com mais de um, continua a caixa. Vale em Da unidade e Externos, com a chave marcada ou
+// desmarcada; a marca fixa só aparece quando a faixa tem mais de um serviço (numa faixa de um serviço só, a placa fica como antes).
+describe('o serviço sempre na placa (6.243, item 217)', () => {
+  const pronto = { servicoId: 's-pronto', turnoId: 't-pronto', nome: 'Pronto' };
+  const jes = { servicoId: 's2', turnoId: 't-jes', nome: 'JES' };
+  const fixo = (dialogo: HTMLElement, nome: string, servico: string) => within(dialogo).getByLabelText(`Serviço de ${nome}: ${servico}`);
+  // a faixa tem o Pronto e o JES: o militar do Pronto só tem o Pronto; o do JES, só o JES; o terceiro, os dois
+  const FAIXA_DE_DOIS = {
+    consideraVoluntariado: true,
+    aptos: [
+      { ...pessoa('so-pronto', 'SOPRONTO', 2), servicos: [pronto], servicosSemVoluntariado: [jes] },
+      pessoa('so-jes', 'SOJES', 3),
+      { ...pessoa('ext', 'EXTJES', 4, { externo: true }), servicos: [jes] },
+      { ...pessoa('dois', 'DOIS', 5), servicos: [jes, pronto] },
+    ],
+    acumular: [], emChoque: [], fora: [],
+  };
+
+  it('faixa de dois serviços, militar com um só: o nome do serviço aparece fixo no lugar da caixa (da unidade e externo)', async () => {
+    const { dialogo } = await abrirVaga(FAIXA_DE_DOIS);
+    await within(dialogo).findByRole('button', { name: /SOJES/ });
+    expect(fixo(dialogo, 'SOJES', 'JES')).toHaveTextContent('JES');
+    expect(fixo(dialogo, 'EXTJES', 'JES')).toHaveTextContent('JES');
+    expect(within(dialogo).queryByRole('combobox', { name: 'Serviço de SOJES' })).toBeNull();
+    expect(within(dialogo).queryByRole('combobox', { name: 'Serviço de EXTJES' })).toBeNull();
+  });
+
+  it('faixa de dois serviços, militar com os dois: continua a caixa, sem a marca fixa', async () => {
+    const { dialogo } = await abrirVaga(FAIXA_DE_DOIS);
+    await within(dialogo).findByRole('button', { name: /DOIS/ });
+    expect(within(dialogo).getByRole('combobox', { name: 'Serviço de DOIS' })).toBeInTheDocument();
+    expect(within(dialogo).queryByLabelText(/^Serviço de DOIS: /)).toBeNull();
+  });
+
+  it('com a chave desmarcada o militar com um só serviço também leva o nome fixo', async () => {
+    const { dialogo } = await abrirVaga({ ...FAIXA_DE_DOIS, aptos: [...FAIXA_DE_DOIS.aptos, { ...pessoa('nj', 'NAOJES', 6, { voluntario: false }), servicos: [pronto] }] });
+    await userEvent.click(await within(dialogo).findByRole('checkbox', { name: CHAVE }));
+    await within(dialogo).findByRole('button', { name: /NAOJES/ });
+    expect(fixo(dialogo, 'NAOJES', 'Pronto')).toHaveTextContent('Pronto');
+    expect(within(dialogo).queryByRole('combobox', { name: 'Serviço de NAOJES' })).toBeNull();
+  });
+
+  it('faixa de um serviço só: nem caixa nem marca (a placa fica como antes)', async () => {
+    const { dialogo } = await abrirVaga(SEM_CHAVE);
+    await within(dialogo).findByRole('button', { name: /ZULU/ });
+    expect(within(dialogo).queryByLabelText(/^Serviço de /)).toBeNull();
+    expect(within(dialogo).queryByRole('combobox')).toBeNull();
   });
 });
