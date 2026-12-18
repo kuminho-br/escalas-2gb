@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { textoFaixa, type OpcaoDeServico, type ServicoNoDia } from 'contratos';
+import { textoFaixa, type FalhaDoDia, type NovasAlocacoesDoDia, type ServicoNoDia } from 'contratos';
 import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { foiCancelado, mensagemDe } from '@/api/cliente';
-import { escalar, lancarSemEscala, removerAlocacao } from '@/api/escala-do-mes';
+import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
+import { lancarNoDia, removerAlocacao } from '@/api/escala-do-mes';
 import { consultaPainelDoDia } from '@/api/grade';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useSoConsulta } from '@/componentes/FaixaSoConsulta';
@@ -13,7 +13,7 @@ import { listaComE } from '@/lib/escala';
 import { periodoDoAfastamento } from '@/lib/afastamento-na-grade';
 import { dataPorExtenso } from '@/lib/meses';
 import { NOME_JORNADA } from '@/lib/militares';
-import { AdicionarServico } from './AdicionarServico';
+import { AdicionarServico, type ResultadoDoEscalar } from './AdicionarServico';
 import { TrocarServico } from './TrocarServico';
 import { Espera } from '@/componentes/resposta/Espera';
 import { useAviso } from '@/componentes/resposta/useAviso';
@@ -41,27 +41,25 @@ export function PainelDoDia({ unidadeId, daGrade, militarId, data, aoFechar, aoP
   const { salvando, travar } = useTrava();
   const p = painel.data;
 
-  const adicionar = travar(async (o: OpcaoDeServico, turnoId: string) => {
+  // 6.261: o "Escalar" de uma aba lança todas as alocações escolhidas de uma vez, ou nenhuma: a lista do que falhou volta para a aba, com as escolhas como estavam
+  const escalarVarias = async (itens: NovasAlocacoesDoDia['itens']): Promise<ResultadoDoEscalar> => {
     setErro(null);
-    try {
-      const aviso = p?.afastamento ? { mesmoAfastado: true } : {};
-      // 6.106: o serviço sem escala vai direto no dia, sem escala nem vaga
-      // a opção da Grade de cima (6.121) lança na unidade dela; as outras, na unidade da linha
-      const onde = o.unidadeId ?? unidadeId;
-      if (o.escalaId === null) {
-        // 6.163.1: o serviço sem escala também traz o aviso do adjunto de dia
-        const r = await lancarSemEscala(queryClient, onde, { militarId, data, turnoId, ...aviso });
-        if (r.aviso) avisar({ texto: r.aviso, atencao: true });
-      } else {
+    let resultado: ResultadoDoEscalar = { ok: false, erro: '' };
+    await travar(async () => {
+      try {
+        const aviso = p?.afastamento ? { mesmoAfastado: true } : {};
+        // o serviço da Grade de cima (6.121) lança na unidade dele: cada item leva a sua `unidadeId`; a porta da linha é a da unidade dela
+        const r = await lancarNoDia(queryClient, unidadeId, data.slice(0, 7), militarId, data, { itens, ...aviso }, daGrade);
         // o aviso de quem é mais antigo que o adjunto de dia (6.163): a alocação foi feita, e a tela avisa em atenção
-        const r = await escalar(queryClient, o.escalaId, onde, { militarId, data, turnoId, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, ...aviso });
         if (r.aviso) avisar({ texto: r.aviso, atencao: true });
+        resultado = { ok: true };
+      } catch (e) {
+        const falhas = e instanceof ErroApi && e.status === 409 ? (e.corpo as { falhas?: FalhaDoDia[] } | undefined)?.falhas : undefined;
+        resultado = { ok: false, erro: foiCancelado(e) ? '' : mensagemDe(e), ...(falhas ? { falhas } : {}) };
       }
-      setAdicionando(false);
-    } catch (e) {
-      setErro(foiCancelado(e) ? null : mensagemDe(e));
-    }
-  });
+    })();
+    return resultado;
+  };
   const remover = travar(async (alocacaoId: string) => {
     setErro(null);
     try {
@@ -188,7 +186,7 @@ export function PainelDoDia({ unidadeId, daGrade, militarId, data, aoFechar, aoP
                       Adicionar serviço neste dia
                     </Button>
                   </div>
-                  {adicionando && <AdicionarServico opcoes={p.opcoes} militar={nome ?? ''} afastadoDe={p.afastamento?.tipo ?? null} salvando={salvando} aoEscolher={(o, turnoId) => void adicionar(o, turnoId)} />}
+                  {adicionando && <AdicionarServico opcoes={p.opcoes} militar={nome ?? ''} afastadoDe={p.afastamento?.tipo ?? null} salvando={salvando} aoEscalar={escalarVarias} />}
                 </>
               )}
             </section>

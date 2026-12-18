@@ -185,7 +185,6 @@ describe('grade geral: teclado e celular (achado da revisão final)', () => {
 });
 
 describe('grade geral: adicionar serviço neste dia', () => {
-  const POST = 'POST /api/escalas/e-ord/alocacoes';
   const noite = { inicio: '20:00', fim: '08:00' };
   const dia = { inicio: '08:00', fim: '20:00' };
   const pronto = (turnoId: string, semVoluntariado = false) => ({ servicoId: 's-pronto', turnoId, nome: 'Pronto', semVoluntariado });
@@ -201,6 +200,7 @@ describe('grade geral: adicionar serviço neste dia', () => {
       opcao({ ...noite, servicos: [pronto('t-b')] }),
       opcao({ ...dia, ...vaga('g-abt', 'ABT', 'f-comb', 'Combatente'), servicos: [pronto('t-a'), jes] }),
       opcao({ ...dia, ...vaga('g-res', 'Resgate', 'f-chefe', 'Chefe'), servicos: [pronto('t-a')] }),
+      opcao({ ...dia, servicos: [pronto('t-a'), jes] }),
       opcao({ escalaId: 'e-bioma', escala: 'Bioma', ordinario: false, inicio: '00:00', fim: '08:00', ...vaga('g-bio', 'Bioma 1', 'f-mot', 'Motorista'), servicos: [{ servicoId: 's-bioma', turnoId: 't-bio', nome: 'Bioma', semVoluntariado: true }], semVoluntariado: true }),
       opcao({ escalaId: 'e-bioma', escala: 'Bioma', ordinario: false, inicio: '00:00', fim: '08:00', ...vaga('g-bio', 'Bioma 1', 'f-comb', 'Combatente'), servicos: [{ servicoId: 's-bioma', turnoId: 't-bio', nome: 'Bioma', semVoluntariado: true }], semVoluntariado: true }),
       opcao({ escalaId: 'e-bioma', escala: 'Bioma', ordinario: false, inicio: '00:00', fim: '08:00', servicos: [{ servicoId: 's-bioma', turnoId: 't-bio', nome: 'Bioma', semVoluntariado: true }], semVoluntariado: true }),
@@ -213,12 +213,19 @@ describe('grade geral: adicionar serviço neste dia', () => {
     await userEvent.click(within(p).getByRole('button', { name: 'Adicionar serviço neste dia' }));
     return { f, p };
   };
-  const linhaDe = (p: HTMLElement, faixa: string) => within(p).getByRole('listitem', { name: faixa });
+  // 6.261: o lançamento de vários, tudo ou nada, e as linhas da Grade do militar na resposta
+  const POST_VARIAS = `POST /api/unidades/u-1sb/grade/${MES}/militares/m-CABO/dias/${DIA}/alocacoes`;
+  const CRIADAS = { status: 201, corpo: { alocacoes: ['a-nova'], linhas: { grupos: [{ chave: 'eq-alfa', linhas: [CABO] }] } } };
+  const grupo = (p: HTMLElement, servico: string) => within(p).getByRole('region', { name: servico });
   const textos = (lista: HTMLElement) => within(lista).getAllByRole('option').map((o) => o.textContent);
+  // com mais de uma linha no serviço, o nome da lista leva o número da linha: "Turno de Pronto (2)"
+  const turnoDe = (p: HTMLElement, servico: string, n = 0) => within(grupo(p, servico)).getByLabelText(n === 0 ? `Turno de ${servico}` : `Turno de ${servico} (${n})`);
+  const funcaoDe = (p: HTMLElement, servico: string, n = 0) => within(grupo(p, servico)).getByLabelText(n === 0 ? `Função de ${servico}` : `Função de ${servico} (${n})`);
+  const escalar = (p: HTMLElement) => within(p).getByRole('button', { name: /^Escalar/ });
 
-  it('abas Ordinário e Operações com o número de turnos; abre no Ordinário', async () => {
+  it('abas Ordinário e Operações com o número de serviços; abre no Ordinário', async () => {
     const { p } = await abrirAdicionar(COM_ABAS);
-    // o Ordinário tem dois turnos (20h–08h e 08h–20h) e o Bioma um (00h–08h)
+    // o Ordinário tem dois serviços (Pronto e JES) e as Operações um (Bioma)
     expect(within(p).getByRole('tab', { name: 'Ordinário (2)' })).toHaveAttribute('aria-selected', 'true');
     expect(within(p).getByRole('tab', { name: 'Operações (1)' })).toHaveAttribute('aria-selected', 'false');
     await userEvent.click(within(p).getByRole('tab', { name: 'Operações (1)' }));
@@ -245,148 +252,188 @@ describe('grade geral: adicionar serviço neste dia', () => {
     expect(within(p).getByRole('heading', { name: 'Bioma' })).toBeInTheDocument();
   });
 
-  it('cada turno é uma linha com a vaga numa lista: "Guarnição · Função" quando há mais de uma guarnição, e "Sem guarnição" por último', async () => {
+  it('um grupo por serviço, separados por um fio: o primeiro sem fio em cima, os outros com', async () => {
     const { p } = await abrirAdicionar(COM_ABAS);
-    const lista = within(linhaDe(p, '20h–08h')).getByLabelText('Vaga de 20h–08h');
-    expect(textos(lista)).toEqual(['ABT · Motorista', 'ABT · Combatente', 'Resgate · Chefe', 'Sem guarnição']);
-    // 6.73: ao abrir, a vaga marcada é "Sem guarnição", em todo turno que a tem
-    expect(within(lista).getByRole('option', { name: 'Sem guarnição' })).toHaveProperty('selected', true);
+    expect(within(p).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Pronto', 'JES']);
+    expect(grupo(p, 'Pronto')).toHaveClass('first:border-t-0');
+    expect(grupo(p, 'JES')).toHaveClass('border-t', 'pt-3');
+  });
+
+  it('o turno e a função ficam na mesma linha; a função começa em "Sem função" e desligada até escolher o turno', async () => {
+    const { p } = await abrirAdicionar(COM_ABAS);
+    const turno = turnoDe(p, 'Pronto');
+    const funcao = funcaoDe(p, 'Pronto');
+    expect(turno.parentElement).toBe(funcao.parentElement);
+    expect(turno).toHaveValue('');
+    expect(textos(turno)).toEqual(['Sem turno', '20h–08h', '08h–20h']);
+    expect(funcao).toBeDisabled();
+    expect(funcao).toHaveDisplayValue('Sem função');
+    await userEvent.selectOptions(turno, 't-b');
+    expect(funcao).toBeEnabled();
+    // as vagas daquele turno: "Guarnição · Função" quando há mais de uma guarnição, "Sem função" primeiro
+    expect(textos(funcao)).toEqual(['Sem função', 'ABT · Motorista', 'ABT · Combatente', 'Resgate · Chefe']);
     // numa escala de uma guarnição só, a lista mostra só a função
     await userEvent.click(within(p).getByRole('tab', { name: 'Operações (1)' }));
-    expect(textos(within(linhaDe(p, '00h–08h')).getByLabelText('Vaga de 00h–08h'))).toEqual(['Motorista', 'Combatente', 'Sem guarnição']);
+    await userEvent.selectOptions(turnoDe(p, 'Bioma'), 't-bio');
+    expect(textos(funcaoDe(p, 'Bioma'))).toEqual(['Sem função', 'Motorista', 'Combatente']);
   });
 
-  it('cada botão "Escalar" tem o nome da faixa, e dois turnos não têm o mesmo nome', async () => {
+  it('um só "Escalar" por aba, e nenhum botão por turno', async () => {
     const { p } = await abrirAdicionar(COM_ABAS);
-    expect(within(linhaDe(p, '08h–20h')).getByRole('button', { name: /^Escalar .+ às 08h–20h$/ })).toHaveTextContent(/^Escalar$/);
-    const nomes = within(p).getAllByRole('button', { name: /^Escalar/ }).map((b) => b.getAttribute('aria-label'));
-    expect(nomes.sort()).toEqual([expect.stringMatching(/^Escalar [^ ]+ [^ ]+ às 08h–20h$/), expect.stringMatching(/^Escalar [^ ]+ [^ ]+ às 20h–08h$/)]);
-    expect(new Set(nomes).size).toBe(nomes.length);
+    expect(within(p).getAllByRole('button', { name: /^Escalar/ })).toHaveLength(1);
+    expect(escalar(p)).toHaveTextContent(/^Escalar$/);
+    await userEvent.click(within(p).getByRole('tab', { name: 'Operações (1)' }));
+    expect(within(p).getAllByRole('button', { name: /^Escalar/ })).toHaveLength(1);
   });
 
-  it('a lista da vaga ocupa a largura toda, numa linha abaixo da faixa e do botão (o painel é estreito)', async () => {
+  it('o "+ turno" acrescenta outro par de listas para o mesmo serviço, sem repetir o turno já escolhido, e some quando não há mais turno', async () => {
     const { p } = await abrirAdicionar(COM_ABAS);
-    const linha = linhaDe(p, '08h–20h');
-    const vaga = within(linha).getByLabelText('Vaga de 08h–20h');
-    const escalar = within(linha).getByRole('button', { name: /^Escalar/ });
-    expect(vaga).toHaveClass('w-full');
-    expect(vaga.parentElement).not.toBe(escalar.parentElement);
-    // a faixa, o serviço e o botão ficam juntos em cima
-    expect(within(linha).getByLabelText('Serviço de 08h–20h').parentElement).toBe(escalar.parentElement);
+    // o JES tem um turno só: não há o que acrescentar
+    expect(within(grupo(p, 'JES')).queryByRole('button', { name: 'Acrescentar turno de JES' })).toBeNull();
+    await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-b');
+    await userEvent.click(within(grupo(p, 'Pronto')).getByRole('button', { name: 'Acrescentar turno de Pronto' }));
+    // a segunda linha só oferece o turno que a primeira não escolheu
+    expect(textos(turnoDe(p, 'Pronto', 2))).toEqual(['Sem turno', '08h–20h']);
+    expect(textos(turnoDe(p, 'Pronto', 1))).toEqual(['Sem turno', '20h–08h', '08h–20h']);
+    expect(funcaoDe(p, 'Pronto', 2)).toBeDisabled();
+    // dois turnos, dois pares: já não há turno para acrescentar
+    expect(within(grupo(p, 'Pronto')).queryByRole('button', { name: 'Acrescentar turno de Pronto' })).toBeNull();
   });
 
-  it('"Escalar" manda a vaga e o serviço escolhidos', async () => {
-    const { f, p } = await abrirAdicionar(COM_ABAS, { [POST]: { status: 201, corpo: ESCALA }, [ROTA_LINHAS]: LINHAS_DO_CABO });
-    await userEvent.selectOptions(within(linhaDe(p, '20h–08h')).getByLabelText('Vaga de 20h–08h'), 'Resgate · Chefe');
-    await userEvent.click(within(linhaDe(p, '20h–08h')).getByRole('button', { name: /^Escalar/ }));
-    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-CABO', data: DIA, turnoId: 't-b', guarnicaoId: 'g-res', funcaoId: 'f-chefe' }));
-    // 6.251: só a linha do CABO é relida; o mês inteiro não
-    await waitFor(() => expect(chamadasA(f, ROTA_LINHAS)).toBe(1));
+  it('na diária não há "+ turno" (RN-36: um turno por dia)', async () => {
+    const diaria = (turnoId: string) => ({ servicoId: 's-bioma', turnoId, nome: 'Bioma', semVoluntariado: false, tipo: 'diaria' as const });
+    const comDiaria: PainelDoDia = { ...PAINEL, opcoes: [
+      opcao({ escalaId: 'e-bioma', escala: 'Bioma', ordinario: false, inicio: '00:00', fim: '08:00', servicos: [diaria('t-b1')] }),
+      opcao({ escalaId: 'e-bioma', escala: 'Bioma', ordinario: false, inicio: '08:00', fim: '16:00', servicos: [diaria('t-b2')] }),
+    ] };
+    const { p } = await abrirAdicionar(comDiaria);
+    expect(textos(turnoDe(p, 'Bioma'))).toEqual(['Sem turno', '00h–08h', '08h–16h']);
+    expect(within(grupo(p, 'Bioma')).queryByRole('button', { name: /turno de Bioma/ })).toBeNull();
+  });
+
+  it('sem nenhum turno escolhido, o "Escalar" avisa "Escolha ao menos um turno" e não pede nada', async () => {
+    const { f, p } = await abrirAdicionar(COM_ABAS, { [POST_VARIAS]: CRIADAS });
+    await userEvent.click(escalar(p));
+    expect(await within(p).findByRole('alert')).toHaveTextContent('Escolha ao menos um turno');
+    expect(chamadasA(f, POST_VARIAS)).toBe(0);
+  });
+
+  it('"Escalar" manda, de uma vez, tudo o que está escolhido na aba; a linha em "Sem turno" não entra; só a linha do CABO é trocada, e as listas voltam ao padrão', async () => {
+    const { f, p } = await abrirAdicionar(COM_ABAS, { [POST_VARIAS]: CRIADAS });
+    await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-b');
+    await userEvent.selectOptions(funcaoDe(p, 'Pronto'), 'Resgate · Chefe');
+    await userEvent.selectOptions(turnoDe(p, 'JES'), 't-jes');
+    await userEvent.click(escalar(p));
+    await waitFor(() => expect(corpoEnviado(f, POST_VARIAS)).toEqual({
+      itens: [
+        { escalaId: 'e-ord', turnoId: 't-b', guarnicaoId: 'g-res', funcaoId: 'f-chefe' },
+        { escalaId: 'e-ord', turnoId: 't-jes', guarnicaoId: null, funcaoId: null },
+      ],
+    }));
+    // 6.261: a resposta traz a linha do CABO; nenhum pedido a mais, nem das linhas nem do mês inteiro
+    await waitFor(() => expect(turnoDe(p, 'Pronto')).toHaveValue(''));
+    expect(turnoDe(p, 'JES')).toHaveValue('');
+    expect(chamadasA(f, ROTA_LINHAS)).toBe(0);
     expect(chamadasA(f, ROTA_GRADE)).toBe(1);
+  });
+
+  it('o mesmo serviço em dois turnos (pelo "+ turno") vai como dois itens', async () => {
+    const { f, p } = await abrirAdicionar(COM_ABAS, { [POST_VARIAS]: CRIADAS });
+    await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-b');
+    await userEvent.click(within(grupo(p, 'Pronto')).getByRole('button', { name: 'Acrescentar turno de Pronto' }));
+    await userEvent.selectOptions(turnoDe(p, 'Pronto', 2), 't-a');
+    await userEvent.click(escalar(p));
+    await waitFor(() => expect(corpoEnviado(f, POST_VARIAS)).toEqual({
+      itens: [{ escalaId: 'e-ord', turnoId: 't-b', guarnicaoId: null, funcaoId: null }, { escalaId: 'e-ord', turnoId: 't-a', guarnicaoId: null, funcaoId: null }],
+    }));
   });
 
   it('a resposta com o aviso do adjunto de dia (6.163) mostra a frase no aviso de atenção', async () => {
     const FRASE = 'SD CABO é mais antigo que o graduado de dia (SD ROCHA).';
-    const { p } = await abrirAdicionar(COM_ABAS, { [POST]: { status: 201, corpo: { ...ESCALA, aviso: FRASE } } });
-    await userEvent.click(within(linhaDe(p, '20h–08h')).getByRole('button', { name: /^Escalar/ }));
+    const { p } = await abrirAdicionar(COM_ABAS, { [POST_VARIAS]: { ...CRIADAS, corpo: { ...CRIADAS.corpo, aviso: FRASE } } });
+    await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-b');
+    await userEvent.click(escalar(p));
     expect((await screen.findByText(FRASE)).closest('[role="status"]')).toHaveAttribute('data-tom', 'atencao');
   });
 
-  it('o serviço lançado sem escala também mostra o aviso do adjunto de dia, no aviso de atenção (6.163.1)', async () => {
-    const FRASE = 'SD CABO é mais antigo que o graduado de dia (SD ROCHA).';
-    const POST_SEM = 'POST /api/unidades/u-1sb/alocacoes-sem-escala';
+  it('o serviço sem escala vai no mesmo pedido, sem escala (6.106)', async () => {
     const sobreaviso = opcao({ escalaId: null, escala: 'Sem escala', semEscala: true, inicio: '21:00', fim: '23:00', servicos: [{ servicoId: 's-sobre', turnoId: 't-sobre', nome: 'Sobreaviso', letra: 'A', semVoluntariado: false }] });
-    const { f, p } = await abrirAdicionar({ ...PAINEL, opcoes: [sobreaviso] }, { [POST_SEM]: { status: 201, corpo: { alocacaoId: 'a-nova', aviso: FRASE } } });
-    await userEvent.click(within(linhaDe(p, '21h–23h')).getByRole('button', { name: /^Escalar/ }));
-    expect((await screen.findByText(FRASE)).closest('[role="status"]')).toHaveAttribute('data-tom', 'atencao');
-    expect(corpoEnviado(f, POST_SEM)).toEqual({ militarId: 'm-CABO', data: DIA, turnoId: 't-sobre' });
+    const { f, p } = await abrirAdicionar({ ...PAINEL, opcoes: [sobreaviso] }, { [POST_VARIAS]: CRIADAS });
+    await userEvent.selectOptions(turnoDe(p, 'Sobreaviso'), 't-sobre');
+    await userEvent.click(escalar(p));
+    await waitFor(() => expect(corpoEnviado(f, POST_VARIAS)).toEqual({ itens: [{ escalaId: null, turnoId: 't-sobre', guarnicaoId: null, funcaoId: null }] }));
   });
 
-  it('o serviço escolhido fica quando a vaga muda de "Sem guarnição" para a função na guarnição, e é o que o "Escalar" grava (6.201)', async () => {
-    const comJes: PainelDoDia = { ...PAINEL, opcoes: [opcao({ ...dia, ...vaga('g-abt', 'ABT', 'f-comb', 'Combatente'), servicos: [pronto('t-a'), jes] }), opcao({ ...dia, servicos: [pronto('t-a'), jes] })] };
-    const { f, p } = await abrirAdicionar(comJes, { [POST]: { status: 201, corpo: ESCALA } });
-    const linha = linhaDe(p, '08h–20h');
-    await userEvent.selectOptions(within(linha).getByLabelText('Serviço de 08h–20h'), 't-jes');
-    await userEvent.selectOptions(within(linha).getByLabelText('Vaga de 08h–20h'), 'Combatente');
-    expect(within(linha).getByLabelText('Serviço de 08h–20h')).toHaveValue('t-jes');
-    expect(within(linha).getByText('não marcou')).toBeInTheDocument();
-    await userEvent.click(within(linha).getByRole('button', { name: /^Escalar/ }));
-    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-CABO', data: DIA, turnoId: 't-jes', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+  it('a falha do tudo ou nada mostra a lista do que falhou, uma linha por problema, e as escolhas ficam como estavam', async () => {
+    const FALHAS = [
+      { indice: 1, servico: 'JES', faixa: '08h–20h', motivo: 'Pronto 08h–20h com JES 08h–20h no mesmo dia' },
+      { indice: 2, servico: 'Bioma', faixa: '00h–08h', motivo: 'A cota de Bioma acabou.' },
+    ];
+    const { f, p } = await abrirAdicionar(COM_ABAS, { [POST_VARIAS]: { status: 409, corpo: { erro: 'Nada foi lançado: confira o que falhou.', falhas: FALHAS } } });
+    await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-a');
+    await userEvent.selectOptions(turnoDe(p, 'JES'), 't-jes');
+    await userEvent.click(escalar(p));
+    const aviso = await within(p).findByRole('alert');
+    expect(aviso).toHaveTextContent('Nada foi lançado: confira o que falhou.');
+    // o choque já diz os dois serviços; a outra falha vem com o serviço e o turno
+    expect(within(aviso).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pronto 08h–20h com JES 08h–20h no mesmo dia', 'Bioma 00h–08h: A cota de Bioma acabou.']);
+    expect(turnoDe(p, 'Pronto')).toHaveValue('t-a');
+    expect(turnoDe(p, 'JES')).toHaveValue('t-jes');
+    // nada foi gravado: a Grade não é lida de novo (só o painel do dia)
+    expect(chamadasA(f, ROTA_GRADE)).toBe(1);
   });
 
-  it('a vaga que não aceita o serviço escolhido mostra o primeiro dela; de volta a uma que aceita, o escolhido reaparece (6.201)', async () => {
-    const { f, p } = await abrirAdicionar(COM_ABAS, { [POST]: { status: 201, corpo: ESCALA } });
-    const linha = linhaDe(p, '08h–20h');
-    const servico = () => within(linha).queryByLabelText('Serviço de 08h–20h');
-    expect(textos(servico()!)).toEqual(['Pronto', 'JES']);
-    expect(within(linha).queryByText('não marcou')).toBeNull();
-    await userEvent.selectOptions(servico()!, 't-jes');
-    expect(within(linha).getByText('não marcou')).toHaveClass('text-pendencia');
-    expect(within(p).queryByText('Não marcou voluntariado neste horário.')).toBeNull();
-    // outra vaga, em que só o Pronto é possível: a lista do serviço some (o nome fica como texto, 6.97) e a etiqueta também
-    await userEvent.selectOptions(within(linha).getByLabelText('Vaga de 08h–20h'), 'Resgate · Chefe');
-    expect(servico()).toBeNull();
-    expect(within(linha).getByText('Pronto')).toBeInTheDocument();
-    expect(within(linha).queryByText('não marcou')).toBeNull();
-    // de volta à primeira vaga, que aceita JES, o JES reaparece sem escolher de novo
-    await userEvent.selectOptions(within(linha).getByLabelText('Vaga de 08h–20h'), 'ABT · Combatente');
-    expect(servico()).toHaveValue('t-jes');
-    expect(within(linha).getByText('não marcou')).toBeInTheDocument();
-    await userEvent.click(within(linha).getByRole('button', { name: /^Escalar/ }));
-    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-CABO', data: DIA, turnoId: 't-jes', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+  it('as escolhas de uma aba ficam guardadas ao passar para a outra, e cada aba tem o seu aviso', async () => {
+    const { p } = await abrirAdicionar(COM_ABAS);
+    await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-b');
+    await userEvent.click(within(p).getByRole('tab', { name: 'Operações (1)' }));
+    await userEvent.click(escalar(p));
+    expect(await within(p).findByRole('alert')).toHaveTextContent('Escolha ao menos um turno');
+    await userEvent.click(within(p).getByRole('tab', { name: 'Ordinário (2)' }));
+    expect(turnoDe(p, 'Pronto')).toHaveValue('t-b');
+    expect(within(p).queryByRole('alert')).toBeNull();
   });
 
-  it('na vaga que não aceita o serviço escolhido, o "Escalar" grava o serviço que a tela mostra (6.201)', async () => {
-    const { f, p } = await abrirAdicionar(COM_ABAS, { [POST]: { status: 201, corpo: ESCALA } });
-    const linha = linhaDe(p, '08h–20h');
-    await userEvent.selectOptions(within(linha).getByLabelText('Serviço de 08h–20h'), 't-jes');
-    await userEvent.selectOptions(within(linha).getByLabelText('Vaga de 08h–20h'), 'Resgate · Chefe');
-    await userEvent.click(within(linha).getByRole('button', { name: /^Escalar/ }));
-    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-CABO', data: DIA, turnoId: 't-a', guarnicaoId: 'g-res', funcaoId: 'f-chefe' }));
+  it('quem não marcou o voluntariado não é bloqueado: a palavra "voluntário" aparece riscada no turno escolhido e o "Escalar" vale', async () => {
+    const { f, p } = await abrirAdicionar(COM_ABAS, { [POST_VARIAS]: CRIADAS });
+    expect(within(grupo(p, 'JES')).queryByText('voluntário')).toBeNull();
+    await userEvent.selectOptions(turnoDe(p, 'JES'), 't-jes');
+    const palavra = within(grupo(p, 'JES')).getByText('voluntário');
+    expect(palavra.tagName).toBe('S');
+    expect(palavra).toHaveClass('line-through');
+    expect(within(grupo(p, 'JES')).getByText(/não marcou o voluntariado/)).toHaveClass('sr-only');
+    // o Pronto não tem a marca
+    await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-a');
+    expect(within(grupo(p, 'Pronto')).queryByText('voluntário')).toBeNull();
+    await userEvent.click(escalar(p));
+    await waitFor(() => expect(chamadasA(f, POST_VARIAS)).toBe(1));
+    expect(within(p).queryByText('não marcou')).toBeNull();
   });
 
-  it('com um serviço só, o nome aparece em Adicionar serviço, no lugar do seletor (6.97)', async () => {
-    const cheio: PainelDoDia = { ...PAINEL, opcoes: [opcao({ ...noite, servicos: [pronto('t-b')] })] };
-    const { p } = await abrirAdicionar(cheio);
-    const linha = linhaDe(p, '20h–08h');
-    expect(within(linha).queryByLabelText('Serviço de 20h–08h')).toBeNull();
-    const nome = within(linha).getByText('Pronto');
-    // no mesmo lugar do seletor: na linha de cima, com a faixa e o botão
-    expect(nome.parentElement).toBe(within(linha).getByRole('button', { name: /^Escalar/ }).parentElement);
-  });
-
-  it('turno com todas as vagas cheias mostra só "Sem guarnição" (Review Focus 3)', async () => {
-    const cheio: PainelDoDia = { ...PAINEL, opcoes: [opcao({ ...noite, servicos: [pronto('t-b')] })] };
-    const { f, p } = await abrirAdicionar(cheio, { [POST]: { status: 201, corpo: ESCALA } });
-    const linha = linhaDe(p, '20h–08h');
-    expect(textos(within(linha).getByLabelText('Vaga de 20h–08h'))).toEqual(['Sem guarnição']);
-    await userEvent.click(within(linha).getByRole('button', { name: /^Escalar/ }));
-    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-CABO', data: DIA, turnoId: 't-b', guarnicaoId: null, funcaoId: null }));
-  });
-
-  it('a recusa 409 aparece dentro do painel e a grade volta a ser buscada (Review Focus 5)', async () => {
-    const { f, p } = await abrirAdicionar(PAINEL, { [POST]: { status: 409, corpo: { erro: 'Este militar já está escalado neste turno.' } } });
-    await userEvent.click(within(linhaDe(p, '20h–08h')).getByRole('button', { name: /^Escalar/ }));
-    expect(await within(p).findByRole('alert')).toHaveTextContent('Este militar já está escalado neste turno.');
+  it('a recusa de outro tipo (sem lista) aparece dentro do painel e a grade volta a ser buscada', async () => {
+    const { f, p } = await abrirAdicionar(COM_ABAS, { [POST_VARIAS]: { status: 409, corpo: { erro: 'Esta escala é uma rodada de cotas: os lançamentos dela são feitos em Oficiais.' } } });
+    await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-b');
+    await userEvent.click(escalar(p));
+    expect(await within(p).findByRole('alert')).toHaveTextContent('rodada de cotas');
     await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
   });
 
   it('a aba aberta que fica sem opções passa sozinha para a outra; sem nenhuma, vale a frase (Review Focus 3)', async () => {
-    // depois de uma recusa 409 as opções são buscadas de novo e podem ter mudado
-    const escalar = () => {};
-    const { rerender } = render(<AdicionarServico opcoes={COM_ABAS.opcoes} salvando={false} aoEscolher={escalar} />);
+    // depois de uma recusa as opções são buscadas de novo e podem ter mudado
+    const escalarNada = async () => ({ ok: true as const });
+    const { rerender } = render(<AdicionarServico opcoes={COM_ABAS.opcoes} salvando={false} aoEscalar={escalarNada} />);
     await userEvent.click(screen.getByRole('tab', { name: 'Operações (1)' }));
     expect(screen.getByRole('tab', { name: 'Operações (1)' })).toHaveAttribute('aria-selected', 'true');
-    rerender(<AdicionarServico opcoes={COM_ABAS.opcoes.filter((o) => o.ordinario)} salvando={false} aoEscolher={escalar} />);
+    rerender(<AdicionarServico opcoes={COM_ABAS.opcoes.filter((o) => o.ordinario)} salvando={false} aoEscalar={escalarNada} />);
     expect(screen.getByRole('tab', { name: 'Ordinário (2)' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'Operações (0)' })).toBeDisabled();
-    expect(screen.getByRole('heading', { name: 'Ordinário' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pronto' })).toBeInTheDocument();
     // a escolha da pessoa continua valendo enquanto a aba tem opções, e a volta é possível
-    rerender(<AdicionarServico opcoes={COM_ABAS.opcoes} salvando={false} aoEscolher={escalar} />);
+    rerender(<AdicionarServico opcoes={COM_ABAS.opcoes} salvando={false} aoEscalar={escalarNada} />);
     await userEvent.click(screen.getByRole('tab', { name: 'Operações (1)' }));
-    rerender(<AdicionarServico opcoes={COM_ABAS.opcoes} salvando={false} aoEscolher={escalar} />);
+    rerender(<AdicionarServico opcoes={COM_ABAS.opcoes} salvando={false} aoEscalar={escalarNada} />);
     expect(screen.getByRole('tab', { name: 'Operações (1)' })).toHaveAttribute('aria-selected', 'true');
-    rerender(<AdicionarServico opcoes={[]} salvando={false} aoEscolher={escalar} />);
+    rerender(<AdicionarServico opcoes={[]} salvando={false} aoEscalar={escalarNada} />);
     expect(screen.getByText('Nenhum serviço disponível para ele neste dia.')).toBeInTheDocument();
     expect(screen.queryByRole('tab')).toBeNull();
   });

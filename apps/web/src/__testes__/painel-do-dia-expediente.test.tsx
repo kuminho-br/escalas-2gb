@@ -84,42 +84,45 @@ describe('a Grade sem o expediente calculado (6.71)', () => {
   });
 });
 
+// 6.71 (e 6.261): cada serviço é um grupo com a lista de turnos própria; o JES escolhido é o JES que vai no pedido, e o Saldo nunca o substitui
 describe('o defeito do JES que virava Saldo (6.71)', () => {
   const OPCOES = [opcao({ servicos: [pronto, jes, saldo] })];
+  const aoEscalar = () => {
+    const chamadas: { turnoId: string }[][] = [];
+    return { chamadas, registrar: async (itens: { turnoId: string }[]) => { chamadas.push(itens); return { ok: true as const }; } };
+  };
 
   it('o JES escolhido na lista do turno é o que vai no pedido, mesmo depois de as opções chegarem de novo', async () => {
-    const chamadas: string[] = [];
-    const registrar = (_: OpcaoDeServico, turnoId: string) => chamadas.push(turnoId);
-    const { rerender } = render(<AdicionarServico opcoes={OPCOES} salvando={false} aoEscolher={registrar} />);
-    const lista = screen.getByLabelText('Serviço de 08h–20h');
-    await userEvent.selectOptions(lista, 't-jes');
+    const { chamadas, registrar } = aoEscalar();
+    const { rerender } = render(<AdicionarServico opcoes={OPCOES} salvando={false} aoEscalar={registrar} />);
+    await userEvent.selectOptions(screen.getByLabelText('Turno de JES'), 't-jes');
     // as opções chegam de novo (outra busca do painel): mesmos serviços, outro objeto, a ordem que a API mandar
-    rerender(<AdicionarServico opcoes={[opcao({ servicos: [saldo, pronto, jes] })]} salvando={false} aoEscolher={registrar} />);
-    expect(screen.getByLabelText('Serviço de 08h–20h')).toHaveValue('t-jes');
+    rerender(<AdicionarServico opcoes={[opcao({ servicos: [saldo, pronto, jes] })]} salvando={false} aoEscalar={registrar} />);
+    expect(screen.getByLabelText('Turno de JES')).toHaveValue('t-jes');
     await userEvent.click(screen.getByRole('button', { name: /^Escalar/ }));
-    expect(chamadas).toEqual(['t-jes']);
+    expect(chamadas.map((c) => c.map((i) => i.turnoId))).toEqual([['t-jes']]);
   });
 
-  it('se o serviço escolhido sai da lista, a lista mostra o outro (a pessoa vê a troca) e o pedido leva o que está na tela', async () => {
-    const chamadas: string[] = [];
-    const registrar = (_: OpcaoDeServico, turnoId: string) => chamadas.push(turnoId);
-    const { rerender } = render(<AdicionarServico opcoes={OPCOES} salvando={false} aoEscolher={registrar} />);
-    await userEvent.selectOptions(screen.getByLabelText('Serviço de 08h–20h'), 't-jes');
-    rerender(<AdicionarServico opcoes={[opcao({ servicos: [pronto, saldo] })]} salvando={false} aoEscolher={registrar} />);
-    const lista = screen.getByLabelText('Serviço de 08h–20h');
+  it('se o serviço escolhido sai da lista, o pedido não o leva: só o que está na tela entra (e sem nenhum turno, nada é pedido)', async () => {
+    const { chamadas, registrar } = aoEscalar();
+    const { rerender } = render(<AdicionarServico opcoes={OPCOES} salvando={false} aoEscalar={registrar} />);
+    await userEvent.selectOptions(screen.getByLabelText('Turno de JES'), 't-jes');
+    rerender(<AdicionarServico opcoes={[opcao({ servicos: [pronto, saldo] })]} salvando={false} aoEscalar={registrar} />);
+    expect(screen.queryByLabelText('Turno de JES')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /^Escalar/ }));
-    expect(chamadas).toEqual([(lista as HTMLSelectElement).value]);
+    expect(chamadas).toEqual([]);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Escolha ao menos um turno');
   });
 
   it('no painel (já sem o expediente, com as opções): escolher JES e escalar manda o turno do JES', async () => {
-    const POST = 'POST /api/escalas/e-ord/alocacoes';
-    const f = api({ ...PAINEL, servicos: [], opcoes: OPCOES }, { [POST]: { status: 201, corpo: {} } });
+    const POST = `POST /api/unidades/u-1sb/grade/${MES}/militares/m-ADM/dias/${DIA}/alocacoes`;
+    const f = api({ ...PAINEL, servicos: [], opcoes: OPCOES }, { [POST]: { status: 201, corpo: { alocacoes: ['a-nova'], linhas: { grupos: [{ chave: 'adm', linhas: [ADM] }] } } } });
     abrir(ABERTA);
     const p = await painel();
     await userEvent.click(within(p).getByRole('button', { name: 'Adicionar serviço neste dia' }));
-    await userEvent.selectOptions(within(p).getByLabelText('Serviço de 08h–20h'), 't-jes');
+    await userEvent.selectOptions(within(p).getByLabelText('Turno de JES'), 't-jes');
     await userEvent.click(within(p).getByRole('button', { name: /^Escalar/ }));
-    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-ADM', data: DIA, turnoId: 't-jes', guarnicaoId: null, funcaoId: null }));
+    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ itens: [{ escalaId: 'e-ord', turnoId: 't-jes', guarnicaoId: null, funcaoId: null }] }));
   });
 });
 
@@ -142,22 +145,21 @@ describe('o serviço sem escala no painel do dia (6.106)', () => {
     expect(within(servico).getByRole('button', { name: 'Remover' })).toBeInTheDocument();
   });
 
-  it('oferece "Expediente A" sem pedir vaga, e escalar manda só o militar, o dia e o turno', async () => {
-    const POST = 'POST /api/unidades/u-1sb/alocacoes-sem-escala';
-    const f = api({ ...PAINEL, servicos: [], opcoes: [semEscala('t-exp', 'Expediente')] }, { [POST]: { status: 201, corpo: { alocacaoId: 'a-nova' } } });
+  it('oferece "Expediente" sem pedir vaga, e escalar manda a escala nula e o turno, sem guarnição nem função', async () => {
+    const POST = `POST /api/unidades/u-1sb/grade/${MES}/militares/m-ADM/dias/${DIA}/alocacoes`;
+    const f = api({ ...PAINEL, servicos: [], opcoes: [semEscala('t-exp', 'Expediente')] }, { [POST]: { status: 201, corpo: { alocacoes: ['a-nova'], linhas: { grupos: [{ chave: 'adm', linhas: [ADM] }] } } } });
     abrir(ABERTA);
     const p = await painel();
     await userEvent.click(within(p).getByRole('button', { name: 'Adicionar serviço neste dia' }));
-    const linha = within(p).getByRole('listitem', { name: '08h–16h' });
-    expect(linha).toHaveTextContent('Expediente A');
-    expect(within(p).queryByLabelText('Vaga de 08h–16h')).toBeNull();
-    await userEvent.click(within(linha).getByRole('button', { name: /^Escalar/ }));
-    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-ADM', data: DIA, turnoId: 't-exp' }));
+    expect(within(p).getByRole('heading', { name: 'Expediente' })).toBeInTheDocument();
+    await userEvent.selectOptions(within(p).getByLabelText('Turno de Expediente'), 't-exp');
+    expect(within(within(p).getByLabelText('Função de Expediente')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Sem função']);
+    await userEvent.click(within(p).getByRole('button', { name: /^Escalar/ }));
+    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ itens: [{ escalaId: null, turnoId: 't-exp', guarnicaoId: null, funcaoId: null }] }));
   });
 
-  it('dois serviços sem escala no mesmo horário são duas linhas', () => {
-    render(<AdicionarServico opcoes={[semEscala('t-exp', 'Expediente'), semEscala('t-plantao', 'Plantão')]} salvando={false} aoEscolher={() => {}} />);
-    const linhas = screen.getAllByRole('listitem', { name: '08h–16h' });
-    expect(linhas.map((l) => l.querySelector('[data-nome-do-servico]')!.textContent)).toEqual(['Expediente A', 'Plantão A']);
+  it('dois serviços sem escala no mesmo horário são dois grupos', () => {
+    render(<AdicionarServico opcoes={[semEscala('t-exp', 'Expediente'), semEscala('t-plantao', 'Plantão')]} salvando={false} aoEscalar={async () => ({ ok: true })} />);
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Expediente', 'Plantão']);
   });
 });
