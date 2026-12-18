@@ -1,6 +1,6 @@
 import type { ServicoNoVoluntariado } from 'contratos';
 import { describe, expect, it } from 'vitest';
-import { diasMudados, faixasSoNosServicos, fimDoMesSeguinte, situacaoDoBloco, type Marcas, diaParaLancarSemMudanca, mesclarComOServidor } from '@/lib/voluntariado';
+import { diasMudados, faixasSoNosServicos, fimDoMesSeguinte, situacaoDoBloco, type Marcas, mesclarComOServidor } from '@/lib/voluntariado';
 
 // 6.186.1: o que o serviço faz com o horário do voluntariado (ocupa, trava). Dados fictícios.
 const B1 = { inicio: 0, fim: 480 };
@@ -65,18 +65,6 @@ describe('o corpo do PATCH e a janela (6.186.1)', () => {
   });
 });
 
-describe('lançar sem mudança (6.186.1)', () => {
-  const janela = { de: '2026-12-13', ate: '2026-12-31' };
-  const servico = (data: string) => ({ data, inicio: '08:00', fim: '16:00', servico: 'PJES', cor: '#6E56A8', rotulo: 'PJES 08h–16h', consideraVoluntariado: true });
-
-  it('vai o primeiro dia da janela sem serviço e sem marca, como está', () => {
-    expect(diaParaLancarSemMudanca({ editavel: janela, servicos: [servico('2026-12-13')], faixas: [{ data: '2026-12-14', inicio: '08:00', fim: '16:00' }] })).toEqual([{ data: '2026-12-15', faixas: [] }]);
-  });
-
-  it('sem janela, não vai nada', () => {
-    expect(diaParaLancarSemMudanca({ editavel: null, servicos: [], faixas: [] })).toEqual([]);
-  });
-});
 
 describe('o mês que o servidor trouxe de novo, com mudança por salvar (6.186.1)', () => {
   const blocos = [{ inicio: 0, fim: 480 }, { inicio: 480, fim: 960 }, { inicio: 960, fim: 1440 }];

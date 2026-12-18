@@ -121,7 +121,8 @@ export async function documentoDaArvore(
   }
   if (!quantas) return 'vazio';
   const { sigla } = await linhaDaUnidade(c, unidadeDeCima);
-  const titulo = `Efetivo do dia · ${sigla}${quantas > 1 ? ` (${quantas} unidades)` : ''}`;
+  // o título diz que o PDF juntou unidades (mesmo uma só): o histórico o reconhece por ele para conferir o "desatualizado" pela subárvore (6.257)
+  const titulo = `Efetivo do dia · ${sigla} (${quantas} ${quantas === 1 ? 'unidade' : 'unidades'})`;
   juntado.setTitle(titulo);
   return { pdf: await juntado.save(), previa, titulo, previas: [...previas.values()], unidades: quantas };
 }

@@ -35,7 +35,7 @@ const calendario = () => screen.getByRole('group', { name: 'Calendário do volun
 const celaDoDia = (n: number) => calendario().querySelector<HTMLElement>(`[data-linha-do-dia="${dia(n)}"]`)!;
 const botaoDoDia = (n: number) => within(celaDoDia(n)).getByRole('button', { name: `Outro horário do dia ${n}` });
 const bloco = (n: number, de: string, ate: string) => within(celaDoDia(n)).getByRole('button', { name: `Dia ${n}, ${de} às ${ate}` });
-const salvar = () => screen.getByRole('button', { name: 'Salvar e ir para o próximo' });
+const salvar = () => screen.getByRole('button', { name: 'Salvar' });
 const abrirOPainel = async (n: number) => {
   await userEvent.click(botaoDoDia(n));
   return within(await screen.findByRole('dialog', { name: `Horários extras do dia ${n}` }));
@@ -142,6 +142,19 @@ describe('o botão do dia: "Outro horário" (7.2)', () => {
       await preencher(painel, 1, '10:00', '09:00');
       expect(painel.getByRole('alert')).toHaveTextContent('O fim precisa ser depois do início.');
       expect(painel.getByLabelText('Fim do horário 1')).toHaveAttribute('aria-invalid', 'true');
+      await userEvent.keyboard('{Escape}');
+      // 6.256: sem nenhuma mudança que valha, o "Salvar" fica desligado (não há mais o "ir para o próximo", que seguia adiante mesmo assim)
+      expect(salvar()).toBeDisabled();
+      expect(f.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
+    });
+
+    it('com uma mudança válida e um horário com erro, o Salvar avisa "Corrija os horários" e nada é enviado', async () => {
+      const f = api();
+      await abrirOMilitar();
+      await userEvent.click(bloco(8, '08h', '16h'));
+      const painel = await abrirOPainel(5);
+      await userEvent.click(painel.getByRole('button', { name: 'Adicionar horário' }));
+      await preencher(painel, 1, '10:00', '09:00');
       await userEvent.keyboard('{Escape}');
       await userEvent.click(salvar());
       expect(await screen.findByText(/Corrija os horários/)).toBeInTheDocument();

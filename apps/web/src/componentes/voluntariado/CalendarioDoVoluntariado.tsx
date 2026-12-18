@@ -49,7 +49,6 @@ export function CalendarioDoVoluntariado({
   aoFecharGuia,
   soLeitura = false,
   proprio = false,
-  seguirParaOProximo = false,
   avisoDoCabecalho,
   naFicha = false,
   avisoDeSalvo = null,
@@ -64,7 +63,6 @@ export function CalendarioDoVoluntariado({
   avisoDeSalvo?: string | null;
   /** o mês passou a ter mudança por salvar: a tela tira o aviso de "salvo" */
   aoAlterar?: () => void;
-  /** veio de "Salvar e ir para o próximo": o foco vai para o dia 1, e o teclado segue de onde parou */
   focarAoAbrir?: boolean;
   aoAbrir?: () => void;
   /** o guia "Como marcar" é da tela (não do militar): fechado, não volta ao passar para o próximo */
@@ -75,8 +73,6 @@ export function CalendarioDoVoluntariado({
   soLeitura?: boolean;
   /** O militar no próprio mês: muda o que o recado e o atalho das folgas dizem. */
   proprio?: boolean;
-  /** A Confecção lança um militar atrás do outro: o botão é "Salvar e ir para o próximo" e vale mesmo sem mudança. Nas outras telas, "Salvar", só com mudança. */
-  seguirParaOProximo?: boolean;
   /** O texto sob o nome, no lugar do da equipe (Meu voluntariado diz a unidade e o aviso do voluntário PJES). */
   avisoDoCabecalho?: ReactNode;
   /** Dentro da ficha do militar (6.115): sem o cabeçalho com o nome dele nem a moldura de cartão, que a seção da ficha já tem. */
@@ -136,8 +132,8 @@ export function CalendarioDoVoluntariado({
       setErro('Corrija os horários com erro antes de salvar.');
       return;
     }
-    // sem mudança não há o que salvar (o botão fica desligado, e o Enter não grava); na Confecção o "Salvar e ir para o próximo" passa adiante mesmo assim
-    if (!seguirParaOProximo && mudados.length === 0) return;
+    // sem mudança não há o que salvar (o botão fica desligado, e o Enter não grava)
+    if (mudados.length === 0) return;
     setRecado(null);
     const vez = vezDoServidor.current;
     try {
@@ -500,10 +496,10 @@ export function CalendarioDoVoluntariado({
         <p className="text-apoio break-words text-apagado">{textoDoRodape(semOsBlocosCinzas(efetivas, blocos, servicos))}</p>
         {algumEditavel && (
           <>
-            {!celular && <p className="text-xs text-apagado">{seguirParaOProximo ? 'Atalhos de teclado: setas movem, espaço marca, Enter salva e passa ao próximo.' : 'Atalhos de teclado: setas movem, espaço marca, Enter salva.'}</p>}
+            {!celular && <p className="text-xs text-apagado">Atalhos de teclado: setas movem, espaço marca, Enter salva.</p>}
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="secundario" onClick={limpar} disabled={salvando}>Limpar</Button>
-              <Button type="button" onClick={() => void gravar()} disabled={salvando || (!seguirParaOProximo && !sujo)}>{seguirParaOProximo && !celular ? 'Salvar e ir para o próximo' : 'Salvar'}</Button>
+              <Button type="button" onClick={() => void gravar()} disabled={salvando || !sujo}>Salvar</Button>
               {sujo ? (
                 <span role="status" aria-label="Alterações" className="text-xs text-pendencia">
                   {`Alterações não salvas: ${mudados.length} ${mudados.length === 1 ? 'dia' : 'dias'}`}

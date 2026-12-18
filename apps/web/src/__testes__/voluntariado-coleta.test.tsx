@@ -48,7 +48,7 @@ function api(extra: Parameters<typeof simularApi>[0] = {}) {
 }
 const calendario = () => screen.getByRole('group', { name: 'Calendário do voluntariado' });
 const bloco = (n: number, de: string, ate: string) => within(calendario()).getByRole('button', { name: `Dia ${n}, ${de} às ${ate}` });
-const salvar = () => screen.getByRole('button', { name: 'Salvar e ir para o próximo' });
+const salvar = () => screen.getByRole('button', { name: 'Salvar' });
 const abrirOMilitar = async (id: string, nome: string) => {
   abrir(`/voluntariado?militar=${id}`);
   await screen.findByRole('heading', { name: `SD ${nome}` });
