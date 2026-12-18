@@ -7,7 +7,7 @@ import { acumular, consultaCandidatos, desfazerResolucao, escalar, escalarResolv
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
 import { GrupoRecolhivel } from '@/componentes/GrupoRecolhivel';
-import { FAIXA_DE_NOTA_NA_LISTA, NotaNaLista, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
+import { FAIXA_DE_NOTA_NO_CARTAO, NotaNaLista, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { Selecao } from '@/componentes/Selecao';
@@ -125,15 +125,20 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
     // o serviço que a pessoa escolheu só vale se ainda está na lista (desmarcar e marcar a chave muda os serviços do militar)
     const escolhido = turnoDe[c.militarId];
     const turnoId = escolhido && servicos.some((s) => s.turnoId === escolhido) ? escolhido : servicos[0]!.turnoId;
-    const acao = mesmoAssimNeste(turnoId) ? 'Escalar mesmo assim' : undefined;
+    // 6.253: o cartão diz "Escolher", como os outros; o nome acessível continua "Escalar mesmo assim" (quem não marcou o voluntariado)
+    const mesmoAssimAqui = mesmoAssimNeste(turnoId);
+    const marca = marcas[c.militarId];
     return (
-      <li key={c.militarId} data-faixa-de-nota={marcas[c.militarId] ? '' : undefined} className={cn('flex flex-wrap items-center gap-2', marcas[c.militarId] && FAIXA_DE_NOTA_NA_LISTA)}>
+      <li key={c.militarId} className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           disabled={salvando}
+          data-faixa-de-nota={marca ? '' : undefined}
           onClick={() => void escolher(c.militarId, turnoId, `${c.posto} ${c.nomeGuerra}`)}
-          className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border border-linha px-3 py-2 text-left hover:bg-accent disabled:opacity-60"
+          className={cn('flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border border-linha px-3 py-2 text-left hover:bg-accent disabled:opacity-60', marca && FAIXA_DE_NOTA_NO_CARTAO)}
         >
+          {/* o cartão diz "Escolher"; o leitor de tela ouve "Escalar mesmo assim" na frente do resto (a matrícula, a equipe, a nota), que continua sendo lido */}
+          {mesmoAssimAqui && <span className="sr-only">Escalar mesmo assim: </span>}
           <span className="text-xs text-apagado">{c.posto}</span>
           <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
           {c.unidade && <span className="text-xs font-semibold text-apagado">{c.unidade}</span>}
@@ -143,7 +148,9 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
           </span>
           <span className="text-xs text-apagado">{c.equipe ?? 'ADM'}</span>
           {c.noTurno && <span className="text-apoio font-medium text-pendencia">No turno, sem função</span>}
-          <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden={acao ? undefined : true}>{acao ?? 'Escolher'}</span>
+          <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden>Escolher</span>
+          {/* a primeira nota dentro do cartão, depois de um fio (6.253): o clique no cartão segue escalando */}
+          <NotaNaLista marca={marca} hoje={dia0} noCartao />
         </button>
         {servicos.length === 1 && faixaTemMaisDeUmServico && (
           <span role="img" aria-label={`Serviço de ${c.nomeGuerra}: ${servicos[0]!.nome}`} className="flex h-(--altura-controle) w-28 shrink-0 items-center rounded-controle border border-encaixe bg-superficie px-3 text-corpo">
@@ -155,8 +162,6 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
             {servicos.map((s) => <option key={s.turnoId} value={s.turnoId}>{s.nome}</option>)}
           </Selecao>
         )}
-        {/* a primeira nota à vista, embaixo do item (6.249): só texto, o clique na linha segue escalando */}
-        <NotaNaLista marca={marcas[c.militarId]} hoje={dia0} />
       </li>
     );
   };
@@ -204,20 +209,21 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
             <GrupoRecolhivel {...grupo('Acumulando', paraAcumular)}>
               <ul className="grid gap-1.5">
                 {paraAcumular.map((c) => (
-                  <li key={c.alocacaoId} data-faixa-de-nota={marcas[c.militarId] ? '' : undefined} className={cn('flex flex-wrap items-center gap-2', marcas[c.militarId] && FAIXA_DE_NOTA_NA_LISTA)}>
+                  <li key={c.alocacaoId} className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       disabled={salvando}
+                      data-faixa-de-nota={marcas[c.militarId] ? '' : undefined}
                       onClick={() => void acumulando(c.alocacaoId)}
-                      className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border border-linha px-3 py-2 text-left hover:bg-accent disabled:opacity-60"
+                      className={cn('flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border border-linha px-3 py-2 text-left hover:bg-accent disabled:opacity-60', marcas[c.militarId] && FAIXA_DE_NOTA_NO_CARTAO)}
                     >
                       <span className="text-xs text-apagado">{c.posto}</span>
                       <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
                       <span className="text-xs text-apagado">{c.matricula}</span>
                       <span className="text-xs text-apagado">hoje em {c.vaga}</span>
                       <span className="ml-auto text-apoio font-medium text-vinho-texto">{mesmoAssim ? 'Acumular mesmo assim' : 'Acumular'}</span>
+                      <NotaNaLista marca={marcas[c.militarId]} hoje={dia0} noCartao />
                     </button>
-                    <NotaNaLista marca={marcas[c.militarId]} hoje={dia0} />
                   </li>
                 ))}
               </ul>

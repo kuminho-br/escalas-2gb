@@ -102,7 +102,7 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
     expect(aparece(dialogo, 'Em choque', /^CHOQSEM$/)).toBe(false);
   });
 
-  it('desmarcada, a chave mostra a linha de explicação e só os que não marcaram, nos quatro grupos, com "Escalar mesmo assim" e "Acumular mesmo assim"', async () => {
+  it('desmarcada, a chave mostra a linha de explicação e só os que não marcaram, nos quatro grupos, com "Escolher" (nome acessível "Escalar mesmo assim") e "Acumular mesmo assim"', async () => {
     const { dialogo } = await abrirVaga(COM_CHAVE);
     await userEvent.click(await within(dialogo).findByRole('checkbox', { name: CHAVE }));
     expect(within(dialogo).getByRole('checkbox', { name: CHAVE })).not.toBeChecked();
@@ -110,9 +110,11 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
     // a contagem acompanha a chave
     expect(contagens(dialogo)).toEqual(todos(1));
     const dantas = within(dialogo).getByRole('button', { name: /DANTAS/ });
-    expect(dantas).toHaveTextContent('Escalar mesmo assim');
+    // 6.253: o cartão mostra "Escolher"; o nome acessível segue "Escalar mesmo assim"
+    expect(dantas.querySelector('[aria-hidden]')).toHaveTextContent('Escolher');
+    expect(dantas).toHaveAccessibleName(/^Escalar mesmo assim:\s*SD\s*DANTAS/);
     expect(within(dialogo).queryByRole('button', { name: /ZULU/ })).toBeNull();
-    expect(grupo(dialogo, 'Externos').getByRole('button', { name: /EXTSEM/ })).toHaveTextContent('Escalar mesmo assim');
+    expect(grupo(dialogo, 'Externos').getByRole('button', { name: /EXTSEM/ })).toHaveTextContent('Escolher');
     expect(within(dialogo).queryByRole('button', { name: /EXTE(?!SEM)/ })).toBeNull();
     expect(grupo(dialogo, 'Acumulando').getByRole('button', { name: /ROXO/ })).toHaveTextContent('Acumular mesmo assim');
     expect(within(dialogo).queryByRole('button', { name: /AMARELO/ })).toBeNull();
@@ -234,22 +236,23 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
       expect(within(dialogo).queryByRole('button', { name: /DANTAS/ })).toBeNull();
     });
 
-    it('desmarcada, ele aparece uma vez, com o JES marcado e o Pronto no seletor, e o botão diz "Escalar mesmo assim"', async () => {
+    it('desmarcada, ele aparece uma vez, com o JES marcado e o Pronto no seletor, e o cartão diz "Escolher" (nome acessível "Escalar mesmo assim")', async () => {
       const { f, dialogo } = await abrirVaga(LISTA_MISTA, { 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: ESCALA } });
       await userEvent.click(await within(dialogo).findByRole('checkbox', { name: CHAVE }));
       const linha = within(dialogo).getByRole('button', { name: /PRONTINHO/ });
-      expect(linha).toHaveTextContent('Escalar mesmo assim');
+      expect(linha.querySelector('[aria-hidden]')).toHaveTextContent('Escolher');
+      expect(linha).toHaveAccessibleName(/^Escalar mesmo assim:\s*SD\s*PRONTINHO/);
       const seletor = within(dialogo).getByRole('combobox', { name: 'Serviço de PRONTINHO' });
       expect(seletor).toHaveValue('t-jes');
       expect(within(seletor).getAllByRole('option').map((o) => o.textContent)).toEqual(['JES', 'Pronto']);
       // quem marcou o horário não aparece com a chave desmarcada; o que não marcou (antes da 6.221) segue como estava
       expect(within(dialogo).queryByRole('button', { name: /MARCOU/ })).toBeNull();
-      expect(within(dialogo).getByRole('button', { name: /DANTAS/ })).toHaveTextContent('Escalar mesmo assim');
+      expect(within(dialogo).getByRole('button', { name: /DANTAS/ })).toHaveAccessibleName(/^Escalar mesmo assim/);
       // quem não é voluntário JES não ganha o JES (não aparece com a chave desmarcada)
       expect(within(dialogo).queryByRole('button', { name: /NAOJES/ })).toBeNull();
       // ninguém aparece duas vezes e a contagem diz o mesmo da lista
       expect(within(dialogo).getAllByRole('button', { name: /PRONTINHO/ })).toHaveLength(1);
-      expect(grupo(dialogo, 'Externos').getByRole('button', { name: /EXTPRONTO/ })).toHaveTextContent('Escalar mesmo assim');
+      expect(grupo(dialogo, 'Externos').getByRole('button', { name: /EXTPRONTO/ })).toHaveTextContent('Escolher');
       expect(contagens(dialogo)).toEqual(['Da unidade (2)', 'Externos (1)', 'Acumulando (0)', 'Em choque (0)']);
       await userEvent.click(linha);
       await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-pr', data: `${MES}-02`, turnoId: 't-jes', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));

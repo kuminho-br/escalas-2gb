@@ -2,6 +2,7 @@ import { useQueries } from '@tanstack/react-query';
 import type { MarcaDeNota as Marca, MarcasDeNota } from 'contratos';
 import { StickyNote } from 'lucide-react';
 import { consultaMarcasDeNota, partesDeMarcas } from '@/api/notas';
+import { cn } from '@/lib/utils';
 
 /**
  * O texto da marca (6.237, 6.248, 6.249: o nome acessível da placa e a dica da linha): o da primeira nota aberta; se o prazo dela venceu (antes de hoje: no dia do prazo ainda não venceu), " (prazo vencido em dd/mm)"; se há mais notas abertas, " · +N notas"
@@ -22,22 +23,28 @@ export const FAIXA_DE_NOTA = 'relative before:absolute before:top-[3px] before:b
 /** A faixa nas listas de escolha: o item é mais alto, então mais afastada das bordas (6 px). */
 export const FAIXA_DE_NOTA_NA_LISTA = 'relative before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-[5px] before:rounded-r-[3px] before:bg-vinho-texto';
 
+/**
+ * A faixa nos cartões das listas de escolha (6.253, item 228): a borda esquerda do próprio cartão (o botão ou a placa), 5 px de `vinho-texto` da altura do cartão, cortada pelo raio dele. Quem usa
+ * ainda põe a `NotaNaLista` dentro do cartão (`noCartao`). O cartão precisa ser `relative` com `overflow-hidden`, e o texto recua para 15 px.
+ */
+export const FAIXA_DE_NOTA_NO_CARTAO = 'relative overflow-hidden pl-[15px] before:absolute before:inset-y-0 before:left-0 before:w-[5px] before:bg-vinho-texto';
+
 const ddmm = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 
 /**
  * A primeira nota à vista nas listas de escolha (Escolher militar, Trocar, em choque; 6.249): numa linha embaixo do item, o ícone de nota em vinho, o texto cortado com reticências, "prazo venceu em
  * dd/mm" em tom de pendência quando o prazo passou (antes de hoje: no dia do prazo ainda não venceu) e "+N" em negrito quando há mais notas abertas. Só texto: o clique na linha segue escalando.
- * Sem marca, não desenha nada.
+ * Sem marca, não desenha nada. `noCartao` (6.253): a nota é a segunda linha do cartão, depois de um fio; é um `span` (um `p` não cabe dentro do botão do cartão).
  */
-export function NotaNaLista({ marca, hoje }: { marca: Marca | undefined; hoje: string }) {
+export function NotaNaLista({ marca, hoje, noCartao }: { marca: Marca | undefined; hoje: string; noCartao?: boolean }) {
   if (!marca) return null;
   return (
-    <p data-nota-na-lista title={dicaDaNota(marca, hoje)} className="flex min-w-0 basis-full items-center gap-[5px] text-apoio leading-[18px] text-vinho-texto">
+    <span data-nota-na-lista title={dicaDaNota(marca, hoje)} className={cn('flex min-w-0 basis-full items-center gap-[5px] text-apoio leading-[18px] text-vinho-texto', noCartao && 'mt-1.5 border-t border-linha pt-1.5 font-normal')}>
       <StickyNote aria-hidden className="size-[13px] shrink-0" strokeWidth={2.2} />
       <span className="min-w-0 truncate text-tinta">{marca.primeira}</span>
       {marca.prazo !== null && marca.prazo < hoje && <span data-vencida className="shrink-0 font-semibold text-pendencia">prazo venceu em {ddmm(marca.prazo)}</span>}
       {marca.abertas > 1 && <b className="shrink-0 font-semibold">+{marca.abertas - 1}</b>}
-    </p>
+    </span>
   );
 }
 
