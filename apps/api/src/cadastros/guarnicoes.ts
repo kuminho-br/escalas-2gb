@@ -126,14 +126,16 @@ export async function gravarVersao(tx: Consulta, guarnicaoId: string, vigencia: 
 }
 
 /** `leitorId` (6.98.5): quem lê vê em "Onde é usada" só as escalas da própria unidade, das de cima e das de baixo (não as de uma seção irmã). Sem ele, todas. */
-async function carregarFicha(c: Consulta, id: string, leitorId?: string): Promise<FichaGuarnicao | null> {
+export async function carregarFicha(c: Consulta, id: string, leitorId?: string): Promise<FichaGuarnicao | null> {
   const g = (
-    await c.query<{ id: string; nome: string }>(
-      'select id, nome from guarnicao where id = $1',
+    await c.query<{ id: string; nome: string; ese_lancamento_id: string | null }>(
+      'select id, nome, ese_lancamento_id from guarnicao where id = $1',
       [id],
     )
   ).rows[0];
   if (!g) return null;
+  // 6.264.1: as funções do ESE ficam guardadas mesmo quando o lançamento da guarnição troca; a tela mostra a que deixou de valer
+  const funcoesEse = (await c.query<{ funcaoId: string; eseFuncaoId: string }>('select funcao_id as "funcaoId", ese_funcao_id as "eseFuncaoId" from guarnicao_funcao_ese where guarnicao_id = $1 order by funcao_id', [id])).rows;
   const versoes = (await versoesDasGuarnicoes(c, [id])).get(id)!;
   const { rows } = await c.query<{ escalaId: string; escala: string; inicio: string; fim: string }>(
     `select e.id as "escalaId", e.nome as escala, to_char(eg.inicio, 'HH24:MI') as inicio, to_char(eg.fim, 'HH24:MI') as fim
@@ -153,7 +155,7 @@ async function carregarFicha(c: Consulta, id: string, leitorId?: string): Promis
     if (!item) usadaEm.push((item = { escalaId: r.escalaId, escala: r.escala, faixas: [] }));
     item.faixas.push({ inicio: r.inicio, fim: r.fim });
   }
-  return { id: g.id, nome: g.nome, versoes, desativadaAPartirDe: desativadaAPartirDe(versoes), usadaEm };
+  return { id: g.id, nome: g.nome, versoes, desativadaAPartirDe: desativadaAPartirDe(versoes), usadaEm, eseLancamentoId: g.ese_lancamento_id, funcoesEse };
 }
 
 /** 400 por campo para as funções que a unidade não enxerga. */
