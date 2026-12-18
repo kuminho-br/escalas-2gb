@@ -79,6 +79,8 @@ export type GuarnicaoNoEfetivo = {
   funcoes: FuncaoNoEfetivo[];
   /** quantas alocações e acúmulos do dia estão nela (a pergunta do "Tirar da meta") */
   alocados: number;
+  /** 6.258 (item 204): todas as escalas a que ela se vincula estão fora da cota neste dia (as metas fecham a cota do mês e o dia não tem meta) e ninguém está alocado nela: a tela do escalante a esconde */
+  foraDaCota?: true;
 };
 
 import type { DesfazerDesativacao } from './meta.ts';

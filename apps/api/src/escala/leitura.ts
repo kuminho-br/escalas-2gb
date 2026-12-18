@@ -16,6 +16,7 @@ import { hojeRecife } from '../datas.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { chaveDaCotaSql } from '../cadastros/chave-da-cota.ts';
 import { diasDasCotas, escaladosDosServicos } from '../cadastros/cota-do-servico.ts';
+import { cotasParaEsconder, datasForaDaCota, type LinhaDeCota } from '../cadastros/dias-fora-da-cota.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
@@ -77,8 +78,9 @@ export async function guarnicoesPorFaixa(c: Consulta, escalaId: string, mes: str
 export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: string, usuarioId: string | undefined, unidadeId: string): Promise<EscalaDoMes> {
   const escala = (await c.query<{ id: string; nome: string }>('select id, nome from escala where id = $1', [escalaId])).rows[0]!;
   const servicos = (
-    await c.query<{ id: string; nome: string; cor: string }>(
-      'select s.id, s.nome, s.cor from servicos_da_escala($1, $2, $3::date) es join servico s on s.id = es.servico_id order by es.ordem',
+    // 6.258: o tipo e a chave da cota de cada serviço vêm junto, para a conta dos dias fora da cota
+    await c.query<{ id: string; nome: string; cor: string; tipo: string; vale: string }>(
+      `select s.id, s.nome, s.cor, s.tipo, ${chaveDaCotaSql('s.id', '$2::uuid', '$3::date')} as vale from servicos_da_escala($1, $2, $3::date) es join servico s on s.id = es.servico_id order by es.ordem`,
       [escalaId, unidadeId, mesParaData(mes)],
     )
   ).rows;
@@ -210,11 +212,12 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
 
   // 6.72: as metas dos dias da cota (dos serviços desta escala) que ainda não foram cumpridas: a contagem é a do serviço no mês, em todas as escalas da unidade
   const metasAbaixoPorDia = new Map<string, MetaAbaixo[]>();
+  let cotasDaEscala: LinhaDeCota[] = [];
   if (servicos.length) {
     const cotas = (
-      await c.query<{ id: string; servico_id: string; servico: string }>(
+      await c.query<{ id: string; servico_id: string; servico: string; quantidade: number; vale: string }>(
         // 6.98.6: a cota casa com o serviço que vale para a unidade no mês (a lançada no de cima vale para o adaptado); 6.211: e o JES lançado no de cima vale para o JES desta escala (a chave da cota)
-        `select c.id, s.id as servico_id, s.nome as servico from cota c join servico s on s.id = any($3::uuid[])
+        `select c.id, s.id as servico_id, s.nome as servico, c.quantidade, ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} as vale from cota c join servico s on s.id = any($3::uuid[])
           where c.unidade_id = $1 and c.mes = $2::date and ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} = ${chaveDaCotaSql('s.id', 'c.unidade_id', 'c.mes')} order by s.nome`,
         [unidadeId, inicioDoMes, servicos.map((s) => s.id)],
       )
@@ -227,7 +230,19 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
         if (feitos < d.minimo) metasAbaixoPorDia.set(d.data, [...(metasAbaixoPorDia.get(d.data) ?? []), { servico: cota.servico, minimo: d.minimo, escalados: feitos }]);
       }
     }
+    // 6.258: a mesma cota pode casar com mais de um serviço da escala (o JES de cima e o da escala): uma linha por cota, com os serviços que contam nela
+    const porCota = new Map<string, LinhaDeCota>();
+    for (const x of cotas) {
+      const linha = porCota.get(x.id) ?? { servicoIds: [], quantidade: x.quantidade, vale: x.vale, dias: diasDasCotasDoMes.get(x.id) ?? [] };
+      linha.servicoIds.push(x.servico_id);
+      porCota.set(x.id, linha);
+    }
+    cotasDaEscala = [...porCota.values()];
   }
+  // 6.258 (item 204): os dias sem meta, quando as metas fecham a cota toda do mês (RN-126); o dia que já tem alguém escalado nesta escala nunca some
+  const diasForaDaCota = datasForaDaCota(
+    servicos, await cotasParaEsconder(c, unidadeId, mes, cotasDaEscala, servicos), diasDoMes(mes), new Set(alocacoes.map((a) => a.data)),
+  );
 
   let obrigatorias = 0;
   let preenchidas = 0;
@@ -273,7 +288,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   // quem pede é do nível de gestão da unidade: publica, republica e altera o passado
   const ehGestor = usuarioId ? await temPapel(c, usuarioId, unidadeId, GESTAO, hojeRecife()) : false;
   return {
-    escalaId, unidadeId, nome: escala.nome, mes, dias, resumo: { preenchidas, obrigatorias, obrigatoriasVazias },
+    escalaId, unidadeId, nome: escala.nome, mes, dias, diasForaDaCota: [...diasForaDaCota].sort(), resumo: { preenchidas, obrigatorias, obrigatoriasVazias },
     estado,
     ...(zerar ? { preEscala: { gerados: zerar.saem, zerar: zerar.pode ? { pode: true as const } : { pode: false as const, motivo: zerar.motivo! } } } : {}),
     podePublicar: ehGestor,

@@ -1,0 +1,217 @@
+import { diasDoMes } from 'dominio';
+import type { Cota, EfetivoDoDia, EscalaDoMes } from 'contratos';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { noPedido } from '../src/banco/medidor.ts';
+import { montarEscalaDoMes } from '../src/escala/leitura.ts';
+import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { inserir, situacaoDoMilitar } from './banco-teste.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+// 6.258 (item 204): os dias fora da cota somem da Escala do mês e do Efetivo do dia. Cenário fictício, dezembro de 2026 (hoje é 05/12/2026), numa seção com:
+// - a escala "Só JES", só com o JES (PJES, cota);
+// - a escala "Duas diárias", com Bioma e PE Seguro (as duas de cota);
+// - a escala "Mista", com o Pronto (ordinário) e o Mutirão (PJES, cota);
+// - a escala "Sem cota", com o Cursinho (PJES) que nunca ganha cota.
+// O dia fora da cota é o que não tem meta quando as metas fecham a cota toda do mês (a recebida mais a sobra) e ninguém está escalado nele na escala.
+fixarHoje('2026-12-05');
+const NOV = '2026-11';
+const DEZ = '2026-12';
+const dia = (n: number) => `${DEZ}-${String(n).padStart(2, '0')}`;
+const TODOS = diasDoMes(DEZ);
+let api: ApiDeTeste;
+const servico: Record<string, { id: string; turno: string }> = {};
+const escala: Record<string, string> = {};
+const guarnicao: Record<string, string> = {};
+const militar: Record<string, string> = {};
+let motorista: string;
+const secao = () => `/api/unidades/${api.ids.secao}`;
+
+async function criarMilitar(nome: string, seq: number): Promise<void> {
+  const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+  militar[nome] = await inserir(api.banco, 'militar', { matricula: `10${String(9100 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, voluntario_pjes: true, de_teste: true });
+  await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
+}
+const cota = async (mes: string, nome: string, quantidade: number): Promise<Cota & { id: string }> => {
+  const r = await api.pedir('escalante', 'POST', `${secao()}/cotas`, { mes, servicoId: servico[nome]!.id, quantidade, prioridade: 1 });
+  expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
+  return r.json();
+};
+const metas = async (c: Cota & { id: string }, dias: [number, number][]) =>
+  expect((await api.pedir('escalante', 'PUT', `/api/cotas/${c.id}/dias`, { dias: dias.map(([d, minimo]) => ({ data: dia(d), minimo, maximo: null })) })).status).toBe(200);
+const doMes = async (nomeDaEscala: string): Promise<EscalaDoMes> => (await api.pedir('escalante', 'GET', `/api/escalas/${escala[nomeDaEscala]}/mes/${DEZ}`)).json();
+/** Os dias que somem, como números do dia do mês. */
+const somem = async (nomeDaEscala: string) => (await doMes(nomeDaEscala)).diasForaDaCota.map((d) => Number(d.slice(8)));
+const menos = (...mantidos: number[]) => TODOS.map((d) => Number(d.slice(8))).filter((n) => !mantidos.includes(n));
+/** Uma alocação gravada direto, no serviço, na escala e no dia. */
+const alocar = (quem: string, nomeDaEscala: string, nomeDoServico: string, data: string, guarnicaoId: string | null = null, funcaoId: string | null = null) =>
+  inserir(api.banco, 'alocacao', { militar_id: militar[quem], escala_id: escala[nomeDaEscala], servico_id: servico[nomeDoServico]!.id, turno_id: servico[nomeDoServico]!.turno, data, guarnicao_id: guarnicaoId, funcao_id: funcaoId, origem: 'manual' });
+const efetivo = async (data: string): Promise<EfetivoDoDia> => (await api.pedir('escalante', 'GET', `${secao()}/efetivo-do-dia/${data}`)).json();
+const foraNoEfetivo = async (data: string) => (await efetivo(data)).guarnicoes.filter((g) => g.foraDaCota).map((g) => g.nome).sort();
+
+beforeAll(async () => {
+  api = await montarApi();
+  for (const [nome, tipo] of [['JES', 'pjes'], ['Bioma', 'diaria'], ['PE Seguro', 'diaria'], ['Pronto', 'ordinario'], ['Mutirão', 'pjes'], ['Cursinho', 'pjes']] as const) {
+    const id = ((await (await api.pedir('admin', 'POST', `${secao()}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B' })).json()) as { id: string }).id;
+    const turno = (await (await api.pedir('admin', 'POST', `/api/servicos/${id}/turnos`, { letra: 'A', inicio: '08:00', fim: '20:00' })).json()).turnos[0].id as string;
+    servico[nome] = { id, turno };
+  }
+  motorista = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Motorista' });
+  for (const nome of ['Resgate', 'Praia', 'Mergulho']) {
+    const r = await api.pedir('escalante', 'POST', `${secao()}/guarnicoes`, {
+      nome, vigencia: DEZ, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: motorista, minimo: 1, maximo: 1, cnhExigida: null }] },
+    });
+    expect(r.status).toBe(201);
+    guarnicao[nome] = (await r.json()).id;
+  }
+  const criarEscala = async (nome: string, servicos: string[], guarnicaoDela: string | null) => {
+    escala[nome] = ((await (await api.pedir('admin', 'POST', `${secao()}/escalas`, { nome })).json()) as { id: string }).id;
+    expect((await api.pedir('admin', 'PUT', `/api/escalas/${escala[nome]}/servicos`, { servicoIds: servicos.map((s) => servico[s]!.id) })).status).toBe(200);
+    if (guarnicaoDela) expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala[nome]}/vinculos/${DEZ}`, { itens: [{ guarnicaoId: guarnicao[guarnicaoDela]!, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+  };
+  await criarEscala('Só JES', ['JES'], 'Resgate');
+  await criarEscala('Duas diárias', ['Bioma', 'PE Seguro'], 'Mergulho');
+  await criarEscala('Mista', ['Pronto', 'Mutirão'], 'Praia');
+  await criarEscala('Sem cota', ['Cursinho'], null);
+  for (const [k, nome] of ['D1', 'D2', 'M1'].entries()) await criarMilitar(nome, k + 1);
+});
+beforeEach(async () => {
+  await api.banco.query('delete from alocacao');
+  await api.banco.query('delete from cota');
+});
+afterAll(async () => {
+  await api.fechar();
+});
+
+describe('a Escala do mês: os dias fora da cota', () => {
+  it('cota de 6 com metas 3 + 3 fecha: só os dois dias de meta ficam; com metas 3 + 2 não fecha, e todos ficam', async () => {
+    const jes = await cota(DEZ, 'JES', 6);
+    await metas(jes, [[10, 3], [11, 3]]);
+    expect(await somem('Só JES')).toEqual(menos(10, 11));
+    await metas(jes, [[10, 3], [11, 2]]);
+    expect(await somem('Só JES')).toEqual([]);
+  });
+
+  it('a cota fecha com mais metas que o total também (cota reduzida depois): continua escondendo', async () => {
+    const jes = await cota(DEZ, 'JES', 6);
+    await metas(jes, [[10, 4], [11, 2]]);
+    expect(await somem('Só JES')).toEqual(menos(10, 11));
+  });
+
+  it('cota de 6 com sobra de 2 e metas 3 + 3: o disponível é 8, não fecha e todos ficam; com metas 3 + 3 + 2 fecha', async () => {
+    // novembro: cota de 8 e 6 escalados deixa 2 para dezembro
+    await cota(NOV, 'JES', 8);
+    for (let k = 1; k <= 6; k++) await alocar('D1', 'Só JES', 'JES', `${NOV}-${String(k).padStart(2, '0')}`);
+    const jes = await cota(DEZ, 'JES', 6);
+    expect(await api.pedir('escalante', 'GET', `${secao()}/cotas?mes=${DEZ}`).then((r) => r.json() as Promise<Cota[]>)).toEqual(expect.arrayContaining([expect.objectContaining({ servicoId: servico.JES!.id, disponivel: 8 })]));
+    await metas(jes, [[10, 3], [11, 3]]);
+    expect(await somem('Só JES')).toEqual([]);
+    // a tela só aceita metas acima da cota recebida a partir da 6.259: aqui o dia 12 entra direto no banco, e a conta vale em qualquer ordem das duas entregas
+    await api.banco.query('insert into cota_dia (cota_id, data, minimo, maximo) values ($1, $2::date, 2, null)', [jes.id, dia(12)]);
+    expect(await somem('Só JES')).toEqual(menos(10, 11, 12));
+  });
+
+  it('escala com PJES e Pronto: nada some, mesmo com as metas fechando a cota', async () => {
+    const mutirao = await cota(DEZ, 'Mutirão', 4);
+    await metas(mutirao, [[10, 2], [11, 2]]);
+    expect(await somem('Mista')).toEqual([]);
+  });
+
+  it('dia sem meta com alguém escalado (lançado antes das metas) aparece; os outros somem', async () => {
+    await alocar('D1', 'Só JES', 'JES', dia(20));
+    const jes = await cota(DEZ, 'JES', 6);
+    await metas(jes, [[10, 3], [11, 3]]);
+    expect(await somem('Só JES')).toEqual(menos(10, 11, 20));
+  });
+
+  it('o escalado em outra escala não segura o dia: só o escalado nesta escala conta', async () => {
+    await alocar('D1', 'Mista', 'Pronto', dia(21));
+    const jes = await cota(DEZ, 'JES', 6);
+    await metas(jes, [[10, 3], [11, 3]]);
+    expect(await somem('Só JES')).toEqual(menos(10, 11));
+  });
+
+  it('duas cotas: some só se as duas fecham e o dia não tem meta em nenhuma; o dia com meta numa delas aparece', async () => {
+    const bioma = await cota(DEZ, 'Bioma', 4);
+    const pe = await cota(DEZ, 'PE Seguro', 4);
+    await metas(bioma, [[10, 2], [11, 2]]);
+    await metas(pe, [[10, 2], [12, 2]]);
+    expect(await somem('Duas diárias')).toEqual(menos(10, 11, 12));
+    // a segunda deixa de fechar: nada some
+    await metas(pe, [[10, 2], [12, 1]]);
+    expect(await somem('Duas diárias')).toEqual([]);
+  });
+
+  it('o serviço de cota sem cota no mês vale cota zero e não impede de esconder', async () => {
+    const bioma = await cota(DEZ, 'Bioma', 4);
+    await metas(bioma, [[10, 2], [11, 2]]);
+    expect(await somem('Duas diárias')).toEqual(menos(10, 11));
+  });
+
+  it('a escala sem nenhuma cota no mês não esconde dia nenhum', async () => {
+    expect(await somem('Sem cota')).toEqual([]);
+    expect(await somem('Só JES')).toEqual([]);
+  });
+
+  it('a conta é pelas metas e não pelo gasto: cota toda escalada, sem metas, não esconde nada', async () => {
+    await cota(DEZ, 'JES', 2);
+    await alocar('D1', 'Só JES', 'JES', dia(3));
+    await alocar('D1', 'Só JES', 'JES', dia(4));
+    expect(await somem('Só JES')).toEqual([]);
+  });
+});
+
+describe('o Efetivo do dia: a guarnição fora da cota', () => {
+  const meta = async (data: string, nomes: string[]) => expect((await api.pedir('admin', 'PUT', `${secao()}/meta-do-dia/${data}`, { guarnicoes: nomes.map((n) => guarnicao[n]!) })).status).toBe(200);
+
+  it('no dia sem meta com a cota fechada, a guarnição da escala de cota leva a marca; a da escala Mista e a sem vínculo de cota ficam', async () => {
+    const jes = await cota(DEZ, 'JES', 6);
+    await metas(jes, [[10, 3], [11, 3]]);
+    await meta(dia(15), ['Resgate', 'Praia']);
+    expect(await foraNoEfetivo(dia(15))).toEqual(['Resgate']);
+    // o dia com meta mostra a guarnição
+    await meta(dia(10), ['Resgate', 'Praia']);
+    expect(await foraNoEfetivo(dia(10))).toEqual([]);
+  });
+
+  it('com as duas escalas de cota fechadas, as duas guarnições levam a marca; a navegação continua passando por todos os dias', async () => {
+    const jes = await cota(DEZ, 'JES', 6);
+    await metas(jes, [[10, 3], [11, 3]]);
+    const bioma = await cota(DEZ, 'Bioma', 4);
+    await metas(bioma, [[10, 2], [11, 2]]);
+    await meta(dia(16), ['Resgate', 'Mergulho']);
+    expect(await foraNoEfetivo(dia(16))).toEqual(['Mergulho', 'Resgate']);
+    // o efetivo de qualquer dia segue respondendo, com a meta própria dele
+    expect((await efetivo(dia(17))).data).toBe(dia(17));
+  });
+
+  it('a guarnição com alguém alocado nela no dia nunca some', async () => {
+    const jes = await cota(DEZ, 'JES', 6);
+    await metas(jes, [[10, 3], [11, 3]]);
+    await meta(dia(18), ['Resgate']);
+    await alocar('D2', 'Só JES', 'JES', dia(18), guarnicao.Resgate!, motorista);
+    expect(await foraNoEfetivo(dia(18))).toEqual([]);
+  });
+
+  it('a cota que não fecha não esconde guarnição nenhuma', async () => {
+    const jes = await cota(DEZ, 'JES', 6);
+    await metas(jes, [[10, 3], [11, 2]]);
+    await meta(dia(15), ['Resgate', 'Praia']);
+    expect(await foraNoEfetivo(dia(15))).toEqual([]);
+  });
+});
+
+describe('o tráfego da conta dos dias fora da cota', () => {
+  const consultas = async () => (await noPedido(() => montarEscalaDoMes(api.banco, escala['Só JES']!, DEZ, undefined, api.ids.secao))).medida.consultas;
+
+  it('a Escala do mês com a cota fechada lê no máximo duas consultas a mais que sem cota nenhuma (a leitura da sobra), e não uma por dia', async () => {
+    const semCota = await consultas();
+    const jes = await cota(DEZ, 'JES', 6);
+    await metas(jes, [[10, 3], [11, 3]]);
+    const fechada = await consultas();
+    // a cota com metas lê também os dias da cota e os escalados (já eram lidos com cota aberta): o que a conta nova soma é a sobra
+    await metas(jes, [[10, 3], [11, 2]]);
+    const aberta = await consultas();
+    expect(fechada - aberta).toBeLessThanOrEqual(2);
+    expect(fechada - semCota).toBeLessThanOrEqual(5);
+  });
+});

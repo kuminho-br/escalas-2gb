@@ -1,7 +1,7 @@
 // Efetivo do dia: as guarnições da meta do dia (na ordem de ativação) e as que têm gente alocada fora da meta, com as linhas do tempo
 // de cada função (quem ocupa e as vagas, com as escalas por onde escalar), se ela fechou em todo o horário em que está vinculada e o
 // que falta. Mais as cotas restantes do mês.
-import type { AlocacaoNoTrecho, CotaRestante, EfetivoDoDia, FaltaNoEfetivo, FuncaoNoEfetivo, GuarnicaoNoEfetivo, OpcaoDaVaga, SemEscalaNoEfetivo, SemFuncaoNoEfetivo } from 'contratos';
+import type { AlocacaoNoTrecho, Cota, CotaRestante, EfetivoDoDia, FaltaNoEfetivo, FuncaoNoEfetivo, GuarnicaoNoEfetivo, OpcaoDaVaga, SemEscalaNoEfetivo, SemFuncaoNoEfetivo } from 'contratos';
 import { escalasParaLeitura } from '../cadastros/heranca.ts';
 import { avaliarAtivacao, avaliarOpcionais, intervaloDoTurno, linhasDaGuarnicao, unirIntervalos, type Intervalo, type Ocupacao, type OcupacaoNaLinha } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
@@ -10,6 +10,8 @@ import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { cotasDoMes } from '../cadastros/cotas.ts';
+import { chaveDaCotaSql } from '../cadastros/chave-da-cota.ts';
+import { datasForaDaCota, type CotaParaEsconder } from '../cadastros/dias-fora-da-cota.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { metaDoDia, metaPadraoDoDia } from './meta.ts';
 
@@ -184,15 +186,50 @@ async function semEscalaDoDia(c: Consulta, unidadeId: string, data: string): Pro
 }
 
 /** Soma, por serviço, as cotas disponíveis do mês (a recebida mais a sobra do mês anterior, 6.178; interna e externa) e as alocações já distribuídas nelas, mais a sobra que o mês seguinte já usou (6.200), na ordem de prioridade. */
-async function cotasRestantes(c: Consulta, unidadeId: string, mes: string): Promise<CotaRestante[]> {
+function cotasRestantes(cotas: Cota[]): CotaRestante[] {
   const porServico = new Map<string, CotaRestante>();
-  for (const cota of await cotasDoMes(c, unidadeId, mes)) {
+  for (const cota of cotas) {
     const atual = porServico.get(cota.servicoId) ?? { servicoId: cota.servicoId, servico: cota.servico, cor: cota.cor, quantidade: 0, usadas: 0 };
     atual.quantidade += cota.disponivel;
     atual.usadas += cota.distribuidas + cota.usadaPeloSeguinte;
     porServico.set(cota.servicoId, atual);
   }
   return [...porServico.values()];
+}
+
+/**
+ * 6.258 (item 204): as escalas que, neste dia, estão fora da cota (as metas fecham a cota toda do mês e o dia não tem meta nem ninguém escalado na escala). Uma consulta a mais: os serviços de cada escala com a
+ * cota que casa com eles; o resto (disponível, metas) vem das cotas do mês que a tela já lê. A regra é a de `datasForaDaCota`.
+ */
+async function escalasForaDaCota(c: Consulta, unidadeId: string, mes: string, data: string, escalaIds: string[], cotas: Cota[], entradas: Entrada[]): Promise<Set<string>> {
+  const fora = new Set<string>();
+  if (!escalaIds.length || !cotas.length) return fora;
+  const { rows } = await c.query<{ escala_id: string; servico_id: string; tipo: string; vale: string; cota_id: string | null }>(
+    `select x.id as escala_id, s.id as servico_id, s.tipo, v.vale, k.id as cota_id
+       from unnest($1::uuid[]) as x(id)
+       cross join lateral servicos_da_escala(x.id, $2::uuid, $3::date) es
+       join servico s on s.id = es.servico_id
+       cross join lateral (select ${chaveDaCotaSql('s.id', '$2::uuid', '$3::date')} as vale) v
+       left join cota k on k.unidade_id = $2::uuid and k.mes = $3::date and ${chaveDaCotaSql('k.servico_id', 'k.unidade_id', 'k.mes')} = v.vale`,
+    [escalaIds, unidadeId, `${mes}-01`],
+  );
+  const porId = new Map(cotas.filter((k) => k.id).map((k) => [k.id!, k]));
+  const soDaSobra = new Map(cotas.filter((k) => !k.id).map((k) => [k.servicoId, k]));
+  for (const escalaId of escalaIds) {
+    const doEscala = rows.filter((r) => r.escala_id === escalaId);
+    const daEscala = new Map<string, CotaParaEsconder>();
+    for (const r of doEscala) {
+      const k = r.cota_id ? porId.get(r.cota_id) : soDaSobra.get(r.vale);
+      if (!k) continue;
+      const chave = r.cota_id ?? `sobra|${r.vale}`;
+      const atual = daEscala.get(chave) ?? { servicoIds: [], disponivel: k.disponivel, datasComMeta: k.dias.map((d) => d.data), somaDasMetas: k.dias.reduce((total, d) => total + d.minimo, 0) };
+      atual.servicoIds.push(r.servico_id);
+      daEscala.set(chave, atual);
+    }
+    const comAlguem = new Set(entradas.some((e) => e.escalaId === escalaId) ? [data] : []);
+    if (datasForaDaCota(doEscala.map((r) => ({ id: r.servico_id, tipo: r.tipo })), [...daEscala.values()], [data], comAlguem).has(data)) fora.add(escalaId);
+  }
+  return fora;
 }
 
 export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: string): Promise<EfetivoDoDia> {
@@ -204,6 +241,7 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
   const vinculos = await vinculosDoDia(c, unidadeId, mes, memo);
   const semFuncao = await semFuncaoDoDia(c, unidadeId, data);
   const semEscala = await semEscalaDoDia(c, unidadeId, data);
+  const cotasDoMesLidas = await cotasDoMes(c, unidadeId, mes);
 
   // as guarnições do painel: as da meta, na ordem de ativação, e depois as de fora da meta que têm gente no dia, pelo nome
   const naMeta = meta.guarnicoes.map((g) => g.guarnicaoId);
@@ -213,7 +251,7 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
   const doPadrao = meta.origem === 'dia' ? (await metaPadraoDoDia(c, unidadeId, data)).guarnicoes.filter((g) => !naMeta.includes(g.guarnicaoId)) : [];
   const versoesDasDesativadas = await versoesDasGuarnicoes(c, doPadrao.map((g) => g.guarnicaoId), memo);
   const desativadas = doPadrao.map((g) => ({ guarnicaoId: g.guarnicaoId, nome: g.nome, viatura: versaoNoMes(versoesDasDesativadas.get(g.guarnicaoId) ?? [], mes)?.viatura ?? null }));
-  if (!todas.length) return { data, meta: { origem: meta.origem, total: 0, ativadas: 0 }, guarnicoes: [], desativadas, cotas: await cotasRestantes(c, unidadeId, mes), semEscala, semFuncao };
+  if (!todas.length) return { data, meta: { origem: meta.origem, total: 0, ativadas: 0 }, guarnicoes: [], desativadas, cotas: cotasRestantes(cotasDoMesLidas), semEscala, semFuncao };
 
   const nomes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [todas])).rows.map((g) => [g.id, g.nome]));
   const funcoes = new Map(
@@ -225,6 +263,10 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
   const vagaDe = (e: Entrada) => `${funcoes.get(e.funcaoId) ?? ''} ${nomes.get(e.guarnicaoId) ?? ''}`.trim();
   const acumulaCom = (e: Entrada): string[] =>
     entradas.filter((x) => x.alocacaoId === e.alocacaoId && x.acumulo !== e.acumulo).map(vagaDe);
+
+  // 6.258: a guarnição some do dia quando todas as escalas a que ela se vincula estão fora da cota nele e ninguém está alocado nela
+  const escalasDosVinculos = [...new Set([...vinculos.values()].flatMap((vs) => vs.map((v) => v.escalaId)))];
+  const escalasFora = await escalasForaDaCota(c, unidadeId, mes, data, escalasDosVinculos, cotasDoMesLidas, entradas);
 
   const montar = (guarnicaoId: string, ordem: number | null): GuarnicaoNoEfetivo => {
     const versao = versaoNoMes(versoes.get(guarnicaoId) ?? [], mes);
@@ -278,6 +320,7 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
       faltas: faltasNoPainel,
       funcoes: funcoesNoPainel,
       alocados: doDia.length,
+      ...(horarios.length && !dela.length && horarios.every((h) => escalasFora.has(h.escalaId)) ? { foraDaCota: true as const } : {}),
     };
   };
 
@@ -290,7 +333,7 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
     meta: { origem: meta.origem, total: naMeta.length, ativadas: guarnicoes.filter((g) => g.ordem !== null && g.ativada).length },
     guarnicoes,
     desativadas,
-    cotas: await cotasRestantes(c, unidadeId, mes),
+    cotas: cotasRestantes(cotasDoMesLidas),
     semEscala,
     semFuncao,
   };
