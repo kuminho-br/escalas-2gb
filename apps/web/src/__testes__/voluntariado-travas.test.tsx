@@ -23,7 +23,7 @@ const SERVICOS = [
   servico(30, '08:00', '16:00', 'PJES 08h–16h', '#6E56A8', true),
 ];
 const meu = (extra: Partial<MeuVoluntariado> = {}): MeuVoluntariado => ({
-  militarId: 'm-eu', mes: MES, faixas: [faixa(10, '08:00', '16:00'), faixa(18, '16:00', '24:00'), faixa(20, '08:00', '16:00')], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: SERVICOS,
+  militarId: 'm-eu', mes: MES, faixas: [faixa(10, '08:00', '16:00'), faixa(18, '16:00', '24:00'), faixa(20, '08:00', '16:00')], marcacoes: [], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: SERVICOS,
   editavel: { de: dia(13), ate: dia(31) }, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '100200-1', lotacao: '1ª SB / 2º GB' },
   podeMarcar: true, motivo: null, voluntarioPjes: true, lotacao: '1ª SB', ...extra,
 });

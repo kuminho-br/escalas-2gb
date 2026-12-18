@@ -17,12 +17,57 @@ export async function travarMes(tx: Consulta, militarId: string, mes: string): P
   await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`voluntariado:${militarId.toLowerCase()}:${mes}`]);
 }
 
-async function inserirFaixas(tx: Consulta, militarId: string, faixas: (Faixa & { data: string })[], origem: 'manual' | 'militar'): Promise<void> {
+type Origem = 'manual' | 'militar' | 'importacao';
+/** Uma linha de `disponibilidade` de um dia: o horário e quem o marcou (`por` e `em` são null nas linhas antigas e nas importadas). */
+type Linha = Faixa & { id: string; data: string; origem: Origem; por: string | null; em: string | null };
+type Pedaco = Faixa & { data: string; origem: Origem; por: string | null; em: string | null };
+
+/** As linhas dos dias dados, em ordem. */
+async function linhasDosDias(tx: Consulta, militarId: string, datas: string[]): Promise<Linha[]> {
+  const { rows } = await tx.query<{ id: string; data: string; inicio_min: number; fim_min: number; origem: Origem; marcado_por: string | null; marcado_em: string | null }>(
+    `select id, to_char(data, 'YYYY-MM-DD') as data, inicio_min, fim_min, origem, marcado_por, marcado_em::text as marcado_em from disponibilidade
+      where militar_id = $1 and data = any($2::date[]) order by data, inicio_min`,
+    [militarId, datas],
+  );
+  return rows.map((r) => ({ id: r.id, data: r.data, inicio: r.inicio_min, fim: r.fim_min, origem: r.origem, por: r.marcado_por, em: r.marcado_em }));
+}
+
+/**
+ * O que um dia fica depois da gravação, sem apagar o que já era de alguém: cada linha de antes fica com o pedaço dela que continua nas faixas novas (com a mesma origem, o mesmo autor e a mesma data), e o
+ * que as faixas novas trazem além das linhas de antes é o que entra agora (`entra`). A linha que continua inteira não se toca. Os horários de origens ou autores diferentes não se unem.
+ */
+function planejarDia(antes: Linha[], novas: Faixa[]): { tirar: string[]; regravar: Pedaco[]; entra: Faixa[] } {
+  const tirar: string[] = [];
+  const regravar: Pedaco[] = [];
+  const reclamado: Faixa[] = [];
+  for (const l of antes) {
+    // um horário só pertence a uma linha, mesmo que o banco traga duas sobrepostas
+    const dele = subtrairFaixas([l], reclamado).flatMap((p) => novas.map((n) => ({ inicio: Math.max(p.inicio, n.inicio), fim: Math.min(p.fim, n.fim) })).filter((x) => x.fim > x.inicio));
+    reclamado.push(l);
+    if (dele.length === 1 && dele[0]!.inicio === l.inicio && dele[0]!.fim === l.fim) continue;
+    tirar.push(l.id);
+    regravar.push(...dele.map((p): Pedaco => ({ ...p, data: l.data, origem: l.origem, por: l.por, em: l.em })));
+  }
+  return { tirar, regravar, entra: subtrairFaixas(novas, antes) };
+}
+
+/** Grava os pedaços com a origem, o autor e a data que cada um já tem (as sobras de uma linha de antes). */
+async function regravarPedacos(tx: Consulta, militarId: string, pedacos: Pedaco[]): Promise<void> {
+  if (!pedacos.length) return;
+  await tx.query(
+    `insert into disponibilidade (militar_id, data, inicio_min, fim_min, origem, marcado_por, marcado_em)
+     select $1, x.d, x.i, x.f, x.o, x.p, x.e from unnest($2::date[], $3::int[], $4::int[], $5::text[], $6::uuid[], $7::timestamptz[]) as x(d, i, f, o, p, e)`,
+    [militarId, pedacos.map((u) => u.data), pedacos.map((u) => u.inicio), pedacos.map((u) => u.fim), pedacos.map((u) => u.origem), pedacos.map((u) => u.por), pedacos.map((u) => u.em)],
+  );
+}
+
+/** Grava os horários que entram agora, de quem grava: origem `militar` se é o próprio militar, senão `manual`; autor e data de agora. */
+async function inserirFaixas(tx: Consulta, militarId: string, faixas: (Faixa & { data: string })[], origem: 'manual' | 'militar', usuarioId: string): Promise<void> {
   if (!faixas.length) return;
   await tx.query(
-    `insert into disponibilidade (militar_id, data, inicio_min, fim_min, origem)
-     select $1, x.d, x.i, x.f, $5 from unnest($2::date[], $3::int[], $4::int[]) as x(d, i, f)`,
-    [militarId, faixas.map((u) => u.data), faixas.map((u) => u.inicio), faixas.map((u) => u.fim), origem],
+    `insert into disponibilidade (militar_id, data, inicio_min, fim_min, origem, marcado_por, marcado_em)
+     select $1, x.d, x.i, x.f, $5, $6, now() from unnest($2::date[], $3::int[], $4::int[]) as x(d, i, f)`,
+    [militarId, faixas.map((u) => u.data), faixas.map((u) => u.inicio), faixas.map((u) => u.fim), origem, usuarioId],
   );
 }
 
@@ -60,14 +105,19 @@ export async function recusaPeloServico(tx: Consulta, militarId: string, mes: st
 }
 
 /**
- * Grava só os dias dados: de cada um apaga o que havia e põe as faixas novas, unidas (origem `militar` se é ele quem grava, senão `manual`), e anota quem lançou o mês. Quando não é o próprio
- * militar, cada dia que mudou de verdade vai para o registro. As recusas (janela, serviço) são de quem chama.
+ * Grava só os dias dados (6.186). De cada dia fica o que já era de alguém e continua nas faixas novas, com quem marcou e quando (6.262); o que as faixas novas trazem a mais entra unido, de quem grava (origem
+ * `militar` se é ele, senão `manual`). O dia que não mudou não se toca. Anota quem lançou o mês. Quando não é o próprio militar, cada dia que mudou de verdade vai para o registro.
+ * As recusas (janela, serviço) são de quem chama.
  */
 export async function alterarDias(tx: Consulta, militarId: string, mes: string, dias: DiaDoVoluntariado[], usuarioId: string, peloMilitar: boolean): Promise<void> {
   await travarMes(tx, militarId, mes);
   const antes = await faixasDoMes(tx, militarId, mes);
-  await tx.query('delete from disponibilidade where militar_id = $1 and data = any($2::date[])', [militarId, dias.map((d) => d.data)]);
-  await inserirFaixas(tx, militarId, dias.flatMap((d) => unidas(d.faixas).map((f) => ({ data: d.data, ...f }))), peloMilitar ? 'militar' : 'manual');
+  const linhas = await linhasDosDias(tx, militarId, dias.map((d) => d.data));
+  const planos = dias.map((d) => ({ data: d.data, ...planejarDia(linhas.filter((l) => l.data === d.data), unidas(d.faixas)) }));
+  const tirar = planos.flatMap((p) => p.tirar);
+  if (tirar.length) await tx.query('delete from disponibilidade where id = any($1::uuid[])', [tirar]);
+  await regravarPedacos(tx, militarId, planos.flatMap((p) => p.regravar));
+  await inserirFaixas(tx, militarId, planos.flatMap((p) => p.entra.map((f) => ({ data: p.data, ...f }))), peloMilitar ? 'militar' : 'manual', usuarioId);
   await anotarLancamento(tx, militarId, mes, usuarioId, peloMilitar);
   if (peloMilitar) return;
   const depois = await faixasDoMes(tx, militarId, mes);
