@@ -27,7 +27,10 @@ export type LinhaDeCota = { servicoIds: string[]; quantidade: number; vale: stri
  * Do que a leitura já tem para as cotas que a conta usa. A sobra só se lê quando alguma cota tem metas que já chegam à quantidade recebida (as outras não fecham por menos): uma leitura só.
  * O serviço da escala que tem sobra e nenhuma cota no mês (a linha só da sobra) conta como cota aberta, porque ainda há o que escalar nele.
  */
-export async function cotasParaEsconder(c: Consulta, unidadeId: string, mes: string, linhas: LinhaDeCota[], servicos: { id: string; vale: string }[]): Promise<CotaParaEsconder[]> {
+export async function cotasParaEsconder(c: Consulta, unidadeId: string, mes: string, linhas: LinhaDeCota[], servicos: { id: string; vale: string; tipo: string }[]): Promise<CotaParaEsconder[]> {
+  const tipos = servicos.map((s) => s.tipo);
+  // escala com serviço que não é de cota (Pronto, Saldo, Expediente): nada some, e a sobra não precisa ser lida
+  if (!servicos.length || tipos.some((t) => t !== 'pjes' && t !== 'diaria')) return [];
   const soma = (l: LinhaDeCota) => l.dias.reduce((total, d) => total + d.minimo, 0);
   const candidatas = linhas.some((l) => soma(l) >= l.quantidade);
   const sobras = candidatas ? (await lerContaDasCotas(c, unidadeId)).sobras(mes) : null;

@@ -91,9 +91,10 @@ describe('a Escala do mês: os dias fora da cota', () => {
     expect(await somem('Só JES')).toEqual([]);
   });
 
-  it('a cota fecha com mais metas que o total também (cota reduzida depois): continua escondendo', async () => {
+  it('a cota que ficou menor que as metas (reduzida direto no banco) continua fechada e escondendo', async () => {
     const jes = await cota(DEZ, 'JES', 6);
     await metas(jes, [[10, 4], [11, 2]]);
+    await api.banco.query('update cota set quantidade = 5 where id = $1', [jes.id]);
     expect(await somem('Só JES')).toEqual(menos(10, 11));
   });
 
@@ -152,6 +153,17 @@ describe('a Escala do mês: os dias fora da cota', () => {
     expect(await somem('Só JES')).toEqual([]);
   });
 
+  it('o resumo não conta as vagas dos dias que somem: com a guarnição de 1 motorista, são 2 vagas (os dias 10 e 11), e não as do mês todo', async () => {
+    const jes = await cota(DEZ, 'JES', 6);
+    await metas(jes, [[10, 3], [11, 2]]);
+    const aberta = (await doMes('Só JES')).resumo.obrigatorias;
+    expect(aberta).toBe(TODOS.length);
+    await metas(jes, [[10, 3], [11, 3]]);
+    const fechada = await doMes('Só JES');
+    expect(fechada.diasForaDaCota).toHaveLength(TODOS.length - 2);
+    expect(fechada.resumo).toMatchObject({ obrigatorias: 2, obrigatoriasVazias: 2, preenchidas: 0 });
+  });
+
   it('a conta é pelas metas e não pelo gasto: cota toda escalada, sem metas, não esconde nada', async () => {
     await cota(DEZ, 'JES', 2);
     await alocar('D1', 'Só JES', 'JES', dia(3));
@@ -190,6 +202,30 @@ describe('o Efetivo do dia: a guarnição fora da cota', () => {
     await meta(dia(18), ['Resgate']);
     await alocar('D2', 'Só JES', 'JES', dia(18), guarnicao.Resgate!, motorista);
     expect(await foraNoEfetivo(dia(18))).toEqual([]);
+  });
+
+  it('quem está na escala no dia sem função segura as guarnições dela (é para onde ele é arrastado)', async () => {
+    const jes = await cota(DEZ, 'JES', 6);
+    await metas(jes, [[10, 3], [11, 3]]);
+    await meta(dia(19), ['Resgate']);
+    expect(await foraNoEfetivo(dia(19))).toEqual(['Resgate']);
+    await alocar('D1', 'Só JES', 'JES', dia(19));
+    expect(await foraNoEfetivo(dia(19))).toEqual([]);
+  });
+
+  it('a guarnição vinculada a duas escalas some só se as duas estão fora da cota', async () => {
+    const bioma = await cota(DEZ, 'Bioma', 4);
+    await metas(bioma, [[10, 2], [11, 2]]);
+    await meta(dia(22), ['Mergulho']);
+    expect(await foraNoEfetivo(dia(22))).toEqual(['Mergulho']);
+    // a Mergulho também na escala Mista (que não tem cota fechada): não some mais
+    const vinculo = (g: string) => ({ guarnicaoId: guarnicao[g]!, inicio: '08:00', fim: '20:00' });
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala.Mista}/vinculos/${DEZ}`, { itens: [vinculo('Praia'), vinculo('Mergulho')] })).status).toBe(200);
+    try {
+      expect(await foraNoEfetivo(dia(22))).toEqual([]);
+    } finally {
+      expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala.Mista}/vinculos/${DEZ}`, { itens: [vinculo('Praia')] })).status).toBe(200);
+    }
   });
 
   it('a cota que não fecha não esconde guarnição nenhuma', async () => {

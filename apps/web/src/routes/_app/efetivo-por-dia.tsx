@@ -127,9 +127,17 @@ function EfetivoPorDia() {
       (noDialogo ? setErroNoDialogo : setErro)(foiCancelado(x) ? null : mensagemDe(x));
     }
   });
+  // 6.258: a guarnição fora da cota segue na meta mas não se desenha; subir e descer trocam com a vizinha que se vê (a posição dela na lista inteira é a que se grava)
+  const escondidas = new Set((e?.guarnicoes ?? []).filter((g) => g.foraDaCota).map((g) => g.guarnicaoId));
+  const vizinhaVisivel = (i: number, passo: -1 | 1) => {
+    for (let j = i + passo; j >= 0 && j < naMeta.length; j += passo) if (!escondidas.has(naMeta[j]!)) return j;
+    return -1;
+  };
   const mover = (i: number, passo: -1 | 1) => {
+    const j = vizinhaVisivel(i, passo);
+    if (j < 0) return;
     const lista = [...naMeta];
-    [lista[i], lista[i + passo]] = [lista[i + passo]!, lista[i]!];
+    [lista[i], lista[j]] = [lista[j]!, lista[i]!];
     void gravarMeta(lista);
   };
   const desativarGuarnicao = travar(async (g: GuarnicaoNoEfetivo, noDialogo = false) => {
@@ -158,8 +166,8 @@ function EfetivoPorDia() {
     const i = naMeta.indexOf(g.guarnicaoId);
     if (i < 0) return undefined;
     return {
-      aoMoverAntes: i > 0 ? () => mover(i, -1) : undefined,
-      aoMoverDepois: i < naMeta.length - 1 ? () => mover(i, 1) : undefined,
+      aoMoverAntes: vizinhaVisivel(i, -1) >= 0 ? () => mover(i, -1) : undefined,
+      aoMoverDepois: vizinhaVisivel(i, 1) >= 0 ? () => mover(i, 1) : undefined,
       // sem ninguém escalado no dia, desativa direto; com gente, pergunta
       aoDesativar: () => {
         setErroNoDialogo(null);

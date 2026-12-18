@@ -201,7 +201,7 @@ function cotasRestantes(cotas: Cota[]): CotaRestante[] {
  * 6.258 (item 204): as escalas que, neste dia, estão fora da cota (as metas fecham a cota toda do mês e o dia não tem meta nem ninguém escalado na escala). Uma consulta a mais: os serviços de cada escala com a
  * cota que casa com eles; o resto (disponível, metas) vem das cotas do mês que a tela já lê. A regra é a de `datasForaDaCota`.
  */
-async function escalasForaDaCota(c: Consulta, unidadeId: string, mes: string, data: string, escalaIds: string[], cotas: Cota[], entradas: Entrada[]): Promise<Set<string>> {
+async function escalasForaDaCota(c: Consulta, unidadeId: string, mes: string, data: string, escalaIds: string[], cotas: Cota[], entradas: Entrada[], semFuncao: SemFuncaoNoEfetivo[]): Promise<Set<string>> {
   const fora = new Set<string>();
   if (!escalaIds.length || !cotas.length) return fora;
   const { rows } = await c.query<{ escala_id: string; servico_id: string; tipo: string; vale: string; cota_id: string | null }>(
@@ -226,7 +226,8 @@ async function escalasForaDaCota(c: Consulta, unidadeId: string, mes: string, da
       atual.servicoIds.push(r.servico_id);
       daEscala.set(chave, atual);
     }
-    const comAlguem = new Set(entradas.some((e) => e.escalaId === escalaId) ? [data] : []);
+    // quem está na escala no dia, com guarnição ou sem função (o sem função precisa das guarnições para ser arrastado)
+    const comAlguem = new Set(entradas.some((e) => e.escalaId === escalaId) || semFuncao.some((g) => g.escalaId === escalaId) ? [data] : []);
     if (datasForaDaCota(doEscala.map((r) => ({ id: r.servico_id, tipo: r.tipo })), [...daEscala.values()], [data], comAlguem).has(data)) fora.add(escalaId);
   }
   return fora;
@@ -266,7 +267,7 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
 
   // 6.258: a guarnição some do dia quando todas as escalas a que ela se vincula estão fora da cota nele e ninguém está alocado nela
   const escalasDosVinculos = [...new Set([...vinculos.values()].flatMap((vs) => vs.map((v) => v.escalaId)))];
-  const escalasFora = await escalasForaDaCota(c, unidadeId, mes, data, escalasDosVinculos, cotasDoMesLidas, entradas);
+  const escalasFora = await escalasForaDaCota(c, unidadeId, mes, data, escalasDosVinculos, cotasDoMesLidas, entradas, semFuncao);
 
   const montar = (guarnicaoId: string, ordem: number | null): GuarnicaoNoEfetivo => {
     const versao = versaoNoMes(versoes.get(guarnicaoId) ?? [], mes);

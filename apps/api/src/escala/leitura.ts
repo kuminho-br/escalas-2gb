@@ -249,6 +249,9 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   let obrigatoriasVazias = 0;
   const dias: DiaDaEscala[] = diasDoMes(mes).map((data) => {
     let vaziasDoDia = 0;
+    // 6.258: o dia fora da cota não aparece na tela, e as vagas dele não entram no resumo
+    let obrigatoriasDoDia = 0;
+    let preenchidasDoDia = 0;
     const doDia = ocupantes.filter((a) => a.data === data);
     const faixasDoDia: FaixaDoDia[] = faixas.map((f) => {
       const daFaixa = doDia.filter((a) => faixaDoTurno.get(a.turnoId) === f.k);
@@ -258,9 +261,9 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
           ocupantes: daFaixa.filter((a) => a.guarnicaoId === g.guarnicaoId && a.funcaoId === fn.funcaoId).map(({ data: _d, turnoId: _t, guarnicaoId, funcaoId, ...o }) => (guarnicaoId && funcaoId ? { ...o, posicaoGravada: { guarnicaoId, funcaoId } } : o)),
         }));
         for (const fn of funcoes) {
-          obrigatorias += fn.minimo;
+          obrigatoriasDoDia += fn.minimo;
           // a função sem limite (6.134) preenche tudo o que tem: o escalante acrescenta quantos precisar
-          preenchidas += fn.maximo === null ? fn.ocupantes.length : Math.min(fn.ocupantes.length, fn.maximo);
+          preenchidasDoDia += fn.maximo === null ? fn.ocupantes.length : Math.min(fn.ocupantes.length, fn.maximo);
           vaziasDoDia += Math.max(0, fn.minimo - fn.ocupantes.length);
         }
         const faltam = frasesDoQueFalta(funcoes);
@@ -278,7 +281,11 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
         removidos: remocoes.filter((r) => r.data === data && faixaDoTurno.get(r.turnoId) === f.k).map((r) => ({ remocaoId: r.remocaoId, militarId: r.militarId, nomeGuerra: r.nomeGuerra, servico: r.servico })),
       };
     });
-    obrigatoriasVazias += vaziasDoDia;
+    if (!diasForaDaCota.has(data)) {
+      obrigatorias += obrigatoriasDoDia;
+      preenchidas += preenchidasDoDia;
+      obrigatoriasVazias += vaziasDoDia;
+    }
     return { data, diaDaSemana: diaDaSemana(data), feriado: feriados.get(data) ?? null, faixas: faixasDoDia, obrigatoriasVazias: vaziasDoDia, metasAbaixo: metasAbaixoPorDia.get(data) ?? [] };
   });
   const estado = await estadoDoMes(c, escalaId, mes, unidadeId);

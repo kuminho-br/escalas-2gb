@@ -107,6 +107,17 @@ describe('efetivo por dia: as guarnições fora da cota', () => {
     await waitFor(() => expect(chamadasA(f, `GET /api/unidades/u-1sb/efetivo-do-dia/${SEGUINTE}`)).toBe(1));
   });
 
+  it('subir e descer pulam a guarnição escondida: o ACO desce trocando com a ABT que se vê, e a Resgate escondida segue na lista; quem não tem vizinha visível não ganha seta', async () => {
+    const PUT_DA_META = `PUT /api/unidades/u-1sb/meta-do-dia/${DIA}`;
+    const efetivo: EfetivoDoDia = { ...EFETIVO, guarnicoes: EFETIVO.guarnicoes.map((g) => (g.guarnicaoId === 'g1' ? { ...g, ordem: 3 } : g.guarnicaoId === 'g3' ? { ...g, foraDaCota: true as const } : g)) };
+    const f = api(efetivo, EU_EXEMPLO, { [PUT_DA_META]: { status: 200, corpo: META_DO_DIA } });
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    await screen.findByRole('heading', { name: 'ACO' });
+    expect(within(cartao('ABT')).queryByRole('button', { name: 'Mover ABT para depois' })).toBeNull();
+    await userEvent.click(within(cartao('ACO')).getByRole('button', { name: 'Mover ACO para depois' }));
+    await waitFor(() => expect(corpoEnviado(f, PUT_DA_META)).toEqual({ guarnicoes: ['g1', 'g3', 'g2'] }));
+  });
+
   it('sem marca, todas aparecem como sempre', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
