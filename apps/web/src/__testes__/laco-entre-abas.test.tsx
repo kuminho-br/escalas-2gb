@@ -1,6 +1,6 @@
 import { QueryClient, QueryObserver, type QueryKey, type QueryObserverOptions } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pedir } from '@/api/cliente';
+import { ErroApi, pedir } from '@/api/cliente';
 import { consultaMarcasDeNota } from '@/api/notas';
 import { CANAL_ENTRE_ABAS, OPCOES_PADRAO_DAS_CONSULTAS, criarQueryClient, fecharCanalDaAba, ligarCanalEntreAbas } from '@/lib/consultas';
 
@@ -136,5 +136,53 @@ describe('o laço de leituras entre abas (6.263)', () => {
     await pedir('PUT', '/api/militares/m1/afastamento', {});
     vi.useRealTimers();
     await vi.waitFor(() => expect(recebidas).toHaveLength(2));
+  });
+});
+
+// 6.263.2: o freio das marcas no servidor (429 a um pedido repetido em menos de 5 s). As abas abertas antes da 6.263 têm o cliente antigo e seguem no laço até alguém recarregar a página; o 429 as corta.
+describe('o 429 das marcas de nota (6.263.2)', () => {
+  const fechar: Array<() => void> = [];
+  afterEach(() => {
+    fechar.splice(0).forEach((f) => f());
+    fecharCanalDaAba();
+    vi.unstubAllGlobals();
+  });
+  const em = (status: number, corpo: unknown) => vi.fn(async () => new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } }));
+  const esperar = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+  const MARCAS = { m1: { abertas: 1, primeira: 'Entregar a CNH', prazo: null } };
+
+  it('um 429 nas marcas não emite gravou (nem o pedido recusado avisa a outra aba)', async () => {
+    vi.stubGlobal('fetch', em(429, { erro: 'As marcas acabaram de ser pedidas. Espere uns segundos.' }));
+    criarQueryClient();
+    const recebidas: unknown[] = [];
+    const ponta = new BroadcastChannel(CANAL_ENTRE_ABAS);
+    ponta.onmessage = (e) => recebidas.push(e.data);
+    fechar.push(() => ponta.close());
+    await expect(pedir('POST', '/api/notas/marcas', { militarIds: ['m1'] })).rejects.toMatchObject({ status: 429 });
+    await esperar();
+    expect(recebidas).toEqual([]);
+  });
+
+  it('um 429 na releitura das marcas mantém as que já estavam na tela, sem erro', async () => {
+    const cliente = new QueryClient({ defaultOptions: { queries: OPCOES_PADRAO_DAS_CONSULTAS } });
+    vi.stubGlobal('fetch', em(200, MARCAS));
+    const observador = new QueryObserver(cliente, consultaMarcasDeNota(['m1']));
+    fechar.push(observador.subscribe(() => undefined));
+    await vi.waitFor(() => expect(observador.getCurrentResult().data).toEqual(MARCAS));
+    vi.stubGlobal('fetch', em(429, { erro: 'As marcas acabaram de ser pedidas. Espere uns segundos.' }));
+    void cliente.invalidateQueries({ queryKey: ['notas-marcas'] });
+    await esperar(300);
+    expect(observador.getCurrentResult().data).toEqual(MARCAS);
+    cliente.clear();
+  });
+
+  it('o 429 tenta uma vez de novo depois do freio (recarregar a página ou abrir duas abas não deixa a Grade sem as bolinhas); os outros erros não tentam', () => {
+    const { retry, retryDelay } = consultaMarcasDeNota(['m1']);
+    const tentar = retry as (falhas: number, erro: Error) => boolean;
+    expect(tentar(0, new ErroApi('x', 429))).toBe(true);
+    expect(tentar(1, new ErroApi('x', 429))).toBe(false);
+    expect(tentar(0, new ErroApi('x', 500))).toBe(false);
+    expect(tentar(0, new Error('falha'))).toBe(false);
+    expect(retryDelay).toBeGreaterThan(5000); // passado o freio do servidor
   });
 });

@@ -26,7 +26,7 @@ const marcas = async (quem: 'admin' | 'escalante' | 'semPapel', ids: string[]) =
 };
 
 beforeAll(async () => {
-  api = await montarApi(({ banco, auth }) => criarApp({ banco, auth, limiteDeBuscas: Infinity, agora: () => relogio }));
+  api = await montarApi(({ banco, auth }) => criarApp({ banco, auth, limiteDeBuscas: Infinity, freioDasMarcasMs: 0, agora: () => relogio }));
   quirino = await criarMilitar(api, { matricula: '100840-1', email: null, unidadeId: api.ids.secao });
   barreto = await criarMilitar(api, { matricula: '100841-2', email: null, unidadeId: api.ids.secao });
   // a conta ligada a QUIRINO, com poder de Escalas na unidade: as notas sobre ele não são dele

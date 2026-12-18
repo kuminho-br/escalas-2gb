@@ -5,6 +5,7 @@ import {
   EncerramentoDaNota, Id, MSG_DATA_PASSADA, MSG_NAO_LEMBRAR_O_PROPRIO, MSG_NOTA_JA_ENCERRADA, MSG_NOTA_NAO_ENCONTRADA, MSG_PESSOA_LEMBRADA_SUMIU, MSG_SEM_NOTAS_DO_PROPRIO, MSG_SEM_PODER_NAS_ESCALAS,
   MSG_SEM_PODER_NO_PECULIO, MSG_SEM_PODER_PARA_ESCREVER, MSG_UNIDADE_LEMBRADA_SUMIU, NovaNota, PedidoDeMarcasDeNota, type ModuloDaNota, type NotaGravada,
 } from 'contratos';
+import { createHash } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -16,12 +17,13 @@ import { cancelarMissoesDaNota, criarLembretes, RecusaDoLembrete, sugestoesDeLem
 import { poderNoModulo } from '../cadastros/poder-no-militar.ts';
 import { eAContaDoMilitar, gravarNota, marcasDeNota, notasDoMilitar } from './notas.ts';
 
+const MSG_MARCAS_JA_PEDIDAS = 'As marcas acabaram de ser pedidas. Espere uns segundos.';
 type Ctx = Context<AmbienteApi>;
 const NAS_DUAS_FICHAS = ['peculio', 'escalas'] as const;
 const MSG_SEM_PODER_PARA_ENCERRAR: Record<ModuloDaNota, string> = { peculio: MSG_SEM_PODER_NO_PECULIO, escalas: MSG_SEM_PODER_NAS_ESCALAS };
 
 /** `agora`: o relógio (os testes o trocam). */
-export function rotasNotas(dep: { banco: Banco; auth: Auth; agora?: () => Date }): Hono<AmbienteApi> {
+export function rotasNotas(dep: { banco: Banco; auth: Auth; agora?: () => Date; freioDasMarcasMs?: number }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
   for (const caminho of ['/militares/:id/notas', '/militares/:id/notas/*', '/notas/*']) r.use(caminho, sessao);
@@ -41,9 +43,23 @@ export function rotasNotas(dep: { banco: Banco; auth: Auth; agora?: () => Date }
   });
 
   // as marcas (6.237): a bolinha da Grade e das listas. Só os que quem pergunta vê pelas Escalas; o corpo é a lista de militares que a tela mostra
+  // 6.263.2: o freio das marcas. O site novo não repete o pedido, mas as abas abertas antes da 6.263 seguem com o cliente antigo, que avisava as outras abas a cada leitura das marcas e as fazia reler em laço (3,5 GB lidos
+  // num dia). O mesmo pedido (mesmos ids) da mesma conta em menos de `freioDasMarcasMs` (5 s) recebe 429, sem tocar o banco: no cliente antigo o 429 não avisa ninguém (`aoGravar` só roda com resposta ok), a consulta das
+  // marcas não tenta de novo e a tela mantém as marcas que tinha. A memória é desta instância, sem exatidão entre instâncias. O freio pode sair quando não houver mais clientes antigos (entrega futura).
+  const freioMs = dep.freioDasMarcasMs ?? 5000;
+  const ultimoPedido = new Map<string, number>();
   r.post('/notas/marcas', async (c) => {
     const corpo = await lerCorpo(c, PedidoDeMarcasDeNota);
     if (!corpo.ok) return corpo.resposta;
+    if (freioMs > 0) {
+      const agoraMs = agora().getTime();
+      const chave = c.get('usuarioId') + '|' + createHash('sha1').update([...new Set(corpo.dados.militarIds)].sort().join(',')).digest('hex');
+      const antes = ultimoPedido.get(chave);
+      if (antes !== undefined && agoraMs - antes < freioMs) return c.json({ erro: MSG_MARCAS_JA_PEDIDAS }, 429);
+      // a hora do último pedido ACEITO (um 429 não a renova); o que passou da janela some, para o mapa não crescer sem fim
+      if (ultimoPedido.size >= 1000) for (const [k, t] of ultimoPedido) if (agoraMs - t >= freioMs) ultimoPedido.delete(k);
+      ultimoPedido.set(chave, agoraMs);
+    }
     return c.json(await marcasDeNota(dep.banco, c.get('usuarioId'), corpo.dados.militarIds, hojeRecife(agora())));
   });
 
