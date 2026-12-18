@@ -15,7 +15,6 @@ import { ListaDoVoluntariado } from '@/componentes/voluntariado/ListaDoVoluntari
 import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { mesAtual } from '@/lib/meses';
 import { useEhCelular } from '@/lib/useEhCelular';
-import { diaParaLancarSemMudanca, naOrdemDaLista, proximoQueFalta } from '@/lib/voluntariado';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Vazio } from '@/componentes/resposta/Vazio';
@@ -39,15 +38,17 @@ function Voluntariado() {
   const mes = busca.mes ?? lembradoAoAbrir ?? somarMeses(mesAtual(), 1);
   const lista = useQuery(consultaVoluntariadoDoMes(eu.unidade.id, mes));
   const [texto, setTexto] = useState('');
-  const [todosLancados, setTodosLancados] = useState(false);
+  // 6.256: a chave "Só quem marcou" vem marcada a cada abertura (não fica guardada); quem acabou de ser salvo fica na lista até a próxima leitura, mesmo sem marcação (por mês)
+  const [soQuemMarcou, setSoQuemMarcou] = useState(true);
+  const [salvos, setSalvos] = useState<{ mes: string; ids: Set<string> }>({ mes, ids: new Set() });
+  const mantidos = salvos.mes === mes ? salvos.ids : new Set<string>();
   // o guia "Como marcar" é da tela: o calendário é montado de novo a cada militar, e o "Entendi" não pode se perder (sem armazenamento, vale até sair da tela)
   const [guiaAberto, setGuiaAberto] = useState(() => !guiaJaFechado());
   const secoes = lista.data?.secoes ?? [];
-  // na ordem em que a lista mostra (por seção, os externos no fim): é a ordem do "próximo" e de quem já vem aberto
-  const militares = naOrdemDaLista(lista.data?.militares ?? [], secoes);
-  // no celular, a lista vem primeiro: só abre o militar que a pessoa tocou (modo foco); no computador, o primeiro que falta já vem aberto (o externo só abre se foi escolhido, ou se não há ninguém mais)
+  const militares = lista.data?.militares ?? [];
+  // 6.256: a tela não abre ninguém sozinha: só o militar que a pessoa tocou (o do endereço) fica aberto; sem ele, "Escolha um militar na lista"
   const celular = useEhCelular();
-  const aberto = militares.find((m) => m.militarId === busca.militar) ?? (celular ? undefined : (militares.find((m) => !m.lancado && !m.externo) ?? militares[0]));
+  const aberto = militares.find((m) => m.militarId === busca.militar);
   // só para ver: o externo (puxado de outra unidade) e a unidade de consulta
   const soParaVer = eu.soConsulta || Boolean(aberto?.externo);
   // salvar no celular volta à lista no mesmo lugar: a linha do militar que estava aberto volta para o meio da tela
@@ -58,15 +59,10 @@ function Voluntariado() {
       voltouDe.current = null;
     }
   }, [celular, aberto, lista.data]);
-  // o militar aberto fica na URL: se a lista mudar (outro escalante lançou, a tela voltou ao foco), a tela não pula para outro militar
-  useEffect(() => {
-    if (aberto && busca.militar !== aberto.militarId) void navigate({ search: { mes, militar: aberto.militarId }, replace: true });
-  }, [aberto?.militarId, busca.militar, mes]); // eslint-disable-line react-hooks/exhaustive-deps
   // modo foco: ao abrir um militar, a página vai ao topo para o calendário aparecer
   useEffect(() => {
     if (celular && aberto) window.scrollTo?.({ top: 0 });
   }, [celular, aberto?.militarId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const focoAoAbrir = useRef(false);
   const dados = useQuery({ ...consultaVoluntariadoDoMilitar(aberto?.militarId ?? '', mes), enabled: Boolean(aberto) });
 
   return (
@@ -79,10 +75,12 @@ function Voluntariado() {
         {lista.isPending && <Espera />}
         {lista.error && <p role="alert" className="text-alerta">{mensagemDe(lista.error)}</p>}
         {lista.data && militares.length === 0 && <Vazio titulo="Nenhum militar neste mês" frase="Ninguém está lotado nesta seção no mês escolhido." />}
-        {celular && !aberto && todosLancados && <p role="status" className="text-sm text-apagado">Todos os militares deste mês foram lançados.</p>}
         {lista.data && militares.length > 0 && (
           <div className={celular ? 'grid gap-4' : 'grid items-start gap-4 lg:grid-cols-[20rem_1fr]'}>
-            {!(celular && aberto) && <ListaDoVoluntariado militares={militares} secoes={secoes} abertoId={aberto?.militarId} mes={mes} busca={texto} aoBuscar={setTexto} soLeitura={soParaVer} />}
+            {!(celular && aberto) && (
+              <ListaDoVoluntariado militares={militares} secoes={secoes} abertoId={aberto?.militarId} mes={mes} busca={texto} aoBuscar={setTexto} soQuemMarcou={soQuemMarcou} aoMudarChave={setSoQuemMarcou} mantidos={mantidos} />
+            )}
+            {!aberto && !celular && <p role="status" className="rounded-md border border-dashed border-encaixe px-4 py-8 text-center text-apagado">Escolha um militar na lista.</p>}
             {aberto && (
             <div className="grid gap-3">
               {celular && (
@@ -94,14 +92,11 @@ function Voluntariado() {
                 <CalendarioDoVoluntariado
                   key={`${aberto.militarId}|${mes}`}
                   militar={aberto}
-                  seguirParaOProximo
                   // o próprio escalante lendo o seu: os recados falam com ele (6.191)
                   proprio={aberto.matricula === eu.militar.matricula}
                   mes={mes}
                   // o externo é só para ver, mesmo que a conta pudesse editar (6.247): o aviso do painel diz isso
                   dados={aberto.externo ? { ...dados.data, podeEditar: false, motivoDaEdicao: `Só para ver: ${aberto.posto} ${aberto.nomeGuerra} é da unidade ${aberto.externo.origem}.` } : dados.data}
-                  focarAoAbrir={focoAoAbrir.current}
-                  aoAbrir={() => (focoAoAbrir.current = false)}
                   soLeitura={soParaVer}
                   guiaAberto={guiaAberto}
                   aoAbrirGuia={() => setGuiaAberto(true)}
@@ -112,29 +107,20 @@ function Voluntariado() {
                   aoSalvar={async (mudados, soltarPendencia) => {
                     // mudar o voluntariado de outro fica registrado: a confirmação vem antes; cancelar deixa a marcação na tela
                     if (mudados.length > 0 && aberto.matricula !== eu.militar.matricula && !(await confirmar({ titulo: `Alterar o voluntariado de ${aberto.posto} ${aberto.nomeGuerra}?`, texto: 'A sua alteração fica no registro, com o seu nome.', verbo: 'Alterar' }))) return;
-                    setTodosLancados(false);
-                    // sem mudança, quem ainda falta lançar passa a lançado mandando um dia como está (nada muda, e nada entra nas Correções)
-                    const dias = mudados.length > 0 ? mudados : aberto.lancado ? [] : diaParaLancarSemMudanca(dados.data!);
-                    if (dias.length > 0) await alterarVoluntariado(queryClient, aberto.militarId, mes, dias);
+                    // só o que mudou: salvar sem mudança não existe (o botão fica desligado)
+                    if (mudados.length > 0) await alterarVoluntariado(queryClient, aberto.militarId, mes, mudados);
                     soltarPendencia();
-                    const nova = queryClient.getQueryData(consultaVoluntariadoDoMes(eu.unidade.id, mes).queryKey) ?? lista.data!;
-                    // na ordem da tela (por seção): a lista nova pode ter outras seções, e a API manda por nome
-                    const proximo = proximoQueFalta(naOrdemDaLista(nova.militares, nova.secoes), aberto.militarId);
+                    // a linha do militar fica na lista até a próxima leitura, mesmo que ele tenha ficado sem nenhum dia
+                    setSalvos((x) => ({ mes, ids: new Set([...(x.mes === mes ? x.ids : []), aberto.militarId]) }));
+                    // celular: salvar volta à lista, no mesmo lugar; no computador, o militar segue aberto
                     if (celular) {
-                      // celular: salvar volta à lista, no mesmo lugar
-                      if (!proximo) setTodosLancados(true);
                       voltouDe.current = aberto.militarId;
                       await navigate({ search: { mes } });
-                    } else if (proximo) {
-                      focoAoAbrir.current = true;
-                      await navigate({ search: { mes, militar: proximo } });
                     }
-                    else setTodosLancados(true);
                   }}
                 />
               )}
               <RegistroDeCorrecoes key={`correcoes|${aberto.militarId}|${mes}`} militarId={aberto.militarId} mes={mes} quem={aberto.matricula === eu.militar.matricula ? null : `${aberto.posto} ${aberto.nomeGuerra}`} />
-              {!celular && todosLancados && <p role="status" className="text-sm text-apagado">Todos os militares deste mês foram lançados.</p>}
             </div>
             )}
           </div>
