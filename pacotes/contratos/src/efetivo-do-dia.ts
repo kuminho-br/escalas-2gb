@@ -132,5 +132,7 @@ export const FRASE_DO_LIMITE_DO_PDF = `Marque até ${MAX_UNIDADES_NO_PDF} unidad
 /**
  * As unidades de baixo de uma unidade no Efetivo do dia (6.255, a árvore): as ativas no dia, na ordem da árvore (a mãe antes das filhas, as irmãs pela sigla), cada uma com quantas guarnições
  * tem naquele dia de serviço (o que a conta pode ver). `maeId` liga cada uma à de cima; a primeira camada tem como mãe a unidade pedida. Só a árvore: o efetivo de cada uma vem ao abrir o bloco dela.
+ * `proprias`: as guarnições da própria unidade pedida no dia de serviço (a conta que o PDF faz: a unidade de cima só entra se tem guarnição). `podeGerarPdf`: a conta confecciona na unidade pedida (a de cima e as de baixo): só
+ * então a tela mostra a marca "entra no PDF" e o botão.
  */
-export type ArvoreDoEfetivo = { unidades: { id: string; sigla: string; maeId: string | null; guarnicoes: number }[] };
+export type ArvoreDoEfetivo = { unidades: { id: string; sigla: string; maeId: string | null; guarnicoes: number }[]; proprias: number; podeGerarPdf: boolean };

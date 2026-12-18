@@ -170,14 +170,14 @@ function EfetivoPorDia() {
     };
   };
   // 6.255: o PDF da unidade de cima (se ela tem guarnição no dia) e das de baixo que seguem marcadas, na ordem da tela
-  const paraOPdf = [...((e?.guarnicoes.length ?? 0) > 0 ? [eu.unidade.id] : []), ...subordinadas.doPdf];
+  const paraOPdf = [...(subordinadas.proprias > 0 ? [eu.unidade.id] : []), ...subordinadas.doPdf];
   const corpo = (
     // 6.229: o "Gerar PDF" do dia é de quem confecciona; quem só consulta não o vê. 6.255: com unidades de baixo, o PDF junta a unidade (se tem guarnição) e as que estão marcadas, e o botão diz quantas
     <Moldura
       titulo="Efetivo do dia"
       ajuda="efetivo-por-dia"
       acaoPrincipal={
-        soConsulta ? undefined : subordinadas.temSubordinadas ? (
+        soConsulta ? undefined : subordinadas.temSubordinadas && subordinadas.podeGerarPdf ? (
           <GerarPdf
             pedido={{ tipo: 'efetivo_do_dia', unidadeId: eu.unidade.id, dia: data, unidades: paraOPdf }}
             unidadeSigla={eu.unidade.sigla}
@@ -186,7 +186,7 @@ function EfetivoPorDia() {
             motivoDesligado={passouDoLimite(paraOPdf.length) ? FRASE_DO_LIMITE_DO_PDF : undefined}
           />
         ) : (
-          <GerarPdf pedido={{ tipo: 'efetivo_do_dia', unidadeId: eu.unidade.id, dia: data }} unidadeSigla={eu.unidade.sigla} desligado={!e} />
+          <GerarPdf pedido={{ tipo: 'efetivo_do_dia', unidadeId: eu.unidade.id, dia: data }} unidadeSigla={eu.unidade.sigla} desligado={!e || subordinadas.carregando} />
         )
       }
     >
@@ -235,7 +235,7 @@ function EfetivoPorDia() {
           {aviso && <AvisoDesfazer texto={aviso.texto} erro={erroDoAviso} salvando={salvando} aoDesfazer={() => void desfazerUltima()} aoSumir={limparAviso} />}
           {e.guarnicoes.length === 0 ? (
             // a unidade de cima sem guarnição própria, mas com as de baixo: a tela abre direto nos blocos, sem o "vazio"
-            subordinadas.comBlocos ? null : <Vazio titulo="Nenhuma guarnição neste dia" frase="Nenhuma está na meta nem escalada." />
+            subordinadas.comBlocos || subordinadas.carregando ? null : <Vazio titulo="Nenhuma guarnição neste dia" frase="Nenhuma está na meta nem escalada." />
           ) : (
             <div data-cards-do-efetivo className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
               {e.guarnicoes.map((g) => (
@@ -269,7 +269,7 @@ function EfetivoPorDia() {
           <SemEscala grupos={e.semEscala} aoIrParaODia={irPara} />
           {/* 6.255: as unidades de baixo, só para ler; a meta, o "Adicionar guarnição" e o escalar ficam na tela de cada uma */}
           {subordinadas.blocos && subordinadas.temSubordinadas && (
-            <BlocosDasSubordinadas blocos={subordinadas.blocos} dia={data} marcavel={!soConsulta} desmarcadas={subordinadas.desmarcadas} aoAlternar={subordinadas.alternar} />
+            <BlocosDasSubordinadas blocos={subordinadas.blocos} dia={data} marcavel={!soConsulta && subordinadas.podeGerarPdf} desmarcadas={subordinadas.desmarcadas} aoAlternar={subordinadas.alternar} />
           )}
           {vaga && !opcao && vaga.trecho.opcoes.length > 1 && <EscolherHorarioDaVaga opcoes={vaga.trecho.opcoes} aoEscolher={setOpcao} aoFechar={fecharVaga} />}
           {vaga && opcao && (

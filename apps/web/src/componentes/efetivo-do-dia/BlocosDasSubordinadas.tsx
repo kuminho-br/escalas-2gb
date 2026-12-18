@@ -25,6 +25,12 @@ export function useSubordinadas(unidadeId: string | undefined, dia: string) {
   const desmarcadas = tiradas.chave === chave ? tiradas.set : VAZIO;
   return {
     blocos,
+    /** a árvore ainda vem: o botão do PDF espera (o pedido sairia sem as de baixo) */
+    carregando: Boolean(unidadeId) && arvore.isPending,
+    /** a unidade de cima entra no PDF se tem guarnição no dia de serviço (a mesma conta do servidor) */
+    proprias: arvore.data?.proprias ?? 0,
+    /** a conta confecciona na unidade: só ela vê a marca "entra no PDF" e o botão */
+    podeGerarPdf: arvore.data?.podeGerarPdf ?? false,
     /** a unidade tem alguma de baixo (com ou sem guarnição no dia): só então a tela ganha os blocos e a marca do PDF */
     temSubordinadas: Boolean(blocos && (blocos.raizes.length > 0 || blocos.semGuarnicao.length > 0)),
     /** sem guarnição própria na unidade de cima, mas com guarnições nas de baixo: a tela abre direto nos blocos */
@@ -68,7 +74,6 @@ function BlocoDaUnidade({ no, dia, marcavel, desmarcadas, aoAlternar }: { no: No
         {marcavel && (
           <Checkbox
             aria-label={`${no.sigla} entra no PDF`}
-            aria-checked={estado === 'parcial' ? 'mixed' : undefined}
             checked={estado === 'marcado'}
             ref={(el) => {
               if (el) el.indeterminate = estado === 'parcial';

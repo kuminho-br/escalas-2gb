@@ -5,7 +5,6 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaUnidadesDaBusca } from '@/api/consulta';
-import { ehMilitarComum } from '@/api/eu';
 import { consultaEfetivoDaCorporacao } from '@/api/visualizacao';
 import { EscolherUnidade } from '@/componentes/EscolherUnidade';
 import { GerarPdf } from '@/componentes/documento/GerarPdf';
@@ -65,8 +64,8 @@ function EfetivoDaCorporacaoTela() {
   const e = dados.data;
   // 6.255: as unidades de baixo da unidade escolhida, em blocos; o PDF é de quem confecciona (o servidor confere), e a marca só aparece para essa conta
   const subordinadas = useSubordinadas(unidadeId, dia);
-  const geraPdf = !eu.soConsulta && !ehMilitarComum(eu);
-  const paraOPdf = [...((e?.turnos.length ?? 0) > 0 && unidadeId ? [unidadeId] : []), ...subordinadas.doPdf];
+  const geraPdf = !eu.soConsulta && subordinadas.podeGerarPdf;
+  const paraOPdf = [...(subordinadas.proprias > 0 && unidadeId ? [unidadeId] : []), ...subordinadas.doPdf];
   const irPara = (d: string | undefined) => void navigate({ search: (s) => ({ ...s, dia: d }) });
   const fimDeSemana = [0, 6].includes(new Date(`${dia}T00:00:00Z`).getUTCDay());
   const previas = e?.escalas.filter((x) => x.estado === 'previa').length ?? 0;

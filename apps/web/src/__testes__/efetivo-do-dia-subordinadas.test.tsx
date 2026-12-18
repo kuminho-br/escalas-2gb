@@ -9,6 +9,9 @@ import { abrir, abrirComClient, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi 
 // a "SB Bravo" (nada no dia) e a "SB Charlie" (1). Dia 12/12/2026.
 const DIA = '2026-12-12';
 const ARVORE: ArvoreDoEfetivo = {
+  // a unidade de cima (a 1ª SB) tem uma guarnição no dia; a conta confecciona nela
+  proprias: 1,
+  podeGerarPdf: true,
   unidades: [
     { id: 'u-alfa', sigla: 'SB Alfa', maeId: 'u-1sb', guarnicoes: 2 },
     { id: 'u-alfa1', sigla: 'Seç Alfa 1', maeId: 'u-alfa', guarnicoes: 1 },
@@ -80,6 +83,11 @@ describe('o que o Efetivo do dia faz com as unidades de baixo (a lógica)', () =
     expect(b.semGuarnicao).toEqual(['Vazia', 'Vazia dentro']);
   });
 
+  it('a unidade de uma mãe que não está na árvore (extinta no dia) sobe para a primeira camada: não some da tela nem do PDF', () => {
+    const b = blocosDaArvore({ unidades: [{ id: 'orfa', sigla: 'Órfã', maeId: 'extinta', guarnicoes: 1 }, { id: 'normal', sigla: 'Normal', maeId: 'raiz', guarnicoes: 1 }] }, 'raiz');
+    expect(b.raizes.map((r) => r.sigla)).toEqual(['Órfã', 'Normal']);
+  });
+
   it('marcar um bloco marca tudo o que está dentro; desmarcar um de dentro deixa o de fora a meio; o PDF sai na ordem da tela, sem o desmarcado', () => {
     const { raizes } = blocosDaArvore(ARVORE, 'u-1sb');
     const [alfa, charlie] = raizes as [(typeof raizes)[number], (typeof raizes)[number]];
@@ -100,7 +108,7 @@ describe('o que o Efetivo do dia faz com as unidades de baixo (a lógica)', () =
 
 describe('o Efetivo do dia do escalante com as unidades de baixo (6.255)', () => {
   it('a unidade sem unidades de baixo fica igual à de hoje: nada de blocos, e o botão é só "Gerar PDF", com o pedido de sempre', async () => {
-    const f = api({ unidades: [] });
+    const f = api({ unidades: [], proprias: 1, podeGerarPdf: false });
     abrir(`/efetivo-por-dia?data=${DIA}`);
     expect(await screen.findByText(/Meta do dia/)).toBeInTheDocument();
     await waitFor(() => expect(chamadasA(f, ROTA_ARVORE)).toBe(1));
@@ -162,7 +170,6 @@ describe('o Efetivo do dia do escalante com as unidades de baixo (6.255)', () =>
     await userEvent.click(marca('Seç Alfa 1'));
     expect(marca('Seç Alfa 1')).not.toBeChecked();
     expect(marca('SB Alfa').indeterminate).toBe(true);
-    expect(marca('SB Alfa')).toHaveAttribute('aria-checked', 'mixed');
     expect(botaoPdf()).toHaveTextContent('Gerar PDF (3)');
     await userEvent.click(botaoPdf());
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/visualizacao/documentos')).toEqual({ tipo: 'efetivo_do_dia', unidadeId: 'u-1sb', dia: DIA, unidades: ['u-1sb', 'u-alfa', 'u-charlie'] }));
@@ -186,8 +193,17 @@ describe('o Efetivo do dia do escalante com as unidades de baixo (6.255)', () =>
     expect(chamadasA(f, rotaBloco('u-alfa1'))).toBe(0);
   });
 
+  it('a unidade de cima só entra no PDF se o servidor diz que ela tem guarnição no dia de serviço (e não pelo que a tela da Confecção mostra)', async () => {
+    const f = api({ ...ARVORE, proprias: 0 });
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    await screen.findByRole('region', { name: 'Unidades de baixo' });
+    expect(botaoPdf()).toHaveTextContent('Gerar PDF (3)');
+    await userEvent.click(botaoPdf());
+    await waitFor(() => expect((corpoEnviado(f, 'POST /api/visualizacao/documentos') as { unidades: string[] }).unidades).toEqual(['u-alfa', 'u-alfa1', 'u-charlie']));
+  });
+
   it('com mais de 30 marcadas o botão fica desligado e a frase do limite aparece', async () => {
-    const muitas: ArvoreDoEfetivo = { unidades: Array.from({ length: 30 }, (_, i) => ({ id: `u-m${i}`, sigla: `SB Muitas ${i + 1}`, maeId: 'u-1sb', guarnicoes: 1 })) };
+    const muitas: ArvoreDoEfetivo = { proprias: 1, podeGerarPdf: true, unidades: Array.from({ length: 30 }, (_, i) => ({ id: `u-m${i}`, sigla: `SB Muitas ${i + 1}`, maeId: 'u-1sb', guarnicoes: 1 })) };
     api(muitas, EFETIVO, Object.fromEntries(muitas.unidades.map((u) => [rotaBloco(u.id), { status: 200, corpo: blocoDe(u.id, u.sigla, [guarnicao(`G-${u.sigla}`, 'NOME')]) }])));
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await screen.findByRole('region', { name: 'Unidades de baixo' });
@@ -202,7 +218,7 @@ describe('o Efetivo do dia do escalante com as unidades de baixo (6.255)', () =>
   });
 
   it('a unidade de cima sem guarnição própria abre direto nos blocos, sem o "Nenhuma guarnição neste dia"; e o PDF não leva a de cima', async () => {
-    const f = api(ARVORE, SEM_GUARNICAO);
+    const f = api({ ...ARVORE, proprias: 0 }, SEM_GUARNICAO);
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await screen.findByRole('region', { name: 'Unidades de baixo' });
     expect(screen.queryByText('Nenhuma guarnição neste dia')).toBeNull();
@@ -240,18 +256,18 @@ describe('o Efetivo do dia do escalante com as unidades de baixo (6.255)', () =>
 describe('o Efetivo do dia da Visualização com as unidades de baixo (6.255)', () => {
   const EU_COMUM = { ...EU_EXEMPLO, papeis: [], lotacao: { id: 'u-1sb', sigla: '1ª SB', caminho: ['CBMPE', '2º GB', '1ª SB'], nivel: 2, tipo: 'secao', maeId: null } };
   const UNIDADES = [{ id: 'u-gb', sigla: '2º GB', nivel: 1, maeId: null }, { id: 'u-1sb', sigla: '1ª SB', nivel: 2, maeId: 'u-gb' }];
-  const aVisualizacao = (eu: unknown) =>
+  const aVisualizacao = (eu: unknown, pode = true) =>
     simularApi({
       '/api/eu': { status: 200, corpo: eu },
       'GET /api/consulta/unidades': { status: 200, corpo: UNIDADES },
       [rotaBloco('u-1sb')]: { status: 200, corpo: blocoDe('u-1sb', '1ª SB', [guarnicao('ABT-CIMA', 'CIMINO')]) },
-      [ROTA_ARVORE]: { status: 200, corpo: ARVORE },
+      [ROTA_ARVORE]: { status: 200, corpo: pode ? ARVORE : { ...ARVORE, podeGerarPdf: false } },
       ...BLOCOS,
       'POST /api/visualizacao/documentos': { status: 201, corpo: GERADO },
     });
 
-  it('qualquer conta vê os blocos; quem não confecciona não tem a marca nem o "Gerar PDF" (o servidor recusa o PDF dela)', async () => {
-    aVisualizacao(EU_COMUM);
+  it('qualquer conta vê os blocos; quem não confecciona na unidade não tem a marca nem o "Gerar PDF" (o servidor diz isso na árvore)', async () => {
+    aVisualizacao(EU_COMUM, false);
     abrir(`/efetivo-da-corporacao?dia=${DIA}&unidade=u-1sb`);
     await screen.findByRole('region', { name: 'Unidades de baixo' });
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'SB Alfa' })).getByText('ABT-ALFA')).toBeInTheDocument());

@@ -181,7 +181,9 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     if (!Data.safeParse(dia).success) return c.json({ erro: DIA_INVALIDO }, 400);
     const unidadeId = c.req.param('u');
     if (!Id.safeParse(unidadeId).success || !(await dep.banco.query('select 1 from unidade where id = $1', [unidadeId])).rows.length) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
-    return c.json(await arvoreDoEfetivo(dep.banco, c.get('usuarioId'), unidadeId, dia));
+    const arvore = await arvoreDoEfetivo(dep.banco, c.get('usuarioId'), unidadeId, dia);
+    // só a conta que confecciona na unidade (e, por isso, nas de baixo) gera o PDF: a tela só mostra a marca e o botão para ela
+    return c.json({ ...arvore, podeGerarPdf: arvore.unidades.length > 0 && (await confecciona(c.get('usuarioId'), unidadeId)) });
   });
 
   /** 6.159: a unidade da rota existe? (o id inválido também é "não encontrada") */

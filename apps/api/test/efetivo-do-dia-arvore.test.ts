@@ -47,7 +47,7 @@ const arvoreDe = async (quem: 'admin' | 'semPapel', u = divOp): Promise<ArvoreDo
   expect(r.status).toBe(200);
   return r.json();
 };
-const siglas = (a: ArvoreDoEfetivo) => a.unidades.map((u) => `${u.sigla}:${u.guarnicoes}`);
+const siglas = (a: Pick<ArvoreDoEfetivo, 'unidades'>) => a.unidades.map((u) => `${u.sigla}:${u.guarnicoes}`);
 const pdfDe = async (corpo: unknown) => {
   const r = await api.pedir('admin', 'POST', '/api/visualizacao/documentos', corpo);
   return { r, doc: r.status === 201 ? ((await r.json()) as DocumentoNoHistorico) : null };
@@ -76,6 +76,15 @@ describe('a árvore do Efetivo do dia (6.255)', () => {
     expect(a.unidades.map((u) => u.id)).toEqual([unidade['SB Alfa'], unidade['Seç Alfa 1'], unidade['SB Bravo'], unidade['SB Charlie']]);
   });
 
+  it('a própria unidade conta as guarnições dela (o PDF só leva a de cima se tem guarnição); a conta que confecciona pode gerar o PDF, a outra não', async () => {
+    expect((await arvoreDe('admin')).proprias).toBe(0);
+    expect((await arvoreDe('admin', unidade['SB Alfa']!)).proprias).toBe(2);
+    expect((await arvoreDe('admin')).podeGerarPdf).toBe(true);
+    expect((await arvoreDe('semPapel')).podeGerarPdf).toBe(false);
+    // sem unidades de baixo, não há o que marcar: nada de PDF de várias
+    expect((await arvoreDe('admin', unidade['Seç Alfa 1']!)).podeGerarPdf).toBe(false);
+  });
+
   it('a unidade sem nada embaixo devolve a árvore vazia; a unidade que não existe dá 404; o dia inválido, 400', async () => {
     expect((await arvoreDe('admin', unidade['SB Bravo'])).unidades).toEqual([]);
     expect((await api.pedir('admin', 'GET', `/api/visualizacao/unidades/00000000-0000-4000-8000-000000000000/efetivo/${DIA}/arvore`)).status).toBe(404);
@@ -94,6 +103,12 @@ describe('a árvore do Efetivo do dia (6.255)', () => {
     const antes = await noPedido(() => arvoreDoEfetivo(api.banco, api.usuarios.semPapel, divOp, DIA));
     for (let i = 1; i <= 12; i++) await criarUnidade(`SB Extra ${i}`, i % 2 ? divOp : unidade['SB Alfa']!, 1);
     const depois = await noPedido(() => arvoreDoEfetivo(api.banco, api.usuarios.semPapel, divOp, DIA));
+    // quem lê por nível a unidade de cima lê as de baixo: a prévia dele também não custa por unidade (6.255, achado da revisão)
+    const adminAntes = await noPedido(() => arvoreDoEfetivo(api.banco, api.usuarios.admin, divOp, DIA));
+    for (let i = 1; i <= 6; i++) await criarUnidade(`SB Previa ${i}`, divOp, 1, 'previa');
+    const adminDepois = await noPedido(() => arvoreDoEfetivo(api.banco, api.usuarios.admin, divOp, DIA));
+    expect(adminDepois.resultado.unidades).toHaveLength(adminAntes.resultado.unidades.length + 6);
+    expect(adminDepois.medida.consultas).toBe(adminAntes.medida.consultas);
     expect(depois.resultado.unidades).toHaveLength(antes.resultado.unidades.length + 12);
     expect(depois.medida.consultas).toBe(antes.medida.consultas);
     expect(antes.medida.consultas).toBeLessThanOrEqual(10);

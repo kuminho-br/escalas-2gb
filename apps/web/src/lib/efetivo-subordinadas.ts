@@ -22,14 +22,15 @@ export type BlocosDaArvore = {
 /** Quem tem o que mostrar: a unidade com guarnição no dia ou alguma de dentro com. */
 const temAlgo = (n: NoDaArvore): boolean => n.guarnicoes > 0 || n.filhos.some(temAlgo);
 
-export function blocosDaArvore(arvore: ArvoreDoEfetivo, unidadeId: string): BlocosDaArvore {
+export function blocosDaArvore(arvore: Pick<ArvoreDoEfetivo, 'unidades'>, unidadeId: string): BlocosDaArvore {
   const nos = new Map(arvore.unidades.map((u) => [u.id, { id: u.id, sigla: u.sigla, guarnicoes: u.guarnicoes, nivel: 0, filhos: [] as NoDaArvore[] }]));
   const raizes: NoDaArvore[] = [];
   for (const u of arvore.unidades) {
     const no = nos.get(u.id)!;
     const mae = u.maeId ? nos.get(u.maeId) : undefined;
+    // a de uma mãe que não está na árvore (extinta no dia) sobe para a primeira camada: não some da tela nem do PDF
     if (mae) mae.filhos.push(no);
-    else if (u.maeId === unidadeId) raizes.push(no);
+    else raizes.push(no);
   }
   const descer = (n: NoDaArvore, nivel: number) => {
     n.nivel = nivel;

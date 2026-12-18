@@ -5,8 +5,9 @@ import type { ArvoreDoEfetivo, EfetivoDaCorporacao, EstadoVisivel, GuarnicaoNaCo
 import type { Consulta } from '../banco/banco.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesEmVigor } from '../cadastros/guarnicoes.ts';
+import { CADASTRO, temPapel } from '../acesso.ts';
 import { ordemDaArvore } from '../arvore.ts';
-import { somarDias } from '../datas.ts';
+import { hojeRecife, somarDias } from '../datas.ts';
 import { diaDoServico } from './dia-de-servico.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { visibilidadeDoMes } from './visibilidade.ts';
@@ -188,16 +189,17 @@ export async function montarEfetivoComPrevias(
  * 6.255: as unidades de baixo de `unidadeId` (ativas no dia, na ordem da árvore) com quantas guarnições cada uma tem no dia de serviço, com o que a conta pode ver (a mesma regra de visibilidade do efetivo de cada unidade).
  * Duas leituras para a árvore inteira, qualquer que seja o tamanho dela: as unidades e as guarnições do dia agrupadas por unidade, escala, mês e horário. O efetivo de cada unidade só se lê quando o bloco dela é aberto.
  */
-export async function arvoreDoEfetivo(c: Consulta, usuarioId: string, unidadeId: string, dia: string): Promise<ArvoreDoEfetivo> {
+export async function arvoreDoEfetivo(c: Consulta, usuarioId: string, unidadeId: string, dia: string): Promise<Omit<ArvoreDoEfetivo, 'podeGerarPdf'>> {
   const unidades = (
     await c.query<{ id: string; sigla: string; mae_id: string | null; trilha: string[] }>(
       `select u.id, u.sigla, u.mae_id, array(select a.sigla::text from unidade a where a.caminho @> u.caminho and a.caminho <@ g.caminho order by nlevel(a.caminho)) as trilha
          from unidade u join unidade g on g.id = $1
-        where u.caminho <@ g.caminho and u.id <> g.id and u.desde <= $2::date and (u.ate is null or u.ate >= $2::date)`,
+        where u.caminho <@ g.caminho and u.desde <= $2::date and (u.ate is null or u.ate >= $2::date)`,
       [unidadeId, dia],
     )
   ).rows;
-  if (!unidades.length) return { unidades: [] };
+  // a própria unidade vem na mesma leitura (ela conta as guarnições dela, para o PDF); as de baixo são as outras
+  if (unidades.length <= 1) return { unidades: [], proprias: 0 };
   const grupos = (
     await c.query<{ unidade_id: string; escala_id: string; oficiais: boolean; estado: EstadoVisivel; data: string; inicio: string; fim: string; guarnicao_id: string }>(
       `select a.unidade_id, a.escala_id, (e.distribuicao <> 'pre_escala') as oficiais, k.estado, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, a.guarnicao_id
@@ -212,7 +214,9 @@ export async function arvoreDoEfetivo(c: Consulta, usuarioId: string, unidadeId:
       [unidades.map((u) => u.id), dia],
     )
   ).rows;
-  // a visibilidade: uma decisão por unidade, escala, mês e estado (a publicada não consulta nada; a prévia, só uma vez por combinação)
+  // a visibilidade: uma decisão por unidade, escala, mês e estado (a publicada não consulta nada). Quem lê por nível a unidade pedida lê todas as de baixo (a prévia inclusive): uma consulta só; as outras
+  // contas decidem a prévia unidade por unidade, e o custo cresce com o número de unidades que têm prévia no dia
+  const veTudo = grupos.some((g) => g.estado === 'previa') ? await temPapel(c, usuarioId, unidadeId, CADASTRO, hojeRecife()) : false;
   const podePorMes = new Map<string, ReturnType<typeof visibilidadeDoMes>>();
   const decididas = new Map<string, boolean>();
   const guarnicoes = new Map<string, Set<string>>();
@@ -222,7 +226,7 @@ export async function arvoreDoEfetivo(c: Consulta, usuarioId: string, unidadeId:
     const chave = `${g.unidade_id}|${g.escala_id}|${mes}`;
     if (!decididas.has(chave)) {
       if (!podePorMes.has(mes)) podePorMes.set(mes, visibilidadeDoMes(c, usuarioId, mes));
-      decididas.set(chave, await podePorMes.get(mes)!({ id: g.escala_id, unidadeId: g.unidade_id, dosOficiais: g.oficiais, estado: g.estado }));
+      decididas.set(chave, veTudo || (await podePorMes.get(mes)!({ id: g.escala_id, unidadeId: g.unidade_id, dosOficiais: g.oficiais, estado: g.estado })));
     }
     if (!decididas.get(chave)) continue;
     const dela = guarnicoes.get(g.unidade_id) ?? new Set<string>();
@@ -231,7 +235,9 @@ export async function arvoreDoEfetivo(c: Consulta, usuarioId: string, unidadeId:
   }
   return {
     unidades: unidades
+      .filter((u) => u.id !== unidadeId)
       .sort((x, y) => ordemDaArvore(x.trilha, y.trilha))
       .map((u) => ({ id: u.id, sigla: u.sigla, maeId: u.mae_id, guarnicoes: guarnicoes.get(u.id)?.size ?? 0 })),
+    proprias: guarnicoes.get(unidadeId)?.size ?? 0,
   };
 }

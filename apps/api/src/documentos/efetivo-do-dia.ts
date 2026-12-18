@@ -122,5 +122,6 @@ export async function documentoDaArvore(
   if (!quantas) return 'vazio';
   const { sigla } = await linhaDaUnidade(c, unidadeDeCima);
   const titulo = `Efetivo do dia · ${sigla}${quantas > 1 ? ` (${quantas} unidades)` : ''}`;
+  juntado.setTitle(titulo);
   return { pdf: await juntado.save(), previa, titulo, previas: [...previas.values()], unidades: quantas };
 }
