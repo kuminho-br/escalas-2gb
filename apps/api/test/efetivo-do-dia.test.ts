@@ -39,7 +39,8 @@ const FAIXA_DIARIA = { inicio: '08:00', fim: '16:00' };
 // 6.213: as versões das guarnições são lidas uma vez por pedido (as duas escalas deste cenário dividem o Resgate): menos duas
 // 6.215: as faixas das escalas vêm numa consulta só (eram uma por escala; são 2 escalas neste cenário): menos uma
 // 6.219: os vínculos de todas as escalas são lidos de uma vez (eram 3 consultas por escala); medido: 34 passou a 22 neste painel (o teto era 36)
-const TETO_DE_CONSULTAS = 22;
+// 6.258: mais uma, para os serviços de cada escala com a cota que casa com eles (os dias fora da cota); 22 passou a 23
+const TETO_DE_CONSULTAS = 23;
 
 const efetivo = (data: string, quem: 'escalante' | 'semPapel' = 'escalante', unidade = api.ids.secao) => api.pedir(quem, 'GET', `/api/unidades/${unidade}/efetivo-do-dia/${data}`);
 const ler = async (data: string): Promise<EfetivoDoDia> => {
