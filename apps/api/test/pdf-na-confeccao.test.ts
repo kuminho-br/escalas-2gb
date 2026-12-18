@@ -449,6 +449,8 @@ describe('o Desatualizado lê a auditoria pelos índices', () => {
   it.each([
     ['da escala', { tipo: 'escala' as const, escalaId: '00000000-0000-4000-8000-000000000001', unidadeId: '00000000-0000-4000-8000-000000000002', mes: '2026-12' }],
     ['do dia', { tipo: 'dia' as const, unidadeId: '00000000-0000-4000-8000-000000000002', dia: '2026-12-20' }],
+    // 6.257: o PDF de várias unidades olha a subárvore da unidade de cima, e o plano segue pelos mesmos índices
+    ['do dia, pela árvore', { tipo: 'dia' as const, unidadeId: '00000000-0000-4000-8000-000000000002', dia: '2026-12-20', arvore: true }],
   ])('a consulta %s usa auditoria_unidade_em e auditoria_registro, sem Seq Scan na auditoria', async (_nome, alvo) => {
     const { sql, parametros } = consultaDaUltimaMudanca(alvo, new Date('2026-12-01T00:00:00Z'));
     const plano = await api.banco.transacao(async (tx) => {
