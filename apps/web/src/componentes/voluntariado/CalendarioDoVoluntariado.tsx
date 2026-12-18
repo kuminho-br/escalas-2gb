@@ -405,7 +405,7 @@ export function CalendarioDoVoluntariado({
                   const tinta = pintura.length > 0 && (
                     <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={{ borderRadius: 'inherit' }}>
                       {pintura.map((p) => (
-                        <span key={p.inicio} data-pintura={p.por} className={cn('absolute inset-y-0', p.por === 'militar' ? 'bg-vinho' : LISTRADO)} style={{ left: `${((p.inicio - b.inicio) / (b.fim - b.inicio)) * 100}%`, width: `${((p.fim - p.inicio) / (b.fim - b.inicio)) * 100}%` }} />
+                        <span key={`${p.inicio}-${p.fim}-${p.por}`} data-pintura={p.por} className={cn('absolute inset-y-0', p.por === 'militar' ? 'bg-vinho' : LISTRADO)} style={{ left: `${((p.inicio - b.inicio) / (b.fim - b.inicio)) * 100}%`, width: `${((p.fim - p.inicio) / (b.fim - b.inicio)) * 100}%` }} />
                       ))}
                     </span>
                   );
@@ -418,7 +418,12 @@ export function CalendarioDoVoluntariado({
                     piscando === `${d}|${k}` && 'pisca-bloco',
                   );
                   const estilo = { flex: b.fim - b.inicio, ...(servico ? { '--serv': estiloDaMarca(servico.cor).backgroundColor } : {}) } as CSSProperties;
-                  const cadeado = situacao === 'travado' && <Lock aria-hidden className="absolute top-[calc(50%-3px)] left-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 text-white" />;
+                  // o fundo vinho do cadeado o mantém à vista sobre o branco do bloco só em parte marcado e sobre as listras do escalante (6.262)
+                  const cadeado = situacao === 'travado' && (
+                    <span aria-hidden data-cadeado className="absolute top-[calc(50%-3px)] left-1/2 grid size-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-vinho">
+                      <Lock className="size-3 text-white" />
+                    </span>
+                  );
                   // só para ver, mas com serviço: o toque diz qual é (no celular não há dica ao passar o dedo)
                   if (!editavel && (situacao === 'ocupado' || situacao === 'travado')) {
                     return (
@@ -487,7 +492,7 @@ export function CalendarioDoVoluntariado({
                       {cadeado}
                       {situacao !== 'ocupado' && situacao !== 'travado' && (
                         <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 hidden -translate-x-1/2 rounded bg-tinta px-1.5 py-0.5 text-xs whitespace-nowrap text-superficie group-hover:block group-focus-visible:block">
-                          {horario}
+                          {juntarDica(horario, doEscalante)}
                         </span>
                       )}
                     </button>

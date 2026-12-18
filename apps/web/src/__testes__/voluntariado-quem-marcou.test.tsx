@@ -78,6 +78,8 @@ describe('quem marcou cada horário, no calendário (6.262)', () => {
     const cal = await abrirTela();
     expect(bloco(cal, 21, '08h', '20h')).toHaveAccessibleName('Dia 21, 08h às 20h: marcado por Cb FONSECA em 18/12');
     expect(bloco(cal, 21, '08h', '20h')).toHaveAttribute('title', '08h às 20h: marcado por Cb FONSECA em 18/12');
+    // a dica que aparece ao passar o mouse ou focar com o teclado também diz quem marcou
+    expect(within(bloco(cal, 21, '08h', '20h')).getByRole('tooltip', { hidden: true })).toHaveTextContent('08h às 20h: marcado por Cb FONSECA em 18/12');
     expect(bloco(cal, 24, '08h', '20h')).toHaveAccessibleName('Dia 24, 08h às 20h: marcado pelo escalante');
     expect(bloco(cal, 20, '08h', '20h')).toHaveAccessibleName('Dia 20, 08h às 20h');
     expect(bloco(cal, 20, '08h', '20h')).toHaveAttribute('title', '08h às 20h');
@@ -117,6 +119,25 @@ describe('quem marcou, em mês só para ver e na virada do dia (6.262)', () => {
     expect(pedacos(bloco(cal, 25, '20h', '00h')).map((p) => [p.dataset.pintura, p.style.left, p.style.width])).toEqual([['escalante', '0%', '50%']]);
     expect(pedacos(bloco(cal, 26, '00h', '08h')).map((p) => [p.dataset.pintura, p.style.left, p.style.width])).toEqual([['militar', '0%', '50%']]);
     expect(pedacos(bloco(cal, 25, '08h', '20h'))).toHaveLength(0);
+  });
+});
+
+describe('o cadeado do serviço sobre as duas marcações (6.262)', () => {
+  it('o cadeado leva um fundo vinho próprio: aparece mesmo onde o bloco travado está sem pintura ou listrado', async () => {
+    api(meu({
+      faixas: [faixa(27, '08:00', '10:00'), faixa(28, '08:00', '20:00')],
+      marcacoes: [marca(27, '08:00', '10:00', 'militar'), marca(28, '08:00', '20:00', 'escalante', 'Cb FONSECA', '2026-12-18')],
+      servicos: [27, 28].map((n) => ({ data: dia(n), inicio: '08:00', fim: '20:00', servico: 'PJES', cor: '#6E56A8', rotulo: 'PJES 08h–20h', consideraVoluntariado: true })),
+    }));
+    const cal = await abrirTela();
+    for (const n of [27, 28]) {
+      const b = bloco(cal, n, '08h', '20h');
+      expect(b).toHaveAccessibleName(expect.stringContaining('marcado e travado'));
+      const cadeado = b.querySelector<HTMLElement>('[data-cadeado]')!;
+      expect(cadeado).toHaveClass('bg-vinho');
+    }
+    // o pedaço marcado do bloco travado também só pinta o que está marcado
+    expect(pedacos(bloco(cal, 27, '08h', '20h')).map((p) => [p.dataset.pintura, p.style.width])).toEqual([['militar', '16.6667%']]);
   });
 });
 
