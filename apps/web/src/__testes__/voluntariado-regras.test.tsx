@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alternarBloco, copiarDoMes, estadoDoBloco, faixasParaEnviar, fimDeSemana, proximoQueFalta, textoDoRodape, tirarBloco, type Marcas } from '@/lib/voluntariado';
+import { alternarBloco, copiarDoMes, estadoDoBloco, faixasParaEnviar, fimDeSemana, textoDoRodape, tirarBloco, type Marcas } from '@/lib/voluntariado';
 
 // Cenário fictício: os blocos da 1ª SB de hoje são 00–08, 08–16, 16–20 e 20–24 (cortes 0, 480, 960, 1200 e 1440).
 const BLOCO_08_20 = { inicio: 480, fim: 1200 };
@@ -48,13 +48,6 @@ describe('atalhos e rodapé', () => {
     expect(textoDoRodape(new Map([['2026-11-05', [BLOCO_08_16]], ['2026-11-06', [BLOCO_16_20]]]))).toBe('12 horas em 2 dias.');
   });
 
-  it('proximoQueFalta: o primeiro depois do atual; sem nenhum depois, o primeiro do começo; ninguém, null', () => {
-    const militar = (id: string, lancado: boolean) => ({ militarId: id, lancado }) as Parameters<typeof proximoQueFalta>[0][number];
-    const lista = [militar('a', false), militar('b', true), militar('c', false), militar('d', true), militar('e', false)];
-    expect(proximoQueFalta(lista, 'a')).toBe('c');
-    expect(proximoQueFalta(lista, 'e')).toBe('a');
-    expect(proximoQueFalta(lista.map((x) => ({ ...x, lancado: x.militarId !== 'c' })), 'c')).toBeNull();
-  });
 });
 
 describe('tirar um bloco (arrastar para desmarcar, achado M1 da revisão da 2.2)', () => {

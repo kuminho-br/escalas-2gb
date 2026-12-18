@@ -44,8 +44,10 @@ const grupo = (nome: string) => screen.findByRole('region', { name: nome });
 describe('a lista do Voluntariado por seção (6.247)', () => {
   it('um subtítulo por seção, na ordem de `secoes`; sem "Já lançados" nem "Faltam lançar"', async () => {
     api();
-    abrir('/voluntariado');
+    abrir('/voluntariado?militar=m1');
     await grupo('1ª SB');
+    // a chave "Só quem marcou" vem ligada (6.256): para ver todos, desliga
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Só quem marcou voluntariado em/ }));
     const subtitulos = [...aLista().querySelectorAll('h2')].map((h) => h.textContent);
     expect(subtitulos).toEqual(['1ª SB', '2º GB', '2ª SB', 'De fora (só para ver)']);
     expect(screen.queryByRole('region', { name: 'Já lançados' })).toBeNull();
@@ -56,14 +58,14 @@ describe('a lista do Voluntariado por seção (6.247)', () => {
 
   it('"N dias" e "Preenchido pelo militar" continuam na linha', async () => {
     api();
-    abrir('/voluntariado');
+    abrir('/voluntariado?militar=m1');
     expect((await grupo('2ª SB')).querySelector('li')).toHaveTextContent('3 dias');
     expect(within(await grupo('1ª SB')).getByText('DELTA4').closest('li')).toHaveTextContent('Preenchido pelo militar');
   });
 
   it('o bloco "De fora (só para ver)" vem no fim, com a origem e o cadeado, e não repete o externo nas seções', async () => {
     api();
-    abrir('/voluntariado');
+    abrir('/voluntariado?militar=m1');
     const deFora = await grupo('De fora (só para ver)');
     const linha = within(deFora).getByText('EXTERNO9').closest('li')!;
     expect(linha).toHaveTextContent('8ª SB');
@@ -78,7 +80,7 @@ describe('a lista do Voluntariado por seção (6.247)', () => {
 
   it('abrir um externo mostra o painel só para ver: sem botão de marcar, com o aviso, mesmo que a conta pudesse editar', async () => {
     api();
-    abrir('/voluntariado');
+    abrir('/voluntariado?militar=m1');
     await userEvent.click(within(await grupo('De fora (só para ver)')).getByRole('link', { name: /EXTERNO9/ }));
     const calendario = await screen.findByRole('group', { name: 'Calendário do voluntariado' });
     expect(within(calendario).queryAllByRole('button')).toHaveLength(0);
@@ -88,9 +90,22 @@ describe('a lista do Voluntariado por seção (6.247)', () => {
     expect(within(await grupo('De fora (só para ver)')).queryByText('lançando')).toBeNull();
   });
 
+  it('a chave "Só quem marcou" vale também para os de fora: o externo sem marcação some; desligada a chave (ou buscando), ele volta (6.256)', async () => {
+    api({ ...LISTA, militares: LISTA.militares.map((m) => (m.militarId === 'm9' ? { ...m, dias: 0 } : m)) });
+    abrir('/voluntariado?militar=m1');
+    await grupo('2ª SB');
+    expect(screen.queryByRole('region', { name: 'De fora (só para ver)' })).toBeNull();
+    await userEvent.type(screen.getByLabelText('Buscar por nome ou matrícula'), 'externo');
+    expect(await grupo('De fora (só para ver)')).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Buscar por nome ou matrícula'));
+    expect(screen.queryByRole('region', { name: 'De fora (só para ver)' })).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Só quem marcou voluntariado em/ }));
+    expect(await grupo('De fora (só para ver)')).toBeInTheDocument();
+  });
+
   it('a busca filtra em todos os grupos e esconde o grupo que ficou vazio', async () => {
     api();
-    abrir('/voluntariado');
+    abrir('/voluntariado?militar=m1');
     await grupo('1ª SB');
     await userEvent.type(screen.getByLabelText('Buscar por nome ou matrícula'), 'externo');
     expect(await grupo('De fora (só para ver)')).toBeInTheDocument();
@@ -104,38 +119,12 @@ describe('a lista do Voluntariado por seção (6.247)', () => {
     expect(screen.queryByRole('region', { name: '1ª SB' })).toBeNull();
   });
 
-  it('no computador, quem já vem aberto é o primeiro que falta lançar na ordem da lista, e não o de fora', async () => {
+  it('no computador, ninguém abre sozinho: a tela diz "Escolha um militar na lista." (6.256)', async () => {
     api();
     abrir('/voluntariado');
-    expect(await screen.findByRole('heading', { name: 'SD ALFA1' })).toBeInTheDocument();
+    await grupo('2ª SB');
+    expect(screen.getByText('Escolha um militar na lista.')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Calendário do voluntariado' })).toBeNull();
   });
 
-  it('"Salvar e ir para o próximo" segue a ordem da lista na tela (por seção), e não a ordem alfabética da API', async () => {
-    // na tela: 2º GB [BRAVO, ZULU] e depois 1ª SB [ALFA, CHARLIE]; a API manda por nome (ALFA, BRAVO, CHARLIE, ZULU)
-    const lista: VoluntariadoDoMes = {
-      mes: MES,
-      secoes: [GB, SB1],
-      militares: [militar('m1', 'ALFA', SB1), militar('m2', 'BRAVO', GB), militar('m3', 'CHARLIE', SB1), militar('m4', 'ZULU', GB)],
-    };
-    const f = api(lista);
-    const antes = f.getMockImplementation()!;
-    let gravado = false;
-    f.mockImplementation(async (entrada, init) => {
-      if (init?.method === 'PATCH') {
-        gravado = true;
-        return new Response(JSON.stringify(doMilitar('m2')), { status: 200, headers: { 'Content-Type': 'application/json' } });
-      }
-      if (gravado && String(entrada).includes('/unidades/u-1sb/voluntariado/')) {
-        return new Response(JSON.stringify({ ...lista, militares: lista.militares.map((m) => (m.militarId === 'm2' ? { ...m, lancado: true, dias: 1 } : m)) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-      }
-      return antes(entrada, init);
-    });
-    const router = abrir('/voluntariado');
-    await screen.findByRole('heading', { name: 'SD BRAVO' });
-    await userEvent.click(within(screen.getByRole('group', { name: 'Calendário do voluntariado' })).getByRole('button', { name: 'Dia 5, 00h às 12h' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar e ir para o próximo' }));
-    await responderConfirmacao('Alterar');
-    await screen.findByRole('heading', { name: 'SD ZULU' });
-    await waitFor(() => expect((router.state.location.search as { militar?: string }).militar).toBe('m4'));
-  });
 });

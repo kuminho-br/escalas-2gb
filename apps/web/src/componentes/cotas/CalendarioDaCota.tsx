@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { corLegivel } from '@/lib/cores';
-import { mesPorExtenso, somarMeses, type Cota, type DiaDaCota } from 'contratos';
+import { mesPorExtenso, nomeDoMes, somarMeses, type Cota, type DiaDaCota } from 'contratos';
 import { diaDaSemana, diasDoMes } from 'dominio';
 import { Popover } from 'radix-ui';
 import { useState } from 'react';
@@ -26,8 +26,8 @@ const igual = (a: DiaDaCota[], b: DiaDaCota[]) => JSON.stringify(a) === JSON.str
 /**
  * "Dias da cota" (6.81): um calendário pequeno e flutuante do mês. Cada dia mostra a meta (o mínimo de militares naquele dia); clicar num dia abre ali, embaixo da semana dele,
  * o "− n +" da meta e o máximo (opcional). O "−" até zero tira a meta e o máximo do dia. O que se muda fica no rascunho e só grava no "Salvar"; "Cancelar" desfaz, e fechar de outro jeito (clicar fora,
- * Esc) com mudança pergunta se descarta (6.207). Com erro, o calendário continua aberto com a frase do servidor. O "+" para quando a soma das metas chega à cota; a soma que já passou dela (cópia do
- * mês anterior, ou cota reduzida depois) só deixa o "Metas" âmbar. O fim de semana e o feriado da unidade aparecem marcados.
+ * Esc) com mudança pergunta se descarta (6.207). Com erro, o calendário continua aberto com a frase do servidor. O "+" para quando a soma das metas chega à cota disponível, a do mês mais a sobra recebida do mês anterior (6.259); a soma que já passou dela (cópia do
+ * mês anterior, cota reduzida ou sobra que encolheu depois) só deixa o "Metas" âmbar. O fim de semana e o feriado da unidade aparecem marcados.
  */
 export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota: Cota & { id: string } }) {
   const queryClient = useQueryClient();
@@ -185,7 +185,7 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
               <p className="font-cond text-nome font-semibold">{cota.servico}</p>
               <p className="text-apoio text-apagado">{mesPorExtenso(cota.mes)}</p>
             </div>
-            <span className={cn('text-corpo font-medium', soma > cota.quantidade ? 'text-pendencia' : 'text-apagado')}>{`Metas: ${soma} de ${cota.quantidade}`}</span>
+            <span className={cn('text-corpo font-medium', soma > cota.disponivel ? 'text-pendencia' : 'text-apagado')}>{`Metas: ${soma} de ${cota.disponivel}${cota.sobra ? ` (${cota.quantidade} do mês + ${cota.sobra.quantidade} de ${nomeDoMes(cota.sobra.mes)})` : ''}`}</span>
           </div>
           <Button type="button" size="sm" variant="secundario" disabled={copiando || salvando} onClick={() => void copiarDoMesAnterior()}>
             Copiar do mês anterior
@@ -202,7 +202,7 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
                     {semana.map((data, j) => (data ? <Dia key={data} data={data} meta={rascunho[data]?.minimo ?? 0} cor={cota.cor} feriado={feriadoDe.get(data)} escolhido={escolhido === data} aoEscolher={() => setEscolhido((atual) => (atual === data ? null : data))} /> : <span key={`b${j}`} />))}
                   </div>
                   {escolhido && semana.includes(escolhido) && (
-                    <ControleDoDia data={escolhido} dia={rascunho[escolhido]} falta={Math.max(0, cota.quantidade - soma)} feriado={feriadoDe.get(escolhido)} aoMudarMeta={(n) => mudarMeta(escolhido, n)} aoMudarMaximo={(t) => mudarMaximo(escolhido, t)} aoSairDoMaximo={() => acertarMaximo(escolhido)} />
+                    <ControleDoDia data={escolhido} dia={rascunho[escolhido]} falta={Math.max(0, cota.disponivel - soma)} feriado={feriadoDe.get(escolhido)} aoMudarMeta={(n) => mudarMeta(escolhido, n)} aoMudarMaximo={(t) => mudarMaximo(escolhido, t)} aoSairDoMaximo={() => acertarMaximo(escolhido)} />
                   )}
                 </div>
               ))}
