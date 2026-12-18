@@ -351,3 +351,81 @@ describe('o serviço sempre na placa (6.243, item 217)', () => {
     expect(within(dialogo).queryByRole('combobox')).toBeNull();
   });
 });
+
+// 6.260 (item 225): o serviço vira uma etiqueta DENTRO da placa, na ponta direita, na cor do serviço (a do cadastro, ajustada pelo contraste). Fixa (um serviço) não recebe o clique; com troca, um select
+// transparente a cobre. A etiqueta é irmã do botão da placa (botão dentro de botão não vale), e a placa reserva o espaço dela. Sem etiqueta numa faixa de um serviço (6.243).
+describe('o serviço como etiqueta na placa (6.260, item 225)', () => {
+  const pronto = { servicoId: 's-pronto', turnoId: 't-pronto', nome: 'Pronto', cor: '#2F8F5B' };
+  const jes = { servicoId: 's2', turnoId: 't-jes', nome: 'JES', cor: '#6E56A8' };
+  const FAIXA = {
+    consideraVoluntariado: false,
+    aptos: [
+      { ...pessoa('fixo', 'FIXOPRONTO', 2), servicos: [pronto] },
+      { ...pessoa('dois', 'DOISSERV', 3), servicos: [pronto, jes] },
+      { ...pessoa('nomelongo', 'NOMECOMPRIDOSEMFIMMESMO', 4), servicos: [jes, pronto] },
+    ],
+    acumular: [], emChoque: [], fora: [],
+  };
+  const itemDe = (dialogo: HTMLElement, nome: string) => within(dialogo).getByRole('button', { name: new RegExp(nome) }).closest('li')!;
+
+  it('a etiqueta fixa fica dentro do item, fora do botão da placa, na cor do serviço, sem receber o clique; a placa reserva o espaço dela', async () => {
+    const { dialogo } = await abrirVaga(FAIXA);
+    const placa = await within(dialogo).findByRole('button', { name: /FIXOPRONTO/ });
+    const item = placa.closest('li')!;
+    const etiqueta = within(item).getByLabelText('Serviço de FIXOPRONTO: Pronto');
+    expect(item.className).toContain('relative');
+    expect(placa.contains(etiqueta)).toBe(false);
+    expect(item).toContainElement(etiqueta);
+    expect(etiqueta).toHaveTextContent('Pronto');
+    // a cor do cadastro, ajustada para dar contraste (corLegivel): fundo e texto próprios, e o clique passa para a placa (pointer-events-none)
+    expect(etiqueta.style.backgroundColor).not.toBe('');
+    expect(etiqueta.style.color).not.toBe('');
+    expect(etiqueta.className).toContain('pointer-events-none');
+    expect(placa.className).toContain('pr-32');
+  });
+
+  it('com troca: o select cobre a etiqueta (fica fora do botão), a setinha aparece, trocar e depois tocar na placa escala no serviço trocado', async () => {
+    const { f, dialogo } = await abrirVaga(FAIXA, { 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: ESCALA } });
+    const placa = await within(dialogo).findByRole('button', { name: /DOISSERV/ });
+    const item = placa.closest('li')!;
+    const seletor = within(item).getByRole('combobox', { name: 'Serviço de DOISSERV' });
+    expect(placa.contains(seletor)).toBe(false);
+    expect(seletor.className).toContain('opacity-0');
+    expect(seletor.parentElement!.querySelector('svg')).not.toBeNull();
+    expect(seletor).toHaveValue('t-pronto');
+    await userEvent.selectOptions(seletor, 't-jes');
+    // trocar o serviço não escala
+    expect(f.mock.calls.some(([e, init]) => init?.method === 'POST' && String(e).includes('/alocacoes'))).toBe(false);
+    expect(within(item).getByRole('combobox', { name: 'Serviço de DOISSERV' }).parentElement).toHaveTextContent('JES');
+    await userEvent.click(placa);
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toMatchObject({ militarId: 'm-dois', turnoId: 't-jes' }));
+  });
+
+  it('o nome comprido não fica embaixo da etiqueta com troca: a placa reserva a largura dela e o nome quebra na própria placa', async () => {
+    const { dialogo } = await abrirVaga(FAIXA);
+    const placa = await within(dialogo).findByRole('button', { name: /NOMECOMPRIDO/ });
+    expect(placa.className).toContain('pr-32');
+    expect(placa.className).toContain('w-full');
+    // a etiqueta tem largura máxima, e o nome do serviço corta com reticências dentro dela
+    const caixa = itemDe(dialogo, 'NOMECOMPRIDO').querySelector('[data-etiqueta-do-servico]')!;
+    expect(caixa.className).toContain('max-w-28');
+    expect(caixa.querySelector('.truncate')).not.toBeNull();
+  });
+
+  it('numa faixa de um serviço só, nem etiqueta nem caixa (6.243)', async () => {
+    const { dialogo } = await abrirVaga({ consideraVoluntariado: false, aptos: [{ ...pessoa('so', 'SOUMSERVICO', 2), servicos: [pronto] }], acumular: [], emChoque: [], fora: [] });
+    const placa = await within(dialogo).findByRole('button', { name: /SOUMSERVICO/ });
+    expect(placa.closest('li')!.querySelector('[data-etiqueta-do-servico]')).toBeNull();
+    expect(within(dialogo).queryByRole('combobox')).toBeNull();
+    expect(placa.className).not.toContain('pr-32');
+  });
+
+  it('"Acumular" no texto da placa e "Acumular mesmo assim" no nome acessível, quando a chave está desmarcada', async () => {
+    const { dialogo } = await abrirVaga(COM_CHAVE);
+    await userEvent.click(await within(dialogo).findByRole('checkbox', { name: CHAVE }));
+    const roxo = grupo(dialogo, 'Acumulando').getByRole('button', { name: /ROXO/ });
+    expect(roxo.querySelector('[aria-hidden]')).toHaveTextContent('Acumular');
+    expect(roxo.querySelector('[aria-hidden]')!.textContent).toBe('Acumular');
+    expect(roxo).toHaveAccessibleName(/^Acumular mesmo assim:\s*SD\s*ROXO/);
+  });
+});

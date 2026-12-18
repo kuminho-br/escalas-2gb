@@ -10,7 +10,6 @@ import { GrupoRecolhivel } from '@/componentes/GrupoRecolhivel';
 import { FAIXA_DE_NOTA_NO_CARTAO, NotaNaLista, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
-import { Selecao } from '@/componentes/Selecao';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
@@ -18,6 +17,7 @@ import { frasesDeFora, livreNaChave } from '@/lib/escala';
 import { hoje } from '@/lib/meses';
 import { correspondeABusca } from '@/lib/texto';
 import type { VagaDaTela } from './CardDaGuarnicao';
+import { EtiquetaDoServico } from './EtiquetaDoServico';
 import { ItemEmChoque } from './ItemEmChoque';
 import { Espera } from '@/componentes/resposta/Espera';
 
@@ -128,14 +128,16 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
     // 6.253: o cartão diz "Escolher", como os outros; o nome acessível continua "Escalar mesmo assim" (quem não marcou o voluntariado)
     const mesmoAssimAqui = mesmoAssimNeste(turnoId);
     const marca = marcas[c.militarId];
+    // 6.260: o serviço é uma etiqueta dentro da placa (a ponta direita); numa faixa de um serviço só, nem etiqueta nem caixa (6.243); a placa reserva o espaço dela para o nome nunca ficar embaixo
+    const comEtiqueta = servicos.length > 1 || faixaTemMaisDeUmServico;
     return (
-      <li key={c.militarId} className="flex flex-wrap items-center gap-2">
+      <li key={c.militarId} className="relative">
         <button
           type="button"
           disabled={salvando}
           data-faixa-de-nota={marca ? '' : undefined}
           onClick={() => void escolher(c.militarId, turnoId, `${c.posto} ${c.nomeGuerra}`)}
-          className={cn('flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border border-linha px-3 py-2 text-left hover:bg-accent disabled:opacity-60', marca && FAIXA_DE_NOTA_NO_CARTAO)}
+          className={cn('flex w-full min-w-0 flex-wrap items-baseline gap-x-2 rounded-md border border-linha px-3 py-2 text-left hover:bg-accent disabled:opacity-60', marca && FAIXA_DE_NOTA_NO_CARTAO, comEtiqueta && 'pr-32')}
         >
           {/* o cartão diz "Escolher"; o leitor de tela ouve "Escalar mesmo assim" na frente do resto (a matrícula, a equipe, a nota), que continua sendo lido */}
           {mesmoAssimAqui && <span className="sr-only">Escalar mesmo assim: </span>}
@@ -152,16 +154,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
           {/* a primeira nota dentro do cartão, depois de um fio (6.253): o clique no cartão segue escalando */}
           <NotaNaLista marca={marca} hoje={dia0} noCartao />
         </button>
-        {servicos.length === 1 && faixaTemMaisDeUmServico && (
-          <span role="img" aria-label={`Serviço de ${c.nomeGuerra}: ${servicos[0]!.nome}`} className="flex h-(--altura-controle) w-28 shrink-0 items-center rounded-controle border border-encaixe bg-superficie px-3 text-corpo">
-            <span className="truncate">{servicos[0]!.nome}</span>
-          </span>
-        )}
-        {servicos.length > 1 && (
-          <Selecao aria-label={`Serviço de ${c.nomeGuerra}`} value={turnoId} onChange={(e) => setTurnoDe({ ...turnoDe, [c.militarId]: e.target.value })} className="w-28">
-            {servicos.map((s) => <option key={s.turnoId} value={s.turnoId}>{s.nome}</option>)}
-          </Selecao>
-        )}
+        {comEtiqueta && <EtiquetaDoServico servicos={servicos} turnoId={turnoId} aoTrocar={(t) => setTurnoDe({ ...turnoDe, [c.militarId]: t })} nome={c.nomeGuerra} />}
       </li>
     );
   };
@@ -217,11 +210,13 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
                       onClick={() => void acumulando(c.alocacaoId)}
                       className={cn('flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border border-linha px-3 py-2 text-left hover:bg-accent disabled:opacity-60', marcas[c.militarId] && FAIXA_DE_NOTA_NO_CARTAO)}
                     >
+                      {/* 6.260: o cartão diz "Acumular"; o nome acessível segue "Acumular mesmo assim" (quem não marcou o voluntariado), na frente do resto, como no "Escolher" (6.253) */}
+                      {mesmoAssim && <span className="sr-only">Acumular mesmo assim: </span>}
                       <span className="text-xs text-apagado">{c.posto}</span>
                       <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
                       <span className="text-xs text-apagado">{c.matricula}</span>
                       <span className="text-xs text-apagado">hoje em {c.vaga}</span>
-                      <span className="ml-auto text-apoio font-medium text-vinho-texto">{mesmoAssim ? 'Acumular mesmo assim' : 'Acumular'}</span>
+                      <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden>Acumular</span>
                       <NotaNaLista marca={marcas[c.militarId]} hoje={dia0} noCartao />
                     </button>
                   </li>

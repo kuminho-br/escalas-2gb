@@ -306,8 +306,8 @@ describe('Escolher militar', () => {
     // uma consulta para a lista toda
     expect(chamadasA(f, ROTA_MARCAS)).toBe(1);
     expect((corpoEnviado(f, ROTA_MARCAS) as { militarIds: string[] }).militarIds).toEqual(['m-bravo', 'm-dantas', 'm-zulu']);
-    // a seleção de serviço fica centrada na altura do cartão (o item alinha no centro, e a nota agora é do cartão)
-    expect(itemZulu.className).toContain('items-center');
+    // a etiqueta do serviço (6.260) é irmã do cartão, posicionada no meio da altura dele (top-1/2): o item é o contêiner relativo
+    expect(itemZulu.className).toContain('relative');
     // nada bloqueia: clicar na própria nota é clicar no cartão, e escala
     await userEvent.click(zulu.querySelector('[data-nota-na-lista]')!);
     await waitFor(() => expect(chamadasA(f, 'POST /api/escalas/e1/alocacoes')).toBe(1));

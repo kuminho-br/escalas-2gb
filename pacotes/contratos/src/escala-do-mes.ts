@@ -197,12 +197,12 @@ export type Candidato = {
   /** só em quem não marcou o voluntariado neste horário, numa vaga de serviço que considera o voluntariado (6.174): `servicos` traz os serviços em que só falta isso; sem o campo, marcou (ou o serviço não considera) */
   voluntario?: false;
   /** serviços da escala em que ele pode entrar nesta faixa, na ordem da escala */
-  servicos: { servicoId: string; turnoId: string; nome: string }[];
+  servicos: { servicoId: string; turnoId: string; nome: string; /** a cor do cadastro do serviço (6.260): a etiqueta na placa */ cor?: string }[];
   /**
    * Só em quem já é livre em algum serviço (`servicos`) e tem também turnos em que só falta o voluntariado (6.221): o militar do Pronto, que não considera o voluntariado, e o JES, que considera. Com a chave
    * "Marcaram o voluntariado" desmarcada, a tela o mostra também nesses (o JES com "Escalar mesmo assim"); com ela marcada, vale só `servicos`. Sem o campo, não há esses turnos.
    */
-  servicosSemVoluntariado?: { servicoId: string; turnoId: string; nome: string }[];
+  servicosSemVoluntariado?: { servicoId: string; turnoId: string; nome: string; cor?: string }[];
 };
 
 /**
@@ -235,7 +235,7 @@ export type ChoqueDoCandidato =
   | { tipo: 'expediente'; data: string; podeResolver: boolean };
 
 /** Quem só não pode porque choca: cada serviço da faixa em que o choque acontece traz o seu choque (o Saldo pode tirar do expediente; o Pronto, não). */
-export type CandidatoEmChoque = Omit<Candidato, 'servicos'> & { servicos: { servicoId: string; turnoId: string; nome: string; choque: ChoqueDoCandidato }[] };
+export type CandidatoEmChoque = Omit<Candidato, 'servicos'> & { servicos: { servicoId: string; turnoId: string; nome: string; cor?: string; choque: ChoqueDoCandidato }[] };
 
 export type Candidatos = {
   aptos: Candidato[];

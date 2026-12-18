@@ -6,7 +6,6 @@ import { consultaTrocas, trocar } from '@/api/escala-do-mes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { GrupoRecolhivel } from '@/componentes/GrupoRecolhivel';
 import { FAIXA_DE_NOTA_NA_LISTA, FAIXA_DE_NOTA_NO_CARTAO, NotaNaLista, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
-import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
@@ -16,6 +15,7 @@ import { frasesDeFora, listaComE, livreNaChave } from '@/lib/escala';
 import { hoje } from '@/lib/meses';
 import { correspondeABusca } from '@/lib/texto';
 import { Espera } from '@/componentes/resposta/Espera';
+import { EtiquetaDoServico } from '@/componentes/escala-do-mes/EtiquetaDoServico';
 import { ItemEmChoque } from '@/componentes/escala-do-mes/ItemEmChoque';
 
 type Escolha =
@@ -106,25 +106,23 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
     const escolhido = turnoDe[c.militarId];
     const turnoId = escolhido && servicos.some((s) => s.turnoId === escolhido) ? escolhido : servicos[0]!.turnoId;
     const semVol = mesmoAssim(turnoId);
+    // 6.260: o serviço (quando dá para trocar) é uma etiqueta dentro da placa, na ponta direita; a placa reserva o espaço dela
+    const comEtiqueta = servicos.length > 1;
     return (
-      <li key={c.militarId} className="flex flex-wrap items-center gap-2">
+      <li key={c.militarId} className="relative">
         <button
           type="button"
           data-impede={impede === c.militarId ? '' : undefined}
           data-faixa-de-nota={marcas[c.militarId] ? '' : undefined}
           onClick={() => { setErro(null); setEscolha({ tipo: 'livre', livre: c, turnoId, semVoluntariado: semVol }); }}
-          className={`flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border px-3 py-2 text-left hover:bg-accent ${impede === c.militarId ? 'border-alerta ring-2 ring-alerta' : 'border-linha'} ${marcas[c.militarId] ? FAIXA_DE_NOTA_NO_CARTAO : ''}`}
+          className={`flex w-full min-w-0 flex-wrap items-baseline gap-x-2 rounded-md border px-3 py-2 text-left hover:bg-accent ${impede === c.militarId ? 'border-alerta ring-2 ring-alerta' : 'border-linha'} ${marcas[c.militarId] ? FAIXA_DE_NOTA_NO_CARTAO : ''} ${comEtiqueta ? 'pr-32' : ''}`}
         >
           <span className="text-xs text-apagado">{c.posto}</span>
           <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
           <span className="text-xs text-apagado">{c.equipe ?? 'ADM'}</span>
           <NotaNaLista marca={marcas[c.militarId]} hoje={dia0} noCartao />
         </button>
-        {servicos.length > 1 && (
-          <Selecao aria-label={`Serviço de ${c.nomeGuerra}`} value={turnoId} onChange={(e) => setTurnoDe({ ...turnoDe, [c.militarId]: e.target.value })} className="w-28">
-            {servicos.map((s) => <option key={s.turnoId} value={s.turnoId}>{s.nome}</option>)}
-          </Selecao>
-        )}
+        {comEtiqueta && <EtiquetaDoServico servicos={servicos} turnoId={turnoId} aoTrocar={(t) => setTurnoDe({ ...turnoDe, [c.militarId]: t })} nome={c.nomeGuerra} />}
       </li>
     );
   };
