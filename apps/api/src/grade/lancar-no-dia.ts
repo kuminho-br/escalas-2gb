@@ -4,7 +4,7 @@
 import { FRASE_NADA_LANCADO, textoFaixa, type FalhaDoDia, type NovasAlocacoesDoDia } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { escalar, escalarSemEscala, Recusa, UsaEscala } from '../escala/alocacoes.ts';
-import { JA_ESCALADO } from '../escala/elegibilidade.ts';
+import { BLOCO_DE_PJES, DESCANSO_DO_PJES, JA_ESCALADO } from '../escala/elegibilidade.ts';
 
 /** Lançada para desfazer a transação: carrega as falhas para a rota responder 409. */
 export class NadaLancado extends Error {
@@ -27,6 +27,13 @@ async function qualTurno(tx: Consulta, turnoId: string): Promise<Turno> {
 
 /** Os dois turnos se tocam no mesmo dia (o que passa da meia-noite vai até o dia seguinte)? */
 const sobrepoe = (a: Turno, b: Turno) => a.inicio < b.fim && b.inicio < a.fim;
+
+/** A distância entre dois turnos (0 quando se tocam): para achar, entre os itens do pedido, o que está mais perto do que falhou. */
+const distancia = (a: Turno, b: Turno) => (sobrepoe(a, b) ? 0 : Math.min(Math.abs(b.inicio - a.fim), Math.abs(a.inicio - b.fim)));
+
+/** Os choques que a conferência dá sem dizer com quem: no pedido, o "com quem" é um dos itens anteriores. */
+const CHOQUE_DE_HORARIO = new Set([JA_ESCALADO, 'Choque de horário']);
+const DESCANSO_OU_BLOCO = new Set([DESCANSO_DO_PJES, BLOCO_DE_PJES]);
 
 /**
  * Aplica os itens na ordem. Devolve os ids das alocações criadas ou movidas (na ordem do pedido) ou, se algum item foi recusado, as falhas (e o que gravou fica na transação: quem chama a desfaz).
@@ -60,15 +67,12 @@ export async function lancarNoDia(
       await tx.query('release savepoint item_do_dia');
       const este = await qualTurno(tx, it.turnoId);
       let motivo = e.message;
-      // "Já escalado neste horário" não diz com quem: quando o outro é um item anterior do mesmo pedido, a frase diz os dois
-      if (motivo === JA_ESCALADO) {
-        for (const i of passaram) {
-          const outro = await qualTurno(tx, itens[i]!.turnoId);
-          if (sobrepoe(outro, este)) {
-            motivo = `${outro.servico} ${outro.faixa} com ${este.servico} ${este.faixa} no mesmo dia`;
-            break;
-          }
-        }
+      // o choque não diz com quem: quando o outro é um item anterior do mesmo pedido, a frase diz os dois (o choque de horário), ou os dois e a regra (o descanso e o bloco do PJES, que não se tocam)
+      if ((CHOQUE_DE_HORARIO.has(motivo) || DESCANSO_OU_BLOCO.has(motivo)) && passaram.length) {
+        const anteriores = await Promise.all(passaram.map((i) => qualTurno(tx, itens[i]!.turnoId)));
+        const perto = anteriores.map((t) => ({ t, d: distancia(t, este) })).sort((x, y) => x.d - y.d)[0]!;
+        if (CHOQUE_DE_HORARIO.has(motivo) && perto.d === 0) motivo = `${perto.t.servico} ${perto.t.faixa} com ${este.servico} ${este.faixa} no mesmo dia`;
+        else if (DESCANSO_OU_BLOCO.has(motivo)) motivo = `${perto.t.servico} ${perto.t.faixa} com ${este.servico} ${este.faixa}: ${motivo}`;
       }
       falhas.push({ indice, servico: este.servico, faixa: este.faixa, motivo });
     }

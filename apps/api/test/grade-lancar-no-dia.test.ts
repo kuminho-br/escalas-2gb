@@ -95,6 +95,15 @@ describe('lançar várias alocações do dia, tudo ou nada (6.261)', () => {
     expect(await doBanco('DOIS')).toEqual([]);
   });
 
+  it('o choque entre faixas diferentes que se cruzam também diz os dois serviços: Pronto 08h–20h com Cursinho 16h–20h', async () => {
+    const r = await lancar('DOIS', [item('Pronto'), item('Cursinho')]);
+    expect(r.status).toBe(409);
+    const corpo = (await r.json()) as RecusaDoDia;
+    expect(corpo.falhas).toHaveLength(1);
+    expect(corpo.falhas[0]).toMatchObject({ indice: 1, servico: 'Cursinho', faixa: '16h–20h', motivo: 'Pronto 08h–20h com Cursinho 16h–20h no mesmo dia' });
+    expect(await doBanco('DOIS')).toEqual([]);
+  });
+
   it('a falha no último de três itens desfaz os anteriores: os dois primeiros não ficam gravados', async () => {
     const r = await lancar('TRES', [item('Bioma'), item('Pronto', 'b'), item('Pronto', 'b')]);
     expect(r.status).toBe(409);
@@ -178,7 +187,7 @@ describe('lançar várias alocações do dia, tudo ou nada (6.261)', () => {
     expect(await doBanco('UNO')).toEqual([]);
   });
 
-  it('o militar de outra seção ou inexistente: 404', async () => {
+  it('o militar inexistente: 404', async () => {
     const r = await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/grade/${MES}/militares/00000000-0000-4000-8000-000000000000/dias/${DIA}/alocacoes`, { itens: [item('Bioma')] });
     expect(r.status).toBe(404);
   });
@@ -203,10 +212,10 @@ describe('o tráfego do lançamento de vários', () => {
     return medida;
   };
 
-  it('cresce por item e não por militar da unidade: 3 itens leem no máximo 3 vezes o que 1 item lê, e 40 militares a mais na unidade não mudam as consultas nem passam de 500 linhas lidas', async () => {
+  it('cresce por item e não por militar da unidade: 2 itens leem no máximo 2 vezes o que 1 item lê, e 40 militares a mais na unidade não mudam as consultas nem passam de 500 linhas lidas', async () => {
     const um = await medir('UNO', [item('Bioma')]);
-    const tres = await medir('DOIS', [item('Bioma'), item('Pronto', 'b'), item('JES', 'a')].slice(0, 2));
-    expect(tres.consultas).toBeLessThanOrEqual(um.consultas * 3);
+    const dois = await medir('DOIS', [item('Bioma'), item('Pronto', 'b')]);
+    expect(dois.consultas).toBeLessThanOrEqual(um.consultas * 2);
     for (let k = 0; k < 40; k++) await criar(`EXTRA${k}`);
     const comMais = await medir('UNO', [item('Bioma')]);
     expect(comMais.consultas).toBe(um.consultas);
