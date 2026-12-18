@@ -7,7 +7,7 @@ import { consultaEstrutura, consultaTiposDeUnidade } from '@/api/estrutura';
 import { CompetenciasDaUnidade } from '@/componentes/configuracoes/CompetenciasDaUnidade';
 import { ExcluirUnidade, ExtinguirUnidade, MoverUnidade, NovaUnidadeAbaixo, RenomearUnidade } from '@/componentes/configuracoes/AcoesDaEstrutura';
 import { EnderecoDaUnidade } from '@/componentes/configuracoes/EnderecoDaUnidade';
-import { EseDaUnidade, unidadeTemEquivalenciaNoEse } from '@/componentes/configuracoes/EseDaUnidade';
+import { EseDaUnidade } from '@/componentes/configuracoes/EseDaUnidade';
 import { PlanilhaDaEstrutura } from '@/componentes/configuracoes/PlanilhaDaEstrutura';
 import { Campo } from '@/componentes/Campo';
 import { EscolherUnidade } from '@/componentes/EscolherUnidade';
@@ -105,8 +105,8 @@ export function Estrutura({ raizes, unidadeDoCabecalho }: { raizes: UnidadeDeTra
               {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'nova', no })}>Nova unidade abaixo</DropdownMenuItem>}
               {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'renomear', no })}>Renomear</DropdownMenuItem>}
               {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'endereco', no })}>Endereço</DropdownMenuItem>}
-              {/* 6.264.1: a OME do ESE é do Grupamento e o Ponto-base é da Seção: as outras unidades não têm o que marcar, e quem só consulta não vê a opção (como no Endereço) */}
-              {no.podeEditar && unidadeTemEquivalenciaNoEse(no) && <DropdownMenuItem onSelect={() => setAcao({ qual: 'ese', no })}>Equivalência no ESE</DropdownMenuItem>}
+              {/* 6.264.1: a equivalência da unidade no ESE (OME e Ponto-base); quem só consulta não vê a opção (como no Endereço) */}
+              {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'ese', no })}>Equivalência no ESE</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => setAcao({ qual: 'competencias', no })}>Competências</DropdownMenuItem>
               {no.podeReorganizar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'mover', no })}>Mover para…</DropdownMenuItem>}
               {no.podeReorganizar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'extinguir', no })}>Extinguir</DropdownMenuItem>}

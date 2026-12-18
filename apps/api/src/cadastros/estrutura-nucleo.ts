@@ -18,8 +18,6 @@ export const MSG_RAIZ_NAO_EXCLUI = 'A unidade raiz não é excluída.';
 export const MSG_EXTINTA = 'Esta unidade foi extinta: escolha uma em vigor.';
 export const MSG_TIPO = 'Escolha o tipo.';
 export const MSG_NAO_ENCONTRADA = 'Unidade não encontrada.';
-export const MSG_TIPO_COM_OME = 'Esta unidade tem a OME do ESE marcada, que só vale no Grupamento. Tire a marca antes de mudar o tipo.';
-export const MSG_TIPO_COM_PONTO_BASE = 'Esta unidade tem o Ponto-base do ESE marcado, que só vale na Seção. Tire a marca antes de mudar o tipo.';
 export const MSG_FIM_ANTES = 'A unidade não pode terminar antes de começar.';
 export const msgSiglaRepetida = (sigla: string, cima: string) => `Já existe ${sigla} abaixo de ${cima}.`;
 
@@ -95,12 +93,6 @@ export async function alterarUnidade(c: Consulta, usuarioId: string, hoje: strin
     maeId = destino.valor.id;
   }
   if (d.tipo !== undefined && !(await tipoExiste(c, d.tipo))) return falha(400, MSG_TIPO, { campos: { tipo: MSG_TIPO } });
-  // 6.264.1: a OME do ESE só vale no Grupamento e o Ponto-base só na Seção; o tipo não muda com a marca posta
-  if (d.tipo !== undefined) {
-    const marcas = (await c.query<{ ome: boolean; ponto: boolean }>('select ese_ome_id is not null as ome, ese_ponto_base_id is not null as ponto from unidade where id = $1', [un.id])).rows[0]!;
-    const recusa = marcas.ome && d.tipo !== 'grupamento' ? MSG_TIPO_COM_OME : marcas.ponto && d.tipo !== 'secao' ? MSG_TIPO_COM_PONTO_BASE : null;
-    if (recusa) return falha(409, recusa, { campos: { tipo: recusa } });
-  }
   // a unidade é lida de novo, já travada: renomear não desfaz um "mover" que outra pessoa fez entre a leitura de cima e esta gravação
   const atual = (await c.query<{ mae_id: string | null; sigla: string }>('select mae_id, sigla from unidade where id = $1 for update', [un.id])).rows[0]!;
   const maeEfetiva = muda ? maeId : atual.mae_id;

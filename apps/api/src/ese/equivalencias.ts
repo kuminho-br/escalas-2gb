@@ -24,8 +24,6 @@ import { carregarFicha } from '../cadastros/guarnicoes.ts';
 import { MSG_NAO_ENCONTRADA, unidadePorId } from '../cadastros/estrutura-nucleo.ts';
 
 type Ctx = Context<AmbienteApi>;
-const MSG_OME_FORA_DO_GRUPAMENTO = 'A OME do ESE só vale numa unidade do tipo Grupamento.';
-const MSG_PONTO_BASE_FORA_DA_SECAO = 'O Ponto-base do ESE só vale numa unidade do tipo Seção.';
 const MSG_ITEM_NAO_EXISTE = 'Este item do ESE não existe mais. Recarregue a tela e escolha de novo.';
 
 /**
@@ -52,7 +50,7 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
     return negado ? { resposta: negado } : { unidadeId };
   }
 
-  // a unidade: a OME (só no Grupamento) e o Ponto-base (só na Seção). O PATCH da unidade pede nível de gestão nela; esta rota pede o mesmo
+  // a unidade: a OME e o Ponto-base, em qualquer unidade (nenhuma regra do sistema prende o tipo da unidade). O PATCH da unidade pede nível de gestão nela; esta rota pede o mesmo
   r.put('/unidades/:id/ese', async (c) => {
     const banco = c.get('banco');
     const un = await unidadePorId(banco, c.req.param('id'), hojeRecife());
@@ -63,9 +61,7 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
     const corpo = await lerCorpo(c, EquivalenciaDaUnidade);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
-    const atual = (await banco.query<{ tipo: string; ome: string | null; ponto: string | null }>('select tipo, ese_ome_id as ome, ese_ponto_base_id as ponto from unidade where id = $1', [un.id])).rows[0]!;
-    if (d.omeId && atual.tipo !== 'grupamento') return c.json({ erro: MSG_OME_FORA_DO_GRUPAMENTO, campos: { omeId: MSG_OME_FORA_DO_GRUPAMENTO } }, 400);
-    if (d.pontoBaseId && atual.tipo !== 'secao') return c.json({ erro: MSG_PONTO_BASE_FORA_DA_SECAO, campos: { pontoBaseId: MSG_PONTO_BASE_FORA_DA_SECAO } }, 400);
+    const atual = (await banco.query<{ ome: string | null; ponto: string | null }>('select ese_ome_id as ome, ese_ponto_base_id as ponto from unidade where id = $1', [un.id])).rows[0]!;
     const recusa = (d.omeId !== undefined && (await recusaDaEscolha(c, banco, d.omeId, 'ome', atual.ome, 'omeId'))) || (d.pontoBaseId !== undefined && (await recusaDaEscolha(c, banco, d.pontoBaseId, 'ponto_base', atual.ponto, 'pontoBaseId')));
     if (recusa) return recusa;
     try {

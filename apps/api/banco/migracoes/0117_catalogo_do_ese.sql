@@ -1,6 +1,6 @@
 -- Entrega 6.264.1: o catálogo do ESE (o sistema antigo de escalas do CBMPE) e as equivalências nos cadastros. É a primeira metade da exportação da escala para o ESE (a 6.264.2 usa estes campos).
 --  - `ese_item`: uma opção de lista do ESE (OME, Ponto-base, Grupo, Lançamento, Categoria, Turno, Função), do administrador. O lançamento aponta para o grupo e a função aponta para o lançamento.
---  - os campos de equivalência, vazios por padrão (vazio quer dizer "não vai ao ESE"): `unidade.ese_ome_id` (só no Grupamento) e `unidade.ese_ponto_base_id` (só na Seção), `guarnicao.ese_lancamento_id`,
+--  - os campos de equivalência, vazios por padrão (vazio quer dizer "não vai ao ESE"): `unidade.ese_ome_id` e `unidade.ese_ponto_base_id` (em qualquer unidade: o sistema não prende regra ao tipo da unidade), `guarnicao.ese_lancamento_id`,
 --    `servico.ese_categoria_id`, `turno.ese_turno_id`. O tipo do item tem de bater com o campo: um gatilho confere (não dá para `check` com subconsulta).
 --  - `guarnicao_funcao_ese`: a função do ESE de cada função de cada guarnição. Trocar o lançamento da guarnição NÃO apaga estas linhas: elas ficam guardadas e deixam de valer (a 6.264.2 as conta como faltando).
 --  - a carga inicial do catálogo (as opções levantadas pela SAC em 18/12/2026, `docs/ideias/ese.md`). Nenhuma equivalência é marcada aqui: isso é dado, e o escalante marca na tela.
@@ -56,21 +56,19 @@ alter table guarnicao add column if not exists ese_lancamento_id uuid references
 alter table servico add column if not exists ese_categoria_id uuid references ese_item (id);
 alter table turno add column if not exists ese_turno_id uuid references ese_item (id);
 
--- a OME só vale na unidade de tipo Grupamento e o Ponto-base só na Seção; a conferência roda quando o campo muda (ou quando o tipo da unidade muda com a marca posta)
+-- a OME e o Ponto-base podem estar em qualquer unidade (nenhuma regra prende o tipo da unidade); o gatilho só confere o tipo do item, quando o campo muda
 create or replace function ese_na_unidade_confere() returns trigger language plpgsql as $$
 begin
-  if new.ese_ome_id is not null and (tg_op = 'INSERT' or new.ese_ome_id is distinct from old.ese_ome_id or new.tipo is distinct from old.tipo) then
-    if not ese_item_do_tipo(new.ese_ome_id, 'ome') then raise exception 'O item do ESE não é do tipo certo para este campo.'; end if;
-    if new.tipo <> 'grupamento' then raise exception 'A OME do ESE só vale numa unidade do tipo Grupamento.'; end if;
+  if new.ese_ome_id is not null and not ese_item_do_tipo(new.ese_ome_id, 'ome') then
+    raise exception 'O item do ESE não é do tipo certo para este campo.';
   end if;
-  if new.ese_ponto_base_id is not null and (tg_op = 'INSERT' or new.ese_ponto_base_id is distinct from old.ese_ponto_base_id or new.tipo is distinct from old.tipo) then
-    if not ese_item_do_tipo(new.ese_ponto_base_id, 'ponto_base') then raise exception 'O item do ESE não é do tipo certo para este campo.'; end if;
-    if new.tipo <> 'secao' then raise exception 'O Ponto-base do ESE só vale numa unidade do tipo Seção.'; end if;
+  if new.ese_ponto_base_id is not null and not ese_item_do_tipo(new.ese_ponto_base_id, 'ponto_base') then
+    raise exception 'O item do ESE não é do tipo certo para este campo.';
   end if;
   return new;
 end $$;
 drop trigger if exists ese_na_unidade on unidade;
-create trigger ese_na_unidade before insert or update of ese_ome_id, ese_ponto_base_id, tipo on unidade
+create trigger ese_na_unidade before insert or update of ese_ome_id, ese_ponto_base_id on unidade
   for each row execute function ese_na_unidade_confere();
 
 create or replace function ese_na_guarnicao_confere() returns trigger language plpgsql as $$

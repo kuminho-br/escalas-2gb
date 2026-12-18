@@ -246,20 +246,18 @@ describe('o turno do ESE', () => {
 });
 
 describe('a OME e o Ponto-base da unidade', () => {
-  it('a OME numa seção é 400; no grupamento grava; o Ponto-base no grupamento é 400 e na seção grava', async () => {
+  it('qualquer unidade pode ter os dois (o tipo da unidade não importa); o item do tipo errado é 400', async () => {
     const ome = await item('ome', '2º GB - 2º GRUPAMENTO DE BOMBEIROS');
     const ponto = await item('ponto_base', '1ªSB / CARUARU');
-    const naSecao = await marcar('admin', `/api/unidades/${api.ids.secao}/ese`, { omeId: ome.id });
-    expect(naSecao.status).toBe(400);
-    expect((await naSecao.json()).erro).toBe('A OME do ESE só vale numa unidade do tipo Grupamento.');
-    const grava = await marcar('admin', `/api/unidades/${api.ids.gb}/ese`, { omeId: ome.id });
-    expect(grava.status).toBe(200);
-    expect(await grava.json()).toEqual({ omeId: ome.id, pontoBaseId: null });
-    expect((await marcar('admin', `/api/unidades/${api.ids.gb}/ese`, { pontoBaseId: ponto.id })).status).toBe(400);
-    expect(await (await marcar('admin', `/api/unidades/${api.ids.secao}/ese`, { pontoBaseId: ponto.id })).json()).toEqual({ omeId: null, pontoBaseId: ponto.id });
-    // a divisão não tem nenhum dos dois
-    expect((await marcar('admin', `/api/unidades/${divisao}/ese`, { omeId: ome.id })).status).toBe(400);
-    expect((await marcar('admin', `/api/unidades/${divisao}/ese`, { pontoBaseId: ponto.id })).status).toBe(400);
+    for (const unidade of [api.ids.gb, api.ids.secao, divisao]) {
+      const r = await marcar('admin', `/api/unidades/${unidade}/ese`, { omeId: ome.id, pontoBaseId: ponto.id });
+      expect(r.status).toBe(200);
+      expect(await r.json()).toEqual({ omeId: ome.id, pontoBaseId: ponto.id });
+    }
+    const errado = await marcar('admin', `/api/unidades/${api.ids.gb}/ese`, { omeId: ponto.id });
+    expect(errado.status).toBe(400);
+    expect((await errado.json()).erro).toBe('O item do ESE não é do tipo certo para este campo.');
+    for (const unidade of [api.ids.gb, api.ids.secao, divisao]) await marcar('admin', `/api/unidades/${unidade}/ese`, { omeId: null, pontoBaseId: null });
   });
 
   it('o campo que não vem não muda, null tira a marca, e a árvore da Estrutura traz os dois campos', async () => {
@@ -278,23 +276,18 @@ describe('a OME e o Ponto-base da unidade', () => {
     expect((await api.pedir('escalante', 'PATCH', `/api/unidades/${api.ids.secao}`, { nome: 'Nome novo' })).status).toBe(403);
     expect((await marcar('gestorGb', `/api/unidades/${api.ids.secao}/ese`, { pontoBaseId: ponto.id })).status).toBe(200);
     expect((await marcar('admin', '/api/unidades/00000000-0000-4000-8000-000000000000/ese', { omeId: null })).status).toBe(404);
-  });
-
-  it('mudar o tipo de uma unidade com a marca que só vale no tipo antigo é 409, e o banco também recusa', async () => {
-    const ponto = await item('ponto_base', '1ªSB / CARUARU');
-    await marcar('admin', `/api/unidades/${api.ids.secao}/ese`, { pontoBaseId: ponto.id });
-    const r = await api.pedir('admin', 'PATCH', `/api/unidades/${api.ids.secao}`, { tipo: 'divisao' });
-    expect(r.status).toBe(409);
-    expect((await r.json()).erro).toMatch(/Ponto-base/);
-    await expect(api.banco.query("update unidade set tipo = 'divisao' where id = $1", [api.ids.secao])).rejects.toThrow(/Ponto-base/);
     await marcar('admin', `/api/unidades/${api.ids.secao}/ese`, { pontoBaseId: null });
   });
 
-  it('o banco recusa o item do tipo errado e a unidade do tipo errado, sem passar pela rota', async () => {
+  it('o banco recusa o item do tipo errado, sem passar pela rota; mudar o tipo da unidade marcada não é recusado', async () => {
     const ponto = await item('ponto_base', '1ªSB / CARUARU');
     const categoria = await item('categoria', 'PRONTO');
-    await expect(api.banco.query('update unidade set ese_ponto_base_id = $2 where id = $1', [api.ids.gb, ponto.id])).rejects.toThrow(/só vale numa unidade do tipo Seção/);
     await expect(api.banco.query('update unidade set ese_ponto_base_id = $2 where id = $1', [api.ids.secao, categoria.id])).rejects.toThrow(/não é do tipo certo/);
+    await expect(api.banco.query('update unidade set ese_ome_id = $2 where id = $1', [api.ids.secao, ponto.id])).rejects.toThrow(/não é do tipo certo/);
+    await marcar('admin', `/api/unidades/${api.ids.secao}/ese`, { pontoBaseId: ponto.id });
+    expect((await api.pedir('admin', 'PATCH', `/api/unidades/${api.ids.secao}`, { tipo: 'divisao' })).status).toBe(200);
+    await api.pedir('admin', 'PATCH', `/api/unidades/${api.ids.secao}`, { tipo: 'secao' });
+    await marcar('admin', `/api/unidades/${api.ids.secao}/ese`, { pontoBaseId: null });
   });
 });
 

@@ -245,37 +245,34 @@ describe('a unidade: OME e Ponto-base (ESE)', () => {
   };
   const abrirMenu = async (sigla: string) => userEvent.click(await screen.findByRole('button', { name: `Ações de ${sigla}` }));
 
-  it('o Grupamento mostra "OME (ESE)" e escolher manda o PUT da unidade', async () => {
+  it('a janela da unidade traz "OME (ESE)" e "Ponto-base (ESE)", e escolher manda o PUT da unidade', async () => {
     const f = abrirEstrutura({ 'PUT /api/unidades/u-gb/ese': { status: 200, corpo: { omeId: 'ome1', pontoBaseId: null } } });
     await abrirMenu('2º GB');
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Equivalência no ESE' }));
-    const campo = await screen.findByLabelText('OME (ESE)');
-    expect(screen.queryByLabelText('Ponto-base (ESE)')).toBeNull();
-    await waitFor(() => expect(within(campo).getAllByRole('option').map((o) => o.textContent)).toEqual(['Não vai ao ESE', '2º GB - 2º GRUPAMENTO DE BOMBEIROS']));
-    await userEvent.selectOptions(campo, '2º GB - 2º GRUPAMENTO DE BOMBEIROS');
+    const ome = await screen.findByLabelText('OME (ESE)');
+    const ponto = screen.getByLabelText('Ponto-base (ESE)');
+    await waitFor(() => expect(within(ome).getAllByRole('option').map((o) => o.textContent)).toEqual(['Não vai ao ESE', '2º GB - 2º GRUPAMENTO DE BOMBEIROS']));
+    expect(within(ponto).getAllByRole('option').map((o) => o.textContent)).toEqual(['Não vai ao ESE', '1ªSB / CARUARU']);
+    await userEvent.selectOptions(ome, '2º GB - 2º GRUPAMENTO DE BOMBEIROS');
     await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-gb/ese')).toEqual({ omeId: 'ome1' }));
   });
 
-  it('a Seção mostra "Ponto-base (ESE)", e a Divisão não tem nenhum dos dois', async () => {
+  it('o tipo da unidade não importa: a Seção e a Divisão também oferecem os dois campos', async () => {
     const f = abrirEstrutura({ 'PUT /api/unidades/u-1sb/ese': { status: 200, corpo: { omeId: null, pontoBaseId: 'pb1' } } });
     await abrirMenu('1ª SB');
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Equivalência no ESE' }));
-    const campo = await screen.findByLabelText('Ponto-base (ESE)');
-    expect(screen.queryByLabelText('OME (ESE)')).toBeNull();
-    await waitFor(() => expect(within(campo).getAllByRole('option').map((o) => o.textContent)).toEqual(['Não vai ao ESE', '1ªSB / CARUARU']));
-    await userEvent.selectOptions(campo, '1ªSB / CARUARU');
+    const ponto = await screen.findByLabelText('Ponto-base (ESE)');
+    expect(screen.getByLabelText('OME (ESE)')).toBeInTheDocument();
+    await waitFor(() => expect(within(ponto).getAllByRole('option').length).toBe(2));
+    await userEvent.selectOptions(ponto, '1ªSB / CARUARU');
     await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/ese')).toEqual({ pontoBaseId: 'pb1' }));
     cleanup();
-    // a Divisão: o menu não oferece a equivalência
-    await abrirEstruturaDaDivisao();
-  });
-
-  async function abrirEstruturaDaDivisao() {
     abrirEstrutura();
     await abrirMenu('DA');
-    await screen.findByRole('menuitem', { name: 'Competências' });
-    expect(screen.queryByRole('menuitem', { name: 'Equivalência no ESE' })).toBeNull();
-  }
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Equivalência no ESE' }));
+    expect(await screen.findByLabelText('OME (ESE)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Ponto-base (ESE)')).toBeInTheDocument();
+  });
 
   it('quem só consulta a unidade não vê a opção no menu (como no Endereço)', async () => {
     abrirEstrutura({}, noDaArvore('u-gb', '2º GB', 'grupamento', { podeEditar: false, eseOmeId: 'ome1' }));

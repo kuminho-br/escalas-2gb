@@ -70,7 +70,7 @@ export type EdicaoItemDoEse = z.infer<typeof EdicaoItemDoEse>;
 export const EquivalenciaDoEse = z.object({ itemId: Id.nullable() }).strict();
 export type EquivalenciaDoEse = z.infer<typeof EquivalenciaDoEse>;
 
-/** A unidade: a OME (só no Grupamento) e o Ponto-base (só na Seção). O campo que não vem não muda; `null` tira a marca. */
+/** A unidade: a OME e o Ponto-base, em qualquer unidade. O campo que não vem não muda; `null` tira a marca. */
 export const EquivalenciaDaUnidade = z
   .object({ omeId: Id.nullable(), pontoBaseId: Id.nullable() })
   .partial()

@@ -34,7 +34,7 @@ export type NoDaArvore = {
   /** Último dia da unidade; null enquanto ela vale sem prazo. A unidade extinta há mais tempo não vem. */
   ate: string | null;
   filhas: NoDaArvore[];
-  /** 6.264.1: "OME (ESE)" (só no Grupamento) e "Ponto-base (ESE)" (só na Seção), do catálogo do ESE; nulos quando a unidade não vai ao ESE */
+  /** 6.264.1: "OME (ESE)" e "Ponto-base (ESE)", do catálogo do ESE; nulos quando a unidade não os tem */
   eseOmeId?: string | null;
   esePontoBaseId?: string | null;
   /** Quem olha renomeia esta unidade e cria unidades abaixo dela (nível de gestão nela ou acima). */
