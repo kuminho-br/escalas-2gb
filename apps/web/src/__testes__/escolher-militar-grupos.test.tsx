@@ -1,5 +1,5 @@
 import type { EscalaDoMes, LinhaEscala } from 'contratos';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mesAtual } from '@/lib/meses';
@@ -63,28 +63,52 @@ async function abrirVaga(candidatos: object, extra: Parameters<typeof simularApi
   return { f, dialogo: await screen.findByRole('dialog', { name: 'Escolher militar' }) };
 }
 const GRUPOS = ['Da unidade', 'Externos', 'Acumulando', 'Em choque'];
-// os grupos recolhíveis (6.189): o cabeçalho é o botão "{título} ({quantos})" e a região leva o nome do grupo
-const cabecalho = (dialogo: HTMLElement, titulo: string) => within(dialogo).getByRole('button', { name: new RegExp(`^${titulo} \\(\\d+\\)$`) });
-const grupo = (dialogo: HTMLElement, nome: string) => within(within(dialogo).getByRole('region', { name: nome }));
-const contagens = (dialogo: HTMLElement) => GRUPOS.map((g) => cabecalho(dialogo, g).textContent);
+// 6.260 (item 230): os grupos são abas; cada aba se chama "{título} ({quantos})". `grupo` leva à aba (o mouse apertado, como o Radix ouve) e devolve o painel dela, que é o único montado
+const cabecalho = (dialogo: HTMLElement, titulo: string) => within(dialogo).getByRole('tab', { name: new RegExp(`^${titulo} \\(\\d+\\)$`) });
+const grupo = (dialogo: HTMLElement, nome: string) => {
+  fireEvent.mouseDown(cabecalho(dialogo, nome), { button: 0 });
+  return within(within(dialogo).getByRole('tabpanel'));
+};
+const contagens = (dialogo: HTMLElement) => GRUPOS.map((g) => cabecalho(dialogo, g).getAttribute('aria-label'));
 const todos = (um: number) => GRUPOS.map((g) => `${g} (${um})`);
 const nomes = (dialogo: HTMLElement) => within(dialogo).queryAllByRole('listitem').map((li) => li.textContent);
 const aparece = (dialogo: HTMLElement, onde: string, nome: RegExp) => grupo(dialogo, onde).queryByText(nome) !== null;
 
 describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
-  it('os grupos são Da unidade, Externos, Acumulando e Em choque, todos abertos, cada um com a contagem; não há abas nem o grupo "Sem voluntariado" (6.189)', async () => {
+  it('os grupos são abas: Da unidade, Externos, Acumulando e Em choque, cada uma com a contagem; abre na primeira com alguém; não há o grupo "Sem voluntariado" (6.260, item 230)', async () => {
     const { dialogo } = await abrirVaga(COM_CHAVE);
     await within(dialogo).findByRole('button', { name: /ZULU/ });
-    expect(within(dialogo).queryByRole('tab')).toBeNull();
-    expect(within(dialogo).getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(GRUPOS);
-    for (const g of GRUPOS) expect(cabecalho(dialogo, g)).toHaveAttribute('aria-expanded', 'true');
-    // com a chave marcada (o padrão), a contagem é só de quem marcou
+    expect(within(dialogo).getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toEqual(todos(1));
+    expect(within(dialogo).queryByRole('region', { name: 'Sem voluntariado' })).toBeNull();
+    // com a chave marcada (o padrão), a contagem é só de quem marcou; abre na primeira aba com alguém (a da unidade)
+    expect(cabecalho(dialogo, 'Da unidade')).toHaveAttribute('aria-selected', 'true');
     expect(contagens(dialogo)).toEqual(todos(1));
-    // um grupo se fecha sem mexer nos outros
-    await userEvent.click(cabecalho(dialogo, 'Da unidade'));
-    expect(cabecalho(dialogo, 'Da unidade')).toHaveAttribute('aria-expanded', 'false');
+    // só a aba aberta mostra a lista; trocar de aba mostra a outra
+    expect(within(dialogo).queryByRole('button', { name: /EXTE/ })).toBeNull();
+    await userEvent.click(cabecalho(dialogo, 'Externos'));
+    expect(cabecalho(dialogo, 'Externos')).toHaveAttribute('aria-selected', 'true');
+    expect(within(dialogo).getByRole('button', { name: /EXTE/ })).toBeInTheDocument();
     expect(within(dialogo).queryByRole('button', { name: /ZULU/ })).toBeNull();
-    expect(grupo(dialogo, 'Externos').getByRole('button', { name: /EXTE/ })).toBeInTheDocument();
+  });
+
+  it('abre na primeira aba que tem alguém, e filtrar até zerar a aba aberta não a troca', async () => {
+    const { dialogo } = await abrirVaga({ ...SEM_CHAVE, aptos: [pessoa('exte', 'EXTE', 4, { externo: true })] });
+    await within(dialogo).findByRole('button', { name: /EXTE/ });
+    expect(cabecalho(dialogo, 'Externos')).toHaveAttribute('aria-selected', 'true');
+    expect(cabecalho(dialogo, 'Da unidade')).toHaveAttribute('aria-selected', 'false');
+    await userEvent.type(within(dialogo).getByLabelText('Buscar por nome ou matrícula'), 'zzz');
+    expect(cabecalho(dialogo, 'Externos')).toHaveAttribute('aria-selected', 'true');
+    expect(within(dialogo).getByText('Ninguém com esse nome nesta aba.')).toBeInTheDocument();
+    expect(contagens(dialogo)).toEqual(todos(0));
+  });
+
+  it('o rodapé "Ficaram de fora" fica fora das abas, embaixo, em qualquer aba', async () => {
+    const { dialogo } = await abrirVaga({ ...SEM_CHAVE, fora: [{ motivo: 'afastado', quantidade: 2 }] });
+    await within(dialogo).findByRole('button', { name: /ZULU/ });
+    const rodape = within(dialogo).getByText(/^Ficaram de fora 2:/);
+    expect(rodape.closest('[role="tabpanel"]')).toBeNull();
+    await userEvent.click(cabecalho(dialogo, 'Em choque'));
+    expect(within(dialogo).getByText(/^Ficaram de fora 2:/)).toBeInTheDocument();
   });
 
   it('com consideraVoluntariado, a chave abre marcada e só aparecem os que marcaram o horário, nos quatro grupos', async () => {
@@ -146,11 +170,11 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
     expect(grupo(dialogo, 'Externos').queryByRole('button', { name: /ZULU/ })).toBeNull();
   });
 
-  it('o grupo sem ninguém não some: diz "Ninguém neste grupo."', async () => {
+  it('a aba sem ninguém não some: diz "Ninguém nesta aba."', async () => {
     const { dialogo } = await abrirVaga({ ...SEM_CHAVE, aptos: [pessoa('zulu', 'ZULU', 2)] });
     await within(dialogo).findByRole('button', { name: /ZULU/ });
-    expect(cabecalho(dialogo, 'Externos').textContent).toBe('Externos (0)');
-    expect(grupo(dialogo, 'Externos').getByText('Ninguém neste grupo.')).toBeInTheDocument();
+    expect(cabecalho(dialogo, 'Externos').getAttribute('aria-label')).toBe('Externos (0)');
+    expect(grupo(dialogo, 'Externos').getByText('Ninguém nesta aba.')).toBeInTheDocument();
   });
 
   it('a busca vale para todos os grupos e respeita a chave', async () => {
@@ -158,7 +182,7 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
     await within(dialogo).findByRole('button', { name: /ZULU/ });
     await userEvent.type(within(dialogo).getByLabelText('Buscar por nome ou matrícula'), 'dantas');
     // com a chave marcada, DANTAS (que não marcou) não aparece nem na busca; nenhum grupo tem ninguém com esse nome
-    expect(within(dialogo).getAllByText('Ninguém com esse nome neste grupo.')).toHaveLength(4);
+    expect(within(dialogo).getByText('Ninguém com esse nome nesta aba.')).toBeInTheDocument();
     expect(contagens(dialogo)).toEqual(todos(0));
     // desmarcada, a busca acha o DANTAS, e só ele
     await userEvent.click(within(dialogo).getByRole('checkbox', { name: CHAVE }));
@@ -197,7 +221,7 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
   it('"Acumular mesmo assim" acumula quem já está na faixa e não marcou o horário', async () => {
     const { f, dialogo } = await abrirVaga(COM_CHAVE, { 'POST /api/alocacoes/a-naomarcou/acumulos': { status: 201, corpo: ESCALA } });
     await userEvent.click(await within(dialogo).findByRole('checkbox', { name: CHAVE }));
-    await userEvent.click(within(dialogo).getByRole('button', { name: /ROXO/ }));
+    await userEvent.click(grupo(dialogo, 'Acumulando').getByRole('button', { name: /ROXO/ }));
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-naomarcou/acumulos')).toEqual({ guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
   });
 
@@ -254,7 +278,8 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
       expect(within(dialogo).getAllByRole('button', { name: /PRONTINHO/ })).toHaveLength(1);
       expect(grupo(dialogo, 'Externos').getByRole('button', { name: /EXTPRONTO/ })).toHaveTextContent('Escolher');
       expect(contagens(dialogo)).toEqual(['Da unidade (2)', 'Externos (1)', 'Acumulando (0)', 'Em choque (0)']);
-      await userEvent.click(linha);
+      // de volta à aba da unidade (a das contagens acima trocou para a dos externos)
+      await userEvent.click(grupo(dialogo, 'Da unidade').getByRole('button', { name: /PRONTINHO/ }));
       await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-pr', data: `${MES}-02`, turnoId: 't-jes', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
     });
 
@@ -312,8 +337,10 @@ describe('o serviço sempre na placa (6.243, item 217)', () => {
     const { dialogo } = await abrirVaga(FAIXA_DE_DOIS);
     await within(dialogo).findByRole('button', { name: /SOJES/ });
     expect(fixo(dialogo, 'SOJES', 'JES')).toHaveTextContent('JES');
-    expect(fixo(dialogo, 'EXTJES', 'JES')).toHaveTextContent('JES');
     expect(within(dialogo).queryByRole('combobox', { name: 'Serviço de SOJES' })).toBeNull();
+    // o externo está na aba dele
+    await userEvent.click(cabecalho(dialogo, 'Externos'));
+    expect(fixo(dialogo, 'EXTJES', 'JES')).toHaveTextContent('JES');
     expect(within(dialogo).queryByRole('combobox', { name: 'Serviço de EXTJES' })).toBeNull();
   });
 

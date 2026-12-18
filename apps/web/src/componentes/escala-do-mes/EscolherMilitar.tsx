@@ -6,7 +6,7 @@ import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { acumular, consultaCandidatos, desfazerResolucao, escalar, escalarResolvendoChoque, voltarAoTurno } from '@/api/escala-do-mes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
-import { GrupoRecolhivel } from '@/componentes/GrupoRecolhivel';
+import { AbasDeGrupos } from '@/componentes/AbasDeGrupos';
 import { FAIXA_DE_NOTA_NO_CARTAO, NotaNaLista, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
@@ -117,8 +117,6 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   // com a chave desmarcada o botão diz que é "mesmo assim": o escalante combina direto com o militar
   const mesmoAssim = considera && !soVoluntarios;
 
-  /** O cabeçalho de um grupo, com a contagem de quem aparece nele (a busca e a chave valem para os quatro). */
-  const grupo = (titulo: string, itens: unknown[]) => ({ titulo, quantos: itens.length, abertoAoAbrir: true, comBusca: busca.trim() !== '' });
 
   /** Uma linha da lista (da unidade ou externo): o botão de escolher ("Escalar mesmo assim" com a chave desmarcada) e, havendo mais de um serviço, a troca de serviço. */
   const itemDe = ({ c, servicos, mesmoAssim: mesmoAssimNeste }: { c: Candidato; servicos: Candidato['servicos']; mesmoAssim: (turnoId: string) => boolean }) => {
@@ -192,15 +190,18 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
         {candidatos.isPending && <Espera />}
         {candidatos.error && <p role="alert" className="text-alerta">{mensagemDe(candidatos.error)}</p>}
         {candidatos.data && (
-          <div className="grid min-w-0 gap-3">
-            <GrupoRecolhivel {...grupo('Da unidade', daUnidade)}>
-              <ul className="grid gap-1.5">{daUnidade.map((x) => itemDe(x))}</ul>
-            </GrupoRecolhivel>
-            <GrupoRecolhivel {...grupo('Externos', externos)}>
-              <ul className="grid gap-1.5">{externos.map((x) => itemDe(x))}</ul>
-            </GrupoRecolhivel>
-            <GrupoRecolhivel {...grupo('Acumulando', paraAcumular)}>
-              <ul className="grid gap-1.5">
+          <AbasDeGrupos
+            rotulo="Quem pode ocupar a vaga"
+            comBusca={busca.trim() !== ''}
+            abas={[
+              { chave: 'unidade', titulo: 'Da unidade', quantos: daUnidade.length, conteudo: <ul className="grid gap-1.5">{daUnidade.map((x) => itemDe(x))}</ul> },
+              { chave: 'externos', titulo: 'Externos', quantos: externos.length, conteudo: <ul className="grid gap-1.5">{externos.map((x) => itemDe(x))}</ul> },
+              {
+                chave: 'acumulando',
+                titulo: 'Acumulando',
+                quantos: paraAcumular.length,
+                conteudo: (
+                  <ul className="grid gap-1.5">
                 {paraAcumular.map((c) => (
                   <li key={c.alocacaoId} className="flex flex-wrap items-center gap-2">
                     <button
@@ -222,16 +223,17 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
                   </li>
                 ))}
               </ul>
-            </GrupoRecolhivel>
-            <GrupoRecolhivel {...grupo('Em choque', emChoque)}>
-              <ul className="grid gap-2">{emChoque.map((c) => <ItemEmChoque key={c.militarId} c={c} marca={marcas[c.militarId]} dataDaVaga={vaga.data} salvando={salvando} aoResolver={(s) => void resolver(c, s)} />)}</ul>
-            </GrupoRecolhivel>
+                ),
+              },
+              { chave: 'emChoque', titulo: 'Em choque', quantos: emChoque.length, conteudo: <ul className="grid gap-2">{emChoque.map((c) => <ItemEmChoque key={c.militarId} c={c} marca={marcas[c.militarId]} dataDaVaga={vaga.data} salvando={salvando} aoResolver={(s) => void resolver(c, s)} />)}</ul> },
+            ]}
+          >
             {candidatos.data.fora.length > 0 && (
               <p className="text-xs text-apagado">
                 Ficaram de fora {candidatos.data.fora.reduce((n, f) => n + f.quantidade, 0)}: {frasesDeFora(candidatos.data.fora)}
               </p>
             )}
-          </div>
+          </AbasDeGrupos>
         )}
         {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
       </DialogContent>

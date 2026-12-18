@@ -294,6 +294,7 @@ describe('Escolher militar', () => {
     expect(dantas.className).not.toContain('before:');
     expect(dantas.parentElement!.className).toBe(itemZulu.className);
     // quem está em choque também: a primeira nota, o prazo vencido e o "+2", dentro da placa; a faixa é a borda dela
+    await userEvent.click(within(dialogo).getByRole('tab', { name: /^Em choque/ }));
     const bravo = within(dialogo).getByText('BRAVO').closest('li')!;
     expect(bravo).toHaveAttribute('data-faixa-de-nota');
     expect(bravo.className).not.toContain('pl-3');
@@ -309,7 +310,8 @@ describe('Escolher militar', () => {
     // a etiqueta do serviço (6.260) é irmã do cartão, posicionada no meio da altura dele (top-1/2): o item é o contêiner relativo
     expect(itemZulu.className).toContain('relative');
     // nada bloqueia: clicar na própria nota é clicar no cartão, e escala
-    await userEvent.click(zulu.querySelector('[data-nota-na-lista]')!);
+    await userEvent.click(within(dialogo).getByRole('tab', { name: /^Da unidade/ }));
+    await userEvent.click((await within(dialogo).findByRole('button', { name: /ZULU/ })).querySelector('[data-nota-na-lista]')!);
     await waitFor(() => expect(chamadasA(f, 'POST /api/escalas/e1/alocacoes')).toBe(1));
   });
 
@@ -362,13 +364,14 @@ describe('Trocar', () => {
     expect(itemCharlie).not.toHaveAttribute('data-faixa-de-nota');
     expect(within(itemCharlie).queryByRole('button', { name: /Nota aberta/ })).toBeNull();
     // os já escalados também: a faixa e a nota embaixo do nome
-    await userEvent.click(within(d).getByRole('button', { name: /Já escalados neste dia/ }));
+    await userEvent.click(within(d).getByRole('tab', { name: /^Já escalados neste dia/ }));
     const itemBravo = (await within(d).findByText(/SD BRAVO/)).closest('li')!;
     expect(itemBravo).toHaveAttribute('data-faixa-de-nota');
     expect(itemBravo.querySelector('[data-nota-na-lista]')).toHaveTextContent('Pedir o atestado');
     // um GET de marcas por lista: a Grade pergunta a dela e o Trocar a dele
     expect(chamadasA(f, ROTA_MARCAS)).toBeGreaterThanOrEqual(2);
-    await userEvent.click(charlie);
+    await userEvent.click(within(d).getByRole('tab', { name: /^Da unidade/ }));
+    await userEvent.click(await within(d).findByRole('button', { name: /CHARLIE/ }));
     expect(within(d).getByText('Trocar CABO por CHARLIE?')).toBeInTheDocument();
   });
 });
