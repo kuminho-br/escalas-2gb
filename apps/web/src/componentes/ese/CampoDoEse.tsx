@@ -47,7 +47,7 @@ export function CampoDoEse({ id, rotulo, nomeAcessivel, valor, opcoes, desabilit
     <div className={cn('grid gap-1.5', className)}>
       <Label htmlFor={id}>{rotulo}</Label>
       <Selecao id={id} value={escolhido} disabled={desabilitado || salvando || !opcoes} aria-label={nomeAcessivel} aria-describedby={ajudaId} onChange={(e) => void mudar(e.target.value)}>
-        <option value="">{opcoes ? NAO_VAI_AO_ESE : 'Carregando…'}</option>
+        <option value="">{opcoes ? NAO_VAI_AO_ESE : 'Buscando as opções do ESE'}</option>
         {(opcoes ?? []).map((o) => <option key={o.id} value={o.id}>{o.texto}</option>)}
       </Selecao>
       {ajuda && <p id={ajudaId} className="text-apoio text-apagado">{ajuda}</p>}
