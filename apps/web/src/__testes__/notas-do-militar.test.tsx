@@ -194,7 +194,10 @@ describe('o quadro de notas da ficha (6.130)', () => {
     apiDaFicha();
     abrir('/peculio/militar/m1');
     const q = await quadro();
-    expect(q.getByRole('button', { name: 'Escrever nota' })).toHaveTextContent('Nenhuma nota aberta.');
+    const escrever = q.getByRole('button', { name: 'Escrever nota' });
+    expect(escrever).toHaveTextContent('Nenhuma nota aberta.');
+    // o leitor de tela ouve "Nenhuma nota aberta." como descrição do botão
+    expect(escrever).toHaveAccessibleDescription('Nenhuma nota aberta.');
     expect(q.queryAllByRole('article')).toHaveLength(0);
   });
   // Review Focus 1 (site): a rota recusa a conta do próprio militar e o quadro nem aparece
@@ -236,6 +239,8 @@ describe('"Encerrar" a nota (6.130)', () => {
     await userEvent.click(within(quadrado).getByRole('button', { name: /^Encerrar a nota:/ }));
     expect(quadrado.className).toContain('col-span-full');
     expect(within(quadrado).getByLabelText(/O que foi feito/)).toBeInTheDocument();
+    // o foco vai para o "O que foi feito"
+    expect(within(quadrado).getByLabelText(/O que foi feito/)).toHaveFocus();
     expect(within(quadrado).queryByRole('button', { name: /Detalhes da nota/ })).toBeNull();
     await userEvent.click(within(quadrado).getByRole('button', { name: 'Voltar' }));
     expect(quadrado.className).not.toContain('col-span-full');

@@ -146,7 +146,7 @@ function Quadrado({ nota: n, eu, dia, aoMudar }: { nota: NotaDoMilitar; eu: Eu; 
         <div role="group" aria-label="Encerrar a nota" className="mt-2 grid gap-2 rounded-controle bg-passa p-2.5">
           <p className="text-apoio">Encerrar esta nota? Ela vai para as encerradas, e a Missão sai de todos os lembrados.</p>
           <Campo id={`como-${n.id}`} rotulo="O que foi feito" opcional>
-            <Textarea id={`como-${n.id}`} value={como} maxLength={200} rows={2} className="bg-superficie" onChange={(e) => setComo(e.target.value)} />
+            <Textarea id={`como-${n.id}`} autoFocus value={como} maxLength={200} rows={2} className="bg-superficie" onChange={(e) => setComo(e.target.value)} />
           </Campo>
           <div className="flex flex-wrap gap-1.5">
             <Button type="button" size="sm" className="px-2.5 text-apoio" disabled={salvando} onClick={() => void encerrar()}>Encerrar nota</Button>
@@ -170,7 +170,7 @@ function Quadrado({ nota: n, eu, dia, aoMudar }: { nota: NotaDoMilitar; eu: Eu; 
             </button>
           )}
           {n.podeEncerrar && (
-            <Button type="button" variant="discreto" size="sm" className="ml-auto px-1.5 text-apoio text-apagado" aria-label={`Encerrar a nota: ${n.texto}`} onClick={() => setEncerrando(true)}>
+            <Button type="button" variant="discreto" size="sm" className="ml-auto h-7 px-1.5 text-apoio text-apagado has-[>svg]:px-1.5" aria-label={`Encerrar a nota: ${n.texto}`} onClick={() => setEncerrando(true)}>
               <Check aria-hidden className="size-3.5" strokeWidth={2.2} />
               Encerrar
             </Button>
@@ -217,12 +217,13 @@ export function NotasDoMilitar({ militarId, nomeDoMilitar, modulo, eu }: { milit
         <button
           type="button"
           aria-label="Escrever nota"
+          aria-describedby={abertas.length === 0 ? 'notas-nenhuma' : undefined}
           onClick={() => setEscrevendo(true)}
           className="flex min-h-32 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-controle border-[1.5px] border-dashed border-encaixe px-3 py-2.5 text-center font-medium text-apagado hover:border-tinta hover:bg-passa hover:text-tinta"
         >
           <Plus aria-hidden className="size-5" strokeWidth={2} />
           <span>Escrever nota</span>
-          {abertas.length === 0 && <small className="text-apoio font-normal">Nenhuma nota aberta.</small>}
+          {abertas.length === 0 && <small id="notas-nenhuma" className="text-apoio font-normal">Nenhuma nota aberta.</small>}
         </button>
       </div>
       {encerradas.length > 0 && (

@@ -111,9 +111,8 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
     expect(contagens(dialogo)).toEqual(todos(1));
     const dantas = within(dialogo).getByRole('button', { name: /DANTAS/ });
     // 6.253: o cartão mostra "Escolher"; o nome acessível segue "Escalar mesmo assim"
-    expect(dantas).toHaveTextContent('Escolher');
-    expect(dantas).not.toHaveTextContent('Escalar mesmo assim');
-    expect(dantas).toHaveAccessibleName('Escalar mesmo assim: SD DANTAS');
+    expect(dantas.querySelector('[aria-hidden]')).toHaveTextContent('Escolher');
+    expect(dantas).toHaveAccessibleName(/^Escalar mesmo assim:\s*SD\s*DANTAS/);
     expect(within(dialogo).queryByRole('button', { name: /ZULU/ })).toBeNull();
     expect(grupo(dialogo, 'Externos').getByRole('button', { name: /EXTSEM/ })).toHaveTextContent('Escolher');
     expect(within(dialogo).queryByRole('button', { name: /EXTE(?!SEM)/ })).toBeNull();
@@ -241,8 +240,8 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
       const { f, dialogo } = await abrirVaga(LISTA_MISTA, { 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: ESCALA } });
       await userEvent.click(await within(dialogo).findByRole('checkbox', { name: CHAVE }));
       const linha = within(dialogo).getByRole('button', { name: /PRONTINHO/ });
-      expect(linha).toHaveTextContent('Escolher');
-      expect(linha).toHaveAccessibleName('Escalar mesmo assim: SD PRONTINHO');
+      expect(linha.querySelector('[aria-hidden]')).toHaveTextContent('Escolher');
+      expect(linha).toHaveAccessibleName(/^Escalar mesmo assim:\s*SD\s*PRONTINHO/);
       const seletor = within(dialogo).getByRole('combobox', { name: 'Serviço de PRONTINHO' });
       expect(seletor).toHaveValue('t-jes');
       expect(within(seletor).getAllByRole('option').map((o) => o.textContent)).toEqual(['JES', 'Pronto']);

@@ -134,10 +134,11 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
           type="button"
           disabled={salvando}
           data-faixa-de-nota={marca ? '' : undefined}
-          aria-label={mesmoAssimAqui ? `Escalar mesmo assim: ${c.posto} ${c.nomeGuerra}` : undefined}
           onClick={() => void escolher(c.militarId, turnoId, `${c.posto} ${c.nomeGuerra}`)}
           className={cn('flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border border-linha px-3 py-2 text-left hover:bg-accent disabled:opacity-60', marca && FAIXA_DE_NOTA_NO_CARTAO)}
         >
+          {/* o cartão diz "Escolher"; o leitor de tela ouve "Escalar mesmo assim" na frente do resto (a matrícula, a equipe, a nota), que continua sendo lido */}
+          {mesmoAssimAqui && <span className="sr-only">Escalar mesmo assim: </span>}
           <span className="text-xs text-apagado">{c.posto}</span>
           <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
           {c.unidade && <span className="text-xs font-semibold text-apagado">{c.unidade}</span>}
