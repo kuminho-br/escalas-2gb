@@ -140,7 +140,8 @@ export async function documentoParaAbrir(c: Consulta, usuarioId: string, id: str
 }
 
 /** O que a lista olha para dizer se a escala mudou: a escala e o mês na unidade do mês, ou o dia de serviço na unidade (só nela: o Efetivo do dia lê as alocações da unidade). */
-export type Alvo = { tipo: 'escala'; escalaId: string; unidadeId: string; mes: string } | { tipo: 'dia'; unidadeId: string; dia: string };
+/** `arvore` (6.257): o PDF de várias unidades junta as de baixo da unidade do registro: qualquer mudança em qualquer unidade da subárvore conta (às vezes marca sem precisar, mas nunca deixa um PDF velho passar como novo). */
+export type Alvo = { tipo: 'escala'; escalaId: string; unidadeId: string; mes: string } | { tipo: 'dia'; unidadeId: string; dia: string; arvore?: boolean };
 
 /**
  * A hora da última mudança que toca o alvo depois de `desde`, ou null. UMA consulta, para todos os PDFs da lista (nunca uma por PDF): lê a `auditoria` pelo índice `(unidade_id, em)`, nas unidades
@@ -163,26 +164,31 @@ export function consultaDaUltimaMudanca(alvo: Alvo, desde: Date): { sql: string;
   const DE = '$3::text';
   const ATE = '$4::text';
   const ESCALA = '$6::uuid';
+  // 6.257: o PDF de várias unidades olha a subárvore da unidade do registro (ela e as de baixo); o de uma unidade só, ela
+  const naArvore = alvo.tipo === 'dia' && alvo.arvore === true;
+  const naUnidade = (coluna: string) => (naArvore ? `${coluna} = any(array(select id from arv))` : `${coluna} = $2::uuid`);
   const ambos = (f: (x: string) => string) => `(${f('a.antes')} or ${f('a.depois')})`;
   const linha = 'coalesce(a.depois, a.antes)';
   const daEscala = (coluna: string) => `(${ESCALA} is null or ${coluna} = ${ESCALA})`;
   const alocacaoDoAlvo = (militar: string) =>
-    `exists (select 1 from alocacao al where ${militar} and al.unidade_id = $2::uuid and al.data >= ${DE}::date and al.data < ${ATE}::date and ${daEscala('al.escala_id')})`;
+    `exists (select 1 from alocacao al where ${militar} and ${naUnidade('al.unidade_id')} and al.data >= ${DE}::date and al.data < ${ATE}::date and ${daEscala('al.escala_id')})`;
   // duas subconsultas, para o planejador usar um índice em cada uma (um OR com subconsulta não usa nenhum): as tabelas da unidade, pelo índice (unidade_id, em), e o afastamento, que não tem
   // unidade da escala, pelo prefixo `tabela` do índice (tabela, registro_id). Uma data nula não conta: `greatest` ignora o que não achou
   const sql = `with rel as (
        select u.id from unidade u join unidade p on p.id = $2::uuid where u.caminho @> p.caminho or p.caminho @> u.caminho
-     )
+     )${naArvore ? `, arv as (
+       select u.id from unidade u join unidade p on p.id = $2::uuid where u.caminho <@ p.caminho
+     )` : ''}
      select greatest(
        (select max(a.em) from auditoria a
          where a.unidade_id = any(array(select id from rel)) and a.em > $1::timestamptz and (
-           (a.tabela = 'alocacao' and ${ambos((x) => `((${x}->>'unidade_id')::uuid = $2::uuid and ${x}->>'data' >= ${DE} and ${x}->>'data' < ${ATE} and (${ESCALA} is null or (${x}->>'escala_id')::uuid = ${ESCALA}))`)})
-           or (a.tabela = 'escala_estado' and ${ambos((x) => `((${x}->>'unidade_id')::uuid = $2::uuid and ${x}->>'mes' = any($5::text[]) and (${ESCALA} is null or (${x}->>'escala_id')::uuid = ${ESCALA}))`)})
+           (a.tabela = 'alocacao' and ${ambos((x) => `(${naUnidade(`(${x}->>'unidade_id')::uuid`)} and ${x}->>'data' >= ${DE} and ${x}->>'data' < ${ATE} and (${ESCALA} is null or (${x}->>'escala_id')::uuid = ${ESCALA}))`)})
+           or (a.tabela = 'escala_estado' and ${ambos((x) => `(${naUnidade(`(${x}->>'unidade_id')::uuid`)} and ${x}->>'mes' = any($5::text[]) and (${ESCALA} is null or (${x}->>'escala_id')::uuid = ${ESCALA}))`)})
            or (a.tabela = 'alocacao_acumulo' and ${alocacaoDoAlvo(`al.id = (${linha}->>'alocacao_id')::uuid`)})
            or (a.tabela = 'permuta' and (a.antes->>'situacao' = 'autorizada' or a.depois->>'situacao' = 'autorizada')
                and exists (select 1 from permuta_item i where i.permuta_id = (${linha}->>'id')::uuid and ${alocacaoDoAlvo('al.id = i.alocacao_id')}))
-           or ($7::text is not null and a.tabela = 'meta_dia' and ${ambos((x) => `((${x}->>'unidade_id')::uuid = $2::uuid and ${x}->>'data' = $7::text)`)})
-           or ($7::text is not null and a.tabela = 'meta_dia_item' and exists (select 1 from meta_dia m where m.id = (${linha}->>'meta_dia_id')::uuid and m.unidade_id = $2::uuid and m.data = $7::date))
+           or ($7::text is not null and a.tabela = 'meta_dia' and ${ambos((x) => `(${naUnidade(`(${x}->>'unidade_id')::uuid`)} and ${x}->>'data' = $7::text)`)})
+           or ($7::text is not null and a.tabela = 'meta_dia_item' and exists (select 1 from meta_dia m where m.id = (${linha}->>'meta_dia_id')::uuid and ${naUnidade('m.unidade_id')} and m.data = $7::date))
          )),
        (select max(a.em) from auditoria a
          where a.tabela = 'afastamento' and a.em > $1::timestamptz
@@ -204,10 +210,23 @@ async function ultimaMudanca(c: Consulta, alvo: Alvo, desde: Date): Promise<Date
 async function listar(c: Consulta, alvo: Alvo, onde: string, parametros: unknown[]): Promise<DocumentoNoHistorico[]> {
   const rows = (await c.query<Linha>(`${SELECIONAR} where ${onde} and d.pdf is not null order by d.gerado_em desc, d.id desc`, parametros)).rows;
   if (!rows.length) return [];
-  const maisAntigo = rows.reduce((m, l) => (new Date(l.gerado_em) < m ? new Date(l.gerado_em) : m), new Date(rows[0]!.gerado_em));
-  const mudou = await ultimaMudanca(c, alvo, maisAntigo);
-  return rows.map((l) => ({ ...paraABusca(l), desatualizado: mudou !== null && mudou > new Date(l.gerado_em) }));
+  // 6.257: o PDF de várias unidades olha a subárvore (uma segunda consulta, só quando a lista tem algum; nunca uma por PDF); os de uma unidade, a regra de sempre
+  const deVarias = (l: Linha) => alvo.tipo === 'dia' && ehDeVariasUnidades(l);
+  const mudou = new Map<boolean, Date | null>();
+  for (const varias of [false, true]) {
+    const dele = rows.filter((l) => deVarias(l) === varias);
+    if (!dele.length) continue;
+    const maisAntigo = dele.reduce((m, l) => (new Date(l.gerado_em) < m ? new Date(l.gerado_em) : m), new Date(dele[0]!.gerado_em));
+    mudou.set(varias, await ultimaMudanca(c, varias && alvo.tipo === 'dia' ? { ...alvo, arvore: true } : alvo, maisAntigo));
+  }
+  return rows.map((l) => {
+    const m = mudou.get(deVarias(l)) ?? null;
+    return { ...paraABusca(l), desatualizado: m !== null && m > new Date(l.gerado_em) };
+  });
 }
+
+/** O PDF do efetivo do dia que juntou várias unidades (6.255): o título termina em "(N unidades)" ("(1 unidade)"). A lista o reconhece por aqui, sem coluna nova. */
+export const ehDeVariasUnidades = (l: { titulo: string }) => / \(\d+ unidades?\)$/.test(l.titulo);
 
 /** Os PDFs da escala no mês, na unidade do mês, do mais novo ao mais velho, com "desatualizado" (6.229). A conta já foi conferida por `podeVerEscala`. */
 export function documentosDaEscala(c: Consulta, { escalaId, unidadeId, mes }: { escalaId: string; unidadeId: string; mes: string }): Promise<DocumentoNoHistorico[]> {

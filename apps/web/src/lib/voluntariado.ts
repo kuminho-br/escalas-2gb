@@ -95,18 +95,6 @@ export function marcasDoServidor(faixas: FaixaDeDisponibilidade[]): Marcas {
   return novo;
 }
 
-/** Os militares na ordem em que a lista os mostra (6.247): por seção, na ordem de `secoes`, e os externos (só para ver) no fim. */
-export function naOrdemDaLista(militares: MilitarDoVoluntariado[], secoes: SecaoDoVoluntariado[]): MilitarDoVoluntariado[] {
-  return [...secoes.flatMap((s) => militares.filter((m) => !m.externo && m.secao.unidadeId === s.unidadeId)), ...militares.filter((m) => m.externo)];
-}
-
-/** O próximo militar que ainda falta lançar, na ordem da lista: o primeiro depois do atual; sem nenhum depois, o primeiro do começo; ninguém, null. O externo não entra: é só para ver. */
-export function proximoQueFalta(militares: MilitarDoVoluntariado[], atualId: string): string | null {
-  const i = militares.findIndex((m) => m.militarId === atualId);
-  const faltam = (m: MilitarDoVoluntariado) => !m.lancado && !m.externo && m.militarId !== atualId;
-  return [...militares.slice(i + 1), ...militares.slice(0, Math.max(i, 0))].find(faltam)?.militarId ?? null;
-}
-
 /** Os cortes do dia: os começos e os fins dos blocos (os blocos cobrem o dia inteiro, então uma faixa que começa e termina num corte é feita de blocos inteiros). */
 export const cortesDosBlocos = (blocos: Faixa[]): number[] => [...new Set(blocos.flatMap((b) => [b.inicio, b.fim]))].sort((a, b) => a - b);
 
@@ -204,17 +192,6 @@ export function fimDoMesSeguinte(hoje: string): string {
   const [a, m] = hoje.split('-').map(Number) as [number, number];
   const fim = new Date(Date.UTC(a, m + 1, 0));
   return fim.toISOString().slice(0, 10);
-}
-
-/**
- * "Salvar e ir para o próximo" sem mudança, para quem ainda falta lançar: a API grava por dia e pede pelo menos um, então vai um dia da janela sem serviço e sem marca, como está (nada muda).
- * Lista vazia quando o mês não tem um dia assim.
- */
-export function diaParaLancarSemMudanca(dados: Pick<VoluntariadoDoMilitar, 'editavel' | 'servicos' | 'faixas'>): DiaDoVoluntariado[] {
-  const janela = dados.editavel;
-  if (!janela) return [];
-  const livre = diasDoMes(janela.de.slice(0, 7)).find((d) => d >= janela.de && d <= janela.ate && !dados.servicos.some((x) => x.data === d) && !dados.faixas.some((f) => f.data === d));
-  return livre ? [{ data: livre, faixas: [] }] : [];
 }
 
 /**
