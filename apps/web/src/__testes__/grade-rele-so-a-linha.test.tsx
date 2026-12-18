@@ -1,7 +1,7 @@
-import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryObserver } from '@tanstack/react-query';
 import type { BlocoDaGrade, EscalaDoMes, GradeDoMes, LinhaDaGrade, LinhasDaGrade } from 'contratos';
 import { waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { atualizarDepoisDaRemocao, desfazerResolucao, escalar, escalarNoLote, escalarResolvendoChoque, lancarSemEscala, removerAlocacao, trocar, voltarAoTurno, zerarEscala } from '@/api/escala-do-mes';
 import { consultaGrade } from '@/api/grade';
 import { chamadasA, simularApi, trava } from './apoio';
@@ -39,12 +39,16 @@ const militaresPedidos = (f: ReturnType<typeof simularApi>) =>
     .map((u) => u.searchParams.get('militares')!.split(',').sort());
 
 let aberturas: (() => void)[] = [];
+let desmontar: (() => void)[] = [];
 /** A Grade aberta na tela: a consulta lida e com quem a olhe (o observador), como o `useQuery` da tela. */
 async function abrirAGrade(rotas: Parameters<typeof simularApi>[0], deBaixo: 'unidade' | 'equipe' | null = null) {
   // o próprio objeto vai para a simulação: o teste troca a resposta de uma rota no meio (a simulação a lê a cada chamada)
   rotas[ROTA_GRADE] ??= { status: 200, corpo: GRADE };
   const f = simularApi(rotas);
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // o padrão do site (6.213): voltar à aba não busca nada; quem quiser (a Grade, 6.254) liga na própria consulta
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  qc.mount();
+  desmontar.push(() => qc.unmount());
   const observador = new QueryObserver(qc, consultaGrade(U, MES, deBaixo));
   aberturas.push(observador.subscribe(() => {}));
   await waitFor(() => expect(qc.getQueryData(consultaGrade(U, MES, deBaixo).queryKey)).toBeDefined());
@@ -53,6 +57,10 @@ async function abrirAGrade(rotas: Parameters<typeof simularApi>[0], deBaixo: 'un
 afterEach(() => {
   for (const fechar of aberturas) fechar();
   aberturas = [];
+  for (const d of desmontar) d();
+  desmontar = [];
+  focusManager.setFocused(undefined);
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -318,5 +326,90 @@ describe('dois lançamentos seguidos (6.251)', () => {
     expect(Object.keys(linhaNoCache(qc, 'm-CABO').dias)).toEqual([dia(10), dia(12)]);
     expect(militaresPedidos(f)).toEqual([]);
     expect(qc.getQueryState(chaveDaGrade)!.isInvalidated).toBe(false);
+  });
+});
+
+describe('a Grade relê ao voltar à aba, depois de 1 minuto (6.254)', () => {
+  const T0 = new Date('2026-12-17T15:00:00Z');
+  const passar = (segundos: number) => vi.setSystemTime(new Date(Date.now() + segundos * 1000));
+  /** Sai da aba e volta (o evento de foco da janela, que o TanStack ouve). */
+  const sairEVoltar = () => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  };
+  beforeEach(() => {
+    // só a data é falsa: a validade da Grade (60 s) anda sem esperar
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(T0);
+  });
+  const esperar = () => new Promise((r) => setTimeout(r, 40));
+
+  it('trocar de aba e voltar em 10 s não pede nada', async () => {
+    const { f } = await abrirAGrade({});
+    passar(10);
+    sairEVoltar();
+    await esperar();
+    expect(chamadasA(f, ROTA_GRADE)).toBe(1);
+  });
+
+  it('voltar depois de 2 minutos lê a Grade inteira, uma vez, e a tela fica com o que veio', async () => {
+    const outra = gradeCom([linha('m-CABO', 'CABO', { [dia(10)]: [bloco('a-1')], [dia(15)]: [bloco('a-7')] }), SOUSA, LIMA]);
+    const rotas: Parameters<typeof simularApi>[0] = {};
+    const { f, qc } = await abrirAGrade(rotas);
+    passar(120);
+    rotas[ROTA_GRADE] = { status: 200, corpo: outra };
+    sairEVoltar();
+    await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
+    await waitFor(() => expect(Object.keys(linhaNoCache(qc, 'm-CABO').dias)).toEqual([dia(10), dia(15)]));
+    // a leitura nova vale mais 60 s: voltar de novo logo em seguida não pede outra
+    sairEVoltar();
+    await esperar();
+    expect(chamadasA(f, ROTA_GRADE)).toBe(2);
+    expect(militaresPedidos(f)).toEqual([]);
+  });
+
+  it('a Grade só guardada (ninguém a olha) não é lida ao voltar à aba', async () => {
+    const f = simularApi({ [ROTA_GRADE]: { status: 200, corpo: GRADE } });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+    qc.mount();
+    desmontar.push(() => qc.unmount());
+    qc.setQueryData(chaveDaGrade, GRADE);
+    passar(300);
+    sairEVoltar();
+    await esperar();
+    expect(chamadasA(f, ROTA_GRADE)).toBe(0);
+  });
+
+  it('o que não é a Grade do mês (o painel do dia, a busca) não relê ao voltar à aba', async () => {
+    const { f, qc } = await abrirAGrade({ [`GET /api/unidades/${U}/grade/${MES}/militares/m-CABO/dias/${dia(10)}`]: { status: 200, corpo: {} } });
+    const dados = new QueryObserver(qc, { queryKey: ['grade', 'dia', U, 'm-CABO', dia(10), null], queryFn: () => fetch(`/api/unidades/${U}/grade/${MES}/militares/m-CABO/dias/${dia(10)}`).then((r) => r.json()) });
+    aberturas.push(dados.subscribe(() => {}));
+    await waitFor(() => expect(qc.getQueryState(['grade', 'dia', U, 'm-CABO', dia(10), null])?.status).toBe('success'));
+    const antes = f.mock.calls.length;
+    passar(300);
+    sairEVoltar();
+    await esperar();
+    // só a Grade do mês foi pedida de novo
+    const novas = f.mock.calls.slice(antes).map(([e]) => new URL(String(e), 'http://localhost').pathname);
+    expect(novas).toEqual([`/api/unidades/${U}/grade/${MES}`]);
+  });
+
+  it('um lançamento em curso quando a pessoa volta: a leitura inteira, mais nova, vale mais que as linhas que chegam depois', async () => {
+    const presa = trava();
+    const velha = linha('m-CABO', 'CABO', { [dia(10)]: [bloco('a-1')], [dia(12)]: [bloco('a-9')] });
+    const nova = gradeCom([linha('m-CABO', 'CABO', { [dia(10)]: [bloco('a-1')], [dia(12)]: [bloco('a-9')], [dia(13)]: [bloco('a-10')] }), SOUSA, LIMA]);
+    const rotas: Parameters<typeof simularApi>[0] = { 'POST /api/escalas/e-ord/alocacoes': { status: 201, corpo: ESCALA }, [ROTA_LINHAS]: { status: 200, corpo: relidas([velha]), espera: presa.espera } };
+    const { f, qc } = await abrirAGrade(rotas);
+    await escalar(qc, 'e-ord', U, NOVA);
+    await waitFor(() => expect(militaresPedidos(f)).toHaveLength(1));
+    // a pessoa volta à aba com as linhas ainda a caminho: a Grade inteira vem, já com os dois lançamentos
+    passar(120);
+    rotas[ROTA_GRADE] = { status: 200, corpo: nova };
+    sairEVoltar();
+    await waitFor(() => expect(Object.keys(linhaNoCache(qc, 'm-CABO').dias)).toEqual([dia(10), dia(12), dia(13)]));
+    presa.soltar();
+    await esperar();
+    expect(Object.keys(linhaNoCache(qc, 'm-CABO').dias)).toEqual([dia(10), dia(12), dia(13)]);
+    expect(chamadasA(f, ROTA_GRADE)).toBe(2);
   });
 });

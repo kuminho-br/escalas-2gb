@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { partesDeMarcas } from '@/api/notas';
-import { dicaDaNota, FAIXA_DE_NOTA, FAIXA_DE_NOTA_NA_LISTA, NotaNaLista, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
+import { dicaDaNota, FAIXA_DE_NOTA, FAIXA_DE_NOTA_NA_LISTA, FAIXA_DE_NOTA_NO_CARTAO, NotaNaLista, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 import { apiDaFicha, FICHA } from './apoio-ficha';
 import { fixarHoje } from './relogio-fixo';
@@ -83,6 +83,22 @@ describe('a linha da nota nas listas (6.249)', () => {
     expect(FAIXA_DE_NOTA).toContain('before:bottom-[3px]');
     expect(FAIXA_DE_NOTA_NA_LISTA).toContain('before:top-1.5');
     expect(FAIXA_DE_NOTA_NA_LISTA).toContain('before:bottom-1.5');
+  });
+  it('a faixa do cartão (6.253) é a borda esquerda dele: 5 px de vinho-texto da altura toda, cortada pelo raio, e o texto recua para 15 px', () => {
+    expect(FAIXA_DE_NOTA_NO_CARTAO).toContain('before:inset-y-0');
+    expect(FAIXA_DE_NOTA_NO_CARTAO).toContain('before:left-0');
+    expect(FAIXA_DE_NOTA_NO_CARTAO).toContain('before:w-[5px]');
+    expect(FAIXA_DE_NOTA_NO_CARTAO).toContain('before:bg-vinho-texto');
+    expect(FAIXA_DE_NOTA_NO_CARTAO).toContain('overflow-hidden');
+    expect(FAIXA_DE_NOTA_NO_CARTAO).toContain('pl-[15px]');
+  });
+  it('dentro do cartão (noCartao), a nota vem depois de um fio e é um span (um p não cabe dentro do botão)', () => {
+    const { container } = render(<NotaNaLista marca={marca()} hoje={HOJE} noCartao />);
+    const linha = container.querySelector('[data-nota-na-lista]')!;
+    expect(linha.tagName).toBe('SPAN');
+    expect(linha.className).toContain('border-t');
+    const solta = render(<NotaNaLista marca={marca()} hoje={HOJE} />);
+    expect(solta.container.querySelector('[data-nota-na-lista]')!.className).not.toContain('border-t');
   });
 });
 
@@ -260,30 +276,40 @@ describe('Escolher militar', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Escolher militar para Combatente de ABT' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Escolher militar' });
     const zulu = await within(dialogo).findByRole('button', { name: /ZULU/ });
+    // 6.253: a nota está DENTRO do botão do cartão, depois do fio, e a faixa é a borda esquerda do cartão (e não do item da lista)
+    await waitFor(() => expect(zulu.querySelector('[data-nota-na-lista]')).toHaveTextContent('Entregar a CNH'));
+    expect(zulu).toHaveAttribute('data-faixa-de-nota');
+    expect(zulu.className).toContain('before:bg-vinho-texto');
+    expect(zulu.querySelector('[data-nota-na-lista]')!.className).toContain('border-t');
     const itemZulu = zulu.closest('li')!;
-    // a faixa no item e a nota à vista embaixo, sem botão de etiqueta
-    await waitFor(() => expect(itemZulu.querySelector('[data-nota-na-lista]')).toHaveTextContent('Entregar a CNH'));
-    expect(itemZulu).toHaveAttribute('data-faixa-de-nota');
-    expect(itemZulu.className).toContain('before:bg-vinho-texto');
+    expect(itemZulu).not.toHaveAttribute('data-faixa-de-nota');
+    expect(itemZulu.className).not.toContain('before:');
     expect(within(itemZulu).queryByRole('button', { name: /Nota aberta/ })).toBeNull();
     expect(itemZulu.querySelector('[data-vencida]')).toBeNull();
-    const dantas = (await within(dialogo).findByRole('button', { name: /DANTAS/ })).closest('li')!;
+    // o cartão sem nota fica idêntico ao de hoje: as mesmas classes, menos a faixa, e nada a mais dentro
+    const dantas = await within(dialogo).findByRole('button', { name: /DANTAS/ });
     expect(dantas.querySelector('[data-nota-na-lista]')).toBeNull();
     expect(dantas).not.toHaveAttribute('data-faixa-de-nota');
-    // quem está em choque também: a primeira nota, o prazo vencido e o "+2"
+    expect(dantas.className).toBe(zulu.className.replace(FAIXA_DE_NOTA_NO_CARTAO, '').trim().replace(/\s+/g, ' '));
+    expect(dantas.className).not.toContain('before:');
+    expect(dantas.parentElement!.className).toBe(itemZulu.className);
+    // quem está em choque também: a primeira nota, o prazo vencido e o "+2", dentro da placa; a faixa é a borda dela
     const bravo = within(dialogo).getByText('BRAVO').closest('li')!;
     expect(bravo).toHaveAttribute('data-faixa-de-nota');
-    // a placa não pinta por cima da faixa: o item recua para a faixa ficar à vista
-    expect(bravo.className).toContain('pl-3');
-    const linhaBravo = bravo.querySelector('[data-nota-na-lista]')!;
+    expect(bravo.className).not.toContain('pl-3');
+    const placaBravo = bravo.querySelector('[data-placa]')!;
+    expect(placaBravo.className).toContain('[&>[data-faixa-servico]]:bg-vinho-texto');
+    const linhaBravo = placaBravo.querySelector('[data-nota-na-lista]')!;
     expect(linhaBravo).toHaveTextContent('Pedir o atestado');
     expect(linhaBravo.querySelector('[data-vencida]')).toHaveTextContent('prazo venceu em 10/12');
     expect(linhaBravo.querySelector('b')).toHaveTextContent('+2');
     // uma consulta para a lista toda
     expect(chamadasA(f, ROTA_MARCAS)).toBe(1);
     expect((corpoEnviado(f, ROTA_MARCAS) as { militarIds: string[] }).militarIds).toEqual(['m-bravo', 'm-dantas', 'm-zulu']);
-    // nada bloqueia: o clique na linha escala
-    await userEvent.click(zulu);
+    // a seleção de serviço fica centrada na altura do cartão (o item alinha no centro, e a nota agora é do cartão)
+    expect(itemZulu.className).toContain('items-center');
+    // nada bloqueia: clicar na própria nota é clicar no cartão, e escala
+    await userEvent.click(zulu.querySelector('[data-nota-na-lista]')!);
     await waitFor(() => expect(chamadasA(f, 'POST /api/escalas/e1/alocacoes')).toBe(1));
   });
 
@@ -329,8 +355,11 @@ describe('Trocar', () => {
     const d = await screen.findByRole('dialog', { name: 'Trocar' });
     const charlie = await within(d).findByRole('button', { name: /CHARLIE/ });
     const itemCharlie = charlie.closest('li')!;
-    await waitFor(() => expect(itemCharlie.querySelector('[data-nota-na-lista]')).toHaveTextContent('Entregar a CNH'));
-    expect(itemCharlie).toHaveAttribute('data-faixa-de-nota');
+    // 6.253: a nota e a faixa são do cartão (o botão), e não do item da lista
+    await waitFor(() => expect(charlie.querySelector('[data-nota-na-lista]')).toHaveTextContent('Entregar a CNH'));
+    expect(charlie).toHaveAttribute('data-faixa-de-nota');
+    expect(charlie.className).toContain('before:bg-vinho-texto');
+    expect(itemCharlie).not.toHaveAttribute('data-faixa-de-nota');
     expect(within(itemCharlie).queryByRole('button', { name: /Nota aberta/ })).toBeNull();
     // os já escalados também: a faixa e a nota embaixo do nome
     await userEvent.click(within(d).getByRole('button', { name: /Já escalados neste dia/ }));

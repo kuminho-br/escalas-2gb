@@ -4,7 +4,13 @@ import { pedir } from './cliente';
 
 /** A grade do mês: todo o efetivo da seção, em grupos. `deBaixo` (6.111): com as unidades de baixo, agrupadas por unidade ou por equipe. As gravações de escala trocam só as linhas de quem mudou (`atualizarAGrade`, 6.251). */
 export const consultaGrade = (unidadeId: string, mes: string, deBaixo: AgrupamentoDaGrade | null = null) =>
-  queryOptions({ queryKey: ['grade', unidadeId, mes, deBaixo], queryFn: () => pedir<GradeDoMes>('GET', `/api/unidades/${unidadeId}/grade/${mes}${deBaixo ? `?abaixo=1&agrupar=${deBaixo}` : ''}`), staleTime: 60_000 });
+  queryOptions({
+    queryKey: ['grade', unidadeId, mes, deBaixo],
+    queryFn: () => pedir<GradeDoMes>('GET', `/api/unidades/${unidadeId}/grade/${mes}${deBaixo ? `?abaixo=1&agrupar=${deBaixo}` : ''}`),
+    staleTime: 60_000,
+    // 6.254: só a Grade lê de novo ao voltar à aba (o resto do site não, 6.213), se já passou o minuto dela: assim aparece o que outro escalante lançou. Sem observador (a Grade só guardada), nada é lido
+    refetchOnWindowFocus: true,
+  });
 
 /**
  * O dia de um militar na grade: serviços, choques e onde ele pode entrar. Fica sob `['grade']`: as gravações de escala o invalidam junto. `daGrade` (6.111): a unidade da Grade, quando o militar é de
@@ -107,8 +113,8 @@ async function relerAsLinhas(queryClient: QueryClient, grade: Query, militares: 
  * (de outro mês, com ou sem as subordinadas) ficam marcadas e se leem inteiras na próxima vez. Sem `militares` (o lote, o Zerar, a pré-escala, uma recusa), todas se leem inteiras, como antes. O que mais
  * mora sob `['grade']` (o painel do dia, a busca, o painel do mês) volta a ser lido sempre.
  *
- * O lançamento de outro escalante na mesma Grade só aparece quando a Grade é aberta de novo (depois de 60 s dela lida) ou quando uma leitura inteira acontece (o lote, uma recusa, uma linha que entra ou sai),
- * e não mais no próximo lançamento de quem está com ela na tela: a tela não lê sozinha ao voltar à aba (`refetchOnWindowFocus: false`, 6.213).
+ * O lançamento de outro escalante na mesma Grade aparece quando a Grade é aberta de novo (depois de 60 s dela lida), quando uma leitura inteira acontece (o lote, uma recusa, uma linha que entra ou sai) ou quando
+ * a pessoa volta à aba do sistema depois de 1 minuto (a Grade lê de novo, 6.254), e não mais no próximo lançamento de quem está com ela na tela.
  */
 export function atualizarAGrade(queryClient: QueryClient, militares?: string[]): void {
   void queryClient.invalidateQueries({ queryKey: ['grade'], predicate: (q) => !ehAGradeDoMes(q.queryKey) });

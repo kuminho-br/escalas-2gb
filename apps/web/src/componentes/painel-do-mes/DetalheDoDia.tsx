@@ -67,10 +67,12 @@ export function DetalheDoDia({ folha, modo, mes, coluna, referencia, emCotas, ab
       <div className="num">
         <b>{comUnidade(coluna.valor, emCotas)}</b>
         <span>{modo !== 'cotas' ? militaresPorExtenso(coluna.militares) : emCotas ? emHoras(coluna.horas) : cotasPorExtenso(coluna.militares)}</span>
-        <span className={cn('dif', diferenca >= 0 && 'mais')}>
-          {diferenca >= 0 ? '+' : '−'}
-          {comUnidade(Math.abs(diferenca), emCotas)} {modo === 'cotas' ? 'do ritmo' : 'da média'}
-        </span>
+        {modo !== 'funcoes' && (
+          <span className={cn('dif', diferenca >= 0 && 'mais')}>
+            {diferenca >= 0 ? '+' : '−'}
+            {comUnidade(Math.abs(diferenca), emCotas)} {modo === 'cotas' ? 'do ritmo' : 'da média'}
+          </span>
+        )}
       </div>
       {itens.length ? (
         // os itens crescem de novo quando o dia muda
@@ -94,7 +96,7 @@ export function DetalheDoDia({ folha, modo, mes, coluna, referencia, emCotas, ab
       <p className="nota">
         {modo === 'cotas'
           ? `Uma vaga preenchida consome uma cota (RN-33). ${conta}.`
-          : `${conta}; o militar que faz o serviço vale pela permuta, e o afastado com serviço lançado conta nas horas.`}
+          : `${conta}; o militar que faz o serviço vale pela permuta, e o afastado com serviço lançado conta nas horas.${modo === 'funcoes' ? ' O Expediente e os serviços sem guarnição ficam de fora.' : ''}`}
       </p>
       <div className="acoes">
         <Link to="/grade" search={{ mes, dia: coluna.data }}>

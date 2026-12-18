@@ -1,7 +1,7 @@
 import { textoHora, type CandidatoEmChoque, type MarcaDeNota as MarcaDaNota } from 'contratos';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
 import { Placa } from '@/componentes/Placa';
-import { FAIXA_DE_NOTA_NA_LISTA, NotaNaLista } from '@/componentes/militares/MarcaDeNota';
+import { NotaNaLista } from '@/componentes/militares/MarcaDeNota';
 import { Button } from '@/componentes/ui/button';
 import { hoje } from '@/lib/meses';
 import { cn } from '@/lib/utils';
@@ -16,7 +16,7 @@ export function ItemEmChoque({ c, dataDaVaga, salvando, aoResolver, rotuloDoBota
   rotuloDoBotao?: string;
   /** a recusa da troca disse que é este militar quem impede (6.176): a linha ganha o contorno de alerta, como nas outras seções do "Trocar" */
   impede?: boolean;
-  /** a nota aberta das Escalas do militar (6.237, 6.249): a faixa vinho na borda e a primeira nota à vista embaixo da placa */
+  /** a nota aberta das Escalas do militar (6.237, 6.249, 6.253): a faixa vinho é a borda esquerda da placa, e a primeira nota fica dentro dela, depois de um fio */
   marca?: MarcaDaNota;
 }) {
   // o serviço que mostra: o primeiro que dá para resolver (o Saldo, para o Adm no expediente); senão, o primeiro
@@ -27,13 +27,15 @@ export function ItemEmChoque({ c, dataDaVaga, salvando, aoResolver, rotuloDoBota
     : `Já está em ${ch.servico} das ${textoHora(ch.inicio)} às ${textoHora(ch.fim)}${ch.data === dataDaVaga ? '' : ` do dia ${ch.data.slice(8)}/${ch.data.slice(5, 7)}`} (${[ch.escala, ch.unidadeSigla].filter(Boolean).join(', ')}).`;
   const botao = rotuloDoBotao ?? (ch.tipo === 'alocacao' ? `Tirar de ${ch.servico} e escalar aqui` : 'Tirar do expediente e escalar aqui');
   return (
-    <li data-impede={impede ? '' : undefined} data-faixa-de-nota={marca ? '' : undefined} className={cn('grid gap-1.5', marca && `pl-3 ${FAIXA_DE_NOTA_NA_LISTA}`, impede && 'rounded-md border border-alerta p-1.5 ring-2 ring-alerta')}>
+    <li data-impede={impede ? '' : undefined} data-faixa-de-nota={marca ? '' : undefined} className={cn('grid gap-1.5', impede && 'rounded-md border border-alerta p-1.5 ring-2 ring-alerta')}>
       <Placa
         patente={c.posto} nome={c.nomeGuerra} matricula={c.matricula} estado="choque" choque={frase}
         antesDaMatricula={c.saldos ? <CotaDeSaldo feitos={c.saldos.feitos} total={c.saldos.total} /> : undefined}
         extra={c.unidade ? <span className="font-semibold">{c.unidade}</span> : undefined}
+        // a faixa da placa (a do serviço, em cinza) vira a do vinho da nota, e a nota entra na placa (6.253)
+        className={marca ? '[&>[data-faixa-servico]]:bg-vinho-texto' : undefined}
+        nota={marca ? <NotaNaLista marca={marca} hoje={hoje()} noCartao /> : undefined}
       />
-      <NotaNaLista marca={marca} hoje={hoje()} />
       {ch.podeResolver && (
         <Button type="button" variant="secundario" size="sm" disabled={salvando} aria-label={`${botao}: ${c.posto} ${c.nomeGuerra}`} onClick={() => aoResolver(s)} className="justify-self-start">
           {botao}
