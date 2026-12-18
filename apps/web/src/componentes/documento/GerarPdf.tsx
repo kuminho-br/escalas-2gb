@@ -16,13 +16,15 @@ import { nomeDoArquivo, rotuloDoDocumento } from '@/lib/documento-pdf';
  * Gerando, o botão continua focável (`aria-disabled`, e o clique é ignorado) e uma região de status anuncia "Gerando o PDF…" (6.161.4). O desligado de verdade (`disabled`) é o de `desligado` ou
  * `motivoDesligado`: o motivo aparece ao lado, em texto de apoio, ligado ao botão.
  */
-export function GerarPdf({ pedido, unidadeSigla, desligado = false, motivoDesligado }: {
+export function GerarPdf({ pedido, unidadeSigla, desligado = false, motivoDesligado, quantas }: {
   pedido: PedidoDeDocumento;
   /** a sigla da unidade, para o nome do arquivo do efetivo do dia */
   unidadeSigla: string;
   desligado?: boolean;
   /** o botão fica desligado e este texto aparece ao lado, ligado a ele por `aria-describedby` (a escala em rascunho: o servidor não gera PDF dela) */
   motivoDesligado?: string;
+  /** 6.255: quantas unidades entram no PDF (o efetivo com as de baixo): o botão diz "Gerar PDF (3)" */
+  quantas?: number;
 }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
@@ -63,7 +65,7 @@ export function GerarPdf({ pedido, unidadeSigla, desligado = false, motivoDeslig
         className="max-md:h-11 aria-disabled:pointer-events-none aria-disabled:bg-linha aria-disabled:text-apagado"
       >
         {gerando ? <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> : <FileText aria-hidden />}
-        {gerando ? 'Gerando…' : 'Gerar PDF'}
+        {gerando ? 'Gerando…' : quantas === undefined ? 'Gerar PDF' : `Gerar PDF (${quantas})`}
       </Button>
       {/* a região existe desde o começo, para o leitor de tela anunciar quando o texto entra; ao abrir o painel, volta a ficar vazia. É `aria-live` e não `role="status"`: as telas da Confecção já têm o status dos avisos */}
       <span aria-live="polite" className="sr-only">{gerando ? 'Gerando o PDF…' : ''}</span>
