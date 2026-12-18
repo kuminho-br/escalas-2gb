@@ -51,7 +51,9 @@ function api(escala: EscalaDoMes = ESCALA, extra: Parameters<typeof simularApi>[
   });
 }
 /** O cabeçalho de um grupo da janela "Escolher militar" (6.189: Da unidade, Externos, Acumulando, Em choque, todos abertos): o botão "{título} ({quantos})". */
-const cabecalhoDoGrupo = (dialogo: HTMLElement, titulo: string) => within(dialogo).getByRole('button', { name: new RegExp(`^${titulo} \\(\\d+\\)$`) });
+// 6.260 (item 230): os grupos são abas; o nome acessível de cada uma é "{título} ({quantos})"
+const cabecalhoDoGrupo = (dialogo: HTMLElement, titulo: string) => within(dialogo).getByRole('tab', { name: new RegExp(`^${titulo} \\(\\d+\\)$`) });
+const abrirAba = async (dialogo: HTMLElement, titulo: string) => userEvent.click(await within(dialogo).findByRole('tab', { name: new RegExp(`^${titulo} \\(\\d+\\)$`) }));
 const secaoDoDia = (n: number) => screen.getByRole('region', { name: `Dia ${n}` });
 /** Abre o menu da placa (os três pontos) e escolhe a ação. */
 async function agirNaPlaca(escopo: HTMLElement, nome: RegExp | string, acao: string) {
@@ -514,16 +516,17 @@ describe('escolher militar e remover', () => {
     expect(Object.fromEntries(chamada.searchParams)).toEqual({ unidade: 'u-1sb', data: `${MES}-02`, inicio: '08:00', fim: '20:00', guarnicaoId: 'g-abt', funcaoId: 'f-comb' });
   });
 
-  it('a janela tem os quatro grupos abertos, cada um com a contagem (6.76, 6.174, 6.189)', async () => {
+  it('a janela tem os quatro grupos em abas, cada uma com a contagem; abre na primeira que tem alguém (6.76, 6.174, 6.260)', async () => {
     api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: CANDIDATOS } });
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
     expect(await within(dialogo).findByRole('button', { name: /ZULU/ })).toBeInTheDocument();
-    expect(within(dialogo).queryByRole('tab')).toBeNull();
+    expect(within(dialogo).getAllByRole('tab')).toHaveLength(4);
     expect(within(dialogo).getByRole('button', { name: /YURI/ })).toBeInTheDocument();
-    expect(cabecalhoDoGrupo(dialogo, 'Da unidade').textContent).toBe('Da unidade (2)');
-    for (const g of ['Da unidade', 'Externos', 'Acumulando', 'Em choque']) expect(cabecalhoDoGrupo(dialogo, g)).toHaveAttribute('aria-expanded', 'true');
+    expect(cabecalhoDoGrupo(dialogo, 'Da unidade')).toHaveAccessibleName('Da unidade (2)');
+    expect(cabecalhoDoGrupo(dialogo, 'Da unidade')).toHaveAttribute('aria-selected', 'true');
+    for (const g of ['Externos', 'Acumulando', 'Em choque']) expect(cabecalhoDoGrupo(dialogo, g)).toHaveAttribute('aria-selected', 'false');
   });
 
   it('item 31: no celular (toque), abrir a escolha de militar não põe o foco na busca (o teclado só aparece quando a pessoa toca na caixa)', async () => {
@@ -720,13 +723,13 @@ describe('escolher militar e remover', () => {
         { militarId: 'm-jesadm', posto: 'SD', nomeGuerra: 'JESADM', matricula: '100007-7', equipe: null, jornada: 'adm', servicos: [{ servicoId: 's2', turnoId: 't-jes', nome: 'JES', choque: { tipo: 'expediente', data: doDia, podeResolver: false } }] },
       ],
     };
-    const linhaDe = (dialogo: HTMLElement, nome: string) => within(within(dialogo).getByRole('region', { name: 'Em choque' })).getByText(nome).closest('li')!;
+    const linhaDe = (dialogo: HTMLElement, nome: string) => within(within(dialogo).getByRole('tabpanel')).getByText(nome).closest('li')!;
     const abrirComChoque = async (extra: Parameters<typeof simularApi>[0] = {}) => {
       const f = api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: EM_CHOQUE }, ...extra });
       abrir('/escala-do-mes');
       await screen.findByRole('region', { name: 'Dia 2' });
       const dialogo = await abrirVaga();
-      await within(dialogo).findByRole('region', { name: 'Em choque' });
+      await abrirAba(dialogo, 'Em choque');
       return { f, dialogo };
     };
 
@@ -809,14 +812,15 @@ describe('escolher militar e remover', () => {
       expect(within(dialogo).queryByText('XAVIER')).toBeNull();
     });
 
-    it('sem ninguém em choque, o grupo diz "Ninguém neste grupo." e a contagem é zero', async () => {
+    it('sem ninguém em choque, a aba diz "Ninguém nesta aba." e a contagem é zero', async () => {
       api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: CANDIDATOS } });
       abrir('/escala-do-mes');
       await screen.findByRole('region', { name: 'Dia 2' });
       const dialogo = await abrirVaga();
       await within(dialogo).findByRole('button', { name: /ZULU/ });
-      expect(cabecalhoDoGrupo(dialogo, 'Em choque').textContent).toBe('Em choque (0)');
-      expect(within(within(dialogo).getByRole('region', { name: 'Em choque' })).getByText('Ninguém neste grupo.')).toBeInTheDocument();
+      expect(cabecalhoDoGrupo(dialogo, 'Em choque')).toHaveAccessibleName('Em choque (0)');
+      await abrirAba(dialogo, 'Em choque');
+      expect(within(within(dialogo).getByRole('tabpanel')).getByText('Ninguém nesta aba.')).toBeInTheDocument();
     });
   });
 
@@ -860,7 +864,8 @@ describe('escolher militar e remover', () => {
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
-    expect(await within(dialogo).findAllByText('Ninguém neste grupo.')).toHaveLength(4);
+    expect(await within(dialogo).findAllByText('Ninguém nesta aba.')).toHaveLength(1);
+    for (const g of ['Da unidade', 'Externos', 'Acumulando', 'Em choque']) expect(cabecalhoDoGrupo(dialogo, g)).toHaveAccessibleName(`${g} (0)`);
     expect(within(dialogo).getByText('Ficaram de fora 1: 1 afastado')).toBeInTheDocument();
   });
 
@@ -1064,6 +1069,7 @@ describe('acumular funções', () => {
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
+    await abrirAba(dialogo, 'Acumulando');
     const linha = await within(dialogo).findByRole('button', { name: /CHEFE/ });
     expect(linha).toHaveTextContent('hoje em Chefe ABT');
   });
@@ -1074,7 +1080,7 @@ describe('acumular funções', () => {
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
     await within(dialogo).findByRole('button', { name: /ZULU/ });
-    expect(cabecalhoDoGrupo(dialogo, 'Acumulando').textContent).toBe('Acumulando (0)');
+    expect(cabecalhoDoGrupo(dialogo, 'Acumulando')).toHaveAccessibleName('Acumulando (0)');
   });
 
   it('só com gente para acumular (nenhum apto), o grupo "Acumulando" mostra a contagem e quem é', async () => {
@@ -1083,8 +1089,9 @@ describe('acumular funções', () => {
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
     await within(dialogo).findByRole('button', { name: /CHEFE/ });
-    expect(cabecalhoDoGrupo(dialogo, 'Acumulando').textContent).toBe('Acumulando (1)');
-    expect(cabecalhoDoGrupo(dialogo, 'Da unidade').textContent).toBe('Da unidade (0)');
+    expect(cabecalhoDoGrupo(dialogo, 'Acumulando')).toHaveAccessibleName('Acumulando (1)');
+    expect(cabecalhoDoGrupo(dialogo, 'Acumulando')).toHaveAttribute('aria-selected', 'true');
+    expect(cabecalhoDoGrupo(dialogo, 'Da unidade')).toHaveAccessibleName('Da unidade (0)');
   });
 
   it('clicar em quem acumula manda o POST, o diálogo fecha e o card mostra "acumula com Chefe ABT"', async () => {
@@ -1092,6 +1099,7 @@ describe('acumular funções', () => {
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
+    await abrirAba(dialogo, 'Acumulando');
     await userEvent.click(await within(dialogo).findByRole('button', { name: /CHEFE/ }));
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-CHEFE/acumulos')).toEqual({ guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -1105,6 +1113,7 @@ describe('acumular funções', () => {
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
+    await abrirAba(dialogo, 'Acumulando');
     const chefe = await within(dialogo).findByRole('button', { name: /CHEFE/ });
     fireEvent.click(chefe);
     fireEvent.click(chefe);
@@ -1117,6 +1126,7 @@ describe('acumular funções', () => {
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
+    await abrirAba(dialogo, 'Acumulando');
     await userEvent.click(await within(dialogo).findByRole('button', { name: /CHEFE/ }));
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Sem a CNH exigida');
   });

@@ -42,7 +42,7 @@ import { nomeDaVaga } from './vagas.ts';
 export type VagaConsultada = { /** nulo: o serviço sem escala (6.106), com os turnos em `turnos` */ escalaId: string | null; /** os turnos já lidos (o serviço sem escala não tem escala de onde ler); a faixa pedida os filtra */ turnos?: TurnoDaFaixa[]; /** 6.98.4: a unidade do mês (a dona da escala ou uma abaixo dela): os candidatos, os choques, os horários e a cota são os dela */ unidadeId: string; data: string; inicio: string; fim: string; guarnicaoId: string | null; funcaoId: string | null; tirarDoExpediente?: boolean; ignorarAfastamento?: boolean; ignorarAlocacoes?: string[] };
 
 /** `consideraVoluntariado` (6.174, RN-141): a opção do cadastro do serviço; decide se quem não marcou o horário fica "sem voluntariado" neste turno. Nenhuma regra de voluntariado olha o tipo nem o nome do serviço. */
-export type TurnoDaFaixa = { turnoId: string; servicoId: string; nome: string; donaSigla: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean; consideraVoluntariado: boolean };
+export type TurnoDaFaixa = { turnoId: string; servicoId: string; nome: string; /** a cor do cadastro do serviço (6.260): a etiqueta da placa */ cor?: string; donaSigla: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean; consideraVoluntariado: boolean };
 export const MSG_EXTERNO_SO_EM_OPERACOES = 'Militar externo só entra em operações.';
 
 /**
@@ -160,13 +160,13 @@ const copiaDasRegras = (r: HorariosDeChoque): HorariosDeChoque => ({
  */
 export async function turnosDaFaixa(c: Consulta, escalaId: string | null, unidadeId: string, inicio: string, fim: string, data: string): Promise<TurnoDaFaixa[]> {
   return (
-    await c.query<{ id: string; servico_id: string; nome: string; dona: string; tipo: Tipo; tira: boolean; considera: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
-      `select t.id, s.id as servico_id, s.nome, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, s.considera_voluntariado as considera, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
+    await c.query<{ id: string; servico_id: string; nome: string; cor: string; dona: string; tipo: Tipo; tira: boolean; considera: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
+      `select t.id, s.id as servico_id, s.nome, s.cor, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, s.considera_voluntariado as considera, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from servicos_da_escala($1, $4, $5::date) es join servico s on s.id = es.servico_id join unidade d on d.id = s.unidade_id join turno t on t.servico_id = s.id
         where t.inicio = $2::time and t.fim = $3::time order by es.ordem, t.letra`,
       [escalaId, inicio, fim, unidadeId, data],
     )
-  ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, donaSigla: t.dona, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira, consideraVoluntariado: t.considera }));
+  ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, cor: t.cor, donaSigla: t.dona, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira, consideraVoluntariado: t.considera }));
 }
 
 /**
@@ -444,7 +444,7 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
     ...a.candidato,
     ...(a.noTurno ? { noTurno: { alocacaoId: a.noTurno.alocacaoId } } : {}),
     // quem está no turno só vai para a vaga no serviço em que já está
-    servicos: a.porTurno.filter((t) => t.motivo === motivo && (!a.noTurno || t.turno.turnoId === a.noTurno.turnoId)).map((t) => ({ servicoId: t.turno.servicoId, turnoId: t.turno.turnoId, nome: t.turno.nome })),
+    servicos: a.porTurno.filter((t) => t.motivo === motivo && (!a.noTurno || t.turno.turnoId === a.noTurno.turnoId)).map((t) => ({ servicoId: t.turno.servicoId, turnoId: t.turno.turnoId, nome: t.turno.nome, ...(t.turno.cor ? { cor: t.turno.cor } : {}) })),
   });
   // 6.221: quem já é livre (o militar do Pronto, que não considera o voluntariado) e tem também turnos em que só falta o voluntariado (o JES) leva esses turnos à parte: com a chave desmarcada a tela o mostra neles
   const doJesSemVoluntariado = (a: Avaliado) => {
@@ -535,7 +535,7 @@ async function comChoque(c: Consulta, v: VagaConsultada, a: Avaliado, quem?: { u
     } else {
       choque = { tipo: 'expediente', data: v.data, podeResolver: t.turno.tira && !!quem && (await podeTirarDoExpediente(c, quem, a.lotacaoUnidadeId, t.conflito!.expedienteLancado?.unidadeId)) };
     }
-    servicos.push({ servicoId: t.turno.servicoId, turnoId: t.turno.turnoId, nome: t.turno.nome, choque });
+    servicos.push({ servicoId: t.turno.servicoId, turnoId: t.turno.turnoId, nome: t.turno.nome, ...(t.turno.cor ? { cor: t.turno.cor } : {}), choque });
   }
   // 6.174: sem marcar o horário e só em serviços que consideram o voluntariado: `voluntario: false` (a chave da tela); o externo leva a marca dele
   const semVoluntariado = !a.voluntario && a.porTurno.filter((x) => x.conflito).every((x) => x.turno.consideraVoluntariado);

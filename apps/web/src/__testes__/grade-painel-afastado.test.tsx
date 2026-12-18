@@ -111,8 +111,9 @@ describe('a troca recusada que diz quem (6.70)', () => {
     await userEvent.click(within(servico).getByRole('button', { name: 'Trocar' }));
     return screen.findByRole('dialog', { name: 'Trocar' });
   };
-  // "Já escalados neste dia" abre fechado (6.189)
-  const abrirEscalados = async (d: HTMLElement) => userEvent.click(await within(d).findByRole('button', { name: /^Já escalados neste dia \(\d+\)$/ }));
+  // "Já escalados neste dia" é a última aba (6.260)
+  const abrirEscalados = async (d: HTMLElement) => userEvent.click(await within(d).findByRole('tab', { name: /^Já escalados neste dia \(\d+\)$/ }));
+  const abrirDaUnidade = async (d: HTMLElement) => userEvent.click(await within(d).findByRole('tab', { name: /^Da unidade \(\d+\)$/ }));
   const apiDaTroca = (resposta: unknown) => api(comServico(), { 'GET /api/alocacoes/a-1/trocas': { status: 200, corpo: TROCAS }, 'POST /api/alocacoes/a-1/trocar': { status: 409, corpo: resposta } });
 
   it('volta à lista com o texto da API e a linha do militar que impede marcada com o contorno', async () => {
@@ -127,6 +128,7 @@ describe('a troca recusada que diz quem (6.70)', () => {
     const linhaDoBravo = within(d).getByRole('button', { name: 'Ordinário, 20h–08h, sem guarnição' });
     expect(linhaDoBravo).toHaveAttribute('data-impede');
     expect(linhaDoBravo.className).toContain('ring-alerta');
+    await abrirDaUnidade(d);
     expect(within(d).getByRole('button', { name: /CHARLIE/ })).not.toHaveAttribute('data-impede');
   });
 
@@ -148,6 +150,7 @@ describe('a troca recusada que diz quem (6.70)', () => {
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, sem guarnição' }));
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     await within(d).findByRole('alert');
+    await abrirDaUnidade(d);
     await userEvent.click(within(d).getByRole('button', { name: /CHARLIE/ }));
     expect(within(d).getByText('Trocar CABO por CHARLIE?')).toBeInTheDocument();
     expect(within(d).queryByRole('alert')).toBeNull();
