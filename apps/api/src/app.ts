@@ -24,6 +24,8 @@ export interface Dependencias {
   intervaloMs?: number;
   /** Buscas por minuto, por conta, na consulta de militares (padrão 30); os testes da consulta, que buscam mais que isso, sobem o limite. */
   limiteDeBuscas?: number;
+  /** O freio das marcas de nota (6.263.2): o mesmo pedido da mesma conta antes deste prazo (ms) recebe 429; padrão 5000. Os testes que repetem o pedido o zeram. */
+  freioDasMarcasMs?: number;
   /** O relógio das rotas que dependem de "agora" (os próximos serviços); sem ele, a hora de verdade. Os testes o trocam. */
   agora?: () => Date;
   /** A chave dos resumos (HMAC) do código de acesso por e-mail: o `BETTER_AUTH_SECRET`. Sem ela, as rotas do código não existem. */
@@ -69,9 +71,9 @@ export function criarApp(dep: Dependencias): Hono {
     app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
     if (dep.segredo) app.route('/api', rotasAcessoPorEmail({ banco: dep.banco, segredo: dep.segredo, enviarEmail: dep.enviarEmail ?? null, agora: dep.agora }));
     // o Laboratório vem antes das rotas do real: o prefixo /api/lab nunca cai numa rota do real
-    app.route('/api/lab', rotasDoLaboratorioSobreOEspelho({ ...comAuth, agora: dep.agora, limiteDeBuscas: dep.limiteDeBuscas }));
+    app.route('/api/lab', rotasDoLaboratorioSobreOEspelho({ ...comAuth, agora: dep.agora, limiteDeBuscas: dep.limiteDeBuscas, freioDasMarcasMs: dep.freioDasMarcasMs }));
     app.route('/api/eu', rotasEu(dep.banco, auth));
-    montarRotasDoSistema(app, comAuth, { agora: dep.agora, limiteDeBuscas: dep.limiteDeBuscas, noReal: true });
+    montarRotasDoSistema(app, comAuth, { agora: dep.agora, limiteDeBuscas: dep.limiteDeBuscas, freioDasMarcasMs: dep.freioDasMarcasMs, noReal: true });
     app.route('/api', rotasDoLaboratorio(comAuth));
   }
   return app;

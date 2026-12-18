@@ -28,7 +28,7 @@ function authDoLaboratorio(real: Banco, auth: Auth): Auth {
   return { api: { getSession } } as unknown as Auth;
 }
 
-export function rotasDoLaboratorioSobreOEspelho(dep: { banco: Banco; auth: Auth; agora?: () => Date; limiteDeBuscas?: number }): Hono {
+export function rotasDoLaboratorioSobreOEspelho(dep: { banco: Banco; auth: Auth; agora?: () => Date; limiteDeBuscas?: number; freioDasMarcasMs?: number }): Hono {
   const lab = new Hono();
   const espelho = bancoDoEspelho(dep.banco);
 
@@ -46,6 +46,6 @@ export function rotasDoLaboratorioSobreOEspelho(dep: { banco: Banco; auth: Auth;
   // quem é o perfil em uso (o site pergunta como no real); a troca de senha não existe no Laboratório
   lab.all('/eu/senha', (c) => c.json({ erro: 'Não encontrado.' }, 404));
   lab.route('/eu', rotasEu(comAuth.banco, comAuth.auth, { noReal: false }));
-  montarRotasDoSistema(lab, comAuth, { agora: dep.agora, limiteDeBuscas: dep.limiteDeBuscas, noReal: false }, '/');
+  montarRotasDoSistema(lab, comAuth, { agora: dep.agora, limiteDeBuscas: dep.limiteDeBuscas, freioDasMarcasMs: dep.freioDasMarcasMs, noReal: false }, '/');
   return lab;
 }

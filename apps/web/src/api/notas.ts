@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { EncerramentoDaNota, MarcasDeNota, NotaDoMilitar, NotaGravada, NovaNota, SugestoesDeLembrete } from 'contratos';
-import { pedir } from './cliente';
+import { ErroApi, pedir } from './cliente';
 
 /** As notas do militar (6.130): a lista das duas fichas, as abertas primeiro e depois as encerradas. */
 export const consultaNotasDoMilitar = (militarId: string) =>
@@ -29,7 +29,10 @@ export const consultaMarcasDeNota = (militarIds: string[]) => {
     queryKey: ['notas-marcas', ids.join(',')],
     queryFn: () => pedir<MarcasDeNota>('POST', '/api/notas/marcas', { militarIds: ids }),
     enabled: ids.length > 0,
-    retry: false,
+    // 6.263.2: o servidor recusa com 429 o mesmo pedido repetido em menos de 5 s (o freio das abas antigas). A tela mantém as marcas que já tinha, e quem acabou de recarregar a página (ou abriu a Grade em duas abas)
+    // tenta uma vez de novo depois do freio, para a Grade não ficar sem as bolinhas. Qualquer outro erro não tenta de novo. O freio e esta nova tentativa podem sair quando não houver mais clientes antigos.
+    retry: (falhas: number, erro: Error) => erro instanceof ErroApi && erro.status === 429 && falhas < 1,
+    retryDelay: 5500,
     staleTime: 60_000,
   });
 };

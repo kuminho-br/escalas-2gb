@@ -58,6 +58,7 @@ import { rotasModulos } from './modulos/rotas.ts';
 export interface OpcoesDasRotas {
   agora?: () => Date;
   limiteDeBuscas?: number;
+  freioDasMarcasMs?: number;
   /** O que é só do real, e no Laboratório não existe (404): as contas de usuário (dar nível, senha provisória, desativar), a enquete dos destaques e o medidor de tráfego. As Instruções, o quiz e as Ocorrências existem nos dois, com o guarda de situação no real (6.244.2). */
   noReal: boolean;
 }
@@ -68,7 +69,7 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasGuarnicoes(comAuth));
   app.route(prefixo, rotasMilitares(comAuth));
   app.route(prefixo, rotasPedidosDaFicha(comAuth));
-  app.route(prefixo, rotasNotas({ ...comAuth, agora: opcoes.agora }));
+  app.route(prefixo, rotasNotas({ ...comAuth, agora: opcoes.agora, freioDasMarcasMs: opcoes.freioDasMarcasMs }));
   app.route(prefixo, rotasDoLote(comAuth));
   if (opcoes.noReal) app.route(prefixo, rotasAcesso(comAuth));
   // a enquete dos destaques (6.122) é votação de verdade: só no real
