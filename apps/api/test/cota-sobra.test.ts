@@ -6,6 +6,7 @@ import { mapaDoLote } from '../src/escala/lote.ts';
 import { jesDoMes } from '../src/oficiais/leitura.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
+import { formulario, planilha } from './planilha-teste.ts';
 import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.178: a sobra da cota passa para o mês seguinte. Cenário fictício: uma seção com o serviço JES (PJES) e o Bioma (diária), numa escala só. Novembro e dezembro de 2026 e janeiro de 2027;
@@ -196,18 +197,83 @@ describe('o cadastro da opção', () => {
   });
 });
 
-describe('as metas dos dias continuam medidas pela quantidade recebida (decisão I)', () => {
-  it('com 40 recebidas e 6 de sobra, a soma das metas de dezembro continua limitada a 40, e não a 46', async () => {
+// 6.259 (item 208, opção B): as metas dos dias cabem na cota disponível, a recebida mais a sobra; a sobra pode virar meta de um dia (RN-143).
+describe('as metas dos dias cabem na cota com a sobra (6.259)', () => {
+  const MSG = 'A soma das metas dos dias passa da cota do mês (com a sobra).';
+  const dias = (soma: number) => [{ data: `${DEZ}-10`, minimo: soma - 1, maximo: null }, { data: `${DEZ}-11`, minimo: 1, maximo: null }];
+  const gravar = (id: string, soma: number) => api.pedir('escalante', 'PUT', `/api/cotas/${id}/dias`, { dias: dias(soma) });
+  const erro = async (r: Response) => ((await r.json()) as { erro: string }).erro;
+  /** Novembro com 40 e 34 escalados deixa 6 para dezembro, que recebe 40: 46 disponíveis. */
+  async function comSobra() {
     await cota(NOV, 40);
     await alocar(NOV, 34);
-    const dezembro = await cota(DEZ, 40);
-    const dias = (soma: number) => [{ data: `${DEZ}-10`, minimo: soma - 1, maximo: null }, { data: `${DEZ}-11`, minimo: 1, maximo: null }];
-    const acima = await api.pedir('escalante', 'PUT', `/api/cotas/${dezembro.id}/dias`, { dias: dias(41) });
+    return cota(DEZ, 40);
+  }
+
+  it('com 40 recebidas e 6 de sobra, as metas vão até 46: o servidor aceita 46 e recusa 47', async () => {
+    const dezembro = await comSobra();
+    const acima = await gravar(dezembro.id!, 47);
     expect(acima.status).toBe(400);
-    expect(((await acima.json()) as { erro: string }).erro).toBe('A soma das metas dos dias passa da cota do mês.');
-    expect((await api.pedir('escalante', 'PUT', `/api/cotas/${dezembro.id}/dias`, { dias: dias(40) })).status).toBe(200);
-    // e baixar a quantidade abaixo da soma das metas continua recusado
-    expect((await api.pedir('escalante', 'PATCH', `/api/cotas/${dezembro.id}`, { quantidade: 39 })).status).toBe(400);
+    expect(await erro(acima)).toBe(MSG);
+    expect((await gravar(dezembro.id!, 46)).status).toBe(200);
+    expect((await doJes(DEZ)).dias.reduce((soma, x) => soma + x.minimo, 0)).toBe(46);
+  });
+
+  it('sem sobra, fica como antes: as metas vão até a quantidade recebida', async () => {
+    const dezembro = await cota(DEZ, 10);
+    const acima = await gravar(dezembro.id!, 11);
+    expect(acima.status).toBe(400);
+    expect(await erro(acima)).toBe(MSG);
+    expect((await gravar(dezembro.id!, 10)).status).toBe(200);
+  });
+
+  it('baixar a quantidade: com metas de 44 e sobra de 6, baixar de 40 para 38 passa, e para 37 é recusado', async () => {
+    const dezembro = await comSobra();
+    expect((await gravar(dezembro.id!, 44)).status).toBe(200);
+    const baixa = await api.pedir('escalante', 'PATCH', `/api/cotas/${dezembro.id}`, { quantidade: 37 });
+    expect(baixa.status).toBe(400);
+    expect(await erro(baixa)).toBe(MSG);
+    expect((await api.pedir('escalante', 'PATCH', `/api/cotas/${dezembro.id}`, { quantidade: 38 })).status).toBe(200);
+  });
+
+  it('a importação da planilha mede as metas como a tela: 40 recebidas com sobra de 6 e metas de 46 passam; 39 é recusado na linha, com a sobra dita', async () => {
+    const dezembro = await comSobra();
+    expect((await gravar(dezembro.id!, 46)).status).toBe(200);
+    const importar = async (quantidade: number) =>
+      (await api.pedir('admin', 'POST', `${secao()}/importacao/cotas`, formulario(await planilha({ COTAS: [['MÊS', 'SB', 'OPERAÇÃO', 'SERVIÇO', 'QUANTIDADE', 'PRIORIDADE'], [DEZ, '', '', 'JES', quantidade, 1]] })))).json();
+    expect((await importar(40)).problemas).toEqual([]);
+    const recusada = await importar(33);
+    expect(recusada.problemas).toHaveLength(1);
+    expect(recusada.problemas[0].mensagem).toContain('fica abaixo da soma das metas dos dias (46) com a sobra de 6');
+  });
+
+  it('a sobra que encolhe depois não apaga as metas: a soma segue lá, e gravar de novo exige caber', async () => {
+    const dezembro = await comSobra();
+    expect((await gravar(dezembro.id!, 46)).status).toBe(200);
+    // novembro escala mais 4 (D2 nos dias 5 a 8; nos dias 1 a 4 ele já tem as outras): a sobra cai de 6 para 2
+    const diasNov = diasDoMes(NOV);
+    for (let k = 4; k < 8; k++) await inserir(api.banco, 'alocacao', { militar_id: militar['D2'], escala_id: escalaId, servico_id: jes, turno_id: turnoJes, data: diasNov[k], origem: 'manual' });
+    const agora = await doJes(DEZ);
+    expect(agora).toMatchObject({ sobra: { quantidade: 2, mes: '2026-11' }, disponivel: 42 });
+    expect(agora.dias.reduce((soma, x) => soma + x.minimo, 0)).toBe(46);
+    const outra = await gravar(dezembro.id!, 46);
+    expect(outra.status).toBe(400);
+    expect(await erro(outra)).toBe(MSG);
+    expect((await gravar(dezembro.id!, 42)).status).toBe(200);
+  });
+
+  it('o motor reserva a sobra nas metas: com 10 recebidas, 3 de sobra e metas de 13, o dia sem meta é recusado como reservado e o dia da meta passa', async () => {
+    await cota(NOV, 10);
+    await alocar(NOV, 7);
+    const dezembro = await cota(DEZ, 10);
+    const gravada = await api.pedir('escalante', 'PUT', `/api/cotas/${dezembro.id}/dias`, { dias: [{ data: `${DEZ}-20`, minimo: 7, maximo: null }, { data: `${DEZ}-21`, minimo: 6, maximo: null }] });
+    expect(gravada.status).toBe(200);
+    const escalar = (quem: string, dia: number) =>
+      api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${DEZ}-${String(dia).padStart(2, '0')}`, turnoId: turnoJes, guarnicaoId: null, funcaoId: null });
+    const reservada = await escalar('A1', 22);
+    expect(reservada.status).toBe(409);
+    expect(await erro(reservada)).toBe('O que resta da cota de JES está reservado para os dias com meta. Para escalar mais, aumente a cota na tela Cotas.');
+    expect((await escalar('A1', 20)).status).toBe(201);
   });
 });
 

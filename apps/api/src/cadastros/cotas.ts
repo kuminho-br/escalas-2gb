@@ -10,7 +10,7 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { chaveDaCotaSql, equivalentesSql } from './chave-da-cota.ts';
-import { diasDasCotas, escaladosDosServicos, lerContaDasCotas } from './cota-do-servico.ts';
+import { contaDoServico, diasDasCotas, escaladosDosServicos, lerContaDasCotas } from './cota-do-servico.ts';
 import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
 import { exportarCotas } from './exportar-cotas.ts';
 import { ordemDaArvore } from '../arvore.ts';
@@ -96,6 +96,12 @@ async function cotaPorId(c: Consulta, unidadeId: string, id: string): Promise<Co
   return (await cotasDoMes(c, unidadeId, mes)).find((x) => x.id === id)!;
 }
 
+/** A sobra do mês anterior que a cota recebe (6.259, RN-143): as metas dos dias cabem na quantidade mais ela. `servicoId` é o serviço novo, quando a edição o troca. */
+async function sobraDaCota(c: Consulta, unidadeId: string, id: string, servicoId?: string): Promise<number> {
+  const cota = (await c.query<{ mes: string; servico_id: string }>("select to_char(mes, 'YYYY-MM') as mes, servico_id from cota where id = $1", [id])).rows[0]!;
+  return (await contaDoServico(c, unidadeId, servicoId ?? cota.servico_id, cota.mes)).sobra;
+}
+
 /** 400 por campo se o serviço não é desta unidade; null se está certo. */
 async function servicoForaDaUnidade(c: Consulta, unidadeId: string, servicoId: string): Promise<Record<string, string> | null> {
   // 6.98.5: a cota não desce, mas a unidade pode lançá-la num serviço herdado (o da unidade ou de uma acima)
@@ -137,7 +143,7 @@ async function fraseDaCotaRepetida(c: Consulta, igual: CotaIgual, servicoId: str
 }
 
 const MSG_COTA_REPETIDA = { '23505': 'Já existe uma cota deste serviço neste mês.' };
-const MSG_SOMA_DAS_METAS = 'A soma das metas dos dias passa da cota do mês.';
+const MSG_SOMA_DAS_METAS = 'A soma das metas dos dias passa da cota do mês (com a sobra).';
 const MSG_DIA_FORA_DO_MES = 'O dia precisa ser do mês da cota.';
 const MSG_MAXIMO_MENOR = 'O máximo não pode ser menor que a meta.';
 const MSG_DIA_REPETIDO = 'Cada dia só pode aparecer uma vez na lista.';
@@ -248,10 +254,10 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
       const igual = d.servicoId === atual.servico_id ? null : await cotaIgual(dep.banco, acesso.unidadeId, atual.mes, d.servicoId, id);
       if (igual) return c.json({ erro: await fraseDaCotaRepetida(dep.banco, igual, d.servicoId, atual.mes) }, 409);
     }
-    // 6.72: baixar a quantidade abaixo da soma das metas dos dias deixaria as metas impossíveis de cumprir
+    // 6.72: baixar a quantidade abaixo da soma das metas dos dias deixaria as metas impossíveis de cumprir; 6.259: a sobra recebida do mês anterior conta no limite (RN-143)
     if (d.quantidade !== undefined) {
       const metas = (await dep.banco.query<{ soma: number }>('select coalesce(sum(minimo), 0)::int as soma from cota_dia where cota_id = $1', [id])).rows[0]!.soma;
-      if (metas > d.quantidade) return c.json({ erro: MSG_SOMA_DAS_METAS, campos: { quantidade: MSG_SOMA_DAS_METAS } }, 400);
+      if (metas > d.quantidade + (await sobraDaCota(dep.banco, acesso.unidadeId, id, d.servicoId))) return c.json({ erro: MSG_SOMA_DAS_METAS, campos: { quantidade: MSG_SOMA_DAS_METAS } }, 400);
     }
     try {
       const cota = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
@@ -282,7 +288,7 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     if (dias.some((x) => x.data.slice(0, 7) !== cota.mes)) return c.json({ erro: MSG_DIA_FORA_DO_MES }, 400);
     if (new Set(dias.map((x) => x.data)).size !== dias.length) return c.json({ erro: MSG_DIA_REPETIDO }, 400);
     if (dias.some((x) => x.maximo !== null && x.maximo < x.minimo)) return c.json({ erro: MSG_MAXIMO_MENOR }, 400);
-    if (dias.reduce((soma, x) => soma + x.minimo, 0) > cota.quantidade) return c.json({ erro: MSG_SOMA_DAS_METAS }, 400);
+    if (dias.reduce((soma, x) => soma + x.minimo, 0) > cota.quantidade + (await sobraDaCota(dep.banco, acesso.unidadeId, id))) return c.json({ erro: MSG_SOMA_DAS_METAS }, 400);
     try {
       const feita = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await tx.query('delete from cota_dia where cota_id = $1', [id]);
