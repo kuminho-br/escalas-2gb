@@ -607,7 +607,7 @@ describe('voluntariado: modo foco no celular', () => {
     confirmar.mockRestore();
   });
 
-  it('no computador nada muda: lista e painel lado a lado, o primeiro que falta abre sozinho e o botão é "Salvar e ir para o próximo"', async () => {
+  it('no computador: lista e painel lado a lado, e o botão é "Salvar"', async () => {
     emCelular(false);
     api();
     abrir('/voluntariado?militar=m3');
@@ -910,7 +910,10 @@ describe('voluntariado: só quem marcou (6.256)', () => {
     expect(salvar()).toBeDisabled();
   });
 
-  it('depois de salvar, o militar que ficou com 0 dias continua na lista até a próxima leitura (a linha não some debaixo do dedo)', async () => {
+  it('depois de salvar no celular, o militar que ficou com 0 dias continua na lista, no mesmo lugar (a linha não some debaixo do dedo)', async () => {
+    emCelular(true);
+    const rolou = vi.fn();
+    Element.prototype.scrollIntoView = rolou;
     const semDias: VoluntariadoDoMes = { ...LISTA, militares: LISTA.militares.map((m) => (m.militarId === 'm1' ? { ...m, dias: 0 } : m)) };
     const f = depoisDeGravar(api({ [`PATCH /api/militares/m1/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m1') } }), semDias);
     abrir('/voluntariado');
@@ -922,7 +925,13 @@ describe('voluntariado: só quem marcou (6.256)', () => {
     await responderConfirmacao('Alterar');
     await waitFor(() => expect(chamadasA(f, `PATCH /api/militares/m1/voluntariado/${MES}`)).toBe(1));
     await waitFor(() => expect(chamadasA(f, `GET /api/unidades/u-1sb/voluntariado/${MES}`)).toBeGreaterThan(1));
-    // outro militar que ficou sem dias, mas que não foi salvo, sumiria; o CABRAL fica
-    expect(within(screen.getByRole('region', { name: '1ª SB' })).getByText('CABRAL').closest('li')).not.toHaveTextContent('dias');
+    // de volta à lista (celular), o CABRAL não está aberto: só o `mantidos` o deixa na lista, sem dias, e a lista rola até ele
+    const lista = await screen.findByRole('region', { name: '1ª SB' });
+    expect(screen.queryByRole('group', { name: 'Calendário do voluntariado' })).toBeNull();
+    expect(within(lista).getByText('CABRAL').closest('li')).not.toHaveTextContent('dias');
+    await waitFor(() => expect(rolou).toHaveBeenCalled());
+    expect((rolou.mock.contexts[0] as HTMLElement).id).toBe('vo-m1');
+    // outro militar sem dias que não foi salvo (o DANTAS) segue fora da lista
+    expect(within(lista).queryByText('DANTAS')).toBeNull();
   });
 });

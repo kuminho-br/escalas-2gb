@@ -90,7 +90,7 @@ export function ListaDoVoluntariado({ militares, secoes, abertoId, mes, busca, a
       ))}
       {deFora.length > 0 && <Grupo titulo="De fora (só para ver)" militares={deFora} abertoId={abertoId} mes={mes} />}
       {grupos.length === 0 && deFora.length === 0 && (
-        <p className="text-sm text-apagado">{buscando ? 'Ninguém por aqui.' : `Ninguém marcou voluntariado em ${nome}. Desmarque a chave para ver todos.`}</p>
+        <p className="text-sm text-apagado">{soQuemMarcou && !buscando ? `Ninguém marcou voluntariado em ${nome}. Desmarque a chave para ver todos.` : 'Ninguém por aqui.'}</p>
       )}
     </div>
   );

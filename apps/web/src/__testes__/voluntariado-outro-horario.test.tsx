@@ -148,6 +148,19 @@ describe('o botão do dia: "Outro horário" (7.2)', () => {
       expect(f.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
     });
 
+    it('com uma mudança válida e um horário com erro, o Salvar avisa "Corrija os horários" e nada é enviado', async () => {
+      const f = api();
+      await abrirOMilitar();
+      await userEvent.click(bloco(8, '08h', '16h'));
+      const painel = await abrirOPainel(5);
+      await userEvent.click(painel.getByRole('button', { name: 'Adicionar horário' }));
+      await preencher(painel, 1, '10:00', '09:00');
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(salvar());
+      expect(await screen.findByText(/Corrija os horários/)).toBeInTheDocument();
+      expect(f.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
+    });
+
     it('uma hora que não existe (25:00) também: o erro diz como escrever, e corrigir libera o salvar', async () => {
       const f = api();
       await abrirOMilitar();
