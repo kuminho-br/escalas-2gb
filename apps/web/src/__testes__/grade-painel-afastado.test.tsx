@@ -26,16 +26,19 @@ const painelCom = (afastamento: PainelDoDia['afastamento']): PainelDoDia => ({
 });
 const ESCALA: EscalaDoMes = { escalaId: 'e-ord', nome: 'Ordinário', mes: MES, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false } as unknown as EscalaDoMes;
 const ABERTA = `/grade?mes=${MES}&militar=m-CABO&dia=${DIA}`;
+const POST_VARIAS = `POST /api/unidades/u-1sb/grade/${MES}/militares/m-CABO/dias/${DIA}/alocacoes`;
 const api = (painel: PainelDoDia, extra: Parameters<typeof simularApi>[0] = {}) =>
   simularApi({
     '/api/eu': { status: 200, corpo: EU_EXEMPLO },
     [`GET /api/unidades/u-1sb/grade/${MES}`]: { status: 200, corpo: GRADE },
     [`GET /api/unidades/u-1sb/grade/${MES}/militares/m-CABO/dias/${DIA}`]: { status: 200, corpo: painel },
-    'POST /api/escalas/e-ord/alocacoes': { status: 201, corpo: ESCALA },
+    [POST_VARIAS]: { status: 201, corpo: { alocacoes: ['a-nova'], linhas: { grupos: [] } } },
     'GET /api/escalas/e-ord/mes/2026-12': { status: 200, corpo: ESCALA },
     ...extra,
   });
 const painel = () => screen.findByRole('complementary', { name: 'Dia de SD CABO' });
+/** Escolhe o turno do Pronto (a lista começa em "Sem turno", e sem turno o Escalar não pede nada). */
+const escolherTurno = (p: HTMLElement) => userEvent.selectOptions(within(p).getByLabelText('Turno de Pronto'), 't-a');
 
 describe('o painel do dia de quem está afastado', () => {
   it('mostra uma faixa âmbar com o tipo e o período inteiro: "Afastado: Férias, de 10 a 19/12/2026"', async () => {
@@ -71,8 +74,9 @@ describe('o painel do dia de quem está afastado', () => {
     expect(within(p).getByText('Ele está de férias neste dia. Dá para escalar mesmo assim: nada é bloqueado.')).toBeInTheDocument();
     const escalar = within(p).getByRole('button', { name: /^Escalar/ });
     expect(escalar).toBeEnabled();
+    await escolherTurno(p);
     await userEvent.click(escalar);
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-ord/alocacoes')).toMatchObject({ militarId: 'm-CABO', data: DIA, turnoId: 't-a', mesmoAfastado: true }));
+    await waitFor(() => expect(corpoEnviado(f, POST_VARIAS)).toEqual({ itens: [{ escalaId: 'e-ord', turnoId: 't-a', guarnicaoId: null, funcaoId: null }], mesmoAfastado: true }));
   });
 
   it('a sigla do tipo fica como está: "Ele está de LTS neste dia."', async () => {
@@ -88,9 +92,10 @@ describe('o painel do dia de quem está afastado', () => {
     abrir(ABERTA);
     const p = await painel();
     await userEvent.click(within(p).getByRole('button', { name: 'Adicionar serviço neste dia' }));
+    await escolherTurno(p);
     await userEvent.click(within(p).getByRole('button', { name: /^Escalar/ }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-ord/alocacoes')).toMatchObject({ militarId: 'm-CABO' }));
-    expect(corpoEnviado(f, 'POST /api/escalas/e-ord/alocacoes')).not.toHaveProperty('mesmoAfastado');
+    await waitFor(() => expect(corpoEnviado(f, POST_VARIAS)).toMatchObject({ itens: [{ turnoId: 't-a' }] }));
+    expect(corpoEnviado(f, POST_VARIAS)).not.toHaveProperty('mesmoAfastado');
   });
 });
 

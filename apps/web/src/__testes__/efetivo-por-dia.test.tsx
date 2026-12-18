@@ -66,6 +66,67 @@ function api(efetivo: EfetivoDoDia = EFETIVO, eu = EU_EXEMPLO, extra: Parameters
 const cartao = (nome: string) => screen.getByRole('region', { name: nome });
 afterEach(() => window.localStorage.clear());
 
+// 6.258 (item 204): a guarnição de uma escala de cota que está fora da cota no dia some do painel do escalante
+describe('efetivo por dia: as guarnições fora da cota', () => {
+  const COM_FORA = (fora: string[]): EfetivoDoDia => ({
+    ...EFETIVO,
+    guarnicoes: EFETIVO.guarnicoes.map((g) => (fora.includes(g.guarnicaoId) ? { ...g, foraDaCota: true as const } : g)),
+  });
+
+  it('a guarnição fora da cota não aparece; as outras ficam', async () => {
+    api(COM_FORA(['g3']));
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    await screen.findByRole('heading', { name: 'ACO' });
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['ACO', 'ABT', 'Antigo']);
+  });
+
+  it('com todas as guarnições fora da cota, aparece a frase no lugar do vazio', async () => {
+    api(COM_FORA(['g2', 'g3', 'g1', 'g9']));
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    expect(await screen.findByText('Neste dia não há meta de cota para as escalas de cota.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Nenhuma guarnição neste dia' })).toBeInTheDocument();
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
+  });
+
+  it('esconder a guarnição não tira ela da meta: adicionar outra grava a lista inteira da meta, com a escondida', async () => {
+    const PUT_DA_META = `PUT /api/unidades/u-1sb/meta-do-dia/${DIA}`;
+    const f = api(COM_FORA(['g3']), EU_EXEMPLO, { [PUT_DA_META]: { status: 200, corpo: META_DO_DIA } });
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Adicionar guarnição' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Adicionar guarnição' });
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'ABT' }));
+    await waitFor(() => expect(corpoEnviado(f, PUT_DA_META)).toEqual({ guarnicoes: ['g2', 'g3', 'g1'] }));
+  });
+
+  it('a navegação de dia não pula: do dia sem guarnição visível o "Dia seguinte" vai para o seguinte', async () => {
+    const f = api(COM_FORA(['g2', 'g3', 'g1', 'g9']), EU_EXEMPLO, { [`GET /api/unidades/u-1sb/efetivo-do-dia/${SEGUINTE}`]: { status: 200, corpo: { ...VAZIO, data: SEGUINTE } } });
+    const router = abrir(`/efetivo-por-dia?data=${DIA}`);
+    await screen.findByText('Neste dia não há meta de cota para as escalas de cota.');
+    await userEvent.click(screen.getByRole('button', { name: 'Dia seguinte' }));
+    await waitFor(() => expect((router.state.location.search as { data?: string }).data).toBe(SEGUINTE));
+    await waitFor(() => expect(chamadasA(f, `GET /api/unidades/u-1sb/efetivo-do-dia/${SEGUINTE}`)).toBe(1));
+  });
+
+  it('subir e descer pulam a guarnição escondida: o ACO desce trocando com a ABT que se vê, e a Resgate escondida segue na lista; quem não tem vizinha visível não ganha seta', async () => {
+    const PUT_DA_META = `PUT /api/unidades/u-1sb/meta-do-dia/${DIA}`;
+    const efetivo: EfetivoDoDia = { ...EFETIVO, guarnicoes: EFETIVO.guarnicoes.map((g) => (g.guarnicaoId === 'g1' ? { ...g, ordem: 3 } : g.guarnicaoId === 'g3' ? { ...g, foraDaCota: true as const } : g)) };
+    const f = api(efetivo, EU_EXEMPLO, { [PUT_DA_META]: { status: 200, corpo: META_DO_DIA } });
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    await screen.findByRole('heading', { name: 'ACO' });
+    expect(within(cartao('ABT')).queryByRole('button', { name: 'Mover ABT para depois' })).toBeNull();
+    await userEvent.click(within(cartao('ACO')).getByRole('button', { name: 'Mover ACO para depois' }));
+    await waitFor(() => expect(corpoEnviado(f, PUT_DA_META)).toEqual({ guarnicoes: ['g1', 'g3', 'g2'] }));
+  });
+
+  it('sem marca, todas aparecem como sempre', async () => {
+    api();
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    await screen.findByRole('heading', { name: 'ACO' });
+    expect(screen.getAllByRole('region')).toHaveLength(4);
+    expect(screen.queryByText('Neste dia não há meta de cota para as escalas de cota.')).toBeNull();
+  });
+});
+
 describe('efetivo por dia: o dia da semana', () => {
   it('diaDaSemanaPorExtenso: segunda a sexta com "-feira", sábado e domingo sem', () => {
     expect(['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22'].map(diaDaSemanaPorExtenso)).toEqual([

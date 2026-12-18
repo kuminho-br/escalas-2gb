@@ -1,7 +1,7 @@
 import { keepPreviousData, queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlocacaoCriada, AlocacaoResolvida, AlocacaoSemEscalaCriada, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, NovosPadroes, OpcoesDeTroca, PadroesDoMes, PreviaDaPreEscala, PreviaDoZerar, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca, NovaAlocacaoSemEscala } from 'contratos';
-import { pedir } from './cliente';
-import { atualizarAGrade, militarDaAlocacao } from './grade';
+import type { AlocacaoCriada, AlocacaoResolvida, AlocacoesDoDiaCriadas, FalhaDoDia, LinhasDaGrade, NovasAlocacoesDoDia, AlocacaoSemEscalaCriada, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, NovosPadroes, OpcoesDeTroca, PadroesDoMes, PreviaDaPreEscala, PreviaDoZerar, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca, NovaAlocacaoSemEscala } from 'contratos';
+import { ErroApi, pedir } from './cliente';
+import { atualizarAGrade, atualizarOPainelDoDia, gradeAbertaDe, militarDaAlocacao } from './grade';
 
 /** 6.98.4: a escala do mês é da escala, da unidade e do mês: toda chamada manda a unidade de trabalho em `?unidade=` e a chave do cache a leva (sem isso, a tela mostraria o mês de outra unidade). */
 export const consultaEscalaDoMes = (escalaId: string, unidadeId: string, mes: string) =>
@@ -25,14 +25,47 @@ export const consultaCandidatos = (escalaId: string, unidadeId: string, mes: str
  * Escalar ou remover gasta (ou devolve) cota e muda o efetivo do dia: as cotas restantes e o painel do dia voltam a ser buscados. `militares` (6.251): quem o lançamento mexeu (um, ou os dois da
  * permuta): a Grade aberta troca só as linhas deles; sem eles (o lote, o Zerar, a pré-escala, uma recusa), a Grade é lida inteira.
  */
-function atualizarQuemDependeDaEscala(queryClient: QueryClient, militares?: string[]) {
+function atualizarQuemDependeDaEscala(queryClient: QueryClient, militares?: string[], prontas?: { chave: readonly unknown[]; linhas: LinhasDaGrade }) {
   void queryClient.invalidateQueries({ queryKey: ['cotas'] });
   void queryClient.invalidateQueries({ queryKey: ['efetivo-do-dia'] });
-  atualizarAGrade(queryClient, militares);
+  atualizarAGrade(queryClient, militares, prontas);
   // o mapa do lote da Grade (6.84) depende do que está escalado e da cota
   void queryClient.invalidateQueries({ queryKey: ['lote'] });
   // uma alteração justificada no passado grava uma linha no registro: a lista das alterações no passado volta a ser buscada
   void queryClient.invalidateQueries({ queryKey: ['registro-do-passado'] });
+}
+
+/** O que o lançamento de vários deu: o aviso do adjunto de dia (6.163), se houve. */
+export type LancadoNoDia = { aviso?: string };
+/** O lançamento de vários que não passou: `falhas` quando é a lista de "nada foi lançado" (409); sem ela, só a frase do erro. */
+export type RecusadoNoDia = { erro: string; falhas?: FalhaDoDia[] };
+
+/**
+ * 6.261: o "Escalar" de uma aba do painel do dia: várias alocações do militar no dia, tudo ou nada. Com sucesso, a Grade aberta troca a linha dele pelas que a resposta traz (sem novo pedido; com a Grade de cima,
+ * `daGrade`, ou sem Grade aberta, cai na releitura de uma linha) e as cotas, o efetivo do dia, o lote e o registro do passado voltam a ser lidos. A recusa da lista (409 com `falhas`) não mudou nada: só o painel
+ * do dia é lido de novo; qualquer outra recusa lê a Grade inteira, como as de sempre (outra pessoa pode ter mexido).
+ */
+export async function lancarNoDia(queryClient: QueryClient, unidadeId: string, mes: string, militarId: string, data: string, corpo: NovasAlocacoesDoDia, daGrade?: string): Promise<LancadoNoDia> {
+  const chave = daGrade ? null : gradeAbertaDe(queryClient, unidadeId, mes);
+  const deBaixo = chave?.[3];
+  const consulta = deBaixo ? `?abaixo=1&agrupar=${deBaixo as string}` : '';
+  try {
+    const r = await pedir<AlocacoesDoDiaCriadas>('POST', `/api/unidades/${unidadeId}/grade/${mes}/militares/${militarId}/dias/${data}/alocacoes${consulta}`, corpo);
+    void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
+    void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
+    atualizarQuemDependeDaEscala(queryClient, [militarId], chave ? { chave, linhas: r.linhas } : undefined);
+    return r.aviso ? { aviso: r.aviso } : {};
+  } catch (e) {
+    if (e instanceof ErroApi && e.status === 409 && Array.isArray((e.corpo as { falhas?: unknown } | undefined)?.falhas)) {
+      void queryClient.invalidateQueries({ queryKey: ['cotas'] });
+      atualizarOPainelDoDia(queryClient);
+    } else {
+      void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
+      void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
+      atualizarQuemDependeDaEscala(queryClient);
+    }
+    throw e;
+  }
 }
 
 /** 6.107: o afastamento tirou serviços: as telas de escala, as cotas e as missões buscam de novo. */

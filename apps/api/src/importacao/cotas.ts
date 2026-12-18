@@ -5,6 +5,7 @@ import { normalizar, servicoDaOperacao } from 'dominio';
 import { coluna, lerMes } from './planilha.ts';
 import type { ColunaModelo, Importador } from './tipos.ts';
 import { chaveDaCotaSql, fixoDaCadeiaSql } from '../cadastros/chave-da-cota.ts';
+import { lerContaDasCotas } from '../cadastros/cota-do-servico.ts';
 
 const ABA = 'COTAS';
 const MAX_QUANTIDADE = 10000;
@@ -220,6 +221,9 @@ export const importadorCotas: Importador<Plano> = {
       const { rows } = await tx.query<{ cota_id: string; soma: number }>('select cota_id, sum(minimo)::int as soma from cota_dia where cota_id = any($1::uuid[]) group by cota_id', [[...doSistema.values()].flat().map((v) => v.id)]);
       for (const r of rows) metasDasCotas.set(r.cota_id, r.soma);
     }
+    // 6.259: as metas cabem na quantidade mais a sobra recebida do mês anterior (RN-143), como na tela; a conta das sobras só se lê quando alguma cota do mês já tem metas
+    const sobras = metasDasCotas.size ? (await lerContaDasCotas(tx, unidadeId)).sobras : null;
+    const sobraDe = (x: { mes: string; vale: string }) => sobras?.(x.mes).get(x.vale)?.quantidade ?? 0;
     let iguais = 0;
     for (const x of lidas) {
       // a cota do próprio serviço vem antes (um par antigo no mesmo serviço em vigor continua sendo lido por ele); a de outro serviço que dá no mesmo serviço em vigor recusa a linha
@@ -230,7 +234,7 @@ export const importadorCotas: Importador<Plano> = {
       const chaveDaLinha = `${x.mes}|${x.vale}`;
       const vista = vistas.get(chaveDaLinha);
       // a linha que é cópia de outra já aceita da mesma planilha sai antes de tudo, e não conta na posição
-      const copia = !!vista && !(!atual && doMes.length) && !(atual && x.quantidade < (metasDasCotas.get(atual.id) ?? 0));
+      const copia = !!vista && !(!atual && doMes.length) && !(atual && x.quantidade + sobraDe(x) < (metasDasCotas.get(atual.id) ?? 0));
       if (copia) {
         if (vista.servicoId === x.servicoId) problemas.push({ aba: ABA, linha: x.linha, mensagem: `Cota repetida: ${x.servico} em ${mesPorExtenso(x.mes)}`, solucao: 'Apague a linha repetida e mantenha só a certa.' });
         else problemas.push({ aba: ABA, linha: x.linha, ...jaTemOutra(vista, { servico: x.servico, dona: x.dona }, x.mes, `Some as quantidades numa linha só, na cota de ${vista.servico}.`) });
@@ -244,8 +248,8 @@ export const importadorCotas: Importador<Plano> = {
         problemas.push({ aba: ABA, linha: x.linha, ...jaTemOutra(doMes[0]!, { servico: x.servico, dona: x.dona }, x.mes) });
         continue;
       }
-      if (atual && x.quantidade < (metasDasCotas.get(atual.id) ?? 0)) {
-        problemas.push({ aba: ABA, linha: x.linha, mensagem: `A quantidade ${x.quantidade} de ${x.servico} em ${mesPorExtenso(x.mes)} fica abaixo da soma das metas dos dias (${metasDasCotas.get(atual.id)})`, solucao: 'Aumente a quantidade na planilha, ou ajuste os dias na tela Cotas e importe de novo.' });
+      if (atual && x.quantidade + sobraDe(x) < (metasDasCotas.get(atual.id) ?? 0)) {
+        problemas.push({ aba: ABA, linha: x.linha, mensagem: `A quantidade ${x.quantidade} de ${x.servico} em ${mesPorExtenso(x.mes)} fica abaixo da soma das metas dos dias (${metasDasCotas.get(atual.id)})${sobraDe(x) ? ` com a sobra de ${sobraDe(x)}` : ''}`, solucao: 'Aumente a quantidade na planilha, ou ajuste os dias na tela Cotas e importe de novo.' });
         continue;
       }
       vistas.set(chaveDaLinha, { servicoId: x.servicoId, servico: x.servico, dona: x.dona });

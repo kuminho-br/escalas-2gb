@@ -1,7 +1,8 @@
 import type { OpcaoDeServico } from 'contratos';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { AdicionarServico } from '@/componentes/grade/AdicionarServico';
 
@@ -12,7 +13,7 @@ const opcao = (o: Partial<OpcaoDeServico>): OpcaoDeServico => ({
 });
 const vaga = (guarnicaoId: string, guarnicao: string, funcaoId: string, funcao: string) => ({ guarnicaoId, guarnicao, funcaoId, funcao });
 
-describe('"Adicionar serviço": a vaga de abertura', () => {
+describe('"Adicionar serviço": a função de abertura', () => {
   const OPCOES = [
     opcao({ ...vaga('g-abt', 'ABT', 'f-comb', 'Combatente') }),
     opcao({ ...vaga('g-res', 'Resgate', 'f-chefe', 'Chefe') }),
@@ -21,18 +22,19 @@ describe('"Adicionar serviço": a vaga de abertura', () => {
     opcao({ inicio: '20:00', fim: '08:00', servicos: [{ servicoId: 's-pronto', turnoId: 't-b', nome: 'Pronto', semVoluntariado: false }] }), // Sem guarnição, 20h–08h
   ];
 
-  it('em todo turno que tem "Sem guarnição", é ela que vem marcada ao abrir', () => {
-    render(<AdicionarServico opcoes={OPCOES} salvando={false} aoEscolher={() => {}} />);
-    for (const faixa of ['08h–20h', '20h–08h']) {
-      const linha = screen.getByRole('listitem', { name: faixa });
-      const lista = within(linha).getByLabelText(`Vaga de ${faixa}`) as HTMLSelectElement;
-      expect(lista.selectedOptions[0]!.textContent, faixa).toBe('Sem guarnição');
+  it('em todo turno que tem a opção sem guarnição, é "Sem função" que vem marcada ao abrir', async () => {
+    render(<AdicionarServico opcoes={OPCOES} salvando={false} aoEscalar={async () => ({ ok: true })} />);
+    for (const turnoId of ['t-a', 't-b']) {
+      await userEvent.selectOptions(screen.getByLabelText('Turno de Pronto'), turnoId);
+      const lista = screen.getByLabelText('Função de Pronto') as HTMLSelectElement;
+      expect(lista.selectedOptions[0]!.textContent, turnoId).toBe('Sem função');
     }
   });
 
-  it('o turno sem "Sem guarnição" abre na primeira vaga, e escolher outra vaga continua possível', () => {
-    render(<AdicionarServico opcoes={[OPCOES[0]!, OPCOES[1]!]} salvando={false} aoEscolher={() => {}} />);
-    const lista = screen.getByLabelText('Vaga de 08h–20h') as HTMLSelectElement;
+  it('o turno sem a opção sem guarnição abre na primeira vaga, e escolher outra vaga continua possível', async () => {
+    render(<AdicionarServico opcoes={[OPCOES[0]!, OPCOES[1]!]} salvando={false} aoEscalar={async () => ({ ok: true })} />);
+    await userEvent.selectOptions(screen.getByLabelText('Turno de Pronto'), 't-a');
+    const lista = screen.getByLabelText('Função de Pronto') as HTMLSelectElement;
     expect(lista.selectedOptions[0]!.textContent).toBe('ABT · Combatente');
   });
 });

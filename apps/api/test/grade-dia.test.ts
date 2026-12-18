@@ -437,7 +437,7 @@ describe('o serviço sem escala no painel do dia (6.106)', () => {
     expect((await api.pedir('escalante', 'DELETE', `/api/alocacoes/${antes}`)).status).toBe(200);
     const opcao = semEscala(await ler('VOLTA', D)).find((o) => o.servicos[0]!.nome === 'Expediente')!;
     expect(opcao).toMatchObject({ semEscala: true, escala: 'Sem escala', guarnicaoId: null, funcaoId: null, inicio: '08:00', fim: '16:00', ordinario: true });
-    expect(opcao.servicos).toEqual([{ servicoId: servico.Expediente!.id, turnoId: servico.Expediente!.a, nome: 'Expediente', letra: 'A', semVoluntariado: false }]);
+    expect(opcao.servicos).toEqual([{ servicoId: servico.Expediente!.id, turnoId: servico.Expediente!.a, nome: 'Expediente', letra: 'A', semVoluntariado: false, tipo: 'ordinario' }]);
     const r = await lancar({ militarId: militar.VOLTA, data: D, turnoId: servico.Expediente!.a });
     expect(r.status).toBe(201);
     const { alocacaoId } = (await r.json()) as { alocacaoId: string };
