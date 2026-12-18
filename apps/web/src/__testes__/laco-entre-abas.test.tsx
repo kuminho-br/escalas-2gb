@@ -77,7 +77,7 @@ describe('o laço de leituras entre abas (6.263)', () => {
     await vi.waitFor(() => expect(recebidas).toHaveLength(1));
   });
 
-  it('uma gravação de verdade gera um aviso só, e a outra aba relê uma vez e não devolve', async () => {
+  it('uma gravação de verdade gera um aviso só, e a outra aba relê o que está na tela uma vez', async () => {
     respostas();
     criarQueryClient();
     const recebidas = escutar();
@@ -121,9 +121,7 @@ describe('o laço de leituras entre abas (6.263)', () => {
     vi.advanceTimersByTime(2500); // o fim da janela
     vi.useRealTimers();
     await esperar(300);
-    expect(recebidas.length).toBeGreaterThanOrEqual(1);
-    expect(recebidas.length).toBeLessThanOrEqual(2);
-    expect(recebidas.every((a) => (a as { tipo: string }).tipo === 'gravou')).toBe(true);
+    expect(recebidas).toEqual([{ tipo: 'gravou' }, { tipo: 'gravou' }]); // o da hora e o que juntou os outros quatro
   });
 
   it('depois da janela, uma gravação nova avisa de novo', async () => {
@@ -135,6 +133,50 @@ describe('o laço de leituras entre abas (6.263)', () => {
     vi.advanceTimersByTime(2500);
     await pedir('PUT', '/api/militares/m1/afastamento', {});
     vi.useRealTimers();
+    await vi.waitFor(() => expect(recebidas).toHaveLength(2));
+  });
+
+  it.each([
+    ['desfazer uma permuta', '/api/permutas/p1/desfazer'],
+    ['gravar a planilha do quiz', '/api/quiz/baralhos/b1/planilha/gravar'],
+    ['aplicar o lote do Pecúlio', '/api/peculio/lote/aplicar'],
+    ['gravar a planilha da estrutura', '/api/estrutura/planilha'],
+    ['lançar a prévia da escala', '/api/escalas/e1/mes/2026-12/previa'],
+    ['confirmar a importação (com outro item antes na consulta)', '/api/unidades/u1/importacao/militares?x=1&confirmar=1'],
+  ])('%s grava: avisa a outra aba', async (_nome, caminho) => {
+    respostas();
+    criarQueryClient();
+    const recebidas = escutar();
+    await pedir('POST', caminho, {});
+    await vi.waitFor(() => expect(recebidas).toHaveLength(1));
+  });
+
+  it('uma consulta que nasce logo depois da releitura (ids novos) e faz um POST fora da lista também não avisa de volta', async () => {
+    respostas();
+    const doSite = criarQueryClient();
+    let n = 0;
+    comTela(doSite, { queryKey: ['tela', 'a'], queryFn: async () => ++n, staleTime: 60_000 });
+    await vi.waitFor(() => expect(n).toBe(1));
+    const recebidas = escutar();
+    const outra = new BroadcastChannel(CANAL_ENTRE_ABAS);
+    fechar.push(() => outra.close());
+    outra.postMessage({ tipo: 'gravou' });
+    await vi.waitFor(() => expect(n).toBe(2)); // a releitura acabou
+    await esperar(100);
+    // a tela montou uma consulta nova com o resultado da releitura, e ela lê por um POST que a lista não conhece
+    comTela(doSite, { queryKey: ['tela', 'nova'], queryFn: async () => { await pedir('POST', '/api/leitura-esquecida', {}); return 1; }, staleTime: 60_000 });
+    await esperar(400);
+    expect(recebidas).toEqual([{ tipo: 'gravou' }]); // só o aviso da outra aba
+  });
+
+  it('fechar o canal envia o aviso que estava adiado: a gravação dos últimos instantes não se perde', async () => {
+    respostas();
+    criarQueryClient();
+    const recebidas = escutar();
+    await pedir('PUT', '/api/militares/m1/afastamento', {});
+    await pedir('PUT', '/api/militares/m1/afastamento', {}); // dentro da janela: fica adiado
+    await vi.waitFor(() => expect(recebidas).toHaveLength(1));
+    fecharCanalDaAba();
     await vi.waitFor(() => expect(recebidas).toHaveLength(2));
   });
 });
