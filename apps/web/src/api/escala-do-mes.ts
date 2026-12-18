@@ -1,6 +1,7 @@
 import { keepPreviousData, queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { AlocacaoCriada, AlocacaoResolvida, AlocacaoSemEscalaCriada, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, NovosPadroes, OpcoesDeTroca, PadroesDoMes, PreviaDaPreEscala, PreviaDoZerar, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca, NovaAlocacaoSemEscala } from 'contratos';
 import { pedir } from './cliente';
+import { atualizarAGrade, militarDaAlocacao } from './grade';
 
 /** 6.98.4: a escala do mês é da escala, da unidade e do mês: toda chamada manda a unidade de trabalho em `?unidade=` e a chave do cache a leva (sem isso, a tela mostraria o mês de outra unidade). */
 export const consultaEscalaDoMes = (escalaId: string, unidadeId: string, mes: string) =>
@@ -20,11 +21,14 @@ export const consultaCandidatos = (escalaId: string, unidadeId: string, mes: str
     staleTime: 60_000,
   });
 
-/** Escalar ou remover gasta (ou devolve) cota e muda o efetivo do dia: as cotas restantes e o painel do dia voltam a ser buscados. */
-function atualizarQuemDependeDaEscala(queryClient: QueryClient) {
+/**
+ * Escalar ou remover gasta (ou devolve) cota e muda o efetivo do dia: as cotas restantes e o painel do dia voltam a ser buscados. `militares` (6.251): quem o lançamento mexeu (um, ou os dois da
+ * permuta): a Grade aberta troca só as linhas deles; sem eles (o lote, o Zerar, a pré-escala, uma recusa), a Grade é lida inteira.
+ */
+function atualizarQuemDependeDaEscala(queryClient: QueryClient, militares?: string[]) {
   void queryClient.invalidateQueries({ queryKey: ['cotas'] });
   void queryClient.invalidateQueries({ queryKey: ['efetivo-do-dia'] });
-  void queryClient.invalidateQueries({ queryKey: ['grade'] });
+  atualizarAGrade(queryClient, militares);
   // o mapa do lote da Grade (6.84) depende do que está escalado e da cota
   void queryClient.invalidateQueries({ queryKey: ['lote'] });
   // uma alteração justificada no passado grava uma linha no registro: a lista das alterações no passado volta a ser buscada
@@ -43,19 +47,19 @@ let gravacoes = 0;
 /** Quantas gravações desta tela já deram certo (sobe a cada uma): o aviso "ficou em retificação" só vale quando uma gravação feita aqui acendeu a etiqueta, e não quando outra pessoa mexeu e a escala foi lida de novo. */
 export const gravacoesDaTela = () => gravacoes;
 
-function guardar<T extends EscalaDoMes>(queryClient: QueryClient, e: T): T {
+function guardar<T extends EscalaDoMes>(queryClient: QueryClient, e: T, militares?: string[]): T {
   gravacoes++;
   // o expediente do Adm lançado pela pré-escala não é de nenhuma escala (6.40): a API devolve só o id da remoção, sem escala do mês para guardar
   if (e.escalaId) atualizarEscalaDoMes(queryClient, e.escalaId, e.unidadeId, e.mes, e);
   void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
-  atualizarQuemDependeDaEscala(queryClient);
+  atualizarQuemDependeDaEscala(queryClient, militares);
   return e;
 }
 
 /** A recusa (409, 404) quase sempre quer dizer que outra pessoa mexeu antes: a tela busca a escala e os candidatos de novo. */
-async function gravando<T extends EscalaDoMes>(queryClient: QueryClient, pedido: Promise<T>): Promise<T> {
+async function gravando<T extends EscalaDoMes>(queryClient: QueryClient, pedido: Promise<T>, militares?: string[]): Promise<T> {
   try {
-    return guardar(queryClient, await pedido);
+    return guardar(queryClient, await pedido, militares);
   } catch (e) {
     void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
     void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
@@ -83,16 +87,19 @@ export async function mover(queryClient: QueryClient, d: Movimentos): Promise<vo
 }
 /** Escalar à mão: a escala do mês e, sem travar, o `aviso` de quem é mais antigo que o adjunto de dia (6.163), que a tela mostra no aviso de atenção. */
 export const escalar = (queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao) =>
-  gravando(queryClient, pedir<AlocacaoCriada>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d));
+  gravando(queryClient, pedir<AlocacaoCriada>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d), [d.militarId]);
 /** 6.106: lançar um serviço sem escala (o painel do dia). A API devolve a alocação e, sem travar, o `aviso` do adjunto de dia (6.163.1); o que depende da escala é lido de novo, com a gravação feita ou recusada. */
 export async function lancarSemEscala(queryClient: QueryClient, unidadeId: string, d: NovaAlocacaoSemEscala): Promise<{ aviso?: string }> {
+  let deu = false;
   try {
     const { aviso } = await pedir<AlocacaoSemEscalaCriada>('POST', `/api/unidades/${unidadeId}/alocacoes-sem-escala`, d);
+    deu = true;
     return aviso ? { aviso } : {};
   } finally {
     void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
     void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
-    atualizarQuemDependeDaEscala(queryClient);
+    // dada a gravação, só a linha dele; recusada, a Grade inteira (outra pessoa pode ter mexido)
+    atualizarQuemDependeDaEscala(queryClient, deu ? [d.militarId] : undefined);
   }
 }
 /** Escalar tirando o militar do serviço que choca (ou por cima do expediente): a API faz as duas coisas numa transação só e devolve o que o "Desfazer" precisa. */
@@ -106,6 +113,8 @@ export async function escalarResolvendoChoque(queryClient: QueryClient, escalaId
       aviso = a;
       return e;
     }),
+    // o choque é do próprio militar: o serviço de lá sai e o de cá entra, na mesma linha
+    [d.militarId],
   );
   return { escala, desfazer, ...(aviso ? { aviso } : {}) };
 }
@@ -115,14 +124,17 @@ export const voltarAoTurno = (queryClient: QueryClient, alocacaoId: string, vaga
 /** "Desfazer" a resolução: tira o serviço novo e devolve o de lá. A API recusa (409) se a escala mudou desde então. */
 export const desfazerResolucao = (queryClient: QueryClient, d: DesfazerResolucao) => gravando(queryClient, pedir<EscalaDoMes>('POST', '/api/resolucoes/desfazer', d));
 /** Remover da vaga devolve a escala e o id da remoção que ficou: o "Desfazer" do aviso usa. */
-export async function removerAlocacao(queryClient: QueryClient, alocacaoId: string): Promise<{ escala: EscalaDoMes; remocaoId: string }> {
+export async function removerAlocacao(queryClient: QueryClient, alocacaoId: string, opcoes: { gradeInteira?: true } = {}): Promise<{ escala: EscalaDoMes; remocaoId: string }> {
   let remocaoId = '';
+  // 6.251: de quem é a alocação, pelas Grades que a tela guarda (sem Grade com ela, a Grade é lida inteira); o lote lê a Grade inteira
+  const dele = opcoes.gradeInteira ? undefined : militarDaAlocacao(queryClient, alocacaoId);
   const escala = await gravando(
     queryClient,
     pedir<RemocaoFeita>('DELETE', `/api/alocacoes/${alocacaoId}`).then(({ remocaoId: id, ...e }) => {
       remocaoId = id;
       return e;
     }),
+    dele ? [dele] : undefined,
   );
   return { escala, remocaoId };
 }
@@ -160,8 +172,14 @@ export const consultaTrocas = (alocacaoId: string) =>
  * essas opções saem do cache sem uma busca à toa.
  */
 export async function trocar(queryClient: QueryClient, alocacaoId: string, troca: Troca): Promise<ResultadoDaTroca> {
+  // 6.251: quem a troca mexe: o dono da alocação, o escolhido e, na permuta (ou ao acumular), o dono da outra alocação; um que a tela não conhece manda ler a Grade inteira
+  const donos = [militarDaAlocacao(queryClient, alocacaoId), 'militarId' in troca ? troca.militarId : undefined, 'comAlocacaoId' in troca ? militarDaAlocacao(queryClient, troca.comAlocacaoId) : undefined, 'acumularEm' in troca ? militarDaAlocacao(queryClient, troca.acumularEm) : undefined];
+  const quem = [...new Set(donos.filter((m): m is string => m !== undefined))];
+  const conhecidos = !('comAlocacaoId' in troca && donos[2] === undefined) && !('acumularEm' in troca && donos[3] === undefined) && donos[0] !== undefined;
+  let deu = false;
   try {
     const resultado = await pedir<ResultadoDaTroca>('POST', `/api/alocacoes/${alocacaoId}/trocar`, troca);
+    deu = true;
     gravacoes++;
     queryClient.removeQueries({ queryKey: ['trocas', alocacaoId] });
     return resultado;
@@ -170,7 +188,7 @@ export async function trocar(queryClient: QueryClient, alocacaoId: string, troca
     throw e;
   } finally {
     for (const queryKey of [['escala-do-mes'], ['candidatos']]) void queryClient.invalidateQueries({ queryKey });
-    atualizarQuemDependeDaEscala(queryClient);
+    atualizarQuemDependeDaEscala(queryClient, deu && conhecidos ? quem : undefined);
   }
 }
 

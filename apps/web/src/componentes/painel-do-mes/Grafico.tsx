@@ -32,10 +32,12 @@ export function Rodape({ modo, colunas }: { modo: Modo; colunas: Coluna[] }) {
   const feriados = colunas.filter((c) => c.feriado).map((c) => `${c.dia} (${c.feriado})`);
   return (
     <div className="pm-pe">
-      <span>
-        <i className="tr" aria-hidden="true" />
-        {modo === 'cotas' ? 'ritmo: a quantidade do mês dividida pelos dias' : 'média do mês'}
-      </span>
+      {modo !== 'funcoes' && (
+        <span>
+          <i className="tr" aria-hidden="true" />
+          {modo === 'cotas' ? 'ritmo: a quantidade do mês dividida pelos dias' : 'média do mês'}
+        </span>
+      )}
       {modo === 'cotas' && (
         <span>
           <i className="mt" aria-hidden="true" />
@@ -70,6 +72,8 @@ export function Grafico({ modo, colunas, referencia, emCotas, dia, aoEscolher, a
   const passos = Array.from({ length: Math.round(teto / passo) }, (_, i) => (i + 1) * passo);
   const altura = (v: number) => `${porCento(v, teto)}%`;
   const apontada = sob === null ? null : colunas[sob];
+  // o modo Funções (6.252) mostra só o que está escalado: sem a linha da média nem o dia mais cheio e o mais vazio
+  const compara = modo !== 'funcoes';
   return (
     <>
       <div className="pm-graf" style={estilo({ '--n': n })}>
@@ -82,15 +86,17 @@ export function Grafico({ modo, colunas, referencia, emCotas, dia, aoEscolher, a
           {passos.map((t) => (
             <div key={t} className="pm-grade" style={{ bottom: altura(t) }} />
           ))}
-          <div className="pm-media" style={{ bottom: altura(referencia) }}>
-            <span key={referencia} className={mudou.current ? 'pulsa' : undefined}>{rotuloDaReferencia(modo, referencia, emCotas)}</span>
-          </div>
+          {compara && (
+            <div className="pm-media" style={{ bottom: altura(referencia) }}>
+              <span key={referencia} className={mudou.current ? 'pulsa' : undefined}>{rotuloDaReferencia(modo, referencia, emCotas)}</span>
+            </div>
+          )}
           <div className={cn('pm-cols', desliza && `pm-desliza-${desliza}`)}>
             {colunas.map((c, i) => (
               <button
                 key={c.data}
                 type="button"
-                className={cn('pm-col', c.fimDeSemana && 'fds', dia === c.dia && 'on', c === pico ? 'pico' : c === vale && 'vale')}
+                className={cn('pm-col', c.fimDeSemana && 'fds', dia === c.dia && 'on', compara && (c === pico ? 'pico' : c === vale && 'vale'))}
                 style={estilo({ '--h-barra': altura(c.valor) })}
                 aria-pressed={dia === c.dia}
                 aria-label={rotuloDoDia(c, emCotas)}
@@ -112,7 +118,7 @@ export function Grafico({ modo, colunas, referencia, emCotas, dia, aoEscolher, a
                 </span>
                 {c.meta > 0 && <span className="pm-meta" style={{ bottom: altura(c.meta) }} title={`meta do dia: ${comUnidade(c.meta, emCotas)}`} />}
                 <span className="pm-topo-h" aria-hidden="true">
-                  {c === pico ? <em>mais cheio</em> : c === vale && <em>mais vazio</em>}
+                  {compara && (c === pico ? <em>mais cheio</em> : c === vale && <em>mais vazio</em>)}
                   {numero(c.valor)}
                 </span>
               </button>

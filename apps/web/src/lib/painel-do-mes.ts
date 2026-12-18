@@ -2,9 +2,9 @@
 import { ESTADOS_DO_PAINEL, type EstadoDoPainel, type PainelDoMes } from 'contratos';
 import { PALETA_DE_COTA, PALETA_DE_GUARNICAO, SEM_FUNCAO } from './painel-do-mes-cores';
 
-export type Modo = 'servicos' | 'guarnicoes' | 'cotas';
+export type Modo = 'servicos' | 'guarnicoes' | 'cotas' | 'funcoes';
 export type Medida = 'horas' | 'cotas';
-export const MODOS: [Modo, string][] = [['servicos', 'Serviços'], ['guarnicoes', 'Guarnições'], ['cotas', 'Cotas']];
+export const MODOS: [Modo, string][] = [['servicos', 'Serviços'], ['guarnicoes', 'Guarnições'], ['cotas', 'Cotas'], ['funcoes', 'Funções']];
 export const NOME_DO_ESTADO: Record<EstadoDoPainel, string> = { rascunho: 'Rascunho', previa: 'Prévia', publicada: 'Publicada', retificada: 'Retificada' };
 
 export type ItemDoPainel = {
@@ -42,7 +42,22 @@ export type Coluna = {
 
 const chaveDe = (nome: string) => nome.trim().toLowerCase();
 
-export function itensDoModo(p: PainelDoMes, modo: Modo): ItemDoPainel[] {
+/**
+ * As funções do modo Funções (6.252) na guarnição escolhida (`guarnicaoId`; nulo é "Todas"): só as que existem nela; "Sem função" vale em qualquer uma.
+ */
+const funcoesDaGuarnicao = (p: PainelDoMes, guarnicaoId: string | null) => p.funcoes.filter((f) => f.id === null || !guarnicaoId || f.guarnicaoIds.includes(guarnicaoId));
+
+/** A guarnição escolhida no seletor do modo Funções, achada pelo nome guardado no aparelho; sem ela neste mês (ou em "Todas"), é "Todas" (nulo). */
+export const guarnicaoDoSeletor = (p: PainelDoMes, guardada: string | null): string | null => (guardada ? (p.guarnicoes.find((g) => chaveDe(g.nome) === guardada)?.id ?? null) : null);
+
+export function itensDoModo(p: PainelDoMes, modo: Modo, guarnicaoId: string | null = null): ItemDoPainel[] {
+  if (modo === 'funcoes') {
+    return funcoesDaGuarnicao(p, guarnicaoId).map((f) =>
+      f.id === null
+        ? { chave: 'sem função', id: null, nome: 'Sem função', cor: SEM_FUNCAO, listrado: true, separado: false, padrao: true, dica: 'Sem função (ou sem guarnição e sem função)' }
+        : { chave: chaveDe(f.nome), id: f.id, nome: f.nome, cor: PALETA_DE_GUARNICAO[f.ordem % PALETA_DE_GUARNICAO.length]!, separado: false, padrao: true },
+    );
+  }
   if (modo === 'servicos') {
     return p.servicos.map((s) => {
       const fora = s.expediente || s.semEscala;
@@ -62,8 +77,8 @@ export function itensDoModo(p: PainelDoMes, modo: Modo): ItemDoPainel[] {
 }
 
 /** As colunas do mês no modo, com todas as fatias (a desligada continua, para sumir deslizando) e o total só das ligadas. */
-export function colunasDoModo(p: PainelDoMes, modo: Modo, ligados: Set<string>, medida: Medida): Coluna[] {
-  const itens = itensDoModo(p, modo);
+export function colunasDoModo(p: PainelDoMes, modo: Modo, ligados: Set<string>, medida: Medida, guarnicaoId: string | null = null): Coluna[] {
+  const itens = itensDoModo(p, modo, guarnicaoId);
   const emCotas = modo === 'cotas' && medida === 'cotas';
   const feriados = new Map(p.feriados.map((f) => [f.data, f.descricao]));
   return p.dias.map((d) => {
@@ -75,6 +90,14 @@ export function colunasDoModo(p: PainelDoMes, modo: Modo, ligados: Set<string>, 
         const x = d.porCota.find((y) => y.id === item.id);
         const vagas = x?.vagas ?? 0;
         return { item, ligada, horas: x?.horas ?? 0, vagas, militares: vagas, valor: emCotas ? vagas : (x?.horas ?? 0) };
+      }
+      if (modo === 'funcoes') {
+        // a função soma as guarnições (ou conta só a escolhida); os militares são os distintos entre as partes
+        const partes = d.porFuncao.filter((y) => y.funcaoId === item.id && (!guarnicaoId || y.guarnicaoId === guarnicaoId));
+        const dela = new Set(partes.flatMap((y) => y.quem));
+        if (ligada) for (const n of dela) quem.add(n);
+        const horas = partes.reduce((s, y) => s + y.horas, 0);
+        return { item, ligada, horas, vagas: 0, militares: dela.size, valor: horas };
       }
       const x = (modo === 'servicos' ? d.porServico : d.porGuarnicao).find((y) => y.id === item.id);
       if (ligada) for (const n of x?.quem ?? []) quem.add(n);
@@ -114,6 +137,8 @@ const quantidadeDasCotas = (itens: ItemDoPainel[], ligados: Set<string>, medida:
 
 /** A linha de referência: a média do mês ou, no modo Cotas, o ritmo (a quantidade do mês dividida pelos dias). */
 export function referenciaDoMes(p: PainelDoMes, modo: Modo, ligados: Set<string>, medida: Medida, colunas: Coluna[]): number {
+  // o modo Funções (6.252) mostra só o que está escalado: sem linha de referência
+  if (modo === 'funcoes') return 0;
   if (modo !== 'cotas') return mediaDoMes(colunas);
   return colunas.length ? quantidadeDasCotas(itensDoModo(p, modo), ligados, medida) / colunas.length : 0;
 }
@@ -162,9 +187,9 @@ export function picoEVale(colunas: Coluna[]): { pico: Coluna; vale: Coluna } | n
 }
 
 /** A frase do alto, que muda com o modo; `vazia` quando não há o que contar. */
-export function fraseDoMes({ p, modo, ligados, medida, colunas }: { p: PainelDoMes; modo: Modo; ligados: Set<string>; medida: Medida; colunas: Coluna[] }): { vazia: boolean; pedacos: Pedaco[] } {
+export function fraseDoMes({ p, modo, ligados, medida, colunas, guarnicaoId = null }: { p: PainelDoMes; modo: Modo; ligados: Set<string>; medida: Medida; colunas: Coluna[]; guarnicaoId?: string | null }): { vazia: boolean; pedacos: Pedaco[] } {
   const mes = nomeDoMes(p.mes);
-  const todos = itensDoModo(p, modo);
+  const todos = itensDoModo(p, modo, guarnicaoId);
   const itens = todos.filter((i) => ligados.has(i.chave));
   // o mês sem nada não tem item para ligar: é mês vazio
   if (todos.length && !itens.length) return { vazia: true, pedacos: ['Nenhum item ligado. Ligue um na legenda para ver o mês.'] };
@@ -179,6 +204,20 @@ export function fraseDoMes({ p, modo, ligados, medida, colunas }: { p: PainelDoM
     return { vazia: false, pedacos: [`${maiuscula(mes)} tem `, { forte: emHoras(total) }, ' lançadas, ', { forte: emHoras(media) }, ' por dia em média.', ...extremos] };
   }
   const totais = totaisPorItem(colunas);
+  if (modo === 'funcoes') {
+    // só o que está escalado, sem comparar com nada (nem o mínimo da composição, nem a média, nem um dia com o outro)
+    const nomeada = guarnicaoId ? p.guarnicoes.find((g) => g.id === guarnicaoId)?.nome : null;
+    const maior = itens.filter((i) => i.id !== null).reduce<ItemDoPainel | null>((m, i) => (!m || totais.get(i.chave)!.horas > totais.get(m.chave)!.horas ? i : m), null);
+    const semFuncao = itens.find((i) => i.id === null);
+    return {
+      vazia: false,
+      pedacos: [
+        `${maiuscula(mes)} tem `, { forte: emHoras(total) }, nomeada ? ` escaladas na ${nomeada}, nas funções ligadas.` : ' escaladas nas funções ligadas.',
+        ...(maior && totais.get(maior.chave)!.horas > 0 ? [' A que mais teve foi ', { forte: maior.nome }, ` (${emHoras(totais.get(maior.chave)!.horas)}).`] : []),
+        ...(semFuncao && totais.get(semFuncao.chave)!.horas > 0 ? [' Ficaram ', { forte: emHoras(totais.get(semFuncao.chave)!.horas) }, ' sem função.'] : []),
+      ],
+    };
+  }
   if (modo === 'guarnicoes') {
     const guarnicoes = itens.filter((i) => i.id !== null);
     const maior = guarnicoes.reduce<ItemDoPainel | null>((m, i) => (!m || totais.get(i.chave)!.horas > totais.get(m.chave)!.horas ? i : m), null);
@@ -213,10 +252,12 @@ export type PreferenciasDoPainel = {
   /** só o que a pessoa ligou ou desligou, pela chave do item, em cada modo */
   ligados: Record<Modo, Record<string, boolean>>;
   estados: Record<EstadoDoPainel, boolean>;
+  /** a guarnição do seletor do modo Funções (6.252), pelo nome em minúsculas; nulo é "Todas" */
+  guarnicaoDasFuncoes: string | null;
 };
 
 const padrao = (): PreferenciasDoPainel => ({
-  modo: 'servicos', medida: 'horas', ligados: { servicos: {}, guarnicoes: {}, cotas: {} }, estados: { rascunho: true, previa: true, publicada: true, retificada: true },
+  modo: 'servicos', medida: 'horas', ligados: { servicos: {}, guarnicoes: {}, cotas: {}, funcoes: {} }, estados: { rascunho: true, previa: true, publicada: true, retificada: true }, guarnicaoDasFuncoes: null,
 });
 const chaveDoAparelho = (usuarioId: string) => `painel-do-mes:${usuarioId}`;
 
@@ -233,6 +274,8 @@ export function lerPreferencias(usuarioId: string): PreferenciasDoPainel {
     for (const [m] of MODOS) p.ligados[m] = soBooleanos(g.ligados?.[m]);
     const estados = soBooleanos(g.estados);
     for (const e of ESTADOS_DO_PAINEL) p.estados[e] = estados[e] ?? true;
+    // as escolhas de antes do modo Funções não têm a guarnição: "Todas"
+    if (typeof g.guarnicaoDasFuncoes === 'string' && g.guarnicaoDasFuncoes) p.guarnicaoDasFuncoes = g.guarnicaoDasFuncoes;
   } catch {
     // sem armazenamento (janela privada) ou com um valor estranho: o padrão
   }
