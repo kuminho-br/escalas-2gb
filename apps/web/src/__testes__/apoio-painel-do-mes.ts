@@ -16,6 +16,17 @@ function diaDoMes(n: number): PainelDoMes['dias'][number] {
   const semFuncao = n === 12 ? parte(36, [0, 1, 2]) : parte(12, [0]);
   const abt = n === 12 ? parte(72, [3, 4, 5, 6, 7, 10]) : parte(48, [1, 2, 3, 4]);
   const aco = n === 12 ? parte(36, [11, 12, 13]) : parte(12, [5]);
+  // 6.252: as horas por função dentro de cada guarnição (fecham com a guarnição): a ABT tem Motorista e Chefe; a ACO, só Motorista; "Sem função" não tem guarnição
+  const porFuncao =
+    n === 12
+      ? [
+          { guarnicaoId: 'g-abt', funcaoId: 'f-motorista', ...parte(36, [3, 4, 5]) }, { guarnicaoId: 'g-abt', funcaoId: 'f-chefe', ...parte(36, [6, 7, 10]) },
+          { guarnicaoId: 'g-aco', funcaoId: 'f-motorista', ...aco }, { guarnicaoId: null, funcaoId: null, ...semFuncao },
+        ]
+      : [
+          { guarnicaoId: 'g-abt', funcaoId: 'f-motorista', ...parte(24, [1, 2]) }, { guarnicaoId: 'g-abt', funcaoId: 'f-chefe', ...parte(24, [3, 4]) },
+          { guarnicaoId: 'g-aco', funcaoId: 'f-motorista', ...aco }, { guarnicaoId: null, funcaoId: null, ...semFuncao },
+        ];
   return {
     data: dia(n),
     porServico: [
@@ -25,6 +36,7 @@ function diaDoMes(n: number): PainelDoMes['dias'][number] {
       { id: 's-sobreaviso', ...sobreaviso },
     ],
     porGuarnicao: [{ id: 'g-abt', ...abt }, { id: 'g-aco', ...aco }, { id: null, ...semFuncao }],
+    porFuncao,
     porCota: [
       ...(jes ? [{ id: 'c-jes', horas: jes.horas, vagas: jes.militares }] : []),
       ...(n === 12 ? [{ id: 'c-bioma', horas: 16, vagas: 2 }] : []),
@@ -43,6 +55,11 @@ export const PAINEL: PainelDoMes = {
     { id: 's-sobreaviso', nome: 'Sobreaviso', cor: '#5B6675', expediente: false, semEscala: true },
   ],
   guarnicoes: [{ id: 'g-aco', nome: 'ACO', ordem: 0 }, { id: 'g-abt', nome: 'ABT', ordem: 1 }],
+  funcoes: [
+    { id: 'f-chefe', nome: 'Chefe', ordem: 0, guarnicaoIds: ['g-abt'] },
+    { id: 'f-motorista', nome: 'Motorista', ordem: 1, guarnicaoIds: ['g-abt', 'g-aco'] },
+    { id: null, nome: 'Sem função', ordem: 2, guarnicaoIds: [] },
+  ],
   cotas: [
     { id: 'c-bioma', servicoId: 's-bioma', nome: 'Bioma', quantidade: 12, prioridade: 1, horasPorCota: 8, metas: [] },
     { id: 'c-jes', servicoId: 's-jes', nome: 'JES', quantidade: 48, prioridade: 2, horasPorCota: 12, metas: [{ data: dia(12), minimo: 4 }] },
@@ -51,8 +68,8 @@ export const PAINEL: PainelDoMes = {
 };
 
 export const VAZIO: PainelDoMes = {
-  ...PAINEL, servicos: [], guarnicoes: [], cotas: [], feriados: [],
-  dias: PAINEL.dias.map((d) => ({ data: d.data, porServico: [], porGuarnicao: [], porCota: [] })),
+  ...PAINEL, servicos: [], guarnicoes: [], cotas: [], feriados: [], funcoes: [{ id: null, nome: 'Sem função', ordem: 0, guarnicaoIds: [] }],
+  dias: PAINEL.dias.map((d) => ({ data: d.data, porServico: [], porGuarnicao: [], porFuncao: [], porCota: [] })),
 };
 
 export const ROTA = 'GET /api/unidades/u-1sb/painel-do-mes/2026-12';

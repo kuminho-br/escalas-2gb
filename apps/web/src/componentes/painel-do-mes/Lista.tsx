@@ -10,6 +10,8 @@ export function Lista({ modo, colunas, referencia, emCotas, dia, aoEscolher, ace
   const { teto } = escalaDoGrafico(Math.max(...colunas.map((c) => c.valor)), referencia, emCotas);
   const { pico, vale } = picoEVale(colunas)!;
   const largura = (v: number) => `${porCento(v, teto)}%`;
+  // o modo Funções (6.252) mostra só o que está escalado: sem a marca da média nem o dia mais cheio e o mais vazio
+  const compara = modo !== 'funcoes';
   return (
     <>
       <div className={cn('pm-lista', desliza && `pm-desliza-${desliza}`)}>
@@ -17,7 +19,7 @@ export function Lista({ modo, colunas, referencia, emCotas, dia, aoEscolher, ace
           <button
             key={c.data}
             type="button"
-            className={cn('pm-linha', c.fimDeSemana && 'fds', dia === c.dia && 'on', c === pico ? 'pico' : c === vale && 'vale')}
+            className={cn('pm-linha', c.fimDeSemana && 'fds', dia === c.dia && 'on', compara && (c === pico ? 'pico' : c === vale && 'vale'))}
             aria-pressed={dia === c.dia}
             aria-label={rotuloDoDia(c, emCotas)}
             onClick={() => aoEscolher(c.dia)}
@@ -37,7 +39,7 @@ export function Lista({ modo, colunas, referencia, emCotas, dia, aoEscolher, ace
                 />
               ))}
               {c.meta > 0 && <span className="mta" style={estilo({ '--x': largura(c.meta) })} title={`meta do dia: ${comUnidade(c.meta, emCotas)}`} />}
-              <span className="med" style={estilo({ '--x': largura(referencia) })} />
+              {compara && <span className="med" style={estilo({ '--x': largura(referencia) })} />}
             </span>
             <span className="h">{numero(c.valor)}</span>
           </button>
