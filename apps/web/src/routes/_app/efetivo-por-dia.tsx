@@ -236,9 +236,12 @@ function EfetivoPorDia() {
           {e.guarnicoes.length === 0 ? (
             // a unidade de cima sem guarnição própria, mas com as de baixo: a tela abre direto nos blocos, sem o "vazio"
             subordinadas.comBlocos || subordinadas.carregando ? null : <Vazio titulo="Nenhuma guarnição neste dia" frase="Nenhuma está na meta nem escalada." />
+          ) : e.guarnicoes.every((g) => g.foraDaCota) ? (
+            // 6.258 (item 204): todas as guarnições são de escala de cota fora da cota neste dia; elas seguem na meta, só não se desenham
+            <Vazio titulo="Nenhuma guarnição neste dia" frase="Neste dia não há meta de cota para as escalas de cota." />
           ) : (
             <div data-cards-do-efetivo className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
-              {e.guarnicoes.map((g) => (
+              {e.guarnicoes.filter((g) => !g.foraDaCota).map((g) => (
                 <CardDoEfetivo
                   key={g.guarnicaoId}
                   g={g}

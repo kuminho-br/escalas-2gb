@@ -142,8 +142,8 @@ export type EscalaDoMes = {
   nome: string;
   mes: string;
   dias: DiaDaEscala[];
-  /** 6.258 (item 204): as datas (AAAA-MM-DD) que a tela esconde: as metas dos dias fecham a cota toda do mês e o dia não tem meta nem ninguém escalado; vazio quando nada some */
-  diasForaDaCota: string[];
+  /** 6.258 (item 204): as datas (AAAA-MM-DD) que a tela esconde: as metas dos dias fecham a cota toda do mês e o dia não tem meta nem ninguém escalado; vazio (ou ausente) quando nada some */
+  diasForaDaCota?: string[];
   resumo: { preenchidas: number; obrigatorias: number; obrigatoriasVazias: number };
   /** o estado da escala neste mês (7.3.1): rascunho, prévia, publicada, retificada ou remessada, e se está em retificação */
   estado: EstadoDoMes;

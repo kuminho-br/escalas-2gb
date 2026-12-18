@@ -37,6 +37,7 @@ const ESCALA: EscalaDoMes = {
     dia(2, null, [faixa(false, card(true, false)), faixa(true, card(true, true))]),
     dia(3, null, [faixa(false, card(true, true)), faixa(true, card(true, true))]),
   ],
+  diasForaDaCota: [],
   resumo: { preenchidas: 9, obrigatorias: 12, obrigatoriasVazias: 3 },
   estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false,
 };
@@ -57,6 +58,34 @@ async function agirNaPlaca(escopo: HTMLElement, nome: RegExp | string, acao: str
   await userEvent.click(within(escopo).getByRole('button', { name: nome }));
   await userEvent.click(await screen.findByRole('menuitem', { name: acao }));
 }
+
+// 6.258 (item 204): quando as metas fecham a cota toda do mês, os dias sem meta (e sem ninguém escalado) somem da Escala do mês
+describe('os dias fora da cota somem (6.258)', () => {
+  const FORA = (datas: string[]): EscalaDoMes => ({ ...ESCALA, diasForaDaCota: datas });
+
+  it('o dia fora da cota não aparece, os outros ficam, e uma linha diz que há dias de fora', async () => {
+    api(FORA([`${MES}-02`]));
+    abrir(`/escala-do-mes?mes=${MES}`);
+    expect(await screen.findByRole('region', { name: 'Dia 1' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Dia 3' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Dia 2' })).toBeNull();
+    expect(screen.getByText('1 dia sem meta ficou de fora: as metas já usam toda a cota do mês.')).toBeInTheDocument();
+  });
+
+  it('vários dias de fora: a linha diz quantos, no plural', async () => {
+    api(FORA([`${MES}-01`, `${MES}-02`]));
+    abrir(`/escala-do-mes?mes=${MES}`);
+    expect(await screen.findByRole('region', { name: 'Dia 3' })).toBeInTheDocument();
+    expect(screen.getByText('2 dias sem meta ficaram de fora: as metas já usam toda a cota do mês.')).toBeInTheDocument();
+  });
+
+  it('sem dia de fora, todos aparecem e não há linha', async () => {
+    api();
+    abrir(`/escala-do-mes?mes=${MES}`);
+    expect(await screen.findByRole('region', { name: 'Dia 2' })).toBeInTheDocument();
+    expect(screen.queryByText(/ficou de fora|ficaram de fora/)).toBeNull();
+  });
+});
 
 describe('o aviso do dia abaixo da meta da cota (6.72)', () => {
   const COM_META = (extra: Partial<EscalaDoMes> = {}): EscalaDoMes => ({
