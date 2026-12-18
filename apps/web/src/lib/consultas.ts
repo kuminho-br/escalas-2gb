@@ -37,22 +37,59 @@ function sairPorOutraAba(): void {
   if (window.location.pathname !== '/entrar') navegador.ir('/entrar');
 }
 
+/** Uma aba avisa no máximo uma vez a cada 2 s (6.263): as gravações de dentro da janela viram um aviso só, no fim dela. */
+export const JANELA_DO_AVISO_MS = 2000;
+/** Teto da releitura causada por um aviso: passado esse tempo, uma gravação de verdade volta a avisar (um pedido pendurado não cala a aba). */
+const TETO_DA_RELEITURA_MS = 10_000;
+
 /**
  * Liga este cliente ao canal entre as abas (6.213). `gravou` avisa as outras que algo foi gravado: elas marcam o cache como velho e releem só o que está na tela; `saiu` avisa que a pessoa saiu: elas limpam o
  * cache e vão para a tela de entrar. O aviso recebido nunca é reenviado (sem laço), e sem `BroadcastChannel` (navegador antigo) o canal não existe e nada quebra.
+ * 6.263, a defesa contra o laço de leituras: (1) os pedidos feitos durante a releitura que um aviso causou não emitem `gravou` (um aviso recebido não gera outro, mesmo que alguma leitura por POST fique fora da lista do
+ * `cliente.ts`); (2) no máximo um `gravou` a cada `JANELA_DO_AVISO_MS`: o primeiro sai na hora e o resto da janela se junta num só, enviado no fim dela.
  */
 export function ligarCanalEntreAbas(cliente: QueryClient, aoSairEmOutraAba: () => void = sairPorOutraAba): { gravou: () => void; saiu: () => void; fechar: () => void } {
   if (typeof BroadcastChannel === 'undefined') return { gravou: () => undefined, saiu: () => undefined, fechar: () => undefined };
   const canal = new BroadcastChannel(CANAL_ENTRE_ABAS);
+  let relendoPorAviso = 0;
   canal.onmessage = (e: MessageEvent<Aviso>) => {
-    if (e.data?.tipo === 'gravou') void cliente.invalidateQueries({ refetchType: 'active' });
-    else if (e.data?.tipo === 'saiu') {
+    if (e.data?.tipo === 'gravou') {
+      relendoPorAviso++;
+      let solta = false;
+      const soltar = () => { if (!solta) { solta = true; relendoPorAviso--; } };
+      const teto = setTimeout(soltar, TETO_DA_RELEITURA_MS);
+      void cliente.invalidateQueries({ refetchType: 'active' }).finally(() => { clearTimeout(teto); soltar(); });
+    } else if (e.data?.tipo === 'saiu') {
       cliente.clear();
       aoSairEmOutraAba();
     }
   };
   const enviar = (aviso: Aviso) => { try { canal.postMessage(aviso); } catch { /* canal já fechado */ } };
-  return { gravou: () => enviar({ tipo: 'gravou' }), saiu: () => enviar({ tipo: 'saiu' }), fechar: () => canal.close() };
+  let ultimoAviso = -Infinity;
+  let adiado: ReturnType<typeof setTimeout> | null = null;
+  const gravou = () => {
+    if (relendoPorAviso > 0) return; // o pedido é da releitura que o aviso de outra aba causou
+    const espera = ultimoAviso + JANELA_DO_AVISO_MS - Date.now();
+    if (espera <= 0) {
+      ultimoAviso = Date.now();
+      enviar({ tipo: 'gravou' });
+    } else if (!adiado) {
+      adiado = setTimeout(() => {
+        adiado = null;
+        ultimoAviso = Date.now();
+        enviar({ tipo: 'gravou' });
+      }, espera);
+    }
+  };
+  return {
+    gravou,
+    saiu: () => enviar({ tipo: 'saiu' }),
+    fechar: () => {
+      if (adiado) clearTimeout(adiado);
+      adiado = null;
+      canal.close();
+    },
+  };
 }
 
 let canalDaAba: ReturnType<typeof ligarCanalEntreAbas> | null = null;

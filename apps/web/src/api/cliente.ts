@@ -57,16 +57,24 @@ export function buscar(caminho: string, init: RequestInit = {}): Promise<Respons
   const final = caminhoDoModo(caminho);
   const extra = cabecalhosDoModo(final);
   const feito = Object.keys(extra).length ? fetch(final, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), ...extra } }) : fetch(final, init);
-  if (!GRAVA.has((init.method ?? 'GET').toUpperCase()) || SO_LE_OU_CONTA.test(caminho)) return feito;
+  if (!GRAVA.has((init.method ?? 'GET').toUpperCase()) || soLeOuConta(caminho)) return feito;
   return feito.then((r) => {
     if (r.ok) aoGravar?.();
     return r;
   });
 }
 
-// 6.213: quem avisa o cache das consultas que algo foi gravado (o `lib/consultas.ts` o liga). Só o que muda dado conta: as buscas por POST, a contagem de acessos, o "visto" da enquete, as respostas do quiz e o PDF não.
+// 6.213: quem avisa o cache das consultas que algo foi gravado (o `lib/consultas.ts` o liga). Só o que muda dado conta: o que lê ou só conta por POST não.
+// 6.263: uma leitura por POST que contava como gravação fazia a outra aba reler o que estava na tela, e a releitura dela avisava de volta, sem fim. Entram aqui todas as rotas POST que só leem: as buscas e a exportação
+// de militares (`consulta/`), as marcas de nota, a conferência da permuta e a do desfazer, as prévias (lote do Pecúlio, planilha da estrutura, planilha do quiz, importação sem `confirmar=1`), as linhas com problema
+// da importação (`erros=1`) e a planilha das cotas; e as que só contam ou geram arquivo: os acessos, o "visto" da enquete, as respostas do quiz e o PDF. Rota POST nova que só lê entra aqui.
 const GRAVA = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const SO_LE_OU_CONTA = /^\/api\/(eu\/acessos|consulta\/|quiz\/sessoes\/|visualizacao\/documentos)|\/visto$/;
+const SO_LE_OU_CONTA = new RegExp(
+  '^/api/(eu/acessos|consulta/|quiz/sessoes/|visualizacao/documentos|notas/marcas|permutas/conferir|permutas/[^/]+/desfazer/conferir|peculio/lote/previa|estrutura/planilha/previa|quiz/baralhos/[^/]+/planilha/previa|unidades/[^/]+/cotas/exportar)|/visto$',
+);
+/** A importação lê (prévia e `erros=1`) a menos que o pedido traga `confirmar=1`, que é quando grava. */
+const PREVIA_DA_IMPORTACAO = /^\/api\/unidades\/[^/]+\/importacao\/[^/?]+(\?(?!(.*&)?confirmar=1(&|$)).*)?$/;
+const soLeOuConta = (caminho: string): boolean => SO_LE_OU_CONTA.test(caminho) || PREVIA_DA_IMPORTACAO.test(caminho);
 let aoGravar: (() => void) | null = null;
 export const definirAoGravar = (f: (() => void) | null): void => { aoGravar = f; };
 
