@@ -2,10 +2,11 @@
 // cima) com a "SB Alfa" (2 guarnições; dentro dela a "Seç Alfa 1", com 1), a "SB Bravo" (nada no dia), a "SB Charlie" (1 guarnição, de uma escala em prévia) e a "SB Delta" (extinta).
 import type { ArvoreDoEfetivo, DocumentoNoHistorico } from 'contratos';
 import { PDFDocument } from 'pdf-lib';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { noPedido } from '../src/banco/medidor.ts';
 import type { Consulta } from '../src/banco/banco.ts';
 import { documentoDaArvore } from '../src/documentos/efetivo-do-dia.ts';
+import { documentosDoDia } from '../src/documentos/historico.ts';
 import { arvoreDoEfetivo } from '../src/escala/efetivo-da-corporacao.ts';
 import { divisoesDoGb, montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
@@ -137,7 +138,7 @@ describe('o PDF de várias unidades num arquivo só (6.255)', () => {
   it('a unidade sem nada aberto para a conta fica de fora (a SB Bravo não tem guarnição), e com todas vazias o dia é "sem nada"', async () => {
     const um = await pdfDe({ tipo: 'efetivo_do_dia', unidadeId: divOp, dia: DIA, unidades: [unidade['SB Bravo'], unidade['SB Alfa']] });
     expect(um.r.status).toBe(201);
-    expect(um.doc!.titulo).toBe('Efetivo do dia · DivOp');
+    expect(um.doc!.titulo).toBe('Efetivo do dia · DivOp (1 unidade)');
     const nada = await pdfDe({ tipo: 'efetivo_do_dia', unidadeId: divOp, dia: DIA, unidades: [unidade['SB Bravo']] });
     expect(nada.r.status).toBe(400);
   });
@@ -189,5 +190,65 @@ describe('o PDF de várias unidades num arquivo só (6.255)', () => {
     expect(m.medida.consultas).toBeLessThanOrEqual(29);
     expect(m.medida.linhas).toBeLessThanOrEqual(60);
     expect(m.medida.bytesLidos).toBeLessThanOrEqual(3_000);
+  });
+});
+
+describe('o PDF de várias unidades fica "Desatualizado" pela árvore inteira (6.257)', () => {
+  /** Uma alocação a mais, no dia, numa unidade: a mudança que o PDF não viu. */
+  async function mudar(sigla: string) {
+    // o relógio do teste é fixo (e o do banco o segue): um minuto depois do PDF, para a mudança ser depois dele
+    vi.setSystemTime(new Date(Date.now() + 60_000));
+    const u = unidade[sigla]!;
+    const { rows } = await api.banco.query<{ escala_id: string; servico_id: string; turno_id: string; guarnicao_id: string; funcao_id: string }>(
+      'select escala_id, servico_id, turno_id, guarnicao_id, funcao_id from alocacao where unidade_id = $1 and data = $2::date limit 1',
+      [u, DIA],
+    );
+    seq++;
+    const militar = await inserir(api.banco, 'militar', { matricula: `${String(112000 + seq)}-${seq % 10}`, posto_grad_id: sd, nome_guerra: `NOVO${seq}`, de_teste: true });
+    await inserir(api.banco, 'rastreio', { militar_id: militar, unidade_id: u, jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
+    await inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: rows[0]!.escala_id, servico_id: rows[0]!.servico_id, turno_id: rows[0]!.turno_id, data: DIA, guarnicao_id: rows[0]!.guarnicao_id, funcao_id: rows[0]!.funcao_id, origem: 'manual' });
+  }
+  const lista = (u: string) => documentosDoDia(api.banco, { unidadeId: unidade[u]!, dia: DIA });
+  const marcado = async (u: string, id: string) => (await lista(u)).find((d) => d.id === id)!.desatualizado;
+
+  it('uma unidade de baixo muda depois: o PDF de várias unidades fica desatualizado, e o de uma só (da própria unidade de cima) não, quando a mudança é só de dentro dela', async () => {
+    const sozinho = (await pdfDe({ tipo: 'efetivo_do_dia', unidadeId: unidade['SB Alfa'], dia: DIA })).doc!;
+    const varios = (await pdfDe({ tipo: 'efetivo_do_dia', unidadeId: unidade['SB Alfa'], dia: DIA, unidades: [unidade['SB Alfa'], unidade['Seç Alfa 1']] })).doc!;
+    expect(await marcado('SB Alfa', varios.id)).toBe(false);
+    expect(await marcado('SB Alfa', sozinho.id)).toBe(false);
+    await mudar('Seç Alfa 1');
+    expect(await marcado('SB Alfa', varios.id)).toBe(true);
+    // o de uma unidade só segue a regra de hoje: olha só a SB Alfa, e a mudança foi na seção de dentro
+    expect(await marcado('SB Alfa', sozinho.id)).toBe(false);
+    expect(sozinho.titulo).toBe('Efetivo do dia · SB Alfa');
+  });
+
+  it('uma unidade de outro ramo muda: o PDF de várias não marca; a mudança na própria unidade de cima marca', async () => {
+    const varios = (await pdfDe({ tipo: 'efetivo_do_dia', unidadeId: unidade['SB Alfa'], dia: DIA, unidades: [unidade['SB Alfa'], unidade['Seç Alfa 1']] })).doc!;
+    await mudar('SB Charlie');
+    expect(await marcado('SB Alfa', varios.id)).toBe(false);
+    await mudar('SB Alfa');
+    expect(await marcado('SB Alfa', varios.id)).toBe(true);
+  });
+
+  it('o PDF de uma unidade só do alto (a DivOp não gera sozinha, mas a unidade que tem as próprias guarnições): igual a hoje', async () => {
+    const sozinho = (await pdfDe({ tipo: 'efetivo_do_dia', unidadeId: unidade['Seç Alfa 1'], dia: DIA })).doc!;
+    await mudar('SB Charlie');
+    expect(await marcado('Seç Alfa 1', sozinho.id)).toBe(false);
+    await mudar('Seç Alfa 1');
+    expect(await marcado('Seç Alfa 1', sozinho.id)).toBe(true);
+  });
+
+  it('a lista continua com poucas consultas: 2 para os PDFs de uma unidade e 3 quando há de várias (uma a mais para a subárvore), qualquer que seja o número de PDFs', async () => {
+    const umaSo = await noPedido(() => documentosDoDia(api.banco, { unidadeId: unidade['Seç Alfa 1']!, dia: DIA }));
+    expect(umaSo.medida.consultas).toBe(2);
+    for (let i = 0; i < 3; i++) await pdfDe({ tipo: 'efetivo_do_dia', unidadeId: unidade['SB Alfa'], dia: DIA, unidades: [unidade['SB Alfa'], unidade['Seç Alfa 1']] });
+    const poucas = await noPedido(() => documentosDoDia(api.banco, { unidadeId: unidade['SB Alfa']!, dia: DIA }));
+    for (let i = 0; i < 4; i++) await pdfDe({ tipo: 'efetivo_do_dia', unidadeId: unidade['SB Alfa'], dia: DIA, unidades: [unidade['SB Alfa'], unidade['Seç Alfa 1']] });
+    const muitas = await noPedido(() => documentosDoDia(api.banco, { unidadeId: unidade['SB Alfa']!, dia: DIA }));
+    expect(muitas.resultado.length).toBeGreaterThan(poucas.resultado.length);
+    expect(muitas.medida.consultas).toBe(poucas.medida.consultas);
+    // a medida: a lista só com PDFs de uma unidade lê 2 consultas; com PDFs de várias, 3 (as de uma unidade e as de várias, cada uma com a sua conferência), com ou sem mais PDFs
+    expect(poucas.medida.consultas).toBe(3);
   });
 });
