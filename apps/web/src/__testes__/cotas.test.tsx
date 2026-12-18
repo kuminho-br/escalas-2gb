@@ -376,10 +376,10 @@ describe('os dias da cota (6.72)', () => {
 describe('os dias da cota em calendário (6.81)', () => {
   const ABR = '2027-04';
   const FERIADOS = [{ id: 'f1', data: `${ABR}-21`, descricao: 'Tiradentes', fixo: true, unidadeSigla: '1ª SB' }];
-  const JES = (dias: DiaDaCota[] = []) => cota({ mes: ABR, quantidade: 10, dias });
+  const JES = (dias: DiaDaCota[] = [], extra: Partial<Cota> = {}) => cota({ mes: ABR, quantidade: 10, dias, ...extra });
   const dia = (calendario: HTMLElement, n: number) => within(calendario).getByRole('button', { name: new RegExp(`^Dia ${n},`) });
-  async function abrirCalendario(dias: DiaDaCota[] = [], extra: Parameters<typeof simularApi>[0] = {}) {
-    const f = api({ 'GET /api/unidades/u-1sb/feriados': { status: 200, corpo: FERIADOS }, ...extra }, [JES(dias), COTAS[1]!]);
+  async function abrirCalendario(dias: DiaDaCota[] = [], extra: Parameters<typeof simularApi>[0] = {}, daCota: Partial<Cota> = {}) {
+    const f = api({ 'GET /api/unidades/u-1sb/feriados': { status: 200, corpo: FERIADOS }, ...extra }, [JES(dias, daCota), COTAS[1]!]);
     const router = abrir('/cotas');
     await userEvent.click(await screen.findByRole('button', { name: 'Dias da cota de JES' }));
     const calendario = await screen.findByRole('dialog', { name: 'Dias da cota de JES' });
@@ -449,6 +449,26 @@ describe('os dias da cota em calendário (6.81)', () => {
     expect(mais).toBeEnabled();
     await userEvent.click(mais);
     expect(within(calendario).getByLabelText('Máximo do dia 8')).toHaveValue(7);
+  });
+
+  // 6.259 (item 208): as metas cabem na cota disponível, a recebida mais a sobra do mês anterior
+  it('com sobra, "Metas: 8 de 10" vai até o disponível, com a separação "(6 do mês + 4 de março)", e o "+" só para nos 10', async () => {
+    const { calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 8, maximo: null }], {}, { quantidade: 6, sobra: { quantidade: 4, mes: '2027-03' }, disponivel: 10 });
+    expect(within(calendario).getByText('Metas: 8 de 10 (6 do mês + 4 de março)')).not.toHaveClass('text-pendencia');
+    await userEvent.click(dia(calendario, 8));
+    const mais = within(calendario).getByRole('button', { name: 'Aumentar meta do dia 8' });
+    await userEvent.click(mais);
+    await userEvent.click(mais);
+    expect(within(calendario).getByText('Metas: 10 de 10 (6 do mês + 4 de março)')).not.toHaveClass('text-pendencia');
+    expect(mais).toBeDisabled();
+    expect(within(calendario).getByText('A soma das metas chegou à cota do mês.')).toBeInTheDocument();
+  });
+
+  it('a sobra que encolheu depois: metas de 11 com disponível 10 ficam âmbar, com o "+" desligado', async () => {
+    const { calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 11, maximo: null }], {}, { quantidade: 8, sobra: { quantidade: 2, mes: '2027-03' }, disponivel: 10 });
+    expect(within(calendario).getByText('Metas: 11 de 10 (8 do mês + 2 de março)')).toHaveClass('text-pendencia');
+    await userEvent.click(dia(calendario, 7));
+    expect(within(calendario).getByRole('button', { name: 'Aumentar meta do dia 7' })).toBeDisabled();
   });
 
   it('a soma que já passou da cota fica âmbar, com o "+" desligado e o "−" livre', async () => {
