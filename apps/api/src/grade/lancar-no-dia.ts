@@ -1,0 +1,77 @@
+// 6.261: lançar várias alocações do mesmo militar no mesmo dia, tudo ou nada ("Adicionar serviço neste dia", o Escalar de uma aba). Cada item roda pelo caminho de hoje (`escalar`, ou `escalarSemEscala` no serviço
+// sem escala) num savepoint: a recusa de um item volta o savepoint e vai para a lista de falhas, e os outros continuam sendo conferidos, cada um já com os anteriores gravados na transação (o choque entre dois
+// itens do pedido sai da mesma conferência). Com alguma falha a rota desfaz a transação inteira, e nada fica gravado. É o "confere tudo antes de gravar" do lote.
+import { FRASE_NADA_LANCADO, textoFaixa, type FalhaDoDia, type NovasAlocacoesDoDia } from 'contratos';
+import type { Consulta } from '../banco/banco.ts';
+import { escalar, escalarSemEscala, Recusa, UsaEscala } from '../escala/alocacoes.ts';
+import { JA_ESCALADO } from '../escala/elegibilidade.ts';
+
+/** Lançada para desfazer a transação: carrega as falhas para a rota responder 409. */
+export class NadaLancado extends Error {
+  constructor(readonly falhas: FalhaDoDia[]) {
+    super(FRASE_NADA_LANCADO);
+  }
+}
+
+type Turno = { servico: string; faixa: string; inicio: number; fim: number };
+const minutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
+
+/** O serviço e o horário do turno, para dizer qual item falhou ("JES", "20h–08h"). */
+async function qualTurno(tx: Consulta, turnoId: string): Promise<Turno> {
+  const t = (await tx.query<{ servico: string; inicio: string; fim: string }>("select s.nome as servico, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim from turno t join servico s on s.id = t.servico_id where t.id = $1", [turnoId])).rows[0];
+  if (!t) return { servico: 'Serviço', faixa: '', inicio: 0, fim: 0 };
+  const inicio = minutos(t.inicio);
+  const fim = minutos(t.fim);
+  return { servico: t.servico, faixa: textoFaixa(t.inicio, t.fim), inicio, fim: fim <= inicio ? fim + 1440 : fim };
+}
+
+/** Os dois turnos se tocam no mesmo dia (o que passa da meia-noite vai até o dia seguinte)? */
+const sobrepoe = (a: Turno, b: Turno) => a.inicio < b.fim && b.inicio < a.fim;
+
+/**
+ * Aplica os itens na ordem. Devolve os ids das alocações criadas ou movidas (na ordem do pedido) ou, se algum item foi recusado, as falhas (e o que gravou fica na transação: quem chama a desfaz).
+ * `unidadeDaGrade`: a unidade da linha; o item da Grade de cima (6.121) traz a dele em `unidadeId`.
+ */
+export async function lancarNoDia(
+  tx: Consulta, unidadeDaGrade: string, militarId: string, data: string, itens: NovasAlocacoesDoDia['itens'], opcoes: { mesmoAfastado?: boolean },
+): Promise<{ alocacoes: string[] } | { falhas: FalhaDoDia[] }> {
+  const alocacoes: string[] = [];
+  const falhas: FalhaDoDia[] = [];
+  // os itens que passaram (o índice no pedido), para dizer com quem um choque aconteceu
+  const passaram: number[] = [];
+  for (const [indice, it] of itens.entries()) {
+    const unidade = it.unidadeId ?? unidadeDaGrade;
+    await tx.query('savepoint item_do_dia');
+    try {
+      let id: string;
+      if (it.escalaId === null) {
+        id = await escalarSemEscala(tx, { militarId, data, turnoId: it.turnoId, ...opcoes }, unidade);
+      } else {
+        await escalar(tx, it.escalaId, { militarId, data, turnoId: it.turnoId, guarnicaoId: it.guarnicaoId, funcaoId: it.funcaoId, ...opcoes }, unidade);
+        // o id da alocação criada ou movida: o histórico do lote desfaz por ele
+        id = (await tx.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2::date and turno_id = $3', [militarId, data, it.turnoId])).rows[0]!.id;
+      }
+      await tx.query('release savepoint item_do_dia');
+      alocacoes.push(id);
+      passaram.push(indice);
+    } catch (e) {
+      if (!(e instanceof Recusa) && !(e instanceof UsaEscala)) throw e;
+      await tx.query('rollback to savepoint item_do_dia');
+      await tx.query('release savepoint item_do_dia');
+      const este = await qualTurno(tx, it.turnoId);
+      let motivo = e.message;
+      // "Já escalado neste horário" não diz com quem: quando o outro é um item anterior do mesmo pedido, a frase diz os dois
+      if (motivo === JA_ESCALADO) {
+        for (const i of passaram) {
+          const outro = await qualTurno(tx, itens[i]!.turnoId);
+          if (sobrepoe(outro, este)) {
+            motivo = `${outro.servico} ${outro.faixa} com ${este.servico} ${este.faixa} no mesmo dia`;
+            break;
+          }
+        }
+      }
+      falhas.push({ indice, servico: este.servico, faixa: este.faixa, motivo });
+    }
+  }
+  return falhas.length ? { falhas } : { alocacoes };
+}

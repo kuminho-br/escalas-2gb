@@ -171,4 +171,20 @@ describe('na linha de baixo, também as escalas da unidade da Grade (6.121)', ()
     expect(daGrade.opcoes.length).toBeGreaterThan(0);
     expect(daGrade.opcoes.every((o) => o.unidadeId === divOp)).toBe(true);
   });
+
+  // 6.261: o "Escalar" de uma aba, tudo ou nada, também lança pela opção da Grade de cima (`unidadeId` no item)
+  it('o lançamento de vários pela opção da DivOp grava com a unidade da DivOp; quem só tem nível na 4ª SB recebe 403, e uma unidade que não é de cima também', async () => {
+    const opcao = (await painelDe(erick, sb3, 23, `?daGrade=${divOp}`)).opcoes.find((o) => o.unidadeId === divOp)!;
+    const item = { escalaId: opcao.escalaId, turnoId: opcao.servicos[0]!.turnoId, guarnicaoId: null, funcaoId: null, unidadeId: divOp };
+    const rota = `/api/unidades/${sb3}/grade/${MES}/militares/${erick}/dias/${dia(23)}/alocacoes`;
+    expect((await auxiliar4.pedir('POST', rota, { itens: [item] })).status).toBe(403);
+    // o item que diz uma unidade que não está acima da linha
+    expect((await gestorDivOp.pedir('POST', rota, { itens: [{ ...item, unidadeId: sb4 }] })).status).toBe(403);
+    expect(await alocacaoDe(23)).toEqual([]);
+    const r = await gestorDivOp.pedir('POST', rota, { itens: [item] });
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
+    const [a] = await alocacaoDe(23);
+    expect(a).toMatchObject({ unidade_id: divOp, escala_id: escala.divOp });
+    expect(((await r.json()) as { alocacoes: string[] }).alocacoes).toEqual([a!.id]);
+  });
 });
