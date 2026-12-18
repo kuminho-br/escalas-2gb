@@ -1,7 +1,7 @@
 // Grade geral: o mês de todo o efetivo da seção, agrupado em equipes (uma linha por militar, uma coluna por dia).
 import { z } from 'zod';
 import { Data, Id } from './comum.ts';
-import type { SaldosDoMes } from './escala-do-mes.ts';
+import { Justificativa, type SaldosDoMes } from './escala-do-mes.ts';
 
 /** Um bloco de um dia: um serviço escalado, com a letra do turno. O expediente do Adm é o serviço "Expediente" lançado pela pré-escala e vem como qualquer outro (6.71). */
 export type BlocoDaGrade = {
@@ -86,6 +86,28 @@ export type GradeDoMes = {
  */
 export type LinhasDaGrade = { grupos: { chave: string; linhas: LinhaDaGrade[] }[] };
 
+/** O mais que o painel do dia lança de uma vez (6.261): um serviço em até três turnos, em dois serviços de uma aba. */
+export const MAX_ALOCACOES_DO_DIA = 8;
+
+/**
+ * 6.261: o "Escalar" de uma aba do "Adicionar serviço neste dia": várias alocações do mesmo militar no mesmo dia, tudo ou nada. Cada item é o que o lançamento de um turno já pede: a escala (nula no
+ * serviço sem escala, 6.106), o turno, a vaga e, quando a opção é da Grade de cima (6.121), a unidade em que lança. `mesmoAfastado`: o painel mostrou o aviso do afastamento, e vale para o pedido inteiro.
+ */
+export const NovasAlocacoesDoDia = z.object({
+  itens: z.array(z.object({ escalaId: Id.nullable(), turnoId: Id, guarnicaoId: Id.nullable(), funcaoId: Id.nullable(), unidadeId: Id.optional() })).min(1).max(MAX_ALOCACOES_DO_DIA),
+  mesmoAfastado: z.boolean().optional(),
+  justificativa: Justificativa,
+});
+export type NovasAlocacoesDoDia = z.infer<typeof NovasAlocacoesDoDia>;
+
+/** Uma alocação do pedido que não passou: a posição dela na lista, o serviço, o horário (ex.: "20h–08h") e a frase da regra. */
+export type FalhaDoDia = { indice: number; servico: string; faixa: string; motivo: string };
+export const FRASE_NADA_LANCADO = 'Nada foi lançado: confira o que falhou.';
+/** A resposta 409 do lançamento de vários: nada ficou gravado, e `falhas` diz o que não passou. */
+export type RecusaDoDia = { erro: string; falhas: FalhaDoDia[] };
+/** A resposta 201: os ids das alocações criadas (na ordem do pedido), as linhas da Grade do militar para a tela trocar e, sem travar, o aviso de quem é mais antigo que o adjunto de dia (6.163). */
+export type AlocacoesDoDiaCriadas = { alocacoes: string[]; linhas: LinhasDaGrade; aviso?: string };
+
 /** Um serviço do militar num dia: a alocação, com a escala, o horário, a guarnição e a função. `acumulaCom`: as vagas que ele também ocupa por acúmulo ("Função Guarnição"). */
 export type ServicoNoDia = {
   alocacaoId: string;
@@ -122,7 +144,8 @@ export type OpcaoDeServico = {
   funcaoId: string | null;
   funcao: string | null;
   /** `letra`: só no serviço sem escala (6.106), em que a opção é um turno ("Expediente A") */
-  servicos: { servicoId: string; turnoId: string; nome: string; letra?: 'A' | 'B' | 'C'; semVoluntariado: boolean }[];
+  /** `tipo` (6.261): o "+ turno" do painel não aparece na diária (RN-36); sem ele, o serviço aceita mais de um turno */
+  servicos: { servicoId: string; turnoId: string; nome: string; letra?: 'A' | 'B' | 'C'; semVoluntariado: boolean; tipo?: 'ordinario' | 'pjes' | 'diaria' }[];
   semVoluntariado: boolean;
   ordinario: boolean;
   /** 6.106: o serviço marcado "Não usa escala nem guarnição": lança sem escala nem vaga */

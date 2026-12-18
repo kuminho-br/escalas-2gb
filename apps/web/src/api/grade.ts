@@ -116,11 +116,30 @@ async function relerAsLinhas(queryClient: QueryClient, grade: Query, militares: 
  * O lançamento de outro escalante na mesma Grade aparece quando a Grade é aberta de novo (depois de 60 s dela lida), quando uma leitura inteira acontece (o lote, uma recusa, uma linha que entra ou sai) ou quando
  * a pessoa volta à aba do sistema depois de 1 minuto (a Grade lê de novo, 6.254), e não mais no próximo lançamento de quem está com ela na tela.
  */
-export function atualizarAGrade(queryClient: QueryClient, militares?: string[]): void {
+export function atualizarAGrade(queryClient: QueryClient, militares?: string[], prontas?: { chave: readonly unknown[]; linhas: LinhasDaGrade }): void {
   void queryClient.invalidateQueries({ queryKey: ['grade'], predicate: (q) => !ehAGradeDoMes(q.queryKey) });
   const grades = queryClient.getQueryCache().findAll({ queryKey: ['grade'], predicate: (q) => ehAGradeDoMes(q.queryKey) });
   for (const g of grades) {
+    // 6.261: o lançamento de vários já trouxe as linhas na própria resposta: a Grade aberta troca por elas, sem novo pedido (se não der para trocar, cai na leitura de sempre)
+    if (prontas && militares?.length && JSON.stringify(g.queryKey) === JSON.stringify(prontas.chave) && g.state.fetchStatus === 'idle' && g.state.data) {
+      const nova = trocarAsLinhas(g.state.data as GradeDoMes, prontas.linhas, militares);
+      if (nova) {
+        queryClient.setQueryData(g.queryKey, nova);
+        continue;
+      }
+    }
     if (militares?.length && g.getObserversCount() > 0 && g.state.data) void relerAsLinhas(queryClient, g, militares);
     else void queryClient.invalidateQueries({ queryKey: g.queryKey, exact: true });
   }
+}
+
+/** A Grade do mês que a tela está mostrando para a unidade (a chave, com o agrupamento das subordinadas), se há uma; é a que o lançamento de vários pede as linhas no mesmo agrupamento. */
+export function gradeAbertaDe(queryClient: QueryClient, unidadeId: string, mes: string): readonly unknown[] | null {
+  const g = queryClient.getQueryCache().findAll({ queryKey: ['grade'], predicate: (q) => ehAGradeDoMes(q.queryKey) && q.queryKey[1] === unidadeId && q.queryKey[2] === mes && q.getObserversCount() > 0 })[0];
+  return g ? g.queryKey : null;
+}
+
+/** Só o painel do dia, a busca e o painel do mês voltam a ser lidos (o que dependia da Grade, sem a Grade): para a recusa que não mudou nada. */
+export function atualizarOPainelDoDia(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: ['grade'], predicate: (q) => !ehAGradeDoMes(q.queryKey) });
 }

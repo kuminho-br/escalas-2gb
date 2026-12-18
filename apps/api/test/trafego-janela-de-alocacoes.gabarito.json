@@ -46,7 +46,8 @@
        "servicoId": "#4",
        "turnoId": "#5",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -66,7 +67,8 @@
        "servicoId": "#4",
        "turnoId": "#5",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -86,7 +88,8 @@
        "servicoId": "#4",
        "turnoId": "#5",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -106,7 +109,8 @@
        "servicoId": "#4",
        "turnoId": "#5",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -126,7 +130,8 @@
        "servicoId": "#4",
        "turnoId": "#5",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -185,7 +190,8 @@
        "servicoId": "#4",
        "turnoId": "#5",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -205,7 +211,8 @@
        "servicoId": "#4",
        "turnoId": "#5",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -225,7 +232,8 @@
        "servicoId": "#4",
        "turnoId": "#5",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -245,7 +253,8 @@
        "servicoId": "#4",
        "turnoId": "#5",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -265,7 +274,8 @@
        "servicoId": "#4",
        "turnoId": "#5",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -308,7 +318,8 @@
        "servicoId": "#3",
        "turnoId": "#4",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -328,7 +339,8 @@
        "servicoId": "#3",
        "turnoId": "#4",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -348,7 +360,8 @@
        "servicoId": "#3",
        "turnoId": "#4",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -368,7 +381,8 @@
        "servicoId": "#3",
        "turnoId": "#4",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -388,7 +402,8 @@
        "servicoId": "#3",
        "turnoId": "#4",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -408,7 +423,8 @@
        "servicoId": "#3",
        "turnoId": "#9",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -428,7 +444,8 @@
        "servicoId": "#3",
        "turnoId": "#9",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -448,7 +465,8 @@
        "servicoId": "#3",
        "turnoId": "#9",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -468,7 +486,8 @@
        "servicoId": "#3",
        "turnoId": "#9",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -488,7 +507,8 @@
        "servicoId": "#3",
        "turnoId": "#9",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -529,7 +549,8 @@
        "servicoId": "#3",
        "turnoId": "#4",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -549,7 +570,8 @@
        "servicoId": "#3",
        "turnoId": "#4",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -569,7 +591,8 @@
        "servicoId": "#3",
        "turnoId": "#4",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -589,7 +612,8 @@
        "servicoId": "#3",
        "turnoId": "#4",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -609,7 +633,8 @@
        "servicoId": "#3",
        "turnoId": "#4",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -629,7 +654,8 @@
        "servicoId": "#3",
        "turnoId": "#9",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -649,7 +675,8 @@
        "servicoId": "#3",
        "turnoId": "#9",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -669,7 +696,8 @@
        "servicoId": "#3",
        "turnoId": "#9",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -689,7 +717,8 @@
        "servicoId": "#3",
        "turnoId": "#9",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,
@@ -709,7 +738,8 @@
        "servicoId": "#3",
        "turnoId": "#9",
        "nome": "Pronto",
-       "semVoluntariado": false
+       "semVoluntariado": false,
+       "tipo": "ordinario"
       }
      ],
      "semVoluntariado": false,

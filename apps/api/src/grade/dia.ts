@@ -272,7 +272,7 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
         if (!cotaAceita.has(t.turno.servicoId)) cotaAceita.set(t.turno.servicoId, await cotaAceitaNoDia(c, unidadeId, t.turno.servicoId, t.turno.nome, data));
         if (cotaAceita.get(t.turno.servicoId)) comCota.push(t);
       }
-      const possiveis = comCota.map((t) => ({ servicoId: t.turno.servicoId, turnoId: t.turno.turnoId, nome: t.turno.nome, semVoluntariado: t.motivo === SEM_VOLUNTARIADO }));
+      const possiveis = comCota.map((t) => ({ servicoId: t.turno.servicoId, turnoId: t.turno.turnoId, nome: t.turno.nome, semVoluntariado: t.motivo === SEM_VOLUNTARIADO, tipo: t.turno.tipo }));
       if (!possiveis.length) continue;
       // as vagas da faixa em que ele entra: guarnição e função com lugar e com a CNH que ele tem
       const guarnicaoIds = (vinculo?.itens ?? []).filter((i) => i.inicio.slice(0, 5) === f.inicio && i.fim.slice(0, 5) === f.fim).map((i) => i.guarnicaoId);
@@ -312,7 +312,7 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
     const semVoluntariado = motivo === SEM_VOLUNTARIADO;
     resultado.push({
       escalaId: null, escala: 'Sem escala', semEscala: true, inicio: t.inicio, fim: t.fim, guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null,
-      servicos: [{ servicoId: t.servicoId, turnoId: t.turnoId, nome: t.nome, letra: t.letra, semVoluntariado }], semVoluntariado, ordinario: tipoDoServicoFixo(t.nome) !== null,
+      servicos: [{ servicoId: t.servicoId, turnoId: t.turnoId, nome: t.nome, letra: t.letra, semVoluntariado, tipo: t.tipo }], semVoluntariado, ordinario: tipoDoServicoFixo(t.nome) !== null,
     });
   }
   return resultado;

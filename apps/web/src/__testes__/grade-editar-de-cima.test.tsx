@@ -49,7 +49,7 @@ function api(extra: Parameters<typeof simularApi>[0] = {}) {
     [`GET /api/unidades/u-3sb/grade/${MES}/militares/m-ERICK/dias/${dia(10)}`]: { status: 200, corpo: painel('m-ERICK', 'ERICK', 'e-3', 's-pronto3', 't-pronto3') },
     [`GET /api/escalas/e-1/mes/${MES}/lote`]: { status: 200, corpo: mapa('m-CABO') },
     [`GET /api/escalas/e-3/mes/${MES}/lote`]: { status: 200, corpo: mapa('m-ERICK') },
-    'POST /api/escalas/e-3/alocacoes': { status: 201, corpo: { alocacaoId: 'n-1' } },
+    [`POST /api/unidades/u-3sb/grade/${MES}/militares/m-ERICK/dias/${dia(10)}/alocacoes`]: { status: 201, corpo: { alocacoes: ['n-1'], linhas: { grupos: [] } } },
     'GET /api/unidades/u-1sb/permutas': { status: 200, corpo: [] },
     'GET /api/unidades/u-3sb/permutas': { status: 200, corpo: [] },
     ...extra,
@@ -78,14 +78,16 @@ describe('de cima também edita (6.111)', () => {
     const p = await screen.findByRole('complementary', { name: 'Dia de SD ERICK' });
     expect(enderecos(f, '/militares/m-ERICK/').at(-1)).toContain(`/api/unidades/u-3sb/grade/${MES}/militares/m-ERICK/dias/${dia(10)}?daGrade=u-1sb`);
     await userEvent.click(within(p).getByRole('button', { name: 'Adicionar serviço neste dia' }));
-    await userEvent.click(await within(p).findByRole('button', { name: /^Escalar / }));
-    await waitFor(() => expect(enderecos(f, '/api/escalas/e-3/alocacoes')).toHaveLength(1));
-    expect(enderecos(f, '/api/escalas/e-3/alocacoes')[0]).toContain('?unidade=u-3sb');
-    expect(corpoEnviado(f, 'POST /api/escalas/e-3/alocacoes')).toMatchObject({ militarId: 'm-ERICK', data: dia(10), turnoId: 't-pronto3' });
+    await userEvent.selectOptions(await within(p).findByLabelText('Turno de Pronto'), 't-pronto3');
+    await userEvent.click(within(p).getByRole('button', { name: /^Escalar / }));
+    // 6.261: o pedido vai para a unidade da linha (a da 3ª SB), com a escala de lá; o item sem `unidadeId` lança na unidade da linha
+    const rota = `/api/unidades/u-3sb/grade/${MES}/militares/m-ERICK/dias/${dia(10)}/alocacoes`;
+    await waitFor(() => expect(enderecos(f, rota)).toHaveLength(1));
+    expect(corpoEnviado(f, `POST ${rota}`)).toEqual({ itens: [{ escalaId: 'e-3', turnoId: 't-pronto3', guarnicaoId: null, funcaoId: null }] });
   });
 
   // 6.121: a linha de baixo também oferece as escalas da Grade, com a sigla; cada opção lança na unidade dela, mesmo quando a escala é a mesma
-  it('as opções da unidade da Grade ficam em grupo próprio, com a sigla, e lançam na unidade dela', async () => {
+  it('as opções da unidade da Grade ficam em grupo próprio e lançam na unidade dela (`unidadeId` no item)', async () => {
     const daLinha = painel('m-ERICK', 'ERICK', 'e-3', 's-pronto3', 't-pronto3');
     const daGrade = { ...daLinha.opcoes[0]!, unidadeId: 'u-1sb', escala: 'Ordinário (1ª SB)', servicos: [{ servicoId: 's-jes', turnoId: 't-jes', nome: 'JES', semVoluntariado: false }] };
     const f = api({ [`GET /api/unidades/u-3sb/grade/${MES}/militares/m-ERICK/dias/${dia(10)}`]: { status: 200, corpo: { ...daLinha, opcoes: [daLinha.opcoes[0]!, daGrade] } } });
@@ -93,12 +95,14 @@ describe('de cima também edita (6.111)', () => {
     await userEvent.click(await celula('ERICK', 10));
     const p = await screen.findByRole('complementary', { name: 'Dia de SD ERICK' });
     await userEvent.click(within(p).getByRole('button', { name: 'Adicionar serviço neste dia' }));
-    const grupo = (await within(p).findByRole('heading', { name: 'Ordinário (1ª SB)' })).closest('section')!;
-    expect(within(p).getByRole('heading', { name: 'Ordinário' })).toBeInTheDocument();
-    await userEvent.click(within(grupo).getByRole('button', { name: /^Escalar / }));
-    await waitFor(() => expect(enderecos(f, '/api/escalas/e-3/alocacoes')).toHaveLength(1));
-    expect(enderecos(f, '/api/escalas/e-3/alocacoes')[0]).toContain('?unidade=u-1sb');
-    expect(corpoEnviado(f, 'POST /api/escalas/e-3/alocacoes')).toMatchObject({ militarId: 'm-ERICK', turnoId: 't-jes' });
+    // cada serviço é um grupo: o Pronto da linha e o JES da unidade da Grade, que lança na unidade dela
+    const jes = await within(p).findByRole('region', { name: 'JES' });
+    expect(within(p).getByRole('region', { name: 'Pronto' })).toBeInTheDocument();
+    await userEvent.selectOptions(within(jes).getByLabelText('Turno de JES'), 't-jes');
+    await userEvent.click(within(p).getByRole('button', { name: /^Escalar / }));
+    const rota = `/api/unidades/u-3sb/grade/${MES}/militares/m-ERICK/dias/${dia(10)}/alocacoes`;
+    await waitFor(() => expect(enderecos(f, rota)).toHaveLength(1));
+    expect(corpoEnviado(f, `POST ${rota}`)).toEqual({ itens: [{ escalaId: 'e-3', turnoId: 't-jes', guarnicaoId: null, funcaoId: null, unidadeId: 'u-1sb' }] });
   });
 
   // o lote lança na unidade da linha: as vagas dele são as dela, sem as da Grade
