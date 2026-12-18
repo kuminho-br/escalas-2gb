@@ -4,7 +4,7 @@ import { fixoDaCadeiaSql } from '../cadastros/chave-da-cota.ts';
 import { porSigla } from '../arvore.ts';
 import { idsParaLeitura } from '../cadastros/heranca.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
-import { mesParaData, somarMeses, type FaixaDeDisponibilidade, type MeuVoluntariado, type MilitarDoVoluntariado, type MilitarParaVerVoluntariado, type SecaoDoVoluntariado, type ServicoNoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
+import { mesParaData, somarMeses, type FaixaDeDisponibilidade, type MarcacaoDoVoluntariado, type MeuVoluntariado, type MilitarDoVoluntariado, type MilitarParaVerVoluntariado, type SecaoDoVoluntariado, type ServicoNoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
 import { blocosDoDia, cicloDe, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, equipeNoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
 import { unidadeDoRegistro } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
@@ -191,6 +191,30 @@ export async function faixasDoMes(c: Consulta, militarId: string, mes: string): 
   return [...dias.entries()].flatMap(([data, lista]) => unirFaixas(lista).map((f) => ({ data, inicio: horaDe(f.inicio), fim: horaDe(f.fim) })));
 }
 
+/**
+ * As marcações do militar no mês, separadas por quem as fez (6.262): `militar` (a origem dele) ou `escalante` (o que o escalante pôs, o importado e o de autor desconhecido). Só se unem os pedaços vizinhos da mesma
+ * origem vista, do mesmo autor e do mesmo dia de marcação. O do escalante leva o posto e o nome de quem marcou ("Cb FONSECA") e o dia (aaaa-mm-dd), quando se sabem; o do militar não leva nenhum dos dois.
+ */
+export async function marcacoesDoMes(c: Consulta, militarId: string, mes: string): Promise<MarcacaoDoVoluntariado[]> {
+  const { rows } = await c.query<{ data: string; inicio_min: number; fim_min: number; origem: string; marcado_por: string | null; quem: string | null; em: string | null }>(
+    `select to_char(d.data, 'YYYY-MM-DD') as data, d.inicio_min, d.fim_min, d.origem, d.marcado_por, p.sigla || ' ' || m.nome_guerra as quem,
+            to_char(d.marcado_em at time zone 'America/Recife', 'YYYY-MM-DD') as em
+       from disponibilidade d left join usuario u on u.id = d.marcado_por left join militar m on m.id = u.militar_id left join posto_grad p on p.id = m.posto_grad_id
+      where d.militar_id = $1 and d.data >= $2::date and d.data < ($2::date + interval '1 month') order by d.data, d.inicio_min`,
+    [militarId, mesParaData(mes)],
+  );
+  const lista: (MarcacaoDoVoluntariado & { chave: string })[] = [];
+  for (const r of rows) {
+    const doMilitar = r.origem === 'militar';
+    const chave = doMilitar ? 'militar' : `${r.marcado_por ?? ''}|${r.em ?? ''}`;
+    const [inicio, fim] = [horaDe(r.inicio_min), horaDe(r.fim_min)];
+    const ultima = lista[lista.length - 1];
+    if (ultima && ultima.data === r.data && ultima.fim === inicio && ultima.chave === chave) ultima.fim = fim;
+    else lista.push({ data: r.data, inicio, fim, por: doMilitar ? 'militar' : 'escalante', quem: doMilitar ? null : r.quem, em: doMilitar ? null : r.em, chave });
+  }
+  return lista.map(({ chave: _chave, ...m }) => m);
+}
+
 /** Os dias do mês em que a equipe do militar não está de serviço, pelo ciclo do motor; null quando não dá para saber. */
 async function folgasDoMilitar(c: Consulta, unidadeId: string, mes: string, doMilitar: LotadoNoCiclo): Promise<string[] | null> {
   // o grupo vem do rótulo da posição no ciclo (renomear a equipe não muda); ADM, sem equipe e equipe fora do ciclo seguem sem ciclo
@@ -258,6 +282,7 @@ export async function voluntariadoDoMilitar(c: Consulta, unidadeId: string | nul
     militarId,
     mes,
     faixas: await faixasDoMes(c, militarId, mes),
+    marcacoes: await marcacoesDoMes(c, militarId, mes),
     doMesAnterior: unidadeId ? await faixasDoMes(c, militarId, mesAnterior(mes)) : [],
     blocos: unidadeId ? (await blocosDaSecao(c, unidadeId, mes)).map((b) => ({ inicio: horaDe(b.inicio), fim: horaDe(b.fim) })) : [],
     folgas: unidadeId && doMilitar ? await folgasDoMilitar(c, unidadeId, mes, doMilitar) : null,

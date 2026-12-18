@@ -184,7 +184,7 @@ describe('a leitura de um militar', () => {
     const semSecao = await inserir(api.banco, 'militar', { matricula: '107104-4', posto_grad_id: posto, nome_guerra: 'SEMSECAO' });
     const s = (await (await api.pedir('admin', 'GET', `/api/militares/${semSecao}/voluntariado?mes=${mes}`)).json()) as VoluntariadoDoMilitar;
     expect(s).toEqual({
-      militarId: semSecao, mes, faixas: [], doMesAnterior: [], blocos: [], folgas: null, servicos: [],
+      militarId: semSecao, mes, faixas: [], marcacoes: [], doMesAnterior: [], blocos: [], folgas: null, servicos: [],
       editavel: { de: dia(1), ate: somarDias(dia(1, somarMeses(mes, 1)), -1) }, podeEditar: true, motivoDaEdicao: 'Você pode editar: o SD SEMSECAO é da sua seção.',
       militar: { posto: 'SD', nomeGuerra: 'SEMSECAO', matricula: '107104-4', lotacao: '' },
     });

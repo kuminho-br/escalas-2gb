@@ -72,11 +72,19 @@ export type ServicoNoVoluntariado = {
   consideraVoluntariado: boolean;
 };
 
+/**
+ * Um horário marcado no mês, com quem o marcou (6.262): o do militar é `militar`; o do escalante, o importado e o de autor desconhecido são `escalante`. Só se unem os pedaços vizinhos de mesma origem e
+ * mesmo autor. `quem` é o posto e o nome de guerra de quem marcou ("Cb FONSECA") e `em` o dia da marcação (aaaa-mm-dd); os dois são null quando não se sabe (linhas antigas, importadas, ou do militar).
+ */
+export type MarcacaoDoVoluntariado = { data: string; inicio: string; fim: string; por: 'militar' | 'escalante'; quem: string | null; em: string | null };
+
 export type VoluntariadoDoMilitar = {
   militarId: string;
   mes: string;
   /** unidas e em ordem de data */
   faixas: FaixaDeDisponibilidade[];
+  /** as mesmas marcações do mês, separadas por quem as fez (a tela desenha o cheio e o listrado por elas), em ordem de data */
+  marcacoes: MarcacaoDoVoluntariado[];
   doMesAnterior: FaixaDeDisponibilidade[];
   /** os blocos do dia, tirados dos horários dos serviços da seção que pedem voluntariado (fim "24:00" = fim do dia) */
   blocos: { inicio: string; fim: string }[];
