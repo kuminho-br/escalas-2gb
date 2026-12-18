@@ -2,6 +2,7 @@
 // próprio militar. Rascunho só quem monta a escala vê; a prévia, a unidade e as de baixo; a publicada, a retificada e a remessada, toda conta de militar.
 import { z } from 'zod';
 import { Data, Id, Mes } from './comum.ts';
+import { FRASE_DO_LIMITE_DO_PDF, MAX_UNIDADES_NO_PDF } from './efetivo-do-dia.ts';
 import type { EstadoDaEscala } from './escala-do-mes.ts';
 
 /** O que se vê de uma escala fora do rascunho. */
@@ -92,6 +93,7 @@ export type DocumentoNoHistorico = DocumentoDaBusca & { desatualizado: boolean }
 /** O pedido de um documento em PDF (6.161): a escala do mês (com a unidade do mês, como na leitura da escala, 6.98.4) ou o efetivo do dia de uma unidade. */
 export const PedidoDeDocumento = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('escala_do_mes'), escalaId: Id, mes: Mes, unidadeId: Id.optional() }),
-  z.object({ tipo: z.literal('efetivo_do_dia'), unidadeId: Id, dia: Data }),
+  // 6.255: `unidades` (a unidade de cima e/ou as de baixo, na ordem da tela) junta o efetivo de cada uma num arquivo só, cada uma numa página nova; sem ele, só a `unidadeId`
+  z.object({ tipo: z.literal('efetivo_do_dia'), unidadeId: Id, dia: Data, unidades: z.array(Id).min(1).max(MAX_UNIDADES_NO_PDF, FRASE_DO_LIMITE_DO_PDF).optional() }),
 ]);
 export type PedidoDeDocumento = z.infer<typeof PedidoDeDocumento>;

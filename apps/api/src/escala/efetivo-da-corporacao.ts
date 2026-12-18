@@ -1,10 +1,11 @@
 // O Efetivo do dia da Visualização (6.158): todas as escalas de uma unidade num dia de serviço (das 08h de D às 08h de D+1), por turno, guarnição e função, só com o que a conta pode ver
 // (a regra de `visibilidade.ts`; o rascunho nunca entra). Quem manteve o serviço num afastamento (6.175) sai da função como numa permuta: a função fica vaga, com quem saiu e o tipo do afastamento (6.181). É a foto do dia: não é a
 // montagem da Confecção (`efetivo/efetivo-do-dia.ts`, o dia do calendário).
-import type { EfetivoDaCorporacao, EstadoVisivel, GuarnicaoNaCorporacao, LinhaDaFuncaoNaCorporacao, TurnoNaCorporacao } from 'contratos';
+import type { ArvoreDoEfetivo, EfetivoDaCorporacao, EstadoVisivel, GuarnicaoNaCorporacao, LinhaDaFuncaoNaCorporacao, TurnoNaCorporacao } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesEmVigor } from '../cadastros/guarnicoes.ts';
+import { ordemDaArvore } from '../arvore.ts';
 import { somarDias } from '../datas.ts';
 import { diaDoServico } from './dia-de-servico.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
@@ -181,4 +182,56 @@ export async function montarEfetivoComPrevias(
 
   const previas = [...new Map(visiveis.filter((o) => o.estado === 'previa').map((o) => [`${o.escalaId}|${o.data.slice(0, 7)}`, { escalaId: o.escalaId, mes: o.data.slice(0, 7), oficiais: o.oficiais }])).values()];
   return { efetivo: { ...base, turnos, escalas }, previas };
+}
+
+/**
+ * 6.255: as unidades de baixo de `unidadeId` (ativas no dia, na ordem da árvore) com quantas guarnições cada uma tem no dia de serviço, com o que a conta pode ver (a mesma regra de visibilidade do efetivo de cada unidade).
+ * Duas leituras para a árvore inteira, qualquer que seja o tamanho dela: as unidades e as guarnições do dia agrupadas por unidade, escala, mês e horário. O efetivo de cada unidade só se lê quando o bloco dela é aberto.
+ */
+export async function arvoreDoEfetivo(c: Consulta, usuarioId: string, unidadeId: string, dia: string): Promise<ArvoreDoEfetivo> {
+  const unidades = (
+    await c.query<{ id: string; sigla: string; mae_id: string | null; trilha: string[] }>(
+      `select u.id, u.sigla, u.mae_id, array(select a.sigla::text from unidade a where a.caminho @> u.caminho and a.caminho <@ g.caminho order by nlevel(a.caminho)) as trilha
+         from unidade u join unidade g on g.id = $1
+        where u.caminho <@ g.caminho and u.id <> g.id and u.desde <= $2::date and (u.ate is null or u.ate >= $2::date)`,
+      [unidadeId, dia],
+    )
+  ).rows;
+  if (!unidades.length) return { unidades: [] };
+  const grupos = (
+    await c.query<{ unidade_id: string; escala_id: string; oficiais: boolean; estado: EstadoVisivel; data: string; inicio: string; fim: string; guarnicao_id: string }>(
+      `select a.unidade_id, a.escala_id, (e.distribuicao <> 'pre_escala') as oficiais, k.estado, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, a.guarnicao_id
+         from alocacao a
+         join escala e on e.id = a.escala_id
+         join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date
+         join turno t on t.id = a.turno_id
+         join servico s on s.id = a.servico_id
+        where a.unidade_id = any($1::uuid[]) and a.data between ($2::date - 1) and ($2::date + 1) and a.guarnicao_id is not null and a.funcao_id is not null and k.estado <> 'rascunho'
+          and not (s.fixo and lower(btrim(s.nome)) = 'expediente')
+        group by a.unidade_id, a.escala_id, e.distribuicao, k.estado, a.data, t.inicio, t.fim, a.guarnicao_id`,
+      [unidades.map((u) => u.id), dia],
+    )
+  ).rows;
+  // a visibilidade: uma decisão por unidade, escala, mês e estado (a publicada não consulta nada; a prévia, só uma vez por combinação)
+  const podePorMes = new Map<string, ReturnType<typeof visibilidadeDoMes>>();
+  const decididas = new Map<string, boolean>();
+  const guarnicoes = new Map<string, Set<string>>();
+  for (const g of grupos) {
+    if (diaDoServico(g.data, g.inicio, g.fim) !== dia) continue;
+    const mes = g.data.slice(0, 7);
+    const chave = `${g.unidade_id}|${g.escala_id}|${mes}`;
+    if (!decididas.has(chave)) {
+      if (!podePorMes.has(mes)) podePorMes.set(mes, visibilidadeDoMes(c, usuarioId, mes));
+      decididas.set(chave, await podePorMes.get(mes)!({ id: g.escala_id, unidadeId: g.unidade_id, dosOficiais: g.oficiais, estado: g.estado }));
+    }
+    if (!decididas.get(chave)) continue;
+    const dela = guarnicoes.get(g.unidade_id) ?? new Set<string>();
+    dela.add(g.guarnicao_id);
+    guarnicoes.set(g.unidade_id, dela);
+  }
+  return {
+    unidades: unidades
+      .sort((x, y) => ordemDaArvore(x.trilha, y.trilha))
+      .map((u) => ({ id: u.id, sigla: u.sigla, maeId: u.mae_id, guarnicoes: guarnicoes.get(u.id)?.size ?? 0 })),
+  };
 }
