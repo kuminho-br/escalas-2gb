@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { Data, type DesfazerDesativacao, type FuncaoNoEfetivo, type GuarnicaoNoEfetivo, type OpcaoDaVaga, type TrechoNoEfetivo } from 'contratos';
+import { Data, FRASE_DO_LIMITE_DO_PDF, type DesfazerDesativacao, type FuncaoNoEfetivo, type GuarnicaoNoEfetivo, type OpcaoDaVaga, type TrechoNoEfetivo } from 'contratos';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
@@ -21,10 +21,12 @@ import { Desativadas } from '@/componentes/efetivo-por-dia/Desativadas';
 import { DesativarGuarnicao } from '@/componentes/efetivo-por-dia/DesativarGuarnicao';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { GerarPdf } from '@/componentes/documento/GerarPdf';
+import { BlocosDasSubordinadas, useSubordinadas } from '@/componentes/efetivo-do-dia/BlocosDasSubordinadas';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { guardarUltimoDia, janelaDoDia, ultimoDiaVisto } from '@/lib/efetivo';
+import { passouDoLimite } from '@/lib/efetivo-subordinadas';
 import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { diaDaSemanaPorExtenso, hoje, mesAtual, somarDias } from '@/lib/meses';
 import { Moldura } from '@/componentes/Moldura';
@@ -64,6 +66,8 @@ function EfetivoPorDia() {
     if (data !== primeiroDia.current) lembrarMes(data.slice(0, 7));
   }, [data]);
   const dados = useQuery(consultaEfetivoDoDia(eu.unidade.id, data));
+  // 6.255: as unidades de baixo, em blocos só para ler; sem elas a tela é a de sempre
+  const subordinadas = useSubordinadas(eu.unidade.id, data);
   const [adicionando, setAdicionando] = useState(false);
   const [desativando, setDesativando] = useState<GuarnicaoNoEfetivo | null>(null);
   const [voltando, setVoltando] = useState(false);
@@ -165,9 +169,27 @@ function EfetivoPorDia() {
       salvando,
     };
   };
+  // 6.255: o PDF da unidade de cima (se ela tem guarnição no dia) e das de baixo que seguem marcadas, na ordem da tela
+  const paraOPdf = [...(subordinadas.proprias > 0 ? [eu.unidade.id] : []), ...subordinadas.doPdf];
   const corpo = (
-    // 6.229: o "Gerar PDF" do dia é de quem confecciona; quem só consulta não o vê
-    <Moldura titulo="Efetivo do dia" ajuda="efetivo-por-dia" acaoPrincipal={soConsulta ? undefined : <GerarPdf pedido={{ tipo: 'efetivo_do_dia', unidadeId: eu.unidade.id, dia: data }} unidadeSigla={eu.unidade.sigla} desligado={!e} />}>
+    // 6.229: o "Gerar PDF" do dia é de quem confecciona; quem só consulta não o vê. 6.255: com unidades de baixo, o PDF junta a unidade (se tem guarnição) e as que estão marcadas, e o botão diz quantas
+    <Moldura
+      titulo="Efetivo do dia"
+      ajuda="efetivo-por-dia"
+      acaoPrincipal={
+        soConsulta ? undefined : subordinadas.temSubordinadas && subordinadas.podeGerarPdf ? (
+          <GerarPdf
+            pedido={{ tipo: 'efetivo_do_dia', unidadeId: eu.unidade.id, dia: data, unidades: paraOPdf }}
+            unidadeSigla={eu.unidade.sigla}
+            quantas={paraOPdf.length}
+            desligado={!e || paraOPdf.length === 0}
+            motivoDesligado={passouDoLimite(paraOPdf.length) ? FRASE_DO_LIMITE_DO_PDF : undefined}
+          />
+        ) : (
+          <GerarPdf pedido={{ tipo: 'efetivo_do_dia', unidadeId: eu.unidade.id, dia: data }} unidadeSigla={eu.unidade.sigla} desligado={!e || subordinadas.carregando} />
+        )
+      }
+    >
       <div className="flex flex-wrap items-end gap-3">
         <Button type="button" variant="secundario" size="icon" aria-label="Dia anterior" onClick={() => irPara(somarDias(data, -1))}>
           <ChevronLeft aria-hidden />
@@ -212,7 +234,8 @@ function EfetivoPorDia() {
           {!soConsulta && <AlocadosSemFuncao grupos={e.semFuncao} data={data} />}
           {aviso && <AvisoDesfazer texto={aviso.texto} erro={erroDoAviso} salvando={salvando} aoDesfazer={() => void desfazerUltima()} aoSumir={limparAviso} />}
           {e.guarnicoes.length === 0 ? (
-            <Vazio titulo="Nenhuma guarnição neste dia" frase="Nenhuma está na meta nem escalada." />
+            // a unidade de cima sem guarnição própria, mas com as de baixo: a tela abre direto nos blocos, sem o "vazio"
+            subordinadas.comBlocos || subordinadas.carregando ? null : <Vazio titulo="Nenhuma guarnição neste dia" frase="Nenhuma está na meta nem escalada." />
           ) : (
             <div data-cards-do-efetivo className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
               {e.guarnicoes.map((g) => (
@@ -244,6 +267,10 @@ function EfetivoPorDia() {
           )}
           {/* 6.106: depois das guarnições, quem está no dia sem escala nem guarnição */}
           <SemEscala grupos={e.semEscala} aoIrParaODia={irPara} />
+          {/* 6.255: as unidades de baixo, só para ler; a meta, o "Adicionar guarnição" e o escalar ficam na tela de cada uma */}
+          {subordinadas.blocos && subordinadas.temSubordinadas && (
+            <BlocosDasSubordinadas blocos={subordinadas.blocos} dia={data} marcavel={!soConsulta && subordinadas.podeGerarPdf} desmarcadas={subordinadas.desmarcadas} aoAlternar={subordinadas.alternar} />
+          )}
           {vaga && !opcao && vaga.trecho.opcoes.length > 1 && <EscolherHorarioDaVaga opcoes={vaga.trecho.opcoes} aoEscolher={setOpcao} aoFechar={fecharVaga} />}
           {vaga && opcao && (
             <EscolherMilitar

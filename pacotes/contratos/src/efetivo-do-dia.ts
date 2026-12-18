@@ -124,3 +124,15 @@ export type EfetivoDoDia = {
 
 /** Desativar uma guarnição: o efetivo do dia já atualizado e o que ela tirou, para o "Desfazer". */
 export type ResultadoDaDesativacao = { efetivo: EfetivoDoDia; desfazer: DesfazerDesativacao };
+
+/** O mais que um PDF do efetivo do dia junta (6.255, provisório: a BACK-END ajusta depois da medição). Com mais unidades marcadas, o botão fica desligado. */
+export const MAX_UNIDADES_NO_PDF = 30;
+export const FRASE_DO_LIMITE_DO_PDF = `Marque até ${MAX_UNIDADES_NO_PDF} unidades para gerar o PDF.`;
+
+/**
+ * As unidades de baixo de uma unidade no Efetivo do dia (6.255, a árvore): as ativas no dia, na ordem da árvore (a mãe antes das filhas, as irmãs pela sigla), cada uma com quantas guarnições
+ * tem naquele dia de serviço (o que a conta pode ver). `maeId` liga cada uma à de cima; a primeira camada tem como mãe a unidade pedida. Só a árvore: o efetivo de cada uma vem ao abrir o bloco dela.
+ * `proprias`: as guarnições da própria unidade pedida no dia de serviço (a conta que o PDF faz: a unidade de cima só entra se tem guarnição). `podeGerarPdf`: a conta confecciona na unidade pedida (a de cima e as de baixo): só
+ * então a tela mostra a marca "entra no PDF" e o botão.
+ */
+export type ArvoreDoEfetivo = { unidades: { id: string; sigla: string; maeId: string | null; guarnicoes: number }[]; proprias: number; podeGerarPdf: boolean };

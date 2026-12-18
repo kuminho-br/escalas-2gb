@@ -10,11 +10,11 @@ import type { Banco, Consulta } from '../banco/banco.ts';
 import { agoraRecife, hojeRecife, somarDias } from '../datas.ts';
 import { lerRegistro } from '../registro.ts';
 import { paraArquivo, quemGerou } from '../documentos/comum.ts';
-import { NADA_NO_DIA, documentoDoDia } from '../documentos/efetivo-do-dia.ts';
+import { NADA_NO_DIA, documentoDaArvore, documentoDoDia } from '../documentos/efetivo-do-dia.ts';
 import { documentoDaEscala } from '../documentos/escala-do-mes.ts';
 import { documentoParaAbrir, documentosDaEscala, documentosDoDia, guardarDocumento, historicoDaUnidade } from '../documentos/historico.ts';
 import { lerCorpo } from '../erros.ts';
-import { montarEfetivoDaCorporacao } from './efetivo-da-corporacao.ts';
+import { arvoreDoEfetivo, montarEfetivoDaCorporacao } from './efetivo-da-corporacao.ts';
 import { montarEscalaDoMes } from './leitura.ts';
 import { MSG_ESCALA_FORA, resolverUnidadeDoMes, unidadeDoMes } from './unidade-do-mes.ts';
 import { podeVerEscala, visibilidadeDoMes } from './visibilidade.ts';
@@ -25,6 +25,7 @@ const DIA_INVALIDO = 'Dia inválido: use o formato aaaa-mm-dd.';
 const UNIDADE_INEXISTENTE = 'Unidade não encontrada.';
 const DOCUMENTO_INEXISTENTE = 'Documento não encontrado.';
 const SO_QUEM_CONFECCIONA = 'Só quem confecciona a escala gera o PDF.';
+const UNIDADE_FORA_DA_ARVORE = 'Só as unidades de baixo da unidade escolhida entram no PDF.';
 const LISTA_SEM_ALVO = 'Informe a escala e o mês, ou a unidade e o dia.';
 
 /** A escala como a corporação a vê: só quem está onde, sem a matrícula, a cota de saldo, as remoções nem o que falta para a montagem (esses vêm vazios). O tipo do afastamento fica (6.175.1). */
@@ -174,6 +175,17 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     return c.json(await montarEfetivoDaCorporacao(dep.banco, c.get('usuarioId'), unidadeId, dia));
   });
 
+  /** 6.255: as unidades de baixo da unidade no dia (ativas, na ordem da árvore), cada uma com quantas guarnições tem no dia de serviço: só a árvore, o efetivo de cada uma vem ao abrir o bloco (a rota acima). De toda conta, como o efetivo. */
+  r.get('/visualizacao/unidades/:u/efetivo/:dia/arvore', async (c) => {
+    const dia = c.req.param('dia');
+    if (!Data.safeParse(dia).success) return c.json({ erro: DIA_INVALIDO }, 400);
+    const unidadeId = c.req.param('u');
+    if (!Id.safeParse(unidadeId).success || !(await dep.banco.query('select 1 from unidade where id = $1', [unidadeId])).rows.length) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+    const arvore = await arvoreDoEfetivo(dep.banco, c.get('usuarioId'), unidadeId, dia);
+    // só a conta que confecciona na unidade (e, por isso, nas de baixo) gera o PDF: a tela só mostra a marca e o botão para ela
+    return c.json({ ...arvore, podeGerarPdf: arvore.unidades.length > 0 && (await confecciona(c.get('usuarioId'), unidadeId)) });
+  });
+
   /** 6.159: a unidade da rota existe? (o id inválido também é "não encontrada") */
   const unidadeExiste = async (u: string) => Id.safeParse(u).success && (await dep.banco.query('select 1 from unidade where id = $1', [u])).rows.length > 0;
 
@@ -204,7 +216,12 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     } else {
       if (!(await unidadeExiste(p.unidadeId))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
       if (!(await confecciona(usuarioId, p.unidadeId))) return c.json({ erro: SO_QUEM_CONFECCIONA }, 403);
-      const d = await documentoDoDia(dep.banco, usuarioId, p.unidadeId, p.dia, agora);
+      // 6.255: com `unidades`, o PDF junta o efetivo de cada uma (a unidade de cima ou as de baixo dela: quem confecciona na de cima confecciona nas de baixo)
+      if (p.unidades) {
+        const dentro = (await dep.banco.query<{ n: string }>('select count(*)::text as n from unidade u join unidade g on g.id = $2 where u.id = any($1::uuid[]) and u.caminho <@ g.caminho', [p.unidades, p.unidadeId])).rows[0]!.n;
+        if (Number(dentro) !== new Set(p.unidades).size) return c.json({ erro: UNIDADE_FORA_DA_ARVORE }, 400);
+      }
+      const d = p.unidades ? await documentoDaArvore(dep.banco, usuarioId, p.unidadeId, p.unidades, p.dia, agora) : await documentoDoDia(dep.banco, usuarioId, p.unidadeId, p.dia, agora);
       if (d === 'vazio') return c.json({ erro: NADA_NO_DIA }, 400);
       documento = { tipo: 'efetivo_do_dia', titulo: d.titulo, referencia: p.dia, previa: d.previa };
       guardado = await guardarDocumento(dep.banco, { documento: 'efetivo_dia', unidadeId: p.unidadeId, escalaId: null, referencia: p.dia, previa: d.previa, titulo: d.titulo, pdf: d.pdf, geradoPor: usuarioId, geradoEm: agora, previas: d.previas });

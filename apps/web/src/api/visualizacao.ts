@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { DocumentoDaBusca, DocumentoNoHistorico, EfetivoDaCorporacao, EscalaDoMes, EscalaVisivel, MinhaEscala, PedidoDeDocumento, ProximosServicos } from 'contratos';
+import type { ArvoreDoEfetivo, DocumentoDaBusca, DocumentoNoHistorico, EfetivoDaCorporacao, EscalaDoMes, EscalaVisivel, MinhaEscala, PedidoDeDocumento, ProximosServicos } from 'contratos';
 import { abrirPorGet, baixarPorGet, pedir } from './cliente';
 
 /** Os serviços da própria conta no mês, nas escalas que já saíram do rascunho (7.3.1), com quem compõe cada guarnição. */
@@ -19,6 +19,17 @@ export const consultaEscalaEmLeitura = (escalaId: string, unidadeId: string | un
 /** O efetivo do dia de serviço da unidade (6.158): o que a conta pode ver das escalas dela, por turno, guarnição e função. */
 export const consultaEfetivoDaCorporacao = (unidadeId: string, dia: string) =>
   queryOptions({ queryKey: ['efetivo-da-corporacao', unidadeId, dia], queryFn: () => pedir<EfetivoDaCorporacao>('GET', `/api/visualizacao/unidades/${unidadeId}/efetivo/${dia}`) });
+
+/** 6.255: as unidades de baixo da unidade no dia, com as guarnições de cada uma (só a árvore; o efetivo de cada uma vem ao abrir o bloco). */
+export const consultaArvoreDoEfetivo = (unidadeId: string, dia: string) =>
+  queryOptions({ queryKey: ['efetivo-arvore', unidadeId, dia], queryFn: () => pedir<ArvoreDoEfetivo>('GET', `/api/visualizacao/unidades/${unidadeId}/efetivo/${dia}/arvore`), retry: false });
+
+/**
+ * 6.255: o efetivo de uma unidade de baixo, lido só quando o bloco dela é aberto. A chave fica FORA de `['efetivo-do-dia']` de propósito: lançar na unidade de cima, pela tela do escalante, invalida esse
+ * prefixo, e os blocos abertos das de baixo (só para ler) não devem ser lidos de novo por isso.
+ */
+export const consultaBlocoDoEfetivo = (unidadeId: string, dia: string) =>
+  queryOptions({ queryKey: ['efetivo-do-dia-bloco', unidadeId, dia], queryFn: () => pedir<EfetivoDaCorporacao>('GET', `/api/visualizacao/unidades/${unidadeId}/efetivo/${dia}`) });
 
 /** Gera o documento em PDF no servidor (6.161) e o guarda; só quem confecciona gera (6.229). */
 export const gerarDocumento = (p: PedidoDeDocumento) => pedir<DocumentoNoHistorico>('POST', '/api/visualizacao/documentos', p);

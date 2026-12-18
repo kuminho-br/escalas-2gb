@@ -3,6 +3,7 @@
 // cartão obedece aos "Dias no documento" da escala dele: com "só os dias com escalados", só a guarnição ativada entra, e a que tem uma vaga aberta por quem saiu por afastamento (6.181). É prévia quando entra algum serviço de escala em prévia (no mês dele: na
 // virada do mês, o turno das 06h do dia 1 é do mês seguinte); a prévia leva só o carimbo e a marca d'água. Sem a lista das escalas e sem a assinatura: o documento termina no último turno.
 import type { GuarnicaoNaCorporacao } from 'contratos';
+import { PDFDocument } from 'pdf-lib';
 import type { Consulta } from '../banco/banco.ts';
 import { montarEfetivoComPrevias, type PreviaNoEfetivo } from '../escala/efetivo-da-corporacao.ts';
 import { turnoNoDiaDeServico } from '../escala/dia-de-servico.ts';
@@ -39,8 +40,11 @@ export const paraAFolha = (g: GuarnicaoNaCorporacao, horario: string | null): Gu
   ),
 });
 
-/** O PDF do efetivo do dia de serviço da unidade; 'vazio' quando nenhuma escala do dia está aberta para a conta. */
-export async function documentoDoDia(c: Consulta, usuarioId: string, unidadeId: string, dia: string, agora: Date = new Date()): Promise<{ pdf: Uint8Array; previa: boolean; titulo: string; previas: PreviaNoEfetivo[] } | 'vazio'> {
+/**
+ * O PDF do efetivo do dia de serviço da unidade; 'vazio' quando nenhuma escala do dia está aberta para a conta. `por` (6.255): quem gerou, já lido (o PDF de várias unidades o lê uma vez só);
+ * sem ele, a função o lê.
+ */
+export async function documentoDoDia(c: Consulta, usuarioId: string, unidadeId: string, dia: string, agora: Date = new Date(), por?: string): Promise<{ pdf: Uint8Array; previa: boolean; titulo: string; previas: PreviaNoEfetivo[] } | 'vazio'> {
   const { efetivo: e, previas } = await montarEfetivoComPrevias(c, usuarioId, unidadeId, dia, { agrupar: 'horario', comSei: true });
   if (!e.turnos.length) return 'vazio';
   const escalaIds = e.escalas.map((x) => x.escalaId);
@@ -83,7 +87,42 @@ export async function documentoDoDia(c: Consulta, usuarioId: string, unidadeId: 
     subtitulo: diaPorExtenso(dia),
     blocos,
     assinatura: null,
-    rodape: { geradoEm: geradoEm(agora), por: await quemGerou(c, usuarioId) },
+    rodape: { geradoEm: geradoEm(agora), por: por ?? (await quemGerou(c, usuarioId)) },
   });
   return { pdf, previa, titulo, previas };
+}
+
+/**
+ * 6.255: o PDF do efetivo do dia de várias unidades num arquivo só, cada unidade numa página nova, na ordem pedida (a da tela). O documento de cada unidade é o de sempre (`documentoDoDia`); a unidade sem nada aberto
+ * para a conta fica de fora, e 'vazio' é quando nenhuma tem. As unidades são montadas uma de cada vez (o pool tem poucas conexões: em paralelo, um PDF grande travaria as outras telas), e o que vale para todas (quem gerou, a hora) é
+ * lido uma vez. `unidadeDeCima` dá o título e o registro: "Efetivo do dia · 2º GB (3 unidades)". É prévia se alguma das folhas for; as prévias são a união das de cada unidade.
+ */
+export async function documentoDaArvore(
+  c: Consulta,
+  usuarioId: string,
+  unidadeDeCima: string,
+  unidades: string[],
+  dia: string,
+  agora: Date = new Date(),
+): Promise<{ pdf: Uint8Array; previa: boolean; titulo: string; previas: PreviaNoEfetivo[]; unidades: number } | 'vazio'> {
+  const por = await quemGerou(c, usuarioId);
+  const juntado = await PDFDocument.create();
+  const previas = new Map<string, PreviaNoEfetivo>();
+  let previa = false;
+  let quantas = 0;
+  for (const unidadeId of [...new Set(unidades)]) {
+    const d = await documentoDoDia(c, usuarioId, unidadeId, dia, agora, por);
+    if (d === 'vazio') continue;
+    const dela = await PDFDocument.load(d.pdf);
+    for (const pagina of await juntado.copyPages(dela, dela.getPageIndices())) juntado.addPage(pagina);
+    for (const p of d.previas) previas.set(`${p.escalaId}|${p.mes}`, p);
+    previa ||= d.previa;
+    quantas++;
+  }
+  if (!quantas) return 'vazio';
+  const { sigla } = await linhaDaUnidade(c, unidadeDeCima);
+  // o título diz que o PDF juntou unidades (mesmo uma só): o histórico o reconhece por ele para conferir o "desatualizado" pela subárvore (6.257)
+  const titulo = `Efetivo do dia · ${sigla} (${quantas} ${quantas === 1 ? 'unidade' : 'unidades'})`;
+  juntado.setTitle(titulo);
+  return { pdf: await juntado.save(), previa, titulo, previas: [...previas.values()], unidades: quantas };
 }

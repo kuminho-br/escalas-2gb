@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { Data, type EfetivoDaCorporacao } from 'contratos';
+import { Data, FRASE_DO_LIMITE_DO_PDF, type EfetivoDaCorporacao } from 'contratos';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaUnidadesDaBusca } from '@/api/consulta';
 import { consultaEfetivoDaCorporacao } from '@/api/visualizacao';
 import { EscolherUnidade } from '@/componentes/EscolherUnidade';
+import { GerarPdf } from '@/componentes/documento/GerarPdf';
+import { BlocosDasSubordinadas, useSubordinadas } from '@/componentes/efetivo-do-dia/BlocosDasSubordinadas';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Button } from '@/componentes/ui/button';
@@ -16,6 +18,7 @@ import { PainelDoDocumento } from '@/componentes/visualizacao/PainelDoDocumento'
 import { TurnoDoDia } from '@/componentes/visualizacao/TurnoDoDia';
 import { montarArvore, todosOsNos } from '@/lib/arvore-de-unidades';
 import { diaCurto, diaDeServicoEmCurso, diaPorExtenso, fimDoDiaDeServico, textoDoEstado } from '@/lib/efetivo-da-corporacao';
+import { passouDoLimite } from '@/lib/efetivo-subordinadas';
 import { somarDias } from '@/lib/meses';
 import { cn } from '@/lib/utils';
 
@@ -59,6 +62,10 @@ function EfetivoDaCorporacaoTela() {
   const unidadeId = busca.unidade ?? eu.lotacao?.id ?? primeira;
   const dados = useQuery({ ...consultaEfetivoDaCorporacao(unidadeId ?? '', dia), enabled: Boolean(unidadeId) });
   const e = dados.data;
+  // 6.255: as unidades de baixo da unidade escolhida, em blocos; o PDF é de quem confecciona (o servidor confere), e a marca só aparece para essa conta
+  const subordinadas = useSubordinadas(unidadeId, dia);
+  const geraPdf = !eu.soConsulta && subordinadas.podeGerarPdf;
+  const paraOPdf = [...(subordinadas.proprias > 0 && unidadeId ? [unidadeId] : []), ...subordinadas.doPdf];
   const irPara = (d: string | undefined) => void navigate({ search: (s) => ({ ...s, dia: d }) });
   const fimDeSemana = [0, 6].includes(new Date(`${dia}T00:00:00Z`).getUTCDay());
   const previas = e?.escalas.filter((x) => x.estado === 'previa').length ?? 0;
@@ -101,7 +108,22 @@ function EfetivoDaCorporacaoTela() {
       contexto={campos}
       classeDoContexto="max-md:w-full max-md:items-end"
       // 6.229: a lista dos PDFs deste dia; gerar é da Confecção
-      acaoPrincipal={unidadeId ? <PainelDoDocumento alvo={{ tipo: 'dia', unidadeId, dia }} unidadeSigla={e?.unidadeSigla ?? eu.lotacao?.sigla ?? ''} /> : undefined}
+      acaoPrincipal={
+        unidadeId ? (
+          <>
+            <PainelDoDocumento alvo={{ tipo: 'dia', unidadeId, dia }} unidadeSigla={e?.unidadeSigla ?? eu.lotacao?.sigla ?? ''} />
+            {geraPdf && subordinadas.temSubordinadas && (
+              <GerarPdf
+                pedido={{ tipo: 'efetivo_do_dia', unidadeId, dia, unidades: paraOPdf }}
+                unidadeSigla={e?.unidadeSigla ?? eu.lotacao?.sigla ?? ''}
+                quantas={paraOPdf.length}
+                desligado={!e || paraOPdf.length === 0}
+                motivoDesligado={passouDoLimite(paraOPdf.length) ? FRASE_DO_LIMITE_DO_PDF : undefined}
+              />
+            )}
+          </>
+        ) : undefined
+      }
     >
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-corpo">
         <span className="font-cond text-bloco leading-snug font-semibold">{diaPorExtenso(dia)}</span>
@@ -112,7 +134,7 @@ function EfetivoDaCorporacaoTela() {
       {(dados.isPending || (!unidadeId && unidades.isPending)) && <Espera />}
       {dados.error && <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>}
 
-      {e && vazio && (
+      {e && vazio && !subordinadas.comBlocos && (
         <div role="status" className="grid gap-1.5 rounded-superficie border border-dashed border-encaixe px-5 py-7 text-center text-apagado">
           <b className="font-cond text-nome leading-tight font-semibold text-tinta">{`Nenhuma escala da ${e.unidadeSigla} está aberta para você neste dia.`}</b>
           <span>A prévia só aparece para a unidade e as de baixo; a publicada, para toda a corporação.</span>
@@ -141,6 +163,10 @@ function EfetivoDaCorporacaoTela() {
             ))}
           </div>
         </div>
+      )}
+      {/* 6.255: as unidades de baixo, em blocos só para ler, abaixo do efetivo da unidade escolhida */}
+      {subordinadas.blocos && subordinadas.temSubordinadas && (
+        <BlocosDasSubordinadas blocos={subordinadas.blocos} dia={dia} marcavel={geraPdf} desmarcadas={subordinadas.desmarcadas} aoAlternar={subordinadas.alternar} />
       )}
     </Moldura>
   );
