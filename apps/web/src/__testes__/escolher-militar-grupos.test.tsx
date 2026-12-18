@@ -419,6 +419,8 @@ describe('o serviço como etiqueta na placa (6.260, item 225)', () => {
     expect(placa.contains(seletor)).toBe(false);
     expect(seletor.className).toContain('opacity-0');
     expect(seletor.parentElement!.querySelector('svg')).not.toBeNull();
+    // o select é transparente: o anel do foco do teclado é da etiqueta (achado da revisão)
+    expect(seletor.parentElement!.className).toContain('has-[select:focus-visible]:outline-2');
     expect(seletor).toHaveValue('t-pronto');
     await userEvent.selectOptions(seletor, 't-jes');
     // trocar o serviço não escala

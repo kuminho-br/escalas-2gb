@@ -265,8 +265,8 @@ describe('grade geral: trocar', () => {
       const d = await abrirTroca();
       const rodape = await within(d).findByText(/Ficaram de fora: 1 afastado, 3 sem voluntariado neste horário/);
       expect(rodape).toBeInTheDocument();
-      // 6.260: o rodapé fica fora das abas (vale para todas)
-      expect(rodape.closest('[role="tabpanel"]')).toBeNull();
+      // 6.260: o rodapé fica fora das abas dos grupos (vale para todas): o único painel que o contém é o de "Por outro militar"
+      expect(rodape.closest('[role="tabpanel"]')!.id).toMatch(/-content-militar$/);
     });
   });
 

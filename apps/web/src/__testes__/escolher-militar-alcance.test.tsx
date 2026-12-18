@@ -54,6 +54,7 @@ describe('o "Escolher militar" com o efetivo do alcance', () => {
 
   it('quem está em choque também mostra a unidade', async () => {
     const dialogo = await abrirVaga();
+    await userEvent.click(await within(dialogo).findByRole('tab', { name: /^Em choque \(\d+\)$/ }));
     expect((await within(dialogo).findByText('BRAVO')).closest('li')).toHaveTextContent('DA');
     // 6.112: na placa do choque, a unidade tem a linha dela
     expect([...document.querySelectorAll('[data-placa] [data-linha]')].some((l) => l.textContent === 'DA' && l.classList.contains('basis-full'))).toBe(true);

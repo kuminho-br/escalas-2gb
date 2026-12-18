@@ -25,7 +25,8 @@ export function EtiquetaDoServico({ servicos, turnoId, aoTrocar, nome }: { servi
     );
   }
   return (
-    <span data-etiqueta-do-servico data-com-troca className={caixa} style={estilo}>
+    // o select é transparente: o foco do teclado (que o estilo.css desenha no próprio select) some com ele, então a etiqueta é quem mostra o anel
+    <span data-etiqueta-do-servico data-com-troca className={cn(caixa, 'has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-offset-2 has-[select:focus-visible]:outline-tinta')} style={estilo}>
       <span aria-hidden className="min-w-0 truncate">{atual.nome}</span>
       <ChevronDown aria-hidden className="size-3 shrink-0" strokeWidth={2.2} />
       <select aria-label={`Serviço de ${nome}`} value={turnoId} onChange={(e) => aoTrocar?.(e.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0">
