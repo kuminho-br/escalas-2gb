@@ -6,6 +6,7 @@ import { mapaDoLote } from '../src/escala/lote.ts';
 import { jesDoMes } from '../src/oficiais/leitura.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
+import { formulario, planilha } from './planilha-teste.ts';
 import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.178: a sobra da cota passa para o mês seguinte. Cenário fictício: uma seção com o serviço JES (PJES) e o Bioma (diária), numa escala só. Novembro e dezembro de 2026 e janeiro de 2027;
@@ -226,13 +227,24 @@ describe('as metas dos dias cabem na cota com a sobra (6.259)', () => {
     expect((await gravar(dezembro.id!, 10)).status).toBe(200);
   });
 
-  it('baixar a quantidade: com metas de 46 e sobra de 6, vai até 40 e recusa 39', async () => {
+  it('baixar a quantidade: com metas de 44 e sobra de 6, baixar de 40 para 38 passa, e para 37 é recusado', async () => {
     const dezembro = await comSobra();
-    expect((await gravar(dezembro.id!, 46)).status).toBe(200);
-    const baixa = await api.pedir('escalante', 'PATCH', `/api/cotas/${dezembro.id}`, { quantidade: 39 });
+    expect((await gravar(dezembro.id!, 44)).status).toBe(200);
+    const baixa = await api.pedir('escalante', 'PATCH', `/api/cotas/${dezembro.id}`, { quantidade: 37 });
     expect(baixa.status).toBe(400);
     expect(await erro(baixa)).toBe(MSG);
-    expect((await api.pedir('escalante', 'PATCH', `/api/cotas/${dezembro.id}`, { quantidade: 40 })).status).toBe(200);
+    expect((await api.pedir('escalante', 'PATCH', `/api/cotas/${dezembro.id}`, { quantidade: 38 })).status).toBe(200);
+  });
+
+  it('a importação da planilha mede as metas como a tela: 40 recebidas com sobra de 6 e metas de 46 passam; 39 é recusado na linha, com a sobra dita', async () => {
+    const dezembro = await comSobra();
+    expect((await gravar(dezembro.id!, 46)).status).toBe(200);
+    const importar = async (quantidade: number) =>
+      (await api.pedir('admin', 'POST', `${secao()}/importacao/cotas`, formulario(await planilha({ COTAS: [['MÊS', 'SB', 'OPERAÇÃO', 'SERVIÇO', 'QUANTIDADE', 'PRIORIDADE'], [DEZ, '', '', 'JES', quantidade, 1]] })))).json();
+    expect((await importar(40)).problemas).toEqual([]);
+    const recusada = await importar(33);
+    expect(recusada.problemas).toHaveLength(1);
+    expect(recusada.problemas[0].mensagem).toContain('fica abaixo da soma das metas dos dias (46) com a sobra de 6');
   });
 
   it('a sobra que encolhe depois não apaga as metas: a soma segue lá, e gravar de novo exige caber', async () => {
