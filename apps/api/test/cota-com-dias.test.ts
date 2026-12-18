@@ -79,7 +79,7 @@ describe('os dias da cota (PUT /api/cotas/:id/dias)', () => {
     await trocarDias(cota.id, [{ data: dia(3), minimo: 1 }]);
     const soma = await trocarDias(cota.id, [{ data: dia(4), minimo: 3 }, { data: dia(5), minimo: 3 }]);
     expect(soma.status).toBe(400);
-    expect((await soma.json()).erro).toBe('A soma das metas dos dias passa da cota do mês.');
+    expect((await soma.json()).erro).toBe('A soma das metas dos dias passa da cota do mês (com a sobra).');
     const outroMes = await trocarDias(cota.id, [{ data: '2030-01-10', minimo: 1 }]);
     expect(outroMes.status).toBe(400);
     expect((await outroMes.json()).erro).toBe('O dia precisa ser do mês da cota.');
@@ -233,7 +233,7 @@ describe('revisão do Opus (6.72)', () => {
     await trocarDias(cota.id, [{ data: dia(3), minimo: 4 }, { data: dia(4), minimo: 4 }]);
     const baixa = await api.pedir('escalante', 'PATCH', `/api/cotas/${cota.id}`, { quantidade: 5 });
     expect(baixa.status).toBe(400);
-    expect((await baixa.json()).erro).toBe('A soma das metas dos dias passa da cota do mês.');
+    expect((await baixa.json()).erro).toBe('A soma das metas dos dias passa da cota do mês (com a sobra).');
     expect((await api.pedir('escalante', 'PATCH', `/api/cotas/${cota.id}`, { quantidade: 8 })).status).toBe(200);
     await api.pedir('escalante', 'DELETE', `/api/cotas/${cota.id}`);
   });
