@@ -1,0 +1,140 @@
+import { QueryClient, QueryObserver, type QueryKey, type QueryObserverOptions } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pedir } from '@/api/cliente';
+import { consultaMarcasDeNota } from '@/api/notas';
+import { CANAL_ENTRE_ABAS, OPCOES_PADRAO_DAS_CONSULTAS, criarQueryClient, fecharCanalDaAba, ligarCanalEntreAbas } from '@/lib/consultas';
+
+// 6.263: o laço de leituras entre abas. Uma leitura feita por POST (as marcas de nota da Grade) contava como gravação: avisava a outra aba, que relia o que estava na tela, inclusive as marcas, que avisavam
+// de volta, sem fim. A correção tem duas camadas: a lista do que só lê (cliente.ts) e a defesa do canal (um aviso recebido não gera outro, e no máximo um aviso a cada 2 s).
+describe('o laço de leituras entre abas (6.263)', () => {
+  const fechar: Array<() => void> = [];
+  afterEach(() => {
+    vi.useRealTimers();
+    fechar.splice(0).forEach((f) => f());
+    fecharCanalDaAba();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const respostas = () => vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })));
+  /** A "outra aba": um cliente próprio, ligado ao mesmo canal. */
+  const outraAba = () => {
+    const cliente = new QueryClient({ defaultOptions: { queries: OPCOES_PADRAO_DAS_CONSULTAS } });
+    fechar.push(ligarCanalEntreAbas(cliente).fechar);
+    return cliente;
+  };
+  /** A tela aberta de um cliente: observa a consulta (sem observador ativo, a releitura por aviso não acontece). */
+  const comTela = <T, K extends QueryKey>(cliente: QueryClient, consulta: QueryObserverOptions<T, Error, T, T, K>) => {
+    const sair = new QueryObserver(cliente, consulta).subscribe(() => undefined);
+    fechar.push(sair);
+  };
+  /** Conta o que passa pelo canal (uma ponta só de escuta). */
+  const escutar = () => {
+    const recebidas: unknown[] = [];
+    const ponta = new BroadcastChannel(CANAL_ENTRE_ABAS);
+    ponta.onmessage = (e) => recebidas.push(e.data);
+    fechar.push(() => ponta.close());
+    return recebidas;
+  };
+  const esperar = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+
+  it('a Grade com as marcas de nota: ler as marcas (POST) não avisa a outra aba, e nenhuma releitura se encadeia', async () => {
+    let lidas = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => { lidas++; return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }); }));
+    criarQueryClient(); // a aba A: é o `aoGravar` do site
+    const recebidas = escutar();
+    const b = outraAba();
+    comTela(b, consultaMarcasDeNota(['m1', 'm2']));
+    await vi.waitFor(() => expect(lidas).toBe(1));
+    await esperar(400);
+    expect(recebidas).toEqual([]); // a leitura não avisou ninguém
+    expect(lidas).toBe(1); // e a aba B não releu
+  });
+
+  it.each([
+    ['as marcas de nota', '/api/notas/marcas'],
+    ['conferir uma permuta', '/api/permutas/conferir'],
+    ['conferir o desfazer de uma permuta', '/api/permutas/p1/desfazer/conferir'],
+    ['a prévia do lote do Pecúlio', '/api/peculio/lote/previa'],
+    ['a prévia da planilha da estrutura', '/api/estrutura/planilha/previa'],
+    ['a prévia da planilha do quiz', '/api/quiz/baralhos/b1/planilha/previa'],
+    ['a planilha das cotas (exportar)', '/api/unidades/u1/cotas/exportar'],
+    ['a prévia de uma importação', '/api/unidades/u1/importacao/militares'],
+    ['as linhas com problema de uma importação', '/api/unidades/u1/importacao/militares?erros=1'],
+  ])('%s é só leitura: não avisa a outra aba', async (_nome, caminho) => {
+    respostas();
+    criarQueryClient();
+    const recebidas = escutar();
+    await pedir('POST', caminho, {});
+    await esperar();
+    expect(recebidas).toEqual([]);
+  });
+
+  it('confirmar uma importação grava: avisa a outra aba', async () => {
+    respostas();
+    criarQueryClient();
+    const recebidas = escutar();
+    await pedir('POST', '/api/unidades/u1/importacao/militares?confirmar=1', {});
+    await vi.waitFor(() => expect(recebidas).toHaveLength(1));
+  });
+
+  it('uma gravação de verdade gera um aviso só, e a outra aba relê uma vez e não devolve', async () => {
+    respostas();
+    criarQueryClient();
+    const recebidas = escutar();
+    const b = outraAba();
+    let buscas = 0;
+    comTela(b, { queryKey: ['grade', 'u1', '2026-12'], queryFn: async () => ++buscas, staleTime: 60_000 });
+    await vi.waitFor(() => expect(buscas).toBe(1));
+    await pedir('PUT', '/api/militares/m1/afastamento', {});
+    await vi.waitFor(() => expect(buscas).toBe(2));
+    await esperar(400);
+    expect(buscas).toBe(2);
+    expect(recebidas).toEqual([{ tipo: 'gravou' }]);
+  });
+
+  it('o que a releitura causada pelo aviso pede não avisa de volta, mesmo que o pedido seja um POST fora da lista', async () => {
+    respostas();
+    const doSite = criarQueryClient(); // a aba que recebe o aviso: é a que tem o `aoGravar` ligado
+    let n = 0;
+    // a primeira leitura é só carga; as seguintes (a releitura por aviso) fazem um POST que a lista não conhece
+    comTela(doSite, { queryKey: ['tela', 'a'], queryFn: async () => { if (++n > 1) await pedir('POST', '/api/leitura-esquecida', {}); return n; }, staleTime: 60_000 });
+    await vi.waitFor(() => expect(n).toBe(1));
+    const recebidas = escutar();
+    const outra = new BroadcastChannel(CANAL_ENTRE_ABAS); // a outra aba avisa que gravou
+    fechar.push(() => outra.close());
+    outra.postMessage({ tipo: 'gravou' });
+    await vi.waitFor(() => expect(n).toBe(2)); // releu por causa do aviso
+    await esperar(400);
+    expect(recebidas).toEqual([{ tipo: 'gravou' }]); // só o aviso da outra aba (a escuta o ouve também): o POST dessa releitura não avisou de volta
+    expect(n).toBe(2);
+  });
+
+  it('cinco gravações em 1 s geram no máximo dois avisos (o primeiro sai na hora; o resto se junta num só, no fim da janela)', async () => {
+    respostas();
+    criarQueryClient();
+    const recebidas = escutar();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    for (let i = 0; i < 5; i++) {
+      await pedir('PUT', '/api/militares/m1/afastamento', {});
+      vi.advanceTimersByTime(200);
+    }
+    vi.advanceTimersByTime(2500); // o fim da janela
+    vi.useRealTimers();
+    await esperar(300);
+    expect(recebidas.length).toBeGreaterThanOrEqual(1);
+    expect(recebidas.length).toBeLessThanOrEqual(2);
+    expect(recebidas.every((a) => (a as { tipo: string }).tipo === 'gravou')).toBe(true);
+  });
+
+  it('depois da janela, uma gravação nova avisa de novo', async () => {
+    respostas();
+    criarQueryClient();
+    const recebidas = escutar();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    await pedir('PUT', '/api/militares/m1/afastamento', {});
+    vi.advanceTimersByTime(2500);
+    await pedir('PUT', '/api/militares/m1/afastamento', {});
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(recebidas).toHaveLength(2));
+  });
+});
