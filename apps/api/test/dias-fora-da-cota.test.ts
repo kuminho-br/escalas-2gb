@@ -40,7 +40,7 @@ const metas = async (c: Cota & { id: string }, dias: [number, number][]) =>
   expect((await api.pedir('escalante', 'PUT', `/api/cotas/${c.id}/dias`, { dias: dias.map(([d, minimo]) => ({ data: dia(d), minimo, maximo: null })) })).status).toBe(200);
 const doMes = async (nomeDaEscala: string): Promise<EscalaDoMes> => (await api.pedir('escalante', 'GET', `/api/escalas/${escala[nomeDaEscala]}/mes/${DEZ}`)).json();
 /** Os dias que somem, como números do dia do mês. */
-const somem = async (nomeDaEscala: string) => (await doMes(nomeDaEscala)).diasForaDaCota.map((d) => Number(d.slice(8)));
+const somem = async (nomeDaEscala: string) => ((await doMes(nomeDaEscala)).diasForaDaCota ?? []).map((d) => Number(d.slice(8)));
 const menos = (...mantidos: number[]) => TODOS.map((d) => Number(d.slice(8))).filter((n) => !mantidos.includes(n));
 /** Uma alocação gravada direto, no serviço, na escala e no dia. */
 const alocar = (quem: string, nomeDaEscala: string, nomeDoServico: string, data: string, guarnicaoId: string | null = null, funcaoId: string | null = null) =>
