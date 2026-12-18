@@ -2,7 +2,7 @@ import type { FichaGuarnicao, ItemDoEse, NoDaArvore, Servico } from 'contratos';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { abrir, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, corpoEnviado, EU_EXEMPLO, ehGravacao, simularApi } from './apoio';
 
 // 6.264.1: o catálogo do ESE (Configurações) e as equivalências nos cadastros (serviço, turno, guarnição e unidade). Dados fictícios.
 const item = (id: string, tipo: ItemDoEse['tipo'], nome: string, extra: Partial<ItemDoEse> = {}): ItemDoEse => ({ id, tipo, nome, codigoEse: null, paiId: null, soNoEditar: false, ativo: true, ordem: 1, ...extra });
@@ -193,6 +193,20 @@ describe('a guarnição: grupo, lançamento e função (ESE)', () => {
     expect(screen.getByLabelText('Função (ESE) de Combatente')).toHaveValue('f2');
     await userEvent.selectOptions(motorista, 'MOTORISTA');
     await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/funcoes-ese')).toEqual({ funcoes: [{ funcaoId: 'f-comb', eseFuncaoId: 'f2' }, { funcaoId: 'f-mot', eseFuncaoId: 'f1' }] }));
+  });
+
+  it('duas escolhas seguidas não apagam a primeira: cada lista parte da última resposta da API', async () => {
+    const comMotorista = ficha({ eseLancamentoId: 'l1', funcoesEse: [{ funcaoId: 'f-mot', eseFuncaoId: 'f1' }] });
+    const f = abrirFicha(ficha({ eseLancamentoId: 'l1' }), { 'PUT /api/guarnicoes/g1/funcoes-ese': { status: 200, corpo: comMotorista } });
+    const motorista = await screen.findByLabelText('Função (ESE) de Motorista');
+    const combatente = screen.getByLabelText('Função (ESE) de Combatente');
+    await waitFor(() => expect(within(motorista).getAllByRole('option').length).toBeGreaterThan(1));
+    await userEvent.selectOptions(motorista, 'MOTORISTA');
+    await waitFor(() => expect(f.mock.calls.filter(ehGravacao)).toHaveLength(1));
+    await userEvent.selectOptions(combatente, 'CHEFE DE GRUPO');
+    await waitFor(() => expect(f.mock.calls.filter(ehGravacao)).toHaveLength(2));
+    const corpos = f.mock.calls.filter(ehGravacao).map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+    expect(corpos[1]).toEqual({ funcoes: [{ funcaoId: 'f-mot', eseFuncaoId: 'f1' }, { funcaoId: 'f-comb', eseFuncaoId: 'f2' }] });
   });
 
   it('a marcação de outro lançamento aparece como antiga e não vale: o campo volta vazio', async () => {

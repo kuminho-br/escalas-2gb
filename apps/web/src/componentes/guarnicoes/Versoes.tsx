@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { mesPorExtenso, type FichaGuarnicao, type Funcao, type VersaoSalva } from 'contratos';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ErroApi, mensagemDe } from '@/api/cliente';
 import { consultaItensDoEse, marcarFuncoesDaGuarnicaoNoEse } from '@/api/ese';
 import { atualizarGuarnicoes, consultaFuncoes, salvarVersao } from '@/api/guarnicoes';
@@ -39,6 +39,20 @@ function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao;
   const queryClient = useQueryClient();
   const funcoes = useQuery(consultaFuncoes(unidadeId));
   const itensDoEse = useQuery(consultaItensDoEse);
+  // 6.264.1: a API troca a lista inteira de funções do ESE da guarnição. Cada marca sai da última lista que a API devolveu, uma gravação por vez: duas escolhas seguidas não apagam a primeira
+  // (a ficha da tela só se atualiza depois, ao reler)
+  const marcasDoEse = useRef(ficha.funcoesEse ?? []);
+  const filaDoEse = useRef<Promise<unknown>>(Promise.resolve());
+  const marcarNoEse = (funcaoId: string, eseFuncaoId: string | null) => {
+    const gravar = async () => {
+      const nova = await marcarFuncoesDaGuarnicaoNoEse(ficha.id, marcasComMudanca(marcasDoEse.current, funcaoId, eseFuncaoId));
+      marcasDoEse.current = nova.funcoesEse ?? [];
+      atualizarGuarnicoes(queryClient, ficha.id);
+    };
+    const p = filaDoEse.current.then(gravar);
+    filaDoEse.current = p.catch(() => undefined);
+    return p;
+  };
   // funções criadas ou renomeadas aqui, até a lista voltar do servidor
   const [locais, setLocais] = useState<Funcao[]>([]);
   // os campos da versão, como o formulário os guarda (texto), a partir do que o servidor trouxe
@@ -154,10 +168,7 @@ function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao;
             marcas: ficha.funcoesEse ?? [],
             // a API só aceita a função que está na composição de alguma versão gravada
             funcoesGravadas: new Set(ficha.versoes.flatMap((v) => v.composicao.map((c) => c.funcaoId))),
-            aoMarcar: async (funcaoId, eseFuncaoId) => {
-              await marcarFuncoesDaGuarnicaoNoEse(ficha.id, marcasComMudanca(ficha.funcoesEse ?? [], funcaoId, eseFuncaoId));
-              atualizarGuarnicoes(queryClient, ficha.id);
-            },
+            aoMarcar: marcarNoEse,
           }}
         />
       </div>

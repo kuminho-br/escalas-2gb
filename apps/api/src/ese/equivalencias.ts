@@ -172,9 +172,10 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
     const nasVersoes = new Set((await banco.query<{ funcao_id: string }>('select distinct co.funcao_id from composicao co join guarnicao_versao v on v.id = co.guarnicao_versao_id where v.guarnicao_id = $1', [id])).rows.map((x) => x.funcao_id));
     const repetida = corpo.dados.funcoes.find((f, i) => corpo.dados.funcoes.findIndex((g) => g.funcaoId === f.funcaoId) !== i);
     if (repetida) return c.json({ erro: 'Confira os campos destacados.', campos: { funcoes: 'A mesma função veio duas vezes.' } }, 400);
-    if (corpo.dados.funcoes.some((f) => !nasVersoes.has(f.funcaoId))) return c.json({ erro: MSG_FUNCAO_FORA_DA_GUARNICAO }, 400);
     const guardadas = new Map((await banco.query<{ funcao_id: string; ese_funcao_id: string }>('select funcao_id, ese_funcao_id from guarnicao_funcao_ese where guarnicao_id = $1', [id])).rows.map((x) => [x.funcao_id, x.ese_funcao_id]));
     for (const f of corpo.dados.funcoes) {
+      // só a marca que se grava agora precisa de uma função da composição: a que já estava guardada e não muda (inclusive a de uma função que saiu da composição depois) segue, para não travar as outras
+      if (f.eseFuncaoId && f.eseFuncaoId !== guardadas.get(f.funcaoId) && !nasVersoes.has(f.funcaoId)) return c.json({ erro: MSG_FUNCAO_FORA_DA_GUARNICAO }, 400);
       const recusa = await recusaDaEscolha(c, banco, f.eseFuncaoId, 'funcao', guardadas.get(f.funcaoId) ?? null, 'eseFuncaoId');
       if (recusa) return recusa;
       // a função do ESE tem de ser do lançamento da guarnição (a que já estava guardada de antes e não muda não é conferida de novo)

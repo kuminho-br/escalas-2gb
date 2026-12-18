@@ -266,7 +266,8 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao,
 
 /** O campo "Função (ESE)" de uma linha da composição. Desligado sem lançamento (diz o que fazer) e para a função que ainda não está numa versão gravada; a marca de outro lançamento aparece como antiga. */
 function FuncaoDoEse({ ese, funcaoId, nome }: { ese: EseDaComposicao; funcaoId: string; nome: string }) {
-  const { valor, antiga } = marcaDaFuncao(ese.itens ?? [], ese.marcas, funcaoId, ese.lancamentoId);
+  // com o catálogo ainda carregando não dá para dizer se a marca é antiga
+  const { valor, antiga } = ese.itens ? marcaDaFuncao(ese.itens, ese.marcas, funcaoId, ese.lancamentoId) : { valor: null, antiga: false };
   const semLancamento = ese.lancamentoId === null;
   const gravada = ese.funcoesGravadas.has(funcaoId);
   const ajuda = semLancamento ? 'Escolha antes o grupo e o lançamento' : !gravada ? 'Salve a versão antes de escolher a função do ESE.' : antiga ? 'Marcação antiga: escolha de novo' : undefined;

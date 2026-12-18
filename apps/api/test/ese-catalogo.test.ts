@@ -436,3 +436,62 @@ describe('a trava de serviços', () => {
     expect((await api.pedir('gestorGb', 'DELETE', `/api/unidades/${api.ids.gb}/travas/servicos`)).status).toBeLessThan(300);
   });
 });
+
+describe('a revisão: marcas órfãs e adaptação', () => {
+  it('a função tirada da composição deixa a marca guardada, e isso não trava as outras funções da guarnição', async () => {
+    const g = await criarGuarnicao('Guarnição da marca órfã');
+    const ut = await lancamento('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO');
+    await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: ut.id });
+    const motorista = await funcaoDoEse('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO', 'MOTORISTA');
+    const combatente = await funcaoDoEse('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO', 'COMBATENTE');
+    expect((await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }] })).status).toBe(200);
+    // a mesma versão volta só com o Combatente: o Motorista sai da composição, e a marca dele fica na tabela
+    const composicao = [{ funcaoId: funcaoCombatente, minimo: 1, maximo: 1, cnhExigida: null }];
+    expect((await api.pedir('escalante', 'PUT', `/api/guarnicoes/${g.id}/versoes/${atual}`, { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao })).status).toBe(200);
+    // o site manda a lista inteira, com a marca órfã: a que não muda não é recusada
+    const r = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }, { funcaoId: funcaoCombatente, eseFuncaoId: combatente.id }] });
+    expect(r.status).toBe(200);
+    expect(await marcasNoBanco(g.id)).toHaveLength(2);
+    // marcar uma função nova que não está na composição continua recusado, e tirar a marca da órfã é possível
+    const fora = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoForaDaGuarnicao, eseFuncaoId: motorista.id }] });
+    expect(fora.status).toBe(400);
+    const sem = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoCombatente, eseFuncaoId: combatente.id }] });
+    expect(sem.status).toBe(200);
+    expect(await marcasNoBanco(g.id)).toEqual([{ funcao_id: funcaoCombatente, ese_funcao_id: combatente.id }]);
+  });
+
+  it('a adaptação leva as marcas do ESE do serviço, dos turnos e da guarnição, e desfazê-la antes de valer não falha', async () => {
+    const prox = (await api.banco.query<{ m: string }>("select to_char(date_trunc('month', now() at time zone 'America/Recife') + interval '1 month', 'YYYY-MM') as m")).rows[0]!.m;
+    const pronto = await item('categoria', 'PRONTO');
+    const turnoDoEse = await item('turno', '1º TURNO - 08:00 às 20:00');
+    const origem: { id: string } = await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/servicos`, { nome: 'Serviço de cima do ESE', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#2F8F5B' })).json();
+    const comTurno = await (await api.pedir('admin', 'POST', `/api/servicos/${origem.id}/turnos`, { letra: 'A', inicio: '08:00', fim: '20:00' })).json() as Servico;
+    await marcar('admin', `/api/servicos/${origem.id}/ese`, { itemId: pronto.id });
+    await marcar('admin', `/api/turnos/${comTurno.turnos[0]!.id}/ese`, { itemId: turnoDoEse.id });
+    const a = await api.pedir('admin', 'POST', `/api/servicos/${origem.id}/adaptar`, { unidadeId: api.ids.secao, desde: prox });
+    expect(a.status).toBe(201);
+    const copia = ((await a.json()) as { id: string }).id;
+    const lida: Servico[] = await (await api.pedir('admin', 'GET', `${secao()}/servicos`)).json();
+    const daCopia = lida.find((s) => s.id === copia)!;
+    expect(daCopia.eseCategoriaId).toBe(pronto.id);
+    expect(daCopia.turnos[0]!.eseTurnoId).toBe(turnoDoEse.id);
+
+    const ut = await lancamento('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO');
+    const motorista = await funcaoDoEse('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO', 'MOTORISTA');
+    const composicao = [{ funcaoId: funcaoMotorista, minimo: 1, maximo: 1, cnhExigida: null }];
+    const gOrigem: FichaGuarnicao = await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/guarnicoes`, { nome: 'Guarnição de cima do ESE', vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao } })).json();
+    // a função da seção entra na composição da guarnição do GB só pela herança (a do GB é a Motorista)
+    await marcar('admin', `/api/guarnicoes/${gOrigem.id}/ese`, { itemId: ut.id });
+    await marcar('admin', `/api/guarnicoes/${gOrigem.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }] });
+    const b = await api.pedir('admin', 'POST', `/api/guarnicoes/${gOrigem.id}/adaptar`, { unidadeId: api.ids.secao, desde: prox });
+    expect(b.status).toBe(201);
+    const gCopia = ((await b.json()) as { id: string }).id;
+    const fichaCopia = await (await api.pedir('admin', 'GET', `/api/guarnicoes/${gCopia}`)).json() as FichaGuarnicao;
+    expect(fichaCopia.eseLancamentoId).toBe(ut.id);
+    expect(fichaCopia.funcoesEse).toEqual([{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }]);
+    // desfazer a adaptação que ainda não valeu apaga a cópia e as marcas dela, sem esbarrar na chave estrangeira
+    const d = await api.pedir('admin', 'POST', `/api/guarnicoes/${gCopia}/desfazer-adaptacao`, { desde: prox });
+    expect(d.status).toBe(200);
+    expect((await api.banco.query('select 1 from guarnicao_funcao_ese where guarnicao_id = $1', [gCopia])).rows).toHaveLength(0);
+  });
+});

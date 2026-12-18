@@ -134,7 +134,7 @@ function LinhaDoItem({ item, podeEditar, gravar }: { item: ItemDoEse; podeEditar
         )}
         <div className="flex gap-2">
           <Button type="submit" size="sm" disabled={!nome.trim()}>Salvar</Button>
-          <Button type="button" size="sm" variant="discreto" onClick={() => setEditando(false)}>Cancelar</Button>
+          <Button type="button" size="sm" variant="discreto" onClick={() => { setNome(item.nome); setCodigo(item.codigoEse ?? ''); setSoNoEditar(item.soNoEditar); setEditando(false); }}>Cancelar</Button>
         </div>
       </form>
     );

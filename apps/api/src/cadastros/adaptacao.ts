@@ -33,17 +33,17 @@ async function copiar(tx: Consulta, tipo: Herdavel, origemId: string, unidadeId:
   if (tipo === 'servico') {
     const id = (
       await tx.query<{ id: string }>(
-        `insert into servico (unidade_id, nome, tipo, operacao, rotulo_impressao, cor, ativo, tira_do_expediente, sem_escala, considera_voluntariado, adapta_id, adaptacao_desde)
-         select $2, $4, tipo, operacao, rotulo_impressao, cor, true, tira_do_expediente, sem_escala, considera_voluntariado, id, $3::date from servico where id = $1 returning id`,
+        `insert into servico (unidade_id, nome, tipo, operacao, rotulo_impressao, cor, ativo, tira_do_expediente, sem_escala, considera_voluntariado, ese_categoria_id, adapta_id, adaptacao_desde)
+         select $2, $4, tipo, operacao, rotulo_impressao, cor, true, tira_do_expediente, sem_escala, considera_voluntariado, ese_categoria_id, id, $3::date from servico where id = $1 returning id`,
         params,
       )
     ).rows[0]!.id;
-    await tx.query('insert into turno (servico_id, letra, inicio, fim) select $2, letra, inicio, fim from turno where servico_id = $1', [origemId, id]);
+    await tx.query('insert into turno (servico_id, letra, inicio, fim, ese_turno_id) select $2, letra, inicio, fim, ese_turno_id from turno where servico_id = $1', [origemId, id]);
     return id;
   }
   if (tipo === 'guarnicao') {
     const id = (
-      await tx.query<{ id: string }>('insert into guarnicao (unidade_id, nome, atividade_id, adapta_id, adaptacao_desde) select $2, $4, atividade_id, id, $3::date from guarnicao where id = $1 returning id', params)
+      await tx.query<{ id: string }>('insert into guarnicao (unidade_id, nome, atividade_id, ese_lancamento_id, adapta_id, adaptacao_desde) select $2, $4, atividade_id, ese_lancamento_id, id, $3::date from guarnicao where id = $1 returning id', params)
     ).rows[0]!.id;
     const origem = (await tx.query<{ id: string }>('select id from guarnicao_versao where guarnicao_id = $1 and vigencia_desde <= $2::date order by vigencia_desde desc limit 1', [origemId, inicio])).rows[0]!.id;
     const versao = (
@@ -54,6 +54,8 @@ async function copiar(tx: Consulta, tipo: Herdavel, origemId: string, unidadeId:
       )
     ).rows[0]!.id;
     await tx.query('insert into composicao (guarnicao_versao_id, funcao_id, minimo, maximo, cnh_exigida, ordem) select $2, funcao_id, minimo, maximo, cnh_exigida, ordem from composicao where guarnicao_versao_id = $1', [origem, versao]);
+    // 6.264.1: a função do ESE de cada função vai junto (o lançamento da cópia é o mesmo, então o gatilho confere)
+    await tx.query('insert into guarnicao_funcao_ese (guarnicao_id, funcao_id, ese_funcao_id) select $2, funcao_id, ese_funcao_id from guarnicao_funcao_ese where guarnicao_id = $1', [origemId, id]);
     return id;
   }
   const id = (
@@ -80,7 +82,7 @@ async function copiar(tx: Consulta, tipo: Herdavel, origemId: string, unidadeId:
 async function apagar(tx: Consulta, tipo: Herdavel, id: string, usuarioId: string): Promise<void> {
   const filhos: Record<Herdavel, string[]> = {
     servico: ['delete from turno where servico_id = $1'],
-    guarnicao: ['delete from composicao where guarnicao_versao_id in (select id from guarnicao_versao where guarnicao_id = $1)', 'delete from guarnicao_versao where guarnicao_id = $1'],
+    guarnicao: ['delete from guarnicao_funcao_ese where guarnicao_id = $1', 'delete from composicao where guarnicao_versao_id in (select id from guarnicao_versao where guarnicao_id = $1)', 'delete from guarnicao_versao where guarnicao_id = $1'],
     escala: [
       'delete from escala_guarnicao where versao_id in (select id from escala_vinculo_versao where escala_id = $1)',
       'delete from escala_vinculo_versao where escala_id = $1',
