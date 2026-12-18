@@ -2,7 +2,7 @@ import { nomeDoMes, somarMeses, type DiaDoVoluntariado, type MilitarDoVoluntaria
 import type { ReactNode } from 'react';
 import { diaDaSemana, diasDoMes, unirFaixas, type Faixa } from 'dominio';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Eye, Lock, Pencil } from 'lucide-react';
+import { Eye, Info, Lock, Pencil } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { mensagemDe } from '@/api/cliente';
 import { usePendencia, useTrava } from '@/componentes/AlteracoesPendentes';
@@ -10,7 +10,7 @@ import { QuadradoDaCor } from '@/componentes/QuadradoDaCor';
 import { Button } from '@/componentes/ui/button';
 import {
   copiarDoMes, cortesDosBlocos, diasMudados, dividirMarcas, estadoDoBloco, faixasForaDosBlocos, faixasSoNosServicos, fimDeSemana, horaDe, juntar, marcarBloco, marcasDoServidor, mesclarComOServidor, servicosDoBloco,
-  semOsBlocosCinzas, situacaoDoBloco, textoDoRodape, tirarBloco, type Estado, type Marcas, type SituacaoDoBloco,
+  pinturaDoBloco, semOsBlocosCinzas, situacaoDoBloco, textoDoRodape, tirarBloco, type Estado, type Marcas, type SituacaoDoBloco,
 } from '@/lib/voluntariado';
 import { estiloDaMarca } from '@/lib/cores';
 import { hoje } from '@/lib/meses';
@@ -23,6 +23,10 @@ const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const hh = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}h`;
 const minutosDe = (hora: string): number => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3));
 const fmt = (f: { inicio: string; fim: string }) => `${hh(minutosDe(f.inicio))} às ${hh(minutosDe(f.fim))}`;
+/** O listrado da marcação do escalante (6.262): o vinho em diagonal, o mesmo da amostra da legenda. */
+const LISTRADO = 'bg-[repeating-linear-gradient(135deg,var(--color-vinho)_0_4px,var(--color-superficie)_4px_8px)]';
+/** Junta ao nome ou à dica do bloco o que se diz de quem marcou: depois de um "dois-pontos" já posto, com ponto e vírgula. */
+const juntarDica = (texto: string, extra: string) => (extra ? `${texto}${texto.includes(':') ? ';' : ':'} ${extra}` : texto);
 
 /** O recado do bloco que não se marca (6.186.1): o próprio militar e quem edita o de outro leem coisas diferentes. */
 function recadoDe(situacao: 'ocupado' | 'travado', servico: ServicoNoVoluntariado, proprio: boolean): string {
@@ -83,11 +87,15 @@ export function CalendarioDoVoluntariado({
   const doServidor = dividirMarcas(marcasDoServidor(dados.faixas), blocos);
   const [par, setPar] = useState<Par>(doServidor);
   const efetivas = juntar(par.marcas, par.extras);
+  const noServidor = juntar(doServidor.marcas, doServidor.extras);
+  const marcacoes = dados.marcacoes ?? [];
   // o mês como o servidor tem: o que difere dele é o que ainda não foi salvo, e só esses dias vão no `PATCH`
   const [salvo, setSalvo] = useState<Marcas>(() => juntar(doServidor.marcas, doServidor.extras));
   const mudados = diasMudados(salvo, efetivas);
   const sujo = mudados.length > 0;
   const [recado, setRecado] = useState<string | null>(null);
+  // o recado de um bloco só para ver, marcado pelo escalante (o toque no celular, 6.262), leva a bolinha de aviso e não o cadeado
+  const [recadoDeMarca, setRecadoDeMarca] = useState(false);
   const [piscando, setPiscando] = useState<string | null>(null);
   const servicos = dados.servicos ?? [];
   // a legenda: um quadradinho por serviço do mês (não por dia nem por turno)
@@ -187,7 +195,13 @@ export function CalendarioDoVoluntariado({
       return unirFaixas([...faixasSoNosServicos(atual, blocos, d, servicos), ...(doMesDeAntes.get(d) ?? [])]);
     });
   };
+  const avisarMarca = (d: string, k: number, texto: string) => {
+    setRecadoDeMarca(true);
+    setRecado(`${texto[0]!.toUpperCase()}${texto.slice(1)}.`);
+    setPiscando(`${d}|${k}`);
+  };
   const avisarBloco = (d: string, k: number, situacao: 'ocupado' | 'travado', servico: ServicoNoVoluntariado) => {
+    setRecadoDeMarca(false);
     setRecado(recadoDe(situacao, servico, proprio));
     setPiscando(`${d}|${k}`);
   };
@@ -213,7 +227,7 @@ export function CalendarioDoVoluntariado({
   const cortes = cortesDosBlocos(blocos);
   const avisoDoBloco = recado && (
     <p role="status" aria-label="Aviso do calendário" className="flex items-start gap-2 rounded-controle bg-pendencia-fundo px-2.5 py-2 text-apoio font-medium text-pendencia">
-      <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      {recadoDeMarca ? <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" /> : <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />}
       <span>{recado}</span>
     </p>
   );
@@ -382,15 +396,24 @@ export function CalendarioDoVoluntariado({
                   const horario = `${hh(b.inicio)} às ${hh(b.fim % 1440)}`;
                   // todos os serviços que tocam o bloco vão na dica e no recado (o nome acessível fica com o que explica a situação)
                   const rotulos = servicosDoBloco(servicos, d, b).map((x) => x.rotulo).join(' e ');
-                  const dica = situacao === 'travado' ? `Escalado em ${rotulos}` : situacao === 'ocupado' ? rotulos : horario;
-                  const nome = `${rotuloDoBloco(n, b)}${situacao === 'ocupado' ? `: ocupado, ${servico!.rotulo}` : situacao === 'travado' ? `: marcado e travado, ${servico!.rotulo}` : ''}`;
+                  // 6.262: só o pedaço marcado se pinta, cada um com o desenho de quem marcou; o do escalante diz na dica e no nome quem foi e quando
+                  const pintura = situacao === 'ocupado' ? [] : pinturaDoBloco(efetivas, noServidor, marcacoes, d, b, proprio);
+                  const doEscalante = [...new Set(pintura.flatMap((p) => (p.texto ? [p.texto] : [])))].join('; ');
+                  const dica = juntarDica(situacao === 'travado' ? `Escalado em ${rotulos}` : situacao === 'ocupado' ? rotulos : horario, doEscalante);
+                  const nomeSemMarca = `${rotuloDoBloco(n, b)}${situacao === 'ocupado' ? `: ocupado, ${servico!.rotulo}` : situacao === 'travado' ? `: marcado e travado, ${servico!.rotulo}` : ''}`;
+                  const nome = juntarDica(nomeSemMarca, doEscalante);
+                  const tinta = pintura.length > 0 && (
+                    <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={{ borderRadius: 'inherit' }}>
+                      {pintura.map((p) => (
+                        <span key={p.inicio} data-pintura={p.por} className={cn('absolute inset-y-0', p.por === 'militar' ? 'bg-vinho' : LISTRADO)} style={{ left: `${((p.inicio - b.inicio) / (b.fim - b.inicio)) * 100}%`, width: `${((p.fim - p.inicio) / (b.fim - b.inicio)) * 100}%` }} />
+                      ))}
+                    </span>
+                  );
                   const comum = cn(
                     'min-w-0 border-r border-linha first:rounded-l last:rounded-r last:border-r-0',
                     situacao === 'ocupado' && 'bg-ocupado after:absolute after:inset-x-0 after:bottom-0 after:h-1.5 after:bg-[var(--serv)]',
-                    situacao === 'travado' && 'bg-vinho after:absolute after:inset-x-0 after:bottom-0 after:h-1.5 after:bg-[var(--serv)]',
-                    situacao === 'marcado' && e === 'cheio' && 'bg-vinho',
-                    situacao === 'marcado' && e === 'parcial' && 'bg-[repeating-linear-gradient(135deg,var(--color-vinho)_0_4px,var(--color-superficie)_4px_8px)]',
-                    situacao === 'livre' && 'bg-superficie',
+                    situacao === 'travado' && 'bg-superficie after:absolute after:inset-x-0 after:bottom-0 after:h-1.5 after:bg-[var(--serv)]',
+                    (situacao === 'marcado' || situacao === 'livre') && 'bg-superficie',
                     'relative',
                     piscando === `${d}|${k}` && 'pisca-bloco',
                   );
@@ -401,6 +424,7 @@ export function CalendarioDoVoluntariado({
                     return (
                       // o Enter aqui mostra o serviço (o clique do botão), e não salva o mês como o resto do calendário
                       <button key={k} type="button" aria-label={nome} title={dica} data-estado={e} style={estilo} className={cn(comum, 'focus-visible:z-10')} onClick={() => avisarBloco(d, k, situacao, { ...servico!, rotulo: rotulos })} onKeyDown={(ev) => ev.key === 'Enter' && ev.stopPropagation()} onAnimationEnd={() => setPiscando(null)}>
+                        {tinta}
                         {cadeado}
                       </button>
                     );
@@ -408,8 +432,19 @@ export function CalendarioDoVoluntariado({
                   if (!editavel) {
                     // só para ver: o mesmo desenho do bloco, sem botão; o estado vai no nome (a cor sozinha não diz nada ao leitor de tela)
                     const estado = e === 'cheio' ? ': marcado' : e === 'parcial' ? ': marcado em parte' : ': não marcado';
+                    const rotuloDoEstado = juntarDica(`${nomeSemMarca}${estado}`, doEscalante);
+                    // marcado pelo escalante: o toque (no celular não há dica ao passar o dedo) diz quem marcou e quando
+                    if (doEscalante) {
+                      return (
+                        <button key={k} type="button" aria-label={rotuloDoEstado} title={dica} data-estado={e} style={estilo} className={cn(comum, 'focus-visible:z-10')} onClick={() => avisarMarca(d, k, doEscalante)} onKeyDown={(ev) => ev.key === 'Enter' && ev.stopPropagation()} onAnimationEnd={() => setPiscando(null)}>
+                          {tinta}
+                        </button>
+                      );
+                    }
                     return (
-                      <div key={k} role="img" aria-label={`${nome}${estado}`} title={horario} data-estado={e} style={estilo} className={comum} />
+                      <div key={k} role="img" aria-label={rotuloDoEstado} title={dica} data-estado={e} style={estilo} className={comum}>
+                        {tinta}
+                      </div>
                     );
                   }
                   return (
@@ -448,6 +483,7 @@ export function CalendarioDoVoluntariado({
                       style={estilo}
                       className={cn('group', comum, situacao === 'ocupado' || situacao === 'travado' ? 'cursor-not-allowed focus-visible:z-10' : 'hover:brightness-95 focus-visible:z-10')}
                     >
+                      {tinta}
                       {cadeado}
                       {situacao !== 'ocupado' && situacao !== 'travado' && (
                         <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 hidden -translate-x-1/2 rounded bg-tinta px-1.5 py-0.5 text-xs whitespace-nowrap text-superficie group-hover:block group-focus-visible:block">
@@ -471,6 +507,7 @@ export function CalendarioDoVoluntariado({
       {/* a legenda; o fio das duas últimas amostras leva a cor cadastrada de um serviço do mês */}
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-apoio text-apagado">
         <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3.5 w-5.5 rounded-xs bg-vinho" />Marcado</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden className={cn('h-3.5 w-5.5 rounded-xs', LISTRADO)} />Marcado pelo escalante</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden style={amostraDe(false)} className="relative h-3.5 w-5.5 overflow-hidden rounded-xs bg-ocupado after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-[var(--serv)]" />Ocupado por um serviço</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden style={amostraDe(true)} className="relative grid h-3.5 w-5.5 place-items-center overflow-hidden rounded-xs bg-vinho after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-[var(--serv)]"><Lock className="size-2.5 text-white" /></span>Marcado e travado pelo serviço</span>
       </p>

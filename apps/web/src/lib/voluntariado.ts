@@ -1,6 +1,6 @@
 // Voluntariado lançado à mão por faixa de horário: a disponibilidade do mês como um mapa "aaaa-mm-dd" → faixas do dia (em minutos,
 // [início, fim)). Os blocos são os do dia (vêm da API, tirados dos serviços que pedem voluntariado); aqui só se marca, desmarca e conta.
-import type { DiaDoVoluntariado, FaixaDeDisponibilidade, MilitarDoVoluntariado, SecaoDoVoluntariado, ServicoNoVoluntariado, VoluntariadoDoMilitar } from 'contratos';
+import type { DiaDoVoluntariado, FaixaDeDisponibilidade, MarcacaoDoVoluntariado, MilitarDoVoluntariado, SecaoDoVoluntariado, ServicoNoVoluntariado, VoluntariadoDoMilitar } from 'contratos';
 import { diaDaSemana, diasDoMes, unirFaixas, type Faixa } from 'dominio';
 
 export type Marcas = Map<string, Faixa[]>;
@@ -219,3 +219,32 @@ export function semOsBlocosCinzas(c: Marcas, blocos: Faixa[], servicos: ServicoN
   return novo;
 }
 
+
+/** O que a dica de um pedaço do escalante diz: "marcado por Cb FONSECA em 18/12" ou, sem saber quem foi (linhas antigas e importadas), "marcado pelo escalante". */
+export function textoDaMarcaDoEscalante(m: Pick<MarcacaoDoVoluntariado, 'quem' | 'em'>): string {
+  if (!m.quem) return 'marcado pelo escalante';
+  return m.em ? `marcado por ${m.quem} em ${m.em.slice(8, 10)}/${m.em.slice(5, 7)}` : `marcado por ${m.quem}`;
+}
+
+/** Um pedaço pintado dentro do bloco: de quem é (cheio ou listrado) e, no do escalante, o que a dica diz. */
+export type Pintura = Faixa & { por: 'militar' | 'escalante'; texto: string | null };
+
+const entre = (a: Faixa[], b: Faixa[]): Faixa[] => a.flatMap((x) => b.map((y) => ({ inicio: Math.max(x.inicio, y.inicio), fim: Math.min(x.fim, y.fim) })).filter((p) => p.fim > p.inicio));
+const menos = (a: Faixa[], b: Faixa[]): Faixa[] =>
+  b.reduce((sobra, y) => sobra.flatMap((x) => [{ inicio: x.inicio, fim: Math.min(x.fim, y.inicio) }, { inicio: Math.max(x.inicio, y.fim), fim: x.fim }].filter((p) => p.fim > p.inicio)), a);
+
+/**
+ * Os pedaços do bloco que se pintam (6.262): só o que está marcado dentro dele, cada pedaço com o desenho de quem marcou. O que o servidor diz vem de `marcacoes`; o que está marcado na tela e o servidor
+ * ainda não tem (a marca nova) é de quem está com a tela aberta (`proprio`: do militar, cheio; senão do escalante, listrado); o que o servidor tem sem marcação conhecida fica como do militar.
+ */
+export function pinturaDoBloco(marcadas: Marcas, servidor: Marcas, marcacoes: MarcacaoDoVoluntariado[], dia: string, bloco: Faixa, proprio: boolean): Pintura[] {
+  const naTela = entre(doDia(marcadas, dia), [bloco]);
+  const conhecidas = marcacoes.filter((m) => m.data === dia).map((m) => ({ m, f: { inicio: minutosDe(m.inicio), fim: fimEmMinutos(m.fim) } }));
+  const doServidor = conhecidas.flatMap(({ m, f }) =>
+    entre(naTela, [f]).map((p): Pintura => ({ ...p, por: m.por, texto: m.por === 'escalante' ? textoDaMarcaDoEscalante(m) : null })),
+  );
+  const resto = menos(naTela, conhecidas.map(({ f }) => f));
+  const semMarcacao = entre(resto, doDia(servidor, dia)).map((p): Pintura => ({ ...p, por: 'militar', texto: null }));
+  const novas = menos(resto, doDia(servidor, dia)).map((p): Pintura => ({ ...p, por: proprio ? 'militar' : 'escalante', texto: null }));
+  return [...doServidor, ...semMarcacao, ...novas].sort((a, b) => a.inicio - b.inicio);
+}
