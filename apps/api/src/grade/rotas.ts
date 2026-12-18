@@ -1,5 +1,5 @@
 // Rotas da Grade geral: o mês de todo o efetivo da seção.
-import { Data, Id, Mes } from 'contratos';
+import { Data, Id, Mes, type LinhasDaGrade } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, temPapel, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
@@ -10,6 +10,9 @@ import { marcarTravasDoRemover } from '../escala/lote.ts';
 import { buscarNaGrade } from './busca.ts';
 import { montarPainelDoDia } from './dia.ts';
 import { montarGradeDoMes } from './grade.ts';
+
+/** Quantos militares uma releitura de linhas aceita: o lançamento mexe em um e a permuta em dois. */
+const MAXIMO_DE_MILITARES = 10;
 
 export function rotasGrade(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
@@ -31,6 +34,21 @@ export function rotasGrade(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const grade = await montarGradeDoMes(dep.banco, u, mes, { abaixo: c.req.query('abaixo') === '1', agrupar: c.req.query('agrupar') === 'equipe' ? 'equipe' : 'unidade' });
     // 6.206: o Remover do lote trava antes do clique
     return c.json(await marcarTravasDoRemover(dep.banco, c.get('usuarioId'), grade));
+  });
+
+  /** 6.251: depois de lançar, a Grade relê só as linhas de quem mudou (`?militares=id,id`, no máximo 10), no mesmo agrupamento da Grade aberta (`abaixo`, `agrupar`). */
+  r.get('/unidades/:u/grade/:mes/linhas', async (c) => {
+    const u = c.req.param('u');
+    const negado = await exigirLeituraDaEscala(c, u);
+    if (negado) return negado;
+    const mes = c.req.param('mes');
+    if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
+    const militares = [...new Set((c.req.query('militares') ?? '').split(',').filter(Boolean))];
+    if (!militares.length || militares.length > MAXIMO_DE_MILITARES || !militares.every((id) => Id.safeParse(id).success)) return c.json({ erro: `Informe de 1 a ${MAXIMO_DE_MILITARES} militares.` }, 400);
+    const grade = await montarGradeDoMes(dep.banco, u, mes, { abaixo: c.req.query('abaixo') === '1', agrupar: c.req.query('agrupar') === 'equipe' ? 'equipe' : 'unidade', soOsMilitares: militares });
+    const comTravas = await marcarTravasDoRemover(dep.banco, c.get('usuarioId'), grade);
+    const linhas: LinhasDaGrade = { grupos: comTravas.grupos.map((g) => ({ chave: g.chave, linhas: g.linhas })) };
+    return c.json(linhas);
   });
 
   /** Quem não está no mês da Grade, pelo nome de guerra ou pela matrícula (6.95): só para ler. */

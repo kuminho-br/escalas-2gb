@@ -40,6 +40,9 @@ const PAINEL: PainelDoDia = {
   ],
 };
 const ROTA_GRADE = `GET /api/unidades/u-1sb/grade/${MES}`;
+// 6.251: depois de escalar ou remover, a Grade relê só a linha do militar
+const ROTA_LINHAS = `GET /api/unidades/u-1sb/grade/${MES}/linhas`;
+const LINHAS_DO_CABO = { status: 200, corpo: { grupos: [{ chave: 'eq-alfa', linhas: [CABO] }] } };
 const ROTA_PAINEL = `GET /api/unidades/u-1sb/grade/${MES}/militares/m-CABO/dias/${DIA}`;
 const ESCALA: EscalaDoMes = { escalaId: 'e-ord', unidadeId: 'u-1sb', nome: 'Ordinário', mes: MES, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false };
 const ABERTA = `/grade?mes=${MES}&militar=m-CABO&dia=${DIA}`;
@@ -273,11 +276,13 @@ describe('grade geral: adicionar serviço neste dia', () => {
   });
 
   it('"Escalar" manda a vaga e o serviço escolhidos', async () => {
-    const { f, p } = await abrirAdicionar(COM_ABAS, { [POST]: { status: 201, corpo: ESCALA } });
+    const { f, p } = await abrirAdicionar(COM_ABAS, { [POST]: { status: 201, corpo: ESCALA }, [ROTA_LINHAS]: LINHAS_DO_CABO });
     await userEvent.selectOptions(within(linhaDe(p, '20h–08h')).getByLabelText('Vaga de 20h–08h'), 'Resgate · Chefe');
     await userEvent.click(within(linhaDe(p, '20h–08h')).getByRole('button', { name: /^Escalar/ }));
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-CABO', data: DIA, turnoId: 't-b', guarnicaoId: 'g-res', funcaoId: 'f-chefe' }));
-    await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
+    // 6.251: só a linha do CABO é relida; o mês inteiro não
+    await waitFor(() => expect(chamadasA(f, ROTA_LINHAS)).toBe(1));
+    expect(chamadasA(f, ROTA_GRADE)).toBe(1);
   });
 
   it('a resposta com o aviso do adjunto de dia (6.163) mostra a frase no aviso de atenção', async () => {
@@ -402,15 +407,16 @@ describe('o painel do dia no tablet (6.75)', () => {
 });
 
 describe('grade geral: remover', () => {
-  it('o painel do dia não traz a frase da pré-escala (ela fica na Escala do mês), mas diz de onde mais ele sai quando acumula; o botão chama o DELETE e busca a grade de novo', async () => {
-    const f = api(PAINEL, { 'DELETE /api/alocacoes/a-1': { status: 200, corpo: ESCALA } });
+  it('o painel do dia não traz a frase da pré-escala (ela fica na Escala do mês), mas diz de onde mais ele sai quando acumula; o botão chama o DELETE e busca só a linha do militar (6.251)', async () => {
+    const f = api(PAINEL, { 'DELETE /api/alocacoes/a-1': { status: 200, corpo: ESCALA }, [ROTA_LINHAS]: LINHAS_DO_CABO });
     abrir(ABERTA);
     const servico = within(await painel()).getByRole('listitem', { name: 'Pronto A, 08h–20h' });
     expect(screen.queryByText('Ele não volta para este turno quando a pré-escala for gerada de novo.')).toBeNull();
     expect(within(servico).getByText('Sai também de: Motorista ABT.')).toBeInTheDocument();
     await userEvent.click(within(servico).getByRole('button', { name: 'Remover' }));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-1')).toBe(1));
-    await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
+    await waitFor(() => expect(chamadasA(f, ROTA_LINHAS)).toBe(1));
+    expect(chamadasA(f, ROTA_GRADE)).toBe(1);
   });
 
   it('a recusa ao remover aparece dentro do painel', async () => {

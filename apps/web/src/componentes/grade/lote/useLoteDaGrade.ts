@@ -246,7 +246,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     if (pendentes.current.has(chave)) return;
     marcar(chave, true);
     try {
-      const { remocaoId } = await removerAlocacao(queryClient, b.alocacaoId);
+      const { remocaoId } = await removerAlocacao(queryClient, b.alocacaoId, { gradeInteira: true });
       setRemovidas((r) => new Set(r).add(b.alocacaoId));
       guardar({ tipo: 'removeu', militarId: linha.militarId, quem: quemDe(linha), data, servico: `${b.servico.nome} ${b.letra}`, vaga: null, alocacaoId: null, turnoId: null, vagaIds: { guarnicaoId: null, funcaoId: null }, remocaoId, alocacaoRemovida: b.alocacaoId });
     } catch (err) {
