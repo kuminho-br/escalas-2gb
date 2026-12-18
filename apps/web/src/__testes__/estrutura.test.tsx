@@ -99,7 +99,8 @@ describe('a árvore de unidades (6.25)', () => {
     comEstrutura();
     abrir('/estrutura');
     await abrirMenu('2º GB');
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Nova unidade abaixo', 'Renomear', 'Endereço', 'Competências']);
+    // 6.264.1: o Grupamento e a Seção também têm a equivalência no ESE (a Divisão não)
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Nova unidade abaixo', 'Renomear', 'Endereço', 'Equivalência no ESE', 'Competências']);
     await userEvent.keyboard('{Escape}');
     await abrirMenu('DivOp');
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Nova unidade abaixo', 'Renomear', 'Endereço', 'Competências', 'Mover para…', 'Extinguir', 'Excluir']);
@@ -108,9 +109,9 @@ describe('a árvore de unidades (6.25)', () => {
   it('"Excluir" só aparece quando não há nada ligado: com histórico, só "Extinguir"', async () => {
     comEstrutura();
     abrir('/estrutura');
-    for (const sigla of ['1ª SB', 'DA']) {
+    for (const [sigla, ese] of [['1ª SB', ['Equivalência no ESE']], ['DA', []]] as const) {
       await abrirMenu(sigla);
-      expect(screen.getAllByRole('menuitem').map((m) => m.textContent), sigla).toEqual(['Nova unidade abaixo', 'Renomear', 'Endereço', 'Competências', 'Mover para…', 'Extinguir']);
+      expect(screen.getAllByRole('menuitem').map((m) => m.textContent), sigla).toEqual(['Nova unidade abaixo', 'Renomear', 'Endereço', ...ese, 'Competências', 'Mover para…', 'Extinguir']);
       await userEvent.keyboard('{Escape}');
     }
   });

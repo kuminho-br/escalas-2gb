@@ -1,16 +1,19 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LetraTurno, textoFaixa, type Servico, type TurnoSalvo } from 'contratos';
 import { duracaoMinutos } from 'dominio';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
+import { consultaItensDoEse, marcarTurnoNoEse } from '@/api/ese';
 import { atualizarServicos, editarTurno, incluirTurno, removerTurno } from '@/api/servicos';
 import { EtiquetaPendente, usePendencia, useSincronizar, useTrava } from '@/componentes/AlteracoesPendentes';
+import { CampoDoEse } from '@/componentes/ese/CampoDoEse';
 import { Secao } from '@/componentes/militares/Secao';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
 import { ReguaDoDia } from '@/componentes/servicos/ReguaDoDia';
 import { estiloDaCor } from '@/lib/cores';
+import { opcoesDoTipo } from '@/lib/ese';
 import { textoDuracao } from '@/lib/turnos';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { useAviso } from '@/componentes/resposta/useAviso';
@@ -70,6 +73,7 @@ function LinhaTurno({
   const queryClient = useQueryClient();
   const confirmar = useConfirmar();
   const avisar = useAviso();
+  const itensDoEse = useQuery(consultaItensDoEse);
   const base = turno ?? padrao!;
   const [letra, setLetra] = useState<LetraTurno>(base.letra);
   const [inicio, setInicio] = useState(base.inicio);
@@ -152,6 +156,21 @@ function LinhaTurno({
           </span>
         )}
       </div>
+      {/* 6.264.1: o turno do ESE grava ao escolher, por rota própria; o turno novo só ganha a equivalência depois de salvo */}
+      {turno && (
+        <CampoDoEse
+          id={`ese-turno-${turno.id}`}
+          rotulo="Turno (ESE)"
+          valor={turno.eseTurnoId ?? null}
+          opcoes={itensDoEse.data && opcoesDoTipo(itensDoEse.data, 'turno', turno.eseTurnoId ?? null)}
+          desabilitado={lido}
+          className="sm:max-w-sm"
+          aoEscolher={async (itemId) => {
+            await marcarTurnoNoEse(turno.id, itemId);
+            atualizarServicos(queryClient);
+          }}
+        />
+      )}
       {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
     </li>
   );

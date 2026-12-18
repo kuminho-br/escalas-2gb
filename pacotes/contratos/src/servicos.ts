@@ -66,8 +66,8 @@ export type TurnoSalvo = {
   fim: string;
   duracaoMinutos: number;
   turnosPadrao: TurnoPadrao[];
-  /** 6.264.1: o item "Turno (ESE)" do catálogo do ESE; nulo quando o turno não vai ao ESE */
-  eseTurnoId: string | null;
+  /** 6.264.1: o item "Turno (ESE)" do catálogo do ESE; nulo (ou ausente) quando o turno não vai ao ESE. A API sempre envia */
+  eseTurnoId?: string | null;
 };
 
 export type Servico = NaFicha & {
@@ -92,8 +92,8 @@ export type Servico = NaFicha & {
   ativo: boolean;
   /** serviço fixo do sistema (Pronto, Saldo, Expediente e JES): nome, tipo e situação não mudam */
   fixo: boolean;
-  /** 6.264.1: o item "Categoria (ESE)" do catálogo do ESE; nulo quando o serviço não vai ao ESE */
-  eseCategoriaId: string | null;
+  /** 6.264.1: o item "Categoria (ESE)" do catálogo do ESE; nulo (ou ausente) quando o serviço não vai ao ESE. A API sempre envia */
+  eseCategoriaId?: string | null;
   /** na ordem A, B, C */
   turnos: TurnoSalvo[];
 };

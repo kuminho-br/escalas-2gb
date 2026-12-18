@@ -119,7 +119,7 @@ export type FichaGuarnicao = NaFicha & {
   desativadaAPartirDe: string | null;
   usadaEm: { escalaId: string; escala: string; faixas: { inicio: string; fim: string }[] }[];
   /** 6.264.1: o item "Grupo e lançamento (ESE)" (o lançamento; o grupo vem pelo item de cima); nulo quando a guarnição não vai ao ESE */
-  eseLancamentoId: string | null;
+  eseLancamentoId?: string | null;
   /** 6.264.1: a "Função (ESE)" marcada em cada função da guarnição; as de outro lançamento ficam guardadas e deixam de valer quando o lançamento troca */
-  funcoesEse: FuncaoDoEseDaGuarnicao[];
+  funcoesEse?: FuncaoDoEseDaGuarnicao[];
 };

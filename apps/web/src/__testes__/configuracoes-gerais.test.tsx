@@ -105,7 +105,7 @@ describe('a tela inicial e o painel geral (6.26)', () => {
   it('o administrador vê também Quem vê o quê, e edita os catálogos', async () => {
     api(ADMIN);
     abrir('/configuracoes');
-    expect(await abas()).toEqual(['Preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Tráfego do banco', 'Módulos', 'Módulos em evidência Nova', 'Imagens dos módulos Nova']);
+    expect(await abas()).toEqual(['Preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Listas do ESE Nova', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Tráfego do banco', 'Módulos', 'Módulos em evidência Nova', 'Imagens dos módulos Nova']);
     await userEvent.click(screen.getByRole('tab', { name: 'Patentes' }));
     expect(await screen.findByRole('button', { name: 'Corrigir SD' })).toBeInTheDocument();
   });
@@ -119,7 +119,7 @@ describe('a tela inicial e o painel geral (6.26)', () => {
     // a ordem: o bloco das preferências vem antes do do sistema, e cada seção fica no seu bloco
     const blocos = [...menu.children].map((b) => [...b.querySelectorAll('[role=tab]')].map((t) => t.textContent));
     expect(blocos[0]).toEqual(['Preferências']);
-    expect(blocos[1]).toEqual(['Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Tráfego do banco', 'Módulos', 'Módulos em evidência Nova', 'Imagens dos módulos Nova']);
+    expect(blocos[1]).toEqual(['Patentes', 'Funções do militar', 'Situações do militar', 'Listas do ESE Nova', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Tráfego do banco', 'Módulos', 'Módulos em evidência Nova', 'Imagens dos módulos Nova']);
     expect(screen.queryByRole('tab', { name: /Enquetes/ })).toBeNull();
     // no celular, os mesmos blocos viram grupos da lista de opções
     const lista = screen.getByRole('combobox', { name: 'Seção das configurações' });
@@ -166,7 +166,7 @@ describe('a tela inicial e o painel geral (6.26)', () => {
     expect(menu.className).toMatch(/\bhidden\b/);
     const lista = screen.getByRole('combobox', { name: 'Seção das configurações' });
     expect(lista.parentElement!.className).toMatch(/md:hidden/);
-    expect(within(lista).getAllByRole('option').map((o) => o.textContent)).toEqual(['Preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Tráfego do banco', 'Módulos', 'Módulos em evidência', 'Imagens dos módulos']);
+    expect(within(lista).getAllByRole('option').map((o) => o.textContent)).toEqual(['Preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Listas do ESE', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Tráfego do banco', 'Módulos', 'Módulos em evidência', 'Imagens dos módulos']);
     await userEvent.selectOptions(lista, 'funcoes');
     expect(await screen.findByText('Chefe de seção')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Funções do militar' })).toHaveAttribute('aria-selected', 'true');

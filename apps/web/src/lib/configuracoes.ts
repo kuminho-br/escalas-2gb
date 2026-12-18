@@ -6,7 +6,7 @@ export const ABAS_DA_ESCALA = ['regras', 'equipes', 'voluntariado', 'modelos', '
 export type AbaDaEscala = (typeof ABAS_DA_ESCALA)[number];
 
 /** As abas das configurações gerais. A das enquetes (6.122) tem o endereço próprio, /destaques/enquetes, e saiu do menu na 6.183 (o endereço antigo continua levando a ela). */
-export const ABAS_GERAIS = ['preferencias', 'postos', 'funcoes', 'situacoes', 'tipos', 'travas', 'quem-ve-o-que', 'evidencias', 'imagens', 'trafego', 'modulos', 'enquetes'] as const;
+export const ABAS_GERAIS = ['preferencias', 'postos', 'funcoes', 'situacoes', 'ese', 'tipos', 'travas', 'quem-ve-o-que', 'evidencias', 'imagens', 'trafego', 'modulos', 'enquetes'] as const;
 export type AbaGeral = (typeof ABAS_GERAIS)[number];
 
 /** Os blocos do menu das configurações gerais (6.183). */
@@ -24,7 +24,7 @@ export function secoesDasConfiguracoes(eu: Eu): (SecaoDoMenu & { valor: AbaGeral
     ...(ehMilitarComum(eu)
       ? []
       : [
-          sistema('postos', 'Patentes'), sistema('funcoes', 'Funções do militar'), sistema('situacoes', 'Situações do militar'), sistema('tipos', 'Tipos de afastamento'), sistema('travas', 'Travas'),
+          sistema('postos', 'Patentes'), sistema('funcoes', 'Funções do militar'), sistema('situacoes', 'Situações do militar'), ...(ehAdministrador(eu) ? [sistema('ese', 'Listas do ESE', true)] : []), sistema('tipos', 'Tipos de afastamento'), sistema('travas', 'Travas'),
           ...(ehAdministrador(eu) ? [sistema('quem-ve-o-que', 'Quem vê o quê'), sistema('trafego', 'Tráfego do banco'), sistema('modulos', 'Módulos')] : []),
           ...(ehGestorNaUnidade(eu) ? [sistema('evidencias', 'Módulos em evidência', true), sistema('imagens', 'Imagens dos módulos', true)] : []),
         ]),

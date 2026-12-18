@@ -1,16 +1,18 @@
 import { useTravadoPor } from '@/api/travas';
 import { useQueryClient } from '@tanstack/react-query';
-import { CategoriaCnh, QuantidadeDeMilitares, type Funcao } from 'contratos';
+import { CategoriaCnh, QuantidadeDeMilitares, type FuncaoDoEseDaGuarnicao, type Funcao, type ItemDoEse } from 'contratos';
 import { ArrowDown, ArrowUp, Pencil } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { criarFuncao, renomearFuncao } from '@/api/guarnicoes';
 import { usePendencia, useTrava } from '@/componentes/AlteracoesPendentes';
+import { CampoDoEse } from '@/componentes/ese/CampoDoEse';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Contador } from '@/componentes/ui/contador';
 import { Input } from '@/componentes/ui/input';
 import { Checkbox } from '@/componentes/ui/checkbox';
+import { marcaDaFuncao, opcoesDeFuncaoDoLancamento } from '@/lib/ese';
 
 /** `cnh` vazia = não exige CNH. `maximo` nulo = a função sem limite (6.134): o escalante põe quantos militares precisar. */
 export type LinhaEdicao = { chave: number; funcaoId: string; minimo: number; maximo: number | null; cnh: string };
@@ -21,14 +23,28 @@ const LIMITE_DE_MILITARES = 99;
 // as categorias da carteira vêm do contrato (uma fonte só)
 const CATEGORIAS = CategoriaCnh.options;
 
+/**
+ * A "Função (ESE)" de cada função da guarnição (6.264.1): o catálogo do ESE, o lançamento que a guarnição tem agora, as funções do ESE já marcadas e as funções que estão na composição gravada
+ * (só elas aceitam a marca: a API recusa a função que ainda não foi salva numa versão). `aoMarcar` grava na hora, por rota própria.
+ */
+export type EseDaComposicao = {
+  itens: ItemDoEse[] | undefined;
+  lancamentoId: string | null;
+  marcas: FuncaoDoEseDaGuarnicao[];
+  funcoesGravadas: Set<string>;
+  aoMarcar: (funcaoId: string, eseFuncaoId: string | null) => Promise<unknown>;
+};
+
 /** Uma linha por função, lida como frase: "Chefe de 1 a 2 militares, exige CNH D"; com a caixa "Sem limite", "de 1 a sem limite" vira só "sem limite" no lugar do máximo. A ordem das linhas é a ordem das funções gravada: "Subir" e "Descer" trocam com a vizinha (6.189). */
-export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao }: {
+export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao, ese }: {
   linhas: LinhaEdicao[];
   aoMudar: (l: LinhaEdicao[]) => void;
   funcoes: Funcao[];
   unidadeId: string;
   /** função criada ou renomeada aqui, para aparecer já com o nome novo */
   aoMudarFuncao: (f: Funcao) => void;
+  /** sem ele (a composição de um modelo novo), a coluna da função do ESE não aparece */
+  ese?: EseDaComposicao;
 }) {
   const queryClient = useQueryClient();
   // a unidade de cima travou as funções da guarnição (6.98.2): nem criar nem renomear
@@ -199,6 +215,7 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
                   </Button>
                 </span>
               </div>
+              {ese && l.funcaoId && <FuncaoDoEse ese={ese} funcaoId={l.funcaoId} nome={nome} />}
               {renomeando?.chave === l.chave && funcao && (
                 <div className="grid gap-1.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -244,5 +261,26 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
         </Button>
       </div>
     </div>
+  );
+}
+
+/** O campo "Função (ESE)" de uma linha da composição. Desligado sem lançamento (diz o que fazer) e para a função que ainda não está numa versão gravada; a marca de outro lançamento aparece como antiga. */
+function FuncaoDoEse({ ese, funcaoId, nome }: { ese: EseDaComposicao; funcaoId: string; nome: string }) {
+  const { valor, antiga } = marcaDaFuncao(ese.itens ?? [], ese.marcas, funcaoId, ese.lancamentoId);
+  const semLancamento = ese.lancamentoId === null;
+  const gravada = ese.funcoesGravadas.has(funcaoId);
+  const ajuda = semLancamento ? 'Escolha antes o grupo e o lançamento' : !gravada ? 'Salve a versão antes de escolher a função do ESE.' : antiga ? 'Marcação antiga: escolha de novo' : undefined;
+  return (
+    <CampoDoEse
+      id={`ese-funcao-${funcaoId}`}
+      rotulo="Função (ESE)"
+      nomeAcessivel={`Função (ESE) de ${nome}`}
+      valor={valor}
+      opcoes={ese.itens && ese.lancamentoId ? opcoesDeFuncaoDoLancamento(ese.itens, ese.lancamentoId, valor) : ese.itens ? [] : undefined}
+      desabilitado={semLancamento || !gravada}
+      ajuda={ajuda}
+      className="sm:max-w-md"
+      aoEscolher={(eseFuncaoId) => ese.aoMarcar(funcaoId, eseFuncaoId)}
+    />
   );
 }

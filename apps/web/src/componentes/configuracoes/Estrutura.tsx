@@ -7,6 +7,7 @@ import { consultaEstrutura, consultaTiposDeUnidade } from '@/api/estrutura';
 import { CompetenciasDaUnidade } from '@/componentes/configuracoes/CompetenciasDaUnidade';
 import { ExcluirUnidade, ExtinguirUnidade, MoverUnidade, NovaUnidadeAbaixo, RenomearUnidade } from '@/componentes/configuracoes/AcoesDaEstrutura';
 import { EnderecoDaUnidade } from '@/componentes/configuracoes/EnderecoDaUnidade';
+import { EseDaUnidade, unidadeTemEquivalenciaNoEse } from '@/componentes/configuracoes/EseDaUnidade';
 import { PlanilhaDaEstrutura } from '@/componentes/configuracoes/PlanilhaDaEstrutura';
 import { Campo } from '@/componentes/Campo';
 import { EscolherUnidade } from '@/componentes/EscolherUnidade';
@@ -15,7 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Espera } from '@/componentes/resposta/Espera';
 import { avisoDaLista } from '@/componentes/militares/Secao';
 
-type Acao = { qual: 'nova' | 'renomear' | 'endereco' | 'competencias' | 'mover' | 'extinguir' | 'excluir'; no: NoDaArvore };
+type Acao = { qual: 'nova' | 'renomear' | 'endereco' | 'ese' | 'competencias' | 'mover' | 'extinguir' | 'excluir'; no: NoDaArvore };
 
 /** Os ids do caminho da raiz até a unidade `alvo` (as duas pontas incluídas); null se a unidade não está nesta árvore. */
 function caminhoAte(no: NoDaArvore, alvo: string | undefined): string[] | null {
@@ -104,6 +105,8 @@ export function Estrutura({ raizes, unidadeDoCabecalho }: { raizes: UnidadeDeTra
               {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'nova', no })}>Nova unidade abaixo</DropdownMenuItem>}
               {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'renomear', no })}>Renomear</DropdownMenuItem>}
               {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'endereco', no })}>Endereço</DropdownMenuItem>}
+              {/* 6.264.1: a OME do ESE é do Grupamento e o Ponto-base é da Seção: as outras unidades não têm o que marcar, e quem só consulta não vê a opção (como no Endereço) */}
+              {no.podeEditar && unidadeTemEquivalenciaNoEse(no) && <DropdownMenuItem onSelect={() => setAcao({ qual: 'ese', no })}>Equivalência no ESE</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => setAcao({ qual: 'competencias', no })}>Competências</DropdownMenuItem>
               {no.podeReorganizar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'mover', no })}>Mover para…</DropdownMenuItem>}
               {no.podeReorganizar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'extinguir', no })}>Extinguir</DropdownMenuItem>}
@@ -133,6 +136,7 @@ export function Estrutura({ raizes, unidadeDoCabecalho }: { raizes: UnidadeDeTra
       {acao?.qual === 'nova' && <NovaUnidadeAbaixo no={acao.no} tipos={tipos.data ?? []} avisoDosTipos={avisoDaLista(tipos)} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'renomear' && <RenomearUnidade no={acao.no} tipos={tipos.data ?? []} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'endereco' && <EnderecoDaUnidade no={acao.no} aoFechar={() => setAcao(null)} />}
+      {acao?.qual === 'ese' && <EseDaUnidade no={acao.no} arvore={arvore} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'competencias' && <CompetenciasDaUnidade no={acao.no} arvore={arvore} tipos={tipos.data ?? []} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'mover' && <MoverUnidade no={acao.no} arvore={arvore} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'extinguir' && <ExtinguirUnidade no={acao.no} aoFechar={() => setAcao(null)} />}

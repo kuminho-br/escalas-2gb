@@ -35,8 +35,8 @@ export type NoDaArvore = {
   ate: string | null;
   filhas: NoDaArvore[];
   /** 6.264.1: "OME (ESE)" (só no Grupamento) e "Ponto-base (ESE)" (só na Seção), do catálogo do ESE; nulos quando a unidade não vai ao ESE */
-  eseOmeId: string | null;
-  esePontoBaseId: string | null;
+  eseOmeId?: string | null;
+  esePontoBaseId?: string | null;
   /** Quem olha renomeia esta unidade e cria unidades abaixo dela (nível de gestão nela ou acima). */
   podeEditar: boolean;
   /** Quem olha move, extingue e exclui esta unidade (nível de gestão numa unidade ACIMA dela; nunca a raiz). */
