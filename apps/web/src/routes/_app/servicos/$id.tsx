@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaEscalas } from '@/api/escalas';
 import { useTravadoPor } from '@/api/travas';
+import { consultaItensDoEse, marcarServicoNoEse } from '@/api/ese';
 import { atualizarServicos, consultaServico, editarServico, mudarSituacaoServico } from '@/api/servicos';
 import { AreaTravada } from '@/componentes/AreaTravada';
 import { AcoesDoBloco, ProvedorDePendencias, usePendencia, useTrava, useSincronizar } from '@/componentes/AlteracoesPendentes';
@@ -12,6 +13,7 @@ import { FichaPainel } from '@/componentes/ListaDetalhe';
 import { AcoesDoItem, AvisosDaAdaptacao } from '@/componentes/Adaptacao';
 import { AvisoDeHerdado } from '@/componentes/MarcaDeHerdado';
 import { Secao } from '@/componentes/militares/Secao';
+import { CampoDoEse } from '@/componentes/ese/CampoDoEse';
 import { Turnos } from '@/componentes/servicos/Turnos';
 import { Selecao } from '@/componentes/Selecao';
 import { SeletorDeCor } from '@/componentes/SeletorDeCor';
@@ -19,6 +21,7 @@ import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
+import { opcoesDoTipo } from '@/lib/ese';
 import { NOME_TIPO, resumoDoServico } from '@/lib/servicos';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { Espera } from '@/componentes/resposta/Espera';
@@ -40,6 +43,8 @@ function Ficha() {
         {/* só o id entra na key: outra gravação (ex.: importação) recarrega os campos sem perder a edição pendente */}
         <AreaTravada assunto="servicos" unidadeId={eu.unidade.id} herdadoDe={s.herdadoDe}>
         <Identificacao key={`i-${s.id}`} s={s} />
+        {/* 6.264.1: a equivalência no ESE grava ao escolher, por rota própria: fica fora do formulário da identificação */}
+        <EquivalenciaNoEse s={s} />
         {/* só o serviço entra na key: cada linha de turno recomeça sozinha quando os dados dela mudam, e a edição pendente de outra linha continua */}
         <Turnos key={`t-${s.id}`} servico={s} />
         </AreaTravada>
@@ -177,6 +182,28 @@ function Identificacao({ s }: { s: Servico }) {
         </div>
         <AcoesDoBloco salvando={salvando} sujo={sujo} aviso={aviso} />
       </form>
+    </Secao>
+  );
+}
+
+/** A categoria que o serviço tem no ESE (6.264.1). Vazio quer dizer que o serviço não vai ao ESE. */
+function EquivalenciaNoEse({ s }: { s: Servico }) {
+  const queryClient = useQueryClient();
+  const itens = useQuery(consultaItensDoEse);
+  return (
+    <Secao titulo="ESE">
+      <CampoDoEse
+        id="sv-ese-categoria"
+        rotulo="Categoria (ESE)"
+        valor={s.eseCategoriaId ?? null}
+        opcoes={itens.data && opcoesDoTipo(itens.data, 'categoria', s.eseCategoriaId ?? null)}
+        className="sm:max-w-sm"
+        ajuda="A categoria deste serviço no ESE. Sem escolha, o serviço não vai ao ESE."
+        aoEscolher={async (itemId) => {
+          await marcarServicoNoEse(s.id, itemId);
+          atualizarServicos(queryClient);
+        }}
+      />
     </Secao>
   );
 }

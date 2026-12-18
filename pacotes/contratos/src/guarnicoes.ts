@@ -3,6 +3,7 @@ import type { Adaptacao, NaFicha } from './adaptacao.ts';
 import { z } from 'zod';
 import { Id, Mes, Nome } from './comum.ts';
 import { CategoriaCnh } from './militares.ts';
+import type { FuncaoDoEseDaGuarnicao } from './ese.ts';
 
 const MSG_MAXIMO = 'O máximo precisa ser igual ou maior que o mínimo.';
 const Inteiro0 = z.number().int('Use um número inteiro.').min(0, 'Use um número a partir de 0.');
@@ -117,4 +118,8 @@ export type FichaGuarnicao = NaFicha & {
   /** menor mês a partir do qual todas as versões estão inativas; null se a mais recente está ativa */
   desativadaAPartirDe: string | null;
   usadaEm: { escalaId: string; escala: string; faixas: { inicio: string; fim: string }[] }[];
+  /** 6.264.1: o item "Grupo e lançamento (ESE)" (o lançamento; o grupo vem pelo item de cima); nulo quando a guarnição não vai ao ESE */
+  eseLancamentoId?: string | null;
+  /** 6.264.1: a "Função (ESE)" marcada em cada função da guarnição; as de outro lançamento ficam guardadas e deixam de valer quando o lançamento troca */
+  funcoesEse?: FuncaoDoEseDaGuarnicao[];
 };

@@ -59,7 +59,16 @@ export type SituacaoServico = z.infer<typeof SituacaoServico>;
 export const DadosTurno = z.object({ letra: LetraTurno, inicio: Hora, fim: Hora });
 export type DadosTurno = z.infer<typeof DadosTurno>;
 
-export type TurnoSalvo = { id: string; letra: LetraTurno; inicio: string; fim: string; duracaoMinutos: number; turnosPadrao: TurnoPadrao[] };
+export type TurnoSalvo = {
+  id: string;
+  letra: LetraTurno;
+  inicio: string;
+  fim: string;
+  duracaoMinutos: number;
+  turnosPadrao: TurnoPadrao[];
+  /** 6.264.1: o item "Turno (ESE)" do catálogo do ESE; nulo (ou ausente) quando o turno não vai ao ESE. A API sempre envia */
+  eseTurnoId?: string | null;
+};
 
 export type Servico = NaFicha & {
   /** 6.98.5: a sigla da unidade dona quando o cadastro desce para quem o lê (só leitura); nulo ou ausente no da própria unidade */
@@ -83,6 +92,8 @@ export type Servico = NaFicha & {
   ativo: boolean;
   /** serviço fixo do sistema (Pronto, Saldo, Expediente e JES): nome, tipo e situação não mudam */
   fixo: boolean;
+  /** 6.264.1: o item "Categoria (ESE)" do catálogo do ESE; nulo (ou ausente) quando o serviço não vai ao ESE. A API sempre envia */
+  eseCategoriaId?: string | null;
   /** na ordem A, B, C */
   turnos: TurnoSalvo[];
 };

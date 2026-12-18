@@ -10,6 +10,7 @@ import { SomEVibracao } from '@/componentes/configuracoes/SomEVibracao';
 import { TemaDaConta } from '@/componentes/configuracoes/TemaDaConta';
 import { FuncoesDoMilitar } from '@/componentes/configuracoes/FuncoesDoMilitar';
 import { ImagensDosModulos } from '@/componentes/configuracoes/ImagensDosModulos';
+import { ListasDoEse } from '@/componentes/configuracoes/ListasDoEse';
 import { ModulosEmEvidencia } from '@/componentes/configuracoes/ModulosEmEvidencia';
 import { Postos } from '@/componentes/configuracoes/Postos';
 import { QuemVeOQue } from '@/componentes/configuracoes/QuemVeOQue';
@@ -79,6 +80,11 @@ function Configuracoes() {
         {comNivel && (
           <TabsContent value="situacoes">
             <SituacoesDoMilitar podeEditar={admin} />
+          </TabsContent>
+        )}
+        {admin && (
+          <TabsContent value="ese">
+            <ListasDoEse podeEditar={admin} />
           </TabsContent>
         )}
         {comNivel && (

@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { mesPorExtenso, type FichaGuarnicao, type Funcao, type VersaoSalva } from 'contratos';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ErroApi, mensagemDe } from '@/api/cliente';
+import { consultaItensDoEse, marcarFuncoesDaGuarnicaoNoEse } from '@/api/ese';
 import { atualizarGuarnicoes, consultaFuncoes, salvarVersao } from '@/api/guarnicoes';
 import { AreaTravada } from '@/componentes/AreaTravada';
 import { AcoesDoBloco, podeDescartar, usePendencia, useTrava } from '@/componentes/AlteracoesPendentes';
@@ -11,6 +12,7 @@ import { LinhaDoTempo } from '@/componentes/LinhaDoTempo';
 import { Secao } from '@/componentes/militares/Secao';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
+import { marcasComMudanca } from '@/lib/ese';
 import { versaoVigente } from '@/lib/guarnicoes';
 import { mesAtual } from '@/lib/meses';
 
@@ -36,6 +38,21 @@ export function Versoes({ ficha, unidadeId, escolhida, aoEscolher }: { ficha: Fi
 function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao; unidadeId: string; versao: VersaoSalva | undefined; aoSalvar: (mes: string) => void }) {
   const queryClient = useQueryClient();
   const funcoes = useQuery(consultaFuncoes(unidadeId));
+  const itensDoEse = useQuery(consultaItensDoEse);
+  // 6.264.1: a API troca a lista inteira de funções do ESE da guarnição. Cada marca sai da última lista que a API devolveu, uma gravação por vez: duas escolhas seguidas não apagam a primeira
+  // (a ficha da tela só se atualiza depois, ao reler)
+  const marcasDoEse = useRef(ficha.funcoesEse ?? []);
+  const filaDoEse = useRef<Promise<unknown>>(Promise.resolve());
+  const marcarNoEse = (funcaoId: string, eseFuncaoId: string | null) => {
+    const gravar = async () => {
+      const nova = await marcarFuncoesDaGuarnicaoNoEse(ficha.id, marcasComMudanca(marcasDoEse.current, funcaoId, eseFuncaoId));
+      marcasDoEse.current = nova.funcoesEse ?? [];
+      atualizarGuarnicoes(queryClient, ficha.id);
+    };
+    const p = filaDoEse.current.then(gravar);
+    filaDoEse.current = p.catch(() => undefined);
+    return p;
+  };
   // funções criadas ou renomeadas aqui, até a lista voltar do servidor
   const [locais, setLocais] = useState<Funcao[]>([]);
   // os campos da versão, como o formulário os guarda (texto), a partir do que o servidor trouxe
@@ -139,7 +156,21 @@ function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao;
 
       <div className="grid gap-2">
         <h4 className="font-cond text-base font-semibold">Composição</h4>
-        <Composicao linhas={linhas} aoMudar={setLinhas} funcoes={opcoes} unidadeId={unidadeId} aoMudarFuncao={(f) => setLocais((x) => [...x.filter((y) => y.id !== f.id), f])} />
+        <Composicao
+          linhas={linhas}
+          aoMudar={setLinhas}
+          funcoes={opcoes}
+          unidadeId={unidadeId}
+          aoMudarFuncao={(f) => setLocais((x) => [...x.filter((y) => y.id !== f.id), f])}
+          ese={{
+            itens: itensDoEse.data,
+            lancamentoId: ficha.eseLancamentoId ?? null,
+            marcas: ficha.funcoesEse ?? [],
+            // a API só aceita a função que está na composição de alguma versão gravada
+            funcoesGravadas: new Set(ficha.versoes.flatMap((v) => v.composicao.map((c) => c.funcaoId))),
+            aoMarcar: marcarNoEse,
+          }}
+        />
       </div>
 
       {!ficha.herdadoDe && (

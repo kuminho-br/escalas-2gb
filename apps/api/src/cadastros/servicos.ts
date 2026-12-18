@@ -17,11 +17,11 @@ const ORDEM_LETRAS: LetraTurno[] = ['A', 'B', 'C'];
 const NOME_DO_TIPO: Record<TipoServico, string> = { ordinario: 'Ordinário', pjes: 'PJES', diaria: 'Diária' };
 const MSG_MARCA_DO_EXPEDIENTE = 'O Expediente não usa escala: a marca não sai.';
 
-type LinhaServico = { id: string; nome: string; tipo: Servico['tipo']; operacao: string | null; rotulo_impressao: string | null; cor: string; tira_do_expediente: boolean; sem_escala: boolean; considera_voluntariado: boolean; ativo: boolean; fixo: boolean };
+type LinhaServico = { id: string; nome: string; tipo: Servico['tipo']; operacao: string | null; rotulo_impressao: string | null; cor: string; tira_do_expediente: boolean; sem_escala: boolean; considera_voluntariado: boolean; ativo: boolean; fixo: boolean; ese_categoria_id: string | null };
 
 /** Turno como a tela mostra: duração e turnos padrão calculados pelo horário. */
-export function turnoSalvo(t: { id: string; letra: LetraTurno; inicio: string; fim: string }): TurnoSalvo {
-  return { ...t, duracaoMinutos: duracaoMinutos(t.inicio, t.fim), turnosPadrao: turnosPadraoExigidos(t.inicio, t.fim) };
+export function turnoSalvo(t: { id: string; letra: LetraTurno; inicio: string; fim: string; eseTurnoId?: string | null }): TurnoSalvo {
+  return { ...t, eseTurnoId: t.eseTurnoId ?? null, duracaoMinutos: duracaoMinutos(t.inicio, t.fim), turnosPadrao: turnosPadraoExigidos(t.inicio, t.fim) };
 }
 
 /**
@@ -35,14 +35,14 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
   const ids = 'unidadeId' in filtro ? vistos.map((v) => v.id) : filtro.ids;
   const leitora = vista ?? ('unidadeId' in filtro ? filtro.unidadeId : null);
   const { rows } = await c.query<LinhaServico & LinhaDaAdaptacao & { herdado_de: string | null }>(
-    `select x.id, x.nome, x.tipo, x.operacao, x.rotulo_impressao, x.cor, x.tira_do_expediente, x.sem_escala, x.considera_voluntariado, x.ativo, x.fixo, case when $2::uuid is null or x.unidade_id = $2 then null else u.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('servico').colunas}
+    `select x.id, x.nome, x.tipo, x.operacao, x.rotulo_impressao, x.cor, x.tira_do_expediente, x.sem_escala, x.considera_voluntariado, x.ativo, x.fixo, x.ese_categoria_id, case when $2::uuid is null or x.unidade_id = $2 then null else u.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('servico').colunas}
        from servico x join unidade u on u.id = x.unidade_id where x.id = any($1::uuid[])`,
     [ids, leitora],
   );
   const turnos = rows.length
     ? (
-        await c.query<{ id: string; servico_id: string; letra: LetraTurno; inicio: string; fim: string }>(
-          `select id, servico_id, letra, to_char(inicio, 'HH24:MI') as inicio, to_char(fim, 'HH24:MI') as fim from turno where servico_id = any($1)`,
+        await c.query<{ id: string; servico_id: string; letra: LetraTurno; inicio: string; fim: string; eseTurnoId: string | null }>(
+          `select id, servico_id, letra, to_char(inicio, 'HH24:MI') as inicio, to_char(fim, 'HH24:MI') as fim, ese_turno_id as "eseTurnoId" from turno where servico_id = any($1)`,
           [rows.map((s) => s.id)],
         )
       ).rows
@@ -60,6 +60,7 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
       consideraVoluntariado: s.considera_voluntariado,
       ativo: s.ativo,
       fixo: s.fixo,
+      eseCategoriaId: s.ese_categoria_id,
       herdadoDe: s.herdado_de,
       ...marcasDaAdaptacao(s, guardados.get(s.id), { vale: valem.get(s.id) }),
       turnos: turnos
@@ -70,7 +71,7 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
-async function carregarServico(c: Consulta, id: string): Promise<Servico> {
+export async function carregarServico(c: Consulta, id: string): Promise<Servico> {
   return (await carregarServicos(c, { ids: [id] }))[0]!;
 }
 

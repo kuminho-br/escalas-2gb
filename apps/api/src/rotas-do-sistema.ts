@@ -23,6 +23,8 @@ import { rotasMilitares } from './cadastros/militares.ts';
 import { rotasPedidosDaFicha } from './pedidos-da-ficha/rotas.ts';
 import { rotasNotas } from './notas/rotas.ts';
 import { rotasServicos } from './cadastros/servicos.ts';
+import { rotasDoCatalogoDoEse } from './ese/catalogo.ts';
+import { rotasDasEquivalenciasDoEse } from './ese/equivalencias.ts';
 import { rotasSituacoes } from './cadastros/situacoes.ts';
 import { IMPORTADORES, MODULO_DA_IMPORTACAO } from './importacao/registro.ts';
 import { rotasImportacao } from './importacao/rotas.ts';
@@ -75,6 +77,9 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   // a enquete dos destaques (6.122) é votação de verdade: só no real
   if (opcoes.noReal) app.route(prefixo, rotasEnquete({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasServicos(comAuth));
+  // o catálogo do ESE e as equivalências nos cadastros (6.264.1)
+  app.route(prefixo, rotasDoCatalogoDoEse(comAuth));
+  app.route(prefixo, rotasDasEquivalenciasDoEse(comAuth));
   app.route(prefixo, rotasSituacoes(comAuth));
   app.route(prefixo, rotasFuncoesDoMilitar(comAuth));
   app.route(prefixo, rotasCotas(comAuth));

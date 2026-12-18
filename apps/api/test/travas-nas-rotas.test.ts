@@ -20,12 +20,17 @@ const rotasDe = (): Record<AssuntoDaConfiguracao, Rota[]> => ({
     { metodo: 'POST', caminho: () => `/api/servicos/${ids.servicos}/turnos` },
     { metodo: 'PATCH', caminho: () => `/api/turnos/${ids.turnos}` },
     { metodo: 'DELETE', caminho: () => `/api/turnos/${ids.turnos}` },
+    // 6.264.1: as equivalências do ESE respeitam a mesma trava do cadastro
+    { metodo: 'PUT', caminho: () => `/api/servicos/${ids.servicos}/ese` },
+    { metodo: 'PUT', caminho: () => `/api/turnos/${ids.turnos}/ese` },
   ],
   guarnicoes: [
     { metodo: 'POST', caminho: (s) => `/api/unidades/${s}/guarnicoes` },
     { metodo: 'PATCH', caminho: () => `/api/guarnicoes/${ids.guarnicoes}` },
     { metodo: 'POST', caminho: () => `/api/guarnicoes/${ids.guarnicoes}/situacao` },
     { metodo: 'PUT', caminho: () => `/api/guarnicoes/${ids.guarnicoes}/versoes/${mes}` },
+    { metodo: 'PUT', caminho: () => `/api/guarnicoes/${ids.guarnicoes}/ese` },
+    { metodo: 'PUT', caminho: () => `/api/guarnicoes/${ids.guarnicoes}/funcoes-ese` },
   ],
   funcoes: [
     { metodo: 'POST', caminho: (s) => `/api/unidades/${s}/funcoes` },

@@ -103,7 +103,7 @@ async function historicoDas(c: Consulta, ids: string[], hoje: string): Promise<M
 
 type Linha = {
   id: string; sigla: string; nome: string; mae_id: string | null; desde: string; ate: string | null;
-  codigo: string; tipo_nome: string; ordem: number; pode_editar: boolean; pode_reorganizar: boolean; abaixo: number; lotados: number; lotados_na_arvore: number;
+  codigo: string; tipo_nome: string; ordem: number; ese_ome_id: string | null; ese_ponto_base_id: string | null; pode_editar: boolean; pode_reorganizar: boolean; abaixo: number; lotados: number; lotados_na_arvore: number;
 };
 
 /**
@@ -115,7 +115,7 @@ export async function arvoreDaUnidade(c: Consulta, raizId: string, usuarioId: st
                            where pu.usuario_id = $3 and ${VIGENTE} and pu.papel = any($4) and a.caminho @> u.caminho`;
   const { rows } = await c.query<Linha>(
     `select u.id, u.sigla, u.nome, u.mae_id, to_char(u.desde, 'YYYY-MM-DD') as desde, to_char(u.ate, 'YYYY-MM-DD') as ate,
-            t.codigo, t.nome as tipo_nome, t.ordem,
+            t.codigo, t.nome as tipo_nome, t.ordem, u.ese_ome_id, u.ese_ponto_base_id,
             ${gestao}) as pode_editar,
             ${gestao} and a.id <> u.id) and u.mae_id is not null as pode_reorganizar,
             (select count(*)::int from unidade d where d.caminho <@ u.caminho and d.id <> u.id and (d.ate is null or d.ate >= $2::date)) as abaixo,
@@ -129,6 +129,7 @@ export async function arvoreDaUnidade(c: Consulta, raizId: string, usuarioId: st
   const no = (l: Linha): NoDaArvore => ({
     id: l.id, sigla: l.sigla, nome: l.nome, tipo: { codigo: l.codigo, nome: l.tipo_nome, ordem: l.ordem }, desde: l.desde, ate: l.ate,
     filhas: rows.filter((f) => f.mae_id === l.id).sort((a, b) => ORDEM.compare(a.sigla, b.sigla)).map(no),
+    eseOmeId: l.ese_ome_id, esePontoBaseId: l.ese_ponto_base_id,
     podeEditar: l.pode_editar, podeReorganizar: l.pode_reorganizar,
     ligados: { unidades: l.abaixo, militaresHoje: l.lotados, militaresNaArvore: l.lotados_na_arvore, historico: historico.get(l.id) ?? [] } satisfies LigadosAUnidade,
   });

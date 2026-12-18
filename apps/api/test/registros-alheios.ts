@@ -146,7 +146,7 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     if (r.path.startsWith('/api/missoes')) continue;
     // o mural de permutas (6.140.2) é da própria pessoa: escolher e retirar, só quem publicou; responder, só com um serviço seu da mesma unidade (testes em permutas-mural.test.ts)
     if (r.path.startsWith('/api/minhas-permutas/mural')) continue;
-    if (['/api/sistema', '/api/situacoes-do-militar', '/api/funcoes-do-militar', '/api/postos', '/api/quadros', '/api/consulta', '/api/tipos-de-unidade', '/api/visualizacao', '/api/laboratorio'].some((p) => r.path.startsWith(p))) continue;
+    if (['/api/sistema', '/api/situacoes-do-militar', '/api/funcoes-do-militar', '/api/ese/itens', '/api/postos', '/api/quadros', '/api/consulta', '/api/tipos-de-unidade', '/api/visualizacao', '/api/laboratorio'].some((p) => r.path.startsWith(p))) continue;
     // `/api/pedidos-da-ficha/campos/:id/...` (6.116): o campo do pedido é do recurso `pedidos-da-ficha`
     // (e o recurso de `/api/unidades/:u/evidencias/:id` é o último trecho antes do `:id`)
     // (e o do quiz, `/api/quiz/baralhos/:id/...`, é o trecho depois de `quiz`)
