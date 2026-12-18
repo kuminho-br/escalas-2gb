@@ -149,6 +149,9 @@ function EscalaDoMes() {
   const resumo = dados.data?.resumo;
   // as cotas dos serviços que aparecem nos turnos das faixas do mês
   const servicosDaEscala = [...new Set((dados.data?.dias ?? []).flatMap((d) => d.faixas.flatMap((f) => f.turnos.map((t) => t.servicoId))))];
+  // 6.258 (item 204): os dias sem meta somem quando as metas fecham a cota toda do mês (o servidor já tira os que têm gente escalada)
+  const foraDaCota = new Set(dados.data?.diasForaDaCota ?? []);
+  const diasDaTela = (dados.data?.dias ?? []).filter((d) => !foraDaCota.has(d.data));
   const corpo = (
     // 6.229: o "Gerar PDF" do mês é de quem confecciona; quem só consulta não o vê. O servidor não gera PDF de rascunho
     <Moldura
@@ -210,13 +213,14 @@ function EscalaDoMes() {
       {erro && <p role="alert" className="text-alerta">{erro}</p>}
       {dados.isPending && <Espera />}
       {dados.error && <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>}
+      {foraDaCota.size > 0 && <p className="text-apoio text-apagado">{foraDaCota.size === 1 ? '1 dia sem meta ficou de fora' : `${foraDaCota.size} dias sem meta ficaram de fora`}: as metas já usam toda a cota do mês.</p>}
       {dados.data && (
         // um turno por dia em todo o mês (Defensoria, CPRH): os dias ficam lado a lado; basta um dia com mais de uma faixa para o mês todo ter um dia por linha
         <div
-          data-dias-em-grade={dados.data.dias.length > 0 && dados.data.dias.every((d) => d.faixas.length <= 1) ? '' : undefined}
-          className={cn('grid gap-3', dados.data.dias.length > 0 && dados.data.dias.every((d) => d.faixas.length <= 1) && 'grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start')}
+          data-dias-em-grade={diasDaTela.length > 0 && diasDaTela.every((d) => d.faixas.length <= 1) ? '' : undefined}
+          className={cn('grid gap-3', diasDaTela.length > 0 && diasDaTela.every((d) => d.faixas.length <= 1) && 'grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start')}
         >
-          {dados.data.dias.map((d) => <DiaDaEscalaVista key={d.data} dia={d} escalaId={soConsulta ? undefined : escalaId} soVazias={soVazias} aoEscolher={soConsulta ? undefined : setVaga} aoRemover={soConsulta ? undefined : (o, g, n, v, daVaga) => void remover(o, g, n, v, daVaga)} aoTrocar={soConsulta ? undefined : (o, g, _n, _v, daVaga) => void trocar(o, g, daVaga)} aoDesfazer={soConsulta ? undefined : (id, quem) => void desfazer(id, quem)} />)}
+          {diasDaTela.map((d) => <DiaDaEscalaVista key={d.data} dia={d} escalaId={soConsulta ? undefined : escalaId} soVazias={soVazias} aoEscolher={soConsulta ? undefined : setVaga} aoRemover={soConsulta ? undefined : (o, g, n, v, daVaga) => void remover(o, g, n, v, daVaga)} aoTrocar={soConsulta ? undefined : (o, g, _n, _v, daVaga) => void trocar(o, g, daVaga)} aoDesfazer={soConsulta ? undefined : (id, quem) => void desfazer(id, quem)} />)}
         </div>
       )}
       {editandoPadroes && <FuncoesPadrao escalaId={escalaId} unidadeId={eu.unidade.id} mes={mes} nomeDaEscala={dados.data?.nome ?? ''} aoFechar={() => setEditandoPadroes(false)} />}
