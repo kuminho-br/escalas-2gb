@@ -395,7 +395,7 @@ function GradeGeral() {
           <div data-grade inert={celular && (modoPermutas ? !!permutaDoPainel : !!escolhida)} className="min-w-0 overflow-hidden rounded-xl border border-linha bg-superficie">
             {/* a legenda fica numa linha acima da tabela, onde se olha (6.70) */}
             <LegendaDaGrade grupos={semOsAfastados} filtro={filtro} aoFiltrar={setFiltro} />
-            {podePermutar && lote.ligado && <FaixaDoLote campos={lote.campos} aoMudar={lote.mudar} aoAlternarHistorico={lote.alternarHistorico} aoConcluir={lote.concluir} />}
+            {podePermutar && lote.ligado && <FaixaDoLote campos={lote.campos} aoMudar={lote.mudar} aoAlternarHistorico={lote.alternarHistorico} aoAtualizarOMapa={lote.atualizarOMapa} aoConcluir={lote.concluir} />}
             {podePermutar && escolha && <FaixaDaGrade texto={escolha.etapa === 'sai' ? 'Clique no serviço que sai.' : 'Agora o serviço do colega.'} aviso={avisoDaFaixa} aoCancelar={cancelarEscolha} acoes={modoPermutas ? undefined : <BotaoDeAjuda chave="permutas" />} />}
             <TabelaDaGrade
               grade={grade}

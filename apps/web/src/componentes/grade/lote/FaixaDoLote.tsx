@@ -21,13 +21,15 @@ export type CamposDoLote = {
   /** a frase de recusa, ou o motivo da célula travada tocada (no toque não há dica) */
   aviso: string | null;
   historicoAberto: boolean;
+  /** o mapa do lote está sendo lido (6.279): "Atualizar o mapa" espera */
+  atualizandoOMapa: boolean;
 };
 
 /**
  * A faixa do lote (6.84), entre a legenda e a tabela, sem rótulo em cima: o texto de cada campo está dentro da própria caixa ("Serviço: JES"). Escalar ou Remover, o serviço, o turno, a vaga e
  * "Ignorar voluntariado" (só no Escalar); no Remover o serviço começa em "Todos", sem turno (6.187). A contagem do que foi feito e do que resta da cota; "Desfazer" abre o histórico e "Concluir" fecha o lote.
  */
-export function FaixaDoLote({ campos, aoMudar, aoAlternarHistorico, aoConcluir }: { campos: CamposDoLote; aoMudar: (parcial: Partial<Pick<CamposDoLote, 'modo' | 'servico' | 'turno' | 'vaga' | 'ignorarVoluntariado'>>) => void; aoAlternarHistorico: () => void; aoConcluir: () => void }) {
+export function FaixaDoLote({ campos, aoMudar, aoAlternarHistorico, aoAtualizarOMapa, aoConcluir }: { campos: CamposDoLote; aoMudar: (parcial: Partial<Pick<CamposDoLote, 'modo' | 'servico' | 'turno' | 'vaga' | 'ignorarVoluntariado'>>) => void; aoAlternarHistorico: () => void; aoAtualizarOMapa: () => void; aoConcluir: () => void }) {
   const { modo } = campos;
   const texto = `Feitos neste lote: ${campos.feitos}.${campos.resta !== null ? ` Resta da cota: ${campos.resta}.` : ''}`;
   const campo = 'max-md:h-11 md:w-auto md:max-w-56';
@@ -75,6 +77,12 @@ export function FaixaDoLote({ campos, aoMudar, aoAlternarHistorico, aoConcluir }
             </>
           )}
           <BotaoDeAjuda chave="lote" />
+          {/* 6.279: o mapa é lido uma vez por escolha; este botão o lê de novo, para ver o que outra pessoa escalou enquanto isso. Texto e lugar provisórios (a DESIGN decide) */}
+          {modo === 'escalar' && (
+            <Button type="button" variant="secundario" className="max-md:h-11" disabled={campos.atualizandoOMapa} onClick={aoAtualizarOMapa}>
+              {campos.atualizandoOMapa ? 'Atualizando…' : 'Atualizar o mapa'}
+            </Button>
+          )}
           <Button type="button" variant="secundario" aria-pressed={campos.historicoAberto} className="max-md:h-11" onClick={aoAlternarHistorico}>Desfazer</Button>
           <Button type="button" className="max-md:h-11" onClick={aoConcluir}>Concluir</Button>
         </div>

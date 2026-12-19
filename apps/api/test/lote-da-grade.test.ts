@@ -2,6 +2,7 @@ import { mesPorExtenso, MSG_DESCANSO_DO_PJES, type GradeDoMes, type MapaDoLote, 
 import { diasDoMes } from 'dominio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Consulta } from '../src/banco/banco.ts';
+import { fraseDaRecusa } from '../src/cadastros/cota-do-servico.ts';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { mapaDoLote, marcarTravasDoRemover } from '../src/escala/lote.ts';
 import { montarGradeDoMes } from '../src/grade/grade.ts';
@@ -88,7 +89,7 @@ describe('o mapa do lote (GET /escalas/:id/mes/:mes/lote)', () => {
     const { status, corpo } = await mapa('JES', 'A');
     expect(status).toBe(200);
     expect(corpo.servico).toBe('JES');
-    expect(corpo.cota).toEqual({ quantidade: 20, usadas: 1 });
+    expect(corpo.cota).toMatchObject({ quantidade: 20, usadas: 1 });
     // uma célula por militar da seção e por dia do mês
     expect(corpo.celulas).toHaveLength(5 * diasDoMes(mes).length);
     expect(celula(corpo, 'ALFA', dia(5))!.motivo).toBeNull();
@@ -107,7 +108,8 @@ describe('o mapa do lote (GET /escalas/:id/mes/:mes/lote)', () => {
     await alocar('DELTA', 'JES', 'A', dia(8));
     await disponivel('ALFA', dia(9));
     const { corpo } = await mapa('JES', 'A');
-    expect(corpo.cota).toEqual({ quantidade: 1, usadas: 1 });
+    // 6.279: o mapa traz a frase da cota esgotada (a mesma da recusa ao escalar), para a tela travar as livres sozinha quando a cota acabar
+    expect(corpo.cota).toEqual({ quantidade: 1, usadas: 1, fraseEsgotada: fraseDaRecusa('esgotada', { nomeDoServico: 'JES', data: dia(1) }) });
     expect(celula(corpo, 'ALFA', dia(9))!.motivo).toBe(`A cota de JES em ${mesPorExtenso(mes)} acabou. Para escalar mais, aumente a cota na tela Cotas.`);
     // quem já tinha outro motivo continua com o dele
     expect(celula(corpo, 'BRAVO', dia(9))!.motivo).toBe('Não é voluntário PJES');
@@ -345,6 +347,20 @@ describe('o mapa do lote com a vaga e sem o voluntariado (6.187)', () => {
     expect(celula(doMot, 'BRAVO', dia(14))!.motivo).toBe('Motorista, ABT já preenchido');
   });
 
+  // 6.279: o mapa com vaga traz o máximo da função e quantos ocupam a vaga em cada dia, para a tela acertar a vaga cheia sem reler o mapa
+  it('com vaga, o mapa traz o máximo da função e quantos ocupam a vaga em cada dia; sem vaga, não traz', async () => {
+    await limpar();
+    await alocar('JULIET', 'Pronto', 'A', dia(5), { guarnicao_id: abt, funcao_id: chefe });
+    await alocar('ALFA', 'Pronto', 'A', dia(6), { guarnicao_id: abt, funcao_id: motorista });
+    await alocar('DELTA', 'Pronto', 'A', dia(6), { guarnicao_id: abt, funcao_id: motorista });
+    const doChefe = (await naVaga('Pronto', 'A', abt, chefe)).corpo;
+    expect(doChefe.vaga).toEqual({ maximo: 1, ocupados: { [dia(5)]: 1 } });
+    const doMotorista = (await naVaga('Pronto', 'A', abt, motorista)).corpo;
+    expect(doMotorista.vaga).toEqual({ maximo: 3, ocupados: { [dia(6)]: 2 } });
+    const semVaga = (await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${mes}/lote?turnoId=${servico.Pronto!.A}`)).json();
+    expect((await semVaga).vaga).toBeUndefined();
+  });
+
   it('a vaga cheia continua travada para quem só não marcou o voluntariado (Review Focus 5)', async () => {
     await limpar();
     await criarCota(20);
@@ -436,11 +452,11 @@ describe('o lote move para a vaga quem está no turno sem guarnição (6.196)', 
     await disponivel('ECHO', dia(7));
     const id = await solto('ECHO', 'JES', dia(7));
     const mapaDaVaga = await naVaga('JES', motorABT());
-    expect(mapaDaVaga.cota).toEqual({ quantidade: 1, usadas: 1 });
+    expect(mapaDaVaga.cota).toMatchObject({ quantidade: 1, usadas: 1 });
     expect(celula(mapaDaVaga, 'ECHO', dia(7))).toEqual({ militarId: militar.ECHO, data: dia(7), motivo: null, moverAlocacaoId: id });
     expect(celula(mapaDaVaga, 'ALFA', dia(5))!.motivo).toBe(`A cota de JES em ${mesPorExtenso(mes)} acabou. Para escalar mais, aumente a cota na tela Cotas.`);
     expect((await escalar('ECHO', 'JES', 'A', dia(7), motorABT())).status).toBe(201);
-    expect((await naVaga('JES', motorABT())).cota).toEqual({ quantidade: 1, usadas: 1 });
+    expect((await naVaga('JES', motorABT())).cota).toMatchObject({ quantidade: 1, usadas: 1 });
   });
 
   it('a CNH e a vaga cheia continuam travando quem está no turno, com o motivo delas', async () => {

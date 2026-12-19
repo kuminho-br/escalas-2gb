@@ -555,7 +555,7 @@ describe('o restam do mês desconta a sobra que o seguinte já usou (6.200)', ()
     // as distribuídas e o disponível são os do próprio mês; o que janeiro usou vem à parte
     expect(await doJes(DEZ)).toMatchObject({ distribuidas: 2, disponivel: 3, usadaPeloSeguinte: 1 });
     expect(await restamNoDia()).toEqual([0, 3]);
-    expect((await mapaDoLote(api.banco, escalaId, DEZ, turnoJes, api.ids.secao))!.cota).toEqual({ quantidade: 3, usadas: 3 });
+    expect((await mapaDoLote(api.banco, escalaId, DEZ, turnoJes, api.ids.secao))!.cota).toMatchObject({ quantidade: 3, usadas: 3 });
     expect(await jesDoMes(api.banco, api.ids.secao, jes, DEZ)).toEqual({ cota: 3, usados: 2, usadaPeloSeguinte: 1 });
     // e a trava concorda: dezembro não escala mais
     expect(await escalar('A2', DEZ, 22)).toBe(409);
