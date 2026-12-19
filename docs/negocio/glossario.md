@@ -139,7 +139,8 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Permuta | Troca de serviço entre um par de militares, no mesmo mês: os dois serviços trocam de dono, com a vaga. Só vale depois de autorizada pelo gestor no sistema (muda a RN-88); o militar pode pedir pela Minha escala. Gera o documento .docx para o SEI. | Em uso |
 | Minha escala | Os próprios serviços do militar no mês, com quem compõe a guarnição (RN-121). Vai virar uma linha do tempo, em blocos proporcionais à duração. | Em uso; a linha do tempo, Fase 9 |
 | Comparativo de escalas | Até 8 militares no mesmo eixo de horas, um mês por vez, com a busca de quem troca. Substitui a antiga "Escala por militar". | Fase 9 |
-| Escala executada | A escala como foi cumprida, enviada até o dia 5 do mês seguinte. | Fase 9 |
+| Escala executada | O PDF gerado na remessa: a escala do mês como foi cumprida, com a folha final de permutas e alterações, enviada pelo chefe da SB, pelo SEI, até o dia 5 do mês seguinte (RN-177). | Em uso (6.273) |
+| Remessar | O botão que leva a escala já terminada ao estado "remessada": trava a escala, guarda o número do SEI e gera a escala executada. Só o administrador desfaz. | Em uso (6.273) |
 
 ## Cotas e voluntariado
 
