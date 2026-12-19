@@ -8,7 +8,7 @@ import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { mover } from '@/api/escala-do-mes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
-import { daFaixaDoPego, deGravado, inverter, motivoDeNaoCaber, MSG_EMENDA, nTurnos, planoDaTroca, type Alvo, type Pegavel } from '@/lib/dar-funcao';
+import { daFaixaDoPego, deGravado, inverter, motivoDoAlvo, MSG_BLOCO_DIFERENTE, nTurnos, planoDaTroca, type Alvo, type Pegavel } from '@/lib/dar-funcao';
 import { sentir } from '@/lib/sensacao';
 import { pedeMenosMovimento } from '@/lib/transicao-login/regra';
 import { cn } from '@/lib/utils';
@@ -133,10 +133,10 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       return;
     }
     // não cabe (a regra de sempre): a vaga treme e a tela diz o motivo; nada se move
-    const motivo = motivoDeNaoCaber(p, a);
+    const motivo = motivoDoAlvo(p, a);
     if (motivo) {
       marcar('recusa', chaveDoLugar(a));
-      setRecado({ texto: motivo === MSG_EMENDA ? motivo : `${p.nome} não cabe nesta vaga: ${minuscula(motivo)}.` });
+      setRecado({ texto: motivo.endsWith('.') ? motivo : `${p.nome} não cabe nesta vaga: ${minuscula(motivo)}.` });
       if (modoRef.current === 'arrastar') limpar();
       return;
     }
@@ -145,7 +145,13 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       limpar();
       return;
     }
-    void executar([{ alocacaoId: p.alocacaoId, de: deGravado(p), para: { guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId } }], `${p.nome} foi para ${a.lugar}.`, chaveDoLugar(a));
+    const para = { guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId };
+    // o bloco de quem emenda turnos (6.267) vai inteiro: um movimento por turno, numa operação só; o Desfazer devolve todos
+    if (p.alocacoes) {
+      void executar(p.alocacoes.map((t) => ({ alocacaoId: t.alocacaoId, de: deGravado(p), para })), `${p.nome} foi para ${a.lugar} nos ${nTurnos(p.alocacoes.length)} turnos.`, chaveDoLugar(a));
+      return;
+    }
+    void executar([{ alocacaoId: p.alocacaoId, de: deGravado(p), para }], `${p.nome} foi para ${a.lugar}.`, chaveDoLugar(a));
   };
 
   const soltarNaLista = (f: Faixa) => {
@@ -258,7 +264,8 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       const ativo = g.ativo;
       const alvo = ativo ? destinoSob(ev.clientX, ev.clientY) : null;
       const f = g.fantasma;
-      if (f && alvo?.destino.tipo === 'vaga' && motivoDeNaoCaber(g.p, alvo.destino.alvo) && typeof f.animate === 'function' && !pedeMenosMovimento()) {
+      const naoServe = alvo?.destino.tipo === 'vaga' && motivoDoAlvo(g.p, alvo.destino.alvo);
+      if (f && naoServe && typeof f.animate === 'function' && !pedeMenosMovimento()) {
         g.fantasma = null; // quem a tira é a volta, e não o fim do gesto
         const volta = f.animate(
           [{ left: f.style.left, top: f.style.top }, { left: `${origem.left + origem.width / 2}px`, top: `${origem.top + origem.height / 2}px` }],
@@ -313,11 +320,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       {pego && modo === 'tocar' && (
         <div role="status" className="fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-x-4 gap-y-2 rounded-controle bg-tinta px-4 py-2 text-corpo text-superficie shadow-por-cima">
           <p className="min-w-0">
-            {pego.soSemFuncao ? (
-              <>Para tirar a função de <b>{pego.nome}</b> dos {nTurnos(pego.alocacoes?.length ?? 2)} turnos, escolha "Alocados sem função".</>
-            ) : (
-              <>Escolha a vaga para <b>{pego.nome}</b> ({textoFaixa(pego.inicio, pego.fim)}). As vagas onde ele cabe estão acesas.</>
-            )}
+            Escolha a vaga para <b>{pego.nome}</b> ({textoFaixa(pego.inicio, pego.fim)}). As vagas onde ele cabe estão acesas.
           </p>
           {barraExtra?.(pego, cancelar)}
           <Button type="button" variant="secundario" size="sm" onClick={cancelar}>Cancelar</Button>
@@ -426,13 +429,14 @@ export function AlvoDaVaga({ alvo, children, className, style }: { alvo: Alvo; c
   const { registrar } = d;
   useEffect(() => registrar(chave, { tipo: 'vaga', alvo }), [registrar, chave, alvo]);
   const p = d.pego;
-  const motivo = p ? motivoDeNaoCaber(p, alvo) : null;
+  const motivo = p ? motivoDoAlvo(p, alvo) : null;
   const origem = !!p && (mesmoLugar(p, alvo) || alvo.ocupante?.alocacaoId === p.alocacaoId);
   const estado = !p ? undefined : origem ? 'origem' : motivo ? 'nao' : alvo.ocupante ? 'troca' : 'cabe';
   // com alguém pego, o clique na vaga solta: a captura segura o clique antes do botão "Escolher militar" de dentro. Na ocupada que não serve, o clique segue para a placa (troca quem está pego)
   const aoClicarNaCaptura = (e: MouseEvent) => {
     if (!p || estado === 'origem' || d.clicouDepoisDeArrastar()) return;
-    if (estado === 'nao' && alvo.ocupante) return;
+    // na ocupada que não serve o clique segue para a placa; a do bloco diferente (6.267) é a que treme e diz por quê
+    if (estado === 'nao' && alvo.ocupante && motivo !== MSG_BLOCO_DIFERENTE) return;
     e.stopPropagation();
     e.preventDefault();
     // na vaga que recusa, `soltarNaVaga` faz a vaga tremer e diz por quê (nada se move e a pessoa continua com o militar pego)

@@ -2,7 +2,7 @@ import type { CardDaGuarnicao, DiaDaEscala, EscalaDoMes, EscalaVisivel, FaixaDoD
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { mesPorExtenso } from 'contratos';
+import { mesPorExtenso, somarMeses } from 'contratos';
 import { mesAtual } from '@/lib/meses';
 import { abrir, EU_EXEMPLO, escolherNaArvore, simularApi } from './apoio';
 
@@ -14,7 +14,7 @@ const UNIDADES: UnidadeDaConsulta[] = [
   { id: 'u-gb', sigla: '2º GB', nivel: 3, maeId: null }, { id: 'u-divop', sigla: 'DivOp', nivel: 4, maeId: 'u-gb' }, { id: 'u-1sb', sigla: '1ª SB', nivel: 5, maeId: 'u-divop' }, { id: 'u-3gb', sigla: '3º GB', nivel: 3, maeId: null },
 ];
 const visivel = (escalaId: string, nome: string, unidadeId: string, unidadeSigla: string, extra: Partial<EscalaVisivel> = {}): EscalaVisivel => ({
-  escalaId, nome, unidadeId, unidadeSigla, mes: MES, estado: 'publicada', emRetificacao: false, em: '2026-11-20T15:00:00.000Z', dosOficiais: false, ...extra,
+  escalaId, nome, unidadeId, unidadeSigla, mes: MES, estado: 'publicada', emRetificacao: false, em: '2026-11-20T15:00:00.000Z', dosOficiais: false, prazoDaRemessa: `${somarMeses(MES, 1)}-05`, ...extra,
 });
 const ESCALAS: EscalaVisivel[] = [
   visivel('e1', 'Ordinário', 'u-1sb', '1ª SB', { estado: 'previa' }),

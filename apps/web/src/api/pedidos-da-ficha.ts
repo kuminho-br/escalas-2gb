@@ -15,8 +15,8 @@ export const darCiente = (campoId: string) => pedir<null>('POST', `/api/eu/ficha
 export const consultaFilaDePedidos = (unidadeId: string) =>
   queryOptions({ queryKey: ['pedidos-da-ficha', unidadeId], queryFn: () => pedir<PedidoNaFila[]>('GET', `/api/unidades/${unidadeId}/pedidos-da-ficha`) });
 /** A decisão leva o valor que a tela mostrava: se o militar mudou o pedido enquanto a pessoa olhava a fila, o servidor recusa (409) e a fila é lida de novo. */
-export const decidirCampo = (campoId: string, acao: 'aprovar' | 'recusar', valor: unknown, motivo?: string) =>
-  pedir<PedidoDaFicha>('POST', `/api/pedidos-da-ficha/campos/${campoId}/${acao}`, acao === 'recusar' ? { motivo, valor } : { valor });
+export const decidirCampo = (campoId: string, acao: 'aprovar' | 'recusar', valor: unknown, motivo?: string, processo?: string) =>
+  pedir<PedidoDaFicha>('POST', `/api/pedidos-da-ficha/campos/${campoId}/${acao}`, acao === 'recusar' ? { motivo, valor } : processo === undefined ? { valor } : { valor, processo });
 
 /** "Assumir" e "Largar" a análise de um campo (6.127): só um sinal para o setor ("Em análise por … desde …"), sem trava. Devolvem o pedido na forma da fila. */
 export const assumirAnalise = (campoId: string) => pedir<PedidoNaFila>('POST', `/api/pedidos-da-ficha/campos/${campoId}/assumir`);

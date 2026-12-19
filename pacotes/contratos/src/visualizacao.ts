@@ -8,8 +8,8 @@ import type { EstadoDaEscala } from './escala-do-mes.ts';
 /** O que se vê de uma escala fora do rascunho. */
 export type EstadoVisivel = Exclude<EstadoDaEscala, 'rascunho'>;
 
-/** Uma escala que a conta pode ver num mês. `unidadeId` serve para escolher a unidade pela árvore; `dosOficiais`: é a escala de rodada de cotas dos oficiais; `em`: quando passou para o estado de agora (ISO em UTC). */
-export type EscalaVisivel = { escalaId: string; nome: string; unidadeId: string; unidadeSigla: string; mes: string; estado: EstadoVisivel; emRetificacao: boolean; em: string; dosOficiais: boolean };
+/** Uma escala que a conta pode ver num mês. `unidadeId` serve para escolher a unidade pela árvore; `dosOficiais`: é a escala de rodada de cotas dos oficiais; `em`: quando passou para o estado de agora (ISO em UTC); `prazoDaRemessa` (6.274, 'aaaa-mm-dd'): o dia-limite da remessa no mês seguinte, pelo parâmetro da unidade da linha (só aviso). */
+export type EscalaVisivel = { escalaId: string; nome: string; unidadeId: string; unidadeSigla: string; mes: string; estado: EstadoVisivel; emRetificacao: boolean; em: string; dosOficiais: boolean; prazoDaRemessa: string };
 
 /** Um serviço do militar numa escala que não é rascunho. `composicao` é a guarnição daquele turno (vazia quando ele está sem guarnição); `eu` marca o próprio militar; `estado` e `emRetificacao` dizem em que pé está a escala. */
 export type MeuServico = {

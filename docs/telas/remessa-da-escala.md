@@ -30,3 +30,12 @@ Depois de remessada, só o administrador altera a escala.
 
 - A barra diz "Remessada em dd/mm por POSTO NOME. Só o administrador altera." e, embaixo, **Processo SEI: …** ou "Sem número do SEI". **Alterar** (o gestor) abre o campo na própria linha, com Salvar e Cancelar. Corrigir o número não destrava a escala nem desatualiza os PDFs.
 - **Desfazer a remessa** (só o administrador) abre uma janela com a justificativa (pelo menos 10 letras). A escala volta a ficar publicada (ou retificada), a remessa antiga fica guardada com o SEI, e o PDF da executada continua no histórico. Na escala dos oficiais, o mês reabre.
+
+## Vista de cima
+
+Em **Escalas da corporação**, num mês que já terminou (a partir do dia 1º do mês seguinte), uma linha logo abaixo de "Mês" e "Escalas da unidade" diz quantas escalas foram remessadas: "Remessadas: 5 de 8 · faltam 3 (prazo 05/01)". A conta é das escalas que a lista mostra para a unidade escolhida e as de baixo (sem filtro, todas as que a conta vê): uma linha por unidade, e a escala que desce para uma unidade de baixo conta uma vez em cada uma. O prazo é o menor entre elas e, depois dele, a linha muda de tom (só aviso). Com tudo remessado, a linha diz só "Remessadas: 8 de 8".
+
+- **Só as que faltam remessar:** a caixa ao lado esconde as remessadas; a linha continua contando o conjunto todo. Trocar de mês desliga a caixa.
+- **Não publicada:** a escala que ficou em prévia depois do fim do mês leva essa etiqueta, no lugar de "Prévia": falta publicar e remessar.
+- No mês corrente ou futuro, nada disso aparece.
+

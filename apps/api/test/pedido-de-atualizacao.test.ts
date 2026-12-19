@@ -92,6 +92,9 @@ describe('o pedido do militar', () => {
     expect((await pedir(p, [{ secao: 'contato', campo: 'nomeGuerra', valor: 'X' }])).status).toBe(400);
     expect((await pedir(p, [{ secao: 'identificacao', campo: 'matricula', valor: '999999-9' }])).status).toBe(400);
     expect((await pedir(p, [{ secao: 'identificacao', campo: 'voluntarioPjes', valor: true }])).status).toBe(400);
+    // 6.272: só a seção Voluntariado pede o voluntário PJES, e o processo não é campo do pedido
+    expect((await pedir(p, [{ secao: 'habilitacoes', campo: 'voluntarioPjes', valor: true }])).status).toBe(400);
+    expect((await pedir(p, [{ secao: 'voluntariado', campo: 'voluntarioPjesProcesso', valor: '2026.1' }])).status).toBe(400);
     expect((await pedir(p, [{ secao: 'lotacao', campo: 'unidadeId', valor: 'x' }])).status).toBe(400);
     expect((await pedir(p, [])).status).toBe(400);
   });

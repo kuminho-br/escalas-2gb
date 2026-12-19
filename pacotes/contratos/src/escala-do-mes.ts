@@ -294,11 +294,15 @@ export const VagaDoMovimento = z.object({ guarnicaoId: Id, funcaoId: Id });
 export const Movimento = z
   .object({ alocacaoId: Id, de: VagaDoMovimento.nullable(), para: VagaDoMovimento.nullable() })
   .refine((m) => JSON.stringify(m.de) !== JSON.stringify(m.para), 'Nada para mover.');
-/** O máximo de movimentos num pedido (6.97): o trecho que emenda mais turnos do que isso não se pega (6.99). */
-export const MAX_MOVIMENTOS = 4;
+/** O máximo de movimentos num pedido (6.267): a troca de dois blocos emendados leva um movimento por turno de cada lado (4 + 4). */
+export const MAX_MOVIMENTOS = 8;
+/** O máximo de turnos de um trecho que emenda (6.99): quem emenda mais turnos do que isso não se pega, e a dica manda mover um turno por vez. */
+export const MAX_TURNOS_DO_TRECHO = 4;
+/** A troca de dois blocos emendados só vale se os dois ocupam os mesmos turnos (6.267): a tela e o servidor dizem a mesma frase. */
+export const MSG_BLOCO_DIFERENTE = 'Ele não ocupa o mesmo bloco; tire-o da vaga antes.';
 /**
- * De um a quatro movimentos, numa operação só: a troca de dois é uma operação, e o trecho de quem emenda turnos (6.97) leva um movimento por alocação dele. O Desfazer manda os mesmos
- * movimentos com `de` e `para` trocados.
+ * De um a oito movimentos, numa operação só: a troca de dois é uma operação, e quem emenda turnos (6.97) leva um movimento por alocação dele, na troca de blocos (6.267) dos dois lados.
+ * O Desfazer manda os mesmos movimentos com `de` e `para` trocados.
  */
 export const Movimentos = z
   .object({ movimentos: z.array(Movimento).min(1).max(MAX_MOVIMENTOS), justificativa: Justificativa })

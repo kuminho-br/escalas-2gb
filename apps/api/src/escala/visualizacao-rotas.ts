@@ -1,6 +1,7 @@
 // A visualização de escalas para a corporação (fases 7.3 e 7.3.1): a lista do mês, a escala em leitura, o registro das alterações no passado e a escala do próprio militar. Quem vê cada
 // estado está em `visibilidade.ts`; não toca nas camadas de visão da "escala em montagem": o rascunho continua só de quem já via.
-import { Data, Id, LIMITE_DE_PROXIMOS, Mes, mesParaData, PedidoDeDocumento, type DocumentoNoHistorico, type EscalaDoMes, type EscalaVisivel, type MeuServico, type MinhaEscala, type ProximosServicos } from 'contratos';
+import { Data, Id, LIMITE_DE_PROXIMOS, Mes, mesParaData, PedidoDeDocumento, somarMeses, type DocumentoNoHistorico, type EscalaDoMes, type EscalaVisivel, type MeuServico, type MinhaEscala, type ProximosServicos } from 'contratos';
+import { parametroEmVigorDasUnidades } from '../cadastros/configuracoes.ts';
 import { Hono } from 'hono';
 import { porSigla } from '../arvore.ts';
 import { CADASTRO, exigirSessao, recusaDePapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -143,12 +144,12 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     // pela sigla da unidade e, dentro dela, pelo nome (a ordem estável guarda a do banco)
     rows.sort((a, b) => porSigla(a.sigla, b.sigla));
     const pode = visibilidadeDoMes(dep.banco, c.get('usuarioId'), mes);
-    const lista: EscalaVisivel[] = [];
-    for (const x of rows) {
-      if (await pode({ id: x.id, unidadeId: x.unidade_id, dosOficiais: x.oficiais, estado: x.estado })) {
-        lista.push({ escalaId: x.id, nome: x.nome, unidadeId: x.unidade_id, unidadeSigla: x.sigla, mes, estado: x.estado, emRetificacao: x.em_retificacao, em: x.em, dosOficiais: x.oficiais });
-      }
-    }
+    const abertas: typeof rows = [];
+    for (const x of rows) if (await pode({ id: x.id, unidadeId: x.unidade_id, dosOficiais: x.oficiais, estado: x.estado })) abertas.push(x);
+    // 6.274: o prazo da remessa de cada linha (o dia-limite do mês seguinte, pelo parâmetro da unidade, herdado de cima): uma leitura só para todas as unidades da lista, e nenhuma com a lista vazia
+    const dias = abertas.length ? await parametroEmVigorDasUnidades(dep.banco, [...new Set(abertas.map((x) => x.unidade_id))], 'REMESSA_DIA_LIMITE', mes) : new Map();
+    const proximo = somarMeses(mes, 1);
+    const lista: EscalaVisivel[] = abertas.map((x) => ({ escalaId: x.id, nome: x.nome, unidadeId: x.unidade_id, unidadeSigla: x.sigla, mes, estado: x.estado, emRetificacao: x.em_retificacao, em: x.em, dosOficiais: x.oficiais, prazoDaRemessa: `${proximo}-${String(Number(dias.get(x.unidade_id))).padStart(2, '0')}` }));
     return c.json(lista);
   });
 

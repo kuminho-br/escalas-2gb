@@ -10,7 +10,8 @@ let dinter: string;
 let doSb1: Pessoa;
 let doSb2: Pessoa;
 let seq = 0;
-const TODAS = ['identificacao', 'contato', 'dados_pessoais', 'habilitacoes'];
+// 6.272: a seção Voluntariado entra na lista (liberada por padrão)
+const TODAS = ['identificacao', 'contato', 'dados_pessoais', 'habilitacoes', 'voluntariado'];
 
 async function militarEm(unidade: string): Promise<Pessoa> {
   seq++;
@@ -36,7 +37,7 @@ afterAll(async () => {
 });
 
 describe('as seções que o militar edita', () => {
-  it('sem nenhuma configuração, o padrão: Identificação, Contato, Dados pessoais e Habilitações vêm marcadas', async () => {
+  it('sem nenhuma configuração, o padrão: Identificação, Contato, Dados pessoais, Habilitações e Voluntariado vêm marcadas', async () => {
     expect((await meu(doSb1)).secoesEditaveis).toEqual(TODAS);
     const lista = await lerConfig(api.ids.gb);
     expect(lista.map((s) => s.secao)).toEqual(TODAS);
@@ -50,13 +51,13 @@ describe('as seções que o militar edita', () => {
     const naSb1 = await lerConfig(api.ids.secao);
     expect(de(naSb1, 'contato')).toMatchObject({ editavel: false, origem: 'herdada', deUnidade: '2º GB' });
     expect(de(naSb1, 'identificacao')).toMatchObject({ editavel: true, origem: 'padrao' });
-    expect((await meu(doSb1)).secoesEditaveis).toEqual(['identificacao', 'dados_pessoais', 'habilitacoes']);
-    expect((await meu(doSb2)).secoesEditaveis).toEqual(['identificacao', 'dados_pessoais', 'habilitacoes']);
+    expect((await meu(doSb1)).secoesEditaveis).toEqual(['identificacao', 'dados_pessoais', 'habilitacoes', 'voluntariado']);
+    expect((await meu(doSb2)).secoesEditaveis).toEqual(['identificacao', 'dados_pessoais', 'habilitacoes', 'voluntariado']);
     // a 1ª SB marca de volta a sua: vence a do 2º GB, só para ela
     expect((await marcar('gestorGb', api.ids.secao, 'contato', true)).status).toBe(200);
     expect(de(await lerConfig(api.ids.secao), 'contato')).toMatchObject({ editavel: true, origem: 'propria' });
     expect((await meu(doSb1)).secoesEditaveis).toEqual(TODAS);
-    expect((await meu(doSb2)).secoesEditaveis).toEqual(['identificacao', 'dados_pessoais', 'habilitacoes']);
+    expect((await meu(doSb2)).secoesEditaveis).toEqual(['identificacao', 'dados_pessoais', 'habilitacoes', 'voluntariado']);
   });
 
   it('a mais próxima de cada seção vale, seção por seção (a do 2º GB e a da DInter/1 se misturam)', async () => {
@@ -67,7 +68,7 @@ describe('as seções que o militar edita', () => {
     const naSb1 = await lerConfig(api.ids.secao);
     expect(de(naSb1, 'habilitacoes')).toMatchObject({ editavel: false, origem: 'herdada' });
     expect(de(naSb1, 'dados_pessoais')).toMatchObject({ editavel: true, origem: 'herdada', deUnidade: '2º GB' });
-    expect((await meu(doSb1)).secoesEditaveis).toEqual(['identificacao', 'contato', 'dados_pessoais']);
+    expect((await meu(doSb1)).secoesEditaveis).toEqual(['identificacao', 'contato', 'dados_pessoais', 'voluntariado']);
     await api.banco.query('delete from secao_editavel');
   });
 
