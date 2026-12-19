@@ -2,7 +2,7 @@
 
 O diagrama entidade-relacionamento do banco do sistema: tabelas, colunas e chaves, tirados das próprias migrações. Mostra o schema `public`; o espelho do Laboratório (schema `laboratorio`) repete as mesmas tabelas. O que cada tabela significa fica no [esquema do banco](../superpowers/specs/2026-11-16-esquema-banco.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0114_situacao_dos_modulos.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0121_pedido_do_voluntariado.sql`. Não edite à mão: rode o script de novo.
 
 ## Como ler
 
@@ -14,14 +14,14 @@ Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0
 
 | Bloco | Tabelas | Relações |
 |---|---|---|
-| [Estrutura, contas e acesso](estrutura.md) | 22 | 30 |
-| [Militar (Pecúlio)](militar.md) | 19 | 33 |
-| [Cadastros da escala](cadastros.md) | 20 | 33 |
-| [Montagem da escala](montagem.md) | 17 | 71 |
+| [Estrutura, contas e acesso](estrutura.md) | 22 | 32 |
+| [Militar (Pecúlio)](militar.md) | 19 | 34 |
+| [Cadastros da escala](cadastros.md) | 22 | 40 |
+| [Montagem da escala](montagem.md) | 20 | 80 |
 | [Escala dos oficiais](oficiais.md) | 6 | 14 |
-| [Comunicação, instrução e enquete](comunicacao.md) | 30 | 80 |
+| [Comunicação, instrução e enquete](comunicacao.md) | 32 | 94 |
 | [Ocorrências](ocorrencias.md) | 14 | 31 |
 | [Laboratório](laboratorio.md) | 3 | 3 |
-| [Visão geral](geral.md) | 129 | 295 |
+| [Visão geral](geral.md) | 138 | 328 |
 
 O agrupamento fica em [blocos.json](../ferramentas/der/blocos.json). A página publicada, com os mesmos diagramas e botões para copiar o Mermaid, está em [Páginas publicadas](../LEIAME.md#páginas-publicadas).

@@ -1,12 +1,12 @@
 # DER: Montagem da escala
 
-O que o escalante lança no mês: alocações, acúmulos, as funções padrão do Pronto e remoções, o estado da escala, o registro das alterações, o voluntariado, as permutas e os documentos gerados.
+O que o escalante lança no mês: alocações, acúmulos, as funções padrão do Pronto e remoções, o estado da escala, o registro das alterações, o voluntariado, as permutas, os documentos gerados, a remessa da escala e a exportação para o ESE.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0114_situacao_dos_modulos.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0121_pedido_do_voluntariado.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (17):** `alocacao`, `alocacao_acumulo`, `alocacao_acumulo_retirado`, `funcao_padrao`, `funcao_padrao_acumulo`, `funcao_padrao_mes`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_lancamento`, `marca_de_blocos`, `permuta`, `permuta_item`, `oferta_de_permuta`, `resposta_a_oferta`, `modelo_impressao`, `documento_gerado`.
+- **Tabelas do bloco (20):** `alocacao`, `alocacao_acumulo`, `alocacao_acumulo_retirado`, `funcao_padrao`, `funcao_padrao_acumulo`, `funcao_padrao_mes`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_lancamento`, `marca_de_blocos`, `permuta`, `permuta_item`, `oferta_de_permuta`, `resposta_a_oferta`, `modelo_impressao`, `documento_gerado`, `escala_remessa`, `ese_exportacao`, `ese_exportacao_linha`.
 - **De outros blocos, só como caixa:** `escala`, `funcao`, `guarnicao`, `militar`, `servico`, `turno`, `unidade`, `usuario`.
-- **Relações:** 71. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 80. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -196,6 +196,45 @@ erDiagram
         text titulo
         jsonb previas
     }
+    escala_remessa {
+        uuid id PK
+        uuid escala_id FK
+        uuid unidade_id FK
+        date mes
+        text sei
+        text estado_antes
+        uuid remessada_por FK
+        timestamptz remessada_em
+        uuid desfeita_por FK
+        timestamptz desfeita_em
+    }
+    ese_exportacao {
+        uuid id PK
+        uuid escala_id FK
+        uuid unidade_id FK
+        date mes
+        text tipo
+        text estado_da_escala
+        timestamptz feita_em
+        uuid feita_por FK
+        uuid base_id FK
+        int4 incluir
+        int4 tirar
+    }
+    ese_exportacao_linha {
+        uuid exportacao_id FK
+        text acao
+        date dia
+        text ome
+        text ponto_base
+        text grupo
+        text lancamento
+        text turno
+        text categoria
+        text funcao
+        text matricula
+        uuid alocacao_id
+    }
     escala
     funcao
     guarnicao
@@ -225,6 +264,15 @@ erDiagram
     escala ||--o{ escala_estado : "escala_id"
     usuario |o--o{ escala_estado : "mudou_por"
     unidade ||--o{ escala_estado : "unidade_id"
+    usuario |o--o{ escala_remessa : "desfeita_por"
+    escala ||--o{ escala_remessa : "escala_id"
+    usuario ||--o{ escala_remessa : "remessada_por"
+    unidade ||--o{ escala_remessa : "unidade_id"
+    ese_exportacao |o--o{ ese_exportacao : "base_id"
+    escala ||--o{ ese_exportacao : "escala_id"
+    usuario ||--o{ ese_exportacao : "feita_por"
+    unidade ||--o{ ese_exportacao : "unidade_id"
+    ese_exportacao ||--o{ ese_exportacao_linha : "exportacao_id"
     escala ||--o{ funcao_padrao : "escala_id"
     funcao ||--o{ funcao_padrao : "funcao_id"
     guarnicao ||--o{ funcao_padrao : "guarnicao_id"

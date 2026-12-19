@@ -2,7 +2,7 @@
 
 16/11/2026 · v0.1 · parte do design (`2026-11-16-migracao-design.md`)
 
-Toda tabela criada até a `0087_mural_de_permutas.sql` tem seção (08/12/2026). Nas seções antigas, colunas acrescentadas, mudadas ou tiradas depois podem não estar descritas; o diagrama gerado mostra o que vale.
+Toda tabela criada até a `0121_pedido_do_voluntariado.sql` tem seção (19/12/2026). Nas seções antigas, colunas acrescentadas, mudadas ou tiradas depois podem não estar descritas; o diagrama gerado mostra o que vale.
 
 Ponto de partida: o "ER proposto" do documento *Modelo ER — Sistema de Escalas 2º GB* (v0.8). Acréscimos: unidades em árvore, rastreio (lotação, equipe e jornada com vigência), vínculo de militar externo, usuários e papéis, modelos de impressão, documentos gerados e auditoria. Também entram as mudanças vindas dos esboços de tela (versão 12), que ainda podem mudar.
 
@@ -19,18 +19,19 @@ Ponto de partida: o "ER proposto" do documento *Modelo ER — Sistema de Escalas
 
 ## Diagrama
 
-O diagrama entidade-relacionamento fica em [docs/der/](../../der/LEIAME.md), gerado das migrações por `docs/ferramentas/der/gerar-der.mjs` e sempre em dia com a última delas: um desenho por bloco (estrutura, militar, cadastros, montagem, oficiais, comunicação e laboratório) e a visão geral. Este documento e os da pasta ao lado guardam o sentido de cada tabela.
+O diagrama entidade-relacionamento fica em [docs/der/](../../der/LEIAME.md), gerado das migrações por `docs/ferramentas/der/gerar-der.mjs` e sempre em dia com a última delas: um desenho por bloco (estrutura, militar, cadastros, montagem, oficiais, comunicação, ocorrências e laboratório) e a visão geral. Este documento e os da pasta ao lado guardam o sentido de cada tabela.
 
 ## Onde está cada tabela
 
 | Assunto | Tabelas |
 |---|---|
-| [Estrutura, pessoas e acesso](2026-11-16-esquema-banco/estrutura-e-pessoas.md) | unidade, militar, equipe, rastreio, afastamento, usuario, papel_usuario, competencia, pedido de atualização, código de acesso… |
-| [Serviços, guarnições e escalas](2026-11-16-esquema-banco/cadastros-e-escalas.md) | servico, turno, funcao, guarnicao, escala, ciclo do Pronto, trava, mudança de cima |
-| [A montagem do mês](2026-11-16-esquema-banco/mes.md) | cota, alocacao, remocao, permuta e mural, voluntariado, disponibilidade, meta, estado da escala |
+| [Estrutura, pessoas e acesso](2026-11-16-esquema-banco/estrutura-e-pessoas.md) | unidade, militar, equipe, rastreio, afastamento, usuario, papel_usuario, competencia, pedido de atualização, código de acesso, situação dos módulos… |
+| [Serviços, guarnições e escalas](2026-11-16-esquema-banco/cadastros-e-escalas.md) | servico, turno, funcao, guarnicao, escala, ciclo do Pronto, trava, mudança de cima, catálogo do ESE |
+| [A montagem do mês](2026-11-16-esquema-banco/mes.md) | cota, alocacao, remocao, permuta e mural, voluntariado, disponibilidade, meta, estado da escala, funções padrão, remessa, exportação para o ESE |
 | [A escala dos oficiais](2026-11-16-esquema-banco/oficiais.md) | oficiais_* e dia_vermelho |
 | [Avisos, missões, publicações e outros](2026-11-16-esquema-banco/comunicacao.md) | aviso, publicacao, arquivo, links, missao, nota do militar, ajuda, enquete |
-| [Instrução, quiz e Laboratório](2026-11-16-esquema-banco/instrucao-e-laboratorio.md) | instrucao_*, quiz_*, ferramenta em teste; o espelho `laboratorio` |
+| [Instrução, quiz e Laboratório](2026-11-16-esquema-banco/instrucao-e-laboratorio.md) | instrucao_*, acervo_*, quiz_*, ferramenta em teste; o espelho `laboratorio` |
+| [Ocorrências](2026-11-16-esquema-banco/ocorrencias.md) | ocorrencia_*, municipio, despacho, guarnição baixada |
 | Aqui embaixo | parametro, feriado, modelo_impressao, documento_gerado, auditoria e as tabelas que saíram |
 
 ## Configurações e documentos
@@ -107,10 +108,11 @@ Cada publicação e cada retificação ficam guardadas.
 
 ## Tabelas que saíram
 
-### convite, lotacao e oficiais_turno
+### convite, lotacao, oficiais_turno e quiz_tema
 
 - **`convite`:** o convite de acesso por link; apagada na `0025_contas_e_papeis` (hoje o acesso é por código ou senha provisória).
 - **`lotacao`:** virou [`rastreio`](2026-11-16-esquema-banco/estrutura-e-pessoas.md) na `0023_rastreio_e_cnh`.
+- **`quiz_tema`:** saiu na `0115_acervo`; o baralho passou a ficar numa pasta do [acervo](2026-11-16-esquema-banco/instrucao-e-laboratorio.md).
 - **`oficiais_turno`:** os lugares da escala dos oficiais viraram alocações comuns na `0036_oficiais_escala_comum`.
 
 ## Mudanças em relação ao ER proposto (v0.8)

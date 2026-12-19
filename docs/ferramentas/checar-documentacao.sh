@@ -77,8 +77,13 @@ achou=0
 for f in $(git ls-files -co --exclude-standard 'docs/*.md' 'docs/*.html' 'docs/**/*.md' 'docs/**/*.html'); do
   rel=${f#docs/}; [ "$rel" = LEIAME.md ] && continue
   grep -qF "$rel" docs/LEIAME.md && continue
-  d=$(dirname "$f")
-  if [ "$d" != docs ] && [ -f "$d/LEIAME.md" ] && grep -qF "$(basename "$f")" "$d/LEIAME.md"; then continue; fi
+  # vale também o LEIAME de uma pasta acima (o caminho escrito a partir dela)
+  d=$(dirname "$f"); ok=0
+  while [ "$d" != docs ] && [ "$d" != . ]; do
+    if [ -f "$d/LEIAME.md" ] && [ "$f" != "$d/LEIAME.md" ] && grep -qF "${f#"$d"/}" "$d/LEIAME.md"; then ok=1; break; fi
+    d=$(dirname "$d")
+  done
+  [ $ok = 1 ] && continue
   alerta "fora do índice: \`$f\`"; achou=1
 done
 for m in $mds; do
@@ -86,7 +91,7 @@ for m in $mds; do
   sed 's/`[^`]*`//g' "$m" | grep -oE '\]\([^)#]+' | sed 's/^](//' | grep -vE '^(http|mailto)' | while read -r p; do [ -e "$d/$p" ] || echo "$m: $p"; done
 done > "$corpo.q"
 if [ -s "$corpo.q" ]; then achou=1; while read -r l; do alerta "link quebrado em $l"; done < "$corpo.q"; fi
-[ $achou = 0 ] && echo "Todos os documentos estão no índice (ou no LEIAME da pasta) e os links funcionam."
+[ $achou = 0 ] && echo "Todos os documentos estão no índice (ou no LEIAME de uma pasta acima) e os links funcionam."
 rm -f "$corpo.q"
 } >> "$corpo"
 

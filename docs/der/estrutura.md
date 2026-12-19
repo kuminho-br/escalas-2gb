@@ -2,11 +2,11 @@
 
 A árvore de unidades e o que cada unidade recebe por competência; contas, sessões, níveis de acesso e o que cada camada vê; as configurações herdadas de cima e a auditoria.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0114_situacao_dos_modulos.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0121_pedido_do_voluntariado.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (22):** `unidade`, `tipo_unidade`, `competencia`, `parametro`, `feriado`, `usuario`, `conta`, `sessao`, `verificacao`, `codigo_de_acesso`, `pedido_de_codigo`, `papel_usuario`, `acesso_a_modulo`, `modulo_situacao`, `modulo_liberado`, `trafego_por_rota`, `visao_bloco`, `trava`, `mudanca_de_cima`, `aviso_de_mudanca`, `adaptacao_guardada`, `auditoria`.
-- **De outros blocos, só como caixa:** `militar`.
-- **Relações:** 30. A legenda está no [índice do DER](LEIAME.md).
+- **De outros blocos, só como caixa:** `ese_item`, `militar`.
+- **Relações:** 32. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -29,6 +29,8 @@ erDiagram
         numeric latitude
         numeric longitude
         bool atua_em_qualquer_lugar
+        uuid ese_ome_id FK
+        uuid ese_ponto_base_id FK
     }
     tipo_unidade {
         text codigo PK
@@ -223,6 +225,7 @@ erDiagram
         jsonb antes
         jsonb depois
     }
+    ese_item
     militar
     usuario ||--o{ acesso_a_modulo : "usuario_id"
     mudanca_de_cima ||--o{ adaptacao_guardada : "mudanca_id"
@@ -251,6 +254,8 @@ erDiagram
     usuario ||--o{ trava : "marcada_por"
     usuario |o--o{ trava : "retirada_por"
     unidade ||--o{ trava : "unidade_id"
+    ese_item |o--o{ unidade : "ese_ome_id"
+    ese_item |o--o{ unidade : "ese_ponto_base_id"
     unidade |o--o{ unidade : "mae_id"
     tipo_unidade ||--o{ unidade : "tipo"
     militar ||--o{ usuario : "militar_id"

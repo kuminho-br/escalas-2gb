@@ -1,11 +1,16 @@
 # DER: visão geral
 
-Todas as 129 tabelas e as 295 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 138 tabelas e as 328 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0114_situacao_dos_modulos.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0121_pedido_do_voluntariado.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
+    acervo_espalhado
+    acervo_material
+    acervo_nome_adaptado
+    acervo_pasta
+    acervo_trava
     acesso_a_modulo
     adaptacao_guardada
     afastamento
@@ -39,8 +44,12 @@ erDiagram
     escala
     escala_estado
     escala_guarnicao
+    escala_remessa
     escala_servico
     escala_vinculo_versao
+    ese_exportacao
+    ese_exportacao_linha
+    ese_item
     feriado
     ferramenta_teste
     funcao
@@ -50,6 +59,7 @@ erDiagram
     funcao_padrao_mes
     guarnicao
     guarnicao_baixa
+    guarnicao_funcao_ese
     guarnicao_versao
     imagem_do_modulo
     instrucao
@@ -114,7 +124,6 @@ erDiagram
     quiz_jogador
     quiz_resposta
     quiz_sessao
-    quiz_tema
     rastreio
     registro_de_alteracao
     remocao
@@ -135,6 +144,22 @@ erDiagram
     vinculo_externo
     visao_bloco
     voluntariado_lancamento
+    usuario |o--o{ acervo_espalhado : "espalhado_por"
+    acervo_material |o--o{ acervo_espalhado : "material_id"
+    acervo_pasta |o--o{ acervo_espalhado : "pasta_id"
+    unidade ||--o{ acervo_espalhado : "unidade_id"
+    usuario |o--o{ acervo_material : "criado_por"
+    acervo_pasta ||--o{ acervo_material : "pasta_id"
+    unidade ||--o{ acervo_material : "unidade_id"
+    usuario |o--o{ acervo_nome_adaptado : "adaptado_por"
+    acervo_pasta ||--o{ acervo_nome_adaptado : "pasta_id"
+    unidade ||--o{ acervo_nome_adaptado : "unidade_id"
+    usuario |o--o{ acervo_pasta : "criado_por"
+    acervo_pasta |o--o{ acervo_pasta : "pasta_pai_id"
+    unidade ||--o{ acervo_pasta : "unidade_id"
+    acervo_pasta ||--o{ acervo_trava : "pasta_id"
+    usuario |o--o{ acervo_trava : "travado_por"
+    unidade ||--o{ acervo_trava : "unidade_id"
     usuario ||--o{ acesso_a_modulo : "usuario_id"
     mudanca_de_cima ||--o{ adaptacao_guardada : "mudanca_id"
     unidade ||--o{ adaptacao_guardada : "unidade_id"
@@ -184,6 +209,7 @@ erDiagram
     unidade ||--o{ despacho_assumido : "unidade_id"
     escala ||--o{ dia_vermelho : "escala_id"
     unidade ||--o{ dia_vermelho : "unidade_id"
+    usuario |o--o{ disponibilidade : "marcado_por"
     militar ||--o{ disponibilidade : "militar_id"
     escala |o--o{ documento_gerado : "escala_id"
     usuario |o--o{ documento_gerado : "gerado_por"
@@ -209,9 +235,19 @@ erDiagram
     unidade ||--o{ escala_estado : "unidade_id"
     guarnicao ||--o{ escala_guarnicao : "guarnicao_id"
     escala_vinculo_versao ||--o{ escala_guarnicao : "versao_id"
+    usuario |o--o{ escala_remessa : "desfeita_por"
+    escala ||--o{ escala_remessa : "escala_id"
+    usuario ||--o{ escala_remessa : "remessada_por"
+    unidade ||--o{ escala_remessa : "unidade_id"
     escala ||--o{ escala_servico : "escala_id"
     servico ||--o{ escala_servico : "servico_id"
     escala ||--o{ escala_vinculo_versao : "escala_id"
+    ese_exportacao |o--o{ ese_exportacao : "base_id"
+    escala ||--o{ ese_exportacao : "escala_id"
+    usuario ||--o{ ese_exportacao : "feita_por"
+    unidade ||--o{ ese_exportacao : "unidade_id"
+    ese_exportacao ||--o{ ese_exportacao_linha : "exportacao_id"
+    ese_item |o--o{ ese_item : "pai_id"
     unidade ||--o{ feriado : "unidade_id"
     unidade ||--o{ funcao : "unidade_id"
     escala ||--o{ funcao_padrao : "escala_id"
@@ -228,10 +264,14 @@ erDiagram
     unidade ||--o{ funcao_padrao_mes : "unidade_id"
     guarnicao |o--o{ guarnicao : "adapta_id"
     atividade |o--o{ guarnicao : "atividade_id"
+    ese_item |o--o{ guarnicao : "ese_lancamento_id"
     unidade ||--o{ guarnicao : "unidade_id"
     guarnicao ||--o{ guarnicao_baixa : "guarnicao_id"
     usuario |o--o{ guarnicao_baixa : "marcada_por"
     usuario |o--o{ guarnicao_baixa : "voltou_por"
+    ese_item ||--o{ guarnicao_funcao_ese : "ese_funcao_id"
+    funcao ||--o{ guarnicao_funcao_ese : "funcao_id"
+    guarnicao ||--o{ guarnicao_funcao_ese : "guarnicao_id"
     guarnicao ||--o{ guarnicao_versao : "guarnicao_id"
     arquivo ||--o{ imagem_do_modulo : "arquivo_id"
     usuario |o--o{ imagem_do_modulo : "posta_por"
@@ -251,6 +291,7 @@ erDiagram
     instrucao ||--o{ instrucao_leitura : "instrucao_id"
     militar ||--o{ instrucao_leitura : "militar_id"
     usuario |o--o{ instrucao_leitura : "registrada_por"
+    acervo_material |o--o{ instrucao_material : "acervo_material_id"
     arquivo |o--o{ instrucao_material : "arquivo_id"
     instrucao ||--o{ instrucao_material : "instrucao_id"
     instrucao_aplicacao ||--o{ instrucao_participacao : "aplicacao_id"
@@ -376,7 +417,7 @@ erDiagram
     usuario |o--o{ quiz_baralho : "criado_por"
     quiz_baralho |o--o{ quiz_baralho : "origem_baralho_id"
     unidade |o--o{ quiz_baralho : "origem_unidade_id"
-    quiz_tema ||--o{ quiz_baralho : "tema_id"
+    acervo_pasta ||--o{ quiz_baralho : "pasta_id"
     unidade ||--o{ quiz_baralho : "unidade_id"
     quiz_baralho ||--o{ quiz_cartao : "baralho_id"
     militar ||--o{ quiz_jogador : "militar_id"
@@ -389,9 +430,6 @@ erDiagram
     usuario |o--o{ quiz_sessao : "conduz_usuario_id"
     instrucao |o--o{ quiz_sessao : "instrucao_id"
     unidade ||--o{ quiz_sessao : "unidade_id"
-    usuario |o--o{ quiz_tema : "criado_por"
-    quiz_tema |o--o{ quiz_tema : "tema_pai_id"
-    unidade ||--o{ quiz_tema : "unidade_id"
     equipe |o--o{ rastreio : "equipe_id"
     militar ||--o{ rastreio : "militar_id"
     quadro |o--o{ rastreio : "quadro_id"
@@ -417,12 +455,16 @@ erDiagram
     usuario |o--o{ secao_editavel : "definida_por"
     unidade ||--o{ secao_editavel : "unidade_id"
     servico |o--o{ servico : "adapta_id"
+    ese_item |o--o{ servico : "ese_categoria_id"
     unidade ||--o{ servico : "unidade_id"
     usuario ||--o{ sessao : "usuario_id"
     usuario ||--o{ trava : "marcada_por"
     usuario |o--o{ trava : "retirada_por"
     unidade ||--o{ trava : "unidade_id"
+    ese_item |o--o{ turno : "ese_turno_id"
     servico ||--o{ turno : "servico_id"
+    ese_item |o--o{ unidade : "ese_ome_id"
+    ese_item |o--o{ unidade : "ese_ponto_base_id"
     unidade |o--o{ unidade : "mae_id"
     tipo_unidade ||--o{ unidade : "tipo"
     militar ||--o{ usuario : "militar_id"

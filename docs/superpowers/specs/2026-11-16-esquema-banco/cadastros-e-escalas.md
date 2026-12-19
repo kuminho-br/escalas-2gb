@@ -153,3 +153,16 @@ O aviso que cada adaptação recebe de uma mudança de cima, até alguém lê-lo
 
 ### adaptacao_guardada
 Quando a unidade de cima força a mudança, a adaptação de baixo fica guardada a partir do mês seguinte (`desde`, dia 1), até a unidade retomá-la (`ate`). Aponta para a mudança que a guardou. No máximo um período em aberto por adaptação. Migração `0068_mudanca_de_cima`.
+
+## O catálogo do ESE
+
+### ese_item
+Uma opção de lista do ESE, o sistema de escalas do CBMPE (6.264.1, migração `0117_catalogo_do_ese`), cadastrada pelo administrador: `tipo` (OME, ponto-base, grupo, lançamento, categoria, turno ou função), nome, código opcional, ativo e ordem.
+
+O lançamento tem o grupo como pai, e a função tem o lançamento; os outros tipos não têm pai. `so_no_editar` marca a função que só a tela Editar do ESE oferece. Único por tipo, pai e nome. A migração traz a carga inicial do catálogo.
+
+As equivalências ficam nos cadastros, vazias por padrão (vazio quer dizer "não vai ao ESE"): `unidade.ese_ome_id` e `unidade.ese_ponto_base_id` (em qualquer unidade), `guarnicao.ese_lancamento_id`, `servico.ese_categoria_id` e `turno.ese_turno_id`. Um gatilho confere se o item é do tipo que o campo pede.
+
+### guarnicao_funcao_ese
+A função do ESE de cada função de cada guarnição (PK `guarnicao_id, funcao_id`; a coluna `id` existe só para a auditoria). Um gatilho confere se a função do ESE pertence ao lançamento que a guarnição tem agora. Trocar o lançamento da guarnição depois não apaga as linhas: elas ficam guardadas e deixam de valer.
+

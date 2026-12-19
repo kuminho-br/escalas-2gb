@@ -233,6 +233,12 @@ O pedido do militar para corrigir a própria ficha. Só há um `aguardando` por 
 ### pedido_campo
 Cada campo de um pedido: a seção, o campo, o valor de hoje e o pedido (`jsonb`), a situação (`pendente`, `aprovado`, `recusado`), o motivo da recusa e quem decidiu. Um campo por pedido. A `0083_pedido_em_analise` acrescentou quem está analisando (`analisando_por`, `analisando_desde`) e o "ciente" do militar (`ciente_em`). Migração `0081_pedido_de_atualizacao`.
 
+### modulo_situacao e modulo_liberado
+Os módulos publicados ou em desenvolvimento (6.244.1, migração `0114_situacao_dos_modulos`). O publicado aparece para todos; o em desenvolvimento, só para os administradores e as matrículas liberadas, com os dados de teste.
+
+- **`modulo_situacao`:** uma linha por módulo, com a situação marcada em Configurações (`publicado` ou `em_desenvolvimento`), quem mudou e quando. Sem linha, vale o padrão do código. O Laboratório fica sempre em desenvolvimento (um check garante).
+- **`modulo_liberado`:** a matrícula liberada a ver um módulo em desenvolvimento, módulo a módulo (PK `modulo, militar_id`). A liberação fica guardada mesmo com o módulo publicado, sem valer.
+
 ## Mudanças por entrega
 
 ### Fase 5, entrega 1: rastreio e CNH (migração 0023)

@@ -24,15 +24,39 @@ A presença de cada militar numa aplicação, com o motivo da falta. Migração 
 ### instrucao_config
 A configuração da unidade: qual função de guarnição é a do adjunto, que registra a instrução do dia. Migração `0057_instrucoes`.
 
+### instrucao_foto
+As fotos de comprovação do registro da instrução do dia (6.204, migração `0107_foto_da_aplicacao`). O conteúdo fica em `arquivo`; aqui ficam o registro (`aplicacao_id`), quem enviou e quando e, se a foto for apagada, quem apagou e quando.
+
+Um check exige o conteúdo ou a marca de apagada, nunca as duas nem nenhuma. A foto enviada e ainda não anexada fica sem registro e é apagada depois de um dia.
+
+## Acervo de conteúdo
+
+Uma árvore de pastas que desce na hierarquia, com material só por link (6.245, migração `0115_acervo`). Os baralhos do Quiz ficam dentro das pastas (`quiz_baralho.pasta_id`, no lugar do tema), e a instrução pode apontar para um material do acervo; o material apagado deixa a instrução marcada, como o arquivo apagado.
+
+### acervo_pasta
+A pasta: a dona é a unidade de quem criou, e `pasta_pai_id` vazio é pasta de cima. Nome até 80 caracteres.
+
+### acervo_material
+O material, só por link (http ou https): a pasta, a unidade dona (pode ser de baixo da dona da pasta), título até 120, descrição até 300, as tags fixas no código (operacionalidade, administrativo, militarismo) e a ordem.
+
+### acervo_nome_adaptado
+Outro nome que uma unidade de cima dá à pasta, para ela e as de baixo (um por pasta e unidade). Sai com a pasta.
+
+### acervo_trava
+A trava de uma unidade sobre a pasta: a adaptação de nome feita embaixo deixa de valer, mas fica guardada. Uma por pasta e unidade.
+
+### acervo_espalhado
+A unidade de cima replica uma pasta ou um material que uma unidade de baixo criou, para as unidades dela o verem; não copia nem muda a dona. Aponta para exatamente um dos dois, a pasta ou o material.
+
 ## Quiz da instrução
 
 Migração `0075_quiz` para as seis tabelas.
 
-### quiz_tema
-Um tema do acervo de perguntas, da unidade, com tema-pai opcional.
+### quiz_tema (removida)
+Um tema do acervo de perguntas, da unidade, com tema-pai opcional. Saiu na `0115_acervo`: o Quiz de teste foi apagado por inteiro (decisão do usuário de 17/12/2026), e o baralho passou a ficar numa pasta do acervo.
 
 ### quiz_baralho
-Um conjunto de perguntas de um tema. Copiar o baralho de outra unidade guarda a origem (`origem_baralho_id`, `origem_unidade_id`, `copiado_em`).
+Um conjunto de perguntas, numa pasta do acervo (`pasta_id`, desde a `0115_acervo`; antes, num tema). Copiar o baralho de outra unidade guarda a origem (`origem_baralho_id`, `origem_unidade_id`, `copiado_em`).
 
 ### quiz_cartao
 Uma pergunta: de múltipla escolha (A a D) ou verdadeiro/falso (só A e B), a alternativa certa e o tempo (5 a 120 segundos). Retirar não apaga (`retirado_em`).

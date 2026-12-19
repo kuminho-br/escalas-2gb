@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa dos documentos</title>
+<meta name="claude:search" content="Mapa de todos os documentos do repositório do Sistema de Escalas: cada documento com o assunto, quem cuida, a situação, o tamanho, a última mudança e as ligações para os outros. Dá para buscar, filtrar por assunto, dono e situação e seguir os links de um documento a outro. Parece a legenda de um mapa topográfico, com faixas por assunto.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#123744);--ink:light-dark(#13242e,#e6f0ec);--mut:light-dark(#4f616b,#a3b6bd);--brown:light-dark(#a8551b,#e39a62);--mag:light-dark(#d6127e,#ff5fb0);--card:light-dark(#ffffff,#122a35);--rule:light-dark(#d9d6c3,#24414e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+code{overflow-wrap:anywhere;font-size:14px}
+html{scroll-padding-top:72px}
+a{color:var(--ink)}
+h1,h2{font-weight:800;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(24px,3vw,32px)}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.sea{background:var(--sea)}
+.lead{color:var(--mut);max-width:70ch;margin:12px 0 0}
+.nums{display:flex;flex-wrap:wrap;gap:12px 40px;margin-top:24px}
+.nums b{display:block;font:800 clamp(30px,4vw,44px)/1 Overpass,sans-serif}
+.nums b.alerta{color:var(--mag)}
+.nums span{color:var(--mut);font-size:14px}
+.mapa{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px 48px;margin-top:28px}
+@media(max-width:820px){.mapa{grid-template-columns:minmax(0,1fr)}}
+.mapa h3{font-size:15px;font-weight:600;color:var(--mut);margin:0 0 10px}
+.faixa{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;align-items:center;gap:10px;width:100%;background:none;border:0;padding:6px 0;font:inherit;color:inherit;text-align:start;cursor:pointer;min-height:44px;border-bottom:1px dashed var(--rule)}
+.faixa:hover .barra,.faixa:focus-visible .barra{background:var(--mag)}
+.faixa:focus-visible{outline:2px solid var(--mag);outline-offset:2px}
+.faixa[aria-pressed=true] .nome{font-weight:800;color:var(--mag)}
+.trilho{height:14px;border-radius:7px;background:color-mix(in srgb,var(--brown) 14%,transparent)}
+.barra{height:100%;border-radius:7px;background:var(--brown)}
+.faixa .q{text-align:end;font-variant-numeric:tabular-nums;font-size:14px;color:var(--mut)}
+.ctrl{position:sticky;top:0;z-index:2;background:var(--bg);border-block:1px solid var(--rule);padding:10px max(5vw,16px)}
+.ctrl .wrap{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+input,select,button{font:16px Overpass,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 12px}
+input[type=search]{flex:1 1 16em}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--mag);outline-offset:1px}
+label.chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:15px}
+label.chk input{min-height:auto;width:20px;height:20px}
+button{cursor:pointer}
+.conta{color:var(--mut);font-size:14px;margin-inline-start:auto}
+#lista{margin-top:8px}
+.grupo{margin-top:26px}
+.grupo h2{font-size:22px;display:flex;gap:10px;align-items:baseline}
+.grupo h2 small{font-size:14px;color:var(--mut);font-weight:400}
+details.doc{border-bottom:1px solid var(--rule)}
+details.doc>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:10px 4px;min-height:44px}
+details.doc>summary::-webkit-details-marker{display:none}
+details.doc>summary:focus-visible{outline:2px solid var(--mag)}
+details.doc[open]>summary{background:color-mix(in srgb,var(--sea) 45%,transparent)}
+.tit{font-weight:600}
+.cam{color:var(--mut);font-size:13px;overflow-wrap:anywhere}
+.tags{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center;font-size:13px}
+@media(max-width:600px){details.doc>summary{grid-template-columns:minmax(0,1fr)}.tags{justify-content:flex-start}}
+.tag{border:1px solid var(--rule);border-radius:999px;padding:1px 9px;white-space:nowrap;color:var(--mut)}
+.tag.grande{border-color:var(--mag);color:var(--mag);font-weight:600}
+.tag.s-vigente{border-color:var(--brown);color:var(--brown)}
+.corpo{padding:6px 4px 18px;display:grid;gap:10px}
+.corpo p{margin:0;max-width:75ch}
+.lig{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px 28px}
+.lig h4{margin:0 0 4px;font-size:14px;color:var(--mut);font-weight:600}
+.lig ul{margin:0;padding:0;list-style:none;max-height:260px;overflow:auto}
+.lig li button{background:none;border:0;padding:4px 0;min-height:32px;text-align:start;font-size:14px;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px;cursor:pointer;color:var(--ink)}
+.lig li button:hover{text-decoration-color:var(--mag)}
+.vazio{color:var(--mut);font-size:14px}
+.abrir{font-size:14px}
+footer{color:var(--mut);font-size:14px}
+.carrega{color:var(--mut)}
+</style>
+</head>
+<body>
+<header class="band sea"><div class="wrap">
+  <h1 id="titulo">Mapa dos documentos</h1>
+  <p class="lead" id="lead">Carregando a lista dos documentos…</p>
+  <div class="nums" id="nums"></div>
+</div></header>
+
+<section class="band"><div class="wrap">
+  <h2>Onde está cada coisa</h2>
+  <p class="lead">Quantos documentos há em cada assunto e quem cuida deles. Toque numa faixa para ver só aquele assunto ou aquela sessão na lista.</p>
+  <div class="mapa">
+    <div><h3>Por assunto</h3><div id="assuntos"></div></div>
+    <div><h3>Por quem cuida</h3><div id="donos"></div></div>
+  </div>
+</div></section>
+
+<div class="ctrl"><div class="wrap">
+  <input type="search" id="busca" placeholder="Buscar pelo nome, caminho ou descrição" aria-label="Buscar documentos">
+  <select id="fAssunto" aria-label="Assunto"><option value="">Todos os assuntos</option></select>
+  <select id="fDono" aria-label="Quem cuida"><option value="">Todas as sessões</option></select>
+  <select id="fSit" aria-label="Situação"><option value="">Qualquer situação</option></select>
+  <select id="ordem" aria-label="Ordem">
+    <option value="assunto">Por assunto</option>
+    <option value="recente">Mudados há menos tempo</option>
+    <option value="citado">Mais citados</option>
+    <option value="grande">Maiores</option>
+  </select>
+  <label class="chk"><input type="checkbox" id="fGrande"> Só os acima de 25 KB na régua</label>
+  <button type="button" id="limpar">Limpar</button>
+  <span class="conta" id="conta" aria-live="polite"></span>
+</div></div>
+
+<main class="band" style="padding-top:8px"><div class="wrap">
+  <div id="lista"><p class="carrega">Carregando…</p></div>
+</div></main>
+
+<footer class="band"><div class="wrap">
+  <p id="rodape">Vale o repositório: esta página é só uma vista dos arquivos da <code>main</code>, gerada por <code>docs/ferramentas/mapa/gerar-mapa.mjs</code>. Quem cuida dela é a DOCUMENTAÇÃO.</p>
+</div></footer>
+
+<script>
+{
+const $ = (i) => document.getElementById(i);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SITS = [
+  ['vigente', 'Vigente', /vigente|em uso|^ativo/i],
+  ['producao', 'Em produção ou concluído', /produ|mesclad|conclu/i],
+  ['andamento', 'Planejado ou em andamento', /planejad|execu|aguard|rascunho|modelad|em curso/i],
+  ['tela', 'Tela aprovada', /aprovad|vers[aã]o|prancha/i],
+  ['superado', 'Superado ou descartado', /superad|descartad/i],
+  ['sem', 'Sem situação no índice', /^$/],
+];
+const sitDe = (s) => (SITS.find(([, , re]) => re.test(s.trim())) || ['outra'])[0];
+const dataBr = (d) => d ? d.split('-').reverse().join('/') : '';
+const LIMITE = 25;
+// a régua mede os .md, fora os planos das entregas (os roadmaps entram)
+const naRegua = (d) => d.f.endsWith('.md') && !/superpowers\/plans\/(?!.*roadmap)/.test(d.f);
+let D = [], META = {}, abertos = new Set();
+const guardar = () => { try { localStorage.setItem('mapa-docs-filtros', JSON.stringify(filtros())); } catch (e) {} };
+const filtros = () => ({ q: $('busca').value, a: $('fAssunto').value, d: $('fDono').value, s: $('fSit').value, o: $('ordem').value, g: $('fGrande').checked });
+
+function barras(el, itens, ativo, clique) {
+  const max = Math.max(...itens.map((x) => x.n), 1);
+  el.innerHTML = itens.map((x) => `<button type="button" class="faixa" data-v="${esc(x.v)}" aria-pressed="${ativo === x.v}">
+    <span class="nome">${esc(x.nome)}</span><span class="trilho"><span class="barra" style="width:${(x.n / max * 100).toFixed(1)}%"></span></span><span class="q">${x.n}</span></button>`).join('');
+  el.querySelectorAll('.faixa').forEach((b) => b.addEventListener('click', () => clique(b.dataset.v)));
+}
+
+function desenharMapa() {
+  const f = filtros();
+  const nomeAssunto = Object.fromEntries(META.assuntos.map((a) => [a.id, a.nome]));
+  const porA = META.assuntos.map((a) => ({ v: a.id, nome: a.nome, n: D.filter((d) => d.a === a.id).length })).filter((x) => x.n);
+  barras($('assuntos'), porA, f.a, (v) => { $('fAssunto').value = $('fAssunto').value === v ? '' : v; atualizar(true); });
+  const cont = {};
+  D.forEach((d) => { const k = d.dono || 'Sem dono no índice'; cont[k] = (cont[k] || 0) + 1; });
+  const porD = Object.entries(cont).sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ v: k, nome: k, n }));
+  barras($('donos'), porD, f.d, (v) => { $('fDono').value = $('fDono').value === v ? '' : v; atualizar(true); });
+  return nomeAssunto;
+}
+
+function linhaDoc(d) {
+  const i = d.i;
+  const grande = d.kb > LIMITE && naRegua(d);
+  const lista = (ids) => ids.length
+    ? `<ul>${ids.map((j) => `<li><button type="button" data-ir="${j}">${esc(D[j].t)}</button> <span class="cam">${esc(D[j].f)}</span></li>`).join('')}</ul>`
+    : '<p class="vazio">Nenhum.</p>';
+  return `<details class="doc" id="d${i}" ${abertos.has(i) ? 'open' : ''}>
+    <summary><span><span class="tit">${esc(d.t)}</span><br><span class="cam">${esc(d.f)}</span></span>
+    <span class="tags">${d.dono ? `<span class="tag">${esc(d.dono)}</span>` : ''}${d.sit ? `<span class="tag s-${sitDe(d.sit)}">${esc(d.sit.length > 40 ? d.sit.slice(0, 38) + '…' : d.sit)}</span>` : ''}
+    <span class="tag${grande ? ' grande' : ''}">${String(d.kb).replace('.', ',')} KB</span><span class="tag">${dataBr(d.d)}</span><span class="tag" title="Citado por">← ${d.ent.length}</span></span></summary>
+    <div class="corpo">
+      ${d.desc ? `<p>${esc(d.desc)}</p>` : '<p class="vazio">O índice não descreve este documento.</p>'}
+      ${d.sit ? `<p><b>Situação:</b> ${esc(d.sit)}</p>` : ''}
+      <p class="cam">${d.ix ? `Está no índice <code>${esc(d.ix)}</code>.` : 'Fora de todos os índices.'} ${grande ? `Passa dos ${LIMITE} KB da régua.` : ''}</p>
+      <p class="abrir"><a href="${esc(META.repo + d.f)}" target="_blank" rel="noopener">Abrir no GitHub</a></p>
+      <div class="lig"><div><h4>Aponta para (${d.sai.length})</h4>${lista(d.sai)}</div><div><h4>Citado por (${d.ent.length})</h4>${lista(d.ent)}</div></div>
+    </div></details>`;
+}
+
+let visiveis = [];
+function atualizar(rolar) {
+  const f = filtros();
+  guardar();
+  const nomeAssunto = desenharMapa();
+  const q = f.q.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  visiveis = D.filter((d) => (!f.a || d.a === f.a) && (!f.d || (d.dono || 'Sem dono no índice') === f.d) && (!f.s || sitDe(d.sit) === f.s) && (!f.g || (d.kb > LIMITE && naRegua(d))) && (!q || d.busca.includes(q)));
+  const ord = { recente: (a, b) => b.d.localeCompare(a.d), citado: (a, b) => b.ent.length - a.ent.length, grande: (a, b) => b.kb - a.kb }[f.o];
+  let html = '';
+  if (ord) html = [...visiveis].sort(ord).map(linhaDoc).join('');
+  else {
+    for (const a of META.assuntos) {
+      const g = visiveis.filter((d) => d.a === a.id);
+      if (g.length) html += `<section class="grupo"><h2>${esc(a.nome)} <small>${g.length} documento${g.length > 1 ? 's' : ''}</small></h2>${g.map(linhaDoc).join('')}</section>`;
+    }
+  }
+  $('lista').innerHTML = html || '<p class="vazio">Nenhum documento com esses filtros.</p>';
+  $('conta').textContent = `${visiveis.length} de ${D.length}`;
+  if (rolar) $('busca').scrollIntoView({ block: 'start' });
+}
+
+function irPara(j) {
+  ['busca'].forEach((k) => ($(k).value = ''));
+  $('fAssunto').value = ''; $('fDono').value = ''; $('fSit').value = ''; $('fGrande').checked = false;
+  abertos.add(j);
+  atualizar(false);
+  const el = $('d' + j);
+  if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); el.querySelector('summary').focus(); }
+  try { history.replaceState(null, '', '#d' + j); } catch (e) {}
+}
+
+$('lista').addEventListener('click', (e) => { const b = e.target.closest('[data-ir]'); if (b) irPara(+b.dataset.ir); });
+$('lista').addEventListener('toggle', (e) => { const el = e.target; if (!el.id) return; const i = +el.id.slice(1); el.open ? abertos.add(i) : abertos.delete(i); }, true);
+['busca'].forEach((k) => $(k).addEventListener('input', () => atualizar(false)));
+['fAssunto', 'fDono', 'fSit', 'ordem', 'fGrande'].forEach((k) => $(k).addEventListener('change', () => atualizar(false)));
+$('limpar').addEventListener('click', () => { $('busca').value = ''; $('fAssunto').value = ''; $('fDono').value = ''; $('fSit').value = ''; $('ordem').value = 'assunto'; $('fGrande').checked = false; atualizar(false); });
+addEventListener('hashchange', () => { const m = location.hash.match(/^#d(\d+)$/); if (m && D[+m[1]]) irPara(+m[1]); });
+addEventListener('claude:export', (e) => e.detail.setRows('#lista', visiveis.map((d) => ({
+  Documento: d.t, Caminho: d.f, Assunto: (META.assuntos.find((a) => a.id === d.a) || {}).nome, 'Quem cuida': d.dono, 'Situação': d.sit, KB: d.kb,
+  'Última mudança': dataBr(d.d), 'Para que serve': d.desc, 'Aponta para': d.sai.map((j) => D[j].f).join(', '), 'Citado por': d.ent.map((j) => D[j].f).join(', '), Link: META.repo + d.f,
+}))));
+
+async function iniciar() {
+  let dados;
+  try {
+    const r = await fetch('dados.json');
+    dados = await r.json();
+  } catch (e) { $('lead').textContent = 'Não foi possível ler a lista dos documentos.'; $('lista').innerHTML = ''; return; }
+  META = dados.meta; D = dados.docs.map((d, i) => ({ ...d, i, busca: (d.t + ' ' + d.f + ' ' + d.desc + ' ' + d.dono).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() }));
+  const grandes = D.filter((d) => d.kb > LIMITE && naRegua(d)).length;
+  const lig = D.reduce((s, d) => s + d.sai.length, 0);
+  const donos = new Set(D.map((d) => d.dono).filter(Boolean).flatMap((x) => x.split(/[;,]/).map((y) => y.replace(/\(.*?\)/g, '').trim())).filter(Boolean));
+  const fora = D.filter((d) => !d.ix && d.f.startsWith('docs/') && !/LEIAME\.md$|\.tpl\.html$/.test(d.f)).length;
+  $('titulo').textContent = `${D.length} documentos, ${lig} ligações entre eles`;
+  $('lead').textContent = `Todos os documentos do repositório: o que é cada um, quem cuida, se ainda vale e para quais outros ele aponta. Tirado da main (commit ${META.commit}) em ${dataBr(META.gerado)}.`;
+  $('nums').innerHTML = [
+    [D.length, 'documentos'], [META.assuntos.filter((a) => D.some((d) => d.a === a.id)).length, 'assuntos'], [donos.size, 'sessões que cuidam'],
+    [grandes, 'acima de 25 KB na régua', grandes > 0], [fora, 'fora dos índices', fora > 0],
+  ].map(([n, t, al]) => `<div><b class="${al ? 'alerta' : ''}">${n}</b><span>${t}</span></div>`).join('');
+  $('fAssunto').innerHTML += META.assuntos.filter((a) => D.some((d) => d.a === a.id)).map((a) => `<option value="${esc(a.id)}">${esc(a.nome)}</option>`).join('');
+  const nomesD = [...new Set(D.map((d) => d.dono || 'Sem dono no índice'))].sort();
+  $('fDono').innerHTML += nomesD.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  $('fSit').innerHTML += SITS.map(([id, nome]) => `<option value="${id}">${esc(nome)}</option>`).join('');
+  try {
+    const g = JSON.parse(localStorage.getItem('mapa-docs-filtros') || 'null');
+    if (g) { $('busca').value = g.q || ''; $('fAssunto').value = g.a || ''; $('fDono').value = g.d || ''; $('fSit').value = g.s || ''; $('ordem').value = g.o || 'assunto'; $('fGrande').checked = !!g.g; }
+  } catch (e) {}
+  const m = location.hash.match(/^#d(\d+)$/);
+  if (m && D[+m[1]]) irPara(+m[1]); else atualizar(false);
+}
+iniciar();
+}
+</script>
+</body>
+</html>
