@@ -186,8 +186,8 @@ describe('Adicionar serviço neste dia', () => {
   it('as opções dizem se são do Ordinário: Pronto, JES e Saldo sim, uma diária não', async () => {
     const p = await ler('DRV2');
     const faixas = (ordinario: boolean) => [...new Set(p.opcoes.filter((o) => o.ordinario === ordinario).map((o) => `${o.inicio}-${o.fim}`))].sort();
-    // o 08:00-16:00 do Ordinário é o Expediente, serviço sem escala (6.106)
-    expect(faixas(true)).toEqual(['08:00-16:00', '08:00-20:00', '20:00-08:00']);
+    // 6.265: o Expediente (08:00-16:00, serviço sem escala, 6.106) é "do Adm": o militar do Pronto não o tem como opção
+    expect(faixas(true)).toEqual(['08:00-20:00', '20:00-08:00']);
     expect(faixas(false)).toEqual(['08:00-16:00']);
     // a opção da diária só tem o Bioma; as do Ordinário, só serviços fixos
     expect(p.opcoes.filter((o) => !o.ordinario).flatMap((o) => o.servicos.map((s) => s.nome))).toEqual(['Bioma']);
@@ -217,8 +217,8 @@ describe('Adicionar serviço neste dia', () => {
       ['Sem guarnição', ['Pronto']],
     ]);
     expect(p.opcoes.filter((o) => !o.semEscala).every((o) => o.escalaId === escala && o.escala === 'Ordinário')).toBe(true);
-    // 6.106: depois das escalas, o serviço sem escala (o Expediente), sem vaga
-    expect(p.opcoes.filter((o) => o.semEscala).map((o) => [o.escalaId, o.guarnicaoId, o.servicos[0]!.nome])).toEqual([[null, null, 'Expediente']]);
+    // 6.106: depois das escalas, o serviço sem escala (o Expediente), sem vaga; 6.265: ele é "do Adm", então o militar do Pronto não o tem
+    expect(p.opcoes.filter((o) => o.semEscala)).toEqual([]);
   });
 
   it('fora do quadro de motoristas, a CNH D não vale: o painel não oferece a vaga de motorista (Review Focus 2)', async () => {

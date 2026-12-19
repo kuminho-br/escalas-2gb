@@ -2,7 +2,7 @@ import type { Candidatos } from 'contratos';
 import { diaDaSemana, diasDoMes } from 'dominio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
-import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { montarApi, type ApiDeTeste, quemTiraDoFixo } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 
 // 6.71: o expediente do Adm é só o serviço "Expediente" lançado pela pré-escala. Sem pré-escala, nada choca com expediente; a API não monta mais o expediente calculado.
@@ -41,7 +41,7 @@ beforeAll(async () => {
   expect(uteis.length).toBeGreaterThan(10);
   const defs: [string, string, string, string][] = [['Pronto', 'ordinario', '08:00', '20:00'], ['JES', 'pjes', '08:00', '20:00'], ['Saldo', 'ordinario', '08:00', '20:00'], ['Expediente', 'ordinario', '08:00', '16:00']];
   for (const [nome, tipo, inicio, fim] of defs) {
-    const id = ((await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: tipo !== 'ordinario' })).json()) as { id: string }).id;
+    const id = ((await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: tipo !== 'ordinario', ...quemTiraDoFixo(nome) })).json()) as { id: string }).id;
     const turno = (await (await api.pedir('admin', 'POST', `/api/servicos/${id}/turnos`, { letra: 'A', inicio, fim })).json()).turnos[0].id as string;
     servico[nome] = { id, turno };
   }
@@ -113,13 +113,13 @@ describe('Adm com o expediente lançado pela pré-escala (6.71)', () => {
     expect((await api.banco.query('select 1 from remocao where militar_id = $1 and data = $2::date', [adm, dia(6)])).rows).toHaveLength(1);
   });
 
-  it('o JES continua recusando com "De expediente neste dia" e o Pronto, com "ADM não tira Pronto" (6.129): 409 nos dois, e o expediente fica', async () => {
+  it('o JES continua recusando com "De expediente neste dia" e o Pronto, com "Este serviço é só para militar do Pronto." (6.129): 409 nos dois, e o expediente fica', async () => {
     const adm = await criar('ADMLANCADO2');
     const lancado = await lancarExpediente(adm, dia(7));
     for (const nome of ['Pronto', 'JES']) {
       const r = await escalarAqui(adm, nome, dia(7), { expediente: true });
       expect(r.status).toBe(409);
-      expect((await r.json()).erro).toBe(nome === 'Pronto' ? 'ADM não tira Pronto' : 'De expediente neste dia');
+      expect((await r.json()).erro).toBe(nome === 'Pronto' ? 'Este serviço é só para militar do Pronto.' : 'De expediente neste dia');
     }
     expect((await api.banco.query('select 1 from alocacao where id = $1', [lancado])).rows).toHaveLength(1);
   });

@@ -3,7 +3,7 @@ import { diaDaSemana, diasDoMes } from 'dominio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
-import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { montarApi, type ApiDeTeste, quemTiraDoFixo } from './apoio-api.ts';
 
 // 6.38, Task 5: resolver o choque ao escalar ("tirar de lá e escalar aqui"). Cenário fictício (D7): a 1ª SB (escalante), o 2º GB acima dela (gestor do GB)
 // e a 2ª SB ao lado. Cada serviço tem um turno A: Pronto 08h–20h, JES 09h–17h e Saldo 08h–20h.
@@ -34,7 +34,7 @@ async function montar(unidadeId: string, nome: string, servicosDaEscala: string[
     const ja = (await api.banco.query<{ id: string }>('select id from servico where unidade_id = $1 and nome = $2', [unidadeId, n])).rows[0];
     let id = ja?.id;
     if (!id) {
-      id = ((await (await api.pedir('admin', 'POST', `/api/unidades/${unidadeId}/servicos`, { nome: n, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B' })).json()) as { id: string }).id;
+      id = ((await (await api.pedir('admin', 'POST', `/api/unidades/${unidadeId}/servicos`, { nome: n, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', ...quemTiraDoFixo(n) })).json()) as { id: string }).id;
       await api.pedir('admin', 'POST', `/api/servicos/${id}/turnos`, { letra: 'A', inicio, fim });
     }
     servico[n] = id;
@@ -73,7 +73,7 @@ beforeAll(async () => {
   uteis = diasDoMes(atual).filter((d) => d > `${atual}-02` && diaDaSemana(d) >= 1 && diaDaSemana(d) <= 5 && !feriados.has(d));
   expect(uteis.length).toBeGreaterThan(16);
   unidades.secao = await montar(api.ids.secao, 'Ordinário 1ª SB');
-  const idDoExpediente = ((await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/servicos`, { nome: 'Expediente', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#8A94A1' })).json()) as { id: string }).id;
+  const idDoExpediente = ((await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/servicos`, { nome: 'Expediente', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#8A94A1', quemTira: 'adm' })).json()) as { id: string }).id;
   expedienteDoSecao = { id: idDoExpediente, turno: (await (await api.pedir('admin', 'POST', `/api/servicos/${idDoExpediente}/turnos`, { letra: 'A', inicio: '08:00', fim: '16:00' })).json()).turnos[0].id as string };
   escalaDois = await montar(api.ids.secao, 'Extra 1ª SB', ['JES']);
   unidades.gb = await montar(api.ids.gb, 'Ordinário 2º GB');
@@ -203,13 +203,13 @@ describe('o expediente do Adm (6.38)', () => {
     expect(await remocoes(adm, dia(9))).toBe(1);
   });
 
-  it('o JES não tira do expediente ("De expediente neste dia") e o Pronto é recusado pela RN-03 ("ADM não tira Pronto", 6.129): pedir a resolução é 409 e nada é gravado', async () => {
+  it('o JES não tira do expediente ("De expediente neste dia") e o Pronto é recusado pela RN-03 ("Este serviço é só para militar do Pronto.", 6.129): pedir a resolução é 409 e nada é gravado', async () => {
     const adm = await criar('ADMJES2', { unidade: api.ids.secao, jornada: 'adm' });
     await lancarExpediente(adm, dia(10));
     for (const servico of ['JES', 'Pronto']) {
       const r = await escalarAqui('escalante', unidades.secao, adm, servico, dia(10), { expediente: true });
       expect(r.status).toBe(409);
-      expect((await r.json()).erro).toBe(servico === 'Pronto' ? 'ADM não tira Pronto' : 'De expediente neste dia');
+      expect((await r.json()).erro).toBe(servico === 'Pronto' ? 'Este serviço é só para militar do Pronto.' : 'De expediente neste dia');
     }
     expect(await doMilitar(adm, dia(10))).toEqual(['Expediente']);
   });
@@ -376,13 +376,13 @@ describe('o expediente lançado pela pré-escala (6.40)', () => {
     expect(await remocoes(adm, dia(11))).toBe(0);
   });
 
-  it('o JES e o Pronto não tiram o expediente lançado: 409 ("De expediente neste dia" para o JES, "ADM não tira Pronto" para o Pronto, 6.129) e o expediente continua', async () => {
+  it('o JES e o Pronto não tiram o expediente lançado: 409 ("De expediente neste dia" para o JES, "Este serviço é só para militar do Pronto." para o Pronto, 6.129) e o expediente continua', async () => {
     const adm = await criar('ADMLANC2', { unidade: api.ids.secao, jornada: 'adm' });
     const lancado = await lancarExpediente(adm, dia(12));
     for (const servico of ['JES', 'Pronto']) {
       const r = await escalarAqui('escalante', unidades.secao, adm, servico, dia(12), { expediente: true });
       expect(r.status).toBe(409);
-      expect((await r.json()).erro).toBe(servico === 'Pronto' ? 'ADM não tira Pronto' : 'De expediente neste dia');
+      expect((await r.json()).erro).toBe(servico === 'Pronto' ? 'Este serviço é só para militar do Pronto.' : 'De expediente neste dia');
     }
     expect(await existe(lancado)).toBe(true);
   });

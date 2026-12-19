@@ -3,7 +3,7 @@
 import { MSG_BLOCO_DE_PJES, MSG_DESCANSO_DO_PJES, MSG_FORA_DO_VINCULO, type OpcaoDeServico, type PainelDoDia, type ServicoNoDia } from 'contratos';
 import { escalasParaLeitura } from '../cadastros/heranca.ts';
 import { textoFaixa, tipoDoServicoFixo } from 'contratos';
-import { cnhParaEscala, detectarChoques, diasDoMes, unirFaixas, violacoesProntoAdm, type AlocChoque, type Choque } from 'dominio';
+import { cnhParaEscala, detectarChoques, diasDoMes, unirFaixas, violacoesDaJornada, type AlocChoque, type Choque } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
@@ -109,10 +109,10 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
   const doDia = (
     await c.query<{
       id: string; escala_id: string | null; escala: string; servico_id: string; servico: string; cor: string; tipo: string; letra: string; inicio: string; fim: string;
-      guarnicao: string | null; funcao: string | null; outra: boolean; sigla: string; em_rascunho: boolean;
+      guarnicao: string | null; funcao: string | null; outra: boolean; sigla: string; em_rascunho: boolean; quem_tira: 'pronto' | 'adm' | 'ambas';
     }>(
       // 6.96: os serviços do dia em qualquer unidade; os de outra unidade vêm com a marca (só para ler)
-      `select a.id, a.escala_id, coalesce(e.nome, '') as escala, s.id as servico_id, s.nome as servico, s.cor, s.tipo, t.letra,
+      `select a.id, a.escala_id, coalesce(e.nome, '') as escala, s.id as servico_id, s.nome as servico, s.cor, s.tipo, s.quem_tira, t.letra,
               to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, g.nome as guarnicao, f.nome as funcao, (a.unidade_id <> $3 and a.unidade_id <> $4) as outra, un.sigla,
               (a.escala_id is not null and coalesce(k.estado, 'rascunho') in ('rascunho', 'previa')) as em_rascunho
          from alocacao a left join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id join unidade un on un.id = a.unidade_id join turno t on t.id = a.turno_id
@@ -143,11 +143,12 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
     ...(permutas.has(a.id) ? { permuta: { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero, deixou: { posto: permutas.get(a.id)!.original.posto, nomeGuerra: permutas.get(a.id)!.original.nomeGuerra } } } : {}),
   }));
 
-  // 6.129 (RN-03): o Adm já lançado no Pronto (o dado antigo não é apagado) aparece com a frase da regra, junto dos choques. Só vale com ele lotado aqui no dia: a jornada de um período que já acabou
+  // 6.129 (RN-03; 6.265, RN-174: pela marca "Quem tira" do serviço): o serviço que a jornada dele não aceita (o Adm já lançado no Pronto, ou o do Pronto no Saldo; o dado antigo não é apagado) aparece com a frase da regra, junto dos choques. Só vale com ele lotado aqui no dia: a jornada de um período que já acabou
   // (quem saiu daqui e tira o Pronto de outra unidade) não conta
   const lotadoNoDia = !!m.jornada && !!m.desde && m.desde <= data && (m.ate === null || m.ate >= data);
-  const doPronto = violacoesProntoAdm(servicos.map((s) => ({ mat: militarId, dia: data, servico: s.servico.nome, turno: s.letra })), { adm: lotadoNoDia && jornada === 'adm' ? { [militarId]: true } : {} });
-  const choques = [...(await frasesDeChoque(c, unidadeId, militarId, data, await horariosDaUnidade(c, unidadeId, data.slice(0, 7)), lido.janela)), ...new Set(doPronto.map((v) => v.texto))];
+  const quemTiraDe = new Map(doDia.map((a) => [a.id, a.quem_tira]));
+  const daJornada = violacoesDaJornada(servicos.map((s) => ({ mat: militarId, dia: data, servico: s.servico.nome, turno: s.letra, quemTira: quemTiraDe.get(s.alocacaoId) ?? 'ambas', jornada: lotadoNoDia ? jornada : null })));
+  const choques = [...(await frasesDeChoque(c, unidadeId, militarId, data, await horariosDaUnidade(c, unidadeId, data.slice(0, 7)), lido.janela)), ...new Set(daJornada.map((v) => v.texto))];
 
   // o afastado também tem opções: dá para escalar mesmo assim (o painel mostra o aviso e manda `mesmoAfastado`); nada é bloqueado
   // fora do vínculo no dia (6.95): o painel mostra os serviços e o motivo, sem opções
