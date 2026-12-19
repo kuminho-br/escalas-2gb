@@ -795,6 +795,29 @@ describe('a seção e a nota do relatório', () => {
   }
   const textos = (r: TextoNaFolha[], p?: number) => r.filter((t) => p === undefined || t.pagina === p).map((t) => t.texto);
 
+  // 6.278: a tabela dos motoristas do dia começa sempre numa folha nova
+  it('com folhaNova, a seção começa na folha seguinte mesmo quando cabia na primeira; sem ela, continua na mesma folha', async () => {
+    const turno: BlocoDaFolha = { tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [guarnicao('ABT-01', [ocupada('Chefe', 'ALMEIDA')])] };
+    const nova = await relatorio([turno, { tipo: 'parte', titulo: 'Motoristas do dia', folhaNova: true, tabelas: [tabela(2)] }]);
+    expect(nova.doc.getPageCount()).toBe(2);
+    expect(nova.registro.find((t) => t.texto === 'Motoristas do dia')!.pagina).toBe(1);
+    expect(nova.registro.find((t) => t.texto === 'Turno A')!.pagina).toBe(0);
+    const junto = await relatorio([turno, { tipo: 'parte', titulo: 'Motoristas do dia', tabelas: [tabela(2)] }]);
+    expect(junto.doc.getPageCount()).toBe(1);
+  });
+
+  it('com folhaNova e a folha ainda vazia, não sai folha em branco a mais', async () => {
+    const { doc, registro } = await relatorio([{ tipo: 'parte', titulo: 'Motoristas do dia', folhaNova: true, tabelas: [tabela(2)] }]);
+    expect(doc.getPageCount()).toBe(1);
+    expect(registro.find((t) => t.texto === 'Motoristas do dia')!.pagina).toBe(0);
+  });
+
+  it('a tabela de folhaNova que não cabe numa folha continua na seguinte, com "· continuação"', async () => {
+    const { doc, registro } = await relatorio([{ tipo: 'parte', titulo: 'Motoristas do dia', folhaNova: true, tabelas: [tabela(120)] }]);
+    expect(doc.getPageCount()).toBeGreaterThanOrEqual(2);
+    expect(registro.some((t) => t.texto === '· continuação')).toBe(true);
+  });
+
   it('o cabeçalho diz o rótulo e o texto como está, e não "Publicada em"', async () => {
     const { registro } = await relatorio([{ tipo: 'parte', titulo: 'Ranking total', tabelas: [tabela(2)] }]);
     expect(textos(registro)).toEqual(expect.arrayContaining(['Relatório parcial', '16/12/2026 às 14:05']));
