@@ -93,6 +93,15 @@ html{scroll-behavior:smooth}
 .onde dd a{font-weight:500}
 .onde.regras > div{grid-template-columns:minmax(0,260px) minmax(0,1fr)}
 
+/* os pedidos em andamento: fora do Manual, acima da busca; borda tracejada no âmbar de pendência */
+.pedidos{display:grid;gap:10px;padding:18px 20px;border:1.5px dashed var(--pg-pend);border-radius:var(--raio-sup);background:var(--pg-sup);scroll-margin-top:16px}
+.pedidos h2{font:600 var(--t20)/26px var(--cond)}
+.pedidos header p{max-width:70ch;font-size:var(--t13);line-height:19px;color:var(--pg-apagado)}
+.pedidos ul{display:grid;gap:12px}
+.pedidos li{display:grid;gap:2px;padding-top:10px;border-top:1px solid var(--pg-linha)}
+.pedidos li > a{width:max-content;max-width:100%;font:600 var(--t17)/22px var(--cond);color:var(--pg-tinta);text-decoration:underline;text-decoration-color:var(--pg-pend);text-decoration-thickness:2px;text-underline-offset:4px}
+.pedidos .ped-meta{font-size:var(--t13);color:var(--pg-pend);font-weight:500}
+.pedidos li p{max-width:74ch}
 .nada{padding:28px 20px;border:1px dashed var(--pg-apagado);border-radius:var(--raio-sup);color:var(--pg-apagado)}
 .nada b{color:var(--pg-tinta)}
 .fecho{max-width:none}
@@ -134,6 +143,8 @@ html{scroll-behavior:smooth}
   <p>A identidade visual do sistema do 2º GB e o desenho de cada tela, num lugar só. A parte 1 reúne o que vale para todas as telas: cores, letra, peças, movimento e documentos. As partes seguintes vão por módulo, e cada prancha abre na sua página, com as seções dela já listadas aqui.</p>
   <p class="menor">O mockup aprovado é quase um gabarito: a implementação segue a prancha o mais fielmente possível e lista cada desvio (decisão de 06/12/2026). Nomes e matrículas são inventados. Atualizado em 19/12/2026.</p>
 </header>
+
+<section class="pedidos" id="pedidos" aria-labelledby="t-pedidos"><header><h2 id="t-pedidos">Pedidos em andamento</h2><p>Pranchas para a sua revisão. Ainda não fazem parte do Manual: quando você aprovar a versão final, cada uma entra na parte do módulo dela.</p></header><ul><li><a href="pedidos/dia-seguinte/index.html">Efetivo do dia: o dia seguinte na madrugada</a><span class="ped-meta">item 243, desde 19/12/2026. Vai para a parte 3. Confecção de escalas, junto da Escala do mês e Efetivo por dia.</span><p>A ponta das 00h às 08h de amanhã, que fica vazia nos serviços da 00h às 24h, mostra apagados os militares do dia seguinte: o espelho da ponta de quem vem de ontem. Tocar num deles abre o dia seguinte.</p></li></ul></section>
 
 <div class="barra-manual">
   <label class="busca"><span class="so-leitor">Buscar no Manual</span><svg class="i" aria-hidden="true"><use href="#i-busca"/></svg><input type="search" placeholder="Buscar: placa, PDF, permuta, tema…" autocomplete="off" data-busca></label>
