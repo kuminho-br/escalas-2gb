@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { motoristasDoDia, SEM_CNH, type GuarnicaoNaCorporacao, type LinhaDaFuncaoNaCorporacao, type TurnoNaCorporacao } from '../src/index.ts';
+import { motoristasDoDia, resumoDaCnh, SEM_CNH, type GuarnicaoNaCorporacao, type LinhaDaFuncaoNaCorporacao, type TurnoNaCorporacao } from '../src/index.ts';
 
 // 6.266: a lista "Motoristas do dia" sai do efetivo que a tela e o PDF já montam. Nomes e matrículas fictícios.
 const PRONTO = { nome: 'Pronto', cor: '#2F8F5B' };
@@ -17,7 +17,7 @@ describe('motoristasDoDia', () => {
   it('só quem é do quadro de motoristas: o que não é e a vaga ficam de fora', () => {
     const t = turno('A', '08:00', '20:00', 0, [guarnicao('ABT-01', [ocupada('Motorista', 'ALFA'), ocupada('Combatente', 'BRAVO', { motorista: false }), { funcao: 'Chefe', vaga: true }])]);
     const lista = motoristasDoDia([{ unidadeSigla: '1ª SB', turnos: [t] }]);
-    expect(lista).toEqual([{ horario: '08h–20h', desde: 0, militar: 'SD ALFA', matricula: '104000-1', cnh: 'B, C, D', guarnicao: 'ABT-01', funcao: 'Motorista', sb: '1ª SB' }]);
+    expect(lista).toEqual([{ horario: '08h–20h', desde: 0, militar: 'SD ALFA', matricula: '104000-1', cnh: 'D', guarnicao: 'ABT-01', funcao: 'Motorista', sb: '1ª SB' }]);
   });
 
   it('uma linha por serviço: quem tem dois serviços no dia aparece duas vezes, cada um no seu horário', () => {
@@ -56,11 +56,11 @@ describe('motoristasDoDia', () => {
     expect(lista.map((l) => [l.militar, l.sb])).toEqual([['SD ALFA', '1ª SB'], ['SD ALFA', '3ª SB']]);
   });
 
-  it('o motorista sem nenhuma CNH cadastrada mostra "—", e as categorias saem de A a E', () => {
+  it('o motorista sem nenhuma CNH cadastrada mostra "—", e a CNH sai resumida, mesmo com as letras fora de ordem', () => {
     const t = turno('A', '08:00', '20:00', 0, [guarnicao('ABT-01', [ocupada('Motorista', 'SEM', { cnh: [] }), ocupada('Auxiliar', 'DESORDEM', { cnh: ['D', 'B', 'C'] })])]);
     const lista = motoristasDoDia([{ unidadeSigla: '1ª SB', turnos: [t] }]);
     expect(lista.find((l) => l.militar === 'SD SEM')!.cnh).toBe(SEM_CNH);
-    expect(lista.find((l) => l.militar === 'SD DESORDEM')!.cnh).toBe('B, C, D');
+    expect(lista.find((l) => l.militar === 'SD DESORDEM')!.cnh).toBe('D');
   });
 
   it('sem motorista nenhum, a lista é vazia', () => {
@@ -68,4 +68,13 @@ describe('motoristasDoDia', () => {
     expect(motoristasDoDia([{ unidadeSigla: '1ª SB', turnos: [t] }])).toEqual([]);
     expect(motoristasDoDia([])).toEqual([]);
   });
+});
+
+describe('resumoDaCnh (6.278)', () => {
+  it.each([
+    [['A', 'B'], 'AB'], [['A', 'B', 'C'], 'AC'], [['A', 'B', 'C', 'D'], 'AD'], [['A', 'B', 'C', 'D', 'E'], 'AE'],
+    [['A'], 'A'], [['B'], 'B'], [['B', 'C'], 'C'], [['B', 'C', 'D'], 'D'], [['B', 'C', 'D', 'E'], 'E'],
+  ])('%j vira %s', (entrada, esperado) => expect(resumoDaCnh(entrada)).toBe(esperado));
+  it('fora de ordem e repetida dá o mesmo', () => expect(resumoDaCnh(['D', 'A', 'B', 'D', 'C'])).toBe('AD'));
+  it('sem categoria é o traço', () => expect(resumoDaCnh([])).toBe(SEM_CNH));
 });

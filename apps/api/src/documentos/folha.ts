@@ -37,7 +37,7 @@ export type BlocoDaFolha =
   /** `comGuarnicao` (6.269): a coluna Guarnição entre o Turno e a Função, quando algum turno do documento tem mais de uma guarnição. */
   | { tipo: 'tabela-do-mes'; dias: DiaNaFolha[]; comGuarnicao?: boolean }
   /** Uma seção do relatório da enquete (6.233): o título (com `quantos` ao lado), e uma ou mais tabelas; a linha nunca se parte, e a folha seguinte repete o título ("· continuação") e o cabeçalho da tabela. */
-  | { tipo: 'parte'; titulo: string; quantos?: string; tabelas: TabelaDaParte[] }
+  | { tipo: 'parte'; titulo: string; quantos?: string; /** 6.278: começa sempre numa folha nova (a dos motoristas do dia) */ folhaNova?: boolean; tabelas: TabelaDaParte[] }
   /** Uma caixa de aviso do relatório (6.233): `titulo` em negrito e o `texto`; `pendencia` é o âmbar da prévia, `neutro` o cinza. */
   | { tipo: 'nota'; titulo: string; texto: string; tom: 'pendencia' | 'neutro' }
   | { tipo: 'turno'; titulo: string; horario: string; guarnicoes: GuarnicaoNaFolha[] }
@@ -1025,6 +1025,8 @@ class Folhas {
     const alturaDoVazio = 2 * S.padVertical + S.linha;
     const tabelas = b.tabelas.map((t) => ({ t, m: this.medirTabela(t) }));
     const comeco = ({ t, m }: (typeof tabelas)[number]) => (t.titulo ? S.alturaDoSubtitulo : 0) + (t.linhas.length ? S.alturaDoCabecalho + m.linhas[0]!.altura : alturaDoVazio);
+    // 6.278: a folha vazia (a primeira do documento, ou a que acabou de abrir) não ganha outra em branco
+    if (b.folhaNova && this.paginaTemConteudo()) this.novaPagina();
     if (this.paginaTemConteudo()) {
       if (this.cabe(S.espaco + S.alturaDoTitulo + (tabelas[0] ? comeco(tabelas[0]) : 0))) this.y -= S.espaco;
       else this.novaPagina();
