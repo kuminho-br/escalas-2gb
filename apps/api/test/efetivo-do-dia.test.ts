@@ -929,6 +929,15 @@ describe('o dia seguinte na ponta das 24h às 08h (6.280)', () => {
     expect(resumo(card(await ler(d), 'Incêndio'))).toEqual([]);
   });
 
+  it('só a guarnição cujo serviço termina às 24h ganha a ponta: a de 08h às 08h, e a de 08h às 20h, não', async () => {
+    const [d, d1] = [dia(912), dia(913)];
+    await definirMeta(d, [incendio]);
+    await inserir(api.banco, 'alocacao', { militar_id: mil.PRADO, escala_id: escala24, servico_id: manha.id, turno_id: manha.a, data: d1, guarnicao_id: incendio, funcao_id: motorista, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: mil.SOUZA, escala_id: escala08, servico_id: longo.id, turno_id: longo.a, data: d, guarnicao_id: incendio, funcao_id: motorista, origem: 'manual' });
+    // o serviço de hoje vai até as 08h de amanhã: o turno das 04h de amanhã não é ponta nenhuma, e sim o serviço de amanhã
+    expect(resumo(card(await ler(d), 'Incêndio'))).toEqual([['Motorista', 'SOUZA', 480, 1920, 'Plantão das 08h', false]]);
+  });
+
   it('o turno do dia seguinte das 04h às 12h é cortado às 08h', async () => {
     const [d, d1] = [dia(904), dia(905)];
     await definirMeta(d, [florestal]);

@@ -115,6 +115,17 @@ describe('o dia seguinte na ponta das 24h às 08h do Efetivo por dia (6.280)', (
     expect(within(card).queryByText(/^vaga/)).toBeNull();
   });
 
+  it('quando o dia seguinte só começa depois da meia-noite (04h), a faixa vazia vai das 24h até o começo dele, como no mockup', async () => {
+    api(comFlorestal({ funcoes: [funcao('Motorista', [[deHoje('Sd', 'SOUZA', '102145-9'), deAmanha('Sd', 'PRADO', '105000-1', 1680, '04:00')]])] }));
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const card = await screen.findByRole('region', { name: 'Florestal' });
+    const vazias = [...card.querySelectorAll<HTMLElement>('[data-ninguem-de-amanha]')];
+    expect(vazias).toHaveLength(1);
+    // das 24h (75%) às 04h do dia seguinte: 4 em 32 horas da janela, 12,5%
+    expect(vazias[0]!.style.left).toBe('75%');
+    expect(vazias[0]!.style.width).toBe('12.5%');
+  });
+
   it('a linha só com a vaga opcional não ganha a faixa vazia', async () => {
     const fina: TrechoNoEfetivo = { inicio: 0, fim: 1440, ocupante: null, opcoes: [], opcional: 'linha' };
     api(comFlorestal({ funcoes: [funcao('Motorista', [[deHoje('Sd', 'SOUZA', '102145-9'), deAmanha('Sd', 'CARDOSO', '104211-3')]]), funcao('Auxiliar', [[fina]])] }));

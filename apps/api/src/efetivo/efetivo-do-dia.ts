@@ -291,7 +291,9 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
     // modelo desativado (ou ainda sem versão no mês) não tem horário no dia: aparece como "não ativada", sem faltas
     const composicao = versao?.composicao ?? [];
     const horarios = versao?.ativa ? (vinculos.get(guarnicaoId) ?? []) : [];
-    const dela = entradas.filter((e) => e.guarnicaoId === guarnicaoId);
+    // 6.280: só o serviço que termina à meia-noite (o de 00h às 24h) tem a ponta das 24h às 08h; o dia seguinte não entra no cartão que vai até as 08h ou que acaba antes das 24h
+    const terminaNaMeiaNoite = horarios.length > 0 && Math.max(...horarios.map((h) => h.intervalo.fim)) === 1440;
+    const dela = entradas.filter((e) => e.guarnicaoId === guarnicaoId && (!e.vaiParaODia || terminaNaMeiaNoite));
     // o que continua de ontem (6.106) só se desenha: não ativa, não fecha vaga nem conta como alocado do dia
     const doDia = dela.filter((e) => !e.vemDoDia && !e.vaiParaODia);
     const ocupacoes: Ocupacao[] = doDia.map((e) => ({ ...e.intervalo, funcaoId: e.funcaoId }));

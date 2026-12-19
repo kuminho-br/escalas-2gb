@@ -230,13 +230,14 @@ function LinhaDaRegua({ linha, janela, madrugada, amanha, children }: { linha: T
   const primeiro = linha.length ? Math.min(...linha.map((t) => t.inicio)) : janela.inicio;
   const ate = Math.min(primeiro, madrugada?.hojeComeca ?? primeiro);
   const faixaVazia = madrugada && !soOpcionais && !linha.some((t) => vemDeOntem(t)) && ate > janela.inicio;
-  // 6.280: a função sem ninguém no dia seguinte tem a faixa vazia da ponta, das 24h (ou de onde acaba o serviço de hoje na linha, se passar) até o fim da janela
+  // 6.280: a faixa vazia da ponta (mockup): das 24h (ou de onde acaba o serviço de hoje na linha, se passar) até o primeiro do dia seguinte na linha, ou até o fim da janela sem ninguém
   const depoisDeHoje = Math.max(amanha?.amanhaComeca ?? 0, ...linha.filter((t) => !vaiParaAmanha(t)).map((t) => t.fim));
-  const faixaDeAmanha = amanha && !soOpcionais && !linha.some((t) => vaiParaAmanha(t)) && janela.fim > depoisDeHoje;
+  const primeiroDeAmanha = Math.min(janela.fim, ...linha.filter((t) => vaiParaAmanha(t)).map((t) => t.inicio));
+  const faixaDeAmanha = amanha && !soOpcionais && primeiroDeAmanha > depoisDeHoje;
   return (
     <div data-linha-da-regua className={cn('relative grid rounded-controle bg-tinta/5', fina ? 'min-h-8' : 'min-h-16')} style={{ gridTemplateColumns: template }}>
       {faixaVazia && <span data-ninguem-de-ontem title={madrugada.semNinguem} className="hachura-ontem-vazia absolute inset-y-0 left-0 rounded-controle" style={{ width: posicao(janela, ate) }} />}
-      {faixaDeAmanha && <span data-ninguem-de-amanha title={amanha.semNinguem} className="hachura-ontem-vazia absolute inset-y-0 right-0 rounded-controle" style={{ left: posicao(janela, depoisDeHoje) }} />}
+      {faixaDeAmanha && <span data-ninguem-de-amanha title={amanha.semNinguem} className="hachura-ontem-vazia absolute inset-y-0 rounded-controle" style={{ left: posicao(janela, depoisDeHoje), width: `${((primeiroDeAmanha - depoisDeHoje) / (janela.fim - janela.inicio || 1)) * 100}%` }} />}
       {children(coluna)}
       {amanha && <span aria-hidden data-comeca-amanha className="pointer-events-none absolute inset-y-0 -ml-px border-l-2 border-dotted border-encaixe" style={{ left: posicao(janela, amanha.amanhaComeca) }} />}
       {madrugada?.hojeComeca != null && <span aria-hidden data-comeca-hoje className="pointer-events-none absolute inset-y-0 -ml-px border-l-2 border-dotted border-encaixe" style={{ left: posicao(janela, madrugada.hojeComeca) }} />}
@@ -258,7 +259,7 @@ function RotuloDaMadrugada({ madrugada, amanha, janela }: { madrugada: Madrugada
       colunas.push({ de: janela.inicio, ate: hojeComeca, texto: madrugada.rotulo, classe: 'pr-1.5 text-ontem' });
       colunas.push({ de: hojeComeca, ate: fimDeHoje, texto: 'o serviço de hoje', classe: 'pl-1.5 text-tinta' });
     } else colunas.push({ de: janela.inicio, ate: fimDeHoje, texto: madrugada.rotulo, classe: 'pr-1.5 text-ontem' });
-  } else if (amanha) colunas.push({ de: janela.inicio, ate: fimDeHoje, texto: 'o serviço de hoje', classe: 'pr-1.5 text-tinta' });
+  } else if (amanha) colunas.push({ de: janela.inicio, ate: fimDeHoje, texto: 'o serviço de hoje', classe: 'px-1.5 text-tinta' });
   if (amanha) colunas.push({ de: amanha.amanhaComeca, ate: janela.fim, texto: amanha.rotulo, classe: 'pl-2 text-ontem' });
   const template = colunas.length > 1 ? colunas.map((c) => `minmax(0, ${c.ate - c.de}fr)`).join(' ') : undefined;
   return (
