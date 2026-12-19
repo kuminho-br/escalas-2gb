@@ -57,7 +57,7 @@ export type SecaoDoVoluntariado = { unidadeId: string; sigla: string };
 /** `secoes`: os grupos da lista, na ordem da tela (a unidade do seletor primeiro; depois as de baixo e as do alcance, por sigla), sem o bloco dos externos. */
 export type VoluntariadoDoMes = { mes: string; militares: MilitarDoVoluntariado[]; secoes: SecaoDoVoluntariado[] };
 
-/** Um serviço em que o militar está escalado, recortado no dia (o que passa da meia-noite aparece nos dois dias). Só a partir da prévia da escala (RN-146): o rascunho não aparece. */
+/** Um serviço em que o militar está escalado, recortado no dia (o que passa da meia-noite aparece nos dois dias). Em `servicos` só a partir da prévia da escala (RN-146); o do rascunho vem à parte, em `servicosEmRascunho` (6.276). */
 export type ServicoNoVoluntariado = {
   data: string;
   /** "HH:MM" */
@@ -92,6 +92,8 @@ export type VoluntariadoDoMilitar = {
   folgas: string[] | null;
   /** os serviços em que ele está escalado no mês (6.186) */
   servicos: ServicoNoVoluntariado[];
+  /** os serviços de escalas ainda em rascunho (6.276): só se desenham, marcados; não ocupam, não travam e não apagam marca (RN-146); sai daqui e entra em `servicos` quando a escala lança a prévia. Ausente: nenhum */
+  servicosEmRascunho?: ServicoNoVoluntariado[];
   /** a janela que se edita neste mês: null se nada do mês se edita (mês passado ou depois do seguinte) */
   editavel: { de: string; ate: string } | null;
   podeEditar: boolean;
@@ -117,7 +119,7 @@ export type RegistroDeAlteracao = {
   id: string;
   em: string;
   por: { patente: string; nomeGuerra: string } | null;
-  tipo: 'voluntariado_corrigido' | 'voluntariado_apagado' | 'escala_no_passado';
+  tipo: 'voluntariado_corrigido' | 'voluntariado_apagado' | 'escala_no_passado' | 'remessa_desfeita';
   data: string | null;
   antes: unknown;
   depois: unknown;

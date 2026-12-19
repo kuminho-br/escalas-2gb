@@ -1,6 +1,6 @@
 import { keepPreviousData, queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlocacaoCriada, AlocacaoResolvida, AlocacoesDoDiaCriadas, FalhaDoDia, LinhasDaGrade, NovasAlocacoesDoDia, AlocacaoSemEscalaCriada, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, NovosPadroes, OpcoesDeTroca, PadroesDoMes, PreviaDaPreEscala, PreviaDoZerar, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca, NovaAlocacaoSemEscala } from 'contratos';
-import { ErroApi, pedir } from './cliente';
+import type { AlocacaoCriada, AlocacaoResolvida, AlocacoesDoDiaCriadas, FalhaDoDia, LinhasDaGrade, NovasAlocacoesDoDia, AlocacaoSemEscalaCriada, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, NovosPadroes, OpcoesDeTroca, PadroesDoMes, PreviaDaPreEscala, PreviaDoZerar, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca, NovaAlocacaoSemEscala, ResumoDaRemessa } from 'contratos';
+import { baixarPorGet, ErroApi, pedir } from './cliente';
 import { atualizarAGrade, atualizarOPainelDoDia, gradeAbertaDe, militarDaAlocacao } from './grade';
 
 /** 6.98.4: a escala do mês é da escala, da unidade e do mês: toda chamada manda a unidade de trabalho em `?unidade=` e a chave do cache a leva (sem isso, a tela mostraria o mês de outra unidade). */
@@ -289,6 +289,27 @@ export async function zerarEscala(queryClient: QueryClient, escalaId: string, un
 export const lancarPrevia = (queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string) => gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/mes/${mes}/previa?unidade=${unidadeId}`));
 export const publicarEscala = (queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string) => gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/mes/${mes}/publicar?unidade=${unidadeId}`));
 export const republicarEscala = (queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string) => gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/mes/${mes}/republicar?unidade=${unidadeId}`));
+
+/** 6.273: a remessa. O resumo da confirmação (lido ao abrir a janela), remessar (devolve a escala e o id do PDF da escala executada), o SEI e o desfazer (devolvem a escala do mês). */
+export const consultaResumoDaRemessa = (escalaId: string, unidadeId: string, mes: string) =>
+  queryOptions({ queryKey: ['remessa', escalaId, unidadeId, mes], queryFn: () => pedir<ResumoDaRemessa>('GET', `/api/escalas/${escalaId}/mes/${mes}/remessa?unidade=${unidadeId}`), staleTime: 0, retry: false });
+export async function remessarEscala(queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string, sei: string): Promise<{ documentoId: string | null }> {
+  try {
+    const r = await pedir<{ escala: EscalaDoMes; documentoId: string | null }>('POST', `/api/escalas/${escalaId}/mes/${mes}/remessar?unidade=${unidadeId}`, { sei: sei.trim() || null });
+    guardar(queryClient, r.escala);
+    void queryClient.invalidateQueries({ queryKey: ['documentos'] });
+    return { documentoId: r.documentoId };
+  } catch (e) {
+    void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
+    throw e;
+  }
+}
+export const mudarSeiDaRemessa = (queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string, sei: string) =>
+  gravando(queryClient, pedir<EscalaDoMes>('PUT', `/api/escalas/${escalaId}/mes/${mes}/remessa/sei?unidade=${unidadeId}`, { sei: sei.trim() || null }));
+export const desfazerRemessa = (queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string, justificativa: string) =>
+  gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/mes/${mes}/remessa/desfazer?unidade=${unidadeId}`, { justificativa }));
+/** Baixa o PDF da escala executada gerado na remessa (o nome vem da API). */
+export const baixarEscalaExecutada = (documentoId: string) => baixarPorGet(`/api/visualizacao/documentos/${documentoId}/pdf`);
 
 /** As alterações no passado da escala no mês, da mais nova para a mais velha (quem lê a escala da unidade as lê; o militar comum recebe 403). */
 export const consultaRegistroDoPasado = (escalaId: string, unidadeId: string, mes: string) =>

@@ -134,12 +134,13 @@ export const ehGestorOuAdministrador = (eu: EuDaApi) => eu.papeis.some((p) => GE
  * Gestor ou administrador na unidade escolhida (ou acima dela): o nível que vale para as telas daquela unidade. Um nível
  * em outra unidade, que não alcança esta, não conta.
  */
-export const ehGestorNaUnidade = (eu: Eu) =>
-  eu.papeis.some((p) => {
-    if (!GESTAO.includes(p.papel)) return false;
-    const dele = eu.unidades.find((u) => u.id === p.unidadeId)?.caminho;
-    return dele !== undefined && dele.length <= eu.unidade.caminho.length && dele.every((sigla, i) => eu.unidade.caminho[i] === sigla);
-  });
+const nivelAlcancaAUnidade = (eu: Eu, p: EuDaApi['papeis'][number]) => {
+  const dele = eu.unidades.find((u) => u.id === p.unidadeId)?.caminho;
+  return dele !== undefined && dele.length <= eu.unidade.caminho.length && dele.every((sigla, i) => eu.unidade.caminho[i] === sigla);
+};
+export const ehGestorNaUnidade = (eu: Eu) => eu.papeis.some((p) => GESTAO.includes(p.papel) && nivelAlcancaAUnidade(eu, p));
+/** Qualquer nível de acesso (o auxiliar administrativo, o gestor, o administrador) na unidade escolhida ou acima dela (6.270). */
+export const temNivelNaUnidade = (eu: Eu) => eu.papeis.some((p) => nivelAlcancaAUnidade(eu, p));
 /** Quem muda os parâmetros: os mesmos níveis. */
 export const podeMudarParametro = ehGestorOuAdministrador;
 

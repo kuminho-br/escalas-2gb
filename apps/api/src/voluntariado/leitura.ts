@@ -247,14 +247,22 @@ export const horaCurta = (h: string) => `${h.slice(0, 2)}h${h.slice(3) === '00' 
 /**
  * Os serviços em que o militar está escalado no mês, recortados por dia (o que passa da meia-noite dá uma parte em cada dia, e o do último dia do mês anterior entra no dia 1). Em qualquer unidade
  * e só o que conta: a escala já saiu do rascunho no mês (tem linha em `escala_estado`, da unidade e do mês da alocação; a mesma regra do gatilho da 0102) ou a alocação não tem escala (expediente, 6.106).
- * Vale para todos, o escalante inclusive: no voluntariado o serviço só existe a partir da prévia.
+ * Vale para todos, o escalante inclusive: no voluntariado o serviço só existe a partir da prévia. É o que ocupa e trava; o rascunho vem à parte, só para ver, em `servicosEmRascunhoNoMes`.
  */
-export async function servicosDoMilitarNoMes(c: Consulta, militarId: string, mes: string): Promise<ServicoNoVoluntariado[]> {
+export const servicosDoMilitarNoMes = (c: Consulta, militarId: string, mes: string): Promise<ServicoNoVoluntariado[]> => servicosNoMes(c, militarId, mes, false);
+
+/**
+ * Os serviços do militar no mês em escalas ainda em rascunho (6.276): o mesmo recorte, a mesma ordem e o mesmo rótulo de `servicosDoMilitarNoMes`, com a cláusula oposta. Só a leitura da tela os usa, para
+ * desenhá-los marcados "em rascunho": não ocupam, não travam e não apagam marca (RN-146 vale da prévia em diante), e nenhuma conta de gravação os lê. Ao lançar a prévia, o serviço sai desta lista e entra na outra.
+ */
+export const servicosEmRascunhoNoMes = (c: Consulta, militarId: string, mes: string): Promise<ServicoNoVoluntariado[]> => servicosNoMes(c, militarId, mes, true);
+
+async function servicosNoMes(c: Consulta, militarId: string, mes: string, rascunho: boolean): Promise<ServicoNoVoluntariado[]> {
   const { rows } = await c.query<{ data: string; inicio: string; fim: string; servico: string; cor: string; considera: boolean }>(
     `select to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.nome as servico, s.cor, s.considera_voluntariado as considera
        from alocacao a join turno t on t.id = a.turno_id join servico s on s.id = a.servico_id
       where a.militar_id = $1 and a.data >= $2::date - 1 and a.data < ($2::date + interval '1 month')
-        and (a.escala_id is null or exists (select 1 from escala_estado k where k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date))`,
+        and (${rascunho ? 'a.escala_id is not null and not exists' : 'a.escala_id is null or exists'} (select 1 from escala_estado k where k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date))`,
     [militarId, mesParaData(mes)],
   );
   const partes = rows.flatMap((r): ServicoNoVoluntariado[] => {
@@ -287,6 +295,7 @@ export async function voluntariadoDoMilitar(c: Consulta, unidadeId: string | nul
     blocos: unidadeId ? (await blocosDaSecao(c, unidadeId, mes)).map((b) => ({ inicio: horaDe(b.inicio), fim: horaDe(b.fim) })) : [],
     folgas: unidadeId && doMilitar ? await folgasDoMilitar(c, unidadeId, mes, doMilitar) : null,
     servicos: await servicosDoMilitarNoMes(c, militarId, mes),
+    servicosEmRascunho: await servicosEmRascunhoNoMes(c, militarId, mes),
     editavel: janelaDeEdicao(mes, hoje),
     podeEditar: quem.podeEditar,
     motivoDaEdicao: quem.motivo,

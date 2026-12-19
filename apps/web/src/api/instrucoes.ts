@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlteracaoDaInstrucao, AplicacaoDoDia, ConfigDoAdjunto, FotosDaUnidade, Instrucao, MaterialNovo, MinhasInstrucoes, NovaInstrucao, NovoRegistroDoAdjunto, PainelDaSemana } from 'contratos';
+import type { AlteracaoDaInstrucao, AplicacaoDoDia, ConfigDoAdjunto, FotosDaUnidade, Instrucao, MaterialNovo, MinhasInstrucoes, NovaInstrucao, NovoRegistroDoAdjunto, PainelDaSemana, RegistrosDoDia } from 'contratos';
 import { baixarPorGet, buscar, enviarArquivo, ErroApi, pedir } from './cliente';
 
 // O módulo Instruções (6.88). Toda gravação invalida `['instrucoes']`: o cartão da tela inicial, "Esta semana", o cronograma e o painel leem de novo.
@@ -18,6 +18,9 @@ export const consultaAplicacao = (unidadeId: string, data: string, horario: stri
     staleTime: 0,
     retry: false,
   });
+/** Os registros de uma instrução num dia (6.270), para a janela do Painel: só leitura. */
+export const consultaRegistrosDoDia = (unidadeId: string, instrucaoId: string, data: string) =>
+  queryOptions({ queryKey: ['instrucoes', 'registros-do-dia', unidadeId, instrucaoId, data], queryFn: () => pedir<RegistrosDoDia>('GET', `/api/unidades/${unidadeId}/instrucoes/${instrucaoId}/registros?data=${data}`), retry: false });
 export const consultaPainel = (unidadeId: string, semana: string) => queryOptions({ queryKey: ['instrucoes', 'painel', unidadeId, semana], queryFn: () => pedir<PainelDaSemana>('GET', `/api/unidades/${unidadeId}/instrucoes/painel?semana=${semana}`) });
 
 async function gravando<T>(queryClient: QueryClient, pedido: Promise<T>): Promise<T> {

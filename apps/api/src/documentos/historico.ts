@@ -8,7 +8,7 @@ import { somarDias } from '../datas.ts';
 import { visibilidadeDoMes } from '../escala/visibilidade.ts';
 
 export type DocumentoParaGuardar = {
-  documento: 'escala_publicada' | 'efetivo_dia';
+  documento: 'escala_publicada' | 'escala_executada' | 'efetivo_dia';
   unidadeId: string;
   escalaId: string | null;
   /** o dia 1 do mês (a escala do mês) ou o dia de serviço (o efetivo do dia), 'aaaa-mm-dd' */
@@ -42,7 +42,7 @@ export async function guardarDocumento(c: Consulta, d: DocumentoParaGuardar): Pr
 }
 
 type Linha = {
-  id: string; documento: 'escala_publicada' | 'efetivo_dia'; unidade_id: string; escala_id: string | null; referencia: string; previa: boolean; titulo: string; gerado_em: Date;
+  id: string; documento: 'escala_publicada' | 'escala_executada' | 'efetivo_dia'; unidade_id: string; escala_id: string | null; referencia: string; previa: boolean; titulo: string; gerado_em: Date;
   posto: string | null; nome_guerra: string | null; nome_da_conta: string | null; previas: PreviaDoDocumento[];
 };
 
@@ -101,7 +101,7 @@ function conferencia(c: Consulta, usuarioId: string): (linhas: Linha[]) => Promi
 
 const paraABusca = (l: Linha): DocumentoDaBusca => ({
   id: l.id,
-  tipo: l.documento === 'escala_publicada' ? 'escala_do_mes' : 'efetivo_do_dia',
+  tipo: l.documento === 'escala_publicada' ? 'escala_do_mes' : l.documento === 'escala_executada' ? 'escala_executada' : 'efetivo_do_dia',
   titulo: l.titulo,
   referencia: l.referencia,
   previa: l.previa,
@@ -146,7 +146,7 @@ export type Alvo = { tipo: 'escala'; escalaId: string; unidadeId: string; mes: s
 /**
  * A hora da última mudança que toca o alvo depois de `desde`, ou null. UMA consulta, para todos os PDFs da lista (nunca uma por PDF): lê a `auditoria` pelo índice `(unidade_id, em)`, nas unidades
  * do alvo e nas de cima (o acúmulo e a permuta guardam a unidade da dona da escala), com `em` depois do PDF mais antigo da lista. O que conta, no mês (ou no dia, em qualquer escala):
- * - a alocação (a escala e a unidade do mês) e o estado do mês (a passagem de prévia a publicada ou retificada);
+ * - a alocação (a escala e a unidade do mês) e o estado do mês (a passagem de prévia a publicada ou retificada; a passagem para "remessada" e o desfazer da remessa não contam, 6.273: nenhuma muda a escala);
  * - o acúmulo, pela alocação dele;
  * - a permuta autorizada (antes ou depois da mudança) com um item numa alocação do alvo;
  * - o afastamento que toca o mês ou o dia, de quem está escalado nela no mês (ou na unidade, no dia);
@@ -183,7 +183,8 @@ export function consultaDaUltimaMudanca(alvo: Alvo, desde: Date): { sql: string;
        (select max(a.em) from auditoria a
          where a.unidade_id = any(array(select id from rel)) and a.em > $1::timestamptz and (
            (a.tabela = 'alocacao' and ${ambos((x) => `(${naUnidade(`(${x}->>'unidade_id')::uuid`)} and ${x}->>'data' >= ${DE} and ${x}->>'data' < ${ATE} and (${ESCALA} is null or (${x}->>'escala_id')::uuid = ${ESCALA}))`)})
-           or (a.tabela = 'escala_estado' and ${ambos((x) => `(${naUnidade(`(${x}->>'unidade_id')::uuid`)} and ${x}->>'mes' = any($5::text[]) and (${ESCALA} is null or (${x}->>'escala_id')::uuid = ${ESCALA}))`)})
+           or (a.tabela = 'escala_estado' and coalesce(a.antes->>'estado', '') <> 'remessada' and coalesce(a.depois->>'estado', '') <> 'remessada'
+               and ${ambos((x) => `(${naUnidade(`(${x}->>'unidade_id')::uuid`)} and ${x}->>'mes' = any($5::text[]) and (${ESCALA} is null or (${x}->>'escala_id')::uuid = ${ESCALA}))`)})
            or (a.tabela = 'alocacao_acumulo' and ${alocacaoDoAlvo(`al.id = (${linha}->>'alocacao_id')::uuid`)})
            or (a.tabela = 'permuta' and (a.antes->>'situacao' = 'autorizada' or a.depois->>'situacao' = 'autorizada')
                and exists (select 1 from permuta_item i where i.permuta_id = (${linha}->>'id')::uuid and ${alocacaoDoAlvo('al.id = i.alocacao_id')}))
@@ -230,7 +231,7 @@ export const ehDeVariasUnidades = (l: { titulo: string }) => / \(\d+ unidades?\)
 
 /** Os PDFs da escala no mês, na unidade do mês, do mais novo ao mais velho, com "desatualizado" (6.229). A conta já foi conferida por `podeVerEscala`. */
 export function documentosDaEscala(c: Consulta, { escalaId, unidadeId, mes }: { escalaId: string; unidadeId: string; mes: string }): Promise<DocumentoNoHistorico[]> {
-  return listar(c, { tipo: 'escala', escalaId, unidadeId, mes }, "d.documento = 'escala_publicada' and d.escala_id = $1 and d.unidade_id = $2 and d.referencia = $3::date", [escalaId, unidadeId, `${mes}-01`]);
+  return listar(c, { tipo: 'escala', escalaId, unidadeId, mes }, "d.documento in ('escala_publicada', 'escala_executada') and d.escala_id = $1 and d.unidade_id = $2 and d.referencia = $3::date", [escalaId, unidadeId, `${mes}-01`]);
 }
 
 /** Os PDFs do efetivo do dia da unidade, do mais novo ao mais velho, com "desatualizado" (6.229): abrem para toda conta, com a prévia que levam. */
