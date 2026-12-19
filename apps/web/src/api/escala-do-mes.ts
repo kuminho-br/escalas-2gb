@@ -25,15 +25,21 @@ export const consultaCandidatos = (escalaId: string, unidadeId: string, mes: str
  * Escalar ou remover gasta (ou devolve) cota e muda o efetivo do dia: as cotas restantes e o painel do dia voltam a ser buscados. `militares` (6.251): quem o lançamento mexeu (um, ou os dois da
  * permuta): a Grade aberta troca só as linhas deles; sem eles (o lote, o Zerar, a pré-escala, uma recusa), a Grade é lida inteira.
  */
-function atualizarQuemDependeDaEscala(queryClient: QueryClient, militares?: string[], prontas?: { chave: readonly unknown[]; linhas: LinhasDaGrade }) {
+function atualizarQuemDependeDaEscala(queryClient: QueryClient, militares?: string[], prontas?: { chave: readonly unknown[]; linhas: LinhasDaGrade }, opcoes: GravarNoLote = {}) {
   void queryClient.invalidateQueries({ queryKey: ['cotas'] });
   void queryClient.invalidateQueries({ queryKey: ['efetivo-do-dia'] });
   atualizarAGrade(queryClient, militares, prontas);
-  // o mapa do lote da Grade (6.84) depende do que está escalado e da cota
-  void queryClient.invalidateQueries({ queryKey: ['lote'] });
+  // o mapa do lote da Grade (6.84) depende do que está escalado e da cota; o próprio lote (6.279) o mantém: a tela acerta a cota e a vaga, e quem quer o mapa de novo pede
+  if (!opcoes.manterOLote) void queryClient.invalidateQueries({ queryKey: ['lote'] });
   // uma alteração justificada no passado grava uma linha no registro: a lista das alterações no passado volta a ser buscada
   void queryClient.invalidateQueries({ queryKey: ['registro-do-passado'] });
 }
+
+/** 6.279: o lote da Grade grava sem reler o mapa dele (`manterOLote`): lê só a linha de quem foi mexido. */
+type GravarNoLote = { manterOLote?: true };
+/** 6.279: de quem é a gravação do lote; sem a Grade inteira, a tela lê só a linha dele e guarda o mapa do lote. */
+export type DoLote = { militarId: string };
+const doLote = (d?: DoLote): { militares?: string[]; opcoes: GravarNoLote } => (d ? { militares: [d.militarId], opcoes: { manterOLote: true } } : { opcoes: {} });
 
 /** O que o lançamento de vários deu: o aviso do adjunto de dia (6.163), se houve. */
 export type LancadoNoDia = { aviso?: string };
@@ -80,23 +86,24 @@ let gravacoes = 0;
 /** Quantas gravações desta tela já deram certo (sobe a cada uma): o aviso "ficou em retificação" só vale quando uma gravação feita aqui acendeu a etiqueta, e não quando outra pessoa mexeu e a escala foi lida de novo. */
 export const gravacoesDaTela = () => gravacoes;
 
-function guardar<T extends EscalaDoMes>(queryClient: QueryClient, e: T, militares?: string[]): T {
+function guardar<T extends EscalaDoMes>(queryClient: QueryClient, e: T, militares?: string[], opcoes: GravarNoLote = {}): T {
   gravacoes++;
   // o expediente do Adm lançado pela pré-escala não é de nenhuma escala (6.40): a API devolve só o id da remoção, sem escala do mês para guardar
   if (e.escalaId) atualizarEscalaDoMes(queryClient, e.escalaId, e.unidadeId, e.mes, e);
   void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
-  atualizarQuemDependeDaEscala(queryClient, militares);
+  atualizarQuemDependeDaEscala(queryClient, militares, undefined, opcoes);
   return e;
 }
 
 /** A recusa (409, 404) quase sempre quer dizer que outra pessoa mexeu antes: a tela busca a escala e os candidatos de novo. */
-async function gravando<T extends EscalaDoMes>(queryClient: QueryClient, pedido: Promise<T>, militares?: string[]): Promise<T> {
+async function gravando<T extends EscalaDoMes>(queryClient: QueryClient, pedido: Promise<T>, militares?: string[], opcoes: GravarNoLote = {}): Promise<T> {
   try {
-    return guardar(queryClient, await pedido, militares);
+    return guardar(queryClient, await pedido, militares, opcoes);
   } catch (e) {
     void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
     void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
-    atualizarQuemDependeDaEscala(queryClient);
+    // no lote (6.279), a recusa lê só a linha de quem foi mexido; o mapa, quem pede é o lote
+    atualizarQuemDependeDaEscala(queryClient, opcoes.manterOLote ? militares : undefined, undefined, opcoes);
     throw e;
   }
 }
@@ -152,15 +159,15 @@ export async function escalarResolvendoChoque(queryClient: QueryClient, escalaId
   return { escala, desfazer, ...(aviso ? { aviso } : {}) };
 }
 /** "Desfazer" o movimento do turno para a vaga (6.40): a alocação volta ao turno sem guarnição. A API recusa (409) se a escala mudou desde então. */
-export const voltarAoTurno = (queryClient: QueryClient, alocacaoId: string, vaga: { guarnicaoId: string; funcaoId: string }) =>
-  gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/alocacoes/${alocacaoId}/voltar-ao-turno`, vaga));
+export const voltarAoTurno = (queryClient: QueryClient, alocacaoId: string, vaga: { guarnicaoId: string; funcaoId: string }, noLote?: DoLote) =>
+  gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/alocacoes/${alocacaoId}/voltar-ao-turno`, vaga), doLote(noLote).militares, doLote(noLote).opcoes);
 /** "Desfazer" a resolução: tira o serviço novo e devolve o de lá. A API recusa (409) se a escala mudou desde então. */
 export const desfazerResolucao = (queryClient: QueryClient, d: DesfazerResolucao) => gravando(queryClient, pedir<EscalaDoMes>('POST', '/api/resolucoes/desfazer', d));
 /** Remover da vaga devolve a escala e o id da remoção que ficou: o "Desfazer" do aviso usa. */
-export async function removerAlocacao(queryClient: QueryClient, alocacaoId: string, opcoes: { gradeInteira?: true } = {}): Promise<{ escala: EscalaDoMes; remocaoId: string }> {
+export async function removerAlocacao(queryClient: QueryClient, alocacaoId: string, opcoes: { doLote?: DoLote } = {}): Promise<{ escala: EscalaDoMes; remocaoId: string }> {
   let remocaoId = '';
-  // 6.251: de quem é a alocação, pelas Grades que a tela guarda (sem Grade com ela, a Grade é lida inteira); o lote lê a Grade inteira
-  const dele = opcoes.gradeInteira ? undefined : militarDaAlocacao(queryClient, alocacaoId);
+  // 6.251: de quem é a alocação, pelas Grades que a tela guarda (sem Grade com ela, a Grade é lida inteira); o lote (6.279) já diz de quem é e guarda o mapa dele
+  const dele = opcoes.doLote ? opcoes.doLote.militarId : militarDaAlocacao(queryClient, alocacaoId);
   const escala = await gravando(
     queryClient,
     pedir<RemocaoFeita>('DELETE', `/api/alocacoes/${alocacaoId}`).then(({ remocaoId: id, ...e }) => {
@@ -168,6 +175,7 @@ export async function removerAlocacao(queryClient: QueryClient, alocacaoId: stri
       return e;
     }),
     dele ? [dele] : undefined,
+    doLote(opcoes.doLote).opcoes,
   );
   return { escala, remocaoId };
 }
@@ -175,7 +183,7 @@ export async function removerAlocacao(queryClient: QueryClient, alocacaoId: stri
  * "Desfazer" a remoção: devolve o militar à mesma vaga e tira a marca de removido. A API recusa (409) se a escala mudou desde então.
  * A alocação volta com outro id: o lote da Grade (6.146) o guarda para desfazer a escalada que veio antes da remoção.
  */
-export async function devolverRemocao(queryClient: QueryClient, remocaoId: string): Promise<{ alocacaoId: string | null }> {
+export async function devolverRemocao(queryClient: QueryClient, remocaoId: string, noLote?: DoLote): Promise<{ alocacaoId: string | null }> {
   let alocacaoId: string | null = null;
   await gravando(
     queryClient,
@@ -183,6 +191,8 @@ export async function devolverRemocao(queryClient: QueryClient, remocaoId: strin
       alocacaoId = id ?? null;
       return e;
     }),
+    doLote(noLote).militares,
+    doLote(noLote).opcoes,
   );
   return { alocacaoId };
 }
@@ -331,18 +341,21 @@ export async function escalarNoLote(queryClient: QueryClient, escalaId: string, 
       aviso = a;
       return e;
     }),
+    [d.militarId],
+    { manterOLote: true },
   );
   return { alocacaoId, movida, ...(aviso ? { aviso } : {}) };
 }
 
 /** "Desfazer" uma escalada do lote: apaga a alocação sem a marca de remoção. A API recusa (409) se a vaga mudou, se há acúmulo ou se a origem não é manual. */
-export async function desfazerEscalada(queryClient: QueryClient, alocacaoId: string, vaga: { guarnicaoId: string | null; funcaoId: string | null }): Promise<void> {
+export async function desfazerEscalada(queryClient: QueryClient, alocacaoId: string, vaga: { guarnicaoId: string | null; funcaoId: string | null }, noLote?: DoLote): Promise<void> {
   try {
     await pedir<{ escalaId: string | null; mes: string }>('POST', `/api/alocacoes/${alocacaoId}/desfazer-escalada`, vaga);
   } finally {
     // com a gravação feita ou recusada, o que depende da escala é lido de novo
     void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
     void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
-    atualizarQuemDependeDaEscala(queryClient);
+    // 6.279: do histórico do lote, só a linha dele é lida e o mapa fica (a tela devolve a cota e a vaga)
+    atualizarQuemDependeDaEscala(queryClient, doLote(noLote).militares, undefined, doLote(noLote).opcoes);
   }
 }

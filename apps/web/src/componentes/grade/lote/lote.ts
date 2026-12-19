@@ -30,6 +30,8 @@ export type ItemDoHistorico = {
   /** `moveu` (6.196): quem estava no turno sem função foi para a vaga; o "Desfazer" o devolve ao turno */
   tipo: 'escalou' | 'moveu' | 'removeu';
   militarId: string;
+  /** a unidade da linha: a cota e a vaga que o lote acerta na tela (6.279) são por unidade */
+  unidadeId: string;
   /** "SD ALFA" */
   quem: string;
   data: string;

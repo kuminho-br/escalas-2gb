@@ -24,7 +24,8 @@ const servico = (s: typeof JES | typeof PRONTO, ids: [string, string]): Servico 
 const SERVICOS = [servico(JES, ['t-jes-a', 't-jes-b']), servico(PRONTO, ['t-pronto-a', 't-pronto-b'])];
 const MILITARES = ['ANDRADE', 'BRAVO', 'CORDEIRO'];
 const VAGAS: MapaDoLote['vagas'] = [{ guarnicaoId: 'g-abt', funcaoId: 'f-mot', rotulo: 'Motorista, ABT' }, { guarnicaoId: 'g-abt', funcaoId: 'f-chefe', rotulo: 'Chefe, ABT' }];
-const mapa = (motivos: Record<string, string | null> = {}, cota: MapaDoLote['cota'] = { quantidade: 10, usadas: 2 }): MapaDoLote => ({
+const FRASE_DA_COTA = 'A cota de JES em dezembro de 2026 acabou. Para escalar mais, aumente a cota na tela Cotas.';
+const mapa = (motivos: Record<string, string | null> = {}, cota: MapaDoLote['cota'] = { quantidade: 10, usadas: 2, fraseEsgotada: FRASE_DA_COTA }): MapaDoLote => ({
   turnoId: 't-jes-a', servico: 'JES', cota,
   celulas: MILITARES.flatMap((n) => DIAS.map((d) => ({ militarId: `m-${n}`, data: d.data, motivo: motivos[`${n}|${d.data}`] ?? null }))),
   vagas: VAGAS,
@@ -44,7 +45,7 @@ const painel = (): PainelDoDia =>
   }) as unknown as PainelDoDia;
 
 function api(extra: Parameters<typeof simularApi>[0] = {}, g: GradeDoMes = gradeCom()) {
-  return simularApi({
+  const f = simularApi({
     '/api/eu': { status: 200, corpo: EU_EXEMPLO },
     [`GET /api/unidades/u-1sb/grade/${MES}`]: { status: 200, corpo: g },
     'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: ESCALAS },
@@ -53,7 +54,20 @@ function api(extra: Parameters<typeof simularApi>[0] = {}, g: GradeDoMes = grade
     'POST /api/escalas/e-1/alocacoes': { status: 201, corpo: { alocacaoId: 'n-1' } },
     ...extra,
   });
+  // 6.279: depois de cada gravação o lote lê só a linha de quem foi mexido: a resposta traz as linhas pedidas, como estão na Grade
+  const original = f.getMockImplementation()!;
+  f.mockImplementation(async (entrada, init) => {
+    const url = new URL(typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url, 'http://localhost');
+    if (url.pathname !== `/api/unidades/u-1sb/grade/${MES}/linhas`) return original(entrada, init);
+    const pedidos = new Set((url.searchParams.get('militares') ?? '').split(','));
+    const grupos = g.grupos.map((gr) => ({ chave: gr.chave, linhas: gr.linhas.filter((l) => pedidos.has(l.militarId)) })).filter((gr) => gr.linhas.length);
+    return new Response(JSON.stringify({ grupos }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  });
+  return f;
 }
+const LEITURA_DO_MAPA = `GET /api/escalas/e-1/mes/${MES}/lote`;
+const LEITURA_DA_GRADE = `GET /api/unidades/u-1sb/grade/${MES}`;
+const LEITURA_DAS_LINHAS = `GET /api/unidades/u-1sb/grade/${MES}/linhas`;
 const celula = (nome: string, n: number) => screen.findByRole('button', { name: new RegExp(`^SD ${nome}, dia ${n}:`) });
 const ligar = async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Em lote' }));
@@ -147,23 +161,12 @@ describe('o lote na Grade (6.84)', () => {
     }
   });
 
-  it('na terceira escalada a cota acaba e as livres travam, sem recarregar', async () => {
-    const FRASE = 'A cota de JES em dezembro de 2026 acabou. Para escalar mais, aumente a cota na tela Cotas.';
-    const f = api();
-    // o mapa acompanha o que foi escalado: depois de três, a cota esgotada trava toda célula livre
-    const original = f.getMockImplementation()!;
-    f.mockImplementation(async (entrada, init) => {
-      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
-      if (new URL(url, 'http://localhost').pathname === `/api/escalas/e-1/mes/${MES}/lote`) {
-        const feitas = chamadasA(f, 'POST /api/escalas/e-1/alocacoes');
-        const esgotada = feitas >= 3;
-        const motivos = esgotada ? Object.fromEntries(MILITARES.flatMap((n) => DIAS.map((d) => [`${n}|${d.data}`, FRASE]))) : {};
-        return new Response(JSON.stringify(mapa(motivos, { quantidade: 3, usadas: feitas })), { status: 200, headers: { 'Content-Type': 'application/json' } });
-      }
-      return original(entrada, init);
-    });
+  it('na terceira escalada a cota acaba e as livres travam, sem ler o mapa de novo', async () => {
+    // o mapa fica como foi lido (3 na cota, nenhuma usada): quem acerta a cota é a tela, a cada escalada do lote
+    const f = api({ [`GET /api/escalas/e-1/mes/${MES}/lote`]: { status: 200, corpo: mapa({}, { quantidade: 3, usadas: 0, fraseEsgotada: FRASE_DA_COTA }) } });
     abrir(`/grade?mes=${MES}`);
     await ligar();
+    expect(await screen.findByText(/Resta da cota: 3\./)).toBeInTheDocument();
     for (const n of [5, 6, 7]) {
       const c = await livre('ANDRADE', n);
       await userEvent.click(c);
@@ -171,9 +174,63 @@ describe('o lote na Grade (6.84)', () => {
     }
     const outra = await celula('CORDEIRO', 9);
     await waitFor(() => expect(outra).toHaveAttribute('data-lote-estado', 'travada'));
-    expect(outra).toHaveAttribute('title', FRASE);
+    expect(outra).toHaveAttribute('title', FRASE_DA_COTA);
     expect(screen.getByText(/Resta da cota: 0\./)).toBeInTheDocument();
     expect(chamadasA(f, 'POST /api/escalas/e-1/alocacoes')).toBe(3);
+    expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(1);
+  });
+
+  it('desfazer devolve a cota: a célula travada pela cota volta a ficar livre, sem ler o mapa de novo', async () => {
+    const f = api({ [`GET /api/escalas/e-1/mes/${MES}/lote`]: { status: 200, corpo: mapa({}, { quantidade: 1, usadas: 0, fraseEsgotada: FRASE_DA_COTA }) }, 'POST /api/alocacoes/n-1/desfazer-escalada': { status: 200, corpo: { escalaId: 'e-1', mes: MES } } });
+    abrir(`/grade?mes=${MES}`);
+    await ligar();
+    const c = await livre('ANDRADE', 5);
+    await userEvent.click(c);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
+    const outra = await celula('CORDEIRO', 9);
+    await waitFor(() => expect(outra).toHaveAttribute('data-lote-estado', 'travada'));
+    await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    const historico = await screen.findByRole('complementary', { name: 'Feito neste lote' });
+    await userEvent.click(within(historico).getByRole('button', { name: /^Desfazer:/ }));
+    await waitFor(() => expect(outra).toHaveAttribute('data-lote-estado', 'livre'));
+    expect(screen.getByText(/Resta da cota: 1\./)).toBeInTheDocument();
+    expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(1);
+    // desfazer só lê a linha dele, e não a Grade inteira
+    expect(chamadasA(f, LEITURA_DA_GRADE)).toBe(1);
+  });
+
+  // 6.279: o mapa é lido uma vez por escolha; cada clique lê só a linha do militar, nem a Grade inteira nem o mapa
+  it('três cliques leem o mapa uma vez, a Grade inteira uma vez e a linha de cada militar', async () => {
+    const f = api();
+    abrir(`/grade?mes=${MES}`);
+    await ligar();
+    for (const [nome, n] of [['ANDRADE', 5], ['BRAVO', 6], ['CORDEIRO', 7]] as const) {
+      const c = await livre(nome, n);
+      await userEvent.click(c);
+      await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
+    }
+    await waitFor(() => expect(chamadasA(f, LEITURA_DAS_LINHAS)).toBe(3));
+    expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(1);
+    expect(chamadasA(f, LEITURA_DA_GRADE)).toBe(1);
+  });
+
+  it('o Remover relê só a linha do militar; trocar de modo e voltar lê o mapa de novo', async () => {
+    const f = api({ 'DELETE /api/alocacoes/a-1': { status: 200, corpo: { escalaId: null, remocaoId: 'r-1' } } }, gradeCom({ [dia(5)]: [bloco('a-1', JES)] }));
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    await livre('CORDEIRO', 9);
+    expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(1);
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    const c = await celula('ANDRADE', 5);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'alvo'));
+    await userEvent.click(c);
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-1')).toBe(1));
+    await waitFor(() => expect(chamadasA(f, LEITURA_DAS_LINHAS)).toBe(1));
+    expect(chamadasA(f, LEITURA_DA_GRADE)).toBe(1);
+    expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(1);
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Escalar' }));
+    await livre('CORDEIRO', 9);
+    await waitFor(() => expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(2));
   });
 
   it('a recusa do servidor (a cota usada por outra pessoa) fica na faixa e trava a célula', async () => {
@@ -440,8 +497,13 @@ describe('o lote na Grade (6.84)', () => {
     const original = f.getMockImplementation()!;
     f.mockImplementation(async (entrada, init) => {
       const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
-      if (new URL(url, 'http://localhost').pathname === `/api/unidades/u-1sb/grade/${MES}`) {
-        return new Response(JSON.stringify(gradeCom({ [dia(5)]: [bloco(idNaGrade, JES)] })), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      const { pathname, searchParams } = new URL(url, 'http://localhost');
+      // a Grade inteira e a linha de quem foi mexido (6.279) mostram o id que a alocação tem agora
+      if (pathname === `/api/unidades/u-1sb/grade/${MES}`) return new Response(JSON.stringify(gradeCom({ [dia(5)]: [bloco(idNaGrade, JES)] })), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (pathname === `/api/unidades/u-1sb/grade/${MES}/linhas`) {
+        const pedidos = new Set((searchParams.get('militares') ?? '').split(','));
+        const linhas = gradeCom({ [dia(5)]: [bloco(idNaGrade, JES)] }).grupos[0]!.linhas.filter((l) => pedidos.has(l.militarId));
+        return new Response(JSON.stringify({ grupos: [{ chave: 'eq', linhas }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       return original(entrada, init);
     });
@@ -590,8 +652,8 @@ describe('o lote na Grade (6.84)', () => {
   });
 
   // o mapa pedido com a vaga (a query) é outro: a API de teste responde pela URL inteira
-  function apiDaVaga(comVaga: MapaDoLote) {
-    const f = api();
+  function apiDaVaga(comVaga: MapaDoLote, extra: Parameters<typeof simularApi>[0] = {}) {
+    const f = api(extra);
     const antes = f.getMockImplementation()!;
     f.mockImplementation(async (entrada, init) => {
       const url = String(entrada);
@@ -646,6 +708,29 @@ describe('o lote na Grade (6.84)', () => {
     await userEvent.click(within(faixa).getByRole('checkbox', { name: 'Ignorar voluntariado' }));
     await waitFor(async () => expect(await celula('ANDRADE', 5)).toHaveAttribute('title', 'Motorista, ABT já preenchido'));
     expect(await celula('ANDRADE', 5)).toHaveAttribute('data-lote-estado', 'travada');
+  });
+
+  // 6.279: a vaga de máximo 1 enche com a escalada do próprio lote; a tela a trava no dia e o Desfazer a solta, sem ler o mapa de novo
+  it('vaga de máximo 1 trava o mesmo dia com "<rótulo> já preenchido" depois da escalada, e o Desfazer solta', async () => {
+    const f = apiDaVaga({ ...mapa(), vaga: { maximo: 1, ocupados: {} } }, { 'POST /api/alocacoes/n-1/desfazer-escalada': { status: 200, corpo: { escalaId: 'e-1', mes: MES } } });
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    await livre('ANDRADE', 5);
+    await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Vaga' }), 'Vaga: Motorista, ABT');
+    await waitFor(() => expect(pedidosDoMapa(f).at(-1)).toContain('funcaoId=f-mot'));
+    const primeira = await livre('ANDRADE', 5);
+    await userEvent.click(primeira);
+    await waitFor(() => expect(primeira).toHaveAttribute('data-lote-estado', 'feita'));
+    const mesmoDia = await celula('BRAVO', 5);
+    await waitFor(() => expect(mesmoDia).toHaveAttribute('data-lote-estado', 'travada'));
+    expect(mesmoDia).toHaveAttribute('title', 'Motorista, ABT já preenchido');
+    // outro dia continua livre
+    expect(await celula('BRAVO', 6)).toHaveAttribute('data-lote-estado', 'livre');
+    const leituras = pedidosDoMapa(f).length;
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Desfazer' }));
+    await userEvent.click(within(await screen.findByRole('complementary', { name: 'Feito neste lote' })).getByRole('button', { name: /^Desfazer:/ }));
+    await waitFor(() => expect(mesmoDia).toHaveAttribute('data-lote-estado', 'livre'));
+    expect(pedidosDoMapa(f)).toHaveLength(leituras);
   });
 
   it('o erro do mapa da vaga trava as células com a frase (a vaga saiu do mês)', async () => {
