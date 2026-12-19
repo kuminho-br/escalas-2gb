@@ -72,7 +72,7 @@ O cronograma foi construído e testado no Laboratório (6.88 e 6.117). Agora vai
 13. **O registro do adjunto vale até o fim do dia de serviço,** das 08h às 08h: a instrução dada às 21h pode ser registrada até as 08h da manhã seguinte por quem não é gestor. Hoje, fora da gestão, só se registra no próprio dia do calendário (pendência da 6.117).
 14. **As fotos de comprovação entram agora e são obrigatórias:** o registro só é enviado com pelo menos uma foto, também quando o gestor registra depois do prazo. Não há limite de fotos por registro, por enquanto. Sem foto, o dia fica "sem registro" no painel; nada mais trava.
 15. **O gestor e o efetivo da SICT excluem fotos,** para gerenciar o armazenamento.
-16. **O zeramento das fotos é manual e mensal:** a SICT apaga as fotos de um mês da sua unidade quando quiser (por exemplo, "Apagar as fotos de novembro"). O registro do adjunto continua valendo, com a marca "foto apagada em…", como o material que mostra "arquivo apagado".
+16. **O zeramento das fotos é manual e mensal:** a SICT (e, desde a 6.270, o auxiliar administrativo e o gestor da unidade) apaga as fotos de um mês da sua unidade quando quiser (por exemplo, "Apagar as fotos de novembro"). O registro do adjunto continua valendo, com a marca "foto apagada em…", como o material que mostra "arquivo apagado".
 17. **O quiz da semana não ganha campo novo:** a sessão do quiz já guarda, opcional, a instrução em que foi aberta (`quiz_sessao.instrucao_id`). Com as duas no real, o vínculo já funciona.
 
 ### O que muda na estrutura
