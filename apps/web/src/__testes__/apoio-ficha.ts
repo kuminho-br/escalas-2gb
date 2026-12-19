@@ -13,7 +13,7 @@ export const FICHA: FichaMilitar = {
   afastamentos: [],
 };
 
-export const SEM_PEDIDO: PedidoNaFicha = { pedido: null, podeDecidir: { identificacao: true, contato: true, dados_pessoais: true, habilitacoes: true } };
+export const SEM_PEDIDO: PedidoNaFicha = { pedido: null, podeDecidir: { identificacao: true, contato: true, dados_pessoais: true, habilitacoes: true, voluntariado: true } };
 
 /** A API simulada da ficha do militar m1: a ficha, o pedido dele, as notas e as listas que os formulários pedem. */
 export function apiDaFicha(extra: Parameters<typeof simularApi>[0] = {}, ficha: FichaMilitar = FICHA, pedido: PedidoNaFicha = SEM_PEDIDO, notas: NotaDoMilitar[] = []) {

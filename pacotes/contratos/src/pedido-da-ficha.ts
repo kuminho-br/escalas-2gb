@@ -95,6 +95,8 @@ export type CampoDoPedido = {
   emAnalise: { por: string; desde: string } | null;
   /** O dia em que o militar deu "Ciente" no campo decidido (aaaa-mm-dd, de Recife); null enquanto não deu (e sempre null no campo pendente). */
   cienteEm: string | null;
+  /** 6.272: só no campo `voluntarioPjes`: o número do processo que a ficha tem agora (a fila o põe no campo de quem aprova o "sim"); null sem processo. */
+  processoAtual?: string | null;
 };
 
 /** Um pedido: aguardando (ainda há campo pendente) ou concluído (todos decididos). As datas são dias de Recife (aaaa-mm-dd). */

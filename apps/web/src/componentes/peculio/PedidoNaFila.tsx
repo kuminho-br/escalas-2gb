@@ -2,10 +2,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { NOME_DA_SECAO, SECOES_DO_PEDIDO, type CampoDoPedido, type PedidoNaFila as Pedido } from 'contratos';
 import { ArrowRight, Check, Search, UserCheck, UserMinus, X } from 'lucide-react';
 import { useState } from 'react';
-import { mensagemDe } from '@/api/cliente';
+import { camposDe, mensagemDe } from '@/api/cliente';
 import { assumirAnalise, decidirCampo, largarAnalise } from '@/api/pedidos-da-ficha';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { Campo } from '@/componentes/Campo';
+import { AprovarComProcesso, pedeProcesso } from '@/componentes/pedido-da-ficha/AprovarComProcesso';
 import { SeloDoEstado } from '@/componentes/pedido-da-ficha/SeloDoEstado';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
@@ -32,6 +33,9 @@ function CampoNaFila({ campo, de, ctx }: { campo: CampoDoPedido; de: string; ctx
   const avisar = useAviso();
   const nome = nomeDoCampo(campo.campo);
   const [recusando, setRecusando] = useState(false);
+  // 6.272: o "sim" do voluntário PJES pede o número do processo antes de aprovar
+  const [aprovando, setAprovando] = useState(false);
+  const [erroDoProcesso, setErroDoProcesso] = useState<string | undefined>();
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [erroDoMotivo, setErroDoMotivo] = useState<string | undefined>();
@@ -40,17 +44,25 @@ function CampoNaFila({ campo, de, ctx }: { campo: CampoDoPedido; de: string; ctx
   const meu = Boolean(campo.emAnalise && ctx.souEu(campo.emAnalise.por));
   // o valor atual e o pedido, na ordem de leitura; o pedido recusado fica riscado
   const sentenca = (de_: string) => `${nome} de ${de_}`;
-  const decidir = travar(async (acao: 'aprovar' | 'recusar') => {
+  const decidir = travar(async (acao: 'aprovar' | 'recusar', processo?: string) => {
     setErro(null);
     setErroDoMotivo(undefined);
+    setErroDoProcesso(undefined);
     if (acao === 'recusar' && !motivo.trim()) {
       setErroDoMotivo('Diga o motivo da recusa.');
       return;
     }
     try {
-      await decidirCampo(campo.id, acao, campo.pedido, motivo.trim());
+      await decidirCampo(campo.id, acao, campo.pedido, motivo.trim(), processo);
       avisar({ texto: acao === 'aprovar' ? `${sentenca(de)} aprovado. Já vale na ficha.` : `${sentenca(de)} recusado. O militar vê o motivo na ficha.` });
+      setAprovando(false);
     } catch (e) {
+      // o processo que faltou fica no campo do processo; o resto, na linha do campo
+      const doProcesso = camposDe(e).processo;
+      if (aprovando && doProcesso) {
+        setErroDoProcesso(doProcesso);
+        return;
+      }
       setErro(mensagemDe(e));
     }
     // decidido, ou o pedido mudou / já foi decidido: a fila volta a ser lida, com o valor novo
@@ -101,7 +113,9 @@ function CampoNaFila({ campo, de, ctx }: { campo: CampoDoPedido; de: string; ctx
         </SeloDoEstado>
         {campo.situacao === 'recusado' && <p className="text-apoio text-alerta">{`Motivo: ${campo.motivo ?? ''}`.trim()}</p>}
         {!decidido &&
-          (recusando ? (
+          (aprovando ? (
+            <AprovarComProcesso inicial={campo.processoAtual ?? null} erro={erroDoProcesso} ocupado={salvando} aoConfirmar={(processo) => void decidir('aprovar', processo)} aoVoltar={() => { setAprovando(false); setErroDoProcesso(undefined); }} />
+          ) : recusando ? (
             <form onSubmit={(e) => { e.preventDefault(); void decidir('recusar'); }} className="grid w-full gap-1.5">
               <Campo id={`motivo-${campo.id}`} rotulo={`Motivo da recusa de ${nome} (de ${de})`} erro={erroDoMotivo}>
                 <Textarea id={`motivo-${campo.id}`} value={motivo} maxLength={300} rows={2} onChange={(e) => setMotivo(e.target.value)} />
@@ -114,7 +128,7 @@ function CampoNaFila({ campo, de, ctx }: { campo: CampoDoPedido; de: string; ctx
             </form>
           ) : (
             <div className="flex flex-wrap gap-1.5">
-              <Button type="button" size="sm" className={PEQUENO} disabled={salvando} aria-label={`Aprovar ${sentenca(de)}`} onClick={() => void decidir('aprovar')}>
+              <Button type="button" size="sm" className={PEQUENO} disabled={salvando} aria-label={`Aprovar ${sentenca(de)}`} onClick={() => (pedeProcesso(campo) ? setAprovando(true) : void decidir('aprovar'))}>
                 <Check aria-hidden className="size-3.5" strokeWidth={2} />
                 Aprovar
               </Button>

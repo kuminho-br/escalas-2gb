@@ -14,6 +14,8 @@ import { CalendarioDoVoluntariado } from '@/componentes/voluntariado/CalendarioD
 import { mesAtual } from '@/lib/meses';
 import { alteracoesDoVoluntariado, processoNormalizado, type ValoresVoluntariado } from './alteracoes';
 import { CadeadoDaSecao } from '@/componentes/ficha-do-militar/CadeadoDaSecao';
+import { PedidoNoCampo } from '@/componentes/ficha-do-militar/PedidoNoCampo';
+import type { PedidoDaSecao } from '@/componentes/ficha-do-militar/SecaoDaFicha';
 import { dataBr, DonoDoBloco, Secao } from './Secao';
 
 /** O limite do número do processo (o mesmo da API). */
@@ -24,7 +26,7 @@ const LIMITE_DO_PROCESSO = 60;
  * A caixa e o processo são de quem cuida do Pecúlio e se salvam juntos; o "Conferido" (o controle temporário de quem cuida do Pecúlio) grava na hora. Mudar a caixa ou o processo
  * desmarca o "Conferido": por isso ele espera enquanto há mudança sem salvar, e depois de salvar a ficha volta já sem a marca.
  */
-export function Voluntariado({ ficha }: { ficha: FichaMilitar }) {
+export function Voluntariado({ ficha, pedido }: { ficha: FichaMilitar; /** 6.272: o pedido do militar (sim ou não); a SP o aprova aqui, escrevendo o processo */ pedido?: PedidoDaSecao }) {
   const queryClient = useQueryClient();
   const v = ficha.voluntariado;
   const peculio = ficha.podeEditar.peculio;
@@ -87,10 +89,13 @@ export function Voluntariado({ ficha }: { ficha: FichaMilitar }) {
     <Secao titulo="Voluntariado" acoes={!peculio ? <CadeadoDaSecao quem="o Pecúlio" /> : undefined}>
       {!peculio && <DonoDoBloco />}
       <form onSubmit={(e) => { e.preventDefault(); void salvar(); }} className="grid gap-3">
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox checked={pjes} disabled={!peculio} onChange={(e) => setPjes(e.target.checked)} />
-          Voluntariado PJES
-        </label>
+        <div data-campo-da-ficha="voluntarioPjes" className="grid justify-items-start gap-1 rounded-controle">
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={pjes} disabled={!peculio} onChange={(e) => setPjes(e.target.checked)} />
+            Voluntariado PJES
+          </label>
+          {pedido?.campos.get('voluntarioPjes') && <PedidoNoCampo campo={pedido.campos.get('voluntarioPjes')!} militarId={ficha.id} podeDecidir={pedido.podeDecidir} souEu={pedido.souEu} />}
+        </div>
         <div className="grid sm:grid-cols-[20rem]">
           <Campo id="vf-processo" rotulo="Número do processo" erro={campos.voluntarioPjesProcesso}>
             <Input id="vf-processo" value={processo} maxLength={LIMITE_DO_PROCESSO} disabled={!peculio} onChange={(e) => setProcesso(e.target.value)} />

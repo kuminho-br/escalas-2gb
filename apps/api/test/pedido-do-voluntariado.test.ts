@@ -46,7 +46,7 @@ describe('o pedido do voluntariado PJES (6.272)', () => {
     const p = await novoMilitar();
     const r = await pedir(p, true);
     expect(r.status, await r.clone().text()).toBe(201);
-    expect(await doPedido(r)).toMatchObject({ secao: 'voluntariado', campo: 'voluntarioPjes', pedido: true, atual: false, noPedido: false, situacao: 'pendente' });
+    expect(await doPedido(r)).toMatchObject({ secao: 'voluntariado', campo: 'voluntarioPjes', pedido: true, atual: false, noPedido: false, situacao: 'pendente', processoAtual: null });
     expect((await ficha(p)).voluntario_pjes).toBe(false);
   });
 
@@ -83,7 +83,7 @@ describe('o pedido do voluntariado PJES (6.272)', () => {
   it('o militar pede para sair: aprovado, a ficha fica Não e Conferida, e o processo fica como estava', async () => {
     const p = await novoMilitar({ voluntario_pjes: true, voluntario_pjes_processo: PROCESSO });
     const campo = await doPedido(await pedir(p, false));
-    expect(campo).toMatchObject({ pedido: false, atual: true });
+    expect(campo).toMatchObject({ pedido: false, atual: true, processoAtual: PROCESSO });
     const r = await aprovar('gestorGb', campo.id, { valor: false });
     expect(r.status, await r.clone().text()).toBe(200);
     expect(await ficha(p)).toMatchObject({ voluntario_pjes: false, processo: PROCESSO, conferido: true, por: api.usuarios.gestorGb });

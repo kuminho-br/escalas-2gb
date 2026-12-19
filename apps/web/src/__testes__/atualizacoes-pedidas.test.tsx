@@ -37,6 +37,7 @@ const SECOES: SecaoEditavelNaUnidade[] = [
   { secao: 'contato', editavel: false, origem: 'herdada', deUnidade: 'DInter/1' },
   { secao: 'dados_pessoais', editavel: true, origem: 'propria', deUnidade: null },
   { secao: 'habilitacoes', editavel: true, origem: 'padrao', deUnidade: null },
+  { secao: 'voluntariado', editavel: true, origem: 'padrao', deUnidade: null },
 ];
 const EU_ANALISA = { por: '2º SGT QUIRINO', desde: '2026-12-06' };
 const OUTRA_PESSOA = { por: 'CB SOUZA', desde: '2026-12-05' };
@@ -302,7 +303,7 @@ describe('os filtros da fila (6.127)', () => {
 describe('as seções que o militar edita', () => {
   const secao = async () => within(await screen.findByRole('region', { name: 'Seções que o militar edita' }));
 
-  it('lista as quatro seções, marcadas ou não, com de onde vem a regra', async () => {
+  it('lista as cinco seções, marcadas ou não, com de onde vem a regra', async () => {
     api();
     abrir('/peculio/atualizacoes');
     const s = await secao();
@@ -310,9 +311,10 @@ describe('as seções que o militar edita', () => {
     expect(s.getByRole('checkbox', { name: /Contato/ })).not.toBeChecked();
     expect(s.getByRole('checkbox', { name: /Dados pessoais/ })).toBeChecked();
     expect(s.getByRole('checkbox', { name: /Habilitações/ })).toBeChecked();
+    expect(s.getByRole('checkbox', { name: /Voluntariado/ })).toBeChecked();
     expect(s.getByText('definido em DInter/1')).toBeInTheDocument();
     expect(s.getByText('definido nesta unidade')).toBeInTheDocument();
-    expect(s.getAllByText('padrão do sistema')).toHaveLength(2);
+    expect(s.getAllByText('padrão do sistema')).toHaveLength(3);
   });
 
   it('marcar e desmarcar uma seção manda a escolha para a unidade e mostra o que o servidor devolveu', async () => {
@@ -350,5 +352,50 @@ describe('o caminho até a tela', () => {
     abrir('/peculio/pesquisar');
     const trilho = await screen.findByRole('navigation', { name: 'Navegação principal' });
     expect(within(trilho).queryByRole('link', { name: 'Atualizações pedidas' })).toBeNull();
+  });
+});
+
+describe('o voluntário PJES na fila (6.272)', () => {
+  const doVoluntariado = (valor: boolean, processoAtual: string | null = '2026.0418'): PedidoNaFila => ({
+    ...OUTRO,
+    campos: [campo('v1', 'voluntarioPjes', 'voluntariado', !valor, valor, { processoAtual })],
+  });
+  const ROTA = 'POST /api/pedidos-da-ficha/campos/v1/aprovar';
+
+  it('aprovar "sim" pede o número do processo, já preenchido com o atual, e manda o que ficou no campo', async () => {
+    const f = api([doVoluntariado(true)], { [ROTA]: { status: 200, corpo: doVoluntariado(true) } });
+    abrir('/peculio/atualizacoes');
+    const p = await pedido('CB FALCÃO');
+    expect(p.getByRole('heading', { level: 5, name: 'Voluntariado' })).toBeInTheDocument();
+    await userEvent.click(p.getByRole('button', { name: 'Aprovar Voluntário PJES de FALCÃO' }));
+    // a decisão ainda não foi: abre o campo do processo
+    expect(chamadasA(f, ROTA)).toBe(0);
+    const campoDoProcesso = p.getByLabelText('Número do processo');
+    expect(campoDoProcesso).toHaveValue('2026.0418');
+    await userEvent.clear(campoDoProcesso);
+    await userEvent.type(campoDoProcesso, '  2026.0999 ');
+    await userEvent.click(p.getByRole('button', { name: 'Confirmar aprovação' }));
+    await waitFor(() => expect(corpoEnviado(f, ROTA)).toEqual({ valor: true, processo: '2026.0999' }));
+  });
+
+  it('sem processo na ficha o campo vem vazio, e a recusa do servidor (400) aparece no campo, sem fechar', async () => {
+    const f = api([doVoluntariado(true, null)], { [ROTA]: { status: 400, corpo: { erro: 'Escreva o número do processo.', campos: { processo: 'Escreva o número do processo.' } } } });
+    abrir('/peculio/atualizacoes');
+    const p = await pedido('CB FALCÃO');
+    await userEvent.click(p.getByRole('button', { name: 'Aprovar Voluntário PJES de FALCÃO' }));
+    expect(p.getByLabelText('Número do processo')).toHaveValue('');
+    await userEvent.click(p.getByRole('button', { name: 'Confirmar aprovação' }));
+    expect(await p.findByText('Escreva o número do processo.')).toBeInTheDocument();
+    expect(p.getByLabelText('Número do processo')).toBeInTheDocument();
+    expect(chamadasA(f, ROTA)).toBe(1);
+  });
+
+  it('aprovar "não" não pede processo: decide direto', async () => {
+    const f = api([doVoluntariado(false)], { [ROTA]: { status: 200, corpo: doVoluntariado(false) } });
+    abrir('/peculio/atualizacoes');
+    const p = await pedido('CB FALCÃO');
+    await userEvent.click(p.getByRole('button', { name: 'Aprovar Voluntário PJES de FALCÃO' }));
+    await waitFor(() => expect(corpoEnviado(f, ROTA)).toEqual({ valor: false }));
+    expect(p.queryByLabelText('Número do processo')).toBeNull();
   });
 });
