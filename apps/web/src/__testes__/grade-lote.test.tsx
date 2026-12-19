@@ -233,14 +233,42 @@ describe('o lote na Grade (6.84)', () => {
     await waitFor(() => expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(2));
   });
 
-  it('a recusa do servidor (a cota usada por outra pessoa) fica na faixa e trava a célula', async () => {
-    api({ 'POST /api/escalas/e-1/alocacoes': { status: 409, corpo: { erro: 'A cota de JES em dezembro de 2026 acabou. Para escalar mais, aumente a cota na tela Cotas.' } } });
+  it('a recusa do servidor (a cota usada por outra pessoa) fica na faixa, trava a célula, entra no histórico como "Não gravado" e lê o mapa de novo', async () => {
+    const f = api({ 'POST /api/escalas/e-1/alocacoes': { status: 409, corpo: { erro: FRASE_DA_COTA } } });
     abrir(`/grade?mes=${MES}`);
-    await ligar();
+    const faixa = await ligar();
     const c = await livre('CORDEIRO', 8);
     await userEvent.click(c);
     expect(await screen.findByRole('alert')).toHaveTextContent('A cota de JES em dezembro de 2026 acabou.');
     await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'travada'));
+    // o mapa é lido de novo (o que traz o estado de agora), e a Grade, só a linha dele
+    await waitFor(() => expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(2));
+    expect(chamadasA(f, LEITURA_DA_GRADE)).toBe(1);
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Desfazer' }));
+    const historico = await screen.findByRole('complementary', { name: 'Feito neste lote' });
+    const itens = within(historico).getAllByRole('listitem');
+    expect(itens).toHaveLength(1);
+    expect(itens[0]).toHaveAttribute('data-estado', 'nao-gravado');
+    expect(itens[0]).toHaveTextContent(`Não gravado: SD CORDEIRO, dia 08, ${FRASE_DA_COTA}`);
+    // não foi feito: sem "Desfazer" no item, fora da conta dos feitos e sem o que desfazer em "Desfazer tudo"
+    expect(within(itens[0]!).queryByRole('button')).toBeNull();
+    expect(within(faixa).getByText(/^Feitos neste lote: 0\./)).toBeInTheDocument();
+    expect(within(historico).getByRole('button', { name: 'Desfazer tudo' })).toBeDisabled();
+  });
+
+  it('a recusa do Remover também fica no histórico como "Não gravado", sem ler o mapa', async () => {
+    const f = api({ 'DELETE /api/alocacoes/a-1': { status: 409, corpo: { erro: 'A escala mudou.' } } }, gradeCom({ [dia(5)]: [bloco('a-1', JES)] }));
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    const c = await celula('ANDRADE', 5);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'alvo'));
+    await userEvent.click(c);
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-1')).toBe(1));
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Desfazer' }));
+    const historico = await screen.findByRole('complementary', { name: 'Feito neste lote' });
+    expect(within(historico).getAllByRole('listitem')[0]).toHaveTextContent('Não gravado: SD ANDRADE, dia 05, A escala mudou.');
+    expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(1);
   });
 
   it('Escolher a cada clique abre as plaquinhas com Sem função primeiro; Esc fecha sem gravar', async () => {

@@ -46,6 +46,7 @@ export type ItemDoHistorico = {
   remocaoId: string | null;
   /** só no `removeu`: o id da alocação que saiu. A devolução a traz de volta com outro id, e o `escalou` que veio antes dela passa a procurar o novo (6.146) */
   alocacaoRemovida: string | null;
-  estado: 'feito' | 'desfeito' | 'nao-desfeito';
+  /** `nao-gravado` (6.279): o servidor recusou o clique; fica no histórico com a frase em `erro`, sem "Desfazer" e fora da conta dos feitos */
+  estado: 'feito' | 'desfeito' | 'nao-desfeito' | 'nao-gravado';
   erro: string | null;
 };

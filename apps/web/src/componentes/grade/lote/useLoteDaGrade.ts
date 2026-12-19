@@ -130,6 +130,12 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     desenhar((n) => n + 1);
   };
   const guardar = (item: Omit<ItemDoHistorico, 'id' | 'estado' | 'erro'>) => setHistorico((h) => [...h, { ...item, id: proximoId.current++, estado: 'feito', erro: null }]);
+  // 6.279: a recusa do servidor também fica no histórico, para o escalante ver o que não entrou
+  const recusado = (tipo: ItemDoHistorico['tipo'], linha: LinhaDaGrade, data: string, frase: string) =>
+    setHistorico((h) => [
+      ...h,
+      { id: proximoId.current++, tipo, militarId: linha.militarId, unidadeId: linha.unidadeId, quem: quemDe(linha), data, servico: '', vaga: null, alocacaoId: null, turnoId: null, vagaIds: { guarnicaoId: null, funcaoId: null }, remocaoId: null, alocacaoRemovida: null, estado: 'nao-gravado', erro: frase },
+    ]);
 
   function ligar() {
     if (ligado) return;
@@ -259,6 +265,9 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
       const frase = mensagemDe(err);
       setAviso(frase);
       setTravadas((t) => new Map(t).set(`${chave}|${turno.id}`, frase));
+      recusado('escalou', linha, data, frase);
+      // quase sempre outra pessoa mexeu antes (a cota, o choque): o mapa é lido de novo, que é o que traz o estado de agora
+      void queryClient.invalidateQueries({ queryKey: ['lote', atual.escalaId] });
     } finally {
       marcar(chave, false);
     }
@@ -273,7 +282,9 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
       setRemovidas((r) => new Set(r).add(b.alocacaoId));
       guardar({ tipo: 'removeu', militarId: linha.militarId, unidadeId: linha.unidadeId, quem: quemDe(linha), data, servico: `${b.servico.nome} ${b.letra}`, vaga: null, alocacaoId: null, turnoId: null, vagaIds: { guarnicaoId: null, funcaoId: null }, remocaoId, alocacaoRemovida: b.alocacaoId });
     } catch (err) {
-      setAviso(mensagemDe(err));
+      const frase = mensagemDe(err);
+      setAviso(frase);
+      recusado('removeu', linha, data, frase);
     } finally {
       marcar(chave, false);
     }
