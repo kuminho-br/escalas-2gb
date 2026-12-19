@@ -36,7 +36,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import { ehAdministrador, ehGestorNaUnidade, ehGestorOuAdministrador, ehMilitarComum, temAssunto, type Eu, type EuDaApi } from '@/api/eu';
+import { ehAdministrador, ehGestorNaUnidade, ehGestorOuAdministrador, ehMilitarComum, temAssunto, temNivelNaUnidade, type Eu, type EuDaApi } from '@/api/eu';
 import { mesPorExtenso } from '@/lib/saudacao';
 
 /** O nome do mês de um 'aaaa-mm' ('2026-12' -> 'dezembro'). */
@@ -166,7 +166,8 @@ const MODULOS_SEM_SITUACAO: Modulo[] = [
       { nome: 'Esta semana', icone: GraduationCap, para: '/instrucoes', exato: true },
       // de quem cuida do assunto e de quem está de serviço hoje na unidade da lotação (o adjunto ou quem o substitui, 6.117)
       { nome: 'Registrar a instrução de hoje', icone: CalendarCheck, para: '/instrucoes/registrar', ve: (eu, hoje) => temAssunto(eu, 'instrucao') || !!hoje?.deServico },
-      { nome: 'Cronograma', icone: CalendarDays, para: '/instrucoes/cronograma', ve: (eu) => 'unidade' in eu && ehGestorNaUnidade(eu) && foraDaConsulta(eu) },
+      // o gestor cadastra o cronograma; o auxiliar administrativo (qualquer nível na unidade) e a SICT abrem só o quadro "Fotos guardadas" (6.270)
+      { nome: 'Cronograma', icone: CalendarDays, para: '/instrucoes/cronograma', ve: (eu) => 'unidade' in eu && foraDaConsulta(eu) && (temNivelNaUnidade(eu) || temAssunto(eu, 'instrucao', eu.unidade.id)) },
       { nome: 'Painel', icone: PieChart, para: '/instrucoes/painel', ve: (eu) => temAssunto(eu, 'instrucao') },
       // o acervo único das Instruções (6.245.1): as pastas, os materiais e os baralhos do quiz; todo militar vê (o que cada um alcança, a API diz); é o único "Acervo" do módulo
       { nome: 'Acervo', icone: Layers, para: '/instrucoes/acervo' },
