@@ -3,6 +3,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
+import { nomeDoArquivo, rotuloDoDocumento } from '@/lib/documento-pdf';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.273, Task 6: o botão "Remessar", a linha do prazo, a confirmação com o resumo e o SEI, o SEI depois e o desfazer do administrador. Dados fictícios (D7); o relógio é fixo.
@@ -179,5 +180,13 @@ describe('a escala remessada (6.273)', () => {
     expect(await (await barra()).findByText('Processo SEI: 123')).toBeInTheDocument();
     expect((await barra()).queryByRole('button', { name: 'Alterar' })).toBeNull();
     expect((await barra()).queryByRole('button', { name: 'Desfazer a remessa' })).toBeNull();
+  });
+});
+
+describe('a escala executada na lista de PDFs (6.273)', () => {
+  const executada = { tipo: 'escala_executada' as const, titulo: 'Escala executada', referencia: '2026-11-01' };
+  it('tem o rótulo do mês e o nome de arquivo de escala, e não o do efetivo do dia', () => {
+    expect(rotuloDoDocumento(executada, new Date('2026-12-02T12:00:00Z'))).toBe('Escala executada · novembro');
+    expect(nomeDoArquivo(executada, '1ª SB')).toBe('escala-executada-2026-11.pdf');
   });
 });
