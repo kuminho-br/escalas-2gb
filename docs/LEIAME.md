@@ -75,12 +75,14 @@
 
 | Documento | Para que serve | Quem cuida | Situação |
 |---|---|---|---|
+| [artefatos.md](artefatos.md) | Catálogo dos artefatos do claude.ai que documentam o projeto (roadmap, pools, manual, DER, glossário, mockups e os superados): quem cuida, se ainda vale e o arquivo que vale no lugar | DOCUMENTAÇÃO | vigente |
 | [relatorio-documentacao.md](relatorio-documentacao.md) | Último relatório da checagem, feita quando o usuário pede (sobrescrito a cada vez; o histórico está no git) | DOCUMENTAÇÃO | vigente |
 | [ferramentas/checar-documentacao.sh](ferramentas/checar-documentacao.sh) | Script que mede a régua abaixo e imprime o relatório | DOCUMENTAÇÃO | vigente |
 | [ferramentas/gerar-pagina-glossario.py](ferramentas/gerar-pagina-glossario.py) | Gera a página publicada do glossário a partir do `glossario.md` (modelo em `pagina-glossario.tpl.html`) | DOMÍNIO | vigente |
 | [ferramentas/pagina-glossario.tpl.html](ferramentas/pagina-glossario.tpl.html) | Modelo da página publicada do glossário, usado pelo gerador acima | DOMÍNIO | vigente |
 | [ferramentas/der/gerar-der.mjs](ferramentas/der/gerar-der.mjs) | Gera o DER (`der/*.md`) e a página publicada dele a partir das migrações; o agrupamento das tabelas fica em [blocos.json](ferramentas/der/blocos.json) e o modelo da página em [pagina-der.tpl.html](ferramentas/der/pagina-der.tpl.html) | DOCUMENTAÇÃO | vigente |
 | [ferramentas/mapa/gerar-mapa.mjs](ferramentas/mapa/gerar-mapa.mjs) | Gera a página publicada "Mapa dos documentos" (`index.html` e `dados.json`) a partir dos documentos, dos índices e dos links entre eles; o modelo da página fica em [pagina-mapa.tpl.html](ferramentas/mapa/pagina-mapa.tpl.html) | DOCUMENTAÇÃO | vigente |
+| [ferramentas/artefatos/gerar-catalogo.py](ferramentas/artefatos/gerar-catalogo.py) | Gera o [catálogo dos artefatos](artefatos.md) e a página dele a partir de [artefatos.json](ferramentas/artefatos/artefatos.json) (a lista que se edita); o modelo da página fica em [pagina-catalogo.tpl.html](ferramentas/artefatos/pagina-catalogo.tpl.html) | DOCUMENTAÇÃO | vigente |
 
 ## Planos
 
@@ -110,6 +112,7 @@
 |---|---|---|---|---|
 | [Glossário do 2º GB](https://claude.ai/artifact/G1Sshh5FDAZ4RpNRXPSu7g) | [negocio/glossario.md](negocio/glossario.md) | Consulta do glossário: busca sem acento, filtro pela situação do termo, link para cada verbete e sugestões de nome e definição por verbete, guardadas na própria página (a DOMÍNIO as lê e leva as aceitas ao arquivo) | DOMÍNIO | vigente (varredura da DOMÍNIO de 05/12/2026, na `main` desde o #449) |
 | [DER do banco](https://claude.ai/artifact/Gr9VQDcdAbYbqvuCrbm8Mx) | [der/LEIAME.md](der/LEIAME.md) | Os mesmos diagramas do DER, desenhados na página, com "Tamanho real" e "Copiar Mermaid" | DOCUMENTAÇÃO | vigente (gerada de novo a cada migração; última em 19/12/2026, até a 0121) |
+| [Catálogo dos artefatos](https://claude.ai/artifact/66Pzj5YrAnCCAveZLowR3U) | [artefatos.md](artefatos.md) | Os artefatos de documentação do projeto em cartões, por grupo, com busca e filtro pela situação | DOCUMENTAÇÃO | vigente (gerada em 19/12/2026) |
 | [Mapa dos documentos](https://claude.ai/artifact/KGpA4h5Ko1Sww5q5frEmpm) | este índice e os LEIAME das pastas | Todos os documentos do repositório numa página: assunto, quem cuida, situação, tamanho, última mudança e as ligações de cada um (para quem aponta e quem o cita), com busca e filtros | DOCUMENTAÇÃO | vigente (gerada em 19/12/2026; gerar de novo a cada atualização geral) |
 
 ## Fora do repositório

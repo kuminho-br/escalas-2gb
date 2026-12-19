@@ -1,0 +1,451 @@
+{
+  "atualizado": "2026-12-19",
+  "grupos": [
+    {
+      "id": "acompanhamento",
+      "nome": "Em uso: planejamento e acompanhamento",
+      "desc": "As páginas em que o projeto anda: a fila das entregas, o retorno dos testes e as decisões de acesso.",
+      "itens": [
+        {
+          "t": "Roadmap 2º GB",
+          "u": "https://claude.ai/artifact/Ky5NfdZvajkjH71wX8tGz4",
+          "o": "As fases, as entregas na fila e o que espera o usuário, gerado do roadmap do repositório.",
+          "dono": "PLANEJAMENTO",
+          "sit": "em uso",
+          "vale": "docs/superpowers/plans/2026-11-16-roadmap-migracao.md",
+          "d": "2026-12-19",
+          "aberto": false
+        },
+        {
+          "t": "Pool da validação",
+          "u": "https://claude.ai/artifact/Vo9f3s4Y8njqFhsza73tkv",
+          "o": "Os retornos do usuário sobre as entregas testadas, item a item; o usuário decide no próprio pool.",
+          "dono": "VALIDAÇÃO",
+          "sit": "em uso",
+          "vale": "",
+          "d": "2026-12-16",
+          "aberto": false
+        },
+        {
+          "t": "Testes da validação",
+          "u": "https://claude.ai/artifact/DB51dGSewRGvHDBLMmiUTT",
+          "o": "O checklist de todos os roteiros de teste, por prioridade e entrega, com as marcas do que já foi testado.",
+          "dono": "VALIDAÇÃO",
+          "sit": "em uso",
+          "vale": "",
+          "d": "2026-12-19",
+          "aberto": false
+        },
+        {
+          "t": "Matriz de Acesso",
+          "u": "https://claude.ai/artifact/4SxAHHZ1iTV3hN371sNhVa",
+          "o": "Quem vê e quem altera cada parte do sistema, por nível de acesso.",
+          "dono": "PLANEJAMENTO",
+          "sit": "em uso",
+          "vale": "",
+          "d": "2026-12-03",
+          "aberto": false
+        },
+        {
+          "t": "Acoplamento e modularização",
+          "u": "https://claude.ai/artifact/TGfgDsxJxXsiojvRf9aFSV",
+          "o": "O mapa das ligações entre os módulos e o catálogo L01 a L15.",
+          "dono": "DOMÍNIO",
+          "sit": "em uso",
+          "vale": "",
+          "d": "2026-12-09",
+          "aberto": false
+        }
+      ]
+    },
+    {
+      "id": "referencia",
+      "nome": "Em uso: referência do sistema",
+      "desc": "As páginas de consulta. As que são vista de um arquivo do repositório dizem qual; vale o arquivo.",
+      "itens": [
+        {
+          "t": "Catálogo dos artefatos",
+          "u": "https://claude.ai/artifact/66Pzj5YrAnCCAveZLowR3U",
+          "o": "Esta lista: os artefatos de documentação do projeto, com quem cuida e o que vale no repositório.",
+          "dono": "DOCUMENTAÇÃO",
+          "sit": "em uso",
+          "vale": "docs/artefatos.md",
+          "d": "2026-12-19",
+          "aberto": false
+        },
+        {
+          "t": "Manual de Identidade Visual",
+          "u": "https://claude.ai/artifact/GNMQKUXn463nYqDLErXE6X",
+          "o": "As diretrizes de interface e as áreas de cada tela (mockups aprovados), com o índice das seções.",
+          "dono": "DESIGN",
+          "sit": "em uso",
+          "vale": "docs/telas/refatoracao/index.html",
+          "d": "2026-12-19",
+          "aberto": true
+        },
+        {
+          "t": "DER do banco",
+          "u": "https://claude.ai/artifact/Gr9VQDcdAbYbqvuCrbm8Mx",
+          "o": "O diagrama entidade-relacionamento do banco, por bloco, gerado das migrações (até a 0121).",
+          "dono": "DOCUMENTAÇÃO",
+          "sit": "em uso",
+          "vale": "docs/der/LEIAME.md",
+          "d": "2026-12-19",
+          "aberto": true
+        },
+        {
+          "t": "Glossário do 2º GB",
+          "u": "https://claude.ai/artifact/G1Sshh5FDAZ4RpNRXPSu7g",
+          "o": "Os termos do domínio, com busca e as sugestões de nome e definição por verbete.",
+          "dono": "DOMÍNIO",
+          "sit": "em uso",
+          "vale": "docs/negocio/glossario.md",
+          "d": "2026-12-14",
+          "aberto": true
+        },
+        {
+          "t": "Mapa de equivalências ESE",
+          "u": "https://claude.ai/artifact/6XiSqvCPKgW4gFFxaRDVQP",
+          "o": "As opções do ESE (OME, ponto-base, grupo, lançamento, categoria, turno e função) e a equivalência com os cadastros do sistema.",
+          "dono": "SAC",
+          "sit": "em uso",
+          "vale": "docs/ideias/ese.md",
+          "d": "2026-12-18",
+          "aberto": false
+        },
+        {
+          "t": "Mapa dos documentos",
+          "u": "https://claude.ai/artifact/KGpA4h5Ko1Sww5q5frEmpm",
+          "o": "Todos os arquivos de documentação do repositório, com quem cuida, a situação e os links entre eles.",
+          "dono": "DOCUMENTAÇÃO",
+          "sit": "em uso",
+          "vale": "docs/LEIAME.md",
+          "d": "2026-12-19",
+          "aberto": false
+        },
+        {
+          "t": "Sessões do Escalas 2º GB",
+          "u": "https://claude.ai/artifact/FRtjohxj2JapXd5ZoZwEi5",
+          "o": "Os papéis das sessões e o caminho de uma entrega entre elas, em dois diagramas.",
+          "dono": "",
+          "sit": "desatualizado",
+          "vale": "CLAUDE.md",
+          "d": "2026-11-25",
+          "aberto": false,
+          "nota": "É de 25/11: faltam a DESENVOLVIMENTO 2, a BACK-END e a DEPURAÇÃO. A tabela das sessões do CLAUDE.md é a que vale."
+        },
+        {
+          "t": "Avatares das sessões",
+          "u": "https://claude.ai/artifact/UyGwfvEoWsRdeMjAsEuZvE",
+          "o": "Os avatares de cada sessão.",
+          "dono": "",
+          "sit": "desatualizado",
+          "vale": "",
+          "d": "2026-11-22",
+          "aberto": false,
+          "nota": "É de 22/11, antes das sessões mais novas."
+        }
+      ]
+    },
+    {
+      "id": "mockups",
+      "nome": "Mockups e propostas de tela (histórico)",
+      "desc": "Telas desenhadas antes do Manual de Identidade Visual. Servem de histórico: o que vale está no Manual e em docs/telas.",
+      "itens": [
+        {
+          "t": "Sistema de Gestão 2º GB",
+          "u": "https://claude.ai/artifact/73ExwJ1S3TZJVKC1pbmt5S",
+          "o": "O login e a tela inicial escolhidos (opção 1).",
+          "dono": "PLANEJAMENTO",
+          "sit": "histórico",
+          "vale": "docs/telas/login-e-inicio/mockup.html",
+          "d": "2026-11-19",
+          "aberto": true
+        },
+        {
+          "t": "Escala dos oficiais",
+          "u": "https://claude.ai/artifact/772huejH9tNb7igNq4DE4a",
+          "o": "O mockup da Escala dos oficiais dentro da Confecção de escalas.",
+          "dono": "PLANEJAMENTO",
+          "sit": "histórico",
+          "vale": "docs/telas/escala-dos-oficiais/mockup.html",
+          "d": "2026-11-22",
+          "aberto": false
+        },
+        {
+          "t": "Transição das mangueiras",
+          "u": "https://claude.ai/artifact/W5RAADdsUP7Nx2QMSmmuns",
+          "o": "A animação da transição do login.",
+          "dono": "DESIGN",
+          "sit": "histórico",
+          "vale": "docs/telas/refatoracao/entrada/index.html",
+          "d": "2026-11-23",
+          "aberto": true
+        },
+        {
+          "t": "Análise da interface",
+          "u": "https://claude.ai/artifact/83wEEdCMkqm2VBvj2RJAfZ",
+          "o": "As fotos das telas de 23/11 e o que melhorar em cada uma; deu origem à refatoração da interface.",
+          "dono": "DESIGN",
+          "sit": "histórico",
+          "vale": "docs/telas/analise-da-interface/evidencias.html",
+          "d": "2026-11-23",
+          "aberto": false
+        },
+        {
+          "t": "Vaga vazia",
+          "u": "https://claude.ai/artifact/QpUcUQRbhNgMqzv8faAiBp",
+          "o": "Proposta de como mostrar a vaga vazia na guarnição, com as opções lado a lado.",
+          "dono": "DESIGN",
+          "sit": "histórico",
+          "vale": "",
+          "d": "2026-11-21",
+          "aberto": false
+        }
+      ]
+    },
+    {
+      "id": "superados",
+      "nome": "Superados: o conteúdo foi trazido para o repositório",
+      "desc": "Documentos do claude.ai de antes de 20/11/2026. A colheita de 20/11 trouxe o que servia; não usar como fonte.",
+      "itens": [
+        {
+          "t": "Catálogo de Regras de Negócio — Escalas 1ª SB/2º GB",
+          "u": "https://claude.ai/artifact/N5kvGmtcq6cvJvaXKBsMgL",
+          "o": "O catálogo das regras (RN-XX).",
+          "dono": "",
+          "sit": "superado",
+          "vale": "docs/negocio/regras/LEIAME.md",
+          "d": "2026-11-15",
+          "aberto": false
+        },
+        {
+          "t": "Catálogo de regras das escalas (rascunho para validação)",
+          "u": "https://claude.ai/artifact/EPADGT9dSSy9rK4ZtsZTZu",
+          "o": "A primeira versão do catálogo de regras.",
+          "dono": "",
+          "sit": "superado",
+          "vale": "docs/negocio/regras/LEIAME.md",
+          "d": "2026-10-07",
+          "aberto": false
+        },
+        {
+          "t": "Glossário — Sistema de Escalas 2º GB",
+          "u": "https://claude.ai/artifact/E8GDV8xFTRoKjG1W4a4aQ1",
+          "o": "A primeira versão do glossário.",
+          "dono": "",
+          "sit": "superado",
+          "vale": "docs/negocio/glossario.md",
+          "d": "2026-11-16",
+          "aberto": false
+        },
+        {
+          "t": "Modelo ER — Sistema de Escalas 2º GB",
+          "u": "https://claude.ai/artifact/HXRNbfPf57CwKuJpfwaaYX",
+          "o": "O modelo entidade-relacionamento proposto (v0.8), ponto de partida do esquema.",
+          "dono": "",
+          "sit": "superado",
+          "vale": "docs/der/LEIAME.md",
+          "d": "2026-11-16",
+          "aberto": false
+        },
+        {
+          "t": "ER da meta de ativação",
+          "u": "https://claude.ai/artifact/P8K2tqf9cV72nmCC3sdces",
+          "o": "O modelo da meta de ativação.",
+          "dono": "",
+          "sit": "superado",
+          "vale": "docs/superpowers/specs/2026-11-20-meta-de-ativacao-design.md",
+          "d": "2026-11-20",
+          "aberto": false
+        },
+        {
+          "t": "Diagrama de Atividades — Montagem das Escalas (2º GB)",
+          "u": "https://claude.ai/artifact/1HdKC72ormKLxi13q3sPTV",
+          "o": "O processo da montagem do mês.",
+          "dono": "",
+          "sit": "superado",
+          "vale": "docs/negocio/processo-do-mes.md",
+          "d": "2026-11-16",
+          "aberto": false
+        },
+        {
+          "t": "Roadmap da migração — Sistema de Escalas 2º GB",
+          "u": "https://claude.ai/artifact/TBMEk6rYAftmocU8DZs7R5",
+          "o": "O primeiro roadmap, de 16/11.",
+          "dono": "",
+          "sit": "superado",
+          "vale": "docs/superpowers/plans/2026-11-16-roadmap-migracao.md",
+          "d": "2026-11-16",
+          "aberto": false
+        },
+        {
+          "t": "Sistema de Escalas 2º GB — Design da Arquitetura",
+          "u": "https://claude.ai/artifact/2Tbg1UyVJDhP4reZXWaDYs",
+          "o": "A arquitetura da era do protótipo (Apps Script e Sheets).",
+          "dono": "",
+          "sit": "superado",
+          "vale": "docs/superpowers/specs/2026-11-16-migracao-design.md",
+          "d": "2026-10-11",
+          "aberto": false
+        },
+        {
+          "t": "Proposta: Escalas de Serviço (guarnições e funções)",
+          "u": "https://claude.ai/artifact/X3oMNMYainS6riYPhohZuj",
+          "o": "A proposta das guarnições e funções, da era do protótipo.",
+          "dono": "",
+          "sit": "superado",
+          "vale": "docs/superpowers/specs/2026-11-16-migracao-design.md",
+          "d": "2026-10-11",
+          "aberto": false
+        },
+        {
+          "t": "P13 — Grade da escala sem turno na linha",
+          "u": "https://claude.ai/artifact/E8C6sCrYgDBcK6rnL394N6",
+          "o": "Uma pendência da Grade da era do protótipo.",
+          "dono": "",
+          "sit": "superado",
+          "vale": "",
+          "d": "2026-10-13",
+          "aberto": false
+        }
+      ]
+    },
+    {
+      "id": "ocorrencias",
+      "nome": "Registro de ocorrências",
+      "desc": "O projeto do registro de ocorrências do 2º GB, que virou um módulo do sistema na entrega 6.210.",
+      "itens": [
+        {
+          "t": "Documento de Migração — Sistema de Registro de Ocorrências do 2º GB",
+          "u": "https://claude.ai/artifact/6JW4m1SMNhXGcZZSxZyie2",
+          "o": "Como o registro sai do AppSheet e entra no sistema.",
+          "dono": "CONCEPÇÃO",
+          "sit": "referência",
+          "vale": "docs/ideias/ocorrencias.md",
+          "d": "2026-12-09",
+          "aberto": false
+        },
+        {
+          "t": "DDS — Documento de Design de Sistema: Registro de Ocorrências 2º GB",
+          "u": "https://claude.ai/artifact/Br8TG5ZhMGdWiRmthUMcg5",
+          "o": "O desenho do sistema de ocorrências da era do AppSheet.",
+          "dono": "",
+          "sit": "histórico",
+          "vale": "docs/ideias/ocorrencias.md",
+          "d": "2026-10-23",
+          "aberto": false
+        },
+        {
+          "t": "Guia do Despachante — Gerenciamento de Ocorrências (2º GB)",
+          "u": "https://claude.ai/artifact/Y1XpqSywp7Wqz4nA8iayXY",
+          "o": "O passo a passo de quem despacha.",
+          "dono": "",
+          "sit": "histórico",
+          "vale": "",
+          "d": "2026-11-06",
+          "aberto": false
+        },
+        {
+          "t": "Manual do Despachante — 2º GB",
+          "u": "https://claude.ai/artifact/JEt2RzDMy97yLUvPvcLq5T",
+          "o": "O manual do despachante, diagramado.",
+          "dono": "",
+          "sit": "histórico",
+          "vale": "",
+          "d": "2026-11-11",
+          "aberto": false
+        },
+        {
+          "t": "Folder do Despachante — 2º GB",
+          "u": "https://claude.ai/artifact/WsF55KB5tewCMDHQf56atj",
+          "o": "O folder do despachante.",
+          "dono": "",
+          "sit": "histórico",
+          "vale": "",
+          "d": "2026-11-06",
+          "aberto": false
+        },
+        {
+          "t": "Folder do Despachante — prévia",
+          "u": "https://claude.ai/artifact/A5rhYayj6FNhjgDdLjatLw",
+          "o": "A prévia do folder.",
+          "dono": "",
+          "sit": "superado",
+          "vale": "",
+          "d": "2026-11-06",
+          "aberto": false,
+          "nota": "Superado pelo Folder do Despachante."
+        }
+      ]
+    },
+    {
+      "id": "fora",
+      "nome": "Do 2º GB, fora do sistema",
+      "desc": "Trabalhos do 2º GB que não são documentação do sistema de escalas.",
+      "itens": [
+        {
+          "t": "Serviço de Operações · 2º GB",
+          "u": "https://claude.ai/artifact/2hfyhMLzgnYh9NGFBBGnZm",
+          "o": "O painel de serviço por dia: comando, roteiro, mensagem, efetivo e especiais.",
+          "dono": "",
+          "sit": "ferramenta",
+          "vale": "",
+          "d": "2026-12-01",
+          "aberto": true
+        },
+        {
+          "t": "Board do Dia",
+          "u": "https://claude.ai/artifact/WjdzRNxNHUp7Q3qfL6UW4G",
+          "o": "A ferramenta do secretariado.",
+          "dono": "",
+          "sit": "ferramenta",
+          "vale": "",
+          "d": "2026-10-18",
+          "aberto": false
+        },
+        {
+          "t": "Militares Externos — Serviço no 2º GB (Nov/2026)",
+          "u": "https://claude.ai/artifact/TRLmM279ktnWsYexNUQvdS",
+          "o": "A lista dos externos de novembro.",
+          "dono": "",
+          "sit": "dados",
+          "vale": "",
+          "d": "2026-11-11",
+          "aberto": false,
+          "nota": "Tem dados pessoais reais: não entra no repositório."
+        },
+        {
+          "t": "Instrução Diária 02–05NOV26 · INC Florestal: Aceiros e Métodos de Combate",
+          "u": "https://claude.ai/artifact/1sDETGYCb2dkzXeYEYBG37",
+          "o": "Material de instrução.",
+          "dono": "",
+          "sit": "material",
+          "vale": "",
+          "d": "2026-11-02",
+          "aberto": false
+        },
+        {
+          "t": "Métodos de Combate a Incêndio Florestal",
+          "u": "https://claude.ai/artifact/GG6CkewsA2nH1Nsdp71bEX",
+          "o": "Os slides da instrução.",
+          "dono": "",
+          "sit": "material",
+          "vale": "",
+          "d": "2026-11-05",
+          "aberto": false
+        },
+        {
+          "t": "Untitled (slides)",
+          "u": "https://claude.ai/artifact/19Zo1wCNGdeE6xfYzCwEwL",
+          "o": "Uma apresentação sem título.",
+          "dono": "",
+          "sit": "sem uso",
+          "vale": "",
+          "d": "2026-10-15",
+          "aberto": false
+        }
+      ]
+    }
+  ]
+}
