@@ -42,6 +42,8 @@ const LEITURAS = [
   '/api/escalas/:id/mes/:mes/registro',
   // 6.139: o Painel do mês, que lê quem lê a Grade
   '/api/unidades/:u/painel-do-mes/:mes',
+  // 6.264.2: o histórico das exportações para o ESE é de quem lê a escala; a conferência e o script gravado são de quem a altera
+  '/api/escalas/:id/mes/:mes/ese/exportacoes',
 ];
 /** Leituras que são POST: a exportação das cotas (6.179) não grava nada e abre para quem lê a tela Cotas; a varredura "quem só vê não grava" não a conta como escrita. */
 const LEITURAS_POR_POST = ['/api/unidades/:u/cotas/exportar'];
@@ -60,6 +62,7 @@ const enderecos = () => [
   `/api/militares/${ids.militares}/voluntariado/${mes}/registro`,
   `/api/escalas/${ids.escalas}/mes/${mes}/registro`,
   `/api/unidades/${outra}/painel-do-mes/${mes}`,
+  `/api/escalas/${ids.escalas}/mes/${mes}/ese/exportacoes`,
 ];
 const ler = (quem: Pessoa | 'admin' | 'gestorGb' | 'escalante' | 'semPapel', caminho: string) =>
   typeof quem === 'string' ? api.pedir(quem, 'GET', caminho) : quem.pedir('GET', caminho);

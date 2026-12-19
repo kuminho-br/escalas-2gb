@@ -109,6 +109,8 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   ids.subgrupos = await inserir(api.banco, 'ocorrencia_subgrupo', { grupo_id: ids.grupos, nome: 'Subgrupo alheio' });
   ids.motivos = (await api.banco.query<{ id: string }>('select id from ocorrencia_motivo limit 1')).rows[0]!.id;
   ids.despachantes = await inserir(api.banco, 'despachante_habilitado', { unidade_id: outra, militar_id: militar.id, incluido_por: api.usuarios.admin });
+  // uma exportação para o ESE da unidade alheia (6.264.2): o script gravado é de quem altera a escala dela
+  ids.exportacoes = await inserir(api.banco, 'ese_exportacao', { escala_id: ids.escalas, unidade_id: outra, mes: `${somarMeses(atual, 1)}-01`, tipo: 'completa', estado_da_escala: 'previa', feita_por: api.usuarios.admin, incluir: 0, tirar: 0 });
   return ids;
 }
 

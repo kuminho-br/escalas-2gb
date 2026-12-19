@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { EdicaoItemDoEse, EquivalenciaDaUnidadeNaTela, FichaGuarnicao, ItemDoEse, NovoItemDoEse, Servico } from 'contratos';
+import type { ConferenciaDoEse, EdicaoItemDoEse, EquivalenciaDaUnidadeNaTela, ExportacaoDoEse, FichaGuarnicao, ItemDoEse, ItemDoHistoricoDoEse, NovoItemDoEse, Servico, TipoDeExportacaoDoEse } from 'contratos';
 import { pedir } from './cliente';
 
 /** O catálogo do ESE (6.264.1): todos os itens, os desativados também. Todo nível de acesso lê; a tela do catálogo filtra o que mostra. */
@@ -22,3 +22,33 @@ export function atualizarEquivalenciasDoEse(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ['guarnicao'] });
   void queryClient.invalidateQueries({ queryKey: ['estrutura'] });
 }
+
+// ---- 6.264.2: a exportação da escala para o ESE ----
+// A escala do mês é da escala, da unidade e do mês: toda chamada leva a unidade de trabalho em `?unidade=`, e a chave do cache também.
+
+/** A conferência antes de gerar o script: nunca fica em cache (o que se marcou nos cadastros muda o resultado). */
+export const consultaConferenciaDoEse = (escalaId: string, unidadeId: string, mes: string, tipo: TipoDeExportacaoDoEse) =>
+  queryOptions({
+    queryKey: ['ese-exportacao', 'conferencia', escalaId, unidadeId, mes, tipo],
+    queryFn: () => pedir<ConferenciaDoEse>('GET', `/api/escalas/${escalaId}/mes/${mes}/ese/conferencia?unidade=${unidadeId}&tipo=${tipo}`),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+
+export const consultaHistoricoDoEse = (escalaId: string, unidadeId: string, mes: string) =>
+  queryOptions({
+    queryKey: ['ese-exportacao', 'historico', escalaId, unidadeId, mes],
+    queryFn: () => pedir<ItemDoHistoricoDoEse[]>('GET', `/api/escalas/${escalaId}/mes/${mes}/ese/exportacoes?unidade=${unidadeId}`),
+    staleTime: 0,
+  });
+
+/** Gera o script: grava a exportação (é uma gravação de verdade, com histórico) e devolve o script e as linhas. Depois, o histórico e a conferência voltam a buscar. */
+export async function gerarExportacaoDoEse(queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string, d: { tipo: TipoDeExportacaoDoEse; ensaio: boolean }): Promise<ExportacaoDoEse> {
+  const r = await pedir<ExportacaoDoEse>('POST', `/api/escalas/${escalaId}/mes/${mes}/ese/exportacoes?unidade=${unidadeId}`, d);
+  void queryClient.invalidateQueries({ queryKey: ['ese-exportacao'] });
+  return r;
+}
+
+/** A exportação gravada, para copiar o script de novo (`ensaio` desligado manda `?ensaio=nao`). */
+export const lerExportacaoDoEse = (id: string, ensaio: boolean) => pedir<ExportacaoDoEse>('GET', `/api/ese/exportacoes/${id}${ensaio ? '' : '?ensaio=nao'}`);

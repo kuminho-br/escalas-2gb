@@ -192,10 +192,10 @@ describe('a guarnição: grupo, lançamento e função (ESE)', () => {
     expect(within(motorista).queryByRole('option', { name: 'SOCORRISTA' })).toBeNull();
     expect(screen.getByLabelText('Função (ESE) de Combatente')).toHaveValue('f2');
     await userEvent.selectOptions(motorista, 'MOTORISTA');
-    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/funcoes-ese')).toEqual({ funcoes: [{ funcaoId: 'f-comb', eseFuncaoId: 'f2' }, { funcaoId: 'f-mot', eseFuncaoId: 'f1' }] }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/funcoes-ese')).toEqual({ funcoes: [{ funcaoId: 'f-mot', eseFuncaoId: 'f1' }] }));
   });
 
-  it('duas escolhas seguidas não apagam a primeira: cada lista parte da última resposta da API', async () => {
+  it('cada escolha manda só a função que mudou: duas escolhas seguidas mantêm as duas', async () => {
     const comMotorista = ficha({ eseLancamentoId: 'l1', funcoesEse: [{ funcaoId: 'f-mot', eseFuncaoId: 'f1' }] });
     const f = abrirFicha(ficha({ eseLancamentoId: 'l1' }), { 'PUT /api/guarnicoes/g1/funcoes-ese': { status: 200, corpo: comMotorista } });
     const motorista = await screen.findByLabelText('Função (ESE) de Motorista');
@@ -206,7 +206,8 @@ describe('a guarnição: grupo, lançamento e função (ESE)', () => {
     await userEvent.selectOptions(combatente, 'CHEFE DE GRUPO');
     await waitFor(() => expect(f.mock.calls.filter(ehGravacao)).toHaveLength(2));
     const corpos = f.mock.calls.filter(ehGravacao).map(([, init]) => JSON.parse(String((init as RequestInit).body)));
-    expect(corpos[1]).toEqual({ funcoes: [{ funcaoId: 'f-mot', eseFuncaoId: 'f1' }, { funcaoId: 'f-comb', eseFuncaoId: 'f2' }] });
+    expect(corpos[0]).toEqual({ funcoes: [{ funcaoId: 'f-mot', eseFuncaoId: 'f1' }] });
+    expect(corpos[1]).toEqual({ funcoes: [{ funcaoId: 'f-comb', eseFuncaoId: 'f2' }] });
   });
 
   it('a marcação de outro lançamento aparece como antiga e não vale: o campo volta vazio', async () => {
@@ -214,7 +215,7 @@ describe('a guarnição: grupo, lançamento e função (ESE)', () => {
     const motorista = await screen.findByLabelText('Função (ESE) de Motorista');
     await waitFor(() => expect(screen.getByText('Marcação antiga: escolha de novo')).toBeInTheDocument());
     expect(motorista).toHaveValue('');
-    // escolher de novo troca a antiga: a lista enviada traz só a nova daquela função
+    // escolher de novo troca a antiga: o corpo traz só a função que mudou
     await userEvent.selectOptions(motorista, 'CHEFE DE GRUPO');
     await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/funcoes-ese')).toEqual({ funcoes: [{ funcaoId: 'f-mot', eseFuncaoId: 'f2' }] }));
   });

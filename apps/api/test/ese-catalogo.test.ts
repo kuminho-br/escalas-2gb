@@ -341,10 +341,22 @@ describe('a função do ESE em cada função da guarnição', () => {
     const r = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }, { funcaoId: funcaoCombatente, eseFuncaoId: combatente.id }] });
     expect(r.status).toBe(200);
     expect(((await r.json()) as FichaGuarnicao).funcoesEse).toEqual(expect.arrayContaining([{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }, { funcaoId: funcaoCombatente, eseFuncaoId: combatente.id }]));
-    // a lista inteira substitui: a função que não vem (ou vem com null) sai
-    const so = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }, { funcaoId: funcaoCombatente, eseFuncaoId: null }] });
+    // muda só o que vem: o null apaga aquela função, as outras ficam, e a lista vazia não muda nada
+    const so = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoCombatente, eseFuncaoId: null }] });
     expect(((await so.json()) as FichaGuarnicao).funcoesEse).toEqual([{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }]);
-    expect(((await (await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [] })).json()) as FichaGuarnicao).funcoesEse).toEqual([]);
+    expect(((await (await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [] })).json()) as FichaGuarnicao).funcoesEse).toEqual([{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }]);
+  });
+
+  it('duas gravações de funções diferentes, vindas de "abas" diferentes, mantêm as duas marcas', async () => {
+    const g = await criarGuarnicao('Guarnição de duas abas');
+    const ut = await lancamento('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO');
+    await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: ut.id });
+    const motorista = await funcaoDoEse('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO', 'MOTORISTA');
+    const combatente = await funcaoDoEse('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO', 'COMBATENTE');
+    // cada aba conhecia a guarnição sem marca nenhuma e manda só a função dela
+    await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }] });
+    await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoCombatente, eseFuncaoId: combatente.id }] });
+    expect((await marcasNoBanco(g.id)).sort((x, y) => x.funcao_id.localeCompare(y.funcao_id))).toEqual([{ funcao_id: funcaoMotorista, ese_funcao_id: motorista.id }, { funcao_id: funcaoCombatente, ese_funcao_id: combatente.id }].sort((x, y) => x.funcao_id.localeCompare(y.funcao_id)));
   });
 
   it('só entram funções da composição da guarnição; a função repetida na lista é 400', async () => {
@@ -448,7 +460,7 @@ describe('a revisão: marcas órfãs e adaptação', () => {
     // marcar uma função nova que não está na composição continua recusado, e tirar a marca da órfã é possível
     const fora = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoForaDaGuarnicao, eseFuncaoId: motorista.id }] });
     expect(fora.status).toBe(400);
-    const sem = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoCombatente, eseFuncaoId: combatente.id }] });
+    const sem = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: null }] });
     expect(sem.status).toBe(200);
     expect(await marcasNoBanco(g.id)).toEqual([{ funcao_id: funcaoCombatente, ese_funcao_id: combatente.id }]);
   });

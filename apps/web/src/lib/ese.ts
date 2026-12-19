@@ -50,9 +50,3 @@ export function marcaDaFuncao(itens: ItemDoEse[], marcas: FuncaoDoEseDaGuarnicao
   const vale = lancamentoId !== null && item?.paiId === lancamentoId;
   return vale ? { valor: marca.eseFuncaoId, antiga: false } : { valor: null, antiga: true };
 }
-
-/** O mesmo que `marcas`, com a função trocada: `eseFuncaoId` nulo tira a marca. A lista inteira vai à API (ela substitui a da guarnição), com as marcações antigas, que ficam guardadas. */
-export function marcasComMudanca(marcas: FuncaoDoEseDaGuarnicao[], funcaoId: string, eseFuncaoId: string | null): { funcaoId: string; eseFuncaoId: string | null }[] {
-  const resto = marcas.filter((m) => m.funcaoId !== funcaoId);
-  return eseFuncaoId ? [...resto, { funcaoId, eseFuncaoId }] : resto;
-}

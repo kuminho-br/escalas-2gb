@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Inclusão de escala (página falsa de teste)</title></head>
+<body>
+<!-- Uma página falsa da tela de Inclusão do ESE, só para testar o script: nomes e matrículas fictícios. A cascata se monta depois de cada escolha, como na tela de verdade. -->
+<form id="formulario" onsubmit="return false">
+  <input type="hidden" name="campo_de_sessao" value="VALOR-SECRETO-DE-TESTE">
+  <section id="inclusao">
+    <h2>Inclusão</h2>
+    <p><label for="f-ome">OME</label> <select id="f-ome"><option value="">Escolha</option><option value="o1">2º GB - 2º GRUPAMENTO DE TESTE</option></select></p>
+    <p><label for="f-pb">Ponto Base</label> <select id="f-pb"><option value="">Escolha</option></select></p>
+    <p><label for="f-grupo">Grupo</label> <select id="f-grupo"><option value="">Escolha</option></select></p>
+    <p><label for="f-lanc">Lançamento</label> <select id="f-lanc"><option value="">Escolha</option></select></p>
+    <p><label for="f-turno">Turno</label> <select id="f-turno"><option value="">Escolha</option><option value="t1">1º TURNO - 08:00 às 20:00</option><option value="t2">2º TURNO - 20:00 às 08:00</option></select></p>
+    <p><label for="f-dia">Dt. Escala</label> <input id="f-dia" type="text"></p>
+    <p><label for="f-mat">Matrícula</label> <input id="f-mat" type="text"></p>
+    <p><label for="f-cat">Categoria</label> <select id="f-cat"><option value="">Escolha</option><option value="1">PRONTO</option><option value="2">SALDO</option><option value="3">PJES</option></select></p>
+    <p><label for="f-func">Função Operacional</label> <select id="f-func"><option value="">Escolha</option></select></p>
+    <p>
+      <button type="button" id="b-adicionar">Adicionar Militar</button>
+      <button type="button" id="b-incluir">Incluir</button>
+      <button type="button" id="b-limpar" title="Limpar a tela">Limpar</button>
+    </p>
+  </section>
+  <section id="confirmacao" style="display:none">
+    <h2>Confirmar Inclusão</h2>
+    <table id="tabela"><tr><th>Matrícula</th><th>Categoria</th><th>Função Operacional</th></tr></table>
+    <button type="button" id="b-confirmar">Confirmar</button>
+  </section>
+</form>
+<script>
+  // a cascata: o que cada lista oferece depois da escolha da anterior (a opção que falta num teste é só tirada daqui)
+  window.__catalogo = {
+    grupos: { 'INCÊNDIO': ['UNIDADE TÁTICA DE INCÊNDIO'], 'SALVAMENTO': ['UNIDADE TÁTICA DE SALVAMENTO'] },
+    funcoes: { 'UNIDADE TÁTICA DE INCÊNDIO': ['MOTORISTA', 'CHEFE DE GRUPO', 'COMBATENTE'], 'UNIDADE TÁTICA DE SALVAMENTO': ['MOTORISTA', 'SOCORRISTA'] },
+  };
+  window.__gravados = [];
+  window.__excluidos = 0;
+  window.__pendentes = [];
+  window.__confirmacaoAdulterada = false;
+  const $ = (id) => document.getElementById(id);
+  const preencher = (select, textos) => {
+    select.innerHTML = '<option value="">Escolha</option>' + textos.map((t, i) => '<option value="' + i + '">' + t + '</option>').join('');
+  };
+  $('f-ome').addEventListener('change', () => setTimeout(() => preencher($('f-pb'), ['1ªSB / TESTE']), 20));
+  $('f-pb').addEventListener('change', () => setTimeout(() => preencher($('f-grupo'), Object.keys(window.__catalogo.grupos)), 20));
+  $('f-grupo').addEventListener('change', () => {
+    const nome = $('f-grupo').selectedOptions[0].textContent;
+    setTimeout(() => preencher($('f-lanc'), window.__catalogo.grupos[nome] || []), 20);
+  });
+  $('f-lanc').addEventListener('change', () => {
+    const nome = $('f-lanc').selectedOptions[0].textContent;
+    setTimeout(() => preencher($('f-func'), window.__catalogo.funcoes[nome] || []), 20);
+  });
+  $('b-adicionar').addEventListener('click', () => {
+    window.__pendentes.push({ matricula: $('f-mat').value, categoria: $('f-cat').selectedOptions[0].textContent, funcao: $('f-func').selectedOptions[0].textContent });
+    $('f-mat').value = '';
+  });
+  $('b-incluir').addEventListener('click', () => {
+    const linhas = window.__confirmacaoAdulterada ? window.__pendentes.slice(1) : window.__pendentes;
+    $('tabela').innerHTML = '<tr><th>Matrícula</th><th>Categoria</th><th>Função Operacional</th></tr>' + linhas.map((l) => '<tr><td>' + l.matricula + '</td><td>' + l.categoria + '</td><td>' + l.funcao + '</td></tr>').join('');
+    $('inclusao').style.display = 'none';
+    $('confirmacao').style.display = '';
+  });
+  $('b-confirmar').addEventListener('click', () => {
+    window.__gravados.push({ bloco: { ome: $('f-ome').selectedOptions[0].textContent, pb: $('f-pb').selectedOptions[0].textContent, grupo: $('f-grupo').selectedOptions[0].textContent, lanc: $('f-lanc').selectedOptions[0].textContent, turno: $('f-turno').selectedOptions[0].textContent, dia: $('f-dia').value }, militares: window.__pendentes.slice() });
+    window.__pendentes = [];
+    $('confirmacao').style.display = 'none';
+    $('inclusao').style.display = '';
+    ['f-pb', 'f-grupo', 'f-lanc', 'f-func'].forEach((id) => preencher($(id), []));
+    $('f-ome').value = '';
+  });
+</script>
+</body>
+</html>

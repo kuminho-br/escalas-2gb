@@ -1,0 +1,89 @@
+// As rotas da exportação da escala para o ESE (6.264.2): a conferência, a geração do script (que grava a exportação), o histórico e a exportação gravada. Exporta quem altera a escala (CADASTRO na unidade do mês);
+// o histórico é de quem lê a escala.
+import { Mes, NovaExportacaoDoEse, TipoDeExportacaoDoEse, type ExportacaoDoEse } from 'contratos';
+import { Hono, type Context } from 'hono';
+import { CADASTRO, exigirPapel, exigirSessao, type AmbienteApi } from '../acesso.ts';
+import type { Auth } from '../auth.ts';
+import { comUsuario, type Banco } from '../banco/banco.ts';
+import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { Recusa } from '../escala/alocacoes.ts';
+import { unidadeDoMes } from '../escala/unidade-do-mes.ts';
+import { exigirLeituraDaEscala } from '../visao/leitura.ts';
+import { conferir, exportacaoGravada, gravarExportacao, historicoDaEscala } from './exportacao.ts';
+import { gerarScript } from './script.ts';
+
+type Ctx = Context<AmbienteApi>;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function rotasDaExportacaoDoEse(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
+  const r = new Hono<AmbienteApi>();
+  const sessao = exigirSessao(dep.banco, dep.auth);
+  for (const caminho of ['/escalas/:id/mes/:mes/ese/*', '/ese/exportacoes/*']) r.use(caminho, sessao);
+
+  /** A escala, a unidade do mês e o mês, com o nível de cadastro na unidade (ou, na leitura do histórico, o de quem lê a escala). */
+  async function doMes(c: Ctx, soLeitura = false): Promise<Response | { id: string; unidadeId: string; mes: string }> {
+    const id = c.req.param('id')!;
+    const d = await unidadeDoMes(c, dep.banco, id);
+    if (d instanceof Response) return d;
+    const negado = soLeitura ? await exigirLeituraDaEscala(c, d.unidadeId) : await exigirPapel(c, d.unidadeId, CADASTRO);
+    if (negado) return negado;
+    const mes = c.req.param('mes')!;
+    if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
+    return { id, unidadeId: d.unidadeId, mes };
+  }
+
+  r.get('/escalas/:id/mes/:mes/ese/conferencia', async (c) => {
+    const d = await doMes(c);
+    if (d instanceof Response) return d;
+    const tipo = TipoDeExportacaoDoEse.safeParse(c.req.query('tipo') ?? 'diferenca');
+    if (!tipo.success) return c.json({ erro: 'Escolha a exportação: completa ou só a diferença.' }, 400);
+    try {
+      return c.json(await conferir(dep.banco, d.id, d.unidadeId, d.mes, tipo.data));
+    } catch (e) {
+      if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
+      throw e;
+    }
+  });
+
+  r.post('/escalas/:id/mes/:mes/ese/exportacoes', async (c) => {
+    const d = await doMes(c);
+    if (d instanceof Response) return d;
+    const corpo = await lerCorpo(c, NovaExportacaoDoEse);
+    if (!corpo.ok) return corpo.resposta;
+    const { tipo, ensaio } = corpo.dados;
+    try {
+      const feita = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarExportacao(tx, d.id, d.unidadeId, d.mes, tipo, c.get('usuarioId'), ensaio));
+      const escala = (await dep.banco.query<{ nome: string }>('select nome from escala where id = $1', [d.id])).rows[0]!.nome;
+      const exportacao: ExportacaoDoEse = {
+        id: feita.id, tipo, em: feita.em, gravada: !ensaio, incluir: feita.incluir, tirar: feita.tirar,
+        script: gerarScript(feita.incluir, { ensaio, geradoEm: feita.em, escala: `${escala} (${d.mes})`, exportacaoId: feita.id }),
+      };
+      return c.json(exportacao, 201);
+    } catch (e) {
+      if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
+      return respostaDoErroDoBanco(c, e);
+    }
+  });
+
+  r.get('/escalas/:id/mes/:mes/ese/exportacoes', async (c) => {
+    const d = await doMes(c, true);
+    if (d instanceof Response) return d;
+    return c.json(await historicoDaEscala(dep.banco, d.id, d.unidadeId, d.mes));
+  });
+
+  // a exportação gravada, para copiar o script de novo: as mesmas linhas, o mesmo script. O modo ensaio vem em `?ensaio=` (ligado se não vier)
+  r.get('/ese/exportacoes/:id', async (c) => {
+    const id = c.req.param('id');
+    const e = UUID.test(id) ? await exportacaoGravada(dep.banco, id) : null;
+    if (!e) return c.json({ erro: 'Exportação não encontrada.' }, 404);
+    const negado = await exigirPapel(c, e.unidadeId, CADASTRO);
+    if (negado) return negado;
+    const exportacao: ExportacaoDoEse = {
+      id: e.id, tipo: e.tipo, em: e.em, gravada: true, incluir: e.incluir, tirar: e.tirar,
+      script: gerarScript(e.incluir, { ensaio: c.req.query('ensaio') !== 'nao', geradoEm: e.em, escala: e.escala, exportacaoId: e.id }),
+    };
+    return c.json(exportacao);
+  });
+
+  return r;
+}
