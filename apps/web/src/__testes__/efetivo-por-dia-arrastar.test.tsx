@@ -2,7 +2,7 @@ import type { AlocacaoNoTrecho, EfetivoDoDia, GuarnicaoNoEfetivo, SemFuncaoNoEfe
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { MAX_MOVIMENTOS } from 'contratos';
+import { MAX_MOVIMENTOS, MAX_TURNOS_DO_TRECHO, MSG_BLOCO_DIFERENTE } from 'contratos';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.76, Task 5: o dar função no Efetivo por dia (a faixa "Alocados sem função", as vagas e os trechos como alvos). Dia fictício 3/12/2026.
@@ -107,20 +107,79 @@ describe('a faixa "Alocados sem função"', () => {
 });
 
 describe('os trechos', () => {
-  // 6.97: o trecho de quem emenda dois turnos pode voltar para "Alocados sem função" (só tira a função dos dois turnos); em vaga, continua apagado com a dica de sempre
-  it('o trecho que emenda se pega e só acende "Alocados sem função"', async () => {
+  // 6.97 e 6.267: o trecho de quem emenda turnos se pega com o bloco inteiro; as vagas que não cobrem o bloco todo ficam apagadas, e "Alocados sem função" continua aceitando o bloco
+  it('o trecho que emenda se pega: as vagas que não cobrem o bloco todo ficam apagadas, com a faixa dele; "Alocados sem função" acende', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await faixaDosSemFuncao();
     await userEvent.click(placa('DUPLO'));
-    // as vagas ficam apagadas, com a dica de hoje
+    const frase = 'Esta vaga não cobre o bloco todo dele (08h às 08h).';
     const motorista = within(await cartao()).getByRole('button', { name: /^Motorista: vaga 20h–08h/ });
     expect(motorista.closest('[data-alvo]')).toHaveAttribute('data-estado', 'nao');
-    expect(motorista.closest('[data-alvo]')).toHaveAttribute('title', 'Mude pela Escala do mês: ele emenda mais de um turno nesta função.');
-    expect(within(await cartao()).getByRole('button', { name: /^Chefe: vaga/ }).closest('[data-alvo]')).toHaveAttribute('data-estado', 'nao');
+    expect(motorista.closest('[data-alvo]')).toHaveAttribute('title', frase);
+    const chefe = within(await cartao()).getByRole('button', { name: /^Chefe: vaga/ }).closest('[data-alvo]');
+    expect(chefe).toHaveAttribute('data-estado', 'nao');
+    expect(chefe).toHaveAttribute('title', frase);
+    // a placa dele deixou de ficar cinza: é a origem
+    expect(placa('DUPLO').closest('[data-alvo]')).toHaveAttribute('data-estado', 'origem');
     // os dois grupos da faixa dos turnos dele acendem
     const grupos = within(await faixaDosSemFuncao()).getAllByText('Solte aqui para tirar a função dos dois turnos. Ele continua nos turnos.');
     expect(grupos).toHaveLength(2);
+    expect(screen.getByRole('status')).toHaveTextContent('Escolha a vaga para SD DUPLO (08h–08h).');
+  });
+
+  // a vaga que cobre as 24 h (os dois vínculos juntos), o bloco que ocupa a mesma função e o que ocupa o mesmo lugar numa escala diferente
+  const DOIS_VINCULOS = [{ escalaId: 'e1', escala: 'Ordinário', inicio: '08:00', fim: '20:00' }, { escalaId: 'e1', escala: 'Ordinário', inicio: '20:00', fim: '08:00' }];
+  const comBlocoEmOutraFuncao = (outros: TrechoNoEfetivo[]): GuarnicaoNoEfetivo => ({
+    ...ABT,
+    funcoes: [
+      ...ABT.funcoes.filter((f) => f.funcaoId === 'f-aux'),
+      { funcaoId: 'f-radio', funcao: 'Rádio', minimo: 1, cnhExigida: null, linhas: [outros] },
+    ],
+  });
+  const BLOCO_DE = { guarnicaoId: 'g-abt', funcaoId: 'f-aux' };
+  const PARA = { guarnicaoId: 'g-abt', funcaoId: 'f-radio' };
+
+  it('o bloco solto numa vaga vazia que cobre os dois turnos vai inteiro: um movimento por turno, numa operação só; o Desfazer devolve os dois', async () => {
+    const f = api({ ...EFETIVO([]), guarnicoes: [comBlocoEmOutraFuncao([{ inicio: 480, fim: 1920, ocupante: null, opcoes: DOIS_VINCULOS }])] });
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    await userEvent.click(within(await cartao()).getByText('DUPLO'));
+    const radio = within(await cartao()).getByRole('button', { name: /^Rádio: vaga/ });
+    expect(radio.closest('[data-alvo]')).toHaveAttribute('data-estado', 'cabe');
+    await userEvent.click(radio);
+    await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-D1', de: BLOCO_DE, para: PARA }, { alocacaoId: 'a-D2', de: BLOCO_DE, para: PARA }] });
+    expect(await screen.findByText('SD DUPLO foi para Rádio da ABT nos dois turnos.')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    await waitFor(() => expect(chamadasA(f, MOVER)).toBe(2));
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-D1', de: PARA, para: BLOCO_DE }, { alocacaoId: 'a-D2', de: PARA, para: BLOCO_DE }] });
+  });
+
+  it('a troca com quem ocupa o mesmo bloco manda os quatro movimentos, e o Desfazer os inversos', async () => {
+    const f = api({ ...EFETIVO([]), guarnicoes: [comBlocoEmOutraFuncao([ocupado('OUTRO', 480, 1920, [aloc('a-O1', '08:00', '20:00'), aloc('a-O2', '20:00', '08:00')])])] });
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    await userEvent.click(within(await cartao()).getByText('DUPLO'));
+    await userEvent.click(within(await cartao()).getByText('OUTRO'));
+    const dialogo = await screen.findByRole('dialog', { name: 'Trocar os dois?' });
+    expect(dialogo).toHaveTextContent('SD DUPLO vai para Rádio da ABT.');
+    expect(dialogo).toHaveTextContent('SD OUTRO vai para Auxiliar da ABT.');
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Trocar' }));
+    await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
+    const ida = [{ alocacaoId: 'a-D1', de: BLOCO_DE, para: PARA }, { alocacaoId: 'a-D2', de: BLOCO_DE, para: PARA }, { alocacaoId: 'a-O1', de: PARA, para: BLOCO_DE }, { alocacaoId: 'a-O2', de: PARA, para: BLOCO_DE }];
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: ida });
+    await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    await waitFor(() => expect(chamadasA(f, MOVER)).toBe(2));
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: ida.map((m) => ({ alocacaoId: m.alocacaoId, de: m.para, para: m.de })) });
+  });
+
+  it('blocos diferentes: a vaga treme, o recado mostra a frase e nenhum pedido sai', async () => {
+    const f = api({ ...EFETIVO([]), guarnicoes: [comBlocoEmOutraFuncao([ocupado('OUTRO', 480, 1920, [aloc('a-O1', '08:00', '20:00', { escalaId: 'e2' }), aloc('a-O2', '20:00', '08:00', { escalaId: 'e2' })])])] });
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    await userEvent.click(within(await cartao()).getByText('DUPLO'));
+    await userEvent.click(within(await cartao()).getByText('OUTRO'));
+    expect(await screen.findByText(MSG_BLOCO_DIFERENTE)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Trocar os dois?' })).toBeNull();
+    expect(chamadasA(f, MOVER)).toBe(0);
   });
 
   it('solto, ele fica sem função nos dois turnos numa operação só; o Desfazer devolve os dois à vaga', async () => {
@@ -159,7 +218,7 @@ describe('os trechos', () => {
     api({ ...EFETIVO([]), guarnicoes: [comAlocacoes(3)] });
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await userEvent.click(within(await cartao()).getByText('DUPLO'));
-    expect(await screen.findByRole('status')).toHaveTextContent('Para tirar a função de SD DUPLO dos 3 turnos, escolha "Alocados sem função".');
+    expect(await screen.findByRole('status')).toHaveTextContent('Escolha a vaga para SD DUPLO (08h–');
     expect((await screen.findAllByText('Solte aqui para tirar a função dos 3 turnos. Ele continua nos turnos.')).length).toBeGreaterThan(0);
   });
 
@@ -168,8 +227,9 @@ describe('os trechos', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const parado = within(await cartao()).getByText('DUPLO').closest('[data-parada]')!;
     expect(parado).toHaveAttribute('title', 'Este trecho tem turnos demais para mover de uma vez. Mova um turno por vez.');
-    // quatro ainda se pega
-    expect(MAX_MOVIMENTOS).toBe(4);
+    // quatro ainda se pega: a troca de dois blocos de quatro turnos são oito movimentos
+    expect(MAX_TURNOS_DO_TRECHO).toBe(4);
+    expect(MAX_MOVIMENTOS).toBe(8);
   });
 
   it('o trecho com acúmulo não se pega: a dica é a da 6.74', async () => {

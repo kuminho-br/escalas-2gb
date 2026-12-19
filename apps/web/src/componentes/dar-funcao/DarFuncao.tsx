@@ -8,7 +8,7 @@ import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { mover } from '@/api/escala-do-mes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
-import { daFaixaDoPego, deGravado, inverter, motivoDeNaoCaber, MSG_EMENDA, nTurnos, planoDaTroca, type Alvo, type Pegavel } from '@/lib/dar-funcao';
+import { daFaixaDoPego, deGravado, inverter, motivoDeNaoCaber, nTurnos, planoDaTroca, type Alvo, type Pegavel } from '@/lib/dar-funcao';
 import { sentir } from '@/lib/sensacao';
 import { pedeMenosMovimento } from '@/lib/transicao-login/regra';
 import { cn } from '@/lib/utils';
@@ -136,16 +136,30 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
     const motivo = motivoDeNaoCaber(p, a);
     if (motivo) {
       marcar('recusa', chaveDoLugar(a));
-      setRecado({ texto: motivo === MSG_EMENDA ? motivo : `${p.nome} não cabe nesta vaga: ${minuscula(motivo)}.` });
+      setRecado({ texto: motivo.endsWith('.') ? motivo : `${p.nome} não cabe nesta vaga: ${minuscula(motivo)}.` });
       if (modoRef.current === 'arrastar') limpar();
       return;
     }
     if (a.ocupante) {
+      // a troca de blocos (6.267) só vale com quem tem o mesmo bloco: a vaga treme e a frase diz por quê, sem pergunta
+      const recusa = planoDaTroca(p, { ...a, ocupante: a.ocupante }).recusa;
+      if (recusa) {
+        marcar('recusa', chaveDoLugar(a));
+        setRecado({ texto: recusa });
+        if (modoRef.current === 'arrastar') limpar();
+        return;
+      }
       setPergunta({ p, alvo: { ...a, ocupante: a.ocupante } });
       limpar();
       return;
     }
-    void executar([{ alocacaoId: p.alocacaoId, de: deGravado(p), para: { guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId } }], `${p.nome} foi para ${a.lugar}.`, chaveDoLugar(a));
+    const para = { guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId };
+    // o bloco de quem emenda turnos (6.267) vai inteiro: um movimento por turno, numa operação só; o Desfazer devolve todos
+    if (p.alocacoes) {
+      void executar(p.alocacoes.map((t) => ({ alocacaoId: t.alocacaoId, de: deGravado(p), para })), `${p.nome} foi para ${a.lugar} nos ${nTurnos(p.alocacoes.length)} turnos.`, chaveDoLugar(a));
+      return;
+    }
+    void executar([{ alocacaoId: p.alocacaoId, de: deGravado(p), para }], `${p.nome} foi para ${a.lugar}.`, chaveDoLugar(a));
   };
 
   const soltarNaLista = (f: Faixa) => {
@@ -258,7 +272,8 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       const ativo = g.ativo;
       const alvo = ativo ? destinoSob(ev.clientX, ev.clientY) : null;
       const f = g.fantasma;
-      if (f && alvo?.destino.tipo === 'vaga' && motivoDeNaoCaber(g.p, alvo.destino.alvo) && typeof f.animate === 'function' && !pedeMenosMovimento()) {
+      const naoServe = alvo?.destino.tipo === 'vaga' && (motivoDeNaoCaber(g.p, alvo.destino.alvo) || (alvo.destino.alvo.ocupante && planoDaTroca(g.p, { ...alvo.destino.alvo, ocupante: alvo.destino.alvo.ocupante }).recusa));
+      if (f && naoServe && typeof f.animate === 'function' && !pedeMenosMovimento()) {
         g.fantasma = null; // quem a tira é a volta, e não o fim do gesto
         const volta = f.animate(
           [{ left: f.style.left, top: f.style.top }, { left: `${origem.left + origem.width / 2}px`, top: `${origem.top + origem.height / 2}px` }],
@@ -313,11 +328,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       {pego && modo === 'tocar' && (
         <div role="status" className="fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-x-4 gap-y-2 rounded-controle bg-tinta px-4 py-2 text-corpo text-superficie shadow-por-cima">
           <p className="min-w-0">
-            {pego.soSemFuncao ? (
-              <>Para tirar a função de <b>{pego.nome}</b> dos {nTurnos(pego.alocacoes?.length ?? 2)} turnos, escolha "Alocados sem função".</>
-            ) : (
-              <>Escolha a vaga para <b>{pego.nome}</b> ({textoFaixa(pego.inicio, pego.fim)}). As vagas onde ele cabe estão acesas.</>
-            )}
+            Escolha a vaga para <b>{pego.nome}</b> ({textoFaixa(pego.inicio, pego.fim)}). As vagas onde ele cabe estão acesas.
           </p>
           {barraExtra?.(pego, cancelar)}
           <Button type="button" variant="secundario" size="sm" onClick={cancelar}>Cancelar</Button>
