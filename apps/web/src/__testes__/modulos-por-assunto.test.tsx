@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Assunto, IdDoModuloComSituacao } from 'contratos';
-import type { EuDaApi } from '@/api/eu';
+import type { Eu, EuDaApi } from '@/api/eu';
 import { temAssunto } from '@/api/eu';
 import { MODULOS } from '@/lib/modulos';
 import { EU_EXEMPLO } from './apoio';
@@ -105,5 +105,17 @@ describe('os módulos pelo assunto', () => {
     // "Esta semana" é de todos, e o Cronograma continua sendo da gestão da unidade (o nível de gestor), não do assunto
     expect(ve('instrucoes', 'Esta semana', sem)).toBe(true);
     expect(ve('instrucoes', 'Cronograma', comAssuntos([A('u-1sb', 'instrucao')], { papeis }))).toBe(false);
+  });
+
+  // 6.270 (item 206): o auxiliar administrativo também abre o Cronograma, onde zera as fotos do mês; o Cronograma em si segue sendo da gestão
+  it('o Cronograma aparece para quem tem nível de acesso na unidade de trabalho (o auxiliar administrativo) ou cuida da Instrução nela; não para quem só consulta', () => {
+    const naUnidade = (extra: Partial<Eu> = {}): Eu => ({ ...comAssuntos([A('u-1sb', 'instrucao')]), unidade: SB, soConsulta: false, ...extra });
+    expect(ve('instrucoes', 'Cronograma', naUnidade() as EuDaApi)).toBe(true);
+    // a SICT: sem nível na unidade de trabalho, mas com a competência Instrução sobre ela
+    expect(ve('instrucoes', 'Cronograma', naUnidade({ papeis: [{ papel: 'escalante', unidadeId: 'u-outra', unidadeSigla: 'OUTRA' }] }) as EuDaApi)).toBe(true);
+    // nível noutra unidade, sem o assunto na de trabalho
+    expect(ve('instrucoes', 'Cronograma', naUnidade({ assuntos: [], papeis: [{ papel: 'escalante', unidadeId: 'u-outra', unidadeSigla: 'OUTRA' }] }) as EuDaApi)).toBe(false);
+    expect(ve('instrucoes', 'Cronograma', naUnidade({ soConsulta: true }) as EuDaApi)).toBe(false);
+    expect(ve('instrucoes', 'Cronograma', naUnidade({ papeis: [], assuntos: [] }) as EuDaApi)).toBe(false);
   });
 });

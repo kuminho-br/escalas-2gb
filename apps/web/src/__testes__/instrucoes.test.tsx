@@ -428,6 +428,41 @@ describe('o zeramento das fotos (6.204)', () => {
   });
 });
 
+describe('o auxiliar administrativo e as fotos guardadas (6.270, item 206)', () => {
+  const AUXILIAR = EU_EXEMPLO;
+  const frase = 'O cronograma é cadastrado pelos gestores da unidade.';
+
+  it('o auxiliar administrativo vê "Fotos guardadas" no Cronograma e apaga as de um mês, sem "Nova instrução"', async () => {
+    const f = api({
+      'GET /api/unidades/u-1sb/instrucoes/fotos': { status: 200, corpo: { meses: [{ mes: `${HOJE.slice(0, 4)}-11`, fotos: 3 }] } },
+      'POST /api/unidades/u-1sb/instrucoes/fotos/apagar-mes': { status: 200, corpo: { apagadas: 3 } },
+    }, AUXILIAR);
+    abrir('/instrucoes/cronograma');
+    expect(await screen.findByRole('heading', { name: 'Fotos guardadas' })).toBeInTheDocument();
+    expect(screen.getByText(frase)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Nova instrução/ })).toBeNull();
+    expect(chamadasA(f, 'GET /api/unidades/u-1sb/instrucoes')).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Apagar as fotos de novembro' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Apagar' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-1sb/instrucoes/fotos/apagar-mes')).toEqual({ mes: `${HOJE.slice(0, 4)}-11` }));
+  });
+
+  it('sem nenhuma foto, o auxiliar vê só a frase', async () => {
+    const f = api({ 'GET /api/unidades/u-1sb/instrucoes/fotos': { status: 200, corpo: { meses: [] } } }, AUXILIAR);
+    abrir('/instrucoes/cronograma');
+    expect(await screen.findByText(frase)).toBeInTheDocument();
+    await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-1sb/instrucoes/fotos')).toBe(1));
+    expect(screen.queryByRole('heading', { name: 'Fotos guardadas' })).toBeNull();
+  });
+
+  it('quem não tem nível de acesso na unidade vê só a frase e a tela não pede as fotos', async () => {
+    const f = api({}, COMUM);
+    abrir('/instrucoes/cronograma');
+    expect(await screen.findByText(frase)).toBeInTheDocument();
+    expect(chamadasA(f, 'GET /api/unidades/u-1sb/instrucoes/fotos')).toBe(0);
+  });
+});
+
 describe('o cronograma (6.88)', () => {
   const funcoes = [{ id: 'f-adj', nome: 'Adjunto de dia' }, { id: 'f-com', nome: 'Combatente' }];
   function abrirCronograma(extra: Parameters<typeof simularApi>[0] = {}) {
