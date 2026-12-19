@@ -17,7 +17,7 @@
   <h1>Efetivo do dia: o dia seguinte na madrugada</h1>
   <p>O dia de serviço vai das 08h às 08h do dia seguinte. Quem entra à meia-noite deixa vazio o pedaço da manhã seguinte, das 00h às 08h. Esse pedaço passa a mostrar, apagados, os militares do dia seguinte nesse horário: é o espelho da coluna "do dia 18, até 08h", que já mostra quem vem de ontem. Tocar num deles abre o dia seguinte.</p>
   <p class="menor">Prancha 1, de 19/12/2026, item 243 do pool da VALIDAÇÃO, para a sua revisão; ainda não está no Manual. Foram lidos antes a linha do tempo de hoje (LinhaDoTempoDaGuarnicao, a linha de quem vem de ontem) e o item 242, que mexe na mesma tela. Nomes e matrículas são inventados; no exemplo, hoje é sábado, 19/12/2026.</p>
-  <nav class="indice" aria-label="Nesta página"><a href="#regua">O dia de serviço</a><a href="#tela">A tela</a><a href="#casos">Os casos</a><a href="#celular">No celular</a><a href="#regras">As regras</a><a href="#revisao">Para a sua revisão</a></nav>
+  <nav class="indice" aria-label="Nesta página"><a href="#regua">O dia de serviço</a><a href="#tela">A tela</a><a href="#responsivo">Várias guarnições</a><a href="#casos">Os casos</a><a href="#celular">No celular</a><a href="#regras">As regras</a><a href="#revisao">Para a sua revisão</a></nav>
 </header>
 
 <section class="bloco largo" id="regua">
@@ -37,6 +37,22 @@
   </div>
   <div class="mf-escolhas" data-escolhas></div>
   <figure class="ds-fig"><div class="ds-moldura ds-efetivo" data-tela="pc"></div><figcaption data-leg-tela></figcaption></figure>
+</section>
+
+<section class="bloco largo" id="responsivo">
+  <div class="regra">
+    <h2>Várias guarnições, em qualquer largura</h2>
+    <p>Mostra junto o item 242, que você decidiu em 19/12: os painéis ficam lado a lado, quantos couberem, e nenhuma placa esconde informação. A placa tem sempre o mesmo padrão: a patente com a etiqueta do serviço ao lado, o nome e a matrícula. Quando um trecho curto não comporta a placa inteira, o painel daquela guarnição ocupa duas colunas. Se nem a tela toda bastar, o painel rola de lado.</p>
+    <p class="nota">Arraste o controle para mudar a largura da tela, ou escolha uma das larguras prontas. A moldura é a área da tela, sem o menu; acima de 1200 px ela é mostrada reduzida para caber.</p>
+  </div>
+  <div class="ds-vp-ctl">
+    <label class="ds-vp-rot" for="vp-largura">Largura da tela</label>
+    <input type="range" id="vp-largura" min="360" max="1920" step="10" value="1440" data-vp>
+    <output for="vp-largura" data-vp-saida>1440 px</output>
+    <div class="ds-vp-prontas" role="group" aria-label="Larguras prontas" data-vp-prontas></div>
+  </div>
+  <p class="ds-vp-leitura" data-vp-leitura role="status"></p>
+  <div class="ds-vp-palco" data-vp-palco><div class="ds-moldura ds-vp" data-vp-tela></div></div>
 </section>
 
 <section class="bloco largo" id="casos">
@@ -62,7 +78,7 @@
       <li><b>O que entra:</b> só quem tem alocação na mesma guarnição e na mesma função, num turno que começa no dia seguinte entre 00h e 08h. O trecho vai do começo do turno até as 08h, onde a linha acaba, mesmo que o turno siga depois.</li>
       <li><b>A vaga do dia seguinte não aparece.</b> A ponta mostra só quem já está escalado. Função sem ninguém amanhã fica com a faixa vazia, ainda mais leve, como a "Ninguém veio do dia 18 nesta função" de hoje. Uma vaga ali pareceria falta de hoje.</li>
       <li><b>Só para ver:</b> a placa apagada não se pega, não recebe quem é solto nem abre as alocações. Muda-se no dia 20. O toque leva ao dia 20, também na unidade só de consulta.</li>
-      <li><b>O que a placa escreve:</b> só a patente e o nome, em cinza claro, como a de ontem. A dica diz "Sd CARDOSO, do dia 20, desde 00h. Toque para ver aquele dia.", e o leitor de tela lê "Motorista: Sd CARDOSO, do dia 20, desde 00h".</li>
+      <li><b>O que a placa escreve:</b> em cinza claro, a patente em cima, o nome de guerra e a matrícula embaixo, a mesma ordem da placa de hoje, sem a cor do serviço nem a etiqueta. Vale para as duas pontas: a de ontem também ganha a matrícula e passa a patente para cima do nome, o que muda a placa de quem vem de ontem que está no site. A dica diz "Cb CARDOSO, do dia 20, desde 00h. Toque para ver aquele dia.", e o leitor de tela lê "Motorista: Cb CARDOSO, do dia 20, desde 00h, matrícula 103551-8".</li>
       <li><b>O rótulo:</b> "do dia 20, desde 00h". Com mais de um começo na guarnição: "desde 00h e 04h". No último dia do mês, o número é o do dia 1º do outro mês ("do dia 1º, desde 00h").</li>
       <li><b>O pontilhado</b> fica onde o dia seguinte começa, às 24h, como o de hoje fica onde o serviço de hoje começa.</li>
       <li><b>A contagem não muda:</b> a meta do dia, as vagas e a conta da função sem limite contam só o serviço de hoje. Quem é do dia seguinte não conta.</li>
@@ -73,13 +89,14 @@
 
 <section class="fecho" id="revisao">
   <h2>Para a sua revisão</h2>
-  <p>O que você decidiu em 19/12 já está desenhado: o pedaço das 00h às 08h mostra o dia seguinte, no apagado da ponta de ontem, e o toque leva ao dia seguinte. Estes pontos são propostas, da VALIDAÇÃO e minhas:</p>
+  <p>O que você decidiu em 19/12 já está desenhado: o pedaço das 00h às 08h mostra o dia seguinte, no apagado da ponta de ontem, e o toque leva ao dia seguinte. Na segunda volta do mesmo dia: a placa apagada das duas pontas ganha a matrícula embaixo do nome e a patente em cima; e a parte "Várias guarnições" mostra os painéis responsivos do item 242. Estes pontos são propostas, da VALIDAÇÃO e minhas:</p>
   <ul>
     <li><b>O rótulo</b> "do dia 20, desde 00h". Proposta da VALIDAÇÃO.</li>
     <li><b>O que entra:</b> só o que começa no dia seguinte entre 00h e 08h, na mesma função. Proposta da VALIDAÇÃO.</li>
     <li><b>Só para ver:</b> nada se arrasta nem se solta nessas placas. Proposta da VALIDAÇÃO.</li>
     <li><b>A vaga do dia seguinte não aparece;</b> a função sem ninguém amanhã fica com a faixa vazia. Proposta minha.</li>
     <li><b>A contagem do dia</b> não conta quem é do dia seguinte. Proposta minha.</li>
+    <li><b>Os painéis responsivos (242):</b> a coluna mínima do painel é de 420 px, o que dá três painéis por linha em 1440 px e quatro em 1920 px; a placa mínima é de 118 px (o caso mais cheio, com "1º Sgt" e a etiqueta "PE-Seguro"), e a apagada, sem etiqueta, de 80 px; o painel ocupa o menor número de colunas que resolve, e os outros preenchem os buracos da linha; no celular, rola de lado. Medidas minhas, para quem implementar conferir.</li>
   </ul>
 </section>
 </div>
