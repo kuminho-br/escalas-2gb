@@ -1,8 +1,9 @@
 // O painel da Instrução do dia (6.88): por unidade e semana, quantos leram, os dias com e sem registro do adjunto e os pendentes. Só lê: nada aqui é guardado e nada trava.
-import type { PainelDaInstrucao, PainelDaSemana } from 'contratos';
+import type { PainelDaInstrucao, PainelDaSemana, RegistrosDoDia } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
 import { cadeiaDaUnidade } from './cronograma.ts';
+import { fotosDaAplicacao } from './fotos.ts';
 
 /** A segunda-feira da semana que contém o dia. */
 export function segundaDaSemana(dia: string): string {
@@ -74,4 +75,39 @@ export async function painelDaSemana(c: Consulta, unidadeId: string, diaDaSemana
     });
   }
   return { semana: { de, ate }, instrucoes: resultado };
+}
+
+/**
+ * Os registros de uma instrução num dia (6.270, item 207), na unidade e nas de baixo, na ordem da sigla: quem ministrou, o adjunto, a presença como foi gravada no envio, a observação e as fotos. Só lê.
+ * A lista de presença é a de `instrucao_participacao` (por posto, antiguidade e nome): nada é recalculado pela escala nem pela lotação de hoje.
+ */
+export async function registrosDoDia(c: Consulta, unidadeId: string, instrucaoId: string, data: string): Promise<RegistrosDoDia> {
+  const { rows } = await c.query<{ id: string; unidade_id: string; sigla: string; horario: string; quem_ministrou: string; adjunto: string | null; observacao: string | null; registrada_por: string | null; enviada_em: string }>(
+    `select a.id, a.unidade_id, ua.sigla, to_char(a.horario, 'HH24:MI') as horario, a.quem_ministrou, a.observacao, a.enviada_em::text as enviada_em,
+            (select po.sigla || ' ' || m.nome_guerra from militar m join posto_grad po on po.id = m.posto_grad_id where m.id = a.adjunto_id) as adjunto,
+            coalesce(pr.sigla || ' ' || mr.nome_guerra, u.nome) as registrada_por
+       from instrucao_aplicacao a join unidade ua on ua.id = a.unidade_id join unidade pu on pu.id = $3 and pu.caminho @> ua.caminho
+       left join usuario u on u.id = a.registrada_por left join militar mr on mr.id = u.militar_id left join posto_grad pr on pr.id = mr.posto_grad_id
+      where a.instrucao_id = $1 and a.data = $2::date
+      order by ua.sigla, ua.id`,
+    [instrucaoId, data, unidadeId],
+  );
+  const registros: RegistrosDoDia['registros'] = [];
+  for (const r of rows) {
+    const gente = (
+      await c.query<{ nome: string; presente: boolean; motivo: string | null }>(
+        `select po.sigla || ' ' || m.nome_guerra as nome, p.presente, p.motivo
+           from instrucao_participacao p join militar m on m.id = p.militar_id join posto_grad po on po.id = m.posto_grad_id
+          where p.aplicacao_id = $1 order by po.ordem desc, m.antiguidade nulls last, m.nome_guerra`,
+        [r.id],
+      )
+    ).rows;
+    registros.push({
+      unidadeId: r.unidade_id, sigla: r.sigla, horario: r.horario, quemMinistrou: r.quem_ministrou, adjunto: r.adjunto, observacao: r.observacao, registradaPor: r.registrada_por, enviadaEm: r.enviada_em,
+      presentes: gente.filter((g) => g.presente).map((g) => ({ nome: g.nome })),
+      ausentes: gente.filter((g) => !g.presente).map((g) => ({ nome: g.nome, motivo: g.motivo })),
+      fotos: await fotosDaAplicacao(c, r.id),
+    });
+  }
+  return { data, registros };
 }
