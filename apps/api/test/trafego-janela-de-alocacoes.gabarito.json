@@ -777,7 +777,8 @@
     "guarnicaoId": null,
     "turnoId": "#4",
     "servicoId": "#5",
-    "cor": "#C0392B"
+    "cor": "#C0392B",
+    "quemTira": "adm"
    },
    {
     "id": "#6",
@@ -801,7 +802,8 @@
     "guarnicaoId": "#9",
     "turnoId": "#10",
     "servicoId": "#11",
-    "cor": "#2F8F5B"
+    "cor": "#2F8F5B",
+    "quemTira": "pronto"
    },
    {
     "id": "#12",
@@ -825,7 +827,8 @@
     "guarnicaoId": "#9",
     "turnoId": "#14",
     "servicoId": "#11",
-    "cor": "#2F8F5B"
+    "cor": "#2F8F5B",
+    "quemTira": "pronto"
    }
   ],
   "irma": [
@@ -851,7 +854,8 @@
     "guarnicaoId": null,
     "turnoId": "#4",
     "servicoId": "#5",
-    "cor": "#C0392B"
+    "cor": "#C0392B",
+    "quemTira": "adm"
    },
    {
     "id": "#6",
@@ -875,7 +879,8 @@
     "guarnicaoId": "#9",
     "turnoId": "#10",
     "servicoId": "#11",
-    "cor": "#2F8F5B"
+    "cor": "#2F8F5B",
+    "quemTira": "pronto"
    },
    {
     "id": "#12",
@@ -899,7 +904,8 @@
     "guarnicaoId": "#9",
     "turnoId": "#14",
     "servicoId": "#11",
-    "cor": "#2F8F5B"
+    "cor": "#2F8F5B",
+    "quemTira": "pronto"
    }
   ]
  }

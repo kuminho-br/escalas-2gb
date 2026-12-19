@@ -63,7 +63,6 @@ export function SituacaoFuncional({ ficha: f }: { ficha: MinhaFicha }) {
         ) : (
           <p className="col-span-full text-apoio text-apagado">Sem lotação neste momento.</p>
         )}
-        {dado('Voluntário PJES', f.voluntarioPjes ? 'Sim' : 'Não')}
       </dl>
     </CartaoDaSecao>
   );

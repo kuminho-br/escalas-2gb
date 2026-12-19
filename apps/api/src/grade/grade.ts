@@ -7,7 +7,7 @@ import {
   diaDaSemana,
   diasDoMes,
   intervaloDoTurno,
-  violacoesProntoAdm,
+  violacoesDaJornada,
   type AlocChoque,
   type Militar,
 } from 'dominio';
@@ -275,6 +275,8 @@ export async function montarGradeDoMes(
   const janela = await alocacoesDaJanela(c, ids, antes, depois, unidadeId, undefined, true);
   somarOutrasUnidades(regras, janela);
   const deOutras = janela.filter((a) => a.outra);
+  // 6.265: a marca "Quem tira" do serviço de cada alocação (a da unidade, a de baixo e a de outra unidade)
+  const quemTiraDe = new Map(janela.map((a) => [a.id, a.quemTira]));
   // os serviços da unidade da Grade (a janela traz também os das outras): a pré-escala e o serviço sem escala
   const alocacoes: Alocacao[] = janela
     .filter((a) => !a.outra && (a.escalaId === null || a.distribuicao === 'pre_escala'))
@@ -350,11 +352,14 @@ export async function montarGradeDoMes(
     }
     // 6.175: o serviço num dia de afastamento NÃO leva mais o contorno (o dia que já passou, o mantido e o lançado aceitando o aviso de afastado): não é um erro, o traço do afastado já o mostra
 
-    // 6.129 (RN-03): o Adm já lançado no Pronto (o dado antigo não é apagado) leva o mesmo contorno. Vale a jornada do dia: a do período de lotação que cobre aquele dia (a linha de quem mudou de jornada
+    // 6.129 (RN-03; 6.265, RN-174: pela marca "Quem tira" do serviço): quem tira o que a jornada dele não aceita (o Adm já lançado no Pronto, ou o do Pronto no Saldo; o dado antigo não é apagado) leva o mesmo contorno. Vale a jornada do dia: a do período de lotação que cobre aquele dia (a linha de quem mudou de jornada
     // junta os períodos); o dia que nenhum período daqui cobre (o serviço de outra unidade de quem já saiu daqui) não é marcado. Sem períodos (externo, busca), vale a jornada da linha
     const jornadaNoDia = (d: string) => (lotacao ? lotacao.find((x) => x.desde <= d && (x.ate === null || x.ate >= d))?.jornada : jornada);
-    const noPronto = Object.entries(blocos).filter(([data]) => jornadaNoDia(data) === 'adm').flatMap(([data, lista]) => lista.map((b) => ({ mat: p.id, dia: data, servico: b.servico.nome, turno: b.letra })));
-    for (const v of violacoesProntoAdm(noPronto, { adm: { [p.id]: true } })) marcados.add(v.dia);
+    const daJornada = Object.entries(blocos).flatMap(([data, lista]) => {
+      const j = jornadaNoDia(data);
+      return j ? lista.map((b) => ({ mat: p.id, dia: data, servico: b.servico.nome, turno: b.letra, quemTira: quemTiraDe.get(b.alocacaoId) ?? 'ambas' as const, jornada: j })) : [];
+    });
+    for (const v of violacoesDaJornada(daJornada)) marcados.add(v.dia);
 
     // os afastamentos da linha: cada período só com os dias do mês em que a linha vale; as datas reais vêm do afastamento inteiro
     const daLinha: AfastamentoNaGrade[] = periodosDeAfastamento(dias.filter(dentro), (d) => afastamentos.find((a) => a.militar_id === p.id && a.inicio <= d && a.fim >= d)?.tipo ?? null).map((per) => {

@@ -1,3 +1,4 @@
+import { MAX_MOVIMENTOS, MAX_TURNOS_DO_TRECHO, MSG_BLOCO_DIFERENTE, Movimentos } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
@@ -135,12 +136,18 @@ describe('mover no turno (6.76)', () => {
     expect((await r.json()).erro).toBe('A escala mudou enquanto você mexia. A tela foi atualizada.');
   });
 
-  it('outro turno ou outro dia: 409 "Só dá para mover dentro do mesmo turno."', async () => {
+  it('outro turno (blocos diferentes) ou outro dia: 409, e nada gravado', async () => {
     const a = await alocar('A', dia(8), asuCombatente());
     const b = await alocar('B', dia(8), abtCombatente(), 'b');
     const r = await mover([mov(a, asuCombatente(), abtCombatente()), mov(b, abtCombatente(), asuCombatente())]);
     expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe('Só dá para mover dentro do mesmo turno.');
+    expect((await r.json()).erro).toBe(MSG_BLOCO_DIFERENTE);
+    // dois militares em dias diferentes continuam com a frase de sempre
+    const d1 = await alocar('D', dia(8), abtCombatente());
+    const d2 = await alocar('E', dia(9), abtCombatente());
+    const r0 = await mover([mov(d1, abtCombatente(), null), mov(d2, abtCombatente(), asuCombatente())]);
+    expect(r0.status).toBe(409);
+    expect((await r0.json()).erro).toBe('Só dá para mover dentro do mesmo turno.');
     // a guarnição que não está na faixa também é recusada (o ASU só existe das 08h às 20h)
     const c = await alocar('C', dia(8), null, 'b');
     const r2 = await mover([mov(c, null, asuCombatente())]);
@@ -201,14 +208,14 @@ describe('mover no turno (6.76)', () => {
     expect((await r.json()).erro).toBe('A escala mudou enquanto você mexia. A tela foi atualizada.');
   });
 
-  it('de igual a para é 400; sem movimentos e mais de quatro também', async () => {
+  it('de igual a para é 400; sem movimentos e mais de oito também', async () => {
     const id = await alocar('A', dia(14), asuCombatente());
     expect((await mover([mov(id, asuCombatente(), asuCombatente())])).status).toBe(400);
     expect((await mover([mov(id, null, null)])).status).toBe(400);
     expect((await mover([])).status).toBe(400);
     expect((await mover([mov(id, null, abtCombatente()), mov(id, null, abtCombatente()), mov(id, null, abtCombatente())])).status).toBe(400);
-    const cinco = [1, 2, 3, 4, 5].map(() => crypto.randomUUID());
-    expect((await mover(cinco.map((x) => mov(x, null, abtCombatente())))).status).toBe(400);
+    const nove = Array.from({ length: MAX_MOVIMENTOS + 1 }, () => crypto.randomUUID());
+    expect((await mover(nove.map((x) => mov(x, null, abtCombatente())))).status).toBe(400);
   });
 
   it('sem o papel de cadastro: 403, e nada muda', async () => {
@@ -255,12 +262,12 @@ describe('mover o trecho que emenda dois turnos (6.97)', () => {
     expect(await posicao(b)).toEqual(abtCombatente());
   });
 
-  it('com algum `para` e militares diferentes em turnos diferentes, continua exigindo o mesmo turno', async () => {
+  it('com algum `para` e militares diferentes em turnos diferentes, só passa se os dois ocupam o mesmo bloco (6.267): senão, MSG_BLOCO_DIFERENTE', async () => {
     const x = await alocar('D', dia(20), abtCombatente(), 'a');
     const y = await alocar('E', dia(20), abtCombatente(), 'b');
     const r = await mover([mov(x, abtCombatente(), null), mov(y, abtCombatente(), asuCombatente())]);
     expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe('Só dá para mover dentro do mesmo turno.');
+    expect((await r.json()).erro).toBe(MSG_BLOCO_DIFERENTE);
     expect(await posicao(x)).toEqual(abtCombatente());
     // dois militares diferentes, em turnos diferentes, mesmo só tirando a função, também não
     const r2 = await mover([mov(x, abtCombatente(), null), mov(y, abtCombatente(), null)]);
@@ -310,5 +317,72 @@ describe('mover o trecho que emenda dois turnos (6.97)', () => {
     expect(r.status).toBe(403);
     expect(await posicao(daqui)).toEqual(abtCombatente());
     expect((await api.banco.query<{ guarnicao_id: string | null }>('select guarnicao_id from alocacao where id = $1', [deFora])).rows[0]!.guarnicao_id).toBeNull();
+  });
+});
+
+// 6.267: quem emenda turnos é arrastado com o bloco inteiro. A troca de dois blocos só vale quando os dois ocupam os mesmos turnos; o servidor confere cada turno.
+describe('trocar dois blocos emendados iguais (6.267)', () => {
+  const bloco = async (nome: string, d: number, vaga: Vaga) => ({ a: await alocar(nome, dia(d), vaga, 'a'), b: await alocar(nome, dia(d), vaga, 'b') });
+
+  it('os dois emendam 08h–20h e 20h–08h em vagas diferentes: os 4 movimentos passam e as vagas trocam', async () => {
+    const x = await bloco('A', 24, abtCombatente());
+    const y = await bloco('B', 24, abtMotorista());
+    const r = await mover([mov(x.a, abtCombatente(), abtMotorista()), mov(x.b, abtCombatente(), abtMotorista()), mov(y.a, abtMotorista(), abtCombatente()), mov(y.b, abtMotorista(), abtCombatente())]);
+    expect(r.status).toBe(200);
+    expect(await posicao(x.a)).toEqual(abtMotorista());
+    expect(await posicao(x.b)).toEqual(abtMotorista());
+    expect(await posicao(y.a)).toEqual(abtCombatente());
+    expect(await posicao(y.b)).toEqual(abtCombatente());
+  });
+
+  it('o Desfazer (movimentos invertidos) devolve os dois blocos', async () => {
+    const x = await bloco('C', 25, abtCombatente());
+    const y = await bloco('D', 25, abtMotorista());
+    const ida = [mov(x.a, abtCombatente(), abtMotorista()), mov(x.b, abtCombatente(), abtMotorista()), mov(y.a, abtMotorista(), abtCombatente()), mov(y.b, abtMotorista(), abtCombatente())];
+    expect((await mover(ida)).status).toBe(200);
+    const volta = ida.map((m) => ({ alocacaoId: m.alocacaoId, de: m.para, para: m.de }));
+    expect((await mover(volta)).status).toBe(200);
+    expect(await posicao(x.a)).toEqual(abtCombatente());
+    expect(await posicao(y.b)).toEqual(abtMotorista());
+  });
+
+  it('blocos diferentes (um emenda, o outro só tem o 08h–20h): 409 com a frase do bloco, e nada muda', async () => {
+    const x = await bloco('E', 26, abtCombatente());
+    const y = await alocar('F', dia(26), abtMotorista(), 'a');
+    const r = await mover([mov(x.a, abtCombatente(), abtMotorista()), mov(x.b, abtCombatente(), abtMotorista()), mov(y, abtMotorista(), abtCombatente())]);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe(MSG_BLOCO_DIFERENTE);
+    expect(await posicao(x.a)).toEqual(abtCombatente());
+    expect(await posicao(x.b)).toEqual(abtCombatente());
+    expect(await posicao(y)).toEqual(abtMotorista());
+  });
+
+  it('o bloco inteiro para uma vaga vazia que só cabe em um dos turnos: a vaga cheia às 20h–08h recusa tudo, e nada fica gravado', async () => {
+    const x = await bloco('G', 27, abtCombatente());
+    await alocar('A', dia(27), abtMotorista(), 'b'); // o Motorista (máximo 1) já está ocupado às 20h–08h e livre às 08h–20h
+    const r = await mover([mov(x.a, abtCombatente(), abtMotorista()), mov(x.b, abtCombatente(), abtMotorista())]);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('A função Motorista já está completa nesta guarnição.');
+    expect(await posicao(x.a)).toEqual(abtCombatente());
+    expect(await posicao(x.b)).toEqual(abtCombatente());
+  });
+
+  it('um dos turnos mudou no meio (dois escalantes): 409 com a frase de posição e nada gravado', async () => {
+    const x = await bloco('B', 28, abtCombatente());
+    const y = await bloco('C', 28, abtMotorista());
+    await api.banco.query('update alocacao set guarnicao_id = null, funcao_id = null where id = $1', [y.b]);
+    const r = await mover([mov(x.a, abtCombatente(), abtMotorista()), mov(x.b, abtCombatente(), abtMotorista()), mov(y.a, abtMotorista(), abtCombatente()), mov(y.b, abtMotorista(), abtCombatente())]);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('A escala mudou enquanto você mexia. A tela foi atualizada.');
+    expect(await posicao(x.a)).toEqual(abtCombatente());
+    expect(await posicao(y.a)).toEqual(abtMotorista());
+  });
+
+  it('o contrato aceita 8 movimentos e recusa 9; o trecho de um militar tem no máximo 4 turnos', () => {
+    expect(MAX_MOVIMENTOS).toBe(8);
+    expect(MAX_TURNOS_DO_TRECHO).toBe(4);
+    const mv = (n: number) => Array.from({ length: n }, () => ({ alocacaoId: crypto.randomUUID(), de: null, para: { guarnicaoId: crypto.randomUUID(), funcaoId: crypto.randomUUID() } }));
+    expect(Movimentos.safeParse({ movimentos: mv(8) }).success).toBe(true);
+    expect(Movimentos.safeParse({ movimentos: mv(9) }).success).toBe(false);
   });
 });

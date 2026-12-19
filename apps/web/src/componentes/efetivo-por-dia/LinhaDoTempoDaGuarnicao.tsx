@@ -1,4 +1,4 @@
-import { MAX_MOVIMENTOS, type FuncaoNoEfetivo, type GuarnicaoNoEfetivo, type TrechoNoEfetivo } from 'contratos';
+import { MAX_TURNOS_DO_TRECHO, type FuncaoNoEfetivo, type GuarnicaoNoEfetivo, type TrechoNoEfetivo } from 'contratos';
 import { useState } from 'react';
 import { AlvoDaVaga, PlacaPegavel, useDarFuncao } from '@/componentes/dar-funcao/DarFuncao';
 import { Plus } from 'lucide-react';
@@ -25,6 +25,8 @@ export type AcoesDaLinha = {
 /** "08h", e "24h" para o fim do dia (1440), que o relógio escreveria "00h". */
 const hora = (m: number) => (m === 1440 ? '24h' : textoMinutos(m));
 const faixa = (t: TrechoNoEfetivo) => `${hora(t.inicio)}–${hora(t.fim)}`;
+/** Os minutos do dia de serviço como "08:00" (o que o dar função compara): 1920 (08h do dia seguinte) é "08:00". */
+const relogio = (min: number) => `${String(Math.floor((min % 1440) / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 /**
  * O nome acessível do trecho: "Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1" ou "Motorista: vaga 00h–24h". A vaga opcional (6.134) é "Auxiliar: vaga opcional 08h–17h", e a linha fina da função
@@ -80,7 +82,9 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
   const lugar = { guarnicaoId: g.guarnicaoId, funcaoId: funcao.funcaoId, lugar: `${funcao.funcao} da ${g.nome}`, cnhExigida: funcao.cnhExigida };
   if (!t.ocupante) {
     // com `dar`, a vaga é um alvo (precisa de uma escala e faixa por onde escalar); o que o pego quer é a opção da faixa dele, e sem ela a vaga apaga ("Outro turno")
-    const opcao = pego ? (t.opcoes.find((o) => o.escalaId === pego.escalaId && o.inicio === pego.inicio && o.fim === pego.fim) ?? t.opcoes[0]) : t.opcoes[0];
+    // quem emenda turnos (6.267) é pego com o bloco inteiro: a vaga que serve é a que cobre o bloco todo, e a faixa dela é a do trecho vago (o bloco pode ser maior que um vínculo só)
+    const doBloco = !!pego?.alocacoes;
+    const opcao = pego ? (t.opcoes.find((o) => o.escalaId === pego.escalaId && (doBloco || (o.inicio === pego.inicio && o.fim === pego.fim))) ?? t.opcoes[0]) : t.opcoes[0];
     const comoAlvo = !!acoes.dar && !!opcao;
     const botao = (
       <button
@@ -108,7 +112,7 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
     );
     if (!comoAlvo) return botao;
     return (
-      <AlvoDaVaga alvo={{ ...lugar, escalaId: opcao!.escalaId, data: acoes.dar!.data, inicio: opcao!.inicio, fim: opcao!.fim, ocupante: null }} className="h-full min-w-0" style={estilo}>
+      <AlvoDaVaga alvo={{ ...lugar, escalaId: opcao!.escalaId, data: acoes.dar!.data, inicio: doBloco ? relogio(t.inicio) : opcao!.inicio, fim: doBloco ? relogio(t.fim) : opcao!.fim, ocupante: null, ...(doBloco ? { turnosDaVaga: t.opcoes } : {}) }} className="h-full min-w-0" style={estilo}>
         {botao}
       </AlvoDaVaga>
     );
@@ -136,12 +140,12 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
   const ultima = o.alocacoes.at(-1)!;
   const pegavel: Pegavel = {
     alocacaoId: a.alocacaoId, nome: `${o.posto} ${o.nomeGuerra}`, matricula: o.matricula, escalaId: a.escalaId, data: acoes.dar.data, inicio: a.inicio, fim: emenda ? ultima.fim : a.fim, motorista: o.motorista, cnh: o.cnh, de: { ...lugar },
-    // quem emenda turnos (6.97) é pego pelas alocações dele todas e só se solta em "Alocados sem função"
-    ...(emenda ? { alocacoes: o.alocacoes.map((x) => ({ alocacaoId: x.alocacaoId, escalaId: x.escalaId, inicio: x.inicio, fim: x.fim })), soSemFuncao: true } : {}),
+    // quem emenda turnos (6.97) é pego pelas alocações dele todas, o bloco inteiro (6.267)
+    ...(emenda ? { alocacoes: o.alocacoes.map((x) => ({ alocacaoId: x.alocacaoId, escalaId: x.escalaId, inicio: x.inicio, fim: x.fim })) } : {}),
   };
   // quem acumula (em qualquer das alocações) não se pega: se muda pela Escala do mês
   // o trecho com mais alocações do que a API aceita num pedido também não se pega (6.99), com a dica
-  const parada = o.acumulo || o.alocacoes.some((x) => x.acumulaCom.length > 0 || x.acumuloId !== null) ? MSG_TIRE_O_ACUMULO : o.alocacoes.length > MAX_MOVIMENTOS ? MSG_TURNOS_DEMAIS : undefined;
+  const parada = o.acumulo || o.alocacoes.some((x) => x.acumulaCom.length > 0 || x.acumuloId !== null) ? MSG_TIRE_O_ACUMULO : o.alocacoes.length > MAX_TURNOS_DO_TRECHO ? MSG_TURNOS_DEMAIS : undefined;
   if (parada) {
     return (
       <PlacaPegavel pegavel={pegavel} parada={parada} className="h-full min-w-0" style={estilo}>
@@ -149,15 +153,8 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
       </PlacaPegavel>
     );
   }
-  if (emenda) {
-    // sem alvo de vaga em volta: nenhuma vaga o aceita (só "Alocados sem função")
-    return (
-      <PlacaPegavel pegavel={pegavel} className="h-full min-w-0" style={estilo}>
-        <TrechoOcupado funcao={funcao} t={t} o={o} base={base} acoes={acoes} dentro pegavel />
-      </PlacaPegavel>
-    );
-  }
-  const alvo: Alvo = { ...lugar, escalaId: a.escalaId, data: acoes.dar.data, inicio: a.inicio, fim: a.fim, ocupante: pegavel };
+  // a faixa do alvo é a do trecho inteiro: a do turno, ou a do bloco de quem emenda (6.267)
+  const alvo: Alvo = { ...lugar, escalaId: a.escalaId, data: acoes.dar.data, inicio: pegavel.inicio, fim: pegavel.fim, ocupante: pegavel };
   return (
     <AlvoDaVaga alvo={alvo} className="h-full min-w-0" style={estilo}>
       <PlacaPegavel pegavel={pegavel} className="h-full">

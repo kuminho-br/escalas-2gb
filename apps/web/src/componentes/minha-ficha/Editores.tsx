@@ -328,9 +328,32 @@ export function EditorDeDadosPessoais({ ficha, pendentes, esperam, abertos, aoFe
   );
 }
 
+/**
+ * Voluntariado (6.272, item 210): o militar diz só se é voluntário PJES, para entrar ou para sair. A SP confere e, ao aprovar o "sim", preenche o número do processo; o aprovado já sai "Conferido". Não há
+ * campo de processo aqui.
+ */
+export function EditorDoVoluntariado({ ficha, pendentes, esperam, abertos, aoFechar, aoMudar }: PropsDoEditor) {
+  const envio = useEnvio(abertos, aoFechar);
+  const base = typeof pendentes.voluntarioPjes === 'boolean' ? pendentes.voluntarioPjes : ficha.voluntarioPjes;
+  const [voluntario, setVoluntario] = useState(base);
+  const mudancas: CampoPedido[] = voluntario !== base ? [{ secao: 'voluntariado', campo: 'voluntarioPjes', valor: voluntario }] : [];
+  const espera = ajudaDoCampo(esperam, 'voluntarioPjes');
+  return (
+    <FormDaSecao envio={envio} n={mudancas.length} abertos={abertos} aoFechar={aoFechar} aoMudar={aoMudar} aoEnviar={() => void envio.enviar(mudancas, {})}>
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <Checkbox checked={voluntario} onChange={(e) => setVoluntario(e.target.checked)} />
+        Sou voluntário PJES
+      </label>
+      <p className="text-apoio text-apagado">A SP confere e preenche o número do processo.</p>
+      {espera && <p className="text-apoio text-apagado">{espera}</p>}
+      {envio.erros.voluntarioPjes && <p role="alert" className="text-xs text-alerta">{envio.erros.voluntarioPjes}</p>}
+    </FormDaSecao>
+  );
+}
+
 const CATEGORIAS = ['A', 'B', 'C', 'D', 'E'] as const;
 
-/** Habilitações: o quadro de motoristas e as categorias da CNH. O voluntário PJES continua do Pecúlio (só leitura, na Situação funcional). */
+/** Habilitações: o quadro de motoristas e as categorias da CNH. */
 export function EditorDeHabilitacoes({ ficha, pendentes, esperam, abertos, aoFechar, aoMudar }: PropsDoEditor) {
   const envio = useEnvio(abertos, aoFechar);
   const baseMotorista = typeof pendentes.motorista === 'boolean' ? pendentes.motorista : ficha.motorista;

@@ -16,7 +16,7 @@ const PEDIDO: PedidoNaFicha = {
       campo({ id: 'c-mot', secao: 'habilitacoes', campo: 'motorista', pedido: false, atual: true, emAnalise: { por: 'SD ANDRADE', desde: '2026-12-05' } }),
     ],
   },
-  podeDecidir: { identificacao: true, contato: true, dados_pessoais: true, habilitacoes: true },
+  podeDecidir: { identificacao: true, contato: true, dados_pessoais: true, habilitacoes: true, voluntariado: true },
 };
 
 const api = (extra: Parameters<typeof apiDaFicha>[0] = {}, ficha: FichaMilitar = FICHA, pedido: PedidoNaFicha = SEM_PEDIDO) => apiDaFicha(extra, ficha, { ...pedido });
@@ -162,7 +162,7 @@ describe('o pedido do militar no próprio campo (6.130)', () => {
   });
 
   it('quem não decide vê "Quem cuida do Pecúlio decide."', async () => {
-    api({}, FICHA, { ...PEDIDO, podeDecidir: { identificacao: false, contato: false, dados_pessoais: false, habilitacoes: false } });
+    api({}, FICHA, { ...PEDIDO, podeDecidir: { identificacao: false, contato: false, dados_pessoais: false, habilitacoes: false, voluntariado: false } });
     abrir('/peculio/militar/m1');
     const aviso = within(await screen.findByRole('region', { name: 'Pedido do militar' }));
     expect(aviso.getByText(/Quem cuida do Pecúlio decide cada campo\./)).toBeInTheDocument();
@@ -174,7 +174,7 @@ describe('o pedido do militar no próprio campo (6.130)', () => {
 });
 
 describe('Habilitações: Escalas e Pecúlio (item 144)', () => {
-  const SO_HABILITACOES: PedidoNaFicha = { pedido: PEDIDO.pedido, podeDecidir: { identificacao: false, contato: false, dados_pessoais: false, habilitacoes: true } };
+  const SO_HABILITACOES: PedidoNaFicha = { pedido: PEDIDO.pedido, podeDecidir: { identificacao: false, contato: false, dados_pessoais: false, habilitacoes: true, voluntariado: false } };
 
   it('Habilitações: quem cuida das Escalas e quem cuida do Pecúlio editam e decidem o pedido', async () => {
     // quem só escala: edita as Habilitações e decide o pedido delas; o resto do pedido espera o Pecúlio
@@ -201,5 +201,48 @@ describe('Habilitações: Escalas e Pecúlio (item 144)', () => {
     expect(aviso.queryByText(/Atualizações pedidas/)).toBeNull();
     expect(document.querySelector('[data-pedido-no-campo="nomeCompleto"]')).toBeNull();
     expect(document.querySelector('[data-pedido-no-campo="motorista"]')).not.toBeNull();
+  });
+});
+
+describe('o voluntário PJES pedido pelo militar (6.272)', () => {
+  const COM_VOLUNTARIADO = (valor: boolean): PedidoNaFicha => ({
+    pedido: { id: 'p2', situacao: 'aguardando', pedidoEm: '2026-12-03', concluidoEm: null, campos: [campo({ id: 'c-vol', secao: 'voluntariado', campo: 'voluntarioPjes', pedido: valor, atual: !valor, processoAtual: '2026.0418' })] },
+    podeDecidir: { identificacao: true, contato: true, dados_pessoais: true, habilitacoes: true, voluntariado: true },
+  });
+  const ROTA = 'POST /api/pedidos-da-ficha/campos/c-vol/aprovar';
+  const noCampo = async () => within(await waitFor(() => {
+    const el = document.querySelector('[data-pedido-no-campo="voluntarioPjes"]');
+    if (!el) throw new Error('sem pedido no campo');
+    return el as HTMLElement;
+  }));
+
+  it('o pedido aparece na seção Voluntariado, e aprovar "sim" pede o número do processo, já preenchido', async () => {
+    const f = api({ [ROTA]: { status: 200, corpo: {} } }, FICHA, COM_VOLUNTARIADO(true));
+    abrir('/peculio/militar/m1');
+    const pedido = await noCampo();
+    expect(pedido.getByText('Sim')).toBeInTheDocument();
+    await userEvent.click(pedido.getByRole('button', { name: 'Aprovar o pedido de Voluntário PJES' }));
+    expect(chamadasA(f, ROTA)).toBe(0);
+    expect(pedido.getByLabelText('Número do processo')).toHaveValue('2026.0418');
+    await userEvent.click(pedido.getByRole('button', { name: 'Confirmar aprovação' }));
+    await waitFor(() => expect(corpoEnviado(f, ROTA)).toEqual({ valor: true, processo: '2026.0418' }));
+  });
+
+  it('aprovar "não" decide direto, sem pedir processo', async () => {
+    const f = api({ [ROTA]: { status: 200, corpo: {} } }, FICHA, COM_VOLUNTARIADO(false));
+    abrir('/peculio/militar/m1');
+    const pedido = await noCampo();
+    await userEvent.click(pedido.getByRole('button', { name: 'Aprovar o pedido de Voluntário PJES' }));
+    await waitFor(() => expect(corpoEnviado(f, ROTA)).toEqual({ valor: false }));
+  });
+
+  it('a recusa do servidor por falta de processo aparece no campo', async () => {
+    api({ [ROTA]: { status: 400, corpo: { erro: 'Escreva o número do processo.', campos: { processo: 'Escreva o número do processo.' } } } }, FICHA, COM_VOLUNTARIADO(true));
+    abrir('/peculio/militar/m1');
+    const pedido = await noCampo();
+    await userEvent.click(pedido.getByRole('button', { name: 'Aprovar o pedido de Voluntário PJES' }));
+    await userEvent.clear(pedido.getByLabelText('Número do processo'));
+    await userEvent.click(pedido.getByRole('button', { name: 'Confirmar aprovação' }));
+    expect(await pedido.findByText('Escreva o número do processo.')).toBeInTheDocument();
   });
 });

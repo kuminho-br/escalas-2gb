@@ -95,7 +95,8 @@ describe('a Grade da Confecção', () => {
     // 6.215: antes 14 consultas, 869 linhas e 203.929 bytes; 6.219: antes 14 consultas, 875 linhas e 175.755 bytes (as mesmas 402 alocações eram lidas duas vezes: na consulta da unidade e na janela); agora a consulta da unidade traz só quem tem serviço no mês
     expect(medida.consultas).toBeLessThanOrEqual(14);
     expect(medida.linhas).toBeLessThanOrEqual(502);
-    expect(medida.bytesLidos).toBeLessThanOrEqual(112_000);
+    // 6.265: a marca "Quem tira" do serviço (5 a 8 bytes por linha de alocação lida, sem consulta nem linha a mais) leva a seção a 114.366 bytes; teto 116.000
+    expect(medida.bytesLidos).toBeLessThanOrEqual(116_000);
   });
 
   it('no empate de início do mesmo dia e hora, a ordem é por alocação, e as duas leituras dão a mesma', async () => {
@@ -129,6 +130,7 @@ describe('a Grade da Confecção', () => {
     expect(medida.consultas).toBeLessThanOrEqual(16);
     // 6.219: antes 16 consultas, 157 linhas e 29.233 bytes
     expect(medida.linhas).toBeLessThanOrEqual(127);
-    expect(medida.bytesLidos).toBeLessThanOrEqual(21_800);
+    // 6.265: a mesma marca leva a DivOp a 22.053 bytes; teto 22.400
+    expect(medida.bytesLidos).toBeLessThanOrEqual(22_400);
   });
 });

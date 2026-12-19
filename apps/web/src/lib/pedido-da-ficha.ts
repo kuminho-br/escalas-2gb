@@ -37,6 +37,7 @@ export function textoDoValor(campo: string, valor: unknown): string {
     case 'cpf':
       return mascararCpf(String(valor));
     case 'motorista':
+    case 'voluntarioPjes':
       return valor === true ? 'Sim' : 'Não';
     case 'cnh':
       return Array.isArray(valor) ? textoDaCnh(valor as string[]) : String(valor);
@@ -68,6 +69,7 @@ export function valorDaFicha(f: MinhaFicha, campo: string): unknown {
     case 'endereco': return f.endereco;
     case 'motorista': return f.motorista;
     case 'cnh': return f.cnh;
+    case 'voluntarioPjes': return f.voluntarioPjes;
     default: return null;
   }
 }

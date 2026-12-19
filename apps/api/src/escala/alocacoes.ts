@@ -1,7 +1,7 @@
 // Escalar, remover e desfazer a remoção (telas: "Escolher militar", "Remover", "Desfazer").
 // A conferência e a gravação acontecem na mesma transação; a recusa sai como Recusa (409) com a frase que a tela mostra.
 import type { AlocacaoResolvida, DesfazerResolucao, Movimento, NovaAlocacao, NovaAlocacaoSemEscala, NovoAcumulo, ResolverChoque } from 'contratos';
-import { ehExpediente } from 'contratos';
+import { ehExpediente, MSG_BLOCO_DIFERENTE } from 'contratos';
 import { motivoDaCnh } from 'dominio';
 import { CADASTRO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
@@ -363,8 +363,9 @@ export async function mudarDeVaga(tx: Consulta, alocacaoId: string, vaga: { guar
 export const MSG_ESCALA_MUDOU = 'A escala mudou enquanto você mexia. A tela foi atualizada.';
 
 /**
- * Dar função arrastando (6.76): de um a quatro movimentos de alocações do MESMO turno (mesma escala, dia e faixa), numa operação só. A exceção (6.97) é o trecho de quem emenda turnos: os
- * movimentos de um militar só podem ser de turnos, faixas e dias diferentes (cada um é conferido no seu turno). Cada um vai de `de` (a posição que a tela viu) para
+ * Dar função arrastando (6.76): de um a oito movimentos de alocações do MESMO turno (mesma escala, dia e faixa), numa operação só. A exceção (6.97) é o trecho de quem emenda turnos: os
+ * movimentos de um militar só podem ser de turnos, faixas e dias diferentes (cada um é conferido no seu turno). A troca de blocos (6.267, decidida em 18/12) é a outra: militares diferentes
+ * em turnos diferentes só passam se todos ocupam o mesmo conjunto de turnos, na mesma escala e dia (senão, `MSG_BLOCO_DIFERENTE`). Cada um vai de `de` (a posição que a tela viu) para
  * `para` (uma vaga, ou nulo: sem função, no mesmo turno). Não passa por `escalar`: o total do serviço não muda, então não confere cota nem choque.
  * A ordem importa: as conferências do lugar na vaga vêm depois de gravar, porque numa troca a vaga passa um instante com dois. Qualquer recusa desfaz tudo (é uma transação).
  * O Desfazer é a mesma operação com `de` e `para` trocados. Devolve a escala e o mês.
@@ -384,7 +385,14 @@ export async function moverNoTurno(tx: Consulta, movimentos: Movimento[]): Promi
   const escalaId = primeira.escala_id!;
   // turnos diferentes só no trecho de quem emenda (6.97): todos os movimentos são do mesmo militar
   const doMesmoTurno = lidas.every((a) => a.escala_id === escalaId && a.data === primeira.data && a.inicio === primeira.inicio && a.fim === primeira.fim);
-  if (!doMesmoTurno && lidas.some((a) => a.militar_id !== primeira.militar_id)) throw new Recusa('Só dá para mover dentro do mesmo turno.');
+  if (!doMesmoTurno && lidas.some((a) => a.militar_id !== primeira.militar_id)) {
+    // troca de blocos (6.267): mesma escala e dia, e todos os militares com o mesmo conjunto de turnos
+    if (!lidas.every((a) => a.escala_id === escalaId && a.data === primeira.data)) throw new Recusa('Só dá para mover dentro do mesmo turno.');
+    const turnosDe = new Map<string, Set<string>>();
+    for (const a of lidas) turnosDe.set(a.militar_id, (turnosDe.get(a.militar_id) ?? new Set()).add(`${a.inicio}|${a.fim}`));
+    const [primeiro, ...demais] = [...turnosDe.values()];
+    if (demais.some((t) => t.size !== primeiro!.size || [...t].some((k) => !primeiro!.has(k)))) throw new Recusa(MSG_BLOCO_DIFERENTE);
+  }
   // cada turno tocado é travado, sempre na mesma ordem (dois escalantes mexendo em turnos parecidos não se prendem um ao outro)
   const turnos = new Map(lidas.map((a) => [`${a.escala_id}|${a.data}|${a.inicio}|${a.fim}`, a] as const));
   for (const [, a] of [...turnos].sort(([x], [y]) => x.localeCompare(y))) await travaDaFaixa(tx, a.escala_id!, a.data, a);
