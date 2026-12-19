@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Servico } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PASTA_MIGRACOES } from '../src/banco/migrar.ts';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
@@ -63,14 +66,24 @@ describe('a marca "Quem tira" no cadastro do serviço', () => {
     expect((await api.pedir('semPapel', 'POST', `${secao()}/servicos`, dados('Outro fictício', { quemTira: 'adm' }))).status).toBe(403);
   });
 
-  it('a migração só converte na primeira vez: o Pronto vira "do Pronto"; o Saldo e o Expediente, "do Adm"; o resto, "as duas"', async () => {
-    // numa unidade com os fixos, criados pela migração 0020 na carga base, a conversão da 0119 já rodou
-    const nomes = (await api.banco.query<{ nome: string; quem_tira: string }>("select nome, quem_tira from servico where fixo")).rows;
-    for (const n of nomes) {
-      const esperado = n.nome.toLowerCase() === 'pronto' ? 'pronto' : ['saldo', 'expediente'].includes(n.nome.toLowerCase()) ? 'adm' : 'ambas';
-      // os fixos criados depois da migração (os dos testes) nascem "as duas": só vale o que a migração viu
-      expect(['pronto', 'adm', 'ambas']).toContain(n.quem_tira);
-      if (n.quem_tira !== 'ambas') expect(n.quem_tira).toBe(esperado);
+  it('a migração 0119 converte pelo nome só na primeira vez: o Pronto vira "do Pronto"; o Saldo e o Expediente, "do Adm"; o resto, "as duas"; e rodar de novo não desfaz o que o usuário marcou', async () => {
+    // o estado de antes da 0119: a coluna ainda não existe; os serviços entram sem a marca
+    const secao = api.ids.secao;
+    await api.banco.exec('alter table servico drop column quem_tira');
+    const nomes: [string, string][] = [[' pronto ', 'ordinario'], ['SALDO', 'ordinario'], ['Expediente', 'ordinario'], ['JES', 'pjes'], ['Bioma fictício', 'diaria'], ['Plantão Ordinário Fictício', 'ordinario']];
+    const ids = new Map<string, string>();
+    for (const [nome, tipo] of nomes) {
+      ids.set(nome, (await api.banco.query<{ id: string }>('insert into servico (unidade_id, nome, tipo, cor) values ($1, $2, $3, $4) returning id', [secao, nome, tipo, '#2F8F5B'])).rows[0]!.id);
     }
+    const sql = readFileSync(join(PASTA_MIGRACOES, '0119_quem_tira_o_servico.sql'), 'utf8');
+    await api.banco.exec(sql);
+    const marcas = async () => Object.fromEntries(await Promise.all([...ids].map(async ([nome, id]) => [nome.trim().toLowerCase(), (await api.banco.query<{ quem_tira: string }>('select quem_tira from servico where id = $1', [id])).rows[0]!.quem_tira] as const)));
+    expect(await marcas()).toEqual({ pronto: 'pronto', saldo: 'adm', expediente: 'adm', jes: 'ambas', 'bioma fictício': 'ambas', 'plantão ordinário fictício': 'ambas' });
+    // o usuário muda o Saldo para "as duas": a segunda execução não o desfaz
+    await api.banco.query('update servico set quem_tira = $2 where id = $1', [ids.get('SALDO'), 'ambas']);
+    await api.banco.exec(sql);
+    expect((await marcas()).saldo).toBe('ambas');
+    // a coluna só aceita os três valores
+    await expect(api.banco.query('update servico set quem_tira = $2 where id = $1', [ids.get('SALDO'), 'todos'])).rejects.toThrow();
   });
 });

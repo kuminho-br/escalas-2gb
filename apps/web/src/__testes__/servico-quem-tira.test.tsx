@@ -21,7 +21,7 @@ describe('"Quem tira" no cadastro do serviço (6.265)', () => {
     api(servico({ quemTira: 'adm' }));
     abrir('/servicos/s1');
     const campo = await screen.findByLabelText('Quem tira');
-    expect(within(campo).getAllByRole('option').map((o) => o.textContent)).toEqual(['Pronto', 'Adm', 'As duas']);
+    expect(within(campo).getAllByRole('option').map((o) => o.textContent)).toEqual(['Pronto', 'ADM', 'As duas']);
     expect(campo).toHaveValue('adm');
     expect(campo).toHaveAccessibleDescription('Quem pode ser escalado neste serviço, pela jornada.');
   });

@@ -34,7 +34,7 @@ const TextoOpcional = (limite: number) =>
 /** 6.265: quem pode ser escalado no serviço, pela jornada. Na tela: "Pronto", "Adm", "As duas". */
 export const QuemTira = z.enum(['pronto', 'adm', 'ambas']);
 export type QuemTira = z.infer<typeof QuemTira>;
-export const NOME_DE_QUEM_TIRA: Record<QuemTira, string> = { pronto: 'Pronto', adm: 'Adm', ambas: 'As duas' };
+export const NOME_DE_QUEM_TIRA: Record<QuemTira, string> = { pronto: 'Pronto', adm: 'ADM', ambas: 'As duas' };
 
 export const DadosServico = z
   .object({
