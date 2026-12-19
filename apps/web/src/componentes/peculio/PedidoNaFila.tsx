@@ -63,6 +63,7 @@ function CampoNaFila({ campo, de, ctx }: { campo: CampoDoPedido; de: string; ctx
         setErroDoProcesso(doProcesso);
         return;
       }
+      setAprovando(false);
       setErro(mensagemDe(e));
     }
     // decidido, ou o pedido mudou / já foi decidido: a fila volta a ser lida, com o valor novo

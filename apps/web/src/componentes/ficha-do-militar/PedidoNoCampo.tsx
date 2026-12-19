@@ -57,7 +57,10 @@ export function PedidoNoCampo({ campo, militarId, podeDecidir, souEu }: { campo:
     } catch (e) {
       const doProcesso = camposDe(e).processo;
       if (aprovando && doProcesso) setErroDoProcesso(doProcesso);
-      else setErro(mensagemDe(e));
+      else {
+        setAprovando(false);
+        setErro(mensagemDe(e));
+      }
     }
     atualizar();
   });

@@ -88,14 +88,17 @@ export function Voluntariado({ ficha, pedido }: { ficha: FichaMilitar; /** 6.272
   return (
     <Secao titulo="Voluntariado" acoes={!peculio ? <CadeadoDaSecao quem="o Pecúlio" /> : undefined}>
       {!peculio && <DonoDoBloco />}
-      <form onSubmit={(e) => { e.preventDefault(); void salvar(); }} className="grid gap-3">
+      {/* o pedido do militar fica fora do formulário da seção: ele tem formulários próprios (a recusa e o processo), e um dentro do outro enviaria os dois juntos */}
+      {pedido?.campos.get('voluntarioPjes') && (
         <div data-campo-da-ficha="voluntarioPjes" className="grid justify-items-start gap-1 rounded-controle">
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={pjes} disabled={!peculio} onChange={(e) => setPjes(e.target.checked)} />
-            Voluntariado PJES
-          </label>
-          {pedido?.campos.get('voluntarioPjes') && <PedidoNoCampo campo={pedido.campos.get('voluntarioPjes')!} militarId={ficha.id} podeDecidir={pedido.podeDecidir} souEu={pedido.souEu} />}
+          <PedidoNoCampo campo={pedido.campos.get('voluntarioPjes')!} militarId={ficha.id} podeDecidir={pedido.podeDecidir} souEu={pedido.souEu} />
         </div>
+      )}
+      <form onSubmit={(e) => { e.preventDefault(); void salvar(); }} className="grid gap-3">
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox checked={pjes} disabled={!peculio} onChange={(e) => setPjes(e.target.checked)} />
+          Voluntariado PJES
+        </label>
         <div className="grid sm:grid-cols-[20rem]">
           <Campo id="vf-processo" rotulo="Número do processo" erro={campos.voluntarioPjesProcesso}>
             <Input id="vf-processo" value={processo} maxLength={LIMITE_DO_PROCESSO} disabled={!peculio} onChange={(e) => setProcesso(e.target.value)} />
