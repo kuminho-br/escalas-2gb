@@ -107,9 +107,10 @@ describe('o grupo do alcance na Grade', () => {
   it('a linha do alcance traz voluntarioPjes', async () => {
     await api.banco.query('update militar set voluntario_pjes = true where id = $1', [militar.BRAVO]);
     const g = await grade();
+    // devolve o cadastro antes de conferir: uma falha não deixa o BRAVO voluntário para os outros testes
+    await api.banco.query('update militar set voluntario_pjes = false where id = $1', [militar.BRAVO]);
     expect(linhaDe(g, 'BRAVO')!.voluntarioPjes).toBe(true);
     expect(linhaDe(g, 'ALFA')!.voluntarioPjes).toBe(false);
-    await api.banco.query('update militar set voluntario_pjes = false where id = $1', [militar.BRAVO]);
   });
 
   it('o oficial do alcance não aparece, nem quem não pode ser escalado e não tem serviço', async () => {

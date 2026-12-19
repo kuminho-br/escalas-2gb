@@ -347,7 +347,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
                   })}
                   {!semColunasFinais && (
                     <>
-                      <td className={cn(CELULA_FINAL, fundoDaFinal(linhaMarcada), COLUNAS_FINAIS[0].largura, COLUNAS_FINAIS[0].direita, COLUNAS_FINAIS[0].separador)}>{{ barra: <BarraComparativa valor={l.pjes} maximo={maximos.pjes} />, riscada: <BarraComparativa valor={l.pjes} maximo={maximos.pjes} riscada dica={dicaDoRisco(l.pjes)} />, vazia: null }[situacaoDaBarraPjes(l)]}</td>
+                      <td className={cn(CELULA_FINAL, fundoDaFinal(linhaMarcada), COLUNAS_FINAIS[0].largura, COLUNAS_FINAIS[0].direita, COLUNAS_FINAIS[0].separador)}>{situacaoDaBarraPjes(l) === 'vazia' ? null : <BarraComparativa valor={l.pjes} maximo={maximos.pjes} {...(situacaoDaBarraPjes(l) === 'riscada' ? { riscada: true, dica: dicaDoRisco(l.pjes) } : {})} />}</td>
                       <td className={cn(CELULA_FINAL, fundoDaFinal(linhaMarcada), COLUNAS_FINAIS[1].largura, COLUNAS_FINAIS[1].direita)}><BarraComparativa valor={l.diarias} maximo={maximos.diarias} /></td>
                     </>
                   )}

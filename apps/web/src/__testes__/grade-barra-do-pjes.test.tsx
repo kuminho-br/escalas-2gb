@@ -66,7 +66,9 @@ describe('a coluna PJES da Grade', () => {
     expect(risco!.className).toMatch(/border-vinho-texto/);
     const barra = alves.querySelector('[title]');
     expect(barra).toHaveAttribute('title', dicaDoRisco(3));
-    expect(barra).toHaveAttribute('aria-label', expect.stringContaining('Deixou de ser voluntário PJES; tirou 3 no mês.'));
+    // o leitor de tela lê a dica (um span sem papel não tem nome): a barra é uma imagem com o nome da dica
+    expect(within(alves).getByRole('img', { name: 'Deixou de ser voluntário PJES; tirou 3 no mês.' })).toBe(barra);
+    expect(within(celulas('SOUZA').pjes).queryByRole('img')).toBeNull();
   });
 
   it('as três células da coluna PJES têm a mesma largura, e a coluna Diárias não muda', () => {
