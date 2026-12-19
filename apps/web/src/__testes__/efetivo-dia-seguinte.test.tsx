@@ -36,7 +36,7 @@ function api(efetivo: EfetivoDoDia, eu = EU_EXEMPLO) {
   });
 }
 const dataNaTela = (router: ReturnType<typeof abrir>) => (router.state.location.search as { data?: string }).data;
-const NOME_DA_PLACA = 'Motorista: Sd CARDOSO, do dia 20, desde 00h';
+const NOME_DA_PLACA = 'Motorista: Sd CARDOSO, do dia 20, desde 00h, matrícula 104211-3';
 afterEach(() => window.localStorage.clear());
 
 describe('amanhaDoCartao (a lógica)', () => {
@@ -61,8 +61,10 @@ describe('o dia seguinte na ponta das 24h às 08h do Efetivo por dia (6.280)', (
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const card = await screen.findByRole('region', { name: 'Florestal' });
     const placa = within(card).getByRole('button', { name: NOME_DA_PLACA });
-    expect(placa.textContent).toBe('Sd CARDOSO');
-    expect(placa).not.toHaveTextContent('104211-3');
+    // a patente em cima, o nome de guerra e a matrícula embaixo, como a placa de hoje, em cinza claro e sem a cor nem a etiqueta do serviço
+    expect([...placa.children].map((x) => x.textContent)).toEqual(['Sd', 'CARDOSO', '104211-3']);
+    expect(within(placa).getByText('104211-3')).toHaveClass('text-ontem-patente');
+    expect(placa.closest('[data-placa]')).toBeNull();
     expect(placa).toHaveAttribute('data-ontem');
     expect(placa).toHaveAttribute('title', 'Sd CARDOSO, do dia 20, desde 00h. Toque para ver aquele dia.');
     expect(within(placa).getByText('CARDOSO')).toHaveClass('text-ontem');

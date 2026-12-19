@@ -5,14 +5,16 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
   var FIM = 1920, MEIA = 1440;
-  var COR = { Pronto: 'var(--pronto)', Bioma: 'var(--bioma)', 'PE-Seguro': 'var(--pe-seguro)' };
+  var COR = { Pronto: 'var(--pronto)', Bioma: 'var(--bioma)', 'PE-Seguro': 'var(--pe-seguro)', JES: 'var(--jes)', Saldo: 'var(--saldo)' };
   var E = { dia: 19, arraste: 'parado', chegou: null };
   var semana = { 18: 'sexta', 19: 'sábado', 20: 'domingo', 21: 'segunda' };
 
   // um trecho: [inicio, fim, quem] — quem é {p, n, m} (hoje), 'vaga', 'opcional', {p, n, ontem: dia} ou {p, n, amanha: dia}
   var P = function (p, n, m) { return { p: p, n: n, m: m }; };
-  var O = function (p, n, dia) { return { p: p, n: n, ontem: dia }; };
-  var A = function (p, n, dia) { return { p: p, n: n, amanha: dia }; };
+  // as matrículas de quem aparece nas pontas (de ontem e de amanhã)
+  var MAT = { PAIVA: '102118-5', QUEIROZ: '103702-1', LACERDA: '105078-2', CARDOSO: '103551-8', 'GALVÃO': '103390-4', ROCHA: '105702-3', DUARTE: '102660-6', AMARAL: '105871-2', BARRETO: '100231-4', MORAES: '103388-0', TAVARES: '105102-6', SAMPAIO: '105230-1', NUNES: '104277-9', REIS: '105160-3', ALVES: '104730-8', TORRES: '102944-1', CUNHA: '105388-7', LEAL: '103615-0', MOTA: '104052-6', VIEIRA: '105423-2', SALES: '102477-4' };
+  var O = function (p, n, dia) { return { p: p, n: n, m: MAT[n], ontem: dia }; };
+  var A = function (p, n, dia) { return { p: p, n: n, m: MAT[n], amanha: dia }; };
   var DIAS = {
     19: [
       { n: 1, nome: 'Incêndio', sigla: 'ABT', serv: 'Pronto', funcoes: [
@@ -89,11 +91,11 @@
     if (q.ontem || q.amanha) {
       var txt = q.ontem ? 'vem do dia ' + q.ontem + ', até ' + hh(t[1]) : 'do dia ' + nomeDoDia(q.amanha) + ', desde ' + hh(t[0] % 1440);
       var para = q.ontem ? q.ontem : q.amanha;
-      return '<button type="button" class="ds-apagado' + (q.amanha ? ' amanha' : '') + '" style="' + st + '" data-ir="' + para + '" data-quem="' + q.n + '" data-dica="' + q.p + ' ' + q.n + ', ' + txt + '. Toque para ver aquele dia." aria-label="' + (f || 'Vaga a mais') + ': ' + q.p + ' ' + q.n + ', ' + txt + '"><small>' + q.p + '</small> <span>' + q.n + '</span></button>';
+      return '<button type="button" class="ds-apagado' + (q.amanha ? ' amanha' : '') + '" style="' + st + '" data-ir="' + para + '" data-quem="' + q.n + '" data-dica="' + q.p + ' ' + q.n + ', ' + txt + '. Toque para ver aquele dia." aria-label="' + (f || 'Vaga a mais') + ': ' + q.p + ' ' + q.n + ', ' + txt + ', matrícula ' + q.m + '"><small>' + q.p + '</small><span>' + q.n + '</span><small class="mat">' + q.m + '</small></button>';
     }
-    var largo = t[1] - t[0] >= 720, pego = E.arraste === 'pegando' && q.n === 'NOGUEIRA';
-    return '<span class="ds-placa' + (pego ? ' pego' : '') + (E.chegou === q.n ? ' chegou' : '') + '" style="' + st + ';--cor:' + COR[g.serv] + '" data-quem="' + q.n + '" data-dica="' + g.serv + ' · ' + faixa(t) + '" role="group" aria-label="' + (f || 'Vaga a mais') + ': ' + q.p + ' ' + q.n + ', ' + faixa(t) + ', ' + g.serv + ', matrícula ' + q.m + '">' +
-      '<span class="l1"><small>' + q.p + '</small>' + (largo ? '<span class="etq"><i></i>' + g.serv + '</span>' : '') + '</span><b>' + q.n + '</b><small class="mat">' + q.m + '</small></span>';
+    var serv = q.s || g.serv, largo = E.resp || t[1] - t[0] >= 720, pego = E.arraste === 'pegando' && q.n === 'NOGUEIRA';
+    return '<span class="ds-placa' + (pego ? ' pego' : '') + (E.chegou === q.n ? ' chegou' : '') + '" style="' + st + ';--cor:' + COR[serv] + '" data-quem="' + q.n + '" data-dica="' + serv + ' · ' + faixa(t) + '" role="group" aria-label="' + (f || 'Vaga a mais') + ': ' + q.p + ' ' + q.n + ', ' + faixa(t) + ', ' + serv + ', matrícula ' + q.m + '">' +
+      '<span class="l1"><small>' + q.p + '</small>' + (largo ? '<span class="etq"><i></i>' + serv + '</span>' : '') + '</span><b>' + q.n + '</b><small class="mat">' + q.m + '</small></span>';
   }
 
   function linhaDaRegua(g, f, linha, pt) {
@@ -181,7 +183,7 @@
       '<div class="mf-grupo" role="radiogroup" aria-label="Arrastar"><span class="rot">Dar função</span>' + [['parado', 'Nada pego'], ['pegando', 'Pegando o Sd NOGUEIRA']].map(function (o) { return '<button type="button" role="radio" aria-checked="' + (E.arraste === o[0]) + '" data-arraste="' + o[0] + '"' + (E.dia !== 19 && o[0] === 'pegando' ? ' disabled' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>';
     $('[data-leg-tela]').textContent = E.arraste === 'pegando'
       ? 'Com o Sd NOGUEIRA pego, as vagas de hoje se acendem para receber. As placas apagadas das duas pontas não se acendem: não recebem ninguém e não se pegam.'
-      : E.dia === 19 ? 'Sábado, 19 de dezembro. A ponta da direita do Incêndio Florestal e do PE-Seguro mostra quem entra no dia 20. No Incêndio, o serviço de hoje cobre as 24 horas e não há ponta.' : 'Domingo, 20 de dezembro, aberto pelo toque. O Cb CARDOSO, que era "do dia 20", agora é o serviço do dia. No PE-Seguro ninguém entra no dia 21, e a ponta fica vazia, como hoje.';
+      : E.dia === 19 ? 'Sábado, 19 de dezembro, nas duas colunas fixas de hoje. A ponta da direita do Incêndio Florestal e do PE-Seguro mostra quem entra no dia 20; no Incêndio, o serviço de hoje cobre as 24 horas e não há ponta. O 3º Sgt DUARTE, das 04h às 08h, quebra o nome: é o caso que o item 242 resolve, abaixo, fazendo o painel crescer.' : 'Domingo, 20 de dezembro, aberto pelo toque. O Cb CARDOSO, que era "do dia 20", agora é o serviço do dia. No PE-Seguro ninguém entra no dia 21, e a ponta fica vazia, como hoje.';
   }
   function tudo() { escolhas(); tela('pc'); tela('cel'); }
 
@@ -211,5 +213,62 @@
     bal.style.left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - 300)) + 'px';
     bal.style.top = window.scrollY + r.bottom + 6 + 'px';
   });
-  reguaHero(); casos(); tudo();
+  // ---------- várias guarnições, com o deslizador de largura (itens 242 e 243) ----------
+  var S = function (p, n, m, serv) { return { p: p, n: n, m: m, s: serv }; };
+  var MAIS = [
+    { n: 2, nome: 'Apoio Aquartelado', sigla: 'ABT', serv: 'Pronto', funcoes: [
+      ['Adjunto', [[0, 480, O('St', 'NUNES', 18)], [480, FIM, P('St', 'REIS', '101204-7')]]],
+      ['Motorista da viatura', [[0, 480, O('3º Sgt', 'ALVES', 18)], [480, 1200, S('3º Sgt', 'TORRES', '102944-1', 'JES')], [1200, FIM, S('Sd', 'CUNHA', '105388-7', 'JES')]]],
+      ['Despachante', [[0, 480, O('Sd', 'LEAL', 18)], [480, 1080, S('Sd', 'MOTA', '104052-6', 'Saldo')], [1080, FIM, 'opcional']]]
+    ] },
+    { n: 3, nome: 'Resgate', sigla: 'AR', serv: 'Pronto', funcoes: [
+      ['Chefe', [[0, 480, O('3º Sgt', 'PAIVA', 18)], [480, FIM, P('3º Sgt', 'BRITO', '102790-5')]]],
+      ['Motorista', [[0, 480, O('Sd', 'VIEIRA', 18)], [480, FIM, P('2º Sgt', 'CORREIA', '101966-2')]]],
+      ['Resgatista', [[480, FIM, P('Cb', 'FREITAS', '103844-3')]]]
+    ] },
+    { n: 6, nome: 'Salvamento', sigla: 'ABSA', serv: 'JES', funcoes: [
+      ['Chefe', [[0, 480, O('Sd', 'SALES', 18)], [480, 1200, P('Sd', 'BEZERRA', '105019-0')], [1200, FIM, 'vaga']]],
+      ['Guarda-vidas', [[480, 1200, P('Sd', 'MOURA', '105266-8')], [1200, FIM, P('Sd', 'PEIXOTO', '105597-1')]]]
+    ] }
+  ];
+  var PMIN = 118, AMIN = 80, VMIN = 56, COL = 420, GAP = 16, PAD = 16, ROT = 96 + 12;
+  // a largura que o painel precisa para que cada placa caiba inteira: o trecho mais estreito em proporção à janela
+  function precisa(g, estreita) {
+    var max = 0;
+    g.funcoes.forEach(function (f) { f[1].forEach(function (t) { var min = typeof t[2] === 'string' ? VMIN : (t[2].ontem || t[2].amanha) ? AMIN : PMIN; max = Math.max(max, min * FIM / (t[1] - t[0])); }); });
+    return Math.ceil(max + (estreita ? 0 : ROT) + 30);
+  }
+  function vp() {
+    var W = +$('[data-vp]').value, estreita = W < 640;
+    var util = W - 2 * PAD, cols = estreita ? 1 : Math.max(1, Math.floor((util + GAP) / (COL + GAP)));
+    var colW = (util - (cols - 1) * GAP) / cols;
+    var gs = [DIAS[19][0], MAIS[0], MAIS[1], DIAS[19][1], DIAS[19][2], MAIS[2]];
+    var largos = [], rolam = [];
+    E.resp = true;
+    var html = gs.map(function (g) {
+      var need = precisa(g, estreita), span = Math.min(cols, Math.max(1, Math.ceil((need + GAP) / (colW + GAP))));
+      var larg = span * colW + (span - 1) * GAP, rola = need > larg;
+      if (span > 1) largos.push(g.nome + ' (' + span + ')'); if (rola) rolam.push(g.nome);
+      var c = cartao(g);
+      if (rola) c = c.replace('<article class="ds-cartao"', '<article class="ds-cartao rola"').replace(/(<\/header>)/, '$1<div class="ds-rolavel"><div style="min-width:' + need + 'px">').replace(/<\/article>$/, '</div></div></article>');
+      return c.replace('<article class="ds-cartao', '<article style="grid-column:span ' + span + '" class="ds-cartao');
+    }).join('');
+    E.resp = false;
+    var tela = $('[data-vp-tela]');
+    tela.className = 'ds-moldura ds-vp' + (estreita ? ' estreita' : '');
+    tela.style.width = W + 'px';
+    tela.innerHTML = '<div class="ds-cab"><span class="ds-data"><button type="button" class="seta" disabled aria-label="Dia anterior">‹</button><b>sábado, 19 de dezembro</b><button type="button" class="seta" disabled aria-label="Dia seguinte">›</button></span>' + (estreita ? '' : '<span class="ds-meta">Meta do dia: 6 guarnições, 3 ativadas</span>') + '</div>' +
+      '<div class="ds-grade" style="grid-auto-flow:row dense;grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + html + '</div>';
+    var palco = $('[data-vp-palco]'), cabe = palco.clientWidth, esc = Math.min(1, cabe / W);
+    tela.style.transform = esc < 1 ? 'scale(' + esc + ')' : '';
+    palco.style.height = Math.ceil(tela.offsetHeight * esc) + 'px';
+    $('[data-vp-saida]').textContent = W + ' px';
+    $('[data-vp-leitura]').textContent = (cols === 1 ? '1 coluna' : cols + ' colunas') + (largos.length ? '. Ocupam mais de uma coluna: ' + largos.join(', ') + '.' : cols > 1 ? '. Cada painel numa coluna.' : '.') + (rolam.length ? ' Rolam de lado: ' + rolam.join(', ') + '.' : '') + (esc < 1 ? ' Mostrada a ' + Math.round(esc * 100) + '%.' : '');
+    $$('[data-vp-prontas] button').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.w === W)); });
+  }
+  $('[data-vp-prontas]').innerHTML = [[390, 'Celular'], [768, 'Tablet'], [1024, '1024'], [1280, '1280'], [1440, '1440'], [1920, '1920']].map(function (x) { return '<button type="button" data-w="' + x[0] + '" aria-pressed="false">' + x[1] + '</button>'; }).join('');
+  $('[data-vp]').addEventListener('input', vp);
+  $('[data-vp-prontas]').addEventListener('click', function (e) { var b = e.target.closest('[data-w]'); if (!b) return; $('[data-vp]').value = b.dataset.w; vp(); });
+  window.addEventListener('resize', vp);
+  reguaHero(); casos(); tudo(); vp();
 })();

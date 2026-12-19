@@ -127,7 +127,8 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
       <ApagadoDeOntem
         patente={o.posto}
         nome={o.nomeGuerra}
-        rotuloAcessivel={`${funcao.funcao}: ${o.posto} ${o.nomeGuerra}, ${quando}`}
+        matricula={o.matricula}
+        rotuloAcessivel={`${funcao.funcao}: ${o.posto} ${o.nomeGuerra}, ${quando}, matrícula ${o.matricula}`}
         dica={`${o.posto} ${o.nomeGuerra}, ${quando}${irParaODia ? '. Toque para ver aquele dia.' : ''}`}
         aoClicar={irParaODia && (() => irParaODia(vai))}
         style={estilo}
@@ -143,7 +144,8 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
       <ApagadoDeOntem
         patente={o.posto}
         nome={o.nomeGuerra}
-        rotuloAcessivel={`${funcao.funcao}: ${o.posto} ${o.nomeGuerra}, ${vinda}`}
+        matricula={o.matricula}
+        rotuloAcessivel={`${funcao.funcao}: ${o.posto} ${o.nomeGuerra}, ${vinda}, matrícula ${o.matricula}`}
         dica={`${o.posto} ${o.nomeGuerra}, ${vinda}${irParaODia ? '. Toque para ver aquele dia.' : ''}`}
         aoClicar={irParaODia && (() => irParaODia(vem))}
         style={estilo}
