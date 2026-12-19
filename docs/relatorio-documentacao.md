@@ -1,6 +1,6 @@
 # Relatório da documentação
 
-Gerado em 2026-12-19 pelo script `docs/ferramentas/checar-documentacao.sh`, sobre o commit `edc86ad`.
+Gerado em 2026-12-19 pelo script `docs/ferramentas/checar-documentacao.sh`, sobre o commit `e256aa3`.
 
 **Resumo:** 54 alerta(s). CLAUDE.md: bom.
 
