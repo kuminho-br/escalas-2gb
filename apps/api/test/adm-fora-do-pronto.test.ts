@@ -13,7 +13,7 @@ import { fixarHoje } from './relogio-fixo.ts';
 // escala Ordinário com Pronto (A 08–20, B 20–08) e Saldo (A 08–20), a guarnição ABT nas duas faixas e a equipe Alfa do Pronto.
 fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
 
-const MOTIVO = 'ADM não tira Pronto';
+const MOTIVO = 'Este serviço é só para militar do Pronto.';
 let api: ApiDeTeste;
 let escala: string;
 let abt: string;
@@ -93,7 +93,7 @@ describe('a escolha do militar: o Adm não é oferecido ao Pronto (Review Focus 
     expect(await motivo('ADM1', dia(8), 'Saldo', 'a')).toBeNull();
     expect(await motivo('P1', dia(5), 'Pronto', 'a')).toBeNull();
     expect(await motivo('P1', dia(5), 'Pronto', 'b')).toBeNull();
-    expect(await motivo('P1', dia(5), 'Saldo', 'a')).toBe('Saldo só para militar do ADM');
+    expect(await motivo('P1', dia(5), 'Saldo', 'a')).toBe('Este serviço é só para militar do ADM.');
   });
 
   it('"Escolher militar" no Pronto B (só o Pronto tem essa faixa) não oferece o Adm e conta o motivo; no 08–20 o Adm só vem com o Saldo', async () => {
@@ -109,7 +109,7 @@ describe('a escolha do militar: o Adm não é oferecido ao Pronto (Review Focus 
 
   it('Review Focus 3: quem mudou de jornada no meio do mês vale pela jornada do dia da vaga, como no Saldo', async () => {
     expect(await motivo('MUDOU', dia(8), 'Pronto', 'a')).toBeNull();
-    expect(await motivo('MUDOU', dia(8), 'Saldo', 'a')).toBe('Saldo só para militar do ADM');
+    expect(await motivo('MUDOU', dia(8), 'Saldo', 'a')).toBe('Este serviço é só para militar do ADM.');
     expect(await motivo('MUDOU', dia(14), 'Pronto', 'a')).toBe(MOTIVO);
     expect(await motivo('MUDOU', dia(14), 'Saldo', 'a')).toBeNull();
   });
@@ -148,7 +148,7 @@ describe('a gravação, o painel do dia e o mapa do lote', () => {
     expect(celula(prontoB, 'ADM1', dia(8))).toBe(MOTIVO);
     const saldo = (await mapaDoLote(api.banco, escala, MES, servico.Saldo!.a, api.ids.secao))!;
     expect(celula(saldo, 'ADM1', dia(8))).toBeNull();
-    expect(celula(saldo, 'P1', dia(8))).toBe('Saldo só para militar do ADM');
+    expect(celula(saldo, 'P1', dia(8))).toBe('Este serviço é só para militar do ADM.');
     // quem mudou de jornada: o dia da célula decide
     expect(celula(pronto, 'MUDOU', dia(9))).toBeNull();
     expect(celula(pronto, 'MUDOU', dia(14))).toBe(MOTIVO);
@@ -181,7 +181,7 @@ describe('a troca e a permuta não põem o Adm no Pronto (Review Focus 4)', () =
     const r = await api.pedir('gestorGb', 'POST', '/api/permutas', { alocacaoA: doPronto, alocacaoB: doAdm, motivo: 'Troca combinada entre os dois', comoGestor: 'autorizar' });
     expect(r.status).toBe(409);
     // a frase da permuta baixa a primeira letra do motivo, mas a sigla ADM fica como está
-    expect(await erro(r)).toBe('Não dá para registrar: SD ADM2 não pode assumir o serviço: ADM não tira Pronto.');
+    expect(await erro(r)).toBe('Não dá para registrar: SD ADM2 não pode assumir o serviço: este serviço é só para militar do Pronto.');
     expect(await donoDe(doAdm)).toBe(militar.ADM2);
     expect(await donoDe(doPronto)).toBe(militar.P3);
     // o inverso, entre dois do Pronto, passa (a regra não atrapalha a permuta comum)
@@ -271,12 +271,12 @@ describe('o Adm já lançado no Pronto fica marcado, sem apagar (Review Focus 5)
     expect(linha.dias[dia(20)]).toBeDefined();
     expect(linha.choques).not.toContain(dia(20));
     const p = (await montarPainelDoDia(api.banco, api.ids.secao, id, dia(20))) as PainelDoDia;
-    expect(p.choques).not.toContain('Pronto não é para militar do ADM (RN-03)');
+    expect(p.choques).not.toContain('Este serviço é só para militar do Pronto.');
   });
 
   it('o painel do dia mostra a frase da regra; nada é apagado', async () => {
     const p = (await montarPainelDoDia(api.banco, api.ids.secao, militar.ADM1!, domingo)) as PainelDoDia;
-    expect(p.choques).toContain('Pronto não é para militar do ADM (RN-03)');
+    expect(p.choques).toContain('Este serviço é só para militar do Pronto.');
     expect(p.servicos.map((s) => s.servico.nome)).toEqual(['Pronto', 'Pronto']);
     const limpo = (await montarPainelDoDia(api.banco, api.ids.secao, militar.P1!, domingo)) as PainelDoDia;
     expect(limpo.choques).toEqual([]);

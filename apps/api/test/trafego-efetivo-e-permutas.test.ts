@@ -114,6 +114,7 @@ describe('as Permutas', () => {
     // antes: 83 consultas, 164 linhas e 18.395 bytes (as 5 versões e as 10 composições da ABT lidas a cada vaga, e não só a do mês)
     expect(medida.consultas).toBeLessThanOrEqual(83);
     expect(medida.linhas).toBeLessThanOrEqual(68);
-    expect(medida.bytesLidos).toBeLessThanOrEqual(8_600);
+    // 6.265: +47 bytes, a coluna `quem_tira` (a marca "Quem tira" do serviço) nas alocações da janela; o teto passou de 8.600 para 8.700
+    expect(medida.bytesLidos).toBeLessThanOrEqual(8_700);
   });
 });

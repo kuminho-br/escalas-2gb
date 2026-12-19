@@ -225,7 +225,7 @@ describe('serviços', () => {
     expect(screen.queryByLabelText('Operação')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() =>
-      expect(corpoEnviado(f, 'PATCH /api/servicos/s3')).toEqual({ nome: 'Bioma', tipo: 'pjes', operacao: null, rotuloImpressao: null, cor: '#C08A1E', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false }),
+      expect(corpoEnviado(f, 'PATCH /api/servicos/s3')).toEqual({ nome: 'Bioma', tipo: 'pjes', operacao: null, rotuloImpressao: null, cor: '#C08A1E', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, quemTira: 'ambas' }),
     );
   });
 

@@ -139,7 +139,8 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Permuta | Troca de serviço entre um par de militares, no mesmo mês: os dois serviços trocam de dono, com a vaga. Só vale depois de autorizada pelo gestor no sistema (muda a RN-88); o militar pode pedir pela Minha escala. Gera o documento .docx para o SEI. | Em uso |
 | Minha escala | Os próprios serviços do militar no mês, com quem compõe a guarnição (RN-121). Vai virar uma linha do tempo, em blocos proporcionais à duração. | Em uso; a linha do tempo, Fase 9 |
 | Comparativo de escalas | Até 8 militares no mesmo eixo de horas, um mês por vez, com a busca de quem troca. Substitui a antiga "Escala por militar". | Fase 9 |
-| Escala executada | A escala como foi cumprida, enviada até o dia 5 do mês seguinte. | Fase 9 |
+| Escala executada | O PDF gerado na remessa: a escala do mês como foi cumprida, com a folha final de permutas e alterações, enviada pelo chefe da SB, pelo SEI, até o dia 5 do mês seguinte (RN-177). | Em uso (6.273) |
+| Remessar | O botão que leva a escala já terminada ao estado "remessada": trava a escala, guarda o número do SEI e gera a escala executada. Só o administrador desfaz. | Em uso (6.273) |
 
 ## Cotas e voluntariado
 
@@ -253,3 +254,4 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Equivalência do ESE | A opção do catálogo do ESE que um cadastro marca como a sua: "OME (ESE)" e "Ponto-base (ESE)" na unidade, "Grupo e lançamento (ESE)" e "Função (ESE)" na guarnição, "Categoria (ESE)" no serviço e "Turno (ESE)" no turno. Vazio quer dizer "não vai ao ESE", e não é erro (RN-172). | Entrega 6.264.1 |
 | Exportação para o ESE | O texto (um script) que a Escala do mês gera, a partir da prévia, para colar no Console do ESE e lançar a escala na tela de Inclusão. É completa ou só a diferença contra a última exportação; o script nunca exclui (RN-173). | Entrega 6.264.2 |
 | Tirar à mão no ESE | As linhas que a diferença manda tirar do ESE porque saíram da escala: o script só as lista, e o escalante as remove no ESE (RN-173). | Entrega 6.264.2 |
+| Quem tira | A marca do cadastro do serviço que diz quem pode ser escalado nele, pela jornada do militar no dia: o Pronto, o Adm ou as duas. As recusas e as marcas da Grade leem a marca, e não o nome do serviço (RN-174). | Entrega 6.265 |

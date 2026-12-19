@@ -128,10 +128,11 @@ describe('o painel do dia', () => {
     // 6.260: a cor do serviço (a etiqueta da placa) entra na leitura dos turnos da faixa: +42 bytes (da unidade) e +56 (com a Grade de cima), sem consulta nem linha a mais. A main sem a cor já media 5.760 e 6.668 (o `tipo` que a 6.261 pôs nas opções); com a cor, 5.802 e 6.724
     expect(daUnidade.medida.consultas).toBeLessThanOrEqual(39);
     expect(daUnidade.medida.linhas).toBeLessThanOrEqual(76);
-    expect(daUnidade.medida.bytesLidos).toBeLessThanOrEqual(5_810);
+    // 6.265: a marca "Quem tira" do serviço (pronto, adm ou ambas: 5 a 8 bytes por linha de alocação lida) leva a da unidade a 5.866 bytes (teto 5.950) e a com a Grade de cima a 6.808 (teto 6.880)
+    expect(daUnidade.medida.bytesLidos).toBeLessThanOrEqual(5_950);
     expect(deCima.medida.consultas).toBeLessThanOrEqual(52);
     expect(deCima.medida.linhas).toBeLessThanOrEqual(88);
-    expect(deCima.medida.bytesLidos).toBeLessThanOrEqual(6_740);
+    expect(deCima.medida.bytesLidos).toBeLessThanOrEqual(6_880);
   });
 });
 

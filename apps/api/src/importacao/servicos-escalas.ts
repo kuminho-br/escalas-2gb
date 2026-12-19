@@ -7,6 +7,7 @@ import {
   COR_PADRAO_SERVICO,
   mesPorExtenso,
   MSG_SO_ORDINARIO_SEM_ESCALA,
+  quemTiraPeloNome,
   textoFaixa,
   tipoDoServicoFixo,
   tituloPadraoEscala,
@@ -575,7 +576,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
       let id = s.existenteId;
       if (!id) {
         id = (
-          await tx.query<{ id: string }>('insert into servico (unidade_id, nome, tipo, rotulo_impressao, cor) values ($1, $2, $3, $4, $5) returning id', [unidadeId, s.nome, s.tipo, s.rotulo, s.cor])
+          await tx.query<{ id: string }>('insert into servico (unidade_id, nome, tipo, rotulo_impressao, cor, quem_tira) values ($1, $2, $3, $4, $5, $6) returning id', [unidadeId, s.nome, s.tipo, s.rotulo, s.cor, quemTiraPeloNome(s.nome)])
         ).rows[0]!.id;
         servicoId.set(s.chave, id);
       } else if (s.mudarDados) {

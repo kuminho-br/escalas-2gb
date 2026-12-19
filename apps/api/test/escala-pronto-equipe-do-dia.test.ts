@@ -5,7 +5,7 @@ import { cicloDoDia, novosCiclosLidos } from '../src/escala/ciclo-do-mes.ts';
 import { avaliarFaixa, FORA_DO_DIA_DA_EQUIPE } from '../src/escala/elegibilidade.ts';
 import { mapaDoLote } from '../src/escala/lote.ts';
 import { planejarPreEscala } from '../src/escala/pre-escala.ts';
-import { divisoesDoGb, montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { divisoesDoGb, montarApi, type ApiDeTeste, quemTiraDoFixo } from './apoio-api.ts';
 import { equipePadrao, inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { fixarHoje } from './relogio-fixo.ts';
 
@@ -56,7 +56,7 @@ beforeAll(async () => {
   api = await montarApi();
   for (const nome of ['Alfa', 'Bravo', 'Charlie', 'Delta']) equipe[nome] = await equipePadrao(api.banco, nome);
   const novoServico = async (nome: string, tipo: string, turnos: [string, string, string][]) => {
-    const s = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: tipo !== 'ordinario' })).json()) as { id: string };
+    const s = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: tipo !== 'ordinario', ...quemTiraDoFixo(nome) })).json()) as { id: string };
     servico[nome] = s.id;
     for (const [letra, inicio, fim] of turnos) {
       const r = await (await api.pedir('escalante', 'POST', `/api/servicos/${s.id}/turnos`, { letra, inicio, fim })).json();
@@ -114,6 +114,18 @@ describe('o Pronto só no dia da equipe', () => {
     expect(nomes(c)).toEqual(['ALFA1', 'ALFA2']);
     expect(c.emChoque).toEqual([]);
     expect(emFora(c)).toBe(0);
+  });
+
+  it('6.265 (RN-174): o Pronto marcado "As duas" não muda a equipe do dia: o rodízio é do serviço Pronto, achado pelo nome', async () => {
+    await api.banco.query("update servico set quem_tira = 'ambas' where id = $1", [servico.Pronto]);
+    try {
+      const c = await candidatosDe(dia(1), FAIXA.PRONTO_A);
+      expect(nomes(c)).toEqual(['ALFA1', 'ALFA2']);
+      expect(emFora(c)).toBe(0);
+      expect(nomes(await candidatosDe(dia(2), FAIXA.PRONTO_A))).toEqual(['BRAVO1', 'BRAVO2']);
+    } finally {
+      await api.banco.query("update servico set quem_tira = 'pronto' where id = $1", [servico.Pronto]);
+    }
   });
 
   it('vaga de Pronto no dia 2: aptos = a Bravo', async () => {

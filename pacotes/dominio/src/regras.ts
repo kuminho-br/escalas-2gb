@@ -2,6 +2,7 @@
 // Cada regra olha a lista de alocações e devolve as que a violam:
 //   RN-03  Saldo só para militar do Adm, e Pronto nunca para militar do Adm (esta metade é só do sistema novo: o protótipo não a tem
 //          e ela fica fora de VERIFICACOES_ESCALA, a lista que o protótipo e os casos gravados conferem);
+//   RN-174 (6.265): no sistema novo, a jornada vem da marca "Quem tira" do serviço (`violacoesDaJornada`); as duas funções pelo nome (RN-03, acima) ficam para o protótipo e os casos;
 //   RN-36  no máximo uma diária por militar por dia, contada pelo dia em que o turno começa
 //          (RN-37: a dobradinha 16h–00h + 00h–08h começa em dias diferentes e é permitida);
 //   RN-46  JES só para militar voluntário JES.
@@ -29,6 +30,19 @@ export function ehPronto(servico: unknown): boolean {
   return normalizar(servico) === SERVICO_PRONTO;
 }
 
+/** 6.265 (RN-174): quem tira o serviço, marca do cadastro dele: só o militar do Pronto, só o do Adm, ou os dois. */
+export type QuemTira = 'pronto' | 'adm' | 'ambas';
+export type JornadaDoMilitar = 'pronto' | 'adm';
+export const MSG_SO_ADM = 'Este serviço é só para militar do ADM.';
+export const MSG_SO_PRONTO = 'Este serviço é só para militar do Pronto.';
+
+/** O motivo de a jornada do militar não tirar o serviço, ou `null` (com "as duas" e quando não há jornada: o externo e o militar sem rastreio no dia). */
+export function motivoDaJornada(quemTira: QuemTira, jornada: JornadaDoMilitar | null): string | null {
+  if (quemTira === 'adm' && jornada === 'pronto') return MSG_SO_ADM;
+  if (quemTira === 'pronto' && jornada === 'adm') return MSG_SO_PRONTO;
+  return null;
+}
+
 const violacao = (a: AlocRegra, rn: string, texto: string, chave = chaveAloc(a)): Violacao => ({
   chave, mat: a.mat, dia: a.dia, servico: a.servico, turno: a.turno, rn, texto,
 });
@@ -54,6 +68,19 @@ export function violacoesProntoAdm(alocs: AlocRegra[], ctx: ContextoRegras): Vio
   alocs.forEach((a) => {
     if (!ehPronto(a.servico) || !adm[a.mat]) return;
     res.push(violacao(a, 'RN-03', 'Pronto não é para militar do ADM (RN-03)'));
+  });
+  return res;
+}
+
+/**
+ * RN-174 (6.265): cada alocação leva a marca "Quem tira" do serviço e a jornada do militar no dia; a que a marca não aceita é violação, com a frase da regra. É a regra do sistema novo (a elegibilidade e as marcas
+ * da Grade); fica fora de VERIFICACOES_ESCALA, como `violacoesProntoAdm`, porque os casos do protótipo não a conhecem.
+ */
+export function violacoesDaJornada(alocs: (AlocRegra & { quemTira: QuemTira; jornada: JornadaDoMilitar | null })[]): Violacao[] {
+  const res: Violacao[] = [];
+  alocs.forEach((a) => {
+    const texto = motivoDaJornada(a.quemTira, a.jornada);
+    if (texto) res.push(violacao(a, 'RN-174', texto));
   });
   return res;
 }
