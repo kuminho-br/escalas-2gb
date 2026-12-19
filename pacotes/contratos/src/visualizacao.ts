@@ -82,7 +82,7 @@ export type EfetivoDaCorporacao = {
  * Um documento em PDF gerado pelo servidor (6.161), no histórico da unidade: a escala do mês (`referencia` é o dia 1 do mês) ou o efetivo do dia (`referencia` é o dia de serviço). `geradoEm` em ISO
  * (UTC); `por`: o posto e o nome de guerra de quem gerou (a conta sem militar, o nome da conta).
  */
-export type DocumentoDaBusca = { id: string; tipo: 'escala_do_mes' | 'efetivo_do_dia'; titulo: string; referencia: string; previa: boolean; geradoEm: string; por: string };
+export type DocumentoDaBusca = { id: string; tipo: 'escala_do_mes' | 'escala_executada' | 'efetivo_do_dia'; titulo: string; referencia: string; previa: boolean; geradoEm: string; por: string };
 
 /**
  * Um PDF na lista da escala e do mês, ou do dia (6.229). `desatualizado`: a escala mudou depois da hora em que ele foi gerado (uma alocação, um acúmulo, uma permuta, o estado do mês ou um

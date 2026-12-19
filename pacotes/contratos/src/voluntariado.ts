@@ -117,7 +117,7 @@ export type RegistroDeAlteracao = {
   id: string;
   em: string;
   por: { patente: string; nomeGuerra: string } | null;
-  tipo: 'voluntariado_corrigido' | 'voluntariado_apagado' | 'escala_no_passado';
+  tipo: 'voluntariado_corrigido' | 'voluntariado_apagado' | 'escala_no_passado' | 'remessa_desfeita';
   data: string | null;
   antes: unknown;
   depois: unknown;
