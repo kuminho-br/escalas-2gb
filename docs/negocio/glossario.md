@@ -162,7 +162,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 
 | Termo | Definição | Situação |
 |---|---|---|
-| Rascunho | A escala em começo, que só quem monta vê. Não tem trava do passado. O serviço lançado em rascunho noutra unidade aparece na Grade com a marca "em rascunho". | Em uso |
+| Rascunho | A escala em começo, que só quem monta vê. Não tem trava do passado. O serviço lançado em rascunho noutra unidade aparece na Grade com a marca "em rascunho". No calendário do voluntariado, o serviço em rascunho aparece com um fio tracejado, só para consulta (6.276). | Em uso |
 | Prévia | A escala mostrada à unidade e às de baixo; ainda pode mudar. | Em uso |
 | Publicada | A versão final esperada, vista por toda a corporação. Só o gestor publica. | Em uso |
 | Escala em retificação | Etiqueta da escala publicada que mudou e ainda não foi republicada; ela continua visível. | Em uso |

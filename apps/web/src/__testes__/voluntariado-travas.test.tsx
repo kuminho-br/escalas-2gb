@@ -1,5 +1,5 @@
 import type { FaixaDeDisponibilidade, MeuVoluntariado, ServicoNoVoluntariado } from 'contratos';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
@@ -382,3 +382,109 @@ describe('os acabamentos das telas (6.191)', () => {
   });
 });
 
+
+// 6.276: o serviço de uma escala em rascunho aparece no calendário, só para ver: um fio tracejado e a dica; não ocupa, não trava e não muda o que se pode marcar.
+describe('o serviço em rascunho no calendário (6.276)', () => {
+  const rascunho = (n: number, inicio: string, fim: string, rotulo: string, cor = '#B5482A', considera = false) => servico(n, inicio, fim, rotulo, cor, considera);
+  const DICA = 'Em rascunho: ainda pode mudar. Plantão 08h–16h';
+  const comRascunho = (extra: Partial<MeuVoluntariado> = {}, ...r: ServicoNoVoluntariado[]) => meu({ servicosEmRascunho: r.length ? r : [rascunho(22, '08:00', '16:00', 'Plantão 08h–16h')], ...extra });
+  const doRascunho = (cal: HTMLElement, n: number, de = '08h', ate = '16h') => within(cal).getByRole('button', { name: new RegExp(`^Dia ${n}, ${de} às ${ate}`) });
+
+  it('o bloco leva o fio tracejado na cor do serviço e a dica; segue um bloco comum de marcar: sem aria-disabled, e o clique marca', async () => {
+    api(comRascunho());
+    const cal = await abrirTela();
+    const b = doRascunho(cal, 22);
+    expect(b.querySelector('[data-rascunho]')).not.toBeNull();
+    expect(b.querySelector('[data-rascunho]')).toHaveClass('border-dashed');
+    expect(b).toHaveAttribute('title', expect.stringContaining(DICA));
+    expect(b).toHaveAccessibleName(expect.stringContaining(DICA));
+    expect(b).not.toHaveAttribute('aria-disabled');
+    expect(b).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(b);
+    expect(doRascunho(cal, 22)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('status', { name: 'Aviso do calendário' })).toBeNull();
+    // o fio não aparece nos outros blocos do dia
+    expect(within(cal).getByRole('button', { name: /^Dia 22, 16h às 00h/ }).querySelector('[data-rascunho]')).toBeNull();
+  });
+
+  it('o rascunho que considera o voluntariado, sobre uma marca: sem cadeado, e o clique desmarca', async () => {
+    api(comRascunho({ faixas: [faixa(22, '08:00', '16:00')] }, rascunho(22, '08:00', '16:00', 'Plantão 08h–16h', '#6E56A8', true)));
+    const cal = await abrirTela();
+    const b = doRascunho(cal, 22);
+    expect(b.querySelector('[data-cadeado]')).toBeNull();
+    expect(b.querySelector('[data-rascunho]')).not.toBeNull();
+    expect(b).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(b);
+    expect(doRascunho(cal, 22)).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('"Limpar" apaga também a marca do dia com rascunho, e "Todos os sábados e domingos" marca o sábado com rascunho', async () => {
+    const f = api(comRascunho({ faixas: [faixa(22, '08:00', '16:00')] }), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu() } });
+    const cal = await abrirTela();
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar' }));
+    expect(doRascunho(cal, 22)).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/eu/voluntariado/${MES}`)).toMatchObject({ dias: expect.arrayContaining([{ data: dia(22), faixas: [] }]) }));
+  });
+
+  it('"Todos os sábados e domingos": o sábado com rascunho é marcado', async () => {
+    api(comRascunho({}, rascunho(26, '08:00', '16:00', 'Plantão 08h–16h')));
+    const cal = await abrirTela();
+    await userEvent.click(screen.getByRole('button', { name: 'Todos os sábados e domingos' }));
+    expect(doRascunho(cal, 26)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('com o mesmo horário também em um serviço que vale, o bloco é ocupado e não leva o fio: vale o desenho do que vale', async () => {
+    api(comRascunho({ servicos: [...SERVICOS, rascunho(22, '08:00', '16:00', 'Guarda 08h–16h', '#2F8F5B')] }));
+    const cal = await abrirTela();
+    const b = within(cal).getByRole('button', { name: /^Dia 22, 08h às 16h: ocupado, Guarda 08h–16h/ });
+    expect(b.querySelector('[data-rascunho]')).toBeNull();
+    expect(b.getAttribute('title')).not.toContain('Em rascunho');
+  });
+
+  it('a legenda do alto traz o serviço em rascunho uma vez só (sem repetir o que vale), e a de baixo explica o fio só quando há rascunho no mês', async () => {
+    api(comRascunho({}, rascunho(22, '08:00', '16:00', 'PJES 08h–16h', '#6E56A8'), rascunho(23, '08:00', '16:00', 'PJES 08h–16h', '#6E56A8'), rascunho(24, '08:00', '16:00', 'Plantão 08h–16h')));
+    const cal = await abrirTela();
+    const itens = within(screen.getByRole('list', { name: 'Serviços do mês' })).getAllByRole('listitem').map((i) => i.textContent);
+    expect(itens).toEqual(['PJES', 'Plantão', 'Pronto']);
+    expect(within(cal.parentElement as HTMLElement).getByText('Em rascunho (ainda pode mudar)')).toBeInTheDocument();
+    cleanup();
+    api();
+    await abrirTela();
+    expect(screen.queryByText('Em rascunho (ainda pode mudar)')).toBeNull();
+  });
+
+  it('só para ver, o bloco com rascunho é um botão, e o toque diz a frase no recado; com marca do escalante, o recado junta as duas', async () => {
+    api(comRascunho({ editavel: null, podeMarcar: false, motivo: 'Dezembro já passou: fica só para ver.' }, rascunho(22, '08:00', '16:00', 'Plantão 08h–16h')));
+    const cal = await abrirTela();
+    const b = doRascunho(cal, 22);
+    expect(b.querySelector('[data-rascunho]')).not.toBeNull();
+    await userEvent.click(b);
+    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Em rascunho: ainda pode mudar. Plantão 08h–16h.');
+    // o bloco sem rascunho segue sem botão
+    expect(within(cal).queryByRole('button', { name: /^Dia 23, 08h/ })).toBeNull();
+  });
+
+  it('só para ver, com marca do escalante no bloco, o recado junta as duas frases, a segunda com maiúscula', async () => {
+    const marca = { data: dia(22), inicio: '08:00', fim: '16:00', por: 'escalante' as const, quem: 'Cb FONSECA', em: '2026-12-05' };
+    api(comRascunho({ editavel: null, podeMarcar: false, motivo: 'Dezembro já passou: fica só para ver.', faixas: [faixa(22, '08:00', '16:00')], marcacoes: [marca] }, rascunho(22, '08:00', '16:00', 'Plantão 08h–16h')));
+    const cal = await abrirTela();
+    await userEvent.click(doRascunho(cal, 22));
+    const recado = screen.getByRole('status', { name: 'Aviso do calendário' }).textContent ?? '';
+    expect(recado).toContain('Em rascunho: ainda pode mudar. Plantão 08h–16h. ');
+    expect(recado).toMatch(/Plantão 08h–16h\. [A-ZÀ-Ý].*Cb FONSECA/);
+  });
+
+  it('um rascunho que só cai em bloco com serviço que vale não entra nas legendas: elas não explicam o fio que não aparece', async () => {
+    api(comRascunho({ servicos: [...SERVICOS, rascunho(22, '08:00', '16:00', 'Guarda 08h–16h', '#2F8F5B')] }));
+    const cal = await abrirTela();
+    expect(within(screen.getByRole('list', { name: 'Serviços do mês' })).queryByText('Plantão')).toBeNull();
+    expect(within(cal.parentElement as HTMLElement).queryByText('Em rascunho (ainda pode mudar)')).toBeNull();
+  });
+
+  it('o Meu voluntariado mostra a marca e a dica (o próprio militar)', async () => {
+    api(comRascunho());
+    const cal = await abrirTela();
+    expect(doRascunho(cal, 22).querySelector('[data-rascunho]')).not.toBeNull();
+  });
+});

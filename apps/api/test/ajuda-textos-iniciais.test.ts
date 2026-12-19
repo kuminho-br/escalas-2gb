@@ -28,7 +28,7 @@ describe('os textos iniciais da ajuda', () => {
     expect(t).toContain('O acerto vale de 500 a 1000: quanto mais rápido, mais pontos.');
     expect(t).toContain('Errar ou não responder vale 0.');
     expect(t).toContain('A cada 3 acertos seguidos, mais 200.');
-    expect(t).toMatch(/Quem montou o baralho não compete nele/);
+    expect(t).toMatch(/Quem montou o baralho, ou já conduziu uma sala dele ou de uma cópia dele, não compete nele/);
   });
 
   it('nenhum texto passa de 1200 caracteres (e todos cabem no limite do banco)', () => {
