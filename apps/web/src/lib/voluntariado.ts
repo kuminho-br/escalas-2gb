@@ -159,6 +159,16 @@ const toca = (a: Faixa, b: Faixa) => a.inicio < b.fim && b.inicio < a.fim;
 export const servicosDoBloco = (servicos: ServicoNoVoluntariado[], dia: string, bloco: Faixa): ServicoNoVoluntariado[] =>
   servicos.filter((s) => s.data === dia && toca({ inicio: minutosDe(s.inicio), fim: fimEmMinutos(s.fim) }, bloco));
 
+/** O texto do serviço em rascunho (6.276): a dica, o nome do bloco e o recado do toque o levam, seguido do rótulo do serviço. */
+export const TEXTO_DO_RASCUNHO = 'Em rascunho: ainda pode mudar.';
+
+/**
+ * Os serviços em rascunho (6.276) que tocam o bloco no dia, só para a tela os desenhar: eles não entram em `situacaoDoBloco` nem em nenhuma conta de marcar. Quando um serviço que vale toca o mesmo
+ * bloco, a lista vem vazia: vale o desenho do que vale (cinza ou cadeado), sem o fio por cima.
+ */
+export const rascunhosDoBloco = (rascunhos: ServicoNoVoluntariado[], servicos: ServicoNoVoluntariado[], dia: string, bloco: Faixa): ServicoNoVoluntariado[] =>
+  servicosDoBloco(servicos, dia, bloco).length > 0 ? [] : servicosDoBloco(rascunhos, dia, bloco);
+
 /**
  * A situação do bloco no dia: com serviço que o toque, travado se há marca no bloco e um dos serviços considera o voluntariado; senão ocupado; sem serviço, marcado (mesmo que em parte) ou livre. `servico` é o que explica:
  * o que considera, no travado; o primeiro que toca, no ocupado.

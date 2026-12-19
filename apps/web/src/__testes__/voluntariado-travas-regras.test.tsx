@@ -1,6 +1,6 @@
 import type { ServicoNoVoluntariado } from 'contratos';
 import { describe, expect, it } from 'vitest';
-import { diasMudados, faixasSoNosServicos, fimDoMesSeguinte, situacaoDoBloco, type Marcas, mesclarComOServidor } from '@/lib/voluntariado';
+import { diasMudados, faixasSoNosServicos, fimDoMesSeguinte, rascunhosDoBloco, situacaoDoBloco, type Marcas, mesclarComOServidor } from '@/lib/voluntariado';
 
 // 6.186.1: o que o serviço faz com o horário do voluntariado (ocupa, trava). Dados fictícios.
 const B1 = { inicio: 0, fim: 480 };
@@ -86,3 +86,34 @@ describe('o mês que o servidor trouxe de novo, com mudança por salvar (6.186.1
   });
 });
 
+
+describe('os blocos com serviço em rascunho (6.276)', () => {
+  const rascunho = (data: string, inicio: string, fim: string, rotulo = 'Pronto 08h–08h'): ServicoNoVoluntariado => servico(data, inicio, fim, false, rotulo);
+
+  it('devolve o serviço em rascunho que toca o bloco, mesmo em parte, e nenhum dos outros dias', () => {
+    const r = rascunho(D, '10:00', '14:00');
+    expect(rascunhosDoBloco([r], [], D, B2)).toEqual([r]);
+    expect(rascunhosDoBloco([r], [], D, B1)).toEqual([]);
+    expect(rascunhosDoBloco([r], [], '2026-12-17', B2)).toEqual([]);
+  });
+
+  it('devolve vazio quando um serviço que vale toca o mesmo bloco: vale o desenho do que vale', () => {
+    const r = rascunho(D, '10:00', '14:00');
+    expect(rascunhosDoBloco([r], [servico(D, '08:00', '12:00')], D, B2)).toEqual([]);
+    // o serviço que vale em outro bloco não tira o rascunho deste
+    expect(rascunhosDoBloco([r], [servico(D, '00:00', '06:00')], D, B2)).toEqual([r]);
+  });
+
+  it('o que passa da meia-noite dá a parte certa no dia seguinte', () => {
+    const noite = [rascunho(D, '20:00', '24:00', 'Noturno 20h–08h'), rascunho('2026-12-17', '00:00', '08:00', 'Noturno até 08h')];
+    expect(rascunhosDoBloco(noite, [], D, B3).map((x) => x.rotulo)).toEqual(['Noturno 20h–08h']);
+    expect(rascunhosDoBloco(noite, [], '2026-12-17', B1).map((x) => x.rotulo)).toEqual(['Noturno até 08h']);
+    expect(rascunhosDoBloco(noite, [], '2026-12-17', B2)).toEqual([]);
+  });
+
+  it('o rascunho não entra na situação do bloco: ele não ocupa nem trava', () => {
+    // `situacaoDoBloco` só recebe os serviços que valem; com o do rascunho de fora, o bloco segue livre ou marcado
+    expect(situacaoDoBloco(D, B2, new Map(), []).situacao).toBe('livre');
+    expect(situacaoDoBloco(D, B2, marcas(D, { inicio: 600, fim: 660 }), []).situacao).toBe('marcado');
+  });
+});

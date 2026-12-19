@@ -10,7 +10,7 @@ import { QuadradoDaCor } from '@/componentes/QuadradoDaCor';
 import { Button } from '@/componentes/ui/button';
 import {
   copiarDoMes, cortesDosBlocos, diasMudados, dividirMarcas, estadoDoBloco, faixasForaDosBlocos, faixasSoNosServicos, fimDeSemana, horaDe, juntar, marcarBloco, marcasDoServidor, mesclarComOServidor, servicosDoBloco,
-  pinturaDoBloco, semOsBlocosCinzas, situacaoDoBloco, textoDoRodape, tirarBloco, type Estado, type Marcas, type SituacaoDoBloco,
+  pinturaDoBloco, rascunhosDoBloco, semOsBlocosCinzas, situacaoDoBloco, TEXTO_DO_RASCUNHO, textoDoRodape, tirarBloco, type Estado, type Marcas, type SituacaoDoBloco,
 } from '@/lib/voluntariado';
 import { estiloDaMarca } from '@/lib/cores';
 import { hoje } from '@/lib/meses';
@@ -98,8 +98,10 @@ export function CalendarioDoVoluntariado({
   const [recadoDeMarca, setRecadoDeMarca] = useState(false);
   const [piscando, setPiscando] = useState<string | null>(null);
   const servicos = dados.servicos ?? [];
-  // a legenda: um quadradinho por serviço do mês (não por dia nem por turno)
-  const legenda = [...new Map(servicos.map((x) => [`${x.servico}|${x.cor}`, x])).values()].sort((a, b) => a.servico.localeCompare(b.servico, 'pt-BR'));
+  // 6.276: os serviços de escalas em rascunho só se desenham (o fio tracejado): esta lista NUNCA vai para as contas de marcar, ocupar, travar, limpar, copiar, mesclar nem para as horas
+  const rascunhos = dados.servicosEmRascunho ?? [];
+  // a legenda: um quadradinho por serviço do mês (não por dia nem por turno), o do rascunho também, sem repetir o mesmo nome e cor
+  const legenda = [...new Map([...servicos, ...rascunhos].map((x) => [`${x.servico}|${x.cor}`, x])).values()].sort((a, b) => a.servico.localeCompare(b.servico, 'pt-BR'));
   const hojeData = hoje();
   // a janela do mês: só nela se mexe; sem ela (mês passado, depois do seguinte, ou quem só consulta), o mês é só para ver
   const editavelNoDia = (d: string) => !soLeitura && dados.podeEditar && dados.editavel != null && d >= dados.editavel.de && d <= dados.editavel.ate;
@@ -399,9 +401,13 @@ export function CalendarioDoVoluntariado({
                   // 6.262: só o pedaço marcado se pinta, cada um com o desenho de quem marcou; o do escalante diz na dica e no nome quem foi e quando
                   const pintura = situacao === 'ocupado' ? [] : pinturaDoBloco(efetivas, noServidor, marcacoes, d, b, proprio);
                   const doEscalante = [...new Set(pintura.flatMap((p) => (p.texto ? [p.texto] : [])))].join('; ');
-                  const dica = juntarDica(situacao === 'travado' ? `Escalado em ${rotulos}` : situacao === 'ocupado' ? rotulos : horario, doEscalante);
+                  // 6.276: o serviço em rascunho só aparece num bloco marcado ou livre (o que vale ocupa ou trava e leva o desenho dele); a dica e o nome o dizem, e o fio tracejado o marca
+                  const doRascunho = situacao === 'marcado' || situacao === 'livre' ? rascunhosDoBloco(rascunhos, servicos, d, b) : [];
+                  const emRascunho = doRascunho.length > 0 ? `${TEXTO_DO_RASCUNHO} ${doRascunho.map((x) => x.rotulo).join(' e ')}` : '';
+                  const dica = juntarDica(juntarDica(situacao === 'travado' ? `Escalado em ${rotulos}` : situacao === 'ocupado' ? rotulos : horario, emRascunho), doEscalante);
                   const nomeSemMarca = `${rotuloDoBloco(n, b)}${situacao === 'ocupado' ? `: ocupado, ${servico!.rotulo}` : situacao === 'travado' ? `: marcado e travado, ${servico!.rotulo}` : ''}`;
-                  const nome = juntarDica(nomeSemMarca, doEscalante);
+                  const nome = juntarDica(juntarDica(nomeSemMarca, emRascunho), doEscalante);
+                  const fio = doRascunho.length > 0 && <span aria-hidden data-rascunho className="pointer-events-none absolute inset-x-0 bottom-0 border-b-2 border-dashed" style={{ borderColor: estiloDaMarca(doRascunho[0]!.cor).backgroundColor }} />;
                   const tinta = pintura.length > 0 && (
                     <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={{ borderRadius: 'inherit' }}>
                       {pintura.map((p) => (
@@ -437,12 +443,13 @@ export function CalendarioDoVoluntariado({
                   if (!editavel) {
                     // só para ver: o mesmo desenho do bloco, sem botão; o estado vai no nome (a cor sozinha não diz nada ao leitor de tela)
                     const estado = e === 'cheio' ? ': marcado' : e === 'parcial' ? ': marcado em parte' : ': não marcado';
-                    const rotuloDoEstado = juntarDica(`${nomeSemMarca}${estado}`, doEscalante);
-                    // marcado pelo escalante: o toque (no celular não há dica ao passar o dedo) diz quem marcou e quando
-                    if (doEscalante) {
+                    const rotuloDoEstado = juntarDica(juntarDica(`${nomeSemMarca}${estado}`, emRascunho), doEscalante);
+                    // marcado pelo escalante ou com serviço em rascunho: o toque (no celular não há dica ao passar o dedo) diz quem marcou e quando, e que o serviço ainda pode mudar
+                    if (doEscalante || emRascunho) {
                       return (
-                        <button key={k} type="button" aria-label={rotuloDoEstado} title={dica} data-estado={e} style={estilo} className={cn(comum, 'focus-visible:z-10')} onClick={() => avisarMarca(d, k, doEscalante)} onKeyDown={(ev) => ev.key === 'Enter' && ev.stopPropagation()} onAnimationEnd={() => setPiscando(null)}>
+                        <button key={k} type="button" aria-label={rotuloDoEstado} title={dica} data-estado={e} style={estilo} className={cn(comum, 'focus-visible:z-10')} onClick={() => avisarMarca(d, k, [emRascunho, doEscalante].filter(Boolean).join('. '))} onKeyDown={(ev) => ev.key === 'Enter' && ev.stopPropagation()} onAnimationEnd={() => setPiscando(null)}>
                           {tinta}
+                          {fio}
                         </button>
                       );
                     }
@@ -489,10 +496,11 @@ export function CalendarioDoVoluntariado({
                       className={cn('group', comum, situacao === 'ocupado' || situacao === 'travado' ? 'cursor-not-allowed focus-visible:z-10' : 'hover:brightness-95 focus-visible:z-10')}
                     >
                       {tinta}
+                      {fio}
                       {cadeado}
                       {situacao !== 'ocupado' && situacao !== 'travado' && (
                         <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 hidden -translate-x-1/2 rounded bg-tinta px-1.5 py-0.5 text-xs whitespace-nowrap text-superficie group-hover:block group-focus-visible:block">
-                          {juntarDica(horario, doEscalante)}
+                          {juntarDica(juntarDica(horario, emRascunho), doEscalante)}
                         </span>
                       )}
                     </button>
@@ -515,6 +523,7 @@ export function CalendarioDoVoluntariado({
         <span className="inline-flex items-center gap-1.5"><span aria-hidden className={cn('h-3.5 w-5.5 rounded-xs', LISTRADO)} />Marcado pelo escalante</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden style={amostraDe(false)} className="relative h-3.5 w-5.5 overflow-hidden rounded-xs bg-ocupado after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-[var(--serv)]" />Ocupado por um serviço</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden style={amostraDe(true)} className="relative grid h-3.5 w-5.5 place-items-center overflow-hidden rounded-xs bg-vinho after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-[var(--serv)]"><Lock className="size-2.5 text-white" /></span>Marcado e travado pelo serviço</span>
+        {rascunhos.length > 0 && <span className="inline-flex items-center gap-1.5"><span aria-hidden style={{ borderColor: estiloDaMarca(rascunhos[0]!.cor).backgroundColor }} className="h-3.5 w-5.5 rounded-xs border-b-2 border-dashed bg-superficie" />Em rascunho (ainda pode mudar)</span>}
       </p>
       {!celular && avisoDoBloco}
 
