@@ -465,6 +465,23 @@ describe('o serviço em rascunho no calendário (6.276)', () => {
     expect(within(cal).queryByRole('button', { name: /^Dia 23, 08h/ })).toBeNull();
   });
 
+  it('só para ver, com marca do escalante no bloco, o recado junta as duas frases, a segunda com maiúscula', async () => {
+    const marca = { data: dia(22), inicio: '08:00', fim: '16:00', por: 'escalante' as const, quem: 'Cb FONSECA', em: '2026-12-05' };
+    api(comRascunho({ editavel: null, podeMarcar: false, motivo: 'Dezembro já passou: fica só para ver.', faixas: [faixa(22, '08:00', '16:00')], marcacoes: [marca] }, rascunho(22, '08:00', '16:00', 'Plantão 08h–16h')));
+    const cal = await abrirTela();
+    await userEvent.click(doRascunho(cal, 22));
+    const recado = screen.getByRole('status', { name: 'Aviso do calendário' }).textContent ?? '';
+    expect(recado).toContain('Em rascunho: ainda pode mudar. Plantão 08h–16h. ');
+    expect(recado).toMatch(/Plantão 08h–16h\. [A-ZÀ-Ý].*Cb FONSECA/);
+  });
+
+  it('um rascunho que só cai em bloco com serviço que vale não entra nas legendas: elas não explicam o fio que não aparece', async () => {
+    api(comRascunho({ servicos: [...SERVICOS, rascunho(22, '08:00', '16:00', 'Guarda 08h–16h', '#2F8F5B')] }));
+    const cal = await abrirTela();
+    expect(within(screen.getByRole('list', { name: 'Serviços do mês' })).queryByText('Plantão')).toBeNull();
+    expect(within(cal.parentElement as HTMLElement).queryByText('Em rascunho (ainda pode mudar)')).toBeNull();
+  });
+
   it('o Meu voluntariado mostra a marca e a dica (o próprio militar)', async () => {
     api(comRascunho());
     const cal = await abrirTela();

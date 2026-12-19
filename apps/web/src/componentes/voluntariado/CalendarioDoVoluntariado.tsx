@@ -99,7 +99,8 @@ export function CalendarioDoVoluntariado({
   const [piscando, setPiscando] = useState<string | null>(null);
   const servicos = dados.servicos ?? [];
   // 6.276: os serviços de escalas em rascunho só se desenham (o fio tracejado): esta lista NUNCA vai para as contas de marcar, ocupar, travar, limpar, copiar, mesclar nem para as horas
-  const rascunhos = dados.servicosEmRascunho ?? [];
+  // só os que de fato desenham o fio (um serviço que vale no mesmo bloco manda no desenho): as legendas não explicam o que não aparece
+  const rascunhos = (dados.servicosEmRascunho ?? []).filter((r) => blocos.some((b) => rascunhosDoBloco([r], servicos, r.data, b).length > 0));
   // a legenda: um quadradinho por serviço do mês (não por dia nem por turno), o do rascunho também, sem repetir o mesmo nome e cor
   const legenda = [...new Map([...servicos, ...rascunhos].map((x) => [`${x.servico}|${x.cor}`, x])).values()].sort((a, b) => a.servico.localeCompare(b.servico, 'pt-BR'));
   const hojeData = hoje();
@@ -447,7 +448,7 @@ export function CalendarioDoVoluntariado({
                     // marcado pelo escalante ou com serviço em rascunho: o toque (no celular não há dica ao passar o dedo) diz quem marcou e quando, e que o serviço ainda pode mudar
                     if (doEscalante || emRascunho) {
                       return (
-                        <button key={k} type="button" aria-label={rotuloDoEstado} title={dica} data-estado={e} style={estilo} className={cn(comum, 'focus-visible:z-10')} onClick={() => avisarMarca(d, k, [emRascunho, doEscalante].filter(Boolean).join('. '))} onKeyDown={(ev) => ev.key === 'Enter' && ev.stopPropagation()} onAnimationEnd={() => setPiscando(null)}>
+                        <button key={k} type="button" aria-label={rotuloDoEstado} title={dica} data-estado={e} style={estilo} className={cn(comum, 'focus-visible:z-10')} onClick={() => avisarMarca(d, k, [emRascunho, doEscalante && `${doEscalante[0]!.toUpperCase()}${doEscalante.slice(1)}`].filter(Boolean).join('. '))} onKeyDown={(ev) => ev.key === 'Enter' && ev.stopPropagation()} onAnimationEnd={() => setPiscando(null)}>
                           {tinta}
                           {fio}
                         </button>
