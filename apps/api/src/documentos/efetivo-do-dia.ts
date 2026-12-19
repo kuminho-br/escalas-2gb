@@ -41,7 +41,7 @@ export const paraAFolha = (g: GuarnicaoNaCorporacao, horario: string | null): Gu
 });
 
 /**
- * O bloco "Motoristas do dia" do PDF (6.266): uma tabela só, no fim, com as colunas Horário, Militar, CNH, Guarnição, Função e SB; sem nenhum motorista no dia, nenhum bloco (nem título nem quadro vazio).
+ * O bloco "Motoristas do dia" do PDF (6.266): uma tabela só, no fim, numa folha nova (6.278), com as colunas Horário, Militar, CNH, Guarnição, Função e SB; sem nenhum motorista no dia, nenhum bloco (nem título nem quadro vazio).
  * A folha já sabe desenhar o bloco `parte`.
  */
 export function blocoDosMotoristas(linhas: LinhaDoMotorista[]): BlocoDaFolha | null {
@@ -49,8 +49,9 @@ export function blocoDosMotoristas(linhas: LinhaDoMotorista[]): BlocoDaFolha | n
   return {
     tipo: 'parte',
     titulo: TITULO_MOTORISTAS,
+    folhaNova: true,
     tabelas: [{
-      colunas: [{ titulo: 'Horário', peso: 1 }, { titulo: 'Militar', peso: 2.4, negrito: true }, { titulo: 'CNH', peso: 0.8 }, { titulo: 'Guarnição', peso: 1.6 }, { titulo: 'Função', peso: 1.4 }, { titulo: 'SB', peso: 0.8 }],
+      colunas: [{ titulo: 'Horário', peso: 1 }, { titulo: 'Militar', peso: 2.4, negrito: true }, { titulo: 'CNH', peso: 0.6 }, { titulo: 'Guarnição', peso: 1.6 }, { titulo: 'Função', peso: 1.4 }, { titulo: 'SB', peso: 0.8 }],
       linhas: linhas.map((l) => [l.horario, `${l.militar}, ${l.matricula}`, l.cnh, l.guarnicao, l.funcao, l.sb]),
     }],
   };
