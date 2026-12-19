@@ -9,7 +9,7 @@ const CABECALHO_PREVIA = (aviso = true) => ({ linhaDaUnidade: '1ª SB / 2º GB �
 const RODAPE = { geradoEm: '09/12/2026 às 14:32', por: '2º SGT FICTICIO' };
 const ASSINATURA = { nome: null, posto: null, cargo: 'Comandante da 1ª SB' };
 
-const linha = (funcao: string, nome = 'ALMEIDA') => ({ funcao, posto: 'SD', nome, matricula: '102300-0' });
+const linha = (funcao: string, nome = 'ALMEIDA', guarnicao = '') => ({ guarnicao, funcao, posto: 'SD', nome, matricula: '102300-0' });
 const dias = (n: number, linhas = 4): DiaNaFolha[] =>
   Array.from({ length: n }, (_, i) => ({
     dia: (i % 31) + 1, semana: 'terça', feriado: i === 24 ? 'Natal' : null, cinza: i % 7 === 5,
@@ -148,7 +148,7 @@ describe('a folha A4 do documento', () => {
 
   it('o dia vazio sai com o traço; o efetivo do dia também desenha, e não há a lista dos militares (6.161.2)', async () => {
     const { registro } = await desenhar([
-      { tipo: 'tabela-do-mes', dias: [{ dia: 2, semana: 'quarta', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [{ funcao: 'Chefe', posto: '', nome: '', matricula: '' }] }] }] },
+      { tipo: 'tabela-do-mes', dias: [{ dia: 2, semana: 'quarta', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [{ guarnicao: '', funcao: 'Chefe', posto: '', nome: '', matricula: '' }] }] }] },
       { tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [guarnicao('ABT-01', [ocupada('Chefe', 'BARRETO'), vaga('Socorrista')])] },
     ]);
     const textos = registro.map((t) => t.texto);
@@ -839,5 +839,154 @@ describe('a seção e a nota do relatório', () => {
     const partes = registro.filter((t) => longo.includes(t.texto) && t.texto.length > 10);
     expect(partes.length).toBeGreaterThanOrEqual(2);
     expect(partes.map((t) => t.texto).join(' ')).toBe(longo);
+  });
+});
+
+// 6.269: a coluna Guarnição entre o Turno e a Função na tabela do mês. Nomes fictícios.
+describe('a coluna Guarnição da tabela do mês (6.269)', () => {
+  const PAD = 8 * 0.75;
+  const TURNO = '1º turno · 7h às 19h';
+  const diaCom = (linhas: ReturnType<typeof linha>[], extra: Partial<DiaNaFolha> = {}): DiaNaFolha => ({ dia: 1, semana: 'terça', feriado: null, cinza: false, turnos: [{ turno: TURNO, linhas }], ...extra });
+  const duas = () => [
+    linha('Chefe', 'SILVA', 'Incêndio'),
+    linha('Adjunto', 'LIMA', 'Apoio Aquartelado'),
+    linha('Despachante', 'COSTA', 'Apoio Aquartelado'),
+  ];
+  const tabela = (dias: DiaNaFolha[], comGuarnicao?: boolean): BlocoDaFolha => ({ tipo: 'tabela-do-mes', dias, ...(comGuarnicao === undefined ? {} : { comGuarnicao }) });
+  const xDaColuna = (registro: TextoNaFolha[], titulo: string) => registro.find((t) => t.texto === titulo)!.x - PAD;
+
+  it('com comGuarnicao, o cabeçalho tem Guarnição entre Turno e Função', async () => {
+    const { registro } = await desenhar([tabela([diaCom(duas())], true)]);
+    const y = registro.find((t) => t.texto === 'Guarnição')!.y;
+    const cabecalho = registro.filter((t) => t.pagina === 0 && Math.abs(t.y - y) < 0.5).sort((a, b) => a.x - b.x).map((t) => t.texto);
+    expect(cabecalho).toEqual(['Dia', 'Turno', 'Guarnição', 'Função', 'Grad.', 'Nome', 'Matrícula']);
+  });
+
+  it('sem comGuarnicao, o cabeçalho e as posições x são as de hoje', async () => {
+    const linhas = [linha('Chefe', 'SILVA'), linha('Motorista', 'LIMA')];
+    const omitido = await desenhar([tabela([diaCom(linhas)])]);
+    const falso = await desenhar([tabela([diaCom(linhas)], false)]);
+    expect(falso.registro).toEqual(omitido.registro);
+    expect(falso.fios).toEqual(omitido.fios);
+    const y = omitido.registro.find((t) => t.texto === 'Função')!.y;
+    expect(omitido.registro.filter((t) => Math.abs(t.y - y) < 0.5 && t.pagina === 0).sort((a, b) => a.x - b.x).map((t) => t.texto)).toEqual(['Dia', 'Turno', 'Função', 'Grad.', 'Nome', 'Matrícula']);
+    // as larguras de hoje: Dia 74 px, Turno 150 px; a Função começa depois delas
+    expect(xDaColuna(omitido.registro, 'Função')).toBeCloseTo(40 + (74 + 150) * 0.75, 3);
+  });
+
+  it('o nome da guarnição sai uma vez e quebra pelas linhas do grupo', async () => {
+    const { registro } = await desenhar([tabela([diaCom(duas())], true)]);
+    expect(registro.some((t) => t.texto === 'Apoio Aquartelado')).toBe(false);
+    const apoio = registro.filter((t) => t.texto === 'Apoio');
+    const aquart = registro.filter((t) => t.texto === 'Aquartelado');
+    expect(apoio).toHaveLength(1);
+    expect(aquart).toHaveLength(1);
+    expect(aquart[0]!.y).toBeLessThan(apoio[0]!.y);
+    const x = xDaColuna(registro, 'Guarnição') + PAD;
+    expect(apoio[0]!.x).toBeCloseTo(x, 3);
+    expect(aquart[0]!.x).toBeCloseTo(x, 3);
+    // 'Apoio' na linha do Adjunto, 'Aquartelado' na do Despachante
+    expect(Math.abs(apoio[0]!.y - registro.find((t) => t.texto === 'Adjunto')!.y)).toBeLessThan(0.5);
+    expect(Math.abs(aquart[0]!.y - registro.find((t) => t.texto === 'Despachante')!.y)).toBeLessThan(0.5);
+    expect(registro.filter((t) => t.texto === 'Incêndio')).toHaveLength(1);
+  });
+
+  it('a guarnição de uma linha com nome de duas palavras ganha a linha em branco, e o fio vem depois dela', async () => {
+    const { registro, fios } = await desenhar([tabela([diaCom([linha('Adjunto', 'LIMA', 'Apoio Aquartelado'), linha('Chefe', 'SILVA', 'Incêndio')])], true)]);
+    const adjunto = registro.find((t) => t.texto === 'Adjunto')!;
+    const aquart = registro.find((t) => t.texto === 'Aquartelado')!;
+    const incendio = registro.find((t) => t.texto === 'Incêndio')!;
+    expect(aquart.y).toBeLessThan(adjunto.y);
+    expect(incendio.y).toBeLessThan(aquart.y);
+    // a linha em branco não leva traço nem fio dentro do grupo: só um fio entre as guarnições, abaixo de 'Aquartelado' e acima de 'Incêndio'
+    const xGuarnicao = xDaColuna(registro, 'Guarnição');
+    const entre = fios.filter((f) => f.y < aquart.y && f.y > incendio.y && f.x2 > xGuarnicao);
+    expect(entre).toHaveLength(1);
+    expect(entre[0]!.x1).toBeCloseTo(xGuarnicao, 3);
+    expect(registro.filter((t) => t.texto === '—')).toHaveLength(0);
+    // as colunas de nome e matrícula só têm uma linha para o grupo
+    expect(registro.filter((t) => t.texto === '102300-0')).toHaveLength(2);
+  });
+
+  it('o fio entre guarnições começa na coluna Guarnição; entre linhas da mesma, na Função; entre turnos, no Turno', async () => {
+    const dia = diaCom([], { turnos: [
+      { turno: '1º turno · 7h às 19h', linhas: [linha('Chefe', 'SILVA', 'Incêndio'), linha('Auxiliar', 'REIS', 'Incêndio'), linha('Adjunto', 'LIMA', 'Apoio')] },
+      { turno: '2º turno · 19h às 7h', linhas: [linha('Chefe', 'ROCHA', 'Incêndio')] },
+    ] });
+    const { registro, fios } = await desenhar([tabela([dia], true)]);
+    const x = (t: string) => xDaColuna(registro, t);
+    const yDe = (n: string) => registro.find((t) => t.texto === n)!.y;
+    const fioEntre = (acima: string, abaixo: string) => fios.filter((f) => f.y < yDe(acima) && f.y > yDe(abaixo) && f.x1 > 0 && f.x1 < 300);
+    const mesma = fioEntre('SILVA', 'REIS');
+    expect(mesma).toHaveLength(1);
+    expect(mesma[0]!.x1).toBeCloseTo(x('Função'), 3);
+    const guarnicoes = fioEntre('REIS', 'LIMA');
+    expect(guarnicoes).toHaveLength(1);
+    expect(guarnicoes[0]!.x1).toBeCloseTo(x('Guarnição'), 3);
+    expect(guarnicoes[0]!.espessura).toBeCloseTo(0.75, 3);
+    const turnos = fioEntre('LIMA', 'ROCHA');
+    expect(turnos).toHaveLength(1);
+    expect(turnos[0]!.x1).toBeCloseTo(x('Turno'), 3);
+    expect(turnos[0]!.espessura).toBeCloseTo(1.5 * 0.75, 3);
+  });
+
+  it('o sem posto é o último grupo, com "Sem posto" na coluna Guarnição e a função vazia', async () => {
+    const { registro } = await desenhar([tabela([diaCom([linha('Chefe', 'SILVA', 'Incêndio'), linha('Auxiliar', 'REIS', 'Apoio'), linha('', 'PAIVA', 'Sem posto')])], true)]);
+    const sem = registro.filter((t) => t.texto === 'Sem' || t.texto === 'Sem posto' || t.texto === 'posto');
+    expect(sem.length).toBeGreaterThan(0);
+    const paiva = registro.find((t) => t.texto === 'PAIVA')!;
+    expect(sem.some((t) => Math.abs(t.y - paiva.y) < 0.5)).toBe(true);
+    expect(registro.filter((t) => t.texto === '')).toHaveLength(0);
+  });
+
+  it('sem a coluna, quem está sem posto leva "Sem posto" na Função, como sempre levou', async () => {
+    const { registro } = await desenhar([tabela([diaCom([linha('Chefe', 'SILVA'), linha('', 'PAIVA', 'Sem posto')])])]);
+    const paiva = registro.find((t) => t.texto === 'PAIVA')!;
+    const rotulo = registro.find((t) => t.texto === 'Sem posto')!;
+    expect(Math.abs(rotulo.y - paiva.y)).toBeLessThan(0.5);
+    expect(rotulo.x).toBeCloseTo(xDaColuna(registro, 'Função') + PAD, 3);
+  });
+
+  it('a função não é cortada: a de 40 letras quebra e nada sai com "…"', async () => {
+    const funcao = 'Coordenadoradeoperacoesespeciaisdobatalhao';
+    const { registro } = await desenhar([tabela([diaCom([linha(funcao, 'SILVA', 'Incêndio'), linha('Chefe', 'LIMA', 'Apoio')])], true)]);
+    expect(registro.some((t) => t.texto.includes('…'))).toBe(false);
+    const x = xDaColuna(registro, 'Função') + PAD;
+    const partes = registro.filter((t) => Math.abs(t.x - x) < 0.01 && funcao.includes(t.texto));
+    expect(partes.length).toBeGreaterThanOrEqual(2);
+    expect(partes.map((t) => t.texto).join('')).toBe(funcao);
+    // a linha que quebra empurra a seguinte para baixo, sem sobrepor
+    const nomeSilva = registro.find((t) => t.texto === 'SILVA')!;
+    const nomeLima = registro.find((t) => t.texto === 'LIMA')!;
+    expect(nomeSilva.y - nomeLima.y).toBeGreaterThan(15 * 0.75 + 6 * 0.75);
+  });
+
+  it('o dia que se parte entre folhas, no meio de uma guarnição, repete o nome dela na continuação', async () => {
+    const grande = Array.from({ length: 70 }, (_, i) => linha('Chefe', `G${String(i).padStart(2, '0')}`, 'Incêndio'));
+    const { registro, doc } = await desenhar([tabela([diaCom(grande), diaCom([linha('Chefe', 'ULTIMO', 'Apoio'), linha('Auxiliar', 'OUTRO', 'Incêndio')], { dia: 2 })], true)]);
+    expect(doc.getPageCount()).toBeGreaterThanOrEqual(2);
+    const incendio = registro.filter((t) => t.texto === 'Incêndio' && t.x > 40 && t.y < 700);
+    const paginas = new Set(incendio.map((t) => t.pagina));
+    expect(paginas.has(0) && paginas.has(1)).toBe(true);
+    // na folha nova, o nome fica na primeira linha da tabela
+    const primeira = registro.filter((t) => t.pagina === 1 && /^G\d\d$/.test(t.texto)).sort((a, b) => b.y - a.y)[0]!;
+    expect(incendio.some((t) => t.pagina === 1 && Math.abs(t.y - primeira.y) < 0.5)).toBe(true);
+  });
+
+  it('a faixa sem nenhuma linha (a vazia única) tem a célula Guarnição vazia, sem quebrar o desenho', async () => {
+    const { registro } = await desenhar([tabela([diaCom([linha('', '', ''), ], {}), diaCom([linha('Chefe', 'SILVA', 'Incêndio'), linha('Chefe', 'LIMA', 'Apoio')], { dia: 2 })], true)]);
+    expect(registro.filter((t) => t.texto === '—').length).toBeGreaterThan(0);
+    expect(registro.every((t) => t.texto.trim() !== '' || t.texto === '')).toBe(true);
+  });
+
+  it('40 dias com duas guarnições por turno: nenhum texto abaixo do chão da folha, e nenhum dia partido', async () => {
+    const dia = (i: number): DiaNaFolha => ({
+      dia: (i % 31) + 1, semana: 'terça', feriado: null, cinza: false,
+      turnos: [1, 2].map((k) => ({ turno: `${k}º turno · 7h às 19h`, linhas: [linha('Chefe', `D${i}T${k}A`, 'Incêndio'), linha('Socorrista', `D${i}T${k}B`, 'Incêndio'), linha('Adjunto', `D${i}T${k}C`, 'Apoio Aquartelado')] })),
+    });
+    const { registro, doc } = await desenhar([tabela(Array.from({ length: 40 }, (_, i) => dia(i)), true)]);
+    expect(doc.getPageCount()).toBeGreaterThanOrEqual(2);
+    for (const t of registro.filter((x) => /^D\d+T\d[ABC]$/.test(x.texto))) expect(t.y, t.texto).toBeGreaterThanOrEqual(50);
+    for (let i = 0; i < 40; i++) expect(new Set(registro.filter((t) => t.texto.startsWith(`D${i}T`)).map((t) => t.pagina)).size, `o dia ${i} ficou partido`).toBe(1);
   });
 });
