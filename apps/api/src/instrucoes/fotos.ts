@@ -1,6 +1,6 @@
 // As fotos de comprovação do registro da instrução do dia (6.204): sobem uma a uma para o depósito, o envio do registro as anexa, o gestor e a SICT apagam uma, e a SICT zera um mês da unidade.
 import { MSG_SEM_FOTO, MSG_TIPO_DA_FOTO, type FotoDaAplicacao, type FotosDaUnidade } from 'contratos';
-import { donaDaCompetencia, ehAdministrador, GESTAO, temPapel } from '../acesso.ts';
+import { CADASTRO, donaDaCompetencia, ehAdministrador, GESTAO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { Recusa } from '../escala/alocacoes.ts';
@@ -13,6 +13,10 @@ export const MSG_FOTO_PERDIDA = 'Foto não encontrada. Tire de novo.';
 export async function ehSictDe(c: Consulta, usuarioId: string, unidadeId: string): Promise<boolean> {
   const hoje = hojeRecife();
   return (await ehAdministrador(c, usuarioId, hoje)) || (await donaDaCompetencia(c, usuarioId, 'instrucao', unidadeId, hoje)) !== null;
+}
+/** Quem zera as fotos de um mês (6.270, item 206): o auxiliar administrativo (qualquer nível de acesso de cadastro, na unidade ou numa de cima) ou a SICT. */
+export async function podeZerarFotos(c: Consulta, usuarioId: string, unidadeId: string): Promise<boolean> {
+  return (await temPapel(c, usuarioId, unidadeId, CADASTRO, hojeRecife())) || ehSictDe(c, usuarioId, unidadeId);
 }
 /** Quem apaga uma foto (decisão 15): o gestor da unidade ou a SICT. */
 export async function podeApagarFoto(c: Consulta, usuarioId: string, unidadeId: string): Promise<boolean> {
@@ -79,8 +83,8 @@ export async function apagarFotos(tx: Consulta, usuarioId: string, fotoIds: stri
   return rows.length;
 }
 
-/** As fotos com conteúdo dos registros da unidade e das de baixo, só as das unidades em que a pessoa é da SICT. */
-async function fotosDaSict(c: Consulta, usuarioId: string, unidadeId: string): Promise<{ id: string; mes: string }[]> {
+/** As fotos com conteúdo dos registros da unidade e das de baixo, só as das unidades em que a pessoa zera (auxiliar administrativo ou SICT). */
+async function fotosDoAlcance(c: Consulta, usuarioId: string, unidadeId: string): Promise<{ id: string; mes: string }[]> {
   const { rows } = await c.query<{ id: string; mes: string; unidade_id: string }>(
     `select f.id, to_char(a.data, 'YYYY-MM') as mes, a.unidade_id
        from instrucao_foto f join instrucao_aplicacao a on a.id = f.aplicacao_id join unidade u on u.id = a.unidade_id join unidade r on r.id = $1
@@ -88,15 +92,15 @@ async function fotosDaSict(c: Consulta, usuarioId: string, unidadeId: string): P
     [unidadeId],
   );
   const alcanca = new Map<string, boolean>();
-  for (const id of new Set(rows.map((r) => r.unidade_id))) alcanca.set(id, await ehSictDe(c, usuarioId, id));
+  for (const id of new Set(rows.map((r) => r.unidade_id))) alcanca.set(id, await podeZerarFotos(c, usuarioId, id));
   return rows.filter((r) => alcanca.get(r.unidade_id)).map((r) => ({ id: r.id, mes: r.mes }));
 }
 export async function mesesComFoto(c: Consulta, usuarioId: string, unidadeId: string): Promise<FotosDaUnidade> {
   const porMes = new Map<string, number>();
-  for (const f of await fotosDaSict(c, usuarioId, unidadeId)) porMes.set(f.mes, (porMes.get(f.mes) ?? 0) + 1);
+  for (const f of await fotosDoAlcance(c, usuarioId, unidadeId)) porMes.set(f.mes, (porMes.get(f.mes) ?? 0) + 1);
   return { meses: [...porMes].sort(([a], [b]) => a.localeCompare(b)).map(([mes, fotos]) => ({ mes, fotos })) };
 }
 /** O zeramento (decisão 16): apaga o conteúdo das fotos dos registros do mês; os registros e o material ficam. */
 export async function apagarFotosDoMes(tx: Consulta, usuarioId: string, unidadeId: string, mes: string): Promise<number> {
-  return apagarFotos(tx, usuarioId, (await fotosDaSict(tx, usuarioId, unidadeId)).filter((f) => f.mes === mes).map((f) => f.id));
+  return apagarFotos(tx, usuarioId, (await fotosDoAlcance(tx, usuarioId, unidadeId)).filter((f) => f.mes === mes).map((f) => f.id));
 }

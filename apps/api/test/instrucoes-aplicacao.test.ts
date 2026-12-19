@@ -611,12 +611,11 @@ describe('as fotos da instrução (6.204)', () => {
     await inserir(api.banco, 'instrucao_material', { instrucao_id: deNovembro, titulo: 'Manual', arquivo_id: arquivoDoMaterial });
     const doMaterial = (await api.banco.query<{ arquivo_id: string }>('select arquivo_id from instrucao_material where instrucao_id = $1', [deNovembro])).rows[0]!.arquivo_id;
 
-    // o gestor da seção, sem a competência, não zera nem vê a conta (o do 2º GB a herda da SICT, que é de baixo dele: o poder da competência sobe até o alcance, 6.104)
+    // o gestor da seção zera as da seção (6.270: o nível de acesso basta), mas não as do 2º GB, que é de cima dela
     const daSecao = await entrarComo(api, { matricula: '100991-2', nome: 'CHEFE', nivel: { papel: 'gestor', unidadeId: api.ids.secao } });
-    for (const u of [gb, `${secao()}/instrucoes/fotos`]) {
-      expect((await daSecao.pedir('GET', u)).status).toBe(403);
-      expect((await daSecao.pedir('POST', `${u}/apagar-mes`, { mes: '2026-11' })).status).toBe(403);
-    }
+    expect((await daSecao.pedir('GET', gb)).status).toBe(403);
+    expect((await daSecao.pedir('POST', `${gb}/apagar-mes`, { mes: '2026-11' })).status).toBe(403);
+    expect((await daSecao.pedir('GET', `${secao()}/instrucoes/fotos`)).status).toBe(200);
     expect((await api.pedir('gestorGb', 'GET', gb)).status).toBe(200);
     const antes = (await (await sict.pedir('GET', gb)).json()) as { meses: { mes: string; fotos: number }[] };
     expect(antes.meses.map((m) => m.mes)).toEqual(['2026-11', '2026-12']);
@@ -632,6 +631,77 @@ describe('as fotos da instrução (6.204)', () => {
     expect((await api.banco.query('select 1 from arquivo where id = $1', [doMaterial])).rows).toHaveLength(1);
     // o registro zerado continua enviado e ainda dá para corrigir sem foto nova
     expect((await enviarDe('gestorGb', { ...novembro, quemMinistrou: 'Corrigido' })).status).toBe(200);
+  });
+});
+
+describe('o zeramento das fotos pelo auxiliar administrativo (6.270, item 206)', () => {
+  let deSetembro: string;
+  let doGb: string;
+  let sictDaSetembro: Pessoa;
+  const gb = () => `/api/unidades/${api.ids.gb}`;
+  const registro = (instrucaoId: string, data: string, fotos: string[]) => ({ instrucaoId, data, horario: '10:00', quemMinistrou: 'X', adjuntoId: null, participacao: [], fotos });
+  /** Registra um dia com uma foto de mentira na unidade (pelo gestor do 2º GB, que alcança as duas). */
+  const registrarComFoto = async (base: string, instrucaoId: string, data: string) => {
+    const f = await api.pedir('gestorGb', 'POST', `${base}/aplicacao/fotos`, formDaFoto(data));
+    expect(f.status).toBe(201);
+    const r = await api.pedir('gestorGb', 'PUT', `${base}/aplicacao`, registro(instrucaoId, data, [((await f.json()) as { id: string }).id]));
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+  };
+  const comArquivo = async (unidadeId: string) => Number((await api.banco.query<{ n: string }>("select count(*) as n from instrucao_foto f join instrucao_aplicacao a on a.id = f.aplicacao_id where a.unidade_id = $1 and a.data between '2026-09-01' and '2026-09-30' and f.arquivo_id is not null", [unidadeId])).rows[0]!.n);
+
+  beforeAll(async () => {
+    deSetembro = await inserir(api.banco, 'instrucao', { unidade_id: api.ids.secao, titulo: 'De setembro', inicio: '2026-09-01', fim: '2026-09-10', quem_ministra: 'X' });
+    doGb = await inserir(api.banco, 'instrucao', { unidade_id: api.ids.gb, titulo: 'Do 2º GB', inicio: '2026-09-01', fim: '2026-09-10', quem_ministra: 'X' });
+    await registrarComFoto(secao(), deSetembro, '2026-09-05');
+    await registrarComFoto(gb(), doGb, '2026-09-05');
+    // a SICT do 2º GB (a unidade com a competência Instrução, criada no bloco das fotos acima), com outra pessoa
+    const unidadeDaSict = (await api.banco.query<{ id: string }>("select id from unidade where sigla = 'SICT'")).rows[0]!.id;
+    sictDaSetembro = await entrarComo(api, { matricula: '100995-6', nome: 'SICT2', nivel: { papel: 'escalante', unidadeId: unidadeDaSict } });
+  });
+
+  it('o auxiliar administrativo da unidade lista e apaga as fotos do mês, só as da unidade dele e das de baixo', async () => {
+    const lista = (await (await api.pedir('escalante', 'GET', `${secao()}/instrucoes/fotos`)).json()) as { meses: { mes: string; fotos: number }[] };
+    expect(lista.meses.filter((m) => m.mes === '2026-09')).toEqual([{ mes: '2026-09', fotos: 1 }]);
+    const r = await api.pedir('escalante', 'POST', `${secao()}/instrucoes/fotos/apagar-mes`, { mes: '2026-09' });
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+    expect(await r.json()).toEqual({ apagadas: 1 });
+    expect(await comArquivo(api.ids.secao)).toBe(0);
+    // a foto do 2º GB, a unidade de cima, não foi tocada
+    expect(await comArquivo(api.ids.gb)).toBe(1);
+  });
+
+  it('o auxiliar da seção não vê nem apaga as fotos do 2º GB', async () => {
+    expect((await api.pedir('escalante', 'GET', `${gb()}/instrucoes/fotos`)).status).toBe(403);
+    const r = await api.pedir('escalante', 'POST', `${gb()}/instrucoes/fotos/apagar-mes`, { mes: '2026-09' });
+    expect(r.status).toBe(403);
+    expect(((await r.json()) as { erro: string }).erro).toBe('Só o auxiliar administrativo, o gestor ou a SICT apaga as fotos do mês.');
+    expect(await comArquivo(api.ids.gb)).toBe(1);
+  });
+
+  it('quem só consulta (sem nível de acesso na unidade) não vê nem apaga', async () => {
+    expect((await api.pedir('semPapel', 'GET', `${secao()}/instrucoes/fotos`)).status).toBe(403);
+    expect((await api.pedir('semPapel', 'POST', `${secao()}/instrucoes/fotos/apagar-mes`, { mes: '2026-09' })).status).toBe(403);
+  });
+
+  it('o auxiliar do 2º GB zera as do 2º GB e as da seção de baixo; a SICT continua zerando', async () => {
+    await registrarComFoto(secao(), deSetembro, '2026-09-06');
+    const doGb2 = await entrarComo(api, { matricula: '100993-4', nome: 'AUXGB', nivel: { papel: 'escalante', unidadeId: api.ids.gb } });
+    const lista = (await (await doGb2.pedir('GET', `${gb()}/instrucoes/fotos`)).json()) as { meses: { mes: string; fotos: number }[] };
+    expect(lista.meses.filter((m) => m.mes === '2026-09')).toEqual([{ mes: '2026-09', fotos: 2 }]);
+    expect(await (await doGb2.pedir('POST', `${gb()}/instrucoes/fotos/apagar-mes`, { mes: '2026-09' })).json()).toEqual({ apagadas: 2 });
+    expect(await comArquivo(api.ids.gb)).toBe(0);
+    expect(await comArquivo(api.ids.secao)).toBe(0);
+    // a SICT (competência) segue como antes
+    await registrarComFoto(gb(), doGb, '2026-09-07');
+    expect(await (await pedirDe(sictDaSetembro, 'POST', `${gb()}/instrucoes/fotos/apagar-mes`, { mes: '2026-09' })).json()).toEqual({ apagadas: 1 });
+  });
+
+  it('quem cuida da Instrução da unidade de cima vê a foto de uma subunidade', async () => {
+    await registrarComFoto(secao(), deSetembro, '2026-09-08');
+    const id = (await api.banco.query<{ id: string }>("select f.id from instrucao_foto f join instrucao_aplicacao a on a.id = f.aplicacao_id where a.unidade_id = $1 and a.data = '2026-09-08'", [api.ids.secao])).rows[0]!.id;
+    expect((await pedirDe(sictDaSetembro, 'GET', `${secao()}/aplicacao/fotos/${id}`)).status).toBe(200);
+    const doGb2 = await entrarComo(api, { matricula: '100994-5', nome: 'AUXGB2', nivel: { papel: 'escalante', unidadeId: api.ids.gb } });
+    expect((await doGb2.pedir('GET', `${secao()}/aplicacao/fotos/${id}`)).status).toBe(200);
   });
 });
 
@@ -680,5 +750,82 @@ describe('o registro até o fim do dia de serviço (6.204)', () => {
     expect(tarde.status).toBe(409);
     expect(((await tarde.json()) as { erro: string }).erro).toBe('O registro só pode ser corrigido até o fim do dia.');
     expect(((await (await pessoa.FALCAO!.pedir('GET', `${secao()}/aplicacao?data=${DATA}&instrucaoId=${daNoite}`)).json()) as { podeCorrigir: boolean }).podeCorrigir).toBe(false);
+  });
+});
+
+describe('o registro do dia no Painel (6.270, item 207)', () => {
+  const DIA = '2027-03-02';
+  let doGb: string;
+  let outraSecao: string;
+  const gb = () => `/api/unidades/${api.ids.gb}`;
+  const registros = (quem: Pessoa | 'gestorGb' | 'escalante' | 'semPapel', base: string, instrucaoId: string, consulta = `data=${DIA}`) => pedirDe(quem, 'GET', `${base}/instrucoes/${instrucaoId}/registros?${consulta}`);
+  type Registro = { unidadeId: string; sigla: string; horario: string; quemMinistrou: string; adjunto: string | null; observacao: string | null; registradaPor: string | null; enviadaEm: string; presentes: { nome: string }[]; ausentes: { nome: string; motivo: string | null }[]; fotos: Foto[] };
+  type Foto = { id: string; enviadaEm: string; enviadaPor: string | null; apagadaEm: string | null };
+  const lidos = async (r: Response) => ((await r.json()) as { data: string; registros: Registro[] });
+  const enviarNa = async (base: string, corpo: object) => {
+    const f = await api.pedir('gestorGb', 'POST', `${base}/aplicacao/fotos`, formDaFoto(DIA));
+    expect(f.status).toBe(201);
+    const r = await api.pedir('gestorGb', 'PUT', `${base}/aplicacao`, { instrucaoId: doGb, data: DIA, horario: '10:00', quemMinistrou: 'O ministrante', adjuntoId: null, participacao: [], ...corpo, fotos: [((await f.json()) as { id: string }).id] });
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+  };
+
+  beforeAll(async () => {
+    doGb = await inserir(api.banco, 'instrucao', { unidade_id: api.ids.gb, titulo: 'Do 2º GB para todas', inicio: '2027-03-01', fim: '2027-03-07', quem_ministra: 'X' });
+    outraSecao = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '9ª SB', nome: 'Nona seção', mae_id: api.ids.gb, desde: '2026-01-01' });
+    await alocar('FALCAO', 'a', DIA, funcaoAdjunto);
+    await alocar('ALMEIDA', 'a', DIA);
+    await alocar('CORREIA', 'a', DIA);
+    await enviarNa(secao(), {
+      adjuntoId: militar.FALCAO, observacao: 'Chuva forte',
+      participacao: [{ militarId: militar.FALCAO, presente: true }, { militarId: militar.ALMEIDA, presente: false, motivo: 'Consulta médica' }, { militarId: militar.CORREIA, presente: true }],
+    });
+    await enviarNa(`/api/unidades/${outraSecao}`, { quemMinistrou: 'Outro ministrante' });
+  });
+
+  it('devolve o registro do dia com adjunto, presentes, ausentes com o motivo e fotos', async () => {
+    const r = await registros('gestorGb', secao(), doGb);
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+    const corpo = await lidos(r);
+    expect(corpo.data).toBe(DIA);
+    expect(corpo.registros).toHaveLength(1);
+    const reg = corpo.registros[0]!;
+    expect(reg).toMatchObject({ unidadeId: api.ids.secao, sigla: '1ª SB', horario: '10:00', quemMinistrou: 'O ministrante', adjunto: nome('FALCAO'), observacao: 'Chuva forte' });
+    expect(reg.presentes.map((p) => p.nome).sort()).toEqual([nome('CORREIA'), nome('FALCAO')].sort());
+    expect(reg.ausentes).toEqual([{ nome: nome('ALMEIDA'), motivo: 'Consulta médica' }]);
+    expect(reg.fotos).toEqual([expect.objectContaining({ apagadaEm: null })]);
+    expect(reg.registradaPor).toBeTruthy();
+  });
+
+  it('junta os registros das subunidades, em ordem de sigla, e cada unidade vê os da sua árvore', async () => {
+    const dosDois = await lidos(await registros('gestorGb', gb(), doGb));
+    expect(dosDois.registros.map((x) => x.sigla)).toEqual(['1ª SB', '9ª SB']);
+    expect(dosDois.registros[1]!).toMatchObject({ quemMinistrou: 'Outro ministrante', adjunto: null, presentes: [], ausentes: [] });
+    expect((await lidos(await registros('escalante', secao(), doGb))).registros.map((x) => x.sigla)).toEqual(['1ª SB']);
+  });
+
+  it('a foto zerada continua na janela, com a marca de apagada', async () => {
+    const reg = (await lidos(await registros('gestorGb', `/api/unidades/${outraSecao}`, doGb))).registros[0]!;
+    expect((await api.pedir('gestorGb', 'DELETE', `/api/unidades/${outraSecao}/aplicacao/fotos/${reg.fotos[0]!.id}`)).status).toBe(200);
+    const depois = (await lidos(await registros('gestorGb', `/api/unidades/${outraSecao}`, doGb))).registros[0]!;
+    expect(depois.fotos).toEqual([expect.objectContaining({ id: reg.fotos[0]!.id, apagadaEm: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) })]);
+  });
+
+  it('o militar que saiu da unidade depois do dia continua na presença gravada', async () => {
+    await api.banco.query("update rastreio set ate = '2027-03-03' where militar_id = $1 and ate is null", [militar.ALMEIDA]);
+    const reg = (await lidos(await registros('gestorGb', secao(), doGb))).registros[0]!;
+    expect(reg.ausentes.map((a) => a.nome)).toEqual([nome('ALMEIDA')]);
+  });
+
+  it('dia sem registro devolve lista vazia; data inválida ou ausente é 400', async () => {
+    expect((await lidos(await registros('gestorGb', secao(), doGb, 'data=2027-03-05'))).registros).toEqual([]);
+    expect((await registros('gestorGb', secao(), doGb, 'data=lixo')).status).toBe(400);
+    expect((await registros('gestorGb', secao(), doGb, '')).status).toBe(400);
+  });
+
+  it('quem não cuida da Instrução da unidade é 403, e a unidade do caminho tem de ser a da conta', async () => {
+    expect((await registros(pessoa.FALCAO!, secao(), doGb)).status).toBe(403);
+    expect((await registros('semPapel', secao(), doGb)).status).toBe(403);
+    // o auxiliar da 1ª SB não lê a árvore do 2º GB
+    expect((await registros('escalante', gb(), doGb)).status).toBe(403);
   });
 });

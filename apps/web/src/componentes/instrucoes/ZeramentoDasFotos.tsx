@@ -8,7 +8,7 @@ import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { nomeDoMes } from '@/lib/instrucoes';
 
-/** O zeramento das fotos (6.204, decisão 16): a SICT apaga as de um mês da unidade (e das de baixo). Para quem não é da SICT, ou sem foto nenhuma, o quadro não aparece. */
+/** O zeramento das fotos (6.204, decisão 16; 6.270): o auxiliar administrativo (e acima) e a SICT apagam as de um mês da unidade (e das de baixo). Sem foto nenhuma, ou para quem a API recusa, o quadro não aparece. */
 export function ZeramentoDasFotos({ unidadeId, sigla }: { unidadeId: string; sigla: string }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
