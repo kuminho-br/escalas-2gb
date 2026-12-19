@@ -752,3 +752,80 @@ describe('o registro até o fim do dia de serviço (6.204)', () => {
     expect(((await (await pessoa.FALCAO!.pedir('GET', `${secao()}/aplicacao?data=${DATA}&instrucaoId=${daNoite}`)).json()) as { podeCorrigir: boolean }).podeCorrigir).toBe(false);
   });
 });
+
+describe('o registro do dia no Painel (6.270, item 207)', () => {
+  const DIA = '2027-03-02';
+  let doGb: string;
+  let outraSecao: string;
+  const gb = () => `/api/unidades/${api.ids.gb}`;
+  const registros = (quem: Pessoa | 'gestorGb' | 'escalante' | 'semPapel', base: string, instrucaoId: string, consulta = `data=${DIA}`) => pedirDe(quem, 'GET', `${base}/instrucoes/${instrucaoId}/registros?${consulta}`);
+  type Registro = { unidadeId: string; sigla: string; horario: string; quemMinistrou: string; adjunto: string | null; observacao: string | null; registradaPor: string | null; enviadaEm: string; presentes: { nome: string }[]; ausentes: { nome: string; motivo: string | null }[]; fotos: Foto[] };
+  type Foto = { id: string; enviadaEm: string; enviadaPor: string | null; apagadaEm: string | null };
+  const lidos = async (r: Response) => ((await r.json()) as { data: string; registros: Registro[] });
+  const enviarNa = async (base: string, corpo: object) => {
+    const f = await api.pedir('gestorGb', 'POST', `${base}/aplicacao/fotos`, formDaFoto(DIA));
+    expect(f.status).toBe(201);
+    const r = await api.pedir('gestorGb', 'PUT', `${base}/aplicacao`, { instrucaoId: doGb, data: DIA, horario: '10:00', quemMinistrou: 'O ministrante', adjuntoId: null, participacao: [], ...corpo, fotos: [((await f.json()) as { id: string }).id] });
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+  };
+
+  beforeAll(async () => {
+    doGb = await inserir(api.banco, 'instrucao', { unidade_id: api.ids.gb, titulo: 'Do 2º GB para todas', inicio: '2027-03-01', fim: '2027-03-07', quem_ministra: 'X' });
+    outraSecao = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '9ª SB', nome: 'Nona seção', mae_id: api.ids.gb, desde: '2026-01-01' });
+    await alocar('FALCAO', 'a', DIA, funcaoAdjunto);
+    await alocar('ALMEIDA', 'a', DIA);
+    await alocar('CORREIA', 'a', DIA);
+    await enviarNa(secao(), {
+      adjuntoId: militar.FALCAO, observacao: 'Chuva forte',
+      participacao: [{ militarId: militar.FALCAO, presente: true }, { militarId: militar.ALMEIDA, presente: false, motivo: 'Consulta médica' }, { militarId: militar.CORREIA, presente: true }],
+    });
+    await enviarNa(`/api/unidades/${outraSecao}`, { quemMinistrou: 'Outro ministrante' });
+  });
+
+  it('devolve o registro do dia com adjunto, presentes, ausentes com o motivo e fotos', async () => {
+    const r = await registros('gestorGb', secao(), doGb);
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+    const corpo = await lidos(r);
+    expect(corpo.data).toBe(DIA);
+    expect(corpo.registros).toHaveLength(1);
+    const reg = corpo.registros[0]!;
+    expect(reg).toMatchObject({ unidadeId: api.ids.secao, sigla: '1ª SB', horario: '10:00', quemMinistrou: 'O ministrante', adjunto: nome('FALCAO'), observacao: 'Chuva forte' });
+    expect(reg.presentes.map((p) => p.nome).sort()).toEqual([nome('CORREIA'), nome('FALCAO')].sort());
+    expect(reg.ausentes).toEqual([{ nome: nome('ALMEIDA'), motivo: 'Consulta médica' }]);
+    expect(reg.fotos).toEqual([expect.objectContaining({ apagadaEm: null })]);
+    expect(reg.registradaPor).toBeTruthy();
+  });
+
+  it('junta os registros das subunidades, em ordem de sigla, e cada unidade vê os da sua árvore', async () => {
+    const dosDois = await lidos(await registros('gestorGb', gb(), doGb));
+    expect(dosDois.registros.map((x) => x.sigla)).toEqual(['1ª SB', '9ª SB']);
+    expect(dosDois.registros[1]!).toMatchObject({ quemMinistrou: 'Outro ministrante', adjunto: null, presentes: [], ausentes: [] });
+    expect((await lidos(await registros('escalante', secao(), doGb))).registros.map((x) => x.sigla)).toEqual(['1ª SB']);
+  });
+
+  it('a foto zerada continua na janela, com a marca de apagada', async () => {
+    const reg = (await lidos(await registros('gestorGb', `/api/unidades/${outraSecao}`, doGb))).registros[0]!;
+    expect((await api.pedir('gestorGb', 'DELETE', `/api/unidades/${outraSecao}/aplicacao/fotos/${reg.fotos[0]!.id}`)).status).toBe(200);
+    const depois = (await lidos(await registros('gestorGb', `/api/unidades/${outraSecao}`, doGb))).registros[0]!;
+    expect(depois.fotos).toEqual([expect.objectContaining({ id: reg.fotos[0]!.id, apagadaEm: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) })]);
+  });
+
+  it('o militar que saiu da unidade depois do dia continua na presença gravada', async () => {
+    await api.banco.query("update rastreio set ate = '2027-03-03' where militar_id = $1 and ate is null", [militar.ALMEIDA]);
+    const reg = (await lidos(await registros('gestorGb', secao(), doGb))).registros[0]!;
+    expect(reg.ausentes.map((a) => a.nome)).toEqual([nome('ALMEIDA')]);
+  });
+
+  it('dia sem registro devolve lista vazia; data inválida ou ausente é 400', async () => {
+    expect((await lidos(await registros('gestorGb', secao(), doGb, 'data=2027-03-05'))).registros).toEqual([]);
+    expect((await registros('gestorGb', secao(), doGb, 'data=lixo')).status).toBe(400);
+    expect((await registros('gestorGb', secao(), doGb, '')).status).toBe(400);
+  });
+
+  it('quem não cuida da Instrução da unidade é 403, e a unidade do caminho tem de ser a da conta', async () => {
+    expect((await registros(pessoa.FALCAO!, secao(), doGb)).status).toBe(403);
+    expect((await registros('semPapel', secao(), doGb)).status).toBe(403);
+    // o auxiliar da 1ª SB não lê a árvore do 2º GB
+    expect((await registros('escalante', gb(), doGb)).status).toBe(403);
+  });
+});

@@ -11,7 +11,7 @@ import { diaDeServicoDe, noDiaDeServico } from '../escala/dia-de-servico.ts';
 import { materialVisivelPara } from '../acervo/acervo.ts';
 import { adjuntoEscalado, deServicoNoDia, gravarAplicacao, lerAplicacao, MSG_SO_NO_PROPRIO_DIA, podeRegistrar, RecusaDoAdjuntoQueSaiu } from './aplicacao.ts';
 import { apagarFotos, apagarFotosDoMes, ehSictDe, fotoDaUnidade, guardarFoto, mesesComFoto, MSG_FOTO_NAO_ENCONTRADA, podeApagarFoto, podeZerarFotos } from './fotos.ts';
-import { painelDaSemana } from './painel.ts';
+import { painelDaSemana, registrosDoDia } from './painel.ts';
 import { apagarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE, responderArquivo, CACHE_DO_ARQUIVO } from './arquivos.ts';
 import { cadeiaDaUnidade, configDoAdjunto, instrucoesDaUnidade, lerInstrucao, lotacaoVigente, militarVeAUnidade, minhasInstrucoes, unidadeDaInstrucao, vigentesNaUnidade } from './cronograma.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
@@ -315,6 +315,18 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const semana = c.req.query('semana') ?? hojeRecife();
     if (!DATA.test(semana)) return c.json({ erro: 'Semana inválida.' }, 400);
     return c.json(await painelDaSemana(dep.banco, unidadeId, semana));
+  });
+
+  /** O registro de um dia, aberto pelo Painel (6.270, item 207): a mesma porta do painel; só lê. */
+  r.get('/unidades/:u/instrucoes/:id/registros', async (c) => {
+    const unidadeId = c.req.param('u');
+    const negado = await exigirPapel(c, unidadeId, CADASTRO);
+    if (negado) return negado;
+    if (!(await podeNoAssunto(dep.banco, c.get('usuarioId'), 'instrucao', { unidadeId }, hojeRecife()))) return c.json({ erro: 'Você não cuida da Instrução desta unidade.' }, 403);
+    const data = c.req.query('data') ?? '';
+    const instrucaoId = c.req.param('id');
+    if (!DATA.test(data) || !Id.safeParse(instrucaoId).success) return c.json({ erro: 'Dia inválido.' }, 400);
+    return c.json(await registrosDoDia(dep.banco, unidadeId, instrucaoId, data));
   });
 
   // ---- a função do adjunto de dia, por unidade (herdada da de cima) ----
