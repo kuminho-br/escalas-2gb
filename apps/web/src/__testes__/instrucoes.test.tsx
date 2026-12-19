@@ -1,8 +1,8 @@
-import type { AplicacaoDoDia, Instrucao, MinhasInstrucoes, PainelDaSemana } from 'contratos';
+import type { AplicacaoDoDia, Instrucao, MinhasInstrucoes, PainelDaSemana, RegistrosDoDia } from 'contratos';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { somarDiasDe } from '@/lib/instrucoes';
+import { diaDaSemanaEMes, somarDiasDe } from '@/lib/instrucoes';
 import { diaDeServicoHoje } from '@/lib/instrucoes';
 import { hoje } from '@/lib/meses';
 import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
@@ -569,6 +569,71 @@ describe('o painel (6.88)', () => {
     const ausentes = within(screen.getByRole('region', { name: /Estiveram de serviço e não participaram/ }));
     expect(ausentes.getByText(/consulta médica/)).toBeInTheDocument();
     expect(ausentes.getByText(/sem motivo/)).toBeInTheDocument();
+  });
+
+  // 6.270 (item 207): tocar no dia "Registrado" abre o registro daquele dia, só para ler
+  describe('o registro do dia (6.270)', () => {
+    const DIA_REGISTRADO = somarDiasDe(HOJE, -2);
+    const registro = (extra: Partial<RegistrosDoDia['registros'][number]> = {}): RegistrosDoDia['registros'][number] => ({
+      unidadeId: 'u-1sb', sigla: '1ª SB', horario: '10:00', quemMinistrou: 'CAP FICTICIO', adjunto: 'SD FALCAO', observacao: 'Chuva forte', registradaPor: 'SD FALCAO', enviadaEm: '2026-12-03T13:00:00Z',
+      presentes: [{ nome: 'SD FALCAO' }, { nome: 'CB ALMEIDA' }], ausentes: [{ nome: 'SD BRAGA', motivo: 'Consulta médica' }, { nome: 'SD LIMA', motivo: null }],
+      fotos: [{ id: 'f-1', enviadaEm: '2026-12-03T13:00:00Z', enviadaPor: 'SD FALCAO', apagadaEm: null }], ...extra,
+    });
+    const rota = `GET /api/unidades/u-1sb/instrucoes/i-1/registros`;
+    const abrirPainel = (registros: RegistrosDoDia['registros']) => {
+      const f = api({
+        'GET /api/unidades/u-1sb/instrucoes/painel': { status: 200, corpo: painel() },
+        [rota]: { status: 200, corpo: { data: DIA_REGISTRADO, registros } },
+        'GET /api/unidades/u-1sb/aplicacao/fotos/f-1': { status: 200, corpo: 'conteudo' },
+      }, GESTOR);
+      abrir('/instrucoes/painel');
+      return f;
+    };
+    const rotuloDoDia = `Ver o registro de ${diaDaSemanaEMes(DIA_REGISTRADO)}`;
+
+    it('tocar no dia Registrado abre o registro com a presença e as fotos', async () => {
+      const f = abrirPainel([registro()]);
+      await userEvent.click(await screen.findByRole('button', { name: rotuloDoDia }));
+      const janela = within(await screen.findByRole('dialog', { name: `Salvamento aquático: ${diaDaSemanaEMes(DIA_REGISTRADO)}` }));
+      expect(janela.getByText(/10:00/)).toBeInTheDocument();
+      expect(janela.getByText(/CAP FICTICIO/)).toBeInTheDocument();
+      expect(janela.getByText(/SD FALCAO/, { selector: 'dd, p, span' })).toBeInTheDocument();
+      expect(janela.getByRole('heading', { name: 'Presentes (2)' })).toBeInTheDocument();
+      expect(janela.getByRole('heading', { name: 'Não participaram (2)' })).toBeInTheDocument();
+      expect(janela.getByText('CB ALMEIDA')).toBeInTheDocument();
+      expect(janela.getByText(/Consulta médica/)).toBeInTheDocument();
+      expect(janela.getByText(/sem motivo/)).toBeInTheDocument();
+      expect(janela.getByText('Chuva forte')).toBeInTheDocument();
+      expect(await janela.findByRole('img', { name: 'Foto 1 da instrução' })).toHaveAttribute('src', expect.stringMatching(/^blob:/));
+      expect(chamadasA(f, rota)).toBe(1);
+    });
+
+    it('o dia sem registro e o que ainda vem não são botão', async () => {
+      abrirPainel([registro()]);
+      await screen.findByRole('button', { name: rotuloDoDia });
+      // o painel de teste tem 2 dias registrados (há 2 dias e hoje): são os únicos botões da lista
+      const dias = within(screen.getByRole('list', { name: 'Dias da semana' }));
+      expect(dias.getAllByRole('button')).toHaveLength(2);
+      expect(dias.getAllByText('A vir')).toHaveLength(2);
+    });
+
+    it('a foto apagada aparece como "foto apagada em dd/mm/aaaa", e a janela não tem botão de apagar foto', async () => {
+      abrirPainel([registro({ fotos: [{ id: 'f-1', enviadaEm: '2026-12-03T13:00:00Z', enviadaPor: null, apagadaEm: '2026-12-14' }, { id: 'f-2', enviadaEm: '2026-12-03T13:00:00Z', enviadaPor: null, apagadaEm: null }] })]);
+      await userEvent.click(await screen.findByRole('button', { name: rotuloDoDia }));
+      const janela = within(await screen.findByRole('dialog'));
+      expect(await janela.findByText('foto apagada em 14/12/2026')).toBeInTheDocument();
+      expect(janela.queryByRole('button', { name: /Apagar/ })).toBeNull();
+      expect(janela.queryByLabelText('Pôr foto')).toBeNull();
+    });
+
+    it('com dois registros no dia (duas subunidades), a janela mostra os dois, cada um com a sigla', async () => {
+      abrirPainel([registro(), registro({ unidadeId: 'u-2sb', sigla: '2ª SB', quemMinistrou: 'TEN OUTRO', presentes: [], ausentes: [], fotos: [], observacao: null, adjunto: null })]);
+      await userEvent.click(await screen.findByRole('button', { name: rotuloDoDia }));
+      const janela = within(await screen.findByRole('dialog'));
+      expect(janela.getByRole('heading', { name: '1ª SB' })).toBeInTheDocument();
+      expect(janela.getByRole('heading', { name: '2ª SB' })).toBeInTheDocument();
+      expect(janela.getByText(/TEN OUTRO/)).toBeInTheDocument();
+    });
   });
 
   it('o painel é de quem escala: o militar comum vê a frase', async () => {
