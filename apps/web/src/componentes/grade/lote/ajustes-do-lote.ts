@@ -2,7 +2,7 @@ import type { MapaDoLote } from 'contratos';
 
 /**
  * 6.279: o lote lê o mapa uma vez por escolha. O que os cliques do próprio lote mudam nele (a cota gasta e a vaga que enche) a tela acerta aqui, sem ler o mapa de novo; `cota` e `vagaPorDia` contam o
- * que o lote escalou (ou desfez) desde a leitura do mapa. O que o lote não vê (outra pessoa escalando) o servidor recusa, e "Atualizar o mapa" lê o mapa quando se quer.
+ * que o lote escalou desde a leitura do mapa. O que o lote não vê (outra pessoa escalando) o servidor recusa, e "Atualizar o mapa" lê o mapa quando se quer.
  */
 export type Ajustes = { cota: number; vagaPorDia: Map<string, number> };
 export const ajustesVazios = (): Ajustes => ({ cota: 0, vagaPorDia: new Map() });
@@ -31,17 +31,12 @@ type Situacao = {
 };
 
 /**
- * O motivo da célula depois do que o lote fez desde a leitura do mapa. Só mexe nos dois motivos que a tela sabe refazer: a cota esgotada e a vaga completa. Acrescenta quando o lote os causou e tira
- * quando o "Desfazer" os desfez; qualquer outro motivo (afastado, choque, CNH…) fica como o mapa disse.
+ * O motivo da célula depois do que o lote escalou desde a leitura do mapa. Só acrescenta os dois motivos que o próprio lote causa: a vaga que encheu e a cota que acabou. Qualquer outro motivo
+ * (afastado, choque, CNH, ou o que o mapa já travou) fica como o mapa disse; o que o Desfazer liberou vem do mapa lido de novo ao fim dele.
  */
 export function motivoAcertado(motivoDoMapa: string | null, { fraseEsgotada, resta, rotuloDaVaga, cheia, pagaCota }: Situacao): string | null {
-  const daVaga = rotuloDaVaga ? `${rotuloDaVaga} já preenchido` : null;
-  if (motivoDoMapa === null) {
-    if (cheia && daVaga) return daVaga;
-    if (pagaCota && resta === 0 && fraseEsgotada) return fraseEsgotada;
-    return null;
-  }
-  if (fraseEsgotada && motivoDoMapa === fraseEsgotada && resta !== null && resta > 0) return null;
-  if (daVaga && motivoDoMapa === daVaga && !cheia) return null;
-  return motivoDoMapa;
+  if (motivoDoMapa !== null) return motivoDoMapa;
+  if (cheia && rotuloDaVaga) return `${rotuloDaVaga} já preenchido`;
+  if (pagaCota && resta === 0 && fraseEsgotada) return fraseEsgotada;
+  return null;
 }

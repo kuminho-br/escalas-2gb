@@ -14,8 +14,6 @@ describe('restaDaCota', () => {
     expect(restaDaCota(COTA, ajustesVazios())).toBe(2);
     expect(restaDaCota(COTA, { ...ajustesVazios(), cota: 1 })).toBe(1);
     expect(restaDaCota(COTA, { ...ajustesVazios(), cota: 5 })).toBe(0);
-    // o desfazer devolve
-    expect(restaDaCota(COTA, { ...ajustesVazios(), cota: -1 })).toBe(3);
   });
 });
 
@@ -29,9 +27,8 @@ describe('vagaCheia', () => {
     expect(vagaCheia(vaga, '2026-12-05', ajustesVazios())).toBe(true);
     expect(vagaCheia(vaga, '2026-12-06', ajustesVazios())).toBe(false);
   });
-  it('enche pelo que o lote escalou no dia, e esvazia com o desfazer', () => {
+  it('enche pelo que o lote escalou no dia', () => {
     expect(vagaCheia(vaga, '2026-12-06', { ...ajustesVazios(), vagaPorDia: new Map([['2026-12-06', 1]]) })).toBe(true);
-    expect(vagaCheia({ maximo: 2, ocupados: { '2026-12-06': 2 } }, '2026-12-06', { ...ajustesVazios(), vagaPorDia: new Map([['2026-12-06', -1]]) })).toBe(false);
   });
 });
 
@@ -51,15 +48,10 @@ describe('motivoAcertado', () => {
   it('sem frase da cota (serviço sem cota), a cota não trava', () => {
     expect(motivoAcertado(null, ctx({ resta: null, fraseEsgotada: null }))).toBeNull();
   });
-  it('a cota que o desfazer liberou destrava só a frase da cota esgotada', () => {
-    expect(motivoAcertado(FRASE, ctx({ resta: 1 }))).toBeNull();
-    expect(motivoAcertado(FRASE, ctx({ resta: 0 }))).toBe(FRASE);
+  it('o motivo que o mapa já deu fica como está, mesmo com a cota livre ou a vaga vazia (quem libera é o mapa lido de novo)', () => {
+    expect(motivoAcertado(FRASE, ctx({ resta: 1 }))).toBe(FRASE);
+    expect(motivoAcertado('Chefe, ABT já preenchido', ctx({ cheia: false }))).toBe('Chefe, ABT já preenchido');
     expect(motivoAcertado('Afastado', ctx({ resta: 1 }))).toBe('Afastado');
-  });
-  it('a vaga que o desfazer esvaziou destrava só o "<vaga> já preenchido"', () => {
-    expect(motivoAcertado('Chefe, ABT já preenchido', ctx({ cheia: false }))).toBeNull();
-    expect(motivoAcertado('Chefe, ABT já preenchido', ctx({ cheia: true }))).toBe('Chefe, ABT já preenchido');
-    expect(motivoAcertado('Motorista, ABT já preenchido', ctx({ cheia: false }))).toBe('Motorista, ABT já preenchido');
   });
   it('o motivo que não é da cota nem da vaga fica como o mapa disse', () => {
     expect(motivoAcertado('Afastado', ctx({ cheia: true, resta: 0 }))).toBe('Afastado');

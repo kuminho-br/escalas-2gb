@@ -178,9 +178,13 @@ describe('o lote na Grade (6.84)', () => {
     expect(screen.getByText(/Resta da cota: 0\./)).toBeInTheDocument();
     expect(chamadasA(f, 'POST /api/escalas/e-1/alocacoes')).toBe(3);
     expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(1);
+    // ligar "Ignorar voluntariado" não muda a cota: a conta do lote continua
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Ignorar voluntariado' }));
+    expect(await celula('CORDEIRO', 9)).toHaveAttribute('data-lote-estado', 'travada');
+    expect(screen.getByText(/Resta da cota: 0\./)).toBeInTheDocument();
   });
 
-  it('desfazer devolve a cota: a célula travada pela cota volta a ficar livre, sem ler o mapa de novo', async () => {
+  it('desfazer devolve a cota: a célula travada pela cota volta a ficar livre, com uma leitura do mapa ao fim e a Grade só na linha dele', async () => {
     const f = api({ [`GET /api/escalas/e-1/mes/${MES}/lote`]: { status: 200, corpo: mapa({}, { quantidade: 1, usadas: 0, fraseEsgotada: FRASE_DA_COTA }) }, 'POST /api/alocacoes/n-1/desfazer-escalada': { status: 200, corpo: { escalaId: 'e-1', mes: MES } } });
     abrir(`/grade?mes=${MES}`);
     await ligar();
@@ -194,9 +198,36 @@ describe('o lote na Grade (6.84)', () => {
     await userEvent.click(within(historico).getByRole('button', { name: /^Desfazer:/ }));
     await waitFor(() => expect(outra).toHaveAttribute('data-lote-estado', 'livre'));
     expect(screen.getByText(/Resta da cota: 1\./)).toBeInTheDocument();
-    expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(1);
-    // desfazer só lê a linha dele, e não a Grade inteira
+    // o mapa é lido uma vez ao fim do desfazer (devolve a cota, a vaga e a própria célula); a Grade, só a linha dele
+    await waitFor(() => expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(2));
     expect(chamadasA(f, LEITURA_DA_GRADE)).toBe(1);
+  });
+
+  // 6.279 (revisão): o mapa lido entre a escalada e o Desfazer já a traz ("Já está neste turno."); depois do Desfazer a célula tem de voltar a ficar livre, sem "Atualizar o mapa"
+  it('desfazer uma escalada que o mapa relido já mostrava devolve a célula, sem ficar "Já está neste turno."', async () => {
+    let escalada = false;
+    let desfeita = false;
+    const f = api({ 'POST /api/escalas/e-1/alocacoes': { status: 201, corpo: { alocacaoId: 'n-1' } }, 'POST /api/alocacoes/n-1/desfazer-escalada': { status: 200, corpo: { escalaId: 'e-1', mes: MES } } });
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => {
+      const url = String(entrada);
+      if (url.includes('/alocacoes') && (init?.method ?? 'GET') === 'POST') escalada = !url.includes('desfazer-escalada');
+      if (url.includes('desfazer-escalada')) desfeita = true;
+      if (!url.includes(`/api/escalas/e-1/mes/${MES}/lote`)) return original(entrada, init);
+      const aindaEscalada = escalada && !desfeita;
+      return new Response(JSON.stringify(mapa(aindaEscalada ? { [`ANDRADE|${dia(5)}`]: 'Já está neste turno.' } : {})), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    const c = await livre('ANDRADE', 5);
+    await userEvent.click(c);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
+    // o mapa é lido de novo no meio (Atualizar o mapa): agora ele traz a escalada
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Atualizar o mapa' }));
+    await waitFor(() => expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(2));
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Desfazer' }));
+    await userEvent.click(within(await screen.findByRole('complementary', { name: 'Feito neste lote' })).getByRole('button', { name: /^Desfazer:/ }));
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'livre'));
   });
 
   // 6.279: o mapa é lido uma vez por escolha; cada clique lê só a linha do militar, nem a Grade inteira nem o mapa
@@ -761,7 +792,7 @@ describe('o lote na Grade (6.84)', () => {
     expect(await celula('ANDRADE', 5)).toHaveAttribute('data-lote-estado', 'travada');
   });
 
-  // 6.279: a vaga de máximo 1 enche com a escalada do próprio lote; a tela a trava no dia e o Desfazer a solta, sem ler o mapa de novo
+  // 6.279: a vaga de máximo 1 enche com a escalada do próprio lote; a tela a trava no dia e o Desfazer, que lê o mapa de novo, a solta
   it('vaga de máximo 1 trava o mesmo dia com "<rótulo> já preenchido" depois da escalada, e o Desfazer solta', async () => {
     const f = apiDaVaga({ ...mapa(), vaga: { maximo: 1, ocupados: {} } }, { 'POST /api/alocacoes/n-1/desfazer-escalada': { status: 200, corpo: { escalaId: 'e-1', mes: MES } } });
     abrir(`/grade?mes=${MES}`);
@@ -777,11 +808,10 @@ describe('o lote na Grade (6.84)', () => {
     expect(mesmoDia).toHaveAttribute('title', 'Motorista, ABT já preenchido');
     // outro dia continua livre
     expect(await celula('BRAVO', 6)).toHaveAttribute('data-lote-estado', 'livre');
-    const leituras = pedidosDoMapa(f).length;
     await userEvent.click(within(faixa).getByRole('button', { name: 'Desfazer' }));
     await userEvent.click(within(await screen.findByRole('complementary', { name: 'Feito neste lote' })).getByRole('button', { name: /^Desfazer:/ }));
+    // o Desfazer lê o mapa de novo (o dele, com a vaga): a célula do mesmo dia volta a ficar livre
     await waitFor(() => expect(mesmoDia).toHaveAttribute('data-lote-estado', 'livre'));
-    expect(pedidosDoMapa(f)).toHaveLength(leituras);
   });
 
   it('o erro do mapa da vaga trava as células com a frase (a vaga saiu do mês)', async () => {
