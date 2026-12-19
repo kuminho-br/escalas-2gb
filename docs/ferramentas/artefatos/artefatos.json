@@ -9,7 +9,7 @@
         {
           "t": "Roadmap 2º GB",
           "u": "https://claude.ai/artifact/Ky5NfdZvajkjH71wX8tGz4",
-          "o": "As fases, as entregas na fila e o que espera o usuário, gerado do roadmap do repositório.",
+          "o": "As fases, a fila e o que espera o usuário, atualizado pela PLANEJAMENTO a cada PR mesclado (à mão, à parte do roadmap do repositório).",
           "dono": "PLANEJAMENTO",
           "sit": "em uso",
           "vale": "docs/superpowers/plans/2026-11-16-roadmap-migracao.md",
@@ -86,8 +86,8 @@
         {
           "t": "DER do banco",
           "u": "https://claude.ai/artifact/Gr9VQDcdAbYbqvuCrbm8Mx",
-          "o": "O diagrama entidade-relacionamento do banco, por bloco, gerado das migrações (até a 0121).",
-          "dono": "DOCUMENTAÇÃO",
+          "o": "O diagrama entidade-relacionamento do banco, por bloco, gerado das migrações com docs/ferramentas/der/gerar-der.mjs depois de cada migração aplicada (até a 0121).",
+          "dono": "PLANEJAMENTO (artefato) e DOCUMENTAÇÃO (docs/der/)",
           "sit": "em uso",
           "vale": "docs/der/LEIAME.md",
           "d": "2026-12-19",
