@@ -233,6 +233,29 @@ describe('o lote na Grade (6.84)', () => {
     await waitFor(() => expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(2));
   });
 
+  it('"Atualizar o mapa" relê o mapa e mostra o que outra pessoa lançou enquanto isso; só aparece no Escalar', async () => {
+    let outraPessoaLancou = false;
+    const f = api();
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => {
+      const url = String(entrada);
+      if (!url.includes(`/api/escalas/e-1/mes/${MES}/lote`)) return original(entrada, init);
+      return new Response(JSON.stringify(mapa(outraPessoaLancou ? { [`BRAVO|${dia(6)}`]: 'Já está neste turno.' } : {})), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    const bravo = await livre('BRAVO', 6);
+    expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(1);
+    outraPessoaLancou = true;
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Atualizar o mapa' }));
+    await waitFor(() => expect(bravo).toHaveAttribute('data-lote-estado', 'travada'));
+    expect(bravo).toHaveAttribute('title', 'Já está neste turno.');
+    expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(2);
+    // no Remover o mapa não é usado: o botão some
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    expect(within(faixa).queryByRole('button', { name: 'Atualizar o mapa' })).toBeNull();
+  });
+
   it('a recusa do servidor (a cota usada por outra pessoa) fica na faixa, trava a célula, entra no histórico como "Não gravado" e lê o mapa de novo', async () => {
     const f = api({ 'POST /api/escalas/e-1/alocacoes': { status: 409, corpo: { erro: FRASE_DA_COTA } } });
     abrir(`/grade?mes=${MES}`);

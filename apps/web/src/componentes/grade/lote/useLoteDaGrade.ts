@@ -406,6 +406,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     resta,
     aviso,
     historicoAberto,
+    atualizandoOMapa: mapas.some((m) => m.isFetching),
   };
   const tabela: LoteNaTabela | undefined = ligado ? { estado: estadoDaCelula, aoClicar, aoClicarNoBloco } : undefined;
   const plaquinhas: Plaquinha[] = (menu?.vagas ?? []).map((v) => ({ chave: `${v.guarnicaoId ?? 'sem'}|${v.funcaoId ?? 'sem'}`, texto: v.rotulo === 'sem função' ? 'Sem função' : v.rotulo, tracejada: v.guarnicaoId === null }));
@@ -418,6 +419,10 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     campos,
     tabela,
     menu: menu ? { nome: 'Escolher a vaga', ancora: menu.elemento, plaquinhas, carregando: menu.vagas === null, aoEscolher: escolherNoMenu, aoFechar: () => setMenu(null) } : null,
+    // 6.279: o mapa só é lido de novo quando se pede (ou quando o servidor recusa um clique)
+    atualizarOMapa: () => {
+      if (atual) void queryClient.invalidateQueries({ queryKey: ['lote', atual.escalaId] });
+    },
     alternarHistorico: () => setHistoricoAberto((v) => !v),
     historico: historicoAberto ? { itens: historico, ocupado: ocupadoDoHistorico, aviso: avisoDoHistorico, aoDesfazer: desfazerEste, aoDesfazerTudo: desfazerTudo, aoFechar: () => setHistoricoAberto(false) } : null,
   };
