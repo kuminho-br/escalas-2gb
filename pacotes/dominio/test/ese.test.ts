@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaveDaLinha, diferenca, esperadoNoEse, linhaDaChave, montarLinhas, type AlocacaoParaOEse, type LinhaDoEse } from '../src/ese.ts';
+import { chaveDaLinha, diferenca, esperadoNoEse, linhaDaChave, montarLinhas, ordenarLinhas, type AlocacaoParaOEse, type LinhaDoEse } from '../src/ese.ts';
 
 // 6.264.2: as regras puras da exportação para o ESE (o que vai, o que fica de fora, a diferença contra a última exportação). Dados fictícios.
 const completa = (id: string, extra: Partial<AlocacaoParaOEse> = {}): AlocacaoParaOEse => ({
@@ -103,5 +103,18 @@ describe('o esperado no ESE e a diferença', () => {
     const nova = linha({ funcao: 'MOTORISTA ACO' });
     const r = diferenca(new Set([chaveDaLinha(velha)]), [nova]);
     expect(r).toEqual({ incluir: [nova], tirar: [velha] });
+  });
+});
+
+describe('ordenarLinhas', () => {
+  it('ordena por dia, turno, grupo, lançamento, função e matrícula, sempre do mesmo jeito (pelo código dos caracteres)', () => {
+    const l = [linha({ dia: '2027-01-06' }), linha({ turno: '2º TURNO' }), linha({ funcao: 'CHEFE DE GRUPO' }), linha({ matricula: '1000000' }), linha()];
+    const ordenadas = ordenarLinhas(l);
+    expect(ordenadas.map((x) => `${x.dia} ${x.turno} ${x.funcao} ${x.matricula}`)).toEqual([
+      '2027-01-05 1º TURNO CHEFE DE GRUPO 1000011', '2027-01-05 1º TURNO MOTORISTA 1000000', '2027-01-05 1º TURNO MOTORISTA 1000011', '2027-01-05 2º TURNO MOTORISTA 1000011', '2027-01-06 1º TURNO MOTORISTA 1000011',
+    ]);
+    // a lista de entrada não é mudada, e ordenar de novo não muda nada
+    expect(l[0]!.dia).toBe('2027-01-06');
+    expect(ordenarLinhas(ordenadas)).toEqual(ordenadas);
   });
 });

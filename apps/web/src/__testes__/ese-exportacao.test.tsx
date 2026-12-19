@@ -207,4 +207,30 @@ describe('o histórico', () => {
     await waitFor(() => expect(f.mock.calls.some(([u]) => String(u).endsWith('/api/ese/exportacoes/x2?ensaio=nao'))).toBe(true));
     expect(chamadasA(f, `POST ${ESC}/ese/exportacoes`)).toBe(0);
   });
+
+  it('se o navegador não deixa copiar, o script aparece numa caixa (gerar de novo gravaria outra exportação)', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn(async () => { throw new DOMException('negado', 'NotAllowedError'); }) } });
+    const f = api({
+      [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item()] },
+      'GET /api/ese/exportacoes/x1': { status: 200, corpo: exportacao({ script: 'SCRIPT DO X1' }) },
+    });
+    abrirTela();
+    await userEvent.click(await screen.findByRole('button', { name: 'Exportar para o ESE' }));
+    const janela = await screen.findByRole('dialog');
+    await userEvent.click(await within(janela).findByRole('tab', { name: /Histórico/ }));
+    await userEvent.click(await within(janela).findByRole('button', { name: 'Copiar o script de novo' }));
+    expect(await within(janela).findByRole('textbox', { name: 'Script' })).toHaveValue('SCRIPT DO X1');
+    expect(chamadasA(f, `POST ${ESC}/ese/exportacoes`)).toBe(0);
+  });
+
+  it('a conferência lembra que, se o script parou no meio, se copia o mesmo script no Histórico', async () => {
+    api({
+      [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item()] },
+      [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ tipo: 'diferenca', incluir: 1, blocos: 1, tirar: 0, deFora: [], faltando: [], anterior: { em: '2027-01-02T13:00:00.000Z', por: 'SD FULANO', tipo: 'completa' } }) },
+    });
+    abrirTela();
+    await userEvent.click(await screen.findByRole('button', { name: 'Exportar para o ESE' }));
+    const janela = await screen.findByRole('dialog');
+    expect(await within(janela).findByText(/Se o script dela parou no meio, copie o mesmo script no Histórico/)).toBeInTheDocument();
+  });
 });

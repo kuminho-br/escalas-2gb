@@ -12,7 +12,7 @@ import {
   type MotivoDeForaDoEse,
   type TipoDeExportacaoDoEse,
 } from 'contratos';
-import { chaveDaLinha, diferenca, esperadoNoEse, montarLinhas, type AlocacaoParaOEse, type ExportacaoParaOEsperado, type LinhaDoEse } from 'dominio';
+import { chaveDaLinha, diferenca, esperadoNoEse, montarLinhas, ordenarLinhas, type AlocacaoParaOEse, type ExportacaoParaOEsperado, type LinhaDoEse } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { estadoDoMes, estadoParaAlterar } from '../escala/estado.ts';
@@ -189,8 +189,9 @@ export async function gravarExportacao(tx: Consulta, escalaId: string, unidadeId
   if (ensaio) return { id: ID_DO_ENSAIO, em: new Date().toISOString(), incluir: r.incluir, tirar: r.tirar };
   const { id, em } = (
     await tx.query<{ id: string; em: string }>(
-      `insert into ese_exportacao (escala_id, unidade_id, mes, tipo, estado_da_escala, feita_por, base_id, incluir, tirar)
-       values ($1, $2, $3::date, $4, $5, $6, $7, $8, $9)
+      // `clock_timestamp()` (e não o `now()` do começo da transação): a hora é a de depois da trava, então a ordem das exportações é a ordem em que elas se enxergaram
+      `insert into ese_exportacao (escala_id, unidade_id, mes, tipo, estado_da_escala, feita_em, feita_por, base_id, incluir, tirar)
+       values ($1, $2, $3::date, $4, $5, clock_timestamp(), $6, $7, $8, $9)
        returning id, to_char(feita_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as em`,
       [escalaId, unidadeId, mesParaData(mes), tipo, estado.estado, usuarioId, r.base.ultima?.id ?? null, r.incluir.length, r.tirar.length],
     )
@@ -239,5 +240,6 @@ export async function exportacaoGravada(c: Consulta, id: string): Promise<{ id: 
     )
   ).rows;
   const linha = ({ acao: _a, ...l }: (typeof linhas)[number]): LinhaDoEse => l;
-  return { ...e, incluir: linhas.filter((l) => l.acao === 'incluir').map(linha), tirar: linhas.filter((l) => l.acao === 'tirar').map(linha) };
+  // as linhas voltam na mesma ordem em que o script as agrupou: o número do bloco é o que se usa para retomar
+  return { ...e, incluir: ordenarLinhas(linhas.filter((l) => l.acao === 'incluir').map(linha)), tirar: ordenarLinhas(linhas.filter((l) => l.acao === 'tirar').map(linha)) };
 }

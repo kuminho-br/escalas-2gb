@@ -122,7 +122,11 @@ function Conferencia({ c }: { c: ConferenciaDoEse }) {
         {c.tipo === 'completa' ? `Vão ao ESE: ${plural(c.incluir, 'militar', 'militares')} em ${plural(c.blocos, 'bloco', 'blocos')}` : `Incluir: ${c.incluir} · Tirar à mão: ${c.tirar}`}
       </p>
       {c.tipo === 'diferenca' && c.incluir > 0 && <p className="-mt-2 text-apoio text-apagado">Os {plural(c.incluir, 'militar', 'militares')} a incluir ficam em {plural(c.blocos, 'bloco', 'blocos')}. A diferença supõe que o que a exportação anterior mandou tirar já foi tirado à mão no ESE.</p>}
-      {c.anterior && <p className="text-apagado">Última exportação: {quando(c.anterior.em)}{c.anterior.por ? `, por ${c.anterior.por}` : ''} ({NOME_DO_TIPO[c.anterior.tipo].toLowerCase()}).</p>}
+      {c.anterior && (
+        <p className="text-apagado">
+          Última exportação: {quando(c.anterior.em)}{c.anterior.por ? `, por ${c.anterior.por}` : ''} ({NOME_DO_TIPO[c.anterior.tipo].toLowerCase()}). Se o script dela parou no meio, copie o mesmo script no Histórico: gerar de novo não lança o que faltou.
+        </p>
+      )}
       {c.avisoDaCompleta && <p role="status" className="rounded-md bg-pendencia-fundo px-3 py-2 text-pendencia">{c.avisoDaCompleta}</p>}
       {foraTotal > 0 && (
         <div>
@@ -233,14 +237,26 @@ function useCopiarScript(area: React.RefObject<HTMLTextAreaElement | null>) {
 function ListaDoHistorico({ historico, erro, somenteLeitura = false, ensaio, aoMudarEnsaio }: { historico: ItemDoHistoricoDoEse[] | undefined; erro: unknown; somenteLeitura?: boolean; ensaio: boolean; aoMudarEnsaio: (v: boolean) => void }) {
   const avisar = useAviso();
   const [copiando, setCopiando] = useState<string | null>(null);
+  // o script que o navegador não deixou copiar sozinho: fica numa caixa para a pessoa copiar (gerar de novo não serve: grava outra exportação)
+  const [aMostrar, setAMostrar] = useState<string | null>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
   async function copiarDeNovo(id: string) {
     setCopiando(id);
+    setAMostrar(null);
+    let script: string;
     try {
-      const x = await lerExportacaoDoEse(id, ensaio);
-      await navigator.clipboard.writeText(x.script);
-      avisar({ texto: ensaio ? 'Script copiado, com o modo ensaio ligado.' : 'Script copiado, sem o modo ensaio.' });
+      script = (await lerExportacaoDoEse(id, ensaio)).script;
     } catch (e) {
-      avisar({ texto: e instanceof Error && e.name !== 'NotAllowedError' ? mensagemDe(e) : 'O navegador não deixou copiar sozinho. Gere o script de novo na aba Exportar e copie dali.', erro: true });
+      avisar({ texto: mensagemDe(e), erro: true });
+      setCopiando(null);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(script);
+      avisar({ texto: ensaio ? 'Script copiado, com o modo ensaio ligado.' : 'Script copiado, sem o modo ensaio.' });
+    } catch {
+      setAMostrar(script);
+      avisar({ texto: 'O navegador não deixou copiar sozinho. O script está na caixa abaixo: use Ctrl+C.', erro: true });
     } finally {
       setCopiando(null);
     }
@@ -286,6 +302,12 @@ function ListaDoHistorico({ historico, erro, somenteLeitura = false, ensaio, aoM
           ))}
         </tbody>
       </table>
+      {aMostrar !== null && (
+        <div className="mt-3 grid gap-1.5">
+          <label htmlFor="ese-script-copia" className="text-sm font-medium">Script</label>
+          <textarea ref={area} id="ese-script-copia" readOnly autoFocus value={aMostrar} rows={5} onFocus={(e) => e.currentTarget.select()} className="w-full rounded-controle border border-encaixe bg-superficie p-2 font-mono text-apoio" />
+        </div>
+      )}
     </div>
   );
 }

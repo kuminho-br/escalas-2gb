@@ -42,6 +42,14 @@ function motivoDeFora(a: AlocacaoParaOEse): MotivoDeFora | null {
 
 const ordem = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+/**
+ * A ordem das linhas (dia, turno, grupo, lançamento, função e matrícula), comparando os textos pelo código dos caracteres: a mesma em qualquer banco e em qualquer navegador. Os blocos do script nascem dela, e o número
+ * do bloco é o que o escalante usa para retomar: reler as linhas gravadas tem de dar os mesmos blocos, na mesma ordem.
+ */
+export function ordenarLinhas<T extends LinhaDoEse>(linhas: T[]): T[] {
+  return [...linhas].sort((x, y) => ordem(x.dia, y.dia) || ordem(x.turno, y.turno) || ordem(x.grupo, y.grupo) || ordem(x.lancamento, y.lancamento) || ordem(x.funcao, y.funcao) || ordem(x.matricula, y.matricula));
+}
+
 /** A chave de uma linha: todos os campos juntos (a mesma linha tem sempre a mesma chave). Volta à linha por `linhaDaChave`. */
 export const chaveDaLinha = (l: LinhaDoEse): string => JSON.stringify([l.dia, l.ome, l.pontoBase, l.grupo, l.lancamento, l.turno, l.categoria, l.funcao, l.matricula]);
 
@@ -67,8 +75,7 @@ export function montarLinhas(alocacoes: AlocacaoParaOEse[]): { linhas: (LinhaDoE
     const chave = chaveDaLinha(l);
     if (!linhas.has(chave)) linhas.set(chave, { ...l, alocacaoId: a.alocacaoId });
   }
-  const ordenadas = [...linhas.values()].sort((x, y) => ordem(x.dia, y.dia) || ordem(x.turno, y.turno) || ordem(x.grupo, y.grupo) || ordem(x.lancamento, y.lancamento) || ordem(x.funcao, y.funcao) || ordem(x.matricula, y.matricula));
-  return { linhas: ordenadas, deFora };
+  return { linhas: ordenarLinhas([...linhas.values()]), deFora };
 }
 
 /** O que uma exportação mandou: a completa mandou tudo a incluir; a diferença, o que mudou (e a lista do que o escalante devia tirar à mão). */

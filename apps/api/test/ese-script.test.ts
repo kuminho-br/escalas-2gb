@@ -43,10 +43,10 @@ describe('o script do Console do ESE', () => {
     // parou na tela de confirmação, com os dois militares do bloco 1
     expect(p.janela.document.getElementById('confirmacao').style.display).toBe('');
     expect(p.janela.document.querySelectorAll('#tabela tr')).toHaveLength(3);
-    expect(p.janela.sessionStorage.getItem('ese-2gb:e-teste:ultimo-bloco')).toBeNull();
+    expect(p.janela.localStorage.getItem('ese-2gb:e-teste:ultimo-bloco')).toBeNull();
   });
 
-  it('sem ensaio: os dois blocos são confirmados, na ordem, e o sessionStorage guarda o último', async () => {
+  it('sem ensaio: os dois blocos são confirmados, na ordem, e o localStorage guarda o último', async () => {
     const p = abrir();
     await rodar(p, gerarScript(DOIS_BLOCOS, opcoes()));
     expect(p.erros).toEqual([]);
@@ -54,14 +54,14 @@ describe('o script do Console do ESE', () => {
     expect(p.janela.__gravados[0]).toMatchObject({ bloco: { grupo: 'INCÊNDIO', lanc: 'UNIDADE TÁTICA DE INCÊNDIO', turno: '1º TURNO - 08:00 às 20:00', dia: '05/01/2027' } });
     expect(p.janela.__gravados[0].militares).toEqual([{ matricula: '1000011', categoria: 'PRONTO', funcao: 'MOTORISTA' }, { matricula: '1000022', categoria: 'PRONTO', funcao: 'CHEFE DE GRUPO' }]);
     expect(p.janela.__gravados[1]).toMatchObject({ bloco: { turno: '2º TURNO - 20:00 às 08:00', dia: '06/01/2027' } });
-    expect(p.janela.sessionStorage.getItem('ese-2gb:e-teste:ultimo-bloco')).toBe('2');
+    expect(p.janela.localStorage.getItem('ese-2gb:e-teste:ultimo-bloco')).toBe('2');
     expect(p.info).toContain('Pronto: 2 blocos lançados.');
     expect(p.info.some((t) => t.startsWith('Bloco 1 de 2 (05/01, 1º TURNO - 08:00 às 20:00, INCÊNDIO › UNIDADE TÁTICA DE INCÊNDIO)'))).toBe(true);
   });
 
   it('rodado de novo, continua do bloco seguinte ao último confirmado', async () => {
     const p = abrir();
-    p.janela.sessionStorage.setItem('ese-2gb:e-teste:ultimo-bloco', '1');
+    p.janela.localStorage.setItem('ese-2gb:e-teste:ultimo-bloco', '1');
     await rodar(p, gerarScript(DOIS_BLOCOS, opcoes()));
     expect(p.janela.__gravados).toHaveLength(1);
     expect(p.janela.__gravados[0].bloco.dia).toBe('06/01/2027');
@@ -93,7 +93,82 @@ describe('o script do Console do ESE', () => {
     expect(p.tabelas).toHaveLength(1);
     expect(JSON.stringify(p.tabelas[0])).toContain('1000011');
     expect(p.erros[0]).toContain('a tela "Confirmar Inclusão" não bate com o bloco. Nada foi confirmado. Retome do bloco 1.');
-    expect(p.janela.sessionStorage.getItem('ese-2gb:e-teste:ultimo-bloco')).toBeNull();
+    expect(p.janela.localStorage.getItem('ese-2gb:e-teste:ultimo-bloco')).toBeNull();
+  });
+
+  it('o script do ensaio leva só o primeiro bloco e nem tem o código de confirmar: mudar o ENSAIO dele não o faz gravar', async () => {
+    const script = gerarScript(DOIS_BLOCOS, opcoes({ ensaio: true }));
+    expect(script).not.toMatch(/localStorage\.setItem|CHAVE_CONFIRMANDO, String/);
+    const p = abrir();
+    await rodar(p, script.replace('var ENSAIO = true;', 'var ENSAIO = false;'));
+    expect(p.janela.__gravados).toEqual([]);
+    expect(p.janela.localStorage.getItem('ese-2gb:e-teste:ultimo-bloco')).toBeNull();
+    expect(p.janela.document.querySelectorAll('#tabela tr')).toHaveLength(3);
+    // o script de verdade tem o código
+    expect(gerarScript(DOIS_BLOCOS, opcoes())).toMatch(/localStorage\.setItem\(CHAVE_DO_PROGRESSO/);
+  });
+
+  it('a tela que não avança para a confirmação para com a mensagem do bloco; a que não volta depois de confirmar pede a conferência no ESE e trava o seguinte', async () => {
+    const p = abrir();
+    p.janela.__naoAvanca = true;
+    await rodar(p, gerarScript(DOIS_BLOCOS, opcoes()));
+    expect(p.erros[0]).toContain('a tela "Confirmar Inclusão" não apareceu.');
+    expect(p.janela.__gravados).toEqual([]);
+
+    const q = abrir();
+    q.janela.__naoVolta = true;
+    const script = gerarScript(DOIS_BLOCOS, opcoes());
+    await rodar(q, script);
+    expect(q.erros[0]).toContain('depois de confirmar, a tela de Inclusão não voltou. Veja no ESE se o bloco 1 foi gravado: se foi, mude COMECAR_NO_BLOCO para 2; se não, para 1.');
+    expect(q.janela.localStorage.getItem('ese-2gb:e-teste:confirmando-bloco')).toBe('1');
+    expect(q.janela.localStorage.getItem('ese-2gb:e-teste:ultimo-bloco')).toBeNull();
+    // colar de novo (a tela voltou à Inclusão): o script não segue sozinho, pede a conferência
+    q.janela.__naoVolta = false;
+    q.janela.__pendentes = [];
+    q.janela.document.getElementById('confirmacao').style.display = 'none';
+    q.janela.document.getElementById('inclusao').style.display = '';
+    q.erros.length = 0;
+    await rodar(q, script);
+    expect(q.erros[0]).toContain('O bloco 1 foi mandado confirmar, mas o script não viu a tela de Inclusão voltar.');
+    expect(q.janela.__gravados).toHaveLength(1);
+    // escolhido de onde seguir, vai (o bloco 1 já está no ESE: segue do 2)
+    await rodar(q, script.replace('var COMECAR_NO_BLOCO = 1;', 'var COMECAR_NO_BLOCO = 2;'));
+    expect(q.janela.__gravados).toHaveLength(2);
+    expect(q.janela.__gravados[1].bloco.dia).toBe('06/01/2027');
+  });
+
+  it('com a tela de confirmação aberta, o script não começa: pede para voltar à Inclusão', async () => {
+    const p = abrir();
+    p.janela.document.getElementById('inclusao').style.display = 'none';
+    p.janela.document.getElementById('confirmacao').style.display = '';
+    await rodar(p, gerarScript(DOIS_BLOCOS, opcoes()));
+    expect(p.erros[0]).toContain('Estou na tela "Confirmar Inclusão". Volte à tela de Inclusão');
+    expect(p.janela.__gravados).toEqual([]);
+  });
+
+  it('COMECAR_NO_BLOCO manda começar do bloco pedido', async () => {
+    const p = abrir();
+    await rodar(p, gerarScript(DOIS_BLOCOS, opcoes()).replace('var COMECAR_NO_BLOCO = 1;', 'var COMECAR_NO_BLOCO = 2;'));
+    expect(p.janela.__gravados).toHaveLength(1);
+    expect(p.janela.__gravados[0].bloco.dia).toBe('06/01/2027');
+  });
+
+  it('o script não escreve num campo escondido que tenha o mesmo rótulo de um campo da tela', async () => {
+    const p = abrir();
+    const doc = p.janela.document;
+    doc.body.insertAdjacentHTML('afterbegin', '<p><span>Matrícula</span><input type="' + 'hi' + 'dden" id="oculto" value="intacto"></p>');
+    await rodar(p, gerarScript([linha()], opcoes()));
+    expect(p.erros).toEqual([]);
+    expect(doc.getElementById('oculto').value).toBe('intacto');
+    expect(p.janela.__gravados).toHaveLength(1);
+  });
+
+  it('uma tela escondida não conta como "na tela": a confirmação só vale quando aparece', async () => {
+    // o título "Confirmar Inclusão" está no DOM o tempo todo (escondido): a espera só passa quando a tela de verdade aparece
+    const p = abrir();
+    p.janela.__naoAvanca = true;
+    await rodar(p, gerarScript([linha()], opcoes()));
+    expect(p.erros[0]).toContain('não apareceu');
   });
 
   it.each([['Excluir'], ['Apagar'], ['Remover'], ['Deletar'], ['EXCLUÍR tudo'], ['remóver'], ['apagár']])('um botão "%s" no caminho nunca é clicado', async (texto) => {

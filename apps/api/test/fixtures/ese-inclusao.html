@@ -56,19 +56,28 @@
     window.__pendentes.push({ matricula: $('f-mat').value, categoria: $('f-cat').selectedOptions[0].textContent, funcao: $('f-func').selectedOptions[0].textContent });
     $('f-mat').value = '';
   });
+  window.__naoAvanca = false;
+  window.__naoVolta = false;
+  // as telas trocam depois do clique, como a página de verdade (a espera do script é de verdade)
   $('b-incluir').addEventListener('click', () => {
-    const linhas = window.__confirmacaoAdulterada ? window.__pendentes.slice(1) : window.__pendentes;
-    $('tabela').innerHTML = '<tr><th>Matrícula</th><th>Categoria</th><th>Função Operacional</th></tr>' + linhas.map((l) => '<tr><td>' + l.matricula + '</td><td>' + l.categoria + '</td><td>' + l.funcao + '</td></tr>').join('');
-    $('inclusao').style.display = 'none';
-    $('confirmacao').style.display = '';
+    if (window.__naoAvanca) return;
+    setTimeout(() => {
+      const linhas = window.__confirmacaoAdulterada ? window.__pendentes.slice(1) : window.__pendentes;
+      $('tabela').innerHTML = '<tr><th>Matrícula</th><th>Categoria</th><th>Função Operacional</th></tr>' + linhas.map((l) => '<tr><td>' + l.matricula + '</td><td>' + l.categoria + '</td><td>' + l.funcao + '</td></tr>').join('');
+      $('inclusao').style.display = 'none';
+      $('confirmacao').style.display = '';
+    }, 30);
   });
   $('b-confirmar').addEventListener('click', () => {
+    if (window.__naoVolta) { window.__gravados.push({ semVolta: true }); return; }
     window.__gravados.push({ bloco: { ome: $('f-ome').selectedOptions[0].textContent, pb: $('f-pb').selectedOptions[0].textContent, grupo: $('f-grupo').selectedOptions[0].textContent, lanc: $('f-lanc').selectedOptions[0].textContent, turno: $('f-turno').selectedOptions[0].textContent, dia: $('f-dia').value }, militares: window.__pendentes.slice() });
     window.__pendentes = [];
-    $('confirmacao').style.display = 'none';
-    $('inclusao').style.display = '';
-    ['f-pb', 'f-grupo', 'f-lanc', 'f-func'].forEach((id) => preencher($(id), []));
-    $('f-ome').value = '';
+    setTimeout(() => {
+      $('confirmacao').style.display = 'none';
+      $('inclusao').style.display = '';
+      ['f-pb', 'f-grupo', 'f-lanc', 'f-func'].forEach((id) => preencher($(id), []));
+      $('f-ome').value = '';
+    }, 30);
   });
 </script>
 </body>

@@ -324,6 +324,21 @@ describe('o modo ensaio', () => {
 });
 
 describe('o histórico e o script gravado', () => {
+  it('o script copiado de novo traz os mesmos blocos na mesma ordem (o número do bloco serve para retomar)', async () => {
+    const e = await novaEscala('Mesma ordem');
+    const ms = await Promise.all(['OA', 'OB', 'OC', 'OD'].map((n) => novoMilitar(n)));
+    await alocar(e, ms[0]!, 24, { funcao_id: funcaoCombatente });
+    await alocar(e, ms[1]!, 22);
+    await alocar(e, ms[2]!, 23);
+    await alocar(e, ms[3]!, 22, { funcao_id: funcaoCombatente });
+    const x: ExportacaoDoEse = await (await exportar(e, 'completa')).json();
+    const de: ExportacaoDoEse = await (await api.pedir('escalante', 'GET', `/api/ese/exportacoes/${x.id}?ensaio=nao`)).json();
+    expect(de.incluir).toEqual(x.incluir);
+    const blocos = (script: string) => JSON.parse(/var BLOCOS = (.*);/.exec(script)![1]!).map((b: { dia: string; militares: unknown[] }) => `${b.dia}:${b.militares.length}`);
+    expect(blocos(de.script)).toEqual(blocos(x.script));
+    expect(blocos(x.script)).toEqual([`${dia(22)}:2`, `${dia(23)}:1`, `${dia(24)}:1`]);
+  });
+
   it('a exportação gravada devolve as mesmas linhas e o script; o ensaio vem ligado e se desliga com ?ensaio=nao', async () => {
     const e = await novaEscala('Script gravado');
     await alocar(e, await novoMilitar('SG'), 18);
