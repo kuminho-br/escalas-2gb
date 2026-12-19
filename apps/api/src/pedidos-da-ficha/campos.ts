@@ -12,14 +12,14 @@ type Linha = {
   nome_completo: string | null; nome_guerra: string; sexo: 'M' | 'F' | null; telefone: string | null; email: string | null; email_pessoal: string | null;
   nascimento_dia: number | null; nascimento_mes: number | null; nascimento_ano: number | null; cpf: string | null; rg_funcional: string | null;
   cep: string | null; logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null;
-  motorista: boolean; cnh: string[];
+  motorista: boolean; cnh: string[]; voluntario_pjes: boolean;
 };
 
 /** O que a ficha tem agora de cada campo do pedido, no formato do pedido (o nascimento `{ dia, mes, ano }`, o endereço inteiro, a CNH em ordem). */
 export async function valoresDaFicha(c: Consulta, militarId: string): Promise<Record<string, Json>> {
   const m = (await c.query<Linha>(
     `select nome_completo, nome_guerra, sexo, telefone, email, email_pessoal, nascimento_dia, nascimento_mes, nascimento_ano, cpf, rg_funcional,
-            cep, logradouro, numero, complemento, bairro, cidade, uf, motorista, cnh
+            cep, logradouro, numero, complemento, bairro, cidade, uf, motorista, cnh, voluntario_pjes
        from militar where id = $1`,
     [militarId],
   )).rows[0];
@@ -37,6 +37,7 @@ export async function valoresDaFicha(c: Consulta, militarId: string): Promise<Re
     endereco: { cep: m.cep, logradouro: m.logradouro, numero: m.numero, complemento: m.complemento, bairro: m.bairro, cidade: m.cidade, uf: m.uf },
     motorista: m.motorista,
     cnh: [...m.cnh].sort(),
+    voluntarioPjes: m.voluntario_pjes,
   };
 }
 

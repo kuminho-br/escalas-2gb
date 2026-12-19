@@ -157,12 +157,12 @@ describe('o pedido do militar na ficha (GET /militares/:id/pedido-da-ficha)', ()
     await pedirAtualizacao(p, [{ secao: 'habilitacoes', campo: 'motorista', valor: true }, { secao: 'contato', campo: 'telefone', valor: '(81) 98888-2222' }]);
     const peloPeculio = await doMilitar(cleo, p.militarId);
     expect(peloPeculio.status).toBe(200);
-    expect(peloPeculio.corpo.podeDecidir).toEqual({ identificacao: true, contato: true, dados_pessoais: true, habilitacoes: true });
+    expect(peloPeculio.corpo.podeDecidir).toEqual({ identificacao: true, contato: true, dados_pessoais: true, habilitacoes: true, voluntariado: true });
     expect(peloPeculio.corpo.pedido!.campos.map((c) => [c.campo, c.situacao]).sort()).toEqual([['motorista', 'pendente'], ['telefone', 'pendente']]);
     expect(peloPeculio.corpo.pedido!.situacao).toBe('aguardando');
     // as Escalas veem o pedido, mas só decidem as habilitações
     const pelasEscalas = await doMilitar(dina, p.militarId);
-    expect(pelasEscalas.corpo.podeDecidir).toEqual({ identificacao: false, contato: false, dados_pessoais: false, habilitacoes: true });
+    expect(pelasEscalas.corpo.podeDecidir).toEqual({ identificacao: false, contato: false, dados_pessoais: false, habilitacoes: true, voluntariado: false });
     expect(pelasEscalas.corpo.pedido!.campos).toHaveLength(2);
   });
 

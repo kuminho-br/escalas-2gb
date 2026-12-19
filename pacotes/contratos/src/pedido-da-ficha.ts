@@ -1,9 +1,10 @@
 // O pedido de atualização da própria ficha (6.116): o militar edita, em "Minha ficha", as seções que a unidade liberou e envia "Pedir atualização"; quem cuida do Pecúlio aprova ou recusa campo a
-// campo na tela "Atualizações pedidas". O campo aprovado vale na hora. A matrícula, a lotação, a situação e o voluntariado PJES nunca entram no pedido.
+// campo na tela "Atualizações pedidas". O campo aprovado vale na hora. A matrícula, a lotação e a situação nunca entram no pedido. O voluntário PJES entra desde a 6.272 (seção "Voluntariado"): o militar só diz sim ou não, e a SP aprova e preenche o número do processo.
 import { z } from 'zod';
+import { ProcessoDoVoluntariado } from './militares.ts';
 
 /** As seções da ficha que podem ser liberadas para o militar pedir. */
-export const SECOES_DO_PEDIDO = ['identificacao', 'contato', 'dados_pessoais', 'habilitacoes'] as const;
+export const SECOES_DO_PEDIDO = ['identificacao', 'contato', 'dados_pessoais', 'habilitacoes', 'voluntariado'] as const;
 export const SecaoDoPedido = z.enum(SECOES_DO_PEDIDO);
 export type SecaoDoPedido = z.infer<typeof SecaoDoPedido>;
 export const NOME_DA_SECAO: Record<SecaoDoPedido, string> = {
@@ -11,12 +12,13 @@ export const NOME_DA_SECAO: Record<SecaoDoPedido, string> = {
   contato: 'Contato',
   dados_pessoais: 'Dados pessoais',
   habilitacoes: 'Habilitações',
+  voluntariado: 'Voluntariado',
 };
 /** As seções que vêm liberadas quando nenhuma unidade (nem a de cima) configurou. */
 export const SECOES_LIBERADAS_POR_PADRAO: readonly SecaoDoPedido[] = SECOES_DO_PEDIDO;
 
 /**
- * Os campos de cada seção: os que o militar pode pedir (nome completo, nome de guerra e sexo; telefone e e-mails; nascimento, CPF, RG funcional e o endereço inteiro; motorista e CNH). O posto, a
+ * Os campos de cada seção: os que o militar pode pedir (nome completo, nome de guerra e sexo; telefone e e-mails; nascimento, CPF, RG funcional e o endereço inteiro; motorista e CNH; o voluntário PJES, sim ou não). O posto, a
  * antiguidade, a função e o abono de permanência são do Pecúlio (vêm de boletim), e o comportamento também: não entram.
  */
 export const CAMPOS_DA_SECAO: Record<SecaoDoPedido, readonly string[]> = {
@@ -24,6 +26,7 @@ export const CAMPOS_DA_SECAO: Record<SecaoDoPedido, readonly string[]> = {
   contato: ['telefone', 'email', 'emailPessoal'],
   dados_pessoais: ['nascimento', 'cpf', 'rgFuncional', 'endereco'],
   habilitacoes: ['motorista', 'cnh'],
+  voluntariado: ['voluntarioPjes'],
 };
 /** O nome de cada campo nas telas. */
 export const NOME_DO_CAMPO: Record<string, string> = {
@@ -39,6 +42,7 @@ export const NOME_DO_CAMPO: Record<string, string> = {
   endereco: 'Endereço',
   motorista: 'No quadro de motoristas',
   cnh: 'CNH',
+  voluntarioPjes: 'Voluntário PJES',
 };
 
 export const MSG_SECAO_NAO_EDITAVEL = 'Esta parte da ficha não pode ser pedida.';
@@ -62,7 +66,7 @@ export const MSG_PEDIDO_MUDOU = 'O militar mudou o pedido. Confira o valor novo 
  * A decisão de um campo leva o valor que a tela mostrava (`valor`): se o militar mudou o pedido enquanto a pessoa olhava a fila, o servidor recusa (409, `MSG_PEDIDO_MUDOU`) em vez de decidir um valor
  * que ela não viu.
  */
-export const AprovacaoDeCampoDoPedido = z.object({ valor: z.json() }).strict();
+export const AprovacaoDeCampoDoPedido = z.object({ valor: z.json(), /** 6.272: o número do processo do voluntário PJES, que a SP preenche ao aprovar "sim" (só vale nesse campo) */ processo: ProcessoDoVoluntariado.nullable().optional() }).strict();
 export type AprovacaoDeCampoDoPedido = z.infer<typeof AprovacaoDeCampoDoPedido>;
 /** A recusa de um campo: o motivo é obrigatório, e leva o valor que a tela mostrava, como a aprovação. */
 export const RecusaDeCampoDoPedido = z.object({ motivo: z.string().trim().min(1, 'Diga o motivo da recusa.').max(300, 'Use no máximo 300 caracteres.'), valor: z.json() }).strict();
