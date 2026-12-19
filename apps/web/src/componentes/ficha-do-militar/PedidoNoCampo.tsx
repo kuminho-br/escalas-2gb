@@ -2,10 +2,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { CampoDoPedido } from 'contratos';
 import { Check, Search, UserCheck, UserMinus, X } from 'lucide-react';
 import { useState } from 'react';
-import { mensagemDe } from '@/api/cliente';
+import { camposDe, mensagemDe } from '@/api/cliente';
 import { assumirAnalise, decidirCampo, largarAnalise } from '@/api/pedidos-da-ficha';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { Campo } from '@/componentes/Campo';
+import { AprovarComProcesso, pedeProcesso } from '@/componentes/pedido-da-ficha/AprovarComProcesso';
 import { SeloDoEstado } from '@/componentes/pedido-da-ficha/SeloDoEstado';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
@@ -25,6 +26,9 @@ export function PedidoNoCampo({ campo, militarId, podeDecidir, souEu }: { campo:
   const avisar = useAviso();
   const nome = nomeDoCampo(campo.campo);
   const [recusando, setRecusando] = useState(false);
+  // 6.272: o "sim" do voluntário PJES pede o número do processo antes de aprovar
+  const [aprovando, setAprovando] = useState(false);
+  const [erroDoProcesso, setErroDoProcesso] = useState<string | undefined>();
   const [motivo, setMotivo] = useState('');
   const [erroDoMotivo, setErroDoMotivo] = useState<string | undefined>();
   const [erro, setErro] = useState<string | null>(null);
@@ -37,19 +41,26 @@ export function PedidoNoCampo({ campo, militarId, podeDecidir, souEu }: { campo:
     void queryClient.invalidateQueries({ queryKey: ['militar', militarId] });
     void queryClient.invalidateQueries({ queryKey: ['pedidos-da-ficha'] });
   };
-  const decidir = travar(async (acao: 'aprovar' | 'recusar') => {
+  const decidir = travar(async (acao: 'aprovar' | 'recusar', processo?: string) => {
     setErro(null);
     setErroDoMotivo(undefined);
+    setErroDoProcesso(undefined);
     if (acao === 'recusar' && !motivo.trim()) {
       setErroDoMotivo('Diga o motivo da recusa.');
       return;
     }
     try {
-      await decidirCampo(campo.id, acao, campo.pedido, motivo.trim());
+      await decidirCampo(campo.id, acao, campo.pedido, motivo.trim(), processo);
       avisar({ texto: acao === 'aprovar' ? `${nome} aprovado. Já vale na ficha.` : `${nome} recusado. O militar vê o motivo na ficha.` });
       setRecusando(false);
+      setAprovando(false);
     } catch (e) {
-      setErro(mensagemDe(e));
+      const doProcesso = camposDe(e).processo;
+      if (aprovando && doProcesso) setErroDoProcesso(doProcesso);
+      else {
+        setAprovando(false);
+        setErro(mensagemDe(e));
+      }
     }
     atualizar();
   });
@@ -77,6 +88,8 @@ export function PedidoNoCampo({ campo, militarId, podeDecidir, souEu }: { campo:
       </SeloDoEstado>
       {!podeDecidir ? (
         <p className="text-apoio text-apagado">Quem cuida do Pecúlio decide.</p>
+      ) : aprovando ? (
+        <AprovarComProcesso inicial={campo.processoAtual ?? null} erro={erroDoProcesso} ocupado={salvando} aoConfirmar={(processo) => void decidir('aprovar', processo)} aoVoltar={() => { setAprovando(false); setErroDoProcesso(undefined); }} />
       ) : recusando ? (
         <form onSubmit={(e) => { e.preventDefault(); void decidir('recusar'); }} className="grid w-full gap-1.5">
           <Campo id={`motivo-${campo.id}`} rotulo={`Motivo da recusa de ${nome}`} erro={erroDoMotivo}>
@@ -90,7 +103,7 @@ export function PedidoNoCampo({ campo, militarId, podeDecidir, souEu }: { campo:
         </form>
       ) : (
         <div className="flex flex-wrap gap-1.5">
-          <Button type="button" size="sm" className={PEQUENO} disabled={salvando} aria-label={`Aprovar o pedido de ${nome}`} onClick={() => void decidir('aprovar')}>
+          <Button type="button" size="sm" className={PEQUENO} disabled={salvando} aria-label={`Aprovar o pedido de ${nome}`} onClick={() => (pedeProcesso(campo) ? setAprovando(true) : void decidir('aprovar'))}>
             <Check aria-hidden className="size-3.5" strokeWidth={2} />
             Aprovar
           </Button>

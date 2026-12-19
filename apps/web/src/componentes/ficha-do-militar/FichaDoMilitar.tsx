@@ -149,7 +149,7 @@ export function FichaDoMilitar({ ficha, eu, modulo, voltarPara, voltarBusca, vol
               {doPeculio('contato', <Contato key={`c-${ficha.id}`} ficha={ficha} />, pedidoDe('contato'))}
               {comDadosPessoais && doPeculio('dados_pessoais', <DadosPessoais key={`d-${ficha.id}`} ficha={ficha} />, pedidoDe('dados_pessoais'))}
               {secao('habilitacoes', <Motorista key={`m-${ficha.id}`} ficha={ficha} />, habilitacoesPode, 'as Escalas e o Pecúlio', pedidoDe('habilitacoes'))}
-              <div id="pf-sec-voluntariado" className="scroll-mt-3"><Voluntariado key={`v-${ficha.id}`} ficha={ficha} /></div>
+              <div id="pf-sec-voluntariado" className="scroll-mt-3"><Voluntariado key={`v-${ficha.id}`} ficha={ficha} pedido={pedidoDe('voluntariado')} /></div>
               <div id="pf-sec-situacao" className="scroll-mt-3"><Rastreio key={`r-${ficha.id}`} ficha={ficha} unidadeId={eu.unidade.id} /></div>
               {peculio && doPeculio('comportamento', <Comportamento key={`p-${ficha.id}`} ficha={ficha} />)}
               <div id="pf-sec-afastamentos" className="scroll-mt-3"><Afastamentos key={`a-${ficha.id}`} ficha={ficha} /></div>
@@ -164,4 +164,4 @@ export function FichaDoMilitar({ ficha, eu, modulo, voltarPara, voltarBusca, vol
   );
 }
 
-const SECOES_DO_AVISO: SecaoDoPedido[] = ['identificacao', 'contato', 'dados_pessoais', 'habilitacoes'];
+const SECOES_DO_AVISO: SecaoDoPedido[] = ['identificacao', 'contato', 'dados_pessoais', 'habilitacoes', 'voluntariado'];

@@ -17,6 +17,7 @@ const MSG_JA_DECIDIDO = 'Este campo já foi decidido.';
 const MSG_CAMPO_NAO_ACHADO = 'Campo do pedido não encontrado.';
 const MSG_CAMPO_NAO_E_SEU = 'Este campo não é do seu pedido.';
 const MSG_AINDA_NAO_DECIDIDO = 'Este campo ainda não foi decidido.';
+const MSG_PROCESSO_DO_VOLUNTARIADO = 'Escreva o número do processo.';
 const MSG_UNIDADE = 'Unidade não encontrada.';
 /** As mensagens do banco para a gravação de um campo aprovado (a matrícula não entra: ela nunca é pedida). */
 const MSG_DO_BANCO = { '23505': 'Já existe um cadastro com esse valor.', '23503': 'Não dá para gravar: o cadastro já está em uso.' };
@@ -103,6 +104,8 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
     // a decisão leva o valor que a tela mostrava: se o militar mudou o pedido enquanto a pessoa olhava a fila, ela não decide o que não viu
     let valorVisto: Json;
     let motivo: string | null = null;
+    // 6.272: o número do processo que a SP preenche ao aprovar o "sim" do voluntário PJES
+    let processoDoVoluntariado: string | null = null;
     if (acao === 'recusar') {
       const corpo = await lerCorpo(c, RecusaDeCampoDoPedido);
       if (!corpo.ok) return corpo.resposta;
@@ -112,6 +115,7 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
       const corpo = await lerCorpo(c, AprovacaoDeCampoDoPedido);
       if (!corpo.ok) return corpo.resposta;
       valorVisto = corpo.dados.valor as Json;
+      processoDoVoluntariado = corpo.dados.processo ?? null;
     }
     let edicao: EdicaoMilitar = {};
     try {
@@ -127,8 +131,12 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
         if (linha.situacao !== 'pendente') throw new RecusaDoPedido(409, { erro: MSG_JA_DECIDIDO });
         if (!iguais(valorVisto, linha.valor_pedido)) throw new RecusaDoPedido(409, { erro: MSG_PEDIDO_MUDOU });
         if (acao === 'aprovar') {
-          edicao = { [linha.campo]: linha.valor_pedido } as EdicaoMilitar;
+          // o voluntário PJES: "sim" pede o número do processo (a SP o preenche aqui); "não" não mexe nele. O aprovado vale na hora e sai "Conferido" por quem aprovou (a edição da ficha desmarca o Conferido, e a marca volta logo depois)
+          const doVoluntariado = linha.campo === 'voluntarioPjes';
+          if (doVoluntariado && linha.valor_pedido === true && !processoDoVoluntariado) throw new RecusaDoPedido(400, { erro: MSG_PROCESSO_DO_VOLUNTARIADO, campos: { processo: MSG_PROCESSO_DO_VOLUNTARIADO } });
+          edicao = (doVoluntariado && linha.valor_pedido === true ? { voluntarioPjes: true, voluntarioPjesProcesso: processoDoVoluntariado } : { [linha.campo]: linha.valor_pedido }) as EdicaoMilitar;
           await aplicarEdicaoDaFicha(tx, achado.militar_id, edicao);
+          if (doVoluntariado) await tx.query('update militar set voluntario_pjes_conferido = true, voluntario_pjes_conferido_por = $2, voluntario_pjes_conferido_em = now() where id = $1', [achado.militar_id, c.get('usuarioId')]);
         }
         await tx.query(
           `update pedido_campo set situacao = $2, motivo = $3, decidido_por = $4, decidido_em = now(), analisando_por = null, analisando_desde = null where id = $1`,

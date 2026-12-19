@@ -31,7 +31,7 @@ const FICHA: MinhaFicha = {
   abonoPermanencia: false,
 };
 
-const TODAS: SecaoDoPedido[] = ['identificacao', 'contato', 'dados_pessoais', 'habilitacoes'];
+const TODAS: SecaoDoPedido[] = ['identificacao', 'contato', 'dados_pessoais', 'habilitacoes', 'voluntariado'];
 const SEM_PEDIDO: MeuPedidoDaFicha = { secoesEditaveis: TODAS, aguardando: null, ultimo: null, analisadoNaoVisto: false };
 const PEDIR = 'POST /api/eu/ficha/pedido';
 const ENVIADO: PedidoDaFicha = { id: 'p1', situacao: 'aguardando', pedidoEm: '2026-12-06', concluidoEm: null, campos: [] };
@@ -73,7 +73,7 @@ describe('Minha ficha: a ficha para consulta (6.127, 1A e 2B)', () => {
     expect(screen.queryAllByRole('combobox')).toHaveLength(0);
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Pedir atualização' })).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Editar' })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: 'Editar' })).toHaveLength(5);
     expect(identificacao.getByText('Nome completo').nextSibling).toHaveTextContent('João da Silva Andrade');
     expect(identificacao.getByText('Nome de guerra').nextSibling).toHaveTextContent('ANDRADE');
     expect(identificacao.getByText('Sexo').nextSibling).toHaveTextContent('Masculino');
@@ -93,16 +93,16 @@ describe('Minha ficha: a ficha para consulta (6.127, 1A e 2B)', () => {
     for (const t of ['Matrícula', '100001-1', '1ª SB', 'Pronto, equipe Alfa', 'Ativa', 'Comportamento bom']) expect(quem.getByText(t), t).toBeInTheDocument();
   });
 
-  it('duas colunas: "O que você pode pedir" (as quatro seções) e "Só consulta" (a Situação funcional, com tudo o que vem do Pecúlio, e a Senha)', async () => {
+  it('duas colunas: "O que você pode pedir" (as cinco seções) e "Só consulta" (a Situação funcional, com tudo o que vem do Pecúlio, e a Senha)', async () => {
     api();
     abrir('/minha-ficha');
     const pede = within(await screen.findByRole('group', { name: 'O que você pode pedir' }));
-    for (const t of ['Identificação', 'Contato', 'Dados pessoais', 'Habilitações']) expect(pede.getByRole('region', { name: t }), t).toBeInTheDocument();
+    for (const t of ['Identificação', 'Contato', 'Dados pessoais', 'Habilitações', 'Voluntariado']) expect(pede.getByRole('region', { name: t }), t).toBeInTheDocument();
     expect(pede.queryByRole('region', { name: 'Situação funcional' })).toBeNull();
     const consulta = within(screen.getByRole('group', { name: 'Só consulta' }));
     const funcional = within(consulta.getByRole('region', { name: 'Situação funcional' }));
     expect(funcional.getByText(/Vem do Pecúlio e da unidade/)).toBeInTheDocument();
-    for (const [rotulo, valor] of [['Patente', 'SD'], ['Função', 'Chefe de seção'], ['Abono de permanência', 'Não'], ['Comportamento', 'Bom (BG 12/2026)'], ['Lotação', '1ª SB'], ['Equipe', 'Alfa'], ['Jornada', 'Pronto'], ['Quadro', 'QBMG'], ['Situação', 'Ativa'], ['Voluntário PJES', 'Sim']]) {
+    for (const [rotulo, valor] of [['Patente', 'SD'], ['Função', 'Chefe de seção'], ['Abono de permanência', 'Não'], ['Comportamento', 'Bom (BG 12/2026)'], ['Lotação', '1ª SB'], ['Equipe', 'Alfa'], ['Jornada', 'Pronto'], ['Quadro', 'QBMG'], ['Situação', 'Ativa']]) {
       expect(funcional.getByText(rotulo!).nextSibling, rotulo).toHaveTextContent(valor!);
     }
     expect(consulta.getByRole('region', { name: 'Senha' })).toBeInTheDocument();
@@ -380,6 +380,54 @@ describe('Minha ficha: pedir a atualização', () => {
     await pedirEm('Contato');
     expect(await screen.findByText('Este é um e-mail institucional: use outro, pessoal.')).toBeInTheDocument();
     expect(contato.getByLabelText('E-mail pessoal')).toBeInTheDocument();
+  });
+});
+
+describe('Minha ficha: o voluntariado PJES (6.272, item 210)', () => {
+  it('o cartão Voluntariado mostra o Voluntário PJES com o Editar, e a Situação funcional não tem mais a linha', async () => {
+    api();
+    abrir('/minha-ficha');
+    const v = await secao('Voluntariado');
+    expect(v.getByText('Voluntário PJES').nextSibling).toHaveTextContent('Sim');
+    expect(v.getByRole('button', { name: 'Editar' })).toBeInTheDocument();
+    const funcional = within(await screen.findByRole('region', { name: 'Situação funcional' }));
+    expect(funcional.queryByText('Voluntário PJES')).toBeNull();
+  });
+
+  it('Editar abre a escolha "Sou voluntário PJES" com a nota da SP; desmarcar e pedir manda só sim ou não', async () => {
+    const f = api({ [PEDIR]: { status: 201, corpo: ENVIADO } });
+    abrir('/minha-ficha');
+    const v = await editar('Voluntariado');
+    const caixa = v.getByRole('checkbox', { name: 'Sou voluntário PJES' });
+    expect(caixa).toBeChecked();
+    expect(v.getByText('A SP confere e preenche o número do processo.')).toBeInTheDocument();
+    await userEvent.click(caixa);
+    await pedirEm('Voluntariado');
+    await waitFor(() => expect(corpoEnviado(f, PEDIR)).toEqual({ campos: [{ secao: 'voluntariado', campo: 'voluntarioPjes', valor: false }] }));
+  });
+
+  it('sem mudança, o Pedir atualização não manda nada', async () => {
+    const f = api({ [PEDIR]: { status: 201, corpo: ENVIADO } });
+    abrir('/minha-ficha');
+    await editar('Voluntariado');
+    expect((await secao('Voluntariado')).getByRole('button', { name: 'Pedir atualização' })).toBeDisabled();
+    expect(chamadasA(f, PEDIR)).toBe(0);
+  });
+
+  it('o pedido pendente aparece no cartão: o valor pedido no lugar, com o selo Aguardando', async () => {
+    api({}, aguardando(campo('voluntarioPjes', false, 'voluntariado', { atual: true, noPedido: true })));
+    abrir('/minha-ficha');
+    const v = await secao('Voluntariado');
+    expect(v.getByText('Voluntário PJES').nextSibling).toHaveTextContent('Não');
+    expect(v.getByText('Aguardando')).toBeInTheDocument();
+  });
+
+  it('a unidade que não liberou a seção mostra só a leitura, sem Editar', async () => {
+    api({}, { ...SEM_PEDIDO, secoesEditaveis: TODAS.filter((s) => s !== 'voluntariado') });
+    abrir('/minha-ficha');
+    const v = await secao('Voluntariado');
+    expect(v.queryByRole('button', { name: 'Editar' })).toBeNull();
+    expect(v.getByText('Só consulta')).toBeInTheDocument();
   });
 });
 

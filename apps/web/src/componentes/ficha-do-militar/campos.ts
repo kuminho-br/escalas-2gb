@@ -15,11 +15,12 @@ export function valorDaFichaDoMilitar(f: FichaMilitar, campo: string): unknown {
     case 'endereco': return f.endereco ?? null;
     case 'motorista': return f.noQuadroDeMotoristas;
     case 'cnh': return f.cnh;
+    case 'voluntarioPjes': return f.voluntarioPjes;
     default: return null;
   }
 }
 
-/** As seções de campos da ficha (abrem para leitura e têm "Editar"), com o nome nas telas: as quatro do pedido mais o Comportamento. */
+/** As seções de campos da ficha (abrem para leitura e têm "Editar"), com o nome nas telas: as cinco do pedido mais o Comportamento. */
 export type SecaoDeCampos = SecaoDoPedido | 'comportamento';
 
 export const NOME_DA_SECAO_DA_FICHA: Record<SecaoDeCampos, string> = {
@@ -27,6 +28,7 @@ export const NOME_DA_SECAO_DA_FICHA: Record<SecaoDeCampos, string> = {
   contato: 'Contato',
   dados_pessoais: 'Dados pessoais',
   habilitacoes: 'Habilitações',
+  voluntariado: 'Voluntariado',
   comportamento: 'Comportamento',
 };
 
@@ -41,6 +43,8 @@ export function camposDaSecao(secao: SecaoDeCampos): { campo: string; largo?: bo
       return [{ campo: 'nascimento', pedido: true }, { campo: 'cpf', pedido: true }, { campo: 'rgFuncional', pedido: true }, { campo: 'endereco', largo: true, pedido: true }];
     case 'habilitacoes':
       return [{ campo: 'motorista', pedido: true }, { campo: 'cnh', pedido: true }];
+    case 'voluntariado':
+      return [{ campo: 'voluntarioPjes', pedido: true }];
     case 'comportamento':
       return [{ campo: 'comportamento' }, { campo: 'boletim' }];
   }

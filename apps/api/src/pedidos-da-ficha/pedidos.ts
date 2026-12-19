@@ -49,6 +49,7 @@ async function comCampos(c: Consulta, linhas: LinhaDoPedido[]): Promise<PedidoDa
         situacao: r.situacao, motivo: r.motivo, decididoEm: r.decidido_em,
         emAnalise: r.analisando_nome && r.analisando_desde ? { por: r.analisando_nome, desde: r.analisando_desde } : null,
         cienteEm: r.ciente_em,
+        ...(r.campo === 'voluntarioPjes' ? { processoAtual: (atuais.get(l.militar_id)!.voluntarioPjesProcesso ?? null) as string | null } : {}),
       })),
   }));
 }

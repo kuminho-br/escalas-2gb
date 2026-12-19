@@ -13,7 +13,7 @@ import { BotaoEditar, CartaoDaSecao, MarcaEditando, SoConsulta } from '@/compone
 import { CabecalhoDoMilitar, SecaoDaSenha, SituacaoFuncional } from '@/componentes/minha-ficha/ConsultaDaFicha';
 import { DadoDaFicha } from '@/componentes/minha-ficha/DadoDaFicha';
 import { FolhaDaFicha } from '@/componentes/minha-ficha/FolhaDaFicha';
-import { EditorDeContato, EditorDeDadosPessoais, EditorDeHabilitacoes, EditorDeIdentificacao, type Pendentes, type PropsDoEditor } from '@/componentes/minha-ficha/Editores';
+import { EditorDeContato, EditorDeDadosPessoais, EditorDeHabilitacoes, EditorDeIdentificacao, EditorDoVoluntariado, type Pendentes, type PropsDoEditor } from '@/componentes/minha-ficha/Editores';
 import { PedidoDaMinhaFicha } from '@/componentes/minha-ficha/PedidoDaMinhaFicha';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Button } from '@/componentes/ui/button';
@@ -29,12 +29,14 @@ export const Route = createFileRoute('/_app/minha-ficha')({
 
 const CHAVE_DA_PENDENCIA = 'minha-ficha';
 
-/** As quatro seções que o militar pode pedir, com os campos de cada uma (na ordem da tela) e o formulário que abre no "Editar". */
+/** As cinco seções que o militar pode pedir, com os campos de cada uma (na ordem da tela) e o formulário que abre no "Editar". */
 const SECOES: { secao: SecaoDoPedido; campos: { campo: string; largo?: boolean }[]; Editor: (p: PropsDoEditor) => ReactNode }[] = [
   { secao: 'identificacao', campos: [{ campo: 'nomeCompleto' }, { campo: 'nomeGuerra' }, { campo: 'sexo' }], Editor: EditorDeIdentificacao },
   { secao: 'contato', campos: [{ campo: 'telefone' }, { campo: 'email' }, { campo: 'emailPessoal' }], Editor: EditorDeContato },
   { secao: 'dados_pessoais', campos: [{ campo: 'nascimento' }, { campo: 'cpf' }, { campo: 'rgFuncional' }, { campo: 'endereco', largo: true }], Editor: EditorDeDadosPessoais },
   { secao: 'habilitacoes', campos: [{ campo: 'motorista' }, { campo: 'cnh' }], Editor: EditorDeHabilitacoes },
+  // 6.272: o voluntário PJES, só sim ou não; a SP aprova e preenche o processo
+  { secao: 'voluntariado', campos: [{ campo: 'voluntarioPjes' }], Editor: EditorDoVoluntariado },
 ];
 
 /** Uma das duas colunas: o rótulo (13 px, peso 600) e as seções. */
@@ -49,7 +51,7 @@ function Coluna({ titulo, className, children }: { titulo: string; className?: s
 }
 
 /**
- * A Minha ficha (6.127, mockup aprovado com a DESIGN): a ficha abre só para consulta, em duas colunas: à esquerda "O que você pode pedir" (Identificação, Contato, Dados pessoais e Habilitações, cada uma com o seu "Editar") e
+ * A Minha ficha (6.127, mockup aprovado com a DESIGN): a ficha abre só para consulta, em duas colunas: à esquerda "O que você pode pedir" (Identificação, Contato, Dados pessoais, Habilitações e Voluntariado, cada uma com o seu "Editar") e
  * à direita "Só consulta" (a Situação funcional, com tudo o que vem do Pecúlio, e a Senha). "Editar" libera uma seção por vez, com "Pedir atualização" e "Cancelar"; o pedido novo soma ao que já espera. O valor pedido fica no lugar do
  * registrado, com um selo do estado (aguardando, em análise por quem, aprovado, recusado); o "Ciente" de cada campo decidido tira a marca. A seção que a unidade não libera fica só para leitura. No celular, uma coluna só,
  * com a Situação funcional primeiro.
