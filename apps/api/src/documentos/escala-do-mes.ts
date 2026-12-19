@@ -10,6 +10,7 @@ import { ORDEM_DO_TURNO } from '../permutas/texto-do-documento.ts';
 import { dataDoInstante, geradoEm, horaCurta, linhaDaUnidade, mesComMaiuscula, quemGerou, semanaSemFeira } from './comum.ts';
 import { desenharFolhas, type BlocoDaFolha, type DiaNaFolha, type LinhaDoMes } from './folha.ts';
 import { militaresDosDias, resumoPorMilitar } from './resumo-por-militar.ts';
+import { TEXTOS } from './textos.ts';
 
 /** O turno da linha: "1º turno · 7h às 19h". */
 const textoDoTurno = (f: FaixaDoDia) => {
@@ -17,25 +18,32 @@ const textoDoTurno = (f: FaixaDoDia) => {
   return `${ORDEM_DO_TURNO[letra] ?? letra} turno · ${horaCurta(f.inicio)} às ${horaCurta(f.fim)}`;
 };
 
-const VAZIA: LinhaDoMes = { funcao: '', posto: '', nome: '', matricula: '' };
+const VAZIA: LinhaDoMes = { guarnicao: '', funcao: '', posto: '', nome: '', matricula: '' };
+
+const SEM_POSTO = TEXTOS.semPosto;
 
 /**
- * As linhas de uma faixa, guarnição por guarnição e função por função, na ordem da composição (com mais de uma guarnição na faixa, a função leva o nome da guarnição): quem ocupa a função e, com
- * "todos", uma linha vazia por vaga que falta até o mínimo dela (a regra do Efetivo do dia); depois, quem está sem posto. A faixa que fica sem nenhuma linha leva uma linha só, vazia.
+ * As linhas de uma faixa, guarnição por guarnição e função por função, na ordem da composição (a guarnição vai à parte da função, 6.269): quem ocupa a função e, com "todos", uma linha vazia por
+ * vaga que falta até o mínimo dela (a regra do Efetivo do dia); depois, quem está sem posto (guarnição "Sem posto", função vazia). A faixa que fica sem nenhuma linha leva uma linha só, vazia.
  */
 export function linhasDaFaixa(f: FaixaDoDia, militares: 'todos' | 'escalados'): LinhaDoMes[] {
-  const varias = f.guarnicoes.length > 1;
-  const rotulo = (guarnicao: string, funcao: string) => (varias ? `${guarnicao} · ${funcao}` : funcao);
   const linhas: LinhaDoMes[] = [
     ...f.guarnicoes.flatMap((g) =>
       g.funcoes.flatMap((fn) => [
-        ...fn.ocupantes.map((o) => ({ funcao: rotulo(g.nome, fn.funcao), posto: o.posto, nome: o.nomeGuerra, matricula: o.matricula })),
-        ...(militares === 'todos' ? Array.from({ length: Math.max(0, fn.minimo - fn.ocupantes.length) }, () => ({ ...VAZIA, funcao: rotulo(g.nome, fn.funcao) })) : []),
+        ...fn.ocupantes.map((o) => ({ guarnicao: g.nome, funcao: fn.funcao, posto: o.posto, nome: o.nomeGuerra, matricula: o.matricula })),
+        ...(militares === 'todos' ? Array.from({ length: Math.max(0, fn.minimo - fn.ocupantes.length) }, () => ({ ...VAZIA, guarnicao: g.nome, funcao: fn.funcao })) : []),
       ]),
     ),
-    ...f.semPosto.map((o) => ({ funcao: 'Sem posto', posto: o.posto, nome: o.nomeGuerra, matricula: o.matricula })),
+    ...f.semPosto.map((o) => ({ guarnicao: SEM_POSTO, funcao: '', posto: o.posto, nome: o.nomeGuerra, matricula: o.matricula })),
   ];
   return linhas.length ? linhas : [VAZIA];
+}
+
+/** A coluna Guarnição sai no documento inteiro quando, em algum turno de algum dia, as linhas têm mais de uma guarnição (o "Sem posto" não conta; "só escalados" já vem das linhas geradas). */
+export function temVariasGuarnicoes(dias: DiaNaFolha[]): boolean {
+  return dias.some((d) =>
+    d.turnos.some((t) => new Set(t.linhas.map((l) => l.guarnicao).filter((g) => g !== '' && g !== SEM_POSTO)).size > 1),
+  );
 }
 
 const paraAFolha = (militares: 'todos' | 'escalados') => (d: DiaDaEscala): DiaNaFolha => ({
@@ -69,7 +77,8 @@ export async function documentoDaEscala(
   const dias = diasDoDocumento(e.dias, cadastro.dias_doc);
   const previa = e.estado.estado === 'previa';
   const { linha, sigla } = await linhaDaUnidade(c, unidadeId);
-  const blocos: BlocoDaFolha[] = [{ tipo: 'tabela-do-mes', dias: dias.map(paraAFolha(cadastro.militares_doc)) }];
+  const diasNaFolha = dias.map(paraAFolha(cadastro.militares_doc));
+  const blocos: BlocoDaFolha[] = [{ tipo: 'tabela-do-mes', dias: diasNaFolha, comGuarnicao: temVariasGuarnicoes(diasNaFolha) }];
   // o resumo é dos serviços do mês (e não só dos dias do documento): sem ninguém escalado, nem o título sai
   if (cadastro.resumo_por_militar) {
     const linhas = resumoPorMilitar(e.dias, await antiguidadeDe(c, militaresDosDias(e.dias)));

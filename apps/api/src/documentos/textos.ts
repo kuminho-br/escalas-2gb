@@ -17,7 +17,11 @@ export const TEXTOS = {
   colunasDoResumo: ['Militar', 'Matrícula', 'Total', 'Dias e turnos'] as const,
   turnoDoServico: (turno: string) => `${turno} turno`,
   colunasDoMes: ['Dia', 'Turno', 'Função', 'Grad.', 'Nome', 'Matrícula'] as const,
+  // 6.269: com mais de uma guarnição em algum turno, a coluna Guarnição entra entre o Turno e a Função
+  colunasDoMesComGuarnicao: ['Dia', 'Turno', 'Guarnição', 'Função', 'Grad.', 'Nome', 'Matrícula'] as const,
   colunasDoTurno: ['Guarnição', 'Função', 'Grad.', 'Nome', 'Matrícula', 'Serviço'] as const,
+  // 6.269: o grupo de quem está sem posto na escala do mês (a guarnição dele; sem a coluna Guarnição, o rótulo vai na Função)
+  semPosto: 'Sem posto',
   vaga: 'vaga',
   vago: '(vago)',
   entrouPorPermuta: (sei: string | null) => (sei ? `entrou por permuta (${sei})` : 'entrou por permuta'),
