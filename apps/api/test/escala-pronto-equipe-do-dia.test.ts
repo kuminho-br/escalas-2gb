@@ -116,6 +116,18 @@ describe('o Pronto só no dia da equipe', () => {
     expect(emFora(c)).toBe(0);
   });
 
+  it('6.265 (RN-174): o Pronto marcado "As duas" não muda a equipe do dia: o rodízio é do serviço Pronto, achado pelo nome', async () => {
+    await api.banco.query("update servico set quem_tira = 'ambas' where id = $1", [servico.Pronto]);
+    try {
+      const c = await candidatosDe(dia(1), FAIXA.PRONTO_A);
+      expect(nomes(c)).toEqual(['ALFA1', 'ALFA2']);
+      expect(emFora(c)).toBe(0);
+      expect(nomes(await candidatosDe(dia(2), FAIXA.PRONTO_A))).toEqual(['BRAVO1', 'BRAVO2']);
+    } finally {
+      await api.banco.query("update servico set quem_tira = 'pronto' where id = $1", [servico.Pronto]);
+    }
+  });
+
   it('vaga de Pronto no dia 2: aptos = a Bravo', async () => {
     expect(nomes(await candidatosDe(dia(2), FAIXA.PRONTO_A))).toEqual(['BRAVO1', 'BRAVO2']);
     expect(nomes(await candidatosDe(dia(5), FAIXA.PRONTO_A))).toEqual(['ALFA1', 'ALFA2']);

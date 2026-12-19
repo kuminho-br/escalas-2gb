@@ -8,6 +8,7 @@ import {
   compararAntiguidade,
   detectarChoques,
   diasDoMes,
+  ehPronto,
   motivoDaJornada,
   turnoCoberto,
   unirFaixas,
@@ -270,7 +271,8 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
   // 6.174: a faixa considera o voluntariado quando algum serviço dela o considera (a opção do cadastro, e não o tipo)
   const faixaConsidera = turnos.some((t) => t.consideraVoluntariado);
   // 6.234 (RN-167): só com a opção e só numa faixa com turno do Pronto, o ciclo de cada lotação do Pronto com equipe é lido (uma vez por unidade e mês no pedido)
-  const ehTurnoDoPronto = (t: TurnoDaFaixa) => t.tipo === 'ordinario' && t.quemTira === 'pronto';
+  // o rodízio das equipes é do serviço Pronto, achado pelo nome como na pré-escala: a marca "Quem tira" é sobre a jornada de quem pode tirar o serviço (RN-174), e não sobre qual serviço segue o rodízio
+  const ehTurnoDoPronto = (t: TurnoDaFaixa) => t.tipo === 'ordinario' && ehPronto(t.nome);
   const ciclos = new Map<string, Awaited<ReturnType<typeof lerCiclo>>>();
   if (opcoes.equipeDoDia && turnos.some(ehTurnoDoPronto)) {
     const unidades = [...new Set(militares.filter((m) => m.jornada === 'pronto' && m.equipe_id).map((m) => m.lotacao_unidade))];

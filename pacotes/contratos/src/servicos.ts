@@ -34,6 +34,14 @@ const TextoOpcional = (limite: number) =>
 /** 6.265: quem pode ser escalado no serviço, pela jornada. Na tela: "Pronto", "Adm", "As duas". */
 export const QuemTira = z.enum(['pronto', 'adm', 'ambas']);
 export type QuemTira = z.infer<typeof QuemTira>;
+/**
+ * A marca com que um serviço NASCE quando o cadastro não diz (a criação pela API e a importação): o Pronto é "do Pronto"; o Saldo e o Expediente, "do Adm"; os demais, "as duas". É só o ponto de partida do serviço
+ * novo, pelo nome normalizado: depois a marca é do cadastro, e quem decide a jornada é ela, e não o nome.
+ */
+export function quemTiraPeloNome(nome: string): QuemTira {
+  const n = nome.trim().toLowerCase();
+  return n === 'pronto' ? 'pronto' : n === 'saldo' || n === 'expediente' ? 'adm' : 'ambas';
+}
 export const NOME_DE_QUEM_TIRA: Record<QuemTira, string> = { pronto: 'Pronto', adm: 'ADM', ambas: 'As duas' };
 
 export const DadosServico = z

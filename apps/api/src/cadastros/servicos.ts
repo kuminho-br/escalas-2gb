@@ -1,7 +1,7 @@
 // Serviços (de onde vem a hora) e os turnos de cada um. Excluir serviço é desativar; turno se remove
 // enquanto ninguém foi escalado nele.
 import { candidatos, COLUNAS_DA_ADAPTACAO, encobrir, marcasDaAdaptacao, unidadeQueLe, type LinhaDaAdaptacao } from './heranca.ts';
-import { DadosTurno, ehExpediente, EdicaoServico, MSG_SO_ORDINARIO_SEM_ESCALA, NovoServico, SituacaoServico, tipoDoServicoFixo, type LetraTurno, type QuemTira, type Servico, type TipoServico, type TurnoSalvo } from 'contratos';
+import { DadosTurno, ehExpediente, EdicaoServico, MSG_SO_ORDINARIO_SEM_ESCALA, NovoServico, quemTiraPeloNome, SituacaoServico, tipoDoServicoFixo, type LetraTurno, type QuemTira, type Servico, type TipoServico, type TurnoSalvo } from 'contratos';
 import { duracaoMinutos, normalizar, turnosPadraoExigidos } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -127,7 +127,7 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
         const id = (
           await tx.query<{ id: string }>(
             'insert into servico (unidade_id, nome, tipo, operacao, rotulo_impressao, cor, tira_do_expediente, sem_escala, considera_voluntariado, quem_tira) values ($1, $2, $3, $4, $5, $6, coalesce($7, false), coalesce($8, false), coalesce($9, false), $10) returning id',
-            [u, d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente ?? null, d.semEscala ?? null, d.consideraVoluntariado ?? null, d.quemTira ?? 'ambas'],
+            [u, d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente ?? null, d.semEscala ?? null, d.consideraVoluntariado ?? null, d.quemTira ?? quemTiraPeloNome(d.nome)],
           )
         ).rows[0]!.id;
         await travarSeOTemaEstiver(tx, 'servicos', u, id);
