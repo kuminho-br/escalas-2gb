@@ -31,6 +31,11 @@ const TextoOpcional = (limite: number) =>
     .transform((v) => (v === '' ? null : v))
     .nullable();
 
+/** 6.265: quem pode ser escalado no serviço, pela jornada. Na tela: "Pronto", "Adm", "As duas". */
+export const QuemTira = z.enum(['pronto', 'adm', 'ambas']);
+export type QuemTira = z.infer<typeof QuemTira>;
+export const NOME_DE_QUEM_TIRA: Record<QuemTira, string> = { pronto: 'Pronto', adm: 'Adm', ambas: 'As duas' };
+
 export const DadosServico = z
   .object({
     nome: Nome,
@@ -44,6 +49,8 @@ export const DadosServico = z
     semEscala: z.boolean().optional(),
     /** 6.174: "Considera o voluntariado": decide se a escolha do militar confere o voluntariado (RN-48) e se os horários do serviço cortam os blocos do dia nas escalas marcadas (RN-107). Sem o campo: no cadastro novo, desligada; na edição, não muda. */
     consideraVoluntariado: z.boolean().optional(),
+    /** 6.265 (RN-174): "Quem tira": o militar do Pronto, o do Adm ou os dois. Sem o campo: no cadastro novo, as duas; na edição, não muda. */
+    quemTira: QuemTira.optional(),
   })
   .refine((s) => s.operacao === null || s.tipo === 'diaria', { path: ['operacao'], message: 'Operação só existe em serviço de diária.' });
 export type DadosServico = z.infer<typeof DadosServico>;
@@ -89,6 +96,8 @@ export type Servico = NaFicha & {
   semEscala: boolean;
   /** 6.174: considera o voluntariado (RN-141): quem não marcou o horário fica à parte na escolha do militar, e os horários do serviço cortam os blocos do dia nas escalas marcadas */
   consideraVoluntariado: boolean;
+  /** 6.265 (RN-174): quem tira o serviço, pela jornada do militar no dia; as recusas e as marcas da Grade leem esta marca, e não o nome do serviço */
+  quemTira: QuemTira;
   ativo: boolean;
   /** serviço fixo do sistema (Pronto, Saldo, Expediente e JES): nome, tipo e situação não mudam */
   fixo: boolean;
