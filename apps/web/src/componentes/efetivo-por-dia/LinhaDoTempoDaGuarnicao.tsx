@@ -112,7 +112,7 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
     );
     if (!comoAlvo) return botao;
     return (
-      <AlvoDaVaga alvo={{ ...lugar, escalaId: opcao!.escalaId, data: acoes.dar!.data, inicio: doBloco ? relogio(t.inicio) : opcao!.inicio, fim: doBloco ? relogio(t.fim) : opcao!.fim, ocupante: null }} className="h-full min-w-0" style={estilo}>
+      <AlvoDaVaga alvo={{ ...lugar, escalaId: opcao!.escalaId, data: acoes.dar!.data, inicio: doBloco ? relogio(t.inicio) : opcao!.inicio, fim: doBloco ? relogio(t.fim) : opcao!.fim, ocupante: null, ...(doBloco ? { turnosDaVaga: t.opcoes } : {}) }} className="h-full min-w-0" style={estilo}>
         {botao}
       </AlvoDaVaga>
     );

@@ -172,10 +172,22 @@ describe('os trechos', () => {
     expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: ida.map((m) => ({ alocacaoId: m.alocacaoId, de: m.para, para: m.de })) });
   });
 
+  it('o bloco não acende a vaga de uma guarnição de vínculo único 08h–08h: não há um vínculo para cada turno dele', async () => {
+    api({ ...EFETIVO([]), guarnicoes: [comBlocoEmOutraFuncao([{ inicio: 480, fim: 1920, ocupante: null, opcoes: [{ escalaId: 'e1', escala: 'Ordinário', inicio: '08:00', fim: '08:00' }] }])] });
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    await userEvent.click(within(await cartao()).getByText('DUPLO'));
+    const radio = within(await cartao()).getByRole('button', { name: /^Rádio: vaga/ }).closest('[data-alvo]');
+    expect(radio).toHaveAttribute('data-estado', 'nao');
+    expect(radio).toHaveAttribute('title', 'Esta vaga não cobre o bloco todo dele (08h às 08h).');
+  });
+
   it('blocos diferentes (a mesma faixa, em turnos diferentes): a vaga treme, o recado mostra a frase e nenhum pedido sai', async () => {
     const f = api({ ...EFETIVO([]), guarnicoes: [comBlocoEmOutraFuncao([ocupado('OUTRO', 480, 1920, [aloc('a-O1', '08:00', '14:00'), aloc('a-O2', '14:00', '20:00'), aloc('a-O3', '20:00', '08:00')])])] });
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await userEvent.click(within(await cartao()).getByText('DUPLO'));
+    // a vaga não acende como troca: fica apagada, com a frase na dica
+    expect(placa('OUTRO').closest('[data-alvo]')).toHaveAttribute('data-estado', 'nao');
+    expect(placa('OUTRO').closest('[data-alvo]')).toHaveAttribute('title', MSG_BLOCO_DIFERENTE);
     await userEvent.click(within(await cartao()).getByText('OUTRO'));
     expect(await screen.findByText(MSG_BLOCO_DIFERENTE)).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Trocar os dois?' })).toBeNull();

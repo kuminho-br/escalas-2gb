@@ -13,7 +13,7 @@ export type AlocacaoDoTrecho = { alocacaoId: string; escalaId: string; inicio: s
 /** Quem se pega: uma alocação num turno de um dia de uma escala. `de` é a vaga onde ele está, ou nulo quando está no turno sem função. `nome` é posto + nome de guerra ("SD MACEDO"). Quem emenda turnos na mesma função (6.97) é pego pelas alocações dele todas (`alocacoes`), o bloco inteiro (6.267): `inicio` e `fim` são os do bloco, e ele só cabe numa vaga que cobre o bloco todo. */
 export type Pegavel = { alocacaoId: string; /** o trecho que emenda turnos (6.97): todas as alocações dele, na ordem; `alocacaoId` é a primeira */ alocacoes?: AlocacaoDoTrecho[]; nome: string; /** só o Efetivo por dia (6.90) a traz: entra no nome acessível da placa */ matricula?: string; escalaId: string; /** o dia (AAAA-MM-DD): a tela do mês mostra todos os dias, e só se move dentro do mesmo dia */ data: string; inicio: string; fim: string; motorista: boolean; cnh: string[]; de: LugarNoTurno | null; /** o `de` do movimento quando `de` é nulo mas o servidor tem uma vaga gravada (só em quem a leitura põe em "sem posto") */ posicaoGravada?: { guarnicaoId: string; funcaoId: string } };
 /** Uma vaga onde se solta: o lugar, a escala e a faixa dele, e quem está lá (para a troca). */
-export type Alvo = LugarNoTurno & { escalaId: string; data: string; inicio: string; fim: string; ocupante: Pegavel | null };
+export type Alvo = LugarNoTurno & { escalaId: string; data: string; inicio: string; fim: string; ocupante: Pegavel | null; /** só a vaga vazia: os vínculos (escala, início e fim) que a guarnição tem ali; o bloco (6.267) só cabe se há um para cada turno dele */ turnosDaVaga?: { escalaId: string; inicio: string; fim: string }[] };
 
 /** Quem tem acúmulo não se pega: a dica é a frase da 6.74. */
 export const MSG_TIRE_O_ACUMULO = 'Tire o acúmulo antes de mudar de função.';
@@ -63,17 +63,29 @@ const vaga = (l: LugarNoTurno | null) => (l ? { guarnicaoId: l.guarnicaoId, func
  * Por que o militar não cabe no lugar: outra escala, outro dia, outro turno (a faixa, início e fim) ou a CNH (a hierarquia do CTB, `motivoDaCnh` do motor). `null` quando cabe.
  * "Sem a CNH exigida" vira "Precisa de CNH {X}"; "Fora do quadro de motoristas" fica como está.
  */
-export function motivoDeNaoCaber(p: Pegavel, lugar: { escalaId: string; data: string; inicio: string; fim: string; cnhExigida: string | null }): string | null {
+export function motivoDeNaoCaber(p: Pegavel, lugar: { escalaId: string; data: string; inicio: string; fim: string; cnhExigida: string | null; turnosDaVaga?: { escalaId: string; inicio: string; fim: string }[] }): string | null {
   if (p.escalaId !== lugar.escalaId) return 'Outra escala';
   if (p.data !== lugar.data) return 'Outro dia';
   // o bloco de quem emenda turnos (6.267) cabe numa vaga que cobre a faixa inteira dele; o turno de uma alocação só, no turno exato dele
   if (p.alocacoes) {
-    if (!cobre(lugar, p)) return msgNaoCobre(`${textoHora(p.inicio)} às ${textoHora(p.fim)}`);
+    const faixaDoBloco = `${textoHora(p.inicio)} às ${textoHora(p.fim)}`;
+    // o servidor exige um vínculo da guarnição para cada turno do bloco: a vaga vazia de vínculo único 08h–08h não serve a quem emenda A e B
+    if (lugar.turnosDaVaga && !p.alocacoes.every((a) => lugar.turnosDaVaga!.some((v) => v.escalaId === a.escalaId && v.inicio === a.inicio && v.fim === a.fim))) return msgNaoCobre(faixaDoBloco);
+    if (!cobre(lugar, p)) return msgNaoCobre(faixaDoBloco);
   } else if (p.inicio !== lugar.inicio || p.fim !== lugar.fim) return 'Outro turno';
   if (!lugar.cnhExigida) return null;
   const motivo = motivoDaCnh(p, lugar.cnhExigida);
   if (!motivo) return null;
   return motivo === 'Sem a CNH exigida' ? `Precisa de CNH ${lugar.cnhExigida}` : motivo;
+}
+
+/**
+ * O motivo de a vaga `a` não servir a quem está pego (`motivoDeNaoCaber`), com uma ordem a mais (6.267): na vaga ocupada, se um dos dois emenda turnos e eles não ocupam o mesmo bloco,
+ * a frase é a do bloco diferente, antes de falar de faixa ou cobertura.
+ */
+export function motivoDoAlvo(p: Pegavel, a: Alvo): string | null {
+  if (a.ocupante && (p.alocacoes || a.ocupante.alocacoes) && !mesmoBloco(p, a.ocupante)) return MSG_BLOCO_DIFERENTE;
+  return motivoDeNaoCaber(p, a);
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MSG_BLOCO_DIFERENTE } from 'contratos';
-import { inverter, mesmoBloco, motivoDeNaoCaber, planoDaTroca, type Alvo, type LugarNoTurno, type Pegavel } from '@/lib/dar-funcao';
+import { inverter, mesmoBloco, motivoDeNaoCaber, motivoDoAlvo, planoDaTroca, type Alvo, type LugarNoTurno, type Pegavel } from '@/lib/dar-funcao';
 
 // 6.76: as regras puras do "dar função arrastando". Dados fictícios.
 const FAIXA = { escalaId: 'e1', data: '2026-12-03', inicio: '07:00', fim: '19:00' };
@@ -98,6 +98,25 @@ describe('o bloco que emenda turnos (6.267)', () => {
   it('um bloco que atravessa a meia-noite também cabe (20h às 08h numa vaga 20h–08h)', () => {
     expect(motivoDeNaoCaber(bloco({}, [['20:00', '08:00']]), vaga('20:00', '08:00'))).toBeNull();
     expect(motivoDeNaoCaber(bloco({}, [['00:00', '08:00'], ['08:00', '20:00']]), vaga('00:00', '20:00'))).toBeNull();
+  });
+
+  it('a vaga só serve se tem um vínculo para cada turno do bloco (a guarnição de vínculo único 08h–08h não serve a quem emenda A e B)', () => {
+    const vinculo = (inicio: string, fim: string) => ({ escalaId: 'e1', inicio, fim });
+    expect(motivoDeNaoCaber(bloco(), { ...vaga('08:00', '08:00'), turnosDaVaga: [vinculo('08:00', '20:00'), vinculo('20:00', '08:00')] })).toBeNull();
+    expect(motivoDeNaoCaber(bloco(), { ...vaga('08:00', '08:00'), turnosDaVaga: [vinculo('08:00', '08:00')] })).toBe('Esta vaga não cobre o bloco todo dele (08h às 08h).');
+  });
+
+  describe('motivoDoAlvo', () => {
+    const ocupada = (outro: Pegavel) => ({ ...lugar({ guarnicaoId: 'g-aph', funcaoId: 'f-mot', lugar: 'Motorista da APH' }), ...DIA, inicio: '08:00', fim: '20:00', ocupante: outro });
+    it('ocupante em só um turno do bloco, ou um turno só sobre quem emenda: a frase do bloco diferente, antes da cobertura', () => {
+      const so = pegavel({ alocacaoId: 'c1', ...DIA, inicio: '08:00', fim: '20:00' });
+      expect(motivoDoAlvo(bloco(), ocupada(so))).toBe(MSG_BLOCO_DIFERENTE);
+      expect(motivoDoAlvo(so, { ...ocupada(bloco({ alocacaoId: 'b1' })), inicio: '08:00', fim: '08:00' })).toBe(MSG_BLOCO_DIFERENTE);
+    });
+    it('sem blocos, ou com o mesmo bloco, vale a regra de sempre', () => {
+      expect(motivoDoAlvo(pegavel(), { ...lugar(), ...FAIXA, ocupante: pegavel({ alocacaoId: 'a2' }) })).toBeNull();
+      expect(motivoDoAlvo(bloco(), { ...ocupada(bloco({ alocacaoId: 'b1' })), fim: '08:00' })).toBeNull();
+    });
   });
 
   describe('mesmoBloco', () => {

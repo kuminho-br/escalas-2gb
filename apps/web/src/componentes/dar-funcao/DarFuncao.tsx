@@ -8,7 +8,7 @@ import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { mover } from '@/api/escala-do-mes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
-import { daFaixaDoPego, deGravado, inverter, motivoDeNaoCaber, nTurnos, planoDaTroca, type Alvo, type Pegavel } from '@/lib/dar-funcao';
+import { daFaixaDoPego, deGravado, inverter, motivoDoAlvo, MSG_BLOCO_DIFERENTE, nTurnos, planoDaTroca, type Alvo, type Pegavel } from '@/lib/dar-funcao';
 import { sentir } from '@/lib/sensacao';
 import { pedeMenosMovimento } from '@/lib/transicao-login/regra';
 import { cn } from '@/lib/utils';
@@ -133,7 +133,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       return;
     }
     // não cabe (a regra de sempre): a vaga treme e a tela diz o motivo; nada se move
-    const motivo = motivoDeNaoCaber(p, a);
+    const motivo = motivoDoAlvo(p, a);
     if (motivo) {
       marcar('recusa', chaveDoLugar(a));
       setRecado({ texto: motivo.endsWith('.') ? motivo : `${p.nome} não cabe nesta vaga: ${minuscula(motivo)}.` });
@@ -141,14 +141,6 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       return;
     }
     if (a.ocupante) {
-      // a troca de blocos (6.267) só vale com quem tem o mesmo bloco: a vaga treme e a frase diz por quê, sem pergunta
-      const recusa = planoDaTroca(p, { ...a, ocupante: a.ocupante }).recusa;
-      if (recusa) {
-        marcar('recusa', chaveDoLugar(a));
-        setRecado({ texto: recusa });
-        if (modoRef.current === 'arrastar') limpar();
-        return;
-      }
       setPergunta({ p, alvo: { ...a, ocupante: a.ocupante } });
       limpar();
       return;
@@ -272,7 +264,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       const ativo = g.ativo;
       const alvo = ativo ? destinoSob(ev.clientX, ev.clientY) : null;
       const f = g.fantasma;
-      const naoServe = alvo?.destino.tipo === 'vaga' && (motivoDeNaoCaber(g.p, alvo.destino.alvo) || (alvo.destino.alvo.ocupante && planoDaTroca(g.p, { ...alvo.destino.alvo, ocupante: alvo.destino.alvo.ocupante }).recusa));
+      const naoServe = alvo?.destino.tipo === 'vaga' && motivoDoAlvo(g.p, alvo.destino.alvo);
       if (f && naoServe && typeof f.animate === 'function' && !pedeMenosMovimento()) {
         g.fantasma = null; // quem a tira é a volta, e não o fim do gesto
         const volta = f.animate(
@@ -437,13 +429,14 @@ export function AlvoDaVaga({ alvo, children, className, style }: { alvo: Alvo; c
   const { registrar } = d;
   useEffect(() => registrar(chave, { tipo: 'vaga', alvo }), [registrar, chave, alvo]);
   const p = d.pego;
-  const motivo = p ? motivoDeNaoCaber(p, alvo) : null;
+  const motivo = p ? motivoDoAlvo(p, alvo) : null;
   const origem = !!p && (mesmoLugar(p, alvo) || alvo.ocupante?.alocacaoId === p.alocacaoId);
   const estado = !p ? undefined : origem ? 'origem' : motivo ? 'nao' : alvo.ocupante ? 'troca' : 'cabe';
   // com alguém pego, o clique na vaga solta: a captura segura o clique antes do botão "Escolher militar" de dentro. Na ocupada que não serve, o clique segue para a placa (troca quem está pego)
   const aoClicarNaCaptura = (e: MouseEvent) => {
     if (!p || estado === 'origem' || d.clicouDepoisDeArrastar()) return;
-    if (estado === 'nao' && alvo.ocupante) return;
+    // na ocupada que não serve o clique segue para a placa; a do bloco diferente (6.267) é a que treme e diz por quê
+    if (estado === 'nao' && alvo.ocupante && motivo !== MSG_BLOCO_DIFERENTE) return;
     e.stopPropagation();
     e.preventDefault();
     // na vaga que recusa, `soltarNaVaga` faz a vaga tremer e diz por quê (nada se move e a pessoa continua com o militar pego)
