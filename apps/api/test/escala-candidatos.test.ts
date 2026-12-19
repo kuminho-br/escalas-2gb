@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { avaliarCandidatos, motivoDeFora } from '../src/escala/elegibilidade.ts';
 import { equipePadrao, inserir, situacaoDoMilitar, soAlfaNoCiclo } from './banco-teste.ts';
-import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { montarApi, type ApiDeTeste, quemTiraDoFixo } from './apoio-api.ts';
 import { fixarHoje } from './relogio-fixo.ts';
 
 // Cenário fictício (D7): seção com Pronto A/B (08h–20h, 20h–08h), "Madrugada" (06h–14h), JES (PJES, 09h–17h) e Bioma
@@ -38,7 +38,7 @@ const tipoDoServico: Record<string, string> = {};
 // 6.174: o serviço diz se considera o voluntariado; sem dizer, os PJES e as diárias deste cenário o consideram (como era a regra fixa de antes) e os ordinários, não
 async function criarServico(nome: string, tipo: string, letra: string, faixa: { inicio: string; fim: string }, considera = tipo !== 'ordinario') {
   tipoDoServico[nome] = tipo;
-  const s = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: considera })).json()) as { id: string };
+  const s = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: considera, ...quemTiraDoFixo(nome) })).json()) as { id: string };
   const comTurno = await (await api.pedir('escalante', 'POST', `/api/servicos/${s.id}/turnos`, { letra, ...faixa })).json();
   servico[nome] = s.id;
   turno[`${nome} ${letra}`] = comTurno.turnos.find((t: { letra: string }) => t.letra === letra).id;
@@ -224,7 +224,7 @@ describe('quem pode ocupar a vaga', () => {
     expect(await motivo('ADMIN', semLancado, FAIXA.MADRUGADA, T('Madrugada A'))).toBeNull();
     expect(await motivo('ADMIN', fim, FAIXA.MADRUGADA, T('Madrugada A'))).toBeNull();
     // 6.129: o Pronto nem chega ao choque: o Adm não tira Pronto (RN-03); o JES também esbarra no expediente lançado
-    expect(await motivo('ADMIN', util, FAIXA.A, T('Pronto A'))).toBe('ADM não tira Pronto');
+    expect(await motivo('ADMIN', util, FAIXA.A, T('Pronto A'))).toBe('Este serviço é só para militar do Pronto.');
     expect(await motivo('ADMJES', util, FAIXA.JES, T('JES A'))).toBe('De expediente neste dia');
     expect(await motivo('ADMJES', semLancado, FAIXA.JES, T('JES A'))).toBeNull();
     expect(await motivo('ADMJES', fim, FAIXA.JES, T('JES A'))).toBeNull();
@@ -282,7 +282,7 @@ describe('quem pode ocupar a vaga', () => {
 describe('regras do motor que a lista aplica: Saldo só para o Adm (RN-03) e uma diária por dia (RN-36)', () => {
   it('o Saldo é recusado para quem não é do Adm e, para o Adm, no fim de semana (sem expediente) é aceito', async () => {
     const fim = diasDoMes(atual).find((d) => d > dia(16) && (diaDaSemana(d) === 0 || diaDaSemana(d) === 6))!;
-    expect(await motivo('APTO', D, FAIXA.A, T('Saldo A'))).toBe('Saldo só para militar do ADM');
+    expect(await motivo('APTO', D, FAIXA.A, T('Saldo A'))).toBe('Este serviço é só para militar do ADM.');
     expect(await motivo('ADMIN', fim, FAIXA.A, T('Saldo A'))).toBeNull();
   });
 

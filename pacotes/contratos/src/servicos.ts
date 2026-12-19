@@ -97,7 +97,7 @@ export type Servico = NaFicha & {
   /** 6.174: considera o voluntariado (RN-141): quem não marcou o horário fica à parte na escolha do militar, e os horários do serviço cortam os blocos do dia nas escalas marcadas */
   consideraVoluntariado: boolean;
   /** 6.265 (RN-174): quem tira o serviço, pela jornada do militar no dia; as recusas e as marcas da Grade leem esta marca, e não o nome do serviço */
-  quemTira: QuemTira;
+  quemTira?: QuemTira;
   ativo: boolean;
   /** serviço fixo do sistema (Pronto, Saldo, Expediente e JES): nome, tipo e situação não mudam */
   fixo: boolean;

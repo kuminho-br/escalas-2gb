@@ -24,8 +24,12 @@ export async function situacaoDoMilitar(c: Consulta, nome: string): Promise<stri
   return (await c.query<{ id: string }>('select id from situacao_militar where lower(nome) = lower($1)', [nome])).rows[0]!.id;
 }
 
+/** 6.265: o Pronto e o Saldo/Expediente dos cenários são os serviços fixos da migração, que já têm a marca "Quem tira" (a 0119 a pôs pelo nome): o serviço inserido com esses nomes a leva, salvo se o teste a dá. */
+const QUEM_TIRA_DOS_FIXOS: Record<string, string> = { pronto: 'pronto', saldo: 'adm', expediente: 'adm' };
+
 /** Insere e devolve o id (ou null, para tabelas sem coluna id). */
 export async function inserir(c: Consulta, tabela: string, dados: Record<string, unknown>, retorno = 'id'): Promise<string> {
+  if (tabela === 'servico' && typeof dados.nome === 'string' && !('quem_tira' in dados) && QUEM_TIRA_DOS_FIXOS[dados.nome.trim().toLowerCase()]) dados = { ...dados, quem_tira: QUEM_TIRA_DOS_FIXOS[dados.nome.trim().toLowerCase()] };
   const cols = Object.keys(dados);
   const marcas = cols.map((_, i) => '$' + (i + 1));
   const { rows } = await c.query<Record<string, string>>(

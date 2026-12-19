@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { MSG_SO_ORDINARIO_SEM_ESCALA, TipoServico, type Servico, ehExpediente } from 'contratos';
+import { MSG_SO_ORDINARIO_SEM_ESCALA, NOME_DE_QUEM_TIRA, QuemTira, TipoServico, type Servico, ehExpediente } from 'contratos';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaEscalas } from '@/api/escalas';
@@ -90,17 +90,19 @@ function Identificacao({ s }: { s: Servico }) {
   const [semEscala, setSemEscala] = useState(s.semEscala);
   // 6.174: considera o voluntariado (RN-141): a opção é do cadastro do serviço, de qualquer tipo
   const [considera, setConsidera] = useState(s.consideraVoluntariado);
+  // 6.265 (RN-174): quem tira o serviço, pela jornada; as recusas e as marcas da Grade leem esta marca, e não o nome do serviço
+  const [quemTira, setQuemTira] = useState<QuemTira>(s.quemTira ?? 'ambas');
   // o Expediente da pré-escala é sempre sem escala (a API recusa tirar a marca). Fora do ordinário a caixa não liga; a marcada que muda de tipo ainda se desliga (sem desligar, a API recusa)
   const soOrdinario = tipo !== 'ordinario';
   const marcaTravada = (s.fixo && ehExpediente(s.nome)) || (soOrdinario && !semEscala);
   const [aviso, setAviso] = useState<{ erro: boolean; texto: string } | null>(null);
-  const dados = () => ({ nome: nome.trim(), tipo, operacao: tipo === 'diaria' ? operacao.trim() || null : null, rotuloImpressao: rotulo.trim() || null, cor, tiraDoExpediente: tira, semEscala, consideraVoluntariado: considera });
-  const assinatura = (d: ReturnType<typeof dados>) => JSON.stringify([d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente, d.semEscala, d.consideraVoluntariado]);
+  const dados = () => ({ nome: nome.trim(), tipo, operacao: tipo === 'diaria' ? operacao.trim() || null : null, rotuloImpressao: rotulo.trim() || null, cor, tiraDoExpediente: tira, semEscala, consideraVoluntariado: considera, quemTira });
+  const assinatura = (d: ReturnType<typeof dados>) => JSON.stringify([d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente, d.semEscala, d.consideraVoluntariado, d.quemTira]);
   // o último gravado (começa com o que veio do servidor): o que difere dele é alteração pendente
-  const [salvo, setSalvo] = useState(() => assinatura({ nome: s.nome, tipo: s.tipo, operacao: s.operacao, rotuloImpressao: s.rotuloImpressao, cor: s.cor, tiraDoExpediente: s.tiraDoExpediente, semEscala: s.semEscala, consideraVoluntariado: s.consideraVoluntariado }));
+  const [salvo, setSalvo] = useState(() => assinatura({ nome: s.nome, tipo: s.tipo, operacao: s.operacao, rotuloImpressao: s.rotuloImpressao, cor: s.cor, tiraDoExpediente: s.tiraDoExpediente, semEscala: s.semEscala, consideraVoluntariado: s.consideraVoluntariado, quemTira: s.quemTira ?? 'ambas' }));
   const sujo = assinatura(dados()) !== salvo;
   usePendencia('identificacao', sujo);
-  const doServidor = assinatura({ nome: s.nome, tipo: s.tipo, operacao: s.operacao, rotuloImpressao: s.rotuloImpressao, cor: s.cor, tiraDoExpediente: s.tiraDoExpediente, semEscala: s.semEscala, consideraVoluntariado: s.consideraVoluntariado });
+  const doServidor = assinatura({ nome: s.nome, tipo: s.tipo, operacao: s.operacao, rotuloImpressao: s.rotuloImpressao, cor: s.cor, tiraDoExpediente: s.tiraDoExpediente, semEscala: s.semEscala, consideraVoluntariado: s.consideraVoluntariado, quemTira: s.quemTira ?? 'ambas' });
   useSincronizar(doServidor, sujo, () => {
     setNome(s.nome);
     setTipo(s.tipo);
@@ -110,6 +112,7 @@ function Identificacao({ s }: { s: Servico }) {
     setTira(s.tiraDoExpediente);
     setSemEscala(s.semEscala);
     setConsidera(s.consideraVoluntariado);
+    setQuemTira(s.quemTira ?? 'ambas');
     setSalvo(doServidor);
   });
 
@@ -158,6 +161,13 @@ function Identificacao({ s }: { s: Servico }) {
             <Label htmlFor="sv-cor">Cor</Label>
             <SeletorDeCor id="sv-cor" valor={cor} aoMudar={setCor} />
           </div>
+        </div>
+        <div className="grid gap-1.5 sm:max-w-xs">
+          <Label htmlFor="sv-quem-tira">Quem tira</Label>
+          <Selecao id="sv-quem-tira" value={quemTira} onChange={(e) => setQuemTira(QuemTira.parse(e.target.value))} aria-describedby="sv-quem-tira-ajuda">
+            {QuemTira.options.map((q) => <option key={q} value={q}>{NOME_DE_QUEM_TIRA[q]}</option>)}
+          </Selecao>
+          <p id="sv-quem-tira-ajuda" className="text-apoio text-apagado">Quem pode ser escalado neste serviço, pela jornada.</p>
         </div>
         <div className="grid gap-1">
           <label htmlFor="sv-sem-escala" className="flex items-center gap-2 text-sm font-medium">

@@ -160,3 +160,9 @@ export async function divisoesDoGb(api: ApiDeTeste): Promise<{ da: string; divOp
   const de = async (sigla: string) => (await api.banco.query<{ id: string }>('select id from unidade where sigla = $1 and mae_id = $2', [sigla, api.ids.gb])).rows[0]!.id;
   return { da: await de('DA'), divOp: await de('DivOp') };
 }
+
+/** 6.265: o serviço fixo (Pronto, Saldo, Expediente) criado pela API nos cenários leva a marca "Quem tira" que a migração dá aos fixos; os outros nascem "as duas" (sem o campo). */
+export const quemTiraDoFixo = (nome: string): { quemTira?: 'pronto' | 'adm' } => {
+  const n = nome.trim().toLowerCase();
+  return n === 'pronto' ? { quemTira: 'pronto' } : n === 'saldo' || n === 'expediente' ? { quemTira: 'adm' } : {};
+};

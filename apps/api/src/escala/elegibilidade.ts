@@ -8,15 +8,13 @@ import {
   compararAntiguidade,
   detectarChoques,
   diasDoMes,
-  ehPronto,
-  ehSaldo,
+  motivoDaJornada,
   turnoCoberto,
   unirFaixas,
   type Faixa,
   violacoesDiariaUnica,
-  violacoesProntoAdm,
-  violacoesSaldo,
   type AlocChoque,
+  type QuemTira,
   type Militar,
 } from 'dominio';
 import { CADASTRO, temPapel } from '../acesso.ts';
@@ -42,7 +40,7 @@ import { nomeDaVaga } from './vagas.ts';
 export type VagaConsultada = { /** nulo: o serviço sem escala (6.106), com os turnos em `turnos` */ escalaId: string | null; /** os turnos já lidos (o serviço sem escala não tem escala de onde ler); a faixa pedida os filtra */ turnos?: TurnoDaFaixa[]; /** 6.98.4: a unidade do mês (a dona da escala ou uma abaixo dela): os candidatos, os choques, os horários e a cota são os dela */ unidadeId: string; data: string; inicio: string; fim: string; guarnicaoId: string | null; funcaoId: string | null; tirarDoExpediente?: boolean; ignorarAfastamento?: boolean; ignorarAlocacoes?: string[] };
 
 /** `consideraVoluntariado` (6.174, RN-141): a opção do cadastro do serviço; decide se quem não marcou o horário fica "sem voluntariado" neste turno. Nenhuma regra de voluntariado olha o tipo nem o nome do serviço. */
-export type TurnoDaFaixa = { turnoId: string; servicoId: string; nome: string; /** a cor do cadastro do serviço (6.260): a etiqueta da placa */ cor?: string; donaSigla: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean; consideraVoluntariado: boolean };
+export type TurnoDaFaixa = { turnoId: string; servicoId: string; nome: string; /** a cor do cadastro do serviço (6.260): a etiqueta da placa */ cor?: string; donaSigla: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean; consideraVoluntariado: boolean; /** 6.265 (RN-174): a marca "Quem tira" do serviço: a jornada do militar contra ela decide a recusa, e não o nome do serviço */ quemTira: QuemTira };
 export const MSG_EXTERNO_SO_EM_OPERACOES = 'Militar externo só entra em operações.';
 
 /**
@@ -80,8 +78,6 @@ export const BLOCO_DE_PJES = MSG_BLOCO_DE_PJES;
 // sufixo do nome da candidata no motor (ver mais abaixo): nunca é igual ao nome de um serviço cadastrado
 const NOVA = ' (nova)';
 export const JA_ESCALADO = 'Já escalado neste horário';
-/** RN-03 (6.129): o motivo da recusa do Adm no Pronto, sem o código da regra, como o do Saldo. */
-export const MOTIVO_ADM_NAO_TIRA_PRONTO = 'ADM não tira Pronto';
 /** 6.234 (RN-167): o militar do Pronto só tira o turno do Pronto no dia da equipe dele; no dia de outra equipe a lista o esconde (sem contá-lo em "Ficaram de fora"). */
 export const FORA_DO_DIA_DA_EQUIPE = 'Não é o dia da equipe';
 /** O motivo "só falta marcar o horário": é a última conferência de cada turno, então ele quer dizer que todas as outras regras passaram. */
@@ -160,13 +156,13 @@ const copiaDasRegras = (r: HorariosDeChoque): HorariosDeChoque => ({
  */
 export async function turnosDaFaixa(c: Consulta, escalaId: string | null, unidadeId: string, inicio: string, fim: string, data: string): Promise<TurnoDaFaixa[]> {
   return (
-    await c.query<{ id: string; servico_id: string; nome: string; cor: string; dona: string; tipo: Tipo; tira: boolean; considera: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
-      `select t.id, s.id as servico_id, s.nome, s.cor, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, s.considera_voluntariado as considera, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
+    await c.query<{ id: string; servico_id: string; nome: string; cor: string; dona: string; tipo: Tipo; tira: boolean; considera: boolean; quem_tira: QuemTira; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
+      `select t.id, s.id as servico_id, s.nome, s.cor, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, s.considera_voluntariado as considera, s.quem_tira, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from servicos_da_escala($1, $4, $5::date) es join servico s on s.id = es.servico_id join unidade d on d.id = s.unidade_id join turno t on t.servico_id = s.id
         where t.inicio = $2::time and t.fim = $3::time order by es.ordem, t.letra`,
       [escalaId, inicio, fim, unidadeId, data],
     )
-  ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, cor: t.cor, donaSigla: t.dona, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira, consideraVoluntariado: t.considera }));
+  ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, cor: t.cor, donaSigla: t.dona, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira, consideraVoluntariado: t.considera, quemTira: t.quem_tira }));
 }
 
 /**
@@ -274,7 +270,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
   // 6.174: a faixa considera o voluntariado quando algum serviço dela o considera (a opção do cadastro, e não o tipo)
   const faixaConsidera = turnos.some((t) => t.consideraVoluntariado);
   // 6.234 (RN-167): só com a opção e só numa faixa com turno do Pronto, o ciclo de cada lotação do Pronto com equipe é lido (uma vez por unidade e mês no pedido)
-  const ehTurnoDoPronto = (t: TurnoDaFaixa) => t.tipo === 'ordinario' && ehPronto(t.nome);
+  const ehTurnoDoPronto = (t: TurnoDaFaixa) => t.tipo === 'ordinario' && t.quemTira === 'pronto';
   const ciclos = new Map<string, Awaited<ReturnType<typeof lerCiclo>>>();
   if (opcoes.equipeDoDia && turnos.some(ehTurnoDoPronto)) {
     const unidades = [...new Set(militares.filter((m) => m.jornada === 'pronto' && m.equipe_id).map((m) => m.lotacao_unidade))];
@@ -291,7 +287,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
     const jaNoTurno = ciclo ? new Set(todas.filter((a) => a.militarId === m.id && a.data === v.data && a.inicio === v.inicio && a.fim === v.fim).map((a) => a.turnoId)) : null;
     const foraDoDia = (t: TurnoDaFaixa) => !!ciclo && ehTurnoDoPronto(t) && foraDoDiaDaEquipe(ciclo, m.equipe_id, v.data) && !jaNoTurno!.has(t.turnoId);
     // o Saldo (do Adm, no horário do Pronto) não conta: quem é do Pronto nunca o tira, e não é ele que o mantém na lista
-    const soSaldo = (t: TurnoDaFaixa) => t.tipo === 'ordinario' && ehSaldo(t.nome);
+    const soSaldo = (t: TurnoDaFaixa) => t.tipo === 'ordinario' && t.quemTira === 'adm';
     const foraDoDiaDaEquipeNaFaixa = !!ciclo && turnos.some(foraDoDia) && turnos.every((t) => foraDoDia(t) || soSaldo(t));
     let noTurno: AlocacaoDaJanela | undefined;
     const pronto = (militarMotivo: string | null, porTurno: Avaliado['porTurno'] = []): Avaliado => ({ voluntario, externo, origem: m.origem, candidato: base, militarMotivo, porTurno, antig: m.antiguidade, postoOrdem: m.posto_ordem, cnh: cnhParaEscala(m), habilitacao: { motorista: m.motorista, cnh: m.cnh }, lotacaoUnidadeId: m.lotacao_unidade, foraDoDiaDaEquipe: foraDoDiaDaEquipeNaFaixa, ...(noTurno ? { noTurno: { alocacaoId: noTurno.id, turnoId: noTurno.turnoId } } : {}) });
@@ -315,12 +311,11 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
       turnos.map((turno) => {
         let motivo: string | null = null;
         let conflito: Conflito | undefined;
+        const daJornada = motivoDaJornada(turno.quemTira, m.jornada);
         // o externo (6.36) é candidato nos serviços extras (PJES e Diária) lançados à mão, com as regras de todos; no ordinário (Pronto, Saldo, Expediente) nunca (6.64, o filtro é por `servico.tipo`)
         if (externo && turno.tipo === 'ordinario') motivo = MSG_EXTERNO_SO_EM_OPERACOES;
-        // RN-03: o Saldo é do Adm (a regra e a frase são do motor; aqui sem o código da regra)
-        else if (violacoesSaldo([{ mat: m.id, dia: v.data, servico: turno.nome, turno: turno.letra }], { adm: m.jornada === 'adm' ? { [m.id]: true } : {} }).length) motivo = 'Saldo só para militar do ADM';
-        // RN-03, a outra metade (6.129): o Adm não tira Pronto, em dia útil ou não e em qualquer turno dele; entra no turno do Pronto só pelo Saldo. Trava a alocação, não o fechamento da escala
-        else if (violacoesProntoAdm([{ mat: m.id, dia: v.data, servico: turno.nome, turno: turno.letra }], { adm: m.jornada === 'adm' ? { [m.id]: true } : {} }).length) motivo = MOTIVO_ADM_NAO_TIRA_PRONTO;
+        // RN-174 (6.265; era a RN-03 pelo nome do serviço): a jornada do militar no dia contra a marca "Quem tira" do serviço, em qualquer dia e em qualquer turno dele. Trava a alocação, não o fechamento da escala
+        else if (daJornada) motivo = daJornada;
         // 6.234: logo depois do Adm e antes do choque, para quem é de outra equipe não ir para "Em choque" pelo Pronto
         else if (foraDoDia(turno)) motivo = FORA_DO_DIA_DA_EQUIPE;
         // o voluntário é do tipo de serviço PJES (JES, CPRH, Defensoria…), e não de um serviço pelo nome (6.105); a diária não exige

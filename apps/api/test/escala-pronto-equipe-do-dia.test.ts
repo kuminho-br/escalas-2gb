@@ -5,7 +5,7 @@ import { cicloDoDia, novosCiclosLidos } from '../src/escala/ciclo-do-mes.ts';
 import { avaliarFaixa, FORA_DO_DIA_DA_EQUIPE } from '../src/escala/elegibilidade.ts';
 import { mapaDoLote } from '../src/escala/lote.ts';
 import { planejarPreEscala } from '../src/escala/pre-escala.ts';
-import { divisoesDoGb, montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { divisoesDoGb, montarApi, type ApiDeTeste, quemTiraDoFixo } from './apoio-api.ts';
 import { equipePadrao, inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { fixarHoje } from './relogio-fixo.ts';
 
@@ -56,7 +56,7 @@ beforeAll(async () => {
   api = await montarApi();
   for (const nome of ['Alfa', 'Bravo', 'Charlie', 'Delta']) equipe[nome] = await equipePadrao(api.banco, nome);
   const novoServico = async (nome: string, tipo: string, turnos: [string, string, string][]) => {
-    const s = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: tipo !== 'ordinario' })).json()) as { id: string };
+    const s = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: tipo !== 'ordinario', ...quemTiraDoFixo(nome) })).json()) as { id: string };
     servico[nome] = s.id;
     for (const [letra, inicio, fim] of turnos) {
       const r = await (await api.pedir('escalante', 'POST', `/api/servicos/${s.id}/turnos`, { letra, inicio, fim })).json();
