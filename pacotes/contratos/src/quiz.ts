@@ -66,6 +66,8 @@ export const MSG_SALA_ABERTA = 'Já há uma sala aberta nesta unidade.';
 export const MSG_SO_DE_SERVICO = 'Esta sala é de quem está de serviço no horário da instrução.';
 /** 6.205: quem montou o baralho (ou o original, na cópia) sabe as respostas: conduz, mas não joga. */
 export const MSG_AUTOR_NAO_COMPETE = 'Quem montou este baralho não compete nele. Você pode conduzir a sessão.';
+/** 6.271: quem já conduziu uma sala do baralho, ou de uma cópia dele, também não compete. */
+export const MSG_CONDUTOR_NAO_COMPETE = 'Quem já conduziu uma sala deste baralho não compete nele. Você pode conduzir a sessão.';
 export const SEM_GUARNICAO = 'Sem guarnição';
 /** Quantos aparecem no placar ao vivo: ninguém é exposto por errar. */
 export const NO_PLACAR = 5;

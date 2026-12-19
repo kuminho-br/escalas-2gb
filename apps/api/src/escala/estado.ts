@@ -45,6 +45,15 @@ export async function estadoParaAlterar(tx: Consulta, escalaId: string, mes: str
   return estadoDoMes(tx, escalaId, mes, unidadeId);
 }
 
+/** Grava a passagem de estado (a linha da escala, da unidade e do mês): `em_retificacao` volta a falso. É o que `mudarEstado` e a remessa (6.273) usam. */
+export function gravarEstado(tx: Consulta, escalaId: string, mes: string, unidadeId: string, estado: 'previa' | 'publicada' | 'retificada' | 'remessada', usuarioId: string) {
+  return tx.query(
+    `insert into escala_estado (escala_id, unidade_id, mes, estado, em_retificacao, mudou_por) values ($1, $5, $2::date, $3, false, $4)
+     on conflict (escala_id, unidade_id, mes) do update set estado = excluded.estado, em_retificacao = false, mudou_por = excluded.mudou_por, mudou_em = now()`,
+    [escalaId, mesParaData(mes), estado, usuarioId, unidadeId],
+  );
+}
+
 export async function mudarEstado(tx: Consulta, escalaId: string, mes: string, para: 'previa' | 'publicada' | 'republicar', usuarioId: string, unidadeId: string): Promise<void> {
   const data = mesParaData(mes);
   // a escala dos oficiais (6.142): o mês dela é travado antes do estado, na mesma ordem das rotas dos oficiais, para as duas não se travarem uma à outra
@@ -56,12 +65,7 @@ export async function mudarEstado(tx: Consulta, escalaId: string, mes: string, p
     if (dosOficiais) await aoMudarEstadoDosOficiais(tx, escalaId, mes, para, usuarioId);
   };
   const atual = (await tx.query<{ estado: EstadoDoMes['estado']; em_retificacao: boolean }>('select estado, em_retificacao from escala_estado where escala_id = $1 and mes = $2::date and unidade_id = $3', [escalaId, data, unidadeId])).rows[0];
-  const grava = (estado: 'previa' | 'publicada' | 'retificada') =>
-    tx.query(
-      `insert into escala_estado (escala_id, unidade_id, mes, estado, em_retificacao, mudou_por) values ($1, $5, $2::date, $3, false, $4)
-       on conflict (escala_id, unidade_id, mes) do update set estado = excluded.estado, em_retificacao = false, mudou_por = excluded.mudou_por, mudou_em = now()`,
-      [escalaId, data, estado, usuarioId, unidadeId],
-    );
+  const grava = (estado: 'previa' | 'publicada' | 'retificada') => gravarEstado(tx, escalaId, mes, unidadeId, estado, usuarioId);
   if (para === 'previa') {
     if (!atual) return void (await grava('previa'));
     if (atual.estado === 'previa') return;

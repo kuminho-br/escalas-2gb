@@ -22,6 +22,20 @@ export const TEXTOS = {
   colunasDoTurno: ['Guarnição', 'Função', 'Grad.', 'Nome', 'Matrícula', 'Serviço'] as const,
   // 6.269: o grupo de quem está sem posto na escala do mês (a guarnição dele; sem a coluna Guarnição, o rótulo vai na Função)
   semPosto: 'Sem posto',
+  // 6.273: a escala executada (o documento da escala do mês na remessa, com a folha final de permutas e alterações)
+  executada: {
+    titulo: 'Escala executada',
+    remessada: 'Remessada',
+    emPor: (data: string, por: string | null) => (por ? `em ${data} por ${por}` : `em ${data}`),
+    folhaFinal: 'Permutas e alterações registradas',
+    permutas: 'Permutas',
+    colunasDasPermutas: ['Data', 'Saiu', 'Entrou', 'SEI'] as const,
+    alteracoes: 'Alterações em turnos que já tinham começado',
+    colunasDasAlteracoes: ['Data', 'O que mudou', 'Quem alterou', 'Justificativa'] as const,
+    semPermutas: 'Nenhuma permuta no mês.',
+    semAlteracoes: 'Nenhuma alteração em turno que já tinha começado.',
+    semRegistros: 'Nenhuma permuta nem alteração registrada no mês.',
+  },
   vaga: 'vaga',
   vago: '(vago)',
   entrouPorPermuta: (sei: string | null) => (sei ? `entrou por permuta (${sei})` : 'entrou por permuta'),

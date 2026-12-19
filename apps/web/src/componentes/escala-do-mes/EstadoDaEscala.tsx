@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Etiqueta } from '@/componentes/ui/etiqueta';
 import { diaEMesBr } from '@/lib/meses';
 import { BotaoDasAlteracoesNoPassado, ListaDasAlteracoesNoPassado } from './AlteracoesNoPassado';
+import { BotaoDaRemessa, LinhasDaRemessa } from './RemessaDaEscala';
 
 type Passagem = 'previa' | 'publicar' | 'republicar';
 const NOMES = { rascunho: 'Rascunho', previa: 'Prévia', publicada: 'Publicada', retificada: 'Retificada', remessada: 'Remessada' } as const;
@@ -23,7 +24,7 @@ export interface MesDosOficiais {
 const quemVeAPrevia = (dosOficiais: boolean) => (dosOficiais ? 'Os oficiais da sua unidade e das de baixo' : 'A sua unidade e as de baixo');
 
 /** A linha de apoio de cada estado (textos fixos da 7.4); em retificação ela diz isso, e, para quem não publica, quem publica. */
-function apoioDe(e: EscalaDoMes['estado'], dosOficiais: boolean): string {
+function apoioDe(e: EscalaDoMes['estado'], dosOficiais: boolean, remessadaPor: string | null): string {
   const em = e.em ? diaEMesBr(e.em) : '';
   if (e.emRetificacao) return 'Em retificação. O gestor republica quando terminar.';
   switch (e.estado) {
@@ -31,7 +32,7 @@ function apoioDe(e: EscalaDoMes['estado'], dosOficiais: boolean): string {
     case 'previa': return `Prévia lançada em ${em}${e.por ? ` por ${e.por}` : ''}. ${quemVeAPrevia(dosOficiais)} veem. Pode mudar até o dia do serviço.`;
     case 'publicada': return `Publicada em ${em}. Toda a corporação vê. Qualquer mudança agora é uma retificação.`;
     case 'retificada': return `Republicada em ${em}.`;
-    case 'remessada': return `Remessada em ${em}. Só o administrador altera.`;
+    case 'remessada': return `Remessada em ${em}${remessadaPor ? ` por ${remessadaPor}` : ''}. Só o administrador altera.`;
   }
 }
 
@@ -40,7 +41,7 @@ function apoioDe(e: EscalaDoMes['estado'], dosOficiais: boolean): string {
  * "Publicar" (rascunho ou prévia, só quem publica) e "Republicar" (em retificação, só quem publica). São botões secundários e nunca travam por vaga vazia: o escalante nunca é impedido de
  * fechar a escala. Numa unidade só de consulta, só o estado aparece. Depois da primeira mudança numa escala publicada, um aviso curto (sem confirmação antes).
  */
-export function EstadoDaEscala({ escala, soConsulta, dosOficiais }: { /** só o que o estado usa */ escala: Pick<EscalaDoMes, 'escalaId' | 'unidadeId' | 'mes' | 'nome' | 'estado' | 'podePublicar'>; soConsulta: boolean; /** a escala dos oficiais (rodada de cotas), 6.141; o mês deles diz o que a publicação faz (6.142) */ dosOficiais?: MesDosOficiais }) {
+export function EstadoDaEscala({ escala, soConsulta, dosOficiais }: { /** só o que o estado usa */ escala: Pick<EscalaDoMes, 'escalaId' | 'unidadeId' | 'mes' | 'nome' | 'estado' | 'podePublicar' | 'remessa'>; soConsulta: boolean; /** a escala dos oficiais (rodada de cotas), 6.141; o mês deles diz o que a publicação faz (6.142) */ dosOficiais?: MesDosOficiais }) {
   const queryClient = useQueryClient();
   const { estado, podePublicar } = escala;
   const [confirmando, setConfirmando] = useState<Passagem | null>(null);
@@ -115,15 +116,17 @@ export function EstadoDaEscala({ escala, soConsulta, dosOficiais }: { /** só o 
       <span className="font-cond text-lg font-semibold">{NOMES[estado.estado]}</span>
       {estado.emRetificacao && <Etiqueta tipo="falta">Escala em retificação</Etiqueta>}
       <p className="min-w-0 basis-full text-apoio text-apagado sm:basis-auto sm:flex-1">
-        {apoioDe(estado, !!dosOficiais)}
+        {apoioDe(estado, !!dosOficiais, escala.remessa?.por ?? null)}
         {estado.emRetificacao && !podePublicar && <> <span>Quem publica é o gestor da unidade.</span></>}
       </p>
       <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
         {podeLancar && <Button type="button" variant="secundario" size="sm" onClick={() => setConfirmando('previa')}>Lançar prévia</Button>}
         {podePublicarAgora && <Button type="button" variant="secundario" size="sm" disabled={dosOficiais?.gravando} onClick={() => setConfirmando('publicar')}>Publicar</Button>}
         {podeRepublicar && <Button type="button" variant="secundario" size="sm" disabled={dosOficiais?.gravando} onClick={() => setConfirmando('republicar')}>Republicar</Button>}
+        <BotaoDaRemessa escala={escala} soConsulta={soConsulta} />
         {alteracoes.length > 0 && <BotaoDasAlteracoesNoPassado total={alteracoes.length} aberto={registroAberto} aoAlternar={() => setRegistroAberto((a) => !a)} />}
       </div>
+      <LinhasDaRemessa escala={escala} soConsulta={soConsulta} />
       {registroAberto && alteracoes.length > 0 && <ListaDasAlteracoesNoPassado linhas={alteracoes} />}
       {aviso && <p role="status" className="basis-full text-apoio text-pendencia">Esta escala está publicada. Ela ficou em retificação até o gestor republicar.</p>}
       {erro && <p role="alert" className="basis-full text-sm text-alerta">{erro}</p>}
