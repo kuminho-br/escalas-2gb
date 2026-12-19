@@ -344,7 +344,16 @@ export type MovimentoDoLote = { motivo: string | null; motivoSemVoluntariado?: s
 /** Uma vaga de função que o lote pode escolher antes dos cliques (6.187): "Motorista, ABT". */
 export type VagaDoLote = { guarnicaoId: string; funcaoId: string; rotulo: string };
 /** O mapa do lote no mês: uma célula por militar e dia, a cota do serviço (só PJES e diária com cota cadastrada) com o que já foi escalado, e as vagas das guarnições do turno. */
-export type MapaDoLote = { turnoId: string; servico: string; cota: { quantidade: number; usadas: number } | null; celulas: CelulaDoLote[]; vagas: VagaDoLote[] };
+export type MapaDoLote = {
+  turnoId: string;
+  servico: string;
+  /** `fraseEsgotada` (6.279): a frase da cota do mês esgotada, a mesma da recusa ao escalar: a tela trava as células livres com ela quando a conta local mostra que a cota acabou, sem reler o mapa */
+  cota: { quantidade: number; usadas: number; fraseEsgotada: string } | null;
+  celulas: CelulaDoLote[];
+  vagas: VagaDoLote[];
+  /** 6.279: só quando o pedido trouxe a vaga (guarnição e função): o máximo da função (nulo: sem limite) e quantos já a ocupam em cada dia do mês (só os dias com algum ocupante, 'aaaa-mm-dd'): a tela acerta a vaga cheia a cada clique */
+  vaga?: { maximo: number | null; ocupados: Record<string, number> };
+};
 
 /** Desfazer uma escalada do lote: a vaga é a que a tela escalou (a API confere que a alocação continua nela). */
 export const DesfazerEscalada = z.object({ guarnicaoId: Id.nullable(), funcaoId: Id.nullable(), justificativa: Justificativa });
