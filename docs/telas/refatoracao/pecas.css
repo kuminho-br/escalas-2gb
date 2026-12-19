@@ -43,7 +43,7 @@ ul,ol{padding:0;list-style:none}
 /* ---------- a página em volta ---------- */
 .pagina{max-width:1200px;margin:0 auto;display:grid;gap:80px;grid-template-columns:minmax(0,1fr)}
 .abre{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
-.de-quem{display:flex;align-items:center;gap:10px;color:var(--pg-apagado)}
+.de-quem{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:var(--pg-apagado)}
 .de-quem img{width:32px;height:auto}
 .abre h1{font:600 var(--t40)/44px var(--cond);text-wrap:balance}
 .abre p{font-size:var(--t17);line-height:26px;max-width:68ch}

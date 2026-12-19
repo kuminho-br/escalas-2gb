@@ -3,357 +3,577 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600&display=swap">
 <link rel="stylesheet" href="pecas.css">
 <style>
-/* Layout: uma lista só. Cada linha é uma área, com o que ela cobre, o que já foi pedido e o estado em que está. */
-.areas{display:grid;padding:4px 20px}
-.area-linha{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;align-items:start;padding:18px 0;border-top:1px solid var(--linha)}
-.area-linha:first-child{border-top:0}
-.area-linha h3{font:600 var(--t20)/26px var(--cond)}
-.area-linha h3 .tipo{display:inline-block;margin-right:10px;padding:0 8px;border:1px solid var(--linha);border-radius:var(--raio);font:500 var(--t13)/22px var(--texto);color:var(--apagado);vertical-align:3px}
-.area-linha h3 a{color:var(--tinta);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
-.area-linha p{grid-column:1;max-width:72ch}
-.area-linha .pedido{font-size:var(--t13);line-height:18px;color:var(--apagado)}
-.area-linha .pedido b{font-weight:600;color:var(--pendencia)}
-.area-linha .pedido a{color:var(--tinta);text-decoration:underline;text-underline-offset:3px}
-.area-linha .estado{grid-column:2;grid-row:1;justify-self:end}
-.etiqueta.feita{background:var(--tinta);border-color:transparent;color:var(--claro)}
-.filtro-estado{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.filtro-estado button{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:1px solid var(--linha);border-radius:var(--raio);background:var(--superficie);color:var(--tinta);font:500 var(--t13)/1 var(--texto);cursor:pointer}
-.filtro-estado button:hover{border-color:var(--encaixe)}
-.filtro-estado button[aria-pressed="true"]{border-color:var(--tinta);box-shadow:0 0 0 1px var(--tinta)}
-.filtro-estado button > span:last-child{color:var(--apagado);font-weight:600}
-.area-linha[hidden]{display:none}
-.legenda-de-estado{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:var(--t13);color:var(--apagado)}
-.legenda-de-estado span{display:inline-flex;align-items:center;gap:8px}
+/* O índice do Manual: partes numeradas por assunto, o sumário ao lado e uma linha por prancha, com as seções dela à vista.
+   Tudo aqui é página (segue o tema de quem vê); as pranchas, cada uma na sua página, usam as cores do site. */
+:root{--pg-sup:#FFFFFF;--pg-vinho:#8E1B1B;--pg-pend:#8A5A00;--pg-pend-fundo:#FCF1D6;--pg-passa:#EEF1F5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--pg-sup:#1A2029;--pg-vinho:#D9716E;--pg-pend:#F2C665;--pg-pend-fundo:#3B2F12;--pg-passa:#232B36}}
+:root[data-theme="dark"]{--pg-sup:#1A2029;--pg-vinho:#D9716E;--pg-pend:#F2C665;--pg-pend-fundo:#3B2F12;--pg-passa:#232B36}
+html{scroll-behavior:smooth}
+.pagina{gap:36px}
+.abre p{max-width:72ch}
+
+/* a busca e o filtro de estado */
+.barra-manual{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.busca{position:relative;flex:1 1 280px;max-width:440px}
+.busca svg{position:absolute;left:12px;top:50%;width:18px;height:18px;margin-top:-9px;color:var(--pg-apagado);pointer-events:none}
+.busca input{width:100%;height:44px;padding:0 12px 0 40px;border:1px solid var(--pg-linha);border-radius:var(--raio);background:var(--pg-sup);color:var(--pg-tinta);font:400 var(--t15)/1 var(--texto)}
+.busca input::placeholder{color:var(--pg-apagado)}
+.busca input:focus-visible{outline:2px solid var(--pg-tinta);outline-offset:1px}
+.filtro-estado{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.filtro-estado button{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:1px solid var(--pg-linha);border-radius:var(--raio);background:var(--pg-sup);color:var(--pg-tinta);font:500 var(--t13)/1 var(--texto);cursor:pointer}
+.filtro-estado button:hover{border-color:var(--pg-apagado)}
+.filtro-estado button[aria-pressed="true"]{border-color:var(--pg-tinta);box-shadow:0 0 0 1px var(--pg-tinta)}
+.filtro-estado button > span{color:var(--pg-apagado);font-weight:600}
+.achados{font-size:var(--t13);color:var(--pg-apagado);min-height:18px}
+
+/* duas colunas: o sumário parado à esquerda e as partes à direita */
+.manual{display:grid;grid-template-columns:232px minmax(0,1fr);gap:48px;align-items:start}
+.sumario{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);max-height:calc(100vh - 32px);overflow-y:auto;padding-right:4px;font-size:var(--t15);line-height:20px}
+.sumario > p{margin-bottom:8px;font:600 var(--t13)/18px var(--texto);color:var(--pg-apagado)}
+.sumario ol,.sumario ul{display:grid}
+.sumario a{display:flex;gap:10px;padding:6px 10px 6px 12px;border-left:3px solid transparent;color:var(--pg-tinta);text-decoration:none}
+.sumario a:hover{background:var(--pg-passa)}
+.sumario a .n{flex:none;min-width:18px;color:var(--pg-apagado);font-weight:600}
+.sumario > ol > li > a{font-weight:500}
+.sumario ul{display:none;padding-bottom:6px}
+.sumario ul a{padding:4px 10px 4px 43px;font-size:var(--t13);line-height:18px;color:var(--pg-apagado)}
+.sumario ul a:hover{color:var(--pg-tinta)}
+.sumario li.aqui > a{border-left-color:var(--pg-vinho);font-weight:600}
+.sumario li.aqui > ul{display:grid}
+.sem-js .sumario ul{display:grid}
+
+/* cada parte: o número, o nome, a faixa vinho e uma superfície com as pranchas */
+.partes{display:grid;gap:56px;grid-template-columns:minmax(0,1fr);min-width:0}
+.parte{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);scroll-margin-top:16px}
+.parte-cab{display:grid;gap:6px;padding-left:14px;border-left:5px solid var(--pg-vinho)}
+.parte-cab h2{display:flex;gap:12px;align-items:baseline;font:600 var(--t28)/32px var(--cond);text-wrap:balance}
+.parte-cab h2 .n{color:var(--pg-apagado)}
+.parte-cab p{max-width:68ch;color:var(--pg-apagado)}
+.itens{background:var(--pg-sup);border:1px solid var(--pg-linha);border-radius:var(--raio-sup);padding:2px 20px;color:var(--pg-tinta)}
+.item,.catalogo{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);padding:18px 0;border-top:1px solid var(--pg-linha);scroll-margin-top:16px}
+.itens > :first-child{border-top:0}
+.item > header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.item h3,.catalogo h3{font:600 var(--t20)/26px var(--cond)}
+.item h4{font:600 var(--t17)/24px var(--cond)}
+.item h3 a,.item h4 a{color:var(--pg-tinta);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--pg-vinho)}
+.item h3 a:hover,.item h4 a:hover{text-decoration-thickness:3px}
+.item .tipo{font-size:var(--t13);color:var(--pg-apagado)}
+.item .estado{margin-left:auto}
+.resumo{max-width:74ch}
+.aviso-item{max-width:74ch;padding:6px 0 6px 12px;border-left:3px solid var(--pg-pend);font-size:var(--t13);line-height:19px}
+.aviso-item b{font-weight:600}
+.nesta{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;font-size:var(--t13);line-height:22px}
+.nesta > span{color:var(--pg-apagado);font-weight:600}
+.nesta a,.onde a,.historico a,.fecho a{color:var(--pg-tinta);text-decoration:underline;text-decoration-color:var(--pg-apagado);text-underline-offset:3px}
+.nesta a:hover,.onde a:hover{text-decoration-color:var(--pg-tinta)}
+.historico summary{display:inline-flex;align-items:center;min-height:28px;font-size:var(--t13);font-weight:500;color:var(--pg-apagado);cursor:pointer}
+.historico summary:hover{color:var(--pg-tinta)}
+.historico p{max-width:78ch;margin-top:6px;font-size:var(--t13);line-height:19px;color:var(--pg-apagado)}
+.historico p b{font-weight:600;color:var(--pg-tinta)}
+.filhos{display:grid;grid-template-columns:minmax(0,1fr);margin-top:6px;padding-left:18px;border-left:2px solid var(--pg-linha)}
+.item.filho{padding:14px 0}
+.filhos > :first-child{border-top:0;padding-top:4px}
+.filhos > :last-child{padding-bottom:4px}
+
+/* os estados, no tema da página */
+.itens .etiqueta{height:24px;border-radius:var(--raio)}
+.itens .etiqueta.feita{background:var(--pg-tinta);border-color:transparent;color:var(--pg-sup)}
+.itens .etiqueta.falta{background:var(--pg-pend-fundo);border-color:transparent;color:var(--pg-pend);font-weight:600}
+.itens .etiqueta.neutra{background:none;border:1px dashed var(--pg-apagado);color:var(--pg-apagado)}
+.item[data-estado="arquivo"] .etiqueta.neutra{border-style:solid}
+
+/* os catálogos da parte 1: o que é e onde está */
+.onde{display:grid;grid-template-columns:minmax(0,1fr)}
+.onde > div{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) minmax(0,230px);gap:2px 20px;padding:9px 0;border-top:1px solid var(--pg-linha)}
+.onde > div:first-child{border-top:0}
+.onde dt{font-weight:600}
+.onde dd{margin:0;max-width:66ch}
+.onde dd.vai{font-size:var(--t13);line-height:22px}
+.onde dd a{font-weight:500}
+.onde.regras > div{grid-template-columns:minmax(0,260px) minmax(0,1fr)}
+
+.nada{padding:28px 20px;border:1px dashed var(--pg-apagado);border-radius:var(--raio-sup);color:var(--pg-apagado)}
+.nada b{color:var(--pg-tinta)}
+.fecho{max-width:none}
+.fecho p,.fecho li{max-width:74ch}
 .fecho code{font:inherit;font-weight:500;overflow-wrap:anywhere}
-@media (max-width:560px){
-  .areas{padding:4px 14px}
-  .area-linha{grid-template-columns:minmax(0,1fr)}
-  .area-linha .estado{grid-column:1;grid-row:auto;justify-self:start;margin-top:4px}
+.fecho h3{margin-top:10px;font:600 var(--t20)/26px var(--cond)}
+[hidden]{display:none!important}
+
+@media (max-width:1180px){.onde > div{grid-template-columns:minmax(0,190px) minmax(0,1fr)}.onde dd.vai{grid-column:2}}
+@media (max-width:980px){
+  .manual{grid-template-columns:minmax(0,1fr);gap:20px}
+  .sumario{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;max-height:none;margin:0 -16px;padding:8px 16px;background:var(--pg);border-bottom:1px solid var(--pg-linha);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  .sumario > p{display:none}
+  .sumario > ol{display:flex;gap:6px;width:max-content}
+  .sumario ul,.sumario li.aqui > ul,.sem-js .sumario ul{display:none}
+  .sumario a{padding:6px 10px;border:1px solid var(--pg-linha);border-radius:var(--raio);white-space:nowrap;gap:6px;font-size:var(--t13)}
+  .sumario a .n{min-width:0}
+  .sumario li.aqui > a{border-color:var(--pg-vinho);box-shadow:inset 0 -3px 0 var(--pg-vinho)}
+  .parte,.item,.catalogo{scroll-margin-top:64px}
 }
+@media (max-width:560px){
+  .itens{padding:2px 14px}
+  .item > header{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 10px}
+  .item > header > :first-child{grid-column:1 / -1}
+  .item .estado{order:1;margin-left:0;justify-self:start;max-width:100%;white-space:normal;height:auto;min-height:24px;padding-block:3px;line-height:16px}
+  .item .tipo{order:2}
+  .onde > div,.onde.regras > div{grid-template-columns:minmax(0,1fr)}
+  .onde dd.vai{grid-column:1}
+  .filhos{padding-left:12px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 
-<div class="pagina">
+<div class="pagina sem-js" id="areas">
 
 <header class="abre">
-  <p class="de-quem"><img src="img/brasao-2gb.png" alt="" width="32" height="34">Sistema de Escalas do 2º GB. Refatoração da interface.</p>
+  <p class="de-quem"><img src="img/brasao-2gb.png" alt="" width="32" height="34">2º Grupamento de Bombeiros. A interface do sistema.</p>
   <h1>Manual de Identidade Visual</h1>
-  <p>O manual da interface das Escalas do 2º GB, em seções. As diretrizes gerais valem para todas as telas; depois vem uma área para cada tela principal, com o mockup dela e a lista do que muda em relação à tela de hoje. As telas são desenhadas uma por vez.</p>
-  <p class="menor">Mockup é guia de desenho e de identidade, não gabarito: a implementação adequa cada peça ao software que existe. Atualizado em 25/11/2026.</p>
+  <p>A identidade visual do sistema do 2º GB e o desenho de cada tela, num lugar só. A parte 1 reúne o que vale para todas as telas: cores, letra, peças, movimento e documentos. As partes seguintes vão por módulo, e cada prancha abre na sua página, com as seções dela já listadas aqui.</p>
+  <p class="menor">O mockup aprovado é quase um gabarito: a implementação segue a prancha o mais fielmente possível e lista cada desvio (decisão de 06/12/2026). Nomes e matrículas são inventados. Atualizado em 19/12/2026.</p>
 </header>
 
-<section class="bloco largo" id="areas">
-  <div class="prancha">
-    <div class="filtro-estado" role="group" aria-label="Mostrar as áreas" data-filtro-estado>
-      <button type="button" data-f="todas" aria-pressed="true">Todas <span></span></button>
-      <button type="button" data-f="fazer" aria-pressed="false"><span class="etiqueta neutra">Por fazer</span><span></span></button>
-      <button type="button" data-f="revisao" aria-pressed="false"><span class="etiqueta falta">Em revisão por você</span><span></span></button>
-      <button type="button" data-f="aprovada" aria-pressed="false"><span class="etiqueta feita">Aprovada</span><span></span></button>
-    </div>
-    <div class="sup areas">
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Diretrizes</span><a href="diretrizes-gerais/index.html">Diretrizes gerais</a></h3>
-        <span class="estado etiqueta feita">Aprovada na versão 1</span>
-        <p>A identidade, as cores, a letra, a forma, os ícones, a placa e o encaixe, os componentes, a resposta do sistema e a moldura da tela. Vale para todas as telas.</p>
-        <p class="pedido"><b>Já pedido por você:</b> patente sem "BM", o botão de ações da placa sempre à mostra, menu com ícones e o topo do menu com o brasão e o nome da unidade escolhida.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="escala-e-efetivo/index.html#escala-do-mes">Escala do mês</a></h3>
-        <span class="estado etiqueta feita">Aprovada na versão 1</span>
-        <p>O mês inteiro numa tela, com os dias um depois do outro, e a escolha do militar para cada vaga.</p>
-        <p class="pedido"><b>Já pedido por você:</b> todos os dias na mesma tela, com os turnos em colunas, e um cartão por guarnição em cada turno, que reúne a equipe que sai junta na viatura naquele turno.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="escala-e-efetivo/index.html#efetivo">Efetivo por dia</a></h3>
-        <span class="estado etiqueta feita">Aprovada na versão 1</span>
-        <p>Quem está de serviço num dia, com as mesmas placas e cartões da Escala do mês.</p>
-        <p class="pedido"><b>Pedido por você</b> (28/11, entrega 6.76): dar função arrastando, nas duas telas, na mesma área da Escala do mês; a faixa "Alocados sem função" em cima dos cartões, encolhendo até sumir; no celular, tocar no militar e depois na vaga; "Escolher militar" em abas, continuando janela flutuante. <b>Aprovada por você</b> em 28/11/2026, com "Alocados sem função" nas duas telas, a linha tracejada entre os turnos e Desfazer em todo movimento; entra no site na entrega 6.76.</p>
-      </div>
-
-      <div class="area-linha" data-estado="fazer">
-        <h3><span class="tipo">Tela</span>Escala dos oficiais</h3>
-        <span class="estado etiqueta neutra">Por fazer</span>
-        <p>A escala do mês dos oficiais e o painel de Cotas, na moldura nova.</p>
-        <p class="pedido"><b>Já pedido por você:</b> o painel de Cotas, à direita, sem rolagem de lado.</p>
-        <p class="pedido"><b>Já decidido:</b> as etapas do mês numa linha de processo com setas: Participantes e cotas, Escolhas, Escala fechada e Mês encerrado. A ação do próximo passo fica sobre a seta que sai do passo atual; no celular, em coluna (PLANEJAMENTO, a pedido do usuário, 23/11/2026).</p>
-      </div>
-
-      <div class="area-linha" data-estado="fazer">
-        <h3><span class="tipo">Telas</span>Voluntariado e Cotas</h3>
-        <span class="estado etiqueta neutra">Por fazer</span>
-        <p>O voluntariado por faixa de horário e as cotas de cada serviço no mês.</p>
-      </div>
-
-      <div class="area-linha" data-estado="fazer">
-        <h3><span class="tipo">Módulo</span>Pecúlio</h3>
-        <span class="estado etiqueta neutra">Por fazer</span>
-        <p>Os dados de contato, os aniversariantes, as pendências do cadastro e a importação da planilha.</p>
-        <p class="pedido"><b>Já decidido:</b> a linha da lista em três linhas. Patente (13 px, apagada) e nome de guerra (17 px, estreita); o nome completo em 15 px, em tinta; e os dados (matrícula, telefone e e-mail) em etiquetas neutras com ícone. O dado que falta vira etiqueta âmbar ("Sem telefone"). Sem uma cor por tipo de dado (PLANEJAMENTO, com aval do usuário, 23/11/2026).</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="grade-geral/index.html">Grade geral</a></h3>
-        <span class="estado etiqueta feita">Aprovada na versão 3</span>
-        <p>A Grade inteira redesenhada. O que é normal fica calado e o que foge do normal fala alto: o afastado, o choque, o fim de semana. Uma borda escura e grossa diz onde a rolagem começa.</p>
-        <p class="pedido"><b>Já pedido por você</b> (26/11): redesenhar a Grade para o melhor uso; a borda da área que rola mais grossa e escura; os afastados marcados com um traço; a célula inteira do nome clicável. <b>Respondido por você</b> (26/11): a tela cheia no celular e no computador, a dica do Shift; o expediente fica na cor cadastrada. <b>Aprovada por você</b> em 26/11/2026, com o tracejado âmbar no afastado; entra no site na entrega B, depois da 6.61 e da 6.67.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Menu</span><a href="grade-geral/index.html#tela">Menu lateral</a></h3>
-        <span class="estado etiqueta feita">Aprovada na versão 3</span>
-        <p>O menu do módulo de escalas: largo (240 px), com o brasão e o nome da unidade no alto, os rótulos ao lado e o item ativo em destaque; pode ficar recolhido ou escondido de vez; no celular, abre de lado. Por ora está desenhado dentro da área da Grade geral, na mesma página.</p>
-        <p class="pedido"><b>Já pedido por você</b> (26/11): o menu no modelo do mockup, com os itens de hoje, sem Histórico nem Estrutura. <b>Respondido por você</b> (26/11): o menu que se esconde de vez e os botões do menu no alto. <b>Aprovado por você</b> em 26/11/2026, junto com a Grade; entra no site na entrega B.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="pesquisar/index.html">Pesquisar militares</a></h3>
-        <span class="estado etiqueta feita">Aprovada na versão 2</span>
-        <p>A busca de qualquer militar da corporação, a seleção para a atualização em lote e a exportação para o Excel.</p>
-        <p class="pedido"><b>Já pedido por você</b> (26/11): "Selecionados" num painel lateral, com a matrícula e o agrupamento; "Exportar" perto de "Importar"; um botão só, "Critérios de pesquisa", com o nome completo desligado; e a marca âmbar dos critérios em uso. <b>Aprovada por você</b> em 26/11/2026, com o campo na barra, o agrupamento só no painel e "Importar" nesta tela; entra no site na entrega 6.63.</p>
-      </div>
-
-      <div class="area-linha" data-estado="revisao">
-        <h3><span class="tipo">Tela</span><a href="lote/index.html">Escalar e remover em lote</a></h3>
-        <span class="estado etiqueta falta">Versão 1 em revisão por você</span>
-        <p>Na Grade geral, escolher serviço e turno e ir clicando nas células para escalar ou tirar; a célula de quem não pode fica travada, com o motivo. Junto com as Permutas, na mesma Grade.</p>
-        <p class="pedido"><b>Pedido por você</b> (28/11, item 11 do pool da VALIDAÇÃO): serviço e turno, clicar nas células; quem não pode tem a célula travada; a vaga num menu flutuante; o lote também remove. <b>Respondido por você:</b> sem verde nem vermelho nas células; o lote e o modo Permutas desligam um ao outro; o PJES antes do Pronto ou do Saldo vira parâmetro, com desenho contínuo; plaquinhas no lugar do menu; "Qualquer serviço" no Remover, com aviso; o histórico com desfazer por clique.</p>
-      </div>
-
-      <div class="area-linha" data-estado="revisao">
-        <h3><span class="tipo">Telas</span><a href="permutas/index.html">Permutas</a></h3>
-        <span class="estado etiqueta falta">Versão 1 em revisão por você</span>
-        <p>A marca da permuta na Grade, o modo Permutas com o painel, o registro e a autorização, a nota no Efetivo do dia, o pedido do militar com o aceite do colega, as configurações, o endereço da unidade e o documento para o SEI.</p>
-        <p class="pedido"><b>Pedido por você</b> (28/11, regras fechadas com a VALIDAÇÃO): as três etapas; o pedido do militar no serviço, na Minha escala. <b>Respondido por você</b> (28/11): as setas ⇄ como marca; a contagem de pendentes no botão; o endereço na Estrutura; "Aguardando aprovação"; sem o aviso das 48 horas; o documento na letra do SEI.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Módulo</span><a href="instrucoes/index.html">Instrução do dia</a></h3>
-        <span class="estado etiqueta feita">Aprovada na versão 2</span>
-        <p>A primeira área do módulo Instruções: o cronograma da unidade, o material da semana, a leitura do militar, a presença registrada pelo adjunto de dia e o painel.</p>
-        <p class="pedido"><b>Pedido por você</b> (28/11): quatro telas, no computador e no celular, mais o cartão na tela inicial. Fotos, Acervo e Quiz ficam para depois. <b>Respondido por você</b> (28/11): sem o painel "Seu serviço nesta semana"; a presença compacta, na mesma tela da instrução; material por arquivo ou link; o cronograma é da SICT; quem ministra é texto livre; conta quem estava de serviço no horário da instrução. <b>Aprovada por você</b> em 28/11/2026 (versão 2).</p>
-      </div>
-
-      <div class="area-linha" data-estado="revisao">
-        <h3><span class="tipo">Módulo</span><a href="quiz/index.html">Quiz da instrução</a></h3>
-        <span class="estado etiqueta falta">Versão 1 em revisão por você</span>
-        <p>A competição ao vivo no fim da instrução: o celular de quem conduz, o celular do militar e a tela projetada, ligados; o acervo por tema, a carga da planilha e as deficiências de cada militar.</p>
-        <p class="pedido"><b>Pedido por você</b> (29/11): começar com o que já se sabe; as perguntas em aberto você responde depois. O que é proposta está marcado na página.</p>
-      </div>
-
-      <div class="area-linha" data-estado="fazer">
-        <h3><span class="tipo">Telas</span>Militares e ficha</h3>
-        <span class="estado etiqueta neutra">Por fazer</span>
-        <p>A lista com filtro de pendências e a ficha com um salvar só, numa barra parada embaixo. O campo que falta aparece marcado, com a orientação.</p>
-        <p class="pedido"><b>Já decidido:</b> a linha da lista em três linhas. Patente (13 px, apagada) e nome de guerra (17 px, estreita); o nome completo em 15 px, em tinta; e os dados (matrícula, jornada e equipe, CNH como "Motorista B") em etiquetas neutras com ícone. O dado que falta vira etiqueta âmbar ("Sem telefone"). Sem uma cor por tipo de dado (PLANEJAMENTO, com aval do usuário, 23/11/2026).</p>
-      </div>
-
-      <div class="area-linha" data-estado="revisao">
-        <h3><span class="tipo">Seção da ficha</span><a href="historico-de-rastreio/index.html">Histórico de rastreio</a></h3>
-        <span class="estado etiqueta falta">Versão 1 em revisão por você</span>
-        <p>Uma seção da ficha do militar: o quadro "Hoje", com a lotação, a equipe, a jornada, o quadro e a situação, e a linha do tempo das mudanças, com a data e quem fez.</p>
-        <p class="pedido"><b>Já pedido por você:</b> mais espaço entre as situações; recolhida, só a unidade e a jornada ao lado do título, e aberta, nada; a linha do tempo à esquerda fica; os afastamentos saem dela e ficam só na seção Afastamentos.</p>
-      </div>
-
-      <div class="area-linha" data-estado="fazer">
-        <h3><span class="tipo">Telas</span>Configurações e Estrutura</h3>
-        <span class="estado etiqueta neutra">Por fazer</span>
-        <p>Duas partes. O painel geral, aberto por um cartão "Configurações" na tela inicial: Minhas preferências, Estrutura, Tipos de unidade, Postos e graduações, Funções, Situações, Tipos de afastamento e Quem vê o quê. E as Configurações da escala, no módulo de escalas: Regras do processo, Voluntariado, Modelos de guarnição e Meta de ativação. Cada pessoa vê só o que o seu nível permite; o militar comum vê só as preferências.</p>
-        <p>A Estrutura vira uma árvore de unidades editável: criar, renomear, mover, extinguir e excluir, com os tipos de unidade como cadastro. As regras ficam em lista de leitura, e os modelos de guarnição sem formulário dentro de formulário.</p>
-        <p class="pedido"><b>Já decidido por você</b> (23/11/2026): a árvore genérica e a divisão das configurações em duas. Entra nas entregas 6.25 e 6.26 sem mockup; a implementação adequa com estas diretrizes.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Seção</span><a href="guarnicao/index.html">A guarnição sem limite e a madrugada</a></h3>
-        <span class="estado etiqueta feita">Aprovada (138 e 139 B); com a VALIDAÇÃO</span>
-        <p>A guarnição sem número máximo de militares (o cadastro, a Escala do mês e o Efetivo por dia) e o jeito de mostrar, no Efetivo por dia, quem continua de madrugada o serviço que começou ontem, em quatro formas, no computador e no celular.</p>
-        <p class="pedido"><b>Pedido por você</b> (06/12, itens 138 e 139, pela VALIDAÇÃO): uma guarnição em que o escalante põe quantos militares precisar, como a equipe do administrativo; e rever a faixa das 00h às 08h, que hoje traz os militares de ontem e polui a tela, testando não mostrar, mostrar com menos destaque e uma representação alternativa. <b>Aprovada por você</b> em 06/12/2026: no 138, "sem limite" em cada função e a vaga a mais no fim, com os militares da função se ajeitando dentro do cartão; no 139, a B (apagados), ainda mais apagada, com o PE-Seguro das 00h e o pontilhado das 08h como estão.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Seção</span><a href="proximo-servico/index.html">O detalhe do próximo serviço</a></h3>
-        <span class="estado etiqueta feita">Aprovada (forma B); com a VALIDAÇÃO</span>
-        <p>Na tela inicial, a placa de "Seus próximos serviços" abre o serviço: o dia e o horário, a escala e a guarnição, com a sua função e quem vai com você. Duas formas (a janela por cima ou o painel sob as placas), os estados do serviço e o game feel, no computador e no celular.</p>
-        <p class="pedido"><b>Pedido por você</b> (06/12, item 150, pela VALIDAÇÃO): ao clicar num dos seus próximos serviços, abrir uma janela flutuante com as informações dele (onde vai ser, a composição). Seguir o estilo da tela e aumentar o game feel. <b>Mudado por você</b> (06/12): sem a linha "Você" e sem o local, que ainda não está modelado (há serviços em que o militar se apresenta fora do quartel); a escala acima da guarnição, numa coluna só; "Guarnição" no lugar de "Quem compõe". <b>Aprovada por você</b> em 06/12/2026: a forma B, o painel sob as placas, sem a viatura e com o som desligado de início.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="minha-escala/index.html">Minha escala e as permutas do militar</a></h3>
-        <span class="estado etiqueta feita">Aprovada; com a VALIDAÇÃO</span>
-        <p>A tela do militar refeita: o próximo serviço em destaque, os outros numa lista curta que abre ao tocar, "Já passaram" recolhido, e a aba Permutas com o que espera por ele, o mural de ofertas e o que ele pediu. O botão "Permuta" com dois caminhos: já combinei com um militar, ou buscar quem pode trocar (pela lista ou pelo mural). No computador (1440 px) e no celular, com o mockup funcionando sobre um mês inventado.</p>
-        <p class="pedido"><b>Pedido por você</b> (08/12, item 157, pela VALIDAÇÃO, com a modelagem aprovada): a escala e as permutas numa tela só, duas abas com contagem, a faixa do que espera o militar, o mural de ofertas em que quem publicou escolhe, só o que pode trocar nas listas, sempre "militar", e os estados: mês sem serviço, sem permuta, oferta sem resposta e com respostas, pedido recusado, busca sem serviço que sirva, celular. <b>Aprovada por você</b> em 08/12/2026, com mais game feel e a confirmação antes do aceite; a contagem da aba mostra o que pede a sua ação, e responder a uma oferta não pede motivo.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="visualizacao/index.html">Visualização de escalas e o documento</a></h3>
-        <span class="estado etiqueta feita">Aprovada (pranchas 1 a 4); com a PLANEJAMENTO</span>
-        <p>Duas telas novas para todo militar, na Visualização: o Efetivo do dia (todas as escalas da unidade num dia de serviço, por turno, guarnição e função, com o botão de PDF) e a Grade só para ver. A escala aberta passa a obedecer ao cadastro (título, militares e dias do documento). E o documento em PDF, gerado pelo servidor, redesenhado a partir do modelo atual: a escala do mês e o efetivo do dia, com a marca "Prévia" e o histórico do que foi gerado. No computador (1440 px) e no celular, com o mockup funcionando sobre um mês inventado.</p>
-        <p class="pedido"><b>Pedido por você</b> (09/12, itens 158 a 161, pela VALIDAÇÃO): o Efetivo do dia e a Grade geral na Visualização, só leitura (afastamento só como "Afastado"; pedido em 09/12: com os filtros e o painel lateral da original, sem "Em lote" e sem nada ao clicar no nome); a escala aberta e o PDF obedecendo ao cadastro; o PDF pelo servidor, com modelo institucional, para o efetivo do dia e para a escala do mês, da publicada e da prévia (com a marca), com histórico; redesenhar o modelo atual, "muito feio". <b>Aprovada por você</b> em 09/12/2026, como desenhada, com os pontos em aberto na leitura da prancha; enviada à VALIDAÇÃO. <b>Pedido por você</b> (10/12, sobre o PDF em produção): <a href="visualizacao/efetivo-em-pdf.html">o efetivo do dia em PDF, versão 2</a>, só com os turnos A e B do dia de serviço, nada cortado, sem "Ativada", com a permuta (quem entrou e quem saiu), sem a explicação da prévia, sem o horário no título e sem o nome estendido da viatura; na segunda volta, sem a linha das escalas do dia, sem a assinatura e com o nome do turno em vinho. <b>Aprovada por você</b> em 10/12/2026, com um fio mais forte entre as guarnições; enviada à VALIDAÇÃO. <b>Pedido por você</b> (11/12, item 173, pela VALIDAÇÃO): <a href="visualizacao/resumo-por-militar.html">o resumo por militar na escala do mês</a>, depois da tabela e antes da assinatura, ligado por um campo novo no cadastro da escala; a forma dos serviços em três variantes (só os dias; dia e turno; dia, turno e função); <b>pedido por você</b> no mesmo dia: separadores melhores. <b>Escolhido por você</b> (11/12): a forma B, dia e turno, com etiquetas; o total de serviços numa coluna depois da matrícula; posto e nome alinhados à direita; o campo começa em Sim; as colunas com a menor largura possível. <b>Aprovada por você</b> em 11/12/2026 e enviada direto à PLANEJAMENTO. <b>Pedido por você</b> (13/12, item 190, pela VALIDAÇÃO): <a href="visualizacao/afastado-que-manteve.html">o afastado que manteve o serviço</a>, como uma permuta: em cima, a função em "(vago)"; embaixo, a seta vermelha e "saiu NOME (Motivo)", com o nome riscado em vinho; no PDF do Efetivo do dia, na tela do Efetivo do dia e nas Instruções; a função conta como vaga. <b>Aprovada por você</b> em 13/12/2026, como desenhada (quem saiu deixa as listas das Instruções; o Efetivo por dia da Confecção fica como está; a matrícula de quem saiu aparece), e enviada direto à PLANEJAMENTO, com prioridade.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Peça</span><a href="motorista/index.html">A marca de motorista na Grade geral</a></h3>
-        <span class="estado etiqueta feita">Aprovada (prancha 2); com a VALIDAÇÃO</span>
-        <p>Quem é do quadro de motoristas ganha um ícone na placa da linha da Grade: carro de passeio para a CNH B, carro de bombeiros para C, D ou E, na cor da barra de saldo e em cima dela; sem barra (o Pronto), só o ícone. Sete casos no computador e no tablet, os dois ícones desenhados, o ponto aberto (CNH só A, ou sem CNH) nas duas saídas e o celular em tela cheia.</p>
-        <p class="pedido"><b>Pedido por você</b> (09/12, item 162, pela VALIDAÇÃO): identificar de relance quem é motorista; carro comum para B, carro de bombeiros para C, D ou E; na mesma cor da barra de saldo e em cima dela; o ponto aberto nas duas saídas. <b>Respondido por você</b> (09/12, prancha 1): sem ícone para CNH só A ou sem CNH; o carro deve parecer um sedan, não uma caminhonete; o carro de bombeiros com traçado melhor; a categoria depois do ícone. <b>Aprovada por você</b> em 09/12/2026 (prancha 2), com a marca no celular em tela cheia; enviada à VALIDAÇÃO.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="painel-do-mes/index.html">Painel do mês das escalas</a></h3>
-        <span class="estado etiqueta feita">Aprovada (pranchas 1 e 2)</span>
-        <p>Uma tela nova no módulo de escalas, que responde de relance em que dias de serviço há muito trabalho lançado e em que dias há pouco: a frase do mês, o gráfico por dia de serviço em três modos (por serviço, na cor do cadastro; por guarnição e por cota, cada um com a sua paleta), a linha da média (ou do ritmo, nas cotas), o filtro de estado da escala, "Unidades subordinadas" e o detalhe do dia. No computador (1440 px) e no celular, com o mockup funcionando sobre um mês inventado.</p>
-        <p class="pedido"><b>Pedido por você</b> (07/12, pela CONCEPÇÃO, ideia "Painel do mês"): a primeira peça do painel, com o Expediente e os serviços sem escala desligados por padrão; a melhor experiência possível, as informações úteis à vista e um pouco de game feel. <b>Aprovada por você</b> (07/12, prancha 1): com a linha da média, o detalhe num painel ao lado, fim de semana e feriados marcados, barras deitadas no celular. <b>Pedido por você</b> (07/12, prancha 2): os modos Guarnições e Cotas, com paleta própria cada um (três paletas); no modo Cotas, o seletor entre horas e cotas; a tela no grupo de Voluntariado e Cotas; mais game feel. <b>Aprovada por você</b> em 07/12/2026 (prancha 2): começa em horas; "Painel do mês" primeiro no grupo.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="peculio-geral/index.html">Pecúlio Geral</a></h3>
-        <span class="estado etiqueta feita">Aprovada (proposta A); com a VALIDAÇÃO</span>
-        <p>A busca de qualquer militar da corporação (a antiga "Pesquisar militares") com um desenho novo: a busca grande, os critérios como pasta, cada militar numa ficha com a placa da lotação e o painel dos selecionados. E o "não" nos filtros, em três propostas, no computador (1440 px) e no celular.</p>
-        <p class="pedido"><b>Pedido por você</b> (06/12, item 23, pela VALIDAÇÃO): ver as três propostas para trazer quem não tem um valor nos filtros (Possui / Não possui, uma chave que inverte, é / não é com vários valores) e refatorar a tela inteira, com um design mais arrojado, sem perder as funções. <b>Ajustado por você</b> (07/12): sem o bege e sem as iniciais; a pasta nas cores do site; a lotação na placa de sempre; "Atualizar em lote" no alto do painel dos selecionados. <b>Aprovada por você</b> em 07/12/2026, com a proposta A (Possui / Não possui).</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="ficha-do-peculio/index.html">Ficha do Pecúlio e notas do militar</a></h3>
-        <span class="estado etiqueta feita">Aprovada (1B, 2A, 3B); vai à PLANEJAMENTO</span>
-        <p>A ficha que quem cuida do Pecúlio abre, no estilo da Minha ficha: aberta para leitura, "Editar" em cada seção e os pedidos do militar decididos no próprio campo. E as notas sobre o militar, com prazo, que chegam como Missão a pessoas e unidades. Alternativas para a organização, o lugar da nota e o jeito de escrevê-la, no computador e no celular.</p>
-        <p class="pedido"><b>Pedido por você</b> (06/12, item 48, pela VALIDAÇÃO): uma nota na ficha do militar, com lembrete entre usuários. <b>Decidido por você</b> (06/12): a nota é do Pecúlio, não da escala; lembra pessoas e unidades ao mesmo tempo (na unidade, quem cuida do Pecúlio); tem prazo, sem validade; chega como Missão, e cumprir tira só de quem marcou; quem tem poder sobre o Pecúlio encerra; o militar não vê. A ficha do Pecúlio e a das Escalas ganham o estilo da Minha ficha, com os pedidos no campo e "Salvar" que grava na hora. <b>Aprovada por você</b> em 06/12/2026: 1B, 2A, 3B. Junto: as notas também nas Escalas, numa lista só, com "Escalante da 1ª SB" em "Lembrar"; cada nota encerrada por quem tem poder sobre o módulo em que foi escrita; a ficha abre sempre no módulo de onde a pessoa veio; a ficha da Grade fica como está.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="minha-ficha/index.html">Minha ficha: consultar, pedir e decidir</a></h3>
-        <span class="estado etiqueta feita">Aprovada (1A, 2B, 3C); vai à PLANEJAMENTO</span>
-        <p>A Minha ficha do militar e a fila "Atualizações pedidas" do Pecúlio, com alternativas para cada ponto: consultar e editar, a organização das seções, os estados do pedido, o "Em análise" na fila e o PDF da ficha. As duas telas respondem, no computador e no celular.</p>
-        <p class="pedido"><b>Pedido por você</b> (06/12, item 146, pela VALIDAÇÃO): a ficha aberta só para leitura, com a edição à parte; liberdade para reorganizar; estados claros do pedido; o "Em análise" para quem cuida do Pecúlio; "Exportar ficha em PDF". <b>Decidido por você</b> (06/12): na fila, cada campo pedido é um item, agrupado por militar e por seção; aprovar, recusar e analisar são por campo; o aprovado e o recusado ganham um "Ciente" em cada campo, que tira a marca; os textos "Aguardando", "Valor atual" e "Valor antigo". <b>Aprovada por você</b> em 06/12/2026: 1A, 2B, 3C, o nome de quem analisa à vista, a fila sem trava e o PDF no alto da ficha.</p>
-      </div>
-
-      <div class="area-linha" data-estado="revisao">
-        <h3><span class="tipo">Tela</span><a href="escala-do-mes/aprovada.html">Escala do mês: permuta, indicadores e removidos</a></h3>
-        <span class="estado etiqueta falta">Aprovada (1A, 2B, 3B, 4C); vai à PLANEJAMENTO</span>
-        <p>Os quatro problemas do item 140 na tela Escala do mês, com a tela de hoje e três alternativas para cada um: a permuta (quem saiu e quem assume), os indicadores do canto da placa (serviço e acúmulo), os removidos sob demanda e a linha tracejada entre os turnos. A tela de verdade junta as escolhas, nas escalas Ordinário e PE Seguro, na tela larga e no celular. A <a href="escala-do-mes/aprovada.html">prancha 2</a> mostra só a versão aprovada, com as medidas; a <a href="escala-do-mes/index.html">prancha 1</a> guarda a comparação.</p>
-        <p class="pedido"><b>Pedido por você</b> (05/12, item 140, pela VALIDAÇÃO em 06/12): separar quem saiu de quem assume na permuta; serviço e acúmulo consistentes e sem disputar espaço; removidos recolhidos por padrão; sem linha tracejada entre turnos lado a lado; explorar mais de uma alternativa para cada problema.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="escala-do-mes/funcoes-padrao.html">Escala do mês: funções padrão e Zerar escala</a></h3>
-        <span class="estado etiqueta feita">Aprovada; com a PLANEJAMENTO</span>
-        <p>As funções padrão do Pronto: uma janela por cima da Escala do mês, com as equipes em painéis que abrem e fecham, com os militares por equipe e, para cada um, a guarnição e a função em que a pré-escala o põe nos turnos A e B; as listas só oferecem o que cabe (CNH, função cheia na equipe). A prévia da pré-escala ganha a conta e os avisos de quem entra sem função. E o botão "Zerar escala", ao lado de "Gerar pré-escala", só em rascunho e antes de o mês começar, com a confirmação.</p>
-        <p class="pedido"><b>Pedido por você</b> (13/12, item 196, pela VALIDAÇÃO, com a modelagem aprovada no mesmo dia): o botão "Funções padrão" só nas escalas com pré-escala; os padrões por mês e escala, copiados do mês anterior; o mais antigo de cada equipe sugerido como adjunto de dia; "Sem padrão"; trocar a guarnição limpa a função; a pré-escala põe cada um na função padrão e avisa quando não cabe; "Zerar escala" apaga o que a pré-escala gerou e esquece as remoções, e fica o lançado à mão. <b>Decidido por você</b> (13/12): a janela por cima, com o fundo escurecido; as equipes vêm fechadas e abre sozinha a que tem alguém sem padrão ou um aviso de CNH; salvar de uma vez, pela barra "Salvar padrões", com "Descartar"; sem "Desfazer" depois de zerar. <b>Aprovada por você</b> em 13/12/2026 e enviada à PLANEJAMENTO, com urgência, para a próxima entrega; a VALIDAÇÃO foi avisada.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela e animação</span><a href="enquete/oficial.html">Enquete: o oficial que vota</a></h3>
-        <span class="estado etiqueta feita">Aprovada (1A e 2A); vai à PLANEJAMENTO</span>
-        <p>A tela final do voto do oficial, ao lado da do QBMG, perguntando ou indo direto ao acompanhamento; e a volta à tela inicial, com e sem o deslize das cartas, com os quadros da animação. No computador e no celular.</p>
-        <p class="pedido"><b>Pedido por você</b> (06/12, item 145, pela VALIDAÇÃO): perguntar ao oficial se quer voltar à tela inicial ou ver a votação; a animação também para ele. <b>Aprovada por você</b> em 06/12/2026: 1A e 2A.</p>
-      </div>
-
-      <div class="area-linha" data-estado="revisao">
-        <h3><span class="tipo">Módulo</span><a href="enquete/index.html">Enquete dos destaques</a></h3>
-        <span class="estado etiqueta falta">Versão 1 em revisão por você</span>
-        <p>A votação dos destaques do 2º GB, no tema escuro da tela inicial: a tela de votar em duas missões (o painel dividido entre o operacional e o administrativo, com a lista na frente e o carimbo em cada escolha), o cartão com uma chama leve em volta na tela inicial enquanto a pessoa não vota, e o acompanhamento dos oficiais, com a apuração que anda sozinha.</p>
-        <p class="pedido"><b>Pedido por você</b> (05/12): uma experiência única, com pertencimento e muito game feel; a lista na frente de um painel dividido, com a imagem do bombeiro de cada lado. <b>Respondido por você</b> (05/12): uma missão de cada vez; imagens geradas, masculinas e femininas, conforme quem vota; a graduação, o nome de guerra em destaque e a unidade; orgulho e pertencimento no final; a participação da tropa à vista; uma chama leve em volta do cartão, sem animação de apagar; a volta do oficial com as trocas de posição; sem exceção de som.</p>
-      </div>
-
-      <div class="area-linha" data-estado="revisao">
-        <h3><span class="tipo">Tela</span><a href="inicio-v4/index.html">Tela inicial, versão 4</a></h3>
-        <span class="estado etiqueta falta">Versão 4 em revisão por você</span>
-        <p>No tema escuro: a proposta F, a versão de produção aprovada em 02/12 (a foto do fim da animação do login no alto, com os avisos ao lado, o game feel e a faixa refletiva como carga); a E, a junção revisada em 02/12 (avisos no painel de vidro, publicações que abrem grandes, links úteis com ícone, módulos que crescem com o uso e um rodapé); a D que a originou e as três primeiras propostas (A, Sala de operações; B, Quadro de prontidão; C, Portal do quartel).</p>
-        <p class="pedido"><b>Pedido por você</b> (01/12): a tela ainda está crua; os módulos são só quadrados simples; o tema mais escuro, com coisas de bombeiro, continuando a animação; juntar informações e acessos espalhados; gestão à vista; liberdade para grandes mudanças. <b>Respondido por você</b> (02/12): a C como base, com a busca; as placas da A; a doca da B como links úteis editáveis; o cabeçalho novo; o tema escuro só na tela inicial, por enquanto; pitadas de game design.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="inicio-v5/index.html">Tela inicial, versão 5</a></h3>
-        <span class="estado etiqueta feita">Aprovada; com a PLANEJAMENTO</span>
-        <p>A tela inicial em três colunas (missões, módulos e publicações), com os blocos dos módulos de arte própria e borda visível com pouca luz, o módulo em evidência pegando fogo, a tela nova de Missões e as Configurações em dois blocos (Minhas preferências e Configurações do Sistema, com "Módulos em evidência" e "Imagens dos módulos"). No computador e no celular.</p>
-        <p class="pedido"><b>Pedido por você</b> (13/12, item 194, pela VALIDAÇÃO, com a modelagem aprovada no mesmo dia): a ordem de hoje, com as três colunas; os blocos pelo uso de 30 dias, com mais contraste na borda e uma arte por módulo, trocável pela foto da unidade (herdada pelas de baixo); Missões e Publicações como módulos sem bloco, com a tela nova de Missões; as Configurações em dois blocos; o módulo em evidência, escolhido pelo gestor com data, pegando fogo como a carta da enquete. <b>Decidido por você</b> (13/12): em evidência sem limite de módulos e sem recado, o bloco só pega fogo; a tela de Missões com as abas "Para mim" e "Que cadastrei"; a foto da unidade sob o véu escuro. <b>Aprovada por você</b> em 13/12/2026 e enviada à PLANEJAMENTO; a VALIDAÇÃO foi avisada.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="ocorrencias/index.html">Registro de ocorrências: o serviço</a></h3>
-        <span class="estado etiqueta feita">Aprovada; com a PLANEJAMENTO</span>
-        <p>O módulo novo que substitui o sistema do AppSheet, na parte usada durante o serviço: a tela do despachante, com os cartões em três colunas por estado e o detalhe ao lado; o celular do chefe da guarnição, com o botão grande do próximo horário; os formulários (nova ocorrência, andamento, finalizar pelo motivo, empenhar, baixar a guarnição) e a classificação em três níveis; o painel das guarnições do dia; o mapa; e o que fica guardado sem sinal. Tudo responde, e o toque no celular muda as outras telas.</p>
-        <p class="pedido"><b>Pedido por você</b> (14/12, pela CONCEPÇÃO, com a modelagem de <code>docs/ideias/ocorrencias.md</code>): o despachante e as guarnições vêm da escala; os militares das viaturas também editam; os estados guardam as cores de hoje (vermelho, amarelo, verde). Você decidiu que o chefe abre direto na ocorrência em que está empenhado e pode navegar pelas outras. <b>Aprovada por você</b> em 15/12/2026 e enviada à PLANEJAMENTO; a VALIDAÇÃO e a CONCEPÇÃO foram avisadas.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="ocorrencias/gestao.html">Registro de ocorrências: depois do serviço</a></h3>
-        <span class="estado etiqueta feita">Aprovada; com a PLANEJAMENTO</span>
-        <p>A segunda prancha do módulo: o menu em três grupos; a tabela e o histórico numa tela só, pelo dia de serviço; o Espelho do Mapa (natureza por SB por turno), em que cada número mostra as ocorrências que soma; o relatório de incêndios florestais; "Quem despacha", com os escalados, quem assumiu e os habilitados; e os cadastros (a classificação em três níveis com os "Outro" para revisar, os motivos de finalização e a área de atendimento).</p>
-        <p class="pedido"><b>Pedido por você</b> (14/12, pela CONCEPÇÃO, com a modelagem de <code>docs/ideias/ocorrencias.md</code>). <b>Aprovada por você</b> em 15/12/2026 e enviada à PLANEJAMENTO; a VALIDAÇÃO e a CONCEPÇÃO foram avisadas.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="temas/index.html">Temas claro e escuro</a></h3>
-        <span class="estado etiqueta feita">Aprovada; com a PLANEJAMENTO</span>
-        <p>Os dois temas, à escolha de cada pessoa: a tela inicial clara (a parte nova, com a arte dos módulos sob um véu claro e o fogo de contorno mais grosso), a Grade, a Escala do mês e a janela "Escolher militar" no escuro, a escolha em "Minhas preferências" (Padrão, Claro e Escuro), as cores dos serviços nos dois temas e a tabela das cores de cada tema. Um seletor no alto troca o tema de todas as telas da página. No computador e no celular.</p>
-        <p class="pedido"><b>Pedido por você</b> (14/12, item 195, pela VALIDAÇÃO, com o resumo aprovado no mesmo dia): quem não escolhe vê como hoje (início escuro, resto claro); a escolha é da conta e vale em todos os aparelhos; PDF e impressão sempre claros; Destaques sempre escuro; as cores dos serviços são as do cadastro; duas entregas, a primeira com Padrão e Escuro. <b>Aprovada por você</b> em 15/12/2026 e enviada à PLANEJAMENTO; a VALIDAÇÃO foi avisada.</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="notas/index.html">As notas de escalas: a marca e o quadro</a></h3>
-        <span class="estado etiqueta feita">Aprovada; com a PLANEJAMENTO</span>
-        <p>A marca de quem tem nota das Escalas deixa de ser a bolinha e passa a ser uma faixa vinho na borda esquerda da linha da Grade e do item das listas de escolha. No computador, parar o mouse no nome abre uma espiada com as notas; nas listas, a primeira nota aparece embaixo do nome. No item 228, o quadro "Notas" ganha quadrados menores: o texto, o prazo vencido e o sino do lembrete ficam à vista, e quem escreveu, quando e o prazo ficam atrás do botão i. Na lista de escolha, a nota vai para dentro do cartão do militar, e a faixa fica só na borda dele.</p>
-        <p class="pedido"><b>Pedido por você</b> (17/12, item 223, pela VALIDAÇÃO, retorno da 6.237): a bolinha sumia quando a coluna estreitava e não chamava atenção; o quadro estava grande e poluído; só a nota escrita pelas Escalas dá a marca, a do Pecúlio não. Restrições: a marca não bloqueia, sem vermelho, verde, ciano nem âmbar, e a Grade segue só com a contagem e a primeira nota. <b>Aprovada por você em 17/12/2026</b>, com só a faixa vinho, e enviada à PLANEJAMENTO. <b>Redesenho pedido por você</b> (17/12, item 228, pela VALIDAÇÃO, depois da 6.248 e da 6.249): notas em quadrados menores, com os detalhes num botão de informações, e a placa da tela de alocações. <b>Aprovado por você em 17/12/2026</b>: quadrados, três por linha; a nota dentro do cartão; sem o "Escalar mesmo assim" no cartão.</p>
-      </div>
-
-      <div class="area-linha" data-estado="revisao">
-        <h3><span class="tipo">Tela</span><a href="voluntariado/index.html">Voluntariado sem coleta</a></h3>
-        <span class="estado etiqueta falta">Com a PLANEJAMENTO; espera a sua revisão</span>
-        <p>O Meu voluntariado sem o abrir e fechar da coleta: o calendário em blocos de hoje, editável de hoje até o fim do mês seguinte, com os dias passados apagados; os serviços do militar no dia, com o horário ocupado em cinza e a marca travada com o cadeado; o campo "Ver o voluntariado de", para ver ou editar o de outro militar; as correções; o lembrete no bloco da tela inicial; e o quadro da coleta que sai das Configurações da escala. No computador e no celular.</p>
-        <p class="pedido"><b>Pedido por você</b> (13/12, item 197, pela VALIDAÇÃO, com a modelagem aprovada no mesmo dia): o voluntariado continua do militar e aparece em qualquer escala; a coleta acaba, com edição de hoje até o fim do mês seguinte e o lembrete no início do mês; o serviço em que ele está escalado ocupa o horário, em qualquer estado da escala ("Pronto 08h–08h"); o serviço que não considera o voluntariado apaga as marcas; no serviço voluntário a marca fica e trava ("Escalado em PJES 16h–00h: tire o serviço antes."); todos veem o de todos e editam o próprio militar e quem cuida das escalas dele. <b>Enviada à PLANEJAMENTO</b> em 13/12/2026, com o máximo de urgência, antes da sua revisão, como você mandou; quatro pontos seguem com a recomendação da DESIGN até você revisar (o prazo do lembrete, a frase da marca travada para o próprio militar, o que entra nas Correções e a confirmação ao editar o de outro).</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela</span><a href="tela-inicial/index.html">Tela inicial</a> e moldura</h3>
-        <span class="estado etiqueta feita">Aprovada na versão 3</span>
-        <p>A cena de combate menor, com a saudação, os próximos serviços e os avisos dentro dela; embaixo, os atalhos dos módulos e o próximo serviço. Da moldura: o menu (com "Configurações da escala" no módulo de escalas), o topo, o seletor de unidade e o roteiro de preparação da primeira escala.</p>
-        <p class="pedido"><b>Já pedido por você:</b> o brasão e o nome do topo do menu acompanham a unidade escolhida. O desenho do topo já está nas diretrizes gerais.</p>
-        <p class="pedido"><b>Versão 2 aprovada por você</b> em 24/11/2026; a cena menor e os atalhos já estão no site (entrega 6.42). <b>Versão 3 aprovada por você</b> em 26/11/2026: os cartões dos próximos serviços, a cena até 400 px, o cabeçalho novo com o nome "Sistema de Gestão - 2º GB" e a unidade em degraus. Entra no site em três entregas: a cena e os cartões (6.55), os avisos (6.56) e o cabeçalho (6.61).</p>
-      </div>
-
-      <div class="area-linha" data-estado="aprovada">
-        <h3><span class="tipo">Tela e animação</span><a href="entrada/index.html">Entrada</a></h3>
-        <span class="estado etiqueta feita">Aprovada na versão 2</span>
-        <p>O login e a animação das mangueiras, do clique em Entrar até a tela inicial. A versão 1 foi aprovada em 22/11/2026 e está no site (entregas 6.4 e 6.14).</p>
-        <p class="pedido"><b>Aprovado por você em 26/11/2026</b> (pedidos de 23, 25 e 26/11): a foto nova do quartel só no fundo do login, com a marca fora das bandeiras e do céu aberto, um enquadramento por plataforma; mais brasas (um terço a menos que na primeira revisão, pedido de 26/11), três em cada quatro esfriando até virar cinza, sumindo em 4 s; mais fracas sobre a saudação; e o pouso no quadro da tela inicial, agora com teto de 400 px.</p>
-      </div>
-
-      <div class="area-linha" data-estado="fazer">
-        <h3><span class="tipo">Telas</span>Turnos, Escalas e Feriados</h3>
-        <span class="estado etiqueta neutra">Por fazer</span>
-        <p>Os cadastros da seção. Não ganham mockup próprio se as diretrizes gerais bastarem.</p>
-      </div>
-
-      <div class="area-linha" data-estado="fazer">
-        <h3><span class="tipo">Telas</span>Consulta no celular</h3>
-        <span class="estado etiqueta neutra">Por fazer, com a fase 7</span>
-        <p>A Visualização de escalas e a Minha escala, para todos os militares. Nascem primeiro no celular.</p>
-      </div>
-
-    </div>
-    <p class="leg">A entrada no sistema (o login e a animação das mangueiras) foi aprovada em 22/11/2026; a versão 2 foi aprovada em 26/11/2026 e está na área Entrada.</p>
+<div class="barra-manual">
+  <label class="busca"><span class="so-leitor">Buscar no Manual</span><svg class="i" aria-hidden="true"><use href="#i-busca"/></svg><input type="search" placeholder="Buscar: placa, PDF, permuta, tema…" autocomplete="off" data-busca></label>
+  <div class="filtro-estado" role="group" aria-label="Mostrar as pranchas" data-filtro-estado>
+    <button type="button" data-f="todas" aria-pressed="true">Todas <span></span></button>
+    <button type="button" data-f="aprovada" aria-pressed="false">Aprovadas <span></span></button>
+    <button type="button" data-f="revisao" aria-pressed="false">Em revisão por você <span></span></button>
+    <button type="button" data-f="fazer" aria-pressed="false">Por fazer <span></span></button>
+    <button type="button" data-f="arquivo" aria-pressed="false">Arquivo <span></span></button>
   </div>
-</section>
+</div>
 
-<section class="fecho">
-  <h2>De onde isto vem</h2>
-  <p>Da análise da interface de 23/11/2026, que mediu as telas de hoje, e das suas decisões e diretrizes do mesmo dia. As fotos das telas de hoje, com as marcas, estão em <a class="voltar" href="https://claude.ai/artifact/83wEEdCMkqm2VBvj2RJAfZ">Análise da interface</a>.</p>
-  <p>No repositório: os achados e as necessidades estão em <code>docs/superpowers/specs/2026-11-23-refatoracao-da-interface-design.md</code>, e as medidas das diretrizes gerais em <code>docs/superpowers/specs/2026-11-23-sistema-de-estilo-design.md</code>.</p>
-</section>
+<div class="manual">
+  <nav class="sumario" aria-label="Sumário">
+    <p>Sumário</p>
+    <ol>
+<li><a href="#identidade"><span class="n">1</span>Identidade visual</a><ul><li><a href="#regras-gerais">Regras gerais</a></li><li><a href="#diretrizes-gerais">Diretrizes gerais</a></li><li><a href="#temas">Temas claro e escuro</a></li><li><a href="#cores-e-letra">Cores e letra</a></li><li><a href="#pecas-e-marcas">Peças e marcas</a></li><li><a href="#movimento">Movimento e game feel</a></li><li><a href="#documentos">Documentos e PDF</a></li></ul></li>
+<li><a href="#entrada-e-inicio"><span class="n">2</span>Entrada, tela inicial e moldura</a><ul><li><a href="#entrada">Entrada</a></li><li><a href="#inicio-v5">Tela inicial, versão 5</a></li><li><a href="#menu-lateral">Menu lateral</a></li></ul></li>
+<li><a href="#confeccao"><span class="n">3</span>Confecção de escalas</a><ul><li><a href="#grade-geral">Grade geral</a></li><li><a href="#escala-e-efetivo">Escala do mês e Efetivo por dia</a></li><li><a href="#painel-do-mes">Painel do mês das escalas</a></li><li><a href="#escala-dos-oficiais">Escala dos oficiais</a></li><li><a href="#cotas">Cotas</a></li></ul></li>
+<li><a href="#visualizacao-e-voluntariado"><span class="n">4</span>Visualização de escalas e voluntariado</a><ul><li><a href="#minha-escala">Minha escala e as permutas do militar</a></li><li><a href="#visualizacao">Visualização de escalas e o documento</a></li><li><a href="#voluntariado">Voluntariado sem coleta</a></li></ul></li>
+<li><a href="#peculio"><span class="n">5</span>Pecúlio e fichas</a><ul><li><a href="#peculio-geral">Pecúlio Geral</a></li><li><a href="#ficha-do-peculio">Ficha do Pecúlio e notas do militar</a></li><li><a href="#minha-ficha">Minha ficha</a></li><li><a href="#historico-de-rastreio">Histórico de rastreio</a></li><li><a href="#militares">Militares</a></li><li><a href="#peculio-modulo">Pecúlio</a></li></ul></li>
+<li><a href="#instrucoes"><span class="n">6</span>Instruções</a><ul><li><a href="#instrucao-do-dia">Instrução do dia</a></li><li><a href="#quiz">Quiz da instrução</a></li></ul></li>
+<li><a href="#destaques"><span class="n">7</span>Destaques</a><ul><li><a href="#enquete">Enquete dos destaques</a></li></ul></li>
+<li><a href="#ocorrencias"><span class="n">8</span>Ocorrências</a><ul><li><a href="#ocorrencias-servico">Registro de ocorrências: o serviço</a></li><li><a href="#ocorrencias-gestao">Registro de ocorrências: depois do serviço</a></li></ul></li>
+<li><a href="#configuracoes"><span class="n">9</span>Configurações e cadastros</a><ul><li><a href="#configuracoes-e-estrutura">Configurações e Estrutura</a></li><li><a href="#turnos-escalas-feriados">Turnos, Escalas e Feriados</a></li></ul></li>
+<li><a href="#arquivo"><span class="n">10</span>Arquivo</a><ul><li><a href="#inicio-v4">Tela inicial, versão 4</a></li><li><a href="#tela-inicial-v3">Tela inicial, versão 3, e a moldura</a></li><li><a href="#pesquisar">Pesquisar militares, versão 2</a></li><li><a href="#escala-do-mes-comparacao">Escala do mês</a></li></ul></li>
+<li><a href="#origem"><span class="n">11</span>Origem e apoio</a></li>
+    </ol>
+  </nav>
+
+  <div class="partes">
+    <p class="achados" role="status" data-achados hidden></p>
+    <p class="nada" data-nada hidden></p>
+
+<section class="parte" id="identidade" aria-labelledby="t-identidade">
+<header class="parte-cab"><h2 id="t-identidade"><span class="n">1</span>Identidade visual</h2><p>O que vale para todas as telas: a casa, as cores, a letra, as peças, o movimento e os documentos. Comece por aqui.</p></header>
+<div class="sup itens">
+<section class="catalogo" id="regras-gerais"><h3>Regras que valem em todas as telas</h3><dl class="onde regras"><div><dt>O mockup aprovado é quase um gabarito</dt><dd>Desde 06/12/2026 a implementação segue o mockup aprovado o mais fielmente possível (disposição, medidas, cores, textos e comportamento) e lista cada desvio com o motivo. Antes disso, de 23/11 a 05/12, o mockup era só guia.</dd></div><div><dt>A cor do serviço vem do cadastro</dt><dd>Nenhuma prancha redesenha a cor de um serviço nem a do expediente. Elas são escolhidas em Configurações.</dd></div><div><dt>Patente sem "BM"</dt><dd>SD, CB, 3º SGT, 2º TEN, SUB TEN, em toda tela e peça.</dd></div><div><dt>"Nível de acesso", não "papel"</dt><dd>Nas telas e nos textos, o que a pessoa pode fazer se chama nível de acesso.</dd></div><div><dt>O escalante nunca fica travado</dt><dd>Nada no sistema impede o escalante de fechar a escala.</dd></div><div><dt>Pouco na tela, sem jargão</dt><dd>Painéis sucintos e textos na língua de quem usa.</dd></div><div><dt>Nomes e matrículas inventados</dt><dd>Todo mockup usa militares fictícios. Foto ou captura da produção não entra no Manual.</dd></div></dl></section>
+<article class="item" id="diretrizes-gerais" data-estado="aprovada">
+<header><h3><a href="diretrizes-gerais/index.html">Diretrizes gerais</a></h3><span class="tipo">Diretrizes</span><span class="estado etiqueta feita">Aprovada em 23/11/2026</span></header>
+<p class="resumo">A identidade, as cores, a letra, a forma, os ícones, a placa e o encaixe, os componentes, a resposta do sistema e a moldura da tela. Vale para todas as telas.</p>
+<nav class="nesta" aria-label="Seções de Diretrizes gerais"><span>Nesta página</span><a href="diretrizes-gerais/index.html#identidade">Identidade</a><a href="diretrizes-gerais/index.html#diretrizes">Diretrizes do usuário</a><a href="diretrizes-gerais/index.html#cores">Cores</a><a href="diretrizes-gerais/index.html#letra">Letra</a><a href="diretrizes-gerais/index.html#forma">Forma e medidas</a><a href="diretrizes-gerais/index.html#icones">Ícones</a><a href="diretrizes-gerais/index.html#placa">Placa, encaixe e cartão</a><a href="diretrizes-gerais/index.html#componentes">Componentes</a><a href="diretrizes-gerais/index.html#resposta">Resposta do sistema</a><a href="diretrizes-gerais/index.html#moldura">Moldura da tela</a><a href="diretrizes-gerais/index.html#em-uso">As peças em uso</a><a href="diretrizes-gerais/index.html#celular">No celular</a><a href="diretrizes-gerais/index.html#o-que-muda">O que muda em todas as telas</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Já pedido por você:</b> patente sem "BM", o botão de ações da placa sempre à mostra, menu com ícones e o topo do menu com o brasão e o nome da unidade escolhida.</p></details>
+</article>
+<article class="item" id="temas" data-estado="aprovada">
+<header><h3><a href="temas/index.html">Temas claro e escuro</a></h3><span class="tipo">Diretrizes</span><span class="estado etiqueta feita">Aprovada em 15/12/2026</span></header>
+<p class="resumo">Os dois temas, à escolha de cada pessoa: a tela inicial clara (a parte nova, com a arte dos módulos sob um véu claro e o fogo de contorno mais grosso), a Grade, a Escala do mês e a janela "Escolher militar" no escuro, a escolha em "Minhas preferências" (Padrão, Claro e Escuro), as cores dos serviços nos dois temas e a tabela das cores de cada tema. Um seletor no alto troca o tema de todas as telas da página. No computador e no celular.</p>
+<nav class="nesta" aria-label="Seções de Temas claro e escuro"><span>Nesta página</span><a href="temas/index.html#escolha">A escolha</a><a href="temas/index.html#inicial">A tela inicial</a><a href="temas/index.html#internas">As telas internas</a><a href="temas/index.html#janela">A janela</a><a href="temas/index.html#servicos">As cores dos serviços</a><a href="temas/index.html#cores">As cores de cada tema</a><a href="temas/index.html#regras">As regras</a><a href="temas/index.html#decidir">O que você decidiu</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (14/12, item 195, pela VALIDAÇÃO, com o resumo aprovado no mesmo dia): quem não escolhe vê como hoje (início escuro, resto claro); a escolha é da conta e vale em todos os aparelhos; PDF e impressão sempre claros; Destaques sempre escuro; as cores dos serviços são as do cadastro; duas entregas, a primeira com Padrão e Escuro. <b>Aprovada por você</b> em 15/12/2026 e enviada à PLANEJAMENTO; a VALIDAÇÃO foi avisada.</p></details>
+</article>
+<section class="catalogo" id="cores-e-letra"><h3>Cores e letra</h3><p class="resumo">Onde está definida cada cor e cada tamanho de letra.</p><dl class="onde"><div><dt>Cores do sistema</dt><dd>Os neutros, o vinho da marca, a pendência (âmbar) e o alerta.</dd><dd class="vai"><a href="diretrizes-gerais/index.html#cores">Diretrizes, Cores</a></dd></div><div><dt>Cores dos serviços</dt><dd>Vêm do cadastro. As diretrizes mostram como aparecem na placa; os Temas, como ficam no claro e no escuro.</dd><dd class="vai"><a href="temas/index.html#servicos">Temas, As cores dos serviços</a></dd></div><div><dt>Cores de cada tema</dt><dd>A tabela das cores do tema claro e do tema escuro.</dd><dd class="vai"><a href="temas/index.html#cores">Temas, As cores de cada tema</a></dd></div><div><dt>Paletas do Painel do mês</dt><dd>Três paletas: por serviço (a do cadastro), por guarnição e por cota.</dd><dd class="vai"><a href="painel-do-mes/index.html#paletas">Painel do mês, As três paletas</a></dd></div><div><dt>Estados da ocorrência</dt><dd>Vermelho, amarelo e verde, as cores que o despacho já usa hoje.</dd><dd class="vai"><a href="ocorrencias/index.html#despacho">Ocorrências, O despachante</a></dd></div><div><dt>Letra e tamanhos</dt><dd>Barlow e Barlow Semi Condensed, de 13 a 40 px, com algarismos da mesma largura.</dd><dd class="vai"><a href="diretrizes-gerais/index.html#letra">Diretrizes, Letra</a></dd></div><div><dt>Forma e medidas</dt><dd>Raios, alturas, sombras e espaços.</dd><dd class="vai"><a href="diretrizes-gerais/index.html#forma">Diretrizes, Forma e medidas</a></dd></div><div><dt>Como o sistema fala</dt><dd>O tom dos textos, dos avisos e dos erros.</dd><dd class="vai"><a href="diretrizes-gerais/index.html#identidade">Diretrizes, Identidade</a></dd></div></dl></section>
+<section class="catalogo" id="pecas-e-marcas"><h3>Peças e marcas</h3><p class="resumo">As peças que se repetem nas telas e as marcas que cada uma ganhou depois das diretrizes.</p><dl class="onde"><div><dt>Placa, encaixe e cartão</dt><dd>A peça do militar, a vaga e a guarnição. A base de todas as telas de escala.</dd><dd class="vai"><a href="diretrizes-gerais/index.html#placa">Diretrizes, Placa, encaixe e cartão</a></dd></div><div><dt>Componentes</dt><dd>Botão, campo, lista, abas, tabela, etiqueta e envio de arquivo.</dd><dd class="vai"><a href="diretrizes-gerais/index.html#componentes">Diretrizes, Componentes</a></dd></div><div><dt>Resposta do sistema</dt><dd>Aviso de resultado, alterações não salvas, confirmação, espera, erro e vazio.</dd><dd class="vai"><a href="diretrizes-gerais/index.html#resposta">Diretrizes, Resposta do sistema</a></dd></div><div><dt>Ícones</dt><dd>Os ícones de uso geral e os do menu, num traço só.</dd><dd class="vai"><a href="diretrizes-gerais/index.html#icones">Diretrizes, Ícones</a></dd></div><div><dt>Barra de saldo</dt><dd>Lâminas inclinadas, um segmento por saldo da cota do Adm. Só para o saldo: PJES e Diárias ficam como estão.</dd><dd class="vai"><a href="barras/index.html">Barras de contagem</a></dd></div><div><dt>Marca de motorista</dt><dd>Carro de passeio para a CNH B e carro de bombeiros para C, D ou E, na cor da barra de saldo.</dd><dd class="vai"><a href="motorista/index.html#icones">Motorista, Os dois ícones</a></dd></div><div><dt>Faixa vinho da nota</dt><dd>5 px na borda esquerda de quem tem nota aberta das Escalas, na Grade e nas listas de escolha.</dd><dd class="vai"><a href="notas/index.html#grade">Notas, A marca na Grade</a></dd></div><div><dt>Quadrados das notas</dt><dd>Cada nota num quadrado, com os detalhes atrás do botão i.</dd><dd class="vai"><a href="notas/index.html#quadro">Notas, O quadro em quadrados</a></dd></div><div><dt>Marca da permuta</dt><dd>As setas de troca na célula da Grade.</dd><dd class="vai"><a href="permutas/index.html#marca">Permutas, A marca na Grade</a></dd></div><div><dt>Quem saiu e quem assume</dt><dd>Na placa da Escala do mês: quem saiu em cima, riscado, separado de quem assume.</dd><dd class="vai"><a href="escala-do-mes/aprovada.html#permuta">Escala do mês, Permuta</a></dd></div><div><dt>Selos da placa</dt><dd>O serviço num selo no canto de cima e o acúmulo num selo cinza no canto de baixo.</dd><dd class="vai"><a href="escala-do-mes/aprovada.html#selos">Escala do mês, Selos</a></dd></div><div><dt>Traço do afastado</dt><dd>O tracejado âmbar na linha do afastado, na Grade.</dd><dd class="vai"><a href="grade-geral/index.html#afastado">Grade geral, O traço do afastado</a></dd></div><div><dt>Afastado que manteve o serviço</dt><dd>A função em "(vago)" e, embaixo, "saiu NOME (Motivo)", como numa permuta.</dd><dd class="vai"><a href="visualizacao/afastado-que-manteve.html">O afastado que manteve o serviço</a></dd></div><div><dt>Borda da área que rola</dt><dd>A borda escura e grossa que diz onde a rolagem começa.</dd><dd class="vai"><a href="grade-geral/index.html#borda">Grade geral, A borda da área que rola</a></dd></div><div><dt>Quem continua da madrugada</dt><dd>No Efetivo por dia, os militares do serviço de ontem aparecem apagados.</dd><dd class="vai"><a href="guarnicao/index.html#madrugada">Guarnição, A faixa das 00h às 08h</a></dd></div><div><dt>Blocos dos módulos</dt><dd>Na tela inicial: a arte de cada módulo, a borda visível com pouca luz e o módulo em evidência.</dd><dd class="vai"><a href="inicio-v5/index.html#blocos">Tela inicial v5, Os blocos de perto</a></dd></div><div><dt>Linha do tempo</dt><dd>As marcas de cada tipo de mudança no histórico de rastreio.</dd><dd class="vai"><a href="historico-de-rastreio/index.html#marcas">Histórico de rastreio, Como ler a linha do tempo</a></dd></div><div><dt>Moldura da tela</dt><dd>O menu, o topo e o seletor de unidade.</dd><dd class="vai"><a href="diretrizes-gerais/index.html#moldura">Diretrizes, Moldura da tela</a></dd></div></dl></section>
+<section class="catalogo" id="movimento"><h3>Movimento e game feel</h3><p class="resumo">O que se mexe e o que responde ao toque. As animações desligam para quem pede menos movimento.</p><dl class="onde"><div><dt>Animação da entrada</dt><dd>As mangueiras, do clique em Entrar até a tela inicial, e as brasas.</dd><dd class="vai"><a href="entrada/index.html#palco">Entrada, Do clique em Entrar à tela inicial</a></dd></div><div><dt>Game feel da tela inicial</dt><dd>A resposta das placas e dos blocos, e a faixa refletiva como carga das telas.</dd><dd class="vai"><a href="inicio-v4/index.html#gamefeel">Tela inicial v4, O game feel da proposta F</a></dd></div><div><dt>O encaixe ao arrastar</dt><dd>Como a peça entra no lugar quando é solta.</dd><dd class="vai"><a href="inicio-v4/index.html#encaixe">Tela inicial v4, O encaixe ao arrastar</a></dd></div><div><dt>O módulo em evidência</dt><dd>O bloco da tela inicial pegando fogo, como a carta da enquete.</dd><dd class="vai"><a href="inicio-v5/index.html#blocos">Tela inicial v5, Os blocos de perto</a></dd></div><div><dt>A chama da carta</dt><dd>A chama leve em volta da carta enquanto a pessoa não vota.</dd><dd class="vai"><a href="enquete/index.html#cartao">Enquete, O cartão na tela inicial</a></dd></div><div><dt>O deslize das cartas</dt><dd>A volta à tela inicial depois do voto, quadro a quadro.</dd><dd class="vai"><a href="enquete/oficial.html#quadros">Enquete do oficial, Os quadros da animação</a></dd></div><div><dt>O detalhe do serviço</dt><dd>O painel que abre sob as placas e o som, desligado de início.</dd><dd class="vai"><a href="proximo-servico/index.html#juice">Próximo serviço, O game feel</a></dd></div><div><dt>Minha escala</dt><dd>O que responde ao toque na tela do militar.</dd><dd class="vai"><a href="minha-escala/index.html#feel">Minha escala, O que responde ao toque</a></dd></div><div><dt>Painel do mês</dt><dd>O que responde ao toque no gráfico.</dd><dd class="vai"><a href="painel-do-mes/index.html#feel">Painel do mês, O que responde ao toque</a></dd></div><div><dt>Visualização de escalas</dt><dd>O que responde ao toque nas telas de consulta.</dd><dd class="vai"><a href="visualizacao/index.html#feel">Visualização, O que responde ao toque</a></dd></div></dl></section>
+<section class="catalogo" id="documentos"><h3>Documentos e PDF</h3><p class="resumo">O que sai do sistema em papel ou em arquivo. PDF e impressão são sempre claros.</p><dl class="onde"><div><dt>Escala do mês e efetivo do dia</dt><dd>O modelo institucional, gerado pelo servidor, com a marca "Prévia" e o histórico do que foi gerado.</dd><dd class="vai"><a href="visualizacao/index.html#documento">Visualização, O documento em PDF</a></dd></div><div><dt>Efetivo do dia, versão 2</dt><dd>Só os turnos A e B do dia de serviço, com a permuta e o nome do turno em vinho.</dd><dd class="vai"><a href="visualizacao/efetivo-em-pdf.html">O efetivo do dia em PDF, versão 2</a></dd></div><div><dt>Resumo por militar</dt><dd>Depois da tabela da escala do mês: dia e turno, com etiquetas, e o total de serviços.</dd><dd class="vai"><a href="visualizacao/resumo-por-militar.html">O resumo por militar na escala do mês</a></dd></div><div><dt>Afastado que manteve o serviço</dt><dd>Como aparece no PDF do Efetivo do dia.</dd><dd class="vai"><a href="visualizacao/afastado-que-manteve.html#pdf">O afastado que manteve o serviço, O PDF</a></dd></div><div><dt>Documento da permuta</dt><dd>O documento para o SEI, na letra do SEI.</dd><dd class="vai"><a href="permutas/index.html#documento">Permutas, O documento para o SEI</a></dd></div><div><dt>Ficha em PDF</dt><dd>A exportação da Minha ficha.</dd><dd class="vai"><a href="minha-ficha/index.html#pdf">Minha ficha, PDF</a></dd></div></dl></section>
+</div></section>
+
+<section class="parte" id="entrada-e-inicio" aria-labelledby="t-entrada-e-inicio">
+<header class="parte-cab"><h2 id="t-entrada-e-inicio"><span class="n">2</span>Entrada, tela inicial e moldura</h2><p>Do login até a tela inicial, e o que fica em volta de toda tela: o menu e o topo.</p></header>
+<div class="sup itens">
+<article class="item" id="entrada" data-estado="aprovada">
+<header><h3><a href="entrada/index.html">Entrada</a></h3><span class="tipo">Tela e animação</span><span class="estado etiqueta feita">Aprovada em 26/11/2026</span></header>
+<p class="resumo">O login e a animação das mangueiras, do clique em Entrar até a tela inicial. A versão 1 foi aprovada em 22/11/2026 e está no site (entregas 6.4 e 6.14).</p>
+<nav class="nesta" aria-label="Seções de Entrada"><span>Nesta página</span><a href="entrada/index.html#palco">Do clique em Entrar à tela inicial</a><a href="entrada/index.html#o-que-muda">O que muda na versão 2</a><a href="entrada/index.html#fora">O que não entrou</a><a href="entrada/index.html#decidir">O que precisa da sua palavra</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Aprovado por você em 26/11/2026</b> (pedidos de 23, 25 e 26/11): a foto nova do quartel só no fundo do login, com a marca fora das bandeiras e do céu aberto, um enquadramento por plataforma; mais brasas (um terço a menos que na primeira revisão, pedido de 26/11), três em cada quatro esfriando até virar cinza, sumindo em 4 s; mais fracas sobre a saudação; e o pouso no quadro da tela inicial, agora com teto de 400 px.</p></details>
+</article>
+<article class="item" id="inicio-v5" data-estado="aprovada">
+<header><h3><a href="inicio-v5/index.html">Tela inicial, versão 5</a></h3><span class="tipo">Tela</span><span class="estado etiqueta feita">Aprovada em 13/12/2026</span></header>
+<p class="resumo">A tela inicial em três colunas (missões, módulos e publicações), com os blocos dos módulos de arte própria e borda visível com pouca luz, o módulo em evidência pegando fogo, a tela nova de Missões e as Configurações em dois blocos (Minhas preferências e Configurações do Sistema, com "Módulos em evidência" e "Imagens dos módulos"). No computador e no celular.</p>
+<p class="aviso-item"><b>Mudou depois.</b> Em 17/12/2026 a carta "Quiz da instrução" saiu da tela inicial: o Quiz passou para o menu das Instruções.</p>
+<nav class="nesta" aria-label="Seções de Tela inicial, versão 5"><span>Nesta página</span><a href="inicio-v5/index.html#tela">A tela inicial</a><a href="inicio-v5/index.html#blocos">Os blocos de perto</a><a href="inicio-v5/index.html#missoes">A tela de Missões</a><a href="inicio-v5/index.html#configuracoes">As Configurações</a><a href="inicio-v5/index.html#regras">As regras</a><a href="inicio-v5/index.html#decidido">O que você decidiu</a></nav>
+<nav class="nesta veja" aria-label="Veja também"><span>Veja também</span><a href="temas/index.html#inicial">Os temas na tela inicial</a><a href="#inicio-v4">A versão 4, que trouxe o tema escuro e o game feel</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (13/12, item 194, pela VALIDAÇÃO, com a modelagem aprovada no mesmo dia): a ordem de hoje, com as três colunas; os blocos pelo uso de 30 dias, com mais contraste na borda e uma arte por módulo, trocável pela foto da unidade (herdada pelas de baixo); Missões e Publicações como módulos sem bloco, com a tela nova de Missões; as Configurações em dois blocos; o módulo em evidência, escolhido pelo gestor com data, pegando fogo como a carta da enquete. <b>Decidido por você</b> (13/12): em evidência sem limite de módulos e sem recado, o bloco só pega fogo; a tela de Missões com as abas "Para mim" e "Que cadastrei"; a foto da unidade sob o véu escuro. <b>Aprovada por você</b> em 13/12/2026 e enviada à PLANEJAMENTO; a VALIDAÇÃO foi avisada.</p></details>
+<div class="filhos"><article class="item filho" id="proximo-servico" data-estado="aprovada">
+<header><h4><a href="proximo-servico/index.html">O detalhe do próximo serviço</a></h4><span class="tipo">Seção</span><span class="estado etiqueta feita">Aprovada em 06/12/2026</span></header>
+<p class="resumo">Na tela inicial, a placa de "Seus próximos serviços" abre o serviço: o dia e o horário, a escala e a guarnição, com a sua função e quem vai com você. Duas formas (a janela por cima ou o painel sob as placas), os estados do serviço e o game feel, no computador e no celular.</p>
+<nav class="nesta" aria-label="Seções de O detalhe do próximo serviço"><span>Nesta página</span><a href="proximo-servico/index.html#tela">Experimente</a><a href="proximo-servico/index.html#estados">Os estados</a><a href="proximo-servico/index.html#juice">O game feel</a><a href="proximo-servico/index.html#teclado">Teclado e leitura de tela</a><a href="proximo-servico/index.html#dados">De onde vem cada coisa</a><a href="proximo-servico/index.html#recomendo">Minha recomendação</a><a href="proximo-servico/index.html#decidir">O que você decidiu</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (06/12, item 150, pela VALIDAÇÃO): ao clicar num dos seus próximos serviços, abrir uma janela flutuante com as informações dele (onde vai ser, a composição). Seguir o estilo da tela e aumentar o game feel. <b>Mudado por você</b> (06/12): sem a linha "Você" e sem o local, que ainda não está modelado (há serviços em que o militar se apresenta fora do quartel); a escala acima da guarnição, numa coluna só; "Guarnição" no lugar de "Quem compõe". <b>Aprovada por você</b> em 06/12/2026: a forma B, o painel sob as placas, sem a viatura e com o som desligado de início.</p></details>
+</article></div>
+</article>
+<article class="item" id="menu-lateral" data-estado="aprovada">
+<header><h3><a href="grade-geral/index.html#tela">Menu lateral</a></h3><span class="tipo">Menu</span><span class="estado etiqueta feita">Aprovada em 26/11/2026</span></header>
+<p class="resumo">O menu do módulo de escalas: largo (240 px), com o brasão e o nome da unidade no alto, os rótulos ao lado e o item ativo em destaque; pode ficar recolhido ou escondido de vez; no celular, abre de lado. Por ora está desenhado dentro da área da Grade geral, na mesma página.</p>
+<nav class="nesta veja" aria-label="Veja também"><span>Veja também</span><a href="diretrizes-gerais/index.html#moldura">A moldura nas diretrizes: menu, topo e unidade</a><a href="tela-inicial/index.html">O cabeçalho e a unidade em degraus, na versão 3 da tela inicial</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Já pedido por você</b> (26/11): o menu no modelo do mockup, com os itens de hoje, sem Histórico nem Estrutura. <b>Respondido por você</b> (26/11): o menu que se esconde de vez e os botões do menu no alto. <b>Aprovado por você</b> em 26/11/2026, junto com a Grade; entra no site na entrega B.</p></details>
+</article>
+</div></section>
+
+<section class="parte" id="confeccao" aria-labelledby="t-confeccao">
+<header class="parte-cab"><h2 id="t-confeccao"><span class="n">3</span>Confecção de escalas</h2><p>As telas de quem monta a escala: a Grade, a Escala do mês, o Efetivo por dia e o Painel do mês.</p></header>
+<div class="sup itens">
+<article class="item" id="grade-geral" data-estado="aprovada">
+<header><h3><a href="grade-geral/index.html">Grade geral</a></h3><span class="tipo">Tela</span><span class="estado etiqueta feita">Aprovada em 26/11/2026</span></header>
+<p class="resumo">A Grade inteira redesenhada. O que é normal fica calado e o que foge do normal fala alto: o afastado, o choque, o fim de semana. Uma borda escura e grossa diz onde a rolagem começa.</p>
+<nav class="nesta" aria-label="Seções de Grade geral"><span>Nesta página</span><a href="grade-geral/index.html#tela">A tela, no computador</a><a href="grade-geral/index.html#afastado">O traço do afastado</a><a href="grade-geral/index.html#celular">No celular</a><a href="grade-geral/index.html#borda">A borda da área que rola</a><a href="grade-geral/index.html#recusa">A recusa da troca</a><a href="grade-geral/index.html#o-que-muda">O que muda em relação à tela de hoje</a><a href="grade-geral/index.html#decidir">O que você decidiu (26/11/2026)</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Já pedido por você</b> (26/11): redesenhar a Grade para o melhor uso; a borda da área que rola mais grossa e escura; os afastados marcados com um traço; a célula inteira do nome clicável. <b>Respondido por você</b> (26/11): a tela cheia no celular e no computador, a dica do Shift; o expediente fica na cor cadastrada. <b>Aprovada por você</b> em 26/11/2026, com o tracejado âmbar no afastado; entra no site na entrega B, depois da 6.61 e da 6.67.</p></details>
+<div class="filhos"><article class="item filho" id="lote" data-estado="aprovada">
+<header><h4><a href="lote/index.html">Escalar e remover em lote</a></h4><span class="tipo">Modo da Grade</span><span class="estado etiqueta feita">Aprovada em 28/11/2026</span></header>
+<p class="resumo">Na Grade geral, escolher serviço e turno e ir clicando nas células para escalar ou tirar; a célula de quem não pode fica travada, com o motivo. Junto com as Permutas, na mesma Grade.</p>
+<nav class="nesta" aria-label="Seções de Escalar e remover em lote"><span>Nesta página</span><a href="lote/index.html#escalar">1. Escalar em lote</a><a href="lote/index.html#vaga">2. Escolher a vaga a cada clique</a><a href="lote/index.html#remover">3. Remover em lote</a><a href="lote/index.html#historico">4. Desfazer: o histórico do lote</a><a href="lote/index.html#emenda">5. PJES antes do Pronto, em Regras do processo</a><a href="lote/index.html#convivencia">Lote e Permutas na mesma Grade</a><a href="lote/index.html#decidir">O que preciso que você decida</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (28/11, item 11 do pool da VALIDAÇÃO): serviço e turno, clicar nas células; quem não pode tem a célula travada; a vaga num menu flutuante; o lote também remove. <b>Respondido por você:</b> sem verde nem vermelho nas células; o lote e o modo Permutas desligam um ao outro; o PJES antes do Pronto ou do Saldo vira parâmetro, com desenho contínuo; plaquinhas no lugar do menu; "Qualquer serviço" no Remover, com aviso; o histórico com desfazer por clique. <b>Aprovada por você</b> em 28/11/2026; o texto do documento você ajusta depois.</p></details>
+</article>
+<article class="item filho" id="permutas" data-estado="aprovada">
+<header><h4><a href="permutas/index.html">Permutas</a></h4><span class="tipo">Telas</span><span class="estado etiqueta feita">Aprovada em 28/11/2026</span></header>
+<p class="resumo">A marca da permuta na Grade, o modo Permutas com o painel, o registro e a autorização, a nota no Efetivo do dia, o pedido do militar com o aceite do colega, as configurações, o endereço da unidade e o documento para o SEI.</p>
+<p class="aviso-item"><b>Mudou depois.</b> Em 08/12/2026 o pedido do militar passou a exigir sempre o aceite do colega, com confirmação. O desenho atual desse caminho está em Minha escala e as permutas do militar.</p>
+<nav class="nesta" aria-label="Seções de Permutas"><span>Nesta página</span><a href="permutas/index.html#marca">1. A marca na Grade</a><a href="permutas/index.html#modo">2. O modo Permutas e o painel</a><a href="permutas/index.html#registrar">3. Registrar uma permuta</a><a href="permutas/index.html#efetivo">4. No Efetivo do dia</a><a href="permutas/index.html#pedido">5. O militar pede, o colega aceita (etapa 2)</a><a href="permutas/index.html#configuracoes">6. As configurações e o endereço da unidade</a><a href="permutas/index.html#documento">7. O documento para o SEI (etapa 3)</a><a href="permutas/index.html#o-que-muda">O que muda e o que é proposta</a><a href="permutas/index.html#decidir">O que você decidiu (28/11/2026)</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (28/11, regras fechadas com a VALIDAÇÃO): as três etapas; o pedido do militar no serviço, na Minha escala. <b>Respondido por você</b> (28/11): as setas ⇄ como marca; a contagem de pendentes no botão; o endereço na Estrutura; "Aguardando aprovação"; sem o aviso das 48 horas; o documento na letra do SEI. <b>Aprovada por você</b> em 28/11/2026; o texto do documento você ajusta depois.</p></details>
+</article>
+<article class="item filho" id="barras" data-estado="aprovada">
+<header><h4><a href="barras/index.html">Barras de contagem</a></h4><span class="tipo">Peça</span><span class="estado etiqueta feita">Aprovada em 05/12/2026, só para o saldo</span></header>
+<p class="resumo">O saldo do Adm, o PJES e as Diárias como barras de jogo atuais, um segmento por serviço: sete estilos (na prancha 2, quatro novos mais perto da Grade: cápsula dividida, marcas finas, ponta de seta e degraus), ampliados, na Grade em tamanho real e nos casos difíceis.</p>
+<nav class="nesta" aria-label="Seções de Barras de contagem"><span>Nesta página</span><a href="barras/index.html#ampliadas">1. Os sete, ampliados</a><a href="barras/index.html#grade">2. Na Grade, no tamanho real</a><a href="barras/index.html#casos">3. Os casos difíceis</a><a href="barras/index.html#decidir">O que você decidiu (05/12/2026)</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (05/12, item 30 do pool da VALIDAÇÃO): uma barra como a de vida dos jogos, com os itens separados, num estilo atual. <b>Respondido por você</b> (05/12): o saldo enche até a cota; o PJES e as Diárias têm como régua o maior número do mês na coluna. <b>Aprovado por você</b> (05/12): lâminas inclinadas no tamanho maior, só para o saldo do Adm; o PJES e as Diárias ficam como estão.</p></details>
+</article>
+<article class="item filho" id="motorista" data-estado="aprovada">
+<header><h4><a href="motorista/index.html">A marca de motorista</a></h4><span class="tipo">Peça</span><span class="estado etiqueta feita">Aprovada em 09/12/2026</span></header>
+<p class="resumo">Quem é do quadro de motoristas ganha um ícone na placa da linha da Grade: carro de passeio para a CNH B, carro de bombeiros para C, D ou E, na cor da barra de saldo e em cima dela; sem barra (o Pronto), só o ícone. Sete casos no computador e no tablet, os dois ícones desenhados, o ponto aberto (CNH só A, ou sem CNH) nas duas saídas e o celular em tela cheia.</p>
+<nav class="nesta" aria-label="Seções de A marca de motorista"><span>Nesta página</span><a href="motorista/index.html#placa">A placa</a><a href="motorista/index.html#icones">Os dois ícones</a><a href="motorista/index.html#aberto">O ponto aberto</a><a href="motorista/index.html#cel">O celular em tela cheia</a><a href="motorista/index.html#muda">O que muda</a><a href="motorista/index.html#decidido">O que você decidiu</a><a href="motorista/index.html#decidir">Aprovada</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (09/12, item 162, pela VALIDAÇÃO): identificar de relance quem é motorista; carro comum para B, carro de bombeiros para C, D ou E; na mesma cor da barra de saldo e em cima dela; o ponto aberto nas duas saídas. <b>Respondido por você</b> (09/12, prancha 1): sem ícone para CNH só A ou sem CNH; o carro deve parecer um sedan, não uma caminhonete; o carro de bombeiros com traçado melhor; a categoria depois do ícone. <b>Aprovada por você</b> em 09/12/2026 (prancha 2), com a marca no celular em tela cheia; enviada à VALIDAÇÃO.</p></details>
+</article>
+<article class="item filho" id="notas" data-estado="aprovada">
+<header><h4><a href="notas/index.html">As notas de escalas: a marca e o quadro</a></h4><span class="tipo">Peça e quadro</span><span class="estado etiqueta feita">Aprovada em 17/12/2026</span></header>
+<p class="resumo">A marca de quem tem nota das Escalas deixa de ser a bolinha e passa a ser uma faixa vinho na borda esquerda da linha da Grade e do item das listas de escolha. No computador, parar o mouse no nome abre uma espiada com as notas; nas listas, a primeira nota aparece embaixo do nome. No item 228, o quadro "Notas" ganha quadrados menores: o texto, o prazo vencido e o sino do lembrete ficam à vista, e quem escreveu, quando e o prazo ficam atrás do botão i. Na lista de escolha, a nota vai para dentro do cartão do militar, e a faixa fica só na borda dele.</p>
+<nav class="nesta" aria-label="Seções de As notas de escalas: a marca e o quadro"><span>Nesta página</span><a href="notas/index.html#grade">A marca na Grade</a><a href="notas/index.html#listas">Nas listas de escolha</a><a href="notas/index.html#quadro">O quadro em quadrados</a><a href="notas/index.html#placa">A placa na lista</a><a href="notas/index.html#regras">As regras</a><a href="notas/index.html#revisao">O que você decidiu</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (17/12, item 223, pela VALIDAÇÃO, retorno da 6.237): a bolinha sumia quando a coluna estreitava e não chamava atenção; o quadro estava grande e poluído; só a nota escrita pelas Escalas dá a marca, a do Pecúlio não. Restrições: a marca não bloqueia, sem vermelho, verde, ciano nem âmbar, e a Grade segue só com a contagem e a primeira nota. <b>Aprovada por você em 17/12/2026</b>, com só a faixa vinho, e enviada à PLANEJAMENTO. <b>Redesenho pedido por você</b> (17/12, item 228, pela VALIDAÇÃO, depois da 6.248 e da 6.249): notas em quadrados menores, com os detalhes num botão de informações, e a placa da tela de alocações. <b>Aprovado por você em 17/12/2026</b>: quadrados, três por linha; a nota dentro do cartão; sem o "Escalar mesmo assim" no cartão.</p></details>
+</article></div>
+</article>
+<article class="item" id="escala-e-efetivo" data-estado="aprovada">
+<header><h3><a href="escala-e-efetivo/index.html">Escala do mês e Efetivo por dia</a></h3><span class="tipo">Telas</span><span class="estado etiqueta feita">Aprovada em 28/11/2026</span></header>
+<p class="resumo">A Escala do mês mostra o mês inteiro numa tela, com os dias um depois do outro, os turnos em colunas e um cartão por guarnição. O Efetivo por dia mostra quem está de serviço num dia, com as mesmas placas e cartões. Nas duas, a função se dá arrastando, e "Escolher militar" abre em abas.</p>
+<nav class="nesta" aria-label="Seções de Escala do mês e Efetivo por dia"><span>Nesta página</span><a href="escala-e-efetivo/index.html#efetivo">1. Efetivo por dia</a><a href="escala-e-efetivo/index.html#escala-do-mes">2. Escala do mês</a><a href="escala-e-efetivo/index.html#trocar">3. Soltar em vaga ocupada</a><a href="escala-e-efetivo/index.html#escolher-militar">4. Escolher militar, em abas</a><a href="escala-e-efetivo/index.html#o-que-muda">O que muda em relação às telas de hoje</a><a href="escala-e-efetivo/index.html#decidir">O que você decidiu (28/11/2026)</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Já pedido por você:</b> todos os dias na mesma tela, com os turnos em colunas, e um cartão por guarnição em cada turno, que reúne a equipe que sai junta na viatura naquele turno.</p><p><b>Pedido por você</b> (28/11, entrega 6.76): dar função arrastando, nas duas telas, na mesma área da Escala do mês; a faixa "Alocados sem função" em cima dos cartões, encolhendo até sumir; no celular, tocar no militar e depois na vaga; "Escolher militar" em abas, continuando janela flutuante. <b>Aprovada por você</b> em 28/11/2026, com "Alocados sem função" nas duas telas, a linha tracejada entre os turnos e Desfazer em todo movimento; entra no site na entrega 6.76.</p></details>
+<div class="filhos"><article class="item filho" id="escala-do-mes-140" data-estado="aprovada">
+<header><h4><a href="escala-do-mes/aprovada.html">Escala do mês: permuta, selos e removidos</a></h4><span class="tipo">Tela</span><span class="estado etiqueta feita">Aprovada em 06/12/2026</span></header>
+<p class="resumo">Os quatro problemas do item 140 na tela Escala do mês, com a tela de hoje e três alternativas para cada um: a permuta (quem saiu e quem assume), os indicadores do canto da placa (serviço e acúmulo), os removidos sob demanda e a linha tracejada entre os turnos. A tela de verdade junta as escolhas, nas escalas Ordinário e PE Seguro, na tela larga e no celular. A <a href="escala-do-mes/aprovada.html">prancha 2</a> mostra só a versão aprovada, com as medidas; a <a href="escala-do-mes/index.html">prancha 1</a> guarda a comparação.</p>
+<nav class="nesta" aria-label="Seções de Escala do mês: permuta, selos e removidos"><span>Nesta página</span><a href="escala-do-mes/aprovada.html#tela">A tela</a><a href="escala-do-mes/aprovada.html#celular">No celular</a><a href="escala-do-mes/aprovada.html#permuta">1. Permuta</a><a href="escala-do-mes/aprovada.html#selos">2. Selos</a><a href="escala-do-mes/aprovada.html#removidos">3. Removidos</a><a href="escala-do-mes/aprovada.html#divisoria">4. Faixas dos turnos</a><a href="escala-do-mes/aprovada.html#muda">O que muda</a></nav>
+<nav class="nesta veja" aria-label="Veja também"><span>Veja também</span><a href="escala-do-mes/index.html">A prancha 1, com a comparação das alternativas</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (05/12, item 140, pela VALIDAÇÃO em 06/12): separar quem saiu de quem assume na permuta; serviço e acúmulo consistentes e sem disputar espaço; removidos recolhidos por padrão; sem linha tracejada entre turnos lado a lado; explorar mais de uma alternativa para cada problema.</p></details>
+</article>
+<article class="item filho" id="funcoes-padrao" data-estado="aprovada">
+<header><h4><a href="escala-do-mes/funcoes-padrao.html">Funções padrão e Zerar escala</a></h4><span class="tipo">Janela</span><span class="estado etiqueta feita">Aprovada em 13/12/2026</span></header>
+<p class="resumo">As funções padrão do Pronto: uma janela por cima da Escala do mês, com as equipes em painéis que abrem e fecham, com os militares por equipe e, para cada um, a guarnição e a função em que a pré-escala o põe nos turnos A e B; as listas só oferecem o que cabe (CNH, função cheia na equipe). A prévia da pré-escala ganha a conta e os avisos de quem entra sem função. E o botão "Zerar escala", ao lado de "Gerar pré-escala", só em rascunho e antes de o mês começar, com a confirmação.</p>
+<nav class="nesta" aria-label="Seções de Funções padrão e Zerar escala"><span>Nesta página</span><a href="escala-do-mes/funcoes-padrao.html#barra">Os botões</a><a href="escala-do-mes/funcoes-padrao.html#padroes">A janela das funções padrão</a><a href="escala-do-mes/funcoes-padrao.html#listas">O que as listas oferecem</a><a href="escala-do-mes/funcoes-padrao.html#previa">A prévia da pré-escala</a><a href="escala-do-mes/funcoes-padrao.html#zerar">Zerar escala</a><a href="escala-do-mes/funcoes-padrao.html#regras">As regras</a><a href="escala-do-mes/funcoes-padrao.html#decidido">O que você decidiu</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (13/12, item 196, pela VALIDAÇÃO, com a modelagem aprovada no mesmo dia): o botão "Funções padrão" só nas escalas com pré-escala; os padrões por mês e escala, copiados do mês anterior; o mais antigo de cada equipe sugerido como adjunto de dia; "Sem padrão"; trocar a guarnição limpa a função; a pré-escala põe cada um na função padrão e avisa quando não cabe; "Zerar escala" apaga o que a pré-escala gerou e esquece as remoções, e fica o lançado à mão. <b>Decidido por você</b> (13/12): a janela por cima, com o fundo escurecido; as equipes vêm fechadas e abre sozinha a que tem alguém sem padrão ou um aviso de CNH; salvar de uma vez, pela barra "Salvar padrões", com "Descartar"; sem "Desfazer" depois de zerar. <b>Aprovada por você</b> em 13/12/2026 e enviada à PLANEJAMENTO, com urgência, para a próxima entrega; a VALIDAÇÃO foi avisada.</p></details>
+</article>
+<article class="item filho" id="guarnicao" data-estado="aprovada">
+<header><h4><a href="guarnicao/index.html">A guarnição sem limite e a madrugada</a></h4><span class="tipo">Seção</span><span class="estado etiqueta feita">Aprovada em 06/12/2026</span></header>
+<p class="resumo">A guarnição sem número máximo de militares (o cadastro, a Escala do mês e o Efetivo por dia) e o jeito de mostrar, no Efetivo por dia, quem continua de madrugada o serviço que começou ontem, em quatro formas, no computador e no celular.</p>
+<nav class="nesta" aria-label="Seções de A guarnição sem limite e a madrugada"><span>Nesta página</span><a href="guarnicao/index.html#sem-limite">138. Sem limite</a><a href="guarnicao/index.html#regras">As regras da guarnição sem limite</a><a href="guarnicao/index.html#madrugada">139. A faixa das 00h às 08h</a><a href="guarnicao/index.html#comparar">As formas, lado a lado</a><a href="guarnicao/index.html#recomendo">Minha recomendação</a><a href="guarnicao/index.html#decidir">O que você decidiu</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (06/12, itens 138 e 139, pela VALIDAÇÃO): uma guarnição em que o escalante põe quantos militares precisar, como a equipe do administrativo; e rever a faixa das 00h às 08h, que hoje traz os militares de ontem e polui a tela, testando não mostrar, mostrar com menos destaque e uma representação alternativa. <b>Aprovada por você</b> em 06/12/2026: no 138, "sem limite" em cada função e a vaga a mais no fim, com os militares da função se ajeitando dentro do cartão; no 139, a B (apagados), ainda mais apagada, com o PE-Seguro das 00h e o pontilhado das 08h como estão.</p></details>
+</article></div>
+</article>
+<article class="item" id="painel-do-mes" data-estado="aprovada">
+<header><h3><a href="painel-do-mes/index.html">Painel do mês das escalas</a></h3><span class="tipo">Tela</span><span class="estado etiqueta feita">Aprovada em 07/12/2026</span></header>
+<p class="resumo">Uma tela nova no módulo de escalas, que responde de relance em que dias de serviço há muito trabalho lançado e em que dias há pouco: a frase do mês, o gráfico por dia de serviço em três modos (por serviço, na cor do cadastro; por guarnição e por cota, cada um com a sua paleta), a linha da média (ou do ritmo, nas cotas), o filtro de estado da escala, "Unidades subordinadas" e o detalhe do dia. No computador (1440 px) e no celular, com o mockup funcionando sobre um mês inventado.</p>
+<nav class="nesta" aria-label="Seções de Painel do mês das escalas"><span>Nesta página</span><a href="painel-do-mes/index.html#tela">A tela</a><a href="painel-do-mes/index.html#modos">Os três modos</a><a href="painel-do-mes/index.html#paletas">As três paletas</a><a href="painel-do-mes/index.html#feel">O que responde ao toque</a><a href="painel-do-mes/index.html#muda">O que muda</a><a href="painel-do-mes/index.html#decidido">O que você decidiu</a><a href="painel-do-mes/index.html#depois">O que fica para depois</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (07/12, pela CONCEPÇÃO, ideia "Painel do mês"): a primeira peça do painel, com o Expediente e os serviços sem escala desligados por padrão; a melhor experiência possível, as informações úteis à vista e um pouco de game feel. <b>Aprovada por você</b> (07/12, prancha 1): com a linha da média, o detalhe num painel ao lado, fim de semana e feriados marcados, barras deitadas no celular. <b>Pedido por você</b> (07/12, prancha 2): os modos Guarnições e Cotas, com paleta própria cada um (três paletas); no modo Cotas, o seletor entre horas e cotas; a tela no grupo de Voluntariado e Cotas; mais game feel. <b>Aprovada por você</b> em 07/12/2026 (prancha 2): começa em horas; "Painel do mês" primeiro no grupo.</p></details>
+</article>
+<article class="item" id="escala-dos-oficiais" data-estado="fazer">
+<header><h3>Escala dos oficiais</h3><span class="tipo">Tela</span><span class="estado etiqueta neutra">Por fazer</span></header>
+<p class="resumo">A escala do mês dos oficiais e o painel de Cotas, na moldura nova.</p>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Já pedido por você:</b> o painel de Cotas, à direita, sem rolagem de lado.</p><p><b>Já decidido:</b> as etapas do mês numa linha de processo com setas: Participantes e cotas, Escolhas, Escala fechada e Mês encerrado. A ação do próximo passo fica sobre a seta que sai do passo atual; no celular, em coluna (PLANEJAMENTO, a pedido do usuário, 23/11/2026).</p></details>
+</article>
+<article class="item" id="cotas" data-estado="fazer">
+<header><h3>Cotas</h3><span class="tipo">Tela</span><span class="estado etiqueta neutra">Por fazer</span></header>
+<p class="resumo">As cotas de cada serviço no mês. A área se chamava "Voluntariado e Cotas": o voluntariado já foi desenhado (parte 4) e o Painel do mês já mostra as cotas no gráfico. Falta a tela das cotas.</p>
+<nav class="nesta veja" aria-label="Veja também"><span>Veja também</span><a href="painel-do-mes/index.html#modos">O modo Cotas do Painel do mês</a><a href="#voluntariado">Voluntariado sem coleta</a></nav>
+</article>
+</div></section>
+
+<section class="parte" id="visualizacao-e-voluntariado" aria-labelledby="t-visualizacao-e-voluntariado">
+<header class="parte-cab"><h2 id="t-visualizacao-e-voluntariado"><span class="n">4</span>Visualização de escalas e voluntariado</h2><p>As telas de todo militar: a própria escala, as escalas da unidade e o voluntariado.</p></header>
+<div class="sup itens">
+<article class="item" id="minha-escala" data-estado="aprovada">
+<header><h3><a href="minha-escala/index.html">Minha escala e as permutas do militar</a></h3><span class="tipo">Tela</span><span class="estado etiqueta feita">Aprovada em 08/12/2026</span></header>
+<p class="resumo">A tela do militar refeita: o próximo serviço em destaque, os outros numa lista curta que abre ao tocar, "Já passaram" recolhido, e a aba Permutas com o que espera por ele, o mural de ofertas e o que ele pediu. O botão "Permuta" com dois caminhos: já combinei com um militar, ou buscar quem pode trocar (pela lista ou pelo mural). No computador (1440 px) e no celular, com o mockup funcionando sobre um mês inventado.</p>
+<nav class="nesta" aria-label="Seções de Minha escala e as permutas do militar"><span>Nesta página</span><a href="minha-escala/index.html#tela">A tela</a><a href="minha-escala/index.html#desenho">O desenho</a><a href="minha-escala/index.html#permuta">O botão "Permuta"</a><a href="minha-escala/index.html#regras">As regras à vista</a><a href="minha-escala/index.html#feel">O que responde ao toque</a><a href="minha-escala/index.html#inicio">O aviso na tela inicial</a><a href="minha-escala/index.html#muda">O que muda</a><a href="minha-escala/index.html#decidido">O que você decidiu</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (08/12, item 157, pela VALIDAÇÃO, com a modelagem aprovada): a escala e as permutas numa tela só, duas abas com contagem, a faixa do que espera o militar, o mural de ofertas em que quem publicou escolhe, só o que pode trocar nas listas, sempre "militar", e os estados: mês sem serviço, sem permuta, oferta sem resposta e com respostas, pedido recusado, busca sem serviço que sirva, celular. <b>Aprovada por você</b> em 08/12/2026, com mais game feel e a confirmação antes do aceite; a contagem da aba mostra o que pede a sua ação, e responder a uma oferta não pede motivo.</p></details>
+</article>
+<article class="item" id="visualizacao" data-estado="aprovada">
+<header><h3><a href="visualizacao/index.html">Visualização de escalas e o documento</a></h3><span class="tipo">Telas</span><span class="estado etiqueta feita">Aprovada em 09/12/2026</span></header>
+<p class="resumo">Duas telas novas para todo militar, na Visualização: o Efetivo do dia (todas as escalas da unidade num dia de serviço, por turno, guarnição e função, com o botão de PDF) e a Grade só para ver. A escala aberta passa a obedecer ao cadastro (título, militares e dias do documento). E o documento em PDF, gerado pelo servidor, redesenhado a partir do modelo atual: a escala do mês e o efetivo do dia, com a marca "Prévia" e o histórico do que foi gerado. No computador (1440 px) e no celular, com o mockup funcionando sobre um mês inventado.</p>
+<p class="aviso-item"><b>Mudou depois.</b> Em 15/12/2026 a Grade geral saiu da Visualização de escalas e ficou só na Confecção, para economizar tráfego do banco. A parte "Grade só leitura (159)" desta prancha ficou sem efeito.</p>
+<nav class="nesta" aria-label="Seções de Visualização de escalas e o documento"><span>Nesta página</span><a href="visualizacao/index.html#efetivo">Efetivo do dia (158)</a><a href="visualizacao/index.html#grade">Grade só leitura (159)</a><a href="visualizacao/index.html#aberta">A escala aberta e o cadastro (160)</a><a href="visualizacao/index.html#documento">O documento em PDF (161)</a><a href="visualizacao/index.html#regras">As regras à vista</a><a href="visualizacao/index.html#feel">O que responde ao toque</a><a href="visualizacao/index.html#muda">O que muda</a><a href="visualizacao/index.html#decidir">O que você decidiu</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (09/12, itens 158 a 161, pela VALIDAÇÃO): o Efetivo do dia e a Grade geral na Visualização, só leitura (afastamento só como "Afastado"; pedido em 09/12: com os filtros e o painel lateral da original, sem "Em lote" e sem nada ao clicar no nome); a escala aberta e o PDF obedecendo ao cadastro; o PDF pelo servidor, com modelo institucional, para o efetivo do dia e para a escala do mês, da publicada e da prévia (com a marca), com histórico; redesenhar o modelo atual, "muito feio". <b>Aprovada por você</b> em 09/12/2026, como desenhada, com os pontos em aberto na leitura da prancha; enviada à VALIDAÇÃO.</p></details>
+<div class="filhos"><article class="item filho" id="efetivo-em-pdf" data-estado="aprovada">
+<header><h4><a href="visualizacao/efetivo-em-pdf.html">O efetivo do dia em PDF, versão 2</a></h4><span class="tipo">Documento</span><span class="estado etiqueta feita">Aprovada em 10/12/2026</span></header>
+<p class="resumo">O PDF do efetivo do dia refeito depois do retorno sobre o que saiu em produção: só os turnos A e B do dia de serviço, nada cortado, com a permuta (quem entrou e quem saiu) e o nome do turno em vinho.</p>
+<nav class="nesta" aria-label="Seções de O efetivo do dia em PDF, versão 2"><span>Nesta página</span><a href="visualizacao/efetivo-em-pdf.html#folha">A folha</a><a href="visualizacao/efetivo-em-pdf.html#mudou">O que mudou</a><a href="visualizacao/efetivo-em-pdf.html#volta">A segunda volta</a><a href="visualizacao/efetivo-em-pdf.html#decidido">O que você decidiu</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (10/12, sobre o PDF em produção): <a href="visualizacao/efetivo-em-pdf.html">o efetivo do dia em PDF, versão 2</a>, só com os turnos A e B do dia de serviço, nada cortado, sem "Ativada", com a permuta (quem entrou e quem saiu), sem a explicação da prévia, sem o horário no título e sem o nome estendido da viatura; na segunda volta, sem a linha das escalas do dia, sem a assinatura e com o nome do turno em vinho. <b>Aprovada por você</b> em 10/12/2026, com um fio mais forte entre as guarnições; enviada à VALIDAÇÃO.</p></details>
+</article>
+<article class="item filho" id="resumo-por-militar" data-estado="aprovada">
+<header><h4><a href="visualizacao/resumo-por-militar.html">O resumo por militar na escala do mês</a></h4><span class="tipo">Documento</span><span class="estado etiqueta feita">Aprovada em 11/12/2026</span></header>
+<p class="resumo">Um resumo por militar no PDF da escala do mês, depois da tabela e antes da assinatura, ligado por um campo novo no cadastro da escala. A forma escolhida: dia e turno, com etiquetas, e o total de serviços.</p>
+<nav class="nesta" aria-label="Seções de O resumo por militar na escala do mês"><span>Nesta página</span><a href="visualizacao/resumo-por-militar.html#campo">O campo no cadastro</a><a href="visualizacao/resumo-por-militar.html#formas">As três formas</a><a href="visualizacao/resumo-por-militar.html#separadores">Os separadores</a><a href="visualizacao/resumo-por-militar.html#documento">O documento inteiro</a><a href="visualizacao/resumo-por-militar.html#regras">As regras</a><a href="visualizacao/resumo-por-militar.html#decidido">O que você decidiu</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (11/12, item 173, pela VALIDAÇÃO): <a href="visualizacao/resumo-por-militar.html">o resumo por militar na escala do mês</a>, depois da tabela e antes da assinatura, ligado por um campo novo no cadastro da escala; a forma dos serviços em três variantes (só os dias; dia e turno; dia, turno e função); <b>pedido por você</b> no mesmo dia: separadores melhores. <b>Escolhido por você</b> (11/12): a forma B, dia e turno, com etiquetas; o total de serviços numa coluna depois da matrícula; posto e nome alinhados à direita; o campo começa em Sim; as colunas com a menor largura possível. <b>Aprovada por você</b> em 11/12/2026 e enviada direto à PLANEJAMENTO.</p></details>
+</article>
+<article class="item filho" id="afastado-que-manteve" data-estado="aprovada">
+<header><h4><a href="visualizacao/afastado-que-manteve.html">O afastado que manteve o serviço</a></h4><span class="tipo">Peça</span><span class="estado etiqueta feita">Aprovada em 13/12/2026</span></header>
+<p class="resumo">Quem se afastou e ficou no serviço aparece como numa permuta: em cima, a função em "(vago)"; embaixo, a seta e "saiu NOME (Motivo)", com o nome riscado. No PDF e na tela do Efetivo do dia e nas Instruções.</p>
+<nav class="nesta" aria-label="Seções de O afastado que manteve o serviço"><span>Nesta página</span><a href="visualizacao/afastado-que-manteve.html#pdf">O PDF</a><a href="visualizacao/afastado-que-manteve.html#tela">A tela do Efetivo do dia</a><a href="visualizacao/afastado-que-manteve.html#instrucoes">As Instruções</a><a href="visualizacao/afastado-que-manteve.html#regras">As regras</a><a href="visualizacao/afastado-que-manteve.html#decidido">O que você decidiu</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (13/12, item 190, pela VALIDAÇÃO): <a href="visualizacao/afastado-que-manteve.html">o afastado que manteve o serviço</a>, como uma permuta: em cima, a função em "(vago)"; embaixo, a seta vermelha e "saiu NOME (Motivo)", com o nome riscado em vinho; no PDF do Efetivo do dia, na tela do Efetivo do dia e nas Instruções; a função conta como vaga. <b>Aprovada por você</b> em 13/12/2026, como desenhada (quem saiu deixa as listas das Instruções; o Efetivo por dia da Confecção fica como está; a matrícula de quem saiu aparece), e enviada direto à PLANEJAMENTO, com prioridade.</p></details>
+</article></div>
+</article>
+<article class="item" id="voluntariado" data-estado="revisao">
+<header><h3><a href="voluntariado/index.html">Voluntariado sem coleta</a></h3><span class="tipo">Tela</span><span class="estado etiqueta falta">Em revisão por você: quatro pontos</span></header>
+<p class="resumo">O Meu voluntariado sem o abrir e fechar da coleta: o calendário em blocos de hoje, editável de hoje até o fim do mês seguinte, com os dias passados apagados; os serviços do militar no dia, com o horário ocupado em cinza e a marca travada com o cadeado; o campo "Ver o voluntariado de", para ver ou editar o de outro militar; as correções; o lembrete no bloco da tela inicial; e o quadro da coleta que sai das Configurações da escala. No computador e no celular.</p>
+<nav class="nesta" aria-label="Seções de Voluntariado sem coleta"><span>Nesta página</span><a href="voluntariado/index.html#calendario">O calendário</a><a href="voluntariado/index.html#horarios">Os horários de perto</a><a href="voluntariado/index.html#ver">Ver o de outro militar</a><a href="voluntariado/index.html#correcoes">As correções</a><a href="voluntariado/index.html#inicial">O lembrete da tela inicial</a><a href="voluntariado/index.html#config">O que sai das Configurações</a><a href="voluntariado/index.html#regras">As regras</a><a href="voluntariado/index.html#decidir">Para a sua revisão</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (13/12, item 197, pela VALIDAÇÃO, com a modelagem aprovada no mesmo dia): o voluntariado continua do militar e aparece em qualquer escala; a coleta acaba, com edição de hoje até o fim do mês seguinte e o lembrete no início do mês; o serviço em que ele está escalado ocupa o horário, em qualquer estado da escala ("Pronto 08h–08h"); o serviço que não considera o voluntariado apaga as marcas; no serviço voluntário a marca fica e trava ("Escalado em PJES 16h–00h: tire o serviço antes."); todos veem o de todos e editam o próprio militar e quem cuida das escalas dele. <b>Enviada à PLANEJAMENTO</b> em 13/12/2026, com o máximo de urgência, antes da sua revisão, como você mandou; quatro pontos seguem com a recomendação da DESIGN até você revisar (o prazo do lembrete, a frase da marca travada para o próprio militar, o que entra nas Correções e a confirmação ao editar o de outro).</p></details>
+</article>
+</div></section>
+
+<section class="parte" id="peculio" aria-labelledby="t-peculio">
+<header class="parte-cab"><h2 id="t-peculio"><span class="n">5</span>Pecúlio e fichas</h2><p>Os dados de cada militar: a busca, a ficha de quem cuida do Pecúlio, a ficha do próprio militar e o histórico.</p></header>
+<div class="sup itens">
+<article class="item" id="peculio-geral" data-estado="aprovada">
+<header><h3><a href="peculio-geral/index.html">Pecúlio Geral</a></h3><span class="tipo">Tela</span><span class="estado etiqueta feita">Aprovada em 07/12/2026</span></header>
+<p class="resumo">A busca de qualquer militar da corporação (a antiga "Pesquisar militares") com um desenho novo: a busca grande, os critérios como pasta, cada militar numa ficha com a placa da lotação e o painel dos selecionados. E o "não" nos filtros, em três propostas, no computador (1440 px) e no celular.</p>
+<nav class="nesta" aria-label="Seções de Pecúlio Geral"><span>Nesta página</span><a href="peculio-geral/index.html#tela">A tela</a><a href="peculio-geral/index.html#desenho">O desenho novo</a><a href="peculio-geral/index.html#item23">Item 23: as três propostas</a><a href="peculio-geral/index.html#sutis">Os dois pontos sutis</a><a href="peculio-geral/index.html#muda">O que muda</a><a href="peculio-geral/index.html#recomendo">Minha recomendação</a><a href="peculio-geral/index.html#decidir">O que você decidiu</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (06/12, item 23, pela VALIDAÇÃO): ver as três propostas para trazer quem não tem um valor nos filtros (Possui / Não possui, uma chave que inverte, é / não é com vários valores) e refatorar a tela inteira, com um design mais arrojado, sem perder as funções. <b>Ajustado por você</b> (07/12): sem o bege e sem as iniciais; a pasta nas cores do site; a lotação na placa de sempre; "Atualizar em lote" no alto do painel dos selecionados. <b>Aprovada por você</b> em 07/12/2026, com a proposta A (Possui / Não possui).</p></details>
+</article>
+<article class="item" id="ficha-do-peculio" data-estado="aprovada">
+<header><h3><a href="ficha-do-peculio/index.html">Ficha do Pecúlio e notas do militar</a></h3><span class="tipo">Tela</span><span class="estado etiqueta feita">Aprovada em 06/12/2026</span></header>
+<p class="resumo">A ficha que quem cuida do Pecúlio abre, no estilo da Minha ficha: aberta para leitura, "Editar" em cada seção e os pedidos do militar decididos no próprio campo. E as notas sobre o militar, com prazo, que chegam como Missão a pessoas e unidades. Alternativas para a organização, o lugar da nota e o jeito de escrevê-la, no computador e no celular.</p>
+<nav class="nesta" aria-label="Seções de Ficha do Pecúlio e notas do militar"><span>Nesta página</span><a href="ficha-do-peculio/index.html#tela">A ficha</a><a href="ficha-do-peculio/index.html#decidido">O que você decidiu</a><a href="ficha-do-peculio/index.html#organizar">1. Organização</a><a href="ficha-do-peculio/index.html#notas">2. A nota na ficha</a><a href="ficha-do-peculio/index.html#escrever">3. Escrever a nota</a><a href="ficha-do-peculio/index.html#missoes">4. O lembrete nas Missões</a><a href="ficha-do-peculio/index.html#pedidos">Os pedidos no campo</a><a href="ficha-do-peculio/index.html#escalas">A ficha das Escalas</a><a href="ficha-do-peculio/index.html#muda">O que muda</a><a href="ficha-do-peculio/index.html#recomendo">Minha recomendação</a></nav>
+<nav class="nesta veja" aria-label="Veja também"><span>Veja também</span><a href="#notas">As notas escritas pelas Escalas</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (06/12, item 48, pela VALIDAÇÃO): uma nota na ficha do militar, com lembrete entre usuários. <b>Decidido por você</b> (06/12): a nota é do Pecúlio, não da escala; lembra pessoas e unidades ao mesmo tempo (na unidade, quem cuida do Pecúlio); tem prazo, sem validade; chega como Missão, e cumprir tira só de quem marcou; quem tem poder sobre o Pecúlio encerra; o militar não vê. A ficha do Pecúlio e a das Escalas ganham o estilo da Minha ficha, com os pedidos no campo e "Salvar" que grava na hora. <b>Aprovada por você</b> em 06/12/2026: 1B, 2A, 3B. Junto: as notas também nas Escalas, numa lista só, com "Escalante da 1ª SB" em "Lembrar"; cada nota encerrada por quem tem poder sobre o módulo em que foi escrita; a ficha abre sempre no módulo de onde a pessoa veio; a ficha da Grade fica como está.</p></details>
+</article>
+<article class="item" id="minha-ficha" data-estado="aprovada">
+<header><h3><a href="minha-ficha/index.html">Minha ficha: consultar, pedir e decidir</a></h3><span class="tipo">Tela</span><span class="estado etiqueta feita">Aprovada em 06/12/2026</span></header>
+<p class="resumo">A Minha ficha do militar e a fila "Atualizações pedidas" do Pecúlio, com alternativas para cada ponto: consultar e editar, a organização das seções, os estados do pedido, o "Em análise" na fila e o PDF da ficha. As duas telas respondem, no computador e no celular.</p>
+<nav class="nesta" aria-label="Seções de Minha ficha: consultar, pedir e decidir"><span>Nesta página</span><a href="minha-ficha/index.html#tela">A ficha</a><a href="minha-ficha/index.html#editar">1. Consultar e editar</a><a href="minha-ficha/index.html#organizar">2. Organização</a><a href="minha-ficha/index.html#estados">3. Estados do pedido</a><a href="minha-ficha/index.html#fila">4. A fila do Pecúlio</a><a href="minha-ficha/index.html#pdf">5. PDF</a><a href="minha-ficha/index.html#muda">O que muda</a><a href="minha-ficha/index.html#recomendo">Minha recomendação</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (06/12, item 146, pela VALIDAÇÃO): a ficha aberta só para leitura, com a edição à parte; liberdade para reorganizar; estados claros do pedido; o "Em análise" para quem cuida do Pecúlio; "Exportar ficha em PDF". <b>Decidido por você</b> (06/12): na fila, cada campo pedido é um item, agrupado por militar e por seção; aprovar, recusar e analisar são por campo; o aprovado e o recusado ganham um "Ciente" em cada campo, que tira a marca; os textos "Aguardando", "Valor atual" e "Valor antigo". <b>Aprovada por você</b> em 06/12/2026: 1A, 2B, 3C, o nome de quem analisa à vista, a fila sem trava e o PDF no alto da ficha.</p></details>
+</article>
+<article class="item" id="historico-de-rastreio" data-estado="revisao">
+<header><h3><a href="historico-de-rastreio/index.html">Histórico de rastreio</a></h3><span class="tipo">Seção da ficha</span><span class="estado etiqueta falta">Aprovada em parte em 25/11/2026</span></header>
+<p class="resumo">Uma seção da ficha do militar: o quadro "Hoje", com a lotação, a equipe, a jornada, o quadro e a situação, e a linha do tempo das mudanças, com a data e quem fez.</p>
+<p class="aviso-item">A entrega 6.49 construiu esta versão (o quadro "Hoje", uma mudança por bloco, as marcas por caso). O que você ainda mudar vira entrega de ajuste.</p>
+<nav class="nesta" aria-label="Seções de Histórico de rastreio"><span>Nesta página</span><a href="historico-de-rastreio/index.html#secao">A seção na ficha</a><a href="historico-de-rastreio/index.html#marcas">Como ler a linha do tempo</a><a href="historico-de-rastreio/index.html#o-que-muda">O que muda em relação à tela de hoje</a><a href="historico-de-rastreio/index.html#decidir">O que precisa da sua palavra</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Já pedido por você:</b> mais espaço entre as situações; recolhida, só a unidade e a jornada ao lado do título, e aberta, nada; a linha do tempo à esquerda fica; os afastamentos saem dela e ficam só na seção Afastamentos.</p></details>
+</article>
+<article class="item" id="militares" data-estado="fazer">
+<header><h3>Militares: a lista</h3><span class="tipo">Tela</span><span class="estado etiqueta neutra">Por fazer</span></header>
+<p class="resumo">A lista com filtro de pendências e a ficha com um salvar só, numa barra parada embaixo. O campo que falta aparece marcado, com a orientação.</p>
+<p class="aviso-item">A ficha já tem desenho: em 06/12/2026 você decidiu que a ficha do Pecúlio e a das Escalas ganham o estilo da Minha ficha. Falta a lista.</p>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Já decidido:</b> a linha da lista em três linhas. Patente (13 px, apagada) e nome de guerra (17 px, estreita); o nome completo em 15 px, em tinta; e os dados (matrícula, jornada e equipe, CNH como "Motorista B") em etiquetas neutras com ícone. O dado que falta vira etiqueta âmbar ("Sem telefone"). Sem uma cor por tipo de dado (PLANEJAMENTO, com aval do usuário, 23/11/2026).</p></details>
+</article>
+<article class="item" id="peculio-modulo" data-estado="fazer">
+<header><h3>Pecúlio: aniversariantes, pendências e importação</h3><span class="tipo">Módulo</span><span class="estado etiqueta neutra">Por fazer</span></header>
+<p class="resumo">Os dados de contato, os aniversariantes, as pendências do cadastro e a importação da planilha.</p>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Já decidido:</b> a linha da lista em três linhas. Patente (13 px, apagada) e nome de guerra (17 px, estreita); o nome completo em 15 px, em tinta; e os dados (matrícula, telefone e e-mail) em etiquetas neutras com ícone. O dado que falta vira etiqueta âmbar ("Sem telefone"). Sem uma cor por tipo de dado (PLANEJAMENTO, com aval do usuário, 23/11/2026).</p></details>
+</article>
+</div></section>
+
+<section class="parte" id="instrucoes" aria-labelledby="t-instrucoes">
+<header class="parte-cab"><h2 id="t-instrucoes"><span class="n">6</span>Instruções</h2><p>O módulo das instruções da unidade.</p></header>
+<div class="sup itens">
+<article class="item" id="instrucao-do-dia" data-estado="aprovada">
+<header><h3><a href="instrucoes/index.html">Instrução do dia</a></h3><span class="tipo">Módulo</span><span class="estado etiqueta feita">Aprovada em 28/11/2026</span></header>
+<p class="resumo">A primeira área do módulo Instruções: o cronograma da unidade, o material da semana, a leitura do militar, a presença registrada pelo adjunto de dia e o painel.</p>
+<nav class="nesta" aria-label="Seções de Instrução do dia"><span>Nesta página</span><a href="instrucoes/index.html#militar">1. O militar: a instrução desta semana</a><a href="instrucoes/index.html#presenca">2. O adjunto de dia: registrar a instrução de hoje</a><a href="instrucoes/index.html#cronograma">3. A SICT: o cronograma</a><a href="instrucoes/index.html#painel">4. O painel</a><a href="instrucoes/index.html#inicio">No menu e na tela inicial</a><a href="instrucoes/index.html#o-que-e-proposta">O que é proposta minha</a><a href="instrucoes/index.html#decidir">O que você respondeu (28/11/2026)</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (28/11): quatro telas, no computador e no celular, mais o cartão na tela inicial. Fotos, Acervo e Quiz ficam para depois. <b>Respondido por você</b> (28/11): sem o painel "Seu serviço nesta semana"; a presença compacta, na mesma tela da instrução; material por arquivo ou link; o cronograma é da SICT; quem ministra é texto livre; conta quem estava de serviço no horário da instrução. <b>Aprovada por você</b> em 28/11/2026 (versão 2).</p></details>
+</article>
+<article class="item" id="quiz" data-estado="revisao">
+<header><h3><a href="quiz/index.html">Quiz da instrução</a></h3><span class="tipo">Módulo</span><span class="estado etiqueta falta">Versão 1, sem aprovação registrada</span></header>
+<p class="resumo">A competição ao vivo no fim da instrução: o celular de quem conduz, o celular do militar e a tela projetada, ligados; o acervo por tema, a carga da planilha e as deficiências de cada militar.</p>
+<p class="aviso-item">Esta é a primeira versão, de 29/11/2026. O módulo foi construído com as suas decisões de 03/12 (equipes pela guarnição do dia, manômetro por equipe, pódio no fim) e, em 17/12, entrou no menu das Instruções. A prancha não foi refeita depois disso.</p>
+<nav class="nesta" aria-label="Seções de Quiz da instrução"><span>Nesta página</span><a href="quiz/index.html#ao-vivo">1. A sessão ao vivo</a><a href="quiz/index.html#acervo">2. O acervo por tema</a><a href="quiz/index.html#planilha">3. Carregar as perguntas por planilha</a><a href="quiz/index.html#estatisticas">4. As deficiências de cada militar</a><a href="quiz/index.html#decidir">O que preciso que você responda</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (29/11): começar com o que já se sabe; as perguntas em aberto você responde depois. O que é proposta está marcado na página.</p></details>
+</article>
+</div></section>
+
+<section class="parte" id="destaques" aria-labelledby="t-destaques">
+<header class="parte-cab"><h2 id="t-destaques"><span class="n">7</span>Destaques</h2><p>A enquete dos destaques do 2º GB, sempre no tema escuro.</p></header>
+<div class="sup itens">
+<article class="item" id="enquete" data-estado="aprovada">
+<header><h3><a href="enquete/index.html">Enquete dos destaques</a></h3><span class="tipo">Módulo</span><span class="estado etiqueta feita">Aprovada em 05/12/2026</span></header>
+<p class="resumo">A votação dos destaques do 2º GB, no tema escuro da tela inicial: a tela de votar em duas missões (o painel dividido entre o operacional e o administrativo, com a lista na frente e o carimbo em cada escolha), o cartão com uma chama leve em volta na tela inicial enquanto a pessoa não vota, e o acompanhamento dos oficiais, com a apuração que anda sozinha.</p>
+<nav class="nesta" aria-label="Seções de Enquete dos destaques"><span>Nesta página</span><a href="enquete/index.html#votacao">1. A votação, uma missão de cada vez</a><a href="enquete/index.html#cartao">2. O cartão na tela inicial</a><a href="enquete/index.html#oficiais">3. O acompanhamento dos oficiais</a><a href="enquete/index.html#decidir">O que você decidiu (05/12/2026)</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (05/12): uma experiência única, com pertencimento e muito game feel; a lista na frente de um painel dividido, com a imagem do bombeiro de cada lado. <b>Respondido por você</b> (05/12): uma missão de cada vez; imagens geradas, masculinas e femininas, conforme quem vota; a graduação, o nome de guerra em destaque e a unidade; orgulho e pertencimento no final; a participação da tropa à vista; uma chama leve em volta do cartão, sem animação de apagar; a volta do oficial com as trocas de posição; sem exceção de som.</p></details>
+<div class="filhos"><article class="item filho" id="enquete-oficial" data-estado="aprovada">
+<header><h4><a href="enquete/oficial.html">O oficial que vota</a></h4><span class="tipo">Tela e animação</span><span class="estado etiqueta feita">Aprovada em 06/12/2026</span></header>
+<p class="resumo">A tela final do voto do oficial, ao lado da do QBMG, perguntando ou indo direto ao acompanhamento; e a volta à tela inicial, com e sem o deslize das cartas, com os quadros da animação. No computador e no celular.</p>
+<nav class="nesta" aria-label="Seções de O oficial que vota"><span>Nesta página</span><a href="enquete/oficial.html#final">1. A tela final</a><a href="enquete/oficial.html#inicio">2. A volta à tela inicial</a><a href="enquete/oficial.html#quadros">Os quadros da animação</a><a href="enquete/oficial.html#recomendo">Minha recomendação</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (06/12, item 145, pela VALIDAÇÃO): perguntar ao oficial se quer voltar à tela inicial ou ver a votação; a animação também para ele. <b>Aprovada por você</b> em 06/12/2026: 1A e 2A.</p></details>
+</article></div>
+</article>
+</div></section>
+
+<section class="parte" id="ocorrencias" aria-labelledby="t-ocorrencias">
+<header class="parte-cab"><h2 id="t-ocorrencias"><span class="n">8</span>Ocorrências</h2><p>O módulo que substitui o sistema do AppSheet: durante o serviço e depois dele.</p></header>
+<div class="sup itens">
+<article class="item" id="ocorrencias-servico" data-estado="aprovada">
+<header><h3><a href="ocorrencias/index.html">Registro de ocorrências: o serviço</a></h3><span class="tipo">Telas</span><span class="estado etiqueta feita">Aprovada em 15/12/2026</span></header>
+<p class="resumo">O módulo novo que substitui o sistema do AppSheet, na parte usada durante o serviço: a tela do despachante, com os cartões em três colunas por estado e o detalhe ao lado; o celular do chefe da guarnição, com o botão grande do próximo horário; os formulários (nova ocorrência, andamento, finalizar pelo motivo, empenhar, baixar a guarnição) e a classificação em três níveis; o painel das guarnições do dia; o mapa; e o que fica guardado sem sinal. Tudo responde, e o toque no celular muda as outras telas.</p>
+<nav class="nesta" aria-label="Seções de Registro de ocorrências: o serviço"><span>Nesta página</span><a href="ocorrencias/index.html#despacho">O despachante</a><a href="ocorrencias/index.html#celular">O chefe, no celular</a><a href="ocorrencias/index.html#formularios">Os formulários</a><a href="ocorrencias/index.html#guarnicoes">As guarnições do dia</a><a href="ocorrencias/index.html#mapa">O mapa</a><a href="ocorrencias/index.html#sem-sinal">Sem sinal</a><a href="ocorrencias/index.html#regras">As regras</a><a href="ocorrencias/index.html#decidir">O que você decidiu</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (14/12, pela CONCEPÇÃO, com a modelagem de <code>docs/ideias/ocorrencias.md</code>): o despachante e as guarnições vêm da escala; os militares das viaturas também editam; os estados guardam as cores de hoje (vermelho, amarelo, verde). Você decidiu que o chefe abre direto na ocorrência em que está empenhado e pode navegar pelas outras. <b>Aprovada por você</b> em 15/12/2026 e enviada à PLANEJAMENTO; a VALIDAÇÃO e a CONCEPÇÃO foram avisadas.</p></details>
+</article>
+<article class="item" id="ocorrencias-gestao" data-estado="aprovada">
+<header><h3><a href="ocorrencias/gestao.html">Registro de ocorrências: depois do serviço</a></h3><span class="tipo">Telas</span><span class="estado etiqueta feita">Aprovada em 15/12/2026</span></header>
+<p class="resumo">A segunda prancha do módulo: o menu em três grupos; a tabela e o histórico numa tela só, pelo dia de serviço; o Espelho do Mapa (natureza por SB por turno), em que cada número mostra as ocorrências que soma; o relatório de incêndios florestais; "Quem despacha", com os escalados, quem assumiu e os habilitados; e os cadastros (a classificação em três níveis com os "Outro" para revisar, os motivos de finalização e a área de atendimento).</p>
+<nav class="nesta" aria-label="Seções de Registro de ocorrências: depois do serviço"><span>Nesta página</span><a href="ocorrencias/gestao.html#menu">O menu</a><a href="ocorrencias/gestao.html#tabela">Tabela e histórico</a><a href="ocorrencias/gestao.html#espelho">Espelho do Mapa</a><a href="ocorrencias/gestao.html#florestais">Incêndios florestais</a><a href="ocorrencias/gestao.html#quem">Quem despacha</a><a href="ocorrencias/gestao.html#classificacao">Classificação</a><a href="ocorrencias/gestao.html#motivos">Motivos</a><a href="ocorrencias/gestao.html#area">Área de atendimento</a><a href="ocorrencias/gestao.html#regras">As regras</a><a href="ocorrencias/gestao.html#decidir">O que você decidiu</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (14/12, pela CONCEPÇÃO, com a modelagem de <code>docs/ideias/ocorrencias.md</code>). <b>Aprovada por você</b> em 15/12/2026 e enviada à PLANEJAMENTO; a VALIDAÇÃO e a CONCEPÇÃO foram avisadas.</p></details>
+</article>
+</div></section>
+
+<section class="parte" id="configuracoes" aria-labelledby="t-configuracoes">
+<header class="parte-cab"><h2 id="t-configuracoes"><span class="n">9</span>Configurações e cadastros</h2><p>Estas telas não têm prancha própria: seguem as diretrizes gerais. Os pedaços de configuração desenhados em outras pranchas estão ligados aqui.</p></header>
+<div class="sup itens">
+<article class="item" id="configuracoes-e-estrutura" data-estado="fazer">
+<header><h3>Configurações e Estrutura</h3><span class="tipo">Telas</span><span class="estado etiqueta neutra">Sem mockup próprio</span></header>
+<p class="resumo">Duas partes. O painel geral, aberto por um cartão "Configurações" na tela inicial: Minhas preferências, Estrutura, Tipos de unidade, Postos e graduações, Funções, Situações, Tipos de afastamento e Quem vê o quê. E as Configurações da escala, no módulo de escalas: Regras do processo, Voluntariado, Modelos de guarnição e Meta de ativação. Cada pessoa vê só o que o seu nível permite; o militar comum vê só as preferências.</p>
+<p class="resumo">A Estrutura vira uma árvore de unidades editável: criar, renomear, mover, extinguir e excluir, com os tipos de unidade como cadastro. As regras ficam em lista de leitura, e os modelos de guarnição sem formulário dentro de formulário.</p>
+<nav class="nesta veja" aria-label="Veja também"><span>Veja também</span><a href="inicio-v5/index.html#configuracoes">As Configurações em dois blocos, na tela inicial v5</a><a href="temas/index.html#escolha">A escolha do tema em Minhas preferências</a><a href="permutas/index.html#configuracoes">As configurações das permutas e o endereço da unidade</a><a href="lote/index.html#emenda">PJES antes do Pronto, em Regras do processo</a><a href="voluntariado/index.html#config">O que sai das Configurações com o voluntariado sem coleta</a><a href="guarnicao/index.html#sem-limite">A guarnição sem limite, no cadastro</a><a href="visualizacao/resumo-por-militar.html#campo">O campo do resumo por militar, no cadastro da escala</a><a href="visualizacao/index.html#aberta">A escala aberta e o cadastro</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Já decidido por você</b> (23/11/2026): a árvore genérica e a divisão das configurações em duas. Entra nas entregas 6.25 e 6.26 sem mockup; a implementação adequa com estas diretrizes.</p></details>
+</article>
+<article class="item" id="turnos-escalas-feriados" data-estado="fazer">
+<header><h3>Turnos, Escalas e Feriados</h3><span class="tipo">Telas</span><span class="estado etiqueta neutra">Sem mockup próprio</span></header>
+<p class="resumo">Os cadastros da seção. Não ganham mockup próprio se as diretrizes gerais bastarem.</p>
+</article>
+</div></section>
+
+<section class="parte" id="arquivo" aria-labelledby="t-arquivo">
+<header class="parte-cab"><h2 id="t-arquivo"><span class="n">10</span>Arquivo</h2><p>Pranchas que foram aprovadas e depois substituídas por outra. Ficam aqui para consulta: parte do que definiram continua valendo e está ligada na parte 1.</p></header>
+<div class="sup itens">
+<article class="item" id="inicio-v4" data-estado="arquivo">
+<header><h3><a href="inicio-v4/index.html">Tela inicial, versão 4</a></h3><span class="tipo">Tela</span><span class="estado etiqueta neutra">Substituída pela versão 5</span></header>
+<p class="resumo">No tema escuro: a proposta F, a versão de produção aprovada em 02/12 (a foto do fim da animação do login no alto, com os avisos ao lado, o game feel e a faixa refletiva como carga); a E, a junção revisada em 02/12 (avisos no painel de vidro, publicações que abrem grandes, links úteis com ícone, módulos que crescem com o uso e um rodapé); a D que a originou e as três primeiras propostas (A, Sala de operações; B, Quadro de prontidão; C, Portal do quartel).</p>
+<p class="aviso-item">A proposta F foi fechada por você em 02/12/2026 e foi para a produção. Em 13/12 a versão 5 reorganizou a tela. O game feel e o encaixe ao arrastar definidos aqui continuam valendo.</p>
+<nav class="nesta" aria-label="Seções de Tela inicial, versão 4"><span>Nesta página</span><a href="inicio-v4/index.html#tela">Proposta F · A versão de produção</a><a href="inicio-v4/index.html#gamefeel">O game feel da proposta F</a><a href="inicio-v4/index.html#encaixe">O encaixe ao arrastar</a><a href="inicio-v4/index.html#ideias">O que cada proposta traz</a><a href="inicio-v4/index.html#respostas">As suas duas perguntas</a><a href="inicio-v4/index.html#decidir">O que você decidiu (02/12/2026) e o que falta</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Pedido por você</b> (01/12): a tela ainda está crua; os módulos são só quadrados simples; o tema mais escuro, com coisas de bombeiro, continuando a animação; juntar informações e acessos espalhados; gestão à vista; liberdade para grandes mudanças. <b>Respondido por você</b> (02/12): a C como base, com a busca; as placas da A; a doca da B como links úteis editáveis; o cabeçalho novo; o tema escuro só na tela inicial, por enquanto; pitadas de game design.</p></details>
+</article>
+<article class="item" id="tela-inicial-v3" data-estado="arquivo">
+<header><h3><a href="tela-inicial/index.html">Tela inicial, versão 3, e a moldura</a></h3><span class="tipo">Tela</span><span class="estado etiqueta neutra">Substituída pelas versões 4 e 5</span></header>
+<p class="resumo">A cena de combate menor, com a saudação, os próximos serviços e os avisos dentro dela; embaixo, os atalhos dos módulos e o próximo serviço. Da moldura: o menu (com "Configurações da escala" no módulo de escalas), o topo, o seletor de unidade e o roteiro de preparação da primeira escala.</p>
+<p class="aviso-item">Aprovada em 26/11/2026. A tela foi refeita nas versões 4 e 5. O cabeçalho e a unidade em degraus foram desenhados aqui.</p>
+<nav class="nesta" aria-label="Seções de Tela inicial, versão 3, e a moldura"><span>Nesta página</span><a href="tela-inicial/index.html#tela">A tela</a><a href="tela-inicial/index.html#cartao">O cartão do serviço</a><a href="tela-inicial/index.html#ordem">O que tem na tela</a><a href="tela-inicial/index.html#o-que-muda">O que muda em relação à tela de hoje</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Já pedido por você:</b> o brasão e o nome do topo do menu acompanham a unidade escolhida. O desenho do topo já está nas diretrizes gerais.</p><p><b>Versão 2 aprovada por você</b> em 24/11/2026; a cena menor e os atalhos já estão no site (entrega 6.42). <b>Versão 3 aprovada por você</b> em 26/11/2026: os cartões dos próximos serviços, a cena até 400 px, o cabeçalho novo com o nome "Sistema de Gestão - 2º GB" e a unidade em degraus. Entra no site em três entregas: a cena e os cartões (6.55), os avisos (6.56) e o cabeçalho (6.61).</p></details>
+</article>
+<article class="item" id="pesquisar" data-estado="arquivo">
+<header><h3><a href="pesquisar/index.html">Pesquisar militares, versão 2</a></h3><span class="tipo">Tela</span><span class="estado etiqueta neutra">Substituída pelo Pecúlio Geral</span></header>
+<p class="resumo">A busca de qualquer militar da corporação, a seleção para a atualização em lote e a exportação para o Excel.</p>
+<p class="aviso-item">Aprovada em 26/11/2026. Em 07/12 o Pecúlio Geral redesenhou a tela inteira.</p>
+<nav class="nesta" aria-label="Seções de Pesquisar militares, versão 2"><span>Nesta página</span><a href="pesquisar/index.html#tela">A tela</a><a href="pesquisar/index.html#o-que-muda">O que muda em relação à tela de hoje</a><a href="pesquisar/index.html#decidir">O que você decidiu</a></nav>
+<details class="historico"><summary>Pedidos e decisões</summary><p><b>Já pedido por você</b> (26/11): "Selecionados" num painel lateral, com a matrícula e o agrupamento; "Exportar" perto de "Importar"; um botão só, "Critérios de pesquisa", com o nome completo desligado; e a marca âmbar dos critérios em uso. <b>Aprovada por você</b> em 26/11/2026, com o campo na barra, o agrupamento só no painel e "Importar" nesta tela; entra no site na entrega 6.63.</p></details>
+</article>
+<article class="item" id="escala-do-mes-comparacao" data-estado="arquivo">
+<header><h3><a href="escala-do-mes/index.html">Escala do mês: a comparação das alternativas</a></h3><span class="tipo">Tela</span><span class="estado etiqueta neutra">Prancha 1; vale a prancha 2</span></header>
+<p class="resumo">A prancha 1 do item 140, com a tela de hoje e três alternativas para cada um dos quatro problemas (a permuta, os indicadores, os removidos e a divisória). A versão escolhida está na prancha 2.</p>
+<nav class="nesta" aria-label="Seções de Escala do mês: a comparação das alternativas"><span>Nesta página</span><a href="escala-do-mes/index.html#tela">A tela</a><a href="escala-do-mes/index.html#permuta">1. Permuta</a><a href="escala-do-mes/index.html#indicadores">2. Indicadores</a><a href="escala-do-mes/index.html#removidos">3. Removidos</a><a href="escala-do-mes/index.html#divisoria">4. Divisória</a><a href="escala-do-mes/index.html#recomendo">Minha recomendação</a></nav>
+<nav class="nesta veja" aria-label="Veja também"><span>Veja também</span><a href="#escala-do-mes-140">A prancha 2, a versão aprovada</a></nav>
+</article>
+</div></section>
+
+    <section class="parte" id="origem" aria-labelledby="t-origem">
+      <header class="parte-cab"><h2 id="t-origem"><span class="n">11</span>Origem e apoio</h2><p>De onde o Manual vem, o que o acompanha no repositório e como ele se mantém arrumado.</p></header>
+      <div class="fecho">
+        <h3>De onde vem</h3>
+        <p>Da análise da interface de 23/11/2026, que mediu as telas de então, e das suas decisões e diretrizes do mesmo dia. As fotos daquelas telas, com as marcas, estão em <a href="https://claude.ai/artifact/83wEEdCMkqm2VBvj2RJAfZ">Análise da interface</a>. Os achados e as necessidades estão em <code>docs/superpowers/specs/2026-11-23-refatoracao-da-interface-design.md</code>, e as medidas das diretrizes gerais em <code>docs/superpowers/specs/2026-11-23-sistema-de-estilo-design.md</code>.</p>
+        <h3>No repositório</h3>
+        <ul>
+          <li>As pranchas ficam em <code>docs/telas/refatoracao/</code>, uma pasta por prancha. As peças compartilhadas estão em <code>pecas.css</code> e <code>pecas.js</code>.</li>
+          <li>Cada decisão sua sobre uma prancha tem uma linha em <code>docs/decisoes.md</code>, com o caminho da prancha. O índice de todos os documentos é <code>docs/LEIAME.md</code>.</li>
+          <li>O vídeo que ensina a preencher o voluntariado tem o roteiro e as cenas em <code>docs/telas/refatoracao/video-voluntariado/</code>. O arquivo do vídeo fica fora do repositório.</li>
+          <li>Os mockups anteriores ao Manual (antes de 23/11/2026) estão em <code>docs/telas/</code>: <code>login-e-inicio</code>, <code>transicao-login</code>, <code>escala-dos-oficiais</code>, <code>oficiais-tela-de-escalar</code> e <code>sistema-de-estilo</code>.</li>
+        </ul>
+        <h3>Como o Manual se mantém arrumado</h3>
+        <ul>
+          <li>A prancha nova entra na parte do módulo dela. Se for um detalhe de uma tela que já tem prancha, entra embaixo dessa tela.</li>
+          <li>O que a prancha definir para todas as telas (uma cor, uma marca, um movimento, um documento) ganha uma linha na parte 1.</li>
+          <li>A prancha substituída vai para o Arquivo, com a data e o nome de quem a substituiu.</li>
+          <li>O estado diz só o que você decidiu sobre o desenho: por fazer, em revisão ou aprovada, com a data. Em que entrega a tela entra no site fica no roadmap.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
 
 </div>
 
 <script src="pecas.js"></script>
 <script>
-/* o filtro do alto: por fazer, em revisão por você, aprovada (pedido do usuário, 28/11) */
+/* A busca, o filtro de estado e o sumário que acompanha a rolagem. Sem JavaScript, a página mostra tudo. */
 (function () {
-  var grupo = document.querySelector("[data-filtro-estado]"), areas = [].slice.call(document.querySelectorAll(".area-linha[data-estado]"));
-  [].forEach.call(grupo.querySelectorAll("button"), function (b) { var f = b.dataset.f; b.lastElementChild.textContent = f === "todas" ? areas.length : areas.filter(function (a) { return a.dataset.estado === f; }).length; });
-  grupo.addEventListener("click", function (e) {
-    var b = e.target.closest("button"); if (!b) return;
-    [].forEach.call(grupo.querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-    areas.forEach(function (a) { a.hidden = b.dataset.f !== "todas" && a.dataset.estado !== b.dataset.f; });
+  var raiz = document.querySelector('.pagina'); raiz.classList.remove('sem-js');
+  var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
+  var itens = $$('.item'), linhas = $$('.onde > div'), catalogos = $$('.catalogo'), partes = $$('.parte');
+  var campo = document.querySelector('[data-busca]'), grupo = document.querySelector('[data-filtro-estado]');
+  var achados = document.querySelector('[data-achados]'), nada = document.querySelector('[data-nada]');
+  var plano = function (t) { return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+  // o texto próprio de cada prancha (sem o das pranchas de dentro) e o de cada linha de catálogo
+  itens.forEach(function (i) { var c = i.cloneNode(true); var f = c.querySelector('.filhos'); if (f) f.remove(); i._t = plano(c.textContent); });
+  linhas.forEach(function (l) { l._t = plano(l.textContent); });
+  $$('button', grupo).forEach(function (b) { var f = b.dataset.f; b.lastElementChild.textContent = f === 'todas' ? itens.length : itens.filter(function (a) { return a.dataset.estado === f; }).length; });
+  var estado = 'todas';
+  function aplica() {
+    var q = plano(campo.value.trim()), termos = q ? q.split(/\s+/) : [];
+    var bate = function (t) { return termos.every(function (x) { return t.indexOf(x) >= 0; }); };
+    var n = 0;
+    itens.forEach(function (i) { i._ok = (estado === 'todas' || i.dataset.estado === estado) && bate(i._t); if (i._ok) n++; });
+    // a prancha de fora aparece quando ela bate ou quando alguma de dentro bate
+    itens.forEach(function (i) { var dentro = $$('.item', i).some(function (f) { return f._ok; }); i.hidden = !(i._ok || dentro); });
+    // a de dentro aparece quando bate, ou quando a de fora bate só pela busca e não há filtro de estado
+    itens.filter(function (i) { return i.classList.contains('filho'); }).forEach(function (f) { var pai = f.parentNode.closest('.item'); f.hidden = !(f._ok || (pai._ok && estado === 'todas' && termos.length && !$$('.item', pai).some(function (x) { return x._ok; }))); });
+    linhas.forEach(function (l) { var ok = estado === 'todas' && bate(l._t); l.hidden = !ok; if (ok && termos.length) n++; });
+    catalogos.forEach(function (c) { c.hidden = estado !== 'todas' || !$$('.onde > div', c).some(function (l) { return !l.hidden; }); });
+    var visiveis = 0;
+    partes.forEach(function (p) {
+      if (p.id === 'origem') { p.hidden = estado !== 'todas' || termos.length > 0; return; }
+      var tem = $$('.itens > *', p).some(function (x) { return !x.hidden; }); p.hidden = !tem; if (tem) visiveis++;
+    });
+    var filtrando = termos.length > 0 || estado !== 'todas';
+    achados.hidden = !filtrando || !visiveis; nada.hidden = visiveis > 0;
+    if (!achados.hidden) achados.textContent = termos.length ? n + (n === 1 ? ' resultado para "' : ' resultados para "') + campo.value.trim() + '"' : n + (n === 1 ? ' prancha' : ' pranchas');
+    if (!nada.hidden) nada.innerHTML = termos.length ? 'Nada encontrado para <b></b>. Tente outra palavra ou escolha "Todas".' : 'Nenhuma prancha neste estado.';
+    if (!nada.hidden && termos.length) nada.querySelector('b').textContent = '"' + campo.value.trim() + '"';
+    $$('.sumario > ol > li').forEach(function (li) { var alvo = document.getElementById(li.firstElementChild.getAttribute('href').slice(1)); li.hidden = !!(alvo && alvo.hidden); });
+  }
+  campo.addEventListener('input', aplica);
+  grupo.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    estado = b.dataset.f; $$('button', grupo).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); aplica();
   });
+  // quem chega por um endereço de prancha escondida pelo filtro vê a prancha
+  function mostraAlvo() {
+    var id = location.hash.slice(1); if (!id) return; var el = document.getElementById(id); if (!el || !el.closest('[hidden]')) return;
+    campo.value = ''; estado = 'todas'; $$('button', grupo).forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.f === 'todas')); }); aplica(); el.scrollIntoView();
+  }
+  window.addEventListener('hashchange', mostraAlvo);
+  // o sumário marca a parte que está na tela
+  var lis = {}; $$('.sumario > ol > li').forEach(function (li) { lis[li.firstElementChild.getAttribute('href').slice(1)] = li; });
+  function marca() {
+    var topo = 120, atual = partes[0];
+    partes.forEach(function (p) { if (!p.hidden && p.getBoundingClientRect().top <= topo) atual = p; });
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) partes.forEach(function (p) { if (!p.hidden) atual = p; });
+    Object.keys(lis).forEach(function (k) { lis[k].classList.toggle('aqui', k === atual.id); });
+    var li = lis[atual.id], nav = li && li.closest('.sumario');
+    if (nav && nav.scrollWidth > nav.clientWidth) { var d = li.offsetLeft - nav.clientWidth / 2 + li.offsetWidth / 2; if (Math.abs(nav.scrollLeft - d) > 40) nav.scrollLeft = d; }
+  }
+  var esperando = false;
+  window.addEventListener('scroll', function () { if (esperando) return; esperando = true; requestAnimationFrame(function () { esperando = false; marca(); }); }, { passive: true });
+  aplica(); marca(); mostraAlvo();
 })();
 </script>

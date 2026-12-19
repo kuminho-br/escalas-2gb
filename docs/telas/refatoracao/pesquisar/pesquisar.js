@@ -4,27 +4,27 @@
   'use strict';
   // quem aparece: posto, nome de guerra, nome completo, matrícula, lotação (caminho), equipe, jornada, voluntário JES; pode: a pessoa tem nível de acesso sobre ele
   var M = [
-    ['SD', 'SOUZA', 'Ricardo Souza Lima', '990101-2', '2º GB / 1ª SB', 'ALFA', 'Pronto', true],
-    ['CB', 'SILVA', 'José Carlos da Silva Souza', '990114-5', '2º GB / 1ª SB', 'ALFA', 'Pronto', true],
-    ['3º SGT', 'LINS', 'Ana Paula Souza Lins', '990127-1', '2º GB / 1ª SB', 'BRAVO', 'Pronto', false],
-    ['SD', 'FARIAS', 'Bruno Farias Neto', '990133-0', '2º GB / 1ª SB', 'BRAVO', 'Pronto', true],
-    ['CB', 'QUEIROZ', 'Marcos Queiroz Alves', '990146-8', '2º GB / 1ª SB', 'CHARLIE', 'Pronto', true],
-    ['1º SGT', 'TAVARES', 'Carla Tavares Moura', '990152-3', '2º GB / 1ª SB', null, 'ADM', false],
-    ['SD', 'NUNES', 'Diego Nunes Ferraz', '990168-6', '2º GB / 2ª SB', 'ALFA', 'Pronto', true],
-    ['CB', 'ARRUDA', 'Felipe Arruda Costa', '990171-4', '2º GB / 2ª SB', 'DELTA', 'Pronto', false],
-    ['2º SGT', 'CAVALCANTI', 'Renata Cavalcanti Melo', '990185-9', '2º GB / 2ª SB', 'CHARLIE', 'Pronto', true],
-    ['SD', 'ROCHA', 'Igor Rocha Sales', '990192-7', '2º GB / 3ª SB', 'BRAVO', 'Pronto', true],
-    ['ST', 'PAIVA', 'Hélio Paiva Bastos', '990204-1', '2º GB / 3ª SB', null, 'ADM', false],
-    ['1º TEN', 'BEZERRA', 'Lúcia Bezerra Souto', '990216-0', '2º GB', null, 'ADM', false],
-    ['CB', 'MELO', 'Tiago Melo Araújo', '990223-2', '4º GB / 1ª SB', 'ALFA', 'Pronto', false, true],
-    ['SD', 'SOUTO', 'Paulo Souza Souto', '990237-5', '4º GB / 2ª SB', 'BRAVO', 'Pronto', false, true]
+    ['SD', 'SOUZA', 'Ricardo Souza Lima', '100101-2', '2º GB / 1ª SB', 'ALFA', 'Pronto', true],
+    ['CB', 'SILVA', 'José Carlos da Silva Souza', '100114-5', '2º GB / 1ª SB', 'ALFA', 'Pronto', true],
+    ['3º SGT', 'LINS', 'Ana Paula Souza Lins', '100127-1', '2º GB / 1ª SB', 'BRAVO', 'Pronto', false],
+    ['SD', 'FARIAS', 'Bruno Farias Neto', '100133-0', '2º GB / 1ª SB', 'BRAVO', 'Pronto', true],
+    ['CB', 'QUEIROZ', 'Marcos Queiroz Alves', '100146-8', '2º GB / 1ª SB', 'CHARLIE', 'Pronto', true],
+    ['1º SGT', 'TAVARES', 'Carla Tavares Moura', '100152-3', '2º GB / 1ª SB', null, 'ADM', false],
+    ['SD', 'NUNES', 'Diego Nunes Ferraz', '100168-6', '2º GB / 2ª SB', 'ALFA', 'Pronto', true],
+    ['CB', 'ARRUDA', 'Felipe Arruda Costa', '100171-4', '2º GB / 2ª SB', 'DELTA', 'Pronto', false],
+    ['2º SGT', 'CAVALCANTI', 'Renata Cavalcanti Melo', '100185-9', '2º GB / 2ª SB', 'CHARLIE', 'Pronto', true],
+    ['SD', 'ROCHA', 'Igor Rocha Sales', '100192-7', '2º GB / 3ª SB', 'BRAVO', 'Pronto', true],
+    ['ST', 'PAIVA', 'Hélio Paiva Bastos', '100204-1', '2º GB / 3ª SB', null, 'ADM', false],
+    ['1º TEN', 'BEZERRA', 'Lúcia Bezerra Souto', '100216-0', '2º GB', null, 'ADM', false],
+    ['CB', 'MELO', 'Tiago Melo Araújo', '100223-2', '4º GB / 1ª SB', 'ALFA', 'Pronto', false, true],
+    ['SD', 'SOUTO', 'Paulo Souza Souto', '100237-5', '4º GB / 2ª SB', 'BRAVO', 'Pronto', false, true]
   ].map(function (r, i) {
     return { id: 'm' + i, posto: r[0], guerra: r[1], completo: r[2], mat: r[3], lot: r[4], equipe: r[5], jornada: r[6], jes: r[7], fora: !!r[8] };
   });
   var ORDEM_POSTO = ['1º TEN', 'ST', '1º SGT', '2º SGT', '3º SGT', 'CB', 'SD'];
   var UNIDADES = ['Toda a corporação', '2º GB', '2º GB / 1ª SB', '2º GB / 2ª SB', '2º GB / 3ª SB', '4º GB'];
   var ARVORE = [['2º GB', ['2º GB / 1ª SB', '2º GB / 2ª SB', '2º GB / 3ª SB']], ['4º GB', ['4º GB / 1ª SB', '4º GB / 2ª SB']]];
-  var ARQUIVO = ['990101-2', '990146-8', '990171-4', '990204-1', '990237-5', '990999-9'];
+  var ARQUIVO = ['100101-2', '100146-8', '100171-4', '100204-1', '100237-5', '100999-9'];
   var ABAS = [['texto', 'Nome e matrícula'], ['lotacao', 'Pela árvore'], ['arquivo', 'Arquivo de matrículas'], ['outros', 'Outros filtros']];
   var OUTROS = [
     ['posto', 'Posto ou graduação', ['Todos', 'SD', 'CB', '3º SGT', '2º SGT', '1º SGT', 'ST', '1º TEN']],

@@ -117,7 +117,7 @@
 <div class="pagina">
 
 <header class="abre">
-  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a><span aria-hidden="true">/</span><a class="voltar" href="../index.html#peculio">5. Pecúlio e fichas</a></p>
   <h1>Histórico de rastreio</h1>
   <p>Uma seção da ficha do militar: onde ele está hoje (lotação, equipe, jornada, quadro e situação) e as mudanças que o levaram até aí, com a data e quem fez.</p>
   <p class="menor">Versão 1, em revisão por você. A linha do tempo à esquerda continua. O que muda é o quadro "Hoje" no alto, uma mudança por bloco e os afastamentos fora da linha. Os nomes, as matrículas e as datas são fictícios.</p>
@@ -128,6 +128,7 @@
     <label class="marcar"><input type="radio" name="exemplo" value="longo"><span>Histórico longo</span></label>
     <label class="marcar"><input type="radio" name="exemplo" value="vazio"><span>Sem lotação</span></label>
   </div>
+  <nav class="indice" aria-label="Nesta página"><a href="#secao">A seção na ficha</a><a href="#marcas">Como ler a linha do tempo</a><a href="#o-que-muda">O que muda em relação à tela de hoje</a><a href="#decidir">O que precisa da sua palavra</a></nav>
 </header>
 
 <section class="bloco largo" id="secao">
@@ -313,7 +314,7 @@
     var ps = EXEMPLOS[estado.exemplo], p = atual(ps);
     var resumoDaFicha = p ? [p.u, p.e ? 'Equipe ' + p.e : null, p.j].filter(Boolean).join(' · ') : 'Sem lotação';
     raiz.innerHTML =
-      '<header class="fic-cab"><h2><span><span class="patente">2º SGT</span> RAMALHO</span><span class="matricula">990012-3</span></h2><p>' + resumoDaFicha + '</p></header>' +
+      '<header class="fic-cab"><h2><span><span class="patente">2º SGT</span> RAMALHO</span><span class="matricula">100012-3</span></h2><p>' + resumoDaFicha + '</p></header>' +
       secao('f' + n + '-motorista', 'Motorista', 'Categoria D', '<p>Categoria D.</p>', !!abertas.motorista) +
       secao('f' + n + '-afastamentos', 'Afastamentos', '1 marcado', '<p class="fic-afastamento"><b>Férias</b><span>16/12/2026 a 30/12/2026</span></p>', !!abertas.afastamentos) +
       secao('f' + n + '-rastreio', 'Histórico de rastreio', p ? p.u + ' · ' + p.j : 'Sem lotação', quadroHoje(ps) + linha(ps, raiz.tudo), !!abertas.rastreio,
