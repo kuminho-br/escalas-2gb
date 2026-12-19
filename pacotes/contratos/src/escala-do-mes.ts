@@ -155,7 +155,25 @@ export type EscalaDoMes = {
   preEscala?: { gerados: number; zerar: { pode: true } | { pode: false; motivo: string } };
   /** o cadastro do documento da escala (6.160): o título, os militares e os dias; só a leitura da Visualização o traz, e a escala aberta obedece a ele */
   documento?: DocumentoDaEscala;
+  /** 6.273: a remessa do mês (o botão, o prazo e o SEI); nula no rascunho e na prévia */
+  remessa?: RemessaDoMes | null;
 };
+
+/**
+ * A remessa de um mês já terminado (6.273). `liberaEm` (ISO, UTC): quando o botão liga (o fim do último turno do mês); `prazo` ('aaaa-mm-dd'): o dia-limite no mês seguinte, só aviso; `sei`, `em` e `por`:
+ * da remessa viva (nulos sem ela). `podeRemessar`: gestor ou administrador da unidade do mês; `podeDesfazer`: só o administrador.
+ */
+export type RemessaDoMes = { liberaEm: string; prazo: string; sei: string | null; em: string | null; por: string | null; podeRemessar: boolean; podeDesfazer: boolean };
+/** O número do processo no SEI: aparado, e o vazio vira nulo. */
+export const SeiDaRemessa = z.string().trim().max(60).transform((s) => (s === '' ? null : s)).nullable();
+export const PedidoDeRemessa = z.object({ sei: SeiDaRemessa.optional() });
+export type PedidoDeRemessa = z.infer<typeof PedidoDeRemessa>;
+export const PedidoDoSeiDaRemessa = z.object({ sei: SeiDaRemessa });
+export type PedidoDoSeiDaRemessa = z.infer<typeof PedidoDoSeiDaRemessa>;
+export const PedidoDeDesfazerRemessa = z.object({ justificativa: z.string() });
+export type PedidoDeDesfazerRemessa = z.infer<typeof PedidoDeDesfazerRemessa>;
+/** O resumo da confirmação da remessa (6.273): o que o mês tem, e se a escala está em retificação. */
+export type ResumoDaRemessa = { servicos: number; dias: number; permutas: number; alteracoes: number; emRetificacao: boolean };
 
 /** A faixa tem escalado: alguém numa função de uma guarnição, ou no turno sem posto. */
 const faixaComEscalado = (f: FaixaDoDia) => f.semPosto.length > 0 || f.guarnicoes.some((g) => g.funcoes.some((fn) => fn.ocupantes.length > 0));

@@ -34,7 +34,7 @@ Ordem conforme informada pelo usuário. Onde a ordem ou o responsável não foi 
 | 13 | Militares | Fazem demandas de permuta ao longo do mês | Momento: EM ABERTO (E3) |
 | 14 | Chefe da SB | Recebe as demandas de permuta e as aprova ou reprova | |
 | 15 | Escalante | Realoca, corrige, adiciona e altera alocações à medida que os dias passam | Repete ao longo do mês |
-| 16 | Escalante | Ao fim do mês, envia às instâncias superiores a escala efetivamente executada | Prazo: até 5 dias após o fim do mês. Quem envia: EM ABERTO (E4) |
+| 16 | Escalante | Ao fim do mês, envia às instâncias superiores a escala efetivamente executada | Prazo: até 5 dias após o fim do mês (só aviso). Quem envia: o chefe da SB, pelo SEI (E4, 18/12/2026) |
 
 ## 3. Diagrama
 
@@ -109,7 +109,7 @@ Cruzamento com a `main` depois da 7.5. Não muda o fluxo da seção 2, que é o 
 | 12 | Publicação | Estados da escala: prévia (unidade e as de baixo) e publicada (corporação) (RN-118) | Feito (7.3.1 a 7.5); o documento .xlsx, fase 8 |
 | 13–14 | Permutas | Troca de dois ordinários na Grade geral; o registro da permuta e a busca por permutantes, fase 9 (RN-86 a RN-88) | Em parte |
 | 15 | Realocações ao longo do mês | Mudança numa escala publicada abre a retificação; o turno que já começou só o gestor altera, com justificativa e registro (RN-85, RN-119, RN-120) | Feito |
-| 16 | Envio da escala executada | Estado "remessada" existe; o botão de remessa e a escala executada, fase 9 | Fase 9 |
+| 16 | Envio da escala executada | O botão "Remessar" trava a escala, guarda o número do SEI e gera o PDF "Escala executada", com a folha final de permutas e alterações; o chefe da SB junta o PDF ao processo no SEI (RN-177) | Funciona (6.273) |
 
 ## 5. EM ABERTO
 
@@ -117,7 +117,7 @@ Pontos que não podem ser afirmados sem confirmação do usuário:
 
 - **E2 — Momento da assinatura do Chefe da SB:** no sistema novo, quem publica é o gestor (RN-119). Fica em aberto se a assinatura acompanha a publicação, a escala final ao fim do mês, ou as duas.
 - **E3 — Permutas:** o diagrama as coloca depois da publicação da pré-escala; confirmar. Também não foi dito o que acontece quando o Chefe reprova (o desenho devolve ao militar, mas isso é suposição) nem quem registra a permuta aprovada na planilha (desenhado como Escalante, em "Realoca, corrige e altera").
-- **E4 — Envio às instâncias superiores:** quem envia (Escalante ou Chefe da SB) e quais são as instâncias.
+- **E4 — Envio às instâncias superiores:** respondido em 18/12/2026: a escala executada vai pelo SEI, e quem envia é o chefe da SB (RN-177).
 - **E5 — Ordem dos passos 3 a 7:** as verificações e cadastros foram listados nesta ordem pelo usuário; confirmar se a ordem é obrigatória ou se algum passo pode ocorrer em paralelo.
 - **E6 — Desvios e exceções:** o diagrama cobre só o fluxo principal (militar não preenche o formulário, escala reprovada na conferência, voluntariado insuficiente para a meta de ativação etc. não foram descritos).
 - **E7 — Processos vizinhos:** o usuário indicou que outros processos alimentam este; quais são e o que entregam não foi levantado.

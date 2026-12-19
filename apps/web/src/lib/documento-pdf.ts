@@ -33,7 +33,7 @@ const paraArquivo = (t: string) =>
 
 /** O nome do arquivo baixado: "escala-{título, sem o "Escala" do começo}-{aaaa-mm}.pdf" ou "efetivo-{sigla}-{aaaa-mm-dd}.pdf". */
 export const nomeDoArquivo = (d: Pick<DocumentoNoHistorico, 'tipo' | 'titulo' | 'referencia'>, sigla: string) =>
-  d.tipo === 'escala_do_mes' ? `escala-${paraArquivo(d.titulo).replace(/^escala-/, '')}-${d.referencia.slice(0, 7)}.pdf` : `efetivo-${paraArquivo(sigla)}-${d.referencia}.pdf`;
+  d.tipo === 'efetivo_do_dia' ? `efetivo-${paraArquivo(sigla)}-${d.referencia}.pdf` : `escala-${paraArquivo(d.titulo).replace(/^escala-/, '')}-${d.referencia.slice(0, 7)}.pdf`;
 
 /** Quem e quando, no item da lista de PDFs gerados (6.229): "Gerado em 09/12 às 14:32 por SD ANDRADE", na hora do navegador. */
 export function geradoEmPor(d: Pick<DocumentoNoHistorico, 'geradoEm' | 'por'>): string {

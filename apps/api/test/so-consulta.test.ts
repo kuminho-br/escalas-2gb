@@ -44,6 +44,8 @@ const LEITURAS = [
   '/api/unidades/:u/painel-do-mes/:mes',
   // 6.264.2: o histórico das exportações para o ESE é de quem lê a escala; a conferência e o script gravado são de quem a altera
   '/api/escalas/:id/mes/:mes/ese/exportacoes',
+  // 6.273: o resumo da confirmação da remessa é de quem lê a escala (a remessa em si, o SEI e o desfazer são escrita)
+  '/api/escalas/:id/mes/:mes/remessa',
 ];
 /** Leituras que são POST: a exportação das cotas (6.179) não grava nada e abre para quem lê a tela Cotas; a varredura "quem só vê não grava" não a conta como escrita. */
 const LEITURAS_POR_POST = ['/api/unidades/:u/cotas/exportar'];

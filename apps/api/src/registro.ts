@@ -67,6 +67,7 @@ function textoDaMarcaApagada(data: string, apagadas: FaixaDeDisponibilidade[], t
 }
 
 function textoDaLinha(r: Linha): string {
+  if (r.tipo === 'remessa_desfeita') return 'Desfez a remessa da escala.';
   if (r.tipo === 'escala_no_passado') return textoDaAlteracaoNoPassado(r.antes as RetratoDaVaga | null, r.depois as RetratoDaVaga | null);
   if (r.tipo === 'voluntariado_apagado') return textoDaMarcaApagada(r.data!, r.antes as FaixaDeDisponibilidade[], r.depois as { servico: string; inicio: string; fim: string });
   const antes = (r.antes ?? []) as FaixaDeDisponibilidade[];

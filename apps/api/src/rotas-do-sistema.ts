@@ -38,6 +38,7 @@ import { rotasAjuda } from './ajuda/rotas.ts';
 import { rotasPermutas } from './permutas/rotas.ts';
 import { rotasQuiz } from './quiz/rotas.ts';
 import { rotasEscalaDoMes } from './escala/rotas.ts';
+import { rotasDaRemessa } from './escala/remessa-rotas.ts';
 import { rotasEnquete } from './enquete/rotas.ts';
 import { rotasGrade } from './grade/rotas.ts';
 import { rotasPainelDoMes } from './painel-do-mes/rotas.ts';
@@ -98,6 +99,7 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasCompetencias(comAuth));
   app.route(prefixo, rotasEscalas(comAuth));
   app.route(prefixo, rotasEscalaDoMes(comAuth));
+  app.route(prefixo, rotasDaRemessa({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasPermutas(comAuth));
   // as Instruções (com o Quiz) e as Ocorrências têm situação (6.244): no real, em desenvolvimento, as rotas respondem 404; no espelho (o Laboratório e o modo de teste dos módulos) respondem sempre, sobre os dados de teste
   const doModulo = <T extends Env>(rotas: Hono<T>, modulo: IdDoModuloComSituacao): Hono<T> => (opcoes.noReal ? comGuardaDoModulo(rotas, comAuth.banco, modulo) : rotas);

@@ -30,6 +30,11 @@ export const PARAM_SISTEMA_NOVO: DefParametro[] = [
     chave: 'CICLO_DO_PRONTO_EQUIPES', grupo: 'Equipes', rotulo: 'Equipes no ciclo do Pronto', tipo: 'inteiro', padrao: 4, min: 2, max: 8,
     descricao: 'Quantas equipes revezam no Pronto: cada uma trabalha um dia e folga os seguintes, até a vez dela voltar.',
   },
+  // 6.273: a remessa da escala cumprida (processo do mês, passo 16): o prazo é só um aviso
+  {
+    chave: 'REMESSA_DIA_LIMITE', grupo: 'Escala', rotulo: 'Dia-limite da remessa', tipo: 'inteiro', padrao: 5, min: 1, max: 28,
+    descricao: 'Até que dia do mês seguinte a escala cumprida deve ser remessada às instâncias superiores. É só um aviso: depois dele a remessa continua possível.',
+  },
 ];
 
 /** A definição de uma chave: primeiro o catálogo do protótipo, depois os parâmetros do sistema novo. */
