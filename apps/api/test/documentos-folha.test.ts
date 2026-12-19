@@ -9,7 +9,7 @@ const CABECALHO_PREVIA = (aviso = true) => ({ linhaDaUnidade: '1ª SB / 2º GB �
 const RODAPE = { geradoEm: '09/12/2026 às 14:32', por: '2º SGT FICTICIO' };
 const ASSINATURA = { nome: null, posto: null, cargo: 'Comandante da 1ª SB' };
 
-const linha = (funcao: string, nome = 'ALMEIDA') => ({ funcao, posto: 'SD', nome, matricula: '102300-0' });
+const linha = (funcao: string, nome = 'ALMEIDA', guarnicao = '') => ({ guarnicao, funcao, posto: 'SD', nome, matricula: '102300-0' });
 const dias = (n: number, linhas = 4): DiaNaFolha[] =>
   Array.from({ length: n }, (_, i) => ({
     dia: (i % 31) + 1, semana: 'terça', feriado: i === 24 ? 'Natal' : null, cinza: i % 7 === 5,
@@ -148,7 +148,7 @@ describe('a folha A4 do documento', () => {
 
   it('o dia vazio sai com o traço; o efetivo do dia também desenha, e não há a lista dos militares (6.161.2)', async () => {
     const { registro } = await desenhar([
-      { tipo: 'tabela-do-mes', dias: [{ dia: 2, semana: 'quarta', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [{ funcao: 'Chefe', posto: '', nome: '', matricula: '' }] }] }] },
+      { tipo: 'tabela-do-mes', dias: [{ dia: 2, semana: 'quarta', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [{ guarnicao: '', funcao: 'Chefe', posto: '', nome: '', matricula: '' }] }] }] },
       { tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [guarnicao('ABT-01', [ocupada('Chefe', 'BARRETO'), vaga('Socorrista')])] },
     ]);
     const textos = registro.map((t) => t.texto);

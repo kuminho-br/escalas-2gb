@@ -5,7 +5,7 @@ import { criarApp } from '../src/app.ts';
 import { hojeRecife } from '../src/datas.ts';
 import { diaPorExtenso } from '../src/documentos/comum.ts';
 import { horarioProprio } from '../src/documentos/efetivo-do-dia.ts';
-import { linhasDaFaixa } from '../src/documentos/escala-do-mes.ts';
+import { linhasDaFaixa, temVariasGuarnicoes } from '../src/documentos/escala-do-mes.ts';
 import type { Documento } from '../src/documentos/folha.ts';
 import { gravarMetaDoDia } from '../src/efetivo/meta.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
@@ -162,8 +162,8 @@ describe('o PDF da escala do mês', () => {
     expect(d.blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes', 'resumo']);
     const dia3 = tabela.tipo === 'tabela-do-mes' ? tabela.dias.find((x) => x.dia === 3)! : null;
     expect(dia3!.turnos[0]!.linhas).toEqual([
-      { funcao: 'Chefe', posto: 'SD', nome: 'ROCHA', matricula: expect.any(String) },
-      { funcao: 'Motorista', posto: '', nome: '', matricula: '' },
+      { guarnicao: 'ABT', funcao: 'Chefe', posto: 'SD', nome: 'ROCHA', matricula: expect.any(String) },
+      { guarnicao: 'ABT', funcao: 'Motorista', posto: '', nome: '', matricula: '' },
     ]);
     expect(d.assinatura).toEqual({ nome: null, posto: null, cargo: 'Comandante da 1ª SB' });
     expect(d.cabecalho.estado).toEqual({ previa: false, em: '28/11/2026' });
@@ -246,8 +246,8 @@ describe('o PDF da escala do mês', () => {
     expect(tabela?.tipo === 'tabela-do-mes' && tabela.dias.length).toBe(diasDoMes(mes).length);
     expect(d.blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes', 'resumo']);
     const doDia = (n: number) => (tabela?.tipo === 'tabela-do-mes' ? tabela.dias.find((x) => x.dia === n)!.turnos[0]!.linhas : []);
-    expect(doDia(5)).toEqual([{ funcao: 'Chefe', posto: 'SD', nome: 'SOUSA', matricula: expect.any(String) }]);
-    expect(doDia(1)).toEqual([{ funcao: '', posto: '', nome: '', matricula: '' }]);
+    expect(doDia(5)).toEqual([{ guarnicao: 'ABT', funcao: 'Chefe', posto: 'SD', nome: 'SOUSA', matricula: expect.any(String) }]);
+    expect(doDia(1)).toEqual([{ guarnicao: '', funcao: '', posto: '', nome: '', matricula: '' }]);
   });
 
   it('a prévia: quem confecciona gera com a marca; a conta da irmã recebe 403 ao gerar e 404 ao baixar, e a lista dela não a traz', async () => {
@@ -532,7 +532,7 @@ describe('as linhas de uma faixa do documento do mês (6.161.4)', () => {
     const vazia = linhasDaFaixa(faixaDe([]), 'todos')[0]!;
     expect(linhas).toHaveLength(2);
     expect(linhas[0]).toMatchObject({ funcao: 'Socorrista', nome: 'ROCHA' });
-    expect(linhas[1]).toEqual({ ...vazia, funcao: 'Socorrista' });
+    expect(linhas[1]).toEqual({ ...vazia, guarnicao: 'ABT', funcao: 'Socorrista' });
   });
 
   it('com "todos", a função de mínimo 0 sem ninguém não dá linha; a faixa sem nada leva uma só, vazia', () => {
@@ -545,7 +545,40 @@ describe('as linhas de uma faixa do documento do mês (6.161.4)', () => {
 
   it('quem está sem posto vem depois das funções, como "Sem posto"', () => {
     const linhas = linhasDaFaixa(faixaDe([funcaoDe('Chefe', 1, ['ROCHA'])], ['LIMA']), 'escalados');
-    expect(linhas.map((l) => [l.funcao, l.nome])).toEqual([['Chefe', 'ROCHA'], ['Sem posto', 'LIMA']]);
+    expect(linhas.map((l) => [l.funcao, l.nome])).toEqual([['Chefe', 'ROCHA'], ['', 'LIMA']]);
+  });
+
+  // 6.269: a guarnição vai à parte da função (o PDF ganha a coluna Guarnição quando algum turno tem mais de uma)
+  const guarnicaoDe = (nome: string, funcoes: ReturnType<typeof funcaoDe>[]) => ({ guarnicaoId: `g-${nome}`, nome, viatura: null, prioridade: 1, funcoes, completa: true, faltam: [] });
+  const faixaCom = (guarnicoes: ReturnType<typeof guarnicaoDe>[], semPosto: string[] = []) => ({ ...faixaDe([], semPosto), guarnicoes });
+  const diaCom = (faixas: ReturnType<typeof faixaCom>[]) => ({ dia: 1, semana: 'terça', feriado: null, cinza: false, turnos: faixas.map((f, i) => ({ turno: `${i + 1}º turno`, linhas: linhasDaFaixa(f, 'escalados') })) });
+
+  it('a linha leva a guarnição à parte e a função sozinha', () => {
+    const linhas = linhasDaFaixa(faixaCom([guarnicaoDe('Incêndio', [funcaoDe('Chefe', 1, ['SILVA'])]), guarnicaoDe('Apoio Aquartelado', [funcaoDe('Adjunto', 1, ['LIMA'])])]), 'escalados');
+    expect(linhas.map((l) => [l.guarnicao, l.funcao, l.nome])).toEqual([['Incêndio', 'Chefe', 'SILVA'], ['Apoio Aquartelado', 'Adjunto', 'LIMA']]);
+  });
+
+  it('sem posto é o último grupo, com a função vazia', () => {
+    const linhas = linhasDaFaixa(faixaCom([guarnicaoDe('Incêndio', [funcaoDe('Chefe', 1, ['SILVA'])])], ['LIMA']), 'escalados');
+    expect(linhas.map((l) => [l.guarnicao, l.funcao, l.nome])).toEqual([['Incêndio', 'Chefe', 'SILVA'], ['Sem posto', '', 'LIMA']]);
+  });
+
+  it('a linha vazia única da faixa leva a guarnição vazia', () => {
+    expect(linhasDaFaixa(faixaCom([]), 'todos')).toEqual([{ guarnicao: '', funcao: '', posto: '', nome: '', matricula: '' }]);
+  });
+
+  it('com só escalados, a guarnição vazia não gera linha e não conta em temVariasGuarnicoes', () => {
+    const f = faixaCom([guarnicaoDe('Incêndio', [funcaoDe('Chefe', 1, ['SILVA'])]), guarnicaoDe('Apoio', [funcaoDe('Adjunto', 1, [])])]);
+    expect(linhasDaFaixa(f, 'escalados').map((l) => l.guarnicao)).toEqual(['Incêndio']);
+    expect(temVariasGuarnicoes([diaCom([f])])).toBe(false);
+  });
+
+  it('temVariasGuarnicoes: uma faixa com duas guarnições em um dia basta; o sem posto não conta como guarnição', () => {
+    const uma = faixaCom([guarnicaoDe('Incêndio', [funcaoDe('Chefe', 1, ['SILVA'])])]);
+    const duas = faixaCom([guarnicaoDe('Incêndio', [funcaoDe('Chefe', 1, ['SILVA'])]), guarnicaoDe('Apoio', [funcaoDe('Adjunto', 1, ['LIMA'])])]);
+    expect(temVariasGuarnicoes([diaCom([uma]), diaCom([uma, uma])])).toBe(false);
+    expect(temVariasGuarnicoes([diaCom([uma]), diaCom([uma, duas])])).toBe(true);
+    expect(temVariasGuarnicoes([diaCom([faixaCom([guarnicaoDe('Incêndio', [funcaoDe('Chefe', 1, ['SILVA'])])], ['LIMA'])])])).toBe(false);
   });
 });
 });

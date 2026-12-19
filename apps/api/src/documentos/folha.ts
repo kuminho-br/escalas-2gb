@@ -17,7 +17,8 @@ export type Rodape = { geradoEm: string; por: string };
 /** `cargo` nulo: a assinante não tem função digitada, e a segunda linha não é desenhada (6.161.1). */
 export type Assinatura = { nome: string | null; posto: string | null; cargo: string | null };
 /** Uma linha da tabela da escala do mês; a vazia tem `posto`, `nome` e `matricula` com '', que saem como traço. */
-export type LinhaDoMes = { funcao: string; posto: string; nome: string; matricula: string };
+/** `guarnicao` (6.269): o nome da guarnição da linha, '' na linha vazia única da faixa; quem está sem posto leva 'Sem posto' (com a função vazia). */
+export type LinhaDoMes = { guarnicao: string; funcao: string; posto: string; nome: string; matricula: string };
 export type DiaNaFolha = { dia: number; semana: string; feriado: string | null; cinza: boolean; turnos: { turno: string; linhas: LinhaDoMes[] }[] };
 /**
  * Uma linha de função no turno do efetivo do dia: a vaga ou quem ocupa; `saiu`: quem deixou o serviço pela permuta autorizada (a linha de baixo, com o nome riscado). `saiuPorAfastamento` (6.181): a
@@ -33,7 +34,8 @@ export type ColunaDaParte = { titulo: string; peso: number; direita?: boolean; n
 /** Uma tabela de uma seção do relatório: `titulo` e `detalhe` ("1ª SB / 2º GB", "votaram 3 de 6") antes dela; sem linhas, sai `vazio` no lugar do cabeçalho e das linhas. */
 export type TabelaDaParte = { titulo?: string; detalhe?: string; colunas: ColunaDaParte[]; linhas: string[][]; vazio?: string };
 export type BlocoDaFolha =
-  | { tipo: 'tabela-do-mes'; dias: DiaNaFolha[] }
+  /** `comGuarnicao` (6.269): a coluna Guarnição entre o Turno e a Função, quando algum turno do documento tem mais de uma guarnição. */
+  | { tipo: 'tabela-do-mes'; dias: DiaNaFolha[]; comGuarnicao?: boolean }
   /** Uma seção do relatório da enquete (6.233): o título (com `quantos` ao lado), e uma ou mais tabelas; a linha nunca se parte, e a folha seguinte repete o título ("· continuação") e o cabeçalho da tabela. */
   | { tipo: 'parte'; titulo: string; quantos?: string; tabelas: TabelaDaParte[] }
   /** Uma caixa de aviso do relatório (6.233): `titulo` em negrito e o `texto`; `pendencia` é o âmbar da prévia, `neutro` o cinza. */
