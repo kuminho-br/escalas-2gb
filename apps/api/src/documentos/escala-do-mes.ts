@@ -10,6 +10,7 @@ import { ORDEM_DO_TURNO } from '../permutas/texto-do-documento.ts';
 import { dataDoInstante, geradoEm, horaCurta, linhaDaUnidade, mesComMaiuscula, quemGerou, semanaSemFeira } from './comum.ts';
 import { desenharFolhas, type BlocoDaFolha, type DiaNaFolha, type LinhaDoMes } from './folha.ts';
 import { militaresDosDias, resumoPorMilitar } from './resumo-por-militar.ts';
+import { TEXTOS } from './textos.ts';
 
 /** O turno da linha: "1º turno · 7h às 19h". */
 const textoDoTurno = (f: FaixaDoDia) => {
@@ -19,7 +20,7 @@ const textoDoTurno = (f: FaixaDoDia) => {
 
 const VAZIA: LinhaDoMes = { guarnicao: '', funcao: '', posto: '', nome: '', matricula: '' };
 
-const SEM_POSTO = 'Sem posto';
+const SEM_POSTO = TEXTOS.semPosto;
 
 /**
  * As linhas de uma faixa, guarnição por guarnição e função por função, na ordem da composição (a guarnição vai à parte da função, 6.269): quem ocupa a função e, com "todos", uma linha vazia por

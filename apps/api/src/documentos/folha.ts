@@ -440,7 +440,9 @@ class Folhas {
       let grupo = 0;
       return d.turnos.flatMap((x) => {
         const reais = x.linhas.map((l, i): LinhaDoDia => {
-          const textoDaFuncao = l.funcao ? this.quebrar(l.funcao, larguraDaFuncao(col), t) : [];
+          // sem a coluna Guarnição, quem está sem posto leva o rótulo na Função (como sempre levou)
+          const funcao = l.funcao || (!comGuarnicao && l.guarnicao === TEXTOS.semPosto ? TEXTOS.semPosto : '');
+          const textoDaFuncao = funcao ? this.quebrar(funcao, larguraDaFuncao(col), t) : [];
           return { l, turno: x.turno, primeiraDoTurno: i === 0, fimDoTurno: i === x.linhas.length - 1, grupo: -1, primeiraDaGuarnicao: false, fimDaGuarnicao: false, textoDaGuarnicao: [], branca: false, textoDaFuncao, altura: alturaDaLinha(textoDaFuncao) };
         });
         if (!comGuarnicao) return reais;

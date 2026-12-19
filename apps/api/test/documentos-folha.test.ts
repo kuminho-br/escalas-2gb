@@ -939,6 +939,14 @@ describe('a coluna Guarnição da tabela do mês (6.269)', () => {
     expect(registro.filter((t) => t.texto === '')).toHaveLength(0);
   });
 
+  it('sem a coluna, quem está sem posto leva "Sem posto" na Função, como sempre levou', async () => {
+    const { registro } = await desenhar([tabela([diaCom([linha('Chefe', 'SILVA'), linha('', 'PAIVA', 'Sem posto')])])]);
+    const paiva = registro.find((t) => t.texto === 'PAIVA')!;
+    const rotulo = registro.find((t) => t.texto === 'Sem posto')!;
+    expect(Math.abs(rotulo.y - paiva.y)).toBeLessThan(0.5);
+    expect(rotulo.x).toBeCloseTo(xDaColuna(registro, 'Função') + PAD, 3);
+  });
+
   it('a função não é cortada: a de 40 letras quebra e nada sai com "…"', async () => {
     const funcao = 'Coordenadoradeoperacoesespeciaisdobatalhao';
     const { registro } = await desenhar([tabela([diaCom([linha(funcao, 'SILVA', 'Incêndio'), linha('Chefe', 'LIMA', 'Apoio')])], true)]);
