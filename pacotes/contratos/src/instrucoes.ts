@@ -163,3 +163,13 @@ export type PainelDaInstrucao = {
   };
 };
 export type PainelDaSemana = { semana: { de: string; ate: string }; instrucoes: PainelDaInstrucao[] };
+/**
+ * Um registro do dia, como o Painel o mostra (6.270, item 207): só para ler. A presença é a lista gravada no envio (não se recalcula: quem saiu da unidade depois continua nela); `adjunto` é o posto e o
+ * nome de guerra do adjunto guardado.
+ */
+export type RegistroDoDiaNoPainel = {
+  unidadeId: string; sigla: string; horario: string; quemMinistrou: string; adjunto: string | null; observacao: string | null; registradaPor: string | null; enviadaEm: string;
+  presentes: { nome: string }[]; ausentes: { nome: string; motivo: string | null }[]; fotos: FotoDaAplicacao[];
+};
+/** Os registros de uma instrução num dia, na unidade e nas de baixo, na ordem da sigla; vazio se o dia não tem registro. */
+export type RegistrosDoDia = { data: string; registros: RegistroDoDiaNoPainel[] };

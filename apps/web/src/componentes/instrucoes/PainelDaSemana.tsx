@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaPainel, registrarLeituraDe } from '@/api/instrucoes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
+import { RegistroDoDia } from '@/componentes/instrucoes/RegistroDoDia';
 import { Espera } from '@/componentes/resposta/Espera';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
@@ -29,19 +30,21 @@ export function PainelDaSemana({ unidadeId, semana, aoMudarSemana, podeRegistrar
       {painel.isPending && <Espera />}
       {painel.error && <p role="alert" className="text-alerta">{mensagemDe(painel.error)}</p>}
       {p && p.instrucoes.length === 0 && <p className="max-w-xl text-apagado">Nenhuma instrução nesta semana.</p>}
-      {p?.instrucoes.map((i) => <InstrucaoNoPainel key={i.id} i={i} podeRegistrarLeitura={podeRegistrarLeitura} />)}
+      {p?.instrucoes.map((i) => <InstrucaoNoPainel key={i.id} i={i} unidadeId={unidadeId} podeRegistrarLeitura={podeRegistrarLeitura} />)}
       <p className="text-apoio text-apagado">O painel só mostra: nada aqui trava a escala. Quem conta é quem estava de serviço, pela escala do dia, no horário da instrução.</p>
     </div>
   );
 }
 
-function InstrucaoNoPainel({ i, podeRegistrarLeitura }: { i: PainelDaInstrucao; podeRegistrarLeitura: boolean }) {
+function InstrucaoNoPainel({ i, unidadeId, podeRegistrarLeitura }: { i: PainelDaInstrucao; unidadeId: string; podeRegistrarLeitura: boolean }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const { salvando, travar } = useTrava();
   const dia = hoje();
   // os 10 primeiros que ainda não leram; o resto, a pedido (6.117)
   const [todos, setTodos] = useState(false);
+  // o dia aberto na janela do registro (6.270)
+  const [aberto, setAberto] = useState<string | null>(null);
   const registrar = travar(async (militarId: string) => {
     try {
       await registrarLeituraDe(queryClient, i.id, militarId);
@@ -68,14 +71,23 @@ function InstrucaoNoPainel({ i, podeRegistrarLeitura }: { i: PainelDaInstrucao; 
           <ul aria-label="Dias da semana" className="flex flex-wrap gap-1.5">
             {i.dias.map((d) => {
               const estado = d.registrado ? 'Registrado' : d.data > dia ? 'A vir' : 'sem registro';
-              return (
-                <li key={d.data} className={cn('grid min-w-14 justify-items-center rounded-controle border px-2 py-1 text-apoio', d.registrado ? 'border-linha bg-passa' : d.data > dia ? 'border-dashed border-encaixe text-apagado' : 'border-pendencia text-pendencia')}>
+              const miolo = (
+                <>
                   <span>{diaDaSemanaEMes(d.data).split(',')[0]}</span>
                   <b className="font-cond text-nome">{Number(d.data.slice(8))}</b>
                   {d.registrado ? <Check aria-hidden className="size-4" /> : d.data <= dia ? <CircleAlert aria-hidden className="size-4" /> : null}
                   <span className="sr-only">{estado}</span>
                   {!d.registrado && d.data <= dia && <small aria-hidden>sem registro</small>}
+                </>
+              );
+              const caixa = 'grid min-w-14 justify-items-center rounded-controle border px-2 py-1 text-apoio';
+              // o dia registrado abre o registro (6.270): botão de 44 px no celular, na mesma cor de antes
+              return d.registrado ? (
+                <li key={d.data}>
+                  <button type="button" aria-label={`Ver o registro de ${diaDaSemanaEMes(d.data)}`} className={cn(caixa, 'min-h-11 w-full cursor-pointer border-linha bg-passa transition-colors hover:border-vinho-texto focus-visible:outline-2 focus-visible:outline-vinho-texto')} onClick={() => setAberto(d.data)}>{miolo}</button>
                 </li>
+              ) : (
+                <li key={d.data} className={cn(caixa, d.data > dia ? 'border-dashed border-encaixe text-apagado' : 'border-pendencia text-pendencia')}>{miolo}</li>
               );
             })}
           </ul>
@@ -107,6 +119,7 @@ function InstrucaoNoPainel({ i, podeRegistrarLeitura }: { i: PainelDaInstrucao; 
           )}
         </section>
       </div>
+      {aberto && <RegistroDoDia unidadeId={unidadeId} instrucaoId={i.id} titulo={i.titulo} data={aberto} aoFechar={() => setAberto(null)} />}
       {i.dias.some((d) => !d.registrado && d.data <= dia) && <p className="text-apoio text-apagado">{i.dias.filter((d) => !d.registrado && d.data <= dia).map((d) => diaEMes(d.data)).join(', ')}: sem registro do adjunto.</p>}
     </section>
   );
