@@ -24,6 +24,7 @@ import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
 import { ordemDoMes } from './ordem-do-mes.ts';
 import { estadoDoMes } from './estado.ts';
+import { remessaDoMes } from './remessa.ts';
 import { previaDoZerar } from './zerar.ts';
 import { sequenciaDePreenchimento } from './ordem.ts';
 import { nomeDaVaga } from './vagas.ts';
@@ -300,5 +301,6 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
     ...(zerar ? { preEscala: { gerados: zerar.saem, zerar: zerar.pode ? { pode: true as const } : { pode: false as const, motivo: zerar.motivo! } } } : {}),
     podePublicar: ehGestor,
     podeAlterarPassado: ehGestor,
+    remessa: await remessaDoMes(c, { escalaId, unidadeId, mes, estado: estado.estado, usuarioId, gestor: ehGestor }),
   };
 }

@@ -1,7 +1,9 @@
 // A remessa da escala (6.273, fase 9): o chefe da SB remessa a escala do mês já terminado, e ela passa para "remessada" (a máquina de estados de `estado.ts`, com a mesma trava exclusiva do publicar).
 // O que é só da remessa (o número do SEI, o estado de antes e o desfazer) mora em `escala_remessa` (migração 0120): corrigir o SEI não mexe em `escala_estado` e não acende o "desatualizado" dos PDFs.
 // O escalante nunca é bloqueado: o prazo é só aviso, e a escala em retificação remessa sem exigir o "Republicar" antes.
-import { mesParaData, somarMeses, type EstadoDoMes } from 'contratos';
+import { mesParaData, somarMeses, type EstadoDoMes, type RemessaDoMes } from 'contratos';
+import { ehAdministrador } from '../acesso.ts';
+import { hojeRecife } from '../datas.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { aoMudarEstadoDosOficiais } from '../oficiais/publicacao.ts';
@@ -122,4 +124,15 @@ export async function resumoDaRemessa(c: Consulta, escalaId: string, unidadeId: 
     )
   ).rows[0]!;
   return { servicos: Number(r.servicos), dias: Number(r.dias), permutas: Number(r.permutas), alteracoes: Number(r.alteracoes) };
+}
+
+/**
+ * O campo `remessa` da escala do mês (6.273): quando o botão liga, o prazo (só aviso), a remessa viva e quem pode remessar e desfazer. Nulo fora de publicada, retificada e remessada. Até três consultas
+ * (a liberação, o prazo e a remessa viva), mais a do administrador só quando há remessa viva.
+ */
+export async function remessaDoMes(c: Consulta, a: { escalaId: string; unidadeId: string; mes: string; estado: EstadoDoMes['estado']; usuarioId: string | undefined; gestor: boolean }): Promise<RemessaDoMes | null> {
+  if (a.estado !== 'publicada' && a.estado !== 'retificada' && a.estado !== 'remessada') return null;
+  const [libera, prazo, viva] = [await liberacaoDaRemessa(c, a.escalaId, a.unidadeId, a.mes), await prazoDaRemessa(c, a.unidadeId, a.mes), await remessaViva(c, a.escalaId, a.unidadeId, a.mes)];
+  const administrador = viva && a.usuarioId ? await ehAdministrador(c, a.usuarioId, hojeRecife()) : false;
+  return { liberaEm: libera.toISOString(), prazo, sei: viva?.sei ?? null, em: viva?.em ?? null, por: viva?.por ?? null, podeRemessar: a.gestor, podeDesfazer: administrador };
 }
