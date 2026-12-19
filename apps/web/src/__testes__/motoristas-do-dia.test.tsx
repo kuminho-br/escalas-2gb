@@ -37,7 +37,7 @@ describe('a lista "Motoristas do dia" na página', () => {
   it('traz os motoristas do efetivo, na ordem do início do serviço, com horário, CNH, guarnição, função e SB; quem não é do quadro e a vaga ficam de fora', async () => {
     api(efetivo('u-1sb', '1ª SB', [
       turnoA([guarnicao('ABT-01', [gente('Chefe', 'BARRETO', '102300-0'), gente('Motorista', 'ALMEIDA', '102337-7', ['B', 'C', 'D']), { funcao: 'Auxiliar', vaga: true }])]),
-      turnoB([guarnicao('ABT-01', [gente('Motorista', 'PINTO', '102485-5', ['B'])])]),
+      turnoB([guarnicao('ABT-01', [gente('Motorista', 'PINTO', '102485-5', ['A', 'B', 'C', 'D'])])]),
     ]));
     abrir(`/efetivo-da-corporacao?dia=${DIA}`);
     const secao = within(await lista());
@@ -47,12 +47,14 @@ describe('a lista "Motoristas do dia" na página', () => {
     expect(linhas[0]).toHaveTextContent('08h–20h');
     expect(linhas[0]).toHaveTextContent('SD ALMEIDA');
     expect(linhas[0]).toHaveTextContent('102337-7');
-    expect(linhas[0]).toHaveTextContent('B, C, D');
+    // 6.278: a CNH resumida: só a maior das que não são A, e a A quando a carteira a tem
+    expect(within(linhas[0]!).getAllByRole('cell')[2]).toHaveTextContent(/(^|\s)D$/);
     expect(linhas[0]).toHaveTextContent('ABT-01');
     expect(linhas[0]).toHaveTextContent('Motorista');
     expect(linhas[0]).toHaveTextContent('1ª SB');
     expect(linhas[1]).toHaveTextContent('20h–08h');
     expect(linhas[1]).toHaveTextContent('SD PINTO');
+    expect(within(linhas[1]!).getAllByRole('cell')[2]).toHaveTextContent(/(^|\s)AD$/);
     expect(secao.queryByText(/BARRETO/)).toBeNull();
     // sem unidade de baixo fechada, a frase do aviso não aparece
     expect(secao.queryByText('Inclui as unidades abertas acima.')).toBeNull();

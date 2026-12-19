@@ -65,12 +65,15 @@ describe('o PDF de uma unidade (6.266)', () => {
     expect(t.filter((x) => x === TITULO_MOTORISTAS)).toHaveLength(1);
     // a lista vem depois do último turno do documento
     expect(t.indexOf(TITULO_MOTORISTAS)).toBeGreaterThan(t.lastIndexOf('Turno B'));
+    // 6.278: e numa folha nova, depois da folha do último turno
+    const paginaDe = (texto: string) => registro.find((x) => x.texto === texto)!.pagina;
+    expect(paginaDe(TITULO_MOTORISTAS)).toBeGreaterThan(paginaDe('Turno B'));
     expect(t.some((x) => x.includes('SD ALVARO'))).toBe(true);
     expect(t.filter((x) => x === '1ª SB' || x === 'SB Alfa').length).toBeGreaterThan(0);
     // o combatente (fora do quadro) está no cartão do turno B, mas não na lista
     const depois = t.slice(t.indexOf(TITULO_MOTORISTAS));
     expect(depois.some((x) => x.includes('CARLOS'))).toBe(false);
-    expect(depois).toContain('B, C, D');
+    expect(depois).toContain('D');
   });
 
   it('sem motorista no dia, o documento não leva o título nem o quadro vazio', async () => {
