@@ -11,6 +11,7 @@ import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
 import { dicaDaNota, FAIXA_DE_NOTA } from '@/componentes/militares/MarcaDeNota';
 import { useEspiadaDasNotas } from './EspiadaDasNotas';
 import { MarcaDeMotorista, marcaDeMotorista } from '@/componentes/grade/MarcaDeMotorista';
+import { dicaDoRisco, situacaoDaBarraPjes } from '@/lib/barra-do-pjes';
 import { BarraComparativa } from './BarraComparativa';
 import type { EscolhaNaTabela } from '@/componentes/permutas/escolha-da-permuta';
 import type { ModoDaTabela } from '@/componentes/permutas/ModoPermutas';
@@ -346,7 +347,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
                   })}
                   {!semColunasFinais && (
                     <>
-                      <td className={cn(CELULA_FINAL, fundoDaFinal(linhaMarcada), COLUNAS_FINAIS[0].largura, COLUNAS_FINAIS[0].direita, COLUNAS_FINAIS[0].separador)}><BarraComparativa valor={l.pjes} maximo={maximos.pjes} /></td>
+                      <td className={cn(CELULA_FINAL, fundoDaFinal(linhaMarcada), COLUNAS_FINAIS[0].largura, COLUNAS_FINAIS[0].direita, COLUNAS_FINAIS[0].separador)}>{{ barra: <BarraComparativa valor={l.pjes} maximo={maximos.pjes} />, riscada: <BarraComparativa valor={l.pjes} maximo={maximos.pjes} riscada dica={dicaDoRisco(l.pjes)} />, vazia: null }[situacaoDaBarraPjes(l)]}</td>
                       <td className={cn(CELULA_FINAL, fundoDaFinal(linhaMarcada), COLUNAS_FINAIS[1].largura, COLUNAS_FINAIS[1].direita)}><BarraComparativa valor={l.diarias} maximo={maximos.diarias} /></td>
                     </>
                   )}
