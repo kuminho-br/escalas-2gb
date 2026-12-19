@@ -10,7 +10,7 @@ import { Recusa } from '../escala/alocacoes.ts';
 import { diaDeServicoDe, noDiaDeServico } from '../escala/dia-de-servico.ts';
 import { materialVisivelPara } from '../acervo/acervo.ts';
 import { adjuntoEscalado, deServicoNoDia, gravarAplicacao, lerAplicacao, MSG_SO_NO_PROPRIO_DIA, podeRegistrar, RecusaDoAdjuntoQueSaiu } from './aplicacao.ts';
-import { apagarFotos, apagarFotosDoMes, ehSictDe, fotoDaUnidade, guardarFoto, mesesComFoto, MSG_FOTO_NAO_ENCONTRADA, podeApagarFoto } from './fotos.ts';
+import { apagarFotos, apagarFotosDoMes, ehSictDe, fotoDaUnidade, guardarFoto, mesesComFoto, MSG_FOTO_NAO_ENCONTRADA, podeApagarFoto, podeZerarFotos } from './fotos.ts';
 import { painelDaSemana } from './painel.ts';
 import { apagarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE, responderArquivo, CACHE_DO_ARQUIVO } from './arquivos.ts';
 import { cadeiaDaUnidade, configDoAdjunto, instrucoesDaUnidade, lerInstrucao, lotacaoVigente, militarVeAUnidade, minhasInstrucoes, unidadeDaInstrucao, vigentesNaUnidade } from './cronograma.ts';
@@ -20,6 +20,7 @@ const MSG_NAO_E_MILITAR = 'Esta conta não é de um militar.';
 const MSG_INSTRUCAO_NAO_ENCONTRADA = 'Instrução não encontrada.';
 const MSG_FIM_ANTES = 'A instrução não pode terminar antes de começar.';
 const MSG_COM_REGISTROS = 'Esta instrução já tem leituras ou registros do adjunto. Não dá para apagar.';
+const MSG_SO_QUEM_ZERA = 'Só o auxiliar administrativo, o gestor ou a SICT apaga as fotos do mês.';
 
 export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
@@ -287,17 +288,17 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     return c.json({ id });
   });
 
-  /** O zeramento do mês (6.204): a conta por mês e o apagar, só para a SICT. */
+  /** O zeramento do mês (6.204): a conta por mês e o apagar, para o auxiliar administrativo (e acima) e a SICT (6.270). */
   r.get('/unidades/:u/instrucoes/fotos', async (c) => {
     const unidadeId = await unidadeDoCaminho(c);
     if (!unidadeId) return c.json({ erro: 'Unidade não encontrada.' }, 404);
-    if (!(await ehSictDe(dep.banco, c.get('usuarioId'), unidadeId))) return c.json({ erro: 'Só a SICT apaga as fotos do mês.' }, 403);
+    if (!(await podeZerarFotos(dep.banco, c.get('usuarioId'), unidadeId))) return c.json({ erro: MSG_SO_QUEM_ZERA }, 403);
     return c.json(await mesesComFoto(dep.banco, c.get('usuarioId'), unidadeId));
   });
   r.post('/unidades/:u/instrucoes/fotos/apagar-mes', async (c) => {
     const unidadeId = await unidadeDoCaminho(c);
     if (!unidadeId) return c.json({ erro: 'Unidade não encontrada.' }, 404);
-    if (!(await ehSictDe(dep.banco, c.get('usuarioId'), unidadeId))) return c.json({ erro: 'Só a SICT apaga as fotos do mês.' }, 403);
+    if (!(await podeZerarFotos(dep.banco, c.get('usuarioId'), unidadeId))) return c.json({ erro: MSG_SO_QUEM_ZERA }, 403);
     const corpo = await lerCorpo(c, MesDasFotos);
     if (!corpo.ok) return corpo.resposta;
     const apagadas = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => apagarFotosDoMes(tx, c.get('usuarioId'), unidadeId, corpo.dados.mes));
