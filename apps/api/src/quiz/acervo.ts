@@ -132,8 +132,9 @@ export async function montouOBaralho(c: Consulta, baralhoId: string, militarId: 
 
 /**
  * O militar já conduziu uma sala deste baralho ou de uma cópia dele (6.271)? A família é a árvore inteira de cópias: sobe pela `origem_baralho_id` até a raiz e desce por todas as cópias dela (cópias de
- * cópias e cópias irmãs, que têm os mesmos cartões); a origem apagada corta a cadeia, como em `montouOBaralho`. Vale qualquer estado de sala, a atual inclusive. Limite conhecido: a sala guarda só quem
- * a conduz por último (`conduz_usuario_id`): quem passou a condução a outro deixa de contar por aquela sala. Uma consulta só (a entrada na sala é um momento de pico).
+ * cópias e cópias irmãs, que têm os mesmos cartões); a origem apagada corta a cadeia, como em `montouOBaralho` (só um baralho sem sala pode ser apagado: o corte é o de uma cópia do meio, sem sala). Vale qualquer estado de sala, a atual inclusive, e a sala que só foi
+ * aberta também conta. Quem conduz fica guardado ao abrir a sala (`conduz_usuario_id`): quem substitui uma sala abre outra, e a antiga guarda o condutor dela. Quem já era jogador de uma sala aberta antes
+ * de passar a conduzir outra da família continua nela (a checagem é só na entrada). Uma consulta só (a entrada na sala é um momento de pico).
  */
 export async function conduziuOBaralho(c: Consulta, baralhoId: string, militarId: string): Promise<boolean> {
   const { rows } = await c.query(

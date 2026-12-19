@@ -144,16 +144,20 @@ describe('quem já conduziu uma sala do baralho não compete nele (6.271)', () =
     expect(await entrar('ANA', dele)).toEqual([403, FRASE]);
   });
 
-  it('o original apagado corta a família: a cópia vira uma raiz nova', async () => {
-    const apagavel = await criar('ANA', '/api/quiz/baralhos', { pastaId: await criar('ANA', `/api/unidades/${ala}/acervo/pastas`, { nome: 'Efêmeros', pastaPaiId: null }), nome: 'Efêmero', unidadeId: ala });
-    await criar('ANA', `/api/quiz/baralhos/${apagavel}/cartoes`, { pergunta: 'P', a: 'Certa', b: 'Errada', c: null, d: null, certa: 'A', tempoSegundos: 20 });
-    const copia = await criar('BIA', `/api/quiz/baralhos/${apagavel}/copiar`, { pastaId: await criar('BIA', `/api/unidades/${api.ids.secao}/acervo/pastas`, { nome: 'Efêmeros', pastaPaiId: null }), unidadeId: api.ids.secao });
-    // FABI conduziu uma sala do original; depois o original é apagado (sem sala, para poder apagar)
-    await salaNoDiaSeguinte('FABI', ala, apagavel);
-    await api.banco.query('delete from quiz_sessao where baralho_id = $1', [apagavel]);
-    await api.banco.query('delete from quiz_baralho where id = $1', [apagavel]);
-    expect((await api.banco.query<{ origem: string | null }>('select origem_baralho_id as origem from quiz_baralho where id = $1', [copia])).rows[0]!.origem).toBeNull();
-    const daCopia = await salaNoDiaSeguinte('BIA', api.ids.secao, copia);
-    expect(await entrar('FABI', daCopia)).toBe('entrou');
+  it('a cópia do meio apagada corta a família: quem conduziu o original não é mais conhecido nas cópias de baixo', async () => {
+    const pastaDe = async (quem: string, unidadeId: string) => criar(quem, `/api/unidades/${unidadeId}/acervo/pastas`, { nome: 'Corte', pastaPaiId: null });
+    const a = await criar('ANA', '/api/quiz/baralhos', { pastaId: await pastaDe('ANA', ala), nome: 'Cadeia A', unidadeId: ala });
+    await criar('ANA', `/api/quiz/baralhos/${a}/cartoes`, { pergunta: 'P', a: 'Certa', b: 'Errada', c: null, d: null, certa: 'A', tempoSegundos: 20 });
+    const b = await criar('BIA', `/api/quiz/baralhos/${a}/copiar`, { pastaId: await pastaDe('BIA', api.ids.secao), unidadeId: api.ids.secao });
+    const c = await criar('CAIO', `/api/quiz/baralhos/${b}/copiar`, { pastaId: await pastaDe('CAIO', api.ids.gb), unidadeId: api.ids.gb });
+    // FABI conduz uma sala do A; enquanto B está inteiro, ela não compete em C (a família é A, B e C)
+    await salaNoDiaSeguinte('FABI', ala, a);
+    const antes = await salaNoDiaSeguinte('CAIO', api.ids.gb, c);
+    expect(await entrar('FABI', antes)).toEqual([403, FRASE_DO_CONDUTOR]);
+    // B (sem sala) é apagado: C vira uma raiz nova, e FABI deixa de ser conhecida nela
+    await api.banco.query('delete from quiz_baralho where id = $1', [b]);
+    expect((await api.banco.query<{ origem: string | null }>('select origem_baralho_id as origem from quiz_baralho where id = $1', [c])).rows[0]!.origem).toBeNull();
+    const depois = await salaNoDiaSeguinte('CAIO', api.ids.gb, c);
+    expect(await entrar('FABI', depois)).toBe('entrou');
   });
 });
