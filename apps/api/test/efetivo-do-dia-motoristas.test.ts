@@ -24,7 +24,7 @@ async function criarMilitar(nome: string, u: string, motorista: boolean) {
   await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: u, jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
 }
 /** Uma unidade com um cartão por turno (A e B); `quem` diz quem ocupa a função em cada turno. */
-async function criarUnidade(sigla: string, quem: { A?: string; B?: string }) {
+async function criarUnidade(sigla: string, quem: { A?: string; B?: string }, estado: 'publicada' | 'previa' = 'publicada') {
   unidade[sigla] = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla, nome: `${sigla} de teste`, mae_id: divOp, desde: '2026-01-01' });
   const u = unidade[sigla]!;
   const funcao = await inserir(api.banco, 'funcao', { unidade_id: u, nome: 'Motorista' });
@@ -32,7 +32,7 @@ async function criarUnidade(sigla: string, quem: { A?: string; B?: string }) {
   const turnos = { A: await inserir(api.banco, 'turno', { servico_id: servico, letra: 'A', inicio: '08:00', fim: '20:00' }), B: await inserir(api.banco, 'turno', { servico_id: servico, letra: 'B', inicio: '20:00', fim: '08:00' }) };
   const escala = await inserir(api.banco, 'escala', { unidade_id: u, nome: `Ordinário ${sigla}`, titulo: `Ordinário ${sigla}`, militares_doc: 'todos', dias_doc: 'todos' });
   await inserir(api.banco, 'escala_servico', { escala_id: escala, servico_id: servico, ordem: 1 }, 'escala_id');
-  await api.banco.query('insert into escala_estado (escala_id, mes, estado) values ($1, $2::date, $3)', [escala, `${MES}-01`, 'publicada']);
+  await api.banco.query('insert into escala_estado (escala_id, mes, estado) values ($1, $2::date, $3)', [escala, `${MES}-01`, estado]);
   const guarnicao = await inserir(api.banco, 'guarnicao', { unidade_id: u, nome: `ABT ${sigla}` });
   const versao = await inserir(api.banco, 'guarnicao_versao', { guarnicao_id: guarnicao, vigencia_desde: `${MES}-01`, ativa: true, prioridade: 1 });
   await inserir(api.banco, 'composicao', { guarnicao_versao_id: versao, funcao_id: funcao, minimo: 1, maximo: 1 });
@@ -46,10 +46,11 @@ beforeAll(async () => {
   api = await montarApi();
   divOp = (await divisoesDoGb(api)).divOp;
   sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  for (const [nome, u, m] of [['ALVARO', divOp, true], ['BRITO', divOp, true], ['CARLOS', divOp, false], ['DUDA', divOp, false]] as const) await criarMilitar(nome, u, m);
+  for (const [nome, u, m] of [['ALVARO', divOp, true], ['BRITO', divOp, true], ['CARLOS', divOp, false], ['DUDA', divOp, false], ['ELIAS', divOp, true]] as const) await criarMilitar(nome, u, m);
   await criarUnidade('SB Alfa', { A: 'ALVARO', B: 'CARLOS' });
   await criarUnidade('SB Bravo', { A: 'BRITO', B: 'ALVARO' });
   await criarUnidade('SB Charlie', { A: 'DUDA' });
+  await criarUnidade('SB Delta', { A: 'ELIAS' }, 'previa');
 }, 120_000);
 afterAll(async () => {
   await api.fechar();
@@ -100,6 +101,17 @@ describe('o PDF de várias unidades (6.266)', () => {
     expect(depois).toContain('SB Bravo');
     // o título da folha diz de que unidade é a lista
     expect(t.some((x) => x.startsWith(`${TITULO_MOTORISTAS} · `))).toBe(true);
+  });
+
+  it('a folha dos motoristas leva a marca de prévia quando alguma unidade do PDF é prévia, mesmo que a primeira seja publicada', async () => {
+    const carimbos = async (unidades: string[]) => {
+      const registro: TextoNaFolha[] = [];
+      await documentoDaArvore(api.banco, api.usuarios.admin, divOp, unidades, DIA, new Date(), { registro });
+      return textos(registro).filter((x) => x === 'Prévia').length;
+    };
+    // a publicada primeiro e a prévia depois levam os mesmos carimbos que a prévia sozinha: as páginas dela e a folha dos motoristas
+    expect(await carimbos([unidade['SB Alfa']!, unidade['SB Delta']!])).toBe(await carimbos([unidade['SB Delta']!]));
+    expect(await carimbos([unidade['SB Alfa']!])).toBe(0);
   });
 
   it('só unidades sem motorista: nenhuma folha a mais', async () => {

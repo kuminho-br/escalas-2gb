@@ -146,10 +146,12 @@ export async function documentoDaArvore(
     quantas++;
   }
   if (!quantas) return 'vazio';
-  const { sigla } = await linhaDaUnidade(c, unidadeDeCima);
+  const { linha: linhaDeCima, sigla } = await linhaDaUnidade(c, unidadeDeCima);
   const motoristas = blocoDosMotoristas(motoristasDoDia(efetivos));
   if (motoristas && primeira) {
-    const folha = await desenharFolhas({ cabecalho: primeira.cabecalho, titulo: `${TITULO_MOTORISTAS} · ${sigla}`, subtitulo: diaPorExtenso(dia), blocos: [motoristas], assinatura: null, rodape: primeira.rodape }, { registro: opcoes.registro });
+    // a folha é do documento todo: a linha é a da unidade de cima, e é prévia se alguma unidade do PDF for (a primeira pode ser publicada)
+    const cabecalho: Documento['cabecalho'] = { linhaDaUnidade: linhaDeCima, estado: previa ? { previa: true, sigla, aviso: false } : primeira.cabecalho.estado };
+    const folha = await desenharFolhas({ cabecalho, titulo: `${TITULO_MOTORISTAS} · ${sigla}`, subtitulo: diaPorExtenso(dia), blocos: [motoristas], assinatura: null, rodape: primeira.rodape }, { registro: opcoes.registro });
     const dela = await PDFDocument.load(folha);
     for (const pagina of await juntado.copyPages(dela, dela.getPageIndices())) juntado.addPage(pagina);
   }
