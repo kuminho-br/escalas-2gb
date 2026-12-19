@@ -172,8 +172,8 @@ describe('os trechos', () => {
     expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: ida.map((m) => ({ alocacaoId: m.alocacaoId, de: m.para, para: m.de })) });
   });
 
-  it('blocos diferentes: a vaga treme, o recado mostra a frase e nenhum pedido sai', async () => {
-    const f = api({ ...EFETIVO([]), guarnicoes: [comBlocoEmOutraFuncao([ocupado('OUTRO', 480, 1920, [aloc('a-O1', '08:00', '20:00', { escalaId: 'e2' }), aloc('a-O2', '20:00', '08:00', { escalaId: 'e2' })])])] });
+  it('blocos diferentes (a mesma faixa, em turnos diferentes): a vaga treme, o recado mostra a frase e nenhum pedido sai', async () => {
+    const f = api({ ...EFETIVO([]), guarnicoes: [comBlocoEmOutraFuncao([ocupado('OUTRO', 480, 1920, [aloc('a-O1', '08:00', '14:00'), aloc('a-O2', '14:00', '20:00'), aloc('a-O3', '20:00', '08:00')])])] });
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await userEvent.click(within(await cartao()).getByText('DUPLO'));
     await userEvent.click(within(await cartao()).getByText('OUTRO'));
