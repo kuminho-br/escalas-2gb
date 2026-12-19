@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { podeNoAssunto } from '../src/acesso.ts';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { janelaDeEdicao, mensagemSemJanela, quemEdita } from '../src/voluntariado/edicao.ts';
-import { lembreteDoVoluntariado, servicosDoMilitarNoMes } from '../src/voluntariado/leitura.ts';
+import { lembreteDoVoluntariado, servicosDoMilitarNoMes, servicosEmRascunhoNoMes } from '../src/voluntariado/leitura.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
@@ -184,7 +184,7 @@ describe('a leitura de um militar', () => {
     const semSecao = await inserir(api.banco, 'militar', { matricula: '107104-4', posto_grad_id: posto, nome_guerra: 'SEMSECAO' });
     const s = (await (await api.pedir('admin', 'GET', `/api/militares/${semSecao}/voluntariado?mes=${mes}`)).json()) as VoluntariadoDoMilitar;
     expect(s).toEqual({
-      militarId: semSecao, mes, faixas: [], marcacoes: [], doMesAnterior: [], blocos: [], folgas: null, servicos: [],
+      militarId: semSecao, mes, faixas: [], marcacoes: [], doMesAnterior: [], blocos: [], folgas: null, servicos: [], servicosEmRascunho: [],
       editavel: { de: dia(1), ate: somarDias(dia(1, somarMeses(mes, 1)), -1) }, podeEditar: true, motivoDaEdicao: 'Você pode editar: o SD SEMSECAO é da sua seção.',
       militar: { posto: 'SD', nomeGuerra: 'SEMSECAO', matricula: '107104-4', lotacao: '' },
     });
@@ -453,5 +453,102 @@ describe('o lembrete do voluntariado', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// 6.276: o serviço de uma escala em rascunho aparece no calendário, só para ver (`servicosEmRascunho`), e o servidor segue sem enxergá-lo: não ocupa, não trava e não apaga marca (RN-146 vale da prévia em diante).
+describe('os serviços em rascunho (6.276)', () => {
+  let alvo: Pessoa;
+  const f = (inicio: string, fim: string) => ({ inicio, fim });
+  const d = (n: number, ...faixas: { inicio: string; fim: string }[]) => ({ data: dia(n), faixas });
+  const meus = (dias: unknown) => alvo.pedir('PATCH', `/api/eu/voluntariado/${mes}`, { dias });
+  const doMilitar = async (): Promise<VoluntariadoDoMilitar> => (await (await api.pedir('escalante', 'GET', `/api/militares/${alvo.militarId}/voluntariado?mes=${mes}`)).json()) as VoluntariadoDoMilitar;
+  const novaEscalaEmRascunho = async (unidade = api.ids.secao) => ((await (await api.pedir('admin', 'POST', `/api/unidades/${unidade}/escalas`, { nome: `Rascunho ${Math.random().toString(36).slice(2, 8)}` })).json()) as { id: string }).id;
+  const lancarPrevia = (e: string, unidade = api.ids.secao) => inserir(api.banco, 'escala_estado', { escala_id: e, unidade_id: unidade, mes: `${mes}-01`, estado: 'previa' });
+  const lista = async (rascunhos: boolean) => so(await (rascunhos ? servicosEmRascunhoNoMes : servicosDoMilitarNoMes)(api.banco, alvo.militarId, mes));
+  const limpar = async () => {
+    await api.banco.query('delete from alocacao where militar_id = $1', [alvo.militarId]);
+    await api.banco.query('delete from disponibilidade where militar_id = $1', [alvo.militarId]);
+  };
+
+  beforeAll(async () => {
+    alvo = await entrarComo(api, { matricula: '107131-1', nome: 'RASCUNHO' });
+    await lotar(alvo.militarId, api.ids.secao);
+  });
+
+  it('o serviço de escala em rascunho vem à parte, com o mesmo rótulo e o recorte da meia-noite, e fora da lista que ocupa', async () => {
+    const e = await novaEscalaEmRascunho();
+    const t = await servico('Noturno em rascunho', '20:00', '08:00', { escala: e });
+    await escalar(alvo.militarId, t, dia(10), e);
+    expect(await lista(true)).toEqual([`${dia(10)} 20:00-24:00 Noturno em rascunho 20h–08h`, `${dia(11)} 00:00-08:00 Noturno em rascunho até 08h`]);
+    expect(await lista(false)).toEqual([]);
+    // ao lançar a prévia, sai de uma lista e entra na outra: nunca nas duas
+    await lancarPrevia(e);
+    expect(await lista(true)).toEqual([]);
+    expect(await lista(false)).toEqual([`${dia(10)} 20:00-24:00 Noturno em rascunho 20h–08h`, `${dia(11)} 00:00-08:00 Noturno em rascunho até 08h`]);
+    await limpar();
+  });
+
+  it('o rascunho de outra unidade também aparece, e a alocação sem escala (expediente) nunca é rascunho', async () => {
+    const e = await novaEscalaEmRascunho(outra);
+    const t = await servico('PJES de fora em rascunho', '08:00', '16:00', { unidade: outra, considera: true, escala: e });
+    await escalar(alvo.militarId, t, dia(12), e);
+    await escalar(alvo.militarId, expediente, dia(13), null);
+    expect(await lista(true)).toEqual([`${dia(12)} 08:00-16:00 PJES de fora em rascunho 08h–16h`]);
+    expect(await lista(false)).toEqual([`${dia(13)} 08:00-14:00 Administrativo 08h–14h`]);
+    await limpar();
+  });
+
+  it('as duas rotas (a do militar e o Meu voluntariado) trazem servicosEmRascunho, e servicos sem ele', async () => {
+    const e = await novaEscalaEmRascunho();
+    const t = await servico('Rota em rascunho', '08:00', '12:00', { escala: e });
+    await escalar(alvo.militarId, t, dia(14), e);
+    const dele = await doMilitar();
+    expect(dele.servicosEmRascunho!.map((s) => s.rotulo)).toEqual(['Rota em rascunho 08h–12h']);
+    expect(dele.servicos.map((s) => s.servico)).not.toContain('Rota em rascunho');
+    const meu = (await (await alvo.pedir('GET', `/api/eu/voluntariado/${mes}`)).json()) as MeuVoluntariado;
+    expect(meu.servicosEmRascunho!.map((s) => s.rotulo)).toEqual(['Rota em rascunho 08h–12h']);
+    expect(meu.servicos.map((s) => s.servico)).not.toContain('Rota em rascunho');
+    await limpar();
+  });
+
+  // ---- o servidor continua sem enxergar o rascunho (testes de guarda) ----
+  it('guarda 1: no serviço que não considera o voluntariado, em rascunho, pôr a marca no horário dele é aceito', async () => {
+    const e = await novaEscalaEmRascunho();
+    const t = await servico('Guarda em rascunho', '08:00', '12:00', { escala: e });
+    await escalar(alvo.militarId, t, dia(16), e);
+    expect((await meus([d(16, f('08:00', '12:00'))])).status).toBe(200);
+    // a mesma marca depois da prévia é recusada (a RN-146 vale dali em diante)
+    await lancarPrevia(e);
+    const r = await meus([d(16, f('07:00', '13:00'))]);
+    expect(r.status).toBe(409);
+    expect(((await r.json()) as { erro: string }).erro).toBe('Você já está escalado: Guarda em rascunho 08h–12h. Este horário não se marca.');
+    await limpar();
+  });
+
+  it('guarda 2: no serviço que considera o voluntariado, em rascunho, tirar a marca do horário dele é aceito', async () => {
+    const e = await novaEscalaEmRascunho();
+    const t = await servico('Considera em rascunho', '08:00', '12:00', { escala: e, considera: true });
+    await marcar(alvo.militarId, dia(17), 8, 12);
+    await escalar(alvo.militarId, t, dia(17), e);
+    expect((await meus([d(17)])).status).toBe(200);
+    expect(await api.banco.query('select 1 from disponibilidade where militar_id = $1 and data = $2::date', [alvo.militarId, dia(17)]).then((r) => r.rows)).toEqual([]);
+    await limpar();
+  });
+
+  it('guarda 3 e 4: escalar no rascunho, num serviço que não considera, não apaga a marca nem registra; ao lançar a prévia, apaga e registra', async () => {
+    const e = await novaEscalaEmRascunho();
+    const t = await servico('Apaga na prévia', '08:00', '12:00', { escala: e });
+    await marcar(alvo.militarId, dia(18), 8, 16);
+    await escalar(alvo.militarId, t, dia(18), e);
+    const marcas = async () => (await api.banco.query<{ inicio_min: number; fim_min: number }>('select inicio_min, fim_min from disponibilidade where militar_id = $1 and data = $2::date order by inicio_min', [alvo.militarId, dia(18)])).rows.map((x) => `${x.inicio_min / 60}-${x.fim_min / 60}`);
+    const apagados = async () => (await api.banco.query("select 1 from registro_de_alteracao where tipo = 'voluntariado_apagado' and militar_id = $1", [alvo.militarId])).rows.length;
+    const antes = await apagados();
+    expect(await marcas()).toEqual(['8-16']);
+    expect(await apagados()).toBe(antes);
+    await lancarPrevia(e);
+    expect(await marcas()).toEqual(['12-16']);
+    expect(await apagados()).toBe(antes + 1);
+    await limpar();
   });
 });
