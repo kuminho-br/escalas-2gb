@@ -2,6 +2,7 @@
 // (a regra de `visibilidade.ts`; o rascunho nunca entra). Quem manteve o serviço num afastamento (6.175) sai da função como numa permuta: a função fica vaga, com quem saiu e o tipo do afastamento (6.181). É a foto do dia: não é a
 // montagem da Confecção (`efetivo/efetivo-do-dia.ts`, o dia do calendário).
 import type { ArvoreDoEfetivo, EfetivoDaCorporacao, EstadoVisivel, GuarnicaoNaCorporacao, LinhaDaFuncaoNaCorporacao, TurnoNaCorporacao } from 'contratos';
+import { cnhParaEscala } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesEmVigor } from '../cadastros/guarnicoes.ts';
@@ -23,6 +24,8 @@ type Ocupacao = {
   militarId: string; nomeGuerra: string; matricula: string; posto: string; ordemDoPosto: number; antiguidade: number | null;
   /** o tipo do afastamento que cobre o dia da alocação (6.175.1: o serviço mantido); sem afastamento, nulo */
   afastamento: string | null;
+  /** 6.266: o militar é do quadro de motoristas e as categorias que a carteira habilita (vazio fora do quadro); a alocação de acúmulo não marca: o motorista aparece na função principal só */
+  motorista: boolean; cnh: string[]; acumulo: boolean;
 };
 
 /**
@@ -37,11 +40,11 @@ async function ocupacoesDoDia(c: Consulta, unidadeId: string, dia: string): Prom
   const { rows: perto } = await c.query<{
     id: string; data: string; inicio: string; fim: string; letra: string; escala_id: string; escala: string; oficiais: boolean; estado: EstadoVisivel; em_retificacao: boolean;
     guarnicao_id: string; funcao_id: string; servico: string; cor: string; militar_id: string; nome_guerra: string; matricula: string; posto: string; ordem: number; antiguidade: number | null;
-    afastamento: string | null;
+    afastamento: string | null; motorista: boolean; cnh: string[];
   }>(
     `select a.id, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, t.letra,
             a.escala_id, e.nome as escala, (e.distribuicao <> 'pre_escala') as oficiais, k.estado, k.em_retificacao, a.guarnicao_id, a.funcao_id, s.nome as servico, s.cor,
-            m.id as militar_id, m.nome_guerra, m.matricula, p.sigla as posto, p.ordem, m.antiguidade,
+            m.id as militar_id, m.nome_guerra, m.matricula, p.sigla as posto, p.ordem, m.antiguidade, m.motorista, m.cnh,
             (select t2.nome from afastamento f join tipo_afastamento t2 on t2.id = f.tipo_afastamento_id
               where f.militar_id = a.militar_id and f.inicio <= a.data and f.fim >= a.data order by f.inicio, f.id limit 1) as afastamento
        from alocacao a
@@ -59,11 +62,12 @@ async function ocupacoesDoDia(c: Consulta, unidadeId: string, dia: string): Prom
   const acumulos = (
     await c.query<{ alocacao_id: string; guarnicao_id: string; funcao_id: string }>('select alocacao_id, guarnicao_id, funcao_id from alocacao_acumulo where alocacao_id = any($1::uuid[])', [rows.map((r) => r.id)])
   ).rows;
-  const da = (r: (typeof rows)[number], guarnicaoId: string, funcaoId: string): Ocupacao => ({
+  const da = (r: (typeof rows)[number], guarnicaoId: string, funcaoId: string, acumulo = false): Ocupacao => ({
     alocacaoId: r.id, data: r.data, inicio: r.inicio, fim: r.fim, letra: r.letra, instante: `${r.data}T${r.inicio}`, escalaId: r.escala_id, escala: r.escala, oficiais: r.oficiais, estado: r.estado, emRetificacao: r.em_retificacao,
     guarnicaoId, funcaoId, servico: r.servico, cor: r.cor, militarId: r.militar_id, nomeGuerra: r.nome_guerra, matricula: r.matricula, posto: r.posto, ordemDoPosto: r.ordem, antiguidade: r.antiguidade, afastamento: r.afastamento,
+    motorista: r.motorista, cnh: cnhParaEscala(r), acumulo,
   });
-  return [...rows.map((r) => da(r, r.guarnicao_id, r.funcao_id)), ...acumulos.map((x) => da(rows.find((r) => r.id === x.alocacao_id)!, x.guarnicao_id, x.funcao_id))];
+  return [...rows.map((r) => da(r, r.guarnicao_id, r.funcao_id)), ...acumulos.map((x) => da(rows.find((r) => r.id === x.alocacao_id)!, x.guarnicao_id, x.funcao_id, true))];
 }
 
 const porAntiguidade = (a: Ocupacao, b: Ocupacao) => b.ordemDoPosto - a.ordemDoPosto || (a.antiguidade ?? 1e9) - (b.antiguidade ?? 1e9) || ALFABETICA(a.nomeGuerra, b.nomeGuerra);
@@ -159,6 +163,7 @@ export async function montarEfetivoComPrevias(
             const sei = opcoes.comSei ? permuta?.numeroSei : null;
             linhas.push({
               funcao: f.funcao, vaga: false, posto: o.posto, nomeGuerra: o.nomeGuerra, matricula: o.matricula, servico: { nome: o.servico, cor: o.cor },
+              ...(o.motorista && !o.acumulo ? { motorista: { cnh: o.cnh, ordemDoPosto: o.ordemDoPosto, antiguidade: o.antiguidade } } : {}),
               ...(original ? { saiu: { posto: original.posto, nomeGuerra: original.nomeGuerra, matricula: original.matricula, ...(sei ? { sei } : {}) } } : {}),
             });
           }

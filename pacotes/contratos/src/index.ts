@@ -48,3 +48,4 @@ export * from './ocorrencias-consultas.ts';
 export * from './trafego.ts';
 export * from './modulos.ts';
 export * from './ese.ts';
+export * from './motoristas-do-dia.ts';

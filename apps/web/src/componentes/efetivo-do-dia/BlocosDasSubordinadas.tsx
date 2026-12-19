@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import type { EfetivoDaCorporacao } from 'contratos';
 import { ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -40,6 +40,21 @@ export function useSubordinadas(unidadeId: string | undefined, dia: string) {
     /** as unidades de baixo que entram no PDF, na ordem da tela */
     doPdf: blocos ? unidadesDoPdf(blocos.raizes, desmarcadas) : [],
   };
+}
+
+/** As unidades do bloco (ele e as de dentro) que têm guarnição no dia: as que o efetivo abre. */
+const comGuarnicao = (n: NoDaArvore): NoDaArvore[] => [...(n.guarnicoes > 0 ? [n] : []), ...n.filhos.flatMap(comGuarnicao)];
+
+/**
+ * Os efetivos dos blocos já lidos (6.266): a lista "Motoristas do dia" junta a unidade da tela e os blocos abertos. Observa o cache das mesmas chaves do bloco, sem ler nada (`enabled: false`): a unidade fechada não é lida
+ * por causa da lista, e a lista se refaz quando um bloco abre. `haFechados`: alguma unidade de baixo com guarnição ainda não foi lida.
+ */
+export function useEfetivosDosBlocos(blocos: BlocosDaArvore | null, dia: string): { efetivos: EfetivoDaCorporacao[]; haFechados: boolean } {
+  const nos = useMemo(() => (blocos ? blocos.raizes.flatMap(comGuarnicao) : []), [blocos]);
+  const leituras = useQueries({ queries: nos.map((n) => ({ ...consultaBlocoDoEfetivo(n.id, dia), enabled: false })) });
+  const lidos = leituras.map((l) => l.data);
+  const efetivos = useMemo(() => lidos.filter((d): d is EfetivoDaCorporacao => d !== undefined), [leituras.map((l) => l.dataUpdatedAt).join('|'), dia]);
+  return { efetivos, haFechados: lidos.some((d) => d === undefined) };
 }
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;

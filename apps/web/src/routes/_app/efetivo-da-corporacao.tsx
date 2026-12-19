@@ -8,12 +8,13 @@ import { consultaUnidadesDaBusca } from '@/api/consulta';
 import { consultaEfetivoDaCorporacao } from '@/api/visualizacao';
 import { EscolherUnidade } from '@/componentes/EscolherUnidade';
 import { GerarPdf } from '@/componentes/documento/GerarPdf';
-import { BlocosDasSubordinadas, useSubordinadas } from '@/componentes/efetivo-do-dia/BlocosDasSubordinadas';
+import { BlocosDasSubordinadas, useEfetivosDosBlocos, useSubordinadas } from '@/componentes/efetivo-do-dia/BlocosDasSubordinadas';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Button } from '@/componentes/ui/button';
 import { Etiqueta } from '@/componentes/ui/etiqueta';
 import { Label } from '@/componentes/ui/label';
+import { MotoristasDoDia } from '@/componentes/visualizacao/MotoristasDoDia';
 import { PainelDoDocumento } from '@/componentes/visualizacao/PainelDoDocumento';
 import { TurnoDoDia } from '@/componentes/visualizacao/TurnoDoDia';
 import { montarArvore, todosOsNos } from '@/lib/arvore-de-unidades';
@@ -64,6 +65,9 @@ function EfetivoDaCorporacaoTela() {
   const e = dados.data;
   // 6.255: as unidades de baixo da unidade escolhida, em blocos; o PDF é de quem confecciona (o servidor confere), e a marca só aparece para essa conta
   const subordinadas = useSubordinadas(unidadeId, dia);
+  const dosBlocos = useEfetivosDosBlocos(subordinadas.blocos, dia);
+  // 6.266: a lista dos motoristas junta a unidade da tela e os blocos abertos; só a lê, não abre nenhum
+  const paraOsMotoristas = useMemo(() => [...(e ? [e] : []), ...dosBlocos.efetivos], [e, dosBlocos.efetivos]);
   const geraPdf = !eu.soConsulta && subordinadas.podeGerarPdf;
   const paraOPdf = [...(subordinadas.proprias > 0 && unidadeId ? [unidadeId] : []), ...subordinadas.doPdf];
   const irPara = (d: string | undefined) => void navigate({ search: (s) => ({ ...s, dia: d }) });
@@ -168,6 +172,8 @@ function EfetivoDaCorporacaoTela() {
       {subordinadas.blocos && subordinadas.temSubordinadas && (
         <BlocosDasSubordinadas blocos={subordinadas.blocos} dia={dia} marcavel={geraPdf} desmarcadas={subordinadas.desmarcadas} aoAlternar={subordinadas.alternar} />
       )}
+      {/* 6.266 (item 235): no fim do efetivo, quem é do quadro de motoristas; só entram as unidades já lidas */}
+      <MotoristasDoDia efetivos={paraOsMotoristas} haFechados={dosBlocos.haFechados} />
     </Moldura>
   );
 }
