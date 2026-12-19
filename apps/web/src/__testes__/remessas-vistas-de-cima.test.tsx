@@ -41,7 +41,7 @@ describe('a conta das remessas (função pura)', () => {
     const r = resumoDasRemessas(cinco, MES, '2026-12-02')!;
     expect(textoDoResumo(r, '2026-12-02')).toEqual({ texto: 'Remessadas: 2 de 5 · faltam 3 (prazo 05/12)', atrasado: false });
     expect(textoDoResumo(r, '2026-12-05').atrasado).toBe(false);
-    expect(textoDoResumo(r, '2026-12-06').atrasado).toBe(true);
+    expect(textoDoResumo(r, '2026-12-06')).toEqual({ texto: 'Remessadas: 2 de 5 · faltam 3 (prazo passou em 05/12)', atrasado: true });
     const todas = resumoDasRemessas([visivel('e1', 'A', 'u-a', 'A', { estado: 'remessada' }), visivel('e2', 'B', 'u-b', 'B', { estado: 'remessada' })], MES, '2026-12-09')!;
     expect(textoDoResumo(todas, '2026-12-09')).toEqual({ texto: 'Remessadas: 2 de 2', atrasado: false });
   });
@@ -95,7 +95,7 @@ describe('Escalas da corporação: o resumo e o filtro (6.274)', () => {
     vi.setSystemTime(new Date('2026-12-09T15:00:00.000Z'));
     api();
     abrir(`/escalas-da-corporacao?mes=${MES}`);
-    const linha = await screen.findByText('Remessadas: 1 de 3 · faltam 2 (prazo 05/12)');
+    const linha = await screen.findByText('Remessadas: 1 de 3 · faltam 2 (prazo passou em 05/12)');
     expect(linha.className).toMatch(/text-pendencia/);
   });
 
@@ -106,21 +106,21 @@ describe('Escalas da corporação: o resumo e o filtro (6.274)', () => {
     expect(screen.queryByRole('checkbox', { name: 'Só as que faltam remessar' })).toBeNull();
   });
 
-  it('trocar de mês desliga o filtro: o mês corrente não abre com a lista vazia', async () => {
-    const corrente = '2026-12';
+  it('trocar de mês desliga o filtro: o outro mês terminado abre com a caixa desmarcada e a lista inteira', async () => {
+    const anterior = '2026-10';
     simularApi({
       '/api/eu': { status: 200, corpo: COMUM },
       'GET /api/consulta/unidades': { status: 200, corpo: UNIDADES },
       [`GET /api/visualizacao/escalas/${MES}`]: { status: 200, corpo: ESCALAS },
-      [`GET /api/visualizacao/escalas/${corrente}`]: { status: 200, corpo: ESCALAS.map((e) => ({ ...e, mes: corrente })) },
+      [`GET /api/visualizacao/escalas/${anterior}`]: { status: 200, corpo: ESCALAS.map((e) => ({ ...e, mes: anterior, prazoDaRemessa: '2026-11-05' })) },
     });
     abrir(`/escalas-da-corporacao?mes=${MES}`);
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Só as que faltam remessar' }));
     expect(screen.queryByText('Ordinário da 1ª SB')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
-    // o mês seguinte (o corrente) mostra a lista inteira, inclusive a escala remessada
+    await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    // outro mês já terminado: a caixa volta desmarcada, e a escala remessada aparece
     expect(await screen.findByText('Ordinário da 1ª SB')).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Só as que faltam remessar' })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Só as que faltam remessar' })).not.toBeChecked();
   });
 
   it('o mês corrente não tem resumo nem filtro, e a prévia continua "Prévia"', async () => {

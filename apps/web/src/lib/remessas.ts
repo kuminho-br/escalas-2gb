@@ -14,9 +14,11 @@ export function resumoDasRemessas(escalas: EscalaVisivel[], mes: string, hoje: s
   return { total: escalas.length, remessadas, faltam: escalas.length - remessadas, prazo: prazos[0] ?? null };
 }
 
-/** A frase do resumo ("Remessadas: 5 de 8 · faltam 3 (prazo 05/01)"; com tudo remessado, só "Remessadas: 8 de 8"). `atrasado`: passou o prazo e ainda falta alguma (só muda o tom, nada bloqueia). */
+/** A frase do resumo ("Remessadas: 5 de 8 · faltam 3 (prazo 05/01)"; com tudo remessado, só "Remessadas: 8 de 8"). `atrasado`: passou o prazo e ainda falta alguma (muda o tom e o texto, "prazo passou em 05/01"; nada bloqueia). */
 export function textoDoResumo(r: ResumoDasRemessas, hoje: string): { texto: string; atrasado: boolean } {
   if (r.faltam === 0 || !r.prazo) return { texto: `Remessadas: ${r.remessadas} de ${r.total}`, atrasado: false };
   const dia = `${r.prazo.slice(8, 10)}/${r.prazo.slice(5, 7)}`;
-  return { texto: `Remessadas: ${r.remessadas} de ${r.total} · faltam ${r.faltam} (prazo ${dia})`, atrasado: hoje > r.prazo };
+  const atrasado = hoje > r.prazo;
+  // passado o prazo, o texto também diz (não só a cor)
+  return { texto: `Remessadas: ${r.remessadas} de ${r.total} · faltam ${r.faltam} (${atrasado ? 'prazo passou em' : 'prazo'} ${dia})`, atrasado };
 }

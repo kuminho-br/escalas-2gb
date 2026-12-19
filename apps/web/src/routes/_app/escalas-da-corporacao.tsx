@@ -69,7 +69,7 @@ function EscalasDaCorporacao() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className={`text-corpo font-medium ${textoDoResumo(resumo, hoje).atrasado ? 'text-pendencia' : ''}`}>{textoDoResumo(resumo, hoje).texto}</p>
           {faltamAlgumas && (
-            <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-0">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm sm:min-h-0">
               <Checkbox checked={soFaltam} onChange={(e) => setSoFaltam(e.target.checked)} />
               Só as que faltam remessar
             </label>
