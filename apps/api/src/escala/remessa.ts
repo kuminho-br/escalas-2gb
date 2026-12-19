@@ -65,6 +65,8 @@ async function travar(tx: Consulta, escalaId: string, mes: string): Promise<bool
   return dosOficiais;
 }
 
+const ehDaUnidadeDona = async (tx: Consulta, escalaId: string, unidadeId: string) => (await tx.query('select 1 from escala where id = $1 and unidade_id = $2', [escalaId, unidadeId])).rows.length > 0;
+
 const estadoAtual = async (tx: Consulta, escalaId: string, mes: string, unidadeId: string) =>
   (await tx.query<{ estado: EstadoDoMes['estado']; em_retificacao: boolean }>('select estado, em_retificacao from escala_estado where escala_id = $1 and mes = $2::date and unidade_id = $3', [escalaId, mesParaData(mes), unidadeId])).rows[0];
 
@@ -86,7 +88,8 @@ export async function remessar(tx: Consulta, a: { escalaId: string; unidadeId: s
   }
   await gravarEstado(tx, a.escalaId, a.mes, a.unidadeId, 'remessada', a.usuarioId);
   await tx.query('insert into escala_remessa (escala_id, unidade_id, mes, sei, estado_antes, remessada_por, remessada_em) values ($1, $2, $3::date, $4, $5, $6, $7)', [a.escalaId, a.unidadeId, mesParaData(a.mes), a.sei?.trim() || null, estadoAntes, a.usuarioId, a.agora]);
-  if (dosOficiais) await aoMudarEstadoDosOficiais(tx, a.escalaId, a.mes, 'remessada', a.usuarioId);
+  // o mês dos oficiais é o da unidade dona da escala: a remessa de uma unidade de baixo não o encerra
+  if (dosOficiais && (await ehDaUnidadeDona(tx, a.escalaId, a.unidadeId))) await aoMudarEstadoDosOficiais(tx, a.escalaId, a.mes, 'remessada', a.usuarioId);
   return 'remessou';
 }
 
@@ -101,7 +104,7 @@ export async function desfazerRemessa(tx: Consulta, a: { escalaId: string; unida
   await tx.query('update escala_remessa set desfeita_em = now(), desfeita_por = $2 where id = $1', [viva.id, a.usuarioId]);
   await registrar(tx, { usuarioId: a.usuarioId, unidadeId: a.unidadeId, tipo: 'remessa_desfeita', escalaId: a.escalaId, mes: a.mes, antes: { estado: 'remessada', sei: viva.sei }, depois: { estado: viva.estadoAntes }, justificativa: motivo });
   // na escala dos oficiais, o mês reabre (a próxima remessa encerra de novo; o saldo do mês só se refaz pela republicação, que apaga o `mes` e grava de novo)
-  await tx.query('update oficiais_mes set encerrada_em = null where escala_id = $1 and mes = $2::date', [a.escalaId, mesParaData(a.mes)]);
+  if (await ehDaUnidadeDona(tx, a.escalaId, a.unidadeId)) await tx.query('update oficiais_mes set encerrada_em = null where escala_id = $1 and mes = $2::date', [a.escalaId, mesParaData(a.mes)]);
 }
 
 /** Põe ou corrige o número do SEI da remessa viva: só `escala_remessa`, sem tocar no estado. */

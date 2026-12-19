@@ -48,7 +48,7 @@ async function folhaFinalDaExecutada(c: Consulta, escalaId: string, unidadeId: s
         titulo: T.alteracoes,
         colunas: [{ titulo: T.colunasDasAlteracoes[0], peso: 1 }, { titulo: T.colunasDasAlteracoes[1], peso: 4 }, { titulo: T.colunasDasAlteracoes[2], peso: 2 }, { titulo: T.colunasDasAlteracoes[3], peso: 4 }],
         // `data` é o dia do turno alterado; sem ele, o dia em que se alterou
-        linhas: alteracoes.map((a) => [diaEMes(a.data ?? a.em.slice(0, 10)), a.texto, a.por ? `${a.por.patente} ${a.por.nomeGuerra}` : '—', a.justificativa ?? '—']),
+        linhas: alteracoes.map((a) => [diaEMes(a.data ?? new Date(Date.parse(a.em) - 3 * 3_600_000).toISOString().slice(0, 10)), a.texto, a.por ? `${a.por.patente} ${a.por.nomeGuerra}` : '—', a.justificativa ?? '—']),
         vazio: T.semAlteracoes,
       },
     ],

@@ -6,7 +6,7 @@ import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // 6.273, Task 5: as rotas da remessa e o campo `remessa` da escala do mês. Cenário fictício (D7): escalas da 1ª SB (e uma do 2º GB que desce para ela) em novembro de 2026; o relógio das rotas é fixado em cada teste.
 let api: ApiDeTeste;
-let relogio: Date | null = null;
+let relogio: Date | (() => Date) | null = null;
 let servico: string;
 let manha: string;
 let militar: string;
@@ -17,7 +17,7 @@ const FIM_DO_MES = new Date('2026-11-30T12:00:00Z');
 const DEPOIS = new Date('2026-12-02T12:00:00Z');
 
 beforeAll(async () => {
-  api = await montarApi(({ banco, auth }) => criarApp({ banco, auth, limiteDeBuscas: Infinity, agora: () => relogio ?? new Date() }));
+  api = await montarApi(({ banco, auth }) => criarApp({ banco, auth, limiteDeBuscas: Infinity, agora: () => (typeof relogio === 'function' ? relogio() : (relogio ?? new Date())) }));
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
   militar = await inserir(api.banco, 'militar', { matricula: '100275-0', posto_grad_id: posto, nome_guerra: 'TESTE', de_teste: true });
   servico = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Pronto da remessa', tipo: 'ordinario', cor: '#2F8F5B' });
@@ -158,5 +158,19 @@ describe('desfazer a remessa', () => {
     await api.pedir('gestorGb', 'POST', rota(e, 'remessar'), {});
     expect((await doMes(e, 'admin')).remessa).toMatchObject({ podeDesfazer: true, podeRemessar: true });
     expect((await doMes(e, 'gestorGb')).remessa).toMatchObject({ podeDesfazer: false });
+  });
+});
+
+describe('o PDF da executada depois de uma remessa em retificação', () => {
+  it('não nasce desatualizado: a hora do documento vem depois da republicação que a remessa faz', async () => {
+    // o relógio anda: a primeira leitura (o começo do pedido) fica antes da auditoria da transação, e as seguintes depois dela; o mês de novembro de 2026 já terminou
+    let leituras = 0;
+    relogio = () => new Date(Date.now() + (leituras++ === 0 ? -5000 : 5000));
+    const e = await novaPublicada();
+    await api.banco.query("update escala_estado set em_retificacao = true where escala_id = $1", [e]);
+    const r = await api.pedir('gestorGb', 'POST', rota(e, 'remessar'), {});
+    expect(r.status, await r.clone().text()).toBe(201);
+    const lista = (await (await api.pedir('gestorGb', 'GET', `/api/visualizacao/documentos?escala=${e}&mes=${MES}`)).json()) as { tipo: string; desatualizado: boolean }[];
+    expect(lista.map((x) => [x.tipo, x.desatualizado])).toEqual([['escala_executada', false]]);
   });
 });

@@ -84,7 +84,7 @@ export function BotaoDaRemessa({ escala, soConsulta }: { escala: EscalaParaAReme
           {escala.estado.emRetificacao && <p className="text-corpo">Esta escala está em retificação: a remessa vale como a versão final.</p>}
           <div className="grid gap-1.5">
             <Label htmlFor={idDoSei}>Número do processo no SEI (opcional)</Label>
-            <Input id={idDoSei} value={sei} maxLength={80} onChange={(e) => setSei(e.target.value)} />
+            <Input id={idDoSei} value={sei} maxLength={60} onChange={(e) => setSei(e.target.value)} />
           </div>
           <p className="text-apoio text-apagado">Depois de remessada, só o administrador altera a escala.</p>
           {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
@@ -147,7 +147,7 @@ export function LinhasDaRemessa({ escala, soConsulta }: { escala: EscalaParaARem
         >
           <div className="grid gap-1">
             <Label htmlFor={idDoSei}>Número do processo no SEI</Label>
-            <Input id={idDoSei} value={sei} maxLength={80} onChange={(e) => setSei(e.target.value)} className="sm:w-80" />
+            <Input id={idDoSei} value={sei} maxLength={60} onChange={(e) => setSei(e.target.value)} className="sm:w-80" />
           </div>
           <Button type="submit" size="sm" disabled={ocupado}>Salvar</Button>
           <Button type="button" variant="secundario" size="sm" disabled={ocupado} onClick={() => setEditando(false)}>Cancelar</Button>
@@ -159,7 +159,7 @@ export function LinhasDaRemessa({ escala, soConsulta }: { escala: EscalaParaARem
         </>
       )}
       {!soConsulta && r.podeDesfazer && <Button type="button" variant="secundario" size="sm" className="sm:ml-auto" onClick={() => { setErro(null); setJustificativa(''); setDesfazendo(true); }}>Desfazer a remessa</Button>}
-      {erro && <p role="alert" className="basis-full text-sm text-alerta">{erro}</p>}
+      {erro && !desfazendo && <p role="alert" className="basis-full text-sm text-alerta">{erro}</p>}
       <Dialog open={desfazendo} onOpenChange={(o) => { if (!o && !ocupado) setDesfazendo(false); }}>
         <DialogContent showCloseButton={false}>
           <DialogHeader>
@@ -171,6 +171,7 @@ export function LinhasDaRemessa({ escala, soConsulta }: { escala: EscalaParaARem
             <Textarea id={`${idDoSei}-j`} value={justificativa} onChange={(e) => setJustificativa(e.target.value)} />
             <p className="text-apoio text-apagado">Pelo menos {MIN_JUSTIFICATIVA} letras.</p>
           </div>
+          {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
           <DialogFooter>
             <Button type="button" variant="secundario" disabled={ocupado} onClick={() => setDesfazendo(false)}>Cancelar</Button>
             <Button

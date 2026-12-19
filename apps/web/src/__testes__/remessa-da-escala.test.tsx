@@ -169,6 +169,16 @@ describe('a escala remessada (6.273)', () => {
     expect(await (await barra()).findByText('Publicada')).toBeInTheDocument();
   });
 
+  it('a recusa do desfazer aparece dentro da janela, que continua aberta', async () => {
+    api(REMESSADA({ podeDesfazer: true }), { [`POST /api/escalas/e1/mes/${MES}/remessa/desfazer`]: { status: 409, corpo: { erro: 'Esta escala não está remessada.' } } });
+    abrir('/escala-do-mes');
+    await userEvent.click(await (await barra()).findByRole('button', { name: 'Desfazer a remessa' }));
+    const janela = within(await screen.findByRole('dialog', { name: 'Desfazer a remessa' }));
+    await userEvent.type(janela.getByLabelText('Justificativa'), 'Faltava lançar um serviço');
+    await userEvent.click(janela.getByRole('button', { name: 'Desfazer' }));
+    expect(await janela.findByRole('alert')).toHaveTextContent('Esta escala não está remessada.');
+  });
+
   it('quem não é administrador não vê o desfazer, e quem só consulta vê o SEI sem os botões', async () => {
     api(REMESSADA({ sei: '123' }));
     abrir('/escala-do-mes');

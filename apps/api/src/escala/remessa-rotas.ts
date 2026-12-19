@@ -54,9 +54,11 @@ export function rotasDaRemessa(dep: { banco: Banco; auth: Auth; agora?: () => Da
       const feito = await comUsuario(dep.banco, usuarioId, async (tx) => {
         if ((await remessar(tx, { escalaId: d.id, unidadeId: d.unidadeId, mes: d.mes, usuarioId, sei: corpo.dados.sei ?? null, agora })) === 'ja-estava') return null;
         const viva = (await remessaViva(tx, d.id, d.unidadeId, d.mes))!;
-        const pdf = await documentoDaEscala(tx, usuarioId, d.id, d.mes, d.unidadeId, agora, { remessadaEm: viva.em, por: viva.por });
+        // a hora do documento vem depois da passagem (6.161.4): a auditoria da remessa (e da republicação que ela faz antes) usa a hora do início da transação, e o PDF não pode nascer "desatualizado"
+        const geradoEm = dep.agora?.() ?? new Date();
+        const pdf = await documentoDaEscala(tx, usuarioId, d.id, d.mes, d.unidadeId, geradoEm, { remessadaEm: viva.em, por: viva.por });
         if (!pdf) throw new Error('Não foi possível gerar a escala executada.');
-        return (await guardarDocumento(tx, { documento: 'escala_executada', unidadeId: d.unidadeId, escalaId: d.id, referencia: `${d.mes}-01`, previa: false, titulo: pdf.titulo, pdf: pdf.pdf, geradoPor: usuarioId, geradoEm: agora, previas: [] })).id;
+        return (await guardarDocumento(tx, { documento: 'escala_executada', unidadeId: d.unidadeId, escalaId: d.id, referencia: `${d.mes}-01`, previa: false, titulo: pdf.titulo, pdf: pdf.pdf, geradoPor: usuarioId, geradoEm, previas: [] })).id;
       });
       return c.json({ escala: await escalaDoMes(d, usuarioId), documentoId: feito }, feito ? 201 : 200);
     } catch (e) {
