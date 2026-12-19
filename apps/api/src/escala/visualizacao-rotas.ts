@@ -264,7 +264,9 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     const d = Id.safeParse(id).success ? await documentoParaAbrir(dep.banco, c.get('usuarioId'), id) : null;
     if (!d) return c.json({ erro: DOCUMENTO_INEXISTENTE }, 404);
     const nome =
-      d.documento.tipo === 'escala_do_mes'
+      d.documento.tipo === 'escala_executada'
+        ? `escala-executada-${paraArquivo((await dep.banco.query<{ nome: string }>('select nome from escala where id = $1', [d.escalaId])).rows[0]?.nome ?? 'escala')}-${d.documento.referencia.slice(0, 7)}.pdf`
+        : d.documento.tipo === 'escala_do_mes'
         ? `escala-${paraArquivo((await dep.banco.query<{ nome: string }>('select nome from escala where id = $1', [d.escalaId])).rows[0]?.nome ?? 'escala')}-${d.documento.referencia.slice(0, 7)}.pdf`
         : `efetivo-${paraArquivo((await dep.banco.query<{ sigla: string }>('select sigla from unidade where id = $1', [d.unidadeId])).rows[0]?.sigla ?? 'unidade')}-${d.documento.referencia}.pdf`;
     return c.body(d.pdf, 200, { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${nome}"` });
