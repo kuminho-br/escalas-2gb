@@ -427,3 +427,24 @@ describe('o efetivo do dia para o documento (6.161.3)', () => {
     expect(abtDoDia!.linhas.map((l) => (l.vaga ? [l.funcao, 'vaga'] : [l.funcao, l.nomeGuerra]))).toEqual([['Chefe', 'PINTO'], ['Motorista', 'LIMA']]);
   });
 });
+
+// 6.266: a linha de quem é do quadro de motoristas leva a marca (as categorias que a carteira habilita e a ordem do cartão), para a lista "Motoristas do dia"; a alocação de acúmulo não marca.
+describe('a marca do motorista nas linhas (6.266)', () => {
+  it('só o militar do quadro de motoristas leva a marca, com a CNH pela hierarquia; o acúmulo não marca de novo', async () => {
+    await api.banco.query("update militar set motorista = true, cnh = array['D'] where id = $1", [militar.BARRETO]);
+    await api.banco.query("update militar set motorista = false, cnh = array['E'] where id = $1", [militar.ALMEIDA]);
+    const principal = await alocar('BARRETO', dia(5), { servico: 'Pronto', turno: 'A', funcao: motorista });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: principal, guarnicao_id: abt, funcao_id: chefe });
+    await alocar('ALMEIDA', dia(5), { servico: 'Pronto', turno: 'A', funcao: socorrista, guarnicao: aph });
+    const e = await efetivoDe(daUnidade, dia(5));
+    const abtDoDia = cartaoDe(turnoDe(e, 'A'), 'ABT')!;
+    const comoChefe = abtDoDia.linhas.find((l) => !l.vaga && l.funcao === 'Chefe')!;
+    const comoMotorista = abtDoDia.linhas.find((l) => !l.vaga && l.funcao === 'Motorista')!;
+    expect(comoMotorista).toMatchObject({ nomeGuerra: 'BARRETO', motorista: { cnh: expect.arrayContaining(['B', 'C', 'D']), ordemDoPosto: expect.any(Number), antiguidade: null } });
+    expect(comoChefe).toMatchObject({ nomeGuerra: 'BARRETO' });
+    expect(comoChefe).not.toHaveProperty('motorista');
+    // fora do quadro de motoristas a carteira não conta
+    const aphDoDia = cartaoDe(turnoDe(e, 'A'), 'APH')!;
+    expect(aphDoDia.linhas[0]).not.toHaveProperty('motorista');
+  });
+});

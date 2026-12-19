@@ -33,6 +33,13 @@
          "servico": {
           "nome": "Pronto",
           "cor": "#2F8F5B"
+         },
+         "motorista": {
+          "cnh": [
+           "B"
+          ],
+          "ordemDoPosto": 1,
+          "antiguidade": 1
          }
         },
         {
