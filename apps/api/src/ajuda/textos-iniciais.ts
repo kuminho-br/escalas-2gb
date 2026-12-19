@@ -176,7 +176,7 @@ Como funcionam os pontos:
 - Errar ou não responder vale 0.
 - A cada 3 acertos seguidos, mais 200.
 
-Quem montou o baralho não compete nele, nem numa cópia dele. Pode conduzir a sessão.
+Quem montou o baralho, ou já conduziu uma sala dele ou de uma cópia dele, não compete nele. Pode conduzir a sessão.
 
 ${FIM}`,
 

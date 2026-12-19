@@ -86,3 +86,74 @@ describe('quem montou o baralho não compete nele', () => {
     expect(r.status).toBe(403);
   });
 });
+
+// 6.271 (item 205): quem já conduziu uma sala do baralho, ou de uma cópia dele, também não compete. A família é a árvore inteira de cópias (para cima até a raiz e para baixo por todas as cópias).
+const FRASE_DO_CONDUTOR = 'Quem já conduziu uma sala deste baralho não compete nele. Você pode conduzir a sessão.';
+describe('quem já conduziu uma sala do baralho não compete nele (6.271)', () => {
+  const familia: Record<'original' | 'copia' | 'irma' | 'outro', string> = { original: '', copia: '', irma: '', outro: '' };
+
+  beforeAll(async () => {
+    for (const [i, nome] of ['EVA', 'FABI'].entries()) {
+      gente[nome] = await entrarComo(api, { matricula: `10121${i}-${i}`, nome });
+      await inserir(api.banco, 'papel_usuario', { usuario_id: gente[nome]!.usuarioId, unidade_id: api.ids.gb, papel: 'escalante', desde: '2026-11-01' });
+    }
+    const pasta = (quem: string, unidadeId: string) => criar(quem, `/api/unidades/${unidadeId}/acervo/pastas`, { nome: 'Conduzidos', pastaPaiId: null });
+    const cartao = (quem: string, baralhoId: string) => criar(quem, `/api/quiz/baralhos/${baralhoId}/cartoes`, { pergunta: 'Pergunta 1', a: 'Certa', b: 'Errada', c: null, d: null, certa: 'A', tempoSegundos: 20 });
+    familia.original = await criar('ANA', '/api/quiz/baralhos', { pastaId: await pasta('ANA', ala), nome: 'Original conduzido', unidadeId: ala });
+    await cartao('ANA', familia.original);
+    familia.copia = await criar('BIA', `/api/quiz/baralhos/${familia.original}/copiar`, { pastaId: await pasta('BIA', api.ids.secao), unidadeId: api.ids.secao });
+    // a cópia irmã: outra cópia do mesmo original, noutra unidade
+    familia.irma = await criar('CAIO', `/api/quiz/baralhos/${familia.original}/copiar`, { pastaId: await pasta('CAIO', api.ids.gb), unidadeId: api.ids.gb });
+    familia.outro = await criar('ANA', '/api/quiz/baralhos', { pastaId: await pasta('ANA', ala), nome: 'Outro baralho', unidadeId: ala });
+    await cartao('ANA', familia.outro);
+  }, 600000);
+
+  it('quem conduziu uma sala do baralho não entra na sala seguinte dele, nem na que conduz', async () => {
+    const dela = await salaNoDiaSeguinte('EVA', api.ids.secao, familia.copia);
+    expect(await entrar('EVA', dela)).toEqual([403, FRASE_DO_CONDUTOR]);
+    const seguinte = await salaNoDiaSeguinte('BIA', api.ids.secao, familia.copia);
+    expect(await entrar('EVA', seguinte)).toEqual([403, FRASE_DO_CONDUTOR]);
+    expect(await entrar('DUDA', seguinte)).toBe('entrou');
+    expect(await jogadores(seguinte)).toEqual(['DUDA']);
+  });
+
+  it('quem conduziu a sala de uma cópia não compete no original nem na cópia irmã', async () => {
+    const doOriginal = await salaNoDiaSeguinte('ANA', ala, familia.original);
+    expect(await entrar('EVA', doOriginal)).toEqual([403, FRASE_DO_CONDUTOR]);
+    const daIrma = await salaNoDiaSeguinte('CAIO', api.ids.gb, familia.irma);
+    expect(await entrar('EVA', daIrma)).toEqual([403, FRASE_DO_CONDUTOR]);
+  });
+
+  it('quem conduziu o original não compete numa cópia', async () => {
+    const doOriginal = await salaNoDiaSeguinte('FABI', ala, familia.original);
+    expect(await entrar('DUDA', doOriginal)).toBe('entrou');
+    const daCopia = await salaNoDiaSeguinte('BIA', api.ids.secao, familia.copia);
+    expect(await entrar('FABI', daCopia)).toEqual([403, FRASE_DO_CONDUTOR]);
+    const daIrma = await salaNoDiaSeguinte('CAIO', api.ids.gb, familia.irma);
+    expect(await entrar('FABI', daIrma)).toEqual([403, FRASE_DO_CONDUTOR]);
+  });
+
+  it('quem conduziu outro baralho, que não é da família, entra', async () => {
+    const doOutro = await salaNoDiaSeguinte('ANA', ala, familia.outro);
+    expect(await entrar('EVA', doOutro)).toBe('entrou');
+    expect(await entrar('FABI', doOutro)).toBe('entrou');
+  });
+
+  it('quem montou e conduziu recebe a frase de quem montou', async () => {
+    const dele = await salaNoDiaSeguinte('ANA', ala, familia.original);
+    expect(await entrar('ANA', dele)).toEqual([403, FRASE]);
+  });
+
+  it('o original apagado corta a família: a cópia vira uma raiz nova', async () => {
+    const apagavel = await criar('ANA', '/api/quiz/baralhos', { pastaId: await criar('ANA', `/api/unidades/${ala}/acervo/pastas`, { nome: 'Efêmeros', pastaPaiId: null }), nome: 'Efêmero', unidadeId: ala });
+    await criar('ANA', `/api/quiz/baralhos/${apagavel}/cartoes`, { pergunta: 'P', a: 'Certa', b: 'Errada', c: null, d: null, certa: 'A', tempoSegundos: 20 });
+    const copia = await criar('BIA', `/api/quiz/baralhos/${apagavel}/copiar`, { pastaId: await criar('BIA', `/api/unidades/${api.ids.secao}/acervo/pastas`, { nome: 'Efêmeros', pastaPaiId: null }), unidadeId: api.ids.secao });
+    // FABI conduziu uma sala do original; depois o original é apagado (sem sala, para poder apagar)
+    await salaNoDiaSeguinte('FABI', ala, apagavel);
+    await api.banco.query('delete from quiz_sessao where baralho_id = $1', [apagavel]);
+    await api.banco.query('delete from quiz_baralho where id = $1', [apagavel]);
+    expect((await api.banco.query<{ origem: string | null }>('select origem_baralho_id as origem from quiz_baralho where id = $1', [copia])).rows[0]!.origem).toBeNull();
+    const daCopia = await salaNoDiaSeguinte('BIA', api.ids.secao, copia);
+    expect(await entrar('FABI', daCopia)).toBe('entrou');
+  });
+});

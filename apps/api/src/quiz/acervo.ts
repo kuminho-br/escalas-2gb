@@ -130,6 +130,29 @@ export async function montouOBaralho(c: Consulta, baralhoId: string, militarId: 
   return rows.length > 0;
 }
 
+/**
+ * O militar já conduziu uma sala deste baralho ou de uma cópia dele (6.271)? A família é a árvore inteira de cópias: sobe pela `origem_baralho_id` até a raiz e desce por todas as cópias dela (cópias de
+ * cópias e cópias irmãs, que têm os mesmos cartões); a origem apagada corta a cadeia, como em `montouOBaralho`. Vale qualquer estado de sala, a atual inclusive. Limite conhecido: a sala guarda só quem
+ * a conduz por último (`conduz_usuario_id`): quem passou a condução a outro deixa de contar por aquela sala. Uma consulta só (a entrada na sala é um momento de pico).
+ */
+export async function conduziuOBaralho(c: Consulta, baralhoId: string, militarId: string): Promise<boolean> {
+  const { rows } = await c.query(
+    `with recursive sobe as (
+       select id, origem_baralho_id from quiz_baralho where id = $1
+       union
+       select b.id, b.origem_baralho_id from quiz_baralho b join sobe x on b.id = x.origem_baralho_id
+     ), familia as (
+       select id from sobe where origem_baralho_id is null
+       union
+       select b.id from quiz_baralho b join familia f on b.origem_baralho_id = f.id
+     )
+     select 1 from quiz_sessao s join usuario u on u.id = s.conduz_usuario_id
+      where s.baralho_id in (select id from familia) and u.militar_id = $2 limit 1`,
+    [baralhoId, militarId],
+  );
+  return rows.length > 0;
+}
+
 /** A unidade `deBaixo` está abaixo (e não é) da unidade `deCima`. */
 export async function estaAbaixo(c: Consulta, deBaixo: string, deCima: string): Promise<boolean> {
   return (await c.query('select 1 from unidade x, unidade y where x.id = $1 and y.id = $2 and x.id <> y.id and x.caminho <@ y.caminho', [deBaixo, deCima])).rows.length > 0;
