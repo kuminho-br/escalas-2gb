@@ -152,7 +152,7 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
     }
   });
 
-  // a função do ESE de cada função da guarnição: a lista inteira substitui a da guarnição, e `null` apaga a marca da função. Devolve a guarnição atualizada
+  // a função do ESE de cada função da guarnição: muda só as funções que vierem no corpo (uma por vez, no site), e `null` apaga a marca daquela função; as outras ficam como estão, para duas pessoas na mesma guarnição não apagarem a marca uma da outra. Devolve a guarnição atualizada
   r.put('/guarnicoes/:id/funcoes-ese', async (c) => {
     const id = c.req.param('id');
     const acesso = await doRegistro(c, 'guarnicao', id);
@@ -183,10 +183,12 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
     try {
       return c.json(
         await comUsuario(banco, c.get('usuarioId'), async (tx) => {
-          // a lista recebida substitui a da guarnição: o que não vem (ou vem com `null`) sai. Não se regrava a linha que não mudou
-          const ficam = new Map(corpo.dados.funcoes.filter((f) => f.eseFuncaoId).map((f) => [f.funcaoId, f.eseFuncaoId!]));
-          for (const funcaoId of guardadas.keys()) if (!ficam.has(funcaoId)) await tx.query('delete from guarnicao_funcao_ese where guarnicao_id = $1 and funcao_id = $2', [id, funcaoId]);
-          for (const [funcaoId, eseFuncaoId] of ficam) {
+          // só as funções que vieram mudam: `null` apaga a marca da função; a marca igual à que já está não é regravada
+          for (const { funcaoId, eseFuncaoId } of corpo.dados.funcoes) {
+            if (eseFuncaoId === null) {
+              await tx.query('delete from guarnicao_funcao_ese where guarnicao_id = $1 and funcao_id = $2', [id, funcaoId]);
+              continue;
+            }
             if (guardadas.get(funcaoId) === eseFuncaoId) continue;
             await tx.query(
               'insert into guarnicao_funcao_ese (guarnicao_id, funcao_id, ese_funcao_id) values ($1, $2, $3) on conflict (guarnicao_id, funcao_id) do update set ese_funcao_id = excluded.ese_funcao_id',

@@ -80,7 +80,7 @@ export type EquivalenciaDaUnidade = z.infer<typeof EquivalenciaDaUnidade>;
 
 export type EquivalenciaDaUnidadeNaTela = { omeId: string | null; pontoBaseId: string | null };
 
-/** A função do ESE de cada função da guarnição. A lista inteira substitui a da guarnição; `eseFuncaoId: null` apaga a marca daquela função. */
+/** A função do ESE de cada função da guarnição: muda só as funções que vierem (o site manda uma por vez); `eseFuncaoId: null` apaga a marca daquela função, e as outras ficam como estão. */
 export const FuncoesDoEseDaGuarnicao = z
   .object({ funcoes: z.array(z.object({ funcaoId: Id, eseFuncaoId: Id.nullable() }).strict()).max(200, 'Há funções demais.') })
   .strict();
@@ -95,3 +95,60 @@ export const MSG_ITEM_DE_OUTRO_TIPO = 'O item do ESE não é do tipo certo para 
 export const MSG_FUNCAO_FORA_DA_GUARNICAO = 'A função não faz parte desta guarnição.';
 export const MSG_GUARNICAO_SEM_LANCAMENTO = 'Marque antes o grupo e o lançamento do ESE da guarnição.';
 export const MSG_FUNCAO_DE_OUTRO_LANCAMENTO = 'Esta função do ESE não pertence ao lançamento da guarnição.';
+
+// ---- 6.264.2: a exportação da escala para o ESE ----
+
+/** Uma linha do ESE: o bloco (OME, ponto-base, grupo, lançamento, turno e dia) e o militar (matrícula de 7 dígitos, categoria e função). Os textos são os do ESE, copiados no momento. */
+export type LinhaDoEse = { dia: string; ome: string; pontoBase: string; grupo: string; lancamento: string; turno: string; categoria: string; funcao: string; matricula: string };
+
+export const TipoDeExportacaoDoEse = z.enum(['completa', 'diferenca']);
+export type TipoDeExportacaoDoEse = z.infer<typeof TipoDeExportacaoDoEse>;
+
+/** Por que uma alocação não vai ao ESE. */
+export type MotivoDeForaDoEse = 'ome' | 'ponto_base' | 'categoria' | 'turno' | 'sem_guarnicao' | 'guarnicao' | 'funcao' | 'so_no_editar' | 'acumulo';
+
+/** Como cada motivo aparece na tela, no plural ("12 sem função do ESE na guarnição"). */
+export const TEXTO_DO_MOTIVO_DE_FORA: Record<MotivoDeForaDoEse, string> = {
+  ome: 'sem OME do ESE na unidade nem nas de cima',
+  ponto_base: 'sem Ponto-base do ESE na unidade',
+  categoria: 'sem categoria do ESE no serviço',
+  turno: 'sem turno do ESE no turno do serviço',
+  sem_guarnicao: 'sem guarnição',
+  guarnicao: 'sem grupo e lançamento do ESE na guarnição',
+  funcao: 'sem função do ESE na guarnição',
+  so_no_editar: 'função que só existe na tela Editar do ESE',
+  acumulo: 'acúmulo (o ESE ainda não recebe)',
+};
+
+/** Um cadastro que a escala usa e está sem equivalência: `onde` é o caminho da tela para marcar. */
+export type FaltandoNoEse = { cadastro: 'unidade' | 'servico' | 'turno' | 'guarnicao' | 'funcao'; id: string; nome: string; campo: string; onde: string };
+
+/** A conferência antes de gerar o script: quanto vai, o que fica de fora e por quê, o que falta marcar. */
+export type ConferenciaDoEse = {
+  tipo: TipoDeExportacaoDoEse;
+  /** as linhas a incluir (militares) e os blocos em que elas se agrupam */
+  incluir: number;
+  blocos: number;
+  /** na diferença, as linhas que o escalante tira à mão no ESE; na completa, 0 */
+  tirar: number;
+  deFora: { motivo: MotivoDeForaDoEse; quantidade: number }[];
+  faltando: FaltandoNoEse[];
+  /** a última exportação desta escala neste mês, quando houve */
+  anterior: { em: string; por: string | null; tipo: TipoDeExportacaoDoEse } | null;
+  avisoDaCompleta: string | null;
+};
+
+export const NovaExportacaoDoEse = z.object({ tipo: TipoDeExportacaoDoEse, ensaio: z.boolean() }).strict();
+export type NovaExportacaoDoEse = z.infer<typeof NovaExportacaoDoEse>;
+
+/**
+ * O que o POST devolve (e o `GET /api/ese/exportacoes/:id`): o script e as linhas, as a incluir e as a tirar à mão. O ensaio não grava nada (`gravada: false`): ele só entrega o script a ensaiar, e a exportação de verdade
+ * (a que entra no histórico e serve de base à próxima diferença) é a gerada sem ensaio.
+ */
+export type ExportacaoDoEse = { id: string; tipo: TipoDeExportacaoDoEse; em: string; gravada: boolean; script: string; incluir: LinhaDoEse[]; tirar: LinhaDoEse[] };
+
+export type ItemDoHistoricoDoEse = { id: string; tipo: TipoDeExportacaoDoEse; em: string; por: string | null; estadoDaEscala: string; incluir: number; tirar: number };
+
+export const MSG_RASCUNHO_NAO_EXPORTA = 'Lance a prévia antes de exportar para o ESE.';
+export const MSG_NADA_MUDOU_NO_ESE = 'Nada mudou desde a última exportação.';
+export const MSG_NADA_VAI_AO_ESE = 'Nenhuma linha da escala vai ao ESE. Veja o que falta marcar.';

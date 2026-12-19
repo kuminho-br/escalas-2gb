@@ -35,7 +35,7 @@ describe('os botões da Escala do mês (6.182)', () => {
     api();
     const gerar = await barra();
     const nomes = within(gerar.parentElement as HTMLElement).getAllByRole('button').map((b) => b.textContent);
-    expect(nomes).toEqual(['Funções padrão', 'Zerar escala', 'Gerar pré-escala']);
+    expect(nomes).toEqual(['Funções padrão', 'Exportar para o ESE', 'Zerar escala', 'Gerar pré-escala']);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Zerar escala' })).toBeEnabled());
     expect(screen.queryByText(/Só dá para zerar|Nada para zerar/)).toBeNull();
   });

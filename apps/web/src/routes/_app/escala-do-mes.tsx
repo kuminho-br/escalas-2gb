@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { Data, Mes, type OcupanteDaVaga } from 'contratos';
+import { Data, Mes, MSG_RASCUNHO_NAO_EXPORTA, type OcupanteDaVaga } from 'contratos';
 import { Info } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { foiCancelado, justificativa, mensagemDe } from '@/api/cliente';
@@ -9,6 +9,7 @@ import { acumular, consultaEscalaDoMes, desfazerRemocao, devolverRemocao, remove
 import { restantesPorServico } from '@/lib/cotas';
 import { listaComE } from '@/lib/escala';
 import { consultaEscalas } from '@/api/escalas';
+import { consultaHistoricoDoEse } from '@/api/ese';
 import type { VagaDaTela } from '@/componentes/escala-do-mes/CardDaGuarnicao';
 
 // a vaga de uma placa, sem o dia e a faixa (a tela só precisa de quem e de onde)
@@ -17,6 +18,7 @@ import { DarFuncao } from '@/componentes/dar-funcao/DarFuncao';
 import { DiaDaEscalaVista } from '@/componentes/escala-do-mes/DiaDaEscala';
 import { EscolherMilitar } from '@/componentes/escala-do-mes/EscolherMilitar';
 import { EstadoDaEscala } from '@/componentes/escala-do-mes/EstadoDaEscala';
+import { ExportarParaOEse } from '@/componentes/escala-do-mes/ExportarParaOEse';
 import { FuncoesPadrao } from '@/componentes/escala-do-mes/FuncoesPadrao';
 import { GerarPreEscala } from '@/componentes/escala-do-mes/GerarPreEscala';
 import { ID_DO_MOTIVO_DO_ZERAR, motivoDoZerar, ZerarEscala } from '@/componentes/escala-do-mes/ZerarEscala';
@@ -33,6 +35,9 @@ import { useAviso } from '@/componentes/resposta/useAviso';
 import { Espera } from '@/componentes/resposta/Espera';
 import { escalaLembrada, lembrarEscala, lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { Vazio } from '@/componentes/resposta/Vazio';
+
+/** O id da linha do motivo (abaixo da barra) que o botão "Exportar para o ESE" desligado aponta com `aria-describedby`. */
+const ID_DO_MOTIVO_DO_ESE = 'motivo-do-ese';
 
 export const Route = createFileRoute('/_app/escala-do-mes')({
   validateSearch: (s: Record<string, unknown>): { escala?: string; mes?: string; dia?: string } => ({
@@ -66,6 +71,7 @@ function EscalaDoMes() {
   const [vaga, setVaga] = useState<VagaDaTela | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [gerando, setGerando] = useState(false);
+  const [exportando, setExportando] = useState(false);
   const [editandoPadroes, setEditandoPadroes] = useState(false);
   const [gravadas, setGravadas] = useState<{ gravadas: number; acumulos: number } | null>(null);
   // a escala de rodada de cotas (a dos oficiais) é montada na Escala dos oficiais: não aparece aqui
@@ -84,6 +90,8 @@ function EscalaDoMes() {
   }, [escalaId, eu.unidade.id]);
   const dados = useQuery({ ...consultaEscalaDoMes(escalaId ?? '', eu.unidade.id, mes), enabled: Boolean(escalaId) });
   const cotas = useQuery({ ...consultaCotas(eu.unidade.id, mes), enabled: Boolean(escalaId) });
+  // 6.264.2: quem só consulta vê o link das exportações para o ESE quando houver alguma (quem altera a escala lê o histórico dentro da janela)
+  const historicoDoEse = useQuery({ ...consultaHistoricoDoEse(escalaId ?? '', eu.unidade.id, mes), enabled: Boolean(escalaId) && soConsulta });
   const opcoes = daPreEscala.filter((e) => e.ativa || e.id === escalaId);
   // rola uma vez ao carregar a escala (não a cada gravação, que troca os dados mas não a escala nem o mês)
   const carregada = dados.data ? `${dados.data.escalaId}|${dados.data.mes}` : null;
@@ -147,6 +155,8 @@ function EscalaDoMes() {
   }
 
   const resumo = dados.data?.resumo;
+  // 6.264.2: o rascunho não exporta para o ESE
+  const noRascunho = dados.data?.estado.estado === 'rascunho';
   // as cotas dos serviços que aparecem nos turnos das faixas do mês
   const servicosDaEscala = [...new Set((dados.data?.dias ?? []).flatMap((d) => d.faixas.flatMap((f) => f.turnos.map((t) => t.servicoId))))];
   // 6.258 (item 204): os dias sem meta somem quando as metas fecham a cota toda do mês (o servidor já tira os que têm gente escalada)
@@ -191,10 +201,12 @@ function EscalaDoMes() {
         {!soConsulta && (
           <div className="ml-auto flex flex-wrap gap-2">
             <Button type="button" variant="secundario" onClick={() => setEditandoPadroes(true)}>Funções padrão</Button>
+            <Button type="button" variant="secundario" disabled={!dados.data || noRascunho} aria-describedby={noRascunho ? ID_DO_MOTIVO_DO_ESE : undefined} onClick={() => setExportando(true)}>Exportar para o ESE</Button>
             <ZerarEscala escalaId={escalaId} unidadeId={eu.unidade.id} mes={mes} preEscala={dados.data?.preEscala} />
             <Button type="button" onClick={() => setGerando(true)}>Gerar pré-escala</Button>
           </div>
         )}
+        {soConsulta && Boolean(historicoDoEse.data?.length) && <Button type="button" variant="discreto" onClick={() => setExportando(true)}>Exportações para o ESE</Button>}
         <Button type="button" variant="secundario" aria-pressed={soVazias} onClick={() => setSoVazias(!soVazias)} className={soConsulta ? 'ml-auto' : undefined}>
           Ocultar guarnições completas
         </Button>
@@ -204,6 +216,14 @@ function EscalaDoMes() {
         <p id={ID_DO_MOTIVO_DO_ZERAR} className="-mt-1 flex items-start justify-end gap-1.5 text-right text-apoio leading-[18px] text-apagado">
           <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
           <span>{motivoDoZerar(dados.data?.preEscala)}</span>
+        </p>
+      )}
+
+      {/* 6.264.2: o motivo do "Exportar para o ESE" desligado, na mesma linha de aviso do "Zerar escala" */}
+      {!soConsulta && noRascunho && (
+        <p id={ID_DO_MOTIVO_DO_ESE} className="-mt-1 flex items-start justify-end gap-1.5 text-right text-apoio leading-[18px] text-apagado">
+          <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <span>{MSG_RASCUNHO_NAO_EXPORTA}</span>
         </p>
       )}
 
@@ -224,6 +244,7 @@ function EscalaDoMes() {
         </div>
       )}
       {editandoPadroes && <FuncoesPadrao escalaId={escalaId} unidadeId={eu.unidade.id} mes={mes} nomeDaEscala={dados.data?.nome ?? ''} aoFechar={() => setEditandoPadroes(false)} />}
+      {exportando && <ExportarParaOEse escalaId={escalaId} unidadeId={eu.unidade.id} mes={mes} soConsulta={soConsulta} aoFechar={() => setExportando(false)} />}
       {gerando && <GerarPreEscala escalaId={escalaId} unidadeId={eu.unidade.id} mes={mes} aoFechar={() => setGerando(false)} aoGravar={setGravadas} aoAbrirPadroes={() => { setGerando(false); setEditandoPadroes(true); }} />}
       {vaga && (
         <EscolherMilitar

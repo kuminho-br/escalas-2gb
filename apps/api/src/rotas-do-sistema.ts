@@ -25,6 +25,7 @@ import { rotasNotas } from './notas/rotas.ts';
 import { rotasServicos } from './cadastros/servicos.ts';
 import { rotasDoCatalogoDoEse } from './ese/catalogo.ts';
 import { rotasDasEquivalenciasDoEse } from './ese/equivalencias.ts';
+import { rotasDaExportacaoDoEse } from './ese/rotas-da-exportacao.ts';
 import { rotasSituacoes } from './cadastros/situacoes.ts';
 import { IMPORTADORES, MODULO_DA_IMPORTACAO } from './importacao/registro.ts';
 import { rotasImportacao } from './importacao/rotas.ts';
@@ -80,6 +81,8 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   // o catálogo do ESE e as equivalências nos cadastros (6.264.1)
   app.route(prefixo, rotasDoCatalogoDoEse(comAuth));
   app.route(prefixo, rotasDasEquivalenciasDoEse(comAuth));
+  // a exportação da escala para o ESE (6.264.2)
+  app.route(prefixo, rotasDaExportacaoDoEse(comAuth));
   app.route(prefixo, rotasSituacoes(comAuth));
   app.route(prefixo, rotasFuncoesDoMilitar(comAuth));
   app.route(prefixo, rotasCotas(comAuth));

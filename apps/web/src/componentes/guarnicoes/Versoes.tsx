@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { mesPorExtenso, type FichaGuarnicao, type Funcao, type VersaoSalva } from 'contratos';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ErroApi, mensagemDe } from '@/api/cliente';
 import { consultaItensDoEse, marcarFuncoesDaGuarnicaoNoEse } from '@/api/ese';
 import { atualizarGuarnicoes, consultaFuncoes, salvarVersao } from '@/api/guarnicoes';
@@ -12,7 +12,6 @@ import { LinhaDoTempo } from '@/componentes/LinhaDoTempo';
 import { Secao } from '@/componentes/militares/Secao';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
-import { marcasComMudanca } from '@/lib/ese';
 import { versaoVigente } from '@/lib/guarnicoes';
 import { mesAtual } from '@/lib/meses';
 
@@ -39,19 +38,10 @@ function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao;
   const queryClient = useQueryClient();
   const funcoes = useQuery(consultaFuncoes(unidadeId));
   const itensDoEse = useQuery(consultaItensDoEse);
-  // 6.264.1: a API troca a lista inteira de funções do ESE da guarnição. Cada marca sai da última lista que a API devolveu, uma gravação por vez: duas escolhas seguidas não apagam a primeira
-  // (a ficha da tela só se atualiza depois, ao reler)
-  const marcasDoEse = useRef(ficha.funcoesEse ?? []);
-  const filaDoEse = useRef<Promise<unknown>>(Promise.resolve());
-  const marcarNoEse = (funcaoId: string, eseFuncaoId: string | null) => {
-    const gravar = async () => {
-      const nova = await marcarFuncoesDaGuarnicaoNoEse(ficha.id, marcasComMudanca(marcasDoEse.current, funcaoId, eseFuncaoId));
-      marcasDoEse.current = nova.funcoesEse ?? [];
-      atualizarGuarnicoes(queryClient, ficha.id);
-    };
-    const p = filaDoEse.current.then(gravar);
-    filaDoEse.current = p.catch(() => undefined);
-    return p;
+  // 6.264.1: cada escolha manda só a função que mudou (a API muda só as que vierem): duas escolhas seguidas, ou de duas pessoas, não apagam a marca uma da outra
+  const marcarNoEse = async (funcaoId: string, eseFuncaoId: string | null) => {
+    await marcarFuncoesDaGuarnicaoNoEse(ficha.id, [{ funcaoId, eseFuncaoId }]);
+    atualizarGuarnicoes(queryClient, ficha.id);
   };
   // funções criadas ou renomeadas aqui, até a lista voltar do servidor
   const [locais, setLocais] = useState<Funcao[]>([]);
