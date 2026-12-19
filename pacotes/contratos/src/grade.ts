@@ -51,6 +51,8 @@ export type LinhaDaGrade = {
   afastamentos: AfastamentoNaGrade[];
   /** quantas alocações do mês em serviços PJES e Diária */
   pjes: number;
+  /** o atributo Voluntário PJES do cadastro hoje (6.277): sem ele a barra de PJES some; com PJES no mês, ela fica riscada. Opcional nas fixtures; a API sempre o envia (o ausente conta como voluntário no site) */
+  voluntarioPjes?: boolean;
   diarias: number;
   /** em minutos: o que ele tirou em PJES e Diária no mês, e o que marcou no voluntariado do mês */
   horasTiradas: number;
