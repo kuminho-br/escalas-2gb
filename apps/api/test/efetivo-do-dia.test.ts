@@ -883,3 +883,90 @@ describe('no mesmo horário, o mais antigo na linha de cima (6.180)', () => {
     expect(auxiliares(g)).toEqual([['ANTIGO', 480, false], ['MODERNO', 480, true], ['SEM', 480, false]]);
   });
 });
+
+// 6.280 (item 243): o dia seguinte, antes das 08h, aparece na ponta das 24h às 08h dos serviços de 00h às 24h, só para ver: entra na mesma consulta, em minutos de 1440 a 1920, e não conta na ativação, nas faltas
+// nem na contagem do dia. Cenário fictício: a Florestal (Motorista 1) vinculada ao Plantão de 24h (00h às 00h); a Incêndio (Motorista 1) ao Plantão das 08h às 08h.
+describe('o dia seguinte na ponta das 24h às 08h (6.280)', () => {
+  let florestal: string;
+  let incendio: string;
+  let plantao: { id: string; a: string };
+  let longo: { id: string; a: string };
+  let manha: { id: string; a: string };
+  let escala24: string;
+  let escala08: string;
+  const mil: Record<string, string> = {};
+  const amanha = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const lugar = (nome: string, d: string, turno: string, guarnicao: string) => inserir(api.banco, 'alocacao', { militar_id: mil[nome], escala_id: escala24, servico_id: plantao.id, turno_id: turno, data: d, guarnicao_id: guarnicao, funcao_id: motorista, origem: 'manual' });
+
+  beforeAll(async () => {
+    plantao = (await servicoComTurnos('Plantão de 24h', 'ordinario', '#456789', [['A', '00:00', '00:00']])) as typeof plantao;
+    manha = (await servicoComTurnos('Plantão cedo', 'ordinario', '#456780', [['A', '04:00', '12:00']])) as typeof manha;
+    longo = (await servicoComTurnos('Plantão das 08h', 'ordinario', '#456781', [['A', '08:00', '08:00']])) as typeof longo;
+    florestal = await criarModelo('Florestal', [{ funcaoId: motorista, minimo: 1, maximo: 1 }]);
+    incendio = await criarModelo('Incêndio', [{ funcaoId: motorista, minimo: 1, maximo: 1 }]);
+    escala24 = await criarEscala('Escala de 24h', [plantao.id, manha.id], [{ guarnicaoId: florestal, inicio: '00:00', fim: '00:00' }]);
+    escala08 = await criarEscala('Escala das 08h', [longo.id], [{ guarnicaoId: incendio, inicio: '08:00', fim: '08:00' }]);
+    const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD-E'")).rows[0]!.id;
+    for (const [i, nome] of ['CARDOSO', 'SOUZA', 'PRADO'].entries()) mil[nome] = await inserir(api.banco, 'militar', { matricula: `10091${i}-${i}`, posto_grad_id: posto, nome_guerra: nome });
+    for (const nome of Object.keys(mil)) militares[nome] = mil[nome]!;
+  });
+
+  it('o dia seguinte entra na ponta: o trecho vai de 1440 a 1920, com a marca vaiParaODia e o horário no relógio', async () => {
+    const [d, d1] = [dia(900), dia(901)];
+    await definirMeta(d, [florestal]);
+    await lugar('SOUZA', d, plantao.a, florestal);
+    const id = await lugar('CARDOSO', d1, plantao.a, florestal);
+    const g = card(await ler(d), 'Florestal');
+    expect(resumo(g)).toEqual([['Motorista', 'SOUZA', 0, 1440, 'Plantão de 24h', false], ['Motorista', 'CARDOSO', 1440, 1920, 'Plantão de 24h', false]]);
+    const trecho = g.funcoes[0]!.linhas.flat().find((t) => t.ocupante?.nomeGuerra === 'CARDOSO')!;
+    expect(trecho.ocupante!.alocacoes).toEqual([{ alocacaoId: id, escalaId: escala24, acumuloId: null, inicio: '00:00', fim: '08:00', acumulaCom: [], vaiParaODia: d1 }]);
+  });
+
+  it('o turno do dia seguinte que começa às 08h não entra', async () => {
+    const [d, d1] = [dia(902), dia(903)];
+    await definirMeta(d, [incendio]);
+    await inserir(api.banco, 'alocacao', { militar_id: mil.CARDOSO, escala_id: escala08, servico_id: longo.id, turno_id: longo.a, data: d1, guarnicao_id: incendio, funcao_id: motorista, origem: 'manual' });
+    expect(resumo(card(await ler(d), 'Incêndio'))).toEqual([]);
+  });
+
+  it('o turno do dia seguinte das 04h às 12h é cortado às 08h', async () => {
+    const [d, d1] = [dia(904), dia(905)];
+    await definirMeta(d, [florestal]);
+    await inserir(api.banco, 'alocacao', { militar_id: mil.PRADO, escala_id: escala24, servico_id: manha.id, turno_id: manha.a, data: d1, guarnicao_id: florestal, funcao_id: motorista, origem: 'manual' });
+    const g = card(await ler(d), 'Florestal');
+    expect(resumo(g)).toEqual([['Motorista', 'PRADO', 1680, 1920, 'Plantão cedo', false]]);
+    expect(g.funcoes[0]!.linhas.flat().find((t) => t.ocupante)!.ocupante!.alocacoes[0]).toMatchObject({ inicio: '04:00', fim: '08:00', vaiParaODia: d1 });
+  });
+
+  it('o mesmo militar hoje e amanhã na mesma função fica em dois trechos: [0, 1440] e [1440, 1920]', async () => {
+    const [d, d1] = [dia(906), dia(907)];
+    await definirMeta(d, [florestal]);
+    await lugar('SOUZA', d, plantao.a, florestal);
+    await lugar('SOUZA', d1, plantao.a, florestal);
+    const g = card(await ler(d), 'Florestal');
+    expect(resumo(g).map((r) => [r[1], r[2], r[3]])).toEqual([['SOUZA', 0, 1440], ['SOUZA', 1440, 1920]]);
+  });
+
+  it('o dia seguinte não conta: alocados, ativada e faltas são os mesmos com e sem ele', async () => {
+    const [d, d1] = [dia(908), dia(909)];
+    await definirMeta(d, [florestal]);
+    const sem = card(await ler(d), 'Florestal');
+    await lugar('CARDOSO', d1, plantao.a, florestal);
+    const com = card(await ler(d), 'Florestal');
+    expect(resumo(com)).toHaveLength(1);
+    expect([com.alocados, com.ativada, com.faltas]).toEqual([sem.alocados, sem.ativada, sem.faltas]);
+    expect(vagas(com)).toEqual(vagas(sem));
+    // quem só tem gente do dia seguinte continua sem ninguém hoje: a vaga de hoje segue aberta
+    expect(com.alocados).toBe(0);
+    expect(com.ativada).toBe(false);
+  });
+
+  it('a guarnição fora da meta com gente só no dia seguinte não aparece no dia: ela entra pelo que é de hoje (ou de ontem)', async () => {
+    const [d, d1] = [dia(910), dia(911)];
+    await lugar('PRADO', d1, plantao.a, florestal);
+    expect((await ler(d)).guarnicoes.find((x) => x.nome === 'Florestal')).toBeUndefined();
+    // e com alguém hoje, ela aparece com os dois
+    await lugar('SOUZA', d, plantao.a, florestal);
+    expect(resumo(card(await ler(d), 'Florestal')).map((r) => r[1])).toEqual(['SOUZA', 'PRADO']);
+  });
+});
