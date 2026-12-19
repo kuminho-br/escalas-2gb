@@ -243,3 +243,18 @@ describe('o motorista na linha (6.110)', () => {
     expect(linhaDe(g, 'SD1')).toMatchObject({ motorista: false, cnh: null });
   });
 });
+
+// 6.277 (item 238): a linha traz o atributo Voluntário PJES de hoje, para a barra de PJES só aparecer para o voluntário
+describe('o Voluntário PJES na linha (6.277)', () => {
+  it('a linha traz voluntarioPjes (de quem é da equipe e de quem vem de fora), sem consulta a mais', async () => {
+    await api.banco.query('update militar set voluntario_pjes = true where id = any($1::uuid[])', [[militar.CABO, militar.FORA]]);
+    let n = 0;
+    const contador = { query: (sql: string, params?: unknown[]) => { n++; return api.banco.query(sql, params); }, exec: (sql: string) => api.banco.exec(sql) } as Consulta;
+    const g = await montarGradeDoMes(contador, api.ids.secao, MES);
+    expect(n).toBe(CONSULTAS_DA_GRADE);
+    expect(linhaDe(g, 'CABO').voluntarioPjes).toBe(true);
+    expect(linhaDe(g, 'FORA').voluntarioPjes).toBe(true);
+    expect(linhaDe(g, 'SD1').voluntarioPjes).toBe(false);
+    expect(linhaDe(g, 'ADM').voluntarioPjes).toBe(false);
+  });
+});

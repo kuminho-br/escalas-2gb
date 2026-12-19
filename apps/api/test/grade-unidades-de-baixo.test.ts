@@ -55,6 +55,7 @@ async function comoAntes(u: string) {
     delete linha.unidadeId;
     delete linha.unidadeSigla;
     delete linha.externo; // 6.121: a marca de externo
+    delete linha.voluntarioPjes; // 6.277: o atributo Voluntário PJES de hoje
     l.dias = Object.fromEntries(Object.entries(l.dias).sort(([x], [y]) => x.localeCompare(y)));
     for (const lista of Object.values(l.dias)) {
       lista.sort((x, y) => x.inicio.localeCompare(y.inicio) || x.servico.nome.localeCompare(y.servico.nome));
