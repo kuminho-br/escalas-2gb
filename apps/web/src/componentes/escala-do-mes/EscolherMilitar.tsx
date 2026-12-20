@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { mesPorExtenso, textoFaixa, textoHora, type Candidato, type CandidatoEmChoque, type ExtrasDoMes } from 'contratos';
+import { mesPorExtenso, textoFaixa, textoHora, type Candidato, type CandidatoEmChoque } from 'contratos';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
@@ -15,7 +15,7 @@ import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
 import { frasesDeFora, livreNaChave } from '@/lib/escala';
-import { dicaDosExtras, falaDosExtras } from '@/lib/extras-do-mes';
+import { dicaDosExtras, extrasDaEscolha, falaDosExtras, maximosDosExtras, type EscolhaDosExtras } from '@/lib/extras-do-mes';
 import { hoje } from '@/lib/meses';
 import { correspondeABusca } from '@/lib/texto';
 import type { VagaDaTela } from './CardDaGuarnicao';
@@ -112,10 +112,10 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   });
   const daUnidade = aptos.filter(({ c }) => !c.externo);
   const externos = aptos.filter(({ c }) => c.externo);
-  // 6.282: numa vaga só de PJES ou só de Diária, o "Escolher" dá lugar à barra da Grade: o máximo é o maior entre todos os candidatos da resposta (os quatro grupos, antes da chave e da busca)
-  const maximoDosExtras = Math.max(0, ...[...(candidatos.data?.aptos ?? []), ...(candidatos.data?.emChoque ?? []), ...(candidatos.data?.acumular ?? [])].map((c) => c.extrasDoMes?.quantidade ?? 0));
-  const barraDos = (c: { extrasDoMes?: ExtrasDoMes }) =>
-    c.extrasDoMes ? <BarraComparativa valor={c.extrasDoMes.quantidade} maximo={maximoDosExtras} dica={dicaDosExtras(c.extrasDoMes, mes)} className="w-20 shrink-0" /> : null;
+  // 6.282 e 6.286: a barra da Grade (PJES ou diárias) entra no lugar do "Escolher" conforme o serviço da escolha, e não a vaga; o máximo é por tipo e vem de todos os candidatos da resposta (os quatro grupos, antes da chave e da busca)
+  const maximos = maximosDosExtras([...(candidatos.data?.aptos ?? []), ...(candidatos.data?.emChoque ?? []), ...(candidatos.data?.acumular ?? [])]);
+  const barraDaEscolha = (escolha: EscolhaDosExtras | null) =>
+    escolha ? <BarraComparativa valor={escolha.quantidade} maximo={maximos[escolha.tipo]} dica={dicaDosExtras(escolha, mes)} className="w-20 shrink-0" /> : null;
   const paraAcumular = (candidatos.data?.acumular ?? []).filter(visivel);
   const emChoque = (candidatos.data?.emChoque ?? []).filter(visivel);
   // 6.243 (item 217): a faixa tem mais de um serviço quando os candidatos (da unidade, externos e em choque, com o serviço em que só falta o horário marcado, antes da chave e da busca) somam mais de um nome de serviço; só então o serviço fica fixo na placa de quem tem um só
@@ -132,6 +132,8 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
     // 6.253: o cartão diz "Escolher", como os outros; o nome acessível continua "Escalar mesmo assim" (quem não marcou o voluntariado)
     const mesmoAssimAqui = mesmoAssimNeste(turnoId);
     const marca = marcas[c.militarId];
+    // 6.286: a barra é a do serviço que está escolhido na etiqueta (o tipo dele), e não a da vaga: Pronto, Saldo e Expediente ficam com o "Escolher"
+    const extras = extrasDaEscolha(c.extrasDoMes, servicos.find((x) => x.turnoId === turnoId)?.tipoExtra);
     // 6.260: o serviço é uma etiqueta dentro da placa (a ponta direita); numa faixa de um serviço só, nem etiqueta nem caixa (6.243); a placa reserva o espaço dela para o nome nunca ficar embaixo
     const comEtiqueta = servicos.length > 1 || faixaTemMaisDeUmServico;
     return (
@@ -145,8 +147,8 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
         >
           {/* o cartão diz "Escolher"; o leitor de tela ouve "Escalar mesmo assim" na frente do resto (a matrícula, a equipe, a nota), que continua sendo lido */}
           {/* 6.282: com a barra no lugar do "Escolher", o nome acessível começa por quem e quantos ("Escolher SOUZA, tirou 3 PJES") e segue com o resto, que continua sendo lido (a unidade, o "No turno", a equipe, a nota) */}
-          {c.extrasDoMes ? (
-            <span className="sr-only">{mesmoAssimAqui ? 'Escalar mesmo assim: ' : 'Escolher '}{c.nomeGuerra}, {falaDosExtras(c.extrasDoMes)}. </span>
+          {extras ? (
+            <span className="sr-only">{mesmoAssimAqui ? 'Escalar mesmo assim: ' : 'Escolher '}{c.nomeGuerra}, {falaDosExtras(extras)}. </span>
           ) : (
             mesmoAssimAqui && <span className="sr-only">Escalar mesmo assim: </span>
           )}
@@ -159,7 +161,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
           </span>
           <span className="text-xs text-apagado">{c.equipe ?? 'ADM'}</span>
           {c.noTurno && <span className="text-apoio font-medium text-pendencia">No turno, sem função</span>}
-          {c.extrasDoMes ? <span className="ml-auto">{barraDos(c)}</span> : <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden>Escolher</span>}
+          {extras ? <span className="ml-auto">{barraDaEscolha(extras)}</span> : <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden>Escolher</span>}
           {/* a primeira nota dentro do cartão, depois de um fio (6.253): o clique no cartão segue escalando */}
           <NotaNaLista marca={marca} hoje={dia0} noCartao />
         </button>
@@ -223,8 +225,8 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
                       className={cn('flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border border-linha px-3 py-2 text-left hover:bg-accent disabled:opacity-60', marcas[c.militarId] && FAIXA_DE_NOTA_NO_CARTAO)}
                     >
                       {/* 6.260: o cartão diz "Acumular"; o nome acessível segue "Acumular mesmo assim" (quem não marcou o voluntariado), na frente do resto, como no "Escolher" (6.253) */}
-                      {c.extrasDoMes ? (
-                        <span className="sr-only">{mesmoAssim ? 'Acumular mesmo assim: ' : 'Acumular '}{c.nomeGuerra}, {falaDosExtras(c.extrasDoMes)}. </span>
+                      {extrasDaEscolha(c.extrasDoMes, c.tipoExtra) ? (
+                        <span className="sr-only">{mesmoAssim ? 'Acumular mesmo assim: ' : 'Acumular '}{c.nomeGuerra}, {falaDosExtras(extrasDaEscolha(c.extrasDoMes, c.tipoExtra)!)}. </span>
                       ) : (
                         mesmoAssim && <span className="sr-only">Acumular mesmo assim: </span>
                       )}
@@ -234,7 +236,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
                       <span className="text-xs text-apagado">hoje em {c.vaga}</span>
                       <span className="ml-auto flex items-center gap-2">
                         <span className="text-apoio font-medium text-vinho-texto" aria-hidden>Acumular</span>
-                        {barraDos(c)}
+                        {barraDaEscolha(extrasDaEscolha(c.extrasDoMes, c.tipoExtra))}
                       </span>
                       <NotaNaLista marca={marcas[c.militarId]} hoje={dia0} noCartao />
                     </button>
@@ -243,7 +245,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
               </ul>
                 ),
               },
-              { chave: 'emChoque', titulo: 'Em choque', quantos: emChoque.length, conteudo: <ul className="grid gap-2">{emChoque.map((c) => <ItemEmChoque key={c.militarId} c={c} marca={marcas[c.militarId]} barra={barraDos(c)} dataDaVaga={vaga.data} salvando={salvando} aoResolver={(s) => void resolver(c, s)} />)}</ul> },
+              { chave: 'emChoque', titulo: 'Em choque', quantos: emChoque.length, conteudo: <ul className="grid gap-2">{emChoque.map((c) => <ItemEmChoque key={c.militarId} c={c} marca={marcas[c.militarId]} barraDoServico={(x) => barraDaEscolha(extrasDaEscolha(c.extrasDoMes, x.tipoExtra))} dataDaVaga={vaga.data} salvando={salvando} aoResolver={(s) => void resolver(c, s)} />)}</ul> },
             ]}
           >
             {candidatos.data.fora.length > 0 && (
