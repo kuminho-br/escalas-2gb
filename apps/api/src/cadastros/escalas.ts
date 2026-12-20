@@ -132,8 +132,8 @@ async function lerVinculos(c: Consulta, escalaIds: string[], vista?: { unidadeId
 
 async function carregarEscala(c: Consulta, id: string): Promise<Escala> {
   const e = (
-    await c.query<{ id: string; nome: string; titulo: string; militares_doc: Escala['militaresDoc']; dias_doc: Escala['diasDoc']; resumo_por_militar: boolean; ativa: boolean; monta_blocos_voluntariado: boolean; distribuicao: Escala['distribuicao']; assinante_funcao: string | null; assinante_id: string | null; assinante_posto: string | null; assinante_nome_guerra: string | null }>(
-      `select e.id, e.nome, e.titulo, e.militares_doc, e.dias_doc, e.resumo_por_militar, e.ativa, e.monta_blocos_voluntariado, e.distribuicao, e.assinante_funcao,
+    await c.query<{ id: string; nome: string; titulo: string; militares_doc: Escala['militaresDoc']; dias_doc: Escala['diasDoc']; resumo_por_militar: boolean; servico_no_pdf: boolean; ativa: boolean; monta_blocos_voluntariado: boolean; distribuicao: Escala['distribuicao']; assinante_funcao: string | null; assinante_id: string | null; assinante_posto: string | null; assinante_nome_guerra: string | null }>(
+      `select e.id, e.nome, e.titulo, e.militares_doc, e.dias_doc, e.resumo_por_militar, e.servico_no_pdf, e.ativa, e.monta_blocos_voluntariado, e.distribuicao, e.assinante_funcao,
               m.id as assinante_id, p.sigla as assinante_posto, m.nome_guerra as assinante_nome_guerra
          from escala e left join militar m on m.id = e.assinante_id left join posto_grad p on p.id = m.posto_grad_id where e.id = $1`,
       [id],
@@ -147,6 +147,7 @@ async function carregarEscala(c: Consulta, id: string): Promise<Escala> {
     militaresDoc: e.militares_doc,
     diasDoc: e.dias_doc,
     resumoPorMilitar: e.resumo_por_militar,
+    servicoNoPdf: e.servico_no_pdf,
     assinante: e.assinante_id ? { militarId: e.assinante_id, posto: e.assinante_posto!, nomeGuerra: e.assinante_nome_guerra! } : null,
     assinanteFuncao: e.assinante_funcao,
     ativa: e.ativa,
@@ -317,8 +318,9 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
         const funcao = d.assinanteFuncao === undefined ? null : d.assinanteFuncao?.trim() || null;
         await tx.query(
           `update escala set nome = $2, titulo = $3, militares_doc = $4, dias_doc = $5, distribuicao = coalesce($6, distribuicao), resumo_por_militar = coalesce($7, resumo_por_militar),
-                  assinante_id = case when $8::boolean then $9::uuid else assinante_id end, assinante_funcao = case when $10::boolean then $11::text else assinante_funcao end where id = $1`,
-          [id, d.nome, d.titulo, d.militaresDoc, d.diasDoc, d.distribuicao ?? null, d.resumoPorMilitar ?? null, d.assinanteId !== undefined, d.assinanteId ?? null, d.assinanteFuncao !== undefined, funcao],
+                  assinante_id = case when $8::boolean then $9::uuid else assinante_id end, assinante_funcao = case when $10::boolean then $11::text else assinante_funcao end,
+                  servico_no_pdf = coalesce($12, servico_no_pdf) where id = $1`,
+          [id, d.nome, d.titulo, d.militaresDoc, d.diasDoc, d.distribuicao ?? null, d.resumoPorMilitar ?? null, d.assinanteId !== undefined, d.assinanteId ?? null, d.assinanteFuncao !== undefined, funcao, d.servicoNoPdf ?? null],
         );
         await registrarMudanca(tx, 'escala', id, 'os dados', c.get('usuarioId'));
         return carregarEscala(tx, id);

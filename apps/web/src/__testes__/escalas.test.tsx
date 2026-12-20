@@ -19,7 +19,7 @@ const GUARNICOES = [guarnicao({}), guarnicao({ id: 'g2', nome: 'APH', prioridade
 const DIA = { inicio: '08:00', fim: '20:00', letras: ['A' as const], servicos: ['Pronto', 'JES'] };
 const NOITE = { inicio: '20:00', fim: '08:00', letras: ['B' as const], servicos: ['Pronto'] };
 const escala = (e: Partial<Escala> = {}): Escala => ({
-  id: 'e1', nome: 'Ordinário', titulo: 'ESCALA ORDINÁRIO', militaresDoc: 'todos', diasDoc: 'todos', resumoPorMilitar: true, assinante: null, assinanteFuncao: null, ativa: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala',
+  id: 'e1', nome: 'Ordinário', titulo: 'ESCALA ORDINÁRIO', militaresDoc: 'todos', diasDoc: 'todos', resumoPorMilitar: true, servicoNoPdf: true, assinante: null, assinanteFuncao: null, ativa: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala',
   servicos: [{ id: 's1', nome: 'Pronto', cor: '#2F8F5B', ativo: true }, { id: 's2', nome: 'JES', cor: '#6E56A8', ativo: true }],
   faixas: [DIA, NOITE],
   comLetra: true,
@@ -238,6 +238,26 @@ describe('ficha da escala em painel único', () => {
     expect(screen.getByText('Alterações não salvas')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/escalas/e1')).toMatchObject({ resumoPorMilitar: false }));
+  });
+
+  it('"Informar o serviço do militar no PDF" (6.285): Sim e Não logo depois do resumo por militar, com a ajuda; Não e salvar mandam servicoNoPdf false', async () => {
+    const f = api(escala(), { 'PATCH /api/escalas/e1': { status: 200, corpo: escala({ servicoNoPdf: false }) } });
+    abrir('/escalas/e1');
+    const grupo = await screen.findByRole('group', { name: 'Informar o serviço do militar no PDF' });
+    const sim = within(grupo).getByRole('button', { name: 'Sim' });
+    const nao = within(grupo).getByRole('button', { name: 'Não' });
+    expect([sim.getAttribute('aria-pressed'), nao.getAttribute('aria-pressed')]).toEqual(['true', 'false']);
+    expect(screen.getByText('Acrescenta a coluna Serviço, depois da Matrícula, no PDF da escala e no da escala executada.')).toBeInTheDocument();
+    // a ordem do formulário: o resumo por militar, este campo, "Jeito de distribuir"
+    const depois = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(depois(screen.getByRole('group', { name: 'Resumo por militar no documento' }), grupo)).toBe(true);
+    expect(depois(grupo, screen.getByLabelText('Jeito de distribuir'))).toBe(true);
+    expect(screen.queryByText('Alterações não salvas')).toBeNull();
+    await userEvent.click(nao);
+    expect([sim.getAttribute('aria-pressed'), nao.getAttribute('aria-pressed')]).toEqual(['false', 'true']);
+    expect(screen.getByText('Alterações não salvas')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/escalas/e1')).toMatchObject({ servicoNoPdf: false }));
   });
 
   describe('"Quem assina a escala" (6.161.1)', () => {

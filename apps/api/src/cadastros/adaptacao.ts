@@ -60,8 +60,8 @@ async function copiar(tx: Consulta, tipo: Herdavel, origemId: string, unidadeId:
   }
   const id = (
     await tx.query<{ id: string }>(
-      `insert into escala (unidade_id, nome, titulo, militares_doc, dias_doc, resumo_por_militar, ativa, monta_blocos_voluntariado, distribuicao, adapta_id, adaptacao_desde)
-       select $2, $4, titulo, militares_doc, dias_doc, resumo_por_militar, true, ${marcaDosBlocosSql('escala.id', '$2')}, distribuicao, id, $3::date from escala where id = $1 returning id`,
+      `insert into escala (unidade_id, nome, titulo, militares_doc, dias_doc, resumo_por_militar, servico_no_pdf, ativa, monta_blocos_voluntariado, distribuicao, adapta_id, adaptacao_desde)
+       select $2, $4, titulo, militares_doc, dias_doc, resumo_por_militar, servico_no_pdf, true, ${marcaDosBlocosSql('escala.id', '$2')}, distribuicao, id, $3::date from escala where id = $1 returning id`,
       params,
     )
   ).rows[0]!.id;

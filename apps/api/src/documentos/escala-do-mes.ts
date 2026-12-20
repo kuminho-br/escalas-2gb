@@ -61,7 +61,7 @@ const textoDoTurno = (f: FaixaDoDia) => {
   return `${ORDEM_DO_TURNO[letra] ?? letra} turno · ${horaCurta(f.inicio)} às ${horaCurta(f.fim)}`;
 };
 
-const VAZIA: LinhaDoMes = { guarnicao: '', funcao: '', posto: '', nome: '', matricula: '' };
+const VAZIA: LinhaDoMes = { guarnicao: '', funcao: '', posto: '', nome: '', matricula: '', servico: '' };
 
 const SEM_POSTO = TEXTOS.semPosto;
 
@@ -73,11 +73,11 @@ export function linhasDaFaixa(f: FaixaDoDia, militares: 'todos' | 'escalados'): 
   const linhas: LinhaDoMes[] = [
     ...f.guarnicoes.flatMap((g) =>
       g.funcoes.flatMap((fn) => [
-        ...fn.ocupantes.map((o) => ({ guarnicao: g.nome, funcao: fn.funcao, posto: o.posto, nome: o.nomeGuerra, matricula: o.matricula })),
+        ...fn.ocupantes.map((o) => ({ guarnicao: g.nome, funcao: fn.funcao, posto: o.posto, nome: o.nomeGuerra, matricula: o.matricula, servico: o.servico.nome })),
         ...(militares === 'todos' ? Array.from({ length: Math.max(0, fn.minimo - fn.ocupantes.length) }, () => ({ ...VAZIA, guarnicao: g.nome, funcao: fn.funcao })) : []),
       ]),
     ),
-    ...f.semPosto.map((o) => ({ guarnicao: SEM_POSTO, funcao: '', posto: o.posto, nome: o.nomeGuerra, matricula: o.matricula })),
+    ...f.semPosto.map((o) => ({ guarnicao: SEM_POSTO, funcao: '', posto: o.posto, nome: o.nomeGuerra, matricula: o.matricula, servico: o.servico.nome })),
   ];
   return linhas.length ? linhas : [VAZIA];
 }
@@ -111,8 +111,8 @@ export async function documentoDaEscala(
   const e = await montarEscalaDoMes(c, escalaId, mes, undefined, unidadeId);
   if (e.estado.estado === 'rascunho') return null;
   const cadastro = (
-    await c.query<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados'; resumo_por_militar: boolean; oficiais: boolean; da_unidade: boolean; assinante_nome: string | null; assinante_posto: string | null; assinante_funcao: string | null }>(
-      `select e.titulo, e.militares_doc, e.dias_doc, e.resumo_por_militar, (e.distribuicao <> 'pre_escala') as oficiais, (e.unidade_id = $2) as da_unidade, e.assinante_funcao,
+    await c.query<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados'; resumo_por_militar: boolean; servico_no_pdf: boolean; oficiais: boolean; da_unidade: boolean; assinante_nome: string | null; assinante_posto: string | null; assinante_funcao: string | null }>(
+      `select e.titulo, e.militares_doc, e.dias_doc, e.resumo_por_militar, e.servico_no_pdf, (e.distribuicao <> 'pre_escala') as oficiais, (e.unidade_id = $2) as da_unidade, e.assinante_funcao,
               upper(coalesce(nullif(btrim(m.nome_completo), ''), m.nome_guerra)) as assinante_nome, p.sigla as assinante_posto
          from escala e left join militar m on m.id = e.assinante_id left join posto_grad p on p.id = m.posto_grad_id where e.id = $1`,
       [escalaId, unidadeId],
@@ -122,7 +122,7 @@ export async function documentoDaEscala(
   const previa = e.estado.estado === 'previa';
   const { linha, sigla } = await linhaDaUnidade(c, unidadeId);
   const diasNaFolha = dias.map(paraAFolha(executada ? 'escalados' : cadastro.militares_doc));
-  const blocos: BlocoDaFolha[] = [{ tipo: 'tabela-do-mes', dias: diasNaFolha, comGuarnicao: temVariasGuarnicoes(diasNaFolha) }];
+  const blocos: BlocoDaFolha[] = [{ tipo: 'tabela-do-mes', dias: diasNaFolha, comGuarnicao: temVariasGuarnicoes(diasNaFolha), comServico: cadastro.servico_no_pdf }];
   // o resumo é dos serviços do mês (e não só dos dias do documento): sem ninguém escalado, nem o título sai
   if (cadastro.resumo_por_militar) {
     const linhas = resumoPorMilitar(e.dias, await antiguidadeDe(c, militaresDosDias(e.dias)));

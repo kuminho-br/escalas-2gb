@@ -162,8 +162,8 @@ describe('o PDF da escala do mês', () => {
     expect(d.blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes', 'resumo']);
     const dia3 = tabela.tipo === 'tabela-do-mes' ? tabela.dias.find((x) => x.dia === 3)! : null;
     expect(dia3!.turnos[0]!.linhas).toEqual([
-      { guarnicao: 'ABT', funcao: 'Chefe', posto: 'SD', nome: 'ROCHA', matricula: expect.any(String) },
-      { guarnicao: 'ABT', funcao: 'Motorista', posto: '', nome: '', matricula: '' },
+      { guarnicao: 'ABT', funcao: 'Chefe', posto: 'SD', nome: 'ROCHA', matricula: expect.any(String), servico: 'Pronto' },
+      { guarnicao: 'ABT', funcao: 'Motorista', posto: '', nome: '', matricula: '', servico: '' },
     ]);
     expect(d.assinatura).toEqual({ nome: null, posto: null, cargo: 'Comandante da 1ª SB' });
     expect(d.cabecalho.estado).toEqual({ previa: false, em: '28/11/2026' });
@@ -246,8 +246,8 @@ describe('o PDF da escala do mês', () => {
     expect(tabela?.tipo === 'tabela-do-mes' && tabela.dias.length).toBe(diasDoMes(mes).length);
     expect(d.blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes', 'resumo']);
     const doDia = (n: number) => (tabela?.tipo === 'tabela-do-mes' ? tabela.dias.find((x) => x.dia === n)!.turnos[0]!.linhas : []);
-    expect(doDia(5)).toEqual([{ guarnicao: 'ABT', funcao: 'Chefe', posto: 'SD', nome: 'SOUSA', matricula: expect.any(String) }]);
-    expect(doDia(1)).toEqual([{ guarnicao: '', funcao: '', posto: '', nome: '', matricula: '' }]);
+    expect(doDia(5)).toEqual([{ guarnicao: 'ABT', funcao: 'Chefe', posto: 'SD', nome: 'SOUSA', matricula: expect.any(String), servico: 'Pronto' }]);
+    expect(doDia(1)).toEqual([{ guarnicao: '', funcao: '', posto: '', nome: '', matricula: '', servico: '' }]);
   });
 
   it('a prévia: quem confecciona gera com a marca; a conta da irmã recebe 403 ao gerar e 404 ao baixar, e a lista dela não a traz', async () => {
@@ -317,6 +317,31 @@ describe('o resumo por militar no PDF da escala do mês (6.173)', () => {
   it('o resumo não depende de "Militares no documento": com "só os escalados" ele também vem', async () => {
     await gerar(gerador, { tipo: 'escala_do_mes', escalaId: completa, mes });
     expect(linhasDoResumo()).toEqual([{ posto: 'SD', nome: 'SOUSA', matricula: expect.any(String), servicos: [{ dia: 5, turno: '1º' }] }]);
+  });
+
+  // 6.285 (item 244): a coluna Serviço, depois da Matrícula, vem ligada; o campo da escala a desliga
+  const tabelaDoPdf = () => {
+    const b = ultimo().blocos.find((x) => x.tipo === 'tabela-do-mes');
+    return b?.tipo === 'tabela-do-mes' ? b : null;
+  };
+  it('a coluna Serviço vem ligada, e cada linha leva o nome do serviço dela; a vaga vazia, sem serviço', async () => {
+    await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+    expect(tabelaDoPdf()!.comServico).toBe(true);
+    const linhas = tabelaDoPdf()!.dias.flatMap((d) => d.turnos.flatMap((t) => t.linhas));
+    expect(linhas.filter((l) => l.nome).map((l) => l.servico)).toEqual(linhas.filter((l) => l.nome).map(() => 'Pronto'));
+    expect(linhas.filter((l) => !l.nome).every((l) => l.servico === '')).toBe(true);
+    await gerar(gerador, { tipo: 'escala_do_mes', escalaId: jes, mes });
+    expect(tabelaDoPdf()!.dias.flatMap((d) => d.turnos.flatMap((t) => t.linhas)).find((l) => l.nome === 'SOUSA')!.servico).toBe('JES');
+  });
+
+  it('com "Informar o serviço do militar no PDF" em Não, o PDF não leva a coluna', async () => {
+    await api.banco.query('update escala set servico_no_pdf = false where id = $1', [ordinaria]);
+    try {
+      await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      expect(tabelaDoPdf()!.comServico).toBe(false);
+    } finally {
+      await api.banco.query('update escala set servico_no_pdf = true where id = $1', [ordinaria]);
+    }
   });
 
   it('com "Resumo por militar no documento" em Não, o PDF fica como antes: só a tabela', async () => {
@@ -563,8 +588,14 @@ describe('as linhas de uma faixa do documento do mês (6.161.4)', () => {
     expect(linhas.map((l) => [l.guarnicao, l.funcao, l.nome])).toEqual([['Incêndio', 'Chefe', 'SILVA'], ['Sem posto', '', 'LIMA']]);
   });
 
+  it('6.285: quem está sem posto leva o serviço dele (a função fica vazia)', () => {
+    const linhas = linhasDaFaixa(faixaCom([guarnicaoDe('Incêndio', [funcaoDe('Chefe', 1, ['SILVA'])])], ['LIMA']), 'escalados');
+    expect(linhas.map((l) => [l.nome, l.servico])).toEqual([['SILVA', expect.any(String)], ['LIMA', expect.any(String)]]);
+    expect(linhas.every((l) => l.servico !== '')).toBe(true);
+  });
+
   it('a linha vazia única da faixa leva a guarnição vazia', () => {
-    expect(linhasDaFaixa(faixaCom([]), 'todos')).toEqual([{ guarnicao: '', funcao: '', posto: '', nome: '', matricula: '' }]);
+    expect(linhasDaFaixa(faixaCom([]), 'todos')).toEqual([{ guarnicao: '', funcao: '', posto: '', nome: '', matricula: '', servico: '' }]);
   });
 
   it('com só escalados, a guarnição vazia não gera linha e não conta em temVariasGuarnicoes', () => {

@@ -16,9 +16,10 @@ export const TEXTOS = {
   resumoQuantos: (n: number) => `${n} ${n === 1 ? 'militar' : 'militares'}, por antiguidade`,
   colunasDoResumo: ['Militar', 'Matrícula', 'Total', 'Dias e turnos'] as const,
   turnoDoServico: (turno: string) => `${turno} turno`,
-  colunasDoMes: ['Dia', 'Turno', 'Função', 'Grad.', 'Nome', 'Matrícula'] as const,
-  // 6.269: com mais de uma guarnição em algum turno, a coluna Guarnição entra entre o Turno e a Função
-  colunasDoMesComGuarnicao: ['Dia', 'Turno', 'Guarnição', 'Função', 'Grad.', 'Nome', 'Matrícula'] as const,
+  // 6.269 e 6.285: as colunas da tabela do mês; a Guarnição entra entre o Turno e a Função (mais de uma guarnição em algum turno), e o Serviço vem depois da Matrícula (o campo da escala)
+  colunasDoMes: (comGuarnicao: boolean, comServico: boolean): string[] => [
+    'Dia', 'Turno', ...(comGuarnicao ? ['Guarnição'] : []), 'Função', 'Grad.', 'Nome', 'Matrícula', ...(comServico ? ['Serviço'] : []),
+  ],
   colunasDoTurno: ['Guarnição', 'Função', 'Grad.', 'Nome', 'Matrícula', 'Serviço'] as const,
   // 6.269: o grupo de quem está sem posto na escala do mês (a guarnição dele; sem a coluna Guarnição, o rótulo vai na Função)
   semPosto: 'Sem posto',

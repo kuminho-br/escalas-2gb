@@ -69,6 +69,25 @@ describe('escalas', () => {
     expect(await r.json()).toMatchObject({ titulo: 'ESCALA DE SERVIÇO CPRH', militaresDoc: 'todos', diasDoc: 'com_escalados' });
   });
 
+  it('o serviço do militar no PDF (6.285): começa em Sim na escala nova e na que já existia; editar sem o campo não muda; com ele, grava; o que não é sim ou não é 400', async () => {
+    const e = await criar('Com serviço no PDF');
+    expect(e.servicoNoPdf).toBe(true);
+    const antiga = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Antiga do serviço', titulo: 'ESCALA ANTIGA', militares_doc: 'todos', dias_doc: 'todos' });
+    expect(((await (await api.pedir('escalante', 'GET', `/api/escalas/${antiga}`)).json()) as Escala).servicoNoPdf).toBe(true);
+    const base = { nome: 'Com serviço no PDF', titulo: 'ESCALA COM SERVIÇO', militaresDoc: 'escalados', diasDoc: 'todos' };
+    const editar = (extra: object) => api.pedir('escalante', 'PATCH', `/api/escalas/${e.id}`, { ...base, ...extra });
+    const lido = async () => ((await (await api.pedir('escalante', 'GET', `/api/escalas/${e.id}`)).json()) as Escala).servicoNoPdf;
+    const desligada = await editar({ servicoNoPdf: false });
+    expect([desligada.status, ((await desligada.json()) as Escala).servicoNoPdf]).toEqual([200, false]);
+    expect(await lido()).toBe(false);
+    expect((await editar({})).status).toBe(200);
+    expect(await lido()).toBe(false);
+    expect((await editar({ servicoNoPdf: true })).status).toBe(200);
+    expect(await lido()).toBe(true);
+    expect((await editar({ servicoNoPdf: 'sim' })).status).toBe(400);
+    expect(await lido()).toBe(true);
+  });
+
   it('o resumo por militar no documento (6.173): começa em Sim na escala nova e na que já existia; editar sem o campo não muda; com ele, grava; o que não é sim ou não é 400', async () => {
     const e = await criar('Com resumo');
     expect(e.resumoPorMilitar).toBe(true);

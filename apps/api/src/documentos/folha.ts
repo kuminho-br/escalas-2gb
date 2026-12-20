@@ -18,7 +18,8 @@ export type Rodape = { geradoEm: string; por: string };
 export type Assinatura = { nome: string | null; posto: string | null; cargo: string | null };
 /** Uma linha da tabela da escala do mês; a vazia tem `posto`, `nome` e `matricula` com '', que saem como traço. */
 /** `guarnicao` (6.269): o nome da guarnição da linha, '' na linha vazia única da faixa; quem está sem posto leva 'Sem posto' (com a função vazia). */
-export type LinhaDoMes = { guarnicao: string; funcao: string; posto: string; nome: string; matricula: string };
+/** `servico` (6.285): o nome do serviço da linha (o de quem assume, na permuta), '' na vaga vazia; só sai com `comServico`. */
+export type LinhaDoMes = { guarnicao: string; funcao: string; posto: string; nome: string; matricula: string; servico: string };
 export type DiaNaFolha = { dia: number; semana: string; feriado: string | null; cinza: boolean; turnos: { turno: string; linhas: LinhaDoMes[] }[] };
 /**
  * Uma linha de função no turno do efetivo do dia: a vaga ou quem ocupa; `saiu`: quem deixou o serviço pela permuta autorizada (a linha de baixo, com o nome riscado). `saiuPorAfastamento` (6.181): a
@@ -35,7 +36,7 @@ export type ColunaDaParte = { titulo: string; peso: number; direita?: boolean; n
 export type TabelaDaParte = { titulo?: string; detalhe?: string; colunas: ColunaDaParte[]; linhas: string[][]; vazio?: string };
 export type BlocoDaFolha =
   /** `comGuarnicao` (6.269): a coluna Guarnição entre o Turno e a Função, quando algum turno do documento tem mais de uma guarnição. */
-  | { tipo: 'tabela-do-mes'; dias: DiaNaFolha[]; comGuarnicao?: boolean }
+  | { tipo: 'tabela-do-mes'; dias: DiaNaFolha[]; comGuarnicao?: boolean; /** 6.285: a coluna Serviço, depois da Matrícula (o campo da escala "Informar o serviço do militar no PDF") */ comServico?: boolean }
   /** Uma seção do relatório da enquete (6.233): o título (com `quantos` ao lado), e uma ou mais tabelas; a linha nunca se parte, e a folha seguinte repete o título ("· continuação") e o cabeçalho da tabela. */
   | { tipo: 'parte'; titulo: string; quantos?: string; /** 6.278: começa sempre numa folha nova (a dos motoristas do dia) */ folhaNova?: boolean; tabelas: TabelaDaParte[] }
   /** Uma caixa de aviso do relatório (6.233): `titulo` em negrito e o `texto`; `pendencia` é o âmbar da prévia, `neutro` o cinza. */
@@ -83,13 +84,15 @@ const C = {
  * As colunas da tabela da escala do mês (larguras do mockup); o nome fica com o que sobra. A da função cresce até 160 px quando o texto pede. Com `guarnicao` > 0 (6.269), a coluna Guarnição entra
  * entre o Turno e a Função; sem ela, as seis colunas ficam onde sempre estiveram. `i` guarda o índice de cada coluna (quem desenha não conta com números fixos).
  */
-type IndicesDoMes = { dia: number; turno: number; guarnicao: number | null; funcao: number; posto: number; nome: number; matricula: number };
-function colunasDoMes(funcao = 92 * PX, guarnicao = 0) {
+type IndicesDoMes = { dia: number; turno: number; guarnicao: number | null; funcao: number; posto: number; nome: number; matricula: number; servico: number | null };
+function colunasDoMes(funcao = 92 * PX, guarnicao = 0, servico = 0) {
   const dia = 74 * PX, tur = 150 * PX, pat = 64 * PX, mat = 84 * PX;
-  const nome = LARGURA - dia - tur - guarnicao - funcao - pat - mat;
-  const larguras = guarnicao > 0 ? [dia, tur, guarnicao, funcao, pat, nome, mat] : [dia, tur, funcao, pat, nome, mat];
+  const nome = LARGURA - dia - tur - guarnicao - funcao - pat - mat - servico;
+  // o Serviço (6.285) fica no fim, depois da Matrícula
+  const larguras = [dia, tur, ...(guarnicao > 0 ? [guarnicao] : []), funcao, pat, nome, mat, ...(servico > 0 ? [servico] : [])];
   const x = larguras.map((_, k) => ESQUERDA + larguras.slice(0, k).reduce((a, b) => a + b, 0));
-  const i: IndicesDoMes = guarnicao > 0 ? { dia: 0, turno: 1, guarnicao: 2, funcao: 3, posto: 4, nome: 5, matricula: 6 } : { dia: 0, turno: 1, guarnicao: null, funcao: 2, posto: 3, nome: 4, matricula: 5 };
+  const g = guarnicao > 0 ? 1 : 0;
+  const i: IndicesDoMes = { dia: 0, turno: 1, guarnicao: g ? 2 : null, funcao: 2 + g, posto: 3 + g, nome: 4 + g, matricula: 5 + g, servico: servico > 0 ? 6 + g : null };
   return { x, larguras, i };
 }
 const PAD = 8 * PX;
@@ -402,7 +405,7 @@ class Folhas {
     const e = { tamanho: 11 * PX, negrito: true, cor: C.t333 };
     const altura = ALTO_DO_CABECALHO_DA_TABELA;
     const y = this.y - 5 * PX - e.tamanho * 0.8;
-    (this.col.i.guarnicao === null ? TEXTOS.colunasDoMes : TEXTOS.colunasDoMesComGuarnicao).forEach((t, i) => this.texto(t, this.col.x[i]! + PAD, y, e));
+    TEXTOS.colunasDoMes(this.col.i.guarnicao !== null, this.col.i.servico !== null).forEach((t, i) => this.texto(t, this.col.x[i]! + PAD, y, e));
     this.fio(ESQUERDA, this.y - altura, DIREITA, 2 * PX, C.preto);
     this.y -= altura;
   }
@@ -410,7 +413,7 @@ class Folhas {
    * A tabela da escala do mês: um bloco por dia, que não se parte entre folhas. O dia que não cabe nem numa folha inteira (muitas faixas e guarnições) é a exceção: continua na folha seguinte,
    * com o número do dia e "(cont.)", e o turno repetido na primeira linha da continuação.
    */
-  tabelaDoMes(dias: DiaNaFolha[], comGuarnicao = false) {
+  tabelaDoMes(dias: DiaNaFolha[], comGuarnicao = false, comServico = false) {
     const linhaAlta = 15 * PX + 6 * PX;
     /** a linha de texto de uma célula que quebra (a Função): o mesmo passo do corpo da linha, sem o respiro de cima e de baixo */
     const passo = 14 * PX;
@@ -419,14 +422,31 @@ class Folhas {
     type LinhaDoDia = {
       l: LinhaDoMes; turno: string; primeiraDoTurno: boolean; fimDoTurno: boolean;
       grupo: number; primeiraDaGuarnicao: boolean; fimDaGuarnicao: boolean; textoDaGuarnicao: string[]; branca: boolean;
-      textoDaFuncao: string[]; altura: number;
+      textoDaFuncao: string[]; textoDoServico: string[]; altura: number;
     };
     const larguraDaFuncao = (col: ReturnType<typeof colunasDoMes>) => col.larguras[col.i.funcao]! - 2 * PAD;
-    // as larguras: a Função cresce até 160 px com o maior texto dela; a Guarnição vale a maior palavra dos nomes (de 60 a 140 px), porque o nome quebra pelas palavras
+    // as larguras: a Função cresce até 160 px com o maior texto dela; a Guarnição vale a maior palavra dos nomes (de 60 a 140 px), porque o nome quebra pelas palavras; o Serviço (6.285), a maior palavra dos
+    // nomes de serviço (de 56 a 96 px). Com as três ligadas, o Nome fica com 90 px no mínimo: para isso a Função encolhe até 92 px, depois a Guarnição até 60 px e depois o Serviço até 56 px
     const maiorFuncao = Math.max(0, ...dias.flatMap((d) => d.turnos.flatMap((x) => x.linhas.map((l) => this.largura(l.funcao, t)))));
     const maiorPalavra = comGuarnicao ? Math.max(0, ...dias.flatMap((d) => d.turnos.flatMap((x) => x.linhas.flatMap((l) => this.limpo(l.guarnicao).split(' ').map((p) => this.largura(p, t)))))) : 0;
-    const larguraDaGuarnicao = comGuarnicao ? Math.min(Math.max(60 * PX, maiorPalavra + 2 * PAD + 1), 140 * PX) : 0;
-    this.col = colunasDoMes(Math.min(Math.max(92 * PX, maiorFuncao + 2 * PAD + 1), 160 * PX), larguraDaGuarnicao);
+    const maiorServico = comServico ? Math.max(0, ...dias.flatMap((d) => d.turnos.flatMap((x) => x.linhas.flatMap((l) => this.limpo(l.servico).split(' ').map((p) => this.largura(p, t)))))) : 0;
+    let larguraDaFuncaoPedida = Math.min(Math.max(92 * PX, maiorFuncao + 2 * PAD + 1), 160 * PX);
+    let larguraDaGuarnicao = comGuarnicao ? Math.min(Math.max(60 * PX, maiorPalavra + 2 * PAD + 1), 140 * PX) : 0;
+    let larguraDoServico = comServico ? Math.min(Math.max(56 * PX, maiorServico + 2 * PAD + 1), 96 * PX) : 0;
+    // sem a coluna Serviço o PDF sai como antes (6.285): a regra dos 90 px só vale com ela
+    let falta = comServico ? 90 * PX - (LARGURA - (74 + 150 + 64 + 84) * PX - larguraDaFuncaoPedida - larguraDaGuarnicao - larguraDoServico) : 0;
+    if (falta > 0) {
+      const daFuncao = Math.min(falta, larguraDaFuncaoPedida - 92 * PX);
+      larguraDaFuncaoPedida -= daFuncao;
+      falta -= daFuncao;
+    }
+    if (falta > 0 && comGuarnicao) {
+      const daGuarnicao = Math.min(falta, larguraDaGuarnicao - 60 * PX);
+      larguraDaGuarnicao -= daGuarnicao;
+      falta -= daGuarnicao;
+    }
+    if (falta > 0 && comServico) larguraDoServico -= Math.min(falta, larguraDoServico - 56 * PX);
+    this.col = colunasDoMes(larguraDaFuncaoPedida, larguraDaGuarnicao, larguraDoServico);
     const col = this.col;
     const indice = col.i;
     const nomesQuebrados = new Map<string, string[]>();
@@ -435,7 +455,9 @@ class Folhas {
       if (!linhas) nomesQuebrados.set(nome, (linhas = nome ? this.quebrar(nome, col.larguras[indice.guarnicao!]! - 2 * PAD, t) : []));
       return linhas;
     };
-    const alturaDaLinha = (textoDaFuncao: string[]) => linhaAlta + Math.max(0, textoDaFuncao.length - 1) * passo;
+    const larguraDoServicoNaCelula = indice.servico !== null ? col.larguras[indice.servico]! - 2 * PAD : 0;
+    // a linha tem a altura do maior número de linhas entre a Função e o Serviço (os dois quebram pelas palavras)
+    const alturaDaLinha = (textoDaFuncao: string[], textoDoServico: string[]) => linhaAlta + Math.max(0, textoDaFuncao.length - 1, textoDoServico.length - 1) * passo;
     const linhasDe = (d: DiaNaFolha): LinhaDoDia[] => {
       let grupo = 0;
       return d.turnos.flatMap((x) => {
@@ -443,7 +465,8 @@ class Folhas {
           // sem a coluna Guarnição, quem está sem posto leva o rótulo na Função (como sempre levou)
           const funcao = l.funcao || (!comGuarnicao && l.guarnicao === TEXTOS.semPosto ? TEXTOS.semPosto : '');
           const textoDaFuncao = funcao ? this.quebrar(funcao, larguraDaFuncao(col), t) : [];
-          return { l, turno: x.turno, primeiraDoTurno: i === 0, fimDoTurno: i === x.linhas.length - 1, grupo: -1, primeiraDaGuarnicao: false, fimDaGuarnicao: false, textoDaGuarnicao: [], branca: false, textoDaFuncao, altura: alturaDaLinha(textoDaFuncao) };
+          const textoDoServico = indice.servico !== null && l.servico ? this.quebrar(l.servico, larguraDoServicoNaCelula, t) : [];
+          return { l, turno: x.turno, primeiraDoTurno: i === 0, fimDoTurno: i === x.linhas.length - 1, grupo: -1, primeiraDaGuarnicao: false, fimDaGuarnicao: false, textoDaGuarnicao: [], branca: false, textoDaFuncao, textoDoServico, altura: alturaDaLinha(textoDaFuncao, textoDoServico) };
         });
         if (!comGuarnicao) return reais;
         // as linhas seguidas da mesma guarnição formam um grupo; o grupo cujo nome quebra em mais linhas do que ele tem ganha linhas em branco no fim
@@ -459,7 +482,7 @@ class Folhas {
           membros.forEach((m, k) => Object.assign(m, { grupo, primeiraDaGuarnicao: k === 0, fimDaGuarnicao: k === membros.length - 1 && brancas === 0, textoDaGuarnicao: texto, fimDoTurno: false }));
           saida.push(...membros);
           for (let b = 0; b < brancas; b++) {
-            saida.push({ l: { guarnicao: reais[i]!.l.guarnicao, funcao: '', posto: '', nome: '', matricula: '' }, turno: x.turno, primeiraDoTurno: false, fimDoTurno: false, grupo, primeiraDaGuarnicao: false, fimDaGuarnicao: b === brancas - 1, textoDaGuarnicao: texto, branca: true, textoDaFuncao: [], altura: linhaAlta });
+            saida.push({ l: { guarnicao: reais[i]!.l.guarnicao, funcao: '', posto: '', nome: '', matricula: '', servico: '' }, turno: x.turno, primeiraDoTurno: false, fimDoTurno: false, grupo, primeiraDaGuarnicao: false, fimDaGuarnicao: b === brancas - 1, textoDaGuarnicao: texto, branca: true, textoDaFuncao: [], textoDoServico: [], altura: linhaAlta });
           }
           saida[saida.length - 1]!.fimDoTurno = turnoFim;
           grupo++;
@@ -524,6 +547,11 @@ class Folhas {
           celula(l.posto, indice.posto, { ...t, cor: C.t333 });
           celula(l.nome, indice.nome, { ...t, negrito: true });
           celula(l.matricula, indice.matricula, { ...t, cor: C.t333 });
+          // 6.285: o serviço da linha (o de quem assume, na permuta), quebrado pelas palavras como a Função; a vaga vazia leva o traço
+          if (indice.servico !== null) {
+            if (vazio) celula('', indice.servico, { ...t, cor: C.t333 });
+            else linha.textoDoServico.forEach((parte, k) => this.texto(parte, col.x[indice.servico!]! + PAD, yTexto - k * passo, { ...t, cor: C.t333 }));
+          }
         }
         topoDaLinha -= linha.altura;
         // entre dois turnos do mesmo dia, o fio cinza médio mais grosso, da coluna do Turno; entre duas guarnições, o cinza-claro, da coluna da Guarnição; entre as linhas da mesma, o cinza-claro,
@@ -1138,7 +1166,7 @@ export async function desenharFolhas(d: Documento, opcoes: { registro?: TextoNaF
     if (b.tipo === 'parte') return f.parte(b);
     if (f.paginaTemConteudo()) f.y -= VAO;
     if (b.tipo === 'nota') f.nota(b);
-    else if (b.tipo === 'tabela-do-mes') f.tabelaDoMes(b.dias, b.comGuarnicao ?? false);
+    else if (b.tipo === 'tabela-do-mes') f.tabelaDoMes(b.dias, b.comGuarnicao ?? false, b.comServico ?? false);
     else f.turno(b);
   });
   if (d.assinatura) f.assinatura(d.assinatura);
