@@ -21,6 +21,8 @@ export type AlocacaoNoTrecho = {
   acumulaCom: string[];
   /** 6.106: o turno que começou no dia anterior ('aaaa-mm-dd') e passa da meia-noite: aqui é só o trecho que continua (`inicio` é 00:00); ativa, vagas, faltas e cotas contam só no dia dele */
   vemDoDia?: string;
+  /** 6.280: o turno do dia seguinte ('aaaa-mm-dd') que começa antes das 08h: aqui é só o trecho até as 08h (`inicio` e `fim` no relógio; o trecho vai de 1440 a 1920 minutos). Só se desenha: não ativa, não fecha vaga nem conta no dia */
+  vaiParaODia?: string;
 };
 
 /** Por onde se escala uma vaga: a escala e a faixa (HH:MM) de um vínculo da guarnição que cobre a vaga. */

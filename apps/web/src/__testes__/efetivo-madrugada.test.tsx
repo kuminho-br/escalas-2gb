@@ -37,7 +37,7 @@ function api(efetivo: EfetivoDoDia, eu = EU_EXEMPLO) {
   });
 }
 const dataNaTela = (router: ReturnType<typeof abrir>) => (router.state.location.search as { data?: string }).data;
-const NOME_DA_LINHA = 'Chefe: 2º SGT VIEIRA, vem do dia 6, até 08h';
+const NOME_DA_LINHA = 'Chefe: 2º SGT VIEIRA, vem do dia 6, até 08h, matrícula 102330-1';
 afterEach(() => window.localStorage.clear());
 
 describe('a madrugada no Efetivo por dia: a linha apagada de quem vem de ontem (6.133)', () => {
@@ -46,8 +46,9 @@ describe('a madrugada no Efetivo por dia: a linha apagada de quem vem de ontem (
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const card = await screen.findByRole('region', { name: 'Incêndio' });
     const linha = within(card).getByRole('button', { name: NOME_DA_LINHA });
-    expect(linha.textContent).toBe('2º SGT VIEIRA');
-    expect(linha).not.toHaveTextContent('102330-1');
+    // 6.280 (segunda volta do mockup): três linhas, como a placa de hoje: a patente em cima, o nome de guerra e a matrícula embaixo, tudo em cinza claro
+    expect([...linha.children].map((x) => x.textContent)).toEqual(['2º SGT', 'VIEIRA', '102330-1']);
+    expect(within(linha).getByText('102330-1')).toHaveClass('text-ontem-patente');
     // o nome em cinza claro e sem negrito, a patente ainda mais clara (tokens `ontem`)
     expect(within(linha).getByText('VIEIRA')).toHaveClass('text-ontem');
     expect(within(linha).getByText('VIEIRA')).not.toHaveClass('font-semibold', 'font-bold');
@@ -120,7 +121,7 @@ describe('a madrugada no Efetivo por dia: a linha apagada de quem vem de ontem (
     const card = await screen.findByRole('region', { name: 'Incêndio' });
     const apagada = card.querySelectorAll('[data-ontem]');
     expect(apagada).toHaveLength(1);
-    expect(apagada[0]!.textContent).toBe('2º SGT VIEIRA');
+    expect([...apagada[0]!.children].map((x) => x.textContent)).toEqual(['2º SGT', 'VIEIRA', '102330-1']);
     const placas = card.querySelectorAll('[data-placa]');
     expect(placas).toHaveLength(1);
     expect(placas[0]).toHaveTextContent('102330-1');
