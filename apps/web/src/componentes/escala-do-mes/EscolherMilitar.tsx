@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { mesPorExtenso, textoFaixa, textoHora, type Candidato, type CandidatoEmChoque } from 'contratos';
+import { mesPorExtenso, textoFaixa, textoHora, type Candidato, type CandidatoEmChoque, type ExtrasDoMes } from 'contratos';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
@@ -10,10 +10,12 @@ import { AbasDeGrupos } from '@/componentes/AbasDeGrupos';
 import { FAIXA_DE_NOTA_NO_CARTAO, NotaNaLista, useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
+import { BarraComparativa } from '@/componentes/grade/BarraComparativa';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
 import { frasesDeFora, livreNaChave } from '@/lib/escala';
+import { dicaDosExtras, falaDosExtras } from '@/lib/extras-do-mes';
 import { hoje } from '@/lib/meses';
 import { correspondeABusca } from '@/lib/texto';
 import type { VagaDaTela } from './CardDaGuarnicao';
@@ -110,6 +112,10 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   });
   const daUnidade = aptos.filter(({ c }) => !c.externo);
   const externos = aptos.filter(({ c }) => c.externo);
+  // 6.282: numa vaga só de PJES ou só de Diária, o "Escolher" dá lugar à barra da Grade: o máximo é o maior entre todos os candidatos da resposta (os quatro grupos, antes da chave e da busca)
+  const maximoDosExtras = Math.max(0, ...[...(candidatos.data?.aptos ?? []), ...(candidatos.data?.emChoque ?? []), ...(candidatos.data?.acumular ?? [])].map((c) => c.extrasDoMes?.quantidade ?? 0));
+  const barraDos = (c: { extrasDoMes?: ExtrasDoMes }) =>
+    c.extrasDoMes ? <BarraComparativa valor={c.extrasDoMes.quantidade} maximo={maximoDosExtras} dica={dicaDosExtras(c.extrasDoMes, mes)} className="w-20 shrink-0" /> : null;
   const paraAcumular = (candidatos.data?.acumular ?? []).filter(visivel);
   const emChoque = (candidatos.data?.emChoque ?? []).filter(visivel);
   // 6.243 (item 217): a faixa tem mais de um serviço quando os candidatos (da unidade, externos e em choque, com o serviço em que só falta o horário marcado, antes da chave e da busca) somam mais de um nome de serviço; só então o serviço fica fixo na placa de quem tem um só
@@ -134,6 +140,8 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
           type="button"
           disabled={salvando}
           data-faixa-de-nota={marca ? '' : undefined}
+          // 6.282: com a barra no lugar do "Escolher", o nome acessível diz quem e quantos ("Escolher SOUZA, tirou 3 PJES"); "Escalar mesmo assim" (6.253) continua na frente
+          aria-label={c.extrasDoMes ? `${mesmoAssimAqui ? 'Escalar mesmo assim: ' : 'Escolher '}${c.nomeGuerra}, ${falaDosExtras(c.extrasDoMes)}, matrícula ${c.matricula}` : undefined}
           onClick={() => void escolher(c.militarId, turnoId, `${c.posto} ${c.nomeGuerra}`)}
           className={cn('flex w-full min-w-0 flex-wrap items-baseline gap-x-2 rounded-md border border-linha px-3 py-2 text-left hover:bg-accent disabled:opacity-60', marca && FAIXA_DE_NOTA_NO_CARTAO, comEtiqueta && 'pr-32')}
         >
@@ -148,7 +156,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
           </span>
           <span className="text-xs text-apagado">{c.equipe ?? 'ADM'}</span>
           {c.noTurno && <span className="text-apoio font-medium text-pendencia">No turno, sem função</span>}
-          <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden>Escolher</span>
+          {c.extrasDoMes ? <span className="ml-auto">{barraDos(c)}</span> : <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden>Escolher</span>}
           {/* a primeira nota dentro do cartão, depois de um fio (6.253): o clique no cartão segue escalando */}
           <NotaNaLista marca={marca} hoje={dia0} noCartao />
         </button>
@@ -208,6 +216,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
                       type="button"
                       disabled={salvando}
                       data-faixa-de-nota={marcas[c.militarId] ? '' : undefined}
+                      aria-label={c.extrasDoMes ? `${mesmoAssim ? 'Acumular mesmo assim: ' : 'Acumular '}${c.nomeGuerra}, ${falaDosExtras(c.extrasDoMes)}, matrícula ${c.matricula}` : undefined}
                       onClick={() => void acumulando(c.alocacaoId)}
                       className={cn('flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border border-linha px-3 py-2 text-left hover:bg-accent disabled:opacity-60', marcas[c.militarId] && FAIXA_DE_NOTA_NO_CARTAO)}
                     >
@@ -217,7 +226,10 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
                       <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
                       <span className="text-xs text-apagado">{c.matricula}</span>
                       <span className="text-xs text-apagado">hoje em {c.vaga}</span>
-                      <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden>Acumular</span>
+                      <span className="ml-auto flex items-center gap-2">
+                        <span className="text-apoio font-medium text-vinho-texto" aria-hidden>Acumular</span>
+                        {barraDos(c)}
+                      </span>
                       <NotaNaLista marca={marcas[c.militarId]} hoje={dia0} noCartao />
                     </button>
                   </li>
@@ -225,7 +237,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
               </ul>
                 ),
               },
-              { chave: 'emChoque', titulo: 'Em choque', quantos: emChoque.length, conteudo: <ul className="grid gap-2">{emChoque.map((c) => <ItemEmChoque key={c.militarId} c={c} marca={marcas[c.militarId]} dataDaVaga={vaga.data} salvando={salvando} aoResolver={(s) => void resolver(c, s)} />)}</ul> },
+              { chave: 'emChoque', titulo: 'Em choque', quantos: emChoque.length, conteudo: <ul className="grid gap-2">{emChoque.map((c) => <ItemEmChoque key={c.militarId} c={c} marca={marcas[c.militarId]} barra={barraDos(c)} dataDaVaga={vaga.data} salvando={salvando} aoResolver={(s) => void resolver(c, s)} />)}</ul> },
             ]}
           >
             {candidatos.data.fora.length > 0 && (
