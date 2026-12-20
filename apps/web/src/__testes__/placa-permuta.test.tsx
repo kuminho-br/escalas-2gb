@@ -96,7 +96,7 @@ describe('a permuta na placa (6.125, escolha 1A)', () => {
     render(<Placa {...MOURA} permuta={PERMUTA} />);
     const selo = saiuDe().querySelector('[data-selo-saiu]') as HTMLElement;
     expect(selo.querySelector('svg')).not.toBeNull();
-    expect(within(selo).getByText('Saiu')).not.toHaveClass('hidden');
+    expect(within(selo).getByText('Saiu').closest('.hidden')).toBeNull();
     // o leitor de tela continua ouvindo a permuta e quem saiu
     expect(saiuDe().textContent).toBe('Permuta:SaiuSD LIMA');
     expect(within(saiuDe()).getByText('SD LIMA').tagName).toBe('S');

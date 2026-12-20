@@ -57,7 +57,8 @@ export function CardDoEfetivo({ g, janela, acoes, meta, arrumacao }: { g: Guarni
       {g.horarios.length === 0 && <p className="text-corpo text-apagado">Sem horário vinculado neste dia</p>}
       {/* 6.281: quando nem a grade toda basta, só a linha do tempo rola de lado (o cabeçalho, com os botões da meta, fica parado) */}
       {arrumacao?.rola ? (
-        <div data-rola-de-lado className="overflow-x-auto pb-1">
+        // `p-1` deixa a folga do contorno de foco e do anel de soltar, que o `overflow` cortaria; `touch-pan-x` nas placas pegáveis (que só aceitavam deslizar na vertical) deixa o dedo rolar de lado em cima delas
+        <div data-rola-de-lado className="overflow-x-auto p-1 [&_[data-pegavel]]:touch-pan-x">
           <div style={{ minWidth: arrumacao.precisa }}>{linha}</div>
         </div>
       ) : (

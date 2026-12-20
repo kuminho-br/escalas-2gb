@@ -108,8 +108,8 @@ describe('os indicadores da placa (6.125, escolha 2B)', () => {
   // 6.281: o painel ganha colunas (ou rola) até a placa caber: nenhum selo se esconde em largura nenhuma
   it('nenhum selo se esconde: o do serviço e o do acúmulo não têm classe que os esconda', () => {
     render(<Placa patente="SD" nome="ALFA" matricula="100001-1" servico={{ nome: 'JES', cor: '#6E56A8' }} acumulaCom="Chefe ABT" />);
-    expect(linhaDe('JES')).not.toHaveClass('hidden');
-    expect(seloDoAcumulo()).not.toHaveClass('hidden');
+    expect(linhaDe('JES').closest('.hidden')).toBeNull();
+    expect(seloDoAcumulo().closest('.hidden')).toBeNull();
   });
 
   // Review Focus 2: Pronto, cota e acúmulo ao mesmo tempo a 390 px: os selos cabem, nada se corta, e o serviço continua legível. Em jsdom não há layout: o teste pina o que faz caber (as linhas quebram, o

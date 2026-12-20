@@ -361,7 +361,8 @@ describe('efetivo por dia: a linha do tempo', () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const vagaDoAco = await screen.findByRole('button', { name: 'Motorista: vaga 20h–08h' });
-    expect(within(vagaDoAco).getByText('vaga')).not.toHaveClass('hidden', 'truncate');
+    expect(within(vagaDoAco).getByText('vaga')).not.toHaveClass('hidden');
+    expect(within(vagaDoAco).getByText('vaga')).not.toHaveClass('truncate');
     expect(within(vagaDoAco).getByText('20h–08h')).not.toHaveClass('hidden');
     expect(vagaDoAco).toHaveClass('flex-wrap');
   });

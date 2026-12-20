@@ -37,7 +37,7 @@ describe('o selo do afastamento na placa (6.175)', () => {
     // mais de um selo no bloco: eles quebram entre si, à direita, sem sair da placa
     expect(bloco).toHaveClass('ml-auto', 'flex-wrap', 'justify-end');
     // 6.281: nada some em largura nenhuma
-    expect(bloco).not.toHaveClass('hidden');
+    expect(bloco.closest('.hidden')).toBeNull();
     // o selo vem antes do selo do serviço, que fica na ponta direita
     expect(seloDoAfastamento()!.compareDocumentPosition(seloDoServico()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

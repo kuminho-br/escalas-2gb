@@ -70,7 +70,7 @@ describe('os painéis do Efetivo do dia se ajustam à largura (6.281)', () => {
     expect(grade().style.gridTemplateColumns).toBe('repeat(2, minmax(0px, 1fr))');
     expect(curta.style.gridColumn).toBe('span 2');
     const rola = curta.querySelector<HTMLElement>('[data-rola-de-lado]')!;
-    expect(rola).toHaveClass('overflow-x-auto');
+    expect(rola).toHaveClass('overflow-x-auto', 'p-1', '[&_[data-pegavel]]:touch-pan-x');
     expect((rola.firstElementChild as HTMLElement).style.minWidth).toBe('1082px');
     expect(rola.contains(within(curta).getByRole('heading', { name: 'Curta' }))).toBe(false);
     expect(within(rola).getByText('CORDEIRO')).toBeInTheDocument();
