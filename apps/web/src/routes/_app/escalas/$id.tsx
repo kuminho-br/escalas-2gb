@@ -78,6 +78,29 @@ function Situacao({ e }: { e: Escala }) {
   );
 }
 
+/** Um campo Sim ou Não da configuração da escala (6.173, 6.285): o grupo leva o rótulo do campo, o botão ligado fica cheio (como no mockup) e a ajuda vem embaixo. */
+function GrupoSimNao({ rotulo, valor, aoMudar, ajuda }: { rotulo: string; valor: boolean; aoMudar: (v: boolean) => void; ajuda: string }) {
+  return (
+    <div className="grid content-start gap-1.5 sm:col-span-2">
+      <Label>{rotulo}</Label>
+      <div role="group" aria-label={rotulo} className="inline-flex h-(--altura-controle) w-fit overflow-hidden rounded-controle border border-encaixe">
+        {([true, false] as const).map((v) => (
+          <button
+            key={String(v)}
+            type="button"
+            aria-pressed={valor === v}
+            onClick={() => aoMudar(v)}
+            className="min-w-18 border-r border-linha bg-superficie px-3.5 text-corpo font-medium text-tinta transition-colors last:border-r-0 hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-superficie"
+          >
+            {v ? 'Sim' : 'Não'}
+          </button>
+        ))}
+      </div>
+      <p className="text-apoio text-apagado">{ajuda}</p>
+    </div>
+  );
+}
+
 function Identificacao({ e }: { e: Escala }) {
   const queryClient = useQueryClient();
   const [nome, setNome] = useState(e.nome);
@@ -85,22 +108,24 @@ function Identificacao({ e }: { e: Escala }) {
   const [militaresDoc, setMilitares] = useState(e.militaresDoc);
   const [diasDoc, setDias] = useState(e.diasDoc);
   const [resumoPorMilitar, setResumo] = useState(e.resumoPorMilitar);
+  const [servicoNoPdf, setServicoNoPdf] = useState(e.servicoNoPdf);
   const [distribuicao, setDistribuicao] = useState(e.distribuicao);
   const [assinante, setAssinante] = useState<Assinante | null>(e.assinante);
   const [assinanteFuncao, setAssinanteFuncao] = useState(e.assinanteFuncao ?? '');
   const [aviso, setAviso] = useState<{ erro: boolean; texto: string } | null>(null);
-  const assinatura = () => JSON.stringify([nome.trim(), titulo.trim(), militaresDoc, diasDoc, resumoPorMilitar, distribuicao, assinante?.militarId ?? null, assinanteFuncao.trim() || null]);
+  const assinatura = () => JSON.stringify([nome.trim(), titulo.trim(), militaresDoc, diasDoc, resumoPorMilitar, servicoNoPdf, distribuicao, assinante?.militarId ?? null, assinanteFuncao.trim() || null]);
   // o último gravado (começa com o que veio do servidor): o que difere dele é alteração pendente
-  const [salvo, setSalvo] = useState(() => JSON.stringify([e.nome, e.titulo, e.militaresDoc, e.diasDoc, e.resumoPorMilitar, e.distribuicao, e.assinante?.militarId ?? null, e.assinanteFuncao?.trim() || null]));
+  const [salvo, setSalvo] = useState(() => JSON.stringify([e.nome, e.titulo, e.militaresDoc, e.diasDoc, e.resumoPorMilitar, e.servicoNoPdf, e.distribuicao, e.assinante?.militarId ?? null, e.assinanteFuncao?.trim() || null]));
   const sujo = assinatura() !== salvo;
   usePendencia('identificacao', sujo);
-  const doServidor = JSON.stringify([e.nome, e.titulo, e.militaresDoc, e.diasDoc, e.resumoPorMilitar, e.distribuicao, e.assinante?.militarId ?? null, e.assinanteFuncao?.trim() || null]);
+  const doServidor = JSON.stringify([e.nome, e.titulo, e.militaresDoc, e.diasDoc, e.resumoPorMilitar, e.servicoNoPdf, e.distribuicao, e.assinante?.militarId ?? null, e.assinanteFuncao?.trim() || null]);
   useSincronizar(doServidor, sujo, () => {
     setNome(e.nome);
     setTitulo(e.titulo);
     setMilitares(e.militaresDoc);
     setDias(e.diasDoc);
     setResumo(e.resumoPorMilitar);
+    setServicoNoPdf(e.servicoNoPdf);
     setDistribuicao(e.distribuicao);
     setAssinante(e.assinante);
     setAssinanteFuncao(e.assinanteFuncao ?? '');
@@ -112,7 +137,7 @@ function Identificacao({ e }: { e: Escala }) {
   async function gravar() {
     setAviso(null);
     try {
-      await editarEscala(e.id, { nome: nome.trim(), titulo: titulo.trim(), militaresDoc, diasDoc, resumoPorMilitar, distribuicao, assinanteId: assinante?.militarId ?? null, assinanteFuncao: assinanteFuncao.trim() || null });
+      await editarEscala(e.id, { nome: nome.trim(), titulo: titulo.trim(), militaresDoc, diasDoc, resumoPorMilitar, servicoNoPdf, distribuicao, assinanteId: assinante?.militarId ?? null, assinanteFuncao: assinanteFuncao.trim() || null });
       setSalvo(assinatura());
       atualizarEscalas(queryClient);
       setAviso({ erro: false, texto: 'Alterações salvas.' });
@@ -148,24 +173,8 @@ function Identificacao({ e }: { e: Escala }) {
               <option value="com_escalados">Só os dias com escalados</option>
             </Selecao>
           </div>
-          <div className="grid content-start gap-1.5 sm:col-span-2">
-            <Label>Resumo por militar no documento</Label>
-            {/* 6.173: Sim ou Não; o grupo leva o rótulo do campo, e o botão ligado fica cheio, como no mockup */}
-            <div role="group" aria-label="Resumo por militar no documento" className="inline-flex h-(--altura-controle) w-fit overflow-hidden rounded-controle border border-encaixe">
-              {([true, false] as const).map((v) => (
-                <button
-                  key={String(v)}
-                  type="button"
-                  aria-pressed={resumoPorMilitar === v}
-                  onClick={() => setResumo(v)}
-                  className="min-w-18 border-r border-linha bg-superficie px-3.5 text-corpo font-medium text-tinta transition-colors last:border-r-0 hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-superficie"
-                >
-                  {v ? 'Sim' : 'Não'}
-                </button>
-              ))}
-            </div>
-            <p className="text-apoio text-apagado">Depois da tabela, uma linha por militar escalado, com os serviços dele no mês.</p>
-          </div>
+          <GrupoSimNao rotulo="Resumo por militar no documento" valor={resumoPorMilitar} aoMudar={setResumo} ajuda="Depois da tabela, uma linha por militar escalado, com os serviços dele no mês." />
+          <GrupoSimNao rotulo="Informar o serviço do militar no PDF" valor={servicoNoPdf} aoMudar={setServicoNoPdf} ajuda="Acrescenta a coluna Serviço, depois da Matrícula, no PDF da escala e no da escala executada." />
           <div className="grid gap-1.5 sm:col-span-2">
             <Label htmlFor="es-distribuicao">Jeito de distribuir</Label>
             <Selecao id="es-distribuicao" value={distribuicao} onChange={(ev) => setDistribuicao(Distribuicao.parse(ev.target.value))}>
