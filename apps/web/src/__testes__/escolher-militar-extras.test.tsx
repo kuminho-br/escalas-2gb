@@ -183,6 +183,12 @@ describe('a barra segue o serviço da escolha (6.286)', () => {
     expect(largura(within(trocado).getByRole('img'))).toBe('25%');
   });
 
+  it('o máximo da barra só conta quem pode mostrar a barra daquele tipo: o PJES de quem só tem o Pronto não estica a de ninguém', async () => {
+    const { dialogo } = await abrirVaga({ aptos: [{ ...pessoa('pr', 'SOPRONTO', 7, { extrasDoMes: { pjes: 10 } }), servicos: [PRONTO] }, pessoa('so', 'SOJES', 8, pjes(2))], acumular: [], emChoque: [], fora: [] });
+    const linha = await within(dialogo).findByRole('button', { name: /SOJES/ });
+    expect(largura(within(linha).getByRole('img'))).toBe('100%');
+  });
+
   it('Acumulando num serviço de JES mostra a barra; acumulando no Pronto, só "Acumular"', async () => {
     const { dialogo } = await abrirVaga({
       aptos: [], emChoque: [], fora: [],

@@ -36,6 +36,11 @@ export function ItemEmChoque({ c, dataDaVaga, salvando, aoResolver, rotuloDoBota
     : `Já está em ${ch.servico} das ${textoHora(ch.inicio)} às ${textoHora(ch.fim)}${ch.data === dataDaVaga ? '' : ` do dia ${ch.data.slice(8)}/${ch.data.slice(5, 7)}`} (${[ch.escala, ch.unidadeSigla].filter(Boolean).join(', ')}).`;
   const barra = barraDoServico?.(s) ?? null;
   const botao = rotuloDoBotao ?? (ch.tipo === 'alocacao' ? `Tirar de ${ch.servico} e escalar aqui` : 'Tirar do expediente e escalar aqui');
+  const botaoDeResolver = (
+    <Button type="button" variant="secundario" size="sm" disabled={salvando} aria-label={`${botao}: ${c.posto} ${c.nomeGuerra}`} onClick={() => aoResolver(s)} className="justify-self-start">
+      {botao}
+    </Button>
+  );
   return (
     <li data-impede={impede ? '' : undefined} data-faixa-de-nota={marca ? '' : undefined} className={cn('grid gap-1.5', impede && 'rounded-md border border-alerta p-1.5 ring-2 ring-alerta')}>
       <Placa
@@ -47,16 +52,14 @@ export function ItemEmChoque({ c, dataDaVaga, salvando, aoResolver, rotuloDoBota
         nota={marca ? <NotaNaLista marca={marca} hoje={hoje()} noCartao /> : undefined}
       />
       {barra && POSICAO_DA_BARRA_NO_CHOQUE === 'linha' && <div className="text-tinta">{barra}</div>}
-      {/* a linha da ação: o botão (quando dá para resolver) e, à direita dele, a barra do mês (6.286); sem botão, a barra fica sozinha na linha, à direita */}
-      {(ch.podeResolver || (barra && POSICAO_DA_BARRA_NO_CHOQUE === 'botao')) && (
+      {/* a linha da ação (6.286): o botão (quando dá para resolver) e, à direita dele, a barra do mês; sem botão, a barra fica sozinha na linha, à direita. Sem barra, só o botão, como sempre foi (o Trocar) */}
+      {barra && POSICAO_DA_BARRA_NO_CHOQUE === 'botao' ? (
         <div data-linha-da-acao className="flex flex-wrap items-center justify-between gap-2">
-          {ch.podeResolver && (
-            <Button type="button" variant="secundario" size="sm" disabled={salvando} aria-label={`${botao}: ${c.posto} ${c.nomeGuerra}`} onClick={() => aoResolver(s)} className="justify-self-start">
-              {botao}
-            </Button>
-          )}
-          {barra && POSICAO_DA_BARRA_NO_CHOQUE === 'botao' && <span className="ml-auto text-tinta">{barra}</span>}
+          {ch.podeResolver && botaoDeResolver}
+          <span className="ml-auto text-tinta">{barra}</span>
         </div>
+      ) : (
+        ch.podeResolver && botaoDeResolver
       )}
     </li>
   );

@@ -18,10 +18,11 @@ export function extrasDaEscolha(extras: ExtrasDoMes | undefined, tipo: TipoExtra
   return { tipo, quantidade: extras[tipo] };
 }
 
-/** O máximo da barra é por tipo: o maior número de PJES entre os candidatos para as barras de PJES, e o maior de diárias para as de diárias. */
-export function maximosDosExtras(candidatos: { extrasDoMes?: ExtrasDoMes }[]): Record<TipoExtra, number> {
-  return {
-    pjes: Math.max(0, ...candidatos.map((c) => c.extrasDoMes?.pjes ?? 0)),
-    diaria: Math.max(0, ...candidatos.map((c) => c.extrasDoMes?.diaria ?? 0)),
-  };
+/**
+ * O máximo da barra é por tipo: o maior número de PJES entre os candidatos que podem mostrar uma barra de PJES, e o maior de diárias entre os de diárias. `tipos` são os tipos extras dos serviços que o candidato
+ * pode ter na escolha (sem o campo, vale o que veio em `extrasDoMes`): quem só tem o Pronto não estica a barra de ninguém.
+ */
+export function maximosDosExtras(candidatos: { extrasDoMes?: ExtrasDoMes; tipos?: TipoExtra[] }[]): Record<TipoExtra, number> {
+  const maior = (tipo: TipoExtra) => Math.max(0, ...candidatos.filter((c) => !c.tipos || c.tipos.includes(tipo)).map((c) => c.extrasDoMes?.[tipo] ?? 0));
+  return { pjes: maior('pjes'), diaria: maior('diaria') };
 }

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { mesPorExtenso, textoFaixa, textoHora, type Candidato, type CandidatoEmChoque } from 'contratos';
+import { mesPorExtenso, textoFaixa, textoHora, type Candidato, type CandidatoEmChoque, type TipoExtra } from 'contratos';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
@@ -113,7 +113,12 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   const daUnidade = aptos.filter(({ c }) => !c.externo);
   const externos = aptos.filter(({ c }) => c.externo);
   // 6.282 e 6.286: a barra da Grade (PJES ou diárias) entra no lugar do "Escolher" conforme o serviço da escolha, e não a vaga; o máximo é por tipo e vem de todos os candidatos da resposta (os quatro grupos, antes da chave e da busca)
-  const maximos = maximosDosExtras([...(candidatos.data?.aptos ?? []), ...(candidatos.data?.emChoque ?? []), ...(candidatos.data?.acumular ?? [])]);
+  const tiposDe = (servicos: { tipoExtra?: TipoExtra }[]) => servicos.flatMap((x) => (x.tipoExtra ? [x.tipoExtra] : []));
+  const maximos = maximosDosExtras([
+    ...(candidatos.data?.aptos ?? []).map((c) => ({ extrasDoMes: c.extrasDoMes, tipos: tiposDe([...c.servicos, ...(c.servicosSemVoluntariado ?? [])]) })),
+    ...(candidatos.data?.emChoque ?? []).map((c) => ({ extrasDoMes: c.extrasDoMes, tipos: tiposDe(c.servicos) })),
+    ...(candidatos.data?.acumular ?? []).map((c) => ({ extrasDoMes: c.extrasDoMes, tipos: tiposDe([c]) })),
+  ]);
   const barraDaEscolha = (escolha: EscolhaDosExtras | null) =>
     escolha ? <BarraComparativa valor={escolha.quantidade} maximo={maximos[escolha.tipo]} dica={dicaDosExtras(escolha, mes)} className="w-20 shrink-0" /> : null;
   const paraAcumular = (candidatos.data?.acumular ?? []).filter(visivel);
