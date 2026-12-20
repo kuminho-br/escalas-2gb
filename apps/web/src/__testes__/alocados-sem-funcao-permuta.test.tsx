@@ -53,9 +53,8 @@ describe('a permuta em "Alocados sem função" (6.138)', () => {
     expect(document.querySelectorAll('[data-selo-saiu]')).toHaveLength(1);
   });
 
-  // Review Focus 4: a placa da lista nunca é estreita (largura toda no celular, 14 rem a partir do sm) e não é o trecho de 55 px da linha do tempo: o "Saiu" fica ao lado do ⇄, e o ⇄ sozinho
-  // fica só para a placa que pede `servicoSoSeAmplo` (a da guarnição)
-  it('em espaço estreito a placa mostra só o "⇄": a da lista não é estreita, então a palavra fica, e a placa cabe na largura do celular', async () => {
+  // Review Focus 4: a placa da lista nunca é estreita (largura toda no celular, 14 rem a partir do sm): o "Saiu" fica ao lado do ⇄ (6.281: nenhuma placa esconde mais o "Saiu")
+  it('a placa da lista mostra a palavra "Saiu" e cabe na largura do celular', async () => {
     api(grupo([militar('MOURA', { permutaDe: { posto: 'SD', nomeGuerra: 'LIMA' } })]));
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await faixa();

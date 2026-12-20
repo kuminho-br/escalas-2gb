@@ -285,12 +285,11 @@ describe('efetivo por dia: a linha do tempo', () => {
     expect(within(alfa).getByText('Pronto').closest('[data-selo-servico]')).not.toBeNull();
   });
 
-  it('o trecho de um serviço que não é o Pronto traz o nome dele, só quando cabe', async () => {
+  it('o trecho de um serviço que não é o Pronto traz o nome dele, em largura nenhuma escondido (6.281)', async () => {
     api({ ...EFETIVO, guarnicoes: [guarnicao({ guarnicaoId: 'g7', nome: 'Bioma', ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[ocupado('CHARLIE', 480, 1200, undefined, JES)]] }] })] });
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const charlie = (await screen.findByRole('group', { name: 'SD CHARLIE, Auxiliar da Bioma, matrícula 100001-1' })).querySelector('[data-placa]') as HTMLElement;
-    expect(charlie).toHaveClass('@container');
-    expect(within(charlie).getByText('JES').closest('[data-linha]')).toHaveClass('hidden', '@min-[14rem]:flex');
+    expect(within(charlie).getByText('JES').closest('[data-linha]')).not.toHaveClass('hidden');
     expect(within(charlie).getByText('CHARLIE')).not.toHaveClass('hidden');
   });
 
@@ -311,12 +310,11 @@ describe('efetivo por dia: a linha do tempo', () => {
     expect(within(bravo).getByText('Pronto · 08h–20h')).toBeInTheDocument();
   });
 
-  it('o nome do militar nunca perde lugar: o trecho mede a própria largura e o nome quebra no meio da palavra, sem reticências (6.90)', async () => {
+  it('o nome do militar nunca perde lugar: o nome quebra no meio da palavra, sem reticências (6.90)', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
-    expect(alfa).toHaveClass('@container');
-    // 6.112: o nome quebra entre as palavras, na linha dele, e o serviço do trecho estreito não toma o lugar dele (só aparece com 14 rem)
+    // 6.112: o nome quebra entre as palavras, na linha dele; 6.281: o serviço do trecho não some, a placa ganha largura
     expect(within(alfa).getByText('ALFA')).not.toHaveClass('truncate');
     expect(within(alfa).getByText('ALFA')).toHaveClass('break-words', 'basis-full');
     expect(within(alfa).getByText('ALFA')).not.toHaveClass('hidden');
@@ -359,13 +357,14 @@ describe('efetivo por dia: a linha do tempo', () => {
     expect(vagaDoAco).toHaveClass('hover:border-solid');
   });
 
-  it('na vaga, o horário também só aparece quando cabe, e a palavra "vaga" fica', async () => {
+  it('na vaga, a palavra "vaga" e o horário aparecem sempre, e quebram a linha em vez de sumir (6.281)', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const vagaDoAco = await screen.findByRole('button', { name: 'Motorista: vaga 20h–08h' });
-    expect(vagaDoAco).toHaveClass('@container');
     expect(within(vagaDoAco).getByText('vaga')).not.toHaveClass('hidden');
-    expect(within(vagaDoAco).getByText('20h–08h')).toHaveClass('hidden', '@min-[8rem]:inline');
+    expect(within(vagaDoAco).getByText('vaga')).not.toHaveClass('truncate');
+    expect(within(vagaDoAco).getByText('20h–08h')).not.toHaveClass('hidden');
+    expect(vagaDoAco).toHaveClass('flex-wrap');
   });
 
   it('a vaga do dia todo se chama "00h–24h"', async () => {
@@ -406,8 +405,8 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     expect(linhaDaMatricula).not.toContainElement(linhaDoNome);
     expect(linhaDoNome).toHaveClass('order-4', 'basis-full');
     expect(linhaDaMatricula).toHaveClass('order-5', 'basis-full');
-    // o serviço (JES) não ocupa linha no trecho estreito
-    expect(within(placa).getByText('JES').closest('[data-linha]')).toHaveClass('hidden');
+    // 6.281: o serviço (JES) aparece em largura nenhuma
+    expect(within(placa).getByText('JES').closest('[data-linha]')).not.toHaveClass('hidden');
   });
 
   // 6.97: nenhum dado fica escondido; a matrícula aparece em qualquer largura do trecho (antes sumia abaixo de 9rem e ficava só na dica)

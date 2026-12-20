@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Etiqueta } from '@/componentes/ui/etiqueta';
 import { cn } from '@/lib/utils';
 
@@ -12,11 +12,11 @@ export const textoDoContador = (faltam: number) => (faltam === 1 ? 'Falta 1' : `
  * falta, ou o visto cinza de "Completa" (que o leitor de tela lê). `faltam` ausente = sem estado (a linha do tempo do Efetivo por dia não conta vagas).
  * `frases` é o que falta, por extenso, para o nome acessível e a dica da etiqueta; `rotulo` faz do cartão uma região nomeada.
  */
-export function CartaoDaGuarnicao({ nome, viatura, faltam, frases, rotulo, nivel = 4, selo, naCabeca, children }: { nome: string; /** Um selo no começo do cabeçalho, antes do nome (6.90: a ordem na meta do dia no Efetivo por dia); sem ele, o cartão é o de sempre. */ selo?: ReactNode; viatura?: string | null; faltam?: number; frases?: string; rotulo?: string; nivel?: 2 | 4; naCabeca?: ReactNode; children: ReactNode }) {
+export function CartaoDaGuarnicao({ nome, viatura, faltam, frases, rotulo, nivel = 4, selo, naCabeca, className, style, children }: { nome: string; /** Um selo no começo do cabeçalho, antes do nome (6.90: a ordem na meta do dia no Efetivo por dia); sem ele, o cartão é o de sempre. */ selo?: ReactNode; viatura?: string | null; faltam?: number; frases?: string; rotulo?: string; nivel?: 2 | 4; naCabeca?: ReactNode; /** 6.281: o cartão do Efetivo do dia ocupa mais colunas da grade */ className?: string; style?: CSSProperties; children: ReactNode }) {
   const Raiz = rotulo ? 'section' : 'div';
   const Titulo = nivel === 2 ? 'h2' : 'h4';
   return (
-    <Raiz data-cartao aria-label={rotulo} className="@container grid content-start gap-2 rounded-superficie border border-linha bg-superficie p-3 pb-3.5">
+    <Raiz data-cartao aria-label={rotulo} className={cn('@container grid content-start gap-2 rounded-superficie border border-linha bg-superficie p-3 pb-3.5', className)} style={style}>
       <header className="flex flex-wrap items-start gap-x-2 gap-y-1">
         {selo}
         {/* com o selo (6.90) o nome tem uma largura mínima: sem ela os botões da meta o espremem no celular em vez de ir para a linha de baixo */}
