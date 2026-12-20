@@ -65,17 +65,17 @@ const vindaDe = (vem: string, t: TrechoNoEfetivo) => `${textoDaVinda(vem)}, até
 function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao: FuncaoNoEfetivo; t: TrechoNoEfetivo; coluna: number; acoes: AcoesDaLinha }) {
   const { pego } = useDarFuncao();
   const estilo = { gridColumn: String(coluna) };
-  // o trecho mede a própria largura (container query): o horário e a etiqueta só aparecem quando cabem ao lado do nome, que nunca cede lugar a eles
-  const base = '@container flex h-full w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-controle px-1.5 text-left focus-visible:z-20';
+  // 6.281: nada some em largura nenhuma: o painel ganha colunas (ou rola) até a placa caber, e a vaga quebra o texto em vez de cortá-lo
+  const base = 'flex h-full w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-controle px-1.5 text-left focus-visible:z-20';
   // 6.134: a vaga opcional (do mínimo ao máximo) é tracejada e nunca é obrigatória; a linha fina da função sem limite só existe para quem solta ou clica (a unidade só de consulta nem a vê)
   const opcional = t.opcional;
   const obrigatoria = !opcional;
   const marca = { 'data-vaga': '', 'data-obrigatoria': obrigatoria ? '' : undefined, 'data-opcional': opcional ? '' : undefined, 'data-linha-fina': opcional === 'linha' ? '' : undefined };
   if (!t.ocupante && acoes.soLeitura) {
     return (
-      <div role="group" aria-label={nomeDoTrecho(funcao.funcao, t)} {...marca} className={cn(base, classeDoEncaixe(obrigatoria), 'pl-2 text-apoio hover:border-dashed')} style={estilo}>
-        <span className="truncate">{opcional ? 'Vaga opcional' : 'vaga'}</span>
-        <span className="hidden shrink-0 text-apoio opacity-80 @min-[8rem]:inline">{faixa(t)}</span>
+      <div role="group" aria-label={nomeDoTrecho(funcao.funcao, t)} {...marca} className={cn(base, classeDoEncaixe(obrigatoria), 'flex-wrap content-center py-0.5 pl-2 text-apoio hover:border-dashed')} style={estilo}>
+        <span className="min-w-0 break-words">{opcional ? 'Vaga opcional' : 'vaga'}</span>
+        <span className="text-apoio opacity-80">{faixa(t)}</span>
       </div>
     );
   }
@@ -94,18 +94,18 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
         {...marca}
         // a vaga obrigatória é a falta (até o mínimo); a opcional (6.134) e a linha fina da função sem limite não são falta
         // o mesmo desenho das vagas vazias da Escala do mês; sem estilo de cor: a cor de serviço é de quem já está escalado
-        className={cn(base, classeDoEncaixe(obrigatoria), 'pl-2 text-apoio')}
+        className={cn(base, classeDoEncaixe(obrigatoria), 'flex-wrap content-center py-0.5 pl-2 text-apoio')}
         style={comoAlvo ? undefined : estilo}
       >
         {opcional === 'linha' ? (
           <>
             <Plus aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
-            <span className="truncate">solte aqui para pôr mais um</span>
+            <span className="min-w-0 break-words">solte aqui para pôr mais um</span>
           </>
         ) : (
           <>
-            <span className="truncate">{opcional ? 'Vaga opcional' : 'vaga'}</span>
-            <span className="hidden shrink-0 text-apoio opacity-80 @min-[8rem]:inline">{faixa(t)}</span>
+            <span className="min-w-0 break-words">{opcional ? 'Vaga opcional' : 'vaga'}</span>
+            <span className="text-apoio opacity-80">{faixa(t)}</span>
           </>
         )}
       </button>
@@ -204,7 +204,6 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
         servico={{ nome: o.servico.nome, cor: o.servico.cor }}
         matricula={o.matricula}
         horarioEmbaixo={mostrarHorario ? dicaDoTrecho(t) : undefined}
-        servicoSoSeAmplo
         aoClicar={aoClicar}
         role={acoes.soLeitura ? 'group' : undefined}
         rotuloAcessivel={pegavel ? undefined : nomeDoTrecho(funcao.funcao, t)}
@@ -302,7 +301,7 @@ export function LinhaDoTempoDaGuarnicao({ g, janela, acoes = {} }: { g: Guarnica
           <div key={`${f.funcaoId}|${i}`} className="grid gap-x-3 sm:grid-cols-[6rem_1fr] sm:items-center">
             {i === 0 ? (
               <div className="min-w-0 text-sm text-apagado">
-                <span data-funcao className="block truncate">{f.funcao}</span>
+                <span data-funcao className="block break-words [overflow-wrap:anywhere]">{f.funcao}</span>
                 {conta && <span data-conta className="block text-apoio">{conta}</span>}
               </div>
             ) : (
