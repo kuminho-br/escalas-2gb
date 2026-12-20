@@ -97,7 +97,7 @@ export async function opcoesDeTroca(c: Consulta, alocacaoId: string, quem?: { us
   if (!a) return null;
   // o expediente lançado pela pré-escala não tem escala (nem vaga): não há por quem trocar nem para onde ir
   if (!a.escala_id) return { livres: { aptos: [], emChoque: [], fora: [], acumular: [] }, escalados: [], vagas: [] };
-  const todos = await avaliarCandidatos(c, { escalaId: a.escala_id, unidadeId: a.unidade_id, data: a.data, inicio: a.inicio, fim: a.fim, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id }, quem);
+  const todos = await avaliarCandidatos(c, { escalaId: a.escala_id, unidadeId: a.unidade_id, data: a.data, inicio: a.inicio, fim: a.fim, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id }, quem, { semExtras: true });
   // o próprio militar está "já escalado neste horário": sai das listas e da contagem dos que ficaram de fora
   const livres: Candidatos = {
     aptos: todos.aptos.filter((x) => x.militarId !== a.militar_id),

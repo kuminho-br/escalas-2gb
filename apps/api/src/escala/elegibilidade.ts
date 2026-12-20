@@ -430,19 +430,21 @@ async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avali
 }
 
 /** Os que podem ocupar a vaga (a própria unidade antes do alcance, o Pronto antes do Adm, depois por posto e antiguidade), os que podem acumulá-la e quantos ficaram de fora, por motivo. */
-export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: { usuarioId: string; hoje: string }): Promise<Candidatos> {
+export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: { usuarioId: string; hoje: string }, opcoes: { /** o "Trocar militar" (6.174.1) não tem a barra: sem a contagem do mês (6.282) e sem a ordem por ela */ semExtras?: boolean } = {}): Promise<Candidatos> {
   const memo = novoMemoDoPedido();
   const { turnos, avaliados } = await avaliarFaixa(c, v, undefined, { memo, equipeDoDia: novosCiclosLidos() });
   const acumulando = v.guarnicaoId && v.funcaoId ? await quemPodeAcumular(c, v, avaliados, memo) : [];
   const idsAcumulando = new Set(acumulando.map((x) => x.a.candidato.militarId));
   // 6.282: numa vaga só de PJES ou só de Diária, quantos desse tipo cada um já tirou no mês (uma consulta só): quem tirou menos vem primeiro, e no empate vale a ordem de antes
-  const tipoExtra = tipoExtraDaFaixa(turnos);
+  const tipoExtra = opcoes.semExtras ? null : tipoExtraDaFaixa(turnos);
   const tirados = tipoExtra ? await extrasDoMesDe(c, [...new Set([...avaliados.map((a) => a.candidato.militarId), ...idsAcumulando])], v.data.slice(0, 7), tipoExtra) : null;
   const conta = (militarId: string) => tirados?.get(militarId) ?? 0;
   // quem já está no turno sem guarnição vem primeiro (6.40); depois a própria unidade (e os trazidos) antes do alcance (6.95), o Pronto antes do Adm, por posto e antiguidade
   const ordem = (x: Avaliado, y: Avaliado) =>
     Number(!!y.noTurno) - Number(!!x.noTurno) || Number(x.origem === 'alcance') - Number(y.origem === 'alcance') || Number(x.candidato.jornada === 'adm') - Number(y.candidato.jornada === 'adm') || porAntiguidade(x, y);
-  const ordemComExtras = (x: Avaliado, y: Avaliado) => (tirados ? conta(x.candidato.militarId) - conta(y.candidato.militarId) : 0) || ordem(x, y);
+  // quem já está no turno sem função tem a alocação do próprio turno na conta do mês (a Grade a conta), mas escolhê-lo só a move: na ordem ela não pesa contra ele
+  const contaNaOrdem = (a: Avaliado) => conta(a.candidato.militarId) - (a.noTurno ? 1 : 0);
+  const ordemComExtras = (x: Avaliado, y: Avaliado) => (tirados ? contaNaOrdem(x) - contaNaOrdem(y) : 0) || ordem(x, y);
   const comServicos = (a: Avaliado, motivo: string | null): Candidato => ({
     ...a.candidato,
     ...(a.noTurno ? { noTurno: { alocacaoId: a.noTurno.alocacaoId } } : {}),

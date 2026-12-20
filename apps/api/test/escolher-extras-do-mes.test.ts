@@ -72,7 +72,9 @@ beforeAll(async () => {
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${MES}`, { itens: [{ guarnicaoId: abt, ...FAIXA.JES }] })).status).toBe(200);
   posto = await inserir(api.banco, 'posto_grad', { sigla: 'SD-X', nome: 'Soldado X', ordem: 930 });
   // a antiguidade é a ordem de hoje no empate: COSTA é mais antigo que LIMA, que é mais antigo que SOUZA
-  for (const [i, n] of ['COSTA', 'LIMA', 'SOUZA', 'MOURA', 'CHOQ0', 'CHOQ2', 'ACUM0', 'ACUM2'].entries()) await criarMilitar(n, i + 1);
+  for (const [i, n] of ['COSTA', 'LIMA', 'SOUZA', 'MOURA', 'CHOQ0', 'CHOQ2', 'ACUM0', 'ACUM2', 'NOTURNO'].entries()) await criarMilitar(n, i + 1);
+  // quem a pré-escala pôs no turno de PJES, sem função (6.40): escolhê-lo só move essa alocação, que a Grade já conta, mas na ordem ela não pesa contra ele
+  await inserir(api.banco, 'alocacao', { militar_id: militar.NOTURNO, escala_id: escala, servico_id: servico.JES!.id, turno_id: servico.JES!.turno, data: D, origem: 'pre_escala' });
   // PJES do mês: SOUZA 3 (2 na outra unidade), LIMA 1, COSTA 0 e MOURA 1; as diárias: SOUZA 2 (1 na outra), LIMA 1, COSTA 0 e MOURA 1
   await tirou('SOUZA', servico.JES!, [3]);
   await tirou('SOUZA', servico.JESFora!, [5, 6], true);
@@ -107,6 +109,19 @@ describe('a contagem do mês nos candidatos de uma vaga de PJES ou de Diária (6
     for (const n of ['SOUZA', 'LIMA', 'COSTA', 'MOURA']) {
       expect(extras(r)[n]!.quantidade, n).toBe(grade.find((l) => l.militarId === militar[n])!.pjes);
     }
+  });
+
+  it('quem já está no turno (noTurno) tem a alocação do próprio turno descontada na ordem, e a barra mostra o número da Grade', async () => {
+    const r = await avaliarCandidatos(api.banco, vaga(FAIXA.JES));
+    // NOTURNO tem 1 PJES no mês (o do turno, que escolher só move): na ordem vale 0 e, com o noTurno vindo primeiro no empate, ele abre a lista; a barra segue 1, como a Grade
+    expect(nomes(r).filter((n) => ['SOUZA', 'LIMA', 'COSTA', 'MOURA', 'NOTURNO'].includes(n))).toEqual(['NOTURNO', 'COSTA', 'LIMA', 'MOURA', 'SOUZA']);
+    expect(extras(r).NOTURNO).toEqual({ tipo: 'pjes', quantidade: 1 });
+  });
+
+  it('o Trocar militar não leva a contagem nem a ordem por ela (a tela dele não tem a barra)', async () => {
+    const r = await avaliarCandidatos(api.banco, vaga(FAIXA.JES), undefined, { semExtras: true });
+    expect(r.aptos.every((a) => a.extrasDoMes === undefined)).toBe(true);
+    expect(r.emChoque.every((a) => a.extrasDoMes === undefined)).toBe(true);
   });
 
   it('numa vaga de Diária conta as diárias', async () => {

@@ -140,13 +140,16 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
           type="button"
           disabled={salvando}
           data-faixa-de-nota={marca ? '' : undefined}
-          // 6.282: com a barra no lugar do "Escolher", o nome acessível diz quem e quantos ("Escolher SOUZA, tirou 3 PJES"); "Escalar mesmo assim" (6.253) continua na frente
-          aria-label={c.extrasDoMes ? `${mesmoAssimAqui ? 'Escalar mesmo assim: ' : 'Escolher '}${c.nomeGuerra}, ${falaDosExtras(c.extrasDoMes)}, matrícula ${c.matricula}` : undefined}
           onClick={() => void escolher(c.militarId, turnoId, `${c.posto} ${c.nomeGuerra}`)}
           className={cn('flex w-full min-w-0 flex-wrap items-baseline gap-x-2 rounded-md border border-linha px-3 py-2 text-left hover:bg-accent disabled:opacity-60', marca && FAIXA_DE_NOTA_NO_CARTAO, comEtiqueta && 'pr-32')}
         >
           {/* o cartão diz "Escolher"; o leitor de tela ouve "Escalar mesmo assim" na frente do resto (a matrícula, a equipe, a nota), que continua sendo lido */}
-          {mesmoAssimAqui && <span className="sr-only">Escalar mesmo assim: </span>}
+          {/* 6.282: com a barra no lugar do "Escolher", o nome acessível começa por quem e quantos ("Escolher SOUZA, tirou 3 PJES") e segue com o resto, que continua sendo lido (a unidade, o "No turno", a equipe, a nota) */}
+          {c.extrasDoMes ? (
+            <span className="sr-only">{mesmoAssimAqui ? 'Escalar mesmo assim: ' : 'Escolher '}{c.nomeGuerra}, {falaDosExtras(c.extrasDoMes)}. </span>
+          ) : (
+            mesmoAssimAqui && <span className="sr-only">Escalar mesmo assim: </span>
+          )}
           <span className="text-xs text-apagado">{c.posto}</span>
           <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
           {c.unidade && <span className="text-xs font-semibold text-apagado">{c.unidade}</span>}
@@ -216,12 +219,15 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
                       type="button"
                       disabled={salvando}
                       data-faixa-de-nota={marcas[c.militarId] ? '' : undefined}
-                      aria-label={c.extrasDoMes ? `${mesmoAssim ? 'Acumular mesmo assim: ' : 'Acumular '}${c.nomeGuerra}, ${falaDosExtras(c.extrasDoMes)}, matrícula ${c.matricula}` : undefined}
                       onClick={() => void acumulando(c.alocacaoId)}
                       className={cn('flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border border-linha px-3 py-2 text-left hover:bg-accent disabled:opacity-60', marcas[c.militarId] && FAIXA_DE_NOTA_NO_CARTAO)}
                     >
                       {/* 6.260: o cartão diz "Acumular"; o nome acessível segue "Acumular mesmo assim" (quem não marcou o voluntariado), na frente do resto, como no "Escolher" (6.253) */}
-                      {mesmoAssim && <span className="sr-only">Acumular mesmo assim: </span>}
+                      {c.extrasDoMes ? (
+                        <span className="sr-only">{mesmoAssim ? 'Acumular mesmo assim: ' : 'Acumular '}{c.nomeGuerra}, {falaDosExtras(c.extrasDoMes)}. </span>
+                      ) : (
+                        mesmoAssim && <span className="sr-only">Acumular mesmo assim: </span>
+                      )}
                       <span className="text-xs text-apagado">{c.posto}</span>
                       <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
                       <span className="text-xs text-apagado">{c.matricula}</span>

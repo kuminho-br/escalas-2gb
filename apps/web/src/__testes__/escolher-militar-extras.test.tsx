@@ -89,7 +89,10 @@ describe('a barra de PJES ou de diárias no lugar do "Escolher" (6.282)', () => 
 
   it('o nome acessível da linha diz quem e quantos', async () => {
     const { dialogo } = await abrirVaga(DE_PJES);
-    expect(await within(dialogo).findByRole('button', { name: /^Escolher SOUZA, tirou 3 PJES/ })).toBeInTheDocument();
+    const linha = await within(dialogo).findByRole('button', { name: /^Escolher SOUZA, tirou 3 PJES/ });
+    // o resto continua sendo lido depois: a matrícula e a equipe
+    expect(linha.textContent).toContain('100004-4');
+    expect(linha.textContent).toContain('Alfa');
   });
 
   it('todos com zero: as barras vazias e o número 0', async () => {
@@ -112,6 +115,12 @@ describe('a barra de PJES ou de diárias no lugar do "Escolher" (6.282)', () => 
     expect(within(acumulando.getByRole('button', { name: /ACUMZERO/ })).getByText('Acumular')).toBeInTheDocument();
     const choque = aba(dialogo, 'Em choque');
     expect(choque.getByRole('img', { name: `Tirou 2 PJES em ${nomeDoMes(MES)}` })).toBeInTheDocument();
+  });
+
+  it('quem não marcou o voluntariado: "Escalar mesmo assim" continua na frente do nome acessível, com os extras', async () => {
+    const { dialogo } = await abrirVaga({ consideraVoluntariado: true, aptos: [pessoa('dantas', 'DANTAS', 3, { voluntario: false, ...pjes(2) })], acumular: [], emChoque: [], fora: [] });
+    await userEvent.click(await within(dialogo).findByRole('checkbox', { name: 'Marcaram o voluntariado neste horário' }));
+    expect(await within(dialogo).findByRole('button', { name: /^Escalar mesmo assim: DANTAS, tirou 2 PJES/ })).toBeInTheDocument();
   });
 
   it('sem extrasDoMes a linha é a de hoje: "Escolher" e nenhuma barra', async () => {

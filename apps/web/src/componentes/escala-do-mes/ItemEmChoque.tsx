@@ -34,7 +34,7 @@ export function ItemEmChoque({ c, dataDaVaga, salvando, aoResolver, rotuloDoBota
       <Placa
         patente={c.posto} nome={c.nomeGuerra} matricula={c.matricula} estado="choque" choque={frase}
         antesDaMatricula={c.saldos ? <CotaDeSaldo feitos={c.saldos.feitos} total={c.saldos.total} /> : undefined}
-        extra={c.unidade || barra ? <span className="flex flex-wrap items-center gap-x-2">{c.unidade && <span className="font-semibold">{c.unidade}</span>}{barra && <span className="ml-auto">{barra}</span>}</span> : undefined}
+        extra={c.unidade || barra ? <span className="flex flex-wrap items-center gap-x-2">{c.unidade && <span className="font-semibold">{c.unidade}</span>}{barra && <span className="ml-auto text-tinta">{barra}</span>}</span> : undefined}
         // a faixa da placa (a do serviço, em cinza) vira a do vinho da nota, e a nota entra na placa (6.253)
         className={marca ? '[&>[data-faixa-servico]]:bg-vinho-texto' : undefined}
         nota={marca ? <NotaNaLista marca={marca} hoje={hoje()} noCartao /> : undefined}
