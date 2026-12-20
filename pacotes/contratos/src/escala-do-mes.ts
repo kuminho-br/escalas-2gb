@@ -199,8 +199,13 @@ export type EstadoDaEscala = z.infer<typeof EstadoDaEscala>;
 /** `emRetificacao`: só verdadeiro em publicada ou retificada ("Escala em retificação"); `em` e `por` (ex.: "SD FULANO") são da última passagem de estado, nulos no rascunho. */
 export type EstadoDoMes = { estado: EstadoDaEscala; emRetificacao: boolean; em: string | null; por: string | null };
 
-/** 6.282: quantos serviços do tipo da vaga (PJES ou Diária) o candidato já tirou no mês, em qualquer escala e unidade; só nas vagas em que todos os turnos são de um tipo extra */
-export type ExtrasDoMes = { tipo: 'pjes' | 'diaria'; quantidade: number };
+/** 6.286: os tipos extras (os serviços que a Grade conta à parte): PJES e Diária */
+export type TipoExtra = 'pjes' | 'diaria';
+/**
+ * 6.282 e 6.286: quantos PJES (`pjes`) e quantas diárias (`diaria`) o candidato já tirou no mês, em qualquer escala e unidade, como a linha da Grade. Um tipo vem só se a faixa tem um turno dele (e vale 0 quando
+ * ele não tirou nenhum). A barra do cartão é a do tipo do serviço da escolha (`servicos[].tipoExtra`).
+ */
+export type ExtrasDoMes = { pjes?: number; diaria?: number };
 
 export type Candidato = {
   militarId: string;
@@ -213,7 +218,7 @@ export type Candidato = {
   unidade?: string;
   /** só no militar do Adm: a cota de saldo do mês, a barra na frente da matrícula */
   saldos?: SaldosDoMes;
-  /** 6.282: numa vaga só de PJES ou só de Diária, quantos desse tipo ele já tirou no mês: a barra no lugar do "Escolher"; quem tirou menos vem primeiro em cada grupo */
+  /** 6.282 e 6.286: os PJES e as diárias do mês nos tipos extras da faixa: a barra no lugar do "Escolher", do tipo do serviço escolhido; quem tirou menos vem primeiro só quando a faixa é toda de um tipo extra */
   extrasDoMes?: ExtrasDoMes;
   /** a pré-escala o pôs no turno sem guarnição (6.40): escolhê-lo para a vaga MOVE a alocação dele (`alocacaoId`) para ela, em vez de criar outra */
   noTurno?: { alocacaoId: string };
@@ -222,12 +227,12 @@ export type Candidato = {
   /** só em quem não marcou o voluntariado neste horário, numa vaga de serviço que considera o voluntariado (6.174): `servicos` traz os serviços em que só falta isso; sem o campo, marcou (ou o serviço não considera) */
   voluntario?: false;
   /** serviços da escala em que ele pode entrar nesta faixa, na ordem da escala */
-  servicos: { servicoId: string; turnoId: string; nome: string; /** a cor do cadastro do serviço (6.260): a etiqueta na placa */ cor?: string }[];
+  servicos: { servicoId: string; turnoId: string; nome: string; /** a cor do cadastro do serviço (6.260): a etiqueta na placa */ cor?: string; /** 6.286: só quando o serviço é PJES ou Diária: a barra do cartão é a desse tipo */ tipoExtra?: TipoExtra }[];
   /**
    * Só em quem já é livre em algum serviço (`servicos`) e tem também turnos em que só falta o voluntariado (6.221): o militar do Pronto, que não considera o voluntariado, e o JES, que considera. Com a chave
    * "Marcaram o voluntariado" desmarcada, a tela o mostra também nesses (o JES com "Escalar mesmo assim"); com ela marcada, vale só `servicos`. Sem o campo, não há esses turnos.
    */
-  servicosSemVoluntariado?: { servicoId: string; turnoId: string; nome: string; cor?: string }[];
+  servicosSemVoluntariado?: { servicoId: string; turnoId: string; nome: string; cor?: string; tipoExtra?: TipoExtra }[];
 };
 
 /**
@@ -260,7 +265,7 @@ export type ChoqueDoCandidato =
   | { tipo: 'expediente'; data: string; podeResolver: boolean };
 
 /** Quem só não pode porque choca: cada serviço da faixa em que o choque acontece traz o seu choque (o Saldo pode tirar do expediente; o Pronto, não). */
-export type CandidatoEmChoque = Omit<Candidato, 'servicos'> & { servicos: { servicoId: string; turnoId: string; nome: string; cor?: string; choque: ChoqueDoCandidato }[] };
+export type CandidatoEmChoque = Omit<Candidato, 'servicos'> & { servicos: { servicoId: string; turnoId: string; nome: string; cor?: string; tipoExtra?: TipoExtra; choque: ChoqueDoCandidato }[] };
 
 export type Candidatos = {
   aptos: Candidato[];
@@ -268,7 +273,7 @@ export type Candidatos = {
   emChoque: CandidatoEmChoque[];
   fora: { motivo: string; quantidade: number }[];
   /** já escalados nesta faixa, com guarnição e função, que cumprem os requisitos desta vaga; `vaga` = a vaga que já ocupam; `voluntario: false`: não marcaram o horário (6.174) */
-  acumular: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; matricula: string; vaga: string; voluntario?: false; extrasDoMes?: ExtrasDoMes }[];
+  acumular: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; matricula: string; vaga: string; voluntario?: false; extrasDoMes?: ExtrasDoMes; /** 6.286: o tipo do turno da alocação que ele já tem na faixa (é nela que acumula): a barra do Acumulando */ tipoExtra?: TipoExtra }[];
   /** algum serviço da faixa considera o voluntariado (6.174): a tela mostra a chave "Marcaram o voluntariado neste horário"; sem o campo, não há chave e todos aparecem. Quem não marcou vem com `voluntario: false` nos quatro grupos (RN-48). */
   consideraVoluntariado?: true;
 };

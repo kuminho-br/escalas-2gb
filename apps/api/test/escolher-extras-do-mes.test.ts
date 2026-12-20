@@ -1,4 +1,5 @@
 import { type Candidatos } from 'contratos';
+import type { Consulta } from '../src/banco/banco.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { noPedido } from '../src/banco/medidor.ts';
 import { avaliarCandidatos } from '../src/escala/elegibilidade.ts';
@@ -7,8 +8,8 @@ import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { equipePadrao, inserir, situacaoDoMilitar, soAlfaNoCiclo } from './banco-teste.ts';
 import { fixarHoje } from './relogio-fixo.ts';
 
-// 6.282 (item 240): numa vaga só de PJES ou só de Diária, cada candidato leva quantos serviços desse tipo já tirou no mês (em qualquer escala e unidade, como a linha da Grade), e quem tirou menos vem primeiro,
-// dentro de cada grupo. Nas vagas do ordinário e na faixa mista nada muda. Cenário fictício (dezembro de 2026): a seção com o Pronto (08h–20h), o JES (PJES, 09h–17h), o Bioma (diária, 08h–16h) e o "Misto"
+// 6.282 (item 240) e 6.286: cada candidato leva quantos PJES e quantas diárias já tirou no mês (em qualquer escala e unidade, como a linha da Grade) dos tipos extras que a faixa tem, e cada serviço da escolha
+// leva o tipo dele (`tipoExtra`). Quem tirou menos vem primeiro só quando a faixa é toda de um tipo extra, dentro de cada grupo. Cenário fictício (dezembro de 2026): a seção com o Pronto (08h–20h), o JES (PJES, 09h–17h), o Bioma (diária, 08h–16h) e o "Misto"
 // (ordinário, 09h–17h, no mesmo horário do JES); a "2ª SB" tem o JES dela.
 fixarHoje('2026-12-17');
 const MES = '2026-12';
@@ -47,6 +48,7 @@ async function tirou(nome: string, s: { id: string; turno: string }, dias: numbe
 }
 const vaga = (faixa: { inicio: string; fim: string }, data = D) => ({ escalaId: escala, unidadeId: api.ids.secao, data, ...faixa, guarnicaoId: abt, funcaoId: combatente });
 const extras = (c: Candidatos) => Object.fromEntries(c.aptos.map((a) => [a.nomeGuerra, a.extrasDoMes]));
+const servicosDe = (c: Candidatos, nome: string) => c.aptos.find((a) => a.nomeGuerra === nome)!.servicos.map((x) => [x.nome, (x as { tipoExtra?: string }).tipoExtra]);
 const nomes = (c: Candidatos) => c.aptos.map((a) => a.nomeGuerra);
 
 beforeAll(async () => {
@@ -100,14 +102,16 @@ afterAll(async () => {
 describe('a contagem do mês nos candidatos de uma vaga de PJES ou de Diária (6.282)', () => {
   it('numa vaga de PJES cada candidato leva extrasDoMes com os PJES do mês, em qualquer unidade', async () => {
     const r = await avaliarCandidatos(api.banco, vaga(FAIXA.JES));
-    expect(extras(r)).toMatchObject({ SOUZA: { tipo: 'pjes', quantidade: 3 }, LIMA: { tipo: 'pjes', quantidade: 1 }, COSTA: { tipo: 'pjes', quantidade: 0 }, MOURA: { tipo: 'pjes', quantidade: 1 } });
+    expect(extras(r)).toMatchObject({ SOUZA: { pjes: 3 }, LIMA: { pjes: 1 }, COSTA: { pjes: 0 }, MOURA: { pjes: 1 } });
+    expect(extras(r).SOUZA).not.toHaveProperty('diaria');
+    expect(servicosDe(r, 'SOUZA')).toEqual([['JES', 'pjes']]);
   });
 
   it('a contagem é igual à da linha da Grade do mês', async () => {
     const r = await avaliarCandidatos(api.banco, vaga(FAIXA.JES));
     const grade = (await montarGradeDoMes(api.banco, api.ids.secao, MES)).grupos.flatMap((g) => g.linhas);
     for (const n of ['SOUZA', 'LIMA', 'COSTA', 'MOURA']) {
-      expect(extras(r)[n]!.quantidade, n).toBe(grade.find((l) => l.militarId === militar[n])!.pjes);
+      expect(extras(r)[n]!.pjes, n).toBe(grade.find((l) => l.militarId === militar[n])!.pjes);
     }
   });
 
@@ -115,7 +119,7 @@ describe('a contagem do mês nos candidatos de uma vaga de PJES ou de Diária (6
     const r = await avaliarCandidatos(api.banco, vaga(FAIXA.JES));
     // NOTURNO tem 1 PJES no mês (o do turno, que escolher só move): na ordem vale 0 e, com o noTurno vindo primeiro no empate, ele abre a lista; a barra segue 1, como a Grade
     expect(nomes(r).filter((n) => ['SOUZA', 'LIMA', 'COSTA', 'MOURA', 'NOTURNO'].includes(n))).toEqual(['NOTURNO', 'COSTA', 'LIMA', 'MOURA', 'SOUZA']);
-    expect(extras(r).NOTURNO).toEqual({ tipo: 'pjes', quantidade: 1 });
+    expect(extras(r).NOTURNO).toEqual({ pjes: 1 });
   });
 
   it('o Trocar militar não leva a contagem nem a ordem por ela (a tela dele não tem a barra)', async () => {
@@ -126,9 +130,10 @@ describe('a contagem do mês nos candidatos de uma vaga de PJES ou de Diária (6
 
   it('numa vaga de Diária conta as diárias', async () => {
     const r = await avaliarCandidatos(api.banco, vaga(FAIXA.BIOMA));
-    expect(extras(r)).toMatchObject({ SOUZA: { tipo: 'diaria', quantidade: 2 }, LIMA: { tipo: 'diaria', quantidade: 1 }, COSTA: { tipo: 'diaria', quantidade: 0 } });
+    expect(extras(r)).toMatchObject({ SOUZA: { diaria: 2 }, LIMA: { diaria: 1 }, COSTA: { diaria: 0 } });
+    expect(servicosDe(r, 'SOUZA')).toEqual([['Bioma', 'diaria']]);
     const grade = (await montarGradeDoMes(api.banco, api.ids.secao, MES)).grupos.flatMap((g) => g.linhas);
-    expect(extras(r).SOUZA!.quantidade).toBe(grade.find((l) => l.militarId === militar.SOUZA)!.diarias);
+    expect(extras(r).SOUZA!.diaria).toBe(grade.find((l) => l.militarId === militar.SOUZA)!.diarias);
   });
 
   it('quem tirou menos vem primeiro, e o empate segue a ordem de hoje (a antiguidade)', async () => {
@@ -140,29 +145,70 @@ describe('a contagem do mês nos candidatos de uma vaga de PJES ou de Diária (6
   it('a ordem vale dentro de Em choque e de Acumulando, e cada item leva extrasDoMes', async () => {
     const r = await avaliarCandidatos(api.banco, vaga(FAIXA.JES));
     const choque = r.emChoque.filter((e) => e.nomeGuerra.startsWith('CHOQ'));
-    expect(choque.map((e) => [e.nomeGuerra, e.extrasDoMes?.quantidade])).toEqual([['CHOQ0', 0], ['CHOQ2', 2]]);
+    expect(choque.map((e) => [e.nomeGuerra, e.extrasDoMes?.pjes])).toEqual([['CHOQ0', 0], ['CHOQ2', 2]]);
+    expect(r.emChoque.find((e) => e.nomeGuerra === 'CHOQ2')!.servicos.map((x) => (x as { tipoExtra?: string }).tipoExtra)).toEqual(['pjes']);
     const acumular = r.acumular.filter((a) => a.nomeGuerra.startsWith('ACUM'));
-    expect(acumular.map((a) => [a.nomeGuerra, a.extrasDoMes?.quantidade])).toEqual([['ACUM0', 1], ['ACUM2', 3]]);
+    expect(acumular.map((a) => [a.nomeGuerra, a.extrasDoMes?.pjes])).toEqual([['ACUM0', 1], ['ACUM2', 3]]);
+    // o acúmulo leva o tipo do turno da alocação que já tem na faixa
+    expect(acumular.every((a) => a.tipoExtra === 'pjes')).toBe(true);
   });
 
-  it('numa vaga do ordinário, e na faixa mista, ninguém leva extrasDoMes e a ordem é a de hoje', async () => {
+  it('numa vaga só do ordinário ninguém leva extrasDoMes nem tipoExtra', async () => {
     const pronto = await avaliarCandidatos(api.banco, vaga(FAIXA.PRONTO));
-    expect(pronto.aptos.every((a) => a.extrasDoMes === undefined)).toBe(true);
-    // a faixa das 09h às 17h tem o JES (PJES) e o Misto (ordinário): mista
-    await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 4)', [escala, servico.Misto!.id]);
-    const mista = await avaliarCandidatos(api.banco, vaga(FAIXA.JES));
-    expect(mista.aptos.every((a) => a.extrasDoMes === undefined)).toBe(true);
-    expect(mista.emChoque.every((a) => a.extrasDoMes === undefined)).toBe(true);
-    await api.banco.query('delete from escala_servico where escala_id = $1 and servico_id = $2', [escala, servico.Misto!.id]);
+    expect(pronto.aptos.every((a) => a.extrasDoMes === undefined && a.servicos.every((x) => (x as { tipoExtra?: string }).tipoExtra === undefined))).toBe(true);
   });
 
-  it('a contagem custa uma consulta a mais, e só na vaga extra: com mais candidatos o número não cresce', async () => {
+  describe('faixa mista: Misto (ordinário) e JES (PJES) no mesmo horário (6.286)', () => {
+    beforeAll(async () => {
+      await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 4)', [escala, servico.Misto!.id]);
+    });
+    afterAll(async () => {
+      await api.banco.query('delete from escala_servico where escala_id = $1 and servico_id = $2', [escala, servico.Misto!.id]);
+    });
+
+    it('cada serviço leva o próprio tipo: o ordinário sem tipoExtra, o JES com pjes; a contagem de PJES vem em extrasDoMes', async () => {
+      const r = await avaliarCandidatos(api.banco, vaga(FAIXA.JES));
+      expect(servicosDe(r, 'SOUZA')).toEqual([['JES', 'pjes'], ['Misto', undefined]].sort());
+      expect(extras(r).SOUZA).toEqual({ pjes: 3 });
+    });
+
+    it('a ordem é a de antes (a antiguidade), e não a de quem tirou menos', async () => {
+      const r = await avaliarCandidatos(api.banco, vaga(FAIXA.JES));
+      // por antiguidade: COSTA, LIMA, SOUZA, MOURA, mesmo com o SOUZA tendo 3 PJES e o MOURA, 1
+      expect(nomes(r).filter((n) => ['SOUZA', 'LIMA', 'COSTA', 'MOURA'].includes(n))).toEqual(['COSTA', 'LIMA', 'SOUZA', 'MOURA']);
+    });
+  });
+
+  describe('faixa PJES + Diária no mesmo horário (6.286)', () => {
+    let plantao: { id: string; turno: string };
+    beforeAll(async () => {
+      plantao = await criarServico(api.ids.secao, 'Plantão extra', 'diaria', FAIXA.JES);
+      await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 5)', [escala, plantao.id]);
+    });
+    afterAll(async () => {
+      await api.banco.query('delete from escala_servico where escala_id = $1 and servico_id = $2', [escala, plantao.id]);
+    });
+
+    it('extrasDoMes traz os dois tipos, e cada serviço o tipo dele', async () => {
+      const r = await avaliarCandidatos(api.banco, vaga(FAIXA.JES));
+      expect(extras(r)).toMatchObject({ SOUZA: { pjes: 3, diaria: 2 }, LIMA: { pjes: 1, diaria: 1 }, COSTA: { pjes: 0, diaria: 0 } });
+      expect(servicosDe(r, 'SOUZA')).toEqual([['JES', 'pjes'], ['Plantão extra', 'diaria']]);
+    });
+  });
+
+  it('a contagem é uma consulta só, com 3 e com 30 candidatos, e a faixa sem tipo extra não a faz', async () => {
+    const contagens = async (faixa: { inicio: string; fim: string }) => {
+      let n = 0;
+      const vigiado = { query: (sql: string, params?: unknown[]) => { if (/s\.tipo = any/.test(sql)) n++; return api.banco.query(sql, params as never); } } as unknown as Consulta;
+      await avaliarCandidatos(vigiado, vaga(faixa));
+      return n;
+    };
+    expect(await contagens(FAIXA.JES)).toBe(1);
+    expect(await contagens(FAIXA.PRONTO)).toBe(0);
     const poucos = await noPedido(() => avaliarCandidatos(api.banco, vaga(FAIXA.JES)));
-    const comoOrdinario = await noPedido(() => avaliarCandidatos(api.banco, vaga(FAIXA.PRONTO)));
     for (let i = 0; i < 25; i++) await criarMilitar(`EXTRA${i}`, 100 + i);
     const muitos = await noPedido(() => avaliarCandidatos(api.banco, vaga(FAIXA.JES)));
     expect(muitos.medida.consultas).toBe(poucos.medida.consultas);
-    // a vaga do ordinário não faz a consulta da contagem
-    expect(comoOrdinario.resultado.aptos.length).toBeGreaterThan(0);
+    expect(await contagens(FAIXA.JES)).toBe(1);
   });
 });
