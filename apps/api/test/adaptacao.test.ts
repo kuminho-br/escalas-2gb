@@ -117,6 +117,16 @@ describe('6.98.6: adaptar', () => {
     expect(await linha('select resumo_por_militar from escala where id = $1', [outra])).toEqual([{ resumo_por_militar: true }]);
   });
 
+  it('a cópia da escala leva o serviço no PDF da origem (6.285)', async () => {
+    const desligada = await criar(`/api/unidades/${api.ids.gb}/escalas`, { nome: 'Sem serviço AD' });
+    await api.banco.query('update escala set servico_no_pdf = false where id = $1', [desligada]);
+    const copia = await adaptado('escalas', desligada);
+    expect(await linha('select servico_no_pdf from escala where id = $1', [copia])).toEqual([{ servico_no_pdf: false }]);
+    const ligada = await criar(`/api/unidades/${api.ids.gb}/escalas`, { nome: 'Com serviço AD' });
+    const outra = await adaptado('escalas', ligada, { nome: 'Cópia com serviço AD' });
+    expect(await linha('select servico_no_pdf from escala where id = $1', [outra])).toEqual([{ servico_no_pdf: true }]);
+  });
+
   it('recusa a dona, a unidade de outro ramo, o mês passado e a segunda adaptação aberta', async () => {
     const s = await servico(api.ids.gb, 'Recusas AD');
     for (const unidadeId of [api.ids.gb, gb3]) {
