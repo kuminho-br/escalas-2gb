@@ -105,11 +105,11 @@ describe('os indicadores da placa (6.125, escolha 2B)', () => {
     expect(seloDoAcumulo().closest('[data-linha]')).toHaveClass('order-5', 'basis-full');
   });
 
-  // visto no trecho da linha do tempo: abaixo de 14 rem o serviço e o acúmulo não ocupam linha
-  it('na placa estreita (servicoSoSeAmplo) os dois selos só aparecem a partir de 14 rem', () => {
-    render(<Placa patente="SD" nome="ALFA" matricula="100001-1" servico={{ nome: 'JES', cor: '#6E56A8' }} acumulaCom="Chefe ABT" servicoSoSeAmplo />);
-    expect(linhaDe('JES')).toHaveClass('hidden', '@min-[14rem]:flex');
-    expect(seloDoAcumulo()).toHaveClass('hidden', '@min-[14rem]:inline-flex');
+  // 6.281: o painel ganha colunas (ou rola) até a placa caber: nenhum selo se esconde em largura nenhuma
+  it('nenhum selo se esconde: o do serviço e o do acúmulo não têm classe que os esconda', () => {
+    render(<Placa patente="SD" nome="ALFA" matricula="100001-1" servico={{ nome: 'JES', cor: '#6E56A8' }} acumulaCom="Chefe ABT" />);
+    expect(linhaDe('JES')).not.toHaveClass('hidden');
+    expect(seloDoAcumulo()).not.toHaveClass('hidden');
   });
 
   // Review Focus 2: Pronto, cota e acúmulo ao mesmo tempo a 390 px: os selos cabem, nada se corta, e o serviço continua legível. Em jsdom não há layout: o teste pina o que faz caber (as linhas quebram, o

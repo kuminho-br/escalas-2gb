@@ -11,6 +11,9 @@ import { AdicionarGuarnicao } from '@/componentes/efetivo-por-dia/AdicionarGuarn
 import { AlocadosSemFuncao } from '@/componentes/efetivo-por-dia/AlocadosSemFuncao';
 import { AlocacoesDoTrecho } from '@/componentes/efetivo-por-dia/AlocacoesDoTrecho';
 import { CardDoEfetivo } from '@/componentes/efetivo-por-dia/CardDoEfetivo';
+import { arrumarPaineis } from '@/lib/paineis-do-efetivo';
+import { cn } from '@/lib/utils';
+import { useLarguraDe, useTelaLarga } from '@/lib/use-largura';
 import { EscolherHorarioDaVaga } from '@/componentes/efetivo-por-dia/EscolherHorarioDaVaga';
 import { SemEscala } from '@/componentes/efetivo-por-dia/SemEscala';
 import type { VagaDaTela } from '@/componentes/escala-do-mes/CardDaGuarnicao';
@@ -114,6 +117,11 @@ function EfetivoPorDia() {
 
   const e = dados.data;
   const janela = e ? janelaDoDia(e.guarnicoes) : null;
+  // 6.281: a grade de cartões mede a própria largura; a tela estreita (< 640 px) tem uma coluna só
+  const [refDaGrade, larguraDaGrade] = useLarguraDe<HTMLDivElement>();
+  const telaLarga = useTelaLarga();
+  const guarnicoesDaGrade = (e?.guarnicoes ?? []).filter((g) => !g.foraDaCota);
+  const arrumacao = arrumarPaineis(guarnicoesDaGrade, janela, larguraDaGrade, !telaLarga);
   // a meta do dia muda pela própria tela (decisão de 20/11/2026): subir, descer, adicionar e tirar gravam a lista do dia
   const naMeta = (e?.guarnicoes ?? []).filter((g) => g.ordem !== null).map((g) => g.guarnicaoId);
   const gravarMeta = travar(async (lista: string[], noDialogo = false) => {
@@ -248,12 +256,19 @@ function EfetivoPorDia() {
             // 6.258 (item 204): todas as guarnições são de escala de cota fora da cota neste dia; elas seguem na meta, só não se desenham
             <Vazio titulo="Nenhuma guarnição neste dia" frase="Neste dia não há meta de cota para as escalas de cota." />
           ) : (
-            <div data-cards-do-efetivo className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
-              {e.guarnicoes.filter((g) => !g.foraDaCota).map((g) => (
+            // 6.281: os painéis ficam lado a lado, quantos couberem; o que precisa de mais espaço ocupa mais colunas e, se nem a grade toda basta, rola de lado. Sem a largura medida, como antes
+            <div
+              ref={refDaGrade}
+              data-cards-do-efetivo
+              className={cn('grid items-start gap-4', !arrumacao && 'grid-cols-1 lg:grid-cols-2')}
+              style={arrumacao ? { gridTemplateColumns: `repeat(${arrumacao.colunas}, minmax(0, 1fr))`, gridAutoFlow: 'row dense' } : undefined}
+            >
+              {guarnicoesDaGrade.map((g) => (
                 <CardDoEfetivo
                   key={g.guarnicaoId}
                   g={g}
                   janela={janela}
+                  arrumacao={arrumacao?.paineis.get(g.guarnicaoId)}
                   acoes={soConsulta ? { soLeitura: true, aoIrParaODia: irPara } : { dar: { data }, aoClicarVaga: clicarVaga(g), aoClicarOcupado: (funcao, trecho) => setOcupado({ funcao: funcao.funcao, trecho }), aoIrParaODia: irPara }}
                   meta={soConsulta ? undefined : controlesDa(g)}
                 />

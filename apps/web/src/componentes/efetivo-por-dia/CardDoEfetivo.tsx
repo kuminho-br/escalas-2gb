@@ -5,6 +5,7 @@ import { Button } from '@/componentes/ui/button';
 import { Etiqueta } from '@/componentes/ui/etiqueta';
 import { LinhaDoTempoDaGuarnicao, type AcoesDaLinha } from './LinhaDoTempoDaGuarnicao';
 import type { Janela } from '@/lib/efetivo';
+import type { ArrumacaoDoPainel } from '@/lib/paineis-do-efetivo';
 
 /**
  * Uma guarnição do dia. O número só existe na meta (a ordem de ativação), num selo pequeno no canto de cima à esquerda, e o estado nunca muda a posição: não ativada continua onde está
@@ -14,9 +15,12 @@ import type { Janela } from '@/lib/efetivo';
 /** Os controles da meta no card da meta: mudam a meta deste dia ("Mover antes" e "Mover depois" só quando há para onde ir). */
 export type ControlesDaMeta = { aoMoverAntes?: () => void; aoMoverDepois?: () => void; aoDesativar: () => void; salvando: boolean };
 
-export function CardDoEfetivo({ g, janela, acoes, meta }: { g: GuarnicaoNoEfetivo; janela: Janela | null; acoes?: AcoesDaLinha; meta?: ControlesDaMeta }) {
+export function CardDoEfetivo({ g, janela, acoes, meta, arrumacao }: { g: GuarnicaoNoEfetivo; janela: Janela | null; acoes?: AcoesDaLinha; meta?: ControlesDaMeta; /** 6.281: quantas colunas da grade o painel ocupa e se ele rola de lado; sem ela, uma coluna */ arrumacao?: ArrumacaoDoPainel }) {
+  const linha = janela && <LinhaDoTempoDaGuarnicao g={g} janela={janela} acoes={acoes} />;
   return (
     <CartaoDaGuarnicao
+      className="min-w-0"
+      style={arrumacao && arrumacao.span > 1 ? { gridColumn: `span ${arrumacao.span}` } : undefined}
       nome={g.nome}
       viatura={g.viatura}
       rotulo={g.nome}
@@ -51,7 +55,14 @@ export function CardDoEfetivo({ g, janela, acoes, meta }: { g: GuarnicaoNoEfetiv
       }
     >
       {g.horarios.length === 0 && <p className="text-corpo text-apagado">Sem horário vinculado neste dia</p>}
-      {janela && <LinhaDoTempoDaGuarnicao g={g} janela={janela} acoes={acoes} />}
+      {/* 6.281: quando nem a grade toda basta, só a linha do tempo rola de lado (o cabeçalho, com os botões da meta, fica parado) */}
+      {arrumacao?.rola ? (
+        <div data-rola-de-lado className="overflow-x-auto pb-1">
+          <div style={{ minWidth: arrumacao.precisa }}>{linha}</div>
+        </div>
+      ) : (
+        linha
+      )}
     </CartaoDaGuarnicao>
   );
 }

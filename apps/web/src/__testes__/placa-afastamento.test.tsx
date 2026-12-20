@@ -31,13 +31,13 @@ describe('o selo do afastamento na placa (6.175)', () => {
   });
 
   it('o selo divide a linha da patente com o selo do serviço: o mesmo bloco, que desce junto no cartão estreito', () => {
-    render(<Placa patente="SD" nome="ALFA" matricula="100001-1" servico={{ nome: 'Pronto', cor: '#2F8F5B' }} afastamento="Curso" servicoSoSeAmplo />);
+    render(<Placa patente="SD" nome="ALFA" matricula="100001-1" servico={{ nome: 'Pronto', cor: '#2F8F5B' }} afastamento="Curso" />);
     const bloco = seloDoAfastamento()!.closest('[data-linha]') as HTMLElement;
     expect(bloco).toBe(seloDoServico().closest('[data-linha]'));
     // mais de um selo no bloco: eles quebram entre si, à direita, sem sair da placa
     expect(bloco).toHaveClass('ml-auto', 'flex-wrap', 'justify-end');
-    // no trecho estreito (o contêiner abaixo de 14 rem) o bloco todo some, como o selo do serviço sozinho já sumia
-    expect(bloco).toHaveClass('hidden', '@min-[14rem]:flex');
+    // 6.281: nada some em largura nenhuma
+    expect(bloco).not.toHaveClass('hidden');
     // o selo vem antes do selo do serviço, que fica na ponta direita
     expect(seloDoAfastamento()!.compareDocumentPosition(seloDoServico()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
