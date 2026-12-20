@@ -588,6 +588,12 @@ describe('as linhas de uma faixa do documento do mês (6.161.4)', () => {
     expect(linhas.map((l) => [l.guarnicao, l.funcao, l.nome])).toEqual([['Incêndio', 'Chefe', 'SILVA'], ['Sem posto', '', 'LIMA']]);
   });
 
+  it('6.285: quem está sem posto leva o serviço dele (a função fica vazia)', () => {
+    const linhas = linhasDaFaixa(faixaCom([guarnicaoDe('Incêndio', [funcaoDe('Chefe', 1, ['SILVA'])])], ['LIMA']), 'escalados');
+    expect(linhas.map((l) => [l.nome, l.servico])).toEqual([['SILVA', expect.any(String)], ['LIMA', expect.any(String)]]);
+    expect(linhas.every((l) => l.servico !== '')).toBe(true);
+  });
+
   it('a linha vazia única da faixa leva a guarnição vazia', () => {
     expect(linhasDaFaixa(faixaCom([]), 'todos')).toEqual([{ guarnicao: '', funcao: '', posto: '', nome: '', matricula: '', servico: '' }]);
   });

@@ -433,7 +433,8 @@ class Folhas {
     let larguraDaFuncaoPedida = Math.min(Math.max(92 * PX, maiorFuncao + 2 * PAD + 1), 160 * PX);
     let larguraDaGuarnicao = comGuarnicao ? Math.min(Math.max(60 * PX, maiorPalavra + 2 * PAD + 1), 140 * PX) : 0;
     let larguraDoServico = comServico ? Math.min(Math.max(56 * PX, maiorServico + 2 * PAD + 1), 96 * PX) : 0;
-    let falta = 90 * PX - (LARGURA - (74 + 150 + 64 + 84) * PX - larguraDaFuncaoPedida - larguraDaGuarnicao - larguraDoServico);
+    // sem a coluna Serviço o PDF sai como antes (6.285): a regra dos 90 px só vale com ela
+    let falta = comServico ? 90 * PX - (LARGURA - (74 + 150 + 64 + 84) * PX - larguraDaFuncaoPedida - larguraDaGuarnicao - larguraDoServico) : 0;
     if (falta > 0) {
       const daFuncao = Math.min(falta, larguraDaFuncaoPedida - 92 * PX);
       larguraDaFuncaoPedida -= daFuncao;

@@ -1070,6 +1070,30 @@ describe('a coluna Serviço da tabela do mês (6.285)', () => {
     expect(palavras.length).toBeGreaterThanOrEqual(servico.split(' ').length);
   });
 
+  it('com a palavra da guarnição no máximo (140 px), o Serviço também encolhe, até o Nome ter 90 px: nada passa da margem', async () => {
+    const guarnicao = 'Superintendência-de-Operações-Especiais-Costeiras';
+    const servico = 'Incêndio-Florestal-Metropolitano-de-Longa-Duração';
+    const funcao = 'Auxiliar de operações de salvamento aquático e resgate em altura';
+    const { registro } = await desenhar([tabela([diaCom([linha(funcao, 'SOUZA', guarnicao, servico), linha('Chefe', 'LIMA', guarnicao, 'JES')])], { comGuarnicao: true, comServico: true })]);
+    const nome = registro.find((t) => t.texto === 'Nome')!;
+    const matricula = registro.find((t) => t.texto === 'Matrícula')!;
+    expect(matricula.x - nome.x).toBeGreaterThanOrEqual(90 * PX - 0.001);
+    // o Serviço tem 73 px (de 96 para a conta), e não os 96 pedidos: a coluna dele vai de Matrícula até a margem
+    const servicoX = registro.find((t) => t.texto === 'Serviço')!.x;
+    expect(DIREITA - (servicoX - PAD)).toBeLessThan(96 * PX);
+    for (const t of registro) expect(t.x + t.largura, t.texto).toBeLessThanOrEqual(DIREITA + 0.5);
+  });
+
+  it('sem comServico, a regra dos 90 px não age: o Nome é o que sobra, como antes (o PDF sai igual ao de hoje)', async () => {
+    const guarnicao = 'Superintendência-de-Operações-Especiais-Costeiras';
+    const funcao = 'Auxiliar de operações de salvamento aquático e resgate em altura';
+    const { registro } = await desenhar([tabela([diaCom([linha(funcao, 'SOUZA', guarnicao)])], { comGuarnicao: true })]);
+    const nome = registro.find((t) => t.texto === 'Nome')!;
+    const matricula = registro.find((t) => t.texto === 'Matrícula')!;
+    // a Função (160 px) e a Guarnição (140 px) ficam com o que pedem: o Nome tem 315 - 300 = uns 15 px
+    expect(matricula.x - nome.x).toBeLessThan(90 * PX);
+  });
+
   it('a linha em branco do nome da guarnição não tem traço no Serviço', async () => {
     const { registro } = await desenhar([tabela([diaCom([linha('Adjunto', 'LIMA', 'Apoio Aquartelado', 'Pronto'), linha('Chefe', 'SILVA', 'Incêndio', 'JES')])], { comGuarnicao: true, comServico: true })]);
     expect(registro.filter((t) => t.texto === '—')).toHaveLength(0);
