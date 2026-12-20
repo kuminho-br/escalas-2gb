@@ -199,6 +199,9 @@ export type EstadoDaEscala = z.infer<typeof EstadoDaEscala>;
 /** `emRetificacao`: só verdadeiro em publicada ou retificada ("Escala em retificação"); `em` e `por` (ex.: "SD FULANO") são da última passagem de estado, nulos no rascunho. */
 export type EstadoDoMes = { estado: EstadoDaEscala; emRetificacao: boolean; em: string | null; por: string | null };
 
+/** 6.282: quantos serviços do tipo da vaga (PJES ou Diária) o candidato já tirou no mês, em qualquer escala e unidade; só nas vagas em que todos os turnos são de um tipo extra */
+export type ExtrasDoMes = { tipo: 'pjes' | 'diaria'; quantidade: number };
+
 export type Candidato = {
   militarId: string;
   posto: string;
@@ -210,6 +213,8 @@ export type Candidato = {
   unidade?: string;
   /** só no militar do Adm: a cota de saldo do mês, a barra na frente da matrícula */
   saldos?: SaldosDoMes;
+  /** 6.282: numa vaga só de PJES ou só de Diária, quantos desse tipo ele já tirou no mês: a barra no lugar do "Escolher"; quem tirou menos vem primeiro em cada grupo */
+  extrasDoMes?: ExtrasDoMes;
   /** a pré-escala o pôs no turno sem guarnição (6.40): escolhê-lo para a vaga MOVE a alocação dele (`alocacaoId`) para ela, em vez de criar outra */
   noTurno?: { alocacaoId: string };
   /** só em quem vem pelo vínculo externo (6.33): o grupo "Externos" do Escolher militar (6.174) */
@@ -263,7 +268,7 @@ export type Candidatos = {
   emChoque: CandidatoEmChoque[];
   fora: { motivo: string; quantidade: number }[];
   /** já escalados nesta faixa, com guarnição e função, que cumprem os requisitos desta vaga; `vaga` = a vaga que já ocupam; `voluntario: false`: não marcaram o horário (6.174) */
-  acumular: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; matricula: string; vaga: string; voluntario?: false }[];
+  acumular: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; matricula: string; vaga: string; voluntario?: false; extrasDoMes?: ExtrasDoMes }[];
   /** algum serviço da faixa considera o voluntariado (6.174): a tela mostra a chave "Marcaram o voluntariado neste horário"; sem o campo, não há chave e todos aparecem. Quem não marcou vem com `voluntario: false` nos quatro grupos (RN-48). */
   consideraVoluntariado?: true;
 };
