@@ -1,6 +1,6 @@
 # Relatório da documentação
 
-Gerado em 2026-12-21 pelo script `docs/ferramentas/checar-documentacao.sh`, sobre o commit `7987580`.
+Gerado em 2026-12-21 pelo script `docs/ferramentas/checar-documentacao.sh`, sobre o commit `3bc66d1`.
 
 **Resumo:** 54 alerta(s). CLAUDE.md: bom.
 
@@ -79,15 +79,15 @@ Todos os documentos estão no índice (ou no LEIAME de uma pasta acima) e os lin
 - `docs-ideia-quiz`: sem merge, parada há 17 dia(s)
 - `docs-ideias-situacao`: sem merge, parada há 14 dia(s)
 - `docs-manual-barras`: sem merge, parada há 15 dia(s)
-- `docs-manual-do-usuario`: sem merge, recente (0 dia(s))
 - `docs-manual-entrada-brasas`: sem merge, parada há 24 dia(s)
 - `docs-manual-escala-e-efetivo`: sem merge, parada há 22 dia(s)
 - `docs-manual-instrucoes`: sem merge, parada há 22 dia(s)
 - `docs-manual-instrucoes-v2`: sem merge, parada há 22 dia(s)
 - `docs-manual-permutas`: sem merge, parada há 22 dia(s)
 - `docs-manual-quiz`: sem merge, parada há 21 dia(s)
-- `docs-manual-visualizacao`: sem merge, recente (1 dia(s))
+- `docs-manual-visualizacao`: sem merge, recente (0 dia(s))
 - `docs-numeros-das-migracoes`: sem merge, parada há 28 dia(s)
 - `docs-planos-6-283-e-6-284`: sem merge, recente (0 dia(s))
+- `docs-planos-6-287-a-6-291`: sem merge, recente (0 dia(s))
 - `docs-pool-feedbacks-ux`: sem merge, parada há 24 dia(s)
 - `docs-unidade-mover`: sem merge, parada há 14 dia(s)

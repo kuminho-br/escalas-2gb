@@ -2,7 +2,7 @@
 
 As páginas do claude.ai (artefatos) que documentam o projeto: o que é cada uma, quem cuida, se ainda vale e qual arquivo do repositório vale no lugar dela. O repositório é a versão oficial; a página que é vista de um arquivo diz qual. Os artefatos pessoais ficam de fora.
 
-Atualizado em 20/12/2026. Quem cuida deste catálogo é a DOCUMENTAÇÃO: artefato novo de documentação entra aqui, em `docs/ferramentas/artefatos/artefatos.json`, e a página do catálogo é gerada de novo com `gerar-catalogo.py`.
+Atualizado em 21/12/2026. Quem cuida deste catálogo é a DOCUMENTAÇÃO: artefato novo de documentação entra aqui, em `docs/ferramentas/artefatos/artefatos.json`, e a página do catálogo é gerada de novo com `gerar-catalogo.py`.
 
 ## Em uso: planejamento e acompanhamento
 
@@ -23,7 +23,7 @@ As páginas de consulta. As que são vista de um arquivo do repositório dizem q
 | Artefato | O que é | Quem cuida | Situação | Vale no repositório | Última mudança |
 |---|---|---|---|---|---|
 | [Catálogo dos artefatos](https://claude.ai/artifact/66Pzj5YrAnCCAveZLowR3U) | Esta lista: os artefatos de documentação do projeto, com quem cuida e o que vale no repositório. | DOCUMENTAÇÃO | em uso | [docs/artefatos.md](artefatos.md) | 19/12/2026 |
-| [Manual do usuário](https://claude.ai/artifact/Kn5B68Hdi1Shaw6UKLHcAM) | O guia de consulta para todos os tipos de usuário: uma parte por módulo (1 a 8, mais anexos), o roteiro de leitura de cada perfil e um glossário curto. Revisto todo dia às 0h. Não confundir com o Manual de Identidade Visual. A fonte oficial será docs/manual/index.html, que entra com o PR da UNIVERSIDADE (branch docs-manual-do-usuario). | UNIVERSIDADE | em uso |  | 20/12/2026 |
+| [Manual do usuário](https://claude.ai/artifact/Kn5B68Hdi1Shaw6UKLHcAM) | O guia de consulta para todos os tipos de usuário: uma parte por módulo (1 a 8, mais anexos), o roteiro de leitura de cada perfil e um glossário curto. Revisto todo dia às 0h. Não confundir com o Manual de Identidade Visual. | UNIVERSIDADE | em uso | [docs/manual/index.html](manual/index.html) | 21/12/2026 |
 | [Manual de Identidade Visual](https://claude.ai/artifact/GNMQKUXn463nYqDLErXE6X) | As diretrizes de interface e as áreas de cada tela (mockups aprovados), com o índice das seções. | DESIGN | em uso (aberto a quem tem o link) | [docs/telas/refatoracao/index.html](telas/refatoracao/index.html) | 19/12/2026 |
 | [DER do banco](https://claude.ai/artifact/Gr9VQDcdAbYbqvuCrbm8Mx) | O diagrama entidade-relacionamento do banco, por bloco, gerado das migrações com docs/ferramentas/der/gerar-der.mjs depois de cada migração aplicada (até a 0121). | PLANEJAMENTO (artefato) e DOCUMENTAÇÃO (docs/der/) | em uso (aberto a quem tem o link) | [docs/der/LEIAME.md](der/LEIAME.md) | 19/12/2026 |
 | [Glossário do 2º GB](https://claude.ai/artifact/G1Sshh5FDAZ4RpNRXPSu7g) | Os termos do domínio, com busca e as sugestões de nome e definição por verbete. | DOMÍNIO | em uso (aberto a quem tem o link) | [docs/negocio/glossario.md](negocio/glossario.md) | 14/12/2026 |

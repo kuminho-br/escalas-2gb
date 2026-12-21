@@ -1,5 +1,5 @@
 {
-  "atualizado": "2026-12-20",
+  "atualizado": "2026-12-21",
   "grupos": [
     {
       "id": "acompanhamento",
@@ -79,10 +79,9 @@
           "o": "O guia de consulta para todos os tipos de usuário: uma parte por módulo (1 a 8, mais anexos), o roteiro de leitura de cada perfil e um glossário curto. Revisto todo dia às 0h. Não confundir com o Manual de Identidade Visual.",
           "dono": "UNIVERSIDADE",
           "sit": "em uso",
-          "vale": "",
-          "d": "2026-12-20",
-          "aberto": false,
-          "nota": "A fonte oficial será docs/manual/index.html, que entra com o PR da UNIVERSIDADE (branch docs-manual-do-usuario)."
+          "vale": "docs/manual/index.html",
+          "d": "2026-12-21",
+          "aberto": false
         },
         {
           "t": "Manual de Identidade Visual",
