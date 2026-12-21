@@ -161,7 +161,7 @@ export function CalendarioDoVoluntariado({
   // tipo do último ponteiro apertado: o toque marca no clique (sem rolagem), não no apertar
   const ponteiro = useRef<string>('mouse');
   // 6.289: o toque longo (500 ms) mostra quem marcou, sem marcar nem desmarcar; mexer o dedo mais de 8 px antes é rolagem e o desarma. `segurou` vale do disparo até o clique que o navegador manda ao soltar
-  const toqueLongo = useRef<{ timer: number; de: { x: number; y: number } } | null>(null);
+  const toqueLongo = useRef<{ timer: number; id: number; de: { x: number; y: number } } | null>(null);
   const segurou = useRef(false);
   const desarmarToqueLongo = () => {
     if (!toqueLongo.current) return;
@@ -486,10 +486,13 @@ export function CalendarioDoVoluntariado({
                         ponteiro.current = ev.pointerType;
                         arrasto.current = null;
                         segurou.current = false;
+                        // um segundo dedo (a pinça) não é toque longo: desarma o que estava armado e não arma outro
+                        const jaArmado = toqueLongo.current !== null && toqueLongo.current.id !== ev.pointerId;
                         desarmarToqueLongo();
                         // 6.289: no toque, segurar o dedo diz quem marcou (o bloco sem frase também não marca ao ser segurado); o ocupado e o travado seguem como eram (o clique mostra o serviço)
-                        if (ev.pointerType === 'touch' && situacao !== 'ocupado' && situacao !== 'travado') {
+                        if (ev.pointerType === 'touch' && !jaArmado && situacao !== 'ocupado' && situacao !== 'travado') {
                           toqueLongo.current = {
+                            id: ev.pointerId,
                             de: { x: ev.clientX, y: ev.clientY },
                             timer: window.setTimeout(() => {
                               toqueLongo.current = null;
@@ -511,7 +514,7 @@ export function CalendarioDoVoluntariado({
                       }}
                       onPointerMove={(ev) => {
                         const t = toqueLongo.current;
-                        if (t && rolouDemais(t.de, { x: ev.clientX, y: ev.clientY })) desarmarToqueLongo();
+                        if (t && ev.pointerId === t.id && rolouDemais(t.de, { x: ev.clientX, y: ev.clientY })) desarmarToqueLongo();
                       }}
                       onPointerUp={() => {
                         desarmarToqueLongo();
@@ -528,10 +531,11 @@ export function CalendarioDoVoluntariado({
                         if (ponteiro.current === 'touch' && (segurou.current || toqueLongo.current)) ev.preventDefault();
                       }}
                       onClick={(ev) => {
-                        // o clique que o navegador manda ao soltar o toque longo não marca nem desmarca
+                        // o clique que o navegador manda ao soltar o toque longo não marca nem desmarca; o navegador que não o manda (a tela de toque do Windows, o long-tap do Android) deixa `segurou`
+                        // preso, e o clique do teclado (`detail` 0: Enter, Espaço) que vem depois marca como sempre
                         if (segurou.current) {
                           segurou.current = false;
-                          return;
+                          if (ev.detail !== 0) return;
                         }
                         if (situacao === 'ocupado' || situacao === 'travado') return avisarBloco(d, k, situacao, { ...servico!, rotulo: rotulos });
                         if (ev.detail === 0 || ponteiro.current !== 'mouse') {

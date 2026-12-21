@@ -62,7 +62,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
     expect(b).toHaveAttribute('aria-pressed', 'true');
     // soltar o dedo: a frase some; o navegador ainda dispara o clique, que não marca nem desmarca
     fireEvent.pointerUp(b, dedo());
-    fireEvent.click(b);
+    fireEvent.click(b, { detail: 1 });
     expect(recado()).toBeNull();
     expect(b).toHaveAttribute('aria-pressed', 'true');
     // o toque curto seguinte volta a valer: o clique desmarca
@@ -123,7 +123,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
       passar(TOQUE_LONGO_MS + 100);
       expect(recado()).toBeNull();
       fireEvent.pointerUp(b, dedo());
-      fireEvent.click(b);
+      fireEvent.click(b, { detail: 1 });
       expect(b).toHaveAttribute('aria-pressed', esperado);
       vi.useRealTimers();
     }
@@ -153,6 +153,77 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
     passar(TOQUE_LONGO_MS);
     expect(recado()).not.toBeNull();
     expect(fireEvent.contextMenu(b)).toBe(false);
+  });
+
+  it('o navegador que não manda o clique depois do toque longo (a tela de toque do Windows, o long-tap do Android) não engole o Enter do teclado que vem depois', async () => {
+    api();
+    const cal = await abrirTela();
+    const b = bloco(cal, 20, '08h', '20h');
+    expect(b).toHaveAttribute('aria-pressed', 'true');
+    vi.useFakeTimers();
+    fireEvent.pointerDown(b, dedo());
+    passar(TOQUE_LONGO_MS + 100);
+    fireEvent.pointerUp(b, dedo());
+    // sem clique de ponteiro: o Enter (o clique do teclado, `detail` 0) marca ou desmarca como sempre
+    fireEvent.click(b);
+    expect(b).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('o cancelamento do ponteiro depois de a frase aparecer (o dedo começou a rolar) apaga a frase, e o próximo clique marca', async () => {
+    api();
+    const cal = await abrirTela();
+    const b = bloco(cal, 21, '08h', '20h');
+    vi.useFakeTimers();
+    fireEvent.pointerDown(b, dedo());
+    passar(TOQUE_LONGO_MS);
+    expect(recado()).not.toBeNull();
+    fireEvent.pointerCancel(b, dedo());
+    expect(recado()).toBeNull();
+    fireEvent.pointerDown(b, dedo());
+    passar(100);
+    fireEvent.pointerUp(b, dedo());
+    fireEvent.click(b, { detail: 1 });
+    expect(b).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('o menu do navegador também é barrado enquanto o dedo está armado (o Android o manda por volta dos 500 ms) e no bloco sem frase depois do disparo', async () => {
+    api();
+    const cal = await abrirTela();
+    vi.useFakeTimers();
+    const semFrase = bloco(cal, 20, '08h', '20h');
+    fireEvent.pointerDown(semFrase, dedo());
+    expect(fireEvent.contextMenu(semFrase)).toBe(false);
+    passar(TOQUE_LONGO_MS);
+    expect(recado()).toBeNull();
+    expect(fireEvent.contextMenu(semFrase)).toBe(false);
+    fireEvent.pointerUp(semFrase, dedo());
+  });
+
+  it('um segundo dedo desarma o toque longo (a pinça não é toque longo)', async () => {
+    api();
+    const cal = await abrirTela();
+    const b = bloco(cal, 21, '08h', '20h');
+    vi.useFakeTimers();
+    fireEvent.pointerDown(b, { ...dedo(), pointerId: 1 });
+    fireEvent.pointerDown(b, { ...dedo(40, 40), pointerId: 2 });
+    passar(TOQUE_LONGO_MS + 100);
+    expect(recado()).toBeNull();
+  });
+
+  it('o bloco travado ou ocupado não arma o toque longo: o toque de 600 ms continua dando o recado do serviço no clique', async () => {
+    simularApi({
+      '/api/eu': { status: 200, corpo: COMUM },
+      [`GET /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ ...DAS_MARCAS, servicos: [{ data: dia(16), inicio: '08:00', fim: '20:00', servico: 'Pronto', cor: '#2F8F5B', rotulo: 'Pronto 08h–20h', consideraVoluntariado: false }] }) },
+    });
+    const cal = await abrirTela();
+    const ocupado = within(cal).getByRole('button', { name: /^Dia 16, 08h às 20h: ocupado/ });
+    vi.useFakeTimers();
+    fireEvent.pointerDown(ocupado, dedo());
+    passar(TOQUE_LONGO_MS + 100);
+    expect(recado()).toBeNull();
+    fireEvent.pointerUp(ocupado, dedo());
+    fireEvent.click(ocupado, { detail: 1 });
+    expect(recado()).toHaveTextContent('Você já está escalado: Pronto 08h–20h. Este horário não se marca.');
   });
 
   it('desmontar a tela no meio do toque limpa o temporizador', async () => {
