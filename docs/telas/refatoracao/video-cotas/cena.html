@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Vídeo 2.6: cadastro e gerenciamento de cotas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="cena.css">
+</head>
+<body>
+<!-- Vídeo 2.6 do curso, 1080×1920. Cada quadro é uma função do tempo: await window.quadro(t). Dentro do celular roda o site de verdade, ligado à API do vídeo (banco em memória, dados inventados). -->
+<div id="palco">
+  <div id="progresso"><i></i></div>
+  <p id="capitulo"><b></b><span></span></p>
+
+  <section id="abertura" class="camada">
+    <p class="curso">Curso do sistema, trilha do escalante</p>
+    <h1>Cotas</h1>
+    <p class="sub">Cadastrar, distribuir pelos dias, passar de um mês para o outro e exportar</p>
+  </section>
+
+  <div id="janela">
+    <div id="celular">
+      <iframe id="site" title="O site"></iframe>
+      <div id="foco"></div>
+      <div id="lista"><ul></ul></div>
+    </div>
+    <div id="dedo"><span class="onda"></span><span class="anel"></span></div>
+  </div>
+
+  <div id="legenda"><p id="texto"></p></div>
+
+  <section id="fecho" class="camada"><img src="/brasao-2gb.png" alt=""><h2>2º GB</h2></section>
+</div>
+<script src="roteiro.js"></script>
+<script src="cena.js"></script>
+</body>
+</html>
