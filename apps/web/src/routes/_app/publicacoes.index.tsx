@@ -16,10 +16,10 @@ function Publicacoes() {
   const lista = useQuery({ ...consultaPublicacoes(100, caixas.origens), placeholderData: keepPreviousData });
   return (
     <Moldura titulo="Publicações" leitura>
-      {caixas.comCaixas && <CaixasDoMural rotulo="De onde vêm as publicações" origens={caixas.origens} comAbaixo={caixas.comAbaixo} aoMudar={caixas.mudar} />}
+      {caixas.comCaixas && <CaixasDoMural assunto="publicacoes" rotulo="De onde vêm as publicações" origens={caixas.origens} comAbaixo={caixas.comAbaixo} aoMudar={caixas.mudar} />}
       {lista.isPending && <Espera />}
       {lista.isError && <p role="alert" className="text-corpo text-alerta">{mensagemDe(lista.error)}</p>}
-      {lista.data?.publicacoes.length === 0 && <p className="py-6 text-corpo text-apagado">Nenhuma publicação.</p>}
+      {lista.data?.publicacoes.length === 0 && <p className="py-6 text-corpo text-apagado">{caixas.comCaixas && caixas.origens.length === 0 ? 'Ligue uma das fichas para ver as publicações.' : 'Nenhuma publicação.'}</p>}
       {!!lista.data?.publicacoes.length && (
         <ul className="grid divide-y divide-linha rounded-superficie border border-linha bg-superficie px-4">
           {lista.data.publicacoes.map((p) => (

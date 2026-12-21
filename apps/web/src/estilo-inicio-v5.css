@@ -117,8 +117,9 @@
 }
 :root[data-inicial='clara'] [data-painel-de-avisos] { background: rgba(255, 255, 255, .82); border-color: rgba(28, 36, 48, .16); box-shadow: 0 6px 18px rgba(28, 36, 48, .10); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 :root[data-inicial='clara'] [data-painel-de-avisos] li { border-color: rgba(28, 36, 48, .12); }
-:root[data-inicial='clara'] [data-painel-de-avisos] :where(p, li small, button) { color: #3F4A58; }
-:root[data-inicial='clara'] [data-painel-de-avisos] button:hover { color: var(--color-tinta); }
+:root[data-inicial='clara'] [data-painel-de-avisos] :where(p, li small, button:not([aria-pressed])) { color: #3F4A58; }
+/* 6.283: as fichas de origem (`aria-pressed`) levam a cor delas, a ligada branca sobre o vinho: a regra acima e esta não as alcançam */
+:root[data-inicial='clara'] [data-painel-de-avisos] button:not([aria-pressed]):hover { color: var(--color-tinta); }
 
 /* o bloco do módulo: a arte fica, o tom aparece mais suave e o texto escurece. A amostra das Imagens dos módulos (Configurações) leva `data-amostra="clara"` quando a conta está no Claro e se pinta igual (6.212). */
 .v5-carta[data-amostra='clara'], :root[data-inicial='clara'] .v5-carta { --borda: #7D8A9C; --medio: #5B6675; --casco: #FFFFFF; --casco3: #E4E8EE; color: var(--color-tinta); }
