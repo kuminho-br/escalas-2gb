@@ -10,8 +10,6 @@
 
 **Spec:** item 241 do Pool da validação (decisão do usuário de 19/12/2026; enviado pela VALIDAÇÃO em 20/12/2026).
 
-> Nota: esta cópia foi refeita pela DESENVOLVIMENTO a partir do plano da PLANEJAMENTO lido em 20/12/2026, porque a pasta de rascunho original deixou de existir; o conteúdo é o mesmo.
-
 ## Global Constraints
 
 - Rótulos visíveis exatos: `Acima`, `Minha`, `Abaixo`, nessa ordem, numa linha só (sem quebrar, inclusive no quadro estreito das Publicações e no celular de 390 px).
