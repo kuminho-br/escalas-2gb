@@ -1,5 +1,5 @@
 // O cronograma das instruções (6.88): ler as instruções de uma unidade com o material, as leituras e os avisos de período cruzado; o que o militar vê (a da lotação ou, sem ela, a da unidade de cima mais próxima); a função do adjunto de dia herdada.
-import { AVISO_PERIODO_CRUZADO, type ConfigDoAdjunto, type Instrucao, type MaterialDaInstrucao, type MinhasInstrucoes } from 'contratos';
+import { AVISO_PERIODO_CRUZADO, type Instrucao, type MaterialDaInstrucao, type MinhasInstrucoes } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 
 type Linha = { id: string; unidade_id: string; sigla: string; titulo: string; objetivo: string; inicio: string; fim: string; quem_ministra: string };
@@ -102,13 +102,4 @@ export async function minhasInstrucoes(c: Consulta, militarId: string, hoje: str
 export async function militarVeAUnidade(c: Consulta, militarId: string, unidadeId: string, hoje: string): Promise<boolean> {
   const lotacao = await lotacaoVigente(c, militarId, hoje);
   return !!lotacao && (await cadeiaDaUnidade(c, lotacao)).some((u) => u.id === unidadeId);
-}
-
-/** A função do adjunto de dia: a da própria unidade ou a da unidade de cima mais próxima que tenha escolhido. */
-export async function configDoAdjunto(c: Consulta, unidadeId: string): Promise<ConfigDoAdjunto> {
-  const cadeia = await cadeiaDaUnidade(c, unidadeId);
-  const { rows } = await c.query<{ unidade_id: string; funcao_adjunto_id: string }>('select unidade_id, funcao_adjunto_id from instrucao_config where unidade_id = any($1::uuid[]) and funcao_adjunto_id is not null', [cadeia.map((u) => u.id)]);
-  const dona = cadeia.find((u) => rows.some((r) => r.unidade_id === u.id));
-  const propria = rows.find((r) => r.unidade_id === unidadeId)?.funcao_adjunto_id ?? null;
-  return { funcaoAdjuntoId: dona ? rows.find((r) => r.unidade_id === dona.id)!.funcao_adjunto_id : null, propria, daUnidade: dona ?? null };
 }

@@ -3,14 +3,12 @@ import { AVISO_PERIODO_CRUZADO, type Instrucao } from 'contratos';
 import { CircleAlert, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { camposDe, foiCancelado, mensagemDe } from '@/api/cliente';
-import { alterarInstrucao, apagarInstrucao, consultaConfigDoAdjunto, consultaCronograma, criarInstrucao, escolherFuncaoDoAdjunto, juntarMaterialDoAcervo, tirarMaterial } from '@/api/instrucoes';
-import { consultaFuncoes } from '@/api/guarnicoes';
+import { alterarInstrucao, apagarInstrucao, consultaCronograma, criarInstrucao, juntarMaterialDoAcervo, tirarMaterial } from '@/api/instrucoes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { ZeramentoDasFotos } from '@/componentes/instrucoes/ZeramentoDasFotos';
 import { Campo } from '@/componentes/Campo';
 import { Espera } from '@/componentes/resposta/Espera';
 import { useAviso } from '@/componentes/resposta/useAviso';
-import { Selecao } from '@/componentes/Selecao';
 import { useTravadoPor } from '@/api/travas';
 import { AreaTravada } from '@/componentes/AreaTravada';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
@@ -28,7 +26,7 @@ const deInstrucao = (i: Instrucao): Form => ({ titulo: i.titulo, inicio: i.inici
 
 /**
  * O cronograma (6.88, para a gestão da unidade): uma lista por período à esquerda e o formulário ao lado (no celular, em tela cheia com a volta). "Nova instrução", o material com "Enviar arquivo" ou "Adicionar link"
- * e o aviso, sem impedir de salvar, quando o período cruza com outra instrução da unidade. No alto, a "Função do adjunto de dia" da unidade (herdada da de cima).
+ * e o aviso, sem impedir de salvar, quando o período cruza com outra instrução da unidade.
  */
 export function CronogramaDaUnidade({ unidadeId, sigla }: { unidadeId: string; sigla: string }) {
   // travado por uma unidade de cima (6.98.2): o cronograma só se lê
@@ -86,7 +84,6 @@ export function CronogramaDaUnidade({ unidadeId, sigla }: { unidadeId: string; s
   return (
     <div className="grid gap-4">
       <AvisoDeTrava assunto="cronograma" unidadeId={unidadeId} />
-      <AreaTravada assunto="cronograma" unidadeId={unidadeId}><FuncaoDoAdjunto unidadeId={unidadeId} /></AreaTravada>
       <ZeramentoDasFotos unidadeId={unidadeId} sigla={sigla} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <section aria-labelledby="cron-lista" className={cn('grid gap-3', selecionada !== null && 'max-lg:hidden')}>
@@ -144,36 +141,6 @@ export function CronogramaDaUnidade({ unidadeId, sigla }: { unidadeId: string; s
         )}
         </AreaTravada>
       </div>
-    </div>
-  );
-}
-
-/** "Função do adjunto de dia": escolhida entre as funções das guarnições da unidade; sem escolha, vale a da unidade de cima. */
-function FuncaoDoAdjunto({ unidadeId }: { unidadeId: string }) {
-  const queryClient = useQueryClient();
-  const avisar = useAviso();
-  const funcoes = useQuery(consultaFuncoes(unidadeId));
-  const config = useQuery(consultaConfigDoAdjunto(unidadeId));
-  const escolher = async (id: string) => {
-    try {
-      await escolherFuncaoDoAdjunto(queryClient, unidadeId, id || null);
-      avisar({ texto: 'Função do adjunto de dia salva.' });
-    } catch (e) {
-      if (!foiCancelado(e)) avisar({ texto: mensagemDe(e), erro: true });
-    }
-  };
-  const c = config.data;
-  return (
-    <div className="grid max-w-xl gap-1.5 rounded-xl border border-linha bg-superficie p-4">
-      <label htmlFor="funcao-adjunto" className="text-corpo font-medium">Função do adjunto de dia</label>
-      <Selecao id="funcao-adjunto" value={c?.propria ?? ''} disabled={!c || !funcoes.data} onChange={(e) => void escolher(e.target.value)}>
-        <option value="">{c?.daUnidade && !c.propria ? `Usar a de cima (${c.daUnidade.sigla})` : 'Nenhuma escolhida'}</option>
-        {(funcoes.data ?? []).map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
-      </Selecao>
-      <p className="text-apoio text-apagado">
-        O escalado nessa função vem pré-marcado como adjunto no registro do dia.
-        {c && !c.propria && c.daUnidade && c.funcaoAdjuntoId ? ` Hoje vale a escolhida em ${c.daUnidade.sigla}.` : ''}
-      </p>
     </div>
   );
 }

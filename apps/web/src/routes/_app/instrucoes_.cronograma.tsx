@@ -6,7 +6,7 @@ import { ZeramentoDasFotos } from '@/componentes/instrucoes/ZeramentoDasFotos';
 
 export const Route = createFileRoute('/_app/instrucoes_/cronograma')({ component: Cronograma });
 
-/** Instruções › Cronograma (6.88): a gestão da unidade cadastra as instruções, o material e a função do adjunto de dia. O auxiliar administrativo e a SICT veem só as fotos guardadas, para zerar um mês (6.270). */
+/** Instruções › Cronograma (6.88): a gestão da unidade cadastra as instruções e o material. O auxiliar administrativo e a SICT veem só as fotos guardadas, para zerar um mês (6.270). */
 function Cronograma() {
   const { eu } = Route.useRouteContext();
   const gestor = ehGestorNaUnidade(eu) && !eu.soConsulta;

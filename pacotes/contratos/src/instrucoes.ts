@@ -4,6 +4,8 @@ import { Data, Id } from './comum.ts';
 
 /** O depósito de arquivos: no máximo 4 MB (o corpo de um pedido na Vercel vai até 4,5 MB) e estes tipos. */
 export const LIMITE_DO_ARQUIVO = 4 * 1024 * 1024;
+/** A recusa de quem não registra a instrução da unidade (6.284): só quem é dela, quem esteve de serviço nela no dia ou o gestor. */
+export const MSG_QUEM_REGISTRA = 'Só quem é desta unidade, ou estava de serviço nela no dia, registra a instrução.';
 export const MSG_ARQUIVO_GRANDE = 'O arquivo passa de 4 MB.';
 export const MSG_ARQUIVO_TIPO = 'Este tipo de arquivo não é aceito. Envie PDF, Word, Excel, PowerPoint, JPG ou PNG.';
 /** As extensões que o depósito aceita (para o campo de arquivo e a conferência antes de enviar). */
@@ -74,18 +76,6 @@ export type MinhasInstrucoes = {
   deServicoHoje: { unidadeId: string } | null;
 };
 
-/** A função do adjunto de dia, por unidade; herdada da unidade de cima mais próxima que tenha escolhido. */
-export const ConfigDoAdjuntoNova = z.object({ funcaoAdjuntoId: Id.nullable() });
-export type ConfigDoAdjuntoNova = z.infer<typeof ConfigDoAdjuntoNova>;
-export type ConfigDoAdjunto = {
-  /** A função que vale (a própria, ou a herdada); nula sem nenhuma. */
-  funcaoAdjuntoId: string | null;
-  /** A que esta unidade escolheu; nula quando ela usa a de cima. */
-  propria: string | null;
-  /** De que unidade vem a que vale. */
-  daUnidade: { id: string; sigla: string } | null;
-};
-
 /** "Registrar a leitura" por quem não criou o acesso (a SICT, por ele). */
 export const LeituraPorOutro = z.object({ militarId: Id });
 export type LeituraPorOutro = z.infer<typeof LeituraPorOutro>;
@@ -120,8 +110,6 @@ export type AplicacaoDoDia = {
   podeCorrigir: boolean;
   /** Se quem abre a tela apaga fotos (6.204): o gestor da unidade ou a SICT. */
   podeApagarFoto: boolean;
-  /** O escalado na função do adjunto de dia, que vem pré-marcado no campo "Adjunto de dia". */
-  adjuntoEscalado: PessoaDeServico | null;
   /** Os militares de serviço no dia, para trocar o adjunto. */
   deServicoNoDia: PessoaDeServico[];
   registro: RegistroDoAdjunto | null;

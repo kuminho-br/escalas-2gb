@@ -5,7 +5,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { noDiaDeServico } from '../escala/dia-de-servico.ts';
-import { cadeiaDaUnidade, configDoAdjunto, vigentesNaUnidade } from './cronograma.ts';
+import { cadeiaDaUnidade, vigentesNaUnidade } from './cronograma.ts';
 import { anexarFotos, fotosDaAplicacao, podeApagarFoto } from './fotos.ts';
 
 export const MSG_CORRIGIR_ATE_O_FIM_DO_DIA = 'O registro só pode ser corrigido até o fim do dia.';
@@ -115,41 +115,32 @@ export async function deServicoNoDia(c: Consulta, unidadeId: string, data: strin
   return rows.map((r) => ({ militarId: r.militar_id, nome: r.nome, ordem: r })).sort(porAntiguidade).map(({ ordem: _o, ...x }) => x);
 }
 
-/**
- * O escalado na função do adjunto de dia (a escolhida na unidade, ou herdada) naquele dia: o titular da vaga ou, sem ele, quem cobre a função por acúmulo; em cada grupo, o primeiro por antiguidade.
- * É o valor pré-marcado do campo.
- */
-export async function adjuntoEscalado(c: Consulta, unidadeId: string, data: string, funcaoId?: string | null): Promise<PessoaDeServico | null> {
-  const achado = await adjuntoComFuncao(c, unidadeId, data, funcaoId);
-  return achado ? { militarId: achado.militarId, nome: achado.nome } : null;
+const militarDaConta = async (c: Consulta, usuarioId: string): Promise<string | null> =>
+  (await c.query<{ militar_id: string }>('select militar_id from usuario where id = $1 and ativo', [usuarioId])).rows[0]?.militar_id ?? null;
+
+/** O gestor da unidade, ou quem tinha alocação nela no dia (o que `podeRegistrar` era até a 6.284: o Quiz segue com esta regra, porque conduzir a sala é de quem está de serviço). */
+export async function gestorOuDeServico(c: Consulta, unidadeId: string, data: string, usuarioId: string): Promise<boolean> {
+  if (await temPapel(c, usuarioId, unidadeId, GESTAO, hojeRecife())) return true;
+  const militarId = await militarDaConta(c, usuarioId);
+  return !!militarId && (await deServicoNoDia(c, unidadeId, data)).some((p) => p.militarId === militarId);
 }
 
 /**
- * O mesmo que `adjuntoEscalado`, com o nome cadastrado da função na mesma consulta (o aviso da 6.163 o usa). `funcaoId`: a função do adjunto já lida (6.163.1); sem ela, lê a configuração da
- * unidade como antes.
+ * Pode registrar a instrução da unidade no dia (6.284): o gestor da unidade; o militar da conta com lotação nesse dia na unidade ou numa de baixo (a mesma regra de quem vê a instrução, pela lotação do dia, não a de hoje);
+ * ou quem tinha alocação na unidade no dia (o externo que tirou serviço ali). Quem está afastado no dia não registra pela lotação (6.181: saiu da função).
  */
-export async function adjuntoComFuncao(c: Consulta, unidadeId: string, data: string, funcaoJaLida?: string | null): Promise<(PessoaDeServico & { funcao: string }) | null> {
-  const funcaoId = funcaoJaLida === undefined ? (await configDoAdjunto(c, unidadeId)).funcaoAdjuntoId : funcaoJaLida;
-  if (!funcaoId) return null;
-  const { rows } = await c.query<{ militar_id: string; nome: string; ordem: number; antiguidade: number | null; nome_guerra: string; por_acumulo: number; funcao: string }>(
-    `select m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra, q.por_acumulo, (select f.nome from funcao f where f.id = $3) as funcao
-       from (select a.militar_id, 0 as por_acumulo from alocacao a where a.unidade_id = $1 and a.data = $2::date and a.funcao_id = $3 and ${SEM_AFASTADO}
-             union all
-             select a.militar_id, 1 from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where a.unidade_id = $1 and a.data = $2::date and x.funcao_id = $3 and ${SEM_AFASTADO}) q
-       join militar m on m.id = q.militar_id join posto_grad po on po.id = m.posto_grad_id`,
-    [unidadeId, data, funcaoId],
-  );
-  const primeiro = rows
-    .map((r) => ({ militarId: r.militar_id, nome: r.nome, ordem: r }))
-    .sort((x, y) => x.ordem.por_acumulo - y.ordem.por_acumulo || porAntiguidade(x, y))[0];
-  return primeiro ? { militarId: primeiro.militarId, nome: primeiro.nome, funcao: rows[0]!.funcao ?? '' } : null;
-}
-
-/** Pode registrar a instrução do dia: o gestor da unidade, ou o militar da conta com alocação na unidade naquele dia (o adjunto escalado ou quem o substituiu). */
 export async function podeRegistrar(c: Consulta, unidadeId: string, data: string, usuarioId: string): Promise<boolean> {
   if (await temPapel(c, usuarioId, unidadeId, GESTAO, hojeRecife())) return true;
-  const militarId = (await c.query<{ militar_id: string }>('select militar_id from usuario where id = $1 and ativo', [usuarioId])).rows[0]?.militar_id;
-  return !!militarId && (await deServicoNoDia(c, unidadeId, data)).some((p) => p.militarId === militarId);
+  const militarId = await militarDaConta(c, usuarioId);
+  if (!militarId) return false;
+  const { rows } = await c.query(
+    `select 1 from rastreio r join unidade u on u.id = r.unidade_id join unidade alvo on alvo.id = $2
+      where r.militar_id = $1 and r.desde <= $3::date and (r.ate is null or r.ate >= $3::date) and u.caminho <@ alvo.caminho
+        and not exists (select 1 from afastamento f where f.militar_id = r.militar_id and f.inicio <= $3::date and f.fim >= $3::date)
+      limit 1`,
+    [militarId, unidadeId, data],
+  );
+  return rows.length > 0 || (await deServicoNoDia(c, unidadeId, data)).some((p) => p.militarId === militarId);
 }
 
 type Guardado = { id: string; instrucao_id: string; horario: string; quem_ministrou: string; adjunto_id: string | null; observacao: string | null; registrada_por: string | null; enviada_em: string };
@@ -198,7 +189,7 @@ export async function lerAplicacao(c: Consulta, d: { unidadeId: string; data: st
   return {
     // fora da gestão, só até o fim do dia de serviço (6.117, 6.204), com registro ou sem ele
     data: d.data, instrucoes, instrucaoId, podeCorrigir: gestor || noDiaDeServico(d.data), podeApagarFoto: await podeApagarFoto(c, d.usuarioId, d.unidadeId),
-    adjuntoEscalado: await adjuntoEscalado(c, d.unidadeId, d.data), deServicoNoDia: await deServicoNoDia(c, d.unidadeId, d.data), registro, lista,
+    deServicoNoDia: await deServicoNoDia(c, d.unidadeId, d.data), registro, lista,
     ...(quando !== d.data ? { diaDoHorario: quando } : {}),
     sairamPorAfastamento: sairam, adjuntoQueSaiu: await adjuntoQueSaiu(c, d.unidadeId, d.data, guardado?.adjunto_id ?? null),
   };

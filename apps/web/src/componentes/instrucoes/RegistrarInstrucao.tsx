@@ -47,7 +47,7 @@ function QuemSaiu({ s }: { s: SaiuPorAfastamento }) {
 }
 
 /**
- * "Registrar a instrução de hoje" (6.88): tudo numa tela só. Em cima, a instrução da semana, o horário, quem ministrou e o adjunto de dia (pré-marcado com o escalado, e dá para trocar por outro militar de serviço no dia).
+ * "Registrar a instrução de hoje" (6.88): tudo numa tela só. Em cima, a instrução da semana, o horário, quem ministrou e o adjunto de dia (opcional: sem ninguém pré-marcado, e a escolha é entre os militares de serviço no dia).
  * Embaixo, quem estava de serviço no horário, pela escala do dia: todos começam marcados, e desmarcar abre o motivo. Mudar o horário recarrega a lista, e quem já foi desmarcado e continua nela fica desmarcado.
  * O registro pode ser corrigido até o fim do dia de serviço (das 8h às 8h) e só é enviado com pelo menos uma foto (6.204).
  */
@@ -69,7 +69,7 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
   const dados = useQuery({ ...consultaAplicacao(unidadeId, data, horario, escolhida ?? ''), placeholderData: keepPreviousData });
   const d = dados.data;
 
-  // ao abrir: o registro que já foi enviado (horário, quem ministrou, adjunto, observação, desmarcados) ou, sem ele, o adjunto escalado
+  // ao abrir: o registro que já foi enviado (horário, quem ministrou, adjunto, observação, desmarcados).
   useEffect(() => {
     // com a lista antiga ainda na tela (a nova está chegando), nada é preenchido
     if (!d || carregado || dados.isPlaceholderData) return;
@@ -81,8 +81,6 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
       setAdjunto(d.adjuntoQueSaiu ? '' : (d.registro.adjuntoId ?? ''));
       setObservacao(d.registro.observacao ?? '');
       setFora(Object.fromEntries(d.lista.filter((x) => !x.presente).map((x) => [x.militarId, { fora: true, motivo: x.motivo ?? '' }])));
-    } else {
-      setAdjunto(d.adjuntoEscalado?.militarId ?? '');
     }
   }, [d, carregado, dados.isPlaceholderData]);
 
@@ -96,7 +94,6 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
   const presentes = d.lista.length - ausentes;
   // o adjunto guardado no registro saiu por afastamento: a frase fica até escolherem outro
   const fraseDoAdjunto = d.adjuntoQueSaiu && !adjunto ? `O adjunto do registro, ${d.adjuntoQueSaiu.posto} ${d.adjuntoQueSaiu.nomeGuerra}, saiu por afastamento. Escolha outro.` : null;
-  const adjuntos = [...(d.adjuntoEscalado && !d.deServicoNoDia.some((p) => p.militarId === d.adjuntoEscalado!.militarId) ? [d.adjuntoEscalado] : []), ...d.deServicoNoDia];
 
   // a foto apagada continua contando: o registro que já teve foto pode ser corrigido sem outra
   const guardadas = d.registro?.fotos ?? [];
@@ -166,10 +163,10 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
             <Input id="registro-quem" value={quem} onChange={(e) => setQuem(e.target.value)} maxLength={200} placeholder="Ex.: o adjunto de dia, o mais antigo do dia, um técnico" />
           </div>
           <div className="grid gap-1.5 sm:col-span-2">
-            <Label htmlFor="registro-adjunto">Adjunto de dia</Label>
+            <Label htmlFor="registro-adjunto">Adjunto de dia (opcional)</Label>
             <Selecao id="registro-adjunto" value={adjunto} aria-describedby={fraseDoAdjunto ? 'registro-adjunto-saiu' : undefined} onChange={(e) => setAdjunto(e.target.value)}>
               <option value="">Escolha o adjunto</option>
-              {adjuntos.map((p) => <option key={p.militarId} value={p.militarId}>{p.nome}</option>)}
+              {d.deServicoNoDia.map((p) => <option key={p.militarId} value={p.militarId}>{p.nome}</option>)}
             </Selecao>
             {fraseDoAdjunto && <p id="registro-adjunto-saiu" className="text-apoio text-pendencia">{fraseDoAdjunto}</p>}
           </div>

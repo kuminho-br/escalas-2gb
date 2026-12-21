@@ -1,5 +1,5 @@
-// As rotas das instruções (6.88): o cronograma e o material (a gestão da unidade), o depósito de arquivos, a leitura (cada militar, ou a gestão por ele) e a função do adjunto de dia.
-import { AlteracaoDaInstrucao, ConfigDoAdjuntoNova, Data, Id, LeituraPorOutro, MaterialNovo, MesDasFotos, NovaInstrucao, NovoRegistroDoAdjunto } from 'contratos';
+// As rotas das instruções (6.88): o cronograma e o material (a gestão da unidade), o depósito de arquivos, a leitura (cada militar, ou a gestão por ele) e o registro do adjunto de dia.
+import { AlteracaoDaInstrucao, Data, Id, LeituraPorOutro, MaterialNovo, MesDasFotos, MSG_QUEM_REGISTRA, NovaInstrucao, NovoRegistroDoAdjunto } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, podeNoAssunto, temPapel, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -9,11 +9,11 @@ import { lerCorpo } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { diaDeServicoDe, noDiaDeServico } from '../escala/dia-de-servico.ts';
 import { materialVisivelPara } from '../acervo/acervo.ts';
-import { adjuntoEscalado, deServicoNoDia, gravarAplicacao, lerAplicacao, MSG_SO_NO_PROPRIO_DIA, podeRegistrar, RecusaDoAdjuntoQueSaiu } from './aplicacao.ts';
+import { deServicoNoDia, gravarAplicacao, lerAplicacao, MSG_SO_NO_PROPRIO_DIA, podeRegistrar, RecusaDoAdjuntoQueSaiu } from './aplicacao.ts';
 import { apagarFotos, apagarFotosDoMes, ehSictDe, fotoDaUnidade, guardarFoto, mesesComFoto, MSG_FOTO_NAO_ENCONTRADA, podeApagarFoto, podeZerarFotos } from './fotos.ts';
 import { painelDaSemana, registrosDoDia } from './painel.ts';
 import { apagarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE, responderArquivo, CACHE_DO_ARQUIVO } from './arquivos.ts';
-import { cadeiaDaUnidade, configDoAdjunto, instrucoesDaUnidade, lerInstrucao, lotacaoVigente, militarVeAUnidade, minhasInstrucoes, unidadeDaInstrucao, vigentesNaUnidade } from './cronograma.ts';
+import { instrucoesDaUnidade, lerInstrucao, lotacaoVigente, militarVeAUnidade, minhasInstrucoes, unidadeDaInstrucao, vigentesNaUnidade } from './cronograma.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
 
 const MSG_NAO_E_MILITAR = 'Esta conta não é de um militar.';
@@ -158,11 +158,10 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     // o registro segue o dia de serviço (6.204): antes das 8h, quem está de serviço é o de ontem, e é o dia dele que se registra
     const diaDoRegistro = diaDeServicoDe();
     const minhas = await minhasInstrucoes(dep.banco, militarId, hoje);
-    // o adjunto de dia escalado hoje na unidade da lotação dele, com instrução vigente: o cartão leva ao registro do dia (e volta ao normal quando o registro é enviado)
+    // quem está de serviço hoje na unidade da lotação (o adjunto ou quem o substitui) acha o registro no menu (6.117) e, havendo instrução vigente, o cartão do registro do dia (e volta ao normal quando o registro é enviado)
     const lotacao = await lotacaoVigente(dep.banco, militarId, hoje);
-    // quem está de serviço hoje na unidade da lotação (o adjunto ou quem o substitui) acha o registro no menu (6.117)
-    if (lotacao && (await deServicoNoDia(dep.banco, lotacao, diaDoRegistro)).some((p) => p.militarId === militarId)) minhas.deServicoHoje = { unidadeId: lotacao };
-    if (lotacao && (await adjuntoEscalado(dep.banco, lotacao, diaDoRegistro))?.militarId === militarId) {
+    if (lotacao && (await deServicoNoDia(dep.banco, lotacao, diaDoRegistro)).some((p) => p.militarId === militarId)) {
+      minhas.deServicoHoje = { unidadeId: lotacao };
       const vigentes = await vigentesNaUnidade(dep.banco, lotacao, diaDoRegistro);
       if (vigentes.length) {
         const enviado = (await dep.banco.query('select 1 from instrucao_aplicacao where unidade_id = $1 and data = $2::date and instrucao_id = any($3::uuid[])', [lotacao, diaDoRegistro, vigentes.map((i) => i.id)])).rows.length > 0;
@@ -216,7 +215,7 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (!DATA.test(data) || (horario && !/^([01]\d|2[0-3]):[0-5]\d$/.test(horario)) || (instrucaoId && !Id.safeParse(instrucaoId).success)) return c.json({ erro: 'Data, horário ou instrução inválidos.' }, 400);
     const existe = Id.safeParse(unidadeId).success && (await dep.banco.query('select 1 from unidade where id = $1', [unidadeId])).rows.length > 0;
     if (!existe) return c.json({ erro: 'Unidade não encontrada.' }, 404);
-    if (!(await podeRegistrar(dep.banco, unidadeId, data, c.get('usuarioId')))) return c.json({ erro: 'Só quem estava de serviço nesta unidade no dia, ou o gestor, registra a instrução.' }, 403);
+    if (!(await podeRegistrar(dep.banco, unidadeId, data, c.get('usuarioId')))) return c.json({ erro: MSG_QUEM_REGISTRA }, 403);
     return c.json(await lerAplicacao(dep.banco, { unidadeId, data, horario, instrucaoId, usuarioId: c.get('usuarioId') }));
   });
   r.put('/unidades/:u/aplicacao', async (c) => {
@@ -226,7 +225,7 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     // a permissão vem antes da validação do corpo (quem não pode não fica sabendo do formato); o dia do pedido, se houver, é o que conta
     const pedido = (await c.req.raw.clone().json().catch(() => null)) as { data?: unknown } | null;
     const diaDoPedido = typeof pedido?.data === 'string' && DATA.test(pedido.data) ? pedido.data : diaDeServicoDe();
-    if (!(await podeRegistrar(dep.banco, unidadeId, diaDoPedido, c.get('usuarioId')))) return c.json({ erro: 'Só quem estava de serviço nesta unidade no dia, ou o gestor, registra a instrução.' }, 403);
+    if (!(await podeRegistrar(dep.banco, unidadeId, diaDoPedido, c.get('usuarioId')))) return c.json({ erro: MSG_QUEM_REGISTRA }, 403);
     const corpo = await lerCorpo(c, NovoRegistroDoAdjunto);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -252,7 +251,7 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const form = await c.req.parseBody().catch(() => null);
     const data = typeof form?.data === 'string' && DATA.test(form.data) ? form.data : diaDeServicoDe();
     const usuarioId = c.get('usuarioId');
-    if (!(await podeRegistrar(dep.banco, unidadeId, data, usuarioId))) return c.json({ erro: 'Só quem estava de serviço nesta unidade no dia, ou o gestor, registra a instrução.' }, 403);
+    if (!(await podeRegistrar(dep.banco, unidadeId, data, usuarioId))) return c.json({ erro: MSG_QUEM_REGISTRA }, 403);
     if (!noDiaDeServico(data) && !(await temPapel(dep.banco, usuarioId, unidadeId, GESTAO, hojeRecife()))) return c.json({ erro: MSG_SO_NO_PROPRIO_DIA }, 400);
     const arquivo = form?.arquivo;
     if (!(arquivo instanceof File)) return c.json({ erro: 'Escolha a foto.' }, 400);
@@ -327,32 +326,6 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const instrucaoId = c.req.param('id');
     if (!DATA.test(data) || !Id.safeParse(instrucaoId).success) return c.json({ erro: 'Dia inválido.' }, 400);
     return c.json(await registrosDoDia(dep.banco, unidadeId, instrucaoId, data));
-  });
-
-  // ---- a função do adjunto de dia, por unidade (herdada da de cima) ----
-  r.get('/unidades/:u/instrucoes/config', async (c) => {
-    const negado = await exigirPapel(c, c.req.param('u'), GESTAO);
-    if (negado) return negado;
-    return c.json(await configDoAdjunto(dep.banco, c.req.param('u')));
-  });
-  r.put('/unidades/:u/instrucoes/config', async (c) => {
-    const unidadeId = c.req.param('u');
-    const negado = await exigirPapel(c, unidadeId, GESTAO);
-    if (negado) return negado;
-    const travado = await exigirSemTrava(c, unidadeId, 'cronograma');
-    if (travado) return travado;
-    const corpo = await lerCorpo(c, ConfigDoAdjuntoNova);
-    if (!corpo.ok) return corpo.resposta;
-    const funcaoId = corpo.dados.funcaoAdjuntoId;
-    if (funcaoId) {
-      // a função é da unidade ou de uma de cima (as funções são herdadas)
-      const dona = (await dep.banco.query<{ unidade_id: string }>('select unidade_id from funcao where id = $1', [funcaoId])).rows[0]?.unidade_id;
-      if (!dona || !(await cadeiaDaUnidade(dep.banco, unidadeId)).some((u) => u.id === dona)) return c.json({ erro: 'Escolha uma função desta unidade ou de uma unidade de cima.', campos: { funcaoAdjuntoId: 'Escolha uma função desta unidade ou de uma unidade de cima.' } }, 400);
-    }
-    await comUsuario(dep.banco, c.get('usuarioId'), (tx) =>
-      tx.query('insert into instrucao_config (unidade_id, funcao_adjunto_id) values ($1, $2) on conflict (unidade_id) do update set funcao_adjunto_id = excluded.funcao_adjunto_id', [unidadeId, funcaoId]),
-    );
-    return c.json(await configDoAdjunto(dep.banco, unidadeId));
   });
 
   return r;
