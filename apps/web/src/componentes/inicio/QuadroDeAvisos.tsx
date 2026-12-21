@@ -46,9 +46,9 @@ export function QuadroDeAvisos({ quadro, aoAbrirJanela, mostrar, caixas, classNa
         )}
         {!quadro.podePublicar && <span aria-hidden className="min-h-[var(--altura-controle)]" />}
       </header>
-      {caixas && <CaixasDoMural rotulo="De onde vêm os avisos" origens={caixas.origens} comAbaixo={caixas.comAbaixo} aoMudar={caixas.mudar} />}
+      {caixas && <CaixasDoMural assunto="avisos" rotulo="De onde vêm os avisos" origens={caixas.origens} comAbaixo={caixas.comAbaixo} aoMudar={caixas.mudar} />}
       {total === 0 ? (
-        <p className="text-corpo text-apagado">Nenhum aviso.</p>
+        <p className="text-corpo text-apagado">{caixas && caixas.origens.length === 0 ? 'Ligue uma das fichas para ver os avisos.' : 'Nenhum aviso.'}</p>
       ) : (
         <ul ref={lista} className="min-h-0 flex-1 overflow-y-auto [scrollbar-color:var(--color-encaixe)_transparent] [scrollbar-width:thin]">
           {quadro.avisos.map((a) => (
