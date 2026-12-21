@@ -12,7 +12,7 @@ const sql = () => readFileSync(join(PASTA_MIGRACOES, '0124_quiz_primeira_pergunt
 const marcas = async () => new Map((await api.banco.query<{ id: string; marca: Date | null }>('select id, primeira_pergunta_em as marca from quiz_sessao')).rows.map((r) => [r.id, r.marca]));
 const existeColuna = async () => (await api.banco.query("select 1 from information_schema.columns where table_name = 'quiz_sessao' and column_name = 'primeira_pergunta_em'")).rows.length > 0;
 
-let salas: { comResposta: string; semResposta: string; semJogador: string; noMeioDaPergunta: string; noPodio: string; sobEstado: string };
+let salas: { comResposta: string; semResposta: string; semJogador: string; comJogadorSemResposta: string; noMeioDaPergunta: string; noAr: string; noPlacar: string; noPodio: string; sobEstado: string };
 
 beforeAll(async () => {
   api = await montarApi();
@@ -22,17 +22,23 @@ beforeAll(async () => {
   const cartao = await inserir(api.banco, 'quiz_cartao', { baralho_id: baralho, pergunta: 'Pergunta', tipo: 'multipla', a: 'Certa', b: 'Errada', certa: 'A', tempo_segundos: 20, ordem: 1 });
   const militar = await criarMilitar(api, { matricula: '102400-1', email: null, unidadeId: unidade });
   // uma sala por unidade aberta (o índice único): as abertas ficam cada uma na sua unidade
-  const unidades = [unidade, api.ids.gb, api.ids.raiz];
+  const outras = [await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '8ª SB', nome: '8ª Seção', mae_id: api.ids.gb, desde: '2026-11-01' }), await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '9ª SB', nome: '9ª Seção', mae_id: api.ids.gb, desde: '2026-11-01' })];
+  const unidades = [unidade, api.ids.gb, api.ids.raiz, ...outras];
   const sala = (extra: Record<string, unknown>) => inserir(api.banco, 'quiz_sessao', { baralho_id: baralho, unidade_id: unidade, data: '2026-12-10', horario: '10:00', ...extra });
   const encerrada = { estado: 'encerrada', encerrada_em: '2026-12-10T14:00:00Z' };
   salas = {
     comResposta: await sala(encerrada),
     semResposta: await sala(encerrada),
     semJogador: await sala(encerrada),
+    comJogadorSemResposta: await sala(encerrada),
     noMeioDaPergunta: await sala({ estado: 'respostas', unidade_id: unidades[0], liberada_em: '2026-12-10T13:00:00Z', cartao_atual_id: cartao }),
+    noAr: await sala({ estado: 'pergunta_no_ar', unidade_id: unidades[3], liberada_em: '2026-12-10T13:30:00Z', cartao_atual_id: cartao }),
+    noPlacar: await sala({ estado: 'placar', unidade_id: unidades[4], liberada_em: '2026-12-10T13:40:00Z', cartao_atual_id: cartao }),
     noPodio: await sala({ estado: 'podio', unidade_id: unidades[1] }),
     sobEstado: await sala({ estado: 'sala_aberta', unidade_id: unidades[2] }),
   };
+  // um jogador que entrou e não respondeu: a sala não deixa resposta
+  await inserir(api.banco, 'quiz_jogador', { sessao_id: salas.comJogadorSemResposta, militar_id: militar, equipe: 'ABT' }, 'sessao_id');
   await inserir(api.banco, 'quiz_resposta', { sessao_id: salas.comResposta, cartao_id: cartao, militar_id: militar, alternativa: 'A', acertou: true }, 'sessao_id');
 });
 afterAll(async () => {
@@ -50,10 +56,13 @@ describe('a migração 0124 (a marca da primeira pergunta da sala)', () => {
     const m = await marcas();
     expect(m.get(salas.comResposta)).toBeInstanceOf(Date);
     expect(m.get(salas.noMeioDaPergunta)).toBeInstanceOf(Date);
+    expect(m.get(salas.noAr)).toBeInstanceOf(Date);
+    expect(m.get(salas.noPlacar)).toBeInstanceOf(Date);
     expect(m.get(salas.noPodio)).toBeInstanceOf(Date);
     // sem resposta e sem estado de pergunta: não há como saber se passou pergunta (limite aceito), e a sala aberta antes da primeira pergunta não conta
     expect(m.get(salas.semResposta)).toBeNull();
     expect(m.get(salas.semJogador)).toBeNull();
+    expect(m.get(salas.comJogadorSemResposta)).toBeNull();
     expect(m.get(salas.sobEstado)).toBeNull();
   });
 
