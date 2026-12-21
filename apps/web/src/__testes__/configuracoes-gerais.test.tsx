@@ -195,12 +195,12 @@ describe('as configurações da escala ficam no módulo de escalas (6.26)', () =
   const PARAMS = '/api/unidades/u-1sb/parametros';
   const escala = (eu: typeof EU_EXEMPLO) => api(eu, { [`GET ${PARAMS}`]: { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/meta-padrao': { status: 200, corpo: [] } });
 
-  it('o trilho de escalas tem "Configurações da escala", e a tela tem as seis abas (6.91: com a Ajuda; 6.121: com a Equipes)', async () => {
+  it('o trilho de escalas tem "Configurações da escala", e a tela tem as cinco abas (6.91: com a Ajuda; 6.121: com a Equipes; 6.291: sem os Modelos de guarnição)', async () => {
     escala(AUXILIAR);
     abrir('/grade');
     const trilho = await screen.findByRole('navigation', { name: 'Navegação principal' });
     await userEvent.click(await within(trilho).findByRole('link', { name: 'Configurações da escala' }));
-    expect(await abas()).toEqual(['Regras do processo', 'Equipes', 'Voluntariado', 'Modelos de guarnição', 'Meta de ativação', 'Ajuda']);
+    expect(await abas()).toEqual(['Regras do processo', 'Equipes', 'Voluntariado', 'Meta de ativação', 'Ajuda']);
     expect(screen.getByRole('tablist', { name: 'Seção das configurações da escala' })).toHaveAttribute('aria-orientation', 'vertical');
     expect(await screen.findByRole('heading', { level: 1, name: 'Configurações da escala' })).toBeInTheDocument();
     // o item do trilho não é mais "Configurações" (esse é o cartão da tela inicial)
@@ -220,11 +220,20 @@ describe('as configurações da escala ficam no módulo de escalas (6.26)', () =
   });
 
   it('o endereço antigo de cada aba leva ao lugar novo, com a mesma aba', async () => {
-    for (const aba of ['regras', 'voluntariado', 'modelos', 'meta']) {
+    for (const aba of ['regras', 'voluntariado', 'meta']) {
       escala(AUXILIAR);
       const router = abrir(`/configuracoes?aba=${aba}`);
       await waitFor(() => expect(router.state.location.pathname).toBe('/configuracoes-da-escala'));
       expect(router.state.location.search).toMatchObject({ aba });
+      cleanup();
+    }
+  });
+
+  it('a aba "modelos" saiu das Configurações da escala (6.291): o endereço antigo, nas duas telas, leva à lista de modelos no menu', async () => {
+    for (const caminho of ['/configuracoes?aba=modelos', '/configuracoes-da-escala?aba=modelos']) {
+      escala(AUXILIAR);
+      const router = abrir(caminho);
+      await waitFor(() => expect(router.state.location.pathname).toBe('/guarnicoes'));
       cleanup();
     }
   });

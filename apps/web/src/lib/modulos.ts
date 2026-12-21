@@ -27,6 +27,7 @@ import {
   PieChart,
   Search,
   Settings,
+  Shield,
   Siren,
   Sun,
   Table2,
@@ -100,6 +101,7 @@ const MODULOS_SEM_SITUACAO: Modulo[] = [
       [
         { nome: 'Militares', icone: Users, para: '/militares', ve: foraDaConsulta },
         { nome: 'Turnos', icone: Clock, para: '/servicos', ve: foraDaConsulta },
+        { nome: 'Modelos de guarnição', icone: Shield, para: '/guarnicoes', ve: foraDaConsulta },
         { nome: 'Escalas', icone: FileText, para: '/escalas', ve: foraDaConsulta },
         { nome: 'Feriados', icone: CalendarDays, para: '/feriados', ve: foraDaConsulta },
       ],
@@ -288,7 +290,7 @@ export function moduloDoEndereco(caminho: string, busca: Record<string, unknown>
   if (primeiro === 'ocorrencias') return porId('ocorrencias');
   if (primeiro === 'meu-voluntariado') return porId('meu-voluntariado');
   if (primeiro === 'minha-escala' || primeiro === 'escalas-da-corporacao' || primeiro === 'efetivo-da-corporacao') return porId('visualizacao');
-  // o modelo de guarnição abre de dentro das configurações da escala (o endereço antigo /configuracoes/modelos-de-guarnicao/:id continua valendo)
+  // o modelo de guarnição voltou ao menu da Confecção (6.291, /guarnicoes); o endereço de antes, /configuracoes/modelos-de-guarnicao/:id, só redireciona (e segue na Confecção enquanto redireciona)
   if (primeiro === 'configuracoes') return (caminho.split('/')[2] ?? '').toLowerCase() === 'modelos-de-guarnicao' ? porId('escalas') : porId('configuracoes');
   if (primeiro === 'militares' && busca.de === 'peculio') return porId('peculio');
   if (DO_PECULIO.has(primeiro)) return porId('peculio');

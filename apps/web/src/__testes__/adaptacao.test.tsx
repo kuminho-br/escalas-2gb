@@ -179,7 +179,7 @@ describe('as fichas da guarnição e da escala também (6.98.6)', () => {
   it('o modelo herdado oferece adaptar', async () => {
     const g: FichaGuarnicao = { id: 'g9', nome: 'ABT', desativadaAPartirDe: null, herdadoDe: '2º GB', podeAdaptar: true, usadaEm: [], versoes: [{ vigencia: '2026-01', viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [] }] };
     api({ 'GET /api/guarnicoes/g9': { status: 200, corpo: g } });
-    abrir('/configuracoes/modelos-de-guarnicao/g9');
+    abrir('/guarnicoes/g9');
     expect(await adaptarBotao()).toBeInTheDocument();
   });
 
@@ -213,7 +213,7 @@ describe('as marcas nas listas (6.98.6)', () => {
   it('modelos de guarnição', async () => {
     const linha: LinhaGuarnicao = { id: 'g1', nome: 'Viatura', viatura: null, prioridade: 1, ativa: true, minimo: 0, maximo: 0, aPartirDe: null, ...marcas };
     api({ 'GET /api/unidades/u-1sb/guarnicoes': { status: 200, corpo: [linha] } });
-    abrir('/configuracoes?aba=modelos');
+    abrir('/guarnicoes');
     await confere('Viatura');
   });
 });

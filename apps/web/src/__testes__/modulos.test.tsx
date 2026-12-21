@@ -27,7 +27,7 @@ describe('o módulo de cada endereço', () => {
   const id = (caminho: string, busca: Record<string, unknown> = {}) => moduloDoEndereco(caminho, busca)?.id ?? null;
 
   it('as telas de escala são da Confecção, e o Pecúlio é do Pecúlio', () => {
-    for (const c of ['/grade', '/escala-do-mes', '/efetivo-por-dia', '/oficiais', '/voluntariado', '/cotas', '/servicos', '/escalas/e1/ordem', '/feriados', '/configuracoes-da-escala', '/militares', '/configuracoes/modelos-de-guarnicao/g1']) expect(id(c)).toBe('escalas');
+    for (const c of ['/grade', '/escala-do-mes', '/efetivo-por-dia', '/oficiais', '/voluntariado', '/cotas', '/servicos', '/escalas/e1/ordem', '/feriados', '/configuracoes-da-escala', '/militares', '/guarnicoes', '/guarnicoes/g1', '/configuracoes/modelos-de-guarnicao/g1']) expect(id(c)).toBe('escalas');
     expect(id('/estrutura')).toBe('estrutura');
     expect(MODULOS.find((m) => m.id === 'estrutura')!.itens).toEqual([]);
     // as configurações gerais são do módulo Configurações, sem trilho
@@ -81,7 +81,7 @@ describe('o módulo de cada endereço', () => {
 
   it('o trilho da Confecção tem os blocos de hoje e o do Pecúlio, as quatro telas (6.50, 6.116)', () => {
     const nomes = (m: string) => MODULOS.find((x) => x.id === m)!.itens.flat().map((i) => i.nome);
-    expect(nomes('escalas')).toEqual(['Efetivo do dia', 'Grade geral', 'Escala do mês', 'Escala dos oficiais', 'Painel do mês', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Escalas', 'Feriados']);
+    expect(nomes('escalas')).toEqual(['Efetivo do dia', 'Grade geral', 'Escala do mês', 'Escala dos oficiais', 'Painel do mês', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Modelos de guarnição', 'Escalas', 'Feriados']);
     expect(nomes('peculio')).toEqual(['Pecúlio da unidade', 'Pecúlio Geral', 'Aniversários', 'Atualizações pedidas']);
   });
 });

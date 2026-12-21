@@ -135,12 +135,12 @@ describe('configurações', () => {
     expect(screen.getByRole('region', { name: 'Pronto' }).parentElement).toHaveClass('grid-cols-[minmax(0,1fr)]');
   });
 
-  it('Configurações da escala não tem a aba Atividades, só as da escala (seis, com a Equipes e a Ajuda)', async () => {
+  it('Configurações da escala não tem a aba Atividades, só as da escala (cinco, com a Equipes e a Ajuda; os Modelos de guarnição saíram para o menu, 6.291)', async () => {
     api();
     abrir('/configuracoes-da-escala');
     await screen.findByRole('tab', { name: 'Regras do processo' });
     expect(screen.queryByRole('tab', { name: 'Atividades' })).toBeNull();
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Regras do processo', 'Equipes', 'Voluntariado', 'Modelos de guarnição', 'Meta de ativação', 'Ajuda']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Regras do processo', 'Equipes', 'Voluntariado', 'Meta de ativação', 'Ajuda']);
   });
 
   it('o endereço antigo com ?aba=atividades abre a primeira aba', async () => {
@@ -575,6 +575,11 @@ describe('meta de ativação', () => {
     abrir('/configuracoes-da-escala?aba=meta');
     return f;
   };
+
+  it('sem modelo ativo, o editor diz onde cadastrar: Modelos de guarnição, no menu da Confecção (6.291)', async () => {
+    abaMeta({ [`GET ${META}`]: { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/guarnicoes': { status: 200, corpo: [modelo('g9', 'Antigo', false)] } }, GESTOR);
+    expect(await screen.findByText('Nenhum modelo de guarnição ativo. Cadastre em Modelos de guarnição, no menu da Confecção.')).toBeInTheDocument();
+  });
 
   it('lista a meta em vigor e as futuras, cada uma com a ordem de ativação', async () => {
     abaMeta();

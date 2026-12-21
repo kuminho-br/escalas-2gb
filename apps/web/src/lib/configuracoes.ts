@@ -2,7 +2,9 @@ import { ehAdministrador, ehGestorNaUnidade, ehMilitarComum, type Eu } from '@/a
 import type { SecaoDoMenu } from '@/componentes/PainelComMenu';
 
 /** As abas das configurações da escala (entrega 6.26): valem para a unidade de trabalho e ficam no módulo de escalas. As gerais ficam em /configuracoes. */
-export const ABAS_DA_ESCALA = ['regras', 'equipes', 'voluntariado', 'modelos', 'meta', 'ajuda'] as const;
+export const ABAS_DA_ESCALA = ['regras', 'equipes', 'voluntariado', 'meta', 'ajuda'] as const;
+/** A aba dos modelos de guarnição saiu de Configurações da escala na 6.291 (a lista voltou ao menu, em /guarnicoes): o endereço de antes (`?aba=modelos`) leva a ela. */
+export const ABA_DOS_MODELOS = 'modelos';
 export type AbaDaEscala = (typeof ABAS_DA_ESCALA)[number];
 
 /** As abas das configurações gerais. A das enquetes (6.122) tem o endereço próprio, /destaques/enquetes, e saiu do menu na 6.183 (o endereço antigo continua levando a ela). */

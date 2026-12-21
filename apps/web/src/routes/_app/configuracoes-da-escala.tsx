@@ -1,6 +1,6 @@
 import { MarcasDoCadastro } from '@/componentes/MarcaDeHerdado';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { mesPorExtenso, somarMeses, type Parametro } from 'contratos';
 import { useState, type FormEvent } from 'react';
 import { mensagemDe } from '@/api/cliente';
@@ -22,8 +22,7 @@ import { Label } from '@/componentes/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/componentes/ui/table';
 import { PainelComMenu } from '@/componentes/PainelComMenu';
 import { TabsContent } from '@/componentes/ui/tabs';
-import { AcoesDosModelos, ListaDeModelos } from '@/componentes/guarnicoes/ListaDeModelos';
-import { ABAS_DA_ESCALA, type AbaDaEscala as Aba } from '@/lib/configuracoes';
+import { ABA_DOS_MODELOS, ABAS_DA_ESCALA, type AbaDaEscala as Aba } from '@/lib/configuracoes';
 import { mesAtual } from '@/lib/meses';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Moldura } from '@/componentes/Moldura';
@@ -31,7 +30,11 @@ import { Espera } from '@/componentes/resposta/Espera';
 
 
 export const Route = createFileRoute('/_app/configuracoes-da-escala')({
-  validateSearch: (s: Record<string, unknown>): { aba?: Aba } => ({ aba: ABAS_DA_ESCALA.find((a) => a === s.aba) }),
+  // 6.291: os modelos de guarnição saíram daqui; a aba antiga só passa pela validação para o beforeLoad levar o link salvo (?aba=modelos) à lista nova, e não cair em "Regras" calado
+  validateSearch: (s: Record<string, unknown>): { aba?: Aba | typeof ABA_DOS_MODELOS } => ({ aba: ([...ABAS_DA_ESCALA, ABA_DOS_MODELOS] as readonly (Aba | typeof ABA_DOS_MODELOS)[]).find((a) => a === s.aba) }),
+  beforeLoad: ({ search }) => {
+    if (search.aba === ABA_DOS_MODELOS) throw redirect({ to: '/guarnicoes', replace: true });
+  },
   component: ConfiguracoesDaEscala,
 });
 
@@ -45,7 +48,8 @@ function ConfiguracoesDaEscala() {
   const travadoRegras = useTravadoPor(eu.unidade.id, 'regras') !== null;
   const travadoVoluntariado = useTravadoPor(eu.unidade.id, 'voluntariado') !== null;
   const travadoAjuda = useTravadoPor(eu.unidade.id, 'ajuda') !== null;
-  const aba = Route.useSearch().aba ?? 'regras';
+  const buscada = Route.useSearch().aba;
+  const aba: Aba = buscada === undefined || buscada === ABA_DOS_MODELOS ? 'regras' : buscada;
   const navigate = Route.useNavigate();
 
   return (
@@ -59,7 +63,7 @@ function ConfiguracoesDaEscala() {
       }
     >
       <PainelComMenu
-        secoes={[{ valor: 'regras', nome: 'Regras do processo' }, ...(comNivel ? [{ valor: 'equipes', nome: 'Equipes' }] : []), { valor: 'voluntariado', nome: 'Voluntariado' }, { valor: 'modelos', nome: 'Modelos de guarnição' }, { valor: 'meta', nome: 'Meta de ativação' }, { valor: 'ajuda', nome: 'Ajuda' }]}
+        secoes={[{ valor: 'regras', nome: 'Regras do processo' }, ...(comNivel ? [{ valor: 'equipes', nome: 'Equipes' }] : []), { valor: 'voluntariado', nome: 'Voluntariado' }, { valor: 'meta', nome: 'Meta de ativação' }, { valor: 'ajuda', nome: 'Ajuda' }]}
         valor={aba}
         rotulo="Seção das configurações da escala"
         aoEscolher={(v) => void navigate({ search: { aba: ABAS_DA_ESCALA.find((a) => a === v) }, replace: true })}
@@ -76,17 +80,6 @@ function ConfiguracoesDaEscala() {
         <TabsContent value="voluntariado">
           <div className="mb-3"><AvisoDeTrava assunto="voluntariado" unidadeId={eu.unidade.id} /></div>
           <BlocosDoVoluntariado unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu) && !travadoVoluntariado} />
-        </TabsContent>
-        <TabsContent value="modelos">
-          <div className="mt-4 grid max-w-xl gap-3">
-            <AvisoDeTrava assunto="guarnicoes" unidadeId={eu.unidade.id} />
-            <div className="flex flex-wrap justify-end gap-2">
-              <AcoesDosModelos unidadeId={eu.unidade.id} />
-            </div>
-            <div className="flex flex-col overflow-hidden rounded-xl border border-linha bg-superficie">
-              <ListaDeModelos unidadeId={eu.unidade.id} />
-            </div>
-          </div>
         </TabsContent>
         <TabsContent value="meta">
           <div className="mt-4">

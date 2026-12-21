@@ -70,7 +70,7 @@ function ItemGuarnicao({ g, escolhida }: { g: LinhaGuarnicao; escolhida: boolean
   return (
     <li>
       <Link
-        to="/configuracoes/modelos-de-guarnicao/$id"
+        to="/guarnicoes/$id"
         params={{ id: g.id }}
         className={cn('grid gap-0.5 rounded-lg px-3 py-2 hover:bg-accent', escolhida && classeItemEscolhido, !g.ativa && 'opacity-70')}
         aria-current={escolhida ? 'page' : undefined}
@@ -110,7 +110,7 @@ function NovoModeloDialogo({ unidadeId, aoFechar }: { unidadeId: string; aoFecha
       });
       atualizarGuarnicoes(queryClient);
       aoFechar();
-      await navigate({ to: '/configuracoes/modelos-de-guarnicao/$id', params: { id: ficha.id } });
+      await navigate({ to: '/guarnicoes/$id', params: { id: ficha.id } });
     } catch (err) {
       setErro(mensagemDe(err));
     } finally {
