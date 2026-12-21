@@ -94,9 +94,9 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
   for (const r of rows) {
     if (r.categoria === null) falta({ cadastro: 'servico', id: r.servico_id, nome: r.servico, campo: 'Categoria (ESE)', onde: `/servicos/${r.servico_id}` });
     if (r.turno_ese === null) falta({ cadastro: 'turno', id: r.turno_id, nome: `${r.servico}, turno ${r.letra}`, campo: 'Turno (ESE)', onde: `/servicos/${r.servico_id}` });
-    if (r.guarnicao_id && r.lancamento_id === null) falta({ cadastro: 'guarnicao', id: r.guarnicao_id, nome: r.guarnicao!, campo: 'Grupo e lançamento (ESE)', onde: `/configuracoes/modelos-de-guarnicao/${r.guarnicao_id}` });
+    if (r.guarnicao_id && r.lancamento_id === null) falta({ cadastro: 'guarnicao', id: r.guarnicao_id, nome: r.guarnicao!, campo: 'Grupo e lançamento (ESE)', onde: `/guarnicoes/${r.guarnicao_id}` });
     if (r.guarnicao_id && r.lancamento_id && r.funcao_id && r.funcao_ese === null) {
-      falta({ cadastro: 'funcao', id: `${r.guarnicao_id}:${r.funcao_id}`, nome: `${r.guarnicao}, ${r.funcao}`, campo: 'Função (ESE)', onde: `/configuracoes/modelos-de-guarnicao/${r.guarnicao_id}` });
+      falta({ cadastro: 'funcao', id: `${r.guarnicao_id}:${r.funcao_id}`, nome: `${r.guarnicao}, ${r.funcao}`, campo: 'Função (ESE)', onde: `/guarnicoes/${r.guarnicao_id}` });
     }
   }
   return { alocacoes, acumulos, faltando: [...faltando.values()] };

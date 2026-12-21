@@ -174,8 +174,8 @@ describe('o que fica de fora, e por quê', () => {
     const nomes = c.faltando.map((f) => `${f.cadastro}|${f.campo}|${f.onde}`);
     expect(nomes).toContain(`servico|Categoria (ESE)|/servicos/${semCat}`);
     expect(nomes).toContain(`turno|Turno (ESE)|/servicos/${semTurno}`);
-    expect(nomes).toContain(`guarnicao|Grupo e lançamento (ESE)|/configuracoes/modelos-de-guarnicao/${semLanc}`);
-    expect(c.faltando.some((f) => f.cadastro === 'funcao' && f.onde === `/configuracoes/modelos-de-guarnicao/${semMarca}`)).toBe(true);
+    expect(nomes).toContain(`guarnicao|Grupo e lançamento (ESE)|/guarnicoes/${semLanc}`);
+    expect(c.faltando.some((f) => f.cadastro === 'funcao' && f.onde === `/guarnicoes/${semMarca}`)).toBe(true);
     // a função "só no Editar" fica de fora de propósito: não aparece como falta
     expect(c.faltando.some((f) => f.nome.includes('Chefe'))).toBe(false);
   });

@@ -28,6 +28,9 @@ describe('o módulo de cada endereço', () => {
 
   it('as telas de escala são da Confecção, e o Pecúlio é do Pecúlio', () => {
     for (const c of ['/grade', '/escala-do-mes', '/efetivo-por-dia', '/oficiais', '/voluntariado', '/cotas', '/servicos', '/escalas/e1/ordem', '/feriados', '/configuracoes-da-escala', '/militares', '/guarnicoes', '/guarnicoes/g1', '/configuracoes/modelos-de-guarnicao/g1']) expect(id(c)).toBe('escalas');
+    // 6.291: /guarnicoes (os modelos) é da Confecção; /ocorrencias/guarnicoes (as guarnições do dia) é das Ocorrências, e uma não acende o item da outra
+    expect(id('/ocorrencias/guarnicoes')).toBe('ocorrencias');
+    expect(MODULOS.find((m) => m.id === 'ocorrencias')!.itens.flat().some((i) => i.nome === 'Modelos de guarnição')).toBe(false);
     expect(id('/estrutura')).toBe('estrutura');
     expect(MODULOS.find((m) => m.id === 'estrutura')!.itens).toEqual([]);
     // as configurações gerais são do módulo Configurações, sem trilho
