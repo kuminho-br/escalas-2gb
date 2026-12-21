@@ -14,6 +14,7 @@ import {
 } from '@/lib/voluntariado';
 import { estiloDaMarca } from '@/lib/cores';
 import { hoje } from '@/lib/meses';
+import { rolouDemais, TOQUE_LONGO_MS } from '@/lib/toque-longo';
 import { cn } from '@/lib/utils';
 import { useEhCelular } from '@/lib/useEhCelular';
 import { CLASSE_DA_TECLA, GuiaComoMarcar } from './GuiaComoMarcar';
@@ -159,6 +160,16 @@ export function CalendarioDoVoluntariado({
   const arrasto = useRef<'marcar' | 'desmarcar' | null>(null);
   // tipo do último ponteiro apertado: o toque marca no clique (sem rolagem), não no apertar
   const ponteiro = useRef<string>('mouse');
+  // 6.289: o toque longo (500 ms) mostra quem marcou, sem marcar nem desmarcar; mexer o dedo mais de 8 px antes é rolagem e o desarma. `segurou` vale do disparo até o clique que o navegador manda ao soltar
+  const toqueLongo = useRef<{ timer: number; de: { x: number; y: number } } | null>(null);
+  const segurou = useRef(false);
+  const desarmarToqueLongo = () => {
+    if (!toqueLongo.current) return;
+    window.clearTimeout(toqueLongo.current.timer);
+    toqueLongo.current = null;
+  };
+  // o temporizador não sobrevive à tela
+  useEffect(() => desarmarToqueLongo, []);
   const grade = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const soltar = () => (arrasto.current = null);
@@ -474,6 +485,19 @@ export function CalendarioDoVoluntariado({
                         if (ev.button !== 0) return;
                         ponteiro.current = ev.pointerType;
                         arrasto.current = null;
+                        segurou.current = false;
+                        desarmarToqueLongo();
+                        // 6.289: no toque, segurar o dedo diz quem marcou (o bloco sem frase também não marca ao ser segurado); o ocupado e o travado seguem como eram (o clique mostra o serviço)
+                        if (ev.pointerType === 'touch' && situacao !== 'ocupado' && situacao !== 'travado') {
+                          toqueLongo.current = {
+                            de: { x: ev.clientX, y: ev.clientY },
+                            timer: window.setTimeout(() => {
+                              toqueLongo.current = null;
+                              segurou.current = true;
+                              if (doEscalante) avisarMarca(d, k, doEscalante);
+                            }, TOQUE_LONGO_MS),
+                          };
+                        }
                         // no toque, a marcação vem no clique (se o dedo rolar a página, nada é marcado)
                         if (ev.pointerType !== 'mouse' || situacao === 'ocupado' || situacao === 'travado') return;
                         const acao: 'marcar' | 'desmarcar' = e === 'cheio' ? 'desmarcar' : 'marcar';
@@ -485,7 +509,30 @@ export function CalendarioDoVoluntariado({
                         const acao = arrasto.current;
                         if (acao && ev.pointerType === 'mouse' && situacao !== 'ocupado' && situacao !== 'travado') setPar((p) => alternarSe(p, d, b, acao));
                       }}
+                      onPointerMove={(ev) => {
+                        const t = toqueLongo.current;
+                        if (t && rolouDemais(t.de, { x: ev.clientX, y: ev.clientY })) desarmarToqueLongo();
+                      }}
+                      onPointerUp={() => {
+                        desarmarToqueLongo();
+                        // soltar o dedo apaga a frase do toque longo; o clique que vem em seguida é engolido abaixo
+                        if (segurou.current) setRecado(null);
+                      }}
+                      onPointerCancel={() => {
+                        desarmarToqueLongo();
+                        if (segurou.current) setRecado(null);
+                        segurou.current = false;
+                      }}
+                      // o menu do navegador do toque longo (Android) não abre por cima do bloco que está sendo segurado
+                      onContextMenu={(ev) => {
+                        if (ponteiro.current === 'touch' && (segurou.current || toqueLongo.current)) ev.preventDefault();
+                      }}
                       onClick={(ev) => {
+                        // o clique que o navegador manda ao soltar o toque longo não marca nem desmarca
+                        if (segurou.current) {
+                          segurou.current = false;
+                          return;
+                        }
                         if (situacao === 'ocupado' || situacao === 'travado') return avisarBloco(d, k, situacao, { ...servico!, rotulo: rotulos });
                         if (ev.detail === 0 || ponteiro.current !== 'mouse') {
                           setRecado(null);
@@ -494,7 +541,7 @@ export function CalendarioDoVoluntariado({
                       }}
                       onKeyDown={(ev) => aoTeclar(ev, d)}
                       style={estilo}
-                      className={cn('group', comum, situacao === 'ocupado' || situacao === 'travado' ? 'cursor-not-allowed focus-visible:z-10' : 'hover:brightness-95 focus-visible:z-10')}
+                      className={cn('group select-none [-webkit-touch-callout:none]', comum, situacao === 'ocupado' || situacao === 'travado' ? 'cursor-not-allowed focus-visible:z-10' : 'hover:brightness-95 focus-visible:z-10')}
                     >
                       {tinta}
                       {fio}
