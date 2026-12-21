@@ -2,7 +2,7 @@
 
 16/11/2026 · v0.1 · parte do design (`2026-11-16-migracao-design.md`)
 
-Toda tabela criada até a `0121_pedido_do_voluntariado.sql` tem seção (19/12/2026). Nas seções antigas, colunas acrescentadas, mudadas ou tiradas depois podem não estar descritas; o diagrama gerado mostra o que vale.
+Toda tabela criada até a `0123_escala_servico_no_pdf.sql` tem seção (21/12/2026; a 0123 só acrescenta `escala.servico_no_pdf`, a marca de mostrar a coluna "Serviço" no PDF). Nas seções antigas, colunas acrescentadas, mudadas ou tiradas depois podem não estar descritas; o diagrama gerado mostra o que vale.
 
 Ponto de partida: o "ER proposto" do documento *Modelo ER — Sistema de Escalas 2º GB* (v0.8). Acréscimos: unidades em árvore, rastreio (lotação, equipe e jornada com vigência), vínculo de militar externo, usuários e papéis, modelos de impressão, documentos gerados e auditoria. Também entram as mudanças vindas dos esboços de tela (versão 12), que ainda podem mudar.
 
