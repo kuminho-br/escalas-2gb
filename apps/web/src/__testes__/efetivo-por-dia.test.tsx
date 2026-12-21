@@ -102,7 +102,7 @@ describe('efetivo por dia: as guarnições fora da cota', () => {
     const f = api(COM_FORA(['g2', 'g3', 'g1', 'g9']), EU_EXEMPLO, { [`GET /api/unidades/u-1sb/efetivo-do-dia/${SEGUINTE}`]: { status: 200, corpo: { ...VAZIO, data: SEGUINTE } } });
     const router = abrir(`/efetivo-por-dia?data=${DIA}`);
     await screen.findByText('Neste dia não há meta de cota para as escalas de cota.');
-    await userEvent.click(screen.getByRole('button', { name: 'Dia seguinte' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Dia seguinte (→)' }));
     await waitFor(() => expect((router.state.location.search as { data?: string }).data).toBe(SEGUINTE));
     await waitFor(() => expect(chamadasA(f, `GET /api/unidades/u-1sb/efetivo-do-dia/${SEGUINTE}`)).toBe(1));
   });
@@ -545,7 +545,7 @@ describe('efetivo por dia: o topo', () => {
   it('o dia seguinte troca a data na busca e pede o efetivo do novo dia', async () => {
     const f = api(EFETIVO, EU_EXEMPLO, { [`GET /api/unidades/u-1sb/efetivo-do-dia/${SEGUINTE}`]: { status: 200, corpo: { ...VAZIO, data: SEGUINTE } } });
     const router = abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(await screen.findByRole('button', { name: 'Dia seguinte' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Dia seguinte (→)' }));
     await waitFor(() => expect((router.state.location.search as { data?: string }).data).toBe(SEGUINTE));
     await waitFor(() => expect(chamadasA(f, `GET /api/unidades/u-1sb/efetivo-do-dia/${SEGUINTE}`)).toBe(1));
     expect(await screen.findByText('Nenhuma guarnição neste dia')).toBeInTheDocument();
@@ -572,7 +572,7 @@ describe('efetivo por dia: o topo', () => {
   it('ir para o dia seguinte guarda o dia', async () => {
     api(EFETIVO, EU_EXEMPLO, { [`GET /api/unidades/u-1sb/efetivo-do-dia/${SEGUINTE}`]: { status: 200, corpo: { ...VAZIO, data: SEGUINTE } } });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(await screen.findByRole('button', { name: 'Dia seguinte' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Dia seguinte (→)' }));
     await waitFor(() => expect(window.localStorage.getItem('efetivo-por-dia:ultimo-dia')).toBe(SEGUINTE));
   });
 });
@@ -676,7 +676,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await userEvent.click(within(await screen.findByRole('region', { name: 'Resgate' })).getByRole('button', { name: 'Desativar guarnição' }));
     await screen.findByRole('status');
-    await userEvent.click(screen.getByRole('button', { name: 'Dia seguinte' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Dia seguinte (→)' }));
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 

@@ -6,11 +6,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaEfetivoDoDia, desativar, desfazerDesativacao, gravarMetaDoDia, voltarMetaAoPadrao } from '@/api/efetivo-do-dia';
 import { CotasRestantes } from '@/componentes/CotasRestantes';
-import { DarFuncao } from '@/componentes/dar-funcao/DarFuncao';
+import { DarFuncao, useDarFuncao } from '@/componentes/dar-funcao/DarFuncao';
 import { AdicionarGuarnicao } from '@/componentes/efetivo-por-dia/AdicionarGuarnicao';
 import { AlocadosSemFuncao } from '@/componentes/efetivo-por-dia/AlocadosSemFuncao';
 import { AlocacoesDoTrecho } from '@/componentes/efetivo-por-dia/AlocacoesDoTrecho';
 import { CardDoEfetivo } from '@/componentes/efetivo-por-dia/CardDoEfetivo';
+import { useAtalhosDoDia } from '@/lib/atalhos-do-dia';
 import { medidorDoNavegador } from '@/lib/medida-do-texto';
 import { arrumarPaineis } from '@/lib/paineis-do-efetivo';
 import { cn } from '@/lib/utils';
@@ -43,6 +44,13 @@ export const Route = createFileRoute('/_app/efetivo-por-dia')({
 });
 
 type VagaClicada = { g: GuarnicaoNoEfetivo; funcao: FuncaoNoEfetivo; trecho: TrechoNoEfetivo };
+
+/** 6.287 (item 246): os atalhos do dia ficam desligados enquanto há um militar pego (o provedor do dar função diz quem). Não desenha nada. */
+function AtalhosDoDia(props: { anterior(): void; seguinte(): void; abrirCalendario(): void }) {
+  const { pego } = useDarFuncao();
+  useAtalhosDoDia({ ...props, desligado: pego !== null });
+  return null;
+}
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
@@ -103,6 +111,18 @@ function EfetivoPorDia() {
   const [erro, setErro] = useState<string | null>(null);
   const { salvando, travar } = useTrava();
   const irPara = (d: string) => void navigate({ search: (s) => ({ ...s, data: d }) });
+  // o Espaço foca o seletor do dia e abre o calendário; o navegador que não deixa abrir só fica com o campo focado
+  const campoDaData = useRef<HTMLInputElement>(null);
+  const abrirCalendario = () => {
+    const campo = campoDaData.current;
+    if (!campo) return;
+    campo.focus();
+    try {
+      campo.showPicker?.();
+    } catch {
+      // sem permissão para abrir o calendário: o campo focado basta
+    }
+  };
 
   const voltarAoPadrao = travar(async () => {
     setErro(null);
@@ -214,15 +234,16 @@ function EfetivoPorDia() {
         )
       }
     >
+      <AtalhosDoDia anterior={() => irPara(somarDias(data, -1))} seguinte={() => irPara(somarDias(data, 1))} abrirCalendario={abrirCalendario} />
       <div className="flex flex-wrap items-end gap-3">
-        <Button type="button" variant="secundario" size="icon" aria-label="Dia anterior" onClick={() => irPara(somarDias(data, -1))}>
+        <Button type="button" variant="secundario" size="icon" aria-label="Dia anterior (←)" title="Dia anterior (←)" onClick={() => irPara(somarDias(data, -1))}>
           <ChevronLeft aria-hidden />
         </Button>
         <div className="grid gap-1.5">
           <Label htmlFor="ed-data">Dia</Label>
-          <Input id="ed-data" type="date" value={data} onChange={(ev) => ev.target.value && irPara(ev.target.value)} className="w-44" />
+          <Input id="ed-data" ref={campoDaData} type="date" value={data} aria-label="Abrir o calendário (Espaço)" title="Abrir o calendário (Espaço)" onChange={(ev) => ev.target.value && irPara(ev.target.value)} className="w-44" />
         </div>
-        <Button type="button" variant="secundario" size="icon" aria-label="Dia seguinte" onClick={() => irPara(somarDias(data, 1))}>
+        <Button type="button" variant="secundario" size="icon" aria-label="Dia seguinte (→)" title="Dia seguinte (→)" onClick={() => irPara(somarDias(data, 1))}>
           <ChevronRight aria-hidden />
         </Button>
         <p className="text-sm text-apagado">{diaDaSemanaPorExtenso(data)}</p>
