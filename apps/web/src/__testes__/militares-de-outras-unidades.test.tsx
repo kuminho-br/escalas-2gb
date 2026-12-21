@@ -182,6 +182,12 @@ describe('militares de outras unidades: a aba de Militares (6.36, movida na 6.96
       expect(antes(await campo(), frase)).toBe(true);
     });
 
+    it('a área que rola deixa folga no alto para o foco (Shift+Tab não esconde o botão atrás da barra presa)', async () => {
+      comEscalas(rotas());
+      const titulo = await abrirAba();
+      expect(titulo.closest('section')).toHaveClass('overflow-y-auto', 'scroll-pt-28');
+    });
+
     it('a borda: o contêiner da busca fecha embaixo (border-b) e não leva a borda de cima de antes', async () => {
       comEscalas(rotas());
       await abrirAba();
