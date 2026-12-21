@@ -10,7 +10,7 @@ export type PainelDosAvisos = {
   aoAbrirJanela: (modo: ModoDaJanela) => void;
   /** o aviso recém-publicado: quem publica passa a vê-lo, mesmo que ele fique fora da parte à vista da lista */
   mostrar?: string | null;
-  /** as caixas "Das unidades acima", "Da minha unidade" e "Das unidades abaixo" (6.228): só para quem tem nível de acesso; o militar comum não as vê */
+  /** as fichas Acima, Minha e Abaixo (6.228; fichas na 6.283): só para quem tem nível de acesso; o militar comum não as vê */
   caixas?: CaixasDoPainel;
 };
 

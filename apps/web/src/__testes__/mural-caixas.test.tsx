@@ -66,7 +66,7 @@ describe('as caixas do painel de avisos', () => {
     expect(pedidos(f, '/api/avisos').every((u) => u.searchParams.get('origem') === 'acima,minha')).toBe(true);
   });
 
-  it('desmarcar "Da minha unidade" relê o painel só com as outras e grava na conta', async () => {
+  it('desligar a ficha Minha relê o painel só com as outras e grava na conta', async () => {
     const f = montar();
     const painel = await painelDeAvisos();
     await userEvent.click(await within(painel).findByRole('button', { name: 'Avisos da minha unidade' }));
@@ -75,7 +75,7 @@ describe('as caixas do painel de avisos', () => {
     await waitFor(() => expect(corpoEnviado(f, 'PUT /api/eu/filtros-do-mural')).toEqual({ avisos: ['acima'] }));
   });
 
-  it('ligar "Das unidades abaixo" soma, e a escolha guardada na conta volta marcada', async () => {
+  it('ligar a ficha Abaixo soma, e a escolha guardada na conta volta marcada', async () => {
     const f = montar({ ...EU_EXEMPLO, filtrosDoMural: { avisos: ['minha', 'abaixo'], publicacoes: ['acima', 'minha'] } });
     const painel = await painelDeAvisos();
     expect(await within(painel).findByRole('button', { name: 'Avisos das unidades abaixo' })).toHaveAttribute('aria-pressed', 'true');
