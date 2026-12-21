@@ -234,6 +234,7 @@
 | [2026-12-08-fase6-140-2-mural-de-permutas.md](2026-12-08-fase6-140-2-mural-de-permutas.md) | 6.140.2: o mural de ofertas de permuta (item 157) | PLANEJAMENTO | em produção (#532, migração 0087) |
 | [2026-12-08-fase6-140-3-minha-escala-ao-toque.md](2026-12-08-fase6-140-3-minha-escala-ao-toque.md) | 6.140.3: a Minha escala ao toque (item 157) | PLANEJAMENTO | em produção (#534) |
 | [2026-12-07-fase6-139-painel-do-mes.md](2026-12-07-fase6-139-painel-do-mes.md) | 6.139: o Painel do mês das escalas e "Efetivo do dia" | PLANEJAMENTO | em produção (#524) |
+| [2026-12-21-fase6-288-quiz-so-quem-passou-pergunta.md](2026-12-21-fase6-288-quiz-so-quem-passou-pergunta.md) | 6.288: o Quiz, só quem passou uma pergunta na sala fica impedido de competir (item 249; migração 0124) | PLANEJAMENTO | em produção (#) |
 | [2026-12-07-fase6-136-proximo-servico-e-encaixe.md](2026-12-07-fase6-136-proximo-servico-e-encaixe.md) | 6.136: o detalhe do próximo serviço e o encaixe ao arrastar, com som e vibração (itens 150 e 155) | DESENVOLVIMENTO | em produção (#520) |
 | [2026-12-07-fase6-137-enquete-e-laboratorio.md](2026-12-07-fase6-137-enquete-e-laboratorio.md) | 6.137: os candidatos da enquete por antiguidade e a faixa do Laboratório (itens 151 e 31) | DESENVOLVIMENTO | em produção (#507) |
 | [2026-11-16-roadmap-historico.md](2026-11-16-roadmap-historico.md) | O histórico do roadmap: as fases concluídas e as entregas da fase 6 já em produção | PLANEJAMENTO | em uso |

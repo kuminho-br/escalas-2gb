@@ -131,7 +131,8 @@ export async function montouOBaralho(c: Consulta, baralhoId: string, militarId: 
 }
 
 /**
- * O militar já conduziu uma sala deste baralho ou de uma cópia dele (6.271)? A família é a árvore inteira de cópias: sobe pela `origem_baralho_id` até a raiz e desce por todas as cópias dela (cópias de
+ * O militar já conduziu uma sala deste baralho ou de uma cópia dele (6.271)? Desde a 6.288 "conduziu" é ter passado pelo menos uma pergunta na sala (`primeira_pergunta_em`): quem só abriu e fechou a sala
+ * não conta (a sala que ele conduz agora, antes da primeira pergunta, não passa por aqui: `entrar` a barra pelo `conduz_usuario_id`). A família é a árvore inteira de cópias: sobe pela `origem_baralho_id` até a raiz e desce por todas as cópias dela (cópias de
  * cópias e cópias irmãs, que têm os mesmos cartões); a origem apagada corta a cadeia, como em `montouOBaralho` (só um baralho sem sala pode ser apagado: o corte é o de uma cópia do meio, sem sala). Vale qualquer estado de sala, a atual inclusive, e a sala que só foi
  * aberta também conta. Quem conduz fica guardado ao abrir a sala (`conduz_usuario_id`): quem substitui uma sala abre outra, e a antiga guarda o condutor dela. Quem já era jogador de uma sala aberta antes
  * de passar a conduzir outra da família continua nela (a checagem é só na entrada). Uma consulta só (a entrada na sala é um momento de pico).
@@ -148,7 +149,7 @@ export async function conduziuOBaralho(c: Consulta, baralhoId: string, militarId
        select b.id from quiz_baralho b join familia f on b.origem_baralho_id = f.id
      )
      select 1 from quiz_sessao s join usuario u on u.id = s.conduz_usuario_id
-      where s.baralho_id in (select id from familia) and u.militar_id = $2 limit 1`,
+      where s.baralho_id in (select id from familia) and u.militar_id = $2 and s.primeira_pergunta_em is not null limit 1`,
     [baralhoId, militarId],
   );
   return rows.length > 0;
