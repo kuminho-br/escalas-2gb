@@ -186,21 +186,38 @@ describe('quando a Grade inteira continua sendo lida (6.251)', () => {
     await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
   });
 
-  it('o lote (escalar e remover no lote), o Zerar e o afastamento que tira serviços leem a Grade inteira', async () => {
+  it('o Zerar e o afastamento que tira serviços leem a Grade inteira', async () => {
+    const { f, qc } = await abrirAGrade({ 'POST /api/escalas/e-ord/mes/2026-12/zerar': { status: 200, corpo: { escala: ESCALA, sairam: 3 } } });
+    await zerarEscala(qc, 'e-ord', U, MES);
+    await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
+    atualizarDepoisDaRemocao(qc);
+    await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(3));
+    expect(militaresPedidos(f)).toEqual([]);
+  });
+
+  // 6.279: o lote lê só a linha de quem foi mexido, e o mapa do lote fica como está
+  it('o lote (escalar e remover no lote) relê só a linha do militar, sem a Grade inteira e sem invalidar o mapa do lote', async () => {
     const { f, qc } = await abrirAGrade({
       'POST /api/escalas/e-ord/alocacoes': { status: 201, corpo: { ...ESCALA, alocacaoId: 'a-9', movida: false } },
       'DELETE /api/alocacoes/a-1': { status: 200, corpo: { ...ESCALA, remocaoId: 'r-1' } },
-      'POST /api/escalas/e-ord/mes/2026-12/zerar': { status: 200, corpo: { escala: ESCALA, sairam: 3 } },
+      [ROTA_LINHAS]: { status: 200, corpo: relidas([CABO]) },
     });
+    const chaveDoMapa = ['lote', 'e-ord', U, MES, 't-a', ''];
+    qc.setQueryData(chaveDoMapa, { turnoId: 't-a' });
     await escalarNoLote(qc, 'e-ord', U, NOVA);
-    await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
-    await removerAlocacao(qc, 'a-1', { gradeInteira: true });
-    await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(3));
-    await zerarEscala(qc, 'e-ord', U, MES);
-    await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(4));
-    atualizarDepoisDaRemocao(qc);
-    await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(5));
-    expect(militaresPedidos(f)).toEqual([]);
+    await waitFor(() => expect(militaresPedidos(f)).toEqual([['m-CABO']]));
+    await removerAlocacao(qc, 'a-1', { doLote: { militarId: 'm-CABO' } });
+    await waitFor(() => expect(militaresPedidos(f)).toEqual([['m-CABO'], ['m-CABO']]));
+    expect(chamadasA(f, ROTA_GRADE)).toBe(1);
+    expect(qc.getQueryState(chaveDoMapa)!.isInvalidated).toBe(false);
+  });
+
+  it('uma gravação de fora do lote continua invalidando o mapa do lote', async () => {
+    const { qc } = await abrirAGrade({ 'POST /api/escalas/e-ord/alocacoes': { status: 201, corpo: ESCALA }, [ROTA_LINHAS]: { status: 200, corpo: relidas([CABO]) } });
+    const chaveDoMapa = ['lote', 'e-ord', U, MES, 't-a', ''];
+    qc.setQueryData(chaveDoMapa, { turnoId: 't-a' });
+    await escalar(qc, 'e-ord', U, NOVA);
+    expect(qc.getQueryState(chaveDoMapa)!.isInvalidated).toBe(true);
   });
 
   it('as gravações sem um militar certo (voltar ao turno, desfazer a resolução) leem a Grade inteira', async () => {

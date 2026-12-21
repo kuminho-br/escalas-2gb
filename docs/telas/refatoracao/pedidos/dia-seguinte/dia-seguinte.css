@@ -1,0 +1,135 @@
+/* Efetivo do dia: o dia seguinte na madrugada (item 243, 19/12/2026). As peças seguem a tela de hoje (Placa, ApagadoDeOntem, LinhaDoTempoDaGuarnicao). Prefixo ds- em tudo. */
+.ds{--ontem:#A7B0BC;--ontem-patente:#B9C0CA}
+.ds-fig{margin:0;min-width:0}
+.ds-fig figcaption{margin-top:8px;font-size:var(--t13);line-height:18px;color:var(--pg-apagado);max-width:80ch}
+.ds-moldura{border:1px solid var(--pg-linha);border-radius:var(--raio-sup);background:var(--fundo);color:var(--tinta);color-scheme:light;font:400 var(--t15)/22px var(--texto);overflow:hidden}
+
+/* ---------- a régua do dia, no alto ---------- */
+.ds-regua-fig{padding:28px 28px 22px;background:var(--superficie)}
+.ds-hero-linha{display:grid;gap:5px;margin-bottom:18px}
+.ds-hero-nome{font-size:var(--t13);color:var(--apagado)}
+.ds-hero-nome b{margin-right:8px;font:600 var(--t17)/22px var(--cond);color:var(--tinta)}
+.ds-hero-linha .ds-rot-l{font-size:var(--t13);line-height:18px}
+.ds-rot-l .r-amanha.novo{color:var(--vinho);font-weight:600}
+.ds-barra.hero{min-height:76px}
+.ds-barra.hero .ds-placa b{font-size:17px}
+.ds-ticks{position:relative;height:22px;margin-top:6px;border-top:1px solid var(--linha);font-size:12px;color:var(--apagado)}
+.ds-ticks span{position:absolute;top:4px;transform:translateX(-50%)}
+.ds-ticks span:first-child{transform:none}
+.ds-ticks span:last-child{transform:translateX(-100%)}
+.ds-dias{position:relative;height:28px;margin-top:2px}
+.ds-dias span{position:absolute;top:6px;padding-top:4px;border-top:3px solid var(--tinta);text-align:center;font:600 var(--t13)/16px var(--texto)}
+.ds-dias span + span{border-top-color:var(--ontem);color:var(--apagado)}
+
+/* ---------- a tela ---------- */
+.ds-efetivo{padding:16px}
+.ds-cab{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;margin-bottom:14px}
+.ds-data{display:inline-flex;align-items:center;gap:4px;height:40px;padding:0 4px;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie)}
+.ds-data b{min-width:182px;text-align:center;font:600 var(--t15)/1 var(--texto)}
+.ds-data .seta{width:32px;height:32px;border:0;border-radius:var(--raio);background:none;font-size:20px;line-height:1;cursor:pointer;color:var(--tinta)}
+.ds-data .seta:hover:not(:disabled){background:var(--passa)}
+.ds-data .seta:disabled{opacity:.3;cursor:default}
+.ds-meta{font-size:var(--t15)}
+.ds-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.ds-cartao{display:grid;gap:4px;padding:12px 14px 14px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie);min-width:0}
+.ds-cartao > header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.ds-cartao .num{display:inline-grid;place-items:center;width:22px;height:22px;border:1px solid var(--linha);border-radius:50%;font:600 12px/1 var(--texto)}
+.ds-cartao .tit{display:grid;margin-right:auto}
+.ds-cartao .tit b{font:600 var(--t15)/18px var(--texto)}
+.ds-cartao .tit small{font-size:12px;color:var(--apagado)}
+.ds-cartao .ativ{padding:1px 8px;border-radius:var(--raio);background:var(--passa);font-size:12px;color:var(--apagado)}
+.ds-cartao .acoes{display:flex;align-items:center;gap:14px;font-size:var(--t13)}
+.ds-cartao .acoes i{font-style:normal;color:var(--apagado)}
+.ds-linha{display:grid;grid-template-columns:6rem minmax(0,1fr);gap:0 12px;align-items:center}
+.ds-funcao{font-size:var(--t13);color:var(--apagado);overflow-wrap:anywhere}
+.ds-rot-l{display:grid;font-size:12px;line-height:15px}
+.ds-rot-l > span{min-width:0;overflow-wrap:anywhere;padding:0 6px}
+.ds-rot-l .r-ontem,.ds-rot-l .r-amanha{color:var(--ontem)}
+.ds-rot-l .r-hoje{color:var(--tinta)}
+.ds-rot-l .r-amanha{padding-left:8px}
+
+/* a barra de uma função: colunas proporcionais aos minutos, de 00h de hoje a 08h de amanhã */
+.ds-barra{position:relative;display:grid;min-height:56px;gap:0;border-radius:var(--raio);background:rgba(28,36,48,.05)}
+.ds-barra.opc{min-height:44px}
+.ds-barra > *{grid-row:1;min-width:0}
+.ds-pont{position:absolute;top:0;bottom:0;margin-left:-1px;border-left:2px dotted var(--encaixe);pointer-events:none}
+.ds-vazia{position:absolute;top:0;bottom:0;border-radius:var(--raio);background:repeating-linear-gradient(135deg,rgba(91,102,117,.025) 0 6px,transparent 6px 12px);pointer-events:none}
+
+/* a placa do militar: a cor do serviço na borda, patente, nome e matrícula */
+.ds-placa{position:relative;display:grid;align-content:center;gap:1px;margin:2px 1px;padding:5px 8px 5px 11px;border:1px solid var(--linha);border-radius:var(--raio);background:var(--superficie);box-shadow:var(--apoiada);overflow:hidden}
+.ds-placa::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--cor)}
+.ds-placa .l1{display:flex;align-items:center;gap:6px;min-width:0}
+.ds-placa .l1 small{font-size:12px;color:var(--apagado)}
+.ds-placa .etq{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:0 5px;border:1px solid var(--linha);border-radius:4px;font-size:11px;line-height:16px;white-space:nowrap}
+.ds-placa .etq i{width:7px;height:7px;background:var(--cor)}
+.ds-placa b{font:600 var(--t15)/18px var(--cond);overflow-wrap:anywhere}
+.ds-placa .mat{font-size:12px;line-height:14px;color:var(--apagado)}
+.ds-placa.pego{outline:2px dashed var(--tinta);outline-offset:-2px;opacity:.55}
+.ds-placa.chegou{animation:ds-chegou 1.4s ease-out}
+@keyframes ds-chegou{0%{box-shadow:0 0 0 4px rgba(142,27,27,.45)}100%{box-shadow:0 0 0 14px rgba(142,27,27,0)}}
+
+/* a vaga: obrigatória (falta, âmbar) e opcional (tracejada, cinza) */
+.ds-vaga{display:flex;align-items:center;gap:6px;margin:2px 1px;padding:0 8px;border:1px dashed var(--pendencia);border-radius:var(--raio);background:var(--pendencia-fundo);font-size:12px;color:var(--pendencia);overflow:hidden;white-space:nowrap}
+.ds-vaga.opcional{border-color:var(--encaixe);background:var(--passa);color:var(--apagado)}
+.ds-vaga small{font-size:12px;opacity:.85}
+.ds-vaga.acende{border-style:solid;border-width:2px;box-shadow:0 0 0 3px rgba(28,36,48,.12)}
+
+/* a placa apagada das duas pontas: só a patente e o nome, em cinza claro, sobre a hachura quase sumindo */
+.ds-apagado{display:grid;align-content:center;gap:1px;margin:2px 1px;padding:5px 8px 5px 11px;border:0;border-radius:var(--raio);background:repeating-linear-gradient(135deg,rgba(91,102,117,.035) 0 6px,transparent 6px 12px);text-align:left;font:500 var(--t15)/18px var(--cond);color:var(--ontem);cursor:pointer;overflow-wrap:anywhere}
+.ds-apagado small{font:400 12px/14px var(--texto);color:var(--ontem-patente)}
+.ds-apagado:hover{background-color:rgba(28,36,48,.05)}
+.ds-apagado:focus-visible{outline:2px solid var(--tinta);outline-offset:-2px}
+.ds-barra.hero .ds-apagado{font-size:17px}
+
+.ds-aviso{margin-top:12px;font-size:var(--t13);color:var(--pendencia)}
+.ds-dica{position:absolute;z-index:9;max-width:290px;padding:6px 9px;border-radius:6px;background:var(--tinta);color:#fff;font:400 12px/16px var(--texto);pointer-events:none;box-shadow:var(--por-cima)}
+
+/* ---------- os casos ---------- */
+.ds-casos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:22px 28px}
+.ds-caso{margin:0;display:grid;gap:8px;align-content:start}
+.ds-caso figcaption{font-size:var(--t13);line-height:19px;color:var(--pg-apagado)}
+.ds-caso figcaption b{display:block;font:600 var(--t17)/22px var(--cond);color:var(--pg-tinta)}
+.ds-mini{display:grid;gap:4px;padding:12px;background:var(--superficie)}
+
+/* ---------- no celular ---------- */
+.ds-cel-fig{max-width:390px}
+.ds-cel{width:390px;max-width:100%;padding:12px 10px;border:8px solid #1C2430;border-radius:28px}
+.ds-cel .ds-cab{margin-bottom:10px}
+.ds-cel .ds-data b{min-width:0;padding:0 4px;font-size:var(--t13)}
+.ds-cel .ds-grade{grid-template-columns:minmax(0,1fr)}
+.ds-cel .ds-cartao{padding:10px}
+.ds-cel .ds-cartao .acoes span{display:none}
+.ds-cel .ds-linha{grid-template-columns:minmax(0,1fr)}
+.ds-cel .ds-linha > .ds-funcao{margin-top:6px}
+.ds-cel .ds-rot > span:first-child{display:none}
+.ds-cel .ds-placa{padding:4px 5px 4px 8px}
+.ds-cel .ds-placa b,.ds-cel .ds-apagado{font-size:13px;line-height:15px}
+.ds-cel .ds-apagado{padding:4px 5px 4px 8px}
+.ds-cel .ds-apagado small{font-size:11px}
+.ds-cel .ds-placa .mat{font-size:11px}
+
+@media (max-width:900px){.ds-grade{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.ds-hero-linha .ds-rot-l{font-size:11px;line-height:14px}.ds-efetivo{padding:10px}.ds-linha{grid-template-columns:minmax(0,1fr)}.ds-rot > span:first-child{display:none}.ds-regua-fig{padding:18px 12px 14px}}
+@media (prefers-reduced-motion:reduce){.ds-placa.chegou{animation:none;outline:3px solid var(--vinho)}}
+
+/* ---------- várias guarnições: o deslizador de largura ---------- */
+.ds-vp-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.ds-vp-rot{font-weight:600;font-size:var(--t13)}
+.ds-vp-ctl input[type=range]{flex:1 1 280px;max-width:560px;accent-color:var(--vinho)}
+.ds-vp-ctl output{min-width:72px;font:600 var(--t17)/1 var(--cond)}
+.ds-vp-prontas{display:flex;flex-wrap:wrap;gap:6px}
+.ds-vp-prontas button{min-height:30px;padding:0 10px;border:1px solid var(--pg-linha);border-radius:var(--raio);background:transparent;color:var(--pg-tinta);font-size:var(--t13);cursor:pointer}
+.ds-vp-prontas button[aria-pressed="true"]{border-color:var(--pg-tinta);box-shadow:inset 0 0 0 1px var(--pg-tinta);font-weight:600}
+.ds-vp-leitura{font-size:var(--t13);color:var(--pg-apagado);min-height:18px}
+.ds-vp-palco{position:relative;overflow:hidden;min-width:0}
+.ds-vp{position:absolute;top:0;left:0;padding:16px;transform-origin:0 0}
+.ds-vp .ds-grade{gap:16px}
+.ds-cartao.rola{overflow:hidden}
+.ds-rolavel{overflow-x:auto;padding-bottom:4px}
+.ds-rolavel > div{display:grid;gap:4px}
+/* na largura de celular: a função em cima da barra */
+.ds-vp.estreita .ds-linha{grid-template-columns:minmax(0,1fr)}
+.ds-vp.estreita .ds-linha > .ds-funcao{margin-top:6px}
+.ds-vp.estreita .ds-rot > span:first-child{display:none}
+.ds-vp.estreita .ds-cartao .acoes span{display:none}
+.ds-vp.estreita .ds-data b{min-width:0;padding:0 4px;font-size:var(--t13)}

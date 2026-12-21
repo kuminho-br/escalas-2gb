@@ -9,7 +9,7 @@ const CABECALHO_PREVIA = (aviso = true) => ({ linhaDaUnidade: '1ª SB / 2º GB �
 const RODAPE = { geradoEm: '09/12/2026 às 14:32', por: '2º SGT FICTICIO' };
 const ASSINATURA = { nome: null, posto: null, cargo: 'Comandante da 1ª SB' };
 
-const linha = (funcao: string, nome = 'ALMEIDA', guarnicao = '') => ({ guarnicao, funcao, posto: 'SD', nome, matricula: '102300-0' });
+const linha = (funcao: string, nome = 'ALMEIDA', guarnicao = '', servico = '') => ({ guarnicao, funcao, posto: 'SD', nome, matricula: '102300-0', servico });
 const dias = (n: number, linhas = 4): DiaNaFolha[] =>
   Array.from({ length: n }, (_, i) => ({
     dia: (i % 31) + 1, semana: 'terça', feriado: i === 24 ? 'Natal' : null, cinza: i % 7 === 5,
@@ -148,7 +148,7 @@ describe('a folha A4 do documento', () => {
 
   it('o dia vazio sai com o traço; o efetivo do dia também desenha, e não há a lista dos militares (6.161.2)', async () => {
     const { registro } = await desenhar([
-      { tipo: 'tabela-do-mes', dias: [{ dia: 2, semana: 'quarta', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [{ guarnicao: '', funcao: 'Chefe', posto: '', nome: '', matricula: '' }] }] }] },
+      { tipo: 'tabela-do-mes', dias: [{ dia: 2, semana: 'quarta', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [{ guarnicao: '', funcao: 'Chefe', posto: '', nome: '', matricula: '', servico: '' }] }] }] },
       { tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [guarnicao('ABT-01', [ocupada('Chefe', 'BARRETO'), vaga('Socorrista')])] },
     ]);
     const textos = registro.map((t) => t.texto);
@@ -1011,5 +1011,92 @@ describe('a coluna Guarnição da tabela do mês (6.269)', () => {
     expect(doc.getPageCount()).toBeGreaterThanOrEqual(2);
     for (const t of registro.filter((x) => /^D\d+T\d[ABC]$/.test(x.texto))) expect(t.y, t.texto).toBeGreaterThanOrEqual(50);
     for (let i = 0; i < 40; i++) expect(new Set(registro.filter((t) => t.texto.startsWith(`D${i}T`)).map((t) => t.pagina)).size, `o dia ${i} ficou partido`).toBe(1);
+  });
+});
+
+// 6.285: a coluna Serviço, depois da Matrícula, na tabela do mês (o campo da escala liga e desliga). Nomes fictícios.
+describe('a coluna Serviço da tabela do mês (6.285)', () => {
+  const PX = 0.75;
+  const PAD = 8 * PX;
+  const DIREITA = 595.28 - 40;
+  const TURNO = '1º turno · 7h às 19h';
+  const diaCom = (linhas: ReturnType<typeof linha>[]): DiaNaFolha => ({ dia: 1, semana: 'terça', feriado: null, cinza: false, turnos: [{ turno: TURNO, linhas }] });
+  const tabela = (dias: DiaNaFolha[], extra: { comGuarnicao?: boolean; comServico?: boolean } = {}): BlocoDaFolha => ({ tipo: 'tabela-do-mes', dias, ...extra });
+  const cabecalho = (registro: TextoNaFolha[]) => {
+    const y = registro.find((t) => t.texto === 'Matrícula')!.y;
+    return registro.filter((t) => t.pagina === 0 && Math.abs(t.y - y) < 0.5).sort((a, b) => a.x - b.x);
+  };
+  const dupla = () => [linha('Chefe', 'SOUZA', '', 'JES'), linha('Motorista', 'LIMA', '', 'Pronto')];
+
+  it('com comServico, o cabeçalho termina em Matrícula e Serviço, e o serviço de cada linha vem depois da matrícula dela', async () => {
+    const { registro } = await desenhar([tabela([diaCom(dupla())], { comServico: true })]);
+    expect(cabecalho(registro).map((t) => t.texto)).toEqual(['Dia', 'Turno', 'Função', 'Grad.', 'Nome', 'Matrícula', 'Serviço']);
+    const jes = registro.find((t) => t.texto === 'JES')!;
+    const matriculaDele = registro.filter((t) => t.texto === '102300-0').find((t) => Math.abs(t.y - jes.y) < 0.5)!;
+    expect(jes.x).toBeGreaterThan(matriculaDele.x);
+    expect(registro.some((t) => t.texto === 'Pronto')).toBe(true);
+  });
+
+  it('sem comServico (omitido ou falso) o PDF sai como antes: o mesmo cabeçalho, as mesmas posições e os mesmos fios, e nenhum texto de serviço', async () => {
+    const omitido = await desenhar([tabela([diaCom(dupla())])]);
+    const falso = await desenhar([tabela([diaCom(dupla())], { comServico: false })]);
+    expect(falso.registro).toEqual(omitido.registro);
+    expect(falso.fios).toEqual(omitido.fios);
+    expect(cabecalho(omitido.registro).map((t) => t.texto)).toEqual(['Dia', 'Turno', 'Função', 'Grad.', 'Nome', 'Matrícula']);
+    expect(omitido.registro.some((t) => t.texto === 'JES' || t.texto === 'Serviço')).toBe(false);
+    // as larguras de hoje: Dia 74 px, Turno 150 px, Função 92 px e Grad. 64 px
+    expect(omitido.registro.find((t) => t.texto === 'Grad.')!.x - PAD).toBeCloseTo(40 + (74 + 150 + 92) * PX, 3);
+  });
+
+  it('a vaga vazia leva traço no Serviço', async () => {
+    const { registro } = await desenhar([tabela([diaCom([linha('Chefe', 'SOUZA', '', 'JES'), linha('Motorista', '', '', '')])], { comServico: true })]);
+    const xDoServico = registro.find((t) => t.texto === 'Serviço')!.x;
+    const tracos = registro.filter((t) => t.texto === '—' && Math.abs(t.x - xDoServico) < 0.5);
+    expect(tracos).toHaveLength(1);
+    expect(tracos[0]!.y).toBeLessThan(registro.find((t) => t.texto === 'JES')!.y);
+  });
+
+  it('com Guarnição, Função e Serviço no máximo, o Nome fica com 90 px no mínimo, nada passa da margem e nada é cortado', async () => {
+    const funcao = 'Auxiliar de operações de salvamento aquático e resgate em altura';
+    const servico = 'Incêndio Florestal (Bioma) de Longa Duração';
+    const linhas = [linha(funcao, 'SOUZA', 'Apoio Aquartelado Noturno', servico), linha('Chefe', 'LIMA', 'Incêndio Florestal', servico)];
+    const { registro } = await desenhar([tabela([diaCom(linhas)], { comGuarnicao: true, comServico: true })]);
+    const larguraDoNome = registro.find((t) => t.texto === 'Matrícula')!.x - registro.find((t) => t.texto === 'Nome')!.x;
+    expect(larguraDoNome).toBeGreaterThanOrEqual(90 * PX - 0.001);
+    for (const t of registro) expect(t.x + t.largura, t.texto).toBeLessThanOrEqual(DIREITA + 0.5);
+    expect(registro.some((t) => t.texto.includes('…'))).toBe(false);
+    // o serviço quebra em palavras, e nenhuma delas se perde
+    const palavras = registro.filter((t) => servico.split(' ').includes(t.texto));
+    expect(palavras.length).toBeGreaterThanOrEqual(servico.split(' ').length);
+  });
+
+  it('com a palavra da guarnição no máximo (140 px), o Serviço também encolhe, até o Nome ter 90 px: nada passa da margem', async () => {
+    const guarnicao = 'Superintendência-de-Operações-Especiais-Costeiras';
+    const servico = 'Incêndio-Florestal-Metropolitano-de-Longa-Duração';
+    const funcao = 'Auxiliar de operações de salvamento aquático e resgate em altura';
+    const { registro } = await desenhar([tabela([diaCom([linha(funcao, 'SOUZA', guarnicao, servico), linha('Chefe', 'LIMA', guarnicao, 'JES')])], { comGuarnicao: true, comServico: true })]);
+    const nome = registro.find((t) => t.texto === 'Nome')!;
+    const matricula = registro.find((t) => t.texto === 'Matrícula')!;
+    expect(matricula.x - nome.x).toBeGreaterThanOrEqual(90 * PX - 0.001);
+    // o Serviço tem 73 px (de 96 para a conta), e não os 96 pedidos: a coluna dele vai de Matrícula até a margem
+    const servicoX = registro.find((t) => t.texto === 'Serviço')!.x;
+    expect(DIREITA - (servicoX - PAD)).toBeLessThan(96 * PX);
+    for (const t of registro) expect(t.x + t.largura, t.texto).toBeLessThanOrEqual(DIREITA + 0.5);
+  });
+
+  it('sem comServico, a regra dos 90 px não age: o Nome é o que sobra, como antes (o PDF sai igual ao de hoje)', async () => {
+    const guarnicao = 'Superintendência-de-Operações-Especiais-Costeiras';
+    const funcao = 'Auxiliar de operações de salvamento aquático e resgate em altura';
+    const { registro } = await desenhar([tabela([diaCom([linha(funcao, 'SOUZA', guarnicao)])], { comGuarnicao: true })]);
+    const nome = registro.find((t) => t.texto === 'Nome')!;
+    const matricula = registro.find((t) => t.texto === 'Matrícula')!;
+    // a Função (160 px) e a Guarnição (140 px) ficam com o que pedem: o Nome tem 315 - 300 = uns 15 px
+    expect(matricula.x - nome.x).toBeLessThan(90 * PX);
+  });
+
+  it('a linha em branco do nome da guarnição não tem traço no Serviço', async () => {
+    const { registro } = await desenhar([tabela([diaCom([linha('Adjunto', 'LIMA', 'Apoio Aquartelado', 'Pronto'), linha('Chefe', 'SILVA', 'Incêndio', 'JES')])], { comGuarnicao: true, comServico: true })]);
+    expect(registro.filter((t) => t.texto === '—')).toHaveLength(0);
+    expect(registro.filter((t) => t.texto === 'Pronto' || t.texto === 'JES')).toHaveLength(2);
   });
 });

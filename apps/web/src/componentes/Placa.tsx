@@ -26,8 +26,6 @@ export type PropsDaPlaca = {
   rotuloAcessivel?: string;
   /** A dica (o title): sem ela, patente, nome, matrícula e serviço. A linha do tempo põe o horário do trecho. */
   dica?: string;
-  /** O nome do serviço só aparece quando a própria placa é larga (14 rem): no trecho estreito da linha do tempo ele não ocupa linha. */
-  servicoSoSeAmplo?: boolean;
   /** O horário que aparece ao focar ou tocar o trecho da linha do tempo. Fica na linha da matrícula, ao lado dela (a matrícula não sai do lugar). */
   horarioEmbaixo?: ReactNode;
   /** Mais uma informação de quem usa (a CNH, a lotação, "acumula"): uma linha própria, depois da matrícula. */
@@ -64,7 +62,7 @@ export const ehServicoPronto = (nome: string) => nome.trim().toLowerCase() === '
  * Nada é cortado com reticências: o nome comprido quebra entre as palavras (no meio, só se a palavra sozinha não couber) e a placa cresce para baixo. A ordem no documento é a que o leitor de
  * tela lê (patente, nome, permuta, matrícula e serviço); a ordem na tela vem de `order`.
  */
-export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, horarioEmbaixo, extra, nota, semNomeDoServico, permuta, afastamento, antesDoNome, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
+export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, horarioEmbaixo, extra, nota, semNomeDoServico, permuta, afastamento, antesDoNome, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
   const idDoChoque = useId();
   const semQuemAssume = !patente && !nome;
   const dica = dicaDeFora ?? [`${patente} ${nome}`.trim(), matricula, servico?.nome, afastamento && `afastamento: ${afastamento}`, acumulaCom && `acumula com ${acumulaCom}`, permuta && `no lugar de ${permuta.deixou}${permuta.numero ? ` (permuta nº ${permuta.numero})` : ''}`].filter(Boolean).join(', ');
@@ -73,7 +71,6 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
   const com = estado === 'choque' && choque;
   const temAcoes = !aoClicar && !!acoes && acoes.length > 0;
   const classe = cn(
-    servicoSoSeAmplo && '@container',
     'relative flex min-h-(--altura-controle) min-w-0 items-center overflow-hidden rounded-controle border bg-superficie py-0.5 pr-1 pl-[15px] text-left shadow-apoiada',
     estado === 'normal' && 'border-linha hover:border-encaixe hover:bg-passa has-[[data-state=open]]:border-tinta has-[[data-state=open]]:ring-1 has-[[data-state=open]]:ring-tinta',
     estado === 'escolhida' && 'border-tinta ring-1 ring-tinta',
@@ -94,8 +91,8 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
               <span className="sr-only">Permuta:</span>
               <span data-selo-saiu className="inline-flex items-center gap-1 rounded-sm bg-passa py-px pr-1.5 pl-1 leading-3.75 font-medium">
                 <ArrowLeftRight aria-hidden className="size-3 shrink-0" strokeWidth={2} />
-                {/* no trecho estreito da linha do tempo (55 px a 390 px) a palavra não cabe e a placa a cortaria: abaixo de 14 rem fica só o ⇄ (o leitor de tela ouve "Permuta: Saiu") */}
-                <span className={cn(servicoSoSeAmplo && 'hidden @min-[14rem]:inline')}>Saiu</span>
+                {/* 6.281: nada some em largura nenhuma: o painel ganha colunas (ou rola) até a placa caber inteira */}
+                <span>Saiu</span>
               </span>
               <s className="min-w-0 break-words decoration-1">{permuta.deixou}</s>
             </span>
@@ -110,7 +107,7 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
             {horarioEmbaixo && <span data-horario>{horarioEmbaixo}</span>}
             {/* o selo cinza do acúmulo, no canto de baixo: a outra vaga; o texto quebra dentro do selo, que cresce para baixo */}
             {acumulaCom && (
-              <span data-selo-acumulo className={cn('mr-0.5 mb-0.5 ml-auto inline-flex max-w-full min-h-5 min-w-0 items-center gap-1 rounded-sm border border-transparent bg-selo-acumulo px-1.5 py-0.5 text-apoio leading-3.5 text-tinta', servicoSoSeAmplo && 'hidden @min-[14rem]:inline-flex')}>
+              <span data-selo-acumulo className={cn('mr-0.5 mb-0.5 ml-auto inline-flex max-w-full min-h-5 min-w-0 items-center gap-1 rounded-sm border border-transparent bg-selo-acumulo px-1.5 py-0.5 text-apoio leading-3.5 text-tinta')}>
                 <Copy aria-hidden className="mt-[3px] size-[11px] shrink-0 text-apagado" strokeWidth={2} />
                 <span className="min-w-0 break-words">
                   <span className="sr-only">acumula com </span>
@@ -125,7 +122,7 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
         {/* o selo do serviço divide a primeira linha com a patente, à direita; sem espaço, desce uma linha (6.112). A cota de saldo fica dentro dele, depois do nome. O selo do afastamento (6.175) vai
             no mesmo bloco, antes do selo do serviço: os dois quebram entre si, à direita, e descem juntos */}
         {(comSeloDoServico || afastamento) && (
-          <span data-linha className={cn('order-2 ml-auto flex max-w-full min-w-0 items-center text-right', afastamento && 'flex-wrap justify-end gap-x-1 gap-y-0.5', permuta && temAcoes ? 'mr-0' : temAcoes ? 'mr-7' : 'mr-1', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
+          <span data-linha className={cn('order-2 ml-auto flex max-w-full min-w-0 items-center text-right', afastamento && 'flex-wrap justify-end gap-x-1 gap-y-0.5', permuta && temAcoes ? 'mr-0' : temAcoes ? 'mr-7' : 'mr-1')}>
             {afastamento && (
               <span data-selo-afastamento className="inline-flex max-w-full min-h-5 min-w-0 items-center rounded-sm bg-pendencia-fundo px-1.5 py-px text-left text-apoio leading-3.5 font-medium text-pendencia">
                 <span className="min-w-0 break-words">

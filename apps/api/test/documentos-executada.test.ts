@@ -72,6 +72,19 @@ describe('o documento da escala executada (6.273)', () => {
     expect(linhas.filter((l) => l.nome === '' && l.funcao !== '')).toEqual([]);
   });
 
+  it('a coluna Serviço (6.285) também vale na executada: liga pelo campo da escala, com o serviço de cada linha', async () => {
+    const e = await novaEscala();
+    await publicada(e);
+    await alocar(e, '2026-11-09');
+    await remessarEscala(e);
+    const tabela = (doc: Documento) => tabelaDoMes(doc) as Extract<BlocoDaFolha, { tipo: 'tabela-do-mes' }>;
+    const ligada = tabela((await gerarExecutada(e)).doc);
+    expect(ligada.comServico).toBe(true);
+    expect(ligada.dias.flatMap((x) => x.turnos.flatMap((t) => t.linhas)).filter((l) => l.nome === 'TESTE').map((l) => l.servico)).toEqual([expect.any(String)]);
+    await api.banco.query('update escala set servico_no_pdf = false where id = $1', [e]);
+    expect(tabela((await gerarExecutada(e)).doc).comServico).toBe(false);
+  });
+
   it('a folha final lista a permuta (com o SEI) e a alteração no passado (com a justificativa)', async () => {
     const e = await novaEscala();
     await publicada(e);

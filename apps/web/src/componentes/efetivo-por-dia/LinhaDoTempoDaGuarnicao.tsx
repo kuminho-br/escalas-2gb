@@ -5,7 +5,7 @@ import { Plus } from 'lucide-react';
 import { classeDoEncaixe } from '@/componentes/Encaixe';
 import { Placa } from '@/componentes/Placa';
 import { MSG_TIRE_O_ACUMULO, MSG_TURNOS_DEMAIS, type Alvo, type Pegavel } from '@/lib/dar-funcao';
-import { madrugadaDoCartao, posicao, textoDaVinda, vemDeOntem, type Janela, type Madrugada } from '@/lib/efetivo';
+import { amanhaDoCartao, madrugadaDoCartao, posicao, textoDaVinda, vaiParaAmanha, vemDeOntem, type Amanha, type Janela, type Madrugada } from '@/lib/efetivo';
 import { ApagadoDeOntem } from './ApagadoDeOntem';
 import type { CSSProperties, ReactNode } from 'react';
 import { textoMinutos } from '@/lib/turnos';
@@ -65,17 +65,17 @@ const vindaDe = (vem: string, t: TrechoNoEfetivo) => `${textoDaVinda(vem)}, até
 function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao: FuncaoNoEfetivo; t: TrechoNoEfetivo; coluna: number; acoes: AcoesDaLinha }) {
   const { pego } = useDarFuncao();
   const estilo = { gridColumn: String(coluna) };
-  // o trecho mede a própria largura (container query): o horário e a etiqueta só aparecem quando cabem ao lado do nome, que nunca cede lugar a eles
-  const base = '@container flex h-full w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-controle px-1.5 text-left focus-visible:z-20';
+  // 6.281: nada some em largura nenhuma: o painel ganha colunas (ou rola) até a placa caber, e a vaga quebra o texto em vez de cortá-lo
+  const base = 'flex h-full w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-controle px-1.5 text-left focus-visible:z-20';
   // 6.134: a vaga opcional (do mínimo ao máximo) é tracejada e nunca é obrigatória; a linha fina da função sem limite só existe para quem solta ou clica (a unidade só de consulta nem a vê)
   const opcional = t.opcional;
   const obrigatoria = !opcional;
   const marca = { 'data-vaga': '', 'data-obrigatoria': obrigatoria ? '' : undefined, 'data-opcional': opcional ? '' : undefined, 'data-linha-fina': opcional === 'linha' ? '' : undefined };
   if (!t.ocupante && acoes.soLeitura) {
     return (
-      <div role="group" aria-label={nomeDoTrecho(funcao.funcao, t)} {...marca} className={cn(base, classeDoEncaixe(obrigatoria), 'pl-2 text-apoio hover:border-dashed')} style={estilo}>
-        <span className="truncate">{opcional ? 'Vaga opcional' : 'vaga'}</span>
-        <span className="hidden shrink-0 text-apoio opacity-80 @min-[8rem]:inline">{faixa(t)}</span>
+      <div role="group" aria-label={nomeDoTrecho(funcao.funcao, t)} {...marca} className={cn(base, classeDoEncaixe(obrigatoria), 'flex-wrap content-center py-0.5 pl-2 text-apoio hover:border-dashed')} style={estilo}>
+        <span className="min-w-0 break-words">{opcional ? 'Vaga opcional' : 'vaga'}</span>
+        <span className="text-apoio opacity-80">{faixa(t)}</span>
       </div>
     );
   }
@@ -94,18 +94,18 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
         {...marca}
         // a vaga obrigatória é a falta (até o mínimo); a opcional (6.134) e a linha fina da função sem limite não são falta
         // o mesmo desenho das vagas vazias da Escala do mês; sem estilo de cor: a cor de serviço é de quem já está escalado
-        className={cn(base, classeDoEncaixe(obrigatoria), 'pl-2 text-apoio')}
+        className={cn(base, classeDoEncaixe(obrigatoria), 'flex-wrap content-center py-0.5 pl-2 text-apoio')}
         style={comoAlvo ? undefined : estilo}
       >
         {opcional === 'linha' ? (
           <>
             <Plus aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
-            <span className="truncate">solte aqui para pôr mais um</span>
+            <span className="min-w-0 break-words">solte aqui para pôr mais um</span>
           </>
         ) : (
           <>
-            <span className="truncate">{opcional ? 'Vaga opcional' : 'vaga'}</span>
-            <span className="hidden shrink-0 text-apoio opacity-80 @min-[8rem]:inline">{faixa(t)}</span>
+            <span className="min-w-0 break-words">{opcional ? 'Vaga opcional' : 'vaga'}</span>
+            <span className="text-apoio opacity-80">{faixa(t)}</span>
           </>
         )}
       </button>
@@ -118,6 +118,23 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
     );
   }
   const o = t.ocupante;
+  // 6.280: quem é do dia seguinte (antes das 08h) é a mesma linha apagada, na ponta das 24h às 08h; só se vê, e o toque leva ao dia seguinte (também numa unidade só de consulta)
+  const vai = vaiParaAmanha(t);
+  if (vai) {
+    const quando = `do dia ${vai.slice(8) === '01' ? '1º' : Number(vai.slice(8))}, desde ${textoMinutos(t.inicio)}`;
+    const irParaODia = acoes.aoIrParaODia;
+    return (
+      <ApagadoDeOntem
+        patente={o.posto}
+        nome={o.nomeGuerra}
+        matricula={o.matricula}
+        rotuloAcessivel={`${funcao.funcao}: ${o.posto} ${o.nomeGuerra}, ${quando}, matrícula ${o.matricula}`}
+        dica={`${o.posto} ${o.nomeGuerra}, ${quando}${irParaODia ? '. Toque para ver aquele dia.' : ''}`}
+        aoClicar={irParaODia && (() => irParaODia(vai))}
+        style={estilo}
+      />
+    );
+  }
   // 6.133: quem vem de ontem é a linha apagada (só a patente e o nome); não se pega nem é alvo: se muda no dia em que o turno começa. O clique, quando há para onde ir, leva até lá (6.106).
   const vem = vemDeOntem(t);
   if (vem) {
@@ -127,7 +144,8 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
       <ApagadoDeOntem
         patente={o.posto}
         nome={o.nomeGuerra}
-        rotuloAcessivel={`${funcao.funcao}: ${o.posto} ${o.nomeGuerra}, ${vinda}`}
+        matricula={o.matricula}
+        rotuloAcessivel={`${funcao.funcao}: ${o.posto} ${o.nomeGuerra}, ${vinda}, matrícula ${o.matricula}`}
         dica={`${o.posto} ${o.nomeGuerra}, ${vinda}${irParaODia ? '. Toque para ver aquele dia.' : ''}`}
         aoClicar={irParaODia && (() => irParaODia(vem))}
         style={estilo}
@@ -186,7 +204,6 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
         servico={{ nome: o.servico.nome, cor: o.servico.cor }}
         matricula={o.matricula}
         horarioEmbaixo={mostrarHorario ? dicaDoTrecho(t) : undefined}
-        servicoSoSeAmplo
         aoClicar={aoClicar}
         role={acoes.soLeitura ? 'group' : undefined}
         rotuloAcessivel={pegavel ? undefined : nomeDoTrecho(funcao.funcao, t)}
@@ -204,7 +221,7 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
  * Uma linha da régua: uma grade de colunas proporcionais ao tempo (`colunasDaLinha`), com no mínimo h-16. Num cartão com gente vinda de ontem (6.133), o pontilhado marca onde o serviço de hoje
  * começa, e a função sem ninguém de ontem tem a faixa vazia, ainda mais leve, até onde o serviço de hoje começa (a vaga de ontem não vira vaga de hoje).
  */
-function LinhaDaRegua({ linha, janela, madrugada, children }: { linha: TrechoNoEfetivo[]; janela: Janela; madrugada: Madrugada | null; children: (coluna: Map<TrechoNoEfetivo, number>) => ReactNode }) {
+function LinhaDaRegua({ linha, janela, madrugada, amanha, children }: { linha: TrechoNoEfetivo[]; janela: Janela; madrugada: Madrugada | null; amanha: Amanha | null; children: (coluna: Map<TrechoNoEfetivo, number>) => ReactNode }) {
   const { template, coluna } = colunasDaLinha(linha, janela);
   // a linha só com a linha fina da função sem limite (6.134) é fina; as outras têm a altura da placa
   const fina = linha.every((t) => t.opcional === 'linha');
@@ -214,10 +231,16 @@ function LinhaDaRegua({ linha, janela, madrugada, children }: { linha: TrechoNoE
   const primeiro = linha.length ? Math.min(...linha.map((t) => t.inicio)) : janela.inicio;
   const ate = Math.min(primeiro, madrugada?.hojeComeca ?? primeiro);
   const faixaVazia = madrugada && !soOpcionais && !linha.some((t) => vemDeOntem(t)) && ate > janela.inicio;
+  // 6.280: a faixa vazia da ponta (mockup): das 24h (ou de onde acaba o serviço de hoje na linha, se passar) até o primeiro do dia seguinte na linha, ou até o fim da janela sem ninguém
+  const depoisDeHoje = Math.max(amanha?.amanhaComeca ?? 0, ...linha.filter((t) => !vaiParaAmanha(t)).map((t) => t.fim));
+  const primeiroDeAmanha = Math.min(janela.fim, ...linha.filter((t) => vaiParaAmanha(t)).map((t) => t.inicio));
+  const faixaDeAmanha = amanha && !soOpcionais && primeiroDeAmanha > depoisDeHoje;
   return (
     <div data-linha-da-regua className={cn('relative grid rounded-controle bg-tinta/5', fina ? 'min-h-8' : 'min-h-16')} style={{ gridTemplateColumns: template }}>
       {faixaVazia && <span data-ninguem-de-ontem title={madrugada.semNinguem} className="hachura-ontem-vazia absolute inset-y-0 left-0 rounded-controle" style={{ width: posicao(janela, ate) }} />}
+      {faixaDeAmanha && <span data-ninguem-de-amanha title={amanha.semNinguem} className="hachura-ontem-vazia absolute inset-y-0 rounded-controle" style={{ left: posicao(janela, depoisDeHoje), width: `${((primeiroDeAmanha - depoisDeHoje) / (janela.fim - janela.inicio || 1)) * 100}%` }} />}
       {children(coluna)}
+      {amanha && <span aria-hidden data-comeca-amanha className="pointer-events-none absolute inset-y-0 -ml-px border-l-2 border-dotted border-encaixe" style={{ left: posicao(janela, amanha.amanhaComeca) }} />}
       {madrugada?.hojeComeca != null && <span aria-hidden data-comeca-hoje className="pointer-events-none absolute inset-y-0 -ml-px border-l-2 border-dotted border-encaixe" style={{ left: posicao(janela, madrugada.hojeComeca) }} />}
     </div>
   );
@@ -227,23 +250,34 @@ function LinhaDaRegua({ linha, janela, madrugada, children }: { linha: TrechoNoE
  * A linha do rótulo da madrugada (6.133, mockup aprovado): acima das funções, "do dia 6, até 08h" em cinza claro sobre a faixa de quem vem de ontem e "o serviço de hoje" onde ele começa. As colunas
  * são as mesmas das linhas (proporcionais ao tempo), e o texto quebra em vez de ficar sobre o vizinho no celular. A tela não tem régua de horas: este rótulo fica sozinho em cima das funções.
  */
-function RotuloDaMadrugada({ madrugada, janela }: { madrugada: Madrugada; janela: Janela }) {
-  const { hojeComeca } = madrugada;
-  const colunas = hojeComeca != null ? `minmax(0, ${hojeComeca - janela.inicio}fr) minmax(0, ${janela.fim - hojeComeca}fr)` : undefined;
+function RotuloDaMadrugada({ madrugada, amanha, janela }: { madrugada: Madrugada | null; amanha: Amanha | null; janela: Janela }) {
+  // as colunas seguem as da régua: ontem (até onde hoje começa), o serviço de hoje e, na ponta, o dia seguinte (6.280, mockup da DESIGN: "o serviço de hoje" à esquerda e o rótulo à direita)
+  const fimDeHoje = amanha?.amanhaComeca ?? janela.fim;
+  const colunas: { de: number; ate: number; texto: string; classe: string }[] = [];
+  if (madrugada) {
+    const { hojeComeca } = madrugada;
+    if (hojeComeca != null) {
+      colunas.push({ de: janela.inicio, ate: hojeComeca, texto: madrugada.rotulo, classe: 'pr-1.5 text-ontem' });
+      colunas.push({ de: hojeComeca, ate: fimDeHoje, texto: 'o serviço de hoje', classe: 'pl-1.5 text-tinta' });
+    } else colunas.push({ de: janela.inicio, ate: fimDeHoje, texto: madrugada.rotulo, classe: 'pr-1.5 text-ontem' });
+  } else if (amanha) colunas.push({ de: janela.inicio, ate: fimDeHoje, texto: 'o serviço de hoje', classe: 'px-1.5 text-tinta' });
+  if (amanha) colunas.push({ de: amanha.amanhaComeca, ate: janela.fim, texto: amanha.rotulo, classe: 'pl-2 text-ontem' });
+  const template = colunas.length > 1 ? colunas.map((c) => `minmax(0, ${c.ate - c.de}fr)`).join(' ') : undefined;
   return (
     <div className="grid gap-x-3 sm:grid-cols-[6rem_1fr]">
       <span aria-hidden className="hidden sm:block" />
-      <div className="grid text-apoio leading-tight" style={{ gridTemplateColumns: colunas }}>
-        <span className="min-w-0 break-words pr-1.5 text-ontem">{madrugada.rotulo}</span>
-        {hojeComeca != null && <span className="min-w-0 break-words pl-1.5 text-tinta">o serviço de hoje</span>}
+      <div className="grid text-apoio leading-tight" style={{ gridTemplateColumns: template }}>
+        {colunas.map((c) => (
+          <span key={c.texto} className={cn('min-w-0 break-words', c.classe)}>{c.texto}</span>
+        ))}
       </div>
     </div>
   );
 }
 
-/** "3 militares": quantos militares a função sem limite tem hoje (quem vem de ontem é só o trecho que continua e não conta; quem emenda turnos conta uma vez). */
+/** "3 militares": quantos militares a função sem limite tem hoje (quem vem de ontem é só o trecho que continua e quem é do dia seguinte (6.280) é só a ponta; os dois não contam; quem emenda turnos conta uma vez). */
 function contaDeMilitares(f: FuncaoNoEfetivo): string {
-  const quem = new Set(f.linhas.flat().filter((t) => t.ocupante && !vemDeOntem(t)).map((t) => t.ocupante!.militarId));
+  const quem = new Set(f.linhas.flat().filter((t) => t.ocupante && !vemDeOntem(t) && !vaiParaAmanha(t)).map((t) => t.ocupante!.militarId));
   return `${quem.size} ${quem.size === 1 ? 'militar' : 'militares'}`;
 }
 
@@ -254,9 +288,10 @@ function contaDeMilitares(f: FuncaoNoEfetivo): string {
 export function LinhaDoTempoDaGuarnicao({ g, janela, acoes = {} }: { g: GuarnicaoNoEfetivo; janela: Janela; acoes?: AcoesDaLinha }) {
   if (!g.funcoes.length) return null;
   const madrugada = madrugadaDoCartao(g);
+  const amanha = amanhaDoCartao(g);
   return (
     <div className="grid gap-1">
-      {madrugada && <RotuloDaMadrugada madrugada={madrugada} janela={janela} />}
+      {(madrugada || amanha) && <RotuloDaMadrugada madrugada={madrugada} amanha={amanha} janela={janela} />}
       {g.funcoes.map((f) => {
         // a função sem limite (6.134) diz quantos militares tem hoje
         const conta = f.semLimite ? contaDeMilitares(f) : null;
@@ -266,7 +301,7 @@ export function LinhaDoTempoDaGuarnicao({ g, janela, acoes = {} }: { g: Guarnica
           <div key={`${f.funcaoId}|${i}`} className="grid gap-x-3 sm:grid-cols-[6rem_1fr] sm:items-center">
             {i === 0 ? (
               <div className="min-w-0 text-sm text-apagado">
-                <span data-funcao className="block truncate">{f.funcao}</span>
+                <span data-funcao className="block break-words [overflow-wrap:anywhere]">{f.funcao}</span>
                 {conta && <span data-conta className="block text-apoio">{conta}</span>}
               </div>
             ) : (
@@ -274,7 +309,7 @@ export function LinhaDoTempoDaGuarnicao({ g, janela, acoes = {} }: { g: Guarnica
             )}
             {/* a placa tem três linhas (o nome, a matrícula e a permuta): a linha da régua tem, no mínimo, a altura delas em todas as linhas da guarnição, com ou sem ocupante, e cresce quando o nome
                 longo quebra num trecho estreito (6.97: patente, nome e matrícula sempre inteiros) */}
-            <LinhaDaRegua linha={linha} janela={janela} madrugada={madrugada}>
+            <LinhaDaRegua linha={linha} janela={janela} madrugada={madrugada} amanha={amanha}>
               {(coluna) => linha.map((t) => <Trecho key={`${t.inicio}|${t.fim}|${t.ocupante?.militarId ?? 'vaga'}`} g={g} funcao={f} t={t} coluna={coluna.get(t)!} acoes={acoes} />)}
             </LinhaDaRegua>
           </div>

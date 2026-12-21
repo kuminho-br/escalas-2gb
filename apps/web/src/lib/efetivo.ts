@@ -30,6 +30,9 @@ export type Janela = { inicio: number; fim: number };
 /** O dia em que começou o turno que continua neste (6.106), de um trecho: só quem vem de ontem tem. */
 export const vemDeOntem = (t: TrechoNoEfetivo): string | undefined => t.ocupante?.alocacoes[0]?.vemDoDia;
 
+/** O dia seguinte (6.280), de um trecho: só o trecho que vai para o dia seguinte antes das 08h tem (a ponta das 24h às 08h). `aaaa-mm-dd`. */
+export const vaiParaAmanha = (t: TrechoNoEfetivo): string | undefined => t.ocupante?.alocacoes[0]?.vaiParaODia;
+
 /** "07h", "07h e 08h", "07h, 08h e 09h". */
 const listar = (itens: string[]) => (itens.length < 2 ? itens.join('') : `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}`);
 
@@ -45,9 +48,24 @@ export function madrugadaDoCartao(g: GuarnicaoNoEfetivo): Madrugada | null {
   if (!deOntem.length) return null;
   const dia = Number(vemDeOntem(deOntem[0]!)!.slice(8));
   const fins = [...new Set(deOntem.map((t) => t.fim))].sort((a, b) => a - b).map(textoMinutos);
-  const deHoje = trechos.filter((t) => !vemDeOntem(t)).map((t) => t.inicio);
+  const deHoje = trechos.filter((t) => !vemDeOntem(t) && !vaiParaAmanha(t)).map((t) => t.inicio);
   const comeca = deHoje.length ? Math.min(...deHoje) : 0;
   return { rotulo: `do dia ${dia}, até ${listar(fins)}`, semNinguem: `Ninguém veio do dia ${dia} nesta função`, hojeComeca: comeca > 0 ? comeca : null };
+}
+
+/**
+ * O que um cartão diz da ponta do dia seguinte (6.280, item 243, mockup da DESIGN): o espelho da madrugada. Quem entra no dia seguinte antes das 08h, na mesma função, fica no trecho apagado das 24h às 08h, e um
+ * rótulo único diz de que dia vem e desde que horas ("do dia 20, desde 00h"; com mais de um começo, "desde 00h e 04h"; no dia 1º, "do dia 1º"). `amanhaComeca` é o minuto onde vai o pontilhado (as 24h).
+ * Null quando ninguém é do dia seguinte no cartão: sem rótulo, sem pontilhado e sem faixa vazia.
+ */
+export type Amanha = { rotulo: string; /** a dica da faixa vazia: "Ninguém do dia 20 nesta função" */ semNinguem: string; amanhaComeca: number };
+export function amanhaDoCartao(g: GuarnicaoNoEfetivo): Amanha | null {
+  const doAmanha = g.funcoes.flatMap((f) => f.linhas.flat()).filter((t) => vaiParaAmanha(t));
+  if (!doAmanha.length) return null;
+  const data = vaiParaAmanha(doAmanha[0]!)!;
+  const dia = data.slice(8) === '01' ? '1º' : String(Number(data.slice(8)));
+  const comecos = [...new Set(doAmanha.map((t) => t.inicio))].sort((a, b) => a - b).map(textoMinutos);
+  return { rotulo: `do dia ${dia}, desde ${listar(comecos)}`, semNinguem: `Ninguém do dia ${dia} nesta função`, amanhaComeca: 1440 };
 }
 
 /** A posição (em %) de um minuto do dia dentro da janela. */

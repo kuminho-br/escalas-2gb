@@ -10,6 +10,7 @@ import { consultaServicos } from '@/api/servicos';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import type { CamposDoLote } from './FaixaDoLote';
 import type { Plaquinha } from './MenuDeVagas';
+import { ajustesVazios, motivoAcertado, restaDaCota, vagaCheia, type Ajustes } from './ajustes-do-lote';
 import { MOTIVO_FORA_DO_VINCULO, type EstadoDaCelulaDoLote, type ItemDoHistorico, type LoteNaTabela } from './lote';
 
 type Vaga = { guarnicaoId: string | null; funcaoId: string | null; rotulo: string };
@@ -49,6 +50,10 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
   const pedidoDoMenu = useRef(0);
   // a remoção devolvida volta como alocação nova: id antigo → id que voltou. Fica no ref (e não nos itens) porque o "Desfazer tudo" percorre uma cópia do histórico
   const idsDevolvidos = useRef(new Map<string, string>());
+  // 6.279: o que o lote escalou (ou desfez) desde a leitura do mapa, por unidade (a cota e a vaga são dela); zera quando o mapa é lido de novo
+  const [ajustesLidos, setAjustesLidos] = useState<Map<string, { versao: number; a: Ajustes }>>(new Map());
+  // a versão do mapa de cada unidade (quantas vezes foi lido): vale em cada clique, que só conta se nenhum mapa foi lido de novo enquanto o pedido ia
+  const versoes = useRef(new Map<string, number>());
 
   // 6.111: as escalas e os serviços de cada unidade das linhas; a escala que desce vale em todas as que a leem
   const escalas = useQueries({ queries: unidades.map((u) => ({ ...consultaEscalas(u.id), enabled: ligado })) });
@@ -79,6 +84,25 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
   const mapas = useQueries({ queries: unidadesDoMapa.map((u) => ({ ...consultaMapaDoLote(atual?.escalaId ?? '', u, mes, turno?.id ?? '', vagaDeFuncao), enabled: ligado && config.modo === 'escalar' && !!atual && !!turno })) });
   const porChave = new Map<string, CelulaDoLote>(unidadesDoMapa.flatMap((u, i) => (mapas[i]?.data?.celulas ?? []).map((c) => [`${u}|${chaveDa(c.militarId, c.data)}`, c] as const)));
   const mapaDa = (u: string) => mapas[unidadesDoMapa.indexOf(u)]?.data;
+  // a leitura do mapa de uma unidade zera os ajustes dela: o que o mapa traz já vale por tudo o que o lote fez até então
+  // (quantas vezes o mapa foi lido: a hora da leitura não serve, ela pode repetir)
+  versoes.current = new Map(unidadesDoMapa.map((u) => [u, queryClient.getQueryState(consultaMapaDoLote(atual?.escalaId ?? '', u, mes, turno?.id ?? '', vagaDeFuncao).queryKey)?.dataUpdateCount ?? 0]));
+  const ajustesDa = (u: string): Ajustes => {
+    const dela = ajustesLidos.get(u);
+    return dela && dela.versao === versoes.current.get(u) ? dela.a : ajustesVazios();
+  };
+  /** Soma a escalada que deu certo; se o mapa da unidade foi lido de novo desde o clique (`versao`), ele já traz (ou não) a escalada e a conta se perde: o servidor confere. */
+  const somarAjuste = (u: string, versao: number, { cota = 0, vaga }: { cota?: number; vaga?: string }) => {
+    if (versoes.current.get(u) !== versao) return;
+    setAjustesLidos((antes) => {
+      const dela = antes.get(u);
+      const a = dela && dela.versao === versao ? dela.a : ajustesVazios();
+      const vagaPorDia = new Map(a.vagaPorDia);
+      if (vaga) vagaPorDia.set(vaga, (vagaPorDia.get(vaga) ?? 0) + 1);
+      return new Map(antes).set(u, { versao, a: { cota: a.cota + cota, vagaPorDia } });
+    });
+  };
+  const daVagaEscolhida = (v: { guarnicaoId: string | null; funcaoId: string | null }) => !!vagaDeFuncao && v.guarnicaoId === vagaDeFuncao.guarnicaoId && v.funcaoId === vagaDeFuncao.funcaoId;
   const erroDoMapaDa = (u: string) => mapas[unidadesDoMapa.indexOf(u)]?.error;
   // as vagas por função da lista: as que os mapas deste serviço e turno trouxeram, guardadas por unidade. Assim a lista não encolhe enquanto o mapa de uma vaga é buscado, nem quando o mapa da
   // outra unidade recusa a vaga escolhida (6.206)
@@ -113,6 +137,12 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     desenhar((n) => n + 1);
   };
   const guardar = (item: Omit<ItemDoHistorico, 'id' | 'estado' | 'erro'>) => setHistorico((h) => [...h, { ...item, id: proximoId.current++, estado: 'feito', erro: null }]);
+  // 6.279: a recusa do servidor também fica no histórico, para o escalante ver o que não entrou
+  const recusado = (tipo: ItemDoHistorico['tipo'], linha: LinhaDaGrade, data: string, frase: string) =>
+    setHistorico((h) => [
+      ...h,
+      { id: proximoId.current++, tipo, militarId: linha.militarId, unidadeId: linha.unidadeId, quem: quemDe(linha), data, servico: '', vaga: null, alocacaoId: null, turnoId: null, vagaIds: { guarnicaoId: null, funcaoId: null }, remocaoId: null, alocacaoRemovida: null, estado: 'nao-gravado', erro: frase },
+    ]);
 
   function ligar() {
     if (ligado) return;
@@ -124,6 +154,9 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     setAviso(null);
     setTravadas(new Map());
     setRemovidas(new Set());
+    // 6.279: o mapa lido numa vez anterior não vale: o lote o lê de novo ao ligar
+    queryClient.removeQueries({ queryKey: ['lote'] });
+    setAjustesLidos(new Map());
     setLigado(true);
   }
   /** Fecha o lote: tira os contornos e, se algo foi feito, avisa quantos. Esc faz o mesmo. */
@@ -155,6 +188,10 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     setAviso(null);
     // as recusas do servidor valem para o turno em que vieram; trocar de serviço, turno ou modo recomeça do que o mapa diz
     setTravadas(new Map());
+    // 6.279: o que o lote escalou vale para o mapa lido em cada escolha: trocar de escolha recomeça a conta
+    if (parcial.modo !== undefined || pedido !== undefined || parcial.turno !== undefined || parcial.vaga !== undefined) setAjustesLidos(new Map());
+    // 6.279: trocar de modo desliga a leitura do mapa sem soltá-lo: ao voltar para o Escalar ele é lido de novo (o Remover pode ter mudado a cota e as vagas)
+    if (parcial.modo !== undefined) queryClient.removeQueries({ queryKey: ['lote'] });
     setConfig((c) => {
       const { vaga: escolhida, ...resto } = parcial;
       // "Todos" (só no Remover) não troca o serviço: ao voltar para o Escalar, ele é o de antes
@@ -224,18 +261,24 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     // clique duplo: a célula trava enquanto o pedido está em andamento, e o segundo clique não grava
     if (pendentes.current.has(chave)) return;
     marcar(chave, true);
+    const versao = versoes.current.get(linha.unidadeId) ?? 0;
     try {
       const { alocacaoId, movida, aviso } = await escalarNoLote(queryClient, atual.escalaId, linha.unidadeId, { militarId: linha.militarId, data, turnoId: turno.id, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId });
       // quem é mais antigo que o adjunto de dia (6.163): a escalada vale, e a tela avisa em atenção
       if (aviso) avisar({ texto: aviso, atencao: true });
       // quem diz se moveu é a API, na própria gravação (6.198): o mapa desta tela pode estar velho, e desfazer como "escalou" apagaria o serviço que outra pessoa pôs
       const tipo = movida ? 'moveu' : 'escalou';
-      guardar({ tipo, militarId: linha.militarId, quem: quemDe(linha), data, servico: `${atual.nome} ${turno.letra}`, vaga: vaga.rotulo, alocacaoId, turnoId: turno.id, vagaIds: { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }, remocaoId: null, alocacaoRemovida: null });
+      // 6.279: a cota gasta (quem só ganhou a função não gasta) e a vaga que encheu, sem ler o mapa de novo
+      somarAjuste(linha.unidadeId, versao, { cota: tipo === 'escalou' ? 1 : 0, ...(daVagaEscolhida(vaga) ? { vaga: data } : {}) });
+      guardar({ tipo, militarId: linha.militarId, unidadeId: linha.unidadeId, quem: quemDe(linha), data, servico: `${atual.nome} ${turno.letra}`, vaga: vaga.rotulo, alocacaoId, turnoId: turno.id, vagaIds: { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }, remocaoId: null, alocacaoRemovida: null });
     } catch (err) {
       // a recusa do servidor (a cota que outra pessoa usou, um choque novo…) fica na faixa, e a célula trava com a frase
       const frase = mensagemDe(err);
       setAviso(frase);
       setTravadas((t) => new Map(t).set(`${chave}|${turno.id}`, frase));
+      recusado('escalou', linha, data, frase);
+      // quase sempre outra pessoa mexeu antes (a cota, o choque): o mapa é lido de novo, que é o que traz o estado de agora
+      void queryClient.invalidateQueries({ queryKey: ['lote', atual.escalaId] });
     } finally {
       marcar(chave, false);
     }
@@ -246,11 +289,13 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     if (pendentes.current.has(chave)) return;
     marcar(chave, true);
     try {
-      const { remocaoId } = await removerAlocacao(queryClient, b.alocacaoId, { gradeInteira: true });
+      const { remocaoId } = await removerAlocacao(queryClient, b.alocacaoId, { doLote: { militarId: linha.militarId } });
       setRemovidas((r) => new Set(r).add(b.alocacaoId));
-      guardar({ tipo: 'removeu', militarId: linha.militarId, quem: quemDe(linha), data, servico: `${b.servico.nome} ${b.letra}`, vaga: null, alocacaoId: null, turnoId: null, vagaIds: { guarnicaoId: null, funcaoId: null }, remocaoId, alocacaoRemovida: b.alocacaoId });
+      guardar({ tipo: 'removeu', militarId: linha.militarId, unidadeId: linha.unidadeId, quem: quemDe(linha), data, servico: `${b.servico.nome} ${b.letra}`, vaga: null, alocacaoId: null, turnoId: null, vagaIds: { guarnicaoId: null, funcaoId: null }, remocaoId, alocacaoRemovida: b.alocacaoId });
     } catch (err) {
-      setAviso(mensagemDe(err));
+      const frase = mensagemDe(err);
+      setAviso(frase);
+      recusado('removeu', linha, data, frase);
     } finally {
       marcar(chave, false);
     }
@@ -265,11 +310,11 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
         let id = item.alocacaoId;
         while (idsDevolvidos.current.has(id)) id = idsDevolvidos.current.get(id)!;
         // 6.196: quem foi movido volta ao turno sem função; quem foi escalado sai
-        if (item.tipo === 'moveu') await voltarAoTurno(queryClient, id, { guarnicaoId: item.vagaIds.guarnicaoId!, funcaoId: item.vagaIds.funcaoId! });
-        else await desfazerEscalada(queryClient, id, item.vagaIds);
+        if (item.tipo === 'moveu') await voltarAoTurno(queryClient, id, { guarnicaoId: item.vagaIds.guarnicaoId!, funcaoId: item.vagaIds.funcaoId! }, { militarId: item.militarId });
+        else await desfazerEscalada(queryClient, id, item.vagaIds, { militarId: item.militarId });
       } else {
         if (!item.remocaoId) throw new Error('A escala mudou desde então. Não dá mais para desfazer.');
-        const { alocacaoId } = await devolverRemocao(queryClient, item.remocaoId);
+        const { alocacaoId } = await devolverRemocao(queryClient, item.remocaoId, { militarId: item.militarId });
         if (item.alocacaoRemovida && alocacaoId && alocacaoId !== item.alocacaoRemovida) idsDevolvidos.current.set(item.alocacaoRemovida, alocacaoId);
       }
       setHistorico((h) => h.map((i) => (i.id === item.id ? { ...i, estado: 'desfeito' } : i)));
@@ -282,10 +327,15 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
       return false;
     }
   }
+  /** 6.279: o Desfazer devolve cota, vaga e a própria célula (que deixa de ser "feita"): o mapa é lido uma vez de novo, ao fim do desfazer, e não a cada item. */
+  function lerOMapaDeNovo() {
+    if (atual) void queryClient.invalidateQueries({ queryKey: ['lote', atual.escalaId] });
+  }
   async function desfazerEste(item: ItemDoHistorico) {
     setAvisoDoHistorico(null);
     setOcupadoDoHistorico(true);
     await desfazerUm(item);
+    lerOMapaDeNovo();
     setOcupadoDoHistorico(false);
   }
   /** Do mais novo ao mais antigo; para no primeiro que falhar, mostrando a frase. */
@@ -296,6 +346,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
       if (item.estado !== 'feito') continue;
       if (!(await desfazerUm(item))) break;
     }
+    lerOMapaDeNovo();
     setOcupadoDoHistorico(false);
   }
 
@@ -337,14 +388,26 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     const vale = (config.vaga === 'cada' ? celula?.aoEscolher : undefined) ?? celula;
     // com "Ignorar voluntariado" (6.187), quem só o voluntariado trava fica com o que sobra sem ele (a vaga cheia, a cota, ou nada)
     const doMapa = !vale ? semCelula : config.ignorarVoluntariado && vale.motivoSemVoluntariado !== undefined ? vale.motivoSemVoluntariado : vale.motivo;
-    const motivo = travadas.get(`${chave}|${turno?.id}`) ?? doMapa;
+    // 6.279: a cota e a vaga cheia valem pelo que o lote fez desde a leitura do mapa (quem só ganha a função não gasta cota)
+    const doDaLinha = mapaDa(linha.unidadeId);
+    const ajustes = ajustesDa(linha.unidadeId);
+    const acertado = motivoAcertado(doMapa, {
+      fraseEsgotada: doDaLinha?.cota?.fraseEsgotada ?? null,
+      resta: restaDaCota(doDaLinha?.cota ?? null, ajustes),
+      // sem a contagem da vaga no mapa, o que ele disse da vaga fica como está
+      rotuloDaVaga: doDaLinha?.vaga ? (vagaDeFuncao?.rotulo ?? null) : null,
+      cheia: vagaCheia(doDaLinha?.vaga, data, ajustes),
+      pagaCota: !celula?.moverAlocacaoId,
+    });
+    const motivo = travadas.get(`${chave}|${turno?.id}`) ?? acertado;
     return motivo === null ? { tipo: 'livre', motivo: null, ocupada, acesos: null } : { tipo: 'travada', motivo, ocupada, acesos: null };
   };
 
   const feitos = historico.filter((i) => i.estado === 'feito' && (config.modo === 'escalar') === (i.tipo !== 'removeu')).length;
   // a cota é da unidade: com a escala lida por mais de uma, vale a da unidade da Grade
-  const cota = mapaDa(unidadesDoMapa.includes(unidadeId) ? unidadeId : unidadesDoMapa.length === 1 ? unidadesDoMapa[0]! : '')?.cota;
-  const resta = config.modo === 'escalar' && cota ? Math.max(0, cota.quantidade - cota.usadas) : null;
+  const unidadeDaCota = unidadesDoMapa.includes(unidadeId) ? unidadeId : unidadesDoMapa.length === 1 ? unidadesDoMapa[0]! : '';
+  const cota = mapaDa(unidadeDaCota)?.cota ?? null;
+  const resta = config.modo === 'escalar' ? restaDaCota(cota, ajustesDa(unidadeDaCota)) : null;
   const campos: CamposDoLote = {
     modo: config.modo,
     servicos: [...(config.modo === 'remover' ? [{ chave: 'todos', nome: 'Todos' }] : []), ...opcoes.map((o) => ({ chave: o.chave, nome: o.rotulo }))],
@@ -358,6 +421,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     resta,
     aviso,
     historicoAberto,
+    atualizandoOMapa: mapas.some((m) => m.isFetching),
   };
   const tabela: LoteNaTabela | undefined = ligado ? { estado: estadoDaCelula, aoClicar, aoClicarNoBloco } : undefined;
   const plaquinhas: Plaquinha[] = (menu?.vagas ?? []).map((v) => ({ chave: `${v.guarnicaoId ?? 'sem'}|${v.funcaoId ?? 'sem'}`, texto: v.rotulo === 'sem função' ? 'Sem função' : v.rotulo, tracejada: v.guarnicaoId === null }));
@@ -370,6 +434,8 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     campos,
     tabela,
     menu: menu ? { nome: 'Escolher a vaga', ancora: menu.elemento, plaquinhas, carregando: menu.vagas === null, aoEscolher: escolherNoMenu, aoFechar: () => setMenu(null) } : null,
+    // 6.279: o mapa só é lido de novo quando se pede (ou quando o servidor recusa um clique)
+    atualizarOMapa: lerOMapaDeNovo,
     alternarHistorico: () => setHistoricoAberto((v) => !v),
     historico: historicoAberto ? { itens: historico, ocupado: ocupadoDoHistorico, aviso: avisoDoHistorico, aoDesfazer: desfazerEste, aoDesfazerTudo: desfazerTudo, aoFechar: () => setHistoricoAberto(false) } : null,
   };

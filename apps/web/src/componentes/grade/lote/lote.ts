@@ -30,6 +30,8 @@ export type ItemDoHistorico = {
   /** `moveu` (6.196): quem estava no turno sem função foi para a vaga; o "Desfazer" o devolve ao turno */
   tipo: 'escalou' | 'moveu' | 'removeu';
   militarId: string;
+  /** a unidade da linha: a cota e a vaga que o lote acerta na tela (6.279) são por unidade */
+  unidadeId: string;
   /** "SD ALFA" */
   quem: string;
   data: string;
@@ -44,6 +46,7 @@ export type ItemDoHistorico = {
   remocaoId: string | null;
   /** só no `removeu`: o id da alocação que saiu. A devolução a traz de volta com outro id, e o `escalou` que veio antes dela passa a procurar o novo (6.146) */
   alocacaoRemovida: string | null;
-  estado: 'feito' | 'desfeito' | 'nao-desfeito';
+  /** `nao-gravado` (6.279): o servidor recusou o clique; fica no histórico com a frase em `erro`, sem "Desfazer" e fora da conta dos feitos */
+  estado: 'feito' | 'desfeito' | 'nao-desfeito' | 'nao-gravado';
   erro: string | null;
 };

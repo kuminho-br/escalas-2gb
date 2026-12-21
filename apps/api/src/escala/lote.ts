@@ -7,7 +7,7 @@ import { mesParaData, type CelulaDoLote, type GradeDoMes, type MapaDoLote, type 
 import { diasDoMes, motivoDaCnh } from 'dominio';
 import { ehAdministrador } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
-import { cotaDoServico, escaladosDosServicos, frasePelaCota } from '../cadastros/cota-do-servico.ts';
+import { cotaDoServico, escaladosDosServicos, fraseDaRecusa, frasePelaCota } from '../cadastros/cota-do-servico.ts';
 import { agoraRecife, hojeRecife } from '../datas.ts';
 import { cabeMaisUm } from './alocacoes.ts';
 import { novosCiclosLidos } from './ciclo-do-mes.ts';
@@ -171,6 +171,10 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
   };
   const celulas: MapaDoLote['celulas'] = [];
   for (let i = 0; i < dias.length; i += 6) celulas.push(...(await Promise.all(dias.slice(i, i + 6).map(doDia))).flat());
-  const cota: MapaDoLote['cota'] = daCota ? { quantidade: daCota.quantidade, usadas: escalados.total + daCota.usadaPeloSeguinte } : null;
-  return { turnoId, servico: turno.servico, cota, celulas, vagas };
+  const cota: MapaDoLote['cota'] = daCota ? { quantidade: daCota.quantidade, usadas: escalados.total + daCota.usadaPeloSeguinte, fraseEsgotada: fraseDaRecusa('esgotada', { nomeDoServico: turno.servico, data: `${mes}-01` }) } : null;
+  // 6.279: a vaga escolhida, com o que já foi lido (os ocupados por vaga e dia): nenhuma consulta a mais
+  const daVaga = funcao
+    ? { maximo: funcao.maximo, ocupados: Object.fromEntries([...ocupados].flatMap(([k, n]) => (k.startsWith(`${funcao.guarnicaoId}|${funcao.funcaoId}|`) ? [[k.slice(k.lastIndexOf('|') + 1), n] as const] : []))) }
+    : undefined;
+  return { turnoId, servico: turno.servico, cota, celulas, vagas, ...(daVaga ? { vaga: daVaga } : {}) };
 }

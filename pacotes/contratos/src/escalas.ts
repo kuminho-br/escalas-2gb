@@ -21,6 +21,8 @@ export const DadosEscala = z.object({
   militaresDoc: MilitaresDoc,
   diasDoc: DiasDoc,
   resumoPorMilitar: z.boolean().optional(),
+  /** 6.285: a coluna "Serviço" no PDF da escala do mês e da executada; sem o campo, a edição não o muda */
+  servicoNoPdf: z.boolean().optional(),
   distribuicao: Distribuicao.optional(),
   assinanteId: z.string().uuid().nullable().optional(),
   assinanteFuncao: z.string().trim().max(80).nullable().optional(),
@@ -73,6 +75,8 @@ export type Escala = NaFicha & {
   diasDoc: z.infer<typeof DiasDoc>;
   /** o PDF da escala do mês leva, depois da tabela, uma linha por militar escalado com os serviços dele (6.173) */
   resumoPorMilitar: boolean;
+  /** 6.285: o PDF da escala do mês e o da executada levam a coluna "Serviço", depois da Matrícula */
+  servicoNoPdf: boolean;
   /** 6.161.1: o militar que assina o PDF da escala do mês (nulo: sai "Comandante da {sigla}") e a função dele, digitada (impressa abaixo do nome; só vale com o militar) */
   assinante: { militarId: string; posto: string; nomeGuerra: string } | null;
   assinanteFuncao: string | null;

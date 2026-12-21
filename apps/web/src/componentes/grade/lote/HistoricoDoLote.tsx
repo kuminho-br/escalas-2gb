@@ -33,10 +33,18 @@ export function HistoricoDoLote({ itens, ocupado, aviso, aoDesfazer, aoDesfazerT
       <ol className="grid gap-1.5">
         {novos.map((i) => (
           <li key={i.id} data-estado={i.estado} className="grid gap-1 rounded-controle border border-linha p-2">
-            <p className={cn('text-corpo', i.estado !== 'feito' && 'text-apagado line-through')}>
-              <span className="font-medium">{VERBO[i.tipo]} </span>
-              {descricao(i)}
-            </p>
+            {i.estado === 'nao-gravado' ? (
+              // 6.279: o que o servidor recusou: não foi feito, então não há o que desfazer
+              <p className="text-corpo text-alerta">
+                <span className="font-medium">Não gravado: </span>
+                {`${i.quem}, dia ${i.data.slice(8)}, ${i.erro}`}
+              </p>
+            ) : (
+              <p className={cn('text-corpo', i.estado !== 'feito' && 'text-apagado line-through')}>
+                <span className="font-medium">{VERBO[i.tipo]} </span>
+                {descricao(i)}
+              </p>
+            )}
             {i.estado === 'desfeito' && <p className="text-apoio text-apagado">desfeito</p>}
             {i.estado === 'nao-desfeito' && <p role="alert" className="text-apoio text-alerta">não desfeita: {i.erro}</p>}
             {i.estado === 'feito' && (
