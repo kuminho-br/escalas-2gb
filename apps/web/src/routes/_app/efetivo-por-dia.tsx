@@ -134,7 +134,11 @@ function EfetivoPorDia() {
   // 6.287 (itens 245 e 247): a largura de cada placa vem do texto dela; a fonte da tela chega depois do primeiro desenho, e então se mede de novo
   const [fontesProntas, setFontesProntas] = useState(0);
   useEffect(() => {
-    void document.fonts?.ready.then(() => setFontesProntas((n) => n + 1));
+    const aoCarregar = () => setFontesProntas((n) => n + 1);
+    void document.fonts?.ready.then(aoCarregar);
+    // uma fonte que só começa a baixar quando as placas aparecem também mede de novo
+    document.fonts?.addEventListener?.('loadingdone', aoCarregar);
+    return () => document.fonts?.removeEventListener?.('loadingdone', aoCarregar);
   }, []);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const medir = useMemo(medidorDoNavegador, [fontesProntas]);

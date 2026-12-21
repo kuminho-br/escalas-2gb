@@ -7,7 +7,8 @@ type Atalhos = { anterior(): void; seguinte(): void; abrirCalendario(): void; de
 
 const EDITAVEL = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
 const COM_SETAS_PROPRIAS = '[data-rola-de-lado], [role=menu], [role=menubar], [role=listbox], [role=tablist], [role=radiogroup], [role=slider], [role=spinbutton]';
-const JANELA_ABERTA = '[role=dialog], [aria-modal=true]';
+/** A janela de ajuda (`data-ajuda`) não conta: ela não é modal, e a tela segue usável com ela aberta. */
+const JANELA_ABERTA = '[role=dialog]:not([data-ajuda]), [role=alertdialog], [aria-modal=true]';
 /** Onde o foco "não está em nada": o Espaço só abre o calendário daí (ou da área principal da página). */
 const SEM_FOCO = 'body, html, main, [role=main]';
 
@@ -41,13 +42,19 @@ export function useAtalhosDoDia(atalhos: Atalhos): void {
   }, []);
 }
 
-/** Foca o campo de data e abre o calendário dele; o navegador que não deixa abrir (sem permissão, ou sem `showPicker`) fica só com o campo focado. */
+/**
+ * Abre o calendário do campo de data. Não foca o campo: ele é invisível, e com o foco nele as setas andariam pelo dia, pelo mês e pelo ano dele, sem nada aparecer; o `keydown` e o clique já dão
+ * ao navegador a permissão de abrir. Só o navegador que não deixa abrir (sem permissão, ou sem `showPicker`) fica com o campo focado.
+ */
 export function abrirOCalendario(campo: HTMLInputElement | null): void {
   if (!campo) return;
-  campo.focus();
   try {
-    campo.showPicker?.();
+    if (typeof campo.showPicker === 'function') {
+      campo.showPicker();
+      return;
+    }
   } catch {
-    // sem permissão para abrir o calendário: o campo focado basta
+    // sem permissão para abrir o calendário: o campo focado, abaixo, basta
   }
+  campo.focus();
 }

@@ -1,5 +1,5 @@
 import type { EfetivoDoDia } from 'contratos';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
@@ -104,22 +104,23 @@ describe('o alto do Efetivo do dia (6.287, item 248)', () => {
     await waitFor(() => expect(chamadasA(f, VOLTAR)).toBe(1));
   });
 
-  it('trocar de dia fecha o painel da meta', async () => {
+  it('trocar de dia fecha o painel da meta (a tela o remonta por dia)', async () => {
     simularApi({
       '/api/eu': { status: 200, corpo: EU_EXEMPLO },
       [`GET /api/unidades/u-1sb/efetivo-do-dia/${DIA}`]: { status: 200, corpo: efetivo({ origem: 'padrao', total: 7, ativadas: 5 }) },
       'GET /api/unidades/u-1sb/efetivo-do-dia/2027-01-27': { status: 200, corpo: { ...efetivo({ origem: 'padrao', total: 3, ativadas: 3 }), data: '2027-01-27' } },
       'GET /api/unidades/u-1sb/guarnicoes': { status: 200, corpo: [] },
     });
-    await userEvent.click(await abrirTela());
+    const router = abrir(`/efetivo-por-dia?data=${DIA}`);
+    await userEvent.click(await screen.findByRole('button', { name: /^Meta do dia/ }));
     await screen.findByText('7 guarnições, 5 ativadas');
-    // com o painel aberto os atalhos estão desligados: o dia troca pelo botão
-    await userEvent.keyboard('{Escape}');
-    await userEvent.click(await screen.findByRole('button', { name: 'Meta do dia' }));
-    await screen.findByText('7 guarnições, 5 ativadas');
-    await userEvent.click(screen.getByRole('button', { name: 'Dia seguinte (→)' }));
+    // o dia muda por fora do painel (o endereço), sem clique fora: quem fecha é a troca de dia
+    await act(async () => {
+      await router.navigate({ to: '/efetivo-por-dia', search: { data: '2027-01-27' } } as never);
+    });
     await screen.findByRole('button', { name: '27/01/2027 (quarta-feira)' });
     expect(screen.queryByText('7 guarnições, 5 ativadas')).toBeNull();
+    expect(screen.queryByText('3 guarnições, 3 ativadas')).toBeNull();
   });
 
   it('as cotas continuam no alto, depois da meta', async () => {

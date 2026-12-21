@@ -1,4 +1,4 @@
-import type { AlocacaoNoTrecho, EfetivoDoDia, GuarnicaoNoEfetivo, SemFuncaoNoEfetivo, TrechoNoEfetivo } from 'contratos';
+import { CHAVES_DE_AJUDA, ROTULO_DA_AJUDA, type AlocacaoNoTrecho, type EfetivoDoDia, type GuarnicaoNoEfetivo, type SemFuncaoNoEfetivo, type TextoDeAjuda, type TrechoNoEfetivo } from 'contratos';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,6 +29,7 @@ function api() {
     '/api/eu': { status: 200, corpo: EU_EXEMPLO },
     ...Object.fromEntries([ANTES, DIA, DEPOIS].map((d) => [`GET /api/unidades/u-1sb/efetivo-do-dia/${d}`, { status: 200, corpo: efetivo(d) }])),
     'GET /api/unidades/u-1sb/guarnicoes': { status: 200, corpo: [] },
+    'GET /api/unidades/u-1sb/ajuda': { status: 200, corpo: CHAVES_DE_AJUDA.map((chave): TextoDeAjuda => ({ chave, rotulo: ROTULO_DA_AJUDA[chave], texto: `Ajuda de ${ROTULO_DA_AJUDA[chave]}.`, origem: 'inicial', deQuem: null })) },
   });
 }
 const campo = () => document.getElementById('ed-data') as HTMLInputElement;
@@ -74,20 +75,27 @@ describe('os atalhos do dia no Efetivo do dia (6.287, item 246)', () => {
     expect(showPicker).not.toHaveBeenCalled();
   });
 
-  it('o Espaço, com o foco no body, foca o seletor do dia e abre o calendário', async () => {
+  it('o Espaço, com o foco no body, abre o calendário sem deixar o foco preso no campo: depois dele, → ainda troca o dia', async () => {
     api();
-    await tela();
+    const router = await tela();
     fireEvent.keyDown(document.body, { key: ' ' });
-    expect(document.activeElement).toBe(campo());
     expect(showPicker).toHaveBeenCalledTimes(1);
+    // o campo de data é invisível: com o foco nele, as setas andariam pelos dias, meses e anos dele, e nada apareceria
+    expect(document.activeElement).not.toBe(campo());
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() => expect(diaDaTela(router)).toBe(DEPOIS));
   });
 
-  it('o navegador que não deixa abrir o calendário só foca o campo', async () => {
+  it('o navegador que não deixa abrir o calendário (ou não tem showPicker) só foca o campo', async () => {
     api();
     await tela();
     showPicker.mockImplementation(() => {
       throw new Error('NotAllowedError');
     });
+    fireEvent.keyDown(document.body, { key: ' ' });
+    expect(document.activeElement).toBe(campo());
+    (document.activeElement as HTMLElement).blur();
+    delete (HTMLInputElement.prototype as unknown as { showPicker?: () => void }).showPicker;
     fireEvent.keyDown(document.body, { key: ' ' });
     expect(document.activeElement).toBe(campo());
   });
@@ -124,6 +132,25 @@ describe('os atalhos do dia no Efetivo do dia (6.287, item 246)', () => {
     fireEvent.keyDown(document.body, { key: ' ' });
     await new Promise((r) => setTimeout(r, 30));
     expect(diaDaTela(router)).toBe(DIA);
+    expect(showPicker).not.toHaveBeenCalled();
+  });
+
+  it('com a janela de ajuda aberta (ela não é modal), os atalhos seguem valendo', async () => {
+    api();
+    const router = await tela();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajuda: Efetivo do dia' }));
+    expect(await screen.findByRole('dialog')).toHaveAttribute('data-ajuda');
+    document.body.focus();
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    await waitFor(() => expect(diaDaTela(router)).toBe(DEPOIS));
+  });
+
+  it('o Espaço com o foco no botão "Meta do dia" aciona o botão e não abre o calendário', async () => {
+    api();
+    await tela();
+    const meta = await screen.findByRole('button', { name: /^Meta do dia/ });
+    meta.focus();
+    expect(fireEvent.keyDown(meta, { key: ' ' })).toBe(true);
     expect(showPicker).not.toHaveBeenCalled();
   });
 
