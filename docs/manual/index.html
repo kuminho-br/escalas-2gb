@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual do usuário</title>
+<meta name="claude:search" content="Manual do usuário do Sistema de Escalas: um guia de consulta, dividido por módulo, com o passo a passo de cada tela. Abre com um roteiro de leitura para cada tipo de usuário e traz o sumário de todos os capítulos, com a situação de cada um. Funciona como um manual de instruções ou uma central de ajuda.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<style>
+/* Manual do usuário. Mantido pela sessão UNIVERSIDADE; a fonte é este arquivo (docs/manual/index.html). */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#141011);--sup:light-dark(#f7f2f1,#1d1718);--ink:light-dark(#1d1718,#efe8e6);--apag:light-dark(#6b5d5c,#a99c9a);
+  --linha:light-dark(#e3d8d6,#3a3031);--vinho:light-dark(#8e1b1b,#e47a70);--faixa:#8e1b1b;--na-faixa:#ffffff;--suave:light-dark(#f6e4e2,#3a1f1e);
+  --ok:light-dark(#1f6b3a,#7fd39d);--cond:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Barlow,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+html{scroll-padding-top:64px}
+a{color:var(--vinho)}
+h1,h2,h3,h4{font-family:var(--cond);line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,6vw,52px);font-weight:700}
+h2{font-size:32px;font-weight:700}
+h3{font-size:22px;font-weight:600}
+h4{font-size:18px;font-weight:600}
+p,ul,ol{margin:0}
+.w{max-width:1180px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+header{background:var(--faixa);color:var(--na-faixa)}
+header .w{padding-block:40px 36px;display:grid;gap:12px}
+header p{max-width:62ch;font-size:18px;opacity:.95}
+header .sis{font-family:var(--cond);font-weight:600;font-size:15px;opacity:.85}
+header .dt{font-size:14px;opacity:.85}
+nav.idx{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--linha)}
+nav.idx .w{display:flex;gap:18px;overflow-x:auto;padding-block:12px;white-space:nowrap;font-family:var(--cond);font-weight:600}
+nav.idx a{text-decoration:none;color:var(--ink)}nav.idx a:hover{color:var(--vinho)}
+@media(max-width:900px){nav.idx{position:static}}
+section{padding-block:44px;border-bottom:1px solid var(--linha)}
+section > .w{display:grid;gap:20px}
+.lede{color:var(--apag);max-width:68ch}
+.perfis{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.perfil{background:var(--sup);border-radius:8px;padding:18px;display:grid;gap:8px;align-content:start}
+.perfil h3{color:var(--vinho)}
+.perfil p{font-size:15px;color:var(--apag)}
+.perfil ol{padding-left:20px;font-size:15.5px;display:grid;gap:2px}
+.parte{display:grid;gap:10px}
+.parte header{all:unset;display:grid;gap:4px}
+.para{font-size:15px;color:var(--apag)}
+.para b{color:var(--ink);font-weight:600}
+ul.caps{list-style:none;padding:0;border-top:1px solid var(--linha)}
+ul.caps li{display:flex;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--linha)}
+.n{font-family:var(--cond);font-weight:700;color:var(--vinho);width:3em;flex:none;font-variant-numeric:tabular-nums}
+.t{flex:1}
+.est{font-size:13px;flex:none;color:var(--apag)}
+.est.ok{color:var(--ok);font-weight:600}
+.partes{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:32px 40px}
+article.cap{display:grid;gap:22px;max-width:820px}
+.de{font-family:var(--cond);font-weight:600;color:var(--apag);font-size:15px}
+.ficha{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;background:var(--sup);border-radius:8px;padding:16px}
+.ficha div{display:grid;gap:2px}.ficha b{font-family:var(--cond);font-size:13px;font-weight:600;color:var(--apag)}
+.passo{display:grid;gap:8px}
+.passo ol,.passo ul,.cuid ul{padding-left:22px;display:grid;gap:4px}
+.cuid{border-left:4px solid var(--vinho);background:var(--suave);padding:14px 18px;border-radius:0 8px 8px 0;display:grid;gap:8px}
+.bt{font-family:var(--cond);font-weight:600;white-space:nowrap;border:1px solid var(--linha);border-radius:4px;padding:0 5px;background:var(--sup)}
+dl{margin:0;display:grid;gap:12px}dt{font-weight:600}dd{margin:0;color:var(--apag)}
+.glos{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px 32px}
+footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="w">
+    <span class="sis">Sistema de Escalas · 2º GB</span>
+    <h1>Manual do usuário</h1>
+    <p>Procure a tarefa pelo módulo em que você está trabalhando. Se você é novo no sistema, comece pelo roteiro do seu tipo de usuário, logo abaixo.</p>
+    <span class="dt">Atualizado em 20/12/2026</span>
+  </div>
+</header>
+
+<nav class="idx" aria-label="Partes do manual">
+  <div class="w">
+    <a href="#comece">Comece por aqui</a>
+    <a href="#sumario">Sumário</a>
+    <a href="#c4-2">4.2 Militares</a>
+    <a href="#glossario">Glossário</a>
+    <a href="#sobre">Sobre o manual</a>
+  </div>
+</nav>
+
+<section id="comece">
+  <div class="w">
+    <h2>Comece por aqui</h2>
+    <p class="lede">O que cada pessoa vê no sistema depende do nível de acesso (Administrador, Gestor ou Auxiliar administrativo) e dos assuntos de que ela cuida (Pecúlio, Escalas, Instrução ou Ocorrências). Quem não tem nível de acesso é o militar comum. Escolha o seu perfil e leia os capítulos na ordem. Quem tem mais de um perfil soma os roteiros.</p>
+    <div class="perfis">
+      <div class="perfil"><h3>Todo militar</h3><p>Ver a própria escala, marcar o voluntariado e manter os seus dados em dia.</p>
+        <ol><li>1.1 a 1.6 Primeiros passos</li><li>3.1 Marcar o voluntariado</li><li>2.1 Minha escala</li><li>2.2 e 2.3 As escalas e o efetivo da corporação</li><li>5.2 Pecúlio Geral</li><li>7.1 e 7.3 Instruções e o quiz</li></ol></div>
+      <div class="perfil"><h3>Auxiliar administrativo</h3><p>Monta a escala da unidade. Lê primeiro o roteiro de todo militar.</p>
+        <ol><li>4.1 O ciclo do mês</li><li>4.2 a 4.7 Os cadastros da escala</li><li>4.8 a 4.10 Voluntariado, cotas e pré-escala</li><li>4.11 a 4.16 Montar e conferir</li><li>4.18 Publicar a escala</li></ol></div>
+      <div class="perfil"><h3>Gestor</h3><p>Responde pela unidade. Lê o roteiro do auxiliar administrativo e mais:</p>
+        <ol><li>4.17 Escala dos oficiais</li><li>7.5 Cronograma das instruções</li><li>6.1 Árvore hierárquica</li><li>6.2 Convidar e dar nível de acesso</li></ol></div>
+      <div class="perfil"><h3>Administrador</h3><p>Cuida da estrutura do sistema.</p>
+        <ol><li>6.1 a 6.3 Árvore, acesso e assuntos</li><li>1.5 Configurações gerais</li><li>8.5 Os cadastros das ocorrências</li></ol></div>
+      <div class="perfil"><h3>Quem cuida do Pecúlio</h3><p>Mantém os dados dos militares da unidade.</p>
+        <ol><li>5.1 Pecúlio da unidade</li><li>5.3 A ficha completa e o militar novo</li><li>5.4 Aniversários</li><li>5.5 Atualizações pedidas</li></ol></div>
+      <div class="perfil"><h3>Quem cuida das Instruções</h3><p>Prepara o material e acompanha quem estudou.</p>
+        <ol><li>7.2 Acervo</li><li>7.4 Registrar a instrução de hoje</li><li>7.6 Painel</li><li>7.7 Deficiências</li></ol></div>
+      <div class="perfil"><h3>Quem despacha ocorrências</h3><p>Registra o atendimento e acompanha as guarnições.</p>
+        <ol><li>8.1 Registrar uma ocorrência</li><li>8.2 Guarnições do dia</li><li>8.3 Mapa</li><li>8.4 Os números das ocorrências</li></ol></div>
+    </div>
+  </div>
+</section>
+
+<section id="sumario">
+  <div class="w">
+    <h2>Sumário</h2>
+    <p class="lede">Uma parte por módulo, na ordem em que eles aparecem na tela inicial. Cada parte diz para quem o módulo foi feito. Os capítulos ainda não escritos estão marcados, e o manual ganha capítulos novos a cada atualização.</p>
+    <div class="partes" id="partes"></div>
+  </div>
+</section>
+
+<section id="c4-2">
+  <div class="w">
+    <article class="cap">
+      <span class="de">Manual / 4. Confecção de escalas</span>
+      <h2>4.2 Militares</h2>
+      <p>É aqui que você confere e mantém o cadastro dos militares da unidade: a lotação, a equipe, a jornada, a habilitação de motorista e os afastamentos. A montagem da escala segue esse cadastro para saber quem pode trabalhar em cada dia.</p>
+
+      <div class="ficha">
+        <div><b>Onde fica</b>Confecção de escalas › Militares</div>
+        <div><b>Quem vê</b>Auxiliar administrativo, gestor e administrador da unidade</div>
+        <div><b>Ajuda da tela</b>Botão Ajuda, tópico "Militares"</div>
+        <div><b>Vídeo</b>Vídeo 2.2 do curso (em gravação)</div>
+      </div>
+
+      <div class="passo">
+        <h3>Encontrar um militar</h3>
+        <ol>
+          <li>Abra o módulo <b>Confecção de escalas</b> e clique em <span class="bt">Militares</span> no menu da lateral.</li>
+          <li>A lista mostra os militares lotados na unidade. Use <span class="bt">Buscar por nome ou matrícula</span> ou os filtros <span class="bt">Equipe</span> e <span class="bt">Jornada</span> (Pronto ou ADM).</li>
+          <li>Logo abaixo dos filtros fica a contagem: quantos militares estão na lista e quantos a unidade tem.</li>
+          <li>Um triângulo amarelo ao lado do nome indica cadastro incompleto. Clique em <span class="bt">Ver quais</span> para listar só esses militares.</li>
+        </ol>
+        <p>Quem escala na unidade também vê a aba <span class="bt">De outras unidades</span>, com os militares de fora que trabalham na escala daqui.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Ler a ficha</h3>
+        <p>Clique no militar e a ficha abre ao lado. Ela tem um bloco para cada assunto: Identificação, Contato, Habilitações, Voluntariado, Afastamentos, o histórico de rastreio e o Acesso ao sistema. Cada bloco tem o seu botão <span class="bt">Salvar</span>.</p>
+        <p>O nome completo, o posto e outros dados vêm do Pecúlio. Se o seu nível de acesso não permite alterá-los, eles aparecem só para leitura.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Lançar a habilitação de motorista</h3>
+        <ol>
+          <li>No bloco <b>Habilitações</b>, responda <span class="bt">Está no quadro de motoristas?</span>.</li>
+          <li>Marque as categorias que constam na carteira do militar.</li>
+          <li>Clique em <span class="bt">Salvar</span>.</li>
+        </ol>
+        <p>A hierarquia das categorias já está no sistema: a categoria D, por exemplo, também ocupa a vaga que pede C ou B. A categoria A é separada das outras e não ocupa vaga de nenhuma delas.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Mudar a situação, a lotação, a equipe ou a jornada</h3>
+        <ol>
+          <li>No histórico de rastreio, clique em <span class="bt">Alterar situação</span>.</li>
+          <li>Preencha o que muda: <span class="bt">Situação</span>, <span class="bt">Lotação</span>, <span class="bt">Equipe</span>, <span class="bt">Jornada</span> ou <span class="bt">Quadro</span>.</li>
+          <li>Em <span class="bt">A partir de</span>, informe a data em que a mudança começa a valer.</li>
+          <li>Clique em <span class="bt">Salvar</span>. A mudança entra no alto da lista, que vai da mais nova para a mais antiga.</li>
+        </ol>
+        <p>A mudança com data futura aparece como "Ainda não vale" e passa a valer sozinha no dia marcado. Assim você pode lançar com antecedência a relotação do mês seguinte. A primeira lotação de um militar também é lançada por <span class="bt">Alterar situação</span>.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Lançar um afastamento</h3>
+        <ol>
+          <li>No bloco <b>Afastamentos</b>, clique em <span class="bt">Incluir afastamento</span>.</li>
+          <li>Escolha o <span class="bt">Tipo de afastamento</span> e informe o início e o fim.</li>
+          <li>O <span class="bt">Motivo</span> e o <span class="bt">Boletim do afastamento</span> são opcionais.</li>
+          <li>Antes de gravar, o sistema lista os serviços que o militar já tem no período, dia por dia. Escolha se eles saem da escala ou se ficam.</li>
+          <li>Depois de gravado, o afastamento aparece na lista, com os botões <span class="bt">Alterar</span> e <span class="bt">Remover</span>.</li>
+        </ol>
+      </div>
+
+      <div class="cuid">
+        <h3>Cuidados</h3>
+        <ul>
+          <li><b>Sem equipe, o militar não entra na pré-escala do Pronto.</b> Confira a equipe de todos antes de gerar a pré-escala do mês.</li>
+          <li>A CNH só vale para a escala se o militar estiver no quadro de motoristas.</li>
+          <li>No motivo do afastamento, nunca escreva diagnóstico.</li>
+          <li>O afastamento não mexe nos dias e turnos que já começaram. Quem decide o que fazer com eles é o escalante.</li>
+        </ul>
+      </div>
+
+      <div class="passo">
+        <h3>Perguntas frequentes</h3>
+        <dl>
+          <dt>Como cadastro um militar novo?</dt>
+          <dd>O militar novo é cadastrado no Pecúlio (capítulo 5.3). Quando for lotado na sua unidade, ele passa a aparecer nesta lista.</dd>
+          <dt>A CNH está lançada, mas o militar não entra na vaga de motorista. Por quê?</dt>
+          <dd>Ele precisa estar no quadro de motoristas. Confira a resposta de "Está no quadro de motoristas?" no bloco Habilitações.</dd>
+          <dt>Posso lançar hoje uma relotação que só vale no mês que vem?</dt>
+          <dd>Pode. Use Alterar situação com a data futura em "A partir de". Até essa data, a mudança fica marcada como "Ainda não vale".</dd>
+          <dt>Por que não consigo alterar o nome ou o posto do militar?</dt>
+          <dd>Esses dados são do Pecúlio, e o seu nível de acesso não permite alterá-los. Quem cuida do Pecúlio da unidade faz a alteração.</dd>
+        </dl>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section id="glossario">
+  <div class="w">
+    <h2>Glossário</h2>
+    <p class="lede">As palavras do sistema que têm um sentido próprio nas escalas.</p>
+    <dl class="glos">
+      <div><dt>Serviço</dt><dd>A origem administrativa da hora trabalhada: Pronto, JES, Saldo, Diária ou PJES.</dd></div>
+      <div><dt>Guarnição</dt><dd>O posto operacional em que o militar trabalha, como ABT, APH ou ACO. Cada guarnição diz quantos militares de cada função precisa.</dd></div>
+      <div><dt>Escala</dt><dd>O conjunto de serviços que atendem à mesma demanda.</dd></div>
+      <div><dt>Jornada</dt><dd>O regime do militar: Adm, com expediente nos dias úteis, ou Pronto, com turnos.</dd></div>
+      <div><dt>Turno</dt><dd>O horário de serviço do Pronto: A, B ou C. Os turnos de 12 horas são o A e o B.</dd></div>
+      <div><dt>Saldo</dt><dd>O militar do Adm que cobre um turno do Pronto. É alocado por último.</dd></div>
+      <div><dt>Voluntariado</dt><dd>Os dias e horários em que o militar diz que pode trabalhar além da sua escala, marcados todo mês.</dd></div>
+      <div><dt>Voluntário JES</dt><dd>Marca do cadastro que o JES e o PJES exigem. Para a Diária basta o voluntariado do mês.</dd></div>
+      <div><dt>Pré-escala</dt><dd>A distribuição automática do Pronto pelas equipes, feita antes dos ajustes à mão.</dd></div>
+      <div><dt>Nível de acesso</dt><dd>O que a pessoa pode fazer numa unidade e nas de baixo: Administrador, Gestor ou Auxiliar administrativo.</dd></div>
+      <div><dt>Assunto</dt><dd>O tema de que uma unidade cuida para outras: Pecúlio, Escalas, Instrução ou Ocorrências.</dd></div>
+      <div><dt>Rastreio</dt><dd>O histórico de onde o militar esteve lotado, em que equipe, jornada e situação, e desde quando.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="sobre">
+  <div class="w">
+    <h2>Sobre o manual</h2>
+    <p class="lede">O manual é revisto todos os dias à meia-noite. Cada capítulo é conferido com a tela do sistema, e a data de cada revisão aparece no topo da página. As imagens são feitas com perfis de teste e não mostram dados reais. Para apontar um erro ou pedir um capítulo, fale com quem mantém o sistema na sua unidade.</p>
+  </div>
+</section>
+
+<footer><div class="w"><span>Sistema de Escalas 2º GB · Manual do usuário</span><span>Mantido pela sessão UNIVERSIDADE. O texto oficial está no repositório, em docs/manual.</span></div></footer>
+
+<script>
+{
+  const PARTES = [
+    { n: '1', t: 'Primeiros passos', para: 'Todos os usuários', caps: [
+      ['1.1', 'Primeiro acesso, senha e recuperação'], ['1.2', 'A tela inicial e os módulos'], ['1.3', 'O topo e a troca de unidade'],
+      ['1.4', 'Minha ficha'], ['1.5', 'Configurações'], ['1.6', 'Avisos e enquetes']] },
+    { n: '2', t: 'Visualização de escalas', para: 'Todo militar', caps: [
+      ['2.1', 'Minha escala'], ['2.2', 'As escalas da corporação'], ['2.3', 'O efetivo do dia da corporação']] },
+    { n: '3', t: 'Meu voluntariado', para: 'Todo militar', caps: [['3.1', 'Marcar os dias em que pode trabalhar']] },
+    { n: '4', t: 'Confecção de escalas', para: 'Auxiliar administrativo e gestor da unidade', caps: [
+      ['4.1', 'O ciclo do mês'], ['4.2', 'Militares', '#c4-2'], ['4.3', 'Turnos'], ['4.4', 'Escalas'], ['4.5', 'Feriados'],
+      ['4.6', 'Configurações da escala e modelos de guarnição'], ['4.7', 'A ordem de escala'], ['4.8', 'O voluntariado da unidade'], ['4.9', 'Cotas'],
+      ['4.10', 'Pré-escala'], ['4.11', 'Grade geral'], ['4.12', 'Escala do mês'], ['4.13', 'Painel do mês'], ['4.14', 'Efetivo do dia'],
+      ['4.15', 'Permutas'], ['4.16', 'Escalar e remover em lote'], ['4.17', 'Escala dos oficiais (gestor)'], ['4.18', 'Publicar a escala']] },
+    { n: '5', t: 'Pecúlio Digital', para: 'Quem cuida do Pecúlio da unidade; o Pecúlio Geral é de todo militar', caps: [
+      ['5.1', 'Pecúlio da unidade'], ['5.2', 'Pecúlio Geral: procurar um militar'], ['5.3', 'A ficha completa e o militar novo'],
+      ['5.4', 'Aniversários'], ['5.5', 'Atualizações pedidas']] },
+    { n: '6', t: 'Árvore hierárquica e acesso', para: 'Gestor e administrador', caps: [
+      ['6.1', 'Árvore hierárquica'], ['6.2', 'Convidar e dar nível de acesso'], ['6.3', 'Assuntos das unidades']] },
+    { n: '7', t: 'Instruções', para: 'Todo militar estuda; quem cuida da Instrução monta e acompanha', caps: [
+      ['7.1', 'Esta semana'], ['7.2', 'Acervo'], ['7.3', 'Entrar numa sala do quiz'], ['7.4', 'Registrar a instrução de hoje'],
+      ['7.5', 'Cronograma (gestor)'], ['7.6', 'Painel'], ['7.7', 'Deficiências']] },
+    { n: '8', t: 'Ocorrências', para: 'Quem despacha e as guarnições; os cadastros são da gestão', caps: [
+      ['8.1', 'Registrar uma ocorrência'], ['8.2', 'Guarnições do dia'], ['8.3', 'Mapa'],
+      ['8.4', 'Tabela, histórico, espelho e incêndios florestais'], ['8.5', 'Os cadastros das ocorrências']] },
+    { n: 'A', t: 'Anexos', para: 'Consulta de todos', caps: [
+      ['A.1', 'Glossário', '#glossario'], ['A.2', 'Perguntas frequentes'], ['A.3', 'As mensagens mais comuns e o que fazer']] },
+  ];
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  document.getElementById('partes').innerHTML = PARTES.map((p) => `
+    <div class="parte">
+      <h3>${esc(p.n)}. ${esc(p.t)}</h3>
+      <p class="para"><b>Para quem:</b> ${esc(p.para)}</p>
+      <ul class="caps">${p.caps.map(([n, t, a]) => `<li><span class="n">${esc(n)}</span><span class="t">${a ? `<a href="${a}">${esc(t)}</a>` : esc(t)}</span><span class="est${a ? ' ok' : ''}">${a ? 'Escrito' : 'A escrever'}</span></li>`).join('')}</ul>
+    </div>`).join('');
+}
+</script>
+</body>
+</html>
