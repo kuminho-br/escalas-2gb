@@ -125,6 +125,18 @@ export async function gestorOuDeServico(c: Consulta, unidadeId: string, data: st
   return !!militarId && (await deServicoNoDia(c, unidadeId, data)).some((p) => p.militarId === militarId);
 }
 
+/** O militar tem lotação no dia na unidade ou numa de baixo, e não está afastado nesse dia (6.181: quem manteve o serviço num afastamento saiu da função). */
+export async function lotadoNoDia(c: Consulta, militarId: string, unidadeId: string, data: string): Promise<boolean> {
+  const { rows } = await c.query(
+    `select 1 from rastreio r join unidade u on u.id = r.unidade_id join unidade alvo on alvo.id = $2
+      where r.militar_id = $1 and r.desde <= $3::date and (r.ate is null or r.ate >= $3::date) and u.caminho <@ alvo.caminho
+        and not exists (select 1 from afastamento f where f.militar_id = r.militar_id and f.inicio <= $3::date and f.fim >= $3::date)
+      limit 1`,
+    [militarId, unidadeId, data],
+  );
+  return rows.length > 0;
+}
+
 /**
  * Pode registrar a instrução da unidade no dia (6.284): o gestor da unidade; o militar da conta com lotação nesse dia na unidade ou numa de baixo (a mesma regra de quem vê a instrução, pela lotação do dia, não a de hoje);
  * ou quem tinha alocação na unidade no dia (o externo que tirou serviço ali). Quem está afastado no dia não registra pela lotação (6.181: saiu da função).
@@ -133,14 +145,7 @@ export async function podeRegistrar(c: Consulta, unidadeId: string, data: string
   if (await temPapel(c, usuarioId, unidadeId, GESTAO, hojeRecife())) return true;
   const militarId = await militarDaConta(c, usuarioId);
   if (!militarId) return false;
-  const { rows } = await c.query(
-    `select 1 from rastreio r join unidade u on u.id = r.unidade_id join unidade alvo on alvo.id = $2
-      where r.militar_id = $1 and r.desde <= $3::date and (r.ate is null or r.ate >= $3::date) and u.caminho <@ alvo.caminho
-        and not exists (select 1 from afastamento f where f.militar_id = r.militar_id and f.inicio <= $3::date and f.fim >= $3::date)
-      limit 1`,
-    [militarId, unidadeId, data],
-  );
-  return rows.length > 0 || (await deServicoNoDia(c, unidadeId, data)).some((p) => p.militarId === militarId);
+  return (await lotadoNoDia(c, militarId, unidadeId, data)) || (await deServicoNoDia(c, unidadeId, data)).some((p) => p.militarId === militarId);
 }
 
 type Guardado = { id: string; instrucao_id: string; horario: string; quem_ministrou: string; adjunto_id: string | null; observacao: string | null; registrada_por: string | null; enviada_em: string };

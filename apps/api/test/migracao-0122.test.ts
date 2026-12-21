@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASTA_MIGRACOES } from '../src/banco/migrar.ts';
+import { funcaoDoAdjunto } from '../src/escala/funcao-do-adjunto.ts';
 import { inserir } from './banco-teste.ts';
 import { divisoesDoGb, montarApi, type ApiDeTeste } from './apoio-api.ts';
 
@@ -44,6 +45,9 @@ describe('a migração 0122 (a função do adjunto vai para a escala)', () => {
     await api.banco.exec(sql());
     expect(await linhas()).toEqual([{ unidade_id: gb, funcao_id: f1 }, { unidade_id: secao, funcao_id: f2 }].sort((a, b) => a.unidade_id.localeCompare(b.unidade_id)));
     expect(await existe('instrucao_config')).toBe(false);
+    // a unidade que nunca escolheu segue com a da unidade de cima: a herança não se perde na cópia (a pré-escala põe o mesmo adjunto de antes)
+    expect(await funcaoDoAdjunto(api.banco, sb)).toEqual({ funcaoAdjuntoId: f1, propria: null, daUnidade: { id: gb, sigla: '2º GB' } });
+    expect(await funcaoDoAdjunto(api.banco, secao)).toMatchObject({ funcaoAdjuntoId: f2, propria: f2 });
     // rodar de novo (o banco já sem a tabela antiga): não falha e não duplica nem muda
     await api.banco.exec(sql());
     expect(await linhas()).toHaveLength(2);

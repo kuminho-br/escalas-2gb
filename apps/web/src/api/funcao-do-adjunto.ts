@@ -13,7 +13,6 @@ export async function escolherFuncaoDoAdjunto(queryClient: QueryClient, unidadeI
   try {
     return await pedir<ConfigDoAdjunto>('PUT', `/api/unidades/${unidadeId}/funcao-do-adjunto`, { funcaoAdjuntoId });
   } finally {
-    void queryClient.invalidateQueries({ queryKey: ['funcao-do-adjunto'] });
-    void queryClient.invalidateQueries({ queryKey: ['escala'] });
+    for (const chave of ['funcao-do-adjunto', 'funcoes-padrao', 'pre-escala', 'escala-do-mes', 'candidatos']) void queryClient.invalidateQueries({ queryKey: [chave] });
   }
 }

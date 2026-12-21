@@ -22,7 +22,7 @@ const instrucao = (extra: Partial<Instrucao> = {}): Instrucao => ({
   lidaPorMim: false, avisos: [], ...extra,
 });
 const minhas = (extra: Partial<MinhasInstrucoes> = {}): MinhasInstrucoes => ({
-  vigentes: [instrucao()], proximas: [{ id: 'i-2', titulo: 'Desencarcerador hidráulico', inicio: somarDiasDe(HOJE, 5), fim: somarDiasDe(HOJE, 11), quemMinistra: 'Técnico da empresa' }], naoLidas: 1, registrarHoje: null, deServicoHoje: null, ...extra,
+  vigentes: [instrucao()], proximas: [{ id: 'i-2', titulo: 'Desencarcerador hidráulico', inicio: somarDiasDe(HOJE, 5), fim: somarDiasDe(HOJE, 11), quemMinistra: 'Técnico da empresa' }], naoLidas: 1, registrarHoje: null, registraNaLotacao: null, ...extra,
 });
 function api(rotas: Parameters<typeof simularApi>[0] = {}, eu: typeof EU_EXEMPLO = COMUM) {
   const f = simularApi({
@@ -51,7 +51,7 @@ describe('o módulo Instruções no real (6.205) e no espelho (6.244.2)', () => 
   // 6.244.2: as Instruções voltaram ao espelho (o Laboratório e o modo de teste do módulo): abrem lá, sobre os dados de teste
   it('no Laboratório o módulo abre, e os pedidos vão ao espelho (/api/lab), nunca ao real', async () => {
     entrarNoModo();
-    const f = simularApi({ '/api/lab/eu': { status: 200, corpo: COMUM }, '/api/lab/minhas-instrucoes': { status: 200, corpo: { vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, deServicoHoje: null } } });
+    const f = simularApi({ '/api/lab/eu': { status: 200, corpo: COMUM }, '/api/lab/minhas-instrucoes': { status: 200, corpo: { vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, registraNaLotacao: null } } });
     const router = abrir('/instrucoes');
     await waitFor(() => expect(chamadasA(f, 'GET /api/lab/minhas-instrucoes')).toBeGreaterThan(0));
     expect(router.state.location.pathname).toBe('/instrucoes');
@@ -645,7 +645,7 @@ describe('a segunda volta (6.117)', () => {
   const REGISTRAR = 'Registrar a instrução de hoje';
 
   it('quem está de serviço hoje acha "Registrar a instrução de hoje" no menu, mesmo sem o assunto Instrução', async () => {
-    api({ '/api/minhas-instrucoes': { status: 200, corpo: minhas({ deServicoHoje: { unidadeId: 'u-1sb' } }) } });
+    api({ '/api/minhas-instrucoes': { status: 200, corpo: minhas({ registraNaLotacao: { unidadeId: 'u-1sb' } }) } });
     abrir('/instrucoes');
     expect(await within(await menu()).findByRole('link', { name: REGISTRAR })).toHaveAttribute('href', '/instrucoes/registrar');
   });
@@ -658,7 +658,7 @@ describe('a segunda volta (6.117)', () => {
   });
 
   it('o substituto registra na unidade da lotação, em que está de serviço', async () => {
-    const f = api({ '/api/minhas-instrucoes': { status: 200, corpo: minhas({ deServicoHoje: { unidadeId: 'u-lot' } }) } });
+    const f = api({ '/api/minhas-instrucoes': { status: 200, corpo: minhas({ registraNaLotacao: { unidadeId: 'u-lot' } }) } });
     abrir('/instrucoes/registrar');
     await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-lot/aplicacao')).toBeGreaterThan(0));
     expect(chamadasA(f, 'GET /api/unidades/u-1sb/aplicacao')).toBe(0);
@@ -666,7 +666,7 @@ describe('a segunda volta (6.117)', () => {
 
   // quem não é gestor só registra onde está de serviço (a API recusa o resto): o nível de escalante na unidade de trabalho não muda isso
   it('o escalante de serviço registra na unidade da lotação; o gestor da unidade de trabalho continua nela', async () => {
-    const rotas = { '/api/minhas-instrucoes': { status: 200, corpo: minhas({ deServicoHoje: { unidadeId: 'u-lot' } }) } };
+    const rotas = { '/api/minhas-instrucoes': { status: 200, corpo: minhas({ registraNaLotacao: { unidadeId: 'u-lot' } }) } };
     const escalante = api(rotas, EU_EXEMPLO);
     abrir('/instrucoes/registrar');
     await waitFor(() => expect(chamadasA(escalante, 'GET /api/unidades/u-lot/aplicacao')).toBeGreaterThan(0));

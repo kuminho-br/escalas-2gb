@@ -415,7 +415,7 @@ describe('a segunda volta (6.117)', () => {
   let outra: string;
   const corpo = (data: string, quem: string) => ({ instrucaoId: outra, data, horario: '10:00', quemMinistrou: 'X', adjuntoId: null, participacao: participacaoDe(quem) });
   const put = async (quem: string, data: string, de = quem) => pessoa[quem]!.pedir('PUT', `${secao()}/aplicacao`, await comFoto(pessoa[quem]!, corpo(data, de)));
-  const minhas = async (quem: string) => (await (await pessoa[quem]!.pedir('GET', '/api/minhas-instrucoes')).json()) as { deServicoHoje: { unidadeId: string } | null };
+  const minhas = async (quem: string) => (await (await pessoa[quem]!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registraNaLotacao: { unidadeId: string } | null };
 
   beforeAll(async () => {
     // o painel (acima) deixou FOLGA com senha provisória: sem isto a conta dela não lê nada
@@ -447,19 +447,20 @@ describe('a segunda volta (6.117)', () => {
     expect((await ler6('gestorGb', '2026-12-07')).podeCorrigir).toBe(true);
   });
 
-  it('"minhas instruções" diz quem está de serviço hoje na unidade da lotação (o item do menu)', async () => {
-    expect((await minhas('VIEIRA')).deServicoHoje).toEqual({ unidadeId: api.ids.secao });
+  it('"minhas instruções" diz em que unidade ele registra hoje: a da lotação, de serviço ou não (o item do menu, 6.284)', async () => {
+    expect((await minhas('VIEIRA')).registraNaLotacao).toEqual({ unidadeId: api.ids.secao });
     // o turno que começou ontem e passa da meia-noite
-    expect((await minhas('DUARTE')).deServicoHoje).toEqual({ unidadeId: api.ids.secao });
-    // quem manteve o serviço num afastamento hoje não está de serviço (6.181), como quem está de folga
-    expect((await minhas('LIMA')).deServicoHoje).toBeNull();
-    expect((await minhas('FOLGA')).deServicoHoje).toBeNull();
-    // de serviço noutra unidade que não a da lotação: nada (Review Focus 4)
+    expect((await minhas('DUARTE')).registraNaLotacao).toEqual({ unidadeId: api.ids.secao });
+    // quem manteve o serviço num afastamento hoje não está de serviço (6.181) e não registra pela lotação
+    expect((await minhas('LIMA')).registraNaLotacao).toBeNull();
+    // quem está de folga é da unidade: o item do menu vai a ele (6.284), e o cartão da tela inicial não
+    expect((await minhas('FOLGA')).registraNaLotacao).toEqual({ unidadeId: api.ids.secao });
+    // de serviço noutra unidade que não a da lotação: o item segue apontando para a da lotação (Review Focus 4)
     const gb = (await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/escalas`, { nome: 'Do GB' }));
     const escalaDoGb = ((await gb.json()) as { id: string }).id;
     await inserir(api.banco, 'escala_servico', { escala_id: escalaDoGb, servico_id: servico.id, ordem: 1 }, 'escala_id');
     await inserir(api.banco, 'alocacao', { militar_id: militar.FOLGA, escala_id: escalaDoGb, servico_id: servico.id, turno_id: servico.a, data: DATA, origem: 'manual' });
-    expect((await minhas('FOLGA')).deServicoHoje).toBeNull();
+    expect((await minhas('FOLGA')).registraNaLotacao).toEqual({ unidadeId: api.ids.secao });
   });
 });
 
@@ -721,7 +722,7 @@ describe('o registro até o fim do dia de serviço (6.204)', () => {
 
   it('a instrução das 21h é registrada à 1h30 e corrigida às 7h59; às 8h01 já não (Review Focus 2)', async () => {
     as('2026-12-04T04:30:00Z'); // 01:30 do dia 4 em Recife
-    const minhas = (await (await pessoa.FALCAO!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: { data: string } | null; deServicoHoje: unknown };
+    const minhas = (await (await pessoa.FALCAO!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: { data: string } | null; registraNaLotacao: unknown };
     expect(minhas.registrarHoje?.data).toBe(DATA);
     // sem a data no pedido, vale o dia de serviço aberto
     expect(((await (await pessoa.FALCAO!.pedir('GET', `${secao()}/aplicacao?instrucaoId=${daNoite}`)).json()) as { data: string }).data).toBe(DATA);

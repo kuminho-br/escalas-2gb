@@ -39,7 +39,7 @@ beforeAll(async () => {
   api = await montarApi();
   pelotao = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'Pel A', nome: 'Pelotão A', mae_id: api.ids.secao, desde: '2026-11-01' });
   outra = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '8ª SB', nome: '8ª Seção de Bombeiros', mae_id: api.ids.gb, desde: '2026-11-01' });
-  for (const [k, n] of ['DALVA', 'BAIXO', 'ALTO', 'FORA', 'EXTERNO', 'SAIU', 'CHEGOU', 'DESERVICO', 'FOLGA'].entries()) pessoa[n] = await entrarComo(api, { matricula: `10096${k}-${k + 1}`, nome: n });
+  for (const [k, n] of ['DALVA', 'BAIXO', 'ALTO', 'FORA', 'EXTERNO', 'SAIU', 'CHEGOU', 'DESERVICO', 'FOLGA', 'FERIAS'].entries()) pessoa[n] = await entrarComo(api, { matricula: `10096${k}-${(k + 1) % 10}`, nome: n });
   await lotar('DALVA', api.ids.secao);
   await lotar('BAIXO', pelotao);
   await lotar('ALTO', api.ids.gb);
@@ -50,6 +50,9 @@ beforeAll(async () => {
   await lotar('CHEGOU', api.ids.secao, '2026-12-02');
   await lotar('DESERVICO', api.ids.secao);
   await lotar('FOLGA', api.ids.secao);
+  await lotar('FERIAS', api.ids.secao);
+  const tipoDeAfastamento = (await api.banco.query<{ id: string }>('select id from tipo_afastamento limit 1')).rows[0]!.id;
+  await inserir(api.banco, 'afastamento', { militar_id: pessoa.FERIAS!.militarId, tipo_afastamento_id: tipoDeAfastamento, inicio: '2026-12-01', fim: '2026-12-10' });
   const id = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Pronto', tipo: 'ordinario', cor: '#2F8F5B' });
   servico = { id, a: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio: '07:00', fim: '19:00' }) };
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
@@ -58,27 +61,9 @@ beforeAll(async () => {
   await alocar('EXTERNO');
   await alocar('DESERVICO');
   instrucao = ((await (await api.pedir('gestorGb', 'POST', `${secao()}/instrucoes`, { titulo: 'Salvamento aquático', objetivo: '', inicio: '2026-12-01', fim: '2026-12-06', quemMinistra: 'O adjunto de dia' })).json()) as Instrucao).id;
-  it('registrar é de toda a unidade, mas conduzir o Quiz segue de quem está de serviço (ou cuida da Instrução)', async () => {
-    const baralhos = (quem: string) => pessoa[quem]!.pedir('GET', `/api/quiz/baralhos?unidade=${api.ids.secao}`);
-    expect((await baralhos('DESERVICO')).status).toBe(200);
-    expect((await baralhos('DALVA')).status).toBe(403);
-  });
-
-  it('depois do envio, o cartão de quem está de serviço volta ao normal (enviado)', async () => {
-    expect((await minhas('DESERVICO')).registrarHoje).toEqual({ unidadeId: api.ids.secao, data: DATA, enviado: true });
-  });
 });
 afterAll(async () => {
   await api.fechar();
-  it('registrar é de toda a unidade, mas conduzir o Quiz segue de quem está de serviço (ou cuida da Instrução)', async () => {
-    const baralhos = (quem: string) => pessoa[quem]!.pedir('GET', `/api/quiz/baralhos?unidade=${api.ids.secao}`);
-    expect((await baralhos('DESERVICO')).status).toBe(200);
-    expect((await baralhos('DALVA')).status).toBe(403);
-  });
-
-  it('depois do envio, o cartão de quem está de serviço volta ao normal (enviado)', async () => {
-    expect((await minhas('DESERVICO')).registrarHoje).toEqual({ unidadeId: api.ids.secao, data: DATA, enviado: true });
-  });
 });
 
 describe('quem registra a instrução da unidade (6.284)', () => {
@@ -88,6 +73,19 @@ describe('quem registra a instrução da unidade (6.284)', () => {
     // quem está de serviço numa unidade que não é a da lotação dele não recebe o cartão (EXTERNO é lotado na 8ª SB)
     expect((await minhas('EXTERNO')).registrarHoje).toBeNull();
   });
+
+  it('o item do menu ("Registrar a instrução de hoje") vai a quem é da unidade, esteja de serviço ou não; quem está afastado ou sem lotação não o recebe', async () => {
+    expect((await minhas('DESERVICO')).registraNaLotacao).toEqual({ unidadeId: api.ids.secao });
+    expect((await minhas('FOLGA')).registraNaLotacao).toEqual({ unidadeId: api.ids.secao });
+    // o externo é lotado noutra unidade: o item aponta para a unidade da lotação dele, não para a em que tirou serviço
+    expect((await minhas('EXTERNO')).registraNaLotacao).toEqual({ unidadeId: outra });
+    expect((await minhas('ALTO')).registraNaLotacao).toEqual({ unidadeId: api.ids.gb });
+    // afastado hoje (6.181) e quem já saiu da unidade: nada
+    expect((await minhas('FERIAS')).registraNaLotacao).toBeNull();
+    expect((await minhas('SAIU')).registraNaLotacao).toBeNull();
+    expect((await ler('FERIAS')).status).toBe(403);
+  });
+
   it('quem é lotado na unidade e não está de serviço abre e grava o registro, com foto e no prazo', async () => {
     const r = await ler('DALVA');
     expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);

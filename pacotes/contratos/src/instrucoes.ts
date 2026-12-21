@@ -70,10 +70,10 @@ export type MinhasInstrucoes = {
   proximas: { id: string; titulo: string; inicio: string; fim: string; quemMinistra: string }[];
   /** Quantas das instruções vigentes ele ainda não marcou como lidas (a marca âmbar do cartão). */
   naoLidas: number;
-  /** Hoje ele é o adjunto de dia escalado na unidade dele e há instrução vigente: o cartão leva a "Registrar a instrução de hoje" (`enviado`: o registro de hoje já foi enviado, e o cartão volta ao normal). */
+  /** Hoje ele está de serviço na unidade da lotação e há instrução vigente (6.284: não só o adjunto): o cartão leva a "Registrar a instrução de hoje" (`enviado`: o registro de hoje já foi enviado, e o cartão volta ao normal). */
   registrarHoje: { unidadeId: string; data: string; enviado: boolean } | null;
-  /** Hoje ele está de serviço na unidade da lotação (6.117): o menu das Instruções leva a "Registrar a instrução de hoje". */
-  deServicoHoje: { unidadeId: string } | null;
+  /** Hoje ele registra a instrução da unidade da lotação (6.284): está de serviço nela, ou é lotado nela e fora de afastamento. O menu das Instruções leva a "Registrar a instrução de hoje". */
+  registraNaLotacao: { unidadeId: string } | null;
 };
 
 /** "Registrar a leitura" por quem não criou o acesso (a SICT, por ele). */

@@ -9,7 +9,7 @@ import { lerCorpo } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { diaDeServicoDe, noDiaDeServico } from '../escala/dia-de-servico.ts';
 import { materialVisivelPara } from '../acervo/acervo.ts';
-import { deServicoNoDia, gravarAplicacao, lerAplicacao, MSG_SO_NO_PROPRIO_DIA, podeRegistrar, RecusaDoAdjuntoQueSaiu } from './aplicacao.ts';
+import { deServicoNoDia, gravarAplicacao, lerAplicacao, lotadoNoDia, MSG_SO_NO_PROPRIO_DIA, podeRegistrar, RecusaDoAdjuntoQueSaiu } from './aplicacao.ts';
 import { apagarFotos, apagarFotosDoMes, ehSictDe, fotoDaUnidade, guardarFoto, mesesComFoto, MSG_FOTO_NAO_ENCONTRADA, podeApagarFoto, podeZerarFotos } from './fotos.ts';
 import { painelDaSemana, registrosDoDia } from './painel.ts';
 import { apagarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE, responderArquivo, CACHE_DO_ARQUIVO } from './arquivos.ts';
@@ -153,15 +153,17 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
   // ---- o que o militar vê e a leitura ----
   r.get('/minhas-instrucoes', async (c) => {
     const militarId = await militarDaConta(c);
-    if (!militarId) return c.json({ vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, deServicoHoje: null });
+    if (!militarId) return c.json({ vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, registraNaLotacao: null });
     const hoje = hojeRecife();
     // o registro segue o dia de serviço (6.204): antes das 8h, quem está de serviço é o de ontem, e é o dia dele que se registra
     const diaDoRegistro = diaDeServicoDe();
     const minhas = await minhasInstrucoes(dep.banco, militarId, hoje);
-    // quem está de serviço hoje na unidade da lotação (o adjunto ou quem o substitui) acha o registro no menu (6.117) e, havendo instrução vigente, o cartão do registro do dia (e volta ao normal quando o registro é enviado)
+    // quem é da unidade da lotação (6.284: qualquer militar fora de afastamento, ou quem está de serviço nela) acha o registro no menu (6.117); quem está de serviço hoje ganha também, havendo instrução vigente,
+    // o cartão do registro do dia (e volta ao normal quando o registro é enviado)
     const lotacao = await lotacaoVigente(dep.banco, militarId, hoje);
-    if (lotacao && (await deServicoNoDia(dep.banco, lotacao, diaDoRegistro)).some((p) => p.militarId === militarId)) {
-      minhas.deServicoHoje = { unidadeId: lotacao };
+    const deServico = !!lotacao && (await deServicoNoDia(dep.banco, lotacao, diaDoRegistro)).some((p) => p.militarId === militarId);
+    if (lotacao && (deServico || (await lotadoNoDia(dep.banco, militarId, lotacao, diaDoRegistro)))) minhas.registraNaLotacao = { unidadeId: lotacao };
+    if (lotacao && deServico) {
       const vigentes = await vigentesNaUnidade(dep.banco, lotacao, diaDoRegistro);
       if (vigentes.length) {
         const enviado = (await dep.banco.query('select 1 from instrucao_aplicacao where unidade_id = $1 and data = $2::date and instrucao_id = any($3::uuid[])', [lotacao, diaDoRegistro, vigentes.map((i) => i.id)])).rows.length > 0;
