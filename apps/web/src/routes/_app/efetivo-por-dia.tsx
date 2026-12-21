@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Data, FRASE_DO_LIMITE_DO_PDF, type DesfazerDesativacao, type FuncaoNoEfetivo, type GuarnicaoNoEfetivo, type OpcaoDaVaga, type TrechoNoEfetivo } from 'contratos';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaEfetivoDoDia, desativar, desfazerDesativacao, gravarMetaDoDia, voltarMetaAoPadrao } from '@/api/efetivo-do-dia';
 import { CotasRestantes } from '@/componentes/CotasRestantes';
@@ -11,6 +11,7 @@ import { AdicionarGuarnicao } from '@/componentes/efetivo-por-dia/AdicionarGuarn
 import { AlocadosSemFuncao } from '@/componentes/efetivo-por-dia/AlocadosSemFuncao';
 import { AlocacoesDoTrecho } from '@/componentes/efetivo-por-dia/AlocacoesDoTrecho';
 import { CardDoEfetivo } from '@/componentes/efetivo-por-dia/CardDoEfetivo';
+import { medidorDoNavegador } from '@/lib/medida-do-texto';
 import { arrumarPaineis } from '@/lib/paineis-do-efetivo';
 import { cn } from '@/lib/utils';
 import { useLarguraDe, useTelaLarga } from '@/lib/use-largura';
@@ -121,7 +122,14 @@ function EfetivoPorDia() {
   const [refDaGrade, larguraDaGrade] = useLarguraDe<HTMLDivElement>();
   const telaLarga = useTelaLarga();
   const guarnicoesDaGrade = (e?.guarnicoes ?? []).filter((g) => !g.foraDaCota);
-  const arrumacao = arrumarPaineis(guarnicoesDaGrade, janela, larguraDaGrade, !telaLarga);
+  // 6.287 (itens 245 e 247): a largura de cada placa vem do texto dela; a fonte da tela chega depois do primeiro desenho, e então se mede de novo
+  const [fontesProntas, setFontesProntas] = useState(0);
+  useEffect(() => {
+    void document.fonts?.ready.then(() => setFontesProntas((n) => n + 1));
+  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const medir = useMemo(medidorDoNavegador, [fontesProntas]);
+  const arrumacao = arrumarPaineis(guarnicoesDaGrade, janela, larguraDaGrade, !telaLarga, medir);
   // a meta do dia muda pela própria tela (decisão de 20/11/2026): subir, descer, adicionar e tirar gravam a lista do dia
   const naMeta = (e?.guarnicoes ?? []).filter((g) => g.ordem !== null).map((g) => g.guarnicaoId);
   const gravarMeta = travar(async (lista: string[], noDialogo = false) => {
