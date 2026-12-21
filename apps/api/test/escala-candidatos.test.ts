@@ -435,13 +435,13 @@ describe('a opção "Considera o voluntariado" do serviço decide o voluntariado
       const jessem = r.aptos.find((a) => a.nomeGuerra === 'JESSEM')!;
       expect(jessem).not.toHaveProperty('voluntario');
       expect(jessem.servicos).toEqual([{ servicoId: servico.Pronto, turnoId: T('Pronto A'), nome: 'Pronto', cor: '#2F8F5B' }]);
-      expect(jessem.servicosSemVoluntariado).toEqual([{ servicoId: servico.JES, turnoId: jesDoze, nome: 'JES', cor: '#2F8F5B' }]);
+      expect(jessem.servicosSemVoluntariado).toEqual([{ servicoId: servico.JES, turnoId: jesDoze, nome: 'JES', cor: '#2F8F5B', tipoExtra: 'pjes' }]);
       // quem não é voluntário JES não ganha o JES (o motivo do turno é outro)
       expect(r.aptos.find((a) => a.nomeGuerra === 'APTO')).not.toHaveProperty('servicosSemVoluntariado');
       // o Adm voluntário JES livre no Saldo também leva o JES à parte (a regra é a mesma, vale para qualquer livre)
       const adm = r.aptos.find((a) => a.nomeGuerra === 'ADMJES')!;
       expect(adm.servicos.map((s) => s.nome)).toEqual(['Saldo']);
-      expect(adm.servicosSemVoluntariado).toEqual([{ servicoId: servico.JES, turnoId: jesDoze, nome: 'JES', cor: '#2F8F5B' }]);
+      expect(adm.servicosSemVoluntariado).toEqual([{ servicoId: servico.JES, turnoId: jesDoze, nome: 'JES', cor: '#2F8F5B', tipoExtra: 'pjes' }]);
       // quem marcou o horário (livre nos dois) vem igual nas duas posições da chave: sem o campo
       await voluntariar('JESSEM', D26, 'A');
       const marcou = (await avaliarCandidatos(api.banco, vaga(D26, FAIXA.A))).aptos.find((a) => a.nomeGuerra === 'JESSEM')!;

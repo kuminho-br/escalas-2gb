@@ -30,7 +30,7 @@ import { alocacoesDaJanela, type AlocacaoDaJanela, horariosDaUnidade, type Horar
 import { noAlcanceNoDia, noAlcanceNoPeriodo } from './alcance-de-escalas.ts';
 import { foraDoDiaDaEquipe, lerCiclo, novosCiclosLidos, type CiclosLidos } from './ciclo-do-mes.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
-import { extrasDoMesDe, tipoExtraDaFaixa } from './extras-do-mes.ts';
+import { extrasDoMesDe, tipoExtraDaFaixa, tiposExtrasDaFaixa } from './extras-do-mes.ts';
 import { nomeDaVaga } from './vagas.ts';
 
 /**
@@ -435,21 +435,24 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
   const { turnos, avaliados } = await avaliarFaixa(c, v, undefined, { memo, equipeDoDia: novosCiclosLidos() });
   const acumulando = v.guarnicaoId && v.funcaoId ? await quemPodeAcumular(c, v, avaliados, memo) : [];
   const idsAcumulando = new Set(acumulando.map((x) => x.a.candidato.militarId));
-  // 6.282: numa vaga só de PJES ou só de Diária, quantos desse tipo cada um já tirou no mês (uma consulta só): quem tirou menos vem primeiro, e no empate vale a ordem de antes
-  const tipoExtra = opcoes.semExtras ? null : tipoExtraDaFaixa(turnos);
-  const tirados = tipoExtra ? await extrasDoMesDe(c, [...new Set([...avaliados.map((a) => a.candidato.militarId), ...idsAcumulando])], v.data.slice(0, 7), tipoExtra) : null;
-  const conta = (militarId: string) => tirados?.get(militarId) ?? 0;
+  // 6.282 e 6.286: quantos PJES e quantas diárias cada um já tirou no mês, dos tipos extras que a faixa tem (uma consulta só): a barra do cartão é a do tipo do serviço da escolha. Quem tirou menos vem primeiro só
+  // quando a faixa é toda de um tipo extra (`tipoUnico`), e no empate vale a ordem de antes; nas faixas com escolhas de tipos diferentes (o Pronto e o JES) vale só a ordem de antes
+  const tiposExtras = opcoes.semExtras ? [] : tiposExtrasDaFaixa(turnos);
+  const tipoUnico = opcoes.semExtras ? null : tipoExtraDaFaixa(turnos);
+  const tirados = tiposExtras.length ? await extrasDoMesDe(c, [...new Set([...avaliados.map((a) => a.candidato.militarId), ...idsAcumulando])], v.data.slice(0, 7), tiposExtras) : null;
+  const conta = (militarId: string) => (tipoUnico ? (tirados?.get(militarId)?.[tipoUnico] ?? 0) : 0);
+  const tipoExtraDe = (tipo: string) => (tiposExtras.includes(tipo as 'pjes' | 'diaria') ? { tipoExtra: tipo as 'pjes' | 'diaria' } : {});
   // quem já está no turno sem guarnição vem primeiro (6.40); depois a própria unidade (e os trazidos) antes do alcance (6.95), o Pronto antes do Adm, por posto e antiguidade
   const ordem = (x: Avaliado, y: Avaliado) =>
     Number(!!y.noTurno) - Number(!!x.noTurno) || Number(x.origem === 'alcance') - Number(y.origem === 'alcance') || Number(x.candidato.jornada === 'adm') - Number(y.candidato.jornada === 'adm') || porAntiguidade(x, y);
   // quem já está no turno sem função tem a alocação do próprio turno na conta do mês (a Grade a conta), mas escolhê-lo só a move: na ordem ela não pesa contra ele
   const contaNaOrdem = (a: Avaliado) => conta(a.candidato.militarId) - (a.noTurno ? 1 : 0);
-  const ordemComExtras = (x: Avaliado, y: Avaliado) => (tirados ? contaNaOrdem(x) - contaNaOrdem(y) : 0) || ordem(x, y);
+  const ordemComExtras = (x: Avaliado, y: Avaliado) => (tipoUnico ? contaNaOrdem(x) - contaNaOrdem(y) : 0) || ordem(x, y);
   const comServicos = (a: Avaliado, motivo: string | null): Candidato => ({
     ...a.candidato,
     ...(a.noTurno ? { noTurno: { alocacaoId: a.noTurno.alocacaoId } } : {}),
     // quem está no turno só vai para a vaga no serviço em que já está
-    servicos: a.porTurno.filter((t) => t.motivo === motivo && (!a.noTurno || t.turno.turnoId === a.noTurno.turnoId)).map((t) => ({ servicoId: t.turno.servicoId, turnoId: t.turno.turnoId, nome: t.turno.nome, ...(t.turno.cor ? { cor: t.turno.cor } : {}) })),
+    servicos: a.porTurno.filter((t) => t.motivo === motivo && (!a.noTurno || t.turno.turnoId === a.noTurno.turnoId)).map((t) => ({ servicoId: t.turno.servicoId, turnoId: t.turno.turnoId, nome: t.turno.nome, ...(t.turno.cor ? { cor: t.turno.cor } : {}), ...tipoExtraDe(t.turno.tipo) })),
   });
   // 6.221: quem já é livre (o militar do Pronto, que não considera o voluntariado) e tem também turnos em que só falta o voluntariado (o JES) leva esses turnos à parte: com a chave desmarcada a tela o mostra neles
   const doJesSemVoluntariado = (a: Avaliado) => {
@@ -475,7 +478,7 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
   );
   const idsEmChoque = new Set(emChoqueAvaliados.map((a) => a.candidato.militarId));
   const lembrada = comMemoria(c);
-  const emChoque = await Promise.all(emChoqueAvaliados.sort(ordemComExtras).map((a) => comChoque(lembrada, v, a, quem)));
+  const emChoque = await Promise.all(emChoqueAvaliados.sort(ordemComExtras).map((a) => comChoque(lembrada, v, a, quem, tiposExtras)));
   const contagem = new Map<string, number>();
   for (const a of avaliados) {
     if (a.foraDoDiaDaEquipe || idsAcumulando.has(a.candidato.militarId) || idsEmChoque.has(a.candidato.militarId) || semVoluntariadoIds.has(a.candidato.militarId)) continue; // quem pode acumular, está em choque ou só não marcou o horário aparece nos grupos, não como "de fora"
@@ -488,11 +491,12 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
   const consideraNoTurno = (turnoId: string) => turnos.find((t) => t.turnoId === turnoId)?.consideraVoluntariado ?? turnos.some((t) => t.consideraVoluntariado);
   const acumular: Candidatos['acumular'] = acumulando.map(({ a, alocacaoId, turnoId, vaga }) => ({
     alocacaoId, militarId: a.candidato.militarId, posto: a.candidato.posto, nomeGuerra: a.candidato.nomeGuerra, matricula: a.candidato.matricula, vaga, ...(!a.voluntario && consideraNoTurno(turnoId) ? { voluntario: false as const } : {}),
+    ...tipoExtraDe(turnos.find((t) => t.turnoId === turnoId)?.tipo ?? ''),
   }));
   // 6.282: a contagem do mês em cada candidato (a barra no lugar do "Escolher"); quem acumula também vem por quem tirou menos
-  if (tirados && tipoExtra) {
-    for (const x of [...aptos, ...emChoque, ...acumular]) x.extrasDoMes = { tipo: tipoExtra, quantidade: conta(x.militarId) };
-    acumular.sort((p, q) => conta(p.militarId) - conta(q.militarId));
+  if (tirados) {
+    for (const x of [...aptos, ...emChoque, ...acumular]) if (tirados.has(x.militarId)) x.extrasDoMes = { ...tirados.get(x.militarId)! };
+    if (tipoUnico) acumular.sort((p, q) => conta(p.militarId) - conta(q.militarId));
   }
   // a lotação de quem é do alcance (6.95) pelo rótulo da 6.92 (6.114), lida de uma vez; sem ninguém do alcance, nenhuma consulta a mais
   const doAlcance = avaliados.filter((a) => a.origem === 'alcance');
@@ -531,7 +535,7 @@ export function comMemoria(c: Consulta): Consulta {
 }
 
 /** O militar em choque, com o choque de cada turno em que ele acontece e se quem pede pode resolvê-lo. */
-async function comChoque(c: Consulta, v: VagaConsultada, a: Avaliado, quem?: { usuarioId: string; hoje: string }): Promise<CandidatoEmChoque> {
+async function comChoque(c: Consulta, v: VagaConsultada, a: Avaliado, quem?: { usuarioId: string; hoje: string }, tiposExtras: ('pjes' | 'diaria')[] = []): Promise<CandidatoEmChoque> {
   const unidadeDaEscala = v.unidadeId;
   const servicos: CandidatoEmChoque['servicos'] = [];
   for (const t of a.porTurno.filter((x) => x.conflito)) {
@@ -545,7 +549,7 @@ async function comChoque(c: Consulta, v: VagaConsultada, a: Avaliado, quem?: { u
     } else {
       choque = { tipo: 'expediente', data: v.data, podeResolver: t.turno.tira && !!quem && (await podeTirarDoExpediente(c, quem, a.lotacaoUnidadeId, t.conflito!.expedienteLancado?.unidadeId)) };
     }
-    servicos.push({ servicoId: t.turno.servicoId, turnoId: t.turno.turnoId, nome: t.turno.nome, ...(t.turno.cor ? { cor: t.turno.cor } : {}), choque });
+    servicos.push({ servicoId: t.turno.servicoId, turnoId: t.turno.turnoId, nome: t.turno.nome, ...(t.turno.cor ? { cor: t.turno.cor } : {}), ...(tiposExtras.includes(t.turno.tipo as 'pjes' | 'diaria') ? { tipoExtra: t.turno.tipo as 'pjes' | 'diaria' } : {}), choque });
   }
   // 6.174: sem marcar o horário e só em serviços que consideram o voluntariado: `voluntario: false` (a chave da tela); o externo leva a marca dele
   const semVoluntariado = !a.voluntario && a.porTurno.filter((x) => x.conflito).every((x) => x.turno.consideraVoluntariado);
