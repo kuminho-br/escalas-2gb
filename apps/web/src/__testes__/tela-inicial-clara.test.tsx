@@ -8,6 +8,15 @@ const css = () => ler('estilo-inicio-v5.css');
 const claro = () => /:root\[data-inicial='clara'\] \{([^}]*)\}/.exec(css())![1]!;
 
 describe('a tela inicial clara: as cores da tabela do mockup', () => {
+  // 6.283: as fichas de origem do quadro de Avisos são botões `aria-pressed` dentro do painel; a regra que escurece o texto dos botões do quadro no tema Claro (especificidade maior que a das classes) as deixaria
+  // ilegíveis (texto cinza-escuro sobre o vinho da ligada): ela não pode alcançá-las
+  it('no tema Claro, a cor dos botões do quadro de Avisos não alcança as fichas de origem (aria-pressed): a ligada segue branca sobre o vinho', () => {
+    const c = css();
+    expect(c).toMatch(/\[data-painel-de-avisos\] :where\(p, li small, button:not\(\[aria-pressed\]\)\) \{ color: #3F4A58; \}/);
+    expect(c).toMatch(/\[data-painel-de-avisos\] button:not\(\[aria-pressed\]\):hover \{ color: var\(--color-tinta\); \}/);
+    expect(c).not.toMatch(/\[data-painel-de-avisos\] button:hover/);
+  });
+
   it('os tons da tela inicial passam aos das telas internas, só enquanto ela está montada', () => {
     for (const par of ['--color-casco: #FFFFFF', '--color-casco2: #F3F5F8', '--color-casco3: #E4E8EE', '--color-falta: #8A5A00', '--color-ok: #24693F', '--color-limao: #1C2430', '--color-prata: #7D8A9C', '--brasa-forte: #D9480F']) {
       expect(claro(), par).toContain(`${par};`);
@@ -137,8 +146,8 @@ describe('o painel de avisos, translúcido sobre a foto (6.212, prancha dos tema
   });
 
   it('o texto do painel usa :where: um botão de fundo cheio (especificidade maior) vence a cor do painel', () => {
-    expect(css()).toContain("[data-painel-de-avisos] :where(p, li small, button) { color: #3F4A58; }");
-    expect(css()).not.toContain("[data-painel-de-avisos] :is(p, li small, button)");
+    expect(css()).toContain("[data-painel-de-avisos] :where(p, li small, button:not([aria-pressed])) { color: #3F4A58; }");
+    expect(css()).not.toContain("[data-painel-de-avisos] :is(p, li small, button");
   });
 
   // O pior caso: um ponto da foto preto (a foto tem pontos pretos), com só o início do véu por cima (o véu clareia mais para baixo). A mistura é feita nos canais sRGB, como o navegador faz.
@@ -157,6 +166,6 @@ describe('o painel de avisos, translúcido sobre a foto (6.212, prancha dos tema
     expect(contraste(canais('#1C2430'), fundo)).toBeGreaterThanOrEqual(4.5);
     // o apagado de antes (#5B6675) não passava: é por isso que o painel o troca
     expect(contraste(canais('#5B6675'), fundo)).toBeLessThan(4.5);
-    expect(css()).toMatch(/\[data-inicial='clara'\] \[data-painel-de-avisos\] button:hover \{[^}]*color: var\(--color-tinta\)/);
+    expect(css()).toMatch(/\[data-inicial='clara'\] \[data-painel-de-avisos\] button:not\(\[aria-pressed\]\):hover \{[^}]*color: var\(--color-tinta\)/);
   });
 });
