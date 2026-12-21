@@ -121,6 +121,76 @@ describe('militares de outras unidades: a aba de Militares (6.36, movida na 6.96
     expect(await screen.findByText('Nenhum militar de outra unidade na escala de 1ª SB.')).toBeInTheDocument();
   });
 
+  // 6.290 (item 251): a busca para trazer um militar sai do fim da lista e vai para o topo, presa ao rolar; o resultado fica logo abaixo dela
+  describe('a busca no topo da lista (6.290)', () => {
+    const outro = { ...alfa, vinculoId: 'v2', militarId: 'm-bravo', posto: 'CB', nomeGuerra: 'BRAVO', matricula: '100103-3' };
+    const antes = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const campo = () => screen.findByLabelText('Buscar militar de outra unidade por nome ou matrícula');
+    const buscarSouza = async () => {
+      await userEvent.type(await campo(), 'souza');
+      await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+      return screen.findByRole('list', { name: 'Resultado da busca' });
+    };
+    const rotas = (externos: unknown[] = [alfa, outro]) => ({
+      [`GET ${EXTERNOS}`]: { status: 200 as const, corpo: externos },
+      [`GET ${BUSCA}`]: { status: 200 as const, corpo: { militares: [linhaDaBusca('m-souza', 'SOUZA')], haMais: false } },
+    });
+
+    it('o campo de busca vem logo depois do cabeçalho e antes da lista dos já trazidos', async () => {
+      comEscalas(rotas());
+      const titulo = await abrirAba();
+      const lista = await screen.findByRole('list', { name: 'Militares de outras unidades na escala' });
+      const busca = await campo();
+      expect(antes(titulo, busca)).toBe(true);
+      expect(antes(busca, lista)).toBe(true);
+      expect(antes(screen.getByRole('button', { name: 'Buscar' }), lista)).toBe(true);
+    });
+
+    it('o resultado da busca aparece logo abaixo do campo, antes da lista dos já trazidos', async () => {
+      comEscalas(rotas());
+      await abrirAba();
+      const resultado = await buscarSouza();
+      const lista = await screen.findByRole('list', { name: 'Militares de outras unidades na escala' });
+      expect(antes(await campo(), resultado)).toBe(true);
+      expect(antes(resultado, lista)).toBe(true);
+    });
+
+    it('a busca fica presa no alto ao rolar a lista, e o resultado não (a lista não some com um resultado comprido)', async () => {
+      comEscalas(rotas());
+      await abrirAba();
+      const resultado = await buscarSouza();
+      const presa = (await campo()).closest('.sticky')!;
+      expect(presa).toHaveClass('sticky', 'top-0', 'bg-superficie');
+      expect(presa).toContainElement(screen.getByRole('button', { name: 'Buscar' }));
+      expect(presa).not.toContainElement(resultado);
+      expect(resultado.closest('.sticky')).toBeNull();
+    });
+
+    it('a ordem do teclado: o campo, o Buscar, o resultado (Trazer) e só então a lista (Mudar período)', async () => {
+      comEscalas(rotas());
+      await abrirAba();
+      await buscarSouza();
+      const ordem = screen.getAllByRole('button').concat(screen.getAllByRole('textbox')).filter((e) => ['Buscar', 'Trazer CB SOUZA', 'Mudar período de SD ALFA'].includes(e.getAttribute('aria-label') ?? e.textContent?.trim() ?? '') || e.id === 'externo-busca');
+      const nomes = ordem.sort((a, b) => (antes(a, b) ? -1 : 1)).map((e) => (e.id === 'externo-busca' ? 'campo' : e.getAttribute('aria-label') ?? e.textContent?.trim()));
+      expect(nomes).toEqual(['campo', 'Buscar', 'Trazer CB SOUZA', 'Mudar período de SD ALFA']);
+    });
+
+    it('com a lista vazia, a frase "Nenhum militar de outra unidade…" continua aparecendo, agora abaixo da busca', async () => {
+      comEscalas(rotas([]));
+      await abrirAba();
+      const frase = await screen.findByText('Nenhum militar de outra unidade na escala de 1ª SB.');
+      expect(antes(await campo(), frase)).toBe(true);
+    });
+
+    it('a borda: o contêiner da busca fecha embaixo (border-b) e não leva a borda de cima de antes', async () => {
+      comEscalas(rotas());
+      await abrirAba();
+      const presa = (await campo()).closest('.sticky')!;
+      expect(presa).toHaveClass('border-b', 'border-linha');
+      expect(presa).not.toHaveClass('border-t');
+    });
+  });
+
   it('o escalante tira: a confirmação fixa, o DELETE do vínculo e o aviso; Cancelar não manda nada', async () => {
     // as rotas são montadas aqui (e não por `api`, que copia o objeto): depois de tirar, a lista volta a ser pedida e já vem vazia
     const rotas: Parameters<typeof simularApi>[0] = {
