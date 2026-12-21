@@ -35,8 +35,8 @@ export function PainelDePublicacoes({ dados, aoPublicar, caixas, emEvidenciaAte 
           </button>
         )}
       </header>
-      {caixas && <CaixasDoMural rotulo="De onde vêm as publicações" origens={caixas.origens} comAbaixo={caixas.comAbaixo} aoMudar={caixas.mudar} />}
-      {dados.publicacoes.length === 0 && caixas && <p className="py-2 text-corpo text-apagado">Nenhuma publicação.</p>}
+      {caixas && <CaixasDoMural assunto="publicacoes" rotulo="De onde vêm as publicações" origens={caixas.origens} comAbaixo={caixas.comAbaixo} aoMudar={caixas.mudar} />}
+      {dados.publicacoes.length === 0 && caixas && <p className="py-2 text-corpo text-apagado">{caixas.origens.length === 0 ? 'Ligue uma das fichas para ver as publicações.' : 'Nenhuma publicação.'}</p>}
       {dados.publicacoes.length > 0 && (
         <>
           <ul className="grid divide-y divide-linha">

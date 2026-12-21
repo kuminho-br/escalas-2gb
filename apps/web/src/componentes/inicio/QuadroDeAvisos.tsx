@@ -10,7 +10,7 @@ export type PainelDosAvisos = {
   aoAbrirJanela: (modo: ModoDaJanela) => void;
   /** o aviso recém-publicado: quem publica passa a vê-lo, mesmo que ele fique fora da parte à vista da lista */
   mostrar?: string | null;
-  /** as caixas "Das unidades acima", "Da minha unidade" e "Das unidades abaixo" (6.228): só para quem tem nível de acesso; o militar comum não as vê */
+  /** as fichas Acima, Minha e Abaixo (6.228; fichas na 6.283): só para quem tem nível de acesso; o militar comum não as vê */
   caixas?: CaixasDoPainel;
 };
 
@@ -46,9 +46,9 @@ export function QuadroDeAvisos({ quadro, aoAbrirJanela, mostrar, caixas, classNa
         )}
         {!quadro.podePublicar && <span aria-hidden className="min-h-[var(--altura-controle)]" />}
       </header>
-      {caixas && <CaixasDoMural rotulo="De onde vêm os avisos" origens={caixas.origens} comAbaixo={caixas.comAbaixo} aoMudar={caixas.mudar} />}
+      {caixas && <CaixasDoMural assunto="avisos" rotulo="De onde vêm os avisos" origens={caixas.origens} comAbaixo={caixas.comAbaixo} aoMudar={caixas.mudar} />}
       {total === 0 ? (
-        <p className="text-corpo text-apagado">Nenhum aviso.</p>
+        <p className="text-corpo text-apagado">{caixas && caixas.origens.length === 0 ? 'Ligue uma das fichas para ver os avisos.' : 'Nenhum aviso.'}</p>
       ) : (
         <ul ref={lista} className="min-h-0 flex-1 overflow-y-auto [scrollbar-color:var(--color-encaixe)_transparent] [scrollbar-width:thin]">
           {quadro.avisos.map((a) => (
