@@ -40,3 +40,14 @@ export function useAtalhosDoDia(atalhos: Atalhos): void {
     return () => window.removeEventListener('keydown', aoTeclar);
   }, []);
 }
+
+/** Foca o campo de data e abre o calendário dele; o navegador que não deixa abrir (sem permissão, ou sem `showPicker`) fica só com o campo focado. */
+export function abrirOCalendario(campo: HTMLInputElement | null): void {
+  if (!campo) return;
+  campo.focus();
+  try {
+    campo.showPicker?.();
+  } catch {
+    // sem permissão para abrir o calendário: o campo focado basta
+  }
+}

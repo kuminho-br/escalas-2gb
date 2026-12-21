@@ -11,7 +11,9 @@ import { AdicionarGuarnicao } from '@/componentes/efetivo-por-dia/AdicionarGuarn
 import { AlocadosSemFuncao } from '@/componentes/efetivo-por-dia/AlocadosSemFuncao';
 import { AlocacoesDoTrecho } from '@/componentes/efetivo-por-dia/AlocacoesDoTrecho';
 import { CardDoEfetivo } from '@/componentes/efetivo-por-dia/CardDoEfetivo';
-import { useAtalhosDoDia } from '@/lib/atalhos-do-dia';
+import { MetaDoDia } from '@/componentes/efetivo-por-dia/MetaDoDia';
+import { SeletorDoDia } from '@/componentes/efetivo-por-dia/SeletorDoDia';
+import { abrirOCalendario, useAtalhosDoDia } from '@/lib/atalhos-do-dia';
 import { medidorDoNavegador } from '@/lib/medida-do-texto';
 import { arrumarPaineis } from '@/lib/paineis-do-efetivo';
 import { cn } from '@/lib/utils';
@@ -28,12 +30,10 @@ import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { GerarPdf } from '@/componentes/documento/GerarPdf';
 import { BlocosDasSubordinadas, useSubordinadas } from '@/componentes/efetivo-do-dia/BlocosDasSubordinadas';
 import { Button } from '@/componentes/ui/button';
-import { Input } from '@/componentes/ui/input';
-import { Label } from '@/componentes/ui/label';
 import { guardarUltimoDia, janelaDoDia, ultimoDiaVisto } from '@/lib/efetivo';
 import { passouDoLimite } from '@/lib/efetivo-subordinadas';
 import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
-import { diaDaSemanaPorExtenso, hoje, mesAtual, somarDias } from '@/lib/meses';
+import { hoje, mesAtual, somarDias } from '@/lib/meses';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Vazio } from '@/componentes/resposta/Vazio';
@@ -51,8 +51,6 @@ function AtalhosDoDia(props: { anterior(): void; seguinte(): void; abrirCalendar
   useAtalhosDoDia({ ...props, desligado: pego !== null });
   return null;
 }
-
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** A tela de trabalho do escalante: navegar pelos dias e escalar com a visão diária, atravessando todas as escalas da área. */
 function EfetivoPorDia() {
@@ -113,16 +111,7 @@ function EfetivoPorDia() {
   const irPara = (d: string) => void navigate({ search: (s) => ({ ...s, data: d }) });
   // o Espaço foca o seletor do dia e abre o calendário; o navegador que não deixa abrir só fica com o campo focado
   const campoDaData = useRef<HTMLInputElement>(null);
-  const abrirCalendario = () => {
-    const campo = campoDaData.current;
-    if (!campo) return;
-    campo.focus();
-    try {
-      campo.showPicker?.();
-    } catch {
-      // sem permissão para abrir o calendário: o campo focado basta
-    }
-  };
+  const abrirCalendario = () => abrirOCalendario(campoDaData.current);
 
   const voltarAoPadrao = travar(async () => {
     setErro(null);
@@ -235,18 +224,36 @@ function EfetivoPorDia() {
       }
     >
       <AtalhosDoDia anterior={() => irPara(somarDias(data, -1))} seguinte={() => irPara(somarDias(data, 1))} abrirCalendario={abrirCalendario} />
-      <div className="flex flex-wrap items-end gap-3">
-        <Button type="button" variant="secundario" size="icon" aria-label="Dia anterior (←)" title="Dia anterior (←)" onClick={() => irPara(somarDias(data, -1))}>
-          <ChevronLeft aria-hidden />
-        </Button>
-        <div className="grid gap-1.5">
-          <Label htmlFor="ed-data">Dia</Label>
-          <Input id="ed-data" ref={campoDaData} type="date" value={data} aria-label="Abrir o calendário (Espaço)" title="Abrir o calendário (Espaço)" onChange={(ev) => ev.target.value && irPara(ev.target.value)} className="w-44" />
+      {/* 6.287 (item 248): o alto enxuto. Num só bloco: o dia (‹ seletor ›), a meta num botão e as cotas; no celular, a meta e as cotas descem para baixo do seletor, nessa ordem */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className={cn('flex items-center gap-2', !telaLarga && 'basis-full')}>
+          <Button type="button" variant="secundario" size="icon" aria-label="Dia anterior (←)" title="Dia anterior (←)" onClick={() => irPara(somarDias(data, -1))}>
+            <ChevronLeft aria-hidden />
+          </Button>
+          <SeletorDoDia data={data} aoMudar={irPara} campoRef={campoDaData} />
+          <Button type="button" variant="secundario" size="icon" aria-label="Dia seguinte (→)" title="Dia seguinte (→)" onClick={() => irPara(somarDias(data, 1))}>
+            <ChevronRight aria-hidden />
+          </Button>
         </div>
-        <Button type="button" variant="secundario" size="icon" aria-label="Dia seguinte (→)" title="Dia seguinte (→)" onClick={() => irPara(somarDias(data, 1))}>
-          <ChevronRight aria-hidden />
-        </Button>
-        <p className="text-sm text-apagado">{diaDaSemanaPorExtenso(data)}</p>
+        {e && (
+          <>
+            <div className="order-2">
+              <MetaDoDia
+                key={data}
+                meta={e.meta}
+                soConsulta={soConsulta}
+                salvando={salvando}
+                aoVoltarAoPadrao={() => {
+                  setErroNoDialogo(null);
+                  setVoltando(true);
+                }}
+              />
+            </div>
+            <div className="order-3 min-w-0">
+              <CotasRestantes cotas={e.cotas} />
+            </div>
+          </>
+        )}
       </div>
 
       {dados.isPending && <Espera />}
@@ -254,27 +261,6 @@ function EfetivoPorDia() {
       {erro && <p role="alert" className="text-alerta">{erro}</p>}
       {e && (
         <>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p className="font-medium">
-              Meta do dia: {e.meta.total === 0 ? 'nenhuma guarnição' : `${plural(e.meta.total, 'guarnição', 'guarnições')}, ${plural(e.meta.ativadas, 'ativada', 'ativadas')}`}
-            </p>
-            {e.meta.origem === 'dia' && <span className="rounded-full bg-pendencia-fundo px-2 py-0.5 text-xs font-medium text-pendencia">Meta alterada neste dia</span>}
-            {!soConsulta && (
-              <Button
-                type="button"
-                variant="secundario"
-                size="sm"
-                disabled={salvando || e.meta.origem === 'padrao'}
-                onClick={() => {
-                  setErroNoDialogo(null);
-                  setVoltando(true);
-                }}
-              >
-                Voltar ao padrão
-              </Button>
-            )}
-          </div>
-          <CotasRestantes cotas={e.cotas} />
           {/* 6.76: quem está sem função no dia, por turno; só quem pode escalar vê a faixa (é de onde se arrasta) */}
           {!soConsulta && <AlocadosSemFuncao grupos={e.semFuncao} data={data} />}
           {aviso && <AvisoDesfazer texto={aviso.texto} erro={erroDoAviso} salvando={salvando} aoDesfazer={() => void desfazerUltima()} aoSumir={limparAviso} />}

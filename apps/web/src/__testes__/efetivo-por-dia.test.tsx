@@ -134,17 +134,17 @@ describe('efetivo por dia: o dia da semana', () => {
     ]);
   });
 
-  it('ao lado da data aparece só o dia da semana por extenso', async () => {
-    for (const [data, texto] of [['2026-11-20', 'sexta-feira'], ['2026-11-22', 'domingo']] as const) {
+  it('o seletor mostra a data com o dia da semana por extenso (6.287): "20/11/2026 (sexta-feira)"; sábado e domingo sem "-feira"', async () => {
+    for (const [data, texto] of [['2026-11-20', '20/11/2026 (sexta-feira)'], ['2026-11-22', '22/11/2026 (domingo)']] as const) {
       simularApi({
         '/api/eu': { status: 200, corpo: EU_EXEMPLO },
         [`GET /api/unidades/u-1sb/efetivo-do-dia/${data}`]: { status: 200, corpo: { ...VAZIO, data } },
         'GET /api/unidades/u-1sb/guarnicoes': { status: 200, corpo: MODELOS },
       });
       abrir(`/efetivo-por-dia?data=${data}`);
-      expect(await screen.findByText(texto)).toBeInTheDocument();
-      // a data já está no campo: não se repete por extenso ao lado
-      expect(screen.queryByText(/\d{2}\/\d{2}\/\d{4}/)).toBeNull();
+      expect(await screen.findByRole('button', { name: texto })).toBeInTheDocument();
+      // o dia da semana não é mais uma linha à parte
+      expect(screen.queryByText(/^(sexta-feira|domingo)$/)).toBeNull();
       cleanup();
     }
   });
@@ -537,7 +537,11 @@ describe('efetivo por dia: o topo', () => {
   it('mostra a meta do dia e as cotas restantes', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    expect(await screen.findByText('Meta do dia: 2 guarnições, 1 ativada')).toBeInTheDocument();
+    // 6.287: a meta é um botão no alto; a frase só aparece no painel dele
+    const meta = await screen.findByRole('button', { name: 'Meta do dia' });
+    expect(screen.queryByText('2 guarnições, 1 ativada')).toBeNull();
+    await userEvent.click(meta);
+    expect(await screen.findByText('2 guarnições, 1 ativada')).toBeInTheDocument();
     expect(screen.getByText('JES: restam 38 de 40')).toBeInTheDocument();
     expect(screen.queryByText('Meta alterada neste dia')).toBeNull();
   });
@@ -772,19 +776,22 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
   it('"Voltar ao padrão" está sempre lá; com o dia no padrão fica desabilitado (Review Focus 5)', async () => {
     api(EFETIVO, EU_EXEMPLO, rotas);
     abrir(`/efetivo-por-dia?data=${DIA}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Meta do dia' }));
     expect(await screen.findByRole('button', { name: 'Voltar ao padrão' })).toBeDisabled();
   });
 
   it('com meta própria, "Voltar ao padrão" pergunta, e "Voltar" envia o DELETE sem desescalar ninguém; "Cancelar" não envia', async () => {
     const f = api({ ...EFETIVO, meta: { origem: 'dia', total: 2, ativadas: 1 } }, EU_EXEMPLO, { ...rotas, [VOLTAR]: { status: 200, corpo: { ...META_DO_DIA, origem: 'padrao' } } });
     abrir(`/efetivo-por-dia?data=${DIA}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Meta do dia, alterada neste dia' }));
     expect(await screen.findByText('Meta alterada neste dia')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Voltar ao padrão' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Voltar este dia à meta padrão?' });
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(chamadasA(f, VOLTAR)).toBe(0);
-    await userEvent.click(screen.getByRole('button', { name: 'Voltar ao padrão' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Meta do dia, alterada neste dia' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Voltar ao padrão' }));
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Voltar' }));
     await waitFor(() => expect(chamadasA(f, VOLTAR)).toBe(1));
     expect(chamadasA(f, DESATIVAR)).toBe(0);
