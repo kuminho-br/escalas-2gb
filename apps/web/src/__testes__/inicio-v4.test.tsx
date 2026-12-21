@@ -82,7 +82,8 @@ describe('o alto da tela inicial (6.102.1)', () => {
     expect(within(p).getByRole('heading', { name: 'Avisos' })).toBeInTheDocument();
     expect(p.querySelector('[data-quantos-avisos]')).toHaveTextContent('3');
     // sem setas, pontos nem anúncio de troca
-    expect(within(p).queryByRole('button', { name: /aviso/i })).toBeNull();
+    // (as fichas de origem, 6.283, se chamam "Avisos das unidades acima" e não contam: não são setas nem pontos)
+    expect(within(p).queryAllByRole('button', { name: /aviso/i }).filter((b) => !b.closest('[data-caixas-do-mural]'))).toEqual([]);
     expect(p.querySelector('[aria-live]')).toBeNull();
     // a lista rola por dentro, e o painel é vizinho da foto (não fica dentro dela)
     expect(within(p).getByRole('list').className).toMatch(/overflow-y-auto/);
