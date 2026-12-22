@@ -26,10 +26,13 @@ export type Feriado = {
   herdado: boolean;
 };
 
+/** A quantidade de uma cota: de 0 a 10000 (6.296: a cota de 0 vale, com a sobra do mês anterior ou sem ela). */
+const QuantidadeDaCota = z.number().int('Use um número inteiro.').min(0, 'Use um número a partir de 0.').max(10000, 'Use no máximo 10000.');
+
 export const NovaCota = z.object({
   mes: Mes,
   servicoId: Id,
-  quantidade: z.number().int('Use um número inteiro.').min(1, 'Use um número a partir de 1.').max(10000, 'Use no máximo 10000.'),
+  quantidade: QuantidadeDaCota,
   prioridade: z.number().int('Use um número inteiro.').min(1, 'Use um número a partir de 1.').max(1000, 'Use no máximo 1000.'),
   /** "Acumula para o mês seguinte" (6.178): sem o campo, vale `true`. Só a cota com a opção ligada passa adiante o que faltou escalar no mês (a sobra, RN-143). */
   acumula: z.boolean().optional(),
@@ -38,20 +41,37 @@ export type NovaCota = z.infer<typeof NovaCota>;
 export const EdicaoCota = NovaCota.omit({ mes: true }).partial();
 export type EdicaoCota = z.infer<typeof EdicaoCota>;
 
-/** "Copiar do mês anterior": as cotas do mês `de` para o mês `para`. */
-export const CopiaDeCotas = z.object({ de: Mes, para: Mes });
+/**
+ * "Copiar cotas de <mês>": as cotas do mês `de` para o mês `para`. Sem `itens`, copia todas, como sempre. Com `itens` (6.296, item 264), só os serviços da lista, cada um com a quantidade dada (0 inclusive):
+ * a lista vem da leitura prévia (`ItemDaCopiaDeCotas`), e só se aceitam os que ela marcou como `entra`.
+ */
+export const CopiaDeCotas = z.object({ de: Mes, para: Mes, itens: z.array(z.object({ servicoId: Id, quantidade: QuantidadeDaCota })).max(200, 'Use no máximo 200 cotas.').optional() });
 export type CopiaDeCotas = z.infer<typeof CopiaDeCotas>;
 
 /**
- * Um dia da cota (6.72): o dia obrigatório (`minimo` 1) ou com meta (`minimo` N). `maximo` é o teto do dia (fica no banco e na regra; a tela não o mostra por agora).
- * O resto do total do mês vale nos outros dias.
+ * Uma cota do mês de origem na leitura prévia da cópia (6.296): o que vai entrar e o que não vai. `entra` se o serviço está ativo e o destino ainda não tem cota nele; `desativado` e `ja_existe` não entram.
+ * `prioridade` e `acumula` vêm da origem e não se mudam na cópia.
  */
-export const DiaDaCota = z.object({
-  data: Data,
-  minimo: z.number().int('Use um número inteiro.').min(1, 'Use um número a partir de 1.').max(10000, 'Use no máximo 10000.'),
-  maximo: z.number().int('Use um número inteiro.').min(1, 'Use um número a partir de 1.').max(10000, 'Use no máximo 10000.').nullable(),
-});
+export type ItemDaCopiaDeCotas = { servicoId: string; servico: string; cor: string; quantidade: number; prioridade: number; acumula: boolean; situacao: 'entra' | 'desativado' | 'ja_existe' };
+
+/** Quem está escalado no serviço da cota num dia (6.296): a leitura que a tela faz antes de marcar "Sem cota neste dia". `nomes` em ordem de antiguidade, cada um como nas placas (`2º Sgt NOVAES`). */
+export type EscaladosNoDia = { servico: string; nomes: string[] };
+
+/**
+ * Um dia da cota (6.72): o dia obrigatório (`minimo` 1) ou com meta (`minimo` N). `maximo` é o teto do dia. O resto do total do mês vale nos outros dias.
+ * O dia sem cota (6.296, item 263) é o dia de meta 0 e máximo 0: ninguém do serviço é escalado nele (`diaSemCota`). A meta 0 só existe nele.
+ */
+export const DiaDaCota = z
+  .object({
+    data: Data,
+    minimo: z.number().int('Use um número inteiro.').min(0, 'Use um número a partir de 0.').max(10000, 'Use no máximo 10000.'),
+    maximo: z.number().int('Use um número inteiro.').min(0, 'Use um número a partir de 0.').max(10000, 'Use no máximo 10000.').nullable(),
+  })
+  .refine((d) => d.minimo >= 1 || d.maximo === 0, { message: 'A meta só pode ser 0 no dia sem cota.', path: ['minimo'] });
 export type DiaDaCota = z.infer<typeof DiaDaCota>;
+
+/** O dia sem cota (6.296): o máximo do dia é 0. É o único jeito de reconhecê-lo; nada compara `maximo === 0` solto. */
+export const diaSemCota = (d: { maximo: number | null }): boolean => d.maximo === 0;
 
 /** Trocar os dias de uma cota: a lista nova substitui a inteira (vazia, limpa). */
 export const DiasDaCota = z.object({ dias: z.array(DiaDaCota).max(31, 'Use no máximo 31 dias.') });
