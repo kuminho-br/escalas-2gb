@@ -119,16 +119,18 @@
   }
 
   function calendario(S, c, k) {
-    var m = S.mes, n = diasNoMes(m), br = (semana(m, 1) + 6) % 7, cels = [];
+    var m = S.mes, n = diasNoMes(m), br = (semana(m, 1) + 6) % 7, cels = [], maior = 0;
+    Object.keys(k.ds).forEach(function (d) { if (!k.ds[d].sem) maior = Math.max(maior, k.ds[d].m || 0); });
     for (var i = 0; i < br; i++) cels.push('<span class="ct-dia branco"></span>');
     for (var d = 1; d <= n; d++) {
       var x = k.ds[d], data = m + '-' + (d < 10 ? '0' : '') + d, f = FERIADOS[data], w = semana(m, d), fds = w === 0 || w === 6, mudou = S.rasc[c.id] && S.rasc[c.id][d];
       var meta = x && !x.sem && x.m > 0 ? x.m : 0, sem = x && x.sem;
       var rot = 'Dia ' + d + ', ' + SEM[w] + (f ? ', feriado: ' + f : '') + (sem ? ', sem cota' : meta ? ', meta ' + meta : '');
       cels.push('<button type="button" class="ct-dia' + (fds ? ' fds' : '') + (f ? ' feriado' : '') + (meta ? ' meta' : '') + (sem ? ' sem' : '') + (S.dia === d ? ' esc' : '') + (mudou ? ' mudou' : '') + '" data-dia="' + d + '" aria-label="' + rot + '" aria-pressed="' + (S.dia === d) + '"' + (f ? ' title="' + f + '"' : '') + '>' +
-        '<span class="n">' + d + '</span>' + (meta ? '<b>' + meta + '</b>' : '') + (sem ? '<s aria-hidden="true">sem cota</s>' : '') + '</button>');
+        '<span class="n">' + d + '</span>' + (meta ? marcaDaMeta(meta, maior) : '') + '</button>');
     }
-    return '<div class="ct-cal" style="--cor:' + c.cor + '"><div class="ct-sem" aria-hidden="true"><span>seg</span><span>ter</span><span>qua</span><span>qui</span><span>sex</span><span>sáb</span><span>dom</span></div><div class="ct-grade">' + cels.join('') + '</div></div>';
+    var legenda = '<p class="ct-legenda" aria-hidden="true"><span>' + (MARCA === 'barra' ? '<span class="ct-marca barra"><i style="width:60%"></i></span>meta do dia, do tamanho da maior do mês' : marcaDaMeta(3, 3) + (MARCA === 'pontos' ? 'meta do dia, um ponto por militar' : 'meta do dia, um traço por militar')) + '</span><span><i class="ct-leg-sem"></i>sem cota</span><span><i class="ct-leg-fds"></i>fim de semana</span><span><i class="ct-leg-fer"></i>feriado</span></p>';
+    return '<div class="ct-cal" style="--cor:' + c.cor + '"><div class="ct-sem" aria-hidden="true"><span>seg</span><span>ter</span><span>qua</span><span>qui</span><span>sex</span><span>sáb</span><span>dom</span></div><div class="ct-grade">' + cels.join('') + '</div>' + legenda + '</div>';
   }
 
   function painelDia(S, c, k) {
@@ -167,6 +169,14 @@
   }
 
   // ---------- as instâncias: a tela grande e as amostras ----------
+  // a marca da meta na célula do dia (pedido do usuário, 22/12): o número do dia fica sempre no meio, e a meta vira uma marca embaixo dele, sem número
+  var MARCA = 'tracos';
+  function marcaDaMeta(meta, maior) {
+    if (MARCA === 'barra') return '<span class="ct-marca barra" aria-hidden="true"><i style="width:' + Math.max(18, Math.round(meta / (maior || meta) * 100)) + '%"></i></span>';
+    var tipo = MARCA === 'pontos' ? 'pontos' : 'tracos', n = Math.min(meta, 10), html = '';
+    for (var i = 0; i < n; i++) html += '<i></i>';
+    return '<span class="ct-marca ' + tipo + (meta > 10 ? ' cheia' : '') + '" aria-hidden="true">' + html + (meta > 10 ? '<b></b>' : '') + '</span>';
+  }
   var INST = {};
   function novaInst(id, o) { var S = { id: id, dados: base(), mes: '2026-12', sel: 'def', dia: null, rasc: {}, vista: 'lista', dlg: null, toast: null, erro: false, travada: false, recusa: null, situacao: null, w: 1280 }; Object.keys(o || {}).forEach(function (k) { S[k] = o[k]; }); INST[id] = S; return S; }
   function desenha(S) {
@@ -252,12 +262,14 @@
     var g = [['mes', 'Mês', [['2026-12', 'Dezembro de 2026'], ['2027-01', 'Janeiro de 2027, vazio']]], ['sit', 'Situação', [['normal', 'Normal'], ['travada', 'Travada pelo 2º GB'], ['erro', 'Não carregou']]]];
     var sit = M.erro ? 'erro' : M.travada ? 'travada' : 'normal';
     $('[data-escolhas]').innerHTML = g.map(function (gr) { return '<div class="mf-grupo" role="radiogroup" aria-label="' + gr[1] + '"><span class="rot">' + gr[1] + '</span>' + gr[2].map(function (o) { var v = gr[0] === 'mes' ? M.mes : sit; return '<button type="button" role="radio" aria-checked="' + (v === o[0]) + '" data-e="' + gr[0] + ':' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'; }).join('') +
+      '<div class="mf-grupo" role="radiogroup" aria-label="A marca da meta"><span class="rot">A marca da meta</span>' + [['tracos', 'Traços (recomendo)'], ['pontos', 'Pontos'], ['barra', 'Barra']].map(function (o) { return '<button type="button" role="radio" aria-checked="' + (MARCA === o[0]) + '" data-e="marca:' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       '<div class="mf-grupo"><span class="rot">Os dados</span><button type="button" data-e="zera:1">Recomeçar do início</button></div>';
   }
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-e]'); if (!t) return; var p = t.dataset.e.split(':');
     if (p[0] === 'mes') { M.mes = p[1]; M.rasc = {}; M.dia = null; M.vista = 'lista'; M.sel = (M.dados[M.mes][0] || {}).id; }
     if (p[0] === 'sit') { M.erro = p[1] === 'erro'; M.travada = p[1] === 'travada'; M.rasc = {}; }
+    if (p[0] === 'marca') { MARCA = p[1]; Object.keys(INST).forEach(function (k) { if (k !== 'main') desenha(INST[k]); }); }
     if (p[0] === 'zera') { M.dados = base(); M.mes = '2026-12'; M.sel = 'def'; M.dia = null; M.rasc = {}; M.vista = 'lista'; M.erro = M.travada = false; }
     escolhas(); desenha(M);
   });

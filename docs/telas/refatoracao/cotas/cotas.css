@@ -124,13 +124,29 @@
 .ct-dia.fds{background:var(--passa)}
 .ct-dia.feriado{background:var(--alerta-fundo)}
 .ct-dia.feriado .n{color:var(--alerta);font-weight:600}
-.ct-dia .n{font-size:var(--t15)}
-.ct-dia.meta .n{position:absolute;top:3px;left:6px;font-size:11px;color:var(--apagado)}
-.ct-dia b{font:600 var(--t20)/1 var(--cond)}
-.ct-dia.meta::after{content:"";position:absolute;left:8px;right:8px;bottom:4px;height:3px;border-radius:2px;background:var(--cor)}
-.ct-dia.sem{background:repeating-linear-gradient(135deg,#EEF0F3 0 5px,#fff 5px 10px)}
-.ct-dia.sem .n{text-decoration:line-through;color:var(--apagado)}
-.ct-dia.sem s{position:absolute;bottom:3px;left:0;right:0;font-size:10px;line-height:12px;text-decoration:none;color:var(--apagado)}
+/* o número do dia fica sempre no mesmo lugar, no meio; a meta é uma marca embaixo dele, sem número */
+.ct-dia .n{font-size:var(--t15);line-height:1;transform:translateY(-2px)}
+.ct-dia.meta .n{font-weight:600}
+.ct-marca{position:absolute;left:6px;right:6px;bottom:6px;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-end;gap:2px;height:11px;pointer-events:none}
+.ct-marca.tracos i{width:3px;height:9px;border-radius:1px;background:var(--cor)}
+.ct-marca.pontos{gap:2px 3px}
+.ct-marca.pontos i{width:5px;height:5px;border-radius:50%;background:var(--cor)}
+.ct-marca.cheia{flex-wrap:nowrap;align-items:center;gap:2px}
+.ct-marca.cheia b{width:10px;height:3px;border-radius:2px;background:var(--cor)}
+.ct-marca.barra{justify-content:center;align-items:flex-end}
+.ct-marca.barra i{display:block;height:4px;border-radius:2px;background:var(--cor)}
+.ct-dia.sem{background:repeating-linear-gradient(135deg,#E4E7EB 0 5px,#fff 5px 10px)}
+.ct-dia.sem .n{text-decoration:line-through;text-decoration-thickness:2px;color:var(--apagado)}
+/* a legenda embaixo do mês */
+.ct-legenda{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:12px;line-height:16px;color:var(--apagado)}
+.ct-legenda > span{display:inline-flex;align-items:center;gap:6px}
+.ct-legenda .ct-marca{position:static;width:auto;height:11px}
+.ct-legenda .ct-marca.barra{width:34px}
+.ct-legenda .ct-marca.barra i{width:60%}
+.ct-legenda i.ct-leg-sem,.ct-legenda i.ct-leg-fds,.ct-legenda i.ct-leg-fer{width:16px;height:12px;border-radius:3px;border:1px solid var(--linha)}
+.ct-leg-sem{background:repeating-linear-gradient(135deg,#E4E7EB 0 3px,#fff 3px 6px)}
+.ct-leg-fds{background:var(--passa)}
+.ct-leg-fer{background:var(--alerta-fundo)}
 .ct-dia.esc{border:2px solid var(--tinta)}
 .ct-dia.mudou::before{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--vinho)}
 .ct-painel{display:grid;gap:12px;align-content:start;padding:12px 14px 14px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--fundo)}
@@ -234,3 +250,15 @@
 .ct-app.estreita.sem-folha .ct-painel{position:static;border-radius:var(--raio-sup);box-shadow:none;background:var(--fundo);padding-bottom:14px}
 .ct-app.estreita.sem-folha .ct-painel::before{display:none}
 @media (prefers-reduced-motion:reduce){.ct-toast{animation:none}}
+.ct-leg-nota{max-width:72ch;font-size:var(--t15);line-height:22px}
+.ct-formas{margin-top:-6px}
+/* a marca nunca sobe para o número: numa linha só, e no celular os traços afinam */
+.ct-marca.tracos,.ct-marca.pontos{flex-wrap:nowrap;overflow:hidden}
+.ct-app.estreita .ct-marca{left:3px;right:3px;bottom:5px}
+.ct-app.estreita .ct-marca.tracos{gap:1.5px}
+.ct-app.estreita .ct-marca.tracos i{width:2px;height:8px}
+.ct-app.estreita .ct-marca.pontos{gap:1.5px}
+.ct-app.estreita .ct-marca.pontos i{width:3.5px;height:3.5px}
+.ct-app.estreita .ct-dia{height:50px}
+.ct-app.estreita .ct-dia .n{transform:translateY(-5px)}
+.ct-app.estreita .ct-dia.mudou::before{top:4px;right:4px;width:6px;height:6px}
