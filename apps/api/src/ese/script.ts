@@ -10,6 +10,8 @@
 import type { LinhaDoEse } from 'dominio';
 
 export type OpcoesDoScript = {
+  /** o recorte (6.292): o dia só lançado, ou nulo para o mês inteiro */
+  dia?: string | null;
   /** o modo ensaio: preenche e confere o primeiro bloco e para antes de gravar */
   ensaio: boolean;
   /** quando o sistema gerou o script (texto, para a primeira linha do Console) */

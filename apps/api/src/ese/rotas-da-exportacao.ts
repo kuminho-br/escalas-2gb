@@ -1,6 +1,6 @@
 // As rotas da exportação da escala para o ESE (6.264.2): a conferência, a geração do script (que grava a exportação), o histórico e a exportação gravada. Exporta quem altera a escala (CADASTRO na unidade do mês);
 // o histórico é de quem lê a escala.
-import { Mes, NovaExportacaoDoEse, TipoDeExportacaoDoEse, type ExportacaoDoEse } from 'contratos';
+import { Data, Mes, MSG_DIA_FORA_DO_MES, NovaExportacaoDoEse, TipoDeExportacaoDoEse, type ExportacaoDoEse } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -37,8 +37,12 @@ export function rotasDaExportacaoDoEse(dep: { banco: Banco; auth: Auth }): Hono<
     if (d instanceof Response) return d;
     const tipo = TipoDeExportacaoDoEse.safeParse(c.req.query('tipo') ?? 'diferenca');
     if (!tipo.success) return c.json({ erro: 'Escolha a exportação: completa ou só a diferença.' }, 400);
+    // 6.292: `?dia=aaaa-mm-dd` é o recorte "Um dia só"; sem ele, o mês inteiro
+    const pedido = c.req.query('dia');
+    const dia = pedido === undefined || pedido === '' ? null : Data.safeParse(pedido).success ? pedido : false;
+    if (dia === false || (dia !== null && dia.slice(0, 7) !== d.mes)) return c.json({ erro: MSG_DIA_FORA_DO_MES }, 400);
     try {
-      return c.json(await conferir(dep.banco, d.id, d.unidadeId, d.mes, tipo.data));
+      return c.json(await conferir(dep.banco, d.id, d.unidadeId, d.mes, tipo.data, dia));
     } catch (e) {
       if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
       throw e;
@@ -50,13 +54,14 @@ export function rotasDaExportacaoDoEse(dep: { banco: Banco; auth: Auth }): Hono<
     if (d instanceof Response) return d;
     const corpo = await lerCorpo(c, NovaExportacaoDoEse);
     if (!corpo.ok) return corpo.resposta;
-    const { tipo, ensaio } = corpo.dados;
+    const { tipo, dia } = corpo.dados;
+    if (dia !== null && dia.slice(0, 7) !== d.mes) return c.json({ erro: MSG_DIA_FORA_DO_MES }, 400);
     try {
-      const feita = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarExportacao(tx, d.id, d.unidadeId, d.mes, tipo, c.get('usuarioId'), ensaio));
+      const feita = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarExportacao(tx, d.id, d.unidadeId, d.mes, tipo, dia, c.get('usuarioId')));
       const escala = (await dep.banco.query<{ nome: string }>('select nome from escala where id = $1', [d.id])).rows[0]!.nome;
       const exportacao: ExportacaoDoEse = {
-        id: feita.id, tipo, em: feita.em, gravada: !ensaio, incluir: feita.incluir, tirar: feita.tirar,
-        script: gerarScript(feita.incluir, { ensaio, geradoEm: feita.em, escala: `${escala} (${d.mes})`, exportacaoId: feita.id }),
+        id: feita.id, tipo, dia, em: feita.em, incluir: feita.incluir, tirar: feita.tirar,
+        script: gerarScript(feita.incluir, { ensaio: false, dia, geradoEm: feita.em, escala: `${escala} (${d.mes})`, exportacaoId: feita.id }),
       };
       return c.json(exportacao, 201);
     } catch (e) {
@@ -71,7 +76,7 @@ export function rotasDaExportacaoDoEse(dep: { banco: Banco; auth: Auth }): Hono<
     return c.json(await historicoDaEscala(dep.banco, d.id, d.unidadeId, d.mes));
   });
 
-  // a exportação gravada, para copiar o script de novo: as mesmas linhas, o mesmo script. O modo ensaio vem em `?ensaio=` (ligado se não vier)
+  // a exportação gravada, para copiar o script de novo: as mesmas linhas, o mesmo script (o `?ensaio=` de antes da 6.292 é ignorado)
   r.get('/ese/exportacoes/:id', async (c) => {
     const id = c.req.param('id');
     const e = UUID.test(id) ? await exportacaoGravada(dep.banco, id) : null;
@@ -79,8 +84,8 @@ export function rotasDaExportacaoDoEse(dep: { banco: Banco; auth: Auth }): Hono<
     const negado = await exigirPapel(c, e.unidadeId, CADASTRO);
     if (negado) return negado;
     const exportacao: ExportacaoDoEse = {
-      id: e.id, tipo: e.tipo, em: e.em, gravada: true, incluir: e.incluir, tirar: e.tirar,
-      script: gerarScript(e.incluir, { ensaio: c.req.query('ensaio') !== 'nao', geradoEm: e.em, escala: e.escala, exportacaoId: e.id }),
+      id: e.id, tipo: e.tipo, dia: e.dia, em: e.em, incluir: e.incluir, tirar: e.tirar,
+      script: gerarScript(e.incluir, { ensaio: false, dia: e.dia, geradoEm: e.em, escala: e.escala, exportacaoId: e.id }),
     };
     return c.json(exportacao);
   });
