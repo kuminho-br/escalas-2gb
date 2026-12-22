@@ -108,7 +108,7 @@ describe('cotas', () => {
   });
 
   it('quantidade e prioridade fora do limite são 400, nunca erro do banco', async () => {
-    for (const ruim of [{ quantidade: 0 }, { quantidade: 99999999999 }, { prioridade: 0 }, { prioridade: 5000000000 }, { mes: '2026-13' }, { mes: '0000-05' }]) {
+    for (const ruim of [{ quantidade: -1 }, { quantidade: 99999999999 }, { prioridade: 0 }, { prioridade: 5000000000 }, { mes: '2026-13' }, { mes: '0000-05' }]) {
       const r = await api.pedir('escalante', 'POST', `${secao()}/cotas`, corpo(bioma, { ...ruim }));
       expect(r.status).toBe(400);
     }

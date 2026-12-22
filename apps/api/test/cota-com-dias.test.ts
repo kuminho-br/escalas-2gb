@@ -161,6 +161,18 @@ describe('a cota esgotada bloqueia escalar (6.72)', () => {
     await api.pedir('escalante', 'DELETE', `/api/cotas/${cota.id}`);
   });
 
+  it('o dia sem cota (meta 0 e máximo 0, 6.296): ninguém é escalado nele, com a frase do dia; os outros dias seguem, e o dia sem cota não reserva vaga', async () => {
+    const cota = await criarCota('JES', 1);
+    expect((await trocarDias(cota.id, [{ data: dia(19), minimo: 0, maximo: 0 }])).status).toBe(200);
+    expect((await lista()).find((c) => c.id === cota.id)!.dias).toEqual([{ data: dia(19), minimo: 0, maximo: 0 }]);
+    const recusado = await escalarNo(await criar('SEM1'), 'JES', dia(19));
+    expect(recusado.status).toBe(409);
+    expect((await recusado.json()).erro).toBe(`JES está sem cota em ${diaMes(dia(19))}.`);
+    // a cota é de 1 e o dia sem cota não guarda nada: o único militar da cota entra num outro dia
+    expect((await escalarNo(await criar('SEM2'), 'JES', dia(20))).status).toBe(201);
+    await api.pedir('escalante', 'DELETE', `/api/cotas/${cota.id}`);
+  });
+
   it('a reserva: o que resta está guardado para os dias com meta; escalar no próprio dia da meta passa', async () => {
     const cota = await criarCota('JES', 3);
     await trocarDias(cota.id, [{ data: dia(16), minimo: 2 }]);
