@@ -34,7 +34,8 @@ function api(extra: Parameters<typeof simularApi>[0] = {}, cotas: Cota[] = COTAS
     ...extra,
   });
 }
-const linhaDe = async (nome: string) => (await screen.findByText(nome)).closest('tr')!;
+// a cota na lista da esquerda (6.297): o botão tem o nome do serviço, a prioridade e a régua dita em palavras
+const itemDe = (nome: string) => screen.findByRole('button', { name: new RegExp(`^${nome}, prioridade`) });
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -42,9 +43,10 @@ describe('cotas', () => {
   it('lista as cotas do mês com serviço e prioridade, sem a coluna Origem (6.72)', async () => {
     api();
     abrir('/cotas');
-    const jes = await linhaDe('JES');
-    expect(within(jes).getByText('1')).toBeInTheDocument();
-    await linhaDe('PE Seguro');
+    const jes = await itemDe('JES');
+    expect(jes).toHaveTextContent(/^1/);
+    await itemDe('PE Seguro');
+    expect(screen.queryByRole('table')).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Origem' })).toBeNull();
     expect(screen.queryByText('Interna')).toBeNull();
     expect(screen.queryByText('Externa')).toBeNull();
@@ -55,33 +57,30 @@ describe('cotas', () => {
   it('o quadrado e a barra do serviço usam a cor ajustada, a mesma das células', async () => {
     api({}, [cota({ cor: '#3C78D8' })]);
     abrir('/cotas');
-    const jes = await linhaDe('JES');
+    const jes = await itemDe('JES');
     const ajustada = corLegivel('#3C78D8').fundo;
     expect(ajustada).not.toBe('#3C78D8');
     const quadrado = jes.querySelector('span[aria-hidden].size-3') as HTMLElement;
     expect(quadrado.style.backgroundColor).toBe(hexParaRgb(ajustada));
-    const preenchido = within(jes).getByRole('progressbar').firstElementChild as HTMLElement;
+    const preenchido = jes.querySelector('[data-regua-cheio]') as HTMLElement;
     expect(preenchido.style.backgroundColor).toBe(hexParaRgb(ajustada));
   });
 
-  it('barra de progresso com recebidas e distribuídas', async () => {
+  it('a régua da cota diz quantos foram escalados do disponível', async () => {
     api();
     abrir('/cotas');
-    const jes = await linhaDe('JES');
-    const barra = within(jes).getByRole('progressbar');
-    expect(barra).toHaveAttribute('aria-valuenow', '12');
-    expect(barra).toHaveAttribute('aria-valuemax', '30');
-    expect(within(jes).getByText('12 de 30')).toBeInTheDocument();
+    const jes = await itemDe('JES');
+    expect(jes).toHaveAccessibleName('JES, prioridade 1, 12 de 30 escalados, só o total, qualquer dia');
+    expect(jes).toHaveTextContent('12 de 30 escalados');
+    expect((jes.querySelector('[data-regua-cheio]') as HTMLElement).style.width).toBe('40%');
   });
 
-  it('distribuídas acima da cota enchem a barra e avisam', async () => {
+  it('distribuídas acima da cota enchem a régua e avisam', async () => {
     api();
     abrir('/cotas');
-    const pe = await linhaDe('PE Seguro');
-    const barra = within(pe).getByRole('progressbar');
-    expect(barra).toHaveAttribute('aria-valuenow', '10');
-    expect(barra).toHaveAttribute('aria-valuetext', '13 de 10: passou da cota');
-    expect(within(pe).getByText('13 de 10')).toBeInTheDocument();
+    const pe = await itemDe('PE Seguro');
+    expect(pe).toHaveAccessibleName('PE Seguro, prioridade 2, 13 de 10 escalados, só o total, qualquer dia, passou da cota');
+    expect((pe.querySelector('[data-regua-cheio]') as HTMLElement).style.width).toBe('100%');
   });
 
   it('mês sem cotas mostra o convite para adicionar ou copiar', async () => {
@@ -167,53 +166,55 @@ describe('cotas', () => {
       cota({ id: 'c2', servicoId: 'sv-pe', servico: 'PE Seguro', quantidade: 40, distribuidas: 34, prioridade: 2 }),
     ]);
     abrir('/cotas');
-    const jes = await linhaDe('JES');
-    expect(within(jes).getByText('34 de 46')).toBeInTheDocument();
+    const jes = await itemDe('JES');
+    expect(jes).toHaveTextContent('34 de 46 escalados');
     expect(within(jes).getByText('40 do mês + 6 de novembro')).toBeInTheDocument();
-    const barra = within(jes).getByRole('progressbar');
-    expect(barra).toHaveAttribute('aria-valuemax', '46');
-    expect(barra).toHaveAttribute('aria-valuenow', '34');
-    const pe = await linhaDe('PE Seguro');
-    expect(within(pe).getByText('34 de 40')).toBeInTheDocument();
+    expect(jes.querySelector('[data-regua-sobra]')).not.toBeNull();
+    const pe = await itemDe('PE Seguro');
+    expect(pe).toHaveTextContent('34 de 40 escalados');
     expect(within(pe).queryByText(/do mês \+/)).toBeNull();
+    expect(pe.querySelector('[data-regua-sobra]')).toBeNull();
   });
 
-  it('passar do total disponível (e não só da quantidade do mês) enche a barra e avisa', async () => {
+  it('passar do total disponível (e não só da quantidade do mês) enche a régua e avisa', async () => {
     api({}, [cota({ quantidade: 40, distribuidas: 44, sobra: { quantidade: 6, mes: '2026-11' }, disponivel: 46 }), cota({ id: 'c2', servicoId: 'sv-pe', servico: 'PE Seguro', quantidade: 40, distribuidas: 47, disponivel: 46, prioridade: 2 })]);
     abrir('/cotas');
     // 44 de 46: ainda cabe; passar da quantidade de 40 não avisa, porque a sobra vale
-    const jes = await linhaDe('JES');
-    expect(within(jes).getByRole('progressbar')).not.toHaveAttribute('aria-valuetext');
-    expect(within(await linhaDe('PE Seguro')).getByRole('progressbar')).toHaveAttribute('aria-valuetext', '47 de 46: passou da cota');
+    expect(await itemDe('JES')).not.toHaveAccessibleName(/passou da cota/);
+    expect(await itemDe('PE Seguro')).toHaveAccessibleName(/47 de 46 escalados.*passou da cota/);
   });
 
-  it('6.200: o que o mês seguinte já usou da sobra conta na barra, e a linha embaixo explica (a etiqueta nunca vira "passou da cota" por causa disso)', async () => {
+  it('6.200: o que o mês seguinte já usou da sobra conta na régua, e o detalhe explica (nunca vira "passou da cota" por causa disso)', async () => {
     const [aqui, seguinte] = [nomeDoMes(mes), nomeDoMes(somarMeses(mes, 1))];
     api({}, [
       cota({ quantidade: 166, distribuidas: 165, usadaPeloSeguinte: 1 }),
       cota({ id: 'c2', servicoId: 'sv-pe', servico: 'PE Seguro', quantidade: 10, distribuidas: 5, usadaPeloSeguinte: 2, prioridade: 2 }),
     ]);
     abrir('/cotas');
-    const jes = await linhaDe('JES');
-    expect(within(jes).getByText('166 de 166')).toBeInTheDocument();
-    expect(within(jes).getByText(`165 em ${aqui} + 1 usada em ${seguinte}`)).toBeInTheDocument();
-    const barra = within(jes).getByRole('progressbar');
-    expect(barra).toHaveAttribute('aria-valuenow', '166');
-    expect(barra).not.toHaveAttribute('aria-valuetext');
-    const pe = await linhaDe('PE Seguro');
-    expect(within(pe).getByText('7 de 10')).toBeInTheDocument();
-    expect(within(pe).getByText(`5 em ${aqui} + 2 usadas em ${seguinte}`)).toBeInTheDocument();
+    const jes = await itemDe('JES');
+    expect(jes).toHaveTextContent('166 de 166 escalados');
+    expect(jes).not.toHaveAccessibleName(/passou da cota/);
+    // o JES está aberto: o detalhe explica de onde vêm os 166
+    const detalhe = await screen.findByRole('region', { name: 'A cota de JES' });
+    expect(within(detalhe).getByText(`165 em ${aqui} + 1 usada em ${seguinte}`)).toBeInTheDocument();
+    const pe = await itemDe('PE Seguro');
+    expect(pe).toHaveTextContent('7 de 10 escalados');
+    expect(pe).not.toHaveAccessibleName(/passou da cota/);
+    await userEvent.click(pe);
+    expect(within(await screen.findByRole('region', { name: 'A cota de PE Seguro' })).getByText(`5 em ${aqui} + 2 usadas em ${seguinte}`)).toBeInTheDocument();
   });
 
-  it('a linha só da sobra (sem cota no mês) mostra "0 do mês + 6 de dezembro" e não tem editar, remover nem o calendário dos dias', async () => {
+  it('a linha só da sobra (sem cota no mês) mostra o selo "só a sobra" e "0 do mês + 6 de dezembro"; o detalhe é só para ler: sem editar, remover nem os dias', async () => {
     api({}, [cota({ id: null, quantidade: 0, distribuidas: 2, acumula: false, sobra: { quantidade: 6, mes: '2026-12' }, disponivel: 6 })]);
     abrir('/cotas');
-    const linha = await linhaDe('JES');
-    expect(within(linha).getByText('2 de 6')).toBeInTheDocument();
+    const linha = await itemDe('JES');
+    expect(linha).toHaveTextContent('2 de 6 escalados');
     expect(within(linha).getByText('0 do mês + 6 de dezembro')).toBeInTheDocument();
-    expect(within(linha).queryByRole('button', { name: /Editar cota|Remover cota/ })).toBeNull();
-    expect(within(linha).queryByRole('button', { name: /dias/i })).toBeNull();
-    expect(within(linha).getByText('Só o total')).toBeInTheDocument();
+    expect(within(linha).getByText('só a sobra')).toBeInTheDocument();
+    const detalhe = await screen.findByRole('region', { name: 'A cota de JES' });
+    expect(within(detalhe).queryByRole('button', { name: /Editar cota|Remover cota/ })).toBeNull();
+    expect(within(detalhe).queryByRole('button', { name: /dias/i })).toBeNull();
+    expect(within(detalhe).getByText(/Só a sobra de dezembro/)).toBeInTheDocument();
   });
 
   it('adicionar cota vem com "Acumula para o mês seguinte" marcada e manda acumula: true; desmarcada, manda false', async () => {
@@ -361,14 +362,85 @@ describe('cotas', () => {
   });
 });
 
+// 6.297: a lista e o detalhe lado a lado; o endereço guarda o mês e a cota (?mes=aaaa-mm&cota=<servicoId>)
+describe('a lista e o detalhe da cota (6.297)', () => {
+  const buscaDe = (router: ReturnType<typeof abrir>) => router.state.location.search as { mes?: string; cota?: string };
+
+  it('sem cota no endereço, a primeira da lista abre no detalhe, e ela é a marcada com aria-current', async () => {
+    api();
+    abrir('/cotas');
+    expect(await screen.findByRole('region', { name: 'A cota de JES' })).toBeInTheDocument();
+    expect(await itemDe('JES')).toHaveAttribute('aria-current', 'true');
+    expect(await itemDe('PE Seguro')).not.toHaveAttribute('aria-current');
+  });
+
+  it('escolher uma cota na lista muda o endereço para cota=<servicoId> e abre o detalhe dela', async () => {
+    api();
+    const router = abrir('/cotas');
+    await userEvent.click(await itemDe('PE Seguro'));
+    expect(await screen.findByRole('region', { name: 'A cota de PE Seguro' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'A cota de JES' })).toBeNull();
+    expect(buscaDe(router).cota).toBe('sv-pe');
+    expect(await itemDe('PE Seguro')).toHaveAttribute('aria-current', 'true');
+    expect(await itemDe('JES')).not.toHaveAttribute('aria-current');
+  });
+
+  it('abrir o endereço com a cota abre aquela cota', async () => {
+    api();
+    abrir('/cotas?cota=sv-pe');
+    expect(await screen.findByRole('region', { name: 'A cota de PE Seguro' })).toBeInTheDocument();
+  });
+
+  it('o endereço com uma cota que não existe no mês abre a primeira da lista, e nada quebra', async () => {
+    api();
+    abrir('/cotas?cota=sv-que-nao-existe');
+    expect(await screen.findByRole('region', { name: 'A cota de JES' })).toBeInTheDocument();
+    expect(await itemDe('JES')).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('o detalhe tem o título, a prioridade, os números da cota e os botões de editar e remover', async () => {
+    api({}, [cota({ quantidade: 40, distribuidas: 34, sobra: { quantidade: 6, mes: '2026-11' }, disponivel: 46, acumula: false })]);
+    abrir('/cotas');
+    const detalhe = await screen.findByRole('region', { name: 'A cota de JES' });
+    expect(within(detalhe).getByRole('heading', { name: 'JES' })).toBeInTheDocument();
+    expect(within(detalhe).getByText('prioridade 1')).toBeInTheDocument();
+    expect(within(detalhe).getByRole('img', { name: '34 de 46 escalados, 40 do mês + 6 de novembro, só o total, qualquer dia' })).toBeInTheDocument();
+    expect(within(detalhe).getByText('Do mês').nextElementSibling).toHaveTextContent('40');
+    expect(within(detalhe).getByText('Sobra de novembro').nextElementSibling).toHaveTextContent('6');
+    expect(within(detalhe).getByText('Escalados').nextElementSibling).toHaveTextContent('34 de 46');
+    expect(within(detalhe).getByText('Para o mês seguinte').nextElementSibling).toHaveTextContent('não acumula');
+    expect(within(detalhe).getByRole('button', { name: 'Editar cota de JES' })).toBeInTheDocument();
+    expect(within(detalhe).getByRole('button', { name: 'Remover cota de JES' })).toBeInTheDocument();
+  });
+
+  it('trocar o mês grava o mês no endereço e mantém a mesma cota quando ela existe no outro mês', async () => {
+    api();
+    const router = abrir('/cotas?cota=sv-pe');
+    await screen.findByRole('region', { name: 'A cota de PE Seguro' });
+    await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    await waitFor(() => expect(buscaDe(router).mes).toBe(anterior));
+    expect(buscaDe(router).cota).toBe('sv-pe');
+    expect(await screen.findByRole('region', { name: 'A cota de PE Seguro' })).toBeInTheDocument();
+  });
+
+  it('quem só consulta vê a lista e o detalhe, sem editar nem remover', async () => {
+    const eu = { ...EU_EXEMPLO, papeis: [], unidades: [], unidadesSoConsulta: EU_EXEMPLO.unidades };
+    api({ '/api/eu': { status: 200, corpo: eu } });
+    abrir('/cotas');
+    const detalhe = await screen.findByRole('region', { name: 'A cota de JES' });
+    expect(within(detalhe).queryByRole('button', { name: /^(Editar|Remover) cota de/ })).toBeNull();
+    expect(await itemDe('PE Seguro')).toBeInTheDocument();
+  });
+});
+
 describe('os dias da cota (6.72)', () => {
   const COM_DIAS: Cota[] = [cota({ dias: [{ data: `${mes}-05`, minimo: 3, maximo: 6 }] }), COTAS[1]!];
 
-  it('a linha diz se vale só o total ou quantos dias têm meta', async () => {
+  it('a régua diz se vale só o total ou quantos dias têm meta', async () => {
     api({}, COM_DIAS);
     abrir('/cotas');
-    expect(within(await linhaDe('JES')).getByText('1 dia com meta')).toBeInTheDocument();
-    expect(within(await linhaDe('PE Seguro')).getByText('Só o total')).toBeInTheDocument();
+    expect(within(await itemDe('JES')).getByText('metas 3 em 1 dia')).toBeInTheDocument();
+    expect(within(await itemDe('PE Seguro')).getByText('só o total, qualquer dia')).toBeInTheDocument();
   });
 });
 
@@ -705,9 +777,9 @@ describe('as cotas das unidades de baixo (6.202)', () => {
     abrir('/cotas');
     const primeiro = await screen.findByRole('region', { name: '1º PEL' });
     expect(within(primeiro).getByText('Para alterar, entre na 1º PEL.')).toBeInTheDocument();
-    expect(within(primeiro).getByText('5 de 12')).toBeInTheDocument();
+    expect(primeiro).toHaveTextContent('5 de 12 escalados');
     expect(within(primeiro).queryByRole('button')).toBeNull();
-    expect(within(screen.getByRole('region', { name: '2º PEL' })).getByText('8 de 8')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '2º PEL' })).toHaveTextContent('8 de 8 escalados');
     // as da própria unidade seguem com os botões
     expect(screen.getAllByRole('button', { name: /^Editar cota de/ }).length).toBeGreaterThan(0);
   });
@@ -716,7 +788,7 @@ describe('as cotas das unidades de baixo (6.202)', () => {
     const eu = { ...EU_EXEMPLO, papeis: [], unidades: [], unidadesSoConsulta: EU_EXEMPLO.unidades };
     const f = api({ '/api/eu': { status: 200, corpo: eu }, 'GET /api/unidades/u-1sb/cotas/abaixo': { status: 403, corpo: { erro: 'Você não tem nível de acesso nesta unidade.' } } });
     abrir('/cotas');
-    await linhaDe('JES');
+    await itemDe('JES');
     expect(chamadasA(f, 'GET /api/unidades/u-1sb/cotas/abaixo')).toBe(0);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Adicionar cota' })).toBeNull();
@@ -725,7 +797,7 @@ describe('as cotas das unidades de baixo (6.202)', () => {
   it('a unidade sem unidades abaixo mostra a tela como hoje', async () => {
     api();
     abrir('/cotas');
-    await linhaDe('JES');
+    await itemDe('JES');
     expect(screen.queryByRole('region', { name: /PEL/ })).toBeNull();
     expect(screen.queryByText(/Para alterar, entre na/)).toBeNull();
   });

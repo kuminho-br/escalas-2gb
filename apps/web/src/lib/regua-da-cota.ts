@@ -50,3 +50,9 @@ export function textosDaRegua(m: MedidasDaRegua): { escalados: string; origem: s
     metas,
   };
 }
+
+/** A régua dita para o leitor de tela: as três frases juntas, com o aviso quando passou do disponível. */
+export function rotuloDaRegua(m: MedidasDaRegua): string {
+  const t = textosDaRegua(m);
+  return [t.escalados, t.origem, t.metas].filter(Boolean).join(', ') + (m.escalados > m.disponivel ? ', passou da cota' : '');
+}

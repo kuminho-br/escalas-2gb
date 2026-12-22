@@ -2,19 +2,19 @@ import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { mesPorExtenso, nomeDoMes, somarMeses, type Cota, Mes } from 'contratos';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { mesPorExtenso, somarMeses, type Cota, Mes } from 'contratos';
+import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { mensagemComCampo, mensagemDe } from '@/api/cliente';
 import { atualizarCotas, consultaCotas, consultaCotasAbaixo, copiarCotas, criarCota, editarCota, removerCota } from '@/api/cotas';
 import { consultaServicos } from '@/api/servicos';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
-import { CalendarioDaCota } from '@/componentes/cotas/CalendarioDaCota';
+import { DetalheDaCota } from '@/componentes/cotas/DetalheDaCota';
 import { ExportarCotas } from '@/componentes/cotas/ExportarCotas';
+import { ItemDaCota, ListaDasCotas } from '@/componentes/cotas/ListaDasCotas';
+import { PerguntaDeDescarte } from '@/componentes/cotas/PerguntaDeDescarte';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
-import { QuadradoDaCor } from '@/componentes/QuadradoDaCor';
-import { corLegivel } from '@/lib/cores';
 import { Selecao } from '@/componentes/Selecao';
 import { useDescartarDigitado } from '@/componentes/DescartarDigitado';
 import { Button } from '@/componentes/ui/button';
@@ -22,6 +22,7 @@ import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
+import { useLarguraDe } from '@/lib/use-largura';
 import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { mesAtual } from '@/lib/meses';
 import { Moldura } from '@/componentes/Moldura';
@@ -29,10 +30,18 @@ import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Vazio } from '@/componentes/resposta/Vazio';
+import { cn } from '@/lib/utils';
+
+/** Abaixo desta largura (da própria tela, e não da janela) a lista e a cota viram duas telas; abaixo da média, a lista estreita. */
+const LARGURA_DO_CELULAR = 760;
+const LARGURA_MEDIA = 1100;
 
 export const Route = createFileRoute('/_app/cotas')({
-  // o "Cotas do mês" do Painel do mês abre no mês que se estava vendo (6.139)
-  validateSearch: (s: Record<string, unknown>): { mes?: string } => ({ mes: typeof s.mes === 'string' && Mes.safeParse(s.mes).success ? s.mes : undefined }),
+  // o "Cotas do mês" do Painel do mês abre no mês que se estava vendo (6.139); a cota aberta é o serviço (6.297), para a mesma cota continuar aberta ao trocar de mês
+  validateSearch: (s: Record<string, unknown>): { mes?: string; cota?: string } => ({
+    mes: typeof s.mes === 'string' && Mes.safeParse(s.mes).success ? s.mes : undefined,
+    cota: typeof s.cota === 'string' && s.cota !== '' ? s.cota : undefined,
+  }),
   component: Cotas,
 });
 
@@ -43,9 +52,10 @@ function Cotas() {
   const travado = useTravadoPor(eu.unidade.id, 'cotas');
   const soConsulta = eu.soConsulta || travado !== null;
   const queryClient = useQueryClient();
-  // abre no último mês visto, como a Escala do mês (6.207); o mês do endereço vence
+  // abre no último mês visto, como a Escala do mês (6.207); o mês do endereço vence. O mês e a cota ficam no endereço (6.297)
   const busca = Route.useSearch();
-  const [mes, setMes] = useState(() => busca.mes ?? mesLembrado() ?? mesAtual());
+  const navigate = Route.useNavigate();
+  const mes = busca.mes ?? mesLembrado() ?? mesAtual();
   const cotas = useQuery(consultaCotas(eu.unidade.id, mes));
   // 6.202: as das unidades de baixo, só para ver; pedem o nível nesta unidade (na só de consulta, nem se pedem)
   const abaixo = useQuery({ ...consultaCotasAbaixo(eu.unidade.id, mes), enabled: !eu.soConsulta });
@@ -53,6 +63,33 @@ function Cotas() {
   const avisar = useAviso();
   const confirmar = useConfirmar();
   const anterior = somarMeses(mes, -1);
+  const [refDaLargura, largura] = useLarguraDe<HTMLDivElement>();
+  // sem medida (o primeiro desenho, ou o teste sem layout) vale a tela larga
+  const estreita = largura !== null && largura < LARGURA_DO_CELULAR;
+  const media = largura !== null && largura < LARGURA_MEDIA;
+
+  // a cota aberta: a do endereço, se existe neste mês; senão, no computador, a primeira da lista; no celular, nenhuma (abre a lista)
+  const doMes = cotas.data ?? [];
+  const escolhida = doMes.find((c) => c.servicoId === busca.cota) ?? (estreita ? undefined : doMes[0]);
+
+  // com mudanças nos dias da cota aberta, trocar de cota, de mês ou voltar à lista pergunta antes (a janela da pergunta é a da página)
+  const [temMudancas, setTemMudancas] = useState(false);
+  const [perguntando, setPerguntando] = useState<{ fazer: () => void } | null>(null);
+  const [campoDoMes, setCampoDoMes] = useState(0);
+  function pedirTroca(fazer: () => void) {
+    if (temMudancas) setPerguntando({ fazer });
+    else fazer();
+  }
+  const abrirCota = (servicoId: string | undefined) => void navigate({ search: (s) => ({ ...s, cota: servicoId }) });
+  const escolherCota = (servicoId: string) => {
+    if (servicoId === escolhida?.servicoId) return;
+    pedirTroca(() => abrirCota(servicoId));
+  };
+  const trocarMes = (m: string) =>
+    pedirTroca(() => {
+      lembrarMes(m);
+      void navigate({ search: (s) => ({ ...s, mes: m }) });
+    });
 
   const { salvando: copiando, travar } = useTrava();
   // travada: dois cliques seguidos mandam um pedido só, e o botão fica apagado enquanto copia
@@ -89,6 +126,12 @@ function Cotas() {
       titulo="Cotas"
       ajuda="cotas"
       aviso={<AvisoDeTrava assunto="cotas" unidadeId={eu.unidade.id} />}
+      contexto={
+        <>
+          <Label htmlFor="cotas-mes" className="sr-only">Mês</Label>
+          <CampoDeMes key={campoDoMes} id="cotas-mes" valor={mes} aoMudar={trocarMes} />
+        </>
+      }
       acaoPrincipal={
         <div className="flex flex-wrap gap-2">
           {!soConsulta && (
@@ -108,43 +151,50 @@ function Cotas() {
         </div>
       }
     >
-
-      <div className="rounded-xl border border-linha bg-superficie">
-        <div className="flex flex-wrap items-end gap-4 border-b border-linha p-4">
-          <div className="grid gap-1.5">
-            <Label htmlFor="cotas-mes">Mês</Label>
-            <CampoDeMes id="cotas-mes" valor={mes} aoMudar={(m) => { lembrarMes(m); setMes(m); }} />
-          </div>
-          {/* o destino é de quem grava (adicionar e copiar); na consulta não há nada para gravar */}
-          {!soConsulta && <p className="pb-2 text-sm text-apagado">Destino: {eu.unidade.sigla}</p>}
-        </div>
-
-        {cotas.isPending && <Espera className="p-4" />}
-        {cotas.error && <p role="alert" className="p-4 text-alerta">{mensagemDe(cotas.error)}</p>}
+      <div ref={refDaLargura} className="grid gap-4">
+        {cotas.isPending && <Espera />}
+        {cotas.error && <p role="alert" className="text-alerta">{mensagemDe(cotas.error)}</p>}
         {cotas.data && cotas.data.length === 0 && (
-          <div className="px-4">
-            <Vazio titulo={`Nenhuma cota em ${mesPorExtenso(mes)}`} frase={soConsulta ? 'Não há cotas neste mês.' : 'Adicione uma cota ou copie as do mês anterior, pelos botões do alto.'} />
-          </div>
+          <Vazio titulo={`Nenhuma cota em ${mesPorExtenso(mes)}`} frase={soConsulta ? 'Não há cotas neste mês.' : 'Adicione uma cota ou copie as do mês anterior, pelos botões do alto.'} />
         )}
         {cotas.data && cotas.data.length > 0 && (
-          <div className="overflow-x-auto">
-            <TabelaDeCotas cotas={cotas.data} comAcoes={!soConsulta} aoEditar={(c) => setDialogo({ cota: c })} aoRemover={(c) => void remover(c)} unidadeId={soConsulta ? undefined : eu.unidade.id} />
+          <div className={cn('grid items-start gap-4', estreita ? 'grid-cols-1' : media ? 'grid-cols-[minmax(16rem,18.75rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(18.75rem,23.75rem)_minmax(0,1fr)]')}>
+            {(!estreita || !escolhida) && (
+              <ListaDasCotas cotas={cotas.data} escolhida={escolhida?.servicoId ?? null} aoEscolher={escolherCota} mes={mes} destino={soConsulta ? undefined : eu.unidade.sigla} />
+            )}
+            {escolhida && (
+              <DetalheDaCota
+                key={`${mes}|${escolhida.servicoId}`}
+                cota={escolhida}
+                unidadeId={eu.unidade.id}
+                soLeitura={soConsulta}
+                estreita={estreita}
+                aoEditar={() => setDialogo({ cota: escolhida })}
+                aoRemover={() => escolhida.id !== null && void remover(escolhida as Cota & { id: string })}
+                aoVoltar={() => pedirTroca(() => abrirCota(undefined))}
+                aoMudarMudancas={setTemMudancas}
+              />
+            )}
           </div>
         )}
-      </div>
 
-      {abaixo.error && <p role="alert" className="mt-4 text-alerta">{mensagemDe(abaixo.error)}</p>}
-      {abaixo.data?.map((u) => (
-        <section key={u.unidadeId} aria-labelledby={`cotas-de-${u.unidadeId}`} className="mt-4 rounded-xl border border-linha bg-superficie">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-linha px-4 py-3">
-            <h2 id={`cotas-de-${u.unidadeId}`} className="font-cond text-bloco font-semibold">{u.sigla}</h2>
-            <p className="text-sm text-apagado">{`Para alterar, entre na ${u.sigla}.`}</p>
-          </div>
-          <div className="overflow-x-auto">
-            <TabelaDeCotas cotas={u.cotas} comAcoes={false} />
-          </div>
-        </section>
-      ))}
+        {abaixo.error && <p role="alert" className="text-alerta">{mensagemDe(abaixo.error)}</p>}
+        {abaixo.data?.map((u) => (
+          <section key={u.unidadeId} aria-labelledby={`cotas-de-${u.unidadeId}`} className="rounded-superficie border border-linha bg-superficie">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-linha px-4 py-3">
+              <h2 id={`cotas-de-${u.unidadeId}`} className="font-cond text-bloco font-semibold">{u.sigla}</h2>
+              <p className="text-sm text-apagado">{`Para alterar, entre na ${u.sigla}.`}</p>
+            </div>
+            <ul>
+              {u.cotas.map((c) => (
+                <li key={c.id ?? `sobra-${c.servicoId}`}>
+                  <ItemDaCota cota={c} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
 
       {dialogo && (
         <CotaDialogo
@@ -156,103 +206,23 @@ function Cotas() {
           aoFechar={() => setDialogo(null)}
         />
       )}
-    </Moldura>
-  );
-}
-
-/** A tabela das cotas de uma unidade: a própria, com os botões de quem grava, e as das unidades de baixo, só para ver (6.202). */
-function TabelaDeCotas({ cotas, comAcoes, aoEditar, aoRemover, unidadeId }: { cotas: Cota[]; comAcoes: boolean; aoEditar?: (c: Cota) => void; aoRemover?: (c: Cota & { id: string }) => void; unidadeId?: string }) {
-  return (
-    <table className="w-full min-w-max text-sm">
-      <thead>
-        <tr className="border-b border-linha text-left text-xs text-apagado">
-          <th className="px-4 py-2 font-normal">Prioridade</th>
-          <th className="px-4 py-2 font-normal">Serviço</th>
-          <th className="px-4 py-2 font-normal">Distribuídas</th>
-          <th className="px-4 py-2 font-normal">Dias</th>
-          {comAcoes && <th className="px-4 py-2" />}
-        </tr>
-      </thead>
-      <tbody>
-        {cotas.map((c) => (
-          <LinhaCota
-            key={c.id ?? `sobra-${c.servicoId}`}
-            c={c}
-            comAcoes={comAcoes}
-            aoEditar={!comAcoes || c.id === null || !aoEditar ? undefined : () => aoEditar(c)}
-            aoRemover={!comAcoes || c.id === null || !aoRemover ? undefined : () => aoRemover(c as Cota & { id: string })}
-            unidadeId={unidadeId}
-          />
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-/**
- * Uma cota do mês. `comAcoes`: a tabela tem a coluna dos botões (quem grava); a linha só da sobra (sem `id`, 6.178) deixa a célula vazia, sem editar, remover nem o calendário dos dias. A barra e o
- * "34 de 46" contam pelo total disponível (a recebida mais a sobra do mês anterior), e a separação ("40 do mês + 6 de novembro") vem embaixo quando há sobra.
- */
-function LinhaCota({ c, comAcoes, aoEditar, aoRemover, unidadeId }: { c: Cota; comAcoes: boolean; aoEditar?: () => void; aoRemover?: () => void; /** só quem grava (fora da consulta) tem o calendário dos dias */ unidadeId?: string }) {
-  const passou = c.distribuidas > c.disponivel;
-  // 6.200: a sobra que o mês seguinte já usou não resta mais aqui: conta na barra, e a linha de baixo separa
-  const usadas = c.distribuidas + c.usadaPeloSeguinte;
-  const nome = c.servico;
-  return (
-    <tr className="border-b border-linha/60 last:border-0">
-      <td className="px-4 py-2.5 font-cond text-base font-semibold">{c.prioridade}</td>
-      <td className="px-4 py-2.5">
-        <span className="flex items-center gap-2">
-          <QuadradoDaCor cor={c.cor} ajustada />
-          <span className="font-medium">{c.servico}</span>
-        </span>
-      </td>
-      <td className="px-4 py-2.5">
-        <div className="grid gap-1">
-          <div className="flex items-center gap-3">
-            <div
-              role="progressbar"
-              aria-label={`Distribuídas de ${c.servico}`}
-              aria-valuemin={0}
-              aria-valuemax={c.disponivel}
-              aria-valuenow={Math.min(usadas, c.disponivel)}
-              aria-valuetext={passou ? `${c.distribuidas} de ${c.disponivel}: passou da cota` : undefined}
-              className="h-2 w-40 overflow-hidden rounded-full bg-fundo"
-            >
-              <div
-                className={passou ? 'h-full bg-alerta' : 'h-full'}
-                style={{ width: `${Math.min(100, (usadas / c.disponivel) * 100)}%`, backgroundColor: passou ? undefined : corLegivel(c.cor).fundo }}
-              />
-            </div>
-            <span className={passou ? 'font-medium text-alerta' : ''}>{usadas} de {c.disponivel}</span>
-          </div>
-          {c.sobra && <span className="text-apoio text-apagado">{`${c.quantidade} do mês + ${c.sobra.quantidade} de ${nomeDoMes(c.sobra.mes)}`}</span>}
-          {c.usadaPeloSeguinte > 0 && (
-            <span className="text-apoio text-apagado">{`${c.distribuidas} em ${nomeDoMes(c.mes)} + ${c.usadaPeloSeguinte} ${c.usadaPeloSeguinte === 1 ? 'usada' : 'usadas'} em ${nomeDoMes(somarMeses(c.mes, 1))}`}</span>
-          )}
-        </div>
-      </td>
-      <td className="px-4 py-2.5">
-        <div className="flex items-center gap-3">
-          <span className="text-apagado">{c.dias.length === 0 ? 'Só o total' : `${c.dias.length} ${c.dias.length === 1 ? 'dia' : 'dias'} com meta`}</span>
-          {unidadeId && c.id !== null && <CalendarioDaCota unidadeId={unidadeId} cota={c as Cota & { id: string }} />}
-        </div>
-      </td>
-      {comAcoes && (
-        <td className="px-4 py-2.5">
-          {aoEditar && aoRemover && (
-            <span className="flex justify-end gap-1">
-              <Button type="button" size="icon" variant="discreto" aria-label={`Editar cota de ${nome}`} onClick={aoEditar}>
-                <Pencil aria-hidden />
-              </Button>
-              <Button type="button" size="icon" variant="discreto" aria-label={`Remover cota de ${nome}`} onClick={aoRemover}>
-                <Trash2 aria-hidden />
-              </Button>
-            </span>
-          )}
-        </td>
+      {perguntando && (
+        <PerguntaDeDescarte
+          servico={escolhida?.servico ?? ''}
+          aoContinuar={() => {
+            setPerguntando(null);
+            // o campo do mês pode ter ficado no mês que se tentou: volta ao da tela
+            setCampoDoMes((n) => n + 1);
+          }}
+          aoDescartar={() => {
+            const { fazer } = perguntando;
+            setPerguntando(null);
+            setTemMudancas(false);
+            fazer();
+          }}
+        />
       )}
-    </tr>
+    </Moldura>
   );
 }
 
