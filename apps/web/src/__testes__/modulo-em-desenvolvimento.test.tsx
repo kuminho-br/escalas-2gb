@@ -20,7 +20,7 @@ const PERFIS = [
   { perfilId: 'p-gestor', nome: 'Gestor de teste', nivel: 'gestor', unidade: '2º GB' },
   { perfilId: 'p-mil', nome: 'Militar de teste', nivel: 'militar', unidade: '1ª SB' },
 ];
-const VAZIAS = { vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, deServicoHoje: null };
+const VAZIAS = { vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, registraNaLotacao: null };
 const urlDe = (e: RequestInfo | URL) => (typeof e === 'string' ? e : e instanceof URL ? e.href : e.url);
 const chamadas = (f: ReturnType<typeof simularApi>) => f.mock.calls.map(([e, init]) => ({ caminho: new URL(urlDe(e), 'http://localhost').pathname, metodo: (init?.method ?? 'GET').toUpperCase(), cabecalhos: (init?.headers ?? {}) as Record<string, string> }));
 /** Os pedidos ao Laboratório e às rotas dos módulos em desenvolvimento (o ponto 9: o comum não faz nenhum). */

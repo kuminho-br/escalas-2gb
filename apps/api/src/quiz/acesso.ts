@@ -1,8 +1,8 @@
-// Quem faz o quê no quiz (6.118): o acervo é de quem cuida da Instrução da unidade (o nível de acesso ou a competência); ver os baralhos para conduzir, também quem pode registrar a instrução do
-// dia (a regra da 6.88).
+// Quem faz o quê no quiz (6.118): o acervo é de quem cuida da Instrução da unidade (o nível de acesso ou a competência); ver os baralhos para conduzir, também o gestor e quem está de serviço no dia (a regra da 6.88). Desde a 6.284 registrar a instrução é de toda a unidade,
+// mas conduzir a sala segue de quem está de serviço.
 import { podeNoAssunto, unidadeAtualDoMilitar } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
-import { podeRegistrar } from '../instrucoes/aplicacao.ts';
+import { gestorOuDeServico } from '../instrucoes/aplicacao.ts';
 
 export const MSG_SEM_INSTRUCAO = 'Você não cuida da Instrução desta unidade.';
 export const MSG_SEM_UNIDADE = 'Escolha a unidade.';
@@ -21,7 +21,7 @@ export async function unidadeDaPessoa(c: Consulta, usuarioId: string, pedida: st
 
 export const cuidaDaInstrucao = (c: Consulta, usuarioId: string, unidadeId: string, hoje: string) => podeNoAssunto(c, usuarioId, 'instrucao', { unidadeId }, hoje);
 
-/** Conduzir (e ver os baralhos para escolher): quem cuida da Instrução, ou quem pode registrar a instrução do dia. */
+/** Conduzir (e ver os baralhos para escolher): quem cuida da Instrução, o gestor ou quem está de serviço no dia. */
 export async function podeConduzir(c: Consulta, usuarioId: string, unidadeId: string, hoje: string): Promise<boolean> {
-  return (await cuidaDaInstrucao(c, usuarioId, unidadeId, hoje)) || podeRegistrar(c, unidadeId, hoje, usuarioId);
+  return (await cuidaDaInstrucao(c, usuarioId, unidadeId, hoje)) || gestorOuDeServico(c, unidadeId, hoje, usuarioId);
 }

@@ -113,7 +113,7 @@ describe('gerar pré-escala', () => {
   });
 
   it('sem a função do adjunto, a linha não aparece: o aviso da API já diz (6.163)', async () => {
-    const SEM = 'Sem a função do adjunto de dia no cadastro das Instruções: ninguém foi posto nela.';
+    const SEM = 'Sem a função do adjunto de dia nas Configurações da escala: ninguém foi posto nela.';
     api(previa({ adjuntos: 0, funcaoDoAdjunto: null, avisos: [SEM] }));
     const d = await abrirDialogo();
     expect(await within(d).findByText(SEM)).toBeInTheDocument();

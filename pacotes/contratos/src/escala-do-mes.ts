@@ -247,8 +247,8 @@ export const MSG_BLOCO_DE_PJES = 'PJES seguidos passam de 24h';
  * a frase nunca diz "adjunto" fixo. `militar` e `adjunto` vêm com o posto ("CB Lima").
  */
 export const avisoMaisAntigoQueOAdjunto = (militar: string, funcao: string, adjunto: string): string => `${militar} é mais antigo que o ${funcao.toLowerCase()} (${adjunto}).`;
-/** A pré-escala sem a função do adjunto no cadastro das Instruções (nem na unidade nem nas de cima): ninguém é posto nela (6.163). */
-export const SEM_FUNCAO_DO_ADJUNTO = 'Sem a função do adjunto de dia no cadastro das Instruções: ninguém foi posto nela.';
+/** A pré-escala sem a função do adjunto nas Configurações da escala (nem na unidade nem nas de cima): ninguém é posto nela (6.163). */
+export const SEM_FUNCAO_DO_ADJUNTO = 'Sem a função do adjunto de dia nas Configurações da escala: ninguém foi posto nela.';
 /** A pré-escala com a função cadastrada, mas sem nenhuma guarnição da escala que a tenha na composição: ninguém é posto nela (6.163). */
 export const nenhumaGuarnicaoComAFuncao = (funcao: string): string => `Nenhuma guarnição desta escala tem a função ${funcao.toLowerCase()}: ninguém foi posto nela.`;
 /** Os dias em que a vaga do adjunto, coberta pela guarnição, ainda ficou vazia depois da pré-escala: ninguém do Pronto no turno, ou ninguém que caiba nela (6.163). */

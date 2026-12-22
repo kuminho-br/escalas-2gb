@@ -171,7 +171,7 @@ describe('o cronograma (6.88)', () => {
     expect((await minhas(soldado)).proximas.map((x) => x.titulo)).toEqual(['Semana que vem']);
     expect(doGb.id).not.toBe(daSb.id);
     // quem não tem lotação não vê nada
-    expect(await (await api.pedir('semPapel', 'GET', '/api/minhas-instrucoes')).json()).toEqual({ vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, deServicoHoje: null });
+    expect(await (await api.pedir('semPapel', 'GET', '/api/minhas-instrucoes')).json()).toEqual({ vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, registraNaLotacao: null });
   });
 
   it('Li o material e Desfazer', async () => {
@@ -201,23 +201,5 @@ describe('o cronograma (6.88)', () => {
     const linha = (await api.banco.query<{ pelo_proprio: boolean; registrada_por: string }>('select pelo_proprio, registrada_por from instrucao_leitura where instrucao_id = $1 and militar_id = $2', [i.id, soldado.militarId])).rows[0]!;
     expect(linha).toEqual({ pelo_proprio: false, registrada_por: api.usuarios.gestorGb });
     expect((await minhas(soldado)).vigentes[0]).toMatchObject({ lidaPorMim: true });
-  });
-
-  it('a função do adjunto é herdada da unidade de cima', async () => {
-    const a = await inserir(api.banco, 'funcao', { unidade_id: api.ids.gb, nome: 'Adjunto de dia' });
-    const b = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Adjunto da seção' });
-    expect(await (await api.pedir('gestorGb', 'GET', `${secao()}/instrucoes/config`)).json()).toEqual({ funcaoAdjuntoId: null, propria: null, daUnidade: null });
-    expect((await api.pedir('gestorGb', 'PUT', `/api/unidades/${api.ids.gb}/instrucoes/config`, { funcaoAdjuntoId: a })).status).toBe(200);
-    expect(await (await api.pedir('gestorGb', 'GET', `${secao()}/instrucoes/config`)).json()).toEqual({ funcaoAdjuntoId: a, propria: null, daUnidade: { id: api.ids.gb, sigla: '2º GB' } });
-    // a 1ª SB escolhe a dela: vale a própria
-    expect((await api.pedir('gestorGb', 'PUT', `${secao()}/instrucoes/config`, { funcaoAdjuntoId: b })).status).toBe(200);
-    expect(await (await api.pedir('gestorGb', 'GET', `${secao()}/instrucoes/config`)).json()).toEqual({ funcaoAdjuntoId: b, propria: b, daUnidade: { id: api.ids.secao, sigla: '1ª SB' } });
-    // tirar a própria volta à de cima; função de outra unidade ou que não existe é recusada; escalante não muda
-    expect((await api.pedir('gestorGb', 'PUT', `${secao()}/instrucoes/config`, { funcaoAdjuntoId: null })).status).toBe(200);
-    expect((await (await api.pedir('gestorGb', 'GET', `${secao()}/instrucoes/config`)).json() as { funcaoAdjuntoId: string }).funcaoAdjuntoId).toBe(a);
-    const deOutra = await inserir(api.banco, 'funcao', { unidade_id: outra, nome: 'Adjunto da 8ª' });
-    expect((await api.pedir('gestorGb', 'PUT', `${secao()}/instrucoes/config`, { funcaoAdjuntoId: deOutra })).status).toBe(400);
-    expect((await api.pedir('escalante', 'PUT', `${secao()}/instrucoes/config`, { funcaoAdjuntoId: a })).status).toBe(403);
-    expect((await api.pedir('escalante', 'GET', `${secao()}/instrucoes/config`)).status).toBe(403);
   });
 });

@@ -147,7 +147,7 @@ describe('Gerar PDF no Efetivo por dia', () => {
   it('quem só consulta não vê o botão', async () => {
     api(SO_CONSULTA);
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await screen.findByText('Meta do dia: nenhuma guarnição');
+    await screen.findByRole('button', { name: 'Meta do dia' });
     expect(screen.queryByRole('button', { name: 'Gerar PDF' })).toBeNull();
   });
 });

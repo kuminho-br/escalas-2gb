@@ -213,6 +213,7 @@
 | [2026-12-16-fase6-231-grade-duas-permutas-no-dia.md](2026-12-16-fase6-231-grade-duas-permutas-no-dia.md) | 6.231: Grade, duas permutas no mesmo dia | PLANEJAMENTO | em produção (#743) |
 | [2026-12-16-fase6-232-confeccao-abre-no-efetivo-do-dia.md](2026-12-16-fase6-232-confeccao-abre-no-efetivo-do-dia.md) | 6.232: a Confecção abre no Efetivo do dia | PLANEJAMENTO | em produção (#745) |
 | [2026-12-16-fase6-233-relatorio-da-enquete-em-pdf.md](2026-12-16-fase6-233-relatorio-da-enquete-em-pdf.md) | 6.233: o relatório da enquete em PDF | PLANEJAMENTO | em produção (#747) |
+| [2026-12-20-fase6-284-adjunto-fora-das-instrucoes.md](2026-12-20-fase6-284-adjunto-fora-das-instrucoes.md) | 6.284: o adjunto fora das Instruções | PLANEJAMENTO | em produção (#) |
 | [2026-12-12-fase6-176-acabamentos-da-pipeline.md](2026-12-12-fase6-176-acabamentos-da-pipeline.md) | 6.176: os acabamentos da pipeline de 11 e 12/12 (o âmbar das permutas, o PDF com a aba bloqueada, a pesquisa guardada, a Gestão à vista guardada, o contorno do Em choque e dois testes) | PLANEJAMENTO | em produção (#632) |
 | [2026-12-12-fase6-177-codigo-vale-7-dias.md](2026-12-12-fase6-177-codigo-vale-7-dias.md) | 6.177: o código de acesso vale 7 dias, até 3 vivos por militar, e as tentativas contam por militar (migração 0096) | PLANEJAMENTO | em produção (#624) |
 | [2026-12-10-fase6-163-1-resto-do-adjunto.md](2026-12-10-fase6-163-1-resto-do-adjunto.md) | 6.163.1: o aviso do graduado de dia com menos consultas, também no serviço sem escala, e o teste do lote | PLANEJAMENTO | em produção (#597) |
@@ -233,8 +234,11 @@
 | [2026-12-08-fase6-141-oficiais-no-ciclo.md](2026-12-08-fase6-141-oficiais-no-ciclo.md) | 6.141: a escala dos oficiais no ciclo das escalas | PLANEJAMENTO | em produção (#536) |
 | [2026-12-08-fase6-140-1-minha-escala-e-permuta.md](2026-12-08-fase6-140-1-minha-escala-e-permuta.md) | 6.140.1: a Minha escala refeita e o botão "Permuta" (item 157) | PLANEJAMENTO | em produção (#530) |
 | [2026-12-08-fase6-140-2-mural-de-permutas.md](2026-12-08-fase6-140-2-mural-de-permutas.md) | 6.140.2: o mural de ofertas de permuta (item 157) | PLANEJAMENTO | em produção (#532, migração 0087) |
+| [2026-12-21-fase6-289-quem-marcou-ao-segurar.md](2026-12-21-fase6-289-quem-marcou-ao-segurar.md) | 6.289: o Voluntariado no celular, segurar o dedo no bloco mostra quem marcou (item 250) | PLANEJAMENTO | em produção (#) |
 | [2026-12-08-fase6-140-3-minha-escala-ao-toque.md](2026-12-08-fase6-140-3-minha-escala-ao-toque.md) | 6.140.3: a Minha escala ao toque (item 157) | PLANEJAMENTO | em produção (#534) |
 | [2026-12-07-fase6-139-painel-do-mes.md](2026-12-07-fase6-139-painel-do-mes.md) | 6.139: o Painel do mês das escalas e "Efetivo do dia" | PLANEJAMENTO | em produção (#524) |
+| [2026-12-21-fase6-288-quiz-so-quem-passou-pergunta.md](2026-12-21-fase6-288-quiz-so-quem-passou-pergunta.md) | 6.288: o Quiz, só quem passou uma pergunta na sala fica impedido de competir (item 249; migração 0124) | PLANEJAMENTO | em produção (#) |
 | [2026-12-07-fase6-136-proximo-servico-e-encaixe.md](2026-12-07-fase6-136-proximo-servico-e-encaixe.md) | 6.136: o detalhe do próximo serviço e o encaixe ao arrastar, com som e vibração (itens 150 e 155) | DESENVOLVIMENTO | em produção (#520) |
 | [2026-12-07-fase6-137-enquete-e-laboratorio.md](2026-12-07-fase6-137-enquete-e-laboratorio.md) | 6.137: os candidatos da enquete por antiguidade e a faixa do Laboratório (itens 151 e 31) | DESENVOLVIMENTO | em produção (#507) |
+| [2026-12-21-fase6-287-efetivo-do-dia-ajustes.md](2026-12-21-fase6-287-efetivo-do-dia-ajustes.md) | 6.287: o Efetivo do dia, as placas que não quebram, os atalhos do dia e o alto da tela mais enxuto (itens 245 a 248) | PLANEJAMENTO | em produção (#) |
 | [2026-11-16-roadmap-historico.md](2026-11-16-roadmap-historico.md) | O histórico do roadmap: as fases concluídas e as entregas da fase 6 já em produção | PLANEJAMENTO | em uso |
