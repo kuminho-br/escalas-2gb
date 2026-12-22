@@ -233,6 +233,7 @@
 | [2026-12-08-fase6-141-oficiais-no-ciclo.md](2026-12-08-fase6-141-oficiais-no-ciclo.md) | 6.141: a escala dos oficiais no ciclo das escalas | PLANEJAMENTO | em produção (#536) |
 | [2026-12-08-fase6-140-1-minha-escala-e-permuta.md](2026-12-08-fase6-140-1-minha-escala-e-permuta.md) | 6.140.1: a Minha escala refeita e o botão "Permuta" (item 157) | PLANEJAMENTO | em produção (#530) |
 | [2026-12-08-fase6-140-2-mural-de-permutas.md](2026-12-08-fase6-140-2-mural-de-permutas.md) | 6.140.2: o mural de ofertas de permuta (item 157) | PLANEJAMENTO | em produção (#532, migração 0087) |
+| [2026-12-21-fase6-289-quem-marcou-ao-segurar.md](2026-12-21-fase6-289-quem-marcou-ao-segurar.md) | 6.289: o Voluntariado no celular, segurar o dedo no bloco mostra quem marcou (item 250) | PLANEJAMENTO | em produção (#) |
 | [2026-12-08-fase6-140-3-minha-escala-ao-toque.md](2026-12-08-fase6-140-3-minha-escala-ao-toque.md) | 6.140.3: a Minha escala ao toque (item 157) | PLANEJAMENTO | em produção (#534) |
 | [2026-12-07-fase6-139-painel-do-mes.md](2026-12-07-fase6-139-painel-do-mes.md) | 6.139: o Painel do mês das escalas e "Efetivo do dia" | PLANEJAMENTO | em produção (#524) |
 | [2026-12-21-fase6-288-quiz-so-quem-passou-pergunta.md](2026-12-21-fase6-288-quiz-so-quem-passou-pergunta.md) | 6.288: o Quiz, só quem passou uma pergunta na sala fica impedido de competir (item 249; migração 0124) | PLANEJAMENTO | em produção (#) |
