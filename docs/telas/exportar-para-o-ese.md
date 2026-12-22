@@ -10,19 +10,21 @@ Para quem escala. Vale a partir da prévia da escala (o rascunho não exporta). 
 ## Exportar
 
 1. Na **Escala do mês**, abra a escala e o mês e aperte **Exportar para o ESE**.
-2. Escolha **Só a diferença** (o que mudou desde a última exportação) ou **Completa**. Na primeira vez, é a completa. Deixe o **Modo ensaio** ligado.
-3. Leia a **conferência**: quantos militares vão e em quantos blocos, o que fica de fora e por quê, e o que falta marcar (cada item tem o link **Marcar** para o cadastro).
-4. Aperte **Gerar o script** e **Copiar o script**.
-5. No ESE, abra a tela de **Inclusão**, aperte F12, abra a aba **Console**, digite `permitir colar` (só na primeira vez) e aperte Enter, cole o script e aperte Enter.
-6. O ensaio preenche o primeiro bloco, confere a tela "Confirmar Inclusão" e para sem gravar (ele leva só o primeiro bloco e não grava nada no sistema). Estando tudo certo, **recarregue a tela de Inclusão (F5)**, volte à janela, desligue o modo ensaio, gere de novo e cole outra vez: o script lança os blocos, um por um.
+2. Escolha **Só a diferença** (o que mudou desde a última exportação) ou **Completa**. Na primeira vez, é a completa.
+3. Em **Lançar**, deixe **O mês inteiro** ou escolha **Um dia só** e o dia (o campo só aceita dias do mês da escala). Com um dia só, a conferência, o script e a diferença são só daquele dia.
+4. Leia a **conferência**: quantos militares vão e em quantos blocos, o que fica de fora e por quê, e o que falta marcar (cada item tem o link **Marcar** para o cadastro).
+5. Aperte **Gerar o script** e **Copiar o script**. Não há ensaio: o script lança de verdade.
+6. No ESE, abra a **grade de escalas** (a página principal), aperte F12, abra o **Console**, digite `allow pasting` no Firefox ou `permitir colar` no Chrome (só na primeira vez) e aperte Enter, cole o script e aperte Enter.
+7. O script lança os blocos, um por um: preenche, confere a tela "CONFIRMAR INCLUSÃO" e, se bater, confirma.
 
 ## O que o script faz e não faz
 
 - Só inclui. **Nunca exclui nada.** Se aparecer uma linha em **Tirar à mão no ESE**, tire-a no ESE: a próxima diferença conta que foi tirada.
-- Antes de confirmar cada bloco, confere a tela "Confirmar Inclusão" com o que devia lançar. Se não bater, para e mostra a diferença.
-- Se parar no meio, o Console diz o bloco. Cole **o mesmo script** de novo (na aba Histórico, "Copiar o script de novo"): ele continua do bloco seguinte ao último confirmado, pelo que o navegador guardou. Se o script não viu a tela de Inclusão voltar depois de confirmar um bloco, ele pede que você veja no ESE se o bloco foi gravado e diga de onde seguir (a constante `COMECAR_NO_BLOCO`, no alto do script). **Gerar de novo não serve para retomar:** grava outra exportação, e a diferença não traz o que faltou.
-- O script usa a sua sessão do ESE, já aberta. Ele não lê, não copia e não guarda as senhas nem os campos escondidos do ESE.
+- Antes de confirmar cada bloco, confere a tela "CONFIRMAR INCLUSÃO" com o que devia lançar. Se faltar ou sobrar alguém, não confirma, para e mostra a diferença.
+- Se o ESE demorar ou recarregar a tela, ele espera. Se uma lista ou um militar não aparecer, para dizendo o que esperava (por exemplo, "a matrícula 1000011 não foi achada no ESE").
+- Se parar no meio, o Console diz o bloco. Cole **o mesmo script** de novo (na aba Histórico, "Copiar o script de novo"): ele continua do bloco seguinte ao último confirmado, pelo que o navegador guardou. Se o script não viu a grade de escalas voltar depois de confirmar um bloco, ele pede que você veja no ESE se o bloco foi gravado e diga de onde seguir (a constante `COMECAR_NO_BLOCO`, no alto do script). **Gerar de novo não serve para retomar:** grava outra exportação, e a diferença não traz o que faltou.
+- O script usa a sua sessão do ESE, já aberta. Ele não lê, não copia e não guarda as senhas nem as chaves de sessão do ESE.
 
 ## Histórico
 
-Na janela, a aba **Histórico** mostra cada exportação (quando, quem, tipo, estado da escala, incluídos e tirados). **Copiar o script de novo** copia o mesmo script outra vez. Quem só consulta a escala vê o histórico, sem copiar.
+Na janela, a aba **Histórico** mostra cada exportação (quando, quem, tipo e o que lançou, "mês inteiro" ou "só o dia 05/01", estado da escala, incluídos e tirados). **Copiar o script de novo** copia o mesmo script outra vez. Quem só consulta a escala vê o histórico, sem copiar.
