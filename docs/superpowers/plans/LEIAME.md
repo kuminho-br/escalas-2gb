@@ -237,4 +237,5 @@
 | [2026-12-07-fase6-139-painel-do-mes.md](2026-12-07-fase6-139-painel-do-mes.md) | 6.139: o Painel do mês das escalas e "Efetivo do dia" | PLANEJAMENTO | em produção (#524) |
 | [2026-12-07-fase6-136-proximo-servico-e-encaixe.md](2026-12-07-fase6-136-proximo-servico-e-encaixe.md) | 6.136: o detalhe do próximo serviço e o encaixe ao arrastar, com som e vibração (itens 150 e 155) | DESENVOLVIMENTO | em produção (#520) |
 | [2026-12-07-fase6-137-enquete-e-laboratorio.md](2026-12-07-fase6-137-enquete-e-laboratorio.md) | 6.137: os candidatos da enquete por antiguidade e a faixa do Laboratório (itens 151 e 31) | DESENVOLVIMENTO | em produção (#507) |
+| [2026-12-21-fase6-287-efetivo-do-dia-ajustes.md](2026-12-21-fase6-287-efetivo-do-dia-ajustes.md) | 6.287: o Efetivo do dia, as placas que não quebram, os atalhos do dia e o alto da tela mais enxuto (itens 245 a 248) | PLANEJAMENTO | em produção (#) |
 | [2026-11-16-roadmap-historico.md](2026-11-16-roadmap-historico.md) | O histórico do roadmap: as fases concluídas e as entregas da fase 6 já em produção | PLANEJAMENTO | em uso |

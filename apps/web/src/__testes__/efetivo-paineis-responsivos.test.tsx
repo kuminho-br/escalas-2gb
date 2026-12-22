@@ -1,10 +1,13 @@
 import type { AlocacaoNoTrecho, EfetivoDoDia, GuarnicaoNoEfetivo, TrechoNoEfetivo } from 'contratos';
 import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { janelaDoDia } from '@/lib/efetivo';
+import { larguraQuePrecisa } from '@/lib/paineis-do-efetivo';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.281 (item 242): os painéis do Efetivo do dia ficam lado a lado, quantos couberem; o painel com faixa curta ocupa mais colunas e rola de lado quando nem a grade toda basta.
-// A medida da grade e a largura da janela são simuladas (o jsdom não tem layout). Dia fictício 19/12/2026, janela das 00h às 08h do dia seguinte.
+// A medida da grade e a largura da janela são simuladas (o jsdom não tem layout). Dia fictício 19/12/2026, janela das 00h às 08h do dia seguinte. Desde a 6.287 a placa mede o próprio texto (no jsdom, a
+// estimativa): a faixa da Curta tem 5 h, para o painel caber em 3 colunas, e a largura esperada vem da mesma conta.
 const tela = vi.hoisted(() => ({ largura: null as number | null, larga: true }));
 vi.mock('@/lib/use-largura', () => ({
   useLarguraDe: () => [() => undefined, tela.largura],
@@ -24,9 +27,9 @@ const guarnicao = (guarnicaoId: string, nome: string, funcoes: GuarnicaoNoEfetiv
 const EFETIVO: EfetivoDoDia = {
   data: DIA, meta: { origem: 'dia', total: 2, ativadas: 2 }, desativadas: [], cotas: [], semEscala: [], semFuncao: [],
   guarnicoes: [
-    // a Longa tem o dia todo (a janela vai de 00h a 08h do dia seguinte); a Curta, uma faixa de 4 h (04h às 08h do dia seguinte)
+    // a Longa tem o dia todo (a janela vai de 00h a 08h do dia seguinte); a Curta, uma faixa de 5 h (03h às 08h do dia seguinte)
     guarnicao('g-longa', 'Longa', [funcao('Chefe', [[ocupado(0, 1920, 'ALFA')]])], 1),
-    guarnicao('g-curta', 'Curta', [funcao('Motorista da viatura de resgate', [[ocupado(0, 1440, 'BRAVO'), ocupado(1440, 1680, 'CORDEIRO', { permutaDe: { posto: 'Sd', nomeGuerra: 'DUARTE' }, acumulo: true })]])], 2),
+    guarnicao('g-curta', 'Curta', [funcao('Motorista da viatura de resgate', [[ocupado(0, 1380, 'BRAVO'), ocupado(1380, 1680, 'CORDEIRO', { permutaDe: { posto: 'Sd', nomeGuerra: 'DUARTE' }, acumulo: true })]])], 2),
   ],
 };
 function api(efetivo = EFETIVO) {
@@ -71,7 +74,8 @@ describe('os painéis do Efetivo do dia se ajustam à largura (6.281)', () => {
     expect(curta.style.gridColumn).toBe('span 2');
     const rola = curta.querySelector<HTMLElement>('[data-rola-de-lado]')!;
     expect(rola).toHaveClass('overflow-x-auto', 'p-1', '[&_[data-pegavel]]:touch-pan-x');
-    expect((rola.firstElementChild as HTMLElement).style.minWidth).toBe('1082px');
+    const curtaDoDia = EFETIVO.guarnicoes[1]!;
+    expect((rola.firstElementChild as HTMLElement).style.minWidth).toBe(`${larguraQuePrecisa(curtaDoDia, janelaDoDia(EFETIVO.guarnicoes)!, false)}px`);
     expect(rola.contains(within(curta).getByRole('heading', { name: 'Curta' }))).toBe(false);
     expect(within(rola).getByText('CORDEIRO')).toBeInTheDocument();
   });
