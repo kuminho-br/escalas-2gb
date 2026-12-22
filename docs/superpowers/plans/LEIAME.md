@@ -246,4 +246,5 @@
 | [2026-12-22-fase6-292-script-do-ese-real.md](2026-12-22-fase6-292-script-do-ese-real.md) | 6.292: o script do ESE como a tela real pede | PLANEJAMENTO | em produção (#) |
 | [2026-12-22-fase6-294-acertos-de-tela.md](2026-12-22-fase6-294-acertos-de-tela.md) | 6.294: acertos de tela (a ficha ligada no escuro, o fio do rascunho e Atualizar o mapa no Remover) | PLANEJAMENTO | em produção (#) |
 | [2026-12-22-fase6-295-saida-do-voluntariado-e-trocar.md](2026-12-22-fase6-295-saida-do-voluntariado-e-trocar.md) | 6.295: a saída do voluntariado na ficha e a barra no Trocar militar (itens 256 e 257) | PLANEJAMENTO | em produção (#) |
+| [2026-12-22-fase6-298-ficha-impressa-cotas-e-adicionar.md](2026-12-22-fase6-298-ficha-impressa-cotas-e-adicionar.md) | 6.298: três acertos do pool (a folha da Minha ficha, a linha dos dias de fora e o Adicionar serviço que fecha; itens 259, 261 e 262) | PLANEJAMENTO | em execução |
 | [2026-11-16-roadmap-historico.md](2026-11-16-roadmap-historico.md) | O histórico do roadmap: as fases concluídas e as entregas da fase 6 já em produção | PLANEJAMENTO | em uso |
