@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
 import { abrir, cartasProntas, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
-import { corLegivel } from '@/lib/cores';
+import { corDoFio, corLegivel, estiloDaMarca } from '@/lib/cores';
 import { fixarHoje } from './relogio-fixo';
 
 // 6.186.1, Tarefa 1: o calendário sem coleta: a janela de edição, os serviços que ocupam e travam. Dados fictícios: hoje é 13/12/2026.
@@ -405,6 +405,54 @@ describe('o serviço em rascunho no calendário (6.276)', () => {
     expect(screen.queryByRole('status', { name: 'Aviso do calendário' })).toBeNull();
     // o fio não aparece nos outros blocos do dia
     expect(within(cal).getByRole('button', { name: /^Dia 22, 16h às 00h/ }).querySelector('[data-rascunho]')).toBeNull();
+  });
+
+  // 6.294 (item 255): o fio é tracejado, de 2 px, na cor do serviço, com um traço de apoio (um contorno de 1 px por cima e por baixo) na cor que contrasta com a do serviço, para se ler no bloco claro e no escuro
+  describe('o fio e o traço de apoio (6.294)', () => {
+    // o navegador devolve as cores já normalizadas (rgb): compara pelo mesmo caminho
+    const normalizada = (cor: string) => {
+      const e = document.createElement('i');
+      e.style.borderColor = cor;
+      return e.style.borderColor;
+    };
+    const CASOS = [['amarelo', '#FFE14D'], ['vinho', '#8E1B1B'], ['azul-escuro', '#1E3A8A'], ['ciano claro', '#7DD3FC']] as const;
+
+    it.each(CASOS)('o fio do serviço %s tem 2 px tracejado na cor do serviço e o apoio que contrasta com ela', async (_nome, cor) => {
+      api(comRascunho({}, rascunho(22, '08:00', '16:00', 'Plantão 08h–16h', cor)));
+      const cal = await abrirTela();
+      const fio = doRascunho(cal, 22).querySelector<HTMLElement>('[data-rascunho]')!;
+      const daCor = estiloDaMarca(cor).backgroundColor;
+      expect(fio).toHaveClass('border-b-2', 'border-dashed');
+      expect(fio.style.borderColor).toBe(normalizada(daCor));
+      expect(fio.style.getPropertyValue('--apoio-do-fio')).toBe(corDoFio(daCor));
+      // o contorno de apoio é feito com a cor do apoio, por cima e por baixo do fio
+      expect(fio.className).toContain('drop-shadow(0_1px_0_var(--apoio-do-fio))');
+      expect(fio.className).toContain('drop-shadow(0_-1px_0_var(--apoio-do-fio))');
+    });
+
+    it('o apoio do amarelo é escuro e o do vinho é claro', async () => {
+      api(comRascunho({}, rascunho(22, '08:00', '16:00', 'Plantão 08h–16h', '#FFE14D'), rascunho(23, '08:00', '16:00', 'Guarda 08h–16h', '#8E1B1B')));
+      const cal = await abrirTela();
+      expect(doRascunho(cal, 22).querySelector<HTMLElement>('[data-rascunho]')!.style.getPropertyValue('--apoio-do-fio')).toBe('#1C2430');
+      expect(doRascunho(cal, 23).querySelector<HTMLElement>('[data-rascunho]')!.style.getPropertyValue('--apoio-do-fio')).toBe('#FFFFFF');
+    });
+
+    it('a legenda "Em rascunho (ainda pode mudar)" desenha o mesmo fio e o mesmo apoio do bloco, dentro de uma amostra sem contorno próprio', async () => {
+      api(comRascunho({}, rascunho(22, '08:00', '16:00', 'Plantão 08h–16h', '#8E1B1B')));
+      const cal = await abrirTela();
+      const bloco = doRascunho(cal, 22).querySelector<HTMLElement>('[data-rascunho]')!;
+      const amostra = within(cal.parentElement as HTMLElement).getByText('Em rascunho (ainda pode mudar)').firstElementChild as HTMLElement;
+      // o contorno de apoio acompanha a silhueta do que tem o filtro: na amostra (que tem fundo) ele contornaria a caixa inteira, e não os traços; por isso o fio é um filho sem fundo, como no bloco
+      expect(amostra.className).not.toContain('drop-shadow');
+      expect(amostra).not.toHaveClass('border-dashed');
+      const fio = amostra.querySelector<HTMLElement>('[data-amostra-do-rascunho]')!;
+      expect(fio).not.toBeNull();
+      expect(fio).toHaveClass('border-b-2', 'border-dashed');
+      expect(fio.className).toContain('drop-shadow(0_1px_0_var(--apoio-do-fio))');
+      expect(fio.className).toContain('drop-shadow(0_-1px_0_var(--apoio-do-fio))');
+      expect(fio.style.borderColor).toBe(bloco.style.borderColor);
+      expect(fio.style.getPropertyValue('--apoio-do-fio')).toBe(bloco.style.getPropertyValue('--apoio-do-fio'));
+    });
   });
 
   it('o rascunho que considera o voluntariado, sobre uma marca: sem cadeado, e o clique desmarca', async () => {
