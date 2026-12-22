@@ -187,6 +187,18 @@ describe('o Painel do mês', () => {
     expect(dia(p, `${MES}-11`).porCota).toEqual([]);
   });
 
+  it('o dia sem cota (meta 0 e máximo 0, 6.296) não é meta: fica fora das metas e das vagas do dia', async () => {
+    const cotaJes = (await api.banco.query<{ id: string }>('select id from cota where unidade_id = $1 and servico_id = $2 and mes = $3::date', [api.ids.secao, servico.JES!.id, `${MES}-01`])).rows[0]!.id;
+    await api.banco.query('insert into cota_dia (cota_id, data, minimo, maximo) values ($1, $2::date, 0, 0)', [cotaJes, `${MES}-12`]);
+    try {
+      const p = await ler();
+      expect(p.cotas.find((c) => c.nome === 'JES')!.metas).toEqual([{ data: DIA, minimo: 3 }]);
+      expect(dia(p, `${MES}-12`).porCota).toEqual([]);
+    } finally {
+      await api.banco.query('delete from cota_dia where cota_id = $1 and data = $2::date', [cotaJes, `${MES}-12`]);
+    }
+  });
+
   it('a cota diz as horas de uma cota (a duração do turno)', async () => {
     const p = await ler();
     expect(p.cotas.map((c) => [c.nome, c.horasPorCota])).toEqual([['Bioma', 8], ['JES', 12]]);
