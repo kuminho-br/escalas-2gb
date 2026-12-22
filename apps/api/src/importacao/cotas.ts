@@ -245,7 +245,7 @@ export const importadorCotas: Importador<Plano> = {
         continue;
       }
       if (atual && x.quantidade + sobraDe(x) < (metasDasCotas.get(atual.id) ?? 0)) {
-        problemas.push({ aba: ABA, linha: x.linha, mensagem: `A quantidade ${x.quantidade} de ${x.servico} em ${mesPorExtenso(x.mes)} fica abaixo da soma das metas dos dias (${metasDasCotas.get(atual.id)})${sobraDe(x) ? ` com a sobra de ${sobraDe(x)}` : ''}`, solucao: 'Aumente a quantidade na planilha, ou ajuste os dias na tela Cotas e importe de novo.' });
+        problemas.push({ aba: ABA, linha: x.linha, mensagem: `A quantidade ${x.quantidade} de ${x.servico} em ${mesPorExtenso(x.mes)} fica abaixo da soma das reservas dos dias (${metasDasCotas.get(atual.id)})${sobraDe(x) ? ` com a sobra de ${sobraDe(x)}` : ''}`, solucao: 'Aumente a quantidade na planilha, ou ajuste os dias na tela Cotas e importe de novo.' });
         continue;
       }
       vistas.set(chaveDaLinha, { servicoId: x.servicoId, servico: x.servico, dona: x.dona });

@@ -67,7 +67,7 @@ export const DiaDaCota = z
     minimo: z.number().int('Use um número inteiro.').min(0, 'Use um número a partir de 0.').max(10000, 'Use no máximo 10000.'),
     maximo: z.number().int('Use um número inteiro.').min(0, 'Use um número a partir de 0.').max(10000, 'Use no máximo 10000.').nullable(),
   })
-  .refine((d) => d.minimo >= 1 || d.maximo === 0, { message: 'A meta só pode ser 0 no dia sem cota.', path: ['minimo'] });
+  .refine((d) => d.minimo >= 1 || d.maximo === 0, { message: 'A reserva só pode ser 0 no dia sem cota.', path: ['minimo'] });
 export type DiaDaCota = z.infer<typeof DiaDaCota>;
 
 /** O dia sem cota (6.296): o máximo do dia é 0. É o único jeito de reconhecê-lo; nada compara `maximo === 0` solto. */

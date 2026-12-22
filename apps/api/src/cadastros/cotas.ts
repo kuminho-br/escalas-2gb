@@ -13,7 +13,7 @@ import { chaveDaCotaSql, equivalentesSql } from './chave-da-cota.ts';
 import { contaDoServico, diasDasCotas, escaladosDosServicos, lerContaDasCotas } from './cota-do-servico.ts';
 import { copiarCotas, lerCopiaDeCotas } from './copia-de-cotas.ts';
 import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
-import { escaladosNoDiaDaCota, fraseDoDiaSemCotaComEscalados } from './escalados-da-cota.ts';
+import { escaladosNoDiaDaCota, escaladosNosDiasDaCota, fraseDoDiaSemCotaComEscalados } from './escalados-da-cota.ts';
 import { exportarCotas } from './exportar-cotas.ts';
 import { ordemDaArvore } from '../arvore.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
@@ -145,12 +145,12 @@ async function fraseDaCotaRepetida(c: Consulta, igual: CotaIgual, servicoId: str
 }
 
 const MSG_COTA_REPETIDA = { '23505': 'Já existe uma cota deste serviço neste mês.' };
-const MSG_SOMA_DAS_METAS = 'A soma das metas dos dias passa da cota do mês (com a sobra).';
+const MSG_SOMA_DAS_METAS = 'A soma das reservas dos dias passa da cota do mês (com a sobra).';
 const MSG_DIA_FORA_DO_MES = 'O dia precisa ser do mês da cota.';
-const MSG_MAXIMO_MENOR = 'O máximo não pode ser menor que a meta.';
+const MSG_MAXIMO_MENOR = 'O máximo não pode ser menor que a reserva.';
 const MSG_DIA_REPETIDO = 'Cada dia só pode aparecer uma vez na lista.';
 const MSG_COTA_NAO_COPIA = 'Esta cota não pode ser copiada: confira a lista de novo.';
-const MSG_META_COM_QUANTIDADE_ZERO = 'A cota não aceita metas: a quantidade é 0 e não veio sobra do mês anterior.';
+const MSG_META_COM_QUANTIDADE_ZERO = 'A cota não aceita reservas: a quantidade é 0 e não veio sobra do mês anterior.';
 
 export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
@@ -314,18 +314,23 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const disponivel = cota.quantidade + (await sobraDaCota(dep.banco, acesso.unidadeId, id));
     if (disponivel === 0 && dias.some((x) => x.minimo >= 1)) return c.json({ erro: MSG_META_COM_QUANTIDADE_ZERO }, 400);
     if (dias.reduce((soma, x) => soma + x.minimo, 0) > disponivel) return c.json({ erro: MSG_SOMA_DAS_METAS }, 400);
-    const jaSemCota = new Set(((await diasDasCotas(dep.banco, [id])).get(id) ?? []).filter(diaSemCota).map((x) => x.data));
-    for (const x of dias.filter((d) => diaSemCota(d) && !jaSemCota.has(d.data)).sort((a, b) => a.data.localeCompare(b.data))) {
-      const nomes = await escaladosNoDiaDaCota(dep.banco, acesso.unidadeId, cota.servico_id, x.data);
-      if (nomes.length) return c.json({ erro: fraseDoDiaSemCotaComEscalados(cota.servico, nomes), data: x.data }, 400);
-    }
     try {
       const feita = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        // 6.296: o dia que passa a ser sem cota é conferido dentro da gravação, com a mesma trava que o escalar usa no serviço e no mês: quem escala ao mesmo tempo não passa entre a conferência e a gravação
+        const jaSemCota = new Set(((await diasDasCotas(tx, [id])).get(id) ?? []).filter(diaSemCota).map((x) => x.data));
+        const novos = dias.filter((d) => diaSemCota(d) && !jaSemCota.has(d.data)).map((d) => d.data).sort();
+        if (novos.length) {
+          await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`cota|${acesso.unidadeId}|${cota.servico_id}|${cota.mes}`]);
+          const escalados = await escaladosNosDiasDaCota(tx, acesso.unidadeId, cota.servico_id, novos);
+          const primeiro = novos.find((data) => escalados.get(data)?.length);
+          if (primeiro) return { recusa: { erro: fraseDoDiaSemCotaComEscalados(cota.servico, escalados.get(primeiro)!), data: primeiro } };
+        }
         await tx.query('delete from cota_dia where cota_id = $1', [id]);
         for (const x of dias) await tx.query('insert into cota_dia (cota_id, data, minimo, maximo) values ($1, $2::date, $3, $4)', [id, x.data, x.minimo, x.maximo]);
-        return cotaPorId(tx, acesso.unidadeId, id);
+        return { cota: await cotaPorId(tx, acesso.unidadeId, id) };
       });
-      return c.json(feita);
+      if ('recusa' in feita) return c.json(feita.recusa, 400);
+      return c.json(feita.cota);
     } catch (e) {
       return respostaDoErroDoBanco(c, e);
     }

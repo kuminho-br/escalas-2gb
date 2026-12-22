@@ -117,6 +117,13 @@ describe('datasForaDaCota: o dia sem cota (meta 0 e máximo 0)', () => {
     expect([...datasForaDaCota([jes, bioma], [aberta(['jes'], [D10]), soSobra], datas, nenhum)]).toEqual([]);
   });
 
+  it('a cota de quantidade 0 sem sobra não fecha o mês nem impede: sozinha, nenhum dia some; ao lado de uma cota fechada, vale cota zero', () => {
+    const zero: CotaParaEsconder = { servicoIds: ['jes'], disponivel: 0, datasComMeta: [], somaDasMetas: 0, datasSemCota: [] };
+    expect([...datasForaDaCota([jes], [zero], datas, nenhum)]).toEqual([]);
+    const fechada: CotaParaEsconder = { servicoIds: ['bioma'], disponivel: 2, datasComMeta: [D11], somaDasMetas: 2, datasSemCota: [] };
+    expect([...datasForaDaCota([jes, bioma], [zero, fechada], datas, nenhum)].sort()).toEqual([D10, D12]);
+  });
+
   it('escala com Pronto (serviço que não é de cota): nada some', () => {
     expect([...datasForaDaCota([jes, { id: 'pronto', tipo: 'ordinario' }], [aberta(['jes'], [D10])], datas, nenhum)]).toEqual([]);
   });
@@ -171,6 +178,21 @@ describe('a Escala do mês e o Efetivo do dia: o dia sem cota (6.296)', () => {
     await metasESemCota(bioma, [[11, 2], [12, 2]], [10]);
     await metas(pe, [[11, 2], [12, 2]]);
     expect(await somem('Duas diárias')).toEqual(menos(11, 12));
+  });
+
+  it('a cota de quantidade 0 sem sobra não esconde o mês: os dias aparecem, e escalar é recusado pela cota', async () => {
+    const jes = await cota(DEZ, 'JES', 0);
+    expect(await somem('Só JES')).toEqual([]);
+    // com o dia sem cota marcado nela, esse dia some, e só ele
+    await metasESemCota(jes, [], [10]);
+    expect(await somem('Só JES')).toEqual([10]);
+  });
+
+  it('a linha só da sobra do outro serviço segura o dia: o PE Seguro sem cota em dezembro e com sobra de novembro ainda pode receber gente no dia 10', async () => {
+    await cota(NOV, 'PE Seguro', 3);
+    const bioma = await cota(DEZ, 'Bioma', 10);
+    await metasESemCota(bioma, [], [10]);
+    expect(await somem('Duas diárias')).toEqual([]);
   });
 
   it('escala com Pronto: o dia sem cota do PJES não esconde nada', async () => {

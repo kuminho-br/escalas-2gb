@@ -22,7 +22,8 @@ export function metasDaCota(dias: { data: string; minimo: number; maximo: number
 /**
  * As datas que somem. Regra (decisões da PLANEJAMENTO, 18/12/2026 e 22/12/2026):
  * - só some se todos os serviços da escala são de cota (PJES ou diária): com Pronto, Saldo, Expediente ou outro serviço que não depende de cota, nada some;
- * - só some se há cota no mês e todas as cotas dos serviços da escala fecham (a soma das metas chega ao disponível); o serviço sem cota no mês vale cota zero e não impede;
+ * - só some se há cota no mês e todas as cotas dos serviços da escala fecham (a soma das reservas chega ao disponível); o serviço sem cota no mês vale cota zero e não impede, e a cota de quantidade 0 sem
+ *   sobra (6.296: nada a distribuir) vale o mesmo: não impede nem fecha, e os dias não somem por causa dela;
  * - o dia some se não tem meta em nenhuma delas e ninguém foi escalado nele nesta escala (`comAlguem`): o escalante precisa ver e poder remover;
  * - 6.296: o dia sem cota (meta 0 e máximo 0) some também sem a cota fechar, desde que esteja sem cota em todas as cotas da escala que têm linha no mês: a linha só da sobra não tem dias e segura o dia.
  *   O dia sem cota não é dia com meta.
@@ -31,7 +32,8 @@ export function datasForaDaCota(servicos: { id: string; tipo: string }[], cotas:
   if (!servicos.length || servicos.some((s) => s.tipo !== 'pjes' && s.tipo !== 'diaria')) return new Set();
   const dasCotas = cotas.filter((k) => k.servicoIds.some((id) => servicos.some((s) => s.id === id)));
   if (!dasCotas.length) return new Set();
-  const fechadas = dasCotas.every((k) => k.somaDasMetas >= k.disponivel);
+  const comCota = dasCotas.filter((k) => k.disponivel > 0);
+  const fechadas = comCota.length > 0 && comCota.every((k) => k.somaDasMetas >= k.disponivel);
   const comMeta = new Set(dasCotas.flatMap((k) => k.datasComMeta));
   const semCotaEmTodas = (d: string) => dasCotas.every((k) => k.datasSemCota.includes(d));
   return new Set(datas.filter((d) => !comAlguem.has(d) && (semCotaEmTodas(d) || (fechadas && !comMeta.has(d)))));

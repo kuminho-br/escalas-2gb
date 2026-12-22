@@ -26,7 +26,7 @@ const FRASES = {
   sem_cota: `Não dá para desfazer: não há cota de JES em ${MES_POR_EXTENSO}. Cadastre a cota na tela Cotas.`,
   esgotada: `Não dá para desfazer: a cota de JES em ${MES_POR_EXTENSO} acabou. Aumente a cota na tela Cotas.`,
   maximo_do_dia: (data: string) => `Não dá para desfazer: JES já tem o máximo da cota em ${ddmm(data)}. Aumente o máximo desse dia na tela Cotas.`,
-  reservada: 'Não dá para desfazer: o que resta da cota de JES está reservado para os dias com meta. Aumente a cota na tela Cotas.',
+  reservada: 'Não dá para desfazer: o que resta da cota de JES está guardado para as reservas dos dias. Aumente a cota na tela Cotas.',
   // 6.296: o dia marcado "sem cota" depois da remoção
   sem_cota_no_dia: (data: string) => `Não dá para desfazer: JES está sem cota em ${ddmm(data)}.`,
 };

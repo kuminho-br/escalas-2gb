@@ -1,7 +1,7 @@
 import { mesPorExtenso, somarMeses, type Cota, type EscaladosNoDia } from 'contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { noPedido } from '../src/banco/medidor.ts';
-import { escaladosNoDiaDaCota } from '../src/cadastros/escalados-da-cota.ts';
+import { escaladosNosDiasDaCota } from '../src/cadastros/escalados-da-cota.ts';
 import { hojeRecife } from '../src/datas.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
@@ -132,11 +132,11 @@ describe('marcar "sem cota neste dia" com gente escalada (PUT /api/cotas/:id/dia
     expect((await trocarDias(cota.id, [semCota(dia(10))])).status).toBe(400);
   });
 
-  it('a meta 0 sem o máximo 0 é 400 pelo contrato, com a frase no campo da meta', async () => {
+  it('a meta 0 sem o máximo 0 é 400 pelo contrato, com a frase no campo da reserva', async () => {
     const cota = await criarCota(10);
     const r = await trocarDias(cota.id, [{ data: dia(10), minimo: 0, maximo: null }]);
     expect(r.status).toBe(400);
-    expect(JSON.stringify(await r.json())).toContain('A meta só pode ser 0 no dia sem cota.');
+    expect(JSON.stringify(await r.json())).toContain('A reserva só pode ser 0 no dia sem cota.');
   });
 });
 
@@ -174,16 +174,26 @@ describe('quem está escalado no dia (GET /api/cotas/:id/escalados)', () => {
 });
 
 describe('o tráfego da leitura de quem está escalado', () => {
-  it('lê o mesmo número de consultas com 1 e com 5 escalados no dia (uma por assunto, nunca uma por militar)', async () => {
-    const cota = await criarCota(10);
-    const consultas = async () => (await noPedido(() => escaladosNoDiaDaCota(api.banco, api.ids.secao, servico.JES!.id, dia(10)))).medida.consultas;
+  it('lê duas consultas, qualquer que seja o número de dias e de escalados (uma por assunto, nunca uma por militar nem por dia)', async () => {
+    await criarCota(10);
+    const consultas = async (datas: string[]) => (await noPedido(() => escaladosNosDiasDaCota(api.banco, api.ids.secao, servico.JES!.id, datas))).medida.consultas;
     await alocar('NOVAES', 'JES', dia(10));
-    const com1 = await consultas();
+    const com1 = await consultas([dia(10)]);
     for (const nome of ['PEIXOTO', 'SOARES', 'TAVARES', 'LIMA']) await alocar(nome, 'JES', dia(10));
-    const com5 = await consultas();
-    expect(com5).toBe(com1);
-    expect(com5).toBeLessThanOrEqual(3);
-    expect(cota.id).toBeTruthy();
+    for (const [i, nome] of ['PEIXOTO', 'SOARES', 'TAVARES'].entries()) await alocar(nome, 'JES', dia(11 + i));
+    const comMuitos = await consultas([dia(10), dia(11), dia(12), dia(13), dia(14)]);
+    expect(comMuitos).toBe(com1);
+    expect(comMuitos).toBeLessThanOrEqual(2);
+  });
+
+  it('o PUT com vários dias novos sem cota confere todos de uma vez e recusa o primeiro, em ordem de data, que tem gente', async () => {
+    const cota = await criarCota(10);
+    await alocar('PEIXOTO', 'JES', dia(14));
+    await alocar('NOVAES', 'JES', dia(18));
+    const r = await trocarDias(cota.id, [dia(20), dia(18), dia(14), dia(9)].map(semCota));
+    expect(r.status).toBe(400);
+    expect(await r.json()).toMatchObject({ data: dia(14), erro: expect.stringContaining('3º SGT PEIXOTO') });
+    expect((await lista()).find((c) => c.id === cota.id)!.dias).toEqual([]);
   });
 });
 
@@ -192,7 +202,7 @@ describe('a cota de quantidade 0 e as metas', () => {
     const cota = await criarCota(0);
     const r = await trocarDias(cota.id, [{ data: dia(10), minimo: 1, maximo: null }]);
     expect(r.status).toBe(400);
-    expect((await r.json()).erro).toBe('A cota não aceita metas: a quantidade é 0 e não veio sobra do mês anterior.');
+    expect((await r.json()).erro).toBe('A cota não aceita reservas: a quantidade é 0 e não veio sobra do mês anterior.');
     expect((await trocarDias(cota.id, [semCota(dia(10))])).status).toBe(200);
   });
 
@@ -205,7 +215,7 @@ describe('a cota de quantidade 0 e as metas', () => {
     expect(seis.status).toBe(200);
     const sete = await trocarDias(cota.id, [{ data: dia(10), minimo: 4, maximo: null }, { data: dia(11), minimo: 3, maximo: null }]);
     expect(sete.status).toBe(400);
-    expect((await sete.json()).erro).toBe('A soma das metas dos dias passa da cota do mês (com a sobra).');
+    expect((await sete.json()).erro).toBe('A soma das reservas dos dias passa da cota do mês (com a sobra).');
   });
 
   it('a cota de 0 sem sobra recusa escalar ("esgotada"), e o dia sem cota dela recusa pela frase do dia', async () => {
@@ -221,7 +231,7 @@ describe('a cota de quantidade 0 e as metas', () => {
     expect((await trocarDias(cota.id, [{ data: dia(10), minimo: 3, maximo: null }])).status).toBe(200);
     const r = await api.pedir('escalante', 'PATCH', `/api/cotas/${cota.id}`, { quantidade: 0 });
     expect(r.status).toBe(400);
-    expect((await r.json()).erro).toBe('A soma das metas dos dias passa da cota do mês (com a sobra).');
+    expect((await r.json()).erro).toBe('A soma das reservas dos dias passa da cota do mês (com a sobra).');
     // sem metas, baixar para 0 passa
     expect((await trocarDias(cota.id, [])).status).toBe(200);
     expect(((await (await api.pedir('escalante', 'PATCH', `/api/cotas/${cota.id}`, { quantidade: 0 })).json()) as Cota).quantidade).toBe(0);

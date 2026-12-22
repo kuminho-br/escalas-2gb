@@ -26,10 +26,10 @@ describe('o dia da cota', () => {
     expect(diaSemCota({ maximo: 0 })).toBe(true);
   });
 
-  it('a meta 0 só vale com o máximo 0: sem máximo ou com outro máximo é recusada, com a frase no campo da meta', () => {
+  it('a meta 0 só vale com o máximo 0: sem máximo ou com outro máximo é recusada, com a frase no campo da reserva', () => {
     for (const r of [dia(0, null), dia(0, 3)]) {
       expect(r.success).toBe(false);
-      expect(!r.success && r.error.issues[0]).toMatchObject({ message: 'A meta só pode ser 0 no dia sem cota.', path: ['minimo'] });
+      expect(!r.success && r.error.issues[0]).toMatchObject({ message: 'A reserva só pode ser 0 no dia sem cota.', path: ['minimo'] });
     }
   });
 
