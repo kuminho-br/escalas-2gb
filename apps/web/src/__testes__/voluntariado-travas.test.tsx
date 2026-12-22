@@ -437,15 +437,21 @@ describe('o serviço em rascunho no calendário (6.276)', () => {
       expect(doRascunho(cal, 23).querySelector<HTMLElement>('[data-rascunho]')!.style.getPropertyValue('--apoio-do-fio')).toBe('#FFFFFF');
     });
 
-    it('a legenda "Em rascunho (ainda pode mudar)" usa o mesmo fio e o mesmo apoio do bloco', async () => {
+    it('a legenda "Em rascunho (ainda pode mudar)" desenha o mesmo fio e o mesmo apoio do bloco, dentro de uma amostra sem contorno próprio', async () => {
       api(comRascunho({}, rascunho(22, '08:00', '16:00', 'Plantão 08h–16h', '#8E1B1B')));
       const cal = await abrirTela();
       const bloco = doRascunho(cal, 22).querySelector<HTMLElement>('[data-rascunho]')!;
       const amostra = within(cal.parentElement as HTMLElement).getByText('Em rascunho (ainda pode mudar)').firstElementChild as HTMLElement;
-      expect(amostra).toHaveClass('border-b-2', 'border-dashed');
-      expect(amostra.style.borderColor).toBe(bloco.style.borderColor);
-      expect(amostra.style.getPropertyValue('--apoio-do-fio')).toBe(bloco.style.getPropertyValue('--apoio-do-fio'));
-      expect(amostra.className).toContain('drop-shadow(0_1px_0_var(--apoio-do-fio))');
+      // o contorno de apoio acompanha a silhueta do que tem o filtro: na amostra (que tem fundo) ele contornaria a caixa inteira, e não os traços; por isso o fio é um filho sem fundo, como no bloco
+      expect(amostra.className).not.toContain('drop-shadow');
+      expect(amostra).not.toHaveClass('border-dashed');
+      const fio = amostra.querySelector<HTMLElement>('[data-amostra-do-rascunho]')!;
+      expect(fio).not.toBeNull();
+      expect(fio).toHaveClass('border-b-2', 'border-dashed');
+      expect(fio.className).toContain('drop-shadow(0_1px_0_var(--apoio-do-fio))');
+      expect(fio.className).toContain('drop-shadow(0_-1px_0_var(--apoio-do-fio))');
+      expect(fio.style.borderColor).toBe(bloco.style.borderColor);
+      expect(fio.style.getPropertyValue('--apoio-do-fio')).toBe(bloco.style.getPropertyValue('--apoio-do-fio'));
     });
   });
 

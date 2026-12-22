@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaEscalas } from '@/api/escalas';
 import { desfazerEscalada, devolverRemocao, escalarNoLote, removerAlocacao, voltarAoTurno } from '@/api/escala-do-mes';
-import { consultaPainelDoDia } from '@/api/grade';
+import { consultaPainelDoDia, gradeAbertaDe } from '@/api/grade';
 import { consultaMapaDoLote } from '@/api/lote-da-grade';
 import { consultaServicos } from '@/api/servicos';
 import { useAviso } from '@/componentes/resposta/useAviso';
@@ -342,7 +342,9 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     }
     setAtualizandoAGrade(true);
     try {
-      await queryClient.invalidateQueries({ queryKey: ['grade'] });
+      // só a Grade aberta (a deste mês e desta unidade, no agrupamento em que está): as outras leituras sob ['grade'] (o painel do dia, a busca, as Grades de outros meses) ficam como estão
+      const aberta = gradeAbertaDe(queryClient, unidadeId, mes);
+      await queryClient.invalidateQueries(aberta ? { queryKey: aberta, exact: true } : { queryKey: ['grade'] });
     } finally {
       setAtualizandoAGrade(false);
     }

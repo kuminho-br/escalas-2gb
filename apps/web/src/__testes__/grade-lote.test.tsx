@@ -306,6 +306,8 @@ describe('o lote na Grade (6.84)', () => {
     await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'apagada'));
     const lerGrade = chamadasA(f, LEITURA_DA_GRADE);
     const lerMapa = chamadasA(f, LEITURA_DO_MAPA);
+    const leituras = () => f.mock.calls.filter(([, init]) => (init?.method ?? 'GET').toUpperCase() === 'GET').map(([url]) => new URL(String(url), 'http://localhost').pathname).filter((u) => u.startsWith('/api/') && !u.startsWith('/api/eu'));
+    const antes = leituras().length;
     outraPessoaLancou = true;
     let liberar!: () => void;
     segurar = new Promise<void>((ok) => { liberar = ok; });
@@ -316,6 +318,8 @@ describe('o lote na Grade (6.84)', () => {
     await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'alvo'));
     expect(within(faixa).getByRole('button', { name: 'Atualizar o mapa' })).toBeEnabled();
     expect(chamadasA(f, LEITURA_DA_GRADE)).toBe(lerGrade + 1);
+    // só a Grade é lida de novo: nenhuma outra leitura (busca, painel do dia, painel do mês) acompanha o botão
+    expect(leituras().slice(antes)).toEqual([`/api/unidades/u-1sb/grade/${MES}`]);
     // não lê o mapa do lote (o Remover não o usa) e não grava nada
     expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(lerMapa);
     // (as leituras que o site faz por POST, como o registro de acesso e as marcas das notas, não gravam nada na escala)

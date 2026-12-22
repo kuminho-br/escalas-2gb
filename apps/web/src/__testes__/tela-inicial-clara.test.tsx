@@ -184,6 +184,10 @@ describe('a ficha ligada do mural no tema escuro (6.294)', () => {
     expect(r![1]).toMatch(/color: var\(--color-fundo\);/);
     // fora do tema escuro nada mexe na ficha ligada: o claro continua branco sobre o vinho
     expect(base().replace(r![0], '')).not.toMatch(/button\[aria-pressed='true'\]/);
+    // a regra fica no `@media screen` sem camada: numa `@layer`, ela perderia para as utilidades do Tailwind (bg-vinho, text-white) da ficha
+    const antes = base().slice(base().indexOf('@media screen {'), r!.index);
+    expect(antes.startsWith('@media screen {')).toBe(true);
+    expect(antes).not.toMatch(/@layer/);
     expect(ler('componentes/inicio/CaixasDoMural.tsx')).toMatch(/ligada \? 'border-vinho bg-vinho text-white'/);
   });
 
