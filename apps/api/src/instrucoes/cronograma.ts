@@ -1,5 +1,5 @@
 // O cronograma das instruções (6.88): ler as instruções de uma unidade com o material, as leituras e os avisos de período cruzado; o que o militar vê (a da lotação ou, sem ela, a da unidade de cima mais próxima); a função do adjunto de dia herdada.
-import { AVISO_PERIODO_CRUZADO, type ConfigDoAdjunto, type Instrucao, type MaterialDaInstrucao, type MinhasInstrucoes } from 'contratos';
+import { AVISO_PERIODO_CRUZADO, type Instrucao, type MaterialDaInstrucao, type MinhasInstrucoes } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 
 type Linha = { id: string; unidade_id: string; sigla: string; titulo: string; objetivo: string; inicio: string; fim: string; quem_ministra: string };
@@ -75,7 +75,7 @@ export async function unidadeDaInstrucao(c: Consulta, id: string): Promise<strin
  */
 export async function minhasInstrucoes(c: Consulta, militarId: string, hoje: string): Promise<MinhasInstrucoes> {
   const lotacao = await lotacaoVigente(c, militarId, hoje);
-  if (!lotacao) return { vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, deServicoHoje: null };
+  if (!lotacao) return { vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, registraNaLotacao: null };
   const cadeia = await cadeiaDaUnidade(c, lotacao);
   let vigentes: Instrucao[] = [];
   let daUnidade: string | null = null;
@@ -95,20 +95,11 @@ export async function minhasInstrucoes(c: Consulta, militarId: string, hoje: str
       break;
     }
   }
-  return { vigentes, proximas, naoLidas: vigentes.filter((i) => !i.lidaPorMim).length, registrarHoje: null, deServicoHoje: null };
+  return { vigentes, proximas, naoLidas: vigentes.filter((i) => !i.lidaPorMim).length, registrarHoje: null, registraNaLotacao: null };
 }
 
 /** O militar pode ver (e marcar a leitura de) uma instrução da unidade dada? Só se a lotação dele é nessa unidade ou numa de baixo. */
 export async function militarVeAUnidade(c: Consulta, militarId: string, unidadeId: string, hoje: string): Promise<boolean> {
   const lotacao = await lotacaoVigente(c, militarId, hoje);
   return !!lotacao && (await cadeiaDaUnidade(c, lotacao)).some((u) => u.id === unidadeId);
-}
-
-/** A função do adjunto de dia: a da própria unidade ou a da unidade de cima mais próxima que tenha escolhido. */
-export async function configDoAdjunto(c: Consulta, unidadeId: string): Promise<ConfigDoAdjunto> {
-  const cadeia = await cadeiaDaUnidade(c, unidadeId);
-  const { rows } = await c.query<{ unidade_id: string; funcao_adjunto_id: string }>('select unidade_id, funcao_adjunto_id from instrucao_config where unidade_id = any($1::uuid[]) and funcao_adjunto_id is not null', [cadeia.map((u) => u.id)]);
-  const dona = cadeia.find((u) => rows.some((r) => r.unidade_id === u.id));
-  const propria = rows.find((r) => r.unidade_id === unidadeId)?.funcao_adjunto_id ?? null;
-  return { funcaoAdjuntoId: dona ? rows.find((r) => r.unidade_id === dona.id)!.funcao_adjunto_id : null, propria, daUnidade: dona ?? null };
 }
