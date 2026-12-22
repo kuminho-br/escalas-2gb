@@ -13,11 +13,11 @@
 <div class="pagina ct">
 
 <header class="abre">
-  <p class="de-quem"><a class="voltar" href="../index.html#pedidos">Pedidos em andamento</a></p>
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a><span aria-hidden="true">/</span><a class="voltar" href="../index.html#confeccao">3. Confecção de escalas</a></p>
   <h1>Cotas: a tela refeita</h1>
   <p>A tela Cotas passa a ter lista e detalhe lado a lado. As cotas do mês ficam à esquerda, cada uma com uma régua que mostra de uma vez o que veio do mês, a sobra do mês anterior, quem já foi escalado e as reservas. A cota escolhida abre à direita, com o calendário dos dias e o painel do dia, sem janela por cima. No celular, a lista e a cota viram duas telas.</p>
-  <p class="menor">Prancha 1, de 22/12/2026, item 265 do pool da VALIDAÇÃO, com os itens 260 (quantidade 0), 263 (sem cota neste dia) e 264 (ver antes de copiar), que você já decidiu. Para a sua revisão; ainda não está no Manual. A base é a tela de hoje (cotas.tsx e CalendarioDaCota.tsx). As regras das cotas não mudam, e as cores dos serviços são as do cadastro do exemplo. Nomes e matrículas são inventados; hoje, no exemplo, é 22/12/2026.</p>
-  <nav class="indice" aria-label="Nesta página"><a href="#tela">A tela</a><a href="#regua">A régua da cota</a><a href="#copiar">Os dois "copiar"</a><a href="#dia">O painel do dia</a><a href="#estados">Os outros estados</a><a href="#regras">As regras</a><a href="#revisao">Para a sua revisão</a></nav>
+  <p class="menor">Prancha 1, de 22/12/2026, item 265 do pool da VALIDAÇÃO, com os itens 260 (quantidade 0), 263 (sem cota neste dia) e 264 (ver antes de copiar), que você já decidiu. Aprovada por você em 22/12/2026, com a segunda volta do mesmo dia. A base é a tela de hoje (cotas.tsx e CalendarioDaCota.tsx). As regras das cotas não mudam, e as cores dos serviços são as do cadastro do exemplo. Nomes e matrículas são inventados; hoje, no exemplo, é 22/12/2026.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#tela">A tela</a><a href="#regua">A régua da cota</a><a href="#copiar">Os dois "copiar"</a><a href="#dia">O painel do dia</a><a href="#estados">Os outros estados</a><a href="#regras">As regras</a><a href="#revisao">O que você decidiu</a></nav>
 </header>
 
 <section class="bloco largo" id="tela">
@@ -94,19 +94,18 @@
 </section>
 
 <section class="fecho" id="revisao">
-  <h2>Para a sua revisão</h2>
-  <p>O que você já decidiu (260, 263 e 264) está desenhado como decidido. Estes pontos são propostas minhas, da VALIDAÇÃO ou de nós duas:</p>
+  <h2>O que você decidiu (22/12/2026)</h2>
+  <p>Aprovada por você e enviada à PLANEJAMENTO, com a segunda volta do mesmo dia.</p>
   <ul>
-    <li><b>Lista e detalhe lado a lado,</b> com o calendário fixo no detalhe, no lugar da janela flutuante. Proposta minha.</li>
-    <li><b>A régua da cota</b> no lugar da barra e das colunas Distribuídas e Dias. Proposta minha.</li>
-    <li><b>Os nomes dos dois botões:</b> "Copiar cotas de dezembro" e "Copiar dias de dezembro". Proposta minha.</li>
-    <li><b>A janela da cópia</b> com a quantidade editável, a caixa para tirar a cota e a cota de serviço desativado apagada. Proposta da VALIDAÇÃO.</li>
-    <li><b>A barra de baixo</b> com o número de mudanças, "Descartar" e "Salvar os dias". Proposta minha.</li>
-    <li><b>A frase da recusa</b> com o nome de quem está escalado, e não só o número. Proposta minha, a partir da da VALIDAÇÃO.</li>
-    <li><b>O dia sem cota</b> fora das reservas, sumindo sempre, e o "Copiar dias" levando os dias sem cota. Proposta da VALIDAÇÃO.</li>
-    <li><b>A marca da reserva</b> na célula do dia: traços, um por militar, e acima de 8 o número pequeno antes de quatro traços. Escolhido por você em 22/12.</li>
-    <li><b>"Reserva" no lugar de "meta"</b> em toda a tela. Escolhido por você em 22/12.</li>
-    <li><b>Importar e Exportar</b> só com o ícone no celular. No computador continuam com o nome. Proposta minha.</li>
+    <li><b>Lista e detalhe lado a lado,</b> com o calendário e o painel do dia fixos no detalhe, no lugar da janela flutuante; no celular, duas telas.</li>
+    <li><b>A régua da cota</b> no lugar da barra e das colunas Distribuídas e Dias.</li>
+    <li><b>"Reserva" no lugar de "meta":</b> "Reserva do dia" e "Máximo", "Reservas: 26 de 26", "reserva de 26 em 13 dias".</li>
+    <li><b>A reserva no calendário</b> sem número na célula: um traço por militar e, acima de 8, um número pequeno antes de quatro traços. O número do dia fica sempre no meio.</li>
+    <li><b>Os dois "copiar":</b> "Copiar cotas de dezembro" no alto, com a janela que mostra antes o que vai entrar, e "Copiar dias de dezembro" no calendário.</li>
+    <li><b>A barra de baixo</b> com o número de mudanças, "Descartar" e "Salvar os dias".</li>
+    <li><b>"Sem cota neste dia"</b> fora das reservas, sumindo sempre, levado pelo "Copiar dias", e a recusa com o nome de quem está escalado.</li>
+    <li><b>A quantidade 0</b> no cadastro, na cópia e na importação.</li>
+    <li><b>Importar e Exportar</b> só com o ícone no celular.</li>
   </ul>
 </section>
 </div>
