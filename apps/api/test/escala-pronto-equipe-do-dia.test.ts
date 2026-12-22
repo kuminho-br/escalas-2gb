@@ -371,6 +371,8 @@ describe('a opção "Pronto só no dia da equipe" (6.293)', () => {
     await gravar(api.ids.secao, true, '2027-01-01');
     // o mês da vaga é o que vale: dezembro segue desligada
     expect(noApto(await candidatosDe(dia(1), FAIXA.PRONTO_A), 'BRAVO1')).toBeDefined();
+    // e em janeiro, religada, o ciclo volta a ser lido
+    expect(await cicloDoDia(api.banco, api.ids.secao, '2027-01')).not.toBeNull();
   });
 
   it('herda da unidade de cima: gravada só no 2º GB, também libera quem é lotado na seção', async () => {
