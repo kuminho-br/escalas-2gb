@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { CONTRASTE_MINIMO, razaoDeContraste } from '@/lib/cores';
 
 // 6.208.1 (item 195): a tela inicial clara. O jsdom não calcula cores: a conferência é no código, e as fotos conferem o resultado (a tabela "O claro na tela inicial" do mockup temas).
 const ler = (caminho: string) => readFileSync(join(process.cwd(), 'src', ...caminho.split('/')), 'utf8').replace(/\r\n/g, '\n');
@@ -167,5 +168,28 @@ describe('o painel de avisos, translúcido sobre a foto (6.212, prancha dos tema
     // o apagado de antes (#5B6675) não passava: é por isso que o painel o troca
     expect(contraste(canais('#5B6675'), fundo)).toBeLessThan(4.5);
     expect(css()).toMatch(/\[data-inicial='clara'\] \[data-painel-de-avisos\] button:not\(\[aria-pressed\]\):hover \{[^}]*color: var\(--color-tinta\)/);
+  });
+});
+
+// 6.294 (item 254): no tema escuro, a ficha ligada dos Avisos e das Publicações não é mais o vinho cheio (que some sobre o painel escuro): fica o vinho claro com o texto escuro, como a barra da cota de saldo.
+describe('a ficha ligada do mural no tema escuro (6.294)', () => {
+  const base = () => ler('estilo.css');
+  const regra = () => /:root\[data-tema='escuro'\] \[data-caixas-do-mural\] button\[aria-pressed='true'\] \{([^}]*)\}/.exec(base());
+
+  it('a regra só vale no tema escuro e põe o vinho claro de fundo com o texto escuro', () => {
+    const r = regra();
+    expect(r).not.toBeNull();
+    expect(r![1]).toMatch(/background-color: var\(--color-vinho-texto\);/);
+    expect(r![1]).toMatch(/border-color: var\(--color-vinho-texto\);/);
+    expect(r![1]).toMatch(/color: var\(--color-fundo\);/);
+    // fora do tema escuro nada mexe na ficha ligada: o claro continua branco sobre o vinho
+    expect(base().replace(r![0], '')).not.toMatch(/button\[aria-pressed='true'\]/);
+    expect(ler('componentes/inicio/CaixasDoMural.tsx')).toMatch(/ligada \? 'border-vinho bg-vinho text-white'/);
+  });
+
+  it('o texto escuro sobre o vinho claro do tema escuro se lê (4,5:1 ou mais)', () => {
+    const escuro = /:root\[data-tema='escuro'\] \{([^}]*)\}/.exec(base())![1]!;
+    const cor = (nome: string) => new RegExp(`${nome}: (#[0-9A-Fa-f]{6});`).exec(escuro)![1]!;
+    expect(razaoDeContraste(cor('--color-fundo'), cor('--color-vinho-texto'))).toBeGreaterThanOrEqual(CONTRASTE_MINIMO);
   });
 });
