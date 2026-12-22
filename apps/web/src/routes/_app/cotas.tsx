@@ -9,9 +9,11 @@ import { mensagemComCampo, mensagemDe } from '@/api/cliente';
 import { atualizarCotas, consultaCotas, consultaCotasAbaixo, copiarCotas, criarCota, editarCota, removerCota } from '@/api/cotas';
 import { consultaServicos } from '@/api/servicos';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
+import { CotasDeBaixo } from '@/componentes/cotas/CotasDeBaixo';
 import { DetalheDaCota } from '@/componentes/cotas/DetalheDaCota';
+import { FalhaDeCarga, SemCotas } from '@/componentes/cotas/EstadosDasCotas';
 import { ExportarCotas } from '@/componentes/cotas/ExportarCotas';
-import { ItemDaCota, ListaDasCotas } from '@/componentes/cotas/ListaDasCotas';
+import { ListaDasCotas } from '@/componentes/cotas/ListaDasCotas';
 import { PerguntaDeDescarte } from '@/componentes/cotas/PerguntaDeDescarte';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
@@ -29,7 +31,6 @@ import { Moldura } from '@/componentes/Moldura';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Espera } from '@/componentes/resposta/Espera';
-import { Vazio } from '@/componentes/resposta/Vazio';
 import { cn } from '@/lib/utils';
 
 /** Abaixo desta largura (da própria tela, e não da janela) a lista e a cota viram duas telas; abaixo da média, a lista estreita. */
@@ -156,14 +157,21 @@ function Cotas() {
     >
       <div ref={refDaLargura} className="grid gap-4">
         {cotas.isPending && <Espera />}
-        {cotas.error && <p role="alert" className="text-alerta">{mensagemDe(cotas.error)}</p>}
+        {cotas.error && <FalhaDeCarga mes={mesPorExtenso(mes)} frase={mensagemDe(cotas.error)} buscando={cotas.isFetching} aoTentar={() => void cotas.refetch()} />}
         {cotas.data && cotas.data.length === 0 && (
-          <Vazio titulo={`Nenhuma cota em ${mesPorExtenso(mes)}`} frase={soConsulta ? 'Não há cotas neste mês.' : 'Adicione uma cota ou copie as do mês anterior, pelos botões do alto.'} />
+          <SemCotas
+            mes={mesPorExtenso(mes)}
+            mesAnterior={nomeDoMes(anterior)}
+            motivo={soConsulta ? (travado ? `O ${travado.rotulo} ainda não lançou as cotas deste mês.` : 'Não há cotas neste mês.') : undefined}
+            copiando={copiando}
+            aoCopiar={() => void copiar()}
+            aoAdicionar={() => setDialogo({})}
+          />
         )}
         {cotas.data && cotas.data.length > 0 && (
           <div className={cn('grid items-start gap-4', estreita ? 'grid-cols-1' : media ? 'grid-cols-[minmax(16rem,18.75rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(18.75rem,23.75rem)_minmax(0,1fr)]')}>
             {(!estreita || !escolhida) && (
-              <ListaDasCotas cotas={cotas.data} escolhida={escolhida?.servicoId ?? null} aoEscolher={escolherCota} mes={mes} destino={soConsulta ? undefined : eu.unidade.sigla} />
+              <ListaDasCotas cotas={cotas.data} escolhida={escolhida?.servicoId ?? null} aoEscolher={escolherCota} mes={mes} destino={soConsulta ? undefined : eu.unidade.sigla} rodape={<CotasDeBaixo unidades={abaixo.data ?? []} />} />
             )}
             {escolhida && (
               <DetalheDaCota
@@ -184,21 +192,6 @@ function Cotas() {
         )}
 
         {abaixo.error && <p role="alert" className="text-alerta">{mensagemDe(abaixo.error)}</p>}
-        {abaixo.data?.map((u) => (
-          <section key={u.unidadeId} aria-labelledby={`cotas-de-${u.unidadeId}`} className="rounded-superficie border border-linha bg-superficie">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-linha px-4 py-3">
-              <h2 id={`cotas-de-${u.unidadeId}`} className="font-cond text-bloco font-semibold">{u.sigla}</h2>
-              <p className="text-sm text-apagado">{`Para alterar, entre na ${u.sigla}.`}</p>
-            </div>
-            <ul>
-              {u.cotas.map((c) => (
-                <li key={c.id ?? `sobra-${c.servicoId}`}>
-                  <ItemDaCota cota={c} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
       </div>
 
       {dialogo && (

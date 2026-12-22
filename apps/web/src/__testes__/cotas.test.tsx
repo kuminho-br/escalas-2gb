@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { restantesPorServico } from '@/lib/cotas';
 import { mesAtual } from '@/lib/meses';
+import { ASSUNTOS_DA_CONFIGURACAO } from 'contratos';
+import type { EuDaApi } from '@/api/eu';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava, responderConfirmacao } from './apoio';
 
 const hexParaRgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
@@ -166,7 +168,7 @@ describe('cotas', () => {
       'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: [servico({ id: 'sv-pronto', nome: 'Pronto', tipo: 'ordinario' })] },
     });
     abrir('/cotas');
-    await userEvent.click(await screen.findByRole('button', { name: 'Adicionar cota' }));
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Adicionar cota' }))[0]!);
     expect(await screen.findByText('Cadastre um serviço PJES ou diária na tela de Turnos.')).toBeInTheDocument();
   });
 
@@ -476,6 +478,120 @@ describe('os dias da cota (6.72)', () => {
     abrir('/cotas');
     expect(within(await itemDe('JES')).getByText('metas 3 em 1 dia')).toBeInTheDocument();
     expect(within(await itemDe('PE Seguro')).getByText('só o total, qualquer dia')).toBeInTheDocument();
+  });
+});
+
+// 6.297: os outros estados da tela (#estados da prancha): o mês sem cotas, a carga que falhou, a unidade travada por cima e as cotas das unidades de baixo
+describe('os outros estados da tela (6.297)', () => {
+  const vazio = () => document.querySelector<HTMLElement>('[data-vazio]')!;
+
+  it('o mês sem cotas mostra "Copiar cotas de <mês anterior>" e "Adicionar cota" no próprio aviso, além dos do alto', async () => {
+    api({}, []);
+    abrir('/cotas');
+    expect(await screen.findByText(`Nenhuma cota em ${mesPorExtenso(mes)}`)).toBeInTheDocument();
+    expect(within(vazio()).getByText(`Traga as cotas de ${nomeDoMes(anterior)} para conferir e ajustar, ou comece do zero.`)).toBeInTheDocument();
+    expect(within(vazio()).getByRole('button', { name: `Copiar cotas de ${nomeDoMes(anterior)}` })).toBeInTheDocument();
+    expect(within(vazio()).getByRole('button', { name: 'Adicionar cota' })).toBeInTheDocument();
+    // os do alto continuam
+    expect(screen.getAllByRole('button', { name: `Copiar cotas de ${nomeDoMes(anterior)}` })).toHaveLength(2);
+  });
+
+  it('no mês sem cotas, o "Copiar cotas" do aviso copia e o "Adicionar cota" do aviso abre a janela', async () => {
+    const f = api({ 'POST /api/unidades/u-1sb/cotas/copiar': { status: 200, corpo: { copiados: 2, puladas: 0 } } }, []);
+    abrir('/cotas');
+    await screen.findByText(`Nenhuma cota em ${mesPorExtenso(mes)}`);
+    await userEvent.click(within(vazio()).getByRole('button', { name: 'Adicionar cota' }));
+    expect(await screen.findByRole('dialog', { name: 'Adicionar cota' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(within(vazio()).getByRole('button', { name: `Copiar cotas de ${nomeDoMes(anterior)}` }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-1sb/cotas/copiar')).toEqual({ de: anterior, para: mes }));
+  });
+
+  it('quem só consulta, no mês sem cotas, lê que não há cotas e não vê botão de gravar', async () => {
+    const eu = { ...EU_EXEMPLO, papeis: [], unidades: [], unidadesSoConsulta: EU_EXEMPLO.unidades };
+    api({ '/api/eu': { status: 200, corpo: eu } }, []);
+    abrir('/cotas');
+    expect(await screen.findByText(`Nenhuma cota em ${mesPorExtenso(mes)}`)).toBeInTheDocument();
+    expect(within(vazio()).getByText('Não há cotas neste mês.')).toBeInTheDocument();
+    expect(within(vazio()).queryByRole('button')).toBeNull();
+  });
+
+  it('a carga que falhou mostra o que houve e "Tentar de novo", que busca de novo', async () => {
+    const f = api({ 'GET /api/unidades/u-1sb/cotas': { status: 500, corpo: { erro: 'Algo deu errado.' } } });
+    abrir('/cotas');
+    const aviso = await screen.findByRole('alert');
+    expect(aviso).toHaveTextContent(`Não deu para carregar as cotas de ${mesPorExtenso(mes)}`);
+    expect(screen.queryByRole('button', { name: /^PE Seguro, prioridade/ })).toBeNull();
+    const antes = chamadasA(f, 'GET /api/unidades/u-1sb/cotas');
+    // com a conexão de volta, "Tentar de novo" traz a lista
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => (new URL(typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url, 'http://localhost').pathname === '/api/unidades/u-1sb/cotas' ? new Response(JSON.stringify(COTAS), { status: 200, headers: { 'Content-Type': 'application/json' } }) : original(entrada, init)));
+    await userEvent.click(within(aviso).getByRole('button', { name: 'Tentar de novo' }));
+    expect(await itemDe('PE Seguro')).toBeInTheDocument();
+    expect(chamadasA(f, 'GET /api/unidades/u-1sb/cotas')).toBeGreaterThan(antes);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  describe('a unidade travada por cima', () => {
+    const GESTOR: EuDaApi = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor', unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
+    const travas = ASSUNTOS_DA_CONFIGURACAO.map((a) => ({ assunto: a, travadoPor: a === 'cotas' ? { unidadeId: 'u-gb', rotulo: '2º GB' } : null, travaPropria: false, podeTravar: false }));
+    const comTrava = (cotas: Cota[] = [cota({ dias: [{ data: `${mes}-07`, minimo: 3, maximo: 5 }] }), COTAS[1]!]) =>
+      api({ '/api/eu': { status: 200, corpo: GESTOR }, 'GET /api/unidades/u-1sb/travas': { status: 200, corpo: travas }, 'GET /api/unidades/u-1sb/feriados': { status: 200, corpo: [] } }, cotas);
+
+    it('mostra tudo, sem os botões de mudar, e o painel do dia só para ler', async () => {
+      const f = comTrava();
+      abrir('/cotas');
+      expect(await screen.findByText('Travado por 2º GB. Só 2º GB muda este assunto.')).toBeInTheDocument();
+      const detalhe = await screen.findByRole('region', { name: 'A cota de JES' });
+      expect(await itemDe('PE Seguro')).toBeInTheDocument();
+      for (const nome of ['Adicionar cota', `Copiar cotas de ${nomeDoMes(anterior)}`, 'Importar', 'Editar cota de JES', 'Remover cota de JES', `Copiar dias de ${nomeDoMes(anterior)}`]) {
+        expect(screen.queryByRole('button', { name: nome }), nome).toBeNull();
+      }
+      // a exportação continua para todos
+      expect(screen.getByRole('button', { name: 'Exportar' })).toBeEnabled();
+      await userEvent.click(within(detalhe).getByRole('button', { name: /^Dia 7,/ }));
+      const painel = within(detalhe).getByRole('complementary', { name: 'O dia 7' });
+      expect(within(painel).getByText('Meta 3, máximo 5.')).toBeInTheDocument();
+      expect(within(painel).queryByRole('group')).toBeNull();
+      expect(screen.queryByRole('status', { name: 'Mudanças nos dias' })).toBeNull();
+      // quem tem nível na unidade ainda pode ler os feriados dela
+      expect(chamadasA(f, 'GET /api/unidades/u-1sb/feriados')).toBeGreaterThan(0);
+    });
+
+    it('o mês sem cotas diz quem as lança, e não oferece copiar nem adicionar', async () => {
+      comTrava([]);
+      abrir('/cotas');
+      expect(await screen.findByText('O 2º GB ainda não lançou as cotas deste mês.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^(Copiar cotas de|Adicionar cota)/ })).toBeNull();
+    });
+  });
+
+  describe('as cotas das unidades de baixo, num bloco recolhido sob a lista', () => {
+    const ABAIXO = [
+      { unidadeId: 'u-a', sigla: '1º PEL', cotas: [cota({ id: 'a1', servicoId: 'sv-jes', quantidade: 12, distribuidas: 5 })] },
+      { unidadeId: 'u-b', sigla: '2º PEL', cotas: [cota({ id: 'b1', servicoId: 'sv-pe', servico: 'PE Seguro', quantidade: 8, distribuidas: 8 })] },
+    ];
+
+    it('"Cotas das unidades de baixo" vem fechado e abre ao clicar, sob a lista', async () => {
+      api({ 'GET /api/unidades/u-1sb/cotas/abaixo': { status: 200, corpo: ABAIXO } });
+      abrir('/cotas');
+      const resumo = await screen.findByText('Cotas das unidades de baixo');
+      const bloco = resumo.closest('details')!;
+      expect(bloco).not.toHaveAttribute('open');
+      // está dentro da lista da esquerda, e não na página
+      expect(bloco.closest('section')).toHaveAccessibleName(`As cotas de ${mesPorExtenso(mes)}`);
+      await userEvent.click(resumo);
+      expect(bloco).toHaveAttribute('open');
+      expect(within(bloco).getByRole('region', { name: '1º PEL' })).toBeInTheDocument();
+      expect(within(bloco).getByRole('region', { name: '2º PEL' })).toBeInTheDocument();
+    });
+
+    it('sem unidade abaixo, o bloco não aparece', async () => {
+      api();
+      abrir('/cotas');
+      await itemDe('JES');
+      expect(screen.queryByText('Cotas das unidades de baixo')).toBeNull();
+    });
   });
 });
 
