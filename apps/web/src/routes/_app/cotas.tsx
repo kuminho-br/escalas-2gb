@@ -168,7 +168,9 @@ function Cotas() {
                 cota={escolhida}
                 unidadeId={eu.unidade.id}
                 soLeitura={soConsulta}
+                comFeriados={!eu.soConsulta}
                 estreita={estreita}
+                media={media}
                 aoEditar={() => setDialogo({ cota: escolhida })}
                 aoRemover={() => escolhida.id !== null && void remover(escolhida as Cota & { id: string })}
                 aoVoltar={() => pedirTroca(() => abrirCota(undefined))}
