@@ -97,7 +97,7 @@ export function CalendarioDaCota({ unidadeId, cota, rascunho: r, soLeitura, comF
   const ladoALado = Boolean(escolhido) && !estreita && !media;
 
   return (
-    <section aria-label={`Dias da cota de ${cota.servico}`} className="grid gap-3 px-4 py-3.5">
+    <section aria-label={`Dias da cota de ${cota.servico}`} className={cn('grid gap-3 px-4 py-3.5', estreita && escolhido && 'pb-64')}>
       <header className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
         <h3 className="font-cond text-bloco font-semibold">Dias da cota</h3>
         <span className={cn('mr-auto text-apoio', soma > cota.disponivel ? 'font-semibold text-pendencia' : soma === cota.disponivel && soma > 0 ? 'font-semibold text-tinta' : 'text-apagado')}>
