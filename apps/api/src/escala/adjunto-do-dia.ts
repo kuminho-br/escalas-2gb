@@ -2,15 +2,14 @@
 import { avisoMaisAntigoQueOAdjunto } from 'contratos';
 import { compararAntiguidade, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { adjuntoComFuncao } from '../instrucoes/aplicacao.ts';
-import { configDoAdjunto } from '../instrucoes/cronograma.ts';
+import { adjuntoNoDia, funcaoDoAdjunto } from './funcao-do-adjunto.ts';
 
 type Dados = { id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; oficial: boolean };
 
 /**
  * A frase do aviso, ou nulo. O adjunto é o da unidade em que o militar está lotado no dia quando ela é a de quem lança (`unidadeId`) ou está abaixo dela (6.202: a Grade de cima lança quem é das seções);
  * nos outros casos (o militar de outra seção ou de uma unidade de cima, ou sem lotação no dia), o da unidade de quem lança. Nulo também: sem adjunto escalado nessa unidade no dia, quando o militar é o próprio adjunto, quando é oficial (QOC ou QOA) no dia, quando o serviço que acabou de entrar é o expediente
- * ou quando ele não é mais antigo. A antiguidade é a da pré-escala (`compararAntiguidade`); o nome da função vem do cadastro das Instruções.
+ * ou quando ele não é mais antigo. A antiguidade é a da pré-escala (`compararAntiguidade`); o nome da função vem do cadastro das Configurações da escala.
  */
 export async function avisoDoAdjunto(c: Consulta, unidadeId: string, data: string, militarId: string, turnoId: string): Promise<string | null> {
   // 6.163.1: poucas idas ao banco (no máximo 5): o turno com o serviço e a lotação do militar; a configuração do adjunto (a cadeia e a config); o adjunto com o nome da função; os dois militares
@@ -26,9 +25,9 @@ export async function avisoDoAdjunto(c: Consulta, unidadeId: string, data: strin
   ).rows[0];
   if (!servico || servico.nome.trim().toLowerCase() === 'expediente') return null;
   const doAviso = servico.lotacao ?? unidadeId;
-  const funcaoId = (await configDoAdjunto(c, doAviso)).funcaoAdjuntoId;
+  const funcaoId = (await funcaoDoAdjunto(c, doAviso)).funcaoAdjuntoId;
   if (!funcaoId) return null;
-  const adjunto = await adjuntoComFuncao(c, doAviso, data, funcaoId);
+  const adjunto = await adjuntoNoDia(c, doAviso, data, funcaoId);
   if (!adjunto || adjunto.militarId === militarId) return null;
   const { rows } = await c.query<Dados>(
     `select m.id, m.matricula, m.nome_guerra, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade,

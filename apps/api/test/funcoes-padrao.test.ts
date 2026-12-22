@@ -86,7 +86,7 @@ beforeAll(async () => {
   };
   escala = await nova('Ordinário', [{ guarnicaoId: gd, ...A }, { guarnicaoId: gd, ...B }, { guarnicaoId: abt, ...A }, { guarnicaoId: abt, ...B }, { guarnicaoId: salv, ...A }]);
   dosOficiais = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Oficiais', titulo: 'Oficiais', militares_doc: 'todos', dias_doc: 'todos', distribuicao: 'rodada_de_cotas' });
-  expect((await api.pedir('gestorGb', 'PUT', `/api/unidades/${api.ids.gb}/instrucoes/config`, { funcaoAdjuntoId: graduado })).status).toBe(200);
+  expect((await api.pedir('gestorGb', 'PUT', `/api/unidades/${api.ids.gb}/funcao-do-adjunto`, { funcaoAdjuntoId: graduado })).status).toBe(200);
   await criarMilitar('LIMA', { posto: 'CB', equipe: 'Alfa', antiguidade: 9 });
   await criarMilitar('ROCHA', { posto: 'SD', equipe: 'Alfa', antiguidade: 1, cnh: ['B'] });
   await criarMilitar('DIAS', { posto: 'SD', equipe: 'Alfa', antiguidade: 2 });
@@ -470,6 +470,22 @@ describe('a reserva do padrão (6.193)', () => {
       expect(await ler()).toMatchObject({ origem: 'copiado' });
       expect((await doNome('ROCHA')).padrao!.reservaId).toBe(militar.DIAS);
       expect((await doNome('DIAS')).padrao).toMatchObject({ funcaoId: combatente, reservaId: null });
+    } finally {
+      await limpar();
+    }
+  });
+});
+
+describe('a vaga do adjunto sem reserva ao ler (6.284)', () => {
+  it('uma reserva gravada direto na vaga do adjunto de dia não volta na leitura (a vaga do adjunto não tem reserva, 6.193)', async () => {
+    try {
+      // o mês fica salvo (a marca), e a linha do adjunto com reserva entra direto: o PUT a recusaria; ela vem de um mês antigo ou de um acerto no banco
+      expect((await gravar([{ militarId: militar.DIAS!, guarnicaoId: abt, funcaoId: combatente, reservaId: null }], mes)).status).toBe(200);
+      await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id, reserva_militar_id) values ($1, $2, $3::date, $4, $5, $6, $7)', [escala, api.ids.secao, `${mes}-01`, militar.LIMA, gd, graduado, militar.ROCHA]);
+      const resposta = await ler(mes);
+      expect(resposta.origem).toBe('gravado');
+      const lima = resposta.equipes.flatMap((e) => e.militares).find((x) => x.nomeGuerra === 'LIMA')!;
+      expect(lima.padrao).toMatchObject({ guarnicaoId: gd, funcaoId: graduado, reservaId: null });
     } finally {
       await limpar();
     }

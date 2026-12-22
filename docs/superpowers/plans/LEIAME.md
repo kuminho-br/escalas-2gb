@@ -213,6 +213,7 @@
 | [2026-12-16-fase6-231-grade-duas-permutas-no-dia.md](2026-12-16-fase6-231-grade-duas-permutas-no-dia.md) | 6.231: Grade, duas permutas no mesmo dia | PLANEJAMENTO | em produção (#743) |
 | [2026-12-16-fase6-232-confeccao-abre-no-efetivo-do-dia.md](2026-12-16-fase6-232-confeccao-abre-no-efetivo-do-dia.md) | 6.232: a Confecção abre no Efetivo do dia | PLANEJAMENTO | em produção (#745) |
 | [2026-12-16-fase6-233-relatorio-da-enquete-em-pdf.md](2026-12-16-fase6-233-relatorio-da-enquete-em-pdf.md) | 6.233: o relatório da enquete em PDF | PLANEJAMENTO | em produção (#747) |
+| [2026-12-20-fase6-284-adjunto-fora-das-instrucoes.md](2026-12-20-fase6-284-adjunto-fora-das-instrucoes.md) | 6.284: o adjunto fora das Instruções | PLANEJAMENTO | em produção (#) |
 | [2026-12-12-fase6-176-acabamentos-da-pipeline.md](2026-12-12-fase6-176-acabamentos-da-pipeline.md) | 6.176: os acabamentos da pipeline de 11 e 12/12 (o âmbar das permutas, o PDF com a aba bloqueada, a pesquisa guardada, a Gestão à vista guardada, o contorno do Em choque e dois testes) | PLANEJAMENTO | em produção (#632) |
 | [2026-12-12-fase6-177-codigo-vale-7-dias.md](2026-12-12-fase6-177-codigo-vale-7-dias.md) | 6.177: o código de acesso vale 7 dias, até 3 vivos por militar, e as tentativas contam por militar (migração 0096) | PLANEJAMENTO | em produção (#624) |
 | [2026-12-10-fase6-163-1-resto-do-adjunto.md](2026-12-10-fase6-163-1-resto-do-adjunto.md) | 6.163.1: o aviso do graduado de dia com menos consultas, também no serviço sem escala, e o teste do lote | PLANEJAMENTO | em produção (#597) |
