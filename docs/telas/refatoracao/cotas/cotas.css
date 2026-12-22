@@ -262,3 +262,7 @@
 .ct-app.estreita .ct-dia{height:50px}
 .ct-app.estreita .ct-dia .n{transform:translateY(-5px)}
 .ct-app.estreita .ct-dia.mudou::before{top:4px;right:4px;width:6px;height:6px}
+/* acima de 8: o número pequeno antes dos traços */
+.ct-marca.muitos{align-items:center;gap:2px}
+.ct-marca.muitos em{margin-right:2px;font:600 10px/1 var(--texto);font-style:normal;color:var(--cor)}
+.ct-app.estreita .ct-marca.muitos em{font-size:9px}

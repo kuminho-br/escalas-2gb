@@ -173,9 +173,10 @@
   var MARCA = 'tracos';
   function marcaDaMeta(meta, maior) {
     if (MARCA === 'barra') return '<span class="ct-marca barra" aria-hidden="true"><i style="width:' + Math.max(18, Math.round(meta / (maior || meta) * 100)) + '%"></i></span>';
-    var tipo = MARCA === 'pontos' ? 'pontos' : 'tracos', n = Math.min(meta, 10), html = '';
+    // até 8, um traço por militar; acima de 8, o número pequeno antes de quatro traços (pedido do usuário, 22/12)
+    var tipo = MARCA === 'pontos' ? 'pontos' : 'tracos', muitos = meta > 8, n = muitos ? 4 : meta, html = muitos ? '<em>' + meta + '</em>' : '';
     for (var i = 0; i < n; i++) html += '<i></i>';
-    return '<span class="ct-marca ' + tipo + (meta > 10 ? ' cheia' : '') + '" aria-hidden="true">' + html + (meta > 10 ? '<b></b>' : '') + '</span>';
+    return '<span class="ct-marca ' + tipo + (muitos ? ' muitos' : '') + '" aria-hidden="true">' + html + '</span>';
   }
   var INST = {};
   function novaInst(id, o) { var S = { id: id, dados: base(), mes: '2026-12', sel: 'def', dia: null, rasc: {}, vista: 'lista', dlg: null, toast: null, erro: false, travada: false, recusa: null, situacao: null, w: 1280 }; Object.keys(o || {}).forEach(function (k) { S[k] = o[k]; }); INST[id] = S; return S; }
@@ -262,7 +263,7 @@
     var g = [['mes', 'Mês', [['2026-12', 'Dezembro de 2026'], ['2027-01', 'Janeiro de 2027, vazio']]], ['sit', 'Situação', [['normal', 'Normal'], ['travada', 'Travada pelo 2º GB'], ['erro', 'Não carregou']]]];
     var sit = M.erro ? 'erro' : M.travada ? 'travada' : 'normal';
     $('[data-escolhas]').innerHTML = g.map(function (gr) { return '<div class="mf-grupo" role="radiogroup" aria-label="' + gr[1] + '"><span class="rot">' + gr[1] + '</span>' + gr[2].map(function (o) { var v = gr[0] === 'mes' ? M.mes : sit; return '<button type="button" role="radio" aria-checked="' + (v === o[0]) + '" data-e="' + gr[0] + ':' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'; }).join('') +
-      '<div class="mf-grupo" role="radiogroup" aria-label="A marca da meta"><span class="rot">A marca da meta</span>' + [['tracos', 'Traços (recomendo)'], ['pontos', 'Pontos'], ['barra', 'Barra']].map(function (o) { return '<button type="button" role="radio" aria-checked="' + (MARCA === o[0]) + '" data-e="marca:' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="mf-grupo" role="radiogroup" aria-label="A marca da meta"><span class="rot">A marca da meta</span>' + [['tracos', 'Traços (a sua escolha)'], ['pontos', 'Pontos'], ['barra', 'Barra']].map(function (o) { return '<button type="button" role="radio" aria-checked="' + (MARCA === o[0]) + '" data-e="marca:' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       '<div class="mf-grupo"><span class="rot">Os dados</span><button type="button" data-e="zera:1">Recomeçar do início</button></div>';
   }
   document.addEventListener('click', function (ev) {
