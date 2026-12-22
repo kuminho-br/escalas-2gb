@@ -2,6 +2,7 @@
 import { mesParaData } from 'contratos';
 import { equipeNoDia, mesAnterior, mesVizinho, normalizar, PRE_ESCALA, detectarEquipeInicial, rotuloDoCiclo, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
+import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 import { ancoraQueVale } from './ancora-do-ciclo.ts';
 import { tamanhoDoCiclo } from './ciclo-do-pronto.ts';
 import { SO_QBMG_OU_SEM_QUADRO } from './quadros-da-escala.ts';
@@ -115,6 +116,8 @@ export const novosCiclosLidos = (): CiclosLidos => new Map();
  * ciclo e, sem ela, o mês anterior (`equipeDoDia1`). `null` quando nenhum dos três sabe (a lista de candidatos fica como antes).
  */
 export async function cicloDoDia(c: Consulta, unidadeId: string, mes: string): Promise<CicloDoDia | null> {
+  // 6.293 (RN-167): desligada na unidade (herdada de cima), não há rodízio a conferir
+  if ((await parametroEmVigor(c, unidadeId, 'PRONTO_SO_NO_DIA_DA_EQUIPE', mes)) !== true) return null;
   const { equipes, tamanho } = await equipesDoCiclo(c, unidadeId, mes);
   const noMes = await equipeJaNoMes(c, unidadeId, mes, equipes, tamanho);
   let posicaoDoDia1 = noMes?.ordem;

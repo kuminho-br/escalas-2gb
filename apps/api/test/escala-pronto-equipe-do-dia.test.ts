@@ -1,5 +1,5 @@
 import { mesParaData, type Candidatos, type MapaDoLote, type PainelDoDia } from 'contratos';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { Consulta } from '../src/banco/banco.ts';
 import { cicloDoDia, novosCiclosLidos } from '../src/escala/ciclo-do-mes.ts';
 import { avaliarFaixa, FORA_DO_DIA_DA_EQUIPE } from '../src/escala/elegibilidade.ts';
@@ -340,5 +340,96 @@ describe('o militar do alcance segue a âncora da lotação dele', () => {
     expect(noApto(c, 'DABRAVO')).toMatchObject({ unidade: 'DA', servicos: [{ nome: 'Pronto' }] });
     expect(noApto(c, 'DAALFA')).toBeUndefined();
     expect(nomes(c)).toEqual(['ALFA1', 'ALFA2', 'DABRAVO']);
+  });
+});
+
+// 6.293 (RN-167, item 253): a regra passa a ser a opção "Pronto só no dia da equipe" das Regras do processo (ligada por padrão, com vigência por mês e herdada de cima). Este bloco vem por último: usa o
+// cenário que os anteriores deixaram (âncora "a Alfa trabalha em 01/12" na seção, "a Bravo trabalha em 01/12" na DA, que está sob a mesma divisão da seção).
+describe('a opção "Pronto só no dia da equipe" (6.293)', () => {
+  const CHAVE = 'PRONTO_SO_NO_DIA_DA_EQUIPE';
+  const gravar = (unidadeId: string, valor: boolean, desde = `${MES}-01`) => inserir(api.banco, 'parametro', { chave: CHAVE, unidade_id: unidadeId, vigencia_desde: desde, valor: JSON.stringify(valor) });
+  const limpar = () => api.banco.query('delete from parametro where chave = $1', [CHAVE]);
+  const celulaDe = (m: MapaDoLote, nome: string, data: string) => m.celulas.find((x) => x.militarId === militar[nome] && x.data === data);
+  afterEach(limpar);
+
+  it('ligada (o padrão, sem valor gravado), segue fora do dia como na 6.234', async () => {
+    const c = await candidatosDe(dia(1), FAIXA.PRONTO_A);
+    expect(noApto(c, 'BRAVO1')).toBeUndefined();
+    expect(noApto(c, 'ALFA1')).toBeDefined();
+  });
+
+  it('desligada na unidade, o militar do Pronto de outra equipe é candidato no turno do Pronto, sem aviso e sem o que o tirava da lista', async () => {
+    await gravar(api.ids.secao, false);
+    const c = await candidatosDe(dia(1), FAIXA.PRONTO_A);
+    for (const nome of ['ALFA1', 'BRAVO1', 'BRAVO2', 'CHARLIE1']) expect(servicosDe(c, nome), nome).toContain('Pronto');
+    expect(emFora(c)).toBe(0);
+    expect(c.emChoque).toEqual([]);
+  });
+
+  it('religada a partir de um mês, a regra volta a valer nele', async () => {
+    await gravar(api.ids.secao, false);
+    await gravar(api.ids.secao, true, '2027-01-01');
+    // o mês da vaga é o que vale: dezembro segue desligada
+    expect(noApto(await candidatosDe(dia(1), FAIXA.PRONTO_A), 'BRAVO1')).toBeDefined();
+    // e em janeiro, religada, o ciclo volta a ser lido
+    expect(await cicloDoDia(api.banco, api.ids.secao, '2027-01')).not.toBeNull();
+  });
+
+  it('herda da unidade de cima: gravada só no 2º GB, também libera quem é lotado na seção', async () => {
+    await gravar(api.ids.gb, false);
+    const c = await candidatosDe(dia(1), FAIXA.PRONTO_A);
+    expect(noApto(c, 'BRAVO1')).toBeDefined();
+    expect(noApto(c, 'CHARLIE1')).toBeDefined();
+  });
+
+  it('vale o mês da vaga: desligada a partir de janeiro, a vaga de 31/12 ainda esconde e o ciclo de janeiro não é lido', async () => {
+    await gravar(api.ids.secao, false, '2027-01-01');
+    // com o ciclo de 4 e a Alfa no dia 1, quem trabalha em 31/12 é a Charlie
+    const c = await candidatosDe(dia(31), FAIXA.PRONTO_A);
+    expect(noApto(c, 'CHARLIE1')).toBeDefined();
+    expect(noApto(c, 'ALFA1')).toBeUndefined();
+    expect(await cicloDoDia(api.banco, api.ids.secao, MES)).not.toBeNull();
+    expect(await cicloDoDia(api.banco, api.ids.secao, '2027-01')).toBeNull();
+  });
+
+  it('duas unidades no mesmo pedido: a seção desligada libera os dela, e o militar da DA, fora do dia, continua fora', async () => {
+    await gravar(api.ids.secao, false);
+    const c = await candidatosDe(dia(1), FAIXA.PRONTO_A);
+    expect(noApto(c, 'BRAVO1')).toBeDefined();
+    expect(noApto(c, 'DABRAVO')).toBeDefined();
+    expect(noApto(c, 'DAALFA')).toBeUndefined();
+  });
+
+  it('e o contrário: desligada só na DA, o militar da DA entra e o da seção, fora do dia, não', async () => {
+    // a DA já está sob a divisão da seção (o bloco anterior a moveu): acha-se pela sigla
+    const da = (await api.banco.query<{ id: string }>("select id from unidade where sigla = 'DA'")).rows[0]!.id;
+    await gravar(da, false);
+    const c = await candidatosDe(dia(1), FAIXA.PRONTO_A);
+    expect(noApto(c, 'DAALFA')).toBeDefined();
+    expect(noApto(c, 'BRAVO1')).toBeUndefined();
+  });
+
+  it('o avaliarFaixa com a opção equipeDoDia não aponta o motivo quando a regra está desligada', async () => {
+    await gravar(api.ids.secao, false);
+    const v = { escalaId, unidadeId: api.ids.secao, data: dia(1), inicio: '08:00', fim: '20:00', guarnicaoId: abt, funcaoId: combatente };
+    const r = (await avaliarFaixa(api.banco, v, militar.BRAVO1, { equipeDoDia: novosCiclosLidos() })).avaliados[0]!;
+    expect(r.porTurno[0]!.motivo).toBeNull();
+    expect(r.foraDoDiaDaEquipe).toBe(false);
+  });
+
+  it('o mapa do lote: ligada, a Bravo no dia 1 está travada; desligada, a célula não trava', async () => {
+    const ligada = (await mapaDoLote(api.banco, escalaId, MES, turno['Pronto A']!, api.ids.secao))!;
+    expect(celulaDe(ligada, 'BRAVO1', dia(1))!.motivo).toBe(FORA_DO_DIA_DA_EQUIPE);
+    await gravar(api.ids.secao, false);
+    const desligada = (await mapaDoLote(api.banco, escalaId, MES, turno['Pronto A']!, api.ids.secao))!;
+    expect(celulaDe(desligada, 'BRAVO1', dia(1))!.motivo).toBeNull();
+    expect(celulaDe(desligada, 'ALFA1', dia(2))!.motivo).toBeNull();
+  });
+
+  it('a gravação não muda: com a regra desligada, o escalante põe a Bravo no Pronto A do dia 1 como com ela ligada', async () => {
+    await gravar(api.ids.secao, false);
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.BRAVO2, data: dia(1), turnoId: turno['Pronto A'], guarnicaoId: abt, funcaoId: combatente });
+    expect(r.status).toBe(201);
+    await limparAlocacoes('BRAVO2');
   });
 });
