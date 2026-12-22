@@ -89,7 +89,7 @@ beforeAll(async () => {
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [pronto] })).status).toBe(200);
   const vinculos = [{ guarnicaoId: gd, ...A }, { guarnicaoId: gd, ...B }, { guarnicaoId: abt, ...A }, { guarnicaoId: abt, ...B }, { guarnicaoId: salv, ...A }, { guarnicaoId: praia, ...A }, { guarnicaoId: praia, ...B }];
   for (const m of [atual, mes]) expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${m}`, { itens: vinculos })).status).toBe(200);
-  expect((await api.pedir('gestorGb', 'PUT', `/api/unidades/${api.ids.gb}/instrucoes/config`, { funcaoAdjuntoId: graduado })).status).toBe(200);
+  expect((await api.pedir('gestorGb', 'PUT', `/api/unidades/${api.ids.gb}/funcao-do-adjunto`, { funcaoAdjuntoId: graduado })).status).toBe(200);
   await criarMilitar('LIMA', { posto: 'CB', equipe: 'Alfa', antiguidade: 9 });
   await criarMilitar('ROCHA', { posto: 'SD', equipe: 'Alfa', antiguidade: 1, cnh: ['B'] });
   await criarMilitar('DIAS', { posto: 'SD', equipe: 'Alfa', antiguidade: 2 });

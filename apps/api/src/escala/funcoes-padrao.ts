@@ -3,7 +3,7 @@
 import { mesParaData, somarMeses, type NovosPadroes, type PadraoDoMilitar, type PadroesDoMes, type VagaDoPadrao } from 'contratos';
 import { cnhParaEscala, compararAntiguidade, diasDoMes, motivoDaCnh, normalizar, PRE_ESCALA, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { configDoAdjunto } from '../instrucoes/cronograma.ts';
+import { funcaoDoAdjunto } from './funcao-do-adjunto.ts';
 import { chaveDaFaixa, guarnicoesPorFaixa } from './leitura.ts';
 import { equipesDoCiclo } from './pre-escala.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from './quadros-da-escala.ts';
@@ -100,7 +100,7 @@ async function mesSalvo(c: Consulta, escalaId: string, unidadeId: string, mes: s
 
 /** O que a pré-escala e a janela leem do mês: os padrões (gravados, copiados do mês anterior ou só a sugestão) e o contexto do Pronto. */
 export type ContextoDosPadroes = PadroesDoMes & {
-  /** o padrão do adjunto de dia: a primeira guarnição do Pronto que tem a função cadastrada nas Instruções (nulo sem a função ou sem guarnição com ela) */
+  /** o padrão do adjunto de dia: a primeira guarnição do Pronto que tem a função do adjunto cadastrada nas Configurações da escala (nulo sem a função ou sem guarnição com ela) */
   adjunto: PadraoDoMilitar | null;
   /** o padrão guardado de quem não cabe mais na escala (a guarnição ou a função saiu): a janela o mostra "sem padrão", e a pré-escala o põe sem função, com o aviso */
   invalidos: Map<string, PadraoDoMilitar>;
@@ -110,15 +110,15 @@ export type ContextoDosPadroes = PadroesDoMes & {
 
 /**
  * Os padrões do mês: os gravados; sem eles, os do mês anterior (a cópia, com a sugestão do adjunto refeita); sem eles, só a sugestão. A sugestão é do mais antigo de cada equipe que não está afastado
- * no dia 1, com o padrão do adjunto de dia (a função cadastrada nas Instruções e a primeira guarnição do Pronto que a tem). Nunca grava: ler não muda o mês.
+ * no dia 1, com o padrão do adjunto de dia (a função do adjunto cadastrada nas Configurações da escala e a primeira guarnição do Pronto que a tem). Nunca grava: ler não muda o mês.
  */
 export async function padroesDoMesComContexto(c: Consulta, escalaId: string, unidadeId: string, mes: string): Promise<ContextoDosPadroes> {
   const guarnicoes = await guarnicoesDoPronto(c, escalaId, unidadeId, mes);
   const equipes = (await equipesDoCiclo(c, unidadeId, mes)).equipes;
   const militares = (await militaresDoPronto(c, unidadeId, mes, equipes.map((e) => e.id))).sort(porAntiguidadeDoPronto);
-  const funcaoDoAdjunto = (await configDoAdjunto(c, unidadeId)).funcaoAdjuntoId;
-  const guarnicaoDoAdjunto = funcaoDoAdjunto ? guarnicoes.find((g) => g.funcoes.some((f) => f.funcaoId === funcaoDoAdjunto)) : undefined;
-  const adjunto: PadraoDoMilitar | null = funcaoDoAdjunto && guarnicaoDoAdjunto ? { guarnicaoId: guarnicaoDoAdjunto.guarnicaoId, funcaoId: funcaoDoAdjunto, acumulos: [], reservaId: null } : null;
+  const funcaoAdjuntoId = (await funcaoDoAdjunto(c, unidadeId)).funcaoAdjuntoId;
+  const guarnicaoDoAdjunto = funcaoAdjuntoId ? guarnicoes.find((g) => g.funcoes.some((f) => f.funcaoId === funcaoAdjuntoId)) : undefined;
+  const adjunto: PadraoDoMilitar | null = funcaoAdjuntoId && guarnicaoDoAdjunto ? { guarnicaoId: guarnicaoDoAdjunto.guarnicaoId, funcaoId: funcaoAdjuntoId, acumulos: [], reservaId: null } : null;
 
   const ids = militares.map((m) => m.militarId);
   const afastamentos = ids.length
@@ -155,8 +155,8 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
       copiadoDe = anterior;
       // a cópia leva tudo, menos o padrão de adjunto: a sugestão do mês novo o refaz
       const doAnterior = [...(await linhasDoMes(c, escalaId, unidadeId, anterior))];
-      for (const [id, p] of doAnterior) if (p.funcaoId === funcaoDoAdjunto) doAdjuntoCopiado.set(id, p.acumulos);
-      brutos = new Map(doAnterior.filter(([, p]) => p.funcaoId !== funcaoDoAdjunto));
+      for (const [id, p] of doAnterior) if (p.funcaoId === funcaoAdjuntoId) doAdjuntoCopiado.set(id, p.acumulos);
+      brutos = new Map(doAnterior.filter(([, p]) => p.funcaoId !== funcaoAdjuntoId));
     } else origem = 'primeiro';
   }
   const valido = (p: VagaDoPadrao) => guarnicoes.find((g) => g.guarnicaoId === p.guarnicaoId)?.funcoes.some((f) => f.funcaoId === p.funcaoId) ?? false;
@@ -176,13 +176,13 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
   // 6.193: a reserva só vale na mesma equipe do titular neste mês (a copiada de quem mudou de equipe não vem), e a vaga do adjunto não tem reserva
   const equipeDe = new Map(militares.map((m) => [m.militarId, m.equipeId]));
   for (const [id, p] of padrao) {
-    if (p.reservaId && (p.funcaoId === funcaoDoAdjunto || equipeDe.get(p.reservaId) !== equipeDe.get(id))) padrao.set(id, { ...p, reservaId: null });
+    if (p.reservaId && (p.funcaoId === funcaoAdjuntoId || equipeDe.get(p.reservaId) !== equipeDe.get(id))) padrao.set(id, { ...p, reservaId: null });
   }
 
   // o acúmulo que não cabe mais na escala sai da lista (a janela não teria como mostrar), e vai à parte para os avisos
   const acumulosDeFora = new Map<string, VagaDoPadrao[]>();
   // o da função que passou a ser a do adjunto de dia também não se aplica
-  const aplica = (a: VagaDoPadrao) => valido(a) && a.funcaoId !== funcaoDoAdjunto;
+  const aplica = (a: VagaDoPadrao) => valido(a) && a.funcaoId !== funcaoAdjuntoId;
   for (const [id, p] of padrao) {
     const deFora = p.acumulos.filter((a) => !aplica(a));
     if (!deFora.length) continue;
@@ -221,7 +221,7 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
     return `Pede CNH ${exigida}; no cadastro ${m.cnh.length ? `ele tem ${m.cnh.join(', ')}` : 'ele não tem CNH'}. Entra sem função até você trocar.`;
   };
   return {
-    mes, origem, copiadoDe, guarnicoes, adjunto, invalidos, acumulosDeFora, funcaoDoAdjuntoId: funcaoDoAdjunto ?? null,
+    mes, origem, copiadoDe, guarnicoes, adjunto, invalidos, acumulosDeFora, funcaoDoAdjuntoId: funcaoAdjuntoId ?? null,
     // a equipe sem militar do Pronto no mês não tem o que mostrar na janela
     equipes: equipes.filter((e) => militares.some((m) => m.equipeId === e.id)).map((e) => ({
       equipeId: e.id,
@@ -255,7 +255,7 @@ export async function gravarPadroes(c: Consulta, usuarioId: string, escalaId: st
   const guarnicoes = await guarnicoesDoPronto(c, escalaId, unidadeId, mes);
   const equipes = (await equipesDoCiclo(c, unidadeId, mes)).equipes;
   const equipeDe = new Map((await militaresDoPronto(c, unidadeId, mes, equipes.map((e) => e.id))).map((m) => [m.militarId, m.equipeId]));
-  const funcaoDoAdjunto = (await configDoAdjunto(c, unidadeId)).funcaoAdjuntoId;
+  const funcaoAdjuntoId = (await funcaoDoAdjunto(c, unidadeId)).funcaoAdjuntoId;
   const recusaDaVaga = (v: VagaDoPadrao) => {
     const g = guarnicoes.find((x) => x.guarnicaoId === v.guarnicaoId);
     if (!g) return MSG_GUARNICAO_FORA;
@@ -267,14 +267,14 @@ export async function gravarPadroes(c: Consulta, usuarioId: string, escalaId: st
       const chave = `${a.guarnicaoId}|${a.funcaoId}`;
       if (dele.has(chave)) return MSG_ACUMULO_REPETIDO;
       dele.add(chave);
-      const recusa = recusaDaVaga(a) ?? (a.funcaoId === funcaoDoAdjunto ? MSG_ACUMULO_DO_ADJUNTO : null);
+      const recusa = recusaDaVaga(a) ?? (a.funcaoId === funcaoAdjuntoId ? MSG_ACUMULO_DO_ADJUNTO : null);
       if (recusa) return recusa;
     }
     return null;
   };
   const recusaDaReserva = (p: NovosPadroes['padroes'][number]) => {
     if (!p.reservaId) return null;
-    if (p.funcaoId === funcaoDoAdjunto) return MSG_RESERVA_DO_ADJUNTO;
+    if (p.funcaoId === funcaoAdjuntoId) return MSG_RESERVA_DO_ADJUNTO;
     if (p.reservaId === p.militarId) return MSG_RESERVA_DE_SI;
     return equipeDe.get(p.reservaId) === equipeDe.get(p.militarId) ? null : MSG_RESERVA_DE_OUTRA_EQUIPE;
   };

@@ -44,7 +44,11 @@ const rotasDe = (): Record<AssuntoDaConfiguracao, Rota[]> => ({
     { metodo: 'POST', caminho: (s) => `/api/unidades/${s}/equipes/${ids.equipes}/religar` },
     { metodo: 'POST', caminho: (s) => `/api/unidades/${s}/parametros`, corpo: { chave: 'CICLO_DO_PRONTO_EQUIPES', valor: '5', vigencia: mes } },
   ],
-  regras: [{ metodo: 'POST', caminho: (s) => `/api/unidades/${s}/parametros`, corpo: { chave: 'CARGA_MENSAL_HORAS', valor: '150', vigencia: mes } }],
+  regras: [
+    { metodo: 'POST', caminho: (s) => `/api/unidades/${s}/parametros`, corpo: { chave: 'CARGA_MENSAL_HORAS', valor: '150', vigencia: mes } },
+    // 6.284: a função do adjunto de dia mora nas Configurações da escala, sob a trava de Regras (antes era do cronograma das Instruções)
+    { metodo: 'PUT', caminho: (s) => `/api/unidades/${s}/funcao-do-adjunto`, corpo: { funcaoAdjuntoId: null } },
+  ],
   ajuda: [
     { metodo: 'PUT', caminho: (s) => `/api/unidades/${s}/ajuda/grade` },
     { metodo: 'DELETE', caminho: (s) => `/api/unidades/${s}/ajuda/grade` },
@@ -83,7 +87,6 @@ const rotasDe = (): Record<AssuntoDaConfiguracao, Rota[]> => ({
     { metodo: 'DELETE', caminho: () => `/api/instrucoes/${ids.instrucoes}` },
     { metodo: 'POST', caminho: () => `/api/instrucoes/${ids.instrucoes}/materiais` },
     { metodo: 'DELETE', caminho: () => `/api/materiais/${ids.materiais}` },
-    { metodo: 'PUT', caminho: (s) => `/api/unidades/${s}/instrucoes/config` },
   ],
 });
 const travar = async (assunto: string, unidade = api.ids.gb) => expect((await api.pedir('gestorGb', 'POST', `/api/unidades/${unidade}/travas`, { assunto })).status).toBe(201);

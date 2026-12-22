@@ -11,6 +11,7 @@ import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { EquipesDaUnidade } from '@/componentes/configuracoes/EquipesDaUnidade';
+import { FuncaoDoAdjunto } from '@/componentes/configuracoes/FuncaoDoAdjunto';
 import { MetaDeAtivacao } from '@/componentes/configuracoes/MetaDeAtivacao';
 import { TextosDeAjuda } from '@/componentes/configuracoes/TextosDeAjuda';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
@@ -74,7 +75,11 @@ function ConfiguracoesDaEscala() {
         </TabsContent>
         {comNivel && (
           <TabsContent value="equipes">
-            <EquipesDaUnidade unidadeId={eu.unidade.id} podeGerir={ehGestorOuAdministrador(eu)} admin={ehAdministrador(eu)} />
+            <div className="grid gap-4">
+              <EquipesDaUnidade unidadeId={eu.unidade.id} podeGerir={ehGestorOuAdministrador(eu)} admin={ehAdministrador(eu)} />
+              {/* 6.284: a função do adjunto de dia saiu das Instruções; é do gestor (a API só a abre a ele), na mesma aba do ciclo do Pronto */}
+              {ehGestorOuAdministrador(eu) && <FuncaoDoAdjunto unidadeId={eu.unidade.id} />}
+            </div>
           </TabsContent>
         )}
         <TabsContent value="voluntariado">
