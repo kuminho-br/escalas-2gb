@@ -1,7 +1,7 @@
 // Cotas das operações: por mês e por serviço (PJES ou diária), com prioridade e, opcionalmente, os dias (meta e máximo; 6.72).
 // A chave é (mês, unidade, serviço): o índice único do banco a impõe, e a API confere antes para dar a frase.
 import { naArvore } from './heranca.ts';
-import { CopiaDeCotas, DiasDaCota, EdicaoCota, mesParaData, mesPorExtenso, NovaCota, Mes, PedidoDeExportacaoDasCotas, type Cota, type CotasDaUnidadeAbaixo, type ResultadoDaCopiaDeCotas } from 'contratos';
+import { CopiaDeCotas, Data, diaSemCota, DiasDaCota, EdicaoCota, mesParaData, mesPorExtenso, NovaCota, Mes, PedidoDeExportacaoDasCotas, type Cota, type CotasDaUnidadeAbaixo, type EscaladosNoDia, type ResultadoDaCopiaDeCotas } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
@@ -12,6 +12,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { chaveDaCotaSql, equivalentesSql } from './chave-da-cota.ts';
 import { contaDoServico, diasDasCotas, escaladosDosServicos, lerContaDasCotas } from './cota-do-servico.ts';
 import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
+import { escaladosNoDiaDaCota, fraseDoDiaSemCotaComEscalados } from './escalados-da-cota.ts';
 import { exportarCotas } from './exportar-cotas.ts';
 import { ordemDaArvore } from '../arvore.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
@@ -147,6 +148,7 @@ const MSG_SOMA_DAS_METAS = 'A soma das metas dos dias passa da cota do mês (com
 const MSG_DIA_FORA_DO_MES = 'O dia precisa ser do mês da cota.';
 const MSG_MAXIMO_MENOR = 'O máximo não pode ser menor que a meta.';
 const MSG_DIA_REPETIDO = 'Cada dia só pode aparecer uma vez na lista.';
+const MSG_META_COM_QUANTIDADE_ZERO = 'A cota não aceita metas: a quantidade é 0 e não veio sobra do mês anterior.';
 
 export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
@@ -274,7 +276,26 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     }
   });
 
-  /** Trocar os dias da cota (6.72): a lista nova substitui a inteira. Os dias são do mês da cota, a soma das metas cabe no total e o máximo não é menor que a meta. */
+  // 6.296 (item 263): quem está escalado no serviço da cota num dia, para a tela dizer antes de marcar "Sem cota neste dia"; o mesmo nível de quem vê as cotas
+  r.get('/cotas/:id/escalados', async (c) => {
+    const id = c.req.param('id');
+    const unidadeId = await unidadeDoRegistro(dep.banco, 'cota', id);
+    if (!unidadeId) return c.json({ erro: 'Cota não encontrada.' }, 404);
+    const negado = await exigirLeituraDaEscala(c, unidadeId);
+    if (negado) return negado;
+    const data = c.req.query('data') ?? '';
+    if (!Data.safeParse(data).success) return c.json({ erro: 'Data inválida: use o formato aaaa-mm-dd.' }, 400);
+    const cota = (await dep.banco.query<{ mes: string; servico_id: string; servico: string }>("select to_char(c.mes, 'YYYY-MM') as mes, c.servico_id, s.nome as servico from cota c join servico s on s.id = c.servico_id where c.id = $1", [id])).rows[0]!;
+    if (data.slice(0, 7) !== cota.mes) return c.json({ erro: MSG_DIA_FORA_DO_MES }, 400);
+    const resposta: EscaladosNoDia = { servico: cota.servico, nomes: await escaladosNoDiaDaCota(dep.banco, unidadeId, cota.servico_id, data) };
+    return c.json(resposta);
+  });
+
+  /**
+   * Trocar os dias da cota (6.72): a lista nova substitui a inteira. Os dias são do mês da cota, a soma das metas cabe no total e o máximo não é menor que a meta.
+   * 6.296: o dia sem cota (meta 0 e máximo 0) é recusado se há gente escalada nele no serviço da cota (o primeiro desses dias, em ordem de data); o que já estava sem cota e continua assim não é conferido de
+   * novo (a alocação pode ter vindo antes da regra). A cota que não tem nada a distribuir (quantidade 0 e sem sobra) não aceita meta.
+   */
   r.put('/cotas/:id/dias', async (c) => {
     const id = c.req.param('id');
     const acesso = await daCota(c, id);
@@ -284,11 +305,18 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const corpo = await lerCorpo(c, DiasDaCota);
     if (!corpo.ok) return corpo.resposta;
     const { dias } = corpo.dados;
-    const cota = (await dep.banco.query<{ mes: string; quantidade: number }>("select to_char(mes, 'YYYY-MM') as mes, quantidade from cota where id = $1", [id])).rows[0]!;
+    const cota = (await dep.banco.query<{ mes: string; quantidade: number; servico_id: string; servico: string }>("select to_char(c.mes, 'YYYY-MM') as mes, c.quantidade, c.servico_id, s.nome as servico from cota c join servico s on s.id = c.servico_id where c.id = $1", [id])).rows[0]!;
     if (dias.some((x) => x.data.slice(0, 7) !== cota.mes)) return c.json({ erro: MSG_DIA_FORA_DO_MES }, 400);
     if (new Set(dias.map((x) => x.data)).size !== dias.length) return c.json({ erro: MSG_DIA_REPETIDO }, 400);
     if (dias.some((x) => x.maximo !== null && x.maximo < x.minimo)) return c.json({ erro: MSG_MAXIMO_MENOR }, 400);
-    if (dias.reduce((soma, x) => soma + x.minimo, 0) > cota.quantidade + (await sobraDaCota(dep.banco, acesso.unidadeId, id))) return c.json({ erro: MSG_SOMA_DAS_METAS }, 400);
+    const disponivel = cota.quantidade + (await sobraDaCota(dep.banco, acesso.unidadeId, id));
+    if (disponivel === 0 && dias.some((x) => x.minimo >= 1)) return c.json({ erro: MSG_META_COM_QUANTIDADE_ZERO }, 400);
+    if (dias.reduce((soma, x) => soma + x.minimo, 0) > disponivel) return c.json({ erro: MSG_SOMA_DAS_METAS }, 400);
+    const jaSemCota = new Set(((await diasDasCotas(dep.banco, [id])).get(id) ?? []).filter(diaSemCota).map((x) => x.data));
+    for (const x of dias.filter((d) => diaSemCota(d) && !jaSemCota.has(d.data)).sort((a, b) => a.data.localeCompare(b.data))) {
+      const nomes = await escaladosNoDiaDaCota(dep.banco, acesso.unidadeId, cota.servico_id, x.data);
+      if (nomes.length) return c.json({ erro: fraseDoDiaSemCotaComEscalados(cota.servico, nomes), data: x.data }, 400);
+    }
     try {
       const feita = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await tx.query('delete from cota_dia where cota_id = $1', [id]);
