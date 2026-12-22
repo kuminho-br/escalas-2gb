@@ -1,6 +1,6 @@
 import { textoFaixa, textoHora } from 'contratos';
 import { describe, expect, it } from 'vitest';
-import { corDoTexto } from '@/lib/cores';
+import { corDoFio, corDoTexto } from '@/lib/cores';
 import { fimDaRegua, segmentosDoDia, sobreposicoes } from '@/lib/turnos';
 
 describe('textos de hora', () => {
@@ -19,6 +19,16 @@ describe('cor do texto do bloco', () => {
     expect(corDoTexto('#000000')).toBe('#FFFFFF');
     expect(corDoTexto('#FFFF00')).toBe('#1C2430');
     expect(corDoTexto('#FFFFFF')).toBe('#1C2430');
+  });
+});
+
+describe('cor do fio do rascunho (6.294, item 255)', () => {
+  // o traço de apoio do fio contrasta com a cor do serviço: escuro sobre cor clara, claro sobre cor escura
+  it('corDoFio: escuro sobre o amarelo e o ciano claro, claro sobre o vinho e o azul-escuro', () => {
+    expect(corDoFio('#FFE14D')).toBe('#1C2430');
+    expect(corDoFio('#7DD3FC')).toBe('#1C2430');
+    expect(corDoFio('#8E1B1B')).toBe('#FFFFFF');
+    expect(corDoFio('#1E3A8A')).toBe('#FFFFFF');
   });
 });
 
