@@ -88,6 +88,23 @@ export function estiloDaMarca(cor: string): { backgroundColor: string } & Record
 }
 
 /**
+ * A cor do traço de apoio do fio do rascunho (6.294, item 255): contrasta com a cor do serviço, escuro sobre cor clara e claro sobre cor escura (a mesma regra do texto sobre um fundo). O fio fica na cor do
+ * serviço, que diz qual é; o apoio o contorna, e é ele que o faz aparecer onde a cor do serviço se parece com o bloco (cor clara no bloco claro, cor escura no bloco escuro).
+ */
+export function corDoFio(fundo: string): '#FFFFFF' | '#1C2430' {
+  return corDoTexto(fundo);
+}
+
+/** O fio tracejado de 2 px do serviço em rascunho, com o contorno de apoio de 1 px por cima e por baixo (desenhado só nos traços): o calendário do Voluntariado e a legenda usam as mesmas classes. */
+export const CLASSE_DO_FIO = 'border-b-2 border-dashed [filter:drop-shadow(0_1px_0_var(--apoio-do-fio))_drop-shadow(0_-1px_0_var(--apoio-do-fio))]';
+
+/** O estilo do fio do rascunho: a cor do serviço (a mesma da marca) na borda e, em `--apoio-do-fio`, a cor do contorno de apoio. */
+export function estiloDoFio(cor: string): Record<string, string> {
+  const fundo = estiloDaMarca(cor).backgroundColor;
+  return { borderColor: fundo, '--apoio-do-fio': corDoFio(fundo) };
+}
+
+/**
  * O serviço de escala em prévia (6.159): o quadrado fica vazado, com o contorno tracejado na cor do serviço e a letra nela, sobre o fundo claro. Da cor que não dá contraste
  * com o fundo claro (a que pede texto escuro), a letra vai na tinta e só o contorno fica na cor.
  */

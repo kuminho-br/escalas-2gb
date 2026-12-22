@@ -12,7 +12,7 @@ import {
   copiarDoMes, cortesDosBlocos, diasMudados, dividirMarcas, estadoDoBloco, faixasForaDosBlocos, faixasSoNosServicos, fimDeSemana, horaDe, juntar, marcarBloco, marcasDoServidor, mesclarComOServidor, servicosDoBloco,
   pinturaDoBloco, rascunhosDoBloco, semOsBlocosCinzas, situacaoDoBloco, TEXTO_DO_RASCUNHO, textoDoRodape, tirarBloco, type Estado, type Marcas, type SituacaoDoBloco,
 } from '@/lib/voluntariado';
-import { estiloDaMarca } from '@/lib/cores';
+import { CLASSE_DO_FIO, estiloDaMarca, estiloDoFio } from '@/lib/cores';
 import { hoje } from '@/lib/meses';
 import { rolouDemais, TOQUE_LONGO_MS } from '@/lib/toque-longo';
 import { cn } from '@/lib/utils';
@@ -419,7 +419,7 @@ export function CalendarioDoVoluntariado({
                   const dica = juntarDica(juntarDica(situacao === 'travado' ? `Escalado em ${rotulos}` : situacao === 'ocupado' ? rotulos : horario, emRascunho), doEscalante);
                   const nomeSemMarca = `${rotuloDoBloco(n, b)}${situacao === 'ocupado' ? `: ocupado, ${servico!.rotulo}` : situacao === 'travado' ? `: marcado e travado, ${servico!.rotulo}` : ''}`;
                   const nome = juntarDica(juntarDica(nomeSemMarca, emRascunho), doEscalante);
-                  const fio = doRascunho.length > 0 && <span aria-hidden data-rascunho className="pointer-events-none absolute inset-x-0 bottom-0 border-b-2 border-dashed" style={{ borderColor: estiloDaMarca(doRascunho[0]!.cor).backgroundColor }} />;
+                  const fio = doRascunho.length > 0 && <span aria-hidden data-rascunho className={cn('pointer-events-none absolute inset-x-0 bottom-px', CLASSE_DO_FIO)} style={estiloDoFio(doRascunho[0]!.cor)} />;
                   const tinta = pintura.length > 0 && (
                     <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={{ borderRadius: 'inherit' }}>
                       {pintura.map((p) => (
@@ -575,7 +575,7 @@ export function CalendarioDoVoluntariado({
         <span className="inline-flex items-center gap-1.5"><span aria-hidden className={cn('h-3.5 w-5.5 rounded-xs', LISTRADO)} />Marcado pelo escalante</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden style={amostraDe(false)} className="relative h-3.5 w-5.5 overflow-hidden rounded-xs bg-ocupado after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-[var(--serv)]" />Ocupado por um serviço</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden style={amostraDe(true)} className="relative grid h-3.5 w-5.5 place-items-center overflow-hidden rounded-xs bg-vinho after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-[var(--serv)]"><Lock className="size-2.5 text-white" /></span>Marcado e travado pelo serviço</span>
-        {rascunhos.length > 0 && <span className="inline-flex items-center gap-1.5"><span aria-hidden style={{ borderColor: estiloDaMarca(rascunhos[0]!.cor).backgroundColor }} className="h-3.5 w-5.5 rounded-xs border-b-2 border-dashed bg-superficie" />Em rascunho (ainda pode mudar)</span>}
+        {rascunhos.length > 0 && <span className="inline-flex items-center gap-1.5"><span aria-hidden style={estiloDoFio(rascunhos[0]!.cor)} className={cn('h-3.5 w-5.5 rounded-xs bg-superficie', CLASSE_DO_FIO)} />Em rascunho (ainda pode mudar)</span>}
       </p>
       {!celular && avisoDoBloco}
 
