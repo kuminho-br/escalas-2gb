@@ -17,7 +17,7 @@ const CASOS: Caso[] = [
   { tela: 'Escalas', rota: '/escalas', assunto: 'escalas', botao: 'Nova escala' },
   { tela: 'Feriados', rota: '/feriados', assunto: 'feriados', botao: 'Novo feriado' },
   { tela: 'Cotas', rota: '/cotas', assunto: 'cotas', botao: 'Adicionar cota' },
-  { tela: 'Modelos de guarnição', rota: '/configuracoes-da-escala?aba=modelos', assunto: 'guarnicoes', botao: 'Novo modelo' },
+  { tela: 'Modelos de guarnição', rota: '/guarnicoes', assunto: 'guarnicoes', botao: 'Novo modelo' },
   { tela: 'Regras do processo', rota: '/configuracoes-da-escala?aba=regras', assunto: 'regras', botao: 'Mudar a partir de…', extra: { 'GET /api/unidades/u-1sb/parametros': { status: 200, corpo: [PARAMETRO] } } },
   { tela: 'Textos de ajuda', rota: '/configuracoes-da-escala?aba=ajuda', assunto: 'ajuda', botao: /^Mudar: /, extra: { 'GET /api/unidades/u-1sb/ajuda': { status: 200, corpo: [{ chave: 'grade', rotulo: 'Grade', texto: 'Texto.', origem: 'inicial', deQuem: null }] } } },
   { tela: 'Cronograma de instruções', rota: '/instrucoes/cronograma', assunto: 'cronograma', botao: 'Nova instrução', extra: { 'GET /api/unidades/u-1sb/instrucoes': { status: 200, corpo: [] } } },
@@ -83,7 +83,7 @@ describe('as telas dos assuntos da configuração com a trava de cima (6.98.2)',
       'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: [{ id: 'f-comb', nome: 'Combatente', unidadeSigla: '1ª SB', herdada: false }] },
       'GET /api/guarnicoes/g1': { status: 200, corpo: { id: 'g1', nome: 'Auto Bomba 1', desativadaAPartirDe: null, versoes: [versao('2099-01'), versao('2026-01')], usadaEm: [] } },
     });
-    abrir('/configuracoes/modelos-de-guarnicao/g1');
+    abrir('/guarnicoes/g1');
     const linhaDoTempo = await screen.findByRole('list', { name: 'Versões por vigência' });
     for (const b of within(linhaDoTempo).getAllByRole('button')) expect(b).toBeEnabled();
     expect(await screen.findByLabelText('Função 1')).toBeDisabled();

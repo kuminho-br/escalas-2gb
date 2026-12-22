@@ -229,6 +229,7 @@
 | [2026-12-08-fase6-144-barra-do-saldo.md](2026-12-08-fase6-144-barra-do-saldo.md) | 6.144: a barra do saldo do Adm em lâminas inclinadas (item 30) | PLANEJAMENTO | em produção (#556) |
 | [2026-12-08-fase6-100-gestor-delegado.md](2026-12-08-fase6-100-gestor-delegado.md) | 6.100: o gestor delegado (RN-138) | PLANEJAMENTO | em produção (#559) |
 | [2026-12-08-fase6-143-dia-de-servico-brasao-e-links.md](2026-12-08-fase6-143-dia-de-servico-brasao-e-links.md) | 6.143: o resumo pelo dia de serviço, o brasão com o menu escondido e os Links úteis (itens 147, 148 e 156) | PLANEJAMENTO | em produção (#550) |
+| [2026-12-21-fase6-291-modelos-de-guarnicao-no-menu.md](2026-12-21-fase6-291-modelos-de-guarnicao-no-menu.md) | 6.291: os Modelos de guarnição voltam ao menu lateral da Confecção, como cadastro (item 252) | PLANEJAMENTO | em produção (#) |
 | [2026-12-08-fase6-142-oficiais-publicacao-e-saldo.md](2026-12-08-fase6-142-oficiais-publicacao-e-saldo.md) | 6.142: a escala dos oficiais pela publicação (cotas e saldo) | PLANEJAMENTO | em produção (#539) |
 | [2026-12-21-fase6-290-busca-de-outra-unidade-no-topo.md](2026-12-21-fase6-290-busca-de-outra-unidade-no-topo.md) | 6.290: Militares › De outras unidades, a busca no topo da lista (item 251) | PLANEJAMENTO | em produção (#) |
 | [2026-12-08-fase6-141-oficiais-no-ciclo.md](2026-12-08-fase6-141-oficiais-no-ciclo.md) | 6.141: a escala dos oficiais no ciclo das escalas | PLANEJAMENTO | em produção (#536) |

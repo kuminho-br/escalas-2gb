@@ -24,7 +24,7 @@ import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { PainelComMenu } from '@/componentes/PainelComMenu';
 import { TabsContent } from '@/componentes/ui/tabs';
-import { ABAS_DA_ESCALA, ABAS_GERAIS as ABAS, secoesDasConfiguracoes, type AbaDaEscala, type AbaGeral as Aba } from '@/lib/configuracoes';
+import { ABA_DOS_MODELOS, ABAS_DA_ESCALA, ABAS_GERAIS as ABAS, secoesDasConfiguracoes, type AbaDaEscala, type AbaGeral as Aba } from '@/lib/configuracoes';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 
@@ -33,8 +33,10 @@ const DA_ESTRUTURA = { estrutura: 'arvore', 'tipos-de-unidade': 'tipos-de-unidad
 export const Route = createFileRoute('/_app/configuracoes')({
   // as abas da escala só passam pela validação para o beforeLoad levar o endereço antigo (/configuracoes?aba=regras…) ao lugar novo
   // as abas da escala e as da estrutura só passam pela validação para o beforeLoad levar o endereço antigo (/configuracoes?aba=regras…) ao lugar novo
-  validateSearch: (s: Record<string, unknown>): { aba?: Aba | AbaDaEscala | keyof typeof DA_ESTRUTURA } => ({ aba: [...ABAS, ...ABAS_DA_ESCALA, ...Object.keys(DA_ESTRUTURA)].find((a) => a === s.aba) as never }),
+  validateSearch: (s: Record<string, unknown>): { aba?: Aba | AbaDaEscala | keyof typeof DA_ESTRUTURA | typeof ABA_DOS_MODELOS } => ({ aba: [...ABAS, ...ABAS_DA_ESCALA, ABA_DOS_MODELOS, ...Object.keys(DA_ESTRUTURA)].find((a) => a === s.aba) as never }),
   beforeLoad: ({ search }) => {
+    // 6.291: a aba dos modelos de guarnição virou o item "Modelos de guarnição" do menu da Confecção
+    if (search.aba === ABA_DOS_MODELOS) throw redirect({ to: '/guarnicoes', replace: true });
     const daEscala = ABAS_DA_ESCALA.find((a) => a === search.aba);
     if (daEscala) throw redirect({ to: '/configuracoes-da-escala', search: { aba: daEscala }, replace: true });
     const daEstrutura = search.aba && search.aba in DA_ESTRUTURA ? DA_ESTRUTURA[search.aba as keyof typeof DA_ESTRUTURA] : undefined;

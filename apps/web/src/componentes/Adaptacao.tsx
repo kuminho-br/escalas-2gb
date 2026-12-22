@@ -19,7 +19,7 @@ import { dataBr, mesAtual } from '@/lib/meses';
 
 // 6.98.6: a unidade de baixo adapta o cadastro que recebe (e desfaz), e a dona trava um item só. O mesmo desenho nas três fichas.
 
-const FICHA_DE = { servicos: '/servicos/$id', escalas: '/escalas/$id', guarnicoes: '/configuracoes/modelos-de-guarnicao/$id' } as const;
+const FICHA_DE = { servicos: '/servicos/$id', escalas: '/escalas/$id', guarnicoes: '/guarnicoes/$id' } as const;
 
 /** O mês atual e os onze seguintes, os que se escolhem para adaptar ou desfazer. */
 const meses = () => Array.from({ length: 12 }, (_, i) => somarMeses(mesAtual(), i));

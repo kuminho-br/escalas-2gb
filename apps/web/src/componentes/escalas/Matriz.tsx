@@ -164,7 +164,7 @@ function Editor({ escala, unidadeId, versao, aoSalvar }: { escala: Escala; unida
                 return (
                   <tr key={g.id} className="*:border-b *:border-linha/60">
                     <td className={cn('sticky left-0 z-10 bg-superficie py-1.5 pr-4', COLUNA_PRESA_ESQUERDA)}>
-                      <Link to="/configuracoes/modelos-de-guarnicao/$id" params={{ id: g.id }} className="font-medium text-vinho-texto hover:underline">{g.nome}</Link>
+                      <Link to="/guarnicoes/$id" params={{ id: g.id }} className="font-medium text-vinho-texto hover:underline">{g.nome}</Link>
                       {desativada.has(g.id) && <span className="ml-2 rounded border border-linha px-1.5 text-xs">desativada</span>}
                       {tamanho && <span className="block text-xs text-apagado">{limites(tamanho)}</span>}
                     </td>
@@ -182,7 +182,7 @@ function Editor({ escala, unidadeId, versao, aoSalvar }: { escala: Escala; unida
               })}
               {linhas.length === 0 && (
                 <tr>
-                  <td colSpan={escala.faixas.length + 1} className="py-3 text-apagado">{escala.herdadoDe ? 'Nenhuma guarnição ligada.' : 'Nenhuma guarnição ativa. Cadastre em Configurações › Modelos de guarnição.'}</td>
+                  <td colSpan={escala.faixas.length + 1} className="py-3 text-apagado">{escala.herdadoDe ? 'Nenhuma guarnição ligada.' : 'Nenhuma guarnição ativa. Cadastre em Modelos de guarnição, no menu da Confecção.'}</td>
                 </tr>
               )}
             </tbody>

@@ -35,7 +35,7 @@ Exemplo: os serviços da 1ª SB na planilha do protótipo (15/11/2026). No siste
 
 ## Modelos de guarnição
 
-O modelo de guarnição é o molde do posto operacional: funções com mínimo, máximo e CNH. Fica em Configurações › Modelos de guarnição, com versões por mês. A guarnição do dia é o modelo que ganhou militares num dia.
+O modelo de guarnição é o molde do posto operacional: funções com mínimo, máximo e CNH. Fica em Modelos de guarnição, no menu da Confecção de escalas (6.291), com versões por mês. A guarnição do dia é o modelo que ganhou militares num dia.
 
 | ID | Regra | Situação | No sistema novo | Barreira |
 |---|---|---|---|---|

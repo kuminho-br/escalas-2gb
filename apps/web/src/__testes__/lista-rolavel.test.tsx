@@ -40,7 +40,7 @@ describe('listas dos cadastros: só os itens rolam', () => {
 
   it('modelos de guarnição: a contagem e "Mostrar desativados" ficam fora da área que rola', async () => {
     api();
-    abrir('/configuracoes/modelos-de-guarnicao/g1');
+    abrir('/guarnicoes/g1');
     expect(dentro(await screen.findByText('Auto Bomba 1'))).toBe(true);
     expect(dentro(screen.getByLabelText('Mostrar desativados'))).toBe(false);
     expect(dentro(screen.getByText(/\d+ modelos?/))).toBe(false);

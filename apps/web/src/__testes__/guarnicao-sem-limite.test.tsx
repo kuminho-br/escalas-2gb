@@ -42,7 +42,7 @@ function apiDoCadastro(extra: Parameters<typeof simularApi>[0] = {}) {
 describe('o cadastro: a caixa "Sem limite" em cada função', () => {
   it('marcar "Sem limite" esconde o máximo, mostra "sem limite" no lugar e grava o máximo nulo', async () => {
     const f = apiDoCadastro();
-    abrir('/configuracoes/modelos-de-guarnicao/g1');
+    abrir('/guarnicoes/g1');
     const caixa = await screen.findByLabelText('Sem limite para Auxiliar');
     expect(caixa).not.toBeChecked();
     expect(screen.getByLabelText('Máximo de Auxiliar')).toBeInTheDocument();
@@ -68,7 +68,7 @@ describe('o cadastro: a caixa "Sem limite" em cada função', () => {
     apiDoCadastro({
       'GET /api/guarnicoes/g1': { status: 200, corpo: { ...FICHA, versoes: [{ ...FICHA.versoes[0]!, composicao: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 3, maximo: null, cnhExigida: null }] }] } },
     });
-    abrir('/configuracoes/modelos-de-guarnicao/g1');
+    abrir('/guarnicoes/g1');
     const caixa = await screen.findByLabelText('Sem limite para Auxiliar');
     expect(caixa).toBeChecked();
     expect(screen.queryByLabelText('Máximo de Auxiliar')).toBeNull();
@@ -84,7 +84,7 @@ describe('o cadastro: a caixa "Sem limite" em cada função', () => {
   // e a linha segue como era: uma grade no computador (o teste "a linha da composição é uma grade que não quebra no computador" continua valendo)
   it('a caixa "Sem limite" fica embaixo do mínimo e do máximo, na mesma célula, e a linha segue numa grade', async () => {
     apiDoCadastro();
-    abrir('/configuracoes/modelos-de-guarnicao/g1');
+    abrir('/guarnicoes/g1');
     const linha = (await screen.findByRole('button', { name: 'Remover Auxiliar' })).parentElement!.parentElement!;
     expect(linha.className).toContain('sm:grid-cols-[');
     expect(linha).not.toHaveClass('flex-wrap');
@@ -95,7 +95,7 @@ describe('o cadastro: a caixa "Sem limite" em cada função', () => {
 
   it('a lista de modelos diz "3 militares ou mais" para a guarnição com função sem limite', async () => {
     apiDoCadastro();
-    abrir('/configuracoes?aba=modelos');
+    abrir('/guarnicoes');
     const item = (await screen.findByText('Expediente')).closest('li')!;
     expect(within(item).getByText('3 militares ou mais')).toBeInTheDocument();
     expect(within((await screen.findByText('Resgate')).closest('li')!).getByText('de 1 a 4 militares')).toBeInTheDocument();
