@@ -430,15 +430,15 @@ async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avali
 }
 
 /** Os que podem ocupar a vaga (a própria unidade antes do alcance, o Pronto antes do Adm, depois por posto e antiguidade), os que podem acumulá-la e quantos ficaram de fora, por motivo. */
-export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: { usuarioId: string; hoje: string }, opcoes: { /** o "Trocar militar" (6.174.1) não tem a barra: sem a contagem do mês (6.282) e sem a ordem por ela */ semExtras?: boolean } = {}): Promise<Candidatos> {
+export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: { usuarioId: string; hoje: string }): Promise<Candidatos> {
   const memo = novoMemoDoPedido();
   const { turnos, avaliados } = await avaliarFaixa(c, v, undefined, { memo, equipeDoDia: novosCiclosLidos() });
   const acumulando = v.guarnicaoId && v.funcaoId ? await quemPodeAcumular(c, v, avaliados, memo) : [];
   const idsAcumulando = new Set(acumulando.map((x) => x.a.candidato.militarId));
-  // 6.282 e 6.286: quantos PJES e quantas diárias cada um já tirou no mês, dos tipos extras que a faixa tem (uma consulta só): a barra do cartão é a do tipo do serviço da escolha. Quem tirou menos vem primeiro só
+  // 6.282, 6.286 e 6.295 (o "Trocar militar" também): quantos PJES e quantas diárias cada um já tirou no mês, dos tipos extras que a faixa tem (uma consulta só): a barra do cartão é a do tipo do serviço da escolha. Quem tirou menos vem primeiro só
   // quando a faixa é toda de um tipo extra (`tipoUnico`), e no empate vale a ordem de antes; nas faixas com escolhas de tipos diferentes (o Pronto e o JES) vale só a ordem de antes
-  const tiposExtras = opcoes.semExtras ? [] : tiposExtrasDaFaixa(turnos);
-  const tipoUnico = opcoes.semExtras ? null : tipoExtraDaFaixa(turnos);
+  const tiposExtras = tiposExtrasDaFaixa(turnos);
+  const tipoUnico = tipoExtraDaFaixa(turnos);
   const tirados = tiposExtras.length ? await extrasDoMesDe(c, [...new Set([...avaliados.map((a) => a.candidato.militarId), ...idsAcumulando])], v.data.slice(0, 7), tiposExtras) : null;
   const conta = (militarId: string) => (tipoUnico ? (tirados?.get(militarId)?.[tipoUnico] ?? 0) : 0);
   const tipoExtraDe = (tipo: string) => (tiposExtras.includes(tipo as 'pjes' | 'diaria') ? { tipoExtra: tipo as 'pjes' | 'diaria' } : {});

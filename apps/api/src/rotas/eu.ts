@@ -89,7 +89,7 @@ type LinhaDaFicha = {
   nascimento_dia: number | null; nascimento_mes: number | null; nascimento_ano: number | null; cpf: string | null; rg_funcional: string | null;
   cep: string | null; logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null;
   quadro: string | null; situacao_nome: string | null; comportamento: string | null; comportamento_boletim: string | null;
-  motorista: boolean; cnh: string[]; voluntario_pjes: boolean; funcao: string | null; abono_permanencia: boolean;
+  motorista: boolean; cnh: string[]; voluntario_pjes: boolean; voluntario_pjes_processo: string | null; voluntario_pjes_saiu_em: string | null; funcao: string | null; abono_permanencia: boolean;
   lotacao: string | null; unidade_id: string | null; equipe: string | null; jornada: 'pronto' | 'adm' | null;
 };
 
@@ -98,7 +98,7 @@ async function minhaFicha(c: Consulta, usuarioId: string, hoje: string): Promise
   const { rows } = await c.query<LinhaDaFicha>(
     `select p.sigla as posto, m.nome_guerra, m.nome_completo, m.matricula, m.telefone, m.email, m.email_pessoal, m.sexo, m.nascimento_dia, m.nascimento_mes, m.nascimento_ano, m.cpf, m.rg_funcional,
             m.cep, m.logradouro, m.numero, m.complemento, m.bairro, m.cidade, m.uf, q.sigla as quadro, sm.nome as situacao_nome,
-            m.comportamento, m.comportamento_boletim, m.motorista, m.cnh, m.voluntario_pjes,
+            m.comportamento, m.comportamento_boletim, m.motorista, m.cnh, m.voluntario_pjes, m.voluntario_pjes_processo, to_char(m.voluntario_pjes_saiu_em, 'YYYY-MM-DD') as voluntario_pjes_saiu_em,
             (select f.nome from funcao_militar f where f.id = m.funcao_militar_id) as funcao, m.abono_permanencia,
             un.sigla as lotacao, un.id as unidade_id, e.nome as equipe, r.jornada
        from usuario u join militar m on m.id = u.militar_id join posto_grad p on p.id = m.posto_grad_id
@@ -135,6 +135,9 @@ async function minhaFicha(c: Consulta, usuarioId: string, hoje: string): Promise
     cnh,
     cnhPorHierarquia: cnhHabilitadas(cnh).filter((x) => !cnh.includes(x)),
     voluntarioPjes: m.voluntario_pjes,
+    // 6.295: quem saiu mantém o processo de entrada, e a ficha o mostra apagado com o dia da saída
+    voluntarioPjesProcesso: m.voluntario_pjes_processo,
+    voluntarioPjesSaiuEm: m.voluntario_pjes ? null : m.voluntario_pjes_saiu_em,
     funcao: m.funcao,
     abonoPermanencia: m.abono_permanencia,
   };
