@@ -1,27 +1,31 @@
-// O script do Console do ESE (6.264.2): um texto JavaScript que se basta (uma IIFE, sem bibliotecas), com as linhas dentro. O escalante o cola no Console do navegador, com o ESE aberto na tela de Inclusão e
-// já logado, e ele lança a escala bloco a bloco. Garantias, todas com teste:
+// O script do Console do ESE (6.264.2, refeito na 6.292 sobre a tela real): um texto JavaScript que se basta (uma IIFE, sem bibliotecas), com as linhas dentro. O escalante o cola no Console da página principal do ESE,
+// com a grade de escalas aberta e já logado, e ele lança a escala bloco a bloco: abre o formulário pelo "Adicionar Escala", escolhe os campos pelo id, acha o militar pelo autocompletar do jQuery UI, "Adicionar",
+// "Finalizar Escala" e, conferida a tela "CONFIRMAR INCLUSÃO", "Confirmar". Garantias, todas com teste:
 //  - nunca exclui: a única função que clica (`clicar`) recusa o elemento cujo texto, valor ou nome diga excluir, apagar, remover ou deletar (com ou sem acento);
-//  - não lê nem copia campo oculto do formulário do ESE (nem o token de sessão): o formulário os manda sozinho; o texto do script nem cita esses campos;
-//  - só confirma uma inclusão depois de conferir a tela "Confirmar Inclusão" contra o bloco; se não bater, para e mostra a diferença;
-//  - o modo ensaio (ligado por padrão) preenche e confere o primeiro bloco e para antes de gravar: o script do ensaio nem TEM o código de confirmar (mudar o `ENSAIO` dele não o faz gravar) e leva só o primeiro bloco;
+//  - não lê as chaves de sessão do ESE (o texto do script nem as cita): o formulário as manda sozinho. Lê só o campo interno do militar (`id_sc_field_id_pess_fk`), que confirma que a escolha pegou;
+//  - só confirma uma inclusão depois de conferir a tela "CONFIRMAR INCLUSÃO" contra o bloco; se faltar alguém, para e mostra o que falta;
+//  - a espera tolera o quadro recarregando (o documento sem `body`, ou o quadro que some): repete a cada 200 ms, engole o erro e só desiste em 30 s, dizendo o que esperava e o último erro;
 //  - o progresso (o último bloco confirmado e o bloco que estava sendo confirmado) fica no `localStorage`, que vale em outra aba do mesmo ESE: se a sessão do ESE cair e abrir outra aba, o script continua do lugar certo ou pede a conferência.
-// TUDO o que depende da tela do ESE (Scriptcase) é PROVISÓRIO: ainda não se conhece o DOM da Inclusão. Fica num objeto só, `TELA`, no começo do script; no primeiro uso real, o ajuste muda só ele.
-// O corpo do script usa só concatenação de texto (nada de crase nem `${}`), para viver dentro de um texto TypeScript sem escapes.
-import type { LinhaDoEse } from 'dominio';
+// A tela do ESE (Scriptcase) é a do primeiro uso real (22/12/2026, no Firefox): tudo o que depende dela fica num objeto só, `TELA`, no começo do script. Os eventos se criam pelo documento do próprio campo
+// (`createEvent('HTMLEvents')`): `new Event` criado na página principal falha no Firefox quando disparado num campo do quadro. O corpo do script usa só concatenação de texto (nada de crase nem `${}`), para viver
+// dentro de um texto TypeScript sem escapes.
+import { doDia, type LinhaDoEse } from 'dominio';
 
 export type OpcoesDoScript = {
-  /** o recorte (6.292): o dia só lançado, ou nulo para o mês inteiro */
-  dia?: string | null;
-  /** o modo ensaio: preenche e confere o primeiro bloco e para antes de gravar */
-  ensaio: boolean;
+  /** o recorte (6.292): o dia só lançado, ou nulo para o mês inteiro; só as linhas dele vão no script */
+  dia: string | null;
   /** quando o sistema gerou o script (texto, para a primeira linha do Console) */
   geradoEm: string;
   /** o nome da escala, para o Console */
   escala: string;
   /** o id da exportação: a chave do progresso guardado no navegador */
   exportacaoId: string;
-  /** a espera máxima por uma opção da cascata, em milissegundos (padrão 10 s; os testes encurtam) */
+  /** a espera máxima por uma coisa da tela, em milissegundos (padrão 30 s; os testes encurtam) */
   esperaMs?: number;
+  /** a pausa depois de escolher numa lista, para a cascata carregar a seguinte (padrão 700 ms; os testes encurtam) */
+  cascataMs?: number;
+  /** de quanto em quanto tempo a espera olha de novo (padrão 200 ms; os testes encurtam) */
+  passoMs?: number;
 };
 
 type Bloco = { ome: string; pontoBase: string; grupo: string; lancamento: string; turno: string; dia: string; militares: { matricula: string; categoria: string; funcao: string }[] };
@@ -42,44 +46,64 @@ const CORPO = String.raw`
   'use strict';
   var PARADA = 'parada-do-script';
 
-  // ---- PROVISÓRIO (tela do ESE): tudo o que depende da tela de Inclusão fica neste objeto ----
+  // ---- A TELA DO ESE (a do primeiro uso real): tudo o que depende dela fica neste objeto ----
   var TELA = {
-    // os rótulos visíveis dos campos do bloco (o script acha cada lista pelo texto do rótulo, nunca por id)
-    rotulos: { ome: 'OME', pontoBase: 'Ponto Base', grupo: 'Grupo', lancamento: 'Lançamento', turno: 'Turno', dia: 'Dt. Escala', matricula: 'Matrícula', categoria: 'Categoria', funcao: 'Função Operacional' },
+    // a página principal tem o quadro de tudo; a grade fica noutro quadro, dentro dele; os dois são lidos de novo a cada passo
+    quadro: 'iframe_sgo_escala_menu',
+    grade: 'id-iframe-1',
+    // o botão da grade que abre o formulário de inclusão
+    abrirFormulario: 'sc_adicionar_escala_xp_top',
+    // os campos, pelo id (e não pelo rótulo); "militarBusca" é o campo de busca (autocompletar) e "militarEscolhido", o campo interno que guarda o escolhido
+    campos: {
+      ome: 'id_sc_field_id_ome_fk', pontoBase: 'id_sc_field_id_posto_fk', grupo: 'id_sc_field_id_natur_servi_fk', lancamento: 'id_sc_field_id_tipo_servi_fk', turno: 'id_sc_field_id_turn_servi_fk',
+      dia: 'id_sc_field_dt_escal_servi', categoria: 'id_sc_field_id_categoria_servico_fk', funcao: 'id_sc_field_id_func_oper_fk', militarBusca: 'id_ac_id_pess_fk', militarEscolhido: 'id_sc_field_id_pess_fk'
+    },
+    // como a tela chama cada campo (só para as mensagens)
+    nomes: { ome: 'OME', pontoBase: 'Ponto Base', grupo: 'Grupo', lancamento: 'Lançamento', turno: 'Turno', dia: 'Dt. Escala', categoria: 'Categoria', funcao: 'Função Operacional', militarBusca: 'Militar' },
     // o texto dos botões
-    botoes: { adicionar: 'Adicionar Militar', avancar: 'Incluir', confirmar: 'Confirmar' },
-    // o título da tela de confirmação e os títulos das colunas da tabela dela
-    confirmacao: { titulo: 'Confirmar Inclusão', colunas: { matricula: 'Matrícula', categoria: 'Categoria', funcao: 'Função Operacional' } },
-    // o título da tela de Inclusão, para saber que voltou a ela depois de confirmar
-    inclusao: { titulo: 'Inclusão' }
+    botoes: { adicionar: 'Adicionar', finalizar: 'Finalizar Escala', confirmar: 'Confirmar' },
+    // o texto que mostra que a tela de confirmação está aberta
+    confirmacao: 'CONFIRMAR INCLUSAO'
   };
 
-  // o ensaio leva só o primeiro bloco: os totais são os da exportação inteira
   var CHAVE_DO_PROGRESSO = 'ese-2gb:' + EXPORTACAO + ':ultimo-bloco';
-  var PROIBIDAS = ['EXCLU', 'APAG', 'REMOV', 'DELET'];
-  // só os campos que a pessoa preenche (nunca os escondidos do formulário)
-  var CAMPO = 'select, textarea, input[type=text], input[type=search], input[type=tel], input[type=number], input[type=date], input:not([type])';
   var CHAVE_CONFIRMANDO = 'ese-2gb:' + EXPORTACAO + ':confirmando-bloco';
+  var PROIBIDAS = ['EXCLU', 'APAG', 'REMOV', 'DELET'];
+  var ONDE = 'Início';
+  var CONFERIU_A_SOBRA = true;
 
   // sem acento, sem espaço sobrando, em maiúsculas: a comparação dos textos é exata depois disto
   function norm(t) {
     return String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[*:]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
   }
   function dormir(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
-  async function esperar(condicao, ms) {
-    var fim = Date.now() + (ms == null ? ESPERA_MS : ms);
-    for (;;) {
-      var r = condicao();
-      if (r) return r;
-      if (Date.now() > fim) return null;
-      await dormir(50);
-    }
-  }
   function parar(mensagem) {
     console.error(mensagem);
     var e = new Error(mensagem);
     e.name = PARADA;
     throw e;
+  }
+  function erroTexto(e) { return e && e.message ? e.message : String(e); }
+
+  // espera uma condição: repete a cada PASSO_MS, engole o erro de cada tentativa (o quadro recarregando deixa o documento sem body, ou o quadro some) e só desiste no tempo-limite
+  async function tentar(condicao, ms) {
+    var fim = Date.now() + (ms == null ? ESPERA_MS : ms);
+    var ultimoErro = null;
+    for (;;) {
+      try {
+        var r = condicao();
+        if (r) return { valor: r, erro: null };
+      } catch (e) {
+        ultimoErro = e;
+      }
+      if (Date.now() > fim) return { valor: null, erro: ultimoErro };
+      await dormir(PASSO_MS);
+    }
+  }
+  async function esperar(descricao, condicao, ms) {
+    var r = await tentar(condicao, ms);
+    if (!r.valor) parar(ONDE + ': esperei ' + descricao + ' e não veio' + (r.erro ? ' (último erro: ' + erroTexto(r.erro) + ')' : '') + '.');
+    return r.valor;
   }
 
   // a ÚNICA função que clica: nunca em algo que exclua
@@ -94,90 +118,138 @@ const CORPO = String.raw`
     el.click();
   }
 
-  // o campo que o rótulo visível aponta: o do "for" do rótulo, ou o primeiro campo logo depois dele
-  function campoDoRotulo(rotulo) {
-    var alvo = norm(rotulo);
-    var rotulos = Array.prototype.slice.call(document.querySelectorAll('label, th, td, span, b, strong'));
-    for (var i = 0; i < rotulos.length; i++) {
-      var r = rotulos[i];
-      if (r.children.length > 1 || norm(r.textContent) !== alvo) continue;
-      var c = r.control || null;
-      if (!c) {
-        var proximo = r.nextElementSibling;
-        while (proximo && !c) { c = proximo.matches(CAMPO) ? proximo : proximo.querySelector(CAMPO); proximo = proximo.nextElementSibling; }
-      }
-      if (!c && r.parentElement) c = r.parentElement.querySelector(CAMPO);
+  // o documento de cada quadro é lido de novo a cada chamada: o ESE recarrega o quadro depois de cada confirmação, e nenhuma referência sobrevive a isso
+  function quadro() { return document.getElementById(TELA.quadro).contentDocument; }
+  function grade() { return quadro().getElementById(TELA.grade).contentDocument; }
+  function documentos() {
+    var lista = [];
+    var q = quadro();
+    lista.push(q);
+    var quadros = q.querySelectorAll('iframe');
+    for (var i = 0; i < quadros.length; i++) {
+      var d = quadros[i].contentDocument;
+      if (d) lista.push(d);
+    }
+    return lista;
+  }
+  // o campo pelo id, no primeiro documento que o tiver
+  function campo(id) {
+    var docs = documentos();
+    for (var i = 0; i < docs.length; i++) {
+      var c = docs[i].getElementById(id);
       if (c) return c;
     }
     return null;
   }
-
-  async function escolherNaLista(rotulo, texto, onde) {
-    var lista = await esperar(function () { return campoDoRotulo(rotulo); });
-    if (!lista) parar(onde + ': não achei o campo "' + rotulo + '" na tela.');
-    var alvo = norm(texto);
-    var opcao = await esperar(function () {
-      var opcoes = Array.prototype.slice.call(lista.options || []);
-      return opcoes.filter(function (o) { return norm(o.textContent) === alvo; })[0] || null;
-    });
-    if (!opcao) parar(onde + ': a lista "' + rotulo + '" não tem "' + texto + '".');
-    lista.value = opcao.value;
-    lista.dispatchEvent(new Event('change', { bubbles: true }));
-    await dormir(30);
+  // o texto de tudo o que está na tela (o documento sem body, durante o recarregamento, dá erro: quem espera o engole)
+  function textoDaTela() {
+    return documentos().map(function (d) { return d.body.innerText !== undefined ? d.body.innerText : d.body.textContent; }).join('\n');
   }
-
-  async function preencherTexto(rotulo, valor, onde) {
-    var campo = await esperar(function () { return campoDoRotulo(rotulo); });
-    if (!campo) parar(onde + ': não achei o campo "' + rotulo + '" na tela.');
-    campo.value = valor;
-    campo.dispatchEvent(new Event('input', { bubbles: true }));
-    campo.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-
+  function naConfirmacao() { return norm(textoDaTela()).indexOf(TELA.confirmacao) >= 0; }
   function botao(texto) {
     var alvo = norm(texto);
-    var todos = Array.prototype.slice.call(document.querySelectorAll('button, input[type=button], input[type=submit], a'));
-    return todos.filter(function (b) { return norm(b.textContent || b.value) === alvo; })[0] || null;
-  }
-
-  // o que está escondido (por ele ou por quem o contém) não conta como "na tela"
-  function visivel(el) {
-    for (var p = el; p && p.nodeType === 1; p = p.parentElement) {
-      if (window.getComputedStyle(p).display === 'none') return false;
+    var docs = documentos();
+    for (var i = 0; i < docs.length; i++) {
+      var todos = Array.prototype.slice.call(docs[i].querySelectorAll('button, input[type=button], input[type=submit], a'));
+      var achado = todos.filter(function (b) { return norm(b.textContent || b.value) === alvo; })[0];
+      if (achado) return achado;
     }
-    return true;
+    return null;
+  }
+  // os eventos se criam pelo documento do próprio campo: no Firefox, new Event feito na página principal falha num campo do quadro
+  function disparar(el, tipo) {
+    var ev = el.ownerDocument.createEvent('HTMLEvents');
+    ev.initEvent(tipo, true, false);
+    el.dispatchEvent(ev);
   }
 
-  function naTela(titulo) {
-    var alvo = norm(titulo);
-    var titulos = Array.prototype.slice.call(document.querySelectorAll('h1, h2, h3, h4, legend, caption, .titulo'));
-    return titulos.some(function (t) { return norm(t.textContent) === alvo && visivel(t); });
+  // escolhe a opção da lista pelo texto (sem acento, em maiúsculas, desprezando a de valor vazio), espera a cascata carregar a seguinte e confere que o valor ficou
+  async function escolher(chave, texto) {
+    var nome = TELA.nomes[chave];
+    var id = TELA.campos[chave];
+    var alvo = norm(texto);
+    var opcao = await esperar('a opção "' + texto + '" na lista "' + nome + '"', function () {
+      var lista = campo(id);
+      var opcoes = lista ? Array.prototype.slice.call(lista.options || []) : [];
+      return opcoes.filter(function (o) { return o.value !== '' && norm(o.textContent) === alvo; })[0] || null;
+    });
+    var lista = campo(id);
+    lista.value = opcao.value;
+    disparar(lista, 'change');
+    await dormir(CASCATA_MS);
+    var depois = campo(id);
+    if (!depois || depois.value !== opcao.value) parar(ONDE + ': a lista "' + nome + '" não ficou com "' + texto + '".');
   }
 
-  // as linhas da tabela da tela de confirmação, pelas colunas
-  function lerConfirmacao() {
-    var tabelas = Array.prototype.slice.call(document.querySelectorAll('table')).filter(visivel);
-    for (var i = 0; i < tabelas.length; i++) {
-      var linhas = Array.prototype.slice.call(tabelas[i].querySelectorAll('tr'));
-      if (!linhas.length) continue;
-      var titulos = Array.prototype.slice.call(linhas[0].children).map(function (c) { return norm(c.textContent); });
-      var col = { matricula: titulos.indexOf(norm(TELA.confirmacao.colunas.matricula)), categoria: titulos.indexOf(norm(TELA.confirmacao.colunas.categoria)), funcao: titulos.indexOf(norm(TELA.confirmacao.colunas.funcao)) };
-      if (col.matricula < 0 || col.categoria < 0 || col.funcao < 0) continue;
-      return linhas.slice(1).map(function (tr) {
-        var c = tr.children;
-        return { matricula: String(c[col.matricula].textContent).replace(/\D/g, ''), categoria: norm(c[col.categoria].textContent), funcao: norm(c[col.funcao].textContent) };
-      });
+  async function preencherData(texto) {
+    var c = await esperar('o campo "' + TELA.nomes.dia + '"', function () { return campo(TELA.campos.dia); });
+    c.value = texto;
+    disparar(c, 'input');
+    disparar(c, 'change');
+  }
+
+  // o militar entra pelo autocompletar do jQuery UI do próprio quadro: busca pela matrícula, escolhe o resultado que a tem no rótulo e espera o campo interno receber o escolhido
+  async function escolherMilitar(matricula) {
+    var c = await esperar('o campo "' + TELA.nomes.militarBusca + '"', function () { return campo(TELA.campos.militarBusca); });
+    var jq = c.ownerDocument.defaultView.jQuery;
+    if (!jq) parar(ONDE + ': não achei o jQuery do ESE para buscar o militar ' + matricula + '.');
+    var inst = jq(c).autocomplete('instance') || jq(c).data('ui-autocomplete');
+    if (!inst) parar(ONDE + ': não achei o autocompletar do campo "' + TELA.nomes.militarBusca + '".');
+    var resposta = null;
+    inst.options.source({ term: matricula }, function (res) { resposta = res || []; });
+    var itens = await esperar('a busca da matrícula ' + matricula, function () { return resposta; });
+    var item = itens.filter(function (r) { return String(r.label).indexOf(matricula) >= 0; })[0];
+    if (!item) parar(ONDE + ': a matrícula ' + matricula + ' não foi achada no ESE.');
+    inst.options.select.call(c, jq.Event('autocompleteselect'), { item: item });
+    await esperar('o campo do militar ' + matricula + ' receber a escolha', function () {
+      var interno = campo(TELA.campos.militarEscolhido);
+      return interno && String(interno.value) === String(item.value);
+    });
+  }
+
+  // abre o formulário pelo "Adicionar Escala" da grade, se ele ainda não está na tela
+  async function abrirFormulario() {
+    var aberto = false;
+    try { aberto = !!campo(TELA.campos.ome); } catch (e) { aberto = false; }
+    if (aberto) return;
+    var abrir = await esperar('o botão "Adicionar Escala" da grade', function () { return grade().getElementById(TELA.abrirFormulario); });
+    clicar(abrir);
+    await esperar('o formulário de inclusão (o campo "' + TELA.nomes.ome + '")', function () { return campo(TELA.campos.ome); });
+  }
+
+  // a tabela da tela de confirmação, se ela tiver uma com a coluna "Matrícula": as matrículas que ela mostra
+  function matriculasDaTabela() {
+    var docs = documentos();
+    for (var i = 0; i < docs.length; i++) {
+      var tabelas = Array.prototype.slice.call(docs[i].querySelectorAll('table'));
+      for (var t = 0; t < tabelas.length; t++) {
+        var linhas = Array.prototype.slice.call(tabelas[t].querySelectorAll('tr'));
+        if (!linhas.length) continue;
+        var titulos = Array.prototype.slice.call(linhas[0].children).map(function (c) { return norm(c.textContent); });
+        var col = titulos.indexOf('MATRICULA');
+        if (col < 0) continue;
+        return linhas.slice(1).map(function (tr) { return tr.children[col] ? String(tr.children[col].textContent).replace(/\D/g, '') : ''; }).filter(Boolean);
+      }
     }
     return null;
   }
 
-  function igual(esperados, lidos) {
-    var chave = function (m) { return m.matricula + '|' + norm(m.categoria) + '|' + norm(m.funcao); };
-    var a = esperados.map(chave).sort();
-    var b = lidos.map(chave).sort();
-    var sobra = b.filter(function (k) { return a.indexOf(k) < 0; });
-    var falta = a.filter(function (k) { return b.indexOf(k) < 0; });
-    return { bate: a.length === b.length && !sobra.length && !falta.length, sobra: sobra, falta: falta };
+  // a conferência da tela de confirmação: cada militar do bloco com a matrícula, a categoria e a função no texto da tela; havendo tabela com a coluna "Matrícula", nada pode sobrar
+  function conferir(b) {
+    var texto = norm(textoDaTela());
+    var falta = b.militares.filter(function (m) {
+      return texto.indexOf(m.matricula) < 0 || texto.indexOf(norm(m.categoria)) < 0 || texto.indexOf(norm(m.funcao)) < 0;
+    });
+    var sobra = [];
+    var lidas = matriculasDaTabela();
+    if (lidas) {
+      var esperadas = b.militares.map(function (m) { return m.matricula; });
+      sobra = lidas.filter(function (m) { return esperadas.indexOf(m) < 0; });
+    } else if (CONFERIU_A_SOBRA) {
+      CONFERIU_A_SOBRA = false;
+      console.info('Aviso: não achei uma tabela de matrículas na tela de confirmação; confiro só se estão todos os militares do bloco, não se sobra alguém.');
+    }
+    return { falta: falta, sobra: sobra };
   }
 
   function dataCurta(dia) { return dia.slice(8, 10) + '/' + dia.slice(5, 7); }
@@ -185,97 +257,93 @@ const CORPO = String.raw`
 
   async function lancarBloco(i) {
     var b = BLOCOS[i];
-    var onde = 'Bloco ' + (i + 1) + ' de ' + TOTAL.blocos + ' (' + dataCurta(b.dia) + ', ' + b.turno + ', ' + b.grupo + ' › ' + b.lancamento + ')';
-    console.info(onde + ': ' + b.militares.length + ' militares.');
-    await escolherNaLista(TELA.rotulos.ome, b.ome, onde);
-    await escolherNaLista(TELA.rotulos.pontoBase, b.pontoBase, onde);
-    await escolherNaLista(TELA.rotulos.grupo, b.grupo, onde);
-    await escolherNaLista(TELA.rotulos.lancamento, b.lancamento, onde);
-    await escolherNaLista(TELA.rotulos.turno, b.turno, onde);
-    await preencherTexto(TELA.rotulos.dia, dataDoEse(b.dia), onde);
+    ONDE = 'Bloco ' + (i + 1) + ' de ' + TOTAL.blocos + ' (' + dataCurta(b.dia) + ', ' + b.turno + ', ' + b.grupo + ' › ' + b.lancamento + ')';
+    console.info(ONDE + ': ' + b.militares.length + ' militares.');
+    await abrirFormulario();
+    await escolher('ome', b.ome);
+    await escolher('pontoBase', b.pontoBase);
+    await escolher('grupo', b.grupo);
+    await escolher('lancamento', b.lancamento);
+    await escolher('turno', b.turno);
+    await preencherData(dataDoEse(b.dia));
     for (var k = 0; k < b.militares.length; k++) {
       var m = b.militares[k];
-      await preencherTexto(TELA.rotulos.matricula, m.matricula, onde);
-      await escolherNaLista(TELA.rotulos.categoria, m.categoria, onde);
-      await escolherNaLista(TELA.rotulos.funcao, m.funcao, onde);
-      var adicionar = botao(TELA.botoes.adicionar);
-      if (!adicionar) parar(onde + ': não achei o botão "' + TELA.botoes.adicionar + '".');
+      await escolherMilitar(m.matricula);
+      await escolher('categoria', m.categoria);
+      await escolher('funcao', m.funcao);
+      var adicionar = await esperar('o botão "' + TELA.botoes.adicionar + '"', function () { return botao(TELA.botoes.adicionar); });
       clicar(adicionar);
-      await dormir(30);
+      await esperar('a matrícula ' + m.matricula + ' aparecer na tela depois de "' + TELA.botoes.adicionar + '"', function () { return textoDaTela().indexOf(m.matricula) >= 0; });
     }
-    var avancar = botao(TELA.botoes.avancar);
-    if (!avancar) parar(onde + ': não achei o botão "' + TELA.botoes.avancar + '".');
-    clicar(avancar);
-    if (!(await esperar(function () { return naTela(TELA.confirmacao.titulo); }))) parar(onde + ': a tela "Confirmar Inclusão" não apareceu.');
-    var lidos = lerConfirmacao();
-    if (!lidos) parar(onde + ': não achei a tabela da tela "Confirmar Inclusão".');
-    var conferencia = igual(b.militares, lidos);
-    if (!conferencia.bate) {
-      console.table({ 'sobra na tela do ESE': conferencia.sobra, 'falta na tela do ESE': conferencia.falta });
-      parar(onde + ': a tela "Confirmar Inclusão" não bate com o bloco. Nada foi confirmado. Retome do bloco ' + (i + 1) + '.');
+    var finalizar = await esperar('o botão "' + TELA.botoes.finalizar + '"', function () { return botao(TELA.botoes.finalizar); });
+    clicar(finalizar);
+    await esperar('a tela "CONFIRMAR INCLUSÃO"', naConfirmacao);
+    var conf = conferir(b);
+    if (conf.falta.length || conf.sobra.length) {
+      console.table({ 'falta na tela do ESE': conf.falta.map(function (m) { return m.matricula + ' ' + m.categoria + ' ' + m.funcao; }), 'sobra na tela do ESE': conf.sobra });
+      parar(ONDE + ': a tela "CONFIRMAR INCLUSÃO" não bate com o bloco. Nada foi confirmado. Retome do bloco ' + (i + 1) + '.');
     }
-    if (ENSAIO) {
-      console.info('Ensaio: o bloco ' + (i + 1) + ' foi preenchido e conferido. Nada foi gravado. Gere de novo sem o ensaio para lançar.');
-      return false;
-    }
-    //<GRAVAR>
-    var confirmar = botao(TELA.botoes.confirmar);
-    if (!confirmar) parar(onde + ': não achei o botão "' + TELA.botoes.confirmar + '".');
+    var confirmar = await esperar('o botão "' + TELA.botoes.confirmar + '"', function () { return botao(TELA.botoes.confirmar); });
     // antes de clicar, fica guardado que este bloco está sendo confirmado: se o script morrer aqui (a página recarregar, por exemplo), o próximo não segue sem a pessoa conferir
     localStorage.setItem(CHAVE_CONFIRMANDO, String(i + 1));
     clicar(confirmar);
-    if (!(await esperar(function () { return naTela(TELA.inclusao.titulo); }))) parar(onde + ': depois de confirmar, a tela de Inclusão não voltou. Veja no ESE se o bloco ' + (i + 1) + ' foi gravado: se foi, mude COMECAR_NO_BLOCO para ' + (i + 2) + '; se não, para ' + (i + 1) + '. Depois cole o script de novo.');
+    // só com a grade de volta o bloco vale como gravado: uma demora no recarregamento não é falha na gravação
+    var volta = await tentar(function () { return grade().getElementById(TELA.abrirFormulario); });
+    if (!volta.valor) parar(ONDE + ': depois de confirmar, esperei a grade de escalas voltar e não veio' + (volta.erro ? ' (último erro: ' + erroTexto(volta.erro) + ')' : '') + '. Veja no ESE se o bloco ' + (i + 1) + ' foi gravado: se foi, mude COMECAR_NO_BLOCO para ' + (i + 2) + '; se não, para ' + (i + 1) + '. Depois cole o script de novo.');
     localStorage.setItem(CHAVE_DO_PROGRESSO, String(i + 1));
-    return true;
-    //</GRAVAR>
   }
 
   try {
-    console.info('Escala ' + ESCALA + ', gerado em ' + GERADO_EM + ': ' + TOTAL.blocos + ' blocos, ' + TOTAL.militares + ' militares.' + (ENSAIO ? ' Modo ensaio ligado: nada será gravado.' : ''));
+    console.info('Escala ' + ESCALA + ', gerado em ' + GERADO_EM + ': ' + TOTAL.blocos + ' blocos, ' + TOTAL.militares + ' militares. Lança: ' + (DIA ? 'só o dia ' + dataDoEse(DIA) : 'o mês inteiro') + '.');
+    if (!document.getElementById(TELA.quadro)) parar('Não achei o quadro do ESE (' + TELA.quadro + '). Cole o script no Console da página principal do ESE, com a grade de escalas aberta.');
     var comeco = COMECAR_NO_BLOCO;
-    if (naTela(TELA.confirmacao.titulo)) parar('Estou na tela "Confirmar Inclusão". Volte à tela de Inclusão (ou recarregue com F5) e cole o script de novo.');
+    var naConfirmacaoAgora = false;
+    try { naConfirmacaoAgora = naConfirmacao(); } catch (e) { naConfirmacaoAgora = false; }
+    if (naConfirmacaoAgora) parar('Estou na tela de confirmação. Volte à grade de escalas do ESE e cole o script de novo.');
     var guardado = Number(localStorage.getItem(CHAVE_DO_PROGRESSO) || 0);
     var confirmando = Number(localStorage.getItem(CHAVE_CONFIRMANDO) || 0);
-    if (!ENSAIO && comeco === 1 && confirmando > guardado) {
-      parar('O bloco ' + confirmando + ' foi mandado confirmar, mas o script não viu a tela de Inclusão voltar. Veja no ESE se ele foi gravado: se foi, mude COMECAR_NO_BLOCO para ' + (confirmando + 1) + '; se não, para ' + confirmando + '. Depois cole o script de novo.');
+    if (comeco === 1 && confirmando > guardado) {
+      parar('O bloco ' + confirmando + ' foi mandado confirmar, mas o script não viu a grade de escalas voltar. Veja no ESE se ele foi gravado: se foi, mude COMECAR_NO_BLOCO para ' + (confirmando + 1) + '; se não, para ' + confirmando + '. Depois cole o script de novo.');
     }
-    if (!ENSAIO && comeco === 1 && guardado > 0) {
+    if (comeco === 1 && guardado > 0) {
       comeco = guardado + 1;
       console.info('Este navegador já confirmou até o bloco ' + guardado + ' desta exportação: continuo do bloco ' + comeco + '. Para recomeçar do bloco 1, mude COMECAR_NO_BLOCO no alto do script e apague as chaves "' + CHAVE_DO_PROGRESSO + '" e "' + CHAVE_CONFIRMANDO + '" do localStorage.');
     }
     if (comeco > BLOCOS.length) { console.info('Pronto: todos os ' + BLOCOS.length + ' blocos já estavam lançados.'); return; }
     var lancados = 0;
     for (var i = comeco - 1; i < BLOCOS.length; i++) {
-      var seguiu = await lancarBloco(i);
-      if (!seguiu) return;
+      await lancarBloco(i);
       lancados++;
     }
     console.info('Pronto: ' + lancados + ' blocos lançados.');
   } catch (e) {
-    if (!e || e.name !== PARADA) console.error('Parei por um erro inesperado: ' + (e && e.message ? e.message : e));
+    if (!e || e.name !== PARADA) console.error('Parei por um erro inesperado: ' + erroTexto(e));
   }
 `;
 
 /**
- * O texto do script, com as linhas dentro (agrupadas por bloco) e as constantes do alto: `ENSAIO`, `COMECAR_NO_BLOCO` e a espera. Só as linhas a incluir vão no script; as a tirar o escalante tira à mão.
+ * O texto do script, com as linhas dentro (agrupadas por bloco) e as constantes do alto: `COMECAR_NO_BLOCO`, as esperas e o recorte (`DIA`). Só as linhas a incluir vão no script, e com um dia escolhido, só as
+ * dele; as a tirar o escalante tira à mão. Não há modo ensaio: o script lança e confirma direto, conferindo cada bloco antes de confirmar.
  */
 export function gerarScript(linhas: LinhaDoEse[], opcoes: OpcoesDoScript): string {
-  // o script do ensaio não tem o código de confirmar (nem o de guardar o progresso): trocar o `ENSAIO` dele não o faz gravar
-  const todos = blocosDoEse(linhas);
-  const corpo = opcoes.ensaio ? CORPO.replace(/\/\/<GRAVAR>[\s\S]*?\/\/<\/GRAVAR>/, 'return false;') : CORPO;
+  const doRecorte = doDia(linhas, opcoes.dia);
+  const todos = blocosDoEse(doRecorte);
   const alto = [
-    `// Sistema de Escalas 2º GB: lançamento da escala no ESE. Cole no Console da tela de Inclusão do ESE, com o ESE aberto e já logado.`,
-    `// Na primeira vez, o Chrome pede que se digite "permitir colar" (ou "allow pasting") no Console antes de colar.`,
+    `// Sistema de Escalas 2º GB: lançamento da escala no ESE. Cole no Console da página principal do ESE, com a grade de escalas aberta e já logado.`,
+    `// Na primeira vez, o navegador pede que se digite allow pasting (Firefox) ou permitir colar (Chrome) no Console antes de colar.`,
+    `// ${opcoes.dia ? `Lança: só o dia ${opcoes.dia.slice(8)}/${opcoes.dia.slice(5, 7)}/${opcoes.dia.slice(0, 4)}.` : 'Lança: o mês inteiro.'}`,
     `// Este script nunca exclui nada no ESE. Para recomeçar de outro bloco, mude COMECAR_NO_BLOCO.`,
     `(async function () {`,
-    `  var ENSAIO = ${opcoes.ensaio ? 'true' : 'false'}; // ligado: preenche e confere o primeiro bloco e para antes de gravar`,
     `  var COMECAR_NO_BLOCO = 1;`,
-    `  var ESPERA_MS = ${opcoes.esperaMs ?? 10_000};`,
+    `  var ESPERA_MS = ${opcoes.esperaMs ?? 30_000}; // quanto esperar por uma coisa da tela antes de parar`,
+    `  var CASCATA_MS = ${opcoes.cascataMs ?? 700}; // a pausa para a lista seguinte carregar depois de escolher numa lista`,
+    `  var PASSO_MS = ${opcoes.passoMs ?? 200};`,
+    `  var DIA = ${JSON.stringify(opcoes.dia)};`,
     `  var EXPORTACAO = ${JSON.stringify(opcoes.exportacaoId)};`,
     `  var ESCALA = ${JSON.stringify(opcoes.escala)};`,
     `  var GERADO_EM = ${JSON.stringify(opcoes.geradoEm)};`,
-    `  var TOTAL = ${JSON.stringify({ blocos: todos.length, militares: linhas.length })};`,
-    `  var BLOCOS = ${JSON.stringify(opcoes.ensaio ? todos.slice(0, 1) : todos)};`,
+    `  var TOTAL = ${JSON.stringify({ blocos: todos.length, militares: doRecorte.length })};`,
+    `  var BLOCOS = ${JSON.stringify(todos)};`,
   ].join('\n');
-  return `${alto}\n${corpo}})();\n`;
+  return `${alto}\n${CORPO}})();\n`;
 }

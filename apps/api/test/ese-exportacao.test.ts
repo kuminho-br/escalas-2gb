@@ -328,6 +328,7 @@ describe('o histórico e o script gravado', () => {
     const x: ExportacaoDoEse = await (await exportar(e, 'completa')).json();
     expect(x).toMatchObject({ dia: null });
     expect(x).not.toHaveProperty('gravada');
+    expect(x.script).not.toMatch(/ENSAIO|GRAVAR/);
     const de: ExportacaoDoEse = await (await api.pedir('escalante', 'GET', `/api/ese/exportacoes/${x.id}`)).json();
     expect(de.incluir).toEqual(x.incluir);
     expect(de.dia).toBeNull();

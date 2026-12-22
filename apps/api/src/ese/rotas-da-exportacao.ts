@@ -61,7 +61,7 @@ export function rotasDaExportacaoDoEse(dep: { banco: Banco; auth: Auth }): Hono<
       const escala = (await dep.banco.query<{ nome: string }>('select nome from escala where id = $1', [d.id])).rows[0]!.nome;
       const exportacao: ExportacaoDoEse = {
         id: feita.id, tipo, dia, em: feita.em, incluir: feita.incluir, tirar: feita.tirar,
-        script: gerarScript(feita.incluir, { ensaio: false, dia, geradoEm: feita.em, escala: `${escala} (${d.mes})`, exportacaoId: feita.id }),
+        script: gerarScript(feita.incluir, { dia, geradoEm: feita.em, escala: `${escala} (${d.mes})`, exportacaoId: feita.id }),
       };
       return c.json(exportacao, 201);
     } catch (e) {
@@ -85,7 +85,7 @@ export function rotasDaExportacaoDoEse(dep: { banco: Banco; auth: Auth }): Hono<
     if (negado) return negado;
     const exportacao: ExportacaoDoEse = {
       id: e.id, tipo: e.tipo, dia: e.dia, em: e.em, incluir: e.incluir, tirar: e.tirar,
-      script: gerarScript(e.incluir, { ensaio: false, dia: e.dia, geradoEm: e.em, escala: e.escala, exportacaoId: e.id }),
+      script: gerarScript(e.incluir, { dia: e.dia, geradoEm: e.em, escala: e.escala, exportacaoId: e.id }),
     };
     return c.json(exportacao);
   });
