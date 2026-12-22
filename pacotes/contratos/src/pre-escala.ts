@@ -25,7 +25,7 @@ export type PreviaDaPreEscala = {
   removidosQueNaoVoltam: number;
   /** os dias em que a gravação põe o adjunto de dia (o mais antigo do Pronto) na vaga dele (6.163, RN-139) */
   adjuntos: number;
-  /** o nome cadastrado da função do adjunto (na SB, "Graduado de dia"); nulo sem a função no cadastro das Instruções */
+  /** o nome cadastrado da função do adjunto (na SB, "Graduado de dia"); nulo sem a função nas Configurações da escala */
   funcaoDoAdjunto: string | null;
   /** 6.182: os serviços do Pronto que a gravação põe já na guarnição e na função padrão do militar (os novos e os que a pré-escala já tinha posto sem função); sem funções padrão no mês nem no anterior, 0 */
   naFuncaoPadrao: number;

@@ -2,15 +2,19 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Data, FRASE_DO_LIMITE_DO_PDF, type DesfazerDesativacao, type FuncaoNoEfetivo, type GuarnicaoNoEfetivo, type OpcaoDaVaga, type TrechoNoEfetivo } from 'contratos';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaEfetivoDoDia, desativar, desfazerDesativacao, gravarMetaDoDia, voltarMetaAoPadrao } from '@/api/efetivo-do-dia';
 import { CotasRestantes } from '@/componentes/CotasRestantes';
-import { DarFuncao } from '@/componentes/dar-funcao/DarFuncao';
+import { DarFuncao, useDarFuncao } from '@/componentes/dar-funcao/DarFuncao';
 import { AdicionarGuarnicao } from '@/componentes/efetivo-por-dia/AdicionarGuarnicao';
 import { AlocadosSemFuncao } from '@/componentes/efetivo-por-dia/AlocadosSemFuncao';
 import { AlocacoesDoTrecho } from '@/componentes/efetivo-por-dia/AlocacoesDoTrecho';
 import { CardDoEfetivo } from '@/componentes/efetivo-por-dia/CardDoEfetivo';
+import { MetaDoDia } from '@/componentes/efetivo-por-dia/MetaDoDia';
+import { SeletorDoDia } from '@/componentes/efetivo-por-dia/SeletorDoDia';
+import { abrirOCalendario, useAtalhosDoDia } from '@/lib/atalhos-do-dia';
+import { medidorDoNavegador } from '@/lib/medida-do-texto';
 import { arrumarPaineis } from '@/lib/paineis-do-efetivo';
 import { cn } from '@/lib/utils';
 import { useLarguraDe, useTelaLarga } from '@/lib/use-largura';
@@ -26,12 +30,10 @@ import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { GerarPdf } from '@/componentes/documento/GerarPdf';
 import { BlocosDasSubordinadas, useSubordinadas } from '@/componentes/efetivo-do-dia/BlocosDasSubordinadas';
 import { Button } from '@/componentes/ui/button';
-import { Input } from '@/componentes/ui/input';
-import { Label } from '@/componentes/ui/label';
 import { guardarUltimoDia, janelaDoDia, ultimoDiaVisto } from '@/lib/efetivo';
 import { passouDoLimite } from '@/lib/efetivo-subordinadas';
 import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
-import { diaDaSemanaPorExtenso, hoje, mesAtual, somarDias } from '@/lib/meses';
+import { hoje, mesAtual, somarDias } from '@/lib/meses';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Vazio } from '@/componentes/resposta/Vazio';
@@ -43,7 +45,12 @@ export const Route = createFileRoute('/_app/efetivo-por-dia')({
 
 type VagaClicada = { g: GuarnicaoNoEfetivo; funcao: FuncaoNoEfetivo; trecho: TrechoNoEfetivo };
 
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+/** 6.287 (item 246): os atalhos do dia ficam desligados enquanto há um militar pego (o provedor do dar função diz quem). Não desenha nada. */
+function AtalhosDoDia(props: { anterior(): void; seguinte(): void; abrirCalendario(): void }) {
+  const { pego } = useDarFuncao();
+  useAtalhosDoDia({ ...props, desligado: pego !== null });
+  return null;
+}
 
 /** A tela de trabalho do escalante: navegar pelos dias e escalar com a visão diária, atravessando todas as escalas da área. */
 function EfetivoPorDia() {
@@ -102,6 +109,9 @@ function EfetivoPorDia() {
   const [erro, setErro] = useState<string | null>(null);
   const { salvando, travar } = useTrava();
   const irPara = (d: string) => void navigate({ search: (s) => ({ ...s, data: d }) });
+  // o Espaço foca o seletor do dia e abre o calendário; o navegador que não deixa abrir só fica com o campo focado
+  const campoDaData = useRef<HTMLInputElement>(null);
+  const abrirCalendario = () => abrirOCalendario(campoDaData.current);
 
   const voltarAoPadrao = travar(async () => {
     setErro(null);
@@ -121,7 +131,18 @@ function EfetivoPorDia() {
   const [refDaGrade, larguraDaGrade] = useLarguraDe<HTMLDivElement>();
   const telaLarga = useTelaLarga();
   const guarnicoesDaGrade = (e?.guarnicoes ?? []).filter((g) => !g.foraDaCota);
-  const arrumacao = arrumarPaineis(guarnicoesDaGrade, janela, larguraDaGrade, !telaLarga);
+  // 6.287 (itens 245 e 247): a largura de cada placa vem do texto dela; a fonte da tela chega depois do primeiro desenho, e então se mede de novo
+  const [fontesProntas, setFontesProntas] = useState(0);
+  useEffect(() => {
+    const aoCarregar = () => setFontesProntas((n) => n + 1);
+    void document.fonts?.ready.then(aoCarregar);
+    // uma fonte que só começa a baixar quando as placas aparecem também mede de novo
+    document.fonts?.addEventListener?.('loadingdone', aoCarregar);
+    return () => document.fonts?.removeEventListener?.('loadingdone', aoCarregar);
+  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const medir = useMemo(medidorDoNavegador, [fontesProntas]);
+  const arrumacao = arrumarPaineis(guarnicoesDaGrade, janela, larguraDaGrade, !telaLarga, medir);
   // a meta do dia muda pela própria tela (decisão de 20/11/2026): subir, descer, adicionar e tirar gravam a lista do dia
   const naMeta = (e?.guarnicoes ?? []).filter((g) => g.ordem !== null).map((g) => g.guarnicaoId);
   const gravarMeta = travar(async (lista: string[], noDialogo = false) => {
@@ -206,18 +227,37 @@ function EfetivoPorDia() {
         )
       }
     >
-      <div className="flex flex-wrap items-end gap-3">
-        <Button type="button" variant="secundario" size="icon" aria-label="Dia anterior" onClick={() => irPara(somarDias(data, -1))}>
-          <ChevronLeft aria-hidden />
-        </Button>
-        <div className="grid gap-1.5">
-          <Label htmlFor="ed-data">Dia</Label>
-          <Input id="ed-data" type="date" value={data} onChange={(ev) => ev.target.value && irPara(ev.target.value)} className="w-44" />
+      <AtalhosDoDia anterior={() => irPara(somarDias(data, -1))} seguinte={() => irPara(somarDias(data, 1))} abrirCalendario={abrirCalendario} />
+      {/* 6.287 (item 248): o alto enxuto. Num só bloco: o dia (‹ seletor ›), a meta num botão e as cotas; no celular, a meta e as cotas descem para baixo do seletor, nessa ordem */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className={cn('flex items-center gap-2', !telaLarga && 'basis-full')}>
+          <Button type="button" variant="secundario" size="icon" aria-label="Dia anterior (←)" title="Dia anterior (←)" onClick={() => irPara(somarDias(data, -1))}>
+            <ChevronLeft aria-hidden />
+          </Button>
+          <SeletorDoDia data={data} aoMudar={irPara} campoRef={campoDaData} />
+          <Button type="button" variant="secundario" size="icon" aria-label="Dia seguinte (→)" title="Dia seguinte (→)" onClick={() => irPara(somarDias(data, 1))}>
+            <ChevronRight aria-hidden />
+          </Button>
         </div>
-        <Button type="button" variant="secundario" size="icon" aria-label="Dia seguinte" onClick={() => irPara(somarDias(data, 1))}>
-          <ChevronRight aria-hidden />
-        </Button>
-        <p className="text-sm text-apagado">{diaDaSemanaPorExtenso(data)}</p>
+        {e && (
+          <>
+            <div className="order-2">
+              <MetaDoDia
+                key={data}
+                meta={e.meta}
+                soConsulta={soConsulta}
+                salvando={salvando}
+                aoVoltarAoPadrao={() => {
+                  setErroNoDialogo(null);
+                  setVoltando(true);
+                }}
+              />
+            </div>
+            <div className="order-3 min-w-0">
+              <CotasRestantes cotas={e.cotas} />
+            </div>
+          </>
+        )}
       </div>
 
       {dados.isPending && <Espera />}
@@ -225,27 +265,6 @@ function EfetivoPorDia() {
       {erro && <p role="alert" className="text-alerta">{erro}</p>}
       {e && (
         <>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p className="font-medium">
-              Meta do dia: {e.meta.total === 0 ? 'nenhuma guarnição' : `${plural(e.meta.total, 'guarnição', 'guarnições')}, ${plural(e.meta.ativadas, 'ativada', 'ativadas')}`}
-            </p>
-            {e.meta.origem === 'dia' && <span className="rounded-full bg-pendencia-fundo px-2 py-0.5 text-xs font-medium text-pendencia">Meta alterada neste dia</span>}
-            {!soConsulta && (
-              <Button
-                type="button"
-                variant="secundario"
-                size="sm"
-                disabled={salvando || e.meta.origem === 'padrao'}
-                onClick={() => {
-                  setErroNoDialogo(null);
-                  setVoltando(true);
-                }}
-              >
-                Voltar ao padrão
-              </Button>
-            )}
-          </div>
-          <CotasRestantes cotas={e.cotas} />
           {/* 6.76: quem está sem função no dia, por turno; só quem pode escalar vê a faixa (é de onde se arrasta) */}
           {!soConsulta && <AlocadosSemFuncao grupos={e.semFuncao} data={data} />}
           {aviso && <AvisoDesfazer texto={aviso.texto} erro={erroDoAviso} salvando={salvando} aoDesfazer={() => void desfazerUltima()} aoSumir={limparAviso} />}

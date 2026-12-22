@@ -16,7 +16,7 @@ const ASSUNTO_INSTRUCAO = [{ assunto: 'instrucao' as const, unidadeId: 'u-1sb', 
 const eu = (liberado: ModulosDoEu['liberado'], extra: Record<string, unknown> = {}) => ({ ...EU_EXEMPLO, ...extra, modulos: { emDesenvolvimento: ['instrucoes', 'ocorrencias', 'laboratorio'], liberado } });
 const ADMIN = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador', unidadeId: 'u-raiz', unidadeSigla: 'CBMPE' }] };
 const PERFIL = { perfilId: 'p-gestor', nome: 'Gestor de teste', nivel: 'gestor', unidade: '2º GB' };
-const VAZIAS = { vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, deServicoHoje: null };
+const VAZIAS = { vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, registraNaLotacao: null };
 // as rotas que a tela de Deficiências do Quiz usa, no real e no espelho
 const DEFICIENCIAS = { '/api/quiz/deficiencias': { status: 200, corpo: { militar: { id: 'm-1', nome: 'SD ANDRADE' }, meses: 3, porTema: [], maisErra: [] } }, '/api/quiz/deficiencias/militares': { status: 200, corpo: [] } };
 const DEFICIENCIAS_NO_LAB = { '/api/lab/quiz/deficiencias': DEFICIENCIAS['/api/quiz/deficiencias'], '/api/lab/quiz/deficiencias/militares': DEFICIENCIAS['/api/quiz/deficiencias/militares'] };

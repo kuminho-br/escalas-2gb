@@ -30,6 +30,19 @@ async function salaNoDiaSeguinte(quem: string, unidadeId: string, baralhoId: str
   return criar(quem, '/api/quiz/sessoes', { baralhoId });
 }
 
+/** O condutor muda a sala de estado (6.288): passar a primeira pergunta é `{ de: 'sala_aberta', cartaoId: null }`; `encerrar` fecha a sala. */
+const avancar = (quem: string, sala: string, corpo: Record<string, unknown>) => gente[quem]!.pedir('POST', `/api/quiz/sessoes/${sala}/avancar`, corpo);
+const passarPergunta = async (quem: string, sala: string) => {
+  const r = await avancar(quem, sala, { de: 'sala_aberta', cartaoId: null });
+  expect(r.ok, `${quem} passa a pergunta: ${await r.clone().text()}`).toBe(true);
+};
+/** Encerra a sala antes de qualquer pergunta. */
+const fecharSemComecar = async (quem: string, sala: string) => {
+  const r = await avancar(quem, sala, { de: 'sala_aberta', cartaoId: null, encerrar: true });
+  expect(r.ok, `${quem} fecha a sala: ${await r.clone().text()}`).toBe(true);
+};
+const estadoDa = async (sala: string) => (await api.banco.query<{ estado: string; cartao: string | null; marca: Date | null }>('select estado, cartao_atual_id as cartao, primeira_pergunta_em as marca from quiz_sessao where id = $1', [sala])).rows[0]!;
+
 const entrar = async (quem: string, sala: string) => {
   const r = await gente[quem]!.pedir('POST', `/api/quiz/sessoes/${sala}/entrar`);
   return r.status === 204 ? 'entrou' : [r.status, ((await r.json()) as { erro: string }).erro];
@@ -89,7 +102,7 @@ describe('quem montou o baralho não compete nele', () => {
 
 // 6.271 (item 205): quem já conduziu uma sala do baralho, ou de uma cópia dele, também não compete. A família é a árvore inteira de cópias (para cima até a raiz e para baixo por todas as cópias).
 const FRASE_DO_CONDUTOR = 'Quem já conduziu uma sala deste baralho não compete nele. Você pode conduzir a sessão.';
-describe('quem já conduziu uma sala do baralho não compete nele (6.271)', () => {
+describe('quem já conduziu uma sala do baralho não compete nele (6.271; conduzir é passar uma pergunta, 6.288)', () => {
   const familia: Record<'original' | 'copia' | 'irma' | 'outro', string> = { original: '', copia: '', irma: '', outro: '' };
 
   beforeAll(async () => {
@@ -111,6 +124,7 @@ describe('quem já conduziu uma sala do baralho não compete nele (6.271)', () =
   it('quem conduziu uma sala do baralho não entra na sala seguinte dele, nem na que conduz', async () => {
     const dela = await salaNoDiaSeguinte('EVA', api.ids.secao, familia.copia);
     expect(await entrar('EVA', dela)).toEqual([403, FRASE_DO_CONDUTOR]);
+    await passarPergunta('EVA', dela);
     const seguinte = await salaNoDiaSeguinte('BIA', api.ids.secao, familia.copia);
     expect(await entrar('EVA', seguinte)).toEqual([403, FRASE_DO_CONDUTOR]);
     expect(await entrar('DUDA', seguinte)).toBe('entrou');
@@ -127,6 +141,7 @@ describe('quem já conduziu uma sala do baralho não compete nele (6.271)', () =
   it('quem conduziu o original não compete numa cópia', async () => {
     const doOriginal = await salaNoDiaSeguinte('FABI', ala, familia.original);
     expect(await entrar('DUDA', doOriginal)).toBe('entrou');
+    await passarPergunta('FABI', doOriginal);
     const daCopia = await salaNoDiaSeguinte('BIA', api.ids.secao, familia.copia);
     expect(await entrar('FABI', daCopia)).toEqual([403, FRASE_DO_CONDUTOR]);
     const daIrma = await salaNoDiaSeguinte('CAIO', api.ids.gb, familia.irma);
@@ -151,7 +166,7 @@ describe('quem já conduziu uma sala do baralho não compete nele (6.271)', () =
     const b = await criar('BIA', `/api/quiz/baralhos/${a}/copiar`, { pastaId: await pastaDe('BIA', api.ids.secao), unidadeId: api.ids.secao });
     const c = await criar('CAIO', `/api/quiz/baralhos/${b}/copiar`, { pastaId: await pastaDe('CAIO', api.ids.gb), unidadeId: api.ids.gb });
     // FABI conduz uma sala do A; enquanto B está inteiro, ela não compete em C (a família é A, B e C)
-    await salaNoDiaSeguinte('FABI', ala, a);
+    await passarPergunta('FABI', await salaNoDiaSeguinte('FABI', ala, a));
     const antes = await salaNoDiaSeguinte('CAIO', api.ids.gb, c);
     expect(await entrar('FABI', antes)).toEqual([403, FRASE_DO_CONDUTOR]);
     // B (sem sala) é apagado: C vira uma raiz nova, e FABI deixa de ser conhecida nela
@@ -159,5 +174,89 @@ describe('quem já conduziu uma sala do baralho não compete nele (6.271)', () =
     expect((await api.banco.query<{ origem: string | null }>('select origem_baralho_id as origem from quiz_baralho where id = $1', [c])).rows[0]!.origem).toBeNull();
     const depois = await salaNoDiaSeguinte('CAIO', api.ids.gb, c);
     expect(await entrar('FABI', depois)).toBe('entrou');
+  });
+});
+
+// 6.288 (item 249): só conta como "conduziu" a sala em que passou pelo menos uma pergunta; quem só abriu e fechou a sala volta a competir. O condutor da sala nunca joga nela.
+describe('só quem passou uma pergunta fica impedido de competir (6.288)', () => {
+  const familia: Record<'a' | 'b' | 'dois', string> = { a: '', b: '', dois: '' };
+  const cartao = (quem: string, baralhoId: string, n: number) => criar(quem, `/api/quiz/baralhos/${baralhoId}/cartoes`, { pergunta: `Pergunta ${n}`, a: 'Certa', b: 'Errada', c: null, d: null, certa: 'A', tempoSegundos: 20 });
+
+  beforeAll(async () => {
+    for (const [i, nome] of ['HUGO', 'IVO', 'JOSE', 'KARLA', 'LEO'].entries()) {
+      gente[nome] = await entrarComo(api, { matricula: `10122${i}-${i}`, nome });
+      await inserir(api.banco, 'papel_usuario', { usuario_id: gente[nome]!.usuarioId, unidade_id: api.ids.gb, papel: 'escalante', desde: '2026-11-01' });
+    }
+    const pasta = (quem: string, unidadeId: string) => criar(quem, `/api/unidades/${unidadeId}/acervo/pastas`, { nome: 'Passou pergunta', pastaPaiId: null });
+    familia.a = await criar('ANA', '/api/quiz/baralhos', { pastaId: await pasta('ANA', ala), nome: 'Original da marca', unidadeId: ala });
+    await cartao('ANA', familia.a, 1);
+    familia.b = await criar('BIA', `/api/quiz/baralhos/${familia.a}/copiar`, { pastaId: await pasta('BIA', api.ids.secao), unidadeId: api.ids.secao });
+    familia.dois = await criar('ANA', '/api/quiz/baralhos', { pastaId: await pasta('ANA', ala), nome: 'Com duas perguntas', unidadeId: ala });
+    await cartao('ANA', familia.dois, 1);
+    await cartao('ANA', familia.dois, 2);
+  }, 600000);
+
+  it('quem só abriu uma sala do baralho e a fechou sem passar pergunta entra na sala seguinte como jogador', async () => {
+    const dele = await salaNoDiaSeguinte('HUGO', api.ids.secao, familia.b);
+    await fecharSemComecar('HUGO', dele);
+    expect((await estadoDa(dele)).estado).toBe('encerrada');
+    expect((await estadoDa(dele)).marca).toBeNull();
+    const seguinte = await salaNoDiaSeguinte('BIA', api.ids.secao, familia.b);
+    expect(await entrar('HUGO', seguinte)).toBe('entrou');
+  });
+
+  it('quem passou uma pergunta e encerrou a sala não entra na sala seguinte', async () => {
+    const dele = await salaNoDiaSeguinte('IVO', api.ids.secao, familia.b);
+    await passarPergunta('IVO', dele);
+    const noAr = await estadoDa(dele);
+    expect(noAr.estado).toBe('pergunta_no_ar');
+    // encerrar no meio vai ao pódio, e o pódio encerra: a marca fica, mesmo com a sala fechada
+    expect((await avancar('IVO', dele, { de: 'pergunta_no_ar', cartaoId: noAr.cartao, encerrar: true })).ok).toBe(true);
+    expect((await avancar('IVO', dele, { de: 'podio', cartaoId: null, encerrar: true })).ok).toBe(true);
+    expect((await estadoDa(dele)).estado).toBe('encerrada');
+    const seguinte = await salaNoDiaSeguinte('BIA', api.ids.secao, familia.b);
+    expect(await entrar('IVO', seguinte)).toEqual([403, FRASE_DO_CONDUTOR]);
+  });
+
+  it('a sala aberta com a pergunta no ar já conta para as outras salas da família', async () => {
+    const dele = await salaNoDiaSeguinte('KARLA', api.ids.secao, familia.b);
+    await passarPergunta('KARLA', dele);
+    // a sala dela segue aberta (pergunta no ar): quem conduz salas da família já não compete nas outras
+    const noOriginal = await salaNoDiaSeguinte('ANA', ala, familia.a);
+    expect(await entrar('KARLA', noOriginal)).toEqual([403, FRASE_DO_CONDUTOR]);
+  });
+
+  it('vale para as cópias: quem só abriu e fechou a sala de uma cópia entra no original', async () => {
+    const dele = await salaNoDiaSeguinte('LEO', api.ids.secao, familia.b);
+    await fecharSemComecar('LEO', dele);
+    const noOriginal = await salaNoDiaSeguinte('ANA', ala, familia.a);
+    expect(await entrar('LEO', noOriginal)).toBe('entrou');
+  });
+
+  it('o condutor da sala não entra nela como jogador, nem antes da primeira pergunta; a frase é a de quem conduziu', async () => {
+    const dele = await salaNoDiaSeguinte('JOSE', api.ids.secao, familia.b);
+    expect((await estadoDa(dele)).marca).toBeNull();
+    expect(await entrar('JOSE', dele)).toEqual([403, FRASE_DO_CONDUTOR]);
+    expect(await jogadores(dele)).toEqual([]);
+    // quem montou o baralho continua ouvindo a frase de quem montou (conferida primeiro)
+    const doAutor = await salaNoDiaSeguinte('ANA', ala, familia.a);
+    expect(await entrar('ANA', doAutor)).toEqual([403, FRASE]);
+  });
+
+  it('a marca nasce na primeira pergunta e não muda nas seguintes', async () => {
+    const sala = await salaNoDiaSeguinte('ANA', ala, familia.dois);
+    expect((await estadoDa(sala)).marca).toBeNull();
+    await passarPergunta('ANA', sala);
+    const primeira = await estadoDa(sala);
+    expect(primeira.marca).toBeInstanceOf(Date);
+    // fecha a pergunta, mostra o placar e vai à segunda; o relógio do teste anda um minuto
+    expect((await avancar('ANA', sala, { de: 'pergunta_no_ar', cartaoId: primeira.cartao })).ok).toBe(true);
+    expect((await avancar('ANA', sala, { de: 'respostas', cartaoId: primeira.cartao })).ok).toBe(true);
+    agora = new Date(agora.getTime() + 60_000);
+    expect((await avancar('ANA', sala, { de: 'placar', cartaoId: primeira.cartao })).ok).toBe(true);
+    const segunda = await estadoDa(sala);
+    expect(segunda.estado).toBe('pergunta_no_ar');
+    expect(segunda.cartao).not.toBe(primeira.cartao);
+    expect(segunda.marca!.getTime()).toBe(primeira.marca!.getTime());
   });
 });

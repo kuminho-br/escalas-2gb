@@ -135,6 +135,48 @@ describe('configurações', () => {
     expect(screen.getByRole('region', { name: 'Pronto' }).parentElement).toHaveClass('grid-cols-[minmax(0,1fr)]');
   });
 
+  // 6.284: a função do adjunto de dia saiu das Instruções e mora na aba Equipes, logo abaixo das equipes
+  describe('a função do adjunto de dia na aba Equipes (6.284)', () => {
+    const EQUIPES = { 'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: [{ id: 'f-adj', nome: 'Adjunto de dia' }, { id: 'f-com', nome: 'Combatente' }] } };
+    const ESCALANTE = { ...EU_EXEMPLO, papeis: [{ papel: 'escalante' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
+
+    it('o gestor escolhe a função entre as da unidade e vê "Função do adjunto de dia salva."', async () => {
+      const f = api({
+        ...EQUIPES,
+        'GET /api/unidades/u-1sb/funcao-do-adjunto': { status: 200, corpo: { funcaoAdjuntoId: null, propria: null, daUnidade: null } },
+        'PUT /api/unidades/u-1sb/funcao-do-adjunto': { status: 200, corpo: { funcaoAdjuntoId: 'f-adj', propria: 'f-adj', daUnidade: { id: 'u-1sb', sigla: '1ª SB' } } },
+      }, GESTOR);
+      abrir('/configuracoes-da-escala?aba=equipes');
+      const campo = await screen.findByLabelText('Função do adjunto de dia');
+      await waitFor(() => expect(campo).toBeEnabled());
+      expect(within(campo).getAllByRole('option').map((o) => o.textContent)).toEqual(['Nenhuma escolhida', 'Adjunto de dia', 'Combatente']);
+      await userEvent.selectOptions(campo, 'f-adj');
+      await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/funcao-do-adjunto')).toEqual({ funcaoAdjuntoId: 'f-adj' }));
+      expect(await screen.findByText('Função do adjunto de dia salva.')).toBeInTheDocument();
+    });
+
+    it('sem escolha própria, mostra "Usar a de cima" e de onde vale a função', async () => {
+      api({
+        ...EQUIPES,
+        'GET /api/unidades/u-1sb/funcao-do-adjunto': { status: 200, corpo: { funcaoAdjuntoId: 'f-adj', propria: null, daUnidade: { id: 'u-gb', sigla: '2º GB' } } },
+      }, GESTOR);
+      abrir('/configuracoes-da-escala?aba=equipes');
+      const campo = await screen.findByLabelText('Função do adjunto de dia');
+      await waitFor(() => expect(campo).toBeEnabled());
+      expect(within(campo).getAllByRole('option')[0]).toHaveTextContent('Usar a de cima (2º GB)');
+      expect(screen.getByText(/Hoje vale a escolhida em 2º GB\./)).toBeInTheDocument();
+    });
+
+    it('quem tem nível de escalante vê as equipes, mas não o bloco da função (só o gestor o abre)', async () => {
+      const f = api({ ...EQUIPES }, ESCALANTE);
+      abrir('/configuracoes-da-escala?aba=equipes');
+      await screen.findByRole('tab', { name: 'Equipes' });
+      await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-1sb/equipes')).toBeGreaterThan(0));
+      expect(screen.queryByLabelText('Função do adjunto de dia')).toBeNull();
+      expect(chamadasA(f, 'GET /api/unidades/u-1sb/funcao-do-adjunto')).toBe(0);
+    });
+  });
+
   it('Configurações da escala não tem a aba Atividades, só as da escala (seis, com a Equipes e a Ajuda)', async () => {
     api();
     abrir('/configuracoes-da-escala');
