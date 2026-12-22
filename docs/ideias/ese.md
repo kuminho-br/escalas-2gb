@@ -177,3 +177,79 @@ A lista da Unidade Tática de Incêndio é a mais completa, porque a SAC a viu n
 - **A carga inicial** do catálogo vai numa migração, com as linhas da seção acima.
 - **Fora do escopo agora:** lançar pela tela Editar do ESE; excluir no ESE; outros serviços (Diária, Expediente) e outras seções, que entram só marcando a equivalência.
 - **Vale perguntar à TI do ESE**, antes da virada, se ela aceita o lançamento por script ou oferece uma importação. A modelagem não depende disso.
+
+## O primeiro uso real (22/12/2026)
+
+O usuário testou no ESE real o script gerado pela 6.264.2. Ele não rodou como saiu do sistema. Outra IA o ajustou, e a versão ajustada lançou o dia 01/01/2027 inteiro sem intervenção: 8 blocos, 26 militares, os dois turnos e todos os grupos do dia. As confirmações saíram automáticas. O navegador usado foi o **Firefox**.
+
+O usuário pediu que o script gerado pelo sistema já saia com esses acertos. O que o uso real mostrou sobre a tela do ESE, e que substitui as suposições do objeto `TELA` do script:
+
+### A página e os quadros
+
+- O script é colado no Console da **página principal do ESE**, com a grade de escalas aberta. Ele não é colado na tela de Inclusão.
+- Tudo fica dentro do quadro (iframe) `#iframe_sgo_escala_menu`. O documento dele é lido de novo **a cada passo**, porque o ESE recarrega o quadro depois de cada confirmação.
+- A grade fica num segundo quadro, `#id-iframe-1`, dentro do primeiro. O botão **"Adicionar Escala"** é `#sc_adicionar_escala_xp_top` desse segundo quadro e abre o formulário de inclusão.
+- Cada bloco começa abrindo o formulário. Se o campo da OME já estiver na tela, o formulário já está aberto.
+
+### Os campos do bloco, pelo id (e não pelo rótulo)
+
+| Campo | id |
+|---|---|
+| OME | `id_sc_field_id_ome_fk` |
+| Ponto Base | `id_sc_field_id_posto_fk` |
+| Grupo | `id_sc_field_id_natur_servi_fk` |
+| Lançamento | `id_sc_field_id_tipo_servi_fk` |
+| Turno | `id_sc_field_id_turn_servi_fk` |
+| Dt. Escala | `id_sc_field_dt_escal_servi` (texto, `dd/mm/aaaa`) |
+| Categoria | `id_sc_field_id_categoria_servico_fk` |
+| Função Operacional | `id_sc_field_id_func_oper_fk` |
+
+- **Escolher uma opção:** achar a opção pelo texto, comparado sem acento e em maiúsculas, desprezando a opção de valor vazio. Depois, pôr o valor, disparar `change`, esperar uns 700 ms (a cascata carrega a lista seguinte) e conferir se o valor ficou.
+- **A data:** pôr o valor e disparar `input` e `change`.
+
+### O militar: um campo de busca, e não um texto
+
+- A matrícula entra por um autocompletar do jQuery UI. O campo visível é `id_ac_id_pess_fk`, e o campo interno que guarda o militar escolhido é `id_sc_field_id_pess_fk`.
+- O que funcionou:
+  1. pegar a instância do autocompletar com o jQuery do próprio quadro;
+  2. chamar a busca dele (`options.source`) com a matrícula;
+  3. escolher o resultado cujo rótulo contém a matrícula;
+  4. chamar a escolha dele (`options.select`);
+  5. esperar o campo interno receber o valor do resultado.
+- Se nenhum resultado tiver a matrícula, o script para e diz qual matrícula não foi achada.
+- **O campo interno do militar pode ser lido.** Ele só confirma que a escolha pegou. A regra "não ler nem copiar campo oculto" vale para as chaves de sessão (`csrf_token` e semelhantes), que continuam fora do script. O teste que hoje exige que o script não cite nenhum campo oculto deve passar a exigir que ele não cite as chaves de sessão.
+
+### Os botões e a confirmação
+
+- **"Adicionar"** inclui o militar no bloco. Depois do clique, esperar o texto da tela mudar e passar a conter a matrícula.
+- **"Finalizar Escala"** fecha o bloco e leva à confirmação. O script de hoje espera um botão "Incluir", que não existe.
+- **A tela de confirmação** é reconhecida pelo texto "CONFIRMAR INCLUSÃO", sem depender de um título. A conferência que funcionou procura cada militar do bloco no texto da tela: a matrícula, a categoria e a função. Se faltar algum, o script para sem confirmar. Fica para o plano verificar se a tela tem uma tabela que permita também conferir que nada sobra, como o script de hoje tenta fazer.
+- **"Confirmar"** grava, com um clique só. Depois dele, o script espera a grade voltar (o botão "Adicionar Escala" aparecer de novo) e só então guarda o progresso do bloco. Assim, uma demora no recarregamento não é lida como falha na gravação.
+
+### A espera tolerante
+
+- O ESE recarrega o quadro depois de confirmar. Nesse meio-tempo, o documento pode ficar sem `body`, e ler `body.innerText` derruba o script (`DOC().body is null`).
+- A rotina de espera precisa tolerar esse intervalo:
+  - repete a condição a cada 200 ms;
+  - engole os erros enquanto espera;
+  - desiste só depois do tempo-limite, com a descrição do que esperava e o último erro.
+- O limite que funcionou foi de **30 s**. Hoje são 10 s.
+
+### Os eventos
+
+- No Firefox, `new Event('change')` criado na página principal e disparado num campo do quadro falha com "'new' is required".
+- O que funcionou foi criar o evento pelo documento do próprio campo: `el.ownerDocument.createEvent('HTMLEvents')`, depois `initEvent(tipo, true, false)` e `dispatchEvent`.
+
+### O que continua como está
+
+- A trava de nunca clicar em nada que exclua, apague, remova ou delete.
+- O progresso no `localStorage`, com a retomada do bloco seguinte e a marca do bloco em confirmação.
+- O modo ensaio e o resto da 6.264.2: a conferência, a diferença e o histórico.
+- O aviso do alto do script também vale para o Firefox: na primeira vez, ele pede que se digite "allow pasting" no Console.
+
+O script ajustado tem matrículas reais e **não vai ao repositório**. Os testes seguem com a página falsa (`apps/api/test/fixtures/ese-inclusao.html`), que passa a imitar esta tela:
+- os dois quadros;
+- os ids da tabela acima;
+- o autocompletar do militar;
+- os botões "Adicionar", "Finalizar Escala" e "Confirmar";
+- o recarregamento do quadro depois de confirmar, com um intervalo sem `body`.
