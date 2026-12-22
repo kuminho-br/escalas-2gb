@@ -25,15 +25,16 @@ const MSG_HA_MAIS = 'Há mais militares. Refine a busca.';
 export function MilitaresDeOutrasUnidades({ unidadeId, sigla }: { unidadeId: string; sigla: string }) {
   const externos = useQuery(consultaExternos(unidadeId));
   return (
-    <section aria-labelledby="externos-titulo" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <section aria-labelledby="externos-titulo" className="min-h-0 flex-1 scroll-pt-28 overflow-y-auto overscroll-contain">
       <header className="border-b border-linha px-4 py-3">
         <h3 id="externos-titulo" className="font-cond text-lg font-semibold">Militares de outras unidades</h3>
         <p className="text-sm text-apagado">Quem for trazido para a escala de {sigla} aparece na Grade e pode ser escalado à mão em qualquer serviço daqui, até alguém tirar ou o período terminar. A lotação dele não muda.</p>
       </header>
+      {/* 6.290 (item 251): a busca para trazer um militar vem logo depois do cabeçalho, presa ao rolar; o resultado fica logo abaixo dela e a lista dos já trazidos, depois. `scroll-pt-28` é a folga da barra presa para o foco (Shift+Tab). No celular e no tablet (abaixo de lg) a coluna não tem altura própria e quem rola é a página: ali a busca fica no topo, sem prender */}
+      <BuscaParaTrazer unidadeId={unidadeId} sigla={sigla} jaNaEscala={new Set((externos.data ?? []).map((e) => e.militarId))} />
       {externos.isPending && <Espera className="py-6" />}
       {externos.error && <p role="alert" className="px-4 py-3 text-alerta">{mensagemDe(externos.error)}</p>}
       {externos.data && <ListaDosExternos externos={externos.data} unidadeId={unidadeId} sigla={sigla} />}
-      <BuscaParaTrazer unidadeId={unidadeId} sigla={sigla} jaNaEscala={new Set((externos.data ?? []).map((e) => e.militarId))} />
     </section>
   );
 }
@@ -161,20 +162,27 @@ function BuscaParaTrazer({ unidadeId, sigla, jaNaEscala }: { unidadeId: string; 
     setTexto(campo.trim());
   };
   return (
-    <div className="border-t border-linha px-4 py-3">
-      <form onSubmit={buscar} role="search" className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-        <div className="grid gap-1.5">
-          <Label htmlFor="externo-busca">Buscar militar de outra unidade por nome ou matrícula</Label>
-          <Input id="externo-busca" value={campo} onChange={(e) => setCampo(e.target.value)} autoComplete="off" aria-invalid={erro ? true : undefined} aria-describedby={erro ? 'externo-busca-erro' : undefined} />
+    <>
+      {/* o campo e o botão ficam presos no alto da área que rola (com a altura que têm, sem `min-h`: no celular não cobrem a lista); o resultado, abaixo, rola com a lista */}
+      <div className="sticky top-0 z-10 border-b border-linha bg-superficie px-4 py-3">
+        <form onSubmit={buscar} role="search" className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+          <div className="grid gap-1.5">
+            <Label htmlFor="externo-busca">Buscar militar de outra unidade por nome ou matrícula</Label>
+            <Input id="externo-busca" value={campo} onChange={(e) => setCampo(e.target.value)} autoComplete="off" aria-invalid={erro ? true : undefined} aria-describedby={erro ? 'externo-busca-erro' : undefined} />
+          </div>
+          <Button type="submit" variant="secundario">
+            <Search aria-hidden />
+            Buscar
+          </Button>
+          {erro && <p id="externo-busca-erro" role="alert" className="text-sm text-alerta sm:col-span-2">{erro}</p>}
+        </form>
+      </div>
+      {texto && (
+        <div className="border-b border-linha px-4 pb-3">
+          <ResultadoDaBusca texto={texto} unidadeId={unidadeId} sigla={sigla} jaNaEscala={jaNaEscala} />
         </div>
-        <Button type="submit" variant="secundario">
-          <Search aria-hidden />
-          Buscar
-        </Button>
-        {erro && <p id="externo-busca-erro" role="alert" className="text-sm text-alerta sm:col-span-2">{erro}</p>}
-      </form>
-      {texto && <ResultadoDaBusca texto={texto} unidadeId={unidadeId} sigla={sigla} jaNaEscala={jaNaEscala} />}
-    </div>
+      )}
+    </>
   );
 }
 
