@@ -230,6 +230,7 @@
 | [2026-12-08-fase6-100-gestor-delegado.md](2026-12-08-fase6-100-gestor-delegado.md) | 6.100: o gestor delegado (RN-138) | PLANEJAMENTO | em produção (#559) |
 | [2026-12-08-fase6-143-dia-de-servico-brasao-e-links.md](2026-12-08-fase6-143-dia-de-servico-brasao-e-links.md) | 6.143: o resumo pelo dia de serviço, o brasão com o menu escondido e os Links úteis (itens 147, 148 e 156) | PLANEJAMENTO | em produção (#550) |
 | [2026-12-08-fase6-142-oficiais-publicacao-e-saldo.md](2026-12-08-fase6-142-oficiais-publicacao-e-saldo.md) | 6.142: a escala dos oficiais pela publicação (cotas e saldo) | PLANEJAMENTO | em produção (#539) |
+| [2026-12-21-fase6-290-busca-de-outra-unidade-no-topo.md](2026-12-21-fase6-290-busca-de-outra-unidade-no-topo.md) | 6.290: Militares › De outras unidades, a busca no topo da lista (item 251) | PLANEJAMENTO | em produção (#) |
 | [2026-12-08-fase6-141-oficiais-no-ciclo.md](2026-12-08-fase6-141-oficiais-no-ciclo.md) | 6.141: a escala dos oficiais no ciclo das escalas | PLANEJAMENTO | em produção (#536) |
 | [2026-12-08-fase6-140-1-minha-escala-e-permuta.md](2026-12-08-fase6-140-1-minha-escala-e-permuta.md) | 6.140.1: a Minha escala refeita e o botão "Permuta" (item 157) | PLANEJAMENTO | em produção (#530) |
 | [2026-12-08-fase6-140-2-mural-de-permutas.md](2026-12-08-fase6-140-2-mural-de-permutas.md) | 6.140.2: o mural de ofertas de permuta (item 157) | PLANEJAMENTO | em produção (#532, migração 0087) |
