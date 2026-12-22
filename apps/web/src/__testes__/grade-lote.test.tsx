@@ -264,7 +264,7 @@ describe('o lote na Grade (6.84)', () => {
     await waitFor(() => expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(2));
   });
 
-  it('"Atualizar o mapa" relê o mapa e mostra o que outra pessoa lançou enquanto isso; só aparece no Escalar', async () => {
+  it('"Atualizar o mapa" relê o mapa e mostra o que outra pessoa lançou enquanto isso; aparece no Escalar e no Remover', async () => {
     let outraPessoaLancou = false;
     const f = api();
     const original = f.getMockImplementation()!;
@@ -282,9 +282,44 @@ describe('o lote na Grade (6.84)', () => {
     await waitFor(() => expect(bravo).toHaveAttribute('data-lote-estado', 'travada'));
     expect(bravo).toHaveAttribute('title', 'Já está neste turno.');
     expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(2);
-    // no Remover o mapa não é usado: o botão some
+    // no Remover o botão também está (6.294, item 258)
     await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
-    expect(within(faixa).queryByRole('button', { name: 'Atualizar o mapa' })).toBeNull();
+    expect(within(faixa).getByRole('button', { name: 'Atualizar o mapa' })).toBeEnabled();
+  });
+
+  // 6.294 (item 258): no Remover não há mapa do lote (o que acende é a própria Grade); "Atualizar o mapa" relê a Grade, para ver o que outra pessoa lançou, e não grava nada
+  it('no Remover, "Atualizar o mapa" relê a Grade e mostra o que outra pessoa lançou, sem gravar nada, e fica desligado enquanto lê', async () => {
+    let outraPessoaLancou = false;
+    let segurar: Promise<void> | null = null;
+    const f = api();
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => {
+      const url = new URL(typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url, 'http://localhost');
+      if (url.pathname !== `/api/unidades/u-1sb/grade/${MES}` || (init?.method ?? 'GET') !== 'GET') return original(entrada, init);
+      if (segurar) await segurar;
+      return new Response(JSON.stringify(outraPessoaLancou ? gradeCom({ [dia(5)]: [bloco('a-1', JES)] }) : gradeCom()), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    const c = await celula('ANDRADE', 5);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'apagada'));
+    const lerGrade = chamadasA(f, LEITURA_DA_GRADE);
+    const lerMapa = chamadasA(f, LEITURA_DO_MAPA);
+    outraPessoaLancou = true;
+    let liberar!: () => void;
+    segurar = new Promise<void>((ok) => { liberar = ok; });
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Atualizar o mapa' }));
+    const lendo = await within(faixa).findByRole('button', { name: 'Atualizando…' });
+    expect(lendo).toBeDisabled();
+    liberar();
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'alvo'));
+    expect(within(faixa).getByRole('button', { name: 'Atualizar o mapa' })).toBeEnabled();
+    expect(chamadasA(f, LEITURA_DA_GRADE)).toBe(lerGrade + 1);
+    // não lê o mapa do lote (o Remover não o usa) e não grava nada
+    expect(chamadasA(f, LEITURA_DO_MAPA)).toBe(lerMapa);
+    // (as leituras que o site faz por POST, como o registro de acesso e as marcas das notas, não gravam nada na escala)
+    expect(f.mock.calls.filter(([url, init]) => /\/alocacoes|\/escalas\//.test(String(url)) && ['POST', 'PUT', 'PATCH', 'DELETE'].includes((init?.method ?? 'GET').toUpperCase()))).toEqual([]);
   });
 
   it('a recusa do servidor (a cota usada por outra pessoa) fica na faixa, trava a célula, entra no histórico como "Não gravado" e lê o mapa de novo', async () => {
