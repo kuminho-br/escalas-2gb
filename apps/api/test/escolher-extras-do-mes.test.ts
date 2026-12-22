@@ -3,6 +3,7 @@ import type { Consulta } from '../src/banco/banco.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { noPedido } from '../src/banco/medidor.ts';
 import { avaliarCandidatos } from '../src/escala/elegibilidade.ts';
+import { opcoesDeTroca } from '../src/escala/trocar.ts';
 import { montarGradeDoMes } from '../src/grade/grade.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { equipePadrao, inserir, situacaoDoMilitar, soAlfaNoCiclo } from './banco-teste.ts';
@@ -122,12 +123,6 @@ describe('a contagem do mês nos candidatos de uma vaga de PJES ou de Diária (6
     expect(extras(r).NOTURNO).toEqual({ pjes: 1 });
   });
 
-  it('o Trocar militar não leva a contagem nem a ordem por ela (a tela dele não tem a barra)', async () => {
-    const r = await avaliarCandidatos(api.banco, vaga(FAIXA.JES), undefined, { semExtras: true });
-    expect(r.aptos.every((a) => a.extrasDoMes === undefined)).toBe(true);
-    expect(r.emChoque.every((a) => a.extrasDoMes === undefined)).toBe(true);
-  });
-
   it('numa vaga de Diária conta as diárias', async () => {
     const r = await avaliarCandidatos(api.banco, vaga(FAIXA.BIOMA));
     expect(extras(r)).toMatchObject({ SOUZA: { diaria: 2 }, LIMA: { diaria: 1 }, COSTA: { diaria: 0 } });
@@ -210,5 +205,55 @@ describe('a contagem do mês nos candidatos de uma vaga de PJES ou de Diária (6
     const muitos = await noPedido(() => avaliarCandidatos(api.banco, vaga(FAIXA.JES)));
     expect(muitos.medida.consultas).toBe(poucos.medida.consultas);
     expect(await contagens(FAIXA.JES)).toBe(1);
+  });
+});
+
+// 6.295 (item 257): o "Trocar militar" tem a mesma barra e a mesma ordem do "Escolher militar", pela regra da 6.286 (a barra segue o serviço da escolha; a ordem por quem tirou menos só vale numa vaga toda de um tipo
+// extra). Roda por último: cria o militar que vai ser trocado e uma alocação dele em cada faixa.
+describe('o Trocar militar com a barra de PJES e diárias (6.295)', () => {
+  const alocacoes: Record<string, string> = {};
+  beforeAll(async () => {
+    await criarMilitar('TROCADO', 40);
+    const alocar = (nome: string, s: { id: string; turno: string }) => inserir(api.banco, 'alocacao', { militar_id: militar.TROCADO, escala_id: escala, servico_id: s.id, turno_id: s.turno, data: D, guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
+    alocacoes.JES = await alocar('JES', servico.JES!);
+    alocacoes.Bioma = await alocar('Bioma', servico.Bioma!);
+    alocacoes.Pronto = await alocar('Pronto', servico.Pronto!);
+  });
+  const trocar = async (nome: string) => (await opcoesDeTroca(api.banco, alocacoes[nome]!))!;
+  const aptos = (r: Awaited<ReturnType<typeof trocar>>) => r.livres.aptos.filter((a) => ['SOUZA', 'LIMA', 'COSTA', 'MOURA'].includes(a.nomeGuerra));
+
+  it('numa vaga de PJES, os livres levam a contagem de PJES e vêm por quem tirou menos, e quem sai não aparece', async () => {
+    const r = await trocar('JES');
+    expect(aptos(r).map((a) => [a.nomeGuerra, a.extrasDoMes])).toEqual([['COSTA', { pjes: 0 }], ['LIMA', { pjes: 1 }], ['MOURA', { pjes: 1 }], ['SOUZA', { pjes: 3 }]]);
+    expect(aptos(r)[0]!.servicos.map((x) => (x as { tipoExtra?: string }).tipoExtra)).toEqual(['pjes']);
+    expect(r.livres.aptos.some((a) => a.nomeGuerra === 'TROCADO')).toBe(false);
+  });
+
+  it('a ordem e a contagem valem também em Em choque e em Acumulando', async () => {
+    const r = await trocar('JES');
+    expect(r.livres.emChoque.filter((e) => e.nomeGuerra.startsWith('CHOQ')).map((e) => [e.nomeGuerra, e.extrasDoMes?.pjes])).toEqual([['CHOQ0', 0], ['CHOQ2', 2]]);
+    expect(r.livres.acumular.filter((a) => a.nomeGuerra.startsWith('ACUM')).map((a) => [a.nomeGuerra, a.extrasDoMes?.pjes])).toEqual([['ACUM0', 1], ['ACUM2', 3]]);
+  });
+
+  it('numa vaga de Diária, a contagem é a de diárias', async () => {
+    const r = await trocar('Bioma');
+    expect(aptos(r).map((a) => [a.nomeGuerra, a.extrasDoMes])).toEqual([['COSTA', { diaria: 0 }], ['LIMA', { diaria: 1 }], ['MOURA', { diaria: 1 }], ['SOUZA', { diaria: 2 }]]);
+  });
+
+  it('numa vaga de Pronto, nenhum candidato leva contagem nem tipo, e a ordem é a de antes', async () => {
+    const r = await trocar('Pronto');
+    expect(r.livres.aptos.every((a) => a.extrasDoMes === undefined && a.servicos.every((x) => (x as { tipoExtra?: string }).tipoExtra === undefined))).toBe(true);
+    expect(aptos(r).map((a) => a.nomeGuerra)).toEqual(['COSTA', 'LIMA', 'SOUZA', 'MOURA']);
+  });
+
+  it('o Trocar faz a mesma consulta de contagem, uma só, e a vaga de Pronto não a faz', async () => {
+    const contagens = async (id: string) => {
+      let n = 0;
+      const vigiado = { query: (sql: string, params?: unknown[]) => { if (/s\.tipo = any/.test(sql)) n++; return api.banco.query(sql, params as never); } } as unknown as Consulta;
+      await opcoesDeTroca(vigiado, id);
+      return n;
+    };
+    expect(await contagens(alocacoes.JES!)).toBe(1);
+    expect(await contagens(alocacoes.Pronto!)).toBe(0);
   });
 });
