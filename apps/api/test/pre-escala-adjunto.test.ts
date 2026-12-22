@@ -55,7 +55,7 @@ const nomeDe = (id: string) => Object.entries(militar).find(([, v]) => v === id)
 const adjuntoNo = (novas: AlocacaoPlanejada[], d: string, turnoId: string) =>
   novas.filter((x) => x.data === d && x.turnoId === turnoId && x.funcaoId === graduado).map((x) => ({ nome: nomeDe(x.militarId), guarnicaoId: x.guarnicaoId }));
 const planejar = (escalaId = escala) => planejarPreEscala(api.banco, escalaId, mes, equipe.Alfa!, api.ids.secao);
-const configurar = (funcaoAdjuntoId: string | null) => api.pedir('gestorGb', 'PUT', `/api/unidades/${api.ids.gb}/instrucoes/config`, { funcaoAdjuntoId });
+const configurar = (funcaoAdjuntoId: string | null) => api.pedir('gestorGb', 'PUT', `/api/unidades/${api.ids.gb}/funcao-do-adjunto`, { funcaoAdjuntoId });
 
 beforeAll(async () => {
   api = await montarApi();
@@ -94,7 +94,7 @@ afterAll(async () => {
   await api.fechar();
 });
 
-describe('sem a função do adjunto no cadastro das Instruções (decisão 2)', () => {
+describe('sem a função do adjunto nas Configurações da escala (decisão 2)', () => {
   it('ninguém recebe a vaga, e a prévia avisa uma vez só, sem repetir dia a dia', async () => {
     const { previa, novas } = await planejar();
     expect(novas.filter((x) => x.funcaoId !== null)).toEqual([]);

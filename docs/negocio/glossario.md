@@ -121,7 +121,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Guarnição | O modelo que ganhou militares num dia. Só conta como ativada se cada função tem o mínimo em todo o horário (RN-109). | Em uso |
 | Vaga | Um lugar de uma função num modelo (modelo + função + nº da vaga). | Em uso |
 | Função | O que o militar faz na vaga (chefe, motorista, socorrista…). Catálogo da unidade (RN-94). Não confundir com a função do militar no Pecúlio. | Em uso |
-| Adjunto de dia | A vaga do Apoio Operacional Aquartelado (RN-96). Registra a instrução aplicada no dia. | Em uso |
+| Adjunto de dia | A vaga do Apoio Operacional Aquartelado (RN-96). A função dele se cadastra em Configurações da escala, na aba Equipes, e vale a da unidade ou a da unidade de cima (RN-139). Na Instrução, é opcional no registro do dia (RN-148). | Em uso |
 | Meta de ativação | A lista dos modelos que devem sair num dia, com a ordem de ativação. Nasce da meta padrão do nível e muda por dia (RN-108). | Em uso |
 | Ordem de escalação | A sequência das vagas, por escala e mês. A tela existe; quem a usará é a automação da fase 8 (RN-102). | Fase 8 |
 | Acúmulo | Um militar já escalado na faixa ocupando também outra vaga vazia, com a marca "acumula com …" (RN-104). | Em uso |

@@ -61,9 +61,9 @@ export function Trilho({ modulo, eu, aberto, aoFechar, estado, aoMudarEstado }: 
     document.addEventListener('keydown', aoTeclar);
     return () => document.removeEventListener('keydown', aoTeclar);
   }, [aberto]);
-  // nas Instruções, quem está de serviço hoje ganha o item do registro (6.117): só ali se pergunta
+  // nas Instruções, quem registra a instrução hoje (6.284: quem é da unidade ou está de serviço nela) ganha o item do registro (6.117): só ali se pergunta
   const instrucoes = useQuery({ ...consultaMinhasInstrucoes(), enabled: modulo.id === 'instrucoes' });
-  const hoje = { deServico: !!instrucoes.data?.deServicoHoje };
+  const hoje = { registra: !!instrucoes.data?.registraNaLotacao };
   // o item que a pessoa não pode usar não aparece (e o bloco que ficou vazio some)
   const blocos = modulo.itens.map((b) => b.filter((i) => !i.ve || i.ve(eu, hoje))).filter((b) => b.length > 0);
   // numa unidade só de consulta o pé (Configurações e Estrutura) não aparece: tudo ali altera ou ainda não existe

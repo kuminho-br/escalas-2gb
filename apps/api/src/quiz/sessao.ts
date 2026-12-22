@@ -74,6 +74,8 @@ export async function entrar(tx: Consulta, sessaoId: string, usuarioId: string):
   if (s.estado === 'encerrada') throw new DaSala('Esta sala já foi encerrada.', 409);
   const militarId = await militarDaConta(tx, usuarioId);
   if (militarId && (await montouOBaralho(tx, s.baralho_id, militarId))) throw new DaSala(MSG_AUTOR_NAO_COMPETE, 403);
+  // 6.288: o condutor da sala nunca joga nela, nem antes da primeira pergunta (a marca da sala dele só nasce com ela)
+  if (s.conduz_usuario_id === usuarioId) throw new DaSala(MSG_CONDUTOR_NAO_COMPETE, 403);
   if (militarId && (await conduziuOBaralho(tx, s.baralho_id, militarId))) throw new DaSala(MSG_CONDUTOR_NAO_COMPETE, 403);
   if (!militarId || !(await deServicoNoHorario(tx, s.unidade_id, s.data, s.horario)).some((p) => p.militarId === militarId)) throw new DaSala(MSG_SO_DE_SERVICO, 403);
   const equipe = (await guarnicaoNoHorario(tx, s.unidade_id, militarId, s.data, s.horario)) ?? SEM_GUARNICAO;
@@ -138,7 +140,8 @@ export async function avancar(tx: Consulta, sessaoId: string, usuarioId: string,
   if (s.estado === 'encerrada') throw new DaSala('Esta sala já foi encerrada.', 409);
   if (s.estado === 'pergunta_no_ar') await fecharPergunta(tx, sessaoId, s.cartao_atual_id!, agora);
   const para = async (estado: EstadoDaSessao, cartao: string | null) =>
-    tx.query('update quiz_sessao set estado = $2, cartao_atual_id = $3, liberada_em = $4, encerrada_em = $5 where id = $1', [
+    // 6.288: a primeira ida a "pergunta no ar" marca a sala (`coalesce`: as seguintes não mudam a marca); é ela que faz do condutor quem "conduziu" o baralho
+    tx.query("update quiz_sessao set estado = $2, cartao_atual_id = $3, liberada_em = $4, encerrada_em = $5, primeira_pergunta_em = case when $2::text = 'pergunta_no_ar' then coalesce(primeira_pergunta_em, $4) else primeira_pergunta_em end where id = $1", [
       sessaoId, estado, cartao, estado === 'pergunta_no_ar' ? agora : null, estado === 'encerrada' ? agora : null,
     ]);
   if (d.encerrar) {

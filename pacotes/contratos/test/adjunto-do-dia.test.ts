@@ -7,8 +7,8 @@ describe('as frases do adjunto de dia', () => {
     expect(avisoMaisAntigoQueOAdjunto('CB Lima', 'Graduado de dia', 'SD Rocha')).toBe('CB Lima é mais antigo que o graduado de dia (SD Rocha).');
   });
 
-  it('a frase da pré-escala sem a função no cadastro das Instruções', () => {
-    expect(SEM_FUNCAO_DO_ADJUNTO).toBe('Sem a função do adjunto de dia no cadastro das Instruções: ninguém foi posto nela.');
+  it('a frase da pré-escala sem a função nas Configurações da escala', () => {
+    expect(SEM_FUNCAO_DO_ADJUNTO).toBe('Sem a função do adjunto de dia nas Configurações da escala: ninguém foi posto nela.');
   });
 
   it('a pré-escala sem nenhuma guarnição da escala com a função (o nome cadastrado, em minúsculas)', () => {
