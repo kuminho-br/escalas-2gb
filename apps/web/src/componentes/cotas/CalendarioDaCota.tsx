@@ -17,11 +17,12 @@ import { cn } from '@/lib/utils';
 const SEMANA = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 
 /**
- * "Dias da cota" (6.81, fixo no detalhe da cota desde a 6.297): o calendário do mês. Cada dia mostra a meta (o mínimo de militares naquele dia); tocar num dia abre o painel dele (a meta com o
+ * "Dias da cota" (6.81, fixo no detalhe da cota desde a 6.297): o calendário do mês. Cada dia mostra a reserva (o mínimo de militares naquele dia, que se chamava meta) numa marca embaixo do número do
+ * dia, sem número: um traço por militar, na cor do serviço, e acima de 8 um número pequeno antes de quatro traços. O número exato fica no painel do dia, que se abre tocando no dia (a reserva com o
  * menos e o mais, o máximo, e a caixa "Sem cota neste dia"): ao lado, embaixo do calendário na tela média, ou como folha no celular. O que se muda fica no rascunho do detalhe e só grava
- * na barra "Salvar os dias". O "+" para quando a soma das metas chega à cota disponível, a do mês mais a sobra recebida do mês anterior (6.259); a soma que já passou dela (cópia do mês
- * anterior, cota reduzida ou sobra que encolheu depois) só deixa o "Metas" âmbar. O fim de semana e o feriado da unidade aparecem marcados; o dia mudado leva uma marca.
- * `soLeitura`: quem só consulta vê as metas e o painel só para ler, sem copiar. `comFeriados`: quem só consulta não tem acesso aos feriados da unidade.
+ * na barra "Salvar os dias". O "+" para quando a soma das reservas chega à cota disponível, a do mês mais a sobra recebida do mês anterior (6.259); a soma que já passou dela (cópia do mês
+ * anterior, cota reduzida ou sobra que encolheu depois) só deixa o "Reservas" âmbar. O fim de semana e o feriado da unidade aparecem marcados, com a legenda embaixo do mês; o dia mudado leva uma marca.
+ * `soLeitura`: quem só consulta vê as reservas e o painel só para ler, sem copiar. `comFeriados`: quem só consulta não tem acesso aos feriados da unidade.
  */
 export function CalendarioDaCota({ unidadeId, cota, rascunho: r, soLeitura, comFeriados, estreita, media }: { unidadeId: string; cota: Cota; rascunho: RascunhoDosDias; soLeitura: boolean; comFeriados: boolean; estreita: boolean; media: boolean }) {
   const queryClient = useQueryClient();
@@ -45,7 +46,7 @@ export function CalendarioDaCota({ unidadeId, cota, rascunho: r, soLeitura, comF
       // (a do próprio serviço vem antes: com duas na mesma chave, dado de antes da 6.211, vale a que já era a desta)
       const deAntes = (cotas.find((c) => c.servicoId === cota.servicoId) ?? cotas.find((c) => mesmaCota(c, cota)))?.dias ?? [];
       if (deAntes.length === 0) {
-        setSituacao(`Nenhum dia para copiar: ${mesPorExtenso(anterior)} não tem dias com meta em ${cota.servico}.`);
+        setSituacao(`Nenhum dia para copiar: ${mesPorExtenso(anterior)} não tem dias com reserva em ${cota.servico}.`);
         return;
       }
       // o dia 31 de um mês de 30 dias não existe: fica de fora. O dia que já tem meta aqui não é trocado.
@@ -61,9 +62,9 @@ export function CalendarioDaCota({ unidadeId, cota, rascunho: r, soLeitura, comF
       }
       r.copiarDias(novos);
       const partes = [
-        novos.length > 0 ? `${novos.length} ${novos.length === 1 ? 'dia copiado' : 'dias copiados'} de ${mesPorExtenso(anterior)}.` : `Nenhum dia novo: os dias de ${mesPorExtenso(anterior)} já têm meta aqui ou não existem em ${mesPorExtenso(cota.mes)}.`,
+        novos.length > 0 ? `${novos.length} ${novos.length === 1 ? 'dia copiado' : 'dias copiados'} de ${mesPorExtenso(anterior)}.` : `Nenhum dia novo: os dias de ${mesPorExtenso(anterior)} já têm reserva aqui ou não existem em ${mesPorExtenso(cota.mes)}.`,
         deFora > 0 ? `${deFora} ${deFora === 1 ? 'ficou' : 'ficaram'} de fora: o dia não existe em ${mesPorExtenso(cota.mes)}.` : '',
-        jaTinham > 0 ? `${jaTinham} já ${jaTinham === 1 ? 'tinha meta e ficou como estava' : 'tinham meta e ficaram como estavam'}.` : '',
+        jaTinham > 0 ? `${jaTinham} já ${jaTinham === 1 ? 'tinha reserva e ficou como estava' : 'tinham reserva e ficaram como estavam'}.` : '',
       ];
       setSituacao(partes.filter(Boolean).join(' '));
     } catch (err) {
@@ -100,7 +101,7 @@ export function CalendarioDaCota({ unidadeId, cota, rascunho: r, soLeitura, comF
       <header className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
         <h3 className="font-cond text-bloco font-semibold">Dias da cota</h3>
         <span className={cn('mr-auto text-apoio', soma > cota.disponivel ? 'font-semibold text-pendencia' : soma === cota.disponivel && soma > 0 ? 'font-semibold text-tinta' : 'text-apagado')}>
-          {`Metas: ${soma} de ${cota.disponivel}${cota.sobra ? ` (${cota.quantidade} do mês + ${cota.sobra.quantidade} de ${nomeDoMes(cota.sobra.mes)})` : ''}`}
+          {`Reservas: ${soma} de ${cota.disponivel}${cota.sobra ? ` (${cota.quantidade} do mês + ${cota.sobra.quantidade} de ${nomeDoMes(cota.sobra.mes)})` : ''}`}
         </span>
         {!soLeitura && (
           <Button type="button" size="sm" variant="secundario" disabled={copiando || r.salvando} onClick={() => void copiarDoMesAnterior()}>
@@ -109,7 +110,7 @@ export function CalendarioDaCota({ unidadeId, cota, rascunho: r, soLeitura, comF
           </Button>
         )}
       </header>
-      {semMetas && <p className="text-apoio text-apagado">{soLeitura ? 'Sem metas, a cota vale para qualquer dia do mês.' : 'Sem metas, a cota vale para qualquer dia do mês. Toque num dia para pôr uma meta.'}</p>}
+      {semMetas && <p className="text-apoio text-apagado">{soLeitura ? 'Sem reservas, a cota vale para qualquer dia do mês.' : 'Sem reservas, a cota vale para qualquer dia do mês. Toque num dia para reservar militares nele.'}</p>}
 
       <div className={cn('grid items-start gap-3.5', ladoALado ? 'grid-cols-[minmax(0,1fr)_15.625rem]' : 'grid-cols-1')}>
         <div>
@@ -135,6 +136,7 @@ export function CalendarioDaCota({ unidadeId, cota, rascunho: r, soLeitura, comF
               ),
             )}
           </div>
+          <Legenda cor={cota.cor} />
         </div>
         {ladoALado && painel}
       </div>
@@ -146,12 +148,49 @@ export function CalendarioDaCota({ unidadeId, cota, rascunho: r, soLeitura, comF
   );
 }
 
+/** O sem cota do dia (6.296): listrado, igual na célula e na legenda. */
+const LISTRADO = 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-linha) 60%, var(--color-superficie)) 0 5px, var(--color-superficie) 5px 10px)';
+
+/**
+ * A marca da reserva na célula do dia (emenda de 22/12): um traço por militar, na cor do serviço, até 8; acima de 8, o número pequeno (10 px, na cor do serviço) antes de quatro traços. Fica
+ * embaixo do número do dia, que não muda de lugar nem de tamanho. É só desenho: o rótulo do botão e o painel do dia dizem o número. `solta`: sem posição própria (a legenda).
+ */
+function MarcaDaReserva({ reserva, cor, estreita = false, solta = false }: { reserva: number; cor: string; estreita?: boolean; solta?: boolean }) {
+  const muitos = reserva > 8;
+  const fundo = corLegivel(cor).fundo;
+  return (
+    <span aria-hidden className={cn('pointer-events-none flex h-2.75 flex-nowrap justify-center gap-0.5 overflow-hidden', muitos ? 'items-center' : 'items-end', !solta && cn('absolute', estreita ? 'right-0.75 bottom-1.25 left-0.75' : 'right-1.5 bottom-1.5 left-1.5'))}>
+      {/* o número pequeno é de 10 px (9 no celular), menor que qualquer tamanho do estilo: vai à mão, como a emenda pediu */}
+      {muitos && <em className="mr-0.5 leading-none font-semibold not-italic" style={{ color: fundo, fontSize: estreita ? 9 : 10 }}>{reserva}</em>}
+      {Array.from({ length: muitos ? 4 : reserva }, (_, i) => (
+        <i key={i} data-traco className={cn('block rounded-xs', estreita ? 'h-2 w-0.5' : 'h-2.25 w-0.75')} style={{ backgroundColor: fundo }} />
+      ))}
+    </span>
+  );
+}
+
+/** A legenda embaixo do mês: a marca da reserva, o dia sem cota, o fim de semana e o feriado. */
+function Legenda({ cor }: { cor: string }) {
+  const caixa = 'inline-block h-3 w-4 rounded-xs border border-linha';
+  return (
+    <p data-legenda aria-hidden className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-apagado">
+      <span className="inline-flex items-center gap-1.5">
+        <MarcaDaReserva reserva={3} cor={cor} solta />
+        reserva do dia, um traço por militar
+      </span>
+      <span className="inline-flex items-center gap-1.5"><i className={caixa} style={{ backgroundImage: LISTRADO }} />sem cota</span>
+      <span className="inline-flex items-center gap-1.5"><i className={cn(caixa, 'bg-passa')} />fim de semana</span>
+      <span className="inline-flex items-center gap-1.5"><i className={cn(caixa, 'bg-alerta-fundo')} />feriado</span>
+    </p>
+  );
+}
+
 function Dia({ data, dia, cor, feriado, escolhido, mudou, estreita, aoEscolher }: { data: string; dia: { minimo: number; maximo: number | null } | undefined; cor: string; feriado: string | undefined; escolhido: boolean; mudou: boolean; estreita: boolean; aoEscolher: () => void }) {
   const n = Number(data.slice(8, 10));
   const fimDeSemana = [0, 6].includes(diaDaSemana(data));
   const semCota = dia?.maximo === 0;
-  const meta = semCota ? 0 : (dia?.minimo ?? 0);
-  const nome = `Dia ${n}, ${diaDaSemanaPorExtenso(data)}${feriado ? `, feriado: ${feriado}` : ''}${semCota ? ', sem cota' : meta > 0 ? `, meta ${meta}` : ''}`;
+  const reserva = semCota ? 0 : (dia?.minimo ?? 0);
+  const nome = `Dia ${n}, ${diaDaSemanaPorExtenso(data)}${feriado ? `, feriado: ${feriado}` : ''}${semCota ? ', sem cota' : reserva > 0 ? `, reserva de ${reserva}` : ''}`;
   return (
     <button
       type="button"
@@ -162,22 +201,17 @@ function Dia({ data, dia, cor, feriado, escolhido, mudou, estreita, aoEscolher }
       onClick={aoEscolher}
       className={cn(
         'relative flex flex-col items-center justify-center rounded-controle border border-transparent text-corpo outline-none transition-colors hover:border-encaixe focus-visible:ring-2 focus-visible:ring-tinta',
-        estreita ? 'h-11' : 'h-13',
+        estreita ? 'h-12.5' : 'h-13',
         fimDeSemana && 'bg-passa',
         feriado && 'bg-alerta-fundo',
         escolhido && 'border-2 border-tinta',
       )}
-      style={semCota ? { backgroundImage: 'repeating-linear-gradient(135deg, var(--color-passa) 0 5px, var(--color-superficie) 5px 10px)' } : undefined}
+      style={semCota ? { backgroundImage: LISTRADO } : undefined}
     >
-      <span aria-hidden className={cn(meta > 0 ? 'absolute top-0.5 left-1.5 text-xs' : '', semCota ? 'text-apagado line-through' : feriado ? 'font-medium text-alerta' : meta > 0 ? 'text-apagado' : '')}>{n}</span>
-      {meta > 0 && (
-        <>
-          <span aria-hidden className="font-cond text-bloco leading-none font-semibold tabular-nums">{meta}</span>
-          <span aria-hidden className="absolute inset-x-2 bottom-1 h-0.5 rounded-full" style={{ backgroundColor: corLegivel(cor).fundo }} />
-        </>
-      )}
-      {semCota && <span aria-hidden className="absolute inset-x-0 bottom-0.5 text-center text-xs leading-3 text-apagado">sem cota</span>}
-      {mudou && <span aria-hidden className="absolute top-1 right-1 size-1.5 rounded-full bg-vinho" />}
+      {/* o número do dia fica sempre no meio, do mesmo tamanho, com ou sem reserva */}
+      <span aria-hidden className={cn('leading-none', estreita ? '-translate-y-1' : '-translate-y-0.5', reserva > 0 && 'font-semibold', semCota ? 'text-apagado line-through decoration-2' : feriado && 'text-alerta')}>{n}</span>
+      {reserva > 0 && <MarcaDaReserva reserva={reserva} cor={cor} estreita={estreita} />}
+      {mudou && <span aria-hidden className={cn('absolute rounded-full bg-vinho', estreita ? 'top-1 right-1 size-1.5' : 'top-1.25 right-1.25 size-1.75')} />}
     </button>
   );
 }

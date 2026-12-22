@@ -7,7 +7,7 @@ import { ReguaDaCota } from '@/componentes/cotas/ReguaDaCota';
 
 // 6.297: a régua da cota (prancha da DESIGN, 22/12/2026). Serviços e números fictícios.
 const dia = (n: number, minimo = 1, maximo: number | null = null): DiaDaCota => ({ data: `2026-12-${String(n).padStart(2, '0')}`, minimo, maximo });
-/** os dias de 1 a `n`, cada um com a meta `minimo` */
+/** os dias de 1 a `n`, cada um com a reserva `minimo` */
 const dias = (n: number, minimo: number) => Array.from({ length: n }, (_, i) => dia(i + 1, minimo));
 const cota = (c: Partial<Cota>): Cota => {
   const quantidade = c.quantidade ?? 150;
@@ -20,7 +20,7 @@ const hexParaRgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.sli
 const DE_NOVEMBRO = { quantidade: 6, mes: '2026-11' };
 
 describe('medidasDaRegua', () => {
-  it('150 do mês com 6 de novembro, 26 escalados e metas de 26 em 13 dias', () => {
+  it('150 do mês com 6 de novembro, 26 escalados e reserva de 26 em 13 dias', () => {
     const m = medidasDaRegua(cota({ sobra: DE_NOVEMBRO, dias: dias(13, 2) }));
     expect(m).toEqual({ escalados: 26, doMes: 150, sobra: 6, sobraDe: 'novembro', disponivel: 156, somaDasMetas: 26, diasComMeta: 13, diasSemCota: 0, soSobra: false });
   });
@@ -42,20 +42,20 @@ describe('medidasDaRegua', () => {
 });
 
 describe('textosDaRegua', () => {
-  it('"26 de 156 escalados", "150 do mês + 6 de novembro" e "metas 26 em 13 dias"', () => {
-    expect(textosDaRegua(medidasDaRegua(cota({ sobra: DE_NOVEMBRO, dias: dias(13, 2) })))).toEqual({ escalados: '26 de 156 escalados', origem: '150 do mês + 6 de novembro', metas: 'metas 26 em 13 dias' });
+  it('"26 de 156 escalados", "150 do mês + 6 de novembro" e "reserva de 26 em 13 dias"', () => {
+    expect(textosDaRegua(medidasDaRegua(cota({ sobra: DE_NOVEMBRO, dias: dias(13, 2) })))).toEqual({ escalados: '26 de 156 escalados', origem: '150 do mês + 6 de novembro', metas: 'reserva de 26 em 13 dias' });
   });
 
   it('sem sobra, a origem fica vazia', () => {
     expect(textosDaRegua(medidasDaRegua(cota({}))).origem).toBe('');
   });
 
-  it('com dias sem cota: "metas 26 em 13 dias, 2 sem cota"; com um dia só: "em 1 dia"', () => {
-    expect(textosDaRegua(medidasDaRegua(cota({ dias: [...dias(13, 2), dia(20, 0, 0), dia(21, 0, 0)] }))).metas).toBe('metas 26 em 13 dias, 2 sem cota');
-    expect(textosDaRegua(medidasDaRegua(cota({ dias: [dia(5, 8)] }))).metas).toBe('metas 8 em 1 dia');
+  it('com dias sem cota: "reserva de 26 em 13 dias, 2 sem cota"; com um dia só: "em 1 dia"', () => {
+    expect(textosDaRegua(medidasDaRegua(cota({ dias: [...dias(13, 2), dia(20, 0, 0), dia(21, 0, 0)] }))).metas).toBe('reserva de 26 em 13 dias, 2 sem cota');
+    expect(textosDaRegua(medidasDaRegua(cota({ dias: [dia(5, 8)] }))).metas).toBe('reserva de 8 em 1 dia');
   });
 
-  it('só dias sem cota, sem nenhuma meta: não fala de "metas 0 em 0 dias"', () => {
+  it('só dias sem cota, sem nenhuma reserva: não fala de "reserva de 0 em 0 dias"', () => {
     expect(textosDaRegua(medidasDaRegua(cota({ dias: [dia(20, 0, 0)] }))).metas).toBe('só o total, 1 sem cota');
   });
 
@@ -63,9 +63,9 @@ describe('textosDaRegua', () => {
     expect(textosDaRegua(medidasDaRegua(cota({}))).metas).toBe('só o total, qualquer dia');
   });
 
-  it('quantidade 0 sem sobra: "0 do mês, sem sobra: a cota não aceita metas"', () => {
+  it('quantidade 0 sem sobra: "0 do mês, sem sobra: a cota não aceita reservas"', () => {
     const t = textosDaRegua(medidasDaRegua(cota({ quantidade: 0, distribuidas: 0 })));
-    expect(t).toEqual({ escalados: '0 do mês, sem sobra: a cota não aceita metas', origem: '', metas: '' });
+    expect(t).toEqual({ escalados: '0 do mês, sem sobra: a cota não aceita reservas', origem: '', metas: '' });
   });
 
   it('quantidade 0 com sobra: a origem diz "0 do mês + 6 de novembro"', () => {
@@ -76,7 +76,7 @@ describe('textosDaRegua', () => {
 describe('<ReguaDaCota>', () => {
   it('é uma imagem para o leitor de tela, com o texto inteiro no rótulo', () => {
     render(<ReguaDaCota cota={cota({ sobra: DE_NOVEMBRO, dias: dias(13, 2) })} />);
-    expect(screen.getByRole('img', { name: '26 de 156 escalados, 150 do mês + 6 de novembro, metas 26 em 13 dias' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '26 de 156 escalados, 150 do mês + 6 de novembro, reserva de 26 em 13 dias' })).toBeInTheDocument();
   });
 
   it('o texto ao lado diz o mesmo, em palavras, e o leitor de tela não o lê duas vezes', () => {
@@ -84,7 +84,7 @@ describe('<ReguaDaCota>', () => {
     const texto = container.querySelector('[data-regua-texto]')!;
     expect(texto).toHaveTextContent(/^26 de 156 escalados/);
     expect(texto).toHaveTextContent('150 do mês + 6 de novembro');
-    expect(texto).toHaveTextContent('metas 26 em 13 dias');
+    expect(texto).toHaveTextContent('reserva de 26 em 13 dias');
     expect(texto).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByText('150 do mês + 6 de novembro')).toBeInTheDocument();
   });
@@ -105,13 +105,13 @@ describe('<ReguaDaCota>', () => {
     expect(parseFloat(sobra.style.width)).toBeCloseTo((6 / 156) * 100, 1);
   });
 
-  it('sem sobra não há faixa listrada, e sem dias com meta não há o fio das metas', () => {
+  it('sem sobra não há faixa listrada, e sem dias com meta não há o fio das reservas', () => {
     const { container } = render(<ReguaDaCota cota={cota({})} />);
     expect(container.querySelector('[data-regua-sobra]')).toBeNull();
     expect(container.querySelector('[data-regua-metas]')).toBeNull();
   });
 
-  it('o fio das metas vai até a soma das metas', () => {
+  it('o fio das reservas vai até a soma das reservas', () => {
     const { container } = render(<ReguaDaCota cota={cota({ quantidade: 40, disponivel: 40, dias: dias(5, 2) })} />);
     expect(container.querySelector<HTMLElement>('[data-regua-metas]')!.style.width).toBe('25%');
   });
@@ -125,7 +125,7 @@ describe('<ReguaDaCota>', () => {
 
   it('quantidade 0 sem sobra: a régua é vazia e a linha diz o motivo', () => {
     const { container } = render(<ReguaDaCota cota={cota({ quantidade: 0, distribuidas: 0 })} />);
-    expect(screen.getByRole('img', { name: '0 do mês, sem sobra: a cota não aceita metas' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '0 do mês, sem sobra: a cota não aceita reservas' })).toBeInTheDocument();
     expect(container.querySelector('[data-regua-cheio]')).toBeNull();
   });
 

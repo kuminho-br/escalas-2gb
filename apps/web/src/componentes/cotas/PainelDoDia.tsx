@@ -13,8 +13,8 @@ import type { DiaDoRascunho } from '@/componentes/cotas/useRascunhoDosDias';
 const semCotaLigado = false;
 
 /**
- * O painel do dia (6.297): a meta do dia com o menos e o mais, o máximo e a caixa "Sem cota neste dia". No computador fica ao lado do calendário (ou embaixo, na tela média); no celular
- * sobe de baixo como folha (`folha`). Quem só consulta lê o que está gravado. Com a caixa marcada, a meta e o máximo se desligam. `falta` é quanto a soma das metas ainda pode subir até a cota.
+ * O painel do dia (6.297): a reserva do dia com o menos e o mais, o máximo e a caixa "Sem cota neste dia". No computador fica ao lado do calendário (ou embaixo, na tela média); no celular
+ * sobe de baixo como folha (`folha`). Quem só consulta lê o que está gravado. Com a caixa marcada, a reserva e o máximo se desligam. `falta` é quanto a soma das reservas ainda pode subir até a cota.
  */
 export function PainelDoDia({ data, dia, falta, feriado, soLeitura, folha, aoFechar, aoMudarMeta, aoMudarMaximo, aoSairDoMaximo, aoMarcarSemCota }: {
   data: string;
@@ -24,7 +24,7 @@ export function PainelDoDia({ data, dia, falta, feriado, soLeitura, folha, aoFec
   soLeitura: boolean;
   folha: boolean;
   aoFechar: () => void;
-  aoMudarMeta: (n: number) => void;
+  aoMudarMeta: (n: number) => void; // a reserva do dia
   aoMudarMaximo: (texto: string) => void;
   aoSairDoMaximo: () => void;
   aoMarcarSemCota: (sim: boolean) => void;
@@ -49,12 +49,12 @@ export function PainelDoDia({ data, dia, falta, feriado, soLeitura, folha, aoFec
       </header>
       {feriado && <p className="text-apoio text-alerta">{`Feriado: ${feriado}`}</p>}
       {soLeitura ? (
-        <p className="text-corpo">{semCota ? 'Sem cota neste dia.' : meta > 0 ? `Meta ${meta}, ${dia?.maximo ? `máximo ${dia.maximo}` : 'sem máximo'}.` : 'Sem meta: o dia aceita a cota.'}</p>
+        <p className="text-corpo">{semCota ? 'Sem cota neste dia.' : meta > 0 ? `Reserva ${meta}, ${dia?.maximo ? `máximo ${dia.maximo}` : 'sem máximo'}.` : 'Sem reserva: o dia aceita a cota.'}</p>
       ) : (
         <>
           <div className="flex items-center justify-between gap-2.5">
-            <span className="text-apoio font-medium">Meta do dia</span>
-            <Contador rotulo={`Meta do dia ${n}`} valor={semCota ? 0 : meta} minimo={0} maximo={semCota ? 0 : Math.min(10000, meta + falta)} aoMudar={aoMudarMeta} />
+            <span className="text-apoio font-medium">Reserva do dia</span>
+            <Contador rotulo={`Reserva do dia ${n}`} nomeDosBotoes={`a reserva do dia ${n}`} valor={semCota ? 0 : meta} minimo={0} maximo={semCota ? 0 : Math.min(10000, meta + falta)} aoMudar={aoMudarMeta} />
           </div>
           <div className="flex items-center justify-between gap-2.5">
             <Label htmlFor={`maximo-${data}`} className="text-apoio font-medium">Máximo</Label>
@@ -72,7 +72,7 @@ export function PainelDoDia({ data, dia, falta, feriado, soLeitura, folha, aoFec
               onBlur={aoSairDoMaximo}
             />
           </div>
-          {falta === 0 && !semCota && <p className="text-apoio text-pendencia">As metas já usam todo o disponível do mês.</p>}
+          {falta === 0 && !semCota && <p className="text-apoio text-pendencia">As reservas já usam todo o disponível do mês.</p>}
           {semCotaLigado && (
             <label className={cn('flex cursor-pointer items-start gap-2.5 rounded-controle border bg-superficie p-2.5', semCota ? 'border-tinta' : 'border-linha')}>
               <Checkbox className="mt-0.5" checked={semCota} onChange={(e) => aoMarcarSemCota(e.target.checked)} />

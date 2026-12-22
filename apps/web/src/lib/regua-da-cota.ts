@@ -36,13 +36,13 @@ export function medidasDaRegua(c: Cota): MedidasDaRegua {
 
 /**
  * As três frases da régua, em palavras: quantos já foram escalados do disponível, de onde vem o disponível (só com sobra) e as metas dos dias. A cota de quantidade 0 sem sobra
- * não tem o que escalar: a primeira frase diz o motivo e as outras ficam vazias.
+ * não tem o que escalar: a primeira frase diz o motivo e as outras ficam vazias. A reserva é o que o dia da cota precisa ter (o campo `minimo`; até a emenda de 22/12 se chamava meta).
  */
 export function textosDaRegua(m: MedidasDaRegua): { escalados: string; origem: string; metas: string } {
-  if (m.disponivel === 0) return { escalados: '0 do mês, sem sobra: a cota não aceita metas', origem: '', metas: '' };
+  if (m.disponivel === 0) return { escalados: '0 do mês, sem sobra: a cota não aceita reservas', origem: '', metas: '' };
   const semCota = m.diasSemCota > 0 ? `${m.diasSemCota} sem cota` : '';
   let metas: string;
-  if (m.diasComMeta > 0) metas = `metas ${m.somaDasMetas} em ${m.diasComMeta} ${m.diasComMeta === 1 ? 'dia' : 'dias'}${semCota ? `, ${semCota}` : ''}`;
+  if (m.diasComMeta > 0) metas = `reserva de ${m.somaDasMetas} em ${m.diasComMeta} ${m.diasComMeta === 1 ? 'dia' : 'dias'}${semCota ? `, ${semCota}` : ''}`;
   else metas = semCota ? `só o total, ${semCota}` : 'só o total, qualquer dia';
   return {
     escalados: `${m.escalados} de ${m.disponivel} escalados`,

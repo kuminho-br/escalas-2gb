@@ -168,6 +168,12 @@ function Cotas() {
             aoAdicionar={() => setDialogo({})}
           />
         )}
+        {/* sem cota própria no mês, as das unidades de baixo ainda se veem (e se exportam) */}
+        {cotas.data && cotas.data.length === 0 && (abaixo.data?.length ?? 0) > 0 && (
+          <div className="rounded-superficie border border-linha bg-superficie py-1">
+            <CotasDeBaixo unidades={abaixo.data ?? []} aberto />
+          </div>
+        )}
         {cotas.data && cotas.data.length > 0 && (
           <div className={cn('grid items-start gap-4', estreita ? 'grid-cols-1' : media ? 'grid-cols-[minmax(16rem,18.75rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(18.75rem,23.75rem)_minmax(0,1fr)]')}>
             {(!estreita || !escolhida) && (

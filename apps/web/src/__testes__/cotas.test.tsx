@@ -473,10 +473,10 @@ describe('a lista e o detalhe da cota (6.297)', () => {
 describe('os dias da cota (6.72)', () => {
   const COM_DIAS: Cota[] = [cota({ dias: [{ data: `${mes}-05`, minimo: 3, maximo: 6 }] }), COTAS[1]!];
 
-  it('a régua diz se vale só o total ou quantos dias têm meta', async () => {
+  it('a régua diz se vale só o total ou quantos dias têm reserva', async () => {
     api({}, COM_DIAS);
     abrir('/cotas');
-    expect(within(await itemDe('JES')).getByText('metas 3 em 1 dia')).toBeInTheDocument();
+    expect(within(await itemDe('JES')).getByText('reserva de 3 em 1 dia')).toBeInTheDocument();
     expect(within(await itemDe('PE Seguro')).getByText('só o total, qualquer dia')).toBeInTheDocument();
   });
 });
@@ -551,7 +551,7 @@ describe('os outros estados da tela (6.297)', () => {
       expect(screen.getByRole('button', { name: 'Exportar' })).toBeEnabled();
       await userEvent.click(within(detalhe).getByRole('button', { name: /^Dia 7,/ }));
       const painel = within(detalhe).getByRole('complementary', { name: 'O dia 7' });
-      expect(within(painel).getByText('Meta 3, máximo 5.')).toBeInTheDocument();
+      expect(within(painel).getByText('Reserva 3, máximo 5.')).toBeInTheDocument();
       expect(within(painel).queryByRole('group')).toBeNull();
       expect(screen.queryByRole('status', { name: 'Mudanças nos dias' })).toBeNull();
       // quem tem nível na unidade ainda pode ler os feriados dela
@@ -584,6 +584,15 @@ describe('os outros estados da tela (6.297)', () => {
       expect(bloco).toHaveAttribute('open');
       expect(within(bloco).getByRole('region', { name: '1º PEL' })).toBeInTheDocument();
       expect(within(bloco).getByRole('region', { name: '2º PEL' })).toBeInTheDocument();
+    });
+
+    it('o mês sem cota própria, mas com cotas nas unidades de baixo, mostra o bloco já aberto', async () => {
+      api({ 'GET /api/unidades/u-1sb/cotas/abaixo': { status: 200, corpo: ABAIXO } }, []);
+      abrir('/cotas');
+      expect(await screen.findByText(`Nenhuma cota em ${mesPorExtenso(mes)}`)).toBeInTheDocument();
+      const bloco = (await screen.findByText('Cotas das unidades de baixo')).closest('details')!;
+      expect(bloco).toHaveAttribute('open');
+      expect(within(bloco).getByRole('region', { name: '1º PEL' })).toBeInTheDocument();
     });
 
     it('sem unidade abaixo, o bloco não aparece', async () => {

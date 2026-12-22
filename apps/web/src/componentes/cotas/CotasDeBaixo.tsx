@@ -3,12 +3,12 @@ import { ItemDaCota } from '@/componentes/cotas/ListaDasCotas';
 
 /**
  * As cotas das unidades de baixo (6.202), sob a lista (6.297): um bloco recolhido que abre ao clicar, só para ver. Cada unidade tem as linhas com a régua e o que se faz para alterar. Sem unidade
- * abaixo, o bloco não aparece.
+ * abaixo, o bloco não aparece. `aberto`: já abre aberto (a unidade que não tem cota própria no mês, em que o bloco é o que há para ver).
  */
-export function CotasDeBaixo({ unidades }: { unidades: CotasDaUnidadeAbaixo[] }) {
+export function CotasDeBaixo({ unidades, aberto = false }: { unidades: CotasDaUnidadeAbaixo[]; aberto?: boolean }) {
   if (unidades.length === 0) return null;
   return (
-    <details className="mx-3.5 mt-2 mb-1.5 text-apoio text-apagado">
+    <details open={aberto} className="mx-3.5 mt-2 mb-1.5 text-apoio text-apagado">
       <summary className="flex min-h-7.5 cursor-pointer items-center font-medium text-tinta">Cotas das unidades de baixo</summary>
       <div className="grid gap-3 pb-1.5">
         {unidades.map((u) => (

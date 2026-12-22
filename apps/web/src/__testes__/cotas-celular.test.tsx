@@ -81,7 +81,7 @@ describe('no celular, a lista e a cota são duas telas (6.297)', () => {
     abrir('/cotas?cota=sv-jes');
     const aberta = await screen.findByRole('region', { name: 'A cota de JES' });
     await userEvent.click(within(aberta).getByRole('button', { name: /^Dia 9,/ }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Aumentar meta do dia 9' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Aumentar a reserva do dia 9' }));
     await userEvent.click(within(aberta).getByRole('button', { name: `Cotas de ${nomeDoMes(mes)}` }));
     const pergunta = await screen.findByRole('dialog', { name: 'Descartar as mudanças?' });
     await userEvent.click(within(pergunta).getByRole('button', { name: 'Continuar editando' }));
@@ -109,7 +109,7 @@ describe('no celular, a lista e a cota são duas telas (6.297)', () => {
     api();
     abrir('/cotas?cota=sv-jes');
     await userEvent.click(within(await screen.findByRole('region', { name: 'A cota de JES' })).getByRole('button', { name: /^Dia 9,/ }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Aumentar meta do dia 9' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Aumentar a reserva do dia 9' }));
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('complementary')).toBeNull();
   });

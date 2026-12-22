@@ -67,7 +67,7 @@ export function DetalheDaCota({ cota, unidadeId, soLeitura, comFeriados, estreit
               <small className="block font-sans text-apoio font-normal text-apagado">{`${cota.distribuidas} em ${nomeDoMes(cota.mes)} + ${cota.usadaPeloSeguinte} ${cota.usadaPeloSeguinte === 1 ? 'usada' : 'usadas'} em ${nomeDoMes(somarMeses(cota.mes, 1))}`}</small>
             )}
           </Numero>
-          <Numero rotulo="Metas">
+          <Numero rotulo="Reservas">
             {m.diasComMeta > 0 ? (
               <>
                 {m.somaDasMetas}
