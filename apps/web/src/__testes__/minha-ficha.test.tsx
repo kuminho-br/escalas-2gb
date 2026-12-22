@@ -431,6 +431,15 @@ describe('Minha ficha: o voluntariado PJES (6.272, item 210)', () => {
     expect(nunca.querySelector('[data-processo-do-voluntariado]')).toBeNull();
   });
 
+  it('quem saiu e teve o processo apagado pela SP mostra só "Saiu em", como a ficha do Pecúlio', async () => {
+    api({}, SEM_PEDIDO, { ...FICHA, voluntarioPjes: false, voluntarioPjesProcesso: null, voluntarioPjesSaiuEm: '2026-12-20' });
+    abrir('/minha-ficha');
+    const dd = (await secao('Voluntariado')).getByText('Voluntário PJES').nextSibling as HTMLElement;
+    const linha = dd.querySelector('[data-processo-do-voluntariado]') as HTMLElement;
+    expect(linha).toHaveTextContent('Saiu em 20/12/2026');
+    expect(linha).not.toHaveTextContent('Processo');
+  });
+
   it('Editar abre a escolha "Sou voluntário PJES" com a nota da SP; desmarcar e pedir manda só sim ou não', async () => {
     const f = api({ [PEDIR]: { status: 201, corpo: ENVIADO } });
     abrir('/minha-ficha');

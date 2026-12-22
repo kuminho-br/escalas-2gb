@@ -80,4 +80,29 @@ describe('a migração 0126 (a data da saída do voluntariado PJES)', () => {
     expect(await saiuEm(saiu)).toBe('2026-11-05');
     expect((await api.banco.query("select 1 from pg_trigger where tgname = 'militar_data_da_saida_do_voluntariado'")).rows).toHaveLength(1);
   });
+
+  it('o preenchimento pela auditoria: vale o dia da última passagem de sim para não, antes do "Conferido em" (o dia do Conferido pode ser de uma conferência à mão, depois da saída)', async () => {
+    const passagem = (id: string, em: string, de: boolean, para: boolean) =>
+      api.banco.query("insert into auditoria (em, tabela, registro_id, acao, antes, depois) values ($1, 'militar', $2, 'update', $3::jsonb, $4::jsonb)", [em, id, JSON.stringify({ voluntario_pjes: de }), JSON.stringify({ voluntario_pjes: para })]);
+    const conferido = { voluntario_pjes_conferido: true, voluntario_pjes_conferido_em: '2026-11-05T15:00:00Z' };
+    // saiu em 01/09, voltou em 20/09 e saiu de novo em 15/10; a SP o conferiu à mão em 05/11
+    const saiuDuasVezes = await militar({ voluntario_pjes: false, voluntario_pjes_processo: '15/2026', ...conferido });
+    await passagem(saiuDuasVezes, '2026-09-01T15:00:00Z', true, false);
+    await passagem(saiuDuasVezes, '2026-09-20T15:00:00Z', false, true);
+    await passagem(saiuDuasVezes, '2026-10-15T15:00:00Z', true, false);
+    // sem processo, mas a auditoria sabe quando saiu
+    const semProcesso = await militar({ voluntario_pjes: false });
+    await passagem(semProcesso, '2026-10-20T15:00:00Z', true, false);
+    // a auditoria de quem hoje é voluntário não conta
+    const voltou = await militar({ voluntario_pjes: true });
+    await passagem(voltou, '2026-10-01T15:00:00Z', true, false);
+    await passagem(voltou, '2026-10-02T15:00:00Z', false, true);
+    // sem auditoria da saída, vale o "Conferido em"
+    const semAuditoria = await militar({ voluntario_pjes: false, voluntario_pjes_processo: '16/2026', ...conferido });
+    await api.banco.exec(sql());
+    expect(await saiuEm(saiuDuasVezes)).toBe('2026-10-15');
+    expect(await saiuEm(semProcesso)).toBe('2026-10-20');
+    expect(await saiuEm(voltou)).toBeNull();
+    expect(await saiuEm(semAuditoria)).toBe('2026-11-05');
+  });
 });

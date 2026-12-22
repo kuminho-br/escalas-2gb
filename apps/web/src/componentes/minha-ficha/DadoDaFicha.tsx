@@ -65,9 +65,9 @@ export function DadoDaFicha({ campo, ficha, doPedido, largo = false, aoCiente }:
           )}
         </span>
         {/* 6.295 (item 256): o processo de entrada fica na ficha; de quem saiu, apagado, com o dia da saída (quem saiu antes de o dia ser gravado só tem o processo) */}
-        {campo === 'voluntarioPjes' && ficha.voluntarioPjesProcesso && (
+        {campo === 'voluntarioPjes' && (ficha.voluntarioPjesProcesso || (!ficha.voluntarioPjes && ficha.voluntarioPjesSaiuEm)) && (
           <span data-processo-do-voluntariado className={cn('grid text-apoio [overflow-wrap:anywhere]', !ficha.voluntarioPjes && 'text-apagado')}>
-            <span>Processo {ficha.voluntarioPjesProcesso}</span>
+            {ficha.voluntarioPjesProcesso && <span>Processo {ficha.voluntarioPjesProcesso}</span>}
             {!ficha.voluntarioPjes && ficha.voluntarioPjesSaiuEm && <span>Saiu em {dataBr(ficha.voluntarioPjesSaiuEm)}</span>}
           </span>
         )}
