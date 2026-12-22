@@ -16,6 +16,15 @@
 
 **Spec:** a prancha `docs/telas/refatoracao/cotas/index.html` (branch `docs-manual-visualizacao`, commit `c348677`), seções #regras e #revisao, e a linha de 22/12 em `docs/decisoes.md` desse branch.
 
+## Emenda de 22/12: "reserva" no lugar de "meta"
+
+O usuário aprovou a prancha em 22/12 (commit `ac184a4`) e mandou trocar "meta" por "reserva" nas frases que chegam ao usuário. Só o texto muda: a regra e o campo `minimo` continuam, e os nomes no código (`datasComMeta`, `somaDasMetas`) podem ficar. Onde este plano traz o texto antigo, vale este:
+- `A cota não aceita reservas: a quantidade é 0 e não veio sobra do mês anterior.`
+- `MSG_SOMA_DAS_METAS`: `A soma das reservas dos dias passa da cota do mês (com a sobra).`
+- o refine do contrato: `'A reserva só pode ser 0 no dia sem cota.'`
+- as outras frases das cotas com "meta do dia" ou "metas dos dias" (a recusa `reservada`, as `metasAbaixo`);
+- a RN-178 e a RN da quantidade dizem "reserva do dia", e a linha do `docs/decisoes.md` registra a troca.
+
 ## Global Constraints
 
 - **Migração 0127** (`0127_cota_zero_e_dia_sem_cota.sql`), idempotente e sem prefixo de esquema:

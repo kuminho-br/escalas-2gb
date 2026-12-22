@@ -23,6 +23,27 @@
 - Os pontos "provisórios" da prancha (#revisao) entram como estão desenhados. O usuário revisa depois.
 - Onde a prancha diz "Planilhas" e a mensagem da DESIGN diz "só o ícone", vale o **só o ícone** no celular (é o que o `cotas.js` desenha).
 
+## Emenda de 22/12: a prancha aprovada
+
+O usuário aprovou a prancha em 22/12 e os provisórios ficam decididos. A referência passa a ser o commit **`ac184a4`**, no lugar do `c348677`. Vieram duas mudanças, que valem sobre o resto deste plano:
+1. **A reserva do dia não é mais um número na célula.**
+   - O número do dia fica sempre no meio, do mesmo tamanho.
+   - Embaixo dele vai a marca na cor do serviço: um traço por militar, até 8. Acima de 8, um número pequeno (10 px, na cor do serviço) antes de quatro traços.
+   - O dia sem cota fica riscado e listrado, sem texto.
+   - A legenda embaixo do mês: "reserva do dia, um traço por militar", sem cota, fim de semana e feriado.
+   - O número exato fica no painel do dia.
+   - Referência: `marcaDaMeta()` e `calendario()` em `cotas.js`; `.ct-marca`, `.ct-dia` e `.ct-legenda` em `cotas.css`.
+   - O rótulo acessível: "Dia 10, reserva de 2" ou "Dia 10, sem cota".
+2. **"Reserva" no lugar de "meta" em toda a tela.**
+   - No painel: "Reserva do dia" e "Máximo".
+   - No calendário: "Reservas: 26 de 26".
+   - Na lista e na régua: "reserva de 26 em 13 dias".
+   - "As reservas já usam todo o disponível do mês."
+   - "Sem reservas, a cota vale para qualquer dia do mês."
+   - "0 do mês, sem sobra: a cota não aceita reservas".
+   - "Aumentar a reserva do dia N" e "Diminuir a reserva do dia N".
+   - Só o texto muda.
+
 ## Global Constraints
 
 - **Não tocar** em `apps/api/`, `pacotes/` nem `apps/web/src/api/cotas.ts` antes do task 6. São da 6.296.
