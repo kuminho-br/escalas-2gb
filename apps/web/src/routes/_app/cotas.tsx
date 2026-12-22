@@ -1,14 +1,14 @@
 import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useBlocker } from '@tanstack/react-router';
 import { mesPorExtenso, nomeDoMes, somarMeses, type Cota, Mes } from 'contratos';
 import { Copy, Plus } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { mensagemComCampo, mensagemDe } from '@/api/cliente';
 import { atualizarCotas, consultaCotas, consultaCotasAbaixo, copiarCotas, criarCota, editarCota, removerCota } from '@/api/cotas';
 import { consultaServicos } from '@/api/servicos';
-import { useTrava } from '@/componentes/AlteracoesPendentes';
+import { registrarPendencia, useTrava } from '@/componentes/AlteracoesPendentes';
 import { CotasDeBaixo } from '@/componentes/cotas/CotasDeBaixo';
 import { DetalheDaCota } from '@/componentes/cotas/DetalheDaCota';
 import { FalhaDeCarga, SemCotas } from '@/componentes/cotas/EstadosDasCotas';
@@ -36,6 +36,7 @@ import { cn } from '@/lib/utils';
 /** Abaixo desta largura (da própria tela, e não da janela) a lista e a cota viram duas telas; abaixo da média, a lista estreita. */
 const LARGURA_DO_CELULAR = 760;
 const LARGURA_MEDIA = 1100;
+const CHAVE_DA_PENDENCIA = 'cotas-dias';
 
 export const Route = createFileRoute('/_app/cotas')({
   // o "Cotas do mês" do Painel do mês abre no mês que se estava vendo (6.139); a cota aberta é o serviço (6.297), para a mesma cota continuar aberta ao trocar de mês
@@ -72,9 +73,27 @@ function Cotas() {
   // a cota aberta: a do endereço, se existe neste mês; senão, no computador, a primeira da lista; no celular, nenhuma (abre a lista)
   const doMes = cotas.data ?? [];
   const escolhida = doMes.find((c) => c.servicoId === busca.cota) ?? (estreita ? undefined : doMes[0]);
+  const escolhidaRef = useRef(escolhida);
+  escolhidaRef.current = escolhida;
+  // a cota que a tela abriu sozinha (a primeira) passa a ser a do endereço: uma cota nova de prioridade menor, ou a janela que estreita, não a trocam por baixo de quem edita
+  useEffect(() => {
+    if (escolhida && escolhida.servicoId !== busca.cota) void navigate({ search: (s) => ({ ...s, cota: escolhida.servicoId }), replace: true });
+  }, [escolhida, busca.cota, navigate]);
 
   // com mudanças nos dias da cota aberta, trocar de cota, de mês ou voltar à lista pergunta antes (a janela da pergunta é a da página)
   const [temMudancas, setTemMudancas] = useState(false);
+  // sair da tela (o menu, a seta de voltar do navegador) com dias mexidos e não salvos também pergunta; a pergunta de trocar de cota ou de mês, na página, já tirou a pendência antes
+  const sujaRef = useRef(false);
+  useEffect(() => {
+    sujaRef.current = temMudancas;
+    registrarPendencia(CHAVE_DA_PENDENCIA, temMudancas);
+  }, [temMudancas]);
+  useEffect(() => () => registrarPendencia(CHAVE_DA_PENDENCIA, false), []);
+  const bloquear = useCallback(
+    async () => (sujaRef.current ? !(await confirmar({ titulo: 'Sair sem salvar os dias?', texto: `Os dias de ${escolhidaRef.current?.servico ?? 'a cota'} têm mudanças que não foram salvas.`, verbo: 'Sair mesmo assim' })) : false),
+    [confirmar],
+  );
+  useBlocker({ shouldBlockFn: bloquear, enableBeforeUnload: () => sujaRef.current });
   const [perguntando, setPerguntando] = useState<{ fazer: () => void } | null>(null);
   const [campoDoMes, setCampoDoMes] = useState(0);
   function pedirTroca(fazer: () => void) {
@@ -157,7 +176,7 @@ function Cotas() {
     >
       <div ref={refDaLargura} className="grid gap-4">
         {cotas.isPending && <Espera />}
-        {cotas.error && <FalhaDeCarga mes={mesPorExtenso(mes)} frase={mensagemDe(cotas.error)} buscando={cotas.isFetching} aoTentar={() => void cotas.refetch()} />}
+        {cotas.error && !cotas.data && <FalhaDeCarga mes={mesPorExtenso(mes)} frase={mensagemDe(cotas.error)} buscando={cotas.isFetching} aoTentar={() => void cotas.refetch()} />}
         {cotas.data && cotas.data.length === 0 && (
           <SemCotas
             mes={mesPorExtenso(mes)}
@@ -207,7 +226,12 @@ function Cotas() {
           mes={mes}
           cota={dialogo.cota}
           proximaPrioridade={Math.max(0, ...(cotas.data ?? []).map((c) => c.prioridade)) + 1}
-          aoFechar={() => setDialogo(null)}
+          aoFechar={(servicoId) => {
+            const editada = dialogo.cota;
+            setDialogo(null);
+            // a cota editada trocou de serviço: a tela a acompanha
+            if (editada && servicoId && servicoId !== editada.servicoId && editada.servicoId === escolhida?.servicoId) abrirCota(servicoId);
+          }}
         />
       )}
       {perguntando && (
@@ -221,6 +245,8 @@ function Cotas() {
           aoDescartar={() => {
             const { fazer } = perguntando;
             setPerguntando(null);
+            // as mudanças foram descartadas: a navegação seguinte não é a "sair da tela" do bloqueio
+            sujaRef.current = false;
             setTemMudancas(false);
             fazer();
           }}
@@ -230,9 +256,9 @@ function Cotas() {
   );
 }
 
-function CotaDialogo({ unidadeId, mes, cota, proximaPrioridade, aoFechar }: { unidadeId: string; mes: string; cota?: Cota; proximaPrioridade: number; aoFechar: () => void }) {
+function CotaDialogo({ unidadeId, mes, cota, proximaPrioridade, aoFechar }: { unidadeId: string; mes: string; cota?: Cota; proximaPrioridade: number; /** `servicoId`: o serviço gravado, quando a janela terminou em gravação */ aoFechar: (servicoId?: string) => void }) {
   const queryClient = useQueryClient();
-  const descarte = useDescartarDigitado(aoFechar);
+  const descarte = useDescartarDigitado(() => aoFechar());
   const servicos = useQuery(consultaServicos(unidadeId));
   // cota só existe para serviço PJES ou diária; o da cota que se edita entra mesmo se foi desativado
   const opcoes = (servicos.data ?? []).filter((s) => s.tipo !== 'ordinario' && (s.ativo || s.id === cota?.servicoId));
@@ -254,7 +280,7 @@ function CotaDialogo({ unidadeId, mes, cota, proximaPrioridade, aoFechar }: { un
       if (cota?.id) await editarCota(cota.id, dados);
       else await criarCota(unidadeId, { mes, ...dados });
       atualizarCotas(queryClient);
-      aoFechar();
+      aoFechar(dados.servicoId);
     } catch (err) {
       setErro(mensagemComCampo(err));
     } finally {

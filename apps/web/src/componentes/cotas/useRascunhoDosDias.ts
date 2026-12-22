@@ -82,8 +82,12 @@ export function useRascunhoDosDias(cota: Cota, unidadeId: string) {
     });
   }
 
+  /** Volta aos dias que a lista da tela tem agora (e não aos de quando se começou: outro escalante pode ter gravado no meio). */
   function descartar() {
-    setRascunho(salvo);
+    const agora = doRascunho(cota.dias);
+    setSalvo(agora);
+    setRascunho(agora);
+    setVisto(cota.dias);
     setErro(null);
   }
 

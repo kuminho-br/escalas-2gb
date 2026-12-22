@@ -2,11 +2,13 @@ import type { Cota, DiaDaCota, Servico } from 'contratos';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { mesAtual } from '@/lib/meses';
+import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simularApi } from './apoio';
 
 // 6.297: os dias da cota no calendário fixo do detalhe (era a janela flutuante da 6.81), com o painel do dia e a barra "Salvar os dias".
 // Abril de 2027 fixo: o dia 3 é sábado, o 5 é segunda e o 21 (Tiradentes) é feriado da unidade. Serviços e números fictícios.
 const ABR = '2027-04';
+const mesDoTeste = mesAtual();
 const cota = (c: Partial<Cota>): Cota => ({
   id: 'c1', mes: ABR, servicoId: 'sv-jes', quantidade: 10, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 2, usadaPeloSeguinte: 0, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 10, ...c,
 });
@@ -446,6 +448,87 @@ describe('a barra "Salvar os dias" (6.297)', () => {
     expect(dia(calendario, 12)).not.toHaveAccessibleName(/reserva/);
     expect(screen.getByRole('status', { name: 'Mudanças nos dias' })).toHaveTextContent('1 mudança nos dias de JES');
     expect(chamadasA(f, 'PUT /api/cotas/c1/dias')).toBe(0);
+  });
+});
+
+// 6.297 (revisão): o rascunho não some por caminhos que escapavam da pergunta
+describe('o rascunho dos dias não se perde sem perguntar (6.297, revisão)', () => {
+  const buscaDe = (router: ReturnType<typeof abrir>) => router.state.location.search as { mes?: string; cota?: string };
+  const refazerLista = (f: ReturnType<typeof api>, router: ReturnType<typeof abrir>, cotas: Cota[]) => {
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => (new URL(urlDe(entrada), 'http://localhost').pathname === '/api/unidades/u-1sb/cotas' ? resposta(cotas) : original(entrada, init)));
+    return router.options.context.queryClient.invalidateQueries({ queryKey: ['cotas'] });
+  };
+
+  it('a cota que a tela abre sozinha (a primeira) passa a ser a do endereço', async () => {
+    api();
+    const router = abrir('/cotas');
+    await screen.findByRole('region', { name: 'A cota de JES' });
+    await waitFor(() => expect(buscaDe(router).cota).toBe('sv-jes'));
+  });
+
+  it('entrar uma cota de prioridade menor (copiar, importar) não troca a cota aberta nem leva o rascunho', async () => {
+    const { f, calendario, router } = await abrirCalendario();
+    await porMeta(calendario, 9);
+    const nova = cota({ id: 'c0', servicoId: 'sv-nova', servico: 'Serviço novo', prioridade: 0 });
+    await refazerLista(f, router, [nova, JES(), PE]);
+    await screen.findByRole('button', { name: /^Serviço novo, prioridade/ });
+    expect(screen.getByRole('region', { name: 'A cota de JES' })).toBeInTheDocument();
+    expect(dia(calendario, 9)).toHaveAccessibleName(/reserva de 1/);
+    expect(screen.getByRole('status', { name: 'Mudanças nos dias' })).toHaveTextContent('1 mudança nos dias de JES');
+  });
+
+  it('com mudanças, sair da tela pelo menu pergunta "Sair sem salvar os dias?"; "Cancelar" fica, "Sair mesmo assim" sai', async () => {
+    const { calendario, router } = await abrirCalendario();
+    await porMeta(calendario, 9);
+    await userEvent.click(screen.getByRole('link', { name: 'Grade geral' }));
+    expect(await screen.findByRole('dialog', { name: 'Sair sem salvar os dias?' })).toHaveTextContent('Os dias de JES têm mudanças que não foram salvas.');
+    await responderConfirmacao('Cancelar');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(router.state.location.pathname).toBe('/cotas');
+    expect(dia(calendario, 9)).toHaveAccessibleName(/reserva de 1/);
+    await userEvent.click(screen.getByRole('link', { name: 'Grade geral' }));
+    await responderConfirmacao('Sair mesmo assim');
+    await waitFor(() => expect(router.state.location.pathname).not.toBe('/cotas'));
+  });
+
+  it('sem mudanças, sair da tela não pergunta nada', async () => {
+    const { router } = await abrirCalendario();
+    await userEvent.click(screen.getByRole('link', { name: 'Grade geral' }));
+    await waitFor(() => expect(router.state.location.pathname).not.toBe('/cotas'));
+    expect(screen.queryByRole('dialog', { name: 'Sair sem salvar os dias?' })).toBeNull();
+  });
+
+  it('trocar de cota depois de "Descartar" na pergunta da página não pergunta de novo (nem pelo bloqueio da saída)', async () => {
+    const { calendario } = await abrirCalendario();
+    await porMeta(calendario, 9);
+    await userEvent.click(screen.getByRole('button', { name: /^PE Seguro, prioridade/ }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Descartar as mudanças?' })).getByRole('button', { name: 'Descartar' }));
+    expect(await screen.findByRole('region', { name: 'A cota de PE Seguro' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('"Descartar" na barra volta aos dias que o servidor tem agora, mesmo que outro escalante tenha gravado no meio', async () => {
+    const { f, calendario, router } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 2, maximo: null }]);
+    await porMeta(calendario, 2);
+    await refazerLista(f, router, [JES([{ data: `${ABR}-07`, minimo: 2, maximo: null }, { data: `${ABR}-10`, minimo: 1, maximo: null }]), PE]);
+    // o rascunho segue: o dia 10 do outro ainda não aparece
+    expect(dia(calendario, 10)).not.toHaveAccessibleName(/reserva/);
+    await userEvent.click(within(screen.getByRole('status', { name: 'Mudanças nos dias' })).getByRole('button', { name: 'Descartar' }));
+    expect(barra()).toBeNull();
+    expect(dia(calendario, 10)).toHaveAccessibleName(/reserva de 1/);
+    expect(dia(calendario, 2)).not.toHaveAccessibleName(/reserva/);
+  });
+
+  it('um recarregamento que falha com a lista na tela não tapa a tela com "Não deu para carregar"', async () => {
+    const { f, router } = await abrirCalendario();
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => (new URL(urlDe(entrada), 'http://localhost').pathname === '/api/unidades/u-1sb/cotas' ? new Response(JSON.stringify({ erro: 'Falhou.' }), { status: 500, headers: { 'Content-Type': 'application/json' } }) : original(entrada, init)));
+    await router.options.context.queryClient.invalidateQueries({ queryKey: ['cotas'] });
+    // o erro do recarregamento já chegou ao cache
+    await waitFor(() => expect(router.options.context.queryClient.getQueryState(['cotas', 'u-1sb', mesDoTeste])?.status).toBe('error'));
+    expect(screen.queryByText(/Não deu para carregar as cotas/)).toBeNull();
+    expect(screen.getByRole('region', { name: 'A cota de JES' })).toBeInTheDocument();
   });
 });
 
