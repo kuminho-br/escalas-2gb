@@ -114,6 +114,20 @@ describe('cotas', () => {
     }
   });
 
+  // 6.296 (item 260): a cota de quantidade 0 vale, no cadastro e na edição
+  it('a cota de quantidade 0 é criada e a quantidade de uma cota vai a 0 na edição, sem metas; o -1 continua recusado', async () => {
+    const mes = somarMeses(atual, 7);
+    const zero = await api.pedir('escalante', 'POST', `${secao()}/cotas`, corpo(bioma, { mes, quantidade: 0 }));
+    expect(zero.status).toBe(201);
+    expect(await zero.json()).toMatchObject({ quantidade: 0, disponivel: 0, distribuidas: 0, dias: [], sobra: null });
+    const id = ((await (await api.pedir('escalante', 'POST', `${secao()}/cotas`, corpo(jes, { mes, quantidade: 4 }))).json()) as Cota).id!;
+    const editada = await api.pedir('escalante', 'PATCH', `/api/cotas/${id}`, { quantidade: 0 });
+    expect(editada.status).toBe(200);
+    expect(await editada.json()).toMatchObject({ quantidade: 0, disponivel: 0 });
+    expect((await api.pedir('escalante', 'PATCH', `/api/cotas/${id}`, { quantidade: -1 })).status).toBe(400);
+    await api.banco.query('delete from cota where unidade_id = $1 and mes = $2::date', [api.ids.secao, `${mes}-01`]);
+  });
+
   it('o mês do ano 0000 é 400 ao listar e ao copiar', async () => {
     expect((await api.pedir('escalante', 'GET', `${secao()}/cotas?mes=0000-01`)).status).toBe(400);
     expect((await api.pedir('escalante', 'POST', `${secao()}/cotas/copiar`, { de: '0000-01', para: atual })).status).toBe(400);

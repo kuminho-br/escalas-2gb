@@ -16,7 +16,7 @@ const COLUNAS = {
   sb: { rotulo: 'SB', obrigatoria: false, ajuda: 'Seção que recebe a cota. Vazio vale esta seção; a linha de outra seção é pulada.' },
   operacao: { rotulo: 'OPERAÇÃO', obrigatoria: false, ajuda: 'Operação: o nome do serviço, o atributo operação dele ou o nome de uma escala com um serviço só. Use quando não preencher SERVIÇO.' },
   servico: { rotulo: 'SERVIÇO', obrigatoria: false, ajuda: 'Serviço PJES ou diária que paga a cota. Vale mais que a OPERAÇÃO. Preencha SERVIÇO ou OPERAÇÃO.' },
-  quantidade: { rotulo: 'QUANTIDADE', obrigatoria: true, ajuda: `Vagas da cota: número inteiro de 1 a ${MAX_QUANTIDADE}. Zero é ignorado, com aviso.` },
+  quantidade: { rotulo: 'QUANTIDADE', obrigatoria: true, ajuda: `Vagas da cota: número inteiro de 0 a ${MAX_QUANTIDADE}.` },
   prioridade: { rotulo: 'PRIORIDADE', obrigatoria: false, ajuda: `1 é preenchida primeiro (até ${MAX_PRIORIDADE}). Vazio segue a ordem das linhas do mês.` },
 } satisfies Record<string, ColunaModelo>;
 
@@ -170,14 +170,10 @@ export const importadorCotas: Importador<Plano> = {
       }
       const qBruta = pega(l.celulas, c.quantidade);
       if (!/^\d+$/.test(qBruta) || Number(qBruta) > MAX_QUANTIDADE) {
-        problema(`Quantidade "${qBruta}" de ${alvo}`, `Use um número inteiro de 1 a ${MAX_QUANTIDADE} na coluna QUANTIDADE.`);
+        problema(`Quantidade "${qBruta}" de ${alvo}`, `Use um número inteiro de 0 a ${MAX_QUANTIDADE} na coluna QUANTIDADE.`);
         continue;
       }
       const quantidade = Number(qBruta);
-      if (quantidade === 0) {
-        avisos.push(`${servico.nome} em ${mesPorExtenso(mes)} tem quantidade 0: a linha foi ignorada.`);
-        continue;
-      }
       const pBruta = pega(l.celulas, c.prioridade);
       if (pBruta && (!/^\d+$/.test(pBruta) || Number(pBruta) < 1 || Number(pBruta) > MAX_PRIORIDADE)) {
         problema(`Prioridade "${pBruta}" de ${alvo}`, `Use um número inteiro de 1 a ${MAX_PRIORIDADE} na coluna PRIORIDADE.`);
