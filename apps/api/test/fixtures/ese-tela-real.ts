@@ -30,6 +30,8 @@ export type OpcoesDaTela = {
   formularioNoQuadroDeFora?: boolean;
   /** chamada depois de desenhar o formulário (o teste muda o que quiser nele) */
   aoDesenharOFormulario?: (documento: Document) => void;
+  /** chamada depois de desenhar a tela de confirmação */
+  aoDesenharAConfirmacao?: (documento: Document) => void;
 };
 
 export type BlocoGravado = { ome: string; pontoBase: string; grupo: string; lancamento: string; turno: string; dia: string; militares: { matricula: string; categoria: string; funcao: string }[] };
@@ -213,6 +215,7 @@ export function abrirTelaDoEse(opcoes: OpcoesDaTela = {}): TelaDoEse {
     });
     botaoExcluir(d);
     plantarChave(d);
+    opcoes.aoDesenharAConfirmacao?.(d);
   }
 
   /** o quadro recarrega depois de confirmar: sem body (ou o quadro some) por um tempo, e depois volta à grade */

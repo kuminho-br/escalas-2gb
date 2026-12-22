@@ -376,6 +376,8 @@ describe('quem pode', () => {
     const e = await novaEscala('Corpo do ESE');
     expect((await api.pedir('escalante', 'POST', `${raiz()}/${e}/mes/${mes}/ese/exportacoes`, { tipo: 'outra', dia: null })).status).toBe(400);
     expect((await api.pedir('escalante', 'POST', `${raiz()}/${e}/mes/${mes}/ese/exportacoes`, { tipo: 'completa' })).status).toBe(400);
+    // com o dia certo e o `ensaio` que a aba antiga manda, o corpo é recusado só por esse campo a mais (`strict`)
+    expect((await api.pedir('escalante', 'POST', `${raiz()}/${e}/mes/${mes}/ese/exportacoes`, { tipo: 'completa', dia: null, ensaio: false })).status).toBe(400);
     expect((await conferencia(e, 'outra')).status).toBe(400);
   });
 });

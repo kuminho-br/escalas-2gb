@@ -70,6 +70,8 @@ const CORPO = String.raw`
   var CHAVE_CONFIRMANDO = 'ese-2gb:' + EXPORTACAO + ':confirmando-bloco';
   var PROIBIDAS = ['EXCLU', 'APAG', 'REMOV', 'DELET'];
   var ONDE = 'Início';
+  // o que se diz a mais quando o script para com o formulário ou a tela de confirmação abertos: colar de novo ali adicionaria os militares outra vez
+  var DICA = '';
   var CONFERIU_A_SOBRA = true;
 
   // sem acento, sem espaço sobrando, em maiúsculas: a comparação dos textos é exata depois disto
@@ -78,6 +80,7 @@ const CORPO = String.raw`
   }
   function dormir(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
   function parar(mensagem) {
+    mensagem = mensagem + DICA;
     console.error(mensagem);
     var e = new Error(mensagem);
     e.name = PARADA;
@@ -106,8 +109,8 @@ const CORPO = String.raw`
     return r.valor;
   }
 
-  // a ÚNICA função que clica: nunca em algo que exclua
-  function clicar(el) {
+  // a trava: para antes de qualquer botão que exclua (pelo texto, pelo nome, pelo onclick ou pelo endereço)
+  function conferirBotao(el) {
     var textos = [el.textContent, el.value, el.title, el.id, el.getAttribute && el.getAttribute('aria-label'), el.getAttribute && el.getAttribute('name'), el.getAttribute && el.getAttribute('onclick'), el.getAttribute && el.getAttribute('href')];
     for (var i = 0; i < textos.length; i++) {
       var t = norm(textos[i]);
@@ -115,6 +118,10 @@ const CORPO = String.raw`
         if (t.indexOf(PROIBIDAS[j]) >= 0) parar('Parei: o botão "' + String(textos[i]).trim() + '" exclui, e este script nunca exclui nada no ESE.');
       }
     }
+  }
+  // a ÚNICA função que clica: nunca em algo que exclua
+  function clicar(el) {
+    conferirBotao(el);
     el.click();
   }
 
@@ -207,11 +214,12 @@ const CORPO = String.raw`
     });
   }
 
-  // abre o formulário pelo "Adicionar Escala" da grade, se ele ainda não está na tela
+  // o formulário de inclusão está aberto na tela?
+  function formularioAberto() {
+    try { return !!campo(TELA.campos.ome); } catch (e) { return false; }
+  }
+  // abre o formulário pelo "Adicionar Escala" da grade
   async function abrirFormulario() {
-    var aberto = false;
-    try { aberto = !!campo(TELA.campos.ome); } catch (e) { aberto = false; }
-    if (aberto) return;
     var abrir = await esperar('o botão "Adicionar Escala" da grade', function () { return grade().getElementById(TELA.abrirFormulario); });
     clicar(abrir);
     await esperar('o formulário de inclusão (o campo "' + TELA.nomes.ome + '")', function () { return campo(TELA.campos.ome); });
@@ -260,6 +268,7 @@ const CORPO = String.raw`
     ONDE = 'Bloco ' + (i + 1) + ' de ' + TOTAL.blocos + ' (' + dataCurta(b.dia) + ', ' + b.turno + ', ' + b.grupo + ' › ' + b.lancamento + ')';
     console.info(ONDE + ': ' + b.militares.length + ' militares.');
     await abrirFormulario();
+    DICA = ' Antes de colar de novo, volte à grade de escalas do ESE sem gravar (feche o formulário ou a tela de confirmação): o que já foi adicionado a ele entraria outra vez.';
     await escolher('ome', b.ome);
     await escolher('pontoBase', b.pontoBase);
     await escolher('grupo', b.grupo);
@@ -284,9 +293,12 @@ const CORPO = String.raw`
       parar(ONDE + ': a tela "CONFIRMAR INCLUSÃO" não bate com o bloco. Nada foi confirmado. Retome do bloco ' + (i + 1) + '.');
     }
     var confirmar = await esperar('o botão "' + TELA.botoes.confirmar + '"', function () { return botao(TELA.botoes.confirmar); });
+    // a trava vem antes da marca: um botão recusado não pode deixar o bloco como "mandado confirmar"
+    conferirBotao(confirmar);
     // antes de clicar, fica guardado que este bloco está sendo confirmado: se o script morrer aqui (a página recarregar, por exemplo), o próximo não segue sem a pessoa conferir
     localStorage.setItem(CHAVE_CONFIRMANDO, String(i + 1));
     clicar(confirmar);
+    DICA = '';
     // só com a grade de volta o bloco vale como gravado: uma demora no recarregamento não é falha na gravação
     var volta = await tentar(function () { return grade().getElementById(TELA.abrirFormulario); });
     if (!volta.valor) parar(ONDE + ': depois de confirmar, esperei a grade de escalas voltar e não veio' + (volta.erro ? ' (último erro: ' + erroTexto(volta.erro) + ')' : '') + '. Veja no ESE se o bloco ' + (i + 1) + ' foi gravado: se foi, mude COMECAR_NO_BLOCO para ' + (i + 2) + '; se não, para ' + (i + 1) + '. Depois cole o script de novo.');
@@ -300,6 +312,7 @@ const CORPO = String.raw`
     var naConfirmacaoAgora = false;
     try { naConfirmacaoAgora = naConfirmacao(); } catch (e) { naConfirmacaoAgora = false; }
     if (naConfirmacaoAgora) parar('Estou na tela de confirmação. Volte à grade de escalas do ESE e cole o script de novo.');
+    if (formularioAberto()) parar('Há um formulário de escala aberto no ESE. Feche-o sem gravar, volte à grade de escalas e cole o script de novo: o que ficou nele entraria outra vez.');
     var guardado = Number(localStorage.getItem(CHAVE_DO_PROGRESSO) || 0);
     var confirmando = Number(localStorage.getItem(CHAVE_CONFIRMANDO) || 0);
     if (comeco === 1 && confirmando > guardado) {
@@ -317,7 +330,7 @@ const CORPO = String.raw`
     }
     console.info('Pronto: ' + lancados + ' blocos lançados.');
   } catch (e) {
-    if (!e || e.name !== PARADA) console.error('Parei por um erro inesperado: ' + erroTexto(e));
+    if (!e || e.name !== PARADA) console.error('Parei por um erro inesperado' + (ONDE === 'Início' ? '' : ' em ' + ONDE) + ': ' + erroTexto(e) + DICA);
   }
 `;
 

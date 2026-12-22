@@ -22,6 +22,7 @@ Para quem escala. Vale a partir da prévia da escala (o rascunho não exporta). 
 - Só inclui. **Nunca exclui nada.** Se aparecer uma linha em **Tirar à mão no ESE**, tire-a no ESE: a próxima diferença conta que foi tirada.
 - Antes de confirmar cada bloco, confere a tela "CONFIRMAR INCLUSÃO" com o que devia lançar. Se faltar ou sobrar alguém, não confirma, para e mostra a diferença.
 - Se o ESE demorar ou recarregar a tela, ele espera. Se uma lista ou um militar não aparecer, para dizendo o que esperava (por exemplo, "a matrícula 1000011 não foi achada no ESE").
+- Se parar com o formulário (ou a tela de confirmação) aberto, por exemplo porque uma matrícula não foi achada no ESE, **feche-o sem gravar e volte à grade de escalas** antes de colar de novo: o que já estava nele entraria outra vez. Com o formulário aberto, o script nem começa e diz isso.
 - Se parar no meio, o Console diz o bloco. Cole **o mesmo script** de novo (na aba Histórico, "Copiar o script de novo"): ele continua do bloco seguinte ao último confirmado, pelo que o navegador guardou. Se o script não viu a grade de escalas voltar depois de confirmar um bloco, ele pede que você veja no ESE se o bloco foi gravado e diga de onde seguir (a constante `COMECAR_NO_BLOCO`, no alto do script). **Gerar de novo não serve para retomar:** grava outra exportação, e a diferença não traz o que faltou.
 - O script usa a sua sessão do ESE, já aberta. Ele não lê, não copia e não guarda as senhas nem as chaves de sessão do ESE.
 

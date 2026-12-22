@@ -42,16 +42,12 @@ describe('o script do Console do ESE na tela real (6.292)', () => {
     expect(t.excluidos()).toBe(0);
   });
 
-  it('abre o formulário pelo "Adicionar Escala" da grade; com o formulário já aberto, não precisa dele; o formulário pode estar no quadro de fora', async () => {
+  it('abre o formulário pelo "Adicionar Escala" da grade; o formulário pode estar no quadro de fora', async () => {
     const dagrade = tela();
     expect(dagrade.janela.document.getElementById('iframe_sgo_escala_menu')).not.toBeNull();
     await dagrade.rodar(gerarScript([linha()], opcoes()));
     expect(dagrade.erros).toEqual([]);
     expect(dagrade.gravados).toHaveLength(1);
-    const aberto = tela({ comecaEm: 'formulario' });
-    await aberto.rodar(gerarScript([linha()], opcoes()));
-    expect(aberto.erros).toEqual([]);
-    expect(aberto.gravados).toHaveLength(1);
     const defora = tela({ formularioNoQuadroDeFora: true });
     await defora.rodar(gerarScript([linha()], opcoes()));
     expect(defora.erros).toEqual([]);
@@ -64,11 +60,37 @@ describe('o script do Console do ESE na tela real (6.292)', () => {
     expect(t.erros).toHaveLength(1);
     expect(t.erros[0]).toContain('a matrícula 1000022 não foi achada no ESE.');
     expect(t.erros[0]).toContain('Bloco 1 de 2');
+    expect(t.erros[0]).toContain('volte à grade de escalas do ESE sem gravar');
     expect(t.gravados).toEqual([]);
     expect(t.janela.localStorage.getItem(PROGRESSO)).toBeNull();
     // o segundo militar nem chegou a ser adicionado: o bloco ficou na metade, sem confirmar
     expect(t.janela.document.getElementById('iframe_sgo_escala_menu').contentDocument.getElementById('id-iframe-1').contentDocument.getElementById('adicionados').textContent).toContain('1000011');
     expect(t.janela.document.getElementById('iframe_sgo_escala_menu').contentDocument.getElementById('id-iframe-1').contentDocument.getElementById('adicionados').textContent).not.toContain('1000022');
+  });
+
+  it('com o formulário de inclusão já aberto, o script não começa: pede para fechá-lo sem gravar', async () => {
+    const t = tela({ comecaEm: 'formulario' });
+    await t.rodar(gerarScript(DOIS_BLOCOS, opcoes()));
+    expect(t.erros).toEqual(['Há um formulário de escala aberto no ESE. Feche-o sem gravar, volte à grade de escalas e cole o script de novo: o que ficou nele entraria outra vez.']);
+    expect(t.gravados).toEqual([]);
+    expect(t.janela.localStorage.getItem(CONFIRMANDO)).toBeNull();
+  });
+
+  it('colar de novo depois de parar no meio do bloco não adiciona outra vez quem já estava no formulário', async () => {
+    const t = tela({ semNoAutocompletar: ['1000022'] });
+    const script = gerarScript(DOIS_BLOCOS, opcoes());
+    await t.rodar(script);
+    expect(t.erros).toHaveLength(1);
+    // o que o script diz ao parar com o formulário aberto: voltar à grade antes de colar de novo
+    expect(t.erros[0]).toContain('Antes de colar de novo, volte à grade de escalas do ESE sem gravar');
+    const adicionados = () => t.janela.document.getElementById('iframe_sgo_escala_menu').contentDocument.getElementById('id-iframe-1').contentDocument.getElementById('adicionados').textContent;
+    expect(adicionados().match(/1000011/g)).toHaveLength(1);
+    // colado de novo com o formulário ainda aberto: não começa, e o militar continua uma vez só
+    await t.rodar(script);
+    expect(t.erros).toHaveLength(2);
+    expect(t.erros[1]).toContain('Há um formulário de escala aberto no ESE.');
+    expect(adicionados().match(/1000011/g)).toHaveLength(1);
+    expect(t.gravados).toEqual([]);
   });
 
   it('a espera tolera o quadro sem body durante o recarregamento depois de confirmar, e o quadro que some da página', async () => {
@@ -88,6 +110,8 @@ describe('o script do Console do ESE na tela real (6.292)', () => {
     expect(t.erros[0]).toContain('Bloco 1 de 2');
     expect(t.erros[0]).toContain('depois de confirmar, esperei a grade de escalas voltar e não veio (último erro:');
     expect(t.erros[0]).toContain('Veja no ESE se o bloco 1 foi gravado: se foi, mude COMECAR_NO_BLOCO para 2; se não, para 1.');
+    // depois do clique em Confirmar, a orientação é a da conferência, não a de voltar à grade sem gravar
+    expect(t.erros[0]).not.toContain('sem gravar');
     expect(t.gravados).toHaveLength(1);
     expect(t.janela.localStorage.getItem(CONFIRMANDO)).toBe('1');
     expect(t.janela.localStorage.getItem(PROGRESSO)).toBeNull();
@@ -142,7 +166,8 @@ describe('o script do Console do ESE na tela real (6.292)', () => {
   it('a opção que falta na lista para o script com a descrição e a mensagem do bloco, e nada é gravado', async () => {
     const t = tela();
     await t.rodar(gerarScript([linha({ funcao: 'CHEFE DE LINHA QUE NAO EXISTE' })], opcoes({ esperaMs: 500 })));
-    expect(t.erros).toEqual(['Bloco 1 de 1 (05/01, 1º TURNO - 08:00 às 20:00, INCÊNDIO › UNIDADE TÁTICA DE INCÊNDIO): esperei a opção "CHEFE DE LINHA QUE NAO EXISTE" na lista "Função Operacional" e não veio.']);
+    expect(t.erros).toHaveLength(1);
+    expect(t.erros[0]).toContain('Bloco 1 de 1 (05/01, 1º TURNO - 08:00 às 20:00, INCÊNDIO › UNIDADE TÁTICA DE INCÊNDIO): esperei a opção "CHEFE DE LINHA QUE NAO EXISTE" na lista "Função Operacional" e não veio.');
     expect(t.gravados).toEqual([]);
   });
 
@@ -200,6 +225,36 @@ describe('o script do Console do ESE na tela real (6.292)', () => {
     expect(t.excluidos()).toBe(0);
     expect(t.erros).toHaveLength(1);
     expect(t.erros[0]).toContain('este script nunca exclui nada no ESE');
+    expect(t.gravados).toEqual([]);
+  });
+
+  it('um "Confirmar" que a trava recusa não deixa o bloco marcado como mandado confirmar', async () => {
+    const t = tela({
+      aoDesenharAConfirmacao: (d) => {
+        // o botão certo pelo nome, mas com uma ação que remove: a trava recusa, e nada foi clicado
+        d.getElementById('b-confirmar')!.setAttribute('onclick', 'this.parentNode.removeChild(this)');
+      },
+    });
+    await t.rodar(gerarScript([linha()], opcoes()));
+    expect(t.erros).toHaveLength(1);
+    expect(t.erros[0]).toContain('este script nunca exclui nada no ESE');
+    expect(t.gravados).toEqual([]);
+    expect(t.janela.localStorage.getItem(CONFIRMANDO)).toBeNull();
+    expect(t.janela.localStorage.getItem(PROGRESSO)).toBeNull();
+  });
+
+  it('um erro inesperado no meio do bloco diz em que bloco parou', async () => {
+    const t = tela({
+      aoDesenharAConfirmacao: (d) => {
+        // a leitura do texto da tela, fora de qualquer espera, falha depois de a tela de confirmação ser reconhecida
+        let leituras = 0;
+        Object.defineProperty(d.body, 'innerText', { get() { leituras++; if (leituras > 2) throw new Error('quadro recarregou'); return d.body.textContent; } });
+      },
+    });
+    await t.rodar(gerarScript([linha()], opcoes()));
+    expect(t.erros).toHaveLength(1);
+    expect(t.erros[0]).toContain('Parei por um erro inesperado em Bloco 1 de 1 (05/01, 1º TURNO - 08:00 às 20:00, INCÊNDIO › UNIDADE TÁTICA DE INCÊNDIO): quadro recarregou');
+    expect(t.erros[0]).toContain('volte à grade de escalas do ESE sem gravar');
     expect(t.gravados).toEqual([]);
   });
 
