@@ -103,6 +103,8 @@ export function Voluntariado({ ficha, pedido }: { ficha: FichaMilitar; /** 6.272
           <Campo id="vf-processo" rotulo="Número do processo" erro={campos.voluntarioPjesProcesso}>
             <Input id="vf-processo" value={processo} maxLength={LIMITE_DO_PROCESSO} disabled={!peculio} onChange={(e) => setProcesso(e.target.value)} />
           </Campo>
+          {/* 6.295 (item 256): quem saiu mantém o processo de entrada; aqui fica o dia da saída (só enquanto a caixa registrada é "não") */}
+          {!v.pjes && v.saiuEm && <p data-saiu-em className="mt-1 text-apoio text-apagado">Saiu em {dataBr(v.saiuEm)}</p>}
         </div>
         <AcoesDoBloco salvando={salvando} sujo={sujo} aviso={aviso} rotulo="Salvar voluntariado" />
       </form>

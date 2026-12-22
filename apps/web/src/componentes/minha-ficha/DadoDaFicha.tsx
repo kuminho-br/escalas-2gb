@@ -3,6 +3,7 @@ import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { SeloQueAbre } from '@/componentes/pedido-da-ficha/SeloDoEstado';
 import { Button } from '@/componentes/ui/button';
+import { dataBr } from '@/lib/meses';
 import { campoEspera, campoPedeCiente, diaEMes, estadoDoCampo, estaVazio, nomeDoCampo, textoDoValor, valorDaFicha } from '@/lib/pedido-da-ficha';
 import { cn } from '@/lib/utils';
 
@@ -63,6 +64,13 @@ export function DadoDaFicha({ campo, ficha, doPedido, largo = false, aoCiente }:
             </>
           )}
         </span>
+        {/* 6.295 (item 256): o processo de entrada fica na ficha; de quem saiu, apagado, com o dia da saída (quem saiu antes de o dia ser gravado só tem o processo) */}
+        {campo === 'voluntarioPjes' && ficha.voluntarioPjesProcesso && (
+          <span data-processo-do-voluntariado className={cn('grid text-apoio [overflow-wrap:anywhere]', !ficha.voluntarioPjes && 'text-apagado')}>
+            <span>Processo {ficha.voluntarioPjesProcesso}</span>
+            {!ficha.voluntarioPjes && ficha.voluntarioPjesSaiuEm && <span>Saiu em {dataBr(ficha.voluntarioPjesSaiuEm)}</span>}
+          </span>
+        )}
       </dd>
     </div>
   );

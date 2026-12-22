@@ -66,6 +66,23 @@ describe('a seção Voluntariado da ficha', () => {
     expect(s.getByLabelText('Próximo mês', { selector: 'button' })).toBeInTheDocument();
   });
 
+  // 6.295 (item 256): quem saiu mantém o processo de entrada, e a seção diz o dia da saída
+  it('quem saiu do voluntariado mostra "Saiu em" com o dia, e o processo segue no campo; quem é voluntário ou nunca foi não mostra', async () => {
+    api({ ...FICHA, voluntariado: { ...SEM_VOLUNTARIADO, processo: '10/2026', saiuEm: '2026-12-20' } });
+    abrir('/militares/m1');
+    const s = await secao();
+    expect(s.getByLabelText('Número do processo')).toHaveValue('10/2026');
+    expect(s.getByText('Saiu em 20/12/2026')).toBeInTheDocument();
+    cleanup();
+    api({ ...FICHA, voluntariado: { ...SEM_VOLUNTARIADO, pjes: true, processo: '10/2026', saiuEm: null } });
+    abrir('/militares/m1');
+    expect((await secao()).queryByText(/Saiu em/)).toBeNull();
+    cleanup();
+    api();
+    abrir('/militares/m1');
+    expect((await secao()).queryByText(/Saiu em/)).toBeNull();
+  });
+
   it('a caixa saiu da Identificação (a marca de hoje mora só aqui)', async () => {
     api();
     abrir('/militares/m1');

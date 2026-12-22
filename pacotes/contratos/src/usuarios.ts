@@ -121,6 +121,9 @@ export type MinhaFicha = {
   cnh: string[];
   cnhPorHierarquia: string[];
   voluntarioPjes: boolean;
+  /** 6.295: o número do processo do voluntariado PJES e o dia em que saiu dele (aaaa-mm-dd); quem saiu mantém o processo, e a ficha o mostra apagado com "Saiu em". A API sempre manda os dois. */
+  voluntarioPjesProcesso?: string | null;
+  voluntarioPjesSaiuEm?: string | null;
   /** A função do militar, pelo nome (só para leitura); null sem função. */
   funcao: string | null;
   abonoPermanencia: boolean;

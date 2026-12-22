@@ -311,7 +311,7 @@ export type FichaMilitar = LinhaMilitar & {
    * A seção Voluntariado da ficha (6.115): a caixa "Voluntariado PJES", o número do processo e o "Conferido" (controle temporário de quem cuida do Pecúlio). `conferidoPor` é "posto e nome de guerra"
    * de quem marcou (null quando a conta dele foi apagada) e `conferidoEm`, o dia (aaaa-mm-dd, de Recife). Mudar a caixa ou o processo desmarca o "Conferido" e limpa os dois.
    */
-  voluntariado: { pjes: boolean; processo: string | null; conferido: boolean; conferidoPor: string | null; conferidoEm: string | null };
+  voluntariado: { pjes: boolean; processo: string | null; conferido: boolean; conferidoPor: string | null; conferidoEm: string | null; /** 6.295: o dia (aaaa-mm-dd, de Recife) em que o militar saiu do voluntariado PJES; null quando é voluntário, nunca foi ou saiu antes de a data ser gravada. O processo de entrada fica. */ saiuEm?: string | null };
   /** Os períodos de lotação + equipe + jornada, do mais novo para o mais velho. */
   rastreio: {
     id: string;
