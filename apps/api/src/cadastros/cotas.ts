@@ -1,7 +1,7 @@
 // Cotas das operações: por mês e por serviço (PJES ou diária), com prioridade e, opcionalmente, os dias (meta e máximo; 6.72).
 // A chave é (mês, unidade, serviço): o índice único do banco a impõe, e a API confere antes para dar a frase.
 import { naArvore } from './heranca.ts';
-import { CopiaDeCotas, Data, diaSemCota, DiasDaCota, EdicaoCota, mesParaData, mesPorExtenso, NovaCota, Mes, PedidoDeExportacaoDasCotas, type Cota, type CotasDaUnidadeAbaixo, type EscaladosNoDia, type ResultadoDaCopiaDeCotas } from 'contratos';
+import { CopiaDeCotas, Data, diaSemCota, DiasDaCota, EdicaoCota, mesParaData, mesPorExtenso, NovaCota, Mes, PedidoDeExportacaoDasCotas, type Cota, type CotasDaUnidadeAbaixo, type EscaladosNoDia } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
@@ -11,6 +11,7 @@ import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { chaveDaCotaSql, equivalentesSql } from './chave-da-cota.ts';
 import { contaDoServico, diasDasCotas, escaladosDosServicos, lerContaDasCotas } from './cota-do-servico.ts';
+import { copiarCotas, lerCopiaDeCotas } from './copia-de-cotas.ts';
 import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
 import { escaladosNoDiaDaCota, fraseDoDiaSemCotaComEscalados } from './escalados-da-cota.ts';
 import { exportarCotas } from './exportar-cotas.ts';
@@ -148,6 +149,7 @@ const MSG_SOMA_DAS_METAS = 'A soma das metas dos dias passa da cota do mês (com
 const MSG_DIA_FORA_DO_MES = 'O dia precisa ser do mês da cota.';
 const MSG_MAXIMO_MENOR = 'O máximo não pode ser menor que a meta.';
 const MSG_DIA_REPETIDO = 'Cada dia só pode aparecer uma vez na lista.';
+const MSG_COTA_NAO_COPIA = 'Esta cota não pode ser copiada: confira a lista de novo.';
 const MSG_META_COM_QUANTIDADE_ZERO = 'A cota não aceita metas: a quantidade é 0 e não veio sobra do mês anterior.';
 
 export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
@@ -339,6 +341,17 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     return c.body(null, 204);
   });
 
+  // 6.296 (item 264): o que a cópia das cotas de `de` para `para` vai fazer, antes de copiar; a tela mostra a lista e o escalante muda a quantidade ou tira a cota
+  r.get('/unidades/:u/cotas/copiar', async (c) => {
+    const u = c.req.param('u');
+    const negado = await exigirPapel(c, u, CADASTRO);
+    if (negado) return negado;
+    const de = Mes.safeParse(c.req.query('de'));
+    const para = Mes.safeParse(c.req.query('para'));
+    if (!de.success || !para.success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
+    return c.json(await lerCopiaDeCotas(dep.banco, u, de.data, para.data));
+  });
+
   r.post('/unidades/:u/cotas/copiar', async (c) => {
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
@@ -347,43 +360,10 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     if (travado) return travado;
     const corpo = await lerCorpo(c, CopiaDeCotas);
     if (!corpo.ok) return corpo.resposta;
-    const { de, para } = corpo.dados;
+    const { de, para, itens } = corpo.dados;
     try {
-      const resultado = await comUsuario(dep.banco, c.get('usuarioId'), async (tx): Promise<ResultadoDaCopiaDeCotas> => {
-        // as do mês de origem de serviço ativo, menos as que o destino já tem no mesmo serviço em vigor no mês de destino (6.178.1); os dias não vão: são datas do mês de origem. Se a origem tem
-        // duas que dão no mesmo serviço do destino (dado antigo), vai só a do serviço mais adaptado e, no empate, a de menor prioridade
-        const feito = await tx.query(
-          `with recursive cadeia (raiz, adapta_id, n) as (
-             select s.id, s.adapta_id, 0 from servico s where s.id in (select servico_id from cota where unidade_id = $1 and mes = $2::date)
-             union all
-             select k.raiz, x.adapta_id, k.n + 1 from cadeia k join servico x on x.id = k.adapta_id where k.n < 10
-           ), origem as (
-             select o.*, ${chaveDaCotaSql('o.servico_id', 'o.unidade_id', '$3::date')} as vale, (select max(k.n) from cadeia k where k.raiz = o.servico_id) as profundidade
-               from cota o join servico s on s.id = o.servico_id and s.ativo
-              where o.unidade_id = $1 and o.mes = $2::date
-           )
-           insert into cota (mes, unidade_id, servico_id, quantidade, prioridade, acumula)
-           select $3::date, o.unidade_id, o.servico_id, o.quantidade, o.prioridade,
-                  -- a opção vai junto (6.178), menos o "desligado" da migração 0097: as cotas de antes de dezembro de 2026 foram desligadas à força (esses meses não foram escalados no sistema), e a cópia
-                  -- delas nasce ligada, para a sobra do primeiro mês do sistema não se perder em silêncio
-                  case when o.mes < date '2026-12-01' then true else o.acumula end
-             from origem o
-            where not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and ${chaveDaCotaSql('x.servico_id', 'x.unidade_id', '$3::date')} = o.vale)
-              and not exists (select 1 from origem p where p.vale = o.vale and p.id <> o.id and (p.profundidade, -p.prioridade, p.id::text) > (o.profundidade, -o.prioridade, o.id::text))
-           on conflict do nothing
-           returning id`,
-          [u, mesParaData(de), mesParaData(para)],
-        );
-        // as de serviço desativado ficam de fora, e a tela precisa saber quantas (mesma condição de destino, na mesma transação)
-        const puladas = await tx.query<{ n: number }>(
-          `select count(*)::int as n
-             from cota o join servico s on s.id = o.servico_id and not s.ativo
-            where o.unidade_id = $1 and o.mes = $2::date
-              and not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and ${chaveDaCotaSql('x.servico_id', 'x.unidade_id', '$3::date')} = ${chaveDaCotaSql('o.servico_id', 'o.unidade_id', '$3::date')})`,
-          [u, mesParaData(de), mesParaData(para)],
-        );
-        return { copiados: feito.rows.length, puladas: puladas.rows[0]!.n };
-      });
+      const resultado = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => copiarCotas(tx, u, de, para, itens));
+      if (!resultado) return c.json({ erro: MSG_COTA_NAO_COPIA }, 400);
       return c.json(resultado);
     } catch (e) {
       return respostaDoErroDoBanco(c, e);
