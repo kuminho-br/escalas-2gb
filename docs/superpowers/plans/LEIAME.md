@@ -242,4 +242,5 @@
 | [2026-12-07-fase6-137-enquete-e-laboratorio.md](2026-12-07-fase6-137-enquete-e-laboratorio.md) | 6.137: os candidatos da enquete por antiguidade e a faixa do Laboratório (itens 151 e 31) | DESENVOLVIMENTO | em produção (#507) |
 | [2026-12-21-fase6-287-efetivo-do-dia-ajustes.md](2026-12-21-fase6-287-efetivo-do-dia-ajustes.md) | 6.287: o Efetivo do dia, as placas que não quebram, os atalhos do dia e o alto da tela mais enxuto (itens 245 a 248) | PLANEJAMENTO | em produção (#) |
 | [2026-12-22-fase6-293-pronto-so-no-dia-da-equipe-opcional.md](2026-12-22-fase6-293-pronto-so-no-dia-da-equipe-opcional.md) | 6.293: "Pronto só no dia da equipe" vira opção das Regras do processo | PLANEJAMENTO | em produção (#) |
+| [2026-12-22-fase6-292-script-do-ese-real.md](2026-12-22-fase6-292-script-do-ese-real.md) | 6.292: o script do ESE como a tela real pede | PLANEJAMENTO | em produção (#) |
 | [2026-11-16-roadmap-historico.md](2026-11-16-roadmap-historico.md) | O histórico do roadmap: as fases concluídas e as entregas da fase 6 já em produção | PLANEJAMENTO | em uso |
