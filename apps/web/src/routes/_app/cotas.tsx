@@ -2,8 +2,8 @@ import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { mesPorExtenso, somarMeses, type Cota, Mes } from 'contratos';
-import { Plus } from 'lucide-react';
+import { mesPorExtenso, nomeDoMes, somarMeses, type Cota, Mes } from 'contratos';
+import { Copy, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { mensagemComCampo, mensagemDe } from '@/api/cliente';
 import { atualizarCotas, consultaCotas, consultaCotasAbaixo, copiarCotas, criarCota, editarCota, removerCota } from '@/api/cotas';
@@ -136,12 +136,15 @@ function Cotas() {
         <div className="flex flex-wrap gap-2">
           {!soConsulta && (
             <>
-              <ImportarPlanilha cadastro="cotas" rotulo="as cotas" aoConcluir={() => atualizarCotas(queryClient)} />
-              <Button variant="secundario" disabled={copiando} onClick={() => void copiar()}>Copiar do mês anterior</Button>
+              <Button variant="secundario" disabled={copiando} onClick={() => void copiar()}>
+                <Copy aria-hidden />
+                {`Copiar cotas de ${nomeDoMes(anterior)}`}
+              </Button>
+              <ImportarPlanilha cadastro="cotas" rotulo="as cotas" soIcone={estreita} aoConcluir={() => atualizarCotas(queryClient)} />
             </>
           )}
           {/* quem só consulta também exporta (a planilha é de leitura) */}
-          <ExportarCotas unidadeId={eu.unidade.id} mes={mes} cotas={cotas.data} abaixo={abaixo.data} />
+          <ExportarCotas unidadeId={eu.unidade.id} mes={mes} cotas={cotas.data} abaixo={abaixo.data} soIcone={estreita} />
           {!soConsulta && (
             <Button onClick={() => setDialogo({})}>
               <Plus aria-hidden />

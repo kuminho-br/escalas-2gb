@@ -89,19 +89,37 @@ describe('cotas', () => {
     expect(await screen.findByText(/Nenhuma cota em/)).toBeInTheDocument();
   });
 
-  it('copiar do mês anterior envia de e para e mostra quantas entraram', async () => {
+  it('"Copiar cotas de <mês anterior>" envia de e para e mostra quantas entraram', async () => {
     const f = api({ 'POST /api/unidades/u-1sb/cotas/copiar': { status: 200, corpo: { copiados: 2, puladas: 0 } } });
     abrir('/cotas');
-    await userEvent.click(await screen.findByRole('button', { name: 'Copiar do mês anterior' }));
+    await userEvent.click(await screen.findByRole('button', { name: `Copiar cotas de ${nomeDoMes(anterior)}` }));
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-1sb/cotas/copiar')).toEqual({ de: anterior, para: mes }));
     expect(await screen.findByText(`2 cotas copiadas de ${mesPorExtenso(anterior)}.`)).toBeInTheDocument();
   });
 
-  it('dois cliques seguidos em "Copiar do mês anterior" mandam um pedido só; o botão fica desabilitado enquanto copia', async () => {
+  // 6.297: os dois "copiar" têm nome próprio: o do alto leva as cotas inteiras, o do calendário leva os dias de uma cota
+  it('o topo tem "Copiar cotas de <mês anterior>", e o calendário da cota tem "Copiar dias de <mês anterior>", por extenso e em minúsculas', async () => {
+    api();
+    abrir('/cotas');
+    expect(await screen.findByRole('button', { name: `Copiar cotas de ${nomeDoMes(anterior)}` })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copiar do mês anterior' })).toBeNull();
+    const calendario = await screen.findByRole('region', { name: 'Dias da cota de JES' });
+    expect(within(calendario).getByRole('button', { name: `Copiar dias de ${nomeDoMes(anterior)}` })).toBeInTheDocument();
+  });
+
+  it('quem só consulta não vê nenhum dos dois "copiar"', async () => {
+    const eu = { ...EU_EXEMPLO, papeis: [], unidades: [], unidadesSoConsulta: EU_EXEMPLO.unidades };
+    api({ '/api/eu': { status: 200, corpo: eu } });
+    abrir('/cotas');
+    await itemDe('JES');
+    expect(screen.queryByRole('button', { name: /^Copiar (cotas|dias) de/ })).toBeNull();
+  });
+
+  it('dois cliques seguidos em "Copiar cotas de <mês anterior>" mandam um pedido só; o botão fica desabilitado enquanto copia', async () => {
     const { espera, soltar } = trava();
     const f = api({ 'POST /api/unidades/u-1sb/cotas/copiar': { status: 200, corpo: { copiados: 1, puladas: 0 }, espera } });
     abrir('/cotas');
-    const botao = await screen.findByRole('button', { name: 'Copiar do mês anterior' });
+    const botao = await screen.findByRole('button', { name: `Copiar cotas de ${nomeDoMes(anterior)}` });
     fireEvent.click(botao);
     fireEvent.click(botao);
     expect(botao).toBeDisabled();
@@ -114,21 +132,21 @@ describe('cotas', () => {
   it('copiar sem nada novo explica o motivo', async () => {
     api({ 'POST /api/unidades/u-1sb/cotas/copiar': { status: 200, corpo: { copiados: 0, puladas: 0 } } });
     abrir('/cotas');
-    await userEvent.click(await screen.findByRole('button', { name: 'Copiar do mês anterior' }));
+    await userEvent.click(await screen.findByRole('button', { name: `Copiar cotas de ${nomeDoMes(anterior)}` }));
     expect(await screen.findByText(`Nenhuma cota nova: ${mesPorExtenso(anterior)} não tem cotas, ou elas já estão em ${mesPorExtenso(mes)}.`)).toBeInTheDocument();
   });
 
   it('copiar com cota de serviço desativado diz quantas ficaram de fora', async () => {
     api({ 'POST /api/unidades/u-1sb/cotas/copiar': { status: 200, corpo: { copiados: 1, puladas: 1 } } });
     abrir('/cotas');
-    await userEvent.click(await screen.findByRole('button', { name: 'Copiar do mês anterior' }));
+    await userEvent.click(await screen.findByRole('button', { name: `Copiar cotas de ${nomeDoMes(anterior)}` }));
     expect(await screen.findByText(`1 cota copiada de ${mesPorExtenso(anterior)}. 1 de serviço desativado ficou de fora.`)).toBeInTheDocument();
   });
 
   it('com várias de fora o texto vai para o plural', async () => {
     api({ 'POST /api/unidades/u-1sb/cotas/copiar': { status: 200, corpo: { copiados: 2, puladas: 2 } } });
     abrir('/cotas');
-    await userEvent.click(await screen.findByRole('button', { name: 'Copiar do mês anterior' }));
+    await userEvent.click(await screen.findByRole('button', { name: `Copiar cotas de ${nomeDoMes(anterior)}` }));
     expect(await screen.findByText(`2 cotas copiadas de ${mesPorExtenso(anterior)}. 2 de serviço desativado ficaram de fora.`)).toBeInTheDocument();
   });
 
@@ -136,7 +154,7 @@ describe('cotas', () => {
   it('copiar quando as que faltam são de serviço desativado explica o motivo e o que fazer', async () => {
     api({ 'POST /api/unidades/u-1sb/cotas/copiar': { status: 200, corpo: { copiados: 0, puladas: 2 } } });
     abrir('/cotas');
-    await userEvent.click(await screen.findByRole('button', { name: 'Copiar do mês anterior' }));
+    await userEvent.click(await screen.findByRole('button', { name: `Copiar cotas de ${nomeDoMes(anterior)}` }));
     expect(await screen.findByText('Nenhuma cota copiada: 2 de serviço desativado ficaram de fora. Reative o serviço na tela de Turnos para copiá-las.')).toBeInTheDocument();
     expect(screen.queryByText(/Nenhuma cota nova/)).toBeNull();
   });
@@ -155,7 +173,7 @@ describe('cotas', () => {
   it('com uma só de serviço desativado, o texto fica no singular', async () => {
     api({ 'POST /api/unidades/u-1sb/cotas/copiar': { status: 200, corpo: { copiados: 0, puladas: 1 } } });
     abrir('/cotas');
-    await userEvent.click(await screen.findByRole('button', { name: 'Copiar do mês anterior' }));
+    await userEvent.click(await screen.findByRole('button', { name: `Copiar cotas de ${nomeDoMes(anterior)}` }));
     expect(await screen.findByText('Nenhuma cota copiada: 1 de serviço desativado ficou de fora. Reative o serviço na tela de Turnos para copiá-la.')).toBeInTheDocument();
   });
 

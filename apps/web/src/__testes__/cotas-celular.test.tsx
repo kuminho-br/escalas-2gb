@@ -1,4 +1,4 @@
-import { nomeDoMes, type Cota } from 'contratos';
+import { nomeDoMes, somarMeses, type Cota } from 'contratos';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +14,7 @@ vi.mock('@/lib/use-largura', () => ({
 }));
 
 const mes = mesAtual();
+const anterior = somarMeses(mes, -1);
 const cota = (c: Partial<Cota>): Cota => ({
   id: 'c1', mes, servicoId: 'sv-jes', quantidade: 30, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 12, usadaPeloSeguinte: 0, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 30, ...c,
 });
@@ -111,6 +112,36 @@ describe('no celular, a lista e a cota são duas telas (6.297)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Aumentar meta do dia 9' }));
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('complementary')).toBeNull();
+  });
+});
+
+describe('os botões do alto conforme a largura (6.297)', () => {
+  it('no celular, Importar e Exportar são botões só com o ícone, com o nome para o leitor de tela; os outros seguem com texto', async () => {
+    api();
+    abrir('/cotas');
+    const importar = await screen.findByRole('button', { name: 'Importar planilha' });
+    const exportar = screen.getByRole('button', { name: 'Exportar planilha' });
+    expect(importar).toHaveTextContent('');
+    expect(exportar).toHaveTextContent('');
+    expect(screen.getByRole('button', { name: `Copiar cotas de ${nomeDoMes(anterior)}` })).toHaveTextContent(`Copiar cotas de ${nomeDoMes(anterior)}`);
+    expect(screen.getByRole('button', { name: 'Adicionar cota' })).toHaveTextContent('Adicionar cota');
+  });
+
+  it('com 1280 px, Importar e Exportar levam o texto', async () => {
+    tela.largura = 1280;
+    api();
+    abrir('/cotas');
+    expect(await screen.findByRole('button', { name: 'Importar' })).toHaveTextContent('Importar');
+    expect(screen.getByRole('button', { name: 'Exportar' })).toHaveTextContent('Exportar');
+    expect(screen.queryByRole('button', { name: 'Importar planilha' })).toBeNull();
+  });
+
+  it('o Exportar só com o ícone continua desligado sem cotas no mês, e o motivo vai no title', async () => {
+    api([]);
+    abrir('/cotas');
+    const exportar = await screen.findByRole('button', { name: 'Exportar planilha' });
+    await waitFor(() => expect(exportar).toBeDisabled());
+    expect(exportar).toHaveAttribute('title', 'Não há cotas neste mês.');
   });
 });
 

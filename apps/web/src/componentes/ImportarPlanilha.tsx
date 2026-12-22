@@ -30,7 +30,7 @@ function mensagemDaConfirmacao(e: unknown): string {
 
 /** Importar da planilha sandbox: escolher o .xlsx, ver o que vai entrar e importar. */
 /** `unidadeId`: a unidade da importação, quando não é a unidade em que as telas trabalham (o módulo Pecúlio importa pelo 2º GB). */
-export function ImportarPlanilha({ cadastro, rotulo, aoConcluir, unidadeId, destino, semSandbox, botao = 'Importar' }: { cadastro: string; rotulo: string; aoConcluir: () => void; unidadeId?: string; destino?: string; /** o cadastro não está na planilha sandbox: a tela não a menciona */ semSandbox?: boolean; botao?: string }) {
+export function ImportarPlanilha({ cadastro, rotulo, aoConcluir, unidadeId, destino, semSandbox, botao = 'Importar', soIcone = false }: { cadastro: string; rotulo: string; aoConcluir: () => void; unidadeId?: string; destino?: string; /** o cadastro não está na planilha sandbox: a tela não a menciona */ semSandbox?: boolean; botao?: string; /** o botão só com o ícone (a tela estreita, 6.297), com o nome para o leitor de tela ("Importar planilha") */ soIcone?: boolean }) {
   // a unidade em que a tela trabalha: a mesma conta do `_app` (a escolha vale por aba, então as duas leituras coincidem)
   const { data: eu } = useQuery(consultaEu);
   const [aberto, setAberto] = useState(false);
@@ -113,9 +113,9 @@ export function ImportarPlanilha({ cadastro, rotulo, aoConcluir, unidadeId, dest
   return (
     <Dialog open={aberto} onOpenChange={abrirOuFechar}>
       <DialogTrigger asChild>
-        <Button variant="secundario">
+        <Button variant="secundario" size={soIcone ? 'icon' : undefined} aria-label={soIcone ? `${botao} planilha` : undefined} title={soIcone ? `${botao} planilha` : undefined}>
           <FileUp aria-hidden />
-          {botao}
+          {!soIcone && botao}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
