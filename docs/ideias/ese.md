@@ -253,3 +253,10 @@ O script ajustado tem matrículas reais e **não vai ao repositório**. Os teste
 - o autocompletar do militar;
 - os botões "Adicionar", "Finalizar Escala" e "Confirmar";
 - o recarregamento do quadro depois de confirmar, com um intervalo sem `body`.
+
+### Decisões do usuário sobre o script (22/12/2026)
+
+13. **O modo ensaio sai.** Em seu lugar, a exportação ganha a escolha **"Lançar um dia específico"**: o escalante escolhe entre o mês inteiro e um dia só. Com um dia escolhido, o script leva só os blocos desse dia. Vale para as duas exportações, a completa e a só a diferença.
+14. **O script lança e confirma direto**, como o que funcionou. A conferência de cada bloco na tela de confirmação continua antes de cada "Confirmar".
+
+**Proposta da CONCEPÇÃO para o histórico**, a confirmar pelo plano: `ese_exportacao` ganha a coluna `dia`, nula quando a exportação cobre o mês inteiro. A diferença de cada dia é calculada contra a última exportação que cobriu aquele dia, seja do mês inteiro, seja só daquele dia. Assim, lançar o dia 1 sozinho e depois exportar "só a diferença" do mês não repete o dia 1.
