@@ -15,7 +15,7 @@
 <header class="abre">
   <p class="de-quem"><a class="voltar" href="../index.html#pedidos">Pedidos em andamento</a></p>
   <h1>Cotas: a tela refeita</h1>
-  <p>A tela Cotas passa a ter lista e detalhe lado a lado. As cotas do mês ficam à esquerda, cada uma com uma régua que mostra de uma vez o que veio do mês, a sobra do mês anterior, quem já foi escalado e as metas. A cota escolhida abre à direita, com o calendário dos dias e o painel do dia, sem janela por cima. No celular, a lista e a cota viram duas telas.</p>
+  <p>A tela Cotas passa a ter lista e detalhe lado a lado. As cotas do mês ficam à esquerda, cada uma com uma régua que mostra de uma vez o que veio do mês, a sobra do mês anterior, quem já foi escalado e as reservas. A cota escolhida abre à direita, com o calendário dos dias e o painel do dia, sem janela por cima. No celular, a lista e a cota viram duas telas.</p>
   <p class="menor">Prancha 1, de 22/12/2026, item 265 do pool da VALIDAÇÃO, com os itens 260 (quantidade 0), 263 (sem cota neste dia) e 264 (ver antes de copiar), que você já decidiu. Para a sua revisão; ainda não está no Manual. A base é a tela de hoje (cotas.tsx e CalendarioDaCota.tsx). As regras das cotas não mudam, e as cores dos serviços são as do cadastro do exemplo. Nomes e matrículas são inventados; hoje, no exemplo, é 22/12/2026.</p>
   <nav class="indice" aria-label="Nesta página"><a href="#tela">A tela</a><a href="#regua">A régua da cota</a><a href="#copiar">Os dois "copiar"</a><a href="#dia">O painel do dia</a><a href="#estados">Os outros estados</a><a href="#regras">As regras</a><a href="#revisao">Para a sua revisão</a></nav>
 </header>
@@ -23,7 +23,7 @@
 <section class="bloco largo" id="tela">
   <div class="regra">
     <h2>A tela</h2>
-    <p>Escolha uma cota na lista para abrir os dias dela. Toque num dia para ajustar a meta, o máximo ou marcar "Sem cota neste dia". Enquanto houver mudanças, a barra de baixo mostra quantas são, com "Descartar" e "Salvar os dias". Em janeiro, o mês ainda vazio, o botão "Copiar cotas de dezembro" mostra antes o que vai entrar.</p>
+    <p>Escolha uma cota na lista para abrir os dias dela. Toque num dia para ajustar a reserva, o máximo ou marcar "Sem cota neste dia". Enquanto houver mudanças, a barra de baixo mostra quantas são, com "Descartar" e "Salvar os dias". Em janeiro, o mês ainda vazio, o botão "Copiar cotas de dezembro" mostra antes o que vai entrar.</p>
     <p class="nota">Arraste o controle de largura ou escolha uma das larguras prontas. A tela se arruma pela largura da moldura, como no site. Abaixo de 760 px a lista e a cota viram duas telas.</p>
   </div>
   <div class="mf-escolhas" data-escolhas></div>
@@ -40,7 +40,7 @@
 <section class="bloco largo" id="regua">
   <div class="regra">
     <h2>A régua da cota</h2>
-    <p>Uma régua só lê a cota inteira. O comprimento é o total disponível no mês: o que veio do mês e, no fim e listrado, a sobra do mês anterior. Dentro dela, o cheio na cor do serviço é quem já foi escalado. O fio embaixo são as metas dos dias. Ao lado, em palavras, o mesmo: "26 de 26 escalados" e, quando há dias, "metas 26".</p>
+    <p>Uma régua só lê a cota inteira. O comprimento é o total disponível no mês: o que veio do mês e, no fim e listrado, a sobra do mês anterior. Dentro dela, o cheio na cor do serviço é quem já foi escalado. O fio embaixo são as reservas dos dias. Ao lado, em palavras, o mesmo: "26 de 26 escalados" e, quando há dias, "reserva de 26".</p>
   </div>
   <div class="ct-casos" data-reguas></div>
 </section>
@@ -48,7 +48,7 @@
 <section class="bloco largo" id="copiar">
   <div class="regra">
     <h2>Os dois "copiar"</h2>
-    <p>Hoje os dois botões se chamam "Copiar do mês anterior". Um copia as cotas inteiras do mês, o outro copia as metas dos dias de uma cota. Agora cada um diz o que leva e de que mês: no alto da tela, "Copiar cotas de dezembro"; no calendário de uma cota, "Copiar dias de dezembro".</p>
+    <p>Hoje os dois botões se chamam "Copiar do mês anterior". Um copia as cotas inteiras do mês, o outro copia as reservas dos dias de uma cota. Agora cada um diz o que leva e de que mês: no alto da tela, "Copiar cotas de dezembro"; no calendário de uma cota, "Copiar dias de dezembro".</p>
     <p>O das cotas inteiras (item 264) abre antes uma janela com o que vai entrar. Cada linha tem a quantidade, que se pode mudar (zero inclusive, item 260), e uma caixa para tirar a cota da cópia. A cota de serviço desativado aparece apagada, com o motivo, e não entra. O dos dias continua copiando na hora, como hoje.</p>
   </div>
   <div class="ct-lado" data-copiar></div>
@@ -57,13 +57,14 @@
 <section class="bloco largo" id="dia">
   <div class="regra">
     <h2>O painel do dia</h2>
-    <p>No computador o painel do dia fica ao lado do calendário; no celular ele sobe de baixo, sobre o calendário (nas amostras abaixo, ele aparece embaixo do mês, para o calendário ficar à vista). Tem a meta com o menos e o mais, o máximo e a caixa "Sem cota neste dia" (item 263). Com a caixa marcada, a meta e o máximo se desligam e o dia fica riscado no calendário. Se já há alguém escalado no serviço nesse dia, a caixa não marca e o painel diz quem está.</p>
+    <p>No computador o painel do dia fica ao lado do calendário; no celular ele sobe de baixo, sobre o calendário (nas amostras abaixo, ele aparece embaixo do mês, para o calendário ficar à vista). Tem a reserva com o menos e o mais, o máximo e a caixa "Sem cota neste dia" (item 263). Com a caixa marcada, a reserva e o máximo se desligam e o dia fica riscado no calendário. Se já há alguém escalado no serviço nesse dia, a caixa não marca e o painel diz quem está.</p>
   </div>
-  <p class="ct-leg-nota">A meta não aparece mais como número na célula (pedido seu de 22/12): o número do dia fica sempre no meio, do mesmo tamanho, com ou sem meta. A meta é uma marca embaixo dele, na cor do serviço, e o número dela fica no painel do dia. No alto, em "A tela", o seletor "A marca da meta" troca entre três formas:</p>
+  <p class="ct-leg-nota"><b>Reserva, e não meta (pedido seu de 22/12):</b> os militares que o dia da cota precisa ter se chamam reserva. É uma quantidade separada para o dia, e não um alvo a alcançar. Ficam "Reserva do dia" e "Máximo" no painel, "Reservas: 26 de 26" no calendário e "reserva de 26 em 13 dias" na lista. O nome muda só na tela: as regras e os dados continuam os mesmos.</p>
+  <p class="ct-leg-nota">A reserva não aparece mais como número na célula (pedido seu de 22/12): o número do dia fica sempre no meio, do mesmo tamanho, com ou sem reserva. A reserva é uma marca embaixo dele, na cor do serviço, e o número dela fica no painel do dia. No alto, em "A tela", o seletor "A marca da reserva" troca entre três formas:</p>
   <ul class="mf-lista ct-formas">
     <li><b>Traços (a sua escolha, 22/12):</b> um traço por militar, até 8. Acima de 8, um número pequeno antes de quatro traços diz quantos são, na cor do serviço: o número é pequeno e fica embaixo, longe do número do dia.</li>
     <li><b>Pontos:</b> um ponto por militar, até 10. Mais leve, mas o ponto se perde no fim de semana e no feriado, que já têm fundo.</li>
-    <li><b>Barra:</b> uma barra do tamanho da meta, comparada com a maior meta do mês. Mostra onde a meta pesa mais, mas não diz quantos são.</li>
+    <li><b>Barra:</b> uma barra do tamanho da reserva, comparada com a maior reserva do mês. Mostra onde a reserva pesa mais, mas não diz quantos são.</li>
   </ul>
   <div class="ct-casos tres" data-dias></div>
 </section>
@@ -80,12 +81,12 @@
   <div class="regra">
     <h2>As regras</h2>
     <ul class="mf-lista">
-      <li><b>Nada muda nas cotas:</b> a prioridade, a sobra (RN-143), as metas que cabem no disponível (6.259) e os dias que somem quando as metas fecham a cota (6.258) continuam como hoje. A tela só muda de desenho.</li>
+      <li><b>Nada muda nas cotas:</b> a prioridade, a sobra (RN-143), as reservas que cabem no disponível (6.259) e os dias que somem quando as reservas fecham a cota (6.258) continuam como hoje. A tela só muda de desenho.</li>
       <li><b>Sem janela por cima:</b> o calendário deixa de ser flutuante e fica no detalhe da cota. A janela só aparece para adicionar, editar, remover e copiar as cotas.</li>
-      <li><b>Uma barra para salvar:</b> as mudanças nos dias (metas, máximos e "sem cota") ficam num rascunho, com a barra de baixo. Trocar de cota ou de mês com mudanças pergunta antes, como hoje ao fechar o calendário.</li>
-      <li><b>"Sem cota neste dia":</b> o dia não conta nas metas, some da Escala do mês e do Efetivo do dia nas escalas desse serviço e não recebe ninguém, mesmo quando as metas não fecham a cota. Grava com o "Salvar os dias". O "Copiar dias de dezembro" leva também os dias sem cota.</li>
+      <li><b>Uma barra para salvar:</b> as mudanças nos dias (reservas, máximos e "sem cota") ficam num rascunho, com a barra de baixo. Trocar de cota ou de mês com mudanças pergunta antes, como hoje ao fechar o calendário.</li>
+      <li><b>"Sem cota neste dia":</b> o dia não conta nas reservas, some da Escala do mês e do Efetivo do dia nas escalas desse serviço e não recebe ninguém, mesmo quando as reservas não fecham a cota. Grava com o "Salvar os dias". O "Copiar dias de dezembro" leva também os dias sem cota.</li>
       <li><b>A recusa:</b> com gente escalada no dia, a caixa não marca. A frase diz quantos e quem: "Estão escalados neste dia em Defensoria: 2º Sgt NOVAES e Sd MACEDO. Tire-os antes de marcar sem cota."</li>
-      <li><b>Quantidade 0:</b> vale no cadastro, na cópia e na importação. Com sobra, as metas vão até a sobra. Sem sobra, a cota não aceita meta, e o calendário diz o motivo.</li>
+      <li><b>Quantidade 0:</b> vale no cadastro, na cópia e na importação. Com sobra, as reservas vão até a sobra. Sem sobra, a cota não aceita reserva, e o calendário diz o motivo.</li>
       <li><b>O destaque:</b> a cota escolhida fica marcada na lista com a borda na cor do serviço. O endereço guarda o mês e a cota, para voltar ao mesmo lugar.</li>
       <li><b>Quem só consulta</b> vê tudo, com o calendário só para ler e sem os botões de mudar. A exportação continua para todos.</li>
     </ul>
@@ -102,8 +103,9 @@
     <li><b>A janela da cópia</b> com a quantidade editável, a caixa para tirar a cota e a cota de serviço desativado apagada. Proposta da VALIDAÇÃO.</li>
     <li><b>A barra de baixo</b> com o número de mudanças, "Descartar" e "Salvar os dias". Proposta minha.</li>
     <li><b>A frase da recusa</b> com o nome de quem está escalado, e não só o número. Proposta minha, a partir da da VALIDAÇÃO.</li>
-    <li><b>O dia sem cota</b> fora das metas, sumindo sempre, e o "Copiar dias" levando os dias sem cota. Proposta da VALIDAÇÃO.</li>
-    <li><b>A marca da meta</b> na célula do dia, sem número: traços, um por militar (recomendo), pontos ou barra. Pedido seu de 22/12; a forma é proposta minha.</li>
+    <li><b>O dia sem cota</b> fora das reservas, sumindo sempre, e o "Copiar dias" levando os dias sem cota. Proposta da VALIDAÇÃO.</li>
+    <li><b>A marca da reserva</b> na célula do dia: traços, um por militar, e acima de 8 o número pequeno antes de quatro traços. Escolhido por você em 22/12.</li>
+    <li><b>"Reserva" no lugar de "meta"</b> em toda a tela. Escolhido por você em 22/12.</li>
     <li><b>Importar e Exportar</b> só com o ícone no celular. No computador continuam com o nome. Proposta minha.</li>
   </ul>
 </section>

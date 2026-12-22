@@ -55,14 +55,14 @@
   // ---------- a régua ----------
   function regua(S, c, grande) {
     var k = contas(S, c), tot = k.disp, pct = function (v) { return tot ? Math.min(100, v / tot * 100) : 0; };
-    if (!tot) return '<div class="ct-regua vazia' + (grande ? ' g' : '') + '"><span class="trilho"></span></div><p class="ct-r-txt"><b>0</b> do mês, sem sobra: a cota não aceita metas</p>';
+    if (!tot) return '<div class="ct-regua vazia' + (grande ? ' g' : '') + '"><span class="trilho"></span></div><p class="ct-r-txt"><b>0</b> do mês, sem sobra: a cota não aceita reservas</p>';
     var cheio = c.dist >= tot;
-    var r = '<div class="ct-regua' + (grande ? ' g' : '') + '" style="--cor:' + c.cor + '" role="img" aria-label="' + esc(c.dist + ' de ' + tot + ' escalados' + (k.sobra ? ', com ' + k.sobra + ' de sobra de ' + c.sobra.de : '') + (k.comMeta ? ', metas ' + k.soma : '')) + '">' +
+    var r = '<div class="ct-regua' + (grande ? ' g' : '') + '" style="--cor:' + c.cor + '" role="img" aria-label="' + esc(c.dist + ' de ' + tot + ' escalados' + (k.sobra ? ', com ' + k.sobra + ' de sobra de ' + c.sobra.de : '') + (k.comMeta ? ', reserva de ' + k.soma : '')) + '">' +
       '<span class="trilho"></span>' + (k.sobra ? '<span class="sobra" style="left:' + pct(c.q) + '%;width:' + pct(k.sobra) + '%"></span>' : '') +
       '<span class="cheio' + (cheio ? ' todo' : '') + '" style="width:' + pct(c.dist) + '%"></span>' +
       (k.comMeta ? '<span class="metas" style="width:' + pct(k.soma) + '%"></span>' : '') + '</div>';
     var txt = '<b>' + c.dist + '</b> de ' + tot + ' escalados' + (k.sobra ? '<span class="ct-sobra-txt">' + c.q + ' do mês + ' + k.sobra + ' de ' + c.sobra.de + '</span>' : '');
-    var dias = k.comMeta || k.semCota ? 'metas ' + k.soma + ' em ' + k.comMeta + (k.comMeta === 1 ? ' dia' : ' dias') + (k.semCota ? ', ' + k.semCota + ' sem cota' : '') : 'só o total, qualquer dia';
+    var dias = k.comMeta || k.semCota ? 'reserva de ' + k.soma + ' em ' + k.comMeta + (k.comMeta === 1 ? ' dia' : ' dias') + (k.semCota ? ', ' + k.semCota + ' sem cota' : '') : 'só o total, qualquer dia';
     return r + '<p class="ct-r-txt">' + txt + '<span class="ct-dias-txt">' + dias + '</span></p>';
   }
 
@@ -103,16 +103,16 @@
     if (!c) return '';
     var k = contas(S, c), so = S.travada, ant = nomeMes(anterior(S.mes));
     var dl = '<dl class="ct-num"><div><dt>Do mês</dt><dd>' + c.q + '</dd></div>' + (c.sobra ? '<div><dt>Sobra de ' + c.sobra.de + '</dt><dd>' + c.sobra.q + '</dd></div>' : '') +
-      '<div><dt>Escalados</dt><dd>' + c.dist + '<small> de ' + k.disp + '</small></dd></div><div><dt>Metas</dt><dd>' + (k.comMeta ? k.soma + '<small> em ' + k.comMeta + ' dias</small>' : '<small>só o total</small>') + '</dd></div>' +
+      '<div><dt>Escalados</dt><dd>' + c.dist + '<small> de ' + k.disp + '</small></dd></div><div><dt>Reservas</dt><dd>' + (k.comMeta ? k.soma + '<small> em ' + k.comMeta + ' dias</small>' : '<small>só o total</small>') + '</dd></div>' +
       '<div><dt>Para o mês seguinte</dt><dd><small>' + (c.acumula ? 'acumula' : 'não acumula') + '</small></dd></div></dl>';
     var volta = '<button type="button" class="ct-volta" data-a="voltar">' + I.esq + '<span>Cotas de ' + nomeMes(S.mes) + '</span></button>';
     var cab = '<header class="ct-det-cab" style="--cor:' + c.cor + '">' + volta + '<div class="ct-det-nome"><i></i><h4>' + esc(c.servico) + '</h4><span class="ct-prio-txt">prioridade ' + c.prioridade + '</span></div>' +
       (so ? '' : '<div class="ct-det-acoes"><button type="button" class="ct-b disc" data-a="editar" aria-label="Editar a cota de ' + esc(c.servico) + '">' + I.lapis + '<span>Editar</span></button><button type="button" class="ct-b disc perigo" data-a="remover" aria-label="Remover a cota de ' + esc(c.servico) + '">' + I.lixo + '<span>Remover</span></button></div>') + '</header>';
     var semMeta = k.disp === 0;
-    var cal = '<section class="ct-cal-bloco" aria-label="Dias da cota de ' + esc(c.servico) + '"><header class="ct-cal-cab"><h5>Dias da cota</h5><span class="ct-metas' + (k.soma > k.disp ? ' passou' : k.soma === k.disp && k.soma ? ' fechou' : '') + '">Metas: ' + k.soma + ' de ' + k.disp + (c.sobra ? ' (' + c.q + ' do mês + ' + c.sobra.q + ' de ' + c.sobra.de + ')' : '') + '</span>' +
+    var cal = '<section class="ct-cal-bloco" aria-label="Dias da cota de ' + esc(c.servico) + '"><header class="ct-cal-cab"><h5>Dias da cota</h5><span class="ct-metas' + (k.soma > k.disp ? ' passou' : k.soma === k.disp && k.soma ? ' fechou' : '') + '">Reservas: ' + k.soma + ' de ' + k.disp + (c.sobra ? ' (' + c.q + ' do mês + ' + c.sobra.q + ' de ' + c.sobra.de + ')' : '') + '</span>' +
       (so || semMeta ? '' : '<button type="button" class="ct-b sec peq" data-a="copiar-dias">' + I.copia + '<span>Copiar dias de ' + ant + '</span></button>') + '</header>' +
-      (semMeta ? '<p class="ct-aviso">' + I.alerta + '<span>Esta cota tem 0 do mês e nenhuma sobra de ' + ant + ': não há o que distribuir pelos dias.</span></p>' :
-        (k.comMeta || k.semCota ? '' : '<p class="ct-dica">Sem metas, a cota vale para qualquer dia do mês. Toque num dia para pôr uma meta ou tirá-lo da cota.</p>') +
+      (semMeta ? '<p class="ct-aviso">' + I.alerta + '<span>Esta cota tem 0 do mês e nenhuma sobra de ' + ant + ': não há o que reservar nos dias.</span></p>' :
+        (k.comMeta || k.semCota ? '' : '<p class="ct-dica">Sem reservas, a cota vale para qualquer dia do mês. Toque num dia para reservar militares nele ou tirá-lo da cota.</p>') +
         '<div class="ct-cal-corpo' + (S.dia ? ' com-dia' : '') + '">' + calendario(S, c, k) + (S.dia ? painelDia(S, c, k) : '') + '</div>') +
       (S.situacao ? '<p class="ct-situacao" role="status">' + S.situacao + '</p>' : '') + '</section>';
     return '<section class="ct-det" aria-label="A cota de ' + esc(c.servico) + '">' + cab + '<div class="ct-det-resumo">' + regua(S, c, true) + dl + '</div>' + cal + '</section>';
@@ -125,11 +125,11 @@
     for (var d = 1; d <= n; d++) {
       var x = k.ds[d], data = m + '-' + (d < 10 ? '0' : '') + d, f = FERIADOS[data], w = semana(m, d), fds = w === 0 || w === 6, mudou = S.rasc[c.id] && S.rasc[c.id][d];
       var meta = x && !x.sem && x.m > 0 ? x.m : 0, sem = x && x.sem;
-      var rot = 'Dia ' + d + ', ' + SEM[w] + (f ? ', feriado: ' + f : '') + (sem ? ', sem cota' : meta ? ', meta ' + meta : '');
+      var rot = 'Dia ' + d + ', ' + SEM[w] + (f ? ', feriado: ' + f : '') + (sem ? ', sem cota' : meta ? ', reserva ' + meta : '');
       cels.push('<button type="button" class="ct-dia' + (fds ? ' fds' : '') + (f ? ' feriado' : '') + (meta ? ' meta' : '') + (sem ? ' sem' : '') + (S.dia === d ? ' esc' : '') + (mudou ? ' mudou' : '') + '" data-dia="' + d + '" aria-label="' + rot + '" aria-pressed="' + (S.dia === d) + '"' + (f ? ' title="' + f + '"' : '') + '>' +
         '<span class="n">' + d + '</span>' + (meta ? marcaDaMeta(meta, maior) : '') + '</button>');
     }
-    var legenda = '<p class="ct-legenda" aria-hidden="true"><span>' + (MARCA === 'barra' ? '<span class="ct-marca barra"><i style="width:60%"></i></span>meta do dia, do tamanho da maior do mês' : marcaDaMeta(3, 3) + (MARCA === 'pontos' ? 'meta do dia, um ponto por militar' : 'meta do dia, um traço por militar')) + '</span><span><i class="ct-leg-sem"></i>sem cota</span><span><i class="ct-leg-fds"></i>fim de semana</span><span><i class="ct-leg-fer"></i>feriado</span></p>';
+    var legenda = '<p class="ct-legenda" aria-hidden="true"><span>' + (MARCA === 'barra' ? '<span class="ct-marca barra"><i style="width:60%"></i></span>reserva do dia, do tamanho da maior do mês' : marcaDaMeta(3, 3) + (MARCA === 'pontos' ? 'reserva do dia, um ponto por militar' : 'reserva do dia, um traço por militar')) + '</span><span><i class="ct-leg-sem"></i>sem cota</span><span><i class="ct-leg-fds"></i>fim de semana</span><span><i class="ct-leg-fer"></i>feriado</span></p>';
     return '<div class="ct-cal" style="--cor:' + c.cor + '"><div class="ct-sem" aria-hidden="true"><span>seg</span><span>ter</span><span>qua</span><span>qui</span><span>sex</span><span>sáb</span><span>dom</span></div><div class="ct-grade">' + cels.join('') + '</div>' + legenda + '</div>';
   }
 
@@ -138,12 +138,12 @@
     var falta = Math.max(0, k.disp - k.soma), gente = c.gente[d] || [];
     var tit = '<header><h6>' + SEM[semana(S.mes, d)].replace(/^./, function (l) { return l.toUpperCase(); }) + ', ' + d + ' de ' + nomeMes(S.mes) + '</h6><button type="button" class="ct-fecha" data-a="fecha-dia" aria-label="Fechar o dia">' + I.x + '</button></header>' +
       (f ? '<p class="ct-feriado">Feriado: ' + f + '</p>' : '') + (gente.length ? '<p class="ct-gente">Escalados neste dia: ' + gente.join(' e ') + '</p>' : '');
-    if (so) return '<aside class="ct-painel" aria-label="O dia ' + d + '">' + tit + '<p class="ct-ler">' + (x.sem ? 'Sem cota neste dia.' : x.m ? 'Meta ' + x.m + (x.max ? ', máximo ' + x.max : ', sem máximo') + '.' : 'Sem meta: o dia aceita a cota.') + '</p></aside>';
+    if (so) return '<aside class="ct-painel" aria-label="O dia ' + d + '">' + tit + '<p class="ct-ler">' + (x.sem ? 'Sem cota neste dia.' : x.m ? 'Reserva ' + x.m + (x.max ? ', máximo ' + x.max : ', sem máximo') + '.' : 'Sem reserva: o dia aceita a cota.') + '</p></aside>';
     var dis = x.sem ? ' disabled' : '';
     return '<aside class="ct-painel' + (x.sem ? ' esta-sem' : '') + '" aria-label="O dia ' + d + '">' + tit +
-      '<div class="ct-campo"><span class="ct-rot">Meta do dia</span><div class="ct-passo"><button type="button" data-a="meta-" aria-label="Diminuir a meta do dia ' + d + '"' + (dis || (x.m <= 0 ? ' disabled' : '')) + '>' + I.menos + '</button><output>' + (x.sem ? 0 : x.m) + '</output><button type="button" data-a="meta+" aria-label="Aumentar a meta do dia ' + d + '"' + (dis || (falta <= 0 ? ' disabled' : '')) + '>' + I.mais + '</button></div></div>' +
+      '<div class="ct-campo"><span class="ct-rot">Reserva do dia</span><div class="ct-passo"><button type="button" data-a="meta-" aria-label="Diminuir a reserva do dia ' + d + '"' + (dis || (x.m <= 0 ? ' disabled' : '')) + '>' + I.menos + '</button><output>' + (x.sem ? 0 : x.m) + '</output><button type="button" data-a="meta+" aria-label="Aumentar a reserva do dia ' + d + '"' + (dis || (falta <= 0 ? ' disabled' : '')) + '>' + I.mais + '</button></div></div>' +
       '<div class="ct-campo"><label class="ct-rot" for="ct-max-' + d + '">Máximo</label><input id="ct-max-' + d + '" type="number" min="1" placeholder="sem limite" value="' + (x.max || '') + '" data-a="max"' + (x.sem || !x.m ? ' disabled' : '') + '></div>' +
-      (falta <= 0 && !x.sem ? '<p class="ct-nota-dia">As metas já usam todo o disponível do mês.</p>' : '') +
+      (falta <= 0 && !x.sem ? '<p class="ct-nota-dia">As reservas já usam todo o disponível do mês.</p>' : '') +
       '<label class="ct-sem-cota"><input type="checkbox" data-a="sem"' + (x.sem ? ' checked' : '') + '><span><b>Sem cota neste dia</b><small>O dia some da Escala do mês e não recebe ninguém deste serviço.</small></span></label>' +
       (S.recusa === d ? '<p class="ct-recusa" role="alert">' + I.alerta + '<span>Estão escalados neste dia em ' + esc(c.servico) + ': ' + gente.join(' e ') + '. Tire-os antes de marcar sem cota.</span></p>' : '') + '</aside>';
   }
@@ -219,7 +219,7 @@
     if (a === 'meta-' || a === 'meta+') { x = diaAtual(S, c); x.m = Math.max(0, x.m + (a === 'meta+' ? 1 : -1)); if (!x.m) x.max = null; poe(S, c, S.dia, x); }
     if (a === 'descartar') { S.rasc = {}; S.recusa = null; }
     if (a === 'salvar') { Object.keys(S.rasc).forEach(function (id) { var cc = S.dados[S.mes].filter(function (z) { return z.id === id; })[0]; Object.keys(S.rasc[id]).forEach(function (d) { var v = S.rasc[id][d]; if (!v.m && !v.sem) delete cc.dias[d]; else cc.dias[d] = v; }); }); S.rasc = {}; avisa(S, 'Dias de ' + c.servico + ' salvos.'); }
-    if (a === 'copiar-dias') { S.situacao = 'Nenhum dia novo: os dias de ' + nomeMes(anterior(S.mes)) + ' já têm meta aqui. Na tela de verdade, o botão copia as metas e os dias sem cota de ' + nomeMes(anterior(S.mes)) + ', sem trocar os que já têm.'; }
+    if (a === 'copiar-dias') { S.situacao = 'Nenhum dia novo: os dias de ' + nomeMes(anterior(S.mes)) + ' já têm reserva aqui. Na tela de verdade, o botão copia as reservas e os dias sem cota de ' + nomeMes(anterior(S.mes)) + ', sem trocar os que já têm.'; }
     if (a === 'copiar') abreCopia(S);
     if (a === 'fecha-dlg') S.dlg = null;
     if (a === 'trocar-ok') { var f = S.dlg.depois; S.dlg = null; S.rasc = {}; f(); }
@@ -263,7 +263,7 @@
     var g = [['mes', 'Mês', [['2026-12', 'Dezembro de 2026'], ['2027-01', 'Janeiro de 2027, vazio']]], ['sit', 'Situação', [['normal', 'Normal'], ['travada', 'Travada pelo 2º GB'], ['erro', 'Não carregou']]]];
     var sit = M.erro ? 'erro' : M.travada ? 'travada' : 'normal';
     $('[data-escolhas]').innerHTML = g.map(function (gr) { return '<div class="mf-grupo" role="radiogroup" aria-label="' + gr[1] + '"><span class="rot">' + gr[1] + '</span>' + gr[2].map(function (o) { var v = gr[0] === 'mes' ? M.mes : sit; return '<button type="button" role="radio" aria-checked="' + (v === o[0]) + '" data-e="' + gr[0] + ':' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'; }).join('') +
-      '<div class="mf-grupo" role="radiogroup" aria-label="A marca da meta"><span class="rot">A marca da meta</span>' + [['tracos', 'Traços (a sua escolha)'], ['pontos', 'Pontos'], ['barra', 'Barra']].map(function (o) { return '<button type="button" role="radio" aria-checked="' + (MARCA === o[0]) + '" data-e="marca:' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="mf-grupo" role="radiogroup" aria-label="A marca da reserva"><span class="rot">A marca da reserva</span>' + [['tracos', 'Traços (a sua escolha)'], ['pontos', 'Pontos'], ['barra', 'Barra']].map(function (o) { return '<button type="button" role="radio" aria-checked="' + (MARCA === o[0]) + '" data-e="marca:' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       '<div class="mf-grupo"><span class="rot">Os dados</span><button type="button" data-e="zera:1">Recomeçar do início</button></div>';
   }
   document.addEventListener('click', function (ev) {
@@ -290,20 +290,20 @@
   var R = function (c) { return { servico: c[0], cor: c[1], prioridade: c[2], q: c[3], dist: c[4], sobra: c[5] ? { q: c[5], de: 'novembro' } : null, acumula: false, dias: c[6] || {}, gente: {}, id: c[0] }; };
   var REGUAS = [
     [R(['JES', '#6E56A8', 1, 190, 190]), 'Só o total, toda escalada: o cheio vai até o fim, e a borda da régua fica na cor do serviço.'],
-    [R(['Defensoria', '#8C4A7A', 3, 26, 18, 0, dias(DEF_DIAS, 2)]), 'Com dias: o fio de baixo são as metas, 26 em 13 dias; o cheio, quem já foi escalado.'],
-    [R(['Bioma', '#C08A1E', 4, 150, 62, 6]), 'Com sobra: o listrado do fim são os 6 de novembro, que entram no limite das metas.'],
+    [R(['Defensoria', '#8C4A7A', 3, 26, 18, 0, dias(DEF_DIAS, 2)]), 'Com dias: o fio de baixo são as reservas, 26 em 13 dias; o cheio, quem já foi escalado.'],
+    [R(['Bioma', '#C08A1E', 4, 150, 62, 6]), 'Com sobra: o listrado do fim são os 6 de novembro, que entram no limite das reservas.'],
     [R(['Operação Verão', '#D9601A', 6, 0, 2, 6]), 'Quantidade 0 (item 260): a régua é só a sobra, e a lista mostra o selo "só a sobra".'],
-    [R(['Diária da Praia', '#2B7BB9', 7, 0, 0, 0]), 'Quantidade 0 sem sobra: nada a distribuir; a linha diz o motivo.']
+    [R(['Diária da Praia', '#2B7BB9', 7, 0, 0, 0]), 'Quantidade 0 sem sobra: nada a reservar; a linha diz o motivo.']
   ];
   REGUAS.forEach(function (x) {
     $('[data-reguas]').insertAdjacentHTML('beforeend', '<figure class="ct-amostra regua"><div class="ct-amostra-moldura"><div class="ct-app pura"><ul class="ct-lista-solta"><li><div class="ct-item" style="--cor:' + x[0].cor + '"><span class="ct-prio">' + x[0].prioridade + '</span><span class="ct-nome"><i></i>' + x[0].servico + (x[0].q === 0 && x[0].sobra ? '<small class="ct-selo">só a sobra</small>' : '') + '</span>' + regua({ rasc: {} }, x[0]) + '</div></li></ul></div></div><figcaption>' + x[1] + '</figcaption></figure>');
   });
   // os dois "copiar"
   amostra('[data-copiar]', 'No alto da tela, em janeiro: "Copiar cotas de dezembro" abre a janela com o que vai entrar. A Operação Verão está com 0, e fica só com a sobra. A caixa tira a cota da cópia, e a de serviço desativado não entra.', { w: 620, mes: '2027-01', prepara: function (S) { abreCopia(S); S.dlg.linhas[5].q = 0; } });
-  amostra('[data-copiar]', 'No calendário de uma cota: "Copiar dias de novembro" copia as metas e os dias sem cota, na hora, sem trocar os dias que já têm meta.', { w: 620, sel: 'cprh', vista: 'det', prepara: function (S) { S.w = 620; } });
+  amostra('[data-copiar]', 'No calendário de uma cota: "Copiar dias de novembro" copia as reservas e os dias sem cota, na hora, sem trocar os dias que já têm reserva.', { w: 620, sel: 'cprh', vista: 'det', prepara: function (S) { S.w = 620; } });
   // o painel do dia: três estados
-  amostra('[data-dias]', 'Um dia com meta: o menos e o mais, o máximo e a caixa "Sem cota neste dia".', { w: 420, sel: 'def', vista: 'det', semFolha: true, dia: 18, prepara: function (S) { var c = cotaSel(S); poe(S, c, 18, { m: 0, max: null, sem: false }); S.rasc = {}; } });
-  amostra('[data-dias]', 'Sem cota (item 263): a meta e o máximo se desligam, e o dia aparece riscado no calendário.', { w: 420, sel: 'def', vista: 'det', semFolha: true, dia: 24, prepara: function (S) { poe(S, cotaSel(S), 24, { m: 0, max: null, sem: true }); } });
+  amostra('[data-dias]', 'Um dia com reserva: o menos e o mais, o máximo e a caixa "Sem cota neste dia".', { w: 420, sel: 'def', vista: 'det', semFolha: true, dia: 18, prepara: function (S) { var c = cotaSel(S); poe(S, c, 18, { m: 0, max: null, sem: false }); S.rasc = {}; } });
+  amostra('[data-dias]', 'Sem cota (item 263): a reserva e o máximo se desligam, e o dia aparece riscado no calendário.', { w: 420, sel: 'def', vista: 'det', semFolha: true, dia: 24, prepara: function (S) { poe(S, cotaSel(S), 24, { m: 0, max: null, sem: true }); } });
   amostra('[data-dias]', 'A recusa: com gente escalada no dia, a caixa não marca, e o painel diz quem está.', { w: 420, sel: 'def', vista: 'det', semFolha: true, dia: 3, recusa: 3 });
   // os outros estados
   amostra('[data-estados]', 'O mês sem cotas: as duas saídas, copiar do mês anterior ou começar do zero.', { w: 620, mes: '2027-01' });
