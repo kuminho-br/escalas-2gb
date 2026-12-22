@@ -94,6 +94,27 @@ describe('configurações', () => {
     expect(corpoEnviado(f, `POST ${PARAMS}`)).toMatchObject({ chave: 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', valor: '1', vigencia: proximo });
   });
 
+  // 6.293 (item 253): a regra "Pronto só no dia da equipe" (RN-167) é uma opção das Regras do processo, ligada por padrão; entra pelo catálogo, sem tela nova
+  it('mostra "Pronto só no dia da equipe" ligada e o gestor a desliga a partir de um mês', async () => {
+    const PRONTO_NO_DIA = parametro({
+      chave: 'PRONTO_SO_NO_DIA_DA_EQUIPE', rotulo: 'Pronto só no dia da equipe', tipo: 'simnao', valor: true,
+      descricao: 'Ligada, o militar do Pronto só aparece como candidato no turno do Pronto nos dias da equipe dele.',
+    });
+    const f = api({ [`GET ${PARAMS}`]: { status: 200, corpo: [...LISTA, PRONTO_NO_DIA] }, [`POST ${PARAMS}`]: { status: 201, corpo: {} } }, GESTOR);
+    abrir('/configuracoes-da-escala');
+    const linha = (await screen.findByText('Pronto só no dia da equipe')).closest('tr')!;
+    expect(within(linha).getByText(/o militar do Pronto só aparece como candidato no turno do Pronto/)).toBeInTheDocument();
+    expect(within(linha).getByText('Sim')).toBeInTheDocument();
+    expect(within(linha).getByText('padrão do sistema')).toBeInTheDocument();
+    await userEvent.click(within(linha).getByRole('button', { name: 'Mudar a partir de…' }));
+    const campo = screen.getByLabelText('Novo valor');
+    expect(campo).toHaveValue('Sim');
+    await userEvent.selectOptions(campo, 'Não');
+    const proximo = somarMeses(mesAtual(), 1);
+    await userEvent.click(screen.getByRole('button', { name: `Salvar a partir de ${mesPorExtenso(proximo)}` }));
+    expect(corpoEnviado(f, `POST ${PARAMS}`)).toMatchObject({ chave: 'PRONTO_SO_NO_DIA_DA_EQUIPE', valor: 'Não', vigencia: proximo });
+  });
+
   it('mudar a partir de envia vigencia e norma', async () => {
     const f = api({ [`POST ${PARAMS}`]: { status: 201, corpo: {} } }, GESTOR);
     abrir('/configuracoes-da-escala');
