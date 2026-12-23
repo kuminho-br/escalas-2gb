@@ -61,7 +61,7 @@ export async function planejarFusoes(c: Consulta, decisoes: Decisoes): Promise<P
   const hoje = hojeRecife();
   const idsUnidade = (await c.query<{ id: string }>('select id from unidade')).rows.map((r) => r.id);
   const rotulo = await rotulosDoBanco(c, hoje, idsUnidade);
-  const de = (id: string) => rotulo.get(id) ?? id;
+  const de = (id: string) => rotulo.get(id) ?? '(unidade sem rótulo)';
   const { id: raiz, caminho: caminhoDaRaiz } = (await c.query<{ id: string; caminho: string }>('select id, caminho::text as caminho from unidade where mae_id is null')).rows[0]!;
 
   const itens = {} as Record<Cadastro, Item[]>;
@@ -184,7 +184,13 @@ const aspas = (nome: string) => `"${nome.replace(/"/g, '""')}"`;
 const VINCULOS = new Set(['escala_servico', 'escala_guarnicao', 'composicao', 'guarnicao_funcao_ese', 'alocacao_acumulo', 'alocacao_acumulo_retirado', 'funcao_padrao_acumulo']);
 /** Na fusão de uma escala, vale a configuração do item que sobra: estas tabelas do item fundido são apagadas, e não reapontadas. */
 const CONFIGURACAO_DA_ESCALA = ['escala_guarnicao', 'escala_vinculo_versao', 'escala_servico', 'ordem_escala_versao'];
-const ORDEM_DA_EXECUCAO: Cadastro[] = ['escala', 'servico', 'guarnicao', 'funcao'];
+/** O serviço antes da escala: a fusão do serviço leva o vínculo dele para a escala fundida, e só então a alocação passa para a escala que sobra (o gatilho da alocação exige o serviço na escala). */
+const ORDEM_DA_EXECUCAO: Cadastro[] = ['servico', 'escala', 'guarnicao', 'funcao'];
+/** Tabelas de vínculo que têm valores: a linha repetida só é apagada se os valores forem os mesmos; se forem diferentes, a fusão recusa (a chave do par e as colunas de valor). */
+const COM_VALORES: Record<string, { chave: string[]; valores: string[] }> = {
+  composicao: { chave: ['guarnicao_versao_id', 'funcao_id'], valores: ['minimo', 'maximo', 'cnh_exigida'] },
+  guarnicao_funcao_ese: { chave: ['guarnicao_id', 'funcao_id'], valores: ['ese_funcao_id'] },
+};
 
 const unico = (e: unknown) => {
   const x = e as { code?: string; message?: string };
@@ -258,6 +264,17 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
       });
       if (!e2) somar(l.reap, cadastro, tabela, moveu ? 1 : 0);
       else if (unico(e2)) {
+        const regra = COM_VALORES[tabela];
+        if (regra) {
+          const outras = regra.chave.filter((k) => k !== coluna);
+          const sql = `select (${regra.valores.map((v) => `a.${aspas(v)}`).join(', ')}) is not distinct from (${regra.valores.map((v) => `b.${aspas(v)}`).join(', ')}) as igual
+                         from ${aspas(tabela)} a join ${aspas(tabela)} b on b.ctid <> a.ctid and b.${aspas(coluna)} = $2${outras.map((k) => ` and b.${aspas(k)} = a.${aspas(k)}`).join('')} where a.ctid = $1::tid`;
+          const twin = (await c.query<{ igual: boolean }>(sql, [pos, para])).rows[0];
+          if (!twin?.igual) {
+            l.recusas.push({ item, tabela, motivo: 'o item que sobra já tem um registro no mesmo lugar, mas com valores diferentes, e a fusão não escolhe por você' });
+            continue;
+          }
+        }
         await c.query(`delete from ${aspas(tabela)} where ctid = $1::tid`, [pos]);
         somar(l.apag, cadastro, tabela, 1);
       } else l.recusas.push({ item, tabela, motivo: primeiraLinha(e2) });
@@ -405,7 +422,8 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
       for (const [k, n] of l.apag) apag.set(k, (apag.get(k) ?? 0) + n);
     }
     recusas.push(...l.recusas);
-    deixaDeEstar.push(...l.deixaDeEstar);
+    // o que deixaria de estar só vale se a fusão foi feita
+    if (!l.recusas.length) deixaDeEstar.push(...l.deixaDeEstar);
   }
 
   for (const cad of ORDEM_DA_EXECUCAO) for (const f of plano.fusoes.filter((x) => x.cadastro === cad)) await fundir(f);

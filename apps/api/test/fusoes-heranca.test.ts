@@ -138,6 +138,7 @@ async function montar(): Promise<void> {
   const ordinario = await escala(raiz, 'Ordinário');
   const ordinario1 = await escala(sb1, 'Ordinário');
   await vincular(ordinario1, saldo1, apoio1);
+  await vincular(ordinario, saldo, null);
   const plantao = await escala(sb1, 'Plantão');
   await vincular(plantao, saldo, null, 1);
   await vincular(plantao, saldo1, null, 2);
@@ -354,6 +355,30 @@ describe('executarFusoes: os casos que recusam e os que seguem a adaptação', (
     // a recusa desfez a fusão inteira daquele item: a alocação do Bioma continua na PE da 3ª SB
     expect(r.alocacoes).toEqual([{ escala_id: ids.pe3 }]);
     expect(r.vinculosDaPe3).toBe(2);
+  });
+
+  it('cópia de fixo dentro de uma escala que também se funde: o serviço se junta primeiro, e a alocação passa para a escala que sobra sem recusa', async () => {
+    await executar(async ({ c, exec }) => {
+      expect(exec.recusas.filter((r) => /Ordinário/.test(r.item))).toEqual([]);
+      expect((await c.query<{ escala_id: string; servico_id: string }>("select escala_id, servico_id from alocacao where data = '2027-01-12'")).rows).toEqual([{ escala_id: ids.ordinario, servico_id: ids.saldo }]);
+      // o Saldo que a Ordinário da 1ª SB tinha é o do CBMPE, que a Ordinário de cima já tem: não "deixa de estar"
+      expect(exec.deixaDeEstar.some((d) => d.item === 'Saldo')).toBe(false);
+    }, SEM_DECISAO);
+  });
+
+  it('composição repetida com valores diferentes (mínimo 1 e 2): a fusão das funções recusa, e com os mesmos valores apaga a repetida', async () => {
+    const r = await simular(async (c) => {
+      const ronda = await inserir(c, 'guarnicao', { unidade_id: raiz, nome: 'Ronda' });
+      const v = await inserir(c, 'guarnicao_versao', { guarnicao_id: ronda, vigencia_desde: '2026-11-01', ativa: true });
+      await inserir(c, 'composicao', { guarnicao_versao_id: v, funcao_id: ids.socorrista, minimo: 1, ordem: 1 });
+      await inserir(c, 'composicao', { guarnicao_versao_id: v, funcao_id: ids.socorrista2, minimo: 2, ordem: 2 });
+      const exec = await executarFusoes(c, await planejarFusoes(c, DECISOES));
+      return { exec, ainda: (await c.query('select 1 from funcao where id = $1', [ids.socorrista2])).rows.length, linhas: (await c.query('select 1 from composicao where guarnicao_versao_id = $1', [v])).rows.length };
+    });
+    expect(r.exec.recusas.find((x) => x.tabela === 'composicao')).toMatchObject({ item: expect.stringMatching(/^SOCORRISTA/), motivo: expect.stringMatching(/valores diferentes/) });
+    // a função repetida continua, com as duas linhas da composição da Ronda
+    expect(r.ainda).toBe(1);
+    expect(r.linhas).toBe(2);
   });
 
   it('adaptacaoDoFundido: quem era adaptação do item fundido passa a ser adaptação do que sobra', async () => {
