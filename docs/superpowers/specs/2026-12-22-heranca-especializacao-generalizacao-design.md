@@ -208,11 +208,13 @@ Regra geral: cada etapa é uma ou mais entregas e deixa o sistema funcionando co
 - os nomes repetidos na mesma linha, em cada cadastro;
 - as travas de item ativas (`trava.item_id`), que somem com o bloqueio do item. Cada uma é revista na etapa 2, como as adaptações **(decisão da DOMÍNIO, a conferir)**;
 - quantos registros cada fusão reapontaria. As tabelas que apontam para cada cadastro são estas:
-  - serviço: `alocacao`, `cota`, `escala_servico`, `oficiais_mes`, `remocao` e `turno`;
-  - escala: 17 tabelas, entre elas `alocacao`, `escala_estado`, `escala_previa`, `escala_remessa`, `documento_gerado`, `marca_de_blocos` e `funcao_padrao`;
-  - guarnição: 14 tabelas;
+  - serviço: `alocacao`, `cota`, `escala_servico`, `permuta_item`, `remocao` e `turno`;
+  - escala: 15 tabelas, entre elas `alocacao`, `escala_estado`, `escala_previa`, `escala_remessa`, `documento_gerado`, `marca_de_blocos`, `funcao_padrao` e `oficiais_mes`;
+  - guarnição: 16 tabelas;
   - função: 11 tabelas;
   - equipe: `lotacao`, `equipe_desligada` e `missao`.
+
+  As contas vêm do catálogo do banco (`pg_constraint`), conferidas pela DESENVOLVIMENTO na 6.299. A lista exata de cada fusão sai do levantamento da etapa 0, e não desta seção.
 
 **Etapa 1: os campos novos, com o comportamento igual.**
 - Entram o "Serviço do rodízio" e os dois serviços do Adm (seção 7), preenchidos com o Pronto, o Expediente e o Saldo que cada unidade enxerga hoje.
@@ -230,6 +232,7 @@ Regra geral: cada etapa é uma ou mais entregas e deixa o sistema funcionando co
 A decisão fica gravada, e a etapa 3 a cumpre.
 
 **Etapa 3: as fusões.**
+- **Atenção à chave composta:** `funcao_padrao_acumulo` aponta para a escala só através da `funcao_padrao`, por uma chave composta que inclui `escala_id`. Na fusão de uma escala, atualizar `funcao_padrao.escala_id` esbarra nessa chave. A fusão precisa tratar as duas tabelas juntas: atualizar as duas na mesma transação com a chave adiada, ou recriar as linhas.
 - As cópias dos fixos se fundem nas do CBMPE, e as adaptações marcadas para fundir, nos seus originais, pelas regras de 5.8: turnos pela letra, horários conferidos e cotas somadas.
 - O que já foi publicado não muda de aparência: os PDFs guardados são cópias, e as alocações passam a apontar para o serviço do CBMPE, com o mesmo horário.
 
