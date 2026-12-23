@@ -2,15 +2,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { corLegivel } from '@/lib/cores';
 import { mesPorExtenso, nomeDoMes, somarMeses, type Cota, type DiaDaCota } from 'contratos';
 import { diaDaSemana, diasDoMes } from 'dominio';
-import { Copy } from 'lucide-react';
+import { Copy, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
-import { consultaCotas } from '@/api/cotas';
+import { consultaCotas, escaladosNoDia } from '@/api/cotas';
 import { consultaFeriados } from '@/api/feriados';
 import { PainelDoDia } from '@/componentes/cotas/PainelDoDia';
 import type { RascunhoDosDias } from '@/componentes/cotas/useRascunhoDosDias';
 import { Button } from '@/componentes/ui/button';
 import { mesmaCota } from '@/lib/cotas';
+import { fraseDoDiaSemCotaComEscalados } from '@/lib/dia-sem-cota';
 import { diaDaSemanaPorExtenso } from '@/lib/meses';
 import { cn } from '@/lib/utils';
 
@@ -30,11 +31,35 @@ export function CalendarioDaCota({ unidadeId, cota, rascunho: r, soLeitura, comF
   const [erro, setErro] = useState<string | null>(null);
   const [situacao, setSituacao] = useState<string | null>(null);
   const [copiando, setCopiando] = useState(false);
+  // "Sem cota neste dia" confere antes quem está escalado no dia: a frase da recusa (ou do erro) é do dia aberto
+  const [recusa, setRecusa] = useState<{ data: string; texto: string } | null>(null);
+  const [conferindo, setConferindo] = useState(false);
   const feriados = useQuery({ ...consultaFeriados(unidadeId, Number(cota.mes.slice(0, 4))), enabled: comFeriados });
   const feriadoDe = new Map((feriados.data ?? []).map((f) => [f.data, f.descricao]));
   const anterior = somarMeses(cota.mes, -1);
   const soma = r.lista.reduce((total, d) => total + d.minimo, 0);
   const semMetas = r.lista.length === 0;
+  // a cota sem nada a distribuir (quantidade 0 e sem sobra, item 260) não tem o que reservar; o dia sem cota continua valendo
+  const semNadaAReservar = cota.disponivel === 0;
+
+  /** Marcar confere antes quem está escalado no dia (6.296): com gente, a caixa não marca e o painel diz quem; desmarcar e o dia que já estava salvo como sem cota não conferem. */
+  async function marcarSemCota(data: string, sim: boolean) {
+    setRecusa(null);
+    if (!sim || r.eraSemCota(data) || cota.id === null) {
+      r.marcarSemCota(data, sim);
+      return;
+    }
+    setConferindo(true);
+    try {
+      const { servico, nomes } = await escaladosNoDia(cota.id, data);
+      if (nomes.length > 0) setRecusa({ data, texto: fraseDoDiaSemCotaComEscalados(servico, nomes) });
+      else r.marcarSemCota(data, true);
+    } catch (err) {
+      setRecusa({ data, texto: mensagemDe(err) });
+    } finally {
+      setConferindo(false);
+    }
+  }
 
   async function copiarDoMesAnterior() {
     setErro(null);
@@ -86,11 +111,13 @@ export function CalendarioDaCota({ unidadeId, cota, rascunho: r, soLeitura, comF
       feriado={feriadoDe.get(escolhido)}
       soLeitura={soLeitura}
       folha={estreita}
-      aoFechar={() => setEscolhido(null)}
+      recusa={recusa?.data === escolhido ? recusa.texto : null}
+      conferindo={conferindo}
+      aoFechar={() => { setEscolhido(null); setRecusa(null); }}
       aoMudarMeta={(n) => r.mudarMeta(escolhido, n)}
       aoMudarMaximo={(t) => r.mudarMaximo(escolhido, t)}
       aoSairDoMaximo={() => r.acertarMaximo(escolhido)}
-      aoMarcarSemCota={(sim) => r.marcarSemCota(escolhido, sim)}
+      aoMarcarSemCota={(sim) => void marcarSemCota(escolhido, sim)}
     />
   );
   // no celular o painel sobe de baixo (fora da grade); na tela média, embaixo do calendário; na larga, ao lado
@@ -103,14 +130,20 @@ export function CalendarioDaCota({ unidadeId, cota, rascunho: r, soLeitura, comF
         <span className={cn('mr-auto text-apoio', soma > cota.disponivel ? 'font-semibold text-pendencia' : soma === cota.disponivel && soma > 0 ? 'font-semibold text-tinta' : 'text-apagado')}>
           {`Reservas: ${soma} de ${cota.disponivel}${cota.sobra ? ` (${cota.quantidade} do mês + ${cota.sobra.quantidade} de ${nomeDoMes(cota.sobra.mes)})` : ''}`}
         </span>
-        {!soLeitura && (
+        {!soLeitura && !semNadaAReservar && (
           <Button type="button" size="sm" variant="secundario" disabled={copiando || r.salvando} onClick={() => void copiarDoMesAnterior()}>
             <Copy aria-hidden />
             {`Copiar dias de ${nomeDoMes(anterior)}`}
           </Button>
         )}
       </header>
-      {semMetas && <p className="text-apoio text-apagado">{soLeitura ? 'Sem reservas, a cota vale para qualquer dia do mês.' : 'Sem reservas, a cota vale para qualquer dia do mês. Toque num dia para reservar militares nele.'}</p>}
+      {semNadaAReservar && (
+        <p className="flex items-start gap-2.5 rounded-controle bg-pendencia-fundo px-3 py-2.5 text-apoio text-pendencia">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 flex-none" />
+          {`Esta cota tem 0 do mês e nenhuma sobra de ${nomeDoMes(anterior)}: não há o que reservar nos dias.`}
+        </p>
+      )}
+      {semMetas && !semNadaAReservar && <p className="text-apoio text-apagado">{soLeitura ? 'Sem reservas, a cota vale para qualquer dia do mês.' : 'Sem reservas, a cota vale para qualquer dia do mês. Toque num dia para reservar militares nele ou tirá-lo da cota.'}</p>}
 
       <div className={cn('grid items-start gap-3.5', ladoALado ? 'grid-cols-[minmax(0,1fr)_15.625rem]' : 'grid-cols-1')}>
         <div>
@@ -129,7 +162,7 @@ export function CalendarioDaCota({ unidadeId, cota, rascunho: r, soLeitura, comF
                   escolhido={escolhido === data}
                   mudou={r.mudou(data)}
                   estreita={estreita}
-                  aoEscolher={() => setEscolhido((atual) => (atual === data ? null : data))}
+                  aoEscolher={() => { setRecusa(null); setEscolhido((atual) => (atual === data ? null : data)); }}
                 />
               ) : (
                 <span key={`b${i}`} />

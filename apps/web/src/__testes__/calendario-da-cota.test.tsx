@@ -561,3 +561,153 @@ describe('quem só consulta vê o calendário só para ler (6.297)', () => {
     expect(within(painel(calendario, 8)).getByText('Sem reserva: o dia aceita a cota.')).toBeInTheDocument();
   });
 });
+
+// 6.297, task 6: "Sem cota neste dia" (item 263, API da 6.296) e a cota de quantidade 0 (item 260)
+describe('"Sem cota neste dia" no painel do dia (6.297, task 6)', () => {
+  const ESCALADOS = (nomes: string[]) => ({ 'GET /api/cotas/c1/escalados': { status: 200 as const, corpo: { servico: 'JES', nomes } } });
+  const caixa = (calendario: HTMLElement, n: number) => within(painel(calendario, n)).getByRole('checkbox', { name: /Sem cota neste dia/ });
+  const aberto = async (nomes: string[], dias: DiaDaCota[] = [], n = 7) => {
+    const r = await abrirCalendario(dias, ESCALADOS(nomes));
+    await userEvent.click(dia(r.calendario, n));
+    return r;
+  };
+
+  it('marcar a caixa num dia sem ninguém risca o dia, desliga a reserva e o máximo e conta como mudança', async () => {
+    const { f, calendario } = await aberto([]);
+    await userEvent.click(caixa(calendario, 7));
+    await waitFor(() => expect(dia(calendario, 7)).toHaveAccessibleName('Dia 7, quarta-feira, sem cota'));
+    expect(dia(calendario, 7).style.backgroundImage).toContain('repeating-linear-gradient');
+    expect(caixa(calendario, 7)).toBeChecked();
+    expect(within(painel(calendario, 7)).getByRole('button', { name: 'Aumentar a reserva do dia 7' })).toBeDisabled();
+    expect(within(painel(calendario, 7)).getByLabelText('Máximo do dia 7')).toBeDisabled();
+    expect(screen.getByRole('status', { name: 'Mudanças nos dias' })).toHaveTextContent('1 mudança nos dias de JES');
+    // a conferência perguntou à API quem está escalado naquele dia
+    expect(f.mock.calls.some(([e]) => urlDe(e).includes(`/api/cotas/c1/escalados?data=${ABR}-07`))).toBe(true);
+  });
+
+  it('marcar um dia que tinha reserva troca a reserva pelo sem cota; desmarcar tira o dia', async () => {
+    const { calendario } = await aberto([], [{ data: `${ABR}-07`, minimo: 3, maximo: 5 }]);
+    await userEvent.click(caixa(calendario, 7));
+    await waitFor(() => expect(dia(calendario, 7)).toHaveAccessibleName(/sem cota/));
+    expect(tracos(dia(calendario, 7))).toBe(0);
+    expect(within(calendario).getByText('Reservas: 0 de 10')).toBeInTheDocument();
+    await userEvent.click(caixa(calendario, 7));
+    expect(dia(calendario, 7)).toHaveAccessibleName('Dia 7, quarta-feira');
+  });
+
+  it('"Salvar os dias" manda o dia com meta 0 e máximo 0', async () => {
+    const { f, calendario } = await abrirCalendario([], { ...ESCALADOS([]), 'PUT /api/cotas/c1/dias': { status: 200, corpo: JES([{ data: `${ABR}-07`, minimo: 0, maximo: 0 }]) } });
+    await userEvent.click(dia(calendario, 7));
+    await userEvent.click(caixa(calendario, 7));
+    await waitFor(() => expect(dia(calendario, 7)).toHaveAccessibleName(/sem cota/));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar os dias' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/cotas/c1/dias')).toEqual({ dias: [{ data: `${ABR}-07`, minimo: 0, maximo: 0 }] }));
+  });
+
+  it('com gente escalada no dia a caixa não marca, e o painel diz quem está (dois nomes)', async () => {
+    const { calendario } = await aberto(['2º SGT NOVAES', 'SD MACEDO']);
+    await userEvent.click(caixa(calendario, 7));
+    expect(await within(painel(calendario, 7)).findByRole('alert')).toHaveTextContent('Estão escalados neste dia em JES: 2º SGT NOVAES e SD MACEDO. Tire-os antes de marcar sem cota.');
+    expect(caixa(calendario, 7)).not.toBeChecked();
+    expect(dia(calendario, 7)).not.toHaveAccessibleName(/sem cota/);
+    expect(barra()).toBeNull();
+  });
+
+  it('um escalado: a frase vai para o singular', async () => {
+    const { calendario } = await aberto(['2º SGT NOVAES']);
+    await userEvent.click(caixa(calendario, 7));
+    expect(await within(painel(calendario, 7)).findByRole('alert')).toHaveTextContent('Está escalado neste dia em JES: 2º SGT NOVAES. Tire-o antes de marcar sem cota.');
+  });
+
+  it('três escalados vão todos; mais de três: os três primeiros e "e mais N"', async () => {
+    const tres = await aberto(['A', 'B', 'C']);
+    await userEvent.click(caixa(tres.calendario, 7));
+    expect(await within(painel(tres.calendario, 7)).findByRole('alert')).toHaveTextContent('Estão escalados neste dia em JES: A, B e C. Tire-os antes de marcar sem cota.');
+  });
+
+  it('mais de três escalados: os três primeiros e "e mais N"', async () => {
+    const { calendario } = await aberto(['A', 'B', 'C', 'D', 'E']);
+    await userEvent.click(caixa(calendario, 7));
+    expect(await within(painel(calendario, 7)).findByRole('alert')).toHaveTextContent('Estão escalados neste dia em JES: A, B, C e mais 2. Tire-os antes de marcar sem cota.');
+  });
+
+  it('a frase da recusa some ao fechar o dia e ao abrir outro', async () => {
+    const { calendario } = await aberto(['A', 'B']);
+    await userEvent.click(caixa(calendario, 7));
+    await within(painel(calendario, 7)).findByRole('alert');
+    await userEvent.click(dia(calendario, 8));
+    expect(within(painel(calendario, 8)).queryByRole('alert')).toBeNull();
+    await userEvent.click(dia(calendario, 7));
+    expect(within(painel(calendario, 7)).queryByRole('alert')).toBeNull();
+  });
+
+  it('se a conferência falha, a caixa não marca e a frase do erro aparece', async () => {
+    const { calendario } = await abrirCalendario([], { 'GET /api/cotas/c1/escalados': { status: 500, corpo: { erro: 'Não deu para conferir quem está escalado.' } } });
+    await userEvent.click(dia(calendario, 7));
+    await userEvent.click(caixa(calendario, 7));
+    expect(await within(painel(calendario, 7)).findByRole('alert')).toHaveTextContent('Não deu para conferir quem está escalado.');
+    expect(caixa(calendario, 7)).not.toBeChecked();
+    expect(barra()).toBeNull();
+  });
+
+  it('o dia que já está salvo como sem cota se desmarca e se marca de novo sem nova conferência (a gente pode ter sido escalada antes da regra)', async () => {
+    const { f, calendario } = await aberto(['A'], [{ data: `${ABR}-07`, minimo: 0, maximo: 0 }]);
+    expect(caixa(calendario, 7)).toBeChecked();
+    await userEvent.click(caixa(calendario, 7));
+    expect(dia(calendario, 7)).not.toHaveAccessibleName(/sem cota/);
+    await userEvent.click(caixa(calendario, 7));
+    expect(dia(calendario, 7)).toHaveAccessibleName(/sem cota/);
+    expect(f.mock.calls.some(([e]) => urlDe(e).includes('/escalados'))).toBe(false);
+  });
+
+  it('quem só consulta lê "Sem cota neste dia." e não vê a caixa', async () => {
+    const eu = { ...EU_EXEMPLO, papeis: [], unidades: [], unidadesSoConsulta: EU_EXEMPLO.unidades };
+    api({ '/api/eu': { status: 200, corpo: eu } }, [JES([{ data: `${ABR}-07`, minimo: 0, maximo: 0 }]), PE]);
+    abrir('/cotas');
+    const calendario = await screen.findByRole('region', { name: 'Dias da cota de JES' });
+    await userEvent.click(dia(calendario, 7));
+    expect(within(painel(calendario, 7)).getByText('Sem cota neste dia.')).toBeInTheDocument();
+    expect(within(painel(calendario, 7)).queryByRole('checkbox')).toBeNull();
+  });
+
+  it('a dica passa a dizer que se pode tirar o dia da cota, e some quando já há dia sem cota', async () => {
+    const vazio = await abrirCalendario();
+    expect(within(vazio.calendario).getByText('Sem reservas, a cota vale para qualquer dia do mês. Toque num dia para reservar militares nele ou tirá-lo da cota.')).toBeInTheDocument();
+  });
+
+  it('"Copiar dias de março" leva também os dias sem cota', async () => {
+    const marco = [cota({ id: 'c-marco', mes: '2027-03', dias: [{ data: '2027-03-12', minimo: 0, maximo: 0 }, { data: '2027-03-10', minimo: 2, maximo: null }] })];
+    const f = api({}, [JES(), PE]);
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => (urlDe(entrada).includes('/cotas?mes=2027-03') ? resposta(marco) : original(entrada, init)));
+    abrir('/cotas');
+    const calendario = await screen.findByRole('region', { name: 'Dias da cota de JES' });
+    await userEvent.click(within(calendario).getByRole('button', { name: 'Copiar dias de março' }));
+    expect(await within(calendario).findByRole('status')).toHaveTextContent('2 dias copiados de março de 2027.');
+    expect(dia(calendario, 12)).toHaveAccessibleName(/sem cota/);
+    expect(dia(calendario, 10)).toHaveAccessibleName(/reserva de 2/);
+  });
+});
+
+describe('a cota de quantidade 0 no calendário (6.297, task 6)', () => {
+  const SEM_NADA = { quantidade: 0, disponivel: 0, distribuidas: 0 };
+
+  it('sem quantidade nem sobra, um aviso diz que não há o que reservar, e o "Copiar dias" some', async () => {
+    const { calendario } = await abrirCalendario([], {}, SEM_NADA);
+    expect(within(calendario).getByText('Esta cota tem 0 do mês e nenhuma sobra de março: não há o que reservar nos dias.')).toBeInTheDocument();
+    expect(within(calendario).queryByRole('button', { name: /^Copiar dias/ })).toBeNull();
+    expect(within(calendario).queryByText(/Sem reservas, a cota vale/)).toBeNull();
+  });
+
+  it('o "+" da reserva fica desligado nos dias', async () => {
+    const { calendario } = await abrirCalendario([], {}, SEM_NADA);
+    await userEvent.click(dia(calendario, 7));
+    expect(within(painel(calendario, 7)).getByRole('button', { name: 'Aumentar a reserva do dia 7' })).toBeDisabled();
+  });
+
+  it('com sobra do mês anterior a cota tem o que reservar: sem aviso', async () => {
+    const { calendario } = await abrirCalendario([], {}, { quantidade: 0, disponivel: 4, sobra: { quantidade: 4, mes: '2027-03' } });
+    expect(within(calendario).queryByText(/nenhuma sobra de/)).toBeNull();
+    expect(within(calendario).getByRole('button', { name: 'Copiar dias de março' })).toBeInTheDocument();
+  });
+});

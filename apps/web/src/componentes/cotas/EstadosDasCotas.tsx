@@ -4,7 +4,7 @@ import { Button } from '@/componentes/ui/button';
 /**
  * O mês sem cotas (6.297): quem grava tem as duas saídas, copiar as cotas do mês anterior ou começar do zero; quem só consulta lê quem as lança. `motivo` é a frase de quem não grava.
  */
-export function SemCotas({ mes, mesAnterior, motivo, copiando, aoCopiar, aoAdicionar }: { mes: string; mesAnterior: string; motivo?: string; copiando: boolean; aoCopiar: () => void; aoAdicionar: () => void }) {
+export function SemCotas({ mes, mesAnterior, motivo, aoCopiar, aoAdicionar }: { mes: string; mesAnterior: string; motivo?: string; aoCopiar: () => void; aoAdicionar: () => void }) {
   return (
     <div data-vazio className="grid justify-items-center gap-2.5 rounded-superficie border border-dashed border-encaixe bg-superficie px-5 py-14 text-center">
       <CalendarDays aria-hidden className="size-8.5 text-apagado" />
@@ -12,7 +12,7 @@ export function SemCotas({ mes, mesAnterior, motivo, copiando, aoCopiar, aoAdici
       <p className="max-w-[46ch] text-corpo text-apagado">{motivo ?? `Traga as cotas de ${mesAnterior} para conferir e ajustar, ou comece do zero.`}</p>
       {!motivo && (
         <div className="mt-1.5 flex flex-wrap justify-center gap-2">
-          <Button type="button" disabled={copiando} onClick={aoCopiar}>
+          <Button type="button" onClick={aoCopiar}>
             <Copy aria-hidden />
             {`Copiar cotas de ${mesAnterior}`}
           </Button>

@@ -118,6 +118,8 @@ export function useRascunhoDosDias(cota: Cota, unidadeId: string) {
     mudancas,
     /** este dia está diferente do salvo? */
     mudou: (data: string) => diferente(salvo[data], rascunho[data]),
+    /** este dia está salvo como sem cota? (marcá-lo de novo não confere de novo quem está escalado: a alocação pode ter vindo antes da regra) */
+    eraSemCota: (data: string) => salvo[data]?.maximo === 0,
     mudarMeta,
     mudarMaximo,
     acertarMaximo,

@@ -2,17 +2,18 @@ import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useBlocker } from '@tanstack/react-router';
-import { mesPorExtenso, nomeDoMes, somarMeses, type Cota, Mes } from 'contratos';
+import { mesPorExtenso, nomeDoMes, somarMeses, type Cota, Mes, type ResultadoDaCopiaDeCotas } from 'contratos';
 import { Copy, Plus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { mensagemComCampo, mensagemDe } from '@/api/cliente';
-import { atualizarCotas, consultaCotas, consultaCotasAbaixo, copiarCotas, criarCota, editarCota, removerCota } from '@/api/cotas';
+import { atualizarCotas, consultaCotas, consultaCotasAbaixo, criarCota, editarCota, removerCota } from '@/api/cotas';
 import { consultaServicos } from '@/api/servicos';
-import { registrarPendencia, useTrava } from '@/componentes/AlteracoesPendentes';
+import { registrarPendencia } from '@/componentes/AlteracoesPendentes';
 import { CotasDeBaixo } from '@/componentes/cotas/CotasDeBaixo';
 import { DetalheDaCota } from '@/componentes/cotas/DetalheDaCota';
 import { FalhaDeCarga, SemCotas } from '@/componentes/cotas/EstadosDasCotas';
 import { ExportarCotas } from '@/componentes/cotas/ExportarCotas';
+import { JanelaDaCopia } from '@/componentes/cotas/JanelaDaCopia';
 import { ListaDasCotas } from '@/componentes/cotas/ListaDasCotas';
 import { PerguntaDeDescarte } from '@/componentes/cotas/PerguntaDeDescarte';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
@@ -111,24 +112,18 @@ function Cotas() {
       void navigate({ search: (s) => ({ ...s, mes: m }) });
     });
 
-  const { salvando: copiando, travar } = useTrava();
-  // travada: dois cliques seguidos mandam um pedido só, e o botão fica apagado enquanto copia
-  const copiar = travar(async () => {
-    try {
-      const { copiados, puladas } = await copiarCotas(eu.unidade.id, anterior, mes);
-      atualizarCotas(queryClient);
-      const deAntes = mesPorExtenso(anterior);
-      const deFora = puladas === 1 ? '1 de serviço desativado ficou de fora' : `${puladas} de serviço desativado ficaram de fora`;
-      let texto: string;
-      if (copiados > 0) texto = `${copiados} ${copiados === 1 ? 'cota copiada' : 'cotas copiadas'} de ${deAntes}.${puladas > 0 ? ` ${deFora}.` : ''}`;
-      // só diz o que ficou de fora: o mês pode ter outras cotas que o destino já tinha, então não afirma que "todas" são de serviço desativado
-      else if (puladas > 0) texto = `Nenhuma cota copiada: ${deFora}. Reative o serviço na tela de Turnos para ${puladas === 1 ? 'copiá-la' : 'copiá-las'}.`;
-      else texto = `Nenhuma cota nova: ${deAntes} não tem cotas, ou elas já estão em ${mesPorExtenso(mes)}.`;
-      avisar({ texto });
-    } catch (err) {
-      avisar({ texto: mensagemDe(err), erro: true });
-    }
-  });
+  // "Copiar cotas de <mês anterior>" abre a janela que mostra antes o que vai entrar (6.296, item 264); a cópia é feita lá dentro
+  const [copiando, setCopiando] = useState(false);
+  function copiou({ copiados }: ResultadoDaCopiaDeCotas, desativadas: number) {
+    setCopiando(false);
+    const deAntes = mesPorExtenso(anterior);
+    const deFora = desativadas === 1 ? '1 de serviço desativado ficou de fora' : `${desativadas} de serviço desativado ficaram de fora`;
+    const texto =
+      copiados > 0
+        ? `${copiados} ${copiados === 1 ? 'cota copiada' : 'cotas copiadas'} de ${deAntes}.${desativadas > 0 ? ` ${deFora}.` : ''}`
+        : `Nenhuma cota nova: ${deAntes} não tem cotas, ou elas já estão em ${mesPorExtenso(mes)}.`;
+    avisar({ texto });
+  }
 
   async function remover(c: Cota & { id: string }) {
     if (!(await confirmar({ titulo: 'Remover a cota?', texto: `Cota de ${c.servico} de ${mesPorExtenso(mes)}.`, verbo: 'Remover', perigoso: true }))) return;
@@ -156,7 +151,7 @@ function Cotas() {
         <div className="flex flex-wrap gap-2">
           {!soConsulta && (
             <>
-              <Button variant="secundario" disabled={copiando} onClick={() => void copiar()}>
+              <Button variant="secundario" onClick={() => setCopiando(true)}>
                 <Copy aria-hidden />
                 {`Copiar cotas de ${nomeDoMes(anterior)}`}
               </Button>
@@ -182,8 +177,7 @@ function Cotas() {
             mes={mesPorExtenso(mes)}
             mesAnterior={nomeDoMes(anterior)}
             motivo={soConsulta ? (travado ? `O ${travado.rotulo} ainda não lançou as cotas deste mês.` : 'Não há cotas neste mês.') : undefined}
-            copiando={copiando}
-            aoCopiar={() => void copiar()}
+            aoCopiar={() => setCopiando(true)}
             aoAdicionar={() => setDialogo({})}
           />
         )}
@@ -219,6 +213,7 @@ function Cotas() {
         {abaixo.error && <p role="alert" className="text-alerta">{mensagemDe(abaixo.error)}</p>}
       </div>
 
+      {copiando && <JanelaDaCopia unidadeId={eu.unidade.id} de={anterior} para={mes} aoFechar={() => setCopiando(false)} aoConcluir={copiou} />}
       {dialogo && (
         <CotaDialogo
           key={dialogo.cota?.id ?? 'nova'}
@@ -306,7 +301,7 @@ function CotaDialogo({ unidadeId, mes, cota, proximaPrioridade, aoFechar }: { un
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="ct-quantidade">Quantidade</Label>
-              <Input id="ct-quantidade" type="number" min={1} max={10000} value={quantidade} onChange={(e) => setQuantidade(e.target.value)} required />
+              <Input id="ct-quantidade" type="number" min={0} max={10000} value={quantidade} onChange={(e) => setQuantidade(e.target.value)} required />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="ct-prioridade">Prioridade</Label>

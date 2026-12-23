@@ -31,6 +31,18 @@ describe('os textos iniciais da ajuda', () => {
     expect(t).toMatch(/Quem montou o baralho, ou já conduziu uma sala dele ou de uma cópia dele, não compete nele/);
   });
 
+  // 6.297: a tela Cotas refeita (lista e detalhe, reserva, dia sem cota, janela da cópia); a "meta" virou "reserva" nos textos
+  it('a ajuda de Cotas descreve a tela de hoje: reserva, dia sem cota, quantidade 0 e a cópia que mostra antes o que vai entrar', () => {
+    const t = TEXTOS_INICIAIS.cotas;
+    expect(t).toContain('"Sem cota neste dia"');
+    expect(t).toContain('"Salvar os dias"');
+    expect(t).toContain('"Copiar cotas de" (e o mês anterior) mostra antes o que vai entrar');
+    expect(t).toContain('"Copiar dias de" (e o mês anterior)');
+    expect(t).toMatch(/quantidade pode ser 0/);
+    expect(t).not.toContain('Copiar do mês anterior');
+    expect(t).not.toMatch(/\bmeta\b/i);
+  });
+
   it('nenhum texto passa de 1200 caracteres (e todos cabem no limite do banco)', () => {
     for (const chave of CHAVES_DE_AJUDA) {
       expect(TEXTOS_INICIAIS[chave].length, chave).toBeLessThanOrEqual(1200);

@@ -1,5 +1,5 @@
 import { nomeDoMes } from 'contratos';
-import { X } from 'lucide-react';
+import { TriangleAlert, X } from 'lucide-react';
 import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Contador } from '@/componentes/ui/contador';
@@ -9,20 +9,21 @@ import { diaDaSemanaPorExtenso } from '@/lib/meses';
 import { cn } from '@/lib/utils';
 import type { DiaDoRascunho } from '@/componentes/cotas/useRascunhoDosDias';
 
-/** Enquanto a 6.296 (a API do dia sem cota) não está na tela, a caixa "Sem cota neste dia" fica escondida. */
-const semCotaLigado = false;
-
 /**
  * O painel do dia (6.297): a reserva do dia com o menos e o mais, o máximo e a caixa "Sem cota neste dia". No computador fica ao lado do calendário (ou embaixo, na tela média); no celular
  * sobe de baixo como folha (`folha`). Quem só consulta lê o que está gravado. Com a caixa marcada, a reserva e o máximo se desligam. `falta` é quanto a soma das reservas ainda pode subir até a cota.
  */
-export function PainelDoDia({ data, dia, falta, feriado, soLeitura, folha, aoFechar, aoMudarMeta, aoMudarMaximo, aoSairDoMaximo, aoMarcarSemCota }: {
+export function PainelDoDia({ data, dia, falta, feriado, soLeitura, folha, recusa, conferindo, aoFechar, aoMudarMeta, aoMudarMaximo, aoSairDoMaximo, aoMarcarSemCota }: {
   data: string;
   dia: DiaDoRascunho | undefined;
   falta: number;
   feriado: string | undefined;
   soLeitura: boolean;
   folha: boolean;
+  /** a frase de quando a caixa não marcou: quem está escalado no dia (ou o erro da conferência) */
+  recusa: string | null;
+  /** a conferência de quem está escalado está em andamento */
+  conferindo: boolean;
   aoFechar: () => void;
   aoMudarMeta: (n: number) => void; // a reserva do dia
   aoMudarMaximo: (texto: string) => void;
@@ -73,15 +74,14 @@ export function PainelDoDia({ data, dia, falta, feriado, soLeitura, folha, aoFec
             />
           </div>
           {falta === 0 && !semCota && <p className="text-apoio text-pendencia">As reservas já usam todo o disponível do mês.</p>}
-          {semCotaLigado && (
-            <label className={cn('flex cursor-pointer items-start gap-2.5 rounded-controle border bg-superficie p-2.5', semCota ? 'border-tinta' : 'border-linha')}>
-              <Checkbox className="mt-0.5" checked={semCota} onChange={(e) => aoMarcarSemCota(e.target.checked)} />
-              <span className="grid gap-0.5">
-                <b className="text-corpo font-semibold">Sem cota neste dia</b>
-                <small className="text-xs text-apagado">O dia some da Escala do mês e não recebe ninguém deste serviço.</small>
-              </span>
-            </label>
-          )}
+          <label className={cn('flex cursor-pointer items-start gap-2.5 rounded-controle border bg-superficie p-2.5', semCota ? 'border-tinta' : 'border-linha')}>
+            <Checkbox className="mt-0.5" checked={semCota} disabled={conferindo} onChange={(e) => aoMarcarSemCota(e.target.checked)} />
+            <span className="grid gap-0.5">
+              <b className="text-corpo font-semibold">Sem cota neste dia</b>
+              <small className="text-xs text-apagado">O dia some da Escala do mês e não recebe ninguém deste serviço.</small>
+            </span>
+          </label>
+          {recusa && <p role="alert" className="flex items-start gap-2 rounded-controle bg-alerta-fundo p-2.5 text-apoio text-alerta"><TriangleAlert aria-hidden className="mt-0.5 size-4 flex-none" />{recusa}</p>}
         </>
       )}
     </aside>
