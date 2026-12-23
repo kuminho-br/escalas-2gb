@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaveDaLinha, diferenca, doDia, esperadoNoEse, linhaDaChave, montarLinhas, ordenarLinhas, restringirAoDia, type AlocacaoParaOEse, type LinhaDoEse } from '../src/ese.ts';
+import { chaveDaLinha, diferenca, doRecorte, esperadoNoEse, linhaDaChave, montarLinhas, noRecorte, ordenarLinhas, recortesSeCruzam, restringirAoRecorte, type AlocacaoParaOEse, type LinhaDoEse } from '../src/ese.ts';
 
 // 6.264.2: as regras puras da exportação para o ESE (o que vai, o que fica de fora, a diferença contra a última exportação). Dados fictícios.
 const completa = (id: string, extra: Partial<AlocacaoParaOEse> = {}): AlocacaoParaOEse => ({
@@ -66,26 +66,27 @@ describe('o esperado no ESE e a diferença', () => {
   const d = linha({ matricula: '1000044' });
 
   it('a completa começa do zero com as suas linhas a incluir', () => {
-    expect([...esperadoNoEse([{ tipo: 'completa', dia: null, incluir: [a, b], tirar: [] }])].sort()).toEqual([chaveDaLinha(a), chaveDaLinha(b)].sort());
+    expect([...esperadoNoEse([{ tipo: 'completa', recorte: null, incluir: [a, b], tirar: [] }])].sort()).toEqual([chaveDaLinha(a), chaveDaLinha(b)].sort());
   });
 
   it('a diferença soma as suas linhas a incluir e tira as suas a tirar do que havia', () => {
-    const esperado = esperadoNoEse([{ tipo: 'completa', dia: null, incluir: [a, b], tirar: [] }, { tipo: 'diferenca', dia: null, incluir: [c], tirar: [a] }]);
+    const esperado = esperadoNoEse([{ tipo: 'completa', recorte: null, incluir: [a, b], tirar: [] }, { tipo: 'diferenca', recorte: null, incluir: [c], tirar: [a] }]);
     expect(esperado).toEqual(new Set([chaveDaLinha(b), chaveDaLinha(c)]));
   });
 
   it('completa → diferença → completa → diferença: a segunda completa recomeça do zero', () => {
     const esperado = esperadoNoEse([
-      { tipo: 'completa', dia: null, incluir: [a, b], tirar: [] },
-      { tipo: 'diferenca', dia: null, incluir: [c], tirar: [a] },
-      { tipo: 'completa', dia: null, incluir: [b, c, d], tirar: [] },
-      { tipo: 'diferenca', dia: null, incluir: [], tirar: [b] },
+      { tipo: 'completa', recorte: null, incluir: [a, b], tirar: [] },
+      { tipo: 'diferenca', recorte: null, incluir: [c], tirar: [a] },
+      { tipo: 'completa', recorte: null, incluir: [b, c, d], tirar: [] },
+      { tipo: 'diferenca', recorte: null, incluir: [], tirar: [b] },
     ]);
     expect(esperado).toEqual(new Set([chaveDaLinha(c), chaveDaLinha(d)]));
   });
 
   // 6.292: o recorte por dia. A coluna `dia` do histórico é nula quando a exportação cobriu o mês inteiro
-  describe('por dia (6.292)', () => {
+  describe('por dia (6.292, hoje o intervalo de um dia só)', () => {
+    const DIA5 = { de: '2027-01-05', ate: '2027-01-05' };
     const doDia5 = (extra: Partial<LinhaDoEse> = {}) => linha({ dia: '2027-01-05', ...extra });
     const doDia6 = (extra: Partial<LinhaDoEse> = {}) => linha({ dia: '2027-01-06', ...extra });
     const A = doDia5({ matricula: '1000011' });
@@ -94,50 +95,110 @@ describe('o esperado no ESE e a diferença', () => {
 
     it('a completa de um dia recomeça só aquele dia', () => {
       const esperado = esperadoNoEse([
-        { tipo: 'completa', dia: null, incluir: [A, B], tirar: [] },
-        { tipo: 'completa', dia: '2027-01-05', incluir: [C], tirar: [] },
+        { tipo: 'completa', recorte: null, incluir: [A, B], tirar: [] },
+        { tipo: 'completa', recorte: { de: '2027-01-05', ate: '2027-01-05' }, incluir: [C], tirar: [] },
       ]);
       expect(esperado).toEqual(new Set([chaveDaLinha(B), chaveDaLinha(C)]));
     });
 
     it('a completa do mês recomeça todos os dias', () => {
       const esperado = esperadoNoEse([
-        { tipo: 'completa', dia: '2027-01-05', incluir: [A], tirar: [] },
-        { tipo: 'completa', dia: null, incluir: [B], tirar: [] },
+        { tipo: 'completa', recorte: { de: '2027-01-05', ate: '2027-01-05' }, incluir: [A], tirar: [] },
+        { tipo: 'completa', recorte: null, incluir: [B], tirar: [] },
       ]);
       expect(esperado).toEqual(new Set([chaveDaLinha(B)]));
     });
 
     it('a diferença de um dia soma e tira as suas linhas sem tocar nos outros dias', () => {
       const esperado = esperadoNoEse([
-        { tipo: 'completa', dia: null, incluir: [A, B], tirar: [] },
-        { tipo: 'diferenca', dia: '2027-01-05', incluir: [C], tirar: [A] },
+        { tipo: 'completa', recorte: null, incluir: [A, B], tirar: [] },
+        { tipo: 'diferenca', recorte: { de: '2027-01-05', ate: '2027-01-05' }, incluir: [C], tirar: [A] },
       ]);
       expect(esperado).toEqual(new Set([chaveDaLinha(B), chaveDaLinha(C)]));
     });
 
     it('a diferença do mês depois de lançar um dia só não repete o dia', () => {
-      const esperado = esperadoNoEse([{ tipo: 'completa', dia: '2027-01-05', incluir: [A], tirar: [] }]);
+      const esperado = esperadoNoEse([{ tipo: 'completa', recorte: { de: '2027-01-05', ate: '2027-01-05' }, incluir: [A], tirar: [] }]);
       expect(diferenca(esperado, [A, B])).toEqual({ incluir: [B], tirar: [] });
     });
 
     it('a diferença de um dia compara só aquele dia', () => {
-      const esperado = esperadoNoEse([{ tipo: 'completa', dia: null, incluir: [A, B], tirar: [] }]);
+      const esperado = esperadoNoEse([{ tipo: 'completa', recorte: null, incluir: [A, B], tirar: [] }]);
       const A2 = doDia5({ matricula: '1000044' });
-      const doDia5Atual = doDia([A2, B], '2027-01-05');
+      const doDia5Atual = doRecorte([A2, B], DIA5);
       expect(doDia5Atual).toEqual([A2]);
-      const r = diferenca(restringirAoDia(esperado, '2027-01-05'), doDia5Atual);
+      const r = diferenca(restringirAoRecorte(esperado, DIA5), doDia5Atual);
       expect(r).toEqual({ incluir: [A2], tirar: [A] });
     });
 
-    it('doDia: com null devolve todas as linhas; com um dia, só as dele', () => {
-      expect(doDia([A, B, C], null)).toEqual([A, B, C]);
-      expect(doDia([A, B, C], '2027-01-05')).toEqual([A, C]);
-      expect(doDia([A, B, C], '2027-01-09')).toEqual([]);
+    it('doRecorte: com null devolve todas as linhas; com um dia, só as dele', () => {
+      expect(doRecorte([A, B, C], null)).toEqual([A, B, C]);
+      expect(doRecorte([A, B, C], DIA5)).toEqual([A, C]);
+      expect(doRecorte([A, B, C], { de: '2027-01-09', ate: '2027-01-09' })).toEqual([]);
     });
 
-    it('restringirAoDia guarda só as chaves do dia', () => {
-      expect(restringirAoDia(new Set([chaveDaLinha(A), chaveDaLinha(B), chaveDaLinha(C)]), '2027-01-06')).toEqual(new Set([chaveDaLinha(B)]));
+    it('restringirAoRecorte guarda só as chaves do dia', () => {
+      expect(restringirAoRecorte(new Set([chaveDaLinha(A), chaveDaLinha(B), chaveDaLinha(C)]), { de: '2027-01-06', ate: '2027-01-06' })).toEqual(new Set([chaveDaLinha(B)]));
+    });
+  });
+
+  // 6.302: o recorte é um intervalo de dias (de... até); um dia só é de = até
+  describe('por intervalo (6.302)', () => {
+    const dia = (n: number, extra: Partial<LinhaDoEse> = {}) => linha({ dia: `2027-01-${String(n).padStart(2, '0')}`, ...extra });
+    const L5 = dia(5, { matricula: '1000011' });
+    const L10 = dia(10, { matricula: '1000022' });
+    const L13 = dia(13, { matricula: '1000033' });
+    const L20 = dia(20, { matricula: '1000044' });
+    const R_5_12 = { de: '2027-01-05', ate: '2027-01-12' };
+    const R_10_15 = { de: '2027-01-10', ate: '2027-01-15' };
+
+    it('a completa de 05 a 12 tira do esperado só as chaves de 05 a 12', () => {
+      const novoDia8 = dia(8, { matricula: '1000055' });
+      const esperado = esperadoNoEse([
+        { tipo: 'completa', recorte: null, incluir: [L5, L10, L13, L20], tirar: [] },
+        { tipo: 'completa', recorte: R_5_12, incluir: [novoDia8], tirar: [] },
+      ]);
+      expect(esperado).toEqual(new Set([chaveDaLinha(novoDia8), chaveDaLinha(L13), chaveDaLinha(L20)]));
+    });
+
+    it('a diferença de 10 a 15 compara só esses dias', () => {
+      const esperado = esperadoNoEse([{ tipo: 'completa', recorte: null, incluir: [L5, L10, L13, L20], tirar: [] }]);
+      const novo12 = dia(12, { matricula: '1000066' });
+      const r = diferenca(restringirAoRecorte(esperado, R_10_15), doRecorte([L10, novo12, L5], R_10_15));
+      expect(r).toEqual({ incluir: [novo12], tirar: [L13] });
+    });
+
+    it('intervalos que se cruzam: a completa de 05 a 12 depois da diferença de 10 a 15 recomeça só 05 a 12', () => {
+      const L14 = dia(14, { matricula: '1000077' });
+      const esperado = esperadoNoEse([
+        { tipo: 'diferenca', recorte: R_10_15, incluir: [L10, L13, L14], tirar: [] },
+        { tipo: 'completa', recorte: R_5_12, incluir: [L5], tirar: [] },
+      ]);
+      expect(esperado).toEqual(new Set([chaveDaLinha(L5), chaveDaLinha(L13), chaveDaLinha(L14)]));
+    });
+
+    it('com de = ate o resultado é o do dia só', () => {
+      const um = { de: '2027-01-05', ate: '2027-01-05' };
+      const esperado = esperadoNoEse([
+        { tipo: 'completa', recorte: null, incluir: [L5, L10], tirar: [] },
+        { tipo: 'completa', recorte: um, incluir: [dia(5, { matricula: '1000088' })], tirar: [] },
+      ]);
+      expect(esperado).toEqual(new Set([chaveDaLinha(L10), chaveDaLinha(dia(5, { matricula: '1000088' }))]));
+    });
+
+    it('noRecorte vale nas pontas', () => {
+      expect(noRecorte('2027-01-05', R_5_12)).toBe(true);
+      expect(noRecorte('2027-01-12', R_5_12)).toBe(true);
+      expect(noRecorte('2027-01-13', R_5_12)).toBe(false);
+      expect(noRecorte('2027-01-04', R_5_12)).toBe(false);
+    });
+
+    it('recortesSeCruzam', () => {
+      expect(recortesSeCruzam(R_5_12, { de: '2027-01-12', ate: '2027-01-20' })).toBe(true);
+      expect(recortesSeCruzam(R_5_12, { de: '2027-01-13', ate: '2027-01-20' })).toBe(false);
+      expect(recortesSeCruzam(null, R_5_12)).toBe(true);
+      expect(recortesSeCruzam(R_5_12, null)).toBe(true);
+      expect(recortesSeCruzam(null, null)).toBe(true);
     });
   });
 

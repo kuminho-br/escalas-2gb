@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { ConferenciaDoEse, EdicaoItemDoEse, EquivalenciaDaUnidadeNaTela, ExportacaoDoEse, FichaGuarnicao, ItemDoEse, ItemDoHistoricoDoEse, NovoItemDoEse, Servico, TipoDeExportacaoDoEse } from 'contratos';
+import type { ConferenciaDoEse, EdicaoItemDoEse, EquivalenciaDaUnidadeNaTela, ExportacaoDoEse, FichaGuarnicao, ItemDoEse, ItemDoHistoricoDoEse, NovoItemDoEse, RecorteDoEse, Servico, TipoDeExportacaoDoEse } from 'contratos';
 import { pedir } from './cliente';
 
 /** O catálogo do ESE (6.264.1): todos os itens, os desativados também. Todo nível de acesso lê; a tela do catálogo filtra o que mostra. */
@@ -26,11 +26,11 @@ export function atualizarEquivalenciasDoEse(queryClient: QueryClient) {
 // ---- 6.264.2: a exportação da escala para o ESE ----
 // A escala do mês é da escala, da unidade e do mês: toda chamada leva a unidade de trabalho em `?unidade=`, e a chave do cache também.
 
-/** A conferência antes de gerar o script: nunca fica em cache (o que se marcou nos cadastros muda o resultado). `dia` nulo é o mês inteiro. */
-export const consultaConferenciaDoEse = (escalaId: string, unidadeId: string, mes: string, tipo: TipoDeExportacaoDoEse, dia: string | null) =>
+/** A conferência antes de gerar o script: nunca fica em cache (o que se marcou nos cadastros muda o resultado). `recorte` nulo é o mês inteiro (6.302: os dias vão em `?de=&ate=`). */
+export const consultaConferenciaDoEse = (escalaId: string, unidadeId: string, mes: string, tipo: TipoDeExportacaoDoEse, recorte: RecorteDoEse | null) =>
   queryOptions({
-    queryKey: ['ese-exportacao', 'conferencia', escalaId, unidadeId, mes, tipo, dia],
-    queryFn: () => pedir<ConferenciaDoEse>('GET', `/api/escalas/${escalaId}/mes/${mes}/ese/conferencia?unidade=${unidadeId}&tipo=${tipo}${dia ? `&dia=${dia}` : ''}`),
+    queryKey: ['ese-exportacao', 'conferencia', escalaId, unidadeId, mes, tipo, recorte?.de ?? null, recorte?.ate ?? null],
+    queryFn: () => pedir<ConferenciaDoEse>('GET', `/api/escalas/${escalaId}/mes/${mes}/ese/conferencia?unidade=${unidadeId}&tipo=${tipo}${recorte ? `&de=${recorte.de}&ate=${recorte.ate}` : ''}`),
     staleTime: 0,
     gcTime: 0,
     retry: false,
@@ -43,8 +43,8 @@ export const consultaHistoricoDoEse = (escalaId: string, unidadeId: string, mes:
     staleTime: 0,
   });
 
-/** Gera o script: grava a exportação (é uma gravação de verdade, com histórico) e devolve o script e as linhas. `dia` nulo lança o mês inteiro. Depois, o histórico e a conferência voltam a buscar. */
-export async function gerarExportacaoDoEse(queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string, d: { tipo: TipoDeExportacaoDoEse; dia: string | null }): Promise<ExportacaoDoEse> {
+/** Gera o script: grava a exportação (é uma gravação de verdade, com histórico) e devolve o script e as linhas. `de` e `ate` nulos lançam o mês inteiro. Depois, o histórico e a conferência voltam a buscar. */
+export async function gerarExportacaoDoEse(queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string, d: { tipo: TipoDeExportacaoDoEse; de: string | null; ate: string | null }): Promise<ExportacaoDoEse> {
   const r = await pedir<ExportacaoDoEse>('POST', `/api/escalas/${escalaId}/mes/${mes}/ese/exportacoes?unidade=${unidadeId}`, d);
   void queryClient.invalidateQueries({ queryKey: ['ese-exportacao'] });
   return r;

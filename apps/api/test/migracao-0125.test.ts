@@ -10,7 +10,7 @@ let api: ApiDeTeste;
 let escala: string;
 const sql = () => readFileSync(join(PASTA_MIGRACOES, '0125_exportacao_do_ese_por_dia.sql'), 'utf8');
 const exportacao = (mes: string, dia: string | null) =>
-  inserir(api.banco, 'ese_exportacao', { escala_id: escala, unidade_id: api.ids.secao, mes, tipo: 'completa', estado_da_escala: 'previa', feita_por: api.usuarios.escalante, incluir: 1, tirar: 0, dia });
+  inserir(api.banco, 'ese_exportacao', { escala_id: escala, unidade_id: api.ids.secao, mes, tipo: 'completa', estado_da_escala: 'previa', feita_por: api.usuarios.escalante, incluir: 1, tirar: 0, dia, ate: dia });  // 6.302: a 0129 exige `ate` junto com `dia`
 
 beforeAll(async () => {
   api = await montarApi();
