@@ -160,7 +160,7 @@ describe('a janela "Copiar cotas de <mês>" (6.297, task 6)', () => {
     api({}, []);
     abrir('/cotas');
     const janela = await abrirJanela();
-    expect(await within(janela).findByText(`${mesPorExtenso(anterior)} não tem cotas, ou todas já estão em ${mesPorExtenso(mes)}.`)).toBeInTheDocument();
+    expect(await within(janela).findByText(`${mesPorExtenso(anterior)} não tem cotas.`)).toBeInTheDocument();
     expect(botaoDeCopiar(janela)).toBeDisabled();
   });
 
@@ -169,7 +169,8 @@ describe('a janela "Copiar cotas de <mês>" (6.297, task 6)', () => {
     abrir('/cotas');
     const janela = await abrirJanela();
     expect(await within(janela).findByRole('alert')).toHaveTextContent('Não deu para ler as cotas do mês.');
-    expect(botaoDeCopiar(janela)).toBeDisabled();
+    // com a leitura falha o botão não finge que sabe o que há para copiar
+    expect(within(janela).getByRole('button', { name: 'Copiar' })).toBeDisabled();
   });
 
   it('abrir de novo lê de novo: o que mudou no meio aparece', async () => {

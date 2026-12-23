@@ -61,7 +61,7 @@ export function JanelaDaCopia({ unidadeId, de, para, aoFechar, aoConcluir }: { u
         </DialogHeader>
         {leitura.isPending && <Espera />}
         {leitura.error && <p role="alert" className="text-corpo text-alerta">{mensagemDe(leitura.error)}</p>}
-        {leitura.data && linhas.length === 0 && <p className="py-4 text-center text-corpo text-apagado">{`${mesPorExtenso(de)} não tem cotas, ou todas já estão em ${mesPorExtenso(para)}.`}</p>}
+        {leitura.data && linhas.length === 0 && <p className="py-4 text-center text-corpo text-apagado">{`${mesPorExtenso(de)} não tem cotas.`}</p>}
         {linhas.length > 0 && (
           <ul className="grid max-h-[50dvh] gap-0 overflow-y-auto rounded-controle border border-linha">
             {linhas.map((i) => (
@@ -73,7 +73,7 @@ export function JanelaDaCopia({ unidadeId, de, para, aoFechar, aoConcluir }: { u
         <DialogFooter>
           <Button type="button" variant="discreto" onClick={aoFechar} disabled={salvando}>Cancelar</Button>
           <Button type="button" disabled={!valido || salvando} onClick={() => void copiar()}>
-            {marcadas.length === 0 ? 'Nada para copiar' : `Copiar ${marcadas.length} ${marcadas.length === 1 ? 'cota' : 'cotas'}`}
+            {!leitura.data ? 'Copiar' : marcadas.length === 0 ? 'Nada para copiar' : `Copiar ${marcadas.length} ${marcadas.length === 1 ? 'cota' : 'cotas'}`}
           </Button>
         </DialogFooter>
       </DialogContent>
