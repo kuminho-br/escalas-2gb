@@ -1,7 +1,7 @@
 // O Painel do mês (6.139): as horas lançadas no mês de uma unidade, por dia de serviço, por serviço, por modelo de guarnição e por cota.
 // Conta o que a Grade conta: o que a unidade lançou nas escalas dela (e, com as subordinadas, o que as de baixo lançaram); o removido já não existe; a permuta autorizada trocou o militar da
 // alocação, então vale quem faz. Uma consulta só, agrupada no banco; as somas por dia saem daqui.
-import { diaSemCota, ehExpediente, ESTADOS_DO_PAINEL, mesParaData, type CotaDoPainel, type EstadoDaEscala, type EstadoDoPainel, type FuncaoDoPainel, type GuarnicaoDoPainel, type PainelDoMes, type ServicoDoPainel } from 'contratos';
+import { diaSemCota, ESTADOS_DO_PAINEL, mesParaData, type CotaDoPainel, type EstadoDaEscala, type EstadoDoPainel, type FuncaoDoPainel, type GuarnicaoDoPainel, type PainelDoMes, type ServicoDoPainel } from 'contratos';
 import { diasDoMes, duracaoMinutos } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { diasDasCotas } from '../cadastros/cota-do-servico.ts';
@@ -76,8 +76,10 @@ export async function montarPainelDoMes(
   const idsDeServico = [...new Set([...visiveis.map((g) => g.servicoId), ...cotas.map((x) => x.vale), ...cotas.map((x) => x.servicoId)])];
   const cadastro = new Map(
     (
-      await c.query<{ id: string; nome: string; cor: string; tipo: string; semEscala: boolean; unidadeId: string; nivel: number }>(
-        `select s.id, s.nome, s.cor, s.tipo, s.sem_escala as "semEscala", s.unidade_id as "unidadeId", nlevel(u.caminho) as nivel
+      await c.query<{ id: string; nome: string; cor: string; tipo: string; semEscala: boolean; administrativo: boolean; unidadeId: string; nivel: number }>(
+        // 6.300: o expediente é o Serviço Administrativo de alguma unidade (a tabela dos papéis), e não o nome
+        `select s.id, s.nome, s.cor, s.tipo, s.sem_escala as "semEscala", exists (select 1 from servico_do_papel p where p.papel = 'administrativo' and p.servico_id = s.id) as administrativo,
+                s.unidade_id as "unidadeId", nlevel(u.caminho) as nivel
            from servico s join unidade u on u.id = s.unidade_id where s.id = any($1::uuid[])`,
         [idsDeServico],
       )
@@ -89,7 +91,8 @@ export async function montarPainelDoMes(
   const preferidos = [...cadastro.values()].sort((a, b) => Number(b.unidadeId === unidadeId) - Number(a.unidadeId === unidadeId) || a.nivel - b.nivel || a.id.localeCompare(b.id));
   for (const s of preferidos) {
     const k = chave(s.nome);
-    const item = doNome.get(k) ?? { id: s.id, nome: s.nome, cor: s.cor, tipo: s.tipo, expediente: ehExpediente(s.nome), semEscala: false };
+    const item = doNome.get(k) ?? { id: s.id, nome: s.nome, cor: s.cor, tipo: s.tipo, expediente: false, semEscala: false };
+    item.expediente ||= s.administrativo;
     item.semEscala ||= s.semEscala;
     doNome.set(k, item);
     grupoDoServico.set(s.id, item.id);

@@ -358,11 +358,23 @@ describe('serviços', () => {
   });
 
   it('6.106: no Expediente a caixa vem marcada e travada (a pré-escala do Adm depende dele)', async () => {
-    api({ 'GET /api/servicos/s3': { status: 200, corpo: servico({ id: 's3', nome: 'Expediente', semEscala: true, fixo: true }) } });
+    api({ 'GET /api/servicos/s3': { status: 200, corpo: servico({ id: 's3', nome: 'Expediente', semEscala: true, fixo: true, administrativo: true }) } });
     abrir('/servicos/s3');
     const opcao = await screen.findByRole('checkbox', { name: 'Não usa escala nem guarnição' });
     expect(opcao).toBeChecked();
     expect(opcao).toBeDisabled();
+  });
+
+  it('6.300: a marca é do Serviço Administrativo, e não do nome: com outro nome continua travada', async () => {
+    api({ 'GET /api/servicos/s3': { status: 200, corpo: servico({ id: 's3', nome: 'Expediente Adm', semEscala: true, fixo: true, administrativo: true }) } });
+    abrir('/servicos/s3');
+    expect(await screen.findByRole('checkbox', { name: 'Não usa escala nem guarnição' })).toBeDisabled();
+  });
+
+  it('6.300: o serviço de nome Expediente que nenhuma unidade usa como administrativo não tem a marca travada', async () => {
+    api({ 'GET /api/servicos/s3': { status: 200, corpo: servico({ id: 's3', nome: 'Expediente', semEscala: true, fixo: true, administrativo: false }) } });
+    abrir('/servicos/s3');
+    expect(await screen.findByRole('checkbox', { name: 'Não usa escala nem guarnição' })).toBeEnabled();
   });
 
   it('remover turno pede à API e mostra o erro dela', async () => {

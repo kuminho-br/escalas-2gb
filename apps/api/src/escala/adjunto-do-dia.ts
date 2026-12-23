@@ -2,6 +2,7 @@
 import { avisoMaisAntigoQueOAdjunto } from 'contratos';
 import { compararAntiguidade, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
+import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 import { adjuntoNoDia, funcaoDoAdjunto } from './funcao-do-adjunto.ts';
 
 type Dados = { id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; oficial: boolean };
@@ -14,8 +15,9 @@ type Dados = { id: string; matricula: string; nome_guerra: string; posto: string
 export async function avisoDoAdjunto(c: Consulta, unidadeId: string, data: string, militarId: string, turnoId: string): Promise<string | null> {
   // 6.163.1: poucas idas ao banco (no máximo 5): o turno com o serviço e a lotação do militar; a configuração do adjunto (a cadeia e a config); o adjunto com o nome da função; os dois militares
   const servico = (
-    await c.query<{ nome: string; lotacao: string | null }>(
-      `select s.nome,
+    await c.query<{ administrativo: boolean; lotacao: string | null }>(
+      // 6.300: o expediente é o Serviço Administrativo da unidade de quem lança, e não o nome
+      `select ${ehDoPapelSql('administrativo', 's.id', '$4')} as administrativo,
               (select case when u.caminho <@ alvo.caminho then u.id end
                  from rastreio r join unidade u on u.id = r.unidade_id join unidade alvo on alvo.id = $4
                 where r.militar_id = $2 and r.desde <= $3::date and (r.ate is null or r.ate >= $3::date) order by r.desde desc limit 1) as lotacao
@@ -23,7 +25,7 @@ export async function avisoDoAdjunto(c: Consulta, unidadeId: string, data: strin
       [turnoId, militarId, data, unidadeId],
     )
   ).rows[0];
-  if (!servico || servico.nome.trim().toLowerCase() === 'expediente') return null;
+  if (!servico || servico.administrativo) return null;
   const doAviso = servico.lotacao ?? unidadeId;
   const funcaoId = (await funcaoDoAdjunto(c, doAviso)).funcaoAdjuntoId;
   if (!funcaoId) return null;

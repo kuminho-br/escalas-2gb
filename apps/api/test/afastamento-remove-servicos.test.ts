@@ -232,7 +232,7 @@ describe('o que mais acompanha a remoção (6.107)', () => {
     const caminho = `/api/militares/${m}/afastamentos/servicos?inicio=${dia(1)}&fim=${dia(31)}`;
     const r = await api.pedir('gestorGb', 'GET', caminho);
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual([{ alocacaoId: a, data: dia(5), servico: 'Pronto', turno: 'A', unidade: '1ª SB', escalaId: e, estado: 'rascunho' }]);
+    expect(await r.json()).toEqual([{ alocacaoId: a, data: dia(5), servico: 'Pronto', turno: 'A', unidade: '1ª SB', escalaId: e, estado: 'rascunho', administrativo: false }]);
     expect(await existe(a)).toBe(true);
     expect((await api.pedir('semPapel', 'GET', caminho)).status).toBe(403);
     expect((await api.pedir('gestorGb', 'GET', `/api/militares/${m}/afastamentos/servicos?inicio=${dia(9)}&fim=${dia(5)}`)).status).toBe(400);

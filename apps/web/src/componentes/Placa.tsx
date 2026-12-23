@@ -52,9 +52,6 @@ export type PropsDaPlaca = {
   style?: CSSProperties;
 };
 
-/** O serviço Pronto é o de todo dia. Desde a 6.125 a placa o nomeia como os outros (o selo do serviço aparece sempre); quem precisa distinguir o Pronto ainda usa esta função. */
-export const ehServicoPronto = (nome: string) => nome.trim().toLowerCase() === 'pronto';
-
 /**
  * A placa do sistema de estilo: um militar num lugar, uma informação por linha (6.112). Borda de 1 px `linha`, raio de controle, sombra apoiada e a faixa do serviço de 5 px à esquerda.
  * De cima para baixo: na permuta, quem saiu (o selo "Saiu" e o nome riscado, com os três pontinhos na ponta) e a linha tracejada; a patente (com o serviço à direita, que desce uma linha se não couber,

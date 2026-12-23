@@ -1,7 +1,7 @@
 // Serviços (de onde vem a hora) e os turnos de cada um.
 import { z } from 'zod';
 import type { NaFicha } from './adaptacao.ts';
-import { Hora, Nome } from './comum.ts';
+import { Hora, Id, Nome } from './comum.ts';
 
 export const TipoServico = z.enum(['ordinario', 'pjes', 'diaria']);
 export type TipoServico = z.infer<typeof TipoServico>;
@@ -13,6 +13,19 @@ export function tipoDoServicoFixo(nome: string): TipoServico | null {
 }
 /** O serviço fixo Expediente, pelo nome: o da pré-escala do Adm, sempre sem escala (6.106). */
 export const ehExpediente = (nome: string): boolean => nome.trim().toLowerCase() === 'expediente';
+/**
+ * 6.300 (etapa 1 da herança): o serviço que cumpre cada papel na unidade, no lugar do nome do serviço. O rodízio é o serviço que as equipes do Pronto tiram em rodízio (hoje o Pronto); o administrativo, o do
+ * expediente de quem é do Adm (hoje o Expediente); o operacional, o do operacional de quem é do Adm (hoje o Saldo). Vale o da unidade mais próxima, subindo a árvore.
+ */
+export const PapelDoServico = z.enum(['rodizio', 'administrativo', 'operacional']);
+export type PapelDoServico = z.infer<typeof PapelDoServico>;
+export const NOME_DO_PAPEL: Record<PapelDoServico, string> = { rodizio: 'Serviço do rodízio das equipes', administrativo: 'Serviço Administrativo', operacional: 'Serviço Operacional' };
+/** O papel numa unidade: o serviço, a unidade que o define (`deQuem` é o rótulo dela) e se é a própria unidade. Sem serviço, `servicoId` é nulo. */
+export type ServicoDoPapelDaUnidade = { papel: PapelDoServico; servicoId: string | null; servico: string | null; deQuem: string | null; propria: boolean };
+/** Troca o serviço do papel na unidade; `servicoId` nulo tira a definição da unidade, que volta a herdar da de cima. */
+export const NovoServicoDoPapel = z.object({ papel: PapelDoServico, servicoId: Id.nullable() });
+export type NovoServicoDoPapel = z.infer<typeof NovoServicoDoPapel>;
+
 /** 6.106: a marca "Não usa escala nem guarnição" é só do serviço ordinário (PJES e diária ficam na trava do passado, na remessa e na impressão das escalas). */
 export const MSG_SO_ORDINARIO_SEM_ESCALA = 'Só serviço ordinário pode ficar sem escala.';
 
@@ -109,6 +122,8 @@ export type Servico = NaFicha & {
   ativo: boolean;
   /** serviço fixo do sistema (Pronto, Saldo, Expediente e JES): nome, tipo e situação não mudam */
   fixo: boolean;
+  /** 6.300: é o Serviço Administrativo de alguma unidade (hoje o Expediente): a marca "sem escala" dele não sai. A API sempre envia */
+  administrativo?: boolean;
   /** 6.264.1: o item "Categoria (ESE)" do catálogo do ESE; nulo (ou ausente) quando o serviço não vai ao ESE. A API sempre envia */
   eseCategoriaId?: string | null;
   /** na ordem A, B, C */

@@ -98,6 +98,19 @@ describe('quem não dispara o aviso (Review Focus 4)', () => {
     expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.LIMA!, expediente.turno)).toBeNull();
   });
 
+  it('6.300: o expediente é o Serviço Administrativo, e não o nome: renomeado o Expediente, continua sem aviso', async () => {
+    await api.banco.query('alter table servico disable trigger servico_fixo');
+    await api.banco.query("update servico set nome = 'Expediente Adm' where id = $1", [expediente.id]);
+    await api.banco.query('alter table servico enable trigger servico_fixo');
+    try {
+      expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.LIMA!, expediente.turno)).toBeNull();
+    } finally {
+      await api.banco.query('alter table servico disable trigger servico_fixo');
+      await api.banco.query("update servico set nome = 'Expediente' where id = $1", [expediente.id]);
+      await api.banco.query('alter table servico enable trigger servico_fixo');
+    }
+  });
+
   it('o próprio adjunto: sem aviso', async () => {
     expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.ROCHA!, operacao.turno)).toBeNull();
   });

@@ -393,15 +393,20 @@ describe('executarFusoes: os casos que recusam e os que seguem a adaptação', (
   });
 });
 
-describe('executarFusoes: a linha do papel (0128), só quando a tabela existe', () => {
-  it('sem a tabela, o passo não existe (e a execução já passou nos testes de cima)', async () => {
-    const r = await simular(async (c) => (await c.query("select to_regclass('servico_do_papel') as t")).rows[0]);
-    expect(r).toEqual({ t: null });
+describe('executarFusoes: a linha do papel (0128), só quando a tabela existe (o passo se pula sem ela)', () => {
+  it('sem a tabela (banco de antes da 0128), a execução passa sem o passo do papel', async () => {
+    const exec = await simular(async (c) => {
+      await c.exec('drop table servico_do_papel');
+      const e = await executarFusoes(c, await planejarFusoes(c, DECISOES));
+      return e;
+    });
+    expect(exec.papeisIguaisAoDeCima).toBe(0);
   });
 
   it('papelIgualAoDeCimaSai: a linha da 1ª SB que passa a apontar para o mesmo serviço da unidade de cima é apagada; a que difere fica', async () => {
     const exec = await simular(async (c) => {
-      await c.exec(`create table servico_do_papel (id uuid not null unique default gen_random_uuid(), unidade_id uuid not null references unidade (id), papel text not null, servico_id uuid not null references servico (id) on delete cascade, primary key (unidade_id, papel))`);
+      // a tabela é a da 0128 (a carga e o gatilho já puseram linhas): o teste parte só das suas
+      await c.exec('delete from servico_do_papel');
       await c.query("insert into servico_do_papel (unidade_id, papel, servico_id) values ($1, 'rodizio', $2), ($3, 'rodizio', $4), ($5, 'administrativo', $6)", [raiz, ids.saldo, sb1, ids.saldo1, sb2, ids.bioma]);
       const plano = await planejarFusoes(c, DECISOES);
       const e = await executarFusoes(c, plano);

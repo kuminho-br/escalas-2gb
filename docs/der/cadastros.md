@@ -1,12 +1,12 @@
 # DER: Cadastros da escala
 
-Serviços e turnos, funções e guarnições (com versões e composição), as escalas e as metas que dizem quantas vagas cada dia tem; cotas e dias vermelhos.
+Serviços e turnos, funções e guarnições (com versões e composição), as escalas e as metas que dizem quantas vagas cada dia tem; cotas e dias vermelhos; o catálogo do ESE e as equivalências das funções.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0114_situacao_dos_modulos.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0127_cota_zero_e_dia_sem_cota.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (20):** `servico`, `turno`, `funcao`, `atividade`, `guarnicao`, `guarnicao_versao`, `composicao`, `escala`, `escala_servico`, `escala_vinculo_versao`, `escala_guarnicao`, `meta_padrao_versao`, `meta_padrao_item`, `meta_dia`, `meta_dia_item`, `ordem_escala_versao`, `ordem_escala_item`, `cota`, `cota_dia`, `dia_vermelho`.
+- **Tabelas do bloco (23):** `servico`, `turno`, `funcao`, `atividade`, `guarnicao`, `guarnicao_versao`, `composicao`, `escala`, `escala_servico`, `escala_vinculo_versao`, `escala_guarnicao`, `meta_padrao_versao`, `meta_padrao_item`, `meta_dia`, `meta_dia_item`, `ordem_escala_versao`, `ordem_escala_item`, `cota`, `cota_dia`, `dia_vermelho`, `ese_item`, `guarnicao_funcao_ese`, `funcao_do_adjunto`.
 - **De outros blocos, só como caixa:** `militar`, `unidade`.
-- **Relações:** 33. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 42. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -26,6 +26,8 @@ erDiagram
         date adaptacao_ate
         bool sem_escala
         bool considera_voluntariado
+        uuid ese_categoria_id FK
+        text quem_tira
     }
     turno {
         uuid id PK
@@ -33,6 +35,7 @@ erDiagram
         text letra
         time inicio
         time fim
+        uuid ese_turno_id FK
     }
     funcao {
         uuid id PK
@@ -54,6 +57,7 @@ erDiagram
         uuid adapta_id FK
         date adaptacao_desde
         date adaptacao_ate
+        uuid ese_lancamento_id FK
     }
     guarnicao_versao {
         uuid id PK
@@ -90,6 +94,7 @@ erDiagram
         bool resumo_por_militar
         uuid assinante_id FK
         text assinante_funcao
+        bool servico_no_pdf
     }
     escala_servico {
         uuid escala_id PK,FK
@@ -165,6 +170,27 @@ erDiagram
         date dia PK
         uuid unidade_id PK,FK
     }
+    ese_item {
+        uuid id PK
+        text tipo
+        text nome
+        text codigo_ese
+        uuid pai_id FK
+        bool so_no_editar
+        bool ativo
+        int4 ordem
+    }
+    guarnicao_funcao_ese {
+        uuid id UK
+        uuid guarnicao_id PK,FK
+        uuid funcao_id PK,FK
+        uuid ese_funcao_id FK
+    }
+    funcao_do_adjunto {
+        uuid id UK
+        uuid unidade_id PK,FK
+        uuid funcao_id FK
+    }
     militar
     unidade
     funcao ||--o{ composicao : "funcao_id"
@@ -182,10 +208,17 @@ erDiagram
     escala ||--o{ escala_servico : "escala_id"
     servico ||--o{ escala_servico : "servico_id"
     escala ||--o{ escala_vinculo_versao : "escala_id"
+    ese_item |o--o{ ese_item : "pai_id"
     unidade ||--o{ funcao : "unidade_id"
+    funcao ||--o{ funcao_do_adjunto : "funcao_id"
+    unidade ||--o{ funcao_do_adjunto : "unidade_id"
     guarnicao |o--o{ guarnicao : "adapta_id"
     atividade |o--o{ guarnicao : "atividade_id"
+    ese_item |o--o{ guarnicao : "ese_lancamento_id"
     unidade ||--o{ guarnicao : "unidade_id"
+    ese_item ||--o{ guarnicao_funcao_ese : "ese_funcao_id"
+    funcao ||--o{ guarnicao_funcao_ese : "funcao_id"
+    guarnicao ||--o{ guarnicao_funcao_ese : "guarnicao_id"
     guarnicao ||--o{ guarnicao_versao : "guarnicao_id"
     unidade ||--o{ meta_dia : "unidade_id"
     guarnicao ||--o{ meta_dia_item : "guarnicao_id"
@@ -198,6 +231,8 @@ erDiagram
     ordem_escala_versao ||--o{ ordem_escala_item : "versao_id"
     escala ||--o{ ordem_escala_versao : "escala_id"
     servico |o--o{ servico : "adapta_id"
+    ese_item |o--o{ servico : "ese_categoria_id"
     unidade ||--o{ servico : "unidade_id"
+    ese_item |o--o{ turno : "ese_turno_id"
     servico ||--o{ turno : "servico_id"
 ```

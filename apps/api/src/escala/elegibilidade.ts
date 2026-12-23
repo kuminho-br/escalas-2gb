@@ -8,7 +8,6 @@ import {
   compararAntiguidade,
   detectarChoques,
   diasDoMes,
-  ehPronto,
   motivoDaJornada,
   turnoCoberto,
   unirFaixas,
@@ -21,6 +20,7 @@ import {
 import { CADASTRO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
+import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { novoMemoDoPedido, versoesDasGuarnicoes, versoesEmVigor, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
@@ -42,7 +42,7 @@ import { nomeDaVaga } from './vagas.ts';
 export type VagaConsultada = { /** nulo: o serviço sem escala (6.106), com os turnos em `turnos` */ escalaId: string | null; /** os turnos já lidos (o serviço sem escala não tem escala de onde ler); a faixa pedida os filtra */ turnos?: TurnoDaFaixa[]; /** 6.98.4: a unidade do mês (a dona da escala ou uma abaixo dela): os candidatos, os choques, os horários e a cota são os dela */ unidadeId: string; data: string; inicio: string; fim: string; guarnicaoId: string | null; funcaoId: string | null; tirarDoExpediente?: boolean; ignorarAfastamento?: boolean; ignorarAlocacoes?: string[] };
 
 /** `consideraVoluntariado` (6.174, RN-141): a opção do cadastro do serviço; decide se quem não marcou o horário fica "sem voluntariado" neste turno. Nenhuma regra de voluntariado olha o tipo nem o nome do serviço. */
-export type TurnoDaFaixa = { turnoId: string; servicoId: string; nome: string; /** a cor do cadastro do serviço (6.260): a etiqueta da placa */ cor?: string; donaSigla: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean; consideraVoluntariado: boolean; /** 6.265 (RN-174): a marca "Quem tira" do serviço: a jornada do militar contra ela decide a recusa, e não o nome do serviço */ quemTira: QuemTira };
+export type TurnoDaFaixa = { turnoId: string; servicoId: string; nome: string; /** a cor do cadastro do serviço (6.260): a etiqueta da placa */ cor?: string; donaSigla: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean; consideraVoluntariado: boolean; /** 6.265 (RN-174): a marca "Quem tira" do serviço: a jornada do militar contra ela decide a recusa, e não o nome do serviço */ quemTira: QuemTira; /** 6.300: é o serviço do rodízio das equipes na unidade (hoje o Pronto) */ rodizio: boolean };
 export const MSG_EXTERNO_SO_EM_OPERACOES = 'Militar externo só entra em operações.';
 
 /**
@@ -149,7 +149,7 @@ export async function lerLeiturasDoMes(c: Consulta, unidadeId: string, mes: stri
 /** As regras do mês para um dia: o dia mexe nelas (os serviços de fora e a candidata), e o mês não pode mudar por isso. */
 const copiaDasRegras = (r: HorariosDeChoque): HorariosDeChoque => ({
   horarios: { ...r.horarios }, tipos: { ...r.tipos }, tiramDoExpediente: [...r.tiramDoExpediente], lidos: r.lidos,
-  descansoDoPjes: { pjes: [...r.descansoDoPjes.pjes], ordinarios: [...r.descansoDoPjes.ordinarios] },
+  descansoDoPjes: { pjes: [...r.descansoDoPjes.pjes], ordinarios: [...r.descansoDoPjes.ordinarios] }, administrativoIds: new Set(r.administrativoIds),
 });
 
 /**
@@ -158,13 +158,14 @@ const copiaDasRegras = (r: HorariosDeChoque): HorariosDeChoque => ({
  */
 export async function turnosDaFaixa(c: Consulta, escalaId: string | null, unidadeId: string, inicio: string, fim: string, data: string): Promise<TurnoDaFaixa[]> {
   return (
-    await c.query<{ id: string; servico_id: string; nome: string; cor: string; dona: string; tipo: Tipo; tira: boolean; considera: boolean; quem_tira: QuemTira; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
-      `select t.id, s.id as servico_id, s.nome, s.cor, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, s.considera_voluntariado as considera, s.quem_tira, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
+    await c.query<{ id: string; servico_id: string; nome: string; cor: string; dona: string; tipo: Tipo; tira: boolean; considera: boolean; quem_tira: QuemTira; rodizio: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
+      // 6.300: o serviço do rodízio é o da unidade da escala ($4), e não o nome
+      `select t.id, s.id as servico_id, s.nome, s.cor, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, s.considera_voluntariado as considera, s.quem_tira, ${ehDoPapelSql('rodizio', 's.id', '$4')} as rodizio, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from servicos_da_escala($1, $4, $5::date) es join servico s on s.id = es.servico_id join unidade d on d.id = s.unidade_id join turno t on t.servico_id = s.id
         where t.inicio = $2::time and t.fim = $3::time order by es.ordem, t.letra`,
       [escalaId, inicio, fim, unidadeId, data],
     )
-  ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, cor: t.cor, donaSigla: t.dona, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira, consideraVoluntariado: t.considera, quemTira: t.quem_tira }));
+  ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, cor: t.cor, donaSigla: t.dona, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira, consideraVoluntariado: t.considera, quemTira: t.quem_tira, rodizio: t.rodizio }));
 }
 
 /**
@@ -272,8 +273,8 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
   // 6.174: a faixa considera o voluntariado quando algum serviço dela o considera (a opção do cadastro, e não o tipo)
   const faixaConsidera = turnos.some((t) => t.consideraVoluntariado);
   // 6.234 (RN-167): só com a opção e só numa faixa com turno do Pronto, o ciclo de cada lotação do Pronto com equipe é lido (uma vez por unidade e mês no pedido)
-  // o rodízio das equipes é do serviço Pronto, achado pelo nome como na pré-escala: a marca "Quem tira" é sobre a jornada de quem pode tirar o serviço (RN-174), e não sobre qual serviço segue o rodízio
-  const ehTurnoDoPronto = (t: TurnoDaFaixa) => t.tipo === 'ordinario' && ehPronto(t.nome);
+  // o rodízio das equipes é do serviço do rodízio da unidade (hoje o Pronto; 6.300): a marca "Quem tira" é sobre a jornada de quem pode tirar o serviço (RN-174), e não sobre qual serviço segue o rodízio
+  const ehTurnoDoPronto = (t: TurnoDaFaixa) => t.tipo === 'ordinario' && t.rodizio;
   const ciclos = new Map<string, Awaited<ReturnType<typeof lerCiclo>>>();
   if (opcoes.equipeDoDia && turnos.some(ehTurnoDoPronto)) {
     const unidades = [...new Set(militares.filter((m) => m.jornada === 'pronto' && m.equipe_id).map((m) => m.lotacao_unidade))];
@@ -368,8 +369,8 @@ export function choqueDoTurno(d: {
   if (!dela.length) return null;
   const lados = dela.flatMap((x) => [x.a, x.b]).filter((l) => l.chave !== chave && !l.implicito);
   const reais = [...new Map(lados.flatMap((l) => (d.porChave.has(l.chave) ? [[l.chave, d.porChave.get(l.chave)!] as const] : []))).values()];
-  // o expediente lançado pela pré-escala (o serviço Expediente) é o expediente: o choque com ele é "De expediente neste dia", e não com um serviço qualquer
-  const lancado = reais.find((a) => a.servicoNome.trim().toLowerCase() === 'expediente');
+  // o expediente lançado pela pré-escala (o Serviço Administrativo da unidade da alocação, 6.300) é o expediente: o choque com ele é "De expediente neste dia", e não com um serviço qualquer
+  const lancado = reais.find((a) => a.administrativo);
   const expediente = dela.some((x) => x.tipo === 'expediente') || !!lancado;
   // 6.108: nenhum horário se cruza, só o descanso depois do PJES falta (ou o bloco de PJES passa de 24h): o motivo próprio; com sobreposição junto, vale "Choque de horário"
   const soDescanso = !expediente && dela.every((x) => x.tipo === 'descanso' || x.tipo === 'bloco');

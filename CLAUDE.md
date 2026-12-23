@@ -57,7 +57,7 @@ O roadmap é atualizado pela PLANEJAMENTO e pela DOCUMENTAÇÃO.
 - **Serviço:** origem administrativa da hora (Pronto, JES, Saldo, Diária, PJES). **Guarnição:** posto operacional (ABT, APH, ACO…). **Escala:** agrupamento de serviços com a mesma demanda.
 - **Saldo:** militar do Adm que cobre um turno do Pronto; é alocado por último.
 - **Jornadas:** Adm (expediente em dias úteis) e Pronto (turnos A, B e C; os de 12 h são A e B).
-- **Voluntário:** Diária não exige o status de voluntário JES (basta o formulário mensal); JES e PJES exigem o atributo "voluntário JES" no cadastro (RN-04, RN-46).
+- **Voluntário:** Diária não exige o atributo "Voluntário PJES" (basta o formulário mensal); todo serviço do tipo PJES (JES, CPRH, Defensoria…) exige esse atributo no cadastro (RN-04, RN-46).
 - Glossário completo: `docs/negocio/glossario.md`. Regras: `docs/negocio/regras/LEIAME.md`.
 
 **CNH** (hierarquia do CTB, fixa no código, decisão de 18/11/2026): A é isolada, não habilita nenhuma outra e nenhuma outra a habilita. B habilita B; C habilita C e B; D habilita D e C; E habilita E e D (e, pela cadeia, C e B).

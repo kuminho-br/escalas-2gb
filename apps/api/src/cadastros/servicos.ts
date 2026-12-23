@@ -1,7 +1,7 @@
 // Serviços (de onde vem a hora) e os turnos de cada um. Excluir serviço é desativar; turno se remove
 // enquanto ninguém foi escalado nele.
 import { candidatos, COLUNAS_DA_ADAPTACAO, encobrir, marcasDaAdaptacao, unidadeQueLe, type LinhaDaAdaptacao } from './heranca.ts';
-import { DadosTurno, ehExpediente, EdicaoServico, MSG_SO_ORDINARIO_SEM_ESCALA, NovoServico, quemTiraPeloNome, SituacaoServico, tipoDoServicoFixo, type LetraTurno, type QuemTira, type Servico, type TipoServico, type TurnoSalvo } from 'contratos';
+import { DadosTurno, EdicaoServico, MSG_SO_ORDINARIO_SEM_ESCALA, NovoServico, quemTiraPeloNome, SituacaoServico, tipoDoServicoFixo, type LetraTurno, type QuemTira, type Servico, type TipoServico, type TurnoSalvo } from 'contratos';
 import { duracaoMinutos, normalizar, turnosPadraoExigidos } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -17,7 +17,7 @@ const ORDEM_LETRAS: LetraTurno[] = ['A', 'B', 'C'];
 const NOME_DO_TIPO: Record<TipoServico, string> = { ordinario: 'Ordinário', pjes: 'PJES', diaria: 'Diária' };
 const MSG_MARCA_DO_EXPEDIENTE = 'O Expediente não usa escala: a marca não sai.';
 
-type LinhaServico = { id: string; nome: string; tipo: Servico['tipo']; operacao: string | null; rotulo_impressao: string | null; cor: string; tira_do_expediente: boolean; sem_escala: boolean; considera_voluntariado: boolean; ativo: boolean; fixo: boolean; ese_categoria_id: string | null; quem_tira: QuemTira };
+type LinhaServico = { id: string; nome: string; tipo: Servico['tipo']; operacao: string | null; rotulo_impressao: string | null; cor: string; tira_do_expediente: boolean; sem_escala: boolean; considera_voluntariado: boolean; ativo: boolean; fixo: boolean; administrativo: boolean; ese_categoria_id: string | null; quem_tira: QuemTira };
 
 /** Turno como a tela mostra: duração e turnos padrão calculados pelo horário. */
 export function turnoSalvo(t: { id: string; letra: LetraTurno; inicio: string; fim: string; eseTurnoId?: string | null }): TurnoSalvo {
@@ -35,7 +35,7 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
   const ids = 'unidadeId' in filtro ? vistos.map((v) => v.id) : filtro.ids;
   const leitora = vista ?? ('unidadeId' in filtro ? filtro.unidadeId : null);
   const { rows } = await c.query<LinhaServico & LinhaDaAdaptacao & { herdado_de: string | null }>(
-    `select x.id, x.nome, x.tipo, x.operacao, x.rotulo_impressao, x.cor, x.tira_do_expediente, x.sem_escala, x.considera_voluntariado, x.ativo, x.fixo, x.ese_categoria_id, x.quem_tira, case when $2::uuid is null or x.unidade_id = $2 then null else u.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('servico').colunas}
+    `select x.id, x.nome, x.tipo, x.operacao, x.rotulo_impressao, x.cor, x.tira_do_expediente, x.sem_escala, x.considera_voluntariado, x.ativo, x.fixo, exists (select 1 from servico_do_papel p where p.papel = 'administrativo' and p.servico_id = x.id) as administrativo, x.ese_categoria_id, x.quem_tira, case when $2::uuid is null or x.unidade_id = $2 then null else u.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('servico').colunas}
        from servico x join unidade u on u.id = x.unidade_id where x.id = any($1::uuid[])`,
     [ids, leitora],
   );
@@ -60,6 +60,7 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
       consideraVoluntariado: s.considera_voluntariado,
       ativo: s.ativo,
       fixo: s.fixo,
+      administrativo: s.administrativo,
       eseCategoriaId: s.ese_categoria_id,
       quemTira: s.quem_tira,
       herdadoDe: s.herdado_de,
@@ -167,7 +168,7 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const tipoErrado = recusaDoFixoComTipoErrado(c, d.nome, d.tipo);
     if (tipoErrado) return tipoErrado;
     // 6.106: a pré-escala do Adm lança o Expediente sem escala: a marca dele não sai
-    if (d.semEscala === false && atual.fixo && ehExpediente(atual.nome)) return c.json({ erro: MSG_MARCA_DO_EXPEDIENTE }, 400);
+    if (d.semEscala === false && atual.administrativo) return c.json({ erro: MSG_MARCA_DO_EXPEDIENTE }, 400);
     // vale o que fica gravado: ligar a marca num PJES ou diária e trocar o tipo de um marcado são a mesma recusa
     if ((d.semEscala ?? atual.semEscala) && d.tipo !== 'ordinario') return c.json({ erro: MSG_SO_ORDINARIO_SEM_ESCALA }, 400);
     // cota só existe para PJES e diária: virar ordinário deixaria cotas que ninguém consegue editar nem copiar

@@ -154,6 +154,23 @@ describe('o Painel do mês', () => {
     expect(doServico(p, DIA, 'Sobreaviso')!.horas).toBe(24);
   });
 
+  it('6.300: o expediente do painel é o Serviço Administrativo, e não o nome: renomeado, segue marcado e sem hora na conta', async () => {
+    const id = (await api.banco.query<{ id: string }>("select id from servico where nome = 'Expediente'")).rows[0]!.id;
+    const renomear = async (nome: string) => {
+      await api.banco.query('alter table servico disable trigger servico_fixo');
+      await api.banco.query('update servico set nome = $2 where id = $1', [id, nome]);
+      await api.banco.query('alter table servico enable trigger servico_fixo');
+    };
+    await renomear('Expediente Adm');
+    try {
+      const p = await ler();
+      expect(p.servicos.find((s) => s.nome === 'Expediente Adm')).toMatchObject({ expediente: true, cor: '#2F8F5B' });
+      expect(p.servicos.filter((s) => s.expediente).map((s) => s.nome)).toEqual(['Expediente Adm']);
+    } finally {
+      await renomear('Expediente');
+    }
+  });
+
   it('o alocado sem guarnição entra em "Sem função"; o Expediente e os sem_escala ficam fora das guarnições', async () => {
     const p = await ler();
     const g = dia(p, DIA).porGuarnicao;

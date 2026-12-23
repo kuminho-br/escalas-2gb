@@ -190,6 +190,35 @@ Quem respondeu a uma oferta do mural, com o serviço que daria em troca (`alocac
 
 ## Funções padrão do Pronto (6.182, migração `0098_funcao_padrao`; 6.182.1, migração `0101_funcao_padrao_mes`)
 
+### funcao_padrao e funcao_padrao_mes
+
 - **`funcao_padrao`:** a guarnição e a função em que a pré-escala põe cada militar do Pronto nos turnos A e B, por escala, unidade e mês (PK `escala_id, unidade_id, mes, militar_id`; `mes` é o dia 1, com o check). "Sem padrão" é a ausência de linha. Só existe nas escalas com pré-escala (`distribuicao = 'pre_escala'`). A unidade entra na chave porque a escala desce para as unidades (6.98.5), como em `escala_estado`. As chaves da escala, do militar, da guarnição e da função apagam em cascata; o `id` só serve à auditoria, que a tabela tem como as outras do mês.
 - **`funcao_padrao_mes`** (6.182.1, migração `0101_funcao_padrao_mes`): a marca do mês salvo (PK `escala_id, unidade_id, mes`; `mes` é o dia 1, com o check), com `salvo_por` (o usuário que salvou; nulo nos meses que a migração marcou, porque ela não sabe quem os salvou) e `salvo_em`. O PUT sempre grava a marca, mesmo com a lista vazia: o mês com marca é `gravado` mesmo sem nenhuma linha em `funcao_padrao`, e a cópia vem do último mês com marca. A migração marcou os meses que já tinham linhas. As chaves apagam em cascata com a escala, como em `funcao_padrao`; o `id` só serve à auditoria, que a tabela também tem.
 - **Regras da API, sem coluna:** o mês sem marca (nunca salvo) usa o do último mês salvo (a cópia só grava em "Salvar padrões"), com a sugestão do adjunto de dia refeita; a lista vazia no PUT grava o mês vazio, e o mês seguinte copia o vazio. Dois salvamentos ao mesmo tempo esperam um ao outro (trava de escala, unidade e mês), e o último grava por cima. O padrão que já não cabe na escala (a guarnição ou a função saiu) não é recusado na leitura: a pré-escala o põe sem função e avisa.
+
+### funcao_padrao_acumulo e alocacao_acumulo_retirado
+
+O acúmulo nas funções padrão (6.192, migração `0105_funcao_padrao_acumulo`).
+
+- **`funcao_padrao_acumulo`:** as outras vagas que o militar acumula além da função padrão principal, na ordem gravada (`ordem`); a pré-escala as põe em `alocacao_acumulo`. A linha só existe com a principal (chave estrangeira para `funcao_padrao`, em cascata) e some com a guarnição e a função.
+- **`alocacao_acumulo_retirado`:** o acúmulo que o escalante tirou à mão de uma alocação (PK `alocacao_id, guarnicao_id, funcao_id`). Assim ele não volta quando a pré-escala é gerada de novo, como o militar removido. Sai junto com a alocação.
+
+## Blocos do voluntariado, remessa e ESE
+
+### marca_de_blocos
+A marca "Entra nos blocos" do voluntariado decidida por unidade (6.236, migração `0113_marca_de_blocos`): uma linha por escala e unidade (PK `escala_id, unidade_id`), com `monta`, quem definiu e quando.
+
+Guarda só a marca das unidades que não são donas da escala; a da dona continua em `escala.monta_blocos_voluntariado`. A trava "Voluntariado" de uma unidade de cima deixa as marcas de baixo guardadas, sem valer.
+
+### escala_remessa
+A remessa da escala (6.273, migração `0120_remessa_da_escala`): uma linha por remessa da escala, da unidade e do mês, com o número do SEI (opcional), o estado de antes (`publicada` ou `retificada`, para o desfazer), quem remessou e quando. Desfeita, a linha fica guardada, com `desfeita_por` e `desfeita_em`.
+
+Vale a remessa sem `desfeita_em`, e um índice único parcial garante no máximo uma. O estado "remessada" continua em `escala_estado`; corrigir o SEI mexe só aqui. O desfazer grava em `registro_de_alteracao` o tipo `remessa_desfeita`, com justificativa.
+
+### ese_exportacao e ese_exportacao_linha
+A exportação da escala para o ESE (6.264.2, migração `0118_exportacao_para_o_ese`).
+
+- **`ese_exportacao`:** uma por geração do script, da escala, da unidade e do mês: o `tipo` (`completa` ou `diferenca`), o estado da escala naquele momento, quem fez e quando, a exportação de base (`base_id`, na diferença) e os totais `incluir` e `tirar`, para o histórico ler sem as linhas.
+- **`ese_exportacao_linha`:** uma linha por militar e dia, como foi naquela exportação (`acao`: incluir ou tirar). Guarda os textos do ESE copiados no momento (OME, ponto-base, grupo, lançamento, turno, categoria, função e a matrícula de 7 dígitos), porque o catálogo pode mudar depois.
+
+  `alocacao_id` não tem chave estrangeira: pode ficar órfã. Fica fora da auditoria, que teria mil registros por exportação.

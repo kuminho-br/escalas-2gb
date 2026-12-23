@@ -1,12 +1,12 @@
 # DER: Comunicação, instrução e enquete
 
-Avisos, publicações e leituras, arquivos e links, missões, instruções com aplicação e participação, o quiz e a enquete dos destaques.
+Avisos, publicações e leituras, arquivos e links, missões, instruções com aplicação, participação e o acervo de conteúdo, o quiz e a enquete dos destaques.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0114_situacao_dos_modulos.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0127_cota_zero_e_dia_sem_cota.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (30):** `aviso`, `publicacao`, `publicacao_leitura`, `arquivo`, `link_util`, `link_da_unidade`, `modulo_em_evidencia`, `imagem_do_modulo`, `ajuda_texto`, `missao`, `missao_destinatario`, `instrucao`, `instrucao_config`, `instrucao_material`, `instrucao_aplicacao`, `instrucao_participacao`, `instrucao_foto`, `instrucao_leitura`, `quiz_tema`, `quiz_baralho`, `quiz_cartao`, `quiz_sessao`, `quiz_jogador`, `quiz_resposta`, `enquete`, `enquete_categoria`, `enquete_voto`, `enquete_visto`, `modulo_em_evidencia`, `imagem_do_modulo`.
-- **De outros blocos, só como caixa:** `equipe`, `funcao`, `militar`, `unidade`, `usuario`.
-- **Relações:** 80. A legenda está no [índice do DER](LEIAME.md).
+- **Tabelas do bloco (31):** `aviso`, `publicacao`, `publicacao_leitura`, `arquivo`, `link_util`, `link_da_unidade`, `modulo_em_evidencia`, `imagem_do_modulo`, `ajuda_texto`, `missao`, `missao_destinatario`, `instrucao`, `instrucao_material`, `instrucao_aplicacao`, `instrucao_participacao`, `instrucao_foto`, `instrucao_leitura`, `quiz_baralho`, `quiz_cartao`, `quiz_sessao`, `quiz_jogador`, `quiz_resposta`, `enquete`, `enquete_categoria`, `enquete_voto`, `enquete_visto`, `acervo_pasta`, `acervo_material`, `acervo_nome_adaptado`, `acervo_trava`, `acervo_espalhado`.
+- **De outros blocos, só como caixa:** `equipe`, `militar`, `unidade`, `usuario`.
+- **Relações:** 92. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -146,11 +146,6 @@ erDiagram
         uuid cadastrada_por FK
         timestamptz cadastrada_em
     }
-    instrucao_config {
-        uuid id UK
-        uuid unidade_id PK,FK
-        uuid funcao_adjunto_id FK
-    }
     instrucao_material {
         uuid id PK
         uuid instrucao_id FK
@@ -159,6 +154,8 @@ erDiagram
         uuid arquivo_id FK
         bool arquivo_apagado
         int4 ordem
+        uuid acervo_material_id FK
+        bool material_apagado
     }
     instrucao_aplicacao {
         uuid id PK
@@ -196,17 +193,8 @@ erDiagram
         uuid registrada_por FK
         bool pelo_proprio
     }
-    quiz_tema {
-        uuid id PK
-        uuid unidade_id FK
-        text nome
-        uuid tema_pai_id FK
-        uuid criado_por FK
-        timestamptz criado_em
-    }
     quiz_baralho {
         uuid id PK
-        uuid tema_id FK
         uuid unidade_id FK
         text nome
         uuid criado_por FK
@@ -214,6 +202,7 @@ erDiagram
         uuid origem_baralho_id FK
         uuid origem_unidade_id FK
         timestamptz copiado_em
+        uuid pasta_id FK
     }
     quiz_cartao {
         uuid id PK
@@ -242,6 +231,7 @@ erDiagram
         timestamptz liberada_em
         timestamptz criada_em
         timestamptz encerrada_em
+        timestamptz primeira_pergunta_em
     }
     quiz_jogador {
         uuid id UK
@@ -297,27 +287,69 @@ erDiagram
         int8 ate_ordem
         timestamptz visto_em
     }
-    modulo_em_evidencia {
+    acervo_pasta {
         uuid id PK
         uuid unidade_id FK
-        text modulo
-        date ate
-        uuid posto_por FK
-        timestamptz posto_em
+        uuid pasta_pai_id FK
+        text nome
+        uuid criado_por FK
+        timestamptz criado_em
     }
-    imagem_do_modulo {
-        uuid id UK
-        uuid unidade_id PK,FK
-        text modulo PK
-        uuid arquivo_id FK
-        uuid posta_por FK
-        timestamptz posta_em
+    acervo_material {
+        uuid id PK
+        uuid pasta_id FK
+        uuid unidade_id FK
+        text titulo
+        text link
+        text descricao
+        text_lista tags
+        int4 ordem
+        uuid criado_por FK
+        timestamptz criado_em
+    }
+    acervo_nome_adaptado {
+        uuid id PK
+        uuid pasta_id FK
+        uuid unidade_id FK
+        text nome
+        uuid adaptado_por FK
+        timestamptz adaptado_em
+    }
+    acervo_trava {
+        uuid id PK
+        uuid pasta_id FK
+        uuid unidade_id FK
+        uuid travado_por FK
+        timestamptz travado_em
+    }
+    acervo_espalhado {
+        uuid id PK
+        uuid pasta_id FK
+        uuid material_id FK
+        uuid unidade_id FK
+        uuid espalhado_por FK
+        timestamptz espalhado_em
     }
     equipe
-    funcao
     militar
     unidade
     usuario
+    usuario |o--o{ acervo_espalhado : "espalhado_por"
+    acervo_material |o--o{ acervo_espalhado : "material_id"
+    acervo_pasta |o--o{ acervo_espalhado : "pasta_id"
+    unidade ||--o{ acervo_espalhado : "unidade_id"
+    usuario |o--o{ acervo_material : "criado_por"
+    acervo_pasta ||--o{ acervo_material : "pasta_id"
+    unidade ||--o{ acervo_material : "unidade_id"
+    usuario |o--o{ acervo_nome_adaptado : "adaptado_por"
+    acervo_pasta ||--o{ acervo_nome_adaptado : "pasta_id"
+    unidade ||--o{ acervo_nome_adaptado : "unidade_id"
+    usuario |o--o{ acervo_pasta : "criado_por"
+    acervo_pasta |o--o{ acervo_pasta : "pasta_pai_id"
+    unidade ||--o{ acervo_pasta : "unidade_id"
+    acervo_pasta ||--o{ acervo_trava : "pasta_id"
+    usuario |o--o{ acervo_trava : "travado_por"
+    unidade ||--o{ acervo_trava : "unidade_id"
     usuario |o--o{ ajuda_texto : "atualizado_por"
     unidade ||--o{ ajuda_texto : "unidade_id"
     usuario |o--o{ arquivo : "enviado_por"
@@ -343,8 +375,6 @@ erDiagram
     instrucao ||--o{ instrucao_aplicacao : "instrucao_id"
     usuario |o--o{ instrucao_aplicacao : "registrada_por"
     unidade ||--o{ instrucao_aplicacao : "unidade_id"
-    funcao |o--o{ instrucao_config : "funcao_adjunto_id"
-    unidade ||--o{ instrucao_config : "unidade_id"
     usuario |o--o{ instrucao_foto : "apagada_por"
     instrucao_aplicacao |o--o{ instrucao_foto : "aplicacao_id"
     arquivo |o--o{ instrucao_foto : "arquivo_id"
@@ -352,6 +382,7 @@ erDiagram
     instrucao ||--o{ instrucao_leitura : "instrucao_id"
     militar ||--o{ instrucao_leitura : "militar_id"
     usuario |o--o{ instrucao_leitura : "registrada_por"
+    acervo_material |o--o{ instrucao_material : "acervo_material_id"
     arquivo |o--o{ instrucao_material : "arquivo_id"
     instrucao ||--o{ instrucao_material : "instrucao_id"
     instrucao_aplicacao ||--o{ instrucao_participacao : "aplicacao_id"
@@ -382,7 +413,7 @@ erDiagram
     usuario |o--o{ quiz_baralho : "criado_por"
     quiz_baralho |o--o{ quiz_baralho : "origem_baralho_id"
     unidade |o--o{ quiz_baralho : "origem_unidade_id"
-    quiz_tema ||--o{ quiz_baralho : "tema_id"
+    acervo_pasta ||--o{ quiz_baralho : "pasta_id"
     unidade ||--o{ quiz_baralho : "unidade_id"
     quiz_baralho ||--o{ quiz_cartao : "baralho_id"
     militar ||--o{ quiz_jogador : "militar_id"
@@ -395,7 +426,4 @@ erDiagram
     usuario |o--o{ quiz_sessao : "conduz_usuario_id"
     instrucao |o--o{ quiz_sessao : "instrucao_id"
     unidade ||--o{ quiz_sessao : "unidade_id"
-    usuario |o--o{ quiz_tema : "criado_por"
-    quiz_tema |o--o{ quiz_tema : "tema_pai_id"
-    unidade ||--o{ quiz_tema : "unidade_id"
 ```

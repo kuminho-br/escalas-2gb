@@ -1,4 +1,4 @@
-import { mesPorExtenso, somarMeses, type AncoraDoCiclo, type Equipe, type Parametro } from 'contratos';
+import { mesPorExtenso, somarMeses, type AncoraDoCiclo, type Equipe, type Parametro, type Servico, type ServicoDoPapelDaUnidade } from 'contratos';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -390,6 +390,119 @@ describe('nenhuma tela escreve o nome de uma equipe (6.64)', () => {
       .filter(({ l }) => !/^\s*(\/\/|\*|\/\*)/.test(l) && !/Externo · /.test(l) && !/titulo: '/.test(l))
       .filter(({ p, l }) => !(p.endsWith('TabelaDaGrade.tsx') && l.includes('>Externo</span>')))
       .filter(({ l }) => /['"`>](Alfa|Bravo|Charlie|Delta|Externa|Externo)['"`<]|Ex\.: Alfa/.test(l));
+    expect(achados.map(({ p, i }) => `${p.slice(RAIZ.length + 1)}:${i}`)).toEqual([]);
+  });
+});
+
+// 6.300: o serviço de cada papel (o rodízio do Pronto, o Serviço Administrativo e o Serviço Operacional do ADM), na aba Equipes
+describe('o serviço de cada papel (6.300)', () => {
+  const PAPEIS: ServicoDoPapelDaUnidade[] = [
+    { papel: 'rodizio', servicoId: 'sv-pronto', servico: 'Pronto', deQuem: 'CBMPE', propria: false },
+    { papel: 'administrativo', servicoId: 'sv-exp', servico: 'Expediente', deQuem: 'CBMPE', propria: false },
+    { papel: 'operacional', servicoId: 'sv-saldo-gb', servico: 'Saldo', deQuem: '2º GB', propria: true },
+  ];
+  const sv = (id: string, nome: string, extra: Partial<Servico> = {}): Servico =>
+    ({ id, nome, tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, ativo: true, fixo: false, turnos: [], ...extra }) as Servico;
+  const SERVICOS = [sv('sv-pronto', 'Pronto', { herdadoDe: 'CBMPE' }), sv('sv-exp', 'Expediente', { herdadoDe: 'CBMPE' }), sv('sv-saldo-gb', 'Saldo'), sv('sv-outro', 'Expediente especial'), sv('sv-jes', 'JES', { tipo: 'pjes' }), sv('sv-velho', 'Velho', { ativo: false })];
+  const extra = (papeis = PAPEIS): Parameters<typeof simularApi>[0] => ({ 'GET /api/unidades/u-gb/servicos-dos-papeis': { status: 200, corpo: papeis }, 'GET /api/unidades/u-gb/servicos': { status: 200, corpo: SERVICOS } });
+  const campo = (secao: string, nome: string) => within(within(screen.getByRole('region', { name: secao })).getByRole('group', { name: nome }));
+
+  it('o rodízio aparece no bloco do Pronto e os dois do Adm no bloco do ADM, com o serviço e quem o define', async () => {
+    api(GESTOR, PADRAO, extra());
+    await abrirAba();
+    const rodizio = await within(screen.getByRole('region', { name: 'Pronto' })).findByRole('group', { name: 'Serviço do rodízio das equipes' });
+    expect(within(rodizio).getByText('Pronto')).toBeInTheDocument();
+    expect(within(rodizio).getByText('Definido pelo CBMPE.')).toBeInTheDocument();
+    expect(campo('ADM', 'Serviço Administrativo').getByText('Expediente')).toBeInTheDocument();
+    expect(campo('ADM', 'Serviço Administrativo').getByText('Definido pelo CBMPE.')).toBeInTheDocument();
+    expect(campo('ADM', 'Serviço Operacional').getByText('Saldo')).toBeInTheDocument();
+    expect(campo('ADM', 'Serviço Operacional').getByText('Definido nesta unidade.')).toBeInTheDocument();
+    // o rodízio não aparece no bloco do ADM, nem os do Adm no do Pronto
+    expect(within(screen.getByRole('region', { name: 'ADM' })).queryByRole('group', { name: 'Serviço do rodízio das equipes' })).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Pronto' })).queryByRole('group', { name: 'Serviço Administrativo' })).toBeNull();
+  });
+
+  it('o gestor só lê: sem lista para trocar e sem botão', async () => {
+    api(GESTOR, PADRAO, extra());
+    await abrirAba();
+    await within(screen.getByRole('region', { name: 'Pronto' })).findByRole('group', { name: 'Serviço do rodízio das equipes' });
+    expect(screen.queryByRole('combobox', { name: /^Serviço para / })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Trocar' })).toBeNull();
+  });
+
+  it('o rodízio e o operacional só se leem nesta etapa: para todos, mesmo o administrador, sem lista nem botão, com a dica "Muda depois da etapa 5 da herança."', async () => {
+    api(ADMIN, PADRAO, extra());
+    await abrirAba();
+    await within(screen.getByRole('region', { name: 'ADM' })).findByRole('combobox', { name: 'Serviço para Serviço Administrativo' });
+    for (const [secao, nome] of [['Pronto', 'Serviço do rodízio das equipes'], ['ADM', 'Serviço Operacional']] as const) {
+      const campo = within(within(screen.getByRole('region', { name: secao })).getByRole('group', { name: nome }));
+      expect(campo.getByText('Muda depois da etapa 5 da herança.')).toBeInTheDocument();
+      expect(campo.queryByRole('combobox')).toBeNull();
+      expect(campo.queryByRole('button')).toBeNull();
+    }
+    expect(campo('ADM', 'Serviço Administrativo').queryByText('Muda depois da etapa 5 da herança.')).toBeNull();
+  });
+
+  it('o administrador troca por uma lista só de serviços ordinários e ativos; o PUT leva o papel e o serviço', async () => {
+    const f = api(ADMIN, PADRAO, { ...extra(), 'PUT /api/unidades/u-gb/servicos-dos-papeis': { status: 200, corpo: PAPEIS.map((p) => (p.papel === 'administrativo' ? { ...p, servicoId: 'sv-outro', servico: 'Expediente especial', deQuem: '2º GB', propria: true } : p)) } });
+    await abrirAba();
+    const lista = await within(screen.getByRole('region', { name: 'ADM' })).findByRole('combobox', { name: 'Serviço para Serviço Administrativo' });
+    expect((await within(lista).findAllByRole('option')).map((o) => o.textContent)).toEqual(['Pronto (CBMPE)', 'Expediente (CBMPE)', 'Saldo', 'Expediente especial']);
+    expect(lista).toHaveValue('sv-exp');
+    const trocar = within(screen.getByRole('group', { name: 'Serviço Administrativo' })).getByRole('button', { name: 'Trocar' });
+    expect(trocar).toBeDisabled();
+    await userEvent.selectOptions(lista, 'sv-outro');
+    await userEvent.click(trocar);
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-gb/servicos-dos-papeis')).toEqual({ papel: 'administrativo', servicoId: 'sv-outro' }));
+  });
+
+  it('a unidade que tem o seu pode voltar ao de cima (o PUT leva servicoId nulo); a que herda não tem o botão', async () => {
+    const comPropria = PAPEIS.map((p) => (p.papel === 'administrativo' ? { ...p, servicoId: 'sv-outro', servico: 'Expediente especial', deQuem: '2º GB', propria: true } : p));
+    const f = api(ADMIN, PADRAO, { ...extra(comPropria), 'PUT /api/unidades/u-gb/servicos-dos-papeis': { status: 200, corpo: PAPEIS } });
+    await abrirAba();
+    await within(screen.getByRole('region', { name: 'ADM' })).findByRole('combobox', { name: 'Serviço para Serviço Administrativo' });
+    await userEvent.click(within(screen.getByRole('group', { name: 'Serviço Administrativo' })).getByRole('button', { name: 'Voltar ao de cima' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-gb/servicos-dos-papeis')).toEqual({ papel: 'administrativo', servicoId: null }));
+  });
+
+  it('o Administrativo herdado não tem o botão de voltar ao de cima', async () => {
+    api(ADMIN, PADRAO, extra());
+    await abrirAba();
+    await within(screen.getByRole('region', { name: 'ADM' })).findByRole('combobox', { name: 'Serviço para Serviço Administrativo' });
+    expect(within(screen.getByRole('group', { name: 'Serviço Administrativo' })).queryByRole('button', { name: 'Voltar ao de cima' })).toBeNull();
+  });
+
+  it('a frase de recusa da API aparece no campo', async () => {
+    api(ADMIN, PADRAO, { ...extra(), 'PUT /api/unidades/u-gb/servicos-dos-papeis': { status: 400, corpo: { erro: 'Escolha um serviço ordinário e ativo desta unidade ou de uma acima dela.' } } });
+    await abrirAba();
+    const lista = await within(screen.getByRole('region', { name: 'ADM' })).findByRole('combobox', { name: 'Serviço para Serviço Administrativo' });
+    await within(lista).findAllByRole('option');
+    await userEvent.selectOptions(lista, 'sv-outro');
+    await userEvent.click(within(screen.getByRole('group', { name: 'Serviço Administrativo' })).getByRole('button', { name: 'Trocar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Escolha um serviço ordinário e ativo desta unidade ou de uma acima dela.');
+  });
+
+  it('a leitura que falha não derruba a aba: as equipes seguem à vista', async () => {
+    api(GESTOR, PADRAO, {});
+    await abrirAba();
+    expect(grupo('Pronto').getAllByRole('listitem')).toHaveLength(4);
+  });
+});
+
+describe('o site não decide pelo nome do serviço (6.300)', () => {
+  const RAIZ = join(process.cwd(), 'src');
+  const arquivos = (pasta: string): string[] =>
+    readdirSync(pasta).flatMap((n) => {
+      const p = join(pasta, n);
+      if (statSync(p).isDirectory()) return n === '__testes__' ? [] : arquivos(p);
+      return /\.tsx?$/.test(n) ? [p] : [];
+    });
+
+  it('nenhuma tela compara o nome do serviço com Expediente (a API diz qual é o Serviço Administrativo)', () => {
+    const achados = arquivos(RAIZ)
+      .flatMap((p) => readFileSync(p, 'utf8').split('\n').map((l, i) => ({ p, i: i + 1, l })))
+      .filter(({ l }) => !/^\s*(\/\/|\*|\/\*)/.test(l))
+      .filter(({ l }) => /ehExpediente|toLowerCase\(\)\s*===\s*'expediente'/.test(l));
     expect(achados.map(({ p, i }) => `${p.slice(RAIZ.length + 1)}:${i}`)).toEqual([]);
   });
 });
