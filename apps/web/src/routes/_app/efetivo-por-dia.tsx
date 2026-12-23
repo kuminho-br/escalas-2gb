@@ -273,7 +273,7 @@ function EfetivoPorDia() {
             subordinadas.comBlocos || subordinadas.carregando ? null : <Vazio titulo="Nenhuma guarnição neste dia" frase="Nenhuma está na meta nem escalada." />
           ) : e.guarnicoes.every((g) => g.foraDaCota) ? (
             // 6.258 (item 204): todas as guarnições são de escala de cota fora da cota neste dia; elas seguem na meta, só não se desenham
-            <Vazio titulo="Nenhuma guarnição neste dia" frase="Neste dia não há meta de cota para as escalas de cota." />
+            <Vazio titulo="Nenhuma guarnição neste dia" frase="Neste dia não há reserva de cota para as escalas de cota." />
           ) : (
             // 6.281: os painéis ficam lado a lado, quantos couberem; o que precisa de mais espaço ocupa mais colunas e, se nem a grade toda basta, rola de lado. Sem a largura medida, como antes
             <div

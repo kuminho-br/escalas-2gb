@@ -35,6 +35,8 @@ const LEITURAS = [
   '/api/unidades/:u/escalas',
   '/api/escalas/:id/mes/:mes',
   '/api/unidades/:u/cotas',
+  // 6.296: quem está escalado no serviço da cota num dia (a tela diz antes de marcar "sem cota"): lê quem lê a tela Cotas, como a lista acima
+  '/api/cotas/:id/escalados',
   '/api/unidades/:u/efetivo-do-dia/:data',
   '/api/unidades/:u/voluntariado/:mes',
   '/api/militares/:id/voluntariado/:mes',

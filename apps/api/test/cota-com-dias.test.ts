@@ -79,13 +79,13 @@ describe('os dias da cota (PUT /api/cotas/:id/dias)', () => {
     await trocarDias(cota.id, [{ data: dia(3), minimo: 1 }]);
     const soma = await trocarDias(cota.id, [{ data: dia(4), minimo: 3 }, { data: dia(5), minimo: 3 }]);
     expect(soma.status).toBe(400);
-    expect((await soma.json()).erro).toBe('A soma das metas dos dias passa da cota do mês (com a sobra).');
+    expect((await soma.json()).erro).toBe('A soma das reservas dos dias passa da cota do mês (com a sobra).');
     const outroMes = await trocarDias(cota.id, [{ data: '2030-01-10', minimo: 1 }]);
     expect(outroMes.status).toBe(400);
     expect((await outroMes.json()).erro).toBe('O dia precisa ser do mês da cota.');
     const maximo = await trocarDias(cota.id, [{ data: dia(6), minimo: 3, maximo: 2 }]);
     expect(maximo.status).toBe(400);
-    expect((await maximo.json()).erro).toBe('O máximo não pode ser menor que a meta.');
+    expect((await maximo.json()).erro).toBe('O máximo não pode ser menor que a reserva.');
     expect((await lista()).find((c) => c.id === cota.id)!.dias).toEqual([{ data: dia(3), minimo: 1, maximo: null }]);
     await api.pedir('escalante', 'DELETE', `/api/cotas/${cota.id}`);
   });
@@ -161,6 +161,18 @@ describe('a cota esgotada bloqueia escalar (6.72)', () => {
     await api.pedir('escalante', 'DELETE', `/api/cotas/${cota.id}`);
   });
 
+  it('o dia sem cota (meta 0 e máximo 0, 6.296): ninguém é escalado nele, com a frase do dia; os outros dias seguem, e o dia sem cota não reserva vaga', async () => {
+    const cota = await criarCota('JES', 1);
+    expect((await trocarDias(cota.id, [{ data: dia(19), minimo: 0, maximo: 0 }])).status).toBe(200);
+    expect((await lista()).find((c) => c.id === cota.id)!.dias).toEqual([{ data: dia(19), minimo: 0, maximo: 0 }]);
+    const recusado = await escalarNo(await criar('SEM1'), 'JES', dia(19));
+    expect(recusado.status).toBe(409);
+    expect((await recusado.json()).erro).toBe(`JES está sem cota em ${diaMes(dia(19))}.`);
+    // a cota é de 1 e o dia sem cota não guarda nada: o único militar da cota entra num outro dia
+    expect((await escalarNo(await criar('SEM2'), 'JES', dia(20))).status).toBe(201);
+    await api.pedir('escalante', 'DELETE', `/api/cotas/${cota.id}`);
+  });
+
   it('a reserva: o que resta está guardado para os dias com meta; escalar no próprio dia da meta passa', async () => {
     const cota = await criarCota('JES', 3);
     await trocarDias(cota.id, [{ data: dia(16), minimo: 2 }]);
@@ -169,7 +181,7 @@ describe('a cota esgotada bloqueia escalar (6.72)', () => {
     expect((await escalarNo(a, 'JES', dia(17))).status).toBe(201);
     const reservada = await escalarNo(b, 'JES', dia(18));
     expect(reservada.status).toBe(409);
-    expect((await reservada.json()).erro).toBe('O que resta da cota de JES está reservado para os dias com meta. Para escalar mais, aumente a cota na tela Cotas.');
+    expect((await reservada.json()).erro).toBe('O que resta da cota de JES está guardado para as reservas dos dias. Para escalar mais, aumente a cota na tela Cotas.');
     expect((await escalarNo(b, 'JES', dia(16))).status).toBe(201);
     expect((await escalarNo(c, 'JES', dia(16))).status).toBe(201);
     await api.pedir('escalante', 'DELETE', `/api/cotas/${cota.id}`);
@@ -233,7 +245,7 @@ describe('revisão do Opus (6.72)', () => {
     await trocarDias(cota.id, [{ data: dia(3), minimo: 4 }, { data: dia(4), minimo: 4 }]);
     const baixa = await api.pedir('escalante', 'PATCH', `/api/cotas/${cota.id}`, { quantidade: 5 });
     expect(baixa.status).toBe(400);
-    expect((await baixa.json()).erro).toBe('A soma das metas dos dias passa da cota do mês (com a sobra).');
+    expect((await baixa.json()).erro).toBe('A soma das reservas dos dias passa da cota do mês (com a sobra).');
     expect((await api.pedir('escalante', 'PATCH', `/api/cotas/${cota.id}`, { quantidade: 8 })).status).toBe(200);
     await api.pedir('escalante', 'DELETE', `/api/cotas/${cota.id}`);
   });

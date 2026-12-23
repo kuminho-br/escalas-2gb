@@ -83,7 +83,7 @@ describe('efetivo por dia: as guarnições fora da cota', () => {
   it('com todas as guarnições fora da cota, aparece a frase no lugar do vazio', async () => {
     api(COM_FORA(['g2', 'g3', 'g1', 'g9']));
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    expect(await screen.findByText('Neste dia não há meta de cota para as escalas de cota.')).toBeInTheDocument();
+    expect(await screen.findByText('Neste dia não há reserva de cota para as escalas de cota.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Nenhuma guarnição neste dia' })).toBeInTheDocument();
     expect(screen.queryAllByRole('region')).toHaveLength(0);
   });
@@ -101,7 +101,7 @@ describe('efetivo por dia: as guarnições fora da cota', () => {
   it('a navegação de dia não pula: do dia sem guarnição visível o "Dia seguinte" vai para o seguinte', async () => {
     const f = api(COM_FORA(['g2', 'g3', 'g1', 'g9']), EU_EXEMPLO, { [`GET /api/unidades/u-1sb/efetivo-do-dia/${SEGUINTE}`]: { status: 200, corpo: { ...VAZIO, data: SEGUINTE } } });
     const router = abrir(`/efetivo-por-dia?data=${DIA}`);
-    await screen.findByText('Neste dia não há meta de cota para as escalas de cota.');
+    await screen.findByText('Neste dia não há reserva de cota para as escalas de cota.');
     await userEvent.click(screen.getByRole('button', { name: 'Dia seguinte (→)' }));
     await waitFor(() => expect((router.state.location.search as { data?: string }).data).toBe(SEGUINTE));
     await waitFor(() => expect(chamadasA(f, `GET /api/unidades/u-1sb/efetivo-do-dia/${SEGUINTE}`)).toBe(1));
@@ -123,7 +123,7 @@ describe('efetivo por dia: as guarnições fora da cota', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await screen.findByRole('heading', { name: 'ACO' });
     expect(screen.getAllByRole('region')).toHaveLength(4);
-    expect(screen.queryByText('Neste dia não há meta de cota para as escalas de cota.')).toBeNull();
+    expect(screen.queryByText('Neste dia não há reserva de cota para as escalas de cota.')).toBeNull();
   });
 });
 

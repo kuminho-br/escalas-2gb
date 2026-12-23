@@ -227,6 +227,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
     const escalados = await escaladosDosServicos(c, unidadeId, cotas.map((x) => x.servico_id), mes);
     for (const cota of cotas) {
       for (const d of diasDasCotasDoMes.get(cota.id) ?? []) {
+        // 6.296: o dia sem cota (meta 0) nunca está abaixo da meta
         const feitos = escalados.get(cota.servico_id)?.porDia[d.data] ?? 0;
         if (feitos < d.minimo) metasAbaixoPorDia.set(d.data, [...(metasAbaixoPorDia.get(d.data) ?? []), { servico: cota.servico, minimo: d.minimo, escalados: feitos }]);
       }

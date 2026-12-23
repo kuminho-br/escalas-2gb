@@ -1,7 +1,9 @@
 import type { MinhaFicha } from 'contratos';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { dataBr } from '@/lib/meses';
 import { estaVazio, nomeDoCampo, textoDoValor, valorDaFicha } from '@/lib/pedido-da-ficha';
+import { voluntarioPjesNaFicha } from '@/lib/voluntario-pjes';
 
 const JORNADA = { pronto: 'Pronto', adm: 'Administrativo' } as const;
 
@@ -17,6 +19,24 @@ function Linha({ rotulo, valor, vazio }: { rotulo: string; valor: string | null 
     <tr>
       <th scope="row">{rotulo}</th>
       <td>{valor ? valor : <span className="folha-da-ficha__nada">{vazio ?? 'Sem registro'}</span>}</td>
+    </tr>
+  );
+}
+/** O voluntariado PJES como na tela (6.298): "Sim" ou "Não", o processo embaixo e, de quem saiu, o dia da saída; o que é de quem saiu sai em cinza, o mesmo dos outros apoios da folha. */
+function LinhaDoVoluntariado({ ficha }: { ficha: MinhaFicha }) {
+  const v = voluntarioPjesNaFicha(ficha);
+  const apoio = [v.processo ? `Processo ${v.processo}` : null, v.saiuEm ? `Saiu em ${dataBr(v.saiuEm)}` : null].filter((t): t is string => t !== null);
+  return (
+    <tr>
+      <th scope="row">Voluntário PJES</th>
+      <td>
+        {v.valor}
+        {apoio.length > 0 && (
+          <span className={v.apagado ? 'block folha-da-ficha__nada' : 'block'}>
+            {apoio.map((t) => <span key={t} className="block">{t}</span>)}
+          </span>
+        )}
+      </td>
     </tr>
   );
 }
@@ -81,7 +101,7 @@ export function FolhaDaFicha({ ficha: f, emitidaEm }: { ficha: MinhaFicha; emiti
           ) : (
             <Linha rotulo="Lotação" valor="Sem lotação neste momento." />
           )}
-          <Linha rotulo="Voluntário PJES" valor={f.voluntarioPjes ? 'Sim' : 'Não'} />
+          <LinhaDoVoluntariado ficha={f} />
         </Bloco>
         <Bloco titulo="Contato">
           <Campo ficha={f} campo="telefone" />
