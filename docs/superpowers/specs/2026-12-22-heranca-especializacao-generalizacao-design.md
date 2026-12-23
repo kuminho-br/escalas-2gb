@@ -111,7 +111,8 @@ Generalizar é levar um item de baixo para cima, de uma de três formas:
 O instituto que hoje se chama trava passa a se chamar **bloqueio**.
 
 - A unidade de cima bloqueia um **assunto inteiro** (Serviços, Escalas, Guarnições…), e o bloqueio vale para as unidades abaixo dela, nunca para ela mesma.
-- **Com o assunto bloqueado, as unidades de baixo não criam itens nele**, nem do zero nem a partir de outro. Os itens próprios que elas já tinham ficam guardados, sem valer, até o desbloqueio, como acontece hoje.
+- **Com o assunto bloqueado, as unidades de baixo não criam itens nele**, nem do zero nem a partir de outro.
+- **O que já foi criado continua valendo** (decisão do usuário, 22/12), para não parar a operação. Para mudar um item que ficou assim, a unidade de cima toma a posse dele (5.5) e o edita.
 - **Quem bloqueia** é quem bloqueia hoje: o administrador, o gestor da unidade ou de uma unidade de cima, e o gestor de uma unidade que tem a competência do assunto sobre ela.
 - O **bloqueio do item** sai do modelo.
 - **Na tela**, um cadeado aberto ou fechado no lugar do texto. Ao passar o mouse, aparece quem bloqueou ("Bloqueado pelo CBMPE"), e há um texto escondido para os leitores de tela.
@@ -129,7 +130,7 @@ O instituto que hoje se chama trava passa a se chamar **bloqueio**.
 Fundir é desfazer um item que nasceu de outro. Tudo o que estava preso a ele passa para o original: alocações, cotas, vínculos com escalas, turnos e voluntariado. Depois, o item fundido some.
 
 - É a mesma operação que a migração precisa para juntar as cópias dos fixos nas do CBMPE, e para "desespecializar" as adaptações feitas sem motivo, nos testes de usuários.
-- **Quando existir:** ver a pergunta P1 da seção 11. A recomendação da DOMÍNIO é uma operação permanente, só do administrador, com uma prévia do que vai mudar e registro na auditoria. O sistema precisa dela na migração, vai precisar de novo sempre que alguém criar um item por engano, e construir uma versão só para a migração custa quase o mesmo e depois vai fora.
+- **Permanente, só do administrador** (decisão do usuário, 22/12), com uma prévia do que vai mudar e registro na auditoria.
 - **Fundir não muda o horário do passado.** O turno do item fundido passa para o turno de mesma letra do original. Se os horários forem diferentes, a prévia avisa e a fusão é recusada; o item continua como especializado **(proposta)**.
 - **Cotas repetidas.** Se a seção tinha cota no mês tanto no item fundido quanto no original, o índice `cota_unica` (unidade, mês, serviço) recusa as duas. A prévia mostra o caso, e a fusão soma as duas cotas **(proposta)**.
 
@@ -165,13 +166,13 @@ Este é o inventário dos pontos em que o nome decide alguma coisa na `main` de 
 | "O Pronto não é para o Adm" (`ehPronto`, `violacoesProntoAdm`) | Pelo nome | A marca "Quem tira", que já cobre. Sai. |
 | Os serviços que tiram do expediente (`SUBSTITUEM_EXPEDIENTE` em `pacotes/dominio/src/choques.ts`) | Um valor padrão com o nome do Saldo | A marca do serviço "Tira do expediente" (`servico.tira_do_expediente`), que já existe. O padrão sai. |
 | O rodízio das equipes (RN-167; `elegibilidade.ts`, que chama `ehPronto`) | O serviço Pronto, pelo nome | **Configurações da escala › Equipes:** o campo "Serviço do rodízio das equipes", que o motor da pré-escala e as listas de candidatos leem. Valor inicial: o Pronto. |
-| O Expediente na pré-escala (`pre-escala.ts`, `planejarExpediente`), no "sem escala", no afastamento (`afastamento-e-escala.ts`), no descanso do PJES (`horarios.ts`), no painel do mês (`painel.ts`), no aviso do adjunto e nas recusas (`alocacoes.ts`, `servicos.ts`, `routes/_app/servicos/$id.tsx`) | `ehExpediente`, `lower(btrim(s.nome)) = 'expediente'` | **Configurações da escala › Equipes, no Adm:** o campo "Serviço administrativo do Adm". Valor inicial: o Expediente. Tudo o que hoje é do Expediente passa a ser do serviço escolhido ali (a lista vem logo abaixo). |
-| O serviço operacional do Adm | Implícito no nome do Saldo | **Configurações da escala › Equipes, no Adm:** o campo "Serviço operacional do Adm". Valor inicial: o Saldo. Por ora, ninguém lê esse campo. Ele fica para a alocação automática. |
+| O Expediente na pré-escala (`pre-escala.ts`, `planejarExpediente`), no "sem escala", no afastamento (`afastamento-e-escala.ts`), no descanso do PJES (`horarios.ts`), no painel do mês (`painel.ts`), no aviso do adjunto e nas recusas (`alocacoes.ts`, `servicos.ts`, `routes/_app/servicos/$id.tsx`) | `ehExpediente`, `lower(btrim(s.nome)) = 'expediente'` | **Configurações da escala › Equipes, no Adm:** o campo "Serviço Administrativo". Valor inicial: o Expediente. Tudo o que hoje é do Expediente passa a ser do serviço escolhido ali (a lista vem logo abaixo). |
+| O serviço operacional do Adm | Implícito no nome do Saldo | **Configurações da escala › Equipes, no Adm:** o campo "Serviço Operacional". Valor inicial: o Saldo. Por ora, ninguém lê esse campo. Ele fica para a alocação automática. |
 | O JES nas contas de cota (`chave-da-cota.ts`: `fixoDaCadeiaSql`, `equivalentesSql`, `contaComoSql`, `chaveDaCotaSql`) | Junta pelo nome os fixos da cadeia | Some com a fusão das cópias no JES do CBMPE. A chave da cota volta a ser o próprio serviço. |
 | Os serviços fixos (`SERVICOS_FIXOS`, `tipoDoServicoFixo`, `quemTiraPeloNome` em `pacotes/contratos/src/servicos.ts`; a coluna `servico.fixo`; a regra do banco `servico_fixo` da 0020) | O nome trava o nome, o tipo e a situação, e dá o "Quem tira" padrão | Saem. A proteção é a dona ser o CBMPE com o assunto bloqueado. O serviço novo diz quem tira no cadastro, e o que nasce de outro copia o valor. |
 | A herança que esconde pelo nome (`cadastros/heranca.ts`: `normalizar(nome)`, `paraLeitura`, `escalasParaLeitura`; "as leituras que escolhem um item pelo nome") | O item próprio de mesmo nome esconde o de cima | Sai. Com o nome único na linha, não sobra o que esconder. As leituras que hoje escolhem um item pelo nome passam a ler o campo que aponta para ele (rodízio, Adm) ou o id gravado. |
 
-**O que hoje é do Expediente** e passa para o "Serviço administrativo do Adm" (o usuário confere se falta alguma coisa):
+**O que hoje é do Expediente** e passa para o "Serviço Administrativo" (o usuário confere se falta alguma coisa):
 1. A pré-escala o lança em todo dia útil, para cada militar lotado na unidade com jornada Adm no período.
 2. Nunca em fim de semana, em feriado da unidade ou de uma de cima, nem em dia de afastamento (RN-19).
 3. Pula o dia em que o militar já tem o serviço, ou tem no horário um serviço que tira do expediente, incluindo o turno da véspera que passa da meia-noite.
@@ -182,7 +183,10 @@ Este é o inventário dos pontos em que o nome decide alguma coisa na `main` de 
 8. Não conta como ordinário no descanso do PJES.
 9. Não conta no aviso do adjunto de dia.
 
-**Onde ficam os campos novos.** Proponho que fiquem em Configurações da escala › Equipes, como valores da unidade: um "Serviço do rodízio" para as equipes do Pronto, e o par "Serviço administrativo" e "Serviço operacional" para o Adm. Assim descem pela herança e respeitam o bloqueio do assunto Equipes, e não é preciso repetir o valor em cada equipe (Alfa, Bravo…) **(proposta)**.
+**Onde ficam os campos novos** (decisão do usuário, 22/12): em Configurações da escala › Equipes, por tipo de equipe e por unidade.
+- As equipes do Pronto têm o "Serviço do rodízio".
+- O Adm tem o "Serviço Administrativo" e o "Serviço Operacional".
+- São definidos no CBMPE, que bloqueia o assunto. Na prática, ficam fixos como se estivessem no código, mas mudam sem programar.
 
 ## 8. Fica fora: a guarnição administrativa
 
@@ -218,7 +222,12 @@ Regra geral: cada etapa é uma ou mais entregas e deixa o sistema funcionando co
 - **Mantém.** Vira um item criado a partir do original, com o nome padrão "Nome + rótulo da lotação" (ex.: "Saldo 6ªSB/2ºGB"), que pode ser trocado.
 - **Funde no original.** É o desespecializar.
 
-A decisão fica gravada, e a etapa 3 a cumpre. É preciso decidir também como a escala que usava a adaptação passa a usar o item novo, já que a troca na leitura pela vigência deixa de existir (5.4).
+**O padrão é fundir no original** (decisão do usuário, 22/12): primeiro tenta-se levar tudo ao padrão do CBMPE.
+- Os serviços e os turnos tendem a ser fundidos.
+- Fica o que precisa ser diferente de verdade. Exemplo: a guarnição própria da 2ª SB, com outros nomes de função.
+- O que fica ganha também a escala própria, criada a partir da escala em que a adaptação era usada. Daquele mês em diante, a seção lança essa escala; os meses já publicados continuam na escala de cima, sem mudar **(proposta)**.
+
+A decisão fica gravada, e a etapa 3 a cumpre.
 
 **Etapa 3: as fusões.**
 - As cópias dos fixos se fundem nas do CBMPE, e as adaptações marcadas para fundir, nos seus originais, pelas regras de 5.8: turnos pela letra, horários conferidos e cotas somadas.
@@ -252,13 +261,13 @@ A ordem importa: a etapa 5 só depois da 3 e da 4, porque sem as fusões e os no
 
 ## 11. Perguntas que só o usuário responde
 
-- **P1. Fundir no original:** permanente, só do administrador (a recomendação), ou só durante a migração?
+- **P1.** Respondida: a fusão é permanente, só do administrador.
 - **P2.** A tabela da seção 6, linha por linha, em especial as Instruções e os Feriados.
-- **P3.** A lista do Expediente (seção 7): falta alguma particularidade?
-- **P4.** Os campos novos ficam em Configurações da escala › Equipes como valores da unidade, e não em cada equipe?
-- **P5. A adaptação que for mantida, numa escala que não é da unidade.** Hoje a cópia do Pronto da 6ª SB entra no Ordinário do CBMPE só na leitura, pela vigência. Sem essa troca, as alocações dela ficam presas a uma escala que a seção não pode mudar. Proposta: a etapa 2 só aceita "mantém" com a escala junto (a migração cria "Ordinário 6ªSB/2ºGB" a partir do Ordinário e põe nela o serviço mantido). Daquele mês em diante, a seção lança a escala dela; os meses já publicados continuam no Ordinário do CBMPE, sem mudar.
-- **P6. O que o bloqueio desliga.** Hoje a trava só guarda o item próprio que colide com o de cima. Com nomes únicos, não há mais colisão. Proposta: o bloqueio só impede criar daqui em diante, e o que a unidade de baixo já tem continua valendo. Assim, bloquear Serviços não desliga as diárias que as seções já usam. A regra de tempo continua: vale a partir do mês seguinte ao da marcação.
-- **P7. Subir uma escala que usa itens de baixo.** Exemplo: o 2º GB toma posse de uma escala da 1ª SB que usa um serviço da 1ª SB. As unidades irmãs veriam um serviço que não alcançam. Proposta: a operação mostra as partes de baixo na prévia e sobe todas juntas, pela mesma forma (tomada de posse ou cópia para cima).
+- **P3.** Respondida: a lista do Expediente está completa.
+- **P4.** Respondida: os campos ficam por tipo de equipe e por unidade, definidos no CBMPE e bloqueados.
+- **P5.** Respondida: o padrão é fundir no original, e fica só o que precisa ser diferente (etapa 2).
+- **P6.** Respondida: o bloqueio impede criar, e o que já existe continua valendo (5.6).
+- **P7. Subir uma parte que contém outras partes.** A ascensão de uma escala que usa serviços e guarnições de baixo sobe essas partes junto, automaticamente, ou cada parte sobe numa operação separada?
 
 ## 12. Termos novos ou que mudam
 
@@ -272,4 +281,4 @@ A ordem importa: a etapa 5 só depois da 3 e da 4, porque sem as fusões e os no
 | Bloqueio de assunto | A unidade de cima impede as de baixo de criarem itens num assunto. Substitui a "trava". Na tela, um cadeado. |
 | Fundir no original | Desfazer um item que nasceu de outro, passando tudo o que estava preso a ele para o original. |
 | Serviço do rodízio das equipes | O serviço que as equipes do Pronto tiram no rodízio (hoje, o Pronto). |
-| Serviço administrativo do Adm / Serviço operacional do Adm | Os serviços que representam o expediente e o operacional de quem é do Adm (hoje, o Expediente e o Saldo). |
+| Serviço Administrativo / Serviço Operacional | Os serviços que representam o expediente e o operacional de quem é do Adm (hoje, o Expediente e o Saldo). |
