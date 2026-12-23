@@ -117,7 +117,7 @@ O instituto que hoje se chama trava passa a se chamar **bloqueio**.
 - O **bloqueio do item** sai do modelo.
 - **Na tela**, um cadeado aberto ou fechado no lugar do texto. Ao passar o mouse, aparece quem bloqueou ("Bloqueado pelo CBMPE"), e há um texto escondido para os leitores de tela.
 - **"Trava do último gestor" não é um bloqueio.** É uma regra que recusa encerrar o último gestor da unidade, e passa a ser chamada de regra ("o último gestor não sai").
-- A trava de adaptação do acervo (RN-170) passa a se chamar bloqueio, e o seu desenho fica com o acervo.
+- **O acervo perde o "adaptar o nome" e a trava da adaptação** (decisão do usuário, 22/12). A unidade usa o acervo herdado como ele é, ou cria o seu, do zero ou a partir de outro. O bloqueio do assunto Acervo impede criar pastas e pôr conteúdo.
 
 ### 5.7 Exemplos
 
@@ -136,25 +136,25 @@ Fundir é desfazer um item que nasceu de outro. Tudo o que estava preso a ele pa
 
 ## 6. As partes do sistema: tabela para o usuário validar
 
-A tabela abaixo é a proposta da DOMÍNIO, parte por parte. O usuário quer validar cada linha.
+Validada com o usuário em 22/12, em três blocos. **O bloqueio começa desligado em todas as partes**; a unidade de cima o liga quando quiser.
 
-| Parte | Hoje | Herança | Criar a partir de | Generalização (o padrão; o administrador muda) | Nome único na linha | Bloqueio |
+| Parte | Hoje | Herança | Criar a partir de | Generalização (o padrão; o administrador muda) | Nome único na linha | O bloqueio, ligado |
 |---|---|---|---|---|---|---|
-| Serviços (com os turnos) | Desce; o gestor edita; adaptação; fixos pelo nome | Sim | Sim, para baixo e para cima | Tomada de posse | Sim | Sim |
-| Guarnições | Desce; o gestor edita; adaptação | Sim | Sim | Tomada de posse | Sim | Sim |
-| Escalas | Desce; o auxiliar edita; adaptação; marca dos blocos por unidade | Sim | Sim | Tomada de posse | Sim | Sim |
-| Funções | Desce; o gestor edita | Sim | Sim | Tomada de posse | Sim | Sim |
-| Equipes | Desce; o gestor edita | Sim | Sim | Tomada de posse | Sim | Sim |
-| Endereço | Desce; o gestor edita | Sim | Ver a nota | — | Não se aplica | Sim |
-| Ajuda | Desce; o gestor edita | Sim | Ver a nota | — | Não se aplica | Sim |
-| Regras (parâmetros do processo) | Desce; o gestor edita; vale o da unidade mais próxima | Sim | Ver a nota | — | Não se aplica | Sim |
-| Instruções: cronograma | Não desce | A validar | A validar | A validar | A validar | Sim |
-| Instruções: acervo | Desce; espalhar; adaptar o nome; trava da adaptação | Sim | A validar | Aumento de alcance | A validar | Sim (o bloqueio de hoje) |
-| Feriados | Desce; o auxiliar edita | — | — | — | — | — |
+| Serviços (com os turnos) | Desce; o gestor edita; adaptação; fixos pelo nome | Sim | Para baixo e para cima | Tomada de posse | Sim | Impede criar; o que existe continua valendo |
+| Guarnições (com as funções da versão) | Desce; o gestor edita; adaptação | Sim | Para baixo e para cima (copia a versão vigente) | Tomada de posse | Sim | Idem |
+| Escalas (com os serviços e as guarnições) | Desce; o auxiliar edita; adaptação | Sim | Para baixo e para cima | Tomada de posse | Sim | Idem |
+| Funções | Desce; o gestor edita | Sim | Para baixo e para cima | Tomada de posse | Sim | Idem |
+| Equipes | As seis equipes padrão no CBMPE; nenhuma seção tem equipe própria | Sim | Para baixo e para cima | Tomada de posse | Sim | Idem |
+| Endereço | A unidade sem endereço próprio usa o da de cima | Sim | O valor próprio começa pelo herdado | Não se aplica | Não se aplica | Vale o de cima; o próprio fica guardado |
+| Ajuda | Texto por tela; sem o próprio, vale o de cima | Sim | Idem | Não se aplica | Não se aplica | Idem |
+| Regras (os 8 parâmetros) | Vale o da unidade mais próxima, por mês | Sim | Idem | Não se aplica | Não se aplica | Idem |
+| Instruções: cronograma | Por dia, vale a unidade mais próxima que tem instrução naquele dia | Sim, por dia | Só para baixo (copiar uma instrução de cima) | Não se aplica | Não se aplica (instruções datadas) | Impede cadastrar instrução própria; todas seguem a de cima |
+| Instruções: acervo | Desce; espalhar; adaptar o nome; trava da adaptação | Sim | Para baixo e para cima (a pasta com o que há dentro) | Aumento de alcance (o espalhar) | Sim, entre as pastas de mesma pasta-mãe **(proposta)** | Impede criar pastas e pôr conteúdo; o que existe continua valendo |
+| Feriados | Somam: valem os da unidade e os de todas as de cima | Sim, somando | Não se aplica | Não se aplica | Não se aplica | Impede cadastrar feriado próprio; os que existem continuam valendo |
 
-**Nota sobre endereço, ajuda e regras.** Essas partes não são listas de itens com nome. São valores: a unidade usa o valor herdado ou põe o seu. "Criar a partir de" ali quer dizer só "começar o valor próprio pelo herdado", e a regra dos nomes não se aplica. O modelo geral vale para elas na herança e no bloqueio.
+**Uso de um item herdado não é editar.** Com o assunto bloqueado, a unidade de baixo continua gravando o que é dela sobre um item herdado: na escala, a marca "Entra nos blocos", as funções padrão, a meta do dia, a ordem e o estado, a prévia e a remessa do mês. O bloqueio impede criar, não usar.
 
-**Feriados** não estão na lista que o usuário passou. Fica para ele dizer se entram.
+**Valores e itens.** Endereço, ajuda e regras não são listas de itens com nome. São valores, achados por uma chave fixa da tela ou da regra (do sistema, não digitada pelo usuário). Nos valores, o bloqueio faz valer o de cima, porque ali não há tomada de posse para corrigir um valor próprio.
 
 ## 7. O que substitui o nome no código
 
@@ -256,13 +256,14 @@ A ordem importa: a etapa 5 só depois da 3 e da 4, porque sem as fusões e os no
 - A divisão das etapas em entregas e a ordem entre a DESENVOLVIMENTO e a DESENVOLVIMENTO 2, sem sobrepor arquivos nem migrações.
 - Os textos que mudam quando cada etapa entrar:
   - as regras RN-111, RN-167, RN-174, RN-19, RN-142, RN-170 e a RN da trava do último gestor;
-  - os verbetes do glossário: Serviço fixo, Herança de configurações, Adaptação, Trava, Travar a adaptação e Espalhar;
+  - os verbetes do glossário: Serviço fixo, Herança de configurações (o cronograma desce por dia), Adaptação, Trava, Adaptar o nome, Travar a adaptação e Espalhar;
+- a RN-170 perde o "adaptar o nome" e a trava da adaptação do acervo;
   - a linha de cada decisão em `docs/decisoes.md`.
 
 ## 11. Perguntas que só o usuário responde
 
 - **P1.** Respondida: a fusão é permanente, só do administrador.
-- **P2.** A tabela da seção 6, linha por linha, em especial as Instruções e os Feriados.
+- **P2.** Respondida: a tabela da seção 6 foi validada em três blocos.
 - **P3.** Respondida: a lista do Expediente está completa.
 - **P4.** Respondida: os campos ficam por tipo de equipe e por unidade, definidos no CBMPE e bloqueados.
 - **P5.** Respondida: o padrão é fundir no original, e fica só o que precisa ser diferente (etapa 2).
