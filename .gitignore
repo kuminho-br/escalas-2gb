@@ -12,3 +12,5 @@ docs/fontes de dados/
 *.xls
 *.csv
 *.ods
+# O levantamento da herança (6.299) é dado real da corporação: nunca vai ao git
+levantamento-heranca*.md
