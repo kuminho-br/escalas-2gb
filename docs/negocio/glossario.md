@@ -98,6 +98,9 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 |---|---|---|
 | Serviço | De onde vem a hora: Pronto, Expediente, Saldo, JES, as diárias e os PJES. Cadastro com nome, tipo, cor e turnos (RN-01, RN-83); desce pela árvore (herança). | Em uso |
 | Serviço fixo | Pronto, Saldo, JES e Expediente: o sistema os cria em cada unidade, e o usuário não muda o nome nem o tipo (RN-111). | Em uso |
+| Serviço do rodízio das equipes | O serviço que as equipes do Pronto tiram em rodízio (hoje o Pronto). Campo da aba Equipes, no bloco do Pronto; vale o da unidade mais próxima, subindo a árvore (RN-167). | Em uso |
+| Serviço Administrativo | O serviço do expediente de quem é do ADM (hoje o Expediente). Campo da aba Equipes, no bloco do ADM (RN-19, RN-142). | Em uso |
+| Serviço Operacional | O serviço operacional de quem é do ADM (hoje o Saldo); a cota de saldo conta por ele. Campo da aba Equipes, no bloco do ADM. | Em uso |
 | Tipo de serviço | Ordinário, PJES ou Diária. Decide regras (o voluntário PJES, o dia vermelho, o externo), mas não aparece na marca da escala (RN-02). Serviço e tipo de serviço são coisas diferentes. | Em uso |
 | Turno | Letra (A, B, C) com início e fim, dentro de um serviço; a mesma letra muda de horário entre serviços. O que passa da meia-noite aparece no dia seguinte como o trecho que continua; meta e cotas contam no dia do início. | Em uso |
 | Ordinário | Tipo do serviço regular: Pronto, Expediente e Saldo. | Em uso |
