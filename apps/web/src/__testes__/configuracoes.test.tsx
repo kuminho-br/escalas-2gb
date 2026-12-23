@@ -94,6 +94,27 @@ describe('configurações', () => {
     expect(corpoEnviado(f, `POST ${PARAMS}`)).toMatchObject({ chave: 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', valor: '1', vigencia: proximo });
   });
 
+  // 6.293 (item 253): a regra "Pronto só no dia da equipe" (RN-167) é uma opção das Regras do processo, ligada por padrão; entra pelo catálogo, sem tela nova
+  it('mostra "Pronto só no dia da equipe" ligada e o gestor a desliga a partir de um mês', async () => {
+    const PRONTO_NO_DIA = parametro({
+      chave: 'PRONTO_SO_NO_DIA_DA_EQUIPE', rotulo: 'Pronto só no dia da equipe', tipo: 'simnao', valor: true,
+      descricao: 'Ligada, o militar do Pronto só aparece como candidato no turno do Pronto nos dias da equipe dele.',
+    });
+    const f = api({ [`GET ${PARAMS}`]: { status: 200, corpo: [...LISTA, PRONTO_NO_DIA] }, [`POST ${PARAMS}`]: { status: 201, corpo: {} } }, GESTOR);
+    abrir('/configuracoes-da-escala');
+    const linha = (await screen.findByText('Pronto só no dia da equipe')).closest('tr')!;
+    expect(within(linha).getByText(/o militar do Pronto só aparece como candidato no turno do Pronto/)).toBeInTheDocument();
+    expect(within(linha).getByText('Sim')).toBeInTheDocument();
+    expect(within(linha).getByText('padrão do sistema')).toBeInTheDocument();
+    await userEvent.click(within(linha).getByRole('button', { name: 'Mudar a partir de…' }));
+    const campo = screen.getByLabelText('Novo valor');
+    expect(campo).toHaveValue('Sim');
+    await userEvent.selectOptions(campo, 'Não');
+    const proximo = somarMeses(mesAtual(), 1);
+    await userEvent.click(screen.getByRole('button', { name: `Salvar a partir de ${mesPorExtenso(proximo)}` }));
+    expect(corpoEnviado(f, `POST ${PARAMS}`)).toMatchObject({ chave: 'PRONTO_SO_NO_DIA_DA_EQUIPE', valor: 'Não', vigencia: proximo });
+  });
+
   it('mudar a partir de envia vigencia e norma', async () => {
     const f = api({ [`POST ${PARAMS}`]: { status: 201, corpo: {} } }, GESTOR);
     abrir('/configuracoes-da-escala');
@@ -135,12 +156,54 @@ describe('configurações', () => {
     expect(screen.getByRole('region', { name: 'Pronto' }).parentElement).toHaveClass('grid-cols-[minmax(0,1fr)]');
   });
 
-  it('Configurações da escala não tem a aba Atividades, só as da escala (seis, com a Equipes e a Ajuda)', async () => {
+  // 6.284: a função do adjunto de dia saiu das Instruções e mora na aba Equipes, logo abaixo das equipes
+  describe('a função do adjunto de dia na aba Equipes (6.284)', () => {
+    const EQUIPES = { 'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: [{ id: 'f-adj', nome: 'Adjunto de dia' }, { id: 'f-com', nome: 'Combatente' }] } };
+    const ESCALANTE = { ...EU_EXEMPLO, papeis: [{ papel: 'escalante' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
+
+    it('o gestor escolhe a função entre as da unidade e vê "Função do adjunto de dia salva."', async () => {
+      const f = api({
+        ...EQUIPES,
+        'GET /api/unidades/u-1sb/funcao-do-adjunto': { status: 200, corpo: { funcaoAdjuntoId: null, propria: null, daUnidade: null } },
+        'PUT /api/unidades/u-1sb/funcao-do-adjunto': { status: 200, corpo: { funcaoAdjuntoId: 'f-adj', propria: 'f-adj', daUnidade: { id: 'u-1sb', sigla: '1ª SB' } } },
+      }, GESTOR);
+      abrir('/configuracoes-da-escala?aba=equipes');
+      const campo = await screen.findByLabelText('Função do adjunto de dia');
+      await waitFor(() => expect(campo).toBeEnabled());
+      expect(within(campo).getAllByRole('option').map((o) => o.textContent)).toEqual(['Nenhuma escolhida', 'Adjunto de dia', 'Combatente']);
+      await userEvent.selectOptions(campo, 'f-adj');
+      await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/funcao-do-adjunto')).toEqual({ funcaoAdjuntoId: 'f-adj' }));
+      expect(await screen.findByText('Função do adjunto de dia salva.')).toBeInTheDocument();
+    });
+
+    it('sem escolha própria, mostra "Usar a de cima" e de onde vale a função', async () => {
+      api({
+        ...EQUIPES,
+        'GET /api/unidades/u-1sb/funcao-do-adjunto': { status: 200, corpo: { funcaoAdjuntoId: 'f-adj', propria: null, daUnidade: { id: 'u-gb', sigla: '2º GB' } } },
+      }, GESTOR);
+      abrir('/configuracoes-da-escala?aba=equipes');
+      const campo = await screen.findByLabelText('Função do adjunto de dia');
+      await waitFor(() => expect(campo).toBeEnabled());
+      expect(within(campo).getAllByRole('option')[0]).toHaveTextContent('Usar a de cima (2º GB)');
+      expect(screen.getByText(/Hoje vale a escolhida em 2º GB\./)).toBeInTheDocument();
+    });
+
+    it('quem tem nível de escalante vê as equipes, mas não o bloco da função (só o gestor o abre)', async () => {
+      const f = api({ ...EQUIPES }, ESCALANTE);
+      abrir('/configuracoes-da-escala?aba=equipes');
+      await screen.findByRole('tab', { name: 'Equipes' });
+      await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-1sb/equipes')).toBeGreaterThan(0));
+      expect(screen.queryByLabelText('Função do adjunto de dia')).toBeNull();
+      expect(chamadasA(f, 'GET /api/unidades/u-1sb/funcao-do-adjunto')).toBe(0);
+    });
+  });
+
+  it('Configurações da escala não tem a aba Atividades, só as da escala (cinco, com a Equipes e a Ajuda; os Modelos de guarnição saíram para o menu, 6.291)', async () => {
     api();
     abrir('/configuracoes-da-escala');
     await screen.findByRole('tab', { name: 'Regras do processo' });
     expect(screen.queryByRole('tab', { name: 'Atividades' })).toBeNull();
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Regras do processo', 'Equipes', 'Voluntariado', 'Modelos de guarnição', 'Meta de ativação', 'Ajuda']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Regras do processo', 'Equipes', 'Voluntariado', 'Meta de ativação', 'Ajuda']);
   });
 
   it('o endereço antigo com ?aba=atividades abre a primeira aba', async () => {
@@ -575,6 +638,11 @@ describe('meta de ativação', () => {
     abrir('/configuracoes-da-escala?aba=meta');
     return f;
   };
+
+  it('sem modelo ativo, o editor diz onde cadastrar: Modelos de guarnição, no menu da Confecção (6.291)', async () => {
+    abaMeta({ [`GET ${META}`]: { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/guarnicoes': { status: 200, corpo: [modelo('g9', 'Antigo', false)] } }, GESTOR);
+    expect(await screen.findByText('Nenhum modelo de guarnição ativo. Cadastre em Modelos de guarnição, no menu da Confecção.')).toBeInTheDocument();
+  });
 
   it('lista a meta em vigor e as futuras, cada uma com a ordem de ativação', async () => {
     abaMeta();

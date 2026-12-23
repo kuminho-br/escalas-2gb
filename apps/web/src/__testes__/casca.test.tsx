@@ -170,7 +170,7 @@ describe('casca', () => {
 });
 
 describe('trilho', () => {
-  const NOMES = ['Efetivo do dia', 'Grade geral', 'Escala do mês', 'Painel do mês', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Escalas', 'Feriados', 'Configurações da escala'];
+  const NOMES = ['Efetivo do dia', 'Grade geral', 'Escala do mês', 'Painel do mês', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Modelos de guarnição', 'Escalas', 'Feriados', 'Configurações da escala'];
   const menu = () => screen.getByRole('navigation', { name: 'Navegação principal' });
 
   it('no computador o menu abre largo (240 px); o trilho de 84 px é o estado recolhido (6.70)', async () => {

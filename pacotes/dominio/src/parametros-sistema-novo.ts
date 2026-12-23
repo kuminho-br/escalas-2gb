@@ -35,6 +35,11 @@ export const PARAM_SISTEMA_NOVO: DefParametro[] = [
     chave: 'REMESSA_DIA_LIMITE', grupo: 'Escala', rotulo: 'Dia-limite da remessa', tipo: 'inteiro', padrao: 5, min: 1, max: 28,
     descricao: 'Até que dia do mês seguinte a escala cumprida deve ser remessada às instâncias superiores. É só um aviso: depois dele a remessa continua possível.',
   },
+  // 6.293 (RN-167): a regra da 6.234 vira uma opção da unidade, ligada por padrão
+  {
+    chave: 'PRONTO_SO_NO_DIA_DA_EQUIPE', grupo: 'Escala', rotulo: 'Pronto só no dia da equipe', tipo: 'simnao', padrao: true,
+    descricao: 'Ligada, o militar do Pronto só aparece como candidato no turno do Pronto nos dias da equipe dele.',
+  },
 ];
 
 /** A definição de uma chave: primeiro o catálogo do protótipo, depois os parâmetros do sistema novo. */

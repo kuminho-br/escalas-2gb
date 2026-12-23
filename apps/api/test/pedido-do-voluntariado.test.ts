@@ -1,5 +1,6 @@
 import { MSG_SEM_MUDANCA, MSG_SEM_PECULIO, MSG_SECAO_NAO_EDITAVEL, type PedidoDaFicha } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hojeRecife } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
 import { divisoesDoGb, entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
@@ -87,6 +88,28 @@ describe('o pedido do voluntariado PJES (6.272)', () => {
     const r = await aprovar('gestorGb', campo.id, { valor: false });
     expect(r.status, await r.clone().text()).toBe(200);
     expect(await ficha(p)).toMatchObject({ voluntario_pjes: false, processo: PROCESSO, conferido: true, por: api.usuarios.gestorGb });
+  });
+
+  // 6.295 (item 256): quem sai mantém o processo de entrada, e a ficha (a própria e a do Pecúlio) traz o dia da saída; ao voltar, o processo novo vale e o dia some
+  it('a saída guarda o dia: a Minha ficha e a ficha do Pecúlio trazem o processo e "saiuEm"; voltar com um processo novo apaga o dia', async () => {
+    const p = await novoMilitar({ voluntario_pjes: true, voluntario_pjes_processo: PROCESSO });
+    const minha = async () => (await (await p.pedir('GET', '/api/eu/ficha')).json()) as { voluntarioPjes: boolean; voluntarioPjesProcesso: string | null; voluntarioPjesSaiuEm: string | null };
+    const doPeculio = async () => ((await (await api.pedir('gestorGb', 'GET', `/api/militares/${p.militarId}`)).json()) as { voluntariado: { pjes: boolean; processo: string | null; saiuEm?: string | null } }).voluntariado;
+    expect(await minha()).toMatchObject({ voluntarioPjes: true, voluntarioPjesProcesso: PROCESSO, voluntarioPjesSaiuEm: null });
+    const saida = await doPedido(await pedir(p, false));
+    expect((await aprovar('gestorGb', saida.id, { valor: false })).status).toBe(200);
+    expect(await minha()).toMatchObject({ voluntarioPjes: false, voluntarioPjesProcesso: PROCESSO, voluntarioPjesSaiuEm: hojeRecife() });
+    expect(await doPeculio()).toMatchObject({ pjes: false, processo: PROCESSO, saiuEm: hojeRecife() });
+    const volta = await doPedido(await pedir(p, true));
+    expect((await aprovar('gestorGb', volta.id, { valor: true, processo: '0000001-00.2026.6.00.0295' })).status).toBe(200);
+    expect(await minha()).toMatchObject({ voluntarioPjes: true, voluntarioPjesProcesso: '0000001-00.2026.6.00.0295', voluntarioPjesSaiuEm: null });
+    expect(await doPeculio()).toMatchObject({ pjes: true, processo: '0000001-00.2026.6.00.0295', saiuEm: null });
+  });
+
+  it('quem nunca foi voluntário não tem processo nem dia de saída', async () => {
+    const p = await novoMilitar();
+    const r = (await (await p.pedir('GET', '/api/eu/ficha')).json()) as { voluntarioPjes: boolean; voluntarioPjesProcesso: string | null; voluntarioPjesSaiuEm: string | null };
+    expect(r).toMatchObject({ voluntarioPjes: false, voluntarioPjesProcesso: null, voluntarioPjesSaiuEm: null });
   });
 
   it('aprovar recalcula o Conferido, mesmo quando a SP já tinha conferido antes: quem e quando passam a ser os da aprovação', async () => {

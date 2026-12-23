@@ -1,7 +1,7 @@
 // O catálogo do ESE (o sistema antigo de escalas do CBMPE) e as equivalências nos cadastros (6.264.1): a primeira metade da exportação da escala para o ESE.
 // O catálogo é do administrador; cada campo de equivalência é uma escolha desse catálogo (sem texto livre), e vazio quer dizer "não vai ao ESE".
 import { z } from 'zod';
-import { Id } from './comum.ts';
+import { Data, Id } from './comum.ts';
 
 export const TipoDeItemDoEse = z.enum(['ome', 'ponto_base', 'grupo', 'lancamento', 'categoria', 'turno', 'funcao']);
 export type TipoDeItemDoEse = z.infer<typeof TipoDeItemDoEse>;
@@ -123,9 +123,10 @@ export const TEXTO_DO_MOTIVO_DE_FORA: Record<MotivoDeForaDoEse, string> = {
 /** Um cadastro que a escala usa e está sem equivalência: `onde` é o caminho da tela para marcar. */
 export type FaltandoNoEse = { cadastro: 'unidade' | 'servico' | 'turno' | 'guarnicao' | 'funcao'; id: string; nome: string; campo: string; onde: string };
 
-/** A conferência antes de gerar o script: quanto vai, o que fica de fora e por quê, o que falta marcar. */
+/** A conferência antes de gerar o script: quanto vai, o que fica de fora e por quê, o que falta marcar. `dia` é o recorte "Um dia só" (6.292); nulo é o mês inteiro. */
 export type ConferenciaDoEse = {
   tipo: TipoDeExportacaoDoEse;
+  dia: string | null;
   /** as linhas a incluir (militares) e os blocos em que elas se agrupam */
   incluir: number;
   blocos: number;
@@ -133,22 +134,22 @@ export type ConferenciaDoEse = {
   tirar: number;
   deFora: { motivo: MotivoDeForaDoEse; quantidade: number }[];
   faltando: FaltandoNoEse[];
-  /** a última exportação desta escala neste mês, quando houve */
-  anterior: { em: string; por: string | null; tipo: TipoDeExportacaoDoEse } | null;
+  /** a última exportação desta escala neste mês que cobriu o recorte (o mês inteiro, ou o dia escolhido), quando houve */
+  anterior: { em: string; por: string | null; tipo: TipoDeExportacaoDoEse; dia: string | null } | null;
   avisoDaCompleta: string | null;
 };
 
-export const NovaExportacaoDoEse = z.object({ tipo: TipoDeExportacaoDoEse, ensaio: z.boolean() }).strict();
+/** O pedido de uma exportação: o tipo e o recorte (`dia` nulo é o mês inteiro). O modo ensaio saiu na 6.292: um corpo com `ensaio` é recusado. */
+export const NovaExportacaoDoEse = z.object({ tipo: TipoDeExportacaoDoEse, dia: Data.nullable() }).strict();
 export type NovaExportacaoDoEse = z.infer<typeof NovaExportacaoDoEse>;
 
-/**
- * O que o POST devolve (e o `GET /api/ese/exportacoes/:id`): o script e as linhas, as a incluir e as a tirar à mão. O ensaio não grava nada (`gravada: false`): ele só entrega o script a ensaiar, e a exportação de verdade
- * (a que entra no histórico e serve de base à próxima diferença) é a gerada sem ensaio.
- */
-export type ExportacaoDoEse = { id: string; tipo: TipoDeExportacaoDoEse; em: string; gravada: boolean; script: string; incluir: LinhaDoEse[]; tirar: LinhaDoEse[] };
+/** O que o POST devolve (e o `GET /api/ese/exportacoes/:id`): o script e as linhas, as a incluir e as a tirar à mão. Toda exportação é gravada (a que entra no histórico e serve de base à próxima diferença). */
+export type ExportacaoDoEse = { id: string; tipo: TipoDeExportacaoDoEse; dia: string | null; em: string; script: string; incluir: LinhaDoEse[]; tirar: LinhaDoEse[] };
 
-export type ItemDoHistoricoDoEse = { id: string; tipo: TipoDeExportacaoDoEse; em: string; por: string | null; estadoDaEscala: string; incluir: number; tirar: number };
+export type ItemDoHistoricoDoEse = { id: string; tipo: TipoDeExportacaoDoEse; dia: string | null; em: string; por: string | null; estadoDaEscala: string; incluir: number; tirar: number };
 
 export const MSG_RASCUNHO_NAO_EXPORTA = 'Lance a prévia antes de exportar para o ESE.';
 export const MSG_NADA_MUDOU_NO_ESE = 'Nada mudou desde a última exportação.';
 export const MSG_NADA_VAI_AO_ESE = 'Nenhuma linha da escala vai ao ESE. Veja o que falta marcar.';
+/** O dia escolhido em "Um dia só" tem de ser do mês da escala. */
+export const MSG_DIA_FORA_DO_MES = 'Escolha um dia do mês da escala.';

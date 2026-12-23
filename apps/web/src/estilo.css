@@ -232,6 +232,13 @@
     --saldo-cheio: var(--color-vinho-texto);
     --saldo-cheio-topo: #F7B8B0;
   }
+  /* a ficha ligada das caixas do mural (Avisos e Publicações, 6.294): o vinho cheio some sobre o painel escuro; fica o vinho claro com o texto escuro, como a barra acima. Sem !important: esta regra não está em
+     camada, então vence as classes do Tailwind da ficha (bg-vinho, text-white); a desligada não muda */
+  :root[data-tema='escuro'] [data-caixas-do-mural] button[aria-pressed='true'] {
+    background-color: var(--color-vinho-texto);
+    border-color: var(--color-vinho-texto);
+    color: var(--color-fundo);
+  }
   /* o foco do teclado em verde-limão também onde a peça pede o contorno ou o anel na cor do texto, que no escuro é quase branca */
   :root[data-tema='escuro'] :focus-visible {
     outline-color: var(--color-limao);

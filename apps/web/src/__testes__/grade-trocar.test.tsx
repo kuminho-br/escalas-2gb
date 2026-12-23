@@ -82,6 +82,88 @@ const regiao = async (d: HTMLElement, titulo: string) => {
 };
 const abrirEscalados = async (d: HTMLElement) => userEvent.click(await within(d).findByRole('tab', { name: nomeDaAba('Já escalados neste dia') }));
 
+// 6.295 (item 257): o Trocar militar tem a mesma barra e a mesma ordem do Escolher militar (6.286): a barra segue o serviço da escolha; Pronto, Saldo e Expediente ficam sem barra.
+const JES_PJES = { servicoId: 's-jes', turnoId: 't-jes', nome: 'JES', tipoExtra: 'pjes' as const };
+const BIOMA = { servicoId: 's-bioma', turnoId: 't-bioma', nome: 'Bioma', tipoExtra: 'diaria' as const };
+const livreDe = (id: string, nome: string, n: number, extra: Record<string, unknown> = {}) => ({ militarId: `m-${id}`, posto: 'SD', nomeGuerra: nome, matricula: `10000${n}-${n}`, equipe: 'Alfa', jornada: 'pronto' as const, servicos: [JES_PJES], ...extra });
+const TROCAS_DE_PJES: OpcoesDeTroca = {
+  ...TROCAS,
+  livres: {
+    aptos: [livreDe('costa', 'COSTA', 4, { extrasDoMes: { pjes: 0 } }), livreDe('souza', 'SOUZA', 5, { extrasDoMes: { pjes: 3 } })],
+    emChoque: [], fora: [],
+    acumular: [{ alocacaoId: 'a-ac', militarId: 'm-acum', posto: 'SD', nomeGuerra: 'ACUMDOIS', matricula: '100006-6', vaga: 'Chefe de ABT', tipoExtra: 'pjes', extrasDoMes: { pjes: 2 } }],
+  },
+};
+const largura = (el: HTMLElement) => el.querySelector<HTMLElement>('[data-barra]')!.style.width;
+
+describe('grade geral: o Trocar com a barra de PJES e diárias (6.295)', () => {
+  it('numa vaga de PJES, cada livre tem a barra com o número, na ordem que o servidor mandou, e o nome acessível diz quem e quantos', async () => {
+    api({ 'GET /api/alocacoes/a-1/trocas': { status: 200, corpo: TROCAS_DE_PJES } });
+    abrir(ABERTA);
+    const d = await abrirTroca();
+    const souza = await within(d).findByRole('button', { name: /^Trocar por SOUZA, tirou 3 PJES/ });
+    // o resto continua sendo lido depois do nome acessível: o posto e a equipe
+    expect(souza.textContent).toContain('Alfa');
+    expect(within(souza).getByRole('img', { name: 'Tirou 3 PJES em dezembro' })).toHaveTextContent('3');
+    // o maior da lista inteira (os livres e o acúmulo) é o 3
+    expect(largura(souza)).toBe('100%');
+    const costa = within(d).getByRole('button', { name: /^Trocar por COSTA, tirou 0 PJES/ });
+    expect(largura(costa)).toBe('0%');
+    expect(within(d).getAllByRole('button').filter((b) => /COSTA|SOUZA/.test(b.textContent ?? '')).map((b) => b.textContent?.match(/COSTA|SOUZA/)![0])).toEqual(['COSTA', 'SOUZA']);
+  });
+
+  it('a barra aparece também em Acumulando', async () => {
+    api({ 'GET /api/alocacoes/a-1/trocas': { status: 200, corpo: TROCAS_DE_PJES } });
+    abrir(ABERTA);
+    const d = await abrirTroca();
+    await within(d).findByRole('button', { name: /COSTA/ });
+    const painel = await regiao(d, 'Acumulando');
+    const acum = within(painel).getByRole('button', { name: /^Trocar por ACUMDOIS, tirou 2 PJES/ });
+    expect(within(acum).getByRole('img', { name: 'Tirou 2 PJES em dezembro' })).toBeInTheDocument();
+  });
+
+  it('a barra aparece também em Em choque, na linha do botão', async () => {
+    const choque = { tipo: 'expediente' as const, data: DIA, podeResolver: true };
+    const trocas = { ...TROCAS, livres: { aptos: [], acumular: [], fora: [], emChoque: [{ ...livreDe('ch', 'CHOQUE', 9, { extrasDoMes: { pjes: 2 }, servicos: [{ ...JES_PJES, choque }] }) }] } } as unknown as OpcoesDeTroca;
+    api({ 'GET /api/alocacoes/a-1/trocas': { status: 200, corpo: trocas } });
+    abrir(ABERTA);
+    const d = await abrirTroca();
+    const painel = await regiao(d, 'Em choque');
+    expect(within(painel).getByRole('img', { name: 'Tirou 2 PJES em dezembro' })).toHaveTextContent('2');
+  });
+
+  it('numa vaga de Diária, a barra é de diárias', async () => {
+    const diaria = { ...TROCAS, livres: { aptos: [livreDe('lima', 'LIMA', 7, { servicos: [BIOMA], extrasDoMes: { diaria: 1 } })], emChoque: [], fora: [], acumular: [] } };
+    api({ 'GET /api/alocacoes/a-1/trocas': { status: 200, corpo: diaria } });
+    abrir(ABERTA);
+    const d = await abrirTroca();
+    const lima = await within(d).findByRole('button', { name: /^Trocar por LIMA, tirou 1 diária/ });
+    expect(within(lima).getByRole('img', { name: 'Tirou 1 diária em dezembro' })).toBeInTheDocument();
+  });
+
+  it('numa vaga de Pronto, nenhum livre tem barra, e o nome acessível é o de sempre', async () => {
+    api();
+    abrir(ABERTA);
+    const d = await abrirTroca();
+    const charlie = await within(d).findByRole('button', { name: /CHARLIE/ });
+    expect(within(charlie).queryByRole('img')).toBeNull();
+    expect(charlie.textContent).not.toMatch(/Trocar por/);
+  });
+
+  it('numa vaga mista (Pronto e JES), a barra aparece só na escolha de JES', async () => {
+    const mista = { ...TROCAS, livres: { aptos: [livreDe('mix', 'MISTO', 8, { servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto' }, JES_PJES], extrasDoMes: { pjes: 2 } })], emChoque: [], fora: [], acumular: [] } };
+    api({ 'GET /api/alocacoes/a-1/trocas': { status: 200, corpo: mista } });
+    abrir(ABERTA);
+    const d = await abrirTroca();
+    // abre no Pronto (o primeiro serviço): sem barra
+    const sem = await within(d).findByRole('button', { name: /MISTO/ });
+    expect(within(sem).queryByRole('img')).toBeNull();
+    await userEvent.selectOptions(within(d).getByLabelText('Serviço de MISTO'), 't-jes');
+    const com = await within(d).findByRole('button', { name: /^Trocar por MISTO, tirou 2 PJES/ });
+    expect(within(com).getByRole('img', { name: 'Tirou 2 PJES em dezembro' })).toBeInTheDocument();
+  });
+});
+
 describe('grade geral: trocar', () => {
   it('"Trocar" lista os livres e os já escalados no dia, com onde eles estão', async () => {
     api();

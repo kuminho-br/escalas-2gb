@@ -27,6 +27,7 @@ import {
   PieChart,
   Search,
   Settings,
+  Shield,
   Siren,
   Sun,
   Table2,
@@ -42,7 +43,7 @@ import { mesPorExtenso } from '@/lib/saudacao';
 /** O nome do mês de um 'aaaa-mm' ('2026-12' -> 'dezembro'). */
 const nomeDoMes = (mes: string) => mesPorExtenso(new Date(`${mes}-15T12:00:00Z`));
 
-export type Item = { nome: string; icone: LucideIcon; para?: LinkProps['to']; /** O item só aparece para quem passa neste teste (sem ele, todos veem). `hoje`: o que o menu sabe do dia da pessoa (6.117). */ ve?: (eu: Eu | EuDaApi, hoje?: { deServico: boolean }) => boolean; /** Só o endereço exato deixa o item destacado (e não os de baixo dele, que são itens à parte). */ exato?: boolean };
+export type Item = { nome: string; icone: LucideIcon; para?: LinkProps['to']; /** O item só aparece para quem passa neste teste (sem ele, todos veem). `hoje`: o que o menu sabe do dia da pessoa (6.117). */ ve?: (eu: Eu | EuDaApi, hoje?: { registra: boolean }) => boolean; /** Só o endereço exato deixa o item destacado (e não os de baixo dele, que são itens à parte). */ exato?: boolean };
 export type IdModulo = 'laboratorio' | 'instrucoes' | 'escalas' | 'peculio' | 'visualizacao' | 'meu-voluntariado' | 'minha-ficha' | 'configuracoes' | 'estrutura' | 'ocorrencias';
 
 /**
@@ -100,6 +101,7 @@ const MODULOS_SEM_SITUACAO: Modulo[] = [
       [
         { nome: 'Militares', icone: Users, para: '/militares', ve: foraDaConsulta },
         { nome: 'Turnos', icone: Clock, para: '/servicos', ve: foraDaConsulta },
+        { nome: 'Modelos de guarnição', icone: Shield, para: '/guarnicoes', ve: foraDaConsulta },
         { nome: 'Escalas', icone: FileText, para: '/escalas', ve: foraDaConsulta },
         { nome: 'Feriados', icone: CalendarDays, para: '/feriados', ve: foraDaConsulta },
       ],
@@ -165,7 +167,7 @@ const MODULOS_SEM_SITUACAO: Modulo[] = [
     itens: [[
       { nome: 'Esta semana', icone: GraduationCap, para: '/instrucoes', exato: true },
       // de quem cuida do assunto e de quem está de serviço hoje na unidade da lotação (o adjunto ou quem o substitui, 6.117)
-      { nome: 'Registrar a instrução de hoje', icone: CalendarCheck, para: '/instrucoes/registrar', ve: (eu, hoje) => temAssunto(eu, 'instrucao') || !!hoje?.deServico },
+      { nome: 'Registrar a instrução de hoje', icone: CalendarCheck, para: '/instrucoes/registrar', ve: (eu, hoje) => temAssunto(eu, 'instrucao') || !!hoje?.registra },
       // o gestor cadastra o cronograma; o auxiliar administrativo (qualquer nível na unidade) e a SICT abrem só o quadro "Fotos guardadas" (6.270)
       { nome: 'Cronograma', icone: CalendarDays, para: '/instrucoes/cronograma', ve: (eu) => 'unidade' in eu && foraDaConsulta(eu) && (temNivelNaUnidade(eu) || temAssunto(eu, 'instrucao', eu.unidade.id)) },
       { nome: 'Painel', icone: PieChart, para: '/instrucoes/painel', ve: (eu) => temAssunto(eu, 'instrucao') },
@@ -288,7 +290,7 @@ export function moduloDoEndereco(caminho: string, busca: Record<string, unknown>
   if (primeiro === 'ocorrencias') return porId('ocorrencias');
   if (primeiro === 'meu-voluntariado') return porId('meu-voluntariado');
   if (primeiro === 'minha-escala' || primeiro === 'escalas-da-corporacao' || primeiro === 'efetivo-da-corporacao') return porId('visualizacao');
-  // o modelo de guarnição abre de dentro das configurações da escala (o endereço antigo /configuracoes/modelos-de-guarnicao/:id continua valendo)
+  // o modelo de guarnição voltou ao menu da Confecção (6.291, /guarnicoes); o endereço de antes, /configuracoes/modelos-de-guarnicao/:id, só redireciona (e segue na Confecção enquanto redireciona)
   if (primeiro === 'configuracoes') return (caminho.split('/')[2] ?? '').toLowerCase() === 'modelos-de-guarnicao' ? porId('escalas') : porId('configuracoes');
   if (primeiro === 'militares' && busca.de === 'peculio') return porId('peculio');
   if (DO_PECULIO.has(primeiro)) return porId('peculio');

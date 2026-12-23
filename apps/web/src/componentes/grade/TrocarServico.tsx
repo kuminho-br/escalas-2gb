@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { textoHora, type Candidato, type CandidatoEmChoque, type Candidatos, type EscaladoNoDia, type VagaDoTurno } from 'contratos';
+import { textoHora, type Candidato, type CandidatoEmChoque, type Candidatos, type EscaladoNoDia, type TipoExtra, type VagaDoTurno } from 'contratos';
 import { useState } from 'react';
 import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaTrocas, trocar } from '@/api/escala-do-mes';
@@ -12,8 +12,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/componentes/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
 import { frasesDeFora, listaComE, livreNaChave } from '@/lib/escala';
+import { dicaDosExtras, extrasDaEscolha, falaDosExtras, maximosDosExtras, type EscolhaDosExtras } from '@/lib/extras-do-mes';
 import { hoje } from '@/lib/meses';
 import { correspondeABusca } from '@/lib/texto';
+import { BarraComparativa } from '@/componentes/grade/BarraComparativa';
 import { Espera } from '@/componentes/resposta/Espera';
 import { EtiquetaDoServico } from '@/componentes/escala-do-mes/EtiquetaDoServico';
 import { ItemEmChoque } from '@/componentes/escala-do-mes/ItemEmChoque';
@@ -95,11 +97,23 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
   const abaDoImpede = !impede ? null : daUnidade.some(({ c }) => c.militarId === impede) ? 'unidade' : externos.some(({ c }) => c.militarId === impede) ? 'externos' : acumulando.some((i) => i.militarId === impede) ? 'acumulando' : emChoque.some((i) => i.militarId === impede) ? 'emChoque' : escalados.some((i) => i.militarId === impede) ? 'escalados' : null;
   const dd = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
   const fora = opcoes.data?.livres.fora ?? [];
+  // 6.295 (item 257): a barra de PJES ou de diárias do Escolher militar, com a mesma regra da 6.286: a barra segue o serviço da escolha (Pronto, Saldo e Expediente ficam sem); o máximo é por tipo e vem de todos os candidatos
+  // da resposta (os três grupos, antes da chave e da busca); a ordem (quem tirou menos primeiro) é a que o servidor mandou
+  const tiposDe = (servicos: { tipoExtra?: TipoExtra }[]) => servicos.flatMap((x) => (x.tipoExtra ? [x.tipoExtra] : []));
+  const maximos = maximosDosExtras([
+    ...(opcoes.data?.livres.aptos ?? []).map((c) => ({ extrasDoMes: c.extrasDoMes, tipos: tiposDe([...c.servicos, ...(c.servicosSemVoluntariado ?? [])]) })),
+    ...(opcoes.data?.livres.emChoque ?? []).map((c) => ({ extrasDoMes: c.extrasDoMes, tipos: tiposDe(c.servicos) })),
+    ...(opcoes.data?.livres.acumular ?? []).map((c) => ({ extrasDoMes: c.extrasDoMes, tipos: tiposDe([c]) })),
+  ]);
+  const barraDaEscolha = (escolha: EscolhaDosExtras | null) =>
+    escolha ? <BarraComparativa valor={escolha.quantidade} maximo={maximos[escolha.tipo]} dica={dicaDosExtras(escolha, data.slice(0, 7))} className="w-20 shrink-0" /> : null;
   const linhaDoLivre = ({ c, servicos, mesmoAssim }: { c: Candidato; servicos: Candidato['servicos']; mesmoAssim: (turnoId: string) => boolean }) => {
     // o serviço que a pessoa escolheu só vale se ainda está na lista (desmarcar e marcar a chave muda os serviços do militar)
     const escolhido = turnoDe[c.militarId];
     const turnoId = escolhido && servicos.some((s) => s.turnoId === escolhido) ? escolhido : servicos[0]!.turnoId;
     const semVol = mesmoAssim(turnoId);
+    // 6.295: a barra é a do serviço que está escolhido na etiqueta (o tipo dele), e não a da vaga
+    const extras = extrasDaEscolha(c.extrasDoMes, servicos.find((x) => x.turnoId === turnoId)?.tipoExtra);
     // 6.260: o serviço (quando dá para trocar) é uma etiqueta dentro da placa, na ponta direita; a placa reserva o espaço dela
     const comEtiqueta = servicos.length > 1;
     return (
@@ -111,9 +125,12 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
           onClick={() => { setErro(null); setEscolha({ tipo: 'livre', livre: c, turnoId, semVoluntariado: semVol }); }}
           className={`flex w-full min-w-0 flex-wrap items-baseline gap-x-2 rounded-md border px-3 py-2 text-left hover:bg-accent ${impede === c.militarId ? 'border-alerta ring-2 ring-alerta' : 'border-linha'} ${marcas[c.militarId] ? FAIXA_DE_NOTA_NO_CARTAO : ''} ${comEtiqueta ? 'pr-32' : ''}`}
         >
+          {/* 6.295: com a barra, o nome acessível começa por quem e quantos ("Trocar por SOUZA, tirou 3 PJES") e segue com o resto, que continua sendo lido */}
+          {extras && <span className="sr-only">Trocar por {c.nomeGuerra}, {falaDosExtras(extras)}. </span>}
           <span className="text-xs text-apagado">{c.posto}</span>
           <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
           <span className="text-xs text-apagado">{c.equipe ?? 'ADM'}</span>
+          {extras && <span className="ml-auto">{barraDaEscolha(extras)}</span>}
           <NotaNaLista marca={marcas[c.militarId]} hoje={dia0} noCartao />
         </button>
         {comEtiqueta && <EtiquetaDoServico servicos={servicos} turnoId={turnoId} aoTrocar={(t) => setTurnoDe({ ...turnoDe, [c.militarId]: t })} nome={c.nomeGuerra} />}
@@ -214,9 +231,11 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
                           onClick={() => { setErro(null); setEscolha({ tipo: 'acumular', item }); }}
                           className={`flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border px-3 py-2 text-left hover:bg-accent ${impede === item.militarId ? 'border-alerta ring-2 ring-alerta' : 'border-linha'} ${marcas[item.militarId] ? FAIXA_DE_NOTA_NO_CARTAO : ''}`}
                         >
+                          {extrasDaEscolha(item.extrasDoMes, item.tipoExtra) && <span className="sr-only">Trocar por {item.nomeGuerra}, {falaDosExtras(extrasDaEscolha(item.extrasDoMes, item.tipoExtra)!)}. </span>}
                           <span className="text-xs text-apagado">{item.posto}</span>
                           <span className="font-cond text-base font-semibold">{item.nomeGuerra}</span>
                           <span className="text-xs text-apagado">hoje em {item.vaga}</span>
+                          {extrasDaEscolha(item.extrasDoMes, item.tipoExtra) && <span className="ml-auto">{barraDaEscolha(extrasDaEscolha(item.extrasDoMes, item.tipoExtra))}</span>}
                           <NotaNaLista marca={marcas[item.militarId]} hoje={dia0} noCartao />
                         </button>
                       </li>
@@ -226,7 +245,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
                     { chave: 'emChoque', titulo: 'Em choque', quantos: emChoque.length, conteudo: (
                       <ul className="grid gap-2">
                     {emChoque.map((c) => (
-                      <ItemEmChoque key={c.militarId} c={c} marca={marcas[c.militarId]} dataDaVaga={data} salvando={salvando} rotuloDoBotao="Tirar e trocar" impede={impede === c.militarId} aoResolver={(s) => { setErro(null); setEscolha({ tipo: 'choque', c, s }); }} />
+                      <ItemEmChoque key={c.militarId} c={c} marca={marcas[c.militarId]} barraDoServico={(x) => barraDaEscolha(extrasDaEscolha(c.extrasDoMes, x.tipoExtra))} dataDaVaga={data} salvando={salvando} rotuloDoBotao="Tirar e trocar" impede={impede === c.militarId} aoResolver={(s) => { setErro(null); setEscolha({ tipo: 'choque', c, s }); }} />
                     ))}
                   </ul>
                     ) },

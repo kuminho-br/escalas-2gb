@@ -15,6 +15,7 @@ let escala: string;
 let servico: { id: string; a: string; b: string };
 let funcaoAdjunto: string;
 let funcaoComum: string;
+let outraSB: string;
 let instrucao: string;
 let tipoDeAfastamento: (nome: string) => Promise<string>;
 const pessoa: Record<string, Pessoa> = {};
@@ -28,7 +29,7 @@ const alocar = (quem: string, letra: 'a' | 'b', data: string, funcao: string | n
 type Lista = { militarId: string; nome: string; presente: boolean; motivo: string | null }[];
 type Saiu = { militarId: string; posto: string; nomeGuerra: string; afastamento: string; guarnicao: string | null; funcao: string | null };
 type Resposta = {
-  instrucoes: Instrucao[]; instrucaoId: string | null; podeCorrigir: boolean; adjuntoEscalado: { militarId: string; nome: string } | null; deServicoNoDia: { militarId: string; nome: string }[];
+  instrucoes: Instrucao[]; instrucaoId: string | null; podeCorrigir: boolean; deServicoNoDia: { militarId: string; nome: string }[];
   registro: { horario: string; quemMinistrou: string; adjuntoId: string | null; observacao: string | null; registradaPor: string | null } | null; lista: Lista; sairamPorAfastamento: Saiu[]; adjuntoQueSaiu: { posto: string; nomeGuerra: string } | null;
 };
 const ler = async (quem: Pessoa | 'gestorGb', data = DATA, horario = ''): Promise<Resposta> => {
@@ -74,6 +75,11 @@ beforeAll(async () => {
     militar[n] = pessoa[n]!.militarId;
     await inserir(api.banco, 'rastreio', { militar_id: militar[n], unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-10-01' });
   }
+  // 6.284: quem é da unidade registra; o 403 é de quem é de outra (a 8ª SB, irmã da 1ª)
+  outraSB = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '8ª SB', nome: '8ª Seção de Bombeiros', mae_id: api.ids.gb, desde: '2026-11-01' });
+  pessoa.ESTRANHO = await entrarComo(api, { matricula: '100989-8', nome: 'ESTRANHO' });
+  militar.ESTRANHO = pessoa.ESTRANHO.militarId;
+  await inserir(api.banco, 'rastreio', { militar_id: militar.ESTRANHO, unidade_id: outraSB, jornada: 'pronto', desde: '2026-10-01' });
   await alocar('FALCAO', 'a', DATA, funcaoAdjunto);
   await alocar('ALMEIDA', 'a', DATA);
   await alocar('CORREIA', 'a', DATA);
@@ -83,7 +89,7 @@ beforeAll(async () => {
   tipoDeAfastamento = async (nome) => (await api.banco.query<{ id: string }>('select id from tipo_afastamento where nome = $1', [nome])).rows[0]!.id;
   await inserir(api.banco, 'afastamento', { militar_id: militar.LIMA, tipo_afastamento_id: await tipoDeAfastamento('Curso'), inicio: DATA, fim: DATA });
   instrucao = (await (await api.pedir('gestorGb', 'POST', `${secao()}/instrucoes`, { titulo: 'Salvamento aquático', objetivo: '', inicio: '2026-12-01', fim: '2026-12-06', quemMinistra: 'O adjunto de dia' })).json() as Instrucao).id;
-  expect((await api.pedir('gestorGb', 'PUT', `${secao()}/instrucoes/config`, { funcaoAdjuntoId: funcaoAdjunto })).status).toBe(200);
+  expect((await api.pedir('gestorGb', 'PUT', `${secao()}/funcao-do-adjunto`, { funcaoAdjuntoId: funcaoAdjunto })).status).toBe(200);
 });
 afterAll(async () => {
   await api.fechar();
@@ -157,19 +163,19 @@ describe('quem estava de serviço no horário (6.88)', () => {
 });
 
 describe('o registro do adjunto (6.88)', () => {
-  it('quem estava de serviço registra; militar de folga recebe 403; o gestor registra', async () => {
+  it('quem estava de serviço registra; quem é de outra unidade recebe 403; o gestor registra', async () => {
     // FALCAO, ALMEIDA e CORREIA (o LIMA, que manteve o serviço num afastamento, não está de serviço: 6.181)
     expect((await ler(pessoa.FALCAO!, DATA, '10:00')).lista).toHaveLength(3);
-    expect((await pessoa.FOLGA!.pedir('GET', `${secao()}/aplicacao?data=${DATA}`)).status).toBe(403);
-    expect((await enviar(pessoa.FOLGA!, { participacao: participacaoDe('ALMEIDA') })).status).toBe(403);
+    expect((await pessoa.ESTRANHO!.pedir('GET', `${secao()}/aplicacao?data=${DATA}`)).status).toBe(403);
+    expect((await enviar(pessoa.ESTRANHO!, { participacao: participacaoDe('ALMEIDA') })).status).toBe(403);
     expect((await api.pedir('escalante', 'PUT', `${secao()}/aplicacao`, { instrucaoId: instrucao, data: DATA, horario: '10:00', quemMinistrou: 'x', adjuntoId: null, participacao: [] })).status).toBe(403);
     expect((await enviar(pessoa.FALCAO!, { participacao: participacaoDe('FALCAO', 'ALMEIDA', 'CORREIA') })).status).toBe(200);
     expect((await enviar('gestorGb', { participacao: participacaoDe('FALCAO', 'ALMEIDA', 'CORREIA') })).status).toBe(200);
   });
 
-  it('o adjunto escalado vem pré-marcado e pode ser trocado por outro militar de serviço no dia', async () => {
+  it('o adjunto não vem pré-marcado: a lista de quem estava de serviço no dia é a de onde se escolhe (6.284)', async () => {
     const r = await ler(pessoa.FALCAO!, DATA, '10:00');
-    expect(r.adjuntoEscalado).toEqual({ militarId: militar.FALCAO, nome: nome('FALCAO') });
+    expect(r).not.toHaveProperty('adjuntoEscalado');
     // de serviço no dia: quem tem alocação nele (e o turno do dia anterior que ainda vale de madrugada), menos quem manteve o serviço num afastamento no dia (6.181)
     expect(r.deServicoNoDia.map((x) => x.nome).sort()).toEqual([nome('ALMEIDA'), nome('CORREIA'), nome('DUARTE'), nome('FALCAO'), nome('VIEIRA')]);
     for (const x of r.deServicoNoDia) expect(x, x.nome).not.toHaveProperty('afastamento');
@@ -324,10 +330,11 @@ describe('o registro do adjunto (6.88)', () => {
     // hoje é o dia 3, em que FALCAO e ALMEIDA já estão escalados; sai o registro dos testes de cima, para o cartão começar sem envio
     await api.banco.exec("delete from instrucao_participacao where aplicacao_id in (select id from instrucao_aplicacao where data = '2026-12-03'); delete from instrucao_aplicacao where data = '2026-12-03'");
     const hojeCorpo = (extra: object = {}) => ({ instrucaoId: nova, data: hoje, horario: '10:00', quemMinistrou: 'X', adjuntoId: null, participacao: participacaoDe('ALMEIDA'), ...extra });
-    // o cartão do adjunto: no dia dele leva ao registro; depois de enviado, volta ao normal (enviado)
+    // o cartão de quem está de serviço (6.284: não só o adjunto): no dia leva ao registro; depois de enviado, volta ao normal (enviado). Quem está de folga, mesmo lotado na unidade, não o recebe
     const antes = (await (await pessoa.FALCAO!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: unknown };
     expect(antes.registrarHoje).toEqual({ unidadeId: api.ids.secao, data: hoje, enviado: false });
-    expect(((await (await pessoa.ALMEIDA!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: unknown }).registrarHoje).toBeNull();
+    expect(((await (await pessoa.ALMEIDA!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: unknown }).registrarHoje).toEqual({ unidadeId: api.ids.secao, data: hoje, enviado: false });
+    expect(((await (await pessoa.FOLGA!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: unknown }).registrarHoje).toBeNull();
     expect((await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, await comFoto(pessoa.FALCAO!, hojeCorpo()))).status).toBe(200);
     expect(((await (await pessoa.FALCAO!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: unknown }).registrarHoje).toEqual({ unidadeId: api.ids.secao, data: hoje, enviado: true });
     expect((await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, hojeCorpo({ quemMinistrou: 'De novo' }))).status).toBe(200);
@@ -345,13 +352,6 @@ describe('os casos de borda do registro (6.88)', () => {
     const fora = await enviar('gestorGb', { data: '2026-12-09' });
     expect(fora.status).toBe(400);
     expect(((await fora.json()) as { erro: string }).erro).toBe('Esta instrução não está vigente neste dia.');
-  });
-
-  it('o adjunto afastado no dia não vem pré-marcado', async () => {
-    await alocar('CORREIA', 'a', '2026-12-04', funcaoAdjunto);
-    const tipoAfastamento = (await api.banco.query<{ id: string }>('select id from tipo_afastamento limit 1')).rows[0]!.id;
-    await inserir(api.banco, 'afastamento', { militar_id: militar.CORREIA, tipo_afastamento_id: tipoAfastamento, inicio: '2026-12-04', fim: '2026-12-04' });
-    expect((await ler('gestorGb', '2026-12-04')).adjuntoEscalado).toBeNull();
   });
 
   it('o painel da unidade que aplica a instrução da de cima mostra a instrução e os registros dela', async () => {
@@ -415,7 +415,7 @@ describe('a segunda volta (6.117)', () => {
   let outra: string;
   const corpo = (data: string, quem: string) => ({ instrucaoId: outra, data, horario: '10:00', quemMinistrou: 'X', adjuntoId: null, participacao: participacaoDe(quem) });
   const put = async (quem: string, data: string, de = quem) => pessoa[quem]!.pedir('PUT', `${secao()}/aplicacao`, await comFoto(pessoa[quem]!, corpo(data, de)));
-  const minhas = async (quem: string) => (await (await pessoa[quem]!.pedir('GET', '/api/minhas-instrucoes')).json()) as { deServicoHoje: { unidadeId: string } | null };
+  const minhas = async (quem: string) => (await (await pessoa[quem]!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registraNaLotacao: { unidadeId: string } | null };
 
   beforeAll(async () => {
     // o painel (acima) deixou FOLGA com senha provisória: sem isto a conta dela não lê nada
@@ -447,34 +447,20 @@ describe('a segunda volta (6.117)', () => {
     expect((await ler6('gestorGb', '2026-12-07')).podeCorrigir).toBe(true);
   });
 
-  it('sem titular, o adjunto pré-marcado é quem cobre a função por acúmulo; com os dois, o titular vem primeiro (Review Focus 3)', async () => {
-    const abt = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.secao, nome: 'ABT' });
-    const acumular = async (quem: string, data: string) => {
-      const id = await alocar(quem, 'a', data);
-      await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: id, guarnicao_id: abt, funcao_id: funcaoAdjunto });
-    };
-    await acumular('VIEIRA', '2026-12-05');
-    await acumular('CORREIA', '2026-12-05');
-    // entre os do acúmulo vale a antiguidade (sem número, o nome)
-    expect((await ler('gestorGb', '2026-12-05')).adjuntoEscalado).toEqual({ militarId: militar.CORREIA, nome: nome('CORREIA') });
-    // o titular da vaga vem antes do acúmulo, ainda que o do acúmulo seja o primeiro na ordem
-    await alocar('DUARTE', 'a', '2026-12-05', funcaoAdjunto);
-    expect((await ler('gestorGb', '2026-12-05')).adjuntoEscalado).toEqual({ militarId: militar.DUARTE, nome: nome('DUARTE') });
-  });
-
-  it('"minhas instruções" diz quem está de serviço hoje na unidade da lotação (o item do menu)', async () => {
-    expect((await minhas('VIEIRA')).deServicoHoje).toEqual({ unidadeId: api.ids.secao });
+  it('"minhas instruções" diz em que unidade ele registra hoje: a da lotação, de serviço ou não (o item do menu, 6.284)', async () => {
+    expect((await minhas('VIEIRA')).registraNaLotacao).toEqual({ unidadeId: api.ids.secao });
     // o turno que começou ontem e passa da meia-noite
-    expect((await minhas('DUARTE')).deServicoHoje).toEqual({ unidadeId: api.ids.secao });
-    // quem manteve o serviço num afastamento hoje não está de serviço (6.181), como quem está de folga
-    expect((await minhas('LIMA')).deServicoHoje).toBeNull();
-    expect((await minhas('FOLGA')).deServicoHoje).toBeNull();
-    // de serviço noutra unidade que não a da lotação: nada (Review Focus 4)
+    expect((await minhas('DUARTE')).registraNaLotacao).toEqual({ unidadeId: api.ids.secao });
+    // quem manteve o serviço num afastamento hoje não está de serviço (6.181) e não registra pela lotação
+    expect((await minhas('LIMA')).registraNaLotacao).toBeNull();
+    // quem está de folga é da unidade: o item do menu vai a ele (6.284), e o cartão da tela inicial não
+    expect((await minhas('FOLGA')).registraNaLotacao).toEqual({ unidadeId: api.ids.secao });
+    // de serviço noutra unidade que não a da lotação: o item segue apontando para a da lotação (Review Focus 4)
     const gb = (await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/escalas`, { nome: 'Do GB' }));
     const escalaDoGb = ((await gb.json()) as { id: string }).id;
     await inserir(api.banco, 'escala_servico', { escala_id: escalaDoGb, servico_id: servico.id, ordem: 1 }, 'escala_id');
     await inserir(api.banco, 'alocacao', { militar_id: militar.FOLGA, escala_id: escalaDoGb, servico_id: servico.id, turno_id: servico.a, data: DATA, origem: 'manual' });
-    expect((await minhas('FOLGA')).deServicoHoje).toBeNull();
+    expect((await minhas('FOLGA')).registraNaLotacao).toEqual({ unidadeId: api.ids.secao });
   });
 });
 
@@ -537,16 +523,16 @@ describe('as fotos da instrução (6.204)', () => {
     expect(await segunda.text()).toBe('');
     expect(espiao.mock.calls.filter(([sql]) => /conteudo/.test(String(sql)))).toEqual([]);
     espiao.mockRestore();
-    expect((await pessoa.FOLGA!.pedir('GET', url, undefined, { 'If-None-Match': etag })).status).toBe(403);
+    expect((await pessoa.ESTRANHO!.pedir('GET', url, undefined, { 'If-None-Match': etag })).status).toBe(403);
   });
 
-  it('a foto abre para quem registra o dia; não para quem está de folga, e nunca pela rota do depósito', async () => {
+  it('a foto abre para quem registra o dia; não para quem é de outra unidade, e nunca pela rota do depósito', async () => {
     const { id } = (await tela(pessoa.FALCAO!)).registro!.fotos[0]!;
     const r = await pessoa.FALCAO!.pedir('GET', `${secao()}/aplicacao/fotos/${id}`);
     expect(r.status).toBe(200);
     expect(r.headers.get('content-type')).toBe('image/jpeg');
     expect((await r.arrayBuffer()).byteLength).toBe(1000);
-    expect((await pessoa.FOLGA!.pedir('GET', `${secao()}/aplicacao/fotos/${id}`)).status).toBe(403);
+    expect((await pessoa.ESTRANHO!.pedir('GET', `${secao()}/aplicacao/fotos/${id}`)).status).toBe(403);
     expect((await api.pedir('semPapel', 'GET', `${secao()}/aplicacao/fotos/${id}`)).status).toBe(403);
     // a unidade do caminho tem de ser a da foto
     expect((await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.gb}/aplicacao/fotos/${id}`)).status).toBe(404);
@@ -555,7 +541,7 @@ describe('as fotos da instrução (6.204)', () => {
 
   it('o envio da foto recusa quem não registra, o dia que passou, o que não é imagem e o que passa de 4 MB', async () => {
     const subir = (quem: Pessoa | 'gestorGb', form: FormData) => pedirDe(quem, 'POST', `${secao()}/aplicacao/fotos`, form);
-    expect((await subir(pessoa.FOLGA!, formDaFoto(DATA))).status).toBe(403);
+    expect((await subir(pessoa.ESTRANHO!, formDaFoto(DATA))).status).toBe(403);
     await alocar('VIEIRA', 'a', '2026-11-30');
     const passado = await subir(pessoa.VIEIRA!, formDaFoto('2026-11-30'));
     expect(passado.status).toBe(400);
@@ -736,7 +722,7 @@ describe('o registro até o fim do dia de serviço (6.204)', () => {
 
   it('a instrução das 21h é registrada à 1h30 e corrigida às 7h59; às 8h01 já não (Review Focus 2)', async () => {
     as('2026-12-04T04:30:00Z'); // 01:30 do dia 4 em Recife
-    const minhas = (await (await pessoa.FALCAO!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: { data: string } | null; deServicoHoje: unknown };
+    const minhas = (await (await pessoa.FALCAO!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: { data: string } | null; registraNaLotacao: unknown };
     expect(minhas.registrarHoje?.data).toBe(DATA);
     // sem a data no pedido, vale o dia de serviço aberto
     expect(((await (await pessoa.FALCAO!.pedir('GET', `${secao()}/aplicacao?instrucaoId=${daNoite}`)).json()) as { data: string }).data).toBe(DATA);

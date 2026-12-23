@@ -394,6 +394,52 @@ describe('Minha ficha: o voluntariado PJES (6.272, item 210)', () => {
     expect(funcional.queryByText('Voluntário PJES')).toBeNull();
   });
 
+  // 6.295 (item 256): quem saiu do voluntariado mantém o processo de entrada na ficha, apagado, com "Saiu em [data]"
+  it('quem saiu mostra "Não", o processo apagado e "Saiu em" com o dia', async () => {
+    api({}, SEM_PEDIDO, { ...FICHA, voluntarioPjes: false, voluntarioPjesProcesso: '10/2026', voluntarioPjesSaiuEm: '2026-12-20' });
+    abrir('/minha-ficha');
+    const v = await secao('Voluntariado');
+    const dd = v.getByText('Voluntário PJES').nextSibling as HTMLElement;
+    expect(dd).toHaveTextContent('Não');
+    const processo = dd.querySelector('[data-processo-do-voluntariado]') as HTMLElement;
+    expect(processo).toHaveTextContent('Processo 10/2026');
+    expect(processo).toHaveClass('text-apagado');
+    expect(processo).toHaveTextContent('Saiu em 20/12/2026');
+  });
+
+  it('quem é voluntário mostra o processo normal, sem "Saiu em"', async () => {
+    api({}, SEM_PEDIDO, { ...FICHA, voluntarioPjes: true, voluntarioPjesProcesso: '10/2026', voluntarioPjesSaiuEm: null });
+    abrir('/minha-ficha');
+    const v = await secao('Voluntariado');
+    const processo = (v.getByText('Voluntário PJES').nextSibling as HTMLElement).querySelector('[data-processo-do-voluntariado]') as HTMLElement;
+    expect(processo).toHaveTextContent('Processo 10/2026');
+    expect(processo).not.toHaveClass('text-apagado');
+    expect(processo).not.toHaveTextContent('Saiu em');
+  });
+
+  it('quem saiu antes de o dia ser gravado mostra o processo apagado, sem "Saiu em"; quem nunca foi voluntário mostra só "Não"', async () => {
+    api({}, SEM_PEDIDO, { ...FICHA, voluntarioPjes: false, voluntarioPjesProcesso: '10/2026', voluntarioPjesSaiuEm: null });
+    abrir('/minha-ficha');
+    const antigo = (await secao('Voluntariado')).getByText('Voluntário PJES').nextSibling as HTMLElement;
+    expect(antigo.querySelector('[data-processo-do-voluntariado]')).toHaveClass('text-apagado');
+    expect(antigo).not.toHaveTextContent('Saiu em');
+    cleanup();
+    api({}, SEM_PEDIDO, { ...FICHA, voluntarioPjes: false, voluntarioPjesProcesso: null, voluntarioPjesSaiuEm: null });
+    abrir('/minha-ficha');
+    const nunca = (await secao('Voluntariado')).getByText('Voluntário PJES').nextSibling as HTMLElement;
+    expect(nunca).toHaveTextContent('Não');
+    expect(nunca.querySelector('[data-processo-do-voluntariado]')).toBeNull();
+  });
+
+  it('quem saiu e teve o processo apagado pela SP mostra só "Saiu em", como a ficha do Pecúlio', async () => {
+    api({}, SEM_PEDIDO, { ...FICHA, voluntarioPjes: false, voluntarioPjesProcesso: null, voluntarioPjesSaiuEm: '2026-12-20' });
+    abrir('/minha-ficha');
+    const dd = (await secao('Voluntariado')).getByText('Voluntário PJES').nextSibling as HTMLElement;
+    const linha = dd.querySelector('[data-processo-do-voluntariado]') as HTMLElement;
+    expect(linha).toHaveTextContent('Saiu em 20/12/2026');
+    expect(linha).not.toHaveTextContent('Processo');
+  });
+
   it('Editar abre a escolha "Sou voluntário PJES" com a nota da SP; desmarcar e pedir manda só sim ou não', async () => {
     const f = api({ [PEDIR]: { status: 201, corpo: ENVIADO } });
     abrir('/minha-ficha');

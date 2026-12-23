@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaEscalas } from '@/api/escalas';
 import { desfazerEscalada, devolverRemocao, escalarNoLote, removerAlocacao, voltarAoTurno } from '@/api/escala-do-mes';
-import { consultaPainelDoDia } from '@/api/grade';
+import { consultaPainelDoDia, gradeAbertaDe } from '@/api/grade';
 import { consultaMapaDoLote } from '@/api/lote-da-grade';
 import { consultaServicos } from '@/api/servicos';
 import { useAviso } from '@/componentes/resposta/useAviso';
@@ -40,6 +40,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
   const [aviso, setAviso] = useState<string | null>(null);
   const [avisoDoHistorico, setAvisoDoHistorico] = useState<string | null>(null);
   const [ocupadoDoHistorico, setOcupadoDoHistorico] = useState(false);
+  const [atualizandoAGrade, setAtualizandoAGrade] = useState(false);
   // as células com pedido em andamento e as que a API recusou no meio do lote (a cota usada por outra pessoa, por exemplo): travam com a frase
   const pendentes = useRef(new Set<string>());
   const [, desenhar] = useState(0);
@@ -331,6 +332,23 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
   function lerOMapaDeNovo() {
     if (atual) void queryClient.invalidateQueries({ queryKey: ['lote', atual.escalaId] });
   }
+  /**
+   * "Atualizar o mapa" (6.279, e no Remover desde a 6.294): no Escalar relê o mapa do lote; no Remover não há mapa (o que acende é a própria Grade), então relê a Grade, para ver o que outra pessoa lançou. Não grava nada.
+   */
+  async function atualizarOMapa() {
+    if (config.modo !== 'remover') {
+      lerOMapaDeNovo();
+      return;
+    }
+    setAtualizandoAGrade(true);
+    try {
+      // só a Grade aberta (a deste mês e desta unidade, no agrupamento em que está): as outras leituras sob ['grade'] (o painel do dia, a busca, as Grades de outros meses) ficam como estão
+      const aberta = gradeAbertaDe(queryClient, unidadeId, mes);
+      await queryClient.invalidateQueries(aberta ? { queryKey: aberta, exact: true } : { queryKey: ['grade'] });
+    } finally {
+      setAtualizandoAGrade(false);
+    }
+  }
   async function desfazerEste(item: ItemDoHistorico) {
     setAvisoDoHistorico(null);
     setOcupadoDoHistorico(true);
@@ -421,7 +439,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     resta,
     aviso,
     historicoAberto,
-    atualizandoOMapa: mapas.some((m) => m.isFetching),
+    atualizandoOMapa: config.modo === 'remover' ? atualizandoAGrade : mapas.some((m) => m.isFetching),
   };
   const tabela: LoteNaTabela | undefined = ligado ? { estado: estadoDaCelula, aoClicar, aoClicarNoBloco } : undefined;
   const plaquinhas: Plaquinha[] = (menu?.vagas ?? []).map((v) => ({ chave: `${v.guarnicaoId ?? 'sem'}|${v.funcaoId ?? 'sem'}`, texto: v.rotulo === 'sem função' ? 'Sem função' : v.rotulo, tracejada: v.guarnicaoId === null }));
@@ -435,7 +453,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     tabela,
     menu: menu ? { nome: 'Escolher a vaga', ancora: menu.elemento, plaquinhas, carregando: menu.vagas === null, aoEscolher: escolherNoMenu, aoFechar: () => setMenu(null) } : null,
     // 6.279: o mapa só é lido de novo quando se pede (ou quando o servidor recusa um clique)
-    atualizarOMapa: lerOMapaDeNovo,
+    atualizarOMapa,
     alternarHistorico: () => setHistoricoAberto((v) => !v),
     historico: historicoAberto ? { itens: historico, ocupado: ocupadoDoHistorico, aviso: avisoDoHistorico, aoDesfazer: desfazerEste, aoDesfazerTudo: desfazerTudo, aoFechar: () => setHistoricoAberto(false) } : null,
   };

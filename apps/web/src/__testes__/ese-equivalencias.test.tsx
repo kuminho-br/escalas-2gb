@@ -163,7 +163,7 @@ describe('o turno (ESE)', () => {
 describe('a guarnição: grupo, lançamento e função (ESE)', () => {
   const abrirFicha = (g: FichaGuarnicao, extra: Parameters<typeof simularApi>[0] = {}) => {
     const f = api({ 'GET /api/guarnicoes/g1': { status: 200, corpo: g }, 'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: FUNCOES }, ...extra });
-    abrir('/configuracoes/modelos-de-guarnicao/g1');
+    abrir('/guarnicoes/g1');
     return f;
   };
 

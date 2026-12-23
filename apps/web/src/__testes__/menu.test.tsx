@@ -43,7 +43,7 @@ describe('o menu largo (o estado de quem nunca escolheu)', () => {
   it('traz os itens da lista fixa, na ordem e nos grupos dela; sem Estrutura, Histórico nem Ajuda', async () => {
     await entrar();
     const grupos = within(menu()).getAllByRole('list').map((l) => within(l).getAllByRole('listitem').map((i) => i.textContent));
-    expect(grupos).toEqual([['Efetivo do dia', 'Grade geral', 'Escala do mês'], ['Painel do mês', 'Voluntariado', 'Cotas'], ['Militares', 'Turnos', 'Escalas', 'Feriados'], ['Configurações da escala']]);
+    expect(grupos).toEqual([['Efetivo do dia', 'Grade geral', 'Escala do mês'], ['Painel do mês', 'Voluntariado', 'Cotas'], ['Militares', 'Turnos', 'Modelos de guarnição', 'Escalas', 'Feriados'], ['Configurações da escala']]);
     for (const fora of ['Estrutura', 'Histórico', 'Ajuda']) expect(within(menu()).queryByText(fora)).toBeNull();
   });
 

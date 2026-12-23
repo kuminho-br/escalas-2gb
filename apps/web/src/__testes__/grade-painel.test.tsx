@@ -318,7 +318,9 @@ describe('grade geral: adicionar serviço neste dia', () => {
     expect(chamadasA(f, POST_VARIAS)).toBe(0);
   });
 
-  it('"Escalar" manda, de uma vez, tudo o que está escolhido na aba; a linha em "Sem turno" não entra; só a linha do CABO é trocada, e as listas voltam ao padrão', async () => {
+  const botaoDeAdicionar = (p: HTMLElement) => within(p).getByRole('button', { name: 'Adicionar serviço neste dia' });
+
+  it('"Escalar" manda, de uma vez, tudo o que está escolhido na aba; a linha em "Sem turno" não entra; só a linha do CABO é trocada, o bloco fecha e diz quantos foram lançados (6.298)', async () => {
     const { f, p } = await abrirAdicionar(COM_ABAS, { [POST_VARIAS]: CRIADAS });
     await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-b');
     await userEvent.selectOptions(funcaoDe(p, 'Pronto'), 'Resgate · Chefe');
@@ -330,11 +332,31 @@ describe('grade geral: adicionar serviço neste dia', () => {
         { escalaId: 'e-ord', turnoId: 't-jes', guarnicaoId: null, funcaoId: null },
       ],
     }));
+    // 6.298 (item 262): deu certo, o bloco fecha e uma confirmação diz quantos foram lançados
+    await waitFor(() => expect(botaoDeAdicionar(p)).toHaveAttribute('aria-expanded', 'false'));
+    expect(within(p).queryByRole('button', { name: /^Escalar/ })).toBeNull();
+    expect(await screen.findByText('2 serviços lançados.')).toBeInTheDocument();
     // 6.261: a resposta traz a linha do CABO; nenhum pedido a mais, nem das linhas nem do mês inteiro
-    await waitFor(() => expect(turnoDe(p, 'Pronto')).toHaveValue(''));
-    expect(turnoDe(p, 'JES')).toHaveValue('');
     expect(chamadasA(f, ROTA_LINHAS)).toBe(0);
     expect(chamadasA(f, ROTA_GRADE)).toBe(1);
+  });
+
+  it('um serviço só: "1 serviço lançado." (6.298)', async () => {
+    const { p } = await abrirAdicionar(COM_ABAS, { [POST_VARIAS]: CRIADAS });
+    await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-b');
+    await userEvent.click(escalar(p));
+    expect(await screen.findByText('1 serviço lançado.')).toBeInTheDocument();
+    await waitFor(() => expect(botaoDeAdicionar(p)).toHaveAttribute('aria-expanded', 'false'));
+  });
+
+  it('para lançar outro, abre-se de novo pelo botão, com as listas no padrão (6.298)', async () => {
+    const { p } = await abrirAdicionar(COM_ABAS, { [POST_VARIAS]: CRIADAS });
+    await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-b');
+    await userEvent.click(escalar(p));
+    await waitFor(() => expect(botaoDeAdicionar(p)).toHaveAttribute('aria-expanded', 'false'));
+    await userEvent.click(botaoDeAdicionar(p));
+    expect(botaoDeAdicionar(p)).toHaveAttribute('aria-expanded', 'true');
+    expect(turnoDe(p, 'Pronto')).toHaveValue('');
   });
 
   it('o mesmo serviço em dois turnos (pelo "+ turno") vai como dois itens', async () => {
@@ -353,7 +375,9 @@ describe('grade geral: adicionar serviço neste dia', () => {
     const { p } = await abrirAdicionar(COM_ABAS, { [POST_VARIAS]: { ...CRIADAS, corpo: { ...CRIADAS.corpo, aviso: FRASE } } });
     await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-b');
     await userEvent.click(escalar(p));
-    expect((await screen.findByText(FRASE)).closest('[role="status"]')).toHaveAttribute('data-tom', 'atencao');
+    // a confirmação e o aviso de atenção saem juntos, no mesmo aviso (o aviso do sistema é um só por vez)
+    const aviso = (await screen.findByText(new RegExp(`1 serviço lançado\\. ${FRASE.replace(/[().]/g, '\\$&')}`))).closest('[role="status"]');
+    expect(aviso).toHaveAttribute('data-tom', 'atencao');
   });
 
   it('o serviço sem escala vai no mesmo pedido, sem escala (6.106)', async () => {
@@ -379,8 +403,10 @@ describe('grade geral: adicionar serviço neste dia', () => {
     expect(within(aviso).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pronto 08h–20h com JES 08h–20h no mesmo dia', 'Bioma 00h–08h: A cota de Bioma acabou.']);
     expect(turnoDe(p, 'Pronto')).toHaveValue('t-a');
     expect(turnoDe(p, 'JES')).toHaveValue('t-jes');
-    // nada foi gravado: a Grade não é lida de novo (só o painel do dia)
+    // nada foi gravado: a Grade não é lida de novo (só o painel do dia), o bloco fica aberto e nenhuma confirmação aparece (6.298)
     expect(chamadasA(f, ROTA_GRADE)).toBe(1);
+    expect(botaoDeAdicionar(p)).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByText(/serviços? lançados?\./)).toBeNull();
   });
 
   it('as escolhas de uma aba ficam guardadas ao passar para a outra, e cada aba tem o seu aviso', async () => {
@@ -416,6 +442,7 @@ describe('grade geral: adicionar serviço neste dia', () => {
     await userEvent.click(escalar(p));
     expect(await within(p).findByRole('alert')).toHaveTextContent('rodada de cotas');
     await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
+    expect(botaoDeAdicionar(p)).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('a aba aberta que fica sem opções passa sozinha para a outra; sem nenhuma, vale a frase (Review Focus 3)', async () => {

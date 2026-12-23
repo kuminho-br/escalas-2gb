@@ -17,10 +17,10 @@ const CASOS: Caso[] = [
   { tela: 'Escalas', rota: '/escalas', assunto: 'escalas', botao: 'Nova escala' },
   { tela: 'Feriados', rota: '/feriados', assunto: 'feriados', botao: 'Novo feriado' },
   { tela: 'Cotas', rota: '/cotas', assunto: 'cotas', botao: 'Adicionar cota' },
-  { tela: 'Modelos de guarnição', rota: '/configuracoes-da-escala?aba=modelos', assunto: 'guarnicoes', botao: 'Novo modelo' },
+  { tela: 'Modelos de guarnição', rota: '/guarnicoes', assunto: 'guarnicoes', botao: 'Novo modelo' },
   { tela: 'Regras do processo', rota: '/configuracoes-da-escala?aba=regras', assunto: 'regras', botao: 'Mudar a partir de…', extra: { 'GET /api/unidades/u-1sb/parametros': { status: 200, corpo: [PARAMETRO] } } },
   { tela: 'Textos de ajuda', rota: '/configuracoes-da-escala?aba=ajuda', assunto: 'ajuda', botao: /^Mudar: /, extra: { 'GET /api/unidades/u-1sb/ajuda': { status: 200, corpo: [{ chave: 'grade', rotulo: 'Grade', texto: 'Texto.', origem: 'inicial', deQuem: null }] } } },
-  { tela: 'Cronograma de instruções', rota: '/instrucoes/cronograma', assunto: 'cronograma', botao: 'Nova instrução', extra: { 'GET /api/unidades/u-1sb/instrucoes': { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/instrucoes/config': { status: 200, corpo: { funcaoAdjuntoId: null, propria: null, daUnidade: null } }, 'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: [] } } },
+  { tela: 'Cronograma de instruções', rota: '/instrucoes/cronograma', assunto: 'cronograma', botao: 'Nova instrução', extra: { 'GET /api/unidades/u-1sb/instrucoes': { status: 200, corpo: [] } } },
   { tela: 'Equipes', rota: '/configuracoes-da-escala?aba=equipes', assunto: 'equipes', botao: 'Incluir', extra: { 'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: EQUIPES } } },
 ];
 
@@ -44,6 +44,30 @@ describe('as telas dos assuntos da configuração com a trava de cima (6.98.2)',
     expect(screen.queryByText(/Travado por/)).toBeNull();
   });
 
+  const funcaoDoAdjunto = (trava: AssuntoDaConfiguracao) => {
+    simularApi({
+      '/api/eu': { status: 200, corpo: GESTOR },
+      'GET /api/unidades/u-1sb/travas': { status: 200, corpo: travas(trava) },
+      'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [] },
+      'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: [{ id: 'f-adj', nome: 'Adjunto de dia' }] },
+      'GET /api/unidades/u-1sb/funcao-do-adjunto': { status: 200, corpo: { funcaoAdjuntoId: null, propria: null, daUnidade: null } },
+    });
+    abrir('/configuracoes-da-escala?aba=equipes');
+  };
+
+  it('a função do adjunto de dia (6.284) fica só para leitura com a trava de Regras', async () => {
+    funcaoDoAdjunto('regras');
+    const campo = await screen.findByLabelText('Função do adjunto de dia');
+    await waitFor(() => expect(within(campo).getAllByRole('option')).toHaveLength(2));
+    expect(campo).toBeDisabled();
+  });
+
+  it('a função do adjunto de dia (6.284) não segue a trava de Equipes', async () => {
+    funcaoDoAdjunto('equipes');
+    const campo = await screen.findByLabelText('Função do adjunto de dia');
+    await waitFor(() => expect(campo).toBeEnabled());
+  });
+
   it('a trava de um assunto não alcança a tela de outro: com Serviços travado, as Escalas seguem com o botão', async () => {
     abrirCom(CASOS[1]!, 'servicos');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Nova escala' })).toBeInTheDocument());
@@ -59,7 +83,7 @@ describe('as telas dos assuntos da configuração com a trava de cima (6.98.2)',
       'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: [{ id: 'f-comb', nome: 'Combatente', unidadeSigla: '1ª SB', herdada: false }] },
       'GET /api/guarnicoes/g1': { status: 200, corpo: { id: 'g1', nome: 'Auto Bomba 1', desativadaAPartirDe: null, versoes: [versao('2099-01'), versao('2026-01')], usadaEm: [] } },
     });
-    abrir('/configuracoes/modelos-de-guarnicao/g1');
+    abrir('/guarnicoes/g1');
     const linhaDoTempo = await screen.findByRole('list', { name: 'Versões por vigência' });
     for (const b of within(linhaDoTempo).getAllByRole('button')) expect(b).toBeEnabled();
     expect(await screen.findByLabelText('Função 1')).toBeDisabled();

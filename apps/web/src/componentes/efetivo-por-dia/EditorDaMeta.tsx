@@ -35,7 +35,7 @@ export function EditorDaMeta({ opcoes, escolhidos, aoMudar, semNenhum }: { opcoe
   return (
     <div className="grid gap-4">
       <div className="grid gap-1.5">
-        {opcoes.length === 0 && <p className="text-sm text-apagado">Nenhum modelo de guarnição ativo. Cadastre na aba "Modelos de guarnição".</p>}
+        {opcoes.length === 0 && <p className="text-sm text-apagado">Nenhum modelo de guarnição ativo. Cadastre em Modelos de guarnição, no menu da Confecção.</p>}
         {opcoes.map((o) => (
           <label key={o.id} className="flex items-center gap-2 text-sm">
             <Checkbox checked={escolhidos.includes(o.id)} onChange={() => alternar(o.id)} />

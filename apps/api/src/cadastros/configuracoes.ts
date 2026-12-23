@@ -14,7 +14,7 @@ import { exigirSemTrava } from '../travas/travas.ts';
  * (espaço da grade na planilha; não se aplica ao sistema novo), ADM_CUMPRE_CARGA (6.37: o choque de horário vale para todos, sem configuração) e
  * PERMITIR_PJES_ANTES_DO_PRONTO (6.108: o descanso depois do PJES é regra fixa).
  */
-export const CHAVES_SISTEMA = ['CARGA_MENSAL_HORAS', 'SALDOS_ADM_POR_MILITAR', 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', 'PERMUTA_SERVICOS_DIFERENTES', 'PERMUTA_FUNCOES_DIFERENTES', 'CICLO_DO_PRONTO_EQUIPES', 'REMESSA_DIA_LIMITE'];
+export const CHAVES_SISTEMA = ['CARGA_MENSAL_HORAS', 'SALDOS_ADM_POR_MILITAR', 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', 'PERMUTA_SERVICOS_DIFERENTES', 'PERMUTA_FUNCOES_DIFERENTES', 'CICLO_DO_PRONTO_EQUIPES', 'REMESSA_DIA_LIMITE', 'PRONTO_SO_NO_DIA_DA_EQUIPE'];
 const DEFINICOES: DefParametro[] = [...PARAM_CATALOGO, ...PARAM_SISTEMA_NOVO].filter((d) => CHAVES_SISTEMA.includes(d.chave));
 
 const ordenarPorNome = <T extends { nome: string }>(l: T[]) => l.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));

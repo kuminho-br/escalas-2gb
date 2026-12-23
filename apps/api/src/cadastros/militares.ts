@@ -246,8 +246,8 @@ async function carregarFicha(c: Consulta, id: string, mes: string, usuarioId: st
   // CPF, nascimento, endereço e abono de permanência: de quem cuida do Pecúlio e do administrador; para os outros as chaves nem saem
   const veDadosRestritos = podeEditar.peculio || admin;
   // a seção Voluntariado (6.115): o processo e o "Conferido", com quem e quando (o dia de Recife); sem a conta de quem conferiu (apagada), só o dia
-  const vol = (await c.query<{ processo: string | null; conferido: boolean; em: string | null; posto: string | null; nome_guerra: string | null }>(
-    `select m.voluntario_pjes_processo as processo, m.voluntario_pjes_conferido as conferido, to_char(m.voluntario_pjes_conferido_em at time zone 'America/Recife', 'YYYY-MM-DD') as em,
+  const vol = (await c.query<{ processo: string | null; conferido: boolean; em: string | null; saiu_em: string | null; posto: string | null; nome_guerra: string | null }>(
+    `select m.voluntario_pjes_processo as processo, m.voluntario_pjes_conferido as conferido, to_char(m.voluntario_pjes_conferido_em at time zone 'America/Recife', 'YYYY-MM-DD') as em, to_char(m.voluntario_pjes_saiu_em, 'YYYY-MM-DD') as saiu_em,
             p.sigla as posto, pm.nome_guerra
        from militar m left join usuario u on u.id = m.voluntario_pjes_conferido_por left join militar pm on pm.id = u.militar_id left join posto_grad p on p.id = pm.posto_grad_id
       where m.id = $1`,
@@ -255,7 +255,7 @@ async function carregarFicha(c: Consulta, id: string, mes: string, usuarioId: st
   )).rows[0]!;
   return {
     ...linhaDe(m, afastamentos.rows, mes, repetidaCom),
-    voluntariado: { pjes: m.voluntario_pjes, processo: vol.processo, conferido: vol.conferido, conferidoPor: vol.conferido && vol.posto && vol.nome_guerra ? `${postoCurto(vol.posto)} ${vol.nome_guerra}` : null, conferidoEm: vol.conferido ? vol.em : null },
+    voluntariado: { pjes: m.voluntario_pjes, processo: vol.processo, conferido: vol.conferido, conferidoPor: vol.conferido && vol.posto && vol.nome_guerra ? `${postoCurto(vol.posto)} ${vol.nome_guerra}` : null, conferidoEm: vol.conferido ? vol.em : null, saiuEm: m.voluntario_pjes ? null : vol.saiu_em },
     antiguidadeRepetidaCom: repetidaCom,
     podeEditar,
     postoGradId: m.posto_grad_id,

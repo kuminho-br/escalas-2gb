@@ -1,6 +1,7 @@
 // A exportação da escala para o ESE (6.264.2): a leitura das alocações do mês numa consulta só, a conferência (o que vai, o que fica de fora, o que falta marcar) e a gravação da exportação. As regras puras
 // (montar as linhas, o esperado no ESE, a diferença) são de `dominio`; aqui só se leem os dados e se grava.
 import {
+  MSG_DIA_FORA_DO_MES,
   MSG_NADA_MUDOU_NO_ESE,
   MSG_NADA_VAI_AO_ESE,
   MSG_RASCUNHO_NAO_EXPORTA,
@@ -12,8 +13,9 @@ import {
   type MotivoDeForaDoEse,
   type TipoDeExportacaoDoEse,
 } from 'contratos';
-import { chaveDaLinha, diferenca, esperadoNoEse, montarLinhas, ordenarLinhas, type AlocacaoParaOEse, type ExportacaoParaOEsperado, type LinhaDoEse } from 'dominio';
+import { chaveDaLinha, diferenca, doDia, esperadoNoEse, montarLinhas, ordenarLinhas, restringirAoDia, type AlocacaoParaOEse, type ExportacaoParaOEsperado, type LinhaDoEse } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
+import { somarDias } from '../datas.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { estadoDoMes, estadoParaAlterar } from '../escala/estado.ts';
 
@@ -47,9 +49,10 @@ async function omeEPontoBase(c: Consulta, unidadeId: string): Promise<{ ome: str
  * As alocações da escala, da unidade e do mês, com os textos do ESE resolvidos: uma consulta para as alocações (mais uma para a unidade e uma para os acúmulos), nunca uma por alocação.
  * A função do ESE só vale se pertence ao lançamento que a guarnição tem agora (a marcação de outro lançamento conta como faltando).
  */
-export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidadeId: string, mes: string): Promise<LeituraDoEse> {
-  const inicio = mesParaData(mes);
-  const fim = mesParaData(somarMeses(mes, 1));
+export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidadeId: string, mes: string, dia: string | null = null): Promise<LeituraDoEse> {
+  // o recorte "Um dia só" (6.292) lê só as alocações dele: o que fica de fora e o que falta marcar também ficam restritos ao dia
+  const inicio = dia ?? mesParaData(mes);
+  const fim = dia ? somarDias(dia, 1) : mesParaData(somarMeses(mes, 1));
   const un = await omeEPontoBase(c, unidadeId);
   const { rows } = await c.query<LinhaLida>(
     `select a.id as alocacao_id, to_char(a.data, 'YYYY-MM-DD') as dia, m.matricula,
@@ -94,28 +97,32 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
   for (const r of rows) {
     if (r.categoria === null) falta({ cadastro: 'servico', id: r.servico_id, nome: r.servico, campo: 'Categoria (ESE)', onde: `/servicos/${r.servico_id}` });
     if (r.turno_ese === null) falta({ cadastro: 'turno', id: r.turno_id, nome: `${r.servico}, turno ${r.letra}`, campo: 'Turno (ESE)', onde: `/servicos/${r.servico_id}` });
-    if (r.guarnicao_id && r.lancamento_id === null) falta({ cadastro: 'guarnicao', id: r.guarnicao_id, nome: r.guarnicao!, campo: 'Grupo e lançamento (ESE)', onde: `/configuracoes/modelos-de-guarnicao/${r.guarnicao_id}` });
+    if (r.guarnicao_id && r.lancamento_id === null) falta({ cadastro: 'guarnicao', id: r.guarnicao_id, nome: r.guarnicao!, campo: 'Grupo e lançamento (ESE)', onde: `/guarnicoes/${r.guarnicao_id}` });
     if (r.guarnicao_id && r.lancamento_id && r.funcao_id && r.funcao_ese === null) {
-      falta({ cadastro: 'funcao', id: `${r.guarnicao_id}:${r.funcao_id}`, nome: `${r.guarnicao}, ${r.funcao}`, campo: 'Função (ESE)', onde: `/configuracoes/modelos-de-guarnicao/${r.guarnicao_id}` });
+      falta({ cadastro: 'funcao', id: `${r.guarnicao_id}:${r.funcao_id}`, nome: `${r.guarnicao}, ${r.funcao}`, campo: 'Função (ESE)', onde: `/guarnicoes/${r.guarnicao_id}` });
     }
   }
   return { alocacoes, acumulos, faltando: [...faltando.values()] };
 }
 
-type Cadeia = { cadeia: ExportacaoParaOEsperado[]; ultima: { id: string; em: string; por: string | null; tipo: TipoDeExportacaoDoEse } | null };
+type Cadeia = { cadeia: ExportacaoParaOEsperado[]; ultima: { id: string; em: string; por: string | null; tipo: TipoDeExportacaoDoEse; dia: string | null } | null };
 
-/** As exportações da escala no mês (da última completa em diante, da mais antiga para a mais nova) com as linhas de cada uma: a base da diferença. Duas consultas, qualquer que seja o tamanho da cadeia. */
-export async function cadeiaDeExportacoes(c: Consulta, escalaId: string, unidadeId: string, mes: string): Promise<Cadeia> {
+/**
+ * As exportações da escala no mês (da última completa do mês inteiro em diante, da mais antiga para a mais nova) com as linhas de cada uma: a base da diferença. Duas consultas, qualquer que seja o tamanho da
+ * cadeia. A completa de um dia (6.292) não recomeça a cadeia: ela só recomeça aquele dia dentro do esperado. `ultima` é a última exportação que cobriu o recorte: com um dia, a do mês inteiro ou a daquele dia;
+ * sem dia, qualquer uma (a completa do mês repetiria o que ela lançou).
+ */
+export async function cadeiaDeExportacoes(c: Consulta, escalaId: string, unidadeId: string, mes: string, dia: string | null = null): Promise<Cadeia> {
   const todas = (
-    await c.query<{ id: string; tipo: TipoDeExportacaoDoEse; em: string; por: string | null }>(
-      `select e.id, e.tipo, to_char(e.feita_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as em, ${POR} as por
+    await c.query<{ id: string; tipo: TipoDeExportacaoDoEse; dia: string | null; em: string; por: string | null }>(
+      `select e.id, e.tipo, to_char(e.dia, 'YYYY-MM-DD') as dia, to_char(e.feita_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as em, ${POR} as por
          from ese_exportacao e where e.escala_id = $1 and e.unidade_id = $2 and e.mes = $3::date order by e.feita_em, e.id`,
       [escalaId, unidadeId, mesParaData(mes)],
     )
   ).rows;
   if (!todas.length) return { cadeia: [], ultima: null };
-  const ultimaCompleta = todas.map((e) => e.tipo).lastIndexOf('completa');
-  const daCadeia = todas.slice(Math.max(0, ultimaCompleta));
+  const ultimaCompletaDoMes = todas.map((e) => e.tipo === 'completa' && e.dia === null).lastIndexOf(true);
+  const daCadeia = todas.slice(Math.max(0, ultimaCompletaDoMes));
   const linhas = (
     await c.query<{ exportacao_id: string; acao: 'incluir' | 'tirar' } & Record<keyof LinhaDoEse, string>>(
       `select exportacao_id, acao, to_char(dia, 'YYYY-MM-DD') as dia, ome, ponto_base as "pontoBase", grupo, lancamento, turno, categoria, funcao, matricula
@@ -126,19 +133,22 @@ export async function cadeiaDeExportacoes(c: Consulta, escalaId: string, unidade
   const cadeia = daCadeia.map((e) => {
     const doItem = linhas.filter((l) => l.exportacao_id === e.id);
     const linha = ({ exportacao_id: _e, acao: _a, ...l }: (typeof doItem)[number]): LinhaDoEse => l;
-    return { tipo: e.tipo, incluir: doItem.filter((l) => l.acao === 'incluir').map(linha), tirar: doItem.filter((l) => l.acao === 'tirar').map(linha) };
+    return { tipo: e.tipo, dia: e.dia, incluir: doItem.filter((l) => l.acao === 'incluir').map(linha), tirar: doItem.filter((l) => l.acao === 'tirar').map(linha) };
   });
-  const ultima = todas[todas.length - 1]!;
-  return { cadeia, ultima: { id: ultima.id, em: ultima.em, por: ultima.por, tipo: ultima.tipo } };
+  const cobrindo = dia === null ? todas : todas.filter((e) => e.dia === null || e.dia === dia);
+  const ultima = cobrindo[cobrindo.length - 1];
+  return { cadeia, ultima: ultima ? { id: ultima.id, em: ultima.em, por: ultima.por, tipo: ultima.tipo, dia: ultima.dia } : null };
 }
 
 /** O que a exportação mandaria agora: as linhas da escala, o que fica de fora e, conforme o tipo, o que incluir e o que tirar à mão. */
-export async function calcularExportacao(c: Consulta, escalaId: string, unidadeId: string, mes: string, tipo: TipoDeExportacaoDoEse) {
-  const leitura = await lerAlocacoesParaOEse(c, escalaId, unidadeId, mes);
+export async function calcularExportacao(c: Consulta, escalaId: string, unidadeId: string, mes: string, tipo: TipoDeExportacaoDoEse, dia: string | null = null) {
+  const leitura = await lerAlocacoesParaOEse(c, escalaId, unidadeId, mes, dia);
   const { linhas, deFora } = montarLinhas(leitura.alocacoes);
-  const atuais: LinhaDoEse[] = linhas.map(({ alocacaoId: _a, ...l }) => l);
-  const base = await cadeiaDeExportacoes(c, escalaId, unidadeId, mes);
-  const { incluir, tirar } = tipo === 'completa' ? { incluir: atuais, tirar: [] as LinhaDoEse[] } : diferenca(esperadoNoEse(base.cadeia), atuais);
+  const atuais: LinhaDoEse[] = doDia(linhas.map(({ alocacaoId: _a, ...l }) => l), dia);
+  const base = await cadeiaDeExportacoes(c, escalaId, unidadeId, mes, dia);
+  // a diferença de um dia compara só aquele dia (o esperado dos outros dias não entra); a do mês, o esperado inteiro
+  const esperado = dia === null ? esperadoNoEse(base.cadeia) : restringirAoDia(esperadoNoEse(base.cadeia), dia);
+  const { incluir, tirar } = tipo === 'completa' ? { incluir: atuais, tirar: [] as LinhaDoEse[] } : diferenca(esperado, atuais);
   const doAlocacao = new Map(linhas.map((l) => [chaveDaLinha(l), l.alocacaoId]));
   const foraPorMotivo = new Map<MotivoDeForaDoEse, number>();
   for (const f of deFora) foraPorMotivo.set(f.motivo, (foraPorMotivo.get(f.motivo) ?? 0) + 1);
@@ -148,52 +158,51 @@ export async function calcularExportacao(c: Consulta, escalaId: string, unidadeI
 
 const blocosDe = (linhas: LinhaDoEse[]) => new Set(linhas.map((l) => JSON.stringify([l.ome, l.pontoBase, l.grupo, l.lancamento, l.turno, l.dia]))).size;
 
-/** O aviso de quando já houve exportação e se pede a completa: ela lança tudo de novo. */
-function avisoDaCompleta(tipo: TipoDeExportacaoDoEse, ultima: Cadeia['ultima']): string | null {
+/** O aviso de quando já houve exportação do recorte e se pede a completa: ela lança tudo de novo (com um dia, o dia todo). */
+function avisoDaCompleta(tipo: TipoDeExportacaoDoEse, dia: string | null, ultima: Cadeia['ultima']): string | null {
   if (tipo !== 'completa' || !ultima) return null;
-  const dia = ultima.em.slice(0, 10).split('-').reverse().join('/');
-  return `O ESE já recebeu esta escala em ${dia}. A completa lança tudo de novo e pode repetir militares no ESE: prefira Só a diferença.`;
+  const quando = ultima.em.slice(0, 10).split('-').reverse().join('/');
+  if (dia) return `O dia ${dia.slice(8)}/${dia.slice(5, 7)} já foi exportado em ${quando}: a completa lança o dia todo de novo e pode repetir militares no ESE. Prefira Só a diferença.`;
+  return `O ESE já recebeu esta escala em ${quando}. A completa lança tudo de novo e pode repetir militares no ESE: prefira Só a diferença.`;
 }
 
 /** A conferência antes de gerar o script. O rascunho é 409. */
-export async function conferir(c: Consulta, escalaId: string, unidadeId: string, mes: string, tipo: TipoDeExportacaoDoEse): Promise<ConferenciaDoEse> {
+export async function conferir(c: Consulta, escalaId: string, unidadeId: string, mes: string, tipo: TipoDeExportacaoDoEse, dia: string | null = null): Promise<ConferenciaDoEse> {
   const estado = await estadoDoMes(c, escalaId, mes, unidadeId);
   if (estado.estado === 'rascunho') throw new Recusa(MSG_RASCUNHO_NAO_EXPORTA);
-  const r = await calcularExportacao(c, escalaId, unidadeId, mes, tipo);
+  const r = await calcularExportacao(c, escalaId, unidadeId, mes, tipo, dia);
   return {
     tipo,
+    dia,
     incluir: r.incluir.length,
     blocos: blocosDe(r.incluir),
     tirar: r.tirar.length,
     deFora: [...r.foraPorMotivo].map(([motivo, quantidade]) => ({ motivo, quantidade })).sort((a, b) => b.quantidade - a.quantidade),
     faltando: r.leitura.faltando,
-    anterior: r.base.ultima ? { em: r.base.ultima.em, por: r.base.ultima.por, tipo: r.base.ultima.tipo } : null,
-    avisoDaCompleta: avisoDaCompleta(tipo, r.base.ultima),
+    anterior: r.base.ultima ? { em: r.base.ultima.em, por: r.base.ultima.por, tipo: r.base.ultima.tipo, dia: r.base.ultima.dia } : null,
+    avisoDaCompleta: avisoDaCompleta(tipo, dia, r.base.ultima),
   };
 }
 
-/** O id que o ensaio leva: ele não grava nada, então não há exportação de verdade. */
-export const ID_DO_ENSAIO = 'ensaio';
-
 /**
  * Grava a exportação e as linhas, na transação do pedido. Duas exportações da mesma escala, unidade e mês esperam uma pela outra (a segunda já vê a primeira como base) e todas esperam a passagem de
- * estado em curso (a trava compartilhada do estado). Sem linha a incluir nem a tirar, não grava e responde 409. O ENSAIO não grava nada (nem histórico, nem base da próxima diferença): o ESE não recebeu
- * nada, então o que ele devolve é só o script a ensaiar, com as mesmas linhas que a exportação de verdade teria.
+ * estado em curso (a trava compartilhada do estado). Sem linha a incluir nem a tirar, não grava e responde 409. `dia` é o recorte "Um dia só" (6.292): a exportação guarda o dia e leva só as linhas dele
+ * (nulo é o mês inteiro). O modo ensaio saiu: toda exportação é gravada.
  */
-export async function gravarExportacao(tx: Consulta, escalaId: string, unidadeId: string, mes: string, tipo: TipoDeExportacaoDoEse, usuarioId: string, ensaio = false): Promise<{ id: string; em: string; incluir: LinhaDoEse[]; tirar: LinhaDoEse[] }> {
+export async function gravarExportacao(tx: Consulta, escalaId: string, unidadeId: string, mes: string, tipo: TipoDeExportacaoDoEse, dia: string | null, usuarioId: string): Promise<{ id: string; em: string; incluir: LinhaDoEse[]; tirar: LinhaDoEse[] }> {
+  if (dia !== null && dia.slice(0, 7) !== mes) throw new Recusa(MSG_DIA_FORA_DO_MES);
   const estado = await estadoParaAlterar(tx, escalaId, mes, unidadeId);
   if (estado.estado === 'rascunho') throw new Recusa(MSG_RASCUNHO_NAO_EXPORTA);
   await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`ese|${escalaId}|${mesParaData(mes)}|${unidadeId}`]);
-  const r = await calcularExportacao(tx, escalaId, unidadeId, mes, tipo);
+  const r = await calcularExportacao(tx, escalaId, unidadeId, mes, tipo, dia);
   if (!r.incluir.length && !r.tirar.length) throw new Recusa(tipo === 'diferenca' && r.base.ultima ? MSG_NADA_MUDOU_NO_ESE : MSG_NADA_VAI_AO_ESE);
-  if (ensaio) return { id: ID_DO_ENSAIO, em: new Date().toISOString(), incluir: r.incluir, tirar: r.tirar };
   const { id, em } = (
     await tx.query<{ id: string; em: string }>(
       // `clock_timestamp()` (e não o `now()` do começo da transação): a hora é a de depois da trava, então a ordem das exportações é a ordem em que elas se enxergaram
-      `insert into ese_exportacao (escala_id, unidade_id, mes, tipo, estado_da_escala, feita_em, feita_por, base_id, incluir, tirar)
-       values ($1, $2, $3::date, $4, $5, clock_timestamp(), $6, $7, $8, $9)
+      `insert into ese_exportacao (escala_id, unidade_id, mes, tipo, dia, estado_da_escala, feita_em, feita_por, base_id, incluir, tirar)
+       values ($1, $2, $3::date, $4, $10::date, $5, clock_timestamp(), $6, $7, $8, $9)
        returning id, to_char(feita_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as em`,
-      [escalaId, unidadeId, mesParaData(mes), tipo, estado.estado, usuarioId, r.base.ultima?.id ?? null, r.incluir.length, r.tirar.length],
+      [escalaId, unidadeId, mesParaData(mes), tipo, estado.estado, usuarioId, r.base.ultima?.id ?? null, r.incluir.length, r.tirar.length, dia],
     )
   ).rows[0]!;
   // todas as linhas de uma vez (unnest): mil linhas não são mil comandos
@@ -216,7 +225,7 @@ export async function gravarExportacao(tx: Consulta, escalaId: string, unidadeId
 /** O histórico das exportações da escala no mês, da mais nova para a mais velha. */
 export async function historicoDaEscala(c: Consulta, escalaId: string, unidadeId: string, mes: string): Promise<ItemDoHistoricoDoEse[]> {
   const { rows } = await c.query<ItemDoHistoricoDoEse>(
-    `select e.id, e.tipo, to_char(e.feita_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as em, ${POR} as por, e.estado_da_escala as "estadoDaEscala", e.incluir, e.tirar
+    `select e.id, e.tipo, to_char(e.dia, 'YYYY-MM-DD') as dia, to_char(e.feita_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as em, ${POR} as por, e.estado_da_escala as "estadoDaEscala", e.incluir, e.tirar
        from ese_exportacao e where e.escala_id = $1 and e.unidade_id = $2 and e.mes = $3::date order by e.feita_em desc, e.id desc`,
     [escalaId, unidadeId, mesParaData(mes)],
   );
@@ -224,10 +233,10 @@ export async function historicoDaEscala(c: Consulta, escalaId: string, unidadeId
 }
 
 /** Uma exportação gravada: o que ela mandou incluir e o que mandou tirar, e onde ela é (para a permissão). `null` se não existe. */
-export async function exportacaoGravada(c: Consulta, id: string): Promise<{ id: string; tipo: TipoDeExportacaoDoEse; em: string; escalaId: string; unidadeId: string; escala: string; incluir: LinhaDoEse[]; tirar: LinhaDoEse[] } | null> {
+export async function exportacaoGravada(c: Consulta, id: string): Promise<{ id: string; tipo: TipoDeExportacaoDoEse; dia: string | null; em: string; escalaId: string; unidadeId: string; escala: string; incluir: LinhaDoEse[]; tirar: LinhaDoEse[] } | null> {
   const e = (
-    await c.query<{ id: string; tipo: TipoDeExportacaoDoEse; em: string; escalaId: string; unidadeId: string; escala: string }>(
-      `select e.id, e.tipo, to_char(e.feita_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as em, e.escala_id as "escalaId", e.unidade_id as "unidadeId", es.nome as escala
+    await c.query<{ id: string; tipo: TipoDeExportacaoDoEse; dia: string | null; em: string; escalaId: string; unidadeId: string; escala: string }>(
+      `select e.id, e.tipo, to_char(e.dia, 'YYYY-MM-DD') as dia, to_char(e.feita_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as em, e.escala_id as "escalaId", e.unidade_id as "unidadeId", es.nome as escala
          from ese_exportacao e join escala es on es.id = e.escala_id where e.id = $1`,
       [id],
     )

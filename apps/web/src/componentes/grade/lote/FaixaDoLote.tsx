@@ -77,12 +77,10 @@ export function FaixaDoLote({ campos, aoMudar, aoAlternarHistorico, aoAtualizarO
             </>
           )}
           <BotaoDeAjuda chave="lote" />
-          {/* 6.279: o mapa é lido uma vez por escolha; este botão o lê de novo, para ver o que outra pessoa escalou enquanto isso. Texto e lugar provisórios (a DESIGN decide) */}
-          {modo === 'escalar' && (
-            <Button type="button" variant="secundario" className="max-md:h-11" disabled={campos.atualizandoOMapa} onClick={aoAtualizarOMapa}>
-              {campos.atualizandoOMapa ? 'Atualizando…' : 'Atualizar o mapa'}
-            </Button>
-          )}
+          {/* 6.279: o mapa é lido uma vez por escolha; este botão o lê de novo, para ver o que outra pessoa escalou enquanto isso. 6.294: também no Remover (lá relê a Grade). Texto e lugar provisórios (a DESIGN decide) */}
+          <Button type="button" variant="secundario" className="max-md:h-11" disabled={campos.atualizandoOMapa} onClick={aoAtualizarOMapa}>
+            {campos.atualizandoOMapa ? 'Atualizando…' : 'Atualizar o mapa'}
+          </Button>
           <Button type="button" variant="secundario" aria-pressed={campos.historicoAberto} className="max-md:h-11" onClick={aoAlternarHistorico}>Desfazer</Button>
           <Button type="button" className="max-md:h-11" onClick={aoConcluir}>Concluir</Button>
         </div>

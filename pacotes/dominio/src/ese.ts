@@ -78,22 +78,34 @@ export function montarLinhas(alocacoes: AlocacaoParaOEse[]): { linhas: (LinhaDoE
   return { linhas: ordenarLinhas([...linhas.values()]), deFora };
 }
 
-/** O que uma exportação mandou: a completa mandou tudo a incluir; a diferença, o que mudou (e a lista do que o escalante devia tirar à mão). */
-export type ExportacaoParaOEsperado = { tipo: 'completa' | 'diferenca'; incluir: LinhaDoEse[]; tirar: LinhaDoEse[] };
+/**
+ * O que uma exportação mandou: a completa mandou tudo a incluir; a diferença, o que mudou (e a lista do que o escalante devia tirar à mão). `dia` é o recorte (6.292): o dia só em que ela mexeu, ou `null`
+ * quando cobriu o mês inteiro.
+ */
+export type ExportacaoParaOEsperado = { tipo: 'completa' | 'diferenca'; dia: string | null; incluir: LinhaDoEse[]; tirar: LinhaDoEse[] };
 
 /**
- * O que deveria estar no ESE depois da cadeia de exportações (da mais antiga para a mais nova). A completa recomeça do zero com as suas linhas a incluir; a diferença soma as suas a incluir e tira as
- * suas a tirar do que havia (supõe que o escalante tirou à mão o que ela mandou tirar).
+ * O que deveria estar no ESE depois da cadeia de exportações (da mais antiga para a mais nova), dia a dia (6.292). A completa recomeça do zero o que cobriu: o mês inteiro (`dia` nulo) ou só aquele dia, e
+ * os outros dias ficam como estavam; depois, a completa e a diferença somam as suas linhas a incluir e tiram as suas a tirar (supõe que o escalante tirou à mão o que ela mandou tirar).
  */
 export function esperadoNoEse(cadeia: ExportacaoParaOEsperado[]): Set<string> {
   let esperado = new Set<string>();
   for (const e of cadeia) {
-    if (e.tipo === 'completa') esperado = new Set();
+    if (e.tipo === 'completa') esperado = e.dia === null ? new Set() : restringirForaDoDia(esperado, e.dia);
     for (const l of e.tirar) esperado.delete(chaveDaLinha(l));
     for (const l of e.incluir) esperado.add(chaveDaLinha(l));
   }
   return esperado;
 }
+
+/** O esperado sem as chaves do dia (o que a completa de um dia recomeça). */
+const restringirForaDoDia = (esperado: Set<string>, dia: string): Set<string> => new Set([...esperado].filter((k) => linhaDaChave(k).dia !== dia));
+
+/** O esperado só com as chaves do dia: a diferença de um dia compara só ele. */
+export const restringirAoDia = (esperado: Set<string>, dia: string): Set<string> => new Set([...esperado].filter((k) => linhaDaChave(k).dia === dia));
+
+/** As linhas do recorte: com `null`, todas; com um dia, só as dele. */
+export const doDia = <T extends LinhaDoEse>(linhas: T[], dia: string | null): T[] => (dia === null ? linhas : linhas.filter((l) => l.dia === dia));
 
 /** O que precisa mudar no ESE para ele ficar igual à escala: a incluir (a escala tem e o ESE não) e a tirar (o ESE deveria ter e a escala não tem). */
 export function diferenca(esperado: Set<string>, atuais: LinhaDoEse[]): { incluir: LinhaDoEse[]; tirar: LinhaDoEse[] } {

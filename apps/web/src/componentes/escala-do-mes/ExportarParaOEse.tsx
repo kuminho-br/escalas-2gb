@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { TEXTO_DO_MOTIVO_DE_FORA, type ConferenciaDoEse, type ExportacaoDoEse, type ItemDoHistoricoDoEse, type LinhaDoEse, type TipoDeExportacaoDoEse } from 'contratos';
+import { MSG_DIA_FORA_DO_MES, TEXTO_DO_MOTIVO_DE_FORA, mesPorExtenso, type ConferenciaDoEse, type ExportacaoDoEse, type ItemDoHistoricoDoEse, type LinhaDoEse, type TipoDeExportacaoDoEse } from 'contratos';
+import { diasDoMes } from 'dominio';
 import { useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaConferenciaDoEse, consultaHistoricoDoEse, gerarExportacaoDoEse, lerExportacaoDoEse } from '@/api/ese';
@@ -8,8 +9,8 @@ import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { Espera } from '@/componentes/resposta/Espera';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
-import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
+import { Input } from '@/componentes/ui/input';
 import { Radio } from '@/componentes/ui/radio';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
 
@@ -18,25 +19,30 @@ const NOME_DO_TIPO: Record<TipoDeExportacaoDoEse, string> = { completa: 'Complet
 /** A data e a hora, no horário de Recife, como a tela mostra: "18/12/2026 14:05". */
 const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Recife', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const dataCurta = (dia: string) => dia.slice(8, 10) + '/' + dia.slice(5, 7);
+/** O recorte de uma exportação, como a tela o diz: "só o dia 05/01" ou "mês inteiro". */
+const recorteDe = (dia: string | null) => (dia ? `só o dia ${dataCurta(dia)}` : 'mês inteiro');
+/** O dia escolhido vale quando é um dia do mês da escala (o campo limita a escolha, mas um valor digitado à mão passa por ele). */
+const diaDoMes = (dia: string, mes: string) => /^\d{4}-\d{2}-\d{2}$/.test(dia) && diasDoMes(mes).includes(dia);
+/** Alguma exportação do histórico já cobriu o recorte? O mês inteiro: qualquer uma. Um dia: uma do mês inteiro ou daquele dia. */
+const jaCobriu = (historico: ItemDoHistoricoDoEse[], dia: string | null) => historico.some((h) => dia === null || h.dia === null || h.dia === dia);
 
 /**
- * "Exportar para o ESE" (6.264.2, RN-173): a janela da Escala do mês que gera o texto a colar no Console do ESE. Três passos: escolher (completa ou só a diferença, com o modo ensaio ligado), conferir (quanto vai, o que
- * fica de fora e por quê, o que falta marcar) e gerar o script, que a pessoa copia. O histórico fica na outra aba. Quem só consulta a escala abre só o histórico.
+ * "Exportar para o ESE" (6.264.2, RN-173): a janela da Escala do mês que gera o texto a colar no Console do ESE. Três passos: escolher (completa ou só a diferença; o mês inteiro ou um dia só, 6.292), conferir (quanto
+ * vai, o que fica de fora e por quê, o que falta marcar) e gerar o script, que a pessoa copia. O histórico fica na outra aba. Quem só consulta a escala abre só o histórico.
  */
 export function ExportarParaOEse({ escalaId, unidadeId, mes, soConsulta, aoFechar }: { escalaId: string; unidadeId: string; mes: string; soConsulta: boolean; aoFechar: () => void }) {
   const historico = useQuery(consultaHistoricoDoEse(escalaId, unidadeId, mes));
-  const [ensaio, setEnsaio] = useState(true);
   return (
     <Dialog open onOpenChange={(aberto) => !aberto && aoFechar()}>
       <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{soConsulta ? 'Exportações para o ESE' : 'Exportar para o ESE'}</DialogTitle>
           <DialogDescription>
-            {soConsulta ? 'O que já foi gerado para o ESE nesta escala.' : 'Gera um texto para colar no Console do ESE. Ele lança a escala na tela de Inclusão e nunca exclui nada.'}
+            {soConsulta ? 'O que já foi gerado para o ESE nesta escala.' : 'Gera um texto para colar no Console do ESE. Ele lança a escala na grade de escalas, confirma bloco a bloco e nunca exclui nada.'}
           </DialogDescription>
         </DialogHeader>
         {soConsulta ? (
-          <ListaDoHistorico historico={historico.data} erro={historico.error} somenteLeitura ensaio={ensaio} aoMudarEnsaio={setEnsaio} />
+          <ListaDoHistorico historico={historico.data} erro={historico.error} somenteLeitura />
         ) : (
           <Tabs defaultValue="exportar">
             <TabsList>
@@ -44,10 +50,10 @@ export function ExportarParaOEse({ escalaId, unidadeId, mes, soConsulta, aoFecha
               <TabsTrigger value="historico">Histórico{historico.data?.length ? ` (${historico.data.length})` : ''}</TabsTrigger>
             </TabsList>
             <TabsContent value="exportar">
-              <Exportar escalaId={escalaId} unidadeId={unidadeId} mes={mes} jaExportou={historico.data ? historico.data.length > 0 : null} ensaio={ensaio} aoMudarEnsaio={setEnsaio} />
+              <Exportar escalaId={escalaId} unidadeId={unidadeId} mes={mes} historico={historico.data} />
             </TabsContent>
             <TabsContent value="historico">
-              <ListaDoHistorico historico={historico.data} erro={historico.error} ensaio={ensaio} aoMudarEnsaio={setEnsaio} />
+              <ListaDoHistorico historico={historico.data} erro={historico.error} />
             </TabsContent>
           </Tabs>
         )}
@@ -56,28 +62,34 @@ export function ExportarParaOEse({ escalaId, unidadeId, mes, soConsulta, aoFecha
   );
 }
 
-function Exportar({ escalaId, unidadeId, mes, jaExportou, ensaio, aoMudarEnsaio }: { escalaId: string; unidadeId: string; mes: string; jaExportou: boolean | null; ensaio: boolean; aoMudarEnsaio: (v: boolean) => void }) {
+function Exportar({ escalaId, unidadeId, mes, historico }: { escalaId: string; unidadeId: string; mes: string; historico: ItemDoHistoricoDoEse[] | undefined }) {
   const queryClient = useQueryClient();
   const [escolhido, setEscolhido] = useState<TipoDeExportacaoDoEse | null>(null);
+  const [umDiaSo, setUmDiaSo] = useState(false);
+  const [diaDigitado, setDiaDigitado] = useState('');
   const [resultado, setResultado] = useState<ExportacaoDoEse | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const { salvando, travar } = useTrava();
-  // sem escolha da pessoa: a diferença quando o ESE já recebeu a escala, a completa na primeira vez
-  const tipo: TipoDeExportacaoDoEse | null = escolhido ?? (jaExportou === null ? null : jaExportou ? 'diferenca' : 'completa');
-  const conferencia = useQuery({ ...consultaConferenciaDoEse(escalaId, unidadeId, mes, tipo ?? 'completa'), enabled: tipo !== null && resultado === null });
+  // o recorte: o mês inteiro, ou o dia escolhido (que tem de ser do mês); sem o dia, não há o que conferir
+  const dia = umDiaSo && diaDoMes(diaDigitado, mes) ? diaDigitado : null;
+  const faltaODia = umDiaSo && dia === null;
+  const diaForaDoMes = faltaODia && diaDigitado !== '';
+  // sem escolha da pessoa: a diferença quando o ESE já recebeu o que se vai lançar, a completa na primeira vez
+  const tipo: TipoDeExportacaoDoEse | null = escolhido ?? (historico === undefined ? null : jaCobriu(historico, dia) ? 'diferenca' : 'completa');
+  const conferencia = useQuery({ ...consultaConferenciaDoEse(escalaId, unidadeId, mes, tipo ?? 'completa', dia), enabled: tipo !== null && resultado === null });
 
   const gerar = travar(async () => {
-    if (!tipo) return;
+    if (!tipo || faltaODia) return;
     setErro(null);
     try {
-      setResultado(await gerarExportacaoDoEse(queryClient, escalaId, unidadeId, mes, { tipo, ensaio }));
+      setResultado(await gerarExportacaoDoEse(queryClient, escalaId, unidadeId, mes, { tipo, dia }));
     } catch (e) {
       setErro(mensagemDe(e));
     }
   });
 
-  if (resultado) return <ScriptGerado resultado={resultado} ensaio={ensaio} aoVoltar={() => setResultado(null)} />;
-  const c = conferencia.data;
+  if (resultado) return <ScriptGerado resultado={resultado} aoVoltar={() => setResultado(null)} />;
+  const c = faltaODia ? undefined : conferencia.data;
   const nadaAFazer = c ? c.incluir === 0 && c.tirar === 0 : true;
   return (
     <div className="grid gap-4 pt-2">
@@ -93,16 +105,24 @@ function Exportar({ escalaId, unidadeId, mes, jaExportou, ensaio, aoMudarEnsaio 
           </label>
         ))}
       </fieldset>
-      <label className="flex items-start gap-2 text-sm">
-        <Checkbox checked={ensaio} onChange={(e) => aoMudarEnsaio(e.target.checked)} className="mt-0.5" />
-        <span>
-          <span className="font-medium">Modo ensaio</span>
-          <span className="block text-apoio text-apagado">Preenche o primeiro bloco e para antes de gravar. Nada é gravado no ESE, nem nesta lista de exportações.</span>
-        </span>
-      </label>
+      <fieldset className="grid gap-2">
+        <legend className="mb-1 text-sm font-medium">Lançar</legend>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <label className="flex items-center gap-2 text-sm">
+            <Radio name="recorte-da-exportacao" checked={!umDiaSo} onChange={() => setUmDiaSo(false)} />
+            <span className="font-medium">O mês inteiro</span>
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <Radio name="recorte-da-exportacao" checked={umDiaSo} onChange={() => setUmDiaSo(true)} />
+            <span className="font-medium">Um dia só</span>
+          </label>
+          {umDiaSo && <Input type="date" aria-label="Dia a lançar" autoFocus min={`${mes}-01`} max={diasDoMes(mes).at(-1)} value={diaDigitado} onChange={(e) => setDiaDigitado(e.target.value)} aria-invalid={diaForaDoMes || undefined} className="w-44 max-w-full" />}
+        </div>
+        {faltaODia && <p className={diaForaDoMes ? 'text-sm text-alerta' : 'text-apoio text-apagado'}>{diaForaDoMes ? MSG_DIA_FORA_DO_MES : `Escolha um dia de ${mesPorExtenso(mes)}.`}</p>}
+      </fieldset>
 
-      {conferencia.isPending && tipo !== null && <Espera className="py-2" />}
-      {conferencia.error && <p role="alert" className="text-sm text-alerta">{mensagemDe(conferencia.error)}</p>}
+      {conferencia.isPending && tipo !== null && !faltaODia && <Espera className="py-2" />}
+      {!faltaODia && conferencia.error && <p role="alert" className="text-sm text-alerta">{mensagemDe(conferencia.error)}</p>}
       {c && <Conferencia c={c} />}
       {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
       <div className="flex justify-end">
@@ -119,12 +139,12 @@ function Conferencia({ c }: { c: ConferenciaDoEse }) {
   return (
     <section aria-label="Conferência" className="grid gap-3 rounded-lg border border-linha px-4 py-3 text-sm">
       <p className="font-medium">
-        {c.tipo === 'completa' ? `Vão ao ESE: ${plural(c.incluir, 'militar', 'militares')} em ${plural(c.blocos, 'bloco', 'blocos')}` : `Incluir: ${c.incluir} · Tirar à mão: ${c.tirar}`}
+        {c.tipo === 'completa' ? `Vão ao ESE: ${plural(c.incluir, 'militar', 'militares')} em ${plural(c.blocos, 'bloco', 'blocos')}${c.dia ? `, ${recorteDe(c.dia)}` : ''}` : `Incluir: ${c.incluir} · Tirar à mão: ${c.tirar}${c.dia ? ` · ${recorteDe(c.dia)}` : ''}`}
       </p>
       {c.tipo === 'diferenca' && c.incluir > 0 && <p className="-mt-2 text-apoio text-apagado">Os {plural(c.incluir, 'militar', 'militares')} a incluir ficam em {plural(c.blocos, 'bloco', 'blocos')}. A diferença supõe que o que a exportação anterior mandou tirar já foi tirado à mão no ESE.</p>}
       {c.anterior && (
         <p className="text-apagado">
-          Última exportação: {quando(c.anterior.em)}{c.anterior.por ? `, por ${c.anterior.por}` : ''} ({NOME_DO_TIPO[c.anterior.tipo].toLowerCase()}). Se o script dela parou no meio, copie o mesmo script no Histórico: gerar de novo não lança o que faltou.
+          Última exportação: {quando(c.anterior.em)}{c.anterior.por ? `, por ${c.anterior.por}` : ''} ({NOME_DO_TIPO[c.anterior.tipo].toLowerCase()}{c.anterior.dia ? `, ${recorteDe(c.anterior.dia)}` : ''}). Se o script dela parou no meio, copie o mesmo script no Histórico: gerar de novo não lança o que faltou.
         </p>
       )}
       {c.avisoDaCompleta && <p role="status" className="rounded-md bg-pendencia-fundo px-3 py-2 text-pendencia">{c.avisoDaCompleta}</p>}
@@ -154,19 +174,19 @@ function Conferencia({ c }: { c: ConferenciaDoEse }) {
 }
 
 /** O script gerado: o texto para copiar, os passos curtos e, na diferença, a lista do que o escalante tira à mão no ESE. */
-function ScriptGerado({ resultado, ensaio, aoVoltar }: { resultado: ExportacaoDoEse; ensaio: boolean; aoVoltar: () => void }) {
+function ScriptGerado({ resultado, aoVoltar }: { resultado: ExportacaoDoEse; aoVoltar: () => void }) {
   const script = resultado.script;
   const area = useRef<HTMLTextAreaElement>(null);
   const copiar = useCopiarScript(area);
   return (
     <div className="grid gap-4 pt-2">
       <p className="text-sm">
-        {resultado.gravada ? `Exportação ${NOME_DO_TIPO[resultado.tipo].toLowerCase()} gravada: ${plural(resultado.incluir.length, 'militar', 'militares')} a incluir.` : `Ensaio: ${plural(resultado.incluir.length, 'militar', 'militares')} no script. Nada foi gravado.`}
+        {`Exportação ${NOME_DO_TIPO[resultado.tipo].toLowerCase()} gravada: ${plural(resultado.incluir.length, 'militar', 'militares')} a incluir, ${resultado.dia ? recorteDe(resultado.dia) : 'o mês inteiro'}.`}
       </p>
       <ol className="grid list-decimal gap-0.5 pl-5 text-sm">
-        <li>Abra a tela de Inclusão do ESE, já com a sua conta.</li>
-        <li>Aperte F12 e abra a aba Console.</li>
-        <li>Na primeira vez, digite “permitir colar” e aperte Enter.</li>
+        <li>No ESE, abra a grade de escalas.</li>
+        <li>Abra o Console (F12).</li>
+        <li>Na primeira vez, digite allow pasting (Firefox) ou permitir colar (Chrome).</li>
         <li>Cole o script e aperte Enter.</li>
       </ol>
       <div className="grid gap-1.5">
@@ -175,7 +195,6 @@ function ScriptGerado({ resultado, ensaio, aoVoltar }: { resultado: ExportacaoDo
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" onClick={() => void copiar(script)}>Copiar o script</Button>
-        {!resultado.gravada && ensaio && <p className="text-apoio text-apagado">Depois do ensaio, desligue o modo ensaio e gere de novo para lançar.</p>}
         <Button type="button" variant="discreto" className="ml-auto" onClick={aoVoltar}>Voltar</Button>
       </div>
       {resultado.tirar.length > 0 && <TirarAMao linhas={resultado.tirar} />}
@@ -233,8 +252,8 @@ function useCopiarScript(area: React.RefObject<HTMLTextAreaElement | null>) {
   };
 }
 
-/** O histórico das exportações do mês. Quem altera a escala copia o script de novo (com ou sem o ensaio); quem só consulta só lê. */
-function ListaDoHistorico({ historico, erro, somenteLeitura = false, ensaio, aoMudarEnsaio }: { historico: ItemDoHistoricoDoEse[] | undefined; erro: unknown; somenteLeitura?: boolean; ensaio: boolean; aoMudarEnsaio: (v: boolean) => void }) {
+/** O histórico das exportações do mês, cada uma com o seu recorte. Quem altera a escala copia o script de novo; quem só consulta só lê. */
+function ListaDoHistorico({ historico, erro, somenteLeitura = false }: { historico: ItemDoHistoricoDoEse[] | undefined; erro: unknown; somenteLeitura?: boolean }) {
   const avisar = useAviso();
   const [copiando, setCopiando] = useState<string | null>(null);
   // o script que o navegador não deixou copiar sozinho: fica numa caixa para a pessoa copiar (gerar de novo não serve: grava outra exportação)
@@ -245,7 +264,7 @@ function ListaDoHistorico({ historico, erro, somenteLeitura = false, ensaio, aoM
     setAMostrar(null);
     let script: string;
     try {
-      script = (await lerExportacaoDoEse(id, ensaio)).script;
+      script = (await lerExportacaoDoEse(id)).script;
     } catch (e) {
       avisar({ texto: mensagemDe(e), erro: true });
       setCopiando(null);
@@ -253,7 +272,7 @@ function ListaDoHistorico({ historico, erro, somenteLeitura = false, ensaio, aoM
     }
     try {
       await navigator.clipboard.writeText(script);
-      avisar({ texto: ensaio ? 'Script copiado, com o modo ensaio ligado.' : 'Script copiado, sem o modo ensaio.' });
+      avisar({ texto: 'Script copiado.' });
     } catch {
       setAMostrar(script);
       avisar({ texto: 'O navegador não deixou copiar sozinho. O script está na caixa abaixo: use Ctrl+C.', erro: true });
@@ -266,12 +285,6 @@ function ListaDoHistorico({ historico, erro, somenteLeitura = false, ensaio, aoM
   if (historico.length === 0) return <p className="py-3 text-sm text-apagado">Nenhuma exportação para o ESE neste mês.</p>;
   return (
     <div className="overflow-x-auto pt-2">
-      {!somenteLeitura && (
-        <label className="mb-2 flex items-center gap-2 text-sm">
-          <Checkbox checked={ensaio} onChange={(e) => aoMudarEnsaio(e.target.checked)} />
-          Copiar com o modo ensaio ligado
-        </label>
-      )}
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-linha text-left text-apagado">
@@ -289,7 +302,10 @@ function ListaDoHistorico({ historico, erro, somenteLeitura = false, ensaio, aoM
             <tr key={h.id} className="border-b border-linha last:border-0">
               <td className="px-2 py-1.5">{quando(h.em)}</td>
               <td className="px-2 py-1.5">{h.por ?? '—'}</td>
-              <td className="px-2 py-1.5">{NOME_DO_TIPO[h.tipo]}</td>
+              <td className="px-2 py-1.5">
+                <span>{NOME_DO_TIPO[h.tipo]}</span>
+                <span className="block text-apoio text-apagado">{recorteDe(h.dia)}</span>
+              </td>
               <td className="px-2 py-1.5">{h.estadoDaEscala}</td>
               <td className="px-2 py-1.5 text-right">{h.incluir}</td>
               <td className="px-2 py-1.5 text-right">{h.tirar}</td>

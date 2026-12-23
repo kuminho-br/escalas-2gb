@@ -52,7 +52,7 @@ afterAll(async () => {
 describe('os campos do voluntariado na ficha', () => {
   it('a ficha traz o bloco `voluntariado`, sem o processo nem o "Conferido" de quem acabou de entrar', async () => {
     const f = await criar();
-    expect(f.voluntariado).toEqual({ pjes: false, processo: null, conferido: false, conferidoPor: null, conferidoEm: null });
+    expect(f.voluntariado).toEqual({ pjes: false, processo: null, conferido: false, conferidoPor: null, conferidoEm: null, saiuEm: null });
   });
 
   it('PATCH grava a caixa e o número do processo (sem os espaços das pontas; vazio vira nada) e a ficha volta com eles', async () => {
@@ -63,6 +63,18 @@ describe('os campos do voluntariado na ficha', () => {
     const vazio = await patch(f.id, { voluntarioPjesProcesso: '   ' });
     expect(((await vazio.json()) as FichaMilitar).voluntariado.processo).toBeNull();
     expect(((await (await patch(f.id, { voluntarioPjesProcesso: null })).json()) as FichaMilitar).voluntariado.processo).toBeNull();
+  });
+
+  // 6.295 (item 256): sair do voluntariado guarda o dia da saída e mantém o processo; voltar apaga o dia
+  it('PATCH tirando a caixa grava o dia da saída e mantém o processo; voltar a marcar apaga o dia; quem nunca foi voluntário não tem dia', async () => {
+    const f = await criar();
+    expect((await ficha(f.id)).voluntariado.saiuEm).toBeNull();
+    expect((await patch(f.id, { voluntarioPjes: true, voluntarioPjesProcesso: '11/2026' })).status).toBe(200);
+    expect((await ficha(f.id)).voluntariado).toMatchObject({ pjes: true, processo: '11/2026', saiuEm: null });
+    expect((await patch(f.id, { voluntarioPjes: false })).status).toBe(200);
+    expect((await ficha(f.id)).voluntariado).toMatchObject({ pjes: false, processo: '11/2026', saiuEm: hoje });
+    expect((await patch(f.id, { voluntarioPjes: true, voluntarioPjesProcesso: '12/2026' })).status).toBe(200);
+    expect((await ficha(f.id)).voluntariado).toMatchObject({ pjes: true, processo: '12/2026', saiuEm: null });
   });
 
   it('o número do processo tem até 60 caracteres: com 61 o pedido é recusado e nada é gravado', async () => {
@@ -154,6 +166,9 @@ describe('o "Conferido"', () => {
     await api.pedir('gestorGb', 'POST', '/api/peculio/lote/aplicar', { militarIds: [igual.id], campos: { voluntarioPjes: true }, assinatura: mesmo.assinatura });
     expect((await conferidoNoBanco(mudou.id)).c).toBe(false);
     expect((await conferidoNoBanco(igual.id)).c).toBe(true);
+    // 6.295: a saída pelo lote também grava o dia; quem ficou igual, não
+    expect((await ficha(mudou.id)).voluntariado.saiuEm).toBe(hoje);
+    expect((await ficha(igual.id)).voluntariado.saiuEm).toBeNull();
   });
 
   it('Review Focus 5: a importação do Pecúlio com a coluna VOLUNTÁRIO PJES mudando o valor desmarca; com o mesmo valor ou a célula vazia, não', async () => {
@@ -168,6 +183,9 @@ describe('o "Conferido"', () => {
     expect(r.status, await r.clone().text()).toBe(200);
     expect((await conferidoNoBanco(muda.id)).c).toBe(false);
     expect((await ficha(muda.id)).voluntariado.pjes).toBe(false);
+    // 6.295: a saída pela importação também grava o dia
+    expect((await ficha(muda.id)).voluntariado.saiuEm).toBe(hoje);
+    expect((await ficha(igual.id)).voluntariado.saiuEm).toBeNull();
     expect((await conferidoNoBanco(igual.id)).c).toBe(true);
     expect((await conferidoNoBanco(vazia.id)).c).toBe(true);
   });

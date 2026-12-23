@@ -126,11 +126,12 @@ describe('o painel do dia', () => {
     // 6.219: antes 60 consultas, 92 linhas e 5.186 bytes (da unidade); 73, 104 e 6.080 (com a Grade de cima). Com a faixa numa consulta só, caem as consultas e as linhas; os bytes sobem um pouco (a linha agrupada leva a vaga e a conta; o painel lê os vínculos de uma escala por vez e não paga a escala de cada versão): 5.282 e 6.176
     // 6.234: o Pronto só no dia da equipe lê o ciclo do mês uma vez por pedido (âncora, equipes e o Pronto já gravado: 3 consultas, 8 linhas, uns 420 bytes a mais), e não por dia nem por faixa: 39, 76 e 5.718 (da unidade); 52, 88 e 6.612 (com a Grade de cima)
     // 6.260: a cor do serviço (a etiqueta da placa) entra na leitura dos turnos da faixa: +42 bytes (da unidade) e +56 (com a Grade de cima), sem consulta nem linha a mais. A main sem a cor já media 5.760 e 6.668 (o `tipo` que a 6.261 pôs nas opções); com a cor, 5.802 e 6.724
-    expect(daUnidade.medida.consultas).toBeLessThanOrEqual(39);
+    // 6.293: a opção "Pronto só no dia da equipe" é lida uma vez por unidade e mês do pedido, junto do ciclo: mais 1 consulta (40 da unidade, 53 com a Grade de cima), sem linha nem byte a mais acima dos tetos
+    expect(daUnidade.medida.consultas).toBeLessThanOrEqual(40);
     expect(daUnidade.medida.linhas).toBeLessThanOrEqual(76);
     // 6.265: a marca "Quem tira" do serviço (pronto, adm ou ambas: 5 a 8 bytes por linha de alocação lida) leva a da unidade a 5.866 bytes (teto 5.950) e a com a Grade de cima a 6.808 (teto 6.880)
     expect(daUnidade.medida.bytesLidos).toBeLessThanOrEqual(5_950);
-    expect(deCima.medida.consultas).toBeLessThanOrEqual(52);
+    expect(deCima.medida.consultas).toBeLessThanOrEqual(53);
     expect(deCima.medida.linhas).toBeLessThanOrEqual(88);
     expect(deCima.medida.bytesLidos).toBeLessThanOrEqual(6_880);
   });
@@ -163,7 +164,7 @@ describe('o mapa do lote', () => {
   it('lê os turnos da faixa uma vez, e não nos 31 dias', async () => {
     const l = await medir((c) => mapaDoLote(c, escalaA, MES, prontoA, api.ids.secao));
     expect(l.resultado!.celulas.length).toBeGreaterThan(0);
-    // os turnos da faixa valem para o mês inteiro (o serviço que vale para a unidade é o do mês): lidos uma vez, e não nos 31 dias (76 consultas antes, 46 depois); 6.234: mais 3 do ciclo do mês, lido uma vez para o mês inteiro
-    expect(l.medida.consultas).toBeLessThanOrEqual(49);
+    // os turnos da faixa valem para o mês inteiro (o serviço que vale para a unidade é o do mês): lidos uma vez, e não nos 31 dias (76 consultas antes, 46 depois); 6.234: mais 3 do ciclo do mês, lido uma vez para o mês inteiro; 6.293: mais 1, a opção "Pronto só no dia da equipe", lida uma vez por unidade e mês
+    expect(l.medida.consultas).toBeLessThanOrEqual(50);
   });
 });

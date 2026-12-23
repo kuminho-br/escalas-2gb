@@ -7,7 +7,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { agoraRecife } from '../datas.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
 import { metaDoDia } from '../efetivo/meta.ts';
-import { configDoAdjunto } from '../instrucoes/cronograma.ts';
+import { funcaoDoAdjunto } from './funcao-do-adjunto.ts';
 import { alcancesQueCobrem, competenciasDeEscalas, noAlcance } from './alcance-de-escalas.ts';
 import { cabeMaisUm } from './alocacoes.ts';
 import { avaliarFaixa, JA_ESCALADO, porAntiguidade, type Avaliado } from './elegibilidade.ts';
@@ -788,11 +788,11 @@ type VagasDoAdjunto = {
 };
 
 /**
- * A vaga do adjunto de dia no mês (6.163, RN-139): a função cadastrada nas Instruções (da unidade ou herdada da de cima), a guarnição de cada turno do Pronto que a tem, as faixas em que ela já
+ * A vaga do adjunto de dia no mês (6.163, RN-139): a função do adjunto de dia cadastrada nas Configurações da escala (da unidade ou herdada da de cima), a guarnição de cada turno do Pronto que a tem, as faixas em que ela já
  * está ocupada e quem a pré-escala já tinha posto nos turnos. Nulo quando a função não está cadastrada: ninguém é posto nela.
  */
 async function vagasDoAdjunto(c: Consulta, escalaId: string, mes: string, unidadeId: string, turnos: { turno_id: string; inicio: string; fim: string }[]): Promise<VagasDoAdjunto | null> {
-  const funcaoId = (await configDoAdjunto(c, unidadeId)).funcaoAdjuntoId;
+  const funcaoId = (await funcaoDoAdjunto(c, unidadeId)).funcaoAdjuntoId;
   if (!funcaoId) return null;
   const funcao = (await c.query<{ nome: string }>('select nome from funcao where id = $1', [funcaoId])).rows[0]?.nome ?? '';
   const porFaixa = await guarnicoesPorFaixa(c, escalaId, mes, unidadeId);

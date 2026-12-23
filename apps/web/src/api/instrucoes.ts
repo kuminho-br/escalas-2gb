@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlteracaoDaInstrucao, AplicacaoDoDia, ConfigDoAdjunto, FotosDaUnidade, Instrucao, MaterialNovo, MinhasInstrucoes, NovaInstrucao, NovoRegistroDoAdjunto, PainelDaSemana, RegistrosDoDia } from 'contratos';
+import type { AlteracaoDaInstrucao, AplicacaoDoDia, FotosDaUnidade, Instrucao, MaterialNovo, MinhasInstrucoes, NovaInstrucao, NovoRegistroDoAdjunto, PainelDaSemana, RegistrosDoDia } from 'contratos';
 import { baixarPorGet, buscar, enviarArquivo, ErroApi, pedir } from './cliente';
 
 // O módulo Instruções (6.88). Toda gravação invalida `['instrucoes']`: o cartão da tela inicial, "Esta semana", o cronograma e o painel leem de novo.
@@ -9,7 +9,6 @@ export const consultaMinhasInstrucoes = () => queryOptions({ queryKey: ['instruc
 /** O cronograma de uma unidade (só as instruções dela). */
 export const consultaCronograma = (unidadeId: string, de: string, ate: string) =>
   queryOptions({ queryKey: ['instrucoes', 'cronograma', unidadeId, de, ate], queryFn: () => pedir<Instrucao[]>('GET', `/api/unidades/${unidadeId}/instrucoes?de=${de}&ate=${ate}`) });
-export const consultaConfigDoAdjunto = (unidadeId: string) => queryOptions({ queryKey: ['instrucoes', 'config', unidadeId], queryFn: () => pedir<ConfigDoAdjunto>('GET', `/api/unidades/${unidadeId}/instrucoes/config`) });
 /** A tela do adjunto: sempre busca de novo (a escala muda), e mantém a lista anterior enquanto a nova chega. */
 export const consultaAplicacao = (unidadeId: string, data: string, horario: string, instrucaoId: string) =>
   queryOptions({
@@ -41,7 +40,6 @@ export const apagarInstrucao = (qc: QueryClient, id: string) => gravando(qc, ped
 /** Junta à instrução um material do acervo (6.245.1): link solto e arquivo novo não entram mais. */
 export const juntarMaterialDoAcervo = (qc: QueryClient, id: string, acervoMaterialId: string) => gravando(qc, pedir<Instrucao>('POST', `/api/instrucoes/${id}/materiais`, { acervoMaterialId }));
 export const tirarMaterial = (qc: QueryClient, id: string) => gravando(qc, pedir<Instrucao>('DELETE', `/api/materiais/${id}`));
-export const escolherFuncaoDoAdjunto = (qc: QueryClient, unidadeId: string, funcaoAdjuntoId: string | null) => gravando(qc, pedir<ConfigDoAdjunto>('PUT', `/api/unidades/${unidadeId}/instrucoes/config`, { funcaoAdjuntoId }));
 export const enviarRegistro = (qc: QueryClient, unidadeId: string, d: NovoRegistroDoAdjunto) => gravando(qc, pedir<AplicacaoDoDia>('PUT', `/api/unidades/${unidadeId}/aplicacao`, d));
 
 /** Baixa o arquivo de um material, com o nome dele. */

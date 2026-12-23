@@ -137,13 +137,13 @@ describe('escalas que descem (6.98.5)', () => {
 describe('guarnições que descem (6.98.5)', () => {
   it('a linha herdada mostra "de GB"', async () => {
     api({ 'GET /api/unidades/u-1sb/guarnicoes': { status: 200, corpo: [linhaGuarnicao({ herdadoDe: 'GB' })] } });
-    abrir('/configuracoes?aba=modelos');
+    abrir('/guarnicoes');
     expect(within(await itemDe('Auto Bomba')).getByText('de GB')).toBeInTheDocument();
   });
 
   it('o modelo herdado abre só para leitura', async () => {
     const f = api({ 'GET /api/guarnicoes/g9': { status: 200, corpo: FICHA_GUARNICAO } });
-    abrir('/configuracoes/modelos-de-guarnicao/g9');
+    abrir('/guarnicoes/g9');
     expect(await screen.findByText(AVISO)).toBeInTheDocument();
     expect(urls(f).some((u) => u.includes('/api/guarnicoes/g9?unidade=u-1sb'))).toBe(true);
     expect(screen.getByLabelText('Nome')).toBeDisabled();

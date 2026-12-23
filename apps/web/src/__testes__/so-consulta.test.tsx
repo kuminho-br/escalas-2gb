@@ -233,7 +233,11 @@ describe('as cinco telas numa unidade só de consulta', () => {
     expect(within(card).queryAllByRole('button')).toHaveLength(0);
     // o que foi desativado hoje continua listado, só sem "Reativar"
     expect(within(screen.getByRole('region', { name: 'Desativadas hoje' })).getByText('Antiga')).toBeInTheDocument();
-    expect(screen.getByText(/Meta do dia:/)).toBeInTheDocument();
+    // 6.287: a meta é um botão com painel; quem só consulta lê a frase e não tem o "Voltar ao padrão"
+    await userEvent.click(await screen.findByRole('button', { name: /^Meta do dia/ }));
+    expect(await screen.findByText('1 guarnição, 0 ativadas')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Voltar ao padrão' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
     semBotaoDeAlterar();
   });
 
