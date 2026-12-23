@@ -199,7 +199,7 @@ describe('o cadastro da opção', () => {
 
 // 6.259 (item 208, opção B): as metas dos dias cabem na cota disponível, a recebida mais a sobra; a sobra pode virar meta de um dia (RN-143).
 describe('as metas dos dias cabem na cota com a sobra (6.259)', () => {
-  const MSG = 'A soma das metas dos dias passa da cota do mês (com a sobra).';
+  const MSG = 'A soma das reservas dos dias passa da cota do mês (com a sobra).';
   const dias = (soma: number) => [{ data: `${DEZ}-10`, minimo: soma - 1, maximo: null }, { data: `${DEZ}-11`, minimo: 1, maximo: null }];
   const gravar = (id: string, soma: number) => api.pedir('escalante', 'PUT', `/api/cotas/${id}/dias`, { dias: dias(soma) });
   const erro = async (r: Response) => ((await r.json()) as { erro: string }).erro;
@@ -244,7 +244,7 @@ describe('as metas dos dias cabem na cota com a sobra (6.259)', () => {
     expect((await importar(40)).problemas).toEqual([]);
     const recusada = await importar(33);
     expect(recusada.problemas).toHaveLength(1);
-    expect(recusada.problemas[0].mensagem).toContain('fica abaixo da soma das metas dos dias (46) com a sobra de 6');
+    expect(recusada.problemas[0].mensagem).toContain('fica abaixo da soma das reservas dos dias (46) com a sobra de 6');
   });
 
   it('a sobra que encolhe depois não apaga as metas: a soma segue lá, e gravar de novo exige caber', async () => {
@@ -272,7 +272,7 @@ describe('as metas dos dias cabem na cota com a sobra (6.259)', () => {
       api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${DEZ}-${String(dia).padStart(2, '0')}`, turnoId: turnoJes, guarnicaoId: null, funcaoId: null });
     const reservada = await escalar('A1', 22);
     expect(reservada.status).toBe(409);
-    expect(await erro(reservada)).toBe('O que resta da cota de JES está reservado para os dias com meta. Para escalar mais, aumente a cota na tela Cotas.');
+    expect(await erro(reservada)).toBe('O que resta da cota de JES está guardado para as reservas dos dias. Para escalar mais, aumente a cota na tela Cotas.');
     expect((await escalar('A1', 20)).status).toBe(201);
   });
 });

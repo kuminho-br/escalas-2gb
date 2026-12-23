@@ -197,7 +197,7 @@ export async function escaladosDosServicos(c: Consulta, unidadeId: string, servi
 
 const ddmm = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`;
 
-/** Por que a cota não deixa pôr mais um militar (6.147): sem cota cadastrada no mês, uma das razões do motor (esgotada, máximo do dia, reservada para os dias com meta) ou a sobra que o mês seguinte já usou (6.178.1). */
+/** Por que a cota não deixa pôr mais um militar (6.147): sem cota cadastrada no mês, uma das razões do motor (dia sem cota, esgotada, máximo do dia, reservada para os dias com meta) ou a sobra que o mês seguinte já usou (6.178.1). */
 export type MotivoDaCota = 'sem_cota' | MotivoDoMotor | 'sobra_usada';
 
 /** O que o "Desfazer" precisa da recusa da cota: o serviço, o mês, o motivo e o dia. */
@@ -209,10 +209,11 @@ export type RecusaParaDesfazer = { servico: string; mes: string; motivo: MotivoD
 export function fraseDoDesfazer(e: RecusaParaDesfazer): string {
   const mes = mesPorExtenso(e.mes);
   if (e.motivo === 'sem_cota') return `Não dá para desfazer: não há cota de ${e.servico} em ${mes}. Cadastre a cota na tela Cotas.`;
+  if (e.motivo === 'sem_cota_no_dia') return `Não dá para desfazer: ${e.servico} está sem cota em ${ddmm(e.data)}.`;
   if (e.motivo === 'esgotada') return `Não dá para desfazer: a cota de ${e.servico} em ${mes} acabou. Aumente a cota na tela Cotas.`;
   if (e.motivo === 'maximo_do_dia') return `Não dá para desfazer: ${e.servico} já tem o máximo da cota em ${ddmm(e.data)}. Aumente o máximo desse dia na tela Cotas.`;
   if (e.motivo === 'sobra_usada') return `Não dá para desfazer: o que sobrou de ${e.servico} em ${mes} já foi escalado em ${mesPorExtenso(somarMeses(e.mes, 1))}. Aumente a cota de ${mes} na tela Cotas.`;
-  return `Não dá para desfazer: o que resta da cota de ${e.servico} está reservado para os dias com meta. Aumente a cota na tela Cotas.`;
+  return `Não dá para desfazer: o que resta da cota de ${e.servico} está guardado para as reservas dos dias. Aumente a cota na tela Cotas.`;
 }
 
 /**
@@ -245,10 +246,11 @@ export function motivoPelaCota(cota: CotaDoServico | null, escalados: { total: n
 export function fraseDaRecusa(motivo: MotivoDaCota, d: { nomeDoServico: string; data: string }): string {
   const mes = mesPorExtenso(d.data.slice(0, 7));
   if (motivo === 'sem_cota') return `Não há cota de ${d.nomeDoServico} em ${mes}. Cadastre na tela Cotas.`;
+  if (motivo === 'sem_cota_no_dia') return `${d.nomeDoServico} está sem cota em ${ddmm(d.data)}.`;
   if (motivo === 'esgotada') return `A cota de ${d.nomeDoServico} em ${mes} acabou. Para escalar mais, aumente a cota na tela Cotas.`;
   if (motivo === 'maximo_do_dia') return `${d.nomeDoServico} já tem o máximo da cota em ${ddmm(d.data)}.`;
   if (motivo === 'sobra_usada') return `O que sobrou de ${d.nomeDoServico} em ${mes} já foi escalado em ${mesPorExtenso(somarMeses(d.data.slice(0, 7), 1))}. Para escalar mais, aumente a cota de ${mes} na tela Cotas.`;
-  return `O que resta da cota de ${d.nomeDoServico} está reservado para os dias com meta. Para escalar mais, aumente a cota na tela Cotas.`;
+  return `O que resta da cota de ${d.nomeDoServico} está guardado para as reservas dos dias. Para escalar mais, aumente a cota na tela Cotas.`;
 }
 
 /** A mesma conferência sobre a cota e a contagem já lidas (o mapa do lote, 6.84, confere o mês inteiro lendo a cota uma vez só). */
