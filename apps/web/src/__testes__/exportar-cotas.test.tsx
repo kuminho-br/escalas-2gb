@@ -60,11 +60,11 @@ afterEach(() => {
 });
 
 describe('o botão Exportar', () => {
-  it('fica na tela Cotas, ao lado de "Copiar do mês anterior"; sem cota no mês, desligado, com a dica "Não há cotas neste mês."', async () => {
+  it('fica na tela Cotas, ao lado de "Copiar cotas de novembro"; sem cota no mês, desligado, com a dica "Não há cotas neste mês."', async () => {
     api([]);
     abrir(`/cotas?mes=${MES}`);
     const botao = await screen.findByRole('button', { name: 'Exportar' });
-    expect(screen.getByRole('button', { name: 'Copiar do mês anterior' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Copiar cotas de novembro' }).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.getByText(/Nenhuma cota em dezembro de 2026/)).toBeInTheDocument());
     expect(botao).toBeDisabled();
     expect(botao).toHaveAttribute('title', 'Não há cotas neste mês.');
@@ -75,7 +75,7 @@ describe('o botão Exportar', () => {
     abrir(`/cotas?mes=${MES}`);
     await screen.findByText('PE Seguro');
     expect(screen.getByRole('button', { name: 'Exportar' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Copiar do mês anterior' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Copiar cotas de/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Adicionar cota' })).toBeNull();
   });
 });
