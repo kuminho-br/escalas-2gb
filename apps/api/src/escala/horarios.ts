@@ -1,6 +1,7 @@
 // Os horários dos turnos da seção, na forma que o motor de choques recebe (chave "serviço|letra"), e o tipo de cada serviço.
 // Usado pela lista "Escolher militar" (elegibilidade) e pela Grade geral.
 import { candidatos, paraLeitura } from '../cadastros/heranca.ts';
+import { servicosDosPapeisSql } from '../cadastros/servico-do-papel.ts';
 import { montarHorarios, type Horarios, type QuemTira } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 
@@ -17,9 +18,9 @@ export type HorariosDeChoque = {
   lidos: Set<string>;
   /** o descanso depois do PJES (RN-24, 6.108): os nomes dos serviços PJES e dos ordinários, menos o Expediente. A regra é fixa, em toda unidade: não há parâmetro que a desligue */
   descansoDoPjes: { pjes: string[]; ordinarios: string[] };
+  /** 6.300: o Serviço Administrativo da unidade (hoje o Expediente), que não conta como ordinário no descanso do PJES; nulo se nenhuma unidade do caminho o define */
+  administrativoId: string | null;
 };
-
-const ehExpediente = (nome: string) => nome.trim().toLowerCase() === 'expediente';
 
 /**
  * Os horários de todos os turnos dos serviços da seção (mais o expediente), o tipo de cada serviço pelo nome, quais deles tiram o militar do expediente e as listas do descanso depois do
@@ -27,8 +28,9 @@ const ehExpediente = (nome: string) => nome.trim().toLowerCase() === 'expediente
  */
 export async function horariosDaUnidade(c: Consulta, unidadeId: string, mes: string): Promise<HorariosDeChoque> {
   // 6.98.5: os serviços da unidade e os que descem, numa consulta só (o `left join` deixa o serviço sem turnos encobrir o de cima de mesmo nome)
-  const linhas = await candidatos<{ tipo: Tipo; letra: 'A' | 'B' | 'C' | null; inicio: string; fim: string; tira_do_expediente: boolean }>(c, 'servico', unidadeId, mes, {
-    colunas: "x.tipo, x.tira_do_expediente, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim",
+  const linhas = await candidatos<{ tipo: Tipo; letra: 'A' | 'B' | 'C' | null; inicio: string; fim: string; tira_do_expediente: boolean; administrativo_id: string | null }>(c, 'servico', unidadeId, mes, {
+    // 6.300: o Serviço Administrativo da unidade vem na mesma consulta ($1 é a unidade)
+    colunas: `x.tipo, x.tira_do_expediente, ${servicosDosPapeisSql('administrativo', '$1')} as administrativo_id, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim`,
     juncao: 'left join turno t on t.servico_id = x.id',
   });
   const lidas = paraLeitura(linhas);
@@ -36,9 +38,10 @@ export async function horariosDaUnidade(c: Consulta, unidadeId: string, mes: str
   const horarios = montarHorarios(doUnidade.map((t) => ({ servico: t.nome, turno: t.letra, inicio: t.inicio, fim: t.fim }))).porChave;
   const tipos = Object.fromEntries(doUnidade.map((t) => [t.nome, NOME_DO_TIPO[t.tipo]]));
   const tiramDoExpediente = [...new Set(doUnidade.filter((t) => t.tira_do_expediente).map((t) => t.nome))];
-  const nomesDo = (serve: (t: { nome: string; tipo: Tipo }) => boolean) => [...new Set(doUnidade.filter(serve).map((t) => t.nome))];
-  const descansoDoPjes = { pjes: nomesDo((t) => t.tipo === 'pjes'), ordinarios: nomesDo((t) => t.tipo === 'ordinario' && !ehExpediente(t.nome)) };
-  return { horarios, tipos, tiramDoExpediente, descansoDoPjes, lidos: new Set(lidas.map((l) => l.id)) };
+  const administrativoId = linhas[0]?.administrativo_id ?? null;
+  const nomesDo = (serve: (t: { id: string; nome: string; tipo: Tipo }) => boolean) => [...new Set(doUnidade.filter(serve).map((t) => t.nome))];
+  const descansoDoPjes = { pjes: nomesDo((t) => t.tipo === 'pjes'), ordinarios: nomesDo((t) => t.tipo === 'ordinario' && t.id !== administrativoId) };
+  return { horarios, tipos, tiramDoExpediente, descansoDoPjes, administrativoId, lidos: new Set(lidas.map((l) => l.id)) };
 }
 
 /**
@@ -53,6 +56,8 @@ export type AlocacaoDaJanela = {
   servicoId: string; cor: string;
   /** 6.265 (RN-174): a marca "Quem tira" do serviço, que a Grade confere contra a jornada do militar no dia */
   quemTira: QuemTira;
+  /** 6.300: o serviço é o Serviço Administrativo da unidade da alocação (hoje o Expediente) */
+  administrativo: boolean;
   /** 6.111: a escala dele, no mês e na unidade dele, não está publicada (rascunho ou prévia); sem escala, nunca */
   emRascunho: boolean;
   /** a vaga em que ele está (6.40: quem a pré-escala pôs no turno está sem guarnição) e o turno */
@@ -61,7 +66,7 @@ export type AlocacaoDaJanela = {
 
 type LinhaDaJanela = {
   id: string; militar_id: string; data: string; nome: string; sigla: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean;
-  escala_id: string | null; escala: string; distribuicao: string; unidade_id: string; guarnicao_id: string | null; turno_id: string; servico_id: string; cor: string; quem_tira: QuemTira; dona: string; em_rascunho: boolean;
+  escala_id: string | null; escala: string; distribuicao: string; unidade_id: string; guarnicao_id: string | null; turno_id: string; servico_id: string; cor: string; quem_tira: QuemTira; dona: string; em_rascunho: boolean; administrativo: boolean;
 };
 
 /**
@@ -77,7 +82,7 @@ export type JanelaLida = { ids: ReadonlySet<string>; de: string; ate: string; /*
 export async function lerJanela(c: Consulta, ids: string[], de: string, ate: string, enxuta = false): Promise<JanelaLida> {
   if (!ids.length) return { ids: new Set(), de, ate, enxuta, linhas: [] };
   const { rows } = await c.query<LinhaDaJanela>(
-    `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, s.nome, un.sigla, s.id as servico_id, s.cor, s.quem_tira, s.tipo, s.tira_do_expediente as tira, t.letra,
+    `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, s.nome, un.sigla, s.id as servico_id, s.cor, s.quem_tira, (s.id = ${servicosDosPapeisSql('administrativo', 'a.unidade_id')}) as administrativo, s.tipo, s.tira_do_expediente as tira, t.letra,
             to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, e.id as escala_id, coalesce(e.nome, '') as escala, coalesce(e.distribuicao, '') as distribuicao, a.unidade_id, ${enxuta ? 'null::uuid' : 'a.guarnicao_id'} as guarnicao_id, ${enxuta ? "''" : 'a.turno_id'} as turno_id, d.sigla as dona,
             (a.escala_id is not null and coalesce(k.estado, 'rascunho') in ('rascunho', 'previa')) as em_rascunho
        from alocacao a join servico s on s.id = a.servico_id join unidade d on d.id = s.unidade_id join unidade un on un.id = a.unidade_id join turno t on t.id = a.turno_id left join escala e on e.id = a.escala_id
@@ -103,7 +108,7 @@ export async function alocacoesDaJanela(c: Consulta, ids: string[], de: string, 
     const outra = r.unidade_id.toLowerCase() !== daUnidade;
     return {
       id: r.id, militarId: r.militar_id, data: r.data, servico: outra ? `${r.nome} (${r.sigla})` : r.nome, tipo: r.tipo, letra: r.letra, inicio: r.inicio, fim: r.fim, tira: r.tira, outra,
-      servicoNome: r.nome, donaSigla: r.dona, emRascunho: r.em_rascunho, escalaId: r.escala_id, escala: r.escala, distribuicao: r.distribuicao, unidadeId: r.unidade_id, unidadeSigla: r.sigla, guarnicaoId: r.guarnicao_id, turnoId: r.turno_id, servicoId: r.servico_id, cor: r.cor, quemTira: r.quem_tira,
+      servicoNome: r.nome, donaSigla: r.dona, emRascunho: r.em_rascunho, escalaId: r.escala_id, escala: r.escala, distribuicao: r.distribuicao, unidadeId: r.unidade_id, unidadeSigla: r.sigla, guarnicaoId: r.guarnicao_id, turnoId: r.turno_id, servicoId: r.servico_id, cor: r.cor, quemTira: r.quem_tira, administrativo: r.administrativo,
     };
   });
 }
@@ -112,13 +117,13 @@ export async function alocacoesDaJanela(c: Consulta, ids: string[], de: string, 
 export type ServicoNoChoque = { servicoId: string; nome: string; donaSigla: string; tipo: Tipo; tira: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string };
 
 /** Soma às regras um serviço que entra no motor com outro nome (`nome`, com a sigla), com o horário, o tipo e as opções dele (os da unidade valem primeiro). */
-function somar(base: HorariosDeChoque, nome: string, s: Omit<ServicoNoChoque, 'servicoId' | 'nome' | 'donaSigla'> & { servicoNome: string }): void {
+function somar(base: HorariosDeChoque, nome: string, s: Omit<ServicoNoChoque, 'servicoId' | 'nome' | 'donaSigla'> & { administrativo: boolean }): void {
   for (const [k, h] of Object.entries(montarHorarios([{ servico: nome, turno: s.letra, inicio: s.inicio, fim: s.fim }]).porChave)) base.horarios[k] ??= h;
   base.tipos[nome] ??= NOME_DO_TIPO[s.tipo];
   if (s.tira && !base.tiramDoExpediente.includes(nome)) base.tiramDoExpediente.push(nome);
   // o descanso depois do PJES vale pelo tipo também nos serviços que entram com a sigla (os de outra unidade e os encobertos)
   if (s.tipo === 'pjes' && !base.descansoDoPjes.pjes.includes(nome)) base.descansoDoPjes.pjes.push(nome);
-  if (s.tipo === 'ordinario' && !ehExpediente(s.servicoNome) && !base.descansoDoPjes.ordinarios.includes(nome)) base.descansoDoPjes.ordinarios.push(nome);
+  if (s.tipo === 'ordinario' && !s.administrativo && !base.descansoDoPjes.ordinarios.includes(nome)) base.descansoDoPjes.ordinarios.push(nome);
 }
 
 /**
@@ -137,6 +142,6 @@ export function somarOutrasUnidades(base: HorariosDeChoque, janela: AlocacaoDaJa
 export function nomeNoMotor(base: HorariosDeChoque, s: ServicoNoChoque): string {
   if (base.lidos.has(s.servicoId)) return s.nome;
   const nome = `${s.nome} (${s.donaSigla})`;
-  somar(base, nome, { ...s, servicoNome: s.nome });
+  somar(base, nome, { ...s, administrativo: s.servicoId === base.administrativoId });
   return nome;
 }

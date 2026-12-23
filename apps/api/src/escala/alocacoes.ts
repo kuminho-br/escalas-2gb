@@ -1,11 +1,12 @@
 // Escalar, remover e desfazer a remoção (telas: "Escolher militar", "Remover", "Desfazer").
 // A conferência e a gravação acontecem na mesma transação; a recusa sai como Recusa (409) com a frase que a tela mostra.
 import type { AlocacaoResolvida, DesfazerResolucao, Movimento, NovaAlocacao, NovaAlocacaoSemEscala, NovoAcumulo, ResolverChoque } from 'contratos';
-import { ehExpediente, MSG_BLOCO_DIFERENTE } from 'contratos';
+import { MSG_BLOCO_DIFERENTE } from 'contratos';
 import { motivoDaCnh } from 'dominio';
 import { CADASTRO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { fraseDoDesfazer, type MotivoDaCota, recusaDaCotaComMotivo } from '../cadastros/cota-do-servico.ts';
+import { servicosDosPapeis } from '../cadastros/servico-do-papel.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
@@ -253,8 +254,8 @@ export async function devolverRemocao(tx: Consulta, remocaoId: string, opcoes: {
   if (!r || !r.devolvivel) throw new Recusa(NAO_DA_PARA_DESFAZER);
   if (r.escala_id === null) {
     // outro serviço sem escala (6.106) foi lançado à mão: volta pelas mesmas conferências do lançar (choque, afastamento, voluntariado e cota)
-    const { nome } = (await tx.query<{ nome: string }>('select nome from servico where id = $1', [r.servico_id])).rows[0]!;
-    if (!ehExpediente(nome)) {
+    // 6.300: o expediente é o Serviço Administrativo da unidade da remoção, e não o nome
+    if (r.servico_id !== (await servicosDosPapeis(tx, r.unidade_id)).administrativo) {
       let alocacaoId: string;
       try {
         alocacaoId = await escalarSemEscala(tx, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id }, r.unidade_id);

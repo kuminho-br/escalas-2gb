@@ -109,6 +109,8 @@ export type Servico = NaFicha & {
   ativo: boolean;
   /** serviço fixo do sistema (Pronto, Saldo, Expediente e JES): nome, tipo e situação não mudam */
   fixo: boolean;
+  /** 6.300: é o Serviço Administrativo de alguma unidade (hoje o Expediente): a marca "sem escala" dele não sai. A API sempre envia */
+  administrativo?: boolean;
   /** 6.264.1: o item "Categoria (ESE)" do catálogo do ESE; nulo (ou ausente) quando o serviço não vai ao ESE. A API sempre envia */
   eseCategoriaId?: string | null;
   /** na ordem A, B, C */

@@ -1,6 +1,7 @@
 // O Efetivo do dia da Visualização (6.158): todas as escalas de uma unidade num dia de serviço (das 08h de D às 08h de D+1), por turno, guarnição e função, só com o que a conta pode ver
 // (a regra de `visibilidade.ts`; o rascunho nunca entra). Quem manteve o serviço num afastamento (6.175) sai da função como numa permuta: a função fica vaga, com quem saiu e o tipo do afastamento (6.181). É a foto do dia: não é a
 // montagem da Confecção (`efetivo/efetivo-do-dia.ts`, o dia do calendário).
+import { servicosDosPapeisSql } from '../cadastros/servico-do-papel.ts';
 import type { ArvoreDoEfetivo, EfetivoDaCorporacao, EstadoVisivel, GuarnicaoNaCorporacao, LinhaDaFuncaoNaCorporacao, TurnoNaCorporacao } from 'contratos';
 import { cnhParaEscala } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
@@ -34,7 +35,7 @@ type Ocupacao = {
  * e que a montagem do cartão tira da função (6.181).
  */
 const DO_DIA_DE_SERVICO = `a.unidade_id = $1 and a.data between ($2::date - 1) and ($2::date + 1) and a.guarnicao_id is not null and a.funcao_id is not null and k.estado <> 'rascunho'
-   and not (s.fixo and lower(btrim(s.nome)) = 'expediente')`;
+   and s.id is distinct from ${servicosDosPapeisSql('administrativo', 'a.unidade_id')}`;
 
 async function ocupacoesDoDia(c: Consulta, unidadeId: string, dia: string): Promise<Ocupacao[]> {
   const { rows: perto } = await c.query<{
@@ -214,7 +215,7 @@ export async function arvoreDoEfetivo(c: Consulta, usuarioId: string, unidadeId:
          join turno t on t.id = a.turno_id
          join servico s on s.id = a.servico_id
         where a.unidade_id = any($1::uuid[]) and a.data between ($2::date - 1) and ($2::date + 1) and a.guarnicao_id is not null and a.funcao_id is not null and k.estado <> 'rascunho'
-          and not (s.fixo and lower(btrim(s.nome)) = 'expediente')
+          and s.id is distinct from ${servicosDosPapeisSql('administrativo', 'a.unidade_id')}
         group by a.unidade_id, a.escala_id, e.distribuicao, k.estado, a.data, t.inicio, t.fim, a.guarnicao_id`,
       [unidades.map((u) => u.id), dia],
     )

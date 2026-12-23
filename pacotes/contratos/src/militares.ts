@@ -187,7 +187,7 @@ export const PeriodoDoAfastamento = z.object({ inicio: Data, fim: Data }).refine
 export type PeriodoDoAfastamento = z.infer<typeof PeriodoDoAfastamento>;
 
 /** 6.107: um serviço que o afastamento tira (os do período, de hoje em diante). `unidade`: a sigla de quem o lançou; `estado`: o da escala no mês, nulo no serviço sem escala. */
-export type ServicoQueSai = { alocacaoId: string; data: string; servico: string; turno: string; unidade: string; escalaId: string | null; estado: EstadoDaEscala | null };
+export type ServicoQueSai = { alocacaoId: string; data: string; servico: string; turno: string; unidade: string; escalaId: string | null; estado: EstadoDaEscala | null; /** 6.300: é o Serviço Administrativo da unidade do lançamento (hoje o Expediente): a API diz, o site não compara o nome */ administrativo: boolean };
 
 export type Posto = { id: string; sigla: string; nome: string; ordem: number };
 /** A sigla e o nome de um posto ou graduação, que o administrador corrige nas Configurações (a ordem não muda). */

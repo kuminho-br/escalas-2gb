@@ -1,7 +1,7 @@
 // 6.107: o afastamento lançado (ou estendido) depois da escala tira o militar dos serviços do período que ainda não começaram, em qualquer unidade e escala, pela remoção devolvível de
 // sempre. A escala publicada entra em retificação, e quem escala na unidade que lançou o serviço recebe a pendência da vaga aberta (uma missão da 6.102.4). O que já começou, hoje
 // inclusive (o critério da trava do passado, na hora de Recife), fica.
-import { ehExpediente, type Destino, type ServicoQueSai } from 'contratos';
+import { type Destino, type ServicoQueSai } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { agoraRecife } from '../datas.ts';
 import { remover } from '../escala/alocacoes.ts';
@@ -10,6 +10,7 @@ import { jaComecou } from '../escala/passado.ts';
 import { militaresDoDestino } from '../missoes/destinos.ts';
 import { gravarMissao } from '../missoes/gravar.ts';
 import { postoCurto } from '../oficiais/participantes.ts';
+import { servicosDosPapeisSql } from './servico-do-papel.ts';
 
 export type Periodo = { inicio: string; fim: string };
 
@@ -26,8 +27,10 @@ type Agora = ReturnType<typeof agoraRecife>;
  * entram). O turno que começa na véspera e passa da meia-noite é do dia em que começa. `travar`: prende as alocações até o fim da transação.
  */
 async function ler(c: Consulta, militarId: string, p: Periodo, agora: Agora, exceto: Periodo | undefined, travar: boolean, soExpediente = false): Promise<Linha[]> {
-  const { rows } = await c.query<{ id: string; data: string; inicio: string; servico: string; turno: string; unidade_id: string; unidade: string; escala_id: string | null; estado: ServicoQueSai['estado'] }>(
+  const { rows } = await c.query<{ id: string; data: string; inicio: string; servico: string; turno: string; unidade_id: string; unidade: string; escala_id: string | null; estado: ServicoQueSai['estado']; administrativo: boolean }>(
+    // 6.300: o Expediente é o Serviço Administrativo da unidade do lançamento (a da alocação), e não o nome
     `select a.id, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, s.nome as servico, t.letra as turno, a.unidade_id, u.sigla as unidade, a.escala_id,
+            (s.id = ${servicosDosPapeisSql('administrativo', 'a.unidade_id')}) as administrativo,
             case when a.escala_id is null then null else coalesce(k.estado, 'rascunho') end as estado
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id join unidade u on u.id = a.unidade_id
        left join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date
@@ -38,8 +41,8 @@ async function ler(c: Consulta, militarId: string, p: Periodo, agora: Agora, exc
   return rows
     .filter((r) => !jaComecou(r.data, r.inicio, agora))
     // 6.175: ao manter os serviços só o Expediente sem escala sai (RN-19)
-    .filter((r) => !soExpediente || (r.escala_id === null && ehExpediente(r.servico)))
-    .map((r) => ({ alocacaoId: r.id, data: r.data, servico: r.servico, turno: r.turno, unidade: r.unidade, unidadeId: r.unidade_id, escalaId: r.escala_id, estado: r.estado }));
+    .filter((r) => !soExpediente || (r.escala_id === null && r.administrativo))
+    .map((r) => ({ alocacaoId: r.id, data: r.data, servico: r.servico, turno: r.turno, unidade: r.unidade, unidadeId: r.unidade_id, escalaId: r.escala_id, estado: r.estado, administrativo: r.administrativo }));
 }
 
 const soOQueSai = ({ unidadeId: _u, ...s }: Linha): ServicoQueSai => s;
@@ -92,7 +95,7 @@ type Item = { data: string; servico: string; letras: string[] };
  * dia dela. Vai aos auxiliares administrativos da unidade; sem nenhum, aos gestores dela; nunca a quem está saindo. O Expediente sem escala não deixa vaga: não gera.
  */
 async function avisarQuemEscala(tx: Consulta, militarId: string, linhas: Linha[], usuarioId: string, hoje: string, quem: Quem): Promise<void> {
-  const vagas = linhas.filter((l) => l.escalaId !== null || !ehExpediente(l.servico));
+  const vagas = linhas.filter((l) => l.escalaId !== null || !l.administrativo);
   if (!vagas.length) return;
   const texto = (itens: Item[]) =>
     `Vaga aberta: ${quem.posto} ${quem.nome} saiu ${lista(itens.map((i) => `do ${i.servico} ${lista(i.letras)} de ${ddmm(i.data)}`))} por afastamento (${quem.tipo}). Escale outro militar.`;
