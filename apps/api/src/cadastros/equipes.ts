@@ -1,17 +1,19 @@
 // O cadastro das equipes (6.64): as padrão são da corporação e as unidades as herdam, como os feriados (a unidade vê as da corporação, as das unidades acima e as suas).
 // O gestor cria (do tipo ADM ou Pronto), renomeia e exclui as da própria unidade; as herdadas, só quem as criou. As quatro primeiras do Pronto e a Externa são as padrão, criadas pela migração.
 // A equipe do Pronto herdada a unidade desliga só para si (6.98.1): `equipe_desligada` vale para ela e para as de baixo, a partir de um mês.
-import { EdicaoDeEquipe, MudancaDeLigamentoDaEquipe, mesParaData, mesPorExtenso, NovaAncora, NovaEquipe, type AncoraDoCiclo, type Equipe, type ResultadoDaExclusaoDeEquipe } from 'contratos';
+import { EdicaoDeEquipe, MudancaDeLigamentoDaEquipe, mesParaData, mesPorExtenso, NovaAncora, NovaEquipe, NovoServicoDoPapel, type AncoraDoCiclo, type Equipe, type ResultadoDaExclusaoDeEquipe } from 'contratos';
 import { CICLO_MAX, conferirEquipeEJornada, normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
-import { CADASTRO, exigirPapel, exigirSessao, GESTAO, papeisVigentes, podeNoAssunto, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
+import { CADASTRO, exigirAdministradorRaiz, exigirPapel, exigirSessao, GESTAO, papeisVigentes, podeNoAssunto, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { ancoraQueVale } from '../escala/ancora-do-ciclo.ts';
 import { equipesDoCiclo } from '../escala/pre-escala.ts';
+import { naArvore } from './heranca.ts';
 import { rotuloDaLotacao } from './rotulo-da-lotacao.ts';
+import { papeisDaUnidade } from './servico-do-papel.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
 
 type Ctx = Context<AmbienteApi>;
@@ -20,6 +22,10 @@ export const MSG_SEM_EQUIPE_NA_POSICAO = 'Não há equipe nesta posição do cic
 export const MSG_USADA_E_DESATIVADA = 'A equipe já foi usada; ela foi desativada em vez de apagada.';
 const MSG_PADRAO = 'As equipes padrão da corporação não se excluem: só se renomeiam.';
 export const MSG_SEM_POSICAO = 'Já há 8 equipes no ciclo do Pronto.';
+const MSG_SERVICO_DO_PAPEL_FORA = 'Escolha um serviço ordinário e ativo desta unidade ou de uma acima dela.';
+const MSG_PAPEL_TRAVADO = 'Este papel só muda depois da etapa 5 da herança.';
+const MSG_ADMINISTRATIVO_INVALIDO = 'O Serviço Administrativo precisa ser um serviço sem escala e com o turno A.';
+const MSG_RAIZ_SEM_PAPEL = 'A corporação precisa dizer qual é o serviço deste papel.';
 const MSG_PADRAO_ATIVA = 'As equipes padrão da corporação não se desativam: só se renomeiam.';
 
 const SELECT = `select e.id, e.nome, e.tipo, e.posicao_ciclo as "posicaoCiclo", e.ativa, e.unidade_id as "unidadeId", un.sigla as "unidadeSigla", un.mae_id is null as "daCorporacao", e.unidade_id <> alvo.id as herdada,
@@ -114,7 +120,7 @@ async function ancoraDaUnidade(c: Consulta, unidadeId: string): Promise<AncoraDo
 export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
-  for (const caminho of ['/unidades/:u/equipes', '/unidades/:u/equipes/*', '/unidades/:u/ancora-do-ciclo', '/equipes/*']) r.use(caminho, sessao);
+  for (const caminho of ['/unidades/:u/equipes', '/unidades/:u/equipes/*', '/unidades/:u/ancora-do-ciclo', '/unidades/:u/servicos-dos-papeis', '/equipes/*']) r.use(caminho, sessao);
 
   /** A equipe e a unidade que a criou, para conferir quem pode mexer: 404 se não existe, 403 com a frase fixa se a equipe é de outra unidade. */
   async function daEquipe(c: Ctx, id: string): Promise<{ resposta: Response } | { unidadeId: string }> {
@@ -143,6 +149,53 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const negado = await exigirLeituraDasEquipes(c, u);
     if (negado) return negado;
     return c.json(await equipesVisiveis(dep.banco, u));
+  });
+
+  /**
+   * 6.300: o serviço que cumpre cada papel na unidade (o rodízio das equipes do Pronto, o Serviço Administrativo e o Serviço Operacional do Adm), com quem o define. Quem lê as equipes lê.
+   */
+  r.get('/unidades/:u/servicos-dos-papeis', async (c) => {
+    const u = c.req.param('u');
+    const negado = await exigirLeituraDasEquipes(c, u);
+    if (negado) return negado;
+    return c.json(await papeisDaUnidade(dep.banco, u));
+  });
+
+  /**
+   * 6.300: troca o serviço do papel Administrativo na unidade (nulo: a unidade volta a herdar o de cima); o rodízio e o operacional só se leem até a etapa 5. Só o administrador, como as outras configurações que só a corporação define, e nunca sob a trava de equipes de
+   * uma unidade de cima. O serviço é um ordinário ativo que a unidade enxerga; a corporação (a raiz) sempre tem o seu.
+   */
+  r.put('/unidades/:u/servicos-dos-papeis', async (c) => {
+    const u = c.req.param('u');
+    const negado = await exigirAdministradorRaiz(c, 'Só o administrador do sistema troca o serviço de um papel.');
+    if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'equipes');
+    if (travado) return travado;
+    const corpo = await lerCorpo(c, NovoServicoDoPapel);
+    if (!corpo.ok) return corpo.resposta;
+    const { papel, servicoId } = corpo.dados;
+    // o rodízio e o operacional ainda são lidos pelo nome na pré-escala e no motor (até a etapa 5): trocá-los agora separaria as listas de candidatos delas (decisão da PLANEJAMENTO)
+    if (papel !== 'administrativo') return c.json({ erro: MSG_PAPEL_TRAVADO, campos: { papel: MSG_PAPEL_TRAVADO } }, 400);
+    if (servicoId === null) {
+      const raiz = (await dep.banco.query<{ mae_id: string | null }>('select mae_id from unidade where id = $1', [u])).rows[0];
+      if (!raiz) return c.json({ erro: 'Unidade não encontrada.' }, 404);
+      if (raiz.mae_id === null) return c.json({ erro: MSG_RAIZ_SEM_PAPEL, campos: { servicoId: MSG_RAIZ_SEM_PAPEL } }, 400);
+      await comUsuario(dep.banco, c.get('usuarioId'), (tx) => tx.query('delete from servico_do_papel where unidade_id = $1 and papel = $2', [u, papel]));
+      return c.json(await papeisDaUnidade(dep.banco, u));
+    }
+    const doServico = (await dep.banco.query<{ tipo: string; ativo: boolean }>('select tipo, ativo from servico where id = $1', [servicoId])).rows[0];
+    if (!doServico || !(await naArvore(dep.banco, 'servico', u, [servicoId])).size || doServico.tipo !== 'ordinario' || !doServico.ativo) {
+      return c.json({ erro: MSG_SERVICO_DO_PAPEL_FORA, campos: { servicoId: MSG_SERVICO_DO_PAPEL_FORA } }, 400);
+    }
+    // a pré-escala lança o expediente sem escala e pelo turno A: um serviço assim não serviria
+    if (papel === 'administrativo') {
+      const serve = (await dep.banco.query<{ sem_escala: boolean; turno_a: boolean }>("select s.sem_escala, exists (select 1 from turno t where t.servico_id = s.id and t.letra = 'A') as turno_a from servico s where s.id = $1", [servicoId])).rows[0]!;
+      if (!serve.sem_escala || !serve.turno_a) return c.json({ erro: MSG_ADMINISTRATIVO_INVALIDO, campos: { servicoId: MSG_ADMINISTRATIVO_INVALIDO } }, 400);
+    }
+    await comUsuario(dep.banco, c.get('usuarioId'), (tx) =>
+      tx.query('insert into servico_do_papel (unidade_id, papel, servico_id) values ($1, $2, $3) on conflict (unidade_id, papel) do update set servico_id = excluded.servico_id', [u, papel, servicoId]),
+    );
+    return c.json(await papeisDaUnidade(dep.banco, u));
   });
 
   /** A âncora do ciclo (6.111): quem lê as equipes lê; só o gestor marca, e não sob a trava de equipes de uma unidade de cima. */

@@ -1,5 +1,6 @@
 // A visualização de escalas para a corporação (fases 7.3 e 7.3.1): a lista do mês, a escala em leitura, o registro das alterações no passado e a escala do próprio militar. Quem vê cada
 // estado está em `visibilidade.ts`; não toca nas camadas de visão da "escala em montagem": o rascunho continua só de quem já via.
+import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 import { Data, Id, LIMITE_DE_PROXIMOS, Mes, mesParaData, PedidoDeDocumento, somarMeses, type DocumentoNoHistorico, type EscalaDoMes, type EscalaVisivel, type MeuServico, type MinhaEscala, type ProximosServicos } from 'contratos';
 import { parametroEmVigorDasUnidades } from '../cadastros/configuracoes.ts';
 import { Hono } from 'hono';
@@ -69,7 +70,8 @@ const SERVICOS_DO_MILITAR = `select a.id, to_char(a.data, 'YYYY-MM-DD') as data,
          left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id`;
 
 // o que o militar vê: o serviço de uma escala que já saiu do rascunho (a linha do estado só existe fora dele) e o lançado sem escala, menos o Expediente (6.119)
-const VISIVEL = "((a.escala_id is not null and k.escala_id is not null) or (a.escala_id is null and not (s.fixo and lower(btrim(s.nome)) = 'expediente')))";
+// 6.300: o Expediente é o Serviço Administrativo da unidade do lançamento
+const VISIVEL = `((a.escala_id is not null and k.escala_id is not null) or (a.escala_id is null and not ${ehDoPapelSql('administrativo', 's.id', 'a.unidade_id')}))`;
 
 const minutosDe = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
 

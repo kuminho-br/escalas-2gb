@@ -15,6 +15,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { chaveDaCotaSql } from '../cadastros/chave-da-cota.ts';
+import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 import { diasDasCotas, escaladosDosServicos } from '../cadastros/cota-do-servico.ts';
 import { cotasParaEsconder, datasForaDaCota, type LinhaDeCota } from '../cadastros/dias-fora-da-cota.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
@@ -79,9 +80,9 @@ export async function guarnicoesPorFaixa(c: Consulta, escalaId: string, mes: str
 export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: string, usuarioId: string | undefined, unidadeId: string): Promise<EscalaDoMes> {
   const escala = (await c.query<{ id: string; nome: string }>('select id, nome from escala where id = $1', [escalaId])).rows[0]!;
   const servicos = (
-    // 6.258: o tipo e a chave da cota de cada serviço vêm junto, para a conta dos dias fora da cota
-    await c.query<{ id: string; nome: string; cor: string; tipo: string; vale: string }>(
-      `select s.id, s.nome, s.cor, s.tipo, ${chaveDaCotaSql('s.id', '$2::uuid', '$3::date')} as vale from servicos_da_escala($1, $2, $3::date) es join servico s on s.id = es.servico_id order by es.ordem`,
+    // 6.258: o tipo e a chave da cota de cada serviço vêm junto, para a conta dos dias fora da cota; 6.300: e se ele é o Serviço Operacional da unidade (hoje o Saldo, com a cota de saldo à vista)
+    await c.query<{ id: string; nome: string; cor: string; tipo: string; vale: string; operacional: boolean }>(
+      `select s.id, s.nome, s.cor, s.tipo, ${chaveDaCotaSql('s.id', '$2::uuid', '$3::date')} as vale, ${ehDoPapelSql('operacional', 's.id', '$2::uuid')} as operacional from servicos_da_escala($1, $2, $3::date) es join servico s on s.id = es.servico_id order by es.ordem`,
       [escalaId, unidadeId, mesParaData(mes)],
     )
   ).rows;
@@ -195,7 +196,8 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
     }));
   });
   // a cota de saldo à vista (6.38): o ocupante de Saldo do Adm traz o "2/6" para a placa
-  const doSaldo = ocupantes.filter((o) => o.servico.nome.trim().toLowerCase() === 'saldo');
+  const operacionais = new Set(servicos.filter((s) => s.operacional).map((s) => s.id));
+  const doSaldo = ocupantes.filter((o) => operacionais.has(o.servico.id));
   if (doSaldo.length) {
     const cotas = await cotasDeSaldo(c, unidadeId, doSaldo.map((o) => o.militarId), mes);
     for (const o of doSaldo) o.saldos = cotas.get(o.militarId)!;

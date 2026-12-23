@@ -3,6 +3,7 @@ import type { SaldosDoMes } from 'contratos';
 import { diasDoMes } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { parametroEmVigorDasUnidades } from '../cadastros/configuracoes.ts';
+import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 
 /**
  * Os saldos do mês de cada militar (os que não têm nenhum entram com 0) e o total do parâmetro. Passar do total é permitido: `feitos` pode ser maior.
@@ -26,7 +27,7 @@ export async function cotasDeSaldo(c: Consulta, unidadePadrao: string, militarId
   const { rows } = await c.query<{ militar_id: string; n: number }>(
     `select a.militar_id, count(*)::int as n
        from alocacao a join servico s on s.id = a.servico_id
-      where a.militar_id = any($1::uuid[]) and a.data between $2::date and $3::date and lower(btrim(s.nome)) = 'saldo'
+      where a.militar_id = any($1::uuid[]) and a.data between $2::date and $3::date and ${ehDoPapelSql('operacional', 's.id', 'a.unidade_id')}
       group by a.militar_id`,
     [ids, dias[0]!, dias[dias.length - 1]!],
   );

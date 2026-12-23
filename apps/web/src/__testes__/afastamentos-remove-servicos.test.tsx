@@ -18,7 +18,7 @@ const FICHA: FichaMilitar = {
   afastamentos: [{ id: 'a1', tipo: 'Férias', tipoAfastamentoId: 't-ferias', inicio: '2026-12-05', fim: '2026-12-10', motivo: null, boletim: null }],
 };
 
-const sai = (data: string, servico: string, turno: string): ServicoQueSai => ({ alocacaoId: `${data}-${servico}-${turno}`, data, servico, turno, unidade: '1ª SB', escalaId: 'e1', estado: 'publicada' });
+const sai = (data: string, servico: string, turno: string): ServicoQueSai => ({ alocacaoId: `${data}-${servico}-${turno}`, data, servico, turno, unidade: '1ª SB', escalaId: 'e1', estado: 'publicada', administrativo: false });
 const LISTA = 'GET /api/militares/m1/afastamentos/servicos';
 
 /** Os serviços que a API diz que saem, escolhidos pelo período pedido (a query conta aqui, ao contrário do `simularApi`). */
@@ -242,7 +242,7 @@ describe('lançar e manter os serviços do período (6.175)', () => {
   });
 
   // revisão final (RN-19): o expediente nunca cai em dia de afastamento; não é um serviço que quem lança escolhe manter, e a API o tira de qualquer jeito
-  const semEscala = (data: string, servico: string, turno: string): ServicoQueSai => ({ ...sai(data, servico, turno), escalaId: null, estado: null });
+  const semEscala = (data: string, servico: string, turno: string): ServicoQueSai => ({ ...sai(data, servico, turno), escalaId: null, estado: null, administrativo: servico === 'Expediente' });
 
   it('o Expediente sem escala não entra na lista nem na escolha: com um Pronto, a lista traz só ele e manter diz "1 serviço mantido"', async () => {
     const f = api({ '2026-12-15..2026-12-20': [sai('2026-12-15', 'Pronto', 'A'), semEscala('2026-12-16', 'Expediente', 'A'), semEscala('2026-12-17', 'Expediente', 'A')] });

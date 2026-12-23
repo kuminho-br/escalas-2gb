@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { AncoraDoCiclo, Equipe, NovaAncora, ResultadoDaExclusaoDeEquipe } from 'contratos';
+import type { AncoraDoCiclo, Equipe, NovaAncora, NovoServicoDoPapel, ResultadoDaExclusaoDeEquipe, ServicoDoPapelDaUnidade } from 'contratos';
 import { pedir } from './cliente';
 
 // O cadastro das equipes (6.64): a unidade vê as da corporação, as de cima e as dela (`consultaEquipes`, em `militares.ts`); aqui o que o gestor muda.
@@ -17,3 +17,9 @@ export const excluirEquipe = (id: string) => pedir<ResultadoDaExclusaoDeEquipe>(
 /** A âncora do ciclo (6.111): a que vale para a unidade e as equipes do ciclo. Fica sob `['equipes']`: mudar uma equipe a refaz. */
 export const consultaAncora = (unidadeId: string) => queryOptions({ queryKey: ['equipes', 'ancora', unidadeId], queryFn: () => pedir<AncoraDoCiclo>('GET', `/api/unidades/${unidadeId}/ancora-do-ciclo`) });
 export const marcarAncora = (unidadeId: string, d: NovaAncora) => pedir<AncoraDoCiclo>('PUT', `/api/unidades/${unidadeId}/ancora-do-ciclo`, d);
+
+/** 6.300: o serviço de cada papel na unidade (o rodízio do Pronto, o Serviço Administrativo e o Serviço Operacional do ADM) e quem o define. Fica sob `['equipes']`. */
+export const consultaServicosDosPapeis = (unidadeId: string) =>
+  queryOptions({ queryKey: ['equipes', 'papeis', unidadeId], queryFn: () => pedir<ServicoDoPapelDaUnidade[]>('GET', `/api/unidades/${unidadeId}/servicos-dos-papeis`) });
+/** Só o administrador troca; `servicoId` nulo faz a unidade voltar a usar o de cima. */
+export const trocarServicoDoPapel = (unidadeId: string, d: NovoServicoDoPapel) => pedir<ServicoDoPapelDaUnidade[]>('PUT', `/api/unidades/${unidadeId}/servicos-dos-papeis`, d);

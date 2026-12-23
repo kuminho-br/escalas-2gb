@@ -3,7 +3,7 @@
 import { mesParaData, somarMeses, type PreviaDoZerar } from 'contratos';
 import { normalizar, PRE_ESCALA } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { idsParaLeitura } from '../cadastros/heranca.ts';
+import { servicosDoPapelNoCaminho } from '../cadastros/servico-do-papel.ts';
 import { hojeRecife } from '../datas.ts';
 import { Recusa } from './alocacoes.ts';
 import { estadoDoMes, estadoParaAlterar } from './estado.ts';
@@ -26,7 +26,8 @@ async function servicosDoZerar(c: Consulta, escalaId: string, unidadeId: string,
       [escalaId, unidadeId, mesParaData(mes)],
     )
   ).rows.filter((s) => normalizar(s.nome) === normalizar(PRE_ESCALA.SERVICO));
-  const doExpediente = (await c.query<{ id: string }>("select id from servico where id = any($1::uuid[]) and lower(btrim(nome)) = 'expediente'", [await idsParaLeitura(c, 'servico', unidadeId, mes)])).rows.map((s) => s.id);
+  // 6.300: o expediente é o Serviço Administrativo da unidade (e o das de cima, e as adaptações deles), e não o serviço de nome Expediente
+  const doExpediente = await servicosDoPapelNoCaminho(c, 'administrativo', unidadeId);
   const inicio = mesParaData(mes);
   const fim = mesParaData(somarMeses(mes, 1));
   const outra = (

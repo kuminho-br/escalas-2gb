@@ -116,7 +116,25 @@ describe('o Pronto só no dia da equipe', () => {
     expect(emFora(c)).toBe(0);
   });
 
-  it('6.265 (RN-174): o Pronto marcado "As duas" não muda a equipe do dia: o rodízio é do serviço Pronto, achado pelo nome', async () => {
+  it('6.300: o serviço do rodízio é o do papel, e não o nome: com o Pronto renomeado, a lista do dia da equipe é a mesma', async () => {
+    const lista = async () => [nomes(await candidatosDe(dia(1), FAIXA.PRONTO_A)), nomes(await candidatosDe(dia(2), FAIXA.PRONTO_A))];
+    const renomear = async (nome: string) => {
+      // o gatilho dos fixos proíbe renomear o Pronto pela API (some na etapa 5)
+      await api.banco.query('alter table servico disable trigger servico_fixo');
+      await api.banco.query('update servico set nome = $2 where id = $1', [servico.Pronto, nome]);
+      await api.banco.query('alter table servico enable trigger servico_fixo');
+    };
+    const antes = await lista();
+    expect(antes).toEqual([['ALFA1', 'ALFA2'], ['BRAVO1', 'BRAVO2']]);
+    await renomear('Pronto Operacional');
+    try {
+      expect(await lista()).toEqual(antes);
+    } finally {
+      await renomear('Pronto');
+    }
+  });
+
+  it('6.265 (RN-174): o Pronto marcado "As duas" não muda a equipe do dia: o rodízio é do serviço do papel (6.300), e não da marca', async () => {
     await api.banco.query("update servico set quem_tira = 'ambas' where id = $1", [servico.Pronto]);
     try {
       const c = await candidatosDe(dia(1), FAIXA.PRONTO_A);
