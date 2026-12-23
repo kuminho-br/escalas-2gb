@@ -108,10 +108,24 @@ describe('cotas', () => {
   });
 
   it('quantidade e prioridade fora do limite são 400, nunca erro do banco', async () => {
-    for (const ruim of [{ quantidade: 0 }, { quantidade: 99999999999 }, { prioridade: 0 }, { prioridade: 5000000000 }, { mes: '2026-13' }, { mes: '0000-05' }]) {
+    for (const ruim of [{ quantidade: -1 }, { quantidade: 99999999999 }, { prioridade: 0 }, { prioridade: 5000000000 }, { mes: '2026-13' }, { mes: '0000-05' }]) {
       const r = await api.pedir('escalante', 'POST', `${secao()}/cotas`, corpo(bioma, { ...ruim }));
       expect(r.status).toBe(400);
     }
+  });
+
+  // 6.296 (item 260): a cota de quantidade 0 vale, no cadastro e na edição
+  it('a cota de quantidade 0 é criada e a quantidade de uma cota vai a 0 na edição, sem metas; o -1 continua recusado', async () => {
+    const mes = somarMeses(atual, 7);
+    const zero = await api.pedir('escalante', 'POST', `${secao()}/cotas`, corpo(bioma, { mes, quantidade: 0 }));
+    expect(zero.status).toBe(201);
+    expect(await zero.json()).toMatchObject({ quantidade: 0, disponivel: 0, distribuidas: 0, dias: [], sobra: null });
+    const id = ((await (await api.pedir('escalante', 'POST', `${secao()}/cotas`, corpo(jes, { mes, quantidade: 4 }))).json()) as Cota).id!;
+    const editada = await api.pedir('escalante', 'PATCH', `/api/cotas/${id}`, { quantidade: 0 });
+    expect(editada.status).toBe(200);
+    expect(await editada.json()).toMatchObject({ quantidade: 0, disponivel: 0 });
+    expect((await api.pedir('escalante', 'PATCH', `/api/cotas/${id}`, { quantidade: -1 })).status).toBe(400);
+    await api.banco.query('delete from cota where unidade_id = $1 and mes = $2::date', [api.ids.secao, `${mes}-01`]);
   });
 
   it('o mês do ano 0000 é 400 ao listar e ao copiar', async () => {

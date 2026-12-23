@@ -11,7 +11,7 @@ import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../ca
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { cotasDoMes } from '../cadastros/cotas.ts';
 import { chaveDaCotaSql } from '../cadastros/chave-da-cota.ts';
-import { datasForaDaCota, type CotaParaEsconder } from '../cadastros/dias-fora-da-cota.ts';
+import { datasForaDaCota, metasDaCota, type CotaParaEsconder } from '../cadastros/dias-fora-da-cota.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { metaDoDia, metaPadraoDoDia } from './meta.ts';
 
@@ -238,7 +238,7 @@ async function escalasForaDaCota(c: Consulta, unidadeId: string, mes: string, da
       const k = r.cota_id ? porId.get(r.cota_id) : soDaSobra.get(r.vale);
       if (!k) continue;
       const chave = r.cota_id ?? `sobra|${r.vale}`;
-      const atual = daEscala.get(chave) ?? { servicoIds: [], disponivel: k.disponivel, datasComMeta: k.dias.map((d) => d.data), somaDasMetas: k.dias.reduce((total, d) => total + d.minimo, 0) };
+      const atual = daEscala.get(chave) ?? { servicoIds: [], disponivel: k.disponivel, ...metasDaCota(k.dias) };
       atual.servicoIds.push(r.servico_id);
       daEscala.set(chave, atual);
     }

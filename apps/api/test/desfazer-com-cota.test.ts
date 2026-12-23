@@ -26,7 +26,9 @@ const FRASES = {
   sem_cota: `Não dá para desfazer: não há cota de JES em ${MES_POR_EXTENSO}. Cadastre a cota na tela Cotas.`,
   esgotada: `Não dá para desfazer: a cota de JES em ${MES_POR_EXTENSO} acabou. Aumente a cota na tela Cotas.`,
   maximo_do_dia: (data: string) => `Não dá para desfazer: JES já tem o máximo da cota em ${ddmm(data)}. Aumente o máximo desse dia na tela Cotas.`,
-  reservada: 'Não dá para desfazer: o que resta da cota de JES está reservado para os dias com meta. Aumente a cota na tela Cotas.',
+  reservada: 'Não dá para desfazer: o que resta da cota de JES está guardado para as reservas dos dias. Aumente a cota na tela Cotas.',
+  // 6.296: o dia marcado "sem cota" depois da remoção
+  sem_cota_no_dia: (data: string) => `Não dá para desfazer: JES está sem cota em ${ddmm(data)}.`,
 };
 
 const alocar = (nome: string, servicoNome: string, data: string, guarnicaoId: string | null = null) =>
@@ -112,6 +114,17 @@ describe('o "Desfazer" da remoção confere a cota', () => {
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe(FRASES.maximo_do_dia(dia(5)));
     expect(await alocacoesDe('ALFA', dia(5))).toBe(0);
+  });
+
+  it('o dia marcado sem cota depois da remoção também recusa o Desfazer, com a frase do dia sem cota', async () => {
+    const cota = await criarCota(5);
+    const remocaoId = await remover(await alocar('ALFA', 'JES', dia(5)));
+    expect((await api.pedir('escalante', 'PUT', `/api/cotas/${cota.id}/dias`, { dias: [{ data: dia(5), minimo: 0, maximo: 0 }] })).status).toBe(200);
+    const r = await desfazerRemocao(remocaoId);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe(FRASES.sem_cota_no_dia(dia(5)));
+    expect(await alocacoesDe('ALFA', dia(5))).toBe(0);
+    expect(await remocoesDe('ALFA', dia(5))).toBe(1);
   });
 
   it('ordinário: desfazer não confere cota', async () => {

@@ -76,3 +76,39 @@ describe('conferirCota: a reserva dos dias com meta', () => {
     expect(conferirCota({ ...base, escaladosNoMes: 9 })).toBeNull();
   });
 });
+
+describe('conferirCota: o dia sem cota (6.296, meta 0 e máximo 0)', () => {
+  const semCota = [{ data: dia(10), minimo: 0, maximo: 0 }];
+
+  it('o dia sem cota recusa, com a razão própria', () => {
+    expect(conferirCota({ ...base, quantidade: 10, dias: semCota })).toBe('sem_cota_no_dia');
+  });
+
+  it('a razão do dia sem cota vem antes de todas as outras: com a cota esgotada ou com gente escalada já no dia, é ela que se diz', () => {
+    expect(conferirCota({ ...base, dias: semCota, escaladosNoMes: 10 })).toBe('sem_cota_no_dia');
+    expect(conferirCota({ ...base, dias: semCota, escaladosNoMes: 1, escaladosPorDia: { [dia(10)]: 1 } })).toBe('sem_cota_no_dia');
+  });
+
+  it('os outros dias do mesmo cadastro seguem com a regra de sempre', () => {
+    expect(conferirCota({ ...base, dias: semCota, data: dia(11) })).toBeNull();
+    expect(conferirCota({ ...base, dias: semCota, data: dia(11), escaladosNoMes: 10 })).toBe('esgotada');
+  });
+
+  it('o dia sem cota não reserva nada: com quantidade 1 e só ele sem cota, escalar no dia 11 cabe', () => {
+    expect(conferirCota({ ...base, quantidade: 1, dias: semCota, data: dia(11) })).toBeNull();
+  });
+
+  it('o dia sem cota também não consome a reserva dos outros dias com meta', () => {
+    // o dia 12 pede 2 e o dia 10 está sem cota: de 3 vagas, 2 ficam para o dia 12 e o dia 11 usa a que sobra
+    const dias = [...semCota, { data: dia(12), minimo: 2, maximo: null }];
+    expect(conferirCota({ ...base, quantidade: 3, dias, data: dia(11), escaladosNoMes: 1, escaladosPorDia: { [dia(11)]: 1 } })).toBe('reservada');
+    expect(conferirCota({ ...base, quantidade: 3, dias, data: dia(11) })).toBeNull();
+  });
+
+  it('o dia com máximo 1 não é "sem cota": o máximo comum segue valendo', () => {
+    const dias = [{ data: dia(10), minimo: 1, maximo: 1 }];
+    expect(conferirCota({ ...base, dias })).toBeNull();
+    expect(conferirCota({ ...base, dias, escaladosNoMes: 1, escaladosPorDia: { [dia(10)]: 1 } })).toBe('maximo_do_dia');
+  });
+});
+
