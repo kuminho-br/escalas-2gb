@@ -233,10 +233,6 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
   const recusas: Recusa[] = [];
   const deixaDeEstar: DeixaDeEstar[] = [];
 
-  // o gatilho da etapa 1 (6.300) dá o papel ao serviço que muda de nome; a fusão não pode criar linha de papel por conta dele
-  const gatilhoDoPapel = (await c.query("select 1 from pg_trigger where tgname = 'servico_registra_papel' and tgrelid = to_regclass('servico')")).rows.length > 0;
-  if (gatilhoDoPapel) await c.exec('alter table servico disable trigger servico_registra_papel');
-
   const chaves = {} as Record<Cadastro, Chave[]>;
   for (const cad of CADASTROS) chaves[cad] = await chavesPara(c, cad);
   const chavesDoTurno = await chavesPara(c, 'turno');
@@ -429,7 +425,7 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
     if (erro) recusas.push({ item: `${r.de} (${r.unidade})`, tabela: r.cadastro, motivo: `o nome não mudou: ${primeiraLinha(erro)}` });
   }
 
-  // a 0128 (6.300), se já existe: a linha que ficou igual à da unidade de cima sai (a tabela só guarda onde o resultado difere do de cima)
+  // a 0128 (6.300), se já existe (o gatilho `servico_registra_papel` dela só dispara ao criar serviço ou mudar o nome; a fusão não cria serviço, e o nome novo de um serviço mantido nunca é o de um papel, porque ele repetiria o do CBMPE): a linha que ficou igual à da unidade de cima sai (a tabela só guarda onde o resultado difere do de cima)
   let papeisIguaisAoDeCima = 0;
   if ((await c.query("select to_regclass('servico_do_papel') as t")).rows[0]!.t !== null) {
     papeisIguaisAoDeCima = (
@@ -442,7 +438,6 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
       )
     ).rows.length;
   }
-  if (gatilhoDoPapel) await c.exec('alter table servico enable trigger servico_registra_papel');
 
   const lista = (m: Map<string, number>): Contagem[] => [...m].map(([k, registros]) => ({ cadastro: k.split('|')[0]!, tabela: k.split('|')[1]!, registros })).sort((a, b) => a.cadastro.localeCompare(b.cadastro) || a.tabela.localeCompare(b.tabela));
   return { reapontados: lista(reap), apagados: lista(apag), recusas, deixaDeEstar, papeisIguaisAoDeCima };

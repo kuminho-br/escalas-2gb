@@ -1,7 +1,11 @@
 // 6.299: o que o script `levantar-heranca` faz, separado dele para o teste rodar no banco de teste: lê (só leitura), monta o relatório e grava o arquivo no caminho dado.
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import type { Banco } from '../banco/banco.ts';
-import { levantarEmLeitura, type Levantamento } from './levantamento.ts';
+import { hojeRecife } from '../datas.ts';
+import { ESPELHO_PAPEL, SCHEMA_ESPELHO } from '../laboratorio/constantes.ts';
+import { executarFusoes, lerDecisoes, planejarFusoes, type Decisoes, type Execucao, type Plano } from './fusoes.ts';
+import { abrirEsquema, levantarEmLeitura, levantarHeranca, type Levantamento } from './levantamento.ts';
+import { relatorioDasFusoes } from './relatorio-das-fusoes.ts';
 import { relatorioDoLevantamento } from './relatorio.ts';
 
 export const SAIDA_PADRAO = 'levantamento-heranca.md';
@@ -26,4 +30,85 @@ export async function gravarLevantamento(banco: Banco, opcoes: { saida: string; 
   const levantamento = await levantarEmLeitura(banco, opcoes.esquema);
   await writeFile(opcoes.saida, relatorioDoLevantamento(levantamento), 'utf8');
   return levantamento;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// 6.301: as fusões (etapas 3 e 4). O script `fundir-heranca` grava (`commit`) só com `--aplicar` e com tudo em ordem; sem `--aplicar` a transação termina em `rollback`: é a prévia.
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+export const SAIDA_DAS_FUSOES = 'fusoes-heranca.md';
+
+export type ArgumentosDasFusoes = { decisoes: string; saida: string; esquema: string; aplicar: boolean };
+/** `--decisoes <arquivo.json>` (obrigatório), `--saida <arquivo.md>` (padrão `fusoes-heranca.md`), `--esquema <nome>` (padrão `public`) e `--aplicar` (sem ele, é só a prévia). */
+export function argumentosDasFusoes(argv: string[]): ArgumentosDasFusoes {
+  const comValor = new Set(['--decisoes', '--saida', '--esquema']);
+  const desconhecido = argv.find((a, i) => a.startsWith('--') && a !== '--aplicar' && !comValor.has(a) && !(i > 0 && comValor.has(argv[i - 1]!)));
+  if (desconhecido) throw new Error(`Argumento desconhecido: ${desconhecido}. Use --decisoes <arquivo.json>, --saida <arquivo.md>, --esquema <nome> e --aplicar.`);
+  const valor = (nome: string): string | undefined => {
+    const i = argv.indexOf(nome);
+    if (i < 0) return undefined;
+    const v = argv[i + 1];
+    if (!v || v.startsWith('--')) throw new Error(`Falta o valor de ${nome}.`);
+    return v;
+  };
+  const decisoes = valor('--decisoes');
+  if (!decisoes) throw new Error('Falta --decisoes <arquivo.json>: o arquivo com o que o usuário manda manter.');
+  return { decisoes, saida: valor('--saida') ?? SAIDA_DAS_FUSOES, esquema: valor('--esquema') ?? 'public', aplicar: argv.includes('--aplicar') };
+}
+
+export type ResultadoDasFusoes = { gravou: boolean; motivos: string[]; plano: Plano; execucao: Execucao; depois: Levantamento; relatorio: string };
+class DesfazerAsFusoes extends Error {
+  constructor(readonly resultado: ResultadoDasFusoes) {
+    super('Transação desfeita (prévia ou recusa).');
+  }
+}
+
+/**
+ * Planeja, executa e confere numa transação só. Grava só se `aplicar` e se, no fim, nenhuma fusão foi recusada, nenhuma decisão ficou sem achar, não sobrou cópia de serviço fixo e não sobrou nome
+ * repetido na linha (fora o que o usuário mandou manter com o nome que tinha). Nos outros casos, tudo é desfeito, e o relatório diz o que aconteceria.
+ */
+export async function fundirNoBanco(banco: Banco, opcoes: { decisoes: Decisoes; aplicar: boolean; esquema: string }): Promise<ResultadoDasFusoes> {
+  // grava só no real (`public`) ou no espelho; no espelho, com o papel dele, que o banco proíbe de tocar nas tabelas do real (o mesmo cuidado da carga de teste)
+  if (opcoes.esquema !== 'public' && opcoes.esquema !== SCHEMA_ESPELHO) throw new Error(`As fusões só rodam no banco real (public) ou no espelho (${SCHEMA_ESPELHO}), e não no esquema "${opcoes.esquema}".`);
+  try {
+    return await banco.transacao(async (tx) => {
+      await abrirEsquema(tx, opcoes.esquema);
+      if (opcoes.esquema === SCHEMA_ESPELHO) await tx.exec(`set local role ${ESPELHO_PAPEL}`);
+      const plano = await planejarFusoes(tx, opcoes.decisoes);
+      const execucao = await executarFusoes(tx, plano);
+      const depois = await levantarHeranca(tx, opcoes.esquema);
+
+      // o que ainda se repete: o item que o usuário mandou manter, sem nome novo, é de propósito
+      const mantidosSemNome = opcoes.decisoes.mantem.filter((m) => !m.novoNome);
+      const deProposito = (n: (typeof depois.nomesRepetidos)[number]) => mantidosSemNome.some((m) => m.cadastro === n.cadastro && m.unidade === n.unidade && m.nome.trim().toLowerCase() === n.nome.trim().toLowerCase());
+      const deCadastros = depois.nomesRepetidos.filter((n) => n.cadastro !== 'equipe');
+      const mantidosComoEstao = deCadastros.filter(deProposito);
+      const repetidosQueSobram = deCadastros.filter((n) => !deProposito(n));
+
+      const motivos: string[] = [];
+      if (execucao.recusas.length) motivos.push(`há ${execucao.recusas.length === 1 ? '1 recusa' : `${execucao.recusas.length} recusas`}`);
+      if (plano.naoAchados.length) motivos.push(`${plano.naoAchados.length === 1 ? '1 decisão "mantém" não foi achada' : `${plano.naoAchados.length} decisões "mantém" não foram achadas`} no banco`);
+      if (depois.copiasDosFixos.length) motivos.push(`ainda há ${depois.copiasDosFixos.length === 1 ? '1 cópia' : `${depois.copiasDosFixos.length} cópias`} de serviço fixo fora do CBMPE`);
+      if (repetidosQueSobram.length) motivos.push(`ainda há ${repetidosQueSobram.length === 1 ? '1 nome repetido' : `${repetidosQueSobram.length} nomes repetidos`} na mesma linha`);
+      const gravou = opcoes.aplicar && motivos.length === 0;
+      const relatorio = relatorioDasFusoes({
+        esquema: opcoes.esquema, geradoEm: hojeRecife(), aplicar: opcoes.aplicar, gravou, motivos, plano, execucao, depois, repetidosQueSobram, mantidosComoEstao,
+        equipesRepetidas: depois.nomesRepetidos.filter((n) => n.cadastro === 'equipe').length,
+      });
+      const resultado: ResultadoDasFusoes = { gravou, motivos: opcoes.aplicar ? motivos : [], plano, execucao, depois, relatorio };
+      if (!gravou) throw new DesfazerAsFusoes(resultado);
+      return resultado;
+    });
+  } catch (e) {
+    if (e instanceof DesfazerAsFusoes) return e.resultado;
+    throw e;
+  }
+}
+
+/** Lê as decisões, roda e grava o relatório no caminho dado. */
+export async function gravarFusoes(banco: Banco, opcoes: ArgumentosDasFusoes): Promise<ResultadoDasFusoes> {
+  const decisoes = lerDecisoes(JSON.parse(await readFile(opcoes.decisoes, 'utf8')));
+  const resultado = await fundirNoBanco(banco, { decisoes, aplicar: opcoes.aplicar, esquema: opcoes.esquema });
+  await writeFile(opcoes.saida, resultado.relatorio, 'utf8');
+  return resultado;
 }

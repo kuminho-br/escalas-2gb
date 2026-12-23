@@ -40,14 +40,19 @@ export type Levantamento = {
 const CADASTROS_COM_NOME: CadastroComNome[] = ['servico', 'escala', 'guarnicao', 'funcao', 'equipe'];
 const aspas = (nome: string) => `"${nome.replace(/"/g, '""')}"`;
 
-/** Abre a transação de leitura no esquema dado (`public`, o real, ou `laboratorio`, o espelho): o banco recusa qualquer escrita dentro dela. */
+/** Aponta a transação para o esquema dado (`public`, o real, ou `laboratorio`, o espelho). O nome é conferido: só nome de esquema, e que exista (o que não existe deixaria o `search_path` cair no `public`, e o arquivo sairia com dados reais, sem aviso). */
+export async function abrirEsquema(tx: Consulta, esquema: string): Promise<void> {
+  if (!/^[a-z_][a-z0-9_]*$/.test(esquema)) throw new Error(`O esquema "${esquema}" não é um nome de esquema válido.`);
+  if (!(await tx.query('select 1 from pg_namespace where nspname = $1', [esquema])).rows.length) throw new Error(`O esquema "${esquema}" não existe neste banco.`);
+  await tx.exec(`set local search_path to ${esquema}, public`);
+}
+
+/** Abre a transação de leitura no esquema dado: o banco recusa qualquer escrita dentro dela. */
 export async function emLeitura<T>(banco: Banco, esquema: string, fn: (tx: Consulta) => Promise<T>): Promise<T> {
   if (!/^[a-z_][a-z0-9_]*$/.test(esquema)) throw new Error(`O esquema "${esquema}" não é um nome de esquema válido.`);
   return banco.transacao(async (tx) => {
     await tx.exec('set transaction read only');
-    // o esquema que não existe deixaria o `search_path` cair no `public` e o arquivo sairia com dados reais, sem aviso
-    if (!(await tx.query('select 1 from pg_namespace where nspname = $1', [esquema])).rows.length) throw new Error(`O esquema "${esquema}" não existe neste banco.`);
-    await tx.exec(`set local search_path to ${esquema}, public`);
+    await abrirEsquema(tx, esquema);
     return fn(tx);
   });
 }
