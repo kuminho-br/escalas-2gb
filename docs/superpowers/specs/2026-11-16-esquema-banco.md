@@ -2,7 +2,7 @@
 
 16/11/2026 · v0.1 · parte do design (`2026-11-16-migracao-design.md`)
 
-Toda tabela criada até a `0123_escala_servico_no_pdf.sql` tem seção (21/12/2026; a 0123 só acrescenta `escala.servico_no_pdf`, a marca de mostrar a coluna "Serviço" no PDF). Nas seções antigas, colunas acrescentadas, mudadas ou tiradas depois podem não estar descritas; o diagrama gerado mostra o que vale.
+Toda tabela criada até a `0126_saida_do_voluntario_pjes.sql` tem seção (22/12/2026). As migrações 0123 a 0126 só acrescentam colunas: `escala.servico_no_pdf`, `quiz_sessao.primeira_pergunta_em`, `ese_exportacao.dia` e `militar.voluntario_pjes_saiu_em`. Nas seções antigas, colunas acrescentadas, mudadas ou tiradas depois podem não estar descritas; o diagrama gerado mostra o que vale.
 
 Ponto de partida: o "ER proposto" do documento *Modelo ER — Sistema de Escalas 2º GB* (v0.8). Acréscimos: unidades em árvore, rastreio (lotação, equipe e jornada com vigência), vínculo de militar externo, usuários e papéis, modelos de impressão, documentos gerados e auditoria. Também entram as mudanças vindas dos esboços de tela (versão 12), que ainda podem mudar.
 
@@ -108,10 +108,11 @@ Cada publicação e cada retificação ficam guardadas.
 
 ## Tabelas que saíram
 
-### convite, lotacao, oficiais_turno e quiz_tema
+### convite, lotacao, oficiais_turno, quiz_tema e instrucao_config
 
 - **`convite`:** o convite de acesso por link; apagada na `0025_contas_e_papeis` (hoje o acesso é por código ou senha provisória).
 - **`lotacao`:** virou [`rastreio`](2026-11-16-esquema-banco/estrutura-e-pessoas.md) na `0023_rastreio_e_cnh`.
+- **`instrucao_config`:** saiu na `0122_funcao_do_adjunto_na_escala`; a função do adjunto foi para [`funcao_do_adjunto`](2026-11-16-esquema-banco/cadastros-e-escalas.md).
 - **`quiz_tema`:** saiu na `0115_acervo`; o baralho passou a ficar numa pasta do [acervo](2026-11-16-esquema-banco/instrucao-e-laboratorio.md).
 - **`oficiais_turno`:** os lugares da escala dos oficiais viraram alocações comuns na `0036_oficiais_escala_comum`.
 

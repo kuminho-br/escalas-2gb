@@ -2,7 +2,7 @@
 
 A árvore de unidades e o que cada unidade recebe por competência; contas, sessões, níveis de acesso e o que cada camada vê; as configurações herdadas de cima e a auditoria.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0123_escala_servico_no_pdf.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0126_saida_do_voluntario_pjes.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (22):** `unidade`, `tipo_unidade`, `competencia`, `parametro`, `feriado`, `usuario`, `conta`, `sessao`, `verificacao`, `codigo_de_acesso`, `pedido_de_codigo`, `papel_usuario`, `acesso_a_modulo`, `modulo_situacao`, `modulo_liberado`, `trafego_por_rota`, `visao_bloco`, `trava`, `mudanca_de_cima`, `aviso_de_mudanca`, `adaptacao_guardada`, `auditoria`.
 - **De outros blocos, só como caixa:** `ese_item`, `militar`.

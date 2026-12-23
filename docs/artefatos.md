@@ -2,7 +2,7 @@
 
 As páginas do claude.ai (artefatos) que documentam o projeto: o que é cada uma, quem cuida, se ainda vale e qual arquivo do repositório vale no lugar dela. O repositório é a versão oficial; a página que é vista de um arquivo diz qual. Os artefatos pessoais ficam de fora.
 
-Atualizado em 21/12/2026. Quem cuida deste catálogo é a DOCUMENTAÇÃO: artefato novo de documentação entra aqui, em `docs/ferramentas/artefatos/artefatos.json`, e a página do catálogo é gerada de novo com `gerar-catalogo.py`.
+Atualizado em 22/12/2026. Quem cuida deste catálogo é a DOCUMENTAÇÃO: artefato novo de documentação entra aqui, em `docs/ferramentas/artefatos/artefatos.json`, e a página do catálogo é gerada de novo com `gerar-catalogo.py`.
 
 ## Em uso: planejamento e acompanhamento
 
@@ -10,11 +10,11 @@ As páginas em que o projeto anda: a fila das entregas, o retorno dos testes e a
 
 | Artefato | O que é | Quem cuida | Situação | Vale no repositório | Última mudança |
 |---|---|---|---|---|---|
-| [Roadmap 2º GB](https://claude.ai/artifact/Ky5NfdZvajkjH71wX8tGz4) | As fases, a fila e o que espera o usuário, atualizado pela PLANEJAMENTO a cada PR mesclado (à mão, à parte do roadmap do repositório). | PLANEJAMENTO | em uso | [docs/superpowers/plans/2026-11-16-roadmap-migracao.md](superpowers/plans/2026-11-16-roadmap-migracao.md) | 19/12/2026 |
+| [Roadmap 2º GB](https://claude.ai/artifact/Ky5NfdZvajkjH71wX8tGz4) | As fases, a fila e o que espera o usuário, atualizado pela PLANEJAMENTO a cada PR mesclado (à mão, à parte do roadmap do repositório). | PLANEJAMENTO | em uso | [docs/superpowers/plans/2026-11-16-roadmap-migracao.md](superpowers/plans/2026-11-16-roadmap-migracao.md) | 23/12/2026 |
 | [Pool da validação](https://claude.ai/artifact/Vo9f3s4Y8njqFhsza73tkv) | Os retornos do usuário sobre as entregas testadas, item a item; o usuário decide no próprio pool. | VALIDAÇÃO | em uso |  | 16/12/2026 |
-| [Testes da validação](https://claude.ai/artifact/DB51dGSewRGvHDBLMmiUTT) | O checklist de todos os roteiros de teste, por prioridade e entrega, com as marcas do que já foi testado. | VALIDAÇÃO | em uso |  | 19/12/2026 |
+| [Testes da validação](https://claude.ai/artifact/DB51dGSewRGvHDBLMmiUTT) | O checklist de todos os roteiros de teste, por prioridade e entrega, com as marcas do que já foi testado. | VALIDAÇÃO | em uso |  | 22/12/2026 |
 | [Matriz de Acesso](https://claude.ai/artifact/4SxAHHZ1iTV3hN371sNhVa) | Quem vê e quem altera cada parte do sistema, por nível de acesso. | PLANEJAMENTO | em uso |  | 03/12/2026 |
-| [Acoplamento e modularização](https://claude.ai/artifact/TGfgDsxJxXsiojvRf9aFSV) | O mapa das ligações entre os módulos e o catálogo L01 a L15. | DOMÍNIO | em uso |  | 09/12/2026 |
+| [Acoplamento e modularização](https://claude.ai/artifact/TGfgDsxJxXsiojvRf9aFSV) | O catálogo A01 a A22 dos acoplamentos entre os módulos e os débitos técnicos D01 a D11. | DOMÍNIO | em uso |  | 22/12/2026 |
 
 ## Em uso: referência do sistema
 
@@ -22,12 +22,12 @@ As páginas de consulta. As que são vista de um arquivo do repositório dizem q
 
 | Artefato | O que é | Quem cuida | Situação | Vale no repositório | Última mudança |
 |---|---|---|---|---|---|
-| [Catálogo dos artefatos](https://claude.ai/artifact/66Pzj5YrAnCCAveZLowR3U) | Esta lista: os artefatos de documentação do projeto, com quem cuida e o que vale no repositório. | DOCUMENTAÇÃO | em uso | [docs/artefatos.md](artefatos.md) | 19/12/2026 |
+| [Catálogo dos artefatos](https://claude.ai/artifact/66Pzj5YrAnCCAveZLowR3U) | Esta lista: os artefatos de documentação do projeto, com quem cuida e o que vale no repositório. | DOCUMENTAÇÃO | em uso | [docs/artefatos.md](artefatos.md) | 22/12/2026 |
 | [Manual do usuário](https://claude.ai/artifact/Kn5B68Hdi1Shaw6UKLHcAM) | O guia de consulta para todos os tipos de usuário: uma parte por módulo (1 a 8, mais anexos), o roteiro de leitura de cada perfil e um glossário curto. Revisto todo dia às 0h. Não confundir com o Manual de Identidade Visual. | UNIVERSIDADE | em uso | [docs/manual/index.html](manual/index.html) | 21/12/2026 |
-| [Manual de Identidade Visual](https://claude.ai/artifact/GNMQKUXn463nYqDLErXE6X) | As diretrizes de interface e as áreas de cada tela (mockups aprovados), com o índice das seções. | DESIGN | em uso (aberto a quem tem o link) | [docs/telas/refatoracao/index.html](telas/refatoracao/index.html) | 19/12/2026 |
-| [DER do banco](https://claude.ai/artifact/Gr9VQDcdAbYbqvuCrbm8Mx) | O diagrama entidade-relacionamento do banco, por bloco, gerado das migrações com docs/ferramentas/der/gerar-der.mjs depois de cada migração aplicada (até a 0121). | PLANEJAMENTO (artefato) e DOCUMENTAÇÃO (docs/der/) | em uso (aberto a quem tem o link) | [docs/der/LEIAME.md](der/LEIAME.md) | 19/12/2026 |
+| [Manual de Identidade Visual](https://claude.ai/artifact/GNMQKUXn463nYqDLErXE6X) | As diretrizes de interface e as áreas de cada tela (mockups aprovados), com o índice das seções. | DESIGN | em uso (aberto a quem tem o link) | [docs/telas/refatoracao/index.html](telas/refatoracao/index.html) | 22/12/2026 |
+| [DER do banco](https://claude.ai/artifact/Gr9VQDcdAbYbqvuCrbm8Mx) | O diagrama entidade-relacionamento do banco, por bloco, gerado das migrações com docs/ferramentas/der/gerar-der.mjs depois de cada migração aplicada (até a 0126). | PLANEJAMENTO (artefato) e DOCUMENTAÇÃO (docs/der/) | em uso (aberto a quem tem o link) | [docs/der/LEIAME.md](der/LEIAME.md) | 22/12/2026 |
 | [Glossário do 2º GB](https://claude.ai/artifact/G1Sshh5FDAZ4RpNRXPSu7g) | Os termos do domínio, com busca e as sugestões de nome e definição por verbete. | DOMÍNIO | em uso (aberto a quem tem o link) | [docs/negocio/glossario.md](negocio/glossario.md) | 14/12/2026 |
-| [Mapa de equivalências ESE](https://claude.ai/artifact/6XiSqvCPKgW4gFFxaRDVQP) | As opções do ESE (OME, ponto-base, grupo, lançamento, categoria, turno e função) e a equivalência com os cadastros do sistema. | SAC | em uso | [docs/ideias/ese.md](ideias/ese.md) | 18/12/2026 |
+| [Mapa de equivalências ESE](https://claude.ai/artifact/6XiSqvCPKgW4gFFxaRDVQP) | As opções do ESE (OME, ponto-base, grupo, lançamento, categoria, turno e função) e a equivalência com os cadastros do sistema. | SAC | em uso (aberto a quem tem o link) | [docs/ideias/ese.md](ideias/ese.md) | 21/12/2026 |
 | [Mapa dos documentos](https://claude.ai/artifact/KGpA4h5Ko1Sww5q5frEmpm) | Todos os arquivos de documentação do repositório, com quem cuida, a situação e os links entre eles. | DOCUMENTAÇÃO | em uso | [docs/LEIAME.md](LEIAME.md) | 19/12/2026 |
 | [Sessões do Escalas 2º GB](https://claude.ai/artifact/FRtjohxj2JapXd5ZoZwEi5) | Os papéis das sessões e o caminho de uma entrega entre elas, em dois diagramas. É de 25/11: faltam a DESENVOLVIMENTO 2, a BACK-END e a DEPURAÇÃO. A tabela das sessões do CLAUDE.md é a que vale. | sem dono | desatualizado | [CLAUDE.md](../CLAUDE.md) | 25/11/2026 |
 | [Avatares das sessões](https://claude.ai/artifact/UyGwfvEoWsRdeMjAsEuZvE) | Os avatares de cada sessão. É de 22/11, antes das sessões mais novas. | sem dono | desatualizado |  | 22/11/2026 |

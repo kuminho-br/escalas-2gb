@@ -1,6 +1,6 @@
 # Relatório da documentação
 
-Gerado em 2026-12-21 pelo script `docs/ferramentas/checar-documentacao.sh`, sobre o commit `3bc66d1`.
+Gerado em 2026-12-22 pelo script `docs/ferramentas/checar-documentacao.sh`, sobre o commit `4578211`.
 
 **Resumo:** 54 alerta(s). CLAUDE.md: bom.
 
@@ -9,7 +9,7 @@ Relatório anterior: Resumo: 89 alerta(s). CLAUDE.md: bom.
 ## Documentos grandes (acima de 25 KB)
 
 - `docs/negocio/glossario.md`: 37 KB
-- `docs/negocio/regras/sistema-e-interface.md`: 28 KB
+- `docs/negocio/regras/sistema-e-interface.md`: 30 KB
 - `docs/superpowers/specs/2026-11-16-telas.md`: 25 KB
 - `docs/superpowers/specs/2026-12-02-tela-inicial-v4-design.md`: 27 KB
 
@@ -17,11 +17,11 @@ Relatório anterior: Resumo: 89 alerta(s). CLAUDE.md: bom.
 
 - `docs/superpowers/specs/2026-11-16-telas.md`: 13 parágrafo(s)
 - `docs/superpowers/specs/2026-11-16-esquema-banco/estrutura-e-pessoas.md`: 6 parágrafo(s)
+- `docs/superpowers/plans/2026-11-16-roadmap-migracao.md`: 6 parágrafo(s)
 - `docs/superpowers/specs/2026-12-18-remessa-e-escala-executada-design.md`: 5 parágrafo(s)
 - `docs/superpowers/specs/2026-11-20-meta-de-ativacao-design.md`: 5 parágrafo(s)
 - `docs/superpowers/specs/2026-11-19-voluntariado-por-faixa-design.md`: 5 parágrafo(s)
 - `docs/superpowers/specs/2026-11-16-esquema-banco/mes.md`: 5 parágrafo(s)
-- `docs/superpowers/plans/2026-11-16-roadmap-migracao.md`: 5 parágrafo(s)
 - `docs/superpowers/plans/2026-11-16-roadmap-historico.md`: 5 parágrafo(s)
 - `docs/superpowers/specs/2026-12-01-heranca-de-configuracoes-design.md`: 4 parágrafo(s)
 - `docs/superpowers/specs/2026-11-24-peculio-geral-e-atualizacao-em-lote-design.md`: 4 parágrafo(s)
@@ -63,7 +63,7 @@ Nenhum.
 
 ## Esquema do banco × migrações
 
-Última migração: `0123_escala_servico_no_pdf.sql`.
+Última migração: `0126_saida_do_voluntario_pjes.sql`.
 Toda tabela tem título no esquema.
 
 ## Índice e links
@@ -72,22 +72,27 @@ Todos os documentos estão no índice (ou no LEIAME de uma pasta acima) e os lin
 
 ## Branches `docs-*` e `documentacao-*` não mescladas
 
-- `docs-glossario-sugestoes`: sem merge, parada há 14 dia(s)
-- `docs-glossario-varredura`: sem merge, parada há 14 dia(s)
-- `docs-ideia-instrucoes`: sem merge, parada há 21 dia(s)
-- `docs-ideia-publicacoes-e-missoes`: sem merge, parada há 17 dia(s)
-- `docs-ideia-quiz`: sem merge, parada há 17 dia(s)
-- `docs-ideias-situacao`: sem merge, parada há 14 dia(s)
-- `docs-manual-barras`: sem merge, parada há 15 dia(s)
-- `docs-manual-entrada-brasas`: sem merge, parada há 24 dia(s)
-- `docs-manual-escala-e-efetivo`: sem merge, parada há 22 dia(s)
-- `docs-manual-instrucoes`: sem merge, parada há 22 dia(s)
-- `docs-manual-instrucoes-v2`: sem merge, parada há 22 dia(s)
-- `docs-manual-permutas`: sem merge, parada há 22 dia(s)
-- `docs-manual-quiz`: sem merge, parada há 21 dia(s)
+- `docs-glossario-sugestoes`: sem merge, parada há 16 dia(s)
+- `docs-glossario-varredura`: sem merge, parada há 16 dia(s)
+- `docs-heranca-especializacao`: sem merge, recente (0 dia(s))
+- `docs-ideia-instrucoes`: sem merge, parada há 23 dia(s)
+- `docs-ideia-publicacoes-e-missoes`: sem merge, parada há 19 dia(s)
+- `docs-ideia-quiz`: sem merge, parada há 18 dia(s)
+- `docs-ideias-situacao`: sem merge, parada há 16 dia(s)
+- `docs-manual-barras`: sem merge, parada há 16 dia(s)
+- `docs-manual-entrada-brasas`: sem merge, parada há 26 dia(s)
+- `docs-manual-escala-e-efetivo`: sem merge, parada há 24 dia(s)
+- `docs-manual-instrucoes`: sem merge, parada há 24 dia(s)
+- `docs-manual-instrucoes-v2`: sem merge, parada há 24 dia(s)
+- `docs-manual-permutas`: sem merge, parada há 24 dia(s)
+- `docs-manual-quiz`: sem merge, parada há 23 dia(s)
 - `docs-manual-visualizacao`: sem merge, recente (0 dia(s))
-- `docs-numeros-das-migracoes`: sem merge, parada há 28 dia(s)
-- `docs-planos-6-283-e-6-284`: sem merge, recente (0 dia(s))
-- `docs-planos-6-287-a-6-291`: sem merge, recente (0 dia(s))
-- `docs-pool-feedbacks-ux`: sem merge, parada há 24 dia(s)
-- `docs-unidade-mover`: sem merge, parada há 14 dia(s)
+- `docs-numeros-das-migracoes`: sem merge, parada há 30 dia(s)
+- `docs-plano-6-292`: sem merge, recente (0 dia(s))
+- `docs-plano-6-293`: sem merge, recente (0 dia(s))
+- `docs-plano-6-299`: sem merge, recente (0 dia(s))
+- `docs-planos-6-283-e-6-284`: sem merge, recente (1 dia(s))
+- `docs-planos-6-287-a-6-291`: sem merge, recente (1 dia(s))
+- `docs-planos-6-294-e-6-295`: sem merge, recente (0 dia(s))
+- `docs-pool-feedbacks-ux`: sem merge, parada há 26 dia(s)
+- `docs-unidade-mover`: sem merge, parada há 16 dia(s)

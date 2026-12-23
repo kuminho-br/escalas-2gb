@@ -2,7 +2,7 @@
 
 Todas as 138 tabelas e as 328 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0123_escala_servico_no_pdf.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0126_saida_do_voluntario_pjes.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -53,6 +53,7 @@ erDiagram
     feriado
     ferramenta_teste
     funcao
+    funcao_do_adjunto
     funcao_militar
     funcao_padrao
     funcao_padrao_acumulo
@@ -64,7 +65,6 @@ erDiagram
     imagem_do_modulo
     instrucao
     instrucao_aplicacao
-    instrucao_config
     instrucao_foto
     instrucao_leitura
     instrucao_material
@@ -250,6 +250,8 @@ erDiagram
     ese_item |o--o{ ese_item : "pai_id"
     unidade ||--o{ feriado : "unidade_id"
     unidade ||--o{ funcao : "unidade_id"
+    funcao ||--o{ funcao_do_adjunto : "funcao_id"
+    unidade ||--o{ funcao_do_adjunto : "unidade_id"
     escala ||--o{ funcao_padrao : "escala_id"
     funcao ||--o{ funcao_padrao : "funcao_id"
     guarnicao ||--o{ funcao_padrao : "guarnicao_id"
@@ -282,8 +284,6 @@ erDiagram
     instrucao ||--o{ instrucao_aplicacao : "instrucao_id"
     usuario |o--o{ instrucao_aplicacao : "registrada_por"
     unidade ||--o{ instrucao_aplicacao : "unidade_id"
-    funcao |o--o{ instrucao_config : "funcao_adjunto_id"
-    unidade ||--o{ instrucao_config : "unidade_id"
     usuario |o--o{ instrucao_foto : "apagada_por"
     instrucao_aplicacao |o--o{ instrucao_foto : "aplicacao_id"
     arquivo |o--o{ instrucao_foto : "arquivo_id"

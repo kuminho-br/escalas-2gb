@@ -2,11 +2,11 @@
 
 Avisos, publicações e leituras, arquivos e links, missões, instruções com aplicação, participação e o acervo de conteúdo, o quiz e a enquete dos destaques.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0123_escala_servico_no_pdf.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0126_saida_do_voluntario_pjes.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (32):** `aviso`, `publicacao`, `publicacao_leitura`, `arquivo`, `link_util`, `link_da_unidade`, `modulo_em_evidencia`, `imagem_do_modulo`, `ajuda_texto`, `missao`, `missao_destinatario`, `instrucao`, `instrucao_config`, `instrucao_material`, `instrucao_aplicacao`, `instrucao_participacao`, `instrucao_foto`, `instrucao_leitura`, `quiz_baralho`, `quiz_cartao`, `quiz_sessao`, `quiz_jogador`, `quiz_resposta`, `enquete`, `enquete_categoria`, `enquete_voto`, `enquete_visto`, `acervo_pasta`, `acervo_material`, `acervo_nome_adaptado`, `acervo_trava`, `acervo_espalhado`.
-- **De outros blocos, só como caixa:** `equipe`, `funcao`, `militar`, `unidade`, `usuario`.
-- **Relações:** 94. A legenda está no [índice do DER](LEIAME.md).
+- **Tabelas do bloco (31):** `aviso`, `publicacao`, `publicacao_leitura`, `arquivo`, `link_util`, `link_da_unidade`, `modulo_em_evidencia`, `imagem_do_modulo`, `ajuda_texto`, `missao`, `missao_destinatario`, `instrucao`, `instrucao_material`, `instrucao_aplicacao`, `instrucao_participacao`, `instrucao_foto`, `instrucao_leitura`, `quiz_baralho`, `quiz_cartao`, `quiz_sessao`, `quiz_jogador`, `quiz_resposta`, `enquete`, `enquete_categoria`, `enquete_voto`, `enquete_visto`, `acervo_pasta`, `acervo_material`, `acervo_nome_adaptado`, `acervo_trava`, `acervo_espalhado`.
+- **De outros blocos, só como caixa:** `equipe`, `militar`, `unidade`, `usuario`.
+- **Relações:** 92. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -146,11 +146,6 @@ erDiagram
         uuid cadastrada_por FK
         timestamptz cadastrada_em
     }
-    instrucao_config {
-        uuid id UK
-        uuid unidade_id PK,FK
-        uuid funcao_adjunto_id FK
-    }
     instrucao_material {
         uuid id PK
         uuid instrucao_id FK
@@ -236,6 +231,7 @@ erDiagram
         timestamptz liberada_em
         timestamptz criada_em
         timestamptz encerrada_em
+        timestamptz primeira_pergunta_em
     }
     quiz_jogador {
         uuid id UK
@@ -335,7 +331,6 @@ erDiagram
         timestamptz espalhado_em
     }
     equipe
-    funcao
     militar
     unidade
     usuario
@@ -380,8 +375,6 @@ erDiagram
     instrucao ||--o{ instrucao_aplicacao : "instrucao_id"
     usuario |o--o{ instrucao_aplicacao : "registrada_por"
     unidade ||--o{ instrucao_aplicacao : "unidade_id"
-    funcao |o--o{ instrucao_config : "funcao_adjunto_id"
-    unidade ||--o{ instrucao_config : "unidade_id"
     usuario |o--o{ instrucao_foto : "apagada_por"
     instrucao_aplicacao |o--o{ instrucao_foto : "aplicacao_id"
     arquivo |o--o{ instrucao_foto : "arquivo_id"

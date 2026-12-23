@@ -166,3 +166,7 @@ As equivalências ficam nos cadastros, vazias por padrão (vazio quer dizer "nã
 ### guarnicao_funcao_ese
 A função do ESE de cada função de cada guarnição (PK `guarnicao_id, funcao_id`; a coluna `id` existe só para a auditoria). Um gatilho confere se a função do ESE pertence ao lançamento que a guarnição tem agora. Trocar o lançamento da guarnição depois não apaga as linhas: elas ficam guardadas e deixam de valer.
 
+## O adjunto de dia
+
+### funcao_do_adjunto
+Qual função de guarnição é a do adjunto de dia, uma linha por unidade (PK `unidade_id`; a coluna `id` existe só para a auditoria). Vale a da própria unidade ou a da unidade de cima mais próxima que escolheu; a herança é feita na leitura. Veio das Instruções (`instrucao_config`) na `0122_funcao_do_adjunto_na_escala` (6.284), para a escala deixar de ler as Instruções (acoplamento A01).
