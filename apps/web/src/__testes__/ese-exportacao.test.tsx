@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.264.2: a janela "Exportar para o ESE" na Escala do mês (conferência, script, tirar à mão, histórico). Dados fictícios: janeiro de 2027, a escala Ordinário.
-// 6.292: sem modo ensaio; "Lançar: o mês inteiro / um dia só".
+// 6.292: sem modo ensaio; 6.302: "Lançar: o mês inteiro / alguns dias" (de... até).
 const MES = '2027-01';
 const ORDINARIO: LinhaEscala = { id: 'e1', nome: 'Ordinário', ativa: true, servicos: ['Pronto'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala' };
 const escala = (estado: 'rascunho' | 'previa' = 'previa'): EscalaDoMes => ({
@@ -13,14 +13,14 @@ const escala = (estado: 'rascunho' | 'previa' = 'previa'): EscalaDoMes => ({
   estado: { estado, emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false, preEscala: { gerados: 10, zerar: { pode: false, motivo: 'Só dá para zerar em rascunho. Esta escala já tem prévia.' } },
 });
 const conferencia = (extra: Partial<ConferenciaDoEse> = {}): ConferenciaDoEse => ({
-  tipo: 'completa', dia: null, incluir: 12, blocos: 3, tirar: 0, anterior: null, avisoDaCompleta: null,
+  tipo: 'completa', recorte: null, incluir: 12, blocos: 3, tirar: 0, anterior: null, avisoDaCompleta: null,
   deFora: [{ motivo: 'funcao', quantidade: 12 }, { motivo: 'categoria', quantidade: 2 }],
   faltando: [{ cadastro: 'servico', id: 's9', nome: 'Saldo de teste', campo: 'Categoria (ESE)', onde: '/servicos/s9' }],
   ...extra,
 });
 const linha = (extra: Partial<LinhaDoEse> = {}): LinhaDoEse => ({ dia: '2027-01-05', ome: 'OME', pontoBase: 'PB', grupo: 'INCÊNDIO', lancamento: 'UNIDADE TÁTICA DE INCÊNDIO', turno: '1º TURNO - 08:00 às 20:00', categoria: 'PRONTO', funcao: 'MOTORISTA', matricula: '1000011', ...extra });
-const exportacao = (extra: Partial<ExportacaoDoEse> = {}): ExportacaoDoEse => ({ id: 'x1', tipo: 'completa', dia: null, em: '2027-01-02T13:00:00.000Z', script: '(async function () { /* script de teste */ })();', incluir: [linha()], tirar: [], ...extra });
-const item = (extra: Partial<ItemDoHistoricoDoEse> = {}): ItemDoHistoricoDoEse => ({ id: 'x1', tipo: 'completa', dia: null, em: '2027-01-02T13:00:00.000Z', por: 'SD FULANO', estadoDaEscala: 'previa', incluir: 12, tirar: 0, ...extra });
+const exportacao = (extra: Partial<ExportacaoDoEse> = {}): ExportacaoDoEse => ({ id: 'x1', tipo: 'completa', recorte: null, em: '2027-01-02T13:00:00.000Z', script: '(async function () { /* script de teste */ })();', incluir: [linha()], tirar: [], ...extra });
+const item = (extra: Partial<ItemDoHistoricoDoEse> = {}): ItemDoHistoricoDoEse => ({ id: 'x1', tipo: 'completa', recorte: null, em: '2027-01-02T13:00:00.000Z', por: 'SD FULANO', estadoDaEscala: 'previa', incluir: 12, tirar: 0, ...extra });
 const ESC = `/api/escalas/e1/mes/${MES}`;
 
 function api(extra: Parameters<typeof simularApi>[0] = {}, eu: typeof EU_EXEMPLO = EU_EXEMPLO, estado: 'rascunho' | 'previa' = 'previa') {
@@ -103,7 +103,7 @@ describe('a conferência', () => {
   it('a primeira vez é a completa; depois de uma exportação, o padrão é só a diferença, e a completa avisa', async () => {
     const f = api({
       [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item()] },
-      [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ tipo: 'diferenca', incluir: 1, blocos: 1, tirar: 1, deFora: [], faltando: [], anterior: { em: '2027-01-02T13:00:00.000Z', por: 'SD FULANO', tipo: 'completa', dia: null } }) },
+      [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ tipo: 'diferenca', incluir: 1, blocos: 1, tirar: 1, deFora: [], faltando: [], anterior: { em: '2027-01-02T13:00:00.000Z', por: 'SD FULANO', tipo: 'completa', recorte: null } }) },
     });
     abrirTela();
     await userEvent.click(await screen.findByRole('button', { name: 'Exportar para o ESE' }));
@@ -117,7 +117,7 @@ describe('a conferência', () => {
 
   it('o aviso da completa depois de outra aparece, e deixa gerar', async () => {
     const aviso = 'O ESE já recebeu esta escala em 02/01/2027. A completa lança tudo de novo e pode repetir militares no ESE: prefira Só a diferença.';
-    api({ [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item()] }, [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ avisoDaCompleta: aviso, anterior: { em: '2027-01-02T13:00:00.000Z', por: null, tipo: 'completa', dia: null } }) } });
+    api({ [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item()] }, [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ avisoDaCompleta: aviso, anterior: { em: '2027-01-02T13:00:00.000Z', por: null, tipo: 'completa', recorte: null } }) } });
     abrirTela();
     await userEvent.click(await screen.findByRole('button', { name: 'Exportar para o ESE' }));
     const janela = await screen.findByRole('dialog');
@@ -137,103 +137,144 @@ describe('a conferência', () => {
   });
 });
 
-describe('Lançar: o mês inteiro ou um dia só (6.292)', () => {
+describe('Lançar: o mês inteiro ou alguns dias (6.302)', () => {
   const DIA = '2027-01-05';
+  const UM = { de: DIA, ate: DIA };
   const abrirJanela = async () => {
     abrirTela();
     await userEvent.click(await screen.findByRole('button', { name: 'Exportar para o ESE' }));
     return screen.findByRole('dialog');
   };
+  const escolherAlgunsDias = async (janela: HTMLElement) => {
+    await userEvent.click(await within(janela).findByRole('radio', { name: 'Alguns dias' }));
+    return { de: await within(janela).findByLabelText('Primeiro dia a lançar'), ate: await within(janela).findByLabelText('Último dia a lançar') };
+  };
 
-  it('"O mês inteiro" vem marcado; "Um dia só" mostra o campo do dia, limitado ao mês da escala, e espera a escolha', async () => {
+  it('"O mês inteiro" vem marcado; "Alguns dias" mostra de e até, limitados ao mês, já com o primeiro e o último dia', async () => {
     const f = api();
     const janela = await abrirJanela();
     const lancar = await within(janela).findByRole('group', { name: 'Lançar' });
     expect(within(lancar).getByRole('radio', { name: 'O mês inteiro' })).toBeChecked();
-    expect(within(lancar).getByRole('radio', { name: 'Um dia só' })).not.toBeChecked();
-    expect(within(janela).queryByLabelText('Dia a lançar')).toBeNull();
+    expect(within(lancar).getByRole('radio', { name: 'Alguns dias' })).not.toBeChecked();
+    expect(within(lancar).queryByRole('radio', { name: 'Um dia só' })).toBeNull();
+    expect(within(janela).queryByLabelText('Primeiro dia a lançar')).toBeNull();
     await within(janela).findByRole('region', { name: 'Conferência' });
-    const antes = chamadasA(f, `GET ${ESC}/ese/conferencia`);
-    await userEvent.click(within(lancar).getByRole('radio', { name: 'Um dia só' }));
-    const campo = await within(lancar).findByLabelText('Dia a lançar');
-    expect(campo).toHaveAttribute('type', 'date');
-    expect(campo).toHaveAttribute('min', '2027-01-01');
-    expect(campo).toHaveAttribute('max', '2027-01-31');
-    expect(campo).toHaveValue('');
-    // sem o dia, não há conferência a mostrar nem o que gerar
-    expect(within(janela).queryByRole('region', { name: 'Conferência' })).toBeNull();
-    expect(within(janela).getByText('Escolha um dia de janeiro de 2027.')).toBeInTheDocument();
-    expect(within(janela).getByRole('button', { name: 'Gerar o script' })).toBeDisabled();
-    expect(chamadasA(f, `GET ${ESC}/ese/conferencia`)).toBe(antes);
-    // voltar ao mês inteiro tira o campo
+    await userEvent.click(within(lancar).getByRole('radio', { name: 'Alguns dias' }));
+    const de = await within(lancar).findByLabelText('Primeiro dia a lançar');
+    const ate = within(lancar).getByLabelText('Último dia a lançar');
+    for (const campo of [de, ate]) {
+      expect(campo).toHaveAttribute('type', 'date');
+      expect(campo).toHaveAttribute('min', '2027-01-01');
+      expect(campo).toHaveAttribute('max', '2027-01-31');
+    }
+    expect(de).toHaveValue('2027-01-01');
+    expect(ate).toHaveValue('2027-01-31');
+    expect(within(janela).getByText('Escolha dias de janeiro de 2027.')).toBeInTheDocument();
+    // a conferência já sai com o mês todo, como intervalo
+    await waitFor(() => expect(f.mock.calls.some(([u]) => String(u).includes('/ese/conferencia?') && String(u).includes('de=2027-01-01') && String(u).includes('ate=2027-01-31'))).toBe(true));
+    // voltar ao mês inteiro tira os campos
     await userEvent.click(within(lancar).getByRole('radio', { name: 'O mês inteiro' }));
-    expect(within(janela).queryByLabelText('Dia a lançar')).toBeNull();
+    expect(within(janela).queryByLabelText('Primeiro dia a lançar')).toBeNull();
     await within(janela).findByRole('region', { name: 'Conferência' });
   });
 
-  it('com um dia escolhido, a conferência e o gerar mandam o dia; a conferência diz o recorte', async () => {
+  it('com de e até escolhidos, a conferência e o gerar mandam os dois; a conferência diz "de 05/01 a 12/01"', async () => {
     const f = api({
-      [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ dia: DIA, incluir: 4, blocos: 1 }) },
-      [`POST ${ESC}/ese/exportacoes`]: { status: 201, corpo: exportacao({ dia: DIA, incluir: [linha(), linha({ matricula: '1000022' }), linha({ matricula: '1000033' }), linha({ matricula: '1000044' })] }) },
+      [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ recorte: { de: DIA, ate: '2027-01-12' }, incluir: 4, blocos: 1 }) },
+      [`POST ${ESC}/ese/exportacoes`]: { status: 201, corpo: exportacao({ recorte: { de: DIA, ate: '2027-01-12' }, incluir: [linha(), linha({ matricula: '1000022' }), linha({ matricula: '1000033' }), linha({ matricula: '1000044' })] }) },
     });
     const janela = await abrirJanela();
-    await userEvent.click(await within(janela).findByRole('radio', { name: 'Um dia só' }));
-    fireEvent.change(await within(janela).findByLabelText('Dia a lançar'), { target: { value: DIA } });
+    const { de, ate } = await escolherAlgunsDias(janela);
+    fireEvent.change(de, { target: { value: DIA } });
+    fireEvent.change(ate, { target: { value: '2027-01-12' } });
     const c = await within(janela).findByRole('region', { name: 'Conferência' });
-    expect(within(c).getByText('Vão ao ESE: 4 militares em 1 bloco, só o dia 05/01')).toBeInTheDocument();
-    await waitFor(() => expect(f.mock.calls.some(([u]) => String(u).includes(`/ese/conferencia?`) && String(u).includes(`dia=${DIA}`))).toBe(true));
+    expect(within(c).getByText('Vão ao ESE: 4 militares em 1 bloco, de 05/01 a 12/01')).toBeInTheDocument();
+    await waitFor(() => expect(f.mock.calls.some(([u]) => String(u).includes('/ese/conferencia?') && String(u).includes(`de=${DIA}`) && String(u).includes('ate=2027-01-12'))).toBe(true));
     await userEvent.click(within(janela).getByRole('button', { name: 'Gerar o script' }));
-    await waitFor(() => expect(corpoEnviado(f, `POST ${ESC}/ese/exportacoes`)).toEqual({ tipo: 'completa', dia: DIA }));
-    expect(await within(janela).findByText('Exportação completa gravada: 4 militares a incluir, só o dia 05/01.')).toBeInTheDocument();
+    await waitFor(() => expect(corpoEnviado(f, `POST ${ESC}/ese/exportacoes`)).toEqual({ tipo: 'completa', de: DIA, ate: '2027-01-12' }));
+    expect(await within(janela).findByText('Exportação completa gravada: 4 militares a incluir, de 05/01 a 12/01.')).toBeInTheDocument();
   });
 
-  it('o mês inteiro não manda `dia` na conferência; o dia volta a ser pedido ao mudar', async () => {
+  it('de = até diz "só o dia 05/01"', async () => {
+    api({
+      [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ recorte: UM, incluir: 4, blocos: 1 }) },
+      [`POST ${ESC}/ese/exportacoes`]: { status: 201, corpo: exportacao({ recorte: UM, incluir: [linha()] }) },
+    });
+    const janela = await abrirJanela();
+    const { de, ate } = await escolherAlgunsDias(janela);
+    fireEvent.change(de, { target: { value: DIA } });
+    fireEvent.change(ate, { target: { value: DIA } });
+    expect(await within(await within(janela).findByRole('region', { name: 'Conferência' })).findByText('Vão ao ESE: 4 militares em 1 bloco, só o dia 05/01')).toBeInTheDocument();
+    await userEvent.click(within(janela).getByRole('button', { name: 'Gerar o script' }));
+    expect(await within(janela).findByText('Exportação completa gravada: 1 militar a incluir, só o dia 05/01.')).toBeInTheDocument();
+  });
+
+  it('o mês inteiro não manda `de` nem `ate` na conferência', async () => {
     const f = api();
     const janela = await abrirJanela();
     await within(janela).findByRole('region', { name: 'Conferência' });
-    expect(f.mock.calls.some(([u]) => String(u).includes('/ese/conferencia') && String(u).includes('dia='))).toBe(false);
-    await userEvent.click(within(janela).getByRole('radio', { name: 'Um dia só' }));
-    const campo = await within(janela).findByLabelText('Dia a lançar');
-    fireEvent.change(campo, { target: { value: DIA } });
-    await waitFor(() => expect(f.mock.calls.some(([u]) => String(u).includes(`dia=${DIA}`))).toBe(true));
-    fireEvent.change(campo, { target: { value: '2027-01-06' } });
-    await waitFor(() => expect(f.mock.calls.some(([u]) => String(u).includes('dia=2027-01-06'))).toBe(true));
+    expect(f.mock.calls.some(([u]) => String(u).includes('/ese/conferencia') && (String(u).includes('&de=') || String(u).includes('&ate=')))).toBe(false);
   });
 
-  it('um dia de outro mês digitado à mão não vai ao servidor: a tela pede um dia do mês', async () => {
+  it('"até" antes de "de" mostra a frase e desliga o botão, sem pedir a conferência', async () => {
     const f = api();
     const janela = await abrirJanela();
-    await userEvent.click(await within(janela).findByRole('radio', { name: 'Um dia só' }));
-    fireEvent.change(await within(janela).findByLabelText('Dia a lançar'), { target: { value: '2027-02-03' } });
-    expect(await within(janela).findByText('Escolha um dia do mês da escala.')).toBeInTheDocument();
+    const { de, ate } = await escolherAlgunsDias(janela);
+    await waitFor(() => expect(f.mock.calls.some(([u]) => String(u).includes('ate=2027-01-31'))).toBe(true));
+    fireEvent.change(ate, { target: { value: '2027-01-10' } });
+    fireEvent.change(de, { target: { value: '2027-01-20' } });
+    expect(await within(janela).findByText('O último dia vem antes do primeiro.')).toBeInTheDocument();
     expect(within(janela).getByRole('button', { name: 'Gerar o script' })).toBeDisabled();
-    expect(f.mock.calls.some(([u]) => String(u).includes('dia=2027-02-03'))).toBe(false);
+    expect(within(janela).queryByRole('region', { name: 'Conferência' })).toBeNull();
+    expect(f.mock.calls.some(([u]) => String(u).includes('de=2027-01-20'))).toBe(false);
   });
 
-  it('a diferença de um dia: o padrão segue o que já cobriu aquele dia (um dia exportado antes, ou o mês inteiro)', async () => {
+  it('um campo vazio ou um dia de outro mês, digitado à mão, mostra a frase e não vai ao servidor', async () => {
+    const f = api();
+    const janela = await abrirJanela();
+    const { de, ate } = await escolherAlgunsDias(janela);
+    await waitFor(() => expect(f.mock.calls.some(([u]) => String(u).includes('ate=2027-01-31'))).toBe(true));
+    // a conferência do mês inteiro (a da abertura) foi a única sem `&de=`: com um campo inválido, nenhuma outra sai
+    const doMesInteiro = () => f.mock.calls.filter(([u]) => String(u).includes('/ese/conferencia?') && !String(u).includes('&de=')).length;
+    const antes = doMesInteiro();
+    fireEvent.change(de, { target: { value: '' } });
+    expect(await within(janela).findByText('Escolha um dia do mês da escala.')).toBeInTheDocument();
+    expect(de).toHaveAttribute('aria-invalid', 'true');
+    expect(within(janela).getByRole('button', { name: 'Gerar o script' })).toBeDisabled();
+    fireEvent.change(de, { target: { value: DIA } });
+    fireEvent.change(ate, { target: { value: '2027-02-03' } });
+    expect(await within(janela).findByText('Escolha um dia do mês da escala.')).toBeInTheDocument();
+    expect(ate).toHaveAttribute('aria-invalid', 'true');
+    expect(within(janela).getByRole('button', { name: 'Gerar o script' })).toBeDisabled();
+    expect(f.mock.calls.some(([u]) => String(u).includes('ate=2027-02-03'))).toBe(false);
+    expect(doMesInteiro()).toBe(antes);
+  });
+
+  it('o padrão segue o que já cobriu algum dia do intervalo: o mês inteiro, o mesmo dia, ou um cruzamento parcial', async () => {
     api({
-      [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item({ dia: '2027-01-05' })] },
+      [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item({ recorte: { de: '2027-01-05', ate: '2027-01-12' } })] },
       [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia() },
     });
     const janela = await abrirJanela();
     // o mês inteiro: já houve exportação, o padrão é só a diferença
     await waitFor(() => expect(within(janela).getByRole('radio', { name: /Só a diferença/ })).toBeChecked());
-    await userEvent.click(within(janela).getByRole('radio', { name: 'Um dia só' }));
-    // outro dia: nada o cobriu, o padrão volta a ser a completa
-    fireEvent.change(await within(janela).findByLabelText('Dia a lançar'), { target: { value: '2027-01-06' } });
+    const { de, ate } = await escolherAlgunsDias(janela);
+    // de 13 a 20: nada o cobriu, o padrão volta a ser a completa
+    fireEvent.change(de, { target: { value: '2027-01-13' } });
+    fireEvent.change(ate, { target: { value: '2027-01-20' } });
     await waitFor(() => expect(within(janela).getByRole('radio', { name: /^Completa/ })).toBeChecked());
-    // o dia que a exportação cobriu: a diferença
-    fireEvent.change(within(janela).getByLabelText('Dia a lançar'), { target: { value: '2027-01-05' } });
+    // de 12 a 20: cruza só no dia 12, e já basta para a diferença
+    fireEvent.change(de, { target: { value: '2027-01-12' } });
     await waitFor(() => expect(within(janela).getByRole('radio', { name: /Só a diferença/ })).toBeChecked());
   });
 
-  it('a última exportação, na conferência de um dia, diz o dia dela', async () => {
+  it('a última exportação e a conferência dizem o recorte com a mesma frase', async () => {
     api({
-      [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item({ dia: DIA })] },
-      [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ tipo: 'diferenca', dia: DIA, incluir: 1, blocos: 1, tirar: 1, deFora: [], faltando: [], anterior: { em: '2027-01-02T13:00:00.000Z', por: 'SD FULANO', tipo: 'completa', dia: DIA } }) },
+      [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item({ recorte: UM })] },
+      [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ tipo: 'diferenca', recorte: UM, incluir: 1, blocos: 1, tirar: 1, deFora: [], faltando: [], anterior: { em: '2027-01-02T13:00:00.000Z', por: 'SD FULANO', tipo: 'completa', recorte: { de: DIA, ate: '2027-01-12' } } }) },
     });
     const janela = await abrirJanela();
-    expect(await within(janela).findByText(/Última exportação: .* por SD FULANO \(completa, só o dia 05\/01\)/)).toBeInTheDocument();
+    expect(await within(janela).findByText(/Última exportação: .* por SD FULANO \(completa, de 05\/01 a 12\/01\)/)).toBeInTheDocument();
     expect(await within(janela).findByText('Incluir: 1 · Tirar à mão: 1 · só o dia 05/01')).toBeInTheDocument();
   });
 });
@@ -248,7 +289,7 @@ describe('o script', () => {
     const janela = await screen.findByRole('dialog');
     await within(janela).findByRole('region', { name: 'Conferência' });
     await userEvent.click(within(janela).getByRole('button', { name: 'Gerar o script' }));
-    await waitFor(() => expect(corpoEnviado(f, `POST ${ESC}/ese/exportacoes`)).toEqual({ tipo: 'completa', dia: null }));
+    await waitFor(() => expect(corpoEnviado(f, `POST ${ESC}/ese/exportacoes`)).toEqual({ tipo: 'completa', de: null, ate: null }));
     const area = await within(janela).findByRole('textbox', { name: 'Script' });
     expect(area).toHaveValue('(async function () { /* script de teste */ })();');
     expect(area).toHaveAttribute('readonly');
@@ -308,7 +349,7 @@ describe('o histórico', () => {
     const escrever = vi.fn(async () => undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: escrever } });
     const f = api({
-      [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item({ id: 'x2', tipo: 'diferenca', dia: '2027-01-05', incluir: 3, tirar: 1 }), item()] },
+      [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item({ id: 'x2', tipo: 'diferenca', recorte: { de: '2027-01-05', ate: '2027-01-05' }, incluir: 3, tirar: 1 }), item()] },
       'GET /api/ese/exportacoes/x2': { status: 200, corpo: exportacao({ id: 'x2', script: 'SCRIPT DO X2' }) },
     });
     abrirTela();
@@ -326,15 +367,16 @@ describe('o histórico', () => {
     expect(chamadasA(f, `POST ${ESC}/ese/exportacoes`)).toBe(0);
   });
 
-  it('o histórico mostra o recorte de cada exportação: "só o dia 05/01" ou "mês inteiro"', async () => {
-    api({ [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item({ id: 'x2', tipo: 'diferenca', dia: '2027-01-05' }), item()] } });
+  it('o histórico mostra o recorte de cada exportação: "só o dia 05/01", "de 05/01 a 12/01" ou "mês inteiro"', async () => {
+    api({ [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item({ id: 'x3', recorte: { de: '2027-01-05', ate: '2027-01-12' } }), item({ id: 'x2', tipo: 'diferenca', recorte: { de: '2027-01-05', ate: '2027-01-05' } }), item()] } });
     abrirTela();
     await userEvent.click(await screen.findByRole('button', { name: 'Exportar para o ESE' }));
     const janela = await screen.findByRole('dialog');
     await userEvent.click(await within(janela).findByRole('tab', { name: /Histórico/ }));
     const linhas = await within(janela).findAllByRole('row');
-    expect(within(linhas[1]!).getByText('só o dia 05/01')).toBeInTheDocument();
-    expect(within(linhas[2]!).getByText('mês inteiro')).toBeInTheDocument();
+    expect(within(linhas[1]!).getByText('de 05/01 a 12/01')).toBeInTheDocument();
+    expect(within(linhas[2]!).getByText('só o dia 05/01')).toBeInTheDocument();
+    expect(within(linhas[3]!).getByText('mês inteiro')).toBeInTheDocument();
   });
 
   it('se o navegador não deixa copiar, o script aparece numa caixa (gerar de novo gravaria outra exportação)', async () => {
@@ -355,7 +397,7 @@ describe('o histórico', () => {
   it('a conferência lembra que, se o script parou no meio, se copia o mesmo script no Histórico', async () => {
     api({
       [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item()] },
-      [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ tipo: 'diferenca', incluir: 1, blocos: 1, tirar: 0, deFora: [], faltando: [], anterior: { em: '2027-01-02T13:00:00.000Z', por: 'SD FULANO', tipo: 'completa', dia: null } }) },
+      [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ tipo: 'diferenca', incluir: 1, blocos: 1, tirar: 0, deFora: [], faltando: [], anterior: { em: '2027-01-02T13:00:00.000Z', por: 'SD FULANO', tipo: 'completa', recorte: null } }) },
     });
     abrirTela();
     await userEvent.click(await screen.findByRole('button', { name: 'Exportar para o ESE' }));

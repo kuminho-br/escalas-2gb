@@ -1,11 +1,11 @@
 // As rotas da exportação da escala para o ESE (6.264.2): a conferência, a geração do script (que grava a exportação), o histórico e a exportação gravada. Exporta quem altera a escala (CADASTRO na unidade do mês);
 // o histórico é de quem lê a escala.
-import { Data, Mes, MSG_DIA_FORA_DO_MES, NovaExportacaoDoEse, TipoDeExportacaoDoEse, type ExportacaoDoEse } from 'contratos';
+import { Data, Mes, MSG_DIA_FORA_DO_MES, NovaExportacaoDoEse, recusaDoRecorte, TipoDeExportacaoDoEse, type ExportacaoDoEse, type RecorteDoEse } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
-import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { recusaDoEsquema, respostaDoErroDoBanco } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { unidadeDoMes } from '../escala/unidade-do-mes.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
@@ -37,12 +37,19 @@ export function rotasDaExportacaoDoEse(dep: { banco: Banco; auth: Auth }): Hono<
     if (d instanceof Response) return d;
     const tipo = TipoDeExportacaoDoEse.safeParse(c.req.query('tipo') ?? 'diferenca');
     if (!tipo.success) return c.json({ erro: 'Escolha a exportação: completa ou só a diferença.' }, 400);
-    // 6.292: `?dia=aaaa-mm-dd` é o recorte "Um dia só"; sem ele, o mês inteiro
-    const pedido = c.req.query('dia');
-    const dia = pedido === undefined || pedido === '' ? null : Data.safeParse(pedido).success ? pedido : false;
-    if (dia === false || (dia !== null && dia.slice(0, 7) !== d.mes)) return c.json({ erro: MSG_DIA_FORA_DO_MES }, 400);
+    // 6.302: `?de=aaaa-mm-dd&ate=aaaa-mm-dd` é o recorte "Alguns dias"; sem os dois, o mês inteiro
+    const lido = (nome: string) => {
+      const v = c.req.query(nome);
+      return v === undefined || v === '' ? null : Data.safeParse(v).success ? v : false;
+    };
+    const de = lido('de');
+    const ate = lido('ate');
+    if (de === false || ate === false) return c.json({ erro: MSG_DIA_FORA_DO_MES }, 400);
+    const recusa = recusaDoRecorte(de, ate, d.mes);
+    if (recusa) return c.json({ erro: recusa }, 400);
+    const recorte: RecorteDoEse | null = de && ate ? { de, ate } : null;
     try {
-      return c.json(await conferir(dep.banco, d.id, d.unidadeId, d.mes, tipo.data, dia));
+      return c.json(await conferir(dep.banco, d.id, d.unidadeId, d.mes, tipo.data, recorte));
     } catch (e) {
       if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
       throw e;
@@ -52,16 +59,25 @@ export function rotasDaExportacaoDoEse(dep: { banco: Banco; auth: Auth }): Hono<
   r.post('/escalas/:id/mes/:mes/ese/exportacoes', async (c) => {
     const d = await doMes(c);
     if (d instanceof Response) return d;
-    const corpo = await lerCorpo(c, NovaExportacaoDoEse);
-    if (!corpo.ok) return corpo.resposta;
-    const { tipo, dia } = corpo.dados;
-    if (dia !== null && dia.slice(0, 7) !== d.mes) return c.json({ erro: MSG_DIA_FORA_DO_MES }, 400);
+    let bruto: unknown;
     try {
-      const feita = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarExportacao(tx, d.id, d.unidadeId, d.mes, tipo, dia, c.get('usuarioId')));
+      bruto = await c.req.json();
+    } catch {
+      return c.json({ erro: 'Não foi possível ler os dados enviados.' }, 400);
+    }
+    const lido = NovaExportacaoDoEse.safeParse(bruto);
+    // erro num dos dois campos dos dias (só um deles, data que não existe...) é o mesmo aviso da tela: escolha um dia do mês
+    if (!lido.success) return lido.error.issues.every((p) => p.path[0] === 'de' || p.path[0] === 'ate') ? c.json({ erro: MSG_DIA_FORA_DO_MES }, 400) : recusaDoEsquema(c, lido.error);
+    const { tipo, de, ate } = lido.data;
+    const recusa = recusaDoRecorte(de, ate, d.mes);
+    if (recusa) return c.json({ erro: recusa }, 400);
+    const recorte: RecorteDoEse | null = de && ate ? { de, ate } : null;
+    try {
+      const feita = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarExportacao(tx, d.id, d.unidadeId, d.mes, tipo, recorte, c.get('usuarioId')));
       const escala = (await dep.banco.query<{ nome: string }>('select nome from escala where id = $1', [d.id])).rows[0]!.nome;
       const exportacao: ExportacaoDoEse = {
-        id: feita.id, tipo, dia, em: feita.em, incluir: feita.incluir, tirar: feita.tirar,
-        script: gerarScript(feita.incluir, { dia, geradoEm: feita.em, escala: `${escala} (${d.mes})`, exportacaoId: feita.id }),
+        id: feita.id, tipo, recorte, em: feita.em, incluir: feita.incluir, tirar: feita.tirar,
+        script: gerarScript(feita.incluir, { recorte, geradoEm: feita.em, escala: `${escala} (${d.mes})`, exportacaoId: feita.id }),
       };
       return c.json(exportacao, 201);
     } catch (e) {
@@ -84,8 +100,8 @@ export function rotasDaExportacaoDoEse(dep: { banco: Banco; auth: Auth }): Hono<
     const negado = await exigirPapel(c, e.unidadeId, CADASTRO);
     if (negado) return negado;
     const exportacao: ExportacaoDoEse = {
-      id: e.id, tipo: e.tipo, dia: e.dia, em: e.em, incluir: e.incluir, tirar: e.tirar,
-      script: gerarScript(e.incluir, { dia: e.dia, geradoEm: e.em, escala: e.escala, exportacaoId: e.id }),
+      id: e.id, tipo: e.tipo, recorte: e.recorte, em: e.em, incluir: e.incluir, tirar: e.tirar,
+      script: gerarScript(e.incluir, { recorte: e.recorte, geradoEm: e.em, escala: e.escala, exportacaoId: e.id }),
     };
     return c.json(exportacao);
   });

@@ -78,34 +78,43 @@ export function montarLinhas(alocacoes: AlocacaoParaOEse[]): { linhas: (LinhaDoE
   return { linhas: ordenarLinhas([...linhas.values()]), deFora };
 }
 
-/**
- * O que uma exportação mandou: a completa mandou tudo a incluir; a diferença, o que mudou (e a lista do que o escalante devia tirar à mão). `dia` é o recorte (6.292): o dia só em que ela mexeu, ou `null`
- * quando cobriu o mês inteiro.
- */
-export type ExportacaoParaOEsperado = { tipo: 'completa' | 'diferenca'; dia: string | null; incluir: LinhaDoEse[]; tirar: LinhaDoEse[] };
+/** O recorte de uma exportação (6.302): os dias de `de` até `ate`, os dois incluídos (um dia só é `de` = `ate`). Datas `aaaa-mm-dd`. */
+export type RecorteDoEse = { de: string; ate: string };
 
 /**
- * O que deveria estar no ESE depois da cadeia de exportações (da mais antiga para a mais nova), dia a dia (6.292). A completa recomeça do zero o que cobriu: o mês inteiro (`dia` nulo) ou só aquele dia, e
- * os outros dias ficam como estavam; depois, a completa e a diferença somam as suas linhas a incluir e tiram as suas a tirar (supõe que o escalante tirou à mão o que ela mandou tirar).
+ * O que uma exportação mandou: a completa mandou tudo a incluir; a diferença, o que mudou (e a lista do que o escalante devia tirar à mão). `recorte` (6.302) são os dias em que ela mexeu, ou `null`
+ * quando cobriu o mês inteiro.
+ */
+export type ExportacaoParaOEsperado = { tipo: 'completa' | 'diferenca'; recorte: RecorteDoEse | null; incluir: LinhaDoEse[]; tirar: LinhaDoEse[] };
+
+/** O dia está no recorte (as pontas contam). */
+export const noRecorte = (dia: string, r: RecorteDoEse): boolean => r.de <= dia && dia <= r.ate;
+
+/** Dois recortes têm algum dia em comum? `null` é o mês inteiro e cruza com tudo. */
+export const recortesSeCruzam = (a: RecorteDoEse | null, b: RecorteDoEse | null): boolean => a === null || b === null || (a.de <= b.ate && b.de <= a.ate);
+
+/**
+ * O que deveria estar no ESE depois da cadeia de exportações (da mais antiga para a mais nova), dia a dia (6.292, 6.302). A completa recomeça do zero o que cobriu: o mês inteiro (`recorte` nulo) ou só os dias
+ * do recorte, e os outros dias ficam como estavam; depois, a completa e a diferença somam as suas linhas a incluir e tiram as suas a tirar (supõe que o escalante tirou à mão o que ela mandou tirar).
  */
 export function esperadoNoEse(cadeia: ExportacaoParaOEsperado[]): Set<string> {
   let esperado = new Set<string>();
   for (const e of cadeia) {
-    if (e.tipo === 'completa') esperado = e.dia === null ? new Set() : restringirForaDoDia(esperado, e.dia);
+    if (e.tipo === 'completa') esperado = e.recorte === null ? new Set() : restringirForaDoRecorte(esperado, e.recorte);
     for (const l of e.tirar) esperado.delete(chaveDaLinha(l));
     for (const l of e.incluir) esperado.add(chaveDaLinha(l));
   }
   return esperado;
 }
 
-/** O esperado sem as chaves do dia (o que a completa de um dia recomeça). */
-const restringirForaDoDia = (esperado: Set<string>, dia: string): Set<string> => new Set([...esperado].filter((k) => linhaDaChave(k).dia !== dia));
+/** O esperado sem as chaves do recorte (o que a completa de um intervalo recomeça). */
+const restringirForaDoRecorte = (esperado: Set<string>, r: RecorteDoEse): Set<string> => new Set([...esperado].filter((k) => !noRecorte(linhaDaChave(k).dia, r)));
 
-/** O esperado só com as chaves do dia: a diferença de um dia compara só ele. */
-export const restringirAoDia = (esperado: Set<string>, dia: string): Set<string> => new Set([...esperado].filter((k) => linhaDaChave(k).dia === dia));
+/** O esperado só com as chaves do recorte: a diferença de um intervalo compara só os dias dele. */
+export const restringirAoRecorte = (esperado: Set<string>, r: RecorteDoEse): Set<string> => new Set([...esperado].filter((k) => noRecorte(linhaDaChave(k).dia, r)));
 
-/** As linhas do recorte: com `null`, todas; com um dia, só as dele. */
-export const doDia = <T extends LinhaDoEse>(linhas: T[], dia: string | null): T[] => (dia === null ? linhas : linhas.filter((l) => l.dia === dia));
+/** As linhas do recorte: com `null`, todas; com um intervalo, só as dos dias dele. */
+export const doRecorte = <T extends LinhaDoEse>(linhas: T[], r: RecorteDoEse | null): T[] => (r === null ? linhas : linhas.filter((l) => noRecorte(l.dia, r)));
 
 /** O que precisa mudar no ESE para ele ficar igual à escala: a incluir (a escala tem e o ESE não) e a tirar (o ESE deveria ter e a escala não tem). */
 export function diferenca(esperado: Set<string>, atuais: LinhaDoEse[]): { incluir: LinhaDoEse[]; tirar: LinhaDoEse[] } {

@@ -10,7 +10,7 @@ const linha = (extra: Partial<LinhaDoEse> = {}): LinhaDoEse => ({
 });
 const DOIS_BLOCOS = [linha(), linha({ matricula: '1000022', funcao: 'CHEFE DE GRUPO' }), linha({ dia: '2027-01-06', turno: '2º TURNO - 20:00 às 08:00', matricula: '1000033', funcao: 'COMBATENTE' })];
 // as esperas encurtadas (a cascata da página falsa leva 60 ms, o autocompletar 40 ms e o recarregamento 150 ms)
-const opcoes = (extra: Partial<OpcoesDoScript> = {}): OpcoesDoScript => ({ dia: null, geradoEm: '2027-01-02T10:00:00.000Z', escala: 'Ordinário de teste (2027-01)', exportacaoId: 'e-teste', esperaMs: 2000, cascataMs: 120, passoMs: 20, ...extra });
+const opcoes = (extra: Partial<OpcoesDoScript> = {}): OpcoesDoScript => ({ recorte: null, geradoEm: '2027-01-02T10:00:00.000Z', escala: 'Ordinário de teste (2027-01)', exportacaoId: 'e-teste', esperaMs: 2000, cascataMs: 120, passoMs: 20, ...extra });
 const tela = (extra: OpcoesDaTela = {}) => abrirTelaDoEse({ recargaMs: 150, ...extra });
 const gravados = (t: ReturnType<typeof abrirTelaDoEse>) => t.gravados.map((g) => `${g.dia} ${g.turno} ${g.militares.map((m) => m.matricula).join(',')}`);
 const PROGRESSO = 'ese-2gb:e-teste:ultimo-bloco';
@@ -276,14 +276,28 @@ describe('o script do Console do ESE na tela real (6.292)', () => {
   });
 
   it('o script de um dia leva só os blocos daquele dia e diz o recorte no Console', async () => {
-    const script = gerarScript(DOIS_BLOCOS, opcoes({ dia: '2027-01-06' }));
+    const script = gerarScript(DOIS_BLOCOS, opcoes({ recorte: { de: '2027-01-06', ate: '2027-01-06' } }));
     expect(script).toContain('// Lança: só o dia 06/01/2027.');
-    expect(script).toContain('var DIA = "2027-01-06";');
+    expect(script).toContain('var RECORTE = {"de":"2027-01-06","ate":"2027-01-06"};');
     const t = tela();
     await t.rodar(script);
     expect(t.info[0]).toBe('Escala Ordinário de teste (2027-01), gerado em 2027-01-02T10:00:00.000Z: 1 blocos, 1 militares. Lança: só o dia 06/01/2027.');
     expect(gravados(t)).toEqual(['06/01/2027 2º TURNO - 20:00 às 08:00 1000033']);
     expect(t.info).toContain('Pronto: 1 blocos lançados.');
+  });
+
+  it('o script de um intervalo diz "de 05/01/2027 a 12/01/2027", leva só os blocos dos dias dele e o mês inteiro diz "o mês inteiro"', async () => {
+    const script = gerarScript(DOIS_BLOCOS, opcoes({ recorte: { de: '2027-01-05', ate: '2027-01-12' } }));
+    expect(script).toContain('// Lança: de 05/01/2027 a 12/01/2027.');
+    const t = tela();
+    await t.rodar(script);
+    expect(t.info[0]).toBe('Escala Ordinário de teste (2027-01), gerado em 2027-01-02T10:00:00.000Z: 2 blocos, 3 militares. Lança: de 05/01/2027 a 12/01/2027.');
+    const so5 = gerarScript(DOIS_BLOCOS, opcoes({ recorte: { de: '2027-01-05', ate: '2027-01-05' } }));
+    expect(so5).toContain('// Lança: só o dia 05/01/2027.');
+    expect(gerarScript(DOIS_BLOCOS, opcoes())).toContain('// Lança: o mês inteiro.');
+    const t2 = tela();
+    await t2.rodar(gerarScript(DOIS_BLOCOS, opcoes()));
+    expect(t2.info[0]).toContain('Lança: o mês inteiro.');
   });
 
   it('não há modo ensaio: o script lança e confirma direto, e o alto diz onde colar', () => {
@@ -301,12 +315,12 @@ describe('o script do Console do ESE na tela real (6.292)', () => {
   });
 
   it('o script começa pelas constantes do alto (onde começar, as esperas e o recorte) e é uma função que se executa sozinha', () => {
-    const script = gerarScript(DOIS_BLOCOS, { dia: null, geradoEm: 'x', escala: 'E', exportacaoId: 'e' });
+    const script = gerarScript(DOIS_BLOCOS, { recorte: null, geradoEm: 'x', escala: 'E', exportacaoId: 'e' });
     expect(script).toMatch(/var COMECAR_NO_BLOCO = 1;/);
     expect(script).toMatch(/var ESPERA_MS = 30000;/);
     expect(script).toMatch(/var CASCATA_MS = 700;/);
     expect(script).toMatch(/var PASSO_MS = 200;/);
-    expect(script).toMatch(/var DIA = null;/);
+    expect(script).toMatch(/var RECORTE = null;/);
     expect(script.trimEnd().endsWith('})();')).toBe(true);
     expect(script).toContain('var TELA = {');
     expect(script).toContain('id_sc_field_id_ome_fk');

@@ -123,10 +123,13 @@ export const TEXTO_DO_MOTIVO_DE_FORA: Record<MotivoDeForaDoEse, string> = {
 /** Um cadastro que a escala usa e está sem equivalência: `onde` é o caminho da tela para marcar. */
 export type FaltandoNoEse = { cadastro: 'unidade' | 'servico' | 'turno' | 'guarnicao' | 'funcao'; id: string; nome: string; campo: string; onde: string };
 
-/** A conferência antes de gerar o script: quanto vai, o que fica de fora e por quê, o que falta marcar. `dia` é o recorte "Um dia só" (6.292); nulo é o mês inteiro. */
+/** Os dias de uma exportação (6.302, "Alguns dias"): de `de` até `ate`, os dois incluídos; um dia só é `de` = `ate`. Datas `aaaa-mm-dd`. */
+export type RecorteDoEse = { de: string; ate: string };
+
+/** A conferência antes de gerar o script: quanto vai, o que fica de fora e por quê, o que falta marcar. `recorte` são os "Alguns dias" (6.302); nulo é o mês inteiro. */
 export type ConferenciaDoEse = {
   tipo: TipoDeExportacaoDoEse;
-  dia: string | null;
+  recorte: RecorteDoEse | null;
   /** as linhas a incluir (militares) e os blocos em que elas se agrupam */
   incluir: number;
   blocos: number;
@@ -134,22 +137,36 @@ export type ConferenciaDoEse = {
   tirar: number;
   deFora: { motivo: MotivoDeForaDoEse; quantidade: number }[];
   faltando: FaltandoNoEse[];
-  /** a última exportação desta escala neste mês que cobriu o recorte (o mês inteiro, ou o dia escolhido), quando houve */
-  anterior: { em: string; por: string | null; tipo: TipoDeExportacaoDoEse; dia: string | null } | null;
+  /** a última exportação desta escala neste mês que cobriu algum dia do recorte (o mês inteiro, ou os dias escolhidos), quando houve */
+  anterior: { em: string; por: string | null; tipo: TipoDeExportacaoDoEse; recorte: RecorteDoEse | null } | null;
   avisoDaCompleta: string | null;
 };
 
-/** O pedido de uma exportação: o tipo e o recorte (`dia` nulo é o mês inteiro). O modo ensaio saiu na 6.292: um corpo com `ensaio` é recusado. */
-export const NovaExportacaoDoEse = z.object({ tipo: TipoDeExportacaoDoEse, dia: Data.nullable() }).strict();
+/**
+ * O pedido de uma exportação: o tipo e o recorte (`de` e `ate` nulos são o mês inteiro; um só dos dois é recusado). O modo ensaio saiu na 6.292: um corpo com `ensaio` é recusado.
+ * A rota diz `MSG_DIA_FORA_DO_MES` quando o erro é de um dos dois campos.
+ */
+export const NovaExportacaoDoEse = z
+  .object({ tipo: TipoDeExportacaoDoEse, de: Data.nullable(), ate: Data.nullable() })
+  .strict()
+  .refine((d) => (d.de === null) === (d.ate === null), { message: 'Escolha um dia do mês da escala.', path: ['de'] });
 export type NovaExportacaoDoEse = z.infer<typeof NovaExportacaoDoEse>;
 
 /** O que o POST devolve (e o `GET /api/ese/exportacoes/:id`): o script e as linhas, as a incluir e as a tirar à mão. Toda exportação é gravada (a que entra no histórico e serve de base à próxima diferença). */
-export type ExportacaoDoEse = { id: string; tipo: TipoDeExportacaoDoEse; dia: string | null; em: string; script: string; incluir: LinhaDoEse[]; tirar: LinhaDoEse[] };
+export type ExportacaoDoEse = { id: string; tipo: TipoDeExportacaoDoEse; recorte: RecorteDoEse | null; em: string; script: string; incluir: LinhaDoEse[]; tirar: LinhaDoEse[] };
 
-export type ItemDoHistoricoDoEse = { id: string; tipo: TipoDeExportacaoDoEse; dia: string | null; em: string; por: string | null; estadoDaEscala: string; incluir: number; tirar: number };
+export type ItemDoHistoricoDoEse = { id: string; tipo: TipoDeExportacaoDoEse; recorte: RecorteDoEse | null; em: string; por: string | null; estadoDaEscala: string; incluir: number; tirar: number };
 
 export const MSG_RASCUNHO_NAO_EXPORTA = 'Lance a prévia antes de exportar para o ESE.';
 export const MSG_NADA_MUDOU_NO_ESE = 'Nada mudou desde a última exportação.';
 export const MSG_NADA_VAI_AO_ESE = 'Nenhuma linha da escala vai ao ESE. Veja o que falta marcar.';
-/** O dia escolhido em "Um dia só" tem de ser do mês da escala. */
+/** Os dias escolhidos em "Alguns dias" (os dois campos) têm de ser do mês da escala. */
 export const MSG_DIA_FORA_DO_MES = 'Escolha um dia do mês da escala.';
+export const MSG_ULTIMO_ANTES_DO_PRIMEIRO = 'O último dia vem antes do primeiro.';
+
+/** Por que o recorte pedido não vale (`null` se vale): só um dos campos, dia fora do mês da escala ou "até" antes de "de". Sem os dois, é o mês inteiro. */
+export function recusaDoRecorte(de: string | null, ate: string | null, mes: string): string | null {
+  if (de === null && ate === null) return null;
+  if (de === null || ate === null || de.slice(0, 7) !== mes || ate.slice(0, 7) !== mes) return MSG_DIA_FORA_DO_MES;
+  return ate < de ? MSG_ULTIMO_ANTES_DO_PRIMEIRO : null;
+}
