@@ -1,6 +1,6 @@
 # Herança, especialização e generalização: o modelo geral dos cadastros
 
-**Situação:** modelagem da DOMÍNIO com o usuário, 22/12/2026. Ainda não aprovada: nada aqui vai à PLANEJAMENTO antes da aprovação do usuário. O que está marcado **(proposta)** foi decisão da DOMÍNIO, para o usuário conferir.
+**Situação:** modelagem da DOMÍNIO com o usuário, **aprovada pelo usuário em 22/12/2026**. O que está marcado **(proposta)** ou **(decisão da DOMÍNIO, a conferir)** foi decidido pela DOMÍNIO e entrou na aprovação do documento inteiro.
 
 ## 1. Do que se trata, e por quê
 
