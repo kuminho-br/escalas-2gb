@@ -34,14 +34,14 @@ const INICIAIS = CAMPOS_DA_EXPORTACAO_DAS_COTAS.filter((c) => c.padrao).map((c) 
  * "Exportar" (6.179), na tela Cotas: baixa uma planilha .xlsx com os serviços prestados nas cotas do mês, para montar os relatórios de pagamento do PJES e das diárias. A janela segue a da
  * exportação do Pecúlio (6.54): a forma da linha, as cotas e os campos, estes em grupos que abrem e fecham. Sem cota no mês (nem nas unidades de baixo, 6.202), fica desligado. Quem só consulta também exporta.
  */
-export function ExportarCotas({ unidadeId, mes, cotas, abaixo = [] }: { unidadeId: string; mes: string; cotas: Cota[] | undefined; abaixo?: CotasDaUnidadeAbaixo[] }) {
+export function ExportarCotas({ unidadeId, mes, cotas, abaixo = [], soIcone = false }: { unidadeId: string; mes: string; cotas: Cota[] | undefined; abaixo?: CotasDaUnidadeAbaixo[]; /** o botão só com o ícone (a tela estreita, 6.297), com o nome para o leitor de tela */ soIcone?: boolean }) {
   const [aberta, setAberta] = useState(false);
   const semCotas = !cotas || (cotas.length === 0 && abaixo.length === 0);
   return (
     <>
-      <Button type="button" variant="secundario" disabled={semCotas} title={cotas && semCotas ? 'Não há cotas neste mês.' : undefined} onClick={() => setAberta(true)}>
+      <Button type="button" variant="secundario" size={soIcone ? 'icon' : undefined} aria-label={soIcone ? 'Exportar planilha' : undefined} disabled={semCotas} title={cotas && semCotas ? 'Não há cotas neste mês.' : soIcone ? 'Exportar planilha' : undefined} onClick={() => setAberta(true)}>
         <FileSpreadsheet aria-hidden />
-        Exportar
+        {!soIcone && 'Exportar'}
       </Button>
       {aberta && cotas && !semCotas && <Janela unidadeId={unidadeId} mes={mes} cotas={cotas} abaixo={abaixo} aoFechar={() => setAberta(false)} />}
     </>

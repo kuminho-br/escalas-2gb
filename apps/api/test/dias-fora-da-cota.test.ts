@@ -2,6 +2,7 @@ import { diasDoMes } from 'dominio';
 import type { Cota, EfetivoDoDia, EscalaDoMes } from 'contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { noPedido } from '../src/banco/medidor.ts';
+import { datasForaDaCota, type CotaParaEsconder } from '../src/cadastros/dias-fora-da-cota.ts';
 import { montarEscalaDoMes } from '../src/escala/leitura.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
@@ -38,6 +39,9 @@ const cota = async (mes: string, nome: string, quantidade: number): Promise<Cota
 };
 const metas = async (c: Cota & { id: string }, dias: [number, number][]) =>
   expect((await api.pedir('escalante', 'PUT', `/api/cotas/${c.id}/dias`, { dias: dias.map(([d, minimo]) => ({ data: dia(d), minimo, maximo: null })) })).status).toBe(200);
+/** As metas e os dias sem cota (6.296: meta 0 e máximo 0) de uma cota. */
+const metasESemCota = async (c: Cota & { id: string }, dias: [number, number][], semCota: number[]) =>
+  expect((await api.pedir('escalante', 'PUT', `/api/cotas/${c.id}/dias`, { dias: [...dias.map(([d, minimo]) => ({ data: dia(d), minimo, maximo: null })), ...semCota.map((d) => ({ data: dia(d), minimo: 0, maximo: 0 }))] })).status).toBe(200);
 const doMes = async (nomeDaEscala: string): Promise<EscalaDoMes> => (await api.pedir('escalante', 'GET', `/api/escalas/${escala[nomeDaEscala]}/mes/${DEZ}`)).json();
 /** Os dias que somem, como números do dia do mês. */
 const somem = async (nomeDaEscala: string) => ((await doMes(nomeDaEscala)).diasForaDaCota ?? []).map((d) => Number(d.slice(8)));
@@ -80,6 +84,130 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await api.fechar();
+});
+
+// 6.296: a regra pura, sem banco
+describe('datasForaDaCota: o dia sem cota (meta 0 e máximo 0)', () => {
+  const D10 = '2026-12-10';
+  const D11 = '2026-12-11';
+  const D12 = '2026-12-12';
+  const datas = [D10, D11, D12];
+  const jes = { id: 'jes', tipo: 'pjes' };
+  const bioma = { id: 'bioma', tipo: 'diaria' };
+  /** Uma cota aberta (as metas não fecham): só o dia sem cota sabe esconder. */
+  const aberta = (servicoIds: string[], datasSemCota: string[]): CotaParaEsconder => ({ servicoIds, disponivel: 6, datasComMeta: [D11], somaDasMetas: 2, datasSemCota });
+  const nenhum = new Set<string>();
+
+  it('com as metas sem fechar, o dia sem cota some e os outros ficam', () => {
+    expect([...datasForaDaCota([jes], [aberta(['jes'], [D10])], datas, nenhum)]).toEqual([D10]);
+  });
+
+  it('o dia sem cota com alguém escalado nesta escala não some: o escalante precisa ver e tirar', () => {
+    expect([...datasForaDaCota([jes], [aberta(['jes'], [D10])], datas, new Set([D10]))]).toEqual([]);
+  });
+
+  it('escala de duas cotas: o dia só some se está sem cota nas duas; sem cota só numa, fica', () => {
+    const duas = (a: string[], b: string[]) => [aberta(['jes'], a), aberta(['bioma'], b)];
+    expect([...datasForaDaCota([jes, bioma], duas([D10], [D10]), datas, nenhum)]).toEqual([D10]);
+    expect([...datasForaDaCota([jes, bioma], duas([D10], []), datas, nenhum)]).toEqual([]);
+  });
+
+  it('a linha só da sobra (sem dias) segura o dia: o serviço dela ainda pode receber gente nele', () => {
+    const soSobra: CotaParaEsconder = { servicoIds: ['bioma'], disponivel: 3, datasComMeta: [], somaDasMetas: 0, datasSemCota: [] };
+    expect([...datasForaDaCota([jes, bioma], [aberta(['jes'], [D10]), soSobra], datas, nenhum)]).toEqual([]);
+  });
+
+  it('a cota de quantidade 0 sem sobra não fecha o mês nem impede: sozinha, nenhum dia some; ao lado de uma cota fechada, vale cota zero', () => {
+    const zero: CotaParaEsconder = { servicoIds: ['jes'], disponivel: 0, datasComMeta: [], somaDasMetas: 0, datasSemCota: [] };
+    expect([...datasForaDaCota([jes], [zero], datas, nenhum)]).toEqual([]);
+    const fechada: CotaParaEsconder = { servicoIds: ['bioma'], disponivel: 2, datasComMeta: [D11], somaDasMetas: 2, datasSemCota: [] };
+    expect([...datasForaDaCota([jes, bioma], [zero, fechada], datas, nenhum)].sort()).toEqual([D10, D12]);
+  });
+
+  it('escala com Pronto (serviço que não é de cota): nada some', () => {
+    expect([...datasForaDaCota([jes, { id: 'pronto', tipo: 'ordinario' }], [aberta(['jes'], [D10])], datas, nenhum)]).toEqual([]);
+  });
+
+  it('o dia sem cota não é dia com meta: com as metas fechando a cota em outros dias, ele some pela regra da 6.258 do mesmo jeito', () => {
+    const fechada: CotaParaEsconder = { servicoIds: ['jes'], disponivel: 3, datasComMeta: [D11], somaDasMetas: 3, datasSemCota: [D10] };
+    expect([...datasForaDaCota([jes], [fechada], datas, nenhum)].sort()).toEqual([D10, D12]);
+  });
+});
+
+describe('a Escala do mês e o Efetivo do dia: o dia sem cota (6.296)', () => {
+  const dados = async (nome = 'Só JES') => doMes(nome);
+
+  it('o dia sem cota some da Escala do mês mesmo com as metas sem fechar, e não conta como meta abaixo; os outros dias ficam', async () => {
+    const jes = await cota(DEZ, 'JES', 10);
+    await metasESemCota(jes, [[11, 2]], [10]);
+    expect(await somem('Só JES')).toEqual([10]);
+    const mes = await dados();
+    expect(mes.dias.find((d) => d.data === dia(10))!.metasAbaixo).toEqual([]);
+    // a meta de 2 no dia 11 ainda está abaixo; a do dia sem cota nunca aparece
+    expect(mes.dias.find((d) => d.data === dia(11))!.metasAbaixo).toEqual([{ servico: 'JES', minimo: 2, escalados: 0 }]);
+  });
+
+  it('o dia sem cota some do resumo: as vagas dele não contam', async () => {
+    const jes = await cota(DEZ, 'JES', 10);
+    await metasESemCota(jes, [], [10]);
+    expect((await dados()).resumo.obrigatorias).toBe(TODOS.length - 1);
+  });
+
+  it('o dia sem cota com alguém escalado antes da regra (a alocação veio antes) não some e a conta dele não quebra', async () => {
+    const jes = await cota(DEZ, 'JES', 10);
+    await alocar('D1', 'Só JES', 'JES', dia(10));
+    // o escalante marcou o dia sem cota depois: o PUT confere quem está escalado (Task 3), então o dia vai direto no banco, como numa importação antiga
+    await api.banco.query('insert into cota_dia (cota_id, data, minimo, maximo) values ($1, $2::date, 0, 0)', [jes.id, dia(10)]);
+    expect(await somem('Só JES')).toEqual([]);
+    const lida = (await api.pedir('escalante', 'GET', `${secao()}/cotas?mes=${DEZ}`).then((r) => r.json() as Promise<Cota[]>)).find((c) => c.id === jes.id)!;
+    expect(lida).toMatchObject({ distribuidas: 1, dias: [{ data: dia(10), minimo: 0, maximo: 0 }] });
+  });
+
+  it('escala de dois serviços de cota: sem cota num só, o dia fica; sem cota nos dois, some', async () => {
+    const bioma = await cota(DEZ, 'Bioma', 10);
+    const pe = await cota(DEZ, 'PE Seguro', 10);
+    await metasESemCota(bioma, [], [10]);
+    expect(await somem('Duas diárias')).toEqual([]);
+    await metasESemCota(pe, [], [10]);
+    expect(await somem('Duas diárias')).toEqual([10]);
+  });
+
+  it('o dia sem cota não é dia com meta: com as duas cotas fechadas em outros dias, ele some pela regra das metas, mesmo sem cota só numa delas', async () => {
+    const bioma = await cota(DEZ, 'Bioma', 4);
+    const pe = await cota(DEZ, 'PE Seguro', 4);
+    await metasESemCota(bioma, [[11, 2], [12, 2]], [10]);
+    await metas(pe, [[11, 2], [12, 2]]);
+    expect(await somem('Duas diárias')).toEqual(menos(11, 12));
+  });
+
+  it('a cota de quantidade 0 sem sobra não esconde o mês: os dias aparecem, e escalar é recusado pela cota', async () => {
+    const jes = await cota(DEZ, 'JES', 0);
+    expect(await somem('Só JES')).toEqual([]);
+    // com o dia sem cota marcado nela, esse dia some, e só ele
+    await metasESemCota(jes, [], [10]);
+    expect(await somem('Só JES')).toEqual([10]);
+  });
+
+  it('a linha só da sobra do outro serviço segura o dia: o PE Seguro sem cota em dezembro e com sobra de novembro ainda pode receber gente no dia 10', async () => {
+    await cota(NOV, 'PE Seguro', 3);
+    const bioma = await cota(DEZ, 'Bioma', 10);
+    await metasESemCota(bioma, [], [10]);
+    expect(await somem('Duas diárias')).toEqual([]);
+  });
+
+  it('escala com Pronto: o dia sem cota do PJES não esconde nada', async () => {
+    const mutirao = await cota(DEZ, 'Mutirão', 4);
+    await metasESemCota(mutirao, [], [10]);
+    expect(await somem('Mista')).toEqual([]);
+  });
+
+  it('o Efetivo do dia: a guarnição da escala de cota leva a marca no dia sem cota, e a das outras escalas fica', async () => {
+    const jes = await cota(DEZ, 'JES', 10);
+    await metasESemCota(jes, [], [14]);
+    expect((await api.pedir('admin', 'PUT', `${secao()}/meta-do-dia/${dia(14)}`, { guarnicoes: [guarnicao.Resgate!, guarnicao.Praia!] })).status).toBe(200);
+    expect(await foraNoEfetivo(dia(14))).toEqual(['Resgate']);
+    expect(await foraNoEfetivo(dia(15))).toEqual([]);
+  });
 });
 
 describe('a Escala do mês: os dias fora da cota', () => {

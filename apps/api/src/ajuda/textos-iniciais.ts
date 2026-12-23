@@ -69,11 +69,11 @@ ${FIM}`,
   cotas: `A cota é quanto de um serviço (PJES ou diária) a unidade pode usar no mês.
 
 1. Escolha o mês.
-2. "Adicionar cota": serviço, quantidade e prioridade. A prioridade 1 é preenchida primeiro.
-3. "Dias da cota" abre um calendário: clique num dia para pôr uma meta (o mínimo de militares naquele dia) e, se quiser, um máximo. Ao fechar o calendário, o que mudou é gravado.
-4. "Copiar do mês anterior" traz as cotas do mês passado.
+2. "Adicionar cota": serviço, quantidade e prioridade. A prioridade 1 é preenchida primeiro. A quantidade pode ser 0: a cota fica só com a sobra do mês anterior, se houver.
+3. Escolha uma cota na lista para ver os dias dela. Toque num dia para reservar militares nele (e, se quiser, pôr um máximo) ou marque "Sem cota neste dia": o dia some da escala daquele serviço, e a caixa não marca se já há gente escalada. O que mudar só vale depois de "Salvar os dias".
+4. "Copiar cotas de" (e o mês anterior) mostra antes o que vai entrar: dá para mudar a quantidade de cada cota e tirar as que não devem ir. "Copiar dias de" (e o mês anterior), dentro de uma cota, traz as reservas e os dias sem cota dela.
 
-A barra mostra quantos já foram escalados. Com a cota esgotada, a escala não deixa pôr mais ninguém naquele serviço: o caminho é aumentar a cota aqui. Serviço de PJES ou diária sem cota no mês vale cota zero.
+A régua de cada cota mostra quantos já foram escalados. Com a cota esgotada, a escala não deixa pôr mais ninguém naquele serviço: o caminho é aumentar a cota aqui. Serviço de PJES ou diária sem cota no mês vale cota zero.
 
 ${FIM}`,
 

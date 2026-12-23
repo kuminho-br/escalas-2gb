@@ -121,17 +121,27 @@ describe('importação de cotas', () => {
     expect(IMPORTADORES.cotas!.modelo.abas[0]!.colunas.map((c) => c.rotulo)).toEqual(['MÊS', 'SB', 'OPERAÇÃO', 'SERVIÇO', 'QUANTIDADE', 'PRIORIDADE']);
   });
 
-  it('quantidade inválida é problema; zero é ignorado com aviso', async () => {
+  it('quantidade inválida é problema', async () => {
     const previa = await importarCotas([
       [MES, '', '', 'JES', 'abc', 1],
       [MES, '', '', 'JES', '2,5', 1],
       [MES, '', '', 'JES', -3, 1],
-      [MES, '', '', 'JES', 0, 1],
     ]);
     expect(previa.problemas.map((p: { linha: number }) => p.linha)).toEqual([2, 3, 4]);
-    expect(previa.problemas[0]).toEqual({ aba: 'COTAS', linha: 2, mensagem: 'Quantidade "abc" de JES', solucao: 'Use um número inteiro de 1 a 10000 na coluna QUANTIDADE.' });
-    expect(previa.avisos).toContain('JES em março de 2027 tem quantidade 0: a linha foi ignorada.');
+    expect(previa.problemas[0]).toEqual({ aba: 'COTAS', linha: 2, mensagem: 'Quantidade "abc" de JES', solucao: 'Use um número inteiro de 0 a 10000 na coluna QUANTIDADE.' });
     expect(previa.novos).toEqual([]);
+  });
+
+  // 6.296 (item 260): a cota de quantidade 0 vale; a linha cria a cota com 0, sem aviso
+  it('a quantidade 0 cria a cota de 0, sem aviso nem problema; a ajuda da coluna diz de 0 a 10000', async () => {
+    const MES_ZERO = '2027-07';
+    const previa = await importarCotas([[MES_ZERO, '', '', 'JES', 0, 1]]);
+    expect(previa.problemas).toEqual([]);
+    expect(previa.avisos.filter((a: string) => a.includes('quantidade 0'))).toEqual([]);
+    expect(previa.novos).toEqual([{ chave: `${MES_ZERO}|JES`, descricao: `JES em ${mesPorExtenso(MES_ZERO)}: 0` }]);
+    await importarCotas([[MES_ZERO, '', '', 'JES', 0, 1]], true);
+    expect(await cotas(MES_ZERO)).toMatchObject([{ servico: 'JES', quantidade: 0, disponivel: 0 }]);
+    expect(IMPORTADORES.cotas!.modelo.abas[0]!.colunas.find((c) => c.rotulo === 'QUANTIDADE')!.ajuda).toBe('Vagas da cota: número inteiro de 0 a 10000.');
   });
 
   it('linha sem serviço nem operação, e prioridade fora do limite, viram problemas', async () => {

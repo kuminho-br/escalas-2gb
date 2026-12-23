@@ -1,7 +1,7 @@
 // O Painel do mês (6.139): as horas lançadas no mês de uma unidade, por dia de serviço, por serviço, por modelo de guarnição e por cota.
 // Conta o que a Grade conta: o que a unidade lançou nas escalas dela (e, com as subordinadas, o que as de baixo lançaram); o removido já não existe; a permuta autorizada trocou o militar da
 // alocação, então vale quem faz. Uma consulta só, agrupada no banco; as somas por dia saem daqui.
-import { ehExpediente, ESTADOS_DO_PAINEL, mesParaData, type CotaDoPainel, type EstadoDaEscala, type EstadoDoPainel, type FuncaoDoPainel, type GuarnicaoDoPainel, type PainelDoMes, type ServicoDoPainel } from 'contratos';
+import { diaSemCota, ehExpediente, ESTADOS_DO_PAINEL, mesParaData, type CotaDoPainel, type EstadoDaEscala, type EstadoDoPainel, type FuncaoDoPainel, type GuarnicaoDoPainel, type PainelDoMes, type ServicoDoPainel } from 'contratos';
 import { diasDoMes, duracaoMinutos } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { diasDasCotas } from '../cadastros/cota-do-servico.ts';
@@ -182,6 +182,8 @@ export async function montarPainelDoMes(
     const item = cotaDoNome.get(chave(nome)) ?? { id: x.id, servicoId: x.servicoId, nome, quantidade: 0, prioridade: x.prioridade, horasPorCota: 0, metas: [], donas: [], duracoes: [] };
     item.quantidade += x.quantidade;
     for (const m of metasDe.get(x.id) ?? []) {
+      // 6.296: o dia sem cota (meta 0 e máximo 0) não é dia com meta
+      if (diaSemCota(m)) continue;
       const ja = item.metas.find((y) => y.data === m.data);
       if (ja) ja.minimo += m.minimo;
       else item.metas.push({ data: m.data, minimo: m.minimo });

@@ -52,7 +52,7 @@ describe('o botão de ajuda e a janela flutuante (6.91)', () => {
     expect(document.querySelector('.fixed.inset-0:not(canvas)')).toBeNull();
     expect(document.querySelector('main')!.closest('[inert],[aria-hidden="true"]')).toBeNull();
     // a página atrás responde ao clique, com a janela aberta
-    await userEvent.click(screen.getByRole('button', { name: 'Adicionar cota' }));
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Adicionar cota' }))[0]!);
     expect(await screen.findByRole('dialog', { name: 'Adicionar cota' })).toBeInTheDocument();
   });
 
@@ -62,7 +62,7 @@ describe('o botão de ajuda e a janela flutuante (6.91)', () => {
     await userEvent.click(await botao('cotas'));
     const janela = await screen.findByRole('dialog', { name: 'Ajuda: Cotas' });
     // com o foco fora (na página), o Esc não a fecha
-    screen.getByRole('button', { name: 'Adicionar cota' }).focus();
+    screen.getAllByRole('button', { name: 'Adicionar cota' })[0]!.focus();
     await userEvent.keyboard('{Escape}');
     expect(screen.getByRole('dialog', { name: 'Ajuda: Cotas' })).toBeInTheDocument();
     // com o foco dentro, fecha
