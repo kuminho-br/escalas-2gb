@@ -2,7 +2,7 @@
 
 16/11/2026 · v0.1 · parte do design (`2026-11-16-migracao-design.md`)
 
-Toda tabela criada até a `0126_saida_do_voluntario_pjes.sql` tem seção (22/12/2026). As migrações 0123 a 0126 só acrescentam colunas: `escala.servico_no_pdf`, `quiz_sessao.primeira_pergunta_em`, `ese_exportacao.dia` e `militar.voluntario_pjes_saiu_em`. Nas seções antigas, colunas acrescentadas, mudadas ou tiradas depois podem não estar descritas; o diagrama gerado mostra o que vale.
+Toda tabela criada até a `0127_cota_zero_e_dia_sem_cota.sql` tem seção (23/12/2026). As migrações 0123 a 0127 só acrescentam colunas ou mudam checks: `escala; a 0127 muda os checks de `cota` e `cota_dia`.servico_no_pdf`, `quiz_sessao.primeira_pergunta_em`, `ese_exportacao.dia` e `militar.voluntario_pjes_saiu_em`. Nas seções antigas, colunas acrescentadas, mudadas ou tiradas depois podem não estar descritas; o diagrama gerado mostra o que vale.
 
 Ponto de partida: o "ER proposto" do documento *Modelo ER — Sistema de Escalas 2º GB* (v0.8). Acréscimos: unidades em árvore, rastreio (lotação, equipe e jornada com vigência), vínculo de militar externo, usuários e papéis, modelos de impressão, documentos gerados e auditoria. Também entram as mudanças vindas dos esboços de tela (versão 12), que ainda podem mudar.
 

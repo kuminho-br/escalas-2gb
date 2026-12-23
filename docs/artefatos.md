@@ -2,7 +2,7 @@
 
 As páginas do claude.ai (artefatos) que documentam o projeto: o que é cada uma, quem cuida, se ainda vale e qual arquivo do repositório vale no lugar dela. O repositório é a versão oficial; a página que é vista de um arquivo diz qual. Os artefatos pessoais ficam de fora.
 
-Atualizado em 22/12/2026. Quem cuida deste catálogo é a DOCUMENTAÇÃO: artefato novo de documentação entra aqui, em `docs/ferramentas/artefatos/artefatos.json`, e a página do catálogo é gerada de novo com `gerar-catalogo.py`.
+Atualizado em 23/12/2026. Quem cuida deste catálogo é a DOCUMENTAÇÃO: artefato novo de documentação entra aqui, em `docs/ferramentas/artefatos/artefatos.json`, e a página do catálogo é gerada de novo com `gerar-catalogo.py`.
 
 ## Em uso: planejamento e acompanhamento
 
@@ -22,11 +22,12 @@ As páginas de consulta. As que são vista de um arquivo do repositório dizem q
 
 | Artefato | O que é | Quem cuida | Situação | Vale no repositório | Última mudança |
 |---|---|---|---|---|---|
-| [Catálogo dos artefatos](https://claude.ai/artifact/66Pzj5YrAnCCAveZLowR3U) | Esta lista: os artefatos de documentação do projeto, com quem cuida e o que vale no repositório. | DOCUMENTAÇÃO | em uso | [docs/artefatos.md](artefatos.md) | 22/12/2026 |
+| [Catálogo dos artefatos](https://claude.ai/artifact/66Pzj5YrAnCCAveZLowR3U) | Esta lista: os artefatos de documentação do projeto, com quem cuida e o que vale no repositório. | DOCUMENTAÇÃO | em uso | [docs/artefatos.md](artefatos.md) | 23/12/2026 |
 | [Manual do usuário](https://claude.ai/artifact/Kn5B68Hdi1Shaw6UKLHcAM) | O guia de consulta para todos os tipos de usuário: uma parte por módulo (1 a 8, mais anexos), o roteiro de leitura de cada perfil e um glossário curto. Revisto todo dia às 0h. Não confundir com o Manual de Identidade Visual. | UNIVERSIDADE | em uso | [docs/manual/index.html](manual/index.html) | 21/12/2026 |
 | [Manual de Identidade Visual](https://claude.ai/artifact/GNMQKUXn463nYqDLErXE6X) | As diretrizes de interface e as áreas de cada tela (mockups aprovados), com o índice das seções. | DESIGN | em uso (aberto a quem tem o link) | [docs/telas/refatoracao/index.html](telas/refatoracao/index.html) | 22/12/2026 |
 | [DER do banco](https://claude.ai/artifact/Gr9VQDcdAbYbqvuCrbm8Mx) | O diagrama entidade-relacionamento do banco, por bloco, gerado das migrações com docs/ferramentas/der/gerar-der.mjs depois de cada migração aplicada (até a 0126). | PLANEJAMENTO (artefato) e DOCUMENTAÇÃO (docs/der/) | em uso (aberto a quem tem o link) | [docs/der/LEIAME.md](der/LEIAME.md) | 22/12/2026 |
 | [Glossário do 2º GB](https://claude.ai/artifact/G1Sshh5FDAZ4RpNRXPSu7g) | Os termos do domínio, com busca e as sugestões de nome e definição por verbete. | DOMÍNIO | em uso (aberto a quem tem o link) | [docs/negocio/glossario.md](negocio/glossario.md) | 14/12/2026 |
+| [Catálogo de regras](https://claude.ai/artifact/FzrNYpW61TydoWX981DJwy) | As regras de negócio (RN) e os requisitos (RS), com a situação, onde já valem no sistema novo, a barreira e as regras que cada uma cita; mais as pendências e as que saíram. | DOCUMENTAÇÃO | em uso | [docs/negocio/regras/LEIAME.md](negocio/regras/LEIAME.md) | 23/12/2026 |
 | [Mapa de equivalências ESE](https://claude.ai/artifact/6XiSqvCPKgW4gFFxaRDVQP) | As opções do ESE (OME, ponto-base, grupo, lançamento, categoria, turno e função) e a equivalência com os cadastros do sistema. | SAC | em uso (aberto a quem tem o link) | [docs/ideias/ese.md](ideias/ese.md) | 21/12/2026 |
 | [Mapa dos documentos](https://claude.ai/artifact/KGpA4h5Ko1Sww5q5frEmpm) | Todos os arquivos de documentação do repositório, com quem cuida, a situação e os links entre eles. | DOCUMENTAÇÃO | em uso | [docs/LEIAME.md](LEIAME.md) | 19/12/2026 |
 | [Sessões do Escalas 2º GB](https://claude.ai/artifact/FRtjohxj2JapXd5ZoZwEi5) | Os papéis das sessões e o caminho de uma entrega entre elas, em dois diagramas. É de 25/11: faltam a DESENVOLVIMENTO 2, a BACK-END e a DEPURAÇÃO. A tabela das sessões do CLAUDE.md é a que vale. | sem dono | desatualizado | [CLAUDE.md](../CLAUDE.md) | 25/11/2026 |
@@ -50,8 +51,8 @@ Documentos do claude.ai de antes de 20/11/2026. A colheita de 20/11 trouxe o que
 
 | Artefato | O que é | Quem cuida | Situação | Vale no repositório | Última mudança |
 |---|---|---|---|---|---|
-| [Catálogo de Regras de Negócio — Escalas 1ª SB/2º GB](https://claude.ai/artifact/N5kvGmtcq6cvJvaXKBsMgL) | O catálogo das regras (RN-XX). | sem dono | superado | [docs/negocio/regras/LEIAME.md](negocio/regras/LEIAME.md) | 15/11/2026 |
-| [Catálogo de regras das escalas (rascunho para validação)](https://claude.ai/artifact/EPADGT9dSSy9rK4ZtsZTZu) | A primeira versão do catálogo de regras. | sem dono | superado | [docs/negocio/regras/LEIAME.md](negocio/regras/LEIAME.md) | 07/10/2026 |
+| [Catálogo de Regras de Negócio — Escalas 1ª SB/2º GB](https://claude.ai/artifact/N5kvGmtcq6cvJvaXKBsMgL) | O catálogo das regras (RN-XX). Para consultar, use o Catálogo de regras, gerado do repositório. | sem dono | superado | [docs/negocio/regras/LEIAME.md](negocio/regras/LEIAME.md) | 15/11/2026 |
+| [Catálogo de regras das escalas (rascunho para validação)](https://claude.ai/artifact/EPADGT9dSSy9rK4ZtsZTZu) | A primeira versão do catálogo de regras. Para consultar, use o Catálogo de regras, gerado do repositório. | sem dono | superado | [docs/negocio/regras/LEIAME.md](negocio/regras/LEIAME.md) | 07/10/2026 |
 | [Glossário — Sistema de Escalas 2º GB](https://claude.ai/artifact/E8GDV8xFTRoKjG1W4a4aQ1) | A primeira versão do glossário. | sem dono | superado | [docs/negocio/glossario.md](negocio/glossario.md) | 16/11/2026 |
 | [Modelo ER — Sistema de Escalas 2º GB](https://claude.ai/artifact/HXRNbfPf57CwKuJpfwaaYX) | O modelo entidade-relacionamento proposto (v0.8), ponto de partida do esquema. | sem dono | superado | [docs/der/LEIAME.md](der/LEIAME.md) | 16/11/2026 |
 | [ER da meta de ativação](https://claude.ai/artifact/P8K2tqf9cV72nmCC3sdces) | O modelo da meta de ativação. | sem dono | superado | [docs/superpowers/specs/2026-11-20-meta-de-ativacao-design.md](superpowers/specs/2026-11-20-meta-de-ativacao-design.md) | 20/11/2026 |

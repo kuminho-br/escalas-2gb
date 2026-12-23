@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catálogo de regras</title>
+<meta name="claude:search" content="Catálogo das regras de negócio (RN) e dos requisitos do sistema (RS) das escalas: cada regra com o texto, se está confirmada, onde ela já vale no sistema novo e a barreira em que trabalha. Dá para buscar pelo número ou pelo texto, filtrar por assunto e situação e seguir as regras que uma cita. Tem também as pendências e as regras que saíram.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#123744);--ink:light-dark(#13242e,#e6f0ec);--mut:light-dark(#4f616b,#a3b6bd);--brown:light-dark(#a8551b,#e39a62);--mag:light-dark(#d6127e,#ff5fb0);--card:light-dark(#ffffff,#122a35);--rule:light-dark(#d9d6c3,#24414e);--ok:light-dark(#2f6f4e,#7fd3a4);--parte:light-dark(#a8551b,#e39a62);--falta:light-dark(#c9c4ad,#36515d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+code{overflow-wrap:anywhere;font-size:14px}
+html{scroll-padding-top:80px}
+a{color:var(--ink)}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(22px,3vw,30px)}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.sea{background:var(--sea)}
+.lead{color:var(--mut);max-width:72ch;margin:12px 0 0}
+.mapa{margin-top:26px;display:grid;gap:4px}
+.faixa{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 3em;gap:12px;align-items:center;width:100%;background:none;border:0;border-bottom:1px dashed color-mix(in srgb,var(--ink) 18%,transparent);padding:6px 0;min-height:44px;font:inherit;color:inherit;text-align:start;cursor:pointer}
+.faixa:focus-visible{outline:2px solid var(--mag);outline-offset:2px}
+.faixa[aria-pressed=true] .nome{color:var(--mag);font-weight:800}
+@media(max-width:600px){.faixa{grid-template-columns:minmax(0,1fr) 3em}.faixa .trilho{grid-column:1/-1;grid-row:2}}
+.trilho{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--falta)}
+.trilho i{display:block;height:100%}
+.q{text-align:end;font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:14px;color:var(--mut)}
+.leg span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px;background:var(--c)}
+.ctrl{position:sticky;top:0;z-index:2;background:var(--bg);border-block:1px solid var(--rule);padding:10px max(5vw,16px)}
+.ctrl .wrap{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+input,select,button{font:16px Overpass,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 12px}
+input[type=search]{flex:1 1 15em}
+button{cursor:pointer}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--mag);outline-offset:1px}
+.conta{color:var(--mut);font-size:14px;margin-inline-start:auto}
+.grupo{margin-top:34px}
+.grupo>p{color:var(--mut);margin:6px 0 4px;max-width:75ch}
+.grupo h3{font-size:17px;margin:20px 0 6px;color:var(--brown)}
+.rn{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--rule)}
+@media(max-width:600px){.rn{grid-template-columns:minmax(0,1fr)}}
+.rn:target,.rn.alvo{background:color-mix(in srgb,var(--sea) 55%,transparent)}
+.id{font-weight:800;font-variant-numeric:tabular-nums}
+.id a{text-decoration:none}
+.texto{margin:0;max-width:85ch}
+.texto del{color:var(--mut)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:13px;align-items:center}
+.tag{border:1px solid var(--rule);border-radius:999px;padding:1px 9px;color:var(--mut)}
+.tag.ok{border-color:var(--ok);color:var(--ok)}
+.tag.aviso{border-color:var(--mag);color:var(--mag);font-weight:600}
+.sis{font-size:14px;color:var(--mut);margin:6px 0 0}
+.sis b{color:var(--ink);font-weight:600}
+.cita{font-size:14px;color:var(--mut);margin:4px 0 0}
+.ref{background:none;border:0;padding:0 2px;min-height:0;font:inherit;color:var(--ink);text-decoration:underline;text-decoration-color:var(--mag);text-underline-offset:3px;cursor:pointer}
+.tabela{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+.tabela th,.tabela td{text-align:start;vertical-align:top;padding:10px 8px;border-bottom:1px solid var(--rule)}
+.tabela th{font-size:14px;color:var(--mut);font-weight:600}
+.vazio{color:var(--mut)}
+footer{color:var(--mut);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band sea"><div class="wrap">
+  <h1 id="titulo">Catálogo de regras</h1>
+  <p class="lead" id="lead"></p>
+  <div class="mapa" id="mapa" aria-label="Regras por assunto"></div>
+  <div class="leg"><span style="--c:var(--ok)">Funciona no sistema novo</span><span style="--c:var(--parte)">Em parte, no motor ou numa fase futura</span><span style="--c:var(--falta)">Sem indicação</span></div>
+</div></header>
+
+<div class="ctrl"><div class="wrap">
+  <input type="search" id="busca" placeholder="Buscar pelo número (RN-36) ou pelo texto" aria-label="Buscar regras">
+  <select id="fArq" aria-label="Assunto"><option value="">Todos os assuntos</option></select>
+  <select id="fSit" aria-label="Situação"><option value="">Qualquer situação</option><option value="Confirmada">Confirmada</option><option value="A esclarecer">A esclarecer</option><option value="Substituída">Substituída</option><option value="Sem efeito">Sem efeito</option></select>
+  <select id="fSis" aria-label="No sistema novo"><option value="">Em qualquer ponto</option><option value="funciona">Já funciona</option><option value="parte">Em parte, no motor ou numa fase</option><option value="nada">Sem indicação</option></select>
+  <select id="fBar" aria-label="Barreira"><option value="">Qualquer barreira</option></select>
+  <button type="button" id="limpar">Limpar</button>
+  <span class="conta" id="conta" aria-live="polite"></span>
+</div></div>
+
+<main class="band" style="padding-top:4px"><div class="wrap">
+  <div id="lista"></div>
+  <section class="grupo" id="pendencias"><h2>Pendências e divergências</h2><p>Perguntas em aberto sobre as regras, que esperam decisão.</p><div id="tPend"></div></section>
+  <section class="grupo" id="sairam"><h2>Regras que saíram</h2><p>Os números não são reaproveitados; a regra que saiu fica aqui, com o motivo.</p><div id="tSai"></div></section>
+  <section class="grupo" id="barreiras"><h2>Como ler a barreira</h2><div id="tBar"></div></section>
+</div></main>
+
+<footer class="band"><div class="wrap">
+  <p id="rodape"></p>
+</div></footer>
+
+<script>
+{
+const D = /*DADOS*/null;
+const $ = (i) => document.getElementById(i);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sem = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const ids = new Set(D.regras.map((r) => r.id));
+// Markdown curto das células: negrito, código, riscado, links e os números de regra que viram botões
+const md = (s) => esc(s)
+  .replace(/`([^`]+)`/g, '<code>$1</code>')
+  .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+  .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+  .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t, u) => /^https?:/.test(u) ? `<a href="${u}" target="_blank" rel="noopener">${t}</a>` : t)
+  .replace(/\b(R[NS]-\d+)\b/g, (m) => ids.has(m) ? `<button type="button" class="ref" data-ir="${m}">${m}</button>` : m);
+const classeSis = (s) => /^funciona|^sim\b/i.test(s) ? 'funciona' : (!s || s === '—') ? 'nada' : 'parte';
+const nomeArq = Object.fromEntries(D.arquivos.map((a) => [a.f, a.titulo]));
+const dataBr = (d) => d ? d.split('-').reverse().join('/') : '';
+const todos = D.regras.map((r) => ({ ...r, busca: sem([r.id, r.r, r.sis, r.s].join(' ')) }));
+const confirmadas = todos.filter((r) => r.sit.startsWith('Confirmada')).length;
+const esclarecer = todos.filter((r) => /^A esclarecer/.test(r.sit)).length;
+const funcionam = todos.filter((r) => classeSis(r.sis) === 'funciona').length;
+$('titulo').textContent = `${todos.length} regras: ${confirmadas} confirmadas, ${esclarecer} a esclarecer`;
+$('lead').textContent = `${funcionam} já funcionam no sistema novo. ${D.comoLer} A próxima regra nova é a ${D.proxima}.`;
+$('rodape').innerHTML = `Vale o repositório: esta página é a vista de <code>docs/negocio/regras/</code> (commit ${esc(D.commit)}, regras mudadas pela última vez em ${dataBr(D.data)}), gerada por <code>docs/ferramentas/regras/gerar-pagina-regras.py</code>. Quem cuida do catálogo é a DOCUMENTAÇÃO.`;
+$('fArq').innerHTML += D.arquivos.map((a) => `<option value="${esc(a.f)}">${esc(a.titulo)}</option>`).join('');
+$('fBar').innerHTML += [...new Set(todos.map((r) => r.bar).filter((b) => b && b !== '—'))].map((b) => `<option>${esc(b)}</option>`).join('');
+
+function mapa() {
+  const f = $('fArq').value;
+  const max = Math.max(...D.arquivos.map((a) => todos.filter((r) => r.a === a.f).length), 1);
+  $('mapa').innerHTML = D.arquivos.map((a) => {
+    const rs = todos.filter((r) => r.a === a.f);
+    if (!rs.length) return '';
+    const n = (k) => rs.filter((r) => classeSis(r.sis) === k).length;
+    const w = (k) => (n(k) / max * 100).toFixed(1);
+    return `<button type="button" class="faixa" data-a="${esc(a.f)}" aria-pressed="${f === a.f}" title="${esc(a.desc)}"><span class="nome">${esc(a.titulo)}</span>
+      <span class="trilho" style="width:${(rs.length / max * 100).toFixed(1)}%"><i style="width:${(n('funciona') / rs.length * 100).toFixed(1)}%;background:var(--ok)"></i><i style="width:${(n('parte') / rs.length * 100).toFixed(1)}%;background:var(--parte)"></i></span>
+      <span class="q">${rs.length}</span></button>`;
+  }).join('');
+}
+
+function linha(r) {
+  const sis = classeSis(r.sis);
+  const sitCls = r.sit.startsWith('Confirmada') ? 'ok' : /^A esclarecer/.test(r.sit) ? 'aviso' : '';
+  return `<article class="rn" id="${esc(r.id)}"><div class="id"><a href="#${esc(r.id)}">${esc(r.id)}</a></div><div>
+    <p class="texto">${md(r.r)}</p>
+    <p class="sis"><b>No sistema novo:</b> ${md(r.sis || '—')}</p>
+    <div class="tags"><span class="tag ${sitCls}">${md(r.sit)}</span>${r.bar && r.bar !== '—' ? `<span class="tag">${esc(r.bar)}</span>` : ''}${sis === 'funciona' ? '<span class="tag ok">funciona</span>' : ''}</div>
+    ${r.por.length ? `<p class="cita">Citada por ${r.por.map((x) => `<button type="button" class="ref" data-ir="${x}">${x}</button>`).join(', ')}</p>` : ''}
+  </div></article>`;
+}
+
+let visiveis = [];
+function desenhar() {
+  const q = sem($('busca').value.trim()), fa = $('fArq').value, fs = $('fSit').value, fi = $('fSis').value, fb = $('fBar').value;
+  try { localStorage.setItem('catalogo-regras-filtros', JSON.stringify({ q: $('busca').value, fa, fs, fi, fb })); } catch (e) {}
+  const exato = /^r[ns]-\d+$/.test(q) ? q.toUpperCase() : null;
+  visiveis = todos.filter((r) => (!fa || r.a === fa) && (!fs || r.sit.startsWith(fs)) && (!fi || classeSis(r.sis) === fi) && (!fb || r.bar === fb) && (!q || (exato ? r.id === exato : r.busca.includes(q))));
+  mapa();
+  let html = '';
+  for (const a of D.arquivos) {
+    const rs = visiveis.filter((r) => r.a === a.f);
+    if (!rs.length) continue;
+    html += `<section class="grupo"><h2>${esc(a.titulo)}</h2><p>${md(a.desc)}. <a href="${esc(D.repo + a.f)}" target="_blank" rel="noopener">Abrir o arquivo</a></p>`;
+    let sec = null;
+    for (const r of rs) { if (r.s !== sec) { sec = r.s; html += `<h3>${esc(sec)}</h3>`; } html += linha(r); }
+    html += '</section>';
+  }
+  $('lista').innerHTML = html || '<p class="vazio">Nenhuma regra com esses filtros.</p>';
+  $('conta').textContent = `${visiveis.length} de ${todos.length}`;
+}
+
+function irPara(id) {
+  $('busca').value = ''; $('fArq').value = ''; $('fSit').value = ''; $('fSis').value = ''; $('fBar').value = '';
+  desenhar();
+  const el = $(id);
+  if (!el) return;
+  document.querySelectorAll('.rn.alvo').forEach((x) => x.classList.remove('alvo'));
+  el.classList.add('alvo');
+  el.scrollIntoView({ block: 'start' });
+  try { history.replaceState(null, '', '#' + id); } catch (e) {}
+}
+
+$('tPend').innerHTML = D.pendencias.length ? `<table class="tabela stack"><thead><tr><th>Nº</th><th>Sobre</th><th>Pergunta em aberto</th></tr></thead><tbody>${D.pendencias.map((p) => `<tr><td><b>${esc(p.id)}</b></td><td>${md(p.sobre)}</td><td>${md(p.p)}</td></tr>`).join('')}</tbody></table>` : '<p class="vazio">Nenhuma.</p>';
+$('tSai').innerHTML = D.sairam.length ? `<table class="tabela stack"><thead><tr><th>Número</th><th>O que era</th><th>Por que saiu</th></tr></thead><tbody>${D.sairam.map((p) => `<tr><td><b>${esc(p.id)}</b></td><td>${md(p.era)}</td><td>${md(p.porque)}</td></tr>`).join('')}</tbody></table>` : '<p class="vazio">Nenhuma.</p>';
+$('tBar').innerHTML = `<table class="tabela stack"><thead><tr><th>Barreira</th><th>O que quer dizer</th></tr></thead><tbody>${D.barreiras.map((b) => `<tr><td><b>${esc(b.nome)}</b></td><td>${md(b.desc)}</td></tr>`).join('')}</tbody></table>`;
+
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-ir]'); if (b) irPara(b.dataset.ir); });
+$('mapa').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b) return; $('fArq').value = $('fArq').value === b.dataset.a ? '' : b.dataset.a; desenhar(); $('busca').scrollIntoView({ block: 'start' }); });
+$('busca').addEventListener('input', desenhar);
+['fArq', 'fSit', 'fSis', 'fBar'].forEach((k) => $(k).addEventListener('change', desenhar));
+$('limpar').addEventListener('click', () => { $('busca').value = ''; ['fArq', 'fSit', 'fSis', 'fBar'].forEach((k) => ($(k).value = '')); desenhar(); });
+addEventListener('hashchange', () => { const id = location.hash.slice(1); if (ids.has(id)) irPara(id); });
+addEventListener('claude:export', (e) => e.detail.setRows('#lista', visiveis.map((r) => ({
+  Regra: r.id, Assunto: nomeArq[r.a], Parte: r.s, Texto: r.r, 'Situação': r.sit, 'No sistema novo': r.sis, Barreira: r.bar, 'Cita': r.cita.join(', '), 'Citada por': r.por.join(', '),
+}))));
+try {
+  const g = JSON.parse(localStorage.getItem('catalogo-regras-filtros') || 'null');
+  if (g) { $('busca').value = g.q || ''; $('fArq').value = g.fa || ''; $('fSit').value = g.fs || ''; $('fSis').value = g.fi || ''; $('fBar').value = g.fb || ''; }
+} catch (e) {}
+const h = location.hash.slice(1);
+if (ids.has(h)) irPara(h); else desenhar();
+}
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 A rodada de cotas do mês: participantes, cotas, coberturas, saldo acumulado e o memorial de cálculo.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0126_saida_do_voluntario_pjes.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0127_cota_zero_e_dia_sem_cota.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (6):** `oficiais_mes`, `oficiais_participante`, `oficiais_cota`, `oficiais_cobertura`, `oficiais_saldo`, `oficiais_memorial`.
 - **De outros blocos, só como caixa:** `alocacao`, `escala`, `militar`, `unidade`, `usuario`.
