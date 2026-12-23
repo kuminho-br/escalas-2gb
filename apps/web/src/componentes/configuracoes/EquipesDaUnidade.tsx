@@ -8,6 +8,7 @@ import { consultaEquipes } from '@/api/militares';
 import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { AlinhamentoDoCiclo } from '@/componentes/configuracoes/AlinhamentoDoCiclo';
+import { ServicosDosPapeis } from '@/componentes/configuracoes/ServicosDosPapeis';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
@@ -32,7 +33,7 @@ const GRUPOS: { tipo: Equipe['tipo']; titulo: string }[] = [
  * 6.98.1: o grupo do Pronto traz o tamanho do ciclo (regra da unidade) e o gestor desliga, só para a unidade, uma equipe do Pronto herdada.
  * `podeGerir`: gestor ou acima; `admin`: o administrador, que também renomeia as padrão.
  */
-export function EquipesDaUnidade({ unidadeId, podeGerir: podeGerirBruto, admin }: { unidadeId: string; podeGerir: boolean; admin: boolean }) {
+export function EquipesDaUnidade({ unidadeId, podeGerir: podeGerirBruto, admin, daRaiz = false }: { unidadeId: string; podeGerir: boolean; admin: boolean; /** a unidade de trabalho é a corporação (a raiz da árvore) */ daRaiz?: boolean }) {
   const queryClient = useQueryClient();
   // travadas por uma unidade de cima (6.98.2), as equipes só se leem aqui (o administrador nunca é travado)
   const travado = useTravadoPor(unidadeId, 'equipes') !== null;
@@ -100,6 +101,8 @@ export function EquipesDaUnidade({ unidadeId, podeGerir: podeGerirBruto, admin }
             <h3 className="border-b border-linha px-4 py-2.5 font-cond text-lg font-semibold">{titulo}</h3>
             {tipo === 'pronto' && regraDoCiclo && <CicloDoPronto unidadeId={unidadeId} regra={regraDoCiclo} podeMudar={podeGerir} ligadas={doProntoLigadas.filter((e) => e.ativa).length} />}
             {tipo === 'pronto' && <AlinhamentoDoCiclo unidadeId={unidadeId} podeMudar={podeGerir} />}
+            {tipo === 'pronto' && <ServicosDosPapeis unidadeId={unidadeId} papeis={['rodizio']} podeMudar={admin} daRaiz={daRaiz} />}
+            {tipo === 'adm' && <ServicosDosPapeis unidadeId={unidadeId} papeis={['administrativo', 'operacional']} podeMudar={admin} daRaiz={daRaiz} />}
             <ul className="divide-y divide-linha">
               {doTipo.map((e) => (
                 <Item key={e.id} equipe={e} podeMudar={podeMudar(e)} podeLigar={podeGerir && e.tipo === 'pronto' && e.herdada && !e.desligadaDeCima}

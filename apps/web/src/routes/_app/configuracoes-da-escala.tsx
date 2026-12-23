@@ -76,7 +76,7 @@ function ConfiguracoesDaEscala() {
         {comNivel && (
           <TabsContent value="equipes">
             <div className="grid gap-4">
-              <EquipesDaUnidade unidadeId={eu.unidade.id} podeGerir={ehGestorOuAdministrador(eu)} admin={ehAdministrador(eu)} />
+              <EquipesDaUnidade unidadeId={eu.unidade.id} podeGerir={ehGestorOuAdministrador(eu)} admin={ehAdministrador(eu)} daRaiz={eu.unidade.caminho.length === 1} />
               {/* 6.284: a função do adjunto de dia saiu das Instruções; é do gestor (a API só a abre a ele), na mesma aba do ciclo do Pronto */}
               {ehGestorOuAdministrador(eu) && <FuncaoDoAdjunto unidadeId={eu.unidade.id} />}
             </div>
