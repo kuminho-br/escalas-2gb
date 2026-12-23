@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Banco } from '../src/banco/banco.ts';
 import { argumentosDoLevantamento, gravarLevantamento, SAIDA_PADRAO } from '../src/heranca/executar.ts';
 import { emLeitura, levantarHeranca, levantarEmLeitura, type Levantamento } from '../src/heranca/levantamento.ts';
-import { relatorioDoLevantamento } from '../src/heranca/relatorio.ts';
+import { relatorioDoLevantamento, TABELA } from '../src/heranca/relatorio.ts';
 import { bancoComEspelho } from './apoio-api.ts';
 import { bancoDeTeste, inserir } from './banco-teste.ts';
 
@@ -53,6 +53,7 @@ beforeAll(async () => {
   const bioma1A = await turno(bioma1, 'A', '08:00', '20:00');
   const ordinario1 = await escala(sb1, 'Ordinário', { adapta_id: ordinario, adaptacao_desde: '2027-01-01' });
   const abt1 = await inserir(banco, 'guarnicao', { unidade_id: sb1, nome: 'ABT', adapta_id: abt, adaptacao_desde: '2027-03-01', adaptacao_ate: '2027-05-01' });
+  await inserir(banco, 'guarnicao_versao', { guarnicao_id: abt1, vigencia_desde: '2026-11-01', ativa: true });
   await banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [ordinario1, bioma1]);
   const plantao = await escala(sb1, 'Plantão');
   await banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [plantao, saldo1]);
@@ -66,7 +67,14 @@ beforeAll(async () => {
 
   // a 2ª SB: "Saldo" e "saldo " (o mesmo nome, só por maiúsculas e espaço) e uma unidade sem nada a levantar (a de fora, abaixo)
   await servico(sb2, 'Saldo', 'ordinario');
-  await servico(sb2, 'saldo ', 'ordinario');
+  await servico(sb2, 'saldo ', 'ordinario', { ativo: false });
+  // a escala e a guarnição adaptadas e desativadas (a guarnição pela versão vigente; a versão de um mês futuro ainda não conta)
+  const operacoes = await escala(cbmpe, 'Operações');
+  await escala(sb2, 'Operações', { adapta_id: operacoes, adaptacao_desde: '2027-01-01', ativa: false });
+  const resgate = await inserir(banco, 'guarnicao', { unidade_id: cbmpe, nome: 'Resgate' });
+  const resgate2 = await inserir(banco, 'guarnicao', { unidade_id: sb2, nome: 'Resgate', adapta_id: resgate, adaptacao_desde: '2027-01-01' });
+  await inserir(banco, 'guarnicao_versao', { guarnicao_id: resgate2, vigencia_desde: '2026-11-01', ativa: false });
+  await inserir(banco, 'guarnicao_versao', { guarnicao_id: resgate2, vigencia_desde: '2099-01-01', ativa: true });
   await servico(sb2, 'Praia', 'diaria');
   await servico(sb2, 'praia ', 'diaria');
 
@@ -85,6 +93,8 @@ describe('levantarHeranca: as cópias dos serviços fixos', () => {
     expect(l.copiasDosFixos.some((c) => c.unidade === 'CBMPE')).toBe(false);
     const da1 = doRotulo(l.copiasDosFixos, '1ª SB');
     expect(da1.map((c) => [c.servico, c.cotas, c.alocacoes, c.escalas, c.ativo])).toEqual([['JES', 2, 0, 0, true], ['Saldo', 0, 3, 1, true]]);
+    // a cópia desativada entra, marcada
+    expect(doRotulo(l.copiasDosFixos, '2ª SB').map((c) => [c.servico, c.ativo])).toEqual([['Saldo', true], ['saldo', false]]);
   });
 
   it('o turno de horário diferente do CBMPE vem marcado, com o horário de lá; o igual, não', () => {
@@ -96,7 +106,7 @@ describe('levantarHeranca: as cópias dos serviços fixos', () => {
   });
 
   it('a unidade sem cópia nenhuma nem adaptação não aparece em parte alguma; a 2ª SB, que só tem nomes repetidos, também não tem cópia com dados', () => {
-    expect(l.adaptacoes.every((a) => a.unidade === '1ª SB')).toBe(true);
+    expect(new Set(l.adaptacoes.map((a) => a.unidade))).toEqual(new Set(['1ª SB', '2ª SB']));
     expect(doRotulo(l.copiasDosFixos, '2º GB')).toEqual([]);
     expect(new Set([...l.copiasDosFixos, ...l.adaptacoes, ...l.nomesRepetidos].map((x) => x.unidade))).toEqual(new Set(['1ª SB', '2ª SB']));
   });
@@ -104,11 +114,16 @@ describe('levantarHeranca: as cópias dos serviços fixos', () => {
 
 describe('levantarHeranca: as adaptações', () => {
   it('serviço, escala e guarnição, com o original, a vigência e o uso; o desativado entra marcado', () => {
-    const porTipo = (t: string) => l.adaptacoes.find((a) => a.tipo === t)!;
+    const porTipo = (t: string) => l.adaptacoes.find((a) => a.tipo === t && a.unidade === '1ª SB')!;
     expect(porTipo('servico')).toMatchObject({ unidade: '1ª SB', nome: 'Bioma', original: 'Bioma', unidadeDoOriginal: 'CBMPE', desde: '2027-01-01', ate: null, uso: 5, ativo: false });
     expect(porTipo('escala')).toMatchObject({ unidade: '1ª SB', nome: 'Ordinário', original: 'Ordinário', desde: '2027-01-01', ate: null, uso: 5, ativo: true });
     expect(porTipo('guarnicao')).toMatchObject({ unidade: '1ª SB', nome: 'ABT', original: 'ABT', desde: '2027-03-01', ate: '2027-05-01', uso: 2, ativo: true });
-    expect(l.adaptacoes).toHaveLength(3);
+    expect(l.adaptacoes).toHaveLength(5);
+  });
+
+  it('a escala e a guarnição desativadas entram marcadas (a guarnição, pela versão vigente de hoje: a de mês futuro não conta)', () => {
+    expect(l.adaptacoes.find((a) => a.tipo === 'escala' && a.unidade === '2ª SB')).toMatchObject({ nome: 'Operações', ativo: false, uso: 0 });
+    expect(l.adaptacoes.find((a) => a.tipo === 'guarnicao' && a.unidade === '2ª SB')).toMatchObject({ nome: 'Resgate', ativo: false });
   });
 });
 
@@ -116,6 +131,7 @@ describe('levantarHeranca: os nomes repetidos na mesma linha', () => {
   const achar = (cadastro: string, unidade: string, nome: string) => l.nomesRepetidos.find((n) => n.cadastro === cadastro && n.unidade === unidade && n.nome.toLowerCase() === nome);
 
   it('"Saldo" e "saldo " na mesma unidade contam como repetidos (mesmo lower(btrim)), e mais o Saldo do CBMPE, que a unidade enxerga', () => {
+    // o desativado conta
     expect(achar('servico', '2ª SB', 'saldo')).toMatchObject({ quantos: 3, naUnidade: 2, acima: 1 });
   });
 
@@ -179,6 +195,8 @@ describe('levantarEmLeitura: só lê', () => {
     await levantarEmLeitura(banco);
     expect((await banco.query<{ n: number }>('select count(*)::int as n from auditoria')).rows[0]!.n).toBe(antes);
     await expect(levantarEmLeitura(banco, 'public; drop table servico')).rejects.toThrow(/esquema/i);
+    // o esquema que não existe não cai no real sem aviso
+    await expect(levantarEmLeitura(banco, 'laboratorio2')).rejects.toThrow(/não existe/);
   });
 
   it('levantarHeranca recebe uma Consulta qualquer (o banco inteiro serve) e devolve o mesmo levantamento', async () => {
@@ -207,12 +225,13 @@ describe('o relatório', () => {
 
   it('diz a cópia do fixo com o que está preso a ela e avisa do horário diferente, com os dois horários', () => {
     expect(texto()).toContain('Cópia do serviço Saldo na 1ª SB: 0 cotas, 3 alocações');
+    expect(texto()).toContain('Cópia do serviço saldo na 2ª SB: 0 cotas, 0 alocações, 0 escalas** (desativado)');
     expect(texto()).toContain('Cópia do serviço JES na 1ª SB: 2 cotas, 0 alocações');
     expect(texto()).toContain('horário diferente (B: 19:00–07:00 aqui, 20:00–08:00 no CBMPE)');
   });
 
   it('diz o nome repetido por maiúsculas e espaço, e o que repete o de cima', () => {
-    expect(texto()).toContain('Saldo aparece 3 vezes na 2ª SB');
+    expect(texto()).toContain('Saldo aparece 3 vezes na linha da 2ª SB (2 nela e 1 em unidade acima)');
     expect(texto()).toContain('Praia aparece 2 vezes na 2ª SB');
   });
 
@@ -232,8 +251,31 @@ describe('o relatório', () => {
     expect(t).not.toContain('100901-1');
   });
 
+  it('o relatório diz de onde leu, cita a unidade com a preposição certa e não lista tabela sem registro nem unidade sem nada', () => {
+    const t = texto();
+    expect(t).toContain('o banco real');
+    expect(t).toContain('Trava do serviço Bioma, no CBMPE, desde');
+    expect(t).not.toContain('2º GB');
+    const fusao = t.slice(t.indexOf('## O que cada fusão mudaria'));
+    expect(fusao).not.toMatch(/: 0$/m);
+    expect(fusao).toContain('alocações: 8');
+  });
+
+  it('toda tabela que o catálogo traz tem nome em português no relatório (nada de nome de tabela solto)', () => {
+    expect(l.reapontamentos.filter((r) => !(r.tabela in TABELA)).map((r) => r.tabela)).toEqual([]);
+  });
+
+  it('o fixo que também é adaptação aparece marcado nas duas seções', () => {
+    const fixoAdaptado: Levantamento = {
+      ...l, adaptacoes: [{ id: 'x', tipo: 'servico', unidade: '2ª SB', nome: 'Saldo', original: 'Saldo', unidadeDoOriginal: '2º GB', desde: '2027-01-01', ate: null, uso: 1, ativo: true }],
+      copiasDosFixos: [{ unidade: '2ª SB', servico: 'Saldo', id: 'x', ativo: true, cotas: 0, alocacoes: 1, escalas: 0, turnos: [] }], nomesRepetidos: [], travasDeItem: [], reapontamentos: [],
+    };
+    expect(relatorioDoLevantamento(fixoAdaptado)).toContain('é também uma adaptação');
+    expect(relatorioDoLevantamento(fixoAdaptado)).toContain('Original | Vigência');
+  });
+
   it('o levantamento sem nada devolve um relatório que diz que não há o que listar, sem seções vazias', () => {
-    const vazio: Levantamento = { geradoEm: '2026-12-22', copiasDosFixos: [], adaptacoes: [], nomesRepetidos: [], travasDeItem: [], reapontamentos: [] };
+    const vazio: Levantamento = { geradoEm: '2026-12-22', esquema: 'public', copiasDosFixos: [], adaptacoes: [], nomesRepetidos: [], travasDeItem: [], reapontamentos: [] };
     const t = relatorioDoLevantamento(vazio);
     expect(t).toContain('Nada a levantar');
     expect(t).not.toContain('## Cópias');

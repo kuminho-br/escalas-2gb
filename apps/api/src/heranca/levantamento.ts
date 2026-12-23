@@ -8,6 +8,7 @@ import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
 export type TurnoDaCopia = { letra: string; inicio: string; fim: string; igualAoDoCbmpe: boolean; noCbmpe: { inicio: string; fim: string } | null };
 export type CopiaDeFixo = { unidade: string; servico: string; id: string; ativo: boolean; cotas: number; alocacoes: number; escalas: number; turnos: TurnoDaCopia[] };
 export type Adaptacao = {
+  id: string;
   tipo: 'servico' | 'guarnicao' | 'escala';
   unidade: string;
   nome: string;
@@ -27,6 +28,8 @@ export type Reapontamento = { cadastro: 'servico' | 'escala' | 'guarnicao'; tabe
 export type Levantamento = {
   /** o dia da leitura (aaaa-mm-dd) */
   geradoEm: string;
+  /** o esquema lido: `public` (o banco real) ou `laboratorio` (o espelho) */
+  esquema: string;
   copiasDosFixos: CopiaDeFixo[];
   adaptacoes: Adaptacao[];
   nomesRepetidos: NomeRepetido[];
@@ -42,16 +45,18 @@ export async function emLeitura<T>(banco: Banco, esquema: string, fn: (tx: Consu
   if (!/^[a-z_][a-z0-9_]*$/.test(esquema)) throw new Error(`O esquema "${esquema}" não é um nome de esquema válido.`);
   return banco.transacao(async (tx) => {
     await tx.exec('set transaction read only');
+    // o esquema que não existe deixaria o `search_path` cair no `public` e o arquivo sairia com dados reais, sem aviso
+    if (!(await tx.query('select 1 from pg_namespace where nspname = $1', [esquema])).rows.length) throw new Error(`O esquema "${esquema}" não existe neste banco.`);
     await tx.exec(`set local search_path to ${esquema}, public`);
     return fn(tx);
   });
 }
 
 /** Lê tudo numa transação de leitura, no esquema dado. */
-export const levantarEmLeitura = (banco: Banco, esquema = 'public'): Promise<Levantamento> => emLeitura(banco, esquema, levantarHeranca);
+export const levantarEmLeitura = (banco: Banco, esquema = 'public'): Promise<Levantamento> => emLeitura(banco, esquema, (tx) => levantarHeranca(tx, esquema));
 
 /** O levantamento, sobre a consulta dada (que já enxerga o esquema certo). Uma leitura por parte; só `select`. */
-export async function levantarHeranca(c: Consulta): Promise<Levantamento> {
+export async function levantarHeranca(c: Consulta, esquema = 'public'): Promise<Levantamento> {
   const hoje = hojeRecife();
   const rotulo = await rotulosDoBanco(c, hoje, (await c.query<{ id: string }>('select id from unidade')).rows.map((r) => r.id));
   const de = (unidadeId: string) => rotulo.get(unidadeId) ?? unidadeId;
@@ -65,7 +70,7 @@ export async function levantarHeranca(c: Consulta): Promise<Levantamento> {
               (select count(distinct es.escala_id) from escala_servico es where es.servico_id = s.id)::int as escalas
          from servico s join unidade u on u.id = s.unidade_id
         where s.fixo and u.mae_id is not null
-        order by u.caminho, lower(btrim(s.nome)), s.id`,
+        order by u.caminho, lower(btrim(s.nome)), btrim(s.nome) collate "C", s.id`,
     )
   ).rows;
   const turnosDasCopias = new Map<string, TurnoDaCopia[]>();
@@ -108,13 +113,15 @@ export async function levantarHeranca(c: Consulta): Promise<Levantamento> {
          select x.id, 'guarnicao', x.unidade_id, btrim(x.nome), btrim(o.nome), o.unidade_id,
                 to_char(x.adaptacao_desde, 'YYYY-MM-DD'), to_char(x.adaptacao_ate, 'YYYY-MM-DD'),
                 (select count(*) from alocacao a where a.guarnicao_id = x.id)::int,
-                coalesce((select v.ativa from guarnicao_versao v where v.guarnicao_id = x.id order by v.vigencia_desde desc limit 1), true)
+                coalesce((select v.ativa from guarnicao_versao v where v.guarnicao_id = x.id and v.vigencia_desde <= $1::date order by v.vigencia_desde desc limit 1), false)
            from guarnicao x join guarnicao o on o.id = x.adapta_id where x.adapta_id is not null
        ) t order by t.tipo, t.desde, t.nome, t.id`,
+      // a guarnição vale pela versão vigente hoje, como a herança a lê; sem versão, não vale
+      [hoje],
     )
   ).rows;
   const adaptacoes: Adaptacao[] = adaptacoesBrutas.map((x) => ({
-    tipo: x.tipo, unidade: de(x.unidade_id), nome: x.nome, original: x.original, unidadeDoOriginal: de(x.unidade_original), desde: x.desde, ate: x.ate, uso: x.uso, ativo: x.ativo,
+    id: x.id, tipo: x.tipo, unidade: de(x.unidade_id), nome: x.nome, original: x.original, unidadeDoOriginal: de(x.unidade_original), desde: x.desde, ate: x.ate, uso: x.uso, ativo: x.ativo,
   }));
 
   // --- os nomes repetidos na mesma linha da árvore: na unidade e nas de cima (a comparação é a da herança de hoje, lower(btrim())); inativos e adaptações contam
@@ -170,5 +177,5 @@ export async function levantarHeranca(c: Consulta): Promise<Levantamento> {
     }
   }
 
-  return { geradoEm: hoje, copiasDosFixos, adaptacoes, nomesRepetidos, travasDeItem, reapontamentos };
+  return { geradoEm: hoje, esquema, copiasDosFixos, adaptacoes, nomesRepetidos, travasDeItem, reapontamentos };
 }
