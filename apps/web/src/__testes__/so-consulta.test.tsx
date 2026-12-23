@@ -241,14 +241,14 @@ describe('as cinco telas numa unidade só de consulta', () => {
     semBotaoDeAlterar();
   });
 
-  it('Cotas: a faixa aparece e a tabela vem sem a coluna dos botões; sem importar, copiar, adicionar, editar nem remover', async () => {
+  it('Cotas: a faixa aparece e a lista e o detalhe vêm sem os botões de mudar; sem importar, copiar, adicionar, editar nem remover', async () => {
     api();
     abrirEmConsulta('/cotas');
     expect(await screen.findByText(FAIXA_DE_CONSULTA)).toBeInTheDocument();
-    const tabela = await screen.findByRole('table');
-    expect(within(tabela).getByText('JES')).toBeInTheDocument();
-    expect(within(tabela).getByText('12 de 30')).toBeInTheDocument();
-    expect(within(tabela).getAllByRole('columnheader')).toHaveLength(4);
+    const jes = await screen.findByRole('button', { name: /^JES, prioridade 1, 12 de 30 escalados/ });
+    expect(jes).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'A cota de JES' })).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
     // o "Destino" é de quem grava (adicionar e copiar): na consulta não há destino
     expect(screen.queryByText(/^Destino:/)).toBeNull();
     semBotaoDeAlterar();
@@ -258,7 +258,7 @@ describe('as cinco telas numa unidade só de consulta', () => {
     api(CHEFE, { 'GET /api/unidades/u-2sb/cotas': { status: 200, corpo: [] } });
     abrirEmConsulta('/cotas');
     const vazio = (await screen.findByText(/Nenhuma cota em/)).closest('[data-vazio]') as HTMLElement;
-    expect(vazio.textContent).not.toMatch(/Adicionar cota|Copiar do mês anterior/);
+    expect(vazio.textContent).not.toMatch(/Adicionar cota|Copiar cotas de/);
   });
 
   it('Voluntariado: a faixa aparece e o mês do militar é só para ver (sem guia, atalhos, "Limpar" nem "Salvar")', async () => {
@@ -282,7 +282,7 @@ describe('as cinco telas numa unidade só de consulta', () => {
     // sem unidade escolhida, o chefe trabalha na DivOp (o nível de acesso dele)
     api(CHEFE, { 'GET /api/unidades/u-divop/cotas': { status: 200, corpo: COTAS } });
     abrir('/cotas');
-    await screen.findByRole('table');
+    await screen.findByRole('region', { name: 'A cota de JES' });
     expect(screen.queryByText(/^Só consulta:/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Adicionar cota' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Editar cota de JES' })).toBeInTheDocument();
