@@ -1,0 +1,462 @@
+// 6.301 (etapas 3 e 4 da migração da herança): as fusões no CBMPE e os nomes únicos.
+// `planejarFusoes` só LÊ: monta, a partir do banco e das decisões do usuário, o que se junta, o que o CBMPE toma para si e o que se renomeia.
+// `executarFusoes` grava o plano na transação que o chamador abriu; quem decide se a transação termina em `commit` ou em `rollback` (a prévia) é o script (`fundir-heranca.ts`).
+// Nenhuma unidade real é citada aqui: as decisões entram por arquivo.
+import type { Consulta } from '../banco/banco.ts';
+import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
+import { hojeRecife } from '../datas.ts';
+import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
+
+export const CADASTROS = ['servico', 'escala', 'guarnicao', 'funcao'] as const;
+export type Cadastro = (typeof CADASTROS)[number];
+
+/** `unidade` é o rótulo do relatório da 6.299. Sem `novoNome`, o item fica como está (é o caso da adaptação que o usuário mantém com o nome dela). */
+export type Decisoes = { mantem: { cadastro: Cadastro; unidade: string; nome: string; novoNome?: string }[] };
+type Mantem = Decisoes['mantem'][number];
+export type Fusao = {
+  cadastro: Cadastro;
+  de: { id: string; unidade: string; nome: string };
+  para: { id: string; unidade: string; nome: string };
+  motivo: 'copia_do_fixo' | 'nome_repetido' | 'subida' | 'parte_da_escala';
+};
+/** A tomada de posse pelo CBMPE (a raiz): a dona passa a ser a raiz, o id não muda. */
+export type Posse = { cadastro: Cadastro; id: string; nome: string; de: string; para: string };
+export type Renomeio = { cadastro: Cadastro; id: string; unidade: string; de: string; para: string };
+export type Plano = { fusoes: Fusao[]; posses: Posse[]; renomeios: Renomeio[]; naoAchados: Mantem[] };
+
+/** Lê e confere o arquivo de decisões (o JSON já lido). */
+export function lerDecisoes(bruto: unknown): Decisoes {
+  const erro = (m: string) => new Error(`Arquivo de decisões inválido: ${m}`);
+  if (!bruto || typeof bruto !== 'object' || !Array.isArray((bruto as { mantem?: unknown }).mantem)) throw erro('falta a lista "mantem".');
+  const mantem = (bruto as { mantem: unknown[] }).mantem.map((m, i) => {
+    const x = m as Partial<Mantem> | null;
+    if (!x || typeof x !== 'object') throw erro(`o item ${i + 1} de "mantem" não é um objeto.`);
+    if (!CADASTROS.includes(x.cadastro as Cadastro)) throw erro(`o item ${i + 1} de "mantem" tem cadastro inválido (use ${CADASTROS.join(', ')}).`);
+    if (typeof x.unidade !== 'string' || !x.unidade.trim()) throw erro(`o item ${i + 1} de "mantem" não tem "unidade".`);
+    if (typeof x.nome !== 'string' || !x.nome.trim()) throw erro(`o item ${i + 1} de "mantem" não tem "nome".`);
+    if (x.novoNome !== undefined && (typeof x.novoNome !== 'string' || !x.novoNome.trim())) throw erro(`o item ${i + 1} de "mantem" tem "novoNome" vazio.`);
+    return { cadastro: x.cadastro as Cadastro, unidade: x.unidade.trim(), nome: x.nome.trim(), ...(x.novoNome !== undefined ? { novoNome: x.novoNome.trim() } : {}) };
+  });
+  return { mantem };
+}
+
+type Item = { id: string; unidadeId: string; nome: string; chave: string; caminho: string; nivel: number; nasceu: string; fixo: boolean };
+const chaveDe = (nome: string) => nome.trim().toLowerCase();
+/** `a` é a mesma unidade de `b` ou está acima dela. */
+const acimaOuIgual = (a: { caminho: string }, b: { caminho: string }) => a.caminho === b.caminho || b.caminho.startsWith(`${a.caminho}.`);
+const naMesmaLinha = (a: { caminho: string }, b: { caminho: string }) => acimaOuIgual(a, b) || acimaOuIgual(b, a);
+/** O que sobra numa fusão: o item da unidade mais alta; no empate, o mais antigo (a primeira gravação na auditoria; sem ela, o mais antigo de todos); por fim o id, para o resultado não variar. */
+const sobreviveAntes = (a: Item, b: Item) => a.nivel - b.nivel || a.nasceu.localeCompare(b.nasceu) || a.id.localeCompare(b.id);
+const ORDEM_DO_PLANO: Cadastro[] = ['servico', 'escala', 'guarnicao', 'funcao'];
+
+/**
+ * O plano das fusões, só de leitura. As regras, nesta ordem:
+ *  1. a cópia de um serviço fixo se junta ao fixo de mesmo nome do CBMPE (`copia_do_fixo`);
+ *  2. em cada cadastro, todos os itens de um nome que se repete na linha de alguma unidade se juntam num só (os de `mantem` ficam de fora). O item que sobra vai para o CBMPE (tomada de posse),
+ *     que está acima de todos: por isso o item do mesmo nome de qualquer outra unidade também entra (`subida`, se não repetia na linha dele);
+ *  3. a escala que sobe leva consigo os serviços e as guarnições dos vínculos dela que são de unidades abaixo do CBMPE (`parte_da_escala` se já há um de mesmo nome lá em cima; senão, só a posse);
+ *  4. os itens de `mantem` com `novoNome` são renomeados.
+ */
+export async function planejarFusoes(c: Consulta, decisoes: Decisoes): Promise<Plano> {
+  const hoje = hojeRecife();
+  const idsUnidade = (await c.query<{ id: string }>('select id from unidade')).rows.map((r) => r.id);
+  const rotulo = await rotulosDoBanco(c, hoje, idsUnidade);
+  const de = (id: string) => rotulo.get(id) ?? '(unidade sem rótulo)';
+  const { id: raiz, caminho: caminhoDaRaiz } = (await c.query<{ id: string; caminho: string }>('select id, caminho::text as caminho from unidade where mae_id is null')).rows[0]!;
+
+  const itens = {} as Record<Cadastro, Item[]>;
+  for (const cad of CADASTROS) {
+    const { rows } = await c.query<{ id: string; unidade_id: string; nome: string; caminho: string; nivel: number; nasceu: string; fixo: boolean }>(
+      `select t.id, t.unidade_id, btrim(t.nome) as nome, u.caminho::text as caminho, nlevel(u.caminho)::int as nivel,
+              coalesce((select min(a.em) from auditoria a where a.tabela = $1 and a.registro_id = t.id::text and a.acao = 'insert')::text, '') as nasceu,
+              ${cad === 'servico' ? 't.fixo' : 'false'} as fixo
+         from ${cad} t join unidade u on u.id = t.unidade_id order by u.caminho, t.id`,
+      [cad],
+    );
+    itens[cad] = rows.map((r) => ({ id: r.id, unidadeId: r.unidade_id, nome: r.nome, chave: chaveDe(r.nome), caminho: r.caminho, nivel: r.nivel, nasceu: r.nasceu, fixo: r.fixo }));
+  }
+
+  // as decisões "mantém": o item é o da unidade e do nome dados (a grafia exata, se for a única; senão, pelo nome sem maiúsculas)
+  const mantidos = new Set<string>();
+  const aRenomear: { cadastro: Cadastro; item: Item; novoNome: string }[] = [];
+  const naoAchados: Mantem[] = [];
+  for (const m of decisoes.mantem) {
+    const candidatos = itens[m.cadastro].filter((i) => de(i.unidadeId) === m.unidade && i.chave === chaveDe(m.nome));
+    const exatos = candidatos.filter((i) => i.nome === m.nome.trim());
+    const achado = exatos.length === 1 ? exatos[0] : candidatos.length === 1 ? candidatos[0] : undefined;
+    if (!achado) {
+      naoAchados.push(m);
+      continue;
+    }
+    mantidos.add(`${m.cadastro}:${achado.id}`);
+    if (m.novoNome) aRenomear.push({ cadastro: m.cadastro, item: achado, novoNome: m.novoNome });
+  }
+
+  const forcados: Record<Cadastro, Set<string>> = { servico: new Set(), escala: new Set(), guarnicao: new Set(), funcao: new Set() };
+  /** quem muda de lugar: o id vai para a raiz */
+  const sobemParaARaiz: Record<Cadastro, Set<string>> = { servico: new Set(), escala: new Set(), guarnicao: new Set(), funcao: new Set() };
+  const fusoes: Fusao[] = [];
+  const posses: Posse[] = [];
+  const nomeDe = (i: Item) => ({ id: i.id, unidade: de(i.unidadeId), nome: i.nome });
+
+  const processar = (cad: Cadastro) => {
+    const candidatos = itens[cad].filter((i) => !mantidos.has(`${cad}:${i.id}`));
+    const porChave = new Map<string, Item[]>();
+    for (const i of candidatos) porChave.set(i.chave, [...(porChave.get(i.chave) ?? []), i]);
+    const sobrevivente = [] as Item[];
+    for (const grupo of porChave.values()) {
+      const forca = grupo.some((i) => forcados[cad].has(i.id) && i.unidadeId !== raiz);
+      const repete = grupo.some((a, ia) => grupo.some((b, ib) => ia < ib && naMesmaLinha(a, b)));
+      if (grupo.length === 1) {
+        if (forca) sobrevivente.push(grupo[0]!);
+        continue;
+      }
+      if (!repete && !forca) continue;
+      const ordenado = [...grupo].sort(sobreviveAntes);
+      const fica = ordenado[0]!;
+      sobrevivente.push(fica);
+      for (const x of ordenado.slice(1)) {
+        const motivo: Fusao['motivo'] =
+          cad === 'servico' && x.fixo && x.unidadeId !== raiz && fica.fixo && fica.unidadeId === raiz ? 'copia_do_fixo'
+          : forcados[cad].has(x.id) ? 'parte_da_escala'
+          : grupo.some((o) => o.id !== x.id && naMesmaLinha(o, x)) ? 'nome_repetido'
+          : 'subida';
+        fusoes.push({ cadastro: cad, de: nomeDe(x), para: nomeDe(fica), motivo });
+      }
+    }
+    for (const fica of sobrevivente) {
+      sobemParaARaiz[cad].add(fica.id);
+      if (fica.unidadeId !== raiz) posses.push({ cadastro: cad, id: fica.id, nome: fica.nome, de: de(fica.unidadeId), para: de(raiz) });
+    }
+  };
+
+  // as escalas primeiro: a que sobe leva as partes dela
+  processar('escala');
+  const escalasQueSobem = posses.filter((p) => p.cadastro === 'escala').map((p) => p.id);
+  if (escalasQueSobem.length) {
+    const { rows } = await c.query<{ cadastro: Cadastro; id: string }>(
+      `select 'servico' as cadastro, es.servico_id as id from escala_servico es where es.escala_id = any($1::uuid[])
+       union
+       select 'guarnicao', eg.guarnicao_id from escala_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id where v.escala_id = any($1::uuid[])`,
+      [escalasQueSobem],
+    );
+    for (const r of rows) {
+      const item = itens[r.cadastro].find((i) => i.id === r.id);
+      if (item && item.unidadeId !== raiz && !mantidos.has(`${r.cadastro}:${r.id}`)) forcados[r.cadastro].add(r.id);
+    }
+  }
+  processar('servico');
+  processar('guarnicao');
+  processar('funcao');
+
+  // os nomes trocados: onde cada item fica depois das fusões e das posses (quem sobe fica na raiz), para saber se o nome novo ainda se repete na linha
+  const fundidos = new Set(fusoes.map((f) => f.de.id));
+  const renomeios: Renomeio[] = [];
+  const lotacao = await rotuloDaLotacao(c, aRenomear.map((r) => r.item.unidadeId), hoje);
+  for (const r of aRenomear) {
+    const depois = itens[r.cadastro]
+      .filter((i) => i.id !== r.item.id && !fundidos.has(i.id))
+      .map((i) => (sobemParaARaiz[r.cadastro].has(i.id) ? { ...i, caminho: caminhoDaRaiz } : i));
+    const repete = (nome: string) => depois.some((i) => i.chave === chaveDe(nome) && naMesmaLinha(i, r.item));
+    const sufixo = (lotacao.get(r.item.unidadeId) ?? de(r.item.unidadeId)).replace(/\s+/g, '');
+    const para = repete(r.novoNome) ? `${r.novoNome} ${sufixo}` : r.novoNome;
+    renomeios.push({ cadastro: r.cadastro, id: r.item.id, unidade: de(r.item.unidadeId), de: r.item.nome, para });
+  }
+
+  const porCadastro = (a: Cadastro, b: Cadastro) => ORDEM_DO_PLANO.indexOf(a) - ORDEM_DO_PLANO.indexOf(b);
+  fusoes.sort((a, b) => porCadastro(a.cadastro, b.cadastro) || a.de.unidade.localeCompare(b.de.unidade) || a.de.nome.localeCompare(b.de.nome) || a.de.id.localeCompare(b.de.id));
+  posses.sort((a, b) => porCadastro(a.cadastro, b.cadastro) || a.de.localeCompare(b.de) || a.nome.localeCompare(b.nome) || a.id.localeCompare(b.id));
+  renomeios.sort((a, b) => porCadastro(a.cadastro, b.cadastro) || a.unidade.localeCompare(b.unidade) || a.de.localeCompare(b.de));
+  return { fusoes, posses, renomeios, naoAchados };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// A execução
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+export type Contagem = { cadastro: string; tabela: string; registros: number };
+export type Recusa = { item: string; tabela: string; motivo: string };
+export type DeixaDeEstar = { escala: string; unidade: string; tipo: 'serviço' | 'guarnição'; item: string };
+export type Execucao = { reapontados: Contagem[]; apagados: Contagem[]; recusas: Recusa[]; deixaDeEstar: DeixaDeEstar[]; papeisIguaisAoDeCima: number };
+
+const aspas = (nome: string) => `"${nome.replace(/"/g, '""')}"`;
+/** Os vínculos: a linha que ficaria repetida no item que sobra é apagada, porque o vínculo já existe lá. */
+const VINCULOS = new Set(['escala_servico', 'escala_guarnicao', 'composicao', 'guarnicao_funcao_ese', 'alocacao_acumulo', 'alocacao_acumulo_retirado', 'funcao_padrao_acumulo']);
+/** Na fusão de uma escala, vale a configuração do item que sobra: estas tabelas do item fundido são apagadas, e não reapontadas. */
+const CONFIGURACAO_DA_ESCALA = ['escala_guarnicao', 'escala_vinculo_versao', 'escala_servico', 'ordem_escala_versao'];
+/** O serviço antes da escala: a fusão do serviço leva o vínculo dele para a escala fundida, e só então a alocação passa para a escala que sobra (o gatilho da alocação exige o serviço na escala). */
+const ORDEM_DA_EXECUCAO: Cadastro[] = ['servico', 'escala', 'guarnicao', 'funcao'];
+/** Tabelas de vínculo que têm valores: a linha repetida só é apagada se os valores forem os mesmos; se forem diferentes, a fusão recusa (a chave do par e as colunas de valor). */
+const COM_VALORES: Record<string, { chave: string[]; valores: string[] }> = {
+  composicao: { chave: ['guarnicao_versao_id', 'funcao_id'], valores: ['minimo', 'maximo', 'cnh_exigida'] },
+  guarnicao_funcao_ese: { chave: ['guarnicao_id', 'funcao_id'], valores: ['ese_funcao_id'] },
+};
+
+const unico = (e: unknown) => {
+  const x = e as { code?: string; message?: string };
+  return x.code === '23505' || x.code === '23P01' || /duplicate key|unique constraint/i.test(x.message ?? '');
+};
+const primeiraLinha = (e: unknown) => ((e as Error).message ?? String(e)).split('\n')[0]!.trim();
+const mesBr = (d: string) => `${d.slice(5, 7)}/${d.slice(0, 4)}`;
+
+type Local = { reap: Map<string, number>; apag: Map<string, number>; recusas: Recusa[]; deixaDeEstar: DeixaDeEstar[] };
+const somar = (m: Map<string, number>, cadastro: string, tabela: string, n: number) => {
+  if (n > 0) m.set(`${cadastro}|${tabela}`, (m.get(`${cadastro}|${tabela}`) ?? 0) + n);
+};
+
+/** Roda `fn` num ponto de salvamento: se falhar, desfaz só ele e devolve o erro (a transação continua utilizável). */
+let pontos = 0;
+async function tentar(c: Consulta, fn: () => Promise<void>): Promise<Error | null> {
+  const ponto = `fusao_${++pontos}`;
+  await c.exec(`savepoint ${ponto}`);
+  try {
+    await fn();
+    await c.exec(`release savepoint ${ponto}`);
+    return null;
+  } catch (e) {
+    await c.exec(`rollback to savepoint ${ponto}`);
+    await c.exec(`release savepoint ${ponto}`);
+    return e as Error;
+  }
+}
+
+type Chave = { tabela: string; coluna: string };
+/** As chaves estrangeiras de uma coluna só para `tabela`, vindas do catálogo do banco (nenhuma lista à mão); a própria `adapta_id` fica de fora. */
+async function chavesPara(c: Consulta, tabela: string): Promise<Chave[]> {
+  const { rows } = await c.query<Chave>(
+    `select (select relname from pg_class where oid = k.conrelid) as tabela, a.attname as coluna
+       from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
+      where k.contype = 'f' and array_length(k.conkey, 1) = 1 and k.confrelid = to_regclass($1) and k.conrelid <> k.confrelid
+      order by 1, 2`,
+    [tabela],
+  );
+  return rows;
+}
+
+export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 'posses' | 'renomeios'>): Promise<Execucao> {
+  const reap = new Map<string, number>();
+  const apag = new Map<string, number>();
+  const recusas: Recusa[] = [];
+  const deixaDeEstar: DeixaDeEstar[] = [];
+
+  const chaves = {} as Record<Cadastro, Chave[]>;
+  for (const cad of CADASTROS) chaves[cad] = await chavesPara(c, cad);
+  const chavesDoTurno = await chavesPara(c, 'turno');
+
+  /** Reaponta `tabela.coluna` de `de` para `para`. O vínculo repetido é apagado; qualquer outro conflito vira recusa. */
+  async function reapontar(l: Local, cadastro: Cadastro, item: string, tabela: string, coluna: string, de: string, para: string, extra = ''): Promise<void> {
+    let feitos = 0;
+    const erro = await tentar(c, async () => {
+      feitos = (await c.query(`update ${aspas(tabela)} set ${aspas(coluna)} = $1 where ${aspas(coluna)} = $2${extra} returning 1`, [para, de])).rows.length;
+    });
+    if (!erro) return somar(l.reap, cadastro, tabela, feitos);
+    if (!(unico(erro) && VINCULOS.has(tabela))) {
+      l.recusas.push({ item, tabela, motivo: unico(erro) ? 'o item que sobra já tem um registro no mesmo lugar, e não há regra para juntar os dois' : primeiraLinha(erro) });
+      return;
+    }
+    // linha a linha: a que ficaria repetida é apagada
+    const { rows } = await c.query<{ pos: string }>(`select ctid::text as pos from ${aspas(tabela)} where ${aspas(coluna)} = $1${extra}`, [de]);
+    for (const { pos } of rows) {
+      let moveu = false;
+      const e2 = await tentar(c, async () => {
+        await c.query(`update ${aspas(tabela)} set ${aspas(coluna)} = $1 where ctid = $2::tid`, [para, pos]);
+        moveu = true;
+      });
+      if (!e2) somar(l.reap, cadastro, tabela, moveu ? 1 : 0);
+      else if (unico(e2)) {
+        const regra = COM_VALORES[tabela];
+        if (regra) {
+          const outras = regra.chave.filter((k) => k !== coluna);
+          const sql = `select (${regra.valores.map((v) => `a.${aspas(v)}`).join(', ')}) is not distinct from (${regra.valores.map((v) => `b.${aspas(v)}`).join(', ')}) as igual
+                         from ${aspas(tabela)} a join ${aspas(tabela)} b on b.ctid <> a.ctid and b.${aspas(coluna)} = $2${outras.map((k) => ` and b.${aspas(k)} = a.${aspas(k)}`).join('')} where a.ctid = $1::tid`;
+          const twin = (await c.query<{ igual: boolean }>(sql, [pos, para])).rows[0];
+          if (!twin?.igual) {
+            l.recusas.push({ item, tabela, motivo: 'o item que sobra já tem um registro no mesmo lugar, mas com valores diferentes, e a fusão não escolhe por você' });
+            continue;
+          }
+        }
+        await c.query(`delete from ${aspas(tabela)} where ctid = $1::tid`, [pos]);
+        somar(l.apag, cadastro, tabela, 1);
+      } else l.recusas.push({ item, tabela, motivo: primeiraLinha(e2) });
+    }
+  }
+
+  const apagarDoItem = async (l: Local, cadastro: Cadastro, item: string, tabela: string, sql: string, params: unknown[]) => {
+    let n = 0;
+    const erro = await tentar(c, async () => {
+      n = (await c.query(`${sql} returning 1`, params)).rows.length;
+    });
+    if (erro) l.recusas.push({ item, tabela, motivo: primeiraLinha(erro) });
+    else somar(l.apag, cadastro, tabela, n);
+  };
+
+  async function fundir(f: Fusao): Promise<void> {
+    const cad = f.cadastro;
+    const item = `${f.de.nome} (${f.de.unidade})`;
+    const l: Local = { reap: new Map(), apag: new Map(), recusas: [], deixaDeEstar: [] };
+    const ponto = `item_${++pontos}`;
+    await c.exec(`savepoint ${ponto}`);
+    const pular = new Set<string>();
+
+    if (cad === 'escala') {
+      // o que o item fundido tinha na escala e o que sobra não tem: deixa de estar nela
+      const servicos = (
+        await c.query<{ nome: string; unidade: string }>(
+          `select btrim(s.nome) as nome, s.unidade_id::text as unidade from escala_servico es join servico s on s.id = es.servico_id
+            where es.escala_id = $1 and es.servico_id not in (select servico_id from escala_servico where escala_id = $2) order by es.ordem`,
+          [f.de.id, f.para.id],
+        )
+      ).rows;
+      const guarnicoes = (
+        await c.query<{ nome: string; unidade: string }>(
+          `select distinct btrim(g.nome) as nome, g.unidade_id::text as unidade from escala_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id join guarnicao g on g.id = eg.guarnicao_id
+            where v.escala_id = $1 and eg.guarnicao_id not in (select eg2.guarnicao_id from escala_guarnicao eg2 join escala_vinculo_versao v2 on v2.id = eg2.versao_id where v2.escala_id = $2) order by 1`,
+          [f.de.id, f.para.id],
+        )
+      ).rows;
+      for (const s of servicos) l.deixaDeEstar.push({ escala: `${f.de.nome} (${f.de.unidade})`, unidade: f.de.unidade, tipo: 'serviço', item: s.nome });
+      for (const g of guarnicoes) l.deixaDeEstar.push({ escala: `${f.de.nome} (${f.de.unidade})`, unidade: f.de.unidade, tipo: 'guarnição', item: g.nome });
+      await apagarDoItem(l, cad, item, 'escala_guarnicao', 'delete from escala_guarnicao where versao_id in (select id from escala_vinculo_versao where escala_id = $1)', [f.de.id]);
+      await apagarDoItem(l, cad, item, 'escala_vinculo_versao', 'delete from escala_vinculo_versao where escala_id = $1', [f.de.id]);
+      await apagarDoItem(l, cad, item, 'escala_servico', 'delete from escala_servico where escala_id = $1', [f.de.id]);
+      await apagarDoItem(l, cad, item, 'ordem_escala_versao', 'delete from ordem_escala_versao where escala_id = $1', [f.de.id]);
+      for (const t of CONFIGURACAO_DA_ESCALA) pular.add(t);
+      // `funcao_padrao_acumulo` aponta para a escala só pela chave composta da `funcao_padrao`: as linhas dela saem, a `funcao_padrao` muda de escala e as linhas voltam (spec, seção 9, etapa 3)
+      pular.add('funcao_padrao');
+      await c.exec('create temp table if not exists fusao_acumulos on commit drop as select * from funcao_padrao_acumulo with no data');
+      await c.exec('truncate fusao_acumulos');
+      await c.query('insert into fusao_acumulos select * from funcao_padrao_acumulo where escala_id = $1', [f.de.id]);
+      await c.query('delete from funcao_padrao_acumulo where escala_id = $1', [f.de.id]);
+      await reapontar(l, cad, item, 'funcao_padrao', 'escala_id', f.de.id, f.para.id);
+      await c.query('update fusao_acumulos set escala_id = $1', [f.para.id]);
+      const volta = await tentar(c, async () => {
+        const n = (await c.query('insert into funcao_padrao_acumulo select * from fusao_acumulos returning 1')).rows.length;
+        somar(l.reap, cad, 'funcao_padrao_acumulo', n);
+      });
+      if (volta) l.recusas.push({ item, tabela: 'funcao_padrao_acumulo', motivo: primeiraLinha(volta) });
+    }
+
+    if (cad === 'servico') {
+      // o vínculo com a escala vem primeiro: o gatilho da alocação só aceita o serviço que faz parte da escala
+      await reapontar(l, cad, item, 'escala_servico', 'servico_id', f.de.id, f.para.id);
+      pular.add('escala_servico');
+      // o turno do item fundido passa para o turno de mesma letra do que sobra, e só se o horário for o mesmo (a fusão não muda o horário do passado)
+      const turnos = (
+        await c.query<{ id: string; letra: string; inicio: string; fim: string; novo: string | null; n_inicio: string | null; n_fim: string | null }>(
+          `select t.id, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, n.id as novo, to_char(n.inicio, 'HH24:MI') as n_inicio, to_char(n.fim, 'HH24:MI') as n_fim
+             from turno t left join turno n on n.servico_id = $2 and n.letra = t.letra where t.servico_id = $1 order by t.letra`,
+          [f.de.id, f.para.id],
+        )
+      ).rows;
+      const turnoOk = new Map<string, string>();
+      for (const t of turnos) {
+        if (!t.novo) l.recusas.push({ item, tabela: 'turno', motivo: `o turno ${t.letra} não existe no serviço que sobra` });
+        else if (t.inicio !== t.n_inicio || t.fim !== t.n_fim) l.recusas.push({ item, tabela: 'turno', motivo: `o turno ${t.letra} tem outro horário (${t.inicio}–${t.fim} aqui, ${t.n_inicio}–${t.n_fim} no que sobra)` });
+        else turnoOk.set(t.id, t.novo);
+      }
+      // as cotas do mesmo mês na seção: a fusão recusa e mostra os dois números, sem somar
+      const cotas = (
+        await c.query<{ mes: string; nesta: number; nele: number }>(
+          `select to_char(a.mes, 'YYYY-MM-DD') as mes, a.quantidade as nesta, b.quantidade as nele from cota a join cota b on b.servico_id = $2 and b.unidade_id = a.unidade_id and b.mes = a.mes where a.servico_id = $1 order by a.mes`,
+          [f.de.id, f.para.id],
+        )
+      ).rows;
+      for (const k of cotas) l.recusas.push({ item, tabela: 'cota', motivo: `a seção tem cota em ${mesBr(k.mes)} nos dois serviços: ${k.nesta} neste e ${k.nele} no que sobra` });
+      if (!l.recusas.length) {
+        // as tabelas que têm serviço e turno juntos (alocação, remoção, permuta) mudam os dois na mesma instrução, para o gatilho enxergar o par coerente
+        const doServico = chaves.servico;
+        for (const ct of chavesDoTurno) {
+          const cs = doServico.find((s) => s.tabela === ct.tabela);
+          if (!cs) continue;
+          for (const [antigo, novo] of turnoOk) {
+            let feitos = 0;
+            const erro = await tentar(c, async () => {
+              feitos = (await c.query(`update ${aspas(ct.tabela)} set ${aspas(cs.coluna)} = $1, ${aspas(ct.coluna)} = $2 where ${aspas(cs.coluna)} = $3 and ${aspas(ct.coluna)} = $4 returning 1`, [f.para.id, novo, f.de.id, antigo])).rows.length;
+            });
+            if (erro) l.recusas.push({ item, tabela: ct.tabela, motivo: unico(erro) ? 'o item que sobra já tem um registro no mesmo lugar, e não há regra para juntar os dois' : primeiraLinha(erro) });
+            else somar(l.reap, cad, ct.tabela, feitos);
+          }
+        }
+        // o que sobrar apontando para algum turno do fundido (tabela sem serviço) segue o turno
+        for (const ct of chavesDoTurno) {
+          if (doServico.some((s) => s.tabela === ct.tabela)) continue;
+          for (const [antigo, novo] of turnoOk) await reapontar(l, cad, item, ct.tabela, ct.coluna, antigo, novo);
+        }
+        await apagarDoItem(l, cad, item, 'turno', 'delete from turno where servico_id = $1', [f.de.id]);
+      }
+      pular.add('turno');
+    }
+
+    if (cad === 'guarnicao') {
+      // vale a configuração do item que sobra: as versões da guarnição fundida (e a composição delas) saem
+      await apagarDoItem(l, cad, item, 'composicao', 'delete from composicao where guarnicao_versao_id in (select id from guarnicao_versao where guarnicao_id = $1)', [f.de.id]);
+      await apagarDoItem(l, cad, item, 'guarnicao_versao', 'delete from guarnicao_versao where guarnicao_id = $1', [f.de.id]);
+      pular.add('guarnicao_versao');
+    }
+
+    if (!l.recusas.length) {
+      for (const k of chaves[cad]) {
+        if (pular.has(k.tabela)) continue;
+        await reapontar(l, cad, item, k.tabela, k.coluna, f.de.id, f.para.id);
+      }
+      // quem era adaptação do fundido passa a ser do que sobra; o que sobra nunca é adaptação dele mesmo (só serviço, escala e guarnição têm `adapta_id`)
+      if (cad !== 'funcao') {
+        const e1 = await tentar(c, async () => {
+          await c.query(`update ${cad} set adapta_id = null where id = $1 and adapta_id = $2`, [f.para.id, f.de.id]);
+          await c.query(`update ${cad} set adapta_id = $1 where adapta_id = $2`, [f.para.id, f.de.id]);
+        });
+        if (e1) l.recusas.push({ item, tabela: cad, motivo: primeiraLinha(e1) });
+      }
+    }
+    if (!l.recusas.length) {
+      const e3 = await tentar(c, async () => {
+        await c.query(`delete from ${cad} where id = $1`, [f.de.id]);
+      });
+      if (e3) l.recusas.push({ item, tabela: cad, motivo: `não saiu: ${primeiraLinha(e3)}` });
+    }
+
+    if (l.recusas.length) await c.exec(`rollback to savepoint ${ponto}`);
+    await c.exec(`release savepoint ${ponto}`);
+    if (!l.recusas.length) {
+      for (const [k, n] of l.reap) reap.set(k, (reap.get(k) ?? 0) + n);
+      for (const [k, n] of l.apag) apag.set(k, (apag.get(k) ?? 0) + n);
+    }
+    recusas.push(...l.recusas);
+    // o que deixaria de estar só vale se a fusão foi feita
+    if (!l.recusas.length) deixaDeEstar.push(...l.deixaDeEstar);
+  }
+
+  for (const cad of ORDEM_DA_EXECUCAO) for (const f of plano.fusoes.filter((x) => x.cadastro === cad)) await fundir(f);
+
+  // as posses: a dona passa a ser a raiz (o nome já não repete lá: o que tinha o mesmo nome foi fundido)
+  const raiz = (await c.query<{ id: string }>('select id from unidade where mae_id is null')).rows[0]!.id;
+  for (const p of plano.posses) {
+    const erro = await tentar(c, async () => {
+      await c.query(`update ${p.cadastro} set unidade_id = $1 where id = $2`, [raiz, p.id]);
+    });
+    if (erro) recusas.push({ item: `${p.nome} (${p.de})`, tabela: p.cadastro, motivo: `a posse não passou: ${primeiraLinha(erro)}` });
+  }
+  for (const r of plano.renomeios) {
+    const erro = await tentar(c, async () => {
+      await c.query(`update ${r.cadastro} set nome = $1 where id = $2`, [r.para, r.id]);
+    });
+    if (erro) recusas.push({ item: `${r.de} (${r.unidade})`, tabela: r.cadastro, motivo: `o nome não mudou: ${primeiraLinha(erro)}` });
+  }
+
+  // a 0128 (6.300), se já existe (o gatilho `servico_registra_papel` dela só dispara ao criar serviço ou mudar o nome; a fusão não cria serviço, e o nome novo de um serviço mantido nunca é o de um papel, porque ele repetiria o do CBMPE): a linha que ficou igual à da unidade de cima sai (a tabela só guarda onde o resultado difere do de cima)
+  let papeisIguaisAoDeCima = 0;
+  if ((await c.query("select to_regclass('servico_do_papel') as t")).rows[0]!.t !== null) {
+    papeisIguaisAoDeCima = (
+      await c.query(
+        `delete from servico_do_papel p using unidade up
+          where up.id = p.unidade_id
+            and (select q.servico_id from servico_do_papel q join unidade uq on uq.id = q.unidade_id
+                  where q.papel = p.papel and uq.caminho @> up.caminho and uq.id <> up.id order by nlevel(uq.caminho) desc limit 1) = p.servico_id
+         returning 1`,
+      )
+    ).rows.length;
+  }
+
+  const lista = (m: Map<string, number>): Contagem[] => [...m].map(([k, registros]) => ({ cadastro: k.split('|')[0]!, tabela: k.split('|')[1]!, registros })).sort((a, b) => a.cadastro.localeCompare(b.cadastro) || a.tabela.localeCompare(b.tabela));
+  return { reapontados: lista(reap), apagados: lista(apag), recusas, deixaDeEstar, papeisIguaisAoDeCima };
+}

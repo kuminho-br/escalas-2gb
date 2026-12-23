@@ -1,0 +1,570 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Banco, Consulta } from '../src/banco/banco.ts';
+import { argumentosDasFusoes, fundirNoBanco, gravarFusoes } from '../src/heranca/executar.ts';
+import { executarFusoes, lerDecisoes, planejarFusoes, type Decisoes, type Plano } from '../src/heranca/fusoes.ts';
+import { bancoComEspelho } from './apoio-api.ts';
+import { bancoDeTeste, inserir } from './banco-teste.ts';
+
+// 6.301 (etapas 3 e 4 da herança): o plano das fusões e a execução. Árvore fictícia sobre a carga base: CBMPE (raiz) > 2º GB > 1ª SB, 2ª SB, 3ª SB e 5ª SB; e a DIM, de outro ramo.
+// Nomes e matrículas fictícios (100xxxx).
+let banco: Banco;
+let raiz: string, gb: string, sb1: string, sb2: string, sb3: string, sb5: string, spe: string;
+let militar: string;
+const bancos: Banco[] = [];
+const id = async (sql: string, p: unknown[] = []) => (await banco.query<{ id: string }>(sql, p)).rows[0]!.id;
+const servico = (unidade: string, nome: string, tipo: string, extra: Record<string, unknown> = {}) => inserir(banco, 'servico', { unidade_id: unidade, nome, tipo, cor: '#2F8F5B', ...extra });
+const turno = (servicoId: string, letra: string, inicio: string, fim: string) => inserir(banco, 'turno', { servico_id: servicoId, letra, inicio, fim });
+const escala = (unidade: string, nome: string, extra: Record<string, unknown> = {}) => inserir(banco, 'escala', { unidade_id: unidade, nome, titulo: nome.toUpperCase(), militares_doc: 'todos', dias_doc: 'todos', ...extra });
+const guarnicao = (unidade: string, nome: string, extra: Record<string, unknown> = {}) => inserir(banco, 'guarnicao', { unidade_id: unidade, nome, ...extra });
+const funcao = (unidade: string, nome: string) => inserir(banco, 'funcao', { unidade_id: unidade, nome });
+const versaoDaGuarnicao = (guarnicaoId: string, desde = '2026-11-01') => inserir(banco, 'guarnicao_versao', { guarnicao_id: guarnicaoId, vigencia_desde: desde, ativa: true });
+const compor = (versao: string, funcaoId: string) => inserir(banco, 'composicao', { guarnicao_versao_id: versao, funcao_id: funcaoId, minimo: 1, ordem: 1 });
+/** o vínculo da escala com um serviço e com uma guarnição (a versão de vínculos desde 2026-11) */
+const vincular = async (escalaId: string, servicoId: string | null, guarnicaoId: string | null, ordem = 1) => {
+  if (servicoId) await banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, $3)', [escalaId, servicoId, ordem]);
+  if (guarnicaoId) {
+    const versao = (await banco.query<{ id: string }>('select id from escala_vinculo_versao where escala_id = $1', [escalaId])).rows[0]?.id ?? (await inserir(banco, 'escala_vinculo_versao', { escala_id: escalaId, vigencia_desde: '2026-11-01' }));
+    await inserir(banco, 'escala_guarnicao', { versao_id: versao, guarnicao_id: guarnicaoId, inicio: '08:00', fim: '20:00' });
+  }
+};
+const alocar = (escalaId: string, unidade: string, servicoId: string, turnoId: string, dia: string, guarnicaoId: string | null = null, funcaoId: string | null = null) =>
+  inserir(banco, 'alocacao', { militar_id: militar, escala_id: escalaId, unidade_id: unidade, servico_id: servicoId, turno_id: turnoId, data: dia, guarnicao_id: guarnicaoId, funcao_id: funcaoId, origem: 'manual' });
+const conta = async (tabela: string, where = 'true', p: unknown[] = []) => (await banco.query<{ n: number }>(`select count(*)::int as n from ${tabela} where ${where}`, p)).rows[0]!.n;
+
+// o que o teste confere depois
+const ids: Record<string, string> = {};
+
+const SEM_DECISAO: Decisoes = { mantem: [] };
+const DECISOES: Decisoes = {
+  mantem: [
+    { cadastro: 'guarnicao', unidade: '1ª SB', nome: 'Apoio', novoNome: 'Apoio SB1T/GBT' },
+    { cadastro: 'guarnicao', unidade: '2ª SB', nome: 'Apoio' },
+    { cadastro: 'escala', unidade: '1ª SB', nome: 'Ordinário', novoNome: 'Ordinário 1ªSB/2ºGB' },
+  ],
+};
+
+/** Roda `fn` numa transação que no fim é desfeita: o banco de teste volta ao que era para o teste seguinte. */
+class Desfazer extends Error {}
+async function simular<T>(fn: (c: Consulta) => Promise<T>): Promise<T> {
+  let resultado!: T;
+  await banco
+    .transacao(async (tx) => {
+      resultado = await fn(tx);
+      throw new Desfazer();
+    })
+    .catch((e) => {
+      if (!(e instanceof Desfazer)) throw e;
+    });
+  return resultado;
+}
+const planejar = (d: Decisoes = SEM_DECISAO) => planejarFusoes(banco, d);
+/** Planeja e executa dentro da transação que será desfeita; `ver` olha o resultado ainda dentro dela. */
+const executar = <T>(ver: (r: { plano: Plano; exec: Awaited<ReturnType<typeof executarFusoes>>; c: Consulta }) => Promise<T>, d: Decisoes = DECISOES) =>
+  simular(async (c) => {
+    const plano = await planejarFusoes(c, d);
+    const exec = await executarFusoes(c, plano);
+    return ver({ plano, exec, c });
+  });
+const nomes = (p: Plano, cadastro: string) => p.fusoes.filter((f) => f.cadastro === cadastro).map((f) => `${f.de.nome}@${f.de.unidade}→${f.para.nome}@${f.para.unidade}:${f.motivo}`);
+
+/** Monta a árvore e os itens no banco novo e o deixa como o `banco` do arquivo (os ids de `ids` passam a ser os dele). */
+async function montar(): Promise<void> {
+  banco = await bancoDeTeste();
+  bancos.push(banco);
+  raiz = await id('select id from unidade where mae_id is null');
+  gb = await id("select id from unidade where sigla = '2º GB'");
+  sb1 = await id("select id from unidade where sigla = '1ª SB' and mae_id = $1", [gb]);
+  sb2 = await id("select id from unidade where sigla = '2ª SB' and mae_id = $1", [gb]);
+  sb3 = await id("select id from unidade where sigla = '3ª SB' and mae_id = $1", [gb]);
+  sb5 = await id("select id from unidade where sigla = '5ª SB' and mae_id = $1", [gb]);
+  // um ramo à parte (DIM > SPD > SPE), mais fundo que o 2º GB, para o item sozinho na linha dele
+  const spd = await inserir(banco, 'unidade', { mae_id: await id("select id from unidade where sigla = 'DIM'"), sigla: 'SPD', nome: 'Seção de teste D', tipo: 'secao', desde: '2026-01-01' });
+  spe = await inserir(banco, 'unidade', { mae_id: spd, sigla: 'SPE', nome: 'Seção de teste E', tipo: 'secao', desde: '2026-01-01' });
+  const sd = await id("select id from posto_grad where sigla = 'SD'");
+  militar = await inserir(banco, 'militar', { matricula: '100301-1', posto_grad_id: sd, nome_guerra: 'FUNDE', de_teste: true, voluntario_pjes: true });
+
+  // --- serviços: o Saldo e o JES fixos na raiz; as cópias do Saldo na 1ª SB (igual) e na 5ª SB (turno B com outro horário); a cópia do JES na 2ª SB (com cota do mesmo mês que a da raiz)
+  const saldo = await servico(raiz, 'Saldo', 'ordinario');
+  const saldoA = await turno(saldo, 'A', '08:00', '20:00');
+  const saldoB = await turno(saldo, 'B', '20:00', '08:00');
+  const jes = await servico(raiz, 'JES', 'pjes');
+  await turno(jes, 'A', '08:00', '20:00');
+  const saldo1 = await servico(sb1, 'Saldo', 'ordinario');
+  const saldo1A = await turno(saldo1, 'A', '08:00', '20:00');
+  await turno(saldo1, 'B', '20:00', '08:00');
+  const saldo5 = await servico(sb5, 'Saldo', 'ordinario');
+  await turno(saldo5, 'A', '08:00', '20:00');
+  await turno(saldo5, 'B', '19:00', '07:00');
+  const jes2 = await servico(sb2, 'JES', 'pjes');
+  await turno(jes2, 'A', '08:00', '20:00');
+  await inserir(banco, 'cota', { mes: '2027-01-01', unidade_id: sb2, servico_id: jes2, quantidade: 3, prioridade: 1 });
+  await inserir(banco, 'cota', { mes: '2027-01-01', unidade_id: sb2, servico_id: jes, quantidade: 4, prioridade: 1 });
+  const bioma = await servico(gb, 'Bioma', 'diaria');
+  const biomaA = await turno(bioma, 'A', '08:00', '20:00');
+  const praia = await servico(sb3, 'Praia', 'diaria');
+  await turno(praia, 'A', '08:00', '20:00');
+  Object.assign(ids, { saldo, saldoA, saldoB, jes, saldo1, saldo1A, saldo5, jes2, bioma, biomaA, praia });
+
+  // --- funções: "Socorrista" na raiz e "SOCORRISTA" na 2ª SB
+  const socorrista = await funcao(raiz, 'Socorrista');
+  const socorrista2 = await funcao(sb2, 'SOCORRISTA');
+  const chefe = await funcao(raiz, 'Chefe');
+  Object.assign(ids, { socorrista, socorrista2, chefe });
+
+  // --- guarnições: Resgate (2º GB e 1ª SB), Apoio (raiz, 1ª SB e a adaptada da 2ª SB), Incêndio (2º GB, 2ª SB e, sozinha, na DIM)
+  const resgateGb = await guarnicao(gb, 'Resgate');
+  const resgate1 = await guarnicao(sb1, 'Resgate');
+  const vResgateGb = await versaoDaGuarnicao(resgateGb);
+  const vResgate1 = await versaoDaGuarnicao(resgate1);
+  await compor(vResgateGb, chefe);
+  await compor(vResgate1, socorrista);
+  await compor(vResgate1, socorrista2);
+  const patrulha = await guarnicao(raiz, 'Patrulha');
+  const vPatrulha = await versaoDaGuarnicao(patrulha);
+  await compor(vPatrulha, socorrista);
+  await compor(vPatrulha, socorrista2);
+  const apoio = await guarnicao(raiz, 'Apoio');
+  const apoio1 = await guarnicao(sb1, 'Apoio');
+  const apoio2 = await guarnicao(sb2, 'Apoio', { adapta_id: apoio, adaptacao_desde: '2027-01-01' });
+  const incendioGb = await guarnicao(gb, 'Incêndio');
+  const incendio2 = await guarnicao(sb2, 'Incêndio');
+  const incendioSpe = await guarnicao(spe, 'Incêndio');
+  Object.assign(ids, { resgateGb, resgate1, apoio, apoio1, apoio2, incendioGb, incendio2, incendioSpe, vPatrulha, vResgateGb, vResgate1 });
+
+  // --- escalas: "Ordinário" na raiz e na 1ª SB (a que fica própria), "Plantão" na 1ª SB (tem o Saldo da raiz e a cópia do Saldo da 1ª SB), "PE" no 2º GB e na 3ª SB
+  const ordinario = await escala(raiz, 'Ordinário');
+  const ordinario1 = await escala(sb1, 'Ordinário');
+  await vincular(ordinario1, saldo1, apoio1);
+  await vincular(ordinario, saldo, null);
+  const plantao = await escala(sb1, 'Plantão');
+  await vincular(plantao, saldo, null, 1);
+  await vincular(plantao, saldo1, null, 2);
+  const peGb = await escala(gb, 'PE');
+  await vincular(peGb, bioma, resgateGb);
+  const pe3 = await escala(sb3, 'PE');
+  await vincular(pe3, praia, incendioGb, 1);
+  await vincular(pe3, bioma, null, 2);
+  Object.assign(ids, { ordinario, ordinario1, plantao, peGb, pe3 });
+
+  // --- o que está preso: alocações do Saldo da 1ª SB (no Plantão), alocações da PE da 3ª SB, funções padrão com acúmulo na PE da 3ª SB, um estado do mês
+  await alocar(plantao, sb1, saldo1, saldo1A, '2027-01-05');
+  await alocar(plantao, sb1, saldo1, saldo1A, '2027-01-06');
+  // numa escala em que só a cópia do Saldo está vinculada (o vínculo precisa mudar antes da alocação, por causa do gatilho da alocação)
+  await alocar(ordinario1, sb1, saldo1, saldo1A, '2027-01-12');
+  await alocar(pe3, sb3, bioma, biomaA, '2027-01-07');
+  await inserir(banco, 'funcao_padrao', { escala_id: pe3, unidade_id: sb3, mes: '2027-01-01', militar_id: militar, guarnicao_id: incendioGb, funcao_id: chefe });
+  await inserir(banco, 'funcao_padrao_acumulo', { escala_id: pe3, unidade_id: sb3, mes: '2027-01-01', militar_id: militar, guarnicao_id: incendioGb, funcao_id: socorrista, ordem: 1 });
+  await inserir(banco, 'escala_estado', { escala_id: pe3, unidade_id: sb3, mes: '2027-01-01', estado: 'previa' });
+}
+beforeAll(montar, 180000);
+afterAll(async () => {
+  for (const b of bancos) await b.fechar();
+});
+
+describe('lerDecisoes', () => {
+  it('confere o formato e recusa o que está errado', () => {
+    expect(lerDecisoes({ mantem: [{ cadastro: 'escala', unidade: ' X ', nome: ' Y ', novoNome: 'Z' }] })).toEqual({ mantem: [{ cadastro: 'escala', unidade: 'X', nome: 'Y', novoNome: 'Z' }] });
+    expect(() => lerDecisoes({})).toThrow(/mantem/);
+    expect(() => lerDecisoes({ mantem: [{ cadastro: 'equipe', unidade: 'X', nome: 'Y' }] })).toThrow(/cadastro/);
+    expect(() => lerDecisoes({ mantem: [{ cadastro: 'escala', unidade: 'X', nome: '' }] })).toThrow(/nome/);
+    expect(() => lerDecisoes({ mantem: [{ cadastro: 'escala', unidade: 'X', nome: 'Y', novoNome: ' ' }] })).toThrow(/novoNome/);
+  });
+});
+
+describe('planejarFusoes', () => {
+  it('copiasDoFixo: a cópia do Saldo e a do JES se juntam às do CBMPE, com o motivo certo', async () => {
+    const p = await planejar();
+    expect(nomes(p, 'servico').filter((n) => n.includes('copia_do_fixo'))).toEqual([
+      expect.stringMatching(/^Saldo@.*1ª SB.*→Saldo@CBMPE:copia_do_fixo$/),
+      expect.stringMatching(/^JES@.*2ª SB.*→JES@CBMPE:copia_do_fixo$/),
+      expect.stringMatching(/^Saldo@.*5ª SB.*→Saldo@CBMPE:copia_do_fixo$/),
+    ]);
+  });
+
+  it('resgateSobe: a guarnição da 1ª SB se junta à do 2º GB, e a do 2º GB (a que sobra) passa para o CBMPE por posse', async () => {
+    const p = await planejar();
+    expect(nomes(p, 'guarnicao').filter((n) => n.startsWith('Resgate'))).toEqual([expect.stringMatching(/^Resgate@1ª SB.*→Resgate@2º GB.*:nome_repetido$/)]);
+    expect(p.posses.filter((x) => x.cadastro === 'guarnicao' && x.nome === 'Resgate')).toEqual([expect.objectContaining({ id: ids.resgateGb, de: expect.stringContaining('2º GB'), para: 'CBMPE' })]);
+  });
+
+  it('grafiaDeCima: o SOCORRISTA da 2ª SB se junta ao Socorrista do CBMPE, e quem sobra é o da raiz, com a grafia dele', async () => {
+    const p = await planejar();
+    expect(nomes(p, 'funcao')).toEqual([expect.stringMatching(/^SOCORRISTA@2ª SB→Socorrista@CBMPE:nome_repetido$/)]);
+    expect(p.posses.some((x) => x.cadastro === 'funcao')).toBe(false);
+  });
+
+  it('subidaJuntaOIsolado: o Incêndio da SPE, sem repetir na linha dele, junta-se por causa da subida; os outros dois, por nome repetido', async () => {
+    const p = await planejar();
+    const m = nomes(p, 'guarnicao').filter((n) => n.startsWith('Incêndio'));
+    expect(m).toHaveLength(2);
+    expect(m.some((n) => /^Incêndio@2ª SB.*:nome_repetido$/.test(n))).toBe(true);
+    expect(m.some((n) => /^Incêndio@SPE.*:subida$/.test(n))).toBe(true);
+    expect(p.posses.filter((x) => x.cadastro === 'guarnicao' && x.nome === 'Incêndio')).toEqual([expect.objectContaining({ id: ids.incendioGb })]);
+  });
+
+  it('parteDaEscalaSobe: a PE do 2º GB (que sobra) sobe, e o Bioma dela, de baixo e sem igual no CBMPE, vira só posse; a PE da 3ª SB se junta à do 2º GB', async () => {
+    const p = await planejar(DECISOES);
+    expect(nomes(p, 'escala')).toEqual([expect.stringMatching(/^PE@3ª SB.*→PE@2º GB.*:nome_repetido$/)]);
+    expect(p.posses.filter((x) => x.cadastro === 'escala').map((x) => x.id)).toEqual([ids.peGb]);
+    expect(p.posses.filter((x) => x.cadastro === 'servico').map((x) => x.nome)).toEqual(['Bioma']);
+    // o Resgate do vínculo da PE do 2º GB já sobe como grupo; a Praia e o Incêndio da PE fundida (3ª SB) não sobem
+    expect(p.posses.some((x) => x.nome === 'Praia')).toBe(false);
+  });
+
+  it('mantemRenomeia: a guarnição Apoio da 1ª SB e a adaptada da 2ª SB não se fundem; a primeira é renomeada, a segunda fica como está, e a escala Ordinário da 1ª SB também', async () => {
+    const p = await planejar(DECISOES);
+    expect(p.fusoes.some((f) => f.de.nome === 'Apoio')).toBe(false);
+    expect(p.renomeios).toEqual([
+      expect.objectContaining({ cadastro: 'escala', id: ids.ordinario1, de: 'Ordinário', para: 'Ordinário 1ªSB/2ºGB' }),
+      expect.objectContaining({ cadastro: 'guarnicao', id: ids.apoio1, de: 'Apoio', para: 'Apoio SB1T/GBT' }),
+    ]);
+    expect(p.naoAchados).toEqual([]);
+    // sem as decisões, o Apoio e o Ordinário se juntam como quaisquer outros
+    const sem = await planejar(SEM_DECISAO);
+    expect(sem.fusoes.filter((f) => f.de.nome === 'Apoio')).toHaveLength(2);
+    expect(sem.fusoes.some((f) => f.de.nome === 'Ordinário')).toBe(true);
+  });
+
+  it('mantemRenomeia: se o nome novo ainda se repete na linha, vira "Nome + rótulo da lotação" sem espaço dentro do rótulo', async () => {
+    const p = await planejar({ mantem: [{ cadastro: 'guarnicao', unidade: '1ª SB', nome: 'Apoio', novoNome: 'Apoio' }] });
+    expect(p.renomeios).toEqual([expect.objectContaining({ id: ids.apoio1, para: expect.stringMatching(/^Apoio 1ªSB\/2ºGB$/) })]);
+  });
+
+  it('naoAchado: um mantem com nome inexistente (ou unidade que não tem o item) vai para a lista', async () => {
+    const inexistente: Decisoes['mantem'][number] = { cadastro: 'servico', unidade: '1ª SB', nome: 'Não existe' };
+    const outraUnidade: Decisoes['mantem'][number] = { cadastro: 'guarnicao', unidade: '3ª SB', nome: 'Apoio' };
+    const p = await planejar({ mantem: [inexistente, outraUnidade] });
+    expect(p.naoAchados).toEqual([inexistente, outraUnidade]);
+  });
+});
+
+describe('executarFusoes: o que muda no banco', () => {
+  it('alocacoesReapontadas: as alocações da cópia do Saldo passam ao Saldo da raiz, pelo turno de mesma letra, e a cópia some', async () => {
+    await executar(async ({ c, exec }) => {
+      expect(exec.recusas.filter((r) => /Saldo.*1ª SB/.test(r.item))).toEqual([]);
+      const linhas = (await c.query<{ servico_id: string; turno_id: string }>('select servico_id, turno_id from alocacao where escala_id = $1 order by data', [ids.plantao])).rows;
+      expect(linhas).toEqual([
+        { servico_id: ids.saldo, turno_id: ids.saldoA },
+        { servico_id: ids.saldo, turno_id: ids.saldoA },
+      ]);
+      expect((await c.query('select 1 from servico where id = $1', [ids.saldo1])).rows).toHaveLength(0);
+      expect((await c.query('select 1 from turno where servico_id = $1', [ids.saldo1])).rows).toHaveLength(0);
+      expect(exec.reapontados).toContainEqual({ cadastro: 'servico', tabela: 'alocacao', registros: 3 });
+      expect((await c.query<{ servico_id: string }>("select servico_id from alocacao where data = '2027-01-12'")).rows).toEqual([{ servico_id: ids.saldo }]);
+    });
+  });
+
+  it('vinculoRepetidoApagado: o Plantão tinha o Saldo da raiz e a cópia dele; fica uma linha só, e a contagem aparece em "apagados"', async () => {
+    await executar(async ({ c, exec }) => {
+      expect((await c.query<{ servico_id: string }>('select servico_id from escala_servico where escala_id = $1', [ids.plantao])).rows).toEqual([{ servico_id: ids.saldo }]);
+      expect(exec.apagados).toContainEqual({ cadastro: 'servico', tabela: 'escala_servico', registros: 1 });
+    });
+  });
+
+  it('escalaFundidaPerdeAConfiguracao: a PE da 3ª SB some; as alocações e as funções padrão vão para a PE do 2º GB; o relatório diz o que deixa de estar na escala', async () => {
+    await executar(async ({ c, exec }) => {
+      expect((await c.query('select 1 from escala where id = $1', [ids.pe3])).rows).toHaveLength(0);
+      expect((await c.query<{ escala_id: string }>("select escala_id from alocacao where data = '2027-01-07'")).rows).toEqual([{ escala_id: ids.peGb }]);
+      expect((await c.query<{ escala_id: string }>('select escala_id from escala_estado')).rows).toEqual([{ escala_id: ids.peGb }]);
+      expect(exec.deixaDeEstar).toEqual([
+        expect.objectContaining({ tipo: 'serviço', item: 'Praia' }),
+        expect.objectContaining({ tipo: 'guarnição', item: 'Incêndio' }),
+      ]);
+      // a configuração da PE do 2º GB é a que vale: Bioma e a guarnição dela
+      expect((await c.query<{ servico_id: string }>('select servico_id from escala_servico where escala_id = $1', [ids.peGb])).rows).toEqual([{ servico_id: ids.bioma }]);
+    });
+  });
+
+  it('funcaoPadraoComAcumulo: a fusão de uma escala com funções padrão em acúmulo passa, e o acúmulo vai junto', async () => {
+    await executar(async ({ c, exec }) => {
+      expect(exec.recusas.some((r) => /^PE/.test(r.item))).toBe(false);
+      expect((await c.query<{ escala_id: string; funcao_id: string }>('select escala_id, funcao_id from funcao_padrao')).rows).toEqual([{ escala_id: ids.peGb, funcao_id: ids.chefe }]);
+      expect((await c.query<{ escala_id: string }>('select escala_id from funcao_padrao_acumulo')).rows).toEqual([{ escala_id: ids.peGb }]);
+      expect(exec.reapontados).toContainEqual({ cadastro: 'escala', tabela: 'funcao_padrao_acumulo', registros: 1 });
+    });
+  });
+
+  it('cotaRepetidaRecusa: o JES da 2ª SB e o da raiz têm cota no mesmo mês; a fusão recusa e mostra os dois números, sem somar', async () => {
+    await executar(async ({ c, exec }) => {
+      const r = exec.recusas.find((x) => x.tabela === 'cota')!;
+      expect(r.item).toMatch(/^JES/);
+      expect(r.motivo).toMatch(/01\/2027.*3.*4/);
+      // nada da fusão recusada ficou gravado: o JES da 2ª SB continua, com a cota dele
+      expect((await c.query<{ quantidade: number }>('select quantidade from cota where servico_id = $1', [ids.jes2])).rows).toEqual([{ quantidade: 3 }]);
+      expect((await c.query('select 1 from servico where id = $1', [ids.jes2])).rows).toHaveLength(1);
+    });
+  });
+
+  it('turnoDiferenteRecusa: a cópia do Saldo da 5ª SB tem o turno B com outro horário: a fusão recusa e não mexe em nada', async () => {
+    await executar(async ({ c, exec }) => {
+      const r = exec.recusas.find((x) => x.tabela === 'turno')!;
+      expect(r.item).toMatch(/^Saldo/);
+      expect(r.motivo).toMatch(/turno B.*19:00.*07:00.*20:00.*08:00/);
+      expect((await c.query('select 1 from servico where id = $1', [ids.saldo5])).rows).toHaveLength(1);
+      expect((await c.query('select 1 from turno where servico_id = $1', [ids.saldo5])).rows).toHaveLength(2);
+    });
+  });
+
+  it('a guarnição fundida perde as versões e a composição; a função repetida na composição fica uma vez; a que sobra mantém a composição dela', async () => {
+    await executar(async ({ c, exec }) => {
+      expect((await c.query('select 1 from guarnicao_versao where guarnicao_id = $1', [ids.resgate1])).rows).toHaveLength(0);
+      expect(exec.apagados).toContainEqual(expect.objectContaining({ cadastro: 'guarnicao', tabela: 'guarnicao_versao', registros: 1 }));
+      expect((await c.query<{ funcao_id: string }>('select funcao_id from composicao where guarnicao_versao_id = $1', [ids.vResgateGb])).rows).toEqual([{ funcao_id: ids.chefe }]);
+      // a função SOCORRISTA da 2ª SB sumiu, e o que apontava para ela aponta para a da raiz
+      expect((await c.query('select 1 from funcao where id = $1', [ids.socorrista2])).rows).toHaveLength(0);
+    });
+  });
+
+  it('as posses: o que sobra passa a ser do CBMPE (o id não muda); os nomes trocados saem; o resultado final não tem cópia de fixo nem nome repetido, salvo o que o usuário manteve', async () => {
+    await executar(async ({ c, exec }) => {
+      expect((await c.query<{ unidade_id: string }>('select unidade_id from escala where id = $1', [ids.peGb])).rows).toEqual([{ unidade_id: raiz }]);
+      expect((await c.query<{ unidade_id: string }>('select unidade_id from servico where id = $1', [ids.bioma])).rows).toEqual([{ unidade_id: raiz }]);
+      expect((await c.query<{ unidade_id: string }>('select unidade_id from guarnicao where id = $1', [ids.resgateGb])).rows).toEqual([{ unidade_id: raiz }]);
+      expect((await c.query<{ nome: string }>('select nome from escala where id = $1', [ids.ordinario1])).rows).toEqual([{ nome: 'Ordinário 1ªSB/2ºGB' }]);
+      expect((await c.query<{ nome: string }>('select nome from guarnicao where id = $1', [ids.apoio1])).rows).toEqual([{ nome: 'Apoio SB1T/GBT' }]);
+      // a adaptada mantida continua como estava, com a adaptação
+      expect((await c.query<{ nome: string; adapta_id: string }>('select nome, adapta_id from guarnicao where id = $1', [ids.apoio2])).rows).toEqual([{ nome: 'Apoio', adapta_id: ids.apoio }]);
+      expect(exec.recusas.map((r) => r.tabela).sort()).toEqual(['cota', 'turno']);
+    });
+  });
+
+  it('a escala do mês já lançada da 1ª SB continua na escala dela, pelo id, e a lista de guarnições do "Ordinário 1ªSB/2ºGB" não muda', async () => {
+    await executar(async ({ c, exec }) => {
+      expect((await c.query<{ escala_id: string }>("select distinct escala_id from alocacao where data < '2027-01-07'")).rows).toEqual([{ escala_id: ids.plantao }]);
+      const g = (await c.query<{ guarnicao_id: string }>('select eg.guarnicao_id from escala_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id where v.escala_id = $1', [ids.ordinario1])).rows;
+      expect(g).toEqual([{ guarnicao_id: ids.apoio1 }]);
+      // o serviço do Ordinário da 1ª SB era a cópia do Saldo: passa a ser o do CBMPE
+      expect((await c.query<{ servico_id: string }>('select servico_id from escala_servico where escala_id = $1', [ids.ordinario1])).rows).toEqual([{ servico_id: ids.saldo }]);
+    });
+  });
+});
+
+describe('executarFusoes: os casos que recusam e os que seguem a adaptação', () => {
+  it('a escala fundida com alocação de um serviço que a escala que sobra não tem: a fusão recusa (a alocação não ficaria numa escala que tem o serviço) e a PE da 3ª SB continua', async () => {
+    const r = await simular(async (c) => {
+      const turnoDaPraia = (await c.query<{ id: string }>('select id from turno where servico_id = $1', [ids.praia])).rows[0]!.id;
+      await inserir(c, 'alocacao', { militar_id: militar, escala_id: ids.pe3, unidade_id: sb3, servico_id: ids.praia, turno_id: turnoDaPraia, data: '2027-01-08', origem: 'manual' });
+      const exec = await executarFusoes(c, await planejarFusoes(c, DECISOES));
+      return { exec, vinculosDaPe3: (await c.query('select 1 from escala_servico where escala_id = $1', [ids.pe3])).rows.length, sobrou: (await c.query('select 1 from escala where id = $1', [ids.pe3])).rows.length, alocacoes: (await c.query<{ escala_id: string }>("select escala_id from alocacao where data = '2027-01-07'")).rows };
+    });
+    expect(r.exec.recusas.find((x) => x.tabela === 'alocacao')).toMatchObject({ item: expect.stringMatching(/^PE/), motivo: 'O serviço não faz parte desta escala' });
+    expect(r.sobrou).toBe(1);
+    // a recusa desfez a fusão inteira daquele item: a alocação do Bioma continua na PE da 3ª SB
+    expect(r.alocacoes).toEqual([{ escala_id: ids.pe3 }]);
+    expect(r.vinculosDaPe3).toBe(2);
+  });
+
+  it('cópia de fixo dentro de uma escala que também se funde: o serviço se junta primeiro, e a alocação passa para a escala que sobra sem recusa', async () => {
+    await executar(async ({ c, exec }) => {
+      expect(exec.recusas.filter((r) => /Ordinário/.test(r.item))).toEqual([]);
+      expect((await c.query<{ escala_id: string; servico_id: string }>("select escala_id, servico_id from alocacao where data = '2027-01-12'")).rows).toEqual([{ escala_id: ids.ordinario, servico_id: ids.saldo }]);
+      // o Saldo que a Ordinário da 1ª SB tinha é o do CBMPE, que a Ordinário de cima já tem: não "deixa de estar"
+      expect(exec.deixaDeEstar.some((d) => d.item === 'Saldo')).toBe(false);
+    }, SEM_DECISAO);
+  });
+
+  it('composição repetida com valores diferentes (mínimo 1 e 2): a fusão das funções recusa, e com os mesmos valores apaga a repetida', async () => {
+    const r = await simular(async (c) => {
+      const ronda = await inserir(c, 'guarnicao', { unidade_id: raiz, nome: 'Ronda' });
+      const v = await inserir(c, 'guarnicao_versao', { guarnicao_id: ronda, vigencia_desde: '2026-11-01', ativa: true });
+      await inserir(c, 'composicao', { guarnicao_versao_id: v, funcao_id: ids.socorrista, minimo: 1, ordem: 1 });
+      await inserir(c, 'composicao', { guarnicao_versao_id: v, funcao_id: ids.socorrista2, minimo: 2, ordem: 2 });
+      const exec = await executarFusoes(c, await planejarFusoes(c, DECISOES));
+      return { exec, ainda: (await c.query('select 1 from funcao where id = $1', [ids.socorrista2])).rows.length, linhas: (await c.query('select 1 from composicao where guarnicao_versao_id = $1', [v])).rows.length };
+    });
+    expect(r.exec.recusas.find((x) => x.tabela === 'composicao')).toMatchObject({ item: expect.stringMatching(/^SOCORRISTA/), motivo: expect.stringMatching(/valores diferentes/) });
+    // a função repetida continua, com as duas linhas da composição da Ronda
+    expect(r.ainda).toBe(1);
+    expect(r.linhas).toBe(2);
+  });
+
+  it('adaptacaoDoFundido: quem era adaptação do item fundido passa a ser adaptação do que sobra', async () => {
+    const r = await simular(async (c) => {
+      const extraGb = await inserir(c, 'servico', { unidade_id: gb, nome: 'Extra', tipo: 'diaria', cor: '#2F8F5B' });
+      const extra2 = await inserir(c, 'servico', { unidade_id: sb2, nome: 'Extra', tipo: 'diaria', cor: '#2F8F5B' });
+      const filho = await inserir(c, 'servico', { unidade_id: sb5, nome: 'Extra da 5', tipo: 'diaria', cor: '#2F8F5B', adapta_id: extra2, adaptacao_desde: '2027-01-01' });
+      const exec = await executarFusoes(c, await planejarFusoes(c, SEM_DECISAO));
+      return { exec, adapta: (await c.query<{ adapta_id: string }>('select adapta_id from servico where id = $1', [filho])).rows[0]!.adapta_id, extraGb };
+    });
+    expect(r.adapta).toBe(r.extraGb);
+  });
+});
+
+describe('executarFusoes: a linha do papel (0128), só quando a tabela existe', () => {
+  it('sem a tabela, o passo não existe (e a execução já passou nos testes de cima)', async () => {
+    const r = await simular(async (c) => (await c.query("select to_regclass('servico_do_papel') as t")).rows[0]);
+    expect(r).toEqual({ t: null });
+  });
+
+  it('papelIgualAoDeCimaSai: a linha da 1ª SB que passa a apontar para o mesmo serviço da unidade de cima é apagada; a que difere fica', async () => {
+    const exec = await simular(async (c) => {
+      await c.exec(`create table servico_do_papel (id uuid not null unique default gen_random_uuid(), unidade_id uuid not null references unidade (id), papel text not null, servico_id uuid not null references servico (id) on delete cascade, primary key (unidade_id, papel))`);
+      await c.query("insert into servico_do_papel (unidade_id, papel, servico_id) values ($1, 'rodizio', $2), ($3, 'rodizio', $4), ($5, 'administrativo', $6)", [raiz, ids.saldo, sb1, ids.saldo1, sb2, ids.bioma]);
+      const plano = await planejarFusoes(c, DECISOES);
+      const e = await executarFusoes(c, plano);
+      const linhas = (await c.query<{ unidade_id: string; papel: string; servico_id: string }>('select unidade_id, papel, servico_id from servico_do_papel order by papel, unidade_id')).rows;
+      return { e, linhas };
+    });
+    expect(exec.e.papeisIguaisAoDeCima).toBe(1);
+    expect(exec.linhas.map((l) => [l.papel, l.unidade_id, l.servico_id])).toEqual([
+      ['administrativo', sb2, ids.bioma],
+      ['rodizio', raiz, ids.saldo],
+    ]);
+  });
+});
+
+const contagens = async () => ({
+  servico: await conta('servico'), escala: await conta('escala'), guarnicao: await conta('guarnicao'), funcao: await conta('funcao'), turno: await conta('turno'),
+  alocacao: await conta('alocacao'), alocacoesDaPe3: await conta('alocacao', 'escala_id = $1', [ids.pe3]), donasNaRaiz: await conta('escala', 'unidade_id = $1', [raiz]), nomeApoio1: (await banco.query<{ nome: string }>('select nome from guarnicao where id = $1', [ids.apoio1])).rows[0]!.nome,
+});
+
+describe('fundirNoBanco: a prévia e a gravação', () => {
+  it('semAplicarNadaMuda: sem --aplicar tudo roda e é desfeito; o relatório diz que foi só a prévia, e as contagens são as mesmas antes e depois', async () => {
+    const antes = await contagens();
+    const auditoriaAntes = await conta('auditoria');
+    const r = await fundirNoBanco(banco, { decisoes: DECISOES, aplicar: false, esquema: 'public' });
+    expect(r.gravou).toBe(false);
+    expect(await contagens()).toEqual(antes);
+    expect(await conta('auditoria')).toBe(auditoriaAntes);
+    expect(r.relatorio).toMatch(/^# Fusões da herança e nomes únicos\n\n\*\*Prévia: nada foi gravado\.\*\*/);
+    // a prévia mostra o que aconteceria, inclusive as recusas e o caso da subida em separado
+    expect(r.relatorio).toContain('## Recusas');
+    expect(r.relatorio).toContain('## Juntam por causa da subida');
+    expect(r.relatorio).toContain('## Tomadas de posse');
+    expect(r.relatorio).toContain('passa a se chamar "Ordinário 1ªSB/2ºGB"');
+    expect(r.relatorio).toContain('deixa de ter: o serviço Praia, a guarnição Incêndio');
+    expect(r.execucao.recusas.length).toBeGreaterThan(0);
+  });
+
+  it('recusaDesfaz: com --aplicar e uma recusa (a cota repetida, o turno de outro horário), nada é gravado, e o relatório diz por quê', async () => {
+    const antes = await contagens();
+    const r = await fundirNoBanco(banco, { decisoes: DECISOES, aplicar: true, esquema: 'public' });
+    expect(r.gravou).toBe(false);
+    expect(r.motivos).toEqual([expect.stringMatching(/^há 2 recusas$/), expect.stringMatching(/cópia de serviço fixo/), expect.stringMatching(/nomes? repetidos?/)].slice(0, 1).concat(r.motivos.slice(1)));
+    expect(r.motivos[0]).toBe('há 2 recusas');
+    expect(await contagens()).toEqual(antes);
+    expect(r.relatorio).toMatch(/\*\*Nada foi gravado\*\*, mesmo com `--aplicar`: há 2 recusas/);
+  });
+
+  it('uma decisão "mantém" que não se acha no banco também desfaz tudo', async () => {
+    const r = await fundirNoBanco(banco, { decisoes: { mantem: [{ cadastro: 'servico', unidade: '1ª SB', nome: 'Não existe' }] }, aplicar: true, esquema: 'public' });
+    expect(r.gravou).toBe(false);
+    expect(r.motivos.join(' ')).toMatch(/1 decisão "mantém" não foi achada/);
+    expect(r.relatorio).toMatch(/A decisão de manter o serviço "Não existe" na 1ª SB não foi achada/);
+  });
+
+  it('só roda no real ou no espelho, e o esquema que não existe é recusado', async () => {
+    await expect(fundirNoBanco(banco, { decisoes: SEM_DECISAO, aplicar: false, esquema: 'outro' })).rejects.toThrow(/só rodam no banco real/);
+    await expect(fundirNoBanco(banco, { decisoes: SEM_DECISAO, aplicar: false, esquema: 'laboratorio' })).rejects.toThrow(/não existe/);
+  });
+});
+
+describe('argumentosDasFusoes', () => {
+  it('as decisões são obrigatórias; o padrão é a prévia no real, com saída fusoes-heranca.md; --aplicar liga a gravação', () => {
+    expect(() => argumentosDasFusoes([])).toThrow(/--decisoes/);
+    expect(argumentosDasFusoes(['--decisoes', 'd.json'])).toEqual({ decisoes: 'd.json', saida: 'fusoes-heranca.md', esquema: 'public', aplicar: false });
+    expect(argumentosDasFusoes(['--decisoes', 'd.json', '--saida', 's.md', '--esquema', 'laboratorio', '--aplicar'])).toEqual({ decisoes: 'd.json', saida: 's.md', esquema: 'laboratorio', aplicar: true });
+    expect(() => argumentosDasFusoes(['--decisoes', 'd.json', '--tudo'])).toThrow(/Argumento desconhecido: --tudo/);
+    expect(() => argumentosDasFusoes(['--decisoes'])).toThrow(/Falta o valor de --decisoes/);
+  });
+});
+
+describe('fundirNoBanco: um banco limpo, sem recusa', () => {
+  beforeAll(async () => {
+    await montar();
+    // tira o que recusa (a cota do mesmo mês e o turno de outro horário) para a gravação poder passar
+    await banco.query('delete from cota where servico_id = $1', [ids.jes]);
+    await banco.query("update turno set inicio = '20:00', fim = '08:00' where servico_id = $1 and letra = 'B'", [ids.saldo5]);
+    // e põe um item que faria o nome novo ainda se repetir depois do que a decisão manda
+    await guarnicao(raiz, 'Apoio 1ªSB/2ºGB');
+  }, 180000);
+
+  it('sobrouRepetidoDesfaz: uma decisão que deixa um nome repetido (o nome novo e o do fallback já existem) não grava', async () => {
+    const antes = await contagens();
+    const r = await fundirNoBanco(banco, { decisoes: { mantem: [{ cadastro: 'guarnicao', unidade: '1ª SB', nome: 'Apoio', novoNome: 'Apoio' }, ...DECISOES.mantem.slice(1)] }, aplicar: true, esquema: 'public' });
+    expect(r.execucao.recusas).toEqual([]);
+    expect(r.gravou).toBe(false);
+    expect(r.motivos).toEqual([expect.stringMatching(/ainda há 1 nome repetido na mesma linha/)]);
+    expect(await contagens()).toEqual(antes);
+    expect(r.relatorio).toMatch(/- A guarnição "Apoio 1ªSB\/2ºGB" na 1ª SB repete o nome de outra na linha/);
+  });
+
+  it('aplicarGrava: sem recusa e sem sobra, com --aplicar grava; o relatório diz que foi gravado, e o que sobra repetido é só o que o usuário mandou manter', async () => {
+    const antes = await contagens();
+    const pasta = mkdtempSync(join(tmpdir(), 'fusoes-'));
+    try {
+      writeFileSync(join(pasta, 'decisoes.json'), JSON.stringify(DECISOES));
+      const r = await gravarFusoes(banco, { decisoes: join(pasta, 'decisoes.json'), saida: join(pasta, 'saida.md'), esquema: 'public', aplicar: true });
+      expect(r.execucao.recusas).toEqual([]);
+      expect(r.gravou).toBe(true);
+      const depois = await contagens();
+      expect(depois.servico).toBeLessThan(antes.servico);
+      expect(depois.escala).toBe(antes.escala - 1);
+      expect(depois.nomeApoio1).toBe('Apoio SB1T/GBT');
+      expect(depois.donasNaRaiz).toBeGreaterThan(antes.donasNaRaiz);
+      expect(readFileSync(join(pasta, 'saida.md'), 'utf8')).toMatch(/^# Fusões da herança e nomes únicos\n\n\*\*Gravado\.\*\*/);
+      // o que sobrou: nenhuma cópia de fixo e só o Apoio mantido sem nome novo
+      expect(r.depois.copiasDosFixos).toEqual([]);
+      expect(r.depois.nomesRepetidos.filter((n) => n.cadastro !== 'equipe').map((n) => [n.cadastro, n.unidade, n.nome])).toEqual([['guarnicao', '2ª SB', 'Apoio']]);
+      // rodar de novo não acha nada a fazer
+      const outra = await fundirNoBanco(banco, { decisoes: { mantem: [{ cadastro: 'guarnicao', unidade: '2ª SB', nome: 'Apoio' }] }, aplicar: false, esquema: 'public' });
+      expect(outra.plano).toEqual({ fusoes: [], posses: [], renomeios: [], naoAchados: [] });
+    } finally {
+      rmSync(pasta, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('fundirNoBanco: o espelho do Laboratório', () => {
+  it('esquemaDoEspelho: com --esquema laboratorio a prévia e a gravação mexem só no espelho; o real não muda', async () => {
+    const b = await bancoComEspelho();
+    bancos.push(b);
+    // no espelho, o Saldo do CBMPE e uma cópia dele na 1ª SB (a árvore do espelho é a mesma do real)
+    const raizEsp = (await b.query<{ id: string }>('select id from laboratorio.unidade where mae_id is null')).rows[0]!.id;
+    const sb1Esp = (await b.query<{ id: string }>("select id from laboratorio.unidade where sigla = '1ª SB'")).rows[0]!.id;
+    const nSaldos = async (esquema: string) => (await b.query<{ n: number }>(`select count(*)::int as n from ${esquema}.servico where lower(btrim(nome)) = 'saldo'`)).rows[0]!.n;
+    await b.transacao(async (tx) => {
+      await tx.exec('set local search_path to laboratorio, public');
+      for (const u of [raizEsp, sb1Esp]) {
+        if ((await tx.query("select 1 from servico where unidade_id = $1 and lower(btrim(nome)) = 'saldo'", [u])).rows.length) continue;
+        const s = await inserir(tx, 'servico', { unidade_id: u, nome: 'Saldo', tipo: 'ordinario', cor: '#2F8F5B' });
+        await inserir(tx, 'turno', { servico_id: s, letra: 'A', inicio: '08:00', fim: '20:00' });
+      }
+    });
+    // a carga do espelho tem cópias de fixos sem original no CBMPE e com outros horários: o CBMPE ganha os que faltam, e as cópias ficam com os horários dele (a fusão recusa horário diferente, e aqui o assunto é o esquema)
+    await b.transacao(async (tx) => {
+      await tx.exec('set local search_path to laboratorio, public');
+      await tx.query(
+        `insert into servico (unidade_id, nome, tipo, cor) select distinct on (lower(btrim(s.nome))) $1, btrim(s.nome), s.tipo, s.cor from servico s
+          where s.fixo and s.unidade_id <> $1 and not exists (select 1 from servico r where r.unidade_id = $1 and lower(btrim(r.nome)) = lower(btrim(s.nome)))`,
+        [raizEsp],
+      );
+      await tx.query(
+        `insert into turno (servico_id, letra, inicio, fim) select distinct on (rs.id, t.letra) rs.id, t.letra, t.inicio, t.fim from turno t
+           join servico s on s.id = t.servico_id and s.fixo and s.unidade_id <> $1 join servico rs on rs.unidade_id = $1 and lower(btrim(rs.nome)) = lower(btrim(s.nome))
+          where not exists (select 1 from turno x where x.servico_id = rs.id and x.letra = t.letra)`,
+        [raizEsp],
+      );
+      await tx.query(
+        `update turno c set inicio = r.inicio, fim = r.fim from servico s, servico rs, turno r
+          where c.servico_id = s.id and s.fixo and s.unidade_id <> $1 and rs.unidade_id = $1 and lower(btrim(rs.nome)) = lower(btrim(s.nome)) and r.servico_id = rs.id and r.letra = c.letra`,
+        [raizEsp],
+      );
+    });
+    const [antesEsp, antesReal] = [await nSaldos('laboratorio'), await nSaldos('public')];
+    expect(antesEsp).toBeGreaterThanOrEqual(2);
+    const previa = await fundirNoBanco(b, { decisoes: SEM_DECISAO, aplicar: false, esquema: 'laboratorio' });
+    expect(previa.relatorio).toContain('o espelho do Laboratório');
+    expect(previa.plano.fusoes.some((f) => f.cadastro === 'servico' && f.motivo === 'copia_do_fixo')).toBe(true);
+    expect(await nSaldos('laboratorio')).toBe(antesEsp);
+    const gravada = await fundirNoBanco(b, { decisoes: SEM_DECISAO, aplicar: true, esquema: 'laboratorio' });
+    expect(gravada.execucao.recusas).toEqual([]);
+    expect(gravada.motivos).toEqual([]);
+    expect(gravada.depois.esquema).toBe('laboratorio');
+    expect(await nSaldos('laboratorio')).toBeLessThan(antesEsp);
+    expect(await nSaldos('public')).toBe(antesReal);
+  }, 180000);
+});

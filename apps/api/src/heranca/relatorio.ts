@@ -16,7 +16,7 @@ const CADASTRO: Record<CadastroComNome, { um: string; varios: string }> = {
 const ASSUNTO_DA_TRAVA: Record<string, string> = { servicos: 'do serviço', guarnicoes: 'da guarnição', escalas: 'da escala' };
 
 /** "na 1ª SB", "no 2º GB", "no CBMPE", "na DInter/1": a preposição acompanha o gênero da unidade (o último pedaço do rótulo). */
-const emUnidade = (rotulo: string) => {
+export const emUnidade = (rotulo: string) => {
   const ultimo = rotulo.split(' / ').pop()!;
   return `${/ª/.test(ultimo) || /^D(?!ª)[A-Za-z]*(\/|$)/.test(ultimo) ? 'na' : 'no'} ${rotulo}`;
 };
@@ -32,7 +32,7 @@ export const TABELA: Record<string, string> = {
   alocacao_acumulo: 'acúmulos de função', alocacao_acumulo_retirado: 'acúmulos retirados', cota_dia: 'dias das cotas', escala_previa: 'prévias da escala', funcao_padrao_acumulo: 'acúmulos das funções padrão',
   guarnicao_baixa: 'baixas da guarnição', guarnicao_funcao_ese: 'funções da guarnição no ESE', ocorrencia_empenho: 'empenhos em ocorrências', oficiais_memorial: 'memorial dos oficiais',
 };
-const nomeDaTabela = (t: string) => TABELA[t] ?? t.replace(/_/g, ' ');
+export const nomeDaTabela = (t: string) => TABELA[t] ?? t.replace(/_/g, ' ');
 
 export function relatorioDoLevantamento(l: Levantamento): string {
   const linhas: string[] = [];
