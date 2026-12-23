@@ -21,6 +21,9 @@ let consultasFeitas: string[] = [];
 let leitor: Pessoa;
 const mes = somarDias(hojeRecife(), 40).slice(0, 7);
 const dia = (n: number) => `${mes}-${String(n).padStart(2, '0')}`;
+/** um dia só: de = até */
+const um = (n: number) => ({ de: dia(n), ate: dia(n) });
+const de_ate = (a: number, b: number) => ({ de: dia(a), ate: dia(b) });
 let matriculaSeguinte = 107300;
 const raiz = () => `/api/escalas`;
 
@@ -53,11 +56,12 @@ async function novaEscala(nome: string, estado: 'previa' | 'rascunho' = 'previa'
 async function alocar(escala: string, militar: { id: string }, d: number, extra: Record<string, unknown> = {}): Promise<string> {
   return inserir(api.banco, 'alocacao', { militar_id: militar.id, escala_id: escala, unidade_id: api.ids.secao, servico_id: servicoPronto, turno_id: turnoPronto, data: dia(d), guarnicao_id: guarnicao, funcao_id: funcaoMotorista, origem: 'manual', ...extra });
 }
-const conferencia = async (escala: string, tipo: string, quem: 'escalante' | 'admin' | 'semPapel' = 'escalante', diaEscolhido: string | null = null) =>
-  api.pedir(quem, 'GET', `${raiz()}/${escala}/mes/${mes}/ese/conferencia?tipo=${tipo}${diaEscolhido ? `&dia=${diaEscolhido}` : ''}`);
-/** `diaEscolhido`: o recorte "Um dia só" (6.292); sem ele, o mês inteiro. */
-const exportar = (escala: string, tipo: string, quem: 'escalante' | 'admin' | 'semPapel' = 'escalante', diaEscolhido: string | null = null) =>
-  api.pedir(quem, 'POST', `${raiz()}/${escala}/mes/${mes}/ese/exportacoes`, { tipo, dia: diaEscolhido });
+type Recorte = { de: string; ate: string } | null;
+/** `recorte`: "Alguns dias" (6.302: de... até); sem ele, o mês inteiro. */
+const conferencia = async (escala: string, tipo: string, quem: 'escalante' | 'admin' | 'semPapel' = 'escalante', recorte: Recorte = null) =>
+  api.pedir(quem, 'GET', `${raiz()}/${escala}/mes/${mes}/ese/conferencia?tipo=${tipo}${recorte ? `&de=${recorte.de}&ate=${recorte.ate}` : ''}`);
+const exportar = (escala: string, tipo: string, quem: 'escalante' | 'admin' | 'semPapel' = 'escalante', recorte: Recorte = null) =>
+  api.pedir(quem, 'POST', `${raiz()}/${escala}/mes/${mes}/ese/exportacoes`, { tipo, de: recorte?.de ?? null, ate: recorte?.ate ?? null });
 const historico = async (escala: string): Promise<ItemDoHistoricoDoEse[]> => (await api.pedir('escalante', 'GET', `${raiz()}/${escala}/mes/${mes}/ese/exportacoes`)).json();
 const chave = (l: LinhaDoEse) => `${l.matricula} ${l.funcao}`;
 
@@ -326,12 +330,12 @@ describe('o histórico e o script gravado', () => {
     const e = await novaEscala('Script gravado');
     await alocar(e, await novoMilitar('SG'), 18);
     const x: ExportacaoDoEse = await (await exportar(e, 'completa')).json();
-    expect(x).toMatchObject({ dia: null });
+    expect(x).toMatchObject({ recorte: null });
     expect(x).not.toHaveProperty('gravada');
     expect(x.script).not.toMatch(/ENSAIO|GRAVAR/);
     const de: ExportacaoDoEse = await (await api.pedir('escalante', 'GET', `/api/ese/exportacoes/${x.id}`)).json();
     expect(de.incluir).toEqual(x.incluir);
-    expect(de.dia).toBeNull();
+    expect(de.recorte).toBeNull();
     const comAntigo: ExportacaoDoEse = await (await api.pedir('escalante', 'GET', `/api/ese/exportacoes/${x.id}?ensaio=nao`)).json();
     expect(comAntigo.script).toBe(de.script);
     expect((await api.pedir('escalante', 'GET', '/api/ese/exportacoes/00000000-0000-4000-8000-000000000000')).status).toBe(404);
@@ -350,7 +354,7 @@ describe('quem pode', () => {
     const outra = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '9ª SB', nome: 'Nona seção de teste', mae_id: api.ids.gb, desde: '2020-01-01' });
     const alheio = await entrarComo(api, { matricula: '107398-8', nome: 'ALHEIOESE', nivel: { papel: 'escalante', unidadeId: outra } });
     expect((await alheio.pedir('GET', `${raiz()}/${e}/mes/${mes}/ese/conferencia?tipo=completa`)).status).toBe(403);
-    expect((await alheio.pedir('POST', `${raiz()}/${e}/mes/${mes}/ese/exportacoes`, { tipo: 'completa', dia: null })).status).toBe(403);
+    expect((await alheio.pedir('POST', `${raiz()}/${e}/mes/${mes}/ese/exportacoes`, { tipo: 'completa', de: null, ate: null })).status).toBe(403);
     expect((await alheio.pedir('GET', `/api/ese/exportacoes/${x.id}`)).status).toBe(403);
   });
 
@@ -365,7 +369,7 @@ describe('quem pode', () => {
       expect(h.status).toBe(200);
       expect(((await h.json()) as ItemDoHistoricoDoEse[]).map((i) => i.id)).toEqual([x.id]);
       expect((await leitor.pedir('GET', `${raiz()}/${e}/mes/${mes}/ese/conferencia?tipo=completa`)).status).toBe(403);
-      expect((await leitor.pedir('POST', `${raiz()}/${e}/mes/${mes}/ese/exportacoes`, { tipo: 'completa', dia: null })).status).toBe(403);
+      expect((await leitor.pedir('POST', `${raiz()}/${e}/mes/${mes}/ese/exportacoes`, { tipo: 'completa', de: null, ate: null })).status).toBe(403);
       expect((await leitor.pedir('GET', `/api/ese/exportacoes/${x.id}`)).status).toBe(403);
     } finally {
       await api.banco.query("update visao_bloco set ve = false where bloco = 'escala_em_montagem' and camada = 'todos'");
@@ -374,10 +378,10 @@ describe('quem pode', () => {
 
   it('o corpo do POST é conferido: tipo que não existe é 400, e uma aba antiga que ainda manda `ensaio` é recusada (6.292)', async () => {
     const e = await novaEscala('Corpo do ESE');
-    expect((await api.pedir('escalante', 'POST', `${raiz()}/${e}/mes/${mes}/ese/exportacoes`, { tipo: 'outra', dia: null })).status).toBe(400);
+    expect((await api.pedir('escalante', 'POST', `${raiz()}/${e}/mes/${mes}/ese/exportacoes`, { tipo: 'outra', de: null, ate: null })).status).toBe(400);
     expect((await api.pedir('escalante', 'POST', `${raiz()}/${e}/mes/${mes}/ese/exportacoes`, { tipo: 'completa' })).status).toBe(400);
     // com o dia certo e o `ensaio` que a aba antiga manda, o corpo é recusado só por esse campo a mais (`strict`)
-    expect((await api.pedir('escalante', 'POST', `${raiz()}/${e}/mes/${mes}/ese/exportacoes`, { tipo: 'completa', dia: null, ensaio: false })).status).toBe(400);
+    expect((await api.pedir('escalante', 'POST', `${raiz()}/${e}/mes/${mes}/ese/exportacoes`, { tipo: 'completa', de: null, ate: null, ensaio: false })).status).toBe(400);
     expect((await conferencia(e, 'outra')).status).toBe(400);
   });
 });
@@ -416,7 +420,7 @@ describe('o tráfego do banco', () => {
 });
 
 // 6.292: o recorte "Um dia só": a exportação, a conferência e o histórico guardam o dia (nulo = o mês inteiro), e a diferença de cada dia é contra a última exportação que o cobriu
-describe('a exportação de um dia só (6.292)', () => {
+describe('a exportação de um dia só (6.292, hoje de = até)', () => {
   const MSG_FORA = 'Escolha um dia do mês da escala.';
   const comDoisDias = async (nome: string) => {
     const e = await novaEscala(nome);
@@ -427,33 +431,33 @@ describe('a exportação de um dia só (6.292)', () => {
 
   it('o POST com dia grava a exportação só daquele dia; o histórico e a linha gravada dizem o dia', async () => {
     const e = await comDoisDias('Dia só');
-    const r = await exportar(e, 'completa', 'escalante', dia(5));
+    const r = await exportar(e, 'completa', 'escalante', um(5));
     expect(r.status).toBe(201);
     const x: ExportacaoDoEse = await r.json();
-    expect(x).toMatchObject({ tipo: 'completa', dia: dia(5) });
+    expect(x).toMatchObject({ tipo: 'completa', recorte: um(5) });
     expect(x.incluir.map((l) => l.dia)).toEqual([dia(5)]);
     const h = await historico(e);
     expect(h).toHaveLength(1);
-    expect(h[0]).toMatchObject({ id: x.id, tipo: 'completa', dia: dia(5), incluir: 1 });
-    expect((await api.banco.query<{ dia: string }>("select to_char(dia, 'YYYY-MM-DD') as dia from ese_exportacao where id = $1", [x.id])).rows[0]!.dia).toBe(dia(5));
+    expect(h[0]).toMatchObject({ id: x.id, tipo: 'completa', recorte: um(5), incluir: 1 });
+    expect((await api.banco.query<{ dia: string; ate: string }>("select to_char(dia, 'YYYY-MM-DD') as dia, to_char(ate, 'YYYY-MM-DD') as ate from ese_exportacao where id = $1", [x.id])).rows[0]).toEqual({ dia: dia(5), ate: dia(5) });
     // o script gravado volta com o mesmo recorte
     const de: ExportacaoDoEse = await (await api.pedir('escalante', 'GET', `/api/ese/exportacoes/${x.id}`)).json();
-    expect(de).toMatchObject({ dia: dia(5) });
+    expect(de).toMatchObject({ recorte: um(5) });
     expect(de.incluir).toEqual(x.incluir);
   });
 
   it('a exportação do mês inteiro guarda dia nulo', async () => {
     const e = await comDoisDias('Mes inteiro');
     const x: ExportacaoDoEse = await (await exportar(e, 'completa')).json();
-    expect(x.dia).toBeNull();
-    expect((await historico(e))[0]).toMatchObject({ dia: null, incluir: 2 });
+    expect(x.recorte).toBeNull();
+    expect((await historico(e))[0]).toMatchObject({ recorte: null, incluir: 2 });
   });
 
   it('lançar o dia 05 e depois a diferença do mês não repete o dia 05', async () => {
     const e = await comDoisDias('Depois do dia');
-    expect((await exportar(e, 'completa', 'escalante', dia(5))).status).toBe(201);
+    expect((await exportar(e, 'completa', 'escalante', um(5))).status).toBe(201);
     const c: ConferenciaDoEse = await (await conferencia(e, 'diferenca')).json();
-    expect(c).toMatchObject({ incluir: 1, tirar: 0, dia: null });
+    expect(c).toMatchObject({ incluir: 1, tirar: 0, recorte: null });
     const r: ExportacaoDoEse = await (await exportar(e, 'diferenca')).json();
     expect(r.incluir.map((l) => l.dia)).toEqual([dia(6)]);
     expect(r.tirar).toEqual([]);
@@ -462,12 +466,12 @@ describe('a exportação de um dia só (6.292)', () => {
   it('a completa de um dia não zera os outros dias na próxima diferença do mês', async () => {
     const e = await comDoisDias('Completa dia');
     expect((await exportar(e, 'completa')).status).toBe(201); // o mês inteiro: dias 5 e 6
-    expect((await exportar(e, 'completa', 'escalante', dia(5))).status).toBe(201); // só o dia 5, de novo
+    expect((await exportar(e, 'completa', 'escalante', um(5))).status).toBe(201); // só o dia 5, de novo
     const nada = await exportar(e, 'diferenca');
     expect(nada.status).toBe(409);
     expect((await nada.json()).erro).toBe('Nada mudou desde a última exportação.');
     // e a diferença do dia 6 também não encontra o que lançar
-    expect((await exportar(e, 'diferenca', 'escalante', dia(6))).status).toBe(409);
+    expect((await exportar(e, 'diferenca', 'escalante', um(6))).status).toBe(409);
   });
 
   it('a diferença de um dia compara só aquele dia: o que mudou nele sai, o resto do mês fica como estava', async () => {
@@ -476,44 +480,44 @@ describe('a exportação de um dia só (6.292)', () => {
     const novo = await novoMilitar('DIFN');
     await alocar(e, novo, 5);
     await alocar(e, await novoMilitar('DIFM'), 6);
-    const c: ConferenciaDoEse = await (await conferencia(e, 'diferenca', 'escalante', dia(5))).json();
-    expect(c).toMatchObject({ dia: dia(5), incluir: 1, tirar: 0 });
-    const r: ExportacaoDoEse = await (await exportar(e, 'diferenca', 'escalante', dia(5))).json();
+    const c: ConferenciaDoEse = await (await conferencia(e, 'diferenca', 'escalante', um(5))).json();
+    expect(c).toMatchObject({ recorte: um(5), incluir: 1, tirar: 0 });
+    const r: ExportacaoDoEse = await (await exportar(e, 'diferenca', 'escalante', um(5))).json();
     expect(r.incluir.map((l) => `${l.dia} ${l.matricula}`)).toEqual([`${dia(5)} ${novo.matricula.replace('-', '')}`]);
     // o dia 6, que ficou de fora, ainda tem a sua mudança para a diferença do mês
     const mesInteiro: ExportacaoDoEse = await (await exportar(e, 'diferenca')).json();
     expect(mesInteiro.incluir.map((l) => l.dia)).toEqual([dia(6)]);
   });
 
-  it('a conferência com ?dia= conta só o dia, e o aviso da completa fala do dia', async () => {
+  it('a conferência com de e até iguais conta só o dia, e o aviso da completa fala do dia', async () => {
     const e = await comDoisDias('Conf dia');
-    const c: ConferenciaDoEse = await (await conferencia(e, 'completa', 'escalante', dia(6))).json();
-    expect(c).toMatchObject({ tipo: 'completa', dia: dia(6), incluir: 1, blocos: 1, anterior: null, avisoDaCompleta: null });
-    expect((await exportar(e, 'completa', 'escalante', dia(6))).status).toBe(201);
-    const depois: ConferenciaDoEse = await (await conferencia(e, 'completa', 'escalante', dia(6))).json();
-    expect(depois.anterior).toMatchObject({ tipo: 'completa', dia: dia(6) });
+    const c: ConferenciaDoEse = await (await conferencia(e, 'completa', 'escalante', um(6))).json();
+    expect(c).toMatchObject({ tipo: 'completa', recorte: um(6), incluir: 1, blocos: 1, anterior: null, avisoDaCompleta: null });
+    expect((await exportar(e, 'completa', 'escalante', um(6))).status).toBe(201);
+    const depois: ConferenciaDoEse = await (await conferencia(e, 'completa', 'escalante', um(6))).json();
+    expect(depois.anterior).toMatchObject({ tipo: 'completa', recorte: um(6) });
     expect(depois.avisoDaCompleta).toMatch(new RegExp(`^O dia 06/${mes.slice(5)} já foi exportado em \\d\\d/\\d\\d/\\d{4}: a completa lança o dia todo de novo`));
     // o dia 5 nunca foi exportado: sem aviso
-    expect(((await (await conferencia(e, 'completa', 'escalante', dia(5))).json()) as ConferenciaDoEse).avisoDaCompleta).toBeNull();
+    expect(((await (await conferencia(e, 'completa', 'escalante', um(5))).json()) as ConferenciaDoEse).avisoDaCompleta).toBeNull();
   });
 
   it('o dia fora do mês da escala recusa com 400 e a frase, na conferência e no POST, sem gravar', async () => {
     const e = await comDoisDias('Fora do mes');
     const foraDoMes = `${somarDias(`${mes}-01`, 40).slice(0, 8)}05`;
-    const c = await conferencia(e, 'completa', 'escalante', foraDoMes);
+    const c = await conferencia(e, 'completa', 'escalante', { de: foraDoMes, ate: foraDoMes });
     expect(c.status).toBe(400);
     expect((await c.json()).erro).toBe(MSG_FORA);
-    const p = await exportar(e, 'completa', 'escalante', foraDoMes);
+    const p = await exportar(e, 'completa', 'escalante', { de: foraDoMes, ate: foraDoMes });
     expect(p.status).toBe(400);
     expect((await p.json()).erro).toBe(MSG_FORA);
     expect(await historico(e)).toEqual([]);
     // uma data que nem existe também é recusada
-    expect((await conferencia(e, 'completa', 'escalante', `${mes}-45`)).status).toBe(400);
+    expect((await conferencia(e, 'completa', 'escalante', { de: `${mes}-45`, ate: `${mes}-45` })).status).toBe(400);
   });
 
   it('um dia sem nenhuma linha recusa com 409 e a frase de sempre, sem gravar', async () => {
     const e = await comDoisDias('Dia vazio');
-    const r = await exportar(e, 'completa', 'escalante', dia(20));
+    const r = await exportar(e, 'completa', 'escalante', um(20));
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe('Nenhuma linha da escala vai ao ESE. Veja o que falta marcar.');
     expect(await historico(e)).toEqual([]);
@@ -526,5 +530,111 @@ describe('a exportação de um dia só (6.292)', () => {
     // nem sem o campo novo
     expect((await api.pedir('escalante', 'POST', `${raiz()}/${e}/mes/${mes}/ese/exportacoes`, { tipo: 'completa' })).status).toBe(400);
     expect(await historico(e)).toEqual([]);
+  });
+});
+
+// 6.302: "Alguns dias" (de... até): a exportação guarda o primeiro e o último dia; a diferença de cada dia é contra a última exportação que o cobriu
+describe('a exportação de alguns dias (6.302)', () => {
+  const MSG_FORA = 'Escolha um dia do mês da escala.';
+  const MSG_ORDEM = 'O último dia vem antes do primeiro.';
+  const comDias = async (nome: string, dias: number[]) => {
+    const e = await novaEscala(nome);
+    for (const d of dias) await alocar(e, await novoMilitar(`${nome.slice(0, 2).toUpperCase()}${d}`), d);
+    return e;
+  };
+  const diasDe = (linhas: LinhaDoEse[]) => linhas.map((l) => l.dia);
+
+  it('a conferência de 05 a 12 conta só as alocações desses dias', async () => {
+    const e = await comDias('Conf int', [4, 5, 9, 12, 13]);
+    const c: ConferenciaDoEse = await (await conferencia(e, 'completa', 'escalante', de_ate(5, 12))).json();
+    expect(c).toMatchObject({ tipo: 'completa', recorte: de_ate(5, 12), incluir: 3, anterior: null, avisoDaCompleta: null });
+  });
+
+  it('o POST grava dia = 05 e ate = 12, e o histórico e a exportação gravada devolvem o recorte', async () => {
+    const e = await comDias('Post int', [4, 5, 9, 12, 13]);
+    const r = await exportar(e, 'completa', 'escalante', de_ate(5, 12));
+    expect(r.status).toBe(201);
+    const x: ExportacaoDoEse = await r.json();
+    expect(x.recorte).toEqual(de_ate(5, 12));
+    expect(diasDe(x.incluir)).toEqual([dia(5), dia(9), dia(12)]);
+    expect((await api.banco.query<{ dia: string; ate: string }>("select to_char(dia, 'YYYY-MM-DD') as dia, to_char(ate, 'YYYY-MM-DD') as ate from ese_exportacao where id = $1", [x.id])).rows[0]).toEqual({ dia: dia(5), ate: dia(12) });
+    expect((await historico(e))[0]).toMatchObject({ id: x.id, recorte: de_ate(5, 12), incluir: 3 });
+    expect(((await (await api.pedir('escalante', 'GET', `/api/ese/exportacoes/${x.id}`)).json()) as ExportacaoDoEse).recorte).toEqual(de_ate(5, 12));
+    expect(x.script).toContain(`Lança: de 05/${mes.slice(5)}/${mes.slice(0, 4)} a 12/${mes.slice(5)}/${mes.slice(0, 4)}.`);
+  });
+
+  it('só um dos dois campos, dia fora do mês ou "até" antes de "de" dão 400 com a frase certa, no GET e no POST, sem gravar', async () => {
+    const e = await comDias('Erros int', [5, 9]);
+    const foraDoMes = `${somarDias(`${mes}-01`, 40).slice(0, 8)}05`;
+    const url = (q: string) => `${raiz()}/${e}/mes/${mes}/ese/conferencia?tipo=completa${q}`;
+    const post = (corpo: object) => api.pedir('escalante', 'POST', `${raiz()}/${e}/mes/${mes}/ese/exportacoes`, { tipo: 'completa', ...corpo });
+    const casos: [string, object, string][] = [
+      [`&de=${dia(5)}`, { de: dia(5), ate: null }, MSG_FORA],
+      [`&ate=${dia(5)}`, { de: null, ate: dia(5) }, MSG_FORA],
+      [`&de=${foraDoMes}&ate=${dia(9)}`, { de: foraDoMes, ate: dia(9) }, MSG_FORA],
+      [`&de=${dia(5)}&ate=${foraDoMes}`, { de: dia(5), ate: foraDoMes }, MSG_FORA],
+      [`&de=${dia(9)}&ate=${dia(5)}`, { de: dia(9), ate: dia(5) }, MSG_ORDEM],
+    ];
+    for (const [q, corpo, frase] of casos) {
+      const g = await api.pedir('escalante', 'GET', url(q));
+      expect([q, g.status, (await g.json()).erro]).toEqual([q, 400, frase]);
+      const p = await post(corpo);
+      expect([q, p.status, (await p.json()).erro]).toEqual([q, 400, frase]);
+    }
+    expect(await historico(e)).toEqual([]);
+  });
+
+  it('a "Só a diferença" do mês, depois de uma completa de 05 a 12, não inclui de novo as linhas desses dias', async () => {
+    const e = await comDias('Dif apos', [5, 9, 12, 14]);
+    expect((await exportar(e, 'completa', 'escalante', de_ate(5, 12))).status).toBe(201);
+    const r: ExportacaoDoEse = await (await exportar(e, 'diferenca')).json();
+    expect(diasDe(r.incluir)).toEqual([dia(14)]);
+    expect(r.tirar).toEqual([]);
+  });
+
+  it('a diferença de um intervalo compara só os dias dele, e o resto do mês espera a sua vez', async () => {
+    const e = await comDias('Dif int', [5, 9, 14]);
+    expect((await exportar(e, 'completa')).status).toBe(201);
+    await alocar(e, await novoMilitar('DIFA'), 9);
+    await alocar(e, await novoMilitar('DIFB'), 14);
+    const r: ExportacaoDoEse = await (await exportar(e, 'diferenca', 'escalante', de_ate(5, 12))).json();
+    expect(diasDe(r.incluir)).toEqual([dia(9)]);
+    expect(diasDe(((await (await exportar(e, 'diferenca')).json()) as ExportacaoDoEse).incluir)).toEqual([dia(14)]);
+  });
+
+  it('intervalos que se cruzam: a completa de 05 a 12 depois da diferença de 10 a 15 recomeça só 05 a 12; os dias 13 a 15 ficam como estavam', async () => {
+    const e = await comDias('Cruza', [5, 11, 14]);
+    expect((await exportar(e, 'diferenca', 'escalante', de_ate(10, 15))).status).toBe(201); // lança 11 e 14
+    expect((await exportar(e, 'completa', 'escalante', de_ate(5, 12))).status).toBe(201); // lança 05 e 11 de novo
+    // o dia 14 ainda vale como lançado: nada mudou no mês
+    const nada = await exportar(e, 'diferenca');
+    expect(nada.status).toBe(409);
+    expect((await nada.json()).erro).toBe('Nada mudou desde a última exportação.');
+    const c: ConferenciaDoEse = await (await conferencia(e, 'diferenca', 'escalante', de_ate(13, 15))).json();
+    expect(c).toMatchObject({ incluir: 0, tirar: 0 });
+  });
+
+  it('já exportado com cruzamento parcial: o aviso da completa vale quando algum dia do intervalo foi coberto', async () => {
+    const e = await comDias('Aviso int', [5, 9, 12, 20]);
+    expect((await exportar(e, 'completa', 'escalante', de_ate(9, 15))).status).toBe(201);
+    const parcial: ConferenciaDoEse = await (await conferencia(e, 'completa', 'escalante', de_ate(5, 9))).json();
+    expect(parcial.anterior).toMatchObject({ tipo: 'completa', recorte: de_ate(9, 15) });
+    expect(parcial.avisoDaCompleta).toMatch(new RegExp(`^Os dias de 05/${mes.slice(5)} a 09/${mes.slice(5)} já foram exportados em \\d\\d/\\d\\d/\\d{4}: a completa lança esses dias de novo e pode repetir militares no ESE\\. Prefira Só a diferença\\.$`));
+    const fora: ConferenciaDoEse = await (await conferencia(e, 'completa', 'escalante', de_ate(16, 25))).json();
+    expect(fora).toMatchObject({ anterior: null, avisoDaCompleta: null });
+    // o mês inteiro também cruza com o intervalo exportado
+    expect(((await (await conferencia(e, 'completa')).json()) as ConferenciaDoEse).anterior).toMatchObject({ recorte: de_ate(9, 15) });
+  });
+
+  it('de = até: o aviso fala "O dia 05/..", como no dia só', async () => {
+    const e = await comDias('Aviso um', [5]);
+    expect((await exportar(e, 'completa', 'escalante', de_ate(5, 5))).status).toBe(201);
+    const c: ConferenciaDoEse = await (await conferencia(e, 'completa', 'escalante', de_ate(5, 5))).json();
+    expect(c.avisoDaCompleta).toMatch(new RegExp(`^O dia 05/${mes.slice(5)} já foi exportado em `));
+  });
+
+  it('a conferência do mês inteiro devolve recorte nulo', async () => {
+    const e = await comDias('Mes nulo', [5]);
+    expect(((await (await conferencia(e, 'completa')).json()) as ConferenciaDoEse).recorte).toBeNull();
   });
 });

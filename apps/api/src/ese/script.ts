@@ -9,11 +9,11 @@
 // A tela do ESE (Scriptcase) é a do primeiro uso real (22/12/2026, no Firefox): tudo o que depende dela fica num objeto só, `TELA`, no começo do script. Os eventos se criam pelo documento do próprio campo
 // (`createEvent('HTMLEvents')`): `new Event` criado na página principal falha no Firefox quando disparado num campo do quadro. O corpo do script usa só concatenação de texto (nada de crase nem `${}`), para viver
 // dentro de um texto TypeScript sem escapes.
-import { doDia, type LinhaDoEse } from 'dominio';
+import { doRecorte, type LinhaDoEse, type RecorteDoEse } from 'dominio';
 
 export type OpcoesDoScript = {
-  /** o recorte (6.292): o dia só lançado, ou nulo para o mês inteiro; só as linhas dele vão no script */
-  dia: string | null;
+  /** o recorte (6.292, 6.302): os dias lançados (`de` e `ate`, um dia só é `de` = `ate`), ou nulo para o mês inteiro; só as linhas deles vão no script */
+  recorte: RecorteDoEse | null;
   /** quando o sistema gerou o script (texto, para a primeira linha do Console) */
   geradoEm: string;
   /** o nome da escala, para o Console */
@@ -306,7 +306,7 @@ const CORPO = String.raw`
   }
 
   try {
-    console.info('Escala ' + ESCALA + ', gerado em ' + GERADO_EM + ': ' + TOTAL.blocos + ' blocos, ' + TOTAL.militares + ' militares. Lança: ' + (DIA ? 'só o dia ' + dataDoEse(DIA) : 'o mês inteiro') + '.');
+    console.info('Escala ' + ESCALA + ', gerado em ' + GERADO_EM + ': ' + TOTAL.blocos + ' blocos, ' + TOTAL.militares + ' militares. Lança: ' + (!RECORTE ? 'o mês inteiro' : RECORTE.de === RECORTE.ate ? 'só o dia ' + dataDoEse(RECORTE.de) : 'de ' + dataDoEse(RECORTE.de) + ' a ' + dataDoEse(RECORTE.ate)) + '.');
     if (!document.getElementById(TELA.quadro)) parar('Não achei o quadro do ESE (' + TELA.quadro + '). Cole o script no Console da página principal do ESE, com a grade de escalas aberta.');
     var comeco = COMECAR_NO_BLOCO;
     var naConfirmacaoAgora = false;
@@ -334,28 +334,34 @@ const CORPO = String.raw`
   }
 `;
 
+/** A frase do alto do script: `Lança: só o dia 05/01/2027.`, `Lança: de 05/01/2027 a 12/01/2027.` ou `Lança: o mês inteiro.` */
+const recorteNoScript = (r: RecorteDoEse | null): string => {
+  const data = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+  return !r ? 'Lança: o mês inteiro.' : r.de === r.ate ? `Lança: só o dia ${data(r.de)}.` : `Lança: de ${data(r.de)} a ${data(r.ate)}.`;
+};
+
 /**
- * O texto do script, com as linhas dentro (agrupadas por bloco) e as constantes do alto: `COMECAR_NO_BLOCO`, as esperas e o recorte (`DIA`). Só as linhas a incluir vão no script, e com um dia escolhido, só as
- * dele; as a tirar o escalante tira à mão. Não há modo ensaio: o script lança e confirma direto, conferindo cada bloco antes de confirmar.
+ * O texto do script, com as linhas dentro (agrupadas por bloco) e as constantes do alto: `COMECAR_NO_BLOCO`, as esperas e o recorte (`RECORTE`). Só as linhas a incluir vão no script, e com dias escolhidos, só as
+ * deles; as a tirar o escalante tira à mão. Não há modo ensaio: o script lança e confirma direto, conferindo cada bloco antes de confirmar.
  */
 export function gerarScript(linhas: LinhaDoEse[], opcoes: OpcoesDoScript): string {
-  const doRecorte = doDia(linhas, opcoes.dia);
-  const todos = blocosDoEse(doRecorte);
+  const dosDias = doRecorte(linhas, opcoes.recorte);
+  const todos = blocosDoEse(dosDias);
   const alto = [
     `// Sistema de Escalas 2º GB: lançamento da escala no ESE. Cole no Console da página principal do ESE, com a grade de escalas aberta e já logado.`,
     `// Na primeira vez, o navegador pede que se digite allow pasting (Firefox) ou permitir colar (Chrome) no Console antes de colar.`,
-    `// ${opcoes.dia ? `Lança: só o dia ${opcoes.dia.slice(8)}/${opcoes.dia.slice(5, 7)}/${opcoes.dia.slice(0, 4)}.` : 'Lança: o mês inteiro.'}`,
+    `// ${recorteNoScript(opcoes.recorte)}`,
     `// Este script nunca exclui nada no ESE. Para recomeçar de outro bloco, mude COMECAR_NO_BLOCO.`,
     `(async function () {`,
     `  var COMECAR_NO_BLOCO = 1;`,
     `  var ESPERA_MS = ${opcoes.esperaMs ?? 30_000}; // quanto esperar por uma coisa da tela antes de parar`,
     `  var CASCATA_MS = ${opcoes.cascataMs ?? 700}; // a pausa para a lista seguinte carregar depois de escolher numa lista`,
     `  var PASSO_MS = ${opcoes.passoMs ?? 200};`,
-    `  var DIA = ${JSON.stringify(opcoes.dia)};`,
+    `  var RECORTE = ${JSON.stringify(opcoes.recorte)};`,
     `  var EXPORTACAO = ${JSON.stringify(opcoes.exportacaoId)};`,
     `  var ESCALA = ${JSON.stringify(opcoes.escala)};`,
     `  var GERADO_EM = ${JSON.stringify(opcoes.geradoEm)};`,
-    `  var TOTAL = ${JSON.stringify({ blocos: todos.length, militares: doRecorte.length })};`,
+    `  var TOTAL = ${JSON.stringify({ blocos: todos.length, militares: dosDias.length })};`,
     `  var BLOCOS = ${JSON.stringify(todos)};`,
   ].join('\n');
   return `${alto}\n${CORPO}})();\n`;
