@@ -166,3 +166,42 @@ describe('Exportar PDF: o CSS de impressão (6.127)', () => {
     expect(impressao).toMatch(/@bottom-right\s*\{[^}]*counter\(page\)[^}]*counter\(pages\)/);
   });
 });
+
+// 6.298 (item 259): o voluntariado PJES na folha impressa é o da tela: "Sim" ou "Não", o processo embaixo e, para quem saiu, "Saiu em dd/mm/aaaa", em cinza
+describe('o voluntariado PJES na folha (6.298)', () => {
+  const celula = async (ficha: MinhaFicha) => {
+    api(ficha);
+    abrir('/minha-ficha');
+    const f = await folha();
+    return linha(f, 'Voluntário PJES').querySelector('td')!;
+  };
+
+  it('voluntário com processo: "Sim" e o número do processo embaixo, sem "Saiu em"', async () => {
+    const td = await celula({ ...FICHA, voluntarioPjes: true, voluntarioPjesProcesso: '2026/0001' });
+    expect(td).toHaveTextContent('Sim');
+    expect(td).toHaveTextContent('Processo 2026/0001');
+    expect(td).not.toHaveTextContent('Saiu em');
+    expect(td.querySelector('.folha-da-ficha__nada')).toBeNull();
+  });
+
+  it('quem saiu: "Não", o processo e "Saiu em 05/12/2026", em cinza (o mesmo cinza dos outros apoios da folha)', async () => {
+    const td = await celula({ ...FICHA, voluntarioPjes: false, voluntarioPjesProcesso: '2026/0001', voluntarioPjesSaiuEm: '2026-12-05' });
+    expect(td).toHaveTextContent('Não');
+    expect(td).toHaveTextContent('Processo 2026/0001');
+    expect(td).toHaveTextContent('Saiu em 05/12/2026');
+    expect(td.querySelector('.folha-da-ficha__nada')).toHaveTextContent('Processo 2026/0001');
+    expect(td.querySelector('.folha-da-ficha__nada')).toHaveTextContent('Saiu em 05/12/2026');
+  });
+
+  it('quem saiu antes de a data ser gravada: "Não" e o processo, sem "Saiu em"', async () => {
+    const td = await celula({ ...FICHA, voluntarioPjes: false, voluntarioPjesProcesso: '2026/0001' });
+    expect(td).toHaveTextContent('Não');
+    expect(td).toHaveTextContent('Processo 2026/0001');
+    expect(td).not.toHaveTextContent('Saiu em');
+  });
+
+  it('quem nunca foi voluntário sai só com "Não"', async () => {
+    const td = await celula({ ...FICHA, voluntarioPjes: false });
+    expect(td.textContent).toBe('Não');
+  });
+});

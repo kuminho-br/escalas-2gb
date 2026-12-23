@@ -50,8 +50,12 @@ export function PainelDoDia({ unidadeId, daGrade, militarId, data, aoFechar, aoP
         const aviso = p?.afastamento ? { mesmoAfastado: true } : {};
         // o serviço da Grade de cima (6.121) lança na unidade dele: cada item leva a sua `unidadeId`; a porta da linha é a da unidade dela
         const r = await lancarNoDia(queryClient, unidadeId, data.slice(0, 7), militarId, data, { itens, ...aviso }, daGrade);
-        // o aviso de quem é mais antigo que o adjunto de dia (6.163): a alocação foi feita, e a tela avisa em atenção
-        if (r.aviso) avisar({ texto: r.aviso, atencao: true });
+        // 6.298 (item 262): deu certo, o bloco do Adicionar fecha e uma confirmação diz quantos foram lançados; para lançar outro, abre-se de novo pelo botão
+        const lancados = itens.length === 1 ? '1 serviço lançado.' : `${itens.length} serviços lançados.`;
+        setAdicionando(false);
+        // o aviso de quem é mais antigo que o adjunto de dia (6.163): a alocação foi feita, e a tela avisa em atenção; o aviso do sistema é um só por vez, então a confirmação vai junto, na frente
+        if (r.aviso) avisar({ texto: `${lancados} ${r.aviso}`, atencao: true });
+        else avisar({ texto: lancados });
         resultado = { ok: true };
       } catch (e) {
         const falhas = e instanceof ErroApi && e.status === 409 ? (e.corpo as { falhas?: FalhaDoDia[] } | undefined)?.falhas : undefined;
