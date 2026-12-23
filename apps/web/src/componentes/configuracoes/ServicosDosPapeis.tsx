@@ -64,7 +64,7 @@ function Campo({ unidadeId, papel, podeMudar, daRaiz }: { unidadeId: string; pap
     e.preventDefault();
     if (valor) void gravar(valor);
   }
-  const definidoPor = atual.servicoId === null ? 'Ainda não definido.' : atual.propria ? 'Definido nesta unidade.' : `Definido por ${atual.deQuem}.`;
+  const definidoPor = atual.servicoId === null ? 'Ainda não definido.' : atual.propria ? 'Definido nesta unidade.' : `Definido ${/ª|^D[A-Za-z]*(\/|$)/.test(atual.deQuem ?? '') ? 'pela' : 'pelo'} ${atual.deQuem}.`;
   return (
     <div role="group" aria-labelledby={titulo} className="grid gap-1.5 border-b border-linha px-4 py-3">
       <span id={titulo} className="font-medium">{NOME_DO_PAPEL[papel]}</span>

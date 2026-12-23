@@ -412,9 +412,9 @@ describe('o serviço de cada papel (6.300)', () => {
     await abrirAba();
     const rodizio = await within(screen.getByRole('region', { name: 'Pronto' })).findByRole('group', { name: 'Serviço do rodízio das equipes' });
     expect(within(rodizio).getByText('Pronto')).toBeInTheDocument();
-    expect(within(rodizio).getByText('Definido por CBMPE.')).toBeInTheDocument();
+    expect(within(rodizio).getByText('Definido pelo CBMPE.')).toBeInTheDocument();
     expect(campo('ADM', 'Serviço Administrativo').getByText('Expediente')).toBeInTheDocument();
-    expect(campo('ADM', 'Serviço Administrativo').getByText('Definido por CBMPE.')).toBeInTheDocument();
+    expect(campo('ADM', 'Serviço Administrativo').getByText('Definido pelo CBMPE.')).toBeInTheDocument();
     expect(campo('ADM', 'Serviço Operacional').getByText('Saldo')).toBeInTheDocument();
     expect(campo('ADM', 'Serviço Operacional').getByText('Definido nesta unidade.')).toBeInTheDocument();
     // o rodízio não aparece no bloco do ADM, nem os do Adm no do Pronto

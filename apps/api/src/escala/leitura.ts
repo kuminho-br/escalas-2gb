@@ -15,7 +15,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { chaveDaCotaSql } from '../cadastros/chave-da-cota.ts';
-import { servicosDosPapeisSql } from '../cadastros/servico-do-papel.ts';
+import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 import { diasDasCotas, escaladosDosServicos } from '../cadastros/cota-do-servico.ts';
 import { cotasParaEsconder, datasForaDaCota, type LinhaDeCota } from '../cadastros/dias-fora-da-cota.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
@@ -82,7 +82,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   const servicos = (
     // 6.258: o tipo e a chave da cota de cada serviço vêm junto, para a conta dos dias fora da cota; 6.300: e se ele é o Serviço Operacional da unidade (hoje o Saldo, com a cota de saldo à vista)
     await c.query<{ id: string; nome: string; cor: string; tipo: string; vale: string; operacional: boolean }>(
-      `select s.id, s.nome, s.cor, s.tipo, ${chaveDaCotaSql('s.id', '$2::uuid', '$3::date')} as vale, (s.id = ${servicosDosPapeisSql('operacional', '$2::uuid')}) as operacional from servicos_da_escala($1, $2, $3::date) es join servico s on s.id = es.servico_id order by es.ordem`,
+      `select s.id, s.nome, s.cor, s.tipo, ${chaveDaCotaSql('s.id', '$2::uuid', '$3::date')} as vale, ${ehDoPapelSql('operacional', 's.id', '$2::uuid')} as operacional from servicos_da_escala($1, $2, $3::date) es join servico s on s.id = es.servico_id order by es.ordem`,
       [escalaId, unidadeId, mesParaData(mes)],
     )
   ).rows;

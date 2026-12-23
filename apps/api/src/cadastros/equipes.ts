@@ -23,6 +23,7 @@ export const MSG_USADA_E_DESATIVADA = 'A equipe já foi usada; ela foi desativad
 const MSG_PADRAO = 'As equipes padrão da corporação não se excluem: só se renomeiam.';
 export const MSG_SEM_POSICAO = 'Já há 8 equipes no ciclo do Pronto.';
 const MSG_SERVICO_DO_PAPEL_FORA = 'Escolha um serviço ordinário e ativo desta unidade ou de uma acima dela.';
+const MSG_ADMINISTRATIVO_INVALIDO = 'O Serviço Administrativo precisa ser um serviço sem escala e com o turno A.';
 const MSG_RAIZ_SEM_PAPEL = 'A corporação precisa dizer qual é o serviço deste papel.';
 const MSG_PADRAO_ATIVA = 'As equipes padrão da corporação não se desativam: só se renomeiam.';
 
@@ -182,6 +183,11 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const doServico = (await dep.banco.query<{ tipo: string; ativo: boolean }>('select tipo, ativo from servico where id = $1', [servicoId])).rows[0];
     if (!doServico || !(await naArvore(dep.banco, 'servico', u, [servicoId])).size || doServico.tipo !== 'ordinario' || !doServico.ativo) {
       return c.json({ erro: MSG_SERVICO_DO_PAPEL_FORA, campos: { servicoId: MSG_SERVICO_DO_PAPEL_FORA } }, 400);
+    }
+    // a pré-escala lança o expediente sem escala e pelo turno A: um serviço assim não serviria
+    if (papel === 'administrativo') {
+      const serve = (await dep.banco.query<{ sem_escala: boolean; turno_a: boolean }>("select s.sem_escala, exists (select 1 from turno t where t.servico_id = s.id and t.letra = 'A') as turno_a from servico s where s.id = $1", [servicoId])).rows[0]!;
+      if (!serve.sem_escala || !serve.turno_a) return c.json({ erro: MSG_ADMINISTRATIVO_INVALIDO, campos: { servicoId: MSG_ADMINISTRATIVO_INVALIDO } }, 400);
     }
     await comUsuario(dep.banco, c.get('usuarioId'), (tx) =>
       tx.query('insert into servico_do_papel (unidade_id, papel, servico_id) values ($1, $2, $3) on conflict (unidade_id, papel) do update set servico_id = excluded.servico_id', [u, papel, servicoId]),

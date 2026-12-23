@@ -10,7 +10,7 @@ import { jaComecou } from '../escala/passado.ts';
 import { militaresDoDestino } from '../missoes/destinos.ts';
 import { gravarMissao } from '../missoes/gravar.ts';
 import { postoCurto } from '../oficiais/participantes.ts';
-import { servicosDosPapeisSql } from './servico-do-papel.ts';
+import { ehDoPapelSql } from './servico-do-papel.ts';
 
 export type Periodo = { inicio: string; fim: string };
 
@@ -30,7 +30,7 @@ async function ler(c: Consulta, militarId: string, p: Periodo, agora: Agora, exc
   const { rows } = await c.query<{ id: string; data: string; inicio: string; servico: string; turno: string; unidade_id: string; unidade: string; escala_id: string | null; estado: ServicoQueSai['estado']; administrativo: boolean }>(
     // 6.300: o Expediente é o Serviço Administrativo da unidade do lançamento (a da alocação), e não o nome
     `select a.id, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, s.nome as servico, t.letra as turno, a.unidade_id, u.sigla as unidade, a.escala_id,
-            (s.id = ${servicosDosPapeisSql('administrativo', 'a.unidade_id')}) as administrativo,
+            ${ehDoPapelSql('administrativo', 's.id', 'a.unidade_id')} as administrativo,
             case when a.escala_id is null then null else coalesce(k.estado, 'rascunho') end as estado
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id join unidade u on u.id = a.unidade_id
        left join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date

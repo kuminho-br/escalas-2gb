@@ -19,10 +19,13 @@ beforeAll(async () => {
   api = await montarApi();
   outra = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
   sv.gbPronto = await servico(api.ids.gb, 'Pronto');
-  sv.gbExpediente = await servico(api.ids.gb, 'Expediente');
+  sv.gbExpediente = await servico(api.ids.gb, 'Expediente', 'ordinario', { sem_escala: true });
+  await inserir(api.banco, 'turno', { servico_id: sv.gbExpediente, letra: 'A', inicio: '08:00', fim: '16:00' });
   sv.gbSaldo = await servico(api.ids.gb, 'Saldo');
   sv.sbSaldo = await servico(api.ids.secao, 'Saldo');
-  sv.sbEspecial = await servico(api.ids.secao, 'Expediente especial');
+  sv.sbEspecial = await servico(api.ids.secao, 'Expediente especial', 'ordinario', { sem_escala: true });
+  await inserir(api.banco, 'turno', { servico_id: sv.sbEspecial, letra: 'A', inicio: '08:00', fim: '16:00' });
+  sv.comEscala = await servico(api.ids.secao, 'Plantão com escala');
   sv.sbPjes = await servico(api.ids.secao, 'JES próprio', 'pjes');
   sv.alheio = await servico(outra, 'Alheio');
   sv.inativo = await servico(api.ids.secao, 'Inativo', 'ordinario', { ativo: false });
@@ -84,6 +87,13 @@ describe('PUT /api/unidades/:u/servicos-dos-papeis', () => {
       expect(((await r.json()) as { campos: Record<string, string> }).campos.servicoId).toBe('Escolha um serviço ordinário e ativo desta unidade ou de uma acima dela.');
     }
     expect((await servicosDosPapeis(api.banco, api.ids.secao)).operacional).toBe(sv.sbSaldo);
+  });
+
+  it('o Serviço Administrativo precisa ser sem escala e ter o turno A: o serviço com escala é 400', async () => {
+    const r = await trocar('admin', { papel: 'administrativo', servicoId: sv.comEscala });
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { campos: Record<string, string> }).campos.servicoId).toBe('O Serviço Administrativo precisa ser um serviço sem escala e com o turno A.');
+    expect((await servicosDosPapeis(api.banco, api.ids.secao)).administrativo).toBe(sv.gbExpediente);
   });
 
   it('o papel inválido é 400; a corporação não fica sem o serviço do papel (nulo na raiz é 400)', async () => {

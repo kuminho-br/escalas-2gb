@@ -2,14 +2,14 @@
 import { candidatos, paraLeitura } from '../cadastros/heranca.ts';
 import type { QuemTira } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { servicosDosPapeisSql } from '../cadastros/servico-do-papel.ts';
+import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 import type { TurnoDaFaixa } from './elegibilidade.ts';
 import type { Tipo } from './horarios.ts';
 
 /** Os turnos dos serviços sem escala que valem para a unidade no mês (a herança dos serviços, numa consulta só), por serviço e letra. */
 export async function turnosSemEscala(c: Consulta, unidadeId: string, mes: string): Promise<TurnoDaFaixa[]> {
   const linhas = await candidatos<{ cor: string; tipo: Tipo; tira: boolean; considera: boolean; quem_tira: QuemTira; rodizio: boolean; sem_escala: boolean; dona: string; turno_id: string | null; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(c, 'servico', unidadeId, mes, {
-    colunas: `x.cor, x.tipo, x.tira_do_expediente as tira, x.considera_voluntariado as considera, x.quem_tira, (x.id = ${servicosDosPapeisSql('rodizio', '$1')}) as rodizio, x.sem_escala, un.sigla as dona, t.id as turno_id, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim`,
+    colunas: `x.cor, x.tipo, x.tira_do_expediente as tira, x.considera_voluntariado as considera, x.quem_tira, ${ehDoPapelSql('rodizio', 'x.id', '$1')} as rodizio, x.sem_escala, un.sigla as dona, t.id as turno_id, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim`,
     juncao: 'left join turno t on t.servico_id = x.id',
   });
   return paraLeitura(linhas)

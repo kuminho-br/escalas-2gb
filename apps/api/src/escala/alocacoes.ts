@@ -6,7 +6,7 @@ import { motivoDaCnh } from 'dominio';
 import { CADASTRO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { fraseDoDesfazer, type MotivoDaCota, recusaDaCotaComMotivo } from '../cadastros/cota-do-servico.ts';
-import { servicosDosPapeis } from '../cadastros/servico-do-papel.ts';
+import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
@@ -254,8 +254,9 @@ export async function devolverRemocao(tx: Consulta, remocaoId: string, opcoes: {
   if (!r || !r.devolvivel) throw new Recusa(NAO_DA_PARA_DESFAZER);
   if (r.escala_id === null) {
     // outro serviço sem escala (6.106) foi lançado à mão: volta pelas mesmas conferências do lançar (choque, afastamento, voluntariado e cota)
-    // 6.300: o expediente é o Serviço Administrativo da unidade da remoção, e não o nome
-    if (r.servico_id !== (await servicosDosPapeis(tx, r.unidade_id)).administrativo) {
+    // 6.300: o expediente é o Serviço Administrativo da unidade da remoção (ou adaptação dele), e não o nome
+    const expediente = (await tx.query<{ e: boolean }>(`select ${ehDoPapelSql('administrativo', '$1::uuid', '$2::uuid')} as e`, [r.servico_id, r.unidade_id])).rows[0]!.e;
+    if (!expediente) {
       let alocacaoId: string;
       try {
         alocacaoId = await escalarSemEscala(tx, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id }, r.unidade_id);

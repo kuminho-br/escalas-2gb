@@ -1,7 +1,7 @@
 // Os horários dos turnos da seção, na forma que o motor de choques recebe (chave "serviço|letra"), e o tipo de cada serviço.
 // Usado pela lista "Escolher militar" (elegibilidade) e pela Grade geral.
 import { candidatos, paraLeitura } from '../cadastros/heranca.ts';
-import { servicosDosPapeisSql } from '../cadastros/servico-do-papel.ts';
+import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 import { montarHorarios, type Horarios, type QuemTira } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 
@@ -18,8 +18,8 @@ export type HorariosDeChoque = {
   lidos: Set<string>;
   /** o descanso depois do PJES (RN-24, 6.108): os nomes dos serviços PJES e dos ordinários, menos o Expediente. A regra é fixa, em toda unidade: não há parâmetro que a desligue */
   descansoDoPjes: { pjes: string[]; ordinarios: string[] };
-  /** 6.300: o Serviço Administrativo da unidade (hoje o Expediente), que não conta como ordinário no descanso do PJES; nulo se nenhuma unidade do caminho o define */
-  administrativoId: string | null;
+  /** 6.300: os serviços que cumprem o papel de Serviço Administrativo (hoje o Expediente) para a unidade (os da unidade e de cima, e as adaptações deles): não contam como ordinário no descanso do PJES */
+  administrativoIds: Set<string>;
 };
 
 /**
@@ -28,9 +28,9 @@ export type HorariosDeChoque = {
  */
 export async function horariosDaUnidade(c: Consulta, unidadeId: string, mes: string): Promise<HorariosDeChoque> {
   // 6.98.5: os serviços da unidade e os que descem, numa consulta só (o `left join` deixa o serviço sem turnos encobrir o de cima de mesmo nome)
-  const linhas = await candidatos<{ tipo: Tipo; letra: 'A' | 'B' | 'C' | null; inicio: string; fim: string; tira_do_expediente: boolean; administrativo_id: string | null }>(c, 'servico', unidadeId, mes, {
-    // 6.300: o Serviço Administrativo da unidade vem na mesma consulta ($1 é a unidade)
-    colunas: `x.tipo, x.tira_do_expediente, ${servicosDosPapeisSql('administrativo', '$1')} as administrativo_id, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim`,
+  const linhas = await candidatos<{ tipo: Tipo; letra: 'A' | 'B' | 'C' | null; inicio: string; fim: string; tira_do_expediente: boolean; administrativo: boolean }>(c, 'servico', unidadeId, mes, {
+    // 6.300: se o serviço é o Serviço Administrativo da unidade vem na mesma consulta ($1 é a unidade)
+    colunas: `x.tipo, x.tira_do_expediente, ${ehDoPapelSql('administrativo', 'x.id', '$1')} as administrativo, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim`,
     juncao: 'left join turno t on t.servico_id = x.id',
   });
   const lidas = paraLeitura(linhas);
@@ -38,10 +38,10 @@ export async function horariosDaUnidade(c: Consulta, unidadeId: string, mes: str
   const horarios = montarHorarios(doUnidade.map((t) => ({ servico: t.nome, turno: t.letra, inicio: t.inicio, fim: t.fim }))).porChave;
   const tipos = Object.fromEntries(doUnidade.map((t) => [t.nome, NOME_DO_TIPO[t.tipo]]));
   const tiramDoExpediente = [...new Set(doUnidade.filter((t) => t.tira_do_expediente).map((t) => t.nome))];
-  const administrativoId = linhas[0]?.administrativo_id ?? null;
+  const administrativoIds = new Set(linhas.filter((l) => l.administrativo).map((l) => l.id));
   const nomesDo = (serve: (t: { id: string; nome: string; tipo: Tipo }) => boolean) => [...new Set(doUnidade.filter(serve).map((t) => t.nome))];
-  const descansoDoPjes = { pjes: nomesDo((t) => t.tipo === 'pjes'), ordinarios: nomesDo((t) => t.tipo === 'ordinario' && t.id !== administrativoId) };
-  return { horarios, tipos, tiramDoExpediente, descansoDoPjes, administrativoId, lidos: new Set(lidas.map((l) => l.id)) };
+  const descansoDoPjes = { pjes: nomesDo((t) => t.tipo === 'pjes'), ordinarios: nomesDo((t) => t.tipo === 'ordinario' && !administrativoIds.has(t.id)) };
+  return { horarios, tipos, tiramDoExpediente, descansoDoPjes, administrativoIds, lidos: new Set(lidas.map((l) => l.id)) };
 }
 
 /**
@@ -82,7 +82,7 @@ export type JanelaLida = { ids: ReadonlySet<string>; de: string; ate: string; /*
 export async function lerJanela(c: Consulta, ids: string[], de: string, ate: string, enxuta = false): Promise<JanelaLida> {
   if (!ids.length) return { ids: new Set(), de, ate, enxuta, linhas: [] };
   const { rows } = await c.query<LinhaDaJanela>(
-    `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, s.nome, un.sigla, s.id as servico_id, s.cor, s.quem_tira, (s.id = ${servicosDosPapeisSql('administrativo', 'a.unidade_id')}) as administrativo, s.tipo, s.tira_do_expediente as tira, t.letra,
+    `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, s.nome, un.sigla, s.id as servico_id, s.cor, s.quem_tira, ${ehDoPapelSql('administrativo', 's.id', 'a.unidade_id')} as administrativo, s.tipo, s.tira_do_expediente as tira, t.letra,
             to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, e.id as escala_id, coalesce(e.nome, '') as escala, coalesce(e.distribuicao, '') as distribuicao, a.unidade_id, ${enxuta ? 'null::uuid' : 'a.guarnicao_id'} as guarnicao_id, ${enxuta ? "''" : 'a.turno_id'} as turno_id, d.sigla as dona,
             (a.escala_id is not null and coalesce(k.estado, 'rascunho') in ('rascunho', 'previa')) as em_rascunho
        from alocacao a join servico s on s.id = a.servico_id join unidade d on d.id = s.unidade_id join unidade un on un.id = a.unidade_id join turno t on t.id = a.turno_id left join escala e on e.id = a.escala_id
@@ -142,6 +142,6 @@ export function somarOutrasUnidades(base: HorariosDeChoque, janela: AlocacaoDaJa
 export function nomeNoMotor(base: HorariosDeChoque, s: ServicoNoChoque): string {
   if (base.lidos.has(s.servicoId)) return s.nome;
   const nome = `${s.nome} (${s.donaSigla})`;
-  somar(base, nome, { ...s, administrativo: s.servicoId === base.administrativoId });
+  somar(base, nome, { ...s, administrativo: base.administrativoIds.has(s.servicoId) });
   return nome;
 }

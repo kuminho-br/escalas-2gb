@@ -2,7 +2,7 @@
 import { avisoMaisAntigoQueOAdjunto } from 'contratos';
 import { compararAntiguidade, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { servicosDosPapeisSql } from '../cadastros/servico-do-papel.ts';
+import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 import { adjuntoNoDia, funcaoDoAdjunto } from './funcao-do-adjunto.ts';
 
 type Dados = { id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; oficial: boolean };
@@ -17,7 +17,7 @@ export async function avisoDoAdjunto(c: Consulta, unidadeId: string, data: strin
   const servico = (
     await c.query<{ administrativo: boolean; lotacao: string | null }>(
       // 6.300: o expediente é o Serviço Administrativo da unidade de quem lança, e não o nome
-      `select (s.id = ${servicosDosPapeisSql('administrativo', '$4')}) as administrativo,
+      `select ${ehDoPapelSql('administrativo', 's.id', '$4')} as administrativo,
               (select case when u.caminho <@ alvo.caminho then u.id end
                  from rastreio r join unidade u on u.id = r.unidade_id join unidade alvo on alvo.id = $4
                 where r.militar_id = $2 and r.desde <= $3::date and (r.ate is null or r.ate >= $3::date) order by r.desde desc limit 1) as lotacao

@@ -1,6 +1,6 @@
 // Pré-escala (entrega 3.1; 6.40): a equipe do dia 1, a prévia do que entra e as alocações que a gravação criaria. Só os turnos do Pronto (sem guarnição) e o expediente do Adm.
 // O banco é traduzido para o que o motor recebe (matrícula = id do militar, equipe = nome do ciclo ALFA…DELTA pela ordem do ciclo).
-import { servicosDosPapeisSql } from '../cadastros/servico-do-papel.ts';
+import { ehDoPapelSql, servicosDosPapeisSql } from '../cadastros/servico-do-papel.ts';
 import { avisoMaisAntigoQueOAdjunto, mesParaData, nenhumaGuarnicaoComAFuncao, SEM_FUNCAO_DO_ADJUNTO, vagaDoAdjuntoVazia, type PadraoDoMilitar, type PreviaDaPreEscala, type VagaDoPadrao } from 'contratos';
 import { cnhParaEscala, compararAntiguidade, diaDaSemana, diasDoMes, equipeDoDia, intervaloDoTurno, mesVizinho, normalizar, PRE_ESCALA, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
@@ -851,7 +851,7 @@ async function maisAntigosJaEscalados(c: Consulta, unidadeId: string, adjunto: V
   const { rows } = await c.query<{ data: string; militar_id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null }>(
     `select distinct to_char(a.data, 'YYYY-MM-DD') as data, m.id as militar_id, m.matricula, m.nome_guerra, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade
        from alocacao a join servico s on s.id = a.servico_id join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
-      where a.unidade_id = $1 and a.data = any($2::date[]) and s.id is distinct from ${servicosDosPapeisSql('administrativo', 'a.unidade_id')}
+      where a.unidade_id = $1 and a.data = any($2::date[]) and not ${ehDoPapelSql('administrativo', 's.id', 'a.unidade_id')}
         and not exists (select 1 from afastamento f where f.militar_id = a.militar_id and f.inicio <= a.data and f.fim >= a.data)
         and not exists (select 1 from rastreio r join quadro q on q.id = r.quadro_id where r.militar_id = a.militar_id and q.oficial and r.desde <= a.data and (r.ate is null or r.ate >= a.data))
       order by data`,
@@ -878,9 +878,9 @@ async function planejarExpediente(c: Consulta, unidadeId: string, mes: string, p
   const exp = (
     await c.query<{ servico_id: string; turno_id: string; inicio: string; fim: string }>(
       `select s.id as servico_id, t.id as turno_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
-         from servico s join turno t on t.servico_id = s.id where s.id = ${servicosDosPapeisSql('administrativo', '$1')} and t.letra = 'A'`,
-      // 6.300: o expediente é o Serviço Administrativo da unidade (hoje o Expediente), e não o serviço de nome Expediente que ela enxerga
-      [unidadeId],
+         from servico s join turno t on t.servico_id = s.id where s.id = servico_em_vigor(${servicosDosPapeisSql('administrativo', '$1')}, $1, $2::date) and t.letra = 'A'`,
+      // 6.300: o expediente é o Serviço Administrativo da unidade (hoje o Expediente), na adaptação que vale no mês, e não o serviço de nome Expediente que ela enxerga
+      [unidadeId, mesParaData(mes)],
     )
   ).rows[0];
   if (!exp) {
@@ -927,10 +927,10 @@ async function planejarExpediente(c: Consulta, unidadeId: string, mes: string, p
   // o que já está lançado (em qualquer escala e unidade) do dia anterior ao seguinte: o expediente que já existe e os serviços que tiram do expediente
   const lancados = (
     await c.query<{ militar_id: string; data: string; expediente: boolean; tira: boolean; inicio: string; fim: string }>(
-      `select a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, (s.id = ${servicosDosPapeisSql('administrativo', 'a.unidade_id')}) as expediente, s.tira_do_expediente as tira,
+      `select a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, ${ehDoPapelSql('administrativo', 's.id', 'a.unidade_id')} as expediente, s.tira_do_expediente as tira,
               to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
-        where a.militar_id = any($1::uuid[]) and a.data >= $2::date - 1 and a.data <= $3::date and (s.id = ${servicosDosPapeisSql('administrativo', 'a.unidade_id')} or s.tira_do_expediente)`,
+        where a.militar_id = any($1::uuid[]) and a.data >= $2::date - 1 and a.data <= $3::date and (${ehDoPapelSql('administrativo', 's.id', 'a.unidade_id')} or s.tira_do_expediente)`,
       [ids, inicioDoMes, inicioDoSeguinte],
     )
   ).rows;

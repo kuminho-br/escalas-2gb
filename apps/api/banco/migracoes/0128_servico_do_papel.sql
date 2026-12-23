@@ -14,14 +14,15 @@ drop trigger if exists auditoria_registro on servico_do_papel;
 create trigger auditoria_registro after insert or update or delete on servico_do_papel
   for each row execute function registrar_auditoria();
 
--- O preenchimento: em cada unidade que TEM serviço próprio com o nome do papel (o mesmo lower(btrim()) da herança de hoje), o papel é desse serviço (o ativo primeiro, e a adaptação por último); a unidade sem
--- serviço próprio não ganha linha e herda da de cima mais próxima. Pronto = rodízio, Expediente = administrativo, Saldo = operacional. O serviço de cima nunca se repete numa unidade de baixo: a linha só existe
+-- O preenchimento: em cada unidade que TEM serviço próprio, ativo e que não é adaptação, com o nome do papel (o mesmo lower(btrim()) da herança de hoje), o papel é desse serviço; a unidade sem serviço
+-- assim não ganha linha e herda da de cima mais próxima. A adaptação (6.98.6) não é o papel: ela vale pela origem dela, que é o papel (a conferência aceita o papel e as adaptações dele). Pronto = rodízio, Expediente = administrativo, Saldo = operacional. O serviço de cima nunca se repete numa unidade de baixo: a linha só existe
 -- onde o resultado difere do da unidade de cima.
 insert into servico_do_papel (unidade_id, papel, servico_id)
 select distinct on (s.unidade_id, p.papel) s.unidade_id, p.papel, s.id
   from servico s
   join (values ('rodizio', 'pronto'), ('administrativo', 'expediente'), ('operacional', 'saldo')) as p (papel, nome) on lower(btrim(s.nome)) = p.nome
- order by s.unidade_id, p.papel, s.ativo desc, (s.adapta_id is null) desc, s.fixo desc, s.id::text
+ where s.ativo and s.adapta_id is null
+ order by s.unidade_id, p.papel, (s.nome = btrim(s.nome)) desc, s.fixo desc, s.id::text
 on conflict (unidade_id, papel) do nothing;
 
 -- Enquanto o nome ainda decide em algum lugar (até a etapa 5), o serviço que nasce, ou é renomeado, com o nome de um papel assume o papel na unidade se ela ainda não tem quem o cumpra: assim a unidade que cria a
@@ -30,7 +31,7 @@ create or replace function servico_registra_papel() returns trigger language plp
 declare
   novo text := case lower(btrim(new.nome)) when 'pronto' then 'rodizio' when 'expediente' then 'administrativo' when 'saldo' then 'operacional' end;
 begin
-  if novo is not null and (tg_op = 'INSERT' or lower(btrim(old.nome)) is distinct from lower(btrim(new.nome))) then
+  if novo is not null and new.ativo and new.adapta_id is null and (tg_op = 'INSERT' or lower(btrim(old.nome)) is distinct from lower(btrim(new.nome))) then
     insert into servico_do_papel (unidade_id, papel, servico_id) values (new.unidade_id, novo, new.id) on conflict (unidade_id, papel) do nothing;
   end if;
   return null;

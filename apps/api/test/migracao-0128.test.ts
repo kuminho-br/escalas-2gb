@@ -46,14 +46,16 @@ describe('a migração 0128 (o serviço de cada papel)', () => {
 
   it('o preenchimento grava o papel só na unidade que tem serviço próprio com o nome (o ativo primeiro) e deixa a unidade sem cópia herdar', async () => {
     await servico(sb1, 'Saldo');
+    // o inativo e a adaptação não são o papel: o ativo, que não é adaptação, é
     await servico(sb1, 'Expediente', { ativo: false });
+    await servico(sb2, 'Expediente', { adapta_id: (await banco.query<{ id: string }>("select id from servico where unidade_id = $1 and nome = 'Expediente'", [cbmpe])).rows[0]!.id, adaptacao_desde: '2027-01-01' });
     await servico(sb1, 'expediente ');
     await servico(sb2, 'Guarda');
     // a tabela de antes da migração: vazia; o arquivo a enche pelo nome
     await banco.query('delete from servico_do_papel');
     await banco.exec(sql());
     expect((await linhas()).map((l) => [l.unidade, l.papel, l.nome])).toEqual([
-      ['1ª SB', 'administrativo', 'expediente '], // o ativo vem antes do desativado
+      ['1ª SB', 'administrativo', 'expediente '], // o ativo; a adaptação da 2ª SB não vira papel
       ['1ª SB', 'operacional', 'Saldo'],
       ['CBMPE', 'administrativo', 'Expediente'],
       ['CBMPE', 'operacional', 'Saldo'],

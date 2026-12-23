@@ -63,7 +63,8 @@ beforeAll(async () => {
   s.sbPronto = await servico(api.ids.secao, 'Pronto', '08:00', '20:00');
   s.sbExpediente = await servico(api.ids.secao, 'Expediente', '08:00', '16:00');
   s.sbSaldo = await servico(api.ids.secao, 'Saldo', '08:00', '20:00', { tira_do_expediente: true });
-  escala.sb1 = await novaEscala(api.ids.secao, ['sbPronto', 'sbSaldo']);
+  // a escala da 1ª SB, que tem cópia própria, também liga o Saldo do 2º GB (a escala pode ligar qualquer serviço da árvore, e a alocação de antes da cópia guarda o id de cima)
+  escala.sb1 = await novaEscala(api.ids.secao, ['sbPronto', 'sbSaldo', 'gbSaldo']);
   escala.sb2 = await novaEscala(sb2, ['gbPronto', 'gbSaldo']);
   await criarMilitar('ADM1', api.ids.secao, 1);
   await criarMilitar('ADM2', sb2, 2);
@@ -72,6 +73,12 @@ beforeAll(async () => {
     await inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: null, unidade_id: unidade, servico_id: s[exp]!.id, turno_id: s[exp]!.turno, data: uteis[2]!, origem: 'pre_escala' });
     await inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala[esc], unidade_id: unidade, servico_id: s[sal]!.id, turno_id: s[sal]!.turno, data: uteis[6]!, origem: 'manual' });
   }
+  // o ADM1 tem ainda o Expediente do 2º GB lançado na 1ª SB (a que tem cópia própria), sem escala, e um Saldo do 2º GB lançado na escala da 1ª SB
+  await inserir(api.banco, 'alocacao', { militar_id: militar.ADM1, escala_id: null, unidade_id: api.ids.secao, servico_id: s.gbExpediente!.id, turno_id: s.gbExpediente!.turno, data: uteis[4]!, origem: 'pre_escala' });
+  await inserir(api.banco, 'alocacao', { militar_id: militar.ADM1, escala_id: escala.sb1, unidade_id: api.ids.secao, servico_id: s.gbSaldo!.id, turno_id: s.gbSaldo!.turno, data: uteis[10]!, origem: 'manual' });
+  // um feriado do 2º GB (vale para as duas seções) e um afastamento do ADM1
+  await inserir(api.banco, 'feriado', { unidade_id: api.ids.gb, data: uteis[3]!, descricao: 'Feriado do grupamento' });
+  await inserir(api.banco, 'afastamento', { militar_id: militar.ADM1, tipo_afastamento_id: (await api.banco.query<{ id: string }>('select id from tipo_afastamento limit 1')).rows[0]!.id, inicio: uteis[5]!, fim: uteis[5]! });
   // o ADM2 ainda tem um Saldo do 2º GB lançado pela 1ª SB (a cota de saldo conta em qualquer unidade): vale pela unidade da alocação, e o Saldo de lá é o dela
   await inserir(api.banco, 'alocacao', { militar_id: militar.ADM1, escala_id: escala.sb2, unidade_id: sb2, servico_id: s.gbSaldo!.id, turno_id: s.gbSaldo!.turno, data: uteis[8]!, origem: 'manual' });
 });
@@ -85,21 +92,23 @@ describe('o comportamento é o mesmo (a cópia própria numa unidade, a herança
     saidas.preEscala2 = await preEscala('sb2');
     const esperado = (id: string, quem: string, sem: string[]) => uteis.filter((d) => !sem.includes(d)).map((d) => `${d}|${quem}|${id}`).sort();
     // o dia útil que já tem expediente lançado (uteis[2]) e o do Saldo (uteis[6]) ficam de fora
-    // (o ADM1 também tem um Saldo do 2º GB no dia uteis[8], lançado na 2ª SB: tira do expediente, em qualquer unidade)
-    expect(saidas.preEscala1).toEqual(esperado(s.sbExpediente!.id, 'ADM1', [uteis[2]!, uteis[6]!, uteis[8]!]));
-    expect(saidas.preEscala2).toEqual(esperado(s.gbExpediente!.id, 'ADM2', [uteis[2]!, uteis[6]!]));
+    // fora: o expediente já lançado (uteis[2] e, do 2º GB na 1ª SB, uteis[4]), o Saldo que tira do expediente (uteis[6], uteis[8] lançado na 2ª SB e uteis[10] lançado na 1ª SB), o feriado do 2º GB (uteis[3]) e o afastamento (uteis[5])
+    expect(saidas.preEscala1).toEqual(esperado(s.sbExpediente!.id, 'ADM1', [uteis[2]!, uteis[3]!, uteis[4]!, uteis[5]!, uteis[6]!, uteis[8]!, uteis[10]!]));
+    expect(saidas.preEscala2).toEqual(esperado(s.gbExpediente!.id, 'ADM2', [uteis[2]!, uteis[3]!, uteis[6]!]));
   });
 
   it('afastamento: o expediente sem escala é o que sai à parte, na cópia e no herdado; o Saldo com escala não', async () => {
     saidas.sair1 = await aSair('ADM1');
     saidas.sair2 = await aSair('ADM2');
-    expect(saidas.sair1).toEqual([`${uteis[2]}|Expediente|true`, `${uteis[6]}|Saldo|false`, `${uteis[8]}|Saldo|false`].sort());
+    // o Expediente do 2º GB lançado na 1ª SB (uteis[4]) é o expediente também, e o Saldo do 2º GB lançado lá (uteis[10]) segue sendo Saldo
+    expect(saidas.sair1).toEqual([`${uteis[2]}|Expediente|true`, `${uteis[4]}|Expediente|true`, `${uteis[6]}|Saldo|false`, `${uteis[8]}|Saldo|false`, `${uteis[10]}|Saldo|false`].sort());
     expect(saidas.sair2).toEqual([`${uteis[2]}|Expediente|true`, `${uteis[6]}|Saldo|false`].sort());
   });
 
   it('cota de saldo: conta os Saldos de cada unidade (a cópia e o do 2º GB), cada um pela unidade da alocação', async () => {
     saidas.saldos = await saldos();
-    expect(saidas.saldos).toEqual(['ADM1:2', 'ADM2:1']);
+    // o ADM1: o Saldo da cópia, o do 2º GB lançado na 2ª SB e o do 2º GB lançado na 1ª SB (que tem cópia própria): os três são Saldo
+    expect(saidas.saldos).toEqual(['ADM1:3', 'ADM2:1']);
   });
 
   it('descanso do PJES: o expediente não conta como ordinário, na unidade com cópia e na que herda; o Pronto e o Saldo contam', async () => {

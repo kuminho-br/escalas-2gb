@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Banco } from '../src/banco/banco.ts';
-import { ehServicoAdministrativo, servicosDosPapeis, servicosDosPapeisSql } from '../src/cadastros/servico-do-papel.ts';
+import { ehDoPapelSql, servicosDoPapelNoCaminho, servicosDosPapeis, servicosDosPapeisSql } from '../src/cadastros/servico-do-papel.ts';
 import { noPedido } from '../src/banco/medidor.ts';
 import { bancoDeTeste, inserir } from './banco-teste.ts';
 
@@ -65,7 +65,7 @@ describe('servicosDosPapeis', () => {
   });
 });
 
-describe('servicosDosPapeisSql e ehServicoAdministrativo', () => {
+describe('servicosDosPapeisSql, ehDoPapelSql e servicosDoPapelNoCaminho', () => {
   it('o trecho de SQL dá o mesmo id para a unidade da linha, em lote', async () => {
     const { rows } = await banco.query<{ unidade: string; adm: string | null; saldo: string | null }>(
       `select u.sigla as unidade, ${servicosDosPapeisSql('administrativo', 'u.id')} as adm, ${servicosDosPapeisSql('operacional', 'u.id')} as saldo from unidade u where u.id = any($1::uuid[]) order by u.sigla`,
@@ -78,9 +78,32 @@ describe('servicosDosPapeisSql e ehServicoAdministrativo', () => {
     ]);
   });
 
-  it('o serviço é o Administrativo de alguma unidade? Só o que a tabela aponta', async () => {
-    expect(await ehServicoAdministrativo(banco, sv.sb1Expediente!)).toBe(true);
-    expect(await ehServicoAdministrativo(banco, sv.cbmpeExpediente!)).toBe(true);
-    expect(await ehServicoAdministrativo(banco, sv.sb1Saldo!)).toBe(false);
+  const ehAdm = async (servico: string, unidade: string) =>
+    (await banco.query<{ e: boolean }>(`select ${ehDoPapelSql('administrativo', '$1::uuid', '$2::uuid')} as e`, [servico, unidade])).rows[0]!.e;
+
+  it('para o registro vale o papel de qualquer unidade do caminho: a unidade com a própria cópia reconhece também o serviço de cima (Review do Opus, achado 1) e a cópia não vale fora do caminho', async () => {
+    // a 1ª SB tem cópia própria do Expediente, mas uma alocação ou escala dela ainda pode usar o do CBMPE
+    expect(await ehAdm(sv.sb1Expediente!, un.sb1!)).toBe(true);
+    expect(await ehAdm(sv.cbmpeExpediente!, un.sb1!)).toBe(true);
+    expect(await ehAdm(sv.cbmpeExpediente!, un.sb2!)).toBe(true);
+    // a cópia da 1ª SB não é papel de quem está fora do caminho dela
+    expect(await ehAdm(sv.sb1Expediente!, un.sb2!)).toBe(false);
+    // o Saldo não é o administrativo, e o resultado é sempre verdadeiro ou falso (nunca nulo), mesmo sem linha nenhuma
+    expect(await ehAdm(sv.sb1Saldo!, un.sb1!)).toBe(false);
+  });
+
+  it('a adaptação de um serviço do papel também vale como ele (a adaptação encobre a origem só no mês dela, e tem o mesmo nome)', async () => {
+    const adaptado = await servico(un.sb2!, 'Expediente', { adapta_id: sv.cbmpeExpediente, adaptacao_desde: '2027-01-01' });
+    expect(await ehAdm(adaptado, un.sb2!)).toBe(true);
+    // a adaptação não vira linha da tabela: o papel continua sendo o original
+    expect((await servicosDosPapeis(banco, un.sb2!)).administrativo).toBe(sv.cbmpeExpediente);
+    expect((await servicosDoPapelNoCaminho(banco, 'administrativo', un.sb2!)).sort()).toEqual([sv.cbmpeExpediente!, adaptado].sort());
+  });
+
+  it('os serviços do papel no caminho: a cópia e o de cima para a 1ª SB; só o de cima para a 2ª SB', async () => {
+    const doCaminho = await servicosDoPapelNoCaminho(banco, 'administrativo', un.sb1!);
+    expect(doCaminho).toEqual(expect.arrayContaining([sv.cbmpeExpediente!, sv.sb1Expediente!]));
+    // a adaptação do Expediente do CBMPE feita na 2ª SB (do teste de cima) também entra: pelo nome, qualquer Expediente contava
+    expect(doCaminho).toHaveLength(3);
   });
 });

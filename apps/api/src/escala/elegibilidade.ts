@@ -20,7 +20,7 @@ import {
 import { CADASTRO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
-import { servicosDosPapeisSql } from '../cadastros/servico-do-papel.ts';
+import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { novoMemoDoPedido, versoesDasGuarnicoes, versoesEmVigor, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
@@ -149,7 +149,7 @@ export async function lerLeiturasDoMes(c: Consulta, unidadeId: string, mes: stri
 /** As regras do mês para um dia: o dia mexe nelas (os serviços de fora e a candidata), e o mês não pode mudar por isso. */
 const copiaDasRegras = (r: HorariosDeChoque): HorariosDeChoque => ({
   horarios: { ...r.horarios }, tipos: { ...r.tipos }, tiramDoExpediente: [...r.tiramDoExpediente], lidos: r.lidos,
-  descansoDoPjes: { pjes: [...r.descansoDoPjes.pjes], ordinarios: [...r.descansoDoPjes.ordinarios] }, administrativoId: r.administrativoId,
+  descansoDoPjes: { pjes: [...r.descansoDoPjes.pjes], ordinarios: [...r.descansoDoPjes.ordinarios] }, administrativoIds: new Set(r.administrativoIds),
 });
 
 /**
@@ -160,7 +160,7 @@ export async function turnosDaFaixa(c: Consulta, escalaId: string | null, unidad
   return (
     await c.query<{ id: string; servico_id: string; nome: string; cor: string; dona: string; tipo: Tipo; tira: boolean; considera: boolean; quem_tira: QuemTira; rodizio: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
       // 6.300: o serviço do rodízio é o da unidade da escala ($4), e não o nome
-      `select t.id, s.id as servico_id, s.nome, s.cor, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, s.considera_voluntariado as considera, s.quem_tira, (s.id = ${servicosDosPapeisSql('rodizio', '$4')}) as rodizio, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
+      `select t.id, s.id as servico_id, s.nome, s.cor, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, s.considera_voluntariado as considera, s.quem_tira, ${ehDoPapelSql('rodizio', 's.id', '$4')} as rodizio, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from servicos_da_escala($1, $4, $5::date) es join servico s on s.id = es.servico_id join unidade d on d.id = s.unidade_id join turno t on t.servico_id = s.id
         where t.inicio = $2::time and t.fim = $3::time order by es.ordem, t.letra`,
       [escalaId, inicio, fim, unidadeId, data],

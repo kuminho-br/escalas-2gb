@@ -30,9 +30,23 @@ export async function servicosDosPapeis(c: Consulta, unidadeId: string): Promise
   return dos;
 }
 
-/** O serviço é o Serviço Administrativo de alguma unidade? (a marca da ficha do serviço, que o torna travado como hoje o Expediente fixo.) */
-export async function ehServicoAdministrativo(c: Consulta, servicoId: string): Promise<boolean> {
-  return (await c.query("select 1 from servico_do_papel where papel = 'administrativo' and servico_id = $1 limit 1", [servicoId])).rows.length > 0;
+/**
+ * O serviço cumpre o papel para a unidade? É um trecho de SQL booleano (nunca nulo): o serviço é o de alguma unidade do caminho da unidade (a dela e as de cima) ou é adaptação (6.98.6) de um deles. É o que
+ * as conferências do REGISTRO usam (a alocação, a remoção): a escala da unidade pode ligar o serviço de cima mesmo quando ela tem a própria cópia, e a alocação gravada antes da cópia guarda o id de cima; pelo
+ * nome, os dois contavam. `servicosDosPapeisSql`, ao contrário, dá o serviço que se LANÇA (o da unidade mais próxima).
+ */
+export const ehDoPapelSql = (papel: PapelDoServico, servicoSql: string, unidadeSql: string): string =>
+  `exists (select 1 from servico_do_papel p join unidade up on up.id = p.unidade_id join unidade alvo on alvo.id = ${unidadeSql}
+            where p.papel = '${papel}' and up.caminho @> alvo.caminho and (p.servico_id = ${servicoSql} or p.servico_id = (select ad.adapta_id from servico ad where ad.id = ${servicoSql})))`;
+
+/** Os serviços que cumprem o papel em alguma unidade do caminho da unidade (a dela e as de cima): o que "zerar" e as leituras em lote precisam reconhecer. */
+export async function servicosDoPapelNoCaminho(c: Consulta, papel: PapelDoServico, unidadeId: string): Promise<string[]> {
+  const { rows } = await c.query<{ servico_id: string }>(
+    `select p.servico_id from servico_do_papel p join unidade up on up.id = p.unidade_id join unidade alvo on alvo.id = $2 where p.papel = $1 and up.caminho @> alvo.caminho
+     union select ad.id from servico_do_papel p join unidade up on up.id = p.unidade_id join unidade alvo on alvo.id = $2 join servico ad on ad.adapta_id = p.servico_id where p.papel = $1 and up.caminho @> alvo.caminho`,
+    [papel, unidadeId],
+  );
+  return rows.map((r) => r.servico_id);
 }
 
 /**
