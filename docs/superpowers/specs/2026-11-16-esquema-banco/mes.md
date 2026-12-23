@@ -218,7 +218,7 @@ Vale a remessa sem `desfeita_em`, e um índice único parcial garante no máximo
 ### ese_exportacao e ese_exportacao_linha
 A exportação da escala para o ESE (6.264.2, migração `0118_exportacao_para_o_ese`).
 
-- **`ese_exportacao`:** uma por geração do script, da escala, da unidade e do mês: o `tipo` (`completa` ou `diferenca`), o estado da escala naquele momento, quem fez e quando, a exportação de base (`base_id`, na diferença) e os totais `incluir` e `tirar`, para o histórico ler sem as linhas.
+- **`ese_exportacao`:** uma por geração do script, da escala, da unidade e do mês: o `tipo` (`completa` ou `diferenca`), o estado da escala naquele momento, quem fez e quando, a exportação de base (`base_id`, na diferença) e os totais `incluir` e `tirar`, para o histórico ler sem as linhas. O recorte de dias fica em `dia` (o primeiro) e `ate` (o último): os dois nulos quando a exportação cobriu o mês inteiro, `ate = dia` num dia só, e `ate` nunca antes de `dia` nem fora do mês (check `ese_exportacao_intervalo`). `dia` veio na `0125_exportacao_do_ese_por_dia` (6.292) e `ate` na `0129_exportacao_do_ese_por_intervalo` (6.302).
 - **`ese_exportacao_linha`:** uma linha por militar e dia, como foi naquela exportação (`acao`: incluir ou tirar). Guarda os textos do ESE copiados no momento (OME, ponto-base, grupo, lançamento, turno, categoria, função e a matrícula de 7 dígitos), porque o catálogo pode mudar depois.
 
   `alocacao_id` não tem chave estrangeira: pode ficar órfã. Fica fora da auditoria, que teria mil registros por exportação.

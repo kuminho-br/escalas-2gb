@@ -2,7 +2,7 @@
 
 Serviços e turnos, funções e guarnições (com versões e composição), as escalas e as metas que dizem quantas vagas cada dia tem; cotas e dias vermelhos; o catálogo do ESE e as equivalências das funções; o serviço que cumpre cada papel (rodízio, administrativo, operacional) por unidade.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0128_servico_do_papel.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0129_exportacao_do_ese_por_intervalo.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (24):** `servico`, `turno`, `funcao`, `atividade`, `guarnicao`, `guarnicao_versao`, `composicao`, `escala`, `escala_servico`, `escala_vinculo_versao`, `escala_guarnicao`, `meta_padrao_versao`, `meta_padrao_item`, `meta_dia`, `meta_dia_item`, `ordem_escala_versao`, `ordem_escala_item`, `cota`, `cota_dia`, `dia_vermelho`, `ese_item`, `guarnicao_funcao_ese`, `funcao_do_adjunto`, `servico_do_papel`.
 - **De outros blocos, só como caixa:** `militar`, `unidade`.
