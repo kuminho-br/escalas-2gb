@@ -86,7 +86,7 @@ function Exportar({ escalaId, unidadeId, mes, historico }: { escalaId: string; u
   };
   // sem escolha da pessoa: a diferença quando o ESE já recebeu o que se vai lançar, a completa na primeira vez
   const tipo: TipoDeExportacaoDoEse | null = escolhido ?? (historico === undefined ? null : jaCobriu(historico, recorte) ? 'diferenca' : 'completa');
-  const conferencia = useQuery({ ...consultaConferenciaDoEse(escalaId, unidadeId, mes, tipo ?? 'completa', recorte), enabled: tipo !== null && resultado === null });
+  const conferencia = useQuery({ ...consultaConferenciaDoEse(escalaId, unidadeId, mes, tipo ?? 'completa', recorte), enabled: tipo !== null && resultado === null && !faltaODia });
 
   const gerar = travar(async () => {
     if (!tipo || faltaODia) return;

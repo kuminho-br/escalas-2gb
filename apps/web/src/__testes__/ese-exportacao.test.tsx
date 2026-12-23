@@ -233,6 +233,10 @@ describe('Lançar: o mês inteiro ou alguns dias (6.302)', () => {
     const f = api();
     const janela = await abrirJanela();
     const { de, ate } = await escolherAlgunsDias(janela);
+    await waitFor(() => expect(f.mock.calls.some(([u]) => String(u).includes('ate=2027-01-31'))).toBe(true));
+    // a conferência do mês inteiro (a da abertura) foi a única sem `&de=`: com um campo inválido, nenhuma outra sai
+    const doMesInteiro = () => f.mock.calls.filter(([u]) => String(u).includes('/ese/conferencia?') && !String(u).includes('&de=')).length;
+    const antes = doMesInteiro();
     fireEvent.change(de, { target: { value: '' } });
     expect(await within(janela).findByText('Escolha um dia do mês da escala.')).toBeInTheDocument();
     expect(de).toHaveAttribute('aria-invalid', 'true');
@@ -243,6 +247,7 @@ describe('Lançar: o mês inteiro ou alguns dias (6.302)', () => {
     expect(ate).toHaveAttribute('aria-invalid', 'true');
     expect(within(janela).getByRole('button', { name: 'Gerar o script' })).toBeDisabled();
     expect(f.mock.calls.some(([u]) => String(u).includes('ate=2027-02-03'))).toBe(false);
+    expect(doMesInteiro()).toBe(antes);
   });
 
   it('o padrão segue o que já cobriu algum dia do intervalo: o mês inteiro, o mesmo dia, ou um cruzamento parcial', async () => {
