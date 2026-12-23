@@ -9,6 +9,9 @@ import { Button } from '@/componentes/ui/button';
 import { Label } from '@/componentes/ui/label';
 
 /** O que cada papel quer dizer, em palavras do escalante, logo abaixo do nome do campo. */
+/** Os papéis que a tela deixa trocar nesta etapa. */
+const TROCAVEIS: PapelDoServico[] = ['administrativo'];
+const MUDA_DEPOIS = 'Muda depois da etapa 5 da herança.';
 const AJUDA: Record<PapelDoServico, string> = {
   rodizio: 'O serviço que as equipes do Pronto tiram em rodízio.',
   administrativo: 'O serviço do expediente de quem é do ADM.',
@@ -18,6 +21,7 @@ const AJUDA: Record<PapelDoServico, string> = {
 /**
  * 6.300: o serviço que cumpre cada papel na unidade, com quem o define ("Definido nesta unidade" ou "Definido por CBMPE"). Todo mundo que vê as equipes vê; só o administrador troca, por uma lista dos serviços
  * ordinários e ativos que a unidade enxerga. A unidade que tem o seu pode voltar ao de cima (a corporação sempre tem o seu). `papeis`: os campos que este grupo de equipes mostra.
+ * Só o Serviço Administrativo se troca por ora: o rodízio e o operacional ainda são lidos pelo nome na pré-escala e no motor, e mudam depois da etapa 5 da herança (decisão da PLANEJAMENTO).
  */
 export function ServicosDosPapeis({ unidadeId, papeis, podeMudar, daRaiz }: { unidadeId: string; papeis: PapelDoServico[]; podeMudar: boolean; daRaiz: boolean }) {
   const dados = useQuery(consultaServicosDosPapeis(unidadeId));
@@ -35,7 +39,8 @@ function Campo({ unidadeId, papel, podeMudar, daRaiz }: { unidadeId: string; pap
   const titulo = useId();
   const idDoCampo = useId();
   const dados = useQuery(consultaServicosDosPapeis(unidadeId));
-  const servicos = useQuery({ ...consultaServicos(unidadeId), enabled: podeMudar });
+  const troca = podeMudar && TROCAVEIS.includes(papel);
+  const servicos = useQuery({ ...consultaServicos(unidadeId), enabled: troca });
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [salvo, setSalvo] = useState<string | null>(null);
@@ -72,7 +77,8 @@ function Campo({ unidadeId, papel, podeMudar, daRaiz }: { unidadeId: string; pap
       <p className="text-corpo">
         <span className="font-medium">{atual.servico ?? 'Nenhum serviço'}</span> <span className="text-apagado">{definidoPor}</span>
       </p>
-      {podeMudar && (
+      {!TROCAVEIS.includes(papel) && <p className="text-apoio text-apagado">{MUDA_DEPOIS}</p>}
+      {troca && (
         <form onSubmit={trocar} className="flex flex-wrap items-end gap-x-3 gap-y-2">
           <div className="grid gap-1">
             <Label htmlFor={idDoCampo} className="text-apoio">{`Serviço para ${NOME_DO_PAPEL[papel]}`}</Label>

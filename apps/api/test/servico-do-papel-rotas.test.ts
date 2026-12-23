@@ -82,11 +82,11 @@ describe('PUT /api/unidades/:u/servicos-dos-papeis', () => {
 
   it('só serviço ordinário, ativo e que a unidade enxerga: o PJES, o inativo e o de outra seção são 400 no campo do serviço', async () => {
     for (const id of [sv.sbPjes, sv.inativo, sv.alheio]) {
-      const r = await trocar('admin', { papel: 'operacional', servicoId: id });
+      const r = await trocar('admin', { papel: 'administrativo', servicoId: id });
       expect(r.status, id).toBe(400);
       expect(((await r.json()) as { campos: Record<string, string> }).campos.servicoId).toBe('Escolha um serviço ordinário e ativo desta unidade ou de uma acima dela.');
     }
-    expect((await servicosDosPapeis(api.banco, api.ids.secao)).operacional).toBe(sv.sbSaldo);
+    expect((await servicosDosPapeis(api.banco, api.ids.secao)).administrativo).toBe(sv.gbExpediente);
   });
 
   it('o Serviço Administrativo precisa ser sem escala e ter o turno A: o serviço com escala é 400', async () => {
@@ -96,10 +96,22 @@ describe('PUT /api/unidades/:u/servicos-dos-papeis', () => {
     expect((await servicosDosPapeis(api.banco, api.ids.secao)).administrativo).toBe(sv.gbExpediente);
   });
 
+  it('o Serviço do rodízio e o Serviço Operacional só se leem até a etapa 5: o PUT os recusa, mesmo com um serviço válido, e nada muda', async () => {
+    for (const papel of ['rodizio', 'operacional']) {
+      const r = await trocar('admin', { papel, servicoId: sv.sbEspecial });
+      expect(r.status, papel).toBe(400);
+      expect(((await r.json()) as { erro: string }).erro).toBe('Este papel só muda depois da etapa 5 da herança.');
+    }
+    const antes = await servicosDosPapeis(api.banco, api.ids.secao);
+    expect(antes.operacional).toBe(sv.sbSaldo);
+    expect((await trocar('admin', { papel: 'operacional', servicoId: null })).status).toBe(400);
+    expect(await servicosDosPapeis(api.banco, api.ids.secao)).toEqual(antes);
+  });
+
   it('o papel inválido é 400; a corporação não fica sem o serviço do papel (nulo na raiz é 400)', async () => {
     expect((await trocar('admin', { papel: 'outro', servicoId: sv.sbEspecial })).status).toBe(400);
     const raiz = (await api.banco.query<{ id: string }>('select id from unidade where mae_id is null')).rows[0]!.id;
-    const r = await trocar('admin', { papel: 'rodizio', servicoId: null }, raiz);
+    const r = await trocar('admin', { papel: 'administrativo', servicoId: null }, raiz);
     expect(r.status).toBe(400);
     expect(((await r.json()) as { erro: string }).erro).toBe('A corporação precisa dizer qual é o serviço deste papel.');
   });

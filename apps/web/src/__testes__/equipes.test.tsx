@@ -430,6 +430,19 @@ describe('o serviço de cada papel (6.300)', () => {
     expect(screen.queryByRole('button', { name: 'Trocar' })).toBeNull();
   });
 
+  it('o rodízio e o operacional só se leem nesta etapa: para todos, mesmo o administrador, sem lista nem botão, com a dica "Muda depois da etapa 5 da herança."', async () => {
+    api(ADMIN, PADRAO, extra());
+    await abrirAba();
+    await within(screen.getByRole('region', { name: 'ADM' })).findByRole('combobox', { name: 'Serviço para Serviço Administrativo' });
+    for (const [secao, nome] of [['Pronto', 'Serviço do rodízio das equipes'], ['ADM', 'Serviço Operacional']] as const) {
+      const campo = within(within(screen.getByRole('region', { name: secao })).getByRole('group', { name: nome }));
+      expect(campo.getByText('Muda depois da etapa 5 da herança.')).toBeInTheDocument();
+      expect(campo.queryByRole('combobox')).toBeNull();
+      expect(campo.queryByRole('button')).toBeNull();
+    }
+    expect(campo('ADM', 'Serviço Administrativo').queryByText('Muda depois da etapa 5 da herança.')).toBeNull();
+  });
+
   it('o administrador troca por uma lista só de serviços ordinários e ativos; o PUT leva o papel e o serviço', async () => {
     const f = api(ADMIN, PADRAO, { ...extra(), 'PUT /api/unidades/u-gb/servicos-dos-papeis': { status: 200, corpo: PAPEIS.map((p) => (p.papel === 'administrativo' ? { ...p, servicoId: 'sv-outro', servico: 'Expediente especial', deQuem: '2º GB', propria: true } : p)) } });
     await abrirAba();
@@ -444,12 +457,19 @@ describe('o serviço de cada papel (6.300)', () => {
   });
 
   it('a unidade que tem o seu pode voltar ao de cima (o PUT leva servicoId nulo); a que herda não tem o botão', async () => {
-    const f = api(ADMIN, PADRAO, { ...extra(), 'PUT /api/unidades/u-gb/servicos-dos-papeis': { status: 200, corpo: PAPEIS } });
+    const comPropria = PAPEIS.map((p) => (p.papel === 'administrativo' ? { ...p, servicoId: 'sv-outro', servico: 'Expediente especial', deQuem: '2º GB', propria: true } : p));
+    const f = api(ADMIN, PADRAO, { ...extra(comPropria), 'PUT /api/unidades/u-gb/servicos-dos-papeis': { status: 200, corpo: PAPEIS } });
     await abrirAba();
-    await within(screen.getByRole('region', { name: 'ADM' })).findByRole('combobox', { name: 'Serviço para Serviço Operacional' });
+    await within(screen.getByRole('region', { name: 'ADM' })).findByRole('combobox', { name: 'Serviço para Serviço Administrativo' });
+    await userEvent.click(within(screen.getByRole('group', { name: 'Serviço Administrativo' })).getByRole('button', { name: 'Voltar ao de cima' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-gb/servicos-dos-papeis')).toEqual({ papel: 'administrativo', servicoId: null }));
+  });
+
+  it('o Administrativo herdado não tem o botão de voltar ao de cima', async () => {
+    api(ADMIN, PADRAO, extra());
+    await abrirAba();
+    await within(screen.getByRole('region', { name: 'ADM' })).findByRole('combobox', { name: 'Serviço para Serviço Administrativo' });
     expect(within(screen.getByRole('group', { name: 'Serviço Administrativo' })).queryByRole('button', { name: 'Voltar ao de cima' })).toBeNull();
-    await userEvent.click(within(screen.getByRole('group', { name: 'Serviço Operacional' })).getByRole('button', { name: 'Voltar ao de cima' }));
-    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-gb/servicos-dos-papeis')).toEqual({ papel: 'operacional', servicoId: null }));
   });
 
   it('a frase de recusa da API aparece no campo', async () => {

@@ -23,6 +23,7 @@ export const MSG_USADA_E_DESATIVADA = 'A equipe já foi usada; ela foi desativad
 const MSG_PADRAO = 'As equipes padrão da corporação não se excluem: só se renomeiam.';
 export const MSG_SEM_POSICAO = 'Já há 8 equipes no ciclo do Pronto.';
 const MSG_SERVICO_DO_PAPEL_FORA = 'Escolha um serviço ordinário e ativo desta unidade ou de uma acima dela.';
+const MSG_PAPEL_TRAVADO = 'Este papel só muda depois da etapa 5 da herança.';
 const MSG_ADMINISTRATIVO_INVALIDO = 'O Serviço Administrativo precisa ser um serviço sem escala e com o turno A.';
 const MSG_RAIZ_SEM_PAPEL = 'A corporação precisa dizer qual é o serviço deste papel.';
 const MSG_PADRAO_ATIVA = 'As equipes padrão da corporação não se desativam: só se renomeiam.';
@@ -161,7 +162,7 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
   });
 
   /**
-   * 6.300: troca o serviço de um papel na unidade (nulo: a unidade volta a herdar o de cima). Só o administrador, como as outras configurações que só a corporação define, e nunca sob a trava de equipes de
+   * 6.300: troca o serviço do papel Administrativo na unidade (nulo: a unidade volta a herdar o de cima); o rodízio e o operacional só se leem até a etapa 5. Só o administrador, como as outras configurações que só a corporação define, e nunca sob a trava de equipes de
    * uma unidade de cima. O serviço é um ordinário ativo que a unidade enxerga; a corporação (a raiz) sempre tem o seu.
    */
   r.put('/unidades/:u/servicos-dos-papeis', async (c) => {
@@ -173,6 +174,8 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const corpo = await lerCorpo(c, NovoServicoDoPapel);
     if (!corpo.ok) return corpo.resposta;
     const { papel, servicoId } = corpo.dados;
+    // o rodízio e o operacional ainda são lidos pelo nome na pré-escala e no motor (até a etapa 5): trocá-los agora separaria as listas de candidatos delas (decisão da PLANEJAMENTO)
+    if (papel !== 'administrativo') return c.json({ erro: MSG_PAPEL_TRAVADO, campos: { papel: MSG_PAPEL_TRAVADO } }, 400);
     if (servicoId === null) {
       const raiz = (await dep.banco.query<{ mae_id: string | null }>('select mae_id from unidade where id = $1', [u])).rows[0];
       if (!raiz) return c.json({ erro: 'Unidade não encontrada.' }, 404);
