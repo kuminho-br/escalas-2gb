@@ -2,11 +2,11 @@
 
 O cadastro do militar e tudo o que muda com o tempo: o rastreio guarda, por período, lotação, equipe, quadro e situação. Os pedidos de atualização da ficha e as notas sobre o militar (com os lembretes que viram Missão) também moram aqui.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0114_situacao_dos_modulos.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0127_cota_zero_e_dia_sem_cota.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (19):** `militar`, `posto_grad`, `quadro`, `quadro_posto_grad`, `funcao_militar`, `situacao_militar`, `rastreio`, `equipe`, `equipe_desligada`, `ancora_do_ciclo`, `afastamento`, `tipo_afastamento`, `disponibilidade`, `vinculo_externo`, `secao_editavel`, `pedido_de_atualizacao`, `pedido_campo`, `nota_do_militar`, `nota_lembrete`.
 - **De outros blocos, só como caixa:** `missao`, `unidade`, `usuario`.
-- **Relações:** 33. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 34. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -45,6 +45,7 @@ erDiagram
         bool voluntario_pjes_conferido
         uuid voluntario_pjes_conferido_por FK
         timestamptz voluntario_pjes_conferido_em
+        date voluntario_pjes_saiu_em
     }
     posto_grad {
         uuid id PK
@@ -131,6 +132,8 @@ erDiagram
         int4 inicio_min
         int4 fim_min
         text origem
+        uuid marcado_por FK
+        timestamptz marcado_em
     }
     vinculo_externo {
         uuid id PK
@@ -200,6 +203,7 @@ erDiagram
     tipo_afastamento ||--o{ afastamento : "tipo_afastamento_id"
     usuario |o--o{ ancora_do_ciclo : "definida_por"
     unidade ||--o{ ancora_do_ciclo : "unidade_id"
+    usuario |o--o{ disponibilidade : "marcado_por"
     militar ||--o{ disponibilidade : "militar_id"
     unidade ||--o{ equipe : "unidade_id"
     equipe ||--o{ equipe_desligada : "equipe_id"

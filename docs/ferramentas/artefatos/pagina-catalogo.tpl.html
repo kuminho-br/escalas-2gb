@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catálogo dos artefatos</title>
+<meta name="claude:search" content="Catálogo das páginas de documentação do Sistema de Escalas: roadmap, pools, manual de identidade visual, DER, glossário, mockups e os documentos antigos já superados. Cada página tem o que é, quem cuida, se ainda vale e o arquivo do repositório que vale no lugar dela. Dá para buscar e filtrar pela situação.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#123744);--ink:light-dark(#13242e,#e6f0ec);--mut:light-dark(#4f616b,#a3b6bd);--brown:light-dark(#a8551b,#e39a62);--mag:light-dark(#d6127e,#ff5fb0);--card:light-dark(#ffffff,#122a35);--rule:light-dark(#d9d6c3,#24414e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+code{overflow-wrap:anywhere;font-size:13px}
+html{scroll-padding-top:72px}
+a{color:var(--ink)}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(22px,3vw,30px)}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.sea{background:var(--sea)}
+.lead{color:var(--mut);max-width:70ch;margin:12px 0 0}
+.mapa{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px;margin-top:26px}
+.mapa a{display:block;text-decoration:none;background:var(--bg);border-radius:10px;padding:14px 16px;min-height:44px;border:1px solid transparent}
+.mapa a:hover,.mapa a:focus-visible{border-color:var(--mag);outline:none}
+.mapa b{display:block;font:800 clamp(28px,4vw,40px)/1 Overpass,sans-serif}
+.mapa b.vivo{color:var(--brown)}
+.mapa span{font-size:14px;color:var(--mut)}
+.ctrl{position:sticky;top:0;z-index:2;background:var(--bg);border-block:1px solid var(--rule);padding:10px max(5vw,16px)}
+.ctrl .wrap{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+input,button{font:16px Overpass,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 12px}
+input{flex:1 1 15em}
+button{cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input:focus-visible,button:focus-visible{outline:2px solid var(--mag);outline-offset:1px}
+.conta{color:var(--mut);font-size:14px;margin-inline-start:auto}
+.grupo{margin-top:34px}
+.grupo>p{color:var(--mut);margin:6px 0 14px;max-width:75ch}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:16px;display:grid;gap:8px;align-content:start}
+.card.vivo{border-inline-start:5px solid var(--brown)}
+.card h3{font-size:19px;line-height:1.2}
+.card h3 a{text-decoration-color:var(--rule);text-underline-offset:3px}
+.card h3 a:hover{text-decoration-color:var(--mag)}
+.card p{margin:0}
+.nota{color:var(--mag);font-size:14px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.tag{border:1px solid var(--rule);border-radius:999px;padding:1px 9px;color:var(--mut)}
+.tag.vivo{border-color:var(--brown);color:var(--brown);font-weight:600}
+.vale{font-size:14px;color:var(--mut)}
+.vazio{color:var(--mut)}
+footer{color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band sea"><div class="wrap">
+  <h1 id="titulo">Catálogo dos artefatos</h1>
+  <p class="lead" id="lead"></p>
+  <nav class="mapa" id="mapa" aria-label="Grupos"></nav>
+</div></header>
+
+<div class="ctrl"><div class="wrap">
+  <input type="search" id="busca" placeholder="Buscar pelo nome, pelo que é ou por quem cuida" aria-label="Buscar artefatos">
+  <span id="filtros"></span>
+  <span class="conta" id="conta" aria-live="polite"></span>
+</div></div>
+
+<main class="band" style="padding-top:4px"><div class="wrap" id="lista"></div></main>
+
+<footer class="band"><div class="wrap">
+  <p>Vale o repositório: esta página é a vista de <code>docs/artefatos.md</code>, gerada por <code>docs/ferramentas/artefatos/gerar-catalogo.py</code>. Quem cuida dela é a DOCUMENTAÇÃO. Os artefatos pessoais ficam de fora.</p>
+</div></footer>
+
+<script>
+{
+const DADOS = /*DADOS*/null;
+const REPO = 'https://github.com/kuminho-br/escalas-2gb/blob/main/';
+const $ = (i) => document.getElementById(i);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sem = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const dataBr = (d) => d.split('-').reverse().join('/');
+const FILTROS = [['', 'Todos'], ['vivo', 'Em uso'], ['historico', 'Histórico e superados'], ['outros', 'Outros']];
+const classe = (s) => (s === 'em uso' ? 'vivo' : /hist|superad|desatual/.test(s) ? 'historico' : 'outros');
+let filtro = '';
+try { filtro = localStorage.getItem('catalogo-artefatos-filtro') || ''; } catch (e) {}
+const todos = DADOS.grupos.flatMap((g) => g.itens.map((i) => ({ ...i, g: g.id, busca: sem([i.t, i.o, i.dono, i.sit, i.nota || ''].join(' ')) })));
+const vivos = todos.filter((i) => i.sit === 'em uso').length;
+$('titulo').textContent = `${todos.length} artefatos de documentação, ${vivos} em uso`;
+$('lead').textContent = `As páginas do claude.ai que documentam o projeto: o que é cada uma, quem cuida, se ainda vale e o arquivo do repositório que vale no lugar dela. Atualizado em ${dataBr(DADOS.atualizado)}.`;
+$('mapa').innerHTML = DADOS.grupos.map((g) => {
+  const n = g.itens.length, v = g.itens.filter((i) => i.sit === 'em uso').length;
+  return `<a href="#${esc(g.id)}"><b class="${v ? 'vivo' : ''}">${n}</b><span>${esc(g.nome)}</span></a>`;
+}).join('');
+$('filtros').innerHTML = FILTROS.map(([id, nome]) => `<button type="button" data-f="${id}" aria-pressed="${filtro === id}">${esc(nome)}</button>`).join(' ');
+
+function card(i) {
+  const vivo = i.sit === 'em uso';
+  return `<article class="card${vivo ? ' vivo' : ''}">
+    <h3><a href="${esc(i.u)}" target="_blank" rel="noopener">${esc(i.t)}</a></h3>
+    <p>${esc(i.o)}</p>
+    ${i.nota ? `<p class="nota">${esc(i.nota)}</p>` : ''}
+    <div class="tags"><span class="tag${vivo ? ' vivo' : ''}">${esc(i.sit)}</span><span class="tag">${esc(i.dono || 'sem dono')}</span><span class="tag">${dataBr(i.d)}</span>${i.aberto ? '<span class="tag">aberto a quem tem o link</span>' : ''}</div>
+    ${i.vale ? `<p class="vale">Vale no repositório: <a href="${esc(REPO + i.vale)}" target="_blank" rel="noopener"><code>${esc(i.vale)}</code></a></p>` : ''}
+  </article>`;
+}
+let visiveis = [];
+function desenhar() {
+  const q = sem($('busca').value.trim());
+  visiveis = todos.filter((i) => (!filtro || classe(i.sit) === filtro) && (!q || i.busca.includes(q)));
+  $('lista').innerHTML = DADOS.grupos.map((g) => {
+    const its = visiveis.filter((i) => i.g === g.id);
+    return its.length ? `<section class="grupo" id="${esc(g.id)}"><h2>${esc(g.nome)}</h2><p>${esc(g.desc)}</p><div class="cards">${its.map(card).join('')}</div></section>` : '';
+  }).join('') || '<p class="vazio">Nenhum artefato com esse filtro.</p>';
+  $('conta').textContent = `${visiveis.length} de ${todos.length}`;
+  document.querySelectorAll('[data-f]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === filtro)));
+}
+$('filtros').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filtro = b.dataset.f; try { localStorage.setItem('catalogo-artefatos-filtro', filtro); } catch (er) {} desenhar(); });
+$('busca').addEventListener('input', desenhar);
+$('mapa').addEventListener('click', () => { if (filtro) { filtro = ''; desenhar(); } });
+addEventListener('claude:export', (e) => e.detail.setRows('#lista', visiveis.map((i) => ({
+  Artefato: i.t, Link: i.u, 'O que é': i.o + (i.nota ? ' ' + i.nota : ''), Grupo: (DADOS.grupos.find((g) => g.id === i.g) || {}).nome,
+  'Quem cuida': i.dono || 'sem dono', 'Situação': i.sit, 'Vale no repositório': i.vale, 'Última mudança': dataBr(i.d),
+}))));
+desenhar();
+}
+</script>
+</body>
+</html>
