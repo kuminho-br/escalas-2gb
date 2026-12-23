@@ -271,7 +271,7 @@ A ordem importa: a etapa 5 só depois da 3 e da 4, porque sem as fusões e os no
 - **P4.** Respondida: os campos ficam por tipo de equipe e por unidade, definidos no CBMPE e bloqueados.
 - **P5.** Respondida: o padrão é fundir no original, e fica só o que precisa ser diferente (etapa 2).
 - **P6.** Respondida: o bloqueio impede criar, e o que já existe continua valendo (5.6).
-- **P7. Subir uma parte que contém outras partes.** A ascensão de uma escala que usa serviços e guarnições de baixo sobe essas partes junto, automaticamente, ou cada parte sobe numa operação separada?
+- **P7.** Respondida (23/12): a escala que sobe leva junto os serviços e as guarnições de baixo que usa; se o destino já tem um item com o mesmo nome, os dois se juntam.
 
 ## 12. Termos novos ou que mudam
 
