@@ -2,7 +2,7 @@
 
 O que o escalante lança no mês: alocações, acúmulos, as funções padrão do Pronto e remoções, o estado da escala, o registro das alterações, o voluntariado, as permutas, os documentos gerados, a remessa da escala e a exportação para o ESE.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0127_cota_zero_e_dia_sem_cota.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0128_servico_do_papel.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (20):** `alocacao`, `alocacao_acumulo`, `alocacao_acumulo_retirado`, `funcao_padrao`, `funcao_padrao_acumulo`, `funcao_padrao_mes`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_lancamento`, `marca_de_blocos`, `permuta`, `permuta_item`, `oferta_de_permuta`, `resposta_a_oferta`, `modelo_impressao`, `documento_gerado`, `escala_remessa`, `ese_exportacao`, `ese_exportacao_linha`.
 - **De outros blocos, só como caixa:** `escala`, `funcao`, `guarnicao`, `militar`, `servico`, `turno`, `unidade`, `usuario`.
