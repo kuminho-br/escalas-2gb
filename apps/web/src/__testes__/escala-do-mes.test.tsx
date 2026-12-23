@@ -61,24 +61,26 @@ async function agirNaPlaca(escopo: HTMLElement, nome: RegExp | string, acao: str
   await userEvent.click(await screen.findByRole('menuitem', { name: acao }));
 }
 
-// 6.258 (item 204): quando as metas fecham a cota toda do mês, os dias sem meta (e sem ninguém escalado) somem da Escala do mês
+// 6.258 (item 204): quando as reservas fecham a cota toda do mês, os dias sem reserva (e sem ninguém escalado) somem da Escala do mês; desde a 6.298 (item 261) sem a linha que dizia quantos
 describe('os dias fora da cota somem (6.258)', () => {
   const FORA = (datas: string[]): EscalaDoMes => ({ ...ESCALA, diasForaDaCota: datas });
 
-  it('o dia fora da cota não aparece, os outros ficam, e uma linha diz que há dias de fora', async () => {
+  it('o dia fora da cota não aparece, os outros ficam, e nenhuma linha fala dos dias de fora', async () => {
     api(FORA([`${MES}-02`]));
     abrir(`/escala-do-mes?mes=${MES}`);
     expect(await screen.findByRole('region', { name: 'Dia 1' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Dia 3' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Dia 2' })).toBeNull();
-    expect(screen.getByText('1 dia sem meta ficou de fora: as metas já usam toda a cota do mês.')).toBeInTheDocument();
+    expect(screen.queryByText(/ficou de fora|ficaram de fora|sem meta ficou|sem meta ficaram/)).toBeNull();
   });
 
-  it('vários dias de fora: a linha diz quantos, no plural', async () => {
+  it('vários dias de fora: somem todos, também sem a linha', async () => {
     api(FORA([`${MES}-01`, `${MES}-02`]));
     abrir(`/escala-do-mes?mes=${MES}`);
     expect(await screen.findByRole('region', { name: 'Dia 3' })).toBeInTheDocument();
-    expect(screen.getByText('2 dias sem meta ficaram de fora: as metas já usam toda a cota do mês.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Dia 1' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Dia 2' })).toBeNull();
+    expect(screen.queryByText(/ficou de fora|ficaram de fora/)).toBeNull();
   });
 
   it('sem dia de fora, todos aparecem e não há linha', async () => {

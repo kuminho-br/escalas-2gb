@@ -77,6 +77,9 @@ describe('o painel do dia de quem está afastado', () => {
     await escolherTurno(p);
     await userEvent.click(escalar);
     await waitFor(() => expect(corpoEnviado(f, POST_VARIAS)).toEqual({ itens: [{ escalaId: 'e-ord', turnoId: 't-a', guarnicaoId: null, funcaoId: null }], mesmoAfastado: true }));
+    // 6.298 (item 262): com o militar afastado, o bloco também fecha ao dar certo, com a confirmação
+    await waitFor(() => expect(within(p).getByRole('button', { name: 'Adicionar serviço neste dia' })).toHaveAttribute('aria-expanded', 'false'));
+    expect(await screen.findByText('1 serviço lançado.')).toBeInTheDocument();
   });
 
   it('a sigla do tipo fica como está: "Ele está de LTS neste dia."', async () => {

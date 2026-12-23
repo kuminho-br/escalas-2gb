@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { SeloQueAbre } from '@/componentes/pedido-da-ficha/SeloDoEstado';
 import { Button } from '@/componentes/ui/button';
 import { dataBr } from '@/lib/meses';
+import { voluntarioPjesNaFicha } from '@/lib/voluntario-pjes';
 import { campoEspera, campoPedeCiente, diaEMes, estadoDoCampo, estaVazio, nomeDoCampo, textoDoValor, valorDaFicha } from '@/lib/pedido-da-ficha';
 import { cn } from '@/lib/utils';
 
@@ -65,14 +66,21 @@ export function DadoDaFicha({ campo, ficha, doPedido, largo = false, aoCiente }:
           )}
         </span>
         {/* 6.295 (item 256): o processo de entrada fica na ficha; de quem saiu, apagado, com o dia da saída (quem saiu antes de o dia ser gravado só tem o processo) */}
-        {campo === 'voluntarioPjes' && (ficha.voluntarioPjesProcesso || (!ficha.voluntarioPjes && ficha.voluntarioPjesSaiuEm)) && (
-          <span data-processo-do-voluntariado className={cn('grid text-apoio [overflow-wrap:anywhere]', !ficha.voluntarioPjes && 'text-apagado')}>
-            {ficha.voluntarioPjesProcesso && <span>Processo {ficha.voluntarioPjesProcesso}</span>}
-            {!ficha.voluntarioPjes && ficha.voluntarioPjesSaiuEm && <span>Saiu em {dataBr(ficha.voluntarioPjesSaiuEm)}</span>}
-          </span>
-        )}
+        {campo === 'voluntarioPjes' && <ProcessoDoVoluntariado ficha={ficha} />}
       </dd>
     </div>
+  );
+}
+
+/** O processo e o dia da saída, embaixo do "Sim" ou do "Não"; a regra é a da folha impressa (`voluntarioPjesNaFicha`). */
+function ProcessoDoVoluntariado({ ficha }: { ficha: MinhaFicha }) {
+  const v = voluntarioPjesNaFicha(ficha);
+  if (!v.processo && !v.saiuEm) return null;
+  return (
+    <span data-processo-do-voluntariado className={cn('grid text-apoio [overflow-wrap:anywhere]', v.apagado && 'text-apagado')}>
+      {v.processo && <span>Processo {v.processo}</span>}
+      {v.saiuEm && <span>Saiu em {dataBr(v.saiuEm)}</span>}
+    </span>
   );
 }
 
