@@ -573,3 +573,176 @@ describe('fundirNoBanco: o espelho do Laboratório', () => {
     expect(await nSaldos('public')).toBe(antesReal);
   }, 180000);
 });
+
+// 6.303: a fusão da guarnição leva o lançamento do ESE (e as funções do ESE) para a que sobra, e o relatório diz o que passou. Dados fictícios; o lançamento e as funções são do catálogo da carga (0117).
+describe('a guarnição fundida leva o lançamento do ESE (6.303)', () => {
+  let lancIncendio: { id: string; nome: string }, lancAph: { id: string; nome: string };
+  let funcIncendio: string[], funcAph: string[];
+  const MSG_DIFERENTES = 'as duas guarnições estão marcadas com lançamentos diferentes do ESE; marque o mesmo lançamento nas duas, ou mantenha a de baixo como própria';
+  const lanc = async (c: Consulta, guarnicaoId: string) => (await c.query<{ l: string | null }>('select ese_lancamento_id as l from guarnicao where id = $1', [guarnicaoId])).rows[0]!.l;
+  const marcar = async (c: Consulta, guarnicaoId: string, lancamento: string) => c.query('update guarnicao set ese_lancamento_id = $1 where id = $2', [lancamento, guarnicaoId]);
+  const funcoesDoEse = async (c: Consulta, guarnicaoId: string) => (await c.query<{ funcao_id: string }>('select funcao_id from guarnicao_funcao_ese where guarnicao_id = $1 order by funcao_id', [guarnicaoId])).rows.map((r) => r.funcao_id);
+  /** roda o plano e a execução numa transação que será desfeita, depois de `prepara` */
+  const comPreparo = <T>(prepara: (c: Consulta) => Promise<void>, ver: (r: { exec: Awaited<ReturnType<typeof executarFusoes>>; c: Consulta }) => Promise<T>) =>
+    simular(async (c) => {
+      await prepara(c);
+      const exec = await executarFusoes(c, await planejarFusoes(c, DECISOES));
+      return ver({ exec, c });
+    });
+
+  beforeAll(async () => {
+    await montar(); // um banco novo: os de antes podem ter gravado fusões de verdade
+    const item = async (nome: string) => (await banco.query<{ id: string; nome: string }>("select id, nome from ese_item where tipo = 'lancamento' and nome = $1", [nome])).rows[0]!;
+    lancIncendio = await item('UNIDADE TÁTICA DE INCÊNDIO');
+    lancAph = await item('UNIDADE TÁTICA DE ATENDIMENTO PRÉ-HOSPITALAR');
+    const filhos = async (pai: string) => (await banco.query<{ id: string }>("select id from ese_item where tipo = 'funcao' and pai_id = $1 order by ordem limit 2", [pai])).rows.map((r) => r.id);
+    funcIncendio = await filhos(lancIncendio.id);
+    funcAph = await filhos(lancAph.id);
+    // a Resgate da 1ª SB está marcada para o ESE (lançamento e duas funções), como no banco real; a do 2º GB, a que sobra, não
+    await banco.query('update guarnicao set ese_lancamento_id = $1 where id = $2', [lancAph.id, ids.resgate1]);
+    await banco.query('insert into guarnicao_funcao_ese (guarnicao_id, funcao_id, ese_funcao_id) values ($1, $2, $3), ($1, $4, $5)', [ids.resgate1, ids.socorrista, funcAph[0], ids.socorrista2, funcAph[1]]);
+  }, 180000);
+  afterAll(async () => {
+    await banco.query('delete from guarnicao_funcao_ese where guarnicao_id = $1', [ids.resgate1]);
+    await banco.query('update guarnicao set ese_lancamento_id = null where id = $1', [ids.resgate1]);
+  });
+
+  it('passaOLancamento: a de baixo, marcada, se junta à de cima, sem marca: não há recusa, a de cima fica com o lançamento e com as funções do ESE', async () => {
+    await executar(async ({ c, exec }) => {
+      expect(exec.recusas.filter((r) => /^Resgate/.test(r.item))).toEqual([]);
+      expect(await lanc(c, ids.resgateGb)).toBe(lancAph.id);
+      expect((await c.query('select 1 from guarnicao where id = $1', [ids.resgate1])).rows).toHaveLength(0);
+      expect(await funcoesDoEse(c, ids.resgateGb)).toEqual([ids.socorrista, ids.socorrista2].sort());
+      expect(exec.lancamentosDoEse).toEqual([{ item: 'Resgate', de: expect.stringContaining('1ª SB'), para: expect.stringContaining('2º GB'), paraNome: 'Resgate', lancamento: lancAph.nome }]);
+    });
+  });
+
+  it('mesmoLancamento: as duas com o mesmo lançamento se juntam como antes, sem aviso de lançamento', async () => {
+    await comPreparo(
+      (c) => marcar(c, ids.resgateGb, lancAph.id),
+      async ({ c, exec }) => {
+        expect(exec.recusas.filter((r) => /^Resgate/.test(r.item))).toEqual([]);
+        expect(await lanc(c, ids.resgateGb)).toBe(lancAph.id);
+        expect(exec.lancamentosDoEse).toEqual([]);
+      },
+    );
+  });
+
+  it('lancamentosDiferentes: recusa com o motivo, e a fusão desse item não é feita', async () => {
+    await comPreparo(
+      (c) => marcar(c, ids.resgateGb, lancIncendio.id),
+      async ({ c, exec }) => {
+        expect(exec.recusas.filter((r) => /^Resgate/.test(r.item))).toEqual([expect.objectContaining({ tabela: 'guarnicao', motivo: MSG_DIFERENTES })]);
+        expect((await c.query('select 1 from guarnicao where id = $1', [ids.resgate1])).rows).toHaveLength(1);
+        expect(await lanc(c, ids.resgateGb)).toBe(lancIncendio.id);
+        expect(await lanc(c, ids.resgate1)).toBe(lancAph.id);
+        expect(exec.lancamentosDoEse).toEqual([]);
+      },
+    );
+  });
+
+  it('fundidaSemLancamento: a de baixo sem marca se junta à de cima marcada, e nada muda', async () => {
+    await comPreparo(
+      async (c) => {
+        await c.query('delete from guarnicao_funcao_ese where guarnicao_id = $1', [ids.resgate1]);
+        await c.query('update guarnicao set ese_lancamento_id = null where id = $1', [ids.resgate1]);
+        await marcar(c, ids.resgateGb, lancIncendio.id);
+      },
+      async ({ c, exec }) => {
+        expect(exec.recusas.filter((r) => /^Resgate/.test(r.item))).toEqual([]);
+        expect(await lanc(c, ids.resgateGb)).toBe(lancIncendio.id);
+        expect(exec.lancamentosDoEse).toEqual([]);
+      },
+    );
+  });
+
+  it('duasDeBaixo: uma com lançamento e a outra sem se juntam à mesma de cima, e a de cima fica com o lançamento (qualquer que seja a ordem)', async () => {
+    for (const quemTem of [ids.incendio2, ids.incendioSpe]) {
+      await comPreparo(
+        (c) => marcar(c, quemTem, lancIncendio.id),
+        async ({ c, exec }) => {
+          expect(exec.recusas.filter((r) => /^Incêndio/.test(r.item))).toEqual([]);
+          expect(await lanc(c, ids.incendioGb)).toBe(lancIncendio.id);
+          expect(exec.lancamentosDoEse.filter((x) => x.item === 'Incêndio')).toHaveLength(1);
+          expect((await c.query('select 1 from guarnicao where id = any($1)', [[ids.incendio2, ids.incendioSpe]])).rows).toHaveLength(0);
+        },
+      );
+    }
+  });
+
+  it('duasDeBaixoDiferentes: a primeira passa o lançamento e a seguinte, com outro, cai na recusa', async () => {
+    await comPreparo(
+      async (c) => {
+        await marcar(c, ids.incendio2, lancIncendio.id);
+        await marcar(c, ids.incendioSpe, lancAph.id);
+      },
+      async ({ c, exec }) => {
+        const r = exec.recusas.filter((x) => /^Incêndio/.test(x.item));
+        expect(r).toEqual([expect.objectContaining({ motivo: MSG_DIFERENTES })]);
+        expect(await lanc(c, ids.incendioGb)).not.toBeNull();
+        expect(exec.lancamentosDoEse.filter((x) => x.item === 'Incêndio')).toHaveLength(1);
+      },
+    );
+  });
+
+  it('previaDesfaz: na prévia o lançamento passado é desfeito junto, e o relatório tem a seção nova com a linha de cada guarnição', async () => {
+    const r = await fundirNoBanco(banco, { decisoes: DECISOES, aplicar: false, esquema: 'public' });
+    expect(r.gravou).toBe(false);
+    expect(await lanc(banco, ids.resgateGb)).toBeNull();
+    expect((await banco.query('select 1 from guarnicao where id = $1', [ids.resgate1])).rows).toHaveLength(1);
+    expect(r.relatorio).toContain('## O lançamento do ESE que passa para a guarnição que sobra');
+    expect(r.relatorio).toMatch(new RegExp(`- "Resgate" na .*1ª SB leva o lançamento "${lancAph.nome}" para "Resgate" no .*2º GB`));
+    // a seção vem logo depois das tomadas de posse
+    expect(r.relatorio.indexOf('## Tomadas de posse')).toBeLessThan(r.relatorio.indexOf('## O lançamento do ESE que passa'));
+  });
+
+  it('semLancamentoAPassar: sem nenhum lançamento a passar, a seção não aparece', async () => {
+    const antes = await banco.query<{ l: string }>('select ese_lancamento_id as l from guarnicao where id = $1', [ids.resgate1]);
+    await banco.query('update guarnicao set ese_lancamento_id = null where id = $1', [ids.resgate1]);
+    await banco.query('delete from guarnicao_funcao_ese where guarnicao_id = $1', [ids.resgate1]);
+    try {
+      const r = await fundirNoBanco(banco, { decisoes: DECISOES, aplicar: false, esquema: 'public' });
+      expect(r.relatorio).not.toContain('O lançamento do ESE que passa');
+    } finally {
+      await banco.query('update guarnicao set ese_lancamento_id = $1 where id = $2', [antes.rows[0]!.l, ids.resgate1]);
+      await banco.query('insert into guarnicao_funcao_ese (guarnicao_id, funcao_id, ese_funcao_id) values ($1, $2, $3), ($1, $4, $5)', [ids.resgate1, ids.socorrista, funcAph[0], ids.socorrista2, funcAph[1]]);
+    }
+  });
+});
+
+// 6.303, ponto 3 da revisão: a escala e a guarnição de mesmo nome sobem juntas; a linha "deixa de ter a guarnição" não pode enganar
+describe('o que deixa de estar na escala, com a guarnição que também se junta (6.303)', () => {
+  /** uma escala "Seguro" e uma guarnição "Seguro" na unidade, com o vínculo entre elas */
+  const seguro = async (c: Consulta, unidade: string, comVinculo = true) => {
+    const e = await inserir(c, 'escala', { unidade_id: unidade, nome: 'Seguro', titulo: 'SEGURO', militares_doc: 'todos', dias_doc: 'todos' });
+    const g = await inserir(c, 'guarnicao', { unidade_id: unidade, nome: 'Seguro' });
+    if (comVinculo) {
+      const v = await inserir(c, 'escala_vinculo_versao', { escala_id: e, vigencia_desde: '2026-11-01' });
+      await inserir(c, 'escala_guarnicao', { versao_id: v, guarnicao_id: g, inicio: '08:00', fim: '20:00' });
+    }
+    return { e, g };
+  };
+
+  it('aEscalaQueSobraTemAGuarnicaoQueSobra: a linha não aparece (o item que a escala perdia é o mesmo que ela já tem)', async () => {
+    await simular(async (c) => {
+      const cima = await seguro(c, raiz);
+      const baixo = await seguro(c, sb5);
+      const exec = await executarFusoes(c, await planejarFusoes(c, DECISOES));
+      expect((await c.query('select 1 from escala where id = $1', [baixo.e])).rows).toHaveLength(0);
+      expect((await c.query('select 1 from guarnicao where id = $1', [baixo.g])).rows).toHaveLength(0);
+      // a escala que sobra tem a guarnição que sobra
+      expect((await c.query('select 1 from escala_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id where v.escala_id = $1 and eg.guarnicao_id = $2', [cima.e, cima.g])).rows).toHaveLength(1);
+      expect(exec.deixaDeEstar.filter((d) => d.item === 'Seguro')).toEqual([]);
+    });
+  });
+
+  it('aEscalaQueSobraNaoTem: se a escala que sobra não tem a guarnição, a linha continua (é verdade) e a guarnição fundida some só da escala fundida', async () => {
+    await simular(async (c) => {
+      const cima = await seguro(c, raiz, false);
+      await seguro(c, sb5);
+      const exec = await executarFusoes(c, await planejarFusoes(c, DECISOES));
+      expect(exec.deixaDeEstar.filter((d) => d.item === 'Seguro')).toEqual([expect.objectContaining({ tipo: 'guarnição', escala: expect.stringContaining('Seguro') })]);
+      expect((await c.query('select 1 from escala_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id where v.escala_id = $1', [cima.e])).rows).toHaveLength(0);
+    });
+  });
+});

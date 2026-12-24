@@ -177,7 +177,10 @@ export async function planejarFusoes(c: Consulta, decisoes: Decisoes): Promise<P
 export type Contagem = { cadastro: string; tabela: string; registros: number };
 export type Recusa = { item: string; tabela: string; motivo: string };
 export type DeixaDeEstar = { escala: string; unidade: string; tipo: 'serviço' | 'guarnição'; item: string };
-export type Execucao = { reapontados: Contagem[]; apagados: Contagem[]; recusas: Recusa[]; deixaDeEstar: DeixaDeEstar[]; papeisIguaisAoDeCima: number };
+/** O lançamento do ESE que uma guarnição fundida passa para a que sobra (6.303): `item` e `de` são a fundida e a unidade dela; `paraNome` e `para`, a que sobra. */
+export type LancamentoDoEse = { item: string; de: string; para: string; paraNome: string; lancamento: string };
+export type Execucao = { reapontados: Contagem[]; apagados: Contagem[]; recusas: Recusa[]; deixaDeEstar: DeixaDeEstar[]; lancamentosDoEse: LancamentoDoEse[]; papeisIguaisAoDeCima: number };
+export const MSG_LANCAMENTOS_DIFERENTES = 'as duas guarnições estão marcadas com lançamentos diferentes do ESE; marque o mesmo lançamento nas duas, ou mantenha a de baixo como própria';
 
 const aspas = (nome: string) => `"${nome.replace(/"/g, '""')}"`;
 /** Os vínculos: a linha que ficaria repetida no item que sobra é apagada, porque o vínculo já existe lá. */
@@ -199,7 +202,9 @@ const unico = (e: unknown) => {
 const primeiraLinha = (e: unknown) => ((e as Error).message ?? String(e)).split('\n')[0]!.trim();
 const mesBr = (d: string) => `${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
-type Local = { reap: Map<string, number>; apag: Map<string, number>; recusas: Recusa[]; deixaDeEstar: DeixaDeEstar[] };
+/** O que a escala fundida deixa de ter; para a guarnição, `guarnicaoId` e `escalaId` (a que sobra) deixam conferir no fim se ela já não está lá (a guarnição também pode ter se juntado a outra). */
+type DeixaDeEstarInterno = DeixaDeEstar & { guarnicaoId?: string; escalaId?: string };
+type Local = { reap: Map<string, number>; apag: Map<string, number>; recusas: Recusa[]; deixaDeEstar: DeixaDeEstarInterno[]; lancamentos: LancamentoDoEse[] };
 const somar = (m: Map<string, number>, cadastro: string, tabela: string, n: number) => {
   if (n > 0) m.set(`${cadastro}|${tabela}`, (m.get(`${cadastro}|${tabela}`) ?? 0) + n);
 };
@@ -237,7 +242,10 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
   const reap = new Map<string, number>();
   const apag = new Map<string, number>();
   const recusas: Recusa[] = [];
-  const deixaDeEstar: DeixaDeEstar[] = [];
+  const deixaDeEstar: DeixaDeEstarInterno[] = [];
+  const lancamentosDoEse: LancamentoDoEse[] = [];
+  /** as guarnições fundidas (feitas): a que se foi e a que ficou em seu lugar */
+  const guarnicaoFundida = new Map<string, string>();
 
   const chaves = {} as Record<Cadastro, Chave[]>;
   for (const cad of CADASTROS) chaves[cad] = await chavesPara(c, cad);
@@ -293,7 +301,7 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
   async function fundir(f: Fusao): Promise<void> {
     const cad = f.cadastro;
     const item = `${f.de.nome} (${f.de.unidade})`;
-    const l: Local = { reap: new Map(), apag: new Map(), recusas: [], deixaDeEstar: [] };
+    const l: Local = { reap: new Map(), apag: new Map(), recusas: [], deixaDeEstar: [], lancamentos: [] };
     const ponto = `item_${++pontos}`;
     await c.exec(`savepoint ${ponto}`);
     const pular = new Set<string>();
@@ -308,14 +316,14 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
         )
       ).rows;
       const guarnicoes = (
-        await c.query<{ nome: string; unidade: string }>(
-          `select distinct btrim(g.nome) as nome, g.unidade_id::text as unidade from escala_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id join guarnicao g on g.id = eg.guarnicao_id
-            where v.escala_id = $1 and eg.guarnicao_id not in (select eg2.guarnicao_id from escala_guarnicao eg2 join escala_vinculo_versao v2 on v2.id = eg2.versao_id where v2.escala_id = $2) order by 1`,
+        await c.query<{ id: string; nome: string; unidade: string }>(
+          `select distinct g.id::text as id, btrim(g.nome) as nome, g.unidade_id::text as unidade from escala_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id join guarnicao g on g.id = eg.guarnicao_id
+            where v.escala_id = $1 and eg.guarnicao_id not in (select eg2.guarnicao_id from escala_guarnicao eg2 join escala_vinculo_versao v2 on v2.id = eg2.versao_id where v2.escala_id = $2) order by 2, 1`,
           [f.de.id, f.para.id],
         )
       ).rows;
       for (const s of servicos) l.deixaDeEstar.push({ escala: `${f.de.nome} (${f.de.unidade})`, unidade: f.de.unidade, tipo: 'serviço', item: s.nome });
-      for (const g of guarnicoes) l.deixaDeEstar.push({ escala: `${f.de.nome} (${f.de.unidade})`, unidade: f.de.unidade, tipo: 'guarnição', item: g.nome });
+      for (const g of guarnicoes) l.deixaDeEstar.push({ escala: `${f.de.nome} (${f.de.unidade})`, unidade: f.de.unidade, tipo: 'guarnição', item: g.nome, guarnicaoId: g.id, escalaId: f.para.id });
       await apagarDoItem(l, cad, item, 'escala_guarnicao', 'delete from escala_guarnicao where versao_id in (select id from escala_vinculo_versao where escala_id = $1)', [f.de.id]);
       await apagarDoItem(l, cad, item, 'escala_vinculo_versao', 'delete from escala_vinculo_versao where escala_id = $1', [f.de.id]);
       await apagarDoItem(l, cad, item, 'escala_servico', 'delete from escala_servico where escala_id = $1', [f.de.id]);
@@ -388,6 +396,26 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
     }
 
     if (cad === 'guarnicao') {
+      // o lançamento do ESE (6.303): a que sobra sem lançamento recebe o da fundida; os dois iguais ou a fundida sem lançamento: nada muda; lançamentos diferentes: recusa. Vem antes de reapontar as funções do ESE,
+      // que o gatilho só aceita se forem do lançamento da guarnição
+      const marcas = (
+        await c.query<{ id: string; lancamento: string | null; nome: string | null }>(
+          'select g.id::text as id, g.ese_lancamento_id::text as lancamento, i.nome from guarnicao g left join ese_item i on i.id = g.ese_lancamento_id where g.id = any($1::uuid[])',
+          [[f.de.id, f.para.id]],
+        )
+      ).rows;
+      const deMarca = marcas.find((m) => m.id === f.de.id);
+      const paraMarca = marcas.find((m) => m.id === f.para.id);
+      if (deMarca?.lancamento && paraMarca && paraMarca.lancamento !== deMarca.lancamento) {
+        if (paraMarca.lancamento) l.recusas.push({ item, tabela: 'guarnicao', motivo: MSG_LANCAMENTOS_DIFERENTES });
+        else {
+          const erro = await tentar(c, async () => {
+            await c.query('update guarnicao set ese_lancamento_id = $1 where id = $2', [deMarca.lancamento, f.para.id]);
+          });
+          if (erro) l.recusas.push({ item, tabela: 'guarnicao', motivo: primeiraLinha(erro) });
+          else l.lancamentos.push({ item: f.de.nome, de: f.de.unidade, para: f.para.unidade, paraNome: f.para.nome, lancamento: deMarca.nome! });
+        }
+      }
       // vale a configuração do item que sobra: as versões da guarnição fundida (e a composição delas) saem
       await apagarDoItem(l, cad, item, 'composicao', 'delete from composicao where guarnicao_versao_id in (select id from guarnicao_versao where guarnicao_id = $1)', [f.de.id]);
       await apagarDoItem(l, cad, item, 'guarnicao_versao', 'delete from guarnicao_versao where guarnicao_id = $1', [f.de.id]);
@@ -420,6 +448,8 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
     if (!l.recusas.length) {
       for (const [k, n] of l.reap) reap.set(k, (reap.get(k) ?? 0) + n);
       for (const [k, n] of l.apag) apag.set(k, (apag.get(k) ?? 0) + n);
+      if (cad === 'guarnicao') guarnicaoFundida.set(f.de.id, f.para.id);
+      lancamentosDoEse.push(...l.lancamentos);
     }
     recusas.push(...l.recusas);
     // o que deixaria de estar só vale se a fusão foi feita
@@ -457,6 +487,20 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
     ).rows.length;
   }
 
+  // "deixa de ter a guarnição" só vale se, no fim, a escala que sobra não tem a guarnição (ou a que a fundiu): a guarnição fundida da escala fundida pode ser a mesma que a que sobra já tem
+  const noFim = (id: string) => {
+    for (let n = 0; guarnicaoFundida.has(id) && n < 50; n++) id = guarnicaoFundida.get(id)!;
+    return id;
+  };
+  const deixaDeEstarFinal: DeixaDeEstar[] = [];
+  for (const { guarnicaoId, escalaId, ...d } of deixaDeEstar) {
+    if (guarnicaoId && escalaId) {
+      const ja = (await c.query('select 1 from escala_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id where v.escala_id = $1 and eg.guarnicao_id = $2 limit 1', [escalaId, noFim(guarnicaoId)])).rows.length;
+      if (ja) continue;
+    }
+    deixaDeEstarFinal.push(d);
+  }
+
   const lista = (m: Map<string, number>): Contagem[] => [...m].map(([k, registros]) => ({ cadastro: k.split('|')[0]!, tabela: k.split('|')[1]!, registros })).sort((a, b) => a.cadastro.localeCompare(b.cadastro) || a.tabela.localeCompare(b.tabela));
-  return { reapontados: lista(reap), apagados: lista(apag), recusas, deixaDeEstar, papeisIguaisAoDeCima };
+  return { reapontados: lista(reap), apagados: lista(apag), recusas, deixaDeEstar: deixaDeEstarFinal, lancamentosDoEse, papeisIguaisAoDeCima };
 }
