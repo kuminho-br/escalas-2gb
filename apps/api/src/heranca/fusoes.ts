@@ -15,6 +15,8 @@ export type Decisoes = {
   mantem: { cadastro: Cadastro; unidade: string; nome: string; novoNome?: string }[];
   /** 6.304: os itens chamados `nome` entram no grupo do nome `em`, como se tivessem esse nome (ex.: "Chefe" em "Chefe de Guarnição"). Sem `unidade`, entram os de todas as unidades. */
   junta?: { cadastro: Cadastro; nome: string; em: string; unidade?: string }[];
+  /** 6.305: apaga, na mesma gravação, as alocações (e remoções e permutas) de antes desta data, `AAAA-MM-01`: o piloto começou depois, e o que é anterior são testes avulsos */
+  apagarAntesDe?: string;
 };
 export type Mantem = Decisoes['mantem'][number];
 export type Junta = NonNullable<Decisoes['junta']>[number];
@@ -46,10 +48,23 @@ export function lerDecisoes(bruto: unknown): Decisoes {
     if (x.novoNome !== undefined && (typeof x.novoNome !== 'string' || !x.novoNome.trim())) throw erro(`o item ${i + 1} de "mantem" tem "novoNome" vazio.`);
     return { cadastro: x.cadastro as Cadastro, unidade: x.unidade.trim(), nome: x.nome.trim(), ...(x.novoNome !== undefined ? { novoNome: x.novoNome.trim() } : {}) };
   });
+  const resultado: Decisoes = { mantem };
   const bruta = (bruto as { junta?: unknown }).junta;
-  if (bruta === undefined) return { mantem };
+  if (bruta !== undefined) resultado.junta = lerJunta(bruta, erro);
+  const antes = (bruto as { apagarAntesDe?: unknown }).apagarAntesDe;
+  if (antes !== undefined) {
+    const mesCorrente = `${hojeRecife().slice(0, 7)}-01`;
+    if (typeof antes !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(antes) || antes > mesCorrente) {
+      throw erro('"apagarAntesDe" tem de ser o primeiro dia de um mês que já começou (ex.: 2026-12-01).');
+    }
+    resultado.apagarAntesDe = antes;
+  }
+  return resultado;
+}
+
+function lerJunta(bruta: unknown, erro: (m: string) => Error): NonNullable<Decisoes['junta']> {
   if (!Array.isArray(bruta)) throw erro('"junta" tem de ser uma lista.');
-  const junta = bruta.map((j, i) => {
+  return bruta.map((j, i) => {
     const x = j as Partial<Junta> | null;
     if (!x || typeof x !== 'object') throw erro(`o item ${i + 1} de "junta" não é um objeto.`);
     if (!CADASTROS.includes(x.cadastro as Cadastro)) throw erro(`o item ${i + 1} de "junta" tem cadastro inválido (use ${CADASTROS.join(', ')}).`);
@@ -58,7 +73,6 @@ export function lerDecisoes(bruto: unknown): Decisoes {
     if (x.unidade !== undefined && (typeof x.unidade !== 'string' || !x.unidade.trim())) throw erro(`o item ${i + 1} de "junta" tem "unidade" vazia.`);
     return { cadastro: x.cadastro as Cadastro, nome: x.nome.trim(), em: x.em.trim(), ...(x.unidade !== undefined ? { unidade: x.unidade.trim() } : {}) };
   });
-  return { mantem, junta };
 }
 
 type Item = { id: string; unidadeId: string; nome: string; chave: string; caminho: string; nivel: number; nasceu: string; fixo: boolean };

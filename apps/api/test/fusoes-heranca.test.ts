@@ -7,6 +7,7 @@ import { argumentosDasFusoes, fundirNaTransacao, fundirNoBanco, gravarFusoes } f
 import { foraDaComposicao } from '../src/heranca/fora-da-composicao.ts';
 import { executarFusoes, lerDecisoes, planejarFusoes, type Decisoes, type Plano } from '../src/heranca/fusoes.ts';
 import { relatorioDasFusoes } from '../src/heranca/relatorio-das-fusoes.ts';
+import { hojeRecife } from '../src/datas.ts';
 import { bancoComEspelho } from './apoio-api.ts';
 import { bancoDeTeste, inserir } from './banco-teste.ts';
 
@@ -1155,5 +1156,36 @@ describe('a fusão confere as vagas antes de gravar (6.304)', () => {
     expect(com.gravou).toBe(true);
     expect((await banco.query('select 1 from funcao where id = $1', [lider])).rows).toHaveLength(0);
     expect((await banco.query<{ funcao_id: string }>("select funcao_id from alocacao where data = '2027-01-21'")).rows).toEqual([{ funcao_id: liderDeGuarnicao }]);
+  });
+});
+
+describe('a gravação apaga os testes antigos (6.305)', () => {
+  const ERRO_DA_DATA = /"apagarAntesDe" tem de ser o primeiro dia de um mês que já começou \(ex\.: 2026-12-01\)\./;
+
+  it('apagarAntesDeLido: o campo é lido, com os outros campos intactos', () => {
+    expect(lerDecisoes({ mantem: [], apagarAntesDe: '2026-12-01' }).apagarAntesDe).toBe('2026-12-01');
+    const junta = [{ cadastro: 'funcao', nome: 'A', em: 'B' }];
+    expect(lerDecisoes({ mantem: [], junta, apagarAntesDe: '2026-12-01' })).toEqual({ mantem: [], junta, apagarAntesDe: '2026-12-01' });
+  });
+
+  it('apagarAntesDeAusente: sem o campo, o resultado é o de antes (sem a chave)', () => {
+    const d = lerDecisoes({ mantem: [] });
+    expect(d.apagarAntesDe).toBeUndefined();
+    expect('apagarAntesDe' in d).toBe(false);
+    expect(lerDecisoes({ mantem: [], apagarAntesDe: undefined })).toEqual({ mantem: [] });
+  });
+
+  it('apagarAntesDeInvalido: dia que não é o 1º, mês 13, texto, vazio, número e o mês que ainda não começou dão o erro com o texto da restrição', () => {
+    const hoje = hojeRecife();
+    const [ano, mes] = [Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7))];
+    const seguinte = mes === 12 ? `${ano + 1}-01-01` : `${ano}-${String(mes + 1).padStart(2, '0')}-01`;
+    for (const ruim of ['2026-12-15', '2026-13-01', '2026-00-01', 'dezembro', '', ' 2026-12-01', '2026-12-01 ', seguinte, 20261201, null, {}]) {
+      expect(() => lerDecisoes({ mantem: [], apagarAntesDe: ruim }), String(ruim)).toThrow(ERRO_DA_DATA);
+    }
+  });
+
+  it('apagarAntesDeDoMesCorrente: o 1º dia do mês corrente é aceito (apaga só o que é de antes dele)', () => {
+    const doMes = `${hojeRecife().slice(0, 7)}-01`;
+    expect(lerDecisoes({ mantem: [], apagarAntesDe: doMes }).apagarAntesDe).toBe(doMes);
   });
 });
