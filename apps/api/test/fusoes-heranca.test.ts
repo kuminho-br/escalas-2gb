@@ -681,8 +681,24 @@ describe('a guarnição fundida leva o lançamento do ESE (6.303)', () => {
       async ({ c, exec }) => {
         const r = exec.recusas.filter((x) => /^Incêndio/.test(x.item));
         expect(r).toEqual([expect.objectContaining({ motivo: MSG_DIFERENTES })]);
-        expect(await lanc(c, ids.incendioGb)).not.toBeNull();
+        expect(await lanc(c, ids.incendioGb)).toBe(lancIncendio.id);
+        expect(r[0]!.item).toMatch(/SPE|Incêndio/);
         expect(exec.lancamentosDoEse.filter((x) => x.item === 'Incêndio')).toHaveLength(1);
+      },
+    );
+  });
+
+  it('funcoesDeOutroLancamento: a fundida com funções do ESE de um lançamento antigo (a tela troca o lançamento sem apagar as linhas) não é recusada pelo gatilho; as linhas que já não valem saem', async () => {
+    await comPreparo(
+      async (c) => {
+        // a Resgate da 1ª SB passou do lançamento do APH para o de Incêndio, e as duas linhas antigas (do APH) ficaram; a de cima não tem lançamento
+        await c.query('update guarnicao set ese_lancamento_id = $1 where id = $2', [lancIncendio.id, ids.resgate1]);
+      },
+      async ({ c, exec }) => {
+        expect(exec.recusas.filter((r) => /^Resgate/.test(r.item))).toEqual([]);
+        expect(await lanc(c, ids.resgateGb)).toBe(lancIncendio.id);
+        expect(await funcoesDoEse(c, ids.resgateGb)).toEqual([]);
+        expect(exec.apagados).toContainEqual({ cadastro: 'guarnicao', tabela: 'guarnicao_funcao_ese', registros: 2 });
       },
     );
   });

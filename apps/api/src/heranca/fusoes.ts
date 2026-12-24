@@ -416,6 +416,14 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
           else l.lancamentos.push({ item: f.de.nome, de: f.de.unidade, para: f.para.unidade, paraNome: f.para.nome, lancamento: deMarca.nome! });
         }
       }
+      // as funções do ESE da fundida que já não são do lançamento (a tela troca o lançamento sem apagar as linhas, que só deixam de valer) saem antes de reapontar: o gatilho as recusaria
+      if (!l.recusas.length) {
+        await apagarDoItem(
+          l, cad, item, 'guarnicao_funcao_ese',
+          `delete from guarnicao_funcao_ese x where x.guarnicao_id = $1 and (select e.pai_id from ese_item e where e.id = x.ese_funcao_id) is distinct from (select ese_lancamento_id from guarnicao where id = $2)`,
+          [f.de.id, f.para.id],
+        );
+      }
       // vale a configuração do item que sobra: as versões da guarnição fundida (e a composição delas) saem
       await apagarDoItem(l, cad, item, 'composicao', 'delete from composicao where guarnicao_versao_id in (select id from guarnicao_versao where guarnicao_id = $1)', [f.de.id]);
       await apagarDoItem(l, cad, item, 'guarnicao_versao', 'delete from guarnicao_versao where guarnicao_id = $1', [f.de.id]);
