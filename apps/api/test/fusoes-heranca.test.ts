@@ -579,9 +579,11 @@ describe('a guarnição fundida leva o lançamento do ESE (6.303)', () => {
   let lancIncendio: { id: string; nome: string }, lancAph: { id: string; nome: string };
   let funcIncendio: string[], funcAph: string[];
   const MSG_DIFERENTES = 'as duas guarnições estão marcadas com lançamentos diferentes do ESE; marque o mesmo lançamento nas duas, ou mantenha a de baixo como própria';
-  const lanc = async (c: Consulta, guarnicaoId: string) => (await c.query<{ l: string | null }>('select ese_lancamento_id as l from guarnicao where id = $1', [guarnicaoId])).rows[0]!.l;
-  const marcar = async (c: Consulta, guarnicaoId: string, lancamento: string) => c.query('update guarnicao set ese_lancamento_id = $1 where id = $2', [lancamento, guarnicaoId]);
-  const funcoesDoEse = async (c: Consulta, guarnicaoId: string) => (await c.query<{ funcao_id: string }>('select funcao_id from guarnicao_funcao_ese where guarnicao_id = $1 order by funcao_id', [guarnicaoId])).rows.map((r) => r.funcao_id);
+  const lanc = async (c: Consulta, guarnicaoId: string | undefined) => (await c.query<{ l: string | null }>('select ese_lancamento_id as l from guarnicao where id = $1', [guarnicaoId])).rows[0]!.l;
+  const marcar = async (c: Consulta, guarnicaoId: string | undefined, lancamento: string) => {
+    await c.query('update guarnicao set ese_lancamento_id = $1 where id = $2', [lancamento, guarnicaoId]);
+  };
+  const funcoesDoEse = async (c: Consulta, guarnicaoId: string | undefined) => (await c.query<{ funcao_id: string }>('select funcao_id from guarnicao_funcao_ese where guarnicao_id = $1 order by funcao_id', [guarnicaoId])).rows.map((r) => r.funcao_id);
   /** roda o plano e a execução numa transação que será desfeita, depois de `prepara` */
   const comPreparo = <T>(prepara: (c: Consulta) => Promise<void>, ver: (r: { exec: Awaited<ReturnType<typeof executarFusoes>>; c: Consulta }) => Promise<T>) =>
     simular(async (c) => {
