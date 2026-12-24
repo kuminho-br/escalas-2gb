@@ -1,6 +1,6 @@
 // 6.301: o texto da prévia (e do registro) das fusões da herança, em Markdown, na linguagem do escalante: sem `adapta_id` e sem nome de tabela solto (o nome da tabela vem do `TABELA` do relatório da 6.299).
 // O arquivo tem nomes de unidades, serviços, escalas e guarnições e contagens (nenhum militar), mas é dado real: grave-o fora do repositório.
-import type { Cadastro, Contagem, Execucao, Fusao, Plano } from './fusoes.ts';
+import { ehJunta, type Cadastro, type Contagem, type Execucao, type Fusao, type Mantem, type Plano } from './fusoes.ts';
 import type { Levantamento } from './levantamento.ts';
 import { emUnidade, nomeDaTabela } from './relatorio.ts';
 
@@ -38,6 +38,7 @@ const MOTIVO: Record<Fusao['motivo'], string> = {
   nome_repetido: 'o nome se repete na mesma linha',
   subida: 'junta por causa da subida',
   parte_da_escala: 'parte de uma escala que sobe',
+  juncao: 'você mandou juntar',
 };
 
 export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
@@ -51,6 +52,8 @@ export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
   l.push('', `Gerado em ${dataBr(e.geradoEm)} (${e.esquema === 'public' ? 'o banco real' : e.esquema === 'laboratorio' ? 'o espelho do Laboratório' : `o esquema ${e.esquema}`}). O arquivo só tem nomes de unidades, serviços, escalas e guarnições e contagens; nenhum militar.`, '');
 
   const porCadastro = <T extends { cadastro: Cadastro }>(itens: T[], c: Cadastro) => itens.filter((i) => i.cadastro === c);
+  const mantemNaoAchados = plano.naoAchados.filter((n): n is Mantem => !ehJunta(n));
+  const juntasNaoAchadas = plano.naoAchados.filter(ehJunta);
   const contagem = (c: Cadastro) => porCadastro(plano.fusoes, c).length;
   l.push(
     '## Resumo', '',
@@ -58,14 +61,16 @@ export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
     `- ${plural(plano.posses.length, 'item passa a ser do CBMPE (tomada de posse)', 'itens passam a ser do CBMPE (tomada de posse)')}`,
     `- ${plural(plano.renomeios.length, 'nome trocado', 'nomes trocados')}`,
     `- ${plural(x.recusas.length, 'recusa', 'recusas')}${x.recusas.length ? ': com qualquer recusa, `--aplicar` não grava nada' : ''}`,
-    `- ${plural(plano.naoAchados.length, 'decisão "mantém" que não se achou no banco', 'decisões "mantém" que não se acharam no banco')}`,
+    `- ${plural(mantemNaoAchados.length, 'decisão "mantém" que não se achou no banco', 'decisões "mantém" que não se acharam no banco')}`,
+    ...(juntasNaoAchadas.length ? [`- ${plural(juntasNaoAchadas.length, 'junção que não se achou no banco', 'junções que não se acharam no banco')}`] : []),
     '',
   );
 
   if (x.recusas.length || plano.naoAchados.length) {
     l.push('## Recusas', '');
     for (const r of x.recusas) l.push(`- **${r.item}**, ${nomeDaTabela(r.tabela)}: ${r.motivo}. A fusão desse item não foi feita.`);
-    for (const m of plano.naoAchados) l.push(`- A decisão de manter ${CADASTRO[m.cadastro].artigo} ${CADASTRO[m.cadastro].um} "${m.nome}" ${emUnidade(m.unidade)} não foi achada no banco (ou há mais de um item com esse nome).`);
+    for (const j of juntasNaoAchadas) l.push(`- Junção não achada: nenhum item se chama "${j.em}" (a junção de "${j.nome}"${j.unidade ? ` ${emUnidade(j.unidade)}` : ''}, em ${CADASTRO[j.cadastro].varios.toLowerCase()}).`);
+    for (const m of mantemNaoAchados) l.push(`- A decisão de manter ${CADASTRO[m.cadastro].artigo} ${CADASTRO[m.cadastro].um} "${m.nome}" ${emUnidade(m.unidade)} não foi achada no banco (ou há mais de um item com esse nome).`);
     l.push('');
   }
 

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Banco, Consulta } from '../src/banco/banco.ts';
 import { argumentosDasFusoes, fundirNoBanco, gravarFusoes } from '../src/heranca/executar.ts';
 import { executarFusoes, lerDecisoes, planejarFusoes, type Decisoes, type Plano } from '../src/heranca/fusoes.ts';
+import { relatorioDasFusoes } from '../src/heranca/relatorio-das-fusoes.ts';
 import { bancoComEspelho } from './apoio-api.ts';
 import { bancoDeTeste, inserir } from './banco-teste.ts';
 
@@ -762,5 +763,186 @@ describe('o que deixa de estar na escala, com a guarnição que também se junta
       expect(exec.deixaDeEstar.filter((d) => d.item === 'Seguro')).toEqual([expect.objectContaining({ tipo: 'guarnição', escala: expect.stringContaining('Seguro') })]);
       expect((await c.query('select 1 from escala_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id where v.escala_id = $1', [cima.e])).rows).toHaveLength(0);
     });
+  });
+});
+
+// 6.304: juntar itens de nomes diferentes ("junta" nas decisões) e conferir as vagas antes de gravar
+const JUNTA: NonNullable<Decisoes['junta']>[number] = { cadastro: 'funcao', nome: 'Auxiliar', em: 'Auxiliar de Guarnição' };
+const comJunta = (...junta: NonNullable<Decisoes['junta']>): Decisoes => ({ ...DECISOES, junta });
+
+describe('lerDecisoes: a lista "junta" (6.304)', () => {
+  it('aceita junta com e sem unidade, aparando os espaços; sem junta devolve como antes', () => {
+    const base = { mantem: [] };
+    expect(lerDecisoes({ ...base, junta: [{ cadastro: 'funcao', nome: ' Chefe ', em: ' Chefe de Guarnição ' }, { cadastro: 'funcao', nome: 'A', em: 'B', unidade: ' 1ª SB ' }] })).toEqual({
+      mantem: [],
+      junta: [{ cadastro: 'funcao', nome: 'Chefe', em: 'Chefe de Guarnição' }, { cadastro: 'funcao', nome: 'A', em: 'B', unidade: '1ª SB' }],
+    });
+    expect(lerDecisoes(base)).toEqual({ mantem: [] });
+    expect('junta' in lerDecisoes(base)).toBe(false);
+  });
+
+  it('recusa junta sem nome, sem "em", com cadastro inválido, com unidade vazia ou que não é lista', () => {
+    expect(() => lerDecisoes({ mantem: [], junta: 'x' })).toThrow(/"junta"/);
+    expect(() => lerDecisoes({ mantem: [], junta: [{ cadastro: 'funcao', em: 'B' }] })).toThrow(/"junta".*"nome"/);
+    expect(() => lerDecisoes({ mantem: [], junta: [{ cadastro: 'funcao', nome: 'A' }] })).toThrow(/"junta".*"em"/);
+    expect(() => lerDecisoes({ mantem: [], junta: [{ cadastro: 'equipe', nome: 'A', em: 'B' }] })).toThrow(/"junta".*cadastro/);
+    expect(() => lerDecisoes({ mantem: [], junta: [{ cadastro: 'funcao', nome: 'A', em: 'B', unidade: ' ' }] })).toThrow(/"junta".*"unidade"/);
+    expect(() => lerDecisoes({ mantem: [], junta: [null] })).toThrow(/"junta"/);
+  });
+});
+
+describe('a fusão junta funções de nomes diferentes (6.304)', () => {
+  /** "Auxiliar" e "Auxiliar de Guarnição" em unidades que não se enxergam na mesma linha de nada: o que sobra é o de cima ou o mais antigo */
+  const funcaoEm = (c: Consulta, unidade: string, nome: string) => inserir(c, 'funcao', { unidade_id: unidade, nome });
+  const nomeDe = async (c: Consulta, funcaoId: string) => (await c.query<{ nome: string }>('select nome from funcao where id = $1', [funcaoId])).rows[0]?.nome;
+
+  it('juntaChefe: "Auxiliar" na 1ª SB e "Auxiliar de Guarnição" no CBMPE se juntam, com o motivo "juncao"', async () => {
+    await simular(async (c) => {
+      await funcaoEm(c, sb1, 'Auxiliar');
+      await funcaoEm(c, raiz, 'Auxiliar de Guarnição');
+      const p = await planejarFusoes(c, comJunta(JUNTA));
+      expect(nomes(p, 'funcao').filter((n) => n.includes('Auxiliar'))).toEqual([expect.stringMatching(/^Auxiliar@.*1ª SB.*→Auxiliar de Guarnição@CBMPE:juncao$/)]);
+      expect(p.renomeios.filter((r) => r.cadastro === 'funcao')).toEqual([]);
+      expect(p.naoAchados).toEqual([]);
+    });
+  });
+
+  it('semJunta: sem a lista, os dois nomes seguem separados', async () => {
+    await simular(async (c) => {
+      await funcaoEm(c, sb1, 'Auxiliar');
+      await funcaoEm(c, raiz, 'Auxiliar de Guarnição');
+      const p = await planejarFusoes(c, DECISOES);
+      expect(nomes(p, 'funcao').filter((n) => n.includes('Auxiliar'))).toEqual([]);
+    });
+  });
+
+  it('juntaEmUnidadesForaDaMesmaLinha: a junção vale mesmo quando os dois nomes estão em ramos que não se cruzam', async () => {
+    await simular(async (c) => {
+      await funcaoEm(c, sb1, 'Auxiliar');
+      await funcaoEm(c, sb2, 'Auxiliar de Guarnição');
+      const p = await planejarFusoes(c, comJunta(JUNTA));
+      expect(nomes(p, 'funcao').filter((n) => n.includes('Auxiliar'))).toHaveLength(1);
+      expect(p.fusoes.find((f) => f.para.nome.startsWith('Auxiliar'))?.motivo).toBe('juncao');
+    });
+  });
+
+  it('juntaRenomeiaOQueSobra: "Auxiliar" no CBMPE e "Auxiliar de Guarnição" na 1ª SB: sobra o do CBMPE, renomeado, e a execução grava o nome novo', async () => {
+    await simular(async (c) => {
+      const cima = await funcaoEm(c, raiz, 'Auxiliar');
+      const baixo = await funcaoEm(c, sb1, 'Auxiliar de Guarnição');
+      const p = await planejarFusoes(c, comJunta(JUNTA));
+      expect(p.fusoes.filter((f) => f.cadastro === 'funcao' && f.de.id === baixo)).toEqual([expect.objectContaining({ motivo: 'juncao', para: expect.objectContaining({ id: cima }) })]);
+      expect(p.renomeios.filter((r) => r.cadastro === 'funcao')).toEqual([expect.objectContaining({ id: cima, de: 'Auxiliar', para: 'Auxiliar de Guarnição' })]);
+      const exec = await executarFusoes(c, p);
+      expect(exec.recusas.filter((r) => /Auxiliar/.test(r.item))).toEqual([]);
+      expect(await nomeDe(c, cima)).toBe('Auxiliar de Guarnição');
+      expect(await nomeDe(c, baixo)).toBeUndefined();
+    });
+  });
+
+  it('juntaComUnidade: com "unidade", só o item daquela unidade entra', async () => {
+    await simular(async (c) => {
+      const a1 = await funcaoEm(c, sb1, 'Auxiliar');
+      await funcaoEm(c, sb2, 'Auxiliar');
+      await funcaoEm(c, raiz, 'Auxiliar de Guarnição');
+      const p = await planejarFusoes(c, comJunta({ ...JUNTA, unidade: '1ª SB' }));
+      const dos = p.fusoes.filter((f) => f.cadastro === 'funcao' && f.motivo === 'juncao');
+      expect(dos).toHaveLength(1);
+      expect(dos[0]!.de.id).toBe(a1);
+    });
+  });
+
+  it('juntaSemUnidade: sem "unidade", os itens "Auxiliar" de todas as unidades entram', async () => {
+    await simular(async (c) => {
+      await funcaoEm(c, sb1, 'Auxiliar');
+      await funcaoEm(c, sb2, 'AUXILIAR');
+      await funcaoEm(c, raiz, 'Auxiliar de Guarnição');
+      const p = await planejarFusoes(c, comJunta(JUNTA));
+      expect(p.fusoes.filter((f) => f.cadastro === 'funcao' && f.motivo === 'juncao')).toHaveLength(2);
+    });
+  });
+
+  it('juntaNaoAchada: se nenhum item se chama "em", a junção vai para naoAchados e nada se junta', async () => {
+    await simular(async (c) => {
+      await funcaoEm(c, sb1, 'Auxiliar');
+      const p = await planejarFusoes(c, comJunta(JUNTA));
+      expect(p.naoAchados).toEqual([JUNTA]);
+      expect(p.fusoes.filter((f) => f.motivo === 'juncao')).toEqual([]);
+    });
+  });
+
+  it('juntaEMantem: o item que também está no "mantem" fica de fora da junção', async () => {
+    await simular(async (c) => {
+      await funcaoEm(c, sb1, 'Auxiliar');
+      const mantido = await funcaoEm(c, sb2, 'Auxiliar');
+      await funcaoEm(c, raiz, 'Auxiliar de Guarnição');
+      const d: Decisoes = { mantem: [{ cadastro: 'funcao', unidade: '2ª SB', nome: 'Auxiliar' }], junta: [JUNTA] };
+      const p = await planejarFusoes(c, d);
+      const dos = p.fusoes.filter((f) => f.cadastro === 'funcao' && f.motivo === 'juncao');
+      expect(dos).toHaveLength(1);
+      expect(dos.some((f) => f.de.id === mantido)).toBe(false);
+    });
+  });
+
+  it('juntaDeOutroCadastro: a junção de "guarnicao" não toca as funções de mesmo nome', async () => {
+    await simular(async (c) => {
+      await funcaoEm(c, sb1, 'Auxiliar');
+      await funcaoEm(c, raiz, 'Auxiliar de Guarnição');
+      await inserir(c, 'guarnicao', { unidade_id: sb1, nome: 'Reserva' });
+      await inserir(c, 'guarnicao', { unidade_id: raiz, nome: 'Reserva técnica' });
+      const p = await planejarFusoes(c, comJunta({ cadastro: 'guarnicao', nome: 'Reserva', em: 'Reserva técnica' }));
+      expect(nomes(p, 'funcao').filter((n) => n.includes('Auxiliar'))).toEqual([]);
+      expect(nomes(p, 'guarnicao').filter((n) => n.includes('Reserva'))).toEqual([expect.stringMatching(/:juncao$/)]);
+    });
+  });
+
+  it('alocacoesSeguemAFuncao: depois da execução, as alocações de "Auxiliar" apontam para "Auxiliar de Guarnição"', async () => {
+    await simular(async (c) => {
+      const velha = await funcaoEm(c, sb1, 'Auxiliar');
+      const nova = await funcaoEm(c, raiz, 'Auxiliar de Guarnição');
+      const g = await inserir(c, 'guarnicao', { unidade_id: raiz, nome: 'Base da junta' });
+      await inserir(c, 'alocacao', { militar_id: militar, escala_id: ids.plantao, unidade_id: sb1, servico_id: ids.saldo, turno_id: ids.saldoA, data: '2027-01-20', guarnicao_id: g, funcao_id: velha, origem: 'manual' });
+      const exec = await executarFusoes(c, await planejarFusoes(c, comJunta(JUNTA)));
+      expect(exec.recusas.filter((r) => /Auxiliar/.test(r.item))).toEqual([]);
+      expect((await c.query<{ funcao_id: string }>("select funcao_id from alocacao where data = '2027-01-20'")).rows).toEqual([{ funcao_id: nova }]);
+    });
+  });
+
+  it('composicaoComAsDuasFuncoes: na mesma composição, com os mesmos valores a linha repetida sai; com valores diferentes, a fusão recusa', async () => {
+    for (const [minimo, esperaRecusa] of [[1, false], [2, true]] as const) {
+      await simular(async (c) => {
+        const velha = await funcaoEm(c, sb1, 'Auxiliar');
+        const nova = await funcaoEm(c, raiz, 'Auxiliar de Guarnição');
+        const g = await inserir(c, 'guarnicao', { unidade_id: raiz, nome: `Composta ${minimo}` });
+        const v = await inserir(c, 'guarnicao_versao', { guarnicao_id: g, vigencia_desde: '2026-11-01', ativa: true });
+        await inserir(c, 'composicao', { guarnicao_versao_id: v, funcao_id: velha, minimo: 1, ordem: 1 });
+        await inserir(c, 'composicao', { guarnicao_versao_id: v, funcao_id: nova, minimo, ordem: 2 });
+        const exec = await executarFusoes(c, await planejarFusoes(c, comJunta(JUNTA)));
+        const linhas = (await c.query('select 1 from composicao where guarnicao_versao_id = $1', [v])).rows.length;
+        if (esperaRecusa) {
+          expect(exec.recusas.find((r) => r.tabela === 'composicao')).toMatchObject({ motivo: expect.stringMatching(/valores diferentes/) });
+          expect(linhas).toBe(2);
+        } else {
+          expect(exec.recusas.filter((r) => /Auxiliar/.test(r.item))).toEqual([]);
+          expect(linhas).toBe(1);
+        }
+      });
+    }
+  });
+
+  it('relatorio: a fusão tem o texto "você mandou juntar"', async () => {
+    const r = await simular(async (c) => {
+      await funcaoEm(c, sb1, 'Auxiliar');
+      await funcaoEm(c, raiz, 'Auxiliar de Guarnição');
+      return relatorioDasFusoes({ esquema: 'public', geradoEm: '2026-12-24', aplicar: false, gravou: false, motivos: [], plano: await planejarFusoes(c, comJunta(JUNTA)), execucao: { reapontados: [], apagados: [], recusas: [], deixaDeEstar: [], lancamentosDoEse: [], papeisIguaisAoDeCima: 0 }, depois: { copiasDosFixos: [], nomesRepetidos: [] } as never, repetidosQueSobram: [], mantidosComoEstao: [], equipesRepetidas: 0 });
+    });
+    expect(r).toContain('(você mandou juntar)');
+  });
+
+  it('juntaNaoAchada no relatório e na prévia: com --aplicar, nada é gravado e o motivo diz que a junção não foi achada', async () => {
+    const r = await fundirNoBanco(banco, { decisoes: comJunta({ cadastro: 'funcao', nome: 'Inexistente', em: 'Também inexistente' }), aplicar: true, esquema: 'public' });
+    expect(r.gravou).toBe(false);
+    expect(r.motivos.join(' ')).toMatch(/junç/);
+    expect(r.relatorio).toContain('nenhum item se chama "Também inexistente"');
   });
 });
