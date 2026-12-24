@@ -2,7 +2,7 @@
 
 Avisos, publicações e leituras, arquivos e links, missões, instruções com aplicação, participação e o acervo de conteúdo, o quiz e a enquete dos destaques.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0127_cota_zero_e_dia_sem_cota.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0129_exportacao_do_ese_por_intervalo.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (31):** `aviso`, `publicacao`, `publicacao_leitura`, `arquivo`, `link_util`, `link_da_unidade`, `modulo_em_evidencia`, `imagem_do_modulo`, `ajuda_texto`, `missao`, `missao_destinatario`, `instrucao`, `instrucao_material`, `instrucao_aplicacao`, `instrucao_participacao`, `instrucao_foto`, `instrucao_leitura`, `quiz_baralho`, `quiz_cartao`, `quiz_sessao`, `quiz_jogador`, `quiz_resposta`, `enquete`, `enquete_categoria`, `enquete_voto`, `enquete_visto`, `acervo_pasta`, `acervo_material`, `acervo_nome_adaptado`, `acervo_trava`, `acervo_espalhado`.
 - **De outros blocos, só como caixa:** `equipe`, `militar`, `unidade`, `usuario`.

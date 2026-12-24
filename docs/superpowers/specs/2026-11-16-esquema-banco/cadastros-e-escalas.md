@@ -47,6 +47,17 @@ O que a guarnição faz (Incêndio, APH, Salvamento, Incêndio em vegetação, A
 
 Quais funções um serviço usa não é cadastrado: sai das guarnições ligadas às escalas do serviço (decidido em 17/11/2026).
 
+### servico_do_papel
+Qual serviço cumpre cada papel numa unidade: `rodizio` (o Pronto, no rodízio das equipes), `administrativo` (o Expediente, no Adm) e `operacional` (o Saldo, no operacional do Adm). PK (`unidade_id`, `papel`); a coluna `id` existe só para a auditoria. Vale a linha da própria unidade ou a da unidade de cima mais próxima; a unidade sem linha herda. A API compara o `id` do serviço, e não mais o nome. Criada na `0128_servico_do_papel` (6.300, etapa 1 da migração da herança), já preenchida a partir dos nomes de hoje.
+
+| Coluna | Tipo | Regra |
+|---|---|---|
+| unidade_id | uuid FK | a unidade |
+| papel | text | `rodizio`, `administrativo` ou `operacional` |
+| servico_id | uuid FK | o serviço que cumpre o papel; apagar o serviço apaga a linha |
+
+Enquanto o nome ainda decide em algum lugar (até a etapa 5 da herança), o serviço que nasce, ou é renomeado, com o nome de um papel assume o papel na unidade se ela ainda não tem quem o cumpra; quem já tem não é trocado.
+
 ## Guarnições
 
 ### guarnicao
