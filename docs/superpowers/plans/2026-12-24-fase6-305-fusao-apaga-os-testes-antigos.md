@@ -1,6 +1,6 @@
 # 6.305: a mesma gravação junta as funções e apaga as alocações de teste de antes de dezembro
-> **Substituído em parte pela [6.305.1](2026-12-24-fase6-305-1-fusao-sem-a-limpeza.md):** a limpeza (`apagarAntesDe`) foi gravada uma vez só, em 24/12/2026, e saiu do script; um arquivo de decisões que a traga é recusado.
 
+> **Substituído em parte pela [6.305.1](2026-12-24-fase6-305-1-fusao-sem-a-limpeza.md):** a limpeza (`apagarAntesDe`) foi gravada uma vez só, em 24/12/2026, e saiu do script; um arquivo de decisões que a traga é recusado.
 
 > **Para quem executa:** use superpowers:executing-plans, tarefa por tarefa. Os passos usam caixas (`- [ ]`).
 
