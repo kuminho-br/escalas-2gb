@@ -2,15 +2,19 @@
 
 > **Para quem executa:** use superpowers:executing-plans, tarefa por tarefa. Os passos usam caixas (`- [ ]`).
 
-**Objetivo:** antes de gravar a fusão de novo, o script precisa de duas coisas. A primeira: o usuário pode mandar juntar funções de nomes diferentes ("Chefe" em "Chefe de Guarnição"). A segunda: a prévia lista todo militar escalado que ficaria fora da composição da guarnição que sobra, e a gravação é recusada se houver algum.
+**Objetivo:** todas as funções "Chefe" passam a ser "Chefe de Guarnição", e quem estava escalado como "Chefe" passa para "Chefe de Guarnição". Isso roda no banco real de hoje, depois da fusão da 6.301, sem voltar a cópia. Junto, a prévia passa a listar todo militar escalado que ficaria fora da composição da guarnição que sobra, e a gravação é recusada se houver algum.
 
-**Origem:** a 6.301 foi gravada no banco real em 24/12, às ~09:00. As guarnições da 1ª SB usavam a função "Chefe". No CBMPE, a mesma posição se chama "Chefe de Guarnição". Por isso as duas não se juntaram. A guarnição que sobra ficou com a composição do CBMPE, e as 37 linhas da composição da 1ª SB foram apagadas. Na tela, a vaga "Chefe de Guarnição" ficou aberta, e o militar escalado como "Chefe" foi para uma linha fora da composição. A prévia não avisou. O usuário mandou voltar a cópia das 08:56 (a BACK-END restaura) e decidiu em 24/12: "Chefe" e "Chefe de Guarnição" são a mesma função, e fica "Chefe de Guarnição".
+**Origem:** a 6.301 foi gravada no banco real em 24/12, às ~09:00. As guarnições da 1ª SB usavam a função "Chefe". No CBMPE, a mesma posição se chama "Chefe de Guarnição". Por isso as duas não se juntaram. A guarnição que sobra ficou com a composição do CBMPE, e as 37 linhas da composição da 1ª SB foram apagadas. Na tela, a vaga "Chefe de Guarnição" ficou aberta, e o militar escalado como "Chefe" foi para uma linha fora da composição. A prévia não avisou.
 
-**Arquitetura:** tudo em `apps/api/src/heranca/`:
+Decisões do usuário de 24/12:
+- "Chefe" e "Chefe de Guarnição" são a mesma função, e fica "Chefe de Guarnição";
+- acertar daqui para frente: o banco não volta à cópia das 08:56;
+- todos os "Chefe" se tornam "Chefe de Guarnição", e quem estava escalado como "Chefe" também.
+
+**Arquitetura:** usa o caminho da 6.301 (`fundir-heranca.ts`): prévia em rollback e gravação só com `--aplicar`. Tudo em `apps/api/src/heranca/`:
 - `lerDecisoes` passa a aceitar uma lista nova, `junta`;
-- `planejarFusoes` agrupa pelo nome de destino;
-- `fundirNoBanco` (`executar.ts`) compara as alocações fora da composição antes e depois das fusões;
-- o relatório ganha duas seções.
+- `planejarFusoes` agrupa pelo nome de destino, e o `fundir()` de hoje reaponta tudo o que aponta para a função: alocações, acúmulos, composição, funções padrão e funções do ESE;
+- `fundirNoBanco` (`executar.ts`) compara as alocações fora da composição antes e depois.
 
 Não há migração.
 
@@ -93,28 +97,27 @@ Não há migração.
 - Produz:
   - `foraDaComposicao(c: Consulta): Promise<ForaDaComposicao[]>`, com `ForaDaComposicao = { chave: string; guarnicao: string; unidade: string; funcao: string; data: string; semVersao: boolean; acumulo: boolean }`. A `chave` é o id da alocação, mais `:acumulo:<id>` quando a linha vem do acúmulo.
   - `ResultadoDasFusoes.foraDaComposicao: { guarnicao: string; unidade: string; funcao: string; militares: number; de: string; ate: string; semVersao: boolean }[]`, agrupado por guarnição, função e `semVersao`, com o primeiro e o último dia.
-  - No relatório, duas seções:
-    1. `## Militares escalados que ficam fora da composição`, logo depois de "Resumo", só quando a lista não está vazia. Cada linha diz: `"Incêndio" no CBMPE, função "Chefe": 42 alocações de 01/11/2026 a 31/12/2026 (a composição que sobra não tem essa função)`. Com `semVersao`, o fim da linha é `(a guarnição que sobra não tem versão nessa data)`.
-    2. `## A composição que deixa de valer`, só informativa. Para cada fusão de guarnição, lista as funções da versão atual da fundida com mínimo, máximo e CNH, ao lado das da que sobra.
+  - No relatório, uma seção nova:
+    `## Militares escalados que ficam fora da composição`, logo depois de "Resumo", só quando a lista não está vazia. Cada linha diz: `"Incêndio" no CBMPE, função "Chefe": 42 alocações de 01/11/2026 a 31/12/2026 (a composição que sobra não tem essa função)`. Com `semVersao`, o fim da linha é `(a guarnição que sobra não tem versão nessa data)`.
 
 - [ ] **Passo 1: escrever os testes, com dados fictícios.**
   - `foraDepoisDaFusao`: a guarnição de baixo tem "Chefe" na composição e 2 alocações em "Chefe"; a de cima tem "Chefe de Guarnição". Sem `junta`, as 2 alocações aparecem, e com `--aplicar` nada é gravado, com o motivo novo. Com a `junta` da Tarefa 1, a lista fica vazia e grava.
   - `foraAntesNaoConta`: uma alocação que já estava fora da composição antes da fusão não aparece e não bloqueia.
   - `semVersaoNaData`: a alocação de outubro na fundida, e a que sobra só tem versão desde novembro: aparece com `semVersao`.
   - `acumuloFora`: o acúmulo numa função que some da composição aparece com `acumulo: true` (ponto 3 da revisão).
-  - A seção "A composição que deixa de valer" aparece na fusão de guarnição e não aparece sem ela.
   - Os testes da 6.301 e da 6.303 continuam passando (ponto 4 da revisão).
 - [ ] **Passo 2:** rodar os testes e conferir que falham.
 - [ ] **Passo 3: implementar.**
   - `foraDaComposicao` é uma leitura só, com `lateral` na versão vigente por alocação. Ela é chamada no começo de `fundirNoBanco`, antes de `planejarFusoes`, e de novo depois de `executarFusoes`.
   - A diferença entre os dois conjuntos, pela `chave`, é a lista nova.
-  - A composição da fundida é lida antes de `executarFusoes`, que a apaga.
 - [ ] **Passo 4:** `pnpm --filter api test -- fusoes-heranca levantamento-heranca`, `pnpm test`, `pnpm typecheck` e `pnpm build:vercel` passam.
 - [ ] **Passo 5:** commit "6.304: a fusão confere as vagas antes de gravar".
 
 ## Depois do merge (PLANEJAMENTO)
 
-1. Confirmar com a BACK-END que o banco real voltou à cópia das 08:56: a guarnição "Incêndio" da 1ª SB existe e a composição dela tem "Chefe".
-2. Pôr `"junta": [{"cadastro": "funcao", "nome": "Chefe", "em": "Chefe de Guarnição"}]` no arquivo de decisões, fora do repositório.
-3. Rodar a prévia no banco real, sem gravar, e mostrar ao usuário as duas seções novas.
-4. Só gravar com uma nova autorização do usuário e uma nova cópia de segurança.
+1. Montar um arquivo de decisões novo, fora do repositório: `{"mantem": [], "junta": [{"cadastro": "funcao", "nome": "Chefe", "em": "Chefe de Guarnição"}]}`.
+   - O `mantem` vai vazio, porque os dois nomes trocados da 6.301 já estão gravados. O nome antigo não seria achado, e isso recusaria a gravação.
+   - A fusão de hoje já foi feita, então a prévia só deve trazer as junções do "Chefe".
+2. Rodar a prévia no banco real, sem gravar. Mostrar ao usuário as funções "Chefe" que se juntam e a lista de militares fora da composição.
+   - As alocações em "Chefe" que hoje estão fora devem sair da lista.
+3. Só gravar com uma nova autorização do usuário e uma nova cópia de segurança (BACK-END).
