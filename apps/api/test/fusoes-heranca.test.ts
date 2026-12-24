@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Banco, Consulta } from '../src/banco/banco.ts';
-import { argumentosDasFusoes, fundirNoBanco, gravarFusoes } from '../src/heranca/executar.ts';
+import { argumentosDasFusoes, fundirNaTransacao, fundirNoBanco, gravarFusoes } from '../src/heranca/executar.ts';
+import { foraDaComposicao } from '../src/heranca/fora-da-composicao.ts';
 import { executarFusoes, lerDecisoes, planejarFusoes, type Decisoes, type Plano } from '../src/heranca/fusoes.ts';
 import { relatorioDasFusoes } from '../src/heranca/relatorio-das-fusoes.ts';
 import { bancoComEspelho } from './apoio-api.ts';
@@ -934,7 +935,7 @@ describe('a fusão junta funções de nomes diferentes (6.304)', () => {
     const r = await simular(async (c) => {
       await funcaoEm(c, sb1, 'Auxiliar');
       await funcaoEm(c, raiz, 'Auxiliar de Guarnição');
-      return relatorioDasFusoes({ esquema: 'public', geradoEm: '2026-12-24', aplicar: false, gravou: false, motivos: [], plano: await planejarFusoes(c, comJunta(JUNTA)), execucao: { reapontados: [], apagados: [], recusas: [], deixaDeEstar: [], lancamentosDoEse: [], papeisIguaisAoDeCima: 0 }, depois: { copiasDosFixos: [], nomesRepetidos: [] } as never, repetidosQueSobram: [], mantidosComoEstao: [], equipesRepetidas: 0 });
+      return relatorioDasFusoes({ esquema: 'public', geradoEm: '2026-12-24', aplicar: false, gravou: false, motivos: [], plano: await planejarFusoes(c, comJunta(JUNTA)), execucao: { reapontados: [], apagados: [], recusas: [], deixaDeEstar: [], lancamentosDoEse: [], papeisIguaisAoDeCima: 0 }, depois: { copiasDosFixos: [], nomesRepetidos: [] } as never, repetidosQueSobram: [], mantidosComoEstao: [], equipesRepetidas: 0, foraDaComposicao: [], composicoesQueSaem: [] });
     });
     expect(r).toContain('(você mandou juntar)');
   });
@@ -944,5 +945,173 @@ describe('a fusão junta funções de nomes diferentes (6.304)', () => {
     expect(r.gravou).toBe(false);
     expect(r.motivos.join(' ')).toMatch(/junç/);
     expect(r.relatorio).toContain('nenhum item se chama "Também inexistente"');
+  });
+});
+
+// 6.304, tarefa 2: a conferência das vagas. Um banco novo, sem a cota e sem o turno que recusam (como no "banco limpo"), para a gravação poder passar quando está tudo em ordem.
+describe('a fusão confere as vagas antes de gravar (6.304)', () => {
+  const SEM_FORA = 'sem alocação fora da composição';
+  const rodar = (d: Decisoes, aplicar = true) => simular((c) => fundirNaTransacao(c, { decisoes: d, aplicar, esquema: 'public' }));
+  const novaFuncao = (c: Consulta, unidade: string, nome: string) => inserir(c, 'funcao', { unidade_id: unidade, nome });
+  const novaGuarnicao = (c: Consulta, unidade: string, nome: string) => inserir(c, 'guarnicao', { unidade_id: unidade, nome });
+  /** a versão da guarnição desde o mês, com as funções dadas na composição (mínimo 1) */
+  const comVersao = async (c: Consulta, g: string, desde: string, funcoes: string[], minimo = 1) => {
+    const v = await inserir(c, 'guarnicao_versao', { guarnicao_id: g, vigencia_desde: desde, ativa: true });
+    for (const [i, f] of funcoes.entries()) await inserir(c, 'composicao', { guarnicao_versao_id: v, funcao_id: f, minimo, ordem: i + 1 });
+    return v;
+  };
+  const escalar = (c: Consulta, dia: string, g: string | null, f: string | null) =>
+    inserir(c, 'alocacao', { militar_id: militar, escala_id: ids.plantao, unidade_id: sb1, servico_id: ids.saldo, turno_id: ids.saldoA, data: dia, guarnicao_id: g, funcao_id: f, origem: 'manual' });
+  /** "Ronda B" na 1ª SB (baixo) e no CBMPE (cima), com a função "Líder" embaixo e "Líder de Guarnição" em cima, e duas alocações de "Líder" na guarnição de baixo */
+  const rondaB = async (c: Consulta) => {
+    const lider = await novaFuncao(c, sb1, 'Líder');
+    const liderDeGuarnicao = await novaFuncao(c, raiz, 'Líder de Guarnição');
+    const baixo = await novaGuarnicao(c, sb1, 'Ronda B');
+    const cima = await novaGuarnicao(c, raiz, 'Ronda B');
+    await comVersao(c, baixo, '2026-11-01', [lider]);
+    await comVersao(c, cima, '2026-11-01', [liderDeGuarnicao]);
+    await escalar(c, '2027-01-21', baixo, lider);
+    await escalar(c, '2027-01-22', baixo, lider);
+    return { lider, liderDeGuarnicao, baixo, cima };
+  };
+  const JUNTA_LIDER: NonNullable<Decisoes['junta']>[number] = { cadastro: 'funcao', nome: 'Líder', em: 'Líder de Guarnição' };
+  const NOVO_MOTIVO = /ficam? fora da composição da guarnição que sobra/;
+
+  beforeAll(async () => {
+    await montar();
+    await banco.query('delete from cota where servico_id = $1', [ids.jes]);
+    await banco.query("update turno set inicio = '20:00', fim = '08:00' where servico_id = $1 and letra = 'B'", [ids.saldo5]);
+  }, 180000);
+
+  it('foraDepoisDaFusao: sem a junção, as alocações de "Líder" ficam fora da composição que sobra; com --aplicar nada é gravado, com o motivo novo', async () => {
+    const r = await simular(async (c) => {
+      await rondaB(c);
+      const exec = await fundirNaTransacao(c, { decisoes: DECISOES, aplicar: true, esquema: 'public' });
+      return exec;
+    });
+    expect(r.execucao.recusas).toEqual([]);
+    expect(r.gravou).toBe(false);
+    expect(r.foraDaComposicao).toEqual([expect.objectContaining({ guarnicao: 'Ronda B', funcao: 'Líder', alocacoes: 2, militares: 1, de: '2027-01-21', ate: '2027-01-22', semVersao: false })]);
+    expect(r.motivos).toEqual([expect.stringMatching(/^1 militar escalado fica fora da composição da guarnição que sobra$/)]);
+    expect(r.relatorio).toContain('## Militares escalados que ficam fora da composição');
+    expect(r.relatorio).toMatch(/- "Ronda B" no CBMPE, função "Líder": 2 alocações de 21\/01\/2027 a 22\/01\/2027 \(a composição que sobra não tem essa função\)/);
+    // a seção vem logo depois do resumo
+    expect(r.relatorio.indexOf('## Resumo')).toBeLessThan(r.relatorio.indexOf('## Militares escalados que ficam fora'));
+    expect(r.relatorio.indexOf('## Militares escalados que ficam fora')).toBeLessThan(r.relatorio.indexOf('## Fusões'));
+  });
+
+  it('comAJuncaoNaoSobraNada: com a junção "Líder" em "Líder de Guarnição", a lista fica vazia e o motivo não aparece', async () => {
+    const r = await simular(async (c) => {
+      const { liderDeGuarnicao } = await rondaB(c);
+      const exec = await fundirNaTransacao(c, { decisoes: comJunta(JUNTA_LIDER), aplicar: true, esquema: 'public' });
+      return { exec, liderDeGuarnicao, funcoes: (await c.query<{ funcao_id: string }>("select funcao_id from alocacao where data in ('2027-01-21', '2027-01-22')")).rows.map((x) => x.funcao_id) };
+    });
+    expect(r.exec.execucao.recusas).toEqual([]);
+    expect(r.exec.foraDaComposicao).toEqual([]);
+    expect(r.exec.motivos).toEqual([]);
+    expect(r.exec.gravou).toBe(true);
+    expect(r.funcoes).toEqual([r.liderDeGuarnicao, r.liderDeGuarnicao]);
+    expect(r.exec.relatorio).not.toContain('## Militares escalados que ficam fora');
+  });
+
+  it('foraAntesNaoConta: a alocação que já estava fora antes da fusão não aparece e não bloqueia, mas a leitura a enxerga', async () => {
+    const r = await simular(async (c) => {
+      const f = await novaFuncao(c, raiz, 'Sem lugar');
+      const g = await novaGuarnicao(c, raiz, 'Guarnição sem a função');
+      await comVersao(c, g, '2026-11-01', [ids.socorrista!]);
+      await escalar(c, '2027-01-23', g, f);
+      const antes = await foraDaComposicao(c);
+      return { antes, exec: await fundirNaTransacao(c, { decisoes: DECISOES, aplicar: true, esquema: 'public' }) };
+    });
+    expect(r.antes).toEqual([expect.objectContaining({ guarnicao: 'Guarnição sem a função', funcao: 'Sem lugar', data: '2027-01-23', semVersao: false, acumulo: false })]);
+    expect(r.exec.foraDaComposicao).toEqual([]);
+    expect(r.exec.motivos).toEqual([]);
+  });
+
+  it('semVersaoNaData: a alocação de outubro na guarnição de baixo, e a que sobra só tem versão desde novembro: aparece com semVersao e o texto certo', async () => {
+    const r = await simular(async (c) => {
+      const f = await novaFuncao(c, raiz, 'Função comum');
+      const baixo = await novaGuarnicao(c, sb1, 'Ronda S');
+      const cima = await novaGuarnicao(c, raiz, 'Ronda S');
+      await comVersao(c, baixo, '2026-10-01', [f]);
+      await comVersao(c, baixo, '2026-11-01', [f]);
+      await comVersao(c, cima, '2026-11-01', [f]);
+      await escalar(c, '2026-10-15', baixo, f);
+      await escalar(c, '2026-11-15', baixo, f);
+      return fundirNaTransacao(c, { decisoes: DECISOES, aplicar: true, esquema: 'public' });
+    });
+    expect(r.foraDaComposicao).toEqual([expect.objectContaining({ guarnicao: 'Ronda S', funcao: 'Função comum', alocacoes: 1, de: '2026-10-15', ate: '2026-10-15', semVersao: true })]);
+    expect(r.relatorio).toMatch(/- "Ronda S" no CBMPE, função "Função comum": 1 alocação de 15\/10\/2026 a 15\/10\/2026 \(a guarnição que sobra não tem versão nessa data\)/);
+  });
+
+  it('acumuloFora: o acúmulo numa função que some da composição aparece com acumulo, e é contado', async () => {
+    const r = await simular(async (c) => {
+      const { lider, baixo } = await rondaB(c);
+      // a alocação principal fica numa guarnição que não muda; o acúmulo aponta para a guarnição de baixo, com "Líder"
+      const outra = await novaGuarnicao(c, raiz, 'Outra sem fusão');
+      await comVersao(c, outra, '2026-11-01', [ids.socorrista!]);
+      const principal = await escalar(c, '2027-01-24', outra, ids.socorrista!);
+      await c.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [principal, baixo, lider]);
+      return fundirNaTransacao(c, { decisoes: DECISOES, aplicar: true, esquema: 'public' });
+    });
+    const grupo = r.foraDaComposicao.find((x) => x.guarnicao === 'Ronda B' && x.funcao === 'Líder');
+    expect(grupo).toMatchObject({ alocacoes: 3, acumulos: 1, militares: 1, de: '2027-01-21', ate: '2027-01-24' });
+    expect(r.relatorio).toMatch(/Líder": 3 alocações de 21\/01\/2027 a 24\/01\/2027, sendo 1 de acúmulo \(a composição que sobra não tem essa função\)/);
+  });
+
+  it('acumuloReapontado: depois de reapontado, o acúmulo é lido na guarnição que sobra (e na função que sobra)', async () => {
+    await simular(async (c) => {
+      const { lider, liderDeGuarnicao, baixo, cima } = await rondaB(c);
+      const outra = await novaGuarnicao(c, raiz, 'Outra sem fusão 2');
+      await comVersao(c, outra, '2026-11-01', [ids.socorrista!]);
+      const principal = await escalar(c, '2027-01-25', outra, ids.socorrista!);
+      await c.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [principal, baixo, lider]);
+      const exec = await executarFusoes(c, await planejarFusoes(c, comJunta(JUNTA_LIDER)));
+      expect(exec.recusas.filter((r) => /Líder|Ronda B/.test(r.item))).toEqual([]);
+      expect((await c.query<{ guarnicao_id: string; funcao_id: string }>('select guarnicao_id, funcao_id from alocacao_acumulo where alocacao_id = $1', [principal])).rows).toEqual([{ guarnicao_id: cima, funcao_id: liderDeGuarnicao }]);
+      expect(await foraDaComposicao(c)).toEqual([]);
+    });
+  });
+
+  it('composicaoQueDeixaDeValer: a seção aparece na fusão de guarnição, com as funções de cada lado, e não aparece sem fusão de guarnição', async () => {
+    const r = await rodar(DECISOES, false);
+    expect(r.relatorio).toContain('## A composição que deixa de valer');
+    expect(r.relatorio).toMatch(/"Resgate" na .*1ª SB.* → "Resgate" no .*2º GB/);
+    expect(r.relatorio).toMatch(/Deixa de valer: .*Socorrista \(mínimo 1, sem máximo, sem CNH exigida\)/);
+    expect(r.relatorio).toMatch(/Deixa de valer: .*SOCORRISTA \(mínimo 1, sem máximo, sem CNH exigida\)/);
+    expect(r.relatorio).toMatch(/Fica: Chefe \(mínimo 1, sem máximo, sem CNH exigida\)/);
+    const semGuarnicao = relatorioDasFusoes({ esquema: 'public', geradoEm: '2026-12-24', aplicar: false, gravou: false, motivos: [], plano: { fusoes: [], posses: [], renomeios: [], naoAchados: [] }, execucao: { reapontados: [], apagados: [], recusas: [], deixaDeEstar: [], lancamentosDoEse: [], papeisIguaisAoDeCima: 0 }, depois: { copiasDosFixos: [], nomesRepetidos: [] } as never, repetidosQueSobram: [], mantidosComoEstao: [], equipesRepetidas: 0, foraDaComposicao: [], composicoesQueSaem: [] });
+    expect(semGuarnicao).not.toContain('## A composição que deixa de valer');
+    expect(semGuarnicao).not.toContain('## Militares escalados que ficam fora');
+  });
+
+  it('previaIgualDeHoje: sem junção e sem alocação nova fora, o relatório não ganha a seção das vagas e o motivo não aparece', async () => {
+    const r = await rodar(DECISOES, true);
+    expect(r.foraDaComposicao).toEqual([]);
+    expect(r.motivos.some((m) => NOVO_MOTIVO.test(m))).toBe(false);
+    expect(r.relatorio).not.toContain('## Militares escalados que ficam fora');
+    expect(SEM_FORA).toBeTruthy();
+  });
+
+  it('gravaDeVerdade: o banco limpo, com a junção e tudo em ordem, grava e as alocações ficam na função que sobra', async () => {
+    const { lider, liderDeGuarnicao } = await (async () => {
+      const lider = await novaFuncao(banco, sb1, 'Líder');
+      const liderDeGuarnicao = await novaFuncao(banco, raiz, 'Líder de Guarnição');
+      const baixo = await novaGuarnicao(banco, sb1, 'Ronda B');
+      const cima = await novaGuarnicao(banco, raiz, 'Ronda B');
+      await comVersao(banco, baixo, '2026-11-01', [lider]);
+      await comVersao(banco, cima, '2026-11-01', [liderDeGuarnicao]);
+      await escalar(banco, '2027-01-21', baixo, lider);
+      return { lider, liderDeGuarnicao };
+    })();
+    const sem = await fundirNoBanco(banco, { decisoes: DECISOES, aplicar: true, esquema: 'public' });
+    expect(sem.gravou).toBe(false);
+    expect(sem.motivos).toEqual([expect.stringMatching(NOVO_MOTIVO)]);
+    expect((await banco.query('select 1 from funcao where id = $1', [lider])).rows).toHaveLength(1);
+    const com = await fundirNoBanco(banco, { decisoes: comJunta(JUNTA_LIDER), aplicar: true, esquema: 'public' });
+    expect(com.execucao.recusas).toEqual([]);
+    expect(com.gravou).toBe(true);
+    expect((await banco.query('select 1 from funcao where id = $1', [lider])).rows).toHaveLength(0);
+    expect((await banco.query<{ funcao_id: string }>("select funcao_id from alocacao where data = '2027-01-21'")).rows).toEqual([{ funcao_id: liderDeGuarnicao }]);
   });
 });

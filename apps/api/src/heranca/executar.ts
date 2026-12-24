@@ -1,9 +1,10 @@
 // 6.299: o que o script `levantar-heranca` faz, separado dele para o teste rodar no banco de teste: lê (só leitura), monta o relatório e grava o arquivo no caminho dado.
 import { readFile, writeFile } from 'node:fs/promises';
-import type { Banco } from '../banco/banco.ts';
+import type { Banco, Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { ESPELHO_PAPEL, SCHEMA_ESPELHO } from '../laboratorio/constantes.ts';
 import { ehJunta, executarFusoes, lerDecisoes, planejarFusoes, type Decisoes, type Execucao, type Plano } from './fusoes.ts';
+import { agruparForaDaComposicao, composicoesQueSaem, foraDaComposicao, novasForaDaComposicao, type ComposicaoQueSai, type GrupoForaDaComposicao } from './fora-da-composicao.ts';
 import { abrirEsquema, levantarEmLeitura, levantarHeranca, type Levantamento } from './levantamento.ts';
 import { relatorioDasFusoes } from './relatorio-das-fusoes.ts';
 import { relatorioDoLevantamento } from './relatorio.ts';
@@ -56,7 +57,17 @@ export function argumentosDasFusoes(argv: string[]): ArgumentosDasFusoes {
   return { decisoes, saida: valor('--saida') ?? SAIDA_DAS_FUSOES, esquema: valor('--esquema') ?? 'public', aplicar: argv.includes('--aplicar') };
 }
 
-export type ResultadoDasFusoes = { gravou: boolean; motivos: string[]; plano: Plano; execucao: Execucao; depois: Levantamento; relatorio: string };
+export type ResultadoDasFusoes = {
+  gravou: boolean;
+  motivos: string[];
+  plano: Plano;
+  execucao: Execucao;
+  depois: Levantamento;
+  relatorio: string;
+  /** 6.304: o que passa a ficar fora da composição por causa das fusões, por guarnição e função */
+  foraDaComposicao: GrupoForaDaComposicao[];
+  composicoesQueSaem: ComposicaoQueSai[];
+};
 class DesfazerAsFusoes extends Error {
   constructor(readonly resultado: ResultadoDasFusoes) {
     super('Transação desfeita (prévia ou recusa).');
@@ -72,40 +83,52 @@ export async function fundirNoBanco(banco: Banco, opcoes: { decisoes: Decisoes; 
   if (opcoes.esquema !== 'public' && opcoes.esquema !== SCHEMA_ESPELHO) throw new Error(`As fusões só rodam no banco real (public) ou no espelho (${SCHEMA_ESPELHO}), e não no esquema "${opcoes.esquema}".`);
   try {
     return await banco.transacao(async (tx) => {
-      await abrirEsquema(tx, opcoes.esquema);
-      if (opcoes.esquema === SCHEMA_ESPELHO) await tx.exec(`set local role ${ESPELHO_PAPEL}`);
-      const plano = await planejarFusoes(tx, opcoes.decisoes);
-      const execucao = await executarFusoes(tx, plano);
-      const depois = await levantarHeranca(tx, opcoes.esquema);
-
-      // o que ainda se repete: o item que o usuário mandou manter, sem nome novo, é de propósito
-      const mantidosSemNome = opcoes.decisoes.mantem.filter((m) => !m.novoNome);
-      const deProposito = (n: (typeof depois.nomesRepetidos)[number]) => mantidosSemNome.some((m) => m.cadastro === n.cadastro && m.unidade === n.unidade && m.nome.trim().toLowerCase() === n.nome.trim().toLowerCase());
-      const deCadastros = depois.nomesRepetidos.filter((n) => n.cadastro !== 'equipe');
-      const mantidosComoEstao = deCadastros.filter(deProposito);
-      const repetidosQueSobram = deCadastros.filter((n) => !deProposito(n));
-
-      const motivos: string[] = [];
-      if (execucao.recusas.length) motivos.push(`há ${execucao.recusas.length === 1 ? '1 recusa' : `${execucao.recusas.length} recusas`}`);
-      const mantemNaoAchados = plano.naoAchados.filter((n) => !ehJunta(n)).length;
-      const juntasNaoAchadas = plano.naoAchados.length - mantemNaoAchados;
-      if (mantemNaoAchados) motivos.push(`${mantemNaoAchados === 1 ? '1 decisão "mantém" não foi achada' : `${mantemNaoAchados} decisões "mantém" não foram achadas`} no banco`);
-      if (juntasNaoAchadas) motivos.push(`${juntasNaoAchadas === 1 ? '1 junção não foi achada' : `${juntasNaoAchadas} junções não foram achadas`} no banco`);
-      if (depois.copiasDosFixos.length) motivos.push(`ainda há ${depois.copiasDosFixos.length === 1 ? '1 cópia' : `${depois.copiasDosFixos.length} cópias`} de serviço fixo fora do CBMPE`);
-      if (repetidosQueSobram.length) motivos.push(`ainda há ${repetidosQueSobram.length === 1 ? '1 nome repetido' : `${repetidosQueSobram.length} nomes repetidos`} na mesma linha`);
-      const gravou = opcoes.aplicar && motivos.length === 0;
-      const relatorio = relatorioDasFusoes({
-        esquema: opcoes.esquema, geradoEm: hojeRecife(), aplicar: opcoes.aplicar, gravou, motivos, plano, execucao, depois, repetidosQueSobram, mantidosComoEstao,
-        equipesRepetidas: depois.nomesRepetidos.filter((n) => n.cadastro === 'equipe').length,
-      });
-      const resultado: ResultadoDasFusoes = { gravou, motivos: opcoes.aplicar ? motivos : [], plano, execucao, depois, relatorio };
-      if (!gravou) throw new DesfazerAsFusoes(resultado);
+      const resultado = await fundirNaTransacao(tx, opcoes);
+      if (!resultado.gravou) throw new DesfazerAsFusoes(resultado);
       return resultado;
     });
   } catch (e) {
     if (e instanceof DesfazerAsFusoes) return e.resultado;
     throw e;
   }
+}
+
+/** O miolo de `fundirNoBanco`, na transação que o chamador abriu: planeja, executa e confere, e diz se gravaria. Quem decide o `commit` ou o `rollback` é o chamador (a prévia e a recusa terminam em `rollback`). */
+export async function fundirNaTransacao(tx: Consulta, opcoes: { decisoes: Decisoes; aplicar: boolean; esquema: string }): Promise<ResultadoDasFusoes> {
+  await abrirEsquema(tx, opcoes.esquema);
+  if (opcoes.esquema === SCHEMA_ESPELHO) await tx.exec(`set local role ${ESPELHO_PAPEL}`);
+  // 6.304: o que já estava fora da composição antes das fusões não conta
+  const foraAntes = await foraDaComposicao(tx);
+  const plano = await planejarFusoes(tx, opcoes.decisoes);
+  const saem = await composicoesQueSaem(tx, plano.fusoes);
+  const execucao = await executarFusoes(tx, plano);
+  const depois = await levantarHeranca(tx, opcoes.esquema);
+  const novas = novasForaDaComposicao(foraAntes, await foraDaComposicao(tx));
+  const fora = agruparForaDaComposicao(novas);
+  const militaresFora = new Set(novas.map((x) => x.militar)).size;
+
+  // o que ainda se repete: o item que o usuário mandou manter, sem nome novo, é de propósito
+  const mantidosSemNome = opcoes.decisoes.mantem.filter((m) => !m.novoNome);
+  const deProposito = (n: (typeof depois.nomesRepetidos)[number]) => mantidosSemNome.some((m) => m.cadastro === n.cadastro && m.unidade === n.unidade && m.nome.trim().toLowerCase() === n.nome.trim().toLowerCase());
+  const deCadastros = depois.nomesRepetidos.filter((n) => n.cadastro !== 'equipe');
+  const mantidosComoEstao = deCadastros.filter(deProposito);
+  const repetidosQueSobram = deCadastros.filter((n) => !deProposito(n));
+
+  const motivos: string[] = [];
+  if (execucao.recusas.length) motivos.push(`há ${execucao.recusas.length === 1 ? '1 recusa' : `${execucao.recusas.length} recusas`}`);
+  const mantemNaoAchados = plano.naoAchados.filter((n) => !ehJunta(n)).length;
+  const juntasNaoAchadas = plano.naoAchados.length - mantemNaoAchados;
+  if (mantemNaoAchados) motivos.push(`${mantemNaoAchados === 1 ? '1 decisão "mantém" não foi achada' : `${mantemNaoAchados} decisões "mantém" não foram achadas`} no banco`);
+  if (juntasNaoAchadas) motivos.push(`${juntasNaoAchadas === 1 ? '1 junção não foi achada' : `${juntasNaoAchadas} junções não foram achadas`} no banco`);
+  if (depois.copiasDosFixos.length) motivos.push(`ainda há ${depois.copiasDosFixos.length === 1 ? '1 cópia' : `${depois.copiasDosFixos.length} cópias`} de serviço fixo fora do CBMPE`);
+  if (repetidosQueSobram.length) motivos.push(`ainda há ${repetidosQueSobram.length === 1 ? '1 nome repetido' : `${repetidosQueSobram.length} nomes repetidos`} na mesma linha`);
+  if (militaresFora) motivos.push(`${militaresFora === 1 ? '1 militar escalado fica fora' : `${militaresFora} militares escalados ficam fora`} da composição da guarnição que sobra`);
+  const gravou = opcoes.aplicar && motivos.length === 0;
+  const relatorio = relatorioDasFusoes({
+    esquema: opcoes.esquema, geradoEm: hojeRecife(), aplicar: opcoes.aplicar, gravou, motivos, plano, execucao, depois, repetidosQueSobram, mantidosComoEstao,
+    equipesRepetidas: depois.nomesRepetidos.filter((n) => n.cadastro === 'equipe').length, foraDaComposicao: fora, composicoesQueSaem: saem,
+  });
+  return { gravou, motivos: opcoes.aplicar ? motivos : [], plano, execucao, depois, relatorio, foraDaComposicao: fora, composicoesQueSaem: saem };
 }
 
 /** Lê as decisões, roda e grava o relatório no caminho dado. */
