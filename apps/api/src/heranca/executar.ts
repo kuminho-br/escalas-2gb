@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import type { Banco, Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { ESPELHO_PAPEL, SCHEMA_ESPELHO } from '../laboratorio/constantes.ts';
+import { alocacoesAntesDe, apagarTestesAntigos, type TestesApagados } from './apagar-testes-antigos.ts';
 import { ehJunta, executarFusoes, lerDecisoes, planejarFusoes, type Decisoes, type Execucao, type Plano } from './fusoes.ts';
 import { agruparForaDaComposicao, foraDaComposicao, novasForaDaComposicao, vagasQueMudam, type GrupoForaDaComposicao } from './fora-da-composicao.ts';
 import { abrirEsquema, levantarEmLeitura, levantarHeranca, type Levantamento } from './levantamento.ts';
@@ -66,6 +67,8 @@ export type ResultadoDasFusoes = {
   relatorio: string;
   /** 6.304: o que passa a ficar fora da composição por causa das fusões, por guarnição e função */
   foraDaComposicao: GrupoForaDaComposicao[];
+  /** 6.305: o que a limpeza de `apagarAntesDe` apagou (ausente se o campo não veio) */
+  apagados?: TestesApagados;
 };
 class DesfazerAsFusoes extends Error {
   constructor(readonly resultado: ResultadoDasFusoes) {
@@ -96,6 +99,8 @@ export async function fundirNoBanco(banco: Banco, opcoes: { decisoes: Decisoes; 
 export async function fundirNaTransacao(tx: Consulta, opcoes: { decisoes: Decisoes; aplicar: boolean; esquema: string }): Promise<ResultadoDasFusoes> {
   await abrirEsquema(tx, opcoes.esquema);
   if (opcoes.esquema === SCHEMA_ESPELHO) await tx.exec(`set local role ${ESPELHO_PAPEL}`);
+  // 6.305: a limpeza vem antes da primeira leitura das vagas, para o que se apaga não entrar em nenhuma conta
+  const apagados = opcoes.decisoes.apagarAntesDe ? await apagarTestesAntigos(tx, opcoes.decisoes.apagarAntesDe) : undefined;
   // 6.304: o que já estava fora da composição antes das fusões não conta
   const foraAntes = await foraDaComposicao(tx);
   const plano = await planejarFusoes(tx, opcoes.decisoes);
@@ -123,12 +128,15 @@ export async function fundirNaTransacao(tx: Consulta, opcoes: { decisoes: Deciso
   if (depois.copiasDosFixos.length) motivos.push(`ainda há ${depois.copiasDosFixos.length === 1 ? '1 cópia' : `${depois.copiasDosFixos.length} cópias`} de serviço fixo fora do CBMPE`);
   if (repetidosQueSobram.length) motivos.push(`ainda há ${repetidosQueSobram.length === 1 ? '1 nome repetido' : `${repetidosQueSobram.length} nomes repetidos`} na mesma linha`);
   if (militaresFora) motivos.push(`${militaresFora === 1 ? '1 militar escalado fica fora' : `${militaresFora} militares escalados ficam fora`} da composição da guarnição que sobra`);
+  const restantesAntesDe = apagados ? await alocacoesAntesDe(tx, apagados.antesDe) : 0;
+  if (apagados && restantesAntesDe) motivos.push(`${restantesAntesDe === 1 ? 'ainda há 1 alocação' : `ainda há ${restantesAntesDe} alocações`} de antes de ${apagados.antesDe.slice(8, 10)}/${apagados.antesDe.slice(5, 7)}/${apagados.antesDe.slice(0, 4)}`);
   const gravou = opcoes.aplicar && motivos.length === 0;
   const relatorio = relatorioDasFusoes({
     esquema: opcoes.esquema, geradoEm: hojeRecife(), aplicar: opcoes.aplicar, gravou, motivos, plano, execucao, depois, repetidosQueSobram, mantidosComoEstao,
     equipesRepetidas: depois.nomesRepetidos.filter((n) => n.cadastro === 'equipe').length, foraDaComposicao: fora, vagas,
+    apagados, restantesAntesDe,
   });
-  return { gravou, motivos: opcoes.aplicar ? motivos : [], plano, execucao, depois, relatorio, foraDaComposicao: fora };
+  return { gravou, motivos: opcoes.aplicar ? motivos : [], plano, execucao, depois, relatorio, foraDaComposicao: fora, ...(apagados ? { apagados } : {}) };
 }
 
 /** Lê as decisões, roda e grava o relatório no caminho dado. */

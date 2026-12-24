@@ -4,6 +4,7 @@
 //   npx tsx --env-file=<arquivo .env> scripts/fundir-heranca.ts --decisoes <arquivo.json> --saida <arquivo.md> [--esquema public|laboratorio] [--aplicar]
 // O arquivo de decisões: `{"mantem": [...], "junta": [{"cadastro": "funcao", "nome": "A", "em": "B", "unidade": "opcional"}]}` (6.304: os itens chamados A entram no grupo de B; o que sobra com outro nome é renomeado).
 // A conferência das vagas (6.304): se alguma alocação ou acúmulo passa a ficar fora da composição da guarnição que sobra, `--aplicar` não grava nada; a prévia lista todas.
+// A limpeza (6.305): com `"apagarAntesDe": "AAAA-MM-01"` no arquivo, a mesma transação apaga antes das fusões as alocações de antes dessa data (e o que depende delas), as remoções e as permutas; a prévia só conta.
 // O arquivo de decisões e o relatório têm nomes reais de unidades: ficam FORA do repositório.
 // NUNCA rode com `--aplicar` fora do banco de teste sem a autorização do usuário e sem uma cópia de segurança. Usa DATABASE_URL (sem ela, recusa).
 import { bancoPg } from '../src/banco/banco.ts';
@@ -27,6 +28,7 @@ try {
   const p = r.plano;
   console.log(`Relatório gravado em ${argumentos.saida} (esquema ${argumentos.esquema}).`);
   console.log(`${p.fusoes.length} fusões, ${p.posses.length} tomadas de posse, ${p.renomeios.length} nomes trocados, ${r.execucao.recusas.length} recusas, ${p.naoAchados.length} decisões não achadas.`);
+  if (r.apagados) console.log(`${r.apagados.alocacoes} alocações, ${r.apagados.remocoes} remoções e ${r.apagados.permutas} permutas de antes de ${r.apagados.antesDe} ${r.gravou ? 'apagadas' : 'seriam apagadas'}.`);
   console.log(r.gravou ? 'GRAVADO no banco.' : argumentos.aplicar ? `NADA foi gravado: ${r.motivos.join('; ')}.` : 'Prévia: nada foi gravado.');
   if (argumentos.aplicar && !r.gravou) process.exitCode = 2;
 } catch (e) {
