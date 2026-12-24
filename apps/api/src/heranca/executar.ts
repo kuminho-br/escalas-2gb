@@ -129,6 +129,7 @@ export async function fundirNaTransacao(tx: Consulta, opcoes: { decisoes: Deciso
   if (repetidosQueSobram.length) motivos.push(`ainda há ${repetidosQueSobram.length === 1 ? '1 nome repetido' : `${repetidosQueSobram.length} nomes repetidos`} na mesma linha`);
   if (militaresFora) motivos.push(`${militaresFora === 1 ? '1 militar escalado fica fora' : `${militaresFora} militares escalados ficam fora`} da composição da guarnição que sobra`);
   const restantesAntesDe = apagados ? await alocacoesAntesDe(tx, apagados.antesDe) : 0;
+  if (apagados && restantesAntesDe) motivos.push(`${restantesAntesDe === 1 ? 'ainda há 1 alocação' : `ainda há ${restantesAntesDe} alocações`} de antes de ${apagados.antesDe.slice(8, 10)}/${apagados.antesDe.slice(5, 7)}/${apagados.antesDe.slice(0, 4)}`);
   const gravou = opcoes.aplicar && motivos.length === 0;
   const relatorio = relatorioDasFusoes({
     esquema: opcoes.esquema, geradoEm: hojeRecife(), aplicar: opcoes.aplicar, gravou, motivos, plano, execucao, depois, repetidosQueSobram, mantidosComoEstao,

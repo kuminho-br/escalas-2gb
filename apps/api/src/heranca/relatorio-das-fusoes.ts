@@ -56,7 +56,7 @@ export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
   const l: string[] = [];
   const quando = e.gravou ? 'mudou' : 'mudaria';
   l.push('# Fusões da herança e nomes únicos', '');
-  if (e.gravou) l.push('**Gravado.** As fusões, as tomadas de posse e os nomes trocados abaixo foram gravados no banco.');
+  if (e.gravou) l.push(`**Gravado.** As fusões, as tomadas de posse e os nomes trocados abaixo foram gravados no banco${e.apagados ? ', e as alocações de teste de antes de ' + dataBr(e.apagados.antesDe) + ' foram apagadas' : ''}.`);
   else if (!e.aplicar) l.push('**Prévia: nada foi gravado.** O script rodou sem `--aplicar`: tudo o que está abaixo foi feito dentro de uma transação que foi desfeita no fim.');
   else l.push(`**Nada foi gravado**, mesmo com \`--aplicar\`: ${e.motivos.join('; ')}.`);
   l.push('', `Gerado em ${dataBr(e.geradoEm)} (${e.esquema === 'public' ? 'o banco real' : e.esquema === 'laboratorio' ? 'o espelho do Laboratório' : `o esquema ${e.esquema}`}). O arquivo só tem nomes de unidades, serviços, escalas e guarnições e contagens; nenhum militar.`, '');
@@ -67,7 +67,7 @@ export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
   const contagem = (c: Cadastro) => porCadastro(plano.fusoes, c).length;
   l.push(
     '## Resumo', '',
-    ...(e.apagados ? [`- ${plural(e.apagados.alocacoes, 'alocação de teste de antes de', 'alocações de teste de antes de')} ${dataBr(e.apagados.antesDe)} apagada${e.apagados.alocacoes === 1 ? '' : 's'}`] : []),
+    ...(e.apagados ? [`- ${plural(e.apagados.alocacoes, 'alocação de teste de antes de', 'alocações de teste de antes de')} ${dataBr(e.apagados.antesDe)} ${e.gravou ? (e.apagados.alocacoes === 1 ? 'apagada' : 'apagadas') : e.apagados.alocacoes === 1 ? 'seria apagada' : 'seriam apagadas'}`] : []),
     `- ${plural(plano.fusoes.length, 'item se junta a outro', 'itens se juntam a outros')}${plano.fusoes.length ? ` (${ORDEM.filter(contagem).map((c) => `${contagem(c)} de ${CADASTRO[c].varios.toLowerCase()}`).join(', ')})` : ''}`,
     `- ${plural(plano.posses.length, 'item passa a ser do CBMPE (tomada de posse)', 'itens passam a ser do CBMPE (tomada de posse)')}`,
     `- ${plural(plano.renomeios.length, 'nome trocado', 'nomes trocados')}`,
@@ -82,7 +82,7 @@ export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
 
   if (e.apagados) {
     const a = e.apagados;
-    l.push('## Apagado antes das fusões', '', `Alocações de teste de antes de ${dataBr(a.antesDe)}, com o que depende delas.${e.gravou ? '' : ' Na prévia, nada disto é apagado de verdade.'}`, '');
+    l.push('## Apagado antes das fusões', '', `Alocações de teste de antes de ${dataBr(a.antesDe)}, com o que depende delas.${e.gravou ? '' : e.aplicar ? ' Nada disto foi apagado.' : ' Na prévia, nada disto é apagado de verdade.'}`, '');
     if (!a.alocacoes && !a.remocoes && !a.permutas) l.push(`Não havia nada de antes de ${dataBr(a.antesDe)}.`, '');
     else {
       l.push(`- alocações: ${a.alocacoes}`, `- acúmulos: ${a.acumulos} (saem junto com as alocações)`, `- remoções: ${a.remocoes}`, `- permutas: ${a.permutas} (com os itens delas)`, '');

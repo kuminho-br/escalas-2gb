@@ -1242,7 +1242,8 @@ describe('a gravação apaga os testes antigos: o que se apaga e o relatório (6
     expect(r.relatorio).toMatch(/- remoções: 1\n/);
     expect(r.relatorio).toMatch(/- permutas: 1/);
     expect(r.relatorio).toMatch(/- na 1ª SB, 11\/2026: 3 alocações/);
-    expect(r.relatorio).toContain('- 3 alocações de teste de antes de 01/12/2026 apagadas');
+    expect(r.relatorio).toContain('- 3 alocações de teste de antes de 01/12/2026 seriam apagadas');
+    expect(r.relatorio).toContain('Na prévia, nada disto é apagado de verdade.');
     expect(r.relatorio).toContain('0 alocações antes de 01/12/2026');
     expect({ aloc: await conta('alocacao', "data < '2026-12-01'"), rem: await conta('remocao', "data < '2026-12-01'"), per: await conta('permuta', "mes < '2026-12-01'") }).toEqual(antes);
     expect(await conta('alocacao_acumulo', 'true')).toBe(1);
@@ -1277,6 +1278,8 @@ describe('a gravação apaga os testes antigos: o que se apaga e o relatório (6
     });
     expect(r.execucao.recusas).toEqual([]);
     expect(r.gravou).toBe(true);
+    expect(r.relatorio).toContain('- 3 alocações de teste de antes de 01/12/2026 apagadas');
+    expect(r.relatorio).toContain('e as alocações de teste de antes de 01/12/2026 foram apagadas.');
     expect(depois).toEqual({ alocNov: 0, acumulos: 0, ofertas: 0, remNov: 0, perNov: 0, itensNov: 0, alocDez: 2, remDez: 1, perDez: 1, itensDez: 2, itensSemAlocacao: 0 });
   });
 
@@ -1311,6 +1314,14 @@ describe('a gravação apaga os testes antigos: o que se apaga e o relatório (6
     expect(com.relatorio).not.toMatch(/passa(m)? a ficar dentro/);
     expect(com.relatorio).not.toContain('## Militares escalados que ficam fora');
     expect(com.apagados?.alocacoes).toBe(2);
+  });
+
+  it('recusada com --aplicar: o relatório diz que nada foi apagado (e não fala em prévia) e a linha do resumo diz "seriam apagadas"', async () => {
+    const r = await rodar({ ...APAGA, junta: [{ cadastro: 'funcao', nome: 'Inexistente', em: 'Também inexistente' }] }, semear);
+    expect(r.gravou).toBe(false);
+    expect(r.relatorio).toContain('Nada disto foi apagado.');
+    expect(r.relatorio).not.toContain('Na prévia, nada disto');
+    expect(r.relatorio).toContain('seriam apagadas');
   });
 
   it('semCampoIgualDeHoje: sem apagarAntesDe, nada é apagado e o relatório não tem a seção, a linha do resumo nem a linha do fim', async () => {
