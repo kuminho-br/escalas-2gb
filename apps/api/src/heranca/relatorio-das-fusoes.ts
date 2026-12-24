@@ -1,6 +1,7 @@
 // 6.301: o texto da prévia (e do registro) das fusões da herança, em Markdown, na linguagem do escalante: sem `adapta_id` e sem nome de tabela solto (o nome da tabela vem do `TABELA` do relatório da 6.299).
 // O arquivo tem nomes de unidades, serviços, escalas e guarnições e contagens (nenhum militar), mas é dado real: grave-o fora do repositório.
-import type { Cadastro, Contagem, Execucao, Fusao, Plano } from './fusoes.ts';
+import { ehJunta, type Cadastro, type Contagem, type Execucao, type Fusao, type Mantem, type Plano } from './fusoes.ts';
+import type { GrupoForaDaComposicao } from './fora-da-composicao.ts';
 import type { Levantamento } from './levantamento.ts';
 import { emUnidade, nomeDaTabela } from './relatorio.ts';
 
@@ -22,6 +23,10 @@ export type EntradaDoRelatorio = {
   mantidosComoEstao: Levantamento['nomesRepetidos'];
   /** nomes repetidos de equipes: a 6.301 não mexe nelas */
   equipesRepetidas: number;
+  /** 6.304: as alocações que passam a ficar fora da composição da guarnição que sobra (vazio: a seção não aparece) */
+  foraDaComposicao: GrupoForaDaComposicao[];
+  /** 6.304: das alocações que já estavam fora da composição antes das fusões, quantas passam a ficar dentro e quantas continuam fora */
+  vagas: { passamParaDentro: number; continuamFora: number };
 };
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -38,6 +43,7 @@ const MOTIVO: Record<Fusao['motivo'], string> = {
   nome_repetido: 'o nome se repete na mesma linha',
   subida: 'junta por causa da subida',
   parte_da_escala: 'parte de uma escala que sobe',
+  juncao: 'você mandou juntar',
 };
 
 export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
@@ -51,21 +57,42 @@ export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
   l.push('', `Gerado em ${dataBr(e.geradoEm)} (${e.esquema === 'public' ? 'o banco real' : e.esquema === 'laboratorio' ? 'o espelho do Laboratório' : `o esquema ${e.esquema}`}). O arquivo só tem nomes de unidades, serviços, escalas e guarnições e contagens; nenhum militar.`, '');
 
   const porCadastro = <T extends { cadastro: Cadastro }>(itens: T[], c: Cadastro) => itens.filter((i) => i.cadastro === c);
+  const mantemNaoAchados = plano.naoAchados.filter((n): n is Mantem => !ehJunta(n));
+  const juntasNaoAchadas = plano.naoAchados.filter(ehJunta);
   const contagem = (c: Cadastro) => porCadastro(plano.fusoes, c).length;
   l.push(
     '## Resumo', '',
     `- ${plural(plano.fusoes.length, 'item se junta a outro', 'itens se juntam a outros')}${plano.fusoes.length ? ` (${ORDEM.filter(contagem).map((c) => `${contagem(c)} de ${CADASTRO[c].varios.toLowerCase()}`).join(', ')})` : ''}`,
     `- ${plural(plano.posses.length, 'item passa a ser do CBMPE (tomada de posse)', 'itens passam a ser do CBMPE (tomada de posse)')}`,
     `- ${plural(plano.renomeios.length, 'nome trocado', 'nomes trocados')}`,
+    ...(e.vagas.passamParaDentro ? [`- ${plural(e.vagas.passamParaDentro, 'alocação que estava fora da composição passa a ficar dentro', 'alocações que estavam fora da composição passam a ficar dentro')}`] : []),
+    ...(e.vagas.continuamFora ? [`- ${plural(e.vagas.continuamFora, 'alocação que já estava fora da composição continua fora', 'alocações que já estavam fora da composição continuam fora')} (não bloqueiam a gravação)`] : []),
+    ...(e.foraDaComposicao.length ? [`- ${plural(e.foraDaComposicao.reduce((n, g) => n + g.alocacoes, 0), 'alocação fica fora', 'alocações ficam fora')} da composição da guarnição que sobra: com qualquer uma, \`--aplicar\` não grava nada`] : []),
     `- ${plural(x.recusas.length, 'recusa', 'recusas')}${x.recusas.length ? ': com qualquer recusa, `--aplicar` não grava nada' : ''}`,
-    `- ${plural(plano.naoAchados.length, 'decisão "mantém" que não se achou no banco', 'decisões "mantém" que não se acharam no banco')}`,
+    `- ${plural(mantemNaoAchados.length, 'decisão "mantém" que não se achou no banco', 'decisões "mantém" que não se acharam no banco')}`,
+    ...(juntasNaoAchadas.length ? [`- ${plural(juntasNaoAchadas.length, 'junção que não se achou no banco', 'junções que não se acharam no banco')}`] : []),
     '',
   );
+
+  if (e.foraDaComposicao.length) {
+    l.push('## Militares escalados que ficam fora da composição', '', 'Estas alocações, depois das fusões, ficariam numa função que a composição da guarnição que sobra não tem na data delas. Antes das fusões elas não estavam fora. Com qualquer uma, `--aplicar` não grava nada.', '');
+    for (const g of e.foraDaComposicao) {
+      const quantas = plural(g.alocacoes, 'alocação', 'alocações');
+      const intervalo = `de ${dataBr(g.de)} a ${dataBr(g.ate)}`;
+      const acumulo = g.acumulos ? `, sendo ${g.acumulos} de acúmulo` : '';
+      l.push(`- "${g.guarnicao}" ${emUnidade(g.unidade)}, função "${g.funcao}": ${quantas} ${intervalo}${acumulo} (${g.semVersao ? 'a guarnição que sobra não tem versão nessa data' : g.desativada ? 'a guarnição que sobra está desativada nessa data' : 'a composição que sobra não tem essa função'})`);
+    }
+    l.push('');
+  }
 
   if (x.recusas.length || plano.naoAchados.length) {
     l.push('## Recusas', '');
     for (const r of x.recusas) l.push(`- **${r.item}**, ${nomeDaTabela(r.tabela)}: ${r.motivo}. A fusão desse item não foi feita.`);
-    for (const m of plano.naoAchados) l.push(`- A decisão de manter ${CADASTRO[m.cadastro].artigo} ${CADASTRO[m.cadastro].um} "${m.nome}" ${emUnidade(m.unidade)} não foi achada no banco (ou há mais de um item com esse nome).`);
+    for (const j of juntasNaoAchadas) {
+      const onde = j.unidade ? ` ${emUnidade(j.unidade)}` : '';
+      l.push(`- Junção não achada: nenhum item ${j.falta === 'em' ? `se chama "${j.em}"` : `se chama "${j.nome}"${onde}`} (a junção de "${j.nome}"${onde} em "${j.em}", em ${CADASTRO[j.cadastro].varios.toLowerCase()}).`);
+    }
+    for (const m of mantemNaoAchados) l.push(`- A decisão de manter ${CADASTRO[m.cadastro].artigo} ${CADASTRO[m.cadastro].um} "${m.nome}" ${emUnidade(m.unidade)} não foi achada no banco (ou há mais de um item com esse nome).`);
     l.push('');
   }
 

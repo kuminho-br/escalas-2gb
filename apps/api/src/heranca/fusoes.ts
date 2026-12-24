@@ -11,18 +11,27 @@ export const CADASTROS = ['servico', 'escala', 'guarnicao', 'funcao'] as const;
 export type Cadastro = (typeof CADASTROS)[number];
 
 /** `unidade` é o rótulo do relatório da 6.299. Sem `novoNome`, o item fica como está (é o caso da adaptação que o usuário mantém com o nome dela). */
-export type Decisoes = { mantem: { cadastro: Cadastro; unidade: string; nome: string; novoNome?: string }[] };
-type Mantem = Decisoes['mantem'][number];
+export type Decisoes = {
+  mantem: { cadastro: Cadastro; unidade: string; nome: string; novoNome?: string }[];
+  /** 6.304: os itens chamados `nome` entram no grupo do nome `em`, como se tivessem esse nome (ex.: "Chefe" em "Chefe de Guarnição"). Sem `unidade`, entram os de todas as unidades. */
+  junta?: { cadastro: Cadastro; nome: string; em: string; unidade?: string }[];
+};
+export type Mantem = Decisoes['mantem'][number];
+export type Junta = NonNullable<Decisoes['junta']>[number];
+/** A junção que não se achou: `falta` diz o que não existe (nenhum item com o nome `em`, ou nenhum com o nome `nome` na unidade dada). */
+export type JuntaNaoAchada = Junta & { falta: 'nome' | 'em' };
+/** Quando é uma `Junta` (e não um `mantem`) que não se achou: `'em' in item`. */
+export const ehJunta = (x: Mantem | JuntaNaoAchada): x is JuntaNaoAchada => 'em' in x;
 export type Fusao = {
   cadastro: Cadastro;
   de: { id: string; unidade: string; nome: string };
   para: { id: string; unidade: string; nome: string };
-  motivo: 'copia_do_fixo' | 'nome_repetido' | 'subida' | 'parte_da_escala';
+  motivo: 'copia_do_fixo' | 'nome_repetido' | 'subida' | 'parte_da_escala' | 'juncao';
 };
 /** A tomada de posse pelo CBMPE (a raiz): a dona passa a ser a raiz, o id não muda. */
 export type Posse = { cadastro: Cadastro; id: string; nome: string; de: string; para: string };
 export type Renomeio = { cadastro: Cadastro; id: string; unidade: string; de: string; para: string };
-export type Plano = { fusoes: Fusao[]; posses: Posse[]; renomeios: Renomeio[]; naoAchados: Mantem[] };
+export type Plano = { fusoes: Fusao[]; posses: Posse[]; renomeios: Renomeio[]; naoAchados: (Mantem | JuntaNaoAchada)[] };
 
 /** Lê e confere o arquivo de decisões (o JSON já lido). */
 export function lerDecisoes(bruto: unknown): Decisoes {
@@ -37,7 +46,19 @@ export function lerDecisoes(bruto: unknown): Decisoes {
     if (x.novoNome !== undefined && (typeof x.novoNome !== 'string' || !x.novoNome.trim())) throw erro(`o item ${i + 1} de "mantem" tem "novoNome" vazio.`);
     return { cadastro: x.cadastro as Cadastro, unidade: x.unidade.trim(), nome: x.nome.trim(), ...(x.novoNome !== undefined ? { novoNome: x.novoNome.trim() } : {}) };
   });
-  return { mantem };
+  const bruta = (bruto as { junta?: unknown }).junta;
+  if (bruta === undefined) return { mantem };
+  if (!Array.isArray(bruta)) throw erro('"junta" tem de ser uma lista.');
+  const junta = bruta.map((j, i) => {
+    const x = j as Partial<Junta> | null;
+    if (!x || typeof x !== 'object') throw erro(`o item ${i + 1} de "junta" não é um objeto.`);
+    if (!CADASTROS.includes(x.cadastro as Cadastro)) throw erro(`o item ${i + 1} de "junta" tem cadastro inválido (use ${CADASTROS.join(', ')}).`);
+    if (typeof x.nome !== 'string' || !x.nome.trim()) throw erro(`o item ${i + 1} de "junta" não tem "nome".`);
+    if (typeof x.em !== 'string' || !x.em.trim()) throw erro(`o item ${i + 1} de "junta" não tem "em" (o nome em que se juntam).`);
+    if (x.unidade !== undefined && (typeof x.unidade !== 'string' || !x.unidade.trim())) throw erro(`o item ${i + 1} de "junta" tem "unidade" vazia.`);
+    return { cadastro: x.cadastro as Cadastro, nome: x.nome.trim(), em: x.em.trim(), ...(x.unidade !== undefined ? { unidade: x.unidade.trim() } : {}) };
+  });
+  return { mantem, junta };
 }
 
 type Item = { id: string; unidadeId: string; nome: string; chave: string; caminho: string; nivel: number; nasceu: string; fixo: boolean };
@@ -79,7 +100,7 @@ export async function planejarFusoes(c: Consulta, decisoes: Decisoes): Promise<P
   // as decisões "mantém": o item é o da unidade e do nome dados (a grafia exata, se for a única; senão, pelo nome sem maiúsculas)
   const mantidos = new Set<string>();
   const aRenomear: { cadastro: Cadastro; item: Item; novoNome: string }[] = [];
-  const naoAchados: Mantem[] = [];
+  const naoAchados: (Mantem | JuntaNaoAchada)[] = [];
   for (const m of decisoes.mantem) {
     const candidatos = itens[m.cadastro].filter((i) => de(i.unidadeId) === m.unidade && i.chave === chaveDe(m.nome));
     const exatos = candidatos.filter((i) => i.nome === m.nome.trim());
@@ -90,6 +111,31 @@ export async function planejarFusoes(c: Consulta, decisoes: Decisoes): Promise<P
     }
     mantidos.add(`${m.cadastro}:${achado.id}`);
     if (m.novoNome) aRenomear.push({ cadastro: m.cadastro, item: achado, novoNome: m.novoNome });
+  }
+
+  // 6.304, as decisões "junta": os itens chamados `nome` passam a valer como se se chamassem `em` (a chave do grupo); os de `mantem` ficam de fora. Se nenhum item que sobra no grupo se chama `em`, a junção não se acha
+  const juntados = new Set<string>();
+  /** a grafia de cada grupo de junção (a do item que de fato se chama `em`), para renomear o que sobra com outro nome */
+  const grafiaDaJuncao = new Map<string, string>();
+  for (const j of decisoes.junta ?? []) {
+    const chaveEm = chaveDe(j.em);
+    const doGrupo = itens[j.cadastro].filter((i) => !mantidos.has(`${j.cadastro}:${i.id}`));
+    const donos = doGrupo.filter((i) => i.chave === chaveEm && !juntados.has(`${j.cadastro}:${i.id}`));
+    if (!donos.length) {
+      naoAchados.push({ ...j, falta: 'em' });
+      continue;
+    }
+    grafiaDaJuncao.set(`${j.cadastro}:${chaveEm}`, [...donos].sort(sobreviveAntes)[0]!.nome);
+    let quantos = 0;
+    for (const i of doGrupo) {
+      if (i.chave !== chaveDe(j.nome) || juntados.has(`${j.cadastro}:${i.id}`)) continue;
+      if (j.unidade !== undefined && de(i.unidadeId) !== j.unidade) continue;
+      juntados.add(`${j.cadastro}:${i.id}`);
+      i.chave = chaveEm;
+      quantos++;
+    }
+    // uma junção que não pega nenhum item (grafia errada, rótulo de unidade errado) não passa em silêncio
+    if (!quantos) naoAchados.push({ ...j, falta: 'nome' });
   }
 
   const forcados: Record<Cadastro, Set<string>> = { servico: new Set(), escala: new Set(), guarnicao: new Set(), funcao: new Set() };
@@ -107,17 +153,22 @@ export async function planejarFusoes(c: Consulta, decisoes: Decisoes): Promise<P
     for (const grupo of porChave.values()) {
       const forca = grupo.some((i) => forcados[cad].has(i.id) && i.unidadeId !== raiz);
       const repete = grupo.some((a, ia) => grupo.some((b, ib) => ia < ib && naMesmaLinha(a, b)));
+      const juntou = grupo.some((i) => juntados.has(`${cad}:${i.id}`));
       if (grupo.length === 1) {
         if (forca) sobrevivente.push(grupo[0]!);
         continue;
       }
-      if (!repete && !forca) continue;
+      if (!repete && !forca && !juntou) continue;
       const ordenado = [...grupo].sort(sobreviveAntes);
       const fica = ordenado[0]!;
       sobrevivente.push(fica);
+      // a junção: o que sobra com outro nome passa a se chamar como o grupo
+      const grafia = juntou ? grafiaDaJuncao.get(`${cad}:${fica.chave}`) : undefined;
+      if (grafia !== undefined && fica.nome !== grafia) aRenomear.push({ cadastro: cad, item: fica, novoNome: grafia });
       for (const x of ordenado.slice(1)) {
         const motivo: Fusao['motivo'] =
           cad === 'servico' && x.fixo && x.unidadeId !== raiz && fica.fixo && fica.unidadeId === raiz ? 'copia_do_fixo'
+          : juntados.has(`${cad}:${x.id}`) || juntados.has(`${cad}:${fica.id}`) ? 'juncao'
           : forcados[cad].has(x.id) ? 'parte_da_escala'
           : grupo.some((o) => o.id !== x.id && naMesmaLinha(o, x)) ? 'nome_repetido'
           : 'subida';
