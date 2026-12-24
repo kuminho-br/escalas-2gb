@@ -1,7 +1,7 @@
-// O roteiro do vídeo "Afastamentos do militar", passo a passo. As falas partem das da UNIVERSIDADE (24/12/2026), com as correções do usuário na revisão da versão 1; a lista está em roteiro.md.
-// Cenário (apps/api/.dados/semente-afastamento.ts): 1ª SB, janeiro de 2027, escala Ordinário em rascunho. O 3º SGT SAMPAIO e o 3º SGT TELES, da mesma equipe, têm Pronto nos dias 5, 9 e 13.
+// O roteiro do vídeo "Afastamentos do militar", passo a passo. As falas partem das da UNIVERSIDADE (24/12/2026), com as correções do usuário nas revisões das versões 1 e 2; a lista está em roteiro.md.
+// Cenário (apps/api/.dados/semente-afastamento.ts): 1ª SB, janeiro de 2027, escala Ordinário publicada em 20/12. O 3º SGT SAMPAIO e o 3º SGT TELES, da mesma equipe, têm Pronto nos dias 1, 5, 9 e 13.
 window.montaRoteiro = function (R) {
-  var INICIO = '2027-01-04', FIM = '2027-01-15', DIA = '2027-01-05';
+  var cl = function (x) { return Math.max(0, Math.min(1, x)); };
   var bt = function (txt) { return function () { return R.texto(txt, 'button'); }; };
   var link = function (href) { return function () { return R.q('a[href="' + href + '"]'); }; };
   var modulo = function () { return R.q('[data-carta="escalas"] a'); };
@@ -11,14 +11,10 @@ window.montaRoteiro = function (R) {
   var linhaDe = function (nome) { var c = cel(nome, 4); return c ? c.closest('tr') : null; };
   var nomeNaGrade = function (nome) { return function () { var t = linhaDe(nome); return t ? t.querySelector('[data-abrir-ficha]') : null; }; };
   var linha = function (nome) { return function () { var t = linhaDe(nome); return t ? [t.querySelector('th'), cel(nome, 15)] : null; }; };
-  var dias = function (nome) { return function () { return [cel(nome, 4), cel(nome, 15)]; }; };
+  var dias = function (nome, de) { return function () { return [cel(nome, de), cel(nome, 15)]; }; };
   var ate = function (nome, n) { return function () { var t = linhaDe(nome); return t ? [t.querySelector('th'), cel(nome, n)] : null; }; };
   var tres = function () { var t = linhaDe('RAMALHO'); return t ? [t.querySelector('th'), cel('TELES', 15)] : null; };   // as três linhas vizinhas: quem não se afastou serve de comparação
   var comTraco = function (nome) { var c = cel(nome, 7); return !!c && !!c.getAttribute('title'); };
-  var afastado = function () { return R.texto('Afastado', 'button'); };
-  var botaoDoDia = function () { return R.q('[data-dia-do-resumo="' + DIA + '"]'); };
-  var contagem = function () { return R.com(/afastados? no dia/, 'p'); };
-  var resumo = function () { var p = contagem(); return p ? p.closest('[role="dialog"]') || p.parentElement : null; };
 
   // a ficha, na janela por cima da Grade
   var janela = function () { return R.q('[role="dialog"]'); };
@@ -36,23 +32,39 @@ window.montaRoteiro = function (R) {
   var manter = bt('Lançar e manter serviços'), remover = bt('Lançar e remover serviços');
   var aviso = function () { return R.com('Afastamento lançado', 'div'); };
 
-  // a Escala do mês e a tela inicial
-  var dia = function () { return R.q('#dia-' + DIA); };
-  var vaga = function () { return R.com('Escolher militar', 'button', dia()); };
-  var marcador = function () { return R.com(/removido/, 'button', dia()); };
-  var removidos = function () { return R.q('[aria-label^="Removidos das"]'); };
-  var placaDe = function (nome, selo) { return function () {
-    var e = R.com(nome, '*', dia());
-    for (; e && e !== dia(); e = e.parentElement) if (e.textContent.indexOf(selo) >= 0 && e.textContent.indexOf('1000') >= 0) return e;
-    return null;
-  }; };
-  var missoes = function () { var h = R.texto('Missões', 'h2'); return h ? h.closest('section,aside') || h.parentElement.parentElement : null; };
+  // o Efetivo do dia e o PDF dele
+  var gerar = bt('Gerar PDF'), baixar = bt('Baixar o PDF');
+  var gerado = function () { return R.q('[aria-label="PDF gerado agora"]'); };
+  // A folha: a primeira página do PDF que o sistema gerou neste cenário (efetivo-do-dia.png), aberta por cima do site como num leitor de PDF. As marcas dizem onde ficam, na página, as linhas de que o vídeo fala.
+  var folha = function () { return R.q('#folha-do-pdf'); };
+  var marca = function (nome) { return function () { return R.q('#folha-do-pdf [data-marca="' + nome + '"]'); }; };
+  var folhaPronta = function () { var i = R.q('#folha-do-pdf img'); return !!i && i.complete && i.naturalWidth > 0; };
+  function abreFolha() {
+    var f = R.D().createElement('div'); f.id = 'folha-do-pdf';
+    f.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#2E3136;opacity:0;overflow:hidden';
+    var m = function (nome, l, t, w, h) { return '<i data-marca="' + nome + '" style="position:absolute;left:' + l + '%;top:' + t + '%;width:' + w + '%;height:' + h + '%"></i>'; };
+    f.innerHTML =
+      '<div style="position:absolute;left:0;right:0;top:0;height:44px;display:flex;align-items:center;padding:0 22px;background:#1F2125;color:#E8EAED;font-size:14px;font-weight:500">' +
+        '<span>efetivo-1a-sb-2027-01-05.pdf</span><span style="margin-left:auto;color:#A9AEB6">Página 1 de 2</span></div>' +
+      '<div style="position:absolute;left:270px;top:64px;width:900px;background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.45)">' +
+        '<img src="/video/efetivo-do-dia.png" alt="" style="display:block;width:100%;max-width:none">' +
+        m('cabeca', 5.6, 11.6, 88.8, 5.6) + m('guarnicao', 6.2, 22.7, 87.6, 9.5) + m('vago', 20.6, 24.75, 73.2, 1.68) + m('saiu', 20.6, 26.52, 73.2, 1.6) + m('linhas', 20.6, 24.75, 73.2, 3.4) +
+      '</div>';
+    R.D().body.appendChild(f);
+  }
+  var aparece = function (dt) { var f = folha(); if (f) f.style.opacity = cl((dt - 1.05) / .35); };
+  var some = function (dt) { var f = folha(); if (!f) return; f.style.opacity = 1 - cl(dt / .4); if (dt >= .45) f.remove(); };
+  /** Com a folha ainda na frente: fecha o painel do PDF e volta para a Grade geral. */
+  function voltaParaAGrade() {
+    var x = R.q('[role="dialog"] button[aria-label="Fechar"]'); if (x) x.click();
+    link('/grade')().click();
+  }
 
   /** Com a ficha aberta: o tipo e o período do afastamento. */
-  function preenche(tipo, fala) {
+  function preenche(tipo, inicio, fim, fala) {
     R.escolhe(function () { return R.q('#af-tipo'); }, tipo, { texto: fala, perto: 1.3, camera: forma });
-    R.digita(function () { return R.q('#af-inicio'); }, INICIO, { deUmaVez: true, perto: 1.3, camera: forma });
-    R.digita(function () { return R.q('#af-fim'); }, FIM, { deUmaVez: true, perto: 1.3, camera: forma });
+    R.digita(function () { return R.q('#af-inicio'); }, inicio, { deUmaVez: true, perto: 1.3, camera: forma });
+    R.digita(function () { return R.q('#af-fim'); }, fim, { deUmaVez: true, perto: 1.3, camera: forma });
   }
   /** Fecha a ficha; a Grade busca de novo e mostra o traço do militar. */
   function fecha(nome, fala) {
@@ -62,7 +74,7 @@ window.montaRoteiro = function (R) {
   // ---------- 1. Abertura ----------
   R.cap('Abertura');
   R.diz('Quando um militar entra em curso, de licença ou de férias, a escala precisa saber disso.');
-  R.diz('Neste vídeo: como lançar o afastamento, o que fazer com os serviços que o militar já tinha e como cada escolha aparece na Grade geral.');
+  R.diz('Neste vídeo: como lançar o afastamento, o que fazer com os serviços que o militar já tinha e como cada escolha aparece na Grade geral e no Efetivo do dia.');
 
   // ---------- 2. Lançar o afastamento ----------
   R.cap('Lançar o afastamento');
@@ -79,7 +91,7 @@ window.montaRoteiro = function (R) {
   R.diz(doBloco, { foco: blocoAf, curto: true });
   R.toca(tituloAf, { espera: function () { return !!incluir(); } });
   R.toca(incluir, { espera: function () { return !!R.q('#af-tipo'); } });
-  preenche('Curso', 'Escolha o tipo de afastamento, o início e o fim.');
+  preenche('Curso', '2027-01-04', '2027-01-15', 'Escolha o tipo de afastamento, o início e o fim.');
   R.diz('O motivo e o boletim são opcionais.', { foco: function () { return [R.q('#af-motivo').parentElement, R.q('#af-boletim').parentElement]; }, perto: 1.3, camera: forma });
 
   // ---------- 3. A escolha ----------
@@ -90,72 +102,54 @@ window.montaRoteiro = function (R) {
   R.diz('Lançar e manter serviços não mexe na escala: as alocações continuam onde estão, e o afastamento justifica a ausência do militar.', { foco: manter, perto: 1.3, camera: forma });
   R.diz('Nos dois casos, o afastamento só alcança os serviços que ainda não começaram. O serviço que já passou e o turno que está em andamento não mudam.', { foco: caixa, perto: 1.3, camera: forma });
 
-  // ---------- 4. Remover ----------
-  R.cap('Remover: a escala muda');
-  R.diz('Primeiro caso: o curso do 3º SGT SAMPAIO, com Lançar e remover serviços.', { foco: remover, perto: 1.3, camera: forma, curto: true });
-  R.toca(remover, { dur: 1.5, perto: 1.3, camera: forma, espera: function () { return !!aviso(); } });
-  R.diz('O sistema avisa quantos serviços saíram.', { foco: aviso, perto: 1.5, dur: 3.2, semRolar: true });
+  // ---------- 4. Manter ----------
+  R.cap('Manter: a escala fica como está');
+  R.diz('Primeiro caso: o curso do 3º SGT SAMPAIO, com Lançar e manter serviços.', { foco: manter, perto: 1.3, camera: forma, curto: true });
+  R.toca(manter, { dur: 1.5, perto: 1.3, camera: forma, espera: function () { return !!aviso(); } });
+  R.diz('O sistema confirma quantos serviços foram mantidos.', { foco: aviso, perto: 1.5, dur: 3.2, semRolar: true });
   R.diz('O afastamento fica registrado na ficha, com o período.', { foco: secao });
   var daProva = 'Feche a ficha: a Grade geral já mostra o afastamento.';
   fecha('SAMPAIO', daProva);
   R.diz(daProva, { dur: 2.4 });
-  R.diz('Ele aparece como um traço tracejado âmbar no meio das células dos dias afastados.', { foco: dias('SAMPAIO'), perto: 1.2, camera: tres });
+  R.diz('Ele aparece como um traço tracejado âmbar no meio das células dos dias afastados.', { foco: dias('SAMPAIO', 4), perto: 1.2, camera: tres });
   R.diz('No primeiro dia, o tipo vem escrito.', { foco: function () { return cel('SAMPAIO', 4); }, perto: 1.7, camera: ate('SAMPAIO', 10) });
   R.passa(function () { return cel('SAMPAIO', 7); }, { texto: 'Parando o mouse sobre a célula, você vê o período inteiro.', perto: 1.6, camera: ate('SAMPAIO', 12) });
-  R.diz('Os serviços dos dias 5, 9 e 13 saíram da escala: a célula mostra só o traço. Os colegas de equipe continuam com os deles.', { foco: dias('SAMPAIO'), perto: 1.2, camera: tres });
+  R.diz('Os quadrados dos serviços dos dias 5, 9 e 13 continuam no lugar: a alocação fica na escala, e o afastamento justifica a ausência.', { foco: dias('SAMPAIO', 4), perto: 1.2, camera: tres });
 
-  // ---------- 5. Manter ----------
-  R.cap('Manter: a escala fica como está');
-  var doOutro = 'Agora o outro caso: a LTS do 3º SGT TELES, no mesmo período.';
+  // ---------- 5. O PDF do Efetivo do dia ----------
+  R.cap('No PDF do Efetivo do dia');
+  var doPdf = 'E no dia do serviço? Abra o Efetivo do dia e clique em Gerar PDF.';
+  R.diz(doPdf, { foco: link('/efetivo-por-dia'), curto: true });
+  R.toca(link('/efetivo-por-dia'), { espera: function () { return !!gerar() && !gerar().disabled && !!R.com('05/01/2027', 'button') && !!R.com('SAMPAIO', 'span,b,p,div'); } });
+  R.toca(gerar, { espera: function () { return !!baixar(); } });
+  var doArquivo = 'O sistema gera o documento do dia 5 de janeiro.';
+  R.diz(doArquivo, { foco: gerado, curto: true });
+  R.toca(baixar, { faz: abreFolha, espera: folhaPronta, cada: aparece, dur: 1.9 });
+  R.diz(doArquivo, { dur: 1.6, semMouse: true });
+  R.diz('No papel, a função do militar afastado fica como “(vago)”.', { foco: marca('vago'), margem: 2, perto: 1.7, camera: marca('guarnicao'), semMouse: true });
+  R.diz('Logo abaixo vem quem saiu: o nome riscado e, entre parênteses, o tipo do afastamento.', { foco: marca('saiu'), margem: 2, perto: 1.7, camera: marca('guarnicao'), semMouse: true });
+  R.diz('Quem lê o efetivo do dia vê que a função está sem o militar, e por quê.', { foco: marca('linhas'), margem: 2, perto: 1.7, camera: marca('guarnicao'), semMouse: true });
+
+  // ---------- 6. Remover ----------
+  R.cap('Remover: a escala muda');
+  var doOutro = 'Agora o outro caso: as férias do 3º SGT TELES, de 1º a 15 de janeiro.';
+  R.pausa(.8, { texto: doOutro, antes: voltaParaAGrade, esperaAntes: function () { return !!nomeNaGrade('TELES')() && comTraco('SAMPAIO'); }, cada: some, semMouse: true, perto: 1.7, camera: marca('guarnicao') });   // a câmera fica onde estava enquanto a folha some
   R.diz(doOutro, { foco: nomeNaGrade('TELES'), perto: 1.3, camera: ate('TELES', 6), curto: true });
   R.toca(nomeNaGrade('TELES'), { espera: function () { return !!incluir(); } });
   R.diz('Na ficha dele, Incluir afastamento.', { foco: incluir, curto: true });
   R.toca(incluir, { espera: function () { return !!R.q('#af-tipo'); } });
-  preenche('LTS', 'O tipo é LTS; o início e o fim, os mesmos.');
-  R.diz('Com Lançar e manter serviços, a escala não muda.', { foco: manter, perto: 1.3, camera: forma });
-  R.toca(manter, { dur: 1.5, perto: 1.3, camera: forma, espera: function () { return !!aviso(); } });
-  R.diz('O aviso confirma: os serviços foram mantidos.', { foco: aviso, perto: 1.5, dur: 3.2, semRolar: true });
-  var doMantido = 'Na Grade, o traço do afastamento aparece, e os quadrados dos serviços continuam no lugar.';
-  fecha('TELES', doMantido);
-  R.diz(doMantido, { foco: dias('TELES'), perto: 1.2, camera: tres });
-  R.diz('A alocação fica na escala, e o afastamento justifica a ausência.', { foco: dias('TELES'), perto: 1.2, camera: tres });
+  preenche('Férias', '2027-01-01', '2027-01-15', 'O tipo é Férias; o período, de 1º a 15 de janeiro.');
+  R.diz('Com Lançar e remover serviços, o militar sai da escala nesses dias.', { foco: remover, perto: 1.3, camera: forma });
+  R.toca(remover, { dur: 1.5, perto: 1.3, camera: forma, espera: function () { return !!aviso(); } });
+  R.diz('O sistema avisa quantos serviços saíram.', { foco: aviso, perto: 1.5, dur: 3.2, semRolar: true });
+  var doRemovido = 'Na Grade, os serviços dos dias 1, 5, 9 e 13 saíram da escala: a célula mostra só o traço.';
+  fecha('TELES', doRemovido);
+  R.diz(doRemovido, { foco: dias('TELES', 1), perto: 1.2, camera: tres });
 
-  // ---------- 6. A Grade geral ----------
-  R.cap('A Grade geral, lado a lado');
-  R.diz('Lado a lado. Este militar teve os serviços removidos: nos dias do afastamento, a célula mostra só o traço.', { foco: linha('SAMPAIO'), perto: 1.2, camera: tres });
-  R.diz('Este teve os serviços mantidos: os quadrados coloridos continuam, por cima do traço.', { foco: linha('TELES'), perto: 1.2, camera: tres });
-  R.diz('É assim que você reconhece um militar afastado que continua na escala.', { foco: linha('TELES'), perto: 1.2, camera: tres });
-  var daLegenda = 'Na legenda, o item Afastado destaca só os afastamentos e apaga o resto.';
-  R.toca(afastado, { espera: function () { return afastado().getAttribute('aria-pressed') === 'true'; }, texto: daLegenda });
-  R.diz(daLegenda);
-  R.toca(afastado, { espera: function () { return afastado().getAttribute('aria-pressed') !== 'true'; }, texto: 'Clicando de novo, a Grade volta ao normal.', dur: 3.2 });
-  var doResumo = 'Clicando no número de um dia, abre o resumo dele: o sistema conta quantos militares estão afastados naquele dia.';
-  R.toca(botaoDoDia, { espera: function () { return !!contagem(); }, texto: doResumo });
-  R.diz(doResumo, { foco: contagem, perto: 1.5, camera: resumo });
-
-  // ---------- 7. A Escala do mês ----------
-  R.cap('Na Escala do mês');
-  var daVaga = 'Na Escala do mês, a vaga de quem foi removido fica livre.';
-  R.toca(link('/escala-do-mes'), { espera: function () { return !!dia(); }, texto: daVaga });
-  R.diz(daVaga, { foco: vaga, perto: 1.25, dur: 4 });
-  R.toca(marcador, { espera: function () { return !!removidos(); }, texto: 'E o turno mostra quantos militares foram removidos, e quem.', perto: 1.25 });
-  R.diz('E o turno mostra quantos militares foram removidos, e quem.', { foco: function () { return [marcador(), removidos()]; }, perto: 1.5, semRolar: true });
-  var doSelo = 'Quem foi mantido continua na placa, com um selo com o tipo do afastamento, como “LTS”.';
-  R.diz(doSelo, { foco: placaDe('TELES', 'LTS'), perto: 1.6, antes: function () { if (removidos()) marcador().click(); }, esperaAntes: function () { return !removidos(); } });
-  R.diz('Quem olha a escala vê que ele está escalado e afastado: a ausência está justificada.', { foco: placaDe('TELES', 'LTS'), perto: 1.6 });
-  R.diz('Uma exceção: o expediente do ADM sai sempre. O expediente nunca cai em dia de afastamento.');
-  var daMissao = 'O sistema também cria uma missão para os auxiliares administrativos da unidade (sem nenhum, para os gestores), com os dias que ficaram com vaga aberta.';
-  R.toca(link('/'), { espera: function () { return !!modulo() && !!R.com('Vaga aberta', 'p,span,div,li,a'); }, texto: daMissao });
-  R.diz(daMissao, { foco: missoes, perto: 1.3 });
-  R.diz('Assim ninguém esquece de cobrir.', { foco: missoes, perto: 1.3 });
-
-  // ---------- 8. Resumindo ----------
+  // ---------- 7. Resumindo ----------
   R.cap('Resumindo');
-  var doResumoFinal = 'Resumindo: lance o afastamento na ficha do militar, pela Grade geral, e decida.';
-  R.toca(modulo, { espera: function () { return !!link('/grade')(); }, texto: doResumoFinal });
-  R.toca(link('/grade'), { espera: function () { return comTraco('SAMPAIO') && comTraco('TELES'); } });
-  R.diz(doResumoFinal, { dur: 3 });
-  R.diz('Remover altera a escala: abre as vagas e avisa quem escala.', { foco: linha('SAMPAIO'), perto: 1.2, camera: tres });
-  R.diz('Manter deixa as alocações, e o afastamento justifica a ausência.', { foco: linha('TELES'), perto: 1.2, camera: tres });
+  R.diz('Resumindo: lance o afastamento na ficha do militar, pela Grade geral, e decida.', { perto: 1.2, camera: tres });
+  R.diz('Manter deixa as alocações na escala: os quadrados continuam por cima do traço, e o PDF do Efetivo do dia mostra quem saiu e por quê.', { foco: linha('SAMPAIO'), perto: 1.2, camera: tres });
+  R.diz('Remover altera a escala: o militar sai dos serviços, e as vagas ficam abertas para outro militar.', { foco: linha('TELES'), perto: 1.2, camera: tres });
   R.diz('Na Grade geral, o traço âmbar mostra o afastamento nos dois casos, e os quadrados dizem se o militar continua na escala.', { foco: function () { return linha('SAMPAIO')().concat(linha('TELES')()); }, perto: 1.2, camera: tres });
 };

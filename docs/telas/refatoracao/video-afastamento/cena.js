@@ -173,6 +173,8 @@
     localStorage.setItem('mes-de-trabalho', '2027-01');
     // os blocos da ficha começam recolhidos, como fica na tela de quem já usa: o vídeo abre só o de Afastamentos
     localStorage.setItem('ficha:recolhidas', JSON.stringify({ 'Identificação': true, 'Contato': true, 'Habilitações': true, 'Voluntariado': true, 'Afastamentos': true, 'Acesso ao sistema': true }));
+    // o Efetivo do dia abre no último dia visto: o dia 5, em que os dois militares do vídeo têm serviço
+    localStorage.setItem('efetivo-por-dia:ultimo-dia', '2027-01-05');
     site.src = '/';
     for (var i = 0; i < 150; i++) { await pausa(100); if (D() && D().querySelector('[data-carta="escalas"] a')) break; }
     await pausa(2200);
@@ -184,6 +186,7 @@
     var i, s = null, k = -1;
     for (i = 0; i < P.length && t >= P[i].t0; i++) { await age(P[i], t); if (t < P[i].t1) { s = P[i]; k = i; } }
     if (t > ultimo) W().__passo((t - ultimo) * 1000); ultimo = t;
+    if (s && s.cada) s.cada(t - s.t0);                  // o passo que desenha algo seu a cada quadro (a folha do PDF que entra e sai)
 
     // a abertura, o site e o fecho
     var ab = $('#abertura'); ab.style.opacity = entre(t, -1, T0, .45);
@@ -233,7 +236,7 @@
       cu.lastElementChild.style.transform = 'scale(' + (clica && dt >= -.08 && dt < .12 ? .86 : 1) + ')';
     } else { on.style.opacity = 0; }
     cu.style.left = mouse.x + 'px'; cu.style.top = mouse.y + 'px';
-    cu.style.opacity = mouseVisto ? entre(t, T0, fimDosPassos + .2, .3) : 0;
+    cu.style.opacity = mouseVisto && !(s && s.semMouse) ? entre(t, T0, fimDosPassos + .2, .3) : 0;
 
     // a lista de opções, logo abaixo do campo
     if (s && s.tipo === 'escolhe' && s._feito) {
