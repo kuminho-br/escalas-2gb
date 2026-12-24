@@ -175,8 +175,9 @@
     localStorage.setItem('ficha:recolhidas', JSON.stringify({ 'Identificação': true, 'Contato': true, 'Habilitações': true, 'Voluntariado': true, 'Afastamentos': true, 'Acesso ao sistema': true }));
     // o Efetivo do dia abre no último dia visto: o dia 5, em que os dois militares do vídeo têm serviço
     localStorage.setItem('efetivo-por-dia:ultimo-dia', '2027-01-05');
-    site.src = '/';
-    for (var i = 0; i < 150; i++) { await pausa(100); if (D() && D().querySelector('[data-carta="escalas"] a')) break; }
+    // o vídeo começa já dentro do módulo Escalas, na tela em que ele abre (o Efetivo do dia)
+    site.src = '/efetivo-por-dia';
+    for (var i = 0; i < 150; i++) { await pausa(100); if (D() && D().querySelector('a[href="/grade"]') && D().body.textContent.indexOf('SAMPAIO') >= 0) break; }
     await pausa(2200);
     var e = D().createElement('style'); e.textContent = 'html{scrollbar-width:none!important;scroll-behavior:auto!important}*{scrollbar-width:none!important;scroll-behavior:auto!important;caret-color:transparent!important}::-webkit-scrollbar{display:none!important}:focus-visible{outline:none!important}'; D().head.appendChild(e);
     await document.fonts.ready; W().__congela();

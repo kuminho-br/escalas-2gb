@@ -1,10 +1,9 @@
-// O roteiro do vídeo "Afastamentos do militar", passo a passo. As falas partem das da UNIVERSIDADE (24/12/2026), com as correções do usuário nas revisões das versões 1 e 2; a lista está em roteiro.md.
+// O roteiro do vídeo "Afastamentos do militar", passo a passo. As falas partem das da UNIVERSIDADE (24/12/2026), com as correções do usuário nas revisões das versões 1, 2 e 3; a lista está em roteiro.md.
 // Cenário (apps/api/.dados/semente-afastamento.ts): 1ª SB, janeiro de 2027, escala Ordinário publicada em 20/12. O 3º SGT SAMPAIO e o 3º SGT TELES, da mesma equipe, têm Pronto nos dias 1, 5, 9 e 13.
 window.montaRoteiro = function (R) {
   var cl = function (x) { return Math.max(0, Math.min(1, x)); };
   var bt = function (txt) { return function () { return R.texto(txt, 'button'); }; };
   var link = function (href) { return function () { return R.q('a[href="' + href + '"]'); }; };
-  var modulo = function () { return R.q('[data-carta="escalas"] a'); };
 
   // a Grade geral
   var cel = function (nome, n) { return R.q('[aria-label*=" ' + nome + ', dia ' + n + ':"]'); };
@@ -78,9 +77,8 @@ window.montaRoteiro = function (R) {
 
   // ---------- 2. Lançar o afastamento ----------
   R.cap('Lançar o afastamento');
-  R.diz('O afastamento é lançado na ficha do militar. O caminho mais curto é pela Grade geral.', { curto: true });
-  var doCaminho = 'Entre em Confecção de escalas e abra a Grade geral.';
-  R.toca(modulo, { espera: function () { return !!link('/grade')(); }, texto: doCaminho });
+  var doCaminho = 'O afastamento é lançado na ficha do militar. Para chegar a ela, abra a Grade geral.';
+  R.diz(doCaminho, { foco: link('/grade'), curto: true });
   R.toca(link('/grade'), { espera: function () { return !!nomeNaGrade('SAMPAIO')(); } });
   R.diz(doCaminho, { dur: 1.2 });
   var doNome = 'Clique no nome do militar: a ficha dele abre por cima da Grade.';
@@ -148,8 +146,5 @@ window.montaRoteiro = function (R) {
 
   // ---------- 7. Resumindo ----------
   R.cap('Resumindo');
-  R.diz('Resumindo: lance o afastamento na ficha do militar, pela Grade geral, e decida.', { perto: 1.2, camera: tres });
-  R.diz('Manter deixa as alocações na escala: os quadrados continuam por cima do traço, e o PDF do Efetivo do dia mostra quem saiu e por quê.', { foco: linha('SAMPAIO'), perto: 1.2, camera: tres });
-  R.diz('Remover altera a escala: o militar sai dos serviços, e as vagas ficam abertas para outro militar.', { foco: linha('TELES'), perto: 1.2, camera: tres });
-  R.diz('Na Grade geral, o traço âmbar mostra o afastamento nos dois casos, e os quadrados dizem se o militar continua na escala.', { foco: function () { return linha('SAMPAIO')().concat(linha('TELES')()); }, perto: 1.2, camera: tres });
+  R.diz('Resumindo: manter deixa a escala como está, e o afastamento justifica a ausência; remover tira o militar da escala e abre a vaga.', { foco: function () { return linha('SAMPAIO')().concat(linha('TELES')()); }, perto: 1.2, camera: tres });
 };

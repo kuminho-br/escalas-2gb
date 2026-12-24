@@ -1,6 +1,6 @@
 # Vídeo: afastamentos do militar
 
-Vídeo do módulo Escalas, para o Acervo das Instruções. O roteiro de partida, com sete cenas e as falas, é da UNIVERSIDADE (24/12/2026); o usuário corrigiu as versões 1 e 2 no mesmo dia, e este documento descreve a versão 3. Esta pasta guarda o que grava o vídeo. O arquivo do vídeo fica fora do repositório.
+Vídeo do módulo Escalas, para o Acervo das Instruções. O roteiro de partida, com sete cenas e as falas, é da UNIVERSIDADE (24/12/2026); o usuário corrigiu as versões 1, 2 e 3 no mesmo dia, e este documento descreve a versão 4. Esta pasta guarda o que grava o vídeo. O arquivo do vídeo fica fora do repositório.
 
 ## O que o usuário decidiu (24/12/2026)
 
@@ -29,6 +29,12 @@ Na revisão da versão 2:
 - **Entra o PDF do Efetivo do dia:** o que o documento mostra quando alguém está afastado e continua na escala.
 - **Saem** a frase "Os colegas de equipe continuam com os deles", o clique no item Afastado da legenda, o clique no número do dia (os dois são assunto do vídeo da Grade geral), tudo o que era da Escala do mês, a exceção do expediente e a missão criada para os auxiliares.
 
+Na revisão da versão 3:
+
+- **O vídeo começa dentro do módulo Escalas**, e não na tela inicial do sistema.
+- **Sai a frase** "O caminho mais curto é pela Grade geral".
+- **O resumo final encolhe:** estava longo e repetia o que o vídeo já tinha dito. Fica uma recapitulação rápida, numa legenda só.
+
 ## Como é gravado
 
 1. **A API do vídeo** (`api/servidor-video.ts` e `api/semente-afastamento.ts`). São cópias: para rodar, ficam em `apps/api/.dados/` de uma pasta com a `main`. A API sobe com `SEMENTE=./semente-afastamento.ts ./node_modules/.bin/tsx .dados/servidor-video.ts`, na porta 8787, com um banco PGlite em memória. A cada subida o banco nasce igual, porque a gravação lança os dois afastamentos.
@@ -39,7 +45,7 @@ Na revisão da versão 2:
 
 O roteiro do vídeo está em `roteiro.js`: uma lista de passos em ordem (dizer, clicar, digitar, escolher numa lista, parar o mouse, esperar). O tempo de cada legenda sai do tamanho do texto, 14 letras por segundo. O `cena.js` desenha cada quadro: a legenda, o capítulo, o destaque, o cursor e a câmera, que aproxima nos detalhes pequenos (o aviso, o traço da Grade, as linhas do PDF). Os cliques acontecem de verdade no site.
 
-O `cena.js` prepara o navegador antes de abrir o site, como fica na tela de quem já usa:
+O `cena.js` abre o site já dentro do módulo Escalas, na tela em que ele abre (o Efetivo do dia), e prepara o navegador antes, como fica na tela de quem já usa:
 
 - os blocos da ficha começam recolhidos (`localStorage['ficha:recolhidas']`), e o vídeo abre só o bloco Afastamentos;
 - o Efetivo do dia abre no dia 5 de janeiro (`localStorage['efetivo-por-dia:ultimo-dia']`), um dia em que os dois militares têm serviço.
@@ -65,13 +71,13 @@ Os dois são da mesma equipe, e ficam em linhas vizinhas na Grade geral. No dia 
 
 | Nº | Cena | O que mostra |
 |---|---|---|
-| 1 | Abertura | O assunto do vídeo |
-| 2 | Lançar o afastamento | Confecção de escalas, Grade geral, clique no nome, bloco Afastamentos da ficha, tipo e período |
+| 1 | Abertura | O assunto do vídeo, já dentro do módulo Escalas |
+| 2 | Lançar o afastamento | No menu do módulo, Grade geral; clique no nome, bloco Afastamentos da ficha, tipo e período |
 | 3 | A escolha: manter ou remover | A lista dos serviços no período e o que cada botão faz |
 | 4 | Manter: a escala fica como está | O curso: o aviso, o registro na ficha e, fechada a ficha, o traço na Grade com os serviços no lugar |
 | 5 | No PDF do Efetivo do dia | Efetivo do dia 5, "Gerar PDF" e a folha: a função "(vago)" e a linha "saiu SAMPAIO (Curso)" |
 | 6 | Remover: a escala muda | As férias: o segundo lançamento, pela Grade, e o traço sem os serviços |
-| 7 | Resumindo | As duas escolhas, lado a lado na Grade geral |
+| 7 | Resumindo | Uma legenda só, com as duas escolhas lado a lado na Grade geral |
 
 ## Onde o vídeo se afasta do roteiro da UNIVERSIDADE
 
@@ -84,4 +90,5 @@ Os dois são da mesma equipe, e ficam em linhas vizinhas na Grade geral. No dia 
 - **Saíram**, por decisão do usuário: a Escala do mês inteira (a vaga livre, o marcador de removidos, o selo do tipo na placa), a missão da vaga aberta, a exceção do expediente, o item Afastado da legenda, o resumo do dia, a frase da retificação, a do próximo vídeo e a do diagnóstico.
 - **Legendas a mais**, que não são fala: o caminho até a ficha, "O afastamento fica registrado na ficha, com o período" e as do PDF.
 - **A cor do traço** é dita "âmbar", como aparece na tela. O exemplo da dica é o do cenário: "Curso: 4 a 15/1".
-- **A duração** ficou em 4 minutos e 14 segundos, não 6 minutos: a legenda se lê mais depressa do que a fala, e saíram três assuntos.
+- **O resumo** é uma legenda só, e não a recapitulação em quatro falas.
+- **A duração** ficou em 3 minutos e 48 segundos, não 6 minutos: a legenda se lê mais depressa do que a fala, e saíram três assuntos e o resumo longo.
