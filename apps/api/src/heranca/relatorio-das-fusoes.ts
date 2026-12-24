@@ -1,7 +1,7 @@
 // 6.301: o texto da prévia (e do registro) das fusões da herança, em Markdown, na linguagem do escalante: sem `adapta_id` e sem nome de tabela solto (o nome da tabela vem do `TABELA` do relatório da 6.299).
 // O arquivo tem nomes de unidades, serviços, escalas e guarnições e contagens (nenhum militar), mas é dado real: grave-o fora do repositório.
 import { ehJunta, type Cadastro, type Contagem, type Execucao, type Fusao, type Mantem, type Plano } from './fusoes.ts';
-import type { ComposicaoQueSai, GrupoForaDaComposicao, LinhaDaComposicao } from './fora-da-composicao.ts';
+import type { GrupoForaDaComposicao } from './fora-da-composicao.ts';
 import type { Levantamento } from './levantamento.ts';
 import { emUnidade, nomeDaTabela } from './relatorio.ts';
 
@@ -25,11 +25,8 @@ export type EntradaDoRelatorio = {
   equipesRepetidas: number;
   /** 6.304: as alocações que passam a ficar fora da composição da guarnição que sobra (vazio: a seção não aparece) */
   foraDaComposicao: GrupoForaDaComposicao[];
-  /** 6.304: a composição das guarnições fundidas, ao lado da que fica */
-  composicoesQueSaem: ComposicaoQueSai[];
 };
 
-const linhaDaComposicao = (k: LinhaDaComposicao) => `${k.funcao} (mínimo ${k.minimo}, ${k.maximo === null ? 'sem máximo' : `máximo ${k.maximo}`}, ${k.cnh ? `CNH ${k.cnh}` : 'sem CNH exigida'})`;
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const dataBr = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const CADASTRO: Record<Cadastro, { um: string; varios: string; artigo: 'o' | 'a' }> = {
@@ -124,15 +121,6 @@ export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
     l.push('## O lançamento do ESE que passa para a guarnição que sobra', '', 'A guarnição que sobra não tinha lançamento do ESE e fica com o da guarnição que se junta a ela, junto com as funções do ESE que ela tiver.', '');
     for (const g of x.lancamentosDoEse) l.push(`- "${g.item}" ${emUnidade(g.de)} leva o lançamento "${g.lancamento}" para "${g.paraNome}" ${emUnidade(g.para)}`);
     l.push('');
-  }
-
-  if (e.composicoesQueSaem.length) {
-    l.push('## A composição que deixa de valer', '', 'Na fusão de uma guarnição vale a composição da que sobra: a da guarnição que se junta a ela deixa de valer (as alocações dela passam para a que sobra). É a composição da versão atual de cada uma.', '');
-    for (const k of e.composicoesQueSaem) {
-      l.push(`**"${k.de.nome}" ${emUnidade(k.de.unidade)} → "${k.para.nome}" ${emUnidade(k.para.unidade)}**`, '');
-      l.push(`- Deixa de valer: ${k.deixaDeValer.length ? k.deixaDeValer.map(linhaDaComposicao).join('; ') : 'nenhuma função (a guarnição não tinha composição)'}`);
-      l.push(`- Fica: ${k.fica.length ? k.fica.map(linhaDaComposicao).join('; ') : 'nenhuma função (a guarnição não tem composição)'}`, '');
-    }
   }
 
   if (plano.renomeios.length) {

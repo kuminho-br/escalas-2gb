@@ -3,7 +3,6 @@
 import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
-import type { Fusao } from './fusoes.ts';
 
 export type ForaDaComposicao = {
   /** o id da alocação, mais `:acumulo:<id>` quando a linha vem do acúmulo */
@@ -67,30 +66,4 @@ export function agruparForaDaComposicao(linhas: ForaDaComposicao[]): GrupoForaDa
       };
     })
     .sort((a, b) => a.unidade.localeCompare(b.unidade) || a.guarnicao.localeCompare(b.guarnicao) || a.funcao.localeCompare(b.funcao) || Number(a.semVersao) - Number(b.semVersao));
-}
-
-export type LinhaDaComposicao = { funcao: string; minimo: number; maximo: number | null; cnh: string | null };
-/** A composição que deixa de valer: a da versão atual da guarnição fundida, ao lado da que fica (a da guarnição que sobra). */
-export type ComposicaoQueSai = { de: { nome: string; unidade: string }; para: { nome: string; unidade: string }; deixaDeValer: LinhaDaComposicao[]; fica: LinhaDaComposicao[] };
-
-/** A composição da versão atual (a vigente hoje; se a guarnição só tem versões futuras, a mais antiga) de cada guarnição fundida e da que sobra, lida antes de `executarFusoes`, que apaga a da fundida. */
-export async function composicoesQueSaem(c: Consulta, fusoes: Fusao[]): Promise<ComposicaoQueSai[]> {
-  const hoje = hojeRecife();
-  const composicao = async (guarnicaoId: string): Promise<LinhaDaComposicao[]> =>
-    (
-      await c.query<{ funcao: string; minimo: number; maximo: number | null; cnh: string | null }>(
-        `select btrim(f.nome) as funcao, k.minimo, k.maximo, k.cnh_exigida as cnh
-           from composicao k join funcao f on f.id = k.funcao_id
-          where k.guarnicao_versao_id = (select gv.id from guarnicao_versao gv where gv.guarnicao_id = $1 order by (gv.vigencia_desde <= $2::date) desc, case when gv.vigencia_desde <= $2::date then gv.vigencia_desde end desc, gv.vigencia_desde limit 1)
-          order by k.ordem, f.nome, f.id`,
-        [guarnicaoId, hoje],
-      )
-    ).rows;
-  const saem: ComposicaoQueSai[] = [];
-  for (const f of fusoes.filter((x) => x.cadastro === 'guarnicao')) {
-    const deixaDeValer = await composicao(f.de.id);
-    const fica = await composicao(f.para.id);
-    if (deixaDeValer.length || fica.length) saem.push({ de: { nome: f.de.nome, unidade: f.de.unidade }, para: { nome: f.para.nome, unidade: f.para.unidade }, deixaDeValer, fica });
-  }
-  return saem;
 }

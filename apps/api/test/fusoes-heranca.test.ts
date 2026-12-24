@@ -935,7 +935,7 @@ describe('a fusão junta funções de nomes diferentes (6.304)', () => {
     const r = await simular(async (c) => {
       await funcaoEm(c, sb1, 'Auxiliar');
       await funcaoEm(c, raiz, 'Auxiliar de Guarnição');
-      return relatorioDasFusoes({ esquema: 'public', geradoEm: '2026-12-24', aplicar: false, gravou: false, motivos: [], plano: await planejarFusoes(c, comJunta(JUNTA)), execucao: { reapontados: [], apagados: [], recusas: [], deixaDeEstar: [], lancamentosDoEse: [], papeisIguaisAoDeCima: 0 }, depois: { copiasDosFixos: [], nomesRepetidos: [] } as never, repetidosQueSobram: [], mantidosComoEstao: [], equipesRepetidas: 0, foraDaComposicao: [], composicoesQueSaem: [] });
+      return relatorioDasFusoes({ esquema: 'public', geradoEm: '2026-12-24', aplicar: false, gravou: false, motivos: [], plano: await planejarFusoes(c, comJunta(JUNTA)), execucao: { reapontados: [], apagados: [], recusas: [], deixaDeEstar: [], lancamentosDoEse: [], papeisIguaisAoDeCima: 0 }, depois: { copiasDosFixos: [], nomesRepetidos: [] } as never, repetidosQueSobram: [], mantidosComoEstao: [], equipesRepetidas: 0, foraDaComposicao: [] });
     });
     expect(r).toContain('(você mandou juntar)');
   });
@@ -1071,18 +1071,6 @@ describe('a fusão confere as vagas antes de gravar (6.304)', () => {
       expect((await c.query<{ guarnicao_id: string; funcao_id: string }>('select guarnicao_id, funcao_id from alocacao_acumulo where alocacao_id = $1', [principal])).rows).toEqual([{ guarnicao_id: cima, funcao_id: liderDeGuarnicao }]);
       expect(await foraDaComposicao(c)).toEqual([]);
     });
-  });
-
-  it('composicaoQueDeixaDeValer: a seção aparece na fusão de guarnição, com as funções de cada lado, e não aparece sem fusão de guarnição', async () => {
-    const r = await rodar(DECISOES, false);
-    expect(r.relatorio).toContain('## A composição que deixa de valer');
-    expect(r.relatorio).toMatch(/"Resgate" na .*1ª SB.* → "Resgate" no .*2º GB/);
-    expect(r.relatorio).toMatch(/Deixa de valer: .*Socorrista \(mínimo 1, sem máximo, sem CNH exigida\)/);
-    expect(r.relatorio).toMatch(/Deixa de valer: .*SOCORRISTA \(mínimo 1, sem máximo, sem CNH exigida\)/);
-    expect(r.relatorio).toMatch(/Fica: Chefe \(mínimo 1, sem máximo, sem CNH exigida\)/);
-    const semGuarnicao = relatorioDasFusoes({ esquema: 'public', geradoEm: '2026-12-24', aplicar: false, gravou: false, motivos: [], plano: { fusoes: [], posses: [], renomeios: [], naoAchados: [] }, execucao: { reapontados: [], apagados: [], recusas: [], deixaDeEstar: [], lancamentosDoEse: [], papeisIguaisAoDeCima: 0 }, depois: { copiasDosFixos: [], nomesRepetidos: [] } as never, repetidosQueSobram: [], mantidosComoEstao: [], equipesRepetidas: 0, foraDaComposicao: [], composicoesQueSaem: [] });
-    expect(semGuarnicao).not.toContain('## A composição que deixa de valer');
-    expect(semGuarnicao).not.toContain('## Militares escalados que ficam fora');
   });
 
   it('previaIgualDeHoje: sem junção e sem alocação nova fora, o relatório não ganha a seção das vagas e o motivo não aparece', async () => {
