@@ -1,6 +1,7 @@
 // 6.301: o texto da prévia (e do registro) das fusões da herança, em Markdown, na linguagem do escalante: sem `adapta_id` e sem nome de tabela solto (o nome da tabela vem do `TABELA` do relatório da 6.299).
 // O arquivo tem nomes de unidades, serviços, escalas e guarnições e contagens (nenhum militar), mas é dado real: grave-o fora do repositório.
 import { ehJunta, type Cadastro, type Contagem, type Execucao, type Fusao, type Mantem, type Plano } from './fusoes.ts';
+import type { TestesApagados } from './apagar-testes-antigos.ts';
 import type { GrupoForaDaComposicao } from './fora-da-composicao.ts';
 import type { Levantamento } from './levantamento.ts';
 import { emUnidade, nomeDaTabela } from './relatorio.ts';
@@ -27,6 +28,10 @@ export type EntradaDoRelatorio = {
   foraDaComposicao: GrupoForaDaComposicao[];
   /** 6.304: das alocações que já estavam fora da composição antes das fusões, quantas passam a ficar dentro e quantas continuam fora */
   vagas: { passamParaDentro: number; continuamFora: number };
+  /** 6.305: o que a limpeza de `apagarAntesDe` apagou (ausente: não houve limpeza, e o relatório fica como era) */
+  apagados?: TestesApagados;
+  /** 6.305: quantas alocações de antes da data restam depois de tudo (conferido com um `count`) */
+  restantesAntesDe?: number;
 };
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -62,6 +67,7 @@ export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
   const contagem = (c: Cadastro) => porCadastro(plano.fusoes, c).length;
   l.push(
     '## Resumo', '',
+    ...(e.apagados ? [`- ${plural(e.apagados.alocacoes, 'alocação de teste de antes de', 'alocações de teste de antes de')} ${dataBr(e.apagados.antesDe)} apagada${e.apagados.alocacoes === 1 ? '' : 's'}`] : []),
     `- ${plural(plano.fusoes.length, 'item se junta a outro', 'itens se juntam a outros')}${plano.fusoes.length ? ` (${ORDEM.filter(contagem).map((c) => `${contagem(c)} de ${CADASTRO[c].varios.toLowerCase()}`).join(', ')})` : ''}`,
     `- ${plural(plano.posses.length, 'item passa a ser do CBMPE (tomada de posse)', 'itens passam a ser do CBMPE (tomada de posse)')}`,
     `- ${plural(plano.renomeios.length, 'nome trocado', 'nomes trocados')}`,
@@ -73,6 +79,20 @@ export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
     ...(juntasNaoAchadas.length ? [`- ${plural(juntasNaoAchadas.length, 'junção que não se achou no banco', 'junções que não se acharam no banco')}`] : []),
     '',
   );
+
+  if (e.apagados) {
+    const a = e.apagados;
+    l.push('## Apagado antes das fusões', '', `Alocações de teste de antes de ${dataBr(a.antesDe)}, com o que depende delas.${e.gravou ? '' : ' Na prévia, nada disto é apagado de verdade.'}`, '');
+    if (!a.alocacoes && !a.remocoes && !a.permutas) l.push(`Não havia nada de antes de ${dataBr(a.antesDe)}.`, '');
+    else {
+      l.push(`- alocações: ${a.alocacoes}`, `- acúmulos: ${a.acumulos} (saem junto com as alocações)`, `- remoções: ${a.remocoes}`, `- permutas: ${a.permutas} (com os itens delas)`, '');
+      if (a.porUnidadeEMes.length) {
+        l.push('Alocações apagadas por unidade e mês:', '');
+        for (const u of a.porUnidadeEMes) l.push(`- ${emUnidade(u.unidade)}, ${u.mes.slice(5, 7)}/${u.mes.slice(0, 4)}: ${plural(u.alocacoes, 'alocação', 'alocações')}`);
+        l.push('');
+      }
+    }
+  }
 
   if (e.foraDaComposicao.length) {
     l.push('## Militares escalados que ficam fora da composição', '', 'Estas alocações, depois das fusões, ficariam numa função que a composição da guarnição que sobra não tem na data delas. Antes das fusões elas não estavam fora. Com qualquer uma, `--aplicar` não grava nada.', '');
@@ -167,6 +187,7 @@ export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
   l.push(`- ${plural(depois.copiasDosFixos.length, 'cópia de serviço fixo fora do CBMPE', 'cópias de serviços fixos fora do CBMPE')}`);
   l.push(`- ${plural(e.repetidosQueSobram.length, 'nome repetido na mesma linha da árvore', 'nomes repetidos na mesma linha da árvore')}`);
   l.push(`- ${plural(e.mantidosComoEstao.length, 'nome repetido que você mandou manter', 'nomes repetidos que você mandou manter')}`);
+  if (e.apagados) l.push(`- ${plural(e.restantesAntesDe ?? 0, 'alocação', 'alocações')} antes de ${dataBr(e.apagados.antesDe)}`);
   if (e.equipesRepetidas) l.push(`- ${plural(e.equipesRepetidas, 'nome repetido de equipe', 'nomes repetidos de equipes')}: as equipes não entram nesta entrega`);
   l.push('');
   for (const c of depois.copiasDosFixos) l.push(`- Ainda há a cópia do serviço ${c.servico} ${emUnidade(c.unidade)}`);

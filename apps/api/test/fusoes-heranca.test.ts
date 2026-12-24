@@ -1189,3 +1189,166 @@ describe('a gravação apaga os testes antigos (6.305)', () => {
     expect(lerDecisoes({ mantem: [], apagarAntesDe: doMes }).apagarAntesDe).toBe(doMes);
   });
 });
+
+describe('a gravação apaga os testes antigos: o que se apaga e o relatório (6.305)', () => {
+  const CORTE = '2026-12-01';
+  const APAGA: Decisoes = { mantem: [], apagarAntesDe: CORTE };
+  const rodar = (d: Decisoes, antes: (c: Consulta) => Promise<void> = async () => {}, depois?: (c: Consulta, r: Awaited<ReturnType<typeof fundirNaTransacao>>) => Promise<void>) =>
+    simular(async (c) => {
+      await antes(c);
+      const r = await fundirNaTransacao(c, { decisoes: d, aplicar: true, esquema: 'public' });
+      if (depois) await depois(c, r);
+      return r;
+    });
+  const alocarEm = (c: Consulta, dia: string, g: string | null = null, f: string | null = null) =>
+    inserir(c, 'alocacao', { militar_id: militar, escala_id: ids.plantao, unidade_id: sb1, servico_id: ids.saldo1, turno_id: ids.saldo1A, data: dia, guarnicao_id: g, funcao_id: f, origem: 'manual' });
+  /** novembro: 3 alocações (uma com acúmulo e oferta no mural), 1 remoção e 1 permuta de 2 itens; dezembro: 2 alocações, 1 remoção e 1 permuta de 2 itens */
+  const semear = async (c: Consulta) => {
+    const n1 = await alocarEm(c, '2026-11-10');
+    const n2 = await alocarEm(c, '2026-11-11');
+    await alocarEm(c, '2026-11-12');
+    await inserir(c, 'alocacao_acumulo', { alocacao_id: n1, guarnicao_id: ids.resgate1, funcao_id: ids.socorrista });
+    await inserir(c, 'oferta_de_permuta', { alocacao_id: n2, motivo: 'teste do mural', publicada_por: militar });
+    await inserir(c, 'remocao', { militar_id: militar, escala_id: ids.plantao, servico_id: ids.saldo1, turno_id: ids.saldo1A, data: '2026-11-20' });
+    const d1 = await alocarEm(c, '2026-12-10');
+    const d2 = await alocarEm(c, '2026-12-11');
+    await inserir(c, 'remocao', { militar_id: militar, escala_id: ids.plantao, servico_id: ids.saldo1, turno_id: ids.saldo1A, data: '2026-12-20' });
+    for (const [mes, a, b, numero] of [['2026-11-01', n1, n2, 1], ['2026-12-01', d1, d2, 2]] as const) {
+      const permuta = await inserir(c, 'permuta', { mes, unidade_id: sb1, numero, ano: 2026, motivo: 'teste', situacao: 'autorizada', registrada_como: 'escalante' });
+      for (const alocacaoId of [a, b]) {
+        await inserir(c, 'permuta_item', { permuta_id: permuta, alocacao_id: alocacaoId, militar_original_id: militar, militar_novo_id: militar, data: mes, servico_id: ids.saldo1, turno_id: ids.saldo1A });
+      }
+    }
+  };
+  const contaEm = async (c: Consulta, tabela: string, where: string) => (await c.query<{ n: number }>(`select count(*)::int as n from ${tabela} where ${where}`)).rows[0]!.n;
+
+  beforeAll(async () => {
+    await montar();
+    await banco.query('delete from cota where servico_id = $1', [ids.jes]);
+    await banco.query("update turno set inicio = '20:00', fim = '08:00' where servico_id = $1 and letra = 'B'", [ids.saldo5]);
+  }, 180000);
+
+  it('previaNaoApaga: sem aplicar, o relatório conta o que sairia e o banco fica igual', async () => {
+    await banco.transacao((tx) => semear(tx));
+    const antes = { aloc: await conta('alocacao', "data < '2026-12-01'"), rem: await conta('remocao', "data < '2026-12-01'"), per: await conta('permuta', "mes < '2026-12-01'") };
+    expect(antes).toEqual({ aloc: 3, rem: 1, per: 1 });
+    const r = await fundirNoBanco(banco, { decisoes: APAGA, aplicar: false, esquema: 'public' });
+    expect(r.gravou).toBe(false);
+    expect(r.apagados).toEqual(expect.objectContaining({ antesDe: CORTE, alocacoes: 3, acumulos: 1, remocoes: 1, permutas: 1 }));
+    expect(r.relatorio).toContain('## Apagado antes das fusões');
+    expect(r.relatorio).toContain('Alocações de teste de antes de 01/12/2026, com o que depende delas.');
+    expect(r.relatorio).toMatch(/- alocações: 3\n/);
+    expect(r.relatorio).toMatch(/- acúmulos: 1/);
+    expect(r.relatorio).toMatch(/- remoções: 1\n/);
+    expect(r.relatorio).toMatch(/- permutas: 1/);
+    expect(r.relatorio).toMatch(/- na 1ª SB, 11\/2026: 3 alocações/);
+    expect(r.relatorio).toContain('- 3 alocações de teste de antes de 01/12/2026 apagadas');
+    expect(r.relatorio).toContain('0 alocações antes de 01/12/2026');
+    expect({ aloc: await conta('alocacao', "data < '2026-12-01'"), rem: await conta('remocao', "data < '2026-12-01'"), per: await conta('permuta', "mes < '2026-12-01'") }).toEqual(antes);
+    expect(await conta('alocacao_acumulo', 'true')).toBe(1);
+    expect(await conta('oferta_de_permuta', 'true')).toBe(1);
+    // a seção vem antes das fusões
+    expect(r.relatorio.indexOf('## Apagado antes das fusões')).toBeLessThan(r.relatorio.indexOf('## Fusões'));
+    await banco.transacao(async (tx) => {
+      await tx.exec("delete from permuta_item where permuta_id in (select id from permuta where numero in (1, 2) and ano = 2026)");
+      await tx.exec('delete from permuta where numero in (1, 2) and ano = 2026');
+      await tx.exec("delete from alocacao where data < '2027-01-01'");
+      await tx.exec("delete from remocao where data < '2027-01-01'");
+    });
+  });
+
+  it('aplicarApaga: com aplicar, não sobra alocação, acúmulo, oferta, remoção, permuta nem item de novembro; o de dezembro fica', async () => {
+    let depois = { alocNov: -1, acumulos: -1, ofertas: -1, remNov: -1, perNov: -1, itensNov: -1, alocDez: -1, remDez: -1, perDez: -1, itensDez: -1, itensSemAlocacao: -1 };
+    const r = await rodar(APAGA, semear, async (c) => {
+      await c.exec('set constraints all immediate');
+      depois = {
+        alocNov: await contaEm(c, 'alocacao', "data < '2026-12-01'"),
+        acumulos: await contaEm(c, 'alocacao_acumulo', 'true'),
+        ofertas: await contaEm(c, 'oferta_de_permuta', 'true'),
+        remNov: await contaEm(c, 'remocao', "data < '2026-12-01'"),
+        perNov: await contaEm(c, 'permuta', "mes < '2026-12-01'"),
+        itensNov: await contaEm(c, 'permuta_item', "data < '2026-12-01'"),
+        alocDez: await contaEm(c, 'alocacao', "data >= '2026-12-01' and data < '2027-01-01'"),
+        remDez: await contaEm(c, 'remocao', "data >= '2026-12-01' and data < '2027-01-01'"),
+        perDez: await contaEm(c, 'permuta', "mes = '2026-12-01'"),
+        itensDez: await contaEm(c, 'permuta_item', "data = '2026-12-01'"),
+        itensSemAlocacao: await contaEm(c, 'permuta_item', 'alocacao_id is null'),
+      };
+    });
+    expect(r.execucao.recusas).toEqual([]);
+    expect(r.gravou).toBe(true);
+    expect(depois).toEqual({ alocNov: 0, acumulos: 0, ofertas: 0, remNov: 0, perNov: 0, itensNov: 0, alocDez: 2, remDez: 1, perDez: 1, itensDez: 2, itensSemAlocacao: 0 });
+  });
+
+  it('apagadasNaoContamNasVagas: a alocação de novembro já fora da composição não vira "continua fora"; e a que as fusões deixariam fora não bloqueia', async () => {
+    const fora = async (c: Consulta) => {
+      // já fora antes das fusões (e nenhuma fusão toca nela): a função "Chefe" não está na composição da guarnição "Solta"
+      const solta = await inserir(c, 'guarnicao', { unidade_id: raiz, nome: 'Solta' });
+      const funcaoDaSolta = await inserir(c, 'funcao', { unidade_id: raiz, nome: 'Só da Solta' });
+      const vSolta = await inserir(c, 'guarnicao_versao', { guarnicao_id: solta, vigencia_desde: '2026-11-01', ativa: true });
+      await inserir(c, 'composicao', { guarnicao_versao_id: vSolta, funcao_id: funcaoDaSolta, minimo: 1, ordem: 1 });
+      await alocarEm(c, '2026-11-15', solta, ids.chefe);
+      // passaria a ficar fora com a fusão: "Líder" (1ª SB) sobe para o CBMPE e a guarnição de cima só tem "Líder de Guarnição"
+      const lider = await inserir(c, 'funcao', { unidade_id: sb1, nome: 'Líder' });
+      const liderDeGuarnicao = await inserir(c, 'funcao', { unidade_id: raiz, nome: 'Líder de Guarnição' });
+      const baixo = await inserir(c, 'guarnicao', { unidade_id: sb1, nome: 'Ronda N' });
+      const cima = await inserir(c, 'guarnicao', { unidade_id: raiz, nome: 'Ronda N' });
+      for (const [g, f] of [[baixo, lider], [cima, liderDeGuarnicao]] as const) {
+        const v = await inserir(c, 'guarnicao_versao', { guarnicao_id: g, vigencia_desde: '2026-11-01', ativa: true });
+        await inserir(c, 'composicao', { guarnicao_versao_id: v, funcao_id: f, minimo: 1, ordem: 1 });
+      }
+      await alocarEm(c, '2026-11-16', baixo, lider);
+    };
+    const sem = await rodar(DECISOES, fora);
+    expect(sem.motivos).toEqual([expect.stringMatching(/ficam? fora da composição da guarnição que sobra/)]);
+    expect(sem.relatorio).toContain('- 1 alocação que já estava fora da composição continua fora');
+    const com = await rodar({ ...DECISOES, apagarAntesDe: CORTE }, fora);
+    expect(com.motivos).toEqual([]);
+    expect(com.gravou).toBe(true);
+    expect(com.foraDaComposicao).toEqual([]);
+    expect(com.relatorio).not.toMatch(/continuam? fora/);
+    // apagada antes da leitura das vagas, a alocação não aparece nem como "estava fora e passa a ficar dentro"
+    expect(com.relatorio).not.toMatch(/passa(m)? a ficar dentro/);
+    expect(com.relatorio).not.toContain('## Militares escalados que ficam fora');
+    expect(com.apagados?.alocacoes).toBe(2);
+  });
+
+  it('semCampoIgualDeHoje: sem apagarAntesDe, nada é apagado e o relatório não tem a seção, a linha do resumo nem a linha do fim', async () => {
+    let restam = -1;
+    const r = await rodar(DECISOES, semear, async (c) => {
+      restam = await contaEm(c, 'alocacao', "data < '2026-12-01'");
+    });
+    expect(restam).toBe(3);
+    expect(r.apagados).toBeUndefined();
+    expect(r.relatorio).not.toContain('## Apagado antes das fusões');
+    expect(r.relatorio).not.toContain('de teste de antes de');
+    expect(r.relatorio).not.toMatch(/alocações? antes de/);
+  });
+
+  it('sem o que apagar: a data vale, as contagens são zero e a seção diz que não havia nada', async () => {
+    const r = await rodar({ mantem: [], apagarAntesDe: '2020-01-01' });
+    expect(r.apagados).toEqual({ antesDe: '2020-01-01', alocacoes: 0, acumulos: 0, remocoes: 0, permutas: 0, porUnidadeEMes: [] });
+    expect(r.relatorio).toContain('## Apagado antes das fusões');
+    expect(r.relatorio).toContain('Não havia nada de antes de 01/01/2020.');
+  });
+
+  it('a data é conferida também fora de lerDecisoes: uma data do futuro ou fora do formato não apaga nada', async () => {
+    for (const ruim of ['2999-01-01', '2026-12-15', 'ontem']) {
+      await expect(rodar({ mantem: [], apagarAntesDe: ruim }, semear), ruim).rejects.toThrow(/apagarAntesDe/);
+    }
+  });
+
+  it('grava de verdade: com tudo em ordem, o commit apaga novembro (a permuta e os itens saem juntos, sem o gatilho dos dois itens reclamar)', async () => {
+    await banco.transacao((tx) => semear(tx));
+    const r = await fundirNoBanco(banco, { decisoes: APAGA, aplicar: true, esquema: 'public' });
+    expect(r.motivos).toEqual([]);
+    expect(r.gravou).toBe(true);
+    expect(await conta('alocacao', "data < '2026-12-01'")).toBe(0);
+    expect(await conta('remocao', "data < '2026-12-01'")).toBe(0);
+    expect(await conta('permuta', "mes < '2026-12-01'")).toBe(0);
+    expect(await conta('permuta_item', "data < '2026-12-01'")).toBe(0);
+    expect(await conta('alocacao', "data >= '2026-12-01' and data < '2027-01-01'")).toBe(2);
+    expect(await conta('permuta', "mes = '2026-12-01'")).toBe(1);
+    expect(await conta('permuta_item', "data = '2026-12-01'")).toBe(2);
+  });
+});

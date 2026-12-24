@@ -35,6 +35,10 @@ export type Posse = { cadastro: Cadastro; id: string; nome: string; de: string; 
 export type Renomeio = { cadastro: Cadastro; id: string; unidade: string; de: string; para: string };
 export type Plano = { fusoes: Fusao[]; posses: Posse[]; renomeios: Renomeio[]; naoAchados: (Mantem | JuntaNaoAchada)[] };
 
+export const MENSAGEM_DO_APAGAR_ANTES_DE = '"apagarAntesDe" tem de ser o primeiro dia de um mês que já começou (ex.: 2026-12-01).';
+/** `AAAA-MM-01` de um mês que já começou (no fuso de Recife): protege o mês do piloto de um erro de digitação. */
+export const apagarAntesDeValido = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])-01$/.test(v) && v <= `${hojeRecife().slice(0, 7)}-01`;
+
 /** Lê e confere o arquivo de decisões (o JSON já lido). */
 export function lerDecisoes(bruto: unknown): Decisoes {
   const erro = (m: string) => new Error(`Arquivo de decisões inválido: ${m}`);
@@ -53,10 +57,7 @@ export function lerDecisoes(bruto: unknown): Decisoes {
   if (bruta !== undefined) resultado.junta = lerJunta(bruta, erro);
   const antes = (bruto as { apagarAntesDe?: unknown }).apagarAntesDe;
   if (antes !== undefined) {
-    const mesCorrente = `${hojeRecife().slice(0, 7)}-01`;
-    if (typeof antes !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(antes) || antes > mesCorrente) {
-      throw erro('"apagarAntesDe" tem de ser o primeiro dia de um mês que já começou (ex.: 2026-12-01).');
-    }
+    if (!apagarAntesDeValido(antes)) throw erro(MENSAGEM_DO_APAGAR_ANTES_DE);
     resultado.apagarAntesDe = antes;
   }
   return resultado;
