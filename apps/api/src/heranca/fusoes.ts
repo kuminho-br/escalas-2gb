@@ -15,8 +15,6 @@ export type Decisoes = {
   mantem: { cadastro: Cadastro; unidade: string; nome: string; novoNome?: string }[];
   /** 6.304: os itens chamados `nome` entram no grupo do nome `em`, como se tivessem esse nome (ex.: "Chefe" em "Chefe de Guarnição"). Sem `unidade`, entram os de todas as unidades. */
   junta?: { cadastro: Cadastro; nome: string; em: string; unidade?: string }[];
-  /** 6.305: apaga, na mesma gravação, as alocações (e remoções e permutas) de antes desta data, `AAAA-MM-01`: o piloto começou depois, e o que é anterior são testes avulsos */
-  apagarAntesDe?: string;
 };
 export type Mantem = Decisoes['mantem'][number];
 export type Junta = NonNullable<Decisoes['junta']>[number];
@@ -35,14 +33,12 @@ export type Posse = { cadastro: Cadastro; id: string; nome: string; de: string; 
 export type Renomeio = { cadastro: Cadastro; id: string; unidade: string; de: string; para: string };
 export type Plano = { fusoes: Fusao[]; posses: Posse[]; renomeios: Renomeio[]; naoAchados: (Mantem | JuntaNaoAchada)[] };
 
-export const MENSAGEM_DO_APAGAR_ANTES_DE = '"apagarAntesDe" tem de ser o primeiro dia de um mês que já começou (ex.: 2026-12-01).';
-/** `AAAA-MM-01` de um mês que já começou (no fuso de Recife): protege o mês do piloto de um erro de digitação. */
-export const apagarAntesDeValido = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])-01$/.test(v) && v <= `${hojeRecife().slice(0, 7)}-01`;
-
 /** Lê e confere o arquivo de decisões (o JSON já lido). */
 export function lerDecisoes(bruto: unknown): Decisoes {
   const erro = (m: string) => new Error(`Arquivo de decisões inválido: ${m}`);
   if (!bruto || typeof bruto !== 'object' || !Array.isArray((bruto as { mantem?: unknown }).mantem)) throw erro('falta a lista "mantem".');
+  // 6.305.1: a limpeza das alocações de teste serviu a uma gravação só; o campo não é lido em silêncio, qualquer que seja o valor
+  if ('apagarAntesDe' in bruto) throw erro('"apagarAntesDe" não existe mais: a limpeza das alocações de teste foi feita uma vez só, em 24/12/2026.');
   const mantem = (bruto as { mantem: unknown[] }).mantem.map((m, i) => {
     const x = m as Partial<Mantem> | null;
     if (!x || typeof x !== 'object') throw erro(`o item ${i + 1} de "mantem" não é um objeto.`);
@@ -55,11 +51,6 @@ export function lerDecisoes(bruto: unknown): Decisoes {
   const resultado: Decisoes = { mantem };
   const bruta = (bruto as { junta?: unknown }).junta;
   if (bruta !== undefined) resultado.junta = lerJunta(bruta, erro);
-  const antes = (bruto as { apagarAntesDe?: unknown }).apagarAntesDe;
-  if (antes !== undefined) {
-    if (!apagarAntesDeValido(antes)) throw erro(MENSAGEM_DO_APAGAR_ANTES_DE);
-    resultado.apagarAntesDe = antes;
-  }
   return resultado;
 }
 
