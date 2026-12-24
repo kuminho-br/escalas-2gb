@@ -867,8 +867,21 @@ describe('a fusão junta funções de nomes diferentes (6.304)', () => {
     await simular(async (c) => {
       await funcaoEm(c, sb1, 'Auxiliar');
       const p = await planejarFusoes(c, comJunta(JUNTA));
-      expect(p.naoAchados).toEqual([JUNTA]);
+      expect(p.naoAchados).toEqual([{ ...JUNTA, falta: 'em' }]);
       expect(p.fusoes.filter((f) => f.motivo === 'juncao')).toEqual([]);
+    });
+  });
+
+  it('juntaSemItemParaJuntar: se nenhum item se chama "nome" (ou a unidade não tem), a junção também vai para naoAchados, com falta "nome"', async () => {
+    await simular(async (c) => {
+      await funcaoEm(c, raiz, 'Auxiliar de Guarnição');
+      await funcaoEm(c, sb2, 'Auxiliar');
+      const semNome = await planejarFusoes(c, comJunta({ ...JUNTA, nome: 'Auxilar' }));
+      expect(semNome.naoAchados).toEqual([{ ...JUNTA, nome: 'Auxilar', falta: 'nome' }]);
+      const unidadeErrada = await planejarFusoes(c, comJunta({ ...JUNTA, unidade: '1ª SB' }));
+      expect(unidadeErrada.naoAchados).toEqual([{ ...JUNTA, unidade: '1ª SB', falta: 'nome' }]);
+      const certa = await planejarFusoes(c, comJunta({ ...JUNTA, unidade: '2ª SB' }));
+      expect(certa.naoAchados).toEqual([]);
     });
   });
 
@@ -935,7 +948,7 @@ describe('a fusão junta funções de nomes diferentes (6.304)', () => {
     const r = await simular(async (c) => {
       await funcaoEm(c, sb1, 'Auxiliar');
       await funcaoEm(c, raiz, 'Auxiliar de Guarnição');
-      return relatorioDasFusoes({ esquema: 'public', geradoEm: '2026-12-24', aplicar: false, gravou: false, motivos: [], plano: await planejarFusoes(c, comJunta(JUNTA)), execucao: { reapontados: [], apagados: [], recusas: [], deixaDeEstar: [], lancamentosDoEse: [], papeisIguaisAoDeCima: 0 }, depois: { copiasDosFixos: [], nomesRepetidos: [] } as never, repetidosQueSobram: [], mantidosComoEstao: [], equipesRepetidas: 0, foraDaComposicao: [] });
+      return relatorioDasFusoes({ esquema: 'public', geradoEm: '2026-12-24', aplicar: false, gravou: false, motivos: [], plano: await planejarFusoes(c, comJunta(JUNTA)), execucao: { reapontados: [], apagados: [], recusas: [], deixaDeEstar: [], lancamentosDoEse: [], papeisIguaisAoDeCima: 0 }, depois: { copiasDosFixos: [], nomesRepetidos: [] } as never, repetidosQueSobram: [], mantidosComoEstao: [], equipesRepetidas: 0, foraDaComposicao: [], vagas: { passamParaDentro: 0, continuamFora: 0 } });
     });
     expect(r).toContain('(você mandou juntar)');
   });
@@ -945,6 +958,7 @@ describe('a fusão junta funções de nomes diferentes (6.304)', () => {
     expect(r.gravou).toBe(false);
     expect(r.motivos.join(' ')).toMatch(/junç/);
     expect(r.relatorio).toContain('nenhum item se chama "Também inexistente"');
+    expect(r.relatorio).toContain('1 junção que não se achou no banco');
   });
 });
 
@@ -1071,6 +1085,46 @@ describe('a fusão confere as vagas antes de gravar (6.304)', () => {
       expect((await c.query<{ guarnicao_id: string; funcao_id: string }>('select guarnicao_id, funcao_id from alocacao_acumulo where alocacao_id = $1', [principal])).rows).toEqual([{ guarnicao_id: cima, funcao_id: liderDeGuarnicao }]);
       expect(await foraDaComposicao(c)).toEqual([]);
     });
+  });
+
+  it('versaoDesativada: a versão da guarnição que sobra, na data, está desativada (a tela não mostra as vagas dela): a alocação aparece, com o texto próprio', async () => {
+    const r = await simular(async (c) => {
+      const f = await novaFuncao(c, raiz, 'Função da desativada');
+      const baixo = await novaGuarnicao(c, sb1, 'Ronda D');
+      const cima = await novaGuarnicao(c, raiz, 'Ronda D');
+      await comVersao(c, baixo, '2026-11-01', [f]);
+      const v = await comVersao(c, cima, '2026-11-01', [f]);
+      await c.query('update guarnicao_versao set ativa = false where id = $1', [v]);
+      await escalar(c, '2027-01-26', baixo, f);
+      return fundirNaTransacao(c, { decisoes: DECISOES, aplicar: true, esquema: 'public' });
+    });
+    expect(r.foraDaComposicao).toEqual([expect.objectContaining({ guarnicao: 'Ronda D', alocacoes: 1, semVersao: false, desativada: true })]);
+    expect(r.relatorio).toMatch(/"Ronda D" no CBMPE, função "Função da desativada": 1 alocação de 26\/01\/2027 a 26\/01\/2027 \(a guarnição que sobra está desativada nessa data\)/);
+  });
+
+  it('conserto: a alocação que já estava fora (em "Líder", numa guarnição cuja composição só tem "Líder de Guarnição") passa a ficar dentro com a junção; o resumo conta, e nada bloqueia', async () => {
+    const montarCaso = async (c: Consulta) => {
+      const lider = await novaFuncao(c, sb1, 'Líder');
+      const liderDeGuarnicao = await novaFuncao(c, raiz, 'Líder de Guarnição');
+      const g = await novaGuarnicao(c, raiz, 'Ronda C');
+      await comVersao(c, g, '2026-11-01', [liderDeGuarnicao]);
+      await escalar(c, '2027-01-27', g, lider);
+    };
+    // sem a junção, ela continua fora (já estava): não bloqueia, mas o resumo diz
+    const sem = await simular(async (c) => {
+      await montarCaso(c);
+      return fundirNaTransacao(c, { decisoes: DECISOES, aplicar: true, esquema: 'public' });
+    });
+    expect(sem.motivos).toEqual([]);
+    expect(sem.relatorio).toContain('- 1 alocação que já estava fora da composição continua fora (não bloqueiam a gravação)');
+    // com a junção, passa a ficar dentro
+    const com = await simular(async (c) => {
+      await montarCaso(c);
+      return fundirNaTransacao(c, { decisoes: comJunta(JUNTA_LIDER), aplicar: true, esquema: 'public' });
+    });
+    expect(com.foraDaComposicao).toEqual([]);
+    expect(com.motivos).toEqual([]);
+    expect(com.relatorio).toContain('- 1 alocação que estava fora da composição passa a ficar dentro');
   });
 
   it('previaIgualDeHoje: sem junção e sem alocação nova fora, o relatório não ganha a seção das vagas e o motivo não aparece', async () => {

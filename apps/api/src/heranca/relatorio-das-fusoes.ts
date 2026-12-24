@@ -25,6 +25,8 @@ export type EntradaDoRelatorio = {
   equipesRepetidas: number;
   /** 6.304: as alocações que passam a ficar fora da composição da guarnição que sobra (vazio: a seção não aparece) */
   foraDaComposicao: GrupoForaDaComposicao[];
+  /** 6.304: das alocações que já estavam fora da composição antes das fusões, quantas passam a ficar dentro e quantas continuam fora */
+  vagas: { passamParaDentro: number; continuamFora: number };
 };
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -63,6 +65,8 @@ export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
     `- ${plural(plano.fusoes.length, 'item se junta a outro', 'itens se juntam a outros')}${plano.fusoes.length ? ` (${ORDEM.filter(contagem).map((c) => `${contagem(c)} de ${CADASTRO[c].varios.toLowerCase()}`).join(', ')})` : ''}`,
     `- ${plural(plano.posses.length, 'item passa a ser do CBMPE (tomada de posse)', 'itens passam a ser do CBMPE (tomada de posse)')}`,
     `- ${plural(plano.renomeios.length, 'nome trocado', 'nomes trocados')}`,
+    ...(e.vagas.passamParaDentro ? [`- ${plural(e.vagas.passamParaDentro, 'alocação que estava fora da composição passa a ficar dentro', 'alocações que estavam fora da composição passam a ficar dentro')}`] : []),
+    ...(e.vagas.continuamFora ? [`- ${plural(e.vagas.continuamFora, 'alocação que já estava fora da composição continua fora', 'alocações que já estavam fora da composição continuam fora')} (não bloqueiam a gravação)`] : []),
     ...(e.foraDaComposicao.length ? [`- ${plural(e.foraDaComposicao.reduce((n, g) => n + g.alocacoes, 0), 'alocação fica fora', 'alocações ficam fora')} da composição da guarnição que sobra: com qualquer uma, \`--aplicar\` não grava nada`] : []),
     `- ${plural(x.recusas.length, 'recusa', 'recusas')}${x.recusas.length ? ': com qualquer recusa, `--aplicar` não grava nada' : ''}`,
     `- ${plural(mantemNaoAchados.length, 'decisão "mantém" que não se achou no banco', 'decisões "mantém" que não se acharam no banco')}`,
@@ -76,7 +80,7 @@ export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
       const quantas = plural(g.alocacoes, 'alocação', 'alocações');
       const intervalo = `de ${dataBr(g.de)} a ${dataBr(g.ate)}`;
       const acumulo = g.acumulos ? `, sendo ${g.acumulos} de acúmulo` : '';
-      l.push(`- "${g.guarnicao}" ${emUnidade(g.unidade)}, função "${g.funcao}": ${quantas} ${intervalo}${acumulo} (${g.semVersao ? 'a guarnição que sobra não tem versão nessa data' : 'a composição que sobra não tem essa função'})`);
+      l.push(`- "${g.guarnicao}" ${emUnidade(g.unidade)}, função "${g.funcao}": ${quantas} ${intervalo}${acumulo} (${g.semVersao ? 'a guarnição que sobra não tem versão nessa data' : g.desativada ? 'a guarnição que sobra está desativada nessa data' : 'a composição que sobra não tem essa função'})`);
     }
     l.push('');
   }
@@ -84,7 +88,10 @@ export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
   if (x.recusas.length || plano.naoAchados.length) {
     l.push('## Recusas', '');
     for (const r of x.recusas) l.push(`- **${r.item}**, ${nomeDaTabela(r.tabela)}: ${r.motivo}. A fusão desse item não foi feita.`);
-    for (const j of juntasNaoAchadas) l.push(`- Junção não achada: nenhum item se chama "${j.em}" (a junção de "${j.nome}"${j.unidade ? ` ${emUnidade(j.unidade)}` : ''}, em ${CADASTRO[j.cadastro].varios.toLowerCase()}).`);
+    for (const j of juntasNaoAchadas) {
+      const onde = j.unidade ? ` ${emUnidade(j.unidade)}` : '';
+      l.push(`- Junção não achada: nenhum item ${j.falta === 'em' ? `se chama "${j.em}"` : `se chama "${j.nome}"${onde}`} (a junção de "${j.nome}"${onde} em "${j.em}", em ${CADASTRO[j.cadastro].varios.toLowerCase()}).`);
+    }
     for (const m of mantemNaoAchados) l.push(`- A decisão de manter ${CADASTRO[m.cadastro].artigo} ${CADASTRO[m.cadastro].um} "${m.nome}" ${emUnidade(m.unidade)} não foi achada no banco (ou há mais de um item com esse nome).`);
     l.push('');
   }

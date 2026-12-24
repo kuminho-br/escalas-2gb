@@ -4,7 +4,7 @@ import type { Banco, Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { ESPELHO_PAPEL, SCHEMA_ESPELHO } from '../laboratorio/constantes.ts';
 import { ehJunta, executarFusoes, lerDecisoes, planejarFusoes, type Decisoes, type Execucao, type Plano } from './fusoes.ts';
-import { agruparForaDaComposicao, foraDaComposicao, novasForaDaComposicao, type GrupoForaDaComposicao } from './fora-da-composicao.ts';
+import { agruparForaDaComposicao, foraDaComposicao, novasForaDaComposicao, vagasQueMudam, type GrupoForaDaComposicao } from './fora-da-composicao.ts';
 import { abrirEsquema, levantarEmLeitura, levantarHeranca, type Levantamento } from './levantamento.ts';
 import { relatorioDasFusoes } from './relatorio-das-fusoes.ts';
 import { relatorioDoLevantamento } from './relatorio.ts';
@@ -101,7 +101,9 @@ export async function fundirNaTransacao(tx: Consulta, opcoes: { decisoes: Deciso
   const plano = await planejarFusoes(tx, opcoes.decisoes);
   const execucao = await executarFusoes(tx, plano);
   const depois = await levantarHeranca(tx, opcoes.esquema);
-  const novas = novasForaDaComposicao(foraAntes, await foraDaComposicao(tx));
+  const foraDepois = await foraDaComposicao(tx);
+  const novas = novasForaDaComposicao(foraAntes, foraDepois);
+  const vagas = vagasQueMudam(foraAntes, foraDepois);
   const fora = agruparForaDaComposicao(novas);
   const militaresFora = new Set(novas.map((x) => x.militar)).size;
 
@@ -124,7 +126,7 @@ export async function fundirNaTransacao(tx: Consulta, opcoes: { decisoes: Deciso
   const gravou = opcoes.aplicar && motivos.length === 0;
   const relatorio = relatorioDasFusoes({
     esquema: opcoes.esquema, geradoEm: hojeRecife(), aplicar: opcoes.aplicar, gravou, motivos, plano, execucao, depois, repetidosQueSobram, mantidosComoEstao,
-    equipesRepetidas: depois.nomesRepetidos.filter((n) => n.cadastro === 'equipe').length, foraDaComposicao: fora,
+    equipesRepetidas: depois.nomesRepetidos.filter((n) => n.cadastro === 'equipe').length, foraDaComposicao: fora, vagas,
   });
   return { gravou, motivos: opcoes.aplicar ? motivos : [], plano, execucao, depois, relatorio, foraDaComposicao: fora };
 }

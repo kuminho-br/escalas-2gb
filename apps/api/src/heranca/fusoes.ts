@@ -18,8 +18,10 @@ export type Decisoes = {
 };
 export type Mantem = Decisoes['mantem'][number];
 export type Junta = NonNullable<Decisoes['junta']>[number];
+/** A junção que não se achou: `falta` diz o que não existe (nenhum item com o nome `em`, ou nenhum com o nome `nome` na unidade dada). */
+export type JuntaNaoAchada = Junta & { falta: 'nome' | 'em' };
 /** Quando é uma `Junta` (e não um `mantem`) que não se achou: `'em' in item`. */
-export const ehJunta = (x: Mantem | Junta): x is Junta => 'em' in x;
+export const ehJunta = (x: Mantem | JuntaNaoAchada): x is JuntaNaoAchada => 'em' in x;
 export type Fusao = {
   cadastro: Cadastro;
   de: { id: string; unidade: string; nome: string };
@@ -29,7 +31,7 @@ export type Fusao = {
 /** A tomada de posse pelo CBMPE (a raiz): a dona passa a ser a raiz, o id não muda. */
 export type Posse = { cadastro: Cadastro; id: string; nome: string; de: string; para: string };
 export type Renomeio = { cadastro: Cadastro; id: string; unidade: string; de: string; para: string };
-export type Plano = { fusoes: Fusao[]; posses: Posse[]; renomeios: Renomeio[]; naoAchados: (Mantem | Junta)[] };
+export type Plano = { fusoes: Fusao[]; posses: Posse[]; renomeios: Renomeio[]; naoAchados: (Mantem | JuntaNaoAchada)[] };
 
 /** Lê e confere o arquivo de decisões (o JSON já lido). */
 export function lerDecisoes(bruto: unknown): Decisoes {
@@ -98,7 +100,7 @@ export async function planejarFusoes(c: Consulta, decisoes: Decisoes): Promise<P
   // as decisões "mantém": o item é o da unidade e do nome dados (a grafia exata, se for a única; senão, pelo nome sem maiúsculas)
   const mantidos = new Set<string>();
   const aRenomear: { cadastro: Cadastro; item: Item; novoNome: string }[] = [];
-  const naoAchados: (Mantem | Junta)[] = [];
+  const naoAchados: (Mantem | JuntaNaoAchada)[] = [];
   for (const m of decisoes.mantem) {
     const candidatos = itens[m.cadastro].filter((i) => de(i.unidadeId) === m.unidade && i.chave === chaveDe(m.nome));
     const exatos = candidatos.filter((i) => i.nome === m.nome.trim());
@@ -120,16 +122,20 @@ export async function planejarFusoes(c: Consulta, decisoes: Decisoes): Promise<P
     const doGrupo = itens[j.cadastro].filter((i) => !mantidos.has(`${j.cadastro}:${i.id}`));
     const donos = doGrupo.filter((i) => i.chave === chaveEm && !juntados.has(`${j.cadastro}:${i.id}`));
     if (!donos.length) {
-      naoAchados.push(j);
+      naoAchados.push({ ...j, falta: 'em' });
       continue;
     }
     grafiaDaJuncao.set(`${j.cadastro}:${chaveEm}`, [...donos].sort(sobreviveAntes)[0]!.nome);
+    let quantos = 0;
     for (const i of doGrupo) {
       if (i.chave !== chaveDe(j.nome) || juntados.has(`${j.cadastro}:${i.id}`)) continue;
       if (j.unidade !== undefined && de(i.unidadeId) !== j.unidade) continue;
       juntados.add(`${j.cadastro}:${i.id}`);
       i.chave = chaveEm;
+      quantos++;
     }
+    // uma junção que não pega nenhum item (grafia errada, rótulo de unidade errado) não passa em silêncio
+    if (!quantos) naoAchados.push({ ...j, falta: 'nome' });
   }
 
   const forcados: Record<Cadastro, Set<string>> = { servico: new Set(), escala: new Set(), guarnicao: new Set(), funcao: new Set() };
