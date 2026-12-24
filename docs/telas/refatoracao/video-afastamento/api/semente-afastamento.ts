@@ -1,4 +1,4 @@
-// O cenário do vídeo "O afastamento e a escala": 1ª SB, janeiro de 2027, escala Ordinário ainda em rascunho. Tudo inventado.
+// O cenário do vídeo "Afastamentos do militar": 1ª SB, janeiro de 2027, escala Ordinário ainda em rascunho. Tudo inventado.
 // Cada equipe do Pronto tira 24 h a cada quatro dias; o JES fecha as funções que sobram. Dois militares da mesma equipe recebem o afastamento no vídeo.
 import type { Banco } from '../src/banco/banco.ts';
 
@@ -57,6 +57,9 @@ export async function semear({ banco, pedir, usuarioId }: { banco: Banco; pedir:
       await alocar(folga[(k + i) % folga.length]!.id, jes, jes.t.B!, data, SLOTS[i]![0], SLOTS[i]![1]);
     }
   }
+  // o cadastro completo (nome completo e antiguidade sem repetir), para a ficha abrir sem o aviso de pendência
+  await banco.query(`update militar m set nome_completo = (array['Ana', 'Bruno', 'Carla', 'Diego', 'Elisa', 'Fábio'])[1 + o.n % 6] || ' ' || initcap(m.nome_guerra) || ' da Silva', antiguidade = o.n
+    from (select id, row_number() over (order by matricula)::int as n from militar) o where o.id = m.id`);
   // quem grava é gestor da 1ª SB: lança o afastamento e recebe a missão da vaga aberta
   await banco.query("update papel_usuario set papel = 'gestor', unidade_id = $2 where usuario_id = $1", [usuarioId, sb]);
   console.log('alocações:', n, '| adm:', adm.length, '|', equipes.map((e, i) => `equipe ${i}: ${e.map((m) => m.nome).join(', ')}`).join(' | '));

@@ -1,4 +1,4 @@
-// Vídeo "O afastamento e a escala": 1920×1080, 30 quadros por segundo. await window.quadro(t) desenha o instante t (sempre para a frente: os cliques no site acontecem de verdade).
+// Vídeo "Afastamentos do militar": 1920×1080, 30 quadros por segundo. await window.quadro(t) desenha o instante t (sempre para a frente: os cliques no site acontecem de verdade).
 // O roteiro (roteiro.js) é uma lista de passos em ordem: dizer (a legenda), clicar, digitar, escolher numa lista, parar o mouse (a dica) e esperar. O tempo de cada passo sai do tamanho do texto.
 // A câmera: o site (1440×810) aparece inteiro, ampliado 1,33 vez; o passo com `perto` aproxima no que está em destaque.
 (function () {
@@ -171,6 +171,8 @@
     var eu = await (await fetch('/api/eu')).json();
     localStorage.setItem('unidade-de-trabalho', eu.unidades.filter(function (u) { return u.sigla === '1ª SB'; })[0].id);
     localStorage.setItem('mes-de-trabalho', '2027-01');
+    // os blocos da ficha começam recolhidos, como fica na tela de quem já usa: o vídeo abre só o de Afastamentos
+    localStorage.setItem('ficha:recolhidas', JSON.stringify({ 'Identificação': true, 'Contato': true, 'Habilitações': true, 'Voluntariado': true, 'Afastamentos': true, 'Acesso ao sistema': true }));
     site.src = '/';
     for (var i = 0; i < 150; i++) { await pausa(100); if (D() && D().querySelector('[data-carta="escalas"] a')) break; }
     await pausa(2200);

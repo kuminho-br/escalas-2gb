@@ -1,4 +1,4 @@
-// Trilha do vídeo "O afastamento e a escala", gerada no computador (sem direitos autorais). Mais enérgica que a dos vídeos anteriores (pedido do usuário, 24/12/2026):
+// Trilha do vídeo "Afastamentos do militar", gerada no computador (sem direitos autorais). Mais enérgica que a dos vídeos anteriores (pedido do usuário, 24/12/2026):
 // 112 batidas por minuto, bumbo nos quatro tempos, palma no 2 e no 4, chimbal, baixo em colcheias e um arpejo em semicolcheias. A cada 8 compassos muda a volta de acordes;
 // de quatro em quatro voltas a bateria sai por quatro compassos, para respirar. Um clique macio a cada clique na tela e um sininho de duas notas a cada capítulo.
 // Uso: node musica.mjs <toques.json> <saida.wav>

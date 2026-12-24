@@ -1,4 +1,4 @@
-// Grava os quadros do vídeo "O afastamento e a escala" (1920×1080, 30 por segundo) num Edge sem janela. O site de verdade ocupa a tela, ligado à API do vídeo.
+// Grava os quadros do vídeo "Afastamentos do militar" (1920×1080, 30 por segundo) num Edge sem janela. O site de verdade ocupa a tela, ligado à API do vídeo.
 //   1) a API: SEMENTE=./semente-afastamento.ts em apps/api/.dados/servidor-video.ts (porta 8787; a cada gravação, subir de novo: o banco em memória recomeça igual)
 //   2) o site: `pnpm --filter web build`, e `node servidor.mjs <pasta dist>` (porta 5199)
 //   3) msedge --headless=new --remote-debugging-port=9333 --user-data-dir=<pasta> about:blank
