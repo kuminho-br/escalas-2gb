@@ -97,6 +97,12 @@ export function relatorioDasFusoes(e: EntradaDoRelatorio): string {
     }
   }
 
+  if (x.lancamentosDoEse.length) {
+    l.push('## O lançamento do ESE que passa para a guarnição que sobra', '', 'A guarnição que sobra não tinha lançamento do ESE e fica com o da guarnição que se junta a ela, junto com as funções do ESE que ela tiver.', '');
+    for (const g of x.lancamentosDoEse) l.push(`- "${g.item}" ${emUnidade(g.de)} leva o lançamento "${g.lancamento}" para "${g.paraNome}" ${emUnidade(g.para)}`);
+    l.push('');
+  }
+
   if (plano.renomeios.length) {
     l.push('## Nomes trocados', '');
     for (const r of plano.renomeios) l.push(`- ${CADASTRO[r.cadastro].artigo === 'o' ? 'O' : 'A'} ${CADASTRO[r.cadastro].um} "${r.de}" ${emUnidade(r.unidade)} passa a se chamar "${r.para}"`);
