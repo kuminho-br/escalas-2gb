@@ -485,8 +485,8 @@ export const importadorServicosEscalas: Importador<Plano> = {
     const guarnicaoHerdadaPorChave = new Map<string, { id: string; nome: string; versoes: Awaited<ReturnType<typeof versoesDasGuarnicoes>> extends Map<string, infer V> ? V : never }>();
     if (aV.linhas.some((l) => escalasHerdadasPorChave.has(normalizar(pega(l.celulas, cV.escala))))) {
       const deCima = encobrir(await candidatos(tx, 'guarnicao', unidadeId)).filter((i) => i.herdadoDe !== null && !guarnicaoPorChave.has(normalizar(i.nome)));
-      const versoesDeCima = await versoesDasGuarnicoes(tx, deCima.map((g) => g.id));
-      for (const g of deCima) guarnicaoHerdadaPorChave.set(normalizar(g.nome), { id: g.id, nome: g.nome, versoes: versoesDeCima.get(g.id)! });
+      // sem versões: nada se grava para a escala herdada, então o aviso de guarnição desativada não se aplica
+      for (const g of deCima) guarnicaoHerdadaPorChave.set(normalizar(g.nome), { id: g.id, nome: g.nome, versoes: [] });
     }
     /** a linha de vínculo de uma escala herdada que teve problema não é problema (a planilha não muda a escala de cima): a escala só passa a diferir */
     let aberta: { chave: string; n: number } | null = null;
@@ -599,7 +599,8 @@ export const importadorServicosEscalas: Importador<Plano> = {
         problemas.push({ aba: ABA_V, linha: l.linha, ...invalida });
         continue;
       }
-      if (versaoNoMes(g.versoes, vigencia)?.ativa === false) avisosDesativada.add(`${g.nome} está desativada em ${mesPorExtenso(vigencia)}; o vínculo fica gravado.`);
+      const daHerdada = escalasHerdadasPorChave.has(chave);
+      if (!daHerdada && versaoNoMes(g.versoes, vigencia)?.ativa === false) avisosDesativada.add(`${g.nome} está desativada em ${mesPorExtenso(vigencia)}; o vínculo fica gravado.`);
       const porVig = versoes.get(chave) ?? new Map();
       versoes.set(chave, porVig);
       const itens = porVig.get(vigencia) ?? new Map();
@@ -607,7 +608,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
       for (const f of escolhidas) {
         const k = `${g.id}|${f.inicio}|${f.fim}`;
         if (itens.has(k)) {
-          avisos.push(`${nomeEsc2}: ${g.nome} já está na faixa ${textoFaixa(f.inicio, f.fim)} em ${mesPorExtenso(vigencia)}; a repetição foi ignorada.`);
+          if (!daHerdada) avisos.push(`${nomeEsc2}: ${g.nome} já está na faixa ${textoFaixa(f.inicio, f.fim)} em ${mesPorExtenso(vigencia)}; a repetição foi ignorada.`);
           continue;
         }
         itens.set(k, { guarnicaoId: g.id, inicio: f.inicio, fim: f.fim, nome: g.nome });
@@ -642,10 +643,17 @@ export const importadorServicosEscalas: Importador<Plano> = {
       const herdada = escalasHerdadasPorChave.get(chave);
       if (herdada) {
         const dela = versoesDasHerdadas.filter((v) => v.escala_id === herdada.id);
-        for (const [vigencia, mapa] of porVig) {
-          const emVigor = dela.filter((v) => v.vigencia <= vigencia).map((v) => v.vigencia).sort().at(-1);
+        // só se compara o que vale: o vínculo da planilha em vigor hoje (a vigência vazia vale desde a criação da seção) no mês de hoje, e cada um dos futuros no mês dele; sem versão de cima nesse mês, vale a primeira de cima
+        const mesHoje = ctx.hoje.slice(0, 7);
+        const vigencias = [...porVig.keys()].sort();
+        const emVigorHoje = vigencias.filter((v) => v <= mesHoje).at(-1);
+        const primeira = dela.map((v) => v.vigencia).sort()[0];
+        for (const vigencia of vigencias) {
+          if (vigencia <= mesHoje && vigencia !== emVigorHoje) continue;
+          const mes = vigencia > mesHoje ? vigencia : mesHoje;
+          const emVigor = dela.filter((v) => v.vigencia <= mes).map((v) => v.vigencia).sort().at(-1) ?? primeira;
           const atuais = dela.filter((v) => v.vigencia === emVigor && v.guarnicao_id).map((v) => ({ guarnicaoId: v.guarnicao_id!, inicio: v.inicio!, fim: v.fim! }));
-          if (assinatura(atuais) !== assinatura([...mapa.values()])) herdadasQueDiferem.add(chave);
+          if (assinatura(atuais) !== assinatura([...porVig.get(vigencia)!.values()])) herdadasQueDiferem.add(chave);
         }
         continue;
       }

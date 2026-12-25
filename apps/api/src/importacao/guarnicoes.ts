@@ -252,11 +252,14 @@ export const importadorGuarnicoes: Importador<Plano> = {
       const herdada = ex ? undefined : herdadas.get(chave);
       if (herdada) {
         const deCima = versoesDasHerdadas.get(herdada.id) ?? [];
+        // só se compara o que vale: a versão da planilha em vigor hoje (a vigência vazia vale desde a criação da seção) no mês de hoje, e cada versão futura no mês dela; sem versão de cima nesse mês, vale a primeira de cima
+        const mesHoje = hoje.slice(0, 7);
+        const emVigorHoje = versaoNoMes(g.versoes, mesHoje);
+        const primeiraDeCima = [...deCima].sort((x, y) => x.vigencia.localeCompare(y.vigencia))[0] ?? null;
         const difere = g.versoes.some((v) => {
-          if (v.redundante) return false;
-          // a versão em vigor no mês da planilha, nunca antes de hoje (a vigência vazia vale desde a criação da seção, e a de cima pode ter começado depois)
-          const atual = versaoNoMes(deCima, v.vigencia > hoje.slice(0, 7) ? v.vigencia : hoje.slice(0, 7));
-          return atual !== null && atual !== undefined && diferencasDeVersao(atual, v).length > 0;
+          if (v !== emVigorHoje && (v.vigencia <= mesHoje || v.redundante)) return false;
+          const atual = versaoNoMes(deCima, v.vigencia > mesHoje ? v.vigencia : mesHoje) ?? primeiraDeCima;
+          return atual !== null && diferencasDeVersao(atual, v).length > 0;
         });
         if (difere) avisos.push(`Guarnição ${g.nome}: é herdada de ${herdada.herdadoDe}; a composição da planilha não muda o cadastro de lá.`);
         iguais++;
