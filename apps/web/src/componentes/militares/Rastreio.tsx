@@ -28,12 +28,12 @@ const MAIS_NOVOS = 5;
 const periodoAtual = (rastreio: FichaMilitar['rastreio']) => periodoDoDia(rastreio, hoje());
 
 /**
- * "Histórico de rastreio": o quadro "Hoje" (a situação que vale agora) e a linha do tempo das mudanças, com "Alterar situação". Recolhida, a seção mostra só a unidade e a jornada;
+ * "Histórico funcional": o quadro "Hoje" (a situação que vale agora) e a linha do tempo das mudanças, com "Alterar situação". Recolhida, a seção mostra só a unidade e a jornada;
  * aberta, esse texto some, porque o quadro diz tudo.
  */
 export function Rastreio({ ficha, unidadeId }: { ficha: FichaMilitar; unidadeId: string }) {
   const [alterando, setAlterando] = useState(false);
-  // na ficha refeita (6.130) a seção é "Situação de hoje" e a linha do tempo fica atrás do "Histórico de rastreio"
+  // na ficha refeita (6.130) a seção é "Situação de hoje" e a linha do tempo fica atrás do "Histórico funcional"
   const naFichaNova = useContext(DentroDaFichaNova);
   const [historicoAberto, setHistoricoAberto] = useState(false);
   const idDoHistorico = useId();
@@ -49,7 +49,7 @@ export function Rastreio({ ficha, unidadeId }: { ficha: FichaMilitar; unidadeId:
   const paraCancelar = cancelando ? ficha.rastreio.find((p) => p.id === cancelando) : undefined;
   return (
     <Secao
-      titulo={naFichaNova ? 'Situação de hoje' : 'Histórico de rastreio'}
+      titulo={naFichaNova ? 'Situação de hoje' : 'Histórico funcional'}
       recolhidaDeInicio
       resumo={resumo}
       // alterar a situação (lotação, equipe, jornada, quadro) é de quem cuida do Pecúlio do militar
@@ -61,7 +61,7 @@ export function Rastreio({ ficha, unidadeId }: { ficha: FichaMilitar; unidadeId:
           <>
             <button type="button" aria-expanded={historicoAberto} aria-controls={idDoHistorico} onClick={() => setHistoricoAberto(!historicoAberto)} className="mt-3 inline-flex min-h-8 items-center gap-1.5 px-1 text-apoio font-medium text-tinta underline underline-offset-3">
               <History aria-hidden className="size-3.5" strokeWidth={2} />
-              Histórico de rastreio
+              Histórico funcional
               <ChevronDown aria-hidden className={cn('size-3.5 transition-transform duration-150', historicoAberto && 'rotate-180')} strokeWidth={2} />
             </button>
             {historicoAberto && <div id={idDoHistorico}><LinhaDoTempo eventos={eventos} podeCancelar={ficha.rastreio.length > 1} aoEditar={setEditando} aoCancelar={setCancelando} /></div>}

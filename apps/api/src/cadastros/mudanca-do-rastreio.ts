@@ -1,4 +1,4 @@
-// Cancelar e editar um período do histórico de rastreio (a mudança marcada para depois, e, na fase de testes, qualquer um). Como "Alterar situação" (alterar-situacao.ts),
+// Cancelar e editar um período do histórico funcional (a mudança marcada para depois, e, na fase de testes, qualquer um). Como "Alterar situação" (alterar-situacao.ts),
 // as duas funções rodam dentro da transação do chamador, com todos os períodos do militar travados, e lançam `RecusaDaAlteracao` (a transação desfaz tudo).
 import type { AlteracaoDeSituacao } from 'contratos';
 import { CADASTRO, ehAdministrador, temPapel } from '../acesso.ts';

@@ -18,7 +18,7 @@ const ficha = (rastreio: Periodo[], podeAlterar = false): FichaMilitar =>
   }) as unknown as FichaMilitar;
 const mostrar = (f: FichaMilitar) => render(<Rastreio ficha={f} unidadeId="u-1sb" />);
 const abrir = async () => {
-  await userEvent.click(screen.getByRole('button', { name: /Histórico de rastreio/ }));
+  await userEvent.click(screen.getByRole('button', { name: /Histórico funcional/ }));
   return screen.getByRole('list', { name: 'Mudanças, da mais nova para a mais antiga' });
 };
 
@@ -54,15 +54,15 @@ describe('o texto ao lado do título só aparece com a seção recolhida (6.49)'
 describe('o resumo do histórico, recolhido', () => {
   it('é a unidade e a jornada do período de hoje', () => {
     mostrar(ficha(COMUM));
-    expect(within(screen.getByRole('button', { name: /Histórico de rastreio/ })).getByText('1ª SB · Pronto')).toBeInTheDocument();
+    expect(within(screen.getByRole('button', { name: /Histórico funcional/ })).getByText('1ª SB · Pronto')).toBeInTheDocument();
   });
 
   it('sem período de hoje: "Sem lotação"; com um período marcado para depois: "Lotação a partir de dd/mm/aaaa"', () => {
     const { unmount } = mostrar(ficha([periodo(1, '2025-01-01', '2026-06-30')]));
-    expect(within(screen.getByRole('button', { name: /Histórico de rastreio/ })).getByText('Sem lotação')).toBeInTheDocument();
+    expect(within(screen.getByRole('button', { name: /Histórico funcional/ })).getByText('Sem lotação')).toBeInTheDocument();
     unmount();
     mostrar(ficha([periodo(1, '2025-01-01', '2026-06-30'), periodo(2, '2027-01-01', null)]));
-    expect(within(screen.getByRole('button', { name: /Histórico de rastreio/ })).getByText('Lotação a partir de 01/01/2027')).toBeInTheDocument();
+    expect(within(screen.getByRole('button', { name: /Histórico funcional/ })).getByText('Lotação a partir de 01/01/2027')).toBeInTheDocument();
   });
 });
 
@@ -242,7 +242,7 @@ describe('a linha do tempo', () => {
 
   it('sem nenhum período: o quadro "Hoje, sem lotação" (ponto vazado) e a orientação para lançar a primeira lotação (6.49.1)', async () => {
     mostrar(ficha([]));
-    await userEvent.click(screen.getByRole('button', { name: /Histórico de rastreio/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Histórico funcional/ }));
     expect(screen.getByRole('region', { name: 'Situação de hoje' })).toHaveTextContent('Hoje, sem lotação');
     expect(screen.getByText('Para lançar a primeira lotação, use "Alterar situação".')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: /Mudanças/ })).toBeNull();

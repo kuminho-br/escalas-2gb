@@ -721,7 +721,7 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     }
   });
 
-  // Cancelar e editar um período do histórico de rastreio: a regra está em mudanca-do-rastreio.ts (a mudança que ainda não vale; na fase de testes, o administrador mexe em qualquer um)
+  // Cancelar e editar um período do histórico funcional: a regra está em mudanca-do-rastreio.ts (a mudança que ainda não vale; na fase de testes, o administrador mexe em qualquer um)
   r.delete('/militares/:id/rastreio/:periodoId', async (c) => {
     const id = c.req.param('id');
     const negado = await exigirPapelNoRegistro(c, 'militar', id, NA_FICHA);

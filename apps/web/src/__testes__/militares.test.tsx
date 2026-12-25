@@ -129,7 +129,7 @@ describe('o quadro e a situação no rastreio', () => {
   ];
   const abrirAlterar = async () => {
     abrir('/militares/m1');
-    await userEvent.click(await screen.findByRole('button', { name: /Histórico de rastreio/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Histórico funcional/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Alterar situação' }));
     return screen.findByRole('dialog');
   };
@@ -164,7 +164,7 @@ describe('o quadro e a situação no rastreio', () => {
   it('o quadro "Hoje" mostra o quadro e a situação (6.49)', async () => {
     api();
     abrir('/militares/m1');
-    await userEvent.click(await screen.findByRole('button', { name: /Histórico de rastreio/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Histórico funcional/ }));
     const hojeDoMilitar = within(await screen.findByRole('region', { name: 'Situação de hoje' }));
     expect(hojeDoMilitar.getByText('Quadro', { selector: 'dt' }).nextElementSibling).toHaveTextContent('QBMG');
     expect(hojeDoMilitar.getByText('Situação', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Ativa');
@@ -617,7 +617,7 @@ describe('ficha do militar', () => {
     expect(screen.queryByLabelText('Início')).toBeNull();
   });
 
-  it('a situação de hoje vem antes dos afastamentos, e o acesso ao sistema é o último bloco; o histórico de rastreio fica atrás do botão dele; o bloco de lotação antigo não existe mais', async () => {
+  it('a situação de hoje vem antes dos afastamentos, e o acesso ao sistema é o último bloco; o histórico funcional fica atrás do botão dele; o bloco de lotação antigo não existe mais', async () => {
     api();
     abrir('/militares/m1');
     await screen.findByText('Férias');
@@ -629,7 +629,7 @@ describe('ficha do militar', () => {
     expect(pos('Acesso ao sistema')).toBe(titulos.length - 1);
     expect(titulos.some((t) => t.startsWith('Lotação'))).toBe(false);
     // a situação de hoje está na seção; o histórico abre e fecha pelo botão dele
-    const botao = screen.getByRole('button', { name: /Histórico de rastreio/ });
+    const botao = screen.getByRole('button', { name: /Histórico funcional/ });
     expect(botao).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('region', { name: 'Hoje' })).toHaveTextContent('Hoje, desde 01/11/2026');
     expect(screen.getByRole('button', { name: 'Alterar situação' })).toBeInTheDocument();
@@ -649,7 +649,7 @@ describe('alterar situação', () => {
       ...extra,
     });
   async function abrirODialogo() {
-    await userEvent.click(await screen.findByRole('button', { name: /Histórico de rastreio/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Histórico funcional/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Alterar situação' }));
     return within(await screen.findByRole('dialog'));
   }
@@ -696,7 +696,7 @@ describe('alterar situação', () => {
     ] };
     rotas({ 'GET /api/militares/m1': { status: 200, corpo: ficha } });
     abrir('/militares/m1');
-    await userEvent.click(await screen.findByRole('button', { name: /Histórico de rastreio/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Histórico funcional/ }));
     expect(screen.getByRole('region', { name: 'Hoje' })).toHaveTextContent('Hoje, desde 01/11/2026');
     expect(within(screen.getByRole('region', { name: 'Hoje' })).getByText('Equipe', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Alfa');
     // a linha do tempo mostra o dia da mudança
@@ -1059,7 +1059,7 @@ describe('afastamento com motivo e boletim (fase 5)', () => {
   it('a linha do tempo do rastreio não traz os afastamentos (ficam só na seção deles), nem o motivo (6.49)', async () => {
     api({ ...TIPOS, 'GET /api/militares/m1': { status: 200, corpo: { ...FICHA, ...COM_MOTIVO } } });
     abrir('/militares/m1');
-    const botao = await screen.findByRole('button', { name: /Histórico de rastreio/ });
+    const botao = await screen.findByRole('button', { name: /Histórico funcional/ });
     await userEvent.click(botao);
     const bloco = within(document.getElementById(botao.getAttribute('aria-controls')!)!);
     expect(bloco.queryByText(/Afastamento: LTS/)).toBeNull();
@@ -1105,7 +1105,7 @@ describe('ficha em painel único', () => {
   it('bloco recolhido aponta o conteúdo: a situação atual e a linha do tempo com o rastreio e os afastamentos', async () => {
     api();
     abrir('/militares/m1');
-    const botao = await screen.findByRole('button', { name: /Histórico de rastreio/ });
+    const botao = await screen.findByRole('button', { name: /Histórico funcional/ });
     // a situação de hoje já está na seção; a linha do tempo fica atrás do botão
     expect(within(screen.getByRole('region', { name: 'Situação de hoje' })).getByRole('region', { name: 'Hoje' })).toHaveTextContent('Hoje, desde 01/11/2026');
     const id = botao.getAttribute('aria-controls');
@@ -1391,7 +1391,7 @@ describe('apagar um militar (6.13)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Apagar militar' }));
     const dialogo = within(await screen.findByRole('dialog'));
     expect(await dialogo.findByText('3 alocações')).toBeInTheDocument();
-    for (const t of ['1 afastamento', '2 períodos do rastreio', 'a conta de acesso ao sistema', '1 nível de acesso', '4 outros registros']) expect(dialogo.getByText(t)).toBeInTheDocument();
+    for (const t of ['1 afastamento', '2 períodos do histórico funcional', 'a conta de acesso ao sistema', '1 nível de acesso', '4 outros registros']) expect(dialogo.getByText(t)).toBeInTheDocument();
     expect(dialogo.getByText('Isto não pode ser desfeito.')).toBeInTheDocument();
     const confirmar = dialogo.getByRole('button', { name: 'Apagar' });
     expect(confirmar).toBeDisabled();
@@ -1424,6 +1424,24 @@ describe('apagar um militar (6.13)', () => {
   });
 });
 
+describe('nenhum texto da ficha diz "rastreio" (6.308)', () => {
+  const ADMIN = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
+  const JUNTO = { alocacoes: 3, afastamentos: 1, periodosDoRastreio: 2, temConta: true, niveisDeAcesso: 1, outros: 4 };
+
+  it('a ficha com o histórico funcional aberto e o diálogo Apagar não trazem a palavra', async () => {
+    api({ '/api/eu': { status: 200, corpo: ADMIN }, 'GET /api/militares/m1/exclusao': { status: 200, corpo: JUNTO }, 'GET /api/unidades/u-1sb/peculio': { status: 200, corpo: { militares: [], aniversariantes: [] } } });
+    abrir('/militares/m1');
+    await userEvent.click(await screen.findByRole('button', { name: /Histórico funcional/ }));
+    expect(screen.queryByText(/rastreio/i)).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Apagar militar' }));
+    const dialogo = within(await screen.findByRole('dialog'));
+    await dialogo.findByText('3 alocações');
+    expect(dialogo.getByText('2 períodos do histórico funcional')).toBeInTheDocument();
+    expect(screen.queryByText(/rastreio/i)).toBeNull();
+    expect(screen.getByText(/escalas, afastamentos, histórico funcional e a conta de acesso/)).toBeInTheDocument();
+  });
+});
+
 describe('o rastreio da ficha: acabamento (6.16, Task 4)', () => {
   const br = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
   const SITUACOES = [
@@ -1441,7 +1459,7 @@ describe('o rastreio da ficha: acabamento (6.16, Task 4)', () => {
     });
   const abrirAlterar = async () => {
     abrir('/militares/m1');
-    await userEvent.click(await screen.findByRole('button', { name: /Histórico de rastreio/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Histórico funcional/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Alterar situação' }));
     return within(await screen.findByRole('dialog'));
   };
@@ -1467,7 +1485,7 @@ describe('o rastreio da ficha: acabamento (6.16, Task 4)', () => {
   it('item 9: a linha do tempo mostra o intervalo entre dois períodos ("Sem lotação de dd/mm a dd/mm")', async () => {
     comRastreio([periodo('r2', '2026-09-01', null, 'QBMG', 'Ativa'), periodo('r1', '2026-03-01', '2026-06-30', 'QBMG', 'Ativa')]);
     abrir('/militares/m1');
-    await userEvent.click(await screen.findByRole('button', { name: /Histórico de rastreio/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Histórico funcional/ }));
     expect(await screen.findByText('Sem lotação de 01/07 a 31/08/2026')).toBeInTheDocument();
   });
 
@@ -1563,17 +1581,17 @@ describe('mover pela hierarquia e quem moveu (6.23)', () => {
     ...ARVORE,
   });
 
-  it('o histórico de rastreio mostra "por MAJ BARRETO em 23/11/2026 às 09:15"', async () => {
+  it('o histórico funcional mostra "por MAJ BARRETO em 23/11/2026 às 09:15"', async () => {
     comPeriodo();
     abrir('/militares/m1');
-    await userEvent.click(await screen.findByRole('button', { name: /Histórico de rastreio/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Histórico funcional/ }));
     expect(await screen.findByText('por MAJ BARRETO em 23/11/2026 às 09:15')).toBeInTheDocument();
   });
 
   it('"Alterar situação" sugere a lotação do militar pelo id (não pela sigla repetida), e a árvore põe cada sigla repetida no grupamento dela, sem sufixo (Review Focus 1)', async () => {
     comPeriodo();
     abrir('/militares/m1');
-    await userEvent.click(await screen.findByRole('button', { name: /Histórico de rastreio/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Histórico funcional/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Alterar situação' }));
     const caixa = within(await screen.findByRole('dialog'));
     const lotacao = caixa.getByLabelText('Lotação');
@@ -1596,7 +1614,7 @@ describe('mover pela hierarquia e quem moveu (6.23)', () => {
       ...ARVORE,
     });
     abrir('/militares/m1');
-    await userEvent.click(await screen.findByRole('button', { name: /Histórico de rastreio/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Histórico funcional/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Alterar situação' }));
     const lotacao = within(await screen.findByRole('dialog')).getByLabelText('Lotação');
     await waitFor(() => expect(lotacao).toHaveTextContent('2º GB / 2ª SB'));
@@ -1615,7 +1633,7 @@ describe('mover pela hierarquia e quem moveu (6.23)', () => {
       'POST /api/militares/m1/situacao': { status: 201, corpo: FICHA },
     });
     abrir('/militares/m1');
-    await userEvent.click(await screen.findByRole('button', { name: /Histórico de rastreio/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Histórico funcional/ }));
     expect(await screen.findByText('Para lançar a primeira lotação, use "Alterar situação".')).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Alterar situação' }));
     const caixa = within(await screen.findByRole('dialog'));
@@ -1690,9 +1708,9 @@ describe('a ficha da escala (6.32)', () => {
   });
 });
 
-// 6.130: as seções da ficha são cartões sempre abertos (o recolher e abrir de cada seção, da 6.32, ficou só na janela da ficha pela Grade); só o histórico de rastreio abre e fecha, por um botão dele
+// 6.130: as seções da ficha são cartões sempre abertos (o recolher e abrir de cada seção, da 6.32, ficou só na janela da ficha pela Grade); só o histórico funcional abre e fecha, por um botão dele
 describe('a ficha refeita não recolhe as seções (6.130)', () => {
-  it('nenhum título de seção é botão; o histórico de rastreio abre e fecha pelo botão dele', async () => {
+  it('nenhum título de seção é botão; o histórico funcional abre e fecha pelo botão dele', async () => {
     api();
     abrir('/militares/m1');
     await screen.findByText('Férias');
@@ -1700,10 +1718,10 @@ describe('a ficha refeita não recolhe as seções (6.130)', () => {
       expect(screen.getByRole('heading', { level: 3, name: t }), t).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: new RegExp(`^${t}`) }), t).toBeNull();
     }
-    // as ações da seção ficam sempre à vista, e o histórico de rastreio abre e fecha
+    // as ações da seção ficam sempre à vista, e o histórico funcional abre e fecha
     expect(screen.getByRole('button', { name: 'Alterar situação' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Incluir afastamento' })).toBeInTheDocument();
-    const historico = screen.getByRole('button', { name: /Histórico de rastreio/ });
+    const historico = screen.getByRole('button', { name: /Histórico funcional/ });
     expect(historico).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(historico);
     expect(historico).toHaveAttribute('aria-expanded', 'true');
@@ -1732,7 +1750,7 @@ describe('cancelar e editar uma mudança do rastreio, e o aviso de quem fica sem
     });
   const abrirHistorico = async () => {
     abrir('/militares/m1');
-    await userEvent.click(await screen.findByRole('button', { name: /Histórico de rastreio/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Histórico funcional/ }));
   };
   const item = (desde: string) => screen.getByText(br(desde), { selector: 'time' }).closest('li')!;
 
