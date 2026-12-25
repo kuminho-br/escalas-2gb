@@ -86,6 +86,60 @@ describe('serviços e escalas herdados (6.306.1)', () => {
     expect(await conta('escala', api.ids.secao, 'Ordinário GB')).toBe(0);
   });
 
+  describe('o aviso da escala herdada só sai quando a planilha difere (6.306.1.1)', () => {
+    const avisosDa = (previa: Previa, nome: string) => previa.avisos.filter((a) => a.startsWith(`Escala ${nome}:`));
+    /** a escala do 2º GB com um serviço de cima (turno A) e, se pedido, o vínculo de uma guarnição do 2º GB desde sempre */
+    async function escalaDeCima(nome: string, titulo: string, comVinculo = false) {
+      const servico = await servicoDeCima(api.ids.raiz, `Svc ${nome}`, 'ordinario', [['A', '08:00', '20:00']]);
+      const escala = await inserir(api.banco, 'escala', { unidade_id: api.ids.gb, nome, titulo, militares_doc: 'todos', dias_doc: 'todos' });
+      await inserir(api.banco, 'escala_servico', { escala_id: escala, servico_id: servico, ordem: 1 }, 'escala_id');
+      if (comVinculo) {
+        const guarnicao = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.gb, nome: `G ${nome}` });
+        await inserir(api.banco, 'guarnicao_versao', { guarnicao_id: guarnicao, vigencia_desde: '2000-01-01', ativa: true });
+        const versao = await inserir(api.banco, 'escala_vinculo_versao', { escala_id: escala, vigencia_desde: '2000-01-01' });
+        await inserir(api.banco, 'escala_guarnicao', { versao_id: versao, guarnicao_id: guarnicao, inicio: '08:00', fim: '20:00' });
+      }
+      return { escala, servico };
+    }
+
+    it('escalaHerdadaIgualSemAviso: a mesma escala, igual à de cima, conta em iguais e não avisa', async () => {
+      await escalaDeCima('Igual LH', 'ESCALA IGUAL');
+      const previa = await servicosEscalas([], [['Igual LH', 'Svc Igual LH', 'ESCALA IGUAL', 'TODOS', 'TODOS']]);
+      expect(previa.problemas).toEqual([]);
+      expect(avisosDa(previa, 'Igual LH')).toEqual([]);
+      expect(previa.iguais).toBeGreaterThanOrEqual(1);
+    });
+
+    it('escalaHerdadaCampoVazioNaoDifere: título, militares e dias vazios na planilha não contam como diferença', async () => {
+      await escalaDeCima('Vazio LH', 'ESCALA VAZIO');
+      const previa = await servicosEscalas([], [['Vazio LH', '', '', '', '']]);
+      expect(avisosDa(previa, 'Vazio LH')).toEqual([]);
+    });
+
+    it('escalaHerdadaDiferenteAvisa: outro título sai com o aviso exato', async () => {
+      await escalaDeCima('Titulo LH', 'ESCALA TITULO');
+      const previa = await servicosEscalas([], [['Titulo LH', 'Svc Titulo LH', 'OUTRO TÍTULO', 'TODOS', 'TODOS']]);
+      expect(avisosDa(previa, 'Titulo LH')).toEqual([`Escala Titulo LH: é herdada de ${await siglaDe(api.ids.gb)}; os dados e os serviços da planilha não mudam o cadastro de lá.`]);
+    });
+
+    it('escalaHerdadaComOutroServicoAvisa: um serviço a mais na planilha sai com o aviso', async () => {
+      await escalaDeCima('Servico LH', 'ESCALA SERVICO');
+      await servicoDeCima(api.ids.raiz, 'Extra LH', 'diaria', [['A', '08:00', '20:00']]);
+      const previa = await servicosEscalas([], [['Servico LH', 'Svc Servico LH, Extra LH', 'ESCALA SERVICO', 'TODOS', 'TODOS']]);
+      expect(avisosDa(previa, 'Servico LH')).toHaveLength(1);
+    });
+
+    it('escalaHerdadaSoNaAbaDeVinculos: a escala herdada que só aparece na aba de vínculos, igual à de cima, não avisa nem vira problema', async () => {
+      await escalaDeCima('Vinc LH', 'ESCALA VINC', true);
+      const previa = await servicosEscalas([], [], [['', 'Vinc LH', 'A', 'G Vinc LH']]);
+      expect(previa.problemas).toEqual([]);
+      expect(avisosDa(previa, 'Vinc LH')).toEqual([]);
+      const diferente = await servicosEscalas([], [], [['', 'Vinc LH', '07:00-19:00', 'G Vinc LH']]);
+      expect(diferente.problemas).toEqual([]);
+      expect(avisosDa(diferente, 'Vinc LH')).toHaveLength(1);
+    });
+  });
+
   it('nomeDeBaixoContinuaRecusado: o nome de um serviço da 1ª SB, na planilha do 2º GB, segue sendo problema da 6.306', async () => {
     await servicoDeCima(api.ids.secao, 'Rotina LH', 'diaria', [['A', '08:00', '20:00']]);
     const previa = await servicosEscalas([['Rotina LH', 'A', '08:00', '20:00', 12, 'Diária', '']], [], [], false, api.ids.gb, 'admin');
@@ -164,6 +218,20 @@ describe('guarnições herdadas (6.306.1)', () => {
     const previa = await importar('guarnicoes', { 'GUARNIÇÕES': [CAB_G, [mes, 'ABT 3 LH', 'ABT-01', 'Auto Bomba', 'SIM', 1, '', 'Função LH', 1, 1]] });
     expect(previa.problemas).toEqual([]);
     expect(previa.novos).toEqual([]);
+  });
+
+  it('guarnicaoHerdadaIgualSemAviso: a mesma composição da de cima conta em iguais e não avisa', async () => {
+    await guarnicaoDeCima('ABT Igual LH');
+    const previa = await importar('guarnicoes', { 'GUARNIÇÕES': [CAB_G, ...linhas('ABT Igual LH')] });
+    expect(previa.problemas).toEqual([]);
+    expect(previa.avisos.filter((a) => a.startsWith('Guarnição ABT Igual LH'))).toEqual([]);
+    expect(previa.iguais).toBeGreaterThanOrEqual(1);
+  });
+
+  it('guarnicaoHerdadaInvalidaContinuaProblema: a composição com CNH que não cabe numa categoria segue como linha com problema (decisão de 25/12)', async () => {
+    await guarnicaoDeCima('ABT Ruim LH');
+    const previa = await importar('guarnicoes', { 'GUARNIÇÕES': [CAB_G, ['', 'ABT Ruim LH', 'ABT-01', 'Auto Bomba', 'SIM', 1, 'A/B', 'Função LH', 1, 1]] });
+    expect(previa.problemas).toEqual([expect.objectContaining({ aba: 'GUARNIÇÕES', mensagem: expect.stringContaining('CNH "A/B" não cabe numa categoria só') })]);
   });
 
   it('guarnicaoHerdadaComposicaoDiferente: o aviso exato, e nenhuma versão nova é gravada', async () => {
