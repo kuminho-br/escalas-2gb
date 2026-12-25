@@ -13,7 +13,7 @@ import {
   type VersaoSalva,
 } from 'contratos';
 import { cadgVigencia, categoriasCnh, CNH_HABILITA, normalizar, resolverGuarnicoes, type LinhaGuarnicao as LinhaDaAba } from 'dominio';
-import { diferencasDeVersao } from '../cadastros/guarnicoes-regras.ts';
+import { diferencasDeVersao, versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { candidatos, encobrir } from '../cadastros/heranca.ts';
 import { funcoesVisiveis, gravarVersao, versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { nomesNaLinha, textoDoNomeNaLinha } from '../cadastros/nome-na-linha.ts';
@@ -241,6 +241,8 @@ export const importadorGuarnicoes: Importador<Plano> = {
     // 6.306: os nomes novos (de guarnição e de função) contra a linha da árvore, numa consulta para cada cadastro
     // 6.306.1: a guarnição que a unidade herda de cima, pelo nome, liga a ela ("em vigor" é no mês mais recente entre hoje e a planilha): conta como igual, com aviso, e nada é gravado (nem versão, nem função)
     const herdadas = new Map(encobrir(await candidatos(tx, 'guarnicao', unidadeId, [hoje.slice(0, 7), ...meses].sort().at(-1))).filter((i) => i.herdadoDe !== null && !porChave.has(normalizar(i.nome))).map((i) => [normalizar(i.nome), i] as const));
+    // 6.306.1.1: o aviso só sai quando as versões da planilha diferem das de cima no mês delas (uma consulta, só das herdadas que a planilha cita)
+    const versoesDasHerdadas = await versoesDasGuarnicoes(tx, [...porGuarnicao.keys()].flatMap((k) => herdadas.get(k)?.id ?? []));
     const guarnicoesNaLinha = await nomesNaLinha(tx, 'guarnicao', unidadeId, [...porGuarnicao].filter(([k]) => !porChave.has(k) && !herdadas.has(k)).map(([, g]) => g.nome));
     const funcoesNaLinha = await nomesNaLinha(tx, 'funcao', unidadeId, [...porGuarnicao.values()].flatMap((g) => g.versoes.flatMap((v) => v.composicao.map((f) => f.funcao))).filter((f) => !conhecidas.has(normalizar(f))));
     const funcoesBarradas = new Set<string>();
@@ -249,7 +251,17 @@ export const importadorGuarnicoes: Importador<Plano> = {
       let paraGravar: Versao[];
       const herdada = ex ? undefined : herdadas.get(chave);
       if (herdada) {
-        avisos.push(`Guarnição ${g.nome}: é herdada de ${herdada.herdadoDe}; a composição da planilha não muda o cadastro de lá.`);
+        const deCima = versoesDasHerdadas.get(herdada.id) ?? [];
+        // só se compara o que vale: a versão da planilha em vigor hoje (a vigência vazia vale desde a criação da seção) no mês de hoje, e cada versão futura no mês dela; sem versão de cima nesse mês, vale a primeira de cima
+        const mesHoje = hoje.slice(0, 7);
+        const emVigorHoje = versaoNoMes(g.versoes, mesHoje);
+        const primeiraDeCima = [...deCima].sort((x, y) => x.vigencia.localeCompare(y.vigencia))[0] ?? null;
+        const difere = g.versoes.some((v) => {
+          if (v !== emVigorHoje && (v.vigencia <= mesHoje || v.redundante)) return false;
+          const atual = versaoNoMes(deCima, v.vigencia > mesHoje ? v.vigencia : mesHoje) ?? primeiraDeCima;
+          return atual !== null && diferencasDeVersao(atual, v).length > 0;
+        });
+        if (difere) avisos.push(`Guarnição ${g.nome}: é herdada de ${herdada.herdadoDe}; a composição da planilha não muda o cadastro de lá.`);
         iguais++;
         continue;
       }

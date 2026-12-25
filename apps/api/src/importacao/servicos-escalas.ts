@@ -390,15 +390,34 @@ export const importadorServicosEscalas: Importador<Plano> = {
     for (const e of escalasSistema) servicosDaEscala.set(normalizar(e.nome), servicosDasEscalas.filter((x) => x.escala_id === e.id).map((x) => normalizar(x.nome)));
 
     // 6.306.1: a escala que a unidade herda de cima, pelo nome, também liga a ela (nada é gravado; os serviços e as versões da planilha para ela ficam de fora)
+    // 6.306.1.1: o aviso só sai quando a planilha traz algo diferente do cadastro de cima (título, militares, dias, serviços, vínculos); o que a planilha deixa vazio não conta como diferença
     const escalasHerdadasPorChave = new Map(
-      encobrir(await candidatos(tx, 'escala', unidadeId)).filter((i) => i.herdadoDe !== null && !escalaSistemaPorChave.has(normalizar(i.nome))).map((i) => [normalizar(i.nome), i] as const),
+      encobrir(
+        await candidatos<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados'; servicos: string[] | null }>(tx, 'escala', unidadeId, undefined, {
+          colunas: 'x.titulo, x.militares_doc, x.dias_doc, (select array_agg(s.nome order by es.ordem) from escala_servico es join servico s on s.id = es.servico_id where es.escala_id = x.id) as servicos',
+        }),
+      ).filter((i) => i.herdadoDe !== null && !escalaSistemaPorChave.has(normalizar(i.nome))).map((i) => [normalizar(i.nome), i] as const),
     );
+    /** as escalas herdadas que a planilha cita (na aba ESCALAS ou na dos vínculos), e as que ela traz diferentes do cadastro de cima */
+    const herdadasCitadas = new Set<string>();
+    const herdadasQueDiferem = new Set<string>();
+    for (const [k, h] of escalasHerdadasPorChave) servicosDaEscala.set(k, (h.servicos ?? []).map(normalizar));
     const escalasNovasNaLinha = await nomesNaLinha(tx, 'escala', unidadeId, [...grupos].filter(([k]) => !escalaSistemaPorChave.has(k) && !escalasHerdadasPorChave.has(k)).map(([, g]) => g.nome));
     for (const [chave, g] of grupos) {
       const herdada = escalasHerdadasPorChave.get(chave);
       if (herdada) {
-        avisos.push(`Escala ${g.nome}: é herdada de ${herdada.herdadoDe}; os dados e os serviços da planilha não mudam o cadastro de lá.`);
-        iguais++;
+        herdadasCitadas.add(chave);
+        const nm = normalizar(g.militares);
+        const nd = normalizar(g.dias);
+        const pedidosH = g.pedidos.map(normalizar);
+        if (
+          (g.titulo && g.titulo !== herdada.titulo) ||
+          (g.militares && (nm === 'TODOS' ? 'todos' : 'escalados') !== herdada.militares_doc) ||
+          (g.dias && (nd.startsWith('SO') || nd.startsWith('COM') ? 'com_escalados' : 'todos') !== herdada.dias_doc) ||
+          (pedidosH.length > 0 && pedidosH.join('|') !== (herdada.servicos ?? []).map(normalizar).join('|'))
+        ) herdadasQueDiferem.add(chave);
+        // os vínculos da planilha para ela se leem sobre os serviços que a planilha pede (os de cima, se não pede nenhum)
+        if (pedidosH.length) servicosDaEscala.set(chave, pedidosH.filter((p) => nomeDoServico.has(p)));
         continue;
       }
       const pedidos = g.pedidos.length ? g.pedidos : [g.nome];
@@ -462,7 +481,23 @@ export const importadorServicosEscalas: Importador<Plano> = {
     const criacao = (await tx.query<{ mes: string }>("select to_char(desde, 'YYYY-MM') as mes from unidade where id = $1", [unidadeId])).rows[0]!.mes;
     const guarnicoes = await guarnicoesDaUnidade(ctx);
     const guarnicaoPorChave = new Map(guarnicoes.map((g) => [normalizar(g.nome), g]));
-    const nomeDaEscala = new Map<string, string>([...escalasSistema.map((e) => [normalizar(e.nome), e.nome] as const), ...[...grupos].map(([k, g]) => [k, g.nome] as const)]);
+    // 6.306.1.1: os vínculos da escala herdada citam as guarnições que a unidade enxerga de cima; só lidas se a planilha traz linha para uma escala herdada
+    const guarnicaoHerdadaPorChave = new Map<string, { id: string; nome: string; versoes: Awaited<ReturnType<typeof versoesDasGuarnicoes>> extends Map<string, infer V> ? V : never }>();
+    if (aV.linhas.some((l) => escalasHerdadasPorChave.has(normalizar(pega(l.celulas, cV.escala))))) {
+      const deCima = encobrir(await candidatos(tx, 'guarnicao', unidadeId)).filter((i) => i.herdadoDe !== null && !guarnicaoPorChave.has(normalizar(i.nome)));
+      // sem versões: nada se grava para a escala herdada, então o aviso de guarnição desativada não se aplica
+      for (const g of deCima) guarnicaoHerdadaPorChave.set(normalizar(g.nome), { id: g.id, nome: g.nome, versoes: [] });
+    }
+    /** a linha de vínculo de uma escala herdada que teve problema não é problema (a planilha não muda a escala de cima): a escala só passa a diferir */
+    let aberta: { chave: string; n: number } | null = null;
+    const fecharLinha = () => {
+      if (aberta && escalasHerdadasPorChave.has(aberta.chave) && problemas.length > aberta.n) {
+        problemas.length = aberta.n;
+        herdadasQueDiferem.add(aberta.chave);
+      }
+      aberta = null;
+    };
+    const nomeDaEscala = new Map<string, string>([...escalasSistema.map((e) => [normalizar(e.nome), e.nome] as const), ...[...escalasHerdadasPorChave].map(([k, e]) => [k, e.nome] as const), ...[...grupos].map(([k, g]) => [k, g.nome] as const)]);
     /** faixas da escala depois da importação: os turnos dos serviços dela, do sistema e da planilha */
     const faixasDaEscalaImportada = (chave: string) =>
       faixasDosTurnos(
@@ -475,11 +510,13 @@ export const importadorServicosEscalas: Importador<Plano> = {
     /** guarnições cuja linha tem problema, por (escala, vigência): ficam com o que já tinham gravado, em vez de perder o vínculo */
     const preservar = new Map<string, Map<string, string>>();
     for (const l of aV.linhas) {
+      fecharLinha();
       const nomeEsc = pega(l.celulas, cV.escala);
       const nomeG = pega(l.celulas, cV.guarnicao);
       if (!nomeEsc && !nomeG) continue;
       const chave = normalizar(nomeEsc);
-      if (nomeEsc && escalasHerdadasPorChave.has(chave)) continue;
+      if (nomeEsc && escalasHerdadasPorChave.has(chave)) herdadasCitadas.add(chave);
+      aberta = { chave, n: problemas.length };
       if (nomeEsc && descartadas.has(chave)) {
         problemas.push({ aba: ABA_V, linha: l.linha, mensagem: `Escala ${nomeEsc} ficou de fora`, solucao: 'Resolva o problema dessa escala na aba ESCALAS.' });
         continue;
@@ -500,7 +537,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
         continue;
       }
       const vigencia = vigLida || criacao;
-      const g = guarnicaoPorChave.get(normalizar(nomeG));
+      const g = guarnicaoPorChave.get(normalizar(nomeG)) ?? (escalasHerdadasPorChave.has(chave) ? guarnicaoHerdadaPorChave.get(normalizar(nomeG)) : undefined);
       if (!g) {
         problemas.push({ aba: ABA_V, linha: l.linha, mensagem: `Guarnição ${nomeG || '(vazia)'} não cadastrada`, solucao: 'Importe a aba GUARNIÇÕES (tela de Guarnições) e depois esta.' });
         continue;
@@ -562,7 +599,8 @@ export const importadorServicosEscalas: Importador<Plano> = {
         problemas.push({ aba: ABA_V, linha: l.linha, ...invalida });
         continue;
       }
-      if (versaoNoMes(g.versoes, vigencia)?.ativa === false) avisosDesativada.add(`${g.nome} está desativada em ${mesPorExtenso(vigencia)}; o vínculo fica gravado.`);
+      const daHerdada = escalasHerdadasPorChave.has(chave);
+      if (!daHerdada && versaoNoMes(g.versoes, vigencia)?.ativa === false) avisosDesativada.add(`${g.nome} está desativada em ${mesPorExtenso(vigencia)}; o vínculo fica gravado.`);
       const porVig = versoes.get(chave) ?? new Map();
       versoes.set(chave, porVig);
       const itens = porVig.get(vigencia) ?? new Map();
@@ -570,12 +608,13 @@ export const importadorServicosEscalas: Importador<Plano> = {
       for (const f of escolhidas) {
         const k = `${g.id}|${f.inicio}|${f.fim}`;
         if (itens.has(k)) {
-          avisos.push(`${nomeEsc2}: ${g.nome} já está na faixa ${textoFaixa(f.inicio, f.fim)} em ${mesPorExtenso(vigencia)}; a repetição foi ignorada.`);
+          if (!daHerdada) avisos.push(`${nomeEsc2}: ${g.nome} já está na faixa ${textoFaixa(f.inicio, f.fim)} em ${mesPorExtenso(vigencia)}; a repetição foi ignorada.`);
           continue;
         }
         itens.set(k, { guarnicaoId: g.id, inicio: f.inicio, fim: f.fim, nome: g.nome });
       }
     }
+    fecharLinha();
     avisos.push(...avisosDesativada);
 
     const versoesSistema = escalasSistema.length
@@ -589,7 +628,35 @@ export const importadorServicosEscalas: Importador<Plano> = {
         ).rows
       : [];
     const assinatura = (itens: { guarnicaoId: string; inicio: string; fim: string }[]) => itens.map((i) => `${i.guarnicaoId}|${i.inicio}|${i.fim}`).sort().join(',');
+    // 6.306.1.1: o vínculo da planilha para a escala herdada se compara com o que está em vigor lá, no mês dele (uma consulta, só se há linha para herdada)
+    const idsDasHerdadasComVinculo = [...versoes.keys()].filter((k) => escalasHerdadasPorChave.has(k)).map((k) => escalasHerdadasPorChave.get(k)!.id);
+    const versoesDasHerdadas = idsDasHerdadasComVinculo.length
+      ? (
+          await tx.query<{ escala_id: string; vigencia: string; guarnicao_id: string | null; inicio: string | null; fim: string | null }>(
+            `select v.escala_id, to_char(v.vigencia_desde, 'YYYY-MM') as vigencia, eg.guarnicao_id, to_char(eg.inicio, 'HH24:MI') as inicio, to_char(eg.fim, 'HH24:MI') as fim
+               from escala_vinculo_versao v left join escala_guarnicao eg on eg.versao_id = v.id where v.escala_id = any($1)`,
+            [idsDasHerdadasComVinculo],
+          )
+        ).rows
+      : [];
     for (const [chave, porVig] of versoes) {
+      const herdada = escalasHerdadasPorChave.get(chave);
+      if (herdada) {
+        const dela = versoesDasHerdadas.filter((v) => v.escala_id === herdada.id);
+        // só se compara o que vale: o vínculo da planilha em vigor hoje (a vigência vazia vale desde a criação da seção) no mês de hoje, e cada um dos futuros no mês dele; sem versão de cima nesse mês, vale a primeira de cima
+        const mesHoje = ctx.hoje.slice(0, 7);
+        const vigencias = [...porVig.keys()].sort();
+        const emVigorHoje = vigencias.filter((v) => v <= mesHoje).at(-1);
+        const primeira = dela.map((v) => v.vigencia).sort()[0];
+        for (const vigencia of vigencias) {
+          if (vigencia <= mesHoje && vigencia !== emVigorHoje) continue;
+          const mes = vigencia > mesHoje ? vigencia : mesHoje;
+          const emVigor = dela.filter((v) => v.vigencia <= mes).map((v) => v.vigencia).sort().at(-1) ?? primeira;
+          const atuais = dela.filter((v) => v.vigencia === emVigor && v.guarnicao_id).map((v) => ({ guarnicaoId: v.guarnicao_id!, inicio: v.inicio!, fim: v.fim! }));
+          if (assinatura(atuais) !== assinatura([...porVig.get(vigencia)!.values()])) herdadasQueDiferem.add(chave);
+        }
+        continue;
+      }
       const ex = escalaSistemaPorChave.get(chave);
       const nome = nomeDaEscala.get(chave)!;
       const mudancas: string[] = [];
@@ -621,6 +688,10 @@ export const importadorServicosEscalas: Importador<Plano> = {
       else alterados.push({ chave: `Guarnições de ${nome}`, descricao: `Guarnições de ${nome}`, mudancas });
     }
 
+    for (const chave of herdadasCitadas) {
+      iguais++;
+      if (herdadasQueDiferem.has(chave)) avisos.push(`Escala ${nomeDaEscala.get(chave)}: é herdada de ${escalasHerdadasPorChave.get(chave)!.herdadoDe}; os dados e os serviços da planilha não mudam o cadastro de lá.`);
+    }
     problemas.sort((a, b) => [ABA_T, ABA_E, ABA_V].indexOf(a.aba) - [ABA_T, ABA_E, ABA_V].indexOf(b.aba) || a.linha - b.linha);
     return { previa: { novos, alterados, iguais, problemas, avisos }, plano };
   },
