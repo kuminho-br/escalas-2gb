@@ -15,6 +15,7 @@ import {
 import { cadgVigencia, categoriasCnh, CNH_HABILITA, normalizar, resolverGuarnicoes, type LinhaGuarnicao as LinhaDaAba } from 'dominio';
 import { diferencasDeVersao } from '../cadastros/guarnicoes-regras.ts';
 import { funcoesVisiveis, gravarVersao, versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
+import { nomesNaLinha, textoDoNomeNaLinha } from '../cadastros/nome-na-linha.ts';
 import { coluna, lerMes } from './planilha.ts';
 import type { ColunaModelo, Importador } from './tipos.ts';
 
@@ -236,10 +237,20 @@ export const importadorGuarnicoes: Importador<Plano> = {
     const alterados: ItemPrevia[] = [];
     const plano: Plano = { funcoesNovas: [], guarnicoes: [] };
     let iguais = 0;
+    // 6.306: os nomes novos (de guarnição e de função) contra a linha da árvore, numa consulta para cada cadastro
+    const guarnicoesNaLinha = await nomesNaLinha(tx, 'guarnicao', unidadeId, [...porGuarnicao].filter(([k]) => !porChave.has(k)).map(([, g]) => g.nome));
+    const funcoesNaLinha = await nomesNaLinha(tx, 'funcao', unidadeId, [...porGuarnicao.values()].flatMap((g) => g.versoes.flatMap((v) => v.composicao.map((f) => f.funcao))).filter((f) => !conhecidas.has(normalizar(f))));
+    const funcoesBarradas = new Set<string>();
     for (const [chave, g] of porGuarnicao) {
       const ex = porChave.get(chave);
       let paraGravar: Versao[];
       if (!ex) {
+        // 6.306: o nome novo não pode existir na linha da árvore: é problema na linha da planilha, e nada é gravado
+        const naLinha = guarnicoesNaLinha.get(g.nome);
+        if (naLinha) {
+          problemas.push({ aba: ABA, linha: linhas.find((l) => normalizar(l.guarnicao) === chave)?.linha ?? 1, mensagem: textoDoNomeNaLinha(naLinha), solucao: 'Troque o nome na coluna GUARNIÇÃO por um que não exista na mesma linha da árvore.' });
+          continue;
+        }
         paraGravar = g.versoes.filter((v) => !v.redundante);
         novos.push({ chave: g.nome, descricao: paraGravar.length > 1 ? `${g.nome} (${paraGravar.length} versões)` : g.nome });
       } else {
@@ -264,6 +275,21 @@ export const importadorGuarnicoes: Importador<Plano> = {
         else iguais++;
       }
       if (!paraGravar.length) continue;
+      // 6.306: o catálogo só enxerga para cima; uma função nova com o nome de uma de baixo repetiria o nome na linha. É problema na linha, e a guarnição que a usa fica de fora (sem a função, ela não se grava)
+      let barrada = false;
+      for (const v of paraGravar) {
+        for (const f of v.composicao) {
+          const k = normalizar(f.funcao);
+          const naLinha = conhecidas.has(k) ? undefined : funcoesNaLinha.get(f.funcao);
+          if (!naLinha) continue;
+          barrada = true;
+          if (!funcoesBarradas.has(k)) {
+            funcoesBarradas.add(k);
+            problemas.push({ aba: ABA, linha: linhas.find((l) => normalizar(l.funcao) === k)?.linha ?? 1, mensagem: textoDoNomeNaLinha(naLinha), solucao: 'Troque o nome na coluna FUNÇÃO por um que não exista na mesma linha da árvore.' });
+          }
+        }
+      }
+      if (barrada) continue;
       for (const v of paraGravar) {
         for (const f of v.composicao) {
           const k = normalizar(f.funcao);
@@ -276,6 +302,7 @@ export const importadorGuarnicoes: Importador<Plano> = {
       plano.guarnicoes.push({ nome: g.nome, existenteId: ex?.id ?? null, versoes: paraGravar });
     }
 
+    problemas.sort((a, b) => a.linha - b.linha);
     if (plano.funcoesNovas.length) avisos.push(`Funções novas: ${plano.funcoesNovas.join(', ')}.`);
     avisos.push(...zerados);
     return { previa: { novos, alterados, iguais, problemas, avisos }, plano };

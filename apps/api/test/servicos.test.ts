@@ -5,6 +5,7 @@ import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 let api: ApiDeTeste;
 let outraSecao: string;
+let terceiraSecao: string;
 const secao = () => `/api/unidades/${api.ids.secao}`;
 const dados = (nome: string, extra: Record<string, unknown> = {}) => ({ nome, tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', ...extra });
 
@@ -19,6 +20,7 @@ async function turno(servicoId: string, letra: string, inicio: string, fim: stri
 
 beforeAll(async () => {
   api = await montarApi();
+  terceiraSecao = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '3ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id; // o nome é único na linha (6.306): o Saldo deste teste fica fora da linha da 1ª SB
   outraSecao = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id; // a 2ª SB da carga base (a sigla não se repete entre irmãs)
 });
 afterAll(async () => {
@@ -267,8 +269,8 @@ describe('a opção "Considera o voluntariado" (6.174)', () => {
     expect(((await (await api.pedir('escalante', 'GET', `/api/servicos/${s.id}`)).json()) as Servico).consideraVoluntariado).toBe(true);
   });
 
-  it('o serviço fixo também escolhe: o Saldo (ordinário), na unidade do GB, liga a opção, e o nome e o tipo seguem fixos', async () => {
-    const criado = await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/servicos`, dados('Saldo'));
+  it('o serviço fixo também escolhe: o Saldo (ordinário), numa seção irmã, liga a opção, e o nome e o tipo seguem fixos', async () => {
+    const criado = await api.pedir('admin', 'POST', `/api/unidades/${terceiraSecao}/servicos`, dados('Saldo'));
     expect(criado.status).toBe(201);
     const saldo = (await criado.json()) as Servico;
     expect(saldo.consideraVoluntariado).toBe(false);

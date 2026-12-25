@@ -7,7 +7,7 @@ import { argumentosDoLevantamento, gravarLevantamento, SAIDA_PADRAO } from '../s
 import { emLeitura, levantarHeranca, levantarEmLeitura, type Levantamento } from '../src/heranca/levantamento.ts';
 import { relatorioDoLevantamento, TABELA } from '../src/heranca/relatorio.ts';
 import { bancoComEspelho } from './apoio-api.ts';
-import { bancoDeTeste, inserir } from './banco-teste.ts';
+import { bancoDeTeste, desligarNomeUnicoNaLinha, inserir } from './banco-teste.ts';
 
 // 6.299 (etapa 0 da herança): o levantamento só de leitura. Árvore fictícia: CBMPE > 2º GB > 1ª SB e 2ª SB (a carga base). Nomes e matrículas fictícios (100xxxx).
 let banco: Banco;
@@ -208,6 +208,8 @@ describe('o espelho do Laboratório', () => {
   it('com o esquema pelo parâmetro, o levantamento lê o espelho e não o real', async () => {
     const dois = await bancoComEspelho();
     try {
+      // 6.306: o espelho semeado aqui repete nomes na linha (o modelo antigo), e a regra do banco recusaria
+      await desligarNomeUnicoNaLinha(dois, 'laboratorio');
       const unidade = (await dois.query<{ id: string }>('select id from laboratorio.unidade where mae_id is not null limit 1')).rows[0]!.id;
       await dois.query("insert into laboratorio.servico (unidade_id, nome, tipo, cor) values ($1, 'Espelho', 'diaria', '#2F8F5B'), ($1, 'espelho ', 'diaria', '#2F8F5B')", [unidade]);
       const doEspelho = await levantarEmLeitura(dois, 'laboratorio');

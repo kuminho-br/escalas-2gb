@@ -61,7 +61,7 @@ describe('6.98.6: adaptar', () => {
   let funcao: string;
 
   beforeAll(async () => {
-    origem = await servico(api.ids.gb, 'Pronto', 'ordinario');
+    origem = await servico(api.ids.gb, 'Rotina AD', 'ordinario');
     await turno(origem, 'A', '07:00', '19:00');
     await turno(origem, 'B', '19:00', '07:00');
     funcao = await criar(`/api/unidades/${api.ids.gb}/funcoes`, { nome: 'Combatente AD' });
@@ -74,7 +74,7 @@ describe('6.98.6: adaptar', () => {
 
   it('o auxiliar da 1ª SB adapta o serviço do GB: cópia própria com os turnos, o elo e o mês; o do GB não muda', async () => {
     const copia = await adaptado('servicos', origem);
-    expect((await linha('select unidade_id, nome, adapta_id, to_char(adaptacao_desde, \'YYYY-MM\') as desde, adaptacao_ate, ativo, fixo from servico where id = $1', [copia]))[0]).toMatchObject({ unidade_id: api.ids.secao, nome: 'Pronto', adapta_id: origem, desde: prox, adaptacao_ate: null, ativo: true, fixo: true });
+    expect((await linha('select unidade_id, nome, adapta_id, to_char(adaptacao_desde, \'YYYY-MM\') as desde, adaptacao_ate, ativo, fixo from servico where id = $1', [copia]))[0]).toMatchObject({ unidade_id: api.ids.secao, nome: 'Rotina AD 1ª SB / 2º GB', adapta_id: origem, desde: prox, adaptacao_ate: null, ativo: true, fixo: false });
     expect(await turnosDe(copia)).toEqual(await turnosDe(origem));
     expect((await linha('select unidade_id, adapta_id from servico where id = $1', [origem]))[0]).toEqual({ unidade_id: api.ids.gb, adapta_id: null });
   });
@@ -174,12 +174,23 @@ describe('6.98.6: adaptar', () => {
     await soltarTudo();
   });
 
-  it('o nome repetido na unidade é recusado, e com outro nome a adaptação sai', async () => {
+  it('o nome repetido é recusado, na unidade e na linha da árvore, e com outro nome a adaptação sai', async () => {
     const s = await servico(api.ids.gb, 'Repetido AD');
-    await servico(api.ids.secao, 'repetido ad');
-    const r = await adaptar('servicos', s);
-    expect([r.status, await erro(r)]).toEqual([409, 'Já existe um cadastro com esse nome.']);
+    // a origem está sempre na mesma linha: o nome dela não serve à cópia
+    const daLinha = await adaptar('servicos', s, { nome: 'repetido ad ' });
+    expect(daLinha.status).toBe(409);
+    expect(await erro(daLinha)).toMatch(/^Já existe "Repetido AD" em .+, na mesma linha da árvore\. Escolha outro nome\.$/);
+    // o nome de outro serviço da própria unidade
+    await servico(api.ids.secao, 'Da SB AD');
+    const daUnidade = await adaptar('servicos', s, { nome: 'DA SB AD' });
+    expect([daUnidade.status, await erro(daUnidade)]).toEqual([409, 'Já existe um cadastro com esse nome.']);
     expect((await adaptar('servicos', s, { nome: 'Repetido da SB' })).status).toBe(201);
+  });
+
+  it('sem nome, a cópia leva o da origem mais o rótulo da lotação da unidade (o nome é único na linha, 6.306)', async () => {
+    const s = await servico(api.ids.gb, 'Sem nome AD');
+    const copia = await adaptado('servicos', s);
+    expect((await linha<{ nome: string }>('select nome from servico where id = $1', [copia]))[0]!.nome).toBe('Sem nome AD 1ª SB / 2º GB');
   });
 });
 
@@ -288,10 +299,11 @@ describe('6.98.6: a lista de escalas do mês e o serviço fixo', () => {
     expect((await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/escalas?mes=x`)).status).toBe(400);
   });
 
-  it('o serviço fixo se adapta com o mesmo nome; outro nome é recusado', async () => {
+  it('o serviço fixo não se adapta (a 6.307.3 tira o fixo)', async () => {
     const saldo = await servico(api.ids.gb, 'Saldo', 'ordinario');
-    const outro = await adaptar('servicos', saldo, { nome: 'Saldo da SB' });
-    expect([outro.status, await erro(outro)]).toEqual([400, 'O serviço Saldo é fixo: a adaptação leva o mesmo nome.']);
-    expect((await adaptar('servicos', saldo, { nome: 'saldo' })).status).toBe(201);
+    for (const corpo of [{}, { nome: 'Saldo da SB' }, { nome: 'saldo' }]) {
+      const r = await adaptar('servicos', saldo, corpo);
+      expect([r.status, await erro(r)], JSON.stringify(corpo)).toEqual([409, 'O serviço "Saldo" é fixo e não pode ser adaptado.']);
+    }
   });
 });

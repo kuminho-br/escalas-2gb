@@ -11,11 +11,20 @@ export const migrarReal = (banco: Banco, pasta = PASTA_MIGRACOES) => migrar(banc
  */
 export const publicarOsModulosDosTestes = (c: Consulta) => c.exec("insert into modulo_situacao (modulo, situacao) values ('instrucoes', 'publicado'), ('ocorrencias', 'publicado') on conflict (modulo) do nothing");
 
+const COM_NOME_UNICO_NA_LINHA = ['servico', 'escala', 'guarnicao', 'funcao', 'equipe'];
+/**
+ * 6.306: a regra do banco `nome_unico_na_linha` (migração 0130) vale em toda gravação, e os cenários dos testes semeiam o modelo antigo, com o mesmo nome (o Pronto, o Saldo, o JES) em várias
+ * unidades da mesma linha. Os bancos de teste a nascem DESLIGADA; o teste que prova a regra a liga (`ligarNomeUnicoNaLinha`). A conferência das rotas e da importação não depende dela.
+ */
+export const desligarNomeUnicoNaLinha = (c: Consulta, esquema = 'public') => c.exec(COM_NOME_UNICO_NA_LINHA.map((t) => `alter table ${esquema}.${t} disable trigger nome_unico_na_linha`).join('; '));
+export const ligarNomeUnicoNaLinha = (c: Consulta, esquema = 'public') => c.exec(COM_NOME_UNICO_NA_LINHA.map((t) => `alter table ${esquema}.${t} enable trigger nome_unico_na_linha`).join('; '));
+
 /** Banco novo em memória, com todas as migrações aplicadas no real (sem o espelho, que dobraria o tempo de cada banco; os testes do espelho o pedem à parte). */
 export async function bancoDeTeste(): Promise<Banco> {
   const banco = await bancoPglite();
   await migrar(banco, PASTA_MIGRACOES, { espelho: false });
   await publicarOsModulosDosTestes(banco);
+  await desligarNomeUnicoNaLinha(banco);
   return banco;
 }
 

@@ -12,6 +12,8 @@ import { exigirItemSemTrava, exigirSemTrava, podeTravar, travaDoItem, travarSeOT
 import { ASSUNTO_DO_HERDAVEL, COLUNAS_DA_ADAPTACAO, marcasDaAdaptacao, type Herdavel, type LinhaDaAdaptacao } from './heranca.ts';
 import { CAMINHO, MSG_NAO_E_ADAPTACAO, NAO_ENCONTRADO, ultimoMesLancado } from './itens-adaptaveis.ts';
 import { mudancaNaFicha } from './mudanca.ts';
+import { nomeNaLinha, recusaDoNomeNaLinha } from './nome-na-linha.ts';
+import { rotuloDaLotacao } from './rotulo-da-lotacao.ts';
 import { marcaDosBlocosSql } from '../voluntariado/marca-dos-blocos.ts';
 
 type Ctx = Context<AmbienteApi>;
@@ -179,11 +181,15 @@ export function rotasAdaptacao(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
         if (!emVigor) return c.json({ erro: `Esta guarnição não tem versão em vigor em ${mesPorExtenso(desde)}.` }, 400);
       }
       const daOrigem = (await dep.banco.query<{ nome: string }>(`select nome from ${tipo} where id = $1`, [id])).rows[0]!.nome;
-      const nome = corpo.dados.nome ?? daOrigem;
-      // o sistema reconhece o serviço fixo pelo nome: a cópia dele não muda de nome
-      if (tipo === 'servico' && tipoDoServicoFixo(daOrigem) && normalizar(nome) !== normalizar(daOrigem)) return c.json({ erro: `O serviço ${daOrigem} é fixo: a adaptação leva o mesmo nome.` }, 400);
+      // 6.306: o serviço fixo é reconhecido pelo nome e a cópia dele ficaria com outro; até a 6.307.3 tirar o fixo, não se adapta
+      if (tipo === 'servico' && tipoDoServicoFixo(daOrigem)) return c.json({ erro: `O serviço "${daOrigem}" é fixo e não pode ser adaptado.` }, 409);
+      // 6.306: o nome é único na linha da árvore, e a origem está sempre nela: sem nome no corpo, a cópia leva o da origem mais o rótulo da lotação da unidade ("Ordinário 1ª SB / 2º GB")
+      const rotulo = (await rotuloDaLotacao(dep.banco, [unidadeId], hojeRecife())).get(unidadeId);
+      const nome = corpo.dados.nome ?? (rotulo ? `${daOrigem} ${rotulo}` : daOrigem);
       const daUnidade = (await dep.banco.query<{ nome: string }>(`select nome from ${tipo} where unidade_id = $1`, [unidadeId])).rows;
       if (daUnidade.some((x) => normalizar(x.nome) === normalizar(nome))) return c.json({ erro: MSG_NOME_REPETIDO }, 409);
+      const naLinha = await nomeNaLinha(dep.banco, tipo, unidadeId, nome);
+      if (naLinha) return recusaDoNomeNaLinha(c, naLinha);
       try {
         const copia = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
           const novo = await copiar(tx, tipo, id, unidadeId, desde, nome);

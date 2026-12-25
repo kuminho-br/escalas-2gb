@@ -27,6 +27,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { mesPassado, versoesDasGuarnicoes, type MemoDoPedido } from './guarnicoes.ts';
 import { faixasDosTurnos } from './escalas-regras.ts';
 import { versaoNoMes } from './guarnicoes-regras.ts';
+import { nomeNaLinha, nomeNaLinhaAoRenomear, recusaDoNomeNaLinha } from './nome-na-linha.ts';
 import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
 import { adaptacaoNaFicha } from './adaptacao.ts';
 import { registrarMudanca } from './mudanca.ts';
@@ -262,6 +263,8 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const nome = corpo.dados.nome;
     const igual = await escalaComNome(dep.banco, u, nome);
     if (igual) return c.json({ erro: `Já existe a escala "${igual}".` }, 409);
+    const naLinha = await nomeNaLinha(dep.banco, 'escala', u, nome);
+    if (naLinha) return recusaDoNomeNaLinha(c, naLinha);
     try {
       const e = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         const id = (
@@ -302,6 +305,8 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const d = corpo.dados;
     const igual = await escalaComNome(dep.banco, acesso.unidadeId, d.nome, id);
     if (igual) return c.json({ erro: `Já existe a escala "${igual}".` }, 409);
+    const naLinha = await nomeNaLinhaAoRenomear(dep.banco, 'escala', id, acesso.unidadeId, d.nome);
+    if (naLinha) return recusaDoNomeNaLinha(c, naLinha);
     // 6.161.1: quem assina é qualquer militar da lista (o oficial pode ser de uma unidade de cima)
     if (d.assinanteId && !(await dep.banco.query('select 1 from militar where id = $1', [d.assinanteId])).rows.length) {
       return c.json({ erro: 'Escolha um militar da lista.', campos: { assinanteId: 'Escolha um militar da lista.' } }, 400);

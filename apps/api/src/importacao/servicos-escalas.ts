@@ -21,6 +21,7 @@ import { faixasDosTurnos } from '../cadastros/escalas-regras.ts';
 import { gravarServicosDaEscala, gravarVinculos, mensagemServicoComAlocacao } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
+import { nomesNaLinha, textoDoNomeNaLinha } from '../cadastros/nome-na-linha.ts';
 import { coluna, lerMes, type Aba } from './planilha.ts';
 import type { ColunaModelo, Contexto, Importador } from './tipos.ts';
 
@@ -151,7 +152,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
     if (problemas.length) return { previa: { novos, alterados, iguais, problemas, avisos }, plano };
 
     // ---------- TURNOS ----------
-    type ServicoLido = { nome: string; tipoTexto: string; origem: string; temOrigem: boolean; turnos: Map<LetraTurno, { inicio: string; fim: string; linha: number }> };
+    type ServicoLido = { nome: string; linha: number; tipoTexto: string; origem: string; temOrigem: boolean; turnos: Map<LetraTurno, { inicio: string; fim: string; linha: number }> };
     const lidos = new Map<string, ServicoLido>();
     for (const l of aT.linhas) {
       const nome = pega(l.celulas, cT.servico);
@@ -183,7 +184,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
       }
       // o serviço só entra com pelo menos uma linha válida: linha com problema não cria nada
       const k = normalizar(nome);
-      const s = lidos.get(k) ?? { nome, tipoTexto: '', origem: '', temOrigem: cT.origem >= 0, turnos: new Map() };
+      const s = lidos.get(k) ?? { nome, linha: l.linha, tipoTexto: '', origem: '', temOrigem: cT.origem >= 0, turnos: new Map() };
       lidos.set(k, s);
       for (const [campo, rotulo, valor] of [['tipoTexto', 'TIPO DE SERVIÇO', pega(l.celulas, cT.tipo)], ['origem', 'ORIGEM', origemDaLinha]] as const) {
         if (!valor) continue;
@@ -219,6 +220,10 @@ export const importadorServicosEscalas: Importador<Plano> = {
       turnosDoServico.set(normalizar(s.nome), new Map(turnosSistema.filter((t) => t.servico_id === s.id).map((t) => [t.letra, { inicio: t.inicio, fim: t.fim }] as const)));
     }
 
+    // 6.306: os nomes novos contra a linha da árvore, numa consulta só
+    const novosNaLinha = await nomesNaLinha(tx, 'servico', unidadeId, [...lidos].filter(([k]) => !sistemaPorChave.has(k)).map(([, s]) => s.nome));
+    /** os serviços novos que ficaram de fora por repetir o nome na linha: a escala que os pede também não entra */
+    const servicosBarrados = new Set<string>();
     for (const [chave, s] of lidos) {
       const ex = sistemaPorChave.get(chave);
       const doTexto = s.tipoTexto ? TIPO_POR_TERMO[normalizar(s.tipoTexto)] : undefined;
@@ -252,6 +257,13 @@ export const importadorServicosEscalas: Importador<Plano> = {
         }
       }
       if (!ex) {
+        // 6.306: o nome novo não pode existir na linha da árvore (a unidade, as de cima e as de baixo): é problema na linha, e nada é gravado
+        const naLinha = novosNaLinha.get(s.nome);
+        if (naLinha) {
+          servicosBarrados.add(chave);
+          problemas.push({ aba: ABA_T, linha: s.linha, mensagem: textoDoNomeNaLinha(naLinha), solucao: 'Troque o nome na coluna SERVIÇO por um que não exista na mesma linha da árvore.' });
+          continue;
+        }
         const tipo = doTexto ?? tipoFixo ?? doNome ?? 'diaria';
         if (s.tipoTexto && !doTexto) avisos.push(`Serviço ${s.nome}: TIPO DE SERVIÇO "${s.tipoTexto}" não reconhecido; vale ${NOME_TIPO[tipo]}.`);
         else if (!doTexto && !doNome) avisos.push(`Confira o tipo do serviço ${s.nome}: entrou como diária.`);
@@ -349,9 +361,10 @@ export const importadorServicosEscalas: Importador<Plano> = {
     const servicosDaEscala = new Map<string, string[]>();
     for (const e of escalasSistema) servicosDaEscala.set(normalizar(e.nome), servicosDasEscalas.filter((x) => x.escala_id === e.id).map((x) => normalizar(x.nome)));
 
+    const escalasNovasNaLinha = await nomesNaLinha(tx, 'escala', unidadeId, [...grupos].filter(([k]) => !escalaSistemaPorChave.has(k)).map(([, g]) => g.nome));
     for (const [chave, g] of grupos) {
       const pedidos = g.pedidos.length ? g.pedidos : [g.nome];
-      const faltando = pedidos.filter((p) => !nomeDoServico.has(normalizar(p)));
+      const faltando = pedidos.filter((p) => !nomeDoServico.has(normalizar(p)) || servicosBarrados.has(normalizar(p)));
       if (faltando.length) {
         descartadas.add(chave);
         problemas.push({
@@ -372,6 +385,12 @@ export const importadorServicosEscalas: Importador<Plano> = {
       const titulo = g.titulo || tituloPadraoEscala(g.nome);
       const ex = escalaSistemaPorChave.get(chave);
       if (!ex) {
+        const naLinha = escalasNovasNaLinha.get(g.nome);
+        if (naLinha) {
+          descartadas.add(chave);
+          problemas.push({ aba: ABA_E, linha: g.linha, mensagem: textoDoNomeNaLinha(naLinha), solucao: 'Troque o nome na coluna ESCALA por um que não exista na mesma linha da árvore.' });
+          continue;
+        }
         servicosDaEscala.set(chave, servicos);
         novos.push({ chave: `Escala ${g.nome}`, descricao: `${g.nome} (${servicos.map((s) => nomeDoServico.get(s)).join(', ')})` });
         plano.escalas.push({ chave, nome: g.nome, existenteId: null, titulo, militaresDoc, diasDoc, mudarDados: true, servicos });

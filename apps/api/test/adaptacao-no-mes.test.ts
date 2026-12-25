@@ -57,7 +57,13 @@ beforeAll(async () => {
   await pedir('PUT', `/api/escalas/${escala}/vinculos/${atual}`, { itens: [{ guarnicaoId: abt, inicio: '07:00', fim: '19:00' }] });
 
   // a 1ª SB adapta os três a partir do mês seguinte; o Pronto dela passa o turno A para 08–20
-  prontoSb = (await pedir<{ id: string }>('POST', `/api/servicos/${pronto}/adaptar`, { unidadeId: api.ids.secao, desde: prox })).id;
+  // 6.306: o serviço fixo (o Pronto) não se adapta mais pela rota, e a cópia ficaria com outro nome; a adaptação de antes, com o nome dele, é semeada direto, como a de uma base antiga (o assunto aqui é a leitura do mês)
+  prontoSb = (await linha<{ id: string }>(
+    `insert into servico (unidade_id, nome, tipo, operacao, rotulo_impressao, cor, ativo, tira_do_expediente, sem_escala, considera_voluntariado, ese_categoria_id, quem_tira, adapta_id, adaptacao_desde)
+     select $2, nome, tipo, operacao, rotulo_impressao, cor, true, tira_do_expediente, sem_escala, considera_voluntariado, ese_categoria_id, quem_tira, id, $3::date from servico where id = $1 returning id`,
+    [pronto, api.ids.secao, `${prox}-01`],
+  ))[0]!.id;
+  await api.banco.query('insert into turno (servico_id, letra, inicio, fim, ese_turno_id) select $2, letra, inicio, fim, ese_turno_id from turno where servico_id = $1', [pronto, prontoSb]);
   await pedir('PATCH', `/api/turnos/${await turnoDe(prontoSb, 'A')}`, { letra: 'A', inicio: '08:00', fim: '20:00' });
   biomaSb = (await pedir<{ id: string }>('POST', `/api/servicos/${bioma}/adaptar`, { unidadeId: api.ids.secao, desde: prox })).id;
   abtSb = (await pedir<{ id: string }>('POST', `/api/guarnicoes/${abt}/adaptar`, { unidadeId: api.ids.secao, desde: prox, nome: 'ABT da SB' })).id;

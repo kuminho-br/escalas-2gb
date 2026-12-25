@@ -37,9 +37,9 @@ describe('adaptar um cadastro herdado (6.98.6)', () => {
     expect(meses.options).toHaveLength(12);
     expect(meses.value).toBe(PROX);
     expect(meses.options[0]!.textContent).toBe(mesPorExtenso(MES));
-    expect(within(janela).getByLabelText('Nome')).toHaveValue('Pronto');
+    expect(within(janela).getByLabelText('Nome')).toHaveValue('Pronto 1ª SB');
     await userEvent.click(within(janela).getByRole('button', { name: 'Adaptar' }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/servicos/s9/adaptar')).toEqual({ unidadeId: 'u-1sb', desde: PROX, nome: 'Pronto' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/servicos/s9/adaptar')).toEqual({ unidadeId: 'u-1sb', desde: PROX, nome: 'Pronto 1ª SB' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/servicos/c1'));
   });
 
@@ -70,13 +70,11 @@ describe('adaptar um cadastro herdado (6.98.6)', () => {
 });
 
 describe('o serviço fixo (6.98.6)', () => {
-  it('o diálogo não deixa mudar o nome', async () => {
+  it('não oferece adaptar (o nome é único na linha e a cópia do fixo ficaria com outro; 6.306)', async () => {
     api({ 'GET /api/servicos/s9': { status: 200, corpo: { ...HERDADO, fixo: true } } });
     abrir('/servicos/s9');
-    await userEvent.click(await adaptarBotao());
-    const janela = await screen.findByRole('dialog', { name: 'Adaptar para 1ª SB' });
-    expect(within(janela).getByLabelText('Nome')).toBeDisabled();
-    expect(within(janela).getByText('Serviço fixo do sistema: a cópia leva o mesmo nome.')).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Pronto' });
+    expect(screen.queryByRole('button', { name: /^Adaptar para/ })).toBeNull();
   });
 });
 

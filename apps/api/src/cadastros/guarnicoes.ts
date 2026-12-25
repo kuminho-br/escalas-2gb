@@ -28,6 +28,7 @@ import { desativadaAPartirDe, versaoNoMes } from './guarnicoes-regras.ts';
 import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
 import { adaptacaoNaFicha } from './adaptacao.ts';
 import { registrarMudanca } from './mudanca.ts';
+import { nomeNaLinha, nomeNaLinhaAoRenomear, recusaDoNomeNaLinha } from './nome-na-linha.ts';
 
 type Ctx = Context<AmbienteApi>;
 const MSG_NOME = { '23505': 'Já existe uma guarnição com esse nome.' };
@@ -209,6 +210,9 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (!corpo.ok) return corpo.resposta;
     const igual = (await funcoesVisiveis(dep.banco, u)).find((f) => f.chave === normalizar(corpo.dados.nome));
     if (igual) return c.json({ erro: `Já existe a função "${igual.nome}" (${igual.unidadeSigla}).` }, 409);
+    // 6.306: o catálogo só olha para cima; a mesma linha inclui as unidades de baixo
+    const naLinha = await nomeNaLinha(dep.banco, 'funcao', u, corpo.dados.nome);
+    if (naLinha) return recusaDoNomeNaLinha(c, naLinha);
     try {
       const funcao = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         const id = (await tx.query<{ id: string }>('insert into funcao (unidade_id, nome) values ($1, $2) returning id', [u, corpo.dados.nome])).rows[0]!.id;
@@ -236,6 +240,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     // mudar só a caixa ou o acento do próprio nome é permitido
     const igual = visiveis.find((f) => f.id !== id && f.chave === normalizar(corpo.dados.nome));
     if (igual) return c.json({ erro: `Já existe a função "${igual.nome}" (${igual.unidadeSigla}).` }, 409);
+    const naLinha = await nomeNaLinhaAoRenomear(dep.banco, 'funcao', id, unidadeId, corpo.dados.nome);
+    if (naLinha) return recusaDoNomeNaLinha(c, naLinha);
     const atual = visiveis.find((f) => f.id === id)!;
     const { nome, despachaOcorrencias, chefeDaGuarnicao } = corpo.dados;
     // a marca que dá o despacho abre as ocorrências do grupamento (com o estado das vítimas) a quem for escalado na função: é do gestor, como a lista de habilitados (6.210.1)
@@ -306,6 +312,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const campos = await funcoesForaDoCatalogo(dep.banco, u, d.versao, 'versao.');
     if (Object.keys(campos).length) return c.json({ erro: 'Confira os campos destacados.', campos }, 400);
     if (await nomeJaUsado(dep.banco, u, d.nome)) return c.json({ erro: MSG_NOME['23505'] }, 409);
+    const naLinha = await nomeNaLinha(dep.banco, 'guarnicao', u, d.nome);
+    if (naLinha) return recusaDoNomeNaLinha(c, naLinha);
     try {
       const ficha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         const id = (
@@ -344,6 +352,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const d = corpo.dados;
     const atual = (await dep.banco.query<{ nome: string }>('select nome from guarnicao where id = $1', [id])).rows[0]!;
     if (d.nome && (await nomeJaUsado(dep.banco, acesso.unidadeId, d.nome, id))) return c.json({ erro: MSG_NOME['23505'] }, 409);
+    const naLinha = d.nome ? await nomeNaLinhaAoRenomear(dep.banco, 'guarnicao', id, acesso.unidadeId, d.nome) : null;
+    if (naLinha) return recusaDoNomeNaLinha(c, naLinha);
     try {
       const ficha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await tx.query('update guarnicao set nome = $2 where id = $1', [id, d.nome ?? atual.nome]);
