@@ -1,6 +1,6 @@
 # Vídeo: afastamentos do militar
 
-Vídeo do módulo Escalas, para o Acervo das Instruções. O roteiro de partida, com sete cenas e as falas, é da UNIVERSIDADE (24/12/2026); o usuário corrigiu as versões 1, 2 e 3 no mesmo dia, e este documento descreve a versão 4. Esta pasta guarda o que grava o vídeo. O arquivo do vídeo fica fora do repositório.
+Vídeo do módulo Escalas, para o Acervo das Instruções. O roteiro de partida, com sete cenas e as falas, é da UNIVERSIDADE (24/12/2026); o usuário corrigiu as versões 1, 2 e 3 no mesmo dia, e este documento descreve a versão 4, que ele aprovou em 25/12/2026. Esta pasta guarda o que grava o vídeo. O arquivo do vídeo fica fora do repositório.
 
 ## O que o usuário decidiu (24/12/2026)
 
