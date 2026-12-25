@@ -1,5 +1,7 @@
 # 6.268: o acúmulo e o turno da noite na exportação para o ESE
 
+> **Substituído pelas [6.268.1](2026-12-25-fase6-268-1-ese-por-unidade.md) e [6.268.2](2026-12-25-fase6-268-2-ese-acumulo.md)** (decisões do usuário de 25/12/2026, item 267 da VALIDAÇÃO): o acúmulo vai ao ESE como combinação ou na exportação acumulada, não só na função principal. A parte da noite (texto da RN-173) entrou na 6.268.1.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (frontend-design:frontend-design para a linha da tela) to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** a conferência da exportação para o ESE deixa de contar o acúmulo como "fica de fora" e diz que ele "vai só na função principal". A RN-173 tira o "provisório" do turno da noite (vai no dia em que começa) e do acúmulo.

@@ -247,7 +247,9 @@
 | [2026-12-18-fase6-265-quem-tira.md](2026-12-18-fase6-265-quem-tira.md) | 6.265: "Quem tira" no cadastro do serviço: cada jornada só tira os seus serviços | PLANEJAMENTO | em produção (#793, migração 0119) |
 | [2026-12-18-fase6-266-motoristas-do-dia.md](2026-12-18-fase6-266-motoristas-do-dia.md) | 6.266: "Motoristas do dia" no fim do Efetivo do dia (página e PDF) | PLANEJAMENTO | em produção (#799) |
 | [2026-12-18-fase6-267-arrastar-bloco-emendado.md](2026-12-18-fase6-267-arrastar-bloco-emendado.md) | 6.267: Efetivo por dia: arrastar quem emenda turnos para outra vaga, com o bloco inteiro | PLANEJAMENTO | em produção (#796) |
-| [2026-12-18-fase6-268-ese-acumulo-e-noite.md](2026-12-18-fase6-268-ese-acumulo-e-noite.md) | 6.268: o acúmulo e o turno da noite na exportação para o ESE | PLANEJAMENTO | planejado |
+| [2026-12-18-fase6-268-ese-acumulo-e-noite.md](2026-12-18-fase6-268-ese-acumulo-e-noite.md) | 6.268: o acúmulo e o turno da noite na exportação para o ESE | PLANEJAMENTO | substituído pelas 6.268.1 e 6.268.2 |
+| [2026-12-25-fase6-268-1-ese-por-unidade.md](2026-12-25-fase6-268-1-ese-por-unidade.md) | 6.268.1: o bloco "No ESE" de cada unidade na guarnição, normal e acumulada, com as combinações (migração 0131, antes do deploy) | PLANEJAMENTO | a fazer |
+| [2026-12-25-fase6-268-2-ese-acumulo.md](2026-12-25-fase6-268-2-ese-acumulo.md) | 6.268.2: a exportação para o ESE com o acúmulo de funções e de guarnições (sem migração) | PLANEJAMENTO | a fazer |
 | [2026-12-18-fase6-269-pdf-coluna-guarnicao.md](2026-12-18-fase6-269-pdf-coluna-guarnicao.md) | 6.269: a coluna Guarnição no PDF da escala do mês | PLANEJAMENTO | em produção (#789) |
 | [2026-12-18-fase6-270-instrucoes-fotos-e-registro.md](2026-12-18-fase6-270-instrucoes-fotos-e-registro.md) | 6.270: Instruções, as fotos guardadas e o registro do dia no Painel (itens 206 e 207) | PLANEJAMENTO | em produção (#790) |
 | [2026-12-18-fase6-271-quiz-quem-conduziu.md](2026-12-18-fase6-271-quiz-quem-conduziu.md) | 6.271: Quiz, quem já conduziu uma sala do baralho não compete (item 205) | PLANEJAMENTO | em produção (#792) |
