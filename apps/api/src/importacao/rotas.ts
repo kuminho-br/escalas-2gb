@@ -120,6 +120,8 @@ export function rotasImportacao(dep: { banco: Banco; auth: Auth }, importadores:
       if ((e as { code?: string } | null)?.code === '23505') {
         return c.json({ erro: 'Outra gravação aconteceu ao mesmo tempo. Envie o arquivo de novo para ver a prévia atualizada.' }, 409);
       }
+      // 6.306: o nome repetido na linha da árvore que a prévia não viu (outra gravação ao mesmo tempo) é recusado pelo banco: a transação voltou inteira
+      if ((e as { code?: string } | null)?.code === 'P0001') return c.json({ erro: `${(e as Error).message} Nada foi gravado.` }, 409);
       console.error(e);
       return c.json({ erro: 'Não foi possível gravar a importação. Nada foi gravado. Tente de novo em alguns minutos.' }, 500);
     }
