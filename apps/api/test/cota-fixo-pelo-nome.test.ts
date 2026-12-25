@@ -29,8 +29,9 @@ async function criarMilitar(nome: string, unidadeId: string, matricula: string) 
   await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: unidadeId, jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
 }
 const servicoDe = async (unidade: string) => {
-  const id = ((await (await api.pedir('admin', 'POST', `${daUnidade(unidade)}/servicos`, { nome: 'JES', tipo: 'pjes', operacao: null, rotuloImpressao: null, cor: '#6E56A8' })).json()) as { id: string }).id;
-  const t = (await (await api.pedir('admin', 'POST', `/api/servicos/${id}/turnos`, { letra: 'A', inicio: '08:00', fim: '20:00' })).json()).turnos[0].id as string;
+  // 6.306: o JES repetido nas unidades da mesma linha (o modelo antigo, que a cota reconhece pelo nome) não se cria mais pela rota: é semeado direto, como numa base antiga
+  const id = await inserir(api.banco, 'servico', { unidade_id: unidade, nome: 'JES', tipo: 'pjes', cor: '#6E56A8' });
+  const t = await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio: '08:00', fim: '20:00' });
   return [id, t] as const;
 };
 const cota = (unidade: string, mes: string, servicoId: string, quantidade: number, extra: Record<string, unknown> = {}) =>

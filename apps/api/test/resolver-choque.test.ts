@@ -3,7 +3,7 @@ import { diaDaSemana, diasDoMes } from 'dominio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
-import { montarApi, type ApiDeTeste, quemTiraDoFixo } from './apoio-api.ts';
+import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // 6.38, Task 5: resolver o choque ao escalar ("tirar de lá e escalar aqui"). Cenário fictício (D7): a 1ª SB (escalante), o 2º GB acima dela (gestor do GB)
 // e a 2ª SB ao lado. Cada serviço tem um turno A: Pronto 08h–20h, JES 09h–17h e Saldo 08h–20h.
@@ -34,8 +34,9 @@ async function montar(unidadeId: string, nome: string, servicosDaEscala: string[
     const ja = (await api.banco.query<{ id: string }>('select id from servico where unidade_id = $1 and nome = $2', [unidadeId, n])).rows[0];
     let id = ja?.id;
     if (!id) {
-      id = ((await (await api.pedir('admin', 'POST', `/api/unidades/${unidadeId}/servicos`, { nome: n, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', ...quemTiraDoFixo(n) })).json()) as { id: string }).id;
-      await api.pedir('admin', 'POST', `/api/servicos/${id}/turnos`, { letra: 'A', inicio, fim });
+      // 6.306: o mesmo serviço fixo em unidades da mesma linha (o modelo antigo) não se cria mais pela rota: é semeado direto
+      id = await inserir(api.banco, 'servico', { unidade_id: unidadeId, nome: n, tipo, cor: '#2F8F5B' });
+      await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio, fim });
     }
     servico[n] = id;
     turno[n] = (await api.banco.query<{ id: string }>('select id from turno where servico_id = $1 and letra = $2', [id, 'A'])).rows[0]!.id;

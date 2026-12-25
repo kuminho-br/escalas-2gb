@@ -42,7 +42,9 @@ describe('a criação pela API', () => {
   });
 
   it('a marca explícita vale, mesmo com nome de fixo', async () => {
-    const outra = await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/servicos`, { nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', quemTira: 'ambas' });
+    // o nome é único na linha (6.306): o Pronto da 1ª SB (criado acima) fecha o do GB; a explícita vai para uma seção irmã
+    const terceira = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '3ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+    const outra = await api.pedir('admin', 'POST', `/api/unidades/${terceira}/servicos`, { nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', quemTira: 'ambas' });
     expect(outra.status).toBe(201);
     expect(((await outra.json()) as Servico).quemTira).toBe('ambas');
   });

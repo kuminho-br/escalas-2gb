@@ -11,6 +11,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
 import { adaptacaoNaFicha } from './adaptacao.ts';
 import { registrarMudanca } from './mudanca.ts';
+import { nomeNaLinha, nomeNaLinhaAoRenomear, recusaDoNomeNaLinha } from './nome-na-linha.ts';
 
 type Ctx = Context<AmbienteApi>;
 const ORDEM_LETRAS: LetraTurno[] = ['A', 'B', 'C'];
@@ -120,6 +121,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const d = corpo.dados;
     const igual = await servicoComNome(dep.banco, u, d.nome);
     if (igual) return c.json({ erro: `Já existe o serviço "${igual}".` }, 409);
+    const naLinha = await nomeNaLinha(dep.banco, 'servico', u, d.nome);
+    if (naLinha) return recusaDoNomeNaLinha(c, naLinha);
     const tipoErrado = recusaDoFixoComTipoErrado(c, d.nome, d.tipo);
     if (tipoErrado) return tipoErrado;
     if (d.semEscala && d.tipo !== 'ordinario') return c.json({ erro: MSG_SO_ORDINARIO_SEM_ESCALA }, 400);
@@ -163,6 +166,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const d = corpo.dados;
     const igual = await servicoComNome(dep.banco, acesso.unidadeId, d.nome, id);
     if (igual) return c.json({ erro: `Já existe o serviço "${igual}".` }, 409);
+    const naLinha = await nomeNaLinhaAoRenomear(dep.banco, 'servico', id, acesso.unidadeId, d.nome);
+    if (naLinha) return recusaDoNomeNaLinha(c, naLinha);
     const atual = await carregarServico(dep.banco, id);
     if (atual.fixo && (d.nome !== atual.nome || d.tipo !== atual.tipo)) return c.json({ erro: `O serviço "${atual.nome}" é fixo: o nome e o tipo não mudam.` }, 409);
     const tipoErrado = recusaDoFixoComTipoErrado(c, d.nome, d.tipo);

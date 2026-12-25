@@ -8,7 +8,7 @@ import { foraDaComposicao } from '../src/heranca/fora-da-composicao.ts';
 import { executarFusoes, lerDecisoes, planejarFusoes, type Decisoes, type Plano } from '../src/heranca/fusoes.ts';
 import { relatorioDasFusoes } from '../src/heranca/relatorio-das-fusoes.ts';
 import { bancoComEspelho } from './apoio-api.ts';
-import { bancoDeTeste, inserir } from './banco-teste.ts';
+import { bancoDeTeste, desligarNomeUnicoNaLinha, inserir } from './banco-teste.ts';
 
 // 6.301 (etapas 3 e 4 da herança): o plano das fusões e a execução. Árvore fictícia sobre a carga base: CBMPE (raiz) > 2º GB > 1ª SB, 2ª SB, 3ª SB e 5ª SB; e a DIM, de outro ramo.
 // Nomes e matrículas fictícios (100xxxx).
@@ -529,6 +529,8 @@ describe('fundirNoBanco: o espelho do Laboratório', () => {
   it('esquemaDoEspelho: com --esquema laboratorio a prévia e a gravação mexem só no espelho; o real não muda', async () => {
     const b = await bancoComEspelho();
     bancos.push(b);
+    // 6.306: o espelho semeado aqui repete nomes na linha (o modelo antigo), e a regra do banco recusaria
+    await desligarNomeUnicoNaLinha(b, 'laboratorio');
     // no espelho, o Saldo do CBMPE e uma cópia dele na 1ª SB (a árvore do espelho é a mesma do real)
     const raizEsp = (await b.query<{ id: string }>('select id from laboratorio.unidade where mae_id is null')).rows[0]!.id;
     const sb1Esp = (await b.query<{ id: string }>("select id from laboratorio.unidade where sigla = '1ª SB'")).rows[0]!.id;

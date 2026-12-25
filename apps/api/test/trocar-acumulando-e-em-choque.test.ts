@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { MSG_NAO_CHOCA, MSG_SEM_PODER_LA } from '../src/escala/alocacoes.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
-import { montarApi, type ApiDeTeste, quemTiraDoFixo } from './apoio-api.ts';
+import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // 6.174.1, Tarefa 1: o "Trocar" da Grade com o Acumulando (quem já está noutra vaga do turno acumula a vaga e quem estava sai) e o Em choque (quem tem outro serviço no horário, ou o expediente, é tirado de lá e posto aqui).
 // Cenário fictício (D7): a 1ª SB (o escalante), o 2º GB acima dela e a 2ª SB ao lado. Cada serviço tem um turno A: Pronto 08h–20h, JES 09h–17h e Saldo 08h–20h. A ABT (Chefe 1–1, Combatente 1–2) está na faixa 08h–20h.
@@ -34,8 +34,9 @@ async function montar(unidadeId: string, nome: string, servicosDaEscala: string[
     const ja = (await api.banco.query<{ id: string }>('select id from servico where unidade_id = $1 and nome = $2', [unidadeId, n])).rows[0];
     let id = ja?.id;
     if (!id) {
-      id = ((await (await api.pedir('admin', 'POST', `/api/unidades/${unidadeId}/servicos`, { nome: n, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', ...quemTiraDoFixo(n) })).json()) as { id: string }).id;
-      await api.pedir('admin', 'POST', `/api/servicos/${id}/turnos`, { letra: 'A', inicio, fim });
+      // 6.306: o mesmo serviço fixo em unidades da mesma linha (o modelo antigo) não se cria mais pela rota: é semeado direto
+      id = await inserir(api.banco, 'servico', { unidade_id: unidadeId, nome: n, tipo, cor: '#2F8F5B' });
+      await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio, fim });
     }
     servico[n] = id;
     turno[n] = (await api.banco.query<{ id: string }>('select id from turno where servico_id = $1 and letra = $2', [id, 'A'])).rows[0]!.id;

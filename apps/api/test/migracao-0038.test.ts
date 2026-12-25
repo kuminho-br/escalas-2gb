@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bancoPglite } from '../src/banco/pglite.ts';
 import { PASTA_MIGRACOES } from '../src/banco/migrar.ts';
 import type { Banco } from '../src/banco/banco.ts';
-import { inserir, migrarReal as migrar } from './banco-teste.ts';
+import { desligarNomeUnicoNaLinha, inserir, migrarReal as migrar } from './banco-teste.ts';
 
 // Entrega 6.18: a migração 0038 cria o índice de nome único sem caixa onde não há repetição e não derruba o sistema onde há. Dados fictícios (D7).
 async function migrarAte(banco: Banco, limite: string) {
@@ -33,6 +33,8 @@ beforeAll(async () => {
   // posição 5: a equipe de posição 1 a 4 some na 0054 (o rastreio dela vai para a padrão da corporação); a que sobra fica, desativada, e o índice do nome continua valendo para ela
   await inserir(banco, 'equipe', { unidade_id: u1, nome: 'ALFA', ordem_ciclo: 5 });
   await migrar(banco);
+  // 6.306: o que se prova aqui é o índice da 0038, e a regra da linha (0130) responderia antes dele
+  await desligarNomeUnicoNaLinha(banco);
 });
 afterAll(async () => {
   await banco.fechar?.();
