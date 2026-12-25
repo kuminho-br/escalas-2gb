@@ -2,11 +2,11 @@
 
 Serviços e turnos, funções e guarnições (com versões e composição), as escalas e as metas que dizem quantas vagas cada dia tem; cotas e dias vermelhos; o catálogo do ESE e as equivalências das funções; o serviço que cumpre cada papel (rodízio, administrativo, operacional) por unidade.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0129_exportacao_do_ese_por_intervalo.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0131_ese_por_unidade.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (24):** `servico`, `turno`, `funcao`, `atividade`, `guarnicao`, `guarnicao_versao`, `composicao`, `escala`, `escala_servico`, `escala_vinculo_versao`, `escala_guarnicao`, `meta_padrao_versao`, `meta_padrao_item`, `meta_dia`, `meta_dia_item`, `ordem_escala_versao`, `ordem_escala_item`, `cota`, `cota_dia`, `dia_vermelho`, `ese_item`, `guarnicao_funcao_ese`, `funcao_do_adjunto`, `servico_do_papel`.
+- **Tabelas do bloco (26):** `servico`, `turno`, `funcao`, `atividade`, `guarnicao`, `guarnicao_versao`, `composicao`, `escala`, `escala_servico`, `escala_vinculo_versao`, `escala_guarnicao`, `meta_padrao_versao`, `meta_padrao_item`, `meta_dia`, `meta_dia_item`, `ordem_escala_versao`, `ordem_escala_item`, `cota`, `cota_dia`, `dia_vermelho`, `ese_item`, `guarnicao_funcao_ese`, `guarnicao_ese`, `guarnicao_ese_funcao`, `funcao_do_adjunto`, `servico_do_papel`.
 - **De outros blocos, só como caixa:** `militar`, `unidade`.
-- **Relações:** 44. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 50. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -186,6 +186,20 @@ erDiagram
         uuid funcao_id PK,FK
         uuid ese_funcao_id FK
     }
+    guarnicao_ese {
+        uuid id PK
+        uuid guarnicao_id FK
+        uuid unidade_id FK
+        text modo
+        uuid lancamento_id FK
+    }
+    guarnicao_ese_funcao {
+        uuid id PK
+        uuid guarnicao_ese_id FK
+        uuid funcao_id FK
+        uuid_lista acumuladas
+        uuid ese_funcao_id FK
+    }
     funcao_do_adjunto {
         uuid id UK
         uuid unidade_id PK,FK
@@ -222,6 +236,12 @@ erDiagram
     atividade |o--o{ guarnicao : "atividade_id"
     ese_item |o--o{ guarnicao : "ese_lancamento_id"
     unidade ||--o{ guarnicao : "unidade_id"
+    guarnicao ||--o{ guarnicao_ese : "guarnicao_id"
+    ese_item |o--o{ guarnicao_ese : "lancamento_id"
+    unidade ||--o{ guarnicao_ese : "unidade_id"
+    ese_item ||--o{ guarnicao_ese_funcao : "ese_funcao_id"
+    funcao ||--o{ guarnicao_ese_funcao : "funcao_id"
+    guarnicao_ese ||--o{ guarnicao_ese_funcao : "guarnicao_ese_id"
     ese_item ||--o{ guarnicao_funcao_ese : "ese_funcao_id"
     funcao ||--o{ guarnicao_funcao_ese : "funcao_id"
     guarnicao ||--o{ guarnicao_funcao_ese : "guarnicao_id"

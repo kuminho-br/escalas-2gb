@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 139 tabelas e as 330 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 141 tabelas e as 336 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0129_exportacao_do_ese_por_intervalo.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0131_ese_por_unidade.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -60,6 +60,8 @@ erDiagram
     funcao_padrao_mes
     guarnicao
     guarnicao_baixa
+    guarnicao_ese
+    guarnicao_ese_funcao
     guarnicao_funcao_ese
     guarnicao_versao
     imagem_do_modulo
@@ -272,6 +274,12 @@ erDiagram
     guarnicao ||--o{ guarnicao_baixa : "guarnicao_id"
     usuario |o--o{ guarnicao_baixa : "marcada_por"
     usuario |o--o{ guarnicao_baixa : "voltou_por"
+    guarnicao ||--o{ guarnicao_ese : "guarnicao_id"
+    ese_item |o--o{ guarnicao_ese : "lancamento_id"
+    unidade ||--o{ guarnicao_ese : "unidade_id"
+    ese_item ||--o{ guarnicao_ese_funcao : "ese_funcao_id"
+    funcao ||--o{ guarnicao_ese_funcao : "funcao_id"
+    guarnicao_ese ||--o{ guarnicao_ese_funcao : "guarnicao_ese_id"
     ese_item ||--o{ guarnicao_funcao_ese : "ese_funcao_id"
     funcao ||--o{ guarnicao_funcao_ese : "funcao_id"
     guarnicao ||--o{ guarnicao_funcao_ese : "guarnicao_id"
