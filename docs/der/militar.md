@@ -1,8 +1,8 @@
 # DER: Militar (Pecúlio)
 
-O cadastro do militar e tudo o que muda com o tempo: o rastreio guarda, por período, lotação, equipe, quadro e situação. Os pedidos de atualização da ficha e as notas sobre o militar (com os lembretes que viram Missão) também moram aqui.
+O cadastro do militar e tudo o que muda com o tempo: o histórico funcional (a tabela rastreio) guarda, por período, lotação, equipe, quadro e situação. Os pedidos de atualização da ficha e as notas sobre o militar (com os lembretes que viram Missão) também moram aqui.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0129_exportacao_do_ese_por_intervalo.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0131_ese_por_unidade.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (19):** `militar`, `posto_grad`, `quadro`, `quadro_posto_grad`, `funcao_militar`, `situacao_militar`, `rastreio`, `equipe`, `equipe_desligada`, `ancora_do_ciclo`, `afastamento`, `tipo_afastamento`, `disponibilidade`, `vinculo_externo`, `secao_editavel`, `pedido_de_atualizacao`, `pedido_campo`, `nota_do_militar`, `nota_lembrete`.
 - **De outros blocos, só como caixa:** `missao`, `unidade`, `usuario`.
