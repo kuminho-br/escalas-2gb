@@ -16,7 +16,8 @@ const atual = hojeRecife().slice(0, 7);
 const p = {} as Record<'gestorSb1', Pessoa>;
 const servicoNovo = (nome: string) => ({ nome, tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#2F8F5B' });
 const lista = async <T>(unidade: string, cadastro: 'servicos' | 'guarnicoes' | 'escalas', consulta = ''): Promise<T[]> => (await api.pedir('admin', 'GET', `/api/unidades/${unidade}/${cadastro}${consulta}`)).json();
-const criarServico = async (unidade: string, nome: string) => ((await (await api.pedir('admin', 'POST', `/api/unidades/${unidade}/servicos`, servicoNovo(nome))).json()) as Servico).id;
+// 6.306: o mesmo nome em unidades da mesma linha (o encobrimento pelo nome, que este arquivo prova) não se cria mais pela rota: é semeado direto, como numa base antiga
+const criarServico = (unidade: string, nome: string, tipo = 'diaria') => inserir(api.banco, 'servico', { unidade_id: unidade, nome, tipo, cor: '#2F8F5B' });
 const situacao = (id: string, ativo: boolean) => api.pedir('admin', 'POST', `/api/servicos/${id}/situacao`, { ativo });
 
 beforeAll(async () => {
@@ -184,7 +185,7 @@ describe('6.98.5: as leituras do mês enxergam o que desce', () => {
     expect((await api.pedir('admin', 'PUT', `/api/escalas/${e}/servicos`, { servicoIds })).status).toBe(200);
     return e;
   };
-  const ordinario = async (unidade: string, nome: string) => ((await (await api.pedir('admin', 'POST', `/api/unidades/${unidade}/servicos`, { ...servicoNovo(nome), tipo: 'ordinario' })).json()) as Servico).id;
+  const ordinario = (unidade: string, nome: string) => criarServico(unidade, nome, 'ordinario');
 
   beforeAll(async () => {
     prontoGb = await ordinario(api.ids.gb, 'Pronto');
@@ -272,7 +273,7 @@ describe('6.98.5: o choque conta o serviço gravado, mesmo encoberto por um de m
   let turnoMar: string;
   let turnoGuarda: string;
   const servico = async (unidade: string, nome: string, inicio: string, fim: string) => {
-    const id = ((await (await api.pedir('admin', 'POST', `/api/unidades/${unidade}/servicos`, { ...servicoNovo(nome), tipo: 'ordinario' })).json()) as Servico).id;
+    const id = await criarServico(unidade, nome, 'ordinario');
     expect((await api.pedir('admin', 'POST', `/api/servicos/${id}/turnos`, { letra: 'A', inicio, fim })).status).toBeLessThan(300);
     return id;
   };

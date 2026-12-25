@@ -1,7 +1,7 @@
 import { somarMeses } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
-import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { bancoComEspelho, montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { ligarNomeUnicoNaLinha } from './banco-teste.ts';
 import { formulario, planilha } from './planilha-teste.ts';
 
@@ -251,4 +251,25 @@ describe('a importação aponta a linha (6.306)', () => {
     const r = await CADASTROS[3]!.criar(api.ids.gb, 'imp função embaixo');
     expect([r.status, ((await r.json()) as { erro: string }).erro]).toEqual([409, textoDaRecusa('Imp Função Embaixo', await nomeDaUnidade(api.ids.secao))]);
   });
+});
+
+describe('o espelho do Laboratório tem a mesma regra (6.306)', () => {
+  it('espelhoRecusa: no esquema do Laboratório, a mesma linha recusa o nome repetido e as irmãs podem', async () => {
+    const b = await bancoComEspelho();
+    try {
+      const raiz = (await b.query<{ id: string }>('select id from laboratorio.unidade where mae_id is null')).rows[0]!.id;
+      const filhas = (await b.query<{ id: string }>("select id from laboratorio.unidade where sigla in ('1ª SB', '2ª SB') order by sigla")).rows.map((r) => r.id);
+      expect(filhas).toHaveLength(2);
+      await b.transacao(async (tx) => {
+        await tx.exec('set local search_path to laboratorio, public');
+        await tx.query("insert into funcao (unidade_id, nome) values ($1, 'Função do Espelho')", [raiz]);
+        await tx.exec('savepoint repetida');
+        await expect(tx.query("insert into funcao (unidade_id, nome) values ($1, 'FUNÇÃO DO ESPELHO')", [filhas[0]])).rejects.toThrow(/Já existe "Função do Espelho" em .+, na mesma linha da árvore\./);
+        await tx.exec('rollback to savepoint repetida');
+        await tx.query("insert into funcao (unidade_id, nome) values ($1, 'Só das Filhas'), ($2, 'só das filhas')", [filhas[0], filhas[1]]);
+      });
+    } finally {
+      await b.fechar();
+    }
+  }, 120_000);
 });
