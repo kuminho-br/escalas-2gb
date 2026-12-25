@@ -14,6 +14,7 @@ import {
 } from 'contratos';
 import { cadgVigencia, categoriasCnh, CNH_HABILITA, normalizar, resolverGuarnicoes, type LinhaGuarnicao as LinhaDaAba } from 'dominio';
 import { diferencasDeVersao } from '../cadastros/guarnicoes-regras.ts';
+import { candidatos, encobrir } from '../cadastros/heranca.ts';
 import { funcoesVisiveis, gravarVersao, versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { nomesNaLinha, textoDoNomeNaLinha } from '../cadastros/nome-na-linha.ts';
 import { coluna, lerMes } from './planilha.ts';
@@ -100,7 +101,7 @@ export const importadorGuarnicoes: Importador<Plano> = {
     },
   },
 
-  async planejar(abas, { tx, unidadeId }) {
+  async planejar(abas, { tx, unidadeId, hoje }) {
     const aba = abas[ABA]!;
     const c = Object.fromEntries(Object.entries(COLUNAS).map(([k, v]) => [k, coluna(aba, v.rotulo)])) as Record<keyof typeof COLUNAS, number>;
     const problemas: ProblemaImportacao[] = [];
@@ -238,12 +239,20 @@ export const importadorGuarnicoes: Importador<Plano> = {
     const plano: Plano = { funcoesNovas: [], guarnicoes: [] };
     let iguais = 0;
     // 6.306: os nomes novos (de guarnição e de função) contra a linha da árvore, numa consulta para cada cadastro
-    const guarnicoesNaLinha = await nomesNaLinha(tx, 'guarnicao', unidadeId, [...porGuarnicao].filter(([k]) => !porChave.has(k)).map(([, g]) => g.nome));
+    // 6.306.1: a guarnição que a unidade herda de cima, pelo nome, liga a ela ("em vigor" é no mês mais recente entre hoje e a planilha): conta como igual, com aviso, e nada é gravado (nem versão, nem função)
+    const herdadas = new Map(encobrir(await candidatos(tx, 'guarnicao', unidadeId, [hoje.slice(0, 7), ...meses].sort().at(-1))).filter((i) => i.herdadoDe !== null && !porChave.has(normalizar(i.nome))).map((i) => [normalizar(i.nome), i] as const));
+    const guarnicoesNaLinha = await nomesNaLinha(tx, 'guarnicao', unidadeId, [...porGuarnicao].filter(([k]) => !porChave.has(k) && !herdadas.has(k)).map(([, g]) => g.nome));
     const funcoesNaLinha = await nomesNaLinha(tx, 'funcao', unidadeId, [...porGuarnicao.values()].flatMap((g) => g.versoes.flatMap((v) => v.composicao.map((f) => f.funcao))).filter((f) => !conhecidas.has(normalizar(f))));
     const funcoesBarradas = new Set<string>();
     for (const [chave, g] of porGuarnicao) {
       const ex = porChave.get(chave);
       let paraGravar: Versao[];
+      const herdada = ex ? undefined : herdadas.get(chave);
+      if (herdada) {
+        avisos.push(`Guarnição ${g.nome}: é herdada de ${herdada.herdadoDe}; a composição da planilha não muda o cadastro de lá.`);
+        iguais++;
+        continue;
+      }
       if (!ex) {
         // 6.306: o nome novo não pode existir na linha da árvore: é problema na linha da planilha, e nada é gravado
         const naLinha = guarnicoesNaLinha.get(g.nome);
