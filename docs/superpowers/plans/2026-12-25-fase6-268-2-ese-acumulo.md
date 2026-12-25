@@ -28,6 +28,8 @@
 5. **Nada trava a exportação.** As faltas aparecem na conferência, e a exportação segue com o que tem.
 6. **A exportação completa não tira ninguém do ESE.** O script nunca exclui (RN-173), e isso não muda.
 
+7. **Quem lê de uma unidade acima da dona** (por exemplo, o gestor do 2º GB numa guarnição da 1ª SB) hoje recebe 404 no bloco "No ESE" (sobra da 6.268.1). Passa a valer a unidade **dona** como U: o bloco mostrado e alterado é o da dona, com a mesma regra de quem altera. Teste `gestorDeCimaVeOBlocoDaDona`. Decisão da PLANEJAMENTO, 25/12.
+
 ## Arquivos
 
 - `pacotes/dominio/src/ese.ts`: uma função pura `absorcoes(ocupacoes: OcupacaoDaFaixa[]): { absorvidas: Map<chaveDaFaixa, Map<guarnicaoH, guarnicaoG>>; misturadas: { faixa; guarnicao: string; origens: string[] }[] }`. O formato é `OcupacaoDaFaixa = { data; inicio; fim; guarnicaoId; propria: boolean; origemGuarnicaoId: string | null }`. Os testes ficam em `pacotes/dominio/test/ese.test.ts`.

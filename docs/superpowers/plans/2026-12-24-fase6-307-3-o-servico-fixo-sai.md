@@ -1,4 +1,4 @@
-# 6.307.3: o serviço fixo sai (migração 0131)
+# 6.307.3: o serviço fixo sai (migração 0132)
 
 > **Para quem executa:** use superpowers:executing-plans, tarefa por tarefa. Os passos usam caixas (`- [ ]`).
 
@@ -7,7 +7,7 @@
 **Origem:** a [spec da herança, etapa 5](../specs/2026-12-22-heranca-especializacao-generalizacao-design.md). O usuário mandou planejar em 24/12. Vem depois da [6.307.2](2026-12-24-fase6-307-2-cota-e-heranca-sem-o-nome.md): quando esta começar, nenhuma leitura usa mais o nome nem a coluna `fixo`, a não ser as listadas aqui.
 
 **Arquitetura:**
-- **Migração 0131**, aplicada **depois do deploy**:
+- **Migração 0132**, aplicada **depois do deploy**:
   - saem a regra `servico_fixo` (0020, refeita em 0042 e 0074) e a `servico_registra_papel` (0128);
   - sai a coluna `servico.fixo`;
   - antes de sair, a 0074 punha `tira_do_expediente` no Saldo e `sem_escala` no Expediente pelo nome. Esses valores já estão gravados e ficam. Quem cria um serviço novo marca as duas coisas no cadastro.
@@ -61,10 +61,10 @@
 - [ ] **Passo 3:** passam os testes novos e os de `servicos`, `adaptacao`, `importacao`, `heranca`, `fusoes-heranca` e `levantamento-heranca`.
 - [ ] **Passo 4: commit** `6.307.3: o papel protege o serviço, e o código para de ler o fixo`.
 
-### Tarefa 2: a migração 0131, o motor e o teste que impede o nome de voltar
+### Tarefa 2: a migração 0132, o motor e o teste que impede o nome de voltar
 
 **Arquivos:**
-- Criar: `apps/api/banco/migracoes/0131_servico_fixo_sai.sql`, que tira as duas regras e a coluna.
+- Criar: `apps/api/banco/migracoes/0132_servico_fixo_sai.sql`, que tira as duas regras e a coluna.
 - Alterar: `pacotes/dominio/src/regras.ts`, os tipos gerados em `pacotes/dominio/tipos/` e `casos/catalogo.json`, mais os arquivos de caso de `ehSaldo_`, `violacoesSaldo_` e `violacoesDeRegras_` (e os de `ehPronto_` e `violacoesProntoAdm_`, se houver).
 - Criar: `apps/api/test/nome-do-servico-nao-decide.test.ts`, no padrão de `apps/api/test/escala-nao-importa-instrucoes.test.ts`. Ele lê os arquivos de `apps/api/src` e `apps/web/src`, fora dos testes, e falha em qualquer um destes:
   - `SERVICOS_FIXOS`, `tipoDoServicoFixo` ou `quemTiraPeloNome`;
@@ -81,9 +81,9 @@
 - [ ] **Passo 1:** o teste-guarda falha onde o nome ainda decide. Se achar algo fora do previsto, tirar; se não der para tirar, parar e avisar a PLANEJAMENTO.
 - [ ] **Passo 2:** a migração, o motor e o catálogo.
 - [ ] **Passo 3:** `pnpm --filter dominio test` passa (com `casos.test.ts`). `pnpm test && pnpm typecheck && pnpm build:vercel` passam.
-- [ ] **Passo 4: commit** `6.307.3: sai o serviço fixo (migração 0131) e o nome não decide mais`.
+- [ ] **Passo 4: commit** `6.307.3: sai o serviço fixo (migração 0132) e o nome não decide mais`.
 
 **Ao fim:**
 - no [LEIAME dos planos](LEIAME.md), a linha passa a "em produção (branch, sem PR ainda)";
 - os textos vão no mesmo PR: as regras RN-19, RN-142 e RN-167 e o verbete "Serviço fixo" do glossário passam a dizer que quem decide é o papel (o verbete pode virar "Papel do serviço", com remissão);
-- enviar a branch e o resumo à PLANEJAMENTO. A migração 0131 roda depois do deploy.
+- enviar a branch e o resumo à PLANEJAMENTO. A migração 0132 roda depois do deploy.

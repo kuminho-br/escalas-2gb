@@ -33,7 +33,7 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 **Da fase 5, entregas 2 e 3** (listas nos PRs #79 e #80):
 - **pergunta aberta:** "a faixa do serviço fica mais grossa" (lote de 21/11, entrega 4) — qual elemento;
 - quem abre a ficha só pela competência Escalas vê "Nome completo em falta" e não pode editar o campo;
-- militar sem período, importado pelo Pecúlio, não ganha rastreio e, sem nenhuma das colunas de rastreio na planilha, nenhum aviso (`importacao/peculio.ts`).
+- militar sem período, importado pelo Pecúlio, não ganha período no histórico funcional e, sem nenhuma das colunas do histórico funcional na planilha, nenhum aviso (`importacao/peculio.ts`).
 
 **Da fase 5, entrega 4** (lista no PR #82):
 - no toque, o horário do trecho (Efetivo por dia) fica aceso por baixo da janela que o mesmo toque abre (aceso no iPhone).
