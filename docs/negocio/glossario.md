@@ -76,7 +76,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Patente | O nome que a tela usa para o posto do oficial ou a graduação da praça (a coluna da planilha de importação segue `POSTO/GRAD`). Dá a primeira ordem de antiguidade; sigla e nome editáveis pelo administrador. | Em uso |
 | Antiguidade | A "Ordem" do Pecúlio, o lugar no ranking do GB. As listas vão do mais antigo ao mais moderno: posto, depois a antiguidade (RN-101, RN-116). | Em uso |
 | Quadro | QOC, QOA ou QBMG; todo militar tem um. Os quadros "de oficiais" (QOC e QOA) dão o perfil de oficial e a escala dos oficiais (RN-137). | Em uso |
-| Rastreio | O histórico do militar por período: lotação, equipe, jornada, quadro e situação. A escala de um dia usa o período daquele dia (RN-136). A mudança que ainda não vale pode ser editada ou cancelada. | Em uso |
+| Histórico funcional | O histórico do militar por período: lotação, equipe, jornada, quadro e situação. A escala de um dia usa o período daquele dia (RN-136). A mudança que ainda não vale pode ser editada ou cancelada. Antes chamado de "rastreio"; no banco, a tabela `rastreio`. | Em uso |
 | Lotação | Só a unidade em que o militar está, em qualquer ponto da árvore. Escreve-se pelo rótulo da lotação. | Em uso |
 | Situação do militar | Ativa, Reserva, Agregado, Adido…: catálogo com "pode ser escalado". Não é o tipo de afastamento. | Em uso |
 | Afastamento | Período em que o militar não é escalado: tipo, início e fim, motivo curto (sem diagnóstico) e boletim. Lançar ou estender pergunta se os serviços do período ficam ("Lançar e manter serviços") ou saem ("Lançar e remover serviços"); o que fica leva a marca do tipo (RN-142). | Em uso; os tipos do normativo, Em aberto (G4) |

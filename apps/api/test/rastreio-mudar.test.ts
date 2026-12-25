@@ -5,7 +5,7 @@ import { MSG_JA_VALE, MSG_UNICO_REGISTRO } from '../src/cadastros/mudanca-do-ras
 import { inserir } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa, type Quem } from './apoio-api.ts';
 
-// Cancelar e editar um período do histórico de rastreio (a mudança marcada para depois; na fase de testes, o administrador mexe em qualquer um). Dados fictícios (D7).
+// Cancelar e editar um período do histórico funcional (a mudança marcada para depois; na fase de testes, o administrador mexe em qualquer um). Dados fictícios (D7).
 // 1ª SB e 2ª SB são seções do 2º GB: o gestor do 2º GB é o dono do Pecúlio dos militares delas; o escalante da 1ª SB só vê.
 let api: ApiDeTeste;
 let sb2: string;

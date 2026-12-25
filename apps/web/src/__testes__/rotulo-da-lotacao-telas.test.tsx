@@ -31,7 +31,7 @@ describe('a ficha completa: o histórico de lotação', () => {
 
   it('o quadro "Hoje" e a linha do tempo escrevem o rótulo que veio, sem montar a sigla por conta própria', async () => {
     render(<Rastreio ficha={ficha} unidadeId="u-3" />);
-    await userEvent.click(screen.getByRole('button', { name: /Histórico de rastreio/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Histórico funcional/ }));
     const hoje = within(screen.getByRole('region', { name: 'Situação de hoje' }));
     expect(hoje.getByText('Lotação', { selector: 'dt' }).nextElementSibling).toHaveTextContent('8ª SB / 2º GB');
     const linha = screen.getByRole('list', { name: 'Mudanças, da mais nova para a mais antiga' });

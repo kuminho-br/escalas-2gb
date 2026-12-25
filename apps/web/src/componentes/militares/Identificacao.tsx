@@ -13,7 +13,7 @@ import { Checkbox } from '@/componentes/ui/checkbox';
 
 /**
  * Identificação (posto-graduação, nome completo, nome de guerra, antiguidade, sexo, função e abono de permanência: do Pecúlio). O voluntariado PJES tem a seção própria (6.115).
- * O quadro e a situação valem por período e ficam no "Histórico de rastreio".
+ * O quadro e a situação valem por período e ficam no "Histórico funcional".
  * Sem papel acima da lotação, os campos do Pecúlio ficam só para leitura, com a frase.
  */
 export function Identificacao({ ficha }: { ficha: FichaMilitar }) {

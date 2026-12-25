@@ -19,7 +19,7 @@ function linhasDoQueVaiJunto(j: OQueVaiJunto): string[] {
   return [
     j.alocacoes > 0 && contar(j.alocacoes, 'alocação', 'alocações'),
     j.afastamentos > 0 && contar(j.afastamentos, 'afastamento', 'afastamentos'),
-    j.periodosDoRastreio > 0 && contar(j.periodosDoRastreio, 'período do rastreio', 'períodos do rastreio'),
+    j.periodosDoRastreio > 0 && contar(j.periodosDoRastreio, 'período do histórico funcional', 'períodos do histórico funcional'),
     j.temConta && 'a conta de acesso ao sistema',
     j.niveisDeAcesso > 0 && contar(j.niveisDeAcesso, 'nível de acesso', 'níveis de acesso'),
     j.outros > 0 && contar(j.outros, 'outro registro', 'outros registros'),
@@ -34,7 +34,7 @@ export function ApagarMilitar({ ficha }: { ficha: FichaMilitar }) {
   const [aberto, setAberto] = useState(false);
   return (
     <Secao titulo="Apagar do sistema">
-      <p className="mb-3 text-sm text-apagado">Apaga o militar e tudo o que é dele: escalas, afastamentos, rastreio e a conta de acesso.</p>
+      <p className="mb-3 text-sm text-apagado">Apaga o militar e tudo o que é dele: escalas, afastamentos, histórico funcional e a conta de acesso.</p>
       <Button variant="secundario" className="border-alerta text-alerta hover:bg-alerta/10" onClick={() => setAberto(true)}>
         Apagar militar
       </Button>

@@ -58,7 +58,7 @@ type Chave = keyof typeof COLUNAS;
 export const MSG_CPF_DE_OUTRO = 'Este CPF já está cadastrado em outro militar.';
 export const MSG_EMAIL_DE_OUTRO = 'Este e-mail já está cadastrado em outro militar.';
 export const MSG_EMAIL_PESSOAL_INSTITUCIONAL = 'Este é um e-mail institucional: use outro, pessoal.';
-const MSG_SEM_PERIODO = 'O militar não tem período aberto no rastreio: use "Alterar situação" na ficha.';
+const MSG_SEM_PERIODO = 'O militar não tem período aberto no histórico funcional: use "Alterar situação" na ficha.';
 const NOME_DO_DADO = { posto: 'posto/graduação', guerra: 'nome de guerra', lotacao: 'lotação' } as const;
 
 /** As colunas do militar que a linha grava, já no nome do banco (só as que vieram com valor válido e mudaram). */
