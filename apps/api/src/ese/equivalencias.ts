@@ -166,10 +166,11 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
 
   // o lançamento do bloco da unidade; `null` apaga o bloco inteiro dela naquele modo (as funções com ele) e ela volta a seguir a de cima
   r.put('/guarnicoes/:id/ese/:modo', async (c) => {
-    const modo = modoDaRota(c);
-    if (!modo) return c.json({ erro: 'Modo do ESE inválido.' }, 404);
     const acesso = await doBloco(c, true);
     if ('resposta' in acesso) return acesso.resposta;
+    // o acesso vem antes: quem não cuida da unidade recebe 403 qualquer que seja o modo pedido
+    const modo = modoDaRota(c);
+    if (!modo) return c.json({ erro: 'Modo do ESE inválido.' }, 404);
     const corpo = await lerCorpo(c, LancamentoDoBlocoDoEse);
     if (!corpo.ok) return corpo.resposta;
     const { id, unidadeId } = acesso;
@@ -197,10 +198,11 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
   // a função do ESE de cada chave (função principal + acumuladas) do bloco da unidade: muda só as chaves que vierem (duas pessoas na mesma guarnição não apagam a marca uma da outra), e `null` apaga a
   // linha da unidade naquela chave (a de cima volta a valer). A marca simples tem `acumuladas: []`. As acumuladas são ordenadas e sem repetição aqui; a principal não pode estar entre elas
   r.put('/guarnicoes/:id/ese/:modo/funcoes', async (c) => {
-    const modo = modoDaRota(c);
-    if (!modo) return c.json({ erro: 'Modo do ESE inválido.' }, 404);
     const acesso = await doBloco(c, true);
     if ('resposta' in acesso) return acesso.resposta;
+    // o acesso vem antes: quem não cuida da unidade recebe 403 qualquer que seja o modo pedido
+    const modo = modoDaRota(c);
+    if (!modo) return c.json({ erro: 'Modo do ESE inválido.' }, 404);
     const corpo = await lerCorpo(c, FuncoesDoBlocoDoEse);
     if (!corpo.ok) return corpo.resposta;
     const { id, unidadeId } = acesso;
