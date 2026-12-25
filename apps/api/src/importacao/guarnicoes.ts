@@ -101,7 +101,7 @@ export const importadorGuarnicoes: Importador<Plano> = {
     },
   },
 
-  async planejar(abas, { tx, unidadeId }) {
+  async planejar(abas, { tx, unidadeId, hoje }) {
     const aba = abas[ABA]!;
     const c = Object.fromEntries(Object.entries(COLUNAS).map(([k, v]) => [k, coluna(aba, v.rotulo)])) as Record<keyof typeof COLUNAS, number>;
     const problemas: ProblemaImportacao[] = [];
@@ -239,8 +239,8 @@ export const importadorGuarnicoes: Importador<Plano> = {
     const plano: Plano = { funcoesNovas: [], guarnicoes: [] };
     let iguais = 0;
     // 6.306: os nomes novos (de guarnição e de função) contra a linha da árvore, numa consulta para cada cadastro
-    // 6.306.1: a guarnição que a unidade herda de cima, pelo nome, liga a ela: conta como igual, com aviso, e nada é gravado (nem versão, nem função)
-    const herdadas = new Map(encobrir(await candidatos(tx, 'guarnicao', unidadeId)).filter((i) => i.herdadoDe !== null && !porChave.has(normalizar(i.nome))).map((i) => [normalizar(i.nome), i] as const));
+    // 6.306.1: a guarnição que a unidade herda de cima, pelo nome, liga a ela ("em vigor" é no mês mais recente entre hoje e a planilha): conta como igual, com aviso, e nada é gravado (nem versão, nem função)
+    const herdadas = new Map(encobrir(await candidatos(tx, 'guarnicao', unidadeId, [hoje.slice(0, 7), ...meses].sort().at(-1))).filter((i) => i.herdadoDe !== null && !porChave.has(normalizar(i.nome))).map((i) => [normalizar(i.nome), i] as const));
     const guarnicoesNaLinha = await nomesNaLinha(tx, 'guarnicao', unidadeId, [...porGuarnicao].filter(([k]) => !porChave.has(k) && !herdadas.has(k)).map(([, g]) => g.nome));
     const funcoesNaLinha = await nomesNaLinha(tx, 'funcao', unidadeId, [...porGuarnicao.values()].flatMap((g) => g.versoes.flatMap((v) => v.composicao.map((f) => f.funcao))).filter((f) => !conhecidas.has(normalizar(f))));
     const funcoesBarradas = new Set<string>();
