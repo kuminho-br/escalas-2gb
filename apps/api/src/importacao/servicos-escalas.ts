@@ -20,6 +20,7 @@ import { normalizar, normalizarHora } from 'dominio';
 import { faixasDosTurnos } from '../cadastros/escalas-regras.ts';
 import { gravarServicosDaEscala, gravarVinculos, mensagemServicoComAlocacao } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
+import { candidatos, encobrir } from '../cadastros/heranca.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { nomesNaLinha, textoDoNomeNaLinha } from '../cadastros/nome-na-linha.ts';
 import { coluna, lerMes, type Aba } from './planilha.ts';
@@ -68,7 +69,8 @@ type EscalaPlano = {
   servicos: string[] | null;
 };
 type VinculoPlano = { escalaChave: string; vigencia: string; itens: { guarnicaoId: string; inicio: string; fim: string }[] };
-type Plano = { servicos: ServicoPlano[]; escalas: EscalaPlano[]; vinculos: VinculoPlano[] };
+/** `servicosHerdados`: os serviços de cima que a planilha liga (chave normalizada → id): a escala os pede, e eles nunca são gravados (6.306.1) */
+type Plano = { servicos: ServicoPlano[]; escalas: EscalaPlano[]; vinculos: VinculoPlano[]; servicosHerdados: [string, string][] };
 
 const TIPO_POR_TERMO: Record<string, TipoServico> = {
   ORDINARIO: 'ordinario', PRONTO: 'ordinario', SALDO: 'ordinario', EXPEDIENTE: 'ordinario',
@@ -136,7 +138,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
     const novos: ItemPrevia[] = [];
     const alterados: ItemPrevia[] = [];
     let iguais = 0;
-    const plano: Plano = { servicos: [], escalas: [], vinculos: [] };
+    const plano: Plano = { servicos: [], escalas: [], vinculos: [], servicosHerdados: [] };
 
     const aT = abas[ABA_T]!;
     const aE = abas[ABA_E]!;
@@ -210,6 +212,15 @@ export const importadorServicosEscalas: Importador<Plano> = {
         ).rows
       : [];
     const sistemaPorChave = new Map(servicosSistema.map((s) => [normalizar(s.nome), s]));
+    // 6.306.1: o serviço que a unidade herda de cima, à vista pela regra das listas; o nome que bate com ele liga a ele (o próprio da unidade vem primeiro, e o herdado nunca é gravado)
+    const herdadosVisiveis = encobrir(await candidatos<{ tipo: TipoServico }>(tx, 'servico', unidadeId, undefined, { colunas: 'x.tipo' })).filter((i) => i.herdadoDe !== null);
+    const turnosDosHerdados = herdadosVisiveis.length
+      ? (await tx.query<{ servico_id: string; letra: LetraTurno; inicio: string; fim: string }>(
+          `select servico_id, letra, to_char(inicio, 'HH24:MI') as inicio, to_char(fim, 'HH24:MI') as fim from turno where servico_id = any($1)`,
+          [herdadosVisiveis.map((h) => h.id)],
+        )).rows
+      : [];
+    const herdadoPorChave = new Map(herdadosVisiveis.filter((h) => !sistemaPorChave.has(normalizar(h.nome))).map((h) => [normalizar(h.nome), h] as const));
     // cota só existe para PJES e diária: o serviço com cotas não vira ordinário pela planilha
     const cotasDoServico = new Map(
       (await tx.query<{ servico_id: string; n: number }>('select servico_id, count(*)::int as n from cota where unidade_id = $1 group by servico_id', [unidadeId])).rows.map((r) => [r.servico_id, r.n] as const),
@@ -220,12 +231,28 @@ export const importadorServicosEscalas: Importador<Plano> = {
       turnosDoServico.set(normalizar(s.nome), new Map(turnosSistema.filter((t) => t.servico_id === s.id).map((t) => [t.letra, { inicio: t.inicio, fim: t.fim }] as const)));
     }
 
-    // 6.306: os nomes novos contra a linha da árvore, numa consulta só
-    const novosNaLinha = await nomesNaLinha(tx, 'servico', unidadeId, [...lidos].filter(([k]) => !sistemaPorChave.has(k)).map(([, s]) => s.nome));
+    for (const h of herdadosVisiveis) {
+      const k = normalizar(h.nome);
+      if (!turnosDoServico.has(k)) turnosDoServico.set(k, new Map(turnosDosHerdados.filter((t) => t.servico_id === h.id).map((t) => [t.letra, { inicio: t.inicio, fim: t.fim }] as const)));
+    }
+
+    // 6.306: os nomes novos contra a linha da árvore, numa consulta só (os que ligam a um herdado não entram)
+    const novosNaLinha = await nomesNaLinha(tx, 'servico', unidadeId, [...lidos].filter(([k]) => !sistemaPorChave.has(k) && !herdadoPorChave.has(k)).map(([, s]) => s.nome));
     /** os serviços novos que ficaram de fora por repetir o nome na linha: a escala que os pede também não entra */
     const servicosBarrados = new Set<string>();
     for (const [chave, s] of lidos) {
       const ex = sistemaPorChave.get(chave);
+      // 6.306.1: o nome de um serviço herdado liga a ele: nada se cria nem muda lá; se a planilha traz outro tipo ou outros horários, avisa
+      const herdado = ex ? undefined : herdadoPorChave.get(chave);
+      if (herdado) {
+        const doTextoH = s.tipoTexto ? TIPO_POR_TERMO[normalizar(s.tipoTexto)] : undefined;
+        const turnosH = new Map(turnosDosHerdados.filter((t) => t.servico_id === herdado.id).map((t) => [t.letra, t] as const));
+        const difere = (doTextoH !== undefined && doTextoH !== herdado.tipo) || [...s.turnos].some(([letra, t]) => { const h = turnosH.get(letra); return !h || h.inicio !== t.inicio || h.fim !== t.fim; });
+        if (difere) avisos.push(`Serviço ${s.nome}: é herdado de ${herdado.herdadoDe}; os turnos e o tipo da planilha não mudam o cadastro de lá.`);
+        plano.servicosHerdados.push([chave, herdado.id]);
+        iguais++;
+        continue;
+      }
       const doTexto = s.tipoTexto ? TIPO_POR_TERMO[normalizar(s.tipoTexto)] : undefined;
       const doNome = TIPO_POR_TERMO[normalizar(s.nome)];
       // serviço fixo: o tipo é o dele, e pedir outro é problema na linha (o banco recusaria na gravação)
@@ -306,7 +333,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
         plano.servicos.push({ chave, nome: ex.nome, existenteId: ex.id, tipo, rotulo: novoRotulo, cor: '', mudarDados, turnos });
       } else iguais++;
     }
-    const nomeDoServico = new Map<string, string>([...servicosSistema.map((s) => [normalizar(s.nome), s.nome] as const), ...[...lidos].map(([k, s]) => [k, s.nome] as const)]);
+    const nomeDoServico = new Map<string, string>([...servicosSistema.map((s) => [normalizar(s.nome), s.nome] as const), ...[...herdadoPorChave].map(([k, h]) => [k, h.nome] as const), ...[...lidos].map(([k, s]) => [k, s.nome] as const)]);
 
     // ---------- ESCALAS ----------
     /** escalas cuja linha em ESCALAS virou problema: os vínculos delas dizem que ficaram de fora */
@@ -361,8 +388,20 @@ export const importadorServicosEscalas: Importador<Plano> = {
     const servicosDaEscala = new Map<string, string[]>();
     for (const e of escalasSistema) servicosDaEscala.set(normalizar(e.nome), servicosDasEscalas.filter((x) => x.escala_id === e.id).map((x) => normalizar(x.nome)));
 
-    const escalasNovasNaLinha = await nomesNaLinha(tx, 'escala', unidadeId, [...grupos].filter(([k]) => !escalaSistemaPorChave.has(k)).map(([, g]) => g.nome));
+    // 6.306.1: a escala que a unidade herda de cima, pelo nome, também liga a ela (nada é gravado; os serviços e as versões da planilha para ela ficam de fora)
+    const escalasHerdadasPorChave = new Map(
+      encobrir(await candidatos(tx, 'escala', unidadeId)).filter((i) => i.herdadoDe !== null && !escalaSistemaPorChave.has(normalizar(i.nome))).map((i) => [normalizar(i.nome), i] as const),
+    );
+    const escalasHerdadasNaPlanilha = new Set<string>();
+    const escalasNovasNaLinha = await nomesNaLinha(tx, 'escala', unidadeId, [...grupos].filter(([k]) => !escalaSistemaPorChave.has(k) && !escalasHerdadasPorChave.has(k)).map(([, g]) => g.nome));
     for (const [chave, g] of grupos) {
+      const herdada = escalasHerdadasPorChave.get(chave);
+      if (herdada) {
+        avisos.push(`Escala ${g.nome}: é herdada de ${herdada.herdadoDe}; os dados e os serviços da planilha não mudam o cadastro de lá.`);
+        escalasHerdadasNaPlanilha.add(chave);
+        iguais++;
+        continue;
+      }
       const pedidos = g.pedidos.length ? g.pedidos : [g.nome];
       const faltando = pedidos.filter((p) => !nomeDoServico.has(normalizar(p)) || servicosBarrados.has(normalizar(p)));
       if (faltando.length) {
@@ -403,7 +442,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
       const antes = servicosDaEscala.get(chave) ?? [];
       let novosServicos: string[] | null = null;
       if (antes.join('|') !== servicos.join('|')) {
-        const ficam = new Set(servicos.map((s) => sistemaPorChave.get(s)?.id).filter((x): x is string => Boolean(x)));
+        const ficam = new Set(servicos.map((s) => sistemaPorChave.get(s)?.id ?? herdadoPorChave.get(s)?.id).filter((x): x is string => Boolean(x)));
         // o primeiro serviço (na ordem da escala) que sai da lista e já tem militares escalados
         const sai = servicosDasEscalas.find((x) => x.escala_id === ex.id && x.com_alocacao && !ficam.has(x.servico_id))?.nome;
         if (sai) {
@@ -441,6 +480,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
       const nomeG = pega(l.celulas, cV.guarnicao);
       if (!nomeEsc && !nomeG) continue;
       const chave = normalizar(nomeEsc);
+      if (nomeEsc && escalasHerdadasNaPlanilha.has(chave)) continue;
       if (nomeEsc && descartadas.has(chave)) {
         problemas.push({ aba: ABA_V, linha: l.linha, mensagem: `Escala ${nomeEsc} ficou de fora`, solucao: 'Resolva o problema dessa escala na aba ESCALAS.' });
         continue;
@@ -590,6 +630,8 @@ export const importadorServicosEscalas: Importador<Plano> = {
     const servicoId = new Map<string, string>(
       (await tx.query<{ id: string; nome: string }>('select id, nome from servico where unidade_id = $1', [unidadeId])).rows.map((s) => [normalizar(s.nome), s.id]),
     );
+    // 6.306.1: o serviço de cima que a escala pede; ele já existe e nunca é gravado
+    for (const [chave, id] of plano.servicosHerdados) servicoId.set(chave, id);
     let gravados = 0;
     for (const s of plano.servicos) {
       let id = s.existenteId;

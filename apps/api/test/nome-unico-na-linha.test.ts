@@ -209,33 +209,33 @@ describe('a importação aponta a linha (6.306)', () => {
     expect(r.status).toBe(200);
     return (await r.json()) as { problemas: { aba: string; linha: number; mensagem: string }[]; novos: unknown[] };
   };
-  const nada = async () => (await api.banco.query<{ n: number }>("select (select count(*) from servico where unidade_id = $1 and nome ilike 'Imp Serviço') + (select count(*) from escala where unidade_id = $1 and nome ilike 'Imp Escala') + (select count(*) from guarnicao where unidade_id = $1 and nome ilike 'Imp Guarnição') as n", [api.ids.secao])).rows[0]!.n;
+  const nada = async () => (await api.banco.query<{ n: number }>("select (select count(*) from servico where unidade_id = $1 and nome ilike 'Imp Serviço') + (select count(*) from escala where unidade_id = $1 and nome ilike 'Imp Escala') + (select count(*) from guarnicao where unidade_id = $1 and nome ilike 'Imp Guarnição') as n", [api.ids.gb])).rows[0]!.n;
 
-  it('importacaoApontaALinha: serviço, escala e guarnição novos com o nome de um de cima voltam como linha com problema, e nada é gravado', async () => {
-    await CADASTROS[0]!.criar(api.ids.gb, 'Imp Serviço');
-    await CADASTROS[1]!.criar(api.ids.gb, 'Imp Escala');
-    await CADASTROS[2]!.criar(api.ids.gb, 'Imp Guarnição');
-    const gb = await nomeDaUnidade(api.ids.gb);
-    const doGb = (nome: string) => textoDaRecusa(nome, gb);
+  it('importacaoApontaALinha: serviço, escala e guarnição novos com o nome de um de baixo (que a unidade não enxerga; o de cima é ligado, 6.306.1) voltam como linha com problema, e nada é gravado', async () => {
+    await CADASTROS[0]!.criar(api.ids.secao, 'Imp Serviço');
+    await CADASTROS[1]!.criar(api.ids.secao, 'Imp Escala');
+    await CADASTROS[2]!.criar(api.ids.secao, 'Imp Guarnição');
+    const sb = await nomeDaUnidade(api.ids.secao);
+    const doGb = (nome: string) => textoDaRecusa(nome, sb);
 
-    const a = await importar({ TURNOS: [CAB_T, ['Imp Serviço', 'A', '08:00', '20:00', 12, 'Diária', '']], ESCALAS: [CAB_E, ['Imp Escala', 'Imp Serviço', '', 'TODOS', 'TODOS']], 'GUARNIÇÕES POR ESCALA': [CAB_V] }, 'servicos-escalas', true);
+    const a = await importar({ TURNOS: [CAB_T, ['Imp Serviço', 'A', '08:00', '20:00', 12, 'Diária', '']], ESCALAS: [CAB_E, ['Imp Escala', 'Imp Serviço', '', 'TODOS', 'TODOS']], 'GUARNIÇÕES POR ESCALA': [CAB_V] }, 'servicos-escalas', true, () => api.ids.gb, 'admin');
     expect(a.problemas).toContainEqual({ aba: 'TURNOS', linha: 2, mensagem: doGb('Imp Serviço'), solucao: expect.any(String) });
     expect(a.problemas.some((p) => p.aba === 'ESCALAS' && p.linha === 2)).toBe(true);
 
-    const so = await importar({ TURNOS: [CAB_T, ['Imp Outro', 'A', '08:00', '20:00', 12, 'Diária', '']], ESCALAS: [CAB_E, ['imp escala', 'Imp Outro', '', 'TODOS', 'TODOS']], 'GUARNIÇÕES POR ESCALA': [CAB_V] }, 'servicos-escalas', true);
+    const so = await importar({ TURNOS: [CAB_T, ['Imp Outro', 'A', '08:00', '20:00', 12, 'Diária', '']], ESCALAS: [CAB_E, ['imp escala', 'Imp Outro', '', 'TODOS', 'TODOS']], 'GUARNIÇÕES POR ESCALA': [CAB_V] }, 'servicos-escalas', true, () => api.ids.gb, 'admin');
     expect(so.problemas).toContainEqual({ aba: 'ESCALAS', linha: 2, mensagem: doGb('Imp Escala'), solucao: expect.any(String) });
 
     const CAB_G = ['VIGÊNCIA', 'GUARNIÇÃO', 'VIATURA', 'TIPO', 'ATIVAR', 'PRIORIDADE', 'CNH', 'FUNÇÃO', 'MÍNIMO', 'MÁXIMO'];
-    const g = await importar({ 'GUARNIÇÕES': [CAB_G, ['', 'imp guarnição', '', '', 'SIM', 1, '', 'Imp Função Livre', 1, 1]] }, 'guarnicoes', true);
+    const g = await importar({ 'GUARNIÇÕES': [CAB_G, ['', 'imp guarnição', '', '', 'SIM', 1, '', 'Imp Função Livre', 1, 1]] }, 'guarnicoes', true, () => api.ids.gb, 'admin');
     expect(g.problemas).toContainEqual({ aba: 'GUARNIÇÕES', linha: 2, mensagem: doGb('Imp Guarnição'), solucao: expect.any(String) });
     expect(await nada()).toBe(0);
   });
 
   it('importacaoServicoBarrado: a escala nova que pede o serviço barrado também fica de fora, sem erro do sistema', async () => {
-    await CADASTROS[0]!.criar(api.ids.gb, 'Imp Serviço Barrado');
-    const r = await importar({ TURNOS: [CAB_T, ['Imp Serviço Barrado', 'A', '08:00', '20:00', 12, 'Diária', '']], ESCALAS: [CAB_E, ['Imp Escala Pede', 'Imp Serviço Barrado', '', 'TODOS', 'TODOS']], 'GUARNIÇÕES POR ESCALA': [CAB_V] }, 'servicos-escalas', true);
+    await CADASTROS[0]!.criar(api.ids.secao, 'Imp Serviço Barrado');
+    const r = await importar({ TURNOS: [CAB_T, ['Imp Serviço Barrado', 'A', '08:00', '20:00', 12, 'Diária', '']], ESCALAS: [CAB_E, ['Imp Escala Pede', 'Imp Serviço Barrado', '', 'TODOS', 'TODOS']], 'GUARNIÇÕES POR ESCALA': [CAB_V] }, 'servicos-escalas', true, () => api.ids.gb, 'admin');
     expect(r.problemas.map((p) => `${p.aba}:${p.linha}`)).toEqual(['TURNOS:2', 'ESCALAS:2']);
-    expect((await api.banco.query("select 1 from escala where unidade_id = $1 and nome = 'Imp Escala Pede'", [api.ids.secao])).rows).toHaveLength(0);
+    expect((await api.banco.query("select 1 from escala where unidade_id = $1 and nome = 'Imp Escala Pede'", [api.ids.gb])).rows).toHaveLength(0);
   });
 
   it('importacaoFuncaoDeBaixo: a função nova da planilha com o nome de uma função de baixo é problema na linha (o catálogo só enxerga para cima)', async () => {
