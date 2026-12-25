@@ -80,14 +80,34 @@ export type EquivalenciaDaUnidade = z.infer<typeof EquivalenciaDaUnidade>;
 
 export type EquivalenciaDaUnidadeNaTela = { omeId: string | null; pontoBaseId: string | null };
 
-/** A função do ESE de cada função da guarnição: muda só as funções que vierem (o site manda uma por vez); `eseFuncaoId: null` apaga a marca daquela função, e as outras ficam como estão. */
-export const FuncoesDoEseDaGuarnicao = z
-  .object({ funcoes: z.array(z.object({ funcaoId: Id, eseFuncaoId: Id.nullable() }).strict()).max(200, 'Há funções demais.') })
-  .strict();
-export type FuncoesDoEseDaGuarnicao = z.infer<typeof FuncoesDoEseDaGuarnicao>;
+/** O modo do bloco "No ESE" de uma guarnição numa unidade (6.268.1): a exportação normal ou a acumulada (quando a guarnição acumula outra inteira). */
+export const ModoDoEse = z.enum(['normal', 'acumulada']);
+export type ModoDoEse = z.infer<typeof ModoDoEse>;
 
-/** Como a ficha da guarnição traz as funções marcadas. */
-export type FuncaoDoEseDaGuarnicao = { funcaoId: string; eseFuncaoId: string };
+/** O lançamento do bloco de uma unidade. `null` apaga o bloco inteiro dela naquele modo (com as funções): a unidade volta a seguir a de cima. */
+export const LancamentoDoBlocoDoEse = z.object({ lancamentoId: Id.nullable() }).strict();
+export type LancamentoDoBlocoDoEse = z.infer<typeof LancamentoDoBlocoDoEse>;
+
+/**
+ * As funções do ESE do bloco de uma unidade: uma por chave (a função principal e as acumuladas, que são `[]` na marca simples). `eseFuncaoId: null` apaga a linha da unidade naquela chave;
+ * as chaves que não vierem não mudam. As acumuladas são ordenadas e sem repetição pela API.
+ */
+export const FuncoesDoBlocoDoEse = z
+  .object({
+    itens: z
+      .array(z.object({ funcaoId: Id, acumuladas: z.array(Id).max(20, 'Há funções acumuladas demais.'), eseFuncaoId: Id.nullable() }).strict())
+      .max(200, 'Há funções demais.'),
+  })
+  .strict();
+export type FuncoesDoBlocoDoEse = z.infer<typeof FuncoesDoBlocoDoEse>;
+
+/** Uma função do ESE que vale para a unidade: `de` é a sigla da unidade de onde veio a marca, ou `null` quando é da própria unidade. */
+export type FuncaoDoBlocoDoEse = { funcaoId: string; acumuladas: string[]; eseFuncaoId: string; de: string | null };
+
+/** O que vale para a unidade num modo: o lançamento (`lancamentoDe` é a sigla de onde veio, `null` se é da própria unidade ou se não há) e as funções. */
+export type BlocoDoEse = { lancamentoId: string | null; lancamentoDe: string | null; funcoes: FuncaoDoBlocoDoEse[] };
+/** O que vale nos dois modos. A API de leitura e de gravação traz também `cima`: o que valeria sem as marcas da própria unidade (para a tela saber o que há para seguir). */
+export type BlocosDoEse = { normal: BlocoDoEse; acumulada: BlocoDoEse; cima?: { normal: BlocoDoEse; acumulada: BlocoDoEse } };
 
 export const MSG_ITEM_DESATIVADO = 'Este item do ESE está desativado.';
 export const MSG_ITEM_EM_USO = 'Este item já está marcado em algum cadastro.';
@@ -95,6 +115,7 @@ export const MSG_ITEM_DE_OUTRO_TIPO = 'O item do ESE não é do tipo certo para 
 export const MSG_FUNCAO_FORA_DA_GUARNICAO = 'A função não faz parte desta guarnição.';
 export const MSG_GUARNICAO_SEM_LANCAMENTO = 'Marque antes o grupo e o lançamento do ESE da guarnição.';
 export const MSG_FUNCAO_DE_OUTRO_LANCAMENTO = 'Esta função do ESE não pertence ao lançamento da guarnição.';
+export const MSG_COMBINACAO_SEM_ACUMULADA = 'Escolha ao menos uma função acumulada diferente da principal.';
 
 // ---- 6.264.2: a exportação da escala para o ESE ----
 

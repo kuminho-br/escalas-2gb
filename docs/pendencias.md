@@ -11,6 +11,7 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 
 **API e importação:**
 - unicidade de nome só na aplicação ("ABT" e "Abt" ao mesmo tempo).
+- tirar `guarnicao.ese_lancamento_id` e a tabela `guarnicao_funcao_ese`: desde a 6.268.1 o código não os lê nem grava (as marcas do ESE são dos blocos por unidade, `guarnicao_ese` e `guarnicao_ese_funcao`); ficam no banco para o código de antes funcionar durante o deploy, e saem numa limpeza futura (as fusões da 6.301 ainda os citam).
 
 **Site:**
 - fechar o diálogo de criação descarta o que foi digitado sem perguntar;

@@ -1,4 +1,4 @@
-import type { FichaGuarnicao, ItemDoEse, NoDaArvore, Servico } from 'contratos';
+import { ASSUNTOS_DA_CONFIGURACAO, type BlocoDoEse, type BlocosDoEse, type FichaGuarnicao, type ItemDoEse, type NoDaArvore, type Servico } from 'contratos';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -32,7 +32,7 @@ const servico = (s: Partial<Servico> = {}): Servico => ({
   turnos: [{ id: 'tn1', letra: 'A', inicio: '08:00', fim: '20:00', duracaoMinutos: 720, turnosPadrao: [{ dia: 0, turno: 'A' }], eseTurnoId: null }], ...s,
 });
 const ficha = (extra: Partial<FichaGuarnicao> = {}): FichaGuarnicao => ({
-  id: 'g1', nome: 'Auto Bomba 1', desativadaAPartirDe: null, eseLancamentoId: null, funcoesEse: [],
+  id: 'g1', nome: 'Auto Bomba 1', desativadaAPartirDe: null,
   versoes: [{ vigencia: '2026-01', viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: 'f-mot', funcao: 'Motorista', minimo: 1, maximo: 1, cnhExigida: null }, { funcaoId: 'f-comb', funcao: 'Combatente', minimo: 1, maximo: 3, cnhExigida: null }] }],
   usadaEm: [], ...extra,
 });
@@ -160,80 +160,150 @@ describe('o turno (ESE)', () => {
   });
 });
 
-describe('a guarnição: grupo, lançamento e função (ESE)', () => {
-  const abrirFicha = (g: FichaGuarnicao, extra: Parameters<typeof simularApi>[0] = {}) => {
-    const f = api({ 'GET /api/guarnicoes/g1': { status: 200, corpo: g }, 'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: FUNCOES }, ...extra });
+// 6.268.1: o bloco "No ESE" de cada unidade na guarnição
+const bloco = (extra: Partial<BlocoDoEse> = {}): BlocoDoEse => ({ lancamentoId: null, lancamentoDe: null, funcoes: [], ...extra });
+const blocos = (normal: Partial<BlocoDoEse> = {}, acumulada: Partial<BlocoDoEse> = {}, cima: { normal?: Partial<BlocoDoEse>; acumulada?: Partial<BlocoDoEse> } = {}): BlocosDoEse => ({
+  normal: bloco(normal), acumulada: bloco(acumulada), cima: { normal: bloco(cima.normal), acumulada: bloco(cima.acumulada) },
+});
+const simples = (funcaoId: string, eseFuncaoId: string, de: string | null = null) => ({ funcaoId, acumuladas: [], eseFuncaoId, de });
+
+describe('a guarnição: o bloco "No ESE" da unidade', () => {
+  const abrirFicha = (g: FichaGuarnicao, b: BlocosDoEse, extra: Parameters<typeof simularApi>[0] = {}) => {
+    const f = api({ 'GET /api/guarnicoes/g1': { status: 200, corpo: g }, 'GET /api/guarnicoes/g1/ese': { status: 200, corpo: b }, 'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: FUNCOES }, ...extra });
     abrir('/guarnicoes/g1');
     return f;
   };
+  const doNormal = () => within(screen.getByRole('group', { name: 'No ESE, normal' }));
+  const daAcumulada = () => within(screen.getByRole('group', { name: 'No ESE, acumulada' }));
 
-  it('"Grupo e lançamento (ESE)" é uma lista só, "GRUPO › LANÇAMENTO", e escolher manda o PUT da guarnição', async () => {
-    const f = abrirFicha(ficha(), { 'PUT /api/guarnicoes/g1/ese': { status: 200, corpo: ficha({ eseLancamentoId: 'l2' }) } });
-    const campo = await screen.findByLabelText('Grupo e lançamento (ESE)');
+  it('a seção se chama "No ESE" com a sigla de quem lê, e o lançamento é uma lista só, "GRUPO › LANÇAMENTO"; escolher manda o PUT do modo e da unidade', async () => {
+    const f = abrirFicha(ficha(), blocos(), { 'PUT /api/guarnicoes/g1/ese/normal': { status: 200, corpo: blocos({ lancamentoId: 'l2' }) } });
+    expect(await screen.findByRole('heading', { name: 'No ESE · 1ª SB' })).toBeInTheDocument();
+    const campo = await screen.findByLabelText('Lançamento (normal)');
     await waitFor(() => expect(within(campo).getAllByRole('option').map((o) => o.textContent)).toEqual(['Não vai ao ESE', 'INCÊNDIO › UNIDADE TÁTICA DE INCÊNDIO', 'SALVAMENTO › UNIDADE TÁTICA DE SALVAMENTO']));
     await userEvent.selectOptions(campo, 'SALVAMENTO › UNIDADE TÁTICA DE SALVAMENTO');
-    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/ese')).toEqual({ itemId: 'l2' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/ese/normal')).toEqual({ lancamentoId: 'l2' }));
+    expect(f.mock.calls.some(([u]) => String(u).includes('/api/guarnicoes/g1/ese/normal?unidade=u-1sb'))).toBe(true);
   });
 
-  it('sem lançamento a coluna "Função (ESE)" fica desligada e diz o que fazer', async () => {
-    abrirFicha(ficha());
-    const campos = await screen.findAllByLabelText(/^Função \(ESE\) de /);
+  it('o modo acumulado tem o próprio lançamento e a explicação', async () => {
+    const f = abrirFicha(ficha(), blocos({ lancamentoId: 'l1' }), { 'PUT /api/guarnicoes/g1/ese/acumulada': { status: 200, corpo: blocos({ lancamentoId: 'l1' }, { lancamentoId: 'l2' }) } });
+    expect(await screen.findByText('Quando esta guarnição acumula outra guarnição inteira.')).toBeInTheDocument();
+    const campo = daAcumulada().getByLabelText('Lançamento (acumulada)');
+    await waitFor(() => expect(within(campo).getAllByRole('option').length).toBeGreaterThan(1));
+    expect(campo).toHaveValue('');
+    await userEvent.selectOptions(campo, 'SALVAMENTO › UNIDADE TÁTICA DE SALVAMENTO');
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/ese/acumulada')).toEqual({ lancamentoId: 'l2' }));
+  });
+
+  it('sem lançamento, as funções ficam desligadas e dizem o que fazer', async () => {
+    abrirFicha(ficha(), blocos());
+    const campos = await screen.findAllByLabelText(/^Função \(ESE\) de .* \(normal\)$/);
     expect(campos).toHaveLength(2);
-    // o catálogo já chegou (senão o campo está desligado só por carregar)
     await waitFor(() => expect(within(campos[0]!).getByRole('option').textContent).toBe('Não vai ao ESE'));
     for (const c of campos) expect(c).toBeDisabled();
-    expect(screen.getAllByText('Escolha antes o grupo e o lançamento')).toHaveLength(2);
+    expect(doNormal().getAllByText('Escolha antes o lançamento.').length).toBeGreaterThanOrEqual(2);
+    expect(doNormal().getByRole('button', { name: '+ Combinação' })).toBeDisabled();
   });
 
-  it('com lançamento, cada função oferece só as funções dele (as "só no Editar" indicadas) e escolher manda a lista inteira', async () => {
-    const f = abrirFicha(ficha({ eseLancamentoId: 'l1', funcoesEse: [{ funcaoId: 'f-comb', eseFuncaoId: 'f2' }] }), { 'PUT /api/guarnicoes/g1/funcoes-ese': { status: 200, corpo: ficha() } });
-    const motorista = await screen.findByLabelText('Função (ESE) de Motorista');
+  it('com lançamento, cada função oferece só as funções dele (as "só no Editar" indicadas) e escolher manda só a chave que mudou', async () => {
+    const f = abrirFicha(ficha(), blocos({ lancamentoId: 'l1', funcoes: [simples('f-comb', 'f2')] }), { 'PUT /api/guarnicoes/g1/ese/normal/funcoes': { status: 200, corpo: blocos({ lancamentoId: 'l1', funcoes: [simples('f-mot', 'f1'), simples('f-comb', 'f2')] }) } });
+    const motorista = await screen.findByLabelText('Função (ESE) de Motorista (normal)');
     await waitFor(() => expect(within(motorista).getAllByRole('option').map((o) => o.textContent)).toEqual(['Não vai ao ESE', 'MOTORISTA', 'CHEFE DE GRUPO', 'CHEFE DE 1ª LINHA (só no Editar)']));
     expect(within(motorista).queryByRole('option', { name: 'SOCORRISTA' })).toBeNull();
-    expect(screen.getByLabelText('Função (ESE) de Combatente')).toHaveValue('f2');
+    expect(screen.getByLabelText('Função (ESE) de Combatente (normal)')).toHaveValue('f2');
     await userEvent.selectOptions(motorista, 'MOTORISTA');
-    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/funcoes-ese')).toEqual({ funcoes: [{ funcaoId: 'f-mot', eseFuncaoId: 'f1' }] }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/ese/normal/funcoes')).toEqual({ itens: [{ funcaoId: 'f-mot', acumuladas: [], eseFuncaoId: 'f1' }] }));
   });
 
-  it('cada escolha manda só a função que mudou: duas escolhas seguidas mantêm as duas', async () => {
-    const comMotorista = ficha({ eseLancamentoId: 'l1', funcoesEse: [{ funcaoId: 'f-mot', eseFuncaoId: 'f1' }] });
-    const f = abrirFicha(ficha({ eseLancamentoId: 'l1' }), { 'PUT /api/guarnicoes/g1/funcoes-ese': { status: 200, corpo: comMotorista } });
-    const motorista = await screen.findByLabelText('Função (ESE) de Motorista');
-    const combatente = screen.getByLabelText('Função (ESE) de Combatente');
-    await waitFor(() => expect(within(motorista).getAllByRole('option').length).toBeGreaterThan(1));
-    await userEvent.selectOptions(motorista, 'MOTORISTA');
-    await waitFor(() => expect(f.mock.calls.filter(ehGravacao)).toHaveLength(1));
-    await userEvent.selectOptions(combatente, 'CHEFE DE GRUPO');
-    await waitFor(() => expect(f.mock.calls.filter(ehGravacao)).toHaveLength(2));
-    const corpos = f.mock.calls.filter(ehGravacao).map(([, init]) => JSON.parse(String((init as RequestInit).body)));
-    expect(corpos[0]).toEqual({ funcoes: [{ funcaoId: 'f-mot', eseFuncaoId: 'f1' }] });
-    expect(corpos[1]).toEqual({ funcoes: [{ funcaoId: 'f-comb', eseFuncaoId: 'f2' }] });
+  it('a coluna "Função (ESE)" saiu da composição: só o bloco "No ESE" tem as funções do ESE', async () => {
+    abrirFicha(ficha(), blocos({ lancamentoId: 'l1' }));
+    await screen.findByLabelText('Função (ESE) de Motorista (normal)');
+    expect(screen.getAllByLabelText(/^Função \(ESE\) de /)).toHaveLength(4);
+    expect(screen.queryByLabelText('Função (ESE) de Motorista')).toBeNull();
   });
 
-  it('a marcação de outro lançamento aparece como antiga e não vale: o campo volta vazio', async () => {
-    const f = abrirFicha(ficha({ eseLancamentoId: 'l1', funcoesEse: [{ funcaoId: 'f-mot', eseFuncaoId: 'f4' }] }), { 'PUT /api/guarnicoes/g1/funcoes-ese': { status: 200, corpo: ficha() } });
-    const motorista = await screen.findByLabelText('Função (ESE) de Motorista');
-    await waitFor(() => expect(screen.getByText('Marcação antiga: escolha de novo')).toBeInTheDocument());
-    expect(motorista).toHaveValue('');
-    // escolher de novo troca a antiga: o corpo traz só a função que mudou
+  it('a guarnição herdada fica editável no bloco: mostra "(vem do 2º GB)", e escolher grava a marca da unidade', async () => {
+    const f = abrirFicha(ficha({ herdadoDe: '2º GB' }), blocos({ lancamentoId: 'l1', lancamentoDe: '2º GB', funcoes: [simples('f-mot', 'f1', '2º GB')] }, {}, { normal: { lancamentoId: 'l1', lancamentoDe: '2º GB', funcoes: [simples('f-mot', 'f1', '2º GB')] } }),
+      { 'PUT /api/guarnicoes/g1/ese/normal/funcoes': { status: 200, corpo: blocos({ lancamentoId: 'l1', lancamentoDe: '2º GB', funcoes: [simples('f-mot', 'f2')] }) } });
+    // a identificação da guarnição herdada continua só para leitura
+    expect(await screen.findByLabelText('Nome')).toBeDisabled();
+    const lancamento = await screen.findByLabelText('Lançamento (normal)');
+    expect(lancamento).toBeEnabled();
+    expect(lancamento).toHaveValue('l1');
+    expect(doNormal().getAllByText('(vem do 2º GB)').length).toBeGreaterThanOrEqual(2);
+    // o que vem de cima preenche o campo, e não há "Seguir a de cima" onde não há marca da unidade
+    const motorista = await screen.findByLabelText('Função (ESE) de Motorista (normal)');
+    await waitFor(() => expect(motorista).toHaveValue('f1'));
+    expect(screen.queryByRole('button', { name: 'Seguir a de cima' })).toBeNull();
     await userEvent.selectOptions(motorista, 'CHEFE DE GRUPO');
-    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/funcoes-ese')).toEqual({ funcoes: [{ funcaoId: 'f-mot', eseFuncaoId: 'f2' }] }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/ese/normal/funcoes')).toEqual({ itens: [{ funcaoId: 'f-mot', acumuladas: [], eseFuncaoId: 'f2' }] }));
   });
 
-  it('a função que ainda não está numa versão gravada não aceita a marca', async () => {
-    abrirFicha(ficha({ eseLancamentoId: 'l1', versoes: [{ vigencia: '2026-01', viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: 'f-mot', funcao: 'Motorista', minimo: 1, maximo: 1, cnhExigida: null }] }] }));
-    await screen.findByLabelText('Função (ESE) de Motorista');
-    await userEvent.click(screen.getByRole('button', { name: 'Incluir função' }));
-    await userEvent.selectOptions(screen.getByLabelText('Função 2'), 'Combatente');
-    const nova = await screen.findByLabelText('Função (ESE) de Combatente');
-    expect(nova).toBeDisabled();
-    expect(screen.getByText('Salve a versão antes de escolher a função do ESE.')).toBeInTheDocument();
+  it('"Seguir a de cima" aparece só ao lado do que é da unidade e há marca de cima, e apaga: lançamento nulo e função nula', async () => {
+    const proprio = blocos({ lancamentoId: 'l2', funcoes: [simples('f-mot', 'f4')] }, {}, { normal: { lancamentoId: 'l1', lancamentoDe: '2º GB', funcoes: [simples('f-mot', 'f1', '2º GB')] } });
+    const f = abrirFicha(ficha(), proprio, { 'PUT /api/guarnicoes/g1/ese/normal': { status: 200, corpo: blocos() }, 'PUT /api/guarnicoes/g1/ese/normal/funcoes': { status: 200, corpo: proprio } });
+    await screen.findByLabelText('Lançamento (normal)');
+    const botoes = await screen.findAllByRole('button', { name: 'Seguir a de cima' });
+    // só o do lançamento: a marca de cima da função Motorista é de OUTRO lançamento (l1), e não vale para o da unidade (l2), então não há o que seguir ali
+    expect(botoes).toHaveLength(1);
+    expect(within(doNormal().getByLabelText('Lançamento (normal)').parentElement!.parentElement!).getByRole('button', { name: 'Seguir a de cima' })).toBeInTheDocument();
+    // a lista de lançamentos não oferece "Não vai ao ESE" quando há de cima (volta-se pelo botão)
+    expect(within(doNormal().getByLabelText('Lançamento (normal)')).queryByRole('option', { name: 'Não vai ao ESE' })).toBeNull();
+    // e a lista de funções do lançamento da unidade fica com a escolha vazia, porque a de cima não vale ali
+    expect(within(doNormal().getByLabelText('Função (ESE) de Combatente (normal)')).getAllByRole('option')[0]!.textContent).toBe('Não vai ao ESE');
+    await userEvent.click(botoes[0]!);
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/ese/normal')).toEqual({ lancamentoId: null }));
   });
 
-  it('a guarnição herdada de cima só se lê: os campos ficam desligados', async () => {
-    abrirFicha(ficha({ herdadoDe: '2º GB', eseLancamentoId: 'l1' }));
-    expect(await screen.findByLabelText('Grupo e lançamento (ESE)')).toBeDisabled();
-    expect(await screen.findByLabelText('Função (ESE) de Motorista')).toBeDisabled();
+  it('com o mesmo lançamento de cima, a função da unidade tem "Seguir a de cima" e apaga só a linha dela', async () => {
+    const proprio = blocos({ lancamentoId: 'l1', funcoes: [simples('f-mot', 'f2')] }, {}, { normal: { lancamentoId: 'l1', lancamentoDe: '2º GB', funcoes: [simples('f-mot', 'f1', '2º GB')] } });
+    const f = abrirFicha(ficha(), proprio, { 'PUT /api/guarnicoes/g1/ese/normal/funcoes': { status: 200, corpo: proprio } });
+    const motorista = await screen.findByLabelText('Função (ESE) de Motorista (normal)');
+    const daFuncao = within(motorista.parentElement!.parentElement!);
+    await userEvent.click(await daFuncao.findByRole('button', { name: 'Seguir a de cima' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/ese/normal/funcoes')).toEqual({ itens: [{ funcaoId: 'f-mot', acumuladas: [], eseFuncaoId: null }] }));
+  });
+
+  it('"+ Combinação" grava a principal, as acumuladas e a função do ESE; a combinação gravada aparece com os nomes', async () => {
+    const depois = blocos({ lancamentoId: 'l1', funcoes: [{ funcaoId: 'f-comb', acumuladas: ['f-mot'], eseFuncaoId: 'f2', de: null }] });
+    const f = abrirFicha(ficha(), blocos({ lancamentoId: 'l1' }), { 'PUT /api/guarnicoes/g1/ese/normal/funcoes': { status: 200, corpo: depois } });
+    await screen.findByRole('group', { name: 'No ESE, normal' });
+    await userEvent.click(await doNormal().findByRole('button', { name: '+ Combinação' }));
+    const gravar = doNormal().getByRole('button', { name: 'Gravar combinação' });
+    expect(gravar).toBeDisabled();
+    await userEvent.selectOptions(doNormal().getByLabelText('Função principal'), 'Combatente');
+    // sem acumulada, a frase diz o que falta; a principal não aparece entre as acumuladas
+    expect(doNormal().getByText('Escolha ao menos uma função acumulada diferente da principal.')).toBeInTheDocument();
+    expect(doNormal().queryByRole('checkbox', { name: 'Combatente' })).toBeNull();
+    await userEvent.click(doNormal().getByRole('checkbox', { name: 'Motorista' }));
+    await waitFor(() => expect(within(doNormal().getByLabelText('Função no ESE')).getAllByRole('option').length).toBeGreaterThan(1));
+    await userEvent.selectOptions(doNormal().getByLabelText('Função no ESE'), 'CHEFE DE GRUPO');
+    expect(gravar).toBeEnabled();
+    await userEvent.click(gravar);
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/ese/normal/funcoes')).toEqual({ itens: [{ funcaoId: 'f-comb', acumuladas: ['f-mot'], eseFuncaoId: 'f2' }] }));
+    expect(await screen.findByLabelText('Função (ESE) de Combatente + Motorista (normal)')).toHaveValue('f2');
+  });
+
+  it('a trava do assunto "escalas" de cima desliga o bloco; a de "guarnicoes" não (o bloco é da escala da unidade)', async () => {
+    const travas = (assunto: string) => ASSUNTOS_DA_CONFIGURACAO.map((a) => ({ assunto: a, travadoPor: a === assunto ? { unidadeId: 'u-gb', rotulo: '2º GB' } : null, travaPropria: false, podeTravar: false }));
+    abrirFicha(ficha(), blocos({ lancamentoId: 'l1' }), { 'GET /api/unidades/u-1sb/travas': { status: 200, corpo: travas('guarnicoes') } });
+    const livre = await screen.findByLabelText('Lançamento (normal)');
+    await waitFor(() => expect(within(livre).getAllByRole('option').length).toBeGreaterThan(1));
+    expect(livre).toBeEnabled();
+    expect(screen.getByLabelText('Nome')).toBeDisabled();
+    cleanup();
+    abrirFicha(ficha(), blocos({ lancamentoId: 'l1' }), { 'GET /api/unidades/u-1sb/travas': { status: 200, corpo: travas('escalas') } });
+    await waitFor(async () => expect(await screen.findByLabelText('Lançamento (normal)')).toBeDisabled());
+  });
+
+  it('a recusa da API aparece embaixo do campo e o campo volta à escolha de antes', async () => {
+    abrirFicha(ficha(), blocos(), { 'PUT /api/guarnicoes/g1/ese/normal': { status: 400, corpo: { erro: 'Este item do ESE está desativado.' } } });
+    const campo = await screen.findByLabelText('Lançamento (normal)');
+    await waitFor(() => expect(within(campo).getAllByRole('option').length).toBeGreaterThan(1));
+    await userEvent.selectOptions(campo, 'INCÊNDIO › UNIDADE TÁTICA DE INCÊNDIO');
+    expect(await screen.findByText('Este item do ESE está desativado.')).toHaveAttribute('role', 'alert');
+    expect(campo).toHaveValue('');
   });
 });
 

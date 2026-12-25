@@ -16,6 +16,7 @@ import {
 import { chaveDaLinha, diferenca, doRecorte, esperadoNoEse, montarLinhas, ordenarLinhas, recortesSeCruzam, restringirAoRecorte, type AlocacaoParaOEse, type ExportacaoParaOEsperado, type LinhaDoEse, type RecorteDoEse } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { somarDias } from '../datas.ts';
+import { blocosDoEse } from './blocos.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { estadoDoMes, estadoParaAlterar } from '../escala/estado.ts';
 
@@ -26,9 +27,10 @@ type LinhaLida = {
   alocacao_id: string; dia: string; matricula: string;
   servico_id: string; servico: string; categoria: string | null;
   turno_id: string; letra: string; turno_ese: string | null;
-  guarnicao_id: string | null; guarnicao: string | null; lancamento_id: string | null; lancamento: string | null; grupo: string | null;
-  funcao_id: string | null; funcao: string | null; funcao_ese: string | null; so_no_editar: boolean | null;
+  guarnicao_id: string | null; guarnicao: string | null; funcao_id: string | null; funcao: string | null;
 };
+/** O que o bloco normal da unidade diz para a alocação: o lançamento com o grupo e a função do ESE da marca simples (as combinações são da 6.268.2). */
+type DoBloco = { lancamento_id: string | null; lancamento: string | null; grupo: string | null; funcao_ese: string | null; so_no_editar: boolean | null };
 
 /** O que a leitura das alocações do mês devolve: as alocações com os textos resolvidos, os acúmulos (ficam de fora) e o que falta marcar nos cadastros. */
 export type LeituraDoEse = { alocacoes: AlocacaoParaOEse[]; acumulos: string[]; faltando: FaltandoNoEse[] };
@@ -47,7 +49,8 @@ async function omeEPontoBase(c: Consulta, unidadeId: string): Promise<{ ome: str
 
 /**
  * As alocações da escala, da unidade e do mês, com os textos do ESE resolvidos: uma consulta para as alocações (mais uma para a unidade e uma para os acúmulos), nunca uma por alocação.
- * A função do ESE só vale se pertence ao lançamento que a guarnição tem agora (a marcação de outro lançamento conta como faltando).
+ * O lançamento e a função do ESE vêm do bloco NORMAL que vale para a unidade (6.268.1: `blocosDoEse`, numa consulta para todas as guarnições, mais uma para os textos); a função só vale se pertence ao
+ * lançamento que vale (a marcação de outro lançamento conta como faltando).
  */
 export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidadeId: string, mes: string, recorte: RecorteDoEse | null = null): Promise<LeituraDoEse> {
   // o recorte "Alguns dias" (6.292, 6.302) lê só as alocações dos dias dele: o que fica de fora e o que falta marcar também ficam restritos a eles
@@ -58,8 +61,7 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
     `select a.id as alocacao_id, to_char(a.data, 'YYYY-MM-DD') as dia, m.matricula,
             s.id as servico_id, s.nome as servico, cat.nome as categoria,
             t.id as turno_id, t.letra, tu.nome as turno_ese,
-            g.id as guarnicao_id, g.nome as guarnicao, g.ese_lancamento_id as lancamento_id, lan.nome as lancamento, grp.nome as grupo,
-            f.id as funcao_id, f.nome as funcao, case when fu.pai_id = g.ese_lancamento_id then fu.nome end as funcao_ese, case when fu.pai_id = g.ese_lancamento_id then fu.so_no_editar end as so_no_editar
+            g.id as guarnicao_id, g.nome as guarnicao, f.id as funcao_id, f.nome as funcao
        from alocacao a
        join militar m on m.id = a.militar_id
        join servico s on s.id = a.servico_id
@@ -67,11 +69,7 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
        left join ese_item cat on cat.id = s.ese_categoria_id
        left join ese_item tu on tu.id = t.ese_turno_id
        left join guarnicao g on g.id = a.guarnicao_id
-       left join ese_item lan on lan.id = g.ese_lancamento_id
-       left join ese_item grp on grp.id = lan.pai_id
        left join funcao f on f.id = a.funcao_id
-       left join guarnicao_funcao_ese gf on gf.guarnicao_id = a.guarnicao_id and gf.funcao_id = a.funcao_id
-       left join ese_item fu on fu.id = gf.ese_funcao_id
       where a.escala_id = $1 and a.unidade_id = $2 and a.data >= $3::date and a.data < $4::date`,
     [escalaId, unidadeId, inicio, fim],
   );
@@ -82,10 +80,31 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
     )
   ).rows.map((x) => x.alocacao_id);
 
-  const alocacoes: AlocacaoParaOEse[] = rows.map((r) => ({
-    alocacaoId: r.alocacao_id, dia: r.dia, matricula: r.matricula, ome: un.ome, pontoBase: un.pontoBase, categoria: r.categoria, turno: r.turno_ese,
-    temGuarnicao: r.guarnicao_id !== null, grupo: r.grupo, lancamento: r.lancamento, funcao: r.funcao_ese, soNoEditar: r.so_no_editar === true,
-  }));
+  // o bloco normal da unidade, de todas as guarnições das alocações de uma vez, e os textos dos itens do ESE em outra consulta
+  const guarnicaoIds = [...new Set(rows.flatMap((r) => (r.guarnicao_id ? [r.guarnicao_id] : [])))];
+  const blocos = await blocosDoEse(c, unidadeId, guarnicaoIds);
+  const idsDosItens = [...new Set([...blocos.values()].flatMap((b) => [...(b.normal.lancamentoId ? [b.normal.lancamentoId] : []), ...b.normal.funcoes.filter((f) => f.acumuladas.length === 0).map((f) => f.eseFuncaoId)]))];
+  const itens = new Map(
+    idsDosItens.length
+      ? (await c.query<{ id: string; nome: string; so_no_editar: boolean; pai_nome: string | null }>('select i.id, i.nome, i.so_no_editar, p.nome as pai_nome from ese_item i left join ese_item p on p.id = i.pai_id where i.id = any($1::uuid[])', [idsDosItens])).rows.map((i) => [i.id, i])
+      : [],
+  );
+  const doBloco = (r: LinhaLida): DoBloco => {
+    const normal = r.guarnicao_id ? blocos.get(r.guarnicao_id)?.normal : undefined;
+    const lancamento = normal?.lancamentoId ? itens.get(normal.lancamentoId) : undefined;
+    const marca = normal?.funcoes.find((f) => f.funcaoId === r.funcao_id && f.acumuladas.length === 0);
+    const funcaoEse = marca ? itens.get(marca.eseFuncaoId) : undefined;
+    return { lancamento_id: normal?.lancamentoId ?? null, lancamento: lancamento?.nome ?? null, grupo: lancamento?.pai_nome ?? null, funcao_ese: funcaoEse?.nome ?? null, so_no_editar: funcaoEse ? funcaoEse.so_no_editar : null };
+  };
+  const doBlocoDe = new Map(rows.map((r) => [r.alocacao_id, doBloco(r)]));
+
+  const alocacoes: AlocacaoParaOEse[] = rows.map((r) => {
+    const b = doBlocoDe.get(r.alocacao_id)!;
+    return {
+      alocacaoId: r.alocacao_id, dia: r.dia, matricula: r.matricula, ome: un.ome, pontoBase: un.pontoBase, categoria: r.categoria, turno: r.turno_ese,
+      temGuarnicao: r.guarnicao_id !== null, grupo: b.grupo, lancamento: b.lancamento, funcao: b.funcao_ese, soNoEditar: b.so_no_editar === true,
+    };
+  });
 
   // o que falta marcar, uma vez por cadastro (a função "só no Editar" não falta: ela fica de fora de propósito)
   const faltando = new Map<string, FaltandoNoEse>();
@@ -95,11 +114,12 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
     if (un.pontoBase === null) falta({ cadastro: 'unidade', id: unidadeId, nome: un.sigla, campo: 'Ponto-base (ESE)', onde: '/estrutura' });
   }
   for (const r of rows) {
+    const b = doBlocoDe.get(r.alocacao_id)!;
     if (r.categoria === null) falta({ cadastro: 'servico', id: r.servico_id, nome: r.servico, campo: 'Categoria (ESE)', onde: `/servicos/${r.servico_id}` });
     if (r.turno_ese === null) falta({ cadastro: 'turno', id: r.turno_id, nome: `${r.servico}, turno ${r.letra}`, campo: 'Turno (ESE)', onde: `/servicos/${r.servico_id}` });
-    if (r.guarnicao_id && r.lancamento_id === null) falta({ cadastro: 'guarnicao', id: r.guarnicao_id, nome: r.guarnicao!, campo: 'Grupo e lançamento (ESE)', onde: `/guarnicoes/${r.guarnicao_id}` });
-    if (r.guarnicao_id && r.lancamento_id && r.funcao_id && r.funcao_ese === null) {
-      falta({ cadastro: 'funcao', id: `${r.guarnicao_id}:${r.funcao_id}`, nome: `${r.guarnicao}, ${r.funcao}`, campo: 'Função (ESE)', onde: `/guarnicoes/${r.guarnicao_id}` });
+    if (r.guarnicao_id && b.lancamento_id === null) falta({ cadastro: 'guarnicao', id: r.guarnicao_id, nome: r.guarnicao!, campo: 'Lançamento (No ESE)', onde: `/guarnicoes/${r.guarnicao_id}` });
+    if (r.guarnicao_id && b.lancamento_id && r.funcao_id && b.funcao_ese === null) {
+      falta({ cadastro: 'funcao', id: `${r.guarnicao_id}:${r.funcao_id}`, nome: `${r.guarnicao}, ${r.funcao}`, campo: 'Função (No ESE)', onde: `/guarnicoes/${r.guarnicao_id}` });
     }
   }
   return { alocacoes, acumulos, faltando: [...faltando.values()] };

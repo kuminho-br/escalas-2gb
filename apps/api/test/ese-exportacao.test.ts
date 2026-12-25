@@ -88,10 +88,10 @@ beforeAll(async () => {
   expect((await marcar(`/api/servicos/${servicoPronto}/ese`, { itemId: (await item('categoria', 'PRONTO')).id })).status).toBe(200);
   expect((await marcar(`/api/turnos/${turnoPronto}/ese`, { itemId: (await item('turno', '1º TURNO - 08:00 às 20:00')).id })).status).toBe(200);
   const ut = await item('lancamento', 'UNIDADE TÁTICA DE INCÊNDIO', (await item('grupo', 'INCÊNDIO')).id);
-  expect((await marcar(`/api/guarnicoes/${guarnicao}/ese`, { itemId: ut.id })).status).toBe(200);
+  expect((await marcar(`/api/guarnicoes/${guarnicao}/ese/normal?unidade=${api.ids.secao}`, { lancamentoId: ut.id })).status).toBe(200);
   const marcas = [[funcaoMotorista, 'MOTORISTA'], [funcaoCombatente, 'COMBATENTE'], [funcaoChefe, 'CHEFE DE 1ª LINHA']] as const;
   const doEse = await Promise.all(marcas.map(async ([funcaoId, nome]) => ({ funcaoId, eseFuncaoId: (await funcaoDoEse(nome)).id })));
-  expect((await marcar(`/api/guarnicoes/${guarnicao}/funcoes-ese`, { funcoes: doEse })).status).toBe(200);
+  expect((await marcar(`/api/guarnicoes/${guarnicao}/ese/normal/funcoes?unidade=${api.ids.secao}`, { itens: doEse.map((d) => ({ ...d, acumuladas: [] })) })).status).toBe(200);
   leitor = await entrarComo(api, { matricula: '107399-9', nome: 'LEITORESE' });
 });
 afterAll(async () => {
@@ -160,7 +160,7 @@ describe('o que fica de fora, e por quê', () => {
     const semLanc = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/guarnicoes`, { nome: 'Sem lançamento', vigencia: mes, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: funcaoMotorista, minimo: 1, maximo: 1, cnhExigida: null }] } })).json()) as { id: string }).id;
 
     const semMarca = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/guarnicoes`, { nome: 'Sem função marcada', vigencia: mes, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: funcaoMotorista, minimo: 1, maximo: 1, cnhExigida: null }] } })).json()) as { id: string }).id;
-    await marcar(`/api/guarnicoes/${semMarca}/ese`, { itemId: (await item('lancamento', 'UNIDADE TÁTICA DE INCÊNDIO', (await item('grupo', 'INCÊNDIO')).id)).id });
+    await marcar(`/api/guarnicoes/${semMarca}/ese/normal?unidade=${api.ids.secao}`, { lancamentoId: (await item('lancamento', 'UNIDADE TÁTICA DE INCÊNDIO', (await item('grupo', 'INCÊNDIO')).id)).id });
     const m = await Promise.all(['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'].map((n) => novoMilitar(n)));
     await alocar(e, m[0]!, 7); // vai
     await alocar(e, m[1]!, 7, { servico_id: semCat, turno_id: turnoSemCat, guarnicao_id: null, funcao_id: null }); // categoria
@@ -181,7 +181,7 @@ describe('o que fica de fora, e por quê', () => {
     const nomes = c.faltando.map((f) => `${f.cadastro}|${f.campo}|${f.onde}`);
     expect(nomes).toContain(`servico|Categoria (ESE)|/servicos/${semCat}`);
     expect(nomes).toContain(`turno|Turno (ESE)|/servicos/${semTurno}`);
-    expect(nomes).toContain(`guarnicao|Grupo e lançamento (ESE)|/guarnicoes/${semLanc}`);
+    expect(nomes).toContain(`guarnicao|Lançamento (No ESE)|/guarnicoes/${semLanc}`);
     expect(c.faltando.some((f) => f.cadastro === 'funcao' && f.onde === `/guarnicoes/${semMarca}`)).toBe(true);
     // a função "só no Editar" fica de fora de propósito: não aparece como falta
     expect(c.faltando.some((f) => f.nome.includes('Chefe'))).toBe(false);
@@ -636,5 +636,56 @@ describe('a exportação de alguns dias (6.302)', () => {
   it('a conferência do mês inteiro devolve recorte nulo', async () => {
     const e = await comDias('Mes nulo', [5]);
     expect(((await (await conferencia(e, 'completa')).json()) as ConferenciaDoEse).recorte).toBeNull();
+  });
+});
+
+describe('o bloco do ESE de cada unidade (6.268.1)', () => {
+  it('exportacaoUsaOBlocoDaUnidade: o 2º GB marca X e a 1ª SB marca Y: a exportação da 1ª SB sai com Y; sem a marca da 1ª SB, sai com X', async () => {
+    // a guarnição é do 2º GB (herdada pela 1ª SB), com a função Motorista, que também é do 2º GB
+    const composicao = [{ funcaoId: funcaoMotorista, minimo: 1, maximo: 3, cnhExigida: null }];
+    const g = ((await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/guarnicoes`, { nome: 'ABT do 2º GB 268', vigencia: mes, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao } })).json()) as { id: string }).id;
+    const incendio = await item('grupo', 'INCÊNDIO');
+    const salvamento = await item('grupo', 'SALVAMENTO');
+    const x = await item('lancamento', 'UNIDADE TÁTICA DE INCÊNDIO', incendio.id);
+    const y = await item('lancamento', 'UNIDADE TÁTICA DE SALVAMENTO', salvamento.id);
+    const motoristaDeY = await item('funcao', 'MOTORISTA', y.id);
+    const motoristaDeX = await item('funcao', 'MOTORISTA', x.id);
+    const marcaBloco = async (unidade: string, lancamentoId: string, eseFuncaoId: string) => {
+      expect((await marcar(`/api/guarnicoes/${g}/ese/normal?unidade=${unidade}`, { lancamentoId })).status).toBe(200);
+      expect((await marcar(`/api/guarnicoes/${g}/ese/normal/funcoes?unidade=${unidade}`, { itens: [{ funcaoId: funcaoMotorista, acumuladas: [], eseFuncaoId }] })).status).toBe(200);
+    };
+    await marcaBloco(api.ids.gb, x.id, motoristaDeX.id);
+    const e = await novaEscala('Bloco da unidade');
+    const a = await novoMilitar('BLOCO');
+    await alocar(e, a, 12, { guarnicao_id: g, funcao_id: funcaoMotorista });
+    // sem marca da 1ª SB: sai com X, como a guarnição do 2º GB manda
+    const daSecao = async () => ((await (await exportar(e, 'completa')).json()) as ExportacaoDoEse).incluir[0]!;
+    expect(await daSecao()).toMatchObject({ grupo: 'INCÊNDIO', lancamento: 'UNIDADE TÁTICA DE INCÊNDIO', funcao: 'MOTORISTA' });
+    // a 1ª SB marca Y: sai com Y
+    await marcaBloco(api.ids.secao, y.id, motoristaDeY.id);
+    expect(await daSecao()).toMatchObject({ grupo: 'SALVAMENTO', lancamento: 'UNIDADE TÁTICA DE SALVAMENTO', funcao: 'MOTORISTA' });
+    // a conferência não pede nada: a 1ª SB não marcou nada que falte
+    expect(((await (await conferencia(e, 'completa')).json()) as ConferenciaDoEse).faltando).toEqual([]);
+    // a 1ª SB volta a seguir a de cima: sai com X de novo
+    expect((await marcar(`/api/guarnicoes/${g}/ese/normal?unidade=${api.ids.secao}`, { lancamentoId: null })).status).toBe(200);
+    expect(await daSecao()).toMatchObject({ lancamento: 'UNIDADE TÁTICA DE INCÊNDIO' });
+  });
+
+  it('a marca guardada da unidade (de outro lançamento) conta como "falta marcar" na conferência', async () => {
+    const e = await novaEscala('Marca guardada');
+    const a = await novoMilitar('GUARDADA');
+    const incendio = await item('grupo', 'INCÊNDIO');
+    const aph = await item('lancamento', 'UNIDADE TÁTICA DE ATENDIMENTO PRÉ-HOSPITALAR', (await item('grupo', 'ATENDIMENTO PRÉ-HOSPITALAR')).id);
+    const x = await item('lancamento', 'UNIDADE TÁTICA DE INCÊNDIO', incendio.id);
+    expect(x.id).toBeTruthy();
+    const g = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/guarnicoes`, { nome: 'Troca de lançamento 268', vigencia: mes, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: funcaoMotorista, minimo: 1, maximo: 3, cnhExigida: null }] } })).json()) as { id: string }).id;
+    await marcar(`/api/guarnicoes/${g}/ese/normal?unidade=${api.ids.secao}`, { lancamentoId: x.id });
+    await marcar(`/api/guarnicoes/${g}/ese/normal/funcoes?unidade=${api.ids.secao}`, { itens: [{ funcaoId: funcaoMotorista, acumuladas: [], eseFuncaoId: (await funcaoDoEse('MOTORISTA')).id }] });
+    // o lançamento troca: a função de X fica guardada e deixa de valer
+    await marcar(`/api/guarnicoes/${g}/ese/normal?unidade=${api.ids.secao}`, { lancamentoId: aph.id });
+    await alocar(e, a, 13, { guarnicao_id: g, funcao_id: funcaoMotorista });
+    const c: ConferenciaDoEse = await (await conferencia(e, 'completa')).json();
+    expect(c.incluir).toBe(0);
+    expect(c.faltando.map((f) => [f.cadastro, f.campo])).toEqual([['funcao', 'Função (No ESE)']]);
   });
 });

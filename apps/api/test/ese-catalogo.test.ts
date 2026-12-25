@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FichaGuarnicao, ItemDoEse, Servico } from 'contratos';
+import type { BlocosDoEse, FichaGuarnicao, ItemDoEse, Servico } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASTA_MIGRACOES } from '../src/banco/migrar.ts';
 import { hojeRecife } from '../src/datas.ts';
@@ -44,8 +44,13 @@ async function criarGuarnicao(nome: string, unidade = secao()): Promise<FichaGua
   return r.json();
 }
 const ficha = async (id: string): Promise<FichaGuarnicao> => (await api.pedir('escalante', 'GET', `/api/guarnicoes/${id}`)).json();
+// 6.268.1: as marcas do ESE da guarnição são do bloco de cada unidade; aqui, o bloco normal da 1ª SB (quem marca nos testes é o escalante dela)
+const lancar = (guarnicaoId: string, itemId: string | null, quem: 'admin' | 'escalante' | 'semPapel' | 'gestorGb' = 'escalante') => marcar(quem, `/api/guarnicoes/${guarnicaoId}/ese/normal?unidade=${api.ids.secao}`, { lancamentoId: itemId });
+const funcoesDe = (guarnicaoId: string, itens: { funcaoId: string; eseFuncaoId: string | null }[]) =>
+  marcar('escalante', `/api/guarnicoes/${guarnicaoId}/ese/normal/funcoes?unidade=${api.ids.secao}`, { itens: itens.map((i) => ({ acumuladas: [], ...i })) });
+const lido = async (guarnicaoId: string): Promise<BlocosDoEse> => (await api.pedir('escalante', 'GET', `/api/guarnicoes/${guarnicaoId}/ese?unidade=${api.ids.secao}`)).json();
 const marcasNoBanco = async (guarnicaoId: string) =>
-  (await api.banco.query<{ funcao_id: string; ese_funcao_id: string }>('select funcao_id, ese_funcao_id from guarnicao_funcao_ese where guarnicao_id = $1', [guarnicaoId])).rows;
+  (await api.banco.query<{ funcao_id: string; ese_funcao_id: string }>("select f.funcao_id, f.ese_funcao_id from guarnicao_ese_funcao f join guarnicao_ese b on b.id = f.guarnicao_ese_id where b.guarnicao_id = $1 and f.acumuladas = '{}'", [guarnicaoId])).rows;
 
 beforeAll(async () => {
   api = await montarApi();
@@ -101,7 +106,7 @@ describe('a carga inicial do catálogo', () => {
     const { rows } = await api.banco.query<{ n: number }>(
       `select ((select count(*) from unidade where ese_ome_id is not null or ese_ponto_base_id is not null)
              + (select count(*) from guarnicao where ese_lancamento_id is not null) + (select count(*) from servico where ese_categoria_id is not null)
-             + (select count(*) from turno where ese_turno_id is not null) + (select count(*) from guarnicao_funcao_ese))::int as n`,
+             + (select count(*) from turno where ese_turno_id is not null) + (select count(*) from guarnicao_funcao_ese) + (select count(*) from guarnicao_ese))::int as n`,
     );
     expect(rows[0]!.n).toBe(0);
   });
@@ -168,7 +173,7 @@ describe('o catálogo: quem lê e quem altera', () => {
     // um turno não tem pai: o que está em uso e muda de pai é a função marcada na guarnição
     const g = await criarGuarnicao('Guarnição do item em uso');
     const lanc = await lancamento('ATENDIMENTO PRÉ-HOSPITALAR', 'UNIDADE TÁTICA DE ATENDIMENTO PRÉ-HOSPITALAR');
-    expect((await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: lanc.id })).status).toBe(200);
+    expect((await lancar(g.id, lanc.id)).status).toBe(200);
     const outroGrupo = await item('grupo', 'APOIO OPERACIONAL');
     const r = await api.pedir('admin', 'PATCH', `/api/ese/itens/${lanc.id}`, { paiId: outroGrupo.id });
     expect(r.status).toBe(409);
@@ -294,16 +299,15 @@ describe('a OME e o Ponto-base da unidade', () => {
 describe('o grupo e o lançamento da guarnição', () => {
   it('um item de outro tipo é 400 (o grupo, por exemplo); o lançamento grava; null limpa', async () => {
     const g = await criarGuarnicao('Guarnição do lançamento');
-    expect(g.eseLancamentoId).toBeNull();
-    expect(g.funcoesEse).toEqual([]);
+    expect(await lido(g.id)).toMatchObject({ normal: { lancamentoId: null, lancamentoDe: null, funcoes: [] }, acumulada: { lancamentoId: null, lancamentoDe: null, funcoes: [] } });
     const grupo = await item('grupo', 'INCÊNDIO');
-    expect((await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: grupo.id })).status).toBe(400);
+    expect((await lancar(g.id, grupo.id)).status).toBe(400);
     const lanc = await lancamento('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO');
-    const r = await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: lanc.id });
+    const r = await lancar(g.id, lanc.id);
     expect(r.status).toBe(200);
-    expect(((await r.json()) as FichaGuarnicao).eseLancamentoId).toBe(lanc.id);
-    expect((await ficha(g.id)).eseLancamentoId).toBe(lanc.id);
-    expect(((await (await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: null })).json()) as FichaGuarnicao).eseLancamentoId).toBeNull();
+    expect(((await r.json()) as BlocosDoEse).normal.lancamentoId).toBe(lanc.id);
+    expect((await lido(g.id)).normal.lancamentoId).toBe(lanc.id);
+    expect(((await (await lancar(g.id, null)).json()) as BlocosDoEse).normal.lancamentoId).toBeNull();
   });
 
   it('o escalante de outra seção recebe 403 no PUT da guarnição alheia, igual ao PATCH', async () => {
@@ -312,9 +316,9 @@ describe('o grupo e o lançamento da guarnição', () => {
     await api.banco.query('update guarnicao set unidade_id = $2 where id = $1', [alheia.id, outraSecao]);
     const lanc = await lancamento('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO');
     expect((await api.pedir('escalante', 'PATCH', `/api/guarnicoes/${alheia.id}`, { nome: 'Outro nome' })).status).toBe(403);
-    expect((await marcar('escalante', `/api/guarnicoes/${alheia.id}/ese`, { itemId: lanc.id })).status).toBe(403);
-    expect((await marcar('escalante', `/api/guarnicoes/${alheia.id}/funcoes-ese`, { funcoes: [] })).status).toBe(403);
-    expect((await marcar('escalante', '/api/guarnicoes/00000000-0000-4000-8000-000000000000/ese', { itemId: lanc.id })).status).toBe(404);
+    expect((await marcar('escalante', `/api/guarnicoes/${alheia.id}/ese/normal`, { lancamentoId: lanc.id })).status).toBe(403);
+    expect((await marcar('escalante', `/api/guarnicoes/${alheia.id}/ese/normal/funcoes`, { itens: [] })).status).toBe(403);
+    expect((await marcar('escalante', '/api/guarnicoes/00000000-0000-4000-8000-000000000000/ese/normal', { lancamentoId: lanc.id })).status).toBe(404);
   });
 });
 
@@ -322,7 +326,7 @@ describe('a função do ESE em cada função da guarnição', () => {
   it('sem lançamento na guarnição o PUT das funções é 409', async () => {
     const g = await criarGuarnicao('Guarnição sem lançamento');
     const motorista = await funcaoDoEse('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO', 'MOTORISTA');
-    const r = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }] });
+    const r = await funcoesDe(g.id, [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }]);
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe('Marque antes o grupo e o lançamento do ESE da guarnição.');
     expect(await marcasNoBanco(g.id)).toEqual([]);
@@ -331,76 +335,78 @@ describe('a função do ESE em cada função da guarnição', () => {
   it('a função do ESE de outro lançamento é 400; a do lançamento certo grava; o null apaga', async () => {
     const g = await criarGuarnicao('Guarnição das funções');
     const ut = await lancamento('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO');
-    await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: ut.id });
+    await lancar(g.id, ut.id);
     const doOutroLancamento = await funcaoDoEse('ATENDIMENTO PRÉ-HOSPITALAR', 'UNIDADE TÁTICA DE ATENDIMENTO PRÉ-HOSPITALAR', 'SOCORRISTA');
-    const errada = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: doOutroLancamento.id }] });
+    const errada = await funcoesDe(g.id, [{ funcaoId: funcaoMotorista, eseFuncaoId: doOutroLancamento.id }]);
     expect(errada.status).toBe(400);
     expect((await errada.json()).erro).toBe('Esta função do ESE não pertence ao lançamento da guarnição.');
     const motorista = await funcaoDoEse('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO', 'MOTORISTA');
     const combatente = await funcaoDoEse('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO', 'COMBATENTE');
-    const r = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }, { funcaoId: funcaoCombatente, eseFuncaoId: combatente.id }] });
+    const r = await funcoesDe(g.id, [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }, { funcaoId: funcaoCombatente, eseFuncaoId: combatente.id }]);
     expect(r.status).toBe(200);
-    expect(((await r.json()) as FichaGuarnicao).funcoesEse).toEqual(expect.arrayContaining([{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }, { funcaoId: funcaoCombatente, eseFuncaoId: combatente.id }]));
+    expect(((await r.json()) as BlocosDoEse).normal.funcoes.map((f) => [f.funcaoId, f.eseFuncaoId]).sort()).toEqual([[funcaoMotorista, motorista.id], [funcaoCombatente, combatente.id]].sort());
     // muda só o que vem: o null apaga aquela função, as outras ficam, e a lista vazia não muda nada
-    const so = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoCombatente, eseFuncaoId: null }] });
-    expect(((await so.json()) as FichaGuarnicao).funcoesEse).toEqual([{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }]);
-    expect(((await (await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [] })).json()) as FichaGuarnicao).funcoesEse).toEqual([{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }]);
+    const so = await funcoesDe(g.id, [{ funcaoId: funcaoCombatente, eseFuncaoId: null }]);
+    expect(((await so.json()) as BlocosDoEse).normal.funcoes.map((f) => [f.funcaoId, f.eseFuncaoId])).toEqual([[funcaoMotorista, motorista.id]]);
+    expect(((await (await funcoesDe(g.id, [])).json()) as BlocosDoEse).normal.funcoes.map((f) => [f.funcaoId, f.eseFuncaoId])).toEqual([[funcaoMotorista, motorista.id]]);
   });
 
   it('duas gravações de funções diferentes, vindas de "abas" diferentes, mantêm as duas marcas', async () => {
     const g = await criarGuarnicao('Guarnição de duas abas');
     const ut = await lancamento('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO');
-    await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: ut.id });
+    await lancar(g.id, ut.id);
     const motorista = await funcaoDoEse('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO', 'MOTORISTA');
     const combatente = await funcaoDoEse('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO', 'COMBATENTE');
     // cada aba conhecia a guarnição sem marca nenhuma e manda só a função dela
-    await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }] });
-    await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoCombatente, eseFuncaoId: combatente.id }] });
+    await funcoesDe(g.id, [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }]);
+    await funcoesDe(g.id, [{ funcaoId: funcaoCombatente, eseFuncaoId: combatente.id }]);
     expect((await marcasNoBanco(g.id)).sort((x, y) => x.funcao_id.localeCompare(y.funcao_id))).toEqual([{ funcao_id: funcaoMotorista, ese_funcao_id: motorista.id }, { funcao_id: funcaoCombatente, ese_funcao_id: combatente.id }].sort((x, y) => x.funcao_id.localeCompare(y.funcao_id)));
   });
 
   it('só entram funções da composição da guarnição; a função repetida na lista é 400', async () => {
     const g = await criarGuarnicao('Guarnição da composição');
     const ut = await lancamento('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO');
-    await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: ut.id });
+    await lancar(g.id, ut.id);
     const motorista = await funcaoDoEse('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO', 'MOTORISTA');
-    const fora = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoForaDaGuarnicao, eseFuncaoId: motorista.id }] });
+    const fora = await funcoesDe(g.id, [{ funcaoId: funcaoForaDaGuarnicao, eseFuncaoId: motorista.id }]);
     expect(fora.status).toBe(400);
     expect((await fora.json()).erro).toBe('A função não faz parte desta guarnição.');
-    const repetida = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }, { funcaoId: funcaoMotorista, eseFuncaoId: null }] });
+    const repetida = await funcoesDe(g.id, [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }, { funcaoId: funcaoMotorista, eseFuncaoId: null }]);
     expect(repetida.status).toBe(400);
   });
 
   it('trocar o lançamento da guarnição não apaga as marcações: elas ficam guardadas', async () => {
     const g = await criarGuarnicao('Guarnição que troca de lançamento');
     const ut = await lancamento('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO');
-    await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: ut.id });
+    await lancar(g.id, ut.id);
     const motorista = await funcaoDoEse('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO', 'MOTORISTA');
-    await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }] });
+    await funcoesDe(g.id, [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }]);
     const aph = await lancamento('ATENDIMENTO PRÉ-HOSPITALAR', 'UNIDADE TÁTICA DE ATENDIMENTO PRÉ-HOSPITALAR');
-    const r = await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: aph.id });
+    const r = await lancar(g.id, aph.id);
     expect(r.status).toBe(200);
     expect(await marcasNoBanco(g.id)).toEqual([{ funcao_id: funcaoMotorista, ese_funcao_id: motorista.id }]);
-    expect(((await r.json()) as FichaGuarnicao).funcoesEse).toEqual([{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }]);
-    // limpar o lançamento também deixa as marcações; mexer em outra função não regrava a que ficou de antes (nem a recusa por ser do lançamento antigo)
-    await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: null });
-    expect(await marcasNoBanco(g.id)).toHaveLength(1);
-    await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: aph.id });
+    // as funções do lançamento antigo ficam guardadas e deixam de valer
+    expect(((await r.json()) as BlocosDoEse).normal.funcoes).toEqual([]);
+    // voltar a seguir a de cima (lançamento nulo) apaga o bloco da unidade, com as funções dele
+    await lancar(g.id, null);
+    expect(await marcasNoBanco(g.id)).toHaveLength(0);
+    await lancar(g.id, aph.id);
     const socorrista = await funcaoDoEse('ATENDIMENTO PRÉ-HOSPITALAR', 'UNIDADE TÁTICA DE ATENDIMENTO PRÉ-HOSPITALAR', 'SOCORRISTA');
-    const nova = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }, { funcaoId: funcaoCombatente, eseFuncaoId: socorrista.id }] });
+    const nova = await funcoesDe(g.id, [{ funcaoId: funcaoCombatente, eseFuncaoId: socorrista.id }]);
     expect(nova.status).toBe(200);
-    expect(await marcasNoBanco(g.id)).toHaveLength(2);
+    expect(await marcasNoBanco(g.id)).toEqual([{ funcao_id: funcaoCombatente, ese_funcao_id: socorrista.id }]);
   });
 
   it('o banco recusa a função do ESE de outro lançamento, sem passar pela rota', async () => {
     const g = await criarGuarnicao('Guarnição do gatilho');
     const ut = await lancamento('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO');
-    await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: ut.id });
+    await lancar(g.id, ut.id);
     const doAph = await funcaoDoEse('ATENDIMENTO PRÉ-HOSPITALAR', 'UNIDADE TÁTICA DE ATENDIMENTO PRÉ-HOSPITALAR', 'SOCORRISTA');
-    await expect(api.banco.query('insert into guarnicao_funcao_ese (guarnicao_id, funcao_id, ese_funcao_id) values ($1, $2, $3)', [g.id, funcaoMotorista, doAph.id])).rejects.toThrow(/não pertence ao lançamento/);
+    const bloco = (await api.banco.query<{ id: string }>('select id from guarnicao_ese where guarnicao_id = $1', [g.id])).rows[0]!.id;
+    await expect(api.banco.query('insert into guarnicao_ese_funcao (guarnicao_ese_id, funcao_id, ese_funcao_id) values ($1, $2, $3)', [bloco, funcaoMotorista, doAph.id])).rejects.toThrow(/não pertence ao lançamento/);
     const categoria = await item('categoria', 'PRONTO');
-    await expect(api.banco.query('insert into guarnicao_funcao_ese (guarnicao_id, funcao_id, ese_funcao_id) values ($1, $2, $3)', [g.id, funcaoMotorista, categoria.id])).rejects.toThrow(/não é do tipo certo/);
-    await expect(api.banco.query('update guarnicao set ese_lancamento_id = $2 where id = $1', [g.id, categoria.id])).rejects.toThrow(/não é do tipo certo/);
+    await expect(api.banco.query('insert into guarnicao_ese_funcao (guarnicao_ese_id, funcao_id, ese_funcao_id) values ($1, $2, $3)', [bloco, funcaoMotorista, categoria.id])).rejects.toThrow(/não é do tipo certo/);
+    await expect(api.banco.query('update guarnicao_ese set lancamento_id = $2 where id = $1', [bloco, categoria.id])).rejects.toThrow(/não é do tipo certo/);
     await expect(api.banco.query('update servico set ese_categoria_id = $1', [ut.id])).rejects.toThrow(/não é do tipo certo/);
     await expect(api.banco.query('update turno set ese_turno_id = $1', [categoria.id])).rejects.toThrow(/não é do tipo certo/);
   });
@@ -446,21 +452,21 @@ describe('a revisão: marcas órfãs e adaptação', () => {
   it('a função tirada da composição deixa a marca guardada, e isso não trava as outras funções da guarnição', async () => {
     const g = await criarGuarnicao('Guarnição da marca órfã');
     const ut = await lancamento('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO');
-    await marcar('escalante', `/api/guarnicoes/${g.id}/ese`, { itemId: ut.id });
+    await lancar(g.id, ut.id);
     const motorista = await funcaoDoEse('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO', 'MOTORISTA');
     const combatente = await funcaoDoEse('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO', 'COMBATENTE');
-    expect((await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }] })).status).toBe(200);
+    expect((await funcoesDe(g.id, [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }])).status).toBe(200);
     // a mesma versão volta só com o Combatente: o Motorista sai da composição, e a marca dele fica na tabela
     const composicao = [{ funcaoId: funcaoCombatente, minimo: 1, maximo: 1, cnhExigida: null }];
     expect((await api.pedir('escalante', 'PUT', `/api/guarnicoes/${g.id}/versoes/${atual}`, { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao })).status).toBe(200);
     // o site manda a lista inteira, com a marca órfã: a que não muda não é recusada
-    const r = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }, { funcaoId: funcaoCombatente, eseFuncaoId: combatente.id }] });
+    const r = await funcoesDe(g.id, [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }, { funcaoId: funcaoCombatente, eseFuncaoId: combatente.id }]);
     expect(r.status).toBe(200);
     expect(await marcasNoBanco(g.id)).toHaveLength(2);
     // marcar uma função nova que não está na composição continua recusado, e tirar a marca da órfã é possível
-    const fora = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoForaDaGuarnicao, eseFuncaoId: motorista.id }] });
+    const fora = await funcoesDe(g.id, [{ funcaoId: funcaoForaDaGuarnicao, eseFuncaoId: motorista.id }]);
     expect(fora.status).toBe(400);
-    const sem = await marcar('escalante', `/api/guarnicoes/${g.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: null }] });
+    const sem = await funcoesDe(g.id, [{ funcaoId: funcaoMotorista, eseFuncaoId: null }]);
     expect(sem.status).toBe(200);
     expect(await marcasNoBanco(g.id)).toEqual([{ funcao_id: funcaoCombatente, ese_funcao_id: combatente.id }]);
   });
@@ -486,17 +492,17 @@ describe('a revisão: marcas órfãs e adaptação', () => {
     const composicao = [{ funcaoId: funcaoMotorista, minimo: 1, maximo: 1, cnhExigida: null }];
     const gOrigem: FichaGuarnicao = await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/guarnicoes`, { nome: 'Guarnição de cima do ESE', vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao } })).json();
     // a função da seção entra na composição da guarnição do GB só pela herança (a do GB é a Motorista)
-    await marcar('admin', `/api/guarnicoes/${gOrigem.id}/ese`, { itemId: ut.id });
-    await marcar('admin', `/api/guarnicoes/${gOrigem.id}/funcoes-ese`, { funcoes: [{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }] });
+    await marcar('admin', `/api/guarnicoes/${gOrigem.id}/ese/normal`, { lancamentoId: ut.id });
+    await marcar('admin', `/api/guarnicoes/${gOrigem.id}/ese/normal/funcoes`, { itens: [{ funcaoId: funcaoMotorista, acumuladas: [], eseFuncaoId: motorista.id }] });
     const b = await api.pedir('admin', 'POST', `/api/guarnicoes/${gOrigem.id}/adaptar`, { unidadeId: api.ids.secao, desde: prox });
     expect(b.status).toBe(201);
     const gCopia = ((await b.json()) as { id: string }).id;
-    const fichaCopia = await (await api.pedir('admin', 'GET', `/api/guarnicoes/${gCopia}`)).json() as FichaGuarnicao;
-    expect(fichaCopia.eseLancamentoId).toBe(ut.id);
-    expect(fichaCopia.funcoesEse).toEqual([{ funcaoId: funcaoMotorista, eseFuncaoId: motorista.id }]);
+    // a cópia leva o que vale para a 1ª SB, já como bloco dela
+    const blocosDaCopia = (await (await api.pedir('admin', 'GET', `/api/guarnicoes/${gCopia}/ese?unidade=${api.ids.secao}`)).json()) as BlocosDoEse;
+    expect(blocosDaCopia.normal).toEqual({ lancamentoId: ut.id, lancamentoDe: null, funcoes: [{ funcaoId: funcaoMotorista, acumuladas: [], eseFuncaoId: motorista.id, de: null }] });
     // desfazer a adaptação que ainda não valeu apaga a cópia e as marcas dela, sem esbarrar na chave estrangeira
     const d = await api.pedir('admin', 'POST', `/api/guarnicoes/${gCopia}/desfazer-adaptacao`, { desde: prox });
     expect(d.status).toBe(200);
-    expect((await api.banco.query('select 1 from guarnicao_funcao_ese where guarnicao_id = $1', [gCopia])).rows).toHaveLength(0);
+    expect((await api.banco.query('select 1 from guarnicao_ese where guarnicao_id = $1', [gCopia])).rows).toHaveLength(0);
   });
 });

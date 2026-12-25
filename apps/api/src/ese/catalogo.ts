@@ -16,12 +16,12 @@ const NOME_DO_PAI: Partial<Record<TipoDeItemDoEse, string>> = { lancamento: 'o g
 export const itemDoEse = async (c: Consulta, id: string): Promise<ItemDoEse | undefined> =>
   UUID.test(id) ? (await c.query<ItemDoEse>(`select ${COLUNAS} from ese_item where id = $1`, [id])).rows[0] : undefined;
 
-/** O item está marcado em algum cadastro (unidade, guarnição, função da guarnição, serviço ou turno)? */
+/** O item está marcado em algum cadastro (unidade, bloco do ESE de uma guarnição, função do bloco, serviço ou turno)? A 6.268.1 trocou as colunas antigas da guarnição pelos blocos por unidade. */
 export async function itemEstaEmUso(c: Consulta, id: string): Promise<boolean> {
   const { rows } = await c.query<{ em_uso: boolean }>(
     `select (exists (select 1 from unidade where ese_ome_id = $1 or ese_ponto_base_id = $1)
-          or exists (select 1 from guarnicao where ese_lancamento_id = $1)
-          or exists (select 1 from guarnicao_funcao_ese where ese_funcao_id = $1)
+          or exists (select 1 from guarnicao_ese where lancamento_id = $1)
+          or exists (select 1 from guarnicao_ese_funcao where ese_funcao_id = $1)
           or exists (select 1 from servico where ese_categoria_id = $1)
           or exists (select 1 from turno where ese_turno_id = $1)) as em_uso`,
     [id],

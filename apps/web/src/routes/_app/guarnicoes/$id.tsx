@@ -6,10 +6,9 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { mesPorExtenso, somarMeses, textoFaixa, type FichaGuarnicao } from 'contratos';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
-import { consultaItensDoEse, marcarGuarnicaoNoEse } from '@/api/ese';
 import { atualizarGuarnicoes, consultaGuarnicao, editarGuarnicao, mudarSituacao } from '@/api/guarnicoes';
 import { AcoesDoBloco, podeDescartar, ProvedorDePendencias, usePendencia, useTrava, useSincronizar } from '@/componentes/AlteracoesPendentes';
-import { CampoDoEse } from '@/componentes/ese/CampoDoEse';
+import { NoEse } from '@/componentes/guarnicoes/NoEse';
 import { Versoes } from '@/componentes/guarnicoes/Versoes';
 import { AcoesDosModelos, ListaDeModelos } from '@/componentes/guarnicoes/ListaDeModelos';
 import { FichaPainel, ListaDetalhe } from '@/componentes/ListaDetalhe';
@@ -19,7 +18,6 @@ import { Secao } from '@/componentes/militares/Secao';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
-import { opcoesDeLancamento } from '@/lib/ese';
 import { resumoDaGuarnicao, versaoVigente } from '@/lib/guarnicoes';
 import { mesAtual } from '@/lib/meses';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
@@ -61,13 +59,14 @@ function Ficha() {
 
   return (
     <ProvedorDePendencias>
-      <Corpo key={ficha.id} ficha={ficha} unidadeId={eu.unidade.id} />
+      <Corpo key={ficha.id} ficha={ficha} unidade={eu.unidade} />
     </ProvedorDePendencias>
   );
 }
 
 /** A versão escolhida fica aqui, acima das `key` dos blocos: gravar num mês novo recomeça os blocos e a escolha continua. */
-function Corpo({ ficha, unidadeId }: { ficha: FichaGuarnicao; unidadeId: string }) {
+function Corpo({ ficha, unidade }: { ficha: FichaGuarnicao; unidade: { id: string; sigla: string } }) {
+  const unidadeId = unidade.id;
   const [escolhida, setEscolhida] = useState<string | undefined>();
   const travado = useTravadoPor(unidadeId, 'guarnicoes');
   return (
@@ -81,9 +80,9 @@ function Corpo({ ficha, unidadeId }: { ficha: FichaGuarnicao; unidadeId: string 
       {/* key: ao trocar de guarnição, os formulários começam do zero */}
       <AreaTravada assunto="guarnicoes" unidadeId={unidadeId} herdadoDe={ficha.herdadoDe}>
       <Identificacao key={`i-${ficha.id}`} ficha={ficha} />
-      {/* 6.264.1: a equivalência no ESE grava ao escolher, por rota própria: fica fora do formulário da identificação */}
-      <EquivalenciaNoEse ficha={ficha} />
       </AreaTravada>
+      {/* 6.268.1: o bloco "No ESE" é de cada unidade e grava ao escolher, por rota própria: fica fora da trava de guarnições e da leitura da guarnição herdada (a seção de baixo marca o dela); a trava é a de "escalas" */}
+      <NoEse key={`e-${ficha.id}-${unidadeId}`} ficha={ficha} unidade={unidade} />
       {/* as versões entram na key: desativar, reativar ou salvar recarrega o editor com o que foi gravado */}
       <Versoes key={`v-${ficha.id}-${ficha.versoes.map((v) => `${v.vigencia}:${v.ativa}`).join(',')}`} ficha={ficha} unidadeId={unidadeId} escolhida={escolhida} aoEscolher={setEscolhida} />
       <UsadaEm ficha={ficha} />
@@ -127,28 +126,6 @@ function Identificacao({ ficha }: { ficha: FichaGuarnicao }) {
         </div>
         <AcoesDoBloco salvando={salvando} sujo={sujo} aviso={aviso} />
       </form>
-    </Secao>
-  );
-}
-
-/** O grupo e o lançamento que a guarnição tem no ESE (6.264.1), numa lista só ("GRUPO › LANÇAMENTO"): o ESE pode ter o mesmo lançamento em dois grupos. Sem escolha, a guarnição não vai ao ESE. */
-function EquivalenciaNoEse({ ficha }: { ficha: FichaGuarnicao }) {
-  const queryClient = useQueryClient();
-  const itens = useQuery(consultaItensDoEse);
-  return (
-    <Secao titulo="ESE">
-      <CampoDoEse
-        id="gn-ese-lancamento"
-        rotulo="Grupo e lançamento (ESE)"
-        valor={ficha.eseLancamentoId ?? null}
-        opcoes={itens.data && opcoesDeLancamento(itens.data, ficha.eseLancamentoId ?? null)}
-        className="sm:max-w-xl"
-        ajuda="O grupo e o lançamento desta guarnição no ESE. A função de cada militar se escolhe na composição, abaixo."
-        aoEscolher={async (itemId) => {
-          await marcarGuarnicaoNoEse(ficha.id, itemId);
-          atualizarGuarnicoes(queryClient, ficha.id);
-        }}
-      />
     </Secao>
   );
 }
