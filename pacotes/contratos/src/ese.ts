@@ -106,7 +106,8 @@ export type FuncaoDoBlocoDoEse = { funcaoId: string; acumuladas: string[]; eseFu
 
 /** O que vale para a unidade num modo: o lançamento (`lancamentoDe` é a sigla de onde veio, `null` se é da própria unidade ou se não há) e as funções. */
 export type BlocoDoEse = { lancamentoId: string | null; lancamentoDe: string | null; funcoes: FuncaoDoBlocoDoEse[] };
-export type BlocosDoEse = { normal: BlocoDoEse; acumulada: BlocoDoEse };
+/** O que vale nos dois modos. A API de leitura e de gravação traz também `cima`: o que valeria sem as marcas da própria unidade (para a tela saber o que há para seguir). */
+export type BlocosDoEse = { normal: BlocoDoEse; acumulada: BlocoDoEse; cima?: { normal: BlocoDoEse; acumulada: BlocoDoEse } };
 
 export const MSG_ITEM_DESATIVADO = 'Este item do ESE está desativado.';
 export const MSG_ITEM_EM_USO = 'Este item já está marcado em algum cadastro.';

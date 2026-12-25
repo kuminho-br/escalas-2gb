@@ -299,7 +299,7 @@ describe('a OME e o Ponto-base da unidade', () => {
 describe('o grupo e o lançamento da guarnição', () => {
   it('um item de outro tipo é 400 (o grupo, por exemplo); o lançamento grava; null limpa', async () => {
     const g = await criarGuarnicao('Guarnição do lançamento');
-    expect(await lido(g.id)).toEqual({ normal: { lancamentoId: null, lancamentoDe: null, funcoes: [] }, acumulada: { lancamentoId: null, lancamentoDe: null, funcoes: [] } });
+    expect(await lido(g.id)).toMatchObject({ normal: { lancamentoId: null, lancamentoDe: null, funcoes: [] }, acumulada: { lancamentoId: null, lancamentoDe: null, funcoes: [] } });
     const grupo = await item('grupo', 'INCÊNDIO');
     expect((await lancar(g.id, grupo.id)).status).toBe(400);
     const lanc = await lancamento('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO');

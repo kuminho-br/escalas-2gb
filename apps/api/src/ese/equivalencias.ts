@@ -161,7 +161,7 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
   r.get('/guarnicoes/:id/ese', async (c) => {
     const acesso = await doBloco(c, false);
     if ('resposta' in acesso) return acesso.resposta;
-    return c.json((await blocosDoEse(dep.banco, acesso.unidadeId, [acesso.id])).get(acesso.id));
+    return c.json((await blocosDoEse(dep.banco, acesso.unidadeId, [acesso.id], { comCima: true })).get(acesso.id));
   });
 
   // o lançamento do bloco da unidade; `null` apaga o bloco inteiro dela naquele modo (as funções com ele) e ela volta a seguir a de cima
@@ -186,7 +186,7 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
               'insert into guarnicao_ese (guarnicao_id, unidade_id, modo, lancamento_id) values ($1, $2, $3, $4) on conflict (guarnicao_id, unidade_id, modo) do update set lancamento_id = excluded.lancamento_id',
               [id, unidadeId, modo, corpo.dados.lancamentoId],
             );
-          return (await blocosDoEse(tx, unidadeId, [id])).get(id);
+          return (await blocosDoEse(tx, unidadeId, [id], { comCima: true })).get(id);
         }),
       );
     } catch (e) {
@@ -260,7 +260,7 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
           }
           // o bloco que ficou sem lançamento e sem função não diz nada
           if (blocoId) await tx.query('delete from guarnicao_ese b where b.id = $1 and b.lancamento_id is null and not exists (select 1 from guarnicao_ese_funcao f where f.guarnicao_ese_id = b.id)', [blocoId]);
-          return (await blocosDoEse(tx, unidadeId, [id])).get(id);
+          return (await blocosDoEse(tx, unidadeId, [id], { comCima: true })).get(id);
         }),
       );
     } catch (e) {

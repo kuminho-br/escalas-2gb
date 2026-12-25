@@ -84,6 +84,8 @@ describe('o que vale para a unidade', () => {
     const b = await ler(g, api.ids.secao);
     expect(b.normal).toEqual({ lancamentoId: X.id, lancamentoDe: '2º GB', funcoes: [{ funcaoId: motorista, acumuladas: [], eseFuncaoId: xMotorista.id, de: '2º GB' }] });
     expect(b.acumulada).toEqual({ lancamentoId: null, lancamentoDe: null, funcoes: [] });
+    // `cima`: o que valeria sem as marcas da 1ª SB (a tela sabe o que há para seguir)
+    expect(b.cima).toEqual({ normal: b.normal, acumulada: b.acumulada });
     // quem lê da dona vê o bloco como próprio
     expect((await ler(g, api.ids.gb, 'admin')).normal).toEqual({ lancamentoId: X.id, lancamentoDe: null, funcoes: [{ funcaoId: motorista, acumuladas: [], eseFuncaoId: xMotorista.id, de: null }] });
   });
@@ -93,6 +95,8 @@ describe('o que vale para a unidade', () => {
     await gbMarca(g);
     expect((await lancar(g, 'normal', api.ids.secao, Y.id)).status).toBe(200);
     expect((await ler(g, api.ids.secao)).normal).toEqual({ lancamentoId: Y.id, lancamentoDe: null, funcoes: [] });
+    // o que valeria sem a marca dela continua à vista, para "Seguir a de cima"
+    expect((await ler(g, api.ids.secao)).cima!.normal).toEqual({ lancamentoId: X.id, lancamentoDe: '2º GB', funcoes: [{ funcaoId: motorista, acumuladas: [], eseFuncaoId: xMotorista.id, de: '2º GB' }] });
     // o 2º GB não muda
     expect((await ler(g, api.ids.gb, 'admin')).normal.lancamentoId).toBe(X.id);
   });

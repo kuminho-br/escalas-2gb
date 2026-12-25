@@ -1,4 +1,4 @@
-import type { FuncaoDoEseDaGuarnicao, ItemDoEse, TipoDeItemDoEse } from 'contratos';
+import type { ItemDoEse, TipoDeItemDoEse } from 'contratos';
 
 export const NAO_VAI_AO_ESE = 'Não vai ao ESE';
 
@@ -40,13 +40,4 @@ export function opcoesDeFuncaoDoLancamento(itens: ItemDoEse[], lancamentoId: str
   return itens
     .filter((i) => i.tipo === 'funcao' && i.paiId === lancamentoId && (i.ativo || i.id === marcadoId))
     .map((i) => ({ id: i.id, texto: i.nome + (i.soNoEditar ? SO_NO_EDITAR : '') + (i.ativo ? '' : DESATIVADO) }));
-}
-
-/** A função do ESE marcada numa função da guarnição, e se ela ainda vale (pertence ao lançamento de agora). */
-export function marcaDaFuncao(itens: ItemDoEse[], marcas: FuncaoDoEseDaGuarnicao[], funcaoId: string, lancamentoId: string | null): { valor: string | null; antiga: boolean } {
-  const marca = marcas.find((m) => m.funcaoId === funcaoId);
-  if (!marca) return { valor: null, antiga: false };
-  const item = itens.find((i) => i.id === marca.eseFuncaoId);
-  const vale = lancamentoId !== null && item?.paiId === lancamentoId;
-  return vale ? { valor: marca.eseFuncaoId, antiga: false } : { valor: null, antiga: true };
 }

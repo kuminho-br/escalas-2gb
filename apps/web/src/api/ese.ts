@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { ConferenciaDoEse, EdicaoItemDoEse, EquivalenciaDaUnidadeNaTela, ExportacaoDoEse, FichaGuarnicao, ItemDoEse, ItemDoHistoricoDoEse, NovoItemDoEse, RecorteDoEse, Servico, TipoDeExportacaoDoEse } from 'contratos';
+import type { BlocosDoEse, ConferenciaDoEse, EdicaoItemDoEse, EquivalenciaDaUnidadeNaTela, ExportacaoDoEse, ItemDoEse, ItemDoHistoricoDoEse, NovoItemDoEse, RecorteDoEse, Servico, TipoDeExportacaoDoEse } from 'contratos';
 import { pedir } from './cliente';
 
 /** O catálogo do ESE (6.264.1): todos os itens, os desativados também. Todo nível de acesso lê; a tela do catálogo filtra o que mostra. */
@@ -11,8 +11,19 @@ export const editarItemDoEse = (id: string, d: EdicaoItemDoEse) => pedir<ItemDoE
 /** As equivalências: cada cadastro tem a sua rota (`PUT .../ese`). `null` tira a marca ("não vai ao ESE"). */
 export const marcarServicoNoEse = (id: string, itemId: string | null) => pedir<Servico>('PUT', `/api/servicos/${id}/ese`, { itemId });
 export const marcarTurnoNoEse = (id: string, itemId: string | null) => pedir<Servico>('PUT', `/api/turnos/${id}/ese`, { itemId });
-export const marcarGuarnicaoNoEse = (id: string, itemId: string | null) => pedir<FichaGuarnicao>('PUT', `/api/guarnicoes/${id}/ese`, { itemId });
-export const marcarFuncoesDaGuarnicaoNoEse = (id: string, funcoes: { funcaoId: string; eseFuncaoId: string | null }[]) => pedir<FichaGuarnicao>('PUT', `/api/guarnicoes/${id}/funcoes-ese`, { funcoes });
+
+/**
+ * O bloco "No ESE" de uma guarnição numa unidade (6.268.1): o que vale para a unidade, nos dois modos, com `cima` (o que valeria sem as marcas dela). A chave começa por `['guarnicao', id]`:
+ * quem atualiza a ficha atualiza o bloco.
+ */
+export const consultaBlocosDoEse = (id: string, unidadeId: string) =>
+  queryOptions({ queryKey: ['guarnicao', id, 'ese', unidadeId], queryFn: () => pedir<BlocosDoEse>('GET', `/api/guarnicoes/${id}/ese?unidade=${unidadeId}`) });
+/** O lançamento do bloco da unidade; `null` apaga o bloco inteiro dela naquele modo (volta a seguir a de cima). */
+export const marcarLancamentoDoBloco = (id: string, modo: 'normal' | 'acumulada', unidadeId: string, lancamentoId: string | null) =>
+  pedir<BlocosDoEse>('PUT', `/api/guarnicoes/${id}/ese/${modo}?unidade=${unidadeId}`, { lancamentoId });
+/** As funções do ESE do bloco da unidade: só as chaves que vierem mudam; `eseFuncaoId: null` apaga a linha da unidade. */
+export const marcarFuncoesDoBloco = (id: string, modo: 'normal' | 'acumulada', unidadeId: string, itens: { funcaoId: string; acumuladas: string[]; eseFuncaoId: string | null }[]) =>
+  pedir<BlocosDoEse>('PUT', `/api/guarnicoes/${id}/ese/${modo}/funcoes?unidade=${unidadeId}`, { itens });
 export const marcarUnidadeNoEse = (id: string, d: { omeId?: string | null; pontoBaseId?: string | null }) => pedir<EquivalenciaDaUnidadeNaTela>('PUT', `/api/unidades/${id}/ese`, d);
 
 /** Depois de marcar: as fichas e listas que trazem a equivalência voltam a buscar. */

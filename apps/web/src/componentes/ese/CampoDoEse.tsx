@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
  * Um campo de equivalência do ESE (6.264.1): uma lista de escolha com as opções do catálogo e, em cima delas, "Não vai ao ESE" (vazio). Grava ao escolher, pela rota própria do cadastro
  * (`aoEscolher`), e mostra a recusa da API embaixo, voltando à escolha de antes. `opcoes` ainda indefinidas (o catálogo carregando) deixam o campo desligado.
  */
-export function CampoDoEse({ id, rotulo, nomeAcessivel, valor, opcoes, desabilitado = false, ajuda, aoEscolher, className }: {
+export function CampoDoEse({ id, rotulo, nomeAcessivel, valor, opcoes, desabilitado = false, ajuda, vazio = NAO_VAI_AO_ESE, aoEscolher, className }: {
   id: string;
   rotulo: string;
   /** quando vários campos têm o mesmo rótulo na tela (um por função), o nome que o leitor de tela diz */
@@ -19,6 +19,8 @@ export function CampoDoEse({ id, rotulo, nomeAcessivel, valor, opcoes, desabilit
   desabilitado?: boolean;
   /** uma frase embaixo do campo, quando ele não pode ser escolhido ou precisa de explicação */
   ajuda?: string;
+  /** o texto da escolha vazia; `null` tira a escolha vazia da lista (no bloco do ESE de uma unidade, voltar a seguir a de cima é um botão à parte) */
+  vazio?: string | null;
   aoEscolher: (itemId: string | null) => Promise<unknown>;
   className?: string;
 }) {
@@ -47,7 +49,7 @@ export function CampoDoEse({ id, rotulo, nomeAcessivel, valor, opcoes, desabilit
     <div className={cn('grid gap-1.5', className)}>
       <Label htmlFor={id}>{rotulo}</Label>
       <Selecao id={id} value={escolhido} disabled={desabilitado || salvando || !opcoes} aria-label={nomeAcessivel} aria-describedby={ajudaId} onChange={(e) => void mudar(e.target.value)}>
-        <option value="">{opcoes ? NAO_VAI_AO_ESE : 'Buscando as opções do ESE'}</option>
+        {(vazio !== null || !opcoes) && <option value="">{opcoes ? vazio : 'Buscando as opções do ESE'}</option>}
         {(opcoes ?? []).map((o) => <option key={o.id} value={o.id}>{o.texto}</option>)}
       </Selecao>
       {ajuda && <p id={ajudaId} className="text-apoio text-apagado">{ajuda}</p>}

@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { mesPorExtenso, type FichaGuarnicao, type Funcao, type VersaoSalva } from 'contratos';
 import { useState } from 'react';
 import { ErroApi, mensagemDe } from '@/api/cliente';
-import { consultaItensDoEse, marcarFuncoesDaGuarnicaoNoEse } from '@/api/ese';
 import { atualizarGuarnicoes, consultaFuncoes, salvarVersao } from '@/api/guarnicoes';
 import { AreaTravada } from '@/componentes/AreaTravada';
 import { AcoesDoBloco, podeDescartar, usePendencia, useTrava } from '@/componentes/AlteracoesPendentes';
@@ -37,12 +36,6 @@ export function Versoes({ ficha, unidadeId, escolhida, aoEscolher }: { ficha: Fi
 function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao; unidadeId: string; versao: VersaoSalva | undefined; aoSalvar: (mes: string) => void }) {
   const queryClient = useQueryClient();
   const funcoes = useQuery(consultaFuncoes(unidadeId));
-  const itensDoEse = useQuery(consultaItensDoEse);
-  // 6.264.1: cada escolha manda só a função que mudou (a API muda só as que vierem): duas escolhas seguidas, ou de duas pessoas, não apagam a marca uma da outra
-  const marcarNoEse = async (funcaoId: string, eseFuncaoId: string | null) => {
-    await marcarFuncoesDaGuarnicaoNoEse(ficha.id, [{ funcaoId, eseFuncaoId }]);
-    atualizarGuarnicoes(queryClient, ficha.id);
-  };
   // funções criadas ou renomeadas aqui, até a lista voltar do servidor
   const [locais, setLocais] = useState<Funcao[]>([]);
   // os campos da versão, como o formulário os guarda (texto), a partir do que o servidor trouxe
@@ -152,14 +145,6 @@ function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao;
           funcoes={opcoes}
           unidadeId={unidadeId}
           aoMudarFuncao={(f) => setLocais((x) => [...x.filter((y) => y.id !== f.id), f])}
-          ese={{
-            itens: itensDoEse.data,
-            lancamentoId: ficha.eseLancamentoId ?? null,
-            marcas: ficha.funcoesEse ?? [],
-            // a API só aceita a função que está na composição de alguma versão gravada
-            funcoesGravadas: new Set(ficha.versoes.flatMap((v) => v.composicao.map((c) => c.funcaoId))),
-            aoMarcar: marcarNoEse,
-          }}
         />
       </div>
 
