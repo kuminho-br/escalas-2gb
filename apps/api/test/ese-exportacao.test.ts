@@ -181,7 +181,7 @@ describe('o que fica de fora, e por quê', () => {
     const nomes = c.faltando.map((f) => `${f.cadastro}|${f.campo}|${f.onde}`);
     expect(nomes).toContain(`servico|Categoria (ESE)|/servicos/${semCat}`);
     expect(nomes).toContain(`turno|Turno (ESE)|/servicos/${semTurno}`);
-    expect(nomes).toContain(`guarnicao|Grupo e lançamento (ESE)|/guarnicoes/${semLanc}`);
+    expect(nomes).toContain(`guarnicao|Lançamento (No ESE)|/guarnicoes/${semLanc}`);
     expect(c.faltando.some((f) => f.cadastro === 'funcao' && f.onde === `/guarnicoes/${semMarca}`)).toBe(true);
     // a função "só no Editar" fica de fora de propósito: não aparece como falta
     expect(c.faltando.some((f) => f.nome.includes('Chefe'))).toBe(false);
@@ -686,6 +686,6 @@ describe('o bloco do ESE de cada unidade (6.268.1)', () => {
     await alocar(e, a, 13, { guarnicao_id: g, funcao_id: funcaoMotorista });
     const c: ConferenciaDoEse = await (await conferencia(e, 'completa')).json();
     expect(c.incluir).toBe(0);
-    expect(c.faltando.map((f) => [f.cadastro, f.campo])).toEqual([['funcao', 'Função (ESE)']]);
+    expect(c.faltando.map((f) => [f.cadastro, f.campo])).toEqual([['funcao', 'Função (No ESE)']]);
   });
 });

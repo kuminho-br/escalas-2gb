@@ -205,7 +205,8 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
     if (!corpo.ok) return corpo.resposta;
     const { id, unidadeId } = acesso;
     const banco = dep.banco;
-    const itens = corpo.dados.itens.map((i) => ({ ...i, acumuladas: [...new Set(i.acumuladas)].sort() }));
+    // o banco guarda o uuid em minúsculas: tudo vira minúscula antes de ordenar e de comparar
+    const itens = corpo.dados.itens.map((i) => ({ funcaoId: i.funcaoId.toLowerCase(), acumuladas: [...new Set(i.acumuladas.map((a) => a.toLowerCase()))].sort(), eseFuncaoId: i.eseFuncaoId }));
     const chave = (i: { funcaoId: string; acumuladas: string[] }) => `${i.funcaoId}|${i.acumuladas.join(',')}`;
     if (itens.some((i, n) => itens.findIndex((j) => chave(j) === chave(i)) !== n)) return c.json({ erro: 'Confira os campos destacados.', campos: { itens: 'A mesma função veio duas vezes.' } }, 400);
     const combinacaoSemSentido = itens.find((i) => i.acumuladas.includes(i.funcaoId));

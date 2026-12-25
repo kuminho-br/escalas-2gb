@@ -147,6 +147,17 @@ describe('o que vale para a unidade', () => {
     expect((await ler(g, api.ids.secao)).normal.funcoes).toEqual([]);
   });
 
+  it('os ids em maiúscula valem como os em minúscula: a principal em maiúscula entre as acumuladas é recusada e a repetida vira uma só', async () => {
+    const g = await novaGuarnicao('ABT maiúscula');
+    await lancar(g, 'normal', api.ids.secao, X.id);
+    const recusada = await funcoes(g, 'normal', api.ids.secao, [{ funcaoId: chefe, acumuladas: [chefe.toUpperCase()], eseFuncaoId: xCombinada.id }]);
+    expect(recusada.status).toBe(400);
+    expect((await corpo(recusada)).erro).toBe(MSG_COMBINACAO_SEM_ACUMULADA);
+    const r = await funcoes(g, 'normal', api.ids.secao, [{ funcaoId: chefe, acumuladas: [motorista.toUpperCase(), motorista], eseFuncaoId: xCombinada.id }]);
+    expect(r.status).toBe(200);
+    expect((await ler(g, api.ids.secao)).normal.funcoes).toEqual([{ funcaoId: chefe, acumuladas: [motorista], eseFuncaoId: xCombinada.id, de: null }]);
+  });
+
   it('acumuladaSeparada: o bloco acumulado da 1ª SB com o lançamento Z não muda o normal', async () => {
     const g = await novaGuarnicao('ABT acumulada');
     await gbMarca(g);
@@ -181,7 +192,9 @@ describe('o que vale para a unidade', () => {
     const motoristaCbmpe = await inserir(api.banco, 'funcao', { unidade_id: cbmpe, nome: 'Motorista do CBMPE' });
     const chefeCbmpe = await inserir(api.banco, 'funcao', { unidade_id: cbmpe, nome: 'Chefe do CBMPE' });
     const g = await novaGuarnicao('ABT do CBMPE', cbmpe, [motoristaCbmpe, chefeCbmpe]);
-    // o CBMPE marca o lançamento Y com uma função e X com outra; o 2º GB só marca o lançamento X (sem função); a 1ª SB herda
+    // o CBMPE marca primeiro o lançamento Y com uma função e depois troca para X (a função de Y fica guardada e não vale) e marca outra para X; o 2º GB só marca o lançamento X (sem função); a 1ª SB herda
+    expect((await lancar(g, 'normal', cbmpe, Y.id, 'admin')).status).toBe(200);
+    expect((await funcoes(g, 'normal', cbmpe, [{ funcaoId: motoristaCbmpe, eseFuncaoId: funcaoDe('SALVAMENTO', 'UNIDADE TÁTICA DE SALVAMENTO', 'MOTORISTA').id }], 'admin')).status).toBe(200);
     expect((await lancar(g, 'normal', cbmpe, X.id, 'admin')).status).toBe(200);
     expect((await funcoes(g, 'normal', cbmpe, [{ funcaoId: chefeCbmpe, eseFuncaoId: xChefe.id }], 'admin')).status).toBe(200);
     expect((await lancar(g, 'normal', api.ids.gb, X.id, 'admin')).status).toBe(200);

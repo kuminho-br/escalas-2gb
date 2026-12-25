@@ -245,16 +245,24 @@ describe('a guarnição: o bloco "No ESE" da unidade', () => {
     const f = abrirFicha(ficha(), proprio, { 'PUT /api/guarnicoes/g1/ese/normal': { status: 200, corpo: blocos() }, 'PUT /api/guarnicoes/g1/ese/normal/funcoes': { status: 200, corpo: proprio } });
     await screen.findByLabelText('Lançamento (normal)');
     const botoes = await screen.findAllByRole('button', { name: 'Seguir a de cima' });
-    // o do lançamento e o da função Motorista; a Combatente não tem marca de cima
-    expect(botoes).toHaveLength(2);
+    // só o do lançamento: a marca de cima da função Motorista é de OUTRO lançamento (l1), e não vale para o da unidade (l2), então não há o que seguir ali
+    expect(botoes).toHaveLength(1);
     expect(within(doNormal().getByLabelText('Lançamento (normal)').parentElement!.parentElement!).getByRole('button', { name: 'Seguir a de cima' })).toBeInTheDocument();
     // a lista de lançamentos não oferece "Não vai ao ESE" quando há de cima (volta-se pelo botão)
     expect(within(doNormal().getByLabelText('Lançamento (normal)')).queryByRole('option', { name: 'Não vai ao ESE' })).toBeNull();
-    const daFuncao = within(doNormal().getByLabelText('Função (ESE) de Motorista (normal)').parentElement!.parentElement!);
-    await userEvent.click(daFuncao.getByRole('button', { name: 'Seguir a de cima' }));
-    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/ese/normal/funcoes')).toEqual({ itens: [{ funcaoId: 'f-mot', acumuladas: [], eseFuncaoId: null }] }));
+    // e a lista de funções do lançamento da unidade fica com a escolha vazia, porque a de cima não vale ali
+    expect(within(doNormal().getByLabelText('Função (ESE) de Combatente (normal)')).getAllByRole('option')[0]!.textContent).toBe('Não vai ao ESE');
     await userEvent.click(botoes[0]!);
     await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/ese/normal')).toEqual({ lancamentoId: null }));
+  });
+
+  it('com o mesmo lançamento de cima, a função da unidade tem "Seguir a de cima" e apaga só a linha dela', async () => {
+    const proprio = blocos({ lancamentoId: 'l1', funcoes: [simples('f-mot', 'f2')] }, {}, { normal: { lancamentoId: 'l1', lancamentoDe: '2º GB', funcoes: [simples('f-mot', 'f1', '2º GB')] } });
+    const f = abrirFicha(ficha(), proprio, { 'PUT /api/guarnicoes/g1/ese/normal/funcoes': { status: 200, corpo: proprio } });
+    const motorista = await screen.findByLabelText('Função (ESE) de Motorista (normal)');
+    const daFuncao = within(motorista.parentElement!.parentElement!);
+    await userEvent.click(await daFuncao.findByRole('button', { name: 'Seguir a de cima' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/guarnicoes/g1/ese/normal/funcoes')).toEqual({ itens: [{ funcaoId: 'f-mot', acumuladas: [], eseFuncaoId: null }] }));
   });
 
   it('"+ Combinação" grava a principal, as acumuladas e a função do ESE; a combinação gravada aparece com os nomes', async () => {

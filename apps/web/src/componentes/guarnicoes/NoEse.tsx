@@ -80,7 +80,8 @@ function Modo({ modo, titulo, explicacao, ficha, unidadeId, blocos, itens, daCom
   /** Um campo de função do ESE (a marca simples de uma função ou uma combinação), com o "vem do ..." e o "Seguir a de cima". */
   const campoDaFuncao = (id: string, rotulo: string, nomeAcessivel: string, funcaoId: string, acumuladas: string[]) => {
     const marca = bloco.funcoes.find((f) => mesmaChave(f, funcaoId, acumuladas));
-    const daCima = cima.funcoes.some((f) => mesmaChave(f, funcaoId, acumuladas));
+    // a marca de cima só vale (e só há o que seguir) quando é para o mesmo lançamento que vale para a unidade
+    const daCima = cima.lancamentoId === lancamento && cima.funcoes.some((f) => mesmaChave(f, funcaoId, acumuladas));
     const propria = marca !== undefined && marca.de === null;
     return (
       <div key={id} className="grid content-start gap-1.5">
