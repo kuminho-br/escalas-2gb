@@ -29,8 +29,6 @@ const rotasDe = (): Record<AssuntoDaConfiguracao, Rota[]> => ({
     { metodo: 'PATCH', caminho: () => `/api/guarnicoes/${ids.guarnicoes}` },
     { metodo: 'POST', caminho: () => `/api/guarnicoes/${ids.guarnicoes}/situacao` },
     { metodo: 'PUT', caminho: () => `/api/guarnicoes/${ids.guarnicoes}/versoes/${mes}` },
-    { metodo: 'PUT', caminho: () => `/api/guarnicoes/${ids.guarnicoes}/ese` },
-    { metodo: 'PUT', caminho: () => `/api/guarnicoes/${ids.guarnicoes}/funcoes-ese` },
   ],
   funcoes: [
     { metodo: 'POST', caminho: (s) => `/api/unidades/${s}/funcoes` },
@@ -63,6 +61,9 @@ const rotasDe = (): Record<AssuntoDaConfiguracao, Rota[]> => ({
     { metodo: 'POST', caminho: () => `/api/escalas/${ids.escalas}/situacao` },
     { metodo: 'PUT', caminho: () => `/api/escalas/${ids.escalas}/servicos` },
     { metodo: 'PUT', caminho: () => `/api/escalas/${ids.escalas}/vinculos/${mes}` },
+    // 6.268.1: o bloco "No ESE" da unidade na guarnição é uma marca da escala da unidade: a trava é a do assunto "escalas"
+    { metodo: 'PUT', caminho: () => `/api/guarnicoes/${ids.guarnicoes}/ese/normal` },
+    { metodo: 'PUT', caminho: () => `/api/guarnicoes/${ids.guarnicoes}/ese/acumulada/funcoes` },
   ],
   feriados: [
     { metodo: 'POST', caminho: (s) => `/api/unidades/${s}/feriados` },

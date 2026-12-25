@@ -1,9 +1,12 @@
 // As equivalências do ESE nos cadastros (6.264.1): cada cadastro marca a opção do catálogo que corresponde a ele. Rotas próprias (PUT `.../ese`), separadas do PATCH de cada cadastro: marcar a equivalência não
-// passa pela adaptação nem pela checagem de nome e tipo do cadastro. Cada uma pede a MESMA permissão e respeita a MESMA trava do PATCH do cadastro. Vazio quer dizer "não vai ao ESE", e isso não é erro.
+// passa pela adaptação nem pela checagem de nome e tipo do cadastro. Cada uma pede a MESMA permissão e respeita a MESMA trava do PATCH do cadastro (a guarnição é a exceção, 6.268.1: o bloco é da unidade e a trava é a de "escalas"). Vazio quer dizer "não vai ao ESE", e isso não é erro.
 import {
   EquivalenciaDaUnidade,
   EquivalenciaDoEse,
-  FuncoesDoEseDaGuarnicao,
+  FuncoesDoBlocoDoEse,
+  LancamentoDoBlocoDoEse,
+  ModoDoEse,
+  MSG_COMBINACAO_SEM_ACUMULADA,
   MSG_FUNCAO_DE_OUTRO_LANCAMENTO,
   MSG_FUNCAO_FORA_DA_GUARNICAO,
   MSG_GUARNICAO_SEM_LANCAMENTO,
@@ -20,10 +23,14 @@ import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
 import { carregarServico } from '../cadastros/servicos.ts';
-import { carregarFicha } from '../cadastros/guarnicoes.ts';
+import { funcoesVisiveis } from '../cadastros/guarnicoes.ts';
+import { MSG_ITEM_FORA, naArvore } from '../cadastros/heranca.ts';
+import { blocosDoEse } from './blocos.ts';
 import { MSG_NAO_ENCONTRADA, unidadePorId } from '../cadastros/estrutura-nucleo.ts';
 
 type Ctx = Context<AmbienteApi>;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MSG_ACUMULADA_FORA_DA_UNIDADE = 'Uma das funções acumuladas não está à vista desta unidade.';
 const MSG_ITEM_NAO_EXISTE = 'Este item do ESE não existe mais. Recarregue a tela e escolha de novo.';
 
 /**
@@ -40,7 +47,7 @@ async function recusaDaEscolha(c: Ctx, banco: Consulta, itemId: string | null, t
 export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
-  for (const caminho of ['/unidades/:id/ese', '/servicos/:id/ese', '/turnos/:id/ese', '/guarnicoes/:id/ese', '/guarnicoes/:id/funcoes-ese']) r.use(caminho, sessao);
+  for (const caminho of ['/unidades/:id/ese', '/servicos/:id/ese', '/turnos/:id/ese', '/guarnicoes/:id/ese', '/guarnicoes/:id/ese/*']) r.use(caminho, sessao);
 
   /** Papel de cadastro na unidade dona do registro; 404 se ele não existe (as mesmas respostas do PATCH do cadastro). */
   async function doRegistro(c: Ctx, tabela: 'servico' | 'turno' | 'guarnicao', id: string): Promise<{ resposta: Response } | { unidadeId: string }> {
@@ -128,23 +135,58 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
     }
   });
 
-  // a guarnição: o grupo e o lançamento (o lançamento; o grupo vem pelo item de cima). Trocar o lançamento NÃO apaga as funções do ESE marcadas: elas ficam guardadas e deixam de valer
-  r.put('/guarnicoes/:id/ese', async (c) => {
-    const id = c.req.param('id');
-    const acesso = await doRegistro(c, 'guarnicao', id);
+  // ---- a guarnição: o bloco "No ESE" de cada unidade (6.268.1) ----
+  // As marcas do ESE de uma guarnição são DE CADA UNIDADE: quem cuida da escala da unidade U (nível de cadastro em U, sem trava do assunto "escalas" em U) marca o bloco de U, mesmo numa guarnição
+  // herdada de cima. A guarnição precisa estar na árvore de U (dona de U ou de uma acima). A unidade vem em `?unidade=` (sem ela, a dona).
+
+  /** A guarnição, a unidade do bloco e o acesso: 404, 400 e 403 como as outras rotas de cadastro. `paraGravar` pede ainda a trava do assunto "escalas". */
+  async function doBloco(c: Ctx, paraGravar: boolean): Promise<{ resposta: Response } | { id: string; unidadeId: string }> {
+    const id = c.req.param('id')!;
+    const dona = await unidadeDoRegistro(dep.banco, 'guarnicao', id);
+    if (!dona) return { resposta: c.json({ erro: 'Guarnição não encontrada.' }, 404) };
+    const pedida = c.req.query('unidade') ?? dona;
+    if (!UUID.test(pedida)) return { resposta: c.json({ erro: 'Unidade inválida.' }, 400) };
+    const negado = await exigirPapel(c, pedida, CADASTRO);
+    if (negado) return { resposta: negado };
+    if (paraGravar) {
+      const travado = await exigirSemTrava(c, pedida, 'escalas');
+      if (travado) return { resposta: travado };
+    }
+    if (!(await naArvore(dep.banco, 'guarnicao', pedida, [id])).has(id)) return { resposta: c.json({ erro: MSG_ITEM_FORA }, 404) };
+    return { id, unidadeId: pedida };
+  }
+  const modoDaRota = (c: Ctx) => ModoDoEse.safeParse(c.req.param('modo')).data;
+
+  // o que vale para a unidade nos dois modos
+  r.get('/guarnicoes/:id/ese', async (c) => {
+    const acesso = await doBloco(c, false);
     if ('resposta' in acesso) return acesso.resposta;
-    const travado = await exigirSemTrava(c, acesso.unidadeId, 'guarnicoes');
-    if (travado) return travado;
-    const corpo = await lerCorpo(c, EquivalenciaDoEse);
+    return c.json((await blocosDoEse(dep.banco, acesso.unidadeId, [acesso.id])).get(acesso.id));
+  });
+
+  // o lançamento do bloco da unidade; `null` apaga o bloco inteiro dela naquele modo (as funções com ele) e ela volta a seguir a de cima
+  r.put('/guarnicoes/:id/ese/:modo', async (c) => {
+    const modo = modoDaRota(c);
+    if (!modo) return c.json({ erro: 'Modo do ESE inválido.' }, 404);
+    const acesso = await doBloco(c, true);
+    if ('resposta' in acesso) return acesso.resposta;
+    const corpo = await lerCorpo(c, LancamentoDoBlocoDoEse);
     if (!corpo.ok) return corpo.resposta;
-    const atual = (await dep.banco.query<{ marca: string | null }>('select ese_lancamento_id as marca from guarnicao where id = $1', [id])).rows[0]!.marca;
-    const recusa = await recusaDaEscolha(c, dep.banco, corpo.dados.itemId, 'lancamento', atual);
+    const { id, unidadeId } = acesso;
+    const banco = dep.banco;
+    const atual = (await banco.query<{ marca: string | null }>('select lancamento_id as marca from guarnicao_ese where guarnicao_id = $1 and unidade_id = $2 and modo = $3', [id, unidadeId, modo])).rows[0]?.marca ?? null;
+    const recusa = await recusaDaEscolha(c, banco, corpo.dados.lancamentoId, 'lancamento', atual, 'lancamentoId');
     if (recusa) return recusa;
     try {
       return c.json(
-        await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-          await tx.query('update guarnicao set ese_lancamento_id = $2 where id = $1', [id, corpo.dados.itemId]);
-          return carregarFicha(tx, id);
+        await comUsuario(banco, c.get('usuarioId'), async (tx) => {
+          if (corpo.dados.lancamentoId === null) await tx.query('delete from guarnicao_ese where guarnicao_id = $1 and unidade_id = $2 and modo = $3', [id, unidadeId, modo]);
+          else
+            await tx.query(
+              'insert into guarnicao_ese (guarnicao_id, unidade_id, modo, lancamento_id) values ($1, $2, $3, $4) on conflict (guarnicao_id, unidade_id, modo) do update set lancamento_id = excluded.lancamento_id',
+              [id, unidadeId, modo, corpo.dados.lancamentoId],
+            );
+          return (await blocosDoEse(tx, unidadeId, [id])).get(id);
         }),
       );
     } catch (e) {
@@ -152,30 +194,44 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
     }
   });
 
-  // a função do ESE de cada função da guarnição: muda só as funções que vierem no corpo (uma por vez, no site), e `null` apaga a marca daquela função; as outras ficam como estão, para duas pessoas na mesma guarnição não apagarem a marca uma da outra. Devolve a guarnição atualizada
-  r.put('/guarnicoes/:id/funcoes-ese', async (c) => {
-    const id = c.req.param('id');
-    const acesso = await doRegistro(c, 'guarnicao', id);
+  // a função do ESE de cada chave (função principal + acumuladas) do bloco da unidade: muda só as chaves que vierem (duas pessoas na mesma guarnição não apagam a marca uma da outra), e `null` apaga a
+  // linha da unidade naquela chave (a de cima volta a valer). A marca simples tem `acumuladas: []`. As acumuladas são ordenadas e sem repetição aqui; a principal não pode estar entre elas
+  r.put('/guarnicoes/:id/ese/:modo/funcoes', async (c) => {
+    const modo = modoDaRota(c);
+    if (!modo) return c.json({ erro: 'Modo do ESE inválido.' }, 404);
+    const acesso = await doBloco(c, true);
     if ('resposta' in acesso) return acesso.resposta;
-    const travado = await exigirSemTrava(c, acesso.unidadeId, 'guarnicoes');
-    if (travado) return travado;
-    const corpo = await lerCorpo(c, FuncoesDoEseDaGuarnicao);
+    const corpo = await lerCorpo(c, FuncoesDoBlocoDoEse);
     if (!corpo.ok) return corpo.resposta;
+    const { id, unidadeId } = acesso;
     const banco = dep.banco;
-    const lancamento = (await banco.query<{ marca: string | null }>('select ese_lancamento_id as marca from guarnicao where id = $1', [id])).rows[0]!.marca;
-    if (!lancamento) return c.json({ erro: MSG_GUARNICAO_SEM_LANCAMENTO }, 409);
-    // só entram funções que estão na composição de alguma versão da guarnição
+    const itens = corpo.dados.itens.map((i) => ({ ...i, acumuladas: [...new Set(i.acumuladas)].sort() }));
+    const chave = (i: { funcaoId: string; acumuladas: string[] }) => `${i.funcaoId}|${i.acumuladas.join(',')}`;
+    if (itens.some((i, n) => itens.findIndex((j) => chave(j) === chave(i)) !== n)) return c.json({ erro: 'Confira os campos destacados.', campos: { itens: 'A mesma função veio duas vezes.' } }, 400);
+    const combinacaoSemSentido = itens.find((i) => i.acumuladas.includes(i.funcaoId));
+    if (combinacaoSemSentido) return c.json({ erro: MSG_COMBINACAO_SEM_ACUMULADA, campos: { itens: MSG_COMBINACAO_SEM_ACUMULADA } }, 400);
+    const marcando = itens.filter((i) => i.eseFuncaoId !== null);
+    const lancamento = (await blocosDoEse(banco, unidadeId, [id])).get(id)![modo].lancamentoId;
+    if (marcando.length && !lancamento) return c.json({ erro: MSG_GUARNICAO_SEM_LANCAMENTO }, 409);
+    const bloco = (await banco.query<{ id: string }>('select id from guarnicao_ese where guarnicao_id = $1 and unidade_id = $2 and modo = $3', [id, unidadeId, modo])).rows[0]?.id ?? null;
+    const guardadas = new Map(
+      bloco
+        ? (await banco.query<{ funcao_id: string; acumuladas: string[]; ese_funcao_id: string }>('select funcao_id, acumuladas, ese_funcao_id from guarnicao_ese_funcao where guarnicao_ese_id = $1', [bloco])).rows.map((x) => [chave({ funcaoId: x.funcao_id, acumuladas: x.acumuladas }), x.ese_funcao_id])
+        : [],
+    );
+    // só entram funções que estão na composição de alguma versão da guarnição; as acumuladas podem ser qualquer função que a unidade enxerga
     const nasVersoes = new Set((await banco.query<{ funcao_id: string }>('select distinct co.funcao_id from composicao co join guarnicao_versao v on v.id = co.guarnicao_versao_id where v.guarnicao_id = $1', [id])).rows.map((x) => x.funcao_id));
-    const repetida = corpo.dados.funcoes.find((f, i) => corpo.dados.funcoes.findIndex((g) => g.funcaoId === f.funcaoId) !== i);
-    if (repetida) return c.json({ erro: 'Confira os campos destacados.', campos: { funcoes: 'A mesma função veio duas vezes.' } }, 400);
-    const guardadas = new Map((await banco.query<{ funcao_id: string; ese_funcao_id: string }>('select funcao_id, ese_funcao_id from guarnicao_funcao_ese where guarnicao_id = $1', [id])).rows.map((x) => [x.funcao_id, x.ese_funcao_id]));
-    for (const f of corpo.dados.funcoes) {
+    const visiveis = marcando.length ? new Set((await funcoesVisiveis(banco, unidadeId)).map((f) => f.id)) : new Set<string>();
+    for (const f of marcando) {
       // só a marca que se grava agora precisa de uma função da composição: a que já estava guardada e não muda (inclusive a de uma função que saiu da composição depois) segue, para não travar as outras
-      if (f.eseFuncaoId && f.eseFuncaoId !== guardadas.get(f.funcaoId) && !nasVersoes.has(f.funcaoId)) return c.json({ erro: MSG_FUNCAO_FORA_DA_GUARNICAO }, 400);
-      const recusa = await recusaDaEscolha(c, banco, f.eseFuncaoId, 'funcao', guardadas.get(f.funcaoId) ?? null, 'eseFuncaoId');
+      if (f.eseFuncaoId !== guardadas.get(chave(f))) {
+        if (!nasVersoes.has(f.funcaoId)) return c.json({ erro: MSG_FUNCAO_FORA_DA_GUARNICAO }, 400);
+        if (f.acumuladas.some((a) => !visiveis.has(a))) return c.json({ erro: MSG_ACUMULADA_FORA_DA_UNIDADE, campos: { itens: MSG_ACUMULADA_FORA_DA_UNIDADE } }, 400);
+      }
+      const recusa = await recusaDaEscolha(c, banco, f.eseFuncaoId, 'funcao', guardadas.get(chave(f)) ?? null, 'eseFuncaoId');
       if (recusa) return recusa;
-      // a função do ESE tem de ser do lançamento da guarnição (a que já estava guardada de antes e não muda não é conferida de novo)
-      if (f.eseFuncaoId && f.eseFuncaoId !== guardadas.get(f.funcaoId)) {
+      // a função do ESE tem de ser do lançamento que vale para a unidade (a que já estava guardada de antes e não muda não é conferida de novo)
+      if (f.eseFuncaoId !== guardadas.get(chave(f))) {
         const pai = (await banco.query<{ pai_id: string | null }>('select pai_id from ese_item where id = $1', [f.eseFuncaoId])).rows[0]!.pai_id;
         if (pai !== lancamento) return c.json({ erro: MSG_FUNCAO_DE_OUTRO_LANCAMENTO, campos: { eseFuncaoId: MSG_FUNCAO_DE_OUTRO_LANCAMENTO } }, 400);
       }
@@ -183,19 +239,28 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
     try {
       return c.json(
         await comUsuario(banco, c.get('usuarioId'), async (tx) => {
-          // só as funções que vieram mudam: `null` apaga a marca da função; a marca igual à que já está não é regravada
-          for (const { funcaoId, eseFuncaoId } of corpo.dados.funcoes) {
-            if (eseFuncaoId === null) {
-              await tx.query('delete from guarnicao_funcao_ese where guarnicao_id = $1 and funcao_id = $2', [id, funcaoId]);
+          let blocoId = bloco;
+          for (const f of itens) {
+            if (f.eseFuncaoId === null) {
+              if (blocoId) await tx.query('delete from guarnicao_ese_funcao where guarnicao_ese_id = $1 and funcao_id = $2 and acumuladas = $3::uuid[]', [blocoId, f.funcaoId, f.acumuladas]);
               continue;
             }
-            if (guardadas.get(funcaoId) === eseFuncaoId) continue;
+            if (guardadas.get(chave(f)) === f.eseFuncaoId) continue;
+            // o bloco nasce sem lançamento (a unidade segue o de cima) quando só tem funções
+            blocoId ??= (
+              await tx.query<{ id: string }>(
+                'insert into guarnicao_ese (guarnicao_id, unidade_id, modo) values ($1, $2, $3) on conflict (guarnicao_id, unidade_id, modo) do update set modo = excluded.modo returning id',
+                [id, unidadeId, modo],
+              )
+            ).rows[0]!.id;
             await tx.query(
-              'insert into guarnicao_funcao_ese (guarnicao_id, funcao_id, ese_funcao_id) values ($1, $2, $3) on conflict (guarnicao_id, funcao_id) do update set ese_funcao_id = excluded.ese_funcao_id',
-              [id, funcaoId, eseFuncaoId],
+              'insert into guarnicao_ese_funcao (guarnicao_ese_id, funcao_id, acumuladas, ese_funcao_id) values ($1, $2, $3::uuid[], $4) on conflict (guarnicao_ese_id, funcao_id, acumuladas) do update set ese_funcao_id = excluded.ese_funcao_id',
+              [blocoId, f.funcaoId, f.acumuladas, f.eseFuncaoId],
             );
           }
-          return carregarFicha(tx, id);
+          // o bloco que ficou sem lançamento e sem função não diz nada
+          if (blocoId) await tx.query('delete from guarnicao_ese b where b.id = $1 and b.lancamento_id is null and not exists (select 1 from guarnicao_ese_funcao f where f.guarnicao_ese_id = b.id)', [blocoId]);
+          return (await blocosDoEse(tx, unidadeId, [id])).get(id);
         }),
       );
     } catch (e) {

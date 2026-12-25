@@ -11,6 +11,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { exigirItemSemTrava, exigirSemTrava, podeTravar, travaDoItem, travarSeOTemaEstiver, travasSobreOItem } from '../travas/travas.ts';
 import { ASSUNTO_DO_HERDAVEL, COLUNAS_DA_ADAPTACAO, marcasDaAdaptacao, type Herdavel, type LinhaDaAdaptacao } from './heranca.ts';
 import { CAMINHO, MSG_NAO_E_ADAPTACAO, NAO_ENCONTRADO, ultimoMesLancado } from './itens-adaptaveis.ts';
+import { blocosDoEse } from '../ese/blocos.ts';
 import { mudancaNaFicha } from './mudanca.ts';
 import { nomeNaLinha, recusaDoNomeNaLinha } from './nome-na-linha.ts';
 import { rotuloDaLotacao } from './rotulo-da-lotacao.ts';
@@ -45,7 +46,7 @@ async function copiar(tx: Consulta, tipo: Herdavel, origemId: string, unidadeId:
   }
   if (tipo === 'guarnicao') {
     const id = (
-      await tx.query<{ id: string }>('insert into guarnicao (unidade_id, nome, atividade_id, ese_lancamento_id, adapta_id, adaptacao_desde) select $2, $4, atividade_id, ese_lancamento_id, id, $3::date from guarnicao where id = $1 returning id', params)
+      await tx.query<{ id: string }>('insert into guarnicao (unidade_id, nome, atividade_id, adapta_id, adaptacao_desde) select $2, $4, atividade_id, id, $3::date from guarnicao where id = $1 returning id', params)
     ).rows[0]!.id;
     const origem = (await tx.query<{ id: string }>('select id from guarnicao_versao where guarnicao_id = $1 and vigencia_desde <= $2::date order by vigencia_desde desc limit 1', [origemId, inicio])).rows[0]!.id;
     const versao = (
@@ -56,8 +57,14 @@ async function copiar(tx: Consulta, tipo: Herdavel, origemId: string, unidadeId:
       )
     ).rows[0]!.id;
     await tx.query('insert into composicao (guarnicao_versao_id, funcao_id, minimo, maximo, cnh_exigida, ordem) select $2, funcao_id, minimo, maximo, cnh_exigida, ordem from composicao where guarnicao_versao_id = $1', [origem, versao]);
-    // 6.264.1: a função do ESE de cada função vai junto (o lançamento da cópia é o mesmo, então o gatilho confere)
-    await tx.query('insert into guarnicao_funcao_ese (guarnicao_id, funcao_id, ese_funcao_id) select $2, funcao_id, ese_funcao_id from guarnicao_funcao_ese where guarnicao_id = $1', [origemId, id]);
+    // 6.268.1: o que vale para a unidade nos dois modos (o lançamento e as funções, com as combinações) vira o bloco da unidade na cópia
+    const blocos = (await blocosDoEse(tx, unidadeId, [origemId])).get(origemId)!;
+    for (const modo of ['normal', 'acumulada'] as const) {
+      const b = blocos[modo];
+      if (!b.lancamentoId) continue;
+      const blocoId = (await tx.query<{ id: string }>('insert into guarnicao_ese (guarnicao_id, unidade_id, modo, lancamento_id) values ($1, $2, $3, $4) returning id', [id, unidadeId, modo, b.lancamentoId])).rows[0]!.id;
+      for (const f of b.funcoes) await tx.query('insert into guarnicao_ese_funcao (guarnicao_ese_id, funcao_id, acumuladas, ese_funcao_id) values ($1, $2, $3::uuid[], $4)', [blocoId, f.funcaoId, f.acumuladas, f.eseFuncaoId]);
+    }
     return id;
   }
   const id = (
@@ -84,7 +91,7 @@ async function copiar(tx: Consulta, tipo: Herdavel, origemId: string, unidadeId:
 async function apagar(tx: Consulta, tipo: Herdavel, id: string, usuarioId: string): Promise<void> {
   const filhos: Record<Herdavel, string[]> = {
     servico: ['delete from turno where servico_id = $1'],
-    guarnicao: ['delete from guarnicao_funcao_ese where guarnicao_id = $1', 'delete from composicao where guarnicao_versao_id in (select id from guarnicao_versao where guarnicao_id = $1)', 'delete from guarnicao_versao where guarnicao_id = $1'],
+    guarnicao: ['delete from guarnicao_ese where guarnicao_id = $1', 'delete from guarnicao_funcao_ese where guarnicao_id = $1', 'delete from composicao where guarnicao_versao_id in (select id from guarnicao_versao where guarnicao_id = $1)', 'delete from guarnicao_versao where guarnicao_id = $1'],
     escala: [
       'delete from escala_guarnicao where versao_id in (select id from escala_vinculo_versao where escala_id = $1)',
       'delete from escala_vinculo_versao where escala_id = $1',
