@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaveDaLinha, diferenca, doRecorte, esperadoNoEse, linhaDaChave, montarLinhas, noRecorte, ordenarLinhas, recortesSeCruzam, restringirAoRecorte, type AlocacaoParaOEse, type LinhaDoEse } from '../src/ese.ts';
+import { absorcoes, chaveDaFaixa, chaveDaLinha, diferenca, doRecorte, esperadoNoEse, linhaDaChave, montarLinhas, noRecorte, ordenarLinhas, recortesSeCruzam, restringirAoRecorte, type AlocacaoParaOEse, type LinhaDoEse, type OcupacaoDaFaixa } from '../src/ese.ts';
 
 // 6.264.2: as regras puras da exportação para o ESE (o que vai, o que fica de fora, a diferença contra a última exportação). Dados fictícios.
 const completa = (id: string, extra: Partial<AlocacaoParaOEse> = {}): AlocacaoParaOEse => ({
@@ -234,5 +234,59 @@ describe('ordenarLinhas', () => {
     // a lista de entrada não é mudada, e ordenar de novo não muda nada
     expect(l[0]!.dia).toBe('2027-01-06');
     expect(ordenarLinhas(ordenadas)).toEqual(ordenadas);
+  });
+});
+
+// 6.268.2: o acúmulo de guarnições. Uma guarnição H é absorvida por G quando todas as vagas ocupadas dela, na faixa, são acúmulos de militares de G.
+describe('absorcoes', () => {
+  const faixaDia = { data: '2027-01-05', inicio: '07:00:00', fim: '19:00:00' };
+  const faixaNoite = { data: '2027-01-05', inicio: '19:00:00', fim: '07:00:00' };
+  const propria = (guarnicaoId: string, faixa = faixaDia): OcupacaoDaFaixa => ({ ...faixa, guarnicaoId, propria: true, origemGuarnicaoId: null });
+  const acumulo = (guarnicaoId: string, origem: string | null, faixa = faixaDia): OcupacaoDaFaixa => ({ ...faixa, guarnicaoId, propria: false, origemGuarnicaoId: origem });
+  const chave = (f = faixaDia) => chaveDaFaixa(f.data, f.inicio, f.fim);
+
+  it('absorveQuandoSoHaAcumulos: H só com dois acúmulos vindos de G é absorvida por G', () => {
+    const r = absorcoes([propria('G'), propria('G'), acumulo('H', 'G'), acumulo('H', 'G')]);
+    expect(r.absorvidas.get(chave())).toEqual(new Map([['H', 'G']]));
+    expect(r.misturadas).toEqual([]);
+  });
+
+  it('naoAbsorveComProprio: H com um militar próprio e um acúmulo de G não é absorvida', () => {
+    const r = absorcoes([propria('G'), propria('H'), acumulo('H', 'G')]);
+    expect(r.absorvidas.size).toBe(0);
+    expect(r.misturadas).toEqual([]);
+  });
+
+  it('vagaVaziaNaoConta: a vaga vazia não entra (só as ocupadas são ocupações), então H ainda é absorvida', () => {
+    const r = absorcoes([propria('G'), acumulo('H', 'G')]);
+    expect(r.absorvidas.get(chave())).toEqual(new Map([['H', 'G']]));
+  });
+
+  it('origensMisturadas: acúmulos em H vindos de G1 e de G2 não absorvem, e H sai em `misturadas` com as duas origens', () => {
+    const r = absorcoes([propria('G1'), propria('G2'), acumulo('H', 'G2'), acumulo('H', 'G1')]);
+    expect(r.absorvidas.size).toBe(0);
+    expect(r.misturadas).toEqual([{ faixa: faixaDia, guarnicao: 'H', origens: ['G1', 'G2'] }]);
+  });
+
+  it('porFaixa: H é absorvida no dia 5 de dia, e não no dia 5 à noite (lá tem um militar próprio)', () => {
+    const r = absorcoes([propria('G'), acumulo('H', 'G'), propria('H', faixaNoite), acumulo('H', 'G', faixaNoite)]);
+    expect(r.absorvidas.get(chave())).toEqual(new Map([['H', 'G']]));
+    expect(r.absorvidas.has(chave(faixaNoite))).toBe(false);
+  });
+
+  it('duasAbsorvidas: G absorve H1 e H2 na mesma faixa', () => {
+    const r = absorcoes([propria('G'), acumulo('H1', 'G'), acumulo('H2', 'G')]);
+    expect(r.absorvidas.get(chave())).toEqual(new Map([['H1', 'G'], ['H2', 'G']]));
+  });
+
+  it('o acúmulo de militar sem guarnição (origem desconhecida) não absorve nem avisa', () => {
+    const r = absorcoes([acumulo('H', null), acumulo('H', 'G')]);
+    expect(r.absorvidas.size).toBe(0);
+    expect(r.misturadas).toEqual([]);
+  });
+
+  it('o acúmulo de um militar da própria H conta como próprio: não absorve', () => {
+    const r = absorcoes([acumulo('H', 'H')]);
+    expect(r.absorvidas.size).toBe(0);
   });
 });
