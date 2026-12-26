@@ -224,6 +224,14 @@ describe('o acúmulo de guarnições: a exportação acumulada', () => {
     expect(doMilitar((await exportar(e)).incluir, chefeAbt)[0]).toMatchObject({ lancamento: 'UNIDADE TÁTICA DE INCÊNDIO' });
   });
 
+  it('faltaNoBlocoAcumulado: a marca que falta no bloco acumulado diz que é do bloco acumulado (a do normal está marcada)', async () => {
+    const { abt, e } = await cenarioAbsorvida([{ funcaoId: motorista, eseFuncaoId: doAph('MOTORISTA') }]);
+    const c = await conferencia(e);
+    const falta = c.faltando.find((f) => f.cadastro === 'funcao')!;
+    expect(falta).toMatchObject({ nome: `${abt.nome}, Chefe`, campo: 'Função (No ESE, bloco acumulado)' });
+    expect(c.faltando.filter((f) => f.cadastro === 'funcao')).toHaveLength(1);
+  });
+
   it('misturadaAvisa: as vagas do APH acumuladas por militares de duas guarnições não absorvem, e o aviso diz quem são', async () => {
     const abt = await novaGuarnicao('ABT');
     const aco = await novaGuarnicao('ACO');

@@ -173,7 +173,8 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
     if (r.turno_ese === null) falta({ cadastro: 'turno', id: r.turno_id, nome: `${r.servico}, turno ${r.letra}`, campo: 'Turno (ESE)', onde: `/servicos/${r.servico_id}` });
     if (r.guarnicao_id && b.lancamento_id === null) falta({ cadastro: 'guarnicao', id: r.guarnicao_id, nome: r.guarnicao!, campo: 'Lançamento (No ESE)', onde: `/guarnicoes/${r.guarnicao_id}` });
     if (r.guarnicao_id && b.lancamento_id && r.funcao_id && b.funcao_ese === null) {
-      falta({ cadastro: 'funcao', id: `${r.guarnicao_id}:${r.funcao_id}`, nome: `${r.guarnicao}, ${r.funcao}`, campo: 'Função (No ESE)', onde: `/guarnicoes/${r.guarnicao_id}` });
+      // na guarnição que vai na exportação acumulada a marca que falta pode ser a do bloco acumulado: a falta diz de qual bloco
+      falta({ cadastro: 'funcao', id: `${r.guarnicao_id}:${modo}:${r.funcao_id}`, nome: `${r.guarnicao}, ${r.funcao}`, campo: modo === 'acumulada' ? 'Função (No ESE, bloco acumulado)' : 'Função (No ESE)', onde: `/guarnicoes/${r.guarnicao_id}` });
     }
     if (b.combinada) combinadas.add(r.alocacao_id);
     else if (r.guarnicao_id && b.lancamento_id && r.funcao_id && acumuladas.length) {
