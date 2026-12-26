@@ -1,6 +1,6 @@
 # Vídeo: histórico funcional do militar
 
-Vídeo do módulo Pecúlio, para o Acervo das Instruções. O roteiro de partida, com sete cenas e as falas, é da UNIVERSIDADE (25/12/2026); o usuário terminou a modelagem com a DESIGN no mesmo dia. Este documento descreve a versão 1, que espera a revisão dele. Esta pasta guarda o que grava o vídeo. O arquivo do vídeo fica fora do repositório.
+Vídeo do módulo Pecúlio, para o Acervo das Instruções. O roteiro de partida, com sete cenas e as falas, é da UNIVERSIDADE (25/12/2026); o usuário terminou a modelagem com a DESIGN no mesmo dia. Este documento descreve a versão 1, que ele aprovou em 26/12/2026. Esta pasta guarda o que grava o vídeo. O arquivo do vídeo fica fora do repositório.
 
 O formato é o do vídeo "Afastamentos do militar" (`../video-afastamento/roteiro.md`): deitado (1920 × 1080), o site de verdade em tela cheia com dados inventados, a fala como legenda numa faixa escura embaixo, sem voz, e a mesma trilha.
 
