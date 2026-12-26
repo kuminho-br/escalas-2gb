@@ -126,7 +126,7 @@ export const TipoDeExportacaoDoEse = z.enum(['completa', 'diferenca']);
 export type TipoDeExportacaoDoEse = z.infer<typeof TipoDeExportacaoDoEse>;
 
 /** Por que uma alocação não vai ao ESE. */
-export type MotivoDeForaDoEse = 'ome' | 'ponto_base' | 'categoria' | 'turno' | 'sem_guarnicao' | 'guarnicao' | 'funcao' | 'so_no_editar' | 'acumulo';
+export type MotivoDeForaDoEse = 'ome' | 'ponto_base' | 'categoria' | 'turno' | 'sem_guarnicao' | 'guarnicao' | 'funcao' | 'so_no_editar';
 
 /** Como cada motivo aparece na tela, no plural ("12 sem função do ESE na guarnição"). */
 export const TEXTO_DO_MOTIVO_DE_FORA: Record<MotivoDeForaDoEse, string> = {
@@ -138,11 +138,13 @@ export const TEXTO_DO_MOTIVO_DE_FORA: Record<MotivoDeForaDoEse, string> = {
   guarnicao: 'sem grupo e lançamento do ESE na guarnição',
   funcao: 'sem função do ESE na guarnição',
   so_no_editar: 'função que só existe na tela Editar do ESE',
-  acumulo: 'acúmulo (o ESE ainda não recebe)',
 };
 
-/** Um cadastro que a escala usa e está sem equivalência: `onde` é o caminho da tela para marcar. */
-export type FaltandoNoEse = { cadastro: 'unidade' | 'servico' | 'turno' | 'guarnicao' | 'funcao'; id: string; nome: string; campo: string; onde: string };
+/**
+ * Um cadastro que a escala usa e está sem equivalência: `onde` é o caminho da tela para marcar. `combinacao` (6.268.2) é a combinação "função principal + acumuladas" que o bloco da guarnição não marcou;
+ * `acumulada` é a guarnição que absorveu outra e não tem o bloco acumulado. Nesses dois, `texto` é a frase inteira que a tela mostra (nos outros, a tela monta "nome: campo").
+ */
+export type FaltandoNoEse = { cadastro: 'unidade' | 'servico' | 'turno' | 'guarnicao' | 'funcao' | 'combinacao' | 'acumulada'; id: string; nome: string; campo: string; onde: string; texto?: string };
 
 /** Os dias de uma exportação (6.302, "Alguns dias"): de `de` até `ate`, os dois incluídos; um dia só é `de` = `ate`. Datas `aaaa-mm-dd`. */
 export type RecorteDoEse = { de: string; ate: string };
@@ -158,6 +160,12 @@ export type ConferenciaDoEse = {
   tirar: number;
   deFora: { motivo: MotivoDeForaDoEse; quantidade: number }[];
   faltando: FaltandoNoEse[];
+  /** 6.268.2: as linhas que foram com a função de uma combinação ("CHEFE / MOTORISTA") */
+  combinadas: number;
+  /** 6.268.2: as guarnições que foram na exportação acumulada e em quantos dias */
+  acumuladas: { guarnicao: string; dias: number }[];
+  /** 6.268.2: o que o escalante precisa saber e não trava a exportação (as vagas de uma guarnição acumuladas por militares de duas guarnições) */
+  avisos: string[];
   /** a última exportação desta escala neste mês que cobriu algum dia do recorte (o mês inteiro, ou os dias escolhidos), quando houve */
   anterior: { em: string; por: string | null; tipo: TipoDeExportacaoDoEse; recorte: RecorteDoEse | null } | null;
   avisoDaCompleta: string | null;

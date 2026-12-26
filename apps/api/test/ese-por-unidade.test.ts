@@ -286,6 +286,23 @@ describe('quem altera', () => {
     expect((await api.pedir('escalante', 'PUT', `/api/guarnicoes/${g}/ese/normal?unidade=not-a-uuid`, { lancamentoId: X.id })).status).toBe(400);
   });
 
+  it('gestorDeCimaVeOBlocoDaDona: quem lê de uma unidade acima da dona (o gestor do 2º GB numa guarnição da 1ª SB) recebe o bloco da dona, e o que ele grava é o bloco dela (6.268.2, regra 7)', async () => {
+    const g = await novaGuarnicao('ABT de cima', api.ids.secao);
+    expect((await lancar(g, 'normal', api.ids.secao, X.id)).status).toBe(200);
+    expect((await funcoes(g, 'normal', api.ids.secao, [{ funcaoId: motorista, eseFuncaoId: xMotorista.id }])).status).toBe(200);
+    // lê com a unidade dele (2º GB, acima da dona): 200, e o bloco é o da 1ª SB
+    const lido = await ler(g, api.ids.gb, 'gestorGb');
+    expect(lido.normal.lancamentoId).toBe(X.id);
+    expect(lido.normal.funcoes).toMatchObject([{ funcaoId: motorista, eseFuncaoId: xMotorista.id, de: null }]);
+    // grava com a unidade dele: vira o bloco da 1ª SB (a dona)
+    expect((await lancar(g, 'acumulada', api.ids.gb, Z.id, 'gestorGb')).status).toBe(200);
+    expect((await ler(g, api.ids.secao)).acumulada.lancamentoId).toBe(Z.id);
+    // o bloco do 2º GB não foi criado
+    expect((await api.banco.query('select 1 from guarnicao_ese where guarnicao_id = $1 and unidade_id = $2', [g, api.ids.gb])).rows).toHaveLength(0);
+    // quem não cuida da dona continua com 403, e sem acesso nenhum, também
+    expect((await lancar(g, 'normal', api.ids.gb, Y.id, 'semPapel')).status).toBe(403);
+  });
+
   it('a trava do assunto escalas de cima responde 409 na 1ª SB, e a trava de guarnições não vale para o bloco do ESE', async () => {
     const g = await novaGuarnicao('ABT trava');
     const travar = (assunto: string) => api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/travas`, { assunto });

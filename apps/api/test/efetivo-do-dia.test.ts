@@ -455,8 +455,10 @@ describe('acesso', () => {
 
 // 6.106 (itens 109 e 83): os serviços sem escala num bloco próprio, e o turno que começou ontem aparece como o trecho que continua
 describe('o bloco "Sem escala" e o turno que vem do dia anterior (6.106)', () => {
-  const [ano, mesNum] = atual.split('-').map(Number) as [number, number];
-  const proximo = mesNum === 12 ? `${ano + 1}-01` : `${ano}-${String(mesNum + 1).padStart(2, '0')}`;
+  // o mês do cenário é fixo e longe de hoje (e dos outros dias do arquivo, de dia(0) a dia(9) e de dia(399) em diante): nada aqui depende do dia em que a suíte roda. Com o "mês seguinte" a virada do
+  // mês caía nos dias de hoje e as alocações dos outros testes entravam no painel (uma consulta a mais, a das permutas, a partir de 26/12/2026)
+  const proximo = dia(200).slice(0, 7);
+  const anterior = new Date(Date.UTC(Number(proximo.slice(0, 4)), Number(proximo.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7);
   const primeiro = `${proximo}-01`;
   const ultimo = new Date(Date.parse(`${primeiro}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   let noite: { id: string; b: string };
@@ -481,6 +483,8 @@ describe('o bloco "Sem escala" e o turno que vem do dia anterior (6.106)', () =>
       militares[nome] = await inserir(api.banco, 'militar', { matricula: `10082${n}-${n}`, posto_grad_id: posto, nome_guerra: nome });
       await inserir(api.banco, 'rastreio', { militar_id: militares[nome], unidade_id: unidade, jornada: 'adm', desde: '2020-01-01' });
     }
+    // uma cota no mês anterior: a sobra dela chega ao mês do cenário, que então faz a consulta das cotas fora do dia (a medida do teto de consultas)
+    expect((await api.pedir('escalante', 'POST', `${secao()}/cotas`, { mes: anterior, servicoId: jes.id, quantidade: 40, prioridade: 1 })).status).toBe(201);
     await definirMeta(primeiro, [abt]);
     // gente do próprio dia na meta, para o painel não sair vazio
     await alocar('HOJE', ordinario, pronto.id, pronto.a, primeiro, salvamento, motorista);

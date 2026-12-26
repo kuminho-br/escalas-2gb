@@ -4,7 +4,7 @@
 /** Uma linha do ESE: o bloco (OME, ponto-base, grupo, lançamento, turno e dia) e o militar (matrícula, categoria e função). Todos os textos são os do ESE, copiados no momento. */
 export type LinhaDoEse = { dia: string; ome: string; pontoBase: string; grupo: string; lancamento: string; turno: string; categoria: string; funcao: string; matricula: string };
 
-export type MotivoDeFora = 'ome' | 'ponto_base' | 'categoria' | 'turno' | 'sem_guarnicao' | 'guarnicao' | 'funcao' | 'so_no_editar' | 'acumulo';
+export type MotivoDeFora = 'ome' | 'ponto_base' | 'categoria' | 'turno' | 'sem_guarnicao' | 'guarnicao' | 'funcao' | 'so_no_editar';
 
 /** Uma alocação com os textos do ESE já resolvidos (`null` quando o cadastro não tem equivalência). `funcao` é nula também quando a marcação é de outro lançamento (a marcação antiga). */
 export type AlocacaoParaOEse = {
@@ -123,4 +123,44 @@ export function diferenca(esperado: Set<string>, atuais: LinhaDoEse[]): { inclui
     incluir: atuais.filter((l) => !esperado.has(chaveDaLinha(l))),
     tirar: [...esperado].filter((k) => !chavesAtuais.has(k)).map(linhaDaChave),
   };
+}
+
+// ---- 6.268.2: o acúmulo de guarnições ----
+
+/** Uma vaga ocupada de uma guarnição numa faixa (data e turno `inicio`/`fim`). `propria`: o ocupante tem a alocação principal nessa guarnição; senão é um acúmulo, e `origemGuarnicaoId` é a guarnição da alocação principal dele (`null` se ele não tem guarnição). A vaga vazia não é ocupação. */
+export type OcupacaoDaFaixa = { data: string; inicio: string; fim: string; guarnicaoId: string; propria: boolean; origemGuarnicaoId: string | null };
+
+export type FaixaDoEse = { data: string; inicio: string; fim: string };
+
+/** A chave da faixa: a mesma data, o mesmo início e o mesmo fim do turno. */
+export const chaveDaFaixa = (data: string, inicio: string, fim: string): string => `${data}|${inicio}|${fim}`;
+
+/**
+ * Quais guarnições são absorvidas por outra em cada faixa. H é absorvida por G (G diferente de H) quando tem ao menos uma vaga ocupada na faixa, nenhuma delas é de militar próprio e todos os acúmulos vêm
+ * de militares da mesma G. Se os acúmulos vêm de duas guarnições ou mais, H não é absorvida e sai em `misturadas` (com as origens em ordem). O acúmulo de militar sem guarnição não deixa absorver, e não gera aviso.
+ * Chave de `absorvidas`: `chaveDaFaixa`; o mapa de dentro vai da guarnição absorvida (H) à que absorve (G).
+ */
+export function absorcoes(ocupacoes: OcupacaoDaFaixa[]): { absorvidas: Map<string, Map<string, string>>; misturadas: { faixa: FaixaDoEse; guarnicao: string; origens: string[] }[] } {
+  const porFaixaEGuarnicao = new Map<string, { faixa: FaixaDoEse; guarnicao: string; temPropria: boolean; temDesconhecida: boolean; origens: Set<string> }>();
+  for (const o of ocupacoes) {
+    const k = `${chaveDaFaixa(o.data, o.inicio, o.fim)}#${o.guarnicaoId}`;
+    const g = porFaixaEGuarnicao.get(k) ?? { faixa: { data: o.data, inicio: o.inicio, fim: o.fim }, guarnicao: o.guarnicaoId, temPropria: false, temDesconhecida: false, origens: new Set<string>() };
+    porFaixaEGuarnicao.set(k, g);
+    if (o.propria || o.origemGuarnicaoId === o.guarnicaoId) g.temPropria = true;
+    else if (o.origemGuarnicaoId === null) g.temDesconhecida = true;
+    else g.origens.add(o.origemGuarnicaoId);
+  }
+  const absorvidas = new Map<string, Map<string, string>>();
+  const misturadas: { faixa: FaixaDoEse; guarnicao: string; origens: string[] }[] = [];
+  for (const g of porFaixaEGuarnicao.values()) {
+    if (g.temPropria) continue;
+    const origens = [...g.origens].sort(ordem);
+    if (origens.length >= 2) misturadas.push({ faixa: g.faixa, guarnicao: g.guarnicao, origens });
+    else if (origens.length === 1 && !g.temDesconhecida) {
+      const chave = chaveDaFaixa(g.faixa.data, g.faixa.inicio, g.faixa.fim);
+      absorvidas.set(chave, (absorvidas.get(chave) ?? new Map<string, string>()).set(g.guarnicao, origens[0]!));
+    }
+  }
+  misturadas.sort((a, b) => ordem(chaveDaFaixa(a.faixa.data, a.faixa.inicio, a.faixa.fim), chaveDaFaixa(b.faixa.data, b.faixa.inicio, b.faixa.fim)) || ordem(a.guarnicao, b.guarnicao));
+  return { absorvidas, misturadas };
 }
