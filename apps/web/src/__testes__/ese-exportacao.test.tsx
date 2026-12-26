@@ -13,7 +13,7 @@ const escala = (estado: 'rascunho' | 'previa' = 'previa'): EscalaDoMes => ({
   estado: { estado, emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false, preEscala: { gerados: 10, zerar: { pode: false, motivo: 'Só dá para zerar em rascunho. Esta escala já tem prévia.' } },
 });
 const conferencia = (extra: Partial<ConferenciaDoEse> = {}): ConferenciaDoEse => ({
-  tipo: 'completa', recorte: null, incluir: 12, blocos: 3, tirar: 0, anterior: null, avisoDaCompleta: null,
+  tipo: 'completa', recorte: null, incluir: 12, blocos: 3, tirar: 0, anterior: null, avisoDaCompleta: null, combinadas: 0, acumuladas: [], avisos: [],
   deFora: [{ motivo: 'funcao', quantidade: 12 }, { motivo: 'categoria', quantidade: 2 }],
   faltando: [{ cadastro: 'servico', id: 's9', nome: 'Saldo de teste', campo: 'Categoria (ESE)', onde: '/servicos/s9' }],
   ...extra,
@@ -84,6 +84,43 @@ describe('a conferência', () => {
     expect(within(c).getByText('12 sem função do ESE na guarnição')).toBeInTheDocument();
     expect(within(c).getByText('2 sem categoria do ESE no serviço')).toBeInTheDocument();
     expect(within(c).getByRole('link', { name: 'Marcar Categoria (ESE) de Saldo de teste' })).toHaveAttribute('href', '/servicos/s9');
+  });
+
+  it('6.268.2: sem acúmulo, a conferência não tem as linhas da função combinada, da exportação acumulada nem dos avisos; o acúmulo não é mais um motivo de ficar de fora', async () => {
+    api();
+    abrirTela();
+    await userEvent.click(await screen.findByRole('button', { name: 'Exportar para o ESE' }));
+    const c = await within(await screen.findByRole('dialog', { name: 'Exportar para o ESE' })).findByRole('region', { name: 'Conferência' });
+    expect(within(c).queryByText(/Com função combinada/)).toBeNull();
+    expect(within(c).queryByText(/Na exportação acumulada/)).toBeNull();
+    expect(c.textContent).not.toMatch(/acúmulo/i);
+  });
+
+  it('6.268.2: mostra as linhas com função combinada, as guarnições que foram na exportação acumulada, os avisos e o que falta marcar da combinação e da acumulada, com o link da ficha da guarnição', async () => {
+    const aviso = 'APH 1 em 08/01, 1º TURNO - 08:00 às 20:00: as vagas foram acumuladas por militares de ABT 1 e ACO 1; nenhuma vai na exportação acumulada.';
+    api({
+      [`GET ${ESC}/ese/conferencia`]: {
+        status: 200,
+        corpo: conferencia({
+          deFora: [], combinadas: 4, acumuladas: [{ guarnicao: 'ABT 1', dias: 3 }, { guarnicao: 'ACO 1', dias: 1 }], avisos: [aviso],
+          faltando: [
+            { cadastro: 'combinacao', id: 'g1:normal:f1+f2', nome: 'ABT 1', campo: 'Combinação (No ESE)', onde: '/guarnicoes/g1', texto: 'ABT 1: a combinação Chefe + Motorista no bloco Normal (vai como Chefe enquanto não marcar).' },
+            { cadastro: 'acumulada', id: 'g2', nome: 'ACO 1', campo: 'Exportação acumulada (No ESE)', onde: '/guarnicoes/g2', texto: 'ACO 1: a exportação acumulada (foi na normal em 1 dia).' },
+          ],
+        }),
+      },
+    });
+    abrirTela();
+    await userEvent.click(await screen.findByRole('button', { name: 'Exportar para o ESE' }));
+    const c = await within(await screen.findByRole('dialog', { name: 'Exportar para o ESE' })).findByRole('region', { name: 'Conferência' });
+    expect(within(c).getByText('Com função combinada: 4')).toBeInTheDocument();
+    expect(within(c).getByText('Na exportação acumulada: ABT 1 (3 dias), ACO 1 (1 dia)')).toBeInTheDocument();
+    expect(within(c).getByText(aviso)).toBeInTheDocument();
+    expect(within(c).queryByText(/Ficam de fora/)).toBeNull();
+    expect(within(c).getByText('ABT 1: a combinação Chefe + Motorista no bloco Normal (vai como Chefe enquanto não marcar).')).toBeInTheDocument();
+    expect(within(c).getByRole('link', { name: 'Marcar Combinação (No ESE) de ABT 1' })).toHaveAttribute('href', '/guarnicoes/g1');
+    expect(within(c).getByText('ACO 1: a exportação acumulada (foi na normal em 1 dia).')).toBeInTheDocument();
+    expect(within(c).getByRole('link', { name: 'Marcar Exportação acumulada (No ESE) de ACO 1' })).toHaveAttribute('href', '/guarnicoes/g2');
   });
 
   it('não há modo ensaio: nem a caixa nem o texto, em nenhuma das abas', async () => {

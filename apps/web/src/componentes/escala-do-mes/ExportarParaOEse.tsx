@@ -169,6 +169,13 @@ function Conferencia({ c }: { c: ConferenciaDoEse }) {
         </p>
       )}
       {c.avisoDaCompleta && <p role="status" className="rounded-md bg-pendencia-fundo px-3 py-2 text-pendencia">{c.avisoDaCompleta}</p>}
+      {(c.combinadas > 0 || c.acumuladas.length > 0) && (
+        <div className="-mt-1 grid gap-0.5 text-apagado">
+          {c.combinadas > 0 && <p>Com função combinada: {c.combinadas}</p>}
+          {c.acumuladas.length > 0 && <p>Na exportação acumulada: {c.acumuladas.map((a) => `${a.guarnicao} (${plural(a.dias, 'dia', 'dias')})`).join(', ')}</p>}
+        </div>
+      )}
+      {c.avisos.map((a) => <p key={a} role="status" className="rounded-md bg-pendencia-fundo px-3 py-2 text-pendencia">{a}</p>)}
       {foraTotal > 0 && (
         <div>
           <p className="font-medium">Ficam de fora: {foraTotal}</p>
@@ -183,7 +190,7 @@ function Conferencia({ c }: { c: ConferenciaDoEse }) {
           <ul className="mt-1 grid gap-0.5">
             {c.faltando.map((f) => (
               <li key={`${f.cadastro}-${f.id}-${f.campo}`} className="flex flex-wrap gap-x-2">
-                <span>{f.nome}: {f.campo}</span>
+                <span>{f.texto ?? `${f.nome}: ${f.campo}`}</span>
                 <Link to={f.onde as never} className="font-medium text-vinho-texto hover:underline" aria-label={`Marcar ${f.campo} de ${f.nome}`}>Marcar</Link>
               </li>
             ))}

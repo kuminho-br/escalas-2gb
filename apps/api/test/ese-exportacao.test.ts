@@ -169,7 +169,7 @@ describe('o que fica de fora, e por quê', () => {
     await alocar(e, m[4]!, 8, { guarnicao_id: semLanc, funcao_id: funcaoMotorista }); // guarnição sem lançamento
     await alocar(e, m[5]!, 9, { guarnicao_id: semMarca, funcao_id: funcaoMotorista }); // função sem marca na guarnição
     const soEditar = await alocar(e, m[6]!, 9, { funcao_id: funcaoChefe }); // função só no Editar
-    // o acúmulo da primeira alocação
+    // o acúmulo da primeira alocação (6.268.2: o acúmulo não fica mais de fora; o militar vai na vaga principal, e a combinação sem marca vai para "Falta marcar")
     const primeira = (await api.banco.query<{ id: string }>('select id from alocacao where escala_id = $1 and militar_id = $2', [e, m[0]!.id])).rows[0]!.id;
     await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [primeira, guarnicao, funcaoChefe]);
     expect(soEditar).toBeTruthy();
@@ -177,7 +177,8 @@ describe('o que fica de fora, e por quê', () => {
     const c: ConferenciaDoEse = await (await conferencia(e, 'completa')).json();
     expect(c.incluir).toBe(1);
     const fora = Object.fromEntries(c.deFora.map((f) => [f.motivo, f.quantidade]));
-    expect(fora).toEqual({ categoria: 1, turno: 1, sem_guarnicao: 1, guarnicao: 1, funcao: 1, so_no_editar: 1, acumulo: 1 });
+    expect(fora).toEqual({ categoria: 1, turno: 1, sem_guarnicao: 1, guarnicao: 1, funcao: 1, so_no_editar: 1 });
+    expect(c.faltando.some((f) => f.cadastro === 'combinacao' && f.texto === 'Auto Bomba teste: a combinação Motorista + Chefe no bloco Normal (vai como Motorista enquanto não marcar).')).toBe(true);
     const nomes = c.faltando.map((f) => `${f.cadastro}|${f.campo}|${f.onde}`);
     expect(nomes).toContain(`servico|Categoria (ESE)|/servicos/${semCat}`);
     expect(nomes).toContain(`turno|Turno (ESE)|/servicos/${semTurno}`);
