@@ -137,7 +137,8 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
 
   // ---- a guarnição: o bloco "No ESE" de cada unidade (6.268.1) ----
   // As marcas do ESE de uma guarnição são DE CADA UNIDADE: quem cuida da escala da unidade U (nível de cadastro em U, sem trava do assunto "escalas" em U) marca o bloco de U, mesmo numa guarnição
-  // herdada de cima. A guarnição precisa estar na árvore de U (dona de U ou de uma acima). A unidade vem em `?unidade=` (sem ela, a dona).
+  // herdada de cima. A guarnição precisa estar na árvore de U (dona de U ou de uma acima). A unidade vem em `?unidade=` (sem ela, a dona). Quem lê de uma unidade ACIMA da dona (o gestor do 2º GB numa
+  // guarnição da 1ª SB) recebe o bloco da dona (6.268.2): a unidade do bloco passa a ser a dona, com a mesma regra de quem altera.
 
   /** A guarnição, a unidade do bloco e o acesso: 404, 400 e 403 como as outras rotas de cadastro. `paraGravar` pede ainda a trava do assunto "escalas". */
   async function doBloco(c: Ctx, paraGravar: boolean): Promise<{ resposta: Response } | { id: string; unidadeId: string }> {
@@ -148,12 +149,14 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
     if (!UUID.test(pedida)) return { resposta: c.json({ erro: 'Unidade inválida.' }, 400) };
     const negado = await exigirPapel(c, pedida, CADASTRO);
     if (negado) return { resposta: negado };
+    const acimaDaDona = pedida !== dona && (await dep.banco.query('select 1 from unidade p join unidade d on d.id = $2 where p.id = $1 and p.caminho @> d.caminho', [pedida, dona])).rows.length > 0;
+    const unidadeId = acimaDaDona ? dona : pedida;
     if (paraGravar) {
-      const travado = await exigirSemTrava(c, pedida, 'escalas');
+      const travado = await exigirSemTrava(c, unidadeId, 'escalas');
       if (travado) return { resposta: travado };
     }
-    if (!(await naArvore(dep.banco, 'guarnicao', pedida, [id])).has(id)) return { resposta: c.json({ erro: MSG_ITEM_FORA }, 404) };
-    return { id, unidadeId: pedida };
+    if (!(await naArvore(dep.banco, 'guarnicao', unidadeId, [id])).has(id)) return { resposta: c.json({ erro: MSG_ITEM_FORA }, 404) };
+    return { id, unidadeId };
   }
   const modoDaRota = (c: Ctx) => ModoDoEse.safeParse(c.req.param('modo')).data;
 
