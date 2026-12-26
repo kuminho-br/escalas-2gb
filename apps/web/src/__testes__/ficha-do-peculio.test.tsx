@@ -36,7 +36,7 @@ describe('a ficha do Pecúlio no estilo da Minha ficha (6.130)', () => {
     abrir('/peculio/militar/m1');
     const sumario = within(await screen.findByRole('navigation', { name: 'Seções da ficha' }));
     // uma entrada por seção, na ordem da ficha; o Pecúlio traz Dados pessoais e Comportamento
-    expect(sumario.getAllByRole('link').map((a) => a.textContent)).toEqual(['Identificação', 'Contato', 'Dados pessoais', 'Habilitações', 'Voluntariado', 'Situação de hoje', 'Comportamento', 'Afastamentos', 'Acesso ao sistema']);
+    expect(sumario.getAllByRole('link').map((a) => a.textContent)).toEqual(['Identificação', 'Contato', 'Dados pessoais', 'Habilitações', 'Voluntariado', 'Histórico funcional', 'Comportamento', 'Afastamentos', 'Acesso ao sistema']);
     // em tela larga (900 px de ficha ou mais) o sumário é uma coluna fixa ao lado das seções, e abaixo disso uma fileira de etiquetas
     const nav = screen.getByRole('navigation', { name: 'Seções da ficha' });
     expect(nav).toHaveClass('@min-[900px]:sticky');

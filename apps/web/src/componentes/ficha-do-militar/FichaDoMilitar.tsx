@@ -118,7 +118,7 @@ export function FichaDoMilitar({ ficha, eu, modulo, voltarPara, voltarBusca, vol
     ...(comDadosPessoais ? [{ id: 'dados_pessoais', nome: 'Dados pessoais' }] : []),
     { id: 'habilitacoes', nome: 'Habilitações' },
     { id: 'voluntariado', nome: 'Voluntariado' },
-    { id: 'situacao', nome: 'Situação de hoje' },
+    { id: 'situacao', nome: 'Histórico funcional' },
     ...(peculio ? [{ id: 'comportamento', nome: 'Comportamento' }] : []),
     { id: 'afastamentos', nome: 'Afastamentos' },
     { id: 'acesso', nome: 'Acesso ao sistema' },

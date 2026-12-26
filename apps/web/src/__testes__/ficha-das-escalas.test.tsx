@@ -23,7 +23,7 @@ describe('a ficha das Escalas no estilo da Minha ficha (6.130)', () => {
     abrir('/militares/m1');
     // o sumário e os cartões são os mesmos do Pecúlio, só com o que serve à escala (sem Dados pessoais nem Comportamento)
     const sumario = within(await screen.findByRole('navigation', { name: 'Seções da ficha' }));
-    expect(sumario.getAllByRole('link').map((a) => a.textContent)).toEqual(['Identificação', 'Contato', 'Habilitações', 'Voluntariado', 'Situação de hoje', 'Afastamentos', 'Acesso ao sistema']);
+    expect(sumario.getAllByRole('link').map((a) => a.textContent)).toEqual(['Identificação', 'Contato', 'Habilitações', 'Voluntariado', 'Histórico funcional', 'Afastamentos', 'Acesso ao sistema']);
     expect(within(await screen.findByRole('region', { name: 'Habilitações' })).getByRole('button', { name: 'Editar' })).toBeEnabled();
     expect(screen.queryByRole('region', { name: 'Dados pessoais' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Comportamento' })).toBeNull();
