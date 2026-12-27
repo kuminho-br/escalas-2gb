@@ -4,6 +4,7 @@ import { fixoDaCadeiaSql } from '../cadastros/chave-da-cota.ts';
 import { porSigla } from '../arvore.ts';
 import { idsParaLeitura } from '../cadastros/heranca.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
+import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 import { mesParaData, somarMeses, type FaixaDeDisponibilidade, type MarcacaoDoVoluntariado, type MeuVoluntariado, type MilitarDoVoluntariado, type MilitarParaVerVoluntariado, type SecaoDoVoluntariado, type ServicoNoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
 import { blocosDoDia, cicloDe, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, equipeNoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
 import { unidadeDoRegistro } from '../acesso.ts';
@@ -232,10 +233,11 @@ async function folgasDoMilitar(c: Consulta, unidadeId: string, mes: string, doMi
   // a equipe de cada militar no mês anterior e o Pronto turno A que ele cumpriu (o motor vota pelos últimos dias)
   const militares = (await lotadosNoMes(c, unidadeId, anterior)).map((m): Militar => ({ mat: m.militarId, jornada: m.jornada, equipe: m.rotuloDoCiclo ?? '' }));
   const { rows } = await c.query<{ mat: string; dia: string; servico: string; turno: string }>(
-    `select a.militar_id as mat, to_char(a.data, 'YYYY-MM-DD') as dia, s.nome as servico, t.letra as turno
-       from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
-      where a.unidade_id = $1 and s.nome = $2 and t.letra = 'A' and a.data >= $3::date and a.data < ($3::date + interval '1 month')`,
-    [unidadeId, PRE_ESCALA.SERVICO, mesParaData(anterior)],
+    // 6.307.1: o Pronto é o serviço do papel do rodízio na unidade da alocação, e não o de nome "Pronto"; o motor o conhece pelo nome padrão
+    `select a.militar_id as mat, to_char(a.data, 'YYYY-MM-DD') as dia, $3::text as servico, t.letra as turno
+       from alocacao a join turno t on t.id = a.turno_id
+      where a.unidade_id = $1 and ${ehDoPapelSql('rodizio', 'a.servico_id', 'a.unidade_id')} and t.letra = 'A' and a.data >= $2::date and a.data < ($2::date + interval '1 month')`,
+    [unidadeId, mesParaData(anterior), PRE_ESCALA.SERVICO],
   );
   const { equipe } = detectarEquipeInicial(rows, militares, { mes, tamanho });
   return equipe ? folgas(equipe) : null;

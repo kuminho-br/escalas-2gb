@@ -2,7 +2,7 @@
 // O banco é traduzido para o que o motor recebe (matrícula = id do militar, equipe = nome do ciclo ALFA…DELTA pela ordem do ciclo).
 import { ehDoPapelSql, servicosDosPapeisSql } from '../cadastros/servico-do-papel.ts';
 import { avisoMaisAntigoQueOAdjunto, mesParaData, nenhumaGuarnicaoComAFuncao, SEM_FUNCAO_DO_ADJUNTO, vagaDoAdjuntoVazia, type PadraoDoMilitar, type PreviaDaPreEscala, type VagaDoPadrao } from 'contratos';
-import { cnhParaEscala, compararAntiguidade, diaDaSemana, diasDoMes, equipeDoDia, intervaloDoTurno, mesVizinho, normalizar, PRE_ESCALA, type Militar } from 'dominio';
+import { cnhParaEscala, compararAntiguidade, diaDaSemana, diasDoMes, equipeDoDia, intervaloDoTurno, mesVizinho, PRE_ESCALA, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { agoraRecife } from '../datas.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
@@ -123,15 +123,15 @@ export async function planejarPreEscala(
     return { previa, novas: [], atualizar: [], acumulos: [], saem: [], movem: [], conflito };
   }
 
-  // o Pronto da escala: o serviço ordinário com esse nome e os turnos A e B dele
+  // o Pronto da escala: o serviço ordinário que cumpre o papel do rodízio na unidade (6.307.1: o papel, e não o nome) e os turnos A e B dele
   const turnosDoPronto = (
-    await c.query<{ servico_id: string; nome: string; turno_id: string; letra: string; inicio: string; fim: string }>(
-      `select s.id as servico_id, s.nome, t.id as turno_id, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
+    await c.query<{ servico_id: string; nome: string; turno_id: string; letra: string; inicio: string; fim: string; rodizio: boolean }>(
+      `select s.id as servico_id, s.nome, t.id as turno_id, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, ${ehDoPapelSql('rodizio', 's.id', '$3')} as rodizio
          from servicos_da_escala($1, $3, $4::date) es join servico s on s.id = es.servico_id join turno t on t.servico_id = s.id
         where s.tipo = 'ordinario' and t.letra = any($2) order by t.letra`,
       [escalaId, PRE_ESCALA.TURNOS, unidadeId, mesParaData(mes)],
     )
-  ).rows.filter((t) => normalizar(t.nome) === normalizar(PRE_ESCALA.SERVICO));
+  ).rows.filter((t) => t.rodizio);
   if (!turnosDoPronto.length) {
     previa.avisos.push('Esta escala não tem o serviço Pronto: não há o que gerar.');
     return { previa, novas: [], atualizar: [], acumulos: [], saem: [], movem: [], conflito: null };
