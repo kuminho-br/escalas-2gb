@@ -313,12 +313,19 @@ describe('o acúmulo de guarnições: a exportação acumulada', () => {
     expect(c.acumuladas).toEqual([{ guarnicao: abt.nome, dias: 1 }]);
   });
 
-  it('acumuloDaPropriaGuarnicaoNaFaixaAbsorvida: o militar do ABT que acumula a própria função e o socorrista do APH, que o ABT absorve, sai numa linha só e certa', async () => {
-    const abt = await novaGuarnicao('ABT', { acumulada: acumuladaComSocorrista() });
+  it('acumuloDaPropriaGuarnicaoNaFaixaAbsorvida: o chefe do ABT que acumula o motorista do próprio ABT e o socorrista do APH, que o ABT absorve, sai com a combinação das duas funções acumuladas', async () => {
+    const dupla = [motorista, socorrista].sort();
+    const abt = await novaGuarnicao('ABT', {
+      acumulada: [
+        { funcaoId: chefe, eseFuncaoId: doAph('CHEFE DE GRUPO') },
+        { funcaoId: chefe, acumuladas: [socorrista], eseFuncaoId: doAph('SOCORRISTA') },
+        { funcaoId: chefe, acumuladas: dupla, eseFuncaoId: doAph('MOTORISTA') },
+      ],
+    });
     const aph = await novaGuarnicao('APH');
     const e = await novaEscala('Acúmulo da própria guarnição');
     const fulano = await novoMilitar('CHEFEABT');
-    await alocar(e, fulano, 8, abt, chefe, [{ g: abt, funcaoId: chefe }, { g: aph, funcaoId: socorrista }]);
+    await alocar(e, fulano, 8, abt, chefe, [{ g: abt, funcaoId: motorista }, { g: aph, funcaoId: socorrista }]);
     const c = await conferencia(e);
     expect(c.incluir).toBe(1);
     expect(c.acumuladas).toEqual([{ guarnicao: abt.nome, dias: 1 }]);
@@ -326,7 +333,8 @@ describe('o acúmulo de guarnições: a exportação acumulada', () => {
     expect(c.faltando).toEqual([]);
     const linhas = doMilitar((await exportar(e)).incluir, fulano);
     expect(linhas).toHaveLength(1);
-    expect(linhas[0]).toMatchObject({ dia: dia(8), lancamento: 'UNIDADE TÁTICA DE ATENDIMENTO PRÉ-HOSPITALAR', funcao: 'SOCORRISTA' });
+    // a marca é a da combinação com as duas acumuladas (motorista e socorrista), e não a do chefe só com o socorrista
+    expect(linhas[0]).toMatchObject({ dia: dia(8), lancamento: 'UNIDADE TÁTICA DE ATENDIMENTO PRÉ-HOSPITALAR', funcao: 'MOTORISTA' });
   });
 
   it('absorvidaSemOutroAcumulo: se a guarnição absorvida tem militar próprio no turno, nada é absorvido', async () => {
