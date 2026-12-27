@@ -73,7 +73,7 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
     <span class="sis">Sistema de Escalas · 2º GB</span>
     <h1>Manual do usuário</h1>
     <p>Procure a tarefa pelo módulo em que você está trabalhando. Se você é novo no sistema, comece pelo roteiro do seu tipo de usuário, logo abaixo.</p>
-    <span class="dt">Atualizado em 26/12/2026</span>
+    <span class="dt">Atualizado em 27/12/2026</span>
   </div>
 </header>
 
@@ -706,6 +706,81 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
   </div>
 </section>
 
+<section id="c4-3">
+  <div class="w">
+    <article class="cap">
+      <span class="de">Manual / 4. Confecção de escalas</span>
+      <h2>4.3 Turnos</h2>
+      <p>Aqui ficam os serviços da unidade (Ordinário, PJES e Diária) e os turnos de cada um, com o horário. Toda escala, cota e vaga parte deste cadastro.</p>
+
+      <div class="ficha">
+        <div><b>Onde fica</b>Confecção de escalas › Turnos</div>
+        <div><b>Quem vê</b>Quem tem nível de acesso na unidade (fora do modo só consulta)</div>
+        <div><b>Ajuda da tela</b>Botão Ajuda, tópico "Turnos"</div>
+        <div><b>Vídeo</b>Ainda sem vídeo</div>
+      </div>
+
+      <div class="passo">
+        <h3>A lista</h3>
+        <p>À esquerda, os serviços agrupados por tipo: Ordinário, PJES e Diária. Cada linha mostra a cor, o nome e as letras dos turnos. Um serviço fixo do sistema leva a marca "fixo". O desativado só aparece com <span class="bt">Mostrar desativados</span>, no pé da lista. Clique num serviço para abrir a ficha dele ao lado.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Criar um serviço</h3>
+        <ol>
+          <li>Clique em <span class="bt">Novo serviço</span>.</li>
+          <li>Escreva o <b>Nome do serviço</b> e escolha o <b>Tipo</b>.</li>
+          <li>Marque <span class="bt">Considera o voluntariado</span> se a escolha do militar deve olhar os horários marcados no voluntariado. A caixa vem desmarcada.</li>
+          <li>Clique em <span class="bt">Criar</span>. A ficha do serviço abre, para você incluir os turnos.</li>
+        </ol>
+        <p>Para trazer vários serviços de uma vez, use <span class="bt">Importar</span>. O sistema mostra o que vai entrar e não grava nada antes de você conferir.</p>
+      </div>
+
+      <div class="passo">
+        <h3>A ficha do serviço</h3>
+        <ul>
+          <li><b>Identificação:</b> Nome, Tipo, Nome na impressão (o que sai no PDF, se diferente do nome), Cor e, na Diária, a Operação. Em <b>Quem tira</b>, escolha quem pode ser escalado neste serviço pela jornada: <span class="bt">Pronto</span>, <span class="bt">ADM</span> ou <span class="bt">As duas</span>. Clique em <span class="bt">Salvar</span> no fim do bloco.</li>
+          <li><span class="bt">Não usa escala nem guarnição</span>: o serviço é lançado direto no dia. Só vale para o Ordinário.</li>
+          <li><span class="bt">Pode tirar o militar do ADM do expediente</span>: ligada, lançar este serviço no horário do expediente tira o militar do expediente do dia, depois de confirmar. Desligada, o sistema mostra choque.</li>
+          <li><span class="bt">Considera o voluntariado</span>: ligada, quem não marcou o horário no voluntariado fica à parte na escolha do militar.</li>
+          <li><b>ESE:</b> a Categoria (ESE) do serviço. Sem escolha, o serviço não vai ao ESE.</li>
+          <li><b>Onde é usado:</b> as escalas que reúnem este serviço, com o link para cada uma.</li>
+        </ul>
+      </div>
+
+      <div class="passo">
+        <h3>Incluir e mudar os turnos</h3>
+        <ol>
+          <li>No bloco Turnos da ficha, clique em <span class="bt">Incluir turno</span>.</li>
+          <li>Escolha a letra (A, B ou C), o início e o fim. A duração aparece ao lado, na cor do serviço.</li>
+          <li>Clique em <span class="bt">Salvar</span> na linha do turno, ou em <span class="bt">Cancelar</span>.</li>
+        </ol>
+        <p>No alto do bloco, uma régua mostra o dia de 0h a 24h com os turnos. O turno que passa da meia-noite continua no dia seguinte. Se dois turnos se sobrepõem, a régua diz em que horas. Cada linha grava sozinha: mude o horário e clique em <span class="bt">Salvar</span> dela. Para apagar, use <span class="bt">Remover</span> e confirme. Depois de salvo, o turno ganha o campo Turno (ESE).</p>
+      </div>
+
+      <div class="cuid">
+        <h3>Cuidados</h3>
+        <ul>
+          <li>Prefira <span class="bt">Desativar</span> a apagar: o serviço desativado some da lista e continua nas escalas que já o reúnem. <span class="bt">Reativar</span> o traz de volta.</li>
+          <li>Num serviço fixo do sistema, o nome e o tipo não mudam.</li>
+          <li>O serviço herdado de uma unidade de cima só se lê aqui. A marca diz onde ele foi cadastrado, e só quem cuida daquela unidade o muda.</li>
+          <li>Se uma unidade de cima travar este assunto, os botões de criar e importar somem e um aviso no alto explica por quê.</li>
+        </ul>
+      </div>
+
+      <div class="passo">
+        <h3>Perguntas frequentes</h3>
+        <dl>
+          <dt>Os turnos de 12 horas são quais?</dt>
+          <dd>No Pronto, os de 12 horas são o A e o B.</dd>
+          <dt>Por que o botão Incluir turno não aparece?</dt>
+          <dd>O serviço é herdado de uma unidade de cima. Os turnos dele são cadastrados lá.</dd>
+        </dl>
+      </div>
+    </article>
+  </div>
+</section>
+
 <section id="c4-9">
   <div class="w">
     <article class="cap">
@@ -864,7 +939,7 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
       ['2.1', 'Minha escala'], ['2.2', 'As escalas da corporação'], ['2.3', 'O efetivo do dia da corporação']] },
     { n: '3', t: 'Meu voluntariado', para: 'Todo militar', caps: [['3.1', 'Marcar os dias em que pode trabalhar']] },
     { n: '4', t: 'Confecção de escalas', para: 'Auxiliar administrativo e gestor da unidade', caps: [
-      ['4.1', 'O ciclo do mês', '#c4-1'], ['4.2', 'Militares', '#c4-2'], ['4.3', 'Turnos'], ['4.4', 'Escalas'], ['4.5', 'Feriados'],
+      ['4.1', 'O ciclo do mês', '#c4-1'], ['4.2', 'Militares', '#c4-2'], ['4.3', 'Turnos', '#c4-3'], ['4.4', 'Escalas'], ['4.5', 'Feriados'],
       ['4.6', 'Configurações da escala e modelos de guarnição'], ['4.7', 'A ordem de escala'], ['4.8', 'O voluntariado da unidade'], ['4.9', 'Cotas', '#c4-9'],
       ['4.10', 'Pré-escala'], ['4.11', 'Grade geral'], ['4.12', 'Escala do mês'], ['4.13', 'Painel do mês'], ['4.14', 'Efetivo do dia'],
       ['4.15', 'Permutas'], ['4.16', 'Escalar e remover em lote'], ['4.17', 'Escala dos oficiais (gestor)'], ['4.18', 'Publicar a escala']] },
