@@ -1,9 +1,8 @@
 // O "Zerar escala" (6.182): recomeçar o mês antes de ele começar. Sai o que a pré-escala pôs (o Pronto, inclusive o que já está numa função, e o expediente que ela lançou) e as remoções do mês dos serviços
 // do Pronto e do expediente da escala, para quem foi removido voltar na próxima pré-escala. Fica o que foi lançado à mão e a alocação de uma permuta vigente. Só em rascunho e antes de o mês começar.
 import { mesParaData, somarMeses, type PreviaDoZerar } from 'contratos';
-import { normalizar, PRE_ESCALA } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { servicosDoPapelNoCaminho } from '../cadastros/servico-do-papel.ts';
+import { ehDoPapelSql, servicosDoPapelNoCaminho } from '../cadastros/servico-do-papel.ts';
 import { hojeRecife } from '../datas.ts';
 import { Recusa } from './alocacoes.ts';
 import { estadoDoMes, estadoParaAlterar } from './estado.ts';
@@ -21,11 +20,12 @@ const NA_PERMUTA = 'exists (select 1 from permuta_item i where i.alocacao_id = a
  */
 async function servicosDoZerar(c: Consulta, escalaId: string, unidadeId: string, mes: string): Promise<{ pronto: string[]; expediente: string[]; expedienteFica: boolean }> {
   const pronto = (
-    await c.query<{ id: string; nome: string }>(
-      "select s.id, s.nome from servicos_da_escala($1, $2, $3::date) es join servico s on s.id = es.servico_id where s.tipo = 'ordinario'",
+    // 6.307.1: o Pronto é o serviço do papel do rodízio na unidade, e não o de nome "Pronto"
+    await c.query<{ id: string; rodizio: boolean }>(
+      `select s.id, ${ehDoPapelSql('rodizio', 's.id', '$2')} as rodizio from servicos_da_escala($1, $2, $3::date) es join servico s on s.id = es.servico_id where s.tipo = 'ordinario'`,
       [escalaId, unidadeId, mesParaData(mes)],
     )
-  ).rows.filter((s) => normalizar(s.nome) === normalizar(PRE_ESCALA.SERVICO));
+  ).rows.filter((s) => s.rodizio);
   // 6.300: o expediente é o Serviço Administrativo da unidade (e o das de cima, e as adaptações deles), e não o serviço de nome Expediente
   const doExpediente = await servicosDoPapelNoCaminho(c, 'administrativo', unidadeId);
   const inicio = mesParaData(mes);

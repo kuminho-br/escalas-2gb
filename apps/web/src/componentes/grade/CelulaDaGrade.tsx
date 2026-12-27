@@ -228,7 +228,7 @@ function CelulaDeEscolha({ linha, dia, data, blocos, choque, ligacao, afastado, 
         const noSegundo = escolha.sai !== null && escolha.motivos !== null;
         // o serviço de outra unidade (6.96) nunca é alvo: só quem escala lá o muda
         const deFora = !!b.deOutraUnidade;
-        const motivo = deFora ? 'Só quem escala na outra unidade o muda.' : !noSegundo || ehSai ? null : escolha.motivos!.has(b.alocacaoId) ? escolha.motivos!.get(b.alocacaoId)! : motivoDoQueNaoVeio(b.servico.nome);
+        const motivo = deFora ? 'Só quem escala na outra unidade o muda.' : !noSegundo || ehSai ? null : escolha.motivos!.has(b.alocacaoId) ? escolha.motivos!.get(b.alocacaoId)! : motivoDoQueNaoVeio(b.servico);
         const alvo = ehSai || motivo === null;
         const nome = `${deFora ? textoDeOutraUnidade(b) : `${b.servico.nome} ${b.letra}`}, ${linha.posto} ${linha.nomeGuerra}, dia ${dia}`;
         return (

@@ -26,7 +26,7 @@ type Pessoa = { id: string; matricula: string; nomeGuerra: string; posto: string
 /** `unidadeId` e `sigla`: a unidade da lotação. A ordem das unidades na árvore vem da trilha de `asUnidades`. */
 type Lotado = Pessoa & { jornada: 'pronto' | 'adm'; equipeId: string | null; equipe: string | null; ordemCiclo: number | null; desde: string; ate: string | null; unidadeId: string; sigla: string };
 type UnidadeDaLinha = { id: string; sigla: string };
-type Alocacao = { id: string; militarId: string; unidadeId: string; data: string; servicoId: string; nome: string; cor: string; tipo: Tipo; letra: string; inicio: string; fim: string; /** o nome da escala do serviço (6.146); null no serviço sem escala */ escala: string | null };
+type Alocacao = { id: string; militarId: string; unidadeId: string; data: string; servicoId: string; nome: string; cor: string; tipo: Tipo; /** 6.307.1: o serviço cumpre o papel Administrativo na unidade da alocação */ administrativo: boolean; letra: string; inicio: string; fim: string; /** o nome da escala do serviço (6.146); null no serviço sem escala */ escala: string | null };
 type Jornada = 'pronto' | 'adm';
 /** Um período de lotação no alcance; `cobertas`: as competências (pelo índice) cujo alcance cobre a unidade dele. */
 type PeriodoNoAlcance = { desde: string; ate: string | null; ativo: boolean; jornada: Jornada; equipe: string | null; unidadeId: string; sigla: string; cobertas: number[] };
@@ -280,7 +280,7 @@ export async function montarGradeDoMes(
   // os serviços da unidade da Grade (a janela traz também os das outras): a pré-escala e o serviço sem escala
   const alocacoes: Alocacao[] = janela
     .filter((a) => !a.outra && (a.escalaId === null || a.distribuicao === 'pre_escala'))
-    .map((a) => ({ id: a.id, militarId: a.militarId, unidadeId: a.unidadeId, data: a.data, servicoId: a.servicoId, nome: a.servicoNome, cor: a.cor, tipo: a.tipo, letra: a.letra, inicio: a.inicio, fim: a.fim, escala: a.escala || null }));
+    .map((a) => ({ id: a.id, militarId: a.militarId, unidadeId: a.unidadeId, data: a.data, servicoId: a.servicoId, nome: a.servicoNome, cor: a.cor, tipo: a.tipo, administrativo: a.administrativo, letra: a.letra, inicio: a.inicio, fim: a.fim, escala: a.escala || null }));
   // 6.111: o que a unidade de baixo lançou e mostra na Grade dela (a pré-escala, como na leitura da própria Grade): na linha do militar dela (o lotado ou o externo dela, 6.121), é serviço daqui
   const idsDeBaixo = new Set([...lotados.filter((l) => l.unidadeId !== unidadeId).map((l) => l.unidadeId), ...[...externosDeBaixo.values()].map((x) => x.unidadeId)]);
   const deBaixo = deOutras.filter((a) => idsDeBaixo.has(a.unidadeId) && (a.escalaId === null || a.distribuicao === 'pre_escala'));
@@ -312,7 +312,7 @@ export async function montarGradeDoMes(
     const porId = (x: { id: string }, y: { id: string }) => x.id.localeCompare(y.id);
     for (const a of [...(externoDeBaixo ? [] : [...dele].sort(porId)), ...daUnidadeDaLinha.map((x) => ({ ...x, nome: x.servicoNome })).sort(porId)].filter((x) => doMes(x.data, mes))) {
       (blocos[a.data] ??= []).push({
-        alocacaoId: a.id, servico: { id: a.servicoId, nome: a.nome, cor: a.cor, tipo: a.tipo }, letra: a.letra, inicio: a.inicio, fim: a.fim, escalaNome: a.escala || null,
+        alocacaoId: a.id, servico: { id: a.servicoId, nome: a.nome, cor: a.cor, tipo: a.tipo, ...(a.administrativo ? { administrativo: true } : {}) }, letra: a.letra, inicio: a.inicio, fim: a.fim, escalaNome: a.escala || null,
         // só o serviço numa permuta autorizada leva a marca; sem permuta, o campo nem vai
         ...(permutas.has(a.id) ? { permuta: { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero } } : {}),
       });
@@ -322,7 +322,7 @@ export async function montarGradeDoMes(
     const marcadas = externoDeBaixo ? janela.filter((x) => x.unidadeId !== unidade.id) : deOutras.filter((x) => unidade.id === unidadeId || x.unidadeId !== unidade.id);
     for (const a of marcadas.filter((x) => x.militarId === p.id && doMes(x.data, mes) && dentro(x.data)).sort(porId)) {
       (blocos[a.data] ??= []).push({
-        alocacaoId: a.id, servico: { id: a.servicoId, nome: a.servicoNome, cor: a.cor, tipo: a.tipo }, letra: a.letra, inicio: a.inicio, fim: a.fim, deOutraUnidade: { unidadeSigla: a.unidadeSigla, emRascunho: a.emRascunho },
+        alocacaoId: a.id, servico: { id: a.servicoId, nome: a.servicoNome, cor: a.cor, tipo: a.tipo, ...(a.administrativo ? { administrativo: true } : {}) }, letra: a.letra, inicio: a.inicio, fim: a.fim, deOutraUnidade: { unidadeSigla: a.unidadeSigla, emRascunho: a.emRascunho },
       });
     }
 

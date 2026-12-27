@@ -1,6 +1,6 @@
 // Leitura da escala dos oficiais e do painel de saldo.
 import type { EscalaDosOficiais, EtapaDosOficiais, OficialDoMes, OficialNoSaldo } from 'contratos';
-import { diasDoMes, normalizar, ordemDeEscolha, rotuloDoTurno } from 'dominio';
+import { diasDoMes, ordemDeEscolha, rotuloDoTurno } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { chaveDaCotaSql, servicosEquivalentes } from '../cadastros/chave-da-cota.ts';
 import { contaDoServico } from '../cadastros/cota-do-servico.ts';
@@ -69,12 +69,13 @@ export interface ServicosDaRodada {
   saldo: { id: string; nome: string; cor: string } | null;
 }
 
-/** Os dois serviços da rodada: o JES (o de nome "JES", sem diferenciar caixa e acento) e o Saldo (o primeiro dos outros, na ordem da escala). */
+/** Os dois serviços da rodada: o JES (6.307.1: o primeiro do tipo PJES, na ordem da escala, e não o de nome "JES") e o Saldo (o primeiro dos outros, na ordem da escala). */
 export async function servicosDaRodada(c: Consulta, escalaId: string): Promise<ServicosDaRodada> {
-  const { rows } = await c.query<{ id: string; nome: string; cor: string }>(
-    'select s.id, s.nome, s.cor from escala_servico es join servico s on s.id = es.servico_id where es.escala_id = $1 order by es.ordem', [escalaId]);
-  const jes = rows.find((s) => normalizar(s.nome) === 'JES') ?? null;
-  return { jes, saldo: rows.find((s) => s.id !== jes?.id) ?? null };
+  const { rows } = await c.query<{ id: string; nome: string; cor: string; tipo: string }>(
+    'select s.id, s.nome, s.cor, s.tipo from escala_servico es join servico s on s.id = es.servico_id where es.escala_id = $1 order by es.ordem', [escalaId]);
+  const jes = rows.find((s) => s.tipo === 'pjes') ?? null;
+  const sem = (s: (typeof rows)[number] | null) => (s ? { id: s.id, nome: s.nome, cor: s.cor } : null);
+  return { jes: sem(jes), saldo: sem(rows.find((s) => s.id !== jes?.id) ?? null) };
 }
 
 /** Os lugares já tomados no mês da rodada: uma alocação por dia e letra, com quem saiu (cobertura), se houver. */

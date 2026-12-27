@@ -6,7 +6,8 @@ import { Justificativa, type SaldosDoMes } from './escala-do-mes.ts';
 /** Um bloco de um dia: um serviço escalado, com a letra do turno. O expediente do Adm é o serviço "Expediente" lançado pela pré-escala e vem como qualquer outro (6.71). */
 export type BlocoDaGrade = {
   alocacaoId: string;
-  servico: { id: string; nome: string; cor: string; tipo: 'ordinario' | 'pjes' | 'diaria' };
+  /** `administrativo` (6.307.1): o serviço cumpre o papel Administrativo (o Expediente) na unidade do registro; a permuta o recusa por isso, e não pelo nome. Ausente vale falso */
+  servico: { id: string; nome: string; cor: string; tipo: 'ordinario' | 'pjes' | 'diaria'; administrativo?: boolean };
   letra: string;
   /** HH:MM */
   inicio: string;

@@ -270,6 +270,20 @@ describe('Registrar permuta escolhendo na Grade (6.85.1)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Função diferente.');
   });
 
+  it('o serviço que a API não listou: o do papel Administrativo (de qualquer nome) diz que não entra em permuta; o outro, que é de fora (6.307.1)', async () => {
+    const ADMINISTRATIVO = { id: 's-adm', nome: 'Adm', cor: '#8A94A1', tipo: 'ordinario' as const, administrativo: true };
+    const grade: GradeDoMes = { ...GRADE, grupos: [{ chave: 'eq', nome: 'Alfa', linhas: [
+      ...GRADE.grupos[0]!.linhas,
+      // "Adm" é o expediente da unidade (marca do papel); o "Expediente" sem a marca é só um serviço de outra escala: o nome não decide mais
+      linha('ADMIN', 'SD', { [`${MES}-03`]: [bloco('a-ad3', { servico: ADMINISTRATIVO })], [`${MES}-04`]: [bloco('a-ad4', { servico: { ...ADMINISTRATIVO, id: 's-exp', nome: 'Expediente', administrativo: false } })] }),
+    ] }] };
+    await ligarFaixa(GESTOR, { [`GET /api/unidades/u-gb/grade/${MES}`]: { status: 200, corpo: grade } });
+    await userEvent.click(servicoDe('TAVARES', 14));
+    await FAIXA('Agora o serviço do colega.');
+    expect(servicoDe('ADMIN', 3)).toHaveAttribute('title', 'Expediente não entra em permuta.');
+    expect(servicoDe('ADMIN', 4)).toHaveAttribute('title', 'Fora das escalas desta unidade.');
+  });
+
   it('se o serviço escolhido não pode entrar em permuta, a faixa mostra a frase e continua no 1º passo', async () => {
     await ligarFaixa(GESTOR, { 'GET /api/permutas/opcoes': { status: 409, corpo: { erro: 'Expediente não entra em permuta.' } } });
     await userEvent.click(servicoDe('NUNES', 20));

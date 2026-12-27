@@ -10,8 +10,8 @@ export type MotivosDaTroca = Map<string, string | null>;
 export const MOTIVO_EXPEDIENTE = 'Expediente não entra em permuta.';
 export const MOTIVO_FORA_DA_UNIDADE = 'Fora das escalas desta unidade.';
 
-/** O motivo de um serviço que a API não listou (o Expediente sem escala, ou de outra unidade): nome do serviço decide a frase. */
-export const motivoDoQueNaoVeio = (servico: string) => (servico === 'Expediente' ? MOTIVO_EXPEDIENTE : MOTIVO_FORA_DA_UNIDADE);
+/** O motivo de um serviço que a API não listou (o Expediente sem escala, ou de outra unidade): a marca do papel Administrativo (6.307.1), e não o nome, decide a frase. */
+export const motivoDoQueNaoVeio = (servico: { administrativo?: boolean }) => (servico.administrativo ? MOTIVO_EXPEDIENTE : MOTIVO_FORA_DA_UNIDADE);
 
 import type { BlocoDaGrade, LinhaDaGrade } from 'contratos';
 

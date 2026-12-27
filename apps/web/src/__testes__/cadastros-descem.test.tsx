@@ -16,7 +16,7 @@ const servico = (s: Partial<Servico> = {}): Servico => ({
   id: 's9', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, ativo: true, fixo: false,
   turnos: [{ id: 't0', letra: 'A', inicio: '08:00', fim: '20:00', duracaoMinutos: 720, turnosPadrao: [{ dia: 0, turno: 'A' }] }], ...s,
 });
-const linhaEscala = (e: Partial<LinhaEscala> = {}): LinhaEscala => ({ id: 'e9', nome: 'Ordinário', ativa: true, servicos: ['Pronto'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala', ...e });
+const linhaEscala = (e: Partial<LinhaEscala> = {}): LinhaEscala => ({ id: 'e9', nome: 'Ordinário', ativa: true, servicos: ['Pronto'], comRodizio: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala', ...e });
 const escala = (e: Partial<Escala> = {}): Escala => ({
   id: 'e9', nome: 'Ordinário', titulo: 'ESCALA ORDINÁRIO', militaresDoc: 'todos', diasDoc: 'todos', resumoPorMilitar: true, servicoNoPdf: true, assinante: null, assinanteFuncao: null, ativa: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala',
   servicos: [{ id: 's9', nome: 'Pronto', cor: '#2F8F5B', ativo: true }], faixas: [{ inicio: '08:00', fim: '20:00', letras: ['A'], servicos: ['Pronto'] }], comLetra: true, vinculos: [], ...e,

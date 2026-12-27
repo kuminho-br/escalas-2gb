@@ -79,8 +79,8 @@ function EscalaDoMes() {
   const daPreEscala = escalas.data?.filter((e) => e.distribuicao === 'pre_escala' && (!e.adaptacao || (e.adaptacao.desde <= mes && (!e.adaptacao.ate || mes <= e.adaptacao.ate)))) ?? [];
   const ativas = daPreEscala.filter((e) => e.ativa);
   // ao abrir: o `?escala=` do endereço, se está na lista desta unidade (6.98.5; um endereço de outra unidade abre a escala padrão); depois a última escala aberta nesta unidade (6.146),
-  // desde que esteja ativa e valha no mês; depois a escala do ordinário (a que tem o serviço Pronto, reconhecido pelo nome como os outros serviços fixos), a da própria unidade antes da de cima; sem ela, a primeira ativa.
-  const comPronto = ativas.filter((e) => e.servicos.some((s) => s.trim().toLowerCase() === 'pronto'));
+  // desde que esteja ativa e valha no mês; depois a escala do ordinário (a que tem o serviço do papel do rodízio, o Pronto, que a API marca em `comRodizio`), a da própria unidade antes da de cima; sem ela, a primeira ativa.
+  const comPronto = ativas.filter((e) => e.comRodizio);
   // a guardada pela trava de cima (6.98.6) não é a que abre
   const doOrdinario = comPronto.find((e) => !e.herdadoDe && !e.guardadoPor) ?? comPronto.find((e) => !e.guardadoPor) ?? comPronto[0];
   const escalaId = daPreEscala.find((e) => e.id === busca.escala)?.id ?? ativas.find((e) => e.id === escalaLembradaAqui)?.id ?? doOrdinario?.id ?? ativas[0]?.id;

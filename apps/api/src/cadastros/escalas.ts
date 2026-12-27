@@ -28,6 +28,7 @@ import { mesPassado, versoesDasGuarnicoes, type MemoDoPedido } from './guarnicoe
 import { faixasDosTurnos } from './escalas-regras.ts';
 import { versaoNoMes } from './guarnicoes-regras.ts';
 import { nomeNaLinha, nomeNaLinhaAoRenomear, recusaDoNomeNaLinha } from './nome-na-linha.ts';
+import { ehDoPapelSql } from './servico-do-papel.ts';
 import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
 import { adaptacaoNaFicha } from './adaptacao.ts';
 import { registrarMudanca } from './mudanca.ts';
@@ -216,16 +217,17 @@ export async function listaDeEscalas(c: Consulta, u: string, mes?: string): Prom
     )
   ).rows;
   const servicos = (
-    await c.query<{ escala_id: string; nome: string }>(
-      `select es.escala_id, s.nome from escala_servico es join servico s on s.id = es.servico_id
+    await c.query<{ escala_id: string; nome: string; rodizio: boolean }>(
+      // 6.307.1: o serviço do rodízio (o Pronto) é o do papel na unidade que lê a lista, e não o de nome "Pronto"
+      `select es.escala_id, s.nome, ${ehDoPapelSql('rodizio', 's.id', '$2')} as rodizio from escala_servico es join servico s on s.id = es.servico_id
         where es.escala_id = any($1) order by es.ordem`,
-      [escalas.map((e) => e.id)],
+      [escalas.map((e) => e.id), u],
     )
   ).rows;
   // 6.236: na escala que desce, quem decide a marca dos blocos (a sigla); nulo quando é da unidade (a dona ou a marca própria que vale)
   const quem = await quemMarcou(c, escalas.filter((e) => e.herdadoDe !== null).map((e) => e.id), u);
   const linhas: LinhaEscala[] = escalas
-    .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde, ...e }) => ({ ...e, ...(e.herdadoDe === null ? {} : { blocosDe: quem.get(e.id)?.unidadeId === u ? null : (quem.get(e.id)?.sigla ?? e.herdadoDe) }), servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde }, guardados.get(e.id), { mes, vale: valem.get(e.id) }) }))
+    .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde, ...e }) => ({ ...e, ...(e.herdadoDe === null ? {} : { blocosDe: quem.get(e.id)?.unidadeId === u ? null : (quem.get(e.id)?.sigla ?? e.herdadoDe) }), servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), comRodizio: servicos.some((s) => s.escala_id === e.id && s.rodizio), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde }, guardados.get(e.id), { mes, vale: valem.get(e.id) }) }))
     .sort(porNome);
   return linhas;
 }

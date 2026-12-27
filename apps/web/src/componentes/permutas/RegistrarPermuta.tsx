@@ -159,7 +159,7 @@ export function RegistrarPermuta({ mes, linhas, gestor, sai, colega, motivos, ao
                 {servicosDe(doBuscado).length === 0 && <p className="text-sm text-apagado">Sem serviço neste mês.</p>}
                 <ul aria-label={`Serviços de ${nomeDe(doBuscado)}`} className="flex flex-wrap gap-1.5">
                   {servicosDe(doBuscado).map((s) => {
-                    const motivoDaPlaca = motivos === null ? 'Escolha antes o serviço que sai.' : motivos.has(s.alocacaoId) ? motivos.get(s.alocacaoId)! : motivoDoQueNaoVeio(s.bloco.servico.nome);
+                    const motivoDaPlaca = motivos === null ? 'Escolha antes o serviço que sai.' : motivos.has(s.alocacaoId) ? motivos.get(s.alocacaoId)! : motivoDoQueNaoVeio(s.bloco.servico);
                     const livre = motivoDaPlaca === null;
                     const marcada = s.alocacaoId === colega;
                     return (

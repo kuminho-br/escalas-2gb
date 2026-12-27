@@ -1,7 +1,8 @@
 // O ciclo do Pronto no mês (6.234): as equipes do ciclo, a equipe do dia 1 e a posição que trabalha em cada dia. Saiu da pré-escala para a lista de candidatos poder usar sem ciclo de imports.
 import { mesParaData } from 'contratos';
-import { equipeNoDia, mesAnterior, mesVizinho, normalizar, PRE_ESCALA, detectarEquipeInicial, rotuloDoCiclo, type Militar } from 'dominio';
+import { equipeNoDia, mesAnterior, mesVizinho, PRE_ESCALA, detectarEquipeInicial, rotuloDoCiclo, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
+import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 import { ancoraQueVale } from './ancora-do-ciclo.ts';
 import { tamanhoDoCiclo } from './ciclo-do-pronto.ts';
@@ -62,13 +63,14 @@ export async function equipeDoDia1(c: Consulta, unidadeId: string, mes: string):
   ).rows;
   const militares: Militar[] = lotados.filter((r) => cicloPorId.has(r.equipe_id)).map((r) => ({ mat: r.id, jornada: 'PRONTO', equipe: cicloPorId.get(r.equipe_id)! }));
   const alocacoes = (
-    await c.query<{ militar_id: string; dia: string; nome: string; letra: string }>(
-      `select a.militar_id, to_char(a.data, 'YYYY-MM-DD') as dia, s.nome, t.letra
+    await c.query<{ militar_id: string; dia: string; nome: string; letra: string; rodizio: boolean }>(
+      // 6.307.1: o Pronto é o serviço do papel do rodízio na unidade da alocação, e não o de nome "Pronto"; o motor o conhece pelo nome padrão
+      `select a.militar_id, to_char(a.data, 'YYYY-MM-DD') as dia, s.nome, t.letra, ${ehDoPapelSql('rodizio', 'a.servico_id', 'a.unidade_id')} as rodizio
          from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
         where a.unidade_id = $1 and t.letra = 'A' and a.data >= $2::date and a.data < $3::date`,
       [unidadeId, mesParaData(mesAnterior(mes)), mesParaData(mes)],
     )
-  ).rows.map((r) => ({ mat: r.militar_id, dia: r.dia, servico: normalizar(r.nome) === normalizar(PRE_ESCALA.SERVICO) ? PRE_ESCALA.SERVICO : r.nome, turno: r.letra }));
+  ).rows.map((r) => ({ mat: r.militar_id, dia: r.dia, servico: r.rodizio ? PRE_ESCALA.SERVICO : r.nome, turno: r.letra }));
   const detectada = detectarEquipeInicial(alocacoes, militares, { mes, tamanho });
   const equipe = detectada.equipe ? equipes.find((e) => cicloDaEquipe(e) === detectada.equipe) : undefined;
   return { equipeId: equipe?.id ?? null, motivo: equipe ? '' : detectada.motivo || 'A equipe do dia 1 não está no ciclo deste mês: escolha a equipe do dia 1.' };
@@ -79,8 +81,8 @@ export async function equipeDoDia1(c: Consulta, unidadeId: string, mes: string):
  * equipe que estaria no dia 1; empate não decide. Vale antes da detecção pelo mês anterior (gerar de novo não pode mudar de equipe).
  */
 export async function equipeJaNoMes(c: Consulta, unidadeId: string, mes: string, equipes: EquipeDoCiclo[], tamanho: number): Promise<EquipeDoCiclo | null> {
-  const { rows } = await c.query<{ dia: number; equipe_id: string; nome: string }>(
-    `select extract(day from a.data)::int as dia, l.equipe_id, s.nome
+  const { rows } = await c.query<{ dia: number; equipe_id: string; rodizio: boolean }>(
+    `select extract(day from a.data)::int as dia, l.equipe_id, ${ehDoPapelSql('rodizio', 'a.servico_id', 'a.unidade_id')} as rodizio
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
        join rastreio l on l.militar_id = a.militar_id and l.unidade_id = $1 and l.jornada = 'pronto' and l.desde <= a.data and (l.ate is null or l.ate >= a.data)
       where a.unidade_id = $1 and t.letra = 'A' and a.data >= $2::date and a.data < $3::date`,
@@ -88,7 +90,7 @@ export async function equipeJaNoMes(c: Consulta, unidadeId: string, mes: string,
   );
   const votos = new Map<string, number>();
   for (const r of rows) {
-    if (normalizar(r.nome) !== normalizar(PRE_ESCALA.SERVICO)) continue;
+    if (!r.rodizio) continue;
     const e = equipes.find((x) => x.id === r.equipe_id);
     if (!e) continue;
     const n = tamanho;
