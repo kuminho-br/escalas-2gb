@@ -1,7 +1,6 @@
-// A herança dos cadastros (6.98.5): serviços, guarnições e escalas descem pela árvore, por referência (como os feriados, as equipes e as funções). A unidade de baixo vê o item de cima só para leitura,
-// o item próprio ativo de mesmo nome encobre o de cima e entre duas unidades de cima vence a mais próxima. Quem grava continua sendo só a dona. A única cópia é a adaptação (6.98.6), que encobre a
-// origem pelo elo enquanto vale; a trava de cima a deixa guardada. O encobrimento vale para as listas e para as leituras que escolhem um item pelo nome: nunca troca um id já gravado (`naArvore`).
-import { normalizar } from 'dominio';
+// A herança dos cadastros (6.98.5): serviços, guarnições e escalas descem pela árvore, por referência (como os feriados, as equipes e as funções). A unidade de baixo vê o item de cima só para leitura.
+// Quem grava continua sendo só a dona. A única cópia é a adaptação (6.98.6), que encobre a origem pelo elo (`adapta_id`) enquanto vale; a trava de cima a deixa guardada. Desde a 6.307.2 só o elo
+// encobre: o nome não esconde mais nada (o nome único na linha, 6.306, impede o repetido). O encobrimento vale para as listas e para as leituras do mês: nunca troca um id já gravado (`naArvore`).
 import type { Context } from 'hono';
 import type { AmbienteApi } from '../acesso.ts';
 import type { Banco, Consulta } from '../banco/banco.ts';
@@ -20,7 +19,7 @@ export const ASSUNTO_DO_HERDAVEL: Record<Herdavel, 'servicos' | 'guarnicoes' | '
  */
 export type Candidato = { id: string; nome: string; ativo: boolean; nivel: number; herdadoDe: string | null; adaptaId: string | null; apto: boolean; travadoPor: string | null; /** o nível da unidade que travou o tema, quando a trava que alcança o item não é dele (nulo ou ausente: trava do item, ou nenhuma) */ nivelDaTravaDoTema?: number | null };
 
-/** Os grupos que se encobrem: os itens de mesmo nome normalizado e os ligados pelo elo (a adaptação e a sua origem, mesmo com outro nome). */
+/** Os grupos que se encobrem: os itens ligados pelo elo (a adaptação e a sua origem, mesmo com outro nome). O item sem ligação é um grupo só dele. */
 function agrupar<T extends Candidato>(itens: T[]): T[][] {
   const pai = new Map<string, string>();
   const raiz = (k: string): string => {
@@ -34,7 +33,6 @@ function agrupar<T extends Candidato>(itens: T[]): T[][] {
     pai.set(raiz(a), raiz(b));
   };
   for (const i of itens) {
-    unir(`i:${i.id}`, `n:${normalizar(i.nome)}`);
     if (i.adaptaId) unir(`i:${i.id}`, `i:${i.adaptaId}`);
   }
   const grupos = new Map<string, T[]>();
@@ -97,7 +95,7 @@ export async function candidatos<E = unknown>(c: Consulta, tipo: Herdavel, unida
 }
 
 /**
- * Para as leituras do mês que escolhem um item pelo nome (horários, Expediente, blocos, escalas oferecidas): em cada grupo, os itens visíveis que estão aptos e não guardados; sem nenhum assim,
+ * Para as leituras do mês (horários, blocos, escalas oferecidas): em cada grupo, os itens visíveis que estão aptos e não guardados; sem nenhum assim,
  * todos os visíveis do grupo (o único próprio inativo continua sendo lido). As linhas podem repetir o item (uma por turno): ficam todas as dos itens lidos.
  */
 export function paraLeitura<T extends Candidato>(linhas: T[]): T[] {

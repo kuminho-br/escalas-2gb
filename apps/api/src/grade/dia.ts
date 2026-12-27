@@ -2,10 +2,11 @@
 // entrar ("Adicionar serviço neste dia"), em todas as escalas ativas da seção.
 import { MSG_BLOCO_DE_PJES, MSG_DESCANSO_DO_PJES, MSG_FORA_DO_VINCULO, type OpcaoDeServico, type PainelDoDia, type ServicoNoDia } from 'contratos';
 import { escalasParaLeitura } from '../cadastros/heranca.ts';
-import { textoFaixa, tipoDoServicoFixo } from 'contratos';
+import { textoFaixa } from 'contratos';
 import { cnhParaEscala, detectarChoques, diasDoMes, unirFaixas, violacoesDaJornada, type AlocChoque, type Choque } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
+import { ehDeAlgumPapelSql } from '../cadastros/servico-do-papel.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { recusaDaCota } from '../cadastros/cota-do-servico.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
@@ -258,6 +259,8 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
       )
     ).rows;
     const vinculo = (await vinculosDaEscala(c, e.id, { unidadeId, mes }, lido.memo)).find((v) => v.vigencia <= mes);
+    // 6.307.2: a escala que reúne um serviço de papel (rodízio, administrativo ou operacional) é a escala ordinária: nela o que não é diária vai para a aba Ordinário; nas outras, tudo vai para Operações
+    const ordinaria = (await c.query<{ ordinaria: boolean }>(`select exists (select 1 from servicos_da_escala($1, $2, $3::date) es where ${ehDeAlgumPapelSql('es.servico_id', '$2')}) as ordinaria`, [e.id, unidadeId, data])).rows[0]!.ordinaria;
     for (const f of faixas) {
       const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, unidadeId, data, inicio: f.inicio, fim: f.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela, equipeDoDia });
       const a = avaliados[0];
@@ -292,10 +295,10 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
           vagas.push({ guarnicaoId: gid, guarnicao: nomes.get(gid) ?? '', funcaoId: fn.funcaoId, funcao: fn.funcao });
         }
       }
-      // da aba Ordinário só os serviços fixos (Pronto, Saldo, Expediente, JES); uma diária reunida na mesma escala, mesmo na mesma faixa, é opção
+      // da aba Ordinário só o que não é diária, na escala ordinária; uma diária reunida na mesma escala, mesmo na mesma faixa, é opção
       // própria das Operações: separar os dois grupos evita que a diária leve o Pronto junto para a outra aba
-      const fixos = possiveis.filter((x) => tipoDoServicoFixo(x.nome) !== null);
-      const outros = possiveis.filter((x) => tipoDoServicoFixo(x.nome) === null);
+      const fixos = ordinaria ? possiveis.filter((x) => x.tipo !== 'diaria') : [];
+      const outros = ordinaria ? possiveis.filter((x) => x.tipo === 'diaria') : possiveis;
       for (const [servicos, ordinario] of [[fixos, true], [outros, false]] as const) {
         if (!servicos.length) continue;
         const base = { escalaId: e.id, escala: e.nome, inicio: f.inicio, fim: f.fim, servicos, semVoluntariado: servicos[0]!.semVoluntariado, ordinario };
@@ -304,7 +307,14 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
       }
     }
   }
-  for (const t of await turnosSemEscala(c, unidadeId, mes)) {
+  const semEscala = await turnosSemEscala(c, unidadeId, mes);
+  // 6.307.2: o serviço sem escala é da aba Ordinário quando cumpre um papel (o Expediente), e não pelo nome
+  const deAlgumPapel = new Set(
+    semEscala.length
+      ? (await c.query<{ id: string }>(`select x.id from unnest($1::uuid[]) as x(id) where ${ehDeAlgumPapelSql('x.id', '$2::uuid')}`, [[...new Set(semEscala.map((t) => t.servicoId))], unidadeId])).rows.map((r) => r.id)
+      : [],
+  );
+  for (const t of semEscala) {
     const { avaliados } = await avaliarFaixa(c, { escalaId: null, turnos: [t], unidadeId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela, equipeDoDia });
     const a = avaliados[0];
     const motivo = a?.porTurno[0]?.motivo;
@@ -313,7 +323,7 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
     const semVoluntariado = motivo === SEM_VOLUNTARIADO;
     resultado.push({
       escalaId: null, escala: 'Sem escala', semEscala: true, inicio: t.inicio, fim: t.fim, guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null,
-      servicos: [{ servicoId: t.servicoId, turnoId: t.turnoId, nome: t.nome, letra: t.letra, semVoluntariado, tipo: t.tipo }], semVoluntariado, ordinario: tipoDoServicoFixo(t.nome) !== null,
+      servicos: [{ servicoId: t.servicoId, turnoId: t.turnoId, nome: t.nome, letra: t.letra, semVoluntariado, tipo: t.tipo }], semVoluntariado, ordinario: deAlgumPapel.has(t.servicoId),
     });
   }
   return resultado;

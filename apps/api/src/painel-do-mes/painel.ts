@@ -19,7 +19,6 @@ const chave = (nome: string) => nome.trim().toLowerCase();
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR');
 const horasDe = (inicio: string, fim: string) => duracaoMinutos(inicio, fim) / 60;
 const TIPOS = ['ordinario', 'pjes', 'diaria'];
-const FIXOS = ['pronto', 'saldo', 'jes'];
 
 export async function montarPainelDoMes(
   c: Consulta,
@@ -76,22 +75,24 @@ export async function montarPainelDoMes(
   const idsDeServico = [...new Set([...visiveis.map((g) => g.servicoId), ...cotas.map((x) => x.vale), ...cotas.map((x) => x.servicoId)])];
   const cadastro = new Map(
     (
-      await c.query<{ id: string; nome: string; cor: string; tipo: string; semEscala: boolean; administrativo: boolean; unidadeId: string; nivel: number }>(
+      await c.query<{ id: string; nome: string; cor: string; tipo: string; semEscala: boolean; administrativo: boolean; ordem: number | null; unidadeId: string; nivel: number }>(
         // 6.300: o expediente é o Serviço Administrativo de alguma unidade (a tabela dos papéis), e não o nome
         `select s.id, s.nome, s.cor, s.tipo, s.sem_escala as "semEscala", exists (select 1 from servico_do_papel p where p.papel = 'administrativo' and p.servico_id = s.id) as administrativo,
-                s.unidade_id as "unidadeId", nlevel(u.caminho) as nivel
+                -- 6.307.2: a ordem do serviço na escala (a menor, se está em mais de uma), e não o nome, põe o Pronto e o Saldo na frente
+                (select min(es.ordem) from escala_servico es where es.servico_id = s.id)::int as ordem, s.unidade_id as "unidadeId", nlevel(u.caminho) as nivel
            from servico s join unidade u on u.id = s.unidade_id where s.id = any($1::uuid[])`,
         [idsDeServico],
       )
     ).rows.map((s) => [s.id, s]),
   );
-  const doNome = new Map<string, ServicoDoPainel & { tipo: string }>();
+  const doNome = new Map<string, ServicoDoPainel & { tipo: string; ordem: number | null }>();
   const grupoDoServico = new Map<string, string>(); // id gravado -> id do item no Painel
   // o do nome: o da própria unidade; sem ele, o de mais alto nível
   const preferidos = [...cadastro.values()].sort((a, b) => Number(b.unidadeId === unidadeId) - Number(a.unidadeId === unidadeId) || a.nivel - b.nivel || a.id.localeCompare(b.id));
   for (const s of preferidos) {
     const k = chave(s.nome);
-    const item = doNome.get(k) ?? { id: s.id, nome: s.nome, cor: s.cor, tipo: s.tipo, expediente: false, semEscala: false };
+    const item = doNome.get(k) ?? { id: s.id, nome: s.nome, cor: s.cor, tipo: s.tipo, ordem: s.ordem, expediente: false, semEscala: false };
+    if (s.ordem !== null && (item.ordem === null || s.ordem < item.ordem)) item.ordem = s.ordem;
     item.expediente ||= s.administrativo;
     item.semEscala ||= s.semEscala;
     doNome.set(k, item);
@@ -105,10 +106,10 @@ export async function montarPainelDoMes(
       (a, b) =>
         Number(a.expediente || a.semEscala) - Number(b.expediente || b.semEscala) ||
         TIPOS.indexOf(a.tipo) - TIPOS.indexOf(b.tipo) ||
-        (FIXOS.indexOf(chave(a.nome)) + 1 || 99) - (FIXOS.indexOf(chave(b.nome)) + 1 || 99) ||
+        (a.ordem ?? 99) - (b.ordem ?? 99) ||
         porNome(a, b),
     )
-    .map(({ tipo: _tipo, ...s }) => s);
+    .map(({ tipo: _tipo, ordem: _ordem, ...s }) => s);
 
   // ---- as guarnições: as da meta padrão (na ordem dela) e depois as outras que têm gente no mês, pelo nome
   const meta = (await metaPadraoDoDia(c, unidadeId, dias[dias.length - 1]!)).guarnicoes;

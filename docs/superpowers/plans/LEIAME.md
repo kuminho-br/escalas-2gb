@@ -321,5 +321,5 @@
 | [2026-12-25-fase6-308-1-secao-historico-funcional.md](2026-12-25-fase6-308-1-secao-historico-funcional.md) | 6.308.1 (urgente): a seção "Situação de hoje" da ficha passa a se chamar "Histórico funcional" (sem migração) | PLANEJAMENTO | em produção (#863) |
 | [2026-12-25-fase6-306-2-mover-confere-o-nome.md](2026-12-25-fase6-306-2-mover-confere-o-nome.md) | 6.306.2: mover a unidade confere o nome único na nova linha da árvore (sem migração) | PLANEJAMENTO | em produção (#868) |
 | [2026-12-24-fase6-307-1-o-rodizio-pelo-papel.md](2026-12-24-fase6-307-1-o-rodizio-pelo-papel.md) | 6.307.1: o Pronto, o Expediente e o JES pelo papel, não pelo nome (etapa 5 da herança, parte 1) | PLANEJAMENTO | em produção (branch, sem PR ainda) |
-| [2026-12-24-fase6-307-2-cota-e-heranca-sem-o-nome.md](2026-12-24-fase6-307-2-cota-e-heranca-sem-o-nome.md) | 6.307.2: a cota e a herança sem o nome (etapa 5, parte 2) | PLANEJAMENTO | a fazer |
+| [2026-12-24-fase6-307-2-cota-e-heranca-sem-o-nome.md](2026-12-24-fase6-307-2-cota-e-heranca-sem-o-nome.md) | 6.307.2: a cota e a herança sem o nome (etapa 5, parte 2) | PLANEJAMENTO | em produção (branch, sem PR ainda) |
 | [2026-12-24-fase6-307-3-o-servico-fixo-sai.md](2026-12-24-fase6-307-3-o-servico-fixo-sai.md) | 6.307.3: o serviço fixo sai, o papel protege o serviço (etapa 5, parte 3; migração 0132) | PLANEJAMENTO | a fazer |
