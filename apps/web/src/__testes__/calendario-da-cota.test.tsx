@@ -13,7 +13,7 @@ const cota = (c: Partial<Cota>): Cota => ({
   id: 'c1', mes: ABR, servicoId: 'sv-jes', quantidade: 10, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 2, usadaPeloSeguinte: 0, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 10, ...c,
 });
 const PE = cota({ id: 'c2', servicoId: 'sv-pe', servico: 'PE Seguro', cor: '#3C5F9C', quantidade: 10, prioridade: 2, distribuidas: 3 });
-const servico = (s: Partial<Servico>): Servico => ({ id: 'x', nome: 'X', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#000000', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: true, ativo: true, fixo: false, turnos: [], ...s });
+const servico = (s: Partial<Servico>): Servico => ({ id: 'x', nome: 'X', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#000000', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: true, ativo: true, turnos: [], ...s });
 const SERVICOS = [servico({ id: 'sv-jes', nome: 'JES', tipo: 'pjes' }), servico({ id: 'sv-pe', nome: 'PE Seguro', tipo: 'diaria' })];
 const FERIADOS = [{ id: 'f1', data: `${ABR}-21`, descricao: 'Tiradentes', fixo: true, unidadeSigla: '1ª SB' }];
 const JES = (dias: DiaDaCota[] = [], extra: Partial<Cota> = {}) => cota({ dias, ...extra });

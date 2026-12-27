@@ -74,7 +74,7 @@ describe('6.98.6: adaptar', () => {
 
   it('o auxiliar da 1ª SB adapta o serviço do GB: cópia própria com os turnos, o elo e o mês; o do GB não muda', async () => {
     const copia = await adaptado('servicos', origem);
-    expect((await linha('select unidade_id, nome, adapta_id, to_char(adaptacao_desde, \'YYYY-MM\') as desde, adaptacao_ate, ativo, fixo from servico where id = $1', [copia]))[0]).toMatchObject({ unidade_id: api.ids.secao, nome: 'Rotina AD 1ª SB / 2º GB', adapta_id: origem, desde: prox, adaptacao_ate: null, ativo: true, fixo: false });
+    expect((await linha('select unidade_id, nome, adapta_id, to_char(adaptacao_desde, \'YYYY-MM\') as desde, adaptacao_ate, ativo from servico where id = $1', [copia]))[0]).toMatchObject({ unidade_id: api.ids.secao, nome: 'Rotina AD 1ª SB / 2º GB', adapta_id: origem, desde: prox, adaptacao_ate: null, ativo: true });
     expect(await turnosDe(copia)).toEqual(await turnosDe(origem));
     expect((await linha('select unidade_id, adapta_id from servico where id = $1', [origem]))[0]).toEqual({ unidade_id: api.ids.gb, adapta_id: null });
   });
@@ -289,7 +289,7 @@ describe('6.98.6: a ficha diz o que se pode fazer', () => {
   });
 });
 
-describe('6.98.6: a lista de escalas do mês e o serviço fixo', () => {
+describe('6.98.6: a lista de escalas do mês e o serviço do papel', () => {
   it('a lista pedida por mês mostra a adaptação no lugar da origem a partir do início', async () => {
     const e = await criar(`/api/unidades/${api.ids.gb}/escalas`, { nome: 'Por mês AD' });
     const copia = await adaptado('escalas', e);
@@ -299,11 +299,10 @@ describe('6.98.6: a lista de escalas do mês e o serviço fixo', () => {
     expect((await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/escalas?mes=x`)).status).toBe(400);
   });
 
-  it('o serviço fixo não se adapta (a 6.307.3 tira o fixo)', async () => {
+  it('qualquer serviço se adapta, o Saldo (o do papel operacional) também, e a cópia leva o nome próprio (6.307.3: o nome não decide)', async () => {
     const saldo = await servico(api.ids.gb, 'Saldo', 'ordinario');
-    for (const corpo of [{}, { nome: 'Saldo da SB' }, { nome: 'saldo' }]) {
-      const r = await adaptar('servicos', saldo, corpo);
-      expect([r.status, await erro(r)], JSON.stringify(corpo)).toEqual([409, 'O serviço "Saldo" é fixo e não pode ser adaptado.']);
-    }
+    const r = await adaptar('servicos', saldo, { nome: 'Saldo da SB' });
+    expect(r.status).toBe(201);
+    expect((await linha<{ nome: string; adapta_id: string }>('select nome, adapta_id from servico where id = $1', [((await r.json()) as { id: string }).id]))[0]).toEqual({ nome: 'Saldo da SB', adapta_id: saldo });
   });
 });

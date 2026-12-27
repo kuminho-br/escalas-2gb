@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Outlet, useNavigate, useParams } from '@tanstack/react-router';
-import { TipoServico, type Servico } from 'contratos';
+import { NOME_DO_PAPEL, TipoServico, type Servico } from 'contratos';
 import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { mensagemDe } from '@/api/cliente';
@@ -114,7 +114,7 @@ function ItemServico({ s, escolhido }: { s: Servico; escolhido: boolean }) {
         <QuadradoDaCor cor={s.cor} />
         <span className="font-cond text-base font-semibold">{s.nome}</span>
         <span className="text-xs text-apagado">{s.turnos.map((t) => t.letra).join(' ')}</span>
-        {s.fixo && <span className="rounded border border-linha px-1.5 text-xs text-apagado">fixo</span>}
+        {s.papeis?.map((p) => <span key={p} className="rounded border border-linha px-1.5 text-xs text-apagado">{NOME_DO_PAPEL[p]}</span>)}
         <MarcasDoCadastro item={s} />
         {!s.ativo && <span className="ml-auto rounded border border-linha px-1.5 text-xs">desativado</span>}
       </Link>

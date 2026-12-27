@@ -1,3 +1,6 @@
+import { copyFileSync, mkdtempSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Banco, Consulta } from '../src/banco/banco.ts';
 import { bancoPglite } from '../src/banco/pglite.ts';
 import { migrar, PASTA_MIGRACOES } from '../src/banco/migrar.ts';
@@ -19,10 +22,55 @@ const COM_NOME_UNICO_NA_LINHA = ['servico', 'escala', 'guarnicao', 'funcao', 'eq
 export const desligarNomeUnicoNaLinha = (c: Consulta, esquema = 'public') => c.exec(COM_NOME_UNICO_NA_LINHA.map((t) => `alter table ${esquema}.${t} disable trigger nome_unico_na_linha`).join('; '));
 export const ligarNomeUnicoNaLinha = (c: Consulta, esquema = 'public') => c.exec(COM_NOME_UNICO_NA_LINHA.map((t) => `alter table ${esquema}.${t} enable trigger nome_unico_na_linha`).join('; '));
 
+/**
+ * 6.307.3: o cenário antigo dos testes. Até a 0132, o banco marcava o serviço pelo nome (o Pronto "do Pronto", o Saldo "do Adm" e "tira do expediente", o Expediente "do Adm" e "sem escala") e dava a ele o papel da
+ * unidade (rodízio, administrativo, operacional) quando ela ainda não tinha quem o cumprisse. A 0132 tirou isso do banco, e a API não faz mais; mas os cenários de escala dos testes ainda semeiam o modelo
+ * antigo por nome, e esta regra DE TESTE (nunca vai ao banco real) o preserva, como `desligarNomeUnicoNaLinha` preserva as repetições de nome. Os testes do que a 0132 mudou a desligam
+ * (`desligarOCenarioAntigo`) e provam o comportamento de verdade: o serviço novo nasce "As duas", sem marca por nome e sem papel.
+ */
+const CENARIO_ANTIGO = `
+create or replace function cenario_servico_antigo() returns trigger language plpgsql as $$
+declare
+  n text := lower(btrim(new.nome));
+  novo text := case n when 'pronto' then 'rodizio' when 'expediente' then 'administrativo' when 'saldo' then 'operacional' end;
+begin
+  if tg_when = 'BEFORE' then
+    if new.quem_tira = 'ambas' then new.quem_tira := case n when 'pronto' then 'pronto' when 'saldo' then 'adm' when 'expediente' then 'adm' else 'ambas' end; end if;
+    if n = 'saldo' then new.tira_do_expediente := true; end if;
+    if n = 'expediente' then new.sem_escala := true; end if;
+    return new;
+  end if;
+  if novo is not null and new.ativo and new.adapta_id is null then
+    insert into servico_do_papel (unidade_id, papel, servico_id) values (new.unidade_id, novo, new.id) on conflict (unidade_id, papel) do nothing;
+  end if;
+  return null;
+end $$;
+drop trigger if exists cenario_servico_antes on servico;
+create trigger cenario_servico_antes before insert on servico for each row execute function cenario_servico_antigo();
+drop trigger if exists cenario_servico_depois on servico;
+create trigger cenario_servico_depois after insert on servico for each row execute function cenario_servico_antigo();`;
+export const semearOCenarioAntigo = (c: Consulta) => c.exec(CENARIO_ANTIGO);
+export const desligarOCenarioAntigo = (c: Consulta) => c.exec('alter table servico disable trigger cenario_servico_antes; alter table servico disable trigger cenario_servico_depois');
+
 /** Banco novo em memória, com todas as migrações aplicadas no real (sem o espelho, que dobraria o tempo de cada banco; os testes do espelho o pedem à parte). */
 export async function bancoDeTeste(): Promise<Banco> {
   const banco = await bancoPglite();
   await migrar(banco, PASTA_MIGRACOES, { espelho: false });
+  await publicarOsModulosDosTestes(banco);
+  await desligarNomeUnicoNaLinha(banco);
+  await semearOCenarioAntigo(banco);
+  return banco;
+}
+
+/**
+ * Banco novo com as migrações só ATÉ a anterior a `limite` (ex.: '0132' deixa de fora a 0132 e as seguintes): para o teste de uma migração que tirou algo do esquema e quer provar o que ela fez, ou o
+ * que a anterior fazia. Como `bancoDeTeste`, sem o espelho e com o nome único na linha desligado.
+ */
+export async function bancoDeTesteAte(limite: string): Promise<Banco> {
+  const banco = await bancoPglite();
+  const pasta = mkdtempSync(join(tmpdir(), 'migracoes-'));
+  for (const f of readdirSync(PASTA_MIGRACOES).filter((f) => f.endsWith('.sql') && f < limite)) copyFileSync(join(PASTA_MIGRACOES, f), join(pasta, f));
+  await migrar(banco, pasta, { espelho: false });
   await publicarOsModulosDosTestes(banco);
   await desligarNomeUnicoNaLinha(banco);
   return banco;

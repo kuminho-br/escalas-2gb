@@ -18,7 +18,7 @@ const LEITURA: ItemDaCopiaDeCotas[] = [
   item({ servicoId: 'sv-velho', servico: 'Diária antiga', cor: '#8C4A7A', quantidade: 4, prioridade: 4, situacao: 'desativado' }),
   item({ servicoId: 'sv-def', servico: 'Defensoria', cor: '#B55A30', quantidade: 8, prioridade: 5, situacao: 'ja_existe' }),
 ];
-const servico = (s: Partial<Servico>): Servico => ({ id: 'x', nome: 'X', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#000000', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: true, ativo: true, fixo: false, turnos: [], ...s });
+const servico = (s: Partial<Servico>): Servico => ({ id: 'x', nome: 'X', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#000000', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: true, ativo: true, turnos: [], ...s });
 const doMes: Cota = { id: 'c1', mes, servicoId: 'sv-def', quantidade: 8, prioridade: 5, servico: 'Defensoria', cor: '#B55A30', distribuidas: 0, usadaPeloSeguinte: 0, dias: [], acumula: true, sobra: null, disponivel: 8 };
 
 function api(extra: Parameters<typeof simularApi>[0] = {}, leitura: ItemDaCopiaDeCotas[] = LEITURA, cotas: Cota[] = [doMes]) {

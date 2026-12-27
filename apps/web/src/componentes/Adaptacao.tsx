@@ -117,10 +117,10 @@ function DesfazerDialogo({ tipo, id, adaptacao, aoFechar }: { tipo: TipoAdaptave
 }
 
 /** Os botões do alto da ficha: adaptar (na herdada) e a trava deste item (na da dona). Sem nada a oferecer, não mostra nada. */
-export function AcoesDoItem({ tipo, id, nome, nomeFixo, ficha, herdadoDe }: { tipo: TipoAdaptavel; id: string; nome: string; /** serviço fixo do sistema: não se adapta (6.306; a 6.307.3 tira o fixo) */ nomeFixo?: boolean; ficha: NaFicha; herdadoDe: string | null | undefined }) {
+export function AcoesDoItem({ tipo, id, nome, ficha, herdadoDe }: { tipo: TipoAdaptavel; id: string; nome: string; ficha: NaFicha; herdadoDe: string | null | undefined }) {
   return (
     <>
-      {ficha.podeAdaptar && !nomeFixo && <AdaptarCadastro tipo={tipo} id={id} nome={nome} de={herdadoDe ?? ''} />}
+      {ficha.podeAdaptar && <AdaptarCadastro tipo={tipo} id={id} nome={nome} de={herdadoDe ?? ''} />}
       {ficha.trava && (ficha.trava.podeTravar || ficha.trava.temaTravado) && !herdadoDe && <TravaDoItem tipo={tipo} id={id} trava={ficha.trava} />}
     </>
   );

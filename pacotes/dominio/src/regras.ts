@@ -1,17 +1,13 @@
 // Regras da escala (porte de prototipo/regras_escala.js, sem as funções da planilha).
 // Cada regra olha a lista de alocações e devolve as que a violam:
-//   RN-03  Saldo só para militar do Adm, e Pronto nunca para militar do Adm (esta metade é só do sistema novo: o protótipo não a tem
-//          e ela fica fora de VERIFICACOES_ESCALA, a lista que o protótipo e os casos gravados conferem);
-//   RN-174 (6.265): no sistema novo, a jornada vem da marca "Quem tira" do serviço (`violacoesDaJornada`); as duas funções pelo nome (RN-03, acima) ficam para o protótipo e os casos;
+//   RN-174 (6.265): a jornada vem da marca "Quem tira" do serviço (`violacoesDaJornada`), que cobre o que a RN-03 dizia pelo nome (Saldo só para o Adm, Pronto nunca para o Adm). Desde a 6.307.3 as
+//          verificações pelo nome (`ehSaldo`, `ehPronto`, `violacoesSaldo`, `violacoesProntoAdm`, `violacoesDeRegras`) saíram do motor: o nome do serviço não decide nada;
 //   RN-36  no máximo uma diária por militar por dia, contada pelo dia em que o turno começa
 //          (RN-37: a dobradinha 16h–00h + 00h–08h começa em dias diferentes e é permitida);
 //   RN-46  JES só para militar voluntário JES.
 // ctx: { adm: { mat: true }, tipos: { 'Serviço': 'Tipo' }, voluntariosJes: { mat: true } | null }
 // (voluntariosJes null = o cadastro não informa; a RN-46 fica desligada).
 import { chaveAloc, normalizar, TIPO_DIARIA } from './nucleo.ts';
-
-export const SERVICO_SALDO = 'SALDO';
-export const SERVICO_PRONTO = 'PRONTO';
 
 export interface AlocRegra { mat: string; dia: string; servico: string; turno: string; implicito?: boolean }
 export interface ContextoRegras {
@@ -20,15 +16,6 @@ export interface ContextoRegras {
   voluntariosJes?: Record<string, unknown> | null;
 }
 export interface Violacao { chave: string; mat: string; dia: string; servico: string; turno: string; rn: string; texto: string }
-
-export function ehSaldo(servico: unknown): boolean {
-  return normalizar(servico) === SERVICO_SALDO;
-}
-
-/** O Pronto se reconhece pelo nome, como o Saldo: ele é serviço fixo, e o banco recusa mudar o nome de um fixo. */
-export function ehPronto(servico: unknown): boolean {
-  return normalizar(servico) === SERVICO_PRONTO;
-}
 
 /** 6.265 (RN-174): quem tira o serviço, marca do cadastro dele: só o militar do Pronto, só o do Adm, ou os dois. */
 export type QuemTira = 'pronto' | 'adm' | 'ambas';
@@ -47,34 +34,9 @@ const violacao = (a: AlocRegra, rn: string, texto: string, chave = chaveAloc(a))
   chave, mat: a.mat, dia: a.dia, servico: a.servico, turno: a.turno, rn, texto,
 });
 
-/** RN-03: o Saldo só pode ser lançado para militar do Adm. */
-export function violacoesSaldo(alocs: AlocRegra[], ctx: ContextoRegras): Violacao[] {
-  const adm = ctx.adm || {};
-  const res: Violacao[] = [];
-  alocs.forEach((a) => {
-    if (!ehSaldo(a.servico) || adm[a.mat]) return;
-    res.push(violacao(a, 'RN-03', 'Saldo só para militar do Adm (RN-03)'));
-  });
-  return res;
-}
-
-/**
- * RN-03 (a outra metade, 6.129): o militar do Adm não tira Pronto; ele entra no turno do Pronto só pelo Saldo. Fica fora de VERIFICACOES_ESCALA de propósito:
- * é regra só do sistema novo, e os casos do protótipo não a conhecem. Quem a aplica (a elegibilidade e a marca da Grade) chama esta função direto.
- */
-export function violacoesProntoAdm(alocs: AlocRegra[], ctx: ContextoRegras): Violacao[] {
-  const adm = ctx.adm || {};
-  const res: Violacao[] = [];
-  alocs.forEach((a) => {
-    if (!ehPronto(a.servico) || !adm[a.mat]) return;
-    res.push(violacao(a, 'RN-03', 'Pronto não é para militar do ADM (RN-03)'));
-  });
-  return res;
-}
-
 /**
  * RN-174 (6.265): cada alocação leva a marca "Quem tira" do serviço e a jornada do militar no dia; a que a marca não aceita é violação, com a frase da regra. É a regra do sistema novo (a elegibilidade e as marcas
- * da Grade); fica fora de VERIFICACOES_ESCALA, como `violacoesProntoAdm`, porque os casos do protótipo não a conhecem.
+ * da Grade); fica fora dos casos gravados do protótipo, que não a conhecem.
  */
 export function violacoesDaJornada(alocs: (AlocRegra & { quemTira: QuemTira; jornada: JornadaDoMilitar | null })[]): Violacao[] {
   const res: Violacao[] = [];
@@ -137,17 +99,4 @@ export function separarVoluntariado<T extends { mat: string }>(linhas: T[], volu
     else ignoradas[l.mat] = (ignoradas[l.mat] || 0) + 1;
   });
   return { linhas: validas, ignoradas };
-}
-
-/** Todas as verificações, na ordem em que aparecem para o usuário. */
-export const VERIFICACOES_ESCALA = [violacoesSaldo, violacoesDiariaUnica, violacoesJesVoluntario];
-
-/** Todas as violações das alocações; ignora o expediente implícito. */
-export function violacoesDeRegras(alocs: AlocRegra[], ctx?: ContextoRegras | null): Violacao[] {
-  const reais = alocs.filter((a) => !a.implicito);
-  let res: Violacao[] = [];
-  VERIFICACOES_ESCALA.forEach((v) => {
-    res = res.concat(v(reais, ctx || {}));
-  });
-  return res;
 }

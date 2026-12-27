@@ -6,7 +6,7 @@ import { abrir, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.265 (RN-174): o campo "Quem tira" na ficha do serviço. Dados fictícios.
 const servico = (extra: Partial<Servico> = {}): Servico => ({
-  id: 's1', nome: 'Plantão fictício', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, quemTira: 'ambas', ativo: true, fixo: false, turnos: [], ...extra,
+  id: 's1', nome: 'Plantão fictício', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, quemTira: 'ambas', ativo: true, turnos: [], ...extra,
 });
 function api(s: Servico, extra: Parameters<typeof simularApi>[0] = {}) {
   return simularApi({

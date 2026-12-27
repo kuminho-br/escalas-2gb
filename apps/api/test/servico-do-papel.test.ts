@@ -44,9 +44,7 @@ describe('servicosDosPapeis', () => {
   });
 
   it('renomear o serviço não muda o papel: ele aponta para o id', async () => {
-    await banco.query('alter table servico disable trigger servico_fixo');
     await banco.query("update servico set nome = 'Expediente Adm' where id = $1", [sv.sb1Expediente]);
-    await banco.query('alter table servico enable trigger servico_fixo');
     expect((await dos('sb1')).administrativo).toBe(sv.sb1Expediente);
     expect((await dos('sb3')).administrativo).toBe(sv.sb1Expediente);
   });

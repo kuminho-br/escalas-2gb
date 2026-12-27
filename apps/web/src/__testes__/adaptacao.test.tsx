@@ -9,7 +9,7 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio'
 // 6.98.6, Tarefa 5: adaptar, desfazer e travar o item nas fichas, e as marcas nas listas. Dados fictícios.
 const MES = mesAtual();
 const PROX = somarMeses(MES, 1);
-const servico = (s: Partial<Servico> = {}): Servico => ({ id: 's9', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, ativo: true, fixo: false, turnos: [], ...s });
+const servico = (s: Partial<Servico> = {}): Servico => ({ id: 's9', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, ativo: true, turnos: [], ...s });
 const HERDADO = servico({ herdadoDe: '2º GB', podeAdaptar: true });
 const COPIA = servico({ id: 'c1', herdadoDe: null, adaptacao: { origemId: 's9', origemNome: 'Pronto', de: '2º GB', desde: PROX, ate: null } });
 const PROPRIO = servico({ id: 's1', nome: 'Bioma', tipo: 'diaria', herdadoDe: null, trava: { unidadeId: 'u-1sb', travadoPor: null, travaPropria: false, temaTravado: false, podeTravar: true } });
@@ -69,12 +69,12 @@ describe('adaptar um cadastro herdado (6.98.6)', () => {
   });
 });
 
-describe('o serviço fixo (6.98.6)', () => {
-  it('não oferece adaptar (o nome é único na linha e a cópia do fixo ficaria com outro; 6.306)', async () => {
-    api({ 'GET /api/servicos/s9': { status: 200, corpo: { ...HERDADO, fixo: true } } });
+describe('o serviço do papel (6.98.6, 6.307.3)', () => {
+  it('oferece adaptar como qualquer outro: o nome não decide, e a cópia leva o nome próprio', async () => {
+    api({ 'GET /api/servicos/s9': { status: 200, corpo: { ...HERDADO, papeis: ['rodizio'] } } });
     abrir('/servicos/s9');
     await screen.findByRole('heading', { name: 'Pronto' });
-    expect(screen.queryByRole('button', { name: /^Adaptar para/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Adaptar para/ })).toBeInTheDocument();
   });
 });
 

@@ -177,13 +177,13 @@ describe('lerDecisoes', () => {
 });
 
 describe('planejarFusoes', () => {
-  it('copiasDoFixo: a cópia do Saldo e a do JES se juntam às do CBMPE, com o motivo certo', async () => {
+  it('copiasDoFixo: a cópia do Saldo (o serviço que cumpre um papel) se junta à do CBMPE como cópia de fixo; a do JES, que não cumpre papel (6.307.3), se junta por nome repetido', async () => {
     const p = await planejar();
     expect(nomes(p, 'servico').filter((n) => n.includes('copia_do_fixo'))).toEqual([
       expect.stringMatching(/^Saldo@.*1ª SB.*→Saldo@CBMPE:copia_do_fixo$/),
-      expect.stringMatching(/^JES@.*2ª SB.*→JES@CBMPE:copia_do_fixo$/),
       expect.stringMatching(/^Saldo@.*5ª SB.*→Saldo@CBMPE:copia_do_fixo$/),
     ]);
+    expect(nomes(p, 'servico').filter((n) => n.startsWith('JES@'))).toEqual([expect.stringMatching(/^JES@.*2ª SB.*→JES@CBMPE:nome_repetido$/)]);
   });
 
   it('resgateSobe: a guarnição da 1ª SB se junta à do 2º GB, e a do 2º GB (a que sobra) passa para o CBMPE por posse', async () => {
@@ -540,6 +540,8 @@ describe('fundirNoBanco: o espelho do Laboratório', () => {
       for (const u of [raizEsp, sb1Esp]) {
         if ((await tx.query("select 1 from servico where unidade_id = $1 and lower(btrim(nome)) = 'saldo'", [u])).rows.length) continue;
         const s = await inserir(tx, 'servico', { unidade_id: u, nome: 'Saldo', tipo: 'ordinario', cor: '#2F8F5B' });
+        // o Saldo é o serviço do papel operacional da unidade (o "fixo" de hoje é o que cumpre um papel; o gatilho de cenário dos testes só vale no real)
+        await tx.query("insert into servico_do_papel (unidade_id, papel, servico_id) values ($1, 'operacional', $2) on conflict (unidade_id, papel) do nothing", [u, s]);
         await inserir(tx, 'turno', { servico_id: s, letra: 'A', inicio: '08:00', fim: '20:00' });
       }
     });
@@ -548,18 +550,18 @@ describe('fundirNoBanco: o espelho do Laboratório', () => {
       await tx.exec('set local search_path to laboratorio, public');
       await tx.query(
         `insert into servico (unidade_id, nome, tipo, cor) select distinct on (lower(btrim(s.nome))) $1, btrim(s.nome), s.tipo, s.cor from servico s
-          where s.fixo and s.unidade_id <> $1 and not exists (select 1 from servico r where r.unidade_id = $1 and lower(btrim(r.nome)) = lower(btrim(s.nome)))`,
+          where exists (select 1 from servico_do_papel p where p.servico_id = s.id) and s.unidade_id <> $1 and not exists (select 1 from servico r where r.unidade_id = $1 and lower(btrim(r.nome)) = lower(btrim(s.nome)))`,
         [raizEsp],
       );
       await tx.query(
         `insert into turno (servico_id, letra, inicio, fim) select distinct on (rs.id, t.letra) rs.id, t.letra, t.inicio, t.fim from turno t
-           join servico s on s.id = t.servico_id and s.fixo and s.unidade_id <> $1 join servico rs on rs.unidade_id = $1 and lower(btrim(rs.nome)) = lower(btrim(s.nome))
+           join servico s on s.id = t.servico_id and exists (select 1 from servico_do_papel p where p.servico_id = s.id) and s.unidade_id <> $1 join servico rs on rs.unidade_id = $1 and lower(btrim(rs.nome)) = lower(btrim(s.nome))
           where not exists (select 1 from turno x where x.servico_id = rs.id and x.letra = t.letra)`,
         [raizEsp],
       );
       await tx.query(
         `update turno c set inicio = r.inicio, fim = r.fim from servico s, servico rs, turno r
-          where c.servico_id = s.id and s.fixo and s.unidade_id <> $1 and rs.unidade_id = $1 and lower(btrim(rs.nome)) = lower(btrim(s.nome)) and r.servico_id = rs.id and r.letra = c.letra`,
+          where c.servico_id = s.id and exists (select 1 from servico_do_papel p where p.servico_id = s.id) and s.unidade_id <> $1 and rs.unidade_id = $1 and lower(btrim(rs.nome)) = lower(btrim(s.nome)) and r.servico_id = rs.id and r.letra = c.letra`,
         [raizEsp],
       );
     });

@@ -6,13 +6,6 @@ import { Hora, Id, Nome } from './comum.ts';
 export const TipoServico = z.enum(['ordinario', 'pjes', 'diaria']);
 export type TipoServico = z.infer<typeof TipoServico>;
 
-/** Serviços de que o código depende (design de 20/11/2026): reconhecidos pelo nome, sem caixa e sem espaços nas pontas. O nome, o tipo e a situação deles não mudam. */
-export const SERVICOS_FIXOS: Record<string, TipoServico> = { pronto: 'ordinario', saldo: 'ordinario', expediente: 'ordinario', jes: 'pjes' };
-export function tipoDoServicoFixo(nome: string): TipoServico | null {
-  return SERVICOS_FIXOS[nome.trim().toLowerCase()] ?? null;
-}
-/** O serviço fixo Expediente, pelo nome: o da pré-escala do Adm, sempre sem escala (6.106). */
-export const ehExpediente = (nome: string): boolean => nome.trim().toLowerCase() === 'expediente';
 /**
  * 6.300 (etapa 1 da herança): o serviço que cumpre cada papel na unidade, no lugar do nome do serviço. O rodízio é o serviço que as equipes do Pronto tiram em rodízio (hoje o Pronto); o administrativo, o do
  * expediente de quem é do Adm (hoje o Expediente); o operacional, o do operacional de quem é do Adm (hoje o Saldo). Vale o da unidade mais próxima, subindo a árvore.
@@ -47,14 +40,6 @@ const TextoOpcional = (limite: number) =>
 /** 6.265: quem pode ser escalado no serviço, pela jornada. Na tela: "Pronto", "Adm", "As duas". */
 export const QuemTira = z.enum(['pronto', 'adm', 'ambas']);
 export type QuemTira = z.infer<typeof QuemTira>;
-/**
- * A marca com que um serviço NASCE quando o cadastro não diz (a criação pela API e a importação): o Pronto é "do Pronto"; o Saldo e o Expediente, "do Adm"; os demais, "as duas". É só o ponto de partida do serviço
- * novo, pelo nome normalizado: depois a marca é do cadastro, e quem decide a jornada é ela, e não o nome.
- */
-export function quemTiraPeloNome(nome: string): QuemTira {
-  const n = nome.trim().toLowerCase();
-  return n === 'pronto' ? 'pronto' : n === 'saldo' || n === 'expediente' ? 'adm' : 'ambas';
-}
 export const NOME_DE_QUEM_TIRA: Record<QuemTira, string> = { pronto: 'Pronto', adm: 'ADM', ambas: 'As duas' };
 
 export const DadosServico = z
@@ -120,8 +105,8 @@ export type Servico = NaFicha & {
   /** 6.265 (RN-174): quem tira o serviço, pela jornada do militar no dia; as recusas e as marcas da Grade leem esta marca, e não o nome do serviço */
   quemTira?: QuemTira;
   ativo: boolean;
-  /** serviço fixo do sistema (Pronto, Saldo, Expediente e JES): nome, tipo e situação não mudam */
-  fixo: boolean;
+  /** 6.307.3: os papéis que o serviço cumpre em alguma unidade (rodízio, administrativo, operacional): quem o protege no lugar do nome. Com papel, o serviço não se desativa e precisa ser ordinário. A API sempre envia */
+  papeis?: PapelDoServico[];
   /** 6.300: é o Serviço Administrativo de alguma unidade (hoje o Expediente): a marca "sem escala" dele não sai. A API sempre envia */
   administrativo?: boolean;
   /** 6.264.1: o item "Categoria (ESE)" do catálogo do ESE; nulo (ou ausente) quando o serviço não vai ao ESE. A API sempre envia */

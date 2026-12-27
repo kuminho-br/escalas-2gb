@@ -97,7 +97,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Termo | Definição | Situação |
 |---|---|---|
 | Serviço | De onde vem a hora: Pronto, Expediente, Saldo, JES, as diárias e os PJES. Cadastro com nome, tipo, cor e turnos (RN-01, RN-83); desce pela árvore (herança). | Em uso |
-| Serviço fixo | Pronto, Saldo, JES e Expediente: o sistema os cria em cada unidade, e o usuário não muda o nome nem o tipo (RN-111). | Em uso |
+| Papel do serviço | O que o serviço cumpre na unidade: o do rodízio das equipes (hoje o Pronto), o Administrativo (hoje o Expediente) ou o Operacional (hoje o Saldo). O papel protege o serviço: não se desativa e precisa ser Ordinário; o nome é livre (RN-111, 6.307.3). Antes se dizia "serviço fixo", reconhecido pelo nome. | Em uso |
 | Serviço do rodízio das equipes | O serviço que as equipes do Pronto tiram em rodízio (hoje o Pronto). Campo da aba Equipes, no bloco do Pronto; vale o da unidade mais próxima, subindo a árvore (RN-167). Por ora só se lê: muda depois da etapa 5 da herança. | Em uso |
 | Serviço Administrativo | O serviço do expediente de quem é do ADM (hoje o Expediente). Campo da aba Equipes, no bloco do ADM (RN-19, RN-142). | Em uso |
 | Serviço Operacional | O serviço operacional de quem é do ADM (hoje o Saldo); a cota de saldo conta por ele. Campo da aba Equipes, no bloco do ADM; por ora só se lê (muda depois da etapa 5 da herança). | Em uso |
@@ -109,7 +109,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Saldo | Serviço ordinário em que um militar do ADM cobre um turno do Pronto; só o ADM tira (RN-03). Na escala dos oficiais, é o serviço da cota de saldo. Não confundir com o saldo do oficial. | Em uso |
 | Cota de saldo do ADM | Quantos saldos cada militar do ADM deve tirar no mês (parâmetro, padrão 6), numa barra ("2/6") que não trava (RN-18). Aparece em qualquer Grade, com o total da unidade de lotação. | Em uso |
 | PJES | Tipo dos serviços extras de jornada especial: JES, Defensoria, CPRH… Exige o voluntário PJES. | Em uso; a sigla, Em aberto (G2) |
-| JES | Serviço fixo do tipo PJES, de 12 h (A 08–20, B 20–08). Não conta na carga horária (RN-16). | Em uso |
+| JES | Serviço do tipo PJES, de 12 h (A 08–20, B 20–08). Não conta na carga horária (RN-16). | Em uso |
 | Diária | Serviço extra pago por cota, em geral de 8 h (Bioma, PE Seguro, Eleições). Uma por dia, pela data de início do turno (RN-36); não exige o voluntário PJES (RN-04). É o próprio serviço: não há campo "operação". | Em uso |
 | Dobradinha | Duas diárias de dias diferentes emendadas (16h–00h do dia D e 00h–08h de D+1). É permitida (RN-37). | Em uso |
 

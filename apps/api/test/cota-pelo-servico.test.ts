@@ -221,10 +221,7 @@ describe('o JES dos oficiais conta só o que é da unidade', () => {
 
 describe('cotaDoFixoRenomeado: o JES do CBMPE renomeado continua com a cota (o id vale, não o nome)', () => {
   beforeAll(async () => {
-    // o gatilho dos fixos proíbe renomear o JES pela API (some na 6.307.3)
-    await api.banco.query('alter table servico disable trigger servico_fixo');
     await api.banco.query("update servico set nome = 'JES Geral' where id = $1", [jes.raiz]);
-    await api.banco.query('alter table servico enable trigger servico_fixo');
   });
 
   it('a cota, o "restam" e a recusa de cota acabada são os de antes, com o nome novo', async () => {

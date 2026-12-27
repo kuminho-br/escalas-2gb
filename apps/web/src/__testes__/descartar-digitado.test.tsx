@@ -117,7 +117,7 @@ describe('Novo serviço e Adicionar cota', () => {
     simularApi({
       '/api/eu': { status: 200, corpo: EU_EXEMPLO },
       'GET /api/unidades/u-1sb/cotas': { status: 200, corpo: [] },
-      'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: [{ id: 'sv', nome: 'JES', tipo: 'pjes', operacao: null, rotuloImpressao: null, cor: '#6E56A8', ativo: true, fixo: false, turnos: [] }] },
+      'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: [{ id: 'sv', nome: 'JES', tipo: 'pjes', operacao: null, rotuloImpressao: null, cor: '#6E56A8', ativo: true, turnos: [] }] },
     });
     abrir('/cotas');
     await userEvent.click(await screen.findByRole('button', { name: 'Adicionar cota' }));

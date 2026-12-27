@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASTA_MIGRACOES } from '../src/banco/migrar.ts';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { desligarOCenarioAntigo } from './banco-teste.ts';
 
 // 6.265 (RN-174): a marca "Quem tira" no cadastro do serviço. Cenário fictício (D7): CBMPE › 2º GB › 1ª SB; o escalante é o auxiliar da 1ª SB.
 let api: ApiDeTeste;
@@ -69,6 +70,7 @@ describe('a marca "Quem tira" no cadastro do serviço', () => {
   it('a migração 0119 converte pelo nome só na primeira vez: o Pronto vira "do Pronto"; o Saldo e o Expediente, "do Adm"; o resto, "as duas"; e rodar de novo não desfaz o que o usuário marcou', async () => {
     // o estado de antes da 0119: a coluna ainda não existe; os serviços entram sem a marca
     const secao = api.ids.secao;
+    await desligarOCenarioAntigo(api.banco); // a regra de teste do cenário antigo lê quem_tira, que este teste tira
     await api.banco.exec('alter table servico drop column quem_tira');
     const nomes: [string, string][] = [[' pronto ', 'ordinario'], ['SALDO', 'ordinario'], ['Expediente', 'ordinario'], ['JES', 'pjes'], ['Bioma fictício', 'diaria'], ['Plantão Ordinário Fictício', 'ordinario']];
     const ids = new Map<string, string>();

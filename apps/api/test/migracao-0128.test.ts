@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Banco } from '../src/banco/banco.ts';
 import { PASTA_MIGRACOES } from '../src/banco/migrar.ts';
-import { bancoDeTeste, inserir } from './banco-teste.ts';
+import { bancoDeTesteAte, inserir } from './banco-teste.ts';
 
 // 6.300, Task 1: a tabela `servico_do_papel`, o preenchimento pelo nome de hoje e o gatilho de transição. Árvore da carga base: CBMPE > 2º GB > 1ª SB e 2ª SB.
+// 6.307.3: a 0132 tirou o gatilho e a coluna `fixo`; o banco deste teste vai só até a migração anterior a ela, que é o esquema em que a 0128 vale.
 let banco: Banco;
 let cbmpe: string;
 let sb1: string;
@@ -17,7 +18,7 @@ const linhas = async () => (await banco.query<{ unidade: string; papel: string; 
   "select u.sigla as unidade, p.papel, s.nome, p.servico_id from servico_do_papel p join unidade u on u.id = p.unidade_id join servico s on s.id = p.servico_id order by u.sigla, p.papel")).rows;
 
 beforeAll(async () => {
-  banco = await bancoDeTeste();
+  banco = await bancoDeTesteAte('0132');
   cbmpe = await id('select id from unidade where mae_id is null');
   const gb = await id("select id from unidade where sigla = '2º GB'");
   sb1 = await id("select id from unidade where sigla = '1ª SB' and mae_id = $1", [gb]);
@@ -74,7 +75,7 @@ describe('a migração 0128 (o serviço de cada papel)', () => {
 
   it('renomear o serviço não muda o papel; renomear outro para o nome de um papel que a unidade não tem o põe; apagar o serviço tira a linha', async () => {
     const adm = (await linhas()).find((l) => l.unidade === 'CBMPE' && l.papel === 'administrativo')!;
-    // o gatilho dos fixos proíbe renomear o Expediente pela API; é a etapa 5 que o tira. O teste o desliga para provar o que a tabela garante
+    // o gatilho dos fixos (ainda neste esquema) proíbe renomear o Expediente; o teste o desliga para provar o que a tabela garante
     await banco.query('alter table servico disable trigger servico_fixo');
     await banco.query("update servico set nome = 'Expediente Adm' where id = $1", [adm.servico_id]);
     await banco.query('alter table servico enable trigger servico_fixo');

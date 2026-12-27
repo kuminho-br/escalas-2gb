@@ -28,7 +28,7 @@ const sb1 = EU_EXEMPLO.unidades[0]!;
 const ADMIN = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador' as const, unidadeId: 'raiz', unidadeSigla: 'CBMPE' }], unidades: [{ id: 'raiz', sigla: 'CBMPE', caminho: ['CBMPE'], nivel: 0, tipo: 'corporacao', maeId: null }, sb1] };
 
 const servico = (s: Partial<Servico> = {}): Servico => ({
-  id: 's1', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, ativo: true, fixo: false, eseCategoriaId: null,
+  id: 's1', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, ativo: true, eseCategoriaId: null,
   turnos: [{ id: 'tn1', letra: 'A', inicio: '08:00', fim: '20:00', duracaoMinutos: 720, turnosPadrao: [{ dia: 0, turno: 'A' }], eseTurnoId: null }], ...s,
 });
 const ficha = (extra: Partial<FichaGuarnicao> = {}): FichaGuarnicao => ({

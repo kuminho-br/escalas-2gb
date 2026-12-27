@@ -60,7 +60,7 @@ export interface EscalaDosOficiais {
   escala: { id: string; nome: string } | null;
   /** As escalas da unidade com rodada de cotas (o campo "Escala" da tela). */
   escalas: { id: string; nome: string }[];
-  /** Os dois serviços da escala: JES (o de nome "JES") e Saldo (o outro). */
+  /** Os dois serviços da escala: JES (o primeiro serviço PJES da escala) e Saldo (o outro). */
   servicos: { jes: ServicoDaEscala | null; saldo: ServicoDaEscala | null };
   /** Os lugares de cada dia, por letra: os turnos do serviço de Saldo (o horário de cada lugar). */
   turnosDoServico: { id: string; letra: string; inicio: string; fim: string; rotulo: 'Dia' | 'Noite' }[];

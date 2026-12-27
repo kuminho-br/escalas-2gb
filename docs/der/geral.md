@@ -2,7 +2,7 @@
 
 Todas as 141 tabelas e as 336 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0131_ese_por_unidade.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0132_servico_fixo_sai.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram

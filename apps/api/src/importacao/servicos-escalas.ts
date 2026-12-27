@@ -7,9 +7,7 @@ import {
   COR_PADRAO_SERVICO,
   mesPorExtenso,
   MSG_SO_ORDINARIO_SEM_ESCALA,
-  quemTiraPeloNome,
   textoFaixa,
-  tipoDoServicoFixo,
   tituloPadraoEscala,
   type ItemPrevia,
   type LetraTurno,
@@ -18,6 +16,8 @@ import {
 } from 'contratos';
 import { normalizar, normalizarHora } from 'dominio';
 import { faixasDosTurnos } from '../cadastros/escalas-regras.ts';
+import { fraseDaEscalaDosOficiais, fraseDoPapel } from '../cadastros/protecao-do-servico.ts';
+import { PAPEIS_DO_SERVICO, type PapelDoServico } from '../cadastros/servico-do-papel.ts';
 import { gravarServicosDaEscala, gravarVinculos, mensagemServicoComAlocacao } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { candidatos, encobrir } from '../cadastros/heranca.ts';
@@ -203,6 +203,18 @@ export const importadorServicosEscalas: Importador<Plano> = {
     const servicosSistema = (
       await tx.query<{ id: string; nome: string; tipo: TipoServico; rotulo_impressao: string | null; sem_escala: boolean }>('select id, nome, tipo, rotulo_impressao, sem_escala from servico where unidade_id = $1', [unidadeId])
     ).rows;
+    // 6.307.3: o que protege o tipo do serviço na ficha protege na planilha: o papel que ele cumpre (ou o da origem, se é adaptação) e a escala dos oficiais em que ele está
+    const papelDoServico = new Map<string, PapelDoServico>();
+    for (const r of (await tx.query<{ id: string; papel: PapelDoServico }>('select x.id, p.papel from servico x join servico_do_papel p on p.servico_id = x.id or p.servico_id = x.adapta_id where x.unidade_id = $1', [unidadeId])).rows) {
+      const antes = papelDoServico.get(r.id);
+      if (!antes || PAPEIS_DO_SERVICO.indexOf(r.papel) < PAPEIS_DO_SERVICO.indexOf(antes)) papelDoServico.set(r.id, r.papel);
+    }
+    const escalaDosOficiais = new Map(
+      (await tx.query<{ servico_id: string; nome: string }>(
+        "select distinct on (es.servico_id) es.servico_id, e.nome from escala_servico es join escala e on e.id = es.escala_id join servico x on x.id = es.servico_id where x.unidade_id = $1 and e.distribuicao = 'rodada_de_cotas' order by es.servico_id, e.nome",
+        [unidadeId],
+      )).rows.map((r) => [r.servico_id, r.nome] as const),
+    );
     const turnosSistema = servicosSistema.length
       ? (
           await tx.query<{ id: string; servico_id: string; letra: LetraTurno; inicio: string; fim: string }>(
@@ -255,19 +267,6 @@ export const importadorServicosEscalas: Importador<Plano> = {
         continue;
       }
       const doTexto = s.tipoTexto ? TIPO_POR_TERMO[normalizar(s.tipoTexto)] : undefined;
-      const doNome = TIPO_POR_TERMO[normalizar(s.nome)];
-      // serviço fixo: o tipo é o dele, e pedir outro é problema na linha (o banco recusaria na gravação)
-      const tipoFixo = tipoDoServicoFixo(s.nome);
-      if (tipoFixo && doTexto && doTexto !== tipoFixo) {
-        const linhasDoFixo = [...s.turnos.values()].map((t) => t.linha);
-        problemas.push({
-          aba: ABA_T,
-          linha: linhasDoFixo.length ? Math.min(...linhasDoFixo) : 1,
-          mensagem: `${ex?.nome ?? s.nome}: o serviço é fixo e o tipo não muda`,
-          solucao: `Deixe o TIPO DE SERVIÇO de ${ex?.nome ?? s.nome} como ${NOME_TIPO[tipoFixo]} (ou em branco).`,
-        });
-        continue;
-      }
       const rotulo = s.origem && normalizar(s.origem) !== chave ? s.origem : null;
       const turnos: TurnoPlano[] = [];
       const mudancas: string[] = [];
@@ -292,9 +291,11 @@ export const importadorServicosEscalas: Importador<Plano> = {
           problemas.push({ aba: ABA_T, linha: s.linha, mensagem: textoDoNomeNaLinha(naLinha), solucao: 'Troque o nome na coluna SERVIÇO por um que não exista na mesma linha da árvore.' });
           continue;
         }
-        const tipo = doTexto ?? tipoFixo ?? doNome ?? 'diaria';
+        // 6.307.3: o tipo vem só da coluna TIPO DE SERVIÇO (o nome não decide); coluna vazia, num serviço novo, vale Ordinário, com o aviso
+        const tipo = doTexto ?? 'ordinario';
         if (s.tipoTexto && !doTexto) avisos.push(`Serviço ${s.nome}: TIPO DE SERVIÇO "${s.tipoTexto}" não reconhecido; vale ${NOME_TIPO[tipo]}.`);
-        else if (!doTexto && !doNome) avisos.push(`Confira o tipo do serviço ${s.nome}: entrou como diária.`);
+        else if (!doTexto) avisos.push(`Confira o tipo do serviço ${s.nome}: entrou como ordinário.`);
+        avisos.push(`Serviço ${s.nome}: entra como "As duas" em quem tira; ajuste no cadastro se for só do Pronto ou só do ADM.`);
         const letrasTxt = [...s.turnos.keys()].sort((a, b) => LETRAS.indexOf(a) - LETRAS.indexOf(b)).join(', ');
         novos.push({ chave: `Serviço ${s.nome}`, descricao: letrasTxt ? `${s.nome} (turnos ${letrasTxt})` : s.nome });
         plano.servicos.push({ chave, nome: s.nome, existenteId: null, tipo, rotulo, cor: corDoNome(s.nome), mudarDados: false, turnos });
@@ -302,6 +303,20 @@ export const importadorServicosEscalas: Importador<Plano> = {
       }
       // serviço que já existe: o tipo só muda pela coluna TIPO DE SERVIÇO, e o rótulo só pela ORIGEM
       const tipo = doTexto ?? ex.tipo;
+      if (tipo !== ex.tipo) {
+        const papel = papelDoServico.get(ex.id);
+        const dosOficiais = escalaDosOficiais.get(ex.id);
+        const linhasDoServico = [...s.turnos.values()].map((t) => t.linha);
+        const linhaDoServico = linhasDoServico.length ? Math.min(...linhasDoServico) : 1;
+        if (papel && tipo !== 'ordinario') {
+          problemas.push({ aba: ABA_T, linha: linhaDoServico, mensagem: fraseDoPapel(ex.nome, papel, 'tipo'), solucao: 'Deixe o TIPO DE SERVIÇO como Ordinário (ou em branco), ou escolha outro serviço para esse papel antes.' });
+          continue;
+        }
+        if (dosOficiais) {
+          problemas.push({ aba: ABA_T, linha: linhaDoServico, mensagem: fraseDaEscalaDosOficiais(ex.nome, dosOficiais), solucao: 'Deixe o TIPO DE SERVIÇO como está (ou em branco), ou tire o serviço da escala dos oficiais antes.' });
+          continue;
+        }
+      }
       const cotas = cotasDoServico.get(ex.id) ?? 0;
       if (tipo === 'ordinario' && ex.tipo !== 'ordinario' && cotas > 0) {
         const linhasDoServico = [...s.turnos.values()].map((t) => t.linha);
@@ -707,7 +722,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
       let id = s.existenteId;
       if (!id) {
         id = (
-          await tx.query<{ id: string }>('insert into servico (unidade_id, nome, tipo, rotulo_impressao, cor, quem_tira) values ($1, $2, $3, $4, $5, $6) returning id', [unidadeId, s.nome, s.tipo, s.rotulo, s.cor, quemTiraPeloNome(s.nome)])
+          await tx.query<{ id: string }>('insert into servico (unidade_id, nome, tipo, rotulo_impressao, cor, quem_tira) values ($1, $2, $3, $4, $5, $6) returning id', [unidadeId, s.nome, s.tipo, s.rotulo, s.cor, 'ambas'])
         ).rows[0]!.id;
         servicoId.set(s.chave, id);
       } else if (s.mudarDados) {

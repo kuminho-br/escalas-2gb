@@ -402,7 +402,7 @@ describe('o serviço de cada papel (6.300)', () => {
     { papel: 'operacional', servicoId: 'sv-saldo-gb', servico: 'Saldo', deQuem: '2º GB', propria: true },
   ];
   const sv = (id: string, nome: string, extra: Partial<Servico> = {}): Servico =>
-    ({ id, nome, tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, ativo: true, fixo: false, turnos: [], ...extra }) as Servico;
+    ({ id, nome, tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, ativo: true, turnos: [], ...extra }) as Servico;
   const SERVICOS = [sv('sv-pronto', 'Pronto', { herdadoDe: 'CBMPE' }), sv('sv-exp', 'Expediente', { herdadoDe: 'CBMPE' }), sv('sv-saldo-gb', 'Saldo'), sv('sv-outro', 'Expediente especial'), sv('sv-jes', 'JES', { tipo: 'pjes' }), sv('sv-velho', 'Velho', { ativo: false })];
   const extra = (papeis = PAPEIS): Parameters<typeof simularApi>[0] => ({ 'GET /api/unidades/u-gb/servicos-dos-papeis': { status: 200, corpo: papeis }, 'GET /api/unidades/u-gb/servicos': { status: 200, corpo: SERVICOS } });
   const campo = (secao: string, nome: string) => within(within(screen.getByRole('region', { name: secao })).getByRole('group', { name: nome }));

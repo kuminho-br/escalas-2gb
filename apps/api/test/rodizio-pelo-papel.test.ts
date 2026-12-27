@@ -39,11 +39,9 @@ const novoServico = async (chave: string, unidade: string, nome: string, tipo: s
 const turnoDe = async (chave: string, letra: string) => (await api.banco.query<{ id: string }>('select id from turno where servico_id = $1 and letra = $2', [servico[chave], letra])).rows[0]!.id;
 const alocar = async (nome: string, chave: string, letra: string, data: string, unidade: string, esc: string, origem: string) =>
   inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: esc, unidade_id: unidade, servico_id: servico[chave], turno_id: await turnoDe(chave, letra), data, origem });
-/** Renomeia pelo banco: o gatilho dos fixos proíbe renomear o Pronto e o JES pela API (some na 6.307.3), e o que está em prova é a leitura. */
+/** Renomeia pelo banco: o que está em prova é a leitura (renomear pela API é o assunto de servico-pelo-papel). */
 const renomear = async (chave: string, nome: string) => {
-  await api.banco.query('alter table servico disable trigger servico_fixo');
   await api.banco.query('update servico set nome = $2 where id = $1', [servico[chave], nome]);
-  await api.banco.query('alter table servico enable trigger servico_fixo');
 };
 
 /** As cinco leituras da seção do rodízio, na forma que se compara. */

@@ -504,14 +504,12 @@ describe('o serviço sem escala no painel do dia (6.106)', () => {
   });
 });
 
-// 6.307.2: a aba Ordinário do "Adicionar serviço" vem do papel dos serviços da escala, e não do nome dos fixos. Fica por último: renomeia os serviços pelo banco (o gatilho dos fixos proíbe pela API; some na 6.307.3).
+// 6.307.2: a aba Ordinário do "Adicionar serviço" vem do papel dos serviços da escala, e não do nome dos fixos. Fica por último: renomeia os serviços pelo banco.
 describe('abaOrdinarioPelaEscala: a escala que reúne um serviço de papel é a ordinária, seja qual for o nome', () => {
   it('o Pronto, o Saldo e o JES renomeados continuam na aba Ordinário, e a diária da mesma escala continua nas Operações', async () => {
-    await api.banco.query('alter table servico disable trigger servico_fixo');
     await api.banco.query("update servico set nome = 'Prontidão' where id = $1", [servico.Pronto!.id]);
     await api.banco.query("update servico set nome = 'Reforço' where id = $1", [servico.Saldo!.id]);
     await api.banco.query("update servico set nome = 'PJES do Ordinário' where id = $1", [servico.JES!.id]);
-    await api.banco.query('alter table servico enable trigger servico_fixo');
     const p = await ler('DRV2');
     const nomes = (ordinario: boolean) => [...new Set(p.opcoes.filter((o) => o.ordinario === ordinario).flatMap((o) => o.servicos.map((s) => s.nome)))].sort();
     expect(nomes(true)).toEqual(expect.arrayContaining(['Prontidão']));
