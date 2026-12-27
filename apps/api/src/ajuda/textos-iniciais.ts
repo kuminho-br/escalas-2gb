@@ -81,7 +81,7 @@ ${FIM}`,
 
 - Clique num militar para abrir a ficha da escala.
 - A seção edita as Habilitações (o quadro de motoristas e a CNH) e os afastamentos. O resto da ficha vem do Pecúlio, e aqui só se vê.
-- Lançar um afastamento tira o militar dos serviços daqueles dias: a ficha mostra antes quais saem.
+- Ao lançar um afastamento, a ficha mostra os serviços daqueles dias, e você escolhe manter ou remover.
 - O atributo "voluntário PJES" também vem do cadastro. Sem ele, o militar não é escalado em nenhum serviço do tipo PJES.
 - Na aba "De outras unidades", quem escala traz militares de outras unidades para a escala e tira. Eles aparecem na Grade, em "Externos".
 

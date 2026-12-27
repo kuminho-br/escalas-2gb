@@ -53,10 +53,11 @@ describe('os textos iniciais da ajuda', () => {
       expect(t).not.toContain('\n10. ');
     });
 
-    it('a ajuda dos Militares diz que a seção edita as Habilitações e os afastamentos, e que lançar afastamento mostra antes quem sai', () => {
+    it('a ajuda dos Militares diz que a seção edita as Habilitações e os afastamentos, e que o afastamento deixa escolher manter ou remover os serviços', () => {
       const t = TEXTOS_INICIAIS.militares;
       expect(t).toContain('- A seção edita as Habilitações (o quadro de motoristas e a CNH) e os afastamentos. O resto da ficha vem do Pecúlio, e aqui só se vê.');
-      expect(t).toContain('- Lançar um afastamento tira o militar dos serviços daqueles dias: a ficha mostra antes quais saem.');
+      expect(t).toContain('- Ao lançar um afastamento, a ficha mostra os serviços daqueles dias, e você escolhe manter ou remover.');
+      expect(t).not.toContain('Lançar um afastamento tira o militar');
       expect(t).not.toContain('A seção edita só as Habilitações');
       expect(t).not.toContain('Os afastamentos aparecem na ficha');
     });
