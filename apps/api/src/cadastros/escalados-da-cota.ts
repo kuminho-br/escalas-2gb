@@ -1,5 +1,5 @@
 // 6.296 (item 263): quem está escalado no serviço de uma cota num dia. A tela lê antes de marcar "Sem cota neste dia" (a caixa não marca com gente escalada, e o painel diz quem), e o `PUT` dos dias
-// confere de novo na gravação. A contagem é a das "distribuídas" da tela Cotas: as alocações do serviço da chave da cota (as do JES de cima e as do da escala somam, 6.211), com escala ou sem ela.
+// confere de novo na gravação. A contagem é a das "distribuídas" da tela Cotas: as alocações do serviço da chave da cota (o serviço em vigor, 6.307.2), com escala ou sem ela.
 import type { Consulta } from '../banco/banco.ts';
 import { porAntiguidade } from '../enquete/quem.ts';
 import { chaveDaCota } from './chave-da-cota.ts';

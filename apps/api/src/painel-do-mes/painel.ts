@@ -78,8 +78,8 @@ export async function montarPainelDoMes(
       await c.query<{ id: string; nome: string; cor: string; tipo: string; semEscala: boolean; administrativo: boolean; ordem: number | null; unidadeId: string; nivel: number }>(
         // 6.300: o expediente é o Serviço Administrativo de alguma unidade (a tabela dos papéis), e não o nome
         `select s.id, s.nome, s.cor, s.tipo, s.sem_escala as "semEscala", exists (select 1 from servico_do_papel p where p.papel = 'administrativo' and p.servico_id = s.id) as administrativo,
-                -- 6.307.2: a ordem do serviço na escala (a menor, se está em mais de uma), e não o nome, põe o Pronto e o Saldo na frente
-                (select min(es.ordem) from escala_servico es where es.servico_id = s.id)::int as ordem, s.unidade_id as "unidadeId", nlevel(u.caminho) as nivel
+                -- 6.307.2: a ordem do serviço nas escalas ativas de pré-escala (a menor, se está em mais de uma), e não o nome, põe o Pronto e o Saldo na frente
+                (select min(es.ordem) from escala_servico es join escala e on e.id = es.escala_id where es.servico_id = s.id and e.ativa and e.distribuicao = 'pre_escala')::int as ordem, s.unidade_id as "unidadeId", nlevel(u.caminho) as nivel
            from servico s join unidade u on u.id = s.unidade_id where s.id = any($1::uuid[])`,
         [idsDeServico],
       )
