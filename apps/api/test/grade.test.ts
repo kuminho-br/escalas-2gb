@@ -156,10 +156,12 @@ describe('blocos', () => {
 
   it('o expediente do Adm é só o lançado: um bloco do serviço Expediente, com a letra do turno; os outros dias úteis, o fim de semana, o feriado e o afastamento não têm bloco', async () => {
     const l = linhaDe(await ler(), 'ADM');
-    expect(l.dias[dia(2)]).toEqual([{ alocacaoId: expect.any(String), servico: { id: expect.any(String), nome: 'Expediente', cor: '#8A94A1', tipo: 'ordinario' }, letra: 'A', inicio: '08:00', fim: '16:00', escalaNome: null }]);
+    expect(l.dias[dia(2)]).toEqual([{ alocacaoId: expect.any(String), servico: { id: expect.any(String), nome: 'Expediente', cor: '#8A94A1', tipo: 'ordinario', administrativo: true }, letra: 'A', inicio: '08:00', fim: '16:00', escalaNome: null }]);
     for (const d of [1, 3, 4, 5, 6, 8, 14, 15, 16]) expect(l.dias[dia(d)]).toBeUndefined();
     // sem expediente lançado, o Saldo do dia 23 é o único bloco
     expect(l.dias[dia(23)]!.map((b) => b.servico.nome)).toEqual(['Saldo']);
+    // 6.307.1: só o serviço do papel Administrativo leva a marca (o Saldo, não)
+    expect(l.dias[dia(23)]![0]!.servico).not.toHaveProperty('administrativo');
   });
 
   it('o bloco da Grade traz o nome da escala do serviço; o expediente lançado sem escala vem com null (6.146, item 97)', async () => {

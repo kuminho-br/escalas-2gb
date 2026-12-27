@@ -74,7 +74,8 @@ export async function servicosDaRodada(c: Consulta, escalaId: string): Promise<S
   const { rows } = await c.query<{ id: string; nome: string; cor: string; tipo: string }>(
     'select s.id, s.nome, s.cor, s.tipo from escala_servico es join servico s on s.id = es.servico_id where es.escala_id = $1 order by es.ordem', [escalaId]);
   const jes = rows.find((s) => s.tipo === 'pjes') ?? null;
-  return { jes, saldo: rows.find((s) => s.id !== jes?.id) ?? null };
+  const sem = (s: (typeof rows)[number] | null) => (s ? { id: s.id, nome: s.nome, cor: s.cor } : null);
+  return { jes: sem(jes), saldo: sem(rows.find((s) => s.id !== jes?.id) ?? null) };
 }
 
 /** Os lugares já tomados no mês da rodada: uma alocação por dia e letra, com quem saiu (cobertura), se houver. */

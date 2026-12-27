@@ -140,7 +140,7 @@ describe('escala do mês', () => {
   describe('a escala escolhida ao abrir (6.32)', () => {
     const ESCALAS: LinhaEscala[] = [
       { id: 'e-x', nome: 'Operação X', ativa: true, servicos: ['JES'], montaBlocosVoluntariado: false, distribuicao: 'pre_escala' },
-      { id: 'e1', nome: 'Ordinário', ativa: true, servicos: ['Pronto', 'Saldo'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala' },
+      { id: 'e1', nome: 'Ordinário', ativa: true, servicos: ['Pronto', 'Saldo'], comRodizio: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala' },
     ];
     const rotas = (lista: LinhaEscala[]) => ({
       'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: lista },
@@ -155,7 +155,21 @@ describe('escala do mês', () => {
     });
 
     it('sem escala com o Pronto, abre na primeira ativa, como antes', async () => {
-      api(ESCALA, rotas([ESCALAS[0]!, { ...ESCALAS[1]!, servicos: ['Saldo'] }]));
+      api(ESCALA, rotas([ESCALAS[0]!, { ...ESCALAS[1]!, servicos: ['Saldo'], comRodizio: false }]));
+      abrir('/escala-do-mes');
+      await screen.findByRole('region', { name: 'Dia 1' });
+      expect(screen.getByLabelText('Escala')).toHaveValue('e-x');
+    });
+
+    it('6.307.1: o serviço do rodízio com outro nome ("Prontidão", marca da API) ainda abre o Ordinário; o nome "Pronto" sem a marca não decide', async () => {
+      api(ESCALA, rotas([ESCALAS[0]!, { ...ESCALAS[1]!, servicos: ['Prontidão', 'Saldo'] }]));
+      abrir('/escala-do-mes');
+      await screen.findByRole('region', { name: 'Dia 1' });
+      expect(screen.getByLabelText('Escala')).toHaveValue('e1');
+    });
+
+    it('6.307.1: o serviço de nome "Pronto" que não é o do rodízio (sem a marca) não abre a escala', async () => {
+      api(ESCALA, rotas([ESCALAS[0]!, { ...ESCALAS[1]!, comRodizio: false }]));
       abrir('/escala-do-mes');
       await screen.findByRole('region', { name: 'Dia 1' });
       expect(screen.getByLabelText('Escala')).toHaveValue('e-x');

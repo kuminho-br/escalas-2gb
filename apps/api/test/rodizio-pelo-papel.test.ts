@@ -126,6 +126,12 @@ describe('o Pronto achado pelo papel do rodízio', () => {
     expect(await lerAsDaSecao()).toEqual(saidas.antes);
   });
 
+  it('a lista de escalas marca a que tem o serviço do rodízio, com o nome que ele tiver (a Escala do mês abre por ela)', async () => {
+    const lista = (await (await api.pedir('escalante', 'GET', `/api/unidades/${secao()}/escalas?mes=${MES}`)).json()) as { id: string; servicos: string[]; comRodizio: boolean }[];
+    expect(lista.find((e) => e.id === escala)).toMatchObject({ servicos: ['pronto'], comRodizio: true });
+    expect(lista.find((e) => e.id === dosOficiais)?.comRodizio ?? false).toBe(false);
+  });
+
   it('semRodizioNaoQuebra: a seção sem serviço do rodízio responde como sempre sem o Pronto, e sem erro', async () => {
     const r = await lerAsDaOutra();
     expect(r.equipeDoDia1.equipeId).toBeNull();
