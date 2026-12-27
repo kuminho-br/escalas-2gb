@@ -78,25 +78,31 @@ export function msgNomesRepetidosAoMover(total: number, primeiro: NomeRepetidoAo
 
 /**
  * 6.306.2: mover a unidade muda a linha de toda a subárvore dela sem tocar nos itens, e a 0130 só confere ao criar, renomear e trocar a dona do item. Aqui, cada item da unidade ou de uma de baixo (serviço, escala,
- * guarnição, função, equipe) é comparado com os da nova linha de cima (o destino e as acima dele), por `lower(btrim(nome))`, como a 0130; desativados e guardados contam. Uma consulta só para os cinco cadastros;
+ * guarnição, função, equipe) é comparado com os da nova linha de cima (o destino e as acima dele), por `lower(btrim(nome))`, como a 0130; desativados e guardados contam. Uma consulta só para os cinco cadastros (duas listas ligadas por cadastro e nome, e não uma busca para cada item);
  * `itens` traz até 20, na ordem de cadastro e nome, e `total` conta todos. Os advisory locks são os da 0130 (a mesma chave e a mesma ordem), para o item criado ao mesmo tempo no destino esperar o mover.
  */
 export async function nomesRepetidosAoMover(c: Consulta, unidadeId: string, destinoId: string): Promise<{ total: number; itens: NomeRepetidoAoMover[] }> {
   for (const tabela of CADASTROS_COM_NOME_NA_LINHA) await c.query("select pg_advisory_xact_lock(hashtext('nome_unico_' || $1::text))", [tabela]);
-  const todos = CADASTROS_COM_NOME_NA_LINHA.map((t, i) => `select ${i + 1} as ordem, '${t}'::text as cadastro, id, nome, unidade_id from ${t}`).join(' union all ');
+  const todos = CADASTROS_COM_NOME_NA_LINHA.map((t, i) => `select ${i + 1} as ordem, '${t}'::text as cadastro, id, nome, lower(btrim(nome)) as chave, unidade_id from ${t}`).join(' union all ');
+  // duas listas pequenas ligadas por (cadastro, chave), o que deixa o banco usar um hash join: os itens da subárvore e, de cada nome, a unidade mais alta da linha do destino que o tem
   const { rows } = await c.query<NomeRepetidoAoMover & { total: number }>(
     `with todos as (${todos}),
           movida as (select caminho from unidade where id = $1),
-          destino as (select caminho from unidade where id = $2)
-     select b.cadastro, b.nome, ub.sigla as "unidadeDeBaixo", uc.sigla as "unidadeDeCima", (count(*) over ())::int as total
-       from todos b
-       join unidade ub on ub.id = b.unidade_id and ub.caminho <@ (select caminho from movida)
-       cross join lateral (
-         select c.unidade_id from todos c join unidade u2 on u2.id = c.unidade_id
-          where c.cadastro = b.cadastro and u2.caminho @> (select caminho from destino) and lower(btrim(c.nome)) = lower(btrim(b.nome))
-          order by u2.caminho limit 1
-       ) m
-       join unidade uc on uc.id = m.unidade_id
+          destino as (select caminho from unidade where id = $2),
+          de_baixo as (
+            select t.ordem, t.cadastro, t.id, t.nome, t.chave, ub.sigla
+              from todos t join unidade ub on ub.id = t.unidade_id
+             where ub.caminho <@ (select caminho from movida)
+          ),
+          de_cima as (
+            select distinct on (t.cadastro, t.chave) t.cadastro, t.chave, uc.sigla
+              from todos t join unidade uc on uc.id = t.unidade_id
+             where uc.caminho @> (select caminho from destino)
+             order by t.cadastro, t.chave, uc.caminho
+          )
+     select b.cadastro, b.nome, b.sigla as "unidadeDeBaixo", c.sigla as "unidadeDeCima", (count(*) over ())::int as total
+       from de_baixo b
+       join de_cima c on c.cadastro = b.cadastro and c.chave = b.chave
       order by b.ordem, b.nome, b.id
       limit ${LISTA_DOS_NOMES_REPETIDOS}`,
     [unidadeId, destinoId],
