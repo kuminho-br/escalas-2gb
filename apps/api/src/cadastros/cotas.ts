@@ -9,7 +9,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
-import { chaveDaCotaSql, equivalentesSql } from './chave-da-cota.ts';
+import { chaveDaCotaSql } from './chave-da-cota.ts';
 import { contaDoServico, diasDasCotas, escaladosDosServicos, lerContaDasCotas } from './cota-do-servico.ts';
 import { copiarCotas, lerCopiaDeCotas } from './copia-de-cotas.ts';
 import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
@@ -29,9 +29,9 @@ type LinhaCota = Omit<Cota, 'id' | 'distribuidas' | 'dias' | 'sobra' | 'disponiv
  */
 export async function cotasDoMes(c: Consulta, unidadeId: string, mes: string): Promise<Cota[]> {
   // `valeId` (6.98.6): o serviço que vale para a unidade no mês; as distribuídas se contam nele
-  const { rows } = await c.query<LinhaCota & { valeId: string; equivalentes: string[] }>(
+  const { rows } = await c.query<LinhaCota & { valeId: string }>(
     `select c.id, to_char(c.mes, 'YYYY-MM') as mes, c.servico_id as "servicoId", c.quantidade, c.prioridade, c.acumula,
-            s.nome as servico, s.cor, ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} as "valeId", ${equivalentesSql('c.servico_id', 'c.unidade_id')} as equivalentes
+            s.nome as servico, s.cor, ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} as "valeId"
        from cota c join servico s on s.id = c.servico_id
       where c.unidade_id = $1 and c.mes = $2::date
       order by c.prioridade, s.nome`,
@@ -45,25 +45,19 @@ export async function cotasDoMes(c: Consulta, unidadeId: string, mes: string): P
   const escalados = await escaladosDosServicos(c, unidadeId, [...comCota, ...soSobra.map(([valeId]) => valeId)], mes);
   const dias = await diasDasCotas(c, rows.map((r) => r.id));
   const cotas: Cota[] = [];
-  // 6.211: os serviços que contam como o da cota (o JES de cima e o da escala) vêm na consulta; as linhas só da sobra, que quase nunca existem, perguntam todas de uma vez
-  const equivalentesDaSobra = new Map<string, string[]>();
-  if (soSobra.length) {
-    const { rows: linhas } = await c.query<{ id: string; equivalentes: string[] }>(`select p.id, ${equivalentesSql('p.id', '$1::uuid')} as equivalentes from unnest($2::uuid[]) as p(id)`, [unidadeId, soSobra.map(([valeId]) => valeId)]);
-    for (const l of linhas) equivalentesDaSobra.set(l.id, l.equivalentes);
-  }
   // duas cotas do mês na mesma chave (dado de antes da regra nova) dividem uma contagem só: o que foi escalado, a sobra e o "usado pelo seguinte" saem na primeira (a de maior prioridade)
   const vistas = new Set<string>();
-  for (const { valeId, equivalentes, ...r } of rows) {
+  for (const { valeId, ...r } of rows) {
     const primeira = !vistas.has(valeId);
     vistas.add(valeId);
     const sobra = primeira ? sobras.get(valeId) : undefined;
     const distribuidas = primeira ? (escalados.get(valeId)?.total ?? 0) : 0;
-    cotas.push({ ...r, distribuidas, usadaPeloSeguinte: primeira ? conta.doSeguinte(valeId, mes, r.servicoId).usada : 0, dias: dias.get(r.id) ?? [], sobra: sobra ? { quantidade: sobra.quantidade, mes: sobra.mes } : null, disponivel: r.quantidade + (sobra?.quantidade ?? 0), equivalentes });
+    cotas.push({ ...r, distribuidas, usadaPeloSeguinte: primeira ? conta.doSeguinte(valeId, mes, r.servicoId).usada : 0, dias: dias.get(r.id) ?? [], sobra: sobra ? { quantidade: sobra.quantidade, mes: sobra.mes } : null, disponivel: r.quantidade + (sobra?.quantidade ?? 0) });
   }
   for (const [valeId, s] of soSobra) {
     cotas.push({
       id: null, mes, servicoId: valeId, quantidade: 0, prioridade: s.prioridade, acumula: false, servico: s.servico, cor: s.cor,
-      distribuidas: escalados.get(valeId)?.total ?? 0, usadaPeloSeguinte: 0, dias: [], sobra: { quantidade: s.quantidade, mes: s.mes }, disponivel: s.quantidade, equivalentes: equivalentesDaSobra.get(valeId) ?? [valeId],
+      distribuidas: escalados.get(valeId)?.total ?? 0, usadaPeloSeguinte: 0, dias: [], sobra: { quantidade: s.quantidade, mes: s.mes }, disponivel: s.quantidade,
     });
   }
   return soSobra.length ? cotas.sort((a, b) => a.prioridade - b.prioridade || a.servico.localeCompare(b.servico, 'pt-BR')) : cotas;

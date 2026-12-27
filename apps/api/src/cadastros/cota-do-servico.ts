@@ -3,7 +3,7 @@
 import { mesParaData, mesPorExtenso, somarMeses, type DiaDaCota } from 'contratos';
 import { conferirCota, type RecusaDaCota as MotivoDoMotor } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { chaveDaCota, chaveDaCotaSql, contaComoSql, fixoDaCadeiaSql } from './chave-da-cota.ts';
+import { chaveDaCota, chaveDaCotaSql } from './chave-da-cota.ts';
 
 /**
  * `id` é nulo quando o mês não tem cota do serviço e só a sobra do mês anterior vale (6.178); `quantidade` é o disponível: a recebida mais a sobra. `limiteDoSeguinte` (6.178.1) é o máximo de escalados
@@ -30,10 +30,9 @@ export async function lerContaDasCotas(c: Consulta, unidadeId: string) {
             v.vale, sa.id as "valeSeguinte", sa.nome as servico, sa.cor, sa.ativo
        from cota c join servico s on s.id = c.servico_id
        cross join lateral (select exists (select 1 from servico x where x.adapta_id = c.servico_id) as ha) ad
-       -- 6.211: a chave da cota: o fixo da cadeia da unidade (o JES de cima e o da escala são o mesmo serviço) ou o serviço em vigor
-       cross join lateral (select ${fixoDaCadeiaSql('c.servico_id', 'c.unidade_id')} as fixo) fx
-       cross join lateral (select coalesce(fx.fixo, case when ad.ha then servico_em_vigor(c.servico_id, c.unidade_id, c.mes) else c.servico_id end) as vale,
-                                  coalesce(fx.fixo, case when ad.ha then servico_em_vigor(c.servico_id, c.unidade_id, (c.mes + interval '1 month')::date) else c.servico_id end) as seguinte) v
+       -- a chave da cota: o serviço em vigor (6.98.6)
+       cross join lateral (select case when ad.ha then servico_em_vigor(c.servico_id, c.unidade_id, c.mes) else c.servico_id end as vale,
+                                  case when ad.ha then servico_em_vigor(c.servico_id, c.unidade_id, (c.mes + interval '1 month')::date) else c.servico_id end as seguinte) v
        join servico sa on sa.id = v.seguinte
       where c.unidade_id = $1 and c.mes >= (select min(y.mes) from cota y where y.unidade_id = $1 and y.acumula)
       order by c.mes, c.prioridade, s.nome`,
@@ -42,12 +41,9 @@ export async function lerContaDasCotas(c: Consulta, unidadeId: string) {
   const contagem = new Map<string, number>();
   if (cotas.length) {
     const { rows } = await c.query<{ servico_id: string; mes: string; n: number }>(
-      // as alocações contam no serviço da chave: as do JES de cima e as do da escala somam no mesmo (6.211); o serviço que não é fixo conta no próprio, como sempre
-      // agrupa primeiro por serviço e mês e só então calcula o serviço da chave de cada par (a contagem não roda a consulta da cadeia por alocação)
-      `select k.servico_id, x.mes, sum(x.n)::int as n
-         from (select a.servico_id, to_char(a.data, 'YYYY-MM') as mes, count(*)::int as n from alocacao a where a.unidade_id = $1 and a.data >= $3::date group by 1, 2) x
-         cross join lateral (select ${contaComoSql('x.servico_id', '$1::uuid')} as servico_id) k
-        where k.servico_id = any($2::uuid[]) group by 1, 2`,
+      // as alocações contam no próprio serviço (6.307.2: o id, e não o nome)
+      `select a.servico_id, to_char(a.data, 'YYYY-MM') as mes, count(*)::int as n
+         from alocacao a where a.unidade_id = $1 and a.data >= $3::date and a.servico_id = any($2::uuid[]) group by 1, 2`,
       [unidadeId, [...new Set(cotas.flatMap((x) => [x.vale, x.valeSeguinte]))], mesParaData(cotas[0]!.mes)],
     );
     for (const r of rows) contagem.set(`${r.servico_id}|${r.mes}`, r.n);
@@ -113,7 +109,7 @@ export async function lerContaDasCotas(c: Consulta, unidadeId: string) {
   return { sobras, doSeguinte };
 }
 
-/** O serviço que vale para a unidade no mês no lugar deste (6.98.6) e, nos fixos, o da cadeia da unidade que conta como ele (6.211): a chave da cota. */
+/** O serviço que vale para a unidade no mês no lugar deste (6.98.6): a chave da cota. */
 const servicoEmVigor = chaveDaCota;
 
 /**
@@ -174,16 +170,11 @@ export async function cotaDoServico(c: Consulta, unidadeId: string, servicoId: s
 export async function escaladosDosServicos(c: Consulta, unidadeId: string, servicoIds: string[], mes: string): Promise<Map<string, { total: number; porDia: Record<string, number> }>> {
   const resultado = new Map<string, { total: number; porDia: Record<string, number> }>();
   if (!servicoIds.length) return resultado;
-  // 6.211: cada serviço pedido conta as alocações do serviço da chave dele (as do JES de cima e as do da escala somam); o que não é fixo conta só no próprio
+  // cada serviço pedido conta as alocações dele mesmo (6.307.2: o id, e não o nome)
   const { rows } = await c.query<{ servico_id: string; data: string; n: number }>(
-    `select p.id as servico_id, to_char(x.data, 'YYYY-MM-DD') as data, sum(x.n)::int as n
-       from unnest($2::uuid[]) as p(id)
-       cross join lateral (select ${contaComoSql('p.id', '$1::uuid')} as chave) pc
-       cross join (select a.servico_id, a.data, count(*)::int as n from alocacao a
-                    where a.unidade_id = $1 and a.data >= $3::date and a.data < ($3::date + interval '1 month') group by 1, 2) x
-       cross join lateral (select ${contaComoSql('x.servico_id', '$1::uuid')} as chave) xc
-      where xc.chave = pc.chave
-      group by p.id, x.data`,
+    `select a.servico_id, to_char(a.data, 'YYYY-MM-DD') as data, count(*)::int as n from alocacao a
+      where a.unidade_id = $1 and a.servico_id = any($2::uuid[]) and a.data >= $3::date and a.data < ($3::date + interval '1 month')
+      group by a.servico_id, a.data`,
     [unidadeId, servicoIds, mesParaData(mes)],
   );
   for (const r of rows) {

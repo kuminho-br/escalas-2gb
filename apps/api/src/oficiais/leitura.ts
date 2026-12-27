@@ -2,7 +2,7 @@
 import type { EscalaDosOficiais, EtapaDosOficiais, OficialDoMes, OficialNoSaldo } from 'contratos';
 import { diasDoMes, ordemDeEscolha, rotuloDoTurno } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { chaveDaCotaSql, servicosEquivalentes } from '../cadastros/chave-da-cota.ts';
+import { chaveDaCotaSql } from '../cadastros/chave-da-cota.ts';
 import { contaDoServico } from '../cadastros/cota-do-servico.ts';
 import { hojeRecife } from '../datas.ts';
 import { afastamentosDoMes, elegiveisDoMes, limitesDoMes, marcasDoMes, postoCurto, type AfastamentoDoMes } from './participantes.ts';
@@ -108,17 +108,16 @@ export async function lancamentosDoMes(c: Consulta, escalaId: string, mes: strin
 export async function jesDoMes(c: Consulta, unidadeId: string, servicoJesId: string | null, mes: string): Promise<{ cota: number | null; usados: number; usadaPeloSeguinte: number }> {
   if (!servicoJesId) return { cota: null, usados: 0, usadaPeloSeguinte: 0 };
   const { inicio, fim } = limitesDoMes(mes);
-  // 6.211: o JES lançado no de cima e o JES da escala são o mesmo serviço da cota (a chave da cota)
+  // a cota do JES casa pela chave da cota (o serviço em vigor, 6.98.6)
   const cota = (await c.query<{ total: string | null }>(
     `select sum(quantidade)::text as total from cota where unidade_id = $1 and mes = $3::date and ${chaveDaCotaSql('servico_id', '$1', '$3::date')} = ${chaveDaCotaSql('$2', '$1', '$3::date')}`,
     [unidadeId, servicoJesId, inicio],
   )).rows[0]!.total;
   const { sobra, usada } = await contaDoServico(c, unidadeId, servicoJesId, mes);
-  // só o que a unidade lançou, no JES da escala e nos que contam como ele: o JES de cima é de várias unidades, e o que as outras escalaram nele não é desta cota
-  const equivalentes = await servicosEquivalentes(c, unidadeId, servicoJesId, mes);
+  // só o que a unidade lançou no JES da escala: o JES é de várias unidades, e o que as outras escalaram nele não é desta cota
   const usados = (await c.query<{ n: number }>(
-    'select count(*)::int as n from alocacao where unidade_id = $5 and data between $2::date and $3::date and (servico_id = $1 or servico_id = any($4::uuid[]))',
-    [servicoJesId, inicio, fim, equivalentes, unidadeId],
+    'select count(*)::int as n from alocacao where unidade_id = $3 and data between $2::date and $4::date and servico_id = $1',
+    [servicoJesId, inicio, unidadeId, fim],
   )).rows[0]!.n;
   return { cota: cota === null && sobra === 0 ? null : Number(cota ?? 0) + sobra, usados, usadaPeloSeguinte: usada };
 }
