@@ -177,13 +177,13 @@ describe('lerDecisoes', () => {
 });
 
 describe('planejarFusoes', () => {
-  it('copiasDoFixo: a cópia do Saldo e a do JES se juntam às do CBMPE, com o motivo certo', async () => {
+  it('copiasDoFixo: a cópia do Saldo (o serviço que cumpre um papel) se junta à do CBMPE como cópia de fixo; a do JES, que não cumpre papel (6.307.3), se junta por nome repetido', async () => {
     const p = await planejar();
     expect(nomes(p, 'servico').filter((n) => n.includes('copia_do_fixo'))).toEqual([
       expect.stringMatching(/^Saldo@.*1ª SB.*→Saldo@CBMPE:copia_do_fixo$/),
-      expect.stringMatching(/^JES@.*2ª SB.*→JES@CBMPE:copia_do_fixo$/),
       expect.stringMatching(/^Saldo@.*5ª SB.*→Saldo@CBMPE:copia_do_fixo$/),
     ]);
+    expect(nomes(p, 'servico').filter((n) => n.startsWith('JES@'))).toEqual([expect.stringMatching(/^JES@.*2ª SB.*→JES@CBMPE:nome_repetido$/)]);
   });
 
   it('resgateSobe: a guarnição da 1ª SB se junta à do 2º GB, e a do 2º GB (a que sobra) passa para o CBMPE por posse', async () => {
@@ -540,6 +540,8 @@ describe('fundirNoBanco: o espelho do Laboratório', () => {
       for (const u of [raizEsp, sb1Esp]) {
         if ((await tx.query("select 1 from servico where unidade_id = $1 and lower(btrim(nome)) = 'saldo'", [u])).rows.length) continue;
         const s = await inserir(tx, 'servico', { unidade_id: u, nome: 'Saldo', tipo: 'ordinario', cor: '#2F8F5B' });
+        // o Saldo é o serviço do papel operacional da unidade (o "fixo" de hoje é o que cumpre um papel; o gatilho de cenário dos testes só vale no real)
+        await tx.query("insert into servico_do_papel (unidade_id, papel, servico_id) values ($1, 'operacional', $2) on conflict (unidade_id, papel) do nothing", [u, s]);
         await inserir(tx, 'turno', { servico_id: s, letra: 'A', inicio: '08:00', fim: '20:00' });
       }
     });

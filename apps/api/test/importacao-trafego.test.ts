@@ -203,7 +203,7 @@ describe('serviços e escalas', () => {
   it('a linha repetida na planilha segue com o mesmo aviso e vale a primeira; as abas só com o cabeçalho seguem sem nada a fazer', async () => {
     const turnos: Celula[][] = [['Repete', 'A', '08:00', '20:00', 12, 'Diária', ''], ['Repete', 'A', '09:00', '21:00', 12, 'Diária', '']];
     const previa = (await medir('escalante', api.ids.secao, 'servicos-escalas', await planilha({ TURNOS: [CAB_T, ...turnos], ESCALAS: [CAB_E, ['Repete', '', '', '', '']], 'GUARNIÇÕES POR ESCALA': [CAB_V] }), false)).corpo;
-    expect(previa.avisos).toEqual(['Repete: o turno A aparece em mais de uma linha; vale o primeiro.']);
+    expect(previa.avisos).toEqual(['Repete: o turno A aparece em mais de uma linha; vale o primeiro.', 'Serviço Repete: entra como "As duas" em quem tira; ajuste no cadastro se for só do Pronto ou só do ADM.']);
     expect(previa.novos).toEqual([
       { chave: 'Serviço Repete', descricao: 'Repete (turnos A)' },
       { chave: 'Escala Repete', descricao: 'Repete (Repete)' },

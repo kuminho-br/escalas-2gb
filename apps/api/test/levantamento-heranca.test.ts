@@ -31,7 +31,7 @@ beforeAll(async () => {
   const militar = await inserir(banco, 'militar', { matricula: '100901-1', posto_grad_id: sd, nome_guerra: 'LEVANTA', de_teste: true, voluntario_pjes: true });
   const usuario = await inserir(banco, 'usuario', { nome: 'Fulano Levanta', email: 'levanta@exemplo.test', militar_id: militar });
 
-  // a corporação: o Saldo e o JES (fixos) e o Bioma (diária), com os horários do CBMPE
+  // a corporação: o Saldo (o serviço do papel operacional; 6.307.3: o "fixo" é o serviço que cumpre um papel), o JES (PJES, sem papel) e o Bioma (diária), com os horários do CBMPE
   const saldo = await servico(cbmpe, 'Saldo', 'ordinario');
   await turno(saldo, 'A', '08:00', '20:00');
   await turno(saldo, 'B', '20:00', '08:00');
@@ -92,9 +92,9 @@ describe('levantarHeranca: as cópias dos serviços fixos', () => {
   it('uma por cópia fora do CBMPE, com o que está preso a ela e os turnos; o fixo do próprio CBMPE não entra', () => {
     expect(l.copiasDosFixos.some((c) => c.unidade === 'CBMPE')).toBe(false);
     const da1 = doRotulo(l.copiasDosFixos, '1ª SB');
-    expect(da1.map((c) => [c.servico, c.cotas, c.alocacoes, c.escalas, c.ativo])).toEqual([['JES', 2, 0, 0, true], ['Saldo', 0, 3, 1, true]]);
-    // a cópia desativada entra, marcada
-    expect(doRotulo(l.copiasDosFixos, '2ª SB').map((c) => [c.servico, c.ativo])).toEqual([['Saldo', true], ['saldo', false]]);
+    // o JES não cumpre papel: a cópia dele não é "de fixo" (6.307.3) e só aparece como nome repetido; a cópia desativada, sem papel, também não entra
+    expect(da1.map((c) => [c.servico, c.cotas, c.alocacoes, c.escalas, c.ativo])).toEqual([['Saldo', 0, 3, 1, true]]);
+    expect(doRotulo(l.copiasDosFixos, '2ª SB').map((c) => [c.servico, c.ativo])).toEqual([['Saldo', true]]);
   });
 
   it('o turno de horário diferente do CBMPE vem marcado, com o horário de lá; o igual, não', () => {
@@ -157,11 +157,11 @@ describe('levantarHeranca: o que cada fusão reapontaria', () => {
   const registros = (cadastro: string, tabela: string) => l.reapontamentos.find((r) => r.cadastro === cadastro && r.tabela === tabela)?.registros;
 
   it('conta, por tabela, os registros dos serviços que seriam fundidos (as cópias e a adaptação)', () => {
-    // o Saldo da 1ª SB (3) e o Bioma adaptado (5); as cotas do JES da 1ª SB; os turnos das cópias e da adaptação
+    // o Saldo da 1ª SB (3) e o Bioma adaptado (5); o JES da 1ª SB (com as 2 cotas) já não é cópia de fixo, e as cotas dele não entram; os turnos da cópia e da adaptação
     expect(registros('servico', 'alocacao')).toBe(8);
-    expect(registros('servico', 'cota')).toBe(2);
+    expect(registros('servico', 'cota')).toBe(0);
     expect(registros('servico', 'escala_servico')).toBe(2);
-    expect(registros('servico', 'turno')).toBe(2 + 1 + 1);
+    expect(registros('servico', 'turno')).toBe(2 + 1);
   });
 
   it('conta os da escala e os da guarnição adaptadas', () => {
@@ -227,8 +227,8 @@ describe('o relatório', () => {
 
   it('diz a cópia do fixo com o que está preso a ela e avisa do horário diferente, com os dois horários', () => {
     expect(texto()).toContain('Cópia do serviço Saldo na 1ª SB: 0 cotas, 3 alocações');
-    expect(texto()).toContain('Cópia do serviço saldo na 2ª SB: 0 cotas, 0 alocações, 0 escalas** (desativado)');
-    expect(texto()).toContain('Cópia do serviço JES na 1ª SB: 2 cotas, 0 alocações');
+    expect(texto()).toContain('Cópia do serviço Saldo na 2ª SB: 0 cotas, 0 alocações, 0 escalas**');
+    expect(texto()).not.toContain('Cópia do serviço JES');
     expect(texto()).toContain('horário diferente (B: 19:00–07:00 aqui, 20:00–08:00 no CBMPE)');
   });
 

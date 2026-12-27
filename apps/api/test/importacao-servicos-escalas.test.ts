@@ -391,7 +391,7 @@ describe('o nome não decide o serviço (6.307.3)', () => {
     const previa = await importar({ t: [...TURNOS, ['Saldo', 'A', '08:00', '20:00', 12, '', ''], ['Reforço de Saldo', 'A', '08:00', '20:00', 12, '', '']] }, true);
     expect(previa.avisos.filter((a: string) => a.includes('Saldo'))).toEqual([
       'Confira o tipo do serviço Reforço de Saldo: entrou como ordinário.',
-      'Serviço Reforço de Saldo: entra como "As duas" em quem tira; ajuste no cadastro se for só do Pronto ou só do Adm.',
+      'Serviço Reforço de Saldo: entra como "As duas" em quem tira; ajuste no cadastro se for só do Pronto ou só do ADM.',
     ]);
     expect((await servico('Reforço de Saldo')).tipo).toBe('ordinario');
   });

@@ -93,11 +93,13 @@ export async function planejarFusoes(c: Consulta, decisoes: Decisoes): Promise<P
   const { id: raiz, caminho: caminhoDaRaiz } = (await c.query<{ id: string; caminho: string }>('select id, caminho::text as caminho from unidade where mae_id is null')).rows[0]!;
 
   const itens = {} as Record<Cadastro, Item[]>;
+  // o banco de antes da 0128 não tem a tabela dos papéis: nele nenhum serviço é "fixo" (o script da 6.301 roda também ali)
+  const temPapeis = (await c.query<{ t: boolean }>("select to_regclass('servico_do_papel') is not null as t")).rows[0]!.t;
   for (const cad of CADASTROS) {
     const { rows } = await c.query<{ id: string; unidade_id: string; nome: string; caminho: string; nivel: number; nasceu: string; fixo: boolean }>(
       `select t.id, t.unidade_id, btrim(t.nome) as nome, u.caminho::text as caminho, nlevel(u.caminho)::int as nivel,
               coalesce((select min(a.em) from auditoria a where a.tabela = $1 and a.registro_id = t.id::text and a.acao = 'insert')::text, '') as nasceu,
-              ${cad === 'servico' ? 'exists (select 1 from servico_do_papel p where p.servico_id = t.id)' : 'false'} as fixo
+              ${cad === 'servico' && temPapeis ? 'exists (select 1 from servico_do_papel p where p.servico_id = t.id)' : 'false'} as fixo
          from ${cad} t join unidade u on u.id = t.unidade_id order by u.caminho, t.id`,
       [cad],
     );

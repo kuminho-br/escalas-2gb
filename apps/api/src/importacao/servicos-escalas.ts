@@ -295,7 +295,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
         const tipo = doTexto ?? 'ordinario';
         if (s.tipoTexto && !doTexto) avisos.push(`Serviço ${s.nome}: TIPO DE SERVIÇO "${s.tipoTexto}" não reconhecido; vale ${NOME_TIPO[tipo]}.`);
         else if (!doTexto) avisos.push(`Confira o tipo do serviço ${s.nome}: entrou como ordinário.`);
-        avisos.push(`Serviço ${s.nome}: entra como "As duas" em quem tira; ajuste no cadastro se for só do Pronto ou só do Adm.`);
+        avisos.push(`Serviço ${s.nome}: entra como "As duas" em quem tira; ajuste no cadastro se for só do Pronto ou só do ADM.`);
         const letrasTxt = [...s.turnos.keys()].sort((a, b) => LETRAS.indexOf(a) - LETRAS.indexOf(b)).join(', ');
         novos.push({ chave: `Serviço ${s.nome}`, descricao: letrasTxt ? `${s.nome} (turnos ${letrasTxt})` : s.nome });
         plano.servicos.push({ chave, nome: s.nome, existenteId: null, tipo, rotulo, cor: corDoNome(s.nome), mudarDados: false, turnos });

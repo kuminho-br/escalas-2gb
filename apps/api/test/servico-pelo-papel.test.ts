@@ -166,7 +166,7 @@ describe('importacaoNovoAsDuas: a planilha de serviços sem o nome decidindo', (
     // Pronto, Saldo e JES, sem tipo: ordinário (o JES não vira PJES pelo nome); com o tipo dito, vale o dito
     const linhas = [['Pronto', 'A', '08:00', '20:00', 12, '', ''], ['Saldo', 'A', '08:00', '20:00', 12, '', ''], ['JES', 'A', '08:00', '20:00', 12, 'PJES', ''], ['Reforço da planilha', 'A', '08:00', '20:00', 12, 'Ordinário', '']];
     const previa = await enviar(outra, linhas, false);
-    for (const n of ['Pronto', 'Saldo', 'JES', 'Reforço da planilha']) expect(previa.avisos).toContain(`Serviço ${n}: entra como "As duas" em quem tira; ajuste no cadastro se for só do Pronto ou só do Adm.`);
+    for (const n of ['Pronto', 'Saldo', 'JES', 'Reforço da planilha']) expect(previa.avisos).toContain(`Serviço ${n}: entra como "As duas" em quem tira; ajuste no cadastro se for só do Pronto ou só do ADM.`);
     expect(previa.avisos).toContain('Confira o tipo do serviço Pronto: entrou como ordinário.');
     expect(previa.avisos.some((a) => a.includes('Confira o tipo do serviço JES'))).toBe(false);
     await enviar(outra, linhas, true);

@@ -97,15 +97,15 @@ describe('a importação de cotas e o fixo da cadeia', () => {
 
 // 6.218.1: a importação faz o que a tela Cotas faria com a mesma linha: o que a tela não oferece é recusado na linha (a frase de hoje), o que ela recusaria com 409 é recusado com a frase dela, e nunca há erro do sistema.
 describe('a importação igual à tela (6.218.1)', () => {
-  it('a escala da operação com um serviço de cima que não é fixo recusa a linha (sem erro do sistema), e o resto da planilha entra', async () => {
+  it('a escala da operação com um serviço que desce de cima entra como a tela faria (6.307.3: o serviço de cima vale pelo que desce, e não pelo "fixo" do nome), e o resto da planilha também', async () => {
     const deCima = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Diária do GB', tipo: 'diaria', cor: '#C08A1E' });
     const escala = await inserir(api.banco, 'escala', { unidade_id: semProprio, nome: 'Plantão do GB', titulo: 'PLANTÃO DO GB', militares_doc: 'todos', dias_doc: 'todos' });
     await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [escala, deCima]);
     const r = await api.pedir('admin', 'POST', `/api/unidades/${semProprio}/importacao/cotas`, formulario(await planilha({ COTAS: [CAB, ['2027-07', '', 'Plantão do GB', '', 4, 1], ['2027-07', '', '', 'JES', 5, 2]] })));
     expect(r.status).toBe(200);
     const previa = await r.json();
-    expect(previa.problemas).toEqual([{ aba: 'COTAS', linha: 2, mensagem: 'Serviço Diária do GB não cadastrado', solucao: 'Cadastre o serviço na tela de Turnos (ou importe as abas TURNOS e ESCALAS) e importe de novo.' }]);
-    expect(previa.novos).toEqual([{ chave: '2027-07|JES', descricao: `JES em ${mesPorExtenso('2027-07')}: 5` }]);
+    expect(previa.problemas).toEqual([]);
+    expect(previa.novos).toEqual([{ chave: '2027-07|Diária do GB', descricao: `Diária do GB em ${mesPorExtenso('2027-07')}: 4` }, { chave: '2027-07|JES', descricao: `JES em ${mesPorExtenso('2027-07')}: 5` }]);
     expect((await importar(semProprio, [['2027-07', '', '', 'JES', 5, 2]], true)).gravados).toBe(1);
   });
 
@@ -163,13 +163,12 @@ describe('a importação igual à tela (6.218.1)', () => {
     });
   });
 
-  it('a importação repetida não grava nada (a linha recusada não vira cota, e a que entrou segue igual)', async () => {
+  it('a importação repetida não grava nada (as duas linhas entraram, e a segunda vez vê as duas iguais)', async () => {
     const linhas: Celula[][] = [['2027-09', '', '', 'JES', 5, 2], ['2027-09', '', 'Plantão do GB', '', 4, 1]];
-    // a primeira vez: a linha da escala com serviço de cima é recusada, a do JES entra
-    expect((await importar(semProprio, linhas, true)).gravados).toBe(1);
+    // a primeira vez: a do JES e a da escala com o serviço que desce de cima entram
+    expect((await importar(semProprio, linhas, true)).gravados).toBe(2);
     const previa = await importar(semProprio, linhas);
-    expect(previa).toMatchObject({ novos: [], alterados: [], iguais: 1 });
-    expect(previa.problemas).toHaveLength(1);
+    expect(previa).toMatchObject({ novos: [], alterados: [], iguais: 2, problemas: [] });
     expect((await importar(semProprio, linhas, true)).gravados).toBe(0);
   });
 });
