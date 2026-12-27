@@ -142,6 +142,20 @@ describe('o acúmulo de funções: a combinação', () => {
     expect(c.faltando.map((f) => f.cadastro).sort()).toEqual(['combinacao', 'funcao']);
   });
 
+  it('combinacaoSemASimplesDizQueFicaDeFora: sem a combinação nem a marca simples, a falta diz que o militar fica de fora; com a simples, diz que vai como a principal', async () => {
+    const abt = await novaGuarnicao('ABT', { normal: [{ funcaoId: motorista, eseFuncaoId: doInc('MOTORISTA') }] });
+    const e = await novaEscala('Combinação sem a simples');
+    await alocar(e, await novoMilitar('FULANO'), 6, abt, chefe, [{ g: abt, funcaoId: motorista }]);
+    const sem = (await conferencia(e)).faltando.find((f) => f.cadastro === 'combinacao')!;
+    expect(sem.texto).toBe(`${abt.nome}: a combinação Chefe + Motorista no bloco Normal (fica de fora enquanto não marcar).`);
+    expect(sem.texto).not.toContain('vai como');
+    // com a marca simples do chefe o texto é o de antes
+    const com = await novaGuarnicao('ABT', { normal: [{ funcaoId: motorista, eseFuncaoId: doInc('MOTORISTA') }, { funcaoId: chefe, eseFuncaoId: doInc('CHEFE DE GRUPO') }] });
+    const e2 = await novaEscala('Combinação com a simples');
+    await alocar(e2, await novoMilitar('SICRANO'), 6, com, chefe, [{ g: com, funcaoId: motorista }]);
+    expect((await conferencia(e2)).faltando.find((f) => f.cadastro === 'combinacao')!.texto).toBe(`${com.nome}: a combinação Chefe + Motorista no bloco Normal (vai como Chefe enquanto não marcar).`);
+  });
+
   it('acumuloDeOutraGuarnicaoNaCombinacao: o chefe do ABT que acumula o motorista do APH sai com a combinação, e o APH, que tem militar próprio, vai na normal dele', async () => {
     const abt = await novaGuarnicao('ABT', { normal: [{ funcaoId: motorista, eseFuncaoId: doInc('MOTORISTA') }, { funcaoId: chefe, eseFuncaoId: doInc('CHEFE DE GRUPO') }, { funcaoId: chefe, acumuladas: [motorista], eseFuncaoId: doInc('MOTORISTA / CHEFE') }] });
     const aph = await novaGuarnicao('APH', { lancamentoNormal: APH().id, normal: [{ funcaoId: socorrista, eseFuncaoId: doAph('SOCORRISTA') }] });
@@ -242,10 +256,77 @@ describe('o acúmulo de guarnições: a exportação acumulada', () => {
     await alocar(e, b, 8, aco, chefe, [{ g: aph, funcaoId: motorista }]);
     const c = await conferencia(e);
     const [g1, g2] = [abt.nome, aco.nome].sort();
-    expect(c.avisos).toEqual([`${aph.nome} em ${curto(8)}, 1º TURNO - 08:00 às 20:00: as vagas foram acumuladas por militares de ${g1} e ${g2}; nenhuma vai na exportação acumulada.`]);
+    expect(c.avisos).toEqual([`${aph.nome} em ${curto(8)}, 1º TURNO - 08:00 às 20:00: as vagas foram acumuladas por militares de ${g1} e ${g2}, e a ${aph.nome} vai na exportação normal.`]);
     expect(c.acumuladas).toEqual([]);
     const { incluir } = await exportar(e);
     expect(incluir.every((l) => l.lancamento === 'UNIDADE TÁTICA DE INCÊNDIO')).toBe(true);
+  });
+
+  it('misturadaJuntaOsDias: três dias com a mesma guarnição, as mesmas origens e o mesmo turno dão um aviso só, com os dias em ordem', async () => {
+    const abt = await novaGuarnicao('ABT');
+    const aco = await novaGuarnicao('ACO');
+    const aph = await novaGuarnicao('APH');
+    const e = await novaEscala('Misturada vários dias');
+    const [a, b] = [await novoMilitar('CHEFEABT'), await novoMilitar('CHEFEACO')];
+    for (const d of [10, 8, 9]) {
+      await alocar(e, a, d, abt, chefe, [{ g: aph, funcaoId: socorrista }]);
+      await alocar(e, b, d, aco, chefe, [{ g: aph, funcaoId: motorista }]);
+    }
+    const [g1, g2] = [abt.nome, aco.nome].sort();
+    expect((await conferencia(e)).avisos).toEqual([`${aph.nome} em ${curto(8)}, ${curto(9)} e ${curto(10)}, 1º TURNO - 08:00 às 20:00: as vagas foram acumuladas por militares de ${g1} e ${g2}, e a ${aph.nome} vai na exportação normal.`]);
+  });
+
+  it('misturadaComOutraOrigemSeparaOAviso: origens diferentes em dias diferentes dão um aviso para cada conjunto', async () => {
+    const abt = await novaGuarnicao('ABT');
+    const aco = await novaGuarnicao('ACO');
+    const asr = await novaGuarnicao('ASR');
+    const aph = await novaGuarnicao('APH');
+    const e = await novaEscala('Misturada com outra origem');
+    const [a, b, c2] = [await novoMilitar('CHEFEABT'), await novoMilitar('CHEFEACO'), await novoMilitar('CHEFEASR')];
+    await alocar(e, a, 8, abt, chefe, [{ g: aph, funcaoId: socorrista }]);
+    await alocar(e, b, 8, aco, chefe, [{ g: aph, funcaoId: motorista }]);
+    await alocar(e, a, 9, abt, chefe, [{ g: aph, funcaoId: socorrista }]);
+    await alocar(e, c2, 9, asr, chefe, [{ g: aph, funcaoId: motorista }]);
+    const turnoNome = '1º TURNO - 08:00 às 20:00';
+    const [x1, x2] = [abt.nome, aco.nome].sort();
+    const [y1, y2] = [abt.nome, asr.nome].sort();
+    expect((await conferencia(e)).avisos).toEqual([
+      `${aph.nome} em ${curto(8)}, ${turnoNome}: as vagas foram acumuladas por militares de ${x1} e ${x2}, e a ${aph.nome} vai na exportação normal.`,
+      `${aph.nome} em ${curto(9)}, ${turnoNome}: as vagas foram acumuladas por militares de ${y1} e ${y2}, e a ${aph.nome} vai na exportação normal.`,
+    ]);
+  });
+
+  it('misturadaNaoDizQueNenhumaVaiNaAcumulada: a guarnição que absorve outra na mesma faixa vai na acumulada, e o aviso da misturada não contradiz isso', async () => {
+    const abt = await novaGuarnicao('ABT');
+    const aco = await novaGuarnicao('ACO');
+    const aph = await novaGuarnicao('APH');
+    const asr = await novaGuarnicao('ASR');
+    const e = await novaEscala('Misturada e absorvida');
+    const [a, b] = [await novoMilitar('CHEFEABT'), await novoMilitar('CHEFEACO')];
+    // o chefe do ABT acumula o socorrista do APH e o do ASR; o chefe do ACO acumula o motorista do APH: o APH é misturado, e o ASR só tem acúmulo do ABT
+    await alocar(e, a, 8, abt, chefe, [{ g: aph, funcaoId: socorrista }, { g: asr, funcaoId: socorrista }]);
+    await alocar(e, b, 8, aco, chefe, [{ g: aph, funcaoId: motorista }]);
+    const c = await conferencia(e);
+    const [g1, g2] = [abt.nome, aco.nome].sort();
+    expect(c.avisos).toEqual([`${aph.nome} em ${curto(8)}, 1º TURNO - 08:00 às 20:00: as vagas foram acumuladas por militares de ${g1} e ${g2}, e a ${aph.nome} vai na exportação normal.`]);
+    expect(c.avisos[0]).not.toContain('nenhuma vai');
+    expect(c.acumuladas).toEqual([{ guarnicao: abt.nome, dias: 1 }]);
+  });
+
+  it('acumuloDaPropriaGuarnicaoNaFaixaAbsorvida: o militar do ABT que acumula a própria função e o socorrista do APH, que o ABT absorve, sai numa linha só e certa', async () => {
+    const abt = await novaGuarnicao('ABT', { acumulada: acumuladaComSocorrista() });
+    const aph = await novaGuarnicao('APH');
+    const e = await novaEscala('Acúmulo da própria guarnição');
+    const fulano = await novoMilitar('CHEFEABT');
+    await alocar(e, fulano, 8, abt, chefe, [{ g: abt, funcaoId: chefe }, { g: aph, funcaoId: socorrista }]);
+    const c = await conferencia(e);
+    expect(c.incluir).toBe(1);
+    expect(c.acumuladas).toEqual([{ guarnicao: abt.nome, dias: 1 }]);
+    expect(c.combinadas).toBe(1);
+    expect(c.faltando).toEqual([]);
+    const linhas = doMilitar((await exportar(e)).incluir, fulano);
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]).toMatchObject({ dia: dia(8), lancamento: 'UNIDADE TÁTICA DE ATENDIMENTO PRÉ-HOSPITALAR', funcao: 'SOCORRISTA' });
   });
 
   it('absorvidaSemOutroAcumulo: se a guarnição absorvida tem militar próprio no turno, nada é absorvido', async () => {

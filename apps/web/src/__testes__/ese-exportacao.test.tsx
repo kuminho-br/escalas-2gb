@@ -97,7 +97,7 @@ describe('a conferência', () => {
   });
 
   it('6.268.2: mostra as linhas com função combinada, as guarnições que foram na exportação acumulada, os avisos e o que falta marcar da combinação e da acumulada, com o link da ficha da guarnição', async () => {
-    const aviso = 'APH 1 em 08/01, 1º TURNO - 08:00 às 20:00: as vagas foram acumuladas por militares de ABT 1 e ACO 1; nenhuma vai na exportação acumulada.';
+    const aviso = 'APH 1 em 08/01, 1º TURNO - 08:00 às 20:00: as vagas foram acumuladas por militares de ABT 1 e ACO 1, e a APH 1 vai na exportação normal.';
     api({
       [`GET ${ESC}/ese/conferencia`]: {
         status: 200,
