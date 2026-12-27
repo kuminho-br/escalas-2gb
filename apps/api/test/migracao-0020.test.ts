@@ -45,14 +45,14 @@ afterAll(async () => {
 
 describe('migração 0020: serviços fixos', () => {
   it('com um serviço fixo de tipo errado, para dizendo qual e não muda nada', async () => {
-    await expect(migrarAte(banco, '9999')).rejects.toThrow(/Há serviço fixo com o tipo errado: JES \(ordinario\)\. Corrija o tipo antes de migrar\./);
+    await expect(migrarAte(banco, '0132')).rejects.toThrow(/Há serviço fixo com o tipo errado: JES \(ordinario\)\. Corrija o tipo antes de migrar\./);
     const coluna = await banco.query("select 1 from information_schema.columns where table_name = 'servico' and column_name = 'fixo'");
     expect(coluna.rows).toHaveLength(0);
   });
 
   it('consertado o tipo, marca os que existem (sem duplicar), reativa e cria os que faltam com turnos', async () => {
     await banco.query("update servico set tipo = 'pjes' where id = $1", [jes]);
-    await migrarAte(banco, '9999');
+    await migrarAte(banco, '0132');
     const lista = await servicos(secao);
     expect(lista.map((s) => s.nome).sort()).toEqual(['Bioma', 'Expediente', 'JES', 'Saldo', 'pronto'].sort());
     // o nome é aparado: com o espaço nas pontas, a ficha nunca mais conseguiria salvar (o formulário manda o nome aparado e o gatilho recusa mudar o nome)
