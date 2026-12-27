@@ -16,8 +16,9 @@ const atual = hojeRecife().slice(0, 7);
 const p = {} as Record<'gestorSb1', Pessoa>;
 const servicoNovo = (nome: string) => ({ nome, tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#2F8F5B' });
 const lista = async <T>(unidade: string, cadastro: 'servicos' | 'guarnicoes' | 'escalas', consulta = ''): Promise<T[]> => (await api.pedir('admin', 'GET', `/api/unidades/${unidade}/${cadastro}${consulta}`)).json();
-// 6.306: o mesmo nome em unidades da mesma linha (o encobrimento pelo nome, que este arquivo prova) não se cria mais pela rota: é semeado direto, como numa base antiga
-const criarServico = (unidade: string, nome: string, tipo = 'diaria') => inserir(api.banco, 'servico', { unidade_id: unidade, nome, tipo, cor: '#2F8F5B' });
+// 6.307.2: só a adaptação (a ligação `adapta_id`) encobre o item de cima; o nome não esconde mais nada. O de baixo com o mesmo nome e a ligação é semeado direto (a rota recusa o nome repetido, 6.306)
+const criarServico = (unidade: string, nome: string, tipo = 'diaria', extra: Record<string, unknown> = {}) => inserir(api.banco, 'servico', { unidade_id: unidade, nome, tipo, cor: '#2F8F5B', ...extra });
+const adapta = (origemId: string) => ({ adapta_id: origemId, adaptacao_desde: '2020-01-01' });
 const situacao = (id: string, ativo: boolean) => api.pedir('admin', 'POST', `/api/servicos/${id}/situacao`, { ativo });
 
 beforeAll(async () => {
@@ -39,17 +40,18 @@ describe('6.98.5: os cadastros descem nas listas', () => {
     expect(daSb.find((s) => s.nome === 'Diária Praia')).toMatchObject({ herdadoDe: null });
   });
 
-  it('o próprio ativo de mesmo nome (outra grafia) encobre o de cima; o inativo não', async () => {
-    const minha = await criarServico(api.ids.secao, 'operacao verao');
+  it('a adaptação própria ativa (outra grafia) encobre o de cima pela ligação; a inativa não', async () => {
+    const origem = (await lista<Servico>(api.ids.secao, 'servicos')).find((s) => s.nome === 'Operação Verão')!.id;
+    const minha = await criarServico(api.ids.secao, 'operacao verao', 'diaria', adapta(origem));
     const nomes = async () => (await lista<Servico>(api.ids.secao, 'servicos')).filter((s) => normalizar(s.nome) === normalizar('operacao verao')).map((s) => s.herdadoDe);
     expect(await nomes()).toEqual([null]);
     expect((await situacao(minha, false)).status).toBeLessThan(300);
     expect((await nomes()).sort()).toEqual(['2º GB', null].sort());
   });
 
-  it('o de cima inativo não aparece embaixo, e entre o CBMPE e o 2º GB vence o mais próximo', async () => {
+  it('o de cima inativo não aparece embaixo, e entre o CBMPE e o 2º GB (ligados pelo elo) vence o mais próximo', async () => {
     const apoioRaiz = await criarServico(api.ids.raiz, 'Apoio');
-    const apoioGb = await criarServico(api.ids.gb, 'Apoio');
+    const apoioGb = await criarServico(api.ids.gb, 'Apoio', 'diaria', adapta(apoioRaiz));
     const apoios = async () => (await lista<Servico>(api.ids.secao, 'servicos')).filter((s) => s.nome === 'Apoio').map((s) => s.herdadoDe);
     expect(await apoios()).toEqual(['2º GB']);
     await situacao(apoioGb, false);
@@ -199,11 +201,11 @@ describe('6.98.5: as leituras do mês enxergam o que desce', () => {
     await inserir(api.banco, 'rastreio', { militar_id: militarPronto, unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: `${atual}-01` });
   });
 
-  it('os horários de choque da 1ª SB têm o serviço do 2º GB; com um próprio ativo de mesmo nome, valem os do próprio', async () => {
+  it('os horários de choque da 1ª SB têm o serviço do 2º GB; com uma adaptação própria ativa, valem os do próprio', async () => {
     const plantao = await ordinario(api.ids.gb, 'Plantão H');
     await turnoDe(plantao, 'A', '07:00', '19:00');
     expect(JSON.stringify(await horariosDaUnidade(api.banco, api.ids.secao, mes))).toContain('"ini":420'); // 07:00
-    const meu = await ordinario(api.ids.secao, 'plantao h');
+    const meu = await criarServico(api.ids.secao, 'plantao h', 'ordinario', adapta(plantao));
     await turnoDe(meu, 'A', '09:00', '17:00');
     const depois = JSON.stringify(await horariosDaUnidade(api.banco, api.ids.secao, mes));
     expect(depois).toContain('"ini":540'); // 09:00
@@ -234,10 +236,11 @@ describe('6.98.5: as leituras do mês enxergam o que desce', () => {
     expect(blocos.some((b) => b.inicio === 600 || b.fim === 600)).toBe(true); // 10:00
   });
 
-  it('o painel do dia da Grade da 1ª SB oferece a escala do 2º GB; a encoberta por uma própria de mesmo nome, não', async () => {
+  it('o painel do dia da Grade da 1ª SB oferece a escala do 2º GB; a encoberta por uma adaptação própria, não', async () => {
     const painel = async () => (await (await api.pedir('admin', 'GET', `/api/unidades/${api.ids.secao}/grade/${mes}/militares/${militarPronto}/dias/${dia(9)}`)).json()) as { opcoes: { escalaId: string }[] };
     expect((await painel()).opcoes.map((o) => o.escalaId)).toContain(escalaGb);
-    await escalaCom(api.ids.secao, 'ordinario t3', [prontoGb]);
+    const adaptada = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'ordinario t3', titulo: 'ORDINARIO T3', militares_doc: 'todos', dias_doc: 'todos', ...adapta(escalaGb) });
+    await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [adaptada, prontoGb]);
     expect((await painel()).opcoes.map((o) => o.escalaId)).not.toContain(escalaGb);
   });
 
@@ -262,7 +265,7 @@ describe('6.98.5: as leituras do mês enxergam o que desce', () => {
   });
 });
 
-describe('6.98.5: o choque conta o serviço gravado, mesmo encoberto por um de mesmo nome', () => {
+describe('6.98.5: o choque conta o serviço gravado, mesmo encoberto por uma adaptação', () => {
   const mes = somarMeses(atual, 4);
   const dia = (n: number) => `${mes}-${String(n).padStart(2, '0')}`;
   const quem = {} as Record<'comMar' | 'comGuarda' | 'comOsDois', string>;
@@ -272,8 +275,8 @@ describe('6.98.5: o choque conta o serviço gravado, mesmo encoberto por um de m
   let guardaSb: string;
   let turnoMar: string;
   let turnoGuarda: string;
-  const servico = async (unidade: string, nome: string, inicio: string, fim: string) => {
-    const id = await criarServico(unidade, nome, 'ordinario');
+  const servico = async (unidade: string, nome: string, inicio: string, fim: string, extra: Record<string, unknown> = {}) => {
+    const id = await criarServico(unidade, nome, 'ordinario', extra);
     expect((await api.pedir('admin', 'POST', `/api/servicos/${id}/turnos`, { letra: 'A', inicio, fim })).status).toBeLessThan(300);
     return id;
   };
@@ -292,10 +295,10 @@ describe('6.98.5: o choque conta o serviço gravado, mesmo encoberto por um de m
   };
 
   beforeAll(async () => {
-    // o GB tem o "Resgate Mar" (14–20); a 1ª SB já o usa numa escala e depois cria o "resgate mar" dela (08–12), que encobre o nome
+    // o GB tem o "Resgate Mar" (14–20); a 1ª SB já o usa numa escala e depois adapta o "resgate mar" dela (08–12), que encobre o do GB pela ligação
     marGb = await servico(api.ids.gb, 'Resgate Mar', '14:00', '20:00');
     mar = await escalaDe('Mar da SB', marGb);
-    await servico(api.ids.secao, 'resgate mar', '08:00', '12:00');
+    const copiaMar = await servico(api.ids.secao, 'resgate mar', '08:00', '12:00', adapta(marGb));
     guardaSb = await servico(api.ids.secao, 'Guarda Mar', '13:00', '19:00');
     guarda = await escalaDe('Guarda da SB', guardaSb);
     turnoMar = await turnoDo(marGb);
@@ -310,14 +313,18 @@ describe('6.98.5: o choque conta o serviço gravado, mesmo encoberto por um de m
     await gravar(quem.comGuarda, guarda, guardaSb, turnoGuarda, 6);
     await gravar(quem.comOsDois, mar, marGb, turnoMar, 7);
     await gravar(quem.comOsDois, guarda, guardaSb, turnoGuarda, 7);
+    // a adaptação só encobre a origem no mês em que ela também tem serviço gravado (sem ele, cederia à origem, que tem): um dia em que ninguém mais está de serviço
+    await gravar(quem.comMar, await escalaDe('Resgate da SB', copiaMar), copiaMar, await turnoDo(copiaMar), 20);
   });
 
   it('quem já está no serviço encoberto aparece em choque na vaga de horário que cruza o dele', async () => {
     expect(await emChoque(guarda, 5, '13:00', '19:00')).toContain(quem.comMar);
   });
 
-  it('a vaga do serviço encoberto confere o horário dele: quem já tem serviço que cruza aparece em choque', async () => {
-    expect(await emChoque(mar, 6, '14:00', '20:00')).toContain(quem.comGuarda);
+  it('a escala que liga o serviço de cima passa a ler a adaptação em vigor: a faixa do de cima (14–20) já não existe, e a da adaptação (08–12) existe', async () => {
+    const antiga = await api.pedir('admin', 'GET', `/api/escalas/${mar}/mes/${mes}/candidatos?unidade=${api.ids.secao}&data=${dia(6)}&inicio=14:00&fim=20:00`);
+    expect(antiga.status).toBe(400);
+    expect(await emChoque(mar, 6, '08:00', '12:00')).not.toContain(quem.comGuarda);
   });
 
   it('a Grade marca o choque, e o painel do dia diz de quem é o serviço sem mudar o nome na lista', async () => {
@@ -328,9 +335,9 @@ describe('6.98.5: o choque conta o serviço gravado, mesmo encoberto por um de m
     expect(painel.servicos.map((x) => x.servico.nome).sort()).toEqual(['Guarda Mar', 'Resgate Mar']);
   });
 
-  it('o próprio inativo não encobre: os horários de choque usam o de cima', async () => {
-    await servico(api.ids.gb, 'Apoio H', '07:00', '19:00');
-    const meu = await servico(api.ids.secao, 'apoio h', '09:00', '17:00');
+  it('a adaptação inativa não encobre: os horários de choque usam o de cima', async () => {
+    const doGb = await servico(api.ids.gb, 'Apoio H', '07:00', '19:00');
+    const meu = await servico(api.ids.secao, 'apoio h', '09:00', '17:00', adapta(doGb));
     await situacao(meu, false);
     const h = (await horariosDaUnidade(api.banco, api.ids.secao, mes)).horarios;
     expect(h['Apoio H|A']).toBeDefined();
@@ -423,8 +430,8 @@ describe('6.98.6: as listas conhecem a adaptação e a trava', () => {
 
 describe('6.98.6: a trava do tema do 2º GB não troca o item do GB pelo do CBMPE', () => {
   it('a 1ª SB continua lendo o do 2º GB', async () => {
-    await criarServico(api.ids.raiz, 'Meio 986');
-    const doGb = await criarServico(api.ids.gb, 'meio 986');
+    const doRaiz = await criarServico(api.ids.raiz, 'Meio 986');
+    const doGb = await criarServico(api.ids.gb, 'meio 986', 'diaria', adapta(doRaiz));
     const trava = await inserir(api.banco, 'trava', { assunto: 'servicos', unidade_id: api.ids.gb, marcada_por: api.usuarios.admin, marcada_em: `${somarMeses(atual, -1)}-10T12:00:00-03:00` });
     expect((await lista<Servico>(api.ids.secao, 'servicos')).filter((s) => normalizar(s.nome) === normalizar('Meio 986')).map((s) => s.id)).toEqual([doGb]);
     await api.banco.query('delete from trava where id = $1', [trava]);

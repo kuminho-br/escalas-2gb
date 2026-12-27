@@ -39,6 +39,10 @@ export const ehDoPapelSql = (papel: PapelDoServico, servicoSql: string, unidadeS
   `exists (select 1 from servico_do_papel p join unidade up on up.id = p.unidade_id join unidade alvo on alvo.id = ${unidadeSql}
             where p.papel = '${papel}' and up.caminho @> alvo.caminho and (p.servico_id = ${servicoSql} or p.servico_id = (select ad.adapta_id from servico ad where ad.id = ${servicoSql})))`;
 
+/** O serviço cumpre algum dos três papéis (rodízio, administrativo ou operacional) para a unidade? Trecho de SQL booleano, como `ehDoPapelSql`. */
+export const ehDeAlgumPapelSql = (servicoSql: string, unidadeSql: string): string =>
+  `(${PAPEIS_DO_SERVICO.map((papel) => ehDoPapelSql(papel, servicoSql, unidadeSql)).join(' or ')})`;
+
 /** Os serviços que cumprem o papel em alguma unidade do caminho da unidade (a dela e as de cima): o que "zerar" e as leituras em lote precisam reconhecer. */
 export async function servicosDoPapelNoCaminho(c: Consulta, papel: PapelDoServico, unidadeId: string): Promise<string[]> {
   const { rows } = await c.query<{ servico_id: string }>(

@@ -4,7 +4,7 @@ import { mesParaData, mesPorExtenso, type ItemPrevia, type ProblemaImportacao } 
 import { normalizar, servicoDaOperacao } from 'dominio';
 import { coluna, lerMes } from './planilha.ts';
 import type { ColunaModelo, Importador } from './tipos.ts';
-import { chaveDaCotaSql, fixoDaCadeiaSql } from '../cadastros/chave-da-cota.ts';
+import { chaveDaCotaSql } from '../cadastros/chave-da-cota.ts';
 import { lerContaDasCotas } from '../cadastros/cota-do-servico.ts';
 
 const ABA = 'COTAS';
@@ -20,7 +20,7 @@ const COLUNAS = {
   prioridade: { rotulo: 'PRIORIDADE', obrigatoria: false, ajuda: `1 é preenchida primeiro (até ${MAX_PRIORIDADE}). Vazio segue a ordem das linhas do mês.` },
 } satisfies Record<string, ColunaModelo>;
 
-type Linha = { linha: number; mes: string; servicoId: string; servico: string; dona: string; daCadeia: boolean; quantidade: number; prioridade: number; vale: string; prioridadeEscrita: number | null };
+type Linha = { linha: number; mes: string; servicoId: string; servico: string; dona: string; quantidade: number; prioridade: number; vale: string; prioridadeEscrita: number | null };
 type Plano = { novas: Linha[]; alteradas: { id: string; quantidade: number; prioridade: number }[] };
 
 /**
@@ -75,11 +75,11 @@ export const importadorCotas: Importador<Plano> = {
     if (problemas.length) return vazio;
 
     const sigla = (await tx.query<{ sigla: string }>('select sigla from unidade where id = $1', [unidadeId])).rows[0]!.sigla;
-    // os serviços da unidade e os fixos das unidades de cima (6.218, a mesma regra da tela Cotas, 6.211): o fixo de uma unidade fora da cadeia nunca entra. Do mais próximo ao mais distante: com o mesmo
-    // nome, vale o da unidade (ou o da de baixo mais perto), como a chave da cota.
+    // os serviços da unidade e os fixos das unidades de cima (6.218, a mesma regra da tela Cotas): o fixo de uma unidade fora da cadeia nunca entra. Do mais próximo ao mais distante: com o mesmo
+    // nome, vale o da unidade (ou o da de baixo mais perto).
     const servicos = (
-      await tx.query<{ id: string; nome: string; tipo: string; operacao: string | null; ativo: boolean; fixo: boolean; proprio: boolean; dona: string; da_cadeia: boolean }>(
-        `select s.id, s.nome, s.tipo, s.operacao, s.ativo, s.fixo, (s.unidade_id = $1) as proprio, d.sigla as dona, (${fixoDaCadeiaSql('s.id', '$1::uuid')}) is not null as da_cadeia from servico s join unidade d on d.id = s.unidade_id join unidade u on u.id = $1
+      await tx.query<{ id: string; nome: string; tipo: string; operacao: string | null; ativo: boolean; fixo: boolean; proprio: boolean; dona: string }>(
+        `select s.id, s.nome, s.tipo, s.operacao, s.ativo, s.fixo, (s.unidade_id = $1) as proprio, d.sigla as dona from servico s join unidade d on d.id = s.unidade_id join unidade u on u.id = $1
           where s.unidade_id = $1 or (s.fixo and d.caminho @> u.caminho) order by nlevel(d.caminho) desc, s.nome`,
         [unidadeId],
       )
@@ -105,9 +105,8 @@ export const importadorCotas: Importador<Plano> = {
       }
       if (!operacao) return { problema: { mensagem: 'Cota sem serviço nem operação', solucao: 'Preencha a coluna SERVIÇO (ou OPERAÇÃO).' } };
       const alvo = normalizar(operacao);
-      // o fixo de mesmo nome em duas unidades da cadeia é um só: fica o mais próximo (que vem primeiro)
       // o fixo de uma unidade de cima só casa pelo nome (a operação é um atributo dos serviços da própria unidade; hoje só a diária a tem, e os fixos são pjes ou ordinários, então é uma guarda para o dia em que um fixo a tiver)
-      const candidatos = servicos.filter((x) => (x.proprio && normalizar(x.operacao) === alvo) || normalizar(x.nome) === alvo).filter((x, i, todos) => !x.fixo || todos.findIndex((y) => y.fixo && normalizar(y.nome) === normalizar(x.nome)) === i);
+      const candidatos = servicos.filter((x) => (x.proprio && normalizar(x.operacao) === alvo) || normalizar(x.nome) === alvo);
       if (candidatos.length === 1) return { servico: candidatos[0]! };
       if (candidatos.length > 1) {
         return { problema: { mensagem: `A operação "${operacao}" casa com mais de um serviço (${candidatos.map((x) => x.nome).join(', ')})`, solucao: 'Escreva o nome do serviço na coluna SERVIÇO.' } };
@@ -125,7 +124,7 @@ export const importadorCotas: Importador<Plano> = {
     }
 
     // 6.178.1: a cota é uma só por serviço em vigor no mês (o serviço de cima e a adaptação dele pela seção dão no mesmo serviço): a chave é o mês e o serviço que vale nele
-    const doSistema = new Map<string, { id: string; servicoId: string; servico: string; dona: string; daCadeia: boolean; quantidade: number; prioridade: number }[]>();
+    const doSistema = new Map<string, { id: string; servicoId: string; servico: string; dona: string; quantidade: number; prioridade: number }[]>();
     // as linhas já aceitas por cota (mês e chave), para a segunda linha da mesma cota ser recusada; só entra nela a linha que o sistema também aceita
     const vistas = new Map<string, { servicoId: string; servico: string; dona: string }>();
     const ordemNoMes = new Map<string, number>();
@@ -181,7 +180,7 @@ export const importadorCotas: Importador<Plano> = {
       }
       // as linhas que dão na mesma cota (a chave) se conferem depois, uma a uma, contra o que já está no sistema: a que o sistema recusa não pode bloquear uma linha válida que vem depois dela.
       // A chave (`vale`) vem logo abaixo, numa consulta só para todos os pares de mês e serviço
-      lidas.push({ linha: l.linha, mes, servicoId: servico.id, servico: servico.nome, dona: servico.dona, daCadeia: servico.da_cadeia, quantidade, prioridade: 0, vale: '', prioridadeEscrita: pBruta ? Number(pBruta) : null });
+      lidas.push({ linha: l.linha, mes, servicoId: servico.id, servico: servico.nome, dona: servico.dona, quantidade, prioridade: 0, vale: '', prioridadeEscrita: pBruta ? Number(pBruta) : null });
     }
 
     // o serviço que vale em cada par de mês e serviço da planilha (6.178.1): uma leitura só, em vez de uma por par
@@ -201,14 +200,14 @@ export const importadorCotas: Importador<Plano> = {
     // contra o que já está no sistema (só os meses da planilha)
     const meses = [...new Set(lidas.map((x) => x.mes))];
     if (meses.length) {
-      const { rows } = await tx.query<{ id: string; mes: string; servico_id: string; servico: string; dona: string; da_cadeia: boolean; vale: string; quantidade: number; prioridade: number }>(
-        `select c.id, to_char(c.mes, 'YYYY-MM') as mes, c.servico_id, s.nome as servico, d.sigla as dona, (${fixoDaCadeiaSql('c.servico_id', 'c.unidade_id')}) is not null as da_cadeia, ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} as vale, c.quantidade, c.prioridade
+      const { rows } = await tx.query<{ id: string; mes: string; servico_id: string; servico: string; dona: string; vale: string; quantidade: number; prioridade: number }>(
+        `select c.id, to_char(c.mes, 'YYYY-MM') as mes, c.servico_id, s.nome as servico, d.sigla as dona, ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} as vale, c.quantidade, c.prioridade
            from cota c join servico s on s.id = c.servico_id join unidade d on d.id = s.unidade_id where c.unidade_id = $1 and c.mes = any($2::date[])`,
         [unidadeId, meses.map(mesParaData)],
       );
       for (const r of rows) {
         const chave = `${r.mes}|${r.vale}`;
-        doSistema.set(chave, [...(doSistema.get(chave) ?? []), { id: r.id, servicoId: r.servico_id, servico: r.servico, dona: r.dona, daCadeia: r.da_cadeia, quantidade: r.quantidade, prioridade: r.prioridade }]);
+        doSistema.set(chave, [...(doSistema.get(chave) ?? []), { id: r.id, servicoId: r.servico_id, servico: r.servico, dona: r.dona, quantidade: r.quantidade, prioridade: r.prioridade }]);
       }
     }
     // 6.72: a quantidade nova não pode ficar abaixo da soma das metas dos dias que a cota já tem
@@ -224,9 +223,8 @@ export const importadorCotas: Importador<Plano> = {
     for (const x of lidas) {
       // a cota do próprio serviço vem antes (um par antigo no mesmo serviço em vigor continua sendo lido por ele); a de outro serviço que dá no mesmo serviço em vigor recusa a linha
       const doMes = doSistema.get(`${x.mes}|${x.vale}`) ?? [];
-      // o JES de cima e o próprio são o mesmo serviço para a cota (6.211): a cota que já está num deles é a desta linha, seja qual for o JES em que foi lançada (a do nome, na planilha, é sempre a do mais próximo).
-      // Só vale entre os que a chave trata como um (os dois da cadeia); a adaptação (6.98.6) é outro serviço, e a tela a recusa com 409: a importação também, na linha (6.218.1)
-      const atual = doMes.find((v) => v.servicoId === x.servicoId) ?? (x.daCadeia ? doMes.find((v) => v.daCadeia && normalizar(v.servico) === normalizar(x.servico)) : undefined);
+      // a cota que já está no serviço da linha é a desta linha; a adaptação (6.98.6) é outro serviço, e a tela a recusa com 409: a importação também, na linha (6.218.1)
+      const atual = doMes.find((v) => v.servicoId === x.servicoId);
       const chaveDaLinha = `${x.mes}|${x.vale}`;
       const vista = vistas.get(chaveDaLinha);
       // a linha que é cópia de outra já aceita da mesma planilha sai antes de tudo, e não conta na posição

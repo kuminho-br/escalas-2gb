@@ -123,6 +123,24 @@ describe('o Painel do mês', () => {
     expect(dia(p, `${MES}-02`).porServico).toEqual([]);
   });
 
+  it('6.307.2: os serviços saem na ordem em que a escala os tem (o Pronto, depois o JES, depois a diária), e não pelo nome', async () => {
+    const nomes = async () => (await ler()).servicos.map((s) => s.nome).slice(0, 3);
+    expect(await nomes()).toEqual(['Pronto', 'JES', 'Bioma']);
+    // o Pronto e o JES renomeados seguem a mesma ordem (o gatilho dos fixos proíbe renomear pela API; some na 6.307.3)
+    await api.banco.query('alter table servico disable trigger servico_fixo');
+    await api.banco.query("update servico set nome = 'Zeta' where id = $1", [servico.Pronto!.id]);
+    await api.banco.query("update servico set nome = 'Alfa' where id = $1", [servico.JES!.id]);
+    await api.banco.query('alter table servico enable trigger servico_fixo');
+    try {
+      expect(await nomes()).toEqual(['Zeta', 'Alfa', 'Bioma']);
+    } finally {
+      await api.banco.query('alter table servico disable trigger servico_fixo');
+      await api.banco.query("update servico set nome = 'Pronto' where id = $1", [servico.Pronto!.id]);
+      await api.banco.query("update servico set nome = 'JES' where id = $1", [servico.JES!.id]);
+      await api.banco.query('alter table servico enable trigger servico_fixo');
+    }
+  });
+
   it('soma as horas por serviço em cada dia de serviço, das 08h às 08h, com os militares distintos', async () => {
     const p = await ler();
     // três do Pronto A (12 h) e um do B (12 h, 20h–08h) no mesmo dia de serviço

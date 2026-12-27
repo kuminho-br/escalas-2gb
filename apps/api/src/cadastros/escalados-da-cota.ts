@@ -1,8 +1,8 @@
 // 6.296 (item 263): quem está escalado no serviço de uma cota num dia. A tela lê antes de marcar "Sem cota neste dia" (a caixa não marca com gente escalada, e o painel diz quem), e o `PUT` dos dias
-// confere de novo na gravação. A contagem é a das "distribuídas" da tela Cotas: as alocações do serviço da chave da cota (as do JES de cima e as do da escala somam, 6.211), com escala ou sem ela.
+// confere de novo na gravação. A contagem é a das "distribuídas" da tela Cotas: as alocações do serviço da chave da cota (o serviço em vigor, 6.307.2), com escala ou sem ela.
 import type { Consulta } from '../banco/banco.ts';
 import { porAntiguidade } from '../enquete/quem.ts';
-import { chaveDaCota, contaComoSql } from './chave-da-cota.ts';
+import { chaveDaCota } from './chave-da-cota.ts';
 
 /** Quantos nomes a frase da recusa diz; os outros viram "e mais N". */
 const NOMES_NA_FRASE = 3;
@@ -19,9 +19,8 @@ export async function escaladosNosDiasDaCota(c: Consulta, unidadeId: string, ser
   const { rows } = await c.query<{ data: string; id: string; posto: string; ordem: number; antiguidade: number | null; nomeGuerra: string }>(
     `select distinct to_char(a.data, 'YYYY-MM-DD') as data, m.id, p.sigla as posto, p.ordem, m.antiguidade, m.nome_guerra as "nomeGuerra"
        from alocacao a
-       cross join lateral (select ${contaComoSql('a.servico_id', '$1::uuid')} as chave) ac
        join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
-      where a.unidade_id = $1 and a.data = any($3::date[]) and ac.chave = ${contaComoSql('$2::uuid', '$1::uuid')}`,
+      where a.unidade_id = $1 and a.data = any($3::date[]) and a.servico_id = $2::uuid`,
     [unidadeId, vale, datas],
   );
   // a ordem de antiguidade sai das mesmas linhas (o posto, o número e o nome), sem consulta a mais
