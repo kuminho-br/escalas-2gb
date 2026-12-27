@@ -143,7 +143,7 @@ function Identificacao({ s }: { s: Servico }) {
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="sv-tipo">Tipo</Label>
-            <Selecao id="sv-tipo" value={tipo} onChange={(e) => setTipo(TipoServico.parse(e.target.value))} disabled={!!papel}>
+            <Selecao id="sv-tipo" value={tipo} onChange={(e) => setTipo(TipoServico.parse(e.target.value))} disabled={!!papel && s.tipo === 'ordinario'}>
               {TipoServico.options.map((t) => <option key={t} value={t}>{NOME_TIPO[t]}</option>)}
             </Selecao>
           </div>

@@ -137,6 +137,11 @@ describe('adaptarQualquerServico', () => {
     expect(r.status).toBe(201);
     const { id } = (await r.json()) as { id: string };
     expect((await api.banco.query<{ nome: string; adapta_id: string }>('select nome, adapta_id from servico where id = $1', [id])).rows[0]).toEqual({ nome: 'Plantão da Filha', adapta_id: origem.id });
+    // a cópia vale pelo papel da origem (a conferência do papel e a pré-escala a tratam como ele): leva a mesma proteção
+    const copia = (await (await api.pedir('admin', 'GET', `/api/servicos/${id}`)).json()) as Servico;
+    expect(copia.papeis).toEqual(['rodizio']);
+    const tipo = await api.pedir('admin', 'PATCH', `/api/servicos/${id}`, dados('Plantão da Filha', { tipo: 'pjes' }));
+    expect([tipo.status, await erro(tipo)]).toEqual([409, FRASE_TIPO('Plantão da Filha', 'Serviço do rodízio das equipes')]);
     const sem = await api.pedir('admin', 'POST', `/api/servicos/${origem.id}/adaptar`, { unidadeId: filha, desde: somarMeses(prox, 1) });
     expect(sem.status).toBe(409); // a filha já adaptou: o que prova é que a recusa é a da adaptação aberta, e não a do "fixo"
     expect((await erro(sem))?.includes('fixo')).toBe(false);
@@ -173,5 +178,30 @@ describe('importacaoNovoAsDuas: a planilha de serviços sem o nome decidindo', (
     expect((await enviar(outra, [['Pronto', 'A', '08:00', '20:00', 12, '', '']], false)).avisos.some((a) => a.includes('entra como'))).toBe(false);
     await enviar(outra, [['Pronto', 'A', '08:00', '20:00', 12, '', '']], true);
     expect(await doBanco(outra, 'Pronto')).toMatchObject({ tipo: 'diaria', quem_tira: 'pronto' });
+  });
+  it('a planilha não muda o tipo do serviço do papel nem o do que está numa escala dos oficiais: problema na linha, com a mesma frase da ficha, e nada muda', async () => {
+    const raiz = (await api.banco.query<{ id: string }>('select id from unidade where mae_id is null')).rows[0]!.id;
+    const gby = await inserir(api.banco, 'unidade', { tipo: 'grupamento', sigla: '6º GB PP', nome: 'Sexto Grupamento de teste', mae_id: raiz, desde: '2020-01-01' });
+    const imp = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '3ª SB PP', nome: 'Seção da planilha de teste', mae_id: gby, desde: '2020-01-01' });
+    const pronto = await criar('Pronto', {}, imp);
+    await darPapel(imp, 'rodizio', pronto.id);
+    const jes = await criar('JES da Rodada', { tipo: 'pjes' }, imp);
+    const escala = await inserir(api.banco, 'escala', { unidade_id: imp, nome: 'Oficiais da planilha', titulo: 'Oficiais', militares_doc: 'todos', dias_doc: 'todos', distribuicao: 'rodada_de_cotas' });
+    await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [escala, jes.id]);
+    const linhas = [['Pronto', 'A', '08:00', '20:00', 12, 'Diária', ''], ['JES da Rodada', 'A', '08:00', '20:00', 12, 'Ordinário', '']];
+    const arquivo = await planilha({ TURNOS: [CAB_T, ...linhas], ESCALAS: [CAB_E], 'GUARNIÇÕES POR ESCALA': [CAB_V] });
+    const r = await api.pedir('admin', 'POST', `/api/unidades/${imp}/importacao/servicos-escalas`, formulario(arquivo));
+    const previa = (await r.json()) as { problemas: { aba: string; linha: number; mensagem: string }[] };
+    expect(previa.problemas.map((p) => p.mensagem)).toEqual([
+      FRASE_TIPO('Pronto', 'Serviço do rodízio das equipes'),
+      'O serviço "JES da Rodada" está na escala dos oficiais "Oficiais da planilha". Tire-o dessa escala antes de desativá-lo ou de mudar o tipo.',
+    ]);
+    // confirmar com problema não grava nada: os dois seguem como estavam
+    await api.pedir('admin', 'POST', `/api/unidades/${imp}/importacao/servicos-escalas?confirmar=1`, formulario(arquivo));
+    expect((await api.banco.query<{ nome: string; tipo: string }>('select nome, tipo from servico where unidade_id = $1 order by nome', [imp])).rows).toEqual([{ nome: 'JES da Rodada', tipo: 'pjes' }, { nome: 'Pronto', tipo: 'ordinario' }]);
+    // a mesma planilha com o tipo em branco, ou igual ao do cadastro, passa
+    const igual = await planilha({ TURNOS: [CAB_T, ['Pronto', 'A', '08:00', '20:00', 12, '', ''], ['JES da Rodada', 'A', '08:00', '20:00', 12, 'PJES', '']], ESCALAS: [CAB_E], 'GUARNIÇÕES POR ESCALA': [CAB_V] });
+    const ok = (await (await api.pedir('admin', 'POST', `/api/unidades/${imp}/importacao/servicos-escalas`, formulario(igual))).json()) as { problemas: unknown[] };
+    expect(ok.problemas).toEqual([]);
   });
 });

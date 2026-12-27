@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 //  - uma comparação com os literais pronto, saldo, expediente ou jes (===, !==, ==, !=, `= '` no SQL, `in (` e `case`), em qualquer caixa.
 // Fora da guarda, de propósito: as cargas (`carga/exemplo.ts`, `equipes-padrao.ts`: só gravam os valores, não comparam), `corDoNome` (a cor padrão de um serviço novo: compara nome com nome) e os textos de
 // tela e de ajuda (não comparam). As comparações que SÃO de outro assunto e usam as mesmas palavras ficam em PERMITIDAS, com o porquê.
-const RAIZES = [fileURLToPath(new URL('../src', import.meta.url)), fileURLToPath(new URL('../../web/src', import.meta.url))];
+const RAIZES = [fileURLToPath(new URL('../src', import.meta.url)), fileURLToPath(new URL('../../web/src', import.meta.url)), fileURLToPath(new URL('../../../pacotes/contratos/src', import.meta.url))];
 
 const PROIBIDOS = /\b(SERVICOS_FIXOS|tipoDoServicoFixo|quemTiraPeloNome|ehExpediente)\b/;
 const LITERAL = String.raw`['"\`](?:pronto|saldo|expediente|jes)['"\`]`;
@@ -18,6 +18,8 @@ const COMPARACAO = new RegExp(String.raw`([\w$.]+|\))\s*(?:===|!==|==|!=|<>|=)\s
 const COMPARACAO_INVERSA = new RegExp(String.raw`${LITERAL}\s*(?:===|!==|==|!=)\s*([\w$.]+)`, 'gi');
 const EM_LISTA = new RegExp(String.raw`\bin\s*\(\s*${LITERAL}`, 'i');
 const CASE = new RegExp(String.raw`\bcase\s+${LITERAL}`, 'i');
+/** A lista de nomes: `['pronto', 'saldo'].includes(nome)`, `.indexOf(` ou `.some(` sobre uma lista com um dos literais (era a forma de SERVICOS_FIXOS). */
+const LISTA_DE_NOMES = new RegExp(String.raw`\[[^\]]*${LITERAL}[^\]]*\]\s*\.(?:includes|indexOf|some)\(`, 'i');
 
 type Permitida = { arquivo?: RegExp; ultimo: RegExp; porque: string };
 /** Comparações com essas palavras que não são o nome de um serviço. O que se compara é o último trecho da esquerda (`l.jornada` → `jornada`). */
@@ -26,6 +28,7 @@ const PERMITIDAS: Permitida[] = [
   { ultimo: /^tipo\w*$/, porque: 'o tipo da equipe (pronto ou adm) e o tipo do choque (expediente), e não o nome de um serviço' },
   { ultimo: /^(estado|resolvivel)$/, porque: 'o estado de uma consulta e o que resolve um erro da API, e não um serviço' },
   { ultimo: /^value$/, porque: 'o valor de uma opção de tela (a jornada, a aba)' },
+  { arquivo: /contratos[\\/]src[\\/]oficiais\.ts$/, ultimo: /^ServicoDaRodada$/, porque: 'o tipo TypeScript da chave jes|saldo do lugar da escala dos oficiais, e não o nome de um serviço' },
   { arquivo: /(oficiais[\\/]rotas\.ts|componentes[\\/]oficiais[\\/])/, ultimo: /^(servico|s)$/, porque: 'o lugar da escala dos oficiais (jes ou saldo) é a chave do pedido e da tela, e não o nome do serviço: a trava provisória (6.307.3) e a ligação explícita da escala ao serviço (DOMÍNIO) tratam dele' },
 ];
 
@@ -39,7 +42,7 @@ export function achados(texto: string, arquivo = ''): string[] {
       const ultimo = esquerda.split('.').pop()!;
       if (!PERMITIDAS.some((p) => p.ultimo.test(ultimo) && (!p.arquivo || p.arquivo.test(arquivo)))) saida.push(`${i + 1}: ${linha.trim()}`);
     }
-    if (EM_LISTA.test(linha) || CASE.test(linha)) saida.push(`${i + 1}: ${linha.trim()}`);
+    if (EM_LISTA.test(linha) || CASE.test(linha) || LISTA_DE_NOMES.test(linha)) saida.push(`${i + 1}: ${linha.trim()}`);
   });
   return [...new Set(saida)];
 }
@@ -55,8 +58,9 @@ function arquivosDe(pasta: string): string[] {
 describe('o nome do serviço não decide nada', () => {
   const arquivos = RAIZES.flatMap(arquivosDe);
 
-  it('a busca percorre a API e o site (mais de 20 arquivos em cada)', () => {
-    expect(RAIZES.map((r) => arquivosDe(r).length).every((n) => n > 20)).toBe(true);
+  it('a busca percorre a API, o site e os contratos (mais de 20 arquivos em cada, e os contratos têm algum)', () => {
+    const [api, web, contratos] = RAIZES.map((r) => arquivosDe(r).length);
+    expect([api! > 20, web! > 20, contratos! > 5]).toEqual([true, true, true]);
   });
 
   it('a guarda pega o que procura: comparação com o nome, no código e no SQL, e os nomes que saíram; e deixa passar a jornada e o tipo', () => {
@@ -66,6 +70,7 @@ describe('o nome do serviço não decide nada', () => {
       "where lower(btrim(s.nome)) = 'expediente'",
       "where lower(btrim(nome)) in ('pronto', 'saldo')",
       "switch (n) { case 'jes': break; }",
+      "if (['pronto', 'saldo'].includes(nome)) x();",
       "if ('JES' === s.nome) x();",
       'const t = tipoDoServicoFixo(nome);',
       'import { SERVICOS_FIXOS } from "contratos";',

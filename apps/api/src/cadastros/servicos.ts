@@ -1,7 +1,7 @@
 // Serviços (de onde vem a hora) e os turnos de cada um. Excluir serviço é desativar; turno se remove
 // enquanto ninguém foi escalado nele.
 import { candidatos, COLUNAS_DA_ADAPTACAO, encobrir, marcasDaAdaptacao, unidadeQueLe, type LinhaDaAdaptacao } from './heranca.ts';
-import { DadosTurno, EdicaoServico, MSG_SO_ORDINARIO_SEM_ESCALA, NOME_DO_PAPEL, NovoServico, SituacaoServico, type LetraTurno, type PapelDoServico, type QuemTira, type Servico, type TurnoSalvo } from 'contratos';
+import { DadosTurno, EdicaoServico, MSG_SO_ORDINARIO_SEM_ESCALA, NovoServico, SituacaoServico, type LetraTurno, type PapelDoServico, type QuemTira, type Servico, type TurnoSalvo } from 'contratos';
 import { duracaoMinutos, normalizar, turnosPadraoExigidos } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -12,6 +12,7 @@ import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
 import { adaptacaoNaFicha } from './adaptacao.ts';
 import { registrarMudanca } from './mudanca.ts';
 import { nomeNaLinha, nomeNaLinhaAoRenomear, recusaDoNomeNaLinha } from './nome-na-linha.ts';
+import { escalaDosOficiaisDoServico, fraseDaEscalaDosOficiais, fraseDoPapel } from './protecao-do-servico.ts';
 import { PAPEIS_DO_SERVICO } from './servico-do-papel.ts';
 
 type Ctx = Context<AmbienteApi>;
@@ -36,7 +37,7 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
   const ids = 'unidadeId' in filtro ? vistos.map((v) => v.id) : filtro.ids;
   const leitora = vista ?? ('unidadeId' in filtro ? filtro.unidadeId : null);
   const { rows } = await c.query<LinhaServico & LinhaDaAdaptacao & { herdado_de: string | null }>(
-    `select x.id, x.nome, x.tipo, x.operacao, x.rotulo_impressao, x.cor, x.tira_do_expediente, x.sem_escala, x.considera_voluntariado, x.ativo, array(select p.papel from servico_do_papel p where p.servico_id = x.id) as papeis, exists (select 1 from servico_do_papel p where p.papel = 'administrativo' and p.servico_id = x.id) as administrativo, x.ese_categoria_id, x.quem_tira, case when $2::uuid is null or x.unidade_id = $2 then null else u.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('servico').colunas}
+    `select x.id, x.nome, x.tipo, x.operacao, x.rotulo_impressao, x.cor, x.tira_do_expediente, x.sem_escala, x.considera_voluntariado, x.ativo, array(select p.papel from servico_do_papel p where p.servico_id = x.id or p.servico_id = x.adapta_id) as papeis, exists (select 1 from servico_do_papel p where p.papel = 'administrativo' and (p.servico_id = x.id or p.servico_id = x.adapta_id)) as administrativo, x.ese_categoria_id, x.quem_tira, case when $2::uuid is null or x.unidade_id = $2 then null else u.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('servico').colunas}
        from servico x join unidade u on u.id = x.unidade_id where x.id = any($1::uuid[])`,
     [ids, leitora],
   );
@@ -90,23 +91,13 @@ async function servicoComNome(c: Consulta, unidadeId: string, nome: string, exce
  */
 function recusaDoPapel(c: Ctx, s: Servico, quando: 'desativar' | 'tipo'): Response | null {
   const papel = s.papeis?.[0];
-  if (!papel) return null;
-  const quem = `O serviço "${s.nome}" é o ${NOME_DO_PAPEL[papel]} desta unidade`;
-  return c.json({ erro: quando === 'desativar' ? `${quem}. Escolha outro serviço para esse papel antes de desativá-lo.` : `${quem} e precisa ser do tipo Ordinário.` }, 409);
+  return papel ? c.json({ erro: fraseDoPapel(s.nome, papel, quando) }, 409) : null;
 }
 
-/**
- * 6.307.3 (trava provisória, decisão de 27/12/2026): o serviço que está numa escala dos oficiais (`rodada_de_cotas`) não se desativa, nem muda de tipo, enquanto estiver nela: a escala acha o JES e o Saldo da rodada
- * pelo tipo e pela ordem. Vale até a ligação explícita da escala ao serviço (DOMÍNIO) e uma entrega que a troque.
- */
+/** 6.307.3 (trava provisória, decisão de 27/12/2026): o serviço numa escala dos oficiais não se desativa nem muda de tipo enquanto estiver nela. */
 async function recusaDaEscalaDosOficiais(c: Ctx, banco: Consulta, s: Servico): Promise<Response | null> {
-  const escala = (
-    await banco.query<{ nome: string }>(
-      "select e.nome from escala_servico es join escala e on e.id = es.escala_id where es.servico_id = $1 and e.distribuicao = 'rodada_de_cotas' order by e.nome limit 1",
-      [s.id],
-    )
-  ).rows[0];
-  return escala ? c.json({ erro: `O serviço "${s.nome}" está na escala dos oficiais "${escala.nome}". Tire-o dessa escala antes de desativá-lo ou de mudar o tipo.` }, 409) : null;
+  const escala = await escalaDosOficiaisDoServico(banco, s.id);
+  return escala ? c.json({ erro: fraseDaEscalaDosOficiais(s.nome, escala) }, 409) : null;
 }
 
 export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
@@ -229,12 +220,16 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       const recusa = recusaDoPapel(c, atual, 'desativar') ?? (await recusaDaEscalaDosOficiais(c, dep.banco, atual));
       if (recusa) return recusa;
     }
-    const s = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-      await tx.query('update servico set ativo = $2 where id = $1', [id, corpo.dados.ativo]);
-      await registrarMudanca(tx, 'servico', id, 'a situação', c.get('usuarioId'));
-      return carregarServico(tx, id);
-    });
-    return c.json(s);
+    try {
+      const s = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        await tx.query('update servico set ativo = $2 where id = $1', [id, corpo.dados.ativo]);
+        await registrarMudanca(tx, 'servico', id, 'a situação', c.get('usuarioId'));
+        return carregarServico(tx, id);
+      });
+      return c.json(s);
+    } catch (e) {
+      return respostaDoErroDoBanco(c, e);
+    }
   });
 
   r.post('/servicos/:id/turnos', async (c) => {
