@@ -18,6 +18,8 @@
 - **O que protege o serviço agora (decisão da PLANEJAMENTO):** o serviço que cumpre um papel na unidade (rodízio, administrativo ou operacional, em `servico_do_papel`) não pode ser desativado nem apagado enquanto cumprir esse papel. Também não pode deixar de ser do tipo ordinário. Textos exatos, com 409:
   - `O serviço "<nome>" é o <NOME_DO_PAPEL> desta unidade. Escolha outro serviço para esse papel antes de desativá-lo.`
   - `O serviço "<nome>" é o <NOME_DO_PAPEL> desta unidade e precisa ser do tipo Ordinário.`
+- **Trava provisória da escala dos oficiais (decisão do usuário, 27/12/2026):** o serviço que está numa escala dos oficiais (`escala.distribuicao = 'rodada_de_cotas'`, em `escala_servico`) não pode ser desativado nem apagado, nem mudar de tipo, enquanto estiver nela. Vale até a DOMÍNIO entregar a ligação explícita da escala ao serviço (o JES e o Saldo da rodada) e uma entrega nova trocá-la. 409, texto exato:
+  - `O serviço "<nome>" está na escala dos oficiais "<escala>". Tire-o dessa escala antes de desativá-lo ou de mudar o tipo.`
 - **O nome fica livre:** qualquer serviço pode ser renomeado, inclusive o do rodízio, desde que o nome seja único na linha (6.306). O JES vira um PJES como os outros: perde a proteção, pode ser renomeado e desativado. A trava por assunto (6.98.2) continua valendo para quem quiser travar.
 - **Adaptar um serviço:** sai a recusa do fixo que a 6.306 pôs. Qualquer serviço pode ser adaptado, com nome próprio.
 - **Importação de serviços** (`importacao/servicos-escalas.ts`):
@@ -52,7 +54,8 @@
   - `papelPrecisaSerOrdinario`: mudar o tipo dele para PJES dá 409, com o texto exato;
   - `trocaOPapelDepoisDesativa`: com o papel trocado para outro serviço, desativar o antigo dá 200;
   - `renomearORodizio`: renomear o Pronto para "Prontidão" dá 200, e a pré-escala continua a mesma;
-  - `jesSemProtecao`: o JES pode ser renomeado e desativado;
+  - `jesSemProtecao`: o JES fora de escala dos oficiais pode ser renomeado e desativado;
+  - `travaDosOficiais`: o serviço que está numa escala `rodada_de_cotas` dá 409 ao desativar e ao mudar o tipo, com o texto exato; renomear dá 200; tirado da escala, desativar dá 200;
   - `adaptarQualquerServico`: adaptar o Pronto dá 201, com nome próprio;
   - `importacaoNovoAsDuas`: um serviço novo na planilha entra como "As duas", com o aviso exato, e os já existentes não mudam.
 
