@@ -100,7 +100,10 @@ function MudarTexto({ unidadeId, texto, aoFechar }: { unidadeId: string; texto: 
           <div className="grid gap-1.5">
             <Label htmlFor="texto-da-ajuda">Texto da ajuda</Label>
             <Textarea id="texto-da-ajuda" value={valor} maxLength={LIMITE_DO_TEXTO_DE_AJUDA} rows={10} onChange={(e) => setValor(e.target.value)} />
-            <p className="text-right text-apoio text-apagado">{`${valor.length} de ${LIMITE_DO_TEXTO_DE_AJUDA}`}</p>
+            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+              <p className="text-apoio text-apagado">Use "1." ou "- " no começo da linha para listas e **assim** para negrito.</p>
+              <p className="ml-auto text-apoio text-apagado">{`${valor.length} de ${LIMITE_DO_TEXTO_DE_AJUDA}`}</p>
+            </div>
           </div>
           {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
           <DialogFooter>

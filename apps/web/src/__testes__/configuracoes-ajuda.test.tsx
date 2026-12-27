@@ -109,6 +109,29 @@ describe('a seção Ajuda nas Configurações da escala (6.91)', () => {
     expect(screen.getByText(/Só o gestor ou o administrador muda/)).toBeInTheDocument();
   });
 
+  it('a dica de listas e negrito aparece embaixo do campo do texto (6.309)', async () => {
+    api();
+    aba();
+    await userEvent.click(within(await linha('Feriados')).getByRole('button', { name: 'Mudar: Feriados' }));
+    const d = await screen.findByRole('dialog', { name: 'Mudar a ajuda: Feriados' });
+    const dica = within(d).getByText('Use "1." ou "- " no começo da linha para listas e **assim** para negrito.');
+    const campo = within(d).getByRole('textbox', { name: 'Texto da ajuda' });
+    // a dica vem depois do campo, na mesma coluna
+    expect(campo.compareDocumentPosition(dica) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(dica.closest('form')).toBe(campo.closest('form'));
+  });
+
+  it('o contador conta os asteriscos do negrito como qualquer outro caractere (6.309)', async () => {
+    api();
+    aba();
+    await userEvent.click(within(await linha('Feriados')).getByRole('button', { name: 'Mudar: Feriados' }));
+    const d = await screen.findByRole('dialog', { name: 'Mudar a ajuda: Feriados' });
+    const campo = within(d).getByRole('textbox', { name: 'Texto da ajuda' });
+    await userEvent.clear(campo);
+    await userEvent.type(campo, '**ab**');
+    expect(within(d).getByText('6 de 4000')).toBeInTheDocument();
+  });
+
   it('o campo para em 4000 caracteres, e o texto vazio não grava', async () => {
     api();
     aba();

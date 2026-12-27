@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { consultaAjuda } from '@/api/ajuda';
 import { Button } from '@/componentes/ui/button';
 import { useAjuda } from './ProvedorDeAjuda';
+import { TextoDeAjuda } from './TextoDeAjuda';
 
 /**
  * O botão "?" da ajuda (6.91), ao lado do título da tela: abre a janela flutuante com o texto daquela chave. Só aparece quando o texto da chave chegou (nunca há botão sem texto) e
@@ -43,8 +44,8 @@ export function BotaoDeAjuda({ chave, dentro = false }: { chave: ChaveDeAjuda; d
     <>
       {botao}
       {bloco && (
-        <div role="region" aria-label={`Ajuda: ${texto.rotulo}`} className="w-full basis-full rounded-controle border border-linha bg-fundo p-3 text-corpo font-normal whitespace-pre-line text-tinta">
-          {texto.texto}
+        <div role="region" aria-label={`Ajuda: ${texto.rotulo}`} className="w-full basis-full rounded-controle border border-linha bg-fundo p-3 text-corpo font-normal text-tinta">
+          <TextoDeAjuda texto={texto.texto} />
         </div>
       )}
     </>
