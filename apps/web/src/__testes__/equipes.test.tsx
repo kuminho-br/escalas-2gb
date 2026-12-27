@@ -430,17 +430,27 @@ describe('o serviço de cada papel (6.300)', () => {
     expect(screen.queryByRole('button', { name: 'Trocar' })).toBeNull();
   });
 
-  it('o rodízio e o operacional só se leem nesta etapa: para todos, mesmo o administrador, sem lista nem botão, com a dica "Muda depois da etapa 5 da herança."', async () => {
+  it('os três papéis têm o formulário de troca para o administrador (6.310); a linha das alocações aparece no rodízio e no Operacional, e não no Administrativo; a dica da etapa 5 saiu', async () => {
     api(ADMIN, PADRAO, extra());
     await abrirAba();
     await within(screen.getByRole('region', { name: 'ADM' })).findByRole('combobox', { name: 'Serviço para Serviço Administrativo' });
+    const LINHA = 'As alocações já feitas continuam no serviço antigo; a próxima pré-escala usa o novo.';
     for (const [secao, nome] of [['Pronto', 'Serviço do rodízio das equipes'], ['ADM', 'Serviço Operacional']] as const) {
-      const campo = within(within(screen.getByRole('region', { name: secao })).getByRole('group', { name: nome }));
-      expect(campo.getByText('Muda depois da etapa 5 da herança.')).toBeInTheDocument();
-      expect(campo.queryByRole('combobox')).toBeNull();
-      expect(campo.queryByRole('button')).toBeNull();
+      const c = within(within(screen.getByRole('region', { name: secao })).getByRole('group', { name: nome }));
+      expect(await c.findByRole('combobox', { name: `Serviço para ${nome}` })).toBeInTheDocument();
+      expect(c.getByRole('button', { name: 'Trocar' })).toBeInTheDocument();
+      expect(c.getByText(LINHA)).toBeInTheDocument();
     }
-    expect(campo('ADM', 'Serviço Administrativo').queryByText('Muda depois da etapa 5 da herança.')).toBeNull();
+    expect(campo('ADM', 'Serviço Administrativo').queryByText(LINHA)).toBeNull();
+    expect(screen.queryByText('Muda depois da etapa 5 da herança.')).toBeNull();
+  });
+
+  it('o gestor lê os três papéis, sem formulário nem a linha das alocações', async () => {
+    api(GESTOR, PADRAO, extra());
+    await abrirAba();
+    await within(screen.getByRole('region', { name: 'Pronto' })).findByRole('group', { name: 'Serviço do rodízio das equipes' });
+    expect(screen.queryByText(/As alocações já feitas continuam/)).toBeNull();
+    expect(screen.queryByRole('combobox', { name: /^Serviço para / })).toBeNull();
   });
 
   it('o administrador troca por uma lista só de serviços ordinários e ativos; o PUT leva o papel e o serviço', async () => {

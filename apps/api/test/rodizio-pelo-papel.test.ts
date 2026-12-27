@@ -166,3 +166,28 @@ describe('o rodízio herdado de cima', () => {
     expect(pre.previa.avisos.some((a) => a.includes('não tem o serviço Pronto'))).toBe(false);
   });
 });
+
+// 6.310: o rodízio troca na aba Equipes (a rota), e a próxima pré-escala lança as equipes no serviço novo; o que já estava gravado fica no antigo.
+describe('preEscalaUsaORodizioNovo: a troca do serviço do rodízio', () => {
+  it('trocado o rodízio da seção, a pré-escala do mês lança as equipes no serviço novo, e as alocações antigas ficam onde estavam', async () => {
+    await novoServico('rodizioNovo', secao(), 'Rodízio Novo', 'ordinario', [['A', '08:00', '20:00'], ['B', '20:00', '08:00']]);
+    // o papel do rodízio da seção ainda é o Pronto (por nome, dado pelo cenário): a troca vem pela rota, como na aba Equipes
+    const antes = (await api.banco.query<{ id: string; servico_id: string }>('select id, servico_id from alocacao where escala_id = $1', [escala])).rows;
+    expect(antes.length).toBeGreaterThan(0);
+    const r = await api.pedir('admin', 'PUT', `/api/unidades/${secao()}/servicos-dos-papeis`, { papel: 'rodizio', servicoId: servico.rodizioNovo });
+    expect(r.status).toBe(200);
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.pronto, servico.rodizioNovo] })).status).toBe(200);
+    // a equipe do dia 1 sai do que já está no serviço do rodízio: o serviço novo começa com o mês anterior (a Alfa de serviço nos dias 26 e 30), como o Pronto tinha
+    for (const d of [26, 30]) await alocar('ALFA1', 'rodizioNovo', 'A', dia(ANTERIOR, d), secao(), escala, 'manual');
+    const pre = await planejarPreEscala(api.banco, escala, MES, null, secao());
+    const doRodizio = pre.novas.filter((n) => n.escalaId !== null);
+    expect(doRodizio.length).toBeGreaterThan(0);
+    expect(new Set(doRodizio.map((n) => n.servicoId))).toEqual(new Set([servico.rodizioNovo]));
+    // a Escala do mês abre pela escala que tem o rodízio novo, e o Zerar conta o do serviço novo e o do antigo sem erro
+    const lista = (await (await api.pedir('escalante', 'GET', `/api/unidades/${secao()}/escalas?mes=${MES}`)).json()) as { id: string; comRodizio: boolean }[];
+    expect(lista.find((e) => e.id === escala)?.comRodizio).toBe(true);
+    await expect(previaDoZerar(api.banco, escala, secao(), MES)).resolves.toMatchObject({ saem: expect.any(Number) });
+    // as alocações de antes seguem no serviço antigo
+    expect((await api.banco.query<{ id: string; servico_id: string }>('select id, servico_id from alocacao where escala_id = $1 and id = any($2::uuid[])', [escala, antes.map((a) => a.id)])).rows.sort((a, b) => a.id.localeCompare(b.id))).toEqual([...antes].sort((a, b) => a.id.localeCompare(b.id)));
+  });
+});

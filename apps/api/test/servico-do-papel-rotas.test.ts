@@ -96,23 +96,78 @@ describe('PUT /api/unidades/:u/servicos-dos-papeis', () => {
     expect((await servicosDosPapeis(api.banco, api.ids.secao)).administrativo).toBe(sv.gbExpediente);
   });
 
-  it('o Serviço do rodízio e o Serviço Operacional só se leem até a etapa 5: o PUT os recusa, mesmo com um serviço válido, e nada muda', async () => {
-    for (const papel of ['rodizio', 'operacional']) {
-      const r = await trocar('admin', { papel, servicoId: sv.sbEspecial });
-      expect(r.status, papel).toBe(400);
-      expect(((await r.json()) as { erro: string }).erro).toBe('Este papel só muda depois da etapa 5 da herança.');
-    }
-    const antes = await servicosDosPapeis(api.banco, api.ids.secao);
-    expect(antes.operacional).toBe(sv.sbSaldo);
-    expect((await trocar('admin', { papel: 'operacional', servicoId: null })).status).toBe(400);
-    expect(await servicosDosPapeis(api.banco, api.ids.secao)).toEqual(antes);
-  });
-
   it('o papel inválido é 400; a corporação não fica sem o serviço do papel (nulo na raiz é 400)', async () => {
     expect((await trocar('admin', { papel: 'outro', servicoId: sv.sbEspecial })).status).toBe(400);
     const raiz = (await api.banco.query<{ id: string }>('select id from unidade where mae_id is null')).rows[0]!.id;
     const r = await trocar('admin', { papel: 'administrativo', servicoId: null }, raiz);
     expect(r.status).toBe(400);
     expect(((await r.json()) as { erro: string }).erro).toBe('A corporação precisa dizer qual é o serviço deste papel.');
+  });
+});
+
+// 6.310: o rodízio e o Operacional também se trocam na aba Equipes. Tudo na 2ª SB (que herda os três do 2º GB), para não mexer no que os testes de cima leem.
+describe('a troca do rodízio e do Operacional (6.310)', () => {
+  const turnos = async (id: string, letras: string[]) => {
+    for (const letra of letras) await inserir(api.banco, 'turno', { servico_id: id, letra, inicio: letra === 'A' ? '08:00' : '20:00', fim: letra === 'A' ? '20:00' : '08:00' });
+  };
+  let antigo: string;
+  let novo: string;
+  let soA: string;
+  beforeAll(async () => {
+    antigo = await servico(outra, 'Pronto');
+    await turnos(antigo, ['A', 'B']);
+    novo = await servico(outra, 'Plantão do rodízio');
+    await turnos(novo, ['A', 'B']);
+    soA = await servico(outra, 'Só o turno A');
+    await turnos(soA, ['A']);
+  });
+
+  it('trocaORodizio: o administrador troca o rodízio para outro ordinário com A e B (200); depois dá para desativar o antigo (200, a 6.307.3 deixa); nulo volta ao de cima', async () => {
+    expect(await servicosDosPapeis(api.banco, outra).then((p) => p.rodizio)).toBe(antigo);
+    expect(((await api.pedir('admin', 'POST', `/api/servicos/${antigo}/situacao`, { ativo: false })).status)).toBe(409); // ainda é o do papel
+    const r = await trocar('admin', { papel: 'rodizio', servicoId: novo }, outra);
+    expect(r.status).toBe(200);
+    expect(doPapel((await r.json()) as ServicoDoPapelDaUnidade[], 'rodizio')).toMatchObject({ servicoId: novo, servico: 'Plantão do rodízio', propria: true });
+    expect((await servicosDosPapeis(api.banco, outra)).rodizio).toBe(novo);
+    expect((await api.pedir('admin', 'POST', `/api/servicos/${antigo}/situacao`, { ativo: false })).status).toBe(200);
+    // a seção que herda de cima não mudou
+    expect((await servicosDosPapeis(api.banco, api.ids.secao)).rodizio).toBe(sv.gbPronto);
+    const volta = await trocar('admin', { papel: 'rodizio', servicoId: null }, outra);
+    expect(volta.status).toBe(200);
+    expect((await servicosDosPapeis(api.banco, outra)).rodizio).toBe(sv.gbPronto);
+    await api.pedir('admin', 'POST', `/api/servicos/${antigo}/situacao`, { ativo: true });
+    await trocar('admin', { papel: 'rodizio', servicoId: novo }, outra);
+  });
+
+  it('rodizioSemTurnoB: o serviço sem o turno B (ou sem o A) é 400 no campo, com o texto exato, e nada muda', async () => {
+    const r = await trocar('admin', { papel: 'rodizio', servicoId: soA }, outra);
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { campos: Record<string, string> }).campos.servicoId).toBe('O serviço do rodízio precisa ter os turnos A e B.');
+    expect((await servicosDosPapeis(api.banco, outra)).rodizio).toBe(novo);
+  });
+
+  it('trocaOOperacional: o administrador troca o Operacional (200), sem exigir turnos além do que já vale; o PJES continua recusado', async () => {
+    const r = await trocar('admin', { papel: 'operacional', servicoId: soA }, outra);
+    expect(r.status).toBe(200);
+    expect((await servicosDosPapeis(api.banco, outra)).operacional).toBe(soA);
+    expect((await trocar('admin', { papel: 'operacional', servicoId: sv.sbPjes }, outra)).status).toBe(400);
+    expect((await trocar('admin', { papel: 'operacional', servicoId: null }, outra)).status).toBe(200);
+    expect((await servicosDosPapeis(api.banco, outra)).operacional).toBe(sv.gbSaldo);
+  });
+
+  it('mesmoServicoEmDoisPapeis: o serviço que já é um papel da unidade não vira outro: 400 com o texto exato', async () => {
+    const r = await trocar('admin', { papel: 'operacional', servicoId: novo }, outra);
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { campos: Record<string, string> }).campos.servicoId).toBe('Este serviço já é o Serviço do rodízio das equipes desta unidade.');
+    // o do papel herdado também conta: o Pronto do 2º GB, que a 2ª SB herdaria de volta, não vira o Operacional dela
+    const r2 = await trocar('admin', { papel: 'operacional', servicoId: sv.gbExpediente }, outra);
+    expect(((await r2.json()) as { campos: Record<string, string> }).campos.servicoId).toBe('Este serviço já é o Serviço Administrativo desta unidade.');
+    expect((await servicosDosPapeis(api.banco, outra)).operacional).toBe(sv.gbSaldo);
+  });
+
+  it('naoAdministradorNaoTroca: o escalante e o gestor do grupamento continuam com 403 no rodízio e no Operacional', async () => {
+    for (const papel of ['rodizio', 'operacional']) {
+      for (const quem of ['escalante', 'gestorGb'] as const) expect((await trocar(quem, { papel, servicoId: novo }, outra)).status, `${papel} ${quem}`).toBe(403);
+    }
   });
 });

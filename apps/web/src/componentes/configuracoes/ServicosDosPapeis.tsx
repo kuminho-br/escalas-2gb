@@ -8,10 +8,12 @@ import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Label } from '@/componentes/ui/label';
 
+/** Os papéis que o administrador troca (6.310: os três). */
+const TROCAVEIS: PapelDoServico[] = ['rodizio', 'administrativo', 'operacional'];
+/** 6.310: a troca do rodízio e do Operacional não move o que já está gravado; o Administrativo não leva a linha (a pré-escala lança o expediente de novo). */
+const LINHA_DAS_ALOCACOES = 'As alocações já feitas continuam no serviço antigo; a próxima pré-escala usa o novo.';
+const COM_LINHA_DAS_ALOCACOES: PapelDoServico[] = ['rodizio', 'operacional'];
 /** O que cada papel quer dizer, em palavras do escalante, logo abaixo do nome do campo. */
-/** Os papéis que a tela deixa trocar nesta etapa. */
-const TROCAVEIS: PapelDoServico[] = ['administrativo'];
-const MUDA_DEPOIS = 'Muda depois da etapa 5 da herança.';
 const AJUDA: Record<PapelDoServico, string> = {
   rodizio: 'O serviço que as equipes do Pronto tiram em rodízio.',
   administrativo: 'O serviço do expediente de quem é do ADM.',
@@ -21,7 +23,7 @@ const AJUDA: Record<PapelDoServico, string> = {
 /**
  * 6.300: o serviço que cumpre cada papel na unidade, com quem o define ("Definido nesta unidade" ou "Definido por CBMPE"). Todo mundo que vê as equipes vê; só o administrador troca, por uma lista dos serviços
  * ordinários e ativos que a unidade enxerga. A unidade que tem o seu pode voltar ao de cima (a corporação sempre tem o seu). `papeis`: os campos que este grupo de equipes mostra.
- * Só o Serviço Administrativo se troca por ora: o rodízio e o operacional ainda são lidos pelo nome na pré-escala e no motor, e mudam depois da etapa 5 da herança (decisão da PLANEJAMENTO).
+ * Os três se trocam (6.310): desde a 6.307.1 a 6.307.3 todos os leitores usam o papel, e não o nome.
  */
 export function ServicosDosPapeis({ unidadeId, papeis, podeMudar, daRaiz }: { unidadeId: string; papeis: PapelDoServico[]; podeMudar: boolean; daRaiz: boolean }) {
   const dados = useQuery(consultaServicosDosPapeis(unidadeId));
@@ -77,7 +79,6 @@ function Campo({ unidadeId, papel, podeMudar, daRaiz }: { unidadeId: string; pap
       <p className="text-corpo">
         <span className="font-medium">{atual.servico ?? 'Nenhum serviço'}</span> <span className="text-apagado">{definidoPor}</span>
       </p>
-      {!TROCAVEIS.includes(papel) && <p className="text-apoio text-apagado">{MUDA_DEPOIS}</p>}
       {troca && (
         <form onSubmit={trocar} className="flex flex-wrap items-end gap-x-3 gap-y-2">
           <div className="grid gap-1">
@@ -89,6 +90,7 @@ function Campo({ unidadeId, papel, podeMudar, daRaiz }: { unidadeId: string; pap
           </div>
           <Button type="submit" size="sm" disabled={salvando || !valor || valor === atual.servicoId}>Trocar</Button>
           {atual.propria && !daRaiz && <Button type="button" size="sm" variant="secundario" disabled={salvando} onClick={() => void gravar(null)}>Voltar ao de cima</Button>}
+          {COM_LINHA_DAS_ALOCACOES.includes(papel) && <p className="basis-full text-apoio text-apagado">{LINHA_DAS_ALOCACOES}</p>}
         </form>
       )}
       {salvo && <p role="status" className="text-corpo">{salvo}</p>}
