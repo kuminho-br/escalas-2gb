@@ -73,7 +73,7 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
     <span class="sis">Sistema de Escalas · 2º GB</span>
     <h1>Manual do usuário</h1>
     <p>Procure a tarefa pelo módulo em que você está trabalhando. Se você é novo no sistema, comece pelo roteiro do seu tipo de usuário, logo abaixo.</p>
-    <span class="dt">Atualizado em 27/12/2026</span>
+    <span class="dt">Atualizado em 28/12/2026</span>
   </div>
 </header>
 
@@ -722,7 +722,7 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
 
       <div class="passo">
         <h3>A lista</h3>
-        <p>À esquerda, os serviços agrupados por tipo: Ordinário, PJES e Diária. Cada linha mostra a cor, o nome e as letras dos turnos. Um serviço fixo do sistema leva a marca "fixo". O desativado só aparece com <span class="bt">Mostrar desativados</span>, no pé da lista. Clique num serviço para abrir a ficha dele ao lado.</p>
+        <p>À esquerda, os serviços agrupados por tipo: Ordinário, PJES e Diária. Cada linha mostra a cor, o nome e as letras dos turnos. O serviço que cumpre um papel na unidade leva o nome do papel: Serviço do rodízio das equipes, Serviço Administrativo ou Serviço Operacional. O desativado só aparece com <span class="bt">Mostrar desativados</span>, no pé da lista. Clique num serviço para abrir a ficha dele ao lado.</p>
       </div>
 
       <div class="passo">
@@ -733,7 +733,7 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
           <li>Marque <span class="bt">Considera o voluntariado</span> se a escolha do militar deve olhar os horários marcados no voluntariado. A caixa vem desmarcada.</li>
           <li>Clique em <span class="bt">Criar</span>. A ficha do serviço abre, para você incluir os turnos.</li>
         </ol>
-        <p>Para trazer vários serviços de uma vez, use <span class="bt">Importar</span>. O sistema mostra o que vai entrar e não grava nada antes de você conferir.</p>
+        <p>Para trazer vários serviços de uma vez, use <span class="bt">Importar</span>. O sistema mostra o que vai entrar e não grava nada antes de você conferir. O tipo vem da coluna TIPO DE SERVIÇO da planilha, e o serviço novo entra com Quem tira em As duas, com um aviso: confira depois.</p>
       </div>
 
       <div class="passo">
@@ -762,7 +762,8 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
         <h3>Cuidados</h3>
         <ul>
           <li>Prefira <span class="bt">Desativar</span> a apagar: o serviço desativado some da lista e continua nas escalas que já o reúnem. <span class="bt">Reativar</span> o traz de volta.</li>
-          <li>Num serviço fixo do sistema, o nome e o tipo não mudam.</li>
+          <li>O serviço que cumpre um papel na unidade não se desativa (o botão <span class="bt">Desativar</span> não aparece) e precisa ser do tipo Ordinário. O nome de qualquer serviço pode mudar. O papel de cada serviço é escolhido em Configurações da escala, aba Equipes.</li>
+          <li>Por ora, o serviço que está na escala dos oficiais também não se desativa nem muda de tipo.</li>
           <li>O serviço herdado de uma unidade de cima só se lê aqui. A marca diz onde ele foi cadastrado, e só quem cuida daquela unidade o muda.</li>
           <li>Se uma unidade de cima travar este assunto, os botões de criar e importar somem e um aviso no alto explica por quê.</li>
         </ul>
