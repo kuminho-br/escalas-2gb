@@ -34,9 +34,11 @@ describe('o botão de ajuda e a janela flutuante (6.91)', () => {
     await userEvent.click(await botao('cotas'));
     const janela = await screen.findByRole('dialog', { name: 'Ajuda: Cotas' });
     expect(within(janela).getByRole('heading', { name: 'Ajuda: Cotas' })).toBeInTheDocument();
-    const corpo = within(janela).getByText(/Cada cota é o total de um serviço no mês\./);
-    expect(corpo).toHaveClass('whitespace-pre-line');
-    expect(corpo.textContent).toContain('1. Escolha o mês.');
+    expect(within(janela).getByText('Cada cota é o total de um serviço no mês.').tagName).toBe('P');
+    // 6.309: as linhas "1." e "2." viram uma lista numerada de verdade
+    const lista = within(janela).getByRole('list');
+    expect(lista.tagName).toBe('OL');
+    expect(within(lista).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Escolha o mês.', 'Adicione a cota.']);
     await userEvent.click(screen.getByRole('button', { name: 'Ajuda: Cotas' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ajuda: Cotas' })).toBeNull());
   });
@@ -73,6 +75,19 @@ describe('o botão de ajuda e a janela flutuante (6.91)', () => {
     await userEvent.click(await botao('cotas'));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Ajuda: Cotas' })).getByRole('button', { name: 'Fechar' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ajuda: Cotas' })).toBeNull());
+  });
+
+  it('a janela mostra lista com traço e negrito, e nada mais (6.309)', async () => {
+    simularApi(base([...AJUDA.filter((t) => t.chave !== 'cotas'), texto('cotas', { texto: 'Passos:\n- **Escolha** o mês.\n- Adicione a cota.\n\n# não é título e [x](http://a.b) não é link' })]));
+    abrir('/cotas');
+    await userEvent.click(await botao('cotas'));
+    const janela = await screen.findByRole('dialog', { name: 'Ajuda: Cotas' });
+    const lista = within(janela).getByRole('list');
+    expect(lista.tagName).toBe('UL');
+    expect(within(lista).getAllByRole('listitem')).toHaveLength(2);
+    expect(janela.querySelector('li strong')!.textContent).toBe('Escolha');
+    expect(janela.querySelector('h1, h3, a')).toBeNull();
+    expect(janela).toHaveTextContent('# não é título e [x](http://a.b) não é link');
   });
 
   it('texto com tags aparece como texto, nunca como marcação', async () => {

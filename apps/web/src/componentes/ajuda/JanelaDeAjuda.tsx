@@ -4,10 +4,11 @@ import type { ChaveDeAjuda } from 'contratos';
 import { useEffect, useRef } from 'react';
 import { consultaAjuda } from '@/api/ajuda';
 import { Button } from '@/componentes/ui/button';
+import { TextoDeAjuda } from './TextoDeAjuda';
 
 /**
  * A janela flutuante da ajuda (6.91): um painel fixo no canto de baixo à direita, com o título "Ajuda: {nome}", o texto e "Fechar". Não é modal: sem fundo escurecido, sem prender o foco, e a tela
- * atrás continua usável. O texto é simples e vai como texto (`whitespace-pre-line`), nunca como marcação. Esc a fecha só quando o foco está dentro dela. No celular ocupa a largura da tela menos a
+ * atrás continua usável. O texto é simples: listas numeradas, listas com traço e `**negrito**` viram elementos (`TextoDeAjuda`, 6.309); HTML e o resto do Markdown aparecem como texto, nunca como marcação. Esc a fecha só quando o foco está dentro dela. No celular ocupa a largura da tela menos a
  * margem, com no máximo 60% da altura e rolagem própria.
  */
 export function JanelaDeAjuda({ chave, aoFechar }: { chave: ChaveDeAjuda; aoFechar: () => void }) {
@@ -38,7 +39,9 @@ export function JanelaDeAjuda({ chave, aoFechar }: { chave: ChaveDeAjuda; aoFech
         <h2 id="titulo-da-ajuda" className="font-cond text-nome leading-tight font-semibold">{`Ajuda: ${texto.rotulo}`}</h2>
         <Button type="button" size="sm" variant="secundario" className="shrink-0 max-md:h-11" onClick={aoFechar}>Fechar</Button>
       </div>
-      <div className="text-corpo whitespace-pre-line">{texto.texto}</div>
+      <div className="text-corpo">
+        <TextoDeAjuda texto={texto.texto} />
+      </div>
     </div>
   );
 }

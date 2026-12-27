@@ -9,7 +9,7 @@ import { fixarHoje } from './relogio-fixo';
 // 6.91, Tarefa 3: a ajuda própria das funções (lote, permutas e pré-escala): o botão só aparece com a função ligada, e cada um abre o texto da própria função. Dados fictícios.
 fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
 
-const texto = (chave: ChaveDeAjuda): TextoDeAjuda => ({ chave, rotulo: ROTULO_DA_AJUDA[chave], texto: `Texto próprio de ${ROTULO_DA_AJUDA[chave]}.`, origem: 'inicial', deQuem: null });
+const texto = (chave: ChaveDeAjuda): TextoDeAjuda => ({ chave, rotulo: ROTULO_DA_AJUDA[chave], texto: `Texto próprio de ${ROTULO_DA_AJUDA[chave]}.${chave === 'pre-escala' ? '\n\n1. Primeiro passo.\n2. Segundo **passo**.' : ''}`, origem: 'inicial', deQuem: null });
 const AJUDA = CHAVES_DE_AJUDA.map(texto);
 const MES = '2026-12';
 const GRADE: GradeDoMes = { mes: MES, dias: Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 1).padStart(2, '0')}`, diaDaSemana: (2 + i) % 7, feriado: null })), grupos: [{ chave: 'eq', nome: 'Alfa', linhas: [] }] };
@@ -121,7 +121,10 @@ describe('a ajuda da pré-escala (6.91)', () => {
     await userEvent.click(within(d).getByRole('button', { name: 'Ajuda: Pré-escala' }));
     const bloco = await within(d).findByRole('region', { name: 'Ajuda: Pré-escala' });
     expect(bloco).toHaveTextContent('Texto próprio de Pré-escala.');
-    expect(bloco).toHaveClass('whitespace-pre-line');
+    // 6.309: o quadro também mostra a lista numerada e o negrito, e mantém o papel de região
+    expect(within(bloco).getByRole('list').tagName).toBe('OL');
+    expect(within(bloco).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Primeiro passo.', 'Segundo passo.']);
+    expect(bloco.querySelector('li strong')!.textContent).toBe('passo');
     // a janela flutuante (que ficaria inerte atrás do diálogo modal) não abre
     expect(janela('pre-escala')).toBeNull();
     // clicar de novo fecha o bloco
