@@ -101,6 +101,15 @@ describe('o texto da ajuda com listas e negrito (6.309)', () => {
     }
   });
 
+  it('negritoNaoAtravessa: um ** com espaço antes não junta dois negritos; o **Grade** fica em negrito e nada some', () => {
+    const c = mostrar('**Cotas ** e **Grade**');
+    expect([...c.querySelectorAll('strong')].map((s) => s.textContent)).toEqual(['Grade']);
+    expect(c.textContent).toBe('**Cotas ** e Grade');
+    const outro = mostrar('um **dois e **três**');
+    expect([...outro.querySelectorAll('strong')].map((s) => s.textContent)).toEqual(['três']);
+    expect(outro.textContent).toBe('um **dois e três');
+  });
+
   it('dois negritos na mesma linha, e um negrito colado na pontuação', () => {
     const c = mostrar('**um** e **dois**.');
     expect([...c.querySelectorAll('strong')].map((s) => s.textContent)).toEqual(['um', 'dois']);
