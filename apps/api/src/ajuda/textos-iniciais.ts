@@ -1,6 +1,6 @@
 // Os textos iniciais da ajuda (6.91): o que a tela mostra enquanto nenhuma unidade tiver escrito o seu. Ficam todos aqui, num lugar só, para o usuário rever.
 // São um rascunho, escrito a partir de docs/negocio (glossário, processo do mês e regras) e de docs/decisoes.md; o da Grade geral segue as etapas do processo do mês, e a VALIDAÇÃO e o usuário
-// conferem antes do piloto. Texto simples: linhas em branco separam parágrafos, e cada linha começando com "1.", "2." ou "- " é um item. Nada de HTML nem de Markdown (nada de sinais de menor ou maior).
+// conferem antes do piloto. Valem as listas ("1.", "2." ou "- " no começo da linha) e o **negrito** (6.309): linhas em branco separam parágrafos. HTML e o resto do Markdown (títulos, links, itálico) continuam proibidos: nada de sinais de menor ou maior.
 import type { ChaveDeAjuda } from 'contratos';
 
 const FIM = 'Este texto pode ser mudado em Configurações da escala.';
@@ -8,7 +8,7 @@ const FIM = 'Este texto pode ser mudado em Configurações da escala.';
 export const TEXTOS_INICIAIS: Record<ChaveDeAjuda, string> = {
   grade: `A Grade geral mostra todo o efetivo da unidade no mês, em equipes, com um dia por coluna. Clique num dia de um militar para ver como ele está e pôr ou tirar serviço.
 
-Para produzir a escala do mês, na ordem do processo do mês:
+Para produzir a escala do mês, uma ordem que funciona:
 1. Os militares marcam o voluntariado em Meu voluntariado, de hoje até o fim do mês seguinte.
 2. Confira a meta de ativação das guarnições, no Efetivo do dia.
 3. Cadastre as cotas do mês, na tela Cotas.
@@ -80,8 +80,8 @@ ${FIM}`,
   militares: `Os Militares mostram quem é da unidade, com busca por nome ou matrícula e filtros de equipe e jornada.
 
 - Clique num militar para abrir a ficha da escala.
-- A seção edita só as Habilitações (o quadro de motoristas e a CNH). O resto da ficha vem do Pecúlio, e aqui só se vê.
-- Os afastamentos aparecem na ficha: quem está afastado no dia não é escalado.
+- A seção edita as Habilitações (o quadro de motoristas e a CNH) e os afastamentos. O resto da ficha vem do Pecúlio, e aqui só se vê.
+- Lançar um afastamento tira o militar dos serviços daqueles dias: a ficha mostra antes quais saem.
 - O atributo "voluntário PJES" também vem do cadastro. Sem ele, o militar não é escalado em nenhum serviço do tipo PJES.
 - Na aba "De outras unidades", quem escala traz militares de outras unidades para a escala e tira. Eles aparecem na Grade, em "Externos".
 
@@ -92,7 +92,7 @@ ${FIM}`,
   turnos: `Em Turnos ficam os serviços e os turnos de cada um.
 
 - Serviço é de onde vem a hora: Pronto, Saldo, JES, Expediente, diárias e outros que a unidade cadastrar. Cada um tem um tipo (ordinário, PJES ou diária) e uma cor.
-- Cada serviço tem turnos (A, B e C), com início e fim. O turno que passa da meia-noite termina no dia seguinte.
+- Cada serviço tem turnos (A, B e C), com início e fim. O turno que passa da meia-noite termina no dia seguinte e conta no dia em que começa; no dia seguinte ele aparece como continuação.
 - PJES e diária usam cota; o ordinário (como o Pronto) não usa. O voluntariado vale no serviço com a opção "Considera o voluntariado" ligada, na ficha dele.
 - O Saldo pode tirar o militar do ADM do expediente.
 - Os serviços fixos do sistema (Pronto, Saldo, Expediente e JES) não mudam de nome nem de tipo.
@@ -139,6 +139,7 @@ ${FIM}`,
 2. "Registrar permuta": clique no serviço que sai e, depois, no do colega. Escreva o motivo.
 3. O gestor registra e autoriza, ou só registra. O escalante registra e envia ao gestor. A Grade só muda depois de autorizada.
 4. O militar também pode pedir pela Minha escala e acompanhar em Minhas permutas.
+5. No painel da permuta, "Exportar .docx" baixa o termo da permuta para assinar.
 
 O gestor pode desfazer: os dois serviços voltam aos donos. Para desligar o modo, clique em "Permutas" de novo.
 

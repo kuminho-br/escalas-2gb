@@ -43,6 +43,41 @@ describe('os textos iniciais da ajuda', () => {
     expect(t).not.toMatch(/\bmeta\b/i);
   });
 
+  // 6.309 (itens 102 e 104 do pool da VALIDAÇÃO, decididos em 27/12/2026): as frases revistas da Grade, dos Militares, de Turnos e das Permutas
+  describe('os textos revistos na 6.309', () => {
+    it('a ajuda da Grade diz "uma ordem que funciona", e os 9 passos ficam', () => {
+      const t = TEXTOS_INICIAIS.grade;
+      expect(t).toContain('Para produzir a escala do mês, uma ordem que funciona:');
+      expect(t).not.toContain('na ordem do processo do mês');
+      for (let n = 1; n <= 9; n++) expect(t, `passo ${n}`).toContain(`\n${n}. `);
+      expect(t).not.toContain('\n10. ');
+    });
+
+    it('a ajuda dos Militares diz que a seção edita as Habilitações e os afastamentos, e que lançar afastamento mostra antes quem sai', () => {
+      const t = TEXTOS_INICIAIS.militares;
+      expect(t).toContain('- A seção edita as Habilitações (o quadro de motoristas e a CNH) e os afastamentos. O resto da ficha vem do Pecúlio, e aqui só se vê.');
+      expect(t).toContain('- Lançar um afastamento tira o militar dos serviços daqueles dias: a ficha mostra antes quais saem.');
+      expect(t).not.toContain('A seção edita só as Habilitações');
+      expect(t).not.toContain('Os afastamentos aparecem na ficha');
+    });
+
+    it('a ajuda de Turnos diz que o turno da meia-noite conta no dia em que começa e aparece como continuação no seguinte', () => {
+      const t = TEXTOS_INICIAIS.turnos;
+      expect(t).toContain('O turno que passa da meia-noite termina no dia seguinte e conta no dia em que começa; no dia seguinte ele aparece como continuação.');
+      expect(t).not.toMatch(/termina no dia seguinte\.(\s|$)/);
+    });
+
+    it('a ajuda das Permutas ganha o passo 5, "Exportar .docx", depois do passo 4', () => {
+      const t = TEXTOS_INICIAIS.permutas;
+      const passo4 = t.indexOf('\n4. O militar também pode pedir');
+      const passo5 = t.indexOf('\n5. No painel da permuta, "Exportar .docx" baixa o termo da permuta para assinar.');
+      expect(passo4).toBeGreaterThan(0);
+      expect(passo5).toBeGreaterThan(passo4);
+      // o passo 5 fica colado ao 4, antes do parágrafo do gestor
+      expect(t.indexOf('O gestor pode desfazer')).toBeGreaterThan(passo5);
+    });
+  });
+
   it('nenhum texto passa de 1200 caracteres (e todos cabem no limite do banco)', () => {
     for (const chave of CHAVES_DE_AJUDA) {
       expect(TEXTOS_INICIAIS[chave].length, chave).toBeLessThanOrEqual(1200);
@@ -50,12 +85,12 @@ describe('os textos iniciais da ajuda', () => {
     }
   });
 
-  it('nenhum texto tem marcação (sinais de menor ou maior), nem Markdown de título, negrito ou link', () => {
+  it('nenhum texto tem marcação (sinais de menor ou maior), nem Markdown de título ou link; o negrito com ** vale (6.309)', () => {
     for (const chave of CHAVES_DE_AJUDA) {
       const t = TEXTOS_INICIAIS[chave];
       expect(t, chave).not.toMatch(/[<>]/);
       expect(t, chave).not.toMatch(/^#{1,6} /m);
-      expect(t, chave).not.toMatch(/\*\*|__|\]\(/);
+      expect(t, chave).not.toMatch(/__|\]\(/);
     }
   });
 
