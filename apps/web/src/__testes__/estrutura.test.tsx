@@ -344,6 +344,30 @@ describe('mover para… (6.25)', () => {
   });
 });
 
+describe('mover para onde o nome se repete (6.306.2)', () => {
+  it('a recusa mostra a frase e, com vários nomes, a lista de quem repete: o nome, o cadastro e as duas unidades; a janela continua aberta', async () => {
+    const erro = 'Não dá para mover: 2 nomes já existem na nova linha da árvore. Troque os nomes antes de mover.';
+    const nomesRepetidos = [
+      { cadastro: 'servico', nome: 'PE Seguro', unidadeDeBaixo: 'DA', unidadeDeCima: 'DivOp' },
+      { cadastro: 'equipe', nome: 'Plantão', unidadeDeBaixo: '3ª SB', unidadeDeCima: '2º GB' },
+    ];
+    comEstrutura({ 'GET /api/unidades/u-da/efeito-de-mover': { status: 200, corpo: EFEITO }, 'PATCH /api/unidades/u-da': { status: 409, corpo: { erro, campos: { maeId: erro }, nomesRepetidos } } });
+    abrir('/estrutura');
+    await abrirMenu('DA');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Mover para…' }));
+    const janela = await screen.findByRole('dialog');
+    await userEvent.click(within(janela).getByRole('treeitem', { name: /^DivOp/ }));
+    await within(janela).findByLabelText('O que muda');
+    await userEvent.click(within(janela).getByRole('button', { name: 'Mover' }));
+    expect(await within(janela).findByText(erro)).toBeInTheDocument();
+    const lista = within(janela).getByRole('list', { name: 'Nomes que se repetem' });
+    expect(within(lista).getAllByRole('listitem').map((l) => l.textContent)).toEqual([
+      'PE Seguro (serviço): DA e DivOp',
+      'Plantão (equipe): 3ª SB e 2º GB',
+    ]);
+  });
+});
+
 describe('erros que a API aponta num campo sem campo na janela (revisão final)', () => {
   it('mover para onde já existe a sigla mostra o aviso na janela, que continua aberta', async () => {
     const aviso = 'Já existe DA abaixo de DivOp.';

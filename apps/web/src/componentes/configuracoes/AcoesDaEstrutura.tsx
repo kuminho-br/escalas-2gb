@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { HerancaDaUnidade, NoDaArvore, PessoaNoEfeito, TipoDeUnidadeComUso } from 'contratos';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { alterarUnidade, consultaEfeitoDeMover, criarUnidade, excluirUnidade, extinguirUnidade } from '@/api/estrutura';
-import { camposDe, mensagemDe } from '@/api/cliente';
+import { camposDe, ErroApi, mensagemDe } from '@/api/cliente';
 import { nomeDoPapel } from '@/lib/papeis';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { Campo } from '@/componentes/Campo';
@@ -150,6 +150,9 @@ export function Lista({ titulo, itens }: { titulo: string; itens: string[] }) {
   );
 }
 
+type NomeRepetidoAoMover = { cadastro: 'servico' | 'escala' | 'guarnicao' | 'funcao' | 'equipe'; nome: string; unidadeDeBaixo: string; unidadeDeCima: string };
+const NOME_DO_CADASTRO: Record<NomeRepetidoAoMover['cadastro'], string> = { servico: 'serviço', escala: 'escala', guarnicao: 'guarnição', funcao: 'função', equipe: 'equipe' };
+
 /** As unidades de uma árvore, em linha, cada uma com a unidade de cima: de onde sai a árvore de destino de um "mover". */
 function achatar(no: NoDaArvore, maeId: string | null = null): { no: NoDaArvore; maeId: string | null }[] {
   return [{ no, maeId }, ...no.filhas.flatMap((f) => achatar(f, no.id))];
@@ -171,6 +174,8 @@ export function MoverUnidade({ no, arvore, aoFechar }: Comum & { arvore: NoDaArv
   const { erro, limpar, registrar } = useErros();
   const { salvando, travar } = useTrava();
   const [destino, setDestino] = useState('');
+  // 6.306.2: os nomes que se repetem na nova linha, quando a API recusa o mover por isso
+  const [repetidos, setRepetidos] = useState<NomeRepetidoAoMover[]>([]);
   const proprias = dentroDe(no);
   // os destinos são as unidades que a pessoa edita, fora a própria unidade e as de baixo; o resto da árvore só dá lugar a elas (passagem)
   const foraDaPropria = achatar(arvore).filter((x) => !proprias.has(x.no.id)).map((x) => ({ id: x.no.id, sigla: x.no.sigla, maeId: x.maeId, podeEditar: x.no.podeEditar }));
@@ -178,12 +183,14 @@ export function MoverUnidade({ no, arvore, aoFechar }: Comum & { arvore: NoDaArv
   const efeito = useQuery({ ...consultaEfeitoDeMover(no.id, destino), enabled: destino !== '' });
   const mover = travar(async () => {
     limpar();
+    setRepetidos([]);
     try {
       await alterarUnidade(no.id, { maeId: destino });
       atualizar();
       aoFechar();
     } catch (e) {
       registrar(e);
+      setRepetidos(e instanceof ErroApi && e.status === 409 ? ((e.corpo as { nomesRepetidos?: NomeRepetidoAoMover[] } | undefined)?.nomesRepetidos ?? []) : []);
     }
   });
   const e = efeito.data;
@@ -213,6 +220,11 @@ export function MoverUnidade({ no, arvore, aoFechar }: Comum & { arvore: NoDaArv
           </div>
         )}
         <Erro texto={erro} />
+        {repetidos.length > 1 && (
+          <ul aria-label="Nomes que se repetem" className="grid gap-0.5 text-sm text-muted-foreground">
+            {repetidos.map((r) => <li key={`${r.cadastro}|${r.nome}|${r.unidadeDeBaixo}`}>{`${r.nome} (${NOME_DO_CADASTRO[r.cadastro]}): ${r.unidadeDeBaixo} e ${r.unidadeDeCima}`}</li>)}
+          </ul>
+        )}
         <DialogFooter>
           <Button type="button" variant="discreto" onClick={aoFechar}>Cancelar</Button>
           <Button type="submit" disabled={salvando || !e}>Mover</Button>

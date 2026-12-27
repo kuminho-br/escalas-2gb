@@ -62,6 +62,48 @@ export async function conferirMovimento(c: Consulta, usuarioId: string, un: Unid
   return feito(destino);
 }
 
+/** Os cadastros com nome único na linha da árvore (a migração 0130), na ordem em que a conferência os trava, lista e conta. */
+const CADASTROS_COM_NOME_NA_LINHA = ['servico', 'escala', 'guarnicao', 'funcao', 'equipe'] as const;
+const LISTA_DOS_NOMES_REPETIDOS = 20;
+export type NomeRepetidoAoMover = { cadastro: (typeof CADASTROS_COM_NOME_NA_LINHA)[number]; nome: string; unidadeDeBaixo: string; unidadeDeCima: string };
+
+/** O texto da recusa do mover por nome repetido: um nome conta qual é; vários, quantos. */
+export function msgNomesRepetidosAoMover(total: number, primeiro: NomeRepetidoAoMover | undefined): string {
+  if (total === 1 && primeiro) {
+    const cadastro = { servico: 'serviço', escala: 'escala', guarnicao: 'guarnição', funcao: 'função', equipe: 'equipe' }[primeiro.cadastro];
+    return `Não dá para mover: "${primeiro.nome}" (${cadastro}) de ${primeiro.unidadeDeBaixo} já existe em ${primeiro.unidadeDeCima}. Troque o nome antes de mover.`;
+  }
+  return `Não dá para mover: ${total} nomes já existem na nova linha da árvore. Troque os nomes antes de mover.`;
+}
+
+/**
+ * 6.306.2: mover a unidade muda a linha de toda a subárvore dela sem tocar nos itens, e a 0130 só confere ao criar, renomear e trocar a dona do item. Aqui, cada item da unidade ou de uma de baixo (serviço, escala,
+ * guarnição, função, equipe) é comparado com os da nova linha de cima (o destino e as acima dele), por `lower(btrim(nome))`, como a 0130; desativados e guardados contam. Uma consulta só para os cinco cadastros;
+ * `itens` traz até 20, na ordem de cadastro e nome, e `total` conta todos. Os advisory locks são os da 0130 (a mesma chave e a mesma ordem), para o item criado ao mesmo tempo no destino esperar o mover.
+ */
+export async function nomesRepetidosAoMover(c: Consulta, unidadeId: string, destinoId: string): Promise<{ total: number; itens: NomeRepetidoAoMover[] }> {
+  for (const tabela of CADASTROS_COM_NOME_NA_LINHA) await c.query("select pg_advisory_xact_lock(hashtext('nome_unico_' || $1::text))", [tabela]);
+  const todos = CADASTROS_COM_NOME_NA_LINHA.map((t, i) => `select ${i + 1} as ordem, '${t}'::text as cadastro, id, nome, unidade_id from ${t}`).join(' union all ');
+  const { rows } = await c.query<NomeRepetidoAoMover & { total: number }>(
+    `with todos as (${todos}),
+          movida as (select caminho from unidade where id = $1),
+          destino as (select caminho from unidade where id = $2)
+     select b.cadastro, b.nome, ub.sigla as "unidadeDeBaixo", uc.sigla as "unidadeDeCima", (count(*) over ())::int as total
+       from todos b
+       join unidade ub on ub.id = b.unidade_id and ub.caminho <@ (select caminho from movida)
+       cross join lateral (
+         select c.unidade_id from todos c join unidade u2 on u2.id = c.unidade_id
+          where c.cadastro = b.cadastro and u2.caminho @> (select caminho from destino) and lower(btrim(c.nome)) = lower(btrim(b.nome))
+          order by u2.caminho limit 1
+       ) m
+       join unidade uc on uc.id = m.unidade_id
+      order by b.ordem, b.nome, b.id
+      limit ${LISTA_DOS_NOMES_REPETIDOS}`,
+    [unidadeId, destinoId],
+  );
+  return { total: rows[0]?.total ?? 0, itens: rows.map(({ total: _total, ...item }) => item) };
+}
+
 /** Cria a unidade debaixo de `d.maeId`: nível de gestão nela, a de cima em vigor, o tipo que existe e a sigla que não se repete entre irmãs. Devolve o id. */
 export async function criarUnidade(c: Consulta, usuarioId: string, hoje: string, d: NovaUnidade): Promise<Resultado<string>> {
   const recusa = await recusaDePapel(c, usuarioId, d.maeId, GESTAO, hoje);
@@ -100,6 +142,14 @@ export async function alterarUnidade(c: Consulta, usuarioId: string, hoje: strin
     await c.query('select 1 from unidade where id = $1 for update', [maeEfetiva]);
     const repetida = (muda || d.sigla !== undefined) && (await avisoDeSiglaRepetida(c, maeEfetiva, d.sigla ?? atual.sigla, un.id, hoje));
     if (repetida) return falha(409, repetida, { campos: { sigla: repetida } });
+  }
+  // 6.306.2: mover muda a linha da árvore da unidade e das de baixo: o nome de serviço, escala, guarnição, função e equipe não pode repetir na nova linha (renomear só a sigla não confere nada)
+  if (muda) {
+    const repetidos = await nomesRepetidosAoMover(c, un.id, maeId!);
+    if (repetidos.total) {
+      const erro = msgNomesRepetidosAoMover(repetidos.total, repetidos.itens[0]);
+      return falha(409, erro, { campos: { maeId: erro }, nomesRepetidos: repetidos.itens });
+    }
   }
   // só o que o pedido manda é gravado: o lugar (`mae_id`) só muda quando o pedido é de mover
   await c.query(
