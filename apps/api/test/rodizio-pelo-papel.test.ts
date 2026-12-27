@@ -154,3 +154,17 @@ describe('o JES dos oficiais achado pelo tipo', () => {
     expect(depois.saldo?.id).toBe(servico.saldoOficiais);
   });
 });
+
+describe('o rodízio herdado de cima', () => {
+  it('a seção que só tem a escala ligada ao Pronto do grupamento também o acha pelo papel (a lista de escalas e a pré-escala)', async () => {
+    // o Pronto do 2º GB assume o papel no grupamento (o gatilho da 0128); a seção nova não tem serviço próprio e herda o papel
+    await novoServico('gbPronto', api.ids.gb, 'Pronto', 'ordinario', [['A', '08:00', '20:00'], ['B', '20:00', '08:00']]);
+    const sbh = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '8ª SB', nome: '8ª SB de teste', mae_id: api.ids.gb, desde: '2026-11-01' });
+    const esc = (await (await api.pedir('admin', 'POST', `/api/unidades/${sbh}/escalas`, { nome: 'Ordinário' })).json()).id as string;
+    expect((await api.pedir('admin', 'PUT', `/api/escalas/${esc}/servicos`, { servicoIds: [servico.gbPronto] })).status).toBe(200);
+    const lista = (await (await api.pedir('admin', 'GET', `/api/unidades/${sbh}/escalas?mes=${MES}`)).json()) as { id: string; comRodizio: boolean }[];
+    expect(lista.find((e) => e.id === esc)?.comRodizio).toBe(true);
+    const pre = await planejarPreEscala(api.banco, esc, MES, null, sbh);
+    expect(pre.previa.avisos.some((a) => a.includes('não tem o serviço Pronto'))).toBe(false);
+  });
+});
