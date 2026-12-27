@@ -1,6 +1,6 @@
 // A adaptação (6.98.6): a unidade de baixo grava a sua CÓPIA de um serviço, de uma guarnição ou de uma escala de cima, ligada à origem e válida a partir de um mês. Nenhum id já gravado muda: a
 // troca é só na leitura (o encobrimento, em `heranca.ts`, e as funções do banco da 0067). Desfazer segue a mesma regra: a cópia deixa de valer de um mês em diante; se ainda não começou, é apagada.
-import { DesfazerAdaptacao, Id, mesParaData, mesPorExtenso, NovaAdaptacao, somarMeses, tipoDoServicoFixo, type NaFicha } from 'contratos';
+import { DesfazerAdaptacao, Id, mesParaData, mesPorExtenso, NovaAdaptacao, somarMeses, type NaFicha } from 'contratos';
 import { normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, ehAdministrador, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -188,8 +188,6 @@ export function rotasAdaptacao(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
         if (!emVigor) return c.json({ erro: `Esta guarnição não tem versão em vigor em ${mesPorExtenso(desde)}.` }, 400);
       }
       const daOrigem = (await dep.banco.query<{ nome: string }>(`select nome from ${tipo} where id = $1`, [id])).rows[0]!.nome;
-      // 6.306: o serviço fixo é reconhecido pelo nome e a cópia dele ficaria com outro; até a 6.307.3 tirar o fixo, não se adapta
-      if (tipo === 'servico' && tipoDoServicoFixo(daOrigem)) return c.json({ erro: `O serviço "${daOrigem}" é fixo e não pode ser adaptado.` }, 409);
       // 6.306: o nome é único na linha da árvore, e a origem está sempre nela: sem nome no corpo, a cópia leva o da origem mais o rótulo da lotação da unidade ("Ordinário 1ª SB / 2º GB")
       const rotulo = (await rotuloDaLotacao(dep.banco, [unidadeId], hojeRecife())).get(unidadeId);
       const nome = corpo.dados.nome ?? (rotulo ? `${daOrigem} ${rotulo}` : daOrigem);

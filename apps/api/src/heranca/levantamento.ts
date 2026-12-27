@@ -74,7 +74,7 @@ export async function levantarHeranca(c: Consulta, esquema = 'public'): Promise<
               (select count(*) from alocacao a where a.servico_id = s.id)::int as alocacoes,
               (select count(distinct es.escala_id) from escala_servico es where es.servico_id = s.id)::int as escalas
          from servico s join unidade u on u.id = s.unidade_id
-        where s.fixo and u.mae_id is not null
+        where exists (select 1 from servico_do_papel p where p.servico_id = s.id) and u.mae_id is not null
         order by u.caminho, lower(btrim(s.nome)), btrim(s.nome) collate "C", s.id`,
     )
   ).rows;
@@ -86,7 +86,7 @@ export async function levantarHeranca(c: Consulta, esquema = 'public'): Promise<
          from turno t join servico s on s.id = t.servico_id
          left join lateral (
            select rt.inicio, rt.fim from servico rs join unidade ru on ru.id = rs.unidade_id and ru.mae_id is null join turno rt on rt.servico_id = rs.id and rt.letra = t.letra
-            where rs.fixo and lower(btrim(rs.nome)) = lower(btrim(s.nome)) order by rs.id limit 1
+            where exists (select 1 from servico_do_papel rp where rp.servico_id = rs.id) and lower(btrim(rs.nome)) = lower(btrim(s.nome)) order by rs.id limit 1
          ) r on true
         where t.servico_id = any($1::uuid[]) order by t.servico_id, t.letra`,
       [copiasBrutas.map((x) => x.id)],

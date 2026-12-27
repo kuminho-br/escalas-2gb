@@ -238,10 +238,10 @@ describe('importação de serviços, turnos e escalas', () => {
     expect(previa.problemas).toContainEqual({ aba: 'GUARNIÇÕES POR ESCALA', linha: 3, mensagem: 'Escala Inexistente não cadastrada', solucao: 'Confira a aba ESCALAS.' });
   });
 
-  it('tipo de serviço desconhecido avisa, e vale o que o nome ou o sistema dizem', async () => {
+  it('tipo de serviço desconhecido avisa, e num serviço novo vale Ordinário, seja qual for o nome (6.307.3)', async () => {
     const previa = await importar({ t: [...TURNOS, ['Saldo', 'A', '08:00', '20:00', 12, 'XYZ', ''], ['Operação Nova', 'A', '08:00', '20:00', 12, 'XYZ', '']] });
     expect(previa.avisos).toContain('Serviço Saldo: TIPO DE SERVIÇO "XYZ" não reconhecido; vale Ordinário.');
-    expect(previa.avisos).toContain('Serviço Operação Nova: TIPO DE SERVIÇO "XYZ" não reconhecido; vale Diária.');
+    expect(previa.avisos).toContain('Serviço Operação Nova: TIPO DE SERVIÇO "XYZ" não reconhecido; vale Ordinário.');
   });
 
   it('faixa que não existe vira problema', async () => {
@@ -365,29 +365,35 @@ describe('serviço com cotas', () => {
   });
 });
 
-describe('serviço fixo', () => {
-  it('mudar o tipo de um fixo pela planilha vira problema na linha, e o serviço fica como está', async () => {
+describe('o nome não decide o serviço (6.307.3)', () => {
+  it('o tipo de um serviço que já existe muda pela coluna TIPO DE SERVIÇO como o de qualquer outro (o JES não é mais fixo); a planilha antiga, igual ao cadastro, não muda nada', async () => {
     await importar({}, true);
-    const jesOrdinario = TURNOS.map((t) => (t[0] === 'JES' ? ['JES', 'A', '08:00', '20:00', 12, 'Ordinário', ''] : t));
+    const igual = await importar({});
+    expect(igual.alterados).toEqual([]);
+    expect(igual.problemas).toEqual([]);
+    const jesOrdinario = TURNOS.map((t) => (t[0] === 'JES' ? ['JES', 'A', '08:00', '20:00', 12, 'Ordinário', 'PJES'] : t));
     const previa = await importar({ t: jesOrdinario });
-    expect(previa.problemas).toContainEqual({
-      aba: 'TURNOS', linha: 4, mensagem: 'JES: o serviço é fixo e o tipo não muda', solucao: 'Deixe o TIPO DE SERVIÇO de JES como PJES (ou em branco).',
-    });
+    expect(previa.problemas).toEqual([]);
+    expect(previa.alterados).toContainEqual({ chave: 'Serviço JES', descricao: 'JES', mudancas: ['Tipo: de PJES para Ordinário'] });
     await importar({ t: jesOrdinario }, true);
+    expect((await servico('JES')).tipo).toBe('ordinario');
+    await importar({}, true); // a planilha de partida devolve o JES a PJES
     expect((await servico('JES')).tipo).toBe('pjes');
   });
 
-  it('um serviço novo com nome fixo e tipo errado também vira problema, em vez de falhar na gravação', async () => {
-    const previa = await importar({ t: [...TURNOS, ['Saldo', 'A', '08:00', '20:00', 12, 'Diária', '']] });
-    expect(previa.problemas).toContainEqual({
-      aba: 'TURNOS', linha: 8, mensagem: 'Saldo: o serviço é fixo e o tipo não muda', solucao: 'Deixe o TIPO DE SERVIÇO de Saldo como Ordinário (ou em branco).',
-    });
+  it('o nome não decide o tipo (6.307.3): um serviço novo com o nome Saldo e a coluna dizendo Diária entra como Diária, sem problema', async () => {
+    const previa = await importar({ t: [...TURNOS, ['Saldo', 'A', '08:00', '20:00', 12, 'Diária', '']] }, true);
+    expect(previa.problemas).toEqual([]);
+    expect((await servico('Saldo')).tipo).toBe('diaria');
   });
 
-  it('um serviço novo com nome fixo e sem tipo entra com o tipo do fixo, sem aviso de "entrou como diária"', async () => {
-    const previa = await importar({ t: [...TURNOS, ['Saldo', 'A', '08:00', '20:00', 12, '', '']] }, true);
-    expect(previa.avisos.filter((a: string) => a.includes('Saldo'))).toEqual([]);
-    expect((await servico('Saldo')).tipo).toBe('ordinario');
+  it('um serviço novo sem tipo entra como Ordinário, com o aviso de conferir o tipo e o de "As duas" (o serviço de nome Saldo, o já existente, não muda)', async () => {
+    const previa = await importar({ t: [...TURNOS, ['Saldo', 'A', '08:00', '20:00', 12, '', ''], ['Reforço de Saldo', 'A', '08:00', '20:00', 12, '', '']] }, true);
+    expect(previa.avisos.filter((a: string) => a.includes('Saldo'))).toEqual([
+      'Confira o tipo do serviço Reforço de Saldo: entrou como ordinário.',
+      'Serviço Reforço de Saldo: entra como "As duas" em quem tira; ajuste no cadastro se for só do Pronto ou só do Adm.',
+    ]);
+    expect((await servico('Reforço de Saldo')).tipo).toBe('ordinario');
   });
 });
 

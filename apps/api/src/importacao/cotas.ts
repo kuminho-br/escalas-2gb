@@ -6,6 +6,8 @@ import { coluna, lerMes } from './planilha.ts';
 import type { ColunaModelo, Importador } from './tipos.ts';
 import { chaveDaCotaSql } from '../cadastros/chave-da-cota.ts';
 import { lerContaDasCotas } from '../cadastros/cota-do-servico.ts';
+import { candidatos, encobrir } from '../cadastros/heranca.ts';
+import type { Consulta } from '../banco/banco.ts';
 
 const ABA = 'COTAS';
 const MAX_QUANTIDADE = 10000;
@@ -32,6 +34,9 @@ const jaTemOutra = (outra: { servico: string; dona: string }, nova: { servico: s
   solucao,
 });
 
+/** Os serviços de cima que a unidade enxerga, pela regra das listas (6.98.5): são os que a tela Cotas oferece ao lado dos da própria unidade (6.218; desde a 6.307.3 pelo que desce, e não pelo "fixo" do nome). */
+const servicosDeCima = async (tx: Consulta, unidadeId: string): Promise<string[]> => encobrir(await candidatos(tx, 'servico', unidadeId)).filter((i) => i.herdadoDe !== null).map((i) => i.id);
+
 const pega = (cel: string[], i: number) => (i < 0 ? '' : (cel[i] ?? '').trim());
 
 export const importadorCotas: Importador<Plano> = {
@@ -40,13 +45,13 @@ export const importadorCotas: Importador<Plano> = {
   modelo: {
     abas: [{ nome: ABA, colunas: Object.values(COLUNAS) }],
     async valores({ tx, unidadeId }) {
-      // os da unidade e os fixos das unidades de cima (o JES da DInter/1 vale para a 2ª SB, 6.218); com o mesmo nome, o mais próximo
+      // os da unidade e os que descem das unidades de cima (o JES da DInter/1 vale para a 2ª SB, 6.218); com o mesmo nome, o mais próximo
       const { rows } = await tx.query<{ nome: string; tipo: string; operacao: string | null }>(
         `select distinct on (lower(btrim(nome))) nome, tipo, operacao from (
            select s.nome, s.tipo, s.operacao, nlevel(d.caminho) as fundo from servico s join unidade d on d.id = s.unidade_id join unidade u on u.id = $1
-            where s.tipo <> 'ordinario' and s.ativo and (s.unidade_id = $1 or (s.fixo and d.caminho @> u.caminho))
+            where s.tipo <> 'ordinario' and s.ativo and (s.unidade_id = $1 or s.id = any($2::uuid[]))
          ) x order by lower(btrim(nome)), fundo desc`,
-        [unidadeId],
+        [unidadeId, await servicosDeCima(tx, unidadeId)],
       );
       rows.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
       return [
@@ -75,13 +80,13 @@ export const importadorCotas: Importador<Plano> = {
     if (problemas.length) return vazio;
 
     const sigla = (await tx.query<{ sigla: string }>('select sigla from unidade where id = $1', [unidadeId])).rows[0]!.sigla;
-    // os serviços da unidade e os fixos das unidades de cima (6.218, a mesma regra da tela Cotas): o fixo de uma unidade fora da cadeia nunca entra. Do mais próximo ao mais distante: com o mesmo
+    // os serviços da unidade e os que descem das unidades de cima (6.218, a mesma regra da tela Cotas): o de uma unidade fora da cadeia nunca entra. Do mais próximo ao mais distante: com o mesmo
     // nome, vale o da unidade (ou o da de baixo mais perto).
     const servicos = (
-      await tx.query<{ id: string; nome: string; tipo: string; operacao: string | null; ativo: boolean; fixo: boolean; proprio: boolean; dona: string }>(
-        `select s.id, s.nome, s.tipo, s.operacao, s.ativo, s.fixo, (s.unidade_id = $1) as proprio, d.sigla as dona from servico s join unidade d on d.id = s.unidade_id join unidade u on u.id = $1
-          where s.unidade_id = $1 or (s.fixo and d.caminho @> u.caminho) order by nlevel(d.caminho) desc, s.nome`,
-        [unidadeId],
+      await tx.query<{ id: string; nome: string; tipo: string; operacao: string | null; ativo: boolean; proprio: boolean; dona: string }>(
+        `select s.id, s.nome, s.tipo, s.operacao, s.ativo, (s.unidade_id = $1) as proprio, d.sigla as dona from servico s join unidade d on d.id = s.unidade_id
+          where s.unidade_id = $1 or s.id = any($2::uuid[]) order by nlevel(d.caminho) desc, s.nome`,
+        [unidadeId, await servicosDeCima(tx, unidadeId)],
       )
     ).rows;
     // as escalas e os serviços delas: a operação do protótipo era o nome da escala
@@ -105,7 +110,7 @@ export const importadorCotas: Importador<Plano> = {
       }
       if (!operacao) return { problema: { mensagem: 'Cota sem serviço nem operação', solucao: 'Preencha a coluna SERVIÇO (ou OPERAÇÃO).' } };
       const alvo = normalizar(operacao);
-      // o fixo de uma unidade de cima só casa pelo nome (a operação é um atributo dos serviços da própria unidade; hoje só a diária a tem, e os fixos são pjes ou ordinários, então é uma guarda para o dia em que um fixo a tiver)
+      // o serviço que desce de uma unidade de cima só casa pelo nome (a operação é um atributo dos serviços da própria unidade)
       const candidatos = servicos.filter((x) => (x.proprio && normalizar(x.operacao) === alvo) || normalizar(x.nome) === alvo);
       if (candidatos.length === 1) return { servico: candidatos[0]! };
       if (candidatos.length > 1) {
@@ -115,7 +120,7 @@ export const importadorCotas: Importador<Plano> = {
       if (escala) {
         const r = servicoDaOperacao(escala, [{ servico: '' }]);
         if ('problema' in r) return { problema: { mensagem: r.problema, solucao: 'Corrija a linha na planilha e importe de novo.' } };
-        // o serviço da escala pode ser um que a tela só oferece de cima (não fixo): a linha é recusada como a de um serviço que não está na lista, e a planilha segue
+        // o serviço da escala pode ser um que a tela não oferece (de uma unidade fora da cadeia): a linha é recusada como a de um serviço que não está na lista, e a planilha segue
         const daEscala = servicos.find((x) => x.nome === r.servico);
         if (!daEscala) return { problema: { mensagem: `Serviço ${r.servico} não cadastrado`, solucao: 'Cadastre o serviço na tela de Turnos (ou importe as abas TURNOS e ESCALAS) e importe de novo.' } };
         return { servico: daEscala };

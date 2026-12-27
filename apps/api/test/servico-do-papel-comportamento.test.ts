@@ -35,11 +35,9 @@ const novaEscala = async (unidade: string, servicos: string[]) => {
   expect((await api.pedir('admin', 'PUT', `/api/escalas/${id}/servicos`, { servicoIds: servicos.map((n) => s[n]!.id) })).status).toBe(200);
   return id;
 };
-/** Renomeia pelo banco: o gatilho dos fixos proíbe renomear o Expediente pela API (some na etapa 5). */
+/** Renomeia pelo banco. */
 const renomear = async (ids: string[], nome: string) => {
-  await api.banco.query('alter table servico disable trigger servico_fixo');
   await api.banco.query('update servico set nome = $2 where id = any($1::uuid[])', [ids, nome]);
-  await api.banco.query('alter table servico enable trigger servico_fixo');
 };
 
 // as leituras, na forma que se compara

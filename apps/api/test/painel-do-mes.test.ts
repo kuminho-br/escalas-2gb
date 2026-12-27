@@ -126,18 +126,14 @@ describe('o Painel do mês', () => {
   it('6.307.2: os serviços saem na ordem em que a escala os tem (o Pronto, depois o JES, depois a diária), e não pelo nome', async () => {
     const nomes = async () => (await ler()).servicos.map((s) => s.nome).slice(0, 3);
     expect(await nomes()).toEqual(['Pronto', 'JES', 'Bioma']);
-    // o Pronto e o JES renomeados seguem a mesma ordem (o gatilho dos fixos proíbe renomear pela API; some na 6.307.3)
-    await api.banco.query('alter table servico disable trigger servico_fixo');
+    // o Pronto e o JES renomeados seguem a mesma ordem
     await api.banco.query("update servico set nome = 'Zeta' where id = $1", [servico.Pronto!.id]);
     await api.banco.query("update servico set nome = 'Alfa' where id = $1", [servico.JES!.id]);
-    await api.banco.query('alter table servico enable trigger servico_fixo');
     try {
       expect(await nomes()).toEqual(['Zeta', 'Alfa', 'Bioma']);
     } finally {
-      await api.banco.query('alter table servico disable trigger servico_fixo');
       await api.banco.query("update servico set nome = 'Pronto' where id = $1", [servico.Pronto!.id]);
       await api.banco.query("update servico set nome = 'JES' where id = $1", [servico.JES!.id]);
-      await api.banco.query('alter table servico enable trigger servico_fixo');
     }
   });
 
@@ -175,9 +171,7 @@ describe('o Painel do mês', () => {
   it('6.300: o expediente do painel é o Serviço Administrativo, e não o nome: renomeado, segue marcado e sem hora na conta', async () => {
     const id = (await api.banco.query<{ id: string }>("select id from servico where nome = 'Expediente'")).rows[0]!.id;
     const renomear = async (nome: string) => {
-      await api.banco.query('alter table servico disable trigger servico_fixo');
       await api.banco.query('update servico set nome = $2 where id = $1', [id, nome]);
-      await api.banco.query('alter table servico enable trigger servico_fixo');
     };
     await renomear('Expediente Adm');
     try {

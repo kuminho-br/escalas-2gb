@@ -37,11 +37,12 @@ const matriculaDaCarga = (n: number) => `100${String(n).padStart(3, '0')}-${n % 
  */
 export const MILITARES_DA_CARGA: { matricula: string; nomeGuerra: string }[] = NOMES.map((nomeGuerra, i) => ({ matricula: matriculaDaCarga(i + 1), nomeGuerra }));
 
-const SERVICOS: { nome: string; quemTira?: 'pronto' | 'adm'; tipo: string; operacao: string | null; voluntariado?: true; cor: string; turnos: [string, string, string][] }[] = [
-  { nome: 'Pronto', quemTira: 'pronto', tipo: 'ordinario', operacao: null, cor: '#2F8F5B', turnos: [['A', '08:00', '20:00'], ['B', '20:00', '08:00']] },
-  { nome: 'Expediente', quemTira: 'adm', tipo: 'ordinario', operacao: null, cor: '#8A94A1', turnos: [['A', '08:00', '16:00']] },
+/** `papel`: o serviço cumpre o papel na seção (6.300); `semEscala` e `tiraDoExpediente`: as marcas do cadastro (desde a 6.307.3 nenhuma regra do banco as põe pelo nome). */
+const SERVICOS: { nome: string; quemTira?: 'pronto' | 'adm'; papel?: 'rodizio' | 'administrativo' | 'operacional'; semEscala?: true; tiraDoExpediente?: true; tipo: string; operacao: string | null; voluntariado?: true; cor: string; turnos: [string, string, string][] }[] = [
+  { nome: 'Pronto', quemTira: 'pronto', papel: 'rodizio', tipo: 'ordinario', operacao: null, cor: '#2F8F5B', turnos: [['A', '08:00', '20:00'], ['B', '20:00', '08:00']] },
+  { nome: 'Expediente', quemTira: 'adm', papel: 'administrativo', semEscala: true, tipo: 'ordinario', operacao: null, cor: '#8A94A1', turnos: [['A', '08:00', '16:00']] },
   { nome: 'JES', tipo: 'pjes', operacao: null, voluntariado: true, cor: '#6E56A8', turnos: [['A', '08:00', '20:00'], ['B', '20:00', '08:00']] },
-  { nome: 'Saldo', quemTira: 'adm', tipo: 'ordinario', operacao: null, cor: '#2B7BB9', turnos: [['A', '08:00', '20:00'], ['B', '20:00', '08:00']] },
+  { nome: 'Saldo', quemTira: 'adm', papel: 'operacional', tiraDoExpediente: true, tipo: 'ordinario', operacao: null, cor: '#2B7BB9', turnos: [['A', '08:00', '20:00'], ['B', '20:00', '08:00']] },
   { nome: 'Bioma', tipo: 'diaria', operacao: 'Guardiões do Bioma', voluntariado: true, cor: '#C08A1E', turnos: [['A', '00:00', '08:00'], ['B', '08:00', '16:00'], ['C', '16:00', '00:00']] },
   { nome: 'PE Seguro', tipo: 'diaria', operacao: 'PE Seguro', voluntariado: true, cor: '#3C5F9C', turnos: [['A', '00:00', '08:00'], ['B', '08:00', '16:00'], ['C', '16:00', '00:00']] },
   { nome: 'Defensoria', tipo: 'pjes', operacao: null, voluntariado: true, cor: '#8C4A7A', turnos: [['A', '07:00', '19:00']] },
@@ -117,9 +118,11 @@ export async function cargaExemploEm(tx: Consulta, mes: string, opcoes: { deTest
   for (const s of SERVICOS) {
     const servico = await id(
       tx,
-      'insert into servico (unidade_id, nome, tipo, operacao, cor, considera_voluntariado, quem_tira) values ($1, $2, $3, $4, $5, $6, $7) returning id',
-      [secao, s.nome, s.tipo, s.operacao, s.cor, s.voluntariado ?? false, s.quemTira ?? 'ambas'],
+      'insert into servico (unidade_id, nome, tipo, operacao, cor, considera_voluntariado, quem_tira, sem_escala, tira_do_expediente) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id',
+      [secao, s.nome, s.tipo, s.operacao, s.cor, s.voluntariado ?? false, s.quemTira ?? 'ambas', s.semEscala ?? false, s.tiraDoExpediente ?? false],
     );
+    // o papel na seção, se ela ainda não tem quem o cumpra (a corporação pode ter o seu e a seção herdar)
+    if (s.papel) await tx.query('insert into servico_do_papel (unidade_id, papel, servico_id) values ($1, $2, $3) on conflict (unidade_id, papel) do nothing', [secao, s.papel, servico]);
     for (const [letra, inicio, fim] of s.turnos) {
       await tx.query('insert into turno (servico_id, letra, inicio, fim) values ($1, $2, $3, $4)', [servico, letra, inicio, fim]);
     }

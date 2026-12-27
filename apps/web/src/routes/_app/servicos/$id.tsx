@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { MSG_SO_ORDINARIO_SEM_ESCALA, NOME_DE_QUEM_TIRA, QuemTira, TipoServico, type Servico } from 'contratos';
+import { MSG_SO_ORDINARIO_SEM_ESCALA, NOME_DE_QUEM_TIRA, NOME_DO_PAPEL, QuemTira, TipoServico, type Servico } from 'contratos';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaEscalas } from '@/api/escalas';
@@ -39,7 +39,7 @@ function Ficha() {
   if (error) return <p role="alert" className="p-4 text-alerta">{mensagemDe(error)}</p>;
   return (
     <ProvedorDePendencias>
-      <FichaPainel titulo={s.nome} voltarPara="/servicos" etiqueta={s.ativo ? undefined : 'desativado'} resumo={resumoDoServico(s)} aviso={<><AvisoDeHerdado sigla={s.herdadoDe} /><AvisosDaAdaptacao tipo="servicos" id={s.id} ficha={s} herdadoDe={s.herdadoDe} /></>} acoes={<>{s.fixo || travado || s.herdadoDe ? null : <Situacao key={`s-${s.id}`} s={s} />}<AcoesDoItem tipo="servicos" id={s.id} nome={s.nome} nomeFixo={s.fixo} ficha={s} herdadoDe={s.herdadoDe} /></>}>
+      <FichaPainel titulo={s.nome} voltarPara="/servicos" etiqueta={s.ativo ? undefined : 'desativado'} resumo={resumoDoServico(s)} aviso={<><AvisoDeHerdado sigla={s.herdadoDe} /><AvisosDaAdaptacao tipo="servicos" id={s.id} ficha={s} herdadoDe={s.herdadoDe} /></>} acoes={<>{s.papeis?.length || travado || s.herdadoDe ? null : <Situacao key={`s-${s.id}`} s={s} />}<AcoesDoItem tipo="servicos" id={s.id} nome={s.nome} ficha={s} herdadoDe={s.herdadoDe} /></>}>
         {/* só o id entra na key: outra gravação (ex.: importação) recarrega os campos sem perder a edição pendente */}
         <AreaTravada assunto="servicos" unidadeId={eu.unidade.id} herdadoDe={s.herdadoDe}>
         <Identificacao key={`i-${s.id}`} s={s} />
@@ -81,6 +81,8 @@ function Situacao({ s }: { s: Servico }) {
 
 function Identificacao({ s }: { s: Servico }) {
   const queryClient = useQueryClient();
+  /** 6.307.3: o papel que o serviço cumpre (o que o protege no lugar do nome): não se desativa e precisa ser ordinário */
+  const papel = s.papeis?.[0] ?? null;
   const [nome, setNome] = useState(s.nome);
   const [tipo, setTipo] = useState<TipoServico>(s.tipo);
   const [operacao, setOperacao] = useState(s.operacao ?? '');
@@ -133,15 +135,15 @@ function Identificacao({ s }: { s: Servico }) {
   return (
     <Secao titulo="Identificação">
       <form onSubmit={(e) => { e.preventDefault(); void salvar(); }} className="grid gap-3">
-        {s.fixo && <p className="text-sm text-apagado">Serviço fixo do sistema: o nome e o tipo não mudam.</p>}
+        {papel && <p className="text-sm text-apagado">É o {NOME_DO_PAPEL[papel]} desta unidade: não se desativa e precisa ser do tipo Ordinário.</p>}
         <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
           <div className="grid gap-1.5">
             <Label htmlFor="sv-nome">Nome</Label>
-            <Input id="sv-nome" value={nome} onChange={(e) => setNome(e.target.value)} required disabled={s.fixo} />
+            <Input id="sv-nome" value={nome} onChange={(e) => setNome(e.target.value)} required />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="sv-tipo">Tipo</Label>
-            <Selecao id="sv-tipo" value={tipo} onChange={(e) => setTipo(TipoServico.parse(e.target.value))} disabled={s.fixo}>
+            <Selecao id="sv-tipo" value={tipo} onChange={(e) => setTipo(TipoServico.parse(e.target.value))} disabled={!!papel}>
               {TipoServico.options.map((t) => <option key={t} value={t}>{NOME_TIPO[t]}</option>)}
             </Selecao>
           </div>

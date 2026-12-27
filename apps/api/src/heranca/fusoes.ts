@@ -67,6 +67,7 @@ function lerJunta(bruta: unknown, erro: (m: string) => Error): NonNullable<Decis
   });
 }
 
+/** `fixo`: o serviço cumpre um papel (6.307.3: o "fixo" é o do papel, e não mais o de certo nome) */
 type Item = { id: string; unidadeId: string; nome: string; chave: string; caminho: string; nivel: number; nasceu: string; fixo: boolean };
 const chaveDe = (nome: string) => nome.trim().toLowerCase();
 /** `a` é a mesma unidade de `b` ou está acima dela. */
@@ -96,7 +97,7 @@ export async function planejarFusoes(c: Consulta, decisoes: Decisoes): Promise<P
     const { rows } = await c.query<{ id: string; unidade_id: string; nome: string; caminho: string; nivel: number; nasceu: string; fixo: boolean }>(
       `select t.id, t.unidade_id, btrim(t.nome) as nome, u.caminho::text as caminho, nlevel(u.caminho)::int as nivel,
               coalesce((select min(a.em) from auditoria a where a.tabela = $1 and a.registro_id = t.id::text and a.acao = 'insert')::text, '') as nasceu,
-              ${cad === 'servico' ? 't.fixo' : 'false'} as fixo
+              ${cad === 'servico' ? 'exists (select 1 from servico_do_papel p where p.servico_id = t.id)' : 'false'} as fixo
          from ${cad} t join unidade u on u.id = t.unidade_id order by u.caminho, t.id`,
       [cad],
     );

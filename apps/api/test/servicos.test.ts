@@ -1,6 +1,6 @@
 import type { Servico } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { inserir } from './banco-teste.ts';
+import { desligarOCenarioAntigo, inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 let api: ApiDeTeste;
@@ -20,6 +20,7 @@ async function turno(servicoId: string, letra: string, inicio: string, fim: stri
 
 beforeAll(async () => {
   api = await montarApi();
+  await desligarOCenarioAntigo(api.banco); // 6.307.3: o nome não marca nem dá papel; o que se prova aqui é a API de verdade
   terceiraSecao = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '3ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id; // o nome é único na linha (6.306): o Saldo deste teste fica fora da linha da 1ª SB
   outraSecao = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id; // a 2ª SB da carga base (a sigla não se repete entre irmãs)
 });
@@ -186,60 +187,6 @@ describe('turno com militares escalados', () => {
   });
 });
 
-describe('serviços fixos', () => {
-  let pronto: Servico;
-  beforeAll(async () => {
-    pronto = await criar('Pronto');
-  });
-
-  it('a leitura diz quem é fixo', async () => {
-    const bioma = await criar('Bioma Fixo Teste', { tipo: 'diaria' });
-    const lista: Servico[] = await (await api.pedir('escalante', 'GET', `${secao()}/servicos`)).json();
-    expect(lista.find((x) => x.id === pronto.id)?.fixo).toBe(true);
-    expect(lista.find((x) => x.id === bioma.id)?.fixo).toBe(false);
-    expect(((await (await api.pedir('escalante', 'GET', `/api/servicos/${pronto.id}`)).json()) as Servico).fixo).toBe(true);
-  });
-
-  it('mudar o nome (até só a caixa) ou o tipo de um fixo é 409 legível', async () => {
-    const nome = await api.pedir('escalante', 'PATCH', `/api/servicos/${pronto.id}`, dados('PRONTO'));
-    expect(nome.status).toBe(409);
-    expect((await nome.json()).erro).toBe('O serviço "Pronto" é fixo: o nome e o tipo não mudam.');
-    const tipo = await api.pedir('escalante', 'PATCH', `/api/servicos/${pronto.id}`, dados('Pronto', { tipo: 'diaria' }));
-    expect(tipo.status).toBe(409);
-    expect((await tipo.json()).erro).toBe('O serviço "Pronto" é fixo: o nome e o tipo não mudam.');
-  });
-
-  it('mudar só a cor e o rótulo de um fixo é 200', async () => {
-    const r = await api.pedir('escalante', 'PATCH', `/api/servicos/${pronto.id}`, dados('Pronto', { cor: '#123456', rotuloImpressao: 'PRONTO' }));
-    expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ cor: '#123456', rotuloImpressao: 'PRONTO', fixo: true });
-  });
-
-  it('os turnos de um fixo podem ser criados, editados e removidos', async () => {
-    const criado: Servico = await (await turno(pronto.id, 'A', '08:00', '20:00')).json();
-    const t = criado.turnos[0]!;
-    expect((await api.pedir('escalante', 'PATCH', `/api/turnos/${t.id}`, { letra: 'A', inicio: '07:00', fim: '19:00' })).status).toBe(200);
-    expect((await api.pedir('escalante', 'DELETE', `/api/turnos/${t.id}`)).status).toBe(200);
-  });
-
-  it('desativar um fixo é 409 legível, e reativar é permitido', async () => {
-    const r = await api.pedir('escalante', 'POST', `/api/servicos/${pronto.id}/situacao`, { ativo: false });
-    expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe('O serviço "Pronto" é fixo e não pode ser desativado.');
-    expect((await api.pedir('escalante', 'POST', `/api/servicos/${pronto.id}/situacao`, { ativo: true })).status).toBe(200);
-  });
-
-  it('criar ou editar um nome fixo com o tipo errado é 409 legível', async () => {
-    const r = await api.pedir('escalante', 'POST', `${secao()}/servicos`, dados('jes'));
-    expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe('O serviço "jes" é fixo e precisa ser do tipo PJES.');
-    const outro = await criar('Virando Saldo');
-    const p = await api.pedir('escalante', 'PATCH', `/api/servicos/${outro.id}`, dados('Saldo', { tipo: 'diaria' }));
-    expect(p.status).toBe(409);
-    expect((await p.json()).erro).toBe('O serviço "Saldo" é fixo e precisa ser do tipo Ordinário.');
-  });
-});
-
 describe('a opção "Considera o voluntariado" (6.174)', () => {
   it('o serviço novo nasce desligado, para qualquer tipo; com a opção no corpo, nasce ligado; a leitura devolve', async () => {
     for (const tipo of ['ordinario', 'pjes', 'diaria']) expect((await criar(`Sem opção ${tipo}`, { tipo })).consideraVoluntariado).toBe(false);
@@ -269,7 +216,7 @@ describe('a opção "Considera o voluntariado" (6.174)', () => {
     expect(((await (await api.pedir('escalante', 'GET', `/api/servicos/${s.id}`)).json()) as Servico).consideraVoluntariado).toBe(true);
   });
 
-  it('o serviço fixo também escolhe: o Saldo (ordinário), numa seção irmã, liga a opção, e o nome e o tipo seguem fixos', async () => {
+  it('o serviço que usa o nome Saldo também escolhe: numa seção irmã, liga a opção, e o nome é livre (6.307.3: só o papel protege)', async () => {
     const criado = await api.pedir('admin', 'POST', `/api/unidades/${terceiraSecao}/servicos`, dados('Saldo'));
     expect(criado.status).toBe(201);
     const saldo = (await criado.json()) as Servico;
@@ -277,7 +224,7 @@ describe('a opção "Considera o voluntariado" (6.174)', () => {
     const r = await api.pedir('admin', 'PATCH', `/api/servicos/${saldo.id}`, dados('Saldo', { consideraVoluntariado: true }));
     expect(r.status).toBe(200);
     expect(((await r.json()) as Servico).consideraVoluntariado).toBe(true);
-    expect((await api.pedir('admin', 'PATCH', `/api/servicos/${saldo.id}`, dados('Outro nome', { consideraVoluntariado: false }))).status).toBe(409);
+    expect((await api.pedir('admin', 'PATCH', `/api/servicos/${saldo.id}`, dados('Outro nome', { consideraVoluntariado: false }))).status).toBe(200);
   });
 });
 
@@ -300,20 +247,16 @@ describe('a opção "Pode tirar o militar do Adm do expediente" (6.37)', () => {
     expect(((await r.json()) as Servico).tiraDoExpediente).toBe(true);
   });
 
-  it('o Saldo vem ligado (o criado agora e o que já existia antes da migração); o JES e o Pronto, desligados', async () => {
+  it('o nome não decide a opção (6.307.3): o serviço novo, com nome de Saldo, JES ou Expediente, nasce desligado, e o cadastro a liga e a desliga', async () => {
     const saldo = await criar('Saldo');
-    expect(saldo.tiraDoExpediente).toBe(true);
+    expect(saldo.tiraDoExpediente).toBe(false);
     expect((await criar('JES', { tipo: 'pjes' })).tiraDoExpediente).toBe(false);
     expect((await criar('Expediente')).tiraDoExpediente).toBe(false);
-    // dá para desligar pelo cadastro, e o PATCH seguinte (que não mexe no nome) não religa
+    const liga = await api.pedir('escalante', 'PATCH', `/api/servicos/${saldo.id}`, dados('Saldo', { tiraDoExpediente: true }));
+    expect(((await liga.json()) as Servico).tiraDoExpediente).toBe(true);
+    // o PATCH seguinte (que não mexe na opção) não a muda
     const desliga = await api.pedir('escalante', 'PATCH', `/api/servicos/${saldo.id}`, dados('Saldo', { tiraDoExpediente: false }));
     expect(((await desliga.json()) as Servico).tiraDoExpediente).toBe(false);
-  });
-
-  it('o Saldo de outra seção, criado direto no banco (importação, carga), também nasce ligado', async () => {
-    const id = await inserir(api.banco, 'servico', { unidade_id: outraSecao, nome: 'Saldo', tipo: 'ordinario', cor: '#2B7BB9' });
-    const { rows } = await api.banco.query<{ tira_do_expediente: boolean }>('select tira_do_expediente from servico where id = $1', [id]);
-    expect(rows[0]!.tira_do_expediente).toBe(true);
   });
 });
 
@@ -347,18 +290,18 @@ describe('a marca "Não usa escala nem guarnição" (6.106)', () => {
     expect(((await r.json()) as Servico).semEscala).toBe(true);
   });
 
-  it('o Expediente nasce marcado, e a marca dele não sai', async () => {
-    const lista: Servico[] = await (await api.pedir('escalante', 'GET', `${secao()}/servicos`)).json();
-    const expediente = lista.find((x) => x.nome === 'Expediente') ?? (await criar('Expediente'));
-    expect(expediente.semEscala).toBe(true);
+  it('o Serviço Administrativo (o Expediente) não perde a marca: ela vale pelo papel, e o nome não importa (6.307.3)', async () => {
+    // o serviço do papel administrativo da seção, com o nome que tiver: o cadastro o marca, e o papel o prende à marca
+    const expediente = await criar('Plantão do Adm', { semEscala: true });
+    await api.banco.query("insert into servico_do_papel (unidade_id, papel, servico_id) values ($1, 'administrativo', $2) on conflict (unidade_id, papel) do update set servico_id = excluded.servico_id", [api.ids.secao, expediente.id]);
     const r = await marcar(expediente, false);
     expect(r.status).toBe(400);
     expect((await r.json()).erro).toBe('O Expediente não usa escala: a marca não sai.');
     // o resto do cadastro dele continua editável
     expect((await marcar(expediente, true)).status).toBe(200);
-    // e o criado direto no banco (importação, carga, espelho) também nasce marcado
-    const id = await inserir(api.banco, 'servico', { unidade_id: outraSecao, nome: 'Expediente', tipo: 'ordinario', cor: '#8A94A1' });
-    expect((await api.banco.query<{ sem_escala: boolean }>('select sem_escala from servico where id = $1', [id])).rows[0]!.sem_escala).toBe(true);
+    // sem o papel, a marca sai
+    await api.banco.query("delete from servico_do_papel where unidade_id = $1 and papel = 'administrativo'", [api.ids.secao]);
+    expect((await marcar(expediente, false)).status).toBe(200);
   });
 
   // Review Focus 2: a marca vale para o que se lança depois

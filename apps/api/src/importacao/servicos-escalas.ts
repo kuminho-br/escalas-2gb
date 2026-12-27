@@ -7,9 +7,7 @@ import {
   COR_PADRAO_SERVICO,
   mesPorExtenso,
   MSG_SO_ORDINARIO_SEM_ESCALA,
-  quemTiraPeloNome,
   textoFaixa,
-  tipoDoServicoFixo,
   tituloPadraoEscala,
   type ItemPrevia,
   type LetraTurno,
@@ -255,19 +253,6 @@ export const importadorServicosEscalas: Importador<Plano> = {
         continue;
       }
       const doTexto = s.tipoTexto ? TIPO_POR_TERMO[normalizar(s.tipoTexto)] : undefined;
-      const doNome = TIPO_POR_TERMO[normalizar(s.nome)];
-      // serviço fixo: o tipo é o dele, e pedir outro é problema na linha (o banco recusaria na gravação)
-      const tipoFixo = tipoDoServicoFixo(s.nome);
-      if (tipoFixo && doTexto && doTexto !== tipoFixo) {
-        const linhasDoFixo = [...s.turnos.values()].map((t) => t.linha);
-        problemas.push({
-          aba: ABA_T,
-          linha: linhasDoFixo.length ? Math.min(...linhasDoFixo) : 1,
-          mensagem: `${ex?.nome ?? s.nome}: o serviço é fixo e o tipo não muda`,
-          solucao: `Deixe o TIPO DE SERVIÇO de ${ex?.nome ?? s.nome} como ${NOME_TIPO[tipoFixo]} (ou em branco).`,
-        });
-        continue;
-      }
       const rotulo = s.origem && normalizar(s.origem) !== chave ? s.origem : null;
       const turnos: TurnoPlano[] = [];
       const mudancas: string[] = [];
@@ -292,9 +277,11 @@ export const importadorServicosEscalas: Importador<Plano> = {
           problemas.push({ aba: ABA_T, linha: s.linha, mensagem: textoDoNomeNaLinha(naLinha), solucao: 'Troque o nome na coluna SERVIÇO por um que não exista na mesma linha da árvore.' });
           continue;
         }
-        const tipo = doTexto ?? tipoFixo ?? doNome ?? 'diaria';
+        // 6.307.3: o tipo vem só da coluna TIPO DE SERVIÇO (o nome não decide); coluna vazia, num serviço novo, vale Ordinário, com o aviso
+        const tipo = doTexto ?? 'ordinario';
         if (s.tipoTexto && !doTexto) avisos.push(`Serviço ${s.nome}: TIPO DE SERVIÇO "${s.tipoTexto}" não reconhecido; vale ${NOME_TIPO[tipo]}.`);
-        else if (!doTexto && !doNome) avisos.push(`Confira o tipo do serviço ${s.nome}: entrou como diária.`);
+        else if (!doTexto) avisos.push(`Confira o tipo do serviço ${s.nome}: entrou como ordinário.`);
+        avisos.push(`Serviço ${s.nome}: entra como "As duas" em quem tira; ajuste no cadastro se for só do Pronto ou só do Adm.`);
         const letrasTxt = [...s.turnos.keys()].sort((a, b) => LETRAS.indexOf(a) - LETRAS.indexOf(b)).join(', ');
         novos.push({ chave: `Serviço ${s.nome}`, descricao: letrasTxt ? `${s.nome} (turnos ${letrasTxt})` : s.nome });
         plano.servicos.push({ chave, nome: s.nome, existenteId: null, tipo, rotulo, cor: corDoNome(s.nome), mudarDados: false, turnos });
@@ -707,7 +694,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
       let id = s.existenteId;
       if (!id) {
         id = (
-          await tx.query<{ id: string }>('insert into servico (unidade_id, nome, tipo, rotulo_impressao, cor, quem_tira) values ($1, $2, $3, $4, $5, $6) returning id', [unidadeId, s.nome, s.tipo, s.rotulo, s.cor, quemTiraPeloNome(s.nome)])
+          await tx.query<{ id: string }>('insert into servico (unidade_id, nome, tipo, rotulo_impressao, cor, quem_tira) values ($1, $2, $3, $4, $5, $6) returning id', [unidadeId, s.nome, s.tipo, s.rotulo, s.cor, 'ambas'])
         ).rows[0]!.id;
         servicoId.set(s.chave, id);
       } else if (s.mudarDados) {

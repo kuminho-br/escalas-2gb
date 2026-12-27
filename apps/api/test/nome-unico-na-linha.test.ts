@@ -176,12 +176,11 @@ describe('a adaptação tem nome próprio (6.306)', () => {
     expect(((await r.json()) as { erro: string }).erro).toBe(textoDaRecusa('Escala Adaptada', await nomeDaUnidade(api.ids.gb)));
   });
 
-  it('adaptarFixoRecusa: o serviço fixo não se adapta (a 6.307.3 tira o fixo)', async () => {
-    const fixo = await idDe(await CADASTROS[0]!.criar(api.ids.gb, 'Saldo'));
-    for (const corpo of [{}, { nome: 'Saldo da SB' }]) {
-      const r = await adaptar(fixo, 'servicos', corpo);
-      expect([r.status, ((await r.json()) as { erro: string }).erro]).toEqual([409, 'O serviço "Saldo" é fixo e não pode ser adaptado.']);
-    }
+  it('adaptarServicoDoPapel: o serviço de nome Saldo também se adapta (a 6.307.3 tirou o fixo): sem nome no corpo, a cópia leva o da origem mais a unidade', async () => {
+    const origem = await idDe(await CADASTROS[0]!.criar(api.ids.gb, 'Saldo'));
+    const r = await adaptar(origem, 'servicos', {});
+    expect(r.status).toBe(201);
+    expect((await api.banco.query<{ nome: string }>('select nome from servico where id = $1', [((await r.json()) as { id: string }).id])).rows[0]!.nome).toMatch(/^Saldo /);
   });
 });
 

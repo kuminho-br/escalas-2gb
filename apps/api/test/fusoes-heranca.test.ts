@@ -548,18 +548,18 @@ describe('fundirNoBanco: o espelho do Laboratório', () => {
       await tx.exec('set local search_path to laboratorio, public');
       await tx.query(
         `insert into servico (unidade_id, nome, tipo, cor) select distinct on (lower(btrim(s.nome))) $1, btrim(s.nome), s.tipo, s.cor from servico s
-          where s.fixo and s.unidade_id <> $1 and not exists (select 1 from servico r where r.unidade_id = $1 and lower(btrim(r.nome)) = lower(btrim(s.nome)))`,
+          where exists (select 1 from servico_do_papel p where p.servico_id = s.id) and s.unidade_id <> $1 and not exists (select 1 from servico r where r.unidade_id = $1 and lower(btrim(r.nome)) = lower(btrim(s.nome)))`,
         [raizEsp],
       );
       await tx.query(
         `insert into turno (servico_id, letra, inicio, fim) select distinct on (rs.id, t.letra) rs.id, t.letra, t.inicio, t.fim from turno t
-           join servico s on s.id = t.servico_id and s.fixo and s.unidade_id <> $1 join servico rs on rs.unidade_id = $1 and lower(btrim(rs.nome)) = lower(btrim(s.nome))
+           join servico s on s.id = t.servico_id and exists (select 1 from servico_do_papel p where p.servico_id = s.id) and s.unidade_id <> $1 join servico rs on rs.unidade_id = $1 and lower(btrim(rs.nome)) = lower(btrim(s.nome))
           where not exists (select 1 from turno x where x.servico_id = rs.id and x.letra = t.letra)`,
         [raizEsp],
       );
       await tx.query(
         `update turno c set inicio = r.inicio, fim = r.fim from servico s, servico rs, turno r
-          where c.servico_id = s.id and s.fixo and s.unidade_id <> $1 and rs.unidade_id = $1 and lower(btrim(rs.nome)) = lower(btrim(s.nome)) and r.servico_id = rs.id and r.letra = c.letra`,
+          where c.servico_id = s.id and exists (select 1 from servico_do_papel p where p.servico_id = s.id) and s.unidade_id <> $1 and rs.unidade_id = $1 and lower(btrim(rs.nome)) = lower(btrim(s.nome)) and r.servico_id = rs.id and r.letra = c.letra`,
         [raizEsp],
       );
     });

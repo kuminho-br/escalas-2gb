@@ -43,7 +43,7 @@ function api(ficha: Escala = escala(), extra: Parameters<typeof simularApi>[0] =
 const salvarMatriz = () => userEvent.click(screen.getByRole('button', { name: `Salvar a partir de ${mesPorExtenso(mes)}` }));
 
 describe('serviços da escala: "Incluir serviço" com botão', () => {
-  const BIOMA = { id: 's3', nome: 'Bioma', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#C08A1E', ativo: true, fixo: false, turnos: [] };
+  const BIOMA = { id: 's3', nome: 'Bioma', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#C08A1E', ativo: true, turnos: [] };
   const comBioma = { 'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: [BIOMA] } };
 
   it('escolher na lista não põe o serviço; o botão "Incluir" põe, e só "Salvar serviços" grava', async () => {
@@ -68,7 +68,7 @@ describe('serviços da escala: "Incluir serviço" com botão', () => {
 });
 
 describe('serviços da escala: Enter na lista de "Incluir serviço"', () => {
-  const BIOMA = { id: 's3', nome: 'Bioma', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#C08A1E', ativo: true, fixo: false, turnos: [] };
+  const BIOMA = { id: 's3', nome: 'Bioma', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#C08A1E', ativo: true, turnos: [] };
 
   it('Enter com um serviço escolhido o inclui, como o botão; sem escolha, o Enter não faz nada', async () => {
     const f = api(escala(), { 'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: [BIOMA] } });

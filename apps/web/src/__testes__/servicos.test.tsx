@@ -6,7 +6,7 @@ import { textoDuracao } from '@/lib/turnos';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava, responderConfirmacao, ehGravacao } from './apoio';
 
 const servico = (s: Partial<Servico>): Servico => ({
-  id: 's1', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, ativo: true, fixo: false, turnos: [], ...s,
+  id: 's1', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, ativo: true, turnos: [], ...s,
 });
 const BIOMA = servico({
   id: 's3', nome: 'Bioma', tipo: 'diaria', operacao: 'Guardiões do Bioma', cor: '#C08A1E',
@@ -267,7 +267,7 @@ describe('serviços', () => {
     });
 
     it('a opção é de qualquer tipo: um ordinário (o Saldo, por exemplo) também a liga', async () => {
-      const saldo = servico({ id: 's3', nome: 'Saldo', fixo: true, tiraDoExpediente: true });
+      const saldo = servico({ id: 's3', nome: 'Saldo', tiraDoExpediente: true });
       const f = api({ 'GET /api/servicos/s3': { status: 200, corpo: saldo }, 'PATCH /api/servicos/s3': { status: 200, corpo: { ...saldo, consideraVoluntariado: true } } });
       abrir('/servicos/s3');
       const opcao = await screen.findByRole('checkbox', { name: 'Considera o voluntariado' });
@@ -319,7 +319,7 @@ describe('serviços', () => {
   });
 
   it('6.37: o Saldo, que vem ligado, aparece marcado', async () => {
-    api({ 'GET /api/servicos/s3': { status: 200, corpo: servico({ id: 's3', nome: 'Saldo', tiraDoExpediente: true, fixo: true }) } });
+    api({ 'GET /api/servicos/s3': { status: 200, corpo: servico({ id: 's3', nome: 'Saldo', tiraDoExpediente: true }) } });
     abrir('/servicos/s3');
     expect(await screen.findByRole('checkbox', { name: 'Pode tirar o militar do ADM do expediente' })).toBeChecked();
   });
@@ -358,7 +358,7 @@ describe('serviços', () => {
   });
 
   it('6.106: no Expediente a caixa vem marcada e travada (a pré-escala do Adm depende dele)', async () => {
-    api({ 'GET /api/servicos/s3': { status: 200, corpo: servico({ id: 's3', nome: 'Expediente', semEscala: true, fixo: true, administrativo: true }) } });
+    api({ 'GET /api/servicos/s3': { status: 200, corpo: servico({ id: 's3', nome: 'Expediente', semEscala: true, administrativo: true }) } });
     abrir('/servicos/s3');
     const opcao = await screen.findByRole('checkbox', { name: 'Não usa escala nem guarnição' });
     expect(opcao).toBeChecked();
@@ -366,13 +366,13 @@ describe('serviços', () => {
   });
 
   it('6.300: a marca é do Serviço Administrativo, e não do nome: com outro nome continua travada', async () => {
-    api({ 'GET /api/servicos/s3': { status: 200, corpo: servico({ id: 's3', nome: 'Expediente Adm', semEscala: true, fixo: true, administrativo: true }) } });
+    api({ 'GET /api/servicos/s3': { status: 200, corpo: servico({ id: 's3', nome: 'Expediente Adm', semEscala: true, administrativo: true }) } });
     abrir('/servicos/s3');
     expect(await screen.findByRole('checkbox', { name: 'Não usa escala nem guarnição' })).toBeDisabled();
   });
 
   it('6.300: o serviço de nome Expediente que nenhuma unidade usa como administrativo não tem a marca travada', async () => {
-    api({ 'GET /api/servicos/s3': { status: 200, corpo: servico({ id: 's3', nome: 'Expediente', semEscala: true, fixo: true, administrativo: false }) } });
+    api({ 'GET /api/servicos/s3': { status: 200, corpo: servico({ id: 's3', nome: 'Expediente', semEscala: true, administrativo: false }) } });
     abrir('/servicos/s3');
     expect(await screen.findByRole('checkbox', { name: 'Não usa escala nem guarnição' })).toBeEnabled();
   });
@@ -639,25 +639,25 @@ describe('revisão 3: o erro de Desativar fica na ficha em que aconteceu', () =>
   });
 });
 
-describe('serviços fixos', () => {
-  const FIXO = servico({ id: 's5', nome: 'Saldo', fixo: true, cor: '#2B7BB9' });
-  const comFixo = () => api({ 'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: [...LISTA, FIXO] }, 'GET /api/servicos/s5': { status: 200, corpo: FIXO } });
+describe('o serviço que cumpre um papel (6.307.3)', () => {
+  const DO_PAPEL = servico({ id: 's5', nome: 'Saldo', cor: '#2B7BB9', papeis: ['operacional'] });
+  const comPapel = () => api({ 'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: [...LISTA, DO_PAPEL] }, 'GET /api/servicos/s5': { status: 200, corpo: DO_PAPEL } });
 
-  it('na ficha de um fixo, nome e tipo ficam travados, com a explicação, e não há "Desativar"', async () => {
-    comFixo();
+  it('na ficha, o nome segue livre, o tipo fica travado em Ordinário, com a explicação do papel, e não há "Desativar"', async () => {
+    comPapel();
     abrir('/servicos/s5');
-    expect(await screen.findByLabelText('Nome')).toBeDisabled();
+    expect(await screen.findByLabelText('Nome')).toBeEnabled();
     expect(screen.getByLabelText('Tipo')).toBeDisabled();
-    expect(screen.getByText('Serviço fixo do sistema: o nome e o tipo não mudam.')).toBeInTheDocument();
+    expect(screen.getByText('É o Serviço Operacional desta unidade: não se desativa e precisa ser do tipo Ordinário.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Desativar' })).toBeNull();
     expect(screen.getByLabelText('Cor')).toBeInTheDocument();
   });
 
-  it('na lista, o item fixo mostra a marca "fixo" e os outros não', async () => {
-    comFixo();
+  it('na lista, o item mostra o papel que cumpre e os outros não', async () => {
+    comPapel();
     abrir('/servicos');
-    expect((await screen.findByText('Saldo')).closest('li')).toHaveTextContent('fixo');
-    expect(screen.getByText('Bioma').closest('li')).not.toHaveTextContent('fixo');
+    expect((await screen.findByText('Saldo')).closest('li')).toHaveTextContent('Serviço Operacional');
+    expect(screen.getByText('Bioma').closest('li')).not.toHaveTextContent('Serviço');
   });
 
   it('num serviço comum tudo segue editável, com o botão "Desativar"', async () => {
@@ -666,7 +666,7 @@ describe('serviços fixos', () => {
     expect(await screen.findByLabelText('Nome')).toBeEnabled();
     expect(screen.getByLabelText('Tipo')).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Desativar' })).toBeInTheDocument();
-    expect(screen.queryByText(/Serviço fixo do sistema/)).toBeNull();
+    expect(screen.queryByText(/não se desativa e precisa ser do tipo Ordinário/)).toBeNull();
   });
 });
 
