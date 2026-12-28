@@ -1,177 +1,169 @@
-// O roteiro do vídeo 2.6 (Cotas), cena por cena. As legendas são a fala do roteiro da UNIVERSIDADE (21/12/2026); os toques acontecem no site de verdade.
-window.montaRoteiro = function (r) {
-  'use strict';
-  var q = r.q, qq = r.qq, cap = r.cap, diz = r.diz, toca = r.toca, digita = r.digita, escolhe = r.escolhe, pausa = r.pausa;
-  var vis = r.visivel;
-  // ---------- os lugares ----------
-  var dlg = function () { return qq('[role="dialog"],[role="alertdialog"]').filter(vis).pop() || null; };
-  var onde = function () { return dlg() || r.D(); };
-  /** O botão ou link à vista com este texto (dentro da janela aberta, se houver). */
-  var bt = function (texto, sel) { return function () { return Array.from(onde().querySelectorAll(sel || 'button,a')).filter(function (e) { return e.textContent.trim() === texto && vis(e); })[0] || null; }; };
-  var btC = function (comeco, sel) { return function () { return Array.from(onde().querySelectorAll(sel || 'button,a,label')).filter(function (e) { return e.textContent.trim().indexOf(comeco) === 0 && vis(e); })[0] || null; }; };
-  var rot = function (l) { return function () { return qq('[aria-label="' + l + '"]').filter(vis)[0] || null; }; };
-  var rotC = function (l) { return function () { return qq('[aria-label^="' + l + '"]').filter(vis)[0] || null; }; };
-  var id = function (i) { return function () { return q('#' + i); }; };
-  var carta = function (n) { return function () { return q('[data-carta="' + n + '"] a') || q('[data-carta="' + n + '"]'); }; };
-  var tabela = function () { return q('main .overflow-x-auto'); };
-  var linha = function (servico) { return function () { return qq('main tbody tr').filter(function (l) { return l.textContent.indexOf(servico) >= 0; })[0] || null; }; };
-  var celula = function (servico, n) { return function () { var l = linha(servico)(); return l ? l.children[n] : null; }; };
-  var coluna = function (n) { return function () { return qq('main table').slice(0, 1).map(function (t) { return Array.from(t.querySelectorAll('tr')).map(function (l) { return l.children[n]; }); })[0] || []; }; };
-  var temDlg = function () { return !!dlg(); }, semDlg = function () { return !dlg(); };
-  var noCaminho = function (c) { return function () { return r.W().location.pathname === c; }; };
-  /** O menor elemento à vista que contém o texto. */
-  var comTexto = function (txt, sel) { return function () { return Array.from(onde().querySelectorAll(sel || 'p,span,div,h2,h3,label,li')).filter(function (e) { return vis(e) && e.textContent.indexOf(txt) >= 0; }).sort(function (a, b) { return a.textContent.length - b.textContent.length; })[0] || null; }; };
-  var noMes = function (nome) { return function () { var m = q('main'); return !!m && m.textContent.indexOf(nome + ' de 202') >= 0; }; };
-  var paraOLado = function (x) { return function () { return [tabela(), x === 'fim' ? 9999 : x]; }; };
-  /** Ir a uma tela pelo menu do celular. */
-  function menu(nome, caminho) {
-    toca(rot('Abrir menu'), { espera: function () { return !!bt(nome, 'a')(); }, texto: '' });
-    toca(bt(nome, 'a'), { espera: noCaminho(caminho), texto: '' });
-    pausa(.9, { texto: '' });
-  }
+// O roteiro do vídeo "Cotas" (2.6 do curso), versão de desktop, passo a passo. As legendas seguem a tela de hoje e o capítulo 4.9 do manual; a lista está em roteiro.md.
+// Cenário (apps/api/.dados/semente-cotas.ts): a 1ª SB em dezembro de 2026, com cinco cotas. O vídeo cadastra e remove a "Operação Verão", reserva o dia 30 da Defensoria, tira o dia 31 da cota e copia as cotas para janeiro.
+window.montaRoteiro = function (R) {
+  // a tela de Cotas: o alto, a lista à esquerda e a cota aberta à direita
+  var doMes = function () { var c = R.q('#cotas-mes'); return c ? c.parentElement : null; };
+  var seta = function (nome) { return function () { return R.q('button[aria-label="' + nome + '"]'); }; };
+  var doAlto = function (txt) { return function () { return R.qq('button').filter(function (b) { return b.textContent.trim().indexOf(txt) === 0 && !b.closest('[role="dialog"]') && !b.closest('section[aria-label]'); })[0] || null; }; };
+  var lista = function () { return R.q('section[aria-label^="As cotas de "]'); };
+  var itens = function () { return R.qq('section[aria-label^="As cotas de "] ul > li'); };
+  var item = function (nome) { return function () { return R.qq('section[aria-label^="As cotas de "] ul > li > button').filter(function (b) { return (b.getAttribute('aria-label') || '').indexOf(nome + ',') === 0; })[0] || null; }; };
+  var cota = function () { return R.q('section[aria-label^="A cota de "]'); };
+  var aberta = function (nome) { return !!R.q('section[aria-label="A cota de ' + nome + '"]'); };
+  var numeros = function () { var c = cota(); return c ? c.querySelector('dl') : null; };
+  var rot = function (r) { return function () { return R.q('[aria-label="' + r + '"]'); }; };
 
-  // ===== 1. Abertura =====
-  cap('Abertura');
-  diz('Neste vídeo você vai ver como cadastrar e acompanhar as cotas da unidade,');
-  diz('distribuir uma cota pelos dias do mês, levar as cotas de um mês para o outro', { foco: carta('escalas') });
-  diz('e exportar a planilha que serve ao pagamento do PJES e das diárias.', { foco: carta('escalas') });
+  // os Dias da cota
+  var calendario = function () { return R.q('section[aria-label^="Dias da cota de "]'); };
+  var grade = function () { var d = dia(1)(); return d ? d.parentElement : null; };
+  var dia = function (n) { return function () { return R.q('section[aria-label^="Dias da cota de "] button[aria-label^="Dia ' + n + ',"]'); }; };
+  var painel = function (n) { return function () { return R.q('aside[aria-label="O dia ' + n + '"]'); }; };
+  var noPainel = function (n, sel) { return function () { var p = painel(n)(); return p ? p.querySelector(sel) : null; }; };
+  var semCota = function (n) { return function () { var p = painel(n)(); return p ? p.querySelector('label input[type="checkbox"]') : null; }; };
+  var caixaSemCota = function (n) { return function () { var c = semCota(n)(); return c ? c.closest('label') : null; }; };
+  var reservas = function () { return R.com('Reservas:', 'span', calendario()); };
+  var copiarDias = function () { return R.com('Copiar dias de', 'button', calendario()); };
+  var barra = function () { return R.q('[aria-label="Mudanças nos dias"]'); };
+  var legendaDoCalendario = function () { return R.q('[data-legenda]'); };
 
-  // ===== 2. O que é uma cota =====
-  cap('O que é uma cota');
-  toca(carta('escalas'), { espera: function () { return r.W().location.pathname !== '/'; }, texto: 'As cotas ficam na Confecção de escalas, no menu, em Cotas.' });
-  pausa(.8);
-  toca(rot('Abrir menu'), { espera: function () { return !!bt('Cotas', 'a')(); } });
-  toca(bt('Cotas', 'a'), { espera: function () { return !!linha('PE Seguro')(); } });
-  pausa(.8);
-  diz('A cota é a quantidade de serviços de PJES ou de diária que a unidade recebe no mês, para cada serviço.', { foco: tabela });
-  diz('A prioridade diz qual cota é preenchida primeiro: a de prioridade 1 vem antes da 2, e assim por diante.', { foco: coluna(0) });
+  // as janelas
+  var janela = function () { return R.q('[role="dialog"], [role="alertdialog"]'); };
+  var naJanela = function (txt) { return function () { return R.texto(txt, 'button', janela()); }; };
+  var id = function (i) { return function () { return R.q(i); }; };
+  var doCampo = function (i) { return function () { var e = R.q(i); return e ? e.parentElement : null; }; };
+  var acumula = function () { var a = R.q('#ct-acumula-apoio'); return a ? a.parentElement : null; };
+  var perto = function (o) { o = o || {}; o.perto = 1.45; if (!o.camera) o.camera = janela; return o; };
+  var nosDias = function (o) { o = o || {}; o.perto = 1.3; if (!o.camera) o.camera = calendario; return o; };
+  var fieldset = function (n) { return function () { var j = janela(); return j ? j.querySelectorAll('fieldset')[n] || null : null; }; };
+  var deExportarPerto = function (o) { o = o || {}; o.perto = 1.45; return o; };
+  var grupo = function (nome) { return function () { return R.qq('[role="dialog"] button[aria-expanded]').filter(function (b) { return b.textContent.trim().indexOf(nome) === 0; })[0] || null; }; };
+  var doMenu = function (nome) { return function () { return R.qq('nav a, aside a').filter(function (a) { return a.textContent.trim() === nome && a.getClientRects().length; })[0] || null; }; };
+  var etiquetas = function () { return R.q('ul[aria-label="Cotas restantes"]'); };
+  var etiqueta = function (nome) { return function () { return R.com(nome + ': ', 'li', etiquetas()); }; };
 
-  // ===== 3. Ler a tela =====
-  cap('Ler a tela');
-  diz('No alto, você escolhe o mês. A tela abre no último mês que você viu.', { foco: function () { var c = q('#cotas-mes'); return c ? (c.closest('.grid') || c) : null; } });
-  diz('O destino é a unidade que recebe as cotas.', { foco: comTexto('Destino:') });
-  diz('Cada linha é uma cota. Em Distribuídas, a barra mostra quantos serviços já foram escalados.', { rolaX: paraOLado(205), foco: coluna(2) });
-  diz('Na Defensoria, por exemplo, foram 26 de 26.', { foco: celula('Defensoria', 2) });
-  diz('No PE Seguro, 165 de 166: falta um.', { foco: celula('PE Seguro', 2) });
-  diz('Na coluna Dias, aparece “Só o total” quando a cota não tem dias definidos.', { rolaX: paraOLado('fim'), foco: celula('JES', 3) });
-  diz('Quando tem, aparece quantos dias têm meta: a Defensoria tem 13.', { foco: celula('Defensoria', 3) });
+  // ---------- 1. Ler a tela ----------
+  R.cap('Ler a tela');
+  R.diz('A cota é quantas vezes a unidade pode escalar militares num serviço de PJES ou de diária no mês.', { foco: lista });
+  R.diz('No alto, escolha o mês com as setas.', { foco: doMes });
+  R.diz('À esquerda ficam as cotas do mês, pela prioridade: a 1 é preenchida antes da 2.', { foco: lista });
+  R.diz('Cada cota tem uma régua. A parte cheia são os militares já escalados: no JES, 190 de 200.', { foco: item('JES'), perto: 1.5, camera: item('JES') });
+  var deAbrir = 'Clique numa cota para abri-la à direita.';
+  R.diz(deAbrir, { foco: item('Defensoria'), curto: true });
+  R.toca(item('Defensoria'), { espera: function () { return aberta('Defensoria'); } });
+  R.diz('Lá estão os números da cota: o total do mês, os escalados, as reservas e se ela acumula para o mês seguinte.', { foco: numeros });
 
-  // ===== 4. Adicionar, editar e remover =====
-  cap('Adicionar, editar e remover');
-  diz('Para cadastrar, use Adicionar cota.', { curto: true, rolaX: paraOLado(0), foco: bt('Adicionar cota') });
-  toca(bt('Adicionar cota'), { espera: temDlg });
-  diz('Escolha o serviço, informe a quantidade e a prioridade.', { curto: true });
-  escolhe(id('ct-servico'), 'Operação Verão');
-  digita(id('ct-quantidade'), '40');
-  diz('O sistema já sugere a próxima prioridade livre.', { foco: id('ct-prioridade') });
-  diz('Esta opção vamos ver daqui a pouco, quando falarmos da passagem de um mês para o outro.', { foco: function () { var c = q('[aria-describedby="ct-acumula-apoio"]'); return c ? [c.closest('label'), q('#ct-acumula-apoio')] : null; } });
-  diz('Só aparecem na lista os serviços do tipo PJES ou diária.', { foco: id('ct-servico') });
-  diz('Se o serviço não estiver lá, ele precisa ser cadastrado primeiro, na tela de Turnos.', { foco: id('ct-servico') });
-  toca(bt('Salvar'), { espera: function () { return !dlg() && !!linha('Operação Verão')(); }, texto: '' });
-  pausa(1.0, { texto: '' });
-  diz('Para mudar uma cota, use o lápis.', { curto: true, rolaX: paraOLado('fim'), foco: rot('Editar cota de Operação Verão') });
-  toca(rot('Editar cota de Operação Verão'), { espera: temDlg });
-  digita(id('ct-quantidade'), '45');
-  toca(bt('Salvar'), { espera: semDlg });
-  pausa(.8);
-  diz('Para apagar, a lixeira: o sistema pede confirmação antes de remover.', { curto: true, foco: rot('Remover cota de Operação Verão') });
-  toca(rot('Remover cota de Operação Verão'), { espera: temDlg });
-  pausa(1.6, { foco: dlg });
-  toca(bt('Remover'), { espera: function () { return !dlg() && !linha('Operação Verão')(); } });
-  pausa(1.2);
+  // ---------- 2. Adicionar, editar e remover ----------
+  R.cap('Adicionar, editar e remover');
+  var deAdicionar = 'Para cadastrar, clique em Adicionar cota.';
+  R.diz(deAdicionar, { foco: doAlto('Adicionar cota'), curto: true });
+  R.toca(doAlto('Adicionar cota'), { espera: function () { return !!R.q('#ct-servico') && R.q('#ct-servico').options.length > 1; } });
+  var deEscolher = 'Escolha o serviço e informe a quantidade.';
+  R.escolhe(id('#ct-servico'), 'Operação Verão', perto({ texto: deEscolher }));
+  R.digita(id('#ct-quantidade'), '40', perto({ texto: deEscolher }));
+  R.diz('A prioridade já vem com a próxima livre.', perto({ foco: doCampo('#ct-prioridade') }));
+  R.diz('A lista só tem serviços de PJES ou de diária. Se faltar algum, cadastre-o antes na tela de Turnos.', perto({ foco: doCampo('#ct-servico') }));
+  R.diz('Acumula para o mês seguinte já vem marcada: o que faltar escalar neste mês passa para o próximo.', perto({ foco: acumula }));
+  var deSalvar = 'Clique em Salvar.';
+  R.diz(deSalvar, perto({ foco: naJanela('Salvar'), curto: true }));
+  R.toca(naJanela('Salvar'), perto({ espera: function () { return !janela() && itens().length === 6; } }));
+  var deEditar = 'Para mudar uma cota, abra-a e use Editar.';
+  // a cota nova é a sexta da lista, no pé da tela: de perto, para não ficar atrás da faixa da legenda
+  R.diz(deEditar, { foco: item('Operação Verão'), curto: true, perto: 1.3, camera: item('Operação Verão') });
+  R.toca(item('Operação Verão'), { perto: 1.3, camera: item('Operação Verão'), espera: function () { return aberta('Operação Verão'); } });
+  R.toca(rot('Editar cota de Operação Verão'), { espera: function () { return !!R.q('#ct-quantidade') && R.q('#ct-quantidade').value === '40'; } });
+  R.digita(id('#ct-quantidade'), '45', perto({ texto: deEditar }));
+  R.toca(naJanela('Salvar'), perto({ espera: function () { return !janela() && !!R.com('45 escalados', 'span', lista()); } }));
+  var deRemover = 'Para apagar, use Remover: o sistema pede confirmação antes.';
+  R.diz(deRemover, { foco: rot('Remover cota de Operação Verão'), curto: true });
+  R.toca(rot('Remover cota de Operação Verão'), { espera: function () { return !!janela(); } });
+  R.diz(deRemover, { foco: janela, dur: 2.2 });
+  R.toca(naJanela('Remover'), { espera: function () { return !janela() && itens().length === 5; } });
 
-  // ===== 5. Os dias da cota =====
-  cap('Os dias da cota');
-  diz('Com os dias da cota, você diz quantos militares quer em cada dia: é a meta do dia.', { curto: true, foco: rot('Dias da cota de Defensoria') });
-  toca(rot('Dias da cota de Defensoria'), { espera: temDlg });
-  pausa(1.6);
-  diz('O calendário já marca os fins de semana e os feriados da unidade.', { foco: function () { return [rotC('Dia 5,')(), rotC('Dia 27,')()]; } });
-  diz('Clique num dia e ajuste a meta com o menos e o mais.', { curto: true });
-  toca(rotC('Dia 30,'), { espera: function () { return !!rot('Diminuir meta do dia 30')(); } });
-  toca(rot('Diminuir meta do dia 30'));
-  toca(rot('Aumentar meta do dia 30'));
-  diz('O máximo é opcional.', { foco: function () { var m = rot('Máximo do dia 30')(); return m ? (m.parentElement || m) : null; } });
-  diz('Para tirar a meta de um dia, desça até zero.', { curto: true });
-  toca(rot('Diminuir meta do dia 30'));
-  toca(rot('Diminuir meta do dia 30'));
-  pausa(1.0);
-  diz('Se o mês passado teve uma distribuição parecida, copie os dias de lá.', { curto: true, foco: bt('Copiar do mês anterior') });
-  toca(bt('Copiar do mês anterior'), { espera: function () { return !!rotC('Dia 29, terça-feira, meta')(); } });
-  diz('Os dias que já têm meta neste mês ficam como estão.', { foco: comTexto('dia copiado') });
-  diz('Aqui você acompanha a soma das metas.', { foco: comTexto('Metas:') });
-  toca(rotC('Dia 29,'), { espera: function () { return !!rot('Aumentar meta do dia 29')(); }, texto: 'O mais para de funcionar quando a soma chega ao tamanho da cota.' });
-  pausa(4.0, { foco: rot('Aumentar meta do dia 29') });
-  diz('Nada é gravado até você clicar em Salvar.', { curto: true, foco: bt('Salvar') });
-  toca(bt('Salvar'), { espera: semDlg });
-  diz('Se fechar sem salvar, o sistema pergunta se você quer descartar as mudanças.');
+  // ---------- 3. Os dias da cota ----------
+  R.cap('Os dias da cota');
+  var deReserva = 'Abra a Defensoria. Embaixo fica o calendário dos Dias da cota.';
+  R.diz(deReserva, { foco: item('Defensoria'), curto: true });
+  R.toca(item('Defensoria'), { espera: function () { return aberta('Defensoria') && !!dia(30)(); } });
+  R.diz(deReserva, nosDias({ foco: calendario, dur: 2.4 }));
+  R.diz('A reserva do dia é o mínimo de militares que a cota guarda para aquele dia. Cada traço é um militar.', nosDias({ foco: grade }));
+  var deSemCota = 'Clique num dia. Para o serviço não ter ninguém nele, marque Sem cota neste dia.';
+  R.diz(deSemCota, nosDias({ foco: dia(31), curto: true }));
+  R.toca(dia(31), nosDias({ espera: function () { return !!painel(31)(); } }));
+  R.diz(deSemCota, nosDias({ foco: caixaSemCota(31), dur: 2 }));
+  R.toca(semCota(31), nosDias({ espera: function () { return semCota(31)() && semCota(31)().checked; } }));
+  R.diz('O dia fica listrado, e some da Escala do mês.', nosDias({ foco: dia(31) }));
+  var deReservar = 'Para reservar, clique no dia e ajuste a Reserva do dia com o menos e o mais.';
+  R.diz(deReservar, nosDias({ foco: dia(30), curto: true }));
+  R.toca(dia(30), nosDias({ espera: function () { return !!painel(30)(); } }));
+  R.toca(rot('Aumentar a reserva do dia 30'), nosDias({ dur: 1.4, espera: function () { return dia(30)().getAttribute('aria-label').indexOf('reserva de 1') > 0; } }));
+  R.toca(rot('Aumentar a reserva do dia 30'), nosDias({ dur: 1.4, espera: function () { return dia(30)().getAttribute('aria-label').indexOf('reserva de 2') > 0; } }));
+  R.diz('O Máximo do dia é opcional.', nosDias({ foco: function () { var m = R.q('#maximo-2026-12-30'); return m ? m.parentElement : null; } }));
+  R.diz('A soma aparece em Reservas: 28 de 28.', nosDias({ foco: reservas }));
+  R.diz('O mais para de funcionar quando a soma chega ao disponível do mês.', nosDias({ foco: function () { return [R.q('[aria-label="Reserva do dia 30"]'), R.com('As reservas já usam', 'p', painel(30)())]; } }));
+  R.diz('Para repetir a distribuição do mês passado, use Copiar dias de novembro.', nosDias({ foco: copiarDias }));
+  var deSalvarDias = 'A barra de baixo conta as mudanças. Clique em Salvar os dias; Descartar desfaz tudo.';
+  R.diz(deSalvarDias, { foco: barra, perto: 1.3, camera: barra });
+  R.toca(function () { return R.texto('Salvar os dias', 'button', barra()); }, { perto: 1.3, camera: barra, espera: function () { return !barra(); } });
 
-  // ===== 6. A passagem pelos meses =====
-  cap('A passagem pelos meses');
-  diz('Na virada do mês, você não precisa cadastrar tudo de novo.', { curto: true, rolaX: paraOLado(0), foco: rot('Próximo mês') });
-  toca(rot('Próximo mês'), { espera: function () { return !linha('JES')(); } });
-  pausa(.8);
-  diz('Copiar do mês anterior traz as cotas do mês passado, e o aviso diz quantas vieram.', { curto: true, foco: bt('Copiar do mês anterior') });
-  toca(bt('Copiar do mês anterior'), { espera: function () { return !!linha('PE Seguro')(); } });
-  pausa(2.6, { foco: comTexto('cotas copiadas') });
-  diz('A cota de um serviço desativado fica de fora. Para copiá-la, reative o serviço na tela de Turnos.');
-  diz('Com Acumula para o mês seguinte marcado, o que faltou escalar num mês passa para o seguinte.', { curto: true, rolaX: paraOLado('fim') });
-  toca(rot('Editar cota de Bioma'), { espera: temDlg });
-  pausa(3.2, { foco: function () { var c = q('[aria-describedby="ct-acumula-apoio"]'); return c ? [c.closest('label'), q('#ct-acumula-apoio')] : null; } });
-  toca(rot('Fechar'), { espera: semDlg, alvo: function () { return Array.from(onde().querySelectorAll('button')).filter(function (b) { return b.textContent.trim() === 'Fechar'; })[0]; } });
-  diz('Embaixo da barra, a tela mostra a conta, por exemplo “150 do mês + 1 de dezembro”.', { rolaX: paraOLado(205), foco: celula('Bioma', 2) });
-  diz('A sobra também entra no limite das metas dos Dias da cota.', { foco: celula('Bioma', 2) });
+  // ---------- 4. Onde as cotas aparecem ----------
+  R.cap('Onde as cotas aparecem');
+  var daEscala = 'Na Escala do mês, uma etiqueta na cor do serviço mostra quanto resta da cota.';
+  R.diz(daEscala, { foco: doMenu('Escala do mês'), curto: true });
+  R.toca(doMenu('Escala do mês'), { espera: function () { return !!etiquetas(); } });
+  R.diz(daEscala, { foco: etiquetas, dur: 3 });
+  var daDefensoria = 'Na escala da Defensoria, as reservas usam a cota toda: só os dias com reserva aparecem.';
+  R.escolhe(id('#em-escala'), 'Defensoria', { texto: daDefensoria, espera: function () { return !!etiqueta('Defensoria')() && !!R.q('#dia-2026-12-30') && !R.q('#dia-2026-12-08'); } });
+  R.diz(daDefensoria, { foco: function () { return [R.q('#dia-2026-12-01'), R.q('#dia-2026-12-03')]; }, dur: 3.4 });
+  R.diz('O dia 30, reservado há pouco, já espera os dois militares. O dia 31 saiu da escala.', { foco: function () { return R.q('#dia-2026-12-30'); } });
+  var doEfetivo = 'No Efetivo do dia, as mesmas etiquetas ficam no alto da tela.';
+  R.diz(doEfetivo, { foco: doMenu('Efetivo do dia'), curto: true });
+  R.toca(doMenu('Efetivo do dia'), { espera: function () { return !!etiquetas(); } });
+  R.diz(doEfetivo, { foco: etiquetas, dur: 3.4 });
+  R.diz('Quando a cota acaba, como a do CPRH, o sistema não deixa escalar mais naquele serviço.', { foco: etiqueta('CPRH'), perto: 1.5, camera: etiquetas });
 
-  // de volta a dezembro, para as próximas cenas
-  toca(rot('Mês anterior'), { espera: function () { var l = linha('JES')(); return !!l && l.textContent.indexOf('190 de 190') >= 0; }, texto: '' });
-  pausa(.8, { texto: '' });
+  // ---------- 5. Exportar ----------
+  R.cap('Exportar');
+  var deExportar = 'No fim do mês, volte a Cotas e clique em Exportar.';
+  R.diz(deExportar, { foco: doMenu('Cotas'), curto: true });
+  R.toca(doMenu('Cotas'), { espera: function () { return itens().length === 5 && !!doAlto('Exportar')(); } });
+  R.toca(doAlto('Exportar'), { espera: function () { return !!janela(); } });
+  R.diz('A planilha traz os serviços prestados nas cotas do mês, para o pagamento do PJES e das diárias.', deExportarPerto({ foco: function () { var j = janela(); return j ? j.querySelector('p') : null; } }));
+  var daForma = 'Em Forma da linha, escolha como a planilha se organiza.';
+  R.diz(daForma, deExportarPerto({ foco: fieldset(0), curto: true }));
+  R.toca(function () { var l = R.com('Uma linha por militar em cada cota', 'label', janela()); return l ? l.querySelector('input') : null; }, deExportarPerto({ espera: function () { return !!R.com('saem o total de cotas', 'p', janela()); } }));
+  R.diz('Em Cotas do mês, marque as que entram na planilha.', deExportarPerto({ foco: fieldset(1) }));
+  var dosCampos = 'Em Campos, abra cada grupo e marque os campos que você quer.';
+  R.diz(dosCampos, deExportarPerto({ foco: fieldset(2), curto: true }));
+  R.toca(grupo('Militar'), deExportarPerto({ espera: function () { return grupo('Militar')().getAttribute('aria-expanded') === 'true'; } }));
+  R.diz(dosCampos, deExportarPerto({ foco: function () { var g = grupo('Militar')(); return g ? g.parentElement : null; }, dur: 2.6 }));
+  var deBaixar = 'Clique em Baixar planilha.';
+  R.diz(deBaixar, deExportarPerto({ foco: naJanela('Baixar planilha'), curto: true }));
+  R.toca(naJanela('Baixar planilha'), deExportarPerto({ camera: naJanela('Baixar planilha'), espera: function () { return !janela(); } }));
 
-  // ===== 7. Importar e as unidades de baixo =====
-  cap('Importar e as unidades de baixo');
-  diz('As cotas também podem entrar por planilha, pelo botão Importar.', { foco: bt('Importar') });
-  diz('Abaixo da tabela aparecem as cotas das unidades subordinadas, só para consulta.');
-  diz('Para alterá-las, é preciso entrar na unidade.');
-  diz('Se uma unidade de cima travar as cotas, a tela fica só para consulta, e um aviso no alto explica por quê.');
+  // ---------- 6. De um mês para o outro ----------
+  R.cap('De um mês para o outro');
+  var daVirada = 'Na virada do mês, não é preciso cadastrar tudo de novo. Vá ao mês seguinte.';
+  R.diz(daVirada, { foco: seta('Próximo mês'), curto: true });
+  R.toca(seta('Próximo mês'), { espera: function () { return !!R.q('section[aria-label="As cotas de janeiro de 2027"]') && itens().length === 4; } });
+  R.diz('Janeiro ainda não tem cotas. Só aparece o que sobrou de dezembro, com o selo “só a sobra”.', { foco: lista });
+  var deCopiar = 'Clique em Copiar cotas de dezembro.';
+  R.diz(deCopiar, { foco: doAlto('Copiar cotas de dezembro'), curto: true });
+  R.toca(doAlto('Copiar cotas de dezembro'), { espera: function () { return !!janela() && janela().querySelectorAll('li').length === 5; } });
+  R.diz('A janela mostra cada cota antes de copiar. Você pode mudar a quantidade ou desmarcar a que não deve entrar.', perto({ foco: function () { var j = janela(); return j ? j.querySelector('ul') : null; } }));
+  var deConfirmar = 'Clique em Copiar 5 cotas.';
+  R.diz(deConfirmar, perto({ foco: naJanela('Copiar 5 cotas'), camera: naJanela('Copiar 5 cotas'), curto: true }));
+  R.toca(naJanela('Copiar 5 cotas'), perto({ camera: naJanela('Copiar 5 cotas'), espera: function () { return !janela() && itens().length === 5; } }));
+  R.diz('As cotas de janeiro estão prontas, com a mesma prioridade.', { foco: lista });
+  R.diz('Na cota que acumula, o que faltou escalar em dezembro entra como sobra. A régua mostra a conta.', { foco: item('JES'), perto: 1.5, camera: item('JES') });
+  R.diz('Na cota aberta, a sobra aparece ao lado do total do mês.', { foco: numeros });
 
-  // ===== 8. Onde as cotas aparecem =====
-  cap('Onde as cotas aparecem');
-  menu('Escala do mês', '/escala-do-mes');
-  escolhe(id('em-escala'), 'CPRH', { espera: function () { return !!comTexto('CPRH: restam')(); }, texto: '' });
-  diz('Na Escala do mês, a etiqueta colorida mostra quanto ainda resta da cota.', { foco: comTexto('CPRH: restam') });
-  diz('Se passar do limite, ela avisa quantos serviços ficaram acima da cota.', { foco: comTexto('CPRH: restam') });
-  escolhe(id('em-escala'), 'Defensoria', { espera: function () { return !!comTexto('Defensoria: restam')(); }, texto: '' });
-  diz('Quando as metas já usam toda a cota, os dias sem meta ficam sem vaga, e a tela avisa quantos são.', { foco: function () { return [comTexto('Defensoria: restam')(), comTexto('dias sem meta')()]; } });
-  menu('Efetivo do dia', '/efetivo-por-dia');
-  diz('No Efetivo do dia, as mesmas etiquetas aparecem: você vê na hora quanto resta de cada cota.', { foco: function () { var e = comTexto('JES: restam')(); return e ? e.parentElement : null; } });
-  menu('Painel do mês', '/painel-do-mes');
-  toca(bt('Cotas', 'main button'), { espera: function () { return !!bt('Horas', 'main button')(); }, texto: 'No Painel do mês, o modo Cotas mostra o ritmo do mês, dia a dia.' });
-  pausa(4.2);
-  toca(rotC('Segunda-feira 21,'), { espera: function () { return !!bt('Cotas do mês')(); }, texto: 'O botão Cotas do mês traz você de volta a esta tela, já no mesmo mês.' });
-  pausa(1.6, { foco: bt('Cotas do mês') });
-  toca(bt('Cotas do mês'), { espera: function () { return !!linha('PE Seguro')(); } });
-  pausa(1.6);
-
-  // ===== 9. Exportar =====
-  cap('Exportar');
-  diz('A exportação gera uma planilha com os serviços prestados nas cotas do mês.', { curto: true, foco: bt('Exportar') });
-  toca(bt('Exportar'), { espera: temDlg });
-  diz('Ela é usada para montar os relatórios de pagamento do PJES e das diárias.');
-  diz('Escolha como a planilha é organizada: uma linha por serviço prestado, uma linha por militar em cada cota ou uma linha por militar em cada dia.', { foco: function () { return [btC('Uma linha por serviço prestado', 'label')(), btC('Uma linha por militar em cada dia', 'label')()]; } });
-  toca(btC('Uma linha por militar em cada cota', 'label'));
-  diz('Marque as cotas que vão na planilha', { curto: true, foco: function () { return [btC('JES', 'label')(), btC('PE Seguro', 'label')()]; } });
-  toca(btC('CPRH', 'label'));
-  toca(btC('CPRH', 'label'));
-  diz('e os campos que você quer, organizados em grupos: Militar, Serviço, Turno, Dia e Soma.', { foco: function () { return [btC('Militar (', 'button')(), btC('Soma (', 'button')()]; } });
-  toca(btC('Militar (', 'button'), { espera: function () { return !!btC('LOTAÇÃO', 'label')(); } });
-  toca(btC('LOTAÇÃO', 'label'));
-  pausa(1.2);
-  diz('O total de cotas e o número de serviços só saem na linha por militar em cada cota.', { foco: comTexto('O total de cotas') });
-  diz('Os campos que você não vê na ficha do militar saem vazios. Quem só consulta também pode exportar.', { foco: comTexto('O total de cotas') });
-  toca(bt('Baixar planilha'), { espera: semDlg, texto: '' });
-  pausa(1.6, { texto: '' });
-
-  // ===== 10. Fechamento =====
-  cap('Resumo');
-  diz('Resumindo: cadastre as cotas com a prioridade, distribua pelos dias quando precisar,');
-  diz('copie de um mês para o outro e acompanhe o que resta na Escala do mês e no Efetivo do dia.');
-  diz('No fim do mês, exporte a planilha do pagamento.');
+  // ---------- 7. Resumindo ----------
+  R.cap('Resumindo');
+  // uma legenda só; o destaque passa pelos lugares de que ela fala
+  var resumo = 'Resumindo: cadastre as cotas do mês, reserve os dias quando precisar, acompanhe o que resta, exporte a planilha e copie as cotas para o mês seguinte.';
+  R.diz(resumo, { foco: doAlto('Adicionar cota'), dur: 2.6 });
+  R.diz(resumo, { foco: calendario, dur: 2.8 });
+  R.diz(resumo, { foco: lista, dur: 2.6 });
+  R.diz(resumo, { foco: doAlto('Exportar'), dur: 2.4 });
+  R.diz(resumo, { foco: doAlto('Copiar cotas de'), dur: 3 });
 };

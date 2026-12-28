@@ -1,7 +1,7 @@
-// Posto antes de tudo em cada página (render.mjs): o relógio do site passa a ser o do vídeo. O dia é sempre 21/12/2026, e, depois de __congela(), o tempo só anda com __passo(ms):
+// Posto antes de tudo em cada página (render.mjs): o relógio do site passa a ser o do vídeo. O dia é o da gravação, parado às 9 h (a API carimba a mudança com o relógio do computador, e o dia tem de ser o mesmo nos dois), e, depois de __congela(), o tempo só anda com __passo(ms):
 // as animações e as esperas do site ficam iguais em toda gravação, seja qual for a velocidade da máquina.
 (() => {
-  const D0 = Date, base = D0.parse('2026-12-21T09:00:00-03:00'), p0 = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window), st = window.setTimeout.bind(window), ct = window.clearTimeout.bind(window);
+  const D0 = Date, d0 = new D0(), base = new D0(d0.getFullYear(), d0.getMonth(), d0.getDate(), 9, 0, 0).getTime(), p0 = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window), st = window.setTimeout.bind(window), ct = window.clearTimeout.bind(window);
   const t0 = p0(); let frio = false, v = 0; const agora = () => (frio ? v : p0() - t0);
   class D extends D0 { constructor(...a) { a.length ? super(...a) : super(base + agora()); } static now() { return base + agora(); } }
   window.Date = D; performance.now = agora;

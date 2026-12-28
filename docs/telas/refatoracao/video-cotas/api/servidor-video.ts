@@ -8,7 +8,7 @@ import { bancoPglite } from '../src/banco/pglite.ts';
 import { migrar } from '../src/banco/migrar.ts';
 import { cargaExemplo } from '../src/carga/exemplo.ts';
 import { criarAdmin } from '../src/usuarios/criar-admin.ts';
-import { semear } from './semente-video.ts';
+const { semear } = await import(process.env.SEMENTE ?? './semente-cotas.ts');
 
 const ORIGEM = 'http://127.0.0.1:5199';
 const SEGREDO = 'segredo-local-do-video-nao-usar-fora-daqui-123';

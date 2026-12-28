@@ -40,8 +40,8 @@ window.montaRoteiro = function (R) {
   R.toca(naLista, { espera: function () { return !!noSumario() && !!quadro(); } });
   R.diz(doCaminho, { dur: 1.4 });
   var doSumario = 'Na ficha, vá à seção Histórico funcional.';
-  R.diz(doSumario, { foco: noSumario, curto: true, semRolar: true });
-  R.toca(noSumario, { faz: function () {}, semRolar: true });           // a tela desce no passo seguinte, no ritmo do vídeo
+  R.diz(doSumario, { foco: noSumario, curto: true, semRolar: true, perto: 1.3, camera: noSumario });   // de perto: o item fica no pé da tela, atrás da faixa da legenda
+  R.toca(noSumario, { faz: function () {}, semRolar: true, perto: 1.3, camera: noSumario });           // a tela desce no passo seguinte, no ritmo do vídeo
   R.diz('A seção mostra primeiro o que vale hoje, e desde quando.', { foco: secao });
   R.diz('Aqui, a situação que vale desde 10 de agosto de 2026.', { foco: desde, perto: 1.5, camera: quadro });
 

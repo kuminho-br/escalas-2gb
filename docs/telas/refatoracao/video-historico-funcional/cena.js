@@ -14,6 +14,8 @@
   var LW = 1920, LH = 1080, FAIXA = 176, VW = 1440, VH = 810, K0 = LW / VW;
   var ALTO = LH - FAIXA;                                 // a altura do palco que a faixa não cobre
   var FALHAS = window.FALHAS = [];
+  // à vista: dentro do quadro e acima da faixa da legenda (o que fica atrás dela não aparece no vídeo)
+  var aVista = function (p) { return p.x >= 0 && p.x <= LW && p.y >= 0 && p.y <= ALTO - 8; };
 
   // ---------- os passos ----------
   var P = [], capAtual = null, ultimoTexto = '';
@@ -146,6 +148,7 @@
     if (t >= s.t0 + s.em && !s._feito) {
       s._feito = 1; el = s.alvo();
       if (!el) { FALHAS.push('sem alvo: ' + nomeDe(s)); return; }
+      if (!aVista(noPalco(meio(el)))) FALHAS.push('clique escondido pela faixa ou fora do quadro: ' + nomeDe(s));
       if (s.tipo === 'toca') { (s.faz || function (e) { e.click(); })(el); await assenta(s.espera, nomeDe(s)); }
       if (s.tipo === 'digita') { el.focus(); if (!s.deUmaVez) escreve(el, ''); await assenta(null, nomeDe(s)); }
       if (s.tipo === 'escolhe') { s._opcoes = Array.from(el.options).map(function (o) { return o.textContent; }); s._antes = el.options[el.selectedIndex] ? el.options[el.selectedIndex].textContent : ''; montaLista(s); }
@@ -205,6 +208,7 @@
     // o destaque
     var fo = $('#foco'), f = s && s.foco ? ret(s.foco(), s.margem) : null;
     if (s) s._ret = f || s._ret;
+    if (f && !s._conferido && t >= s.t0 + Math.min(1.2, s.dur * .6)) { s._conferido = 1; if (!aVista(noPalco({ x: f.x + f.w / 2, y: f.y + f.h / 2 }))) FALHAS.push('destaque escondido pela faixa ou fora do quadro: ' + s.tipo + ' em ' + s.t0.toFixed(1) + ' s (' + (s.texto || '').slice(0, 50) + ')'); }
     if (f) {
       var ant = k > 0 && P[k - 1].foco && P[k - 1]._ret ? P[k - 1] : null, seg = k < P.length - 1 && P[k + 1].foco;
       if (ant && !s.semRolar && !s._rolFim && s._rol) ant = null;      // com a tela rolando, o destaque novo entra sem escorregar do antigo

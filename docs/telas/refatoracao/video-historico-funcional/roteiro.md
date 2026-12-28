@@ -1,6 +1,6 @@
 # Vídeo: histórico funcional do militar
 
-Vídeo do módulo Pecúlio, para o Acervo das Instruções. O roteiro de partida, com sete cenas e as falas, é da UNIVERSIDADE (25/12/2026); o usuário terminou a modelagem com a DESIGN no mesmo dia. Este documento descreve a versão 1, que ele aprovou em 26/12/2026. Esta pasta guarda o que grava o vídeo. O arquivo do vídeo fica fora do repositório.
+Vídeo do módulo Pecúlio, para o Acervo das Instruções. O roteiro de partida, com sete cenas e as falas, é da UNIVERSIDADE (25/12/2026); o usuário terminou a modelagem com a DESIGN no mesmo dia. A versão 1 foi aprovada em 26/12/2026. Este documento descreve a versão 2, de 28/12/2026, que espera a revisão dele: nela o clique no sumário da ficha aparece, e as legendas e as cenas são as mesmas. Esta pasta guarda o que grava o vídeo. O arquivo do vídeo fica fora do repositório.
 
 O formato é o do vídeo "Afastamentos do militar" (`../video-afastamento/roteiro.md`): deitado (1920 × 1080), o site de verdade em tela cheia com dados inventados, a fala como legenda numa faixa escura embaixo, sem voz, e a mesma trilha.
 
@@ -26,10 +26,11 @@ A máquina é a do vídeo de Afastamentos, copiada para esta pasta; os passos de
 - **O cenário** (`api/semente-historico.ts`) parte da carga de exemplo do projeto.
 - **O `cena.js`** abre o site já no Pecúlio da unidade (`/peculio`), com a 1ª SB como unidade de trabalho.
 - **O relógio do site** (`relogio.js`) fica parado às 9 h do dia da gravação, e não num dia fixo: a API carimba a mudança gravada com o relógio do computador ("por … em …"), e o dia tem de ser o mesmo nos dois. A gravação tem de ser feita antes de 04/01/2027, a data da transferência; depois disso a mudança já nasce valendo, e o cenário precisa de uma data mais à frente.
-- **O clique no sumário da ficha** é só o desenho do clique: no site ele rola a tela com a animação do navegador, que não obedece ao relógio do vídeo; a tela desce no passo seguinte, no ritmo da gravação.
+- **O clique no sumário da ficha** é só o desenho do clique: no site ele rola a tela com a animação do navegador, que não obedece ao relógio do vídeo; a tela desce no passo seguinte, no ritmo da gravação. O item "Histórico funcional" fica no pé da tela, atrás da faixa da legenda: na versão 2 a câmera chega perto do sumário nesse passo.
+- **A guarda da faixa** (versão 2): o clique ou o destaque que ficaria atrás da faixa da legenda, ou fora do quadro, vira falha da gravação.
 - **Quem registrou e quando:** a ficha lê da auditoria. O cenário acrescenta uma linha de auditoria a cada período antigo, com o autor e a data inventados.
 
-A versão 1 foi gravada em 26/12/2026 com a `main` no commit `307e277`, que já tem a seção com o nome "Histórico funcional" e o botão "Linha do tempo" (6.308.1).
+A versão 1 foi gravada em 26/12/2026 com a `main` no commit `307e277`, que já tem a seção com o nome "Histórico funcional" e o botão "Linha do tempo" (6.308.1). A versão 2 foi gravada em 28/12/2026 com a `main` no commit `ae2e321`.
 
 ## O cenário (tudo inventado)
 

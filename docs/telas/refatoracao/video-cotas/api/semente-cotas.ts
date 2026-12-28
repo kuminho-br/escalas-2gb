@@ -1,5 +1,5 @@
-// O cenário do vídeo 2.6 (Cotas): 1ª SB, dezembro de 2026. Tudo inventado. Os números seguem o roteiro da UNIVERSIDADE:
-// JES 190 de 190; CPRH 21 de 21; Defensoria 26 de 26, com 13 dias com meta; Bioma 149 de 150, acumulando para janeiro; PE Seguro 165 de 166.
+// O cenário do vídeo 2.6 (Cotas), versão de desktop: 1ª SB, dezembro de 2026, visto no dia da gravação. Tudo inventado.
+// JES 190 de 200; CPRH 21 de 21, com reserva em 7 dias; Defensoria 26 de 28, com reserva em 13 dias; Bioma 149 de 150; PE Seguro 165 de 166. Todas acumulam para janeiro.
 import type { Banco } from '../src/banco/banco.ts';
 
 type Pedir = (metodo: string, caminho: string, corpo?: unknown) => Promise<any>;
@@ -78,9 +78,9 @@ export async function semear({ banco, pedir, usuarioId }: { banco: Banco; pedir:
   };
   // os dias úteis de dezembro (sem sábado, domingo, o Natal e a véspera): os 13 primeiros são os da Defensoria, e a cada três dias úteis há CPRH
   const uteis = Array.from({ length: 31 }, (_, i) => i + 1).filter((d) => { const s = new Date(`${dia(d)}T12:00:00Z`).getUTCDay(); return s !== 0 && s !== 6 && d !== 24 && d !== 25; });
-  // a Defensoria tem meta em 13 dias. No cadastro, um deles (o dia 30) está no lugar errado: o serviço foi escalado no dia 29. A cena dos Dias da cota corrige isso.
-  const DEF_ESCALADOS = [1, 2, 3, 4, 7, 9, 10, 11, 14, 15, 16, 17, 29];
-  const DEF_METAS = [1, 2, 3, 4, 7, 9, 10, 11, 14, 15, 16, 17, 30];
+  // a Defensoria tem reserva de 2 militares em 13 dias, todos já escalados; sobram 2 da cota de 28, que a cena dos Dias da cota reserva no dia 30
+  const DEF_ESCALADOS = [1, 2, 3, 4, 7, 9, 10, 11, 14, 15, 16, 17, 18];
+  const DEF_METAS = DEF_ESCALADOS;
   const CPRH_DIAS = uteis.filter((_, i) => i % 3 === 1).slice(0, 7);
   const SLOTS: [string, string][] = [[G.incendio, 'Chefe'], [G.incendio, 'Motorista'], [G.incendio, 'Combatente'], [G.incendio, 'Combatente'], [G.resgate, 'Chefe'], [G.resgate, 'Motorista'], [G.resgate, 'Resgatista'], [G.salvamento, 'Chefe'], [G.salvamento, 'Motorista'], [G.salvamento, 'Guarda-vidas']];
   for (let d = 1; d <= 31; d++) {
@@ -111,23 +111,26 @@ export async function semear({ banco, pedir, usuarioId }: { banco: Banco; pedir:
   }
 
   // ---- as cotas ----
-  const cota = async (mes: string, s: { id: string }, quantidade: number, prioridade: number, acumula = false) => (await pedir('POST', `${U}/cotas`, { mes, servicoId: s.id, quantidade, prioridade, acumula })).id as string;
-  // novembro: os mesmos dias do mês, com o 29 no lugar do 30 (é o dia que o "Copiar do mês anterior" do calendário traz na cena dos Dias da cota)
-  const defNov = await cota('2026-11', def, 26, 1);
+  const cota = async (mes: string, s: { id: string }, quantidade: number, prioridade: number, acumula = true) => (await pedir('POST', `${U}/cotas`, { mes, servicoId: s.id, quantidade, prioridade, acumula })).id as string;
+  // novembro: a Defensoria com os mesmos dias reservados (é de onde o "Copiar dias de novembro" do calendário copiaria); não acumula, para dezembro começar sem sobra
+  const defNov = await cota('2026-11', def, 26, 1, false);
   await pedir('PUT', `/api/cotas/${defNov}/dias`, { dias: DEF_ESCALADOS.map((d) => ({ data: dia(d, '2026-11'), minimo: 2, maximo: null })) });
-  await cota(MES, jes, 190, 1);
+  await cota(MES, jes, 200, 1);
   const cprhDez = await cota(MES, cprh, 21, 2);
   await pedir('PUT', `/api/cotas/${cprhDez}/dias`, { dias: CPRH_DIAS.map((d) => ({ data: dia(d), minimo: 3, maximo: null })) });
-  const defDez = await cota(MES, def, 26, 3);
-  await cota(MES, bioma, 150, 4, true);
+  const defDez = await cota(MES, def, 28, 3);
+  await cota(MES, bioma, 150, 4);
   await cota(MES, pe, 166, 5);
   await pedir('PUT', `/api/cotas/${defDez}/dias`, { dias: DEF_METAS.map((d) => ({ data: dia(d), minimo: 2, maximo: null })) });
 
   // quem grava é gestor do 2º GB: abre na 1ª SB (onde está lotado) e alcança as cotas das unidades de baixo
   await banco.query("update papel_usuario set papel = 'gestor', unidade_id = (select id from unidade where sigla = '2º GB') where usuario_id = $1", [usuarioId]);
 
-  // a meta do dia 21 e as cinco escalas de dezembro publicadas
-  await pedir('PUT', `${U}/meta-do-dia/2026-12-21`, { guarnicoes: [G.incendio, G.resgate, G.salvamento, G.florestal, G.peSeguro] });
+  // a meta do dia da gravação (o Efetivo do dia abre nele) e as cinco escalas de dezembro publicadas
+  const agora = new Date();
+  const hoje = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`;
+  if (!hoje.startsWith(MES)) throw new Error(`O cenário é de dezembro de 2026 e hoje é ${hoje}: troque o mês do cenário antes de gravar.`);
+  await pedir('PUT', `${U}/meta-do-dia/${hoje}`, { guarnicoes: [G.incendio, G.resgate, G.salvamento, G.florestal, G.peSeguro] });
   for (const id of Object.values(E)) { await pedir('POST', `/api/escalas/${id}/mes/${MES}/previa`); await pedir('POST', `/api/escalas/${id}/mes/${MES}/publicar`); }
 
   const nomes = { [jes.id]: 'JES', [cprh.id]: 'CPRH', [def.id]: 'Defensoria', [bioma.id]: 'Bioma', [pe.id]: 'PE Seguro', [pronto.id]: 'Pronto' };

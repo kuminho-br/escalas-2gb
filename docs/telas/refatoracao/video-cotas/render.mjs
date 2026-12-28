@@ -1,5 +1,5 @@
-// Grava os quadros do vídeo 2.6 (1080×1920, 30 por segundo) num Edge sem janela. Dentro do celular roda o site de verdade, ligado à API do vídeo.
-//   1) a API: apps/api/.dados/servidor-video.ts (porta 8787; a cada gravação, subir de novo: o banco em memória recomeça igual)
+// Grava os quadros do vídeo "Cotas" (2.6 do curso) (1920×1080, 30 por segundo) num Edge sem janela. O site de verdade ocupa a tela, ligado à API do vídeo.
+//   1) a API: SEMENTE=./semente-cotas.ts em apps/api/.dados/servidor-video.ts (porta 8787; a cada gravação, subir de novo: o banco em memória recomeça igual)
 //   2) o site: `pnpm --filter web build`, e `node servidor.mjs <pasta dist>` (porta 5199)
 //   3) msedge --headless=new --remote-debugging-port=9333 --user-data-dir=<pasta> about:blank
 //   4) node render.mjs <pasta-dos-quadros> [--so 5,12.5,30]     (--so grava só esses instantes, para conferir)
@@ -30,9 +30,9 @@ const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
 await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Network.enable');
 await cmd('Network.setCacheDisabled', { cacheDisabled: true });
-await cmd('Emulation.setDeviceMetricsOverride', { width: 1080, height: 1920, deviceScaleFactor: 1, mobile: false });
-// a planilha baixada no fim do vídeo vai para uma pasta ao lado dos quadros
+await cmd('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
 await mkdir(pasta, { recursive: true });
+// a planilha baixada na cena de exportar vai para uma pasta ao lado dos quadros
 await cmd('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: join(pasta, '..').replace(/\//g, '\\') }).catch(() => {});
 // entra com a conta do vídeo sem passar pela tela de login
 const entrou = await fetch(BASE + '/api/auth/sign-in/email', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: BASE }, body: JSON.stringify({ email: 'fonseca@exemplo.test', password: 'senha-do-video-123' }) });

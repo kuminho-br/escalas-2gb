@@ -2,32 +2,34 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Vídeo 2.6: cadastro e gerenciamento de cotas</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<title>Vídeo: cotas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="cena.css">
 </head>
 <body>
-<!-- Vídeo 2.6 do curso, 1080×1920. Cada quadro é uma função do tempo: await window.quadro(t). Dentro do celular roda o site de verdade, ligado à API do vídeo (banco em memória, dados inventados). -->
+<!-- Vídeo deitado, 1920×1080. Cada quadro é uma função do tempo: await window.quadro(t). O site de verdade ocupa a tela toda, ligado à API do vídeo (banco em memória, dados inventados);
+     a legenda vai numa faixa escura por cima, embaixo. -->
 <div id="palco">
-  <div id="progresso"><i></i></div>
-  <p id="capitulo"><b></b><span></span></p>
-
-  <section id="abertura" class="camada">
-    <p class="curso">Curso do sistema, trilha do escalante</p>
-    <h1>Cotas</h1>
-    <p class="sub">Cadastrar, distribuir pelos dias, passar de um mês para o outro e exportar</p>
-  </section>
-
-  <div id="janela">
-    <div id="celular">
-      <iframe id="site" title="O site"></iframe>
-      <div id="foco"></div>
-      <div id="lista"><ul></ul></div>
-    </div>
-    <div id="dedo"><span class="onda"></span><span class="anel"></span></div>
+  <div id="tela">
+    <iframe id="site" title="O site"></iframe>
+    <div id="foco"></div>
+    <ul id="lista"></ul>
+    <p id="dica"></p>
+    <div id="cursor"><span class="onda"></span><svg viewBox="0 0 24 24" width="44" height="44"><path d="M4 2.5v17.2l4.6-4.3 3 6.9 3.1-1.4-3-6.7h6.4z" fill="#fff" stroke="#12161C" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
   </div>
 
-  <div id="legenda"><p id="texto"></p></div>
+  <div id="faixa">
+    <div id="progresso"><i></i></div>
+    <p id="capitulo"><b></b><span></span></p>
+    <div id="legenda"><p id="texto"></p></div>
+  </div>
+
+  <section id="abertura" class="camada">
+    <p class="curso">Módulo Escalas</p>
+    <h1>Cotas</h1>
+    <div class="traco"><i></i></div>
+    <p class="sub">Cadastrar, reservar os dias, acompanhar, exportar e levar ao mês seguinte</p>
+  </section>
 
   <section id="fecho" class="camada"><img src="/brasao-2gb.png" alt=""><h2>2º GB</h2></section>
 </div>

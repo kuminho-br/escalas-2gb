@@ -1,5 +1,6 @@
-// Vídeo 2.6 (Cotas): 1080×1920, 30 quadros por segundo. await window.quadro(t) desenha o instante t (sempre para a frente: os toques no site acontecem de verdade).
-// O roteiro (roteiro.js) é uma lista de passos em ordem: dizer (a legenda), tocar, digitar, escolher numa lista e esperar. O tempo de cada passo sai do tamanho do texto.
+// Vídeo "Cotas", 2.6 do curso (a mesma máquina do vídeo "Afastamentos do militar"): 1920×1080, 30 quadros por segundo. await window.quadro(t) desenha o instante t (sempre para a frente: os cliques no site acontecem de verdade).
+// O roteiro (roteiro.js) é uma lista de passos em ordem: dizer (a legenda), clicar, digitar, escolher numa lista, parar o mouse (a dica) e esperar. O tempo de cada passo sai do tamanho do texto.
+// A câmera: o site (1440×810) aparece inteiro, ampliado 1,33 vez; o passo com `perto` aproxima no que está em destaque.
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
@@ -10,10 +11,11 @@
   var sai = function (x) { x = cl(x); return 1 - Math.pow(1 - x, 3); };
   var entre = function (t, a, b, f) { return Math.min(cl((t - a) / f), cl((b - t) / f)); };
   var pausa = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-  // o site começa em (111, 494) no palco e está ampliado 2,2 vezes; a tela dele tem 390×640
-  var OX = 111, OY = 494, K = 2.2, VW = 390, VH = 640;
-  var FORA = { x: 965, y: 1985 };
+  var LW = 1920, LH = 1080, FAIXA = 176, VW = 1440, VH = 810, K0 = LW / VW;
+  var ALTO = LH - FAIXA;                                 // a altura do palco que a faixa não cobre
   var FALHAS = window.FALHAS = [];
+  // à vista: dentro do quadro e acima da faixa da legenda (o que fica atrás dela não aparece no vídeo)
+  var aVista = function (p) { return p.x >= 0 && p.x <= LW && p.y >= 0 && p.y <= ALTO - 8; };
 
   // ---------- os passos ----------
   var P = [], capAtual = null, ultimoTexto = '';
@@ -21,33 +23,49 @@
   var mais = function (base, o) { o = o || {}; Object.keys(o).forEach(function (k) { base[k] = o[k]; }); return base; };
   var R = {
     cap: function (titulo) { capAtual = { n: (capAtual ? capAtual.n : 0) + 1, titulo: titulo }; ultimoTexto = ''; },
-    /** A legenda: o tempo vem do tamanho do texto (15 letras por segundo). `curto`: quando um toque vem logo depois e a leitura continua durante ele. */
+    /** A legenda: o tempo vem do tamanho do texto (14 letras por segundo). `curto`: quando um clique vem logo depois e a leitura continua durante ele. */
     diz: function (texto, o) { var d = Math.max(3, texto.length / 14 + .9); if (o && o.curto) d = Math.max(2.2, d * .55); return novo(mais({ tipo: 'diz', texto: texto, dur: d }, o)); },
-    toca: function (alvo, o) { return novo(mais({ tipo: 'toca', alvo: alvo, dur: 1.6, em: .85 }, o)); },
-    digita: function (alvo, valor, o) { return novo(mais({ tipo: 'digita', alvo: alvo, valor: valor, dur: 1.5 + valor.length * .2 + .5, em: .85 }, o)); },
-    escolhe: function (alvo, opcao, o) { return novo(mais({ tipo: 'escolhe', alvo: alvo, opcao: opcao, dur: 3.5, em: .85 }, o)); },
+    toca: function (alvo, o) { return novo(mais({ tipo: 'toca', alvo: alvo, dur: 1.7, em: .95 }, o)); },
+    /** Digita letra a letra; `deUmaVez`: o valor entra inteiro (os campos de data). */
+    digita: function (alvo, valor, o) { var inteiro = o && o.deUmaVez; return novo(mais({ tipo: 'digita', alvo: alvo, valor: valor, dur: inteiro ? 2 : 1.6 + valor.length * .17 + .5, em: .95 }, o)); },
+    escolhe: function (alvo, opcao, o) { return novo(mais({ tipo: 'escolhe', alvo: alvo, opcao: opcao, dur: 3.4, em: .95 }, o)); },
+    /** O mouse para sobre o alvo e a dica aparece (o texto do `title`, ou o de `dica`). */
+    passa: function (alvo, o) { return novo(mais({ tipo: 'passa', alvo: alvo, dur: 4, em: 1 }, o)); },
     pausa: function (s, o) { return novo(mais({ tipo: 'pausa', dur: s }, o)); },
     semLegenda: function () { ultimoTexto = ''; },
     // os lugares do site
     q: function (s) { return D().querySelector(s); },
     qq: function (s) { return Array.from(D().querySelectorAll(s)); },
+    /** O menor elemento (entre os de `sel`) cujo texto é `txt`; com `dentro`, só dentro dele. */
+    texto: function (txt, sel, dentro) {
+      var base = dentro === undefined ? D() : dentro; if (!base) return null;
+      return Array.from(base.querySelectorAll(sel || 'button,a')).filter(function (e) { return e.textContent.trim() === txt && e.getClientRects().length; })[0] || null;
+    },
+    /** O menor elemento que contém `txt` (expressão ou texto). */
+    com: function (txt, sel, dentro) {
+      var base = dentro === undefined ? D() : dentro; if (!base) return null;
+      var ok = function (e) { return typeof txt === 'string' ? e.textContent.indexOf(txt) >= 0 : txt.test(e.textContent); };
+      var l = Array.from(base.querySelectorAll(sel || '*')).filter(function (e) { return ok(e) && e.getClientRects().length; });
+      return l.filter(function (e) { return !l.some(function (f) { return f !== e && e.contains(f); }); })[0] || null;
+    },
     visivel: function (e) { return !!e && e.getClientRects().length > 0; },
     W: W, D: D
   };
   window.montaRoteiro(R);
-  var T0 = 4.4, FIM = 4.6, t = T0;
+  var T0 = 5, FIM = 4.4, t = T0;
   P.forEach(function (s) { s.t0 = t; t += s.dur; s.t1 = t; });
   var DUR = Math.ceil((t + FIM) * 10) / 10, CAPS = capAtual ? capAtual.n : 0;
   // a legenda de cada passo vale do primeiro ao último passo seguido com o mesmo texto
   P.forEach(function (s, i) { s.c0 = i && P[i - 1].texto === s.texto ? P[i - 1].c0 : s.t0; });
   for (var i = P.length - 1; i >= 0; i--) P[i].c1 = i < P.length - 1 && P[i + 1].texto === P[i].texto ? P[i + 1].c1 : P[i].t1;
-  var deToque = function (s) { return s && (s.tipo === 'toca' || s.tipo === 'digita' || s.tipo === 'escolhe'); };
+  var deClique = function (s) { return s && (s.tipo === 'toca' || s.tipo === 'digita' || s.tipo === 'escolhe'); };
+  var deMouse = function (s) { return deClique(s) || (s && s.tipo === 'passa'); };
   window.DURACAO = DUR;
-  window.TOQUES = [].concat.apply([], P.filter(deToque).map(function (s) { return s.tipo === 'escolhe' ? [s.t0 + s.em, s.t0 + 2.2] : [s.t0 + s.em]; }));
+  window.TOQUES = [].concat.apply([], P.filter(deClique).map(function (s) { return s.tipo === 'escolhe' ? [s.t0 + s.em, s.t0 + 2.2] : [s.t0 + s.em]; }));
   window.CAPITULOS = P.filter(function (s, i) { return !i || P[i - 1].cap !== s.cap; }).map(function (s) { return [Math.round(s.t0 * 10) / 10, s.cap.n + '. ' + s.cap.titulo]; });
   window.PASSOS = P.map(function (s) { return [Math.round(s.t0 * 100) / 100, s.tipo, (s.texto || '').slice(0, 60)]; });
 
-  // ---------- do site para o palco ----------
+  // ---------- os lugares do site (em pontos do site; a câmera leva ao palco) ----------
   function ret(e, p) {
     if (!e) return null;
     var lista = Array.isArray(e) ? e.filter(Boolean) : [e]; if (!lista.length) return null;
@@ -55,31 +73,48 @@
     lista.forEach(function (el) { var b = el.getBoundingClientRect(); x0 = Math.min(x0, b.left); y0 = Math.min(y0, b.top); x1 = Math.max(x1, b.right); y1 = Math.max(y1, b.bottom); });
     // dentro de uma janela com rolagem própria, só o pedaço à vista
     var rl = rolador(lista[0]); if (rl) { var rb = rl.getBoundingClientRect(); y0 = Math.max(y0, rb.top + 2); y1 = Math.min(y1, rb.bottom - 2); }
-    p = p == null ? 6 : p;
-    // o destaque nunca sai da tela do celular
-    x0 = Math.max(2, x0 - p / K); y0 = Math.max(2, y0 - p / K); x1 = Math.min(VW - 2, x1 + p / K); y1 = Math.min(VH - 2, y1 + p / K);
+    p = p == null ? 5 : p;
+    x0 = Math.max(2, x0 - p); y0 = Math.max(2, y0 - p); x1 = Math.min(VW - 2, x1 + p); y1 = Math.min(VH - 2, y1 + p);
     if (x1 - x0 < 4 || y1 - y0 < 4) return null;
-    return { x: x0 * K, y: y0 * K, w: (x1 - x0) * K, h: (y1 - y0) * K };
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
-  var meio = function (e) { if (!e) return null; var b = e.getBoundingClientRect(); return { x: OX + (b.left + b.width / 2) * K, y: OY + (b.top + b.height / 2) * K }; };
+  var meio = function (e) { if (!e) return null; var b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; };
   var mistura = function (a, b, u) { var o = {}; Object.keys(a).forEach(function (k) { o[k] = a[k] + (b[k] - a[k]) * u; }); return o; };
 
-  // ---------- a rolagem: o que vai ser tocado ou destacado entra na faixa do meio da tela ----------
+  // ---------- a câmera ----------
+  var CAM0 = { s: K0, x: 0, y: 0 }, cam = CAM0;
+  var noPalco = function (p) { return { x: cam.x + p.x * cam.s, y: cam.y + p.y * cam.s }; };
+  function camDe(s) {
+    if (!s || !s.perto) return CAM0;
+    var e = s.camera ? s.camera() : s.foco ? s.foco() : s.alvo ? s.alvo() : null, r = ret(e, 0);
+    if (!r) return s._camAlvo || CAM0;
+    var k = K0 * s.perto, x = LW / 2 - (r.x + r.w / 2) * k, y = ALTO / 2 - (r.y + r.h / 2) * k;
+    return { s: k, x: Math.max(LW - VW * k, Math.min(0, x)), y: Math.max(ALTO - VH * k, Math.min(0, y)) };
+  }
+
+  // ---------- a rolagem: o que vai ser clicado ou destacado entra na faixa do meio da tela ----------
   function rolador(el) {
     for (var p = el.parentElement; p && p !== D().body && p !== D().documentElement; p = p.parentElement) {
       var st = W().getComputedStyle(p); if (/(auto|scroll)/.test(st.overflowY) && p.scrollHeight > p.clientHeight + 4) return p;
     }
     return null;
   }
+  /** Preso à janela (a barra do lado, o topo, o aviso): rolar a página não o move. */
+  function preso(el) { for (var p = el; p && p !== D().body; p = p.parentElement) { var po = W().getComputedStyle(p).position; if (po === 'fixed' || po === 'sticky') return true; } return false; }
   function planeja(s) {
     if (s.rola) { var para0 = s.rola(); return para0 == null ? null : { r: null, de: W().scrollY, para: para0 }; }
     if (s.rolaX) { var x = s.rolaX(); return x && x[0] ? { r: x[0], lado: true, de: x[0].scrollLeft, para: x[1] } : null; }
-    var el = s.alvo ? s.alvo() : s.foco ? s.foco() : null; if (Array.isArray(el)) el = el.filter(Boolean)[0];
+    var el = s.alvo ? s.alvo() : s.foco ? s.foco() : null;
     if (!el || s.semRolar) return null;
-    var b = el.getBoundingClientRect(), r = rolador(el), topo = 92, base = VH - 96;
+    var todos = (Array.isArray(el) ? el : [el]).filter(Boolean), um = todos[0]; if (!um) return null;
+    // o lugar de verdade, mesmo fora da tela (o `ret` corta no que está à vista)
+    var y0 = 1e9, y1 = -1e9; todos.forEach(function (e) { var q = e.getBoundingClientRect(); y0 = Math.min(y0, q.top); y1 = Math.max(y1, q.bottom); });
+    var b = { y: y0, h: y1 - y0 };
+    var r = rolador(um), topo = 84, base = ALTO / K0 - 34;                    // a faixa da legenda cobre o pé da tela
+    if (!r && preso(um)) return null;
     if (r) { var rr = r.getBoundingClientRect(); topo = Math.max(topo, rr.top + 10); base = Math.min(base, rr.bottom - 10); }
-    if (b.top >= topo && b.bottom <= base) return null;
-    var delta = b.height > base - topo ? b.top - topo : b.top + b.height / 2 - (topo + base) / 2;
+    if (b.y >= topo && b.y + b.h <= base) return null;
+    var delta = b.h > base - topo ? b.y - topo : b.y + b.h / 2 - (topo + base) / 2;
     var de = r ? r.scrollTop : W().scrollY, max = r ? r.scrollHeight - r.clientHeight : D().documentElement.scrollHeight - VH;
     var para = Math.max(0, Math.min(max, de + delta));
     return Math.abs(para - de) < 4 ? null : { r: r, de: de, para: para };
@@ -89,9 +124,9 @@
     if (p.lado) p.r.scrollLeft = v; else if (p.r) p.r.scrollTop = v; else W().scrollTo({ top: v, behavior: 'instant' });
   }
 
-  // ---------- os toques de verdade ----------
+  // ---------- os cliques de verdade ----------
   async function assenta(cond, quem) {
-    for (var k = 0; k < 120; k++) { await pausa(50); W().__passo(0); if (k >= 3 && (!cond || cond())) return; }
+    for (var k = 0; k < 160; k++) { await pausa(50); W().__passo(0); if (k >= 3 && (!cond || cond())) return; }
     FALHAS.push('não assentou: ' + quem);
   }
   function escreve(el, valor) {
@@ -99,26 +134,28 @@
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, valor);
     el.dispatchEvent(new (W().Event)(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
   }
-  var nomeDe = function (s) { return s.tipo + ' em ' + s.t0.toFixed(1) + ' s (' + (s.nome || String(s.alvo || '').slice(0, 70)) + ')'; };
+  var nomeDe = function (s) { return s.tipo + ' em ' + s.t0.toFixed(1) + ' s (' + (s.nome || String(s.alvo || '').slice(0, 90)) + ')'; };
   async function age(s, t) {
     if (!s._ini) {
       s._ini = 1;
       if (s.antes) { s.antes(); await assenta(s.esperaAntes, 'antes de ' + nomeDe(s)); }
       s._rol = planeja(s);
+      s._de = { x: mouse.x, y: mouse.y };
     }
-    if (s._rol && !s._rolFim) { var u = suav((t - s.t0) / .6); rolaAte(s._rol, u); if (u >= 1) s._rolFim = 1; }
-    if (!deToque(s)) return;
+    if (s._rol && !s._rolFim) { var u = suav((t - s.t0) / .7); rolaAte(s._rol, u); if (u >= 1) s._rolFim = 1; }
+    if (!deClique(s)) return;
     var el;
     if (t >= s.t0 + s.em && !s._feito) {
       s._feito = 1; el = s.alvo();
       if (!el) { FALHAS.push('sem alvo: ' + nomeDe(s)); return; }
+      if (!aVista(noPalco(meio(el)))) FALHAS.push('clique escondido pela faixa ou fora do quadro: ' + nomeDe(s));
       if (s.tipo === 'toca') { (s.faz || function (e) { e.click(); })(el); await assenta(s.espera, nomeDe(s)); }
-      if (s.tipo === 'digita') { el.focus(); escreve(el, ''); await assenta(null, nomeDe(s)); }
+      if (s.tipo === 'digita') { el.focus(); if (!s.deUmaVez) escreve(el, ''); await assenta(null, nomeDe(s)); }
       if (s.tipo === 'escolhe') { s._opcoes = Array.from(el.options).map(function (o) { return o.textContent; }); s._antes = el.options[el.selectedIndex] ? el.options[el.selectedIndex].textContent : ''; montaLista(s); }
     }
     if (s.tipo === 'digita' && s._feito) {
-      var n = Math.max(0, Math.min(s.valor.length, Math.floor((t - s.t0 - s.em - .35) / .2) + 1));
-      if (n !== s._n) { s._n = n; el = s.alvo(); if (el) escreve(el, s.valor.slice(0, n)); await pausa(30); W().__passo(0); }
+      var n = s.deUmaVez ? (t >= s.t0 + s.em + .45 ? s.valor.length : 0) : Math.max(0, Math.min(s.valor.length, Math.floor((t - s.t0 - s.em - .35) / .17) + 1));
+      if (n !== s._n) { s._n = n; el = s.alvo(); if (el && (n || !s.deUmaVez)) escreve(el, s.valor.slice(0, n)); await pausa(30); W().__passo(0); if (n === s.valor.length && s.espera) await assenta(s.espera, nomeDe(s)); }
     }
     if (s.tipo === 'escolhe' && s._feito && t >= s.t0 + 2.2 && !s._escolhido) {
       s._escolhido = 1; el = s.alvo();
@@ -128,18 +165,20 @@
     }
   }
   function montaLista(s) {
-    $('#lista ul').innerHTML = s._opcoes.map(function (o) { return '<li data-o="' + o + '">' + o + '</li>'; }).join('');
+    $('#lista').innerHTML = s._opcoes.map(function (o) { return '<li data-o="' + o + '">' + o + '</li>'; }).join('');
   }
 
   // ---------- o quadro ----------
-  var ultimo = 0, textoNaTela = null;
+  var ultimo = 0, textoNaTela = null, mouse = { x: 1500, y: 700 }, mouseVisto = false;
   window.prepara = async function () {
     var eu = await (await fetch('/api/eu')).json();
+    // o navegador da gravação guarda o que o site lembrou em gravações antigas (o mês, a escala, o dia): começa limpo, para as telas abrirem no mês de hoje
+    localStorage.clear(); sessionStorage.clear();
     localStorage.setItem('unidade-de-trabalho', eu.unidades.filter(function (u) { return u.sigla === '1ª SB'; })[0].id);
-    localStorage.removeItem('mes-de-trabalho');
-    site.src = '/';
-    for (var i = 0; i < 150; i++) { await pausa(100); if (D() && D().querySelector('[data-carta="escalas"] a')) break; }
-    await pausa(1800);
+    // o vídeo começa já dentro do módulo Escalas, na tela de Cotas, em dezembro de 2026
+    site.src = '/cotas?mes=2026-12';
+    for (var i = 0; i < 150; i++) { await pausa(100); if (D() && D().querySelector('section[aria-label^="A cota de "]') && D().querySelectorAll('section[aria-label^="As cotas de "] li').length === 5) break; }
+    await pausa(2200);
     var e = D().createElement('style'); e.textContent = 'html{scrollbar-width:none!important;scroll-behavior:auto!important}*{scrollbar-width:none!important;scroll-behavior:auto!important;caret-color:transparent!important}::-webkit-scrollbar{display:none!important}:focus-visible{outline:none!important}'; D().head.appendChild(e);
     await document.fonts.ready; W().__congela();
     return FALHAS;
@@ -148,68 +187,84 @@
     var i, s = null, k = -1;
     for (i = 0; i < P.length && t >= P[i].t0; i++) { await age(P[i], t); if (t < P[i].t1) { s = P[i]; k = i; } }
     if (t > ultimo) W().__passo((t - ultimo) * 1000); ultimo = t;
+    if (s && s.cada) s.cada(t - s.t0);                  // o passo que desenha algo seu a cada quadro (a folha do PDF que entra e sai)
 
-    // a abertura, o celular e o fecho
-    $('#abertura').style.opacity = entre(t, -1, T0, .4);
+    // a abertura, o site e o fecho
+    var ab = $('#abertura'); ab.style.opacity = entre(t, -1, T0, .45);
+    ab.querySelector('.traco i').style.width = suav((t - .5) / 1.6) * 100 + '%';
     var fimDosPassos = P[P.length - 1].t1;
     $('#fecho').style.opacity = cl((t - fimDosPassos - .3) / .5); $('#fecho img').style.transform = 'scale(' + (.92 + .08 * sai((t - fimDosPassos - .3) / 1.1)) + ')';
-    var op = entre(t, T0 - .5, fimDosPassos + .4, .45);
-    $('#janela').style.opacity = op; $('#janela').style.transform = 'translateY(' + (1 - op) * 30 + 'px)';
+    $('#tela').style.opacity = 1; $('#faixa').style.opacity = 1;
     $('#progresso i').style.width = (t / DUR * 100) + '%';
     var cp = $('#capitulo');
     if (s) { cp.firstChild.textContent = s.cap.n + ' de ' + CAPS; cp.lastChild.textContent = s.cap.titulo; }
-    cp.style.opacity = entre(t, T0 - .2, fimDosPassos + .2, .3);
+
+    // a câmera: vai da do passo anterior à deste em 0,9 s
+    if (s) {
+      s._camAlvo = camDe(s);
+      var deCam = k > 0 && P[k - 1]._cam ? P[k - 1]._cam : CAM0;
+      cam = s._cam = mistura(deCam, s._camAlvo, suav((t - s.t0) / .9));
+    }
+    site.style.transform = 'translate(' + cam.x + 'px,' + cam.y + 'px) scale(' + cam.s + ')';
 
     // o destaque
     var fo = $('#foco'), f = s && s.foco ? ret(s.foco(), s.margem) : null;
     if (s) s._ret = f || s._ret;
+    if (f && !s._conferido && t >= s.t0 + Math.min(1.2, s.dur * .6)) { s._conferido = 1; if (!aVista(noPalco({ x: f.x + f.w / 2, y: f.y + f.h / 2 }))) FALHAS.push('destaque escondido pela faixa ou fora do quadro: ' + s.tipo + ' em ' + s.t0.toFixed(1) + ' s (' + (s.texto || '').slice(0, 50) + ')'); }
     if (f) {
       var ant = k > 0 && P[k - 1].foco && P[k - 1]._ret ? P[k - 1] : null, seg = k < P.length - 1 && P[k + 1].foco;
       if (ant && !s.semRolar && !s._rolFim && s._rol) ant = null;      // com a tela rolando, o destaque novo entra sem escorregar do antigo
       var r2 = ant ? mistura(ant._ret, f, suav((t - s.t0) / .35)) : f;
       var fp = Math.min(ant ? 1 : cl((t - s.t0) / .25), seg ? 1 : cl((s.t1 - t) / .25));
-      fo.style.left = r2.x + 'px'; fo.style.top = r2.y + 'px'; fo.style.width = r2.w + 'px'; fo.style.height = r2.h + 'px';
+      var a0 = noPalco(r2);
+      fo.style.left = (a0.x - 4) + 'px'; fo.style.top = (a0.y - 4) + 'px'; fo.style.width = (r2.w * cam.s + 8) + 'px'; fo.style.height = (r2.h * cam.s + 8) + 'px';
       fo.style.opacity = 1; fo.style.borderColor = 'rgba(255,255,255,' + fp + ')'; fo.style.boxShadow = '0 0 0 4000px rgba(20,14,18,' + .5 * fp + ')';
     } else fo.style.opacity = 0;
 
-    // o dedo
-    var dd = $('#dedo'), on = dd.children[0], an = dd.children[1];
-    if (deToque(s)) {
-      var antes = k > 0 && deToque(P[k - 1]) ? P[k - 1] : null, depois = k < P.length - 1 && deToque(P[k + 1]);
-      var alvo = meio(s.alvo()) || s._pt || FORA;
-      var de = antes && antes._pt ? antes._pt : FORA, pt = mistura(de, alvo, suav((t - s.t0 - .05) / (s.em - .2)));
+    // o mouse: fica onde parou; nos passos de clique vai até o alvo
+    var cu = $('#cursor'), on = cu.children[0], ls = $('#lista'), dc = $('#dica');
+    if (deMouse(s)) {
+      mouseVisto = true;
+      var m0 = meio(s.alvo()), alvo = m0 ? noPalco(m0) : s._pt || mouse;
+      var pt = mistura(s._de || mouse, alvo, suav((t - s.t0 - .05) / (s.em - .2)));
       var ta = s.t0 + s.em;
       if (s.tipo === 'escolhe' && s._feito) {
-        var li = Array.from(document.querySelectorAll('#lista li')).filter(function (x) { return x.dataset.o === s.opcao; })[0];
-        if (li) { var b = li.getBoundingClientRect(), al2 = { x: b.left + b.width * .42, y: b.top + b.height / 2 }; pt = mistura(alvo, al2, suav((t - s.t0 - 1.35) / .7)); if (t >= s.t0 + 2.2) ta = s.t0 + 2.2; alvo = t >= s.t0 + 1.35 ? al2 : alvo; }
+        var li = Array.from(ls.querySelectorAll('li')).filter(function (x) { return x.dataset.o === s.opcao; })[0];
+        if (li && ls.style.opacity > 0) { var b = li.getBoundingClientRect(), al2 = { x: b.left + Math.min(b.width * .4, 90), y: b.top + b.height / 2 }; pt = mistura(alvo, al2, suav((t - s.t0 - 1.35) / .7)); if (t >= s.t0 + 2.2) ta = s.t0 + 2.2; }
       }
-      s._pt = alvo;
-      dd.style.left = pt.x + 'px'; dd.style.top = pt.y + 'px';
-      dd.style.opacity = Math.min(antes ? 1 : cl((t - s.t0) / .2), depois ? 1 : cl((s.t1 - t) / .25));
-      var dt = t - ta;
-      on.style.opacity = dt >= 0 && dt < .45 ? 1 - dt / .45 : 0; on.style.transform = 'scale(' + (dt >= 0 && dt < .45 ? 1 + dt / .45 * 1.2 : 1) + ')';
-      an.style.transform = 'scale(' + (dt >= -.1 && dt < .14 ? .8 : 1) + ')';
-    } else dd.style.opacity = 0;
+      s._pt = alvo; mouse = pt;
+      var dt = t - ta, clica = deClique(s);
+      on.style.opacity = clica && dt >= 0 && dt < .45 ? 1 - dt / .45 : 0; on.style.transform = 'scale(' + (dt >= 0 && dt < .45 ? .5 + dt / .45 * .9 : .5) + ')';
+      cu.lastElementChild.style.transform = 'scale(' + (clica && dt >= -.08 && dt < .12 ? .86 : 1) + ')';
+    } else { on.style.opacity = 0; }
+    cu.style.left = mouse.x + 'px'; cu.style.top = mouse.y + 'px';
+    cu.style.opacity = mouseVisto && !(s && s.semMouse) ? entre(t, T0, fimDosPassos + .2, .3) : 0;
 
-    // a lista do aparelho
-    var ls = $('#lista');
+    // a lista de opções, logo abaixo do campo
     if (s && s.tipo === 'escolhe' && s._feito) {
-      var lo = entre(t, s.t0 + s.em + .1, s.t0 + 2.75, .22);
-      ls.style.opacity = lo; ls.style.background = 'rgba(18,22,28,' + .5 * lo + ')';
-      ls.querySelector('ul').style.transform = 'translateY(' + (1 - sai(lo)) * 80 + 'px)';
-      var marcada = t >= s.t0 + 2.2 ? s.opcao : s._antes;
-      Array.from(ls.querySelectorAll('li')).forEach(function (x) { x.className = x.dataset.o === marcada ? 'sel' : ''; });
+      var lo = entre(t, s.t0 + s.em + .08, s.t0 + 2.5, .14), cb = ret(s.alvo(), 0), c0 = cb ? noPalco(cb) : { x: 0, y: 0 }, alt = 30 * cam.s;
+      ls.style.opacity = lo; ls.style.left = c0.x + 'px'; ls.style.top = (c0.y + (cb ? cb.h : 0) * cam.s + 3) + 'px'; ls.style.minWidth = ((cb ? cb.w : 200) * cam.s) + 'px';
+      var marcada = t >= s.t0 + 2.2 ? s.opcao : t >= s.t0 + 1.7 ? s.opcao : s._antes;
+      Array.from(ls.querySelectorAll('li')).forEach(function (x) { x.className = x.dataset.o === marcada ? 'sel' : ''; x.style.height = alt + 'px'; x.style.padding = '0 ' + 14 * cam.s + 'px'; x.style.fontSize = 15 * cam.s + 'px'; });
     } else ls.style.opacity = 0;
+
+    // a dica do mouse parado
+    if (s && s.tipo === 'passa') {
+      var ea = s.alvo(), txt = s.dica ? s.dica() : ea ? ea.getAttribute('title') : '';
+      if (!txt && !s._semDica) { s._semDica = 1; FALHAS.push('sem dica: ' + nomeDe(s)); }
+      dc.textContent = txt || ''; dc.style.opacity = txt ? entre(t, s.t0 + s.em + .45, s.t1 - .1, .16) : 0;
+      dc.style.left = (mouse.x + 16) + 'px'; dc.style.top = (mouse.y + 40) + 'px'; dc.style.fontSize = 13.5 * cam.s + 'px'; dc.style.padding = 4 * cam.s + 'px ' + 8 * cam.s + 'px';
+    } else dc.style.opacity = 0;
 
     // a legenda
     var lg = $('#legenda'), tx = $('#texto');
     if (s && s.texto) {
       if (textoNaTela !== s.texto) {
         textoNaTela = s.texto; tx.textContent = s.texto;
-        var n = s.texto.length, tam = n > 150 ? 52 : n > 115 ? 58 : n > 80 ? 64 : n > 50 ? 72 : 80;
-        tx.style.fontSize = tam + 'px'; tx.style.lineHeight = Math.round(tam * 1.1) + 'px';
+        var n = s.texto.length, tam = n > 190 ? 36 : n > 150 ? 40 : n > 110 ? 44 : n > 60 ? 48 : 54;
+        tx.style.fontSize = tam + 'px'; tx.style.lineHeight = Math.round(tam * 1.13) + 'px';
       }
-      var v = entre(t, s.c0, s.c1, .22); lg.style.opacity = v; lg.style.transform = 'translateY(' + (1 - sai(v)) * 14 + 'px)';
+      var v = entre(t, s.c0, s.c1, .22); lg.style.opacity = v; lg.style.transform = 'translateY(' + (1 - sai(v)) * 10 + 'px)';
     } else lg.style.opacity = 0;
     return FALHAS.length;
   };
