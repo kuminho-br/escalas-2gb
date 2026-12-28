@@ -181,7 +181,8 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Termo | Definição | Situação |
 |---|---|---|
 | Rodada de cotas | O jeito de distribuir da escala dos oficiais: os serviços extras da escala à mão, cada um com a sua cota, e o resto em Saldo pela cota de saldo (RN-125, RN-127). | Em uso |
-| Elegível e participante | Elegível é o oficial (QOC ou QOA) da unidade ou de baixo; participante é quem o gestor escolhe para o mês (RN-126). | Em uso |
+| Elegível e participante | Elegível é o oficial (QOC ou QOA) da unidade ou de baixo, ou o oficial de outra unidade que o gestor trouxe (oficial externo); participante é quem o gestor escolhe para o mês (RN-126). | Em uso |
+| Oficial externo | Oficial lotado em outra unidade que o gestor traz para a escala dos oficiais, com início e, se quiser, fim. Aparece só nessa escala, e a lotação dele não muda. Não é o militar externo das praças e das operações (RN-32): são dois vínculos (RN-126). | Em uso |
 | Cota de saldo (oficiais) | Quantos turnos de Saldo cada oficial deve tirar no mês: o devido arredondado para baixo, com a sobra do mais moderno para o mais antigo. | Em uso |
 | Presença e devido | Presença: a parte do mês em que o oficial participa sem afastamento. Devido: os lugares do mês na proporção da presença, com casas decimais. | Em uso |
 | Abrir o mês, publicar, republicar, remessar | Os momentos do mês dos oficiais, que seguem o estado da escala: publicar calcula o saldo, republicar recalcula e a remessa o fecha (RN-128). | Em uso |
