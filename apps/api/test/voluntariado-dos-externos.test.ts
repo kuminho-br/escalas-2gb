@@ -48,7 +48,8 @@ beforeAll(async () => {
   auxDois = await entrarComo(api, { matricula: '103603-3', nome: 'AUXDOIS', nivel: { papel: 'escalante', unidadeId: sb2 } });
 
   await criar('TRAZIDO', secaoDeFora, { unidade: sb1 });
-  await criar('ENCERRADO', secaoDeFora, { unidade: sb1, desde: `${atual}-01`, ate: somarDias(hoje, -1) });
+  // o `desde` é 30 dias atrás (não o dia 1): no dia 1º, `ate` de ontem ficaria antes do `desde` e o banco recusa
+  await criar('ENCERRADO', secaoDeFora, { unidade: sb1, desde: somarDias(hoje, -30), ate: somarDias(hoje, -1) });
   await criar('FUTURO', secaoDeFora, { unidade: sb1, desde: somarDias(hoje, 1) });
   await criar('DUPLO', secaoDeFora, { unidade: sb1 }, { unidade: sb2 });
   // lotado na 2ª SB (sob o 2º GB) e trazido para a 1ª SB: o gestor do 2º GB já edita pela lotação, e a regra antiga decide primeiro
