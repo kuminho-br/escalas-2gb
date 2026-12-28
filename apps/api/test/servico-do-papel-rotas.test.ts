@@ -159,10 +159,26 @@ describe('a troca do rodízio e do Operacional (6.310)', () => {
     const r = await trocar('admin', { papel: 'operacional', servicoId: novo }, outra);
     expect(r.status).toBe(400);
     expect(((await r.json()) as { campos: Record<string, string> }).campos.servicoId).toBe('Este serviço já é o Serviço do rodízio das equipes desta unidade.');
-    // o do papel herdado também conta: o Pronto do 2º GB, que a 2ª SB herdaria de volta, não vira o Operacional dela
+    // o do papel herdado também conta: o Expediente do 2º GB (o Administrativo que a 2ª SB herda) não vira o Operacional dela
     const r2 = await trocar('admin', { papel: 'operacional', servicoId: sv.gbExpediente }, outra);
     expect(((await r2.json()) as { campos: Record<string, string> }).campos.servicoId).toBe('Este serviço já é o Serviço Administrativo desta unidade.');
+    // o rodízio de cima, que a 2ª SB deixou de usar mas ainda vale como rodízio para o que está gravado, também não vira o Operacional
+    const r3 = await trocar('admin', { papel: 'operacional', servicoId: sv.gbPronto }, outra);
+    expect(((await r3.json()) as { campos: Record<string, string> }).campos.servicoId).toBe('Este serviço já é o Serviço do rodízio das equipes desta unidade.');
     expect((await servicosDosPapeis(api.banco, outra)).operacional).toBe(sv.gbSaldo);
+  });
+
+  it('voltarAoDeCimaNaoViraDoisPapeis: voltar ao de cima não faz a unidade herdar um serviço que já é outro papel dela', async () => {
+    // o Pronto do 2º GB é o Operacional próprio da 2ª SB (posto direto no banco: a rota já o recusa), e o rodízio dela é o próprio
+    await api.banco.query("insert into servico_do_papel (unidade_id, papel, servico_id) values ($1, 'operacional', $2) on conflict (unidade_id, papel) do update set servico_id = excluded.servico_id", [outra, sv.gbPronto]);
+    try {
+      const r = await trocar('admin', { papel: 'rodizio', servicoId: null }, outra);
+      expect(r.status).toBe(400);
+      expect(((await r.json()) as { campos: Record<string, string> }).campos.servicoId).toBe('O serviço de cima, que a unidade herdaria, já é o Serviço Operacional desta unidade.');
+      expect((await servicosDosPapeis(api.banco, outra)).rodizio).toBe(novo);
+    } finally {
+      await api.banco.query("delete from servico_do_papel where unidade_id = $1 and papel = 'operacional'", [outra]);
+    }
   });
 
   it('naoAdministradorNaoTroca: o escalante e o gestor do grupamento continuam com 403 no rodízio e no Operacional', async () => {

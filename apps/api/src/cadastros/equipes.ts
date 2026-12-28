@@ -13,7 +13,7 @@ import { ancoraQueVale } from '../escala/ancora-do-ciclo.ts';
 import { equipesDoCiclo } from '../escala/pre-escala.ts';
 import { naArvore } from './heranca.ts';
 import { rotuloDaLotacao } from './rotulo-da-lotacao.ts';
-import { PAPEIS_DO_SERVICO, papeisDaUnidade, servicosDosPapeis } from './servico-do-papel.ts';
+import { outroPapelDoServico, papeisDaUnidade, servicosDosPapeis } from './servico-do-papel.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
 
 type Ctx = Context<AmbienteApi>;
@@ -178,6 +178,13 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
       const raiz = (await dep.banco.query<{ mae_id: string | null }>('select mae_id from unidade where id = $1', [u])).rows[0];
       if (!raiz) return c.json({ erro: 'Unidade não encontrada.' }, 404);
       if (raiz.mae_id === null) return c.json({ erro: MSG_RAIZ_SEM_PAPEL, campos: { servicoId: MSG_RAIZ_SEM_PAPEL } }, 400);
+      // voltar ao de cima: o serviço que a unidade passa a herdar também não pode ser outro papel dela
+      const herdado = (await servicosDosPapeis(dep.banco, raiz.mae_id))[papel];
+      const jaEOutro = herdado ? await outroPapelDoServico(dep.banco, u, papel, herdado) : null;
+      if (jaEOutro) {
+        const msg = `O serviço de cima, que a unidade herdaria, já é o ${NOME_DO_PAPEL[jaEOutro]} desta unidade.`;
+        return c.json({ erro: msg, campos: { servicoId: msg } }, 400);
+      }
       await comUsuario(dep.banco, c.get('usuarioId'), (tx) => tx.query('delete from servico_do_papel where unidade_id = $1 and papel = $2', [u, papel]));
       return c.json(await papeisDaUnidade(dep.banco, u));
     }
@@ -195,9 +202,8 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
       const letras = (await dep.banco.query<{ letra: string }>("select letra from turno where servico_id = $1 and letra in ('A', 'B')", [servicoId])).rows.length;
       if (letras < 2) return c.json({ erro: MSG_RODIZIO_SEM_TURNOS, campos: { servicoId: MSG_RODIZIO_SEM_TURNOS } }, 400);
     }
-    // o mesmo serviço não cumpre dois papéis da unidade (vale também o herdado: é o que a unidade lê)
-    const efetivos = await servicosDosPapeis(dep.banco, u);
-    const jaE = PAPEIS_DO_SERVICO.find((p) => p !== papel && efetivos[p] === servicoId);
+    // o mesmo serviço não cumpre dois papéis (o da unidade, o das de cima, as adaptações e o das de baixo)
+    const jaE = await outroPapelDoServico(dep.banco, u, papel, servicoId);
     if (jaE) {
       const msg = `Este serviço já é o ${NOME_DO_PAPEL[jaE]} desta unidade.`;
       return c.json({ erro: msg, campos: { servicoId: msg } }, 400);
