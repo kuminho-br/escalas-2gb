@@ -13,6 +13,7 @@ import {
   VinculosDaEscala,
   type Escala,
   type LinhaEscala,
+  type PapelNaRodada,
   type VinculoSalvo,
   mesPorExtenso,
 } from 'contratos';
@@ -37,11 +38,11 @@ import { marcaDosBlocosSql, marcaQueVem, quemMarcou } from '../voluntariado/marc
 type Ctx = Context<AmbienteApi>;
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR');
 
-/** Serviços da escala na ordem de preenchimento. */
+/** Serviços da escala na ordem de preenchimento; `papel` é o da escala de rodada de cotas (6.313.1) e nulo nas outras. */
 async function servicosDaEscala(c: Consulta, escalaId: string) {
   return (
-    await c.query<{ id: string; nome: string; cor: string; ativo: boolean }>(
-      `select s.id, s.nome, s.cor, s.ativo from escala_servico es join servico s on s.id = es.servico_id
+    await c.query<{ id: string; nome: string; cor: string; ativo: boolean; papel: PapelNaRodada | null }>(
+      `select s.id, s.nome, s.cor, s.ativo, es.papel from escala_servico es join servico s on s.id = es.servico_id
         where es.escala_id = $1 order by es.ordem`,
       [escalaId],
     )
@@ -167,11 +168,24 @@ async function escalaComNome(c: Consulta, unidadeId: string, nome: string, excet
   return rows.find((e) => e.id !== exceto && normalizar(e.nome) === normalizar(nome))?.nome ?? null;
 }
 
-/** Substitui os serviços da escala, regravando a ordem de 1 em diante. */
-export async function gravarServicosDaEscala(tx: Consulta, escalaId: string, servicoIds: string[]): Promise<void> {
+export const MSG_SERVICO_SEM_PAPEL = 'Na escala dos oficiais, escolha o papel de cada serviço: o do saldo ou lançado antes.';
+export const MSG_DOIS_SERVICOS_DO_SALDO = 'Na escala dos oficiais, só um serviço é o do saldo.';
+
+/**
+ * 6.313.1: o papel de cada serviço na escala de rodada de cotas: todos precisam de um (do saldo ou lançado antes) e só um é o do saldo. Devolve a frase da recusa, ou nulo se a lista está certa. A falta do serviço do
+ * saldo não é recusada aqui: só ao abrir o mês.
+ */
+export function recusaDosPapeis(servicoIds: string[], papeis: Record<string, PapelNaRodada> | undefined): string | null {
+  if (servicoIds.some((s) => !papeis?.[s])) return MSG_SERVICO_SEM_PAPEL;
+  if (servicoIds.filter((s) => papeis![s] === 'saldo').length > 1) return MSG_DOIS_SERVICOS_DO_SALDO;
+  return null;
+}
+
+/** Substitui os serviços da escala, regravando a ordem de 1 em diante. `papeis` só vale na escala de rodada de cotas; nas outras, a coluna fica nula. */
+export async function gravarServicosDaEscala(tx: Consulta, escalaId: string, servicoIds: string[], papeis?: Record<string, PapelNaRodada>): Promise<void> {
   await tx.query('delete from escala_servico where escala_id = $1', [escalaId]);
   for (const [i, s] of servicoIds.entries()) {
-    await tx.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, $3)', [escalaId, s, i + 1]);
+    await tx.query('insert into escala_servico (escala_id, servico_id, ordem, papel) values ($1, $2, $3, $4)', [escalaId, s, i + 1, papeis?.[s] ?? null]);
   }
 }
 
@@ -329,6 +343,8 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
                   servico_no_pdf = coalesce($12, servico_no_pdf) where id = $1`,
           [id, d.nome, d.titulo, d.militaresDoc, d.diasDoc, d.distribuicao ?? null, d.resumoPorMilitar ?? null, d.assinanteId !== undefined, d.assinanteId ?? null, d.assinanteFuncao !== undefined, funcao, d.servicoNoPdf ?? null],
         );
+        // 6.313.1: o papel do serviço só existe na escala de rodada de cotas: ao sair dela, a coluna volta a ficar nula
+        if (d.distribuicao && d.distribuicao !== 'rodada_de_cotas') await tx.query('update escala_servico set papel = null where escala_id = $1', [id]);
         await registrarMudanca(tx, 'escala', id, 'os dados', c.get('usuarioId'));
         return carregarEscala(tx, id);
       });
@@ -413,10 +429,17 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     if ((await naArvore(dep.banco, 'servico', acesso.unidadeId, ids)).size !== new Set(ids).size) {
       return c.json({ erro: 'Confira os campos destacados.', campos: { servicoIds: 'Use só serviços desta seção ou das unidades acima dela.' } }, 400);
     }
+    // 6.313.1: na escala dos oficiais cada serviço leva o papel dele; nas outras o campo é ignorado
+    const daRodada = (await dep.banco.query<{ distribuicao: string }>('select distribuicao from escala where id = $1', [id])).rows[0]!.distribuicao === 'rodada_de_cotas';
+    const papeis = daRodada ? corpo.dados.papeis : undefined;
+    if (daRodada) {
+      const recusa = recusaDosPapeis(ids, papeis);
+      if (recusa) return c.json({ erro: recusa }, 400);
+    }
     const sai = await servicoComAlocacaoQueSai(dep.banco, id, ids);
     if (sai) return c.json({ erro: mensagemServicoComAlocacao(sai) }, 409);
     const e = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-      await gravarServicosDaEscala(tx, id, ids);
+      await gravarServicosDaEscala(tx, id, ids, papeis);
       await registrarMudanca(tx, 'escala', id, 'os serviços', c.get('usuarioId'));
       return carregarEscala(tx, id);
     });

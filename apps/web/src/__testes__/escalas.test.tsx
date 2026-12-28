@@ -67,6 +67,48 @@ describe('serviços da escala: "Incluir serviço" com botão', () => {
   });
 });
 
+describe('serviços da escala: o papel de cada serviço na escala dos oficiais (6.313.1)', () => {
+  const dosOficiais = (papeis: ('saldo' | 'lancado_antes' | null)[] = [null, null]) =>
+    escala({ distribuicao: 'rodada_de_cotas', servicos: [{ id: 's1', nome: 'Saldo', cor: '#2B7BB9', ativo: true, papel: papeis[0] }, { id: 's2', nome: 'JES', cor: '#6E56A8', ativo: true, papel: papeis[1] }] });
+
+  it('na rodada de cotas, cada serviço pede o papel dele: o do saldo ou lançado antes; gravar manda os papéis', async () => {
+    const f = api(dosOficiais());
+    abrir('/escalas/e1');
+    const saldo = await screen.findByLabelText('Papel de Saldo na rodada');
+    const jes = screen.getByLabelText('Papel de JES na rodada');
+    expect(within(saldo).getAllByRole('option').map((o) => o.textContent)).toEqual(['Escolha o papel…', 'Serviço do saldo', 'Serviço lançado antes']);
+    expect(saldo).toHaveValue('');
+    await userEvent.selectOptions(saldo, 'saldo');
+    await userEvent.selectOptions(jes, 'lancado_antes');
+    expect(screen.getByText('Alterações não salvas')).toBeInTheDocument();
+    expect(chamadasA(f, 'PUT /api/escalas/e1/servicos')).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar serviços' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/escalas/e1/servicos')).toEqual({ servicoIds: ['s1', 's2'], papeis: { s1: 'saldo', s2: 'lancado_antes' } }));
+  });
+
+  it('o papel já gravado aparece escolhido, e a frase da API aparece quando falta o papel', async () => {
+    const f = api(dosOficiais(['saldo', 'lancado_antes']), { 'PUT /api/escalas/e1/servicos': { status: 400, corpo: { erro: 'Na escala dos oficiais, escolha o papel de cada serviço: o do saldo ou lançado antes.' } } });
+    abrir('/escalas/e1');
+    expect(await screen.findByLabelText('Papel de Saldo na rodada')).toHaveValue('saldo');
+    expect(screen.getByLabelText('Papel de JES na rodada')).toHaveValue('lancado_antes');
+    await userEvent.selectOptions(screen.getByLabelText('Papel de JES na rodada'), '');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar serviços' }));
+    expect(await screen.findByText('Na escala dos oficiais, escolha o papel de cada serviço: o do saldo ou lançado antes.')).toBeInTheDocument();
+    expect(chamadasA(f, 'PUT /api/escalas/e1/servicos')).toBe(1);
+  });
+
+  it('nas outras escalas a escolha do papel não aparece e o pedido não leva papéis', async () => {
+    const f = api();
+    abrir('/escalas/e1');
+    await screen.findByLabelText('Incluir serviço').catch(() => undefined);
+    await screen.findByRole('link', { name: 'Pronto' });
+    expect(screen.queryByLabelText(/^Papel de .* na rodada$/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Subir JES' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar serviços' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/escalas/e1/servicos')).toEqual({ servicoIds: ['s2', 's1'] }));
+  });
+});
+
 describe('serviços da escala: Enter na lista de "Incluir serviço"', () => {
   const BIOMA = { id: 's3', nome: 'Bioma', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#C08A1E', ativo: true, turnos: [] };
 

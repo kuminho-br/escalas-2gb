@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { EdicaoEscala, Escala, LinhaEscala, VinculosDaEscala } from 'contratos';
+import type { EdicaoEscala, Escala, LinhaEscala, PapelNaRodada, VinculosDaEscala } from 'contratos';
 import { pedir } from './cliente';
 
 /** `mes` (6.98.6): a lista como vale naquele mês (que adaptação encobre a origem); sem ele, a de hoje. */
@@ -12,7 +12,8 @@ export const consultaEscala = (id: string, unidadeId: string) =>
 export const criarEscala = (unidadeId: string, nome: string) => pedir<Escala>('POST', `/api/unidades/${unidadeId}/escalas`, { nome });
 export const editarEscala = (id: string, d: EdicaoEscala) => pedir<Escala>('PATCH', `/api/escalas/${id}`, d);
 export const mudarSituacaoEscala = (id: string, ativa: boolean) => pedir<Escala>('POST', `/api/escalas/${id}/situacao`, { ativa });
-export const salvarServicosDaEscala = (id: string, servicoIds: string[]) => pedir<Escala>('PUT', `/api/escalas/${id}/servicos`, { servicoIds });
+export const salvarServicosDaEscala = (id: string, servicoIds: string[], papeis?: Record<string, PapelNaRodada>) =>
+  pedir<Escala>('PUT', `/api/escalas/${id}/servicos`, { servicoIds, ...(papeis ? { papeis } : {}) });
 export const salvarVinculos = (id: string, mes: string, d: VinculosDaEscala) => pedir<Escala>('PUT', `/api/escalas/${id}/vinculos/${mes}`, d);
 
 /** 6.236: o gestor da unidade decide se a escala (dela ou herdada) monta os blocos do dia no voluntariado, só para a unidade. */
