@@ -5,6 +5,7 @@ export * from './guarnicoes.ts';
 export * from './importacao.ts';
 export * from './militares.ts';
 export * from './servicos.ts';
+export * from './horario.ts';
 export * from './escalas.ts';
 export * from './escala-do-mes.ts';
 export * from './permutas.ts';

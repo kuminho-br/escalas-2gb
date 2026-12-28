@@ -127,7 +127,7 @@ describe('o cadeado do serviço sobre as duas marcações (6.262)', () => {
     api(meu({
       faixas: [faixa(27, '08:00', '10:00'), faixa(28, '08:00', '20:00')],
       marcacoes: [marca(27, '08:00', '10:00', 'militar'), marca(28, '08:00', '20:00', 'escalante', 'Cb FONSECA', '2026-12-18')],
-      servicos: [27, 28].map((n) => ({ data: dia(n), inicio: '08:00', fim: '20:00', servico: 'PJES', cor: '#6E56A8', rotulo: 'PJES 08h–20h', consideraVoluntariado: true })),
+      servicos: [27, 28].map((n) => ({ data: dia(n), inicio: '08:00', fim: '20:00', servico: 'PJES', cor: '#6E56A8', rotulo: 'PJES 8h às 20h', consideraVoluntariado: true })),
     }));
     const cal = await abrirTela();
     for (const n of [27, 28]) {

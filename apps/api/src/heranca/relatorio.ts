@@ -1,5 +1,6 @@
 // 6.299: o texto do levantamento da herança, em Markdown, na linguagem do escalante (sem `adapta_id` nem nome de tabela solto). Só contagens e nomes de unidades, serviços e escalas: nenhum militar.
 // O usuário lê este arquivo na etapa 2 e marca, adaptação por adaptação, se mantém ou funde no original.
+import { horarioDoTurno } from 'contratos';
 import type { Adaptacao, CadastroComNome, Levantamento, Reapontamento } from './levantamento.ts';
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -63,9 +64,9 @@ export function relatorioDoLevantamento(l: Levantamento): string {
       const tambemAdaptacao = l.adaptacoes.some((a) => a.id === c.id) ? ' (é também uma adaptação: veja a tabela abaixo)' : '';
       linhas.push(`- **Cópia do serviço ${c.servico} ${emUnidade(c.unidade)}: ${plural(c.cotas, 'cota', 'cotas')}, ${plural(c.alocacoes, 'alocação', 'alocações')}, ${plural(c.escalas, 'escala', 'escalas')}**${c.ativo ? '' : ' (desativado)'}${tambemAdaptacao}`);
       for (const t of c.turnos) {
-        if (t.igualAoDoCbmpe) linhas.push(`  - Turno ${t.letra} ${t.inicio}–${t.fim}: igual ao do CBMPE`);
-        else if (t.noCbmpe) linhas.push(`  - Turno ${t.letra}: horário diferente (${t.letra}: ${t.inicio}–${t.fim} aqui, ${t.noCbmpe.inicio}–${t.noCbmpe.fim} no CBMPE)`);
-        else linhas.push(`  - Turno ${t.letra} ${t.inicio}–${t.fim}: o CBMPE não tem turno com essa letra`);
+        if (t.igualAoDoCbmpe) linhas.push(`  - Turno ${t.letra} ${horarioDoTurno(t.inicio, t.fim)}: igual ao do CBMPE`);
+        else if (t.noCbmpe) linhas.push(`  - Turno ${t.letra}: horário diferente (${t.letra}: ${horarioDoTurno(t.inicio, t.fim)} aqui, ${horarioDoTurno(t.noCbmpe.inicio, t.noCbmpe.fim)} no CBMPE)`);
+        else linhas.push(`  - Turno ${t.letra} ${horarioDoTurno(t.inicio, t.fim)}: o CBMPE não tem turno com essa letra`);
       }
     }
     linhas.push('');

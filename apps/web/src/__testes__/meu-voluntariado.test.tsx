@@ -130,12 +130,12 @@ describe('Meu voluntariado (7.2)', () => {
   });
 
   it('o erro da API aparece e as marcações ficam (por exemplo, o militar foi escalado enquanto marcava)', async () => {
-    api({ [`PATCH /api/eu/voluntariado/${MES}`]: { status: 409, corpo: { erro: 'Você já está escalado: Pronto 08h–08h. Este horário não se marca.' } } });
+    api({ [`PATCH /api/eu/voluntariado/${MES}`]: { status: 409, corpo: { erro: 'Você já está escalado: Pronto 8h às 8h. Este horário não se marca.' } } });
     abrir(`/meu-voluntariado?mes=${MES}`);
     await carregada();
     await userEvent.click(bloco(5, '8h', '16h'));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Você já está escalado: Pronto 8h às 8h. Este horário não se marca.');
     expect(bloco(5, '8h', '16h')).toHaveAttribute('aria-pressed', 'true');
   });
 

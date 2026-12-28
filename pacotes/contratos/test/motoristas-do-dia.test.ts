@@ -17,14 +17,14 @@ describe('motoristasDoDia', () => {
   it('só quem é do quadro de motoristas: o que não é e a vaga ficam de fora', () => {
     const t = turno('A', '08:00', '20:00', 0, [guarnicao('ABT-01', [ocupada('Motorista', 'ALFA'), ocupada('Combatente', 'BRAVO', { motorista: false }), { funcao: 'Chefe', vaga: true }])]);
     const lista = motoristasDoDia([{ unidadeSigla: '1ª SB', turnos: [t] }]);
-    expect(lista).toEqual([{ horario: '08h–20h', desde: 0, militar: 'SD ALFA', matricula: '104000-1', cnh: 'D', guarnicao: 'ABT-01', funcao: 'Motorista', sb: '1ª SB' }]);
+    expect(lista).toEqual([{ horario: '8h às 20h', desde: 0, militar: 'SD ALFA', matricula: '104000-1', cnh: 'D', guarnicao: 'ABT-01', funcao: 'Motorista', sb: '1ª SB' }]);
   });
 
   it('uma linha por serviço: quem tem dois serviços no dia aparece duas vezes, cada um no seu horário', () => {
     const a = turno('A', '08:00', '20:00', 0, [guarnicao('ABT-01', [ocupada('Motorista', 'ALFA')])]);
     const b = turno('B', '20:00', '08:00', 720, [guarnicao('ASU-02', [ocupada('Combatente', 'ALFA')])]);
     const lista = motoristasDoDia([{ unidadeSigla: '1ª SB', turnos: [a, b] }]);
-    expect(lista.map((l) => [l.horario, l.guarnicao, l.funcao])).toEqual([['08h–20h', 'ABT-01', 'Motorista'], ['20h–08h', 'ASU-02', 'Combatente']]);
+    expect(lista.map((l) => [l.horario, l.guarnicao, l.funcao])).toEqual([['8h às 20h', 'ABT-01', 'Motorista'], ['20h às 8h', 'ASU-02', 'Combatente']]);
   });
 
   it('a ordem é pelo início do serviço: o turno que começa antes das 08h (desde negativo) vem antes', () => {

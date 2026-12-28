@@ -1,6 +1,6 @@
 // O documento .docx de uma permuta (6.87), desde o registro (aguardando a aprovação, 6.109) ou autorizada, para o SEI: o termo com os dois militares e os dois serviços, o motivo, o local e a data, e quem assinou. Os nomes, os horários e a cidade vêm do cadastro;
 // os textos fixos ficam em `texto-do-documento.ts`. Quem chama confere a situação. Antes da autorização ninguém assina, e o dia é o da exportação.
-import { mesPorExtenso } from 'contratos';
+import { horarioDoTurno, mesPorExtenso } from 'contratos';
 import { AlignmentType, BorderStyle, Document, Footer, Packer, Paragraph, Tab, TabStopType, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
 import type { Consulta } from '../banco/banco.ts';
 import { enderecoEmVigor } from '../cadastros/endereco-da-unidade.ts';
@@ -10,10 +10,9 @@ import { ORDEM_DO_TURNO, COLUNAS, LETRA, TITULO, abertura, assinatura, localEDat
 type Item = { data: string; letra: string; inicio: string; fim: string; servico: string; posto: string; matricula: string; nome: string };
 
 const dataCurta = (d: string) => d.split('-').reverse().join('/');
-const hora = (h: string) => `${Number(h.slice(0, 2))}h${h.slice(3, 5) === '00' ? '' : h.slice(3, 5)}`;
 /** Tira os caracteres de controle que o XML do Word não aceita (o arquivo viraria "corrompido"); a quebra de linha vira espaço. */
 const limpar = (texto: string) => texto.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[\r\n]+/g, ' ');
-const servicoDe = (i: Item) => servicoNaTabela(dataCurta(i.data), { ordem: ORDEM_DO_TURNO[i.letra] ?? `${i.letra}º`, letra: i.letra }, `${hora(i.inicio)} às ${hora(i.fim)}`);
+const servicoDe = (i: Item) => servicoNaTabela(dataCurta(i.data), { ordem: ORDEM_DO_TURNO[i.letra] ?? `${i.letra}º`, letra: i.letra }, horarioDoTurno(i.inicio, i.fim));
 const juntar = (nomes: string[]) => (nomes.length <= 1 ? (nomes[0] ?? '') : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`);
 
 const run = (texto: string, extra: { negrito?: boolean; tamanho?: number } = {}) => new TextRun({ text: limpar(texto), font: LETRA.fonte, bold: extra.negrito, size: extra.tamanho ?? LETRA.corpo });

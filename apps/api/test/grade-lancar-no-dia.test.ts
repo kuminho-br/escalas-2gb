@@ -89,18 +89,18 @@ describe('lançar várias alocações do dia, tudo ou nada (6.261)', () => {
     const corpo = (await r.json()) as RecusaDoDia;
     expect(corpo.erro).toBe('Nada foi lançado: confira o que falhou.');
     expect(corpo.falhas).toHaveLength(1);
-    expect(corpo.falhas[0]).toMatchObject({ indice: 1, servico: 'Saldo', faixa: '08h–20h' });
+    expect(corpo.falhas[0]).toMatchObject({ indice: 1, servico: 'Saldo', faixa: '8h às 20h' });
     // a frase diz os dois serviços e as faixas
-    expect(corpo.falhas[0]!.motivo).toBe('JES 08h–20h com Saldo 08h–20h no mesmo dia');
+    expect(corpo.falhas[0]!.motivo).toBe('JES 8h às 20h com Saldo 8h às 20h no mesmo dia');
     expect(await doBanco('DOIS')).toEqual([]);
   });
 
-  it('o choque entre faixas diferentes que se cruzam também diz os dois serviços: Pronto 08h–20h com Cursinho 16h–20h', async () => {
+  it('o choque entre faixas diferentes que se cruzam também diz os dois serviços: Pronto 8h às 20h com Cursinho 16h às 20h', async () => {
     const r = await lancar('DOIS', [item('Pronto'), item('Cursinho')]);
     expect(r.status).toBe(409);
     const corpo = (await r.json()) as RecusaDoDia;
     expect(corpo.falhas).toHaveLength(1);
-    expect(corpo.falhas[0]).toMatchObject({ indice: 1, servico: 'Cursinho', faixa: '16h–20h', motivo: 'Pronto 08h–20h com Cursinho 16h–20h no mesmo dia' });
+    expect(corpo.falhas[0]).toMatchObject({ indice: 1, servico: 'Cursinho', faixa: '16h às 20h', motivo: 'Pronto 8h às 20h com Cursinho 16h às 20h no mesmo dia' });
     expect(await doBanco('DOIS')).toEqual([]);
   });
 
@@ -127,7 +127,7 @@ describe('lançar várias alocações do dia, tudo ou nada (6.261)', () => {
     expect(r.status).toBe(409);
     const corpo = (await r.json()) as RecusaDoDia;
     expect(corpo.falhas).toHaveLength(1);
-    expect(corpo.falhas[0]).toMatchObject({ indice: 0, servico: 'Cursinho', faixa: '16h–20h' });
+    expect(corpo.falhas[0]).toMatchObject({ indice: 0, servico: 'Cursinho', faixa: '16h às 20h' });
     expect(await doBanco('CINCO')).toEqual(['Bioma A']);
   });
 

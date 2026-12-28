@@ -92,7 +92,7 @@ async function marcaHorario(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso, guarn
   if (!chefeAgora(p, guarnicaoId) && !(await despachaNa(c, p, o.unidadeId))) return false;
   return aberto || !passouOPrazo;
 }
-/** Quem estava no empenho se ajusta até as 08h por quem despacha (decisão 9); depois, o nível de acesso ou a competência. */
+/** Quem estava no empenho se ajusta até as 8h por quem despacha (decisão 9); depois, o nível de acesso ou a competência. */
 async function ajustaMilitares(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso, empenhadaEm: string): Promise<boolean> {
   if (diaDeServico(p.agora) === diaDeServico(new Date(empenhadaEm)) && (await despachaNa(c, p, o.unidadeId))) return true;
   return porNivelOuCompetencia(c, p.usuarioId, o.unidadeId, p.agora);
@@ -404,7 +404,7 @@ export async function desfazerHorario(c: Consulta, p: Pessoa, empenhoId: string,
 
 export async function ajustarMilitares(c: Consulta, p: Pessoa, empenhoId: string, d: z.output<typeof MilitaresDoEmpenho>): Promise<string> {
   const { e, o } = await empenhoVisto(c, p, empenhoId);
-  if (!(await ajustaMilitares(c, p, o, iso(e.empenhada_em)!))) throw new Falha('Quem estava na guarnição se ajusta até as 08h por quem despacha.', 403);
+  if (!(await ajustaMilitares(c, p, o, iso(e.empenhada_em)!))) throw new Falha('Quem estava na guarnição se ajusta até as 8h por quem despacha.', 403);
   const militares = d.militares.map((m) => m.militarId);
   const achados = (await c.query<{ n: number }>('select count(*)::int as n from militar where id = any($1::uuid[])', [militares])).rows[0]!.n;
   if (achados !== new Set(militares).size) throw new Falha('Militar não encontrado.');

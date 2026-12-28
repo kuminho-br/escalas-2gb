@@ -331,7 +331,7 @@ describe('6.98.5: o choque conta o serviço gravado, mesmo encoberto por uma ada
     const grade = (await (await api.pedir('admin', 'GET', `/api/unidades/${api.ids.secao}/grade/${mes}`)).json()) as { grupos: { linhas: { militarId: string; choques: string[] }[] }[] };
     expect(grade.grupos.flatMap((g) => g.linhas).find((l) => l.militarId === quem.comOsDois)!.choques).toContain(dia(7));
     const painel = (await (await api.pedir('admin', 'GET', `/api/unidades/${api.ids.secao}/grade/${mes}/militares/${quem.comOsDois}/dias/${dia(7)}`)).json()) as { choques: string[]; servicos: { servico: { nome: string } }[] };
-    expect(painel.choques.join(' ')).toContain('Resgate Mar (2º GB) A (14h–20h)');
+    expect(painel.choques.join(' ')).toContain('Resgate Mar (2º GB) A (14h às 20h)');
     expect(painel.servicos.map((x) => x.servico.nome).sort()).toEqual(['Guarda Mar', 'Resgate Mar']);
   });
 

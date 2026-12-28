@@ -308,7 +308,7 @@ export const Movimentos = z
 export type Movimento = z.infer<typeof Movimento>;
 export type Movimentos = z.infer<typeof Movimentos>;
 
-/** Um militar já escalado no dia, com onde ele está ("Ordinário, 20h–08h, Motorista do ABT"); `permuta` quando os dois serviços são ordinários. */
+/** Um militar já escalado no dia, com onde ele está ("Ordinário, 20h às 8h, Motorista do ABT"); `permuta` quando os dois serviços são ordinários. */
 export type EscaladoNoDia = {
   militarId: string;
   posto: string;

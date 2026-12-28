@@ -225,7 +225,7 @@ describe('escalas', () => {
     await servicosDa(e.id, [pronto.id]);
     const r = await vinculos(e.id, atual, [{ guarnicaoId: abt, inicio: '16:00', fim: '00:00' }]);
     expect(r.status).toBe(400);
-    expect((await r.json()).campos).toEqual({ 'itens.0.inicio': 'A faixa 16h–00h não existe nos serviços desta escala.' });
+    expect((await r.json()).campos).toEqual({ 'itens.0.inicio': 'A faixa 16h às 24h não existe nos serviços desta escala.' });
   });
 
   it('a mesma faixa duas vezes para a guarnição é 400', async () => {

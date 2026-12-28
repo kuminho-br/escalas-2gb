@@ -5,6 +5,7 @@
 import {
   CORES_SERVICO,
   COR_PADRAO_SERVICO,
+  horarioDoTurno,
   mesPorExtenso,
   MSG_SO_ORDINARIO_SEM_ESCALA,
   textoFaixa,
@@ -100,7 +101,7 @@ const NOME_TIPO: Record<TipoServico, string> = { ordinario: 'Ordinário', pjes: 
 const MAX_NOME = 120;
 const MAX_ROTULO = 60;
 const curto = (t: string) => (t.length > 30 ? `${t.slice(0, 30)}…` : t);
-const intervalo = (t: { inicio: string; fim: string }) => `${t.inicio}–${t.fim}`;
+const intervalo = (t: { inicio: string; fim: string }) => horarioDoTurno(t.inicio, t.fim);
 // 6.161.2: "Militares no documento" fala das vagas ("todos" põe também as vagas sem ninguém)
 const NOME_MILITARES = { todos: 'todas as vagas', escalados: 'só os escalados' };
 const NOME_DIAS = { todos: 'todos os dias', com_escalados: 'só os dias com escalados' };

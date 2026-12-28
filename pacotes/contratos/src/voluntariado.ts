@@ -66,7 +66,7 @@ export type ServicoNoVoluntariado = {
   fim: string;
   servico: string;
   cor: string;
-  /** "Pronto 08h–08h" no dia em que começa; "Pronto até 08h" no dia seguinte */
+  /** "Pronto 8h às 8h" no dia em que começa; "Pronto até 8h" no dia seguinte */
   rotulo: string;
   /** o serviço considera o voluntariado (RN-141): a marca no horário dele fica travada; senão, o horário só fica ocupado */
   consideraVoluntariado: boolean;

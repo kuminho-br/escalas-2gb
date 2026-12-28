@@ -2,13 +2,13 @@
 // B, 20h às 8h). A guarnição de outro horário entra no turno em que passa mais tempo dentro do dia de serviço (6.202), com o horário dela; no turno, as da meta do dia vêm primeiro, na ordem da meta, e as outras pela hora de início. Cada
 // cartão obedece aos "Dias no documento" da escala dele: com "só os dias com escalados", só a guarnição ativada entra, e a que tem uma vaga aberta por quem saiu por afastamento (6.181). É prévia quando entra algum serviço de escala em prévia (no mês dele: na
 // virada do mês, o turno das 06h do dia 1 é do mês seguinte); a prévia leva só o carimbo e a marca d'água. Sem a lista das escalas e sem a assinatura: o documento termina no último turno.
-import { motoristasDoDia, TITULO_MOTORISTAS, type GuarnicaoNaCorporacao, type LinhaDoMotorista, type TurnoNaCorporacao } from 'contratos';
+import { horarioDoTurno, motoristasDoDia, TITULO_MOTORISTAS, type GuarnicaoNaCorporacao, type LinhaDoMotorista, type TurnoNaCorporacao } from 'contratos';
 import { PDFDocument } from 'pdf-lib';
 import type { Consulta } from '../banco/banco.ts';
 import { montarEfetivoComPrevias, type PreviaNoEfetivo } from '../escala/efetivo-da-corporacao.ts';
 import { turnoNoDiaDeServico } from '../escala/dia-de-servico.ts';
 import { metaDoDia } from '../efetivo/meta.ts';
-import { dataDoInstante, diaPorExtenso, geradoEm, horaCurta, linhaDaUnidade, quemGerou } from './comum.ts';
+import { dataDoInstante, diaPorExtenso, geradoEm, linhaDaUnidade, quemGerou } from './comum.ts';
 import { desenharFolhas, type BlocoDaFolha, type Documento, type GuarnicaoNaFolha, type TextoNaFolha } from './folha.ts';
 
 export const NADA_NO_DIA = 'Nenhuma escala está aberta para você neste dia.';
@@ -20,7 +20,7 @@ const HORARIO: Record<TurnoDoDia, [string, string]> = { A: ['08:00', '20:00'], B
 /** O horário da guarnição que não é o do turno ("8h às 16h"); nulo quando é exatamente o do turno. */
 export function horarioProprio(inicio: string, fim: string, turno: TurnoDoDia): string | null {
   const [i, f] = HORARIO[turno];
-  return inicio === i && fim === f ? null : `${horaCurta(inicio)} às ${horaCurta(fim)}`;
+  return inicio === i && fim === f ? null : horarioDoTurno(inicio, fim);
 }
 
 export const paraAFolha = (g: GuarnicaoNaCorporacao, horario: string | null): GuarnicaoNaFolha => ({
@@ -93,7 +93,7 @@ export async function documentoDoDia(c: Consulta, usuarioId: string, unidadeId: 
       .sort((a, b) => naMeta(a.g.guarnicaoId) - naMeta(b.g.guarnicaoId) || a.inicio - b.inicio || a.bloco - b.bloco || a.ordem - b.ordem);
     if (!doTurno.length) return [];
     const [inicio, fim] = HORARIO[turno];
-    return [{ tipo: 'turno' as const, titulo: `Turno ${turno}`, horario: `${horaCurta(inicio)} às ${horaCurta(fim)}`, guarnicoes: doTurno.map((x) => paraAFolha(x.g, x.horario)) }];
+    return [{ tipo: 'turno' as const, titulo: `Turno ${turno}`, horario: horarioDoTurno(inicio, fim), guarnicoes: doTurno.map((x) => paraAFolha(x.g, x.horario)) }];
   });
 
   // 6.266: a lista dos motoristas, no fim, só com os cartões que o PDF desenhou

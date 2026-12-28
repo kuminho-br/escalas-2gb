@@ -229,7 +229,7 @@ describe('o relatório', () => {
     expect(texto()).toContain('Cópia do serviço Saldo na 1ª SB: 0 cotas, 3 alocações');
     expect(texto()).toContain('Cópia do serviço Saldo na 2ª SB: 0 cotas, 0 alocações, 0 escalas**');
     expect(texto()).not.toContain('Cópia do serviço JES');
-    expect(texto()).toContain('horário diferente (B: 19:00–07:00 aqui, 20:00–08:00 no CBMPE)');
+    expect(texto()).toContain('horário diferente (B: 19h às 7h aqui, 20h às 8h no CBMPE)');
   });
 
   it('diz o nome repetido por maiúsculas e espaço, e o que repete o de cima', () => {

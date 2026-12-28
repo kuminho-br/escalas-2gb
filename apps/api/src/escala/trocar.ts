@@ -1,6 +1,6 @@
 // Trocar uma alocação (Grade geral): pôr um militar livre no lugar, ou trocar de lugar com quem já está escalado no dia (entre dois
 // serviços ordinários, é uma permuta). Cada militar passa pelas mesmas regras de "escalar" na vaga do outro, na mesma transação.
-import { textoFaixa, type Candidatos, type EscaladoNoDia, type OpcoesDeTroca, type ResultadoDaTroca, type Troca, type VagaDoTurno } from 'contratos';
+import { horarioDoTurno, textoFaixa, type Candidatos, type EscaladoNoDia, type OpcoesDeTroca, type ResultadoDaTroca, type Troca, type VagaDoTurno } from 'contratos';
 import { compararAntiguidade, intervaloDoTurno, motivoDaCnh, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
@@ -15,13 +15,11 @@ export class NaoEncontrada extends Error {}
 export const fraseDaRecusaDaTroca = (quem: string | undefined, daVaga: string | undefined, motivo: string) =>
   `${quem} não pode ir para a vaga de ${daVaga}: ${motivo.replace(/\.$/, '')}. Escolha outro serviço para trocar.`;
 
-/** "07:00" → "07h", "07:30" → "07h30": a hora como o texto das recusas a diz. */
-const horaCurta = (t: string) => `${t.slice(0, 2)}h${t.slice(3) === '00' ? '' : t.slice(3)}`;
 /** A recusa da troca por horário (6.70): quem não pode ir já tem outro serviço no horário da vaga. */
-export const fraseDaTrocaComConflito = (nome: string, servico: string, inicio: string, fim: string) => `Não dá para trocar: ${nome} já tem ${servico} das ${horaCurta(inicio)} às ${horaCurta(fim)} neste dia.`;
+export const fraseDaTrocaComConflito = (nome: string, servico: string, inicio: string, fim: string) => `Não dá para trocar: ${nome} já tem ${servico} das ${horarioDoTurno(inicio, fim)} neste dia.`;
 /** A recusa da permuta por horário (6.70): quem não pode ir ficaria com o serviço da vaga e já está em outro no mesmo horário. */
 export const fraseDaPermutaComConflito = (nome: string, servicoDaVaga: string, inicio: string, fim: string, servicoQueTem: string) =>
-  `Não dá para permutar: ${nome} ficaria com o ${servicoDaVaga} (${horaCurta(inicio)} às ${horaCurta(fim)}) e já está no ${servicoQueTem} deste dia.`;
+  `Não dá para permutar: ${nome} ficaria com o ${servicoDaVaga} (${horarioDoTurno(inicio, fim)}) e já está no ${servicoQueTem} deste dia.`;
 
 type Aloc = {
   id: string; militar_id: string; escala_id: string; servico_id: string; turno_id: string; data: string; guarnicao_id: string | null; funcao_id: string | null;

@@ -6,7 +6,7 @@ import { diasMudados, faixasSoNosServicos, fimDoMesSeguinte, rascunhosDoBloco, s
 const B1 = { inicio: 0, fim: 480 };
 const B2 = { inicio: 480, fim: 960 };
 const B3 = { inicio: 960, fim: 1440 };
-const servico = (data: string, inicio: string, fim: string, consideraVoluntariado = false, rotulo = 'Pronto 08h–08h'): ServicoNoVoluntariado => ({ data, inicio, fim, servico: rotulo.split(' ')[0]!, cor: 'x', rotulo, consideraVoluntariado });
+const servico = (data: string, inicio: string, fim: string, consideraVoluntariado = false, rotulo = 'Pronto 8h às 8h'): ServicoNoVoluntariado => ({ data, inicio, fim, servico: rotulo.split(' ')[0]!, cor: 'x', rotulo, consideraVoluntariado });
 const marcas = (data: string, ...f: { inicio: number; fim: number }[]): Marcas => new Map([[data, f]]);
 const D = '2026-12-16';
 
@@ -17,9 +17,9 @@ describe('a situação do bloco (6.186.1)', () => {
   });
 
   it('o serviço que toca o bloco, mesmo em parte, ocupa o bloco inteiro (Review Focus 1)', () => {
-    // 10h–14h num bloco 08h–16h
+    // 10h às 14h num bloco 8h às 16h
     expect(situacaoDoBloco(D, B2, new Map(), [servico(D, '10:00', '14:00')]).situacao).toBe('ocupado');
-    // o Pronto 08h–08h: o dia seguinte começa com a parte dele até 08h, que toca o bloco 00h–08h
+    // o Pronto 8h às 8h: o dia seguinte começa com a parte dele até 8h, que toca o bloco 0h às 8h
     expect(situacaoDoBloco('2026-12-17', B1, new Map(), [servico('2026-12-17', '00:00', '08:00')]).situacao).toBe('ocupado');
     expect(situacaoDoBloco(D, B2, new Map(), [servico(D, '16:00', '24:00')]).situacao).toBe('livre');
     // o de outro dia não conta
@@ -27,9 +27,9 @@ describe('a situação do bloco (6.186.1)', () => {
   });
 
   it('travado: marca no bloco e um serviço que considera o voluntariado; o que não considera só ocupa', () => {
-    const pjes = servico(D, '16:00', '24:00', true, 'PJES 16h–00h');
+    const pjes = servico(D, '16:00', '24:00', true, 'PJES 16h às 24h');
     const r = situacaoDoBloco(D, B3, marcas(D, B3), [pjes]);
-    expect([r.situacao, r.servico?.rotulo]).toEqual(['travado', 'PJES 16h–00h']);
+    expect([r.situacao, r.servico?.rotulo]).toEqual(['travado', 'PJES 16h às 24h']);
     // sem marca: ocupado; com serviço que não considera: ocupado, mesmo marcado
     expect(situacaoDoBloco(D, B3, new Map(), [pjes]).situacao).toBe('ocupado');
     expect(situacaoDoBloco(D, B3, marcas(D, B3), [servico(D, '16:00', '24:00')]).situacao).toBe('ocupado');
@@ -68,7 +68,7 @@ describe('o corpo do PATCH e a janela (6.186.1)', () => {
 
 describe('o mês que o servidor trouxe de novo, com mudança por salvar (6.186.1)', () => {
   const blocos = [{ inicio: 0, fim: 480 }, { inicio: 480, fim: 960 }, { inicio: 960, fim: 1440 }];
-  const servico = { data: '2026-12-19', inicio: '08:00', fim: '16:00', servico: 'Pronto', cor: '#2F8F5B', rotulo: 'Pronto 08h–16h', consideraVoluntariado: false };
+  const servico = { data: '2026-12-19', inicio: '08:00', fim: '16:00', servico: 'Pronto', cor: '#2F8F5B', rotulo: 'Pronto 8h às 16h', consideraVoluntariado: false };
   const marcas = (dias: Record<string, [number, number][]>) => new Map(Object.entries(dias).map(([d, fs]) => [d, fs.map(([inicio, fim]) => ({ inicio, fim }))]));
 
   it('o dia mudado fica com o que a pessoa fez fora dos blocos com serviço, e o dia sem mudança vem do servidor', () => {
@@ -88,7 +88,7 @@ describe('o mês que o servidor trouxe de novo, com mudança por salvar (6.186.1
 
 
 describe('os blocos com serviço em rascunho (6.276)', () => {
-  const rascunho = (data: string, inicio: string, fim: string, rotulo = 'Pronto 08h–08h'): ServicoNoVoluntariado => servico(data, inicio, fim, false, rotulo);
+  const rascunho = (data: string, inicio: string, fim: string, rotulo = 'Pronto 8h às 8h'): ServicoNoVoluntariado => servico(data, inicio, fim, false, rotulo);
 
   it('devolve o serviço em rascunho que toca o bloco, mesmo em parte, e nenhum dos outros dias', () => {
     const r = rascunho(D, '10:00', '14:00');
@@ -105,9 +105,9 @@ describe('os blocos com serviço em rascunho (6.276)', () => {
   });
 
   it('o que passa da meia-noite dá a parte certa no dia seguinte', () => {
-    const noite = [rascunho(D, '20:00', '24:00', 'Noturno 20h–08h'), rascunho('2026-12-17', '00:00', '08:00', 'Noturno até 08h')];
-    expect(rascunhosDoBloco(noite, [], D, B3).map((x) => x.rotulo)).toEqual(['Noturno 20h–08h']);
-    expect(rascunhosDoBloco(noite, [], '2026-12-17', B1).map((x) => x.rotulo)).toEqual(['Noturno até 08h']);
+    const noite = [rascunho(D, '20:00', '24:00', 'Noturno 20h às 8h'), rascunho('2026-12-17', '00:00', '08:00', 'Noturno até 8h')];
+    expect(rascunhosDoBloco(noite, [], D, B3).map((x) => x.rotulo)).toEqual(['Noturno 20h às 8h']);
+    expect(rascunhosDoBloco(noite, [], '2026-12-17', B1).map((x) => x.rotulo)).toEqual(['Noturno até 8h']);
     expect(rascunhosDoBloco(noite, [], '2026-12-17', B2)).toEqual([]);
   });
 

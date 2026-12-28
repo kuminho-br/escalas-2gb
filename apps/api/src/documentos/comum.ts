@@ -26,8 +26,6 @@ export const mesComMaiuscula = (mes: string) => {
   const m = MESES[Number(mes.slice(5, 7)) - 1]!;
   return `${m.charAt(0).toUpperCase()}${m.slice(1)} de ${mes.slice(0, 4)}`;
 };
-/** '08:00' -> '8h'; '07:30' -> '7h30'. */
-export const horaCurta = (hora: string) => (hora.slice(3, 5) === '00' ? `${Number(hora.slice(0, 2))}h` : `${Number(hora.slice(0, 2))}h${hora.slice(3, 5)}`);
 
 /**
  * A linha da unidade no cabeçalho: as duas siglas da cadeia que aparecem (como no documento da permuta), a da unidade primeiro ("1ª SB / 2º GB"), a cidade do endereço que vale para ela e a
