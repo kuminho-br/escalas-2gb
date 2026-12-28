@@ -29,7 +29,6 @@ export * from './exportacao.ts';
 export * from './exportacao-das-cotas.ts';
 export * from './avisos.ts';
 export * from './laboratorio.ts';
-export * from './funcao-do-adjunto.ts';
 export * from './instrucoes.ts';
 export * from './travas.ts';
 export * from './adaptacao.ts';

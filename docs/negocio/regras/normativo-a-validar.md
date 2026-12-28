@@ -72,6 +72,7 @@ O ID não volta a ser usado. Ficam aqui para quem procurar um ID antigo.
 | RN-21 | A distribuição do Adm é uma etapa do painel de pré-escala | Era a tela do protótipo; no sistema novo a distribuição do Adm é da fase 8 (RN-20). |
 | RN-31 | A escala exibida fica sincronizada com a tabela de alocações | Problema da planilha: no sistema novo há uma fonte só, o banco. |
 | RN-95 | Se a cota conta para a meta de ativação é atributo da cota | O campo saiu em 20/11/2026: todo serviço conta para a meta. |
+| RN-139 | O adjunto de dia é o militar mais antigo do Pronto do dia: a pré-escala o põe na vaga, com aviso de quem é mais antigo | Saiu na 6.312 (27/12/2026): a vaga do adjunto é uma vaga comum, que o escalante preenche pelas Funções padrão (RN-144). |
 | RS-05 | Campo "conta para a meta" no cadastro de cota | Saiu com a RN-95. |
 | RS-06 | Coluna Função com lista suspensa na grade de alocações | O sistema novo não tem grade de planilha: a função é escolhida na vaga. |
 | RS-07 | Menu "Atualizar estrutura" da planilha | Era do protótipo; no sistema novo a estrutura muda por migrações do banco. |

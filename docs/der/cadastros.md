@@ -4,9 +4,9 @@ Serviços e turnos, funções e guarnições (com versões e composição), as e
 
 Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0134_papel_na_escala_dos_oficiais.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (26):** `servico`, `turno`, `funcao`, `atividade`, `guarnicao`, `guarnicao_versao`, `composicao`, `escala`, `escala_servico`, `escala_vinculo_versao`, `escala_guarnicao`, `meta_padrao_versao`, `meta_padrao_item`, `meta_dia`, `meta_dia_item`, `ordem_escala_versao`, `ordem_escala_item`, `cota`, `cota_dia`, `dia_vermelho`, `ese_item`, `guarnicao_funcao_ese`, `guarnicao_ese`, `guarnicao_ese_funcao`, `funcao_do_adjunto`, `servico_do_papel`.
+- **Tabelas do bloco (25):** `servico`, `turno`, `funcao`, `atividade`, `guarnicao`, `guarnicao_versao`, `composicao`, `escala`, `escala_servico`, `escala_vinculo_versao`, `escala_guarnicao`, `meta_padrao_versao`, `meta_padrao_item`, `meta_dia`, `meta_dia_item`, `ordem_escala_versao`, `ordem_escala_item`, `cota`, `cota_dia`, `dia_vermelho`, `ese_item`, `guarnicao_funcao_ese`, `guarnicao_ese`, `guarnicao_ese_funcao`, `servico_do_papel`.
 - **De outros blocos, só como caixa:** `militar`, `unidade`.
-- **Relações:** 50. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 48. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -200,11 +200,6 @@ erDiagram
         uuid_lista acumuladas
         uuid ese_funcao_id FK
     }
-    funcao_do_adjunto {
-        uuid id UK
-        uuid unidade_id PK,FK
-        uuid funcao_id FK
-    }
     servico_do_papel {
         uuid id UK
         uuid unidade_id PK,FK
@@ -230,8 +225,6 @@ erDiagram
     escala ||--o{ escala_vinculo_versao : "escala_id"
     ese_item |o--o{ ese_item : "pai_id"
     unidade ||--o{ funcao : "unidade_id"
-    funcao ||--o{ funcao_do_adjunto : "funcao_id"
-    unidade ||--o{ funcao_do_adjunto : "unidade_id"
     guarnicao |o--o{ guarnicao : "adapta_id"
     atividade |o--o{ guarnicao : "atividade_id"
     ese_item |o--o{ guarnicao : "ese_lancamento_id"

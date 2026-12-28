@@ -7,7 +7,6 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
-import { avisoDoAdjunto } from '../escala/adjunto-do-dia.ts';
 import { Proibida, Recusa } from '../escala/alocacoes.ts';
 import { comPassado, respostaDoPassado, type Tocado } from '../escala/passado.ts';
 import { MSG_RODADA } from '../escala/rotas.ts';
@@ -128,13 +127,7 @@ export function rotasGrade(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
           return feito.alocacoes;
         }),
       );
-      // 6.163 (RN-139): depois de gravar, o aviso de quem é mais antigo que o adjunto de dia (uma vez, com as frases diferentes)
-      const avisos = new Set<string>();
-      for (const i of itens) {
-        const aviso = await avisoDoAdjunto(dep.banco, i.unidadeId ?? u, data, militarId, i.turnoId);
-        if (aviso) avisos.add(aviso);
-      }
-      const criadas: AlocacoesDoDiaCriadas = { alocacoes, linhas: await linhasDeQuem(c, u, mes, [militarId]), ...(avisos.size ? { aviso: [...avisos].join(' ') } : {}) };
+      const criadas: AlocacoesDoDiaCriadas = { alocacoes, linhas: await linhasDeQuem(c, u, mes, [militarId]) };
       return c.json(criadas, 201);
     } catch (e) {
       if (e instanceof NadaLancado) return c.json({ erro: FRASE_NADA_LANCADO, falhas: e.falhas } satisfies RecusaDoDia, 409);
