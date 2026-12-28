@@ -171,6 +171,9 @@ describe('a planilha do Espelho', () => {
     const texto: string[] = [];
     ws.eachRow((linha) => texto.push(linha.values instanceof Array ? linha.values.slice(1).join('|') : ''));
     const todo = texto.join('\n');
+    // 6.315.1: o horário no formato do sistema, no título e na linha de baixo
+    expect(todo).toContain('Espelho do Mapa: dia de serviço 10/03/2027, das 8h de 10/03/2027 às 8h do dia seguinte');
+    expect(todo).toContain('1º turno: das 8h às 20h. 2º turno: das 20h às 8h. A ocorrência conta no turno do acionamento.');
     // a coluna das linhas e as linhas, na ordem do layout
     expect(todo).toContain(LAYOUT_DO_ESPELHO.canto);
     const nomes = texto.map((t) => t.split('|')[0]);

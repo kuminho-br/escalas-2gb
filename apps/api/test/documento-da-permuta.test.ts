@@ -129,6 +129,21 @@ describe('o documento da permuta (6.87)', () => {
     expect(rodape).toContain('Sistema de Gestão - 2º GB');
   });
 
+  it('6.315.1: o turno que termina à meia-noite sai "16h às 24h" e o que começa à meia-noite, "0h às 8h"', async () => {
+    const [antes] = (await api.banco.query<{ inicio: string; fim: string }>("select to_char(inicio, 'HH24:MI') as inicio, to_char(fim, 'HH24:MI') as fim from turno where id = $1", [servico.a])).rows;
+    try {
+      await api.banco.query("update turno set inicio = '16:00', fim = '00:00' where id = $1", [servico.a]);
+      await api.banco.query("update turno set inicio = '00:00', fim = '08:00' where id = $1", [servico.b]);
+      const p = await registrar(await alocar('LIMA', 'a', '2026-12-21'), await alocar('BRAGA', 'b', '2026-12-23'), 'autorizar');
+      const corpo = texto((await documento(p.id)).get('word/document.xml')!);
+      expect(corpo).toContain('21/12/2026, 1º turno (A), 16h às 24h');
+      expect(corpo).toContain('23/12/2026, 2º turno (B), 0h às 8h');
+    } finally {
+      await api.banco.query('update turno set inicio = $2, fim = $3 where id = $1', [servico.a, antes!.inicio, antes!.fim]);
+      await api.banco.query("update turno set inicio = '19:00', fim = '07:00' where id = $1", [servico.b]);
+    }
+  });
+
   it('o dia é o de Recife; caractere de controle e quebra de linha no motivo não quebram o arquivo', async () => {
     const a = await alocar('CORREIA', 'a', '2026-12-20');
     const b = await alocar('BRAGA', 'b', '2026-12-21');

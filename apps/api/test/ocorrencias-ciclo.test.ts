@@ -94,6 +94,8 @@ describe('o empenho e os horários', () => {
     expect(await erro(await empenhar(o, c.ids.abt), 409)).toBe('Esta guarnição já está nesta ocorrência.');
     const ajustada = await ler<Ocorrencia>(await c.p.desp.pedir('PUT', `/api/empenhos/${e.id}/militares`, { militares: [{ militarId: c.p.chefe.militarId, funcaoId: c.ids.funcaoChefe }] }));
     expect(ajustada.empenhos[0]!.militares.map((m) => m.nome)).toEqual(['SD CHEFE']);
+    // 6.315.1: o chefe da guarnição não ajusta quem estava nela; a recusa diz "até as 8h" (sem zero à esquerda)
+    expect(await erro(await c.p.chefe.pedir('PUT', `/api/empenhos/${e.id}/militares`, { militares: [] }), 403)).toBe('Quem estava na guarnição se ajusta até as 8h por quem despacha.');
     // depois das 08h do dia seguinte, o despacho acabou e a lista não se ajusta mais por ele
     as('2027-03-11T11:01:00Z');
     expect((await c.p.desp.pedir('PUT', `/api/empenhos/${e.id}/militares`, { militares: [] })).status).toBe(403);

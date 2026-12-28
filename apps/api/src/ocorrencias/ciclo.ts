@@ -404,7 +404,7 @@ export async function desfazerHorario(c: Consulta, p: Pessoa, empenhoId: string,
 
 export async function ajustarMilitares(c: Consulta, p: Pessoa, empenhoId: string, d: z.output<typeof MilitaresDoEmpenho>): Promise<string> {
   const { e, o } = await empenhoVisto(c, p, empenhoId);
-  if (!(await ajustaMilitares(c, p, o, iso(e.empenhada_em)!))) throw new Falha('Quem estava na guarnição se ajusta até as 08h por quem despacha.', 403);
+  if (!(await ajustaMilitares(c, p, o, iso(e.empenhada_em)!))) throw new Falha('Quem estava na guarnição se ajusta até as 8h por quem despacha.', 403);
   const militares = d.militares.map((m) => m.militarId);
   const achados = (await c.query<{ n: number }>('select count(*)::int as n from militar where id = any($1::uuid[])', [militares])).rows[0]!.n;
   if (achados !== new Set(militares).size) throw new Falha('Militar não encontrado.');
