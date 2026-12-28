@@ -168,6 +168,7 @@ function Formulario({
   const idDoPainel = useId();
   const caixa = useRef<HTMLInputElement>(null);
   const etiquetas = useEtiquetasDosCriterios(valendo, unidades.data ?? SEM_UNIDADES);
+  // 6.315 (item 39): o número do botão conta só os critérios das abas do painel; o "Pesquisar por" fica na barra (as etiquetas dele continuam na lista "Em uso")
   const buscar = (e?: FormEvent) => {
     e?.preventDefault();
     const problema = aoBuscar(campo);
@@ -206,7 +207,7 @@ function Formulario({
           />
           {pilulasNoCampo && pesquisarPor}
         </div>
-        <BotaoDosCriterios emUso={etiquetas.length} aberto={aberto} aoAlternar={() => setAberto((a) => !a)} idDoPainel={idDoPainel} />
+        <BotaoDosCriterios emUso={etiquetas.filter((e) => !e.chave.startsWith('procurar:')).length} aberto={aberto} aoAlternar={() => setAberto((a) => !a)} idDoPainel={idDoPainel} />
         <Button type="submit" className="h-auto min-h-11.5 rounded-superficie px-5.5 font-cond text-nome font-semibold max-md:col-span-full">Buscar</Button>
         {!pilulasNoCampo && <div className="col-span-full">{pesquisarPor}</div>}
       </form>
