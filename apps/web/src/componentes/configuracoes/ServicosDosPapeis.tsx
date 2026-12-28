@@ -10,8 +10,8 @@ import { Label } from '@/componentes/ui/label';
 
 /** Os papéis que o administrador troca (6.310: os três). */
 const TROCAVEIS: PapelDoServico[] = ['rodizio', 'administrativo', 'operacional'];
-/** 6.310: a troca do rodízio e do Operacional não move o que já está gravado; o Administrativo não leva a linha (a pré-escala lança o expediente de novo). */
-const LINHA_DAS_ALOCACOES = 'As alocações já feitas continuam no serviço antigo; a próxima pré-escala usa o novo.';
+/** 6.310: a troca do rodízio e do Operacional não move o que já está gravado, e a cota de saldo e a equipe do dia 1 recomeçam no serviço novo (decisão do usuário de 27/12); o Administrativo não leva a linha (a pré-escala lança o expediente de novo). */
+const LINHA_DAS_ALOCACOES = 'As alocações já feitas continuam no serviço antigo; a próxima pré-escala usa o novo. A cota de saldo e a equipe do dia 1 recomeçam no serviço novo: troque no início do mês, com a âncora do ciclo marcada.';
 const COM_LINHA_DAS_ALOCACOES: PapelDoServico[] = ['rodizio', 'operacional'];
 /** O que cada papel quer dizer, em palavras do escalante, logo abaixo do nome do campo. */
 const AJUDA: Record<PapelDoServico, string> = {

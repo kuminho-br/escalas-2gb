@@ -434,7 +434,7 @@ describe('o serviço de cada papel (6.300)', () => {
     api(ADMIN, PADRAO, extra());
     await abrirAba();
     await within(screen.getByRole('region', { name: 'ADM' })).findByRole('combobox', { name: 'Serviço para Serviço Administrativo' });
-    const LINHA = 'As alocações já feitas continuam no serviço antigo; a próxima pré-escala usa o novo.';
+    const LINHA = 'As alocações já feitas continuam no serviço antigo; a próxima pré-escala usa o novo. A cota de saldo e a equipe do dia 1 recomeçam no serviço novo: troque no início do mês, com a âncora do ciclo marcada.';
     for (const [secao, nome] of [['Pronto', 'Serviço do rodízio das equipes'], ['ADM', 'Serviço Operacional']] as const) {
       const c = within(within(screen.getByRole('region', { name: secao })).getByRole('group', { name: nome }));
       expect(await c.findByRole('combobox', { name: `Serviço para ${nome}` })).toBeInTheDocument();
