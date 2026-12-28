@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Banco } from '../src/banco/banco.ts';
 import { argumentosDoJesProprio, gravarJesProprio, jesProprioNoBanco } from '../src/heranca/oficiais-jes-proprio.ts';
+import { lerEscala } from '../src/oficiais/leitura.ts';
 import { bancoDeTeste, inserir } from './banco-teste.ts';
 
 // 6.313.1, Tarefa 3: o script que dá aos oficiais o serviço "JES Oficiais" e liga a escala deles ao Saldo comum. Roda só em banco de teste. Dados fictícios (D7): militares 1032xx-x.
@@ -25,7 +26,7 @@ interface Cenario {
 }
 
 let seq = 0;
-async function cenario(opcoes: { saldoCopia?: boolean; jesOficiaisJaExiste?: boolean; tresLetras?: boolean } = {}): Promise<Cenario> {
+async function cenario(opcoes: { saldoCopia?: boolean; jesOficiaisJaExiste?: boolean; tresLetras?: boolean; novembroAcumula?: boolean } = {}): Promise<Cenario> {
   const banco = await bancoDeTeste();
   const un = async (sigla: string) => (await banco.query<{ id: string }>('select id from unidade where sigla = $1', [sigla])).rows[0]!.id;
   const gb = await un('2º GB');
@@ -78,8 +79,9 @@ async function cenario(opcoes: { saldoCopia?: boolean; jesOficiaisJaExiste?: boo
   // o JES das praças (outra unidade e outra escala): uma alocação em dezembro, que não muda
   await aloca(praca, pracas, sb, jes.id, jes.turnos.A!, '2026-12-05');
   // as cotas: a da unidade dos oficiais no JES (novembro, dezembro e janeiro) e a da unidade das praças
-  const cota = (unidade: string, mes: string, quantidade: number) => inserir(banco, 'cota', { mes: `${mes}-01`, unidade_id: unidade, servico_id: jes.id, quantidade, prioridade: 1 });
-  await cota(gb, '2026-11', 4);
+  // como no banco real: a cota de antes de dezembro de 2026 não acumula (a migração a desligou), então não passa sobra para dezembro
+  const cota = (unidade: string, mes: string, quantidade: number, acumula = true) => inserir(banco, 'cota', { mes: `${mes}-01`, unidade_id: unidade, servico_id: jes.id, quantidade, prioridade: 1, acumula });
+  await cota(gb, '2026-11', 4, Boolean(opcoes.novembroAcumula));
   await cota(gb, '2026-12', 6);
   await cota(gb, '2027-01', 12);
   await cota(sb, '2026-12', 9);
@@ -195,6 +197,54 @@ describe('o que o script recusa', () => {
     expect(r.gravou).toBe(false);
     expect(r.motivos.join(' ')).toContain('não tem o turno C');
     expect(await idDoJesOficiais(c)).toBeUndefined();
+    await c.banco.fechar();
+  });
+});
+
+describe('a conta da rodada e a prévia honesta', () => {
+  it('contaDeDezembroIgual: depois do script, a conta de dezembro (lugares, lançados e cota) é a mesma, com o serviço novo no lugar do JES; novembro, que fica no JES, também não muda', async () => {
+    const c = await cenario();
+    const ler = async (mes: string) => {
+      const e = await lerEscala(c.banco, c.gb, mes, c.rodada);
+      return { lugares: e.lugaresDeSaldo, jes: e.oficiais.map((o) => o.jes), lancados: e.lancadosAntes.map((x) => [x.cota, x.usados, x.usadaPeloSeguinte]) };
+    };
+    const antes = { dez: await ler('2026-12'), nov: await ler('2026-11') };
+    expect(antes.dez.lancados).toEqual([[6, 2, 0]]);
+    expect((await jesProprioNoBanco(c.banco, { desde: DESDE, aplicar: true, esquema: 'public' })).gravou).toBe(true);
+    expect(await ler('2026-12')).toEqual(antes.dez);
+    // novembro: o JES de antes sai da escala, mas o lançamento dele segue fora do saldo (lugares iguais)
+    expect((await ler('2026-11')).lugares).toBe(antes.nov.lugares);
+    expect((await ler('2026-11')).jes).toEqual(antes.nov.jes);
+    await c.banco.fechar();
+  });
+
+  it('a prévia também diz o que impediria de gravar (e o relatório avisa que --aplicar não gravaria)', async () => {
+    const c = await cenario({ jesOficiaisJaExiste: true });
+    const r = await jesProprioNoBanco(c.banco, { desde: DESDE, aplicar: false, esquema: 'public' });
+    expect(r.gravou).toBe(false);
+    expect(r.motivos.join(' ')).toContain('Já existe "JES Oficiais"');
+    expect(r.relatorio).toContain('Com --aplicar, NÃO gravaria');
+    await c.banco.fechar();
+  });
+
+  it('a prévia avisa quando a cota do mês anterior a --desde acumula: a sobra dela fica no serviço antigo e não passa para o JES Oficiais', async () => {
+    const c = await cenario({ novembroAcumula: true });
+    const r = await jesProprioNoBanco(c.banco, { desde: DESDE, aplicar: false, esquema: 'public' });
+    expect(r.plano.escalas[0]!.jes[0]!.sobraDoMesAnterior).toBe(true);
+    expect(r.relatorio).toContain('acumula para o mês seguinte');
+    const semAcumular = await jesProprioNoBanco(c.banco, { desde: '2027-01', aplicar: false, esquema: 'public' });
+    // em janeiro o mês anterior (dezembro) acumula: o aviso vale
+    expect(semAcumular.plano.escalas[0]!.jes[0]!.sobraDoMesAnterior).toBe(true);
+    await c.banco.fechar();
+    const d = await cenario();
+    expect((await jesProprioNoBanco(d.banco, { desde: DESDE, aplicar: false, esquema: 'public' })).plano.escalas[0]!.jes[0]!.sobraDoMesAnterior).toBe(false);
+    await d.banco.fechar();
+  });
+
+  it('a prévia avisa que, nos lugares que ficam no serviço antigo, não dá para trocar o nome do oficial', async () => {
+    const c = await cenario({ saldoCopia: true });
+    const r = await jesProprioNoBanco(c.banco, { desde: DESDE, aplicar: false, esquema: 'public' });
+    expect(r.relatorio).toContain('não dá para trocar o nome');
     await c.banco.fechar();
   });
 });

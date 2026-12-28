@@ -15,7 +15,7 @@ import { choqueDoLancamento } from '../escala/choque-do-lancamento.ts';
 import { comPassado, justificativaDoCorpo, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
 import { congelarPublicadaAntes, faltaCongelar } from './publicacao.ts';
 import { contaDoMes, cotasDosMembros, cotasIguais, gravarCotas, lugaresDeSaldo, MSG_SEM_SALDO, Recusa, refazerDosMembros, registrarMemorial, rotuloDoMilitar, type Rodada } from './cotas.ts';
-import { escolherEscala, lancamentosDoMes, lerEscala, lerSaldo, linhaDoMes, servicosDaRodada, turnosDoServico, type LinhaDoMes } from './leitura.ts';
+import { ehLancadoAntes, escolherEscala, lancamentosDoMes, lerEscala, lerSaldo, linhaDoMes, servicosDaRodada, turnosDoServico, type LinhaDoMes } from './leitura.ts';
 import { afastamentosDoMes, copiarMarcasDoMesAnterior, elegiveisDoMes, limitesDoMes, marcasDoMes, postoCurto } from './participantes.ts';
 
 type Ctx = Context<AmbienteApi>;
@@ -364,7 +364,7 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       if (servico === 'saldo' && !atual) foraDaOrdem = await avisoDeOrdem(tx, rod, linha, militarId);
       // todo serviço da escala que não é o JES é Saldo (inclusive o de meses migrados, de outro serviço)
       const doAtual = atual ? antes.find((s) => s.id === atual.servicoId) : undefined;
-      if (atual && (doAtual ? 'jes' : 'saldo') !== servico) throw new Recusa(409, `Este lugar já está tomado por ${servico === 'jes' ? 'Saldo' : 'JES'}.`);
+      if (atual && (ehLancadoAntes(atual, servicos) ? 'jes' : 'saldo') !== servico) throw new Recusa(409, `Este lugar já está tomado por ${servico === 'jes' ? 'Saldo' : (doAtual?.nome ?? 'JES')}.`);
       if (atual && doAtual && doAtual.id !== alvo.id) throw new Recusa(409, `Este lugar já está tomado por ${doAtual.nome}.`);
       // a trava do passado e a retificação (6.141) valem quando o lugar muda: o mesmo nome de novo não pede motivo nem retifica
       const tocados: Tocado[] = !atual || atual.militarId !== militarId ? [...new Set([turno.id, ...(atual ? [atual.turnoId] : [])])].map((turnoId) => ({ escalaId: rod.escalaId, unidadeId: rod.unidadeId, data: dia, turnoId })) : [];
@@ -411,7 +411,7 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       const servicos = await servicosDaRodada(tx, rod.escalaId);
       await comPassado(tx, c.get('usuarioId'), (t) => tocadoDaAlocacao(t, alocacaoId), justificativa, () => tx.query('delete from alocacao where id = $1', [alocacaoId]));
       // tirar um JES devolve o lugar para a rodada: as cotas se refazem, mantendo os lançamentos de quem continua
-      if (servicos.lancadosAntes.some((s) => s.id === doMes.servicoId) && !linha.fechada_em) {
+      if (ehLancadoAntes(doMes, servicos) && !linha.fechada_em) {
         await refazerDosMembros(tx, rod);
         return { motivo: 'Tirou JES' };
       }

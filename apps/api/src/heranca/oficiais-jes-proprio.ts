@@ -48,6 +48,8 @@ export type JesPlanejado = {
   cotas: { mes: string; quantidade: number }[];
   /** as alocações da escala nele, de `--desde` em diante, por mês */
   alocacoes: PorMes[];
+  /** a cota do mês anterior a `--desde` acumula para o mês seguinte: a sobra dela fica no serviço antigo e não passa para o serviço novo (a conta de `--desde` fica sem ela) */
+  sobraDoMesAnterior: boolean;
   /** as alocações da escala nele antes de `--desde`: ficam no serviço antigo, que sai da escala */
   alocacoesAntes: number;
   recusa: string | null;
@@ -116,7 +118,14 @@ export async function planejarJesProprio(c: Consulta, desde: string): Promise<Pl
         )
       ).rows;
       const antes = (await c.query<{ n: number }>("select count(*)::int as n from alocacao where escala_id = $1 and servico_id = $2 and data < $3::date", [e.id, s.servico_id, `${desde}-01`])).rows[0]!.n;
-      jes.push({ servicoId: s.servico_id, nome: s.nome, novoNome, cotas, alocacoes: await alocacoesPorMes(c, e.id, s.servico_id, desde), alocacoesAntes: antes, recusa: igual ? textoDoNomeNaLinha(igual) : null });
+      const sobra = (
+        await c.query<{ ok: boolean }>(
+          `select exists (select 1 from cota c where c.unidade_id = $1 and c.mes = ($3::date - interval '1 month')::date and c.acumula
+                     and ${chaveDaCotaSql('c.servico_id', 'c.unidade_id', 'c.mes')} = ${chaveDaCotaSql('$2::uuid', 'c.unidade_id', 'c.mes')}) as ok`,
+          [e.unidade_id, s.servico_id, `${desde}-01`],
+        )
+      ).rows[0]!.ok;
+      jes.push({ servicoId: s.servico_id, nome: s.nome, novoNome, cotas, alocacoes: await alocacoesPorMes(c, e.id, s.servico_id, desde), sobraDoMesAnterior: sobra, alocacoesAntes: antes, recusa: igual ? textoDoNomeNaLinha(igual) : null });
     }
     const doSaldo = servicos.find((x) => x.papel === 'saldo');
     let saldo: SaldoPlanejado | null = null;
@@ -276,7 +285,7 @@ export async function jesProprioNaTransacao(tx: Consulta, opcoes: { desde: strin
   const execucao: Execucao = recusas.length ? { jesCriados: [], saldosTrocados: [], conferencias: [] } : await executarJesProprio(tx, plano);
   const motivos = [...recusas, ...execucao.conferencias];
   const gravou = opcoes.aplicar && motivos.length === 0;
-  return { gravou, motivos: opcoes.aplicar ? motivos : [], plano, execucao, relatorio: relatorioDoJesProprio({ esquema: opcoes.esquema, aplicar: opcoes.aplicar, gravou, motivos, plano, execucao }) };
+  return { gravou, motivos, plano, execucao, relatorio: relatorioDoJesProprio({ esquema: opcoes.esquema, aplicar: opcoes.aplicar, gravou, motivos, plano, execucao }) };
 }
 
 /** Roda no banco: grava (`commit`) só com `--aplicar` e sem nenhum motivo para recusar; em qualquer outro caso, desfaz tudo (a prévia). */
@@ -308,7 +317,7 @@ export function relatorioDoJesProprio(r: { esquema: string; aplicar: boolean; gr
   const L: string[] = [];
   L.push('# O JES próprio dos oficiais e o Saldo comum (6.313.1)', '');
   L.push(`- Esquema: ${r.esquema}. Meses a partir de ${r.plano.desde}.`);
-  L.push(`- ${r.gravou ? '**GRAVADO no banco.**' : r.aplicar ? `**NADA foi gravado:** ${r.motivos.join('; ')}.` : 'Prévia: nada foi gravado.'}`, '');
+  L.push(`- ${r.gravou ? '**GRAVADO no banco.**' : r.aplicar ? `**NADA foi gravado:** ${r.motivos.join('; ')}.` : r.motivos.length ? `Prévia: nada foi gravado. **Com --aplicar, NÃO gravaria:** ${r.motivos.join('; ')}.` : 'Prévia: nada foi gravado.'}`, '');
   for (const e of r.plano.escalas) {
     L.push(`## ${e.unidade} — ${e.escala}`, '');
     if (e.jes.length === 0) L.push('- Nenhum serviço lançado antes é compartilhado com as escalas das praças: nada a criar.');
@@ -316,7 +325,8 @@ export function relatorioDoJesProprio(r: { esquema: string; aplicar: boolean; gr
       L.push(`- "${j.nome}" vira **${j.novoNome}** (uma cópia na unidade, com o mesmo tipo, turnos e cadastro)${j.recusa ? ` — **RECUSADO:** ${j.recusa}` : ''}.`);
       L.push(`  - Cotas que passam (mês: quantidade): ${j.cotas.length ? j.cotas.map((c) => `${c.mes}: ${c.quantidade}`).join('; ') : 'nenhuma'}.`);
       L.push(`  - Alocações que passam, por mês: ${mesPorMes(j.alocacoes)}.`);
-      if (j.alocacoesAntes) L.push(`  - ${j.alocacoesAntes} alocações antes de ${r.plano.desde} ficam no serviço antigo, que sai da escala: a leitura desses meses as conta como Saldo.`);
+      if (j.sobraDoMesAnterior) L.push(`  - A cota do mês anterior a ${r.plano.desde} acumula para o mês seguinte: a sobra dela fica no serviço antigo e não passa para o ${j.novoNome}, então a cota disponível de ${r.plano.desde} fica sem ela.`);
+      if (j.alocacoesAntes) L.push(`  - ${j.alocacoesAntes} alocações antes de ${r.plano.desde} ficam no serviço antigo, que sai da escala: a conta e o saldo desses meses seguem como estão, mas não dá para trocar o nome do oficial nesses lugares (cobertura), porque o serviço já não está na escala.`);
     }
     const s = e.saldo;
     if (!s) L.push('- A escala não tem serviço do saldo marcado.');
@@ -325,7 +335,7 @@ export function relatorioDoJesProprio(r: { esquema: string; aplicar: boolean; gr
     else {
       L.push(`- O serviço do saldo de hoje é "${s.nome}", e ele não é o comum: passa a ser **"${s.comumNome}"**${s.recusa ? ` — **RECUSADO:** ${s.recusa}` : ''}.`);
       L.push(`  - Alocações dos meses abertos que acompanham a troca, por mês: ${mesPorMes(s.alocacoes)}.`);
-      L.push(`  - ${s.alocacoesFechadas} alocações de meses publicados ou remessados ficam no serviço antigo.`);
+      L.push(`  - ${s.alocacoesFechadas} alocações de meses publicados ou remessados ficam no serviço antigo${s.alocacoesFechadas ? ': nesses lugares não dá para trocar o nome do oficial (cobertura), porque o serviço já não está na escala' : ''}.`);
     }
     L.push('');
   }

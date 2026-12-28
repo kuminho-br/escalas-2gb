@@ -86,6 +86,16 @@ export async function servicosDaRodada(c: Consulta, escalaId: string): Promise<S
   return { saldo: saldo ? sem(saldo) : null, lancadosAntes: rows.filter((s) => s.papel === 'lancado_antes').map(sem) };
 }
 
+/**
+ * O lançamento é de serviço lançado antes? Pelo papel da escala; e o lançamento num serviço que já não está na escala (o JES de um mês antigo, depois que o "JES Oficiais" tomou o lugar dele) conta pelo
+ * tipo: o que não é ordinário é lançado antes, e o ordinário (o Saldo, ou o serviço de um mês migrado) é do saldo. Assim a conta e o saldo gravado de um mês antigo não mudam quando o serviço sai da escala.
+ */
+export function ehLancadoAntes(l: { servicoId: string; ordinario: boolean }, servicos: ServicosDaRodada): boolean {
+  if (servicos.lancadosAntes.some((s) => s.id === l.servicoId)) return true;
+  if (servicos.saldo?.id === l.servicoId) return false;
+  return !l.ordinario;
+}
+
 /** Os lugares já tomados no mês da rodada: uma alocação por dia e letra, com quem saiu (cobertura), se houver. */
 export interface Lancamento {
   id: string;
@@ -208,8 +218,7 @@ export async function lerEscala(c: Consulta, unidadeId: string, mes: string, esc
   const comLancamento = new Set(lancados.map((l) => l.militarId));
   cotas = cotas.filter((x) => porId.has(x.militarId) || comLancamento.has(x.militarId));
   // o que não é de serviço lançado antes é do saldo (inclusive o de um mês migrado, de outro serviço)
-  const idsLancadosAntes = new Set(servicos.lancadosAntes.map((s) => s.id));
-  const ehJes = (l: Lancamento) => idsLancadosAntes.has(l.servicoId);
+  const ehJes = (l: Lancamento) => ehLancadoAntes(l, servicos);
   // 6.98.4: Oficiais não muda: a rodada de cotas é só da dona, e os dias vermelhos dela são os da unidade que a monta
   const diasVermelhos = escala ? await diasVermelhosDoMes(c, escala.id, mes, unidadeId) : [];
   const ehVermelho = new Set(diasVermelhos);

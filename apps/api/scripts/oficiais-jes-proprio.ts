@@ -24,7 +24,7 @@ try {
   const r = await gravarJesProprio(banco, argumentos);
   console.log(`Relatório gravado em ${argumentos.saida} (esquema ${argumentos.esquema}).`);
   console.log(`${r.plano.escalas.length} escalas de rodada de cotas, ${r.execucao.jesCriados.length} serviços novos, ${r.execucao.saldosTrocados.length} trocas de Saldo, ${r.plano.quadrosFora.length} militares fora dos três quadros.`);
-  console.log(r.gravou ? 'GRAVADO no banco.' : argumentos.aplicar ? `NADA foi gravado: ${r.motivos.join('; ')}.` : 'Prévia: nada foi gravado.');
+  console.log(r.gravou ? 'GRAVADO no banco.' : argumentos.aplicar ? `NADA foi gravado: ${r.motivos.join('; ')}.` : r.motivos.length ? `Prévia: nada foi gravado. Com --aplicar, NÃO gravaria: ${r.motivos.join('; ')}.` : 'Prévia: nada foi gravado.');
   if (argumentos.aplicar && !r.gravou) process.exitCode = 2;
 } catch (e) {
   console.error((e as Error).message);

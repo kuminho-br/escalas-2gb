@@ -2,6 +2,7 @@ import type { EscalaDosOficiais } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { gravarSaldoDoMes } from '../src/oficiais/publicacao.ts';
 import { escalaDaRodada, type RodadaDeTeste } from './apoio-oficiais.ts';
 import { formulario, planilha } from './planilha-teste.ts';
 
@@ -113,6 +114,33 @@ describe('a cota dos lançados antes', () => {
     expect((await sem.json()).erro).toBe('Escolha qual serviço lançado antes.');
     const r = await lancar('2027-04', '2027-04-02', 'A', 'a', 'jes', cprh.id);
     expect(r.status).toBe(409);
+  });
+});
+
+describe('o lançamento num serviço que saiu da escala (o JES de um mês antigo)', () => {
+  it('jesAntigoSegueLancadoAntes: depois que o JES Oficiais toma o lugar, o lançamento no JES de um mês antigo continua fora do saldo (conta, calendário e saldo gravado)', async () => {
+    const mes = '2027-06';
+    await cotaDe(mes, rodada.jes, 5);
+    expect((await abrir(mes)).status).toBe(200);
+    expect((await lancar(mes, '2027-06-04', 'A', 'a', 'saldo')).status).toBe(200);
+    // o JES de antes: um lançamento nele, e depois o serviço sai da escala (outro serviço, o "JES Oficiais", toma o lugar)
+    const velho = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'JES velho', tipo: 'pjes', cor: '#6E56A8' });
+    const turnoVelho = await inserir(api.banco, 'turno', { servico_id: velho, letra: 'A', inicio: '07:00', fim: '19:00' });
+    await api.banco.query("insert into escala_servico (escala_id, servico_id, ordem, papel) values ($1, $2, 90, 'lancado_antes')", [rodada.escalaId, velho]);
+    await inserir(api.banco, 'alocacao', { militar_id: ids.a, escala_id: rodada.escalaId, unidade_id: api.ids.gb, servico_id: velho, turno_id: turnoVelho, data: '2027-06-05', origem: 'manual' });
+    const comLink = await ler(mes);
+    await api.banco.query('delete from escala_servico where escala_id = $1 and servico_id = $2', [rodada.escalaId, velho]);
+    const semLink = await ler(mes);
+    // a conta e o calendário são os mesmos com o serviço na escala e depois de ele sair
+    expect(semLink.lugaresDeSaldo).toBe(comLink.lugaresDeSaldo);
+    expect(semLink.lugaresDeSaldo).toBe(59);
+    expect(semLink.turnos.find((t) => t.dia === '2027-06-05' && t.letra === 'A')).toMatchObject({ servico: 'jes', militarId: ids.a });
+    expect(semLink.oficiais.find((o) => o.militarId === ids.a)).toMatchObject({ jes: 1, escolhidos: 1 });
+    // o saldo gravado do mês conta só o que ele tirou de saldo (1), e não o JES antigo
+    const linha = (await api.banco.query<{ id: string }>("select id from oficiais_mes where escala_id = $1 and mes = '2027-06-01'", [rodada.escalaId])).rows[0]!.id;
+    await gravarSaldoDoMes(api.banco, { unidadeId: api.ids.gb, escalaId: rodada.escalaId, mes }, { entrada: false });
+    const tirado = (await api.banco.query<{ tirado: number }>("select tirado from oficiais_saldo where mes_id = $1 and militar_id = $2 and tipo = 'mes'", [linha, ids.a])).rows[0]!.tirado;
+    expect(tirado).toBe(1);
   });
 });
 

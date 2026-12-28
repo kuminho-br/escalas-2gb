@@ -2,7 +2,7 @@
 import { type ContaDasCotas, type EscalaDosOficiais } from 'contratos';
 import { calcularCotas, diasDoMes, ordemDeEscolha } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { lancamentosDoMes, lerEscala, linhaDoMes, servicosDaRodada, turnosDoServico, type LinhaDoMes } from './leitura.ts';
+import { ehLancadoAntes, lancamentosDoMes, lerEscala, linhaDoMes, servicosDaRodada, turnosDoServico, type LinhaDoMes } from './leitura.ts';
 import { afastamentosDoMes, elegiveisDoMes, postoCurto } from './participantes.ts';
 
 export const MSG_SEM_SALDO = 'A escala precisa de um serviço de Saldo, com turnos, para abrir o mês.';
@@ -26,8 +26,7 @@ export async function lugaresDeSaldo(tx: Consulta, r: Rodada): Promise<number> {
   if (!servicos.saldo) throw new Recusa(409, MSG_SEM_SALDO);
   const letras = await turnosDoServico(tx, servicos.saldo.id);
   if (letras.length === 0) throw new Recusa(409, MSG_SEM_SALDO);
-  const antes = new Set(servicos.lancadosAntes.map((s) => s.id));
-  const lancadosAntes = (await lancamentosDoMes(tx, r.escalaId, r.mes)).filter((l) => antes.has(l.servicoId)).length;
+  const lancadosAntes = (await lancamentosDoMes(tx, r.escalaId, r.mes)).filter((l) => ehLancadoAntes(l, servicos)).length;
   return Math.max(0, letras.length * diasDoMes(r.mes).length - lancadosAntes);
 }
 
