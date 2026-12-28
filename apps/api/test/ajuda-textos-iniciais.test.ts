@@ -68,6 +68,13 @@ describe('os textos iniciais da ajuda', () => {
       expect(t).not.toMatch(/termina no dia seguinte\.(\s|$)/);
     });
 
+    it('a ajuda de Turnos fala do serviço que cumpre um papel, e não mais de "serviços fixos" (6.311)', () => {
+      const t = TEXTOS_INICIAIS.turnos;
+      expect(t).toContain('- O serviço que cumpre um papel na unidade (o do rodízio das equipes, o Administrativo e o Operacional) não pode ser desativado e precisa ser do tipo Ordinário. O nome de qualquer serviço pode mudar.');
+      expect(t).not.toContain('serviços fixos');
+      expect(t).not.toContain('não mudam de nome nem de tipo');
+    });
+
     it('a ajuda das Permutas ganha o passo 5, "Exportar .docx", depois do passo 4', () => {
       const t = TEXTOS_INICIAIS.permutas;
       const passo4 = t.indexOf('\n4. O militar também pode pedir');

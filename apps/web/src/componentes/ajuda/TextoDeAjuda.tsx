@@ -6,8 +6,9 @@ export type Bloco =
   | { tipo: 'numerada'; itens: { numero: number; trechos: Trecho[] }[] }
   | { tipo: 'marcadores'; itens: Trecho[][] };
 
-// `**texto**`: o texto não começa nem termina em espaço nem em asterisco; assim `** x **`, `****` e um `**` sem par ficam como texto, e nunca sai um negrito vazio
-const NEGRITO = /\*\*([^\s*](?:.*?[^\s*])?)\*\*/g;
+// `**texto**`: o texto não começa nem termina em espaço nem em asterisco, e não atravessa outro `**`; assim `** x **`, `****` e um `**` sem par ficam como texto, nunca sai um negrito vazio, e
+// `**Cotas ** e **Grade**` não vira um negrito só com `**` no meio
+const NEGRITO = /\*\*([^\s*](?:(?:(?!\*\*).)*?[^\s*])?)\*\*/g;
 const ITEM_NUMERADO = /^(\d{1,6})\. +(\S.*)$/;
 const ITEM_DE_TRACO = /^- +(\S.*)$/;
 

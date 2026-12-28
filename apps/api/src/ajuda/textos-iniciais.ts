@@ -95,7 +95,7 @@ ${FIM}`,
 - Cada serviço tem turnos (A, B e C), com início e fim. O turno que passa da meia-noite termina no dia seguinte e conta no dia em que começa; no dia seguinte ele aparece como continuação.
 - PJES e diária usam cota; o ordinário (como o Pronto) não usa. O voluntariado vale no serviço com a opção "Considera o voluntariado" ligada, na ficha dele.
 - O Saldo pode tirar o militar do ADM do expediente.
-- Os serviços fixos do sistema (Pronto, Saldo, Expediente e JES) não mudam de nome nem de tipo.
+- O serviço que cumpre um papel na unidade (o do rodízio das equipes, o Administrativo e o Operacional) não pode ser desativado e precisa ser do tipo Ordinário. O nome de qualquer serviço pode mudar.
 
 Um serviço só entra na escala depois de ligado a ela, em Escalas.
 

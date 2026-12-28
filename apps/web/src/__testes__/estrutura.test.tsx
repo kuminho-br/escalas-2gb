@@ -368,6 +368,31 @@ describe('mover para onde o nome se repete (6.306.2)', () => {
   });
 });
 
+describe('trocar o destino depois da recusa por nome repetido (6.311)', () => {
+  it('trocarODestinoLimpaOErro: ao escolher outra unidade de cima, a frase da recusa e a lista dos nomes repetidos saem da janela', async () => {
+    const erro = 'Não dá para mover: 2 nomes já existem na nova linha da árvore. Troque os nomes antes de mover.';
+    const nomesRepetidos = [
+      { cadastro: 'servico', nome: 'PE Seguro', unidadeDeBaixo: 'DA', unidadeDeCima: 'DivOp' },
+      { cadastro: 'equipe', nome: 'Plantão', unidadeDeBaixo: '3ª SB', unidadeDeCima: '2º GB' },
+    ];
+    comEstrutura({ 'GET /api/unidades/u-da/efeito-de-mover': { status: 200, corpo: EFEITO }, 'PATCH /api/unidades/u-da': { status: 409, corpo: { erro, campos: { maeId: erro }, nomesRepetidos } } });
+    abrir('/estrutura');
+    await abrirMenu('DA');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Mover para…' }));
+    const janela = await screen.findByRole('dialog');
+    await userEvent.click(within(janela).getByRole('treeitem', { name: /^DivOp/ }));
+    await within(janela).findByLabelText('O que muda');
+    await userEvent.click(within(janela).getByRole('button', { name: 'Mover' }));
+    expect(await within(janela).findByText(erro)).toBeInTheDocument();
+    expect(within(janela).getByRole('list', { name: 'Nomes que se repetem' })).toBeInTheDocument();
+    // outra unidade de cima: o motivo da recusa era do destino antigo e some
+    await userEvent.click(within(janela).getByRole('treeitem', { name: /^1ª SB/ }));
+    await waitFor(() => expect(within(janela).queryByText(erro)).toBeNull());
+    expect(within(janela).queryByRole('list', { name: 'Nomes que se repetem' })).toBeNull();
+    expect(within(janela).queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('erros que a API aponta num campo sem campo na janela (revisão final)', () => {
   it('mover para onde já existe a sigla mostra o aviso na janela, que continua aberta', async () => {
     const aviso = 'Já existe DA abaixo de DivOp.';
