@@ -121,8 +121,8 @@ export type DiaDaEscala = {
 export type RemocaoFeita = EscalaDoMes & { remocaoId: string };
 
 /**
- * O que escalar à mão devolve: a escala do mês, o id da alocação (6.84), `movida` (6.198: ela já existia no turno sem guarnição e foi para a vaga, em vez de ser criada) 
- * (6.312: o aviso de quem é mais antigo que o adjunto de dia saiu).
+ * O que escalar à mão devolve: a escala do mês, o id da alocação (6.84), `movida` (6.198: ela já existia no turno sem guarnição e foi para a vaga, em vez de ser criada).
+ * (6.312: o aviso de quem é mais antigo que o adjunto de dia saiu daqui.)
  */
 export type AlocacaoCriada = EscalaDoMes & { alocacaoId?: string; movida: boolean };
 /**

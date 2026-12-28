@@ -311,7 +311,7 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
     });
   });
 
-  it('mês sem padrões gravados usa os do mês anterior, com a sugestão do adjunto (Review Focus 3)', async () => {
+  it('mês sem padrões gravados usa os do mês anterior (Review Focus 3)', async () => {
     await gravar([['LIMA', gd, graduado], ['ROCHA', praia, vigia]], atual);
     try {
       const { novas } = await planejar();
@@ -596,6 +596,21 @@ describe('a reserva na vaga do titular afastado (6.193)', () => {
         expect(no(novas, d1, turnoA)).toEqual([['LIMA', 'PRAIA', 'vigia']]);
         expect(previa.avisos).toContain(`${dias()}: SD DIAS afastado e a reserva CB LIMA já cobre SD ROCHA; Combatente, ABT ficou sem ninguém.`);
       }));
+    } finally {
+      await limpar();
+    }
+  });
+
+  it('a reserva que está na vaga do graduado de dia assume a do titular afastado, e a do graduado fica vazia, com o aviso (6.312)', async () => {
+    // antes da 6.312 o graduado de dia não saía da vaga dele; hoje é uma vaga como as outras
+    await gravar([['LIMA', gd, graduado], ['ROCHA', abt, combatente, [], 'LIMA']]);
+    try {
+      await afastado('ROCHA', async () => {
+        const { novas, previa } = await planejar();
+        expect(no(novas, d1, turnoA).find((x) => x[0] === 'LIMA')).toEqual(['LIMA', 'ABT', 'combatente']);
+        expect(novas.some((x) => x.guarnicaoId === gd && x.data === d1)).toBe(false);
+        expect(previa.avisos).toContain(`${dias()}: CB LIMA cobriu Combatente, ABT de SD ROCHA, afastado; a vaga Graduado de dia, GD de CB LIMA ficou sem ninguém.`);
+      });
     } finally {
       await limpar();
     }

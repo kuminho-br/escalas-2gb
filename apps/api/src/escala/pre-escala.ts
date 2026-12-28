@@ -336,9 +336,9 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
   const dosAfastamentos = [...new Set(comReserva)];
   const afastamentos = dosAfastamentos.length
     ? (
-        await c.query<{ militar_id: string; tipo: string; inicio: string; fim: string }>(
-          `select f.militar_id, t.nome as tipo, to_char(f.inicio, 'YYYY-MM-DD') as inicio, to_char(f.fim, 'YYYY-MM-DD') as fim
-             from afastamento f join tipo_afastamento t on t.id = f.tipo_afastamento_id where f.militar_id = any($1::uuid[]) and f.inicio < $3::date and f.fim >= $2::date order by f.inicio, f.id`,
+        await c.query<{ militar_id: string; inicio: string; fim: string }>(
+          `select f.militar_id, to_char(f.inicio, 'YYYY-MM-DD') as inicio, to_char(f.fim, 'YYYY-MM-DD') as fim
+             from afastamento f where f.militar_id = any($1::uuid[]) and f.inicio < $3::date and f.fim >= $2::date order by f.inicio, f.id`,
           [dosAfastamentos, inicio, fim],
         )
       ).rows
