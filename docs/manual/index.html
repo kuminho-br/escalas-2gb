@@ -762,7 +762,8 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
         <h3>Cuidados</h3>
         <ul>
           <li>Prefira <span class="bt">Desativar</span> a apagar: o serviço desativado some da lista e continua nas escalas que já o reúnem. <span class="bt">Reativar</span> o traz de volta.</li>
-          <li>O serviço que cumpre um papel na unidade não se desativa (o botão <span class="bt">Desativar</span> não aparece) e precisa ser do tipo Ordinário. O nome de qualquer serviço pode mudar. O papel de cada serviço é escolhido em Configurações da escala, aba Equipes.</li>
+          <li>O serviço que cumpre um papel na unidade não se desativa (o botão <span class="bt">Desativar</span> não aparece) e precisa ser do tipo Ordinário. O nome de qualquer serviço pode mudar. O papel de cada serviço é escolhido em Configurações da escala, aba Equipes: o administrador escolhe o serviço e clica em <span class="bt">Trocar</span>.</li>
+          <li>Ao trocar o serviço do rodízio das equipes ou o Serviço Operacional, as alocações já feitas continuam no serviço antigo, e a próxima pré-escala usa o novo. A cota de saldo e a equipe do dia 1 recomeçam no serviço novo: troque no início do mês.</li>
           <li>Por ora, o serviço que está na escala dos oficiais também não se desativa nem muda de tipo.</li>
           <li>O serviço herdado de uma unidade de cima só se lê aqui. A marca diz onde ele foi cadastrado, e só quem cuida daquela unidade o muda.</li>
           <li>Se uma unidade de cima travar este assunto, os botões de criar e importar somem e um aviso no alto explica por quê.</li>
@@ -776,6 +777,99 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
           <dd>No Pronto, os de 12 horas são o A e o B.</dd>
           <dt>Por que o botão Incluir turno não aparece?</dt>
           <dd>O serviço é herdado de uma unidade de cima. Os turnos dele são cadastrados lá.</dd>
+        </dl>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section id="c4-4">
+  <div class="w">
+    <article class="cap">
+      <span class="de">Manual / 4. Confecção de escalas</span>
+      <h2>4.4 Escalas</h2>
+      <p>Uma escala junta os serviços que têm a mesma demanda de pessoas, como o Ordinário. Aqui você cria a escala, escolhe os serviços dela e liga as guarnições a cada horário. É isso que cria as vagas da Escala do mês.</p>
+
+      <div class="ficha">
+        <div><b>Onde fica</b>Confecção de escalas › Escalas</div>
+        <div><b>Quem vê</b>Quem tem nível de acesso na unidade (fora do modo só consulta)</div>
+        <div><b>Ajuda da tela</b>Botão Ajuda, tópico "Escalas"</div>
+        <div><b>Vídeo</b>Ainda sem vídeo</div>
+      </div>
+
+      <div class="passo">
+        <h3>A lista</h3>
+        <p>À esquerda, as escalas da unidade, cada uma com os serviços que reúne embaixo do nome. A desativada só aparece com <span class="bt">Mostrar desativadas</span>, no pé da lista. Clique numa escala para abrir a ficha dela ao lado.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Criar uma escala</h3>
+        <ol>
+          <li>Clique em <span class="bt">Nova escala</span>.</li>
+          <li>Escreva o <b>Nome da escala</b> e clique em <span class="bt">Criar</span>. A ficha abre.</li>
+          <li>Reúna os serviços e ligue as guarnições, como nos passos abaixo.</li>
+        </ol>
+        <p>Para trazer serviços, turnos e escalas de uma vez, use <span class="bt">Importar</span>. O sistema mostra o que vai entrar e não grava nada antes de você conferir.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Identificação e publicação</h3>
+        <p>O primeiro bloco da ficha diz como a escala sai no documento:</p>
+        <ul>
+          <li><b>Nome</b> e <b>Título no documento</b>: o título é o que sai no alto do PDF.</li>
+          <li><b>Militares no documento</b>: <i>Todas as vagas, também as vazias</i> ou <i>Só os escalados</i>.</li>
+          <li><b>Dias no documento</b>: <i>Todos os dias</i> ou <i>Só os dias com escalados</i>.</li>
+          <li><b>Resumo por militar no documento</b> (Sim ou Não): depois da tabela, uma linha por militar, com os serviços dele no mês.</li>
+          <li><b>Informar o serviço do militar no PDF</b> (Sim ou Não): põe a coluna Serviço, depois da Matrícula, no PDF da escala e no da escala executada.</li>
+          <li><b>Jeito de distribuir</b>: <i>Pré-escala (as escalas do Pronto)</i>, montada na Escala do mês, ou <i>Rodada de cotas (a escala dos oficiais)</i>, montada na Escala dos oficiais.</li>
+          <li><b>Quem assina a escala</b>: busque o militar por nome ou matrícula e escreva a <b>Função</b>. Os dois saem no PDF, abaixo da linha da assinatura.</li>
+        </ul>
+        <p>Clique em <span class="bt">Salvar</span> no pé do bloco.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Reunir os serviços</h3>
+        <ol>
+          <li>No bloco Serviços, escolha um serviço na lista <b>Incluir serviço…</b> e clique em <span class="bt">Incluir</span>.</li>
+          <li>Ponha os serviços na ordem de preenchimento com as setas de subir e descer. O primeiro é o que um militar novo na escala recebe.</li>
+          <li>Para tirar um serviço, clique em <span class="bt">Remover</span> na linha dele.</li>
+          <li>Clique em <span class="bt">Salvar serviços</span>.</li>
+        </ol>
+      </div>
+
+      <div class="passo">
+        <h3>Ligar as guarnições aos horários</h3>
+        <p>O bloco Guarnições por turno é uma tabela: as linhas são os modelos de guarnição ativos, e as colunas, os horários dos turnos dos serviços reunidos. No pé de cada coluna, o mínimo de militares que as guarnições marcadas pedem.</p>
+        <ol>
+          <li>Marque a caixa de cada guarnição no horário em que ela trabalha.</li>
+          <li>Em <b>Vale a partir de</b>, escolha o mês em que a mudança começa. Não dá para escolher um mês que já passou.</li>
+          <li>Clique em <span class="bt">Salvar a partir de</span> (o botão leva o nome do mês).</li>
+        </ol>
+        <p>Cada gravação cria uma versão. Quando há mais de uma, uma linha do tempo no alto do bloco mostra as versões: clique numa para ver o que valia naquele mês.</p>
+      </div>
+
+      <div class="cuid">
+        <h3>Cuidados</h3>
+        <ul>
+          <li>Reúna os serviços antes de ligar as guarnições: sem serviço, a tabela não tem colunas.</li>
+          <li>Se um turno de um serviço mudou de horário, a tabela avisa que a faixa antiga não existe mais. Salve a tabela para tirá-la.</li>
+          <li>O serviço que já tem militares escalados nesta escala não sai dela: o sistema recusa e diz qual é.</li>
+          <li>O jeito de distribuir não muda depois que a escala tem militares escalados ou um mês dos oficiais.</li>
+          <li>Só a escala ativa aparece na Escala do mês. <span class="bt">Desativar</span> pergunta antes; <span class="bt">Reativar</span> a traz de volta.</li>
+          <li>A escala herdada de uma unidade de cima só se lê aqui. A marca diz onde ela foi cadastrada, e só quem cuida daquela unidade a muda.</li>
+          <li>Se uma unidade de cima travar este assunto, os botões de criar e importar somem e um aviso no alto explica por quê.</li>
+        </ul>
+      </div>
+
+      <div class="passo">
+        <h3>Perguntas frequentes</h3>
+        <dl>
+          <dt>Onde fica a ordem das vagas?</dt>
+          <dd>No link <span class="bt">Ordem de escalação</span>, no alto da ficha (capítulo 4.7).</dd>
+          <dt>A escala dos oficiais é cadastrada aqui?</dt>
+          <dd>Sim. Escolha <i>Rodada de cotas</i> em Jeito de distribuir. Ela não tem pré-escala: é montada na Escala dos oficiais.</dd>
+          <dt>Mudei as guarnições. O mês corrente muda?</dt>
+          <dd>Só se você escolher o mês corrente em Vale a partir de. Os meses anteriores continuam com a versão que valia neles.</dd>
         </dl>
       </div>
     </article>
@@ -940,7 +1034,7 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
       ['2.1', 'Minha escala'], ['2.2', 'As escalas da corporação'], ['2.3', 'O efetivo do dia da corporação']] },
     { n: '3', t: 'Meu voluntariado', para: 'Todo militar', caps: [['3.1', 'Marcar os dias em que pode trabalhar']] },
     { n: '4', t: 'Confecção de escalas', para: 'Auxiliar administrativo e gestor da unidade', caps: [
-      ['4.1', 'O ciclo do mês', '#c4-1'], ['4.2', 'Militares', '#c4-2'], ['4.3', 'Turnos', '#c4-3'], ['4.4', 'Escalas'], ['4.5', 'Feriados'],
+      ['4.1', 'O ciclo do mês', '#c4-1'], ['4.2', 'Militares', '#c4-2'], ['4.3', 'Turnos', '#c4-3'], ['4.4', 'Escalas', '#c4-4'], ['4.5', 'Feriados'],
       ['4.6', 'Configurações da escala e modelos de guarnição'], ['4.7', 'A ordem de escala'], ['4.8', 'O voluntariado da unidade'], ['4.9', 'Cotas', '#c4-9'],
       ['4.10', 'Pré-escala'], ['4.11', 'Grade geral'], ['4.12', 'Escala do mês'], ['4.13', 'Painel do mês'], ['4.14', 'Efetivo do dia'],
       ['4.15', 'Permutas'], ['4.16', 'Escalar e remover em lote'], ['4.17', 'Escala dos oficiais (gestor)'], ['4.18', 'Publicar a escala']] },
