@@ -1,6 +1,6 @@
 // A lista "Motoristas do dia" (6.266, item 235): no fim do Efetivo do dia, na página e no PDF, os militares do quadro de motoristas que estão no efetivo do dia, para saber de relance quem pode dirigir e onde está.
 // Sai do efetivo que a tela e o PDF já montam: nenhuma consulta por militar. A função é pura, e a API e o site a usam do mesmo jeito.
-import { textoFaixa } from './servicos.ts';
+import { horarioDoTurno } from './horario.ts';
 import type { TurnoNaCorporacao } from './visualizacao.ts';
 
 export const TITULO_MOTORISTAS = 'Motoristas do dia';
@@ -30,7 +30,7 @@ const ALFABETICA = (a: string, b: string) => a.localeCompare(b, 'pt-BR');
  * como no cartão). Uma linha por serviço: quem tem dois serviços no dia aparece duas vezes. A linha de uma vaga e a de quem não é do quadro de motoristas não entram, e quem saiu por permuta
  * também não: entra quem está na linha agora. A CNH vem resumida: a A e a maior das outras (6.278).
  */
-export function motoristasDoDia(efetivos: { unidadeSigla: string; turnos: TurnoNaCorporacao[] }[], faixaDoTurno: (inicio: string, fim: string) => string = textoFaixa): LinhaDoMotorista[] {
+export function motoristasDoDia(efetivos: { unidadeSigla: string; turnos: TurnoNaCorporacao[] }[]): LinhaDoMotorista[] {
   const achadas: { linha: LinhaDoMotorista; ordemDoPosto: number; antiguidade: number | null; nomeGuerra: string }[] = [];
   for (const e of efetivos) {
     for (const t of e.turnos) {
@@ -39,7 +39,7 @@ export function motoristasDoDia(efetivos: { unidadeSigla: string; turnos: TurnoN
           if (l.vaga || !l.motorista) continue;
           achadas.push({
             linha: {
-              horario: faixaDoTurno(t.inicio, t.fim), desde: t.desde, militar: `${l.posto} ${l.nomeGuerra}`, matricula: l.matricula,
+              horario: horarioDoTurno(t.inicio, t.fim), desde: t.desde, militar: `${l.posto} ${l.nomeGuerra}`, matricula: l.matricula,
               cnh: resumoDaCnh(l.motorista.cnh), guarnicao: g.nome, funcao: l.funcao, sb: e.unidadeSigla,
             },
             ordemDoPosto: l.motorista.ordemDoPosto, antiguidade: l.motorista.antiguidade, nomeGuerra: l.nomeGuerra,

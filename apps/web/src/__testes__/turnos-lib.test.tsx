@@ -5,10 +5,10 @@ import { fimDaRegua, segmentosDoDia, sobreposicoes } from '@/lib/turnos';
 
 describe('textos de hora', () => {
   it('textoHora e textoFaixa', () => {
-    expect(textoHora('07:30')).toBe('07h30');
-    expect(textoHora('08:00')).toBe('08h');
-    expect(textoHora('00:00')).toBe('00h');
-    expect(textoFaixa('08:00', '20:00')).toBe('08h–20h');
+    expect(textoHora('07:30')).toBe('7h30');
+    expect(textoHora('08:00')).toBe('8h');
+    expect(textoHora('00:00')).toBe('0h');
+    expect(textoFaixa('08:00', '20:00')).toBe('8h às 20h');
   });
 });
 

@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import type { NaFicha } from './adaptacao.ts';
 import { Hora, Id, Nome } from './comum.ts';
+import { horaDoTurno, horarioDoTurno } from './horario.ts';
 
 export const TipoServico = z.enum(['ordinario', 'pjes', 'diaria']);
 export type TipoServico = z.infer<typeof TipoServico>;
@@ -127,13 +128,12 @@ export const CORES_SERVICO: Record<string, string> = {
 };
 export const COR_PADRAO_SERVICO = '#5B6675';
 
-/** '08:00' -> '08h', '07:30' -> '07h30'. */
+/** '08:00' -> '8h', '07:30' -> '7h30' (o formato do horário do turno, 6.315.1: ver `horario.ts`). */
 export function textoHora(hhmm: string): string {
-  const [h, m] = hhmm.split(':');
-  return m === undefined || m === '00' ? `${h}h` : `${h}h${m}`;
+  return horaDoTurno(hhmm);
 }
 
-/** '08:00', '20:00' -> '08h–20h'. */
+/** '08:00', '20:00' -> '8h às 20h'; a meia-noite do fim é '24h'. */
 export function textoFaixa(inicio: string, fim: string): string {
-  return `${textoHora(inicio)}–${textoHora(fim)}`;
+  return horarioDoTurno(inicio, fim);
 }

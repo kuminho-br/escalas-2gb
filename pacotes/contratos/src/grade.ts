@@ -103,7 +103,7 @@ export const NovasAlocacoesDoDia = z.object({
 });
 export type NovasAlocacoesDoDia = z.infer<typeof NovasAlocacoesDoDia>;
 
-/** Uma alocação do pedido que não passou: a posição dela na lista, o serviço, o horário (ex.: "20h–08h") e a frase da regra. */
+/** Uma alocação do pedido que não passou: a posição dela na lista, o serviço, o horário (ex.: "20h às 8h") e a frase da regra. */
 export type FalhaDoDia = { indice: number; servico: string; faixa: string; motivo: string };
 export const FRASE_NADA_LANCADO = 'Nada foi lançado: confira o que falhou.';
 /** A resposta 409 do lançamento de vários: nada ficou gravado, e `falhas` diz o que não passou. */
