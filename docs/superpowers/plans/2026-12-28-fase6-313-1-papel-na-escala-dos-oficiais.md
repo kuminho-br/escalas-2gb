@@ -4,7 +4,7 @@
 
 **Objetivo:** na escala dos oficiais, o cadastro passa a dizer o que cada serviço faz: "Serviço do saldo" (exatamente um) ou "Serviço lançado antes" (um ou mais). O nome e a ordem deixam de decidir. A cota de JES dos oficiais passa a ser a do serviço próprio "JES Oficiais", e a cota do JES das praças não é tocada.
 
-**Spec:** [docs/superpowers/specs/2026-12-27-escala-dos-oficiais-papel-e-cotas-design.md](../specs/2026-12-27-escala-dos-oficiais-papel-e-cotas-design.md), seções 2.1, 2.2, 2.3 e 3, aprovada pelo usuário em 27/12/2026 (acoplamento A24). A 6.313.2 faz os oficiais externos e a regra única de oficial e praça (seções 2.4 e 2.5).
+**Spec:** [docs/superpowers/specs/2026-12-27-escala-dos-oficiais-papel-e-cotas-design.md](../specs/2026-12-27-escala-dos-oficiais-papel-e-cotas-design.md), seções 2.1, 2.2, 2.3 e 3, aprovada pelo usuário em 27/12/2026 (acoplamento A24), com as respostas do item 192 da VALIDAÇÃO (commit 361ccdf da spec). A 6.313.2 faz os oficiais externos e a regra única de oficial e praça (seções 2.4 e 2.5).
 
 **Base:** a `main` depois do #881 (6.310) e da 6.312, se ela já estiver mesclada. Os arquivos não se cruzam com os dela. **Migração 0134**, aplicada DEPOIS do deploy, e um **script de dados**, rodado só com a autorização do usuário (regra 6).
 
@@ -19,12 +19,13 @@
 2. **`servicosDaRodada`** (`apps/api/src/oficiais/leitura.ts`) passa a devolver `{ saldo: Servico | null; lancadosAntes: Servico[] }`, pela coluna `papel`, na ordem da escala.
    - Sai o "primeiro do tipo PJES" que a 6.307.1 pôs.
    - Os chamadores são `lerEscala`, `lugaresDeSaldo` (`oficiais/cotas.ts`) e o que mais o `grep` achar.
-3. **A conta do mês (RN-127)** não muda de forma: os lugares do serviço do saldo menos os lançamentos de **todos** os serviços lançados antes (`lugaresDeSaldo`).
+3. **A conta do mês (RN-127)** não muda de forma. Os lugares são os do serviço do saldo, sempre 1 oficial por turno, todos os dias. Deles saem os lançamentos de **todos** os serviços lançados antes (`lugaresDeSaldo`): todo serviço que não é o do saldo vem por cota, ocupa um lugar do turno e reduz o rateio.
+   - **O saldo acumulado** de cada oficial passa de mês a mês e só é mostrado (`saldoAnterior`). O rateio do mês não muda por causa dele: quem compensa é o escalante, ao escalar. Se o código de hoje usar o saldo acumulado no rateio (`calcularCotas`), pare e me avise.
 4. **A cota dos lançados antes:** `jesDoMes` passa a ser `cotasLancadasAntes(c, unidadeId, servicos, mes)`, com uma conta por serviço lançado antes (cota, usados e usadaPeloSeguinte), pela chave da cota como hoje.
    - No contrato `EscalaDosOficiais`, o campo `jes` vira `lancadosAntes: { servico; cota; usados; usadaPeloSeguinte }[]`.
    - A tela da escala dos oficiais mostra cada um onde hoje mostra o JES (o nome vem do cadastro).
    - Se isso passar de ~40 linhas na tela, mostre só o primeiro, liste o caso no resumo e pare. A refatoração da tela é outra entrega.
-5. **O cadastro da escala** (`cadastros/escalas.ts` e a ficha da escala no site): numa escala de rodada de cotas, cada serviço da lista ganha a escolha "Papel na rodada": *Serviço do saldo* ou *Serviço lançado antes*. Ao gravar, a API recusa com 400 e textos exatos:
+5. **O cadastro da escala** (`cadastros/escalas.ts` e a ficha da escala no site): numa escala de rodada de cotas, cada serviço da lista ganha a escolha "Papel na rodada": *Serviço do saldo* ou *Serviço lançado antes*. Quem escolhe o serviço do saldo é o usuário; o código não fixa (decisão do usuário, item 192). A spec põe a escolha na tela da escala dos oficiais: até a refatoração dela, a escolha fica na ficha da escala, e a refatoração a leva para lá. Ao gravar, a API recusa com 400 e textos exatos:
    - um serviço sem papel: `Na escala dos oficiais, escolha o papel de cada serviço: o do saldo ou lançado antes.`
    - mais de um do saldo: `Na escala dos oficiais, só um serviço é o do saldo.`
    - A falta do serviço do saldo continua só ao abrir o mês, com `MSG_SEM_SALDO`, como hoje. Uma escala nova pode ser gravada sem ele.
@@ -35,12 +36,14 @@
    - troca na `escala_servico` da escala de rodada o JES pelo JES Oficiais, com o mesmo papel e a mesma ordem;
    - **as cotas:** a cota da unidade da escala no JES, dos meses de `--desde` (padrão `2026-12`) em diante, passa para o JES Oficiais com a mesma quantidade (decisão do usuário: 6 em dezembro e 12 em janeiro, exatamente como estão);
    - **as alocações:** as da escala de rodada no JES, de `--desde` em diante, passam para o JES Oficiais, com o turno da mesma letra;
+   - **o Saldo comum** (decisão do usuário: o serviço do saldo dos oficiais é o Saldo do Adm, sem um "Saldo oficiais"): se o serviço do saldo da escala não for o serviço do papel Operacional da unidade dela (`ehDoPapelSql('operacional', …)`), por exemplo uma cópia que as fusões da 6.301 deixaram, o script troca pelo comum em `escala_servico`. Ele leva junto as alocações dos meses abertos (rascunho e prévia) com o turno da mesma letra. Os meses publicados ou remessados não mudam. Se o comum já estiver ligado, a prévia diz "o Saldo já é o comum";
    - não toca nos meses antes de `--desde`, na cota do JES das outras unidades nem nas alocações das outras escalas.
 
    A prévia lista, por escala:
    - a unidade e a escala;
    - o serviço que vira JES Oficiais;
    - as cotas que mudam (mês e quantidade);
+   - o serviço do saldo de hoje e se ele é o comum;
    - quantas alocações mudam, por mês;
    - **os militares das escalas de rodada que estão num quadro que não é QOC, QOA nem QBMG** (spec 2.5; serve à 6.313.2).
 
@@ -53,7 +56,8 @@
 7. **O que fica:** a trava provisória da 6.307.3, em que o serviço numa escala dos oficiais não se desativa nem muda de tipo, continua. Ela agora protege o serviço do saldo e os lançados antes pela coluna, e não pelo nome.
 8. **Docs:**
    - RN-125, com o papel de cada serviço;
-   - RN-127, que fala em "os serviços lançados antes" e não "o JES";
+   - RN-127, que fala em "os serviços lançados antes" e não "o JES", com 1 oficial por turno e o saldo acumulado só mostrado;
+   - RN-71 sai do catálogo (decisão do usuário: o oficial do Adm emprestado ao Pronto não existe na prática), e a pendência G7 do glossário perde a menção a ela;
    - glossário: "Serviço do saldo" e "Serviço lançado antes";
    - o artefato de acoplamento fica com a DOMÍNIO, e eu aviso;
    - DER regenerado.
@@ -74,14 +78,17 @@
     - `semPapelRecusa` e `doisSaldosRecusa`, com os textos exatos;
     - `outraDistribuicaoIgnoraPapel`;
     - `importacaoRecusaNaRodada`, com o texto exato;
-    - `cotaDosLancadosAntes`: cada lançado antes traz a cota e os usados dele.
+    - `cotaDosLancadosAntes`: cada lançado antes traz a cota e os usados dele;
+    - `saldoAcumuladoNaoMudaORateio`: com um saldo anterior de +3 para um oficial, as cotas do mês são as mesmas que com 0.
   - `apps/api/test/migracao-0134.test.ts`: a escala de rodada antiga sai com o JES como lançado antes e o outro como saldo; nas outras escalas a coluna fica nula; a 0134 roda duas vezes sem erro.
   - `apps/api/test/script-oficiais-jes-proprio.test.ts`:
     - `previaNaoGrava`;
     - `aplicarMoveCotaEAlocacoes`: dezembro com 6 e janeiro com 12 passam ao JES Oficiais; a cota do JES das praças e as alocações das outras escalas ficam iguais;
     - `antesDeDesdeNaoMuda`;
     - `nomeJaExisteRecusa`;
-    - `listaQuadrosFora`.
+    - `listaQuadrosFora`;
+    - `saldoCopiaViraComum`: uma escala com uma cópia do Saldo tem os meses abertos levados ao Saldo comum, e os publicados ficam;
+    - `saldoJaComum`: a prévia diz "o Saldo já é o comum" e não mexe.
   - Os testes de `oficiais*` que liam `jes` passam a ler `lancadosAntes`.
 
 ## Tarefas
