@@ -101,9 +101,10 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
     <Celula
       ref={raiz as never}
       {...(porQuadradinho ? { role: 'group' } : { type: 'button' as const })}
-      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (noLote?.tipo === 'travada' ? `, travada: ${noLote.motivo}` : noLote?.tipo === 'livre' ? ', livre no lote' : noLote?.tipo === 'feita' ? ', feito neste lote' : '') + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && !abrePorQuadradinho && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
+      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (noLote?.tipo === 'travada' ? `, travada: ${noLote.motivo}` : noLote?.tipo === 'livre' ? ', livre no lote' : noLote?.tipo === 'feita' ? ', feito neste lote' : noLote?.tipo === 'alvo' ? ', acesa' : noLote?.tipo === 'apagada' ? ', apagada' : '') + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && !abrePorQuadradinho && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
       title={noLote?.tipo === 'travada' ? (noLote.motivo ?? undefined) : afastado ? dicaDoAfastamento(afastado) : undefined}
       data-data={data}
+      data-gcelula={data}
       data-lote-estado={noLote?.tipo}
       data-fora-do-vinculo={foraDoVinculo ? '' : undefined}
       aria-disabled={travadaNoLote ? true : undefined}
@@ -120,7 +121,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
         // o lote (6.84): sem verde e sem vermelho: encaixe tracejado, hachura e contorno vinho
         noLote?.tipo === 'livre' && 'border border-dashed border-encaixe hover:bg-realce/[0.04]',
         noLote?.tipo === 'travada' && 'lote-travada',
-        noLote?.tipo === 'apagada' && 'cursor-default opacity-45',
+        noLote?.tipo === 'apagada' && 'cursor-default opacity-45 focus-visible:opacity-100',
         noLote?.tipo === 'feita' && 'ring-2 ring-vinho-texto ring-inset',
         // o contorno do choque e o da escolhida ficam por cima do traço do afastado (um pseudo-elemento sobre tudo), então o traço nunca os esconde
         // o do choque é de borda (para abrir de um lado quando liga ao vizinho); o da escolhida sem choque é um anel

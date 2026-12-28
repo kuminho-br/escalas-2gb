@@ -173,7 +173,7 @@ describe('o filtro dos afastados', () => {
   it('"Esconder quem está afastado o mês todo" tira só quem está afastado em todos os dias do mês, e a contagem da faixa acompanha', async () => {
     apiDaRota(GRADE_DA_ROTA);
     const router = abrir(`/grade?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     expect(nomesNaTela()).toEqual(['m-PARTE', 'm-MESTODO', 'm-LIVRE', 'm-BRAVO']);
     const faixaAlfa = () => document.querySelector<HTMLElement>('tr[data-grupo="eq-alfa"]')!;
     expect(faixaAlfa()).toHaveTextContent('3 militares');
@@ -188,7 +188,7 @@ describe('o filtro dos afastados', () => {
   it('vindo do endereço, o filtro já está ligado', async () => {
     apiDaRota(GRADE_DA_ROTA);
     abrir(`/grade?mes=${MES}&esconderAfastados=true`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     expect(screen.getByRole('checkbox', { name: 'Esconder quem está afastado o mês todo' })).toBeChecked();
     expect(nomesNaTela()).not.toContain('m-MESTODO');
   });
@@ -200,7 +200,7 @@ describe('as equipes', () => {
   it('até seis equipes, botões lado a lado', async () => {
     apiDaRota(equipes(6));
     abrir(`/grade?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     const grupoDeEquipes = screen.getByRole('group', { name: 'Equipe' });
     expect(within(grupoDeEquipes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Todas', 'Equipe 1', 'Equipe 2', 'Equipe 3', 'Equipe 4', 'Equipe 5', 'Equipe 6']);
     expect(screen.queryByRole('button', { name: 'Equipes' })).toBeNull();
@@ -209,7 +209,7 @@ describe('as equipes', () => {
   it('com sete ou mais, um botão "Equipes" com a lista de marcação', async () => {
     apiDaRota(equipes(7));
     const router = abrir(`/grade?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     expect(screen.queryByRole('group', { name: 'Equipe' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Equipes' }));
     const lista = await screen.findByRole('group', { name: 'Equipes' });

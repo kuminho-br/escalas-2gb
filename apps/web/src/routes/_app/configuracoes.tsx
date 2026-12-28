@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import type { ItemCatalogo } from 'contratos';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaCatalogo, editarNoCatalogo, incluirNoCatalogo, type Catalogo } from '@/api/configuracoes';
 import { ehAdministrador, ehMilitarComum } from '@/api/eu';
@@ -141,6 +141,18 @@ function ListaDoCatalogo({ catalogo, rotuloNovo, podeEditar }: { catalogo: Catal
   useEffect(() => {
     if (desativadosNaLista === 0) setMostrarDesativados(false);
   }, [desativadosNaLista]);
+  // 6.314 (item 37): desativar tira o item da lista (com a caixa desmarcada) e o botão em que o foco estava some: o foco vai para o botão do item seguinte, ou do anterior se era o último, ou para a caixa se a lista esvaziou
+  const caixa = useRef<HTMLInputElement>(null);
+  const botoes = useRef(new Map<string, HTMLButtonElement>());
+  const focoDepois = useRef<string | 'caixa' | null>(null);
+  useEffect(() => {
+    const alvo = focoDepois.current === 'caixa' ? caixa.current : focoDepois.current ? botoes.current.get(focoDepois.current) : null;
+    if (!alvo) return;
+    focoDepois.current = null;
+    // quem foi para outro lugar enquanto a lista relia (um campo, outro botão) fica onde está: o foco só vem se ele se perdeu com o botão que sumiu
+    if (document.activeElement && document.activeElement !== document.body) return;
+    alvo.focus();
+  }, [data]);
 
   async function executar(acao: () => Promise<unknown>) {
     setErro(null);
@@ -164,6 +176,17 @@ function ListaDoCatalogo({ catalogo, rotuloNovo, podeEditar }: { catalogo: Catal
 
   const desativados = data.filter((i) => !i.ativo).length;
   const itens = mostrarDesativados ? data : data.filter((i) => i.ativo);
+  /** Salva a mudança de um item; ao desativar um item que vai sair da lista, diz antes para onde o foco vai. */
+  async function salvarItem(item: ItemCatalogo, dados: { nome?: string; ativo?: boolean }) {
+    const saiDaLista = dados.ativo === false && !mostrarDesativados;
+    if (saiDaLista) {
+      const i = itens.findIndex((x) => x.id === item.id);
+      focoDepois.current = itens[i + 1]?.id ?? itens[i - 1]?.id ?? 'caixa';
+    }
+    const ok = await executar(() => editarNoCatalogo(catalogo, item.id, dados));
+    if (!ok) focoDepois.current = null;
+    return ok;
+  }
   return (
     <div className="max-w-xl rounded-xl border border-linha bg-superficie">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-linha px-4 py-3">
@@ -172,7 +195,7 @@ function ListaDoCatalogo({ catalogo, rotuloNovo, podeEditar }: { catalogo: Catal
         </p>
         {desativados > 0 && (
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={mostrarDesativados} onChange={(e) => setMostrarDesativados(e.target.checked)} />
+            <Checkbox ref={caixa} checked={mostrarDesativados} onChange={(e) => setMostrarDesativados(e.target.checked)} />
             {mostrarDesativados ? 'Mostrar os desativados' : `Mostrar os desativados (${desativados})`}
           </label>
         )}
@@ -180,7 +203,7 @@ function ListaDoCatalogo({ catalogo, rotuloNovo, podeEditar }: { catalogo: Catal
       <ul className="divide-y divide-linha">
         {itens.length === 0 && data.length > 0 && <li className="px-4 py-3 text-sm text-apagado">Nenhum tipo ativo. Marque “Mostrar os desativados” para ver os outros.</li>}
         {itens.map((item) => (
-          <ItemDoCatalogo key={item.id} item={item} podeEditar={podeEditar} aoSalvar={(dados) => executar(() => editarNoCatalogo(catalogo, item.id, dados))} />
+          <ItemDoCatalogo key={item.id} item={item} podeEditar={podeEditar} aoSalvar={(dados) => salvarItem(item, dados)} botaoDeAtivar={(el) => (el ? botoes.current.set(item.id, el) : botoes.current.delete(item.id))} />
         ))}
       </ul>
       {podeEditar && (
@@ -199,7 +222,7 @@ function ListaDoCatalogo({ catalogo, rotuloNovo, podeEditar }: { catalogo: Catal
   );
 }
 
-function ItemDoCatalogo({ item, podeEditar, aoSalvar }: { item: ItemCatalogo; podeEditar: boolean; aoSalvar: (d: { nome?: string; ativo?: boolean }) => Promise<boolean> }) {
+function ItemDoCatalogo({ item, podeEditar, aoSalvar, botaoDeAtivar }: { item: ItemCatalogo; podeEditar: boolean; aoSalvar: (d: { nome?: string; ativo?: boolean }) => Promise<boolean>; botaoDeAtivar: (el: HTMLButtonElement | null) => void }) {
   const [editando, setEditando] = useState(false);
   const [nome, setNome] = useState(item.nome);
 
@@ -226,7 +249,7 @@ function ItemDoCatalogo({ item, podeEditar, aoSalvar }: { item: ItemCatalogo; po
       {podeEditar && (
         <span className="ml-auto flex gap-1">
           <Button size="sm" variant="discreto" onClick={() => setEditando(true)}>Renomear</Button>
-          <Button size="sm" variant="discreto" onClick={() => void aoSalvar({ ativo: !item.ativo })}>
+          <Button ref={botaoDeAtivar} size="sm" variant="discreto" onClick={() => void aoSalvar({ ativo: !item.ativo })}>
             {item.ativo ? 'Desativar' : 'Reativar'}
           </Button>
         </span>

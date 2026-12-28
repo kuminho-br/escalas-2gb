@@ -152,7 +152,7 @@ describe('a legenda filtra a Grade (6.110)', () => {
     entrar();
     await clicar('Pronto');
     await userEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
-    await waitFor(() => expect(screen.getByRole('table', { name: /janeiro de 2027/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('grid', { name: /janeiro de 2027/i })).toBeInTheDocument());
     expect(await item('Pronto')).toHaveAttribute('aria-pressed', 'false');
     expect(document.querySelector('[data-fora-do-filtro]')).toBeNull();
   });

@@ -92,6 +92,21 @@ describe('o modo Permutas na Grade (6.85)', () => {
     expect(screen.getByRole('complementary', { name: 'Permuta 13/2026' })).toBeInTheDocument();
   });
 
+  it('Esc (ou Fechar) no painel da permuta devolve o foco à célula de onde ele abriu (6.314)', async () => {
+    entrar();
+    await ligarModo();
+    await screen.findByRole('button', { name: /^Registrar permuta$/ });
+    await userEvent.click(celula('TAVARES', 9));
+    const painel = await screen.findByRole('complementary', { name: 'Permuta 13/2026' });
+    await waitFor(() => expect(painel).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Permuta 13/2026' })).toBeNull());
+    await waitFor(() => expect(celula('TAVARES', 9)).toHaveFocus());
+    await userEvent.click(celula('TAVARES', 9));
+    await userEvent.click(within(await screen.findByRole('complementary', { name: 'Permuta 13/2026' })).getByRole('button', { name: 'Fechar o painel da permuta' }));
+    await waitFor(() => expect(celula('TAVARES', 9)).toHaveFocus());
+  });
+
   it('o gestor autoriza pelo painel e a marca aparece', async () => {
     const f = entrar(GESTOR, { 'POST /api/permutas/p-13/autorizar': { status: 200, corpo: { ...PENDENTE, situacao: 'autorizada' } } });
     await ligarModo();
