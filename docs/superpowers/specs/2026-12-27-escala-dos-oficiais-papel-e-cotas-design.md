@@ -1,6 +1,6 @@
 # Escala dos oficiais: o papel de cada serviço, as cotas que ela gasta e os oficiais externos
 
-**Situação:** modelagem da DOMÍNIO com o usuário, 27/12/2026, para o usuário aprovar. Pedida pela PLANEJAMENTO, por ordem do usuário ("é um caso grave de acoplamento de código"). Catálogo de acoplamentos: A24.
+**Situação:** modelagem da DOMÍNIO com o usuário, aprovada pelo usuário em 27/12/2026. Pedida pela PLANEJAMENTO, por ordem do usuário ("é um caso grave de acoplamento de código"). Catálogo de acoplamentos: A24.
 
 **Ordem do trabalho** (decisão do usuário): primeiro, o motor de regras e a migração do banco, como está aqui; depois, a refatoração da tela da escala dos oficiais, em outra entrega.
 
