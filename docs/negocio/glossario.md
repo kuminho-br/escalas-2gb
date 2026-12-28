@@ -104,6 +104,8 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Tipo de serviço | Ordinário, PJES ou Diária. Decide regras (o voluntário PJES, o dia vermelho, o externo), mas não aparece na marca da escala (RN-02). Serviço e tipo de serviço são coisas diferentes. | Em uso |
 | Turno | Letra (A, B, C) com início e fim, dentro de um serviço; a mesma letra muda de horário entre serviços. O que passa da meia-noite aparece no dia seguinte como o trecho que continua; meta e cotas contam no dia do início. | Em uso |
 | Ordinário | Tipo do serviço regular: Pronto, Expediente e Saldo. | Em uso |
+| Serviço do saldo | Na escala dos oficiais, o serviço que recebe os lugares que sobram, rateados entre os oficiais (RN-127): exatamente um por escala, sempre 1 oficial por turno. É o Saldo comum (o do Adm). O usuário o escolhe no cadastro da escala (RN-125). | Em uso |
+| Serviço lançado antes | Na escala dos oficiais, todo serviço que não é o do saldo (hoje o JES Oficiais): vem por cota e é lançado à mão, primeiro; cada lançamento ocupa um lugar do turno e reduz o rateio do saldo (RN-127). O usuário o escolhe no cadastro da escala (RN-125). | Em uso |
 | Serviço sem escala | Serviço com a marca "Não usa escala nem guarnição": lança-se sem escala nem vaga. O Expediente nasce com ela. | Em uso |
 | Expediente | O serviço do ADM em dia útil, lançado pela pré-escala. Só o que foi lançado choca; sem pré-escala, nada choca com expediente (27/11/2026). | Em uso |
 | Saldo | Serviço ordinário em que um militar do ADM cobre um turno do Pronto; só o ADM tira (RN-03). Na escala dos oficiais, é o serviço da cota de saldo. Não confundir com o saldo do oficial. | Em uso |
