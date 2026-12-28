@@ -18,7 +18,7 @@ import { novosCiclosLidos, type CiclosLidos } from '../escala/ciclo-do-mes.ts';
 import { avaliarFaixa, comMemoria, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
 import { turnosSemEscala } from '../escala/sem-escala.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
-import { SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
+import { FORA_DOS_OFICIAIS } from '../escala/quadros-da-escala.ts';
 import { alocacoesDaJanela, horariosDaUnidade, lerJanela, somarOutrasUnidades, type HorariosDeChoque, type JanelaLida } from '../escala/horarios.ts';
 
 /** O que o pedido do painel lê uma vez e todas as suas partes usam (6.215): as guarnições (versões e vínculos) e as alocações do militar do dia anterior ao seguinte. */
@@ -73,7 +73,7 @@ async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string,
                 or exists (select 1 from rastreio r where r.militar_id = $1 and (r.unidade_id = $2::uuid or ${noAlcanceNoDia('r.unidade_id', 2, 4)})))
                and exists (select 1 from militar m left join lateral (select r.quadro_id from rastreio r where r.militar_id = m.id
                                                    order by (r.desde <= $4::date and (r.ate is null or r.ate >= $4::date)) desc, r.desde desc limit 1) l on true
-                            where m.id = $1 and ${SO_QBMG_OU_SEM_QUADRO})) as achavel`,
+                            where m.id = $1 and ${FORA_DOS_OFICIAIS})) as achavel`,
       [militarId, unidadeId, mes, hojeRecife(), dias[0]!, dias.at(-1)!],
     )
   ).rows[0]!;

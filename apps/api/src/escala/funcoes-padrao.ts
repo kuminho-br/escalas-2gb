@@ -6,7 +6,7 @@ import { cnhParaEscala, compararAntiguidade, diasDoMes, motivoDaCnh, PRE_ESCALA,
 import type { Consulta } from '../banco/banco.ts';
 import { chaveDaFaixa, guarnicoesPorFaixa } from './leitura.ts';
 import { equipesDoCiclo } from './pre-escala.ts';
-import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from './quadros-da-escala.ts';
+import { PODE_SER_ESCALADO, FORA_DOS_OFICIAIS } from './quadros-da-escala.ts';
 
 /** O padrão não cabe na escala do mês (a janela não deixa escolher): a rota responde 400, com o motivo de cada militar. */
 export class PadraoInvalido extends Error {
@@ -56,7 +56,7 @@ async function militaresDoPronto(c: Consulta, unidadeId: string, mes: string, eq
   const { rows } = await c.query<{ id: string; equipe_id: string; posto: string; posto_ordem: number; nome_guerra: string; matricula: string; antiguidade: number | null; motorista: boolean; cnh: string[] }>(
     `select distinct on (m.id) m.id, l.equipe_id, p.sigla as posto, p.ordem as posto_ordem, m.nome_guerra, m.matricula, m.antiguidade, m.motorista, m.cnh
        from rastreio l join militar m on m.id = l.militar_id join posto_grad p on p.id = m.posto_grad_id
-      where l.unidade_id = $1 and l.jornada = 'pronto' and ${PODE_SER_ESCALADO} and ${SO_QBMG_OU_SEM_QUADRO} and l.equipe_id = any($4::uuid[])
+      where l.unidade_id = $1 and l.jornada = 'pronto' and ${PODE_SER_ESCALADO} and ${FORA_DOS_OFICIAIS} and l.equipe_id = any($4::uuid[])
         and l.desde < $3::date and (l.ate is null or l.ate >= $2::date)
       order by m.id, greatest(l.desde, $2::date), l.desde`,
     [unidadeId, mesParaData(mes), mesParaData(somarMeses(mes, 1)), equipeIds],

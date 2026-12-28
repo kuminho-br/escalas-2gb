@@ -3,10 +3,11 @@
 // depois de votar, ou com a enquete encerrada). Só entra quem está numa situação em que pode ser escalado (`situacao_militar.escalavel`, 6.123): reserva, agregado e adido não votam, não são votados e
 // não acompanham; quem já votou e saiu continua contado em "votaram" (`participacao`, em apuracao.ts). A enquete de teste só tem militares de teste, e a real, só os outros.
 import type { CategoriaDaEnquete, PessoaDaEnquete, SituacaoDaConta } from 'contratos';
-import { compararAntiguidade, type Militar } from 'dominio';
+import { compararAntiguidade, ehOficialPeloQuadro, QUADRO_DE_PRACA, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { ordemDaArvore } from '../arvore.ts';
+import { QUADRO_DE_PRACA_EM_SQL, QUADROS_DE_OFICIAL_EM_SQL } from '../escala/quadros-da-escala.ts';
 
 export type LinhaDaEnquete = { id: string; titulo: string; unidadeId: string; abreEm: Date; fechaEm: Date; deTeste: boolean; oficiaisVotam: boolean };
 export type Papel = 'votante' | 'oficial';
@@ -22,8 +23,8 @@ const doDia = (r: string, p: number) => `${r}.desde <= $${p}::date and (${r}.ate
  */
 const lotadoNaArvore = (arvore: number, hoje: number, quadros: string) =>
   `rastreio r join quadro q on q.id = r.quadro_id and q.sigla in (${quadros}) join situacao_militar sm on sm.id = r.situacao_id and sm.escalavel join unidade lu on lu.id = r.unidade_id join unidade eu on eu.id = $${arvore} and eu.caminho @> lu.caminho and ${doDia('r', hoje)}`;
-const QBMG = "'QBMG'";
-const OFICIAIS = "'QOC', 'QOA'";
+const QBMG = QUADRO_DE_PRACA_EM_SQL;
+const OFICIAIS = QUADROS_DE_OFICIAL_EM_SQL;
 
 type Bruta = { id: string; titulo: string; unidade_id: string; abre_em: Date; fecha_em: Date; de_teste: boolean; oficiais_votam: boolean };
 const daBruta = (x: Bruta): LinhaDaEnquete => ({ id: x.id, titulo: x.titulo, unidadeId: x.unidade_id, abreEm: new Date(x.abre_em), fechaEm: new Date(x.fecha_em), deTeste: x.de_teste, oficiaisVotam: x.oficiais_votam });
@@ -65,8 +66,8 @@ export async function enqueteDaPessoa(c: Consulta, usuarioId: string, agora: Dat
   ).rows[0];
   if (!x) return null;
   const enquete = daBruta(x);
-  const oficialQueVota = x.quadro !== 'QBMG' && enquete.oficiaisVotam && !x.votou && agora < enquete.fechaEm;
-  return { enquete, papel: x.quadro === 'QBMG' || oficialQueVota ? 'votante' : 'oficial' };
+  const oficialQueVota = ehOficialPeloQuadro(x.quadro) && enquete.oficiaisVotam && !x.votou && agora < enquete.fechaEm;
+  return { enquete, papel: x.quadro === QUADRO_DE_PRACA || oficialQueVota ? 'votante' : 'oficial' };
 }
 
 async function lotadosDaArvore(c: Consulta, enquete: LinhaDaEnquete, hoje: string, jornada: string | null, quadros: string): Promise<Lotado[]> {

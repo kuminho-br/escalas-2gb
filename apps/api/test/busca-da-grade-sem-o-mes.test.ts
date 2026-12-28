@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { noPedido } from '../src/banco/medidor.ts';
 import type { Consulta } from '../src/banco/banco.ts';
 import { noAlcanceNoDia } from '../src/escala/alcance-de-escalas.ts';
-import { SO_QBMG_OU_SEM_QUADRO } from '../src/escala/quadros-da-escala.ts';
+import { FORA_DOS_OFICIAIS } from '../src/escala/quadros-da-escala.ts';
 import { buscarNaGrade } from '../src/grade/busca.ts';
 import { montarGradeDoMes } from '../src/grade/grade.ts';
 import { COM_ACENTO, palavrasDaBusca, SEM_ACENTO } from '../src/visao/consulta.ts';
@@ -34,7 +34,7 @@ async function buscarComoHoje(c: Consulta, unidadeId: string, mes: string, texto
                            order by (r.desde <= $2::date and (r.ate is null or r.ate >= $2::date)) desc, r.desde desc limit 1) l on true
       where (($3::text <> '' and upper(translate(m.nome_guerra, $5, $6)) like '%' || $3::text || '%' escape '\\')
              or ($4::text <> '' and regexp_replace(m.matricula, '[^0-9]', '', 'g') like '%' || $4::text || '%'))
-        and ${SO_QBMG_OU_SEM_QUADRO}
+        and ${FORA_DOS_OFICIAIS}
         and (exists (select 1 from rastreio r where r.militar_id = m.id and (r.unidade_id = $1 or ${noAlcanceNoDia('r.unidade_id', 1, 2)}))
              or exists (select 1 from vinculo_externo ve where ve.militar_id = m.id and ve.unidade_id = $1))
       order by m.nome_guerra, m.matricula`,
