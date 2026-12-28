@@ -23,10 +23,6 @@ export type PreviaDaPreEscala = {
   semExpediente?: string;
   /** militares (do Pronto ou do expediente) que o escalante removeu e que a geração não devolve */
   removidosQueNaoVoltam: number;
-  /** os dias em que a gravação põe o adjunto de dia (o mais antigo do Pronto) na vaga dele (6.163, RN-139) */
-  adjuntos: number;
-  /** o nome cadastrado da função do adjunto (na SB, "Graduado de dia"); nulo sem a função nas Configurações da escala */
-  funcaoDoAdjunto: string | null;
   /** 6.182: os serviços do Pronto que a gravação põe já na guarnição e na função padrão do militar (os novos e os que a pré-escala já tinha posto sem função); sem funções padrão no mês nem no anterior, 0 */
   naFuncaoPadrao: number;
   /** 6.182: os serviços do Pronto que entram sem função; `semPadrao` são os de quem não tem padrão (os outros não couberam: ver `naoCouberam`) */
@@ -35,7 +31,5 @@ export type PreviaDaPreEscala = {
   naoCouberam: { motivo: 'sem_o_turno' | 'inativa_no_dia' | 'vaga_ocupada' | 'cnh'; texto: string; servicos: number; /** 6.192: o que não coube é um acúmulo (o militar fica na principal) */ acumulo?: true }[];
   /** 6.192: os acúmulos das funções padrão que a gravação põe (nas alocações novas e nas que a pré-escala já tinha posto na vaga principal) */
   acumulos: number;
-  /** 6.182: os dias em que o adjunto padrão não está disponível e o próximo mais antigo da equipe o substitui, um texto por trecho de dias */
-  adjuntoTrocado: string[];
   avisos: string[];
 };

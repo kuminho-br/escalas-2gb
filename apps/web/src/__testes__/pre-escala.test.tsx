@@ -12,7 +12,7 @@ const ESCALA: EscalaDoMes = { escalaId: 'e1', unidadeId: 'u-1sb', nome: 'Ordiná
 const EQUIPES = [{ id: 'q1', nome: 'Alfa' }, { id: 'q2', nome: 'Bravo' }, { id: 'q3', nome: 'Charlie' }, { id: 'q4', nome: 'Delta' }];
 const previa = (extra: Partial<PreviaDaPreEscala> = {}): PreviaDaPreEscala => ({
   mes: MES, equipes: EQUIPES, equipeDetectada: { equipeId: 'q2', motivo: '' }, equipeNoMes: null, equipeUsada: { id: 'q2', nome: 'Bravo' }, entramNoTurno: 24, entramNoExpediente: 10,
-  removidosQueNaoVoltam: 0, adjuntos: 0, funcaoDoAdjunto: null, naFuncaoPadrao: 0, acumulos: 0, semFuncao: { total: 0, semPadrao: 0 }, naoCouberam: [], adjuntoTrocado: [], avisos: [], ...extra,
+  removidosQueNaoVoltam: 0, naFuncaoPadrao: 0, acumulos: 0, semFuncao: { total: 0, semPadrao: 0 }, naoCouberam: [], avisos: [], ...extra,
 });
 const ROTA = `/api/escalas/e1/mes/${MES}/pre-escala`;
 
@@ -106,20 +106,6 @@ describe('gerar pré-escala', () => {
     expect(within(d).getByText('Sem o serviço Expediente na unidade: o expediente não foi gerado.')).toBeInTheDocument();
   });
 
-  it('com o adjunto de dia, a prévia diz em quantos dias ele sai, com o nome da função cadastrada (6.163)', async () => {
-    api(previa({ adjuntos: 30, funcaoDoAdjunto: 'Graduado de dia' }));
-    const d = await abrirDialogo();
-    expect(await within(d).findByText('30 dias com o graduado de dia.')).toBeInTheDocument();
-  });
-
-  it('sem a função do adjunto, a linha não aparece: o aviso da API já diz (6.163)', async () => {
-    const SEM = 'Sem a função do adjunto de dia nas Configurações da escala: ninguém foi posto nela.';
-    api(previa({ adjuntos: 0, funcaoDoAdjunto: null, avisos: [SEM] }));
-    const d = await abrirDialogo();
-    expect(await within(d).findByText(SEM)).toBeInTheDocument();
-    expect(within(d).queryByText(/dias? com o/)).toBeNull();
-  });
-
   it('com o Pronto do mês já gravado, a frase diz a equipe do mês (gerar de novo não troca de equipe)', async () => {
     api(previa({ equipeNoMes: { id: 'q1', nome: 'Alfa' }, equipeUsada: { id: 'q1', nome: 'Alfa' } }));
     const d = await abrirDialogo();
@@ -148,7 +134,7 @@ describe('gerar pré-escala', () => {
 
 // 6.182: a prévia com a função padrão
 const COM_PADRAO = (extra: Partial<PreviaDaPreEscala> = {}) =>
-  previa({ entramNoTurno: 248, entramNoExpediente: 40, adjuntos: 16, funcaoDoAdjunto: 'Adjunto de dia', naFuncaoPadrao: 183, semFuncao: { total: 65, semPadrao: 8 }, ...extra });
+  previa({ entramNoTurno: 248, entramNoExpediente: 40, naFuncaoPadrao: 183, semFuncao: { total: 65, semPadrao: 8 }, ...extra });
 
 describe('gerar pré-escala com a função padrão (6.182)', () => {
   it('a conta diz serviços (e não militares), quantos entram na função padrão e quantos sem função, com o botão para a janela', async () => {
@@ -159,8 +145,8 @@ describe('gerar pré-escala com a função padrão (6.182)', () => {
     expect(within(d).getByRole('button', { name: 'Funções padrão' })).toBeInTheDocument();
     expect(within(d).getByText(/cada um na sua função padrão/)).toBeInTheDocument();
     expect(within(d).queryByText(/militares no turno/)).toBeNull();
-    // o adjunto de dia continua contando (6.163)
-    expect(within(d).getByText('16 dias com o adjunto de dia.')).toBeInTheDocument();
+    // 6.312: a conta não fala mais de dias com o adjunto de dia
+    expect(within(d).queryByText(/dias? com o/)).toBeNull();
   });
 
   it('sem ninguém sem padrão, a conta não fala de "deles de quem está sem padrão"', async () => {
@@ -170,35 +156,29 @@ describe('gerar pré-escala com a função padrão (6.182)', () => {
     expect(within(d).queryByText(/deles de quem/)).toBeNull();
   });
 
-  it('o quadro âmbar traz um item por motivo, com a primeira frase em negrito e os serviços; o "Adjunto trocado" lista os trechos', async () => {
+  it('o quadro âmbar traz um item por motivo, com a primeira frase em negrito e os serviços', async () => {
     api(COM_PADRAO({
       naoCouberam: [
         { motivo: 'sem_o_turno', texto: 'O Salvamento não tem o turno B. Cb LUIZ FERNANDO, Sd GALVÃO e Sd SIQUEIRA entram sem função nesse turno.', servicos: 24 },
         { motivo: 'cnh', texto: 'Sem a CNH. Cb DANTAS está como Motorista do Resgate, que pede CNH C, e no cadastro tem B.', servicos: 16 },
       ],
-      adjuntoTrocado: ['Dias 18 a 22: o 1º Sgt PRADO, adjunto padrão da DELTA, está afastado (Dispensa médica). O adjunto é o 2º Sgt FALCÃO.'],
     }));
     const d = await abrirDialogo();
     const quadro = await within(d).findByRole('status', { name: /Entram sem função, por estes motivos/ });
     const itens = within(quadro).getAllByRole('listitem');
-    expect(itens).toHaveLength(3);
+    expect(itens).toHaveLength(2);
     expect(within(itens[0]!).getByText('O Salvamento não tem o turno B.').tagName).toBe('B');
     expect(itens[0]).toHaveTextContent('Cb LUIZ FERNANDO, Sd GALVÃO e Sd SIQUEIRA entram sem função nesse turno. (24 serviços)');
     expect(within(itens[1]!).getByText('Sem a CNH.').tagName).toBe('B');
     expect(itens[1]).toHaveTextContent('(16 serviços)');
-    expect(within(quadro).getByRole('heading', { name: 'Adjunto trocado' })).toBeInTheDocument();
-    // o trecho do adjunto trocado é texto simples (só os motivos têm o título em negrito)
-    expect(within(itens[2]!).queryByRole('strong')).toBeNull();
-    expect(itens[2]!.querySelector('b')).toBeNull();
-    expect(itens[2]).toHaveTextContent('Dias 18 a 22: o 1º Sgt PRADO, adjunto padrão da DELTA, está afastado (Dispensa médica). O adjunto é o 2º Sgt FALCÃO.');
+    expect(within(quadro).queryByRole('heading', { name: 'Adjunto trocado' })).toBeNull();
   });
 
-  it('sem motivos nem adjunto trocado, o quadro não aparece', async () => {
+  it('sem motivos, o quadro não aparece', async () => {
     api(COM_PADRAO());
     const d = await abrirDialogo();
     await within(d).findByText('Entram 248 serviços no turno do Pronto e 40 no expediente.');
     expect(within(d).queryByText('Entram sem função, por estes motivos')).toBeNull();
-    expect(within(d).queryByText('Adjunto trocado')).toBeNull();
   });
 
   it('o botão "Funções padrão" da conta fecha a prévia e abre a janela das funções padrão', async () => {

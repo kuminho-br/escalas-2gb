@@ -370,16 +370,6 @@ describe('grade geral: adicionar serviço neste dia', () => {
     }));
   });
 
-  it('a resposta com o aviso do adjunto de dia (6.163) mostra a frase no aviso de atenção', async () => {
-    const FRASE = 'SD CABO é mais antigo que o graduado de dia (SD ROCHA).';
-    const { p } = await abrirAdicionar(COM_ABAS, { [POST_VARIAS]: { ...CRIADAS, corpo: { ...CRIADAS.corpo, aviso: FRASE } } });
-    await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-b');
-    await userEvent.click(escalar(p));
-    // a confirmação e o aviso de atenção saem juntos, no mesmo aviso (o aviso do sistema é um só por vez)
-    const aviso = (await screen.findByText(new RegExp(`1 serviço lançado\\. ${FRASE.replace(/[().]/g, '\\$&')}`))).closest('[role="status"]');
-    expect(aviso).toHaveAttribute('data-tom', 'atencao');
-  });
-
   it('o serviço sem escala vai no mesmo pedido, sem escala (6.106)', async () => {
     const sobreaviso = opcao({ escalaId: null, escala: 'Sem escala', semEscala: true, inicio: '21:00', fim: '23:00', servicos: [{ servicoId: 's-sobre', turnoId: 't-sobre', nome: 'Sobreaviso', letra: 'A', semVoluntariado: false }] });
     const { f, p } = await abrirAdicionar({ ...PAINEL, opcoes: [sobreaviso] }, { [POST_VARIAS]: CRIADAS });
