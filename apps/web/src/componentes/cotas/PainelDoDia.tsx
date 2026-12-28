@@ -9,6 +9,9 @@ import { diaDaSemanaPorExtenso } from '@/lib/meses';
 import { cn } from '@/lib/utils';
 import type { DiaDoRascunho } from '@/componentes/cotas/useRascunhoDosDias';
 
+/** As teclas que o campo Máximo não deixa entrar: o que faz um número deixar de ser inteiro (a vírgula e o ponto, o expoente e os sinais). */
+const NAO_E_INTEIRO = new Set([',', '.', 'e', 'E', '+', '-']);
+
 /**
  * O painel do dia (6.297): a reserva do dia com o menos e o mais, o máximo e a caixa "Sem cota neste dia". No computador fica ao lado do calendário (ou embaixo, na tela média); no celular
  * sobe de baixo como folha (`folha`). Quem só consulta lê o que está gravado. Com a caixa marcada, a reserva e o máximo se desligam. `falta` é quanto a soma das reservas ainda pode subir até a cota.
@@ -64,12 +67,23 @@ export function PainelDoDia({ data, dia, falta, feriado, soLeitura, folha, recus
               type="number"
               min={Math.max(1, meta)}
               max={10000}
+              step={1}
+              inputMode="numeric"
               className="w-28"
               placeholder="sem limite"
               aria-label={`Máximo do dia ${n}`}
               disabled={semCota || meta === 0}
               value={dia?.maximo ?? ''}
-              onChange={(e) => aoMudarMaximo(e.target.value)}
+              // 6.315 (item 86): só inteiros. A vírgula, o ponto e os sinais não entram ao digitar; colar só vale se for um inteiro; e o que chegar por outro caminho (a troca do valor sem a tecla) com decimal é recusado
+              onKeyDown={(e) => {
+                if (NAO_E_INTEIRO.has(e.key)) e.preventDefault();
+              }}
+              onPaste={(e) => {
+                if (!/^\d+$/.test(e.clipboardData.getData('text').trim())) e.preventDefault();
+              }}
+              onChange={(e) => {
+                if (/^\d*$/.test(e.target.value)) aoMudarMaximo(e.target.value);
+              }}
               onBlur={aoSairDoMaximo}
             />
           </div>
