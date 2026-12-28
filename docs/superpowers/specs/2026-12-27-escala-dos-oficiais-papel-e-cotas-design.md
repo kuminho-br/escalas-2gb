@@ -21,7 +21,7 @@ No cadastro da escala dos oficiais, cada serviço tem um papel:
 | Papel | Quantos | Hoje | O que faz na conta |
 |---|---|---|---|
 | **Serviço do saldo** | exatamente um | o Saldo | Os lugares que sobram vão para ele, rateados entre os oficiais (RN-127). |
-| **Serviço lançado antes** | um ou mais | o JES oficiais | É lançado à mão, primeiro. Cada lançamento tira um lugar do mês, e o serviço gasta a cota ligada a ele (2.2). |
+| **Serviço lançado antes** | um ou mais | o JES Oficiais | É lançado à mão, primeiro. Cada lançamento tira um lugar do mês, e o serviço gasta a cota ligada a ele (2.2). |
 
 - **Estrutura** **(proposta)**: o papel é uma coluna nova no vínculo entre a escala e o serviço (`escala_servico.papel`), que só a escala com distribuição "rodada de cotas" usa. O mesmo serviço pode ter papéis diferentes em escalas diferentes. Nas outras escalas, a coluna fica vazia.
 - Nem o nome nem a ordem do serviço decidem mais nada. A troca pelo "primeiro PJES" da 6.307.1 não entra.
@@ -29,10 +29,10 @@ No cadastro da escala dos oficiais, cada serviço tem um papel:
 ### 2.2 As cotas que a escala dos oficiais gasta
 
 - **A cota de JES dos oficiais é outra cota.** Ela é cadastrada na tela Cotas como qualquer outra, sem marca nenhuma.
-- **Nomes não se repetem** (regra da herança). A cota pertence a um serviço, e o serviço já tem o nome "JES". Por isso, a cota dos oficiais é a de outro serviço, o **"JES oficiais"**: criado a partir do JES ("criar a partir de"), com o mesmo tipo PJES e os mesmos turnos, e com a cota dele.
+- **Nomes não se repetem** (regra da herança). A cota pertence a um serviço, e o serviço já tem o nome "JES". Por isso, a cota dos oficiais é a de outro serviço, o **"JES Oficiais"**: criado a partir do JES ("criar a partir de"), com o mesmo tipo PJES e os mesmos turnos, e com a cota dele.
 - **A ligação.** Na tela da escala dos oficiais, diz-se quais cotas a escala usa para deduzir os serviços antes de calcular os saldos. No modelo, a ligação já sai do 2.1: os serviços lançados antes gastam a cota deles, mês a mês, pela conta de sempre (RN-114 e RN-143). Só a escala dos oficiais faz essa ligação.
-- O JES das praças continua gastando a cota do JES. Os lançamentos dos oficiais no JES oficiais não tocam nessa cota.
-- **Débito técnico aceito pelo usuário:** o ideal seria a cota ter nome próprio, para um serviço ter mais de uma cota no mês (a cota "JES" e a cota "JES oficiais", do mesmo serviço JES). Ficou para depois, porque mexe na conta da cota restante, na sobra e na pergunta "que cota este lançamento gasta". A Grade e o PDF mostram "JES oficiais", e não "JES".
+- O JES das praças continua gastando a cota do JES. Os lançamentos dos oficiais no JES Oficiais não tocam nessa cota.
+- **Débito técnico aceito pelo usuário:** o ideal seria a cota ter nome próprio, para um serviço ter mais de uma cota no mês (a cota "JES" e a cota "JES Oficiais", do mesmo serviço JES). Ficou para depois, porque mexe na conta da cota restante, na sobra e na pergunta "que cota este lançamento gasta". A Grade e o PDF mostram "JES Oficiais", e não "JES".
 
 ### 2.3 A conta do mês (sem mudança)
 
@@ -74,13 +74,16 @@ Os estados do mês (rascunho, prévia, publicada, retificada), as alocações, o
 
 ## 3. Migração
 
-- **O papel dos serviços.** Em cada escala dos oficiais, o serviço de nome "JES" vira "lançado antes" e o outro vira "serviço do saldo", como o código já decide hoje. Uma escala que não tem exatamente um "JES" e um outro serviço vai para a lista de revisão do usuário, sem palpite. A BACK-END vai conferir no banco real se esse caso já existe.
-- **A cota.**
-  - Cria-se o serviço "JES oficiais" a partir do JES, na unidade de cada escala dos oficiais, e ele passa a ser o serviço lançado antes.
-  - Os JES lançados pelos oficiais nos meses abertos passam para o JES oficiais.
-  - A cota de JES desses meses fica com as praças. A cota do JES oficiais começa vazia, e o usuário a cadastra na tela Cotas.
-  - Os meses publicados não mudam. Os PDFs guardados são cópias.
-  - **(proposta)** Quais meses contam como "abertos", e se dezembro de 2026 entra, o usuário decide na revisão.
+Hoje só a DInter/1 tem escala dos oficiais (informação do usuário, 27/12).
+
+- **O papel dos serviços.** Na escala dos oficiais da DInter/1, o serviço "JES" vira o JES Oficiais (abaixo), "lançado antes", e o outro vira "serviço do saldo", como o código já decide hoje.
+- **A cota** (decisão do usuário):
+  - Cria-se o serviço "JES Oficiais" a partir do JES, na DInter/1, e ele passa a ser o serviço lançado antes da escala dos oficiais.
+  - **Meses que migram:** dezembro de 2026 e janeiro de 2027.
+  - **As cotas dos oficiais passam para o JES Oficiais exatamente como estão:** 6 JES em dezembro de 2026 e 12 JES em janeiro de 2027.
+  - Os JES lançados pelos oficiais nesses meses passam para o JES Oficiais.
+  - A cota do JES das praças não é tocada.
+  - Os meses publicados antes de dezembro não mudam. Os PDFs guardados são cópias.
 - **Os oficiais externos.** Não há dado a migrar: o vínculo é novo.
 - **Quem é oficial.** A regra única só muda o resultado para quem está num quadro que não é QOC, QOA nem QBMG. O levantamento lista esses militares antes de a regra entrar.
 
