@@ -11,6 +11,7 @@ import { GerarPdf } from '@/componentes/documento/GerarPdf';
 import { EstadoDaEscala } from '@/componentes/escala-do-mes/EstadoDaEscala';
 import { EscalaDoMes } from '@/componentes/oficiais/EscalaDoMes';
 import { MemorialDeCalculo } from '@/componentes/oficiais/MemorialDeCalculo';
+import { OficiaisDeOutrasUnidades } from '@/componentes/oficiais/OficiaisDeOutrasUnidades';
 import { BotaoDasRegras } from '@/componentes/oficiais/RegrasDosOficiais';
 import { PainelDeSaldo } from '@/componentes/oficiais/PainelDeSaldo';
 import { Selecao } from '@/componentes/Selecao';
@@ -119,6 +120,7 @@ function Oficiais() {
             </div>
           )}
           {e?.escala && doEstado.error && <p role="alert" className="text-alerta">{mensagemDe(doEstado.error)}</p>}
+          {e?.escala && !eu.soConsulta && <OficiaisDeOutrasUnidades key={e.escala.id} unidadeId={unidadeId} escalaId={e.escala.id} />}
           {e?.escala && <EscalaDoMes key={`${unidadeId}|${e.escala.id}|${mes}`} unidadeId={unidadeId} escala={e} aoVer={irPara} aoGravar={setGravando} />}
         </TabsContent>
         <TabsContent value="memorial">

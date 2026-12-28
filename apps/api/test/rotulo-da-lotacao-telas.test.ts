@@ -137,7 +137,7 @@ describe('o rótulo da 6.92 nas listas', () => {
   });
 
   it('a escala dos oficiais (o saldo também): a lotação do oficial é o rótulo', async () => {
-    const elegiveis = await elegiveisDoMes(api.banco, api.ids.gb, mes);
+    const elegiveis = await elegiveisDoMes(api.banco, api.ids.gb, mes, null);
     expect(elegiveis.find((p) => p.militarId === m.E)?.lotacao).toBe('8ª SB / 2º GB');
     const r = await api.pedir('admin', 'GET', `/api/unidades/${api.ids.gb}/oficiais/${mes}`);
     expect(r.status, await r.clone().text()).toBe(200);

@@ -69,9 +69,9 @@ describe('o quadro por período', () => {
   });
 
   it('entra na escala dos oficiais só com os dias a partir do 15, e num mês anterior à mudança não participa', async () => {
-    const p = (await elegiveisDoMes(api.banco, api.ids.gb, MES)).find((x) => x.nomeGuerra === 'MUDOU');
+    const p = (await elegiveisDoMes(api.banco, api.ids.gb, MES, null)).find((x) => x.nomeGuerra === 'MUDOU');
     expect(p).toMatchObject({ quadro: 'QOA', dias: 17 });
-    expect((await elegiveisDoMes(api.banco, api.ids.gb, '2026-11')).some((x) => x.nomeGuerra === 'MUDOU')).toBe(false);
+    expect((await elegiveisDoMes(api.banco, api.ids.gb, '2026-11', null)).some((x) => x.nomeGuerra === 'MUDOU')).toBe(false);
   });
 });
 

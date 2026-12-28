@@ -5,6 +5,7 @@ import { diasPresentes } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife } from '../datas.ts';
+import { QUADROS_DE_OFICIAL_EM_SQL } from '../escala/quadros-da-escala.ts';
 
 export interface AfastamentoDoMes {
   inicio: string;
@@ -52,23 +53,48 @@ export async function afastamentosDoMes(c: Consulta, ids: string[], mes: string)
   return mapa;
 }
 
+type Rastreio = { militar_id: string; desde: string; ate: string | null; unidade_id: string; sigla: string; quadro: 'QOC' | 'QOA' };
+
 /**
- * Os elegíveis do mês (AAAA-MM), sem ordem definida: quem ordena é `ordemDeEscolha`. É elegível quem tem, na unidade ou abaixo dela, período
- * com quadro QOC ou QOA e situação que deixa escalar; só os dias desses períodos contam (o quadro e a situação valem por período).
+ * Os períodos de quadro QOC ou QOA, com situação que deixa escalar, que tocam o mês: os lotados na unidade ou abaixo dela (`unidadeId`) ou, para os oficiais trazidos de fora, de qualquer unidade (`militarIds`).
  */
-export async function elegiveisDoMes(c: Consulta, unidadeId: string, mes: string): Promise<Participante[]> {
-  const { inicio, fim } = limitesDoMes(mes);
-  const { rows: rastreios } = await c.query<{ militar_id: string; desde: string; ate: string | null; unidade_id: string; sigla: string; quadro: 'QOC' | 'QOA' }>(
+async function rastreiosDosOficiais(c: Consulta, inicio: string, fim: string, alvo: { unidadeId: string } | { militarIds: string[] }): Promise<Rastreio[]> {
+  const daUnidade = 'unidadeId' in alvo;
+  const { rows } = await c.query<Rastreio>(
     `select r.militar_id, to_char(r.desde, 'YYYY-MM-DD') as desde, to_char(r.ate, 'YYYY-MM-DD') as ate, un.id as unidade_id, un.sigla, q.sigla as quadro
        from rastreio r
        join unidade un on un.id = r.unidade_id
-       join unidade alvo on alvo.id = $1
-       join quadro q on q.id = r.quadro_id and q.sigla in ('QOC', 'QOA')
+       ${daUnidade ? 'join unidade alvo on alvo.id = $3' : ''}
+       join quadro q on q.id = r.quadro_id and q.sigla in (${QUADROS_DE_OFICIAL_EM_SQL})
        join situacao_militar sm on sm.id = r.situacao_id and sm.escalavel
-      where un.caminho <@ alvo.caminho and r.desde <= $3::date and (r.ate is null or r.ate >= $2::date)
+      where ${daUnidade ? 'un.caminho <@ alvo.caminho' : 'r.militar_id = any($3::uuid[])'} and r.desde <= $2::date and (r.ate is null or r.ate >= $1::date)
       order by r.desde`,
-    [unidadeId, inicio, fim],
+    [inicio, fim, daUnidade ? alvo.unidadeId : alvo.militarIds],
   );
+  return rows;
+}
+
+/**
+ * Os elegíveis do mês (AAAA-MM), sem ordem definida: quem ordena é `ordemDeEscolha`. É elegível quem tem, na unidade ou abaixo dela, período com quadro QOC ou QOA e situação que deixa escalar;
+ * só os dias desses períodos contam (o quadro e a situação valem por período). Mais, 6.313.2: os oficiais de outras unidades que o gestor trouxe para a escala (`escalaId`, `oficiais_externo`) com vínculo que
+ * toca o mês; a presença deles são os dias do vínculo dentro do mês (junto com os dias de lotação na unidade, se virarem da casa no meio do mês: cada dia conta uma vez só). `escalaId` null: só os da casa.
+ */
+export async function elegiveisDoMes(c: Consulta, unidadeId: string, mes: string, escalaId: string | null): Promise<Participante[]> {
+  const { inicio, fim } = limitesDoMes(mes);
+  const dacasa = await rastreiosDosOficiais(c, inicio, fim, { unidadeId });
+  const vinculos = escalaId
+    ? (
+        await c.query<{ militar_id: string; desde: string; ate: string | null }>(
+          `select militar_id, to_char(desde, 'YYYY-MM-DD') as desde, to_char(ate, 'YYYY-MM-DD') as ate from oficiais_externo
+            where escala_id = $1 and desde <= $3::date and (ate is null or ate >= $2::date)`,
+          [escalaId, inicio, fim],
+        )
+      ).rows
+    : [];
+  // o oficial trazido só entra se ainda é oficial em algum dia do mês (a regra única, o QOC ou o QOA)
+  const deFora = vinculos.length ? await rastreiosDosOficiais(c, inicio, fim, { militarIds: [...new Set(vinculos.map((v) => v.militar_id))] }) : [];
+  const trazidos = new Set(deFora.map((r) => r.militar_id));
+  const rastreios = [...dacasa, ...deFora.filter((r) => !dacasa.some((d) => d.militar_id === r.militar_id && d.desde === r.desde && d.unidade_id === r.unidade_id))].sort((a, b) => a.desde.localeCompare(b.desde));
   if (rastreios.length === 0) return [];
   const ids = [...new Set(rastreios.map((r) => r.militar_id))];
   const { rows: militares } = await c.query<{ id: string; matricula: string; posto: string; posto_ordem: number; nome_guerra: string; antiguidade: number | null; voluntario_pjes: boolean }>(
@@ -82,6 +108,8 @@ export async function elegiveisDoMes(c: Consulta, unidadeId: string, mes: string
   return militares.map((m) => {
     const periodos = rastreios.filter((r) => r.militar_id === m.id);
     const afastamentos = afast.get(m.id) ?? [];
+    // a presença: os períodos de lotação na unidade e os do vínculo (só de quem ele ainda traz); um dia nos dois conta uma vez
+    const presenca = [...dacasa.filter((r) => r.militar_id === m.id), ...(trazidos.has(m.id) ? vinculos.filter((v) => v.militar_id === m.id) : [])];
     return {
       militarId: m.id,
       matricula: m.matricula,
@@ -93,7 +121,7 @@ export async function elegiveisDoMes(c: Consulta, unidadeId: string, mes: string
       quadro: periodos.at(-1)!.quadro,
       lotacao: rotulos.get(periodos.at(-1)!.unidade_id) ?? periodos.at(-1)!.sigla,
       afastamentos,
-      dias: diasPresentes(mes, periodos.map((p) => ({ desde: p.desde, ate: p.ate })), afastamentos),
+      dias: diasPresentes(mes, presenca.map((p) => ({ desde: p.desde, ate: p.ate })), afastamentos),
     };
   });
 }
