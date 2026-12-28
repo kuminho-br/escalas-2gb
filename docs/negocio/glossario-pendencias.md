@@ -13,7 +13,7 @@ Perguntas para levar aos escalantes. Ao responder, a resposta vai para o termo, 
 | G4 | Afastamento | Os tipos do normativo (licenças, LTS, RTS; RN-52) entram todos no catálogo? Hoje todo afastamento tira o militar de qualquer serviço; vale assim para todos os tipos? | P10 |
 | G5 | Feriado | Os pontos facultativos (Carnaval, Corpus Christi) contam como feriado para o expediente do ADM? | P13 |
 | G6 | Modelo de guarnição | A sigla é ABT ou ABTS? O que significam ABT, AR, ACO e UT? | P7 |
-| G7 | Saldo | O "Adm hipotecado" do normativo (RN-69, RN-71) é o mesmo que o Saldo do ADM? | P21 |
+| G7 | Saldo | O "Adm hipotecado" do normativo (RN-69) é o mesmo que o Saldo do ADM? | P21 |
 | G8 | Modelo de guarnição | INCÊNDIO, PRÉ-HOSPITALAR e SALVAMENTO, blocos do documento oficial, são modelos de guarnição ou outra coisa? O usuário citou de passagem (14/11/2026) as guarnições aquartelado, incêndio, APH e salvamento. | P25 |
 | G9 | Serviço | O serviço tem um "rótulo de impressão", herdeiro da coluna ORIGEM do protótipo (o rótulo depois da função no documento: "MOTORISTA - PJES"). Ele continua com esse uso no documento da fase 8? E o nome "origem" fica só para a origem da cota? | P26 |
 

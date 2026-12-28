@@ -2,7 +2,7 @@
 import { type ContaDasCotas, type EscalaDosOficiais } from 'contratos';
 import { calcularCotas, diasDoMes, ordemDeEscolha } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { lancamentosDoMes, lerEscala, linhaDoMes, servicosDaRodada, turnosDoServico, type LinhaDoMes } from './leitura.ts';
+import { ehLancadoAntes, lancamentosDoMes, lerEscala, linhaDoMes, servicosDaRodada, turnosDoServico, type LinhaDoMes } from './leitura.ts';
 import { afastamentosDoMes, elegiveisDoMes, postoCurto } from './participantes.ts';
 
 export const MSG_SEM_SALDO = 'A escala precisa de um serviço de Saldo, com turnos, para abrir o mês.';
@@ -20,14 +20,14 @@ export interface Rodada {
   mes: string;
 }
 
-/** Os lugares do mês para a rodada: um por dia e por letra do serviço de Saldo, menos os que os JES já tomaram. */
+/** Os lugares do mês para a rodada: um por dia e por letra do serviço de Saldo (sempre 1 oficial por turno), menos os que os serviços lançados antes já tomaram (RN-127). */
 export async function lugaresDeSaldo(tx: Consulta, r: Rodada): Promise<number> {
   const servicos = await servicosDaRodada(tx, r.escalaId);
   if (!servicos.saldo) throw new Recusa(409, MSG_SEM_SALDO);
   const letras = await turnosDoServico(tx, servicos.saldo.id);
   if (letras.length === 0) throw new Recusa(409, MSG_SEM_SALDO);
-  const jes = (await lancamentosDoMes(tx, r.escalaId, r.mes)).filter((l) => l.servicoId === servicos.jes?.id).length;
-  return Math.max(0, letras.length * diasDoMes(r.mes).length - jes);
+  const lancadosAntes = (await lancamentosDoMes(tx, r.escalaId, r.mes)).filter((l) => ehLancadoAntes(l, servicos)).length;
+  return Math.max(0, letras.length * diasDoMes(r.mes).length - lancadosAntes);
 }
 
 export async function gravarCotas(tx: Consulta, mesId: string, cotas: ReturnType<typeof calcularCotas>): Promise<void> {

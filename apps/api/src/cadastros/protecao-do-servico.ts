@@ -12,8 +12,8 @@ export const fraseDaEscalaDosOficiais = (nome: string, escala: string): string =
   `O serviço "${nome}" está na escala dos oficiais "${escala}". Tire-o dessa escala antes de desativá-lo ou de mudar o tipo.`;
 
 /**
- * Trava provisória (decisão do usuário de 27/12/2026): o nome da primeira escala dos oficiais (`rodada_de_cotas`) em que o serviço está, ou nulo. A escala acha o JES e o Saldo da rodada pelo tipo e pela
- * ordem; vale até a ligação explícita da escala ao serviço (DOMÍNIO) e uma entrega que a troque.
+ * Trava provisória (decisão do usuário de 27/12/2026): o nome da primeira escala dos oficiais (`rodada_de_cotas`) em que o serviço está, ou nulo. Desde a 6.313.1 a escala acha o serviço do saldo e os lançados antes pelo
+ * papel gravado no cadastro dela (`escala_servico.papel`), e não pelo nome nem pela ordem; a trava segue valendo, para o papel não ficar sem serviço, até uma entrega que a troque.
  */
 export async function escalaDosOficiaisDoServico(c: Consulta, servicoId: string): Promise<string | null> {
   const linha = (

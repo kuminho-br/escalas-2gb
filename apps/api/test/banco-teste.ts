@@ -52,6 +52,33 @@ create trigger cenario_servico_depois after insert on servico for each row execu
 export const semearOCenarioAntigo = (c: Consulta) => c.exec(CENARIO_ANTIGO);
 export const desligarOCenarioAntigo = (c: Consulta) => c.exec('alter table servico disable trigger cenario_servico_antes; alter table servico disable trigger cenario_servico_depois');
 
+/**
+ * 6.313.1: o papel do serviço na escala dos oficiais (`escala_servico.papel`: saldo ou lancado_antes). A 0134 preencheu as escalas de rodada que já existiam pela regra de antes (o serviço de nome JES é lançado
+ * antes, o primeiro dos outros é o saldo) e a API grava o papel que o usuário escolhe; mas os cenários dos testes ainda ligam o serviço à escala direto no SQL, sem papel. Esta regra DE TESTE (nunca vai ao banco real)
+ * dá o papel pela regra de antes quando a escala é de rodada de cotas e o papel vem nulo. Quem diz o papel (os testes da 6.313.1) o diz, e a regra não mexe.
+ */
+const PAPEL_NA_RODADA = `
+create or replace function cenario_papel_na_rodada() returns trigger language plpgsql as $$
+declare
+  jes boolean;
+begin
+  if new.papel is not null then return new; end if;
+  if not exists (select 1 from escala where id = new.escala_id and distribuicao = 'rodada_de_cotas') then return new; end if;
+  select translate(lower(btrim(nome)), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc') = 'jes' into jes from servico where id = new.servico_id;
+  if jes then
+    new.papel := 'lancado_antes';
+  elsif exists (select 1 from escala_servico where escala_id = new.escala_id and papel = 'saldo') then
+    new.papel := 'lancado_antes';
+  else
+    new.papel := 'saldo';
+  end if;
+  return new;
+end $$;
+drop trigger if exists cenario_papel_na_rodada on escala_servico;
+create trigger cenario_papel_na_rodada before insert on escala_servico for each row execute function cenario_papel_na_rodada();`;
+export const semearOPapelNaRodada = (c: Consulta) => c.exec(PAPEL_NA_RODADA);
+export const desligarOPapelNaRodada = (c: Consulta) => c.exec('alter table escala_servico disable trigger cenario_papel_na_rodada');
+
 /** Banco novo em memória, com todas as migrações aplicadas no real (sem o espelho, que dobraria o tempo de cada banco; os testes do espelho o pedem à parte). */
 export async function bancoDeTeste(): Promise<Banco> {
   const banco = await bancoPglite();
@@ -59,6 +86,7 @@ export async function bancoDeTeste(): Promise<Banco> {
   await publicarOsModulosDosTestes(banco);
   await desligarNomeUnicoNaLinha(banco);
   await semearOCenarioAntigo(banco);
+  await semearOPapelNaRodada(banco);
   return banco;
 }
 

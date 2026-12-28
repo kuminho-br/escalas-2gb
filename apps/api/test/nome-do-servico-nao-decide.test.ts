@@ -29,6 +29,9 @@ const PERMITIDAS: Permitida[] = [
   { ultimo: /^(estado|resolvivel)$/, porque: 'o estado de uma consulta e o que resolve um erro da API, e não um serviço' },
   { ultimo: /^value$/, porque: 'o valor de uma opção de tela (a jornada, a aba)' },
   { arquivo: /contratos[\\/]src[\\/]oficiais\.ts$/, ultimo: /^ServicoDaRodada$/, porque: 'o tipo TypeScript da chave jes|saldo do lugar da escala dos oficiais, e não o nome de um serviço' },
+  { arquivo: /(oficiais[\\/]leitura|heranca[\\/]oficiais-jes-proprio)\.ts$/, ultimo: /^papel$/, porque: 'o papel do serviço na escala dos oficiais (6.313.1: saldo ou lancado_antes, gravado no cadastro da escala), e não o nome do serviço' },
+  { arquivo: /contratos[\\/]src[\\/]oficiais\.ts$/, ultimo: /^PapelNaRodada$/, porque: 'o tipo TypeScript do papel do serviço na escala dos oficiais (saldo ou lancado_antes), e não o nome de um serviço' },
+  { arquivo: /componentes[\\/]oficiais[\\/]EscalaDoMes\.tsx$/, ultimo: /^qual$/, porque: 'o lugar da escala dos oficiais (jes ou saldo) que o clique lança, e não o nome do serviço' },
   { arquivo: /(oficiais[\\/]rotas\.ts|componentes[\\/]oficiais[\\/])/, ultimo: /^(servico|s)$/, porque: 'o lugar da escala dos oficiais (jes ou saldo) é a chave do pedido e da tela, e não o nome do serviço: a trava provisória (6.307.3) e a ligação explícita da escala ao serviço (DOMÍNIO) tratam dele' },
 ];
 

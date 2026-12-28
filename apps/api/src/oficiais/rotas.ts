@@ -15,7 +15,7 @@ import { choqueDoLancamento } from '../escala/choque-do-lancamento.ts';
 import { comPassado, justificativaDoCorpo, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
 import { congelarPublicadaAntes, faltaCongelar } from './publicacao.ts';
 import { contaDoMes, cotasDosMembros, cotasIguais, gravarCotas, lugaresDeSaldo, MSG_SEM_SALDO, Recusa, refazerDosMembros, registrarMemorial, rotuloDoMilitar, type Rodada } from './cotas.ts';
-import { escolherEscala, lancamentosDoMes, lerEscala, lerSaldo, linhaDoMes, servicosDaRodada, turnosDoServico, type LinhaDoMes } from './leitura.ts';
+import { ehLancadoAntes, escolherEscala, lancamentosDoMes, lerEscala, lerSaldo, linhaDoMes, servicosDaRodada, turnosDoServico, type LinhaDoMes } from './leitura.ts';
 import { afastamentosDoMes, copiarMarcasDoMesAnterior, elegiveisDoMes, limitesDoMes, marcasDoMes, postoCurto } from './participantes.ts';
 
 type Ctx = Context<AmbienteApi>;
@@ -26,6 +26,8 @@ const MSG_NAO_ABERTO = 'Abra o mês para lançar.';
 const MSG_SEM_ESCALA = 'A unidade ainda não tem uma escala com rodada de cotas. Cadastre uma em Escalas.';
 const MSG_ESCALA_INVALIDA = 'Escolha uma escala da unidade com rodada de cotas.';
 const MSG_SEM_JES = 'Esta escala não tem o serviço JES.';
+const MSG_ESCOLHA_O_LANCADO_ANTES = 'Escolha qual serviço lançado antes.';
+const MSG_NAO_E_LANCADO_ANTES = 'Este serviço não é lançado antes nesta escala.';
 const MSG_FORA_DA_ESCALA = 'Este oficial não está na escala deste mês.';
 const MSG_SEM_PARTICIPANTES = 'Marque quem participa da rodada antes de abrir o mês.';
 const MSG_NAO_ELEGIVEL = 'Este oficial não é elegível neste mês.';
@@ -62,19 +64,19 @@ async function refazerCotas(tx: Consulta, r: Rodada, quem: { usuarioId: string; 
   await gravarCotas(tx, linha.id, cotas);
 
   // quem saiu da rodada (desmarcado, desativado, outro quadro, outra unidade) não pode ficar com lugares de Saldo: o devido dos outros contaria lugares sem dono de saldo
-  const jesId = (await servicosDaRodada(tx, r.escalaId)).jes?.id ?? null;
+  const antesIds = (await servicosDaRodada(tx, r.escalaId)).lancadosAntes.map((s) => s.id);
   const ficam = cotas.map((x) => x.militarId);
   const { inicio, fim } = limitesDoMes(r.mes);
   const { rows: soltos } = await tx.query<{ n: number; posto: string; nome_guerra: string }>(
     `select count(*)::int as n, p.sigla as posto, m.nome_guerra
        from alocacao a join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
-      where a.escala_id = $1 and a.data between $2::date and $3::date and a.origem = 'distribuicao' and a.servico_id is distinct from $4::uuid and not (a.militar_id = any($5::uuid[]))
+      where a.escala_id = $1 and a.data between $2::date and $3::date and a.origem = 'distribuicao' and not (a.servico_id = any($4::uuid[])) and not (a.militar_id = any($5::uuid[]))
       group by m.id, p.sigla, p.ordem, m.nome_guerra order by p.ordem desc, m.nome_guerra`,
-    [r.escalaId, inicio, fim, jesId, ficam],
+    [r.escalaId, inicio, fim, antesIds, ficam],
   );
   const liberados = soltos.map((x) => `${x.n} ${x.n === 1 ? 'turno' : 'turnos'} de ${postoCurto(x.posto)} ${x.nome_guerra} ${x.n === 1 ? 'ficou' : 'ficaram'} sem ninguém.`);
-  const dosQueSairam = "escala_id = $1 and data between $2::date and $3::date and origem = 'distribuicao' and servico_id is distinct from $4::uuid and not (militar_id = any($5::uuid[]))";
-  const parametros = [r.escalaId, inicio, fim, jesId, ficam];
+  const dosQueSairam = "escala_id = $1 and data between $2::date and $3::date and origem = 'distribuicao' and not (servico_id = any($4::uuid[])) and not (militar_id = any($5::uuid[]))";
+  const parametros = [r.escalaId, inicio, fim, antesIds, ficam];
   const tocados = (await tx.query<{ unidade_id: string; data: string; turno_id: string }>(`select unidade_id, to_char(data, 'YYYY-MM-DD') as data, turno_id from alocacao where ${dosQueSairam}`, parametros)).rows
     .map((x): Tocado => ({ escalaId: r.escalaId, unidadeId: x.unidade_id, data: x.data, turnoId: x.turno_id }));
   await comPassado(tx, quem.usuarioId, tocados, quem.justificativa, () => tx.query(`delete from alocacao where ${dosQueSairam}`, parametros));
@@ -326,7 +328,11 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       if (!linha || !linha.aberto_em) throw new Recusa(409, MSG_NAO_ABERTO);
       if (linha.encerrada_em) throw new Recusa(409, MSG_ENCERRADO);
       const servicos = await servicosDaRodada(tx, rod.escalaId);
-      const alvo = servico === 'jes' ? servicos.jes : servicos.saldo;
+      // os lançados antes são vários: o pedido diz qual (6.313.1); omitido, vale o único
+      const antes = servicos.lancadosAntes;
+      if (servico === 'jes' && !corpo.dados.servicoId && antes.length > 1) throw new Recusa(400, MSG_ESCOLHA_O_LANCADO_ANTES);
+      if (servico === 'jes' && corpo.dados.servicoId && !antes.some((s) => s.id === corpo.dados.servicoId)) throw new Recusa(400, MSG_NAO_E_LANCADO_ANTES);
+      const alvo = servico === 'jes' ? (antes.find((s) => s.id === corpo.dados.servicoId) ?? antes[0] ?? null) : servicos.saldo;
       if (!alvo) throw new Recusa(400, servico === 'jes' ? MSG_SEM_JES : MSG_SEM_SALDO);
       const turno = (await turnosDoServico(tx, alvo.id)).find((t) => t.letra === letra);
       if (!turno) throw new Recusa(400, `O serviço ${alvo.nome} desta escala não tem o turno ${letra}.`);
@@ -357,7 +363,9 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       let foraDaOrdem: string | undefined;
       if (servico === 'saldo' && !atual) foraDaOrdem = await avisoDeOrdem(tx, rod, linha, militarId);
       // todo serviço da escala que não é o JES é Saldo (inclusive o de meses migrados, de outro serviço)
-      if (atual && (atual.servicoId === servicos.jes?.id ? 'jes' : 'saldo') !== servico) throw new Recusa(409, `Este lugar já está tomado por ${servico === 'jes' ? 'Saldo' : 'JES'}.`);
+      const doAtual = atual ? antes.find((s) => s.id === atual.servicoId) : undefined;
+      if (atual && (ehLancadoAntes(atual, servicos) ? 'jes' : 'saldo') !== servico) throw new Recusa(409, `Este lugar já está tomado por ${servico === 'jes' ? 'Saldo' : (doAtual?.nome ?? 'JES')}.`);
+      if (atual && doAtual && doAtual.id !== alvo.id) throw new Recusa(409, `Este lugar já está tomado por ${doAtual.nome}.`);
       // a trava do passado e a retificação (6.141) valem quando o lugar muda: o mesmo nome de novo não pede motivo nem retifica
       const tocados: Tocado[] = !atual || atual.militarId !== militarId ? [...new Set([turno.id, ...(atual ? [atual.turnoId] : [])])].map((turnoId) => ({ escalaId: rod.escalaId, unidadeId: rod.unidadeId, data: dia, turnoId })) : [];
       await comPassado(tx, c.get('usuarioId'), tocados, corpo.dados.justificativa, async () => {
@@ -403,7 +411,7 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       const servicos = await servicosDaRodada(tx, rod.escalaId);
       await comPassado(tx, c.get('usuarioId'), (t) => tocadoDaAlocacao(t, alocacaoId), justificativa, () => tx.query('delete from alocacao where id = $1', [alocacaoId]));
       // tirar um JES devolve o lugar para a rodada: as cotas se refazem, mantendo os lançamentos de quem continua
-      if (doMes.servicoId === servicos.jes?.id && !linha.fechada_em) {
+      if (ehLancadoAntes(doMes, servicos) && !linha.fechada_em) {
         await refazerDosMembros(tx, rod);
         return { motivo: 'Tirou JES' };
       }
@@ -440,10 +448,10 @@ async function avisoDeOrdem(tx: Consulta, rod: Rodada, linha: LinhaDoMes, milita
     `select c.militar_id, c.cota, p.sigla as posto, m.nome_guerra,
             (select count(*)::int from alocacao a join turno t on t.id = a.turno_id
               where a.escala_id = $2 and a.militar_id = c.militar_id and a.data between $3::date and $4::date
-                and a.servico_id is distinct from $5::uuid) as escolhidos
+                and not (a.servico_id = any($5::uuid[]))) as escolhidos
        from oficiais_cota c join militar m on m.id = c.militar_id join posto_grad p on p.id = m.posto_grad_id
       where c.mes_id = $1 order by c.ordem`,
-    [linha.id, rod.escalaId, ...Object.values(limitesDoMes(rod.mes)), (await servicosDaRodada(tx, rod.escalaId)).jes?.id ?? null],
+    [linha.id, rod.escalaId, ...Object.values(limitesDoMes(rod.mes)), (await servicosDaRodada(tx, rod.escalaId)).lancadosAntes.map((s) => s.id)],
   );
   const vez = rows.find((x) => x.escolhidos < x.cota);
   if (!vez || vez.militar_id === militarId) return undefined;

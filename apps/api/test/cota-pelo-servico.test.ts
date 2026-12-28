@@ -3,7 +3,11 @@ import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cotaDoServico, escaladosDosServicos, recusaDaCota } from '../src/cadastros/cota-do-servico.ts';
 import { cotasDoMes } from '../src/cadastros/cotas.ts';
-import { jesDoMes } from '../src/oficiais/leitura.ts';
+import { cotasLancadasAntes } from '../src/oficiais/leitura.ts';
+
+/** A conta da cota de um serviço lançado antes (a conta que a escala dos oficiais mostra), pela chave da cota. */
+const contaDoLancadoAntes = async (banco: Parameters<typeof cotasLancadasAntes>[0], unidade: string, servicoId: string, mes: string) =>
+  (await cotasLancadasAntes(banco, unidade, { saldo: null, lancadosAntes: [{ id: servicoId, nome: 'JES', cor: '#6E56A8' }] }, mes))[0]!;
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { fixarHoje } from './relogio-fixo.ts';
@@ -215,7 +219,7 @@ describe('o JES dos oficiais conta só o que é da unidade', () => {
     await cota(piloto, JAN, jes.raiz, 5);
     await alocar('P1', 'raiz', piloto, `${JAN}-10`);
     await alocar('S1', 'raiz', api.ids.secao, `${JAN}-10`);
-    expect(await jesDoMes(api.banco, piloto, jes.raiz, JAN)).toMatchObject({ cota: 5, usados: 1 });
+    expect(await contaDoLancadoAntes(api.banco, piloto, jes.raiz, JAN)).toMatchObject({ cota: 5, usados: 1 });
   });
 });
 
@@ -233,6 +237,6 @@ describe('cotaDoFixoRenomeado: o JES do CBMPE renomeado continua com a cota (o i
     expect(terceira.status).toBe(409);
     expect((await terceira.json()).erro).toBe('A cota de JES Geral em janeiro de 2027 acabou. Para escalar mais, aumente a cota na tela Cotas.');
     expect((await lista(piloto, JAN))[0]).toMatchObject({ servico: 'JES Geral', distribuidas: 2, disponivel: 2 });
-    expect(await jesDoMes(api.banco, piloto, jes.raiz, JAN)).toMatchObject({ cota: 2, usados: 2 });
+    expect(await contaDoLancadoAntes(api.banco, piloto, jes.raiz, JAN)).toMatchObject({ cota: 2, usados: 2 });
   });
 });

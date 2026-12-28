@@ -24,7 +24,7 @@ describe('o item Oficiais e a rota', () => {
   });
   const SEM_ESCALA: EscalaDosOficiais = {
     mes: MES, etapa: 'nao-aberto', abertaEm: null, fechadaEm: null, encerradaEm: null, escala: { id: 'e-of', nome: 'Oficiais de operações' }, escalas: [{ id: 'e-of', nome: 'Oficiais de operações' }],
-    servicos: { jes: null, saldo: null }, turnosDoServico: [], oficiais: [], vez: null, turnos: [], lugaresDeSaldo: 0, jes: { cota: null, usados: 0, usadaPeloSeguinte: 0 }, diasVermelhos: [], avisos: [],
+    servicos: { saldo: null }, turnosDoServico: [], oficiais: [], vez: null, turnos: [], lugaresDeSaldo: 0, lancadosAntes: [], diasVermelhos: [], avisos: [],
   };
   const rotas = (eu: EuDaApi) => ({
     '/api/eu': { status: 200, corpo: eu },
@@ -110,9 +110,11 @@ const O3 = oficial({ militarId: 'm-3', nomeGuerra: 'CHARLIE', posto: 'CAP', orde
 const escala = (e: Partial<EscalaDosOficiais> = {}): EscalaDosOficiais => ({
   mes: MES, etapa: 'escolhas', abertaEm: '2026-12-28T10:12:00', fechadaEm: null, encerradaEm: null,
   escala: { id: 'e-of', nome: 'Oficiais de operações' }, escalas: [{ id: 'e-of', nome: 'Oficiais de operações' }],
-  servicos: { jes: { id: 's-jes', nome: 'JES' }, saldo: { id: 's-op', nome: 'Saldo' } }, turnosDoServico: TURNOS_DO_SERVICO,
-  oficiais: [O1, O2, O3], vez: 'm-1', turnos: vazios(), lugaresDeSaldo: 62, jes: { cota: 30, usados: 4, usadaPeloSeguinte: 0 }, diasVermelhos: [], avisos: [], ...e,
+  servicos: { saldo: { id: 's-op', nome: 'Saldo' } }, turnosDoServico: TURNOS_DO_SERVICO,
+  oficiais: [O1, O2, O3], vez: 'm-1', turnos: vazios(), lugaresDeSaldo: 62, lancadosAntes: [{ servico: { id: 's-jes', nome: 'JES' }, cota: 30, usados: 4, usadaPeloSeguinte: 0 }], diasVermelhos: [], avisos: [], ...e,
 });
+/** O serviço lançado antes da escala (o JES) com a cota dele no mês. */
+const umLancadoAntes = (cota: number | null, usados: number, usadaPeloSeguinte: number) => [{ servico: { id: 's-jes', nome: 'JES' }, cota, usados, usadaPeloSeguinte }];
 const URL_MES = `/api/unidades/u-gb/oficiais/${MES}`;
 function abrirEscala(e: EscalaDosOficiais, extra: Record<string, { status: number; corpo?: unknown; espera?: Promise<unknown> }> = {}) {
   const f = simularApi({
@@ -147,7 +149,7 @@ describe('a aba Escala do mês', () => {
 
   describe('a escala', () => {
     it('sem serviço de Saldo, pede para cadastrar e deixa "Abrir o mês" desligado', async () => {
-      abrirEscala(escala({ etapa: 'nao-aberto', abertaEm: null, servicos: { jes: null, saldo: null }, turnosDoServico: [], vez: null, turnos: [] }));
+      abrirEscala(escala({ etapa: 'nao-aberto', abertaEm: null, servicos: { saldo: null }, lancadosAntes: [], turnosDoServico: [], vez: null, turnos: [] }));
       expect(await screen.findByText('A escala precisa de um serviço de Saldo, com turnos. Cadastre em Escalas.')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Abrir o mês' })).toBeDisabled();
     });
@@ -164,7 +166,7 @@ describe('a aba Escala do mês', () => {
     });
 
     it('sem nenhuma escala com rodada de cotas, diz como cadastrar e leva a Escalas', async () => {
-      abrirEscala(escala({ escala: null, escalas: [], etapa: 'nao-aberto', abertaEm: null, servicos: { jes: null, saldo: null }, turnosDoServico: [], oficiais: [], vez: null, turnos: [] }));
+      abrirEscala(escala({ escala: null, escalas: [], etapa: 'nao-aberto', abertaEm: null, servicos: { saldo: null }, lancadosAntes: [], turnosDoServico: [], oficiais: [], vez: null, turnos: [] }));
       expect(await screen.findByText(/A unidade ainda não tem uma escala com rodada de cotas\./)).toBeInTheDocument();
       expect(within(screen.getByRole('main')).getByRole('link', { name: 'Escalas' })).toHaveAttribute('href', '/escalas');
     });
@@ -254,7 +256,7 @@ describe('a aba Escala do mês', () => {
     }
 
     it('"Escalar: JES | Saldo" no alto do calendário, com o Saldo escolhido de começo; escolhendo JES, mostra o que resta da cota de JES da unidade', async () => {
-      abrirEscala(escala({ jes: { cota: 30, usados: 4, usadaPeloSeguinte: 0 } }));
+      abrirEscala(escala({ lancadosAntes: umLancadoAntes(30, 4, 0) }));
       const grupo = await screen.findByRole('radiogroup', { name: 'Escalar:' });
       expect(within(grupo).getAllByRole('radio').map((r) => r.textContent)).toEqual(['JES', 'Saldo']);
       expect(servico('Saldo')).toBeChecked();
@@ -265,13 +267,13 @@ describe('a aba Escala do mês', () => {
     });
 
     it('6.200: a sobra que o mês seguinte já usou sai do que resta da cota de JES', async () => {
-      abrirEscala(escala({ jes: { cota: 30, usados: 4, usadaPeloSeguinte: 1 } }));
+      abrirEscala(escala({ lancadosAntes: umLancadoAntes(30, 4, 1) }));
       await userEvent.click(await screen.findByRole('radio', { name: 'JES' }));
       expect(screen.getByText(/JES restam/).closest('p')).toHaveTextContent('JES restam 25 de 30');
     });
 
     it('sem cota de JES cadastrada, diz "Sem cota de JES cadastrada no mês."; só aparece com o JES escolhido', async () => {
-      abrirEscala(escala({ jes: { cota: null, usados: 3, usadaPeloSeguinte: 0 } }));
+      abrirEscala(escala({ lancadosAntes: umLancadoAntes(null, 3, 0) }));
       await userEvent.click(await screen.findByRole('radio', { name: 'JES' }));
       expect(await screen.findByText('Sem cota de JES cadastrada no mês.')).toBeInTheDocument();
       await userEvent.click(servico('Saldo'));
@@ -279,7 +281,7 @@ describe('a aba Escala do mês', () => {
     });
 
     it('com a cota de JES acabada, o número fica âmbar e diz "A cota de JES do mês acabou."; lançar continua permitido', async () => {
-      const { f, lancados } = servidorVivo(escala({ jes: { cota: 4, usados: 4, usadaPeloSeguinte: 0 } }));
+      const { f, lancados } = servidorVivo(escala({ lancadosAntes: umLancadoAntes(4, 4, 0) }));
       await userEvent.click(await screen.findByRole('radio', { name: 'JES' }));
       expect(await screen.findByText('A cota de JES do mês acabou.')).toBeInTheDocument();
       expect(within(screen.getByText(/JES restam/).closest('p')!).getByText('0')).toHaveClass('text-pendencia', 'bg-pendencia-fundo');
@@ -420,7 +422,7 @@ describe('a aba Escala do mês', () => {
     });
 
     it('sem o serviço JES na escala, a opção JES fica desligada, com a dica, e o Saldo vem escolhido', async () => {
-      abrirEscala(escala({ servicos: { jes: null, saldo: { id: 's-op', nome: 'Saldo' } } }));
+      abrirEscala(escala({ servicos: { saldo: { id: 's-op', nome: 'Saldo' } }, lancadosAntes: [] }));
       await screen.findByRole('radiogroup', { name: 'Escalar:' });
       expect(servico('JES')).toBeDisabled();
       expect(servico('JES')).toHaveAttribute('title', 'A escala não tem o serviço JES.');
@@ -1096,7 +1098,7 @@ describe('o calendário compacto (6.29)', () => {
   const placa = (titulo: string) => screen.getByTitle(new RegExp(`^${titulo}( · |$)`));
 
   it('o turno com nome mostra a patente (13 px, apagado) e o nome (15 px, estreita, 600) numa placa de 36 px, com a faixa da cor do serviço à esquerda', async () => {
-    abrirEscala(turnoCom({ [`${dia(2)}|t-a`]: 'm-1', [`${dia(2)}|t-b`]: 'm-2' }, { servicos: { jes: { id: 's-jes', nome: 'JES', cor: '#6E56A8' }, saldo: { id: 's-op', nome: 'Saldo', cor: '#2B7BB9' } } }));
+    abrirEscala(turnoCom({ [`${dia(2)}|t-a`]: 'm-1', [`${dia(2)}|t-b`]: 'm-2' }, { servicos: { saldo: { id: 's-op', nome: 'Saldo', cor: '#2B7BB9' } }, lancadosAntes: [{ servico: { id: 's-jes', nome: 'JES', cor: '#6E56A8' }, cota: 30, usados: 4, usadaPeloSeguinte: 0 }] }));
     await screen.findByText('2 de 62 turnos com nome');
     const dia2 = placa('CEL ALFA');
     expect(within(dia2).getByText('CEL', { selector: 'span[aria-hidden]' })).toHaveClass('text-apoio', 'text-apagado');
@@ -1111,7 +1113,7 @@ describe('o calendário compacto (6.29)', () => {
 
   // 6.240: a faixa da placa e a amostra da legenda levam a cor ajustada do serviço (a verde #2F8F5B, que o texto branco não alcança, vira #2A8152), e não a salva
   it('6.240: a faixa e a legenda mostram a cor ajustada do serviço', async () => {
-    abrirEscala(turnoCom({ [`${dia(2)}|t-a`]: 'm-1' }, { servicos: { jes: { id: 's-jes', nome: 'JES', cor: '#2F8F5B' }, saldo: { id: 's-op', nome: 'Saldo', cor: '#2F8F5B' } } }));
+    abrirEscala(turnoCom({ [`${dia(2)}|t-a`]: 'm-1' }, { servicos: { saldo: { id: 's-op', nome: 'Saldo', cor: '#2F8F5B' } }, lancadosAntes: [{ servico: { id: 's-jes', nome: 'JES', cor: '#2F8F5B' }, cota: 30, usados: 4, usadaPeloSeguinte: 0 }] }));
     await screen.findByText('1 de 62 turnos com nome');
     const ajustada = corLegivel('#2F8F5B').fundo;
     expect(ajustada).not.toBe('#2F8F5B');
@@ -1585,7 +1587,7 @@ describe('pendências da 6.30 na tela', () => {
   });
 
   it('o botão "Regras" aparece mesmo sem escala de rodada na unidade, e abre as regras', async () => {
-    abrirEscala(escala({ escala: null, escalas: [], etapa: 'nao-aberto', abertaEm: null, servicos: { jes: null, saldo: null }, turnosDoServico: [], oficiais: [], vez: null, turnos: [] }));
+    abrirEscala(escala({ escala: null, escalas: [], etapa: 'nao-aberto', abertaEm: null, servicos: { saldo: null }, lancadosAntes: [], turnosDoServico: [], oficiais: [], vez: null, turnos: [] }));
     await screen.findByText(/A unidade ainda não tem uma escala com rodada de cotas\./);
     await userEvent.click(screen.getByRole('button', { name: 'Regras' }));
     expect(await screen.findByRole('dialog', { name: 'Regras da escala dos oficiais' })).toBeInTheDocument();

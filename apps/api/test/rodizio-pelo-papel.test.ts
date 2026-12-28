@@ -97,11 +97,11 @@ beforeAll(async () => {
   expect((await api.pedir('admin', 'PUT', `/api/escalas/${escalaSbx}/servicos`, { servicoIds: [servico.plantao] })).status).toBe(200);
   await criarMilitar('BRAVO1', sbx, 3);
   for (const d of [26, 30]) await alocar('BRAVO1', 'plantao', 'A', dia(ANTERIOR, d), sbx, escalaSbx, 'manual');
-  // os oficiais: o JES (tipo PJES) e o Saldo, na ordem da escala
+  // os oficiais: o JES (lançado antes) e o Saldo, com o papel de cada um dito no cadastro da escala (6.313.1)
   await novoServico('jesOficiais', secao(), 'JES', 'pjes', [['A', '08:00', '20:00']]);
   await novoServico('saldoOficiais', secao(), 'Saldo dos oficiais', 'ordinario', [['A', '08:00', '20:00']]);
   dosOficiais = await inserir(api.banco, 'escala', { unidade_id: secao(), nome: 'Oficiais', titulo: 'Oficiais', militares_doc: 'todos', dias_doc: 'todos', distribuicao: 'rodada_de_cotas' });
-  await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1), ($1, $3, 2)', [dosOficiais, servico.saldoOficiais, servico.jesOficiais]);
+  await api.banco.query("insert into escala_servico (escala_id, servico_id, ordem, papel) values ($1, $2, 1, 'saldo'), ($1, $3, 2, 'lancado_antes')", [dosOficiais, servico.saldoOficiais, servico.jesOficiais]);
 }, 120000);
 afterAll(async () => {
   await api.fechar();
@@ -140,15 +140,15 @@ describe('o Pronto achado pelo papel do rodízio', () => {
   });
 });
 
-describe('o JES dos oficiais achado pelo tipo', () => {
-  it('jesDosOficiaisPeloTipo: o JES dos oficiais renomeado ("JES Oficiais") continua sendo achado, e o Saldo é o outro', async () => {
+describe('o JES dos oficiais achado pelo papel', () => {
+  it('jesDosOficiaisPeloPapel: o JES dos oficiais renomeado ("JES Oficiais") continua sendo achado, e o Saldo é o outro', async () => {
     const antes = await servicosDaRodada(api.banco, dosOficiais);
-    expect(antes.jes?.id).toBe(servico.jesOficiais);
+    expect(antes.lancadosAntes.map((s) => s.id)).toEqual([servico.jesOficiais]);
     expect(antes.saldo?.id).toBe(servico.saldoOficiais);
     await renomear('jesOficiais', 'JES Oficiais');
     const depois = await servicosDaRodada(api.banco, dosOficiais);
-    expect(depois.jes?.id).toBe(servico.jesOficiais);
-    expect(depois.jes?.nome).toBe('JES Oficiais');
+    expect(depois.lancadosAntes.map((s) => s.id)).toEqual([servico.jesOficiais]);
+    expect(depois.lancadosAntes[0]?.nome).toBe('JES Oficiais');
     expect(depois.saldo?.id).toBe(servico.saldoOficiais);
   });
 });

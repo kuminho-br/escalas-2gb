@@ -10,7 +10,7 @@ import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { cn } from '@/lib/utils';
-import { CalendarioDosOficiais, LegendaDosTurnos } from './CalendarioDosOficiais';
+import { CalendarioDosOficiais, LegendaDosTurnos, nomeDoServico } from './CalendarioDosOficiais';
 import { EscolherOficial } from './EscolherOficial';
 import { FaixaDoMes } from './FaixaDoMes';
 import { ListaDeCotas } from './ListaDeCotas';
@@ -30,7 +30,6 @@ interface Props {
 }
 
 const dm = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
-const NOME_DO_SERVICO = { jes: 'JES', saldo: 'Saldo' } as const;
 const nomeDe = (o: Oficial) => `${o.posto} ${o.nomeGuerra}`;
 
 /**
@@ -129,7 +128,8 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer, aoGravar }: Props) {
       if (agora?.militarId === o.militarId && agora.servico === qual) return;
       try {
         setLiberados([]);
-        const pedido = { dia: l.dia, letra: l.letra as LetraTurno, servico: qual, militarId: o.militarId };
+        // com vários lançados antes, o pedido diz qual: o primeiro, até a tela da escala dos oficiais ser refeita (6.313.1)
+        const pedido = { dia: l.dia, letra: l.letra as LetraTurno, servico: qual, militarId: o.militarId, ...(qual === 'jes' && e.lancadosAntes.length > 1 ? { servicoId: e.lancadosAntes[0]!.servico.id } : {}) };
         let r: EscalaDosOficiais;
         try {
           r = await lancarNoLugar(queryClient, unidadeId, e.mes, pedido, escalaId);
@@ -190,7 +190,7 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer, aoGravar }: Props) {
     }
     // o lugar é do outro serviço: o servidor recusaria (e a pergunta de trocar enganaria); a tela avisa antes
     if (agora.militarId && agora.servico && agora.servico !== servico) {
-      setAviso(`Este turno é ${NOME_DO_SERVICO[agora.servico]}. Mude para ${NOME_DO_SERVICO[agora.servico]} para tirar ou trocar.`);
+      setAviso(`Este turno é ${nomeDoServico(e, agora.servico)}. Mude para ${nomeDoServico(e, agora.servico)} para tirar ou trocar.`);
       return;
     }
     const afastamento = afastadoEm(escolhido, l.dia);
@@ -284,7 +284,7 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer, aoGravar }: Props) {
             </header>
             {editavel && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <SeletorDeServico servico={servico} aoMudar={mudarServico} jes={e.jes} temJes={Boolean(e.servicos.jes)} />
+                <SeletorDeServico servico={servico} aoMudar={mudarServico} lancadoAntes={e.lancadosAntes[0] ?? null} />
                 <Button type="button" variant="secundario" aria-pressed={modoVermelho} className={cn('ml-auto', modoVermelho && 'border-alerta text-alerta')} onClick={() => setModoVermelho((m) => !m)}>
                   {modoVermelho ? 'Concluir' : 'Marcar dias vermelhos'}
                 </Button>
@@ -292,7 +292,7 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer, aoGravar }: Props) {
             )}
             {editavel && (
               <p role="status" className={cn('min-h-[22px] text-corpo leading-[22px]', aviso ? 'font-medium text-pendencia' : 'text-apagado')}>
-                {aviso ?? (modoVermelho ? 'Clique nos dias para marcar ou tirar o dia vermelho.' : escolhido ? <>Escalando <b className="font-semibold text-tinta">{nomeDe(escolhido)}</b> no {NOME_DO_SERVICO[servico]}: clique nos turnos.</> : 'Escolha um oficial na lista.')}
+                {aviso ?? (modoVermelho ? 'Clique nos dias para marcar ou tirar o dia vermelho.' : escolhido ? <>Escalando <b className="font-semibold text-tinta">{nomeDe(escolhido)}</b> no {nomeDoServico(e, servico)}: clique nos turnos.</> : 'Escolha um oficial na lista.')}
               </p>
             )}
             {pendentes > 0 && <p role="status" className="text-apoio text-apagado">Salvando…</p>}
@@ -357,7 +357,7 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer, aoGravar }: Props) {
         </DialogContent>
       </Dialog>
       <EscolherOficial
-        lugar={aEscolher ? { dia: aEscolher.dia, rotulo: rotuloDoTurno(aEscolher), servico: NOME_DO_SERVICO[servico] } : null}
+        lugar={aEscolher ? { dia: aEscolher.dia, rotulo: rotuloDoTurno(aEscolher), servico: nomeDoServico(e, servico) } : null}
         oficiais={participantes}
         aoEscolher={lancarEscolhido}
         aoFechar={() => setAEscolher(null)}

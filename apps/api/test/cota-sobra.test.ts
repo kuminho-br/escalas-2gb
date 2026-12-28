@@ -3,7 +3,7 @@ import type { Cota } from 'contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cotaDoServico, sobrasDoMesAnterior } from '../src/cadastros/cota-do-servico.ts';
 import { mapaDoLote } from '../src/escala/lote.ts';
-import { jesDoMes } from '../src/oficiais/leitura.ts';
+import { cotasLancadasAntes } from '../src/oficiais/leitura.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { formulario, planilha } from './planilha-teste.ts';
@@ -556,7 +556,7 @@ describe('o restam do mês desconta a sobra que o seguinte já usou (6.200)', ()
     expect(await doJes(DEZ)).toMatchObject({ distribuidas: 2, disponivel: 3, usadaPeloSeguinte: 1 });
     expect(await restamNoDia()).toEqual([0, 3]);
     expect((await mapaDoLote(api.banco, escalaId, DEZ, turnoJes, api.ids.secao))!.cota).toMatchObject({ quantidade: 3, usadas: 3 });
-    expect(await jesDoMes(api.banco, api.ids.secao, jes, DEZ)).toEqual({ cota: 3, usados: 2, usadaPeloSeguinte: 1 });
+    expect((await cotasLancadasAntes(api.banco, api.ids.secao, { saldo: null, lancadosAntes: [{ id: jes, nome: 'JES', cor: '#6E56A8' }] }, DEZ))[0]).toMatchObject({ cota: 3, usados: 2, usadaPeloSeguinte: 1 });
     // e a trava concorda: dezembro não escala mais
     expect(await escalar('A2', DEZ, 22)).toBe(409);
   });

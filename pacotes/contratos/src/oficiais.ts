@@ -1,13 +1,18 @@
 // Escala dos oficiais (QOC e QOA): uma escala comum de rodada de cotas (entrega 6.27). O mês tem um lugar por dia e por letra de turno; o lugar é tomado por um
-// lançamento de JES (à mão, só voluntário PJES) ou de Saldo (a rodada de cotas, o que sobra depois dos JES). As cotas se refazem sozinhas entre "Abrir o mês" e fechar a escala.
+// lançamento de serviço lançado antes (à mão, por cota; o "jes" do pedido e da tela) ou de Saldo (a rodada de cotas, o que sobra depois dos lançados antes). Quem diz o que cada serviço faz é o
+// cadastro da escala (6.313.1: `escala_servico.papel`), e não o nome nem a ordem. As cotas se refazem sozinhas entre "Abrir o mês" e fechar a escala.
 import { z } from 'zod';
 import { Data, Id } from './comum.ts';
 import { Justificativa } from './escala-do-mes.ts';
 
 /** `nao-aberto`: o mês ainda não foi aberto, e as cotas não existem. */
 export type EtapaDosOficiais = 'nao-aberto' | 'escolhas' | 'fechada' | 'encerrada';
-/** O que um lançamento é: JES (lançado à mão) ou Saldo (a rodada de cotas). */
+/** O que um lançamento é: de serviço lançado antes (lançado à mão, por cota; a chave segue "jes" até a refatoração da tela) ou de Saldo (a rodada de cotas). */
 export type ServicoDaRodada = 'jes' | 'saldo';
+/** O papel de um serviço na escala dos oficiais (`escala_servico.papel`): o do saldo (exatamente um) ou lançado antes (um ou mais). */
+export type PapelNaRodada = 'saldo' | 'lancado_antes';
+export const PapelNaRodada = z.enum(['saldo', 'lancado_antes'], 'Escolha o papel do serviço: o do saldo ou lançado antes.');
+export const NOME_DO_PAPEL_NA_RODADA: Record<PapelNaRodada, string> = { saldo: 'Serviço do saldo', lancado_antes: 'Serviço lançado antes' };
 
 /** Um serviço da escala dos oficiais; `cor` é a do cadastro do serviço (a faixa da placa no calendário). */
 export interface ServicoDaEscala {
@@ -35,7 +40,7 @@ export interface OficialDoMes {
   sobra: boolean;
   /** Quantos lugares de Saldo o oficial já tomou no mês. */
   escolhidos: number;
-  /** Quantos lugares de JES ele tomou no mês (não contam na cota de saldo). */
+  /** Quantos lugares de serviço lançado antes ele tomou no mês (não contam na cota de saldo). */
   jes: number;
   /** Quantos lugares em dia vermelho o oficial tomou no mês, de JES ou de Saldo (todos pesam igual; não mudam a cota). */
   vermelhos: number;
@@ -46,6 +51,15 @@ export interface OficialDoMes {
   participa: boolean;
   /** Elegível que não estava no mês anterior da unidade e ainda não foi marcado. */
   novo: boolean;
+}
+
+/** Um serviço lançado antes e a cota dele no mês: `cota` é a soma das cotas do serviço na unidade no mês (a recebida mais a sobra do mês anterior; null sem cadastro) e `usados`, os lançados no mês em todas as escalas da unidade. Só informa: nada bloqueia. */
+export interface LancadoAntes {
+  servico: ServicoDaEscala;
+  cota: number | null;
+  usados: number;
+  /** A sobra do mês que o seguinte já usou (6.200): ela não resta mais. */
+  usadaPeloSeguinte: number;
 }
 
 export interface EscalaDosOficiais {
@@ -60,8 +74,8 @@ export interface EscalaDosOficiais {
   escala: { id: string; nome: string } | null;
   /** As escalas da unidade com rodada de cotas (o campo "Escala" da tela). */
   escalas: { id: string; nome: string }[];
-  /** Os dois serviços da escala: JES (o primeiro serviço PJES da escala) e Saldo (o outro). */
-  servicos: { jes: ServicoDaEscala | null; saldo: ServicoDaEscala | null };
+  /** O serviço do saldo da escala (o que o cadastro marca com esse papel); null se ainda não há. Os lançados antes vêm em `lancadosAntes`. */
+  servicos: { saldo: ServicoDaEscala | null };
   /** Os lugares de cada dia, por letra: os turnos do serviço de Saldo (o horário de cada lugar). */
   turnosDoServico: { id: string; letra: string; inicio: string; fim: string; rotulo: 'Dia' | 'Noite' }[];
   oficiais: OficialDoMes[];
@@ -69,10 +83,10 @@ export interface EscalaDosOficiais {
   vez: string | null;
   /** Um item para cada lugar do mês (dia e letra), depois de aberto o mês; `turnoId` é o do serviço de Saldo naquela letra. */
   turnos: { dia: string; letra: string; turnoId: string; servico: ServicoDaRodada | null; alocacaoId: string | null; militarId: string | null; saiuMilitarId: string | null }[];
-  /** Quantos lugares o mês tem para a rodada de Saldo: os lugares do mês menos os de JES. */
+  /** Quantos lugares o mês tem para a rodada de Saldo: os lugares do mês menos os dos serviços lançados antes. */
   lugaresDeSaldo: number;
-  /** A cota de JES da unidade no mês: `cota` é a soma das cotas do serviço JES da escala no mês (null sem cadastro) e `usados`, os JES lançados no mês em todas as escalas da unidade. Só informa: nada bloqueia. */
-  jes: { cota: number | null; usados: number; usadaPeloSeguinte: number };
+  /** Os serviços lançados antes da escala, na ordem dela, cada um com a cota dele no mês. */
+  lancadosAntes: LancadoAntes[];
   /** Os dias vermelhos do mês (dias ruins, que ninguém quer tirar), em ordem. */
   diasVermelhos: string[];
   avisos: { dia: string; turnoId: string; militarId: string; texto: string }[];
@@ -102,6 +116,8 @@ export interface OficialNoSaldo {
 /** `resolverChoque` (6.39): o escalante decidiu pôr o serviço por cima do expediente do Adm (só vale para o serviço com a opção "Pode tirar o militar do Adm do expediente"). */
 export const Lancamento = z.object({
   dia: Data, letra: z.enum(['A', 'B', 'C', 'U'], 'Escolha o turno.'), servico: z.enum(['jes', 'saldo'], 'Escolha JES ou Saldo.'), militarId: Id,
+  /** Qual serviço lançado antes, quando a escala tem mais de um (6.313.1); omitido, vale o único. */
+  servicoId: Id.optional(),
   resolverChoque: z.object({ expediente: z.literal(true) }).optional(),
   justificativa: Justificativa,
 });

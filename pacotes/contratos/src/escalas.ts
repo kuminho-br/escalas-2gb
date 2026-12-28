@@ -2,6 +2,7 @@
 import type { Adaptacao, NaFicha } from './adaptacao.ts';
 import { z } from 'zod';
 import { Hora, Id, LIMITE_NOME, Nome } from './comum.ts';
+import { PapelNaRodada } from './oficiais.ts';
 import { LetraTurno } from './servicos.ts';
 
 export const MilitaresDoc = z.enum(['todos', 'escalados']);
@@ -41,8 +42,12 @@ export type SituacaoEscala = z.infer<typeof SituacaoEscala>;
 export const MarcaDeBlocos = z.object({ montaBlocos: z.boolean() });
 export type MarcaDeBlocos = z.infer<typeof MarcaDeBlocos>;
 
+/**
+ * `papeis` (6.313.1): na escala de rodada de cotas (a dos oficiais), o papel de cada serviço da lista, pelo id: "saldo" (exatamente um) ou "lancado_antes". A API recusa a lista com serviço sem papel e com mais de um do
+ * saldo; nas outras escalas o campo é ignorado.
+ */
 export const ServicosDaEscala = z
-  .object({ servicoIds: z.array(Id) })
+  .object({ servicoIds: z.array(Id), papeis: z.record(Id, PapelNaRodada).optional() })
   .refine((s) => new Set(s.servicoIds).size === s.servicoIds.length, { path: ['servicoIds'], message: 'Este serviço já está na escala.' });
 export type ServicosDaEscala = z.infer<typeof ServicosDaEscala>;
 
@@ -84,7 +89,8 @@ export type Escala = NaFicha & {
   distribuicao: Distribuicao;
   /** os serviços desta escala que pedem voluntariado cortam o dia em blocos no voluntariado */
   montaBlocosVoluntariado: boolean;
-  servicos: { id: string; nome: string; cor: string; ativo: boolean }[];
+  /** `papel` (6.313.1): só na escala de rodada de cotas, o que o serviço faz nela (o do saldo ou lançado antes); nulo ou ausente nas outras e no serviço ainda sem papel */
+  servicos: { id: string; nome: string; cor: string; ativo: boolean; papel?: PapelNaRodada | null }[];
   /** faixas distintas dos turnos dos serviços, em ordem de início */
   faixas: FaixaDaEscala[];
   /** verdadeiro se cada letra tem uma faixa só e cada faixa uma letra só: a coluna mostra a letra junto do horário */

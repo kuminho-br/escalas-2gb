@@ -26,6 +26,9 @@ import { nomesNaLinha, textoDoNomeNaLinha } from '../cadastros/nome-na-linha.ts'
 import { coluna, lerMes, type Aba } from './planilha.ts';
 import type { ColunaModelo, Contexto, Importador } from './tipos.ts';
 
+/** 6.313.1: a planilha não traz o papel dos serviços da escala dos oficiais (o do saldo ou lançado antes): a lista dessa escala se muda na tela. */
+const MSG_PAPEL_PELA_TELA = 'Na escala dos oficiais, o papel dos serviços se escolhe na tela.';
+
 const ABA_T = 'TURNOS';
 const ABA_E = 'ESCALAS';
 const ABA_V = 'GUARNIÇÕES POR ESCALA';
@@ -380,8 +383,8 @@ export const importadorServicosEscalas: Importador<Plano> = {
     }
 
     const escalasSistema = (
-      await tx.query<{ id: string; nome: string; titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados' }>(
-        'select id, nome, titulo, militares_doc, dias_doc from escala where unidade_id = $1',
+      await tx.query<{ id: string; nome: string; titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados'; distribuicao: 'pre_escala' | 'rodada_de_cotas' }>(
+        'select id, nome, titulo, militares_doc, dias_doc, distribuicao from escala where unidade_id = $1',
         [unidadeId],
       )
     ).rows;
@@ -471,6 +474,11 @@ export const importadorServicosEscalas: Importador<Plano> = {
       const antes = servicosDaEscala.get(chave) ?? [];
       let novosServicos: string[] | null = null;
       if (antes.join('|') !== servicos.join('|')) {
+        // 6.313.1: na escala dos oficiais cada serviço tem um papel (o do saldo ou lançado antes), e a planilha não tem coluna para ele: a lista se muda na tela
+        if (ex.distribuicao === 'rodada_de_cotas') {
+          problemas.push({ aba: ABA_E, linha: g.linha, mensagem: `Escala ${g.nome}: ${MSG_PAPEL_PELA_TELA}`, solucao: 'Deixe SERVIÇOS como está e mude os serviços dessa escala na ficha dela.' });
+          continue;
+        }
         const ficam = new Set(servicos.map((s) => sistemaPorChave.get(s)?.id ?? herdadoPorChave.get(s)?.id).filter((x): x is string => Boolean(x)));
         // o primeiro serviço (na ordem da escala) que sai da lista e já tem militares escalados
         const sai = servicosDasEscalas.find((x) => x.escala_id === ex.id && x.com_alocacao && !ficam.has(x.servico_id))?.nome;

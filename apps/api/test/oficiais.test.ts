@@ -119,7 +119,8 @@ describe('a escala da rodada', () => {
     const e = await ler('2027-01');
     expect(e.escalas.map((x) => x.nome)).toEqual(['Oficiais de operações', 'Sem serviços']);
     expect(e.escala).toEqual({ id: rodada.escalaId, nome: 'Oficiais de operações' });
-    expect(e.servicos).toEqual({ jes: { id: rodada.jes, nome: 'JES', cor: '#6E56A8' }, saldo: { id: rodada.saldo, nome: 'Saldo', cor: '#2B7BB9' } });
+    expect(e.servicos).toEqual({ saldo: { id: rodada.saldo, nome: 'Saldo', cor: '#2B7BB9' } });
+    expect(e.lancadosAntes.map((x) => x.servico)).toEqual([{ id: rodada.jes, nome: 'JES', cor: '#6E56A8' }]);
     expect(e.turnosDoServico).toEqual([
       { id: rodada.saldoA, letra: 'A', inicio: '07:00', fim: '19:00', rotulo: 'Dia' },
       { id: rodada.saldoB, letra: 'B', inicio: '19:00', fim: '07:00', rotulo: 'Noite' },
@@ -504,15 +505,15 @@ describe('revisão final da 6.27', () => {
     await api.banco.query("update rastreio set situacao_id = (select id from situacao_militar where nome = 'Ativa') where militar_id = $1", [ids.a1]);
   });
 
-  it('um lançamento de um serviço antigo da escala (migrado) conta como Saldo: trocar o nome nele funciona', async () => {
+  it('um lançamento num serviço que já não está na escala (o de um mês migrado) conta como Saldo na leitura', async () => {
     const antigo = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Oficial antigo', tipo: 'ordinario', cor: '#336699' });
     const turnoAntigo = await inserir(api.banco, 'turno', { servico_id: antigo, letra: 'A', inicio: '07:00', fim: '19:00' });
-    await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 3)', [rodada.escalaId, antigo]);
+    await api.banco.query("insert into escala_servico (escala_id, servico_id, ordem, papel) values ($1, $2, 3, 'lancado_antes')", [rodada.escalaId, antigo]);
     expect((await abrir('2027-10')).status).toBe(200);
     await inserir(api.banco, 'alocacao', { militar_id: ids.a2, escala_id: rodada.escalaId, servico_id: antigo, turno_id: turnoAntigo, data: '2027-10-03', origem: 'distribuicao' });
-    const r = await lancar('2027-10', '2027-10-03', 'A', ids.a3!);
-    expect(r.status).toBe(200);
-    expect(doLugar(await r.json(), '2027-10-03', 'A')).toMatchObject({ servico: 'saldo', militarId: ids.a3 });
+    // o serviço sai da escala (a troca do serviço do saldo, 6.313.1): o que não é lançado antes é do saldo
+    await api.banco.query('delete from escala_servico where escala_id = $1 and servico_id = $2', [rodada.escalaId, antigo]);
+    expect(doLugar(await ler('2027-10'), '2027-10-03', 'A')).toMatchObject({ servico: 'saldo', militarId: ids.a2 });
   });
 });
 
