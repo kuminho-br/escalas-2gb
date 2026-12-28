@@ -3,6 +3,7 @@ import { mesPorExtenso, nomeDoMes, somarMeses } from 'contratos';
 import { diasDoMes } from 'dominio';
 import { alcancesDe, donaDaCompetencia, ehAdministrador, podeNoAssunto, unidadeAtualDoMilitar } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
+import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 
 export const MSG_SO_PARA_VER = 'Só para ver: quem edita é ele ou quem cuida das escalas dele.';
 
@@ -33,13 +34,35 @@ export async function mensagemSemEscala(c: Consulta, militarId: string, mes: str
 }
 
 /**
+ * 6.316: o militar trazido de outra unidade (`vinculo_externo` aberto: sem fim, ou com fim de hoje em diante, inclusive o que ainda vai começar) é editado por quem escala na unidade que o trouxe: o mesmo
+ * `podeNoAssunto` de trazer e tirar o externo (nível de cadastro na unidade do vínculo ou acima, ou a competência Escalas sobre ela). Basta uma das unidades; vale a primeira, por sigla. Null se nenhuma serve.
+ */
+async function trazidoPorQuemEscala(c: Consulta, usuarioId: string, militarId: string, hoje: string): Promise<{ podeEditar: true; motivo: string } | null> {
+  const { rows } = await c.query<{ unidade_id: string; sigla: string }>(
+    `select distinct ve.unidade_id, u.sigla from vinculo_externo ve join unidade u on u.id = ve.unidade_id
+      where ve.militar_id = $1 and (ve.ate is null or ve.ate >= $2::date) order by u.sigla, ve.unidade_id`,
+    [militarId, hoje],
+  );
+  for (const v of rows) {
+    if (!(await podeNoAssunto(c, usuarioId, 'escalas', { unidadeId: v.unidade_id }, hoje))) continue;
+    const ele = await postoENome(c, militarId);
+    if (!ele) return null;
+    const origemId = await unidadeAtualDoMilitar(c, militarId, hoje);
+    const origem = (origemId ? (await rotuloDaLotacao(c, [origemId], hoje)).get(origemId) : undefined) ?? 'outra unidade';
+    return { podeEditar: true, motivo: `Você pode editar: o ${ele.posto} ${ele.nome_guerra} foi trazido de ${origem} para a escala de ${v.sigla}.` };
+  }
+  return null;
+}
+
+/**
  * Se a conta edita o voluntariado do militar, e a linha que diz por quê: o próprio (sem linha); quem tem nível de acesso na unidade em que ele está lotado hoje ou numa acima (o administrador,
- * sempre); ou quem recebe a competência Escalas que o alcança. O sim e o não são os do `podeNoAssunto`, mais o próprio militar.
+ * sempre); ou quem recebe a competência Escalas que o alcança. O sim e o não são os do `podeNoAssunto`, mais o próprio militar; e, desde a 6.316, quem escala na unidade que trouxe o militar de
+ * outra unidade enquanto o vínculo de externo estiver aberto (`trazidoPorQuemEscala`).
  */
 export async function quemEdita(c: Consulta, usuarioId: string, militarId: string, hoje: string): Promise<{ podeEditar: boolean; motivo: string | null }> {
   const conta = (await c.query<{ militar_id: string | null }>('select militar_id from usuario where id = $1', [usuarioId])).rows[0];
   if (conta?.militar_id === militarId) return { podeEditar: true, motivo: null };
-  if (!(await podeNoAssunto(c, usuarioId, 'escalas', { militarId }, hoje))) return { podeEditar: false, motivo: MSG_SO_PARA_VER };
+  if (!(await podeNoAssunto(c, usuarioId, 'escalas', { militarId }, hoje))) return (await trazidoPorQuemEscala(c, usuarioId, militarId, hoje)) ?? { podeEditar: false, motivo: MSG_SO_PARA_VER };
   const ele = await postoENome(c, militarId);
   if (!ele) return { podeEditar: false, motivo: MSG_SO_PARA_VER };
   const unidadeId = await unidadeAtualDoMilitar(c, militarId, hoje);

@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router';
 import { mesPorExtenso, type MilitarDoVoluntariado, type SecaoDoVoluntariado } from 'contratos';
-import { Lock } from 'lucide-react';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Input } from '@/componentes/ui/input';
 import { correspondeABusca } from '@/lib/texto';
@@ -19,14 +18,7 @@ function Linha({ m, abertoId, mes }: { m: MilitarDoVoluntariado; abertoId: strin
         <span className="text-xs text-apagado">{m.posto}</span>
         <span className="font-cond text-base font-semibold">{m.nomeGuerra}</span>
         <span className="ml-auto flex items-center gap-1.5 text-xs text-apagado">
-          {m.externo && (
-            <>
-              {m.externo.origem}
-              <span role="img" aria-label="Só para ver" className="inline-flex">
-                <Lock aria-hidden className="size-3.5" />
-              </span>
-            </>
-          )}
+          {m.externo?.origem}
           {/* 6.256: quantos dias o militar marcou no mês; sem marcação, nada */}
           {!m.externo && m.dias > 0 && `${m.dias} ${m.dias === 1 ? 'dia' : 'dias'}`}
         </span>
@@ -56,7 +48,7 @@ function Grupo({ titulo, militares, abertoId, mes }: { titulo: string; militares
 
 /**
  * A lista à esquerda (6.247; a chave "Só quem marcou" na 6.256): a chave no alto (marcada, a cada abertura), a busca e os militares agrupados por seção, na ordem de `secoes`, com um subtítulo por seção; no
- * fim, o bloco "De fora (só para ver)" com os externos puxados para as escalas. Marcou é ter ao menos um dia marcado no mês (`dias > 0`); a chave filtra a lista inteira, os grupos e o bloco de fora. Com a busca
+ * fim, o bloco "De outras unidades" com os externos puxados para as escalas (6.316: o painel obedece ao `podeEditar` da API, como o de qualquer militar; a linha não leva cadeado, que valia só para ver). Marcou é ter ao menos um dia marcado no mês (`dias > 0`); a chave filtra a lista inteira, os grupos e o bloco de fora. Com a busca
  * preenchida, ela procura em todos (a chave segue à vista). `mantidos`: quem acabou de ser salvo fica na lista mesmo sem marcação até a próxima leitura, e o militar aberto também (a linha não some debaixo do dedo).
  * Grupo sem ninguém não aparece.
  */
@@ -88,7 +80,7 @@ export function ListaDoVoluntariado({ militares, secoes, abertoId, mes, busca, a
       {grupos.map(({ s, doGrupo }) => (
         <Grupo key={s.unidadeId} titulo={s.sigla} militares={doGrupo} abertoId={abertoId} mes={mes} />
       ))}
-      {deFora.length > 0 && <Grupo titulo="De fora (só para ver)" militares={deFora} abertoId={abertoId} mes={mes} />}
+      {deFora.length > 0 && <Grupo titulo="De outras unidades" militares={deFora} abertoId={abertoId} mes={mes} />}
       {grupos.length === 0 && deFora.length === 0 && (
         <p className="text-sm text-apagado">{soQuemMarcou && !buscando ? `Ninguém marcou voluntariado em ${nome}. Desmarque a chave para ver todos.` : 'Ninguém por aqui.'}</p>
       )}
