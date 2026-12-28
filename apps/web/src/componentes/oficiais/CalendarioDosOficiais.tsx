@@ -10,10 +10,13 @@ const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 export const faixaDoTurno = (t: Turno) => `${textoHora(t.inicio)} às ${textoHora(t.fim)}`;
 export const rotuloDoTurnoNaTela = (t: Turno) => `${t.rotulo}, ${faixaDoTurno(t)}`;
 
-const NOME_DO_SERVICO = { jes: 'JES', saldo: 'Saldo' } as const;
+/**
+ * O nome do serviço do lugar na tela: o do cadastro da escala (6.313.1). O "jes" do lugar é o serviço lançado antes (com vários, o primeiro, até a tela da escala dos oficiais ser refeita); o Saldo é o Saldo.
+ */
+export const nomeDoServico = (e: EscalaDosOficiais, s: 'jes' | 'saldo') => (s === 'jes' ? (e.lancadosAntes[0]?.servico.nome ?? 'JES') : 'Saldo');
 /** A cor da faixa da placa quando o cadastro do serviço não a trouxe. */
 const COR_PADRAO = { jes: '#6E56A8', saldo: '#2B7BB9' } as const;
-const corDoServico = (e: EscalaDosOficiais, s: 'jes' | 'saldo') => e.servicos[s]?.cor ?? COR_PADRAO[s];
+const corDoServico = (e: EscalaDosOficiais, s: 'jes' | 'saldo') => (s === 'jes' ? e.lancadosAntes[0]?.servico.cor : e.servicos.saldo?.cor) ?? COR_PADRAO[s];
 
 interface Props {
   escala: EscalaDosOficiais;
@@ -35,10 +38,10 @@ export function LegendaDosTurnos({ turnos, escala }: { turnos: Turno[]; escala?:
           {rotuloDoTurnoNaTela(t)}
         </span>
       ))}
-      {escala && (['jes', 'saldo'] as const).filter((s) => escala.servicos[s]).map((s) => (
+      {escala && (['jes', 'saldo'] as const).filter((s) => (s === 'jes' ? escala.lancadosAntes.length > 0 : escala.servicos.saldo)).map((s) => (
         <span key={s} className="inline-flex items-center gap-1.5">
           <i aria-hidden data-cor-do-servico={s} className="inline-block h-3.5 w-1.5 rounded-sm" style={estiloDaMarca(corDoServico(escala, s))} />
-          {NOME_DO_SERVICO[s]}
+          {nomeDoServico(escala, s)}
         </span>
       ))}
       {escala && (
@@ -139,14 +142,14 @@ export function CalendarioDosOficiais({ escala: e, aoClicarTurno, aoMarcarDia, o
     const nome = dono?.nomeGuerra ?? 'outro oficial';
     const servico = x.servico ?? 'saldo';
     const saiu = x.saiuMilitarId ? porId.get(x.saiuMilitarId) : null;
-    const dica = dono ? `${dono.posto} ${dono.nomeGuerra} · ${t.rotulo} · ${NOME_DO_SERVICO[servico]}${saiu ? ` · cobriu ${saiu.nomeGuerra}` : ''}` : undefined;
+    const dica = dono ? `${dono.posto} ${dono.nomeGuerra} · ${t.rotulo} · ${nomeDoServico(e, servico)}${saiu ? ` · cobriu ${saiu.nomeGuerra}` : ''}` : undefined;
     // o Dia é branco e a Noite, o cinza leve de painel: a linha de cima e a de baixo do dia se distinguem sem letra
     const classe = cn(base36, 'border-linha shadow-apoiada', t.rotulo === 'Noite' ? 'bg-passa' : 'bg-superficie');
     const conteudo = (
       <>
         {/* a faixa da cor do serviço, na altura toda da placa; o nome do serviço vai na dica e no texto para o leitor de tela */}
         <i aria-hidden data-faixa-do-servico={servico} className="absolute inset-y-0 left-0 w-[5px] rounded-l-[5px]" style={estiloDaMarca(corDoServico(e, servico))} />
-        <span className="sr-only">{`${base} (${NOME_DO_SERVICO[servico]})${saiu ? `, cobriu ${saiu.nomeGuerra}` : ''}`}</span>
+        <span className="sr-only">{`${base} (${nomeDoServico(e, servico)})${saiu ? `, cobriu ${saiu.nomeGuerra}` : ''}`}</span>
         {/* com a célula estreita (menos de 8,5 rem), a patente sai da placa para o nome caber inteiro; ela continua na dica e no texto do leitor de tela */}
         {dono && <span aria-hidden className="hidden shrink-0 text-apoio font-medium text-apagado @[8.5rem]:inline">{dono.posto}</span>}
         <span aria-hidden className="min-w-0 flex-1 truncate font-cond text-corpo leading-[22px] font-semibold tracking-[0.01em] text-tinta">{nome}</span>
@@ -154,7 +157,7 @@ export function CalendarioDosOficiais({ escala: e, aoClicarTurno, aoMarcarDia, o
       </>
     );
     return interativo ? (
-      <button key={t.id} type="button" {...comum} aria-label={`${base}: ${nome} (${NOME_DO_SERVICO[servico]})`} title={dica} onClick={() => aoClicarTurno!(x)} className={cn(classe, 'hover:border-encaixe hover:bg-passa focus-visible:outline-2 focus-visible:outline-offset-1')}>
+      <button key={t.id} type="button" {...comum} aria-label={`${base}: ${nome} (${nomeDoServico(e, servico)})`} title={dica} onClick={() => aoClicarTurno!(x)} className={cn(classe, 'hover:border-encaixe hover:bg-passa focus-visible:outline-2 focus-visible:outline-offset-1')}>
         {conteudo}
       </button>
     ) : (

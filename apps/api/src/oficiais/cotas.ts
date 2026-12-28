@@ -20,14 +20,15 @@ export interface Rodada {
   mes: string;
 }
 
-/** Os lugares do mês para a rodada: um por dia e por letra do serviço de Saldo, menos os que os JES já tomaram. */
+/** Os lugares do mês para a rodada: um por dia e por letra do serviço de Saldo (sempre 1 oficial por turno), menos os que os serviços lançados antes já tomaram (RN-127). */
 export async function lugaresDeSaldo(tx: Consulta, r: Rodada): Promise<number> {
   const servicos = await servicosDaRodada(tx, r.escalaId);
   if (!servicos.saldo) throw new Recusa(409, MSG_SEM_SALDO);
   const letras = await turnosDoServico(tx, servicos.saldo.id);
   if (letras.length === 0) throw new Recusa(409, MSG_SEM_SALDO);
-  const jes = (await lancamentosDoMes(tx, r.escalaId, r.mes)).filter((l) => l.servicoId === servicos.jes?.id).length;
-  return Math.max(0, letras.length * diasDoMes(r.mes).length - jes);
+  const antes = new Set(servicos.lancadosAntes.map((s) => s.id));
+  const lancadosAntes = (await lancamentosDoMes(tx, r.escalaId, r.mes)).filter((l) => antes.has(l.servicoId)).length;
+  return Math.max(0, letras.length * diasDoMes(r.mes).length - lancadosAntes);
 }
 
 export async function gravarCotas(tx: Consulta, mesId: string, cotas: ReturnType<typeof calcularCotas>): Promise<void> {

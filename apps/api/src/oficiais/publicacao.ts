@@ -5,11 +5,11 @@ import type { Consulta } from '../banco/banco.ts';
 import { Recusa, refazerDosMembros, registrarMemorial, type Rodada } from './cotas.ts';
 import { lancamentosDoMes, linhaDoMes, servicosDaRodada } from './leitura.ts';
 
-/** Os lançamentos do mês como `TurnoDoMes` do motor: só os de Saldo contam para o saldo do oficial (o JES é voluntário e fica fora). */
+/** Os lançamentos do mês como `TurnoDoMes` do motor: só os de Saldo contam para o saldo do oficial (o serviço lançado antes é voluntário e fica fora). */
 async function turnosDeSaldoDoMes(c: Consulta, r: Rodada): Promise<TurnoDoMes[]> {
-  const jesId = (await servicosDaRodada(c, r.escalaId)).jes?.id;
+  const antes = new Set((await servicosDaRodada(c, r.escalaId)).lancadosAntes.map((s) => s.id));
   return (await lancamentosDoMes(c, r.escalaId, r.mes))
-    .filter((l) => l.servicoId !== jesId)
+    .filter((l) => !antes.has(l.servicoId))
     .map((l) => ({ dia: l.dia, turnoId: l.turnoId, militarId: l.militarId, saiuMilitarId: l.saiuMilitarId }));
 }
 

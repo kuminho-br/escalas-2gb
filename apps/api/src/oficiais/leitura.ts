@@ -1,5 +1,5 @@
 // Leitura da escala dos oficiais e do painel de saldo.
-import type { EscalaDosOficiais, EtapaDosOficiais, OficialDoMes, OficialNoSaldo } from 'contratos';
+import type { EscalaDosOficiais, EtapaDosOficiais, LancadoAntes, OficialDoMes, OficialNoSaldo } from 'contratos';
 import { diasDoMes, ordemDeEscolha, rotuloDoTurno } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { chaveDaCotaSql } from '../cadastros/chave-da-cota.ts';
@@ -64,18 +64,26 @@ export async function escolherEscala(c: Consulta, unidadeId: string, pedida?: st
   return escalas.find((e) => e.id === ultimo) ?? escalas[0] ?? null;
 }
 
+export interface ServicoLido {
+  id: string;
+  nome: string;
+  cor: string;
+}
 export interface ServicosDaRodada {
-  jes: { id: string; nome: string; cor: string } | null;
-  saldo: { id: string; nome: string; cor: string } | null;
+  saldo: ServicoLido | null;
+  lancadosAntes: ServicoLido[];
 }
 
-/** Os dois serviços da rodada: o JES (6.307.1: o primeiro do tipo PJES, na ordem da escala, e não o de nome "JES") e o Saldo (o primeiro dos outros, na ordem da escala). */
+/**
+ * Os serviços da rodada pelo papel que o cadastro da escala dá a cada um (6.313.1, `escala_servico.papel`): o do saldo (um) e os lançados antes (um ou mais), na ordem da escala. O nome e a ordem não decidem
+ * nada. Um serviço sem papel (a escala trocou de distribuição e o papel ainda não foi escolhido) não entra em nenhum dos dois.
+ */
 export async function servicosDaRodada(c: Consulta, escalaId: string): Promise<ServicosDaRodada> {
-  const { rows } = await c.query<{ id: string; nome: string; cor: string; tipo: string }>(
-    'select s.id, s.nome, s.cor, s.tipo from escala_servico es join servico s on s.id = es.servico_id where es.escala_id = $1 order by es.ordem', [escalaId]);
-  const jes = rows.find((s) => s.tipo === 'pjes') ?? null;
-  const sem = (s: (typeof rows)[number] | null) => (s ? { id: s.id, nome: s.nome, cor: s.cor } : null);
-  return { jes: sem(jes), saldo: sem(rows.find((s) => s.id !== jes?.id) ?? null) };
+  const { rows } = await c.query<{ id: string; nome: string; cor: string; papel: string | null }>(
+    'select s.id, s.nome, s.cor, es.papel from escala_servico es join servico s on s.id = es.servico_id where es.escala_id = $1 order by es.ordem', [escalaId]);
+  const sem = (s: (typeof rows)[number]): ServicoLido => ({ id: s.id, nome: s.nome, cor: s.cor });
+  const saldo = rows.find((s) => s.papel === 'saldo');
+  return { saldo: saldo ? sem(saldo) : null, lancadosAntes: rows.filter((s) => s.papel === 'lancado_antes').map(sem) };
 }
 
 /** Os lugares já tomados no mês da rodada: uma alocação por dia e letra, com quem saiu (cobertura), se houver. */
@@ -102,24 +110,30 @@ export async function lancamentosDoMes(c: Consulta, escalaId: string, mes: strin
 }
 
 /**
- * A cota de JES da unidade no mês (a recebida mais a sobra do mês anterior, 6.178; sem cota e com sobra, a sobra) e quantos JES já foram lançados nele, em todas as escalas da unidade (só informa;
+ * A cota de um serviço lançado antes na unidade no mês (a recebida mais a sobra do mês anterior, 6.178; sem cota e com sobra, a sobra) e quantos já foram lançados nele, em todas as escalas da unidade (só informa;
  * nada bloqueia). Sem cota e sem sobra, `cota` é nulo. `usadaPeloSeguinte` (6.200) é a sobra do mês que o seguinte já usou: ela não resta mais.
  */
-export async function jesDoMes(c: Consulta, unidadeId: string, servicoJesId: string | null, mes: string): Promise<{ cota: number | null; usados: number; usadaPeloSeguinte: number }> {
-  if (!servicoJesId) return { cota: null, usados: 0, usadaPeloSeguinte: 0 };
+async function cotaDoLancadoAntes(c: Consulta, unidadeId: string, servicoJesId: string, mes: string): Promise<Omit<LancadoAntes, 'servico'>> {
   const { inicio, fim } = limitesDoMes(mes);
-  // a cota do JES casa pela chave da cota (o serviço em vigor, 6.98.6)
+  // a cota casa pela chave da cota (o serviço em vigor, 6.98.6)
   const cota = (await c.query<{ total: string | null }>(
     `select sum(quantidade)::text as total from cota where unidade_id = $1 and mes = $3::date and ${chaveDaCotaSql('servico_id', '$1', '$3::date')} = ${chaveDaCotaSql('$2', '$1', '$3::date')}`,
     [unidadeId, servicoJesId, inicio],
   )).rows[0]!.total;
   const { sobra, usada } = await contaDoServico(c, unidadeId, servicoJesId, mes);
-  // só o que a unidade lançou no JES da escala: o JES é de várias unidades, e o que as outras escalaram nele não é desta cota
+  // só o que a unidade lançou no serviço da escala: o serviço é de várias unidades, e o que as outras escalaram nele não é desta cota
   const usados = (await c.query<{ n: number }>(
     'select count(*)::int as n from alocacao where unidade_id = $3 and data between $2::date and $4::date and servico_id = $1',
     [servicoJesId, inicio, unidadeId, fim],
   )).rows[0]!.n;
   return { cota: cota === null && sobra === 0 ? null : Number(cota ?? 0) + sobra, usados, usadaPeloSeguinte: usada };
+}
+
+/** A cota de cada serviço lançado antes da escala no mês, na ordem dela (6.313.1: uma conta por serviço, pela chave da cota). */
+export async function cotasLancadasAntes(c: Consulta, unidadeId: string, servicos: ServicosDaRodada, mes: string): Promise<LancadoAntes[]> {
+  const lista: LancadoAntes[] = [];
+  for (const s of servicos.lancadosAntes) lista.push({ servico: { id: s.id, nome: s.nome, cor: s.cor }, ...(await cotaDoLancadoAntes(c, unidadeId, s.id, mes)) });
+  return lista;
 }
 
 /** Os dias vermelhos da escala no mês, em ordem (6.98.3: os da unidade). */
@@ -170,10 +184,10 @@ export async function lerEscala(c: Consulta, unidadeId: string, mes: string, esc
   const escala = await escolherEscala(c, unidadeId, escalaId);
   const linha = escala ? await linhaDoMes(c, escala.id, mes) : null;
   const etapa = etapaDoMes(linha);
-  const servicos = escala ? await servicosDaRodada(c, escala.id) : { jes: null, saldo: null };
+  const servicos: ServicosDaRodada = escala ? await servicosDaRodada(c, escala.id) : { saldo: null, lancadosAntes: [] };
   const doServico = await turnosDoServico(c, servicos.saldo?.id ?? null);
-  const turnosDoJes = await turnosDoServico(c, servicos.jes?.id ?? null);
-  const rotuloDe = new Map([...doServico, ...turnosDoJes].map((t) => [t.id, t.rotulo]));
+  const turnosDosLancadosAntes = (await Promise.all(servicos.lancadosAntes.map((s) => turnosDoServico(c, s.id)))).flat();
+  const rotuloDe = new Map([...doServico, ...turnosDosLancadosAntes].map((t) => [t.id, t.rotulo]));
   const elegiveis = await elegiveisDoMes(c, unidadeId, mes);
   const { marcados, participantesAntes } = await marcasDoMes(c, escala?.id ?? null, mes, linha?.id ?? null);
   const participantes = elegiveis.filter((p) => marcados.has(p.militarId));
@@ -193,7 +207,9 @@ export async function lerEscala(c: Consulta, unidadeId: string, mes: string, esc
   // quem a cota gravada ainda traz mas já não é elegível (lotado numa unidade acima, ou de antes da regra) deixa de aparecer, a menos que tenha lançamento no mês: o lançamento não some
   const comLancamento = new Set(lancados.map((l) => l.militarId));
   cotas = cotas.filter((x) => porId.has(x.militarId) || comLancamento.has(x.militarId));
-  const ehJes = (l: Lancamento) => l.servicoId === servicos.jes?.id;
+  // o que não é de serviço lançado antes é do saldo (inclusive o de um mês migrado, de outro serviço)
+  const idsLancadosAntes = new Set(servicos.lancadosAntes.map((s) => s.id));
+  const ehJes = (l: Lancamento) => idsLancadosAntes.has(l.servicoId);
   // 6.98.4: Oficiais não muda: a rodada de cotas é só da dona, e os dias vermelhos dela são os da unidade que a monta
   const diasVermelhos = escala ? await diasVermelhosDoMes(c, escala.id, mes, unidadeId) : [];
   const ehVermelho = new Set(diasVermelhos);
@@ -299,13 +315,13 @@ export async function lerEscala(c: Consulta, unidadeId: string, mes: string, esc
     encerradaEm: linha?.encerrada_em ?? null,
     escala,
     escalas,
-    servicos,
+    servicos: { saldo: servicos.saldo },
     turnosDoServico: doServico,
     oficiais,
     vez,
     turnos,
     lugaresDeSaldo,
-    jes: await jesDoMes(c, unidadeId, servicos.jes?.id ?? null, mes),
+    lancadosAntes: await cotasLancadasAntes(c, unidadeId, servicos, mes),
     diasVermelhos,
     avisos,
     ...(semSaldo ? { fechadaSemSaldo: true as const } : {}),
