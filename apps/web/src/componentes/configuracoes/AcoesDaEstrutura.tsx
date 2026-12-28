@@ -181,6 +181,12 @@ export function MoverUnidade({ no, arvore, aoFechar }: Comum & { arvore: NoDaArv
   const foraDaPropria = achatar(arvore).filter((x) => !proprias.has(x.no.id)).map((x) => ({ id: x.no.id, sigla: x.no.sigla, maeId: x.maeId, podeEditar: x.no.podeEditar }));
   const destinos = montarArvore(foraDaPropria.filter((x) => x.podeEditar), foraDaPropria);
   const efeito = useQuery({ ...consultaEfeitoDeMover(no.id, destino), enabled: destino !== '' });
+  // 6.311: a recusa e a lista de nomes repetidos eram do destino anterior; ao escolher outro destino saem da janela
+  const escolher = (id: string) => {
+    limpar();
+    setRepetidos([]);
+    setDestino(id);
+  };
   const mover = travar(async () => {
     limpar();
     setRepetidos([]);
@@ -201,7 +207,7 @@ export function MoverUnidade({ no, arvore, aoFechar }: Comum & { arvore: NoDaArv
         <div className="grid gap-1">
           <p className="text-sm font-medium">Unidade de cima</p>
           <div className="max-h-72 overflow-hidden rounded-md border border-linha">
-            <PainelDaArvore valor={destino} grupos={[{ rotulo: 'Unidade de cima', nos: destinos, aoEscolher: setDestino }]} />
+            <PainelDaArvore valor={destino} grupos={[{ rotulo: 'Unidade de cima', nos: destinos, aoEscolher: escolher }]} />
           </div>
         </div>
         {destino !== '' && efeito.isPending && <p className="text-sm text-apagado">Calculando o que muda…</p>}

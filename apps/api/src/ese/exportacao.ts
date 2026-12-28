@@ -181,7 +181,8 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
       const nomes = acumuladas.map((f) => nomeDaFuncao.get(f)!).sort(ptBr.compare).join(' + ');
       falta({
         cadastro: 'combinacao', id: `${r.guarnicao_id}:${modo}:${r.funcao_id}+${acumuladas.join(',')}`, nome: r.guarnicao!, campo: 'Combinação (No ESE)', onde: `/guarnicoes/${r.guarnicao_id}`,
-        texto: `${r.guarnicao}: a combinação ${r.funcao} + ${nomes} no bloco ${NOME_DO_MODO[modo]} (vai como ${r.funcao} enquanto não marcar).`,
+        // sem a marca simples da função principal o militar nem sai na exportação: o texto diz isso, e não que ele "vai como" a principal
+        texto: `${r.guarnicao}: a combinação ${r.funcao} + ${nomes} no bloco ${NOME_DO_MODO[modo]} (${b.funcao_ese === null ? 'fica de fora' : `vai como ${r.funcao}`} enquanto não marcar).`,
       });
     }
   }
@@ -198,13 +199,21 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
   }
   acumuladasNaExportacao.sort((x, y) => ptBr.compare(x.guarnicao, y.guarnicao));
 
-  // as guarnições cujas vagas foram acumuladas por militares de duas guarnições ou mais: ninguém vai na acumulada
+  // as guarnições cujas vagas foram acumuladas por militares de duas guarnições ou mais: essa guarnição vai na exportação normal. Um aviso por guarnição, por conjunto de origens e por turno, com os dias juntos e em ordem
   const turnoDaFaixa = new Map<string, string>();
   for (const r of rows) if (r.turno_ese) turnoDaFaixa.set(chaveDaFaixa(r.dia, r.inicio, r.fim), r.turno_ese);
-  const avisos = misturadas.map((m) => {
+  const misturadasJuntas = new Map<string, { guarnicao: string; origens: string[]; turno: string; dias: Set<string> }>();
+  for (const m of misturadas) {
     const turno = turnoDaFaixa.get(chaveDaFaixa(m.faixa.data, m.faixa.inicio, m.faixa.fim)) ?? `${m.faixa.inicio.slice(0, 5)} às ${m.faixa.fim.slice(0, 5)}`;
     const origens = m.origens.map((o) => nomeDaGuarnicao.get(o)!).sort(ptBr.compare);
-    return `${nomeDaGuarnicao.get(m.guarnicao)} em ${ddmm(m.faixa.data)}, ${turno}: as vagas foram acumuladas por militares de ${listaDeNomes(origens)}; nenhuma vai na exportação acumulada.`;
+    const chave = [m.guarnicao, ...origens, turno].join('|');
+    const junto = misturadasJuntas.get(chave) ?? { guarnicao: nomeDaGuarnicao.get(m.guarnicao)!, origens, turno, dias: new Set<string>() };
+    junto.dias.add(m.faixa.data);
+    misturadasJuntas.set(chave, junto);
+  }
+  const avisos = [...misturadasJuntas.values()].map((j) => {
+    const dias = listaDeNomes([...j.dias].sort().map(ddmm));
+    return `${j.guarnicao} em ${dias}, ${j.turno}: as vagas foram acumuladas por militares de ${listaDeNomes(j.origens)}, e a ${j.guarnicao} vai na exportação normal.`;
   });
   return { alocacoes, faltando: [...faltando.values()], combinadas, acumuladas: acumuladasNaExportacao, avisos };
 }

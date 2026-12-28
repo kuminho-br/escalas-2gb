@@ -108,6 +108,25 @@ describe('mover confere o nome na nova linha (6.306.2)', () => {
     expect(await maeDe(t.m)).toBe(t.a);
   });
 
+  it('moverComMuitosItens: uma subárvore com 300 itens e um destino com 300 itens, sem repetidos, confere e move em menos de 2 s', async () => {
+    const t = await ramo();
+    for (const [unidade, prefixo] of [[t.m, 'Da movida'], [t.a, 'Do destino']] as const) {
+      await api.banco.query("insert into guarnicao (unidade_id, nome) select $1, $2 || ' ' || g from generate_series(1, 300) g", [unidade, prefixo]);
+    }
+    const inicio = performance.now();
+    const r = await mover(t.m, t.a);
+    const ms = performance.now() - inicio;
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(ms).toBeLessThan(2000);
+    expect(await maeDe(t.m)).toBe(t.a);
+  });
+
+  it('moverUnidadeSemItens: a unidade e as de baixo sem nenhum item (nem o destino): o mover grava, sem erro', async () => {
+    const t = await ramo(true);
+    expect((await mover(t.m, t.a)).status).toBe(200);
+    expect(await maeDe(t.m)).toBe(t.a);
+  });
+
   it('moverConfereCaixaEEspaco: "pe seguro " contra "PE Seguro" também é recusado', async () => {
     const t = await ramo();
     await semear('guarnicao', t.a, 'PE Seguro');
