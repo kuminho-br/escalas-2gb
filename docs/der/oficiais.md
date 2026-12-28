@@ -1,12 +1,12 @@
 # DER: Escala dos oficiais
 
-A rodada de cotas do mês: participantes, cotas, coberturas, saldo acumulado e o memorial de cálculo.
+A rodada de cotas do mês: participantes, os oficiais de outras unidades trazidos para a escala, cotas, coberturas, saldo acumulado e o memorial de cálculo.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0134_papel_na_escala_dos_oficiais.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0135_oficiais_externo.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (6):** `oficiais_mes`, `oficiais_participante`, `oficiais_cota`, `oficiais_cobertura`, `oficiais_saldo`, `oficiais_memorial`.
+- **Tabelas do bloco (7):** `oficiais_mes`, `oficiais_participante`, `oficiais_cota`, `oficiais_cobertura`, `oficiais_saldo`, `oficiais_memorial`, `oficiais_externo`.
 - **De outros blocos, só como caixa:** `alocacao`, `escala`, `militar`, `unidade`, `usuario`.
-- **Relações:** 14. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 16. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -63,6 +63,14 @@ erDiagram
         text motivo
         jsonb conta
     }
+    oficiais_externo {
+        uuid id PK
+        uuid escala_id FK
+        uuid militar_id FK
+        date desde
+        date ate
+        text observacao
+    }
     alocacao
     escala
     militar
@@ -72,6 +80,8 @@ erDiagram
     militar ||--o{ oficiais_cobertura : "saiu_militar_id"
     oficiais_mes ||--o{ oficiais_cota : "mes_id"
     militar ||--o{ oficiais_cota : "militar_id"
+    escala ||--o{ oficiais_externo : "escala_id"
+    militar ||--o{ oficiais_externo : "militar_id"
     oficiais_mes ||--o{ oficiais_memorial : "mes_id"
     usuario |o--o{ oficiais_memorial : "usuario_id"
     escala ||--o{ oficiais_mes : "escala_id"

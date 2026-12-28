@@ -8,6 +8,7 @@ import {
   compararAntiguidade,
   detectarChoques,
   diasDoMes,
+  ehOficialPeloQuadro,
   motivoDaJornada,
   turnoCoberto,
   unirFaixas,
@@ -85,7 +86,7 @@ export const FORA_DO_DIA_DA_EQUIPE = 'Não é o dia da equipe';
 /** O motivo "só falta marcar o horário": é a última conferência de cada turno, então ele quer dizer que todas as outras regras passaram. */
 export const SEM_VOLUNTARIADO = 'Não marcou voluntariado neste horário';
 
-import { ehOficial, MOTIVO_OFICIAL } from './quadros-da-escala.ts';
+import { MOTIVO_OFICIAL } from './quadros-da-escala.ts';
 
 const PESO_DA_ORIGEM: Record<OrigemDoCandidato, number> = { unidade: 0, alcance: 1, externo: 2 };
 
@@ -230,8 +231,8 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
     const ja = porMilitar.get(m.id);
     if (!ja || peso(m) < peso(ja)) porMilitar.set(m.id, m);
   }
-  // as telas de praças só pegam o QBMG e quem está sem quadro, pelo quadro do período que vale no dia; o militar pedido pelo id passa (e recebe o motivo)
-  const militares = [...porMilitar.values()].filter((m) => somenteMilitar !== undefined || !ehOficial(m.quadro));
+  // as telas de praças só pegam quem não é oficial (o QBMG e quem está sem quadro), pelo quadro do período que vale no dia; o militar pedido pelo id passa (e recebe o motivo)
+  const militares = [...porMilitar.values()].filter((m) => somenteMilitar !== undefined || !ehOficialPeloQuadro(m.quadro));
   const ids = militares.map((m) => m.id);
   const doMes = opcoes.doMes && ids.every((id) => opcoes.doMes!.ids.has(id)) ? opcoes.doMes : null;
   const doDia = new Set(ids);
@@ -296,7 +297,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
     let noTurno: AlocacaoDaJanela | undefined;
     const pronto = (militarMotivo: string | null, porTurno: Avaliado['porTurno'] = []): Avaliado => ({ voluntario, externo, origem: m.origem, candidato: base, militarMotivo, porTurno, antig: m.antiguidade, postoOrdem: m.posto_ordem, cnh: cnhParaEscala(m), habilitacao: { motorista: m.motorista, cnh: m.cnh }, lotacaoUnidadeId: m.lotacao_unidade, foraDoDiaDaEquipe: foraDoDiaDaEquipeNaFaixa, ...(noTurno ? { noTurno: { alocacaoId: noTurno.id, turnoId: noTurno.turnoId } } : {}) });
     if (!m.lotado_no_dia) return pronto(NAO_LOTADO);
-    if (ehOficial(m.quadro)) return pronto(MOTIVO_OFICIAL);
+    if (ehOficialPeloQuadro(m.quadro)) return pronto(MOTIVO_OFICIAL);
     if (!m.ativo) return pronto(m.situacao);
     if (afastados.has(m.id) && !v.ignorarAfastamento) return pronto('Afastado');
     const motivoCnh = exigida ? motivoDaCnh(m, exigida) : null;

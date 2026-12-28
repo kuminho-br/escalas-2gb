@@ -15,7 +15,7 @@ import { jaComecou } from './passado.ts';
 import { chaveDaFaixa } from './leitura.ts';
 import { cicloDaEquipe, equipeDoDia1, equipeJaNoMes, equipesDoCiclo, MSG_CICLO_MUDOU, type EquipeDoCiclo } from './ciclo-do-mes.ts';
 import { tamanhoDoCiclo } from './ciclo-do-pronto.ts';
-import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from './quadros-da-escala.ts';
+import { PODE_SER_ESCALADO, FORA_DOS_OFICIAIS } from './quadros-da-escala.ts';
 
 export { tamanhoDoCiclo, equipesDoCiclo, equipeDoDia1, MSG_CICLO_MUDOU };
 
@@ -58,7 +58,7 @@ async function militaresDoProntoSemEquipe(c: Consulta, unidadeId: string, equipe
        from militar m join posto_grad p on p.id = m.posto_grad_id
       where exists (
         select 1 from rastreio l
-         where l.militar_id = m.id and l.unidade_id = $1 and l.jornada = 'pronto' and ${PODE_SER_ESCALADO} and ${SO_QBMG_OU_SEM_QUADRO}
+         where l.militar_id = m.id and l.unidade_id = $1 and l.jornada = 'pronto' and ${PODE_SER_ESCALADO} and ${FORA_DOS_OFICIAIS}
            and (l.equipe_id is null or not (l.equipe_id = any($4::uuid[]))) and l.desde < $3::date and (l.ate is null or l.ate >= $2::date))
       order by p.ordem, m.nome_guerra`,
     [unidadeId, inicioDoMes, inicioDoSeguinte, equipes.map((e) => e.id)],
@@ -138,7 +138,7 @@ export async function planejarPreEscala(
   const membros = (
     await c.query<{ equipe_id: string; n: number }>(
       `select l.equipe_id, count(distinct l.militar_id)::int as n from rastreio l join militar m on m.id = l.militar_id
-        where l.unidade_id = $1 and l.jornada = 'pronto' and ${PODE_SER_ESCALADO} and ${SO_QBMG_OU_SEM_QUADRO} and l.desde < $3::date and (l.ate is null or l.ate >= $2::date) group by l.equipe_id`,
+        where l.unidade_id = $1 and l.jornada = 'pronto' and ${PODE_SER_ESCALADO} and ${FORA_DOS_OFICIAIS} and l.desde < $3::date and (l.ate is null or l.ate >= $2::date) group by l.equipe_id`,
       [unidadeId, inicioDoMes, inicioDoSeguinte],
     )
   ).rows;
@@ -708,7 +708,7 @@ async function planejarExpediente(c: Consulta, unidadeId: string, mes: string, p
     await c.query<{ militar_id: string; desde: string; ate: string | null }>(
       `select l.militar_id, to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate
          from rastreio l join militar m on m.id = l.militar_id
-        where l.unidade_id = $1 and l.jornada = 'adm' and ${PODE_SER_ESCALADO} and ${SO_QBMG_OU_SEM_QUADRO} and l.desde < $3::date and (l.ate is null or l.ate >= $2::date)`,
+        where l.unidade_id = $1 and l.jornada = 'adm' and ${PODE_SER_ESCALADO} and ${FORA_DOS_OFICIAIS} and l.desde < $3::date and (l.ate is null or l.ate >= $2::date)`,
       [unidadeId, inicioDoMes, inicioDoSeguinte],
     )
   ).rows;
@@ -719,7 +719,7 @@ async function planejarExpediente(c: Consulta, unidadeId: string, mes: string, p
         await c.query<{ militar_id: string; desde: string; ate: string | null; cobertas: number[] }>(
           `select l.militar_id, to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate, ${alcancesQueCobrem('l.unidade_id', 4, 5)} as cobertas
              from rastreio l join militar m on m.id = l.militar_id
-            where l.unidade_id <> $1 and ${noAlcance('l.unidade_id', 4, 5)} and l.jornada = 'adm' and ${PODE_SER_ESCALADO} and ${SO_QBMG_OU_SEM_QUADRO}
+            where l.unidade_id <> $1 and ${noAlcance('l.unidade_id', 4, 5)} and l.jornada = 'adm' and ${PODE_SER_ESCALADO} and ${FORA_DOS_OFICIAIS}
               and l.desde < $3::date and (l.ate is null or l.ate >= $2::date)
               and not exists (select 1 from escala e where e.unidade_id = l.unidade_id and e.ativa and e.distribuicao = 'pre_escala')`,
           [unidadeId, inicioDoMes, inicioDoSeguinte, competencias.map((k) => k.unidadeId), competencias.map((k) => k.incluiAbaixo)],

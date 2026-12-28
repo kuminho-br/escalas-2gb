@@ -32,6 +32,7 @@ import { rotasImportacao } from './importacao/rotas.ts';
 import { rotasPlanilhaDaEstrutura } from './importacao/estrutura-rotas.ts';
 import { rotasEfetivo } from './efetivo/rotas.ts';
 import { rotasOficiais } from './oficiais/rotas.ts';
+import { rotasOficiaisExternos } from './oficiais/externos.ts';
 import { rotasDoAcervo } from './acervo/rotas.ts';
 import { rotasInstrucoes } from './instrucoes/rotas.ts';
 import { rotasAjuda } from './ajuda/rotas.ts';
@@ -122,6 +123,7 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasGrade(comAuth));
   app.route(prefixo, rotasPainelDoMes(comAuth));
   app.route(prefixo, rotasOficiais(comAuth));
+  app.route(prefixo, rotasOficiaisExternos(comAuth));
   app.route(prefixo, rotasVoluntariado({ ...comAuth, limiteDeBuscas: opcoes.limiteDeBuscas }));
   app.route(prefixo, rotasVisao({ ...comAuth, limiteDeBuscas: opcoes.limiteDeBuscas }));
   // a importação que grava nos dados de um módulo em desenvolvimento responde 404 no real, como as rotas do módulo (6.244.3): o modelo, a prévia e a confirmação

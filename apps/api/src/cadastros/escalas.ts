@@ -332,6 +332,10 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
       const atual = (await dep.banco.query<{ distribuicao: string; em_uso: boolean }>(
         'select distribuicao, (exists (select 1 from alocacao where escala_id = $1) or exists (select 1 from oficiais_mes where escala_id = $1)) as em_uso from escala where id = $1', [id])).rows[0]!;
       if (atual.distribuicao !== d.distribuicao && atual.em_uso) return c.json({ erro: 'Esta escala já tem militares escalados ou um mês dos oficiais: o jeito de distribuir não muda.', campos: { distribuicao: 'O jeito de distribuir não muda com militares escalados.' } }, 409);
+      // 6.313.2: o oficial de outra unidade só vale na escala de rodada de cotas; mudar o jeito de distribuir o deixaria sem uso, escondido: tira-se antes
+      if (atual.distribuicao !== d.distribuicao && (await dep.banco.query('select 1 from oficiais_externo where escala_id = $1 limit 1', [id])).rows.length) {
+        return c.json({ erro: 'Esta escala tem oficiais de outras unidades: tire-os antes de mudar o jeito de distribuir.', campos: { distribuicao: 'Tire os oficiais de outras unidades antes de mudar o jeito de distribuir.' } }, 409);
+      }
     }
     try {
       const e = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {

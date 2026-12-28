@@ -33,6 +33,7 @@ export const TABELA: Record<string, string> = {
   alocacao_acumulo: 'acúmulos de função', alocacao_acumulo_retirado: 'acúmulos retirados', cota_dia: 'dias das cotas', escala_previa: 'prévias da escala', funcao_padrao_acumulo: 'acúmulos das funções padrão',
   guarnicao_baixa: 'baixas da guarnição', guarnicao_funcao_ese: 'funções da guarnição no ESE', guarnicao_ese: 'blocos do ESE da guarnição', guarnicao_ese_funcao: 'funções dos blocos do ESE', ocorrencia_empenho: 'empenhos em ocorrências', oficiais_memorial: 'memorial dos oficiais',
   servico_do_papel: 'o serviço de cada papel',
+  oficiais_externo: 'oficiais de outras unidades',
 };
 export const nomeDaTabela = (t: string) => TABELA[t] ?? t.replace(/_/g, ' ');
 

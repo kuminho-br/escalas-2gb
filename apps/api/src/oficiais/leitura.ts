@@ -198,7 +198,7 @@ export async function lerEscala(c: Consulta, unidadeId: string, mes: string, esc
   const doServico = await turnosDoServico(c, servicos.saldo?.id ?? null);
   const turnosDosLancadosAntes = (await Promise.all(servicos.lancadosAntes.map((s) => turnosDoServico(c, s.id)))).flat();
   const rotuloDe = new Map([...doServico, ...turnosDosLancadosAntes].map((t) => [t.id, t.rotulo]));
-  const elegiveis = await elegiveisDoMes(c, unidadeId, mes);
+  const elegiveis = await elegiveisDoMes(c, unidadeId, mes, escala?.id ?? null);
   const { marcados, participantesAntes } = await marcasDoMes(c, escala?.id ?? null, mes, linha?.id ?? null);
   const participantes = elegiveis.filter((p) => marcados.has(p.militarId));
   const anteriores = await saldosAnteriores(c, unidadeId, mes);
@@ -343,7 +343,7 @@ export async function lerSaldo(c: Consulta, unidadeId: string, hoje = hojeRecife
   const escala = await escolherEscala(c, unidadeId, escalaId);
   const linhaAtual = escala ? await linhaDoMes(c, escala.id, mesAtual) : null;
   const { marcados } = await marcasDoMes(c, escala?.id ?? null, mesAtual, linhaAtual?.id ?? null);
-  const participantes = (await elegiveisDoMes(c, unidadeId, mesAtual)).filter((p) => marcados.has(p.militarId));
+  const participantes = (await elegiveisDoMes(c, unidadeId, mesAtual, escala?.id ?? null)).filter((p) => marcados.has(p.militarId));
   const ordemIds = ordemDeEscolha(participantes, linhaAtual?.ordem_manual ?? []);
 
   const { rows: lanc } = await c.query<{

@@ -21,6 +21,7 @@ export * from './grade.ts';
 export * from './painel-do-mes.ts';
 export * from './usuarios.ts';
 export * from './oficiais.ts';
+export * from './oficiais-externos.ts';
 export * from './estrutura.ts';
 export * from './visao.ts';
 export * from './consulta.ts';

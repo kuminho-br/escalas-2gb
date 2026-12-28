@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { EscalaDosOficiais, LancamentoEntrada, MemorialDaEscala, OficialNoSaldo } from 'contratos';
+import type { EscalaDosOficiais, LancamentoEntrada, MemorialDaEscala, MudarOficialExterno, NovoOficialExterno, OficialExterno, OficialNoSaldo } from 'contratos';
 import { pedir } from './cliente';
 
 // A escala dos oficiais (QOC e QOA): uma escala comum de rodada de cotas. O mês com os lugares e as cotas de saldo, e o painel de saldo.
@@ -48,3 +48,16 @@ export const lancarAjuste = (qc: QueryClient, unidadeId: string, militarId: stri
 /** O memorial de cálculo do mês: a conta atual, os registros de cada recálculo (do mais novo) e os serviços do mês (6.30). */
 export const consultaMemorialDosOficiais = (unidadeId: string, mes: string, escalaId?: string) =>
   queryOptions({ queryKey: ['oficiais', unidadeId, 'memorial', mes, escalaId ?? 'padrao'], queryFn: () => pedir<MemorialDaEscala>('GET', `${base(unidadeId, mes)}/memorial${daEscala(escalaId)}`) });
+
+// Os oficiais de outras unidades na escala dos oficiais (6.313.2): o vínculo é da escala. Trazer, mudar o fim e tirar mexem nos elegíveis e nas cotas do mês, então a escala do mês e o painel de saldo voltam a buscar.
+export const consultaOficiaisExternos = (escalaId: string) =>
+  queryOptions({ queryKey: ['oficiais-externos', escalaId], queryFn: () => pedir<OficialExterno[]>('GET', `/api/escalas/${escalaId}/oficiais-externos`) });
+async function mudarExternos<T>(qc: QueryClient, escalaId: string, pedido: Promise<T>): Promise<T> {
+  const r = await pedido;
+  await Promise.all([qc.invalidateQueries({ queryKey: ['oficiais-externos', escalaId] }), qc.invalidateQueries({ queryKey: ['oficiais'] })]);
+  return r;
+}
+export const trazerOficialExterno = (qc: QueryClient, escalaId: string, novo: NovoOficialExterno) => mudarExternos(qc, escalaId, pedir<OficialExterno>('POST', `/api/escalas/${escalaId}/oficiais-externos`, novo));
+export const mudarOficialExterno = (qc: QueryClient, escalaId: string, vinculoId: string, mudanca: MudarOficialExterno) =>
+  mudarExternos(qc, escalaId, pedir<OficialExterno>('PATCH', `/api/escalas/${escalaId}/oficiais-externos/${vinculoId}`, mudanca));
+export const tirarOficialExterno = (qc: QueryClient, escalaId: string, vinculoId: string) => mudarExternos(qc, escalaId, pedir<null>('DELETE', `/api/escalas/${escalaId}/oficiais-externos/${vinculoId}`));

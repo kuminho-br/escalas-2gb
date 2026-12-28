@@ -6,7 +6,7 @@ import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 import { ancoraQueVale } from './ancora-do-ciclo.ts';
 import { tamanhoDoCiclo } from './ciclo-do-pronto.ts';
-import { SO_QBMG_OU_SEM_QUADRO } from './quadros-da-escala.ts';
+import { FORA_DOS_OFICIAIS } from './quadros-da-escala.ts';
 
 export const MSG_CICLO_MUDOU = 'O ciclo do Pronto mudou de tamanho neste mês: escolha a equipe do dia 1.';
 
@@ -57,7 +57,7 @@ export async function equipeDoDia1(c: Consulta, unidadeId: string, mes: string):
   const lotados = (
     await c.query<{ id: string; equipe_id: string }>(
       `select distinct on (m.id) m.id, l.equipe_id from rastreio l join militar m on m.id = l.militar_id
-        where l.unidade_id = $1 and l.jornada = 'pronto' and l.equipe_id is not null and ${SO_QBMG_OU_SEM_QUADRO} order by m.id, l.desde desc`,
+        where l.unidade_id = $1 and l.jornada = 'pronto' and l.equipe_id is not null and ${FORA_DOS_OFICIAIS} order by m.id, l.desde desc`,
       [unidadeId],
     )
   ).rows;

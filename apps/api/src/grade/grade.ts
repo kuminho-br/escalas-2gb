@@ -20,7 +20,7 @@ import { alocacoesDaJanela, horariosDaUnidade, somarOutrasUnidades, type Tipo } 
 import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { alcancesQueCobrem, competenciasDeEscalas, noAlcance, nomeDoGrupoDoAlcance } from '../escala/alcance-de-escalas.ts';
 import { cotasDeSaldo } from '../escala/cota-de-saldo.ts';
-import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
+import { PODE_SER_ESCALADO, FORA_DOS_OFICIAIS } from '../escala/quadros-da-escala.ts';
 
 type Pessoa = { id: string; matricula: string; nomeGuerra: string; posto: string; postoOrdem: number; antiguidade: number | null; ativo: boolean; motorista: boolean; cnh: string[]; voluntarioPjes: boolean };
 /** `unidadeId` e `sigla`: a unidade da lotação. A ordem das unidades na árvore vem da trilha de `asUnidades`. */
@@ -117,7 +117,7 @@ export async function montarGradeDoMes(
          from rastreio l join militar m on m.id = l.militar_id join posto_grad p on p.id = m.posto_grad_id join unidade un on un.id = l.unidade_id
          left join equipe e on e.id = l.equipe_id
         where ${daqui} and l.desde <= $3::date and (l.ate is null or l.ate >= $2::date)
-          and ${SO_QBMG_OU_SEM_QUADRO}`,
+          and ${FORA_DOS_OFICIAIS}`,
       [unidadeId, primeiro, ultimo],
     )
   ).rows.map((r): Lotado => ({
@@ -157,7 +157,7 @@ export async function montarGradeDoMes(
                       from vinculo_externo ve
                       left join lateral (select r.quadro_id from rastreio r where r.militar_id = ve.militar_id
                                           order by (r.desde <= $2::date and (r.ate is null or r.ate >= $2::date)) desc, r.desde desc limit 1) l on true
-                     where ${opcoes.abaixo ? naArvore('ve.unidade_id') : 've.unidade_id = $1'} and ve.desde <= $3::date and (ve.ate is null or ve.ate >= $2::date) and ${SO_QBMG_OU_SEM_QUADRO}) v on v.unidade_id = d.id
+                     where ${opcoes.abaixo ? naArvore('ve.unidade_id') : 've.unidade_id = $1'} and ve.desde <= $3::date and (ve.ate is null or ve.ate >= $2::date) and ${FORA_DOS_OFICIAIS}) v on v.unidade_id = d.id
         where g.id = $1`,
       [unidadeId, primeiro, ultimo],
     )
@@ -180,7 +180,7 @@ export async function montarGradeDoMes(
                   to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate, un.id as unidade_id, un.sigla, ${alcancesQueCobrem('l.unidade_id', 4, 5)} as cobertas
              from rastreio l join militar m on m.id = l.militar_id join posto_grad p on p.id = m.posto_grad_id join unidade un on un.id = l.unidade_id
              left join equipe e on e.id = l.equipe_id
-            where ${noAlcance('l.unidade_id', 4, 5)} and l.desde <= $3::date and (l.ate is null or l.ate >= $2::date) and l.militar_id <> all($1::uuid[]) and ${SO_QBMG_OU_SEM_QUADRO}
+            where ${noAlcance('l.unidade_id', 4, 5)} and l.desde <= $3::date and (l.ate is null or l.ate >= $2::date) and l.militar_id <> all($1::uuid[]) and ${FORA_DOS_OFICIAIS}
             order by l.militar_id, l.desde`,
           [[...idsLotados], primeiro, ultimo, competencias.map((k) => k.unidadeId), competencias.map((k) => k.incluiAbaixo)],
         )

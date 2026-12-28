@@ -52,7 +52,7 @@ export async function cotasDosMembros(c: Consulta, r: Rodada, linha: LinhaDoMes)
     'select militar_id, dias, devido::text as devido, cota, sobra from oficiais_cota where mes_id = $1 order by ordem', [linha.id])).rows;
   if (gravadas.length === 0) return null;
   const membros = new Set(gravadas.map((g) => g.militar_id));
-  const elegiveis = (await elegiveisDoMes(c, r.unidadeId, r.mes)).filter((p) => membros.has(p.militarId));
+  const elegiveis = (await elegiveisDoMes(c, r.unidadeId, r.mes, r.escalaId)).filter((p) => membros.has(p.militarId));
   const porId = new Map(elegiveis.map((p) => [p.militarId, p]));
   const restantes = gravadas.filter((g) => !porId.has(g.militar_id)).map((g) => ({ militarId: g.militar_id, dias: g.dias }));
   const lista = [...ordemDeEscolha(elegiveis, linha.ordem_manual).map((id) => ({ militarId: id, dias: porId.get(id)!.dias })), ...restantes];

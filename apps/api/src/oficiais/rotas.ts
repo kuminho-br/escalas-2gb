@@ -13,6 +13,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { remover } from '../escala/alocacoes.ts';
 import { choqueDoLancamento } from '../escala/choque-do-lancamento.ts';
 import { comPassado, justificativaDoCorpo, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
+import { foraDoPeriodoDoVinculo, MSG_FORA_DO_PERIODO } from './externos.ts';
 import { congelarPublicadaAntes, faltaCongelar } from './publicacao.ts';
 import { contaDoMes, cotasDosMembros, cotasIguais, gravarCotas, lugaresDeSaldo, MSG_SEM_SALDO, Recusa, refazerDosMembros, registrarMemorial, rotuloDoMilitar, type Rodada } from './cotas.ts';
 import { ehLancadoAntes, escolherEscala, lancamentosDoMes, lerEscala, lerSaldo, linhaDoMes, servicosDaRodada, turnosDoServico, type LinhaDoMes } from './leitura.ts';
@@ -54,7 +55,7 @@ async function refazerCotas(tx: Consulta, r: Rodada, quem: { usuarioId: string; 
   if (linha.fechada_em) throw new Recusa(409, MSG_COTA_FECHADA);
   const total = await lugaresDeSaldo(tx, r);
   const manual = ordemManual ?? linha.ordem_manual;
-  const elegiveis = await elegiveisDoMes(tx, r.unidadeId, r.mes);
+  const elegiveis = await elegiveisDoMes(tx, r.unidadeId, r.mes, r.escalaId);
   const { marcados } = await marcasDoMes(tx, r.escalaId, r.mes, linha.id);
   const participantes = elegiveis.filter((p) => marcados.has(p.militarId));
   if (elegiveis.length > 0 && participantes.length === 0) throw new Recusa(409, MSG_SEM_PARTICIPANTES);
@@ -268,7 +269,7 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const marcar = [...new Set(corpo.dados.militarIds)];
     const rod = { unidadeId: a.u, escalaId: a.escala!.id, mes: a.mes };
     return mudar(c, rod, async (tx) => {
-      const elegiveis = new Set((await elegiveisDoMes(tx, a.u, a.mes)).map((p) => p.militarId));
+      const elegiveis = new Set((await elegiveisDoMes(tx, a.u, a.mes, rod.escalaId)).map((p) => p.militarId));
       await garantirMes(tx, rod);
       const linha = (await linhaDoMes(tx, rod.escalaId, rod.mes, true))!;
       if (linha.fechada_em) throw new Recusa(409, MSG_PARTICIPANTES_FECHADOS);
@@ -341,9 +342,11 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       if (servico === 'saldo') {
         if (!naCota) throw new Recusa(400, MSG_FORA_DA_ESCALA);
       } else {
-        const elegivel = (await elegiveisDoMes(tx, rod.unidadeId, rod.mes)).some((p) => p.militarId === militarId);
+        const elegivel = (await elegiveisDoMes(tx, rod.unidadeId, rod.mes, rod.escalaId)).some((p) => p.militarId === militarId);
         if (!elegivel && !naCota) throw new Recusa(400, MSG_FORA_DA_ESCALA);
       }
+      // o oficial de outra unidade só pega turno nos dias do vínculo dele (6.313.2); o da casa não tem período
+      if (await foraDoPeriodoDoVinculo(tx, rod.unidadeId, rod.escalaId, militarId, dia)) throw new Recusa(409, MSG_FORA_DO_PERIODO);
       // o afastado não pega turno no dia do afastamento (a tela já avisa; a API recusa também)
       const afast = (await afastamentosDoMes(tx, [militarId], rod.mes)).get(militarId)?.find((x) => x.inicio <= dia && dia <= x.fim);
       if (afast) throw new Recusa(409, `${await rotuloDoMilitar(tx, militarId)} está afastado em ${dia.slice(8)}/${dia.slice(5, 7)} (${afast.tipo}) e não pode ficar com este turno.`);

@@ -30,6 +30,7 @@ describe('o item Oficiais e a rota', () => {
     '/api/eu': { status: 200, corpo: eu },
     [`/api/unidades/u-gb/oficiais/${MES}`]: { status: 200, corpo: SEM_ESCALA },
     '/api/unidades/u-gb/oficiais-saldo': { status: 200, corpo: [] },
+    '/api/escalas/e-of/oficiais-externos': { status: 200, corpo: [] },
     '/api/unidades/u-gb/servicos': { status: 200, corpo: [] },
   });
 
@@ -121,6 +122,7 @@ function abrirEscala(e: EscalaDosOficiais, extra: Record<string, { status: numbe
     '/api/eu': { status: 200, corpo: GESTOR },
     [`GET ${URL_MES}`]: { status: 200, corpo: e },
     'GET /api/unidades/u-gb/oficiais-saldo': { status: 200, corpo: [] },
+    'GET /api/escalas/e-of/oficiais-externos': { status: 200, corpo: [] },
     'GET /api/unidades/u-gb/servicos': { status: 200, corpo: [SERVICO] },
     // o estado da escala no mês (6.141): rascunho, salvo se o teste disser outro
     'GET /api/escalas/e-of/mes/2027-01': { status: 200, corpo: { escalaId: 'e-of', unidadeId: 'u-gb', mes: MES, nome: 'Oficiais de operações', estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: true } },
@@ -1060,6 +1062,7 @@ describe('as regras', () => {
       '/api/eu': { status: 200, corpo: GESTOR },
       [`GET ${URL_MES}`]: { status: 200, corpo: escala() },
       'GET /api/unidades/u-gb/oficiais-saldo': { status: 200, corpo: [] },
+      'GET /api/escalas/e-of/oficiais-externos': { status: 200, corpo: [] },
       'GET /api/unidades/u-gb/servicos': { status: 200, corpo: [SERVICO] },
     });
     abrir(`/oficiais?mes=${MES}`);
@@ -1076,6 +1079,7 @@ describe('as regras', () => {
       '/api/eu': { status: 200, corpo: GESTOR },
       [`GET ${URL_MES}`]: { status: 200, corpo: escala() },
       'GET /api/unidades/u-gb/oficiais-saldo': { status: 200, corpo: [] },
+      'GET /api/escalas/e-of/oficiais-externos': { status: 200, corpo: [] },
       'GET /api/unidades/u-gb/servicos': { status: 200, corpo: [SERVICO] },
     });
     abrir(`/oficiais?mes=${MES}`);

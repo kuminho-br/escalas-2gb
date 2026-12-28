@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 140 tabelas e as 334 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 141 tabelas e as 336 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0134_papel_na_escala_dos_oficiais.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0135_oficiais_externo.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -101,6 +101,7 @@ erDiagram
     oferta_de_permuta
     oficiais_cobertura
     oficiais_cota
+    oficiais_externo
     oficiais_memorial
     oficiais_mes
     oficiais_participante
@@ -374,6 +375,8 @@ erDiagram
     militar ||--o{ oficiais_cobertura : "saiu_militar_id"
     oficiais_mes ||--o{ oficiais_cota : "mes_id"
     militar ||--o{ oficiais_cota : "militar_id"
+    escala ||--o{ oficiais_externo : "escala_id"
+    militar ||--o{ oficiais_externo : "militar_id"
     oficiais_mes ||--o{ oficiais_memorial : "mes_id"
     usuario |o--o{ oficiais_memorial : "usuario_id"
     escala ||--o{ oficiais_mes : "escala_id"
