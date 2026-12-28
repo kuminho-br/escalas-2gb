@@ -336,7 +336,7 @@ describe('Escolher militar', () => {
 // ---- Trocar ----
 const TROCAS: OpcoesDeTroca = {
   livres: { aptos: [{ militarId: 'm-livre', posto: 'SD', nomeGuerra: 'CHARLIE', matricula: '100003-3', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto' }] }], emChoque: [], fora: [], acumular: [] },
-  escalados: [{ militarId: 'm-bravo', posto: 'SD', nomeGuerra: 'BRAVO', matricula: '100002-2', alocacoes: [{ alocacaoId: 'a-b1', onde: 'Ordinário, 20h às 8h, Motorista do ABT', permuta: false }] }],
+  escalados: [{ militarId: 'm-bravo', posto: 'SD', nomeGuerra: 'BRAVO', matricula: '100002-2', alocacoes: [{ alocacaoId: 'a-b1', onde: 'Ordinário, 20h–08h, Motorista do ABT', permuta: false }] }],
   vagas: [],
 };
 const ESCALA_E_ORD: EscalaDoMes = { ...ESCALA, escalaId: 'e-ord', nome: 'Ordinário', dias: [] };

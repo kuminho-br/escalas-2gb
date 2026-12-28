@@ -33,9 +33,9 @@ const ACHADOS: MilitarParaVerVoluntariado[] = [
   { militarId: 'm3', posto: 'Cb', nomeGuerra: 'DANTAS', matricula: '102508-1', lotacao: '1ª SB / 3º GB', podeEditar: false },
 ];
 const REGISTRO: RegistroDeAlteracao[] = [
-  { id: 'r3', em: '2026-12-11T19:02:00.000Z', por: { patente: '2º Sgt', nomeGuerra: 'BARRETO' }, tipo: 'voluntariado_apagado', data: dia(21), antes: [], depois: null, justificativa: null, texto: 'Dia 21: o Pronto 08h–08h ocupou o horário e apagou a marca das 08h às 16h.' },
-  { id: 'r2', em: '2026-12-10T12:41:00.000Z', por: { patente: '2º Sgt', nomeGuerra: 'BARRETO' }, tipo: 'voluntariado_corrigido', data: dia(23), antes: [], depois: [], justificativa: null, texto: 'Dia 23: marcou das 16h às 00h.' },
-  { id: 'r1', em: '2026-12-08T17:20:00.000Z', por: null, tipo: 'voluntariado_apagado', data: dia(20), antes: [], depois: null, justificativa: null, texto: 'Dia 20: o Pronto 08h–08h ocupou o horário e apagou a marca das 16h às 00h.' },
+  { id: 'r3', em: '2026-12-11T19:02:00.000Z', por: { patente: '2º Sgt', nomeGuerra: 'BARRETO' }, tipo: 'voluntariado_apagado', data: dia(21), antes: [], depois: null, justificativa: null, texto: 'Dia 21: o Pronto 08h–08h ocupou o horário e apagou a marca das 8h às 16h.' },
+  { id: 'r2', em: '2026-12-10T12:41:00.000Z', por: { patente: '2º Sgt', nomeGuerra: 'BARRETO' }, tipo: 'voluntariado_corrigido', data: dia(23), antes: [], depois: [], justificativa: null, texto: 'Dia 23: marcou das 16h às 24h.' },
+  { id: 'r1', em: '2026-12-08T17:20:00.000Z', por: null, tipo: 'voluntariado_apagado', data: dia(20), antes: [], depois: null, justificativa: null, texto: 'Dia 20: o Pronto 08h–08h ocupou o horário e apagou a marca das 16h às 24h.' },
 ];
 
 function api(extra: Parameters<typeof simularApi>[0] = {}) {
@@ -159,7 +159,7 @@ describe('"Ver o voluntariado de" (6.186.1)', () => {
     const f = api({ [`PATCH /api/militares/m2/voluntariado/${MES}`]: { status: 200, corpo: { ...FONSECA, faixas: [faixa(19, '08:00', '16:00'), faixa(20, '08:00', '16:00')] } } });
     await abrirTela();
     await escolher(/FONSECA/, 'Sd FONSECA');
-    await userEvent.click(within(calendario()).getByRole('button', { name: 'Dia 19, 08h às 16h' }));
+    await userEvent.click(within(calendario()).getByRole('button', { name: 'Dia 19, 8h às 16h' }));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     const dialogo = await screen.findByRole('dialog');
     expect(dialogo).toHaveTextContent('Alterar o voluntariado de Sd FONSECA?');
@@ -177,7 +177,7 @@ describe('"Ver o voluntariado de" (6.186.1)', () => {
     api();
     await abrirTela();
     await escolher(/FONSECA/, 'Sd FONSECA');
-    await userEvent.click(within(calendario()).getByRole('button', { name: 'Dia 19, 08h às 16h' }));
+    await userEvent.click(within(calendario()).getByRole('button', { name: 'Dia 19, 8h às 16h' }));
     const pergunta = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await userEvent.click(screen.getByRole('button', { name: 'Voltar ao meu voluntariado' }));
     await waitFor(() => expect(pergunta).toHaveBeenCalledWith(MENSAGEM_PENDENTE));
@@ -196,7 +196,7 @@ describe('as Correções embaixo do calendário (6.186.1)', () => {
     const itens = within(secao).getAllByRole('listitem');
     expect(itens).toHaveLength(3);
     expect(within(itens[0]!).getByText('Dia 21:').tagName).toBe('STRONG');
-    expect(itens[0]).toHaveTextContent('Dia 21: o Pronto 08h–08h ocupou o horário e apagou a marca das 08h às 16h.');
+    expect(itens[0]).toHaveTextContent('Dia 21: o Pronto 08h–08h ocupou o horário e apagou a marca das 8h às 16h.');
     expect(itens[0]).toHaveTextContent('ao ser escalado por 2º Sgt BARRETO · 11/12/2026 às 16:02');
     expect(itens[1]).toHaveTextContent('por 2º Sgt BARRETO · 10/12/2026 às 09:41');
     expect(itens[1]).not.toHaveTextContent('ao ser escalado');

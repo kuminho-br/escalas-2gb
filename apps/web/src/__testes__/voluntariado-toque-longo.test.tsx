@@ -51,7 +51,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
   it('segurar o dedo 500 ms mostra quem marcou e não muda o bloco; soltar apaga a frase e o clique que vem depois não marca nem desmarca', async () => {
     api();
     const cal = await abrirTela();
-    const b = bloco(cal, 21, '08h', '20h');
+    const b = bloco(cal, 21, '8h', '20h');
     expect(b).toHaveAttribute('aria-pressed', 'true');
     vi.useFakeTimers();
     fireEvent.pointerDown(b, dedo());
@@ -76,7 +76,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
   it('o toque curto continua marcando e desmarcando, sem frase', async () => {
     api();
     const cal = await abrirTela();
-    const b = bloco(cal, 20, '08h', '20h');
+    const b = bloco(cal, 20, '8h', '20h');
     expect(b).toHaveAttribute('aria-pressed', 'true');
     vi.useFakeTimers();
     fireEvent.pointerDown(b, dedo());
@@ -92,7 +92,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
   it('mexer o dedo mais de 8 px antes dos 500 ms é rolagem: nada aparece; o cancelamento do ponteiro também desarma', async () => {
     api();
     const cal = await abrirTela();
-    const b = bloco(cal, 21, '08h', '20h');
+    const b = bloco(cal, 21, '8h', '20h');
     vi.useFakeTimers();
     fireEvent.pointerDown(b, dedo(10, 10));
     fireEvent.pointerMove(b, dedo(10, 20));
@@ -117,7 +117,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
     api();
     const cal = await abrirTela();
     for (const [n, esperado] of [[20, 'true'], [5, 'false']] as const) {
-      const b = bloco(cal, n, '08h', '20h');
+      const b = bloco(cal, n, '8h', '20h');
       vi.useFakeTimers();
       fireEvent.pointerDown(b, dedo());
       passar(TOQUE_LONGO_MS + 100);
@@ -132,7 +132,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
   it('com o mouse nada muda: apertar marca na hora (o arrasto) e não há frase por segurar', async () => {
     api();
     const cal = await abrirTela();
-    const b = bloco(cal, 5, '08h', '20h');
+    const b = bloco(cal, 5, '8h', '20h');
     expect(b).toHaveAttribute('aria-pressed', 'false');
     vi.useFakeTimers();
     fireEvent.pointerDown(b, { pointerType: 'mouse', button: 0 });
@@ -145,7 +145,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
   it('o menu do navegador do toque longo não abre por cima do bloco que mostrou a frase; fora disso, o menu é do navegador', async () => {
     api();
     const cal = await abrirTela();
-    const b = bloco(cal, 21, '08h', '20h');
+    const b = bloco(cal, 21, '8h', '20h');
     // sem toque, o menu do mouse (o botão direito) é do navegador
     expect(fireEvent.contextMenu(b)).toBe(true);
     vi.useFakeTimers();
@@ -158,7 +158,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
   it('o navegador que não manda o clique depois do toque longo (a tela de toque do Windows, o long-tap do Android) não engole o Enter do teclado que vem depois', async () => {
     api();
     const cal = await abrirTela();
-    const b = bloco(cal, 20, '08h', '20h');
+    const b = bloco(cal, 20, '8h', '20h');
     expect(b).toHaveAttribute('aria-pressed', 'true');
     vi.useFakeTimers();
     fireEvent.pointerDown(b, dedo());
@@ -172,7 +172,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
   it('o cancelamento do ponteiro depois de a frase aparecer (o dedo começou a rolar) apaga a frase, e o próximo clique marca', async () => {
     api();
     const cal = await abrirTela();
-    const b = bloco(cal, 21, '08h', '20h');
+    const b = bloco(cal, 21, '8h', '20h');
     vi.useFakeTimers();
     fireEvent.pointerDown(b, dedo());
     passar(TOQUE_LONGO_MS);
@@ -190,7 +190,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
     api();
     const cal = await abrirTela();
     vi.useFakeTimers();
-    const semFrase = bloco(cal, 20, '08h', '20h');
+    const semFrase = bloco(cal, 20, '8h', '20h');
     fireEvent.pointerDown(semFrase, dedo());
     expect(fireEvent.contextMenu(semFrase)).toBe(false);
     passar(TOQUE_LONGO_MS);
@@ -202,7 +202,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
   it('um segundo dedo desarma o toque longo (a pinça não é toque longo)', async () => {
     api();
     const cal = await abrirTela();
-    const b = bloco(cal, 21, '08h', '20h');
+    const b = bloco(cal, 21, '8h', '20h');
     vi.useFakeTimers();
     fireEvent.pointerDown(b, { ...dedo(), pointerId: 1 });
     fireEvent.pointerDown(b, { ...dedo(40, 40), pointerId: 2 });
@@ -216,7 +216,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
       [`GET /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ ...DAS_MARCAS, servicos: [{ data: dia(16), inicio: '08:00', fim: '20:00', servico: 'Pronto', cor: '#2F8F5B', rotulo: 'Pronto 08h–20h', consideraVoluntariado: false }] }) },
     });
     const cal = await abrirTela();
-    const ocupado = within(cal).getByRole('button', { name: /^Dia 16, 08h às 20h: ocupado/ });
+    const ocupado = within(cal).getByRole('button', { name: /^Dia 16, 8h às 20h: ocupado/ });
     vi.useFakeTimers();
     fireEvent.pointerDown(ocupado, dedo());
     passar(TOQUE_LONGO_MS + 100);
@@ -229,7 +229,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
   it('desmontar a tela no meio do toque limpa o temporizador', async () => {
     api();
     const cal = await abrirTela();
-    const b = bloco(cal, 21, '08h', '20h');
+    const b = bloco(cal, 21, '8h', '20h');
     vi.useFakeTimers();
     const armar = vi.spyOn(window, 'setTimeout');
     const limpar = vi.spyOn(window, 'clearTimeout');

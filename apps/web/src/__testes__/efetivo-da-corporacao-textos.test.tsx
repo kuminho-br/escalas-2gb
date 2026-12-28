@@ -25,6 +25,11 @@ describe('as horas e os dias', () => {
     expect(textoDoTurno({ inicio: '20:00', fim: '08:00', fimNoDiaSeguinte: true, desde: 720 }, '2026-12-31')).toBe('20h às 8h de sex 1 jan');
   });
 
+  it('o turno que acaba à meia-noite diz "24h" e não leva o "de qua 9" (a API marca o fim como do dia seguinte, e é a meia-noite do mesmo dia)', () => {
+    expect(textoDoTurno({ inicio: '16:00', fim: '00:00', fimNoDiaSeguinte: true, desde: 480 }, '2026-12-08')).toBe('16h às 24h');
+    expect(textoDoTurno({ inicio: '08:00', fim: '00:00', fimNoDiaSeguinte: false, desde: 0 }, '2026-12-08')).toBe('8h às 24h');
+  });
+
   it('o dia de serviço em curso: antes das 08h de Recife ainda é o dia anterior', () => {
     // 10:59 UTC = 07:59 em Recife; 11:00 UTC = 08:00
     expect(diaDeServicoEmCurso(new Date('2026-12-09T10:59:00Z'))).toBe('2026-12-08');

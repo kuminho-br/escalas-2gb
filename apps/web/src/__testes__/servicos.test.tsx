@@ -173,7 +173,10 @@ describe('serviços', () => {
     api({ 'GET /api/servicos/s3': { status: 200, corpo: PRONTO } });
     abrir('/servicos/s3');
     // Pronto vai até 32h: a última marca (30h, "06h") fica centrada, não deslocada para a esquerda
-    const marca = (await screen.findAllByText('06h')).at(-1)!;
+    const marcas = await screen.findAllByText('06h');
+    // as marcas da régua seguem num formato só, também depois das 24h: a das 6h e a das 30h
+    expect(marcas).toHaveLength(2);
+    const marca = marcas.at(-1)!;
     expect(marca).toHaveClass('-translate-x-1/2');
     expect(marca).not.toHaveClass('last:-translate-x-full');
   });

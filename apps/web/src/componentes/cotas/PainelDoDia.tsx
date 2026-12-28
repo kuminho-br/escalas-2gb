@@ -76,13 +76,20 @@ export function PainelDoDia({ data, dia, falta, feriado, soLeitura, folha, recus
               value={dia?.maximo ?? ''}
               // 6.315 (item 86): só inteiros. A vírgula, o ponto e os sinais não entram ao digitar; colar só vale se for um inteiro; e o que chegar por outro caminho (a troca do valor sem a tecla) com decimal é recusado
               onKeyDown={(e) => {
-                if (NAO_E_INTEIRO.has(e.key)) e.preventDefault();
+                // os atalhos (Ctrl+"-" do zoom, Cmd+V…) seguem livres: só a tecla sozinha é recusada
+                if (!e.ctrlKey && !e.metaKey && !e.altKey && NAO_E_INTEIRO.has(e.key)) e.preventDefault();
               }}
               onPaste={(e) => {
                 if (!/^\d+$/.test(e.clipboardData.getData('text').trim())) e.preventDefault();
               }}
               onChange={(e) => {
-                if (/^\d*$/.test(e.target.value)) aoMudarMaximo(e.target.value);
+                const campo = e.target;
+                // o teclado virtual que não manda a tecla: o texto inválido ("12,") chega como campo vazio com `badInput`, e não é um limite apagado; volta ao que estava
+                if (campo.validity.badInput || !/^\d*$/.test(campo.value)) {
+                  campo.value = dia?.maximo == null ? '' : String(dia.maximo);
+                  return;
+                }
+                aoMudarMaximo(campo.value);
               }}
               onBlur={aoSairDoMaximo}
             />

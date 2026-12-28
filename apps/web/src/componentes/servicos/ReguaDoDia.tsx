@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { fimDaRegua, segmentosDoDia, sobreposicoes, textoMinutos } from '@/lib/turnos';
 import { horarioDoTurno } from '@/lib/horario';
 
-/** "Os turnos A e B se sobrepõem das 07h às 08h e das 18h às 19h." — um par por frase; 24h seguidas saem "o dia todo". */
+/** "Os turnos A e B se sobrepõem das 7h às 8h e das 18h às 19h." — um par por frase; 24h seguidas saem "o dia todo". */
 function frasesDeSobreposicao(turnos: Servico['turnos']): string[] {
   const porPar = new Map<string, string[]>();
   for (const s of sobreposicoes(turnos)) {
@@ -77,7 +77,7 @@ export function ReguaDoDia({ servico }: { servico: Servico }) {
             className={cn('absolute', h === 0 ? 'translate-x-0' : h * 60 === fim ? '-translate-x-full' : '-translate-x-1/2')}
             style={{ left: pct(h * 60) }}
           >
-            {h <= 24 ? `${String(h).padStart(2, '0')}h` : textoMinutos(h * 60)}
+            {`${String(h <= 24 ? h : h - 24).padStart(2, '0')}h`}
           </span>
         ))}
       </div>

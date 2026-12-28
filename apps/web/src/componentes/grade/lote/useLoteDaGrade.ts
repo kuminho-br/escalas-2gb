@@ -12,6 +12,7 @@ import type { CamposDoLote } from './FaixaDoLote';
 import type { Plaquinha } from './MenuDeVagas';
 import { ajustesVazios, motivoAcertado, restaDaCota, vagaCheia, type Ajustes } from './ajustes-do-lote';
 import { MOTIVO_FORA_DO_VINCULO, type EstadoDaCelulaDoLote, type ItemDoHistorico, type LoteNaTabela } from './lote';
+import { horarioDoTurno } from '@/lib/horario';
 
 type Vaga = { guarnicaoId: string | null; funcaoId: string | null; rotulo: string };
 const MOTIVO_DE_OUTRA_ESCALA = 'Esta escala não é da unidade deste militar.';
@@ -428,7 +429,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     modo: config.modo,
     servicos: [...(config.modo === 'remover' ? [{ chave: 'todos', nome: 'Todos' }] : []), ...opcoes.map((o) => ({ chave: o.chave, nome: o.rotulo }))],
     servico: config.modo === 'remover' && config.todos ? 'todos' : (atual?.chave ?? ''),
-    turnos: (atual?.turnos ?? []).map((t) => ({ id: t.id, texto: `Turno ${t.letra}, ${t.inicio} às ${t.fim}` })),
+    turnos: (atual?.turnos ?? []).map((t) => ({ id: t.id, texto: `Turno ${t.letra}, ${horarioDoTurno(t.inicio, t.fim)}` })),
     turno: turno?.id ?? '',
     vaga: typeof config.vaga === 'object' ? chaveDaVaga(config.vaga) : config.vaga,
     vagas: vagasComAEscolhida.map((v) => ({ chave: chaveDaVaga(v), rotulo: rotuloNaLista(v) })),

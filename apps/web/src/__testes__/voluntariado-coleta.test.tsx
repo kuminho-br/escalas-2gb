@@ -105,7 +105,7 @@ describe('alterar o que o militar preencheu pede confirmação (7.2)', () => {
   it('ao salvar um mês preenchido pelo militar, o aviso diz que a alteração fica registrada; cancelar não salva', async () => {
     const f = api({ [`PATCH /api/militares/m1/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m1') } });
     await abrirOMilitar('m1', 'CABRAL');
-    await userEvent.click(bloco(6, '16h', '00h'));
+    await userEvent.click(bloco(6, '16h', '24h'));
     await userEvent.click(salvar());
     const dialogo = await screen.findByRole('dialog');
     expect(dialogo).toHaveTextContent('Alterar o voluntariado de SD CABRAL?');
@@ -114,13 +114,13 @@ describe('alterar o que o militar preencheu pede confirmação (7.2)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(f.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
     // a marcação continua na tela, para a pessoa decidir de novo
-    expect(bloco(6, '16h', '00h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(6, '16h', '24h')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('"Alterar" salva', async () => {
     const f = api({ [`PATCH /api/militares/m1/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m1') } });
     await abrirOMilitar('m1', 'CABRAL');
-    await userEvent.click(bloco(6, '16h', '00h'));
+    await userEvent.click(bloco(6, '16h', '24h'));
     await userEvent.click(salvar());
     await responderConfirmacao('Alterar');
     await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m1/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(6), '16:00', '24:00')])));
@@ -129,7 +129,7 @@ describe('alterar o que o militar preencheu pede confirmação (7.2)', () => {
   it('o mês que o escalante lançou também pede confirmação: a alteração é no voluntariado de outro (6.186.1)', async () => {
     const f = api({ [`PATCH /api/militares/m4/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m4') } });
     await abrirOMilitar('m4', 'DANTAS');
-    await userEvent.click(bloco(6, '16h', '00h'));
+    await userEvent.click(bloco(6, '16h', '24h'));
     await userEvent.click(salvar());
     await responderConfirmacao('Alterar');
     await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m4/voluntariado/${MES}`)).toBeTruthy());
@@ -140,7 +140,7 @@ describe('alterar o que o militar preencheu pede confirmação (7.2)', () => {
     const servicos = [{ data: dia(6), inicio: '16:00', fim: '24:00', servico: 'Pronto', cor: '#2F8F5B', rotulo: 'Pronto 16h–00h', consideraVoluntariado: false }];
     api({ [`GET /api/unidades/u-1sb/voluntariado/${MES}`]: { status: 200, corpo: lista }, [`GET /api/militares/m4/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m4', { servicos }) } });
     await abrirOMilitar('m4', 'DANTAS');
-    await userEvent.click(within(calendario()).getByRole('button', { name: 'Dia 6, 16h às 00h: ocupado, Pronto 16h–00h' }));
+    await userEvent.click(within(calendario()).getByRole('button', { name: 'Dia 6, 16h às 24h: ocupado, Pronto 16h–00h' }));
     expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Você já está escalado: Pronto 16h–00h. Este horário não se marca.');
   });
 
@@ -148,7 +148,7 @@ describe('alterar o que o militar preencheu pede confirmação (7.2)', () => {
     const lista = { ...LISTA, militares: LISTA.militares.map((m) => (m.militarId === 'm4' ? { ...m, matricula: EU_EXEMPLO.militar.matricula } : m)) };
     const f = api({ [`GET /api/unidades/u-1sb/voluntariado/${MES}`]: { status: 200, corpo: lista }, [`PATCH /api/militares/m4/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m4') } });
     await abrirOMilitar('m4', 'DANTAS');
-    await userEvent.click(bloco(6, '16h', '00h'));
+    await userEvent.click(bloco(6, '16h', '24h'));
     await userEvent.click(salvar());
     await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m4/voluntariado/${MES}`)).toBeTruthy());
     expect(screen.queryByRole('dialog')).toBeNull();

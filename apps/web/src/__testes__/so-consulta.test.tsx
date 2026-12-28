@@ -267,8 +267,8 @@ describe('as cinco telas numa unidade só de consulta', () => {
     expect(await screen.findByText(FAIXA_DE_CONSULTA)).toBeInTheDocument();
     const calendario = await screen.findByRole('group', { name: 'Calendário do voluntariado' });
     // o bloco marcado e o que não está marcado, ditos no nome (a cor sozinha não diz nada ao leitor de tela)
-    expect(within(calendario).getByRole('img', { name: 'Dia 5, 00h às 12h: marcado' })).toBeInTheDocument();
-    expect(within(calendario).getByRole('img', { name: 'Dia 5, 12h às 00h: não marcado' })).toBeInTheDocument();
+    expect(within(calendario).getByRole('img', { name: 'Dia 5, 0h às 12h: marcado' })).toBeInTheDocument();
+    expect(within(calendario).getByRole('img', { name: 'Dia 5, 12h às 24h: não marcado' })).toBeInTheDocument();
     expect(within(calendario).queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryByText(/Como marcar|Atalhos de teclado/)).toBeNull();
     // o militar aberto não está "lançando": a lista só diz quantos dias ele tem

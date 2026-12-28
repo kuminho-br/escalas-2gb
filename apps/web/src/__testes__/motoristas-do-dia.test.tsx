@@ -44,7 +44,7 @@ describe('a lista "Motoristas do dia" na página', () => {
     expect(secao.getByRole('heading', { name: 'Motoristas do dia' })).toBeInTheDocument();
     const linhas = secao.getAllByRole('row').slice(1);
     expect(linhas).toHaveLength(2);
-    expect(linhas[0]).toHaveTextContent('08h–20h');
+    expect(linhas[0]).toHaveTextContent('8h às 20h');
     expect(linhas[0]).toHaveTextContent('SD ALMEIDA');
     expect(linhas[0]).toHaveTextContent('102337-7');
     // 6.278: a CNH resumida: só a maior das que não são A, e a A quando a carteira a tem
@@ -52,7 +52,7 @@ describe('a lista "Motoristas do dia" na página', () => {
     expect(linhas[0]).toHaveTextContent('ABT-01');
     expect(linhas[0]).toHaveTextContent('Motorista');
     expect(linhas[0]).toHaveTextContent('1ª SB');
-    expect(linhas[1]).toHaveTextContent('20h–08h');
+    expect(linhas[1]).toHaveTextContent('20h às 8h');
     expect(linhas[1]).toHaveTextContent('SD PINTO');
     expect(within(linhas[1]!).getAllByRole('cell')[2]).toHaveTextContent(/(^|\s)AD$/);
     expect(secao.queryByText(/BARRETO/)).toBeNull();

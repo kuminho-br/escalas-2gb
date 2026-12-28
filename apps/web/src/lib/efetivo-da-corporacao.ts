@@ -52,7 +52,9 @@ function diaAnteriorCurto(dia: string): string {
 export function textoDoTurno(turno: { inicio: string; fim: string; fimNoDiaSeguinte: boolean; desde: number }, dia: string): string {
   // mais de 8h antes das 08h do dia é antes da meia-noite: começou na véspera
   const daVespera = turno.desde < -HORA_DO_DIA_DE_SERVICO * 60 ? ` de ${diaAnteriorCurto(dia)}` : '';
-  return `${horaCurta(turno.inicio)}${daVespera} às ${horaCurta(turno.fim, !turno.fimNoDiaSeguinte)}${turno.fimNoDiaSeguinte ? ` de ${diaSeguinteCurto(dia)}` : ''}`;
+  // o turno que acaba à meia-noite diz "24h" e não leva o "de qua 9": a API marca o fim como do dia seguinte (`fim <= inicio`), mas é a meia-noite do mesmo dia
+  const aMeiaNoite = turno.fim === '00:00';
+  return `${horaCurta(turno.inicio)}${daVespera} às ${horaCurta(turno.fim, aMeiaNoite)}${turno.fimNoDiaSeguinte && !aMeiaNoite ? ` de ${diaSeguinteCurto(dia)}` : ''}`;
 }
 
 const HORA_EM_RECIFE = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Recife', hour: '2-digit', hourCycle: 'h23' });

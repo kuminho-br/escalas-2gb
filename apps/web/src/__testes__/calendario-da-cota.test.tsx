@@ -234,6 +234,22 @@ describe('o Máximo do dia aceita só inteiros (6.315, item 86)', () => {
     expect(maximo).toHaveAttribute('min', '3');
   });
 
+  it('o teclado virtual que não manda a tecla (a vírgula chega como "dado inválido", e o campo entrega vazio) não apaga o limite que já estava', async () => {
+    const maximo = await campo(3, 12);
+    Object.defineProperty(maximo, 'validity', { configurable: true, value: { badInput: true } });
+    fireEvent.change(maximo, { target: { value: '' } });
+    expect(maximo).toHaveValue(12);
+  });
+
+  it('as teclas de atalho com Ctrl, Cmd ou Alt (o zoom da página, por exemplo) seguem livres no campo', async () => {
+    const maximo = await campo(3, 5);
+    for (const key of ['-', '+', 'e']) {
+      const tecla = new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true });
+      maximo.dispatchEvent(tecla);
+      expect(tecla.defaultPrevented).toBe(false);
+    }
+  });
+
   it('o campo vazio continua permitido: sem limite', async () => {
     const maximo = await campo(3, 5);
     await userEvent.clear(maximo);

@@ -19,11 +19,13 @@ import { cn } from '@/lib/utils';
 import { useEhCelular } from '@/lib/useEhCelular';
 import { CLASSE_DA_TECLA, GuiaComoMarcar } from './GuiaComoMarcar';
 import { OutroHorario } from './OutroHorario';
+import { horarioDoTurno } from '@/lib/horario';
+import { textoMinutos } from '@/lib/turnos';
 
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const hh = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}h`;
 const minutosDe = (hora: string): number => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3));
-const fmt = (f: { inicio: string; fim: string }) => `${hh(minutosDe(f.inicio))} às ${hh(minutosDe(f.fim))}`;
+const fmt = (f: { inicio: string; fim: string }) => horarioDoTurno(f.inicio, f.fim);
 /** O listrado da marcação do escalante (6.262): o vinho em diagonal, o mesmo da amostra da legenda. */
 const LISTRADO = 'bg-[repeating-linear-gradient(135deg,var(--color-vinho)_0_4px,var(--color-superficie)_4px_8px)]';
 /** Junta ao nome ou à dica do bloco o que se diz de quem marcou: depois de um "dois-pontos" já posto, com ponto e vírgula. */
@@ -245,7 +247,7 @@ export function CalendarioDoVoluntariado({
       <span>{recado}</span>
     </p>
   );
-  const rotuloDoBloco = (dia: number, b: Faixa) => `Dia ${dia}, ${hh(b.inicio)} às ${hh(b.fim % 1440)}`;
+  const rotuloDoBloco = (dia: number, b: Faixa) => `Dia ${dia}, ${textoMinutos(b.inicio)} às ${textoMinutos(b.fim, true)}`;
   // celular: um dia por linha, só toque (o arrasto não vale: deslizar o dedo rola a página)
   const celular = useEhCelular();
 
@@ -407,7 +409,7 @@ export function CalendarioDoVoluntariado({
                 {blocos.map((b, k) => {
                   const { situacao, servico } = situacoes[k]!;
                   const e = estadoDoBloco(efetivas, d, b);
-                  const horario = `${hh(b.inicio)} às ${hh(b.fim % 1440)}`;
+                  const horario = `${textoMinutos(b.inicio)} às ${textoMinutos(b.fim, true)}`;
                   // todos os serviços que tocam o bloco vão na dica e no recado (o nome acessível fica com o que explica a situação)
                   const rotulos = servicosDoBloco(servicos, d, b).map((x) => x.rotulo).join(' e ');
                   // 6.262: só o pedaço marcado se pinta, cada um com o desenho de quem marcou; o do escalante diz na dica e no nome quem foi e quando
@@ -561,7 +563,7 @@ export function CalendarioDoVoluntariado({
               </div>
               {faixasForaDosBlocos(efetivas, d, cortes).length > 0 && (
                 <p data-outras className={cn('flex flex-wrap gap-x-2 text-xs leading-4 text-apagado', celular && 'col-span-2 col-start-2 row-start-2')}>
-                  {faixasForaDosBlocos(efetivas, d, cortes).map((f) => <span key={f.inicio}>{`${horaDe(f.inicio)} às ${horaDe(f.fim)}`}</span>)}
+                  {faixasForaDosBlocos(efetivas, d, cortes).map((f) => <span key={f.inicio}>{`${textoMinutos(f.inicio)} às ${textoMinutos(f.fim, true)}`}</span>)}
                 </p>
               )}
             </div>
