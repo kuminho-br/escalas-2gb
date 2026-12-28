@@ -5,15 +5,19 @@
 import { useCallback, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type RefObject } from 'react';
 
 const CELULA = '[data-gcelula]';
-/** O que mora dentro de uma célula marcada que não é a própria célula (um link do cabeçalho do dia) deixa de ser parada do Tab. */
-const DENTRO_DA_CELULA = 'th[data-gcelula] a, th[data-gcelula] button, td[data-gcelula] a, td[data-gcelula] button';
-type Posicao = { linha: string; coluna: string; indice: number };
+/** O que mora dentro de uma célula marcada que não é a própria célula (um link do cabeçalho do dia, os quadradinhos de uma célula com vários serviços) deixa de ser parada do Tab. */
+const DENTRO_DA_CELULA = 'th[data-gcelula] a, th[data-gcelula] button, td[data-gcelula] a, td[data-gcelula] button, [data-gcelula][role=group] button';
+/** Onde a pessoa estava na Grade: a linha, a coluna, o lugar da linha e a coluna que as setas de cima e de baixo procuram. A tela que desmonta a tabela entre dois meses guarda isto e a devolve. */
+export type PosicaoNaGrade = { linha: string; coluna: string; indice: number; desejada: number };
+type Posicao = PosicaoNaGrade;
 type Linha = { tr: HTMLElement; celulas: HTMLElement[] };
 
 const linhasDe = (caixa: HTMLElement): Linha[] =>
   [...caixa.querySelectorAll<HTMLElement>('tr')].map((tr) => ({ tr, celulas: [...tr.querySelectorAll<HTMLElement>(CELULA)] })).filter((l) => l.celulas.length > 0);
 
 export function usarGradePeloTeclado(caixa: RefObject<HTMLElement | null>, o: {
+  /** onde guardar a posição, se a tela quer que ela sobreviva à tabela (a troca de mês); sem isto, a posição vive e morre com a tabela */
+  guardarEm?: RefObject<PosicaoNaGrade | null>;
   /** desligada, a tabela volta ao que era (cada célula uma parada do Tab): a escolha dos serviços da permuta */
   ligado: boolean;
   /** com o painel do dia (ou o da permuta) aberto, as teclas são dele: a Grade não reage */
@@ -23,11 +27,12 @@ export function usarGradePeloTeclado(caixa: RefObject<HTMLElement | null>, o: {
   /** a coluna onde se entra na primeira vez: o dia de hoje, ou o dia 1 se hoje não está no mês */
   colunaDeEntrada: string;
 }) {
-  const ativa = useRef<Posicao | null>(null);
+  const propria = useRef<Posicao | null>(null);
+  const ativa = o.guardarEm ?? propria;
   /** o foco está numa célula da Grade (e não em outro lugar da tela) */
   const dentro = useRef(false);
   /** a coluna que as setas de cima e de baixo procuram (a que a pessoa tinha antes de passar por uma linha de uma célula só) */
-  const desejada = useRef(0);
+  const desejada = useRef(ativa.current?.desejada ?? 0);
   const noVertical = useRef(false);
   const atual = useRef(o);
   atual.current = o;
@@ -51,11 +56,11 @@ export function usarGradePeloTeclado(caixa: RefObject<HTMLElement | null>, o: {
     const linhas = linhasDe(c);
     const i = linhas.findIndex((l) => l.celulas.includes(el));
     if (i < 0) return;
-    ativa.current = { linha: linhas[i]!.tr.dataset.gl ?? '', coluna: el.dataset.gcelula ?? '', indice: i };
     if (!noVertical.current) desejada.current = linhas[i]!.celulas.indexOf(el);
+    ativa.current = { linha: linhas[i]!.tr.dataset.gl ?? '', coluna: el.dataset.gcelula ?? '', indice: i, desejada: desejada.current };
     for (const outra of c.querySelectorAll<HTMLElement>(`${CELULA}[tabindex="0"]`)) if (outra !== el) outra.tabIndex = -1;
     el.tabIndex = 0;
-  }, [caixa]);
+  }, [caixa, ativa]);
 
   // depois de cada desenho: uma célula só com `tabindex=0` (a ativa) e as outras com -1; uma célula ativa que sumiu (o filtro, a busca, outro mês) passa para a mais próxima, e o foco que ia
   // se perder junto com ela vai para essa
@@ -67,8 +72,11 @@ export function usarGradePeloTeclado(caixa: RefObject<HTMLElement | null>, o: {
       return;
     }
     const alvo = resolver(linhasDe(c));
-    for (const el of c.querySelectorAll<HTMLElement>(CELULA)) el.tabIndex = el === alvo ? 0 : -1;
-    for (const el of c.querySelectorAll<HTMLElement>(DENTRO_DA_CELULA)) if (!el.matches(CELULA)) el.tabIndex = -1;
+    for (const el of c.querySelectorAll<HTMLElement>(CELULA)) {
+      const quer = el === alvo ? 0 : -1;
+      if (el.tabIndex !== quer || !el.hasAttribute('tabindex')) el.tabIndex = quer;
+    }
+    for (const el of c.querySelectorAll<HTMLElement>(DENTRO_DA_CELULA)) if (!el.matches(CELULA) && el.getAttribute('tabindex') !== '-1') el.tabIndex = -1;
     if (alvo && dentro.current && (!document.activeElement || document.activeElement === document.body)) {
       lembrar(alvo);
       alvo.focus({ preventScroll: true });
@@ -101,11 +109,30 @@ export function usarGradePeloTeclado(caixa: RefObject<HTMLElement | null>, o: {
     const celula = alvo.closest<HTMLElement>(CELULA);
     if (!celula || !c.contains(celula)) return;
     const k = e.key;
+    // dentro de uma célula de vários quadradinhos: ← e → andam entre eles e Esc volta à célula (Enter e Espaço são do botão); as outras setas andam pelas células, como de fora
+    if (alvo !== celula && celula.getAttribute('role') === 'group') {
+      const botoes = [...celula.querySelectorAll<HTMLElement>('button')];
+      const de = botoes.indexOf(alvo.closest<HTMLElement>('button') as HTMLElement);
+      if ((k === 'ArrowLeft' || k === 'ArrowRight') && !e.ctrlKey && de >= 0) {
+        e.preventDefault();
+        botoes[Math.min(botoes.length - 1, Math.max(0, de + (k === 'ArrowRight' ? 1 : -1)))]!.focus();
+        return;
+      }
+      if (k === 'Escape') {
+        e.preventDefault();
+        celula.focus();
+        return;
+      }
+    }
     // Enter e Espaço: o botão já faz o que o clique faz; a célula que não é botão abre o que há nela (o link do dia, o primeiro quadradinho de um dia com vários serviços)
     if (k === 'Enter' || k === ' ') {
       if (alvo !== celula || celula.tagName === 'BUTTON') return;
       const dentroDela = celula.querySelector<HTMLElement>('button, a');
-      if (!dentroDela) return;
+      // sem nada para abrir, o Espaço também não rola a página
+      if (!dentroDela) {
+        if (k === ' ') e.preventDefault();
+        return;
+      }
       e.preventDefault();
       if (celula.getAttribute('role') === 'group') dentroDela.focus();
       else dentroDela.click();

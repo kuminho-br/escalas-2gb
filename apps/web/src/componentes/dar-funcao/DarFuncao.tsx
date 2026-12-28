@@ -44,8 +44,9 @@ type Contexto = {
   efeito: Efeito | null;
   /** 6.314: o militar foi pego pelo teclado (Enter ou Espaço na placa): as vagas viram paradas do Tab e o foco volta à placa no fim */
   teclado: boolean;
-  /** a placa avisa que o próximo `pegar` vem do teclado */
+  /** a placa avisa que o próximo `pegar` vem do teclado, e que o clique do teclado acabou (se o clique foi tomado por uma vaga, o aviso não pode sobrar para o mouse) */
   pegarPeloTeclado: () => void;
+  fimDoClique: () => void;
   /** o foco que espera a placa nova aparecer (depois de gravar e a tela reler): a placa que monta com esse id o recebe, uma vez */
   focoPendente: () => string | null;
   focoRecebido: () => void;
@@ -83,7 +84,10 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
   const tecladoRef = useRef(false);
   const proximoPeloTeclado = useRef(false);
   const focoPendente = useRef<string | null>(null);
+  const prazoDoFoco = useRef<ReturnType<typeof setTimeout> | null>(null);
   const focoAoFechar = useRef<string | null>(null);
+  /** a pergunta da troca fecha com o foco por conta de quem a abriu (o fluxo veio do teclado) */
+  const focoDoDialogo = useRef(false);
   // o motivo da recusa da tela vai num recado próprio: o aviso do sistema tem uma vaga só, e usá-lo apagaria o "Desfazer" do movimento anterior e cobriria a barra do modo tocar
   const [recado, setRecado] = useState<{ texto: string } | null>(null);
   useEffect(() => {
@@ -126,8 +130,13 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       el.focus();
       return;
     }
+    if (prazoDoFoco.current) clearTimeout(prazoDoFoco.current);
     focoPendente.current = id;
-    setTimeout(() => {
+  }, []);
+  /** A gravação acabou: a placa nova tem um prazo para aparecer (a espera pelo motivo do passado, antes disso, não conta). */
+  const armarPrazoDoFoco = useCallback((id: string) => {
+    if (prazoDoFoco.current) clearTimeout(prazoDoFoco.current);
+    prazoDoFoco.current = setTimeout(() => {
       if (focoPendente.current === id) focoPendente.current = null;
     }, DURA_O_FOCO_MS);
   }, []);
@@ -146,15 +155,18 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
     tecladoRef.current = false;
     if (pelaTecla) {
       focoAoFechar.current = null;
+      focoDoDialogo.current = true;
       focarPlaca(quemFoca!, true);
     }
     try {
       await mover(queryClient, { movimentos });
+      if (pelaTecla) armarPrazoDoFoco(quemFoca!);
       marcar('encaixe', lugar);
       avisar({ texto, desfazer: () => mover(queryClient, { movimentos: inverter(movimentos) }) });
     } catch (e) {
       if (pelaTecla) {
         focoPendente.current = null;
+        if (prazoDoFoco.current) clearTimeout(prazoDoFoco.current);
         setTimeout(() => focarPlaca(quemFoca!), 0);
       }
       // a pessoa desistiu do motivo do passado: nada foi feito
@@ -220,8 +232,10 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
     limpar();
     setPergunta(null);
     if (!pelaTecla) return;
-    if (comPergunta) focoAoFechar.current = id;
-    else focarPlaca(id!);
+    if (comPergunta) {
+      focoAoFechar.current = id;
+      focoDoDialogo.current = true;
+    } else focarPlaca(id!);
   }, [limpar, focarPlaca]);
 
   const pegar = useCallback((p: Pegavel) => {
@@ -251,8 +265,16 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       const vagas = [...document.querySelectorAll<HTMLElement>('[data-alvo][data-teclado]')];
       if (vagas.length === 0) return;
       e.preventDefault();
-      const i = vagas.indexOf(document.activeElement as HTMLElement);
-      vagas[e.shiftKey ? (i <= 0 ? vagas.length - 1 : i - 1) : (i + 1) % vagas.length]!.focus();
+      const ativo = document.activeElement as HTMLElement | null;
+      const i = vagas.indexOf(ativo as HTMLElement);
+      if (i >= 0) {
+        vagas[e.shiftKey ? (i === 0 ? vagas.length - 1 : i - 1) : (i + 1) % vagas.length]!.focus();
+        return;
+      }
+      // o foco está na placa pega (ou noutro lugar da tela): o Tab vai para a vaga que vem depois dela, o Shift+Tab, para a que vem antes; a volta fecha o círculo
+      const vemDepois = (v: HTMLElement) => !!ativo && (ativo.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      const alvo = e.shiftKey ? ([...vagas].reverse().find((v) => !vemDepois(v)) ?? vagas.at(-1)!) : (vagas.find(vemDepois) ?? vagas[0]!);
+      alvo.focus();
     };
     document.addEventListener('keydown', aoTab, true);
     return () => document.removeEventListener('keydown', aoTab, true);
@@ -382,6 +404,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
     efeito,
     teclado,
     pegarPeloTeclado: () => (proximoPeloTeclado.current = true),
+    fimDoClique: () => (proximoPeloTeclado.current = false),
     focoPendente: () => focoPendente.current,
     focoRecebido: () => (focoPendente.current = null),
   };
@@ -418,7 +441,10 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
           aoFechar={() => {
             const id = focoAoFechar.current;
             focoAoFechar.current = null;
+            const meu = focoDoDialogo.current;
+            focoDoDialogo.current = false;
             if (id) focarPlaca(id);
+            return meu;
           }}
           aoTrocar={() =>
             void executar(
@@ -453,6 +479,9 @@ export function PlacaPegavel({ pegavel, parada, children, className, style }: { 
   useEffect(() => {
     if (!el.current || d.focoPendente() !== pegavel.alocacaoId) return;
     d.focoRecebido();
+    // quem foi para outro lugar enquanto a tela relia (um campo, outra placa) fica onde está: o foco só vem para cá se ele estava perdido ou na vaga de onde saiu
+    const ativo = document.activeElement;
+    if (ativo && ativo !== document.body && !ativo.closest('[data-alvo]')) return;
     el.current.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pegavel.alocacaoId]);
@@ -483,6 +512,7 @@ export function PlacaPegavel({ pegavel, parada, children, className, style }: { 
     e.preventDefault();
     d.pegarPeloTeclado();
     e.currentTarget.click();
+    d.fimDoClique();
   };
   return (
     <div
@@ -559,7 +589,7 @@ export function AlvoDaVaga({ alvo, children, className, style }: { alvo: Alvo; c
       style={style}
       className={cn(
         'relative rounded-controle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-tinta focus-visible:data-[estado=troca]:outline-solid focus-visible:data-[estado=troca]:outline-tinta',
-        'data-[estado=nao]:cursor-not-allowed data-[estado=nao]:opacity-40',
+        'data-[estado=nao]:cursor-not-allowed data-[estado=nao]:opacity-40 data-[estado=nao]:focus-visible:opacity-100',
         'data-[estado=cabe]:ring-2 data-[estado=cabe]:ring-vinho-texto data-[estado=troca]:outline-2 data-[estado=troca]:outline-offset-1 data-[estado=troca]:outline-dashed data-[estado=troca]:outline-vinho-texto',
         'data-[sob]:ring-4 data-[sob]:ring-vinho-texto/35',
         className,
@@ -586,6 +616,13 @@ export function AlvoSemFuncao({ escalaId, data, inicio, fim, children, className
   useEffect(() => registrar(chave, { tipo: 'lista', faixa: { escalaId, data, inicio, fim } }), [registrar, chave, escalaId, data, inicio, fim]);
   const p = d.pego;
   const ativo = !!p?.de && daFaixa(p, { escalaId, data, inicio, fim });
+  // 6.314: pego pelo teclado, a lista também é uma parada do Tab (é o único jeito de tirar a função sem tirar do turno)
+  const paraTeclado = ativo && d.modo === 'tocar' && d.teclado;
+  const aoTeclar = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!paraTeclado || e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    d.soltarNaLista({ escalaId, data, inicio, fim });
+  };
   const aoClicarNaCaptura = (e: MouseEvent) => {
     if (!ativo || d.clicouDepoisDeArrastar()) return;
     e.stopPropagation();
@@ -595,8 +632,13 @@ export function AlvoSemFuncao({ escalaId, data, inicio, fim, children, className
     <div
       data-alvo={chave}
       data-estado={ativo ? 'cabe' : undefined}
+      role={paraTeclado ? 'button' : undefined}
+      aria-label={paraTeclado ? 'Soltar aqui: sem função, continua no turno' : undefined}
+      tabIndex={paraTeclado ? -1 : undefined}
+      data-teclado={paraTeclado ? '' : undefined}
+      onKeyDown={aoTeclar}
       onClickCapture={aoClicarNaCaptura}
-      className={cn('rounded-controle data-[estado=cabe]:outline-2 data-[estado=cabe]:-outline-offset-2 data-[estado=cabe]:outline-dashed data-[estado=cabe]:outline-vinho-texto data-[estado=cabe]:bg-vinho-texto/6 data-[sob]:bg-vinho-texto/14', className)}
+      className={cn('rounded-controle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-tinta data-[estado=cabe]:outline-2 data-[estado=cabe]:-outline-offset-2 data-[estado=cabe]:outline-dashed data-[estado=cabe]:outline-vinho-texto data-[estado=cabe]:bg-vinho-texto/6 data-[sob]:bg-vinho-texto/14', className)}
     >
       {children}
       {ativo && <p className="px-2 py-1 text-apoio font-medium text-vinho-texto">{p?.alocacoes ? `Solte aqui para tirar a função dos ${nTurnos(p.alocacoes.length)} turnos. Ele continua nos turnos.` : 'Solte aqui para tirar a função. Ele continua no turno.'}</p>}

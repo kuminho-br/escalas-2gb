@@ -149,6 +149,8 @@ function ListaDoCatalogo({ catalogo, rotuloNovo, podeEditar }: { catalogo: Catal
     const alvo = focoDepois.current === 'caixa' ? caixa.current : focoDepois.current ? botoes.current.get(focoDepois.current) : null;
     if (!alvo) return;
     focoDepois.current = null;
+    // quem foi para outro lugar enquanto a lista relia (um campo, outro botão) fica onde está: o foco só vem se ele se perdeu com o botão que sumiu
+    if (document.activeElement && document.activeElement !== document.body) return;
     alvo.focus();
   }, [data]);
 

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import type { CardDaGuarnicao, DiaDaEscala, EfetivoDoDia, EscalaDoMes, FaixaDoDia, GuarnicaoNoEfetivo, LinhaEscala, OcupanteDaVaga, SemFuncaoNoEfetivo, TrechoNoEfetivo } from 'contratos';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AlvoDaVaga, AlvoSemFuncao, DarFuncao, PlacaPegavel } from '@/componentes/dar-funcao/DarFuncao';
 import { ProvedorDeResposta } from '@/componentes/resposta/ProvedorDeResposta';
 import { pedir } from '@/api/cliente';
@@ -57,14 +57,29 @@ function Corpo() {
 
 /** A tela de mentira: o GET lê `onde`; o POST de mover leva MACEDO (e, na troca, RAMALHO) ao novo lugar, e a próxima leitura já vem com ele lá. */
 let reler: (parte: Partial<Onde>) => Promise<void> = async () => undefined;
+/** Portas que o teste fecha para segurar uma resposta (a gravação, ou a leitura que vem depois dela) e abre quando quiser. */
+const portas: { gravacao: Promise<void> | null; leitura: Promise<void> | null } = { gravacao: null, leitura: null };
+const fecharPorta = () => {
+  let abrir!: () => void;
+  const espera = new Promise<void>((r) => (abrir = r));
+  return { espera, abrir };
+};
 function montar(depoisDeMover: Partial<Onde> = { macedo: 'motorista' }) {
+  portas.gravacao = null;
+  portas.leitura = null;
   let onde: Onde = { ...NO_INICIO };
   const f = simularApi({ [MOVER]: { status: 200, corpo: { escalaId: 'e1', mes: '2026-12' } }, [ONDE]: { status: 200, corpo: onde } });
   const padrao = f.getMockImplementation()!;
   f.mockImplementation(async (entrada, init) => {
     const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
-    if (url.endsWith('/api/alocacoes/movimentos') && init?.method === 'POST') onde = { ...onde, ...depoisDeMover };
-    if (url.endsWith('/api/teste/onde')) return new Response(JSON.stringify(onde), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (url.endsWith('/api/alocacoes/movimentos') && init?.method === 'POST') {
+      await portas.gravacao;
+      onde = { ...onde, ...depoisDeMover };
+    }
+    if (url.endsWith('/api/teste/onde')) {
+      await portas.leitura;
+      return new Response(JSON.stringify(onde), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
     return padrao(entrada, init);
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -113,6 +128,18 @@ describe('com o militar pego pelo teclado', () => {
     expect(nomeDaVagaComFoco()).toBe(ordem[2]);
     // nenhum botão de fora (nem os de dentro das vagas) entrou na volta
     expect(foco()).not.toHaveTextContent('Fora das vagas');
+  });
+
+  it('o Tab parte da placa pega: a primeira vaga é a que vem depois dela na tela, e o Shift+Tab, a que vem antes (e não a primeira vaga da tela)', async () => {
+    montar();
+    await pegarPeloTeclado('CB LIMA');
+    // a vaga do LIMA (a 3ª) é a de onde ele saiu e fica fora da volta: depois dela só há a da noite
+    await userEvent.tab();
+    expect(nomeDaVagaComFoco()).toBe(MSG_NAO_CABE);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.keyboard('{Enter}');
+    await userEvent.tab({ shift: true });
+    expect(nomeDaVagaComFoco()).toBe('Trocar com 2º SGT RAMALHO: Chefe, ABT');
   });
 
   it('vagaDizOQueAcontece: "Soltar aqui" na livre que serve, "Trocar com" na ocupada que serve e "Não cabe" na que não serve', async () => {
@@ -188,6 +215,20 @@ describe('com o militar pego pelo teclado', () => {
     expect(within(foco().closest('[data-alvo]') as HTMLElement).queryByText('placa MACEDO')).not.toBeNull();
   });
 
+  it('a lista "sem função" também é parada do Tab para quem veio de uma vaga, e Enter tira a função (o militar continua no turno)', async () => {
+    const f = montar();
+    await pegarPeloTeclado('2º SGT RAMALHO');
+    let achou = false;
+    for (let i = 0; i < 6 && !achou; i++) {
+      await userEvent.tab();
+      achou = nomeDaVagaComFoco() === 'Soltar aqui: sem função, continua no turno';
+    }
+    expect(achou).toBe(true);
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
+    expect(await screen.findByText('2º SGT RAMALHO saiu de Chefe da ABT e continua no turno, sem função.')).toBeInTheDocument();
+  });
+
   it('uma vaga que passou a ter dono enquanto ele está pego mostra o texto novo quando recebe o foco', async () => {
     montar();
     await pegarPeloTeclado();
@@ -200,6 +241,30 @@ describe('com o militar pego pelo teclado', () => {
 });
 
 describe('sem o teclado, nada muda', () => {
+  it('pegar pelo teclado e cancelar não deixa o próximo clique de mouse no modo do teclado', async () => {
+    montar();
+    await pegarPeloTeclado();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.queryByRole('status')).toBeNull();
+    await userEvent.click(placa('2º SGT RAMALHO'));
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Soltar aqui/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Trocar com/ })).toBeNull();
+  });
+
+  it('o Enter numa placa que o clique da vaga consome (já há alguém pego pelo mouse) também não deixa a marca do teclado', async () => {
+    montar();
+    await screen.findByText('placa MACEDO');
+    await userEvent.click(placa('SD MACEDO'));
+    // o Enter na placa do RAMALHO vira um clique, que a vaga dele (onde MACEDO cabe) toma para si: abre a pergunta da troca, sem passar pela placa
+    placa('2º SGT RAMALHO').focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+    await userEvent.click(placa('CB LIMA'));
+    expect(screen.queryByRole('button', { name: /^Soltar aqui/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Trocar com/ })).toBeNull();
+  });
+
   it('pegar com o clique não põe papel nem nome nas vagas, e o Tab segue o caminho de sempre', async () => {
     montar();
     await screen.findByText('placa MACEDO');
@@ -208,6 +273,48 @@ describe('sem o teclado, nada muda', () => {
     expect(screen.getByRole('button', { name: 'Escolher militar para Motorista da ABT' }).closest('[data-alvo]')).not.toHaveAttribute('role');
     await userEvent.tab();
     expect(foco()).not.toHaveAttribute('data-alvo');
+  });
+});
+
+describe('o foco e o tempo (revisão da 6.314)', () => {
+  it('o foco que espera a placa nova não é tirado de quem foi digitar em outro lugar enquanto a tela relia', async () => {
+    montar({ macedo: 'motorista' });
+    await pegarPeloTeclado();
+    const leitura = fecharPorta();
+    portas.leitura = leitura.espera;
+    await userEvent.tab();
+    await userEvent.keyboard('{Enter}');
+    await screen.findByText('SD MACEDO foi para Motorista da ABT.');
+    // a pessoa foi para outro campo antes de a leitura voltar
+    const campo = document.createElement('input');
+    document.body.appendChild(campo);
+    campo.focus();
+    leitura.abrir();
+    await screen.findByText('placa MACEDO');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(foco()).toBe(campo);
+    campo.remove();
+  });
+
+  it('o prazo de espera do foco só conta depois da gravação: o motivo do passado pode demorar', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      montar({ macedo: 'motorista' });
+      await pegarPeloTeclado();
+      const gravacao = fecharPorta();
+      portas.gravacao = gravacao.espera;
+      await userEvent.tab();
+      await userEvent.keyboard('{Enter}');
+      // a gravação fica parada mais do que o prazo de espera do foco (a pessoa escreve o motivo)
+      await act(async () => {
+        vi.advanceTimersByTime(20_000);
+      });
+      gravacao.abrir();
+      await screen.findByText('SD MACEDO foi para Motorista da ABT.');
+      await waitFor(() => expect(foco()).toBe(placa('SD MACEDO')));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -246,15 +353,17 @@ describe('na Escala do mês', () => {
     const dia1 = within(await screen.findByRole('region', { name: 'Dia 1' }));
     dia1.getByRole('group', { name: /^SD SOLTO/ }).focus();
     await userEvent.keyboard('{Enter}');
+    // a lista "Alocados sem função" vem depois das vagas do cartão: o Tab segue para o que vem depois dela (as vagas do dia 2, que não servem a quem é do dia 1)
     await userEvent.tab();
-    // a primeira vaga do dia 1: quem já está lá (COMB, que serve: troca)
+    expect(nomeDaVagaComFoco()).toBe('Não cabe: Outro dia');
+    // o Shift+Tab volta para as vagas do cartão do dia dele: a livre e, antes dela, a de quem já está lá (que serve: troca)
+    await userEvent.keyboard('{Escape}');
+    await userEvent.keyboard('{Enter}');
+    await userEvent.tab({ shift: true });
+    expect(nomeDaVagaComFoco()).toBe('Soltar aqui: Combatente, ABT');
+    await userEvent.tab({ shift: true });
     expect(nomeDaVagaComFoco()).toBe('Trocar com SD COMB: Combatente, ABT');
     await userEvent.tab();
-    expect(nomeDaVagaComFoco()).toBe('Soltar aqui: Combatente, ABT');
-    await userEvent.tab();
-    // as vagas do dia 2 não servem a quem é do dia 1
-    expect(nomeDaVagaComFoco()).toBe('Não cabe: Outro dia');
-    await userEvent.tab({ shift: true });
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
   });

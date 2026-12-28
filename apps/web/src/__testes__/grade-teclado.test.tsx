@@ -267,6 +267,27 @@ describe('Enter, Espaço e Esc', () => {
   });
 });
 
+describe('o mês na rota', () => {
+  it('trocar de mês na tela leva a parada para o mesmo militar (no dia 1 ou no de hoje), mesmo que a tabela suma enquanto o mês novo carrega', async () => {
+    const f = api();
+    const padrao = f.getMockImplementation()!;
+    let soltarJaneiro!: () => void;
+    const janeiro = new Promise<void>((r) => (soltarJaneiro = r));
+    f.mockImplementation(async (entrada, init) => {
+      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+      if (url.endsWith('/grade/2027-01')) await janeiro;
+      return padrao(entrada, init);
+    });
+    abrir('/grade?mes=2026-12');
+    await grade();
+    celula('SD1', 20).focus();
+    await userEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    soltarJaneiro();
+    await screen.findByRole('grid', { name: 'Grade geral de janeiro de 2027' });
+    expect(ativa()).toBe(celula('SD1', 1, '2027-01'));
+  });
+});
+
 describe('o que a Grade diz e o que ela faz quando a tela muda', () => {
   const montar = (g: GradeDoMes, extra: Partial<Parameters<typeof TabelaDaGrade>[0]> = {}) => (
     <TabelaDaGrade grade={g} grupos={g.grupos} maximos={maximosDaGrade(g.grupos)} escolhida={null} aoEscolher={() => undefined} aoAbrirFicha={() => undefined} recolhidas={new Set()} aoAlternar={() => undefined} {...extra} />
@@ -286,6 +307,39 @@ describe('o que a Grade diz e o que ela faz quando a tela muda', () => {
     await teclas('{Enter}');
     expect(aoClicar).toHaveBeenCalledTimes(1);
     expect(aoClicar.mock.calls[0]![1]).toBe(dia('2026-12', 10));
+  });
+
+  it('numa célula de vários quadradinhos (o Remover do lote), os botões de dentro não são paradas do Tab: Enter entra, ← → andam entre eles e Esc volta à célula', async () => {
+    const aoClicarNoBloco = vi.fn();
+    const lote: LoteNaTabela = {
+      estado: (_l, data) => (data === dia('2026-12', 10) ? { tipo: 'alvo', motivo: null, ocupada: false, acesos: new Set(['a2', 'a3']) } : { tipo: 'apagada', motivo: null, ocupada: false, acesos: new Set() }),
+      aoClicar: () => undefined,
+      aoClicarNoBloco,
+    };
+    render(montar(gradeDe('2026-12'), { lote }));
+    const grupo = celula('CABO', 10);
+    expect(grupo).toHaveAttribute('role', 'group');
+    const [primeiro, segundo] = within(grupo).getAllByRole('button');
+    expect(primeiro).toHaveAttribute('tabindex', '-1');
+    expect(segundo).toHaveAttribute('tabindex', '-1');
+    // uma parada só, mesmo com os quadradinhos
+    expect([...document.querySelectorAll('[data-rolagem="grade"] [tabindex="0"]')]).toHaveLength(1);
+    grupo.focus();
+    await teclas('{Enter}');
+    expect(foco()).toBe(primeiro);
+    await teclas('{ArrowRight}');
+    expect(foco()).toBe(segundo);
+    await teclas('{ArrowRight}');
+    expect(foco()).toBe(segundo);
+    await teclas('{ArrowLeft}');
+    expect(foco()).toBe(primeiro);
+    await teclas('{Enter}');
+    expect(aoClicarNoBloco).toHaveBeenCalledTimes(1);
+    await teclas('{Escape}');
+    expect(foco()).toBe(grupo);
+    // de dentro, as setas de cima e de baixo andam pelas células
+    await teclas('{Enter}{ArrowDown}');
+    expect(foco()).toBe(celula('SD1', 10));
   });
 
   it('o leitor lê o militar, o dia e o que há na célula (o serviço e o turno, "sem serviço", "afastado: tipo"); o dia, o nome e se está marcado', async () => {

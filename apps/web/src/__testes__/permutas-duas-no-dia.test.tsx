@@ -97,12 +97,12 @@ describe('duas permutas no mesmo dia, no modo Permutas da Grade (6.231)', () => 
     expect(celula('DIAS', 3).querySelector('[data-par]')).toBeNull();
   });
 
-  it('pelo teclado, o Tab chega ao segundo quadradinho e o Enter abre a permuta dele', async () => {
+  it('pelo teclado, a seta chega ao segundo quadradinho e o Enter abre a permuta dele (6.314: a Grade é uma parada só do Tab; Enter na célula entra nos quadradinhos)', async () => {
     entrar();
     await ligarModo();
     const a = await waitFor(() => quadradinho('COSTA', 12, 'A'));
     a.focus();
-    await userEvent.tab();
+    await userEvent.keyboard('{ArrowRight}');
     expect(quadradinho('COSTA', 12, 'B')).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByRole('complementary', { name: 'Permuta 21/2026' })).toBeInTheDocument();

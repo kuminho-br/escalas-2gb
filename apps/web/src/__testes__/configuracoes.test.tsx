@@ -238,7 +238,7 @@ describe('configurações', () => {
     describe('o foco ao desativar um item', () => {
       const EM_MEMORIA = [{ id: 't1', nome: 'Férias', ativo: true }, { id: 't2', nome: 'Licença', ativo: true }, { id: 't3', nome: 'Curso', ativo: true }, { id: 't4', nome: 'Antigo', ativo: false }];
       /** A lista de tipos guardada na memória do teste: o PATCH muda o que o GET devolve em seguida. */
-      function comTiposEmMemoria(iniciais: { id: string; nome: string; ativo: boolean }[]) {
+      function comTiposEmMemoria(iniciais: { id: string; nome: string; ativo: boolean }[], segurarGravacao?: Promise<void>) {
         let tipos = iniciais.map((t) => ({ ...t }));
         const f = api({ 'GET /api/sistema/tipos-afastamento': { status: 200, corpo: tipos } }, ADMIN_RAIZ);
         const padrao = f.getMockImplementation()!;
@@ -246,6 +246,7 @@ describe('configurações', () => {
           const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
           const m = /\/api\/sistema\/tipos-afastamento\/(t\d)$/.exec(url);
           if (m && init?.method === 'PATCH') {
+            await segurarGravacao;
             const { ativo } = JSON.parse(String(init.body)) as { ativo: boolean };
             tipos = tipos.map((t) => (t.id === m[1] ? { ...t, ativo } : t));
             return new Response(JSON.stringify(tipos.find((t) => t.id === m[1])), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -284,6 +285,21 @@ describe('configurações', () => {
         await userEvent.click(botaoDe('Férias'));
         const caixa = await screen.findByRole('checkbox', { name: 'Mostrar os desativados (2)' });
         await waitFor(() => expect(caixa).toHaveFocus());
+      });
+
+      it('o foco que espera a lista reler não é tirado de quem foi digitar em outro campo enquanto a resposta não vinha', async () => {
+        let abrirGravacao!: () => void;
+        comTiposEmMemoria(EM_MEMORIA, new Promise<void>((r) => (abrirGravacao = r)));
+        abrir('/configuracoes');
+        await abrirTipos();
+        await screen.findByText('Férias');
+        await userEvent.click(botaoDe('Férias'));
+        const campo = screen.getByLabelText('Novo tipo de afastamento');
+        campo.focus();
+        abrirGravacao();
+        await waitFor(() => expect(screen.queryByText('Férias')).toBeNull());
+        await new Promise((r) => setTimeout(r, 50));
+        expect(campo).toHaveFocus();
       });
 
       it('comDesativadosOFocoFica: com a caixa marcada o item continua na lista e o foco fica no botão dele, que agora é "Reativar"', async () => {

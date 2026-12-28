@@ -121,7 +121,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
         // o lote (6.84): sem verde e sem vermelho: encaixe tracejado, hachura e contorno vinho
         noLote?.tipo === 'livre' && 'border border-dashed border-encaixe hover:bg-realce/[0.04]',
         noLote?.tipo === 'travada' && 'lote-travada',
-        noLote?.tipo === 'apagada' && 'cursor-default opacity-45',
+        noLote?.tipo === 'apagada' && 'cursor-default opacity-45 focus-visible:opacity-100',
         noLote?.tipo === 'feita' && 'ring-2 ring-vinho-texto ring-inset',
         // o contorno do choque e o da escolhida ficam por cima do traço do afastado (um pseudo-elemento sobre tudo), então o traço nunca os esconde
         // o do choque é de borda (para abrir de um lado quando liga ao vizinho); o da escolhida sem choque é um anel

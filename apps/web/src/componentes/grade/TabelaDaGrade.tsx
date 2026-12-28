@@ -1,12 +1,12 @@
 import { artigoDaSigla, mesPorExtenso, type GradeDoMes, type GrupoDaGrade, type LinhaDaGrade, type MarcasDeNota } from 'contratos';
 import { ChevronDown, ChevronRight, IdCard } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { afastadoNoMesTodo, afastamentoDoDia } from '@/lib/afastamento-na-grade';
 import { hoje, somarDias } from '@/lib/meses';
 import { NOME_JORNADA } from '@/lib/militares';
 import type { FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { CABECALHO_PRESO, COLUNA_PRESA_ESQUERDA, useSombraDaRolagem } from '@/lib/tabela-com-rolagem';
-import { usarGradePeloTeclado } from '@/lib/usar-grade-pelo-teclado';
+import { usarGradePeloTeclado, type PosicaoNaGrade } from '@/lib/usar-grade-pelo-teclado';
 import { cn } from '@/lib/utils';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
 import { dicaDaNota, FAIXA_DE_NOTA } from '@/componentes/militares/MarcaDeNota';
@@ -119,7 +119,7 @@ function SegundaLinha({ linha, cheia }: { linha: LinhaDaGrade; cheia: boolean })
  * A grade: uma linha por militar (o nome fica fixo à esquerda), uma coluna por dia, e no fim PJES e Diárias. `grupos` são os
  * que aparecem (o filtro de equipes já aplicado); `maximos` vêm da grade inteira.
  */
-export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas, escolha, lote, diaMarcado = null, aoMarcarDia, linkDoDia, semColunasFinais = false, filtro = null }: {
+export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas, escolha, lote, diaMarcado = null, aoMarcarDia, linkDoDia, semColunasFinais = false, filtro = null, posicao }: {
   /** Na tela cheia (6.70) a tabela ocupa quase a altura toda da janela. */
   cheia?: boolean;
   grade: GradeDoMes;
@@ -142,6 +142,8 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
   semColunasFinais?: boolean;
   /** o item da legenda que filtra a Grade (6.110) */
   filtro?: FiltroDaLegenda | null;
+  /** 6.314: onde guardar a célula ativa quando a tela desmonta a tabela entre dois meses (a Grade geral); sem isto, ela vive com a tabela */
+  posicao?: RefObject<PosicaoNaGrade | null>;
   /** a escolha dos dois serviços da permuta (6.85.1): os serviços viram botões, e a célula não abre o painel do dia */
   escolha?: EscolhaNaTabela;
   /** o lote (6.84): o estado de cada célula e o que o clique faz */
@@ -165,6 +167,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
     sombra(el);
   }, [sombra]);
   const teclado = usarGradePeloTeclado(caixa, {
+    guardarEm: posicao,
     ligado: !escolha,
     suspenso: !!escolhida || (!!permutas && permutas.aberta !== null),
     setasLateraisSaoDoResumo: diaMarcado !== null,
