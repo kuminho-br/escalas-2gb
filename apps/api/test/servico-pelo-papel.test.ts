@@ -142,6 +142,12 @@ describe('adaptarQualquerServico', () => {
     expect(copia.papeis).toEqual(['rodizio']);
     const tipo = await api.pedir('admin', 'PATCH', `/api/servicos/${id}`, dados('Plantão da Filha', { tipo: 'pjes' }));
     expect([tipo.status, await erro(tipo)]).toEqual([409, FRASE_TIPO('Plantão da Filha', 'Serviço do rodízio das equipes')]);
+    // trocado o rodízio na seção da cópia, a cópia deixa de ser o papel: sai a proteção e ela se desativa (a frase "escolha outro serviço" fica cumprível)
+    const outroRodizio = await criar('Rodízio da filha', {}, filha);
+    for (const letra of ['A', 'B']) expect((await api.pedir('admin', 'POST', `/api/servicos/${outroRodizio.id}/turnos`, { letra, inicio: letra === 'A' ? '08:00' : '20:00', fim: letra === 'A' ? '20:00' : '08:00' })).status).toBe(201);
+    expect((await api.pedir('admin', 'PUT', `/api/unidades/${filha}/servicos-dos-papeis`, { papel: 'rodizio', servicoId: outroRodizio.id })).status).toBe(200);
+    expect(((await (await api.pedir('admin', 'GET', `/api/servicos/${id}`)).json()) as Servico).papeis).toEqual([]);
+    expect((await situacao({ ...copia, id } as Servico, false)).status).toBe(200);
     const sem = await api.pedir('admin', 'POST', `/api/servicos/${origem.id}/adaptar`, { unidadeId: filha, desde: somarMeses(prox, 1) });
     expect(sem.status).toBe(409); // a filha já adaptou: o que prova é que a recusa é a da adaptação aberta, e não a do "fixo"
     expect((await erro(sem))?.includes('fixo')).toBe(false);

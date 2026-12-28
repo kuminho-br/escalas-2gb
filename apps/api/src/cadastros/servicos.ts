@@ -1,7 +1,7 @@
 // Serviços (de onde vem a hora) e os turnos de cada um. Excluir serviço é desativar; turno se remove
 // enquanto ninguém foi escalado nele.
 import { candidatos, COLUNAS_DA_ADAPTACAO, encobrir, marcasDaAdaptacao, unidadeQueLe, type LinhaDaAdaptacao } from './heranca.ts';
-import { DadosTurno, EdicaoServico, MSG_SO_ORDINARIO_SEM_ESCALA, NovoServico, SituacaoServico, type LetraTurno, type PapelDoServico, type QuemTira, type Servico, type TurnoSalvo } from 'contratos';
+import { DadosTurno, EdicaoServico, MSG_SO_ORDINARIO_SEM_ESCALA, NovoServico, SituacaoServico, type LetraTurno, type QuemTira, type Servico, type TurnoSalvo } from 'contratos';
 import { duracaoMinutos, normalizar, turnosPadraoExigidos } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -13,13 +13,13 @@ import { adaptacaoNaFicha } from './adaptacao.ts';
 import { registrarMudanca } from './mudanca.ts';
 import { nomeNaLinha, nomeNaLinhaAoRenomear, recusaDoNomeNaLinha } from './nome-na-linha.ts';
 import { escalaDosOficiaisDoServico, fraseDaEscalaDosOficiais, fraseDoPapel } from './protecao-do-servico.ts';
-import { PAPEIS_DO_SERVICO } from './servico-do-papel.ts';
+import { papeisDosServicos } from './servico-do-papel.ts';
 
 type Ctx = Context<AmbienteApi>;
 const ORDEM_LETRAS: LetraTurno[] = ['A', 'B', 'C'];
 const MSG_MARCA_DO_EXPEDIENTE = 'O Expediente não usa escala: a marca não sai.';
 
-type LinhaServico = { id: string; nome: string; tipo: Servico['tipo']; operacao: string | null; rotulo_impressao: string | null; cor: string; tira_do_expediente: boolean; sem_escala: boolean; considera_voluntariado: boolean; ativo: boolean; papeis: PapelDoServico[]; administrativo: boolean; ese_categoria_id: string | null; quem_tira: QuemTira };
+type LinhaServico = { id: string; nome: string; tipo: Servico['tipo']; operacao: string | null; rotulo_impressao: string | null; cor: string; tira_do_expediente: boolean; sem_escala: boolean; considera_voluntariado: boolean; ativo: boolean; ese_categoria_id: string | null; quem_tira: QuemTira };
 
 /** Turno como a tela mostra: duração e turnos padrão calculados pelo horário. */
 export function turnoSalvo(t: { id: string; letra: LetraTurno; inicio: string; fim: string; eseTurnoId?: string | null }): TurnoSalvo {
@@ -37,10 +37,11 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
   const ids = 'unidadeId' in filtro ? vistos.map((v) => v.id) : filtro.ids;
   const leitora = vista ?? ('unidadeId' in filtro ? filtro.unidadeId : null);
   const { rows } = await c.query<LinhaServico & LinhaDaAdaptacao & { herdado_de: string | null }>(
-    `select x.id, x.nome, x.tipo, x.operacao, x.rotulo_impressao, x.cor, x.tira_do_expediente, x.sem_escala, x.considera_voluntariado, x.ativo, array(select p.papel from servico_do_papel p where p.servico_id = x.id or p.servico_id = x.adapta_id) as papeis, exists (select 1 from servico_do_papel p where p.papel = 'administrativo' and (p.servico_id = x.id or p.servico_id = x.adapta_id)) as administrativo, x.ese_categoria_id, x.quem_tira, case when $2::uuid is null or x.unidade_id = $2 then null else u.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('servico').colunas}
+    `select x.id, x.nome, x.tipo, x.operacao, x.rotulo_impressao, x.cor, x.tira_do_expediente, x.sem_escala, x.considera_voluntariado, x.ativo, x.ese_categoria_id, x.quem_tira, case when $2::uuid is null or x.unidade_id = $2 then null else u.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('servico').colunas}
        from servico x join unidade u on u.id = x.unidade_id where x.id = any($1::uuid[])`,
     [ids, leitora],
   );
+  const papeisDe = await papeisDosServicos(c, rows.map((s) => s.id));
   const turnos = rows.length
     ? (
         await c.query<{ id: string; servico_id: string; letra: LetraTurno; inicio: string; fim: string; eseTurnoId: string | null }>(
@@ -61,8 +62,8 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
       semEscala: s.sem_escala,
       consideraVoluntariado: s.considera_voluntariado,
       ativo: s.ativo,
-      papeis: PAPEIS_DO_SERVICO.filter((p) => s.papeis.includes(p)),
-      administrativo: s.administrativo,
+      papeis: papeisDe.get(s.id) ?? [],
+      administrativo: (papeisDe.get(s.id) ?? []).includes('administrativo'),
       eseCategoriaId: s.ese_categoria_id,
       quemTira: s.quem_tira,
       herdadoDe: s.herdado_de,

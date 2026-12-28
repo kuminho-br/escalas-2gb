@@ -39,6 +39,55 @@ export const ehDoPapelSql = (papel: PapelDoServico, servicoSql: string, unidadeS
   `exists (select 1 from servico_do_papel p join unidade up on up.id = p.unidade_id join unidade alvo on alvo.id = ${unidadeSql}
             where p.papel = '${papel}' and up.caminho @> alvo.caminho and (p.servico_id = ${servicoSql} or p.servico_id = (select ad.adapta_id from servico ad where ad.id = ${servicoSql})))`;
 
+/**
+ * 6.310: o serviço é o do rodízio que se LANÇA na unidade no mês: o da unidade mais próxima, na adaptação que vale no mês (como o expediente da pré-escala). É para o que a pré-escala e as funções padrão
+ * planejam; `ehDoPapelSql` (qualquer serviço do caminho) fica para o que já está gravado. Com a unidade tendo trocado o rodízio, o serviço de cima, ainda na escala, deixa de receber equipe.
+ */
+export const rodizioQueSeLanca = (servicoSql: string, unidadeSql: string, mesSql: string): string =>
+  `(${servicoSql} = servico_em_vigor(${servicosDosPapeisSql('rodizio', unidadeSql)}, ${unidadeSql}, ${mesSql}::date))`;
+
+/**
+ * 6.310: os papéis que cada serviço cumpre (o que o protege na ficha e na planilha): os dele (linhas de `servico_do_papel`) e, se é adaptação (6.98.6), os da origem, mas só enquanto a origem for o papel
+ * EFETIVO da unidade da cópia (trocado o papel na unidade, a cópia deixa de ser o papel e volta a se desativar). Na ordem rodízio, administrativo, operacional.
+ */
+export async function papeisDosServicos(c: Consulta, ids: string[]): Promise<Map<string, PapelDoServico[]>> {
+  const achados = new Map<string, Set<PapelDoServico>>();
+  if (!ids.length) return new Map();
+  const juntar = (id: string, papel: PapelDoServico) => achados.set(id, (achados.get(id) ?? new Set()).add(papel));
+  for (const r of (await c.query<{ id: string; papel: PapelDoServico }>('select servico_id as id, papel from servico_do_papel where servico_id = any($1::uuid[])', [ids])).rows) juntar(r.id, r.papel);
+  const copias = (
+    await c.query<{ id: string; unidade_id: string; origem: string; papel: PapelDoServico }>(
+      'select x.id, x.unidade_id, x.adapta_id as origem, p.papel from servico x join servico_do_papel p on p.servico_id = x.adapta_id where x.id = any($1::uuid[])',
+      [ids],
+    )
+  ).rows;
+  const efetivos = new Map<string, Record<PapelDoServico, string | null>>();
+  for (const r of copias) {
+    if (!efetivos.has(r.unidade_id)) efetivos.set(r.unidade_id, await servicosDosPapeis(c, r.unidade_id));
+    if (efetivos.get(r.unidade_id)![r.papel] === r.origem) juntar(r.id, r.papel);
+  }
+  return new Map([...achados].map(([id, papeis]) => [id, PAPEIS_DO_SERVICO.filter((p) => papeis.has(p))]));
+}
+
+/**
+ * 6.310: o serviço já cumpre OUTRO papel que não `papel`, para a unidade `unidadeId`? Vale o serviço de qualquer unidade do caminho (o que `ehDoPapelSql` aceita), as adaptações dele e a linha própria de uma
+ * unidade de baixo. É o que impede o mesmo serviço de ser dois papéis; devolve o outro papel, ou nulo.
+ */
+export async function outroPapelDoServico(c: Consulta, unidadeId: string, papel: PapelDoServico, servicoId: string): Promise<PapelDoServico | null> {
+  const origem = (await c.query<{ adapta_id: string | null }>('select adapta_id from servico where id = $1', [servicoId])).rows[0]?.adapta_id ?? null;
+  for (const outro of PAPEIS_DO_SERVICO) {
+    if (outro === papel) continue;
+    const doCaminho = await servicosDoPapelNoCaminho(c, outro, unidadeId);
+    if (doCaminho.includes(servicoId) || (origem !== null && doCaminho.includes(origem))) return outro;
+    const embaixo = await c.query(
+      'select 1 from servico_do_papel p join unidade d on d.id = p.unidade_id join unidade alvo on alvo.id = $1 where p.papel = $2 and d.caminho <@ alvo.caminho and p.servico_id = $3 limit 1',
+      [unidadeId, outro, servicoId],
+    );
+    if (embaixo.rows.length) return outro;
+  }
+  return null;
+}
+
 /** O serviço cumpre algum dos três papéis (rodízio, administrativo ou operacional) para a unidade? Trecho de SQL booleano, como `ehDoPapelSql`. */
 export const ehDeAlgumPapelSql = (servicoSql: string, unidadeSql: string): string =>
   `(${PAPEIS_DO_SERVICO.map((papel) => ehDoPapelSql(papel, servicoSql, unidadeSql)).join(' or ')})`;

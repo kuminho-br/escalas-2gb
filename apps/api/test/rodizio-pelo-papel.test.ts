@@ -166,3 +166,63 @@ describe('o rodízio herdado de cima', () => {
     expect(pre.previa.avisos.some((a) => a.includes('não tem o serviço Pronto'))).toBe(false);
   });
 });
+
+// 6.310: o rodízio troca na aba Equipes (a rota), e a próxima pré-escala lança as equipes no serviço novo; o que já estava gravado fica no antigo.
+describe('preEscalaUsaORodizioNovo: a troca do serviço do rodízio', () => {
+  it('trocado o rodízio da seção, a pré-escala do mês lança as equipes no serviço novo, e as alocações antigas ficam onde estavam', async () => {
+    await novoServico('rodizioNovo', secao(), 'Rodízio Novo', 'ordinario', [['A', '08:00', '20:00'], ['B', '20:00', '08:00']]);
+    // o papel do rodízio da seção ainda é o Pronto (por nome, dado pelo cenário): a troca vem pela rota, como na aba Equipes
+    const antes = (await api.banco.query<{ id: string; servico_id: string }>('select id, servico_id from alocacao where escala_id = $1', [escala])).rows;
+    expect(antes.length).toBeGreaterThan(0);
+    const r = await api.pedir('admin', 'PUT', `/api/unidades/${secao()}/servicos-dos-papeis`, { papel: 'rodizio', servicoId: servico.rodizioNovo });
+    expect(r.status).toBe(200);
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.pronto, servico.rodizioNovo] })).status).toBe(200);
+    // a equipe do dia 1 sai do que já está no serviço do rodízio: o serviço novo começa com o mês anterior (a Alfa de serviço nos dias 26 e 30), como o Pronto tinha
+    for (const d of [26, 30]) await alocar('ALFA1', 'rodizioNovo', 'A', dia(ANTERIOR, d), secao(), escala, 'manual');
+    const pre = await planejarPreEscala(api.banco, escala, MES, null, secao());
+    const doRodizio = pre.novas.filter((n) => n.escalaId !== null);
+    expect(doRodizio.length).toBeGreaterThan(0);
+    expect(new Set(doRodizio.map((n) => n.servicoId))).toEqual(new Set([servico.rodizioNovo]));
+    // a Escala do mês abre pela escala que tem o rodízio novo, e o Zerar conta o do serviço novo e o do antigo sem erro
+    const lista = (await (await api.pedir('escalante', 'GET', `/api/unidades/${secao()}/escalas?mes=${MES}`)).json()) as { id: string; comRodizio: boolean }[];
+    expect(lista.find((e) => e.id === escala)?.comRodizio).toBe(true);
+    await expect(previaDoZerar(api.banco, escala, secao(), MES)).resolves.toMatchObject({ saem: expect.any(Number) });
+    // as alocações de antes seguem no serviço antigo
+    expect((await api.banco.query<{ id: string; servico_id: string }>('select id, servico_id from alocacao where escala_id = $1 and id = any($2::uuid[])', [escala, antes.map((a) => a.id)])).rows.sort((a, b) => a.id.localeCompare(b.id))).toEqual([...antes].sort((a, b) => a.id.localeCompare(b.id)));
+  });
+});
+
+describe('rodizioHerdadoEDepoisProprio: a seção que herdava o rodízio de cima e passa a ter o seu (6.310)', () => {
+  it('com os dois serviços na escala, a pré-escala lança só no novo (nunca em dobro); sem o novo na escala, avisa em vez de seguir no de cima; voltando ao de cima, volta o de cima', async () => {
+    const s9 = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '9ª SB PP', nome: '9ª SB herdeira de teste', mae_id: api.ids.gb, desde: '2026-11-01' });
+    const combatente = await inserir(api.banco, 'funcao', { unidade_id: s9, nome: 'Combatente' });
+    const abt = (await (await api.pedir('admin', 'POST', `/api/unidades/${s9}/guarnicoes`, { nome: 'ABT', vigencia: '2026-10', versao: { viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: combatente, minimo: 1, maximo: 2, cnhExigida: null }] } })).json()).id as string;
+    const esc = (await (await api.pedir('admin', 'POST', `/api/unidades/${s9}/escalas`, { nome: 'Ordinário' })).json()).id as string;
+    expect((await api.pedir('admin', 'PUT', `/api/escalas/${esc}/servicos`, { servicoIds: [servico.gbPronto] })).status).toBe(200);
+    for (const m of [ANTERIOR, MES]) {
+      expect((await api.pedir('admin', 'PUT', `/api/escalas/${esc}/vinculos/${m}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }] })).status).toBe(200);
+    }
+    await criarMilitar('NONA1', s9, 90);
+    const turnoGb = async (letra: string) => (await api.banco.query<{ id: string }>('select id from turno where servico_id = $1 and letra = $2', [servico.gbPronto, letra])).rows[0]!.id;
+    for (const d of [26, 30]) await inserir(api.banco, 'alocacao', { militar_id: militar.NONA1, escala_id: esc, unidade_id: s9, servico_id: servico.gbPronto, turno_id: await turnoGb('A'), data: dia(ANTERIOR, d), origem: 'manual' });
+    const doServico = async () => (await planejarPreEscala(api.banco, esc, MES, null, s9)).novas.filter((n) => n.escalaId !== null);
+    const herdado = await doServico();
+    expect(herdado.length).toBeGreaterThan(0);
+    expect(new Set(herdado.map((n) => n.servicoId))).toEqual(new Set([servico.gbPronto]));
+    // a seção passa a ter o seu rodízio (A e B), e a escala fica com os dois serviços (o de cima já tem alocação e não sai dela)
+    await novoServico('proprioDaNona', s9, 'Rodízio da 9ª', 'ordinario', [['A', '08:00', '20:00'], ['B', '20:00', '08:00']]);
+    expect((await api.pedir('admin', 'PUT', `/api/unidades/${s9}/servicos-dos-papeis`, { papel: 'rodizio', servicoId: servico.proprioDaNona })).status).toBe(200);
+    // só o de cima na escala: a pré-escala não segue lançando nele, e diz por quê
+    const semNovo = await planejarPreEscala(api.banco, esc, MES, null, s9);
+    expect(semNovo.novas.filter((n) => n.escalaId !== null)).toEqual([]);
+    expect(semNovo.previa.avisos.some((a) => a.includes('não tem o serviço Pronto'))).toBe(true);
+    // os dois na escala: lança só no novo, uma vez por militar e dia
+    expect((await api.pedir('admin', 'PUT', `/api/escalas/${esc}/servicos`, { servicoIds: [servico.gbPronto, servico.proprioDaNona] })).status).toBe(200);
+    const dois = await doServico();
+    expect(new Set(dois.map((n) => n.servicoId))).toEqual(new Set([servico.proprioDaNona]));
+    expect(new Set(dois.map((n) => `${n.data}|${n.militarId}|${n.turnoId}`)).size).toBe(dois.length);
+    // voltando ao de cima, volta o de cima
+    expect((await api.pedir('admin', 'PUT', `/api/unidades/${s9}/servicos-dos-papeis`, { papel: 'rodizio', servicoId: null })).status).toBe(200);
+    expect(new Set((await doServico()).map((n) => n.servicoId))).toEqual(new Set([servico.gbPronto]));
+  });
+});
