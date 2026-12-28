@@ -1,13 +1,14 @@
 import { estiloDaMarca } from '@/lib/cores';
-import { textoHora, type EscalaDosOficiais } from 'contratos';
+import type { EscalaDosOficiais } from 'contratos';
 import { AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { horarioDoTurno } from '@/lib/horario';
 
 type Turno = EscalaDosOficiais['turnosDoServico'][number];
 type Lugar = EscalaDosOficiais['turnos'][number];
 
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-export const faixaDoTurno = (t: Turno) => `${textoHora(t.inicio)} às ${textoHora(t.fim)}`;
+export const faixaDoTurno = (t: Turno) => `${horarioDoTurno(t.inicio, t.fim)}`;
 export const rotuloDoTurnoNaTela = (t: Turno) => `${t.rotulo}, ${faixaDoTurno(t)}`;
 
 /**

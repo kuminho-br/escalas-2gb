@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { textoHora, type Candidato, type CandidatoEmChoque, type Candidatos, type EscaladoNoDia, type TipoExtra, type VagaDoTurno } from 'contratos';
+import type { Candidato, CandidatoEmChoque, Candidatos, EscaladoNoDia, TipoExtra, VagaDoTurno } from 'contratos';
 import { useState } from 'react';
 import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaTrocas, trocar } from '@/api/escala-do-mes';
@@ -19,6 +19,7 @@ import { BarraComparativa } from '@/componentes/grade/BarraComparativa';
 import { Espera } from '@/componentes/resposta/Espera';
 import { EtiquetaDoServico } from '@/componentes/escala-do-mes/EtiquetaDoServico';
 import { ItemEmChoque } from '@/componentes/escala-do-mes/ItemEmChoque';
+import { horarioDoTurno } from '@/lib/horario';
 
 type Escolha =
   | { tipo: 'livre'; livre: Candidato; turnoId: string; semVoluntariado: boolean }
@@ -166,7 +167,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
               <>
                 <p className="font-medium">
                   {escolha.s.choque.tipo === 'alocacao'
-                    ? `${escolha.c.nomeGuerra} está em ${escolha.s.choque.servico}, ${dd(escolha.s.choque.data)} das ${textoHora(escolha.s.choque.inicio)} às ${textoHora(escolha.s.choque.fim)}. Tirar de lá e pôr no lugar de ${nomeAtual}?`
+                    ? `${escolha.c.nomeGuerra} está em ${escolha.s.choque.servico}, ${dd(escolha.s.choque.data)} das ${horarioDoTurno(escolha.s.choque.inicio, escolha.s.choque.fim)}. Tirar de lá e pôr no lugar de ${nomeAtual}?`
                     : `${escolha.c.nomeGuerra} está de expediente em ${dd(escolha.s.choque.data)}. Tirar do expediente e pôr no lugar de ${nomeAtual}?`}
                 </p>
                 {escolha.c.voluntario === false && <p className="text-sm text-pendencia">Não marcou voluntariado neste horário.</p>}

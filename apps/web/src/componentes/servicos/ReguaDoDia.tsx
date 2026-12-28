@@ -1,15 +1,16 @@
-import { textoHora, type Servico } from 'contratos';
+import type { Servico } from 'contratos';
 import { useState } from 'react';
 import { estiloDaCor } from '@/lib/cores';
 import { cn } from '@/lib/utils';
 import { fimDaRegua, segmentosDoDia, sobreposicoes, textoMinutos } from '@/lib/turnos';
+import { horarioDoTurno } from '@/lib/horario';
 
-/** "Os turnos A e B se sobrepõem das 07h às 08h e das 18h às 19h." — um par por frase; 24h seguidas saem "o dia todo". */
+/** "Os turnos A e B se sobrepõem das 7h às 8h e das 18h às 19h." — um par por frase; 24h seguidas saem "o dia todo". */
 function frasesDeSobreposicao(turnos: Servico['turnos']): string[] {
   const porPar = new Map<string, string[]>();
   for (const s of sobreposicoes(turnos)) {
     const k = s.letras.join(' e ');
-    const trecho = s.fim - s.ini >= 1440 ? 'o dia todo' : `das ${textoMinutos(s.ini)} às ${textoMinutos(s.fim)}`;
+    const trecho = s.fim - s.ini >= 1440 ? 'o dia todo' : `das ${textoMinutos(s.ini)} às ${textoMinutos(s.fim, true)}`;
     porPar.set(k, [...(porPar.get(k) ?? []), trecho]);
   }
   return [...porPar].map(([par, trechos]) => `Os turnos ${par} se sobrepõem ${trechos.length > 1 ? `${trechos.slice(0, -1).join(', ')} e ${trechos.at(-1)}` : trechos[0]}.`);
@@ -19,7 +20,7 @@ function frasesDeSobreposicao(turnos: Servico['turnos']): string[] {
 export function ReguaDoDia({ servico }: { servico: Servico }) {
   const [emCima, setEmCima] = useState<number | null>(null);
   if (servico.turnos.length === 0) return null;
-  const rotulo = `Turnos do dia: ${servico.turnos.map((t) => `${t.letra} das ${textoHora(t.inicio)} às ${textoHora(t.fim)}`).join('; ')}`;
+  const rotulo = `Turnos do dia: ${servico.turnos.map((t) => `${t.letra} das ${horarioDoTurno(t.inicio, t.fim)}`).join('; ')}`;
   const fundo = servico.cor;
   const segmentos = segmentosDoDia(servico.turnos);
   const fim = fimDaRegua(segmentos);
@@ -39,7 +40,7 @@ export function ReguaDoDia({ servico }: { servico: Servico }) {
             className="pointer-events-none absolute bottom-full z-30 mb-1.5 -translate-x-1/2 rounded-md bg-tinta px-2 py-1 text-xs whitespace-nowrap text-superficie shadow-sm"
             style={{ left: pct(Math.min(Math.max((dica.ini + dica.fim) / 2, fim * 0.12), fim * 0.88)) }}
           >
-            Turno {turnoDaDica.letra}, das {textoHora(turnoDaDica.inicio)} às {textoHora(turnoDaDica.fim)}
+            Turno {turnoDaDica.letra}, das {horarioDoTurno(turnoDaDica.inicio, turnoDaDica.fim)}
           </span>
         )}
         <div role="img" aria-label={rotulo} className="relative h-8 overflow-hidden rounded-md border border-linha bg-fundo">
@@ -76,7 +77,7 @@ export function ReguaDoDia({ servico }: { servico: Servico }) {
             className={cn('absolute', h === 0 ? 'translate-x-0' : h * 60 === fim ? '-translate-x-full' : '-translate-x-1/2')}
             style={{ left: pct(h * 60) }}
           >
-            {h <= 24 ? `${String(h).padStart(2, '0')}h` : textoMinutos(h * 60)}
+            {`${String(h <= 24 ? h : h - 24).padStart(2, '0')}h`}
           </span>
         ))}
       </div>

@@ -29,7 +29,7 @@ import { chaveDaReabertura, useTrava } from './useTrava';
 export type BuscaDaTabela = { dia?: string; estado?: FiltroDeEstado; sb?: string; ocorrencia?: string };
 
 const ESTADOS_DO_FILTRO: [FiltroDeEstado | 'todas', string][] = [['todas', 'Todas'], ['acionada', 'Acionadas'], ['em_andamento', 'Em andamento'], ['finalizada', 'Finalizadas'], ['anulada', 'Anuladas']];
-export const MSG_DIA_ENCERRADO = 'Quem despacha e a guarnição empenhada corrigem a finalizada até as 08h seguintes à finalização; depois, só quem tem nível de acesso ou a competência Ocorrências.';
+export const MSG_DIA_ENCERRADO = 'Quem despacha e a guarnição empenhada corrigem a finalizada até as 8h seguintes à finalização; depois, só quem tem nível de acesso ou a competência Ocorrências.';
 
 const ehAnulada = (o: Ocorrencia) => o.encerramento?.motivo.contaNoMapa === 'nao_conta';
 
@@ -145,7 +145,7 @@ export function TabelaEHistorico({ eu, busca, aoMudar, padrao = 'hoje' }: { eu: 
     <Moldura
       titulo={historico ? 'Histórico' : 'Tabela'}
       ajuda="ocorrencias"
-      subtitulo={`Dia de serviço de ${diaCompleto(dia)}, das 08h de ${diaCompleto(dia).slice(0, 5)} às 08h de ${diaCompleto(somarDiasDeServico(dia, 1)).slice(0, 5)}.`}
+      subtitulo={`Dia de serviço de ${diaCompleto(dia)}, das 8h de ${diaCompleto(dia).slice(0, 5)} às 8h de ${diaCompleto(somarDiasDeServico(dia, 1)).slice(0, 5)}.`}
       contexto={<SeletorDeDia dia={dia} aoEscolher={(d) => aoMudar({ ...busca, dia: d, estado: undefined, ocorrencia: undefined })} />}
       filtros={celular ? undefined : filtros}
     >

@@ -180,7 +180,7 @@ Quem montou o baralho, ou já conduziu uma sala dele ou de uma cópia dele, não
 
 ${FIM}`,
 
-  ocorrencias: `As ocorrências do serviço, ao vivo. O dia de serviço vai das 08h às 08h.
+  ocorrencias: `As ocorrências do serviço, ao vivo. O dia de serviço vai das 8h às 8h.
 
 - Despacha quem está escalado como despachante, quem o gestor habilitou e quem, de serviço, apertar "Assumir o despacho".
 - Para registrar, bastam a natureza e a cidade. O resto entra depois.

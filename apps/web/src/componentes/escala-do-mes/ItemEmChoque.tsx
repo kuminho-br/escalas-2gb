@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { textoHora, type CandidatoEmChoque, type MarcaDeNota as MarcaDaNota } from 'contratos';
+import type { CandidatoEmChoque, MarcaDeNota as MarcaDaNota } from 'contratos';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
 import { Placa } from '@/componentes/Placa';
 import { NotaNaLista } from '@/componentes/militares/MarcaDeNota';
 import { Button } from '@/componentes/ui/button';
 import { hoje } from '@/lib/meses';
 import { cn } from '@/lib/utils';
+import { horarioDoTurno } from '@/lib/horario';
 
 /** Quem só não pode porque choca: a placa com a frase do que choca e, quando dá para resolver, o botão de tirar de lá e escalar aqui. */
 /**
@@ -33,7 +34,7 @@ export function ItemEmChoque({ c, dataDaVaga, salvando, aoResolver, rotuloDoBota
   const ch = s.choque;
   const frase = ch.tipo === 'expediente'
     ? 'De expediente neste dia.'
-    : `Já está em ${ch.servico} das ${textoHora(ch.inicio)} às ${textoHora(ch.fim)}${ch.data === dataDaVaga ? '' : ` do dia ${ch.data.slice(8)}/${ch.data.slice(5, 7)}`} (${[ch.escala, ch.unidadeSigla].filter(Boolean).join(', ')}).`;
+    : `Já está em ${ch.servico} das ${horarioDoTurno(ch.inicio, ch.fim)}${ch.data === dataDaVaga ? '' : ` do dia ${ch.data.slice(8)}/${ch.data.slice(5, 7)}`} (${[ch.escala, ch.unidadeSigla].filter(Boolean).join(', ')}).`;
   const barra = barraDoServico?.(s) ?? null;
   const botao = rotuloDoBotao ?? (ch.tipo === 'alocacao' ? `Tirar de ${ch.servico} e escalar aqui` : 'Tirar do expediente e escalar aqui');
   const botaoDeResolver = (

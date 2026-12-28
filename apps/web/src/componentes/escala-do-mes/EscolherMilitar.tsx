@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { mesPorExtenso, textoFaixa, textoHora, type Candidato, type CandidatoEmChoque, type TipoExtra } from 'contratos';
+import { mesPorExtenso, type Candidato, type CandidatoEmChoque, type TipoExtra } from 'contratos';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
@@ -22,6 +22,7 @@ import type { VagaDaTela } from './CardDaGuarnicao';
 import { EtiquetaDoServico } from './EtiquetaDoServico';
 import { ItemEmChoque } from './ItemEmChoque';
 import { Espera } from '@/componentes/resposta/Espera';
+import { horarioDoTurno } from '@/lib/horario';
 
 /**
  * "Escolher militar": quem pode ocupar a vaga (CNH, choque, afastamento, lotação) em quatro grupos (6.174): Da unidade, Externos, Acumulando e Em choque, que abrem e fecham (6.189; abrem todos abertos). Numa vaga de serviço que considera o voluntariado
@@ -70,7 +71,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
     const dd = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
     const ch = s.choque;
     const pergunta = ch.tipo === 'alocacao'
-      ? `${quem} está em ${ch.servico}, ${dd(ch.data)} das ${textoHora(ch.inicio)} às ${textoHora(ch.fim)}${ch.escala ? ` (${ch.escala})` : ''}. Tirar de lá e escalar aqui?`
+      ? `${quem} está em ${ch.servico}, ${dd(ch.data)} das ${horarioDoTurno(ch.inicio, ch.fim)}${ch.escala ? ` (${ch.escala})` : ''}. Tirar de lá e escalar aqui?`
       : `${quem} está de expediente em ${dd(ch.data)}. Tirar do expediente e escalar em ${s.nome}?`;
     if (!(await confirmar({ titulo: pergunta, verbo: 'Tirar e escalar' }))) return;
     try {
@@ -189,7 +190,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
         <DialogHeader>
           <DialogTitle>Escolher militar</DialogTitle>
           <DialogDescription>
-            Dia {dia} de {mesPorExtenso(mes)}, {textoFaixa(vaga.inicio, vaga.fim)}: {vaga.funcao}
+            Dia {dia} de {mesPorExtenso(mes)}, {horarioDoTurno(vaga.inicio, vaga.fim)}: {vaga.funcao}
             {vaga.cnhExigida ? ` (CNH ${vaga.cnhExigida})` : ''} na {vaga.guarnicao}.
           </DialogDescription>
         </DialogHeader>

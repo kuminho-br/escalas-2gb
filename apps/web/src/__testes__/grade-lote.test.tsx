@@ -94,7 +94,7 @@ describe('o lote na Grade (6.84)', () => {
     // a faixa abre com Escalar, o primeiro serviço, o primeiro turno e "Vaga: sem função"
     expect(within(faixa).getByRole('button', { name: 'Escalar' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(faixa).getByRole('combobox', { name: 'Serviço' })).toHaveDisplayValue('Serviço: JES');
-    expect(within(faixa).getByRole('combobox', { name: 'Turno' })).toHaveDisplayValue('Turno A, 07:00 às 19:00');
+    expect(within(faixa).getByRole('combobox', { name: 'Turno' })).toHaveDisplayValue('Turno A, 7h às 19h');
     expect(within(faixa).getByRole('combobox', { name: 'Vaga' })).toHaveDisplayValue('Vaga: sem função');
     expect(within(faixa).getByText('Feitos neste lote: 0. Resta da cota: 8.')).toBeInTheDocument();
     // ligar as Permutas fecha o lote
@@ -701,7 +701,7 @@ describe('o lote na Grade (6.84)', () => {
     const historico = await screen.findByRole('complementary', { name: 'Feito neste lote' });
     await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Serviço' }), 'e-1|s-pronto');
     expect(within(historico).getAllByRole('listitem')).toHaveLength(1);
-    expect(within(faixa).getByRole('combobox', { name: 'Turno' })).toHaveDisplayValue('Turno A, 07:00 às 19:00');
+    expect(within(faixa).getByRole('combobox', { name: 'Turno' })).toHaveDisplayValue('Turno A, 7h às 19h');
   });
 
   it('a recusa do servidor trava a célula só no turno em que veio: trocar de serviço volta ao que o mapa diz', async () => {

@@ -22,14 +22,13 @@ export type AcoesDaLinha = {
   aoIrParaODia?: (data: string) => void;
 };
 
-/** "08h", e "24h" para o fim do dia (1440), que o relógio escreveria "00h". */
-const hora = (m: number) => (m === 1440 ? '24h' : textoMinutos(m));
-const faixa = (t: TrechoNoEfetivo) => `${hora(t.inicio)}–${hora(t.fim)}`;
+/** O horário do trecho no formato do site, "8h às 20h" (6.315): 1440 é o "24h" do fim do dia, e 1920 (08h do dia seguinte) é "8h". */
+const faixa = (t: TrechoNoEfetivo) => `${textoMinutos(t.inicio)} às ${textoMinutos(t.fim, true)}`;
 /** Os minutos do dia de serviço como "08:00" (o que o dar função compara): 1920 (08h do dia seguinte) é "08:00". */
 const relogio = (min: number) => `${String(Math.floor((min % 1440) / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 /**
- * O nome acessível do trecho: "Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1" ou "Motorista: vaga 00h–24h". A vaga opcional (6.134) é "Auxiliar: vaga opcional 08h–17h", e a linha fina da função
+ * O nome acessível do trecho: "Motorista: SD ALFA, 8h às 8h, Pronto, matrícula 100001-1" ou "Motorista: vaga 0h às 24h". A vaga opcional (6.134) é "Auxiliar: vaga opcional 8h às 17h", e a linha fina da função
  * sem limite, "Auxiliar: solte aqui para pôr mais um".
  */
 export function nomeDoTrecho(funcao: string, t: TrechoNoEfetivo): string {
@@ -38,7 +37,7 @@ export function nomeDoTrecho(funcao: string, t: TrechoNoEfetivo): string {
   return t.ocupante ? `${funcao}: ${t.ocupante.posto} ${t.ocupante.nomeGuerra}, ${faixa(t)}, ${t.ocupante.servico.nome}${t.ocupante.permutaDe ? `, permuta de ${t.ocupante.permutaDe.posto} ${t.ocupante.permutaDe.nomeGuerra}` : ''}, matrícula ${t.ocupante.matricula}` : `${funcao}: vaga ${faixa(t)}`;
 }
 
-/** A dica da placa e o que aparece ao focar ou tocar (6.90): "JES · 20h–08h" (o serviço e depois o horário do turno). */
+/** A dica da placa e o que aparece ao focar ou tocar (6.90): "JES · 20h às 8h" (o serviço e depois o horário do turno). */
 const dicaDoTrecho = (t: TrechoNoEfetivo) => `${t.ocupante!.servico.nome} · ${faixa(t)}`;
 
 /**
@@ -59,8 +58,8 @@ export function colunasDaLinha(linha: TrechoNoEfetivo[], janela: Janela): { temp
   return { template: colunas.join(' '), coluna };
 }
 
-/** O nome acessível e a dica da linha apagada de quem vem de ontem: o que ela não escreve, a função e "vem do dia 6, até 08h" (a matrícula fica na ficha). */
-const vindaDe = (vem: string, t: TrechoNoEfetivo) => `${textoDaVinda(vem)}, até ${hora(t.fim)}`;
+/** O nome acessível e a dica da linha apagada de quem vem de ontem: o que ela não escreve, a função e "vem do dia 6, até 8h" (a matrícula fica na ficha). */
+const vindaDe = (vem: string, t: TrechoNoEfetivo) => `${textoDaVinda(vem)}, até ${textoMinutos(t.fim, true)}`;
 
 function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao: FuncaoNoEfetivo; t: TrechoNoEfetivo; coluna: number; acoes: AcoesDaLinha }) {
   const { pego } = useDarFuncao();

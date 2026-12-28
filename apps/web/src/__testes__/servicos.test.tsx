@@ -66,7 +66,7 @@ describe('serviços', () => {
     expect(bloco).toHaveStyle({ backgroundColor: 'rgb(192, 138, 30)' });
   });
 
-  it('turno das 16h às 00h mostra a duração de 8h', async () => {
+  it('turno das 16h às 24h mostra a duração de 8h', async () => {
     const f = api({ 'POST /api/servicos/s3/turnos': { status: 201, corpo: BIOMA } });
     abrir('/servicos/s3');
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir turno' }));
@@ -90,7 +90,7 @@ describe('serviços', () => {
   it('régua descreve os turnos do dia', async () => {
     api();
     abrir('/servicos/s3');
-    expect(await screen.findByRole('img', { name: 'Turnos do dia: A das 00h às 08h' })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'Turnos do dia: A das 0h às 8h' })).toBeInTheDocument();
   });
 
   const PRONTO = servico({
@@ -145,7 +145,7 @@ describe('serviços', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
     const b = within(regua).getByText('B').parentElement!;
     await userEvent.hover(b);
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Turno B, das 20h às 08h');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Turno B, das 20h às 8h');
     await userEvent.unhover(b);
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
@@ -173,7 +173,10 @@ describe('serviços', () => {
     api({ 'GET /api/servicos/s3': { status: 200, corpo: PRONTO } });
     abrir('/servicos/s3');
     // Pronto vai até 32h: a última marca (30h, "06h") fica centrada, não deslocada para a esquerda
-    const marca = (await screen.findAllByText('06h')).at(-1)!;
+    const marcas = await screen.findAllByText('06h');
+    // as marcas da régua seguem num formato só, também depois das 24h: a das 6h e a das 30h
+    expect(marcas).toHaveLength(2);
+    const marca = marcas.at(-1)!;
     expect(marca).toHaveClass('-translate-x-1/2');
     expect(marca).not.toHaveClass('last:-translate-x-full');
   });
@@ -195,7 +198,7 @@ describe('serviços', () => {
   it('sobreposição atravessando a meia-noite sai num trecho só', async () => {
     api({ 'GET /api/servicos/s3': { status: 200, corpo: comTurnos([['A', '20:00', '08:00'], ['B', '22:00', '10:00']]) } });
     abrir('/servicos/s3');
-    expect(await screen.findByText('Os turnos A e B se sobrepõem das 22h às 08h.')).toBeInTheDocument();
+    expect(await screen.findByText('Os turnos A e B se sobrepõem das 22h às 8h.')).toBeInTheDocument();
   });
 
   it('dois turnos de 24h sobrepostos dizem o dia todo', async () => {
@@ -214,7 +217,7 @@ describe('serviços', () => {
     });
     api({ 'GET /api/servicos/s3': { status: 200, corpo: SOBREPOE } });
     abrir('/servicos/s3');
-    expect(await screen.findByText('Os turnos A e B se sobrepõem das 07h às 08h e das 18h às 19h.')).toBeInTheDocument();
+    expect(await screen.findByText('Os turnos A e B se sobrepõem das 7h às 8h e das 18h às 19h.')).toBeInTheDocument();
   });
 
   it('operação só aparece para diária e some ao trocar o tipo', async () => {
@@ -482,7 +485,7 @@ describe('remover turno', () => {
     const f = api({ 'DELETE /api/turnos/t1': { status: 200, corpo: BIOMA } });
     abrir('/servicos/s3');
     await userEvent.click(await screen.findByRole('button', { name: 'Remover turno A' }));
-    expect(await screen.findByRole('dialog', { name: 'Remover o turno?' })).toHaveTextContent('Turno A (00h–08h) de Bioma.');
+    expect(await screen.findByRole('dialog', { name: 'Remover o turno?' })).toHaveTextContent('Turno A (0h às 8h) de Bioma.');
     await responderConfirmacao('Cancelar');
     expect(f.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
   });
@@ -495,13 +498,13 @@ describe('sobreposição: frases', () => {
   it('um turno de 24h com um que cruza a meia-noite diz só o trecho que se sobrepõe', async () => {
     api({ 'GET /api/servicos/s3': { status: 200, corpo: comTurnos([['A', '08:00', '08:00'], ['B', '20:00', '08:00']]) } });
     abrir('/servicos/s3');
-    expect(await screen.findByText('Os turnos A e B se sobrepõem das 20h às 08h.')).toBeInTheDocument();
+    expect(await screen.findByText('Os turnos A e B se sobrepõem das 20h às 8h.')).toBeInTheDocument();
   });
 
   it('um turno de 24h inteiro com um que cruza a meia-noite junta os dois lados da meia-noite', async () => {
     api({ 'GET /api/servicos/s3': { status: 200, corpo: comTurnos([['A', '00:00', '00:00'], ['B', '20:00', '08:00']]) } });
     abrir('/servicos/s3');
-    expect(await screen.findByText('Os turnos A e B se sobrepõem das 20h às 08h.')).toBeInTheDocument();
+    expect(await screen.findByText('Os turnos A e B se sobrepõem das 20h às 8h.')).toBeInTheDocument();
   });
 
   it('dois turnos de 24h com horários diferentes dizem o dia todo', async () => {
@@ -528,7 +531,7 @@ describe('régua e seletor de cor', () => {
     api({ 'GET /api/servicos/s3': { status: 200, corpo: comTurnos([['A', '08:00', '09:00'], ['B', '12:00', '20:00']]) } });
     abrir('/servicos/s3');
     const regua = await screen.findByRole('img', { name: /Turnos do dia/ });
-    expect(regua).toHaveAccessibleName(/A das 08h às 09h/);
+    expect(regua).toHaveAccessibleName(/A das 8h às 9h/);
     expect(within(regua).queryByText('A')).toBeNull();
     expect(within(regua).getByText('B')).toBeInTheDocument();
   });

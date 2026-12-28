@@ -1,6 +1,7 @@
 // As regras puras do "dar função arrastando" (6.76): quem cabe onde, o plano de uma troca e o inverso de um movimento (o Desfazer).
-import { MSG_BLOCO_DIFERENTE, textoHora, type Movimento } from 'contratos';
+import { MSG_BLOCO_DIFERENTE, type Movimento } from 'contratos';
 import { motivoDaCnh } from 'dominio';
+import { horarioDoTurno } from '@/lib/horario';
 
 /** Uma vaga do turno, como a tela a conhece: a guarnição, a função e o texto "Motorista da ABT". */
 /** `funcao` e `guarnicao` são os nomes que compõem `lugar` ("Motorista" e "ABT"): o nome que o leitor de tela dá à vaga (6.314). */
@@ -25,7 +26,7 @@ export const MSG_TURNOS_DEMAIS = 'Este trecho tem turnos demais para mover de um
 /** "dois" com 2 turnos, o número com mais (6.99): "dos dois turnos", "dos 3 turnos". */
 export const nTurnos = (n: number) => (n === 2 ? 'dois' : String(n));
 
-/** O bloco (6.267) só cabe numa vaga que cobre os turnos dele todos: a dica das vagas apagadas, com a faixa do bloco ("08h às 08h"). */
+/** O bloco (6.267) só cabe numa vaga que cobre os turnos dele todos: a dica das vagas apagadas, com a faixa do bloco ("8h às 8h"). */
 export const msgNaoCobre = (faixa: string) => `Esta vaga não cobre o bloco todo dele (${faixa}).`;
 
 const minutosDe = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
@@ -69,8 +70,8 @@ export function motivoDeNaoCaber(p: Pegavel, lugar: { escalaId: string; data: st
   if (p.data !== lugar.data) return 'Outro dia';
   // o bloco de quem emenda turnos (6.267) cabe numa vaga que cobre a faixa inteira dele; o turno de uma alocação só, no turno exato dele
   if (p.alocacoes) {
-    const faixaDoBloco = `${textoHora(p.inicio)} às ${textoHora(p.fim)}`;
-    // o servidor exige um vínculo da guarnição para cada turno do bloco: a vaga vazia de vínculo único 08h–08h não serve a quem emenda A e B
+    const faixaDoBloco = horarioDoTurno(p.inicio, p.fim);
+    // o servidor exige um vínculo da guarnição para cada turno do bloco: a vaga vazia de vínculo único 8h às 8h não serve a quem emenda A e B
     if (lugar.turnosDaVaga && !p.alocacoes.every((a) => lugar.turnosDaVaga!.some((v) => v.escalaId === a.escalaId && v.inicio === a.inicio && v.fim === a.fim))) return msgNaoCobre(faixaDoBloco);
     if (!cobre(lugar, p)) return msgNaoCobre(faixaDoBloco);
   } else if (p.inicio !== lugar.inicio || p.fim !== lugar.fim) return 'Outro turno';

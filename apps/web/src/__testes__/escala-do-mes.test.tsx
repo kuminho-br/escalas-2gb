@@ -272,7 +272,7 @@ describe('escala do mês', () => {
     api({ ...ESCALA, dias: [dia(1, null, [bioma])] });
     abrir('/escala-do-mes');
     const f = (await screen.findByRole('region', { name: 'Dia 1' })).querySelector('[data-faixa]') as HTMLElement;
-    expect(within(f).getByText('08h–16h')).toBeInTheDocument();
+    expect(within(f).getByText('8h às 16h')).toBeInTheDocument();
     expect(within(f).getByText('B')).toBeInTheDocument();
     const etiqueta = within(f).getByText('Bioma');
     const caixa = etiqueta.closest('[data-etiqueta]')!;
@@ -331,8 +331,8 @@ describe('escala do mês', () => {
     expect(faixas).toHaveLength(2);
     expect(faixas[0]).not.toHaveAttribute('data-noturna');
     expect(faixas[1]).toHaveAttribute('data-noturna');
-    expect(within(faixas[0] as HTMLElement).getByText('08h–20h')).toBeInTheDocument();
-    expect(within(faixas[1] as HTMLElement).getByText('20h–08h')).toBeInTheDocument();
+    expect(within(faixas[0] as HTMLElement).getByText('8h às 20h')).toBeInTheDocument();
+    expect(within(faixas[1] as HTMLElement).getByText('20h às 8h')).toBeInTheDocument();
   });
 
   it('o card diz com o ícone se está completo ou o que falta', async () => {
@@ -717,10 +717,10 @@ describe('escolher militar e remover', () => {
     it('o militar em choque aparece à parte, com o que choca (serviço, horário, escala e unidade); só tem botão quando dá para resolver', async () => {
       const { dialogo } = await abrirComChoque();
       const xavier = linhaDe(dialogo, 'XAVIER');
-      expect(xavier).toHaveTextContent('Já está em JES das 09h às 17h (Extra, 1ª SB).');
+      expect(xavier).toHaveTextContent('Já está em JES das 9h às 17h (Extra, 1ª SB).');
       expect(within(xavier).getByRole('button', { name: /^Tirar de JES e escalar aqui/ })).toBeInTheDocument();
       const walter = linhaDe(dialogo, 'WALTER');
-      expect(walter).toHaveTextContent('Já está em JES das 09h às 17h (Ordinário, 2º GB).');
+      expect(walter).toHaveTextContent('Já está em JES das 9h às 17h (Ordinário, 2º GB).');
       expect(within(walter).queryByRole('button')).toBeNull();
       // o Adm: só o Saldo pode tirar do expediente; o Pronto e o JES ficam só com o motivo
       const admir = linhaDe(dialogo, 'ADMIR');
@@ -736,10 +736,10 @@ describe('escolher militar e remover', () => {
       const semEscala = { militarId: 'm-yuri', posto: 'SD', nomeGuerra: 'YURI', matricula: '100008-8', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto', choque: alocacao({ alocacaoId: 'a-sa', servico: 'Sobreaviso', escala: '', data: `${MES}-11` }) }] };
       const { dialogo } = await abrirComChoque({ [rotaCandidatos]: { status: 200, corpo: { ...EM_CHOQUE, emChoque: [semEscala] } } });
       const yuri = linhaDe(dialogo, 'YURI');
-      expect(yuri).toHaveTextContent(`Já está em Sobreaviso das 09h às 17h do dia 11/${MES.slice(5)} (1ª SB).`);
+      expect(yuri).toHaveTextContent(`Já está em Sobreaviso das 9h às 17h do dia 11/${MES.slice(5)} (1ª SB).`);
       expect(yuri).not.toHaveTextContent('(,');
       await userEvent.click(within(yuri).getByRole('button', { name: /^Tirar de Sobreaviso e escalar aqui/ }));
-      expect(await screen.findByRole('dialog', { name: new RegExp(`SD YURI está em Sobreaviso, 11/${MES.slice(5)} das 09h às 17h\\. Tirar de lá e escalar aqui\\?`) })).toBeInTheDocument();
+      expect(await screen.findByRole('dialog', { name: new RegExp(`SD YURI está em Sobreaviso, 11/${MES.slice(5)} das 9h às 17h\\. Tirar de lá e escalar aqui\\?`) })).toBeInTheDocument();
     });
 
     it('o botão pede a confirmação com a frase fixa; Cancelar não manda nada; confirmar manda o pedido, fecha e o aviso tem "Desfazer", que desfaz as duas pontas', async () => {
@@ -748,7 +748,7 @@ describe('escolher militar e remover', () => {
         'POST /api/resolucoes/desfazer': { status: 200, corpo: ESCALA },
       });
       await userEvent.click(within(linhaDe(dialogo, 'XAVIER')).getByRole('button', { name: /^Tirar de JES e escalar aqui/ }));
-      const confirmacao = await screen.findByRole('dialog', { name: new RegExp(`SD XAVIER está em JES, 02/${MES.slice(5)} das 09h às 17h \\(Extra\\)\\. Tirar de lá e escalar aqui\\?`) });
+      const confirmacao = await screen.findByRole('dialog', { name: new RegExp(`SD XAVIER está em JES, 02/${MES.slice(5)} das 9h às 17h \\(Extra\\)\\. Tirar de lá e escalar aqui\\?`) });
       await userEvent.click(within(confirmacao).getByRole('button', { name: 'Cancelar' }));
       expect(chamadasA(f, 'POST /api/escalas/e1/alocacoes')).toBe(0);
       await userEvent.click(within(linhaDe(screen.getByRole('dialog', { name: 'Escolher militar' }), 'XAVIER')).getByRole('button', { name: /^Tirar de JES e escalar aqui/ }));
@@ -968,12 +968,12 @@ describe('escolher militar e remover', () => {
     expect(within(d3).queryByText('Removidos:')).toBeNull();
     expect(within(d3).queryByRole('region', { name: 'Removidos' })).toBeNull();
     await userEvent.click(within(d3).getByRole('button', { name: '1 removido' }));
-    const lista = await screen.findByRole('dialog', { name: 'Removidos das 08h–20h' });
+    const lista = await screen.findByRole('dialog', { name: 'Removidos das 8h às 20h' });
     expect(lista).toHaveTextContent('XAVIER');
     await userEvent.click(within(lista).getByRole('button', { name: 'Permitir de novo XAVIER neste turno' }));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/remocoes/r1')).toBe(1));
     // o aviso curto diz que a pré-escala poderá escalar de novo, e que ele não volta para a vaga agora
-    expect(await screen.findByRole('status')).toHaveTextContent('XAVIER poderá ser escalado de novo nas 08h–20h pela pré-escala. Ele não volta para a vaga agora.');
+    expect(await screen.findByRole('status')).toHaveTextContent('XAVIER poderá ser escalado de novo nas 8h às 20h pela pré-escala. Ele não volta para a vaga agora.');
   });
 
   it('erro ao remover aparece no aviso de erro, que espera a pessoa', async () => {

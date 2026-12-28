@@ -1,13 +1,9 @@
 import { nomeComAfastamento, type DiaDaEscala, type FaixaDoDia, type OcupanteDaVaga } from 'contratos';
 import { cn } from '@/lib/utils';
 import { estiloDaMarca } from '@/lib/cores';
+import { horarioDoTurno } from '@/lib/horario';
 
 const SEMANA_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-/** '07:00' -> '7h'; '07:30' -> '7h30' (o painel não leva o zero da frente, como no mockup). */
-const hora = (hhmm: string) => {
-  const [h, m] = hhmm.split(':');
-  return `${Number(h)}h${m && m !== '00' ? m : ''}`;
-};
 /** O posto e o nome; quem manteve o serviço num afastamento leva o tipo entre parênteses (6.175.1). */
 const quem = (o: OcupanteDaVaga) => nomeComAfastamento(`${o.posto} ${o.nomeGuerra}`, o.afastamento);
 
@@ -52,7 +48,7 @@ function Faixa({ faixa, n, soEscalados }: { faixa: FaixaDoDia; n: number; soEsca
   const servicoDe = (o: OcupanteDaVaga) => (mista ? { nome: o.servico.nome, cor: o.servico.cor } : undefined);
   return (
     <div className="grid gap-1">
-      <small className="text-apoio leading-[22px] text-apagado">{`${n}º turno · ${hora(faixa.inicio)} às ${hora(faixa.fim)}`}</small>
+      <small className="text-apoio leading-[22px] text-apagado">{`${n}º turno · ${horarioDoTurno(faixa.inicio, faixa.fim)}`}</small>
       {guarnicoes.map((g) => (
         <div key={g.guarnicaoId} className="grid gap-1">
           {comNome && <small className="text-apoio leading-[22px] font-semibold text-apagado">{g.viatura ? `${g.nome} · ${g.viatura}` : g.nome}</small>}

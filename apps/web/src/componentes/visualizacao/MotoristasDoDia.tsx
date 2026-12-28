@@ -1,5 +1,6 @@
 import { motoristasDoDia, TITULO_MOTORISTAS, type TurnoNaCorporacao } from 'contratos';
 import { useMemo } from 'react';
+import { horarioDoTurno } from '@/lib/horario';
 
 /** O que a lista lê de cada efetivo: a sigla da unidade e os turnos (a página tem o da unidade da tela e os dos blocos abertos). */
 export type EfetivoParaMotoristas = { unidadeSigla: string; turnos: TurnoNaCorporacao[] };
@@ -12,7 +13,7 @@ const COLUNAS = ['Horário', 'Militar', 'CNH', 'Guarnição', 'Função', 'SB'] 
  * No celular, cada linha vira um cartão: o horário e o militar em cima, o resto embaixo.
  */
 export function MotoristasDoDia({ efetivos, haFechados = false }: { efetivos: EfetivoParaMotoristas[]; haFechados?: boolean }) {
-  const linhas = useMemo(() => motoristasDoDia(efetivos), [efetivos]);
+  const linhas = useMemo(() => motoristasDoDia(efetivos, horarioDoTurno), [efetivos]);
   if (linhas.length === 0) return null;
   return (
     <section aria-label={TITULO_MOTORISTAS} data-testid="motoristas-do-dia" className="grid gap-2.5">

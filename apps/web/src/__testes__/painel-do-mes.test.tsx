@@ -109,7 +109,7 @@ describe('o gráfico do modo Serviços', () => {
     expect(coluna(12)).toHaveAttribute('aria-pressed', 'true');
     const p = within(detalhe());
     expect(p.getByRole('heading')).toHaveTextContent('Sábado, 12 de dezembro');
-    expect(p.getByRole('heading')).toHaveTextContent('das 08h às 08h do dia seguinte');
+    expect(p.getByRole('heading')).toHaveTextContent('das 8h às 8h do dia seguinte');
     expect(detalhe()).toHaveTextContent('144 h');
     expect(detalhe()).toHaveTextContent('12 militares');
     expect(detalhe()).toHaveTextContent('+59 h da média');
@@ -153,7 +153,7 @@ describe('o gráfico do modo Serviços', () => {
     expect(rodape).toHaveTextContent('média do mês');
     expect(rodape).toHaveTextContent('sábado e domingo');
     expect(rodape).toHaveTextContent('feriado: 8 (Nossa Senhora da Conceição) e 25 (Natal)');
-    expect(rodape).toHaveTextContent('Dia de serviço: das 08h às 08h.');
+    expect(rodape).toHaveTextContent('Dia de serviço: das 8h às 8h.');
   });
 
   it('marca o dia "mais cheio" e o "mais vazio"', async () => {

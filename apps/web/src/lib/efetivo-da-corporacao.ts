@@ -1,6 +1,7 @@
 // Os textos e as contas da tela Efetivo do dia da Visualização (6.158): o dia de serviço vai das 08h de um dia às 08h do seguinte; a tela o diz por extenso e desenha cada turno numa régua de 24 h.
 import type { EstadoVisivel } from 'contratos';
 import { hoje, somarDias } from './meses';
+import { horaDoTurno } from './horario';
 
 const SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const SEMANA_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -15,11 +16,8 @@ const partes = (dia: string) => {
 };
 const minutosDe = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
 
-/** '08:00' -> '8h'; '07:30' -> '7h30'. */
-export function horaCurta(hora: string): string {
-  const m = hora.slice(3, 5);
-  return m === '00' ? `${Number(hora.slice(0, 2))}h` : `${Number(hora.slice(0, 2))}h${m}`;
-}
+/** '08:00' -> '8h'; '07:30' -> '7h30' (o formato do horário do turno, `lib/horario.ts`). */
+export const horaCurta = horaDoTurno;
 
 /** '2026-12-08' -> 'Terça, 8 de dezembro de 2026'. */
 export function diaPorExtenso(dia: string): string {
@@ -54,7 +52,9 @@ function diaAnteriorCurto(dia: string): string {
 export function textoDoTurno(turno: { inicio: string; fim: string; fimNoDiaSeguinte: boolean; desde: number }, dia: string): string {
   // mais de 8h antes das 08h do dia é antes da meia-noite: começou na véspera
   const daVespera = turno.desde < -HORA_DO_DIA_DE_SERVICO * 60 ? ` de ${diaAnteriorCurto(dia)}` : '';
-  return `${horaCurta(turno.inicio)}${daVespera} às ${horaCurta(turno.fim)}${turno.fimNoDiaSeguinte ? ` de ${diaSeguinteCurto(dia)}` : ''}`;
+  // o turno que acaba à meia-noite diz "24h" e não leva o "de qua 9": a API marca o fim como do dia seguinte (`fim <= inicio`), mas é a meia-noite do mesmo dia
+  const aMeiaNoite = turno.fim === '00:00';
+  return `${horaCurta(turno.inicio)}${daVespera} às ${horaCurta(turno.fim, aMeiaNoite)}${turno.fimNoDiaSeguinte && !aMeiaNoite ? ` de ${diaSeguinteCurto(dia)}` : ''}`;
 }
 
 const HORA_EM_RECIFE = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Recife', hour: '2-digit', hourCycle: 'h23' });

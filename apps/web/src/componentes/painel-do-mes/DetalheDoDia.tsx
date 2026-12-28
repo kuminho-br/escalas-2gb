@@ -52,7 +52,7 @@ export function DetalheDoDia({ folha, modo, mes, coluna, referencia, emCotas, ab
       <div className="cab">
         <h2>
           {maiuscula(diaDaSemana(coluna))}, {coluna.dia} de {nomeDoMes(mes)}
-          {coluna.feriado ? <small className="fer">{coluna.feriado}</small> : <small>das 08h às 08h do dia seguinte</small>}
+          {coluna.feriado ? <small className="fer">{coluna.feriado}</small> : <small>das 8h às 8h do dia seguinte</small>}
         </h2>
         <button type="button" aria-label="Dia anterior" disabled={coluna.dia === 1} onClick={() => aoIr(coluna.dia - 1)}>
           <ChevronLeft aria-hidden />

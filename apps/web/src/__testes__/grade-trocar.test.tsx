@@ -64,7 +64,7 @@ function api(extra: Parameters<typeof simularApi>[0] = {}) {
   });
 }
 const abrirTroca = async () => {
-  const servico = await screen.findByRole('listitem', { name: 'Pronto A, 08h–20h' });
+  const servico = await screen.findByRole('listitem', { name: 'Pronto A, 8h às 20h' });
   await userEvent.click(within(servico).getByRole('button', { name: 'Trocar' }));
   return screen.findByRole('dialog', { name: 'Trocar' });
 };
@@ -398,9 +398,9 @@ describe('grade geral: trocar', () => {
       abrir(ABERTA);
       const d = await abrirTroca();
       await regiao(d, 'Em choque');
-      expect(await within(d).findByText('Já está em JES das 09h às 17h (Extra, 1ª SB).')).toBeInTheDocument();
+      expect(await within(d).findByText('Já está em JES das 9h às 17h (Extra, 1ª SB).')).toBeInTheDocument();
       await userEvent.click(within(d).getByRole('button', { name: 'Tirar e trocar: SD HOTEL' }));
-      expect(within(d).getByText('HOTEL está em JES, 10/12 das 09h às 17h. Tirar de lá e pôr no lugar de CABO?')).toBeInTheDocument();
+      expect(within(d).getByText('HOTEL está em JES, 10/12 das 9h às 17h. Tirar de lá e pôr no lugar de CABO?')).toBeInTheDocument();
       await userEvent.click(within(d).getByRole('button', { name: 'Tirar e trocar' }));
       await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-hotel', turnoId: 't-a', resolverChoque: { alocacaoId: 'a-jes' } }));
     });
@@ -443,7 +443,7 @@ describe('grade geral: trocar', () => {
       abrir(ABERTA);
       const d = await abrirTroca();
       await regiao(d, 'Em choque');
-      expect(await within(d).findByText('Já está em JES das 09h às 17h (Extra, 1ª SB).')).toBeInTheDocument();
+      expect(await within(d).findByText('Já está em JES das 9h às 17h (Extra, 1ª SB).')).toBeInTheDocument();
       expect(within(d).queryByRole('button', { name: /Tirar e trocar/ })).toBeNull();
     });
 

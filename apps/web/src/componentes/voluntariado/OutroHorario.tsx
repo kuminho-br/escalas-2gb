@@ -6,6 +6,7 @@ import { useId, useState } from 'react';
 import { Button } from '@/componentes/ui/button';
 import { horaDe, validarHorario } from '@/lib/voluntariado';
 import { cn } from '@/lib/utils';
+import { horarioDoTurno } from '@/lib/horario';
 
 type Linha = { inicio: string; fim: string; tocadoInicio: boolean; tocadoFim: boolean };
 /** Só números: a pessoa digita "0930" e a tela escreve "09:30" (o teclado do celular não tem os dois-pontos). */
@@ -92,7 +93,7 @@ export function OutroHorario({ dia, faixas, aoMudar, soLeitura = false, celular 
         <Popover.Content align="end" sideOffset={4} collisionPadding={16} aria-label={`Horários extras do dia ${dia}`} className="z-50 grid w-[min(20rem,calc(100vw-2rem))] gap-3 rounded-lg border border-linha bg-superficie p-3 shadow-lg">
           <p className="font-cond text-base font-semibold">{`Outro horário, dia ${dia}`}</p>
           {!soLeitura && servicos.length > 0 && (
-            <p className="text-apoio text-apagado">{`Não dá para marcar: ${servicos.map((s) => `${s.inicio} às ${s.fim} (${s.rotulo})`).join('; ')}.`}</p>
+            <p className="text-apoio text-apagado">{`Não dá para marcar: ${servicos.map((s) => `${horarioDoTurno(s.inicio, s.fim)} (${s.rotulo})`).join('; ')}.`}</p>
           )}
           {linhas.length === 0 && <p className="text-sm text-apagado">{soLeitura ? 'Nenhum horário fora dos blocos.' : 'Nenhum horário fora dos blocos. Adicione um para marcar, por exemplo, das 09:30 às 11:00.'}</p>}
           <ul className="grid gap-2">

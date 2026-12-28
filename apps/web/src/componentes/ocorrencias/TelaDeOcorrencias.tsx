@@ -61,7 +61,7 @@ export const AvisoDeVelho = ({ texto }: { texto: string }) => (
   </p>
 );
 
-/** "Assumir o despacho", para quem está de serviço e não despacha. Pede confirmação: assumir vale até as 08h e passa a registrar e empenhar em nome da pessoa. */
+/** "Assumir o despacho", para quem está de serviço e não despacha. Pede confirmação: assumir vale até as 8h e passa a registrar e empenhar em nome da pessoa. */
 export function Assumir({ servico, acoes }: { servico: ServicoDeOcorrencias; acoes: Acoes }) {
   const avisar = useAviso();
   const [confirmando, setConfirmando] = useState(false);
@@ -76,7 +76,7 @@ export function Assumir({ servico, acoes }: { servico: ServicoDeOcorrencias; aco
     setErro(null);
     try {
       if (await trava.gravar('assumir', () => acoes.assumir())) {
-        avisar({ texto: 'Você assumiu o despacho até as 08h.' });
+        avisar({ texto: 'Você assumiu o despacho até as 8h.' });
         setConfirmando(false);
       }
     } catch (e) {
@@ -106,7 +106,7 @@ export function Assumir({ servico, acoes }: { servico: ServicoDeOcorrencias; aco
             }}
           >
             <DialogHeader>
-              <DialogTitle>Assumir o despacho até as 08h?</DialogTitle>
+              <DialogTitle>Assumir o despacho até as 8h?</DialogTitle>
               <DialogDescription>Você passa a registrar e empenhar ocorrências do grupamento até o fim deste serviço.</DialogDescription>
             </DialogHeader>
             {erro && (
@@ -130,7 +130,7 @@ export function Assumir({ servico, acoes }: { servico: ServicoDeOcorrencias; aco
 }
 
 const quemDespacha = (eu: Eu, por: ServicoDeOcorrencias['eu']['por']) =>
-  por === 'assumido' ? 'Você assumiu o despacho até as 08h' : `Despachando: ${nomeDe(eu)}, ${por === 'habilitado' ? 'habilitado' : 'pela escala'}`;
+  por === 'assumido' ? 'Você assumiu o despacho até as 8h' : `Despachando: ${nomeDe(eu)}, ${por === 'habilitado' ? 'habilitado' : 'pela escala'}`;
 
 export function TelaDeOcorrencias({ eu, selecionada, aoEscolher }: { eu: Eu; selecionada?: string; aoEscolher: (id: string | undefined) => void }) {
   const { servico, erro, velho, tentar, fila } = useServico();
@@ -242,7 +242,7 @@ export function TelaDeOcorrencias({ eu, selecionada, aoEscolher }: { eu: Eu; sel
     <Moldura
       titulo="Ocorrências"
       ajuda="ocorrencias"
-      subtitulo={`Dia de serviço de ${diaCurto(servico.dia)}, das 08h às 08h. Agora são ${hora(agora)}.`}
+      subtitulo={`Dia de serviço de ${diaCurto(servico.dia)}, das 8h às 8h. Agora são ${hora(agora)}.`}
       contexto={
         <>
           {despacha && <span className="text-apoio text-apagado">{quemDespacha(eu, por)}</span>}

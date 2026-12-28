@@ -101,8 +101,8 @@ describe('grade geral: o painel do dia', () => {
     expect(within(p).getByText('CNH D')).toBeInTheDocument();
     expect(within(p).getByText('Voluntário PJES')).toBeInTheDocument();
     expect(within(p).getByText('quinta, 10/12/2026')).toBeInTheDocument();
-    expect(within(p).getByText('Marcou 08h–20h no voluntariado.')).toBeInTheDocument();
-    const servico = within(p).getByRole('listitem', { name: 'Pronto A, 08h–20h' });
+    expect(within(p).getByText('Marcou 8h às 20h no voluntariado.')).toBeInTheDocument();
+    const servico = within(p).getByRole('listitem', { name: 'Pronto A, 8h às 20h' });
     expect(within(servico).getByText('Ordinário · ABT, Combatente')).toBeInTheDocument();
     expect(within(servico).getByText('Acumula Motorista ABT.')).toBeInTheDocument();
     // a célula escolhida da grade fica marcada
@@ -265,7 +265,7 @@ describe('grade geral: adicionar serviço neste dia', () => {
     const funcao = funcaoDe(p, 'Pronto');
     expect(turno.parentElement).toBe(funcao.parentElement);
     expect(turno).toHaveValue('');
-    expect(textos(turno)).toEqual(['Sem turno', '20h–08h', '08h–20h']);
+    expect(textos(turno)).toEqual(['Sem turno', '20h às 8h', '8h às 20h']);
     expect(funcao).toBeDisabled();
     expect(funcao).toHaveDisplayValue('Sem função');
     await userEvent.selectOptions(turno, 't-b');
@@ -293,8 +293,8 @@ describe('grade geral: adicionar serviço neste dia', () => {
     await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-b');
     await userEvent.click(within(grupo(p, 'Pronto')).getByRole('button', { name: 'Acrescentar turno de Pronto' }));
     // a segunda linha só oferece o turno que a primeira não escolheu
-    expect(textos(turnoDe(p, 'Pronto', 2))).toEqual(['Sem turno', '08h–20h']);
-    expect(textos(turnoDe(p, 'Pronto', 1))).toEqual(['Sem turno', '20h–08h', '08h–20h']);
+    expect(textos(turnoDe(p, 'Pronto', 2))).toEqual(['Sem turno', '8h às 20h']);
+    expect(textos(turnoDe(p, 'Pronto', 1))).toEqual(['Sem turno', '20h às 8h', '8h às 20h']);
     expect(funcaoDe(p, 'Pronto', 2)).toBeDisabled();
     // dois turnos, dois pares: já não há turno para acrescentar
     expect(within(grupo(p, 'Pronto')).queryByRole('button', { name: 'Acrescentar turno de Pronto' })).toBeNull();
@@ -307,7 +307,7 @@ describe('grade geral: adicionar serviço neste dia', () => {
       opcao({ escalaId: 'e-bioma', escala: 'Bioma', ordinario: false, inicio: '08:00', fim: '16:00', servicos: [diaria('t-b2')] }),
     ] };
     const { p } = await abrirAdicionar(comDiaria);
-    expect(textos(turnoDe(p, 'Bioma'))).toEqual(['Sem turno', '00h–08h', '08h–16h']);
+    expect(textos(turnoDe(p, 'Bioma'))).toEqual(['Sem turno', '0h às 8h', '8h às 16h']);
     expect(within(grupo(p, 'Bioma')).queryByRole('button', { name: /turno de Bioma/ })).toBeNull();
   });
 
@@ -474,7 +474,7 @@ describe('grade geral: remover', () => {
   it('o painel do dia não traz a frase da pré-escala (ela fica na Escala do mês), mas diz de onde mais ele sai quando acumula; o botão chama o DELETE e busca só a linha do militar (6.251)', async () => {
     const f = api(PAINEL, { 'DELETE /api/alocacoes/a-1': { status: 200, corpo: ESCALA }, [ROTA_LINHAS]: LINHAS_DO_CABO });
     abrir(ABERTA);
-    const servico = within(await painel()).getByRole('listitem', { name: 'Pronto A, 08h–20h' });
+    const servico = within(await painel()).getByRole('listitem', { name: 'Pronto A, 8h às 20h' });
     expect(screen.queryByText('Ele não volta para este turno quando a pré-escala for gerada de novo.')).toBeNull();
     expect(within(servico).getByText('Sai também de: Motorista ABT.')).toBeInTheDocument();
     await userEvent.click(within(servico).getByRole('button', { name: 'Remover' }));

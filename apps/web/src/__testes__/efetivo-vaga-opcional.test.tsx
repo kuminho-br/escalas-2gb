@@ -46,7 +46,7 @@ describe('a vaga opcional no Efetivo por dia (6.134, item 154)', () => {
     api(comOpcionais);
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const card = await screen.findByRole('region', { name: 'Expediente' });
-    const vagas = within(card).getAllByRole('button', { name: 'Auxiliar: vaga opcional 08h–17h' });
+    const vagas = within(card).getAllByRole('button', { name: 'Auxiliar: vaga opcional 8h às 17h' });
     expect(vagas).toHaveLength(2);
     for (const v of vagas) {
       expect(v).toHaveTextContent('Vaga opcional');
@@ -63,7 +63,7 @@ describe('a vaga opcional no Efetivo por dia (6.134, item 154)', () => {
     const f = api(comOpcionais);
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const card = await screen.findByRole('region', { name: 'Expediente' });
-    const [primeira] = within(card).getAllByRole('button', { name: 'Auxiliar: vaga opcional 08h–17h' });
+    const [primeira] = within(card).getAllByRole('button', { name: 'Auxiliar: vaga opcional 8h às 17h' });
     // alvo de soltar: o mesmo do dar função das vagas
     expect(primeira!.closest('[data-alvo]')).not.toBeNull();
     await userEvent.click(primeira!);
@@ -77,7 +77,7 @@ describe('a vaga opcional no Efetivo por dia (6.134, item 154)', () => {
     api(comOpcionais, { ...EU_EXEMPLO, unidadesSoConsulta: EU_EXEMPLO.unidades });
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const card = await screen.findByRole('region', { name: 'Expediente' });
-    const vagas = within(card).getAllByRole('group', { name: 'Auxiliar: vaga opcional 08h–17h' });
+    const vagas = within(card).getAllByRole('group', { name: 'Auxiliar: vaga opcional 8h às 17h' });
     expect(vagas).toHaveLength(2);
     expect(within(card).queryByRole('button', { name: /vaga opcional/ })).toBeNull();
   });
@@ -151,7 +151,7 @@ describe('a madrugada e as vagas opcionais juntas (6.133 e 6.134)', () => {
     api(comMadrugada);
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const card = await screen.findByRole('region', { name: 'Expediente' });
-    expect(within(card).getByText('do dia 6, até 08h')).toBeInTheDocument();
+    expect(within(card).getByText('do dia 6, até 8h')).toBeInTheDocument();
     expect(card.querySelectorAll('[data-linha-da-regua]')).toHaveLength(6);
     expect(card.querySelectorAll('[data-comeca-hoje]')).toHaveLength(6);
   });

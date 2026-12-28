@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.133 (item 139, forma B do mockup aprovado): no Efetivo por dia, quem vem do dia anterior fica numa linha fina e bem apagada, só com a patente e o nome, e o rótulo diz de que dia vem e até que horas.
-// Dia fictício 07/12/2026; o turno das 20h às 08h começou em 06/12.
+// Dia fictício 07/12/2026; o turno das 20h às 8h começou em 06/12.
 const DIA = '2026-12-07';
 const ONTEM = '2026-12-06';
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B' };
@@ -23,7 +23,7 @@ const VAZIO: EfetivoDoDia = { data: DIA, meta: { origem: 'dia', total: 0, ativad
 const comIncendio = (extra: Partial<EfetivoDoDia> = {}, g: Partial<GuarnicaoNoEfetivo> = {}): EfetivoDoDia => ({
   ...VAZIO,
   meta: { origem: 'dia', total: 1, ativadas: 1 },
-  // a Chefe tem gente de ontem até 08h e o serviço de hoje às 08h; o Motorista só tem o serviço de hoje
+  // a Chefe tem gente de ontem até 8h e o serviço de hoje às 8h; o Motorista só tem o serviço de hoje
   guarnicoes: [guarnicao({ guarnicaoId: 'g-inc', nome: 'Incêndio', funcoes: [funcao('Chefe', [[vemDeOntem('2º SGT', 'VIEIRA', '102330-1'), deHoje('2º SGT', 'TEIXEIRA', '102145-9')]]), funcao('Motorista', [[deHoje('CB', 'BARRETO', '104211-3')]])], ...g })],
   ...extra,
 });
@@ -37,11 +37,11 @@ function api(efetivo: EfetivoDoDia, eu = EU_EXEMPLO) {
   });
 }
 const dataNaTela = (router: ReturnType<typeof abrir>) => (router.state.location.search as { data?: string }).data;
-const NOME_DA_LINHA = 'Chefe: 2º SGT VIEIRA, vem do dia 6, até 08h, matrícula 102330-1';
+const NOME_DA_LINHA = 'Chefe: 2º SGT VIEIRA, vem do dia 6, até 8h, matrícula 102330-1';
 afterEach(() => window.localStorage.clear());
 
 describe('a madrugada no Efetivo por dia: a linha apagada de quem vem de ontem (6.133)', () => {
-  it('quem vem de ontem mostra só a patente e o nome, sem matrícula, sem "até 08h" e sem "vem do dia"', async () => {
+  it('quem vem de ontem mostra só a patente e o nome, sem matrícula, sem "até 8h" e sem "vem do dia"', async () => {
     api(comIncendio());
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const card = await screen.findByRole('region', { name: 'Incêndio' });
@@ -57,18 +57,18 @@ describe('a madrugada no Efetivo por dia: a linha apagada de quem vem de ontem (
     expect(linha.closest('[data-placa]')).toBeNull();
     expect(within(card).getByText('TEIXEIRA').closest('[data-placa]')).toHaveTextContent('102145-9');
     // a dica diz o que a linha não escreve
-    expect(linha).toHaveAttribute('title', expect.stringContaining('vem do dia 6, até 08h'));
+    expect(linha).toHaveAttribute('title', expect.stringContaining('vem do dia 6, até 8h'));
   });
 
-  it('o rótulo diz "do dia 6, até 08h", no mesmo cinza, e o serviço de hoje começa no pontilhado', async () => {
+  it('o rótulo diz "do dia 6, até 8h", no mesmo cinza, e o serviço de hoje começa no pontilhado', async () => {
     api(comIncendio());
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const card = await screen.findByRole('region', { name: 'Incêndio' });
-    const rotulo = within(card).getByText('do dia 6, até 08h');
+    const rotulo = within(card).getByText('do dia 6, até 8h');
     expect(rotulo).toHaveClass('text-ontem');
-    expect(within(card).getAllByText('do dia 6, até 08h')).toHaveLength(1);
+    expect(within(card).getAllByText('do dia 6, até 8h')).toHaveLength(1);
     expect(within(card).getByText('o serviço de hoje')).toBeInTheDocument();
-    // o pontilhado em cada linha, onde o serviço de hoje começa: às 08h, um quarto da janela das 00h às 08h do dia seguinte
+    // o pontilhado em cada linha, onde o serviço de hoje começa: às 8h, um quarto da janela das 0h às 8h do dia seguinte
     const pontilhados = [...card.querySelectorAll<HTMLElement>('[data-comeca-hoje]')];
     expect(pontilhados).toHaveLength(2);
     expect(pontilhados.map((p) => p.style.left)).toEqual(['25%', '25%']);
@@ -113,8 +113,8 @@ describe('a madrugada no Efetivo por dia: a linha apagada de quem vem de ontem (
     await waitFor(() => expect(dataNaTela(router)).toBe(ONTEM));
   });
 
-  // Review Focus 4: o mesmo militar ontem à noite e hoje às 08h
-  it('o mesmo militar ontem à noite e hoje às 08h: a linha apagada e a placa de hoje convivem, sem se juntar', async () => {
+  // Review Focus 4: o mesmo militar ontem à noite e hoje às 8h
+  it('o mesmo militar ontem à noite e hoje às 8h: a linha apagada e a placa de hoje convivem, sem se juntar', async () => {
     const mesmo = 'm-VIEIRA';
     api(comIncendio({}, { funcoes: [funcao('Chefe', [[vemDeOntem('2º SGT', 'VIEIRA', '102330-1', 480, mesmo), deHoje('2º SGT', 'VIEIRA', '102330-1', 480, 1200, mesmo)]])] }));
     abrir(`/efetivo-por-dia?data=${DIA}`);
@@ -128,10 +128,10 @@ describe('a madrugada no Efetivo por dia: a linha apagada de quem vem de ontem (
     expect(apagada[0]!.contains(placas[0]!)).toBe(false);
   });
 
-  it('com mais de um fim (07h e 08h), o rótulo diz os dois; sem gente de ontem, não há rótulo nem pontilhado', async () => {
+  it('com mais de um fim (7h e 8h), o rótulo diz os dois; sem gente de ontem, não há rótulo nem pontilhado', async () => {
     api(comIncendio({}, { funcoes: [funcao('Chefe', [[vemDeOntem('2º SGT', 'VIEIRA', '102330-1', 480), deHoje('2º SGT', 'TEIXEIRA', '102145-9')]]), funcao('Motorista', [[vemDeOntem('CB', 'LIMA', '103876-9', 420), deHoje('CB', 'BARRETO', '104211-3')]])] }));
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    expect(await screen.findByText('do dia 6, até 07h e 08h')).toBeInTheDocument();
+    expect(await screen.findByText('do dia 6, até 7h e 8h')).toBeInTheDocument();
   });
 
   it('um cartão sem ninguém vindo de ontem não tem rótulo, pontilhado nem faixa vazia', async () => {
@@ -143,8 +143,8 @@ describe('a madrugada no Efetivo por dia: a linha apagada de quem vem de ontem (
     expect(card.querySelector('[data-comeca-hoje], [data-ninguem-de-ontem], [data-ontem]')).toBeNull();
   });
 
-  it('a guarnição que entra às 00h no próprio dia aparece como qualquer serviço, sem pontilhado', async () => {
-    // o PE-Seguro das 00h às 08h: o serviço de hoje começa às 00h, não há o que separar
+  it('a guarnição que entra às 0h no próprio dia aparece como qualquer serviço, sem pontilhado', async () => {
+    // o PE-Seguro das 0h às 8h: o serviço de hoje começa às 0h, não há o que separar
     api(comIncendio({}, { funcoes: [funcao('Motorista', [[deHoje('SD', 'SOUZA', '106233-1', 0, 480)]])] }));
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const card = await screen.findByRole('region', { name: 'Incêndio' });
@@ -156,7 +156,7 @@ describe('a madrugada no Efetivo por dia: a linha apagada de quem vem de ontem (
 describe('"Sem escala" com quem vem de ontem (6.133)', () => {
   const plantao = { alocacaoId: 'x-2', militarId: 'm-3', posto: 'SD', nomeGuerra: 'PLANTAO', lotacao: 'DA / 2º GB', motorista: false, cnh: [] };
   const expediente = { alocacaoId: 'x-1', militarId: 'm-1', posto: 'SD', nomeGuerra: 'ARAUJO', lotacao: 'DA / 2º GB', motorista: false, cnh: [] };
-  // a API manda os grupos por hora de início: o de ontem (00h) vem primeiro
+  // a API manda os grupos por hora de início: o de ontem (0h) vem primeiro
   const semEscala: EfetivoDoDia['semEscala'] = [
     { servico: { id: 's-sob', nome: 'Sobreaviso', cor: '#555555' }, inicio: '00:00', fim: '07:00', vemDoDia: ONTEM, militares: [plantao] },
     { servico: { id: 's-exp', nome: 'Expediente', cor: '#8A94A1' }, inicio: '08:00', fim: '16:00', militares: [expediente] },
@@ -169,12 +169,12 @@ describe('"Sem escala" com quem vem de ontem (6.133)', () => {
     // o grupo de hoje primeiro; o de ontem no fim
     const servicos = [...bloco.querySelectorAll('[data-grupo-sem-escala]')].map((g) => g.getAttribute('data-grupo-sem-escala'));
     expect(servicos).toEqual(['Expediente', 'Sobreaviso']);
-    const linha = within(bloco).getByRole('button', { name: 'SD PLANTAO, vem do dia 6, até 07h' });
+    const linha = within(bloco).getByRole('button', { name: 'SD PLANTAO, vem do dia 6, até 7h' });
     expect(linha.textContent).toBe('SD PLANTAO');
     expect(linha).not.toHaveTextContent('DA / 2º GB');
     expect(within(linha).getByText('PLANTAO')).toHaveClass('text-ontem');
     expect(linha.closest('[data-placa]')).toBeNull();
-    expect(within(bloco).getByText('do dia 6, até 07h')).toHaveClass('text-ontem');
+    expect(within(bloco).getByText('do dia 6, até 7h')).toHaveClass('text-ontem');
     // o de hoje segue com a placa inteira, e o número conta só quem é do dia
     expect(within(bloco).getByText('ARAUJO').closest('[data-placa]')).toHaveTextContent('DA / 2º GB');
     expect(within(bloco).getByText('1')).toBeInTheDocument();
@@ -183,7 +183,7 @@ describe('"Sem escala" com quem vem de ontem (6.133)', () => {
   it('em "Sem escala", o clique na linha apagada leva ao dia em que o turno começou', async () => {
     api({ ...VAZIO, semEscala });
     const router = abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(within(await screen.findByRole('region', { name: 'Sem escala' })).getByRole('button', { name: 'SD PLANTAO, vem do dia 6, até 07h' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Sem escala' })).getByRole('button', { name: 'SD PLANTAO, vem do dia 6, até 7h' }));
     await waitFor(() => expect(dataNaTela(router)).toBe(ONTEM));
   });
 

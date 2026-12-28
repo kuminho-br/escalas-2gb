@@ -56,15 +56,15 @@ describe('Meu voluntariado (7.2)', () => {
     await carregada();
     expect(screen.getByLabelText('Mês')).toHaveValue(mes);
     expect(screen.getByText('Marque os dias e horários em que você aceita tirar serviço extra. Dá para mudar de hoje, 13/12, até 31 de janeiro. Dia que passou não muda.')).toBeInTheDocument();
-    expect(bloco(20, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
-    expect(bloco(20, '00h', '08h')).toHaveAttribute('aria-pressed', 'false');
+    expect(bloco(20, '8h', '16h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(20, '0h', '8h')).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('marcar e salvar manda só o dia mudado pelo PATCH /api/eu/voluntariado e diz que salvou; o botão é só "Salvar"', async () => {
     const f = api({ [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ faixas: [faixa(dia(5), '08:00', '16:00')] }) } });
     abrir(`/meu-voluntariado?mes=${MES}`);
     await carregada();
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     expect(screen.queryByRole('button', { name: 'Salvar e ir para o próximo' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(corpoEnviado(f, `PATCH /api/eu/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '08:00', '16:00')])));
@@ -106,14 +106,14 @@ describe('Meu voluntariado (7.2)', () => {
       api({ [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ faixas: [faixa(dia(5), '08:00', '16:00')] }) } });
       abrir(`/meu-voluntariado?mes=${MES}`);
       await carregada();
-      await userEvent.click(bloco(5, '08h', '16h'));
+      await userEvent.click(bloco(5, '8h', '16h'));
       await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
       const aviso = await screen.findByRole('status', { name: 'Salvo' });
       expect(aviso).toHaveTextContent(SALVO);
       expect(aviso.closest('[data-barra-de-salvar]')).not.toBeNull();
       // uma frase de "salvo" só (a de depois do calendário não aparece no celular)
       expect(screen.getAllByText(SALVO)).toHaveLength(1);
-      await userEvent.click(bloco(6, '08h', '16h'));
+      await userEvent.click(bloco(6, '8h', '16h'));
       expect(screen.queryByText(SALVO)).toBeNull();
       expect(screen.getByRole('status', { name: 'Alterações' })).toHaveTextContent('Alterações não salvas: 1 dia');
     });
@@ -123,7 +123,7 @@ describe('Meu voluntariado (7.2)', () => {
     api({ [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ faixas: [faixa(dia(5), '08:00', '16:00')] }) } });
     abrir(`/meu-voluntariado?mes=${MES}`);
     await carregada();
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     const aviso = await screen.findByText(SALVO);
     expect(aviso.closest('[data-barra-de-salvar]')).toBeNull();
@@ -133,10 +133,10 @@ describe('Meu voluntariado (7.2)', () => {
     api({ [`PATCH /api/eu/voluntariado/${MES}`]: { status: 409, corpo: { erro: 'Você já está escalado: Pronto 08h–08h. Este horário não se marca.' } } });
     abrir(`/meu-voluntariado?mes=${MES}`);
     await carregada();
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
-    expect(bloco(5, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(5, '8h', '16h')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('Review Focus 1: no mês que ainda não se edita, o militar vê o que marcou, sem nada para clicar, com a frase do motivo e sem botão de salvar', async () => {
@@ -145,7 +145,7 @@ describe('Meu voluntariado (7.2)', () => {
     await carregada();
     expect(screen.getByText(AINDA_NAO)).toBeInTheDocument();
     expect(screen.queryByText(/Dá para mudar/)).toBeNull();
-    expect(screen.getByRole('img', { name: 'Dia 5, 08h às 16h: marcado' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Dia 5, 8h às 16h: marcado' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Salvar/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Limpar' })).toBeNull();
     expect(within(calendario()).queryByRole('button', { name: /^Dia 5, / })).toBeNull();

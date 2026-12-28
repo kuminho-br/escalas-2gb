@@ -1,8 +1,9 @@
-import { textoFaixa, type SemFuncaoNoEfetivo } from 'contratos';
+import type { SemFuncaoNoEfetivo } from 'contratos';
 import { useId } from 'react';
 import { AlvoSemFuncao, PlacaPegavel, useDarFuncao } from '@/componentes/dar-funcao/DarFuncao';
 import { Placa } from '@/componentes/Placa';
 import type { Pegavel } from '@/lib/dar-funcao';
+import { horarioDoTurno } from '@/lib/horario';
 
 type Militar = SemFuncaoNoEfetivo['militares'][number];
 
@@ -30,7 +31,7 @@ export function AlocadosSemFuncao({ grupos, data }: { grupos: SemFuncaoNoEfetivo
   const variasEscalas = new Set(todos.map((g) => g.escalaId)).size > 1;
   const cabeca = (g: SemFuncaoNoEfetivo) => (
     <p className="flex flex-wrap items-baseline gap-x-2 font-cond text-sm font-semibold">
-      <span>{textoFaixa(g.inicio, g.fim)}</span>
+      <span>{horarioDoTurno(g.inicio, g.fim)}</span>
       {variasEscalas && g.escala && <span className="font-normal text-apagado">{g.escala}</span>}
     </p>
   );

@@ -186,6 +186,79 @@ describe('o calendário fixo da cota (6.297)', () => {
   });
 });
 
+describe('o Máximo do dia aceita só inteiros (6.315, item 86)', () => {
+  const campo = async (minimo = 3, maximo: number | null = 5) => {
+    const { calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo, maximo }]);
+    await userEvent.click(dia(calendario, 7));
+    return within(painel(calendario, 7)).getByLabelText('Máximo do dia 7');
+  };
+
+  it('maximoRecusaVirgula: a vírgula é recusada ao digitar, e os números continuam entrando', async () => {
+    const maximo = await campo(3, null);
+    await userEvent.type(maximo, '1,5');
+    expect(maximo).toHaveValue(15);
+    // a tecla da vírgula nem chega ao campo (o navegador em português aceitaria a vírgula num campo de número)
+    const tecla = new KeyboardEvent('keydown', { key: ',', bubbles: true, cancelable: true });
+    maximo.dispatchEvent(tecla);
+    expect(tecla.defaultPrevented).toBe(true);
+  });
+
+  it('maximoRecusaPonto: o ponto também', async () => {
+    const maximo = await campo(3, null);
+    await userEvent.type(maximo, '1.5');
+    expect(maximo).toHaveValue(15);
+  });
+
+  it('colarDecimalNaoEntra: colar "12,5" ou "1.5" não põe nada; colar um inteiro entra', async () => {
+    const maximo = await campo(3, null);
+    await userEvent.click(maximo);
+    await userEvent.paste('12,5');
+    expect(maximo).toHaveValue(null);
+    await userEvent.paste('1.5');
+    expect(maximo).toHaveValue(null);
+    await userEvent.paste('12');
+    expect(maximo).toHaveValue(12);
+  });
+
+  it('um decimal que chegue de outro jeito (a troca do valor, sem a tecla) também é recusado', async () => {
+    const maximo = await campo(3, 5);
+    fireEvent.change(maximo, { target: { value: '7.5' } });
+    expect(maximo).toHaveValue(5);
+  });
+
+  it('setinhaAndaDeUm: o passo do campo é 1 (as setinhas do navegador somam e tiram um), com o teclado numérico no celular', async () => {
+    const maximo = await campo(3, 5);
+    // o jsdom não anda as setinhas do campo de número: o que se confere é o passo que o navegador usa
+    expect(maximo).toHaveAttribute('step', '1');
+    expect(maximo).toHaveAttribute('inputmode', 'numeric');
+    expect(maximo).toHaveAttribute('min', '3');
+  });
+
+  it('o teclado virtual que não manda a tecla (a vírgula chega como "dado inválido", e o campo entrega vazio) não apaga o limite que já estava', async () => {
+    const maximo = await campo(3, 12);
+    Object.defineProperty(maximo, 'validity', { configurable: true, value: { badInput: true } });
+    fireEvent.change(maximo, { target: { value: '' } });
+    expect(maximo).toHaveValue(12);
+  });
+
+  it('as teclas de atalho com Ctrl, Cmd ou Alt (o zoom da página, por exemplo) seguem livres no campo', async () => {
+    const maximo = await campo(3, 5);
+    for (const key of ['-', '+', 'e']) {
+      const tecla = new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true });
+      maximo.dispatchEvent(tecla);
+      expect(tecla.defaultPrevented).toBe(false);
+    }
+  });
+
+  it('o campo vazio continua permitido: sem limite', async () => {
+    const maximo = await campo(3, 5);
+    await userEvent.clear(maximo);
+    expect(maximo).toHaveValue(null);
+    fireEvent.blur(maximo);
+    expect(maximo).toHaveValue(null);
+  });
+});
+
 describe('a reserva na célula do dia, sem número (6.297, emenda de 22/12)', () => {
   /** o texto que a célula mostra: só o número do dia, nunca o da reserva (esse fica no painel) */
   const textoDa = (celula: HTMLElement) => celula.textContent;

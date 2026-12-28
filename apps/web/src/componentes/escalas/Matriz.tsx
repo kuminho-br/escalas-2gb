@@ -1,7 +1,7 @@
 import { AreaTravada } from '@/componentes/AreaTravada';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { mesPorExtenso, textoFaixa, type Escala, type VinculosDaEscala } from 'contratos';
+import { mesPorExtenso, type Escala, type VinculosDaEscala } from 'contratos';
 import { useState } from 'react';
 import { ErroApi, mensagemDe } from '@/api/cliente';
 import { atualizarEscalas, salvarVinculos } from '@/api/escalas';
@@ -17,6 +17,7 @@ import { Checkbox } from '@/componentes/ui/checkbox';
 import { Espera } from '@/componentes/resposta/Espera';
 import { COLUNA_PRESA_ESQUERDA, useSombraDaRolagem } from '@/lib/tabela-com-rolagem';
 import { cn } from '@/lib/utils';
+import { horarioDoTurno } from '@/lib/horario';
 
 /** Guarnições por faixa de horário, com versões por vigência (como as versões da guarnição). */
 export function Matriz({ escala, unidadeId }: { escala: Escala; unidadeId: string }) {
@@ -137,7 +138,7 @@ function Editor({ escala, unidadeId, versao, aoSalvar }: { escala: Escala; unida
     <div className="grid gap-4">
       {!escala.herdadoDe && [...orfas.values()].map((o) => (
         <p key={chave(o.inicio, o.fim)} role="status" className="rounded-md border border-alerta/40 bg-alerta/5 px-3 py-2 text-sm">
-          A faixa {textoFaixa(o.inicio, o.fim)} não existe mais nos serviços desta escala: {o.nomes.join(', ')}. Salve a matriz para tirá-la.
+          A faixa {horarioDoTurno(o.inicio, o.fim)} não existe mais nos serviços desta escala: {o.nomes.join(', ')}. Salve a matriz para tirá-la.
         </p>
       ))}
       {escala.faixas.length === 0 && <p className="text-sm text-apagado">{escala.herdadoDe ? 'Nenhum horário: a escala ainda não reúne serviços.' : 'Reúna os serviços primeiro: as colunas são os horários dos turnos deles.'}</p>}
@@ -153,7 +154,7 @@ function Editor({ escala, unidadeId, versao, aoSalvar }: { escala: Escala; unida
                 {escala.faixas.map((f) => (
                   <th key={chave(f.inicio, f.fim)} className="px-4 py-2 text-center font-normal">
                     {escala.comLetra && <span className="block font-cond text-base font-semibold text-tinta">{f.letras[0]}</span>}
-                    <span className={escala.comLetra ? 'block text-xs text-apagado' : 'block font-cond text-base font-semibold text-tinta'}>{textoFaixa(f.inicio, f.fim)}</span>
+                    <span className={escala.comLetra ? 'block text-xs text-apagado' : 'block font-cond text-base font-semibold text-tinta'}>{horarioDoTurno(f.inicio, f.fim)}</span>
                   </th>
                 ))}
               </tr>
@@ -170,7 +171,7 @@ function Editor({ escala, unidadeId, versao, aoSalvar }: { escala: Escala; unida
                     </td>
                     {escala.faixas.map((f) => {
                       const c = chave(f.inicio, f.fim);
-                      const nome = escala.comLetra ? `${g.nome} em ${f.letras[0]} (${textoFaixa(f.inicio, f.fim)})` : `${g.nome} em ${textoFaixa(f.inicio, f.fim)}`;
+                      const nome = escala.comLetra ? `${g.nome} em ${f.letras[0]} (${horarioDoTurno(f.inicio, f.fim)})` : `${g.nome} em ${horarioDoTurno(f.inicio, f.fim)}`;
                       return (
                         <td key={c} className="px-4 py-1.5 text-center">
                           <Checkbox aria-label={nome} checked={marcas.get(g.id)?.has(c) ?? false} onChange={(ev) => alternar(g.id, c, ev.target.checked)} />

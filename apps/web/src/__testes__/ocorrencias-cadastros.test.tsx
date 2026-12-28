@@ -29,7 +29,7 @@ describe('Quem despacha', () => {
     const escala = within(await screen.findByRole('region', { name: 'Pela escala, agora' }));
     expect(escala.getByText('SD LEMOS')).toBeInTheDocument();
     expect(escala.getByText('Despachante 1, 1ª SB')).toBeInTheDocument();
-    expect(escala.getByText('das 08h às 20h')).toBeInTheDocument();
+    expect(escala.getByText('das 8h às 20h')).toBeInTheDocument();
     const assumiram = within(screen.getByRole('region', { name: 'Assumiram neste serviço' }));
     expect(assumiram.getByText('Chefe, ABT, 2ª SB')).toBeInTheDocument();
     expect(assumiram.getByText('assumiu às 14h20')).toBeInTheDocument();

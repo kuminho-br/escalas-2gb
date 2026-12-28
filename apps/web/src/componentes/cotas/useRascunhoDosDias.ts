@@ -56,11 +56,11 @@ export function useRascunhoDosDias(cota: Cota, unidadeId: string) {
     setRascunho((atual) => (atual[data] ? { ...atual, [data]: { ...atual[data]!, maximo: texto === '' ? null : Number(texto) } } : atual));
   }
 
-  /** Ao sair do campo: o máximo que ficou abaixo da meta (ou fora do que o servidor aceita) volta a ser a meta. */
+  /** Ao sair do campo: o máximo que ficou abaixo da meta volta a ser a meta (o campo só aceita inteiros, 6.315, então não há decimal a trocar). */
   function acertarMaximo(data: string) {
     setRascunho((atual) => {
       const d = atual[data];
-      if (!d || d.maximo === null || (Number.isInteger(d.maximo) && d.maximo >= d.minimo)) return atual;
+      if (!d || d.maximo === null || d.maximo >= d.minimo) return atual;
       return { ...atual, [data]: { ...d, maximo: d.minimo } };
     });
   }

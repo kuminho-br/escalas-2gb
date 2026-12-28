@@ -90,8 +90,8 @@ describe('o botão do dia: "Outro horário" (7.2)', () => {
     const painel = await abrirOPainel(5);
     await userEvent.click(painel.getByRole('button', { name: 'Adicionar horário' }));
     await preencher(painel, 1, '09:30', '11:00');
-    expect(within(celaDoDia(5)).getByText('09:30 às 11:00')).toBeInTheDocument();
-    expect(bloco(5, '08h', '16h')).toHaveAttribute('data-estado', 'parcial');
+    expect(within(celaDoDia(5)).getByText('9h30 às 11h')).toBeInTheDocument();
+    expect(bloco(5, '8h', '16h')).toHaveAttribute('data-estado', 'parcial');
     await userEvent.keyboard('{Escape}');
     await userEvent.click(salvar());
     await responderConfirmacao('Alterar');
@@ -101,8 +101,8 @@ describe('o botão do dia: "Outro horário" (7.2)', () => {
   it('Review Focus 2: a faixa fora dos blocos já gravada aparece no dia e não some ao salvar outra mudança', async () => {
     const f = api({}, doMilitar({ faixas: [faixa(dia(12), '09:30', '11:00')] }));
     await abrirOMilitar();
-    expect(within(celaDoDia(12)).getByText('09:30 às 11:00')).toBeInTheDocument();
-    await userEvent.click(bloco(5, '20h', '00h'));
+    expect(within(celaDoDia(12)).getByText('9h30 às 11h')).toBeInTheDocument();
+    await userEvent.click(bloco(5, '20h', '24h'));
     await userEvent.click(salvar());
     await responderConfirmacao('Alterar');
     await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '20:00', '24:00')])));
@@ -114,19 +114,20 @@ describe('o botão do dia: "Outro horário" (7.2)', () => {
     const painel = await abrirOPainel(5);
     await userEvent.click(painel.getByRole('button', { name: 'Adicionar horário' }));
     await preencher(painel, 1, '08:00', '16:00');
-    expect(bloco(5, '08h', '16h')).toHaveAttribute('data-estado', 'cheio');
-    expect(within(celaDoDia(5)).queryByText('08:00 às 16:00')).toBeNull();
+    expect(bloco(5, '8h', '16h')).toHaveAttribute('data-estado', 'cheio');
+    // a linha de texto repetida não existe (a dica do bloco, de passar o mouse, também diz "8h às 16h": ela é um tooltip)
+    expect(within(celaDoDia(5)).queryAllByText('8h às 16h').filter((e) => e.getAttribute('role') !== 'tooltip')).toHaveLength(0);
   });
 
   it('Review Focus 3: um horário que encosta ou cobre um bloco marcado não duplica: o dia mostra a união e o salvar manda uma faixa só', async () => {
     const f = api();
     await abrirOMilitar();
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     const painel = await abrirOPainel(5);
     await userEvent.click(painel.getByRole('button', { name: 'Adicionar horário' }));
     // 07:00 às 09:00 pega o começo do bloco marcado; 15:00 às 18:00 pega o fim e passa dele
     await preencher(painel, 1, '07:00', '09:00');
-    expect(within(celaDoDia(5)).getByText('07:00 às 16:00')).toBeInTheDocument();
+    expect(within(celaDoDia(5)).getByText('7h às 16h')).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await userEvent.click(salvar());
     await responderConfirmacao('Alterar');
@@ -151,7 +152,7 @@ describe('o botão do dia: "Outro horário" (7.2)', () => {
     it('com uma mudança válida e um horário com erro, o Salvar avisa "Corrija os horários" e nada é enviado', async () => {
       const f = api();
       await abrirOMilitar();
-      await userEvent.click(bloco(8, '08h', '16h'));
+      await userEvent.click(bloco(8, '8h', '16h'));
       const painel = await abrirOPainel(5);
       await userEvent.click(painel.getByRole('button', { name: 'Adicionar horário' }));
       await preencher(painel, 1, '10:00', '09:00');
@@ -182,7 +183,7 @@ describe('o botão do dia: "Outro horário" (7.2)', () => {
     await abrirOMilitar();
     const painel = await abrirOPainel(12);
     await userEvent.click(painel.getByRole('button', { name: 'Tirar o horário 1' }));
-    expect(within(celaDoDia(12)).queryByText('09:30 às 11:00')).toBeNull();
+    expect(within(celaDoDia(12)).queryByText('9h30 às 11h')).toBeNull();
   });
 });
 
@@ -190,20 +191,20 @@ describe('achados da revisão da 7.2', () => {
   it('C1: editar o "outro horário" depois de ele ter encostado num bloco marcado não desmarca o bloco', async () => {
     api();
     await abrirOMilitar();
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     const painel = await abrirOPainel(5);
     await userEvent.click(painel.getByRole('button', { name: 'Adicionar horário' }));
     await preencher(painel, 1, '07:00', '09:00');
-    expect(within(celaDoDia(5)).getByText('07:00 às 16:00')).toBeInTheDocument();
+    expect(within(celaDoDia(5)).getByText('7h às 16h')).toBeInTheDocument();
     // corrigir o fim passa por um estado inválido ("09:0"): o bloco continua marcado em todo o caminho
     const fim = painel.getByLabelText('Fim do horário 1');
     await userEvent.clear(fim);
     await userEvent.type(fim, '0930');
-    expect(bloco(5, '08h', '16h')).toHaveAttribute('data-estado', 'cheio');
-    expect(within(celaDoDia(5)).getByText('07:00 às 16:00')).toBeInTheDocument();
+    expect(bloco(5, '8h', '16h')).toHaveAttribute('data-estado', 'cheio');
+    expect(within(celaDoDia(5)).getByText('7h às 16h')).toBeInTheDocument();
     // tirar o horário devolve o dia ao que o bloco marcava
     await userEvent.click(painel.getByRole('button', { name: 'Tirar o horário 1' }));
-    expect(bloco(5, '08h', '16h')).toHaveAttribute('data-estado', 'cheio');
+    expect(bloco(5, '8h', '16h')).toHaveAttribute('data-estado', 'cheio');
     expect(celaDoDia(5).querySelector('[data-outras]')).toBeNull();
   });
 
@@ -247,7 +248,7 @@ describe('achados da revisão da 7.2', () => {
     await userEvent.type(painel.getByLabelText('Início do horário 2'), '13');
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: 'Limpar' }));
-    expect(within(celaDoDia(12)).queryByText('09:30 às 11:00')).toBeNull();
+    expect(within(celaDoDia(12)).queryByText('9h30 às 11h')).toBeNull();
     await userEvent.click(salvar());
     await responderConfirmacao('Alterar');
     await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual({ dias: [{ data: dia(12), faixas: [] }] }));
@@ -258,8 +259,8 @@ describe('achados da revisão da 7.2', () => {
   it('uma faixa gravada que mistura blocos e horário solto (07:00 às 16:00) abre separada: o bloco 08–16 marcado e o "outro horário" 07:00 às 08:00 no painel', async () => {
     api({}, doMilitar({ faixas: [faixa(dia(5), '07:00', '16:00')] }));
     await abrirOMilitar();
-    expect(within(celaDoDia(5)).getByText('07:00 às 16:00')).toBeInTheDocument();
-    expect(bloco(5, '08h', '16h')).toHaveAttribute('data-estado', 'cheio');
+    expect(within(celaDoDia(5)).getByText('7h às 16h')).toBeInTheDocument();
+    expect(bloco(5, '8h', '16h')).toHaveAttribute('data-estado', 'cheio');
     const painel = await abrirOPainel(5);
     expect(painel.getByLabelText('Início do horário 1')).toHaveValue('07:00');
     expect(painel.getByLabelText('Fim do horário 1')).toHaveValue('08:00');

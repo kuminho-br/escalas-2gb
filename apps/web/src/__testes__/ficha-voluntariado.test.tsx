@@ -197,8 +197,8 @@ describe('o calendário do voluntariado do mês', () => {
     abrir('/militares/m1');
     const s = await secao();
     const calendario = within(await s.findByRole('group', { name: 'Calendário do voluntariado' }));
-    expect(calendario.getByRole('img', { name: 'Dia 5, 08h às 16h: marcado' })).toBeInTheDocument();
-    expect(calendario.getByRole('img', { name: 'Dia 5, 00h às 08h: não marcado' })).toBeInTheDocument();
+    expect(calendario.getByRole('img', { name: 'Dia 5, 8h às 16h: marcado' })).toBeInTheDocument();
+    expect(calendario.getByRole('img', { name: 'Dia 5, 0h às 8h: não marcado' })).toBeInTheDocument();
     expect(calendario.queryByRole('button')).toBeNull();
     expect(s.queryByRole('button', { name: /^Salvar$|Salvar e ir/ })).toBeNull();
     expect(s.queryByRole('button', { name: 'Como marcar' })).toBeNull();

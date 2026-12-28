@@ -74,9 +74,9 @@ export function sobreposicoes(turnos: TurnoHora[]): { letras: [string, string]; 
   return achados.sort((x, y) => x.ini - y.ini);
 }
 
-/** 420 -> '07h', 1440 -> '00h'. */
-export function textoMinutos(min: number): string {
-  const m = min % 1440;
-  const h = String(Math.floor(m / 60)).padStart(2, '0');
-  return m % 60 ? `${h}h${String(m % 60).padStart(2, '0')}` : `${h}h`;
+/** 420 -> '7h', 510 -> '8h30', 1440 -> '0h' (o dia seguinte começa); com `comoFim`, a meia-noite que fecha o dia é '24h'. É o formato do horário do turno do site (`lib/horario.ts`). */
+export function textoMinutos(min: number, comoFim = false): string {
+  if (comoFim && min > 0 && min % 1440 === 0) return '24h';
+  const m = ((min % 1440) + 1440) % 1440;
+  return m % 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${Math.floor(m / 60)}h`;
 }

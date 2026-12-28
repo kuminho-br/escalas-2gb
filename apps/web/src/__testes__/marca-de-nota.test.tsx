@@ -352,7 +352,7 @@ describe('Trocar', () => {
       [ROTA_MARCAS]: { status: 200, corpo: { 'm-livre': { abertas: 1, primeira: 'Entregar a CNH', prazo: null }, 'm-bravo': { abertas: 2, primeira: 'Pedir o atestado', prazo: null } } },
     });
     abrir(`/grade?mes=${MES}&militar=m-CABO&dia=${DIA}`);
-    const servico = await screen.findByRole('listitem', { name: 'Pronto A, 08h–20h' });
+    const servico = await screen.findByRole('listitem', { name: 'Pronto A, 8h às 20h' });
     await userEvent.click(within(servico).getByRole('button', { name: 'Trocar' }));
     const d = await screen.findByRole('dialog', { name: 'Trocar' });
     const charlie = await within(d).findByRole('button', { name: /CHARLIE/ });

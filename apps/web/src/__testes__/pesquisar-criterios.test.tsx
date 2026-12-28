@@ -117,7 +117,8 @@ describe('onde o texto procura (6.63, linha "Pesquisar por" desde a 6.63.1)', ()
     expect(corpos(f)[1]).toEqual({ texto: 'julio', procurarEm: { matricula: true, nomeDeGuerra: true, nomeCompleto: true } });
     const etiquetas = await screen.findByRole('group', { name: 'Critérios em uso' });
     expect(etiquetas).toHaveTextContent('Procura também no nome completo');
-    expect(screen.getByRole('button', { name: /^Critérios de pesquisa.*1 em uso/ })).toBeInTheDocument();
+    // 6.315: o "Pesquisar por" fica na barra e não conta no botão dos critérios (só os das abas do painel)
+    expect(screen.getByRole('button', { name: 'Critérios de pesquisa' })).toBeInTheDocument();
     // o x tira o nome completo e volta à busca do padrão; ela é a mesma de 30 s antes, e o cache de 30 s (6.213) a mostra sem pedir de novo ao servidor
     await userEvent.click(within(etiquetas).getByRole('button', { name: /^Tirar o critério: Procura também/ }));
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Critérios em uso' })).toBeNull());
@@ -157,6 +158,23 @@ describe('onde o texto procura (6.63, linha "Pesquisar por" desde a 6.63.1)', ()
     await userEvent.type(await campo(), 'silva');
     await clicarBuscar();
     expect(await screen.findByText(/O nome completo está desligado nos critérios\./)).toBeInTheDocument();
+  });
+});
+
+describe('o número do botão "Critérios de pesquisa" (6.315, item 39)', () => {
+  it('criteriosNaoContaOPesquisarPor: com um nome na barra, o "Pesquisar por" mexido e dois critérios no painel, o botão diz 2', async () => {
+    api();
+    abrir('/peculio/pesquisar');
+    await userEvent.type(await campo(), 'silva');
+    await userEvent.click(screen.getByRole('button', { name: /^Nome completo/ }));
+    await abrirCriterios('Outros filtros');
+    await userEvent.selectOptions(screen.getByLabelText('Jornada'), 'pronto');
+    await userEvent.selectOptions(screen.getByLabelText('Voluntário PJES'), 'sim');
+    await clicarBuscar();
+    await lista();
+    // as etiquetas dizem os três (o nome completo também aparece lá), mas o número do botão é só o do painel
+    expect(within(screen.getByRole('group', { name: 'Critérios em uso' })).getAllByRole('button', { name: /^Tirar o critério/ })).toHaveLength(3);
+    expect(screen.getByRole('button', { name: /^Critérios de pesquisa.*2 em uso/ })).toBeInTheDocument();
   });
 });
 

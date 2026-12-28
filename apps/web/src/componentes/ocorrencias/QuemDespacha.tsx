@@ -9,12 +9,11 @@ import { Espera } from '@/componentes/resposta/Espera';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
+import { horarioDoTurno } from '@/lib/horario';
 
 const DE_RECIFE = (opcoes: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Recife', ...opcoes });
 const HORA = DE_RECIFE({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const DIA = DE_RECIFE({ day: '2-digit', month: '2-digit', year: 'numeric' });
-/** "08:00" → "08h"; "08:30" → "08h30". */
-const curta = (h: string) => `${h.slice(0, 2)}h${h.slice(3, 5) === '00' ? '' : h.slice(3, 5)}`;
 
 function Quadro({ titulo, explicacao, acao, children }: { titulo: ReactNode; explicacao: ReactNode; acao?: ReactNode; children: ReactNode }) {
   const id = useId();
@@ -84,11 +83,11 @@ export function QuemDespacha({ unidadeId }: { unidadeId: string }) {
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <Quadro titulo="Pela escala, agora" explicacao={'Quem está numa função com a marca "despacha ocorrências".'}>
           <ul>
-            {d.pelaEscala.map((x) => <Pessoa key={`${x.militarId}|${x.funcao}`} nome={x.nome} linhas={[`${x.funcao}, ${x.unidadeSigla}`, `das ${curta(x.inicio)} às ${curta(x.fim)}`]} />)}
+            {d.pelaEscala.map((x) => <Pessoa key={`${x.militarId}|${x.funcao}`} nome={x.nome} linhas={[`${x.funcao}, ${x.unidadeSigla}`, `das ${horarioDoTurno(x.inicio, x.fim)}`]} />)}
             {d.pelaEscala.length === 0 && <Ninguem frase="Ninguém escalado nessa função agora." />}
           </ul>
         </Quadro>
-        <Quadro titulo="Assumiram neste serviço" explicacao={'Militar de serviço que apertou "Assumir o despacho". Vale até as 08h.'}>
+        <Quadro titulo="Assumiram neste serviço" explicacao={'Militar de serviço que apertou "Assumir o despacho". Vale até as 8h.'}>
           <ul>
             {d.assumiram.map((x) => <Pessoa key={x.militarId} nome={x.nome} linhas={[[x.fazendo, x.unidadeSigla].filter(Boolean).join(', '), `assumiu às ${HORA.format(new Date(x.assumidoEm)).replace(':', 'h')}`]} />)}
             {d.assumiram.length === 0 && <Ninguem frase="Ninguém assumiu neste serviço." />}

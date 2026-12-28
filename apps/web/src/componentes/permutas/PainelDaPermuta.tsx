@@ -11,15 +11,15 @@ import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { Textarea } from '@/componentes/ui/textarea';
 import { cn } from '@/lib/utils';
+import { horarioDoTurno } from '@/lib/horario';
 import { TOM_DA_SITUACAO } from './situacao';
 
 const DIA_DA_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
-/** "sáb 5, 08h–20h": o dia da semana, o dia e o horário. */
+/** "sáb 5, 8h às 20h": o dia da semana, o dia e o horário. */
 function quando(item: Permuta['itens'][number]): string {
   const [a, m, d] = item.data.split('-').map(Number) as [number, number, number];
-  const hora = (h: string) => `${h.slice(0, 2)}h${h.slice(3) === '00' ? '' : h.slice(3)}`;
-  return `${DIA_DA_SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]} ${d}, ${hora(item.inicio)}–${hora(item.fim)}`;
+  return `${DIA_DA_SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]} ${d}, ${horarioDoTurno(item.inicio, item.fim)}`;
 }
 /** "26/11 às 10h12" para um instante ISO (o fuso de Recife). */
 function instante(iso: string): string {

@@ -139,7 +139,7 @@ const comNome = (e: EscalaDosOficiais, marcas: Record<string, string | [string, 
     const m = marcas[`${t.dia}|${t.turnoId}`];
     return m ? { ...t, servico: 'saldo' as const, alocacaoId: `a-${t.dia}-${t.letra}`, militarId: Array.isArray(m) ? m[0] : m, saiuMilitarId: Array.isArray(m) ? m[1] : null } : t;
   });
-const celula = (d: number, turno: 'Dia' | 'Noite') => screen.getByRole('button', { name: new RegExp(`^${String(d).padStart(2, '0')}/01, ${turno}, ${turno === 'Dia' ? '07h às 19h' : '19h às 07h'}`) });
+const celula = (d: number, turno: 'Dia' | 'Noite') => screen.getByRole('button', { name: new RegExp(`^${String(d).padStart(2, '0')}/01, ${turno}, ${turno === 'Dia' ? '7h às 19h' : '19h às 7h'}`) });
 
 describe('a aba Escala do mês', () => {
   afterEach(() => {
@@ -179,7 +179,7 @@ describe('a aba Escala do mês', () => {
       const cal = screen.getByLabelText('Calendário do mês');
       expect(cal.querySelector('[data-servico="jes"]')).toHaveTextContent('JES');
       expect(cal.querySelector('[data-servico="saldo"]')).toHaveTextContent('Saldo');
-      expect(within(cal).getByText('04/01, Dia, 07h às 19h (JES)', { exact: false })).toBeInTheDocument();
+      expect(within(cal).getByText('04/01, Dia, 7h às 19h (JES)', { exact: false })).toBeInTheDocument();
     });
   });
 
@@ -188,8 +188,8 @@ describe('a aba Escala do mês', () => {
       abrirEscala(escala());
       expect(await screen.findByText('0 de 62 turnos com nome')).toBeInTheDocument();
       const legenda = screen.getByLabelText('Legenda dos turnos');
-      expect(within(legenda).getByText('Dia, 07h às 19h')).toBeInTheDocument();
-      expect(within(legenda).getByText('Noite, 19h às 07h')).toBeInTheDocument();
+      expect(within(legenda).getByText('Dia, 7h às 19h')).toBeInTheDocument();
+      expect(within(legenda).getByText('Noite, 19h às 7h')).toBeInTheDocument();
       expect(celula(1, 'Dia')).toBeInTheDocument();
       expect(celula(31, 'Noite')).toBeInTheDocument();
     });
@@ -650,7 +650,7 @@ describe('a aba Escala do mês', () => {
       const cal = await screen.findByLabelText('Calendário do mês');
       const legenda = screen.getByLabelText('Legenda dos turnos');
       expect(cal.compareDocumentPosition(legenda) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      for (const t of ['Dia, 07h às 19h', 'Noite, 19h às 07h', 'JES', 'Saldo', 'Dia vermelho']) expect(within(legenda).getByText(t)).toBeInTheDocument();
+      for (const t of ['Dia, 7h às 19h', 'Noite, 19h às 7h', 'JES', 'Saldo', 'Dia vermelho']) expect(within(legenda).getByText(t)).toBeInTheDocument();
       expect(screen.queryByText(/Clique no número do dia/)).toBeNull();
     });
 
@@ -1128,7 +1128,7 @@ describe('o calendário compacto (6.29)', () => {
     await screen.findByText('1 de 62 turnos com nome');
     const dia2 = placa('CEL ALFA');
     expect(dia2).toHaveAttribute('title', 'CEL ALFA · Dia · Saldo');
-    expect(within(dia2).getByText('02/01, Dia, 07h às 19h (Saldo)')).toHaveClass('sr-only');
+    expect(within(dia2).getByText('02/01, Dia, 7h às 19h (Saldo)')).toHaveClass('sr-only');
     // nenhuma etiqueta escrita "Saldo" ou "JES" na placa (fora o texto do leitor de tela)
     expect(within(dia2).queryByText('Saldo')).toBeNull();
     expect(dia2.querySelector('[data-servico-escrito]')).toBeNull();
@@ -1164,8 +1164,8 @@ describe('o calendário compacto (6.29)', () => {
   it('a legenda diz o que é cada linha do dia (amostra branca do Dia e cinza da Noite, com o horário) e a cor de cada serviço', async () => {
     abrirEscala(escala());
     const legenda = await screen.findByLabelText('Legenda dos turnos');
-    expect(within(legenda).getByText('Dia, 07h às 19h')).toBeInTheDocument();
-    expect(within(legenda).getByText('Noite, 19h às 07h')).toBeInTheDocument();
+    expect(within(legenda).getByText('Dia, 7h às 19h')).toBeInTheDocument();
+    expect(within(legenda).getByText('Noite, 19h às 7h')).toBeInTheDocument();
     expect(legenda.querySelector('[data-cor-do-servico="jes"]')).not.toBeNull();
     expect(legenda.querySelector('[data-cor-do-servico="saldo"]')).not.toBeNull();
     expect(within(legenda).getByText('JES')).toBeInTheDocument();
@@ -1343,7 +1343,7 @@ describe('acabamento do painel e da troca de turno (6.17, itens 21, 26 e 34)', (
   it('item 21: cada turno diz ao leitor de tela o dia, o turno e o oficial (o nome do botão); depois de um 409 a tela recarrega os dados', async () => {
     const fechada = escala({ etapa: 'fechada', fechadaEm: '2027-01-05T10:00:00', turnos: comNome(escala(), { [`${dia(2)}|t-a`]: 'm-2' }) });
     const f = abrirEscala(fechada, { [`POST ${URL_MES}/lancamentos`]: { status: 409, corpo: { erro: 'A escala mudou. Confira os turnos.' } } });
-    const botao = await screen.findByRole('button', { name: /^02\/01, Dia, 07h às 19h: BRAVO \(Saldo\)/ });
+    const botao = await screen.findByRole('button', { name: /^02\/01, Dia, 7h às 19h: BRAVO \(Saldo\)/ });
     expect(botao).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('radio', { name: 'Saldo' }));
     await userEvent.click(within(screen.getByRole('list', { name: 'Cotas de janeiro de 2027' })).getByRole('button', { name: /^CEL ALFA/ }));

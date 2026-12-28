@@ -46,20 +46,20 @@ describe('quem marcou cada horário, no calendário (6.262)', () => {
   it('a marcação do militar sai em vinho cheio e a do escalante, listrada na diagonal', async () => {
     api();
     const cal = await abrirTela();
-    const [doMilitar] = pedacos(bloco(cal, 20, '08h', '20h'));
+    const [doMilitar] = pedacos(bloco(cal, 20, '8h', '20h'));
     expect(doMilitar).toHaveAttribute('data-pintura', 'militar');
     expect(doMilitar).toHaveClass('bg-vinho');
     expect(doMilitar!.className).not.toMatch(/repeating-linear-gradient/);
-    const [doEscalante] = pedacos(bloco(cal, 21, '08h', '20h'));
+    const [doEscalante] = pedacos(bloco(cal, 21, '8h', '20h'));
     expect(doEscalante).toHaveAttribute('data-pintura', 'escalante');
     expect(doEscalante!.className).toMatch(/repeating-linear-gradient/);
     expect(doEscalante).not.toHaveClass('bg-vinho');
   });
 
-  it('o bloco marcado em parte pinta só o pedaço do tempo marcado: 08h às 14h no bloco das 08h às 20h é a metade da esquerda', async () => {
+  it('o bloco marcado em parte pinta só o pedaço do tempo marcado: 8h às 14h no bloco das 8h às 20h é a metade da esquerda', async () => {
     api();
     const cal = await abrirTela();
-    const metade = pedacos(bloco(cal, 22, '08h', '20h'));
+    const metade = pedacos(bloco(cal, 22, '8h', '20h'));
     expect(metade).toHaveLength(1);
     expect(metade[0]!.style.left).toBe('0%');
     expect(metade[0]!.style.width).toBe('50%');
@@ -69,20 +69,20 @@ describe('quem marcou cada horário, no calendário (6.262)', () => {
   it('o bloco com um pedaço de cada um pinta cada pedaço com o seu desenho, na proporção', async () => {
     api();
     const cal = await abrirTela();
-    const dois = pedacos(bloco(cal, 23, '08h', '20h'));
+    const dois = pedacos(bloco(cal, 23, '8h', '20h'));
     expect(dois.map((p) => [p.dataset.pintura, p.style.left, p.style.width])).toEqual([['militar', '0%', '50%'], ['escalante', '50%', '50%']]);
   });
 
   it('o nome do bloco do escalante diz quem marcou e quando; sem saber quem, diz "pelo escalante"; o do militar não muda', async () => {
     api();
     const cal = await abrirTela();
-    expect(bloco(cal, 21, '08h', '20h')).toHaveAccessibleName('Dia 21, 08h às 20h: marcado por Cb FONSECA em 18/12');
-    expect(bloco(cal, 21, '08h', '20h')).toHaveAttribute('title', '08h às 20h: marcado por Cb FONSECA em 18/12');
+    expect(bloco(cal, 21, '8h', '20h')).toHaveAccessibleName('Dia 21, 8h às 20h: marcado por Cb FONSECA em 18/12');
+    expect(bloco(cal, 21, '8h', '20h')).toHaveAttribute('title', '8h às 20h: marcado por Cb FONSECA em 18/12');
     // a dica que aparece ao passar o mouse ou focar com o teclado também diz quem marcou
-    expect(within(bloco(cal, 21, '08h', '20h')).getByRole('tooltip', { hidden: true })).toHaveTextContent('08h às 20h: marcado por Cb FONSECA em 18/12');
-    expect(bloco(cal, 24, '08h', '20h')).toHaveAccessibleName('Dia 24, 08h às 20h: marcado pelo escalante');
-    expect(bloco(cal, 20, '08h', '20h')).toHaveAccessibleName('Dia 20, 08h às 20h');
-    expect(bloco(cal, 20, '08h', '20h')).toHaveAttribute('title', '08h às 20h');
+    expect(within(bloco(cal, 21, '8h', '20h')).getByRole('tooltip', { hidden: true })).toHaveTextContent('8h às 20h: marcado por Cb FONSECA em 18/12');
+    expect(bloco(cal, 24, '8h', '20h')).toHaveAccessibleName('Dia 24, 8h às 20h: marcado pelo escalante');
+    expect(bloco(cal, 20, '8h', '20h')).toHaveAccessibleName('Dia 20, 8h às 20h');
+    expect(bloco(cal, 20, '8h', '20h')).toHaveAttribute('title', '8h às 20h');
   });
 
   it('a legenda mostra "Marcado pelo escalante" com a amostra listrada, depois de "Marcado"', async () => {
@@ -97,8 +97,8 @@ describe('quem marcou cada horário, no calendário (6.262)', () => {
   it('o militar que marca um bloco agora o vê cheio, antes de salvar', async () => {
     api();
     const cal = await abrirTela();
-    await userEvent.click(bloco(cal, 5, '08h', '20h'));
-    const [novo] = pedacos(bloco(cal, 5, '08h', '20h'));
+    await userEvent.click(bloco(cal, 5, '8h', '20h'));
+    const [novo] = pedacos(bloco(cal, 5, '8h', '20h'));
     expect(novo).toHaveAttribute('data-pintura', 'militar');
     expect(novo).toHaveClass('bg-vinho');
   });
@@ -108,17 +108,17 @@ describe('quem marcou, em mês só para ver e na virada do dia (6.262)', () => {
   it('só para ver, o toque no bloco do escalante diz quem marcou e quando; o do militar segue sem botão', async () => {
     api(meu({ ...DAS_MARCAS, editavel: null, podeMarcar: false, podeEditar: false }));
     const cal = await abrirTela();
-    expect(within(cal).getByRole('img', { name: 'Dia 20, 08h às 20h: marcado' })).toBeInTheDocument();
-    await userEvent.click(within(cal).getByRole('button', { name: 'Dia 21, 08h às 20h: marcado; marcado por Cb FONSECA em 18/12' }));
+    expect(within(cal).getByRole('img', { name: 'Dia 20, 8h às 20h: marcado' })).toBeInTheDocument();
+    await userEvent.click(within(cal).getByRole('button', { name: 'Dia 21, 8h às 20h: marcado; marcado por Cb FONSECA em 18/12' }));
     expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Marcado por Cb FONSECA em 18/12.');
   });
 
-  it('o bloco das 20h à meia-noite, com 20h às 22h marcadas, pinta a metade da esquerda (o das 00h às 08h é outro bloco, do dia seguinte)', async () => {
+  it('o bloco das 20h à meia-noite, com 20h às 22h marcadas, pinta a metade da esquerda (o das 0h às 8h é outro bloco, do dia seguinte)', async () => {
     api(meu({ faixas: [faixa(25, '20:00', '22:00'), faixa(26, '00:00', '04:00')], marcacoes: [marca(25, '20:00', '22:00', 'escalante', 'Cb FONSECA', '2026-12-18'), marca(26, '00:00', '04:00', 'militar')] }));
     const cal = await abrirTela();
-    expect(pedacos(bloco(cal, 25, '20h', '00h')).map((p) => [p.dataset.pintura, p.style.left, p.style.width])).toEqual([['escalante', '0%', '50%']]);
-    expect(pedacos(bloco(cal, 26, '00h', '08h')).map((p) => [p.dataset.pintura, p.style.left, p.style.width])).toEqual([['militar', '0%', '50%']]);
-    expect(pedacos(bloco(cal, 25, '08h', '20h'))).toHaveLength(0);
+    expect(pedacos(bloco(cal, 25, '20h', '24h')).map((p) => [p.dataset.pintura, p.style.left, p.style.width])).toEqual([['escalante', '0%', '50%']]);
+    expect(pedacos(bloco(cal, 26, '0h', '8h')).map((p) => [p.dataset.pintura, p.style.left, p.style.width])).toEqual([['militar', '0%', '50%']]);
+    expect(pedacos(bloco(cal, 25, '8h', '20h'))).toHaveLength(0);
   });
 });
 
@@ -131,13 +131,13 @@ describe('o cadeado do serviço sobre as duas marcações (6.262)', () => {
     }));
     const cal = await abrirTela();
     for (const n of [27, 28]) {
-      const b = bloco(cal, n, '08h', '20h');
+      const b = bloco(cal, n, '8h', '20h');
       expect(b).toHaveAccessibleName(expect.stringContaining('marcado e travado'));
       const cadeado = b.querySelector<HTMLElement>('[data-cadeado]')!;
       expect(cadeado).toHaveClass('bg-vinho');
     }
     // o pedaço marcado do bloco travado também só pinta o que está marcado
-    expect(pedacos(bloco(cal, 27, '08h', '20h')).map((p) => [p.dataset.pintura, p.style.width])).toEqual([['militar', '16.6667%']]);
+    expect(pedacos(bloco(cal, 27, '8h', '20h')).map((p) => [p.dataset.pintura, p.style.width])).toEqual([['militar', '16.6667%']]);
   });
 });
 
@@ -154,12 +154,12 @@ describe('quem marcou, na tela do escalante (6.262)', () => {
     abrir('/voluntariado?militar=m3');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
     const cal = screen.getByRole('group', { name: 'Calendário do voluntariado' });
-    await userEvent.click(bloco(cal, 5, '08h', '20h'));
-    const novo = pedacos(bloco(cal, 5, '08h', '20h'));
+    await userEvent.click(bloco(cal, 5, '8h', '20h'));
+    const novo = pedacos(bloco(cal, 5, '8h', '20h'));
     expect(novo.map((p) => p.dataset.pintura)).toEqual(['escalante']);
     expect(novo[0]!.className).toMatch(/repeating-linear-gradient/);
     // o que o militar já tinha marcado segue cheio, e o resto do bloco do dia 6 que o escalante completa sai listrado
-    await userEvent.click(bloco(cal, 6, '08h', '20h'));
-    expect(pedacos(bloco(cal, 6, '08h', '20h')).map((p) => [p.dataset.pintura, p.style.left, p.style.width])).toEqual([['militar', '0%', '50%'], ['escalante', '50%', '50%']]);
+    await userEvent.click(bloco(cal, 6, '8h', '20h'));
+    expect(pedacos(bloco(cal, 6, '8h', '20h')).map((p) => [p.dataset.pintura, p.style.left, p.style.width])).toEqual([['militar', '0%', '50%'], ['escalante', '50%', '50%']]);
   });
 });

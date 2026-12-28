@@ -57,7 +57,7 @@ function depoisDeGravar(f: ReturnType<typeof simularApi>, lista: VoluntariadoDoM
   return f;
 }
 const calendario = () => screen.getByRole('group', { name: 'Calendário do voluntariado' });
-// o bloco de um dia: o nome acessível diz o dia e o horário ("Dia 5, 08h às 16h")
+// o bloco de um dia: o nome acessível diz o dia e o horário ("Dia 5, 8h às 16h")
 const bloco = (n: number, de: string, ate: string) => within(calendario()).getByRole('button', { name: `Dia ${n}, ${de} às ${ate}` });
 const salvar = () => screen.getByRole('button', { name: 'Salvar' });
 const doMilitarComo = (id: string, extra: Partial<VoluntariadoDoMilitar>) => ({ [`GET /api/militares/${id}/voluntariado/${MES}`]: { status: 200, corpo: doMilitar(id, extra) } });
@@ -99,8 +99,8 @@ describe('voluntariado: lista e cabeçalho', () => {
     api();
     abrir('/voluntariado?militar=m3');
     expect(await screen.findByText(/Equipe Alfa\./)).toHaveTextContent('Não é voluntário PJES: os horários valem só para diárias.');
-    expect(screen.queryByText('A 08h às 20h')).toBeNull();
-    expect(screen.queryByText('B 20h às 08h')).toBeNull();
+    expect(screen.queryByText('A 8h às 20h')).toBeNull();
+    expect(screen.queryByText('B 20h às 8h')).toBeNull();
   });
 
   it('a busca filtra a lista por nome ou matrícula', async () => {
@@ -132,7 +132,7 @@ describe('voluntariado: calendário e salvar', () => {
     const f = depoisDeGravar(api({ [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m3') } }), DEPOIS_DO_ANDRADE);
     const router = abrir('/voluntariado?militar=m3');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     await userEvent.click(salvar());
     await responderConfirmacao('Alterar');
     await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '08:00', '16:00')])));
@@ -167,7 +167,7 @@ describe('voluntariado: blocos por horário (computador)', () => {
     const dia5 = () => within(calendario()).getByRole('button', { name: /^Dia 5: / });
     const antes = dia5().className;
     await userEvent.click(dia5());
-    expect(bloco(5, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(5, '8h', '16h')).toHaveAttribute('aria-pressed', 'true');
     expect(dia5().className).toBe(antes);
     expect(dia5()).toHaveAttribute('title', 'Desmarcar o dia inteiro');
     expect(dia5().className).toBe(within(calendario()).getByRole('button', { name: /^Dia 6: / }).className);
@@ -180,14 +180,14 @@ describe('voluntariado: blocos por horário (computador)', () => {
     expect(within(calendario()).getByRole('button', { name: /^Dia 24: / })).toHaveClass('justify-self-start');
   });
 
-  it('cada dia mostra os blocos do dia com o horário no nome: 00h às 08h, 08h às 16h, 16h às 20h e 20h às 00h', async () => {
+  it('cada dia mostra os blocos do dia com o horário no nome: 0h às 8h, 8h às 16h, 16h às 20h e 20h às 24h', async () => {
     api();
     abrir('/voluntariado?militar=m3');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
-    expect(bloco(5, '00h', '08h')).toBeInTheDocument();
-    expect(bloco(5, '08h', '16h')).toBeInTheDocument();
+    expect(bloco(5, '0h', '8h')).toBeInTheDocument();
+    expect(bloco(5, '8h', '16h')).toBeInTheDocument();
     expect(bloco(5, '16h', '20h')).toBeInTheDocument();
-    expect(bloco(5, '20h', '00h')).toBeInTheDocument();
+    expect(bloco(5, '20h', '24h')).toBeInTheDocument();
   });
 
   it('no computador, a régua do topo saiu e o guia "Como marcar" mostra os blocos com os horários', async () => {
@@ -286,8 +286,8 @@ describe('voluntariado: blocos por horário (computador)', () => {
     abrir('/voluntariado?militar=m3');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
     expect(screen.getByText('Nenhum horário marcado.')).toBeInTheDocument();
-    await userEvent.click(bloco(5, '08h', '16h'));
-    expect(bloco(5, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(bloco(5, '8h', '16h'));
+    expect(bloco(5, '8h', '16h')).toHaveAttribute('aria-pressed', 'true');
     expect(bloco(5, '16h', '20h')).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText('8 horas em 1 dia.')).toBeInTheDocument();
   });
@@ -296,7 +296,7 @@ describe('voluntariado: blocos por horário (computador)', () => {
     const f = api({ [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m3') } });
     abrir('/voluntariado?militar=m3');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     await userEvent.click(bloco(5, '16h', '20h'));
     expect(screen.getByText('12 horas em 1 dia.')).toBeInTheDocument();
     await userEvent.click(salvar());
@@ -308,9 +308,9 @@ describe('voluntariado: blocos por horário (computador)', () => {
     api(doMilitarComo('m3', { faixas: [faixa(dia(9), '08:00', '10:00')] }));
     abrir('/voluntariado?militar=m3');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
-    expect(bloco(9, '08h', '16h')).toHaveAttribute('aria-pressed', 'mixed');
-    await userEvent.click(bloco(9, '08h', '16h'));
-    expect(bloco(9, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(9, '8h', '16h')).toHaveAttribute('aria-pressed', 'mixed');
+    await userEvent.click(bloco(9, '8h', '16h'));
+    expect(bloco(9, '8h', '16h')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('clicar no número do dia marca o dia inteiro (os quatro blocos); de novo, tira todos', async () => {
@@ -318,7 +318,7 @@ describe('voluntariado: blocos por horário (computador)', () => {
     abrir('/voluntariado?militar=m3');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
     await userEvent.click(within(calendario()).getByRole('button', { name: 'Dia 7: marcar o dia inteiro' }));
-    for (const b of [{ de: '00h', ate: '08h' }, { de: '08h', ate: '16h' }, { de: '16h', ate: '20h' }, { de: '20h', ate: '00h' }]) expect(bloco(7, b.de, b.ate)).toHaveAttribute('aria-pressed', 'true');
+    for (const b of [{ de: '0h', ate: '8h' }, { de: '8h', ate: '16h' }, { de: '16h', ate: '20h' }, { de: '20h', ate: '24h' }]) expect(bloco(7, b.de, b.ate)).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('24 horas em 1 dia.')).toBeInTheDocument();
     await userEvent.click(within(calendario()).getByRole('button', { name: 'Dia 7: desmarcar o dia inteiro' }));
     expect(screen.getByText('Nenhum horário marcado.')).toBeInTheDocument();
@@ -360,7 +360,7 @@ describe('voluntariado: blocos por horário (computador)', () => {
     const sabado = diasDoMes(MES).find((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 6)!;
     const util = diasDoMes(MES).find((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 2)!;
     for (const d of [sabado, util]) {
-      for (const [de, ate] of [['00h', '08h'], ['08h', '16h'], ['16h', '20h'], ['20h', '00h']]) {
+      for (const [de, ate] of [['0h', '8h'], ['8h', '16h'], ['16h', '20h'], ['20h', '24h']]) {
         const b = bloco(Number(d.slice(8)), de!, ate!);
         if (b.getAttribute('aria-pressed') === 'false') expect(b).toHaveClass('bg-superficie');
       }
@@ -373,9 +373,9 @@ describe('voluntariado: blocos por horário (computador)', () => {
     api(doMilitarComo('m1', { faixas: [faixa(dia(5), '08:00', '20:00')] }));
     abrir('/voluntariado?militar=m1');
     await screen.findByRole('heading', { name: 'SD CABRAL' });
-    expect(bloco(5, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(5, '8h', '16h')).toHaveAttribute('aria-pressed', 'true');
     expect(bloco(5, '16h', '20h')).toHaveAttribute('aria-pressed', 'true');
-    expect(bloco(5, '20h', '00h')).toHaveAttribute('aria-pressed', 'false');
+    expect(bloco(5, '20h', '24h')).toHaveAttribute('aria-pressed', 'false');
   });
 });
 
@@ -449,9 +449,9 @@ describe('voluntariado: celular', () => {
     expect(linhaDeRotulos.parentElement).toHaveClass('sticky', 'top-[calc(var(--faixa)+3.5rem)]'); // 6.243 (item 220): logo abaixo do cabeçalho de 3,5 rem, e não no topo da janela
     expect(linhaDeRotulos).toHaveClass('grid-cols-[3.5rem_1fr_2.75rem]', 'border', 'p-1.5');
     expect(rotulos).toHaveClass('border');
-    const linhaDoDia = bloco(5, '08h', '16h').closest('[data-linha-do-dia]') as HTMLElement;
+    const linhaDoDia = bloco(5, '8h', '16h').closest('[data-linha-do-dia]') as HTMLElement;
     expect(linhaDoDia).toHaveClass('grid-cols-[3.5rem_1fr_2.75rem]', 'border', 'p-1.5');
-    expect((bloco(5, '08h', '16h').parentElement as HTMLElement)).toHaveClass('border');
+    expect((bloco(5, '8h', '16h').parentElement as HTMLElement)).toHaveClass('border');
   });
 
   it('no celular, a tecla do número do dia tem o tamanho do dedo (40px)', async () => {
@@ -468,7 +468,7 @@ describe('voluntariado: celular', () => {
     // no celular a lista vem primeiro (modo foco): o militar é aberto pela URL, como acontece ao tocar no nome
     abrir('/voluntariado?militar=m3');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
-    const linha = bloco(5, '08h', '16h').closest('[data-linha-do-dia]') as HTMLElement;
+    const linha = bloco(5, '8h', '16h').closest('[data-linha-do-dia]') as HTMLElement;
     expect(linha).not.toBeNull();
     expect(linha).toHaveAttribute('data-linha-do-dia', dia(5));
     // o número do dia e o dia da semana ficam na linha, antes dos blocos
@@ -484,7 +484,7 @@ describe('voluntariado: celular', () => {
     // no celular a lista vem primeiro (modo foco): o militar é aberto pela URL, como acontece ao tocar no nome
     abrir('/voluntariado?militar=m3');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
-    const b = bloco(5, '08h', '16h');
+    const b = bloco(5, '8h', '16h');
     // o dedo encosta no bloco e desliza: o navegador cancela o toque e não há clique
     fireEvent.pointerDown(b, { pointerType: 'touch', pointerId: 1, button: 0 });
     fireEvent.pointerCancel(b, { pointerType: 'touch', pointerId: 1 });
@@ -492,7 +492,7 @@ describe('voluntariado: celular', () => {
     // o dia também: encostar no número e rolar não marca o dia inteiro
     fireEvent.pointerDown(within(calendario()).getByRole('button', { name: /^Dia 5:/ }), { pointerType: 'touch', pointerId: 2, button: 0 });
     fireEvent.pointerCancel(window, { pointerType: 'touch', pointerId: 2 });
-    expect(bloco(5, '08h', '16h')).toHaveAttribute('aria-pressed', 'false');
+    expect(bloco(5, '8h', '16h')).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('no celular, um toque sem rolagem (pointerdown seguido de clique) marca o bloco tocado', async () => {
@@ -501,7 +501,7 @@ describe('voluntariado: celular', () => {
     // no celular a lista vem primeiro (modo foco): o militar é aberto pela URL, como acontece ao tocar no nome
     abrir('/voluntariado?militar=m3');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
-    const b = bloco(5, '08h', '16h');
+    const b = bloco(5, '8h', '16h');
     fireEvent.pointerDown(b, { pointerType: 'touch', pointerId: 1, button: 0 });
     fireEvent.pointerUp(b, { pointerType: 'touch', pointerId: 1 });
     fireEvent.click(b, { detail: 1 });
@@ -514,7 +514,7 @@ describe('voluntariado: celular', () => {
     api();
     abrir('/voluntariado?militar=m3');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
-    fireEvent.pointerDown(bloco(5, '08h', '16h'), { pointerType: 'mouse', pointerId: 1, button: 0 });
+    fireEvent.pointerDown(bloco(5, '8h', '16h'), { pointerType: 'mouse', pointerId: 1, button: 0 });
     fireEvent.pointerEnter(bloco(5, '16h', '20h'), { pointerType: 'mouse', pointerId: 1 });
     fireEvent.pointerUp(window, { pointerType: 'mouse', pointerId: 1 });
     expect(bloco(5, '16h', '20h')).toHaveAttribute('aria-pressed', 'true');
@@ -566,7 +566,7 @@ describe('voluntariado: modo foco no celular', () => {
     await screen.findByRole('heading', { name: 'SD DANTAS' });
     // sem mudança o Salvar está desligado
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await responderConfirmacao('Alterar');
     await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m4/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '08:00', '16:00')])));
@@ -583,7 +583,7 @@ describe('voluntariado: modo foco no celular', () => {
     api();
     abrir('/voluntariado?militar=m4');
     await screen.findByRole('heading', { name: 'SD DANTAS' });
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     const barra = screen.getByRole('button', { name: 'Salvar' }).closest('[data-barra-de-salvar]') as HTMLElement;
     expect(barra).not.toBeNull();
     expect(barra).toHaveClass('sticky', 'bottom-0');
@@ -596,7 +596,7 @@ describe('voluntariado: modo foco no celular', () => {
     api();
     abrir('/voluntariado?militar=m4');
     await screen.findByRole('heading', { name: 'SD DANTAS' });
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     await userEvent.click(screen.getByRole('link', { name: '‹ Militares' }));
     await waitFor(() => expect(confirmar).toHaveBeenCalledWith(MENSAGEM_PENDENTE));
     expect(calendario()).toBeInTheDocument();
@@ -634,7 +634,7 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
   const numero = (n: number) => within(calendario()).getByRole('button', { name: new RegExp(`^Dia ${n}: `) });
   const mouse = { pointerType: 'mouse', pointerId: 1, button: 0 } as const;
   const anterior = somarMeses(MES, -1);
-  const todosOsBlocos = (n: number) => [['00h', '08h'], ['08h', '16h'], ['16h', '20h'], ['20h', '00h']].map(([de, ate]) => bloco(n, de!, ate!));
+  const todosOsBlocos = (n: number) => [['0h', '8h'], ['8h', '16h'], ['16h', '20h'], ['20h', '24h']].map(([de, ate]) => bloco(n, de!, ate!));
   const abrirAndrade = async (rota = '/voluntariado?militar=m3') => {
     abrir(rota);
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
@@ -643,7 +643,7 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
   it('"Limpar" zera o que está marcado', async () => {
     api();
     await abrirAndrade();
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     await userEvent.click(screen.getByRole('button', { name: 'Limpar' }));
     expect(screen.getByText('Nenhum horário marcado.')).toBeInTheDocument();
   });
@@ -660,7 +660,7 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
     const { espera, soltar } = trava();
     const f = api({ [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m3'), espera } });
     await abrirAndrade();
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     const botao = salvar();
     fireEvent.click(botao);
     fireEvent.click(botao);
@@ -672,11 +672,11 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
   it('o erro da API aparece e as marcações ficam', async () => {
     api({ [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 409, corpo: { erro: 'Este militar não está lotado na seção.' } } });
     await abrirAndrade();
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     await userEvent.click(salvar());
     await responderConfirmacao('Alterar');
     expect(await screen.findByRole('alert')).toHaveTextContent('Este militar não está lotado na seção.');
-    expect(bloco(5, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(5, '8h', '16h')).toHaveAttribute('aria-pressed', 'true');
   });
 
 
@@ -685,7 +685,7 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
     const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const router = abrir('/voluntariado?militar=m3');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     await userEvent.click(within(screen.getByRole('region', { name: '1ª SB' })).getByRole('link', { name: /CABRAL/ }));
     expect(confirmar).toHaveBeenCalledWith(MENSAGEM_PENDENTE);
     expect(screen.getByRole('heading', { name: 'SD ANDRADE' })).toBeInTheDocument();
@@ -699,13 +699,13 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
   it('"Todos os sábados e domingos" marca os blocos dos fins de semana, somando ao que já está marcado', async () => {
     api();
     await abrirAndrade();
-    await userEvent.click(bloco(3, '08h', '16h'));
+    await userEvent.click(bloco(3, '8h', '16h'));
     await userEvent.click(screen.getByRole('button', { name: 'Todos os sábados e domingos' }));
     const fds = diasDoMes(MES).filter((d) => [0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay()));
     const tresEhFds = fds.includes(dia(3));
     const horas = fds.length * 24 + (tresEhFds ? 0 : 8);
     expect(screen.getByText(`${horas} horas em ${fds.length + (tresEhFds ? 0 : 1)} dias.`)).toBeInTheDocument();
-    expect(bloco(3, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(3, '8h', '16h')).toHaveAttribute('aria-pressed', 'true');
     for (const d of fds) for (const b of todosOsBlocos(Number(d.slice(8)))) expect(b).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -727,11 +727,11 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
   it('"Copiar de <mês anterior>" substitui o que está marcado pelo mês anterior, dia por dia', async () => {
     api(doMilitarComo('m3', { doMesAnterior: [faixa(`${anterior}-10`, '08:00', '16:00'), faixa(`${anterior}-12`, '20:00', '24:00')] }));
     await abrirAndrade();
-    await userEvent.click(bloco(5, '08h', '16h'));
+    await userEvent.click(bloco(5, '8h', '16h'));
     await userEvent.click(await screen.findByRole('button', { name: `Copiar de ${nomeDoMes(anterior)}` }));
-    expect(bloco(5, '08h', '16h')).toHaveAttribute('aria-pressed', 'false');
-    expect(bloco(10, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
-    expect(bloco(12, '20h', '00h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(5, '8h', '16h')).toHaveAttribute('aria-pressed', 'false');
+    expect(bloco(10, '8h', '16h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(12, '20h', '24h')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('12 horas em 2 dias.')).toBeInTheDocument();
   });
 
@@ -751,7 +751,7 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
     fireEvent.pointerUp(d5!, mouse);
     fireEvent.pointerEnter(d6!, mouse);
     for (const n of [3, 4, 5]) for (const b of todosOsBlocos(n)) expect(b).toHaveAttribute('aria-pressed', 'true');
-    expect(bloco(6, '08h', '16h')).toHaveAttribute('aria-pressed', 'false');
+    expect(bloco(6, '8h', '16h')).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText('72 horas em 3 dias.')).toBeInTheDocument();
   });
 
@@ -759,7 +759,7 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
     api();
     await abrirAndrade();
     await userEvent.click(numero(9));
-    expect(bloco(9, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(9, '8h', '16h')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('24 horas em 1 dia.')).toBeInTheDocument();
   });
 
@@ -812,16 +812,16 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
   });
 
   it('arrastar para desmarcar sobre um bloco parcial tira o pedaço, em vez de marcar o bloco inteiro (M1)', async () => {
-    // os serviços mudaram: o bloco das 16h às 00h agora é um só, e o dia 6 só tem 16h às 20h marcado (parcial)
+    // os serviços mudaram: o bloco das 16h às 24h agora é um só, e o dia 6 só tem 16h às 20h marcado (parcial)
     const blocosNovos = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '24:00' }];
     api(doMilitarComo('m3', { blocos: blocosNovos, faixas: [faixa(dia(5), '16:00', '24:00'), faixa(dia(6), '16:00', '20:00')] }));
     await abrirAndrade();
-    expect(bloco(6, '16h', '00h')).toHaveAttribute('aria-pressed', 'mixed');
-    fireEvent.pointerDown(bloco(5, '16h', '00h'), mouse); // cheio: a ação é "desmarcar"
-    fireEvent.pointerEnter(bloco(6, '16h', '00h'), mouse);
+    expect(bloco(6, '16h', '24h')).toHaveAttribute('aria-pressed', 'mixed');
+    fireEvent.pointerDown(bloco(5, '16h', '24h'), mouse); // cheio: a ação é "desmarcar"
+    fireEvent.pointerEnter(bloco(6, '16h', '24h'), mouse);
     fireEvent.pointerUp(window, mouse);
-    expect(bloco(5, '16h', '00h')).toHaveAttribute('aria-pressed', 'false');
-    expect(bloco(6, '16h', '00h')).toHaveAttribute('aria-pressed', 'false');
+    expect(bloco(5, '16h', '24h')).toHaveAttribute('aria-pressed', 'false');
+    expect(bloco(6, '16h', '24h')).toHaveAttribute('aria-pressed', 'false');
   });
 });
 

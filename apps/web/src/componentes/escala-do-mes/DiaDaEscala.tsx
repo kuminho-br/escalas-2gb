@@ -1,4 +1,4 @@
-import { textoFaixa, type DiaDaEscala, type FaixaDoDia, type OcupanteDaVaga } from 'contratos';
+import type { DiaDaEscala, FaixaDoDia, OcupanteDaVaga } from 'contratos';
 import { ChevronDown, CircleMinus } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useEffect, useRef, useState, type RefObject } from 'react';
@@ -6,6 +6,7 @@ import { AlvoSemFuncao, PlacaPegavel, useDarFuncao } from '@/componentes/dar-fun
 import { Etiqueta } from '@/componentes/ui/etiqueta';
 import { cn } from '@/lib/utils';
 import { CardDaGuarnicao, PlacaDoOcupante, pegavelDe, type VagaDaTela } from './CardDaGuarnicao';
+import { horarioDoTurno } from '@/lib/horario';
 
 const DIA_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
@@ -39,10 +40,10 @@ function Faixa({ faixa, dia, escalaId, soVazias, aoEscolher, aoRemover, aoTrocar
       <div className="grid min-w-0 flex-1 content-start gap-2">
         {/* o cabeçalho do turno, uma faixa cinza igual empilhado ou lado a lado (6.125, escolha 4C): o horário, a letra, os serviços e, se há, os removidos. Tem foco próprio para a lista dos removidos devolver o foco quando fecha por mudança dos dados */}
         <div ref={cabecalho} tabIndex={-1} data-cabecalho-do-turno className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-controle bg-faixa-do-turno px-2 py-1.5 font-cond text-sm font-semibold focus:outline-none focus-visible:outline-2 focus-visible:outline-tinta">
-          <span>{textoFaixa(faixa.inicio, faixa.fim)}</span>
+          <span>{horarioDoTurno(faixa.inicio, faixa.fim)}</span>
           <span className="font-normal text-apagado">{letras}</span>
           {servicos.map((t) => <Etiqueta key={t.servicoId} tipo="servico" cor={t.cor}>{t.servico}</Etiqueta>)}
-          <RemovidosDoTurno dia={dia} horario={textoFaixa(faixa.inicio, faixa.fim)} removidos={faixa.removidos} cabecalho={cabecalho} aoDesfazer={aoDesfazer} />
+          <RemovidosDoTurno dia={dia} horario={horarioDoTurno(faixa.inicio, faixa.fim)} removidos={faixa.removidos} cabecalho={cabecalho} aoDesfazer={aoDesfazer} />
         </div>
         {cards.length > 0 && (
           <div data-cards-do-turno className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] items-start gap-3">

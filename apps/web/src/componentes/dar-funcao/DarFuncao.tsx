@@ -1,7 +1,7 @@
 // O núcleo do "dar função arrastando" (6.76): pega o militar, acende as vagas onde ele cabe, solta, pergunta a troca e avisa com Desfazer. As telas só dizem quem se pega
 // (`PlacaPegavel`) e onde se solta (`AlvoDaVaga`, `AlvoSemFuncao`). O arraste usa Pointer Events, sem biblioteca.
 import { useQueryClient } from '@tanstack/react-query';
-import { textoFaixa, type Movimento } from 'contratos';
+import type { Movimento } from 'contratos';
 import { CircleAlert } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
@@ -13,6 +13,7 @@ import { sentir } from '@/lib/sensacao';
 import { pedeMenosMovimento } from '@/lib/transicao-login/regra';
 import { cn } from '@/lib/utils';
 import { TrocarOsDois } from './TrocarOsDois';
+import { horarioDoTurno } from '@/lib/horario';
 
 const SEGURAR_MS = 380;
 const MOVER_NO_TOQUE = 8;
@@ -417,7 +418,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       {pego && modo === 'tocar' && (
         <div role="status" className="fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-x-4 gap-y-2 rounded-controle bg-tinta px-4 py-2 text-corpo text-superficie shadow-por-cima">
           <p className="min-w-0">
-            Escolha a vaga para <b>{pego.nome}</b> ({textoFaixa(pego.inicio, pego.fim)}). As vagas onde ele cabe estão acesas.
+            Escolha a vaga para <b>{pego.nome}</b> ({horarioDoTurno(pego.inicio, pego.fim)}). As vagas onde ele cabe estão acesas.
           </p>
           {barraExtra?.(pego, cancelar)}
           <Button type="button" variant="secundario" size="sm" onClick={cancelar}>Cancelar</Button>

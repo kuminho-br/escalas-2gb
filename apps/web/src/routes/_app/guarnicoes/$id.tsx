@@ -3,7 +3,7 @@ import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { AreaTravada } from '@/componentes/AreaTravada';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { mesPorExtenso, somarMeses, textoFaixa, type FichaGuarnicao } from 'contratos';
+import { mesPorExtenso, somarMeses, type FichaGuarnicao } from 'contratos';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { atualizarGuarnicoes, consultaGuarnicao, editarGuarnicao, mudarSituacao } from '@/api/guarnicoes';
@@ -22,6 +22,7 @@ import { resumoDaGuarnicao, versaoVigente } from '@/lib/guarnicoes';
 import { mesAtual } from '@/lib/meses';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { Espera } from '@/componentes/resposta/Espera';
+import { horarioDoTurno } from '@/lib/horario';
 
 export const Route = createFileRoute('/_app/guarnicoes/$id')({
   component: Pagina,
@@ -210,7 +211,7 @@ function UsadaEm({ ficha }: { ficha: FichaGuarnicao }) {
           {ficha.usadaEm.map((u) => (
             <li key={u.escalaId} className="flex gap-3">
               <Link to="/escalas/$id" params={{ id: u.escalaId }} className="font-medium text-vinho-texto hover:underline">{u.escala}</Link>
-              <span className="text-apagado">{u.faixas.map((f) => textoFaixa(f.inicio, f.fim)).join(', ')}</span>
+              <span className="text-apagado">{u.faixas.map((f) => horarioDoTurno(f.inicio, f.fim)).join(', ')}</span>
             </li>
           ))}
         </ul>

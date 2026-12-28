@@ -171,9 +171,9 @@ describe('escalas', () => {
   it('colunas mostram letra e faixa quando não há ambiguidade', async () => {
     api();
     abrir('/escalas/e1');
-    const coluna = (await screen.findByText('08h–20h')).closest('th')!;
+    const coluna = (await screen.findByText('8h às 20h')).closest('th')!;
     expect(within(coluna).getByText('A')).toBeInTheDocument();
-    const noite = screen.getByText('20h–08h').closest('th')!;
+    const noite = screen.getByText('20h às 8h').closest('th')!;
     expect(within(noite).getByText('B')).toBeInTheDocument();
   });
 
@@ -181,15 +181,15 @@ describe('escalas', () => {
     const madrugada = { inicio: '00:00', fim: '08:00', letras: ['A' as const], servicos: ['Bioma'] };
     api(escala({ faixas: [madrugada, DIA], comLetra: false }));
     abrir('/escalas/e1');
-    const coluna = (await screen.findByText('00h–08h')).closest('th')!;
+    const coluna = (await screen.findByText('0h às 8h')).closest('th')!;
     expect(within(coluna).queryByText('A')).toBeNull();
-    expect(screen.getByLabelText('ABT em 00h–08h')).toBeInTheDocument();
+    expect(screen.getByLabelText('ABT em 0h às 8h')).toBeInTheDocument();
   });
 
   it('não há coluna Todos os turnos', async () => {
     api();
     abrir('/escalas/e1');
-    await screen.findByText('08h–20h');
+    await screen.findByText('8h às 20h');
     expect(screen.queryByText('Todos os turnos')).toBeNull();
     expect(screen.queryByLabelText(/em todos os turnos/)).toBeNull();
   });
@@ -197,8 +197,8 @@ describe('escalas', () => {
   it('marcar envia a faixa', async () => {
     const f = api();
     abrir('/escalas/e1');
-    await userEvent.click(await screen.findByLabelText('ABT em A (08h–20h)'));
-    await userEvent.click(screen.getByLabelText('ABT em B (20h–08h)'));
+    await userEvent.click(await screen.findByLabelText('ABT em A (8h às 20h)'));
+    await userEvent.click(screen.getByLabelText('ABT em B (20h às 8h)'));
     await salvarMatriz();
     await waitFor(() =>
       expect(corpoEnviado(f, `PUT /api/escalas/e1/vinculos/${mes}`)).toEqual({
@@ -210,23 +210,23 @@ describe('escalas', () => {
   it('mínimo da coluna soma as guarnições marcadas', async () => {
     api();
     abrir('/escalas/e1');
-    await userEvent.click(await screen.findByLabelText('ABT em A (08h–20h)'));
+    await userEvent.click(await screen.findByLabelText('ABT em A (8h às 20h)'));
     expect(screen.getAllByText('mín. 0')).toHaveLength(1); // só a coluna da noite continua em zero
-    await userEvent.click(screen.getByLabelText('APH em A (08h–20h)'));
+    await userEvent.click(screen.getByLabelText('APH em A (8h às 20h)'));
     expect(screen.getByText('mín. 4')).toBeInTheDocument();
   });
 
   it('linha mostra o tamanho da guarnição', async () => {
     api();
     abrir('/escalas/e1');
-    const linha = (await screen.findByLabelText('ABT em A (08h–20h)')).closest('tr')!;
+    const linha = (await screen.findByLabelText('ABT em A (8h às 20h)')).closest('tr')!;
     expect(within(linha).getByText('de 2 a 4 militares')).toBeInTheDocument();
   });
 
   it('guarnição desativada só aparece vinculada, com a etiqueta', async () => {
     api(escala({ vinculos: [{ vigencia: mes, itens: [{ guarnicaoId: 'g3', guarnicao: 'AR', ativaNoMes: false, ...NOITE }] }] }));
     abrir('/escalas/e1');
-    const caixa = await screen.findByLabelText('AR em B (20h–08h)');
+    const caixa = await screen.findByLabelText('AR em B (20h às 8h)');
     expect(caixa).toBeChecked();
     expect(within(caixa.closest('tr')!).getByText('desativada')).toBeInTheDocument();
   });
@@ -234,14 +234,14 @@ describe('escalas', () => {
   it('guarnição desativada sem vínculo não aparece na matriz', async () => {
     api();
     abrir('/escalas/e1');
-    await screen.findByLabelText('ABT em A (08h–20h)');
-    expect(screen.queryByLabelText('AR em A (08h–20h)')).toBeNull();
+    await screen.findByLabelText('ABT em A (8h às 20h)');
+    expect(screen.queryByLabelText('AR em A (8h às 20h)')).toBeNull();
   });
 
   it('faixa que saiu da escala mostra o aviso', async () => {
     api(escala({ vinculos: [{ vigencia: mes, itens: [{ guarnicaoId: 'g1', guarnicao: 'ABT', ativaNoMes: true, inicio: '16:00', fim: '00:00' }] }] }));
     abrir('/escalas/e1');
-    expect(await screen.findByText('A faixa 16h–00h não existe mais nos serviços desta escala: ABT. Salve a matriz para tirá-la.')).toBeInTheDocument();
+    expect(await screen.findByText('A faixa 16h às 24h não existe mais nos serviços desta escala: ABT. Salve a matriz para tirá-la.')).toBeInTheDocument();
   });
 });
 
@@ -429,7 +429,7 @@ describe('matriz: mês, faixas, coluna parada e links', () => {
   it('a matriz segue o mês do Vale a partir de', async () => {
     const f = api(escala({ faixas: [DIA, NOITE] }));
     abrir('/escalas/e1');
-    await screen.findByLabelText('ABT em A (08h–20h)');
+    await screen.findByLabelText('ABT em A (8h às 20h)');
     fireEvent.change(screen.getByLabelText('Vale a partir de'), { target: { value: '2099-01' } });
     await waitFor(() =>
       expect(f.mock.calls.some(([e]) => String(typeof e === 'string' ? e : e instanceof URL ? e.href : (e as Request).url).includes('/guarnicoes?mes=2099-01'))).toBe(true),
@@ -448,7 +448,7 @@ describe('matriz: mês, faixas, coluna parada e links', () => {
   it('a coluna da guarnição fica parada ao rolar para o lado', async () => {
     api(escala({ faixas: [DIA, NOITE] }));
     abrir('/escalas/e1');
-    const tabela = (await screen.findByLabelText('ABT em A (08h–20h)')).closest('table')!;
+    const tabela = (await screen.findByLabelText('ABT em A (8h às 20h)')).closest('table')!;
     expect(within(tabela).getByRole('columnheader', { name: 'Guarnição' }).className).toContain('sticky');
     expect(within(tabela).getByText('ABT').closest('td')!.className).toContain('sticky');
   });
@@ -482,7 +482,7 @@ describe('matriz: mês, faixas, coluna parada e links', () => {
     };
     simularApi(rotas);
     abrir('/escalas/e1');
-    await userEvent.click(await screen.findByLabelText('ABT em A (08h–20h)'));
+    await userEvent.click(await screen.findByLabelText('ABT em A (8h às 20h)'));
     fireEvent.change(screen.getByLabelText('Vale a partir de'), { target: { value: '2099-01' } });
     rotas['GET /api/escalas/e1'] = { status: 200, corpo: salva };
     await userEvent.click(screen.getByRole('button', { name: 'Salvar a partir de janeiro de 2099' }));
@@ -505,12 +505,12 @@ describe('revisão final: matriz', () => {
     const r = rotasDe(escala({ faixas: [DIA], vinculos: [{ vigencia: mes, itens: [] }] }));
     simularApi(r);
     const router = abrir('/escalas/e1');
-    expect(await screen.findByLabelText('ABT em A (08h–20h)')).not.toBeChecked();
+    expect(await screen.findByLabelText('ABT em A (8h às 20h)')).not.toBeChecked();
     r['GET /api/escalas/e1'] = { status: 200, corpo: escala({ faixas: [DIA], vinculos: [{ vigencia: mes, itens: [item('g1', 'ABT')] }] }) };
     await act(async () => {
       atualizarEscalas(router.options.context.queryClient);
     });
-    await waitFor(() => expect(screen.getByLabelText('ABT em A (08h–20h)')).toBeChecked());
+    await waitFor(() => expect(screen.getByLabelText('ABT em A (8h às 20h)')).toBeChecked());
     expect(screen.queryByText('Alterações não salvas')).toBeNull();
   });
 
@@ -518,13 +518,13 @@ describe('revisão final: matriz', () => {
     const r = rotasDe(escala({ faixas: [DIA], vinculos: [{ vigencia: mes, itens: [] }] }));
     simularApi(r);
     const router = abrir('/escalas/e1');
-    await userEvent.click(await screen.findByLabelText('ABT em A (08h–20h)'));
+    await userEvent.click(await screen.findByLabelText('ABT em A (8h às 20h)'));
     r['GET /api/escalas/e1'] = { status: 200, corpo: escala({ faixas: [DIA], vinculos: [{ vigencia: mes, itens: [item('g2', 'APH')] }] }) };
     await act(async () => {
       atualizarEscalas(router.options.context.queryClient);
     });
     await new Promise((x) => setTimeout(x, 50));
-    expect(screen.getByLabelText('ABT em A (08h–20h)')).toBeChecked();
+    expect(screen.getByLabelText('ABT em A (8h às 20h)')).toBeChecked();
     expect(screen.getByText('Alterações não salvas')).toBeInTheDocument();
   });
 
@@ -532,10 +532,10 @@ describe('revisão final: matriz', () => {
     simularApi(rotasDe(escala({ faixas: [DIA], vinculos: [{ vigencia: '2021-01', itens: [item('g1', 'ABT')] }, { vigencia: '2020-01', itens: [] }] })));
     abrir('/escalas/e1');
     const salvar = () => screen.getByRole('button', { name: `Salvar a partir de ${mesPorExtenso(mes)}` });
-    expect(await screen.findByLabelText('ABT em A (08h–20h)')).toBeChecked();
+    expect(await screen.findByLabelText('ABT em A (8h às 20h)')).toBeChecked();
     expect(salvar()).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: /^janeiro de 2020/ }));
-    expect(screen.getByLabelText('ABT em A (08h–20h)')).not.toBeChecked();
+    expect(screen.getByLabelText('ABT em A (8h às 20h)')).not.toBeChecked();
     expect(salvar()).toBeEnabled();
     expect(screen.queryByText('Alterações não salvas')).toBeNull();
   });
@@ -544,7 +544,7 @@ describe('revisão final: matriz', () => {
     // a lista (consultada pelo mês do "Vale a partir de") diz que o ABT está ativo; o item foi gravado quando ele estava desativado
     simularApi(rotasDe(escala({ faixas: [DIA], vinculos: [{ vigencia: mes, itens: [item('g1', 'ABT', { ativaNoMes: false })] }] })));
     abrir('/escalas/e1');
-    const caixa = await screen.findByLabelText('ABT em A (08h–20h)');
+    const caixa = await screen.findByLabelText('ABT em A (8h às 20h)');
     expect(within(caixa.closest('tr')!).queryByText('desativada')).toBeNull();
   });
 });

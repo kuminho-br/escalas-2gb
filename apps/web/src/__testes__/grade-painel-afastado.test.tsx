@@ -110,7 +110,7 @@ describe('a troca recusada que diz quem (6.70)', () => {
     vagas: [],
   };
   const abrirTroca = async () => {
-    const servico = await screen.findByRole('listitem', { name: 'Pronto A, 08h–20h' });
+    const servico = await screen.findByRole('listitem', { name: 'Pronto A, 8h às 20h' });
     await userEvent.click(within(servico).getByRole('button', { name: 'Trocar' }));
     return screen.findByRole('dialog', { name: 'Trocar' });
   };

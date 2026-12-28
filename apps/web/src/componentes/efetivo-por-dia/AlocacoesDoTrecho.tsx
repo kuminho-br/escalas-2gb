@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { textoFaixa, type TrechoNoEfetivo } from 'contratos';
+import type { TrechoNoEfetivo } from 'contratos';
 import { useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { removerAlocacao, tirarAcumulo } from '@/api/escala-do-mes';
@@ -7,6 +7,7 @@ import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { listaComE } from '@/lib/escala';
+import { horarioDoTurno } from '@/lib/horario';
 
 /**
  * Um trecho ocupado: as alocações dele (uma por turno emendado), cada uma com "Remover" ou, se for acúmulo, "Tirar acúmulo" — as
@@ -38,7 +39,7 @@ export function AlocacoesDoTrecho({ funcao, trecho, aoFechar }: { funcao: string
         </DialogHeader>
         <ul className="grid gap-2">
           {o.alocacoes.map((a) => {
-            const faixa = textoFaixa(a.inicio, a.fim);
+            const faixa = horarioDoTurno(a.inicio, a.fim);
             const acao = a.acumuloId ? 'Tirar acúmulo' : 'Remover';
             return (
               <li key={a.acumuloId ?? a.alocacaoId} className="grid gap-1">

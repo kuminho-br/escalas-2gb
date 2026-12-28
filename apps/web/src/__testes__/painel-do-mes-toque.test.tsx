@@ -43,7 +43,7 @@ describe('no celular', () => {
     const jes = linhas()[11]!.querySelector<HTMLElement>('[data-item="jes"]')!;
     expect(jes.style.getPropertyValue('--c')).toBe('#6E56A8');
     expect(Number.parseFloat(jes.style.getPropertyValue('--w'))).toBeGreaterThan(0);
-    expect(document.querySelector('.pm-pe')).toHaveTextContent('Dia de serviço: das 08h às 08h.');
+    expect(document.querySelector('.pm-pe')).toHaveTextContent('Dia de serviço: das 8h às 8h.');
   });
 
   it('o detalhe do dia sobe numa folha, que o toque no véu e "Fechar" tiram', async () => {

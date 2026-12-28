@@ -48,8 +48,8 @@ describe('a faixa "Alocados sem função"', () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const faixa = within(await faixaDosSemFuncao());
-    expect(faixa.getByText('08h–20h')).toBeInTheDocument();
-    expect(faixa.getByText('20h–08h')).toBeInTheDocument();
+    expect(faixa.getByText('8h às 20h')).toBeInTheDocument();
+    expect(faixa.getByText('20h às 8h')).toBeInTheDocument();
     expect(faixa.getByText('SOLTO')).toBeInTheDocument();
     expect(faixa.getByText('CNH D')).toBeInTheDocument();
     // quem não tem CNH não leva a etiqueta
@@ -71,7 +71,7 @@ describe('a faixa "Alocados sem função"', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await faixaDosSemFuncao();
     await userEvent.click(placa('SOLTO'));
-    // o Chefe 08h–20h está vago e não exige CNH
+    // o Chefe 8h às 20h está vago e não exige CNH
     const chefe = within(await cartao()).getByRole('button', { name: /^Chefe: vaga/ });
     await userEvent.click(chefe);
     await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
@@ -85,7 +85,7 @@ describe('a faixa "Alocados sem função"', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await faixaDosSemFuncao();
     await userEvent.click(placa('SOLTO'));
-    const noturna = within(await cartao()).getByRole('button', { name: /^Motorista: vaga 20h–08h/ });
+    const noturna = within(await cartao()).getByRole('button', { name: /^Motorista: vaga 20h às 8h/ });
     expect(noturna.closest('[data-alvo]')).toHaveAttribute('data-estado', 'nao');
     expect(noturna.closest('[data-alvo]')).toHaveAttribute('title', 'Outro turno');
     // a do mesmo turno acende
@@ -113,8 +113,8 @@ describe('os trechos', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await faixaDosSemFuncao();
     await userEvent.click(placa('DUPLO'));
-    const frase = 'Esta vaga não cobre o bloco todo dele (08h às 08h).';
-    const motorista = within(await cartao()).getByRole('button', { name: /^Motorista: vaga 20h–08h/ });
+    const frase = 'Esta vaga não cobre o bloco todo dele (8h às 8h).';
+    const motorista = within(await cartao()).getByRole('button', { name: /^Motorista: vaga 20h às 8h/ });
     expect(motorista.closest('[data-alvo]')).toHaveAttribute('data-estado', 'nao');
     expect(motorista.closest('[data-alvo]')).toHaveAttribute('title', frase);
     const chefe = within(await cartao()).getByRole('button', { name: /^Chefe: vaga/ }).closest('[data-alvo]');
@@ -125,7 +125,7 @@ describe('os trechos', () => {
     // os dois grupos da faixa dos turnos dele acendem
     const grupos = within(await faixaDosSemFuncao()).getAllByText('Solte aqui para tirar a função dos dois turnos. Ele continua nos turnos.');
     expect(grupos).toHaveLength(2);
-    expect(screen.getByRole('status')).toHaveTextContent('Escolha a vaga para SD DUPLO (08h–08h).');
+    expect(screen.getByRole('status')).toHaveTextContent('Escolha a vaga para SD DUPLO (8h às 8h).');
   });
 
   // a vaga que cobre as 24 h (os dois vínculos juntos), o bloco que ocupa a mesma função e o que ocupa o mesmo lugar numa escala diferente
@@ -172,13 +172,13 @@ describe('os trechos', () => {
     expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: ida.map((m) => ({ alocacaoId: m.alocacaoId, de: m.para, para: m.de })) });
   });
 
-  it('o bloco não acende a vaga de uma guarnição de vínculo único 08h–08h: não há um vínculo para cada turno dele', async () => {
+  it('o bloco não acende a vaga de uma guarnição de vínculo único 8h às 8h: não há um vínculo para cada turno dele', async () => {
     api({ ...EFETIVO([]), guarnicoes: [comBlocoEmOutraFuncao([{ inicio: 480, fim: 1920, ocupante: null, opcoes: [{ escalaId: 'e1', escala: 'Ordinário', inicio: '08:00', fim: '08:00' }] }])] });
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await userEvent.click(within(await cartao()).getByText('DUPLO'));
     const radio = within(await cartao()).getByRole('button', { name: /^Rádio: vaga/ }).closest('[data-alvo]');
     expect(radio).toHaveAttribute('data-estado', 'nao');
-    expect(radio).toHaveAttribute('title', 'Esta vaga não cobre o bloco todo dele (08h às 08h).');
+    expect(radio).toHaveAttribute('title', 'Esta vaga não cobre o bloco todo dele (8h às 8h).');
   });
 
   it('blocos diferentes (a mesma faixa, em turnos diferentes): a vaga treme, o recado mostra a frase e nenhum pedido sai', async () => {
@@ -230,7 +230,7 @@ describe('os trechos', () => {
     api({ ...EFETIVO([]), guarnicoes: [comAlocacoes(3)] });
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await userEvent.click(within(await cartao()).getByText('DUPLO'));
-    expect(await screen.findByRole('status')).toHaveTextContent('Escolha a vaga para SD DUPLO (08h–');
+    expect(await screen.findByRole('status')).toHaveTextContent('Escolha a vaga para SD DUPLO (8h às');
     expect((await screen.findAllByText('Solte aqui para tirar a função dos 3 turnos. Ele continua nos turnos.')).length).toBeGreaterThan(0);
   });
 
