@@ -26,12 +26,12 @@ const BUSCA: ResultadoDaConsulta = {
 };
 const EXTERNOS = '/api/escalas/e-of/oficiais-externos';
 
-function abrirOficiais(externos: OficialExterno[] = [EXTERNO]) {
+function abrirOficiais(externos: OficialExterno[] = [EXTERNO], busca: { status: number; corpo: unknown } = { status: 200, corpo: BUSCA }) {
   const f = simularApi({
     '/api/eu': { status: 200, corpo: GESTOR },
     [`/api/unidades/u-gb/oficiais/${MES}`]: { status: 200, corpo: ESCALA },
     '/api/unidades/u-gb/oficiais-saldo': { status: 200, corpo: [] },
-    '/api/consulta/militares': { status: 200, corpo: BUSCA },
+    '/api/consulta/militares': busca,
     [`GET ${EXTERNOS}`]: { status: 200, corpo: externos },
     [`POST ${EXTERNOS}`]: { status: 201, corpo: { ...EXTERNO, vinculoId: 'v-2', militarId: 'm-novo', nomeGuerra: 'NOVO', posto: 'MAJ' } },
     [`PATCH ${EXTERNOS}/v-1`]: { status: 200, corpo: { ...EXTERNO, ate: '2027-03-20' } },
@@ -69,11 +69,40 @@ describe('o bloco "Oficiais de outras unidades" da escala dos oficiais', () => {
     expect(within(achados).getAllByRole('listitem')).toHaveLength(1);
     expect(within(achados).getByText('MAJ NOVO · lotado em GB3')).toBeInTheDocument();
     // sem o início, não traz
-    expect(within(achados).getByRole('button', { name: 'Trazer MAJ NOVO' })).toBeDisabled();
+    expect(within(achados).getByRole('button', { name: 'Trazer oficial MAJ NOVO' })).toBeDisabled();
     await userEvent.type(screen.getByLabelText('Início'), '2027-03-10');
-    await userEvent.click(within(achados).getByRole('button', { name: 'Trazer MAJ NOVO' }));
+    await userEvent.click(within(achados).getByRole('button', { name: 'Trazer oficial MAJ NOVO' }));
     await waitFor(() => expect(chamadasA(f, `POST ${EXTERNOS}`)).toBe(1));
     expect(corpoEnviado(f, `POST ${EXTERNOS}`)).toEqual({ militarId: 'm-novo', desde: '2027-03-10', ate: null });
+  });
+
+  it('a busca diz quando há mais militares do que cabem na lista (o oficial pode ter ficado de fora)', async () => {
+    abrirOficiais([], { status: 200, corpo: { militares: [BUSCA.militares[1]], haMais: true } });
+    await abrirBloco();
+    await userEvent.type(screen.getByLabelText('Buscar oficial por nome ou matrícula'), 'silva');
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+    // a lista veio só com praças e há mais: não diz "nenhum oficial", pede para refinar
+    expect(await screen.findByText('Há mais militares. Refine a busca.')).toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum oficial de outra unidade encontrado/)).toBeNull();
+  });
+
+  it('o erro da busca (aqui, o limite de buscas por minuto) aparece', async () => {
+    abrirOficiais([], { status: 429, corpo: { erro: 'Muitas buscas em pouco tempo. Espere um minuto e tente de novo.' } });
+    await abrirBloco();
+    await userEvent.type(screen.getByLabelText('Buscar oficial por nome ou matrícula'), 'silva');
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+    expect(await screen.findByText('Muitas buscas em pouco tempo. Espere um minuto e tente de novo.')).toBeInTheDocument();
+  });
+
+  it('"Mudar o fim" para uma data que já passou avisa que o oficial saiu da lista', async () => {
+    abrirOficiais();
+    const lista = await abrirBloco();
+    await userEvent.click(within(lista).getByRole('button', { name: 'Mudar o fim de CAP EXT' }));
+    const fim = within(lista).getByLabelText('Fim do período de CAP EXT');
+    await userEvent.clear(fim);
+    await userEvent.type(fim, '2020-01-05');
+    await userEvent.click(within(lista).getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('Fim do período salvo. O período já terminou: CAP EXT saiu desta lista.')).toBeInTheDocument();
   });
 
   it('"Mudar o fim" manda só o fim; "Tirar" pergunta antes e apaga o vínculo', async () => {

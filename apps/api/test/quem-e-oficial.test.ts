@@ -83,7 +83,7 @@ describe('quem é oficial: as escalas das praças', () => {
   });
 });
 
-describe('quem é oficial: a enquete e a visão usam a mesma regra', () => {
+describe('quem é oficial: a enquete usa as mesmas siglas, e a marca da visão começa igual', () => {
   const enquete = (oficiaisVotam: boolean): LinhaDaEnquete => ({ id: 'x', titulo: 'x', unidadeId: api.ids.secao, abreEm: new Date(), fechaEm: new Date(), deTeste: false, oficiaisVotam });
   const nomesDe = async (ids: { militarId: string }[]) => (await api.banco.query<{ nome_guerra: string }>('select nome_guerra from militar where id = any($1::uuid[])', [ids.map((i) => i.militarId)])).rows.map((r) => r.nome_guerra).sort();
 
@@ -93,7 +93,7 @@ describe('quem é oficial: a enquete e a visão usam a mesma regra', () => {
     expect(await nomesDe(await candidatos(api.banco, enquete(true), { jornada: 'pronto' }, hojeRecife()))).toEqual(['SOLDADO']);
   });
 
-  it('a visão: a marca "de oficiais" de cada quadro nasce igual à regra (a caixa das Configurações pode mudá-la depois)', async () => {
+  it('a visão não usa a regra: a marca "de oficiais" de cada quadro só NASCE igual a ela (a caixa das Configurações pode mudá-la depois)', async () => {
     const { rows } = await api.banco.query<{ sigla: string; oficial: boolean }>("select sigla, oficial from quadro where sigla in ('QOC', 'QOA', 'QBMG', 'QOX')");
     expect(rows.length).toBe(4);
     for (const q of rows) expect([q.sigla, q.oficial]).toEqual([q.sigla, ehOficialPeloQuadro(q.sigla)]);

@@ -12,6 +12,7 @@ import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
+import { hoje } from '@/lib/meses';
 
 const periodo = (v: OficialExterno) => `desde ${dataBr(v.desde)}${v.ate ? ` até ${dataBr(v.ate)}` : ', sem data de fim'}`;
 
@@ -56,8 +57,8 @@ export function OficiaisDeOutrasUnidades({ unidadeId, escalaId }: { unidadeId: s
               <Button type="button" variant="secundario" size="sm" aria-label={`Mudar o fim de ${quem(v)}`} onClick={() => setMudando({ id: v.vinculoId, fim: v.ate ?? '' })}>Mudar o fim</Button>
               <Button type="button" variant="secundario" size="sm" disabled={salvando} aria-label={`Tirar ${quem(v)}`} onClick={() => void tirar(v)}>Tirar</Button>
               {mudando?.id === v.vinculoId && (
-                <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void fazer(() => mudarOficialExterno(queryClient, escalaId, v.vinculoId, { ate: mudando.fim || null }), 'Fim do período salvo.', () => setMudando(null)); }}>
-                  <Input type="date" aria-label={`Fim do período de ${quem(v)}`} value={mudando.fim} onChange={(e) => setMudando({ ...mudando, fim: e.target.value })} />
+                <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void fazer(() => mudarOficialExterno(queryClient, escalaId, v.vinculoId, { ate: mudando.fim || null }), mudando.fim && mudando.fim < hoje() ? `Fim do período salvo. O período já terminou: ${quem(v)} saiu desta lista.` : 'Fim do período salvo.', () => setMudando(null)); }}>
+                  <Input type="date" autoFocus aria-label={`Fim do período de ${quem(v)}`} value={mudando.fim} onChange={(e) => setMudando({ ...mudando, fim: e.target.value })} />
                   <Button type="submit" size="sm" disabled={salvando}>Salvar</Button>
                 </form>
               )}
@@ -71,12 +72,14 @@ export function OficiaisDeOutrasUnidades({ unidadeId, escalaId }: { unidadeId: s
         <div className="grid gap-1.5"><Label htmlFor="oficial-externo-ate">Fim (opcional)</Label><Input id="oficial-externo-ate" type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></div>
         <Button type="submit" variant="secundario">Buscar</Button>
       </form>
-      {busca.data && achados.length === 0 && <p className="mt-2 text-apagado">Nenhum oficial de outra unidade encontrado. Confira o nome ou a matrícula.</p>}
+      {busca.error && <p role="alert" className="mt-2 text-alerta">{mensagemDe(busca.error)}</p>}
+      {busca.data?.haMais && <p role="status" className="mt-2 text-sm text-pendencia">Há mais militares. Refine a busca.</p>}
+      {busca.data && !busca.data.haMais && achados.length === 0 && <p className="mt-2 text-apagado">Nenhum oficial de outra unidade encontrado. Confira o nome ou a matrícula.</p>}
       <ul aria-label="Resultado da busca" className="mt-2 divide-y divide-linha">
         {achados.map((m) => (
           <li key={m.id} className="flex items-center justify-between gap-3 py-2">
             <span>{`${m.postoGrad} ${m.nomeGuerra} · ${m.lotacao ? `lotado em ${m.lotacao}` : 'sem lotação hoje'}`}</span>
-            <Button type="button" variant="secundario" size="sm" disabled={salvando || !desde} aria-label={`Trazer ${m.postoGrad} ${m.nomeGuerra}`} onClick={() => void fazer(() => trazerOficialExterno(queryClient, escalaId, { militarId: m.id, desde, ate: ate || null }), `${m.nomeGuerra} agora está nesta escala.`)}>Trazer oficial</Button>
+            <Button type="button" variant="secundario" size="sm" disabled={salvando || !desde} aria-label={`Trazer oficial ${m.postoGrad} ${m.nomeGuerra}`} onClick={() => void fazer(() => trazerOficialExterno(queryClient, escalaId, { militarId: m.id, desde, ate: ate || null }), `${m.nomeGuerra} agora está nesta escala.`)}>Trazer oficial</Button>
           </li>
         ))}
       </ul>

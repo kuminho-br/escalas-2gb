@@ -41,6 +41,11 @@ const ler = async (mes: string): Promise<EscalaDosOficiais> => (await api.pedir(
 const de = (e: EscalaDosOficiais, nome: string) => e.oficiais.find((o) => o.militarId === ids[nome]);
 const marcar = (mes: string, nomes: string[]) => api.pedir('gestorGb', 'PUT', rota(mes, '/participantes'), { militarIds: nomes.map((n) => ids[n]) });
 const apagarVinculos = () => api.banco.query('delete from oficiais_externo');
+/** Apaga um mês aberto de teste (as cotas, as marcas e o memorial caem junto) e os lançamentos dele. */
+const apagarMes = async (mes: string) => {
+  await api.banco.query("delete from alocacao where data >= $1::date and data < ($1::date + interval '1 month')", [`${mes}-01`]);
+  await api.banco.query('delete from oficiais_mes where mes = $1::date', [`${mes}-01`]);
+};
 
 beforeAll(async () => {
   api = await montarApi();
@@ -135,7 +140,10 @@ describe('as recusas', () => {
     expect((await api.pedir('gestorGb', 'PATCH', `/api/escalas/${outra}`, { ...base, distribuicao: 'pre_escala' })).status).toBe(200);
   });
 
-  it('escalanteNaoTraz: quem só escala (o auxiliar da seção) não traz, não lista, não muda e não tira', async () => {
+  it('escalanteNaoTraz: quem só escala (o auxiliar, da seção ou do próprio 2º GB) não traz, não lista, não muda e não tira', async () => {
+    const doGb = await entrarComo(api, { matricula: '103391-1', nome: 'ESCALANTEGB', posto: '1º SGT', nivel: { papel: 'escalante', unidadeId: api.ids.gb } });
+    expect((await doGb.pedir('POST', externos(), { militarId: ids.ext, desde: '2027-03-10' })).status).toBe(403);
+    expect((await doGb.pedir('GET', externos())).status).toBe(403);
     expect((await trazer('ext', '2027-03-10', null, {}, 'escalante')).status).toBe(403);
     expect((await api.pedir('escalante', 'GET', externos())).status).toBe(403);
     const v: OficialExterno = await (await trazer('ext', '2027-03-10')).json();
@@ -220,6 +228,55 @@ describe('na rodada do mês', () => {
     const visualizacao = await api.pedir('gestorGb', 'GET', `/api/visualizacao/escalas/${rodada.escalaId}/mes/2027-04`);
     expect(visualizacao.status).toBe(200);
     expect(JSON.stringify(await visualizacao.json())).toContain('EXT');
+  });
+});
+
+describe('o vínculo e o que o oficial é no mês (revisão da 6.313.2)', () => {
+  it('a presença do externo só conta os dias em que ele ainda é oficial em situação de ser escalado; sem nenhum, ele não é elegível', async () => {
+    await apagarVinculos();
+    const reserva = (await api.banco.query<{ id: string }>('select id from situacao_militar where not escalavel limit 1')).rows[0]!.id;
+    await trazer('ext', '2027-03-01');
+    // até o dia 10 ele é QOC em serviço; do dia 11 em diante está na reserva (quadro igual, situação que não deixa escalar)
+    await api.banco.query("update rastreio set ate = '2027-03-10' where militar_id = $1", [ids.ext]);
+    const naReserva = await inserir(api.banco, 'rastreio', { militar_id: ids.ext, unidade_id: gb3, jornada: 'pronto', desde: '2027-03-11', quadro_id: quadro.QOC, situacao_id: reserva });
+    expect(de(await ler('2027-03'), 'ext')!.dias).toBe(10);
+    // um vínculo só dos dias da reserva não deixa o oficial elegível
+    await apagarVinculos();
+    await trazer('ext', '2027-03-20', '2027-03-31');
+    expect(de(await ler('2027-03'), 'ext')).toBeUndefined();
+    await apagarVinculos();
+    await api.banco.query('delete from rastreio where id = $1', [naReserva]);
+    await api.banco.query("update rastreio set ate = null where militar_id = $1", [ids.ext]);
+  });
+
+  it('tirar ou encurtar o vínculo de quem participa de um mês aberto é recusado até ele sair da lista dos participantes', async () => {
+    const v: OficialExterno = await (await trazer('ext', '2027-06-01', '2027-06-30')).json();
+    expect((await marcar('2027-06', ['a', 'b', 'ext'])).status).toBe(200);
+    expect((await api.pedir('gestorGb', 'POST', rota('2027-06', '/abrir'))).status).toBe(200);
+    const frase = 'Este oficial participa da rodada de 06/2027: tire-o da lista dos participantes antes.';
+    expect(await erro(await api.pedir('gestorGb', 'DELETE', `${externos()}/${v.vinculoId}`))).toEqual([409, frase]);
+    expect(await erro(await api.pedir('gestorGb', 'PATCH', `${externos()}/${v.vinculoId}`, { desde: '2027-07-01', ate: null }))).toEqual([409, frase]);
+    // nada mudou
+    expect((await lista()).map((x) => [x.desde, x.ate])).toEqual([['2027-06-01', '2027-06-30']]);
+    // encurtar sem sair do mês é permitido
+    expect((await api.pedir('gestorGb', 'PATCH', `${externos()}/${v.vinculoId}`, { ate: '2027-06-20' })).status).toBe(200);
+    // sai da lista dos participantes (as cotas se refazem) e então o vínculo sai
+    expect((await marcar('2027-06', ['a', 'b'])).status).toBe(200);
+    expect((await api.pedir('gestorGb', 'DELETE', `${externos()}/${v.vinculoId}`)).status).toBe(204);
+    await apagarMes('2027-06');
+  });
+
+  it('o externo não pega turno num dia fora do vínculo (409); dentro do vínculo, sim', async () => {
+    await trazer('ext', '2027-07-10', '2027-07-31');
+    expect((await marcar('2027-07', ['a', 'b', 'ext'])).status).toBe(200);
+    expect((await api.pedir('gestorGb', 'POST', rota('2027-07', '/abrir'))).status).toBe(200);
+    const lancar = (dia: string, nome = 'ext') => api.pedir('gestorGb', 'POST', rota('2027-07', '/lancamentos'), { dia, letra: 'A', servico: 'saldo', militarId: ids[nome] });
+    expect(await erro(await lancar('2027-07-05'))).toEqual([409, 'Este dia está fora do período deste oficial na escala. Mude o período em "Oficiais de outras unidades".']);
+    expect((await lancar('2027-07-12')).status).toBe(200);
+    // um oficial da casa não tem período: lança em qualquer dia do mês
+    expect((await lancar('2027-07-05', 'a')).status).toBe(200);
+    await apagarMes('2027-07');
+    await apagarVinculos();
   });
 });
 

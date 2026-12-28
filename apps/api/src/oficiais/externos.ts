@@ -10,6 +10,8 @@ import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { QUADROS_DE_OFICIAL_EM_SQL } from '../escala/quadros-da-escala.ts';
+import { Recusa } from './cotas.ts';
+import { elegiveisDoMes } from './participantes.ts';
 
 const MSG_SO_OFICIAL = 'Só oficial (QOC ou QOA) entra na escala dos oficiais.';
 const MSG_SOBREPOSTO = 'Este oficial já está na escala nesse período.';
@@ -18,6 +20,9 @@ const MSG_OUTRA_DISTRIBUICAO = 'Só a escala dos oficiais (rodada de cotas) traz
 const MSG_FIM_ANTES = 'O fim do período não pode ser antes do início.';
 const MSG_SEM_VINCULO = 'Vínculo não encontrado.';
 const MSG_SEM_ESCALA = 'Escala não encontrada.';
+/** O externo só pega turno nos dias do vínculo (como o afastado não pega no dia do afastamento): o gestor muda o período para escalar fora dele. */
+export const MSG_FORA_DO_PERIODO = 'Este dia está fora do período deste oficial na escala. Mude o período em "Oficiais de outras unidades".';
+const frasePorParticipar = (mes: string) => `Este oficial participa da rodada de ${mes.slice(5)}/${mes.slice(0, 4)}: tire-o da lista dos participantes antes.`;
 
 type Ctx = Context<AmbienteApi>;
 
@@ -71,6 +76,37 @@ async function sobrepoe(c: Consulta, escalaId: string, militarId: string, desde:
     [escalaId, militarId, desde, ate, semEste],
   );
   return rows.length > 0;
+}
+
+/**
+ * O oficial é de um serviço da escala fora do período do vínculo? Só vale para quem tem vínculo nesta escala: um oficial da casa não tem período. No dia em que ele também é lotado na unidade
+ * (virou da casa), o dia vale.
+ */
+export async function foraDoPeriodoDoVinculo(c: Consulta, unidadeId: string, escalaId: string, militarId: string, dia: string): Promise<boolean> {
+  const { rows } = await c.query<{ tem: boolean; cobre: boolean; da_casa: boolean }>(
+    `select exists (select 1 from oficiais_externo where escala_id = $1 and militar_id = $2) as tem,
+            exists (select 1 from oficiais_externo where escala_id = $1 and militar_id = $2 and desde <= $3::date and (ate is null or ate >= $3::date)) as cobre,
+            exists (select 1 from rastreio r join unidade un on un.id = r.unidade_id join unidade alvo on alvo.id = $4
+                      join quadro q on q.id = r.quadro_id and q.sigla in (${QUADROS_DE_OFICIAL_EM_SQL})
+                     where r.militar_id = $2 and un.caminho <@ alvo.caminho and r.desde <= $3::date and (r.ate is null or r.ate >= $3::date)) as da_casa`,
+    [escalaId, militarId, dia, unidadeId],
+  );
+  const x = rows[0]!;
+  return x.tem && !x.cobre && !x.da_casa;
+}
+
+/**
+ * Depois de mudar ou tirar o vínculo (dentro da transação): o oficial tem cota num mês aberto e ainda não publicado em que deixou de ser elegível? Então a mudança não vale: as cotas
+ * do mês contariam com ele, escondido; quem refaz as cotas é a lista dos participantes (que ele deixa antes). Devolve a frase, ou null.
+ */
+async function recusaPorParticipar(tx: Consulta, unidadeId: string, escalaId: string, militarId: string): Promise<string | null> {
+  const { rows } = await tx.query<{ mes: string }>(
+    `select to_char(m.mes, 'YYYY-MM') as mes from oficiais_mes m join oficiais_cota ct on ct.mes_id = m.id
+      where m.escala_id = $1 and ct.militar_id = $2 and m.aberto_em is not null and m.fechada_em is null order by m.mes`,
+    [escalaId, militarId],
+  );
+  for (const { mes } of rows) if (!(await elegiveisDoMes(tx, unidadeId, mes, escalaId)).some((p) => p.militarId === militarId)) return frasePorParticipar(mes);
+  return null;
 }
 
 export function rotasOficiaisExternos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
@@ -136,8 +172,13 @@ export function rotasOficiaisExternos(dep: { banco: Banco; auth: Auth }): Hono<A
     if (ate !== null && ate < desde) return c.json({ erro: MSG_FIM_ANTES }, 400);
     if (await sobrepoe(dep.banco, a.escalaId, atual.militar_id, desde, ate, vinculoId)) return c.json({ erro: MSG_SOBREPOSTO }, 400);
     try {
-      await comUsuario(dep.banco, c.get('usuarioId'), (tx) => tx.query('update oficiais_externo set desde = $2::date, ate = $3::date, observacao = $4 where id = $1', [vinculoId, desde, ate, observacao]));
+      await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        await tx.query('update oficiais_externo set desde = $2::date, ate = $3::date, observacao = $4 where id = $1', [vinculoId, desde, ate, observacao]);
+        const recusa = await recusaPorParticipar(tx, a.unidadeId, a.escalaId, atual.militar_id);
+        if (recusa) throw new Recusa(409, recusa);
+      });
     } catch (e) {
+      if (e instanceof Recusa) return c.json({ erro: e.message }, e.status);
       return respostaDoErroDoBanco(c, e, { '23P01': MSG_SOBREPOSTO });
     }
     return c.json((await vinculosDaEscala(dep.banco, a.escalaId, hojeRecife(), vinculoId))[0]!);
@@ -147,9 +188,18 @@ export function rotasOficiaisExternos(dep: { banco: Banco; auth: Auth }): Hono<A
     const a = await daEscala(c);
     if ('resposta' in a) return a.resposta;
     const vinculoId = c.req.param('vinculoId')!;
-    const existe = Id.safeParse(vinculoId).success && (await dep.banco.query('select 1 from oficiais_externo where id = $1 and escala_id = $2', [vinculoId, a.escalaId])).rows.length > 0;
-    if (!existe) return c.json({ erro: MSG_SEM_VINCULO }, 404);
-    await comUsuario(dep.banco, c.get('usuarioId'), (tx) => tx.query('delete from oficiais_externo where id = $1', [vinculoId]));
+    const existente = Id.safeParse(vinculoId).success ? (await dep.banco.query<{ militar_id: string }>('select militar_id from oficiais_externo where id = $1 and escala_id = $2', [vinculoId, a.escalaId])).rows[0] : undefined;
+    if (!existente) return c.json({ erro: MSG_SEM_VINCULO }, 404);
+    try {
+      await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        await tx.query('delete from oficiais_externo where id = $1', [vinculoId]);
+        const recusa = await recusaPorParticipar(tx, a.unidadeId, a.escalaId, existente.militar_id);
+        if (recusa) throw new Recusa(409, recusa);
+      });
+    } catch (e) {
+      if (e instanceof Recusa) return c.json({ erro: e.message }, e.status);
+      throw e;
+    }
     return c.body(null, 204);
   });
 

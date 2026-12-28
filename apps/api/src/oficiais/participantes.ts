@@ -1,5 +1,5 @@
 // Quem pode participar da escala dos oficiais num mês (o elegível): militar dos quadros QOC e QOA (pelo período) com situação que deixa escalar e
-// rastreio na unidade (ou abaixo dela) em algum dia do mês. A presença vem do motor (`diasPresentes`). Quem participa de fato é o elegível que o
+// rastreio na unidade (ou abaixo dela) em algum dia do mês, ou o oficial de outra unidade que o gestor trouxe por vínculo (6.313.2, externos.ts). A presença vem do motor (`diasPresentes`). Quem participa de fato é o elegível que o
 // gestor marcou (`marcadosDoMes`).
 import { diasPresentes } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
@@ -91,10 +91,17 @@ export async function elegiveisDoMes(c: Consulta, unidadeId: string, mes: string
         )
       ).rows
     : [];
-  // o oficial trazido só entra se ainda é oficial em algum dia do mês (a regra única, o QOC ou o QOA)
+  // o oficial trazido só vale nos dias do vínculo em que ainda é oficial em situação de ser escalado (a regra única, o QOC ou o QOA): a presença é o vínculo cortado pelos períodos dele; sem nenhum dia, não entra
   const deFora = vinculos.length ? await rastreiosDosOficiais(c, inicio, fim, { militarIds: [...new Set(vinculos.map((v) => v.militar_id))] }) : [];
-  const trazidos = new Set(deFora.map((r) => r.militar_id));
-  const rastreios = [...dacasa, ...deFora.filter((r) => !dacasa.some((d) => d.militar_id === r.militar_id && d.desde === r.desde && d.unidade_id === r.unidade_id))].sort((a, b) => a.desde.localeCompare(b.desde));
+  const diasDoVinculo = new Map<string, { desde: string; ate: string | null }[]>();
+  for (const v of vinculos) {
+    for (const r of deFora.filter((x) => x.militar_id === v.militar_id)) {
+      const desde = v.desde > r.desde ? v.desde : r.desde;
+      const ate = v.ate === null ? r.ate : r.ate === null ? v.ate : v.ate < r.ate ? v.ate : r.ate;
+      if (ate === null || desde <= ate) diasDoVinculo.set(v.militar_id, [...(diasDoVinculo.get(v.militar_id) ?? []), { desde, ate }]);
+    }
+  }
+  const rastreios = [...dacasa, ...deFora.filter((r) => diasDoVinculo.has(r.militar_id) && !dacasa.some((d) => d.militar_id === r.militar_id && d.desde === r.desde && d.unidade_id === r.unidade_id))].sort((a, b) => a.desde.localeCompare(b.desde));
   if (rastreios.length === 0) return [];
   const ids = [...new Set(rastreios.map((r) => r.militar_id))];
   const { rows: militares } = await c.query<{ id: string; matricula: string; posto: string; posto_ordem: number; nome_guerra: string; antiguidade: number | null; voluntario_pjes: boolean }>(
@@ -108,8 +115,8 @@ export async function elegiveisDoMes(c: Consulta, unidadeId: string, mes: string
   return militares.map((m) => {
     const periodos = rastreios.filter((r) => r.militar_id === m.id);
     const afastamentos = afast.get(m.id) ?? [];
-    // a presença: os períodos de lotação na unidade e os do vínculo (só de quem ele ainda traz); um dia nos dois conta uma vez
-    const presenca = [...dacasa.filter((r) => r.militar_id === m.id), ...(trazidos.has(m.id) ? vinculos.filter((v) => v.militar_id === m.id) : [])];
+    // a presença: os períodos de lotação na unidade e os dias do vínculo em que ele é oficial escalável; um dia nos dois conta uma vez
+    const presenca = [...dacasa.filter((r) => r.militar_id === m.id), ...(diasDoVinculo.get(m.id) ?? [])];
     return {
       militarId: m.id,
       matricula: m.matricula,
