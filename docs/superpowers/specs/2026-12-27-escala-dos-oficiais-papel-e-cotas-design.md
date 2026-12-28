@@ -70,7 +70,7 @@ Decisão do usuário: uma regra só, fixa no código, como a hierarquia da CNH.
 - **Praça:** está no QBMG.
 - **Sem quadro:** continua nas escalas das praças, como hoje, com a pendência na ficha (RN-137).
 
-**Como está hoje:** a escala dos oficiais usa QOC ou QOA. As escalas das praças (`escala/quadros-da-escala.ts`, `ehOficial`) e a enquete (`enquete/quem.ts`) tratam como oficial "tudo o que não é QBMG". Passa a ser uma definição só, num lugar só, usada por todos. A RN-133 deixa de falar num "quadro marcado 'de oficiais'", que não existe.
+**Como está hoje:** a escala dos oficiais usa QOC ou QOA. As escalas das praças (`escala/quadros-da-escala.ts`, `ehOficial`) e a enquete (`enquete/quem.ts`) tratam como oficial "tudo o que não é QBMG". Passa a ser uma definição só, num lugar só, usada por todos. A marca "de oficiais" do quadro existe (coluna `quadro.oficial`, migração 0032, ligada e desligada em Configurações › "Quem vê o quê") e continua valendo só para a camada de visão; a escala e a enquete passam à regra fixa. Correção de 28/12, na 6.313.2.
 
 ### 2.6 O que se aproveita da escala comum (sem mudança)
 
