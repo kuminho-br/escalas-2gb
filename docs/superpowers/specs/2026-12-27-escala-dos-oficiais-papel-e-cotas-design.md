@@ -20,10 +20,12 @@ No cadastro da escala dos oficiais, cada serviço tem um papel:
 
 | Papel | Quantos | Hoje | O que faz na conta |
 |---|---|---|---|
-| **Serviço do saldo** | exatamente um | o Saldo | Os lugares que sobram vão para ele, rateados entre os oficiais (RN-127). |
-| **Serviço lançado antes** | um ou mais | o JES Oficiais | É lançado à mão, primeiro. Cada lançamento tira um lugar do mês, e o serviço gasta a cota ligada a ele (2.2). |
+| **Serviço do saldo** | exatamente um | o Saldo | Os lugares que sobram vão para ele, rateados entre os oficiais (RN-127). Sempre 1 oficial por turno, todos os dias. |
+| **Serviço lançado antes** | um ou mais | o JES Oficiais | Todo serviço que não é o do saldo. Vem por cota e é lançado à mão, primeiro. Cada lançamento ocupa um lugar do turno e reduz o rateio do saldo, e o serviço gasta a cota ligada a ele (2.2). |
 
 - **Estrutura** **(proposta)**: o papel é uma coluna nova no vínculo entre a escala e o serviço (`escala_servico.papel`), que só a escala com distribuição "rodada de cotas" usa. O mesmo serviço pode ter papéis diferentes em escalas diferentes. Nas outras escalas, a coluna fica vazia.
+- **Quem escolhe** (decisão do usuário, item 192 da VALIDAÇÃO): o usuário, na tela da escala dos oficiais. O código não fixa qual serviço é o do saldo.
+- **O serviço do saldo é o Saldo comum** (decisão do usuário): em turnos, o saldo dos oficiais é o mesmo Saldo do Adm. A escala dos oficiais usa o serviço comum de Saldo, sem um "Saldo oficiais" à parte. Só o JES ganha um serviço próprio, por causa da cota (2.2).
 - Nem o nome nem a ordem do serviço decidem mais nada. A troca pelo "primeiro PJES" da 6.307.1 não entra.
 
 ### 2.2 As cotas que a escala dos oficiais gasta
@@ -40,6 +42,8 @@ Como na RN-127:
 1. **Os lugares do mês:** os dias do mês vezes os turnos do serviço do saldo (hoje 2 por dia: 31 × 2 = 62).
 2. **Menos** os serviços lançados antes.
 3. **A sobra** é rateada pela presença de cada oficial: presença = dias de participação sem afastamento ÷ dias do mês. Exemplo: quem tira 15 dias de férias pega metade.
+
+**O saldo acumulado** (decisão do usuário): os débitos e créditos de cada oficial passam de mês a mês. Quem compensa é o escalante, ao escalar; o sistema só mostra os débitos e créditos. O rateio do mês não muda por causa deles.
 
 O saldo da praça é outra coisa: um número fixo por militar (hoje 6 Saldos no mês, no parâmetro "Saldos do Adm por militar"), que as exceções reduzem.
 
@@ -84,6 +88,7 @@ Hoje só a DInter/1 tem escala dos oficiais (informação do usuário, 27/12).
   - Os JES lançados pelos oficiais nesses meses passam para o JES Oficiais.
   - A cota do JES das praças não é tocada.
   - Os meses publicados antes de dezembro não mudam. Os PDFs guardados são cópias.
+- **O Saldo da escala.** A escala dos oficiais da DInter/1 passa a usar o Saldo comum. Quem planeja confere no banco se ela já está ligada a ele (as fusões da 6.301 levaram as cópias do Saldo para o CBMPE) e, se ainda estiver ligada a uma cópia, a troca pelo comum, com os lançamentos dos meses abertos.
 - **Os oficiais externos.** Não há dado a migrar: o vínculo é novo.
 - **Quem é oficial.** A regra única só muda o resultado para quem está num quadro que não é QOC, QOA nem QBMG. O levantamento lista esses militares antes de a regra entrar.
 
@@ -94,6 +99,7 @@ Hoje só a DInter/1 tem escala dos oficiais (informação do usuário, 27/12).
 - **RN-127:** "os serviços lançados antes", e não "o JES".
 - **RN-32:** a linha sobre o outro vínculo.
 - **RN-133 e RN-137:** oficial, praça e sem quadro (2.5).
+- **RN-71** (o oficial do Adm emprestado ao Pronto, 50% em dias úteis): sai. Não existe na prática (decisão do usuário, item 192 da VALIDAÇÃO).
 - **Glossário:**
   - novos: "Serviço do saldo", "Serviço lançado antes", "Oficial externo";
   - atualizado: "Cobertura" (sem mudança de sentido).
