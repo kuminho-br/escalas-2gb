@@ -39,6 +39,6 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 **Da fase 5, entrega 4** (lista no PR #82):
 - no toque, o horário do trecho (Efetivo por dia) fica aceso por baixo da janela que o mesmo toque abre (aceso no iPhone).
 
-**Regras próprias por vaga** (pendentes desde a ordem de escala, 18/11/2026, sem fase): o chefe é o mais antigo da guarnição. O graduado de dia (o mais antigo do dia) ficou feito na 6.163 (RN-139).
+**Regras próprias por vaga** (pendentes desde a ordem de escala, 18/11/2026, sem fase): o chefe é o mais antigo da guarnição. O graduado de dia ficou feito na 6.163 e saiu na 6.312: hoje é uma vaga comum, que o escalante preenche (RN-144).
 
 **Validação das entregas 3.3 e 4:** o selo "ativada" e a vaga vazia no Efetivo por dia (o "Falta…" saiu do texto): conferir o tom na tela, com o usuário.

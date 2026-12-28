@@ -1,19 +1,18 @@
 // Pré-escala (entrega 3.1; 6.40): a equipe do dia 1, a prévia do que entra e as alocações que a gravação criaria. Só os turnos do Pronto (sem guarnição) e o expediente do Adm.
 // O banco é traduzido para o que o motor recebe (matrícula = id do militar, equipe = nome do ciclo ALFA…DELTA pela ordem do ciclo).
 import { ehDoPapelSql, rodizioQueSeLanca, servicosDosPapeisSql } from '../cadastros/servico-do-papel.ts';
-import { avisoMaisAntigoQueOAdjunto, mesParaData, nenhumaGuarnicaoComAFuncao, SEM_FUNCAO_DO_ADJUNTO, vagaDoAdjuntoVazia, type PadraoDoMilitar, type PreviaDaPreEscala, type VagaDoPadrao } from 'contratos';
+import { mesParaData, type PadraoDoMilitar, type PreviaDaPreEscala, type VagaDoPadrao } from 'contratos';
 import { cnhParaEscala, compararAntiguidade, diaDaSemana, diasDoMes, equipeDoDia, intervaloDoTurno, mesVizinho, PRE_ESCALA, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { agoraRecife } from '../datas.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
 import { metaDoDia } from '../efetivo/meta.ts';
-import { funcaoDoAdjunto } from './funcao-do-adjunto.ts';
 import { alcancesQueCobrem, competenciasDeEscalas, noAlcance } from './alcance-de-escalas.ts';
 import { cabeMaisUm } from './alocacoes.ts';
 import { avaliarFaixa, JA_ESCALADO, porAntiguidade, type Avaliado } from './elegibilidade.ts';
 import { padroesDoMesComContexto, type ContextoDosPadroes } from './funcoes-padrao.ts';
 import { jaComecou } from './passado.ts';
-import { chaveDaFaixa, guarnicoesPorFaixa } from './leitura.ts';
+import { chaveDaFaixa } from './leitura.ts';
 import { cicloDaEquipe, equipeDoDia1, equipeJaNoMes, equipesDoCiclo, MSG_CICLO_MUDOU, type EquipeDoCiclo } from './ciclo-do-mes.ts';
 import { tamanhoDoCiclo } from './ciclo-do-pronto.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from './quadros-da-escala.ts';
@@ -22,8 +21,8 @@ export { tamanhoDoCiclo, equipesDoCiclo, equipeDoDia1, MSG_CICLO_MUDOU };
 
 /** `escalaId` nulo: o expediente do Adm, que não entra em nenhuma escala (6.40). */
 export type AlocacaoPlanejada = { militarId: string; data: string; servicoId: string; turnoId: string; guarnicaoId: string | null; funcaoId: string | null; escalaId?: null };
-/** A alocação que a pré-escala já tinha posto no turno, sem guarnição, e que recebe a vaga do adjunto de dia (6.163): a gravação só preenche a guarnição e a função. */
-export type AtualizacaoDoAdjunto = { alocacaoId: string; data: string; turnoId: string; guarnicaoId: string; funcaoId: string };
+/** A alocação que a pré-escala já tinha posto no turno, sem guarnição, e que recebe a vaga padrão do militar (6.182): a gravação só preenche a guarnição e a função. */
+export type AtualizacaoDePadrao = { alocacaoId: string; data: string; turnoId: string; guarnicaoId: string; funcaoId: string };
 /** 6.192: um acúmulo a gravar na alocação do militar no dia e turno, que está na vaga principal (`principal`) do padrão dele. */
 export type AcumuloPlanejado = { militarId: string; data: string; turnoId: string; guarnicaoId: string; funcaoId: string; principal: { guarnicaoId: string; funcaoId: string } };
 /**
@@ -82,7 +81,7 @@ export async function planejarPreEscala(
   unidadeId: string,
   /** 6.193: a hora de Recife: o turno que já começou não é mexido pela reserva */
   agora = agoraRecife(),
-): Promise<{ previa: PreviaDaPreEscala; novas: AlocacaoPlanejada[]; atualizar: AtualizacaoDoAdjunto[]; acumulos: AcumuloPlanejado[]; saem: SaidaPlanejada[]; movem: MovidaPlanejada[]; conflito: string | null }> {
+): Promise<{ previa: PreviaDaPreEscala; novas: AlocacaoPlanejada[]; atualizar: AtualizacaoDePadrao[]; acumulos: AcumuloPlanejado[]; saem: SaidaPlanejada[]; movem: MovidaPlanejada[]; conflito: string | null }> {
   const { equipes, foraDoCiclo, ativas, tamanho } = await equipesDoCiclo(c, unidadeId, mes);
   if (equipeDia1Id && !equipes.some((e) => e.id === equipeDia1Id)) throw new PreEscalaInvalida('Esta equipe não é do ciclo desta seção.');
   const detectada = await equipeDoDia1(c, unidadeId, mes);
@@ -97,13 +96,10 @@ export async function planejarPreEscala(
     entramNoTurno: 0,
     entramNoExpediente: 0,
     removidosQueNaoVoltam: 0,
-    adjuntos: 0,
-    funcaoDoAdjunto: null,
     naFuncaoPadrao: 0,
     acumulos: 0,
     semFuncao: { total: 0, semPadrao: 0 },
     naoCouberam: [],
-    adjuntoTrocado: [],
     avisos: [],
   };
   // o ciclo e as equipes desencontrados só avisam: o escalante não é bloqueado
@@ -162,30 +158,19 @@ export async function planejarPreEscala(
     ).rows.map((r) => `${r.militar_id}|${r.data}|${r.turno_id}`),
   );
 
-  // 6.163 (RN-139): a vaga do adjunto de dia em cada turno do Pronto, lida uma vez para o mês
-  const adjunto = await vagasDoAdjunto(c, escalaId, mes, unidadeId, turnosDoPronto);
-  previa.funcaoDoAdjunto = adjunto?.funcao ?? null;
-  if (!adjunto) previa.avisos.push(SEM_FUNCAO_DO_ADJUNTO);
-  else if (!adjunto.porTurno.size) previa.avisos.push(nenhumaGuarnicaoComAFuncao(adjunto.funcao));
-  /** por dia, o adjunto que a pré-escala põe em cada turno (na ordem dos turnos) */
-  const adjuntosDoDia = new Map<string, CandidatoAoAdjunto[]>();
-  /** por dia, quem concorreu à vaga (posto agora ou já posto pela pré-escala): não é "o já escalado mais antigo" */
-  const concorreram = new Map<string, Set<string>>();
-  const diasComAVagaVazia = new Set<string>();
-  const atualizar: AtualizacaoDoAdjunto[] = [];
-
+  const atualizar: AtualizacaoDePadrao[] = [];
   const novas: AlocacaoPlanejada[] = [];
   const acumulos: AcumuloPlanejado[] = [];
   const saem: SaidaPlanejada[] = [];
   const movem: MovidaPlanejada[] = [];
   const cicloDoDia1 = cicloDaEquipe(usada);
-  // 6.182 (RN-144): com padrões gravados ou copiados do mês anterior, cada um entra na guarnição e na função padrão; sem padrões no mês nem no anterior, tudo como antes (decisão J)
+  // 6.182 (RN-144): com padrões gravados ou copiados do mês anterior, cada um entra na guarnição e na função padrão; sem padrões no mês nem no anterior, todos entram no turno sem função (decisão J)
   const padroes = await prepararPadroes(c, escalaId, unidadeId, mes, turnosDoPronto, agora);
   for (const [i, data] of diasDoMes(mes).entries()) {
     const daEquipe = equipes.find((e) => cicloDaEquipe(e) === equipeDoDia(cicloDoDia1, i, tamanho));
     for (const t of turnosDoPronto) {
       const candidatos: Avaliado[] = [];
-      /** quem da equipe do dia não entra neste turno, e por quê (só para o adjunto padrão indisponível) */
+      /** quem da equipe do dia não entra neste turno, e por quê (a reserva que não pode cobrir diz o motivo) */
       const foraDoTurno = new Map<string, string>();
       if (daEquipe) {
         // só a própria unidade: o Pronto segue as equipes dela, e o efetivo do alcance entra pela mão do escalante (6.95)
@@ -220,34 +205,12 @@ export async function planejarPreEscala(
         movem.push(...colocados.movem);
         continue;
       }
-      // a vaga do adjunto, coberta pela guarnição e livre no dia e turno: vai ao mais antigo que cabe nela (a CNH, quando ela exige), entre os que a pré-escala põe agora e os que ela
-      // mesma já tinha posto no turno, sem guarnição; quem foi lançado à mão nunca é movido (decisão B), e com a vaga ocupada nada muda
-      const vaga = adjunto?.porTurno.get(t.turno_id);
-      let escolhido: CandidatoAoAdjunto | undefined;
-      if (vaga && !adjunto!.ocupadas.has(`${data}|${chaveDaFaixa(t.inicio, t.fim)}`)) {
-        const concorrem = [...candidatos.map(doAvaliado), ...(adjunto!.jaPostos.get(`${data}|${t.turno_id}`) ?? [])].sort(porAntiguidadeDoCandidato);
-        concorreram.set(data, new Set([...(concorreram.get(data) ?? []), ...concorrem.map((x) => x.militarId)]));
-        escolhido = concorrem.find((x) => !vaga.cnhExigida || x.cnh.includes(vaga.cnhExigida));
-        if (!escolhido) diasComAVagaVazia.add(data);
-        else {
-          adjuntosDoDia.set(data, [...(adjuntosDoDia.get(data) ?? []), escolhido]);
-          if (escolhido.alocacaoId) atualizar.push({ alocacaoId: escolhido.alocacaoId, data, turnoId: t.turno_id, guarnicaoId: vaga.guarnicaoId, funcaoId: adjunto!.funcaoId });
-        }
-      }
-      // os outros, a pré-escala só põe no turno: sem guarnição e sem função (o escalante move cada um para uma vaga, à mão)
-      for (const a of candidatos) {
-        const ehOAdjunto = !escolhido?.alocacaoId && escolhido?.militarId === a.candidato.militarId;
-        novas.push({ militarId: a.candidato.militarId, data, servicoId: t.servico_id, turnoId: t.turno_id, guarnicaoId: ehOAdjunto ? vaga!.guarnicaoId : null, funcaoId: ehOAdjunto ? adjunto!.funcaoId : null });
-      }
+      // sem funções padrão, a pré-escala só põe no turno: sem guarnição e sem função (o escalante move cada um para uma vaga, à mão)
+      for (const a of candidatos) novas.push({ militarId: a.candidato.militarId, data, servicoId: t.servico_id, turnoId: t.turno_id, guarnicaoId: null, funcaoId: null });
     }
   }
   previa.entramNoTurno = novas.length;
-  previa.adjuntos = padroes ? padroes.diasComAdjunto() : adjuntosDoDia.size;
-  if (padroes) padroes.fechar(previa, adjunto?.funcao ?? null);
-  if (adjunto) {
-    if (diasComAVagaVazia.size) previa.avisos.push(vagaDoAdjuntoVazia(diasComAVagaVazia.size, adjunto.funcao));
-    previa.avisos.push(...(await maisAntigosJaEscalados(c, unidadeId, adjunto, adjuntosDoDia, concorreram)));
-  }
+  if (padroes) padroes.fechar(previa);
   const expediente = await planejarExpediente(c, unidadeId, mes, previa);
   previa.entramNoExpediente = expediente.length;
   previa.acumulos = acumulos.length;
@@ -290,15 +253,14 @@ const ficam = (pessoas: string[]) => (pessoas.length === 1 ? 'fica' : 'ficam');
 const mesmoPadrao = (a: VagaDoPadrao | undefined | null, b: VagaDoPadrao | null) => !!a && !!b && a.guarnicaoId === b.guarnicaoId && a.funcaoId === b.funcaoId;
 
 /**
- * As funções padrão na pré-escala (6.182, RN-144), lidas uma vez para o mês. Nulo quando o mês não tem padrões gravados nem copiados do mês anterior: a pré-escala faz o que fazia (decisão J, e a regra do
- * adjunto de dia da 6.163 segue valendo). `colocar` decide um dia e turno: o adjunto padrão primeiro (ou o próximo mais antigo da equipe, se ele não está disponível) e os outros do mais antigo ao mais moderno,
- * cada um na vaga padrão se ela cabe (a faixa, a meta do dia, a vaga cheia contando quem acabou de ser posto, e a CNH); o que não cabe entra no turno sem função, e a prévia diz por quê. Quem a pré-escala já
+ * As funções padrão na pré-escala (6.182, RN-144), lidas uma vez para o mês. Nulo quando o mês não tem padrões gravados nem copiados do mês anterior: a pré-escala faz o que fazia (decisão J). `colocar` decide um dia e turno: os militares do mais antigo
+ * ao mais moderno, cada um na vaga padrão se ela cabe (a faixa, a meta do dia, a vaga cheia contando quem acabou de ser posto, e a CNH); o que não cabe entra no turno sem função, e a prévia diz por quê. Quem a pré-escala já
  * tinha posto sem função e agora cabe vira atualização; o que já está numa vaga nunca é movido.
  *
  * 6.192: depois de todas as principais do dia e turno, os acúmulos do padrão, militar por militar do mais antigo ao mais moderno, cada um na ordem gravada, com as mesmas conferências; o que não cabe deixa o
  * militar só na principal, com o aviso. Só acumula quem está na vaga principal do próprio padrão: o que a pré-escala põe agora e o que ela mesma já tinha posto (nunca o lançado ou movido à mão).
  *
- * 6.193: antes das principais dos outros (e depois do adjunto), a reserva do titular afastado no dia entra na vaga dele e sai da própria, sem acumular; o que fica sem ninguém por isso vai nos avisos da prévia.
+ * 6.193: antes das principais dos outros, a reserva do titular afastado no dia entra na vaga dele e sai da própria, sem acumular; o que fica sem ninguém por isso vai nos avisos da prévia.
  */
 async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string, mes: string, turnos: TurnoDoPronto[], agora: { dia: string; minutos: number }) {
   const ctx: ContextoDosPadroes = await padroesDoMesComContexto(c, escalaId, unidadeId, mes);
@@ -310,9 +272,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
   const funcaoDe = (p: VagaDoPadrao) => guarnicoes.get(p.guarnicaoId)?.funcoes.find((f) => f.funcaoId === p.funcaoId);
   // quem a pré-escala já ocupou em cada vaga (as alocações e os acúmulos da escala), por dia, faixa, guarnição e função
   const ocupacao = new Map<string, number>();
-  const ocupacaoDaFuncao = new Map<string, number>();
   const ocupantes = new Map<string, Ocupante[]>();
-  const ocupantesDaFuncao = new Map<string, Ocupante[]>();
   /** "data|faixa|guarnição|função|militar" de quem já está na vaga */
   const naVagaDe = new Set<string>();
   for (const r of (
@@ -330,13 +290,9 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
     ocupacao.set(chave, (ocupacao.get(chave) ?? 0) + 1);
     naVagaDe.add(`${chave}|${r.militar_id}`);
     ocupantes.set(chave, [...(ocupantes.get(chave) ?? []), { nome: r.nome, daPreEscala: r.origem === 'pre_escala' }]);
-    // a função do adjunto de dia é uma só por dia e faixa, em qualquer guarnição da unidade (RN-139): quem já a ocupa, à mão ou por acúmulo, fecha a vaga do adjunto
-    const daFuncao = `${r.data}|${chaveDaFaixa(r.inicio, r.fim)}|${r.f}`;
-    ocupacaoDaFuncao.set(daFuncao, (ocupacaoDaFuncao.get(daFuncao) ?? 0) + 1);
-    ocupantesDaFuncao.set(daFuncao, [...(ocupantesDaFuncao.get(daFuncao) ?? []), { nome: r.nome, daPreEscala: r.origem === 'pre_escala' }]);
   }
   // o que a pré-escala já tinha posto sem função (e não está afastado): entra na fila de quem pode ir para a vaga padrão
-  const jaPostos = new Map<string, CandidatoAoAdjunto[]>();
+  const jaPostos = new Map<string, CandidatoDoTurno[]>();
   for (const r of (
     await c.query<{ id: string; militar_id: string; data: string; turno_id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; motorista: boolean; cnh: string[] }>(
       `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id, m.matricula, m.nome_guerra, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, m.motorista, m.cnh
@@ -351,7 +307,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
     jaPostos.set(k, [...(jaPostos.get(k) ?? []), { militarId: r.militar_id, nome: `${r.posto} ${r.nome_guerra}`, mat: r.matricula, posto: r.posto, postoOrdem: r.posto_ordem, antig: r.antiguidade, cnh: cnhParaEscala({ motorista: r.motorista, cnh: r.cnh }), alocacaoId: r.id }]);
   }
   // 6.192: quem a pré-escala já tinha posto na vaga principal do próprio padrão (e não está afastado), por dia e turno: recebe o acúmulo que faltar
-  const naPrincipal = new Map<string, CandidatoAoAdjunto[]>();
+  const naPrincipal = new Map<string, CandidatoDoTurno[]>();
   // os acúmulos que cada militar já tem no dia e turno (postos antes, pela pré-escala ou à mão) e os que foram tirados à mão: a pré-escala não os põe de novo
   const jaAcumula = new Set<string>();
   for (const r of (
@@ -375,16 +331,14 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
   const nomesDeFora = new Map(
     (await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [[...new Set([...ctx.invalidos.values(), ...[...ctx.acumulosDeFora.values()].flat()].map((p) => p.guarnicaoId))]])).rows.map((g) => [g.id, g.nome]),
   );
-  // os afastamentos de quem tem o padrão do adjunto: o texto da prévia diz o tipo
-  const donos = ctx.adjunto ? ctx.equipes.flatMap((e) => e.militares.filter((m) => mesmoPadrao(m.padrao, ctx.adjunto))).map((m) => m.militarId) : [];
-  // 6.193: e os dos titulares com reserva e das reservas
+  // 6.193: os afastamentos dos titulares com reserva e das reservas
   const comReserva = ctx.equipes.flatMap((e) => e.militares).flatMap((m) => (m.padrao?.reservaId ? [m.militarId, m.padrao.reservaId] : []));
-  const dosAfastamentos = [...new Set([...donos, ...comReserva])];
+  const dosAfastamentos = [...new Set(comReserva)];
   const afastamentos = dosAfastamentos.length
     ? (
-        await c.query<{ militar_id: string; tipo: string; inicio: string; fim: string }>(
-          `select f.militar_id, t.nome as tipo, to_char(f.inicio, 'YYYY-MM-DD') as inicio, to_char(f.fim, 'YYYY-MM-DD') as fim
-             from afastamento f join tipo_afastamento t on t.id = f.tipo_afastamento_id where f.militar_id = any($1::uuid[]) and f.inicio < $3::date and f.fim >= $2::date order by f.inicio, f.id`,
+        await c.query<{ militar_id: string; inicio: string; fim: string }>(
+          `select f.militar_id, to_char(f.inicio, 'YYYY-MM-DD') as inicio, to_char(f.fim, 'YYYY-MM-DD') as fim
+             from afastamento f where f.militar_id = any($1::uuid[]) and f.inicio < $3::date and f.fim >= $2::date order by f.inicio, f.id`,
           [dosAfastamentos, inicio, fim],
         )
       ).rows
@@ -408,12 +362,9 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
     const faixa = chaveDaFaixa(t.inicio, t.fim);
     for (const [g, f] of [...(a.g ? [[a.g, a.f!]] : []), ...a.acumulos.map((x) => x.split('|'))]) {
       const chave = `${data}|${faixa}|${g}|${f}`;
-      const daFuncao = `${data}|${faixa}|${f}`;
       ocupacao.set(chave, Math.max(0, (ocupacao.get(chave) ?? 0) - 1));
-      ocupacaoDaFuncao.set(daFuncao, Math.max(0, (ocupacaoDaFuncao.get(daFuncao) ?? 0) - 1));
       naVagaDe.delete(`${chave}|${a.militarId}`);
       ocupantes.set(chave, (ocupantes.get(chave) ?? []).filter((o) => o.nome !== nome));
-      ocupantesDaFuncao.set(daFuncao, (ocupantesDaFuncao.get(daFuncao) ?? []).filter((o) => o.nome !== nome));
     }
   };
   const afastadoNo = (militarId: string, data: string) => afastamentos.some((a) => a.militar_id === militarId && a.inicio <= data && a.fim >= data);
@@ -429,7 +380,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
 
   const avisos = new Map<string, AvisoDoPadrao>();
   // o aviso conta só o que a pré-escala põe agora sem função (`servico`): quem ela já tinha posto antes sem função e continua sem caber não entra de novo, e o motivo dele não vira "0 serviços"
-  const avisar = (chave: string, motivo: MotivoDoPadrao, frase: AvisoDoPadrao['frase'], data: string, x: CandidatoAoAdjunto, servico: boolean, acumulo: boolean) => {
+  const avisar = (chave: string, motivo: MotivoDoPadrao, frase: AvisoDoPadrao['frase'], data: string, x: CandidatoDoTurno, servico: boolean, acumulo: boolean) => {
     if (!servico) return;
     if (acumulo) chave = `acumulo|${chave}`;
     const a = avisos.get(chave) ?? { motivo, acumulo, frase, dias: new Set<number>(), pessoas: new Map<string, string>(), servicos: 0 };
@@ -439,7 +390,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
     avisos.set(chave, a);
   };
   const ocupadas = new Map<string, VagaOcupada>();
-  const avisarVagaOcupada = (sujeito: string, quem: Ocupante[], data: string, letra: string, x: CandidatoAoAdjunto, servico: boolean, acumulo: boolean) => {
+  const avisarVagaOcupada = (sujeito: string, quem: Ocupante[], data: string, letra: string, x: CandidatoDoTurno, servico: boolean, acumulo: boolean) => {
     if (!servico) return;
     const ocupantesTexto = quem.length ? listaE(quem.map((o) => `o ${o.nome}, posto ${o.daPreEscala ? 'pela pré-escala' : 'à mão'}`)) : null;
     const chave = `${sujeito}|${letra}|${ocupantesTexto}|${x.militarId}|${acumulo}`;
@@ -448,9 +399,6 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
     a.servicos++;
     ocupadas.set(chave, a);
   };
-  const trocas: { data: string; dono: string; equipe: string; motivo: string; substituto: string }[] = [];
-  const diasComAdjunto = new Set<string>();
-  const diasComAVagaVazia = new Set<string>();
   let naFuncao = 0;
   const semFuncao = { total: 0, semPadrao: 0 };
   // 6.193: os avisos da reserva, pela frase sem os dias; cada dia guarda o fim dela (o que ficou sem ninguém; um turno que ficou vazio vale o dia) e os turnos em que foi dita (6.206)
@@ -475,7 +423,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
   const quantosNaVaga = (p: VagaDoPadrao, data: string, t: TurnoDoPronto) => ocupacao.get(`${data}|${chaveDaFaixa(t.inicio, t.fim)}|${p.guarnicaoId}|${p.funcaoId}`) ?? 0;
 
   /** A vaga (a principal ou um acúmulo) cabe neste dia e turno? Se cabe, é ocupada (para o próximo da fila contar); se não, o motivo já vai para a prévia. */
-  const conferir = async (x: CandidatoAoAdjunto, p: VagaDoPadrao, data: string, t: TurnoDoPronto, servico: boolean, acumulo = false): Promise<boolean> => {
+  const conferir = async (x: CandidatoDoTurno, p: VagaDoPadrao, data: string, t: TurnoDoPronto, servico: boolean, acumulo = false): Promise<boolean> => {
     // 6.192: o que não coube é dito como o que o militar perde: a função (entra sem) ou o acúmulo (fica sem)
     const ficaSem = (quem: string[]) => (acumulo ? `${ficam(quem)} sem o acúmulo` : `${entram(quem)} sem função`);
     const g = guarnicoes.get(p.guarnicaoId);
@@ -496,12 +444,6 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
       avisarVagaOcupada(`${f.funcao} ${doDa(g.nome)} ${g.nome}`, ocupantes.get(chave) ?? [], data, t.letra, x, servico, acumulo);
       return false;
     }
-    const daFuncao = `${data}|${faixa}|${p.funcaoId}`;
-    if (ctx.adjunto && p.funcaoId === ctx.adjunto.funcaoId && (ocupacaoDaFuncao.get(daFuncao) ?? 0) > 0) {
-      // o adjunto de dia é um só por dia e faixa, em qualquer guarnição: quem ocupa pode estar em outra
-      avisarVagaOcupada(f.funcao, ocupantesDaFuncao.get(daFuncao) ?? [], data, t.letra, x, servico, acumulo);
-      return false;
-    }
     if (f.cnhExigida && !x.cnh.includes(f.cnhExigida)) {
       const tem = ctx.equipes.flatMap((e) => e.militares).find((m) => m.militarId === x.militarId)?.cnh ?? [];
       avisar(`cnh|${x.militarId}|${p.guarnicaoId}|${p.funcaoId}`, 'cnh', () => `Sem a CNH. ${x.nome} ${acumulo ? 'acumularia como' : 'está como'} ${f.funcao} ${doDa(g.nome)} ${g.nome}, que pede CNH ${f.cnhExigida}, e no cadastro ${tem.length ? `tem ${tem.join(', ')}` : 'não tem CNH'}.`, data, x, servico, acumulo);
@@ -510,15 +452,13 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
     const posto: Ocupante = { nome: x.nome, daPreEscala: true };
     ocupacao.set(chave, (ocupacao.get(chave) ?? 0) + 1);
     ocupantes.set(chave, [...(ocupantes.get(chave) ?? []), posto]);
-    ocupacaoDaFuncao.set(daFuncao, (ocupacaoDaFuncao.get(daFuncao) ?? 0) + 1);
-    ocupantesDaFuncao.set(daFuncao, [...(ocupantesDaFuncao.get(daFuncao) ?? []), posto]);
     return true;
   };
 
   return {
-    async colocar(data: string, t: TurnoDoPronto, equipeId: string | null, candidatos: CandidatoAoAdjunto[], foraDoTurno: Map<string, string>) {
+    async colocar(data: string, t: TurnoDoPronto, equipeId: string | null, candidatos: CandidatoDoTurno[], foraDoTurno: Map<string, string>) {
       const novas: { militarId: string; guarnicaoId: string | null; funcaoId: string | null }[] = [];
-      const atualizar: AtualizacaoDoAdjunto[] = [];
+      const atualizar: AtualizacaoDePadrao[] = [];
       /** as vagas "guarnição|função" que existem neste turno, das que a reserva pode deixar vazias */
       const existentes = new Set<string>();
       const equipeHoje = ctx.equipes.find((e) => e.equipeId === equipeId)?.militares ?? [];
@@ -540,32 +480,14 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         cobertos.add(titular.militarId);
         avisarReserva(`${nomeDe(p.reservaId)} cobre ${nomeDe(titular.militarId)}, que não está mais afastado; troque à mão se quiser`, data, t.letra);
       }
-      const adj = ctx.adjunto;
-      // o adjunto: quem tem o padrão do adjunto de dia e está disponível; senão, o próximo mais antigo da equipe, com a CNH da vaga, só nos dias dele (a vaga padrão de quem assumiu fica sem ele)
-      let adjunto: CandidatoAoAdjunto | undefined = adj ? fila.find((x) => mesmoPadrao(padraoDe.get(x.militarId), adj)) : undefined;
-      if (adj && !adjunto) {
-        const dono = ctx.equipes.find((e) => e.equipeId === equipeId)?.militares.find((m) => mesmoPadrao(m.padrao, adj));
-        const fAdj = funcaoDe(adj);
-        const vagaLivre = fAdj && cabeMaisUm(ocupacao.get(`${data}|${chaveDaFaixa(t.inicio, t.fim)}|${adj.guarnicaoId}|${adj.funcaoId}`) ?? 0, fAdj.maximo) && (ocupacaoDaFuncao.get(`${data}|${chaveDaFaixa(t.inicio, t.fim)}|${adj.funcaoId}`) ?? 0) === 0;
-        if (dono && vagaLivre) {
-          const substituto = fila.find((x) => x.militarId !== dono.militarId && !cobertos.has(x.militarId) && (!fAdj.cnhExigida || x.cnh.includes(fAdj.cnhExigida)));
-          if (substituto) {
-            adjunto = substituto;
-            const tipo = afastamentos.find((a) => a.militar_id === dono.militarId && a.inicio <= data && a.fim >= data)?.tipo;
-            const equipe = ctx.equipes.find((e) => e.equipeId === equipeId)!.nome;
-            trocas.push({ data, dono: `${dono.posto} ${dono.nomeGuerra}`, equipe, motivo: tipo ? `está afastado (${tipo})` : `não está disponível (${foraDoTurno.get(dono.militarId) ?? 'sem serviço neste turno'})`, substituto: substituto.nome });
-          } else diasComAVagaVazia.add(data);
-        }
-      }
       // 6.192: quem fica na vaga principal do próprio padrão neste turno; `novo` é o que ainda não está nela (o aviso do acúmulo que não cabe só sai para ele)
-      const acumulam: { x: CandidatoAoAdjunto; novo: boolean }[] = (naPrincipal.get(`${data}|${t.turno_id}`) ?? []).map((x) => ({ x, novo: false }));
+      const acumulam: { x: CandidatoDoTurno; novo: boolean }[] = (naPrincipal.get(`${data}|${t.turno_id}`) ?? []).map((x) => ({ x, novo: false }));
       /** Grava o que a conferência decidiu: na vaga (`p`) ou, se não coube, no turno sem função. `daPropria` é a vaga principal do padrão dele, a única que acumula. */
-      const registrar = (x: CandidatoAoAdjunto, p: VagaDoPadrao | undefined, cabe: boolean, daPropria: boolean) => {
+      const registrar = (x: CandidatoDoTurno, p: VagaDoPadrao | undefined, cabe: boolean, daPropria: boolean) => {
         const novo = !x.alocacaoId;
         if (cabe && p) {
           if (daPropria) acumulam.push({ x, novo: true });
           naFuncao++;
-          if (x === adjunto) diasComAdjunto.add(data);
           if (novo) novas.push({ militarId: x.militarId, guarnicaoId: p.guarnicaoId, funcaoId: p.funcaoId });
           else atualizar.push({ alocacaoId: x.alocacaoId!, data, turnoId: t.turno_id, guarnicaoId: p.guarnicaoId, funcaoId: p.funcaoId });
         } else if (novo) {
@@ -574,12 +496,10 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
           novas.push({ militarId: x.militarId, guarnicaoId: null, funcaoId: null });
         }
       };
-      const porNaVagaDoPadrao = async (x: CandidatoAoAdjunto) => {
-        const p = x === adjunto ? adj! : padraoDe.get(x.militarId) ?? ctx.invalidos.get(x.militarId);
-        // o substituto do adjunto não está na vaga do próprio padrão: não acumula
+      const porNaVagaDoPadrao = async (x: CandidatoDoTurno) => {
+        const p = padraoDe.get(x.militarId) ?? ctx.invalidos.get(x.militarId);
         registrar(x, p, p ? await conferir(x, p, data, t, !x.alocacaoId) : false, mesmoPadrao(padraoDe.get(x.militarId), p ?? null));
       };
-      if (adjunto) await porNaVagaDoPadrao(adjunto);
 
       // 6.193: as reservas dos titulares afastados, do titular mais antigo ao mais moderno, antes das principais dos outros
       const cobrindo = new Map<string, string>();
@@ -614,9 +534,9 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         const reserva = nomeDe(reservaId);
         // a reserva que ainda não está no turno (ou está sem vaga, posta pela pré-escala, e o turno não começou)
         const x = fila.find((y) => y.militarId === reservaId && !(y.alocacaoId && comecou));
-        // ou a que a pré-escala pôs na própria vaga e pode sair dela: sem acúmulo posto à mão, e fora do adjunto
+        // ou a que a pré-escala pôs na própria vaga e pode sair dela: sem acúmulo posto à mão
         const muda = !!dela && !comecou && !mesma && dela.origem === 'pre_escala' && !dela.naPermuta && !!propria && dela.g === propria.guarnicaoId && dela.f === propria.funcaoId
-          && dela.f !== ctx.funcaoDoAdjuntoId && dela.acumulos.every((a) => propria.acumulos.some((b) => `${b.guarnicaoId}|${b.funcaoId}` === a));
+          && dela.acumulos.every((a) => propria.acumulos.some((b) => `${b.guarnicaoId}|${b.funcaoId}` === a));
         const membro = equipeHoje.find((m) => m.militarId === reservaId);
         const cnhDela = x ? x.cnh : membro ? cnhParaEscala({ motorista: membro.motorista, cnh: membro.cnh }) : [];
         const outro = cobrindo.get(reservaId);
@@ -624,7 +544,6 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         let porque: string | null = null;
         // estas valem mesmo com ela já na vaga (por um acúmulo): ninguém é tirado para deixar no lugar quem não vai estar
         if (afastadoNo(reservaId, data)) porque = `${dono} e a reserva ${reserva} afastados`;
-        else if ((x && x === adjunto) || (!!dela && dela.f === ctx.funcaoDoAdjuntoId)) porque = `${dono} afastado e a reserva ${reserva} é o adjunto de dia`;
         else if (outro) porque = `${dono} afastado e a reserva ${reserva} já cobre ${outro}`;
         else if (!jaEsta || mesma) {
           // a reserva que já tem essa função como principal não sai do lugar (nem perde os acúmulos dela): a função fica com um a menos
@@ -683,7 +602,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
       }
 
       for (const x of fila) {
-        if (x === adjunto || cobrindo.has(x.militarId)) continue;
+        if (cobrindo.has(x.militarId)) continue;
         if (!cobertos.has(x.militarId)) await porNaVagaDoPadrao(x);
         else if (!x.alocacaoId) {
           semFuncao.total++;
@@ -691,21 +610,20 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         }
       }
       for (const avisar of depois) avisar();
-      // 6.192: os acúmulos, só depois de todas as principais; a vaga do adjunto de dia não recebe acúmulo de ninguém
+      // 6.192: os acúmulos, só depois de todas as principais
       const acumulos: AcumuloPlanejado[] = [];
       for (const { x, novo } of acumulam.sort((a, b) => porAntiguidadeDoCandidato(a.x, b.x))) {
         if (mexidos.has(x.militarId)) continue;
         const p = padraoDe.get(x.militarId)!;
         for (const a of [...p.acumulos, ...(ctx.acumulosDeFora.get(x.militarId) ?? [])]) {
-          if (a.funcaoId === ctx.funcaoDoAdjuntoId || jaAcumula.has(`${data}|${t.turno_id}|${x.militarId}|${a.guarnicaoId}|${a.funcaoId}`)) continue;
+          if (jaAcumula.has(`${data}|${t.turno_id}|${x.militarId}|${a.guarnicaoId}|${a.funcaoId}`)) continue;
           if (await conferir(x, a, data, t, novo, true)) acumulos.push({ militarId: x.militarId, data, turnoId: t.turno_id, guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId, principal: { guarnicaoId: p.guarnicaoId, funcaoId: p.funcaoId } });
         }
       }
       return { novas, atualizar, acumulos, saem, movem };
     },
-    diasComAdjunto: () => diasComAdjunto.size,
-    /** Escreve na prévia o que o mês deu: as contas, os motivos do que não coube e o adjunto trocado. */
-    fechar(previa: PreviaDaPreEscala, funcaoDoAdjunto: string | null) {
+    /** Escreve na prévia o que o mês deu: as contas e os motivos do que não coube. */
+    fechar(previa: PreviaDaPreEscala) {
       previa.naFuncaoPadrao = naFuncao;
       // 6.193: um aviso por frase, com os dias juntos. 6.206: no dia em que outro aviso vale só em outros turnos, cada um diz o seu, para não parecerem repetidos
       const doDia = new Map<number, Set<string>[]>();
@@ -749,124 +667,19 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
       const ordemDosMotivos: MotivoDoPadrao[] = ['sem_o_turno', 'inativa_no_dia', 'vaga_ocupada', 'cnh'];
       // os de quem entra sem função primeiro, e depois os de quem fica sem o acúmulo (6.192)
       previa.naoCouberam = [...doMotivo, ...daVaga].sort((x, y) => Number(!!x.acumulo) - Number(!!y.acumulo) || ordemDosMotivos.indexOf(x.motivo) - ordemDosMotivos.indexOf(y.motivo));
-      // um texto por trecho (o mesmo dono substituído pelo mesmo militar pelo mesmo motivo), com os dias dele: seguidos se juntam, e os soltos se listam
-      const trechos: { dono: string; equipe: string; motivo: string; substituto: string; dias: number[] }[] = [];
-      for (const t of trocas) {
-        const dia = Number(t.data.slice(8, 10));
-        const ultimo = trechos.at(-1);
-        if (ultimo && ultimo.dono === t.dono && ultimo.substituto === t.substituto && ultimo.motivo === t.motivo) {
-          if (!ultimo.dias.includes(dia)) ultimo.dias.push(dia);
-        } else trechos.push({ dono: t.dono, equipe: t.equipe, motivo: t.motivo, substituto: t.substituto, dias: [dia] });
-      }
-      previa.adjuntoTrocado = trechos.map((t) => `${textoDosDias(t.dias)}: o ${t.dono}, adjunto padrão da ${t.equipe}, ${t.motivo}. O adjunto é o ${t.substituto}.`);
-      if (diasComAVagaVazia.size && funcaoDoAdjunto) previa.avisos.push(vagaDoAdjuntoVazia(diasComAVagaVazia.size, funcaoDoAdjunto));
     },
   };
 }
 
-/** Quem concorre à vaga do adjunto: o candidato que a pré-escala põe agora, ou quem ela mesma já tinha posto no turno, sem guarnição (`alocacaoId`). */
-type CandidatoAoAdjunto = { militarId: string; nome: string; mat: string; posto: string; postoOrdem: number; antig: number | null; cnh: string[]; alocacaoId?: string };
+/** Quem a pré-escala põe no turno: o candidato que ela põe agora, ou quem ela mesma já tinha posto no turno, sem guarnição (`alocacaoId`). */
+type CandidatoDoTurno = { militarId: string; nome: string; mat: string; posto: string; postoOrdem: number; antig: number | null; cnh: string[]; alocacaoId?: string };
 
-const doAvaliado = (a: Avaliado): CandidatoAoAdjunto => ({
+const doAvaliado = (a: Avaliado): CandidatoDoTurno => ({
   militarId: a.candidato.militarId, nome: `${a.candidato.posto} ${a.candidato.nomeGuerra}`, mat: a.candidato.matricula, posto: a.candidato.posto, postoOrdem: a.postoOrdem, antig: a.antig, cnh: a.cnh,
 });
 /** A ordem da pré-escala (`compararAntiguidade`, a mesma de `porAntiguidade`). */
 const comoMilitar = (x: { mat: string; posto: string; postoOrdem: number; antig: number | null }) => ({ mat: x.mat, m: { mat: x.mat, posto: x.posto, postoOrdem: x.postoOrdem, antig: x.antig } as Militar });
-const porAntiguidadeDoCandidato = (x: CandidatoAoAdjunto, y: CandidatoAoAdjunto) => compararAntiguidade(comoMilitar(x), comoMilitar(y));
-
-type VagasDoAdjunto = {
-  funcaoId: string;
-  funcao: string;
-  /** a vaga em cada turno do Pronto (pelo id do turno): a primeira guarnição da faixa, na ordem da Escala do mês, que tem a função na composição */
-  porTurno: Map<string, { guarnicaoId: string; cnhExigida: string | null }>;
-  /** "data|início|fim" das faixas do mês em que a função já tem ocupante na unidade (titular ou por acúmulo) */
-  ocupadas: Set<string>;
-  /** por dia, quem ocupa a função na unidade (o adjunto lançado à mão, ou o de antes): nunca é "o já escalado mais antigo" */
-  ocupantes: Map<string, Set<string>>;
-  /** "data|turno": quem a pré-escala já tinha posto no turno do Pronto desta escala, sem guarnição e sem função, e não está afastado no dia */
-  jaPostos: Map<string, CandidatoAoAdjunto[]>;
-};
-
-/**
- * A vaga do adjunto de dia no mês (6.163, RN-139): a função do adjunto de dia cadastrada nas Configurações da escala (da unidade ou herdada da de cima), a guarnição de cada turno do Pronto que a tem, as faixas em que ela já
- * está ocupada e quem a pré-escala já tinha posto nos turnos. Nulo quando a função não está cadastrada: ninguém é posto nela.
- */
-async function vagasDoAdjunto(c: Consulta, escalaId: string, mes: string, unidadeId: string, turnos: { turno_id: string; inicio: string; fim: string }[]): Promise<VagasDoAdjunto | null> {
-  const funcaoId = (await funcaoDoAdjunto(c, unidadeId)).funcaoAdjuntoId;
-  if (!funcaoId) return null;
-  const funcao = (await c.query<{ nome: string }>('select nome from funcao where id = $1', [funcaoId])).rows[0]?.nome ?? '';
-  const porFaixa = await guarnicoesPorFaixa(c, escalaId, mes, unidadeId);
-  const porTurno = new Map<string, { guarnicaoId: string; cnhExigida: string | null }>();
-  for (const t of turnos) {
-    for (const g of porFaixa.get(chaveDaFaixa(t.inicio, t.fim)) ?? []) {
-      const f = g.composicao.find((x) => x.funcaoId === funcaoId);
-      if (f) {
-        porTurno.set(t.turno_id, { guarnicaoId: g.guarnicaoId, cnhExigida: f.cnhExigida });
-        break;
-      }
-    }
-  }
-  const inicio = mesParaData(mes);
-  const fim = mesParaData(mesVizinho(mes, 1));
-  const ocupadas = new Set<string>();
-  const ocupantes = new Map<string, Set<string>>();
-  for (const r of (
-    await c.query<{ data: string; inicio: string; fim: string; militar_id: string }>(
-      `select to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, a.militar_id
-         from alocacao a join turno t on t.id = a.turno_id
-        where a.unidade_id = $1 and a.data >= $2::date and a.data < $3::date
-          and (a.funcao_id = $4 or exists (select 1 from alocacao_acumulo x where x.alocacao_id = a.id and x.funcao_id = $4))`,
-      [unidadeId, inicio, fim, funcaoId],
-    )
-  ).rows) {
-    ocupadas.add(`${r.data}|${chaveDaFaixa(r.inicio, r.fim)}`);
-    ocupantes.set(r.data, new Set([...(ocupantes.get(r.data) ?? []), r.militar_id]));
-  }
-  const jaPostos = new Map<string, CandidatoAoAdjunto[]>();
-  for (const r of (
-    await c.query<{ id: string; militar_id: string; data: string; turno_id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; motorista: boolean; cnh: string[] }>(
-      `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id, m.matricula, m.nome_guerra, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, m.motorista, m.cnh
-         from alocacao a join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
-        where a.escala_id = $1 and a.unidade_id = $2 and a.data >= $3::date and a.data < $4::date and a.turno_id = any($5::uuid[])
-          and a.origem = 'pre_escala' and a.guarnicao_id is null and a.funcao_id is null
-          and not exists (select 1 from afastamento f where f.militar_id = a.militar_id and f.inicio <= a.data and f.fim >= a.data)`,
-      [escalaId, unidadeId, inicio, fim, turnos.map((t) => t.turno_id)],
-    )
-  ).rows) {
-    const k = `${r.data}|${r.turno_id}`;
-    jaPostos.set(k, [...(jaPostos.get(k) ?? []), {
-      militarId: r.militar_id, nome: `${r.posto} ${r.nome_guerra}`, mat: r.matricula, posto: r.posto, postoOrdem: r.posto_ordem, antig: r.antiguidade, cnh: cnhParaEscala({ motorista: r.motorista, cnh: r.cnh }), alocacaoId: r.id,
-    }]);
-  }
-  return { funcaoId, funcao, porTurno, ocupadas, ocupantes, jaPostos };
-}
-
-/**
- * O aviso da prévia (6.163, decisão B): no dia em que a pré-escala põe o adjunto, quem já estava escalado (em qualquer serviço menos o expediente) e é mais antigo que o adjunto de um turno não é
- * movido, e a prévia diz quem, uma vez por dia (contra o adjunto do primeiro turno de que ele é mais antigo). Não contam: os oficiais (QOC e QOA), o afastado no dia, quem é adjunto no dia
- * (posto agora ou ocupando a função) e quem concorreu à vaga. A ordem é a da pré-escala; a mesma frase não se repete.
- */
-async function maisAntigosJaEscalados(c: Consulta, unidadeId: string, adjunto: VagasDoAdjunto, adjuntosDoDia: Map<string, CandidatoAoAdjunto[]>, concorreram: Map<string, Set<string>>): Promise<string[]> {
-  if (!adjuntosDoDia.size) return [];
-  const { rows } = await c.query<{ data: string; militar_id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null }>(
-    `select distinct to_char(a.data, 'YYYY-MM-DD') as data, m.id as militar_id, m.matricula, m.nome_guerra, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade
-       from alocacao a join servico s on s.id = a.servico_id join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
-      where a.unidade_id = $1 and a.data = any($2::date[]) and not ${ehDoPapelSql('administrativo', 's.id', 'a.unidade_id')}
-        and not exists (select 1 from afastamento f where f.militar_id = a.militar_id and f.inicio <= a.data and f.fim >= a.data)
-        and not exists (select 1 from rastreio r join quadro q on q.id = r.quadro_id where r.militar_id = a.militar_id and q.oficial and r.desde <= a.data and (r.ate is null or r.ate >= a.data))
-      order by data`,
-    [unidadeId, [...adjuntosDoDia.keys()]],
-  );
-  const avisos = new Set<string>();
-  for (const r of rows) {
-    const doDia = adjuntosDoDia.get(r.data)!;
-    if (doDia.some((x) => x.militarId === r.militar_id) || adjunto.ocupantes.get(r.data)?.has(r.militar_id) || concorreram.get(r.data)?.has(r.militar_id)) continue;
-    const dele = comoMilitar({ mat: r.matricula, posto: r.posto, postoOrdem: r.posto_ordem, antig: r.antiguidade });
-    const maisNovo = doDia.find((x) => compararAntiguidade(dele, comoMilitar(x)) < 0);
-    if (maisNovo) avisos.add(avisoMaisAntigoQueOAdjunto(`${r.posto} ${r.nome_guerra}, já escalado,`, adjunto.funcao, maisNovo.nome));
-  }
-  return [...avisos];
-}
+const porAntiguidadeDoCandidato = (x: CandidatoDoTurno, y: CandidatoDoTurno) => compararAntiguidade(comoMilitar(x), comoMilitar(y));
 
 /**
  * O expediente do Adm (6.40): uma alocação do serviço Expediente, sem escala, em cada dia útil, para cada militar lotado na unidade com jornada Adm no período que vale no dia

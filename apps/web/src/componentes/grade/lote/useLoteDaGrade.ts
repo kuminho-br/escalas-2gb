@@ -264,9 +264,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     marcar(chave, true);
     const versao = versoes.current.get(linha.unidadeId) ?? 0;
     try {
-      const { alocacaoId, movida, aviso } = await escalarNoLote(queryClient, atual.escalaId, linha.unidadeId, { militarId: linha.militarId, data, turnoId: turno.id, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId });
-      // quem é mais antigo que o adjunto de dia (6.163): a escalada vale, e a tela avisa em atenção
-      if (aviso) avisar({ texto: aviso, atencao: true });
+      const { alocacaoId, movida } = await escalarNoLote(queryClient, atual.escalaId, linha.unidadeId, { militarId: linha.militarId, data, turnoId: turno.id, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId });
       // quem diz se moveu é a API, na própria gravação (6.198): o mapa desta tela pode estar velho, e desfazer como "escalou" apagaria o serviço que outra pessoa pôs
       const tipo = movida ? 'moveu' : 'escalou';
       // 6.279: a cota gasta (quem só ganhou a função não gasta) e a vaga que encheu, sem ler o mapa de novo

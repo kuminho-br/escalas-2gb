@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MAXIMO_DE_ACUMULOS, mesPorExtenso, nomeDoMes, somarMeses, type PadroesDoMes } from 'contratos';
-import { ChevronDown, Info, Lightbulb, Plus, X } from 'lucide-react';
+import { ChevronDown, Info, Plus, X } from 'lucide-react';
 import { Fragment, useId, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaFuncoesPadrao, gravarFuncoesPadrao } from '@/api/escala-do-mes';
@@ -84,12 +84,10 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
 
   const trocar = (m: Militar, novo: Escolha) => setEscolhas((antes) => new Map(antes).set(m.militarId, novo));
   // "sem padrão" leva os acúmulos junto; a vaga que passa a ser a principal deixa de ser acúmulo
-  const trocarPrincipal = (m: Militar, g: string, f: string) => trocar(m, g ? { g, f, acumulos: escolha(m).acumulos.filter((a) => !(a.g === g && a.f === f)), r: f === dados.funcaoDoAdjuntoId ? '' : escolha(m).r } : SEM);
+  const trocarPrincipal = (m: Militar, g: string, f: string) => trocar(m, g ? { g, f, acumulos: escolha(m).acumulos.filter((a) => !(a.g === g && a.f === f)), r: escolha(m).r } : SEM);
   const trocarAcumulo = (m: Militar, i: number, novo: { g: string; f: string } | null) =>
     trocar(m, { ...escolha(m), acumulos: novo ? escolha(m).acumulos.map((a, j) => (j === i ? novo : a)) : escolha(m).acumulos.filter((_, j) => j !== i) });
 
-  // a função do adjunto de dia não se acumula: não é oferecida, nem a guarnição que só tem ela
-  const acumulaveis = (g: PadroesDoMes['guarnicoes'][number]) => g.funcoes.filter((f) => f.funcaoId !== dados.funcaoDoAdjuntoId);
 
   /** Por que o acúmulo não serve: "já é dele", "pede CNH D" ou "cheia, 1 de 1" (aqui contam os da equipe que a têm como principal ou acumulada). */
   const motivoDoAcumulo = (m: Militar, equipeId: string, i: number, guarnicaoId: string, f: PadroesDoMes['guarnicoes'][number]['funcoes'][number]): string | null => {
@@ -136,7 +134,7 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                 </span>
               ) : (
                 <span>
-                  <b className="font-semibold">Primeiro mês com funções padrão.</b> Todos começam sem padrão, fora o adjunto de dia sugerido em cada equipe.
+                  <b className="font-semibold">Primeiro mês com funções padrão.</b> Todos começam sem padrão.
                 </span>
               )}
             </p>
@@ -178,8 +176,7 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                       const f = funcaoEscolhida(m);
                       const quem = `${m.posto} ${m.nomeGuerra}`;
                       const faltaCnh = f && !temACnh(m, f.cnhExigida) ? f.cnhExigida : null;
-                      // 6.193: a vaga do adjunto de dia não tem reserva; e a reserva sem a CNH da vaga não a cobre
-                      const doAdjunto = !!c.g && c.f === dados.funcaoDoAdjuntoId;
+                      // 6.193: a reserva sem a CNH da vaga não a cobre
                       const reserva = e.militares.find((o) => o.militarId === c.r);
                       const reservaSemCnh = reserva && f && !temACnh(reserva, f.cnhExigida) ? f.cnhExigida : null;
                       return (
@@ -212,8 +209,6 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                               </Selecao>
                               {faltaCnh ? (
                                 <span className="text-apoio text-pendencia">Pede CNH {faltaCnh}; no cadastro {m.cnh.length ? (m.motorista ? `ele tem ${m.cnh.join(', ')}` : 'ele tem a CNH, mas não está no quadro de motoristas') : 'ele não tem CNH'}. Entra sem função até você trocar.</span>
-                              ) : m.sugestao && !mudou(m) ? (
-                                <span className="inline-flex items-center gap-1 justify-self-start rounded-full border border-linha bg-passa px-1.5 text-apoio text-apagado"><Lightbulb aria-hidden className="size-3.5" />Sugestão: o mais antigo</span>
                               ) : g && !c.f ? (
                                 <span className="text-apoio text-pendencia">Escolha a função, ou ele fica sem padrão.</span>
                               ) : m.avisoGuarnicao && (m.padrao || !c.g) ? (
@@ -223,13 +218,11 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                             {/* no celular e no tablet, a reserva vai numa linha própria, com o nome dela em cima */}
                             <div className="col-span-2 grid min-w-0 gap-1 md:col-span-1 md:col-start-2 md:row-start-2 lg:col-start-4 lg:row-start-1">
                               <span aria-hidden className="text-apoio text-apagado lg:hidden">Reserva</span>
-                              <Selecao aria-label={`Reserva de ${quem}`} value={doAdjunto ? '' : (c.r ?? '')} disabled={!c.g || !c.f || doAdjunto} onChange={(ev) => trocar(m, { ...c, r: ev.target.value })} className={cn(!c.r && 'text-apagado')}>
+                              <Selecao aria-label={`Reserva de ${quem}`} value={c.r ?? ''} disabled={!c.g || !c.f} onChange={(ev) => trocar(m, { ...c, r: ev.target.value })} className={cn(!c.r && 'text-apagado')}>
                                 <option value="">Sem reserva</option>
                                 {e.militares.filter((o) => o.militarId !== m.militarId).map((o) => <option key={o.militarId} value={o.militarId}>{o.posto} {o.nomeGuerra}</option>)}
                               </Selecao>
-                              {doAdjunto ? (
-                                <span className="text-apoio text-apagado">O adjunto sai pela antiguidade, sem reserva.</span>
-                              ) : reservaSemCnh ? (
+                              {reservaSemCnh ? (
                                 <span className="text-apoio text-pendencia">Sem a CNH {reservaSemCnh}: não cobre esta vaga.</span>
                               ) : null}
                             </div>
@@ -245,12 +238,12 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                                 <span className="col-start-1 row-start-1 self-center text-apoio text-apagado md:self-start md:justify-self-end md:pt-2">Acumula</span>
                                 <Selecao aria-label={`Guarnição do acúmulo ${i + 1} de ${quem}`} value={a.g} onChange={(ev) => trocarAcumulo(m, i, { g: ev.target.value, f: '' })} className={cn(!a.g && 'text-apagado')}>
                                   <option value="">Escolha</option>
-                                  {dados.guarnicoes.filter((x) => acumulaveis(x).length > 0).map((x) => <option key={x.guarnicaoId} value={x.guarnicaoId}>{rotuloDaGuarnicao(x)}</option>)}
+                                  {dados.guarnicoes.filter((x) => x.funcoes.length > 0).map((x) => <option key={x.guarnicaoId} value={x.guarnicaoId}>{rotuloDaGuarnicao(x)}</option>)}
                                 </Selecao>
                                 <div className="grid min-w-0 gap-1">
                                   <Selecao aria-label={`Função do acúmulo ${i + 1} de ${quem}`} value={a.f} disabled={!ga} onChange={(ev) => trocarAcumulo(m, i, { g: a.g, f: ev.target.value })} className={cn(!a.f && 'text-apagado')}>
                                     <option value="">{ga ? 'Escolha a função' : 'Sem função'}</option>
-                                    {ga && acumulaveis(ga).map((x) => {
+                                    {ga && ga.funcoes.map((x) => {
                                       const motivo = x.funcaoId === a.f ? null : motivoDoAcumulo(m, e.equipeId, i, ga.guarnicaoId, x);
                                       return <option key={x.funcaoId} value={x.funcaoId} disabled={motivo !== null}>{x.funcao}{motivo ? ` (${motivo})` : ''}</option>;
                                     })}

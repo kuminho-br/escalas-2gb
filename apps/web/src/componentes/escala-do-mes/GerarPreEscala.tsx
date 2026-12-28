@@ -85,13 +85,11 @@ export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar, a
                   </p>
                 )}
                 {p.acumulos > 0 && <p>{plural(p.acumulos, 'acúmulo', 'acúmulos')} das funções padrão.</p>}
-                {/* 6.163 (RN-139): os dias em que o mais antigo do Pronto sai na vaga do adjunto de dia, com o nome da função cadastrada; sem a função, o aviso da API já diz */}
-                {p.adjuntos > 0 && p.funcaoDoAdjunto && <p>{`${plural(p.adjuntos, 'dia', 'dias')} com o ${p.funcaoDoAdjunto.toLowerCase()}.`}</p>}
                 {p.removidosQueNaoVoltam > 0 && <p>{plural(p.removidosQueNaoVoltam, 'removido não volta', 'removidos não voltam')}.</p>}
               </div>
             )}
-            {(p.naoCouberam.length > 0 || p.adjuntoTrocado.length > 0) && (
-              <div role="status" aria-labelledby={semFuncao.length > 0 ? 'pe-motivos' : semAcumulo.length > 0 ? 'pe-acumulo' : 'pe-adjunto'} className="grid gap-2 rounded-controle bg-pendencia-fundo px-3 py-2.5 text-apoio leading-[18px]">
+            {p.naoCouberam.length > 0 && (
+              <div role="status" aria-labelledby={semFuncao.length > 0 ? 'pe-motivos' : 'pe-acumulo'} className="grid gap-2 rounded-controle bg-pendencia-fundo px-3 py-2.5 text-apoio leading-[18px]">
                 {[
                   { id: 'pe-motivos', titulo: 'Entram sem função, por estes motivos', itens: semFuncao, unidade: ['serviço', 'serviços'] as const },
                   { id: 'pe-acumulo', titulo: 'Ficam sem o acúmulo, por estes motivos', itens: semAcumulo, unidade: ['acúmulo', 'acúmulos'] as const },
@@ -103,14 +101,6 @@ export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar, a
                     </ul>
                   </Fragment>
                 ))}
-                {p.adjuntoTrocado.length > 0 && (
-                  <>
-                    <h5 id="pe-adjunto" className="text-corpo font-semibold text-pendencia">Adjunto trocado</h5>
-                    <ul className="grid gap-2">
-                      {p.adjuntoTrocado.map((t) => <ItemDoQuadro key={t} texto={t} comTitulo={false} />)}
-                    </ul>
-                  </>
-                )}
               </div>
             )}
             {previa.isPlaceholderData && <p role="status" className="text-sm text-apagado">Atualizando…</p>}
@@ -127,15 +117,15 @@ export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar, a
   );
 }
 
-/** Um item do quadro âmbar: nos motivos, a primeira frase em negrito (o título) e, depois, o resto; o trecho do adjunto trocado vai em texto simples; `contagem` diz quantos serviços (ou acúmulos) ele pega. */
-function ItemDoQuadro({ texto, contagem, comTitulo = true }: { texto: string; contagem?: string; comTitulo?: boolean }) {
-  const corte = comTitulo ? texto.indexOf('. ') : -1;
+/** Um item do quadro âmbar: a primeira frase em negrito (o título) e, depois, o resto; `contagem` diz quantos serviços (ou acúmulos) ele pega. */
+function ItemDoQuadro({ texto, contagem }: { texto: string; contagem?: string }) {
+  const corte = texto.indexOf('. ');
   const titulo = corte === -1 ? texto : texto.slice(0, corte + 1);
   const resto = corte === -1 ? '' : texto.slice(corte + 2);
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 before:mt-[7px] before:size-[5px] before:rounded-full before:bg-pendencia before:content-['']">
       <span>
-        {comTitulo ? <b className="font-semibold">{titulo}</b> : titulo}{resto && ` ${resto}`}{contagem !== undefined && ` (${contagem})`}
+        <b className="font-semibold">{titulo}</b>{resto && ` ${resto}`}{contagem !== undefined && ` (${contagem})`}
       </span>
     </li>
   );

@@ -45,7 +45,6 @@ const rotasDe = (): Record<AssuntoDaConfiguracao, Rota[]> => ({
   regras: [
     { metodo: 'POST', caminho: (s) => `/api/unidades/${s}/parametros`, corpo: { chave: 'CARGA_MENSAL_HORAS', valor: '150', vigencia: mes } },
     // 6.284: a função do adjunto de dia mora nas Configurações da escala, sob a trava de Regras (antes era do cronograma das Instruções)
-    { metodo: 'PUT', caminho: (s) => `/api/unidades/${s}/funcao-do-adjunto`, corpo: { funcaoAdjuntoId: null } },
   ],
   ajuda: [
     { metodo: 'PUT', caminho: (s) => `/api/unidades/${s}/ajuda/grade` },

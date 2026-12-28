@@ -41,8 +41,6 @@ type GravarNoLote = { manterOLote?: true };
 export type DoLote = { militarId: string };
 const doLote = (d?: DoLote): { militares?: string[]; opcoes: GravarNoLote } => (d ? { militares: [d.militarId], opcoes: { manterOLote: true } } : { opcoes: {} });
 
-/** O que o lançamento de vários deu: o aviso do adjunto de dia (6.163), se houve. */
-export type LancadoNoDia = { aviso?: string };
 /** O lançamento de vários que não passou: `falhas` quando é a lista de "nada foi lançado" (409); sem ela, só a frase do erro. */
 export type RecusadoNoDia = { erro: string; falhas?: FalhaDoDia[] };
 
@@ -51,7 +49,7 @@ export type RecusadoNoDia = { erro: string; falhas?: FalhaDoDia[] };
  * `daGrade`, ou sem Grade aberta, cai na releitura de uma linha) e as cotas, o efetivo do dia, o lote e o registro do passado voltam a ser lidos. A recusa da lista (409 com `falhas`) não mudou nada: só o painel
  * do dia é lido de novo; qualquer outra recusa lê a Grade inteira, como as de sempre (outra pessoa pode ter mexido).
  */
-export async function lancarNoDia(queryClient: QueryClient, unidadeId: string, mes: string, militarId: string, data: string, corpo: NovasAlocacoesDoDia, daGrade?: string): Promise<LancadoNoDia> {
+export async function lancarNoDia(queryClient: QueryClient, unidadeId: string, mes: string, militarId: string, data: string, corpo: NovasAlocacoesDoDia, daGrade?: string): Promise<void> {
   const chave = daGrade ? null : gradeAbertaDe(queryClient, unidadeId, mes);
   const deBaixo = chave?.[3];
   const consulta = deBaixo ? `?abaixo=1&agrupar=${deBaixo as string}` : '';
@@ -60,7 +58,6 @@ export async function lancarNoDia(queryClient: QueryClient, unidadeId: string, m
     void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
     void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
     atualizarQuemDependeDaEscala(queryClient, [militarId], chave ? { chave, linhas: r.linhas } : undefined);
-    return r.aviso ? { aviso: r.aviso } : {};
   } catch (e) {
     if (e instanceof ErroApi && e.status === 409 && Array.isArray((e.corpo as { falhas?: unknown } | undefined)?.falhas)) {
       void queryClient.invalidateQueries({ queryKey: ['cotas'] });
@@ -125,16 +122,15 @@ export async function mover(queryClient: QueryClient, d: Movimentos): Promise<vo
     reler();
   }
 }
-/** Escalar à mão: a escala do mês e, sem travar, o `aviso` de quem é mais antigo que o adjunto de dia (6.163), que a tela mostra no aviso de atenção. */
+/** Escalar à mão: a escala do mês, o id da alocação e se ela foi movida do turno para a vaga. */
 export const escalar = (queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao) =>
   gravando(queryClient, pedir<AlocacaoCriada>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d), [d.militarId]);
-/** 6.106: lançar um serviço sem escala (o painel do dia). A API devolve a alocação e, sem travar, o `aviso` do adjunto de dia (6.163.1); o que depende da escala é lido de novo, com a gravação feita ou recusada. */
-export async function lancarSemEscala(queryClient: QueryClient, unidadeId: string, d: NovaAlocacaoSemEscala): Promise<{ aviso?: string }> {
+/** 6.106: lançar um serviço sem escala (o painel do dia). O que depende da escala é lido de novo, com a gravação feita ou recusada. */
+export async function lancarSemEscala(queryClient: QueryClient, unidadeId: string, d: NovaAlocacaoSemEscala): Promise<void> {
   let deu = false;
   try {
-    const { aviso } = await pedir<AlocacaoSemEscalaCriada>('POST', `/api/unidades/${unidadeId}/alocacoes-sem-escala`, d);
+    await pedir<AlocacaoSemEscalaCriada>('POST', `/api/unidades/${unidadeId}/alocacoes-sem-escala`, d);
     deu = true;
-    return aviso ? { aviso } : {};
   } finally {
     void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
     void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
@@ -143,20 +139,18 @@ export async function lancarSemEscala(queryClient: QueryClient, unidadeId: strin
   }
 }
 /** Escalar tirando o militar do serviço que choca (ou por cima do expediente): a API faz as duas coisas numa transação só e devolve o que o "Desfazer" precisa. */
-export async function escalarResolvendoChoque(queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao): Promise<{ escala: EscalaDoMes; desfazer: AlocacaoResolvida['desfazer']; aviso?: string }> {
+export async function escalarResolvendoChoque(queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao): Promise<{ escala: EscalaDoMes; desfazer: AlocacaoResolvida['desfazer'] }> {
   let desfazer: AlocacaoResolvida['desfazer'] = { alocacaoId: '', remocaoId: null, movida: null };
-  let aviso: string | undefined;
   const escala = await gravando(
     queryClient,
-    pedir<AlocacaoResolvida>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d).then(({ desfazer: x, aviso: a, ...e }) => {
+    pedir<AlocacaoResolvida>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d).then(({ desfazer: x, ...e }) => {
       desfazer = x;
-      aviso = a;
       return e;
     }),
     // o choque é do próprio militar: o serviço de lá sai e o de cá entra, na mesma linha
     [d.militarId],
   );
-  return { escala, desfazer, ...(aviso ? { aviso } : {}) };
+  return { escala, desfazer };
 }
 /** "Desfazer" o movimento do turno para a vaga (6.40): a alocação volta ao turno sem guarnição. A API recusa (409) se a escala mudou desde então. */
 export const voltarAoTurno = (queryClient: QueryClient, alocacaoId: string, vaga: { guarnicaoId: string; funcaoId: string }, noLote?: DoLote) =>
@@ -264,7 +258,7 @@ export async function gravarPreEscala(queryClient: QueryClient, escalaId: string
   }
 }
 
-/** As funções padrão do Pronto no mês (6.182): os gravados, os do mês anterior ou só a sugestão do adjunto. Sempre busca de novo (ler não grava). */
+/** As funções padrão do Pronto no mês (6.182): os gravados ou os do mês anterior. Sempre busca de novo (ler não grava). */
 export const consultaFuncoesPadrao = (escalaId: string, unidadeId: string, mes: string) =>
   queryOptions({ queryKey: ['funcoes-padrao', escalaId, unidadeId, mes], queryFn: () => pedir<PadroesDoMes>('GET', `/api/escalas/${escalaId}/mes/${mes}/funcoes-padrao?unidade=${unidadeId}`), gcTime: 0, staleTime: 0, retry: false });
 
@@ -329,22 +323,20 @@ export const consultaRegistroDoPasado = (escalaId: string, unidadeId: string, me
  * O lote da Grade (6.84): escalar devolve também o id da alocação (o histórico do lote desfaz por ele) e se ela foi movida do turno para a vaga (6.198), o que muda o "Desfazer". A recusa (409) quase
  * sempre é a cota, o choque ou outra pessoa que mexeu antes.
  */
-export async function escalarNoLote(queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao): Promise<{ alocacaoId: string | null; movida: boolean; aviso?: string }> {
+export async function escalarNoLote(queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao): Promise<{ alocacaoId: string | null; movida: boolean }> {
   let alocacaoId: string | null = null;
   let movida = false;
-  let aviso: string | undefined;
   await gravando(
     queryClient,
-    pedir<AlocacaoCriada>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d).then(({ alocacaoId: id, movida: m, aviso: a, ...e }) => {
+    pedir<AlocacaoCriada>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d).then(({ alocacaoId: id, movida: m, ...e }) => {
       alocacaoId = id ?? null;
       movida = m;
-      aviso = a;
       return e;
     }),
     [d.militarId],
     { manterOLote: true },
   );
-  return { alocacaoId, movida, ...(aviso ? { aviso } : {}) };
+  return { alocacaoId, movida };
 }
 
 /** "Desfazer" uma escalada do lote: apaga a alocação sem a marca de remoção. A API recusa (409) se a vaga mudou, se há acúmulo ou se a origem não é manual. */
