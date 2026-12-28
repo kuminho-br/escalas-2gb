@@ -1,6 +1,6 @@
 // Pré-escala (entrega 3.1; 6.40): a equipe do dia 1, a prévia do que entra e as alocações que a gravação criaria. Só os turnos do Pronto (sem guarnição) e o expediente do Adm.
 // O banco é traduzido para o que o motor recebe (matrícula = id do militar, equipe = nome do ciclo ALFA…DELTA pela ordem do ciclo).
-import { ehDoPapelSql, servicosDosPapeisSql } from '../cadastros/servico-do-papel.ts';
+import { ehDoPapelSql, rodizioQueSeLanca, servicosDosPapeisSql } from '../cadastros/servico-do-papel.ts';
 import { avisoMaisAntigoQueOAdjunto, mesParaData, nenhumaGuarnicaoComAFuncao, SEM_FUNCAO_DO_ADJUNTO, vagaDoAdjuntoVazia, type PadraoDoMilitar, type PreviaDaPreEscala, type VagaDoPadrao } from 'contratos';
 import { cnhParaEscala, compararAntiguidade, diaDaSemana, diasDoMes, equipeDoDia, intervaloDoTurno, mesVizinho, PRE_ESCALA, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
@@ -123,10 +123,10 @@ export async function planejarPreEscala(
     return { previa, novas: [], atualizar: [], acumulos: [], saem: [], movem: [], conflito };
   }
 
-  // o Pronto da escala: o serviço ordinário que cumpre o papel do rodízio na unidade (6.307.1: o papel, e não o nome) e os turnos A e B dele
+  // o Pronto da escala: o serviço ordinário que cumpre o papel do rodízio na unidade (6.307.1: o papel, e não o nome), o que se LANÇA (6.310: o da unidade mais próxima, na adaptação que vale no mês; o de cima, que a unidade deixou de usar, não recebe equipe), e os turnos A e B dele
   const turnosDoPronto = (
     await c.query<{ servico_id: string; nome: string; turno_id: string; letra: string; inicio: string; fim: string; rodizio: boolean }>(
-      `select s.id as servico_id, s.nome, t.id as turno_id, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, ${ehDoPapelSql('rodizio', 's.id', '$3')} as rodizio
+      `select s.id as servico_id, s.nome, t.id as turno_id, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, ${rodizioQueSeLanca('s.id', '$3', '$4')} as rodizio
          from servicos_da_escala($1, $3, $4::date) es join servico s on s.id = es.servico_id join turno t on t.servico_id = s.id
         where s.tipo = 'ordinario' and t.letra = any($2) order by t.letra`,
       [escalaId, PRE_ESCALA.TURNOS, unidadeId, mesParaData(mes)],

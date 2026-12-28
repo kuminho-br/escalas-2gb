@@ -143,3 +143,24 @@ describe('o serviço renomeado depois da migração: tudo continua igual, porque
     expect(await descanso(sb2)).toEqual(['Pronto', 'Saldo Adm']);
   });
 });
+
+// 6.310: o Operacional troca na aba Equipes (a rota), e a cota de saldo passa a contar também pelo serviço novo, e nada gravado se move.
+describe('trocaOOperacional: a cota de saldo conta pelo serviço novo', () => {
+  it('na 2ª SB (que herdava o Saldo do 2º GB): trocado o Operacional, a alocação no serviço novo passa a contar, e nada gravado se move', async () => {
+    const contar = async () => [...(await cotasDeSaldo(api.banco, sb2, [militar.ADM1!, militar.ADM2!], mes)).entries()].map(([id, v]) => `${id === militar.ADM1 ? 'ADM1' : 'ADM2'}:${v.feitos}`).sort();
+    const antes = await contar();
+    // a cota de saldo conta em qualquer unidade, cada Saldo pelo Operacional da unidade da alocação: o ADM1 tem três (a cópia da 1ª SB, o do 2º GB lançado na 1ª SB e o lançado na 2ª SB) e o ADM2, um
+    expect(antes).toEqual(['ADM1:3', 'ADM2:1']);
+    s.saldoNovo = await servico(sb2, 'Saldo Reforçado', '08:00', '20:00', { tira_do_expediente: true });
+    await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 3)', [escala.sb2, s.saldoNovo.id]);
+    await inserir(api.banco, 'alocacao', { militar_id: militar.ADM2, escala_id: escala.sb2, unidade_id: sb2, servico_id: s.saldoNovo.id, turno_id: s.saldoNovo.turno, data: uteis[12]!, origem: 'manual' });
+    // antes da troca o serviço novo não é Operacional: não conta
+    expect(await contar()).toEqual(antes);
+    const r = await api.pedir('admin', 'PUT', `/api/unidades/${sb2}/servicos-dos-papeis`, { papel: 'operacional', servicoId: s.saldoNovo.id });
+    expect(r.status).toBe(200);
+    // o serviço novo passa a contar (o ADM2 ganha um); o Saldo do 2º GB segue contando, porque o papel vale também pelo serviço das unidades de cima (a escala da 2ª SB pode ligá-lo): a troca acrescenta, não tira
+    expect(await contar()).toEqual(['ADM1:3', 'ADM2:2']);
+    // nada gravado se moveu: as alocações do Saldo antigo seguem nele
+    expect((await api.banco.query('select 1 from alocacao where servico_id = $1', [s.gbSaldo!.id])).rows.length).toBeGreaterThan(0);
+  });
+});

@@ -17,7 +17,7 @@ import {
 import { normalizar, normalizarHora } from 'dominio';
 import { faixasDosTurnos } from '../cadastros/escalas-regras.ts';
 import { fraseDaEscalaDosOficiais, fraseDoPapel } from '../cadastros/protecao-do-servico.ts';
-import { PAPEIS_DO_SERVICO, type PapelDoServico } from '../cadastros/servico-do-papel.ts';
+import { papeisDosServicos } from '../cadastros/servico-do-papel.ts';
 import { gravarServicosDaEscala, gravarVinculos, mensagemServicoComAlocacao } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { candidatos, encobrir } from '../cadastros/heranca.ts';
@@ -204,11 +204,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
       await tx.query<{ id: string; nome: string; tipo: TipoServico; rotulo_impressao: string | null; sem_escala: boolean }>('select id, nome, tipo, rotulo_impressao, sem_escala from servico where unidade_id = $1', [unidadeId])
     ).rows;
     // 6.307.3: o que protege o tipo do serviço na ficha protege na planilha: o papel que ele cumpre (ou o da origem, se é adaptação) e a escala dos oficiais em que ele está
-    const papelDoServico = new Map<string, PapelDoServico>();
-    for (const r of (await tx.query<{ id: string; papel: PapelDoServico }>('select x.id, p.papel from servico x join servico_do_papel p on p.servico_id = x.id or p.servico_id = x.adapta_id where x.unidade_id = $1', [unidadeId])).rows) {
-      const antes = papelDoServico.get(r.id);
-      if (!antes || PAPEIS_DO_SERVICO.indexOf(r.papel) < PAPEIS_DO_SERVICO.indexOf(antes)) papelDoServico.set(r.id, r.papel);
-    }
+    const papelDoServico = new Map([...(await papeisDosServicos(tx, servicosSistema.map((x) => x.id)))].filter(([, p]) => p.length).map(([id, p]) => [id, p[0]!] as const));
     const escalaDosOficiais = new Map(
       (await tx.query<{ servico_id: string; nome: string }>(
         "select distinct on (es.servico_id) es.servico_id, e.nome from escala_servico es join escala e on e.id = es.escala_id join servico x on x.id = es.servico_id where x.unidade_id = $1 and e.distribuicao = 'rodada_de_cotas' order by es.servico_id, e.nome",

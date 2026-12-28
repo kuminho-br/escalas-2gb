@@ -1,7 +1,7 @@
 // As funções padrão do Pronto (6.182): a guarnição e a função em que a pré-escala põe cada militar do Pronto nos turnos A e B, por escala, unidade e mês. "Sem padrão" é a ausência de linha. A janela
 // "Funções padrão" lê (`padroesDoMes`) e grava (`gravarPadroes`) o mês inteiro. Mês nunca salvo copia o último mês salvo (a marca de `funcao_padrao_mes`, mesmo vazio); sem ele, só a sugestão do adjunto de dia (RN-144).
 import { mesParaData, somarMeses, type NovosPadroes, type PadraoDoMilitar, type PadroesDoMes, type VagaDoPadrao } from 'contratos';
-import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
+import { rodizioQueSeLanca } from '../cadastros/servico-do-papel.ts';
 import { cnhParaEscala, compararAntiguidade, diasDoMes, motivoDaCnh, PRE_ESCALA, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { funcaoDoAdjunto } from './funcao-do-adjunto.ts';
@@ -31,8 +31,8 @@ type MilitarDoPronto = { militarId: string; equipeId: string; posto: string; pos
 export async function guarnicoesDoPronto(c: Consulta, escalaId: string, unidadeId: string, mes: string): Promise<Guarnicao[]> {
   const turnos = (
     await c.query<{ nome: string; letra: 'A' | 'B'; inicio: string; fim: string; rodizio: boolean }>(
-      // 6.307.1: o Pronto é o serviço do papel do rodízio na unidade, e não o de nome "Pronto"
-      `select s.nome, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, ${ehDoPapelSql('rodizio', 's.id', '$3')} as rodizio
+      // 6.307.1: o Pronto é o serviço do papel do rodízio na unidade, e não o de nome "Pronto" (6.310: o que se lança, e não também o de cima que a unidade deixou de usar)
+      `select s.nome, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, ${rodizioQueSeLanca('s.id', '$3', '$4')} as rodizio
          from servicos_da_escala($1, $3, $4::date) es join servico s on s.id = es.servico_id join turno t on t.servico_id = s.id
         where s.tipo = 'ordinario' and t.letra = any($2) order by t.letra`,
       [escalaId, PRE_ESCALA.TURNOS, unidadeId, mesParaData(mes)],
