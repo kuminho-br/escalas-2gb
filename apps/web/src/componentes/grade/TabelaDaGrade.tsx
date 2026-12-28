@@ -1,11 +1,12 @@
 import { artigoDaSigla, mesPorExtenso, type GradeDoMes, type GrupoDaGrade, type LinhaDaGrade, type MarcasDeNota } from 'contratos';
 import { ChevronDown, ChevronRight, IdCard } from 'lucide-react';
-import { Fragment, useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { afastadoNoMesTodo, afastamentoDoDia } from '@/lib/afastamento-na-grade';
 import { hoje, somarDias } from '@/lib/meses';
 import { NOME_JORNADA } from '@/lib/militares';
 import type { FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { CABECALHO_PRESO, COLUNA_PRESA_ESQUERDA, useSombraDaRolagem } from '@/lib/tabela-com-rolagem';
+import { usarGradePeloTeclado } from '@/lib/usar-grade-pelo-teclado';
 import { cn } from '@/lib/utils';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
 import { dicaDaNota, FAIXA_DE_NOTA } from '@/componentes/militares/MarcaDeNota';
@@ -58,6 +59,8 @@ const FRONTEIRA_DO_CABECALHO = CABECALHO_PRESO;
 const MILITAR_ESTREITO = 'max-md:w-28 max-md:min-w-28';
 /** O fundo da faixa de cada equipe. */
 const FUNDO_DA_FAIXA = 'bg-grade-faixa';
+/** 6.314: a célula ativa da Grade (a que não é um botão: o cabeçalho "Militar", o nome sem ficha, o dia sem botão) tem o contorno forte do foco, por dentro, com o token de sempre. */
+const FOCO_DA_CELULA = 'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tinta';
 
 /** Quantos militares do grupo (as linhas que estão na tela) estão afastados no dia. */
 const contarAfastadosHoje = (g: GrupoDaGrade, dia: string) => g.linhas.filter((l) => afastamentoDoDia(l.afastamentos, dia)).length;
@@ -154,7 +157,20 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
   const temHoje = grade.dias.some((d) => d.data === diaDeHoje);
   const colunaDeHoje = useRef<HTMLTableCellElement>(null);
   const jaRolou = useRef(false);
-  const caixa = useSombraDaRolagem();
+  const sombra = useSombraDaRolagem();
+  // 6.314: a Grade pelas setas (usar-grade-pelo-teclado.ts): a caixa é de dois donos (a sombra da rolagem e o teclado)
+  const caixa = useRef<HTMLDivElement | null>(null);
+  const refDaCaixa = useCallback((el: HTMLDivElement | null) => {
+    caixa.current = el;
+    sombra(el);
+  }, [sombra]);
+  const teclado = usarGradePeloTeclado(caixa, {
+    ligado: !escolha,
+    suspenso: !!escolhida || (!!permutas && permutas.aberta !== null),
+    setasLateraisSaoDoResumo: diaMarcado !== null,
+    colunaDeEntrada: grade.dias.some((d) => d.data === diaDeHoje) ? diaDeHoje : (grade.dias[0]?.data ?? ''),
+  });
+  const linhasDaGrade = 1 + grupos.length + grupos.reduce((n, g) => n + (recolhidas.has(g.chave) ? 0 : g.linhas.length), 0);
   // a espiada das notas (6.249): o cartão que abre ao parar o mouse no nome de quem tem a faixa (só no computador)
   const espiada = useEspiadaDasNotas({
     hoje: diaDeHoje,
@@ -180,12 +196,12 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
     // a tabela rola nas duas direções dentro da própria caixa: assim o cabeçalho dos dias e a coluna "Militar" grudam nela (com
     // `overflow-x-auto` e a página rolando na vertical, o cabeçalho não tinha onde grudar). Vale também no celular. O `scroll-p*` deixa folga
     // para as partes presas (cabeçalho, coluna Militar e, a partir de 1440px, as duas colunas finais): a célula que rola à vista não para debaixo delas.
-    <div ref={caixa} data-rolagem="grade" onMouseMove={marcasDeNota ? espiada.aoMover : undefined} onMouseLeave={marcasDeNota ? espiada.aoSair : undefined} onScroll={marcasDeNota ? espiada.aoEncerrar : undefined} onClickCapture={marcasDeNota ? espiada.aoEncerrar : undefined} className={cn(cheia ? 'max-h-[calc(100dvh-8rem)]' : 'max-h-[calc(100dvh-13rem)]', 'scroll-pt-16 scroll-pl-52 overflow-auto', !semColunasFinais && 'min-[1440px]:scroll-pr-32', cheia && 'max-md:scroll-pl-28')}>
+    <div ref={refDaCaixa} data-rolagem="grade" onKeyDown={teclado.aoTeclar} onFocus={teclado.aoFocar} onBlur={teclado.aoSairDoFoco} onMouseMove={marcasDeNota ? espiada.aoMover : undefined} onMouseLeave={marcasDeNota ? espiada.aoSair : undefined} onScroll={marcasDeNota ? espiada.aoEncerrar : undefined} onClickCapture={marcasDeNota ? espiada.aoEncerrar : undefined} className={cn(cheia ? 'max-h-[calc(100dvh-8rem)]' : 'max-h-[calc(100dvh-13rem)]', 'scroll-pt-16 scroll-pl-52 overflow-auto', !semColunasFinais && 'min-[1440px]:scroll-pr-32', cheia && 'max-md:scroll-pl-28')}>
       {espiada.cartao}
-      <table aria-label={`Grade geral de ${mesPorExtenso(grade.mes)}`} className="w-full border-separate border-spacing-0 font-cond">
+      <table role="grid" aria-rowcount={linhasDaGrade} aria-colcount={1 + grade.dias.length + (semColunasFinais ? 0 : COLUNAS_FINAIS.length)} aria-label={`Grade geral de ${mesPorExtenso(grade.mes)}`} className="w-full border-separate border-spacing-0 font-cond">
         <thead>
-          <tr>
-            <th scope="col" className={cn('sticky top-0 left-0 z-30 min-w-[13rem] bg-superficie py-2 pr-3 pl-4 text-left text-sm font-medium text-apagado', cheia && MILITAR_ESTREITO + ' max-md:pr-1 max-md:pl-2', FRONTEIRA_DO_MILITAR, FRONTEIRA_DO_CABECALHO)}>Militar</th>
+          <tr data-gl="dias">
+            <th scope="col" data-gcelula="militar" className={cn('sticky top-0 left-0 z-30 min-w-[13rem] bg-superficie py-2 pr-3 pl-4 text-left text-sm font-medium text-apagado', FOCO_DA_CELULA, cheia && MILITAR_ESTREITO + ' max-md:pr-1 max-md:pl-2', FRONTEIRA_DO_MILITAR, FRONTEIRA_DO_CABECALHO)}>Militar</th>
             {grade.dias.map((d, i) => {
               const n = Number(d.data.slice(8));
               const fds = d.diaDaSemana === 0 || d.diaDaSemana === 6;
@@ -200,9 +216,10 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
                   data-feriado={d.feriado ? '' : undefined}
                   data-fim-de-semana={fds ? '' : undefined}
                   data-coluna={d.data}
+                  data-gcelula={aoMarcarDia ? undefined : d.data}
                   data-coluna-marcada={colunaMarcadaDe(d.data) ? '' : undefined}
                   title={d.feriado ?? undefined}
-                  className={cn('sticky top-0 z-20 min-w-12 px-px pt-2 pb-1.5 text-center text-[13px] font-medium text-apagado', 'bg-superficie', cheia && 'max-md:min-w-11', FRONTEIRA_DO_CABECALHO, colunaMarcadaDe(d.data) && FUNDO_DA_MARCA_NO_CABECALHO, ...bordasDoDia(grade, i))}
+                  className={cn(!aoMarcarDia && FOCO_DA_CELULA, 'sticky top-0 z-20 min-w-12 px-px pt-2 pb-1.5 text-center text-[13px] font-medium text-apagado', 'bg-superficie', cheia && 'max-md:min-w-11', FRONTEIRA_DO_CABECALHO, colunaMarcadaDe(d.data) && FUNDO_DA_MARCA_NO_CABECALHO, ...bordasDoDia(grade, i))}
                 >
                   {(() => {
                     const conteudo = (
@@ -214,7 +231,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
                     );
                     // o cabeçalho do dia é um botão que marca a coluna (6.89) e abre o resumo do dia (6.110)
                     return aoMarcarDia ? (
-                      <button type="button" aria-label={`Marcar o dia ${n}`} aria-haspopup="dialog" data-dia-do-resumo={d.data} aria-pressed={diaMarcado === d.data} onClick={() => aoMarcarDia(d.data)} className="block w-full cursor-pointer rounded px-px py-0.5 outline-none hover:bg-realce/[0.06] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tinta">
+                      <button type="button" aria-label={`Marcar o dia ${n}`} aria-description={`${NOME_DO_DIA[d.diaDaSemana]}${d.feriado ? `, feriado: ${d.feriado}` : ''}`} data-gcelula={d.data} aria-haspopup="dialog" data-dia-do-resumo={d.data} aria-pressed={diaMarcado === d.data} onClick={() => aoMarcarDia(d.data)} className="block w-full cursor-pointer rounded px-px py-0.5 outline-none hover:bg-realce/[0.06] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tinta">
                         {conteudo}
                       </button>
                     ) : linkDoDia ? (
@@ -235,12 +252,12 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
         <tbody>
           {grupos.map((g) => (
             <Fragment key={g.chave}>
-              <tr data-grupo={g.chave}>
+              <tr data-grupo={g.chave} data-gl={`grupo:${g.chave}`}>
                 {/* é uma célula comum, e não um cabeçalho de linha: o nome da equipe não é o nome de um militar. A faixa tem as mesmas colunas presas das linhas (a do militar e, a partir de 1440 px, PJES e Diárias): assim as fronteiras da rolagem a atravessam, contínuas */}
                 <td className={cn('sticky left-0 z-10 min-w-[13rem] py-1.5 pr-3 pl-4 text-left', cheia && MILITAR_ESTREITO + ' max-md:pr-1 max-md:pl-2', FUNDO_DA_FAIXA, FRONTEIRA_DO_MILITAR)}>
                   <span data-nome-do-grupo className="flex items-center gap-2 whitespace-nowrap">
                     <span aria-hidden className="h-4 w-[3px] rounded-full bg-vinho-texto" />
-                    <button type="button" aria-expanded={!recolhidas.has(g.chave)} aria-label={`${recolhidas.has(g.chave) ? 'Mostrar' : 'Recolher'} ${nomeDoGrupo(g)}`} onClick={() => aoAlternar(g.chave)} className="inline-flex items-center gap-1 rounded text-left hover:underline focus-visible:outline-2">
+                    <button type="button" data-gcelula="militar" aria-expanded={!recolhidas.has(g.chave)} aria-label={`${recolhidas.has(g.chave) ? 'Mostrar' : 'Recolher'} ${nomeDoGrupo(g)}`} onClick={() => aoAlternar(g.chave)} className="inline-flex items-center gap-1 rounded text-left hover:underline focus-visible:outline-2">
                       {recolhidas.has(g.chave) ? <ChevronRight className="size-4" aria-hidden /> : <ChevronDown className="size-4" aria-hidden />}
                       <strong className="text-[15px] font-bold text-tinta">{nomeDoGrupo(g)}</strong>
                     </button>
@@ -272,8 +289,8 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
                 const marca = marcaDeMotorista(l);
                 const comMarca = marca !== null;
                 return (
-                <tr key={`${l.unidadeId}|${l.militarId}`} data-militar={l.militarId} data-unidade={l.unidadeId} data-linha-marcada={linhaMarcada ? '' : undefined} className={cn('group', linhaMarcada ? 'bg-vinho-texto/[0.06]' : 'hover:bg-realce/[0.03]')}>
-                  <th scope="row" data-afastado-o-mes-todo={mesTodo ? '' : undefined} className={cn('sticky left-0 z-10 min-w-[13rem] border-b border-b-grade-linha p-0 text-left font-normal', cheia && MILITAR_ESTREITO, FRONTEIRA_DO_MILITAR, linhaMarcada ? FUNDO_DA_MARCA_NO_CABECALHO : 'bg-superficie group-hover:bg-grade-passa')}>
+                <tr key={`${l.unidadeId}|${l.militarId}`} data-gl={`${l.unidadeId}|${l.militarId}`} data-militar={l.militarId} data-unidade={l.unidadeId} data-linha-marcada={linhaMarcada ? '' : undefined} className={cn('group', linhaMarcada ? 'bg-vinho-texto/[0.06]' : 'hover:bg-realce/[0.03]')}>
+                  <th scope="row" data-gcelula={aoAbrirFicha ? undefined : 'militar'} data-afastado-o-mes-todo={mesTodo ? '' : undefined} className={cn('sticky left-0 z-10 min-w-[13rem] border-b border-b-grade-linha p-0 text-left font-normal', !aoAbrirFicha && FOCO_DA_CELULA, cheia && MILITAR_ESTREITO, FRONTEIRA_DO_MILITAR, linhaMarcada ? FUNDO_DA_MARCA_NO_CABECALHO : 'bg-superficie group-hover:bg-grade-passa')}>
                     {/* a célula do nome é um botão só, da borda à borda (6.70): abre a ficha do militar. Ao passar o mouse, fundo vinho suave e o ícone da ficha no canto; no teclado, contorno por dentro.
                         A matrícula fica à esquerda e a barra da cota de saldo encostada à direita; sem barra (o Pronto), a matrícula fica no mesmo lugar. A barra leva o mês como `key`: voltar a um mês que a tela ainda guarda
                         entrega as mesmas linhas com outro valor, e sem a `key` toda barra com mais saldos piscaria de uma vez (o clarão é só de quem ganhou um saldo com a tela aberta, 6.144) */}
@@ -281,6 +298,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, marcasDeNota, escolhida,
                       <button
                         type="button"
                         data-abrir-ficha
+                        data-gcelula="militar"
                         aria-label={`Abrir a ficha de ${l.posto} ${l.nomeGuerra}${marcasDeNota?.[l.militarId] ? `, nota aberta: ${dicaDaNota(marcasDeNota[l.militarId]!, diaDeHoje)}` : ''}${l.externo ? ', externo' : ''}${trazidoPor ? ` ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : ''}${marca ? `, motorista CNH ${marca.categoria}` : ''}`}
                         onClick={() => aoAbrirFicha(l.militarId)}
                         data-faixa-de-nota={marcasDeNota?.[l.militarId] ? '' : undefined}

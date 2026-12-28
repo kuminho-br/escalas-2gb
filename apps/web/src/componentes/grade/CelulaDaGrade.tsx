@@ -101,9 +101,10 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
     <Celula
       ref={raiz as never}
       {...(porQuadradinho ? { role: 'group' } : { type: 'button' as const })}
-      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (noLote?.tipo === 'travada' ? `, travada: ${noLote.motivo}` : noLote?.tipo === 'livre' ? ', livre no lote' : noLote?.tipo === 'feita' ? ', feito neste lote' : '') + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && !abrePorQuadradinho && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
+      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (noLote?.tipo === 'travada' ? `, travada: ${noLote.motivo}` : noLote?.tipo === 'livre' ? ', livre no lote' : noLote?.tipo === 'feita' ? ', feito neste lote' : noLote?.tipo === 'alvo' ? ', acesa' : noLote?.tipo === 'apagada' ? ', apagada' : '') + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && !abrePorQuadradinho && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
       title={noLote?.tipo === 'travada' ? (noLote.motivo ?? undefined) : afastado ? dicaDoAfastamento(afastado) : undefined}
       data-data={data}
+      data-gcelula={data}
       data-lote-estado={noLote?.tipo}
       data-fora-do-vinculo={foraDoVinculo ? '' : undefined}
       aria-disabled={travadaNoLote ? true : undefined}

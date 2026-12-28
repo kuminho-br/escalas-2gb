@@ -41,7 +41,7 @@ describe('o botão "Unidades subordinadas" (6.111; o nome, 6.121)', () => {
   it('só aparece em unidade com unidades abaixo', async () => {
     api({ unidades: SEM_FILHAS });
     abrir(`/grade?mes=${MES}`);
-    await screen.findByRole('table', { name: /dezembro de 2026/i });
+    await screen.findByRole('grid', { name: /dezembro de 2026/i });
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('button', { name: 'Unidades subordinadas' })).toBeNull();
   });
@@ -118,7 +118,7 @@ describe('a marca "Externo" e as linhas de externo (6.121)', () => {
   it('a linha de externo mostra a marca "Externo" junto do nome, e as outras não mostram', async () => {
     api({ grade: gradeCom(false, [{ chave: 'unidade:u-pb', nome: 'PB', linhas: [linha('ZECA', { unidadeId: 'u-pb', unidadeSigla: 'PB', externo: true, origem: 'DA · ADM' }), linha('OTTO', { unidadeId: 'u-pb', unidadeSigla: 'PB' })] }]) });
     abrir(`/grade?mes=${MES}`);
-    await screen.findByRole('table', { name: /dezembro de 2026/i });
+    await screen.findByRole('grid', { name: /dezembro de 2026/i });
     const marca = within(linhaDoMilitar('ZECA')).getByText('Externo');
     const nome = marca.closest('[data-nome-do-militar]') as HTMLElement;
     expect(nome).toHaveTextContent('ZECA');
