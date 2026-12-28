@@ -49,8 +49,8 @@ function Voluntariado() {
   // 6.256: a tela não abre ninguém sozinha: só o militar que a pessoa tocou (o do endereço) fica aberto; sem ele, "Escolha um militar na lista"
   const celular = useEhCelular();
   const aberto = militares.find((m) => m.militarId === busca.militar);
-  // só para ver: o externo (puxado de outra unidade) e a unidade de consulta
-  const soParaVer = eu.soConsulta || Boolean(aberto?.externo);
+  // só para ver: a unidade de consulta; o externo (puxado de outra unidade) segue o `podeEditar` da API, como todo militar (6.316)
+  const soParaVer = eu.soConsulta;
   // salvar no celular volta à lista no mesmo lugar: a linha do militar que estava aberto volta para o meio da tela
   const voltouDe = useRef<string | null>(null);
   useEffect(() => {
@@ -95,8 +95,7 @@ function Voluntariado() {
                   // o próprio escalante lendo o seu: os recados falam com ele (6.191)
                   proprio={aberto.matricula === eu.militar.matricula}
                   mes={mes}
-                  // o externo é só para ver, mesmo que a conta pudesse editar (6.247): o aviso do painel diz isso
-                  dados={aberto.externo ? { ...dados.data, podeEditar: false, motivoDaEdicao: `Só para ver: ${aberto.posto} ${aberto.nomeGuerra} é da unidade ${aberto.externo.origem}.` } : dados.data}
+                  dados={dados.data}
                   soLeitura={soParaVer}
                   guiaAberto={guiaAberto}
                   aoAbrirGuia={() => setGuiaAberto(true)}
