@@ -205,10 +205,11 @@ async function moverAlocacoes(tx: Consulta, escalaId: string, de: string, para: 
   const r = await tx.query(
     `update alocacao a set servico_id = $3, turno_id = tn.id
        from turno tj join turno tn on tn.servico_id = $3 and tn.letra = tj.letra
-      where a.turno_id = tj.id and a.escala_id = $1 and a.servico_id = $2 ${filtro}`,
+      where a.turno_id = tj.id and a.escala_id = $1 and a.servico_id = $2 ${filtro}
+      returning a.id`,
     [escalaId, de, para, ...parametros],
   );
-  return r.rowCount ?? 0;
+  return r.rows.length;
 }
 
 /** Grava o plano e confere. As conferências que falham voltam em `conferencias`, e quem chama desfaz tudo. */
