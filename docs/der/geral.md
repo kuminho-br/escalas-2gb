@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 141 tabelas e as 336 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 140 tabelas e as 334 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0132_servico_fixo_sai.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0133_funcao_do_adjunto_sai.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -53,7 +53,6 @@ erDiagram
     feriado
     ferramenta_teste
     funcao
-    funcao_do_adjunto
     funcao_militar
     funcao_padrao
     funcao_padrao_acumulo
@@ -253,8 +252,6 @@ erDiagram
     ese_item |o--o{ ese_item : "pai_id"
     unidade ||--o{ feriado : "unidade_id"
     unidade ||--o{ funcao : "unidade_id"
-    funcao ||--o{ funcao_do_adjunto : "funcao_id"
-    unidade ||--o{ funcao_do_adjunto : "unidade_id"
     escala ||--o{ funcao_padrao : "escala_id"
     funcao ||--o{ funcao_padrao : "funcao_id"
     guarnicao ||--o{ funcao_padrao : "guarnicao_id"
