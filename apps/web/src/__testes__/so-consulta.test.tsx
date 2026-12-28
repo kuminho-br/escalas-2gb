@@ -196,7 +196,7 @@ describe('as cinco telas numa unidade só de consulta', () => {
     expect(await screen.findByText(FAIXA_DE_CONSULTA)).toBeInTheDocument();
     await screen.findByRole('table', { name: /Grade geral/ });
     const painel = await screen.findByRole('complementary', { name: 'Dia de SD CABO' });
-    expect(await within(painel).findByRole('listitem', { name: 'Pronto A, 08h–20h' })).toBeInTheDocument();
+    expect(await within(painel).findByRole('listitem', { name: 'Pronto A, 8h às 20h' })).toBeInTheDocument();
     expect(within(painel).getByText('ABT, Motorista', { exact: false })).toBeInTheDocument();
     semBotaoDeAlterar();
     expect(screen.queryByText(/Ele não volta para este turno/)).toBeNull();

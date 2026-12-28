@@ -43,7 +43,7 @@ describe('os turnos separados por faixas (6.125, escolha 4C)', () => {
     render(<DiaDaEscalaVista dia={dia([faixa('08:00', '20:00', 'A', [card('1')], [{ remocaoId: 'r1', militarId: 'm1', nomeGuerra: 'ALVES', servico: 'Pronto' }])])} soVazias={false} aoDesfazer={() => {}} />);
     const cab = cabecalhos()[0]!;
     expect(cab).toHaveClass('font-cond', 'text-sm', 'font-semibold', 'flex', 'flex-wrap', 'items-center', 'gap-x-2', 'gap-y-1');
-    expect(within(cab).getByText('08h–20h')).toBeInTheDocument();
+    expect(within(cab).getByText('8h às 20h')).toBeInTheDocument();
     expect(within(cab).getByText('A')).toHaveClass('font-normal', 'text-apagado');
     expect(within(cab).getByText('Pronto').closest('[data-etiqueta]')).not.toBeNull();
     expect(within(cab).getByRole('button', { name: '1 removido' })).toBeInTheDocument();

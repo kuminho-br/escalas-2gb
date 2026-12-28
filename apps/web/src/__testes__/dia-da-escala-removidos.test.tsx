@@ -62,12 +62,12 @@ describe('os removidos no cabeçalho do turno (6.125, escolha 3B)', () => {
     const botao = screen.getByRole('button', { name: '2 removidos' });
     await userEvent.click(botao);
     expect(botao).toHaveAttribute('aria-expanded', 'true');
-    const lista = await screen.findByRole('dialog', { name: 'Removidos das 08h–20h' });
+    const lista = await screen.findByRole('dialog', { name: 'Removidos das 8h às 20h' });
     // por cima da tela: fora do dia, na sobreposição, com a sombra de "por cima" e acima dos cartões
     expect(screen.getByRole('region', { name: 'Dia 1' }).contains(lista)).toBe(false);
     expect(lista).toHaveClass('z-50', 'shadow-por-cima', 'rounded-controle', 'border-linha', 'bg-superficie');
     expect(lista).toHaveClass('min-w-55', 'max-w-70');
-    expect(within(lista).getByText('Removidos das 08h–20h')).toHaveClass('font-cond', 'font-semibold');
+    expect(within(lista).getByText('Removidos das 8h às 20h')).toHaveClass('font-cond', 'font-semibold');
     expect(within(lista).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['ALVESPermitir de novo', 'CAMPOSPermitir de novo']);
     expect(within(lista).getByRole('button', { name: 'Permitir de novo ALVES neste turno' })).toHaveAttribute('title', 'Tira a marca de remoção: a pré-escala poderá escalar este militar neste turno de novo. Ele não volta para a vaga agora.');
     expect(within(lista).getByText('Quem foi tirado deste turno não volta quando a pré-escala é gerada de novo.')).toBeInTheDocument();
@@ -96,9 +96,9 @@ describe('os removidos no cabeçalho do turno (6.125, escolha 3B)', () => {
     const duas = dia([faixa('08:00', '20:00', 'A', [removido('r1', 'ALVES')]), faixa('20:00', '08:00', 'B', [removido('r2', 'LEITE')])]);
     render(<DiaDaEscalaVista dia={duas} soVazias={false} aoDesfazer={vi.fn()} />);
     await userEvent.click(within(cabecalhoDe('A')).getByRole('button', { name: '1 removido' }));
-    expect(await screen.findByRole('dialog', { name: 'Removidos das 08h–20h' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Removidos das 8h às 20h' })).toBeInTheDocument();
     await userEvent.click(within(cabecalhoDe('B')).getByRole('button', { name: '1 removido' }));
-    expect(await screen.findByRole('dialog', { name: 'Removidos das 20h–08h' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Removidos das 20h às 8h' })).toBeInTheDocument();
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     await userEvent.click(document.body);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -110,7 +110,7 @@ describe('os removidos no cabeçalho do turno (6.125, escolha 3B)', () => {
     render(<DiaDaEscalaVista dia={dia(DUAS)} soVazias={false} aoDesfazer={aoDesfazer} />);
     await userEvent.click(screen.getByRole('button', { name: '2 removidos' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Permitir de novo CAMPOS neste turno' }));
-    expect(aoDesfazer).toHaveBeenCalledWith('r2', { nomeGuerra: 'CAMPOS', horario: '08h–20h' });
+    expect(aoDesfazer).toHaveBeenCalledWith('r2', { nomeGuerra: 'CAMPOS', horario: '8h às 20h' });
   });
 
   // a tela relê os dados depois do "Permitir de novo": o número no botão baixa, e no último o botão some
@@ -193,6 +193,6 @@ describe('os removidos no cabeçalho do turno (6.125, escolha 3B)', () => {
     await userEvent.click(within(cabecalhoDe('A')).getByRole('button', { name: '1 removido' }));
     await screen.findByRole('dialog');
     rerender(<DiaDaEscalaVista dia={dia([faixa('08:00', '20:00', 'A', [removido('r1', 'ALVES')]), faixa('20:00', '08:00', 'B', [])])} soVazias={false} aoDesfazer={vi.fn()} />);
-    expect(screen.getByRole('dialog', { name: 'Removidos das 08h–20h' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Removidos das 8h às 20h' })).toBeInTheDocument();
   });
 });

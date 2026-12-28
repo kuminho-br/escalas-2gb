@@ -101,8 +101,8 @@ describe('grade geral: o painel do dia', () => {
     expect(within(p).getByText('CNH D')).toBeInTheDocument();
     expect(within(p).getByText('Voluntário PJES')).toBeInTheDocument();
     expect(within(p).getByText('quinta, 10/12/2026')).toBeInTheDocument();
-    expect(within(p).getByText('Marcou 08h–20h no voluntariado.')).toBeInTheDocument();
-    const servico = within(p).getByRole('listitem', { name: 'Pronto A, 08h–20h' });
+    expect(within(p).getByText('Marcou 8h às 20h no voluntariado.')).toBeInTheDocument();
+    const servico = within(p).getByRole('listitem', { name: 'Pronto A, 8h às 20h' });
     expect(within(servico).getByText('Ordinário · ABT, Combatente')).toBeInTheDocument();
     expect(within(servico).getByText('Acumula Motorista ABT.')).toBeInTheDocument();
     // a célula escolhida da grade fica marcada
@@ -125,12 +125,12 @@ describe('grade geral: o painel do dia', () => {
   });
 
   it('sem nada marcado, afastado e com choque: as frases do dia', async () => {
-    api({ ...PAINEL, disponibilidade: [], afastamento: { tipo: 'Férias', inicio: '2026-12-08', fim: '2026-12-12' }, choques: ['Choque de horário: Pronto A (08h–20h) com JES A (08h–20h)'], opcoes: [] });
+    api({ ...PAINEL, disponibilidade: [], afastamento: { tipo: 'Férias', inicio: '2026-12-08', fim: '2026-12-12' }, choques: ['Choque de horário: Pronto A (8h às 20h) com JES A (8h às 20h)'], opcoes: [] });
     abrir(ABERTA);
     const p = await painel();
     expect(within(p).getByText('Não marcou voluntariado neste dia.')).toBeInTheDocument();
     expect(within(p).getByText(/^Afastado:/)).toHaveTextContent('Afastado: Férias, de 8 a 12/12/2026');
-    expect(within(p).getByText('Choque de horário: Pronto A (08h–20h) com JES A (08h–20h)')).toHaveClass('text-alerta');
+    expect(within(p).getByText('Choque de horário: Pronto A (8h às 20h) com JES A (8h às 20h)')).toHaveClass('text-alerta');
     await userEvent.click(within(p).getByRole('button', { name: 'Adicionar serviço neste dia' }));
     expect(await within(p).findByText('Nenhum serviço disponível para ele neste dia.')).toBeInTheDocument();
   });
@@ -265,7 +265,7 @@ describe('grade geral: adicionar serviço neste dia', () => {
     const funcao = funcaoDe(p, 'Pronto');
     expect(turno.parentElement).toBe(funcao.parentElement);
     expect(turno).toHaveValue('');
-    expect(textos(turno)).toEqual(['Sem turno', '20h–08h', '08h–20h']);
+    expect(textos(turno)).toEqual(['Sem turno', '20h às 8h', '8h às 20h']);
     expect(funcao).toBeDisabled();
     expect(funcao).toHaveDisplayValue('Sem função');
     await userEvent.selectOptions(turno, 't-b');
@@ -293,8 +293,8 @@ describe('grade geral: adicionar serviço neste dia', () => {
     await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-b');
     await userEvent.click(within(grupo(p, 'Pronto')).getByRole('button', { name: 'Acrescentar turno de Pronto' }));
     // a segunda linha só oferece o turno que a primeira não escolheu
-    expect(textos(turnoDe(p, 'Pronto', 2))).toEqual(['Sem turno', '08h–20h']);
-    expect(textos(turnoDe(p, 'Pronto', 1))).toEqual(['Sem turno', '20h–08h', '08h–20h']);
+    expect(textos(turnoDe(p, 'Pronto', 2))).toEqual(['Sem turno', '8h às 20h']);
+    expect(textos(turnoDe(p, 'Pronto', 1))).toEqual(['Sem turno', '20h às 8h', '8h às 20h']);
     expect(funcaoDe(p, 'Pronto', 2)).toBeDisabled();
     // dois turnos, dois pares: já não há turno para acrescentar
     expect(within(grupo(p, 'Pronto')).queryByRole('button', { name: 'Acrescentar turno de Pronto' })).toBeNull();
@@ -307,7 +307,7 @@ describe('grade geral: adicionar serviço neste dia', () => {
       opcao({ escalaId: 'e-bioma', escala: 'Bioma', ordinario: false, inicio: '08:00', fim: '16:00', servicos: [diaria('t-b2')] }),
     ] };
     const { p } = await abrirAdicionar(comDiaria);
-    expect(textos(turnoDe(p, 'Bioma'))).toEqual(['Sem turno', '00h–08h', '08h–16h']);
+    expect(textos(turnoDe(p, 'Bioma'))).toEqual(['Sem turno', '0h às 8h', '8h às 16h']);
     expect(within(grupo(p, 'Bioma')).queryByRole('button', { name: /turno de Bioma/ })).toBeNull();
   });
 
@@ -380,8 +380,8 @@ describe('grade geral: adicionar serviço neste dia', () => {
 
   it('a falha do tudo ou nada mostra a lista do que falhou, uma linha por problema, e as escolhas ficam como estavam', async () => {
     const FALHAS = [
-      { indice: 1, servico: 'JES', faixa: '08h–20h', motivo: 'Pronto 08h–20h com JES 08h–20h no mesmo dia' },
-      { indice: 2, servico: 'Bioma', faixa: '00h–08h', motivo: 'A cota de Bioma acabou.' },
+      { indice: 1, servico: 'JES', faixa: '8h às 20h', motivo: 'Pronto 8h às 20h com JES 8h às 20h no mesmo dia' },
+      { indice: 2, servico: 'Bioma', faixa: '0h às 8h', motivo: 'A cota de Bioma acabou.' },
     ];
     const { f, p } = await abrirAdicionar(COM_ABAS, { [POST_VARIAS]: { status: 409, corpo: { erro: 'Nada foi lançado: confira o que falhou.', falhas: FALHAS } } });
     await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-a');
@@ -390,7 +390,7 @@ describe('grade geral: adicionar serviço neste dia', () => {
     const aviso = await within(p).findByRole('alert');
     expect(aviso).toHaveTextContent('Nada foi lançado: confira o que falhou.');
     // o choque já diz os dois serviços; a outra falha vem com o serviço e o turno
-    expect(within(aviso).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pronto 08h–20h com JES 08h–20h no mesmo dia', 'Bioma 00h–08h: A cota de Bioma acabou.']);
+    expect(within(aviso).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pronto 8h às 20h com JES 8h às 20h no mesmo dia', 'Bioma 0h às 8h: A cota de Bioma acabou.']);
     expect(turnoDe(p, 'Pronto')).toHaveValue('t-a');
     expect(turnoDe(p, 'JES')).toHaveValue('t-jes');
     // nada foi gravado: a Grade não é lida de novo (só o painel do dia), o bloco fica aberto e nenhuma confirmação aparece (6.298)
@@ -474,7 +474,7 @@ describe('grade geral: remover', () => {
   it('o painel do dia não traz a frase da pré-escala (ela fica na Escala do mês), mas diz de onde mais ele sai quando acumula; o botão chama o DELETE e busca só a linha do militar (6.251)', async () => {
     const f = api(PAINEL, { 'DELETE /api/alocacoes/a-1': { status: 200, corpo: ESCALA }, [ROTA_LINHAS]: LINHAS_DO_CABO });
     abrir(ABERTA);
-    const servico = within(await painel()).getByRole('listitem', { name: 'Pronto A, 08h–20h' });
+    const servico = within(await painel()).getByRole('listitem', { name: 'Pronto A, 8h às 20h' });
     expect(screen.queryByText('Ele não volta para este turno quando a pré-escala for gerada de novo.')).toBeNull();
     expect(within(servico).getByText('Sai também de: Motorista ABT.')).toBeInTheDocument();
     await userEvent.click(within(servico).getByRole('button', { name: 'Remover' }));

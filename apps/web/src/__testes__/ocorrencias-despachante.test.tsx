@@ -118,18 +118,18 @@ describe('quem está de serviço e não despacha', () => {
     const api = apiDeOcorrencias(semDespacho(), { 'POST /api/ocorrencias/despacho/assumir': { status: 403, corpo: { erro: 'Só quem está de serviço assume o despacho.' }, espera } });
     abrir('/ocorrencias');
     await userEvent.click(await screen.findByRole('button', { name: 'Assumir o despacho' }));
-    const janela = await screen.findByRole('dialog', { name: 'Assumir o despacho até as 08h?' });
+    const janela = await screen.findByRole('dialog', { name: 'Assumir o despacho até as 8h?' });
     await waitFor(() => expect(within(janela).getByRole('button', { name: 'Cancelar' })).toHaveFocus());
     const assumir = within(janela).getByRole('button', { name: 'Assumir' });
     await userEvent.dblClick(assumir);
     liberar();
     expect(await within(janela).findByRole('alert')).toHaveTextContent('Só quem está de serviço assume o despacho.');
-    expect(screen.getByRole('dialog', { name: 'Assumir o despacho até as 08h?' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Assumir o despacho até as 8h?' })).toBeInTheDocument();
     expect(chamadasA(api.f, 'POST /api/ocorrencias/despacho/assumir')).toBe(1);
     // fechar e abrir de novo não traz o erro de antes
     await userEvent.click(within(janela).getByRole('button', { name: 'Cancelar' }));
     await userEvent.click(screen.getByRole('button', { name: 'Assumir o despacho' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Assumir o despacho até as 08h?' })).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(await screen.findByRole('dialog', { name: 'Assumir o despacho até as 8h?' })).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('vê as ocorrências sem os botões de mudar, com "Assumir o despacho"; ao assumir, os botões aparecem', async () => {
@@ -142,17 +142,17 @@ describe('quem está de serviço e não despacha', () => {
     api.rotas['GET /api/ocorrencias/servico'] = { status: 200, corpo: servico({ eu: { ...DESPACHANTE, por: 'assumido' } }) };
     // pede confirmação: cancelar não assume
     await userEvent.click(screen.getByRole('button', { name: 'Assumir o despacho' }));
-    const confirmacao = await screen.findByRole('dialog', { name: 'Assumir o despacho até as 08h?' });
+    const confirmacao = await screen.findByRole('dialog', { name: 'Assumir o despacho até as 8h?' });
     expect(confirmacao).toHaveTextContent('Você passa a registrar e empenhar ocorrências do grupamento até o fim deste serviço.');
     await userEvent.click(within(confirmacao).getByRole('button', { name: 'Cancelar' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Assumir o despacho até as 08h?' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Assumir o despacho até as 8h?' })).not.toBeInTheDocument());
     expect(chamadasA(api.f, 'POST /api/ocorrencias/despacho/assumir')).toBe(0);
     await userEvent.click(screen.getByRole('button', { name: 'Assumir o despacho' }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Assumir o despacho até as 08h?' })).getByRole('button', { name: 'Assumir' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Assumir o despacho até as 8h?' })).getByRole('button', { name: 'Assumir' }));
     await waitFor(() => expect(chamadasA(api.f, 'POST /api/ocorrencias/despacho/assumir')).toBe(1));
     expect(await screen.findByRole('button', { name: 'Nova ocorrência' })).toBeInTheDocument();
     expect(await within(detalhe).findByRole('button', { name: 'Atualizar andamento' })).toBeInTheDocument();
-    expect(screen.getByText('Você assumiu o despacho até as 08h')).toBeInTheDocument();
+    expect(screen.getByText('Você assumiu o despacho até as 8h')).toBeInTheDocument();
   });
 
   it('quem não tem o que ver recebe a tela vazia, sem botões', async () => {

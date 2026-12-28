@@ -47,7 +47,7 @@ describe('o expediente lançado no painel do dia (6.71)', () => {
   it('sai por "Remover", como qualquer serviço: sem "Tirar do expediente" e sem janela de confirmação', async () => {
     const f = api(PAINEL, { 'DELETE /api/alocacoes/a-exp': { status: 200, corpo: {} } });
     abrir(ABERTA);
-    const servico = within(await painel()).getByRole('listitem', { name: 'Expediente A, 08h–16h' });
+    const servico = within(await painel()).getByRole('listitem', { name: 'Expediente A, 8h às 16h' });
     expect(within(servico).queryByRole('button', { name: 'Tirar do expediente' })).toBeNull();
     await userEvent.click(within(servico).getByRole('button', { name: 'Remover' }));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-exp')).toBe(1));
@@ -57,7 +57,7 @@ describe('o expediente lançado no painel do dia (6.71)', () => {
   it('não traz a frase da pré-escala, como os outros serviços do painel do dia (6.74)', async () => {
     api(PAINEL);
     abrir(ABERTA);
-    const servico = within(await painel()).getByRole('listitem', { name: 'Expediente A, 08h–16h' });
+    const servico = within(await painel()).getByRole('listitem', { name: 'Expediente A, 8h às 16h' });
     expect(within(servico).queryByText('Ele não volta para este turno quando a pré-escala for gerada de novo.')).toBeNull();
   });
 });
@@ -133,14 +133,14 @@ describe('o serviço sem escala no painel do dia (6.106)', () => {
   it('o lançado aparece como "Sem escala"', async () => {
     api(PAINEL);
     abrir(ABERTA);
-    expect(within(await painel()).getByRole('listitem', { name: 'Expediente A, 08h–16h' })).toHaveTextContent('Sem escala');
+    expect(within(await painel()).getByRole('listitem', { name: 'Expediente A, 8h às 16h' })).toHaveTextContent('Sem escala');
   });
 
   // a troca é das escalas: num serviço sem escala a janela abriria vazia
   it('o serviço sem escala, o Expediente inclusive, não tem "Trocar"; "Remover" fica', async () => {
     api(PAINEL);
     abrir(ABERTA);
-    const servico = within(await painel()).getByRole('listitem', { name: 'Expediente A, 08h–16h' });
+    const servico = within(await painel()).getByRole('listitem', { name: 'Expediente A, 8h às 16h' });
     expect(within(servico).queryByRole('button', { name: 'Trocar' })).toBeNull();
     expect(within(servico).getByRole('button', { name: 'Remover' })).toBeInTheDocument();
   });

@@ -7,7 +7,7 @@ import { janelaDoDia } from '@/lib/efetivo';
 import { diaDaSemanaPorExtenso, hoje, mesAtual } from '@/lib/meses';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
-// Dia fictício 12/12/2026. Meta: ACO (1º, não ativada: falta motorista das 20h às 08h) e Resgate (2º, ativada). ABT fora da meta, com gente.
+// Dia fictício 12/12/2026. Meta: ACO (1º, não ativada: falta motorista das 20h às 8h) e Resgate (2º, ativada). ABT fora da meta, com gente.
 // Antigo (desativado) também fora da meta, sem horário vinculado.
 const DIA = '2026-12-12';
 const SEGUINTE = '2026-12-13';
@@ -252,10 +252,10 @@ describe('efetivo por dia: a linha do tempo', () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const aco = await screen.findByRole('region', { name: 'ACO' });
-    expect(within(aco).getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' })).toBeInTheDocument();
+    expect(within(aco).getByRole('button', { name: 'Motorista: SD ALFA, 8h às 8h, Pronto, matrícula 100001-1' })).toBeInTheDocument();
     // quem tem um turno só se pega (6.76): a placa dele é um grupo, e não mais o botão que abria as alocações
     expect(within(aco).getByRole('group', { name: 'SD BRAVO, Motorista da ACO, matrícula 100001-1' })).toBeInTheDocument();
-    expect(within(aco).getByRole('button', { name: 'Motorista: vaga 20h–08h' })).toBeInTheDocument();
+    expect(within(aco).getByRole('button', { name: 'Motorista: vaga 20h às 8h' })).toBeInTheDocument();
     // o nome da função só na primeira linha dela
     expect(within(aco).getAllByText('Motorista', { selector: '[data-funcao]' })).toHaveLength(1);
   });
@@ -279,7 +279,7 @@ describe('efetivo por dia: a linha do tempo', () => {
   it('o trecho ocupado é a placa do militar, com a faixa na cor do serviço; o nome do serviço, o Pronto também, vai no selo', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
+    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 8h às 8h, Pronto, matrícula 100001-1' });
     expect(alfa).toHaveAttribute('data-placa');
     expect((alfa.querySelector('[data-faixa-servico]') as HTMLElement).style.backgroundColor).toBe('rgb(42, 129, 82)'); // 6.240: a cor ajustada do verde do Pronto (#2F8F5B → #2A8152)
     expect(within(alfa).getByText('Pronto').closest('[data-selo-servico]')).not.toBeNull();
@@ -299,21 +299,21 @@ describe('efetivo por dia: a linha do tempo', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     // o BRAVO tem um turno só: a placa dele se pega (6.76), e o horário continua no title, ao focar e ao tocar
     const bravo = (await screen.findByRole('group', { name: 'SD BRAVO, Motorista da ACO, matrícula 100001-1' })).querySelector('[data-placa]') as HTMLElement;
-    expect(within(bravo).queryByText('Pronto · 08h–20h')).toBeNull();
-    expect(bravo).toHaveAttribute('title', 'Pronto · 08h–20h');
+    expect(within(bravo).queryByText('Pronto · 8h às 20h')).toBeNull();
+    expect(bravo).toHaveAttribute('title', 'Pronto · 8h às 20h');
     fireEvent.focus(bravo);
-    expect(within(bravo).getByText('Pronto · 08h–20h')).toBeInTheDocument();
+    expect(within(bravo).getByText('Pronto · 8h às 20h')).toBeInTheDocument();
     fireEvent.blur(bravo);
-    expect(within(bravo).queryByText('Pronto · 08h–20h')).toBeNull();
+    expect(within(bravo).queryByText('Pronto · 8h às 20h')).toBeNull();
     // o toque no celular: não há "passar o mouse", então o toque mostra o serviço e o horário
     fireEvent.touchStart(bravo);
-    expect(within(bravo).getByText('Pronto · 08h–20h')).toBeInTheDocument();
+    expect(within(bravo).getByText('Pronto · 8h às 20h')).toBeInTheDocument();
   });
 
   it('o nome do militar nunca perde lugar: o nome quebra no meio da palavra, sem reticências (6.90)', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
+    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 8h às 8h, Pronto, matrícula 100001-1' });
     // 6.112: o nome quebra entre as palavras, na linha dele; 6.281: o serviço do trecho não some, a placa ganha largura
     expect(within(alfa).getByText('ALFA')).not.toHaveClass('truncate');
     expect(within(alfa).getByText('ALFA')).toHaveClass('break-words', 'basis-full');
@@ -323,7 +323,7 @@ describe('efetivo por dia: a linha do tempo', () => {
   it('a vaga vazia é um botão de borda tracejada com o fundo de pendência (obrigatória), sem listras amarelas e sem a cor do serviço', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const vagaDoAco = await screen.findByRole('button', { name: 'Motorista: vaga 20h–08h' });
+    const vagaDoAco = await screen.findByRole('button', { name: 'Motorista: vaga 20h às 8h' });
     expect(vagaDoAco.tagName).toBe('BUTTON');
     expect(vagaDoAco).toHaveClass('border-dashed', 'bg-pendencia-fundo', 'border-pendencia');
     // continua presa na régua (a coluna da faixa dela, 6.97): quem a posiciona é o alvo que a envolve (6.76)
@@ -337,43 +337,43 @@ describe('efetivo por dia: a linha do tempo', () => {
     // só a posição no estilo: a cor do serviço é de quem já está escalado
     expect(vagaDoAco.style.backgroundColor).toBe('');
     expect(vagaDoAco.style.color).toBe('');
-    const ocupado = screen.getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
+    const ocupado = screen.getByRole('button', { name: 'Motorista: SD ALFA, 8h às 8h, Pronto, matrícula 100001-1' });
     expect(ocupado.querySelector('[data-faixa-servico]')).not.toBeNull();
   });
 
   it('o texto sobre a cor do serviço não usa transparência: o contraste de 4,5:1 vale para o posto e o horário também', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
+    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 8h às 8h, Pronto, matrícula 100001-1' });
     fireEvent.focus(alfa);
-    expect(await within(alfa).findByText('Pronto · 08h–08h')).toBeInTheDocument();
+    expect(await within(alfa).findByText('Pronto · 8h às 8h')).toBeInTheDocument();
     expect(alfa.querySelectorAll('[class*="opacity-"]')).toHaveLength(0);
   });
 
   it('ao passar o mouse o tracejado da vaga da linha do tempo vira linha cheia', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const vagaDoAco = await screen.findByRole('button', { name: 'Motorista: vaga 20h–08h' });
+    const vagaDoAco = await screen.findByRole('button', { name: 'Motorista: vaga 20h às 8h' });
     expect(vagaDoAco).toHaveClass('hover:border-solid');
   });
 
   it('na vaga, a palavra "vaga" e o horário aparecem sempre, e quebram a linha em vez de sumir (6.281)', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const vagaDoAco = await screen.findByRole('button', { name: 'Motorista: vaga 20h–08h' });
+    const vagaDoAco = await screen.findByRole('button', { name: 'Motorista: vaga 20h às 8h' });
     expect(within(vagaDoAco).getByText('vaga')).not.toHaveClass('hidden');
     expect(within(vagaDoAco).getByText('vaga')).not.toHaveClass('truncate');
-    expect(within(vagaDoAco).getByText('20h–08h')).not.toHaveClass('hidden');
+    expect(within(vagaDoAco).getByText('20h às 8h')).not.toHaveClass('hidden');
     expect(vagaDoAco).toHaveClass('flex-wrap');
   });
 
-  it('a vaga do dia todo se chama "00h–24h"', async () => {
+  it('a vaga do dia todo se chama "0h às 24h"', async () => {
     api({
       ...EFETIVO,
       guarnicoes: [guarnicao({ guarnicaoId: 'g7', nome: 'Bioma', ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[vaga(0, 1440, [])]] }] })],
     });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    expect(await screen.findByRole('button', { name: 'Auxiliar: vaga 00h–24h' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Auxiliar: vaga 0h às 24h' })).toBeInTheDocument();
   });
 
   it('sem guarnição no dia, não há grade de cards', async () => {
@@ -440,25 +440,25 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     expect(nome).not.toHaveClass('hidden');
   });
 
-  it('a dica da placa é "JES · 20h–08h"', async () => {
+  it('a dica da placa é "JES · 20h às 8h"', async () => {
     comTrechos([[noite('CLAYTON')]]);
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    expect(await placaDe('CLAYTON')).toHaveAttribute('title', 'JES · 20h–08h');
+    expect(await placaDe('CLAYTON')).toHaveAttribute('title', 'JES · 20h às 8h');
   });
 
-  it('no toque (e ao focar), aparece "JES · 20h–08h"', async () => {
+  it('no toque (e ao focar), aparece "JES · 20h às 8h"', async () => {
     comTrechos([[noite('CLAYTON')]]);
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const placa = await placaDe('CLAYTON');
-    expect(within(placa).queryByText('JES · 20h–08h')).toBeNull();
+    expect(within(placa).queryByText('JES · 20h às 8h')).toBeNull();
     fireEvent.touchStart(placa);
-    const horario = within(placa).getByText('JES · 20h–08h');
+    const horario = within(placa).getByText('JES · 20h às 8h');
     expect(horario).toHaveAttribute('data-horario');
     // a matrícula continua à vista (6.97): o horário vem ao lado dela, na mesma linha
     expect(placa.querySelector('[data-matricula]')).toHaveTextContent('100001-1');
     expect(horario.parentElement).toContainElement(placa.querySelector('[data-matricula]') as HTMLElement);
     fireEvent.blur(placa);
-    expect(within(placa).queryByText('JES · 20h–08h')).toBeNull();
+    expect(within(placa).queryByText('JES · 20h às 8h')).toBeNull();
     expect(placa.querySelector('[data-matricula]')).toHaveTextContent('100001-1');
   });
 
@@ -466,7 +466,7 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const aco = await screen.findByRole('region', { name: 'ACO' });
-    expect(within(aco).getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' })).toBeInTheDocument();
+    expect(within(aco).getByRole('button', { name: 'Motorista: SD ALFA, 8h às 8h, Pronto, matrícula 100001-1' })).toBeInTheDocument();
     expect(within(aco).getByRole('group', { name: 'SD BRAVO, Motorista da ACO, matrícula 100001-1' })).toBeInTheDocument();
   });
 
@@ -884,7 +884,7 @@ describe('efetivo por dia: escalar e remover', () => {
       'POST /api/escalas/e-ord/alocacoes': { status: 201, corpo: ESCALA_VAZIA('e-ord') },
     });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(await screen.findByRole('button', { name: 'Motorista: vaga 20h–08h' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Motorista: vaga 20h às 8h' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Escolher militar' });
     await userEvent.click(await within(dialogo).findByRole('button', { name: /ZULU/ }));
     expect(chamadaDosCandidatos(f)).toEqual([
@@ -901,10 +901,10 @@ describe('efetivo por dia: escalar e remover', () => {
       { escalaId: 'e-pe', escala: 'PE Seguro', inicio: '08:00', fim: '16:00' },
     ]), EU_EXEMPLO, { 'GET /api/escalas/e-pe/mes/2026-12/candidatos': { status: 200, corpo: CANDIDATOS } });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(await screen.findByRole('button', { name: 'Auxiliar: vaga 08h–16h' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Auxiliar: vaga 8h às 16h' }));
     const pergunta = await screen.findByRole('dialog', { name: 'Qual horário?' });
-    expect(within(pergunta).getByRole('button', { name: '08h–20h · Ordinário' })).toBeInTheDocument();
-    await userEvent.click(within(pergunta).getByRole('button', { name: '08h–16h · PE Seguro' }));
+    expect(within(pergunta).getByRole('button', { name: '8h às 20h · Ordinário' })).toBeInTheDocument();
+    await userEvent.click(within(pergunta).getByRole('button', { name: '8h às 16h · PE Seguro' }));
     await screen.findByRole('dialog', { name: 'Escolher militar' });
     await waitFor(() => expect(chamadaDosCandidatos(f)).toEqual([
       '/api/escalas/e-pe/mes/2026-12/candidatos',
@@ -918,7 +918,7 @@ describe('efetivo por dia: escalar e remover', () => {
       'POST /api/escalas/e-ord/alocacoes': { status: 201, corpo: ESCALA_VAZIA('e-ord') },
     });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(await screen.findByRole('button', { name: 'Auxiliar: vaga 08h–16h' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Auxiliar: vaga 8h às 16h' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Escolher militar' });
     await userEvent.click(await within(dialogo).findByRole('button', { name: /ZULU/ }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/escalas/e-ord/alocacoes')).toBe(1));
@@ -928,13 +928,13 @@ describe('efetivo por dia: escalar e remover', () => {
   it('o trecho ocupado mostra as alocações dele, e "Remover" tira a escolhida', async () => {
     const f = api(EFETIVO, EU_EXEMPLO, { 'DELETE /api/alocacoes/a-2': { status: 200, corpo: ESCALA_VAZIA('e-ord') } });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Motorista: SD ALFA, 8h às 8h, Pronto, matrícula 100001-1' }));
     const dialogo = await screen.findByRole('dialog', { name: 'SD ALFA' });
-    expect(within(dialogo).getByText('08h–20h')).toBeInTheDocument();
+    expect(within(dialogo).getByText('8h às 20h')).toBeInTheDocument();
     // os mesmos avisos da Escala do mês (achado da revisão final)
     expect(within(dialogo).getAllByText('Ele não volta para este turno quando a pré-escala for gerada de novo.')).toHaveLength(2);
     expect(within(dialogo).getByText('Sai também de: Chefe ABT.')).toBeInTheDocument();
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Remover 20h–08h' }));
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Remover 20h às 8h' }));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-2')).toBe(1));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
@@ -946,11 +946,11 @@ describe('efetivo por dia: escalar e remover', () => {
       'DELETE /api/acumulos/ac-1': { status: 200, corpo: ESCALA_VAZIA('e-ord') },
     });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(await screen.findByRole('button', { name: 'Auxiliar: SD ECHO, 08h–20h, Pronto, matrícula 100001-1' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Auxiliar: SD ECHO, 8h às 20h, Pronto, matrícula 100001-1' }));
     const dialogo = await screen.findByRole('dialog', { name: 'SD ECHO' });
     expect(within(dialogo).queryByRole('button', { name: /^Remover/ })).toBeNull();
     expect(within(dialogo).getByText('Ele continua em Motorista ABT.')).toBeInTheDocument();
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Tirar acúmulo 08h–20h' }));
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Tirar acúmulo 8h às 20h' }));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/acumulos/ac-1')).toBe(1));
   });
 });
@@ -972,7 +972,7 @@ describe('efetivo por dia: sem escala e o que vem de ontem (6.106)', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const bloco = await screen.findByRole('region', { name: 'Sem escala' });
     expect(bloco).toHaveTextContent('Expediente');
-    expect(bloco).toHaveTextContent('08h–16h');
+    expect(bloco).toHaveTextContent('8h às 16h');
     const linha = within(bloco).getByRole('listitem');
     expect(linha).toHaveTextContent('ARAUJO');
     expect(linha).toHaveTextContent('DA / 2º GB');

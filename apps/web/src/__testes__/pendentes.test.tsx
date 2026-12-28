@@ -168,14 +168,14 @@ describe('alterações não salvas', () => {
     };
     simularApi(rotas);
     abrir('/escalas/e1');
-    await userEvent.click(await screen.findByLabelText('ABT em A (08h–20h)'));
+    await userEvent.click(await screen.findByLabelText('ABT em A (8h às 20h)'));
     // mudar a ordem dos serviços é o que acende o Salvar dos serviços
     await userEvent.click(screen.getByRole('button', { name: 'Descer Pronto' }));
     // salvar os serviços muda as faixas que o servidor devolve
     rotas['GET /api/escalas/e1'] = { status: 200, corpo: escala({ faixas: [DIA] }) };
     await userEvent.click(screen.getByRole('button', { name: 'Salvar serviços' }));
-    await waitFor(() => expect(screen.queryByLabelText('ABT em B (20h–08h)')).toBeNull());
-    expect(screen.getByLabelText('ABT em A (08h–20h)')).toBeChecked();
+    await waitFor(() => expect(screen.queryByLabelText('ABT em B (20h às 8h)')).toBeNull());
+    expect(screen.getByLabelText('ABT em A (8h às 20h)')).toBeChecked();
     expect(mes).toBeTruthy();
   });
 
@@ -196,10 +196,10 @@ describe('alterações não salvas', () => {
     });
     const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
     abrir('/escalas/e1');
-    await userEvent.click(await screen.findByLabelText('ABT em A (08h–20h)'));
+    await userEvent.click(await screen.findByLabelText('ABT em A (8h às 20h)'));
     await userEvent.click(screen.getByRole('button', { name: new RegExp(`janeiro de ${proximo.slice(0, 4)}`) }));
     expect(confirmar).toHaveBeenCalledWith(MENSAGEM_PENDENTE);
-    expect(screen.getByLabelText('ABT em A (08h–20h)')).toBeChecked();
+    expect(screen.getByLabelText('ABT em A (8h às 20h)')).toBeChecked();
   });
 });
 
@@ -269,7 +269,7 @@ describe('Salvar que mostra o estado', () => {
     it('na matriz, trocar só o mês não acende o Salvar', async () => {
       simularApi(rotas(escala({ faixas: [DIA] })));
       abrir('/escalas/e1');
-      const caixa = await screen.findByLabelText('ABT em A (08h–20h)');
+      const caixa = await screen.findByLabelText('ABT em A (8h às 20h)');
       fireEvent.change(screen.getByLabelText('Vale a partir de'), { target: { value: '2099-01' } });
       const salvar = screen.getByRole('button', { name: 'Salvar a partir de janeiro de 2099' });
       expect(salvar).toBeDisabled();
@@ -286,7 +286,7 @@ describe('Salvar que mostra o estado', () => {
       const f = simularApi(r);
       const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
       abrir('/escalas/e1');
-      await userEvent.click(await screen.findByLabelText('ABT em A (08h–20h)'));
+      await userEvent.click(await screen.findByLabelText('ABT em A (8h às 20h)'));
       fireEvent.change(screen.getByLabelText('Vale a partir de'), { target: { value: '2099-01' } });
       r['GET /api/escalas/e1'] = { status: 200, corpo: salva };
       await userEvent.click(screen.getByRole('button', { name: 'Salvar a partir de janeiro de 2099' }));

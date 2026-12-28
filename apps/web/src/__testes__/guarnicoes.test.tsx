@@ -113,7 +113,7 @@ describe('ficha da guarnição', () => {
     abrir('/guarnicoes/g1');
     const secao = (await screen.findByRole('heading', { name: 'Onde é usada' })).closest('section')!;
     expect(within(secao).getByText('Ordinário')).toBeInTheDocument();
-    expect(within(secao).getByText('08h–20h, 20h–08h')).toBeInTheDocument();
+    expect(within(secao).getByText('8h às 20h, 20h às 8h')).toBeInTheDocument();
     expect(screen.getByLabelText('Sigla da viatura')).toHaveValue('ABT-01');
     expect(screen.queryByLabelText('Atividade')).toBeNull();
   });

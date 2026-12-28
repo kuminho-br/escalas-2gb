@@ -1,8 +1,9 @@
-import { textoFaixa, textoHora, type SemEscalaNoEfetivo } from 'contratos';
+import type { SemEscalaNoEfetivo } from 'contratos';
 import { useId } from 'react';
 import { Placa } from '@/componentes/Placa';
 import { textoDaVinda } from '@/lib/efetivo';
 import { ApagadoDeOntem } from './ApagadoDeOntem';
+import { horaDoTurno, horarioDoTurno } from '@/lib/horario';
 
 /**
  * O bloco "Sem escala" (6.106), depois das guarnições: um grupo por serviço sem escala e turno, e em cada linha a placa do militar com a seção dele. É só para ver: quem põe e tira é o painel
@@ -24,12 +25,12 @@ export function SemEscala({ grupos, aoIrParaODia }: { grupos: SemEscalaNoEfetivo
       <div className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
         {ordenados.map((g) => {
           const vem = g.vemDoDia;
-          const vinda = vem ? `${textoDaVinda(vem)}, até ${textoHora(g.fim)}` : '';
+          const vinda = vem ? `${textoDaVinda(vem)}, até ${horaDoTurno(g.fim, true)}` : '';
           return (
             <div key={`${vem ?? ''}|${g.servico.id}|${g.inicio}|${g.militares[0]?.alocacaoId}`} data-grupo-sem-escala={g.servico.nome} className="grid content-start gap-1.5 p-1.5">
               <p className="flex flex-wrap items-baseline gap-x-2 font-cond text-sm font-semibold">
                 <span className={vem ? 'font-medium text-ontem' : undefined}>{g.servico.nome}</span>
-                <span className={vem ? 'font-normal text-ontem' : 'font-normal text-apagado'}>{vem ? `do dia ${Number(vem.slice(8))}, até ${textoHora(g.fim)}` : textoFaixa(g.inicio, g.fim)}</span>
+                <span className={vem ? 'font-normal text-ontem' : 'font-normal text-apagado'}>{vem ? `do dia ${Number(vem.slice(8))}, até ${horaDoTurno(g.fim, true)}` : horarioDoTurno(g.inicio, g.fim)}</span>
               </p>
               <ul className="grid gap-1.5">
                 {g.militares.map((m) => (

@@ -1,9 +1,10 @@
-import { textoFaixa, type FalhaDoDia, type NovasAlocacoesDoDia, type OpcaoDeServico } from 'contratos';
+import type { FalhaDoDia, NovasAlocacoesDoDia, OpcaoDeServico } from 'contratos';
 import { createContext, useContext, useState } from 'react';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { tipoNaFrase } from '@/lib/afastamento-na-grade';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
+import { horarioDoTurno } from '@/lib/horario';
 
 type Aba = 'ordinario' | 'operacoes';
 type TurnoDoServico = { turnoId: string; inicio: string; fim: string; semVoluntariado: boolean; /** as vagas em que ele entra neste turno, na ordem em que a API as manda */ opcoes: OpcaoDeServico[] };
@@ -50,7 +51,7 @@ function textoDaVaga(o: OpcaoDeServico, maisDeUmaGuarnicao: boolean, maisDeUmaEs
 /** A opção que a linha escolheu no turno: a vaga guardada se ela ainda existe, senão "Sem função". */
 const opcaoDaLinha = (t: TurnoDoServico, vaga: string) => t.opcoes.find((o) => vaga !== '' && chaveDaVaga(o) === vaga) ?? semFuncaoDe(t);
 
-const nomeDoTurno = (t: TurnoDoServico) => textoFaixa(t.inicio, t.fim);
+const nomeDoTurno = (t: TurnoDoServico) => horarioDoTurno(t.inicio, t.fim);
 
 /** O militar a quem o serviço é adicionado ("CB ALMEIDA"): entra no nome acessível do "Escalar", que sem ele seria igual para o dia todo. */
 const Militar = createContext('');

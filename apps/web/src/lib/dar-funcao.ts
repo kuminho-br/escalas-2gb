@@ -1,6 +1,7 @@
 // As regras puras do "dar função arrastando" (6.76): quem cabe onde, o plano de uma troca e o inverso de um movimento (o Desfazer).
-import { MSG_BLOCO_DIFERENTE, textoHora, type Movimento } from 'contratos';
+import { MSG_BLOCO_DIFERENTE, type Movimento } from 'contratos';
 import { motivoDaCnh } from 'dominio';
+import { horarioDoTurno } from '@/lib/horario';
 
 /** Uma vaga do turno, como a tela a conhece: a guarnição, a função e o texto "Motorista da ABT". */
 export type LugarNoTurno = { guarnicaoId: string; funcaoId: string; lugar: string; cnhExigida: string | null };
@@ -68,7 +69,7 @@ export function motivoDeNaoCaber(p: Pegavel, lugar: { escalaId: string; data: st
   if (p.data !== lugar.data) return 'Outro dia';
   // o bloco de quem emenda turnos (6.267) cabe numa vaga que cobre a faixa inteira dele; o turno de uma alocação só, no turno exato dele
   if (p.alocacoes) {
-    const faixaDoBloco = `${textoHora(p.inicio)} às ${textoHora(p.fim)}`;
+    const faixaDoBloco = horarioDoTurno(p.inicio, p.fim);
     // o servidor exige um vínculo da guarnição para cada turno do bloco: a vaga vazia de vínculo único 08h–08h não serve a quem emenda A e B
     if (lugar.turnosDaVaga && !p.alocacoes.every((a) => lugar.turnosDaVaga!.some((v) => v.escalaId === a.escalaId && v.inicio === a.inicio && v.fim === a.fim))) return msgNaoCobre(faixaDoBloco);
     if (!cobre(lugar, p)) return msgNaoCobre(faixaDoBloco);

@@ -54,7 +54,7 @@ export function Rodape({ modo, colunas }: { modo: Modo; colunas: Coluna[] }) {
           feriado: {listaComE(feriados)}
         </span>
       )}
-      <span>Dia de serviço: das 08h às 08h.</span>
+      <span>Dia de serviço: das 8h às 8h.</span>
     </div>
   );
 }

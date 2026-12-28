@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LetraTurno, textoFaixa, type Servico, type TurnoSalvo } from 'contratos';
+import { LetraTurno, type Servico, type TurnoSalvo } from 'contratos';
 import { duracaoMinutos } from 'dominio';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
@@ -17,6 +17,7 @@ import { opcoesDoTipo } from '@/lib/ese';
 import { textoDuracao } from '@/lib/turnos';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { useAviso } from '@/componentes/resposta/useAviso';
+import { horarioDoTurno } from '@/lib/horario';
 
 /** Turnos dentro do serviço: cada linha grava sozinha. */
 export function Turnos({ servico }: { servico: Servico }) {
@@ -111,7 +112,7 @@ function LinhaTurno({
     }
   }
   async function remover() {
-    if (!(await confirmar({ titulo: 'Remover o turno?', texto: `Turno ${turno!.letra} (${textoFaixa(turno!.inicio, turno!.fim)}) de ${servico.nome}.`, verbo: 'Remover', perigoso: true }))) return;
+    if (!(await confirmar({ titulo: 'Remover o turno?', texto: `Turno ${turno!.letra} (${horarioDoTurno(turno!.inicio, turno!.fim)}) de ${servico.nome}.`, verbo: 'Remover', perigoso: true }))) return;
     try {
       await removerTurno(turno!.id);
       atualizarServicos(queryClient);

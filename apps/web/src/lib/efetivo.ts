@@ -47,7 +47,7 @@ export function madrugadaDoCartao(g: GuarnicaoNoEfetivo): Madrugada | null {
   const deOntem = trechos.filter((t) => vemDeOntem(t));
   if (!deOntem.length) return null;
   const dia = Number(vemDeOntem(deOntem[0]!)!.slice(8));
-  const fins = [...new Set(deOntem.map((t) => t.fim))].sort((a, b) => a - b).map(textoMinutos);
+  const fins = [...new Set(deOntem.map((t) => t.fim))].sort((a, b) => a - b).map((m) => textoMinutos(m));
   const deHoje = trechos.filter((t) => !vemDeOntem(t) && !vaiParaAmanha(t)).map((t) => t.inicio);
   const comeca = deHoje.length ? Math.min(...deHoje) : 0;
   return { rotulo: `do dia ${dia}, até ${listar(fins)}`, semNinguem: `Ninguém veio do dia ${dia} nesta função`, hojeComeca: comeca > 0 ? comeca : null };
@@ -64,7 +64,7 @@ export function amanhaDoCartao(g: GuarnicaoNoEfetivo): Amanha | null {
   if (!doAmanha.length) return null;
   const data = vaiParaAmanha(doAmanha[0]!)!;
   const dia = data.slice(8) === '01' ? '1º' : String(Number(data.slice(8)));
-  const comecos = [...new Set(doAmanha.map((t) => t.inicio))].sort((a, b) => a - b).map(textoMinutos);
+  const comecos = [...new Set(doAmanha.map((t) => t.inicio))].sort((a, b) => a - b).map((m) => textoMinutos(m));
   return { rotulo: `do dia ${dia}, desde ${listar(comecos)}`, semNinguem: `Ninguém do dia ${dia} nesta função`, amanhaComeca: 1440 };
 }
 

@@ -63,7 +63,7 @@ describe('grade geral: o serviço de outra unidade', () => {
     abrir(ABERTA);
     const p = await screen.findByRole('complementary', { name: 'Dia de SD DUPLO' });
     expect(await within(p).findByText('Unidade de origem: 6ª SB / 2º GB')).toBeInTheDocument();
-    const servico = within(p).getByRole('listitem', { name: 'Pronto A, 08h–20h' });
+    const servico = within(p).getByRole('listitem', { name: 'Pronto A, 8h às 20h' });
     expect(within(servico).getByText('Escalado em outra unidade (3ª SB)')).toBeInTheDocument();
     for (const nome of ['Trocar', 'Permutar', 'Remover']) expect(within(servico).queryByRole('button', { name: nome })).toBeNull();
   });
@@ -72,7 +72,7 @@ describe('grade geral: o serviço de outra unidade', () => {
     api(painelDe({ unidadeDeOrigem: null }));
     abrir(ABERTA);
     const p = await screen.findByRole('complementary', { name: 'Dia de SD DUPLO' });
-    await within(p).findByRole('listitem', { name: 'Pronto A, 08h–20h' });
+    await within(p).findByRole('listitem', { name: 'Pronto A, 8h às 20h' });
     expect(within(p).queryByText(/Unidade de origem/)).toBeNull();
   });
 

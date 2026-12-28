@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { amanhaDoCartao } from '@/lib/efetivo';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 
-// 6.280 (item 243, mockup da DESIGN): no Efetivo por dia, a ponta das 24h às 08h dos serviços de 00h às 24h mostra, apagados, os militares do dia seguinte, e o toque leva ao dia seguinte.
+// 6.280 (item 243, mockup da DESIGN): no Efetivo por dia, a ponta das 24h às 8h dos serviços de 0h às 24h mostra, apagados, os militares do dia seguinte, e o toque leva ao dia seguinte.
 // Dia fictício 19/12/2026; o dia seguinte é 20/12.
 const DIA = '2026-12-19';
 const AMANHA = '2026-12-20';
@@ -24,7 +24,7 @@ const VAZIO: EfetivoDoDia = { data: DIA, meta: { origem: 'dia', total: 0, ativad
 const comFlorestal = (g: Partial<GuarnicaoNoEfetivo> = {}): EfetivoDoDia => ({
   ...VAZIO,
   meta: { origem: 'dia', total: 1, ativadas: 1 },
-  // o Motorista tem o serviço de hoje (00h às 24h) e quem é do dia seguinte (00h às 08h); o Auxiliar só o serviço de hoje
+  // o Motorista tem o serviço de hoje (0h às 24h) e quem é do dia seguinte (0h às 8h); o Auxiliar só o serviço de hoje
   guarnicoes: [guarnicao({ guarnicaoId: 'g-flo', nome: 'Florestal', funcoes: [funcao('Motorista', [[deHoje('Sd', 'SOUZA', '102145-9'), deAmanha('Sd', 'CARDOSO', '104211-3')]]), funcao('Auxiliar', [[deHoje('Cb', 'LIMA', '103876-9')]])], ...g })],
 });
 function api(efetivo: EfetivoDoDia, eu = EU_EXEMPLO) {
@@ -36,26 +36,26 @@ function api(efetivo: EfetivoDoDia, eu = EU_EXEMPLO) {
   });
 }
 const dataNaTela = (router: ReturnType<typeof abrir>) => (router.state.location.search as { data?: string }).data;
-const NOME_DA_PLACA = 'Motorista: Sd CARDOSO, do dia 20, desde 00h, matrícula 104211-3';
+const NOME_DA_PLACA = 'Motorista: Sd CARDOSO, do dia 20, desde 0h, matrícula 104211-3';
 afterEach(() => window.localStorage.clear());
 
 describe('amanhaDoCartao (a lógica)', () => {
   const cartao = (...trechos: TrechoNoEfetivo[]) => guarnicao({ guarnicaoId: 'g', nome: 'G', funcoes: [funcao('Motorista', [trechos])] });
   it('o rótulo diz o dia e a hora em que o serviço do dia seguinte começa', () => {
-    expect(amanhaDoCartao(cartao(deAmanha('Sd', 'A', '1-1')))).toEqual({ rotulo: 'do dia 20, desde 00h', semNinguem: 'Ninguém do dia 20 nesta função', amanhaComeca: 1440 });
+    expect(amanhaDoCartao(cartao(deAmanha('Sd', 'A', '1-1')))).toEqual({ rotulo: 'do dia 20, desde 0h', semNinguem: 'Ninguém do dia 20 nesta função', amanhaComeca: 1440 });
   });
-  it('com começos às 00h e às 04h, diz os dois', () => {
-    expect(amanhaDoCartao(cartao(deAmanha('Sd', 'A', '1-1'), deAmanha('Sd', 'B', '2-2', 1680, '04:00')))!.rotulo).toBe('do dia 20, desde 00h e 04h');
+  it('com começos às 0h e às 4h, diz os dois', () => {
+    expect(amanhaDoCartao(cartao(deAmanha('Sd', 'A', '1-1'), deAmanha('Sd', 'B', '2-2', 1680, '04:00')))!.rotulo).toBe('do dia 20, desde 0h e 4h');
   });
   it('no último dia do mês, o dia seguinte é o 1º do outro mês', () => {
-    expect(amanhaDoCartao(cartao(deAmanha('Sd', 'A', '1-1', 1440, '00:00', '2027-01-01')))!.rotulo).toBe('do dia 1º, desde 00h');
+    expect(amanhaDoCartao(cartao(deAmanha('Sd', 'A', '1-1', 1440, '00:00', '2027-01-01')))!.rotulo).toBe('do dia 1º, desde 0h');
   });
   it('sem ninguém no dia seguinte, é null', () => {
     expect(amanhaDoCartao(cartao(deHoje('Sd', 'A', '1-1')))).toBeNull();
   });
 });
 
-describe('o dia seguinte na ponta das 24h às 08h do Efetivo por dia (6.280)', () => {
+describe('o dia seguinte na ponta das 24h às 8h do Efetivo por dia (6.280)', () => {
   it('a placa mostra só a patente e o nome, apagada, com o nome acessível e a dica do mockup', async () => {
     api(comFlorestal());
     abrir(`/efetivo-por-dia?data=${DIA}`);
@@ -66,7 +66,7 @@ describe('o dia seguinte na ponta das 24h às 08h do Efetivo por dia (6.280)', (
     expect(within(placa).getByText('104211-3')).toHaveClass('text-ontem-patente');
     expect(placa.closest('[data-placa]')).toBeNull();
     expect(placa).toHaveAttribute('data-ontem');
-    expect(placa).toHaveAttribute('title', 'Sd CARDOSO, do dia 20, desde 00h. Toque para ver aquele dia.');
+    expect(placa).toHaveAttribute('title', 'Sd CARDOSO, do dia 20, desde 0h. Toque para ver aquele dia.');
     expect(within(placa).getByText('CARDOSO')).toHaveClass('text-ontem');
     // o serviço de hoje continua com a placa inteira
     expect(within(card).getByText('SOUZA').closest('[data-placa]')).toHaveTextContent('102145-9');
@@ -91,20 +91,20 @@ describe('o dia seguinte na ponta das 24h às 08h do Efetivo por dia (6.280)', (
     await waitFor(() => expect(dataNaTela(router)).toBe(AMANHA));
   });
 
-  it('o rótulo tem "o serviço de hoje" à esquerda e "do dia 20, desde 00h" à direita, no cinza apagado', async () => {
+  it('o rótulo tem "o serviço de hoje" à esquerda e "do dia 20, desde 0h" à direita, no cinza apagado', async () => {
     api(comFlorestal());
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const card = await screen.findByRole('region', { name: 'Florestal' });
     expect(within(card).getByText('o serviço de hoje')).toBeInTheDocument();
-    expect(within(card).getAllByText('do dia 20, desde 00h')).toHaveLength(1);
-    expect(within(card).getByText('do dia 20, desde 00h')).toHaveClass('text-ontem');
+    expect(within(card).getAllByText('do dia 20, desde 0h')).toHaveLength(1);
+    expect(within(card).getByText('do dia 20, desde 0h')).toHaveClass('text-ontem');
   });
 
   it('o pontilhado marca onde o dia seguinte começa (24h), em cada linha, e a função sem ninguém amanhã tem a faixa vazia, sem texto', async () => {
     api(comFlorestal());
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const card = await screen.findByRole('region', { name: 'Florestal' });
-    // a janela vai de 00h a 08h do dia seguinte (0 a 1920): as 24h ficam a 75%
+    // a janela vai de 0h a 8h do dia seguinte (0 a 1920): as 24h ficam a 75%
     const pontilhados = [...card.querySelectorAll<HTMLElement>('[data-comeca-amanha]')];
     expect(pontilhados).toHaveLength(2);
     expect(pontilhados.map((p) => p.style.left)).toEqual(['75%', '75%']);
@@ -117,13 +117,13 @@ describe('o dia seguinte na ponta das 24h às 08h do Efetivo por dia (6.280)', (
     expect(within(card).queryByText(/^vaga/)).toBeNull();
   });
 
-  it('quando o dia seguinte só começa depois da meia-noite (04h), a faixa vazia vai das 24h até o começo dele, como no mockup', async () => {
+  it('quando o dia seguinte só começa depois da meia-noite (4h), a faixa vazia vai das 24h até o começo dele, como no mockup', async () => {
     api(comFlorestal({ funcoes: [funcao('Motorista', [[deHoje('Sd', 'SOUZA', '102145-9'), deAmanha('Sd', 'PRADO', '105000-1', 1680, '04:00')]])] }));
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const card = await screen.findByRole('region', { name: 'Florestal' });
     const vazias = [...card.querySelectorAll<HTMLElement>('[data-ninguem-de-amanha]')];
     expect(vazias).toHaveLength(1);
-    // das 24h (75%) às 04h do dia seguinte: 4 em 32 horas da janela, 12,5%
+    // das 24h (75%) às 4h do dia seguinte: 4 em 32 horas da janela, 12,5%
     expect(vazias[0]!.style.left).toBe('75%');
     expect(vazias[0]!.style.width).toBe('12.5%');
   });

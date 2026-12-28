@@ -83,10 +83,10 @@ describe('o bloco que emenda turnos (6.267)', () => {
   });
   const vaga = (inicio: string, fim: string, extra: Partial<LugarNoTurno & { cnhExigida: string | null }> = {}) => ({ ...DIA, inicio, fim, cnhExigida: null, ...extra });
 
-  it('cabe numa vaga que cobre o bloco todo (08h às 08h) e não cabe numa que cobre só um turno', () => {
+  it('cabe numa vaga que cobre o bloco todo (8h às 8h) e não cabe numa que cobre só um turno', () => {
     expect(motivoDeNaoCaber(bloco(), vaga('08:00', '08:00'))).toBeNull();
-    expect(motivoDeNaoCaber(bloco(), vaga('08:00', '20:00'))).toBe('Esta vaga não cobre o bloco todo dele (08h às 08h).');
-    expect(motivoDeNaoCaber(bloco(), vaga('20:00', '08:00'))).toBe('Esta vaga não cobre o bloco todo dele (08h às 08h).');
+    expect(motivoDeNaoCaber(bloco(), vaga('08:00', '20:00'))).toBe('Esta vaga não cobre o bloco todo dele (8h às 8h).');
+    expect(motivoDeNaoCaber(bloco(), vaga('20:00', '08:00'))).toBe('Esta vaga não cobre o bloco todo dele (8h às 8h).');
   });
 
   it('a mesma regra de sempre vale: outra escala, outro dia e a CNH conferida', () => {
@@ -95,15 +95,15 @@ describe('o bloco que emenda turnos (6.267)', () => {
     expect(motivoDeNaoCaber(bloco({ cnh: ['B'] }), vaga('08:00', '08:00', { cnhExigida: 'C' }))).toBe('Precisa de CNH C');
   });
 
-  it('um bloco que atravessa a meia-noite também cabe (20h às 08h numa vaga 20h–08h)', () => {
+  it('um bloco que atravessa a meia-noite também cabe (20h às 8h numa vaga 20h às 8h)', () => {
     expect(motivoDeNaoCaber(bloco({}, [['20:00', '08:00']]), vaga('20:00', '08:00'))).toBeNull();
     expect(motivoDeNaoCaber(bloco({}, [['00:00', '08:00'], ['08:00', '20:00']]), vaga('00:00', '20:00'))).toBeNull();
   });
 
-  it('a vaga só serve se tem um vínculo para cada turno do bloco (a guarnição de vínculo único 08h–08h não serve a quem emenda A e B)', () => {
+  it('a vaga só serve se tem um vínculo para cada turno do bloco (a guarnição de vínculo único 8h às 8h não serve a quem emenda A e B)', () => {
     const vinculo = (inicio: string, fim: string) => ({ escalaId: 'e1', inicio, fim });
     expect(motivoDeNaoCaber(bloco(), { ...vaga('08:00', '08:00'), turnosDaVaga: [vinculo('08:00', '20:00'), vinculo('20:00', '08:00')] })).toBeNull();
-    expect(motivoDeNaoCaber(bloco(), { ...vaga('08:00', '08:00'), turnosDaVaga: [vinculo('08:00', '08:00')] })).toBe('Esta vaga não cobre o bloco todo dele (08h às 08h).');
+    expect(motivoDeNaoCaber(bloco(), { ...vaga('08:00', '08:00'), turnosDaVaga: [vinculo('08:00', '08:00')] })).toBe('Esta vaga não cobre o bloco todo dele (8h às 8h).');
   });
 
   describe('motivoDoAlvo', () => {

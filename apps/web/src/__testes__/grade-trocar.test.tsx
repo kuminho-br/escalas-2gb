@@ -35,8 +35,8 @@ const TROCAS: OpcoesDeTroca = {
   escalados: [{
     militarId: 'm-bravo', posto: 'SD', nomeGuerra: 'BRAVO', matricula: '100002-2',
     alocacoes: [
-      { alocacaoId: 'a-b1', onde: 'Ordinário, 20h–08h, Motorista do ABT', permuta: true },
-      { alocacaoId: 'a-b2', onde: 'Ordinário, 08h–16h, sem guarnição', permuta: false },
+      { alocacaoId: 'a-b1', onde: 'Ordinário, 20h às 8h, Motorista do ABT', permuta: true },
+      { alocacaoId: 'a-b2', onde: 'Ordinário, 8h às 16h, sem guarnição', permuta: false },
     ],
   }],
   vagas: [
@@ -64,7 +64,7 @@ function api(extra: Parameters<typeof simularApi>[0] = {}) {
   });
 }
 const abrirTroca = async () => {
-  const servico = await screen.findByRole('listitem', { name: 'Pronto A, 08h–20h' });
+  const servico = await screen.findByRole('listitem', { name: 'Pronto A, 8h às 20h' });
   await userEvent.click(within(servico).getByRole('button', { name: 'Trocar' }));
   return screen.findByRole('dialog', { name: 'Trocar' });
 };
@@ -174,8 +174,8 @@ describe('grade geral: trocar', () => {
     expect(within(d).getByRole('tab', { name: 'Já escalados neste dia (1)' })).toBeInTheDocument();
     await abrirEscalados(d);
     expect(within(d).getByText('SD BRAVO')).toBeInTheDocument();
-    expect(within(d).getByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' })).toBeInTheDocument();
-    expect(within(d).getByRole('button', { name: 'Ordinário, 08h–16h, sem guarnição' })).toBeInTheDocument();
+    expect(within(d).getByRole('button', { name: 'Ordinário, 20h às 8h, Motorista do ABT' })).toBeInTheDocument();
+    expect(within(d).getByRole('button', { name: 'Ordinário, 8h às 16h, sem guarnição' })).toBeInTheDocument();
   });
 
   it('escolher um livre e confirmar manda { militarId, turnoId }, com o serviço escolhido', async () => {
@@ -198,8 +198,8 @@ describe('grade geral: trocar', () => {
     abrir(ABERTA);
     const d = await abrirTroca();
     await abrirEscalados(d);
-    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
-    expect(within(d).getByText('BRAVO está no Ordinário, 20h–08h, Motorista do ABT.')).toBeInTheDocument();
+    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h às 8h, Motorista do ABT' }));
+    expect(within(d).getByText('BRAVO está no Ordinário, 20h às 8h, Motorista do ABT.')).toBeInTheDocument();
     // a troca do painel do dia não é permuta (6.109)
     expect(within(d).getByText('Trocar os serviços', { selector: 'span' })).toBeInTheDocument();
     expect(within(d).queryByText(/Permuta/)).toBeNull();
@@ -212,8 +212,8 @@ describe('grade geral: trocar', () => {
     abrir(ABERTA);
     const d = await abrirTroca();
     await abrirEscalados(d);
-    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 08h–16h, sem guarnição' }));
-    expect(within(d).getByText('BRAVO está no Ordinário, 08h–16h, sem guarnição.')).toBeInTheDocument();
+    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 8h às 16h, sem guarnição' }));
+    expect(within(d).getByText('BRAVO está no Ordinário, 8h às 16h, sem guarnição.')).toBeInTheDocument();
     expect(within(d).queryByText('Trocar os serviços')).toBeNull();
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar os dois' }));
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ comAlocacaoId: 'a-b2' }));
@@ -398,9 +398,9 @@ describe('grade geral: trocar', () => {
       abrir(ABERTA);
       const d = await abrirTroca();
       await regiao(d, 'Em choque');
-      expect(await within(d).findByText('Já está em JES das 09h às 17h (Extra, 1ª SB).')).toBeInTheDocument();
+      expect(await within(d).findByText('Já está em JES das 9h às 17h (Extra, 1ª SB).')).toBeInTheDocument();
       await userEvent.click(within(d).getByRole('button', { name: 'Tirar e trocar: SD HOTEL' }));
-      expect(within(d).getByText('HOTEL está em JES, 10/12 das 09h às 17h. Tirar de lá e pôr no lugar de CABO?')).toBeInTheDocument();
+      expect(within(d).getByText('HOTEL está em JES, 10/12 das 9h às 17h. Tirar de lá e pôr no lugar de CABO?')).toBeInTheDocument();
       await userEvent.click(within(d).getByRole('button', { name: 'Tirar e trocar' }));
       await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-hotel', turnoId: 't-a', resolverChoque: { alocacaoId: 'a-jes' } }));
     });
@@ -443,7 +443,7 @@ describe('grade geral: trocar', () => {
       abrir(ABERTA);
       const d = await abrirTroca();
       await regiao(d, 'Em choque');
-      expect(await within(d).findByText('Já está em JES das 09h às 17h (Extra, 1ª SB).')).toBeInTheDocument();
+      expect(await within(d).findByText('Já está em JES das 9h às 17h (Extra, 1ª SB).')).toBeInTheDocument();
       expect(within(d).queryByRole('button', { name: /Tirar e trocar/ })).toBeNull();
     });
 
@@ -517,9 +517,9 @@ describe('grade geral: trocar', () => {
     abrir(ABERTA);
     const d = await abrirTroca();
     await abrirEscalados(d);
-    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
+    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h às 8h, Motorista do ABT' }));
     await userEvent.click(within(d).getByRole('button', { name: 'Voltar' }));
-    expect(within(d).getByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' })).toBeInTheDocument();
+    expect(within(d).getByRole('button', { name: 'Ordinário, 20h às 8h, Motorista do ABT' })).toBeInTheDocument();
     expect(chamadasA(f, POST)).toBe(0);
   });
 
@@ -528,7 +528,7 @@ describe('grade geral: trocar', () => {
     abrir(ABERTA);
     const d = await abrirTroca();
     await abrirEscalados(d);
-    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
+    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h às 8h, Motorista do ABT' }));
     expect(chamadasA(f, 'GET /api/alocacoes/a-1/trocas')).toBe(1);
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     await waitFor(() => expect(chamadasA(f, POST)).toBe(1));
@@ -543,7 +543,7 @@ describe('grade geral: trocar', () => {
     abrir(ABERTA);
     const d = await abrirTroca();
     await abrirEscalados(d);
-    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
+    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h às 8h, Motorista do ABT' }));
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     expect(await within(d).findByRole('alert')).toHaveTextContent('Sem a CNH exigida');
     await waitFor(() => expect(chamadasA(f, 'GET /api/alocacoes/a-1/trocas')).toBe(2));
@@ -554,7 +554,7 @@ describe('grade geral: trocar', () => {
     abrir(ABERTA);
     const d = await abrirTroca();
     await abrirEscalados(d);
-    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
+    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h às 8h, Motorista do ABT' }));
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     expect(await within(d).findByRole('alert')).toHaveTextContent('Sem a CNH exigida');
     expect(screen.getByRole('dialog', { name: 'Trocar' })).toBeInTheDocument();
@@ -656,7 +656,7 @@ describe('grade geral: trocar, a busca e os grupos recolhíveis (6.189)', () => 
     await userEvent.click(cabecalho(d, 'Externos'));
     await userEvent.type(within(d).getByRole('textbox', { name: BUSCA }), 'bravo');
     await abrirEscalados(d);
-    await userEvent.click(within(d).getByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
+    await userEvent.click(within(d).getByRole('button', { name: 'Ordinário, 20h às 8h, Motorista do ABT' }));
     await userEvent.click(within(d).getByRole('button', { name: 'Voltar' }));
     expect(within(d).getByRole('textbox', { name: BUSCA })).toHaveValue('bravo');
     expect(cabecalho(d, 'Já escalados neste dia')).toHaveAttribute('aria-selected', 'true');
@@ -669,7 +669,7 @@ describe('grade geral: trocar, a busca e os grupos recolhíveis (6.189)', () => 
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar' }));
     await within(d).findByRole('alert');
     expect(cabecalho(d, 'Já escalados neste dia')).toHaveAttribute('aria-selected', 'true');
-    expect(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' })).toHaveAttribute('data-impede');
+    expect(await within(d).findByRole('button', { name: 'Ordinário, 20h às 8h, Motorista do ABT' })).toHaveAttribute('data-impede');
   });
 
   it('a busca acha a matrícula digitada sem o hífen, também em "Já escalados neste dia" (6.194)', async () => {
@@ -700,7 +700,7 @@ describe('grade geral: trocar, a busca e os grupos recolhíveis (6.189)', () => 
     await trocarPorCharlie();
     expect(within(d).getByRole('textbox', { name: BUSCA })).toHaveValue('charlie');
     expect(contagens(d)).toEqual(['Da unidade (1)', 'Externos (0)', 'Acumulando (0)', 'Em choque (0)', 'Já escalados neste dia (1)']);
-    expect(within(d).getByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' })).toHaveAttribute('data-impede');
+    expect(within(d).getByRole('button', { name: 'Ordinário, 20h às 8h, Motorista do ABT' })).toHaveAttribute('data-impede');
     // e num grupo de quem está livre
     recusa.corpo = { erro: 'Não dá para trocar: HOTEL já tem outro serviço neste horário.', militarId: 'm-hotel' };
     await trocarPorCharlie();

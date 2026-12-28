@@ -67,7 +67,7 @@ describe('pegar e soltar', () => {
   it('clicar no militar e depois na vaga acesa move e avisa com Desfazer; o Desfazer manda o inverso', async () => {
     const f = montar();
     await userEvent.click(placa('SD MACEDO'));
-    expect(screen.getByRole('status')).toHaveTextContent('Escolha a vaga para SD MACEDO (07h–19h). As vagas onde ele cabe estão acesas.');
+    expect(screen.getByRole('status')).toHaveTextContent('Escolha a vaga para SD MACEDO (7h às 19h). As vagas onde ele cabe estão acesas.');
     expect(vaga('Escolher militar para Motorista da ABT')).toHaveAttribute('data-estado', 'cabe');
     expect(within(vaga('Escolher militar para Motorista da ABT') as HTMLElement).getByText('Soltar aqui')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Escolher militar para Motorista da ABT' }));

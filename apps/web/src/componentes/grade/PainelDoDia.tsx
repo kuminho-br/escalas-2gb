@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { textoFaixa, type FalhaDoDia, type NovasAlocacoesDoDia, type ServicoNoDia } from 'contratos';
+import type { FalhaDoDia, NovasAlocacoesDoDia, ServicoNoDia } from 'contratos';
 import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
@@ -17,6 +17,7 @@ import { AdicionarServico, type ResultadoDoEscalar } from './AdicionarServico';
 import { TrocarServico } from './TrocarServico';
 import { Espera } from '@/componentes/resposta/Espera';
 import { useAviso } from '@/componentes/resposta/useAviso';
+import { horarioDoTurno } from '@/lib/horario';
 
 /**
  * O painel do dia de um militar na Grade geral: como ele está naquele dia (afastamento, horários marcados, serviços, choques) e o que dá para
@@ -117,7 +118,7 @@ export function PainelDoDia({ unidadeId, daGrade, militarId, data, aoFechar, aoP
               {/* fora do vínculo sem horários, o voluntariado nem vem (6.95): o painel não diz que ele "não marcou" */}
               {(p.disponibilidade.length > 0 || !p.semLancar) && (
                 <p className="text-apagado">
-                  {p.disponibilidade.length ? `Marcou ${listaComE(p.disponibilidade.map((d) => textoFaixa(d.inicio, d.fim)))} no voluntariado.` : 'Não marcou voluntariado neste dia.'}
+                  {p.disponibilidade.length ? `Marcou ${listaComE(p.disponibilidade.map((d) => horarioDoTurno(d.inicio, d.fim)))} no voluntariado.` : 'Não marcou voluntariado neste dia.'}
                 </p>
               )}
               {p.choques.map((c) => <p key={c} className="text-alerta">{c}</p>)}
@@ -129,12 +130,12 @@ export function PainelDoDia({ unidadeId, daGrade, militarId, data, aoFechar, aoP
               ) : (
                 <ul className="grid gap-3">
                   {p.servicos.map((s) => (
-                    <li key={s.alocacaoId} aria-label={`${s.servico.nome} ${s.letra}, ${textoFaixa(s.inicio, s.fim)}`} className="grid gap-1 rounded-lg border border-linha p-3">
+                    <li key={s.alocacaoId} aria-label={`${s.servico.nome} ${s.letra}, ${horarioDoTurno(s.inicio, s.fim)}`} className="grid gap-1 rounded-lg border border-linha p-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <span aria-hidden className="rounded px-1.5 font-cond text-sm font-semibold whitespace-nowrap" style={estiloDaCor(s.servico.cor)}>
                           {s.servico.nome} {s.letra}
                         </span>
-                        <span aria-hidden className="text-sm">{textoFaixa(s.inicio, s.fim)}</span>
+                        <span aria-hidden className="text-sm">{horarioDoTurno(s.inicio, s.fim)}</span>
                         {!soConsulta && !s.deOutraUnidade && (
                           <span className="ml-auto flex gap-1.5 max-md:basis-full max-md:justify-end">
                             {aoPermutar && s.escalaId !== null && !s.permuta && s.acumulaCom.length === 0 && (

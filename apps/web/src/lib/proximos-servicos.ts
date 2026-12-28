@@ -1,6 +1,7 @@
 // O texto e a hora das placas dos próximos serviços na tela inicial (6.55, 6.102.1): puro, sem React. Datas 'aaaa-mm-dd', horas 'hh:mm'.
 import type { MeuServico } from 'contratos';
 import { diaDaSemanaPorExtenso } from './meses';
+import { horarioDoTurno } from './horario';
 
 const SEMANA_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const SEMANA_LONGA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -19,18 +20,8 @@ export function diaDoMes(data: string): string {
   return dia === 1 ? '1º' : String(dia);
 }
 
-/** '07:00' -> '7h'; '07:30' -> '7h30' */
-function horaCurta(hora: string): string {
-  const h = Number(hora.slice(0, 2));
-  const m = hora.slice(3, 5);
-  return m === '00' ? `${h}h` : `${h}h${m}`;
-}
-
-/** O horário do turno: '7h às 19h', '7h30 às 19h30'; fim à meia-noite é '24h' ('16h às 24h'); o turno que vira o dia é escrito como é ('19h às 7h'). */
-export function horarioCurto(inicio: string, fim: string): string {
-  const fimTexto = fim === '00:00' ? '24h' : horaCurta(fim);
-  return `${horaCurta(inicio)} às ${fimTexto}`;
-}
+/** O horário do turno: '7h às 19h', '7h30 às 19h30'; fim à meia-noite é '24h' ('16h às 24h'); o turno que vira o dia é escrito como é ('19h às 7h'). Mora em `lib/horario.ts` (6.315). */
+export const horarioCurto = horarioDoTurno;
 
 /** O que a leitura de tela diz do cartão: 'quinta, 26, Pronto, das 7h às 19h'. */
 export function rotuloDoCartao(s: Pick<MeuServico, 'data' | 'servico' | 'inicio' | 'fim'>): string {
