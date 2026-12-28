@@ -2,6 +2,7 @@
 // `planejarFusoes` só LÊ: monta, a partir do banco e das decisões do usuário, o que se junta, o que o CBMPE toma para si e o que se renomeia.
 // `executarFusoes` grava o plano na transação que o chamador abriu; quem decide se a transação termina em `commit` ou em `rollback` (a prévia) é o script (`fundir-heranca.ts`).
 // Nenhuma unidade real é citada aqui: as decisões entram por arquivo.
+import { horarioDoTurno } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife } from '../datas.ts';
@@ -419,7 +420,7 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
       const turnoOk = new Map<string, string>();
       for (const t of turnos) {
         if (!t.novo) l.recusas.push({ item, tabela: 'turno', motivo: `o turno ${t.letra} não existe no serviço que sobra` });
-        else if (t.inicio !== t.n_inicio || t.fim !== t.n_fim) l.recusas.push({ item, tabela: 'turno', motivo: `o turno ${t.letra} tem outro horário (${t.inicio}–${t.fim} aqui, ${t.n_inicio}–${t.n_fim} no que sobra)` });
+        else if (t.inicio !== t.n_inicio || t.fim !== t.n_fim) l.recusas.push({ item, tabela: 'turno', motivo: `o turno ${t.letra} tem outro horário (${horarioDoTurno(t.inicio, t.fim)} aqui, ${horarioDoTurno(t.n_inicio!, t.n_fim!)} no que sobra)` });
         else turnoOk.set(t.id, t.novo);
       }
       // as cotas do mesmo mês na seção: a fusão recusa e mostra os dois números, sem somar

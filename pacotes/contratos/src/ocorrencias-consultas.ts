@@ -43,8 +43,8 @@ export const LAYOUT_DO_ESPELHO = {
   canto: 'Natureza',
   total: 'Total',
   turnos: [
-    { numero: 1, curto: '1º', nome: '1º turno', horas: 'das 08h às 20h' },
-    { numero: 2, curto: '2º', nome: '2º turno', horas: 'das 20h às 08h' },
+    { numero: 1, curto: '1º', nome: '1º turno', horas: 'das 8h às 20h' },
+    { numero: 2, curto: '2º', nome: '2º turno', horas: 'das 20h às 8h' },
   ],
   /** As linhas de cima para baixo: as naturezas (na ordem do Mapa), depois as linhas próprias dos motivos. */
   blocos: ['naturezas', 'linhas_proprias'],

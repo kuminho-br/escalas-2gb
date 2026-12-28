@@ -4,7 +4,7 @@ import { porSigla } from '../arvore.ts';
 import { idsParaLeitura } from '../cadastros/heranca.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
-import { mesParaData, somarMeses, type FaixaDeDisponibilidade, type MarcacaoDoVoluntariado, type MeuVoluntariado, type MilitarDoVoluntariado, type MilitarParaVerVoluntariado, type SecaoDoVoluntariado, type ServicoNoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
+import { horaDoTurno, horarioDoTurno, mesParaData, somarMeses, type FaixaDeDisponibilidade, type MarcacaoDoVoluntariado, type MeuVoluntariado, type MilitarDoVoluntariado, type MilitarParaVerVoluntariado, type SecaoDoVoluntariado, type ServicoNoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
 import { blocosDoDia, cicloDe, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, equipeNoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
 import { unidadeDoRegistro } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
@@ -241,9 +241,6 @@ async function folgasDoMilitar(c: Consulta, unidadeId: string, mes: string, doMi
   return equipe ? folgas(equipe) : null;
 }
 
-/** "08:00" -> "08h"; "08:30" -> "08h30". */
-export const horaCurta = (h: string) => `${h.slice(0, 2)}h${h.slice(3) === '00' ? '' : h.slice(3)}`;
-
 /**
  * Os serviços em que o militar está escalado no mês, recortados por dia (o que passa da meia-noite dá uma parte em cada dia, e o do último dia do mês anterior entra no dia 1). Em qualquer unidade
  * e só o que conta: a escala já saiu do rascunho no mês (tem linha em `escala_estado`, da unidade e do mês da alocação; a mesma regra do gatilho da 0102) ou a alocação não tem escala (expediente, 6.106).
@@ -270,8 +267,8 @@ async function servicosNoMes(c: Consulta, militarId: string, mes: string, rascun
     // o turno que não termina depois do início passa da meia-noite
     const vira = r.fim <= r.inicio;
     return [
-      parte(r.data, r.inicio, vira ? '24:00' : r.fim, `${r.servico} ${horaCurta(r.inicio)}–${horaCurta(r.fim)}`),
-      ...(vira && r.fim !== '00:00' ? [parte(somarDias(r.data, 1), '00:00', r.fim, `${r.servico} até ${horaCurta(r.fim)}`)] : []),
+      parte(r.data, r.inicio, vira ? '24:00' : r.fim, `${r.servico} ${horarioDoTurno(r.inicio, r.fim)}`),
+      ...(vira && r.fim !== '00:00' ? [parte(somarDias(r.data, 1), '00:00', r.fim, `${r.servico} até ${horaDoTurno(r.fim)}`)] : []),
     ];
   });
   return partes.filter((p) => p.data.slice(0, 7) === mes).sort((a, b) => a.data.localeCompare(b.data) || a.inicio.localeCompare(b.inicio) || a.servico.localeCompare(b.servico, 'pt-BR'));

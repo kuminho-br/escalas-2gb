@@ -16,7 +16,7 @@ export class NadaLancado extends Error {
 type Turno = { servico: string; faixa: string; inicio: number; fim: number };
 const minutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
 
-/** O serviço e o horário do turno, para dizer qual item falhou ("JES", "20h–08h"). */
+/** O serviço e o horário do turno, para dizer qual item falhou ("JES", "20h às 8h"). */
 async function qualTurno(tx: Consulta, turnoId: string): Promise<Turno> {
   const t = (await tx.query<{ servico: string; inicio: string; fim: string }>("select s.nome as servico, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim from turno t join servico s on s.id = t.servico_id where t.id = $1", [turnoId])).rows[0];
   if (!t) return { servico: 'Serviço', faixa: '', inicio: 0, fim: 0 };

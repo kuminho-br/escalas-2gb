@@ -188,8 +188,8 @@ describe('Placa', () => {
 
   it('com aoClicar a placa inteira é um botão (o trecho da linha do tempo), sem o menu', async () => {
     const aoClicar = vi.fn();
-    render(<Placa {...ALFA} aoClicar={aoClicar} rotuloAcessivel="Motorista: SD ALFA, 08h–20h, Pronto" />);
-    await userEvent.click(screen.getByRole('button', { name: 'Motorista: SD ALFA, 08h–20h, Pronto' }));
+    render(<Placa {...ALFA} aoClicar={aoClicar} rotuloAcessivel="Motorista: SD ALFA, 8h às 20h, Pronto" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Motorista: SD ALFA, 8h às 20h, Pronto' }));
     expect(aoClicar).toHaveBeenCalledTimes(1);
   });
 });

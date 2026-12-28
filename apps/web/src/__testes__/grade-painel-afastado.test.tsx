@@ -106,7 +106,7 @@ describe('a troca recusada que diz quem (6.70)', () => {
   const comServico = (): PainelDoDia => ({ ...painelCom(null), servicos: [{ alocacaoId: 'a-1', escalaId: 'e-ord', escala: 'Ordinário', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00', guarnicao: null, funcao: null, acumulaCom: [] }] });
   const TROCAS: OpcoesDeTroca = {
     livres: { aptos: [{ militarId: 'm-livre', posto: 'SD', nomeGuerra: 'CHARLIE', matricula: '107003-3', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto' }] }], emChoque: [], fora: [], acumular: [] },
-    escalados: [{ militarId: 'm-bravo', posto: 'SD', nomeGuerra: 'BRAVO', matricula: '107002-2', alocacoes: [{ alocacaoId: 'a-b1', onde: 'Ordinário, 20h–08h, sem guarnição', permuta: true }] }],
+    escalados: [{ militarId: 'm-bravo', posto: 'SD', nomeGuerra: 'BRAVO', matricula: '107002-2', alocacoes: [{ alocacaoId: 'a-b1', onde: 'Ordinário, 20h às 8h, sem guarnição', permuta: true }] }],
     vagas: [],
   };
   const abrirTroca = async () => {
@@ -120,15 +120,15 @@ describe('a troca recusada que diz quem (6.70)', () => {
   const apiDaTroca = (resposta: unknown) => api(comServico(), { 'GET /api/alocacoes/a-1/trocas': { status: 200, corpo: TROCAS }, 'POST /api/alocacoes/a-1/trocar': { status: 409, corpo: resposta } });
 
   it('volta à lista com o texto da API e a linha do militar que impede marcada com o contorno', async () => {
-    apiDaTroca({ erro: 'Não dá para permutar: BRAVO ficaria com o Pronto (08h às 20h) e já está no Bioma deste dia.', militarId: 'm-bravo' });
+    apiDaTroca({ erro: 'Não dá para permutar: BRAVO ficaria com o Pronto (8h às 20h) e já está no Bioma deste dia.', militarId: 'm-bravo' });
     abrir(ABERTA);
     const d = await abrirTroca();
     await abrirEscalados(d);
-    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, sem guarnição' }));
+    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h às 8h, sem guarnição' }));
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
-    expect(await within(d).findByRole('alert')).toHaveTextContent('Não dá para permutar: BRAVO ficaria com o Pronto (08h às 20h) e já está no Bioma deste dia.');
+    expect(await within(d).findByRole('alert')).toHaveTextContent('Não dá para permutar: BRAVO ficaria com o Pronto (8h às 20h) e já está no Bioma deste dia.');
     // de volta à lista: a linha do BRAVO tem o contorno de alerta; a do CHARLIE, não
-    const linhaDoBravo = within(d).getByRole('button', { name: 'Ordinário, 20h–08h, sem guarnição' });
+    const linhaDoBravo = within(d).getByRole('button', { name: 'Ordinário, 20h às 8h, sem guarnição' });
     expect(linhaDoBravo).toHaveAttribute('data-impede');
     expect(linhaDoBravo.className).toContain('ring-alerta');
     await abrirDaUnidade(d);
@@ -136,21 +136,21 @@ describe('a troca recusada que diz quem (6.70)', () => {
   });
 
   it('a recusa de um livre marca a linha dele', async () => {
-    apiDaTroca({ erro: 'Não dá para trocar: CHARLIE já tem Saldo das 07h às 13h neste dia.', militarId: 'm-livre' });
+    apiDaTroca({ erro: 'Não dá para trocar: CHARLIE já tem Saldo das 7h às 13h neste dia.', militarId: 'm-livre' });
     abrir(ABERTA);
     const d = await abrirTroca();
     await userEvent.click(await within(d).findByRole('button', { name: /CHARLIE/ }));
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar' }));
-    expect(await within(d).findByRole('alert')).toHaveTextContent('Não dá para trocar: CHARLIE já tem Saldo das 07h às 13h neste dia.');
+    expect(await within(d).findByRole('alert')).toHaveTextContent('Não dá para trocar: CHARLIE já tem Saldo das 7h às 13h neste dia.');
     expect(within(d).getByRole('button', { name: /CHARLIE/ })).toHaveAttribute('data-impede');
   });
 
   it('ao escolher outro militar depois da recusa, o erro do anterior não vai junto para a confirmação', async () => {
-    apiDaTroca({ erro: 'Não dá para permutar: BRAVO ficaria com o Pronto (08h às 20h) e já está no Bioma deste dia.', militarId: 'm-bravo' });
+    apiDaTroca({ erro: 'Não dá para permutar: BRAVO ficaria com o Pronto (8h às 20h) e já está no Bioma deste dia.', militarId: 'm-bravo' });
     abrir(ABERTA);
     const d = await abrirTroca();
     await abrirEscalados(d);
-    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, sem guarnição' }));
+    await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h às 8h, sem guarnição' }));
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     await within(d).findByRole('alert');
     await abrirDaUnidade(d);

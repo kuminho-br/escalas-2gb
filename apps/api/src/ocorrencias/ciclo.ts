@@ -92,7 +92,7 @@ async function marcaHorario(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso, guarn
   if (!chefeAgora(p, guarnicaoId) && !(await despachaNa(c, p, o.unidadeId))) return false;
   return aberto || !passouOPrazo;
 }
-/** Quem estava no empenho se ajusta até as 08h por quem despacha (decisão 9); depois, o nível de acesso ou a competência. */
+/** Quem estava no empenho se ajusta até as 8h por quem despacha (decisão 9); depois, o nível de acesso ou a competência. */
 async function ajustaMilitares(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso, empenhadaEm: string): Promise<boolean> {
   if (diaDeServico(p.agora) === diaDeServico(new Date(empenhadaEm)) && (await despachaNa(c, p, o.unidadeId))) return true;
   return porNivelOuCompetencia(c, p.usuarioId, o.unidadeId, p.agora);

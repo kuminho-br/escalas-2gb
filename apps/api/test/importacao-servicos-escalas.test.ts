@@ -184,12 +184,12 @@ describe('importação de serviços, turnos e escalas', () => {
   it('mudança de horário aparece como alterado', async () => {
     const t = TURNOS.map((l) => (l[0] === 'JES' ? ['JES', 'A', '07:00', '19:00', 12, 'PJES', 'PJES'] : l));
     const previa = await importar({ t });
-    expect(previa.alterados).toEqual([{ chave: 'Serviço JES', descricao: 'JES', mudancas: ['Turno A: de 08:00–20:00 para 07:00–19:00'] }]);
+    expect(previa.alterados).toEqual([{ chave: 'Serviço JES', descricao: 'JES', mudancas: ['Turno A: de 8h às 20h para 7h às 19h'] }]);
   });
   it('TODOS junto com uma letra repete a faixa, e a repetição é ignorada com aviso', async () => {
     const v = [[atual, 'Defensoria', 'TODOS', 'ABT'], [atual, 'Defensoria', 'U', 'ABT']];
     const previa = await importar({ v });
-    expect(previa.avisos).toContain(`Defensoria: ABT já está na faixa 07h–19h em ${mesPorExtenso(atual)}; a repetição foi ignorada.`);
+    expect(previa.avisos).toContain(`Defensoria: ABT já está na faixa 7h às 19h em ${mesPorExtenso(atual)}; a repetição foi ignorada.`);
     await importar({ v }, true);
     expect((await escala('Defensoria')).vinculos[0]!.itens.filter((i) => i.guarnicao === 'ABT')).toHaveLength(1);
   });
@@ -198,7 +198,7 @@ describe('importação de serviços, turnos e escalas', () => {
     const previa = await importar({ v: [[atual, 'Ordinário', 'A', 'ABT']] });
     expect(previa.problemas).toContainEqual({
       aba: 'GUARNIÇÕES POR ESCALA', linha: 2,
-      mensagem: 'Turno A tem horários diferentes nos serviços da escala Ordinário (08h–16h, 08h–20h)',
+      mensagem: 'Turno A tem horários diferentes nos serviços da escala Ordinário (8h às 16h, 8h às 20h)',
       solucao: 'Escreva a faixa na coluna TURNO (ex.: 08:00-20:00).',
     });
   });
@@ -248,7 +248,7 @@ describe('importação de serviços, turnos e escalas', () => {
     const previa = await importar({ v: [[atual, 'Ordinário', '09:00-21:00', 'ABT']] });
     expect(previa.problemas).toContainEqual({
       aba: 'GUARNIÇÕES POR ESCALA', linha: 2,
-      mensagem: 'Faixa 09h–21h não existe nos serviços da escala Ordinário',
+      mensagem: 'Faixa 9h às 21h não existe nos serviços da escala Ordinário',
       solucao: 'Confira a coluna TURNO ou os horários na aba TURNOS.',
     });
   });

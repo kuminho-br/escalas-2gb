@@ -213,7 +213,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
   it('o bloco travado ou ocupado não arma o toque longo: o toque de 600 ms continua dando o recado do serviço no clique', async () => {
     simularApi({
       '/api/eu': { status: 200, corpo: COMUM },
-      [`GET /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ ...DAS_MARCAS, servicos: [{ data: dia(16), inicio: '08:00', fim: '20:00', servico: 'Pronto', cor: '#2F8F5B', rotulo: 'Pronto 08h–20h', consideraVoluntariado: false }] }) },
+      [`GET /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ ...DAS_MARCAS, servicos: [{ data: dia(16), inicio: '08:00', fim: '20:00', servico: 'Pronto', cor: '#2F8F5B', rotulo: 'Pronto 8h às 20h', consideraVoluntariado: false }] }) },
     });
     const cal = await abrirTela();
     const ocupado = within(cal).getByRole('button', { name: /^Dia 16, 8h às 20h: ocupado/ });
@@ -223,7 +223,7 @@ describe('o toque longo no bloco do Voluntariado (6.289)', () => {
     expect(recado()).toBeNull();
     fireEvent.pointerUp(ocupado, dedo());
     fireEvent.click(ocupado, { detail: 1 });
-    expect(recado()).toHaveTextContent('Você já está escalado: Pronto 08h–20h. Este horário não se marca.');
+    expect(recado()).toHaveTextContent('Você já está escalado: Pronto 8h às 20h. Este horário não se marca.');
   });
 
   it('desmontar a tela no meio do toque limpa o temporizador', async () => {

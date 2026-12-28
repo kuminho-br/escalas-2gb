@@ -125,12 +125,12 @@ describe('grade geral: o painel do dia', () => {
   });
 
   it('sem nada marcado, afastado e com choque: as frases do dia', async () => {
-    api({ ...PAINEL, disponibilidade: [], afastamento: { tipo: 'Férias', inicio: '2026-12-08', fim: '2026-12-12' }, choques: ['Choque de horário: Pronto A (08h–20h) com JES A (08h–20h)'], opcoes: [] });
+    api({ ...PAINEL, disponibilidade: [], afastamento: { tipo: 'Férias', inicio: '2026-12-08', fim: '2026-12-12' }, choques: ['Choque de horário: Pronto A (8h às 20h) com JES A (8h às 20h)'], opcoes: [] });
     abrir(ABERTA);
     const p = await painel();
     expect(within(p).getByText('Não marcou voluntariado neste dia.')).toBeInTheDocument();
     expect(within(p).getByText(/^Afastado:/)).toHaveTextContent('Afastado: Férias, de 8 a 12/12/2026');
-    expect(within(p).getByText('Choque de horário: Pronto A (08h–20h) com JES A (08h–20h)')).toHaveClass('text-alerta');
+    expect(within(p).getByText('Choque de horário: Pronto A (8h às 20h) com JES A (8h às 20h)')).toHaveClass('text-alerta');
     await userEvent.click(within(p).getByRole('button', { name: 'Adicionar serviço neste dia' }));
     expect(await within(p).findByText('Nenhum serviço disponível para ele neste dia.')).toBeInTheDocument();
   });
@@ -380,8 +380,8 @@ describe('grade geral: adicionar serviço neste dia', () => {
 
   it('a falha do tudo ou nada mostra a lista do que falhou, uma linha por problema, e as escolhas ficam como estavam', async () => {
     const FALHAS = [
-      { indice: 1, servico: 'JES', faixa: '08h–20h', motivo: 'Pronto 08h–20h com JES 08h–20h no mesmo dia' },
-      { indice: 2, servico: 'Bioma', faixa: '00h–08h', motivo: 'A cota de Bioma acabou.' },
+      { indice: 1, servico: 'JES', faixa: '8h às 20h', motivo: 'Pronto 8h às 20h com JES 8h às 20h no mesmo dia' },
+      { indice: 2, servico: 'Bioma', faixa: '0h às 8h', motivo: 'A cota de Bioma acabou.' },
     ];
     const { f, p } = await abrirAdicionar(COM_ABAS, { [POST_VARIAS]: { status: 409, corpo: { erro: 'Nada foi lançado: confira o que falhou.', falhas: FALHAS } } });
     await userEvent.selectOptions(turnoDe(p, 'Pronto'), 't-a');
@@ -390,7 +390,7 @@ describe('grade geral: adicionar serviço neste dia', () => {
     const aviso = await within(p).findByRole('alert');
     expect(aviso).toHaveTextContent('Nada foi lançado: confira o que falhou.');
     // o choque já diz os dois serviços; a outra falha vem com o serviço e o turno
-    expect(within(aviso).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pronto 08h–20h com JES 08h–20h no mesmo dia', 'Bioma 00h–08h: A cota de Bioma acabou.']);
+    expect(within(aviso).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pronto 8h às 20h com JES 8h às 20h no mesmo dia', 'Bioma 0h às 8h: A cota de Bioma acabou.']);
     expect(turnoDe(p, 'Pronto')).toHaveValue('t-a');
     expect(turnoDe(p, 'JES')).toHaveValue('t-jes');
     // nada foi gravado: a Grade não é lida de novo (só o painel do dia), o bloco fica aberto e nenhuma confirmação aparece (6.298)

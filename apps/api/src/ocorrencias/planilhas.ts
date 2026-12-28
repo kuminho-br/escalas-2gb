@@ -18,7 +18,7 @@ export async function planilhaDoEspelho(e: EspelhoDoMapa): Promise<ArrayBuffer> 
   const ws = wb.addWorksheet('ESPELHO');
   const turnos = LAYOUT_DO_ESPELHO.turnos;
   const larguraDasSbs = e.sbs.length * turnos.length;
-  ws.addRow([`Espelho do Mapa: dia de serviço ${dmy(e.dia)}, das 08h de ${dmy(e.dia)} às 08h do dia seguinte`]).font = { bold: true };
+  ws.addRow([`Espelho do Mapa: dia de serviço ${dmy(e.dia)}, das 8h de ${dmy(e.dia)} às 8h do dia seguinte`]).font = { bold: true };
   // o cabeçalho em duas linhas: a SB sobre os dois turnos
   const alto = ws.addRow([LAYOUT_DO_ESPELHO.canto, ...e.sbs.flatMap((s) => [s.sigla, ...turnos.slice(1).map(() => s.sigla)]), LAYOUT_DO_ESPELHO.total]);
   const baixo = ws.addRow(['', ...e.sbs.flatMap(() => turnos.map((t) => t.curto)), '']);

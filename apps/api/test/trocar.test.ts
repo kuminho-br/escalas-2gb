@@ -118,8 +118,8 @@ describe('as opções da troca', () => {
     // o do Bioma (diária) e o do Pronto B (ordinário): só o segundo é permuta com um serviço ordinário
     const escalados = Object.fromEntries(o.escalados.map((e) => [e.nomeGuerra, e.alocacoes]));
     expect(Object.keys(escalados).sort()).toEqual(['B1', 'B2']);
-    expect(escalados.B1).toEqual([{ alocacaoId: b1, onde: 'Ordinário, 08h–16h, sem guarnição', permuta: false }]);
-    expect(escalados.B2).toEqual([{ alocacaoId: expect.any(String), onde: 'Ordinário, 20h–08h, Combatente do ABT', permuta: true }]);
+    expect(escalados.B1).toEqual([{ alocacaoId: b1, onde: 'Ordinário, 8h às 16h, sem guarnição', permuta: false }]);
+    expect(escalados.B2).toEqual([{ alocacaoId: expect.any(String), onde: 'Ordinário, 20h às 8h, Combatente do ABT', permuta: true }]);
   });
 
   it('a alocação inexistente é 404 e sem papel é 403', async () => {
@@ -256,8 +256,8 @@ describe('trocar de lugar com quem já está escalado', () => {
     const o = await lerTrocas(meu);
     const dele = o.escalados.find((e) => e.nomeGuerra === 'B1')!;
     expect(dele.alocacoes.map((x) => [x.onde, x.permuta])).toEqual([
-      ['Ordinário, 08h–16h, sem guarnição', false],
-      ['Ordinário, 20h–08h, Combatente do ABT', true],
+      ['Ordinário, 8h às 16h, sem guarnição', false],
+      ['Ordinário, 20h às 8h, Combatente do ABT', true],
     ]);
     // troca com a diária do B1: o D2 vai para o Bioma, o B1 passa a fazer o Pronto A e segue no Pronto B
     expect((await trocar(meu, { comAlocacaoId: dele.alocacoes[0]!.alocacaoId })).status).toBe(200);
@@ -271,12 +271,12 @@ describe('trocar de lugar com quem já está escalado', () => {
     await alocar('F2', 'Pronto', 'a', d, { funcao: combatente });
     await alocar('F2', 'Pronto', 'b', d, { funcao: combatente });
     const noite = (await de('F2', d)).find((x) => x.turno_id === servico.Pronto!.b)!.id;
-    // o F2 iria para o Bioma (08h–16h) e continuaria com o Pronto A (08h–20h)
+    // o F2 iria para o Bioma (8h às 16h) e continuaria com o Pronto A (8h às 20h)
     const r = await trocar(meu, { comAlocacaoId: noite });
     expect(r.status).toBe(409);
-    // o texto nomeia quem é e o motivo (6.70): o F2 já tem o Pronto A, das 08h às 20h (o horário é o do que ele já tem); o corpo diz qual militar (a Grade marca a linha dele)
+    // o texto nomeia quem é e o motivo (6.70): o F2 já tem o Pronto A, das 8h às 20h (o horário é o do que ele já tem); o corpo diz qual militar (a Grade marca a linha dele)
     const corpo = await r.json();
-    expect(corpo.erro).toBe('Não dá para trocar: F2 já tem Pronto das 08h às 20h neste dia.');
+    expect(corpo.erro).toBe('Não dá para trocar: F2 já tem Pronto das 8h às 20h neste dia.');
     expect(corpo.militarId).toBe(militar.F2);
     expect(await de('F1', d)).toEqual([expect.objectContaining({ id: meu })]);
     expect(await de('F2', d)).toHaveLength(2);
@@ -287,11 +287,11 @@ describe('trocar de lugar com quem já está escalado', () => {
     const noiteDoD1 = await alocar('D1', 'Pronto', 'b', d, { funcao: combatente });
     await alocar('D1', 'Bioma', 'a', d);
     const diaDoD2 = await alocar('D2', 'Pronto', 'a', d, { funcao: combatente });
-    // as duas são ordinárias: é uma permuta. O D1 ficaria com o Pronto das 08h às 20h e já está no Bioma, que cobre parte do mesmo horário
+    // as duas são ordinárias: é uma permuta. O D1 ficaria com o Pronto das 8h às 20h e já está no Bioma, que cobre parte do mesmo horário
     const r = await trocar(noiteDoD1, { comAlocacaoId: diaDoD2 });
     expect(r.status).toBe(409);
     const corpo = await r.json();
-    expect(corpo.erro).toBe('Não dá para permutar: D1 ficaria com o Pronto (08h às 20h) e já está no Bioma deste dia.');
+    expect(corpo.erro).toBe('Não dá para permutar: D1 ficaria com o Pronto (8h às 20h) e já está no Bioma deste dia.');
     expect(corpo.militarId).toBe(militar.D1);
     expect(await de('D2', d)).toEqual([expect.objectContaining({ id: diaDoD2 })]);
   });
@@ -303,7 +303,7 @@ describe('trocar de lugar com quem já está escalado', () => {
     const r = await trocar(id, { militarId: militar.E1, turnoId: servico.Pronto!.a });
     expect(r.status).toBe(409);
     const corpo = await r.json();
-    expect(corpo.erro).toBe('Não dá para trocar: E1 já tem Bioma das 08h às 16h neste dia.');
+    expect(corpo.erro).toBe('Não dá para trocar: E1 já tem Bioma das 8h às 16h neste dia.');
     expect(corpo.militarId).toBe(militar.E1);
     expect(await de('C1', d)).toEqual([expect.objectContaining({ id })]);
   });

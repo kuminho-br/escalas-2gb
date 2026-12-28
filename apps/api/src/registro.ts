@@ -1,9 +1,8 @@
 // O registro das exceções (tabela `registro_de_alteracao`, migração 0044): o que outra pessoa mudou no voluntariado de um militar (7.1; por dia desde a 6.186), a marca que um serviço apagou
 // (6.186, gravada pelo gatilho da migração 0102) e a alteração no passado de uma escala lançada (7.3). Só de acréscimo: a aplicação grava e lê, nunca atualiza nem apaga.
-import { mesParaData, type FaixaDeDisponibilidade, type RegistroDeAlteracao } from 'contratos';
+import { horaDoTurno, horarioDoTurno, mesParaData, type FaixaDeDisponibilidade, type RegistroDeAlteracao } from 'contratos';
 import type { Faixa } from 'dominio';
 import type { Consulta } from './banco/banco.ts';
-import { horaCurta } from './voluntariado/leitura.ts';
 
 export type TipoDeRegistro = RegistroDeAlteracao['tipo'];
 
@@ -46,14 +45,14 @@ export function subtrairFaixas(a: Faixa[], b: Faixa[]): Faixa[] {
 export const minutosDoDia = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3));
 const emMinutos = (faixas: { inicio: string; fim: string }[]): Faixa[] => faixas.map((f) => ({ inicio: minutosDoDia(f.inicio), fim: minutosDoDia(f.fim) }));
 
-/** "das 08h às 16h e das 20h às 00h" (o fim do dia se diz 00h). */
+/** "das 8h às 16h e das 20h às 24h" (o fim do dia se diz 24h, como no resto do sistema). */
 const intervalos = (faixas: Faixa[]) => {
-  const hora = (min: number) => horaCurta(`${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`);
-  return faixas.map((f) => `das ${hora(f.inicio)} às ${hora(f.fim)}`).join(' e ');
+  const hora = (min: number, comoFim = false) => horaDoTurno(`${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`, comoFim);
+  return faixas.map((f) => `das ${hora(f.inicio)} às ${hora(f.fim, true)}`).join(' e ');
 };
 const diaDe = (data: string) => `Dia ${Number(data.slice(8, 10))}`;
 
-/** A frase da mudança de um dia: "Dia 23: marcou das 16h às 00h; tirou a marca das 08h às 12h." */
+/** A frase da mudança de um dia: "Dia 23: marcou das 16h às 24h; tirou a marca das 8h às 12h." */
 export function textoDoDiaDoVoluntariado(data: string, antes: FaixaDeDisponibilidade[], depois: FaixaDeDisponibilidade[]): string {
   const postas = subtrairFaixas(emMinutos(depois), emMinutos(antes));
   const tiradas = subtrairFaixas(emMinutos(antes), emMinutos(depois));
@@ -61,9 +60,9 @@ export function textoDoDiaDoVoluntariado(data: string, antes: FaixaDeDisponibili
   return `${diaDe(data)}: ${partes.join('; ')}.`;
 }
 
-/** A frase da marca apagada: "Dia 21: o Pronto 08h–08h ocupou o horário e apagou a marca das 08h às 16h." */
+/** A frase da marca apagada: "Dia 21: o Pronto 8h às 8h ocupou o horário e apagou a marca das 8h às 16h." */
 function textoDaMarcaApagada(data: string, apagadas: FaixaDeDisponibilidade[], turno: { servico: string; inicio: string; fim: string }): string {
-  return `${diaDe(data)}: o ${turno.servico} ${horaCurta(turno.inicio)}–${horaCurta(turno.fim)} ocupou o horário e apagou a marca ${intervalos(emMinutos(apagadas))}.`;
+  return `${diaDe(data)}: o ${turno.servico} ${horarioDoTurno(turno.inicio, turno.fim)} ocupou o horário e apagou a marca ${intervalos(emMinutos(apagadas))}.`;
 }
 
 function textoDaLinha(r: Linha): string {

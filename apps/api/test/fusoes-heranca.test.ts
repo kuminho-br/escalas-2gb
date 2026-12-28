@@ -304,7 +304,7 @@ describe('executarFusoes: o que muda no banco', () => {
     await executar(async ({ c, exec }) => {
       const r = exec.recusas.find((x) => x.tabela === 'turno')!;
       expect(r.item).toMatch(/^Saldo/);
-      expect(r.motivo).toMatch(/turno B.*19:00.*07:00.*20:00.*08:00/);
+      expect(r.motivo).toMatch(/turno B tem outro horário \(19h às 7h aqui, 20h às 8h no que sobra\)/);
       expect((await c.query('select 1 from servico where id = $1', [ids.saldo5])).rows).toHaveLength(1);
       expect((await c.query('select 1 from turno where servico_id = $1', [ids.saldo5])).rows).toHaveLength(2);
     });

@@ -17,9 +17,9 @@ describe('"Adicionar serviço": a função de abertura', () => {
   const OPCOES = [
     opcao({ ...vaga('g-abt', 'ABT', 'f-comb', 'Combatente') }),
     opcao({ ...vaga('g-res', 'Resgate', 'f-chefe', 'Chefe') }),
-    opcao({}), // Sem guarnição, 08h–20h
+    opcao({}), // Sem guarnição, 8h às 20h
     opcao({ inicio: '20:00', fim: '08:00', ...vaga('g-abt', 'ABT', 'f-mot', 'Motorista'), servicos: [{ servicoId: 's-pronto', turnoId: 't-b', nome: 'Pronto', semVoluntariado: false }] }),
-    opcao({ inicio: '20:00', fim: '08:00', servicos: [{ servicoId: 's-pronto', turnoId: 't-b', nome: 'Pronto', semVoluntariado: false }] }), // Sem guarnição, 20h–08h
+    opcao({ inicio: '20:00', fim: '08:00', servicos: [{ servicoId: 's-pronto', turnoId: 't-b', nome: 'Pronto', semVoluntariado: false }] }), // Sem guarnição, 20h às 8h
   ];
 
   it('em todo turno que tem a opção sem guarnição, é "Sem função" que vem marcada ao abrir', async () => {

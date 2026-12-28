@@ -17,10 +17,10 @@ const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const faixa = (n: number, inicio: string, fim: string): FaixaDeDisponibilidade => ({ data: dia(n), inicio, fim });
 const servico = (n: number, inicio: string, fim: string, rotulo: string, cor: string, consideraVoluntariado = false): ServicoNoVoluntariado => ({ data: dia(n), inicio, fim, servico: rotulo.split(' ')[0]!, cor, rotulo, consideraVoluntariado });
 const SERVICOS = [
-  servico(16, '08:00', '24:00', 'Pronto 08h–08h', '#2F8F5B'),
-  servico(17, '00:00', '08:00', 'Pronto até 08h', '#2F8F5B'),
-  servico(18, '16:00', '24:00', 'PJES 16h–00h', '#6E56A8', true),
-  servico(30, '08:00', '16:00', 'PJES 08h–16h', '#6E56A8', true),
+  servico(16, '08:00', '24:00', 'Pronto 8h às 8h', '#2F8F5B'),
+  servico(17, '00:00', '08:00', 'Pronto até 8h', '#2F8F5B'),
+  servico(18, '16:00', '24:00', 'PJES 16h às 24h', '#6E56A8', true),
+  servico(30, '08:00', '16:00', 'PJES 8h às 16h', '#6E56A8', true),
 ];
 const meu = (extra: Partial<MeuVoluntariado> = {}): MeuVoluntariado => ({
   militarId: 'm-eu', mes: MES, faixas: [faixa(10, '08:00', '16:00'), faixa(18, '16:00', '24:00'), faixa(20, '08:00', '16:00')], marcacoes: [], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: SERVICOS,
@@ -69,7 +69,7 @@ describe('o calendário sem coleta: a janela e o que o serviço faz (6.186.1)', 
     api();
     const cal = await abrirTela();
     expect(cal.querySelectorAll('[data-servico]')).toHaveLength(0);
-    expect(within(cal).queryByText('Pronto 08h–08h')).toBeNull();
+    expect(within(cal).queryByText('Pronto 8h às 8h')).toBeNull();
     const legenda = screen.getByRole('list', { name: 'Serviços do mês' });
     const itens = within(legenda).getAllByRole('listitem');
     // um por serviço (e não um por dia nem por turno), em ordem de nome
@@ -80,32 +80,32 @@ describe('o calendário sem coleta: a janela e o que o serviço faz (6.186.1)', 
   });
 
   it('a dica do bloco diz o serviço e o horário; com dois serviços no mesmo bloco, os dois, e o toque também', async () => {
-    api(meu({ servicos: [...SERVICOS, servico(22, '08:00', '12:00', 'PJES 08h–12h', '#6E56A8'), servico(22, '12:00', '16:00', 'Bioma 12h–16h', '#C08A1E')] }));
+    api(meu({ servicos: [...SERVICOS, servico(22, '08:00', '12:00', 'PJES 8h às 12h', '#6E56A8'), servico(22, '12:00', '16:00', 'Bioma 12h às 16h', '#C08A1E')] }));
     const cal = await abrirTela();
-    expect(bloco(cal, 16, '8h', '16h', ': ocupado, Pronto 08h–08h')).toHaveAttribute('title', 'Pronto 08h–08h');
-    expect(bloco(cal, 18, '16h', '24h', ': marcado e travado, PJES 16h–00h')).toHaveAttribute('title', 'Escalado em PJES 16h–00h');
-    const dois = bloco(cal, 22, '8h', '16h', ': ocupado, PJES 08h–12h');
-    expect(dois).toHaveAttribute('title', 'PJES 08h–12h e Bioma 12h–16h');
+    expect(bloco(cal, 16, '8h', '16h', ': ocupado, Pronto 8h às 8h')).toHaveAttribute('title', 'Pronto 8h às 8h');
+    expect(bloco(cal, 18, '16h', '24h', ': marcado e travado, PJES 16h às 24h')).toHaveAttribute('title', 'Escalado em PJES 16h às 24h');
+    const dois = bloco(cal, 22, '8h', '16h', ': ocupado, PJES 8h às 12h');
+    expect(dois).toHaveAttribute('title', 'PJES 8h às 12h e Bioma 12h às 16h');
     await userEvent.click(dois);
-    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Você já está escalado: PJES 08h–12h e Bioma 12h–16h. Este horário não se marca.');
+    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Você já está escalado: PJES 8h às 12h e Bioma 12h às 16h. Este horário não se marca.');
   });
 
   it('no dia que passou, tocar no bloco ocupado ainda diz o serviço', async () => {
-    api(meu({ servicos: [...SERVICOS, servico(11, '08:00', '16:00', 'PJES 08h–16h', '#6E56A8')] }));
+    api(meu({ servicos: [...SERVICOS, servico(11, '08:00', '16:00', 'PJES 8h às 16h', '#6E56A8')] }));
     const cal = await abrirTela();
-    await userEvent.click(bloco(cal, 11, '8h', '16h', ': ocupado, PJES 08h–16h'));
-    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('PJES 08h–16h');
+    await userEvent.click(bloco(cal, 11, '8h', '16h', ': ocupado, PJES 8h às 16h'));
+    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('PJES 8h às 16h');
     // o bloco sem serviço do dia que passou continua só de ver
     expect(within(linha(cal, 11)).getByRole('img', { name: 'Dia 11, 0h às 8h: não marcado' })).toBeInTheDocument();
   });
 
   it('Enter no bloco ocupado do dia que passou diz o serviço, e não salva', async () => {
-    const f = api(meu({ servicos: [...SERVICOS, servico(11, '08:00', '16:00', 'PJES 08h–16h', '#6E56A8')] }), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu() } });
+    const f = api(meu({ servicos: [...SERVICOS, servico(11, '08:00', '16:00', 'PJES 8h às 16h', '#6E56A8')] }), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu() } });
     const cal = await abrirTela();
     await userEvent.click(screen.getByRole('button', { name: 'Limpar' }));
-    bloco(cal, 11, '8h', '16h', ': ocupado, PJES 08h–16h').focus();
+    bloco(cal, 11, '8h', '16h', ': ocupado, PJES 8h às 16h').focus();
     await userEvent.keyboard('{Enter}');
-    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('PJES 08h–16h');
+    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('PJES 8h às 16h');
     expect(chamadasA(f, `PATCH /api/eu/voluntariado/${MES}`)).toBe(0);
   });
 
@@ -121,11 +121,11 @@ describe('o calendário sem coleta: a janela e o que o serviço faz (6.186.1)', 
     api();
     const cal = await abrirTela();
     for (const [n, de, ate] of [[16, '8h', '16h'], [16, '16h', '24h'], [17, '0h', '8h']] as const) {
-      expect(bloco(cal, n, de, ate, ': ocupado, ' + (n === 17 ? 'Pronto até 08h' : 'Pronto 08h–08h'))).toHaveAttribute('aria-disabled', 'true');
+      expect(bloco(cal, n, de, ate, ': ocupado, ' + (n === 17 ? 'Pronto até 8h' : 'Pronto 8h às 8h'))).toHaveAttribute('aria-disabled', 'true');
     }
-    const ocupado = bloco(cal, 16, '8h', '16h', ': ocupado, Pronto 08h–08h');
+    const ocupado = bloco(cal, 16, '8h', '16h', ': ocupado, Pronto 8h às 8h');
     await userEvent.click(ocupado);
-    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
+    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Você já está escalado: Pronto 8h às 8h. Este horário não se marca.');
     expect(screen.queryByText(/Alterações não salvas/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();
   });
@@ -133,14 +133,14 @@ describe('o calendário sem coleta: a janela e o que o serviço faz (6.186.1)', 
   it('o bloco marcado que um serviço voluntário usa fica travado, com o cadeado; clicar dá o recado do próprio, e a marca continua', async () => {
     api();
     const cal = await abrirTela();
-    const travado = bloco(cal, 18, '16h', '24h', ': marcado e travado, PJES 16h–00h');
+    const travado = bloco(cal, 18, '16h', '24h', ': marcado e travado, PJES 16h às 24h');
     expect(travado).toHaveAttribute('aria-pressed', 'true');
     expect(travado.querySelector('svg')).not.toBeNull();
     await userEvent.click(travado);
-    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Você está escalado em PJES 16h–00h: a marca fica enquanto o serviço existir.');
-    expect(bloco(cal, 18, '16h', '24h', ': marcado e travado, PJES 16h–00h')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Você está escalado em PJES 16h às 24h: a marca fica enquanto o serviço existir.');
+    expect(bloco(cal, 18, '16h', '24h', ': marcado e travado, PJES 16h às 24h')).toBeInTheDocument();
     // escalado sem ter marcado: ocupado, sem marca
-    expect(bloco(cal, 30, '8h', '16h', ': ocupado, PJES 08h–16h')).toBeInTheDocument();
+    expect(bloco(cal, 30, '8h', '16h', ': ocupado, PJES 8h às 16h')).toBeInTheDocument();
   });
 
   // 6.240: o fio do serviço nas amostras (e nos blocos) é a cor ajustada, a mesma da legenda do alto; a salva (#2F8F5B, que o texto branco não alcança) não aparece
@@ -166,11 +166,11 @@ describe('o calendário sem coleta: a janela e o que o serviço faz (6.186.1)', 
     await userEvent.click(within(cal).getByRole('button', { name: 'Dia 18: marcar o dia inteiro' }));
     expect(bloco(cal, 18, '0h', '8h')).toHaveAttribute('aria-pressed', 'true');
     expect(bloco(cal, 18, '8h', '16h')).toHaveAttribute('aria-pressed', 'true');
-    expect(bloco(cal, 18, '16h', '24h', ': marcado e travado, PJES 16h–00h')).toBeInTheDocument();
+    expect(bloco(cal, 18, '16h', '24h', ': marcado e travado, PJES 16h às 24h')).toBeInTheDocument();
     // o 16 só tem a madrugada livre
     await userEvent.click(within(cal).getByRole('button', { name: 'Dia 16: marcar o dia inteiro' }));
     expect(bloco(cal, 16, '0h', '8h')).toHaveAttribute('aria-pressed', 'true');
-    expect(bloco(cal, 16, '8h', '16h', ': ocupado, Pronto 08h–08h')).toBeInTheDocument();
+    expect(bloco(cal, 16, '8h', '16h', ': ocupado, Pronto 8h às 8h')).toBeInTheDocument();
   });
 
   it('"Limpar" só mexe nos dias que se editam: o passado e a marca travada ficam; o PATCH leva só o que mudou (Review Focus 2)', async () => {
@@ -215,7 +215,7 @@ describe('o calendário sem coleta: a janela e o que o serviço faz (6.186.1)', 
     await userEvent.type(within(painel).getByLabelText('Início do horário 1'), '1000');
     await userEvent.type(within(painel).getByLabelText('Fim do horário 1'), '1200');
     await userEvent.tab();
-    expect(within(painel).getByRole('alert')).toHaveTextContent('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
+    expect(within(painel).getByRole('alert')).toHaveTextContent('Você já está escalado: Pronto 8h às 8h. Este horário não se marca.');
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('status', { name: 'Alterações' })).toBeNull();
   });
@@ -237,7 +237,7 @@ describe('o calendário sem coleta: a janela e o que o serviço faz (6.186.1)', 
     const cal = await abrirTela();
     const mouse = { button: 0, pointerType: 'mouse' };
     fireEvent.pointerDown(bloco(cal, 16, '0h', '8h'), mouse);
-    fireEvent.pointerEnter(bloco(cal, 16, '8h', '16h', ': ocupado, Pronto 08h–08h'), mouse);
+    fireEvent.pointerEnter(bloco(cal, 16, '8h', '16h', ': ocupado, Pronto 8h às 8h'), mouse);
     fireEvent.pointerUp(window);
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(chamadasA(f, `PATCH /api/eu/voluntariado/${MES}`)).toBe(1));
@@ -285,14 +285,14 @@ function mudaDepoisDeGravar(f: ReturnType<typeof simularApi>, depois: Record<str
 
 describe('o que muda no servidor com a tela aberta (revisão final da 6.186.1)', () => {
   it('escalado enquanto marcava: depois da recusa, o que o serviço passou a ocupar volta atrás, o resto fica e dá para salvar', async () => {
-    const comOServico = meu({ servicos: [...SERVICOS, servico(19, '08:00', '16:00', 'Pronto 08h–16h', '#2F8F5B')] });
-    const f = mudaDepoisDeGravar(api(meu(), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 409, corpo: { erro: 'Você já está escalado: Pronto 08h–16h. Este horário não se marca.' } } }), { [`/api/eu/voluntariado/${MES}`]: comOServico });
+    const comOServico = meu({ servicos: [...SERVICOS, servico(19, '08:00', '16:00', 'Pronto 8h às 16h', '#2F8F5B')] });
+    const f = mudaDepoisDeGravar(api(meu(), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 409, corpo: { erro: 'Você já está escalado: Pronto 8h às 16h. Este horário não se marca.' } } }), { [`/api/eu/voluntariado/${MES}`]: comOServico });
     const cal = await abrirTela();
     await userEvent.click(bloco(cal, 19, '8h', '16h'));
     await userEvent.click(bloco(cal, 21, '8h', '16h'));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Você já está escalado: Pronto 08h–16h.');
-    await waitFor(() => expect(bloco(cal, 19, '8h', '16h', ': ocupado, Pronto 08h–16h')).toBeInTheDocument());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Você já está escalado: Pronto 8h às 16h.');
+    await waitFor(() => expect(bloco(cal, 19, '8h', '16h', ': ocupado, Pronto 8h às 16h')).toBeInTheDocument());
     expect(bloco(cal, 21, '8h', '16h')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('status', { name: 'Alterações' })).toHaveTextContent('Alterações não salvas: 1 dia');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
@@ -335,11 +335,11 @@ describe('os acabamentos das telas (6.191)', () => {
     api();
     await abrirTela();
     const painel = await abrirExtra(16);
-    expect(painel.getByText('Não dá para marcar: 8h às 24h (Pronto 08h–08h).')).toBeInTheDocument();
+    expect(painel.getByText('Não dá para marcar: 8h às 24h (Pronto 8h às 8h).')).toBeInTheDocument();
     await userEvent.click(painel.getByRole('button', { name: 'Adicionar horário' }));
     // só o início, ainda sem o fim
     await userEvent.type(painel.getByLabelText('Início do horário 1'), '1000');
-    expect(painel.getByRole('alert')).toHaveTextContent('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
+    expect(painel.getByRole('alert')).toHaveTextContent('Você já está escalado: Pronto 8h às 8h. Este horário não se marca.');
     expect(painel.getByLabelText('Início do horário 1')).toHaveAttribute('aria-invalid', 'true');
     // o começo do serviço pode ser o fim do horário: 06:00 às 08:00 é livre
     await userEvent.clear(painel.getByLabelText('Início do horário 1'));
@@ -355,7 +355,7 @@ describe('os acabamentos das telas (6.191)', () => {
   });
 
   it('o dia todo ocupado não oferece "marcar o dia inteiro": o botão diz que está ocupado e não marca', async () => {
-    api(meu({ faixas: [], servicos: [...SERVICOS, servico(25, '00:00', '24:00', 'Guarda 00h–00h', '#2F8F5B')] }));
+    api(meu({ faixas: [], servicos: [...SERVICOS, servico(25, '00:00', '24:00', 'Guarda 0h às 24h', '#2F8F5B')] }));
     const cal = await abrirTela();
     const botao = within(cal).getByRole('button', { name: 'Dia 25: ocupado' });
     expect(botao).toHaveAttribute('aria-disabled', 'true');
@@ -371,9 +371,9 @@ describe('os acabamentos das telas (6.191)', () => {
       const cal = await abrirTela();
       expect(within(cal).queryByText(/Pronto/)).toBeNull();
       expect(linha(cal, 17).querySelector('[data-outras]')).toHaveClass('row-start-2');
-      await userEvent.click(bloco(cal, 16, '8h', '16h', ': ocupado, Pronto 08h–08h'));
+      await userEvent.click(bloco(cal, 16, '8h', '16h', ': ocupado, Pronto 8h às 8h'));
       const aviso = screen.getByRole('status', { name: 'Aviso do calendário' });
-      expect(aviso).toHaveTextContent('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
+      expect(aviso).toHaveTextContent('Você já está escalado: Pronto 8h às 8h. Este horário não se marca.');
       // o recado vai na barra fixa de baixo: depois das 31 linhas, ele ficaria fora da tela
       expect(aviso.closest('[data-barra-de-salvar]')).not.toBeNull();
     } finally {
@@ -386,8 +386,8 @@ describe('os acabamentos das telas (6.191)', () => {
 // 6.276: o serviço de uma escala em rascunho aparece no calendário, só para ver: um fio tracejado e a dica; não ocupa, não trava e não muda o que se pode marcar.
 describe('o serviço em rascunho no calendário (6.276)', () => {
   const rascunho = (n: number, inicio: string, fim: string, rotulo: string, cor = '#B5482A', considera = false) => servico(n, inicio, fim, rotulo, cor, considera);
-  const DICA = 'Em rascunho: ainda pode mudar. Plantão 08h–16h';
-  const comRascunho = (extra: Partial<MeuVoluntariado> = {}, ...r: ServicoNoVoluntariado[]) => meu({ servicosEmRascunho: r.length ? r : [rascunho(22, '08:00', '16:00', 'Plantão 08h–16h')], ...extra });
+  const DICA = 'Em rascunho: ainda pode mudar. Plantão 8h às 16h';
+  const comRascunho = (extra: Partial<MeuVoluntariado> = {}, ...r: ServicoNoVoluntariado[]) => meu({ servicosEmRascunho: r.length ? r : [rascunho(22, '08:00', '16:00', 'Plantão 8h às 16h')], ...extra });
   const doRascunho = (cal: HTMLElement, n: number, de = '8h', ate = '16h') => within(cal).getByRole('button', { name: new RegExp(`^Dia ${n}, ${de} às ${ate}`) });
 
   it('o bloco leva o fio tracejado na cor do serviço e a dica; segue um bloco comum de marcar: sem aria-disabled, e o clique marca', async () => {
@@ -418,7 +418,7 @@ describe('o serviço em rascunho no calendário (6.276)', () => {
     const CASOS = [['amarelo', '#FFE14D'], ['vinho', '#8E1B1B'], ['azul-escuro', '#1E3A8A'], ['ciano claro', '#7DD3FC']] as const;
 
     it.each(CASOS)('o fio do serviço %s tem 2 px tracejado na cor do serviço e o apoio que contrasta com ela', async (_nome, cor) => {
-      api(comRascunho({}, rascunho(22, '08:00', '16:00', 'Plantão 08h–16h', cor)));
+      api(comRascunho({}, rascunho(22, '08:00', '16:00', 'Plantão 8h às 16h', cor)));
       const cal = await abrirTela();
       const fio = doRascunho(cal, 22).querySelector<HTMLElement>('[data-rascunho]')!;
       const daCor = estiloDaMarca(cor).backgroundColor;
@@ -431,14 +431,14 @@ describe('o serviço em rascunho no calendário (6.276)', () => {
     });
 
     it('o apoio do amarelo é escuro e o do vinho é claro', async () => {
-      api(comRascunho({}, rascunho(22, '08:00', '16:00', 'Plantão 08h–16h', '#FFE14D'), rascunho(23, '08:00', '16:00', 'Guarda 08h–16h', '#8E1B1B')));
+      api(comRascunho({}, rascunho(22, '08:00', '16:00', 'Plantão 8h às 16h', '#FFE14D'), rascunho(23, '08:00', '16:00', 'Guarda 8h às 16h', '#8E1B1B')));
       const cal = await abrirTela();
       expect(doRascunho(cal, 22).querySelector<HTMLElement>('[data-rascunho]')!.style.getPropertyValue('--apoio-do-fio')).toBe('#1C2430');
       expect(doRascunho(cal, 23).querySelector<HTMLElement>('[data-rascunho]')!.style.getPropertyValue('--apoio-do-fio')).toBe('#FFFFFF');
     });
 
     it('a legenda "Em rascunho (ainda pode mudar)" desenha o mesmo fio e o mesmo apoio do bloco, dentro de uma amostra sem contorno próprio', async () => {
-      api(comRascunho({}, rascunho(22, '08:00', '16:00', 'Plantão 08h–16h', '#8E1B1B')));
+      api(comRascunho({}, rascunho(22, '08:00', '16:00', 'Plantão 8h às 16h', '#8E1B1B')));
       const cal = await abrirTela();
       const bloco = doRascunho(cal, 22).querySelector<HTMLElement>('[data-rascunho]')!;
       const amostra = within(cal.parentElement as HTMLElement).getByText('Em rascunho (ainda pode mudar)').firstElementChild as HTMLElement;
@@ -456,7 +456,7 @@ describe('o serviço em rascunho no calendário (6.276)', () => {
   });
 
   it('o rascunho que considera o voluntariado, sobre uma marca: sem cadeado, e o clique desmarca', async () => {
-    api(comRascunho({ faixas: [faixa(22, '08:00', '16:00')] }, rascunho(22, '08:00', '16:00', 'Plantão 08h–16h', '#6E56A8', true)));
+    api(comRascunho({ faixas: [faixa(22, '08:00', '16:00')] }, rascunho(22, '08:00', '16:00', 'Plantão 8h às 16h', '#6E56A8', true)));
     const cal = await abrirTela();
     const b = doRascunho(cal, 22);
     expect(b.querySelector('[data-cadeado]')).toBeNull();
@@ -476,22 +476,22 @@ describe('o serviço em rascunho no calendário (6.276)', () => {
   });
 
   it('"Todos os sábados e domingos": o sábado com rascunho é marcado', async () => {
-    api(comRascunho({}, rascunho(26, '08:00', '16:00', 'Plantão 08h–16h')));
+    api(comRascunho({}, rascunho(26, '08:00', '16:00', 'Plantão 8h às 16h')));
     const cal = await abrirTela();
     await userEvent.click(screen.getByRole('button', { name: 'Todos os sábados e domingos' }));
     expect(doRascunho(cal, 26)).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('com o mesmo horário também em um serviço que vale, o bloco é ocupado e não leva o fio: vale o desenho do que vale', async () => {
-    api(comRascunho({ servicos: [...SERVICOS, rascunho(22, '08:00', '16:00', 'Guarda 08h–16h', '#2F8F5B')] }));
+    api(comRascunho({ servicos: [...SERVICOS, rascunho(22, '08:00', '16:00', 'Guarda 8h às 16h', '#2F8F5B')] }));
     const cal = await abrirTela();
-    const b = within(cal).getByRole('button', { name: /^Dia 22, 8h às 16h: ocupado, Guarda 08h–16h/ });
+    const b = within(cal).getByRole('button', { name: /^Dia 22, 8h às 16h: ocupado, Guarda 8h às 16h/ });
     expect(b.querySelector('[data-rascunho]')).toBeNull();
     expect(b.getAttribute('title')).not.toContain('Em rascunho');
   });
 
   it('a legenda do alto traz o serviço em rascunho uma vez só (sem repetir o que vale), e a de baixo explica o fio só quando há rascunho no mês', async () => {
-    api(comRascunho({}, rascunho(22, '08:00', '16:00', 'PJES 08h–16h', '#6E56A8'), rascunho(23, '08:00', '16:00', 'PJES 08h–16h', '#6E56A8'), rascunho(24, '08:00', '16:00', 'Plantão 08h–16h')));
+    api(comRascunho({}, rascunho(22, '08:00', '16:00', 'PJES 8h às 16h', '#6E56A8'), rascunho(23, '08:00', '16:00', 'PJES 8h às 16h', '#6E56A8'), rascunho(24, '08:00', '16:00', 'Plantão 8h às 16h')));
     const cal = await abrirTela();
     const itens = within(screen.getByRole('list', { name: 'Serviços do mês' })).getAllByRole('listitem').map((i) => i.textContent);
     expect(itens).toEqual(['PJES', 'Plantão', 'Pronto']);
@@ -503,28 +503,28 @@ describe('o serviço em rascunho no calendário (6.276)', () => {
   });
 
   it('só para ver, o bloco com rascunho é um botão, e o toque diz a frase no recado; com marca do escalante, o recado junta as duas', async () => {
-    api(comRascunho({ editavel: null, podeMarcar: false, motivo: 'Dezembro já passou: fica só para ver.' }, rascunho(22, '08:00', '16:00', 'Plantão 08h–16h')));
+    api(comRascunho({ editavel: null, podeMarcar: false, motivo: 'Dezembro já passou: fica só para ver.' }, rascunho(22, '08:00', '16:00', 'Plantão 8h às 16h')));
     const cal = await abrirTela();
     const b = doRascunho(cal, 22);
     expect(b.querySelector('[data-rascunho]')).not.toBeNull();
     await userEvent.click(b);
-    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Em rascunho: ainda pode mudar. Plantão 08h–16h.');
+    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Em rascunho: ainda pode mudar. Plantão 8h às 16h.');
     // o bloco sem rascunho segue sem botão
     expect(within(cal).queryByRole('button', { name: /^Dia 23, 08h/ })).toBeNull();
   });
 
   it('só para ver, com marca do escalante no bloco, o recado junta as duas frases, a segunda com maiúscula', async () => {
     const marca = { data: dia(22), inicio: '08:00', fim: '16:00', por: 'escalante' as const, quem: 'Cb FONSECA', em: '2026-12-05' };
-    api(comRascunho({ editavel: null, podeMarcar: false, motivo: 'Dezembro já passou: fica só para ver.', faixas: [faixa(22, '08:00', '16:00')], marcacoes: [marca] }, rascunho(22, '08:00', '16:00', 'Plantão 08h–16h')));
+    api(comRascunho({ editavel: null, podeMarcar: false, motivo: 'Dezembro já passou: fica só para ver.', faixas: [faixa(22, '08:00', '16:00')], marcacoes: [marca] }, rascunho(22, '08:00', '16:00', 'Plantão 8h às 16h')));
     const cal = await abrirTela();
     await userEvent.click(doRascunho(cal, 22));
     const recado = screen.getByRole('status', { name: 'Aviso do calendário' }).textContent ?? '';
-    expect(recado).toContain('Em rascunho: ainda pode mudar. Plantão 08h–16h. ');
-    expect(recado).toMatch(/Plantão 08h–16h\. [A-ZÀ-Ý].*Cb FONSECA/);
+    expect(recado).toContain('Em rascunho: ainda pode mudar. Plantão 8h às 16h. ');
+    expect(recado).toMatch(/Plantão 8h às 16h\. [A-ZÀ-Ý].*Cb FONSECA/);
   });
 
   it('um rascunho que só cai em bloco com serviço que vale não entra nas legendas: elas não explicam o fio que não aparece', async () => {
-    api(comRascunho({ servicos: [...SERVICOS, rascunho(22, '08:00', '16:00', 'Guarda 08h–16h', '#2F8F5B')] }));
+    api(comRascunho({ servicos: [...SERVICOS, rascunho(22, '08:00', '16:00', 'Guarda 8h às 16h', '#2F8F5B')] }));
     const cal = await abrirTela();
     expect(within(screen.getByRole('list', { name: 'Serviços do mês' })).queryByText('Plantão')).toBeNull();
     expect(within(cal.parentElement as HTMLElement).queryByText('Em rascunho (ainda pode mudar)')).toBeNull();
