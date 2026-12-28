@@ -26,6 +26,7 @@ import { useMarcasDeNota } from '@/componentes/militares/MarcaDeNota';
 import { PainelDoDia } from '@/componentes/grade/PainelDoDia';
 import { ResumoDoDia } from '@/componentes/grade/ResumoDoDia';
 import { TabelaDaGrade, maximosDaGrade, nomeDoGrupo } from '@/componentes/grade/TabelaDaGrade';
+import type { PosicaoNaGrade } from '@/lib/usar-grade-pelo-teclado';
 import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Input } from '@/componentes/ui/input';
@@ -103,6 +104,9 @@ function GradeGeral() {
   const [filtro, setFiltro] = useState<FiltroDaLegenda | null>(null);
   // a resposta das opções só vale se a escolha continua a mesma: cada clique, cancelamento e troca de mês muda o número, e a resposta atrasada é descartada
   const pedidoDasOpcoes = useRef(0);
+  // 6.314: a célula ativa da Grade (a tabela some entre dois meses) e o que tinha o foco quando o painel da permuta abriu (para devolvê-lo ao fechar)
+  const posicaoDaGrade = useRef<PosicaoNaGrade | null>(null);
+  const origemDaPermuta = useRef<HTMLElement | null>(null);
   const encerrarEscolha = () => {
     pedidoDasOpcoes.current++;
     // o foco volta ao botão que ligou a escolha: as células trocam de elemento ao sair dela
@@ -403,7 +407,7 @@ function GradeGeral() {
               maximos={maximosDaGrade(grade.grupos)}
               marcasDeNota={marcasDeNota}
               escolhida={modoPermutas || escolha || lote.ligado ? null : escolhida}
-              permutas={modoPermutas && !escolha ? { mapa: mapaDePermutas, aberta: permutaAberta, aoAbrir: setPermutaAberta } : undefined}
+              permutas={modoPermutas && !escolha ? { mapa: mapaDePermutas, aberta: permutaAberta, aoAbrir: (id) => { origemDaPermuta.current = document.activeElement as HTMLElement | null; setPermutaAberta(id); } } : undefined}
               escolha={escolhaNaTabela}
               lote={lote.tabela}
               diaMarcado={diaMarcado}
@@ -414,6 +418,7 @@ function GradeGeral() {
               recolhidas={recolhidasNaTela}
               aoAlternar={alternarRecolhida}
               cheia={cheia}
+              posicao={posicaoDaGrade}
             />
           </div>
           {diaMarcado && grade.dias.some((d) => d.data === diaMarcado) && (
@@ -428,7 +433,7 @@ function GradeGeral() {
             />
           )}
           {lote.historico && <HistoricoDoLote {...lote.historico} />}
-          {modoPermutas && permutaDoPainel && <PainelDaPermuta key={permutaDoPainel.id} permuta={permutaDoPainel} gestor={ehGestor} aoFechar={() => setPermutaAberta(null)} />}
+          {modoPermutas && permutaDoPainel && <PainelDaPermuta key={permutaDoPainel.id} permuta={permutaDoPainel} gestor={ehGestor} aoFechar={() => { setPermutaAberta(null); setTimeout(() => { if (origemDaPermuta.current?.isConnected) origemDaPermuta.current.focus(); }, 0); }} />}
           {!modoPermutas && !lote.ligado && escolhida && (
             <PainelDoDia
               key={`${escolhida.linha}|${escolhida.militarId}|${escolhida.dia}`}

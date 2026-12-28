@@ -80,7 +80,7 @@ describe('nas tabelas com partes presas', () => {
     expect(cabecalhoDoMilitar.className).toContain('sombra-presa-esq');
     expect(screen.getByRole('columnheader', { name: 'PJES' }).className).toContain('min-[1440px]:border-l-3');
     expect(screen.getByRole('columnheader', { name: 'PJES' }).className).toContain('min-[1440px]:sombra-presa-dir');
-    expect(screen.getByRole('table').closest('[data-rolagem]')).not.toBeNull();
+    expect(screen.getByRole('grid').closest('[data-rolagem]')).not.toBeNull();
   });
 
   it('Review Focus 3: a matriz das escalas, com a coluna presa, usa a mesma peça', () => {

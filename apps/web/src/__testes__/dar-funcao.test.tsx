@@ -223,8 +223,9 @@ describe('teclado', () => {
     placa('SD MACEDO').focus();
     await userEvent.keyboard('{Enter}');
     expect(screen.getByRole('status')).toHaveTextContent('Escolha a vaga para SD MACEDO');
+    // 6.314: pego pelo teclado, o Tab anda pelas vagas (cada uma diz o que acontece), e não pelos botões de dentro delas
     await userEvent.tab();
-    expect(screen.getByRole('button', { name: 'Escolher militar para Motorista da ABT' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Soltar aqui: Motorista da ABT' })).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
   });

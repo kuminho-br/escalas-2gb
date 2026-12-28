@@ -60,7 +60,7 @@ export function CardDaGuarnicao({
           const vaga = nomeDaVaga(card.nome, f.funcao, card.funcoes.length);
           // a função sem limite (6.134): só as vagas do mínimo são vagas; o resto é o "Acrescentar" no fim
           const semLimite = f.maximo === null;
-          const lugar = { guarnicaoId: card.guarnicaoId, funcaoId: f.funcaoId, lugar: `${f.funcao} da ${card.nome}`, cnhExigida: f.cnhExigida };
+          const lugar = { guarnicaoId: card.guarnicaoId, funcaoId: f.funcaoId, lugar: `${f.funcao} da ${card.nome}`, funcao: f.funcao, guarnicao: card.nome, cnhExigida: f.cnhExigida };
           return (
             <FuncaoDoCartao key={f.funcaoId} nome={f.funcao} cnh={f.cnhExigida} conta={semLimite ? `${f.ocupantes.length} ${f.ocupantes.length === 1 ? 'militar' : 'militares'}` : undefined} emColunas={semLimite}>
               {f.ocupantes.map((o) => {
@@ -69,7 +69,7 @@ export function CardDaGuarnicao({
                 if (aoRemover) acoes.push({ rotulo: 'Remover da vaga', aoEscolher: () => aoRemover(o, card.nome, vaga, daVaga) });
                 const chave = `${o.alocacaoId}|${o.acumuloId ?? ''}`;
                 if (!dar) return <PlacaDoOcupante key={chave} o={o} vaga={vaga} acoes={acoes} />;
-                const lugar = { guarnicaoId: card.guarnicaoId, funcaoId: f.funcaoId, lugar: `${f.funcao} da ${card.nome}`, cnhExigida: f.cnhExigida };
+                const lugar = { guarnicaoId: card.guarnicaoId, funcaoId: f.funcaoId, lugar: `${f.funcao} da ${card.nome}`, funcao: f.funcao, guarnicao: card.nome, cnhExigida: f.cnhExigida };
                 // quem tem acúmulo (ou é o próprio acúmulo) não se pega: o militar ocupa mais de uma vaga, e mudar uma mexeria na outra
                 if (o.acumuloId !== null || o.acumulaCom.length > 0) {
                   return <PlacaPegavel key={chave} pegavel={pegavelDe(o, dar, lugar)} parada={MSG_TIRE_O_ACUMULO}><PlacaDoOcupante o={o} vaga={vaga} acoes={acoes} dica={MSG_TIRE_O_ACUMULO} /></PlacaPegavel>;

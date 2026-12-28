@@ -69,7 +69,7 @@ describe('grade geral: o dia de hoje (N0.4, achado T4)', () => {
     const rolar = comHoje(dia(10));
     api();
     abrir(`/grade?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     const cab = screen.getByRole('columnheader', { name: /^Dia 10,/ });
     expect(cab).toHaveAttribute('aria-current', 'date');
     // sem a marca visual do dia de hoje (diretriz do usuário, 23/11): o dia continua sendo o atual para o leitor de tela, e a tabela abre rolada até ele
@@ -83,7 +83,7 @@ describe('grade geral: o dia de hoje (N0.4, achado T4)', () => {
     const rolar = comHoje(dia(10));
     api();
     abrir(`/grade?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     await waitFor(() => expect(rolar).toHaveBeenCalledTimes(1));
     await userEvent.click(within(screen.getByRole('group', { name: 'Equipe' })).getByRole('button', { name: 'Bravo' }));
     await screen.findByRole('rowheader', { name: /BRAVO/ });
@@ -94,7 +94,7 @@ describe('grade geral: o dia de hoje (N0.4, achado T4)', () => {
     const rolar = comHoje('2027-01-10');
     api();
     abrir(`/grade?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     expect(screen.getAllByRole('columnheader').some((h) => h.hasAttribute('aria-current'))).toBe(false);
     expect(document.querySelector('[data-marca-hoje]')).toBeNull();
     expect(rolar).not.toHaveBeenCalled();
@@ -105,7 +105,7 @@ describe('grade geral: a tabela', () => {
   it('mostra os grupos na ordem da API e as linhas com os blocos (letra e cor do serviço)', async () => {
     api();
     abrir(`/?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     expect([...document.querySelectorAll('tr[data-grupo]')].map((g) => g.querySelector('strong')?.textContent)).toEqual(['Alfa', 'Bravo', 'ADM']);
     expect(screen.getAllByRole('rowheader').map((h) => h.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('CABO'), expect.stringContaining('ADM')]));
     const b = within(celula('CABO', 2, 'Pronto A')).getByText('A');
@@ -119,7 +119,7 @@ describe('grade geral: a tabela', () => {
   it('a grade rola dentro da própria caixa, nas duas direções', async () => {
     api();
     abrir(`/?mes=${MES}`);
-    const tabela = await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    const tabela = await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     // o jsdom não calcula "sticky": que o cabeçalho de fato fica à vista ao rolar se confere no navegador
     const caixa = tabela.closest('[data-rolagem="grade"]');
     expect(caixa).not.toBeNull();
@@ -133,7 +133,7 @@ describe('grade geral: a tabela', () => {
   it('a caixa deixa folga para as partes presas, para a célula escolhida não parar debaixo delas (achado da revisão final da 4.4)', async () => {
     api();
     abrir(`/?mes=${MES}`);
-    const caixa = (await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' })).closest('[data-rolagem="grade"]');
+    const caixa = (await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' })).closest('[data-rolagem="grade"]');
     // a coluna Militar (13rem) à esquerda, as duas colunas finais (8rem, a partir de 1440px) à direita e o cabeçalho (4rem) em cima
     expect(caixa).toHaveClass('scroll-pl-52', 'scroll-pt-16', 'min-[1440px]:scroll-pr-32');
   });
@@ -141,7 +141,7 @@ describe('grade geral: a tabela', () => {
   it('PJES e Diárias ficam presos à direita em tela larga, e não há coluna Voluntariado', async () => {
     api();
     abrir(`/?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     expect(screen.queryByRole('columnheader', { name: 'Voluntariado' })).toBeNull();
     // o cabeçalho já gruda em cima em qualquer largura; a borda direita só a partir de 1440px, e as células do corpo grudam junto
     const cabecalhos = ['PJES', 'Diárias'].map((nome) => screen.getByRole('columnheader', { name: nome }));
@@ -159,7 +159,7 @@ describe('grade geral: a tabela', () => {
   it('as duas colunas finais têm largura fixa de verdade (min e max iguais), para as presas se empilharem sem se sobrepor', async () => {
     api();
     abrir(`/?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     const finais = [...linhaDe('CABO').querySelectorAll<HTMLElement>('td')].slice(-2);
     ['PJES', 'Diárias'].forEach((nome, i) => {
       expect(screen.getByRole('columnheader', { name: nome })).toHaveClass('w-16', 'min-w-16', 'max-w-16');
@@ -170,7 +170,7 @@ describe('grade geral: a tabela', () => {
   it('o grupo mostra o nome e o total, preso à esquerda', async () => {
     api();
     abrir(`/?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     // 6.46: a faixa da equipe tem a mesma coluna presa das linhas (é ela que gruda à esquerda), para a fronteira da rolagem passar contínua
     const alfa = document.querySelector<HTMLElement>('tr[data-grupo="eq-alfa"] td:first-child [data-nome-do-grupo]')!;
     expect(alfa.closest('td')).toHaveClass('sticky', 'left-0');
@@ -220,7 +220,7 @@ describe('grade geral: a tabela', () => {
   it('o militar aparece com posto e nome na mesma linha e a matrícula embaixo', async () => {
     api();
     abrir(`/?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     const cabeca = screen.getByRole('rowheader', { name: /CABO/ });
     const nome = within(cabeca).getByText('CABO');
     expect(nome.tagName).toBe('STRONG');
@@ -234,7 +234,7 @@ describe('grade geral: a tabela', () => {
   it('os blocos têm largura fixa e se espalham por igual', async () => {
     api();
     abrir(`/?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     const dois = celula('SD1', 5, 'Pronto A, JES A');
     expect(dois).toHaveClass('justify-evenly');
     for (const bloco of within(dois).getAllByText('A')) {
@@ -247,7 +247,7 @@ describe('grade geral: a tabela', () => {
   it('clicar numa célula marca a linha do militar e a coluna do dia, e escolher outra célula troca a marcação', async () => {
     api();
     abrir(`/?mes=${MES}`);
-    await screen.findByRole('table', { name: /Grade geral/ });
+    await screen.findByRole('grid', { name: /Grade geral/ });
     expect(document.querySelector('[data-linha-marcada]')).toBeNull();
     expect(document.querySelector('[data-coluna-marcada]')).toBeNull();
     await userEvent.click(celula('CABO', 2, 'Pronto A'));
@@ -322,7 +322,7 @@ describe('grade geral: a legenda', () => {
     api();
     abrir(`/?mes=${MES}`);
     const legenda = await screen.findByRole('list', { name: 'Legenda' });
-    expect(legenda.compareDocumentPosition(screen.getByRole('table')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(legenda.compareDocumentPosition(screen.getByRole('grid')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // cada serviço leva o quadradinho liso, só com a cor (6.74), e no fim a dica de rolar para os lados
     expect(within(legenda).getAllByRole('listitem').map((i) => i.textContent)).toEqual(['Expediente', 'JES', 'Pronto', 'Choque de horário, afastamento ou ADM no Pronto', 'Para rolar para os lados, segure Shift e gire a roda do mouse.']);
   });
@@ -339,7 +339,7 @@ describe('grade geral: as colunas finais', () => {
   it('PJES e Diárias mostram o número com a barra proporcional ao maior da coluna em toda a grade', async () => {
     api();
     abrir(`/?mes=${MES}`);
-    await screen.findByRole('table');
+    await screen.findByRole('grid');
     // PJES: máximo 8 (SD1); Diárias: máximo 2 (SD1)
     expect(larguras('CABO')).toEqual(['50%', '0%']);
     expect(larguras('SD1')).toEqual(['100%', '100%']);
@@ -359,7 +359,7 @@ describe('a cota de saldo na Grade geral (6.38)', () => {
     };
     api(g);
     abrir(`/?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     const barra = within(linhaDe('ADM')).getByRole('img', { name: '2 de 6 saldos no mês' });
     // a matrícula vem antes da barra na ordem do documento, e a linha das duas espalha: matrícula à esquerda, barra à direita
     const matricula = within(linhaDe('ADM')).getByText('100001-1');
@@ -415,7 +415,7 @@ describe('a fronteira da rolagem na Grade geral (6.46 e 6.70)', () => {
   const abrirGrade = async () => {
     api();
     abrir(`/?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
   };
   const FRONTEIRA_A_DIREITA = ['border-r-3', 'border-r-tinta'];
   const FRONTEIRA_DO_PJES = ['min-[1440px]:border-l-3', 'min-[1440px]:border-l-tinta'];
@@ -470,7 +470,7 @@ describe('o grupo de filtro das equipes (6.46)', () => {
   const abrirGrade = async (busca = '') => {
     api();
     abrir(`/grade?mes=${MES}${busca}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     return screen.getByRole('group', { name: 'Equipe' });
   };
 
@@ -529,7 +529,7 @@ describe('a jornada se escreve "ADM" (6.46)', () => {
   it('a faixa da equipe, o filtro e a legenda da Grade dizem "ADM"; nenhum "Adm" sobra na tela', async () => {
     api();
     abrir(`/grade?mes=${MES}`);
-    await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
+    await screen.findByRole('grid', { name: 'Grade geral de dezembro de 2026' });
     expect([...document.querySelectorAll('tr[data-grupo]')].map((g) => g.querySelector('strong')?.textContent)).toEqual(['Alfa', 'Bravo', 'ADM']);
     expect(screen.getByRole('button', { name: 'ADM' })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\bAdm\b/);
@@ -698,7 +698,7 @@ describe('grade geral: o filtro de equipes e o clique', () => {
       abrir(`/?mes=${MES}&equipes=${encodeURIComponent('["eq-bravo"]')}`);
       await userEvent.type(await screen.findByLabelText('Buscar militar'), 'joao');
       expect(await screen.findByText('Ninguém com esse nome nas equipes escolhidas.')).toBeInTheDocument();
-      expect(screen.queryByRole('table')).toBeNull();
+      expect(screen.queryByRole('grid')).toBeNull();
     });
   });
 
@@ -825,7 +825,7 @@ describe('grade geral: recolher e mostrar a equipe', () => {
     await screen.findByRole('rowheader', { name: /CABO/ });
     await userEvent.click(nomeDaEquipe('eq-alfa'));
     await userEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
-    await screen.findByRole('table', { name: 'Grade geral de janeiro de 2027' });
+    await screen.findByRole('grid', { name: 'Grade geral de janeiro de 2027' });
     expect(nomeDaEquipe('eq-alfa')).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('rowheader', { name: /CABO/ })).toBeNull();
   });

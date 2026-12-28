@@ -194,7 +194,7 @@ describe('as cinco telas numa unidade só de consulta', () => {
     api();
     abrirEmConsulta(`/grade?mes=${MES}&militar=m-cabo&dia=${dia(10)}`);
     expect(await screen.findByText(FAIXA_DE_CONSULTA)).toBeInTheDocument();
-    await screen.findByRole('table', { name: /Grade geral/ });
+    await screen.findByRole('grid', { name: /Grade geral/ });
     const painel = await screen.findByRole('complementary', { name: 'Dia de SD CABO' });
     expect(await within(painel).findByRole('listitem', { name: 'Pronto A, 8h às 20h' })).toBeInTheDocument();
     expect(within(painel).getByText('ABT, Motorista', { exact: false })).toBeInTheDocument();
@@ -342,7 +342,7 @@ describe('quem só tem unidades de consulta: o oficial, com a marca ligada', () 
     const router = abrir('/grade');
     expect(await screen.findByText(FAIXA_DE_CONSULTA)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/grade');
-    await screen.findByRole('table', { name: /Grade geral/ });
+    await screen.findByRole('grid', { name: /Grade geral/ });
     expect(screen.queryByText(/dos auxiliares administrativos e gestores/)).toBeNull();
     expect(chamadasA(f, `GET /api/unidades/u-2sb/grade/${MES}`)).toBeGreaterThan(0);
   });

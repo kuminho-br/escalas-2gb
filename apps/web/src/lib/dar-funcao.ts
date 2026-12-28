@@ -4,7 +4,8 @@ import { motivoDaCnh } from 'dominio';
 import { horarioDoTurno } from '@/lib/horario';
 
 /** Uma vaga do turno, como a tela a conhece: a guarnição, a função e o texto "Motorista da ABT". */
-export type LugarNoTurno = { guarnicaoId: string; funcaoId: string; lugar: string; cnhExigida: string | null };
+/** `funcao` e `guarnicao` são os nomes que compõem `lugar` ("Motorista" e "ABT"): o nome que o leitor de tela dá à vaga (6.314). */
+export type LugarNoTurno = { guarnicaoId: string; funcaoId: string; lugar: string; funcao?: string; guarnicao?: string; cnhExigida: string | null };
 /** A vaga que o servidor tem gravada, quando a tela a mostra como "sem função" (a guarnição saiu do mês): o `de` do movimento. */
 export const deGravado = (p: Pegavel) => (p.de ? { guarnicaoId: p.de.guarnicaoId, funcaoId: p.de.funcaoId } : (p.posicaoGravada ?? null));
 
