@@ -121,15 +121,15 @@ export type DiaDaEscala = {
 export type RemocaoFeita = EscalaDoMes & { remocaoId: string };
 
 /**
- * O que escalar à mão devolve: a escala do mês, o id da alocação (6.84), `movida` (6.198: ela já existia no turno sem guarnição e foi para a vaga, em vez de ser criada) e, sem travar, o aviso de quem
- * é mais antigo que o adjunto de dia (6.163).
+ * O que escalar à mão devolve: a escala do mês, o id da alocação (6.84), `movida` (6.198: ela já existia no turno sem guarnição e foi para a vaga, em vez de ser criada).
+ * (6.312: o aviso de quem é mais antigo que o adjunto de dia saiu daqui.)
  */
-export type AlocacaoCriada = EscalaDoMes & { alocacaoId?: string; movida: boolean; aviso?: string };
+export type AlocacaoCriada = EscalaDoMes & { alocacaoId?: string; movida: boolean };
 /**
  * A resposta de escalar resolvendo um choque: o que o "Desfazer" precisa (a alocação daqui e a remoção de lá; `remocaoId` nulo quando só se passou por cima do expediente). `movida` (6.199): a alocação
  * já existia no turno sem guarnição e foi para esta vaga; o "Desfazer" a devolve ao turno. Nula: ela foi criada, e o "Desfazer" a apaga.
  */
-export type AlocacaoResolvida = EscalaDoMes & { desfazer: { alocacaoId: string; remocaoId: string | null; movida: { guarnicaoId: string; funcaoId: string } | null }; aviso?: string };
+export type AlocacaoResolvida = EscalaDoMes & { desfazer: { alocacaoId: string; remocaoId: string | null; movida: { guarnicaoId: string; funcaoId: string } | null } };
 
 /** "Desfazer" a resolução: tira a alocação nova (ou, com `movida`, devolve ao turno sem função a que foi movida daquela vaga) e devolve a de lá. */
 export const DesfazerResolucao = z.object({ alocacaoId: Id, remocaoId: Id.nullable(), movida: z.object({ guarnicaoId: Id, funcaoId: Id }).nullish(), justificativa: Justificativa });
@@ -241,18 +241,6 @@ export type Candidato = {
  */
 export const MSG_DESCANSO_DO_PJES = 'Menos de 12h de descanso depois do PJES';
 export const MSG_BLOCO_DE_PJES = 'PJES seguidos passam de 24h';
-
-/**
- * O aviso, sem travar, de que o militar escalado no dia é praça mais antiga que o adjunto de dia (6.163, RN-139). `funcao` é o nome cadastrado da função do adjunto (na SB, "Graduado de dia"):
- * a frase nunca diz "adjunto" fixo. `militar` e `adjunto` vêm com o posto ("CB Lima").
- */
-export const avisoMaisAntigoQueOAdjunto = (militar: string, funcao: string, adjunto: string): string => `${militar} é mais antigo que o ${funcao.toLowerCase()} (${adjunto}).`;
-/** A pré-escala sem a função do adjunto nas Configurações da escala (nem na unidade nem nas de cima): ninguém é posto nela (6.163). */
-export const SEM_FUNCAO_DO_ADJUNTO = 'Sem a função do adjunto de dia nas Configurações da escala: ninguém foi posto nela.';
-/** A pré-escala com a função cadastrada, mas sem nenhuma guarnição da escala que a tenha na composição: ninguém é posto nela (6.163). */
-export const nenhumaGuarnicaoComAFuncao = (funcao: string): string => `Nenhuma guarnição desta escala tem a função ${funcao.toLowerCase()}: ninguém foi posto nela.`;
-/** Os dias em que a vaga do adjunto, coberta pela guarnição, ainda ficou vazia depois da pré-escala: ninguém do Pronto no turno, ou ninguém que caiba nela (6.163). */
-export const vagaDoAdjuntoVazia = (dias: number, funcao: string): string => `Em ${dias} ${dias === 1 ? 'dia' : 'dias'} a vaga do ${funcao.toLowerCase()} ficou vazia.`;
 
 /**
  * O que choca com a vaga (6.38). `alocacao`: o serviço em que o militar já está (a escala e a unidade dele); `expediente`: o militar está de expediente no dia.

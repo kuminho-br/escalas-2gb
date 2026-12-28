@@ -108,8 +108,8 @@ export type FalhaDoDia = { indice: number; servico: string; faixa: string; motiv
 export const FRASE_NADA_LANCADO = 'Nada foi lançado: confira o que falhou.';
 /** A resposta 409 do lançamento de vários: nada ficou gravado, e `falhas` diz o que não passou. */
 export type RecusaDoDia = { erro: string; falhas: FalhaDoDia[] };
-/** A resposta 201: os ids das alocações criadas (na ordem do pedido), as linhas da Grade do militar para a tela trocar e, sem travar, o aviso de quem é mais antigo que o adjunto de dia (6.163). */
-export type AlocacoesDoDiaCriadas = { alocacoes: string[]; linhas: LinhasDaGrade; aviso?: string };
+/** A resposta 201: os ids das alocações criadas (na ordem do pedido), e as linhas da Grade do militar para a tela trocar. */
+export type AlocacoesDoDiaCriadas = { alocacoes: string[]; linhas: LinhasDaGrade };
 
 /** Um serviço do militar num dia: a alocação, com a escala, o horário, a guarnição e a função. `acumulaCom`: as vagas que ele também ocupa por acúmulo ("Função Guarnição"). */
 export type ServicoNoDia = {
@@ -160,8 +160,8 @@ export type OpcaoDeServico = {
 /** 6.106: lançar um serviço sem escala (a rota `POST /api/unidades/:u/alocacoes-sem-escala`). `mesmoAfastado`: o painel mostrou o aviso do afastamento. */
 export const NovaAlocacaoSemEscala = z.object({ militarId: Id, data: Data, turnoId: Id, mesmoAfastado: z.boolean().optional() });
 export type NovaAlocacaoSemEscala = z.infer<typeof NovaAlocacaoSemEscala>;
-/** A resposta de lançar um serviço sem escala: a alocação criada e, sem travar, o aviso de quem é mais antigo que o adjunto de dia (6.163.1; o expediente não avisa). */
-export type AlocacaoSemEscalaCriada = { alocacaoId: string; aviso?: string };
+/** A resposta de lançar um serviço sem escala: a alocação criada. */
+export type AlocacaoSemEscalaCriada = { alocacaoId: string };
 
 /** O motivo de não lançar serviço novo num dia em que o militar não está nem lotado na unidade, nem no alcance dela, nem trazido para ela (6.95). */
 export const MSG_FORA_DO_VINCULO = 'Fora do período em que este militar está nesta unidade.';

@@ -10,7 +10,7 @@ const GUARNICOES: PadroesDoMes['guarnicoes'] = [
   { guarnicaoId: 'g2', nome: 'Resgate', sigla: 'AR', turnos: ['A'], funcoes: [fn('comb', 'Combatente', 1), fn('res', 'Resgatista', 0)] },
 ];
 const mil = (militarId: string, nomeGuerra: string, extra: Partial<Militar> = {}): Militar => ({
-  militarId, posto: 'Sd', nomeGuerra, matricula: '100000-0', cnh: [], motorista: false, afastamento: null, afastadoOMesInteiro: false, acumulosQueSairam: [], padrao: null, sugestao: false, avisoCnh: null, avisoGuarnicao: null, ...extra,
+  militarId, posto: 'Sd', nomeGuerra, matricula: '100000-0', cnh: [], motorista: false, afastamento: null, afastadoOMesInteiro: false, acumulosQueSairam: [], padrao: null, avisoCnh: null, avisoGuarnicao: null, ...extra,
 });
 const EQUIPE = [mil('a', 'ALFA'), mil('b', 'BETO', { cnh: ['D'], motorista: true }), mil('c', 'CAIO'), mil('d', 'DUDA', { afastadoOMesInteiro: true })];
 const linhas = (l: Record<string, LinhaDoPadrao>) => new Map(Object.entries(l));

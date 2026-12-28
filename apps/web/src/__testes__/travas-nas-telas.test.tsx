@@ -44,30 +44,6 @@ describe('as telas dos assuntos da configuração com a trava de cima (6.98.2)',
     expect(screen.queryByText(/Travado por/)).toBeNull();
   });
 
-  const funcaoDoAdjunto = (trava: AssuntoDaConfiguracao) => {
-    simularApi({
-      '/api/eu': { status: 200, corpo: GESTOR },
-      'GET /api/unidades/u-1sb/travas': { status: 200, corpo: travas(trava) },
-      'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [] },
-      'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: [{ id: 'f-adj', nome: 'Adjunto de dia' }] },
-      'GET /api/unidades/u-1sb/funcao-do-adjunto': { status: 200, corpo: { funcaoAdjuntoId: null, propria: null, daUnidade: null } },
-    });
-    abrir('/configuracoes-da-escala?aba=equipes');
-  };
-
-  it('a função do adjunto de dia (6.284) fica só para leitura com a trava de Regras', async () => {
-    funcaoDoAdjunto('regras');
-    const campo = await screen.findByLabelText('Função do adjunto de dia');
-    await waitFor(() => expect(within(campo).getAllByRole('option')).toHaveLength(2));
-    expect(campo).toBeDisabled();
-  });
-
-  it('a função do adjunto de dia (6.284) não segue a trava de Equipes', async () => {
-    funcaoDoAdjunto('equipes');
-    const campo = await screen.findByLabelText('Função do adjunto de dia');
-    await waitFor(() => expect(campo).toBeEnabled());
-  });
-
   it('a trava de um assunto não alcança a tela de outro: com Serviços travado, as Escalas seguem com o botão', async () => {
     abrirCom(CASOS[1]!, 'servicos');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Nova escala' })).toBeInTheDocument());

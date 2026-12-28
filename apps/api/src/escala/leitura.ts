@@ -51,7 +51,7 @@ export type ModeloNaFaixa = { guarnicaoId: string; nome: string; viatura: string
 
 /**
  * As guarnições de cada faixa da escala no mês, pela chave "início|fim" (`chaveDaFaixa`): as do vínculo vigente cuja versão no mês está ativa, na ordem dos cards da Escala do mês.
- * É a fonte das vagas da Escala do mês e da vaga do adjunto de dia na pré-escala (6.163).
+ * É a fonte das vagas da Escala do mês e das funções padrão do Pronto (6.182).
  */
 export async function guarnicoesPorFaixa(c: Consulta, escalaId: string, mes: string, unidadeId: string, memo: MemoDoPedido = novoMemoDoPedido()): Promise<Map<string, ModeloNaFaixa[]>> {
   // vínculo vigente no mês (a maior vigência até ele) e a versão de cada guarnição no mês; o vínculo já traz as versões (6.213: uma leitura só, que a ordem de escalação, logo abaixo, reaproveita)

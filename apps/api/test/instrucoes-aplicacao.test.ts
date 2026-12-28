@@ -89,7 +89,6 @@ beforeAll(async () => {
   tipoDeAfastamento = async (nome) => (await api.banco.query<{ id: string }>('select id from tipo_afastamento where nome = $1', [nome])).rows[0]!.id;
   await inserir(api.banco, 'afastamento', { militar_id: militar.LIMA, tipo_afastamento_id: await tipoDeAfastamento('Curso'), inicio: DATA, fim: DATA });
   instrucao = (await (await api.pedir('gestorGb', 'POST', `${secao()}/instrucoes`, { titulo: 'Salvamento aquático', objetivo: '', inicio: '2026-12-01', fim: '2026-12-06', quemMinistra: 'O adjunto de dia' })).json() as Instrucao).id;
-  expect((await api.pedir('gestorGb', 'PUT', `${secao()}/funcao-do-adjunto`, { funcaoAdjuntoId: funcaoAdjunto })).status).toBe(200);
 });
 afterAll(async () => {
   await api.fechar();

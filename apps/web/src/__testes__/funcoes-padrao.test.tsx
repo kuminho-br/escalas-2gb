@@ -18,16 +18,16 @@ const GUARNICOES: PadroesDoMes['guarnicoes'] = [
 ];
 type Militar = PadroesDoMes['equipes'][number]['militares'][number];
 const mil = (id: string, posto: string, nomeGuerra: string, matricula: string, cnh: string[], padrao: [string, string] | null, extra: Partial<Militar> = {}): Militar => ({
-  militarId: id, posto, nomeGuerra, matricula, cnh, motorista: cnh.length > 0, afastamento: null, afastadoOMesInteiro: false, acumulosQueSairam: [], padrao: padrao ? { guarnicaoId: padrao[0], funcaoId: padrao[1], acumulos: [], reservaId: null } : null, sugestao: false, avisoCnh: null, avisoGuarnicao: null, ...extra,
+  militarId: id, posto, nomeGuerra, matricula, cnh, motorista: cnh.length > 0, afastamento: null, afastadoOMesInteiro: false, acumulosQueSairam: [], padrao: padrao ? { guarnicaoId: padrao[0], funcaoId: padrao[1], acumulos: [], reservaId: null } : null, avisoCnh: null, avisoGuarnicao: null, ...extra,
 });
 const PADROES = (origem: PadroesDoMes['origem'] = 'copiado'): PadroesDoMes => ({
-  mes: MES, origem, copiadoDe: origem === 'copiado' ? '2026-12' : null, funcaoDoAdjuntoId: 'f-adj', guarnicoes: GUARNICOES,
+  mes: MES, origem, copiadoDe: origem === 'copiado' ? '2026-12' : null, guarnicoes: GUARNICOES,
   equipes: [
     { equipeId: 'q-alfa', nome: 'ALFA', militares: [mil('a1', '2º Sgt', 'BARRETO', '102300-0', ['B'], ['g-abt', 'f-chefe']), mil('a2', 'Cb', 'MORAES', '102411-1', ['D'], ['g-abt', 'f-mot']), mil('a3', 'Sd', 'PINTO', '102485-5', [], ['g-abt', 'f-al'])] },
     {
       equipeId: 'q-bravo', nome: 'BRAVO',
       militares: [
-        mil('b1', '1º Sgt', 'CARDOSO', '102118-3', ['D'], ['g-apoio', 'f-adj'], { sugestao: true, afastamento: 'férias de 10 a 15/1' }),
+        mil('b1', '1º Sgt', 'CARDOSO', '102118-3', ['D'], ['g-apoio', 'f-adj'], { afastamento: 'férias de 10 a 15/1' }),
         mil('b2', '2º Sgt', 'PAIVA', '102205-6', ['C'], ['g-abt', 'f-chefe']),
         mil('b3', 'Cb', 'LUIZ FERNANDO', '102670-0', ['B'], null),
         mil('b4', 'Cb', 'BRANDÃO', '102781-1', ['B'], ['g-abt', 'f-mot'], { avisoCnh: 'Pede CNH D; no cadastro ele tem B. Entra sem função até você trocar.' }),
@@ -121,7 +121,7 @@ describe('a janela Funções padrão (6.182)', () => {
     expect(funcaoDe(d, quem)).toHaveValue('');
   });
 
-  it('as opções sem CNH e as cheias vêm desligadas com o motivo no texto; o selo "Sugestão" mostra a CNH que falta no cadastro', async () => {
+  it('as opções sem CNH e as cheias vêm desligadas com o motivo no texto; a linha de quem tem padrão sem a CNH mostra o aviso', async () => {
     api();
     const d = await abrirJanela();
     const quem = 'Cb LUIZ FERNANDO';
@@ -233,17 +233,6 @@ describe('a janela Funções padrão (6.182)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Funções padrão' })).toBeNull());
   });
 
-  it('o selo "Sugestão: o mais antigo" está na linha do adjunto sugerido e some quando a linha é trocada', async () => {
-    api();
-    const d = await abrirJanela();
-    expect(within(d).getByText('Sugestão: o mais antigo')).toBeInTheDocument();
-    await escolher(guarnicaoDe(d, '1º Sgt CARDOSO'), 'Resgate (AR)');
-    expect(within(d).queryByText('Sugestão: o mais antigo')).toBeNull();
-    // voltar ao que estava (Descartar) traz o selo de volta
-    await userEvent.click(within(d).getByRole('button', { name: 'Descartar' }));
-    expect(within(d).getByText('Sugestão: o mais antigo')).toBeInTheDocument();
-  });
-
   it('o aviso do alto: "Copiado de dezembro…" no mês copiado, o do primeiro mês, e nenhum no mês já gravado', async () => {
     api(PADROES('copiado'));
     const d = await abrirJanela();
@@ -255,7 +244,7 @@ describe('a janela Funções padrão (6.182)', () => {
     api(PADROES('primeiro'));
     const d = await abrirJanela();
     expect(within(d).getByText('Primeiro mês com funções padrão.')).toBeInTheDocument();
-    expect(within(d).getByText(/Todos começam sem padrão, fora o adjunto de dia sugerido em cada equipe\./)).toBeInTheDocument();
+    expect(within(d).getByText(/Todos começam sem padrão\./)).toBeInTheDocument();
   });
 
   it('o mês já gravado não traz aviso de cópia nem de primeiro mês', async () => {
@@ -296,7 +285,7 @@ describe('o acúmulo na janela Funções padrão (6.192)', () => {
     expect(maisUma(d, LUIZ)).toBeEnabled();
   });
 
-  it('acrescenta e tira acúmulos; a função do adjunto não é oferecida e a que ele já tem vem desligada; salvar manda a lista', async () => {
+  it('acrescenta e tira acúmulos; a que ele já tem vem desligada; salvar manda a lista', async () => {
     const f = api();
     const d = await abrirJanela();
     await principalDoLuiz(d);
@@ -304,7 +293,7 @@ describe('o acúmulo na janela Funções padrão (6.192)', () => {
     expect(funcaoDoAcumulo(d, 1, LUIZ)).toBeDisabled();
     expect(within(d).getByRole('button', { name: 'Tirar o acúmulo ainda sem função' })).toBeInTheDocument();
     await escolher(guarnicaoDoAcumulo(d, 1, LUIZ), 'Apoio Aquartelado');
-    expect(within(funcaoDoAcumulo(d, 1, LUIZ)).getAllByRole('option').map((o) => o.textContent)).toEqual(['Escolha a função', 'Despachante']);
+    expect(within(funcaoDoAcumulo(d, 1, LUIZ)).getAllByRole('option').map((o) => o.textContent)).toEqual(['Escolha a função', 'Adjunto de dia (cheia, 1 de 1)', 'Despachante']);
     await escolher(guarnicaoDoAcumulo(d, 1, LUIZ), 'Resgate (AR)');
     expect(within(funcaoDoAcumulo(d, 1, LUIZ)).getByRole('option', { name: 'Resgatista (já é dele)' })).toBeDisabled();
     expect(within(funcaoDoAcumulo(d, 1, LUIZ)).getByRole('option', { name: 'Motorista (pede CNH C)' })).toBeDisabled();
@@ -439,11 +428,11 @@ describe('a lista Reserva na janela Funções padrão (6.193)', () => {
     expect(opcoes(reservaDe(d, LUIZ))).toEqual(['Sem reserva', '1º Sgt CARDOSO', '2º Sgt PAIVA', 'Cb BRANDÃO']);
   });
 
-  it('na vaga do adjunto fica desligada, com o motivo', async () => {
+  it('na vaga do adjunto de dia a reserva é escolhida como em qualquer vaga (6.312)', async () => {
     api();
     const d = await abrirJanela();
-    expect(reservaDe(d, '1º Sgt CARDOSO')).toBeDisabled();
-    expect(within(d).getByText('O adjunto sai pela antiguidade, sem reserva.')).toBeInTheDocument();
+    expect(reservaDe(d, '1º Sgt CARDOSO')).toBeEnabled();
+    expect(within(d).queryByText(/sai pela antiguidade/)).toBeNull();
   });
 
   it('escolher conta como mudança, salvar manda a reserva, e "Sem padrão" a leva junto', async () => {
