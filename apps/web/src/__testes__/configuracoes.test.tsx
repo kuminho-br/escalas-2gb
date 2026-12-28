@@ -234,6 +234,69 @@ describe('configurações', () => {
       expect(await screen.findByRole('checkbox', { name: 'Mostrar os desativados (2)' })).toBeInTheDocument();
     });
 
+    // 6.314 (item 37): ao desativar, o foco não cai no corpo da página
+    describe('o foco ao desativar um item', () => {
+      const EM_MEMORIA = [{ id: 't1', nome: 'Férias', ativo: true }, { id: 't2', nome: 'Licença', ativo: true }, { id: 't3', nome: 'Curso', ativo: true }, { id: 't4', nome: 'Antigo', ativo: false }];
+      /** A lista de tipos guardada na memória do teste: o PATCH muda o que o GET devolve em seguida. */
+      function comTiposEmMemoria(iniciais: { id: string; nome: string; ativo: boolean }[]) {
+        let tipos = iniciais.map((t) => ({ ...t }));
+        const f = api({ 'GET /api/sistema/tipos-afastamento': { status: 200, corpo: tipos } }, ADMIN_RAIZ);
+        const padrao = f.getMockImplementation()!;
+        f.mockImplementation(async (entrada, init) => {
+          const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+          const m = /\/api\/sistema\/tipos-afastamento\/(t\d)$/.exec(url);
+          if (m && init?.method === 'PATCH') {
+            const { ativo } = JSON.parse(String(init.body)) as { ativo: boolean };
+            tipos = tipos.map((t) => (t.id === m[1] ? { ...t, ativo } : t));
+            return new Response(JSON.stringify(tipos.find((t) => t.id === m[1])), { status: 200, headers: { 'Content-Type': 'application/json' } });
+          }
+          if (url.endsWith('/api/sistema/tipos-afastamento') && (init?.method ?? 'GET') === 'GET') return new Response(JSON.stringify(tipos), { status: 200, headers: { 'Content-Type': 'application/json' } });
+          return padrao(entrada, init);
+        });
+      }
+      const botaoDe = (nome: string, rotulo: 'Desativar' | 'Reativar' = 'Desativar') => within(screen.getByText(nome).closest('li')!).getByRole('button', { name: rotulo });
+
+      it('desativarLevaAoSeguinte: o foco vai para o botão do item que vinha depois', async () => {
+        comTiposEmMemoria(EM_MEMORIA);
+        abrir('/configuracoes');
+        await abrirTipos();
+        await screen.findByText('Férias');
+        await userEvent.click(botaoDe('Férias'));
+        await waitFor(() => expect(screen.queryByText('Férias')).toBeNull());
+        await waitFor(() => expect(botaoDe('Licença')).toHaveFocus());
+      });
+
+      it('desativarOUltimoLevaAoAnterior: se era o último da lista, o foco vai para o anterior', async () => {
+        comTiposEmMemoria(EM_MEMORIA);
+        abrir('/configuracoes');
+        await abrirTipos();
+        await screen.findByText('Curso');
+        await userEvent.click(botaoDe('Curso'));
+        await waitFor(() => expect(screen.queryByText('Curso')).toBeNull());
+        await waitFor(() => expect(botaoDe('Licença')).toHaveFocus());
+      });
+
+      it('listaVaziaLevaACaixa: se a lista ficou sem itens, o foco vai para "Mostrar os desativados"', async () => {
+        comTiposEmMemoria([{ id: 't1', nome: 'Férias', ativo: true }, { id: 't4', nome: 'Antigo', ativo: false }]);
+        abrir('/configuracoes');
+        await abrirTipos();
+        await screen.findByText('Férias');
+        await userEvent.click(botaoDe('Férias'));
+        const caixa = await screen.findByRole('checkbox', { name: 'Mostrar os desativados (2)' });
+        await waitFor(() => expect(caixa).toHaveFocus());
+      });
+
+      it('comDesativadosOFocoFica: com a caixa marcada o item continua na lista e o foco fica no botão dele, que agora é "Reativar"', async () => {
+        comTiposEmMemoria(EM_MEMORIA);
+        abrir('/configuracoes');
+        await abrirTipos();
+        await userEvent.click(await screen.findByRole('checkbox', { name: 'Mostrar os desativados (1)' }));
+        await userEvent.click(botaoDe('Licença'));
+        await waitFor(() => expect(botaoDe('Licença', 'Reativar')).toHaveFocus());
+        expect(screen.getByText('Licença')).toBeInTheDocument();
+      });
+    });
+
     it('sem desativados, a caixa não aparece', async () => {
       api({ 'GET /api/sistema/tipos-afastamento': { status: 200, corpo: [{ id: 't1', nome: 'Férias', ativo: true }] } });
       abrir('/configuracoes');
