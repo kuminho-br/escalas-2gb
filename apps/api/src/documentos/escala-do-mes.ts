@@ -1,14 +1,14 @@
 // O documento em PDF da escala do mês (6.161): a escala de uma unidade num mês, como a conta pode vê-la, pelo cadastro do documento (6.160: o título, as vagas e os dias). "Militares no documento"
 // fala das vagas (6.161.2): com "todos", cada função sai com quem a ocupa e, até o mínimo dela, a vaga vazia com o traço; com "escalados", só as linhas com militar. A faixa sem nenhuma linha leva
 // uma linha só, com traço. Com "Resumo por militar no documento" (6.173), depois da tabela vem o resumo: uma linha por militar escalado nesta escala no mês, por antiguidade, e não depende das vagas.
-import { diasDoDocumento, type DiaDaEscala, type FaixaDoDia } from 'contratos';
+import { diasDoDocumento, horarioDoTurno, type DiaDaEscala, type FaixaDoDia } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { montarEscalaDoMes } from '../escala/leitura.ts';
 import { lerRegistro } from '../registro.ts';
 import { podeVerEscala } from '../escala/visibilidade.ts';
 import { antiguidadeDe } from '../enquete/quem.ts';
 import { ORDEM_DO_TURNO } from '../permutas/texto-do-documento.ts';
-import { dataDoInstante, geradoEm, horaCurta, linhaDaUnidade, mesComMaiuscula, quemGerou, semanaSemFeira } from './comum.ts';
+import { dataDoInstante, geradoEm, linhaDaUnidade, mesComMaiuscula, quemGerou, semanaSemFeira } from './comum.ts';
 import { desenharFolhas, type BlocoDaFolha, type DiaNaFolha, type LinhaDoMes } from './folha.ts';
 import { militaresDosDias, resumoPorMilitar } from './resumo-por-militar.ts';
 import { TEXTOS } from './textos.ts';
@@ -56,9 +56,9 @@ async function folhaFinalDaExecutada(c: Consulta, escalaId: string, unidadeId: s
 }
 
 /** O turno da linha: "1º turno · 7h às 19h". */
-const textoDoTurno = (f: FaixaDoDia) => {
+export const textoDoTurno = (f: FaixaDoDia) => {
   const letra = f.turnos[0]?.letra ?? '';
-  return `${ORDEM_DO_TURNO[letra] ?? letra} turno · ${horaCurta(f.inicio)} às ${horaCurta(f.fim)}`;
+  return `${ORDEM_DO_TURNO[letra] ?? letra} turno · ${horarioDoTurno(f.inicio, f.fim)}`;
 };
 
 const VAZIA: LinhaDoMes = { guarnicao: '', funcao: '', posto: '', nome: '', matricula: '', servico: '' };
