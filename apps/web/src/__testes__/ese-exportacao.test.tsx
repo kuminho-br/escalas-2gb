@@ -152,6 +152,45 @@ describe('a conferência', () => {
     expect(f.mock.calls.some(([u]) => String(u).includes('tipo=diferenca'))).toBe(true);
   });
 
+  it('a frase da diferença concorda no singular e no plural (6.317)', async () => {
+    const anterior = { em: '2027-01-02T13:00:00.000Z', por: 'SD FULANO', tipo: 'completa' as const, recorte: null };
+    api({
+      [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item()] },
+      [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ tipo: 'diferenca', incluir: 1, blocos: 1, tirar: 1, deFora: [], faltando: [], anterior }) },
+    });
+    abrirTela();
+    await userEvent.click(await screen.findByRole('button', { name: 'Exportar para o ESE' }));
+    const janela = await screen.findByRole('dialog');
+    expect(await within(janela).findByText(/^1 militar a incluir fica em 1 bloco\. A diferença supõe/)).toBeInTheDocument();
+    expect(janela.textContent).not.toMatch(/Os 1 militar/);
+  });
+
+  it('a frase da diferença no plural diz "3 militares a incluir ficam em 2 blocos" (6.317)', async () => {
+    const anterior = { em: '2027-01-02T13:00:00.000Z', por: 'SD FULANO', tipo: 'completa' as const, recorte: null };
+    api({
+      [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item()] },
+      [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ tipo: 'diferenca', incluir: 3, blocos: 2, tirar: 0, deFora: [], faltando: [], anterior }) },
+    });
+    abrirTela();
+    await userEvent.click(await screen.findByRole('button', { name: 'Exportar para o ESE' }));
+    const janela = await screen.findByRole('dialog');
+    expect(await within(janela).findByText(/^3 militares a incluir ficam em 2 blocos\. A diferença supõe/)).toBeInTheDocument();
+    expect(janela.textContent).not.toMatch(/Os 3 militares/);
+  });
+
+  it('sem militar a incluir, a frase da diferença não aparece (6.317)', async () => {
+    const anterior = { em: '2027-01-02T13:00:00.000Z', por: 'SD FULANO', tipo: 'completa' as const, recorte: null };
+    api({
+      [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item()] },
+      [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ tipo: 'diferenca', incluir: 0, blocos: 0, tirar: 1, deFora: [], faltando: [], anterior }) },
+    });
+    abrirTela();
+    await userEvent.click(await screen.findByRole('button', { name: 'Exportar para o ESE' }));
+    const janela = await screen.findByRole('dialog');
+    expect(await within(janela).findByText('Incluir: 0 · Tirar à mão: 1')).toBeInTheDocument();
+    expect(janela.textContent).not.toMatch(/A diferença supõe/);
+  });
+
   it('o aviso da completa depois de outra aparece, e deixa gerar', async () => {
     const aviso = 'O ESE já recebeu esta escala em 02/01/2027. A completa lança tudo de novo e pode repetir militares no ESE: prefira Só a diferença.';
     api({ [`GET ${ESC}/ese/exportacoes`]: { status: 200, corpo: [item()] }, [`GET ${ESC}/ese/conferencia`]: { status: 200, corpo: conferencia({ avisoDaCompleta: aviso, anterior: { em: '2027-01-02T13:00:00.000Z', por: null, tipo: 'completa', recorte: null } }) } });

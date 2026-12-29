@@ -10,11 +10,12 @@
 // (`createEvent('HTMLEvents')`): `new Event` criado na página principal falha no Firefox quando disparado num campo do quadro. O corpo do script usa só concatenação de texto (nada de crase nem `${}`), para viver
 // dentro de um texto TypeScript sem escapes.
 import { doRecorte, type LinhaDoEse, type RecorteDoEse } from 'dominio';
+import { dataEHoraRecife } from '../datas.ts';
 
 export type OpcoesDoScript = {
   /** o recorte (6.292, 6.302): os dias lançados (`de` e `ate`, um dia só é `de` = `ate`), ou nulo para o mês inteiro; só as linhas deles vão no script */
   recorte: RecorteDoEse | null;
-  /** quando o sistema gerou o script (texto, para a primeira linha do Console) */
+  /** quando o sistema gerou o script (instante em texto ISO; a primeira linha do Console o mostra na hora de Recife, como "29/12/2026 às 21:40") */
   geradoEm: string;
   /** o nome da escala, para o Console */
   escala: string;
@@ -262,11 +263,12 @@ const CORPO = String.raw`
 
   function dataCurta(dia) { return dia.slice(8, 10) + '/' + dia.slice(5, 7); }
   function dataDoEse(dia) { return dia.slice(8, 10) + '/' + dia.slice(5, 7) + '/' + dia.slice(0, 4); }
+  function contar(n, um, varios) { return n + ' ' + (n === 1 ? um : varios); }
 
   async function lancarBloco(i) {
     var b = BLOCOS[i];
     ONDE = 'Bloco ' + (i + 1) + ' de ' + TOTAL.blocos + ' (' + dataCurta(b.dia) + ', ' + b.turno + ', ' + b.grupo + ' › ' + b.lancamento + ')';
-    console.info(ONDE + ': ' + b.militares.length + ' militares.');
+    console.info(ONDE + ': ' + contar(b.militares.length, 'militar', 'militares') + '.');
     await abrirFormulario();
     DICA = ' Antes de colar de novo, volte à grade de escalas do ESE sem gravar (feche o formulário ou a tela de confirmação): o que já foi adicionado a ele entraria outra vez.';
     await escolher('ome', b.ome);
@@ -306,7 +308,7 @@ const CORPO = String.raw`
   }
 
   try {
-    console.info('Escala ' + ESCALA + ', gerado em ' + GERADO_EM + ': ' + TOTAL.blocos + ' blocos, ' + TOTAL.militares + ' militares. Lança: ' + (!RECORTE ? 'o mês inteiro' : RECORTE.de === RECORTE.ate ? 'só o dia ' + dataDoEse(RECORTE.de) : 'de ' + dataDoEse(RECORTE.de) + ' a ' + dataDoEse(RECORTE.ate)) + '.');
+    console.info('Escala ' + ESCALA + ', gerado em ' + GERADO_EM + ': ' + contar(TOTAL.blocos, 'bloco', 'blocos') + ', ' + contar(TOTAL.militares, 'militar', 'militares') + '. Lança: ' + (!RECORTE ? 'o mês inteiro' : RECORTE.de === RECORTE.ate ? 'só o dia ' + dataDoEse(RECORTE.de) : 'de ' + dataDoEse(RECORTE.de) + ' a ' + dataDoEse(RECORTE.ate)) + '.');
     if (!document.getElementById(TELA.quadro)) parar('Não achei o quadro do ESE (' + TELA.quadro + '). Cole o script no Console da página principal do ESE, com a grade de escalas aberta.');
     var comeco = COMECAR_NO_BLOCO;
     var naConfirmacaoAgora = false;
@@ -322,13 +324,13 @@ const CORPO = String.raw`
       comeco = guardado + 1;
       console.info('Este navegador já confirmou até o bloco ' + guardado + ' desta exportação: continuo do bloco ' + comeco + '. Para recomeçar do bloco 1, mude COMECAR_NO_BLOCO no alto do script e apague as chaves "' + CHAVE_DO_PROGRESSO + '" e "' + CHAVE_CONFIRMANDO + '" do localStorage.');
     }
-    if (comeco > BLOCOS.length) { console.info('Pronto: todos os ' + BLOCOS.length + ' blocos já estavam lançados.'); return; }
+    if (comeco > BLOCOS.length) { console.info(BLOCOS.length === 1 ? 'Pronto: o único bloco já estava lançado.' : 'Pronto: todos os ' + BLOCOS.length + ' blocos já estavam lançados.'); return; }
     var lancados = 0;
     for (var i = comeco - 1; i < BLOCOS.length; i++) {
       await lancarBloco(i);
       lancados++;
     }
-    console.info('Pronto: ' + lancados + ' blocos lançados.');
+    console.info('Pronto: ' + contar(lancados, 'bloco', 'blocos') + (lancados === 1 ? ' lançado.' : ' lançados.'));
   } catch (e) {
     if (!e || e.name !== PARADA) console.error('Parei por um erro inesperado' + (ONDE === 'Início' ? '' : ' em ' + ONDE) + ': ' + erroTexto(e) + DICA);
   }
@@ -360,7 +362,7 @@ export function gerarScript(linhas: LinhaDoEse[], opcoes: OpcoesDoScript): strin
     `  var RECORTE = ${JSON.stringify(opcoes.recorte)};`,
     `  var EXPORTACAO = ${JSON.stringify(opcoes.exportacaoId)};`,
     `  var ESCALA = ${JSON.stringify(opcoes.escala)};`,
-    `  var GERADO_EM = ${JSON.stringify(opcoes.geradoEm)};`,
+    `  var GERADO_EM = ${JSON.stringify(dataEHoraRecife(opcoes.geradoEm))};`,
     `  var TOTAL = ${JSON.stringify({ blocos: todos.length, militares: dosDias.length })};`,
     `  var BLOCOS = ${JSON.stringify(todos)};`,
   ].join('\n');
