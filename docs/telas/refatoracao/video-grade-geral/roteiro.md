@@ -6,7 +6,7 @@ Três vídeos curtos do módulo Escalas, para o Acervo das Instruções, sobre a
 2. **Achar e consultar:** o mês, os filtros, a busca, a legenda que filtra, o resumo do dia, a ficha e o painel do dia.
 3. **Mexer na Grade:** adicionar, remover e trocar um serviço, e o "Em lote".
 
-Os vídeos 1 e 2 têm a versão 1 gravada, à espera da revisão do usuário. O vídeo 3 está por fazer. Esta pasta guarda o que grava os três. Os arquivos dos vídeos ficam fora do repositório.
+Os três vídeos têm a versão 1 gravada, à espera da revisão do usuário. Esta pasta guarda o que grava os três. Os arquivos dos vídeos ficam fora do repositório.
 
 O formato é o padrão de produção dos vídeos (decisão do usuário de 28/12/2026): deitado (1920 × 1080), o site de verdade em tela cheia com dados inventados, a fala como legenda numa faixa escura embaixo, sem voz, e a mesma trilha. A abertura traz a arte do tema da série: a malha da Grade se enchendo de serviços.
 
@@ -30,7 +30,7 @@ A máquina é a do vídeo "Permutas pela Grade geral" (`../video-permutas/roteir
 
 A API sobe da pasta `apps/api` de uma cópia da `main`, com os três arquivos de `api/` copiados para `.dados/`: `RELOGIO=2027-01-12 SEMENTE=./semente-grade-geral.ts ./node_modules/.bin/tsx .dados/servidor-video.ts`. No vídeo 2, com `COM_UNIDADE_DE_BAIXO=1`.
 
-Os vídeos 1 e 2 foram gravados em 29/12/2026 com a `main` no commit `ae2e321`.
+Os três vídeos foram gravados em 29/12/2026 com a `main` no commit `ae2e321`.
 
 ## O cenário (tudo inventado, um só para os três vídeos)
 
@@ -50,7 +50,7 @@ A 1ª SB da carga de exemplo em janeiro de 2027, com a escala Ordinário em rasc
 | O feriado | dia 1º | Confraternização Universal |
 | A nota | 2º SGT ROCHA (Alfa) | "Entregar o atestado do curso de mergulho até o fim do mês.", com prazo em 29/01 |
 
-Para o vídeo 3: o SD NERY (Delta) está livre na sexta, 15, com uma vaga aberta no dia; no sábado, 16, o CB FARIAS (de dia) e o SD LOPES (de noite) cobrem um combatente da Delta, e sobra uma vaga livre; de 18 a 22 o JES do dia não está lançado; e o JES tem cota de 80 no mês. Para o vídeo 2, o "PB Agreste" entra abaixo da 1ª SB, com três militares.
+Para o vídeo 3: o SD NERY (Delta), voluntário PJES, está livre na sexta, 15; no sábado, 16, o CB FARIAS (de dia) e o SD LOPES (de noite) cobrem um combatente da Delta, e sobra uma vaga livre; de 18 a 22 o JES do dia não está lançado; e o JES tem cota de 80 no mês. Para o vídeo 2, o "PB Agreste" entra abaixo da 1ª SB, com três militares.
 
 ## Vídeo 1: ler a Grade (3 min 14 s)
 
@@ -100,3 +100,28 @@ Para o vídeo 3: o SD NERY (Delta) está livre na sexta, 15, com uma vaga aberta
 - **Não entram:** o resumo acompanhando o filtro da legenda, a frase do dia 31 sobre a madrugada do dia 1º e a espiada da nota (que está no vídeo 1).
 - **O painel do dia abre com o clique no serviço,** e não na célula (revisão do usuário no vídeo das permutas, 28/12).
 - **O resumo virou duas legendas** de frase inteira.
+
+## Vídeo 3: mexer na Grade (3 min 8 s)
+
+| Cena | O que aparece | Legendas |
+|---|---|---|
+| Abertura | O cartão "Mexer na Grade", com a malha da Grade | (sem legenda) |
+| 1. Adicionar um serviço | O dia vazio do SD NERY, o painel do dia, "Adicionar serviço neste dia", o JES com o turno, a palavra "voluntário" riscada e "Escalar" | "Pela Grade dá para escalar, remover e trocar, um a um ou vários de uma vez." / "Clique no dia vazio de um militar: o SD NERY, na sexta-feira, dia 15." / "O painel do dia abre ao lado. Clique em Adicionar serviço neste dia." / "A lista mostra só os serviços em que ele pode entrar naquele dia. Aqui, o JES." / "Escolha o turno e, se houver vaga, a função." / "Ele não marcou o voluntariado neste turno: por isso a palavra voluntário aparece riscada. Dá para escalar mesmo assim." / "Clique em Escalar: o serviço aparece na Grade." / "O serviço entrou no dia 15 do SD NERY." |
+| 2. Remover | O "Remover" do serviço no painel | "No mesmo painel, Remover tira o militar do serviço." |
+| 3. Trocar por outro militar | O Pronto A do CB FARIAS no sábado, 16, a janela "Trocar" com as abas, o SD LOPES em "Já escalados neste dia" e "Trocar os serviços" | "Para pôr outro militar no lugar, clique no serviço: o Pronto A do CB FARIAS, no sábado, dia 16." / "No painel, clique em Trocar." / "As abas separam quem está livre na unidade, os externos, quem pode acumular, quem está em choque e quem já está escalado no dia." / "O SD LOPES já está escalado no dia, no Pronto da noite. Clique nele." / "Com quem já está escalado no dia, os dois trocam de lugar." / "Isso não é permuta: é o escalante ajustando a escala." |
+| 4. Trocar por outra função | A aba "Por outra função", a vaga de Guarda-vidas e "Mudar de função" | "Trocar também muda o militar de vaga. Clique em Trocar de novo." / "Na aba Por outra função aparecem as outras vagas livres do mesmo turno." / "Escolha a vaga e clique em Mudar de função." / "O militar continua no mesmo turno, agora na outra vaga." |
+| 5. O atalho da permuta | O botão "Permutar" do painel, sem clique | "Permutar leva este serviço para o registro de permuta. Isso está no vídeo "Permutas pela Grade geral"." |
+| 6. Em lote: escalar vários | "Em lote", a faixa do lote (JES, turno, vaga, "Ignorar voluntariado") e quatro cliques, de 18 a 22 | "Para escalar vários de uma vez, clique em Em lote." / "Na faixa do lote, você escolhe uma vez o que fazer." / "Escolha o serviço, o turno e a vaga." / "Ignorar voluntariado deixa escalar quem não marcou o dia." / "Agora é só clicar nas células: cada clique escala um militar." / "A faixa conta o que já foi feito e o que resta da cota do serviço." |
+| 7. Em lote: desfazer | "Desfazer", o histórico "Feito neste lote" e um clique desfeito | "Errou? Clique em Desfazer." / "O histórico mostra cada clique, o mais novo em cima, cada um com o seu Desfazer." / "Dá para desfazer um por um, ou tudo de uma vez." |
+| 8. Em lote: remover e concluir | O modo "Remover", um clique que tira o serviço e "Concluir" | "No Remover, cada clique tira um serviço." / "Concluir fecha o lote." |
+| 9. Resumindo | A Grade | "Resumindo: o painel do dia adiciona, remove e troca um serviço, por outro militar ou por outra função." / "O Em lote escala e remove vários com um clique em cada célula, e tem Desfazer. Turno que já começou, só o gestor altera." |
+
+### Onde o vídeo 3 se afasta do roteiro da UNIVERSIDADE
+
+- **O serviço adicionado ao SD NERY é o JES,** e não um do Pronto: fora do dia da equipe, o militar do Pronto não é candidato ao Pronto, e o "Adicionar serviço neste dia" só oferece outro serviço. Para o JES aparecer, o SD NERY é voluntário PJES no cenário.
+- **O aviso do voluntariado é a palavra "voluntário" riscada,** embaixo do turno, e não a frase "Não marcou o voluntariado neste turno" (essa frase só existe para o leitor de tela).
+- **O botão entre dois escalados é "Trocar os serviços"** (os dois serviços são ordinários), como o roteiro previa.
+- **"Ignorar voluntariado" é marcado no lote,** porque ninguém marcou o voluntariado no cenário.
+- **A cota do JES não é mostrada sendo cadastrada:** ela já está no cenário (80 no mês), e a faixa mostra "Resta da cota".
+- **O contador da faixa do lote fica sempre na linha de cima.** Na largura do vídeo ele às vezes se espreme numa coluna de uma palavra por linha (defeito do site nessa largura); o `roteiro-3.js` põe uma regra de estilo que o mantém inteiro, como o site faz quando a faixa quebra em duas linhas.
+- **O painel do dia e a janela abrem com o clique no serviço,** e não na célula (revisão do usuário no vídeo das permutas, 28/12).

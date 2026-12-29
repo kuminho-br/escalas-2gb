@@ -154,6 +154,8 @@ export async function semear({ banco, pedir, usuarioId }: { banco: Banco; pedir:
   // quem tira PJES é voluntário PJES; o SD ITALO deixou de ser, e a barra dele sai riscada
   await banco.query("update militar set voluntario_pjes = true where id in (select a.militar_id from alocacao a join servico s on s.id = a.servico_id where s.tipo = 'pjes')");
   await banco.query('update militar set voluntario_pjes = false where id = $1', [idDe('ITALO')]);
+  // o SD NERY é voluntário PJES: fora do dia da equipe, o militar do Pronto só entra por outro serviço, e o JES é o que o "Adicionar serviço neste dia" oferece a ele na sexta, 15
+  await banco.query('update militar set voluntario_pjes = true where id = $1', [idDe('NERY')]);
 
   // o feriado do mês (se a carga ainda não o tiver, nem a 1ª SB nem acima dela)
   const jaTem = (await banco.query("select 1 from feriado where data = '2027-01-01'")).rows.length > 0;
