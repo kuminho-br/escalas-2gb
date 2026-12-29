@@ -1,8 +1,9 @@
+import { onlineManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { abrir } from './apoio';
-import { apiDaMinhaEscala, servico } from './apoio-minha-escala';
+import { abrir, abrirComClient, chamadasA } from './apoio';
+import { apiDaMinhaEscala, ROTA, servico } from './apoio-minha-escala';
 import { fixarHoje } from './relogio-fixo';
 
 // Entrega 7.5, refeita na 6.140.1: o que a Minha escala já fazia e continua valendo no desenho novo. O militar comum, dados fictícios (D7).
@@ -79,5 +80,132 @@ describe('a Minha escala', () => {
     const trilho = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
     expect(trilho.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Minha escala', 'Escalas', 'Efetivo do dia']);
     expect(trilho.getByRole('link', { name: 'Minha escala' })).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+// 6.318: sem ?mes= no endereço e com o mês de hoje vazio, a tela abre no mês do próximo serviço (o usuário escolheu a opção A em 29/12/2026). Hoje, nestes testes: terça 8/12/2026.
+describe('a Minha escala sem ?mes= abre no mês do próximo serviço (6.318)', () => {
+  const PROXIMOS = 'GET /api/eu/proximos-servicos';
+  const JANEIRO = 'GET /api/eu/escala/2027-01';
+  const deJaneiro = servico('j1', 5, { data: '2027-01-05', servico: 'Bioma' });
+  const proximos = (...servicos: ReturnType<typeof servico>[]) => ({ [PROXIMOS]: { status: 200, corpo: { servicos } } });
+  const dosMeses = (servicos: ReturnType<typeof servico>[]) => ({ [JANEIRO]: { status: 200, corpo: { mes: '2027-01', servicos } } });
+  /** deixa as consultas e o efeito de pular se resolverem antes de afirmar que NADA aconteceu */
+  const esperar = () => new Promise((r) => setTimeout(r, 60));
+
+  it('dezembro vazio e o próximo serviço em janeiro: vai sozinha para ?mes=2027-01, com replace, e lê os próximos serviços uma vez só', async () => {
+    const f = apiDaMinhaEscala([], [], { ...proximos(deJaneiro), ...dosMeses([deJaneiro]) });
+    const router = abrir('/minha-escala');
+    await waitFor(() => expect(proximo()).toHaveTextContent('Bioma'));
+    expect(router.state.location.search.mes).toBe('2027-01');
+    expect(screen.getByText('Janeiro de 2027')).toBeInTheDocument();
+    expect(chamadasA(f, PROXIMOS)).toBe(1);
+    // replace: o Voltar do navegador não cai num endereço que pula de novo
+    expect(router.history.length).toBe(1);
+  });
+
+  it('o pulo só vale na aba Serviços: com ?aba=permutas e dezembro vazio, a tela fica no mês de hoje e não lê os próximos serviços', async () => {
+    const f = apiDaMinhaEscala([], [], { ...proximos(deJaneiro), ...dosMeses([deJaneiro]) });
+    const router = abrir('/minha-escala?aba=permutas');
+    await screen.findByRole('tab', { name: /Permutas/, selected: true });
+    await esperar();
+    expect(router.state.location.search.mes).toBeUndefined();
+    expect(router.state.location.search.aba).toBe('permutas');
+    expect(chamadasA(f, PROXIMOS)).toBe(0);
+  });
+
+  it('da aba Permutas para a Serviços, ainda sem ?mes= e com dezembro vazio, a tela vai ao mês do próximo serviço', async () => {
+    apiDaMinhaEscala([], [], { ...proximos(deJaneiro), ...dosMeses([deJaneiro]) });
+    const router = abrir('/minha-escala?aba=permutas');
+    await screen.findByRole('tab', { name: /Permutas/, selected: true });
+    await esperar();
+    expect(router.state.location.search.mes).toBeUndefined();
+    await userEvent.click(screen.getByRole('tab', { name: /Serviços/ }));
+    await waitFor(() => expect(router.state.location.search.mes).toBe('2027-01'));
+  });
+
+  it('o cache velho de "dezembro vazio" não faz pular: a tela espera a releitura, que traz o serviço novo de dezembro', async () => {
+    apiDaMinhaEscala([servico('d20', 20, { servico: 'Resgate' })], [], { ...proximos(deJaneiro), ...dosMeses([deJaneiro]) });
+    const { router, queryClient } = abrirComClient('/minha-escala');
+    const velho = Date.now() - 10 * 60_000;
+    queryClient.setQueryData(['minha-escala', '2026-12'], { mes: '2026-12', servicos: [] }, { updatedAt: velho });
+    queryClient.setQueryData(['proximos-servicos'], { servicos: [deJaneiro] }, { updatedAt: velho });
+    await waitFor(() => expect(proximo()).toHaveTextContent('Resgate'));
+    await esperar();
+    expect(router.state.location.search.mes).toBeUndefined();
+  });
+
+  it('sem sinal na leitura dos próximos serviços, a frase de dezembro vazio aparece: a Espera não fica presa', async () => {
+    let liberar!: () => void;
+    const portao = new Promise<void>((r) => { liberar = r; });
+    const f = apiDaMinhaEscala([], [], { ...proximos(deJaneiro), [ROTA]: { status: 200, corpo: { mes: '2026-12', servicos: [] }, espera: portao } });
+    abrir('/minha-escala');
+    await waitFor(() => expect(chamadasA(f, ROTA)).toBe(1));
+    // dezembro já saiu pedido; a rede cai antes de os próximos serviços serem pedidos (a consulta fica pausada)
+    onlineManager.setOnline(false);
+    try {
+      liberar();
+      expect(await screen.findByText('Nenhum serviço em dezembro de 2026')).toBeInTheDocument();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('voltar pela seta ao mês de hoje, agora com ?mes= no endereço, não faz a tela pular de novo', async () => {
+    const f = apiDaMinhaEscala([], [], { ...proximos(deJaneiro), ...dosMeses([deJaneiro]) });
+    const router = abrir('/minha-escala');
+    await waitFor(() => expect(router.state.location.search.mes).toBe('2027-01'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Mês anterior' }));
+    await screen.findByText('Nenhum serviço em dezembro de 2026');
+    await esperar();
+    expect(router.state.location.search.mes).toBe('2026-12');
+    expect(screen.getByText('Nenhum serviço em dezembro de 2026')).toBeInTheDocument();
+    expect(chamadasA(f, PROXIMOS)).toBe(1);
+  });
+
+  it('dezembro vazio e os próximos serviços vazios: fica "Nenhum serviço em dezembro de 2026" e o endereço não ganha mes', async () => {
+    apiDaMinhaEscala([], [], proximos());
+    const router = abrir('/minha-escala');
+    expect(await screen.findByText('Nenhum serviço em dezembro de 2026')).toBeInTheDocument();
+    await esperar();
+    expect(router.state.location.search.mes).toBeUndefined();
+  });
+
+  it('dezembro vazio e os próximos serviços com 404 (a conta que não é de militar): o mesmo do caso anterior', async () => {
+    const f = apiDaMinhaEscala([], [], { [PROXIMOS]: { status: 404 } });
+    const router = abrir('/minha-escala');
+    expect(await screen.findByText('Nenhum serviço em dezembro de 2026')).toBeInTheDocument();
+    await esperar();
+    expect(router.state.location.search.mes).toBeUndefined();
+    expect(chamadasA(f, PROXIMOS)).toBe(1);
+  });
+
+  it('dezembro com serviço que já passou: a tela não pula e nem lê os próximos serviços', async () => {
+    const f = apiDaMinhaEscala([servico('a1', 2)], [], { ...proximos(deJaneiro), ...dosMeses([deJaneiro]) });
+    const router = abrir('/minha-escala');
+    expect(await screen.findByText('Nenhum serviço daqui para a frente')).toBeInTheDocument();
+    await esperar();
+    expect(router.state.location.search.mes).toBeUndefined();
+    expect(chamadasA(f, PROXIMOS)).toBe(0);
+  });
+
+  it('com ?mes=2026-12 no endereço e dezembro vazio: a tela não pula e não lê os próximos serviços', async () => {
+    const f = apiDaMinhaEscala([], [], { ...proximos(deJaneiro), ...dosMeses([deJaneiro]) });
+    const router = abrir('/minha-escala?mes=2026-12');
+    expect(await screen.findByText('Nenhum serviço em dezembro de 2026')).toBeInTheDocument();
+    await esperar();
+    expect(router.state.location.search.mes).toBe('2026-12');
+    expect(chamadasA(f, PROXIMOS)).toBe(0);
+  });
+
+  it.each([
+    ['o turno que virou a meia-noite do dia 1º, de um mês anterior ao de hoje', servico('n1', 30, { data: '2026-11-30', inicio: '20:00', fim: '08:00' })],
+    ['um serviço do mesmo mês de hoje', servico('d1', 9)],
+  ])('o próximo serviço que não é de um mês depois do de hoje não faz pular: %s', async (_, primeiro) => {
+    apiDaMinhaEscala([], [], proximos(primeiro, deJaneiro));
+    const router = abrir('/minha-escala');
+    expect(await screen.findByText('Nenhum serviço em dezembro de 2026')).toBeInTheDocument();
+    await esperar();
+    expect(router.state.location.search.mes).toBeUndefined();
   });
 });

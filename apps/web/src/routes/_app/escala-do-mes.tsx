@@ -27,6 +27,7 @@ import { CotasRestantes } from '@/componentes/CotasRestantes';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Label } from '@/componentes/ui/label';
+import { pluralDe } from '@/lib/efetivo-da-corporacao';
 import { mesAtual } from '@/lib/meses';
 import { cn } from '@/lib/utils';
 import { GerarPdf } from '@/componentes/documento/GerarPdf';
@@ -194,8 +195,8 @@ function EscalaDoMes() {
         </div>
         {resumo && (
           <p className="text-sm">
-            {resumo.obrigatorias - resumo.obrigatoriasVazias} de {resumo.obrigatorias} vagas obrigatórias preenchidas,{' '}
-            <span className={cn(resumo.obrigatoriasVazias > 0 && 'font-medium text-pendencia')}>{resumo.obrigatoriasVazias} vazias</span>
+            {resumo.obrigatorias - resumo.obrigatoriasVazias} de {pluralDe(resumo.obrigatorias, 'vaga obrigatória preenchida', 'vagas obrigatórias preenchidas')},{' '}
+            <span className={cn(resumo.obrigatoriasVazias > 0 && 'font-medium text-pendencia')}>{pluralDe(resumo.obrigatoriasVazias, 'vazia', 'vazias')}</span>
           </p>
         )}
         {!soConsulta && (

@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Mes, type MeuServico } from 'contratos';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaUnidadesDaBusca } from '@/api/consulta';
 import { consultaMinhasPermutas, consultaMural } from '@/api/permutas';
-import { consultaMinhaEscala } from '@/api/visualizacao';
+import { consultaMinhaEscala, consultaProximosServicos } from '@/api/visualizacao';
 import { Abas, type Aba, Faixa, MesDaTela } from '@/componentes/minha-escala/Alto';
 import { JanelaPermuta } from '@/componentes/minha-escala/JanelaPermuta';
 import { Permutas } from '@/componentes/minha-escala/Permutas';
@@ -28,6 +28,8 @@ export const Route = createFileRoute('/_app/minha-escala')({
 /**
  * Minha escala (7.5, refeita na 6.140.1): a escala do militar da conta e as permutas dele numa tela só, em duas abas.
  * O mês e a aba ficam no endereço. O que espera o aceite do militar conta em qualquer mês; as demais permutas, no mês da tela.
+ * 6.318: na aba Serviços, sem `?mes=` no endereço e com o mês de hoje sem nenhum serviço, a tela vai (com `replace`) para o mês do próximo serviço, lido nos próximos serviços da conta. Com `?mes=` no endereço, ou na aba Permutas,
+ * ela nunca pula. Só pula com as duas leituras em dia (uma resposta velha do cache não decide): o que o cache diz de dezembro pode já ter mudado.
  */
 function MinhaEscala() {
   const busca = Route.useSearch();
@@ -35,6 +37,14 @@ function MinhaEscala() {
   const mes = busca.mes ?? mesAtual();
   const aba: Aba = busca.aba ?? 'servicos';
   const dados = useQuery(consultaMinhaEscala(mes));
+  // o mês de hoje vazio, sem mês no endereço, na aba Serviços: só aí se olha o próximo serviço (a mesma consulta da tela inicial, de modo que o cache serve as duas)
+  const mesVazioDeHoje = busca.mes === undefined && aba === 'servicos' && dados.isSuccess && dados.data.servicos.length === 0;
+  const proximos = useQuery({ ...consultaProximosServicos(), enabled: mesVazioDeHoje });
+  const mesDoProximo = proximos.data?.servicos[0]?.data.slice(0, 7);
+  const pularPara = mesVazioDeHoje && !dados.isFetching && !proximos.isFetching && mesDoProximo !== undefined && mesDoProximo > mesAtual() ? mesDoProximo : null;
+  useEffect(() => {
+    if (pularPara) void navigate({ search: (antes) => ({ ...antes, mes: pularPara }), replace: true });
+  }, [pularPara, navigate]);
   const permutas = useQuery(consultaMinhasPermutas(null));
   // duas unidades de mesma sigla entre os serviços do mês se distinguem pela unidade de cima, como na lista de Escalas
   const unidades = useQuery(consultaUnidadesDaBusca);
@@ -66,7 +76,7 @@ function MinhaEscala() {
           setLado(null);
           void navigate({ search: (antes) => ({ ...antes, mes: m }) });
         }} />}>
-        {dados.isPending ? (
+        {dados.isPending || (mesVazioDeHoje && proximos.isLoading) || pularPara ? (
           <Espera />
         ) : (
           <>
