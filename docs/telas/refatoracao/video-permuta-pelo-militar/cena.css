@@ -1,0 +1,55 @@
+/* Vídeo "Permuta pedida pelo próprio militar": 1080×1920. O palco em pé da primeira versão do vídeo de Cotas: o vinho da marca no fundo, a legenda em cima e o celular embaixo. */
+:root{--vinho:#8E1B1B;--tinta:#1C2430;--rosado:#F2D6D6;--cond:"Barlow Semi Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;overflow:hidden}
+h1,h2,p,ul{margin:0;padding:0;list-style:none}
+#palco{position:relative;width:1080px;height:1920px;overflow:hidden;color:#fff;font-family:var(--cond);font-variant-numeric:tabular-nums;background:linear-gradient(176deg,#7A1A1D 0%,#561215 46%,#380B0E 100%)}
+.camada{position:absolute;inset:0;opacity:0}
+
+/* o andamento do vídeo e o capítulo */
+#progresso{position:absolute;left:0;right:0;top:0;height:10px;background:rgba(255,255,255,.14)}
+#progresso i{display:block;height:100%;width:0;background:#fff}
+#capitulo{position:absolute;left:78px;right:70px;top:44px;display:flex;align-items:baseline;gap:18px;font-weight:500;font-size:38px;line-height:44px;color:var(--rosado);opacity:0;white-space:nowrap}
+#capitulo b{font-weight:700;color:#fff}
+
+/* a legenda: o texto da fala */
+#legenda{position:absolute;left:78px;right:70px;top:118px;height:350px;display:flex;align-items:center;opacity:0}
+#texto{flex:1;min-width:0;font-weight:600;font-size:66px;line-height:72px;letter-spacing:-.2px;text-wrap:balance}
+
+/* o celular */
+#janela{position:absolute;inset:0;opacity:0}
+#celular{position:absolute;left:99px;top:482px;width:882px;height:1432px;border:12px solid #12161C;border-radius:62px;background:#12161C;overflow:hidden;box-shadow:0 40px 80px rgba(20,2,4,.5)}
+#site{position:absolute;left:0;top:0;width:390px;height:640px;border:0;border-radius:22px;transform:scale(2.2);transform-origin:0 0;background:#EDEFF2}
+#foco{position:absolute;border:5px solid #fff;border-radius:20px;opacity:0;pointer-events:none}
+#dedo{position:absolute;width:0;height:0;opacity:0}
+#dedo span{position:absolute;left:-44px;top:-44px;width:88px;height:88px;border-radius:50%}
+#dedo .anel{background:rgba(28,36,48,.28);border:5px solid #fff;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#dedo .onda{border:7px solid #fff;opacity:0}
+
+/* a lista do aparelho: o que o celular abre quando se toca numa lista de opções */
+#lista{position:absolute;inset:0;background:rgba(18,22,28,0);opacity:0;pointer-events:none}
+#lista ul{position:absolute;left:44px;right:44px;bottom:60px;padding:14px 0;border-radius:36px;background:#fff;color:var(--tinta);box-shadow:0 30px 70px rgba(0,0,0,.45)}
+#lista li{display:flex;align-items:center;gap:26px;padding:0 44px;height:104px;font:500 44px/1 "Barlow","Segoe UI",sans-serif}
+#lista li::before{content:"";flex:none;width:38px;height:38px;border-radius:50%;border:4px solid #7D8A9C}
+#lista li.sel::before{border-color:var(--vinho);background:radial-gradient(circle,var(--vinho) 0 44%,transparent 48%)}
+#lista li.sel{font-weight:600}
+
+/* abertura e fecho */
+#abertura{display:flex;flex-direction:column;justify-content:center;padding:0 88px 60px}
+#abertura .curso{font-weight:500;font-size:48px;line-height:1;color:var(--rosado);margin-bottom:36px}
+#abertura h1{font-weight:700;font-size:176px;line-height:.96;letter-spacing:-3px}
+/* a arte do tema: dois serviços (placas com a barra da cor do serviço) e a seta da troca; no começo do vídeo, eles trocam de lugar */
+#abertura .arte{display:flex;align-items:center;gap:36px;margin:64px 0 8px;opacity:0}
+#abertura .arte i{flex:none;width:300px;height:132px;border-radius:18px;box-shadow:0 18px 36px rgba(20,2,4,.4);background:linear-gradient(#AEB6C2,#AEB6C2) 52px 34px/76px 16px no-repeat,linear-gradient(#1C2430,#1C2430) 52px 72px/176px 22px no-repeat,linear-gradient(#2F8F5B,#2F8F5B) 0 0/20px 100% no-repeat,#fff}
+#abertura .arte i:last-child{background:linear-gradient(#AEB6C2,#AEB6C2) 52px 34px/76px 16px no-repeat,linear-gradient(#1C2430,#1C2430) 52px 72px/136px 22px no-repeat,linear-gradient(#2F8F5B,#2F8F5B) 0 0/20px 100% no-repeat,#fff}
+#abertura .arte b{flex:none;display:grid;place-items:center;width:72px;height:92px;color:var(--rosado)}
+#abertura .sub{max-width:880px;margin-top:56px;font-weight:500;font-size:66px;line-height:74px;color:var(--rosado)}
+#fecho{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:56px;padding-bottom:40px}
+#fecho img{width:520px;filter:drop-shadow(0 24px 40px rgba(20,2,4,.45))}
+#fecho h2{font-weight:700;font-size:170px;line-height:1;letter-spacing:-2px}
+
+/* a troca de conta no meio do vídeo: cobre a tela do celular enquanto o outro militar entra */
+#troca{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 70px 80px;background:linear-gradient(176deg,#7A1A1D 0%,#561215 46%,#380B0E 100%);opacity:0;pointer-events:none}
+#troca p{font-weight:500;font-size:50px;line-height:1.1;color:var(--rosado);margin-bottom:30px}
+#troca h2{font-weight:700;font-size:150px;line-height:1;letter-spacing:-2px}
+#troca small{display:block;margin-top:36px;font-weight:500;font-size:54px;line-height:62px;color:var(--rosado)}

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Vídeo: permuta pedida pelo próprio militar</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="cena.css">
+</head>
+<body>
+<!-- Vídeo "Permuta pedida pelo próprio militar", 1080×1920. Cada quadro é uma função do tempo: await window.quadro(t). Dentro do celular roda o site de verdade, ligado à API do vídeo (banco em memória, dados inventados). -->
+<div id="palco">
+  <div id="progresso"><i></i></div>
+  <p id="capitulo"><b></b><span></span></p>
+
+  <section id="abertura" class="camada">
+    <p class="curso">Minha escala</p>
+    <h1>Permuta pedida pelo militar</h1>
+    <!-- a arte do tema: dois serviços, de dois militares, que trocam de lugar -->
+    <div class="arte" aria-hidden="true"><i></i><b><svg viewBox="0 0 24 24" width="92" height="92"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></b><i></i></div>
+    <p class="sub">Pedir a troca de um serviço pelo celular: com quem você combinou, pela lista ou pelo mural</p>
+  </section>
+
+  <div id="janela">
+    <div id="celular">
+      <iframe id="site" title="O site"></iframe>
+      <div id="foco"></div>
+      <div id="lista"><ul></ul></div>
+      <section id="troca"><p></p><h2></h2><small></small></section>
+    </div>
+    <div id="dedo"><span class="onda"></span><span class="anel"></span></div>
+  </div>
+
+  <div id="legenda"><p id="texto"></p></div>
+
+  <section id="fecho" class="camada"><img src="/brasao-2gb.png" alt=""><h2>2º GB</h2></section>
+</div>
+<script src="roteiro.js"></script>
+<script src="cena.js"></script>
+</body>
+</html>
