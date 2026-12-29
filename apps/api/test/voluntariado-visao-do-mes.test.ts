@@ -19,6 +19,7 @@ let escala1: string;
 let servico1: string;
 let turnoA: string;
 let turnoB: string;
+let turnoParcial: string;
 let consulta: Pessoa;
 const militar: Record<string, string> = {};
 const MES = '2026-12';
@@ -36,6 +37,8 @@ const marcar = (nome: string, d: string, inicio: number, fim: number) =>
   inserir(api.banco, 'disponibilidade', { militar_id: militar[nome], data: d, inicio_min: inicio, fim_min: fim, origem: 'manual' });
 const alocar = (nome: string, d: string, turno: string) =>
   inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala1, servico_id: servico1, turno_id: turno, data: d, origem: 'manual' });
+const alocarNo = (nome: string, d: string, turno: string, servico: string) =>
+  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala1, servico_id: servico, turno_id: turno, data: d, origem: 'manual' });
 const servicoComTurnos = async (unidade: string, nome: string, ...faixas: [string, string][]) => {
   const s = await inserir(api.banco, 'servico', { unidade_id: unidade, nome, tipo: 'pjes', cor: '#6E56A8', considera_voluntariado: true });
   const turnos: string[] = [];
@@ -73,8 +76,12 @@ beforeAll(async () => {
   escala1 = um.escala;
   [turnoA, turnoB] = um.turnos as [string, string];
   await servicoComTurnos(sb2, 'CURTO FICTÍCIO', ['07:00', '19:00']);
+  // um serviço que NÃO considera o voluntariado (não corta os blocos), das 12h às 16h, na mesma escala: escala quem marcou o horário todo e só perde parte dele
+  const parcial = await inserir(api.banco, 'servico', { unidade_id: sb1, nome: 'PARCIAL FICTÍCIO', tipo: 'pjes', cor: '#4A5562', considera_voluntariado: false });
+  turnoParcial = await inserir(api.banco, 'turno', { servico_id: parcial, letra: 'A', inicio: '12:00', fim: '16:00' });
+  await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 2)', [escala1, parcial]);
 
-  for (const n of ['ALFA', 'BRAVO', 'CHARLIE', 'ECHO', 'FOXTROT', 'GOLF', 'HOTEL', 'NORMAL1']) await criar(n);
+  for (const n of ['ALFA', 'BRAVO', 'CHARLIE', 'ECHO', 'FOXTROT', 'GOLF', 'HOTEL', 'INDIA', 'NORMAL1']) await criar(n);
   await criar('PJES1', { pjes: true });
   await criar('CHARLIE2', { unidade: sb2 });
   await criar('EXTERNO8', { unidade: sb8 });
@@ -107,6 +114,12 @@ beforeAll(async () => {
   await marcar('HOTEL', dia(11), 480, 1200);
   // 7) o externo, com vínculo aberto de 10 a 20: só o dia 15 conta (os dias 2 e 28 ficam fora do vínculo)
   for (const d of [2, 15, 28]) await marcar('EXTERNO8', dia(d), 480, 1200);
+  // 7b) as bordas do vínculo (10 a 20), nas 20h às 24h para não se misturar com as outras células: contam os dias 10 e 20, não os dias 9 e 21
+  for (const d of [9, 10, 20, 21]) await marcar('EXTERNO8', dia(d), 1200, 1440);
+  // 7c) um serviço de 12h às 16h pega só parte da faixa das 8h às 20h e tira quem marcou o horário todo; no dia 23, sem serviço, o mesmo militar conta
+  await marcar('INDIA', dia(22), 480, 1200);
+  await alocarNo('INDIA', dia(22), turnoParcial, parcial);
+  await marcar('INDIA', dia(23), 480, 1200);
   // 8) dois livres no dia 12, um deles PJES
   await marcar('PJES1', dia(12), 480, 1200);
   await marcar('NORMAL1', dia(12), 480, 1200);
@@ -172,6 +185,24 @@ describe('a Visão do mês: a contagem dos livres', () => {
     const lista = await livresNaFaixa(api.banco, sb1, { data: dia(15), inicio: '08:00', fim: '20:00' });
     expect(lista).toHaveLength(1);
     expect(lista[0]).toMatchObject({ nomeGuerra: 'EXTERNO8', secao: '8ª SB', posto: 'SD', voluntarioPjes: false });
+  });
+
+  it('as bordas do vínculo contam: o externo conta nos dias 10 e 20, e não nos dias 9 e 21', async () => {
+    const v = await visao();
+    expect([9, 10, 20, 21].map((d) => celula(v, d, '20:00', '24:00').livres)).toEqual([0, 1, 1, 0]);
+    expect(await livres(10, '20:00', '24:00')).toEqual(['EXTERNO8']);
+    expect(await livres(20, '20:00', '24:00')).toEqual(['EXTERNO8']);
+    expect(await livres(21, '20:00', '24:00')).toEqual([]);
+  });
+
+  it('o serviço que pega só parte da faixa tira quem marcou o horário todo', async () => {
+    const v = await visao();
+    // das 12h às 16h dentro das 8h às 20h: INDIA não conta no dia 22 e conta no dia 23 (o serviço não corta as colunas)
+    expect(v.faixas.map((f) => `${f.inicio}-${f.fim}`)).toEqual(['00:00-08:00', '08:00-20:00', '20:00-24:00']);
+    expect(celula(v, 22, '08:00', '20:00').livres).toBe(0);
+    expect(celula(v, 23, '08:00', '20:00').livres).toBe(1);
+    expect(await livres(22, '08:00', '20:00')).toEqual([]);
+    expect(await livres(23, '08:00', '20:00')).toEqual(['INDIA']);
   });
 
   it('livresPjes conta só quem tem o atributo', async () => {

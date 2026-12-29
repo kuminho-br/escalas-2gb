@@ -89,6 +89,33 @@ describe('a Visão do mês: a abertura', () => {
   });
 });
 
+describe('a Visão do mês: o mês da tela', () => {
+  it('o campo do mês tem rótulo para o leitor de tela', async () => {
+    api();
+    abrir(`/voluntariado/visao-do-mes?mes=${MES}`);
+    expect(await screen.findByLabelText('Mês')).toHaveValue(MES);
+  });
+
+  it('o Voltar do navegador para outro mês não deixa a lista da célula do mês antigo', async () => {
+    const f = simularApi({
+      '/api/eu': { status: 200, corpo: EU_EXEMPLO },
+      [ROTA_VISAO]: { status: 200, corpo: VISAO },
+      '/api/unidades/u-1sb/voluntariado/2026-11/visao': { status: 200, corpo: { ...VISAO, mes: '2026-11', dias: VISAO.dias.map((d) => ({ ...d, data: d.data.replace('2026-12', '2026-11') })) } },
+      [ROTA_LIVRES]: { status: 200, corpo: LIVRES },
+    });
+    const router = abrir(`/voluntariado/visao-do-mes?mes=${MES}`);
+    await userEvent.click(await celula('01/12', '8h às 20h', '3 livres'));
+    expect(await screen.findByText('Livres em 01/12, 8h às 20h')).toBeInTheDocument();
+    // o endereço volta a novembro por outro caminho que o campo do mês (o botão Voltar do navegador)
+    await router.navigate({ to: '/voluntariado/visao-do-mes', search: { mes: '2026-11' } });
+    await celula('01/11', '8h às 20h', '3 livres');
+    expect(chamadasA(f, 'GET /api/unidades/u-1sb/voluntariado/2026-11/visao')).toBe(1);
+    expect(screen.queryByText('Livres em 01/12, 8h às 20h')).toBeNull();
+    expect(screen.queryByRole('link', { name: /ALFA1/ })).toBeNull();
+    expect(await screen.findByText('Toque num número para ver quem está livre.')).toBeInTheDocument();
+  });
+});
+
 describe('a Visão do mês: a grade', () => {
   it('uma coluna por faixa, uma linha por dia, o número de livres (singular em 1) e a frase de apoio', async () => {
     api();

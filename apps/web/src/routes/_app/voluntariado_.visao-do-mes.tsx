@@ -10,6 +10,7 @@ import { Espera } from '@/componentes/resposta/Espera';
 import { Vazio } from '@/componentes/resposta/Vazio';
 import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
+import { Label } from '@/componentes/ui/label';
 import { LivresDaFaixa } from '@/componentes/voluntariado/LivresDaFaixa';
 import { VisaoDoMes, type CelulaDaVisao } from '@/componentes/voluntariado/VisaoDoMes';
 import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
@@ -37,7 +38,9 @@ function VisaoDoMesDoVoluntariado() {
   const visao = useQuery(consultaVisaoDoMes(eu.unidade.id, mes));
   // a chave começa desligada a cada abertura, como a "Só quem marcou" do Voluntariado (não fica guardada)
   const [soPjes, setSoPjes] = useState(false);
-  const [escolhida, setEscolhida] = useState<CelulaDaVisao | null>(null);
+  const [guardada, setEscolhida] = useState<CelulaDaVisao | null>(null);
+  // a célula só vale no mês dela: o Voltar do navegador pode trazer outro mês sem passar pelo campo do mês
+  const escolhida = guardada && guardada.data.slice(0, 7) === mes ? guardada : null;
   // celular: voltar da lista põe o dia tocado no meio da tela; abrir a lista leva ao topo
   const voltouDe = useRef<string | null>(null);
   useEffect(() => {
@@ -59,7 +62,12 @@ function VisaoDoMesDoVoluntariado() {
       titulo="Visão do mês"
       ajuda="voluntariado"
       antes={<Button asChild variant="discreto" size="sm"><Link to="/voluntariado" search={{ mes }}>‹ Voluntariado</Link></Button>}
-      acaoPrincipal={<CampoDeMes id="vm-mes" valor={mes} aoMudar={(m) => { lembrarMes(m); setEscolhida(null); void navigate({ search: { mes: m } }); }} />}
+      acaoPrincipal={
+        <>
+          <Label htmlFor="vm-mes" className="sr-only">Mês</Label>
+          <CampoDeMes id="vm-mes" valor={mes} aoMudar={(m) => { lembrarMes(m); setEscolhida(null); void navigate({ search: { mes: m } }); }} />
+        </>
+      }
     >
       <div className="grid gap-1.5">
         <label className="flex items-start gap-2 text-sm font-medium">
