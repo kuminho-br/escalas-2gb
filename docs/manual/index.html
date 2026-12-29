@@ -73,7 +73,7 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
     <span class="sis">Sistema de Escalas · 2º GB</span>
     <h1>Manual do usuário</h1>
     <p>Procure a tarefa pelo módulo em que você está trabalhando. Se você é novo no sistema, comece pelo roteiro do seu tipo de usuário, logo abaixo.</p>
-    <span class="dt">Atualizado em 28/12/2026</span>
+    <span class="dt">Atualizado em 29/12/2026</span>
   </div>
 </header>
 
@@ -876,6 +876,76 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
   </div>
 </section>
 
+<section id="c4-5">
+  <div class="w">
+    <article class="cap">
+      <span class="de">Manual / 4. Confecção de escalas</span>
+      <h2>4.5 Feriados</h2>
+      <p>Aqui ficam os feriados da unidade. Eles valem também para as unidades de baixo. O feriado aparece marcado nas telas de escala, e o expediente do Administrativo não cai em feriado nem em fim de semana.</p>
+
+      <div class="ficha">
+        <div><b>Onde fica</b>Confecção de escalas › Feriados</div>
+        <div><b>Quem vê</b>Quem tem nível de acesso na unidade (fora do modo só consulta)</div>
+        <div><b>Ajuda da tela</b>Botão Ajuda, tópico "Feriados"</div>
+        <div><b>Vídeo</b>Ainda sem vídeo</div>
+      </div>
+
+      <div class="passo">
+        <h3>A lista do ano</h3>
+        <p>Escolha o <b>Ano</b> no alto. Cada linha mostra o dia, o dia da semana e o nome do feriado. O feriado que muda de data de um ano para o outro, como o Carnaval, leva a marca <i>móvel</i>. O feriado cadastrado numa unidade de cima aparece mais apagado, com a sigla dela, e não se edita aqui.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Cadastrar um feriado</h3>
+        <ol>
+          <li>Clique em <span class="bt">Novo feriado</span>.</li>
+          <li>Escolha a <b>Data</b> e escreva a <b>Descrição</b>.</li>
+          <li>Deixe marcada a opção <b>Cai no mesmo dia todo ano</b> se o feriado é fixo. Desmarque se ele é móvel.</li>
+          <li>Clique em <span class="bt">Salvar</span>.</li>
+        </ol>
+        <p>Se a data for de outro ano, a lista passa para o ano dela e avisa: "Feriado salvo em …".</p>
+      </div>
+
+      <div class="passo">
+        <h3>Começar um ano novo</h3>
+        <ol>
+          <li>Escolha o ano novo em <b>Ano</b>.</li>
+          <li>Clique em <span class="bt">Copiar feriados fixos de</span> (o botão leva o ano anterior). Os fixos do ano anterior entram no mesmo dia e mês.</li>
+          <li>Cadastre à mão os feriados móveis do ano, com <span class="bt">Novo feriado</span>.</li>
+        </ol>
+        <p>Se nada for copiado, o aviso diz por quê: os fixos já estavam no ano, ou não havia nenhum. Para trazer uma lista pronta, use <span class="bt">Importar</span>, que mostra o que vai entrar antes de gravar.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Corrigir ou remover</h3>
+        <p>Na linha do feriado, o lápis abre a mesma janela para corrigir, e a lixeira remove. A remoção pergunta antes.</p>
+      </div>
+
+      <div class="cuid">
+        <h3>Cuidados</h3>
+        <ul>
+          <li>Confira o ano inteiro antes de gerar a pré-escala dos meses. A pré-escala não lança o expediente do Administrativo nos feriados da unidade nem nos das unidades de cima.</li>
+          <li>Um dia só tem um feriado na unidade. Cadastrar outro na mesma data é recusado: "Já existe um feriado nesta data."</li>
+          <li>O 29 de fevereiro não é copiado para um ano que não tem esse dia.</li>
+          <li>Se uma unidade de cima travar este assunto, os botões de cadastrar, copiar e importar somem, e um aviso no alto explica por quê.</li>
+        </ul>
+      </div>
+
+      <div class="passo">
+        <h3>Perguntas frequentes</h3>
+        <dl>
+          <dt>Preciso cadastrar o feriado nacional na minha seção?</dt>
+          <dd>Não, se ele já foi cadastrado numa unidade de cima: o feriado de cima vale para as de baixo e aparece na sua lista com a sigla de lá.</dd>
+          <dt>Cadastrei um feriado depois de gerar a pré-escala. O expediente sai sozinho?</dt>
+          <dd>Não. O que já foi lançado continua: gerar a pré-escala de novo só completa o que falta e não tira ninguém. Tire o expediente daquele dia à mão, pela Grade geral (capítulo 4.11).</dd>
+          <dt>Onde vejo o feriado nas escalas?</dt>
+          <dd>Na Grade geral, ao parar o mouse no número do dia, a dica dá o nome do feriado.</dd>
+        </dl>
+      </div>
+    </article>
+  </div>
+</section>
+
 <section id="c4-9">
   <div class="w">
     <article class="cap">
@@ -918,7 +988,7 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
         <p>A reserva do dia é o mínimo de militares que a cota guarda para aquele dia. Sem nenhuma reserva, a cota vale para qualquer dia do mês.</p>
         <ol>
           <li>Abra a cota. O calendário dos <b>Dias da cota</b> marca os fins de semana e os feriados da unidade.</li>
-          <li>Clique num dia. Abre o painel do dia. Ajuste a <span class="bt">Reserva do dia</span> com o menos e o mais. O <span class="bt">Máximo</span> é opcional. Para tirar a reserva, desça até zero.</li>
+          <li>Clique num dia. Abre o painel do dia. Ajuste a <span class="bt">Reserva do dia</span> com o menos e o mais. O <span class="bt">Máximo</span> é opcional e aceita só números inteiros. Para tirar a reserva, desça até zero.</li>
           <li>Para que o serviço não tenha ninguém naquele dia, marque <span class="bt">Sem cota neste dia</span>. O dia some da Escala do mês. Se já houver alguém escalado nele, a caixa não marca, e o painel diz quem é.</li>
           <li>No calendário, cada militar reservado vira um traço embaixo do número do dia. O dia sem cota aparece listrado, e o dia mudado ganha um ponto.</li>
           <li>Acompanhe a soma em "Reservas: X de Y". O mais para de funcionar quando a soma chega ao disponível do mês.</li>
@@ -1034,7 +1104,7 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
       ['2.1', 'Minha escala'], ['2.2', 'As escalas da corporação'], ['2.3', 'O efetivo do dia da corporação']] },
     { n: '3', t: 'Meu voluntariado', para: 'Todo militar', caps: [['3.1', 'Marcar os dias em que pode trabalhar']] },
     { n: '4', t: 'Confecção de escalas', para: 'Auxiliar administrativo e gestor da unidade', caps: [
-      ['4.1', 'O ciclo do mês', '#c4-1'], ['4.2', 'Militares', '#c4-2'], ['4.3', 'Turnos', '#c4-3'], ['4.4', 'Escalas', '#c4-4'], ['4.5', 'Feriados'],
+      ['4.1', 'O ciclo do mês', '#c4-1'], ['4.2', 'Militares', '#c4-2'], ['4.3', 'Turnos', '#c4-3'], ['4.4', 'Escalas', '#c4-4'], ['4.5', 'Feriados', '#c4-5'],
       ['4.6', 'Configurações da escala e modelos de guarnição'], ['4.7', 'A ordem de escala'], ['4.8', 'O voluntariado da unidade'], ['4.9', 'Cotas', '#c4-9'],
       ['4.10', 'Pré-escala'], ['4.11', 'Grade geral'], ['4.12', 'Escala do mês'], ['4.13', 'Painel do mês'], ['4.14', 'Efetivo do dia'],
       ['4.15', 'Permutas'], ['4.16', 'Escalar e remover em lote'], ['4.17', 'Escala dos oficiais (gestor)'], ['4.18', 'Publicar a escala']] },

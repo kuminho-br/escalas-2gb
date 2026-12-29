@@ -11,7 +11,7 @@ Para quem escala. Vale a partir da prévia da escala (o rascunho não exporta). 
 
 1. Na **Escala do mês**, abra a escala e o mês e aperte **Exportar para o ESE**.
 2. Escolha **Só a diferença** (o que mudou desde a última exportação) ou **Completa**. Na primeira vez, é a completa.
-3. Em **Lançar**, deixe **O mês inteiro** ou escolha **Um dia só** e o dia (o campo só aceita dias do mês da escala). Com um dia só, a conferência, o script e a diferença são só daquele dia.
+3. Em **Lançar**, deixe **O mês inteiro** ou escolha **Alguns dias** e o intervalo, de um dia até outro (os campos só aceitam dias do mês da escala). Com alguns dias, a conferência, o script e a diferença são só daqueles dias.
 4. Leia a **conferência**: quantos militares vão e em quantos blocos, o que fica de fora e por quê, e o que falta marcar (cada item tem o link **Marcar** para o cadastro).
 5. Aperte **Gerar o script** e **Copiar o script**. Não há ensaio: o script lança de verdade.
 6. No ESE, abra a **grade de escalas** (a página principal), aperte F12, abra o **Console**, digite `allow pasting` no Firefox ou `permitir colar` no Chrome (só na primeira vez) e aperte Enter, cole o script e aperte Enter.
