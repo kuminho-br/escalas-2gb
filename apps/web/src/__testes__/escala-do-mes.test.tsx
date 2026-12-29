@@ -205,6 +205,17 @@ describe('escala do mês', () => {
     expect(screen.getByText('3 vazias')).toHaveClass('text-pendencia');
   });
 
+  it.each([
+    [{ preenchidas: 0, obrigatorias: 1, obrigatoriasVazias: 1 }, '0 de 1 vaga obrigatória preenchida, 1 vazia', '1 vazia'],
+    [{ preenchidas: 2, obrigatorias: 3, obrigatoriasVazias: 1 }, '2 de 3 vagas obrigatórias preenchidas, 1 vazia', '1 vazia'],
+    [{ preenchidas: 1, obrigatorias: 3, obrigatoriasVazias: 2 }, '1 de 3 vagas obrigatórias preenchidas, 2 vazias', '2 vazias'],
+  ])('o resumo concorda no singular e no plural (6.318): %j', async (resumo, frase, vazias) => {
+    api({ ...ESCALA, resumo });
+    abrir('/escala-do-mes');
+    expect(await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === frase)).toBeInTheDocument();
+    expect(screen.getByText(vazias)).toHaveClass('text-pendencia');
+  });
+
   it('o dia mostra o número, o dia da semana e o nome do feriado (número em vermelho)', async () => {
     api();
     abrir('/escala-do-mes');
