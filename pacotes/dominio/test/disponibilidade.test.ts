@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocosDoDia, cortesDoDia, turnoCoberto, unirFaixas, type Faixa } from '../src/disponibilidade.ts';
+import { blocosDoDia, cortesDoDia, faixasDaVisao, turnoCoberto, unirFaixas, type Faixa } from '../src/disponibilidade.ts';
 
 // Os serviços da 1ª SB que pedem voluntariado: PE Seguro (00–08, 08–16, 16–00), Bioma (08–16) e CPRH (08–20).
 const HOJE = [
@@ -139,3 +139,32 @@ describe('flexibilidade: horas que podem faltar nas pontas do turno', () => {
   });
 });
 
+describe('faixasDaVisao (6.319)', () => {
+  const A = [{ inicio: 0, fim: 480 }, { inicio: 480, fim: 1200 }, { inicio: 1200, fim: 1440 }];
+
+  it('seções com os mesmos blocos: as colunas não se repetem', () => {
+    expect(faixasDaVisao([A, A])).toEqual(A);
+  });
+
+  it('blocos diferentes: a união, ordenada por início e depois por fim', () => {
+    expect(faixasDaVisao([A, [{ inicio: 0, fim: 420 }, { inicio: 420, fim: 1140 }, { inicio: 1140, fim: 1440 }]])).toEqual([
+      { inicio: 0, fim: 420 }, { inicio: 0, fim: 480 }, { inicio: 420, fim: 1140 }, { inicio: 480, fim: 1200 }, { inicio: 1140, fim: 1440 }, { inicio: 1200, fim: 1440 },
+    ]);
+  });
+
+  it('A1: o bloco do dia inteiro sai quando alguma seção tem outro bloco', () => {
+    expect(faixasDaVisao([A, [{ inicio: 0, fim: 1440 }]])).toEqual(A);
+  });
+
+  it('A1: o dia inteiro fica quando é o único bloco de todas as seções', () => {
+    expect(faixasDaVisao([[{ inicio: 0, fim: 1440 }]])).toEqual([{ inicio: 0, fim: 1440 }]);
+    expect(faixasDaVisao([[{ inicio: 0, fim: 1440 }], [{ inicio: 0, fim: 1440 }]])).toEqual([{ inicio: 0, fim: 1440 }]);
+  });
+
+  it('sem seções, sem colunas; e a entrada não é alterada', () => {
+    expect(faixasDaVisao([])).toEqual([]);
+    const entrada = [[{ inicio: 480, fim: 1200 }, { inicio: 0, fim: 480 }]];
+    faixasDaVisao(entrada);
+    expect(entrada).toEqual([[{ inicio: 480, fim: 1200 }, { inicio: 0, fim: 480 }]]);
+  });
+});
