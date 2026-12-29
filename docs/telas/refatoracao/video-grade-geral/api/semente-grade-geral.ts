@@ -171,7 +171,9 @@ export async function semear({ banco, pedir, usuarioId }: { banco: Banco; pedir:
 
   // a unidade de baixo, só no vídeo 2 (o agrupamento "Por unidade"): três militares da Charlie passam a ser do PB Agreste
   if (process.env.COM_UNIDADE_DE_BAIXO === '1') {
-    const pb = (await pedir('POST', '/api/unidades', { maeId: sb, tipo: 'posto', sigla: 'PB Agreste', nome: 'Posto de Bombeiros do Agreste', desde: '2026-01-01' })).id as string;
+    // o tipo é o da própria 1ª SB (qualquer tipo cabe abaixo de qualquer tipo)
+    const tipoDaSb = (await um<{ tipo: string }>('select tipo from unidade where id = $1', [sb])).tipo;
+    const pb = (await pedir('POST', '/api/unidades', { maeId: sb, tipo: tipoDaSb, sigla: 'PB Agreste', nome: 'Posto de Bombeiros do Agreste', desde: '2026-01-01' })).id as string;
     for (const nome of ['TAVORA', 'UCHOA', 'VALENCA']) await banco.query('update rastreio set unidade_id = $2 where militar_id = $1 and unidade_id = $3', [idDe(nome), pb, sb]);
   }
 

@@ -6,7 +6,7 @@ Três vídeos curtos do módulo Escalas, para o Acervo das Instruções, sobre a
 2. **Achar e consultar:** o mês, os filtros, a busca, a legenda que filtra, o resumo do dia, a ficha e o painel do dia.
 3. **Mexer na Grade:** adicionar, remover e trocar um serviço, e o "Em lote".
 
-O vídeo 1 tem a versão 1 gravada, à espera da revisão do usuário. Os vídeos 2 e 3 estão por fazer. Esta pasta guarda o que grava os três. Os arquivos dos vídeos ficam fora do repositório.
+Os vídeos 1 e 2 têm a versão 1 gravada, à espera da revisão do usuário. O vídeo 3 está por fazer. Esta pasta guarda o que grava os três. Os arquivos dos vídeos ficam fora do repositório.
 
 O formato é o padrão de produção dos vídeos (decisão do usuário de 28/12/2026): deitado (1920 × 1080), o site de verdade em tela cheia com dados inventados, a fala como legenda numa faixa escura embaixo, sem voz, e a mesma trilha. A abertura traz a arte do tema da série: a malha da Grade se enchendo de serviços.
 
@@ -30,7 +30,7 @@ A máquina é a do vídeo "Permutas pela Grade geral" (`../video-permutas/roteir
 
 A API sobe da pasta `apps/api` de uma cópia da `main`, com os três arquivos de `api/` copiados para `.dados/`: `RELOGIO=2027-01-12 SEMENTE=./semente-grade-geral.ts ./node_modules/.bin/tsx .dados/servidor-video.ts`. No vídeo 2, com `COM_UNIDADE_DE_BAIXO=1`.
 
-O vídeo 1 foi gravado em 29/12/2026 com a `main` no commit `ae2e321`.
+Os vídeos 1 e 2 foram gravados em 29/12/2026 com a `main` no commit `ae2e321`.
 
 ## O cenário (tudo inventado, um só para os três vídeos)
 
@@ -77,3 +77,26 @@ Para o vídeo 3: o SD NERY (Delta) está livre na sexta, 15, com uma vaga aberta
 - **Os tipos de afastamento ditos** são "férias, licença ou curso" (o roteiro dizia "dispensa").
 - **O resumo virou duas legendas** de frase inteira, no lugar de uma lista com sinais de igual.
 - **Alguns nomes mudaram de graduação ou de equipe** para as marcas ficarem em linhas vizinhas (o SD PAIVA e o SD DANTAS estão na Alfa; o SD NERY, na Delta).
+
+## Vídeo 2: achar e consultar (2 min 55 s)
+
+| Cena | O que aparece | Legendas |
+|---|---|---|
+| Abertura | O cartão "Achar e consultar", com a malha da Grade | (sem legenda) |
+| 1. O mês e a tela inteira | As setas do mês (fevereiro e de volta), "Expandir grade", "Recolher grade" e a Grade rolando para o lado | "Agora, como achar quem você procura e tirar informação da Grade." / "As setas, ao lado do mês, passam para o mês seguinte e voltam." / "Expandir grade dá a tela inteira à Grade." / "Recolher grade volta ao tamanho de antes." / "Para rolar para os lados, segure Shift e gire a roda do mouse." |
+| 2. Agrupar e filtrar | O filtro Equipe (Alfa; Alfa e Bravo; Todas), "Unidades subordinadas" e o Agrupar | "Em Equipe, escolha quais equipes aparecem." / "Dá para juntar mais de uma: a Alfa e a Bravo, por exemplo." / "Todas volta a mostrar a Grade inteira." / "Se a sua unidade tem unidades abaixo dela, Unidades subordinadas traz os militares de lá." / "Com ele ligado, a Grade pode ser agrupada por unidade ou por equipe." / "Desligado, a Grade volta a mostrar só a sua unidade." |
+| 3. Buscar militar | A busca por "brito", a segunda busca por "farias" e as duas linhas juntas | "Buscar militar acha pelo nome de guerra ou pela matrícula." / "Buscar outro militar põe um segundo na tela, para ver os dois juntos." / "A Grade fica só com as duas linhas, uma perto da outra." / "Apague a busca, e a Grade volta inteira." |
+| 4. A legenda filtra | JES, Afastado e Permuta acesos, um por vez | "A legenda também é filtro. Clique num serviço: só ele fica aceso." / "Clique em Afastado para ver só os afastamentos." / "E em Permuta, para ver só os serviços permutados." / "É um filtro por vez. Clique de novo no mesmo item, e tudo volta." |
+| 5. O resumo do dia | O resumo do sábado, 16: os escalados, o motorista, o afastado e as setas | "Clique no número do dia para abrir o resumo do dia." / "O resumo conta quantos estão escalados no dia, por tipo e por serviço." / "Mostra quem dirige, com a CNH de cada um, e quantos estão afastados." / "As setas, no alto do resumo, passam de um dia a outro." |
+| 6. A ficha do militar | A janela "Ficha do militar" do 2º SGT ROCHA, com as notas no alto, e o Esc | "Clique no nome para abrir a ficha do militar, sem sair da Grade." / "As notas ficam no alto, e os blocos da ficha vêm embaixo." / "Esc fecha a janela, e a Grade continua onde estava." |
+| 7. O painel do dia | O painel do dia do SD BRITO na sexta, 15, com "Saiu" e "Assumiu" | "Clique num serviço para ver o dia do militar." / "O painel do dia mostra os serviços com o horário, o voluntariado e os choques do dia." / "Na permuta autorizada, ele diz quem saiu e quem assumiu." / "É por este painel que se mexe na escala: é o assunto do próximo vídeo." |
+| 8. Resumindo | A Grade | "Resumindo: as setas trocam o mês. Equipe e Buscar militar acham quem você procura, e a legenda filtra a Grade." / "O número do dia abre o resumo do dia, o nome abre a ficha e o serviço abre o painel do dia. No próximo vídeo: mexer na Grade." |
+
+### Onde o vídeo 2 se afasta do roteiro da UNIVERSIDADE
+
+- **O filtro de equipes vem antes do agrupamento,** e o "Agrupar" só aparece depois de ligar "Unidades subordinadas": é assim na tela. O filtro é o grupo de botões "Equipe" (Todas, Alfa, Bravo…), e não uma lista "Todas as equipes".
+- **"Buscar militar" e "Buscar outro militar" são dois campos sempre à vista,** e não botões. O vídeo mostra a busca dupla, com as duas linhas juntas; não mostra a busca sem resultado.
+- **O resumo é o do sábado, 16,** e não o da quinta, 14: o do dia 14 tem quatro linhas de motorista e não cabe acima da faixa da legenda. As setas do resumo são só destacadas, sem clique.
+- **Não entram:** o resumo acompanhando o filtro da legenda, a frase do dia 31 sobre a madrugada do dia 1º e a espiada da nota (que está no vídeo 1).
+- **O painel do dia abre com o clique no serviço,** e não na célula (revisão do usuário no vídeo das permutas, 28/12).
+- **O resumo virou duas legendas** de frase inteira.
