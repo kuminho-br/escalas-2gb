@@ -162,7 +162,7 @@ function Conferencia({ c }: { c: ConferenciaDoEse }) {
       <p className="font-medium">
         {c.tipo === 'completa' ? `Vão ao ESE: ${plural(c.incluir, 'militar', 'militares')} em ${plural(c.blocos, 'bloco', 'blocos')}${c.recorte ? `, ${recorteDe(c.recorte)}` : ''}` : `Incluir: ${c.incluir} · Tirar à mão: ${c.tirar}${c.recorte ? ` · ${recorteDe(c.recorte)}` : ''}`}
       </p>
-      {c.tipo === 'diferenca' && c.incluir > 0 && <p className="-mt-2 text-apoio text-apagado">Os {plural(c.incluir, 'militar', 'militares')} a incluir ficam em {plural(c.blocos, 'bloco', 'blocos')}. A diferença supõe que o que a exportação anterior mandou tirar já foi tirado à mão no ESE.</p>}
+      {c.tipo === 'diferenca' && c.incluir > 0 && <p className="-mt-2 text-apoio text-apagado">{plural(c.incluir, 'militar', 'militares')} a incluir {c.incluir === 1 ? 'fica' : 'ficam'} em {plural(c.blocos, 'bloco', 'blocos')}. A diferença supõe que o que a exportação anterior mandou tirar já foi tirado à mão no ESE.</p>}
       {c.anterior && (
         <p className="text-apagado">
           Última exportação: {quando(c.anterior.em)}{c.anterior.por ? `, por ${c.anterior.por}` : ''} ({NOME_DO_TIPO[c.anterior.tipo].toLowerCase()}{c.anterior.recorte ? `, ${recorteDe(c.anterior.recorte)}` : ''}). Se o script dela parou no meio, copie o mesmo script no Histórico: gerar de novo não lança o que faltou.
