@@ -1,6 +1,6 @@
 # Vídeo 2.6: cotas
 
-Vídeo do curso do sistema (trilha do escalante), para o Acervo das Instruções. Este documento descreve a versão de desktop, pedida pelo usuário por meio da UNIVERSIDADE em 28/12/2026: é a tela que o escalante mais usa. A versão 1 espera a revisão dele. Esta pasta guarda o que grava o vídeo. O arquivo do vídeo fica fora do repositório.
+Vídeo do curso do sistema (trilha do escalante), para o Acervo das Instruções. Este documento descreve a versão de desktop, pedida pelo usuário por meio da UNIVERSIDADE em 28/12/2026: é a tela que o escalante mais usa. A versão 1 foi aprovada por ele em 28/12/2026 e está com a UNIVERSIDADE. Esta pasta guarda o que grava o vídeo. O arquivo do vídeo fica fora do repositório.
 
 O formato é o do vídeo "Afastamentos do militar" (`../video-afastamento/roteiro.md`): deitado (1920 × 1080), o site de verdade em tela cheia com dados inventados, a fala como legenda numa faixa escura embaixo, sem voz, e a mesma trilha.
 
