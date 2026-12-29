@@ -77,6 +77,21 @@ describe('o índice do voluntariado e as horas antes da barra (6.320)', () => {
     }
   });
 
+  it('em tela estreita o grupo do índice, das horas e da barra quebra de linha, e as horas nunca somem', async () => {
+    const dialogo = await abrirVaga({ ...DOS_QUATRO, aptos: [pessoa('costa', 'COSTA', 2, { servicos: [{ ...JES, nome: 'PJES Defensoria' }, JES] })] });
+    const linha = (await within(dialogo).findByText('COSTA')).closest('li')!;
+    const indice = within(linha).getByRole('img', { name: DICA });
+    const grupo = indice.parentElement!;
+    // o grupo cabe no cartão (não passa do espaço antes da etiqueta do serviço) e, se não couber, o que sobra desce para a linha de baixo
+    expect(grupo).toHaveClass('flex-wrap', 'max-w-full', 'min-w-0');
+    expect(grupo.parentElement).toHaveClass('max-w-full', 'min-w-0');
+    // o próprio índice também quebra (as horas descem para baixo do número) e as horas continuam visíveis, nunca escondidas
+    expect(indice).toHaveClass('flex-wrap', 'max-w-full');
+    const horas = within(indice).getByText('96h · 32h');
+    expect(horas.className).not.toMatch(/hidden|sr-only|invisible/);
+    expect(indice.className).not.toMatch(/hidden|sr-only|invisible/);
+  });
+
   it('o nome do cartão inclui a dica', async () => {
     const dialogo = await abrirVaga(DOS_QUATRO);
     const cartao = await within(dialogo).findByRole('button', { name: /Índice 4,0/ });

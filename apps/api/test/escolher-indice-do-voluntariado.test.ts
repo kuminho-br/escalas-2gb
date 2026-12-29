@@ -178,6 +178,20 @@ describe('o voluntariado do mês de cada candidato (6.320)', () => {
   });
 });
 
+describe('a consulta devolve só quem tem alguma coisa (6.320)', () => {
+  it('quem não tem nenhum minuto fica de fora das linhas, e o mapa continua trazendo todos os ids, com zeros', async () => {
+    let linhas = -1;
+    const vigiado = { query: async (sql: string, params?: unknown[]) => { const r = await api.banco.query(sql, params as never); linhas = r.rows.length; return r; } } as unknown as Consulta;
+    const mapa = await voluntariadoDoMesDe(vigiado, [militar.ZERO!, militar.SOMA!, militar.ESC2!], MES, api.ids.secao);
+    // SOMA só tem marcação, ESC2 só tem serviço; o ZERO não tem nada e não vem do banco
+    expect(linhas).toBe(2);
+    expect(mapa.size).toBe(3);
+    expect(mapa.get(militar.ZERO!)).toEqual({ marcado: 0, emDiasVermelhos: 0, escalado: 0 });
+    expect(mapa.get(militar.SOMA!)).toEqual({ marcado: 12 * H, emDiasVermelhos: 0, escalado: 0 });
+    expect(mapa.get(militar.ESC2!)).toEqual({ marcado: 0, emDiasVermelhos: 0, escalado: 12 * H });
+  });
+});
+
 describe('os números nos candidatos da vaga', () => {
   it('numa vaga de PJES, os números vêm nos quatro grupos', async () => {
     const r = await avaliarCandidatos(api.banco, vaga(FAIXA.JES));

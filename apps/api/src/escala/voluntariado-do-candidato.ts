@@ -9,7 +9,7 @@ import type { Consulta } from '../banco/banco.ts';
  *   e a hora que está nas duas (marcada de novo depois que o serviço saiu) conta uma vez;
  * - `emDiasVermelhos`: o que dele cai em sábado, domingo ou feriado da unidade da vaga e das de cima (o feriado de uma unidade irmã não vale). A marcação é guardada por dia: a que passa da meia-noite já vem em duas;
  * - `escalado`: a duração inteira do turno de cada alocação do mês em PJES e Diária (a mesma conta da barra: pela data da alocação, em qualquer escala e unidade).
- * Cada id pedido vem no mapa, com zeros quando não há nada; lista vazia não consulta.
+ * Cada id pedido vem no mapa, com zeros quando não há nada (o banco devolve só quem tem alguma coisa, e o mapa já nasce com zeros); lista vazia não consulta.
  */
 export async function voluntariadoDoMesDe(c: Consulta, militarIds: string[], mes: string, unidadeId: string): Promise<Map<string, VoluntariadoDoCandidato>> {
   const mapa = new Map<string, VoluntariadoDoCandidato>(militarIds.map((id) => [id, { marcado: 0, emDiasVermelhos: 0, escalado: 0 }]));
@@ -45,8 +45,9 @@ export async function voluntariadoDoMesDe(c: Consulta, militarIds: string[], mes
         where a.militar_id = any($1::uuid[]) and a.data >= $2::date and a.data < ($2::date + interval '1 month') and s.tipo in ('pjes', 'diaria')
         group by a.militar_id
      )
-     select g.id as militar_id, coalesce(m.marcado, 0) as marcado, coalesce(m.vermelho, 0) as vermelho, coalesce(e.escalado, 0) as escalado
-       from unnest($1::uuid[]) as g(id) left join marcado m on m.militar_id = g.id left join escalado e on e.militar_id = g.id`,
+     -- só quem tem alguma coisa (marcação ou serviço): quem não tem nada não vem, e o mapa já nasce com zeros
+     select coalesce(m.militar_id, e.militar_id) as militar_id, coalesce(m.marcado, 0) as marcado, coalesce(m.vermelho, 0) as vermelho, coalesce(e.escalado, 0) as escalado
+       from marcado m full join escalado e on e.militar_id = m.militar_id`,
     [militarIds, `${mes}-01`, unidadeId],
   );
   for (const r of rows) mapa.set(r.militar_id, { marcado: r.marcado, emDiasVermelhos: r.vermelho, escalado: r.escalado });

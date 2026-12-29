@@ -119,10 +119,11 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
     ...(candidatos.data?.emChoque ?? []).map((c) => ({ extrasDoMes: c.extrasDoMes, tipos: tiposDe(c.servicos) })),
     ...(candidatos.data?.acumular ?? []).map((c) => ({ extrasDoMes: c.extrasDoMes, tipos: tiposDe([c]) })),
   ]);
-  // 6.320: o índice do voluntariado e as horas vêm antes da barra, na mesma linha, e só onde a barra aparece (a mesma escolha de serviço); a ordem da lista não muda
+  // 6.320: o índice do voluntariado e as horas vêm antes da barra, na mesma linha, e só onde a barra aparece (a mesma escolha de serviço); a ordem da lista não muda. Em tela estreita o grupo não passa do espaço do cartão
+  // (antes da etiqueta do serviço): o que não couber desce para a linha de baixo, e as horas nunca são escondidas
   const barraDaEscolha = (escolha: EscolhaDosExtras | null, voluntariado?: VoluntariadoDoCandidato) =>
     escolha ? (
-      <span className="flex items-center gap-2">
+      <span className="flex max-w-full min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
         {voluntariado && <IndiceDoVoluntariado v={voluntariado} mes={mes} />}
         <BarraComparativa valor={escolha.quantidade} maximo={maximos[escolha.tipo]} dica={dicaDosExtras(escolha, mes)} className="w-20 shrink-0" />
       </span>
@@ -172,7 +173,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
           </span>
           <span className="text-xs text-apagado">{c.equipe ?? 'ADM'}</span>
           {c.noTurno && <span className="text-apoio font-medium text-pendencia">No turno, sem função</span>}
-          {extras ? <span className="ml-auto">{barraDaEscolha(extras, c.voluntariadoDoMes)}</span> : <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden>Escolher</span>}
+          {extras ? <span className="ml-auto max-w-full min-w-0">{barraDaEscolha(extras, c.voluntariadoDoMes)}</span> : <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden>Escolher</span>}
           {/* a primeira nota dentro do cartão, depois de um fio (6.253): o clique no cartão segue escalando */}
           <NotaNaLista marca={marca} hoje={dia0} noCartao />
         </button>
@@ -245,7 +246,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
                       <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
                       <span className="text-xs text-apagado">{c.matricula}</span>
                       <span className="text-xs text-apagado">hoje em {c.vaga}</span>
-                      <span className="ml-auto flex items-center gap-2">
+                      <span className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
                         <span className="text-apoio font-medium text-vinho-texto" aria-hidden>Acumular</span>
                         {barraDaEscolha(extrasDaEscolha(c.extrasDoMes, c.tipoExtra), c.voluntariadoDoMes)}
                       </span>
