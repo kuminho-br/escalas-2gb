@@ -1,0 +1,51 @@
+/* Vídeo "Histórico funcional do militar" (o mesmo desenho do vídeo "Afastamentos do militar"): 1920×1080, deitado. O site em tela cheia e a legenda numa faixa escura por cima, embaixo. */
+:root{--vinho:#8E1B1B;--tinta:#1C2430;--rosado:#F2D6D6;--ambar:#E0A526;--cond:"Barlow Semi Condensed","Arial Narrow",sans-serif;--faixa:176px}
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;overflow:hidden}
+h1,h2,p,ul{margin:0;padding:0;list-style:none}
+#palco{position:relative;width:1920px;height:1080px;overflow:hidden;color:#fff;font-family:var(--cond);font-variant-numeric:tabular-nums;background:#1a0607}
+.camada{position:absolute;inset:0;opacity:0}
+
+/* o site: 1440×810, ampliado pela câmera (cena.js) */
+#tela{position:absolute;inset:0;overflow:hidden;opacity:0;background:#EDEFF2}
+#site{position:absolute;left:0;top:0;width:1440px;height:810px;border:0;transform-origin:0 0;background:#EDEFF2}
+#foco{position:absolute;border:4px solid #fff;border-radius:12px;opacity:0;pointer-events:none}
+#cursor{position:absolute;width:0;height:0;opacity:0;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+#cursor svg{position:absolute;left:-7px;top:-4px}
+#cursor .onda{position:absolute;left:-34px;top:-34px;width:68px;height:68px;border-radius:50%;border:6px solid #fff;opacity:0;box-shadow:0 0 0 2px rgba(18,22,28,.35)}
+
+/* a lista que o computador abre quando se clica numa lista de opções */
+#lista{position:absolute;opacity:0;pointer-events:none;background:#fff;color:var(--tinta);border:1px solid #7D8A9C;border-radius:6px;box-shadow:0 14px 34px rgba(0,0,0,.35);overflow:hidden;font-family:"Barlow","Segoe UI",sans-serif}
+#lista li{display:flex;align-items:center;white-space:nowrap}
+#lista li.sel{background:#1C2430;color:#fff}
+/* a dica que aparece quando o mouse para sobre uma célula */
+#dica{position:absolute;opacity:0;pointer-events:none;background:#FFFDF2;color:#1C2430;border:1px solid #6B7686;border-radius:5px;box-shadow:0 8px 20px rgba(0,0,0,.35);white-space:nowrap;font-family:"Segoe UI","Barlow",sans-serif}
+
+/* a faixa da legenda */
+#faixa{position:absolute;left:0;right:0;bottom:0;height:var(--faixa);opacity:0;background:linear-gradient(180deg,rgba(74,16,19,.96),rgba(44,9,11,.98));box-shadow:0 -10px 30px rgba(0,0,0,.35)}
+#progresso{position:absolute;left:0;right:0;top:0;height:6px;background:rgba(255,255,255,.16)}
+#progresso i{display:block;height:100%;width:0;background:var(--ambar)}
+#capitulo{position:absolute;left:70px;right:70px;top:20px;display:flex;align-items:baseline;gap:14px;font-weight:500;font-size:26px;line-height:30px;color:var(--rosado);white-space:nowrap}
+#capitulo b{font-weight:700;color:#fff}
+#legenda{position:absolute;left:70px;right:70px;top:54px;bottom:12px;display:flex;align-items:center;opacity:0}
+#texto{flex:1;min-width:0;font-weight:600;font-size:46px;line-height:52px;text-wrap:balance}
+
+/* abertura e fecho */
+#abertura,#fecho{background:linear-gradient(100deg,#7A1A1D 0%,#561215 48%,#380B0E 100%)}
+#abertura{display:flex;flex-direction:column;justify-content:center;padding:0 150px 20px}
+#abertura .curso{font-weight:500;font-size:40px;line-height:1;color:var(--rosado);margin-bottom:34px}
+#abertura h1{font-weight:700;font-size:176px;line-height:.96;letter-spacing:-3px}
+/* a arte do tema (no lugar do tracejado âmbar, que é a marca do vídeo de afastamentos): os blocos da escala, que ganham o visto quando o script os lança no ESE */
+#abertura .arte{display:flex;align-items:center;gap:16px;margin:46px 0 42px}
+#abertura .arte span{position:relative;width:104px;height:64px;border-radius:10px;background:#fff;opacity:.38;box-shadow:0 12px 24px rgba(20,2,4,.4);
+  background-image:linear-gradient(#2F8F5B,#2F8F5B),linear-gradient(#C9CFD8,#C9CFD8),linear-gradient(#C9CFD8,#C9CFD8),linear-gradient(#C9CFD8,#C9CFD8);background-repeat:no-repeat;
+  background-size:10px 100%,52px 6px,40px 6px,46px 6px;background-position:0 0,26px 16px,26px 29px,26px 42px}
+#abertura .arte span{overflow:visible}
+#abertura .arte i{position:absolute;right:-10px;top:-10px;width:30px;height:30px;border-radius:50%;background:#2F8F5B;border:3px solid #fff;opacity:0}
+#abertura .arte i::after{content:"";position:absolute;left:8px;top:4px;width:6px;height:11px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+#abertura .arte em{font-style:normal;font-weight:600;font-size:40px;line-height:1;color:var(--rosado);margin:0 10px}
+#abertura .arte b{display:flex;align-items:center;height:64px;padding:0 30px;border-radius:10px;background:#232327;color:#fff;font-weight:700;font-size:34px;letter-spacing:1px;box-shadow:0 12px 24px rgba(20,2,4,.4)}
+#abertura .sub{max-width:1300px;font-weight:500;font-size:52px;line-height:60px;color:var(--rosado)}
+#fecho{display:flex;align-items:center;justify-content:center;gap:70px}
+#fecho img{width:360px;filter:drop-shadow(0 24px 40px rgba(20,2,4,.45))}
+#fecho h2{font-weight:700;font-size:190px;line-height:1;letter-spacing:-2px}

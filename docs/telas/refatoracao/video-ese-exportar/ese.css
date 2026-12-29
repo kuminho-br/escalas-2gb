@@ -1,0 +1,82 @@
+/* A tela do ESE refeita para o vídeo (ilustração, dados inventados): a grade de escalas, a inclusão, a confirmação e o Console do navegador. Não é o ESE: é um desenho dele, feito de divs, que o ese.js pinta a cada quadro. */
+#ese{position:absolute;left:0;top:0;width:1920px;height:1080px;opacity:0;pointer-events:none;overflow:hidden;background:#fff;color:#222;font-family:Verdana,Tahoma,"Segoe UI",sans-serif;font-size:21px;line-height:1.25}
+#ese *{box-sizing:border-box}
+#ese .nav{position:absolute;left:0;right:0;top:0;height:46px;background:#2B2A33;display:flex;align-items:center;gap:14px;padding:0 18px;font-family:"Segoe UI",sans-serif;font-size:17px;color:#FBFBFE}
+#ese .nav .aba{background:#42414D;border-radius:8px;padding:7px 16px;white-space:nowrap}
+#ese .nav .end{flex:1;background:#1C1B22;border-radius:8px;padding:7px 16px;color:#CFCFD8}
+#ese .nav .selo{background:#E0A526;color:#2A1705;font-weight:700;border-radius:8px;padding:7px 16px;white-space:nowrap;font-size:18px}
+#ese .topo{position:absolute;left:0;right:0;top:46px;height:80px;background:linear-gradient(100deg,#7A1524 0%,#5A1830 45%,#33203F 100%);color:#fff;display:flex;align-items:center;gap:16px;padding:0 26px}
+#ese .topo img{height:62px}
+#ese .topo b{display:block;font-size:26px;line-height:1.1}
+#ese .topo small{display:block;font-size:14px;opacity:.92}
+#ese .topo nav{margin-left:auto;display:flex;gap:30px;font-size:15px;font-weight:700;text-align:center;line-height:1.1}
+#ese .pagina{position:absolute;left:0;right:0;top:126px;bottom:0;background:#fff;overflow:hidden}
+#ese .pagina>div{position:absolute;inset:0;opacity:0}
+#ese h3{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:30px;color:#B5121B;font-weight:700}
+#ese .bt{display:inline-block;background:#D9D9D9;border:1px solid #B5B5B5;border-radius:3px;padding:5px 16px;font-size:17px;font-weight:700;color:#444}
+#ese .cx{display:inline-block;min-width:130px;height:33px;border:1px solid #8F8F9D;border-radius:3px;background:#fff;padding:3px 30px 3px 9px;font-size:19px;white-space:nowrap;position:relative;vertical-align:middle}
+#ese .cx.sel::after{content:"";position:absolute;right:9px;top:12px;border:5px solid transparent;border-top:6px solid #555}
+#ese .cx.txt{padding-right:8px}
+#ese .cx.vazia{color:transparent}
+#ese .cx.agora{border-color:#B5121B;box-shadow:0 0 0 3px rgba(181,18,27,.22)}
+
+/* a grade de escalas */
+#ese .grade .filtros{position:absolute;left:22px;top:18px;width:310px;display:grid;gap:10px}
+#ese .grade .filtros .cx{width:310px;font-size:15px;height:29px;overflow:hidden;text-overflow:ellipsis}
+#ese .cal{border:1px solid #C9C9C9;background:#F1F1F1;padding:8px;font-size:14px;text-align:center}
+#ese .cal b{display:block;margin-bottom:6px}
+#ese .cal i{display:inline-block;width:14.28%;font-style:normal;padding:3px 0}
+#ese .cal i.hoje{background:#B9B9B9;border-radius:10px;font-weight:700}
+#ese .grade .dir{position:absolute;left:372px;right:40px;top:16px}
+#ese .grade .acoes{margin:8px 0 10px;text-align:center}
+#ese .grade table{width:100%;border-collapse:collapse;font-size:19px}
+#ese .grade td{border:1px solid #9A9A9A;padding:3px 10px;white-space:nowrap}
+#ese .grade tr.unid td{border:0;font-weight:700;font-size:20px;padding:4px 0}
+#ese .grade tr.dia td{background:#C4C4C4;text-align:center;font-weight:700}
+#ese .grade tr.blo td{background:#E4E4E4;text-align:center;font-weight:700}
+#ese .grade tr.blo span{color:#B5121B;font-weight:400}
+#ese .grade td:first-child{width:36%}
+
+/* a inclusão */
+#ese .inclusao .rol{padding:8px 0 0 250px}
+#ese .inclusao .linha{display:flex;align-items:center;gap:14px;height:34px}
+#ese .inclusao .linha label{width:300px;text-align:left;font-size:18px;font-weight:700}
+#ese .inclusao .linha label em{color:#B5121B;font-style:normal}
+#ese .inclusao .dica{font-size:15px;color:#666}
+#ese .inclusao .barra{margin-top:8px;width:1560px;background:#D4D4D4;font-size:16px;font-weight:700;padding:4px 10px}
+#ese .inclusao table{width:1560px;border-collapse:collapse;font-size:15px}
+#ese .inclusao th{background:#B5121B;color:#fff;text-align:left;padding:3px 8px;white-space:nowrap}
+#ese .inclusao td{padding:3px 8px;white-space:nowrap}
+#ese .inclusao ul{margin:2px 0 0 26px;padding:0;font-size:17px;line-height:24px;list-style:square}
+#ese .inclusao .fim{width:1560px;text-align:right;margin:6px 0 8px}
+#ese .aguarde{position:absolute;left:580px;top:250px;font-size:17px;background:#fff;border:1px solid #999;padding:8px 22px;font-size:14px;color:#555;box-shadow:0 2px 8px rgba(0,0,0,.2);opacity:0}
+
+/* a confirmação */
+#ese .confirmar{padding:20px 0 0 250px}
+#ese .confirmar p{margin:8px 0 12px;font-size:19px}
+#ese .confirmar table{border-collapse:collapse;font-size:21px;min-width:1000px}
+#ese .confirmar th{background:#B5121B;color:#fff;text-align:left;padding:5px 12px}
+#ese .confirmar td{border:1px solid #BDBDBD;padding:5px 12px}
+#ese .confirmar .bt{margin-top:14px;font-size:16px;padding:5px 20px}
+#ese .confirmar .bt.agora{background:#B5121B;border-color:#8A0E15;color:#fff}
+
+/* o Console do navegador (o do Firefox, embaixo da página) */
+#ese .console{position:absolute;left:0;right:0;bottom:176px;height:300px;background:#232327;color:#D7D7DB;font-family:"Segoe UI",sans-serif;transform:translateY(100%);box-shadow:0 -4px 16px rgba(0,0,0,.35)}
+#ese .console .abas{height:42px;background:#0C0C0D;display:flex;align-items:center;gap:30px;padding:0 20px;font-size:20px;white-space:nowrap}
+#ese .console .abas b{color:#fff;font-weight:600;border-top:3px solid #0A84FF;padding:7px 2px 10px}
+#ese .console .filtro{height:36px;border-bottom:1px solid #38383D;display:flex;align-items:center;gap:22px;padding:0 20px;font-size:15px;color:#9A9AA3}
+#ese .console .filtro span:first-child{flex:1}
+#ese .console .filtro u{color:#75BFFF;text-decoration:underline}
+#ese .console .saida{position:absolute;left:0;right:0;top:78px;bottom:0;overflow:hidden;font-family:Consolas,"Courier New",monospace;font-size:24px;line-height:31px}
+#ese .console .rolo{position:absolute;left:0;right:0;bottom:0;padding:4px 20px 8px}
+#ese .console .rolo div{white-space:pre-wrap;word-break:break-word;padding:1px 0 1px 32px;position:relative;border-bottom:1px solid #2F2F35}
+#ese .console .rolo .info::before{content:"i";position:absolute;left:2px;top:7px;width:19px;height:19px;border:1.5px solid #9A9AA3;border-radius:50%;font-size:12px;line-height:15px;text-align:center;color:#9A9AA3;font-family:Georgia,serif;font-style:italic}
+#ese .console .rolo .aviso{background:#42381F;color:#FFF3C2;border-color:#5C4D21}
+#ese .console .rolo .aviso::before{content:"!";position:absolute;left:4px;top:1px;color:#FFBD4F;font-weight:700}
+#ese .console .rolo .cod{color:#B1B1B8}
+#ese .console .rolo .cod::before,#ese .console .rolo .entra::before{content:"»";position:absolute;left:2px;top:0;color:#75BFFF;font-size:22px}
+#ese .console .rolo .cod i{font-style:normal;color:#86DE74}
+#ese .console .rolo .cod s{text-decoration:none;color:#FF7DE9}
+#ese .console .rolo .entra{border:0;min-height:29px;color:#fff}
+#ese .console .rolo .entra em{display:inline-block;width:2px;height:22px;background:#fff;vertical-align:-4px;margin-left:1px}
+#ese .tecla{position:absolute;right:90px;top:210px;background:#1C2430;color:#fff;border:3px solid #fff;border-radius:14px;padding:10px 26px;font-family:"Barlow Semi Condensed","Segoe UI",sans-serif;font-weight:700;font-size:46px;box-shadow:0 10px 26px rgba(0,0,0,.4);opacity:0}
