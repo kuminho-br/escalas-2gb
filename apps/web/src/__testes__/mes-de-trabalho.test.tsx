@@ -268,7 +268,8 @@ describe('Cotas, Voluntariado e Oficiais lembram o mês (6.207, item 71)', () =>
 
   it('a Minha escala continua no mês atual', async () => {
     lembrarMes('2026-11');
-    const f = apiDaMinhaEscala([]);
+    // dezembro vazio e nenhum próximo serviço: a tela fica no mês atual (6.318), e não no lembrado
+    const f = apiDaMinhaEscala([], [], { 'GET /api/eu/proximos-servicos': { status: 200, corpo: { servicos: [] } } });
     abrir('/minha-escala');
     await waitFor(() => expect(chamadas(f, '/api/eu/escala/2026-12').length).toBeGreaterThan(0));
     expect(chamadas(f, '/api/eu/escala/2026-11')).toHaveLength(0);
