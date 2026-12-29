@@ -207,6 +207,9 @@ export type TipoExtra = 'pjes' | 'diaria';
  */
 export type ExtrasDoMes = { pjes?: number; diaria?: number };
 
+/** 6.320: o voluntariado do mês da vaga, em minutos: o marcado (o que ficou e o que um serviço apagou, RN-146), o que dele cai em dia vermelho (sábado, domingo e feriado) e o escalado em PJES e Diárias. */
+export type VoluntariadoDoCandidato = { marcado: number; emDiasVermelhos: number; escalado: number };
+
 export type Candidato = {
   militarId: string;
   posto: string;
@@ -220,6 +223,8 @@ export type Candidato = {
   saldos?: SaldosDoMes;
   /** 6.282 e 6.286: os PJES e as diárias do mês nos tipos extras da faixa: a barra no lugar do "Escolher", do tipo do serviço escolhido; quem tirou menos vem primeiro só quando a faixa é toda de um tipo extra */
   extrasDoMes?: ExtrasDoMes;
+  /** 6.320: o índice do voluntariado e as horas de voluntariado do mês; vem junto com `extrasDoMes` e a tela o mostra só onde mostra a barra */
+  voluntariadoDoMes?: VoluntariadoDoCandidato;
   /** a pré-escala o pôs no turno sem guarnição (6.40): escolhê-lo para a vaga MOVE a alocação dele (`alocacaoId`) para ela, em vez de criar outra */
   noTurno?: { alocacaoId: string };
   /** só em quem vem pelo vínculo externo (6.33): o grupo "Externos" do Escolher militar (6.174) */
@@ -261,7 +266,7 @@ export type Candidatos = {
   emChoque: CandidatoEmChoque[];
   fora: { motivo: string; quantidade: number }[];
   /** já escalados nesta faixa, com guarnição e função, que cumprem os requisitos desta vaga; `vaga` = a vaga que já ocupam; `voluntario: false`: não marcaram o horário (6.174) */
-  acumular: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; matricula: string; vaga: string; voluntario?: false; extrasDoMes?: ExtrasDoMes; /** 6.286: o tipo do turno da alocação que ele já tem na faixa (é nela que acumula): a barra do Acumulando */ tipoExtra?: TipoExtra }[];
+  acumular: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; matricula: string; vaga: string; voluntario?: false; extrasDoMes?: ExtrasDoMes; /** 6.320: vem junto com `extrasDoMes`; a tela o mostra só onde mostra a barra */ voluntariadoDoMes?: VoluntariadoDoCandidato; /** 6.286: o tipo do turno da alocação que ele já tem na faixa (é nela que acumula): a barra do Acumulando */ tipoExtra?: TipoExtra }[];
   /** algum serviço da faixa considera o voluntariado (6.174): a tela mostra a chave "Marcaram o voluntariado neste horário"; sem o campo, não há chave e todos aparecem. Quem não marcou vem com `voluntario: false` nos quatro grupos (RN-48). */
   consideraVoluntariado?: true;
 };

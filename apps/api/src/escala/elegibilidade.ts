@@ -32,6 +32,7 @@ import { noAlcanceNoDia, noAlcanceNoPeriodo } from './alcance-de-escalas.ts';
 import { foraDoDiaDaEquipe, lerCiclo, novosCiclosLidos, type CiclosLidos } from './ciclo-do-mes.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
 import { extrasDoMesDe, tipoExtraDaFaixa, tiposExtrasDaFaixa } from './extras-do-mes.ts';
+import { voluntariadoDoMesDe } from './voluntariado-do-candidato.ts';
 import { nomeDaVaga } from './vagas.ts';
 
 /**
@@ -441,7 +442,8 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
   // quando a faixa é toda de um tipo extra (`tipoUnico`), e no empate vale a ordem de antes; nas faixas com escolhas de tipos diferentes (o Pronto e o JES) vale só a ordem de antes
   const tiposExtras = tiposExtrasDaFaixa(turnos);
   const tipoUnico = tipoExtraDaFaixa(turnos);
-  const tirados = tiposExtras.length ? await extrasDoMesDe(c, [...new Set([...avaliados.map((a) => a.candidato.militarId), ...idsAcumulando])], v.data.slice(0, 7), tiposExtras) : null;
+  const idsDosCandidatos = [...new Set([...avaliados.map((a) => a.candidato.militarId), ...idsAcumulando])];
+  const tirados = tiposExtras.length ? await extrasDoMesDe(c, idsDosCandidatos, v.data.slice(0, 7), tiposExtras) : null;
   const conta = (militarId: string) => (tipoUnico ? (tirados?.get(militarId)?.[tipoUnico] ?? 0) : 0);
   const tipoExtraDe = (tipo: string) => (tiposExtras.includes(tipo as 'pjes' | 'diaria') ? { tipoExtra: tipo as 'pjes' | 'diaria' } : {});
   // quem já está no turno sem guarnição vem primeiro (6.40); depois a própria unidade (e os trazidos) antes do alcance (6.95), o Pronto antes do Adm, por posto e antiguidade
@@ -497,7 +499,12 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
   }));
   // 6.282: a contagem do mês em cada candidato (a barra no lugar do "Escolher"); quem acumula também vem por quem tirou menos
   if (tirados) {
-    for (const x of [...aptos, ...emChoque, ...acumular]) if (tirados.has(x.militarId)) x.extrasDoMes = { ...tirados.get(x.militarId)! };
+    // 6.320: o índice do voluntariado e as horas de voluntariado do mês, onde está a barra: uma consulta a mais, para todos
+    const voluntariado = await voluntariadoDoMesDe(c, idsDosCandidatos, v.data.slice(0, 7), v.unidadeId);
+    for (const x of [...aptos, ...emChoque, ...acumular]) {
+      if (tirados.has(x.militarId)) x.extrasDoMes = { ...tirados.get(x.militarId)! };
+      if (voluntariado.has(x.militarId)) x.voluntariadoDoMes = { ...voluntariado.get(x.militarId)! };
+    }
     if (tipoUnico) acumular.sort((p, q) => conta(p.militarId) - conta(q.militarId));
   }
   // a lotação de quem é do alcance (6.95) pelo rótulo da 6.92 (6.114), lida de uma vez; sem ninguém do alcance, nenhuma consulta a mais
