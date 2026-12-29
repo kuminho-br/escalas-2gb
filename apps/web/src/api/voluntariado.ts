@@ -1,9 +1,20 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { DiaDoVoluntariado, MilitarParaVerVoluntariado, RegistroDeAlteracao, VoluntariadoDoMes, VoluntariadoDoMilitar } from 'contratos';
+import type { DiaDoVoluntariado, FaixaDeDisponibilidade, LivreNaFaixa, MilitarParaVerVoluntariado, RegistroDeAlteracao, VisaoDoVoluntariado, VoluntariadoDoMes, VoluntariadoDoMilitar } from 'contratos';
 import { pedir } from './cliente';
 
 export const consultaVoluntariadoDoMes = (unidadeId: string, mes: string) =>
   queryOptions({ queryKey: ['voluntariado', unidadeId, mes], queryFn: () => pedir<VoluntariadoDoMes>('GET', `/api/unidades/${unidadeId}/voluntariado/${mes}`) });
+
+/** A Visão do mês (6.319): quantos voluntários estão livres em cada dia e faixa. A chave começa por 'voluntariado': salvar o voluntariado de alguém a invalida junto com a lista. */
+export const consultaVisaoDoMes = (unidadeId: string, mes: string) =>
+  queryOptions({ queryKey: ['voluntariado', unidadeId, mes, 'visao'], queryFn: () => pedir<VisaoDoVoluntariado>('GET', `/api/unidades/${unidadeId}/voluntariado/${mes}/visao`) });
+
+/** Quem está livre numa faixa de um dia (6.319), lido na hora do toque numa célula da visão. */
+export const consultaLivresNaFaixa = (unidadeId: string, faixa: FaixaDeDisponibilidade) =>
+  queryOptions({
+    queryKey: ['voluntariado', unidadeId, faixa.data.slice(0, 7), 'visao', faixa.data, faixa.inicio, faixa.fim],
+    queryFn: () => pedir<LivreNaFaixa[]>('GET', `/api/unidades/${unidadeId}/voluntariado/${faixa.data.slice(0, 7)}/visao/livres?${new URLSearchParams({ data: faixa.data, inicio: faixa.inicio, fim: faixa.fim })}`),
+  });
 
 export const consultaVoluntariadoDoMilitar = (militarId: string, mes: string) =>
   queryOptions({ queryKey: ['voluntariado-militar', militarId, mes], queryFn: () => pedir<VoluntariadoDoMilitar>('GET', `/api/militares/${militarId}/voluntariado/${mes}`) });
