@@ -41,6 +41,8 @@
 | 10. Regras novas | Regras validadas no laboratório e a tela de Ajuda | Escalantes | planejada |
 | 11. Institucionalização | Níveis acima do GB, Histórico, servidor do Estado | Corporação | planejada |
 
+**Análise de 29/12:** a etapa de construção está terminando; o trabalho virou dívida do modelo e polimento. Diretrizes sugeridas (fechar as fases 8 e 9, mutirão de validação, consolidação técnica e só então a fase 11) em [análise do projeto](2026-12-29-analise-do-projeto.md).
+
 ## Fases concluídas
 
 As fases 0 a 5, a fundação da refatoração da interface, a fase 7 e as entregas da fase 6 que já estão em produção estão no [histórico](2026-11-16-roadmap-historico.md), com a situação de cada uma.
