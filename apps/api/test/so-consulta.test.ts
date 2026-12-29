@@ -39,6 +39,9 @@ const LEITURAS = [
   '/api/cotas/:id/escalados',
   '/api/unidades/:u/efetivo-do-dia/:data',
   '/api/unidades/:u/voluntariado/:mes',
+  // 6.319: a Visão do mês e os livres de uma faixa leem quem lê a lista do Voluntariado
+  '/api/unidades/:u/voluntariado/:mes/visao',
+  '/api/unidades/:u/voluntariado/:mes/visao/livres',
   '/api/militares/:id/voluntariado/:mes',
   '/api/militares/:id/voluntariado/:mes/registro',
   '/api/escalas/:id/mes/:mes/registro',
@@ -62,6 +65,8 @@ const enderecos = () => [
   `/api/unidades/${outra}/cotas?mes=${proximo}`,
   `/api/unidades/${outra}/efetivo-do-dia/${mes}-05`,
   `/api/unidades/${outra}/voluntariado/${mes}`,
+  `/api/unidades/${outra}/voluntariado/${mes}/visao`,
+  `/api/unidades/${outra}/voluntariado/${mes}/visao/livres?data=${mes}-05&inicio=08:00&fim=20:00`,
   `/api/militares/${ids.militares}/voluntariado/${mes}`,
   `/api/militares/${ids.militares}/voluntariado/${mes}/registro`,
   `/api/escalas/${ids.escalas}/mes/${mes}/registro`,

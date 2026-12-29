@@ -102,6 +102,18 @@ export type VoluntariadoDoMilitar = {
   militar: { posto: string; nomeGuerra: string; matricula: string; lotacao: string };
 };
 
+/** Uma coluna da Visão do mês (6.319): um bloco do dia de alguma seção da lista. "HH:MM"; fim "24:00" = fim do dia. */
+export type FaixaDaVisao = { inicio: string; fim: string };
+
+/** Um dia da visão: quantos estão livres em cada faixa, na ordem de `faixas`; `livresPjes` conta só quem tem o atributo "Voluntário PJES". */
+export type DiaDaVisao = { data: string; livres: number[]; livresPjes: number[] };
+
+/** `dias`: todos os dias do mês, em ordem (vazio quando não há ninguém na lista). */
+export type VisaoDoVoluntariado = { mes: string; faixas: FaixaDaVisao[]; dias: DiaDaVisao[] };
+
+/** Um militar livre numa faixa. `secao`: a sigla da seção da lotação dele no mês (a do externo é a de origem, como na lista). */
+export type LivreNaFaixa = { militarId: string; posto: string; nomeGuerra: string; secao: string; voluntarioPjes: boolean };
+
 /** Um resultado de "Ver o voluntariado de". */
 export type MilitarParaVerVoluntariado = { militarId: string; posto: string; nomeGuerra: string; matricula: string; lotacao: string; podeEditar: boolean };
 

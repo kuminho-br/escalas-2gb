@@ -1,5 +1,5 @@
 // Voluntariado: ler a lista do mês e as marcações de um militar, e gravar os dias que mudaram (6.186).
-import { AlteracaoDoVoluntariado, Mes, mesPorExtenso, type DiaDoVoluntariado } from 'contratos';
+import { AlteracaoDoVoluntariado, FaixaDeDisponibilidade, Mes, mesPorExtenso, type DiaDoVoluntariado } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { exigirSessao, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
@@ -13,6 +13,7 @@ import { MSG_BUSCA, MSG_MUITAS_BUSCAS } from '../visao/consulta.ts';
 import { janelaDeEdicao, mensagemSemEscala, mensagemSemJanela, quemEdita } from './edicao.ts';
 import { alterarDias, recusaPeloServico, travarMes } from './lancamento.ts';
 import { lotadosNoMes, meuVoluntariado, militaresParaVer, temLotacaoNoMes, unidadeDoMilitarNoMes, voluntariadoDoMes, voluntariadoDoMilitar } from './leitura.ts';
+import { livresNaFaixa, visaoDoMes } from './visao-do-mes.ts';
 
 const MES_INVALIDO = 'Mês inválido: use o formato aaaa-mm.';
 const DIA_PASSADO = 'Dia que passou não muda.';
@@ -81,6 +82,26 @@ export function rotasVoluntariado(dep: { banco: Banco; auth: Auth; limiteDeBusca
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
     return c.json(await voluntariadoDoMes(dep.banco, c.req.param('u'), mes));
+  });
+
+  /** A Visão do mês (6.319): as faixas e, em cada dia, quantos voluntários estão livres em cada uma. Só leitura, de quem lê a lista. */
+  r.get('/unidades/:u/voluntariado/:mes/visao', async (c) => {
+    const negado = await exigirLeituraDaEscala(c, c.req.param('u'));
+    if (negado) return negado;
+    const mes = c.req.param('mes');
+    if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
+    return c.json(await visaoDoMes(dep.banco, c.req.param('u'), mes));
+  });
+
+  /** Quem está livre numa faixa de um dia do mês (6.319), lido na hora do toque numa célula da visão. A faixa não precisa ser uma das colunas. */
+  r.get('/unidades/:u/voluntariado/:mes/visao/livres', async (c) => {
+    const negado = await exigirLeituraDaEscala(c, c.req.param('u'));
+    if (negado) return negado;
+    const mes = c.req.param('mes');
+    if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
+    const faixa = FaixaDeDisponibilidade.safeParse({ data: c.req.query('data'), inicio: c.req.query('inicio'), fim: c.req.query('fim') });
+    if (!faixa.success || faixa.data.data.slice(0, 7) !== mes) return c.json({ erro: 'Use um dia do mês e um horário válido.' }, 400);
+    return c.json(await livresNaFaixa(dep.banco, c.req.param('u'), faixa.data));
   });
 
   r.get('/militares/:id/voluntariado/:mes', async (c) => {

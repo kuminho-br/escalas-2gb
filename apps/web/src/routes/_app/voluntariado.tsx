@@ -6,6 +6,7 @@ import { mensagemDe } from '@/api/cliente';
 import { alterarVoluntariado, consultaVoluntariadoDoMes, consultaVoluntariadoDoMilitar } from '@/api/voluntariado';
 import { ProvedorDePendencias } from '@/componentes/AlteracoesPendentes';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
+import { Button } from '@/componentes/ui/button';
 import { Label } from '@/componentes/ui/label';
 import { RegistroDeCorrecoes } from '@/componentes/voluntariado/RegistroDeCorrecoes';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
@@ -68,9 +69,15 @@ function Voluntariado() {
   return (
     <ProvedorDePendencias>
       <Moldura titulo="Voluntariado" ajuda="voluntariado">
-        <div className="grid gap-1.5">
-          <Label htmlFor="vo-mes">Mês</Label>
-          <CampoDeMes id="vo-mes" valor={mes} aoMudar={(m) => { lembrarMes(m); void navigate({ search: { mes: m } }); }} />
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="grid gap-1.5">
+            <Label htmlFor="vo-mes">Mês</Label>
+            <CampoDeMes id="vo-mes" valor={mes} aoMudar={(m) => { lembrarMes(m); void navigate({ search: { mes: m } }); }} />
+          </div>
+          {/* 6.319: o calendário do mês com quantos estão livres em cada dia e faixa; vale também para a unidade só de consulta */}
+          <Button asChild variant="secundario">
+            <Link to="/voluntariado/visao-do-mes" search={{ mes }}>Visão do mês</Link>
+          </Button>
         </div>
         {lista.isPending && <Espera />}
         {lista.error && <p role="alert" className="text-alerta">{mensagemDe(lista.error)}</p>}

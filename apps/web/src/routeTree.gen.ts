@@ -78,6 +78,7 @@ import { Route as AppQuizAcervoRouteImport } from './routes/_app/quiz/acervo'
 import { Route as AppQuizDeficienciasRouteImport } from './routes/_app/quiz/deficiencias'
 import { Route as AppServicosIndexRouteImport } from './routes/_app/servicos/index'
 import { Route as AppServicosIdRouteImport } from './routes/_app/servicos/$id'
+import { Route as AppVoluntariadoVisaoDoMesRouteImport } from './routes/_app/voluntariado_.visao-do-mes'
 import { Route as AppInicioPublicacoesEnderecoRouteImport } from './routes/_app/_inicio/publicacoes.$endereco'
 import { Route as AppConfiguracoesModelosDeGuarnicaoIdRouteImport } from './routes/_app/configuracoes_.modelos-de-guarnicao.$id'
 import { Route as AppEscalasIdOrdemRouteImport } from './routes/_app/escalas_.$id.ordem'
@@ -437,6 +438,12 @@ const AppServicosIdRoute = AppServicosIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AppServicosRoute,
 } as any)
+const AppVoluntariadoVisaoDoMesRoute =
+  AppVoluntariadoVisaoDoMesRouteImport.update({
+    id: '/voluntariado_/visao-do-mes',
+    path: '/voluntariado/visao-do-mes',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppInicioPublicacoesEnderecoRoute =
   AppInicioPublicacoesEnderecoRouteImport.update({
     id: '/publicacoes/$endereco',
@@ -536,6 +543,7 @@ export interface FileRoutesByFullPath {
   '/quiz/acervo': typeof AppQuizAcervoRoute
   '/quiz/deficiencias': typeof AppQuizDeficienciasRoute
   '/servicos/$id': typeof AppServicosIdRoute
+  '/voluntariado/visao-do-mes': typeof AppVoluntariadoVisaoDoMesRoute
   '/escalas/': typeof AppEscalasIndexRoute
   '/guarnicoes/': typeof AppGuarnicoesIndexRoute
   '/militares/': typeof AppMilitaresIndexRoute
@@ -609,6 +617,7 @@ export interface FileRoutesByTo {
   '/quiz/acervo': typeof AppQuizAcervoRoute
   '/quiz/deficiencias': typeof AppQuizDeficienciasRoute
   '/servicos/$id': typeof AppServicosIdRoute
+  '/voluntariado/visao-do-mes': typeof AppVoluntariadoVisaoDoMesRoute
   '/escalas': typeof AppEscalasIndexRoute
   '/guarnicoes': typeof AppGuarnicoesIndexRoute
   '/militares': typeof AppMilitaresIndexRoute
@@ -687,6 +696,7 @@ export interface FileRoutesById {
   '/_app/quiz/acervo': typeof AppQuizAcervoRoute
   '/_app/quiz/deficiencias': typeof AppQuizDeficienciasRoute
   '/_app/servicos/$id': typeof AppServicosIdRoute
+  '/_app/voluntariado_/visao-do-mes': typeof AppVoluntariadoVisaoDoMesRoute
   '/_app/_inicio/': typeof AppInicioIndexRoute
   '/_app/escalas/': typeof AppEscalasIndexRoute
   '/_app/guarnicoes/': typeof AppGuarnicoesIndexRoute
@@ -766,6 +776,7 @@ export interface FileRouteTypes {
     | '/quiz/acervo'
     | '/quiz/deficiencias'
     | '/servicos/$id'
+    | '/voluntariado/visao-do-mes'
     | '/escalas/'
     | '/guarnicoes/'
     | '/militares/'
@@ -839,6 +850,7 @@ export interface FileRouteTypes {
     | '/quiz/acervo'
     | '/quiz/deficiencias'
     | '/servicos/$id'
+    | '/voluntariado/visao-do-mes'
     | '/escalas'
     | '/guarnicoes'
     | '/militares'
@@ -916,6 +928,7 @@ export interface FileRouteTypes {
     | '/_app/quiz/acervo'
     | '/_app/quiz/deficiencias'
     | '/_app/servicos/$id'
+    | '/_app/voluntariado_/visao-do-mes'
     | '/_app/_inicio/'
     | '/_app/escalas/'
     | '/_app/guarnicoes/'
@@ -1427,6 +1440,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppServicosIdRouteImport
       parentRoute: typeof AppServicosRoute
     }
+    '/_app/voluntariado_/visao-do-mes': {
+      id: '/_app/voluntariado_/visao-do-mes'
+      path: '/voluntariado/visao-do-mes'
+      fullPath: '/voluntariado/visao-do-mes'
+      preLoaderRoute: typeof AppVoluntariadoVisaoDoMesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/_inicio/publicacoes/$endereco': {
       id: '/_app/_inicio/publicacoes/$endereco'
       path: '/publicacoes/$endereco'
@@ -1588,6 +1608,7 @@ interface AppRouteChildren {
   AppPeculioPesquisarRoute: typeof AppPeculioPesquisarRoute
   AppQuizAcervoRoute: typeof AppQuizAcervoRoute
   AppQuizDeficienciasRoute: typeof AppQuizDeficienciasRoute
+  AppVoluntariadoVisaoDoMesRoute: typeof AppVoluntariadoVisaoDoMesRoute
   AppGuarnicoesIndexRoute: typeof AppGuarnicoesIndexRoute
   AppOcorrenciasIndexRoute: typeof AppOcorrenciasIndexRoute
   AppPublicacoesIndexRoute: typeof AppPublicacoesIndexRoute
@@ -1654,6 +1675,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeculioPesquisarRoute: AppPeculioPesquisarRoute,
   AppQuizAcervoRoute: AppQuizAcervoRoute,
   AppQuizDeficienciasRoute: AppQuizDeficienciasRoute,
+  AppVoluntariadoVisaoDoMesRoute: AppVoluntariadoVisaoDoMesRoute,
   AppGuarnicoesIndexRoute: AppGuarnicoesIndexRoute,
   AppOcorrenciasIndexRoute: AppOcorrenciasIndexRoute,
   AppPublicacoesIndexRoute: AppPublicacoesIndexRoute,
