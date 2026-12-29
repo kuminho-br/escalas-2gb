@@ -135,7 +135,7 @@ describe('o estado da escala (Task 1)', () => {
     api(ESCALA({}, GESTOR));
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Estado da escala' });
-    expect(screen.getByText(/1 vazias/)).toBeInTheDocument();
+    expect(screen.getByText(/1 vazia\b/)).toBeInTheDocument();
     expect(botao('Lançar prévia')).toBeEnabled();
     expect(botao('Publicar')).toBeEnabled();
   });
