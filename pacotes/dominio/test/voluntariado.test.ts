@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duracaoMinutos, normalizarHora, turnosPadraoExigidos } from '../src/voluntariado.ts';
+import { duracaoMinutos, indiceDoVoluntariado, normalizarHora, turnosPadraoExigidos } from '../src/voluntariado.ts';
 
 describe('turnos padrão exigidos pelo horário', () => {
   it.each([
@@ -24,4 +24,24 @@ describe('turnos padrão exigidos pelo horário', () => {
     ['8 horas', null],
     ['', null],
   ])('normalizarHora(%s)', (t, esperado) => expect(normalizarHora(t)).toBe(esperado));
+});
+
+describe('indiceDoVoluntariado (6.320)', () => {
+  it('as horas marcadas divididas pelas horas escaladas em PJES e Diárias', () => {
+    expect(indiceDoVoluntariado(96 * 60, 24 * 60)).toBe(4);
+    expect(indiceDoVoluntariado(30 * 60, 12 * 60)).toBe(2.5);
+  });
+
+  it('sem hora escalada, divide por 1: o índice é o total de horas marcadas', () => {
+    expect(indiceDoVoluntariado(96 * 60, 0)).toBe(96);
+  });
+
+  it('sem hora marcada nem escalada, é 0 e não dá erro de divisão', () => {
+    expect(indiceDoVoluntariado(0, 0)).toBe(0);
+    expect(indiceDoVoluntariado(0, 24 * 60)).toBe(0);
+  });
+
+  it('usa os minutos exatos, sem arredondar', () => {
+    expect(indiceDoVoluntariado(90, 60)).toBe(1.5);
+  });
 });

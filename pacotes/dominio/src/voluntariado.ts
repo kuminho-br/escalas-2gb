@@ -27,6 +27,14 @@ export function duracaoMinutos(inicio: string, fim: string): number {
   return f > i ? f - i : f + 1440 - i;
 }
 
+/**
+ * O índice do voluntariado do Escolher militar (6.320): as horas marcadas no mês divididas pelas horas escaladas em PJES e Diárias no mesmo mês. Sem hora escalada, divide por 1 (o índice é o total
+ * de horas marcadas). Recebe minutos e usa os minutos exatos; quem mostra arredonda.
+ */
+export function indiceDoVoluntariado(marcadoMin: number, escaladoMin: number): number {
+  return marcadoMin / 60 / (escaladoMin > 0 ? escaladoMin / 60 : 1);
+}
+
 /** Os turnos padrão que o turno do serviço toca, em ordem cronológica. */
 export function turnosPadraoExigidos(inicio: string, fim: string): TurnoPadrao[] {
   const i = minutos(inicio);
