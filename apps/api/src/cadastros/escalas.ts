@@ -7,10 +7,12 @@ import {
   NovaEscala,
   ServicosDaEscala,
   MarcaDeBlocos,
+  MudancaDeLigamentoDaEquipe,
   SituacaoEscala,
   textoFaixa,
   tituloPadraoEscala,
   VinculosDaEscala,
+  type DesligamentoDaEscala,
   type Escala,
   type LinhaEscala,
   type PapelNaRodada,
@@ -24,6 +26,7 @@ import { CADASTRO, GESTAO, exigirPapel, exigirSessao, unidadeDoRegistro, type Am
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
+import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { mesPassado, versoesDasGuarnicoes, type MemoDoPedido } from './guarnicoes.ts';
 import { faixasDosTurnos } from './escalas-regras.ts';
@@ -217,9 +220,15 @@ export async function gravarVinculos(tx: Consulta, escalaId: string, vigencia: s
   }
 }
 
-/** As escalas que a unidade vê (no mês, quando dado: é ele que diz que adaptação vale), por nome: as dela e as que descem, com os serviços e as marcas da adaptação. */
-export async function listaDeEscalas(c: Consulta, u: string, mes?: string): Promise<LinhaEscala[]> {
-  const vistos = encobrir(await candidatos(c, 'escala', u, mes));
+/**
+ * As escalas que a unidade vê (no mês, quando dado: é ele que diz que adaptação vale), por nome: as dela e as que descem, com os serviços e as marcas da adaptação. 6.322: a escala herdada que a
+ * unidade (ou uma de cima) desligou no mês sai da lista; com `comDesligadas` ela volta (para o "Mostrar desativadas"), e todas as linhas com desligamento em vigor ou por começar levam o campo `desligada`.
+ */
+export async function listaDeEscalas(c: Consulta, u: string, mes?: string, opcoes: { comDesligadas?: boolean } = {}): Promise<LinhaEscala[]> {
+  const todos = await candidatos(c, 'escala', u, mes);
+  const encobertos = encobrir(todos);
+  const desligadas = opcoes.comDesligadas ? todos.filter((t) => t.desligada && t.herdadoDe !== null && !encobertos.some((v) => v.id === t.id)).map((t) => ({ ...t, guardadoPor: null })) : [];
+  const vistos = [...encobertos, ...desligadas];
   const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
   const valem = new Map(vistos.map((v) => [v.id, v.apto]));
   const escalas = (
@@ -240,10 +249,27 @@ export async function listaDeEscalas(c: Consulta, u: string, mes?: string): Prom
   ).rows;
   // 6.236: na escala que desce, quem decide a marca dos blocos (a sigla); nulo quando é da unidade (a dona ou a marca própria que vale)
   const quem = await quemMarcou(c, escalas.filter((e) => e.herdadoDe !== null).map((e) => e.id), u);
+  const desligamentos = await desligamentosDaUnidade(c, u, escalas.filter((e) => e.herdadoDe !== null).map((e) => e.id), mes);
   const linhas: LinhaEscala[] = escalas
-    .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde, ...e }) => ({ ...e, ...(e.herdadoDe === null ? {} : { blocosDe: quem.get(e.id)?.unidadeId === u ? null : (quem.get(e.id)?.sigla ?? e.herdadoDe) }), servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), comRodizio: servicos.some((s) => s.escala_id === e.id && s.rodizio), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde }, guardados.get(e.id), { mes, vale: valem.get(e.id) }) }))
+    .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde, ...e }) => ({ ...e, ...(desligamentos.has(e.id) ? { desligada: desligamentos.get(e.id)! } : {}), ...(e.herdadoDe === null ? {} : { blocosDe: quem.get(e.id)?.unidadeId === u ? null : (quem.get(e.id)?.sigla ?? e.herdadoDe) }), servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), comRodizio: servicos.some((s) => s.escala_id === e.id && s.rodizio), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde }, guardados.get(e.id), { mes, vale: valem.get(e.id) }) }))
     .sort(porNome);
   return linhas;
+}
+
+/**
+ * 6.322: o desligamento de cada escala herdada para a unidade `u` (a que ela mesma fez ou a de uma acima), o que vale no mês da lista (`mes`; o padrão é o de hoje) ou, sem ele, o que ainda vai começar.
+ * `por` é a sigla de quem desligou quando é uma unidade de cima, e nulo quando foi `u`; com mais de um, vale o da unidade mais alta (é ele que `u` não desfaz).
+ */
+async function desligamentosDaUnidade(c: Consulta, u: string, escalaIds: string[], mes?: string): Promise<Map<string, DesligamentoDaEscala>> {
+  if (!escalaIds.length) return new Map();
+  const { rows } = await c.query<{ escala_id: string; desde: string; por: string | null }>(
+    `select distinct on (d.escala_id) d.escala_id, to_char(d.desde, 'YYYY-MM') as desde, case when du.id = alvo.id then null else du.sigla end as por
+       from escala_desligada d join unidade du on du.id = d.unidade_id join unidade alvo on alvo.id = $2
+      where d.escala_id = any($1::uuid[]) and du.caminho @> alvo.caminho and (d.ate is null or d.ate > $3::date)
+      order by d.escala_id, (d.desde <= $3::date) desc, nlevel(du.caminho), d.desde`,
+    [escalaIds, u, mesParaData(mes ?? hojeRecife().slice(0, 7))],
+  );
+  return new Map(rows.map((r) => [r.escala_id, { desde: r.desde, por: r.por }]));
 }
 
 export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
@@ -265,7 +291,8 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     // 6.98.6: a lista pode ser pedida por mês (a Escala do mês pede o da tela): é ele que diz que adaptação vale
     const mes = c.req.query('mes');
     if (mes !== undefined && !Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
-    return c.json(await listaDeEscalas(dep.banco, u, mes));
+    // 6.322: `?comDesligadas=1` traz de volta a escala herdada que a unidade desligou (o "Mostrar desativadas" da tela Escalas)
+    return c.json(await listaDeEscalas(dep.banco, u, mes, { comDesligadas: c.req.query('comDesligadas') === '1' }));
   });
 
   r.post('/unidades/:u/escalas', async (c) => {
@@ -401,6 +428,44 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     });
     return c.json(linha);
   });
+
+  /**
+   * 6.322: desligar e religar a escala herdada, só para a unidade (e as de baixo), a partir de um mês que não passou, como a equipe (`mudarLigamento` em equipes.ts). Quem grava: o gestor da unidade e o
+   * administrador. Sem `exigirSemTrava`: a trava do assunto Escalas, vinda de cima, só impede criar; desligar só esconde na unidade o que ela não usa. `aPartirDe` é o mês; o desligamento vale desde o dia 1
+   * dele. Religar tira o desligamento desta unidade de `aPartirDe` em diante: fecha no dia 1 dele o que começou antes e apaga o que começa nele ou depois. O que uma unidade de cima desligou, esta não religa.
+   */
+  async function mudarLigamento(c: Ctx, ligar: boolean) {
+    const u = c.req.param('u')!;
+    const negado = await exigirPapel(c, u, GESTAO);
+    if (negado) return negado;
+    const corpo = await lerCorpo(c, MudancaDeLigamentoDaEquipe);
+    if (!corpo.ok) return corpo.resposta;
+    const atual = hojeRecife().slice(0, 7);
+    const id = c.req.param('id')!;
+    const vista = async (consulta: Consulta) => (await listaDeEscalas(consulta, u, atual, { comDesligadas: true })).find((e) => e.id === id);
+    const e = await vista(dep.banco);
+    if (!e) return c.json({ erro: 'Escala não encontrada.' }, 404);
+    if (e.herdadoDe === null || e.herdadoDe === undefined) return c.json({ erro: 'Esta escala é desta unidade: desative-a em vez de desligar.' }, 400);
+    if (corpo.dados.aPartirDe < atual) return c.json({ erro: `Só dá para mudar a partir de ${mesPorExtenso(atual)}.` }, 409);
+    const dia1 = mesParaData(corpo.dados.aPartirDe);
+    const resposta = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+      const abertas = (await tx.query<{ id: string; desde: string }>("select id, to_char(desde, 'YYYY-MM-DD') as desde from escala_desligada where escala_id = $1 and unidade_id = $2 and (ate is null or ate > $3::date)", [id, u, dia1])).rows;
+      if (ligar) {
+        if (!abertas.length) return 'Esta escala não está desligada nesta unidade.';
+        for (const a of abertas) {
+          if (dia1 <= a.desde) await tx.query('delete from escala_desligada where id = $1', [a.id]);
+          else await tx.query('update escala_desligada set ate = $2 where id = $1', [a.id, dia1]);
+        }
+      } else {
+        if (abertas.length) return 'Esta escala já está desligada nesta unidade.';
+        await tx.query('insert into escala_desligada (escala_id, unidade_id, desde, desligada_por) values ($1, $2, $3, $4)', [id, u, dia1, c.get('usuarioId')]);
+      }
+      return (await vista(tx))!;
+    });
+    return typeof resposta === 'string' ? c.json({ erro: resposta }, 409) : c.json(resposta);
+  }
+  r.post('/unidades/:u/escalas/:id/desligar', (c) => mudarLigamento(c, false));
+  r.post('/unidades/:u/escalas/:id/religar', (c) => mudarLigamento(c, true));
 
   // só o gestor e o administrador decidem quais escalas montam os blocos do dia no voluntariado (a rota da dona, sem a unidade: vale a coluna)
   r.patch('/escalas/:id/blocos-do-voluntariado', async (c) => {
