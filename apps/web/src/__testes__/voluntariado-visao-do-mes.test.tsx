@@ -3,7 +3,7 @@ import type { LivreNaFaixa, VisaoDoVoluntariado, VoluntariadoDoMes } from 'contr
 import { somarMeses } from 'contratos';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mesAtual } from '@/lib/meses';
 import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
 
@@ -122,6 +122,13 @@ describe('a Visão do mês: a grade', () => {
     expect(screen.getByRole('button', { name: '02/12, 20h às 24h: 2 livres' })).toBeInTheDocument();
   });
 
+  it('o cabeçalho das faixas gruda logo abaixo do topo fixo, e não atrás dele', async () => {
+    api();
+    abrir(`/voluntariado/visao-do-mes?mes=${MES}`);
+    // o topo tem 3,5rem de altura e a faixa de aviso (--faixa) o empurra; o cabeçalho da tabela acompanha, como o do calendário do militar
+    for (const nome of ['Dia', '8h às 20h', '20h às 24h']) expect(await screen.findByRole('columnheader', { name: nome })).toHaveClass('sticky', 'top-[calc(var(--faixa)+3.5rem)]');
+  });
+
   it('sem ninguém no mês, o aviso da lista vazia', async () => {
     api({ mes: MES, faixas: [], dias: [] });
     abrir(`/voluntariado/visao-do-mes?mes=${MES}`);
@@ -162,6 +169,25 @@ describe('a Visão do mês: quem está livre', () => {
     await waitFor(() => expect(screen.queryByText('BRAVO2')).toBeNull());
     expect(screen.getByText('ALFA1')).toBeInTheDocument();
     expect(chamadasA(f, ROTA_LIVRES)).toBe(1);
+  });
+
+  it('a lista fica à vista: parada ao lado quando há duas colunas e levada à tela quando só há uma', async () => {
+    const rolar = vi.fn();
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = rolar;
+    try {
+      api();
+      abrir(`/voluntariado/visao-do-mes?mes=${MES}`);
+      await userEvent.click(await celula('01/12', '8h às 20h', '3 livres'));
+      const lista = await screen.findByRole('region', { name: 'Quem está livre' });
+      // duas colunas (a partir de 1024 px): o painel acompanha a rolagem da tabela, com rolagem própria se passar da tela
+      expect(lista).toHaveClass('lg:sticky', 'lg:top-[calc(var(--faixa)+4.5rem)]', 'lg:overflow-y-auto');
+      // uma coluna (de 768 a 1023 px): a lista fica embaixo da tabela, e a tela a leva para a vista ao tocar
+      await waitFor(() => expect(rolar).toHaveBeenCalledWith({ block: 'nearest' }));
+      expect(rolar.mock.contexts.at(-1)).toBe(lista);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
   });
 
   it('a lista vazia diz que ninguém está livre', async () => {

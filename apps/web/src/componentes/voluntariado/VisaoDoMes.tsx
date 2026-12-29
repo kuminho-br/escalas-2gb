@@ -76,9 +76,9 @@ export function VisaoDoMes({ visao, soPjes, escolhida, aoEscolher, celular }: {
     <table className="w-full table-fixed border-collapse text-sm">
       <thead>
         <tr>
-          <th scope="col" className="sticky top-0 z-10 w-20 border-b border-linha bg-superficie px-2 py-2 text-left text-xs font-medium text-apagado">Dia</th>
+          <th scope="col" className="sticky top-[calc(var(--faixa)+3.5rem)] z-10 w-20 border-b border-linha bg-superficie px-2 py-2 text-left text-xs font-medium text-apagado">Dia</th>
           {visao.faixas.map((f) => (
-            <th key={`${f.inicio}-${f.fim}`} scope="col" className="sticky top-0 z-10 border-b border-linha bg-superficie px-1 py-2 text-center text-xs font-medium text-apagado">{horarioDoTurno(f.inicio, f.fim)}</th>
+            <th key={`${f.inicio}-${f.fim}`} scope="col" className="sticky top-[calc(var(--faixa)+3.5rem)] z-10 border-b border-linha bg-superficie px-1 py-2 text-center text-xs font-medium text-apagado">{horarioDoTurno(f.inicio, f.fim)}</th>
           ))}
         </tr>
       </thead>

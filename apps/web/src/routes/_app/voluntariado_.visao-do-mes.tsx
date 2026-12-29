@@ -47,6 +47,10 @@ function VisaoDoMesDoVoluntariado() {
     }
     if (celular && escolhida) window.scrollTo?.({ top: 0 });
   }, [celular, escolhida]);
+  // computador com uma coluna só (de 768 a 1023 px): a lista fica embaixo da tabela e vem para a vista ao tocar; com duas colunas o painel já está à vista e nada se move
+  useEffect(() => {
+    if (!celular && escolhida) document.getElementById('vm-lista')?.scrollIntoView?.({ block: 'nearest' });
+  }, [celular, escolhida]);
   const faixas = visao.data?.faixas ?? [];
   const lista = escolhida && <LivresDaFaixa unidadeId={eu.unidade.id} mes={mes} celula={escolhida} soPjes={soPjes} />;
 
