@@ -21,6 +21,7 @@ import { cotasParaEsconder, datasForaDaCota, type LinhaDeCota } from '../cadastr
 import { feriadosDoAno } from '../cadastros/feriados.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
+import { antesDasPermutas } from '../permutas/antes-das-permutas.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
 import { ordemDoMes } from './ordem-do-mes.ts';
@@ -76,8 +77,11 @@ export async function guarnicoesPorFaixa(c: Consulta, escalaId: string, mes: str
   return modeloPorFaixa;
 }
 
-/** `usuarioId`: quem pede (para `podeAlterarPassado`); sem ele, falso. `unidadeId`: a unidade do mês (6.98.4: a dona da escala ou uma abaixo dela); só as alocações, remoções, cotas, feriados e o estado dela entram. */
-export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: string, usuarioId: string | undefined, unidadeId: string): Promise<EscalaDoMes> {
+/**
+ * `usuarioId`: quem pede (para `podeAlterarPassado`); sem ele, falso. `unidadeId`: a unidade do mês (6.98.4: a dona da escala ou uma abaixo dela); só as alocações, remoções, cotas, feriados e o estado dela entram.
+ * `opcoes.antesDasPermutas` (6.321): cada serviço sai com quem estava nele antes da permuta autorizada, na vaga original, e sem a marca da permuta (o PDF da escala do mês e a prévia); sem ela, a leitura traz quem entrou.
+ */
+export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: string, usuarioId: string | undefined, unidadeId: string, opcoes: { antesDasPermutas?: boolean } = {}): Promise<EscalaDoMes> {
   const escala = (await c.query<{ id: string; nome: string }>('select id, nome from escala where id = $1', [escalaId])).rows[0]!;
   const servicos = (
     // 6.258: o tipo e a chave da cota de cada serviço vêm junto, para a conta dos dias fora da cota; 6.300: e se ele é o Serviço Operacional da unidade (hoje o Saldo, com a cota de saldo à vista)
@@ -134,11 +138,22 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
       servico: { id: t.servicoId, nome: t.servico, cor: t.cor }, letra: t.letra, data: a.data, turnoId: a.turno_id, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id,
     }];
   });
+  // 6.321: com a opção, a alocação volta ao militar e à vaga de antes da permuta autorizada; ela já está como antes, então não leva a marca da permuta
+  const voltaram = new Set<string>();
+  if (opcoes.antesDasPermutas) {
+    const antes = await antesDasPermutas(c, alocacoes.map((a) => a.alocacaoId));
+    for (const a of alocacoes) {
+      const o = antes.get(a.alocacaoId);
+      if (!o) continue;
+      Object.assign(a, { militarId: o.militarId, posto: o.posto, nomeGuerra: o.nomeGuerra, matricula: o.matricula, motorista: o.motorista, cnh: o.cnh, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId });
+      voltaram.add(a.alocacaoId);
+    }
+  }
   // 6.97: o serviço numa permuta autorizada leva o número e quem o deixou (como a Grade e o Efetivo do dia)
   const permutas = await permutasAutorizadas(c, alocacoes.map((a) => a.alocacaoId));
   for (const a of alocacoes) {
     const p = permutas.get(a.alocacaoId);
-    if (p) a.permuta = { numero: p.numero, deixou: { posto: p.original.posto, nomeGuerra: p.original.nomeGuerra } };
+    if (p && !voltaram.has(a.alocacaoId)) a.permuta = { numero: p.numero, deixou: { posto: p.original.posto, nomeGuerra: p.original.nomeGuerra } };
   }
   // 6.175: o afastamento que cobre o dia da alocação dá ao serviço que ficou a marca do tipo (uma consulta só, dos afastamentos dos escalados que tocam o mês); o acúmulo da mesma alocação a leva junto
   if (alocacoes.length) {
