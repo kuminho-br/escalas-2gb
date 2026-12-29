@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { mesPorExtenso, type Candidato, type CandidatoEmChoque, type TipoExtra } from 'contratos';
+import { mesPorExtenso, type Candidato, type CandidatoEmChoque, type TipoExtra, type VoluntariadoDoCandidato } from 'contratos';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
@@ -20,6 +20,7 @@ import { hoje } from '@/lib/meses';
 import { correspondeABusca } from '@/lib/texto';
 import type { VagaDaTela } from './CardDaGuarnicao';
 import { EtiquetaDoServico } from './EtiquetaDoServico';
+import { IndiceDoVoluntariado } from './IndiceDoVoluntariado';
 import { ItemEmChoque } from './ItemEmChoque';
 import { Espera } from '@/componentes/resposta/Espera';
 import { horarioDoTurno } from '@/lib/horario';
@@ -118,8 +119,14 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
     ...(candidatos.data?.emChoque ?? []).map((c) => ({ extrasDoMes: c.extrasDoMes, tipos: tiposDe(c.servicos) })),
     ...(candidatos.data?.acumular ?? []).map((c) => ({ extrasDoMes: c.extrasDoMes, tipos: tiposDe([c]) })),
   ]);
-  const barraDaEscolha = (escolha: EscolhaDosExtras | null) =>
-    escolha ? <BarraComparativa valor={escolha.quantidade} maximo={maximos[escolha.tipo]} dica={dicaDosExtras(escolha, mes)} className="w-20 shrink-0" /> : null;
+  // 6.320: o índice do voluntariado e as horas vêm antes da barra, na mesma linha, e só onde a barra aparece (a mesma escolha de serviço); a ordem da lista não muda
+  const barraDaEscolha = (escolha: EscolhaDosExtras | null, voluntariado?: VoluntariadoDoCandidato) =>
+    escolha ? (
+      <span className="flex items-center gap-2">
+        {voluntariado && <IndiceDoVoluntariado v={voluntariado} mes={mes} />}
+        <BarraComparativa valor={escolha.quantidade} maximo={maximos[escolha.tipo]} dica={dicaDosExtras(escolha, mes)} className="w-20 shrink-0" />
+      </span>
+    ) : null;
   const paraAcumular = (candidatos.data?.acumular ?? []).filter(visivel);
   const emChoque = (candidatos.data?.emChoque ?? []).filter(visivel);
   // 6.243 (item 217): a faixa tem mais de um serviço quando os candidatos (da unidade, externos e em choque, com o serviço em que só falta o horário marcado, antes da chave e da busca) somam mais de um nome de serviço; só então o serviço fica fixo na placa de quem tem um só
@@ -165,7 +172,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
           </span>
           <span className="text-xs text-apagado">{c.equipe ?? 'ADM'}</span>
           {c.noTurno && <span className="text-apoio font-medium text-pendencia">No turno, sem função</span>}
-          {extras ? <span className="ml-auto">{barraDaEscolha(extras)}</span> : <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden>Escolher</span>}
+          {extras ? <span className="ml-auto">{barraDaEscolha(extras, c.voluntariadoDoMes)}</span> : <span className="ml-auto text-apoio font-medium text-vinho-texto" aria-hidden>Escolher</span>}
           {/* a primeira nota dentro do cartão, depois de um fio (6.253): o clique no cartão segue escalando */}
           <NotaNaLista marca={marca} hoje={dia0} noCartao />
         </button>
@@ -240,7 +247,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
                       <span className="text-xs text-apagado">hoje em {c.vaga}</span>
                       <span className="ml-auto flex items-center gap-2">
                         <span className="text-apoio font-medium text-vinho-texto" aria-hidden>Acumular</span>
-                        {barraDaEscolha(extrasDaEscolha(c.extrasDoMes, c.tipoExtra))}
+                        {barraDaEscolha(extrasDaEscolha(c.extrasDoMes, c.tipoExtra), c.voluntariadoDoMes)}
                       </span>
                       <NotaNaLista marca={marcas[c.militarId]} hoje={dia0} noCartao />
                     </button>
@@ -249,7 +256,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
               </ul>
                 ),
               },
-              { chave: 'emChoque', titulo: 'Em choque', quantos: emChoque.length, conteudo: <ul className="grid gap-2">{emChoque.map((c) => <ItemEmChoque key={c.militarId} c={c} marca={marcas[c.militarId]} barraDoServico={(x) => barraDaEscolha(extrasDaEscolha(c.extrasDoMes, x.tipoExtra))} dataDaVaga={vaga.data} salvando={salvando} aoResolver={(s) => void resolver(c, s)} />)}</ul> },
+              { chave: 'emChoque', titulo: 'Em choque', quantos: emChoque.length, conteudo: <ul className="grid gap-2">{emChoque.map((c) => <ItemEmChoque key={c.militarId} c={c} marca={marcas[c.militarId]} barraDoServico={(x) => barraDaEscolha(extrasDaEscolha(c.extrasDoMes, x.tipoExtra), c.voluntariadoDoMes)} dataDaVaga={vaga.data} salvando={salvando} aoResolver={(s) => void resolver(c, s)} />)}</ul> },
             ]}
           >
             {candidatos.data.fora.length > 0 && (
