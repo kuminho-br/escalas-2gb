@@ -13,6 +13,8 @@ import { diaDoMes, militarDeTeste, montarPermuta, type BaseDaPermuta, type Opcoe
 let api: ApiDeTeste;
 let base: BaseDaPermuta;
 let abt: string;
+let outraGuarnicao: string;
+let turnoB: string;
 const mes = somarMeses(hojeRecife().slice(0, 7), 1);
 
 /** Uma escala com o serviço e a guarnição vinculados (a escala do mês só mostra a guarnição que a escala usa). */
@@ -43,6 +45,10 @@ beforeAll(async () => {
   const g = await api.pedir('escalante', 'POST', `/api/unidades/${secao}/guarnicoes`, { nome: 'ABT', vigencia: mes, versao: { viatura: 'ABT 01', tipoViatura: 'Auto bomba tanque', prioridade: 1, ativa: true, composicao } });
   abt = ((await g.json()) as { id: string }).id;
   base = { secao, mes, servico, turno, guarnicao: abt, combatente, motorista, posto };
+  // para as mudanças do gestor só de guarnição e só de turno (C3): uma segunda guarnição com as mesmas funções e um segundo turno do mesmo serviço
+  const g2 = await api.pedir('escalante', 'POST', `/api/unidades/${secao}/guarnicoes`, { nome: 'ABT 2', vigencia: mes, versao: { viatura: 'ABT 02', tipoViatura: 'Auto bomba tanque', prioridade: 2, ativa: true, composicao } });
+  outraGuarnicao = ((await g2.json()) as { id: string }).id;
+  turnoB = await inserir(api.banco, 'turno', { servico_id: servico, letra: 'B', inicio: '16:00', fim: '20:00' });
 }, 600000);
 afterAll(async () => {
   await api.fechar();
@@ -91,6 +97,29 @@ describe('antesDasPermutas: a alocação como estava antes da permuta autorizada
     await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: acumulou.a3, guarnicao_id: abt, funcao_id: base.motorista });
     expect([...(await antesDasPermutas(api.banco, [acumulou.a3, acumulou.a10])).keys()]).toEqual([acumulou.a10]);
   });
+
+  // cada condição da conferência vale sozinha: o gestor mexeu em uma só coisa da alocação, e essa alocação fica como está
+  it.each([
+    ['a guarnição', 'guarnicao_id', () => outraGuarnicao],
+    ['o dia', 'data', () => diaDoMes(base, 5)],
+    ['o turno', 'turno_id', () => turnoB],
+  ] as const)('só %s mudou depois da permuta: essa alocação fica como está, e a outra volta (C3)', async (quem, coluna, valor) => {
+    const { a3, a10 } = await permutar(`C3 só ${quem}`);
+    await api.banco.query(`update alocacao set ${coluna} = $2 where id = $1`, [a3, valor()]);
+    expect([...(await antesDasPermutas(api.banco, [a3, a10])).keys()]).toEqual([a10]);
+  });
+
+  it('a permuta recusada ou desfeita, com o item ainda vigente, não volta atrás: a situação vale sozinha (C2)', async () => {
+    for (const situacao of ['recusada', 'desfeita'] as const) {
+      const { a3, a10 } = await permutar(`C2 ${situacao} com item vigente`, { situacao, vigente: true, aplicada: true });
+      expect((await antesDasPermutas(api.banco, [a3, a10])).size, situacao).toBe(0);
+    }
+  });
+
+  it('o item que não está mais vigente numa permuta autorizada não volta atrás: o vigente vale sozinho (C2)', async () => {
+    const { a3, a10 } = await permutar('C2 autorizada com item não vigente', { situacao: 'autorizada', vigente: false, aplicada: true });
+    expect((await antesDasPermutas(api.banco, [a3, a10])).size).toBe(0);
+  });
 });
 
 describe('a escala do mês com a opção antesDasPermutas (6.321)', () => {
@@ -122,8 +151,13 @@ describe('a escala do mês com a opção antesDasPermutas (6.321)', () => {
     const { escala, a3 } = await permutar('Opção com mudança do gestor');
     await api.banco.query('update alocacao set militar_id = $2 where id = $1', [a3, charlie.id]);
     const e = await doMes(escala, { antesDasPermutas: true });
-    expect(ocupantesDo(e, 3, 'Combatente').map((o) => o.nomeGuerra)).toEqual(['CHARLIE']);
-    expect(ocupantesDo(e, 10, 'Combatente').map((o) => o.nomeGuerra)).toEqual(['BRAVO']);
+    const dia3 = ocupantesDo(e, 3, 'Combatente');
+    expect(dia3.map((o) => o.nomeGuerra)).toEqual(['CHARLIE']);
+    // a mudada segue como está, e ainda leva a marca da permuta (quem a deixou foi o ALFA); a que voltou não leva
+    expect(dia3[0]!.permuta).toMatchObject({ deixou: { posto: 'SD', nomeGuerra: 'ALFA' } });
+    const dia10 = ocupantesDo(e, 10, 'Combatente');
+    expect(dia10.map((o) => o.nomeGuerra)).toEqual(['BRAVO']);
+    expect(dia10[0]!.permuta).toBeUndefined();
   });
 });
 
