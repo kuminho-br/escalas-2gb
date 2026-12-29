@@ -36,7 +36,7 @@ describe('o script do Console do ESE na tela real (6.292)', () => {
     });
     expect(t.gravados[1]).toMatchObject({ turno: '2º TURNO - 20:00 às 08:00', dia: '06/01/2027', militares: [{ matricula: '1000033', categoria: 'PRONTO', funcao: 'COMBATENTE' }] });
     expect(t.janela.localStorage.getItem(PROGRESSO)).toBe('2');
-    expect(t.info[0]).toBe('Escala Ordinário de teste (2027-01), gerado em 2027-01-02T10:00:00.000Z: 2 blocos, 3 militares. Lança: o mês inteiro.');
+    expect(t.info[0]).toBe('Escala Ordinário de teste (2027-01), gerado em 02/01/2027 às 07:00: 2 blocos, 3 militares. Lança: o mês inteiro.');
     expect(t.info).toContain('Pronto: 2 blocos lançados.');
     expect(t.info.some((x) => x.startsWith('Bloco 1 de 2 (05/01, 1º TURNO - 08:00 às 20:00, INCÊNDIO › UNIDADE TÁTICA DE INCÊNDIO)'))).toBe(true);
     expect(t.excluidos()).toBe(0);
@@ -281,9 +281,9 @@ describe('o script do Console do ESE na tela real (6.292)', () => {
     expect(script).toContain('var RECORTE = {"de":"2027-01-06","ate":"2027-01-06"};');
     const t = tela();
     await t.rodar(script);
-    expect(t.info[0]).toBe('Escala Ordinário de teste (2027-01), gerado em 2027-01-02T10:00:00.000Z: 1 blocos, 1 militares. Lança: só o dia 06/01/2027.');
+    expect(t.info[0]).toBe('Escala Ordinário de teste (2027-01), gerado em 02/01/2027 às 07:00: 1 bloco, 1 militar. Lança: só o dia 06/01/2027.');
     expect(gravados(t)).toEqual(['06/01/2027 2º TURNO - 20:00 às 08:00 1000033']);
-    expect(t.info).toContain('Pronto: 1 blocos lançados.');
+    expect(t.info).toContain('Pronto: 1 bloco lançado.');
   });
 
   it('o script de um intervalo diz "de 05/01/2027 a 12/01/2027", leva só os blocos dos dias dele e o mês inteiro diz "o mês inteiro"', async () => {
@@ -291,7 +291,7 @@ describe('o script do Console do ESE na tela real (6.292)', () => {
     expect(script).toContain('// Lança: de 05/01/2027 a 12/01/2027.');
     const t = tela();
     await t.rodar(script);
-    expect(t.info[0]).toBe('Escala Ordinário de teste (2027-01), gerado em 2027-01-02T10:00:00.000Z: 2 blocos, 3 militares. Lança: de 05/01/2027 a 12/01/2027.');
+    expect(t.info[0]).toBe('Escala Ordinário de teste (2027-01), gerado em 02/01/2027 às 07:00: 2 blocos, 3 militares. Lança: de 05/01/2027 a 12/01/2027.');
     const so5 = gerarScript(DOIS_BLOCOS, opcoes({ recorte: { de: '2027-01-05', ate: '2027-01-05' } }));
     expect(so5).toContain('// Lança: só o dia 05/01/2027.');
     expect(gerarScript(DOIS_BLOCOS, opcoes())).toContain('// Lança: o mês inteiro.');
@@ -312,6 +312,30 @@ describe('o script do Console do ESE na tela real (6.292)', () => {
     const muitas = Array.from({ length: 1000 }, (_, i) => linha({ matricula: String(1000000 + i), dia: `2027-01-${String((i % 28) + 1).padStart(2, '0')}` }));
     const script = gerarScript(muitas, opcoes());
     expect(Buffer.byteLength(script, 'utf8')).toBeLessThan(300 * 1024);
+  });
+
+  it('a hora do "gerado em" é a de Recife (6.317): 2026-12-30T00:40:12Z vira "29/12/2026 às 21:40", sem o texto ISO', async () => {
+    const script = gerarScript(DOIS_BLOCOS, opcoes({ geradoEm: '2026-12-30T00:40:12.000Z' }));
+    expect(script).not.toContain('T00:40');
+    const t = tela();
+    await t.rodar(script);
+    expect(t.info[0]).toContain('gerado em 29/12/2026 às 21:40: ');
+    expect(t.info[0]).not.toContain('T00:40');
+  });
+
+  it('as contagens do Console concordam (6.317): 1 bloco e 1 militar no singular; 2 blocos e 5 militares no plural', async () => {
+    const um = tela();
+    await um.rodar(gerarScript([linha()], opcoes()));
+    expect(um.info[0]).toContain(': 1 bloco, 1 militar. Lança:');
+    expect(um.info).toContain('Bloco 1 de 1 (05/01, 1º TURNO - 08:00 às 20:00, INCÊNDIO › UNIDADE TÁTICA DE INCÊNDIO): 1 militar.');
+    expect(um.info).toContain('Pronto: 1 bloco lançado.');
+    const noite = { dia: '2027-01-06', turno: '2º TURNO - 20:00 às 08:00' };
+    const cinco = [linha(), linha({ matricula: '1000022', funcao: 'CHEFE DE GRUPO' }), linha({ ...noite, matricula: '1000033', funcao: 'COMBATENTE' }), linha({ ...noite, matricula: '1000011' }), linha({ ...noite, matricula: '1000022', funcao: 'CHEFE DE GRUPO' })];
+    const varios = tela();
+    await varios.rodar(gerarScript(cinco, opcoes()));
+    expect(varios.erros).toEqual([]);
+    expect(varios.info[0]).toContain(': 2 blocos, 5 militares. Lança:');
+    expect(varios.info).toContain('Pronto: 2 blocos lançados.');
   });
 
   it('o script começa pelas constantes do alto (onde começar, as esperas e o recorte) e é uma função que se executa sozinha', () => {
