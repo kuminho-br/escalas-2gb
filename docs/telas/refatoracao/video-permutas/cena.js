@@ -222,7 +222,10 @@
 
     // a abertura, o site e o fecho
     var ab = $('#abertura'); ab.style.opacity = entre(t, -1, T0, .45);
-    ab.querySelector('.traco i').style.width = suav((t - .5) / 1.6) * 100 + '%';
+    // a arte do tema: os dois serviços trocam de linha (cada um fica no seu dia) e ganham a marca da permuta
+    var ida = suav((t - 1.4) / 1.3), arte = ab.querySelector('.permuta');
+    arte.querySelector('.um').style.transform = 'translateY(' + ida * 70 + 'px)'; arte.querySelector('.dois').style.transform = 'translateY(' + -ida * 70 + 'px)';
+    arte.style.setProperty('--marca', sai((t - 2.8) / .35));
     var fimDosPassos = P[P.length - 1].t1;
     $('#fecho').style.opacity = cl((t - fimDosPassos - .3) / .5); $('#fecho img').style.transform = 'scale(' + (.92 + .08 * sai((t - fimDosPassos - .3) / 1.1)) + ')';
     $('#tela').style.opacity = 1; $('#faixa').style.opacity = 1;
@@ -275,12 +278,20 @@
     cu.style.left = mouse.x + 'px'; cu.style.top = mouse.y + 'px';
     cu.style.opacity = mouseVisto && !(s && (s.semMouse || s.tipo === 'conta')) ? entre(t, T0, fimDosPassos + .2, .3) : 0;
 
-    // a lista de opções, logo abaixo do campo
+    // a lista de opções: logo abaixo do campo; sem espaço até a faixa da legenda, abre para cima, como o navegador faz
     if (s && s.tipo === 'escolhe' && s._feito) {
       var lo = entre(t, s.t0 + s.em + .08, s.t0 + 2.5, .14), cb = ret(s.alvo(), 0), c0 = cb ? noPalco(cb) : { x: 0, y: 0 }, alt = 30 * cam.s;
-      ls.style.opacity = lo; ls.style.left = c0.x + 'px'; ls.style.top = (c0.y + (cb ? cb.h : 0) * cam.s + 3) + 'px'; ls.style.minWidth = ((cb ? cb.w : 200) * cam.s) + 'px';
+      var altura = ls.children.length * alt + 2, embaixo = c0.y + (cb ? cb.h : 0) * cam.s + 3;
+      var topoDaLista = embaixo + altura <= ALTO - 10 ? embaixo : Math.max(4, Math.min(c0.y - altura - 3, ALTO - 10 - altura));
+      ls.style.opacity = lo; ls.style.left = c0.x + 'px'; ls.style.top = topoDaLista + 'px'; ls.style.minWidth = ((cb ? cb.w : 200) * cam.s) + 'px';
       var marcada = t >= s.t0 + 2.2 ? s.opcao : t >= s.t0 + 1.7 ? s.opcao : s._antes;
       Array.from(ls.querySelectorAll('li')).forEach(function (x) { x.className = x.dataset.o === marcada ? 'sel' : ''; x.style.height = alt + 'px'; x.style.padding = '0 ' + 14 * cam.s + 'px'; x.style.fontSize = 15 * cam.s + 'px'; });
+      // a opção que vai ser escolhida tem de aparecer: atrás da faixa da legenda ou fora do quadro, é falha da gravação
+      if (!s._listaConferida && lo >= 1) {
+        s._listaConferida = 1;
+        var qual = Array.from(ls.children).map(function (x) { return x.dataset.o; }).indexOf(s.opcao), meioDaOpcao = topoDaLista + 1 + (qual + .5) * alt;
+        if (qual < 0 || meioDaOpcao < 0 || meioDaOpcao > ALTO - 8) FALHAS.push('opção escondida pela faixa ou fora do quadro: ' + s.opcao + ' em ' + s.t0.toFixed(1) + ' s');
+      }
     } else ls.style.opacity = 0;
 
     // a dica do mouse parado

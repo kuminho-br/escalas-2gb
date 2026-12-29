@@ -46,13 +46,14 @@ const dur = await js('window.DURACAO');
 await writeFile(join(pasta, '..', 'toques.json'), JSON.stringify({ toques: await js('window.TOQUES'), duracao: dur, capitulos: await js('window.CAPITULOS'), passos: await js('window.PASSOS') }));
 const n = Math.round(dur * FPS);
 const t0 = Date.now();
-// --so t1,t2: só esses instantes; --cada N: um quadro a cada N segundos (com --de A, a partir de A)
-const cada = Number(opcao('--cada') ?? 0), de = Number(opcao('--de') ?? 0);
+// --so t1,t2: só esses instantes; --cada N: um quadro a cada N segundos (com --de A, a partir de A); --ate N: só os N primeiros quadros
+const cada = Number(opcao('--cada') ?? 0), de = Number(opcao('--de') ?? 0), ate = Number(opcao('--ate') ?? 0);
 const so = cada ? Array.from({ length: Math.floor((dur - de) / cada) + 1 }, (_, k) => Math.round((de + k * cada) * FPS)) : opcao('--so')?.split(',').map((x) => Math.round(Number(x) * FPS));
 console.log('duração', dur, 's;', n, 'quadros');
 let falhas = 0;
 for (let i = 0; i < n; i++) {
   if (so && i > Math.max(...so)) break;
+  if (ate && i >= ate) break;                          // --ate N: grava só os N primeiros quadros (refazer a abertura sem regravar o vídeo todo)
   // na conferência, só um quadro a cada seis entre os instantes pedidos (os toques acontecem do mesmo jeito)
   if (so && !so.includes(i) && i % 6) continue;
   const f = await js(`window.quadro(${(i / FPS).toFixed(4)})`);

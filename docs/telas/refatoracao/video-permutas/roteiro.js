@@ -17,6 +17,8 @@ window.montaRoteiro = function (R) {
   var cel = function (quem, n) { return function () { return R.q('[aria-label^="' + quem + ', dia ' + n + ':"]'); }; };
   /** O quadradinho de um serviço, na escolha da permuta (cada serviço vira um botão). */
   var servico = function (s, quem, n) { return function () { return R.q('button[aria-label^="' + s + ', ' + quem + ', dia ' + n + ':"]'); }; };
+  /** O quadradinho de um serviço (a letra do turno) dentro do dia de um militar, fora da escolha da permuta: o clique e o destaque vão no serviço, e não no dia inteiro (revisão do usuário, 28/12). */
+  var quad = function (quem, n, letra) { return function () { var c = cel(quem, n)(); return c ? Array.from(c.querySelectorAll('[data-bloco]')).filter(function (e) { return e.firstChild && String(e.firstChild.nodeValue || '').trim() === letra; })[0] || null : null; }; };
   var nome = function (quem) { return function () { var c = cel(quem, 1)(); return c ? c.closest('tr').querySelector('th') : null; }; };
   var varios = function () { var fs = arguments; return function () { return Array.prototype.map.call(fs, function (f) { return f(); }); }; };
   /** A página sobe até o cartão da Grade ficar no alto: sobram mais linhas à vista acima da legenda. */
@@ -88,7 +90,7 @@ window.montaRoteiro = function (R) {
   R.diz('Clique em Registrar e enviar ao gestor.', { curto: true, foco: enviar });
   R.toca(enviar, { espera: function () { return !janela(); } });
   R.diz('A permuta está registrada e espera o gestor.', { rola: sobe, cada: desce('SD LOPES') });
-  R.diz('Os dois serviços ficam tracejados: a Grade só muda quando o gestor autorizar.', deperto({ foco: varios(cel('SD BRITO', 13), cel('CB FARIAS', 15)), margem: 8 }));
+  R.diz('Os dois serviços ficam tracejados: a Grade só muda quando o gestor autorizar.', deperto({ foco: varios(quad('SD BRITO', 13, 'A'), quad('CB FARIAS', 15, 'A')), margem: 9 }));
 
   // ---------- 3 ----------
   R.cap('O caminho mais rápido');
@@ -99,8 +101,8 @@ window.montaRoteiro = function (R) {
   R.diz('Em Buscar outro militar, digite o nome do colega.', { curto: true, foco: q('#gg-busca2') });
   R.digita(q('#gg-busca2'), 'nery', { espera: function () { return R.qq('[aria-label*=", dia 17:"]').length === 2; } });
   R.diz('A Grade fica só com os dois, um embaixo do outro.', { foco: caixa });
-  R.diz('Clique no dia do serviço que sai: o domingo, dia 17, do SD LOPES.', { curto: true, foco: cel('SD LOPES', 17), margem: 7 });
-  R.toca(cel('SD LOPES', 17), { espera: function () { return !!permutar('Pronto B')(); } });
+  R.diz('Clique no serviço que sai: o Pronto B do SD LOPES, no domingo, dia 17.', { curto: true, foco: quad('SD LOPES', 17, 'B'), margem: 7 });
+  R.toca(quad('SD LOPES', 17, 'B'), { espera: function () { return !!permutar('Pronto B')(); } });
   R.diz('O painel do dia abre ao lado. No Pronto B, clique em Permutar.', { curto: true, rola: mostra(function () { return doDia('Pronto B'); }), foco: function () { return doDia('Pronto B'); } });
   R.toca(permutar('Pronto B'), { espera: naFaixa('Agora o serviço do colega.') });
   R.diz('A Grade já pede o serviço do colega: o Pronto B do SD NERY, na terça-feira, dia 19.', { curto: true, foco: servico('Pronto B', 'SD NERY', 19), margem: 7 });
@@ -119,19 +121,19 @@ window.montaRoteiro = function (R) {
   R.diz('No botão Permutas, o número mostra quantas esperam a decisão do gestor: são duas.', { foco: permutas, perto: 1.5 });
   R.toca(permutas, { espera: function () { return !!registrar(); } });
   R.diz('Os serviços tracejados são os das permutas que esperam.', { rola: sobe, cada: desce('SD LOPES'), foco: varios(cel('SD LOPES', 13), cel('SD NERY', 19)) });
-  R.diz('Clique num serviço tracejado para abrir a permuta.', { curto: true, foco: cel('SD BRITO', 13), margem: 7 });
-  R.toca(cel('SD BRITO', 13), { espera: function () { return !!painel(); } });
+  R.diz('Clique num serviço tracejado para abrir a permuta.', { curto: true, foco: quad('SD BRITO', 13, 'A'), margem: 7 });
+  R.toca(quad('SD BRITO', 13, 'A'), { espera: function () { return !!painel(); } });
   R.diz('O painel mostra quem deixa e quem assume cada serviço, o motivo e quem registrou.', { rolaX: praOLado(9), foco: painel });
   R.diz('Clique em Autorizar.', { curto: true, foco: noPainel('Autorizar') });
   R.toca(noPainel('Autorizar'), { espera: diz('Autorizou') });
   R.diz('A situação passa a Autorizada, com o nome de quem autorizou.', { curto: true, foco: function () { var p = painel(); return p ? [p.querySelector('header'), R.com('Autorizou', 'dt', p)] : null; } });
   R.diz('Autorizada, a Grade troca os dois serviços: o BRITO passa para a sexta, dia 15, e o FARIAS, para a quarta, dia 13.', deperto({ foco: varios(cel('SD BRITO', 13), cel('CB FARIAS', 15)), margem: 8 }, 17, 1.5));
-  R.diz('A marca no canto mostra que o serviço veio de uma permuta.', { foco: cel('SD BRITO', 15), margem: 7, perto: 1.9, camera: varios(nome('SD BRITO'), cel('CB FARIAS', 16)) });
+  R.diz('A marca no canto mostra que o serviço veio de uma permuta.', { foco: quad('SD BRITO', 15, 'A'), margem: 9, perto: 1.9, camera: varios(nome('SD BRITO'), cel('CB FARIAS', 16)) });
 
   // ---------- 5 ----------
   R.cap('O gestor recusa');
-  R.diz('Abra a outra permuta, a do SD LOPES com o SD NERY.', { curto: true, foco: cel('SD LOPES', 17), margem: 7 });
-  R.toca(cel('SD LOPES', 17), { espera: diz('LOPES', 'Aguardando') });
+  R.diz('Abra a outra permuta: clique no serviço tracejado do SD LOPES.', { curto: true, foco: quad('SD LOPES', 17, 'B'), margem: 7 });
+  R.toca(quad('SD LOPES', 17, 'B'), { espera: diz('LOPES', 'Aguardando') });
   R.diz('Para recusar, clique em Recusar.', { curto: true, foco: noPainel('Recusar') });
   R.toca(noPainel('Recusar'), { espera: function () { return !!R.q('#motivo-da-recusa'); } });
   R.diz('O motivo da recusa também é obrigatório.', { curto: true, rola: mostra(noPainel('Recusar')), foco: q('#motivo-da-recusa') });
@@ -141,8 +143,8 @@ window.montaRoteiro = function (R) {
 
   // ---------- 6 ----------
   R.cap('O gestor desfaz');
-  R.diz('Se a troca não for mais acontecer, o gestor desfaz. Abra a permuta autorizada.', { curto: true, foco: cel('SD BRITO', 15), margem: 7 });
-  R.toca(cel('SD BRITO', 15), { espera: diz('BRITO', 'Autorizou') });
+  R.diz('Se a troca não for mais acontecer, o gestor desfaz. Clique num serviço da permuta autorizada.', { curto: true, foco: quad('SD BRITO', 15, 'A'), margem: 7 });
+  R.toca(quad('SD BRITO', 15, 'A'), { espera: diz('BRITO', 'Autorizou') });
   R.diz('Clique em Desfazer.', { curto: true, foco: noPainel('Desfazer') });
   R.toca(noPainel('Desfazer'), { espera: function () { return !!noPainel('Desfazer a permuta')(); } });
   R.diz('O sistema confere se dá para voltar atrás. Cada militar volta ao serviço e à função de antes.', { rola: mostra(noPainel('Desfazer a permuta')), foco: function () { return R.com('Cada militar volta', 'p', painel()); } });

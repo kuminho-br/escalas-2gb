@@ -35,8 +35,15 @@ h1,h2,p,ul{margin:0;padding:0;list-style:none}
 #abertura{display:flex;flex-direction:column;justify-content:center;padding:0 150px 20px}
 #abertura .curso{font-weight:500;font-size:40px;line-height:1;color:var(--rosado);margin-bottom:34px}
 #abertura h1{font-weight:700;font-size:176px;line-height:.96;letter-spacing:-3px}
-#abertura .traco{width:1180px;height:10px;margin:48px 0 40px;overflow:hidden}
-#abertura .traco i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--ambar) 0 44px,transparent 44px 66px)}
+/* a arte do tema, no lugar do traço âmbar do vídeo de Afastamentos (que é o traço do afastado na Grade e só cabe lá): duas linhas de sete dias e dois serviços que trocam de linha */
+#abertura .permuta{position:relative;width:592px;height:128px;margin:46px 0 42px;--marca:0}
+#abertura .trilho{display:flex;gap:10px;height:58px}
+#abertura .trilho + .trilho{margin-top:12px}
+#abertura .trilho i{flex:0 0 76px;border-radius:9px;border:2px solid rgba(242,214,214,.3)}
+#abertura .sv{position:absolute;top:0;left:86px;width:76px;height:58px;border-radius:9px;display:grid;place-items:center;font-weight:700;font-size:38px;line-height:1;color:#561215;background:#fff;box-shadow:0 6px 16px rgba(20,2,4,.35)}
+#abertura .sv.dois{top:70px;left:344px}
+/* a marca da permuta, no canto do serviço que mudou de dono */
+#abertura .sv::after{content:"";position:absolute;right:-10px;top:-10px;width:24px;height:24px;border-radius:50%;background:var(--ambar);border:3px solid #561215;opacity:var(--marca);transform:scale(calc(.5 + .5 * var(--marca)))}
 #abertura .sub{max-width:1300px;font-weight:500;font-size:52px;line-height:60px;color:var(--rosado)}
 /* a troca de conta no meio do vídeo: cobre o site enquanto a outra pessoa entra; a faixa da legenda continua por cima */
 #troca{display:flex;flex-direction:column;justify-content:center;padding:0 150px 176px;z-index:1}
