@@ -60,10 +60,17 @@ export type Conflito = {
   /** 6.108: nenhum horário se cruza, só falta o descanso depois do PJES (`descanso`) ou os PJES colados passam de 24h (`bloco`); com sobreposição junto, null */
   descanso: 'descanso' | 'bloco' | null;
 };
+/**
+ * 6.324 (RN-87): as regras que a permuta pode relevar, cada uma com a sua chave na unidade. Relevada, a regra deixa de barrar e o motivo dela vai para `relevados`; a conferência segue para as próximas.
+ * Choque de horário, militar ativo, "já escalado neste horário", oficial pelo quadro, externo no ordinário e o dia da equipe nunca são relevados.
+ */
+export type RegraRelevavel = 'afastamento' | 'cnh' | 'voluntario_pjes' | 'diaria_unica' | 'descanso_pjes' | 'jornada' | 'lotacao';
 export type Avaliado = {
   /** 6.174: `true` quando nenhum turno da faixa considera o voluntariado ou quando o militar cobre a faixa (`turnoCoberto`, com a flexibilidade); o "já escalado" também o tem, para o Acumulando */
   voluntario: boolean;
-  externo: boolean; origem: OrigemDoCandidato; candidato: Omit<Candidato, 'servicos'>; militarMotivo: string | null; porTurno: { turno: TurnoDaFaixa; motivo: string | null; conflito?: Conflito }[];
+  externo: boolean; origem: OrigemDoCandidato; candidato: Omit<Candidato, 'servicos'>; militarMotivo: string | null; porTurno: { turno: TurnoDaFaixa; motivo: string | null; conflito?: Conflito; /** 6.324: os motivos do turno que a opção `relevar` deixou passar (jornada, voluntário PJES, descanso, diária) */ relevados: string[] }[];
+  /** 6.324: os motivos do militar que a opção `relevar` deixou passar (a lotação, o afastamento, a CNH) */
+  relevados: string[];
   antig: number | null; postoOrdem: number; cnh: string[]; lotacaoUnidadeId: string;
   /** o quadro de motoristas e a CNH do cadastro (`cnh`, acima, já é a que vale para escala): com eles o motivo da CNH de uma vaga é o mesmo de quem a avalia (6.198) */
   habilitacao: { motorista: boolean; cnh: string[] };
@@ -73,7 +80,7 @@ export type Avaliado = {
   foraDoDiaDaEquipe: boolean;
 };
 
-const NAO_LOTADO = 'Não está lotado na seção neste dia';
+export const NAO_LOTADO = 'Não está lotado na seção neste dia';
 /** O choque com o expediente do Adm (o militar está de expediente no horário): o serviço que pode tirá-lo de lá tem o botão de resolver (6.38). */
 export const DE_EXPEDIENTE = 'De expediente neste dia';
 /** 6.108: o descanso depois do PJES (RN-24) tem motivos próprios, em vez de "Choque de horário": nenhum horário se cruza. */
@@ -174,7 +181,7 @@ export async function turnosDaFaixa(c: Consulta, escalaId: string | null, unidad
  * Avalia, para uma faixa e um dia, cada militar da unidade, do alcance da competência Escalas dela (6.95) e os trazidos: o motivo de não poder (ou nulo) e, por turno da faixa, o motivo de cada turno.
  * `soDaUnidade`: sem o alcance (a pré-escala do Pronto segue as equipes da própria unidade). `doMes`: as leituras do mês já feitas (6.103); o resultado é o mesmo de ler no dia.
  */
-export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean; doMes?: LeiturasDoMes; /** a CNH da vaga já lida por quem avalia o mês inteiro (6.187): não se busca a composição de novo a cada dia */ cnhExigida?: string | null; /** as guarnições que o pedido já leu (6.213): a CNH da vaga e a conferência de quem acumula leem uma vez só */ memo?: MemoDoPedido; /** as alocações dos militares que o pedido já leu (6.215): a janela do dia sai delas, sem ir ao banco */ janela?: JanelaLida; /** 6.234 (RN-167): os ciclos que o pedido já leu. Com ela, o militar do Pronto só tem o turno do Pronto no dia da equipe dele; sem ela, a regra não vale (a gravação, o Desfazer, a permuta e a pré-escala não a usam) */ equipeDoDia?: CiclosLidos } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
+export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean; doMes?: LeiturasDoMes; /** a CNH da vaga já lida por quem avalia o mês inteiro (6.187): não se busca a composição de novo a cada dia */ cnhExigida?: string | null; /** as guarnições que o pedido já leu (6.213): a CNH da vaga e a conferência de quem acumula leem uma vez só */ memo?: MemoDoPedido; /** as alocações dos militares que o pedido já leu (6.215): a janela do dia sai delas, sem ir ao banco */ janela?: JanelaLida; /** 6.234 (RN-167): os ciclos que o pedido já leu. Com ela, o militar do Pronto só tem o turno do Pronto no dia da equipe dele; sem ela, a regra não vale (a gravação, o Desfazer, a permuta e a pré-escala não a usam) */ equipeDoDia?: CiclosLidos; /** 6.324 (RN-87): as regras que a permuta releva (cada uma com a chave ligada na unidade); a conferência segue e o motivo vai para `relevados` */ relevar?: ReadonlySet<RegraRelevavel>; /** 6.324: só com `somenteMilitar`: o militar de qualquer lotação que cubra o dia entra no pool, como do alcance; com `lotacao` relevada, "não lotado na seção" vira relevado em vez de barrar */ deQualquerLotacao?: boolean } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
   const unidadeId = v.unidadeId;
   const turnos = v.turnos?.filter((t) => t.inicio === v.inicio && t.fim === v.fim) ?? (await turnosDaFaixa(c, v.escalaId, unidadeId, v.inicio, v.fim, v.data));
 
@@ -185,10 +192,10 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
   const pool = (
     await c.query<{
       id: string; matricula: string; nome_guerra: string; ativo: boolean; situacao: string; motorista: boolean; cnh: string[]; voluntario_pjes: boolean; posto: string; posto_ordem: number; antiguidade: number | null;
-      jornada: 'pronto' | 'adm'; equipe: string | null; equipe_id: string | null; lotado_no_dia: boolean; quadro: string | null; origem: OrigemDoCandidato; lotacao_unidade: string; lotacao_sigla: string | null;
+      jornada: 'pronto' | 'adm'; equipe: string | null; equipe_id: string | null; lotado_no_dia: boolean; quadro: string | null; origem: OrigemDoCandidato; lotacao_unidade: string; lotacao_sigla: string | null; so_de_fora: boolean;
     }>(
       `select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_pjes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, l.jornada, e.nome as equipe, l.equipe_id, q.sigla as quadro,
-              (l.desde <= $2::date and (l.ate is null or l.ate >= $2::date)) as lotado_no_dia, 'unidade' as origem, l.unidade_id as lotacao_unidade, null as lotacao_sigla
+              (l.desde <= $2::date and (l.ate is null or l.ate >= $2::date)) as lotado_no_dia, 'unidade' as origem, l.unidade_id as lotacao_unidade, null as lotacao_sigla, false as so_de_fora
          from militar m join posto_grad p on p.id = m.posto_grad_id
          join rastreio l on l.militar_id = m.id and l.unidade_id = $1
          left join equipe e on e.id = l.equipe_id
@@ -199,7 +206,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
           and (l.ate is null or l.ate >= date_trunc('month', $2::date)::date)
        union all
        select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_pjes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, l.jornada, e.nome as equipe, l.equipe_id, q.sigla as quadro,
-              (l.desde <= $2::date and (l.ate is null or l.ate >= $2::date)) as lotado_no_dia, 'alcance' as origem, l.unidade_id as lotacao_unidade, un.sigla as lotacao_sigla
+              (l.desde <= $2::date and (l.ate is null or l.ate >= $2::date)) as lotado_no_dia, 'alcance' as origem, l.unidade_id as lotacao_unidade, un.sigla as lotacao_sigla, not (${noAlcanceNoDia('l.unidade_id', 1, 2)}) as so_de_fora
          from militar m join posto_grad p on p.id = m.posto_grad_id
          join rastreio l on l.militar_id = m.id and l.unidade_id <> $1
          join unidade un on un.id = l.unidade_id
@@ -209,10 +216,10 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
         where not $4::boolean and ($3::uuid is null or m.id = $3)
           and l.desde <= (date_trunc('month', $2::date) + interval '1 month' - interval '1 day')::date
           and (l.ate is null or l.ate >= date_trunc('month', $2::date)::date)
-          and ${noAlcanceNoDia('l.unidade_id', 1, 2)}
+          and (${noAlcanceNoDia('l.unidade_id', 1, 2)} or ($5::boolean and $3::uuid is not null and l.desde <= $2::date and (l.ate is null or l.ate >= $2::date)))
        union all
        select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_pjes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade,
-              l.jornada, (select ex.nome from equipe ex where ex.tipo = 'externa' limit 1) as equipe, null::uuid as equipe_id, q.sigla as quadro, (ve.desde <= $2::date and (ve.ate is null or ve.ate >= $2::date)) as lotado_no_dia, 'externo' as origem, l.unidade_id as lotacao_unidade, null as lotacao_sigla
+              l.jornada, (select ex.nome from equipe ex where ex.tipo = 'externa' limit 1) as equipe, null::uuid as equipe_id, q.sigla as quadro, (ve.desde <= $2::date and (ve.ate is null or ve.ate >= $2::date)) as lotado_no_dia, 'externo' as origem, l.unidade_id as lotacao_unidade, null as lotacao_sigla, false as so_de_fora
          from vinculo_externo ve
          join militar m on m.id = ve.militar_id join posto_grad p on p.id = m.posto_grad_id
          join lateral (select r.* from rastreio r where r.militar_id = m.id
@@ -222,7 +229,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
         where ve.unidade_id = $1 and ($3::uuid is null or m.id = $3)
           and ve.desde <= (date_trunc('month', $2::date) + interval '1 month' - interval '1 day')::date
           and (ve.ate is null or ve.ate >= date_trunc('month', $2::date)::date)`,
-      [unidadeId, v.data, somenteMilitar ?? null, !!opcoes.soDaUnidade],
+      [unidadeId, v.data, somenteMilitar ?? null, !!opcoes.soDaUnidade, !!opcoes.deQualquerLotacao],
     )
   ).rows;
   // um militar com duas linhas (duas lotações no mês, ou lotado e trazido) vale pela que cobre o dia e, entre elas, a unidade antes do alcance e o alcance antes do vínculo (quem está no alcance não é externo)
@@ -296,13 +303,26 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
     const soSaldo = (t: TurnoDaFaixa) => t.tipo === 'ordinario' && t.quemTira === 'adm';
     const foraDoDiaDaEquipeNaFaixa = !!ciclo && turnos.some(foraDoDia) && turnos.every((t) => foraDoDia(t) || soSaldo(t));
     let noTurno: AlocacaoDaJanela | undefined;
-    const pronto = (militarMotivo: string | null, porTurno: Avaliado['porTurno'] = []): Avaliado => ({ voluntario, externo, origem: m.origem, candidato: base, militarMotivo, porTurno, antig: m.antiguidade, postoOrdem: m.posto_ordem, cnh: cnhParaEscala(m), habilitacao: { motorista: m.motorista, cnh: m.cnh }, lotacaoUnidadeId: m.lotacao_unidade, foraDoDiaDaEquipe: foraDoDiaDaEquipeNaFaixa, ...(noTurno ? { noTurno: { alocacaoId: noTurno.id, turnoId: noTurno.turnoId } } : {}) });
+    // 6.324: o que a opção `relevar` deixou passar no militar; num turno, a lista é a do turno
+    const relevadosDoMilitar: string[] = [];
+    const pronto = (militarMotivo: string | null, porTurno: Avaliado['porTurno'] = []): Avaliado => ({ relevados: relevadosDoMilitar, voluntario, externo, origem: m.origem, candidato: base, militarMotivo, porTurno, antig: m.antiguidade, postoOrdem: m.posto_ordem, cnh: cnhParaEscala(m), habilitacao: { motorista: m.motorista, cnh: m.cnh }, lotacaoUnidadeId: m.lotacao_unidade, foraDoDiaDaEquipe: foraDoDiaDaEquipeNaFaixa, ...(noTurno ? { noTurno: { alocacaoId: noTurno.id, turnoId: noTurno.turnoId } } : {}) });
     if (!m.lotado_no_dia) return pronto(NAO_LOTADO);
+    // 6.324: quem só entrou no pool por ter lotação em outra unidade no dia (`deQualquerLotacao`) só passa com a lotação relevada, e o motivo vai para os relevados
+    if (m.so_de_fora) {
+      if (!opcoes.relevar?.has('lotacao')) return pronto(NAO_LOTADO);
+      relevadosDoMilitar.push(NAO_LOTADO);
+    }
     if (ehOficialPeloQuadro(m.quadro)) return pronto(MOTIVO_OFICIAL);
     if (!m.ativo) return pronto(m.situacao);
-    if (afastados.has(m.id) && !v.ignorarAfastamento) return pronto('Afastado');
+    if (afastados.has(m.id) && !v.ignorarAfastamento) {
+      if (!opcoes.relevar?.has('afastamento')) return pronto('Afastado');
+      relevadosDoMilitar.push('Afastado');
+    }
     const motivoCnh = exigida ? motivoDaCnh(m, exigida) : null;
-    if (motivoCnh) return pronto(motivoCnh);
+    if (motivoCnh) {
+      if (!opcoes.relevar?.has('cnh')) return pronto(motivoCnh);
+      relevadosDoMilitar.push(motivoCnh);
+    }
     const dele = todas.filter((a) => a.militarId === m.id);
     // quem já está neste horário: "Já escalado". Exceção (6.40): numa vaga de guarnição, quem a pré-escala pôs neste turno desta escala sem guarnição não é "já escalado": é candidato,
     // e escolhê-lo MOVE a alocação dele para a vaga (ela não conta como choque consigo mesma)
@@ -317,28 +337,36 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
       turnos.map((turno) => {
         let motivo: string | null = null;
         let conflito: Conflito | undefined;
+        const relevados: string[] = [];
+        // 6.324: a regra relevada deixa de barrar e a conferência segue para a próxima
+        const relevada = (regra: RegraRelevavel, texto: string) => {
+          if (!opcoes.relevar?.has(regra)) return false;
+          relevados.push(texto);
+          return true;
+        };
         const daJornada = motivoDaJornada(turno.quemTira, m.jornada);
         // o externo (6.36) é candidato nos serviços extras (PJES e Diária) lançados à mão, com as regras de todos; no ordinário (Pronto, Saldo, Expediente) nunca (6.64, o filtro é por `servico.tipo`)
         if (externo && turno.tipo === 'ordinario') motivo = MSG_EXTERNO_SO_EM_OPERACOES;
         // RN-174 (6.265; era a RN-03 pelo nome do serviço): a jornada do militar no dia contra a marca "Quem tira" do serviço, em qualquer dia e em qualquer turno dele. Trava a alocação, não o fechamento da escala
-        else if (daJornada) motivo = daJornada;
+        else if (daJornada && !relevada('jornada', daJornada)) motivo = daJornada;
         // 6.234: logo depois do Adm e antes do choque, para quem é de outra equipe não ir para "Em choque" pelo Pronto
         else if (foraDoDia(turno)) motivo = FORA_DO_DIA_DA_EQUIPE;
         // o voluntário é do tipo de serviço PJES (JES, CPRH, Defensoria…), e não de um serviço pelo nome (6.105); a diária não exige
-        else if (turno.tipo === 'pjes' && !m.voluntario_pjes) motivo = 'Não é voluntário PJES';
+        else if (turno.tipo === 'pjes' && !m.voluntario_pjes && !relevada('voluntario_pjes', 'Não é voluntário PJES')) motivo = 'Não é voluntário PJES';
         else {
           const choque = choqueDoTurno({ militarId: m.id, data: v.data, turno, existentes, regras, porChave, poePorCima: !!v.tirarDoExpediente && turno.tira });
-          if (choque) {
+          // 6.324: só o descanso depois do PJES (e o bloco de 24h) é relevável; a sobreposição de horário e o expediente continuam barrando
+          if (choque && !(choque.conflito.descanso !== null && relevada('descanso_pjes', choque.motivo))) {
             motivo = choque.motivo;
             conflito = choque.conflito;
           }
           // RN-36: uma diária por dia para o mesmo militar
-          else if (violacoesDiariaUnica([...existentes, { mat: m.id, dia: v.data, turno: turno.letra, servico: nomeNoMotor(regras, turno) }], { tipos }).some((x) => x.chave === chaveAloc({ mat: m.id, dia: v.data, turno: turno.letra, servico: nomeNoMotor(regras, turno) }))) motivo = 'Já tem uma diária neste dia';
+          else if (violacoesDiariaUnica([...existentes, { mat: m.id, dia: v.data, turno: turno.letra, servico: nomeNoMotor(regras, turno) }], { tipos }).some((x) => x.chave === chaveAloc({ mat: m.id, dia: v.data, turno: turno.letra, servico: nomeNoMotor(regras, turno) })) && !relevada('diaria_unica', 'Já tem uma diária neste dia')) motivo = 'Já tem uma diária neste dia';
           // por último: só o voluntariado pode ser contornado pelo escalante (com a flexibilidade do gestor já aplicada). Vale no serviço que considera o voluntariado (6.174) e para todos, o externo
           // inclusive: o voluntariado é do militar (RN-124)
           else if (turno.consideraVoluntariado && !voluntario) motivo = SEM_VOLUNTARIADO;
         }
-        return { turno, motivo, ...(conflito ? { conflito } : {}) };
+        return { turno, motivo, relevados, ...(conflito ? { conflito } : {}) };
       }),
     );
   });
@@ -585,12 +613,20 @@ export async function podeTirarDe(c: Consulta, quem: { usuarioId: string; hoje: 
   return !!abaixo && (await temPapel(c, quem.usuarioId, onde.unidadeId, CADASTRO, quem.hoje));
 }
 
-/** Por que o militar não pode ocupar a vaga neste turno (a frase que a tela mostra); null se pode. */
-export async function motivoDeFora(c: Consulta, v: VagaConsultada & { militarId: string; turnoId: string }, opcoes: { doMes?: LeiturasDoMes } = {}): Promise<string | null> {
+/**
+ * Por que o militar não pode ocupar a vaga neste turno (a frase que a tela mostra) e o que a opção `relevar` deixou passar (6.324): o `motivo` é o da primeira regra que ainda barra (null se pode) e os
+ * `relevados` juntam os do militar e os do turno pedido. Sem `relevar`, o resultado é o de `motivoDeFora`.
+ */
+export async function conferenciaDeFora(c: Consulta, v: VagaConsultada & { militarId: string; turnoId: string }, opcoes: { doMes?: LeiturasDoMes; relevar?: ReadonlySet<RegraRelevavel>; deQualquerLotacao?: boolean } = {}): Promise<{ motivo: string | null; relevados: string[] }> {
   const { avaliados } = await avaliarFaixa(c, v, v.militarId, opcoes);
   const a = avaliados[0];
-  if (!a) return NAO_LOTADO;
-  if (a.militarMotivo) return a.militarMotivo;
+  if (!a) return { motivo: NAO_LOTADO, relevados: [] };
+  if (a.militarMotivo) return { motivo: a.militarMotivo, relevados: [...a.relevados] };
   const doTurno = a.porTurno.find((t) => t.turno.turnoId === v.turnoId);
-  return doTurno ? doTurno.motivo : 'Este turno não é desta faixa';
+  return { motivo: doTurno ? doTurno.motivo : 'Este turno não é desta faixa', relevados: [...a.relevados, ...(doTurno?.relevados ?? [])] };
+}
+
+/** Por que o militar não pode ocupar a vaga neste turno (a frase que a tela mostra); null se pode. */
+export async function motivoDeFora(c: Consulta, v: VagaConsultada & { militarId: string; turnoId: string }, opcoes: { doMes?: LeiturasDoMes } = {}): Promise<string | null> {
+  return (await conferenciaDeFora(c, v, opcoes)).motivo;
 }
