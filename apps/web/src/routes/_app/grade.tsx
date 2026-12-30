@@ -86,8 +86,12 @@ function GradeGeral() {
   }
   const celular = useEhCelular();
   const grade = dados.data;
-  // 6.275: o erro da planilha das alocações (a Grade mostra no lugar dos outros avisos)
-  const [erroDaPlanilha, setErroDaPlanilha] = useState<string | null>(null);
+  // 6.275: o erro da planilha das alocações (a Grade mostra no lugar dos outros avisos). Ele é da Grade em que foi pedido (a unidade, o mês e as unidades subordinadas): ao trocar qualquer uma, some, e o
+  // pedido que falha depois da troca não o põe na Grade nova
+  const chaveDaPlanilha = `${eu.unidade.id}|${mes}|${deBaixo.ligado}`;
+  const [falhaDaPlanilha, setFalhaDaPlanilha] = useState<{ chave: string; erro: string } | null>(null);
+  const erroDaPlanilha = falhaDaPlanilha?.chave === chaveDaPlanilha ? falhaDaPlanilha.erro : null;
+  useEffect(() => setFalhaDaPlanilha(null), [chaveDaPlanilha]);
   // 6.85: o modo Permutas. Quem escala vê o botão; quem autoriza (gestão) vê também os botões do gestor no painel
   const papel = papelNaUnidade(eu);
   const podePermutar = papel !== null && !eu.soConsulta && !comum;
@@ -381,7 +385,7 @@ function GradeGeral() {
         )}
         {grade && temUnidadesAbaixo && <BotaoDeBaixo valor={deBaixo} aoMudar={mudarDeBaixo} />}
         {/* 6.275: a planilha das alocações do mês (backup): todos que veem a Grade geral, inclusive a unidade só de consulta, com as unidades de baixo se o botão acima está ligado */}
-        {grade && <BotaoDaPlanilha unidadeId={eu.unidade.id} sigla={eu.unidade.sigla} mes={mes} abaixo={deBaixo.ligado} aoFalhar={setErroDaPlanilha} />}
+        {grade && <BotaoDaPlanilha unidadeId={eu.unidade.id} sigla={eu.unidade.sigla} mes={mes} abaixo={deBaixo.ligado} aoFalhar={(erro) => setFalhaDaPlanilha(erro ? { chave: chaveDaPlanilha, erro } : null)} />}
         {grade && grade.grupos.length > 1 && <FiltroDeEquipes grupos={grade.grupos} ligadas={equipes} aoAlternar={alternar} />}
         {grade && grade.grupos.some((g) => g.linhas.some((l) => l.afastamentos.length > 0)) && (
           <label className="flex h-(--altura-controle) cursor-pointer items-center gap-2 text-corpo">

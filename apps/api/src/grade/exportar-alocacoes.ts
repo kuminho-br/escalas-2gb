@@ -5,6 +5,7 @@ import { diaDaSemana } from 'dominio';
 import { mesParaData } from 'contratos';
 import ExcelJS from 'exceljs';
 import type { Consulta } from '../banco/banco.ts';
+import { ordemDaArvore } from '../arvore.ts';
 import { cabecalho } from '../importacao/modelo.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { naArvoreDaGrade } from './grade.ts';
@@ -19,7 +20,7 @@ const ESTADO: Record<string, string> = { rascunho: 'Rascunho', previa: 'Prévia'
 const ALFABETICA = (a: string, b: string) => a.localeCompare(b, 'pt-BR');
 
 type Linha = {
-  id: string; data: string; inicio: string; fim: string; letra: string; servico: string; tipo: keyof typeof TIPO; escala: string | null; estado: string | null; unidade: string; caminho: string;
+  id: string; data: string; inicio: string; fim: string; letra: string; servico: string; tipo: keyof typeof TIPO; escala: string | null; estado: string | null; unidade: string; trilha: string[];
   guarnicao: string | null; funcao: string | null; posto: string; posto_ordem: number; nome_guerra: string; matricula: string; antiguidade: number | null; equipe: string | null; afastamento: string | null;
 };
 
@@ -27,12 +28,12 @@ const dmy = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}/${data.s
 /** A sigla como nome de arquivo: sem acento, espaço, barra nem o que mais um sistema de arquivos recusa ("1ª SB" vira "1aSB", "DInter/1" vira "DInter1"). */
 const siglaLimpa = (sigla: string) => sigla.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]/g, '');
 
-/** A mais antiga primeiro: o posto mais alto, depois a antiguidade (quem não tem vai para o fim), o nome de guerra e a alocação (para a ordem não depender do banco). */
+/** A ordem das linhas: a data, a hora, a unidade na ordem da árvore (a mãe antes das filhas, as irmãs pela sigla, como a Grade e as cotas), a escala, a guarnição, a função e, por último, o mais antigo primeiro (o posto mais alto, a antiguidade, o nome de guerra e a alocação, para a ordem não depender do banco). */
 function ordem(a: Linha, b: Linha): number {
   return (
     (a.data < b.data ? -1 : a.data > b.data ? 1 : 0) ||
     (a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : 0) ||
-    (a.caminho < b.caminho ? -1 : a.caminho > b.caminho ? 1 : 0) ||
+    ordemDaArvore(a.trilha, b.trilha) ||
     ALFABETICA(a.escala ?? '', b.escala ?? '') ||
     ALFABETICA(a.guarnicao ?? '', b.guarnicao ?? '') ||
     ALFABETICA(a.funcao ?? '', b.funcao ?? '') ||
@@ -54,7 +55,7 @@ export async function planilhaDasAlocacoes(c: Consulta, unidadeId: string, mes: 
     await c.query<Linha>(
       `select a.id, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, t.letra, s.nome as servico, s.tipo, e.nome as escala,
               case when a.escala_id is null then null else coalesce(k.estado, 'rascunho') end as estado,
-              un.sigla as unidade, un.caminho::text as caminho, g.nome as guarnicao, f.nome as funcao, p.sigla as posto, p.ordem as posto_ordem, m.nome_guerra, m.matricula, m.antiguidade, eq.nome as equipe,
+              un.sigla as unidade, tr.trilha, g.nome as guarnicao, f.nome as funcao, p.sigla as posto, p.ordem as posto_ordem, m.nome_guerra, m.matricula, m.antiguidade, eq.nome as equipe,
               (select ta.nome from afastamento af join tipo_afastamento ta on ta.id = af.tipo_afastamento_id
                 where af.militar_id = a.militar_id and af.inicio <= a.data and af.fim >= a.data order by af.inicio, af.id limit 1) as afastamento
          from alocacao a
@@ -63,6 +64,7 @@ export async function planilhaDasAlocacoes(c: Consulta, unidadeId: string, mes: 
          join militar m on m.id = a.militar_id
          join posto_grad p on p.id = m.posto_grad_id
          join unidade un on un.id = a.unidade_id
+         join (select u.id, array(select x.sigla::text from unidade x where x.caminho @> u.caminho order by nlevel(x.caminho)) as trilha from unidade u) tr on tr.id = a.unidade_id
          left join escala e on e.id = a.escala_id
          left join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = $2::date
          left join guarnicao g on g.id = a.guarnicao_id

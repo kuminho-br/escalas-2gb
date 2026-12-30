@@ -115,6 +115,48 @@ describe('o botão "Baixar planilha" da Grade geral (6.275)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('o erro some ao trocar de mês e ao ligar ou desligar "Unidades subordinadas": ele é da Grade que estava na tela', async () => {
+    api({
+      [EXPORTAR]: { status: 409, corpo: { erro: 'Não foi possível montar a planilha.' } },
+      'GET /api/unidades/u-1sb/grade/2027-01': { status: 200, corpo: { ...GRADE, mes: '2027-01' } },
+    });
+    abrir(`/grade?mes=${MES}`);
+    const falhar = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Baixar planilha' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível montar a planilha.');
+    };
+    // ligar "Unidades subordinadas" tira o aviso, e desligar também
+    await falhar();
+    await userEvent.click(screen.getByRole('button', { name: 'Unidades subordinadas' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    await falhar();
+    await userEvent.click(screen.getByRole('button', { name: 'Unidades subordinadas' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    // trocar de mês também; e voltar ao mês de antes não traz o aviso de volta
+    await falhar();
+    await userEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    await screen.findByRole('button', { name: 'Baixar planilha' });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('o pedido que falha depois de o mês mudar não põe o aviso no mês novo', async () => {
+    let falha!: () => void;
+    const espera = new Promise<void>((r) => { falha = r; });
+    api({
+      [EXPORTAR]: { status: 409, corpo: { erro: 'Não foi possível montar a planilha.' }, espera },
+      'GET /api/unidades/u-1sb/grade/2027-01': { status: 200, corpo: { ...GRADE, mes: '2027-01' } },
+    });
+    abrir(`/grade?mes=${MES}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Baixar planilha' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    await screen.findByRole('button', { name: /Baixar planilha|Baixando/ });
+    falha();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('a falha de rede também aparece, com a frase de sempre', async () => {
     api({ [EXPORTAR]: 'rede' });
     abrir(`/grade?mes=${MES}`);

@@ -20,6 +20,7 @@ const CABECALHO = [
 let api: ApiDeTeste;
 let secao: string;
 let pelotao: string;
+let terceira: string;
 let base: BaseDaPermuta;
 let ordinario: string;
 let escalaJes: string;
@@ -59,6 +60,8 @@ beforeAll(async () => {
   api = await montarApi();
   secao = api.ids.secao;
   pelotao = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'Pelotão T275', nome: 'Pelotão de teste', mae_id: secao, desde: '2020-01-01' });
+  // a "3ª SB T275" é irmã da 1ª SB (as duas são do 2º GB; o id do 2º GB já tem a 3ª SB do cadastro, por isso o sufixo) e tem o id menor de propósito: pela ordem dos ids (a do `caminho` da árvore) ela viria antes; pela sigla, vem depois
+  terceira = await inserir(api.banco, 'unidade', { id: '00000000-0000-4000-8000-000000000003', tipo: 'secao', sigla: '3ª SB T275', nome: 'Terceira Seção de teste', mae_id: api.ids.gb, desde: '2020-01-01' });
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
   const combatente = await inserir(api.banco, 'funcao', { unidade_id: secao, nome: 'Combatente T275' });
   const motorista = await inserir(api.banco, 'funcao', { unidade_id: secao, nome: 'Motorista T275' });
@@ -70,14 +73,16 @@ beforeAll(async () => {
   };
   const abt = await guarnicao('ABT T275');
   const aph = await guarnicao('APH T275');
-  const novoServico = async (nome: string, tipo: 'ordinario' | 'pjes' | 'diaria', turnos: [string, string, string][], semEscala = false) => {
-    servico[nome] = await inserir(api.banco, 'servico', { unidade_id: secao, nome, tipo, cor: '#2F8F5B', sem_escala: semEscala });
+  const novoServico = async (nome: string, tipo: 'ordinario' | 'pjes' | 'diaria', turnos: [string, string, string][], semEscala = false, dona = secao) => {
+    servico[nome] = await inserir(api.banco, 'servico', { unidade_id: dona, nome, tipo, cor: '#2F8F5B', sem_escala: semEscala });
     for (const [letra, inicio, fim] of turnos) turno[`${nome}|${letra}`] = await inserir(api.banco, 'turno', { servico_id: servico[nome], letra, inicio, fim });
   };
   await novoServico('Pronto T275', 'ordinario', [['A', '08:00', '20:00'], ['B', '20:00', '08:00']]);
   await novoServico('JES T275', 'pjes', [['A', '07:00', '13:00']]);
   await novoServico('Expediente T275', 'ordinario', [['A', '08:00', '17:00']], true);
   await novoServico('Meia-noite T275', 'diaria', [['A', '18:00', '00:00']], true);
+  // o expediente da 3ª SB, que não é de baixo da 1ª SB: o serviço tem de ser da unidade que lança ou de uma acima dela
+  await novoServico('Expediente 3a T275', 'ordinario', [['A', '08:00', '17:00']], true, terceira);
   const escala = async (nome: string, servicoNome: string) => {
     const id = await inserir(api.banco, 'escala', { unidade_id: secao, nome, titulo: nome.toUpperCase(), militares_doc: 'todos', dias_doc: 'todos' });
     await inserir(api.banco, 'escala_servico', { escala_id: id, servico_id: servico[servicoNome], ordem: 1 }, 'escala_id');
@@ -96,6 +101,7 @@ beforeAll(async () => {
   await criar('DELANO', secao, 40);
   await criar('ECO', pelotao, 50);
   await criar('NOITE', secao, 60);
+  await criar('TERCEIRO', terceira, 5);
 
   // 05/12 (sábado): o Pronto das 8h às 20h com um acúmulo, e o das 20h às 8h (vira a meia-noite)
   aprincipal = await alocar('FULANO', { escala: ordinario, servico: 'Pronto T275', turno: 'Pronto T275|A', data: dia(5), guarnicao: abt, funcao: combatente });
@@ -109,6 +115,8 @@ beforeAll(async () => {
   await inserir(api.banco, 'afastamento', { militar_id: militar.DELANO!.id, tipo_afastamento_id: ferias, inicio: dia(7), fim: dia(9) });
   // 09/12: o Pelotão, abaixo da 1ª SB
   await alocar('ECO', { unidade: pelotao, escala: null, servico: 'Expediente T275', turno: 'Expediente T275|A', data: dia(9) });
+  // 05/12, 8h: a 3ª SB, irmã da 1ª SB, no mesmo dia e na mesma hora do Pronto da 1ª SB
+  await alocar('TERCEIRO', { unidade: terceira, escala: null, servico: 'Expediente 3a T275', turno: 'Expediente 3a T275|A', data: dia(5) });
   // 20/12: o serviço que termina à meia-noite (18h às 00h): o fim sai 24:00
   await alocar('NOITE', { escala: null, servico: 'Meia-noite T275', turno: 'Meia-noite T275|A', data: dia(20) });
   // 10 e 12/12: a permuta autorizada (ALFA e BRAVO trocam os dias), com as duas alocações já trocadas
@@ -222,6 +230,19 @@ describe('6.275: a planilha das alocações do mês', () => {
     // no mesmo dia e hora, a unidade da Grade antes das de baixo, e, no mesmo turno, o mais antigo primeiro
     const dia5 = p.linhas.filter((l) => coluna(l, 'Data') === '05/12/2026' && coluna(l, 'Início') === '08:00');
     expect(dia5.map((l) => coluna(l, 'Nome de guerra'))).toEqual(['FULANO', 'FULANO']);
+  });
+
+  it('entre unidades irmãs, no mesmo dia e na mesma hora, a ordem é a da árvore, pela sigla: a 1ª SB antes da 3ª SB T275, seja qual for o id delas', async () => {
+    const p = await planilha(api.ids.gb, true);
+    const das8h = p.linhas.filter((l) => coluna(l, 'Data') === '05/12/2026' && coluna(l, 'Início') === '08:00');
+    expect(das8h.map((l) => [coluna(l, 'Unidade'), coluna(l, 'Nome de guerra'), coluna(l, 'Vaga')])).toEqual([
+      ['1ª SB', 'FULANO', 'Principal'],
+      ['1ª SB', 'FULANO', 'Acumulada'],
+      ['3ª SB T275', 'TERCEIRO', 'Principal'],
+    ]);
+    // a unidade de baixo, se a de cima também tem serviço na hora, vem depois dela (a mãe antes das filhas)
+    const noDia9 = (await planilha(secao, true)).linhas.filter((l) => coluna(l, 'Data') === '09/12/2026').map((l) => coluna(l, 'Unidade'));
+    expect(noDia9).toEqual(['Pelotão T275']);
   });
 
   it('sem "abaixo", só a unidade escolhida; com "abaixo", também as de baixo, com a coluna Unidade', async () => {
