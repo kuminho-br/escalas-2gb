@@ -106,6 +106,15 @@ export async function parametroEmVigor(c: Consulta, unidadeId: string, chave: st
   return (v ? v.valor : def?.padrao) as ValorParametro;
 }
 
+/** `parametroEmVigor` de várias chaves da mesma unidade numa leitura só (a conferência da permuta lê as 14 chaves dela de uma vez, 6.324). */
+export async function parametrosEmVigor(c: Consulta, unidadeId: string, chaves: string[], mes: string): Promise<Map<string, ValorParametro>> {
+  const { rows } = await c.query<LinhaParam>(`${SELECT_PARAMETROS} and p.chave = any($2::text[])`, [unidadeId, chaves]);
+  return new Map(chaves.map((chave) => {
+    const v = linhaEmVigor(rows.filter((r) => r.chave === chave), mes);
+    return [chave, (v ? v.valor : defDoSistema(chave)?.padrao) as ValorParametro] as const;
+  }));
+}
+
 /** Valor em vigor no mês de cada parâmetro editável. */
 function resolver(linhas: LinhaParam[], mes: string): Parametro[] {
   return DEFINICOES.map((def) => {
