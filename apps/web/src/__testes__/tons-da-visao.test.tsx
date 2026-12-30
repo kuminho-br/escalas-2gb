@@ -81,8 +81,8 @@ describe('o contraste dos tons nos dois temas', () => {
       const t = temas[tema];
       expect(razaoDeContraste(t['--tom-1']!, t['--tom-2']!)).toBeGreaterThan(1.4);
       expect(razaoDeContraste(t['--tom-2']!, t['--tom-3']!)).toBeGreaterThan(1.4);
-      // o tom mais fraco ainda se vê sobre o cartão do dia
-      expect(razaoDeContraste(t['--tom-1']!, SUPERFICIE[tema])).toBeGreaterThan(1.3);
+      // todo tom (e o 0) se vê sobre o cartão do dia, que aparece no vão entre os blocos: sem isso dois blocos vizinhos do mesmo tom viram um só
+      for (const n of ['0', '1', '2', '3']) expect(razaoDeContraste(t[`--tom-${n}`]!, SUPERFICIE[tema]), `tom ${n} sobre o cartão, tema ${tema}`).toBeGreaterThan(1.3);
       // o 0 é de outra família de cor (vermelha), os tons são azuis: o canal vermelho domina no 0 e o azul, nos tons
       const canal = (hex: string, c: 0 | 1 | 2) => parseInt(hex.slice(1 + 2 * c, 3 + 2 * c), 16);
       expect(canal(t['--tom-0-texto']!, 0)).toBeGreaterThan(canal(t['--tom-0-texto']!, 2));

@@ -33,13 +33,16 @@ function Bloco({ data, inicio, fim, n, tom, escolhido, aoEscolher, alto }: Celul
       onClick={aoEscolher}
       style={{ flex: minutosDe(fim) - minutosDe(inicio) }}
       className={cn(
-        '@container relative flex min-w-0 items-center justify-center border-r border-linha font-cond text-sm font-semibold first:rounded-l last:rounded-r last:border-r-0 hover:[filter:brightness(0.92)]',
-        alto ? 'min-h-11' : 'min-h-7',
+        // o vão entre os blocos (o cartão do dia aparece) e o fio de cada um: a divisória tem de se ver entre dois blocos do mesmo tom, senão a barra vira um bloco só
+        '@container relative flex min-w-0 items-center justify-center rounded-sm border border-tinta/25 font-cond font-semibold hover:[filter:brightness(0.92)]',
+        // no computador o bloco é estreito (o 2º GB tem seis por dia): o número é pequeno para caber; no celular a barra é larga e o toque é alto
+        alto ? 'min-h-11 text-sm' : 'min-h-7 text-xs',
         CLASSE_DO_TOM[tom],
         escolhido && 'z-10 outline-2 outline-offset-1 outline-tinta',
       )}
     >
-      <span className="@max-[1.5rem]:hidden">{n}</span>
+      {/* o número cabe quando o bloco tem largura para os algarismos dele: um (de 0 a 9, o 0 inclusive) ou dois */}
+      <span className={n < 10 ? '@max-[0.625rem]:hidden' : '@max-[1rem]:hidden'}>{n}</span>
     </button>
   );
 }
@@ -83,7 +86,7 @@ export function VisaoDoMes({ visao, soPjes, escolhida, aoEscolher, celular }: {
         <div aria-hidden className="sticky top-[calc(var(--faixa)+3.5rem)] z-10 grid gap-1 bg-superficie">
           <div className="grid grid-cols-[3.5rem_1fr] gap-x-2 rounded-md border border-transparent p-1.5">
             <span />
-            <div data-regua-dos-cortes className={cn('relative border border-transparent text-xs text-apagado', duasLinhas ? 'h-8' : 'h-4')}>
+            <div data-regua-dos-cortes className={cn('relative text-xs text-apagado', duasLinhas ? 'h-8' : 'h-4')}>
               {rotulos.map(({ c, i, linha }) => {
                 // as pontas ficam na borda da barra; os do meio, centrados no corte
                 const ultimo = i === cortes.length - 1;
@@ -115,7 +118,7 @@ export function VisaoDoMes({ visao, soPjes, escolhida, aoEscolher, celular }: {
                 {Number(d.data.slice(8))}
                 {celular && <span className="ml-1 text-xs font-normal text-apagado">{SEMANA[diaDaSemana(d.data)]}</span>}
               </span>
-              <div className="flex rounded border border-linha" style={{ touchAction: 'manipulation' }}>
+              <div className="flex gap-0.5" style={{ touchAction: 'manipulation' }}>
                 {visao.faixas.map((f, i) => {
                   const n = numeros[i] ?? 0;
                   return <Bloco key={`${f.inicio}-${f.fim}`} data={d.data} inicio={f.inicio} fim={f.fim} n={n} tom={tomDe(n, max)} escolhido={ehEscolhida(d.data, f)} aoEscolher={() => aoEscolher({ data: d.data, ...f })} alto={celular} />;

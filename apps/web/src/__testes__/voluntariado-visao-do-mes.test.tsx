@@ -218,6 +218,30 @@ describe('a Visão do mês: o calendário', () => {
     expect(document.body.textContent).not.toMatch(/NaN|Infinity/);
   });
 
+  it('o limite do número dentro do bloco segue os algarismos dele: o 0 e os números de 1 algarismo aparecem em blocos mais estreitos que os de 2', async () => {
+    api({ mes: MES, faixas: VISAO9.faixas, dias: [{ data: '2026-12-01', livres: [0, 12, 5], livresPjes: [0, 0, 0] }] });
+    abrir(`/voluntariado/visao-do-mes?mes=${MES}`);
+    // o 0 (alerta) é o que se procura: precisa de largura para um algarismo só, como todo número de 1 a 9
+    const zero = await celula('01/12', '0h às 8h', '0 livres');
+    expect(within(zero).getByText('0')).toHaveClass('@max-[0.625rem]:hidden');
+    expect(within(await celula('01/12', '20h às 24h', '5 livres')).getByText('5')).toHaveClass('@max-[0.625rem]:hidden');
+    // dois algarismos pedem o dobro
+    const dezena = within(await celula('01/12', '8h às 20h', '12 livres')).getByText('12');
+    expect(dezena).toHaveClass('@max-[1rem]:hidden');
+    expect(dezena).not.toHaveClass('@max-[0.625rem]:hidden');
+  });
+
+  it('os blocos da barra se separam por um vão e um fio: a divisória não pode sumir entre dois blocos do mesmo tom (a barra viraria um bloco só)', async () => {
+    api();
+    abrir(`/voluntariado/visao-do-mes?mes=${MES}`);
+    const bloco = await celula('01/12', '8h às 20h', '3 livres');
+    expect(bloco.parentElement).toHaveClass('flex', 'gap-0.5');
+    // cada bloco leva o próprio fio, de uma cor que se vê sobre todos os tons (e não a linha clara de antes, que some no tom 1)
+    expect(bloco).toHaveClass('border', 'border-tinta/25');
+    expect(bloco).not.toHaveClass('border-linha');
+    expect(bloco.parentElement).not.toHaveClass('border');
+  });
+
   it('o bloco estreito (1 hora de um dia de 24): sem o número dentro quando não cabe, mas com a dica, o nome e o toque que abre a lista', async () => {
     const f = api({ mes: MES, faixas: [{ inicio: '00:00', fim: '07:00' }, { inicio: '07:00', fim: '08:00' }, { inicio: '08:00', fim: '24:00' }], dias: [{ data: '2026-12-01', livres: [2, 1, 4], livresPjes: [0, 0, 0] }] });
     abrir(`/voluntariado/visao-do-mes?mes=${MES}`);
@@ -226,7 +250,7 @@ describe('a Visão do mês: o calendário', () => {
     expect(Number.parseFloat(estreito.style.flex)).toBe(60);
     // o número só aparece quando o bloco tem largura para dois algarismos (consulta de contêiner: o próprio bloco é o contêiner)
     expect(estreito).toHaveClass('@container');
-    expect(within(estreito).getByText('1')).toHaveClass('@max-[1.5rem]:hidden');
+    expect(within(estreito).getByText('1')).toHaveClass('@max-[0.625rem]:hidden');
     await userEvent.click(estreito);
     expect(await screen.findByText('Livres em 01/12, 7h às 8h')).toBeInTheDocument();
     const [pedido] = pedidos(f, `/api/unidades/u-1sb/voluntariado/${MES}/visao/livres`);
