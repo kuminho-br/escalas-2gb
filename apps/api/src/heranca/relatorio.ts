@@ -34,6 +34,7 @@ export const TABELA: Record<string, string> = {
   guarnicao_baixa: 'baixas da guarnição', guarnicao_funcao_ese: 'funções da guarnição no ESE', guarnicao_ese: 'blocos do ESE da guarnição', guarnicao_ese_funcao: 'funções dos blocos do ESE', ocorrencia_empenho: 'empenhos em ocorrências', oficiais_memorial: 'memorial dos oficiais',
   servico_do_papel: 'o serviço de cada papel',
   oficiais_externo: 'oficiais de outras unidades',
+  escala_desligada: 'escalas desligadas na unidade', equipe_desligada: 'equipes desligadas na unidade',
 };
 export const nomeDaTabela = (t: string) => TABELA[t] ?? t.replace(/_/g, ' ');
 
