@@ -1,6 +1,6 @@
 import { queryOptions, type Query, type QueryClient } from '@tanstack/react-query';
 import type { AgrupamentoDaGrade, GradeDoMes, LinhaDaGrade, LinhasDaGrade, PainelDoDia } from 'contratos';
-import { pedir } from './cliente';
+import { baixarArquivo, pedir } from './cliente';
 
 /** A grade do mês: todo o efetivo da seção, em grupos. `deBaixo` (6.111): com as unidades de baixo, agrupadas por unidade ou por equipe. As gravações de escala trocam só as linhas de quem mudou (`atualizarAGrade`, 6.251). */
 export const consultaGrade = (unidadeId: string, mes: string, deBaixo: AgrupamentoDaGrade | null = null) =>
@@ -21,6 +21,13 @@ export const consultaPainelDoDia = (unidadeId: string, mes: string, militarId: s
     queryKey: ['grade', 'dia', unidadeId, militarId, data, daGrade ?? null],
     queryFn: () => pedir<PainelDoDia>('GET', `/api/unidades/${unidadeId}/grade/${mes}/militares/${militarId}/dias/${data}${daGrade ? `?daGrade=${daGrade}` : ''}`),
   });
+
+/** O nome do arquivo da planilha das alocações: `alocacoes-<sigla>-<aaaa-mm>.xlsx`, com a sigla sem acento, espaço nem barra ("1ª SB" vira "1aSB"), como a API a nomeia. */
+export const nomeDaPlanilhaDaGrade = (sigla: string, mes: string) => `alocacoes-${sigla.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]/g, '')}-${mes}.xlsx`;
+
+/** 6.275: baixa a planilha das alocações do mês da unidade (backup); `abaixo` leva também as unidades de baixo ("Unidades subordinadas"). */
+export const baixarPlanilhaDaGrade = (unidadeId: string, sigla: string, mes: string, abaixo: boolean) =>
+  baixarArquivo(`/api/unidades/${unidadeId}/grade/${mes}/exportar`, { abaixo }, nomeDaPlanilhaDaGrade(sigla, mes));
 
 /** Quem não está no mês da Grade, pelo nome de guerra ou pela matrícula (6.95): as linhas vêm só para ler. */
 export const consultaBuscaNaGrade = (unidadeId: string, mes: string, texto: string) =>
