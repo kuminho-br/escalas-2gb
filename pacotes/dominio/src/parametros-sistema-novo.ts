@@ -60,7 +60,7 @@ export const PARAM_SISTEMA_NOVO: DefParametro[] = [
   },
   {
     chave: 'PERMUTA_RELEVAR_JORNADA', grupo: 'Permutas', rotulo: 'Permitir que assuma quem não é da jornada que tira o serviço?', tipo: 'simnao', padrao: false,
-    descricao: 'Desligado, só assume o serviço quem é da jornada que o tira (o Adm não tira Pronto, por exemplo). Ligado, qualquer militar pode assumir e o gestor recebe um aviso.',
+    descricao: 'Desligado, só assume o serviço quem é da jornada que o tira (o ADM não tira Pronto, por exemplo). Ligado, qualquer militar pode assumir e o gestor recebe um aviso.',
   },
   {
     chave: 'PERMUTA_PEDIDO_SERVICO_PASSADO', grupo: 'Permutas', rotulo: 'Permitir que o militar peça permuta de serviço que já passou?', tipo: 'simnao', padrao: false,
