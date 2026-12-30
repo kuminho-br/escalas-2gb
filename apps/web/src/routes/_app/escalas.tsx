@@ -4,7 +4,7 @@ import type { LinhaEscala } from 'contratos';
 import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { mensagemDe } from '@/api/cliente';
-import { atualizarEscalas, consultaEscalas, criarEscala } from '@/api/escalas';
+import { atualizarEscalas, consultaEscalasComDesligadas, criarEscala } from '@/api/escalas';
 import { atualizarGuarnicoes } from '@/api/guarnicoes';
 import { atualizarServicos } from '@/api/servicos';
 import { useTravadoPor } from '@/api/travas';
@@ -17,6 +17,7 @@ import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
+import { desligadaAgora, marcaDoDesligamento, voltaAValer } from '@/lib/desligamento-da-escala';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Espera } from '@/componentes/resposta/Espera';
@@ -64,9 +65,10 @@ function Escalas() {
 }
 
 function ListaDeEscalas({ unidadeId, escolhida }: { unidadeId: string; escolhida?: string }) {
-  const escalas = useQuery(consultaEscalas(unidadeId));
+  // 6.322: a lista traz também as herdadas que a unidade desligou; elas ficam com as desativadas
+  const escalas = useQuery(consultaEscalasComDesligadas(unidadeId));
   const [desativadas, setDesativadas] = useState(false);
-  const visiveis = escalas.data?.filter((e) => e.ativa || desativadas) ?? [];
+  const visiveis = escalas.data?.filter((e) => (e.ativa && !desligadaAgora(e.desligada)) || desativadas) ?? [];
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {escalas.isPending && <Espera className="p-4" />}
@@ -90,20 +92,23 @@ function ListaDeEscalas({ unidadeId, escolhida }: { unidadeId: string; escolhida
 }
 
 function ItemEscala({ e, escolhida }: { e: LinhaEscala; escolhida: boolean }) {
+  const fora = !e.ativa || desligadaAgora(e.desligada);
   return (
     <li>
       <Link
         to="/escalas/$id"
         params={{ id: e.id }}
-        className={cn('grid gap-0.5 rounded-lg px-3 py-2 hover:bg-accent', escolhida && classeItemEscolhido, !e.ativa && 'opacity-70')}
+        className={cn('grid gap-0.5 rounded-lg px-3 py-2 hover:bg-accent', escolhida && classeItemEscolhido, fora && 'opacity-70')}
         aria-current={escolhida ? 'page' : undefined}
       >
         <span className="flex items-center gap-2">
           <span className="font-cond text-base font-semibold">{e.nome}</span>
           <MarcasDoCadastro item={e} />
-          {!e.ativa && <span className="ml-auto rounded border border-linha px-1.5 text-xs">desativada</span>}
+          {e.desligada && <span className="ml-auto rounded bg-pendencia-fundo px-1.5 text-apoio text-pendencia">{marcaDoDesligamento(e.desligada)}</span>}
+          {!e.ativa && !e.desligada && <span className="ml-auto rounded border border-linha px-1.5 text-xs">desativada</span>}
         </span>
         <span className="text-xs text-apagado">{e.servicos.length ? e.servicos.join(', ') : 'sem serviços'}</span>
+        {e.desligada && voltaAValer(e.desligada) && <span className="text-xs text-pendencia">{voltaAValer(e.desligada)}</span>}
       </Link>
     </li>
   );

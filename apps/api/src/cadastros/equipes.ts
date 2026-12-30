@@ -280,21 +280,26 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     if (!e.herdada) return c.json({ erro: 'Esta equipe é desta unidade: desative-a em vez de desligar.' }, 400);
     if (corpo.dados.aPartirDe < atual) return c.json({ erro: `Só dá para mudar a partir de ${mesPorExtenso(atual)}.` }, 409);
     const dia1 = mesParaData(corpo.dados.aPartirDe);
-    const resposta = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-      const aberta = (await tx.query<{ id: string; desde: string }>("select id, to_char(desde, 'YYYY-MM-DD') as desde from equipe_desligada where equipe_id = $1 and unidade_id = $2 and ate is null", [id, u])).rows[0];
-      if (ligar) {
-        if (!aberta) return 'Esta equipe não está desligada nesta unidade.';
-        // outra equipe ligada pode ter ficado com a posição dela: religar poria duas na mesma posição do ciclo
-        if (e.posicaoCiclo !== null && (await posicoesOcupadas(tx, u, id)).has(e.posicaoCiclo)) return `Outra equipe já ocupa a posição ${e.posicaoCiclo} do ciclo.`;
-        if (dia1 <= aberta.desde) await tx.query('delete from equipe_desligada where id = $1', [aberta.id]);
-        else await tx.query('update equipe_desligada set ate = $2 where id = $1', [aberta.id, dia1]);
-      } else {
-        if (aberta) return 'Esta equipe já está desligada nesta unidade.';
-        await tx.query('insert into equipe_desligada (equipe_id, unidade_id, desde) values ($1, $2, $3)', [id, u, dia1]);
-      }
-      return equipeVista(tx, u, id);
-    });
-    return typeof resposta === 'string' ? c.json({ erro: resposta }, 409) : c.json(resposta);
+    try {
+      const resposta = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        const aberta = (await tx.query<{ id: string; desde: string }>("select id, to_char(desde, 'YYYY-MM-DD') as desde from equipe_desligada where equipe_id = $1 and unidade_id = $2 and ate is null", [id, u])).rows[0];
+        if (ligar) {
+          if (!aberta) return 'Esta equipe não está desligada nesta unidade.';
+          // outra equipe ligada pode ter ficado com a posição dela: religar poria duas na mesma posição do ciclo
+          if (e.posicaoCiclo !== null && (await posicoesOcupadas(tx, u, id)).has(e.posicaoCiclo)) return `Outra equipe já ocupa a posição ${e.posicaoCiclo} do ciclo.`;
+          if (dia1 <= aberta.desde) await tx.query('delete from equipe_desligada where id = $1', [aberta.id]);
+          else await tx.query('update equipe_desligada set ate = $2 where id = $1', [aberta.id, dia1]);
+        } else {
+          if (aberta) return 'Esta equipe já está desligada nesta unidade.';
+          await tx.query('insert into equipe_desligada (equipe_id, unidade_id, desde) values ($1, $2, $3)', [id, u, dia1]);
+        }
+        return equipeVista(tx, u, id);
+      });
+      return typeof resposta === 'string' ? c.json({ erro: resposta }, 409) : c.json(resposta);
+    } catch (falha) {
+      // duas pessoas desligando ao mesmo tempo: o índice único do desligamento aberto barra a segunda (23505), e isso é "já está desligada", e não um erro do servidor
+      return respostaDoErroDoBanco(c, falha, ligar ? {} : { '23505': 'Esta equipe já está desligada nesta unidade.' });
+    }
   }
   r.post('/unidades/:u/equipes/:equipeId/desligar', (c) => mudarLigamento(c, false));
   r.post('/unidades/:u/equipes/:equipeId/religar', (c) => mudarLigamento(c, true));

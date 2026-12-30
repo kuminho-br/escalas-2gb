@@ -17,7 +17,7 @@ export const ASSUNTO_DO_HERDAVEL: Record<Herdavel, 'servicos' | 'guarnicoes' | '
  * `nivel`: o nível da dona na árvore (maior = mais próxima da unidade consultada). `herdadoDe`: a sigla da dona quando ela não é a unidade consultada; `null` no item próprio. 6.98.6: `adaptaId`, a
  * origem de quem é adaptação; `apto`, ativo e em vigor no mês consultado; `travadoPor`, a sigla da unidade cuja trava alcança o item de cima para quem consulta (no próprio, sempre `null`).
  */
-export type Candidato = { id: string; nome: string; ativo: boolean; nivel: number; herdadoDe: string | null; adaptaId: string | null; apto: boolean; travadoPor: string | null; /** o nível da unidade que travou o tema, quando a trava que alcança o item não é dele (nulo ou ausente: trava do item, ou nenhuma) */ nivelDaTravaDoTema?: number | null };
+export type Candidato = { id: string; nome: string; ativo: boolean; nivel: number; herdadoDe: string | null; adaptaId: string | null; apto: boolean; travadoPor: string | null; /** o nível da unidade que travou o tema, quando a trava que alcança o item não é dele (nulo ou ausente: trava do item, ou nenhuma) */ nivelDaTravaDoTema?: number | null; /** 6.322: a escala herdada que a unidade (ou uma de cima dela) desligou no mês consultado; sempre falso nos outros cadastros */ desligada?: boolean };
 
 /** Os grupos que se encobrem: os itens ligados pelo elo (a adaptação e a sua origem, mesmo com outro nome). O item sem ligação é um grupo só dele. */
 function agrupar<T extends Candidato>(itens: T[]): T[][] {
@@ -43,6 +43,9 @@ function agrupar<T extends Candidato>(itens: T[]): T[][] {
   return [...grupos.values()];
 }
 
+/** 6.322: o grupo tem uma escala herdada que a unidade (ou uma de cima dela) desligou no mês. */
+const temDesligada = <T extends Candidato>(grupo: T[]): boolean => grupo.some((i) => i.desligada === true && i.herdadoDe !== null);
+
 /**
  * O travado que vence no grupo. Com trava do próprio item, o travado mais alto. Só com trava de tema, o que a unidade que travou enxerga: o apto mais próximo dela, ela ou acima (a trava do 2º GB
  * não troca o item do 2º GB pelo de mais acima).
@@ -63,7 +66,8 @@ export function encobrir<T extends Candidato>(itens: T[]): (T & { guardadoPor: s
   const ficam = new Map<T, string | null>();
   for (const grupo of agrupar(itens)) {
     const travado = travadoQueVence(grupo);
-    const vencedor = travado ?? [...grupo].sort((a, b) => b.nivel - a.nivel).find((i) => i.apto);
+    // 6.322: a escala herdada desligada na unidade desliga o grupo todo: nenhuma outra de cima (a origem de uma adaptação, ou a adaptação de uma origem) toma o lugar dela; a trava de cima segue guardando as próprias
+    const vencedor = temDesligada(grupo) ? undefined : (travado ?? [...grupo].sort((a, b) => b.nivel - a.nivel).find((i) => i.apto));
     for (const i of grupo) if (i.herdadoDe === null) ficam.set(i, travado?.travadoPor ?? null);
     if (vencedor && vencedor.herdadoDe !== null) ficam.set(vencedor, null);
   }
@@ -79,13 +83,24 @@ const ATIVO: Record<Herdavel, string> = {
 };
 
 /**
+ * 6.322: a escala desligada na unidade consultada (`alvo`) ou numa acima dela, em vigor no mês ($2): `escala_desligada` vale para quem desligou e para as de baixo. Só a escala se desliga; os outros
+ * cadastros nunca estão desligados.
+ */
+const DESLIGADA: Record<Herdavel, string> = {
+  servico: 'false',
+  guarnicao: 'false',
+  escala: `exists (select 1 from escala_desligada d join unidade du on du.id = d.unidade_id where d.escala_id = x.id and du.caminho @> alvo.caminho and d.desde <= $2::date and (d.ate is null or d.ate > $2::date))`,
+};
+
+/**
  * Os itens da unidade e das unidades acima dela, no mês ('aaaa-mm'; o padrão é o de hoje), que diz o que está em vigor e o que a trava alcança. `junto` traz outras colunas na mesma consulta (o item
  * é `x`); com uma junção que repete o item (uma linha por turno), use `left join`, para o item sem linhas continuar entrando no encobrimento.
  */
 export async function candidatos<E = unknown>(c: Consulta, tipo: Herdavel, unidadeId: string, mes?: string, junto?: { colunas: string; juncao?: string; ordem?: string }): Promise<(Candidato & E)[]> {
   const { rows } = await c.query<Candidato & E>(
     `select x.id, x.nome, ${ATIVO[tipo]} as ativo, nlevel(un.caminho) as nivel, case when un.id = alvo.id then null else un.sigla end as "herdadoDe", x.adapta_id as "adaptaId",
-            (${ATIVO[tipo]} and (x.adapta_id is null or (x.adaptacao_desde <= $2::date and (x.adaptacao_ate is null or x.adaptacao_ate >= $2::date) and not adaptacao_cede('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, x.adapta_id, x.unidade_id, $2::date)))) as apto,
+            (${ATIVO[tipo]} and not ${DESLIGADA[tipo]} and (x.adapta_id is null or (x.adaptacao_desde <= $2::date and (x.adaptacao_ate is null or x.adaptacao_ate >= $2::date) and not adaptacao_cede('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, x.adapta_id, x.unidade_id, $2::date)))) as apto,
+            ${DESLIGADA[tipo]} as desligada,
             case when un.id = alvo.id then null else trava_que_suspende('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, alvo.id, $2::date) end as "travadoPor",
             case when un.id = alvo.id then null else nivel_da_trava_so_do_tema('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, alvo.id, $2::date) end as "nivelDaTravaDoTema"${junto ? `, ${junto.colunas}` : ''}
        from ${tipo} x join unidade un on un.id = x.unidade_id join unidade alvo on alvo.id = $1 ${junto?.juncao ?? ''} where un.caminho @> alvo.caminho${junto?.ordem ? ` order by ${junto.ordem}` : ''}`,
@@ -106,7 +121,8 @@ export function paraLeitura<T extends Candidato>(linhas: T[]): T[] {
   for (const grupo of agrupar(unicos)) {
     const aVista = grupo.flatMap((i) => visiveis.get(i.id) ?? []);
     const bons = aVista.filter((i) => i.apto && i.guardadoPor === null);
-    for (const i of bons.length ? bons : aVista) lidos.add(i.id);
+    // 6.322: com a escala desligada no grupo, não vale o "todos os visíveis": a adaptação encerrada ou guardada não toma o lugar do que a unidade desligou
+    for (const i of bons.length || temDesligada(grupo) ? bons : aVista) lidos.add(i.id);
   }
   return linhas.filter((l) => lidos.has(l.id));
 }
