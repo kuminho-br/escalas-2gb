@@ -56,15 +56,15 @@ describe('faixasDosTons: as faixas da legenda, só as que têm número', () => {
 
 describe('o contraste dos tons nos dois temas', () => {
   const css = readFileSync(join(process.cwd(), 'src', 'estilo.css'), 'utf8').replace(/\r\n/g, '\n');
-  /** O que o bloco `abre` (um seletor) declara como `--tom-*`. */
+  /** O que o bloco `abre` (um seletor) declara como `--color-tom-*`: o claro está no `@theme`, e o escuro, no bloco escuro de tela (o único, dentro do `@media screen`). */
   const tons = (abre: string): Record<string, string> => {
     const i = css.indexOf(abre);
     expect(i, `o bloco ${abre} existe`).toBeGreaterThanOrEqual(0);
     const corpo = css.slice(css.indexOf('{', i) + 1, css.indexOf('}', i));
-    return Object.fromEntries([...corpo.matchAll(/(--tom-[\w-]+):\s*(#[0-9A-Fa-f]{6})\s*;/g)].map((m) => [m[1]!, m[2]!]));
+    return Object.fromEntries([...corpo.matchAll(/--color-(tom-[\w-]+):\s*(#[0-9A-Fa-f]{6})\s*;/g)].map((m) => [`--${m[1]}`, m[2]!]));
   };
   const SUPERFICIE = { claro: '#FFFFFF', escuro: '#161C22' };
-  const temas = { claro: tons('/* 6.323: os tons'), escuro: tons("/* 6.323 (tema escuro)") };
+  const temas = { claro: tons('@theme {'), escuro: tons(":root[data-tema='escuro'] {") };
 
   for (const tema of ['claro', 'escuro'] as const) {
     it(`tema ${tema}: o número de cada tom (e do 0) lê-se com pelo menos 4,5:1`, () => {

@@ -26,12 +26,12 @@ export function faixasDosTons(max: number): { tom: 1 | 2 | 3; texto: string }[] 
 }
 
 /**
- * O fundo e a cor do número de cada tom, das variáveis `--tom-*` de `estilo.css` (os dois temas, com o contraste do número conferido em `tons-da-visao.test.tsx`). As classes ficam escritas por
+ * O fundo e a cor do número de cada tom, dos tokens `--color-tom-*` de `estilo.css` (os dois temas, com o contraste do número conferido em `tons-da-visao.test.tsx`). As classes ficam escritas por
  * inteiro para o Tailwind as encontrar.
  */
 export const CLASSE_DO_TOM: Record<Tom, string> = {
-  0: 'bg-[var(--tom-0)] text-[var(--tom-0-texto)]',
-  1: 'bg-[var(--tom-1)] text-[var(--tom-1-texto)]',
-  2: 'bg-[var(--tom-2)] text-[var(--tom-2-texto)]',
-  3: 'bg-[var(--tom-3)] text-[var(--tom-3-texto)]',
+  0: 'bg-tom-0 text-tom-0-texto',
+  1: 'bg-tom-1 text-tom-1-texto',
+  2: 'bg-tom-2 text-tom-2-texto',
+  3: 'bg-tom-3 text-tom-3-texto',
 };
