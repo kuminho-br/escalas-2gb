@@ -6,7 +6,7 @@ import { atualizarEscalas, consultaEscalasComDesligadas, desligarEscala, religar
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
-import { marcaDoDesligamento } from '@/lib/desligamento-da-escala';
+import { marcaDoDesligamento, voltaAValer } from '@/lib/desligamento-da-escala';
 import { mesAtual } from '@/lib/meses';
 
 /**
@@ -50,6 +50,7 @@ export function DesligarNaUnidade({ escala, unidadeId, podeMudar }: { escala: Es
   return (
     <div className="grid justify-items-end gap-1.5">
       {desligamento && <p className="rounded bg-pendencia-fundo px-1.5 text-apoio text-pendencia">{marcaDoDesligamento(desligamento)}</p>}
+      {desligamento && voltaAValer(desligamento) && <p className="text-apoio text-apagado">{voltaAValer(desligamento)}</p>}
       {mexe && !acao && (
         desligamento
           ? <Button type="button" size="sm" variant="discreto" onClick={() => abrir('religar')}>Religar</Button>

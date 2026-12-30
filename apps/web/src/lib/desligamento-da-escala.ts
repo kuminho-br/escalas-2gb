@@ -12,6 +12,9 @@ export function mesDaMarca(mes: string): string {
 /** O desligamento já vale neste mês? O que começa depois deixa a escala na lista ativa, com a marca "Desliga…". */
 export const desligadaAgora = (d: DesligamentoDaEscala | undefined, agora: string = mesAtual()): boolean => d !== undefined && d.desde <= agora;
 
+/** O religar já marcado para depois: "Volta a valer em fev/2027" (nada quando o desligamento está aberto). */
+export const voltaAValer = (d: DesligamentoDaEscala): string | null => (d.ate ? `Volta a valer em ${mesDaMarca(d.ate)}` : null);
+
 /**
  * A marca do desligamento: "Desligada aqui desde dez/2026", "Desligada pelo 2º GB desde dez/2026" (a de cima desligou) e, no que ainda vai começar, "Desliga aqui a partir de jan/2027"
  * ("Desliga pelo 2º GB a partir de jan/2027").

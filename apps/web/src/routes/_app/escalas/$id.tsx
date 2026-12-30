@@ -5,7 +5,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { DiasDoc, Distribuicao, MilitaresDoc, type Escala } from 'contratos';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
-import { ehGestorOuAdministrador } from '@/api/eu';
+import { ehGestorNaUnidade } from '@/api/eu';
 import { atualizarEscalas, consultaEscala, editarEscala, mudarSituacaoEscala } from '@/api/escalas';
 import { AcoesDoBloco, ProvedorDePendencias, usePendencia, useTrava, useSincronizar } from '@/componentes/AlteracoesPendentes';
 import { Matriz } from '@/componentes/escalas/Matriz';
@@ -41,7 +41,7 @@ function Ficha() {
             <Link to="/escalas/$id/ordem" params={{ id: e.id }} className="text-sm font-medium text-vinho-texto underline underline-offset-2">Ordem de escalação</Link>
             {!travado && !e.herdadoDe && <Situacao key={`s-${e.id}`} e={e} />}
             {/* 6.322: a trava de cima não impede desligar: só esconde na unidade o que ela não usa */}
-            <DesligarNaUnidade key={`d-${e.id}`} escala={e} unidadeId={eu.unidade.id} podeMudar={ehGestorOuAdministrador(eu)} />
+            <DesligarNaUnidade key={`d-${e.id}`} escala={e} unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu)} />
             <div className="flex flex-wrap items-center justify-end gap-2"><AcoesDoItem tipo="escalas" id={e.id} nome={e.nome} ficha={e} herdadoDe={e.herdadoDe} /></div>
           </div>
         }>

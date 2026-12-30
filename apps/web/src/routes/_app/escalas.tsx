@@ -17,7 +17,7 @@ import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
-import { desligadaAgora, marcaDoDesligamento } from '@/lib/desligamento-da-escala';
+import { desligadaAgora, marcaDoDesligamento, voltaAValer } from '@/lib/desligamento-da-escala';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Espera } from '@/componentes/resposta/Espera';
@@ -108,6 +108,7 @@ function ItemEscala({ e, escolhida }: { e: LinhaEscala; escolhida: boolean }) {
           {!e.ativa && !e.desligada && <span className="ml-auto rounded border border-linha px-1.5 text-xs">desativada</span>}
         </span>
         <span className="text-xs text-apagado">{e.servicos.length ? e.servicos.join(', ') : 'sem serviços'}</span>
+        {e.desligada && voltaAValer(e.desligada) && <span className="text-xs text-pendencia">{voltaAValer(e.desligada)}</span>}
       </Link>
     </li>
   );

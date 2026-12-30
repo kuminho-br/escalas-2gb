@@ -347,6 +347,17 @@ describe('excluir', () => {
     for (const id of [militar, escala, nivel]) expect(await existe(id)).toBe(true);
   });
 
+  it('6.322: a unidade que desligou uma escala herdada ou uma equipe do Pronto herdada tem histórico, e a recusa diz isso em palavras, e não o nome da tabela', async () => {
+    const id = await nova('EXC-DL', da);
+    const escala = (await api.banco.query<{ id: string }>('select id from escala limit 1')).rows[0]!.id;
+    const equipe = (await api.banco.query<{ id: string }>("select id from equipe where tipo = 'pronto' limit 1")).rows[0]!.id;
+    await inserir(api.banco, 'escala_desligada', { escala_id: escala, unidade_id: id, desde: '2026-12-01' });
+    expect((await (await excluir(id)).json()).erro).toBe('Esta unidade tem histórico (1 escala desligada na unidade). Extinga em vez de excluir.');
+    await inserir(api.banco, 'equipe_desligada', { equipe_id: equipe, unidade_id: id, desde: '2026-12-01' });
+    expect((await (await excluir(id)).json()).erro).toBe('Esta unidade tem histórico (1 equipe desligada na unidade, 1 escala desligada na unidade). Extinga em vez de excluir.');
+    expect(await existe(id)).toBe(true);
+  });
+
   it('6.195: a evidência vencida não é histórico: só as vigentes (até hoje) prendem a unidade, e as vencidas saem com ela', async () => {
     const id = await nova('EXC-EV', da);
     const evidencia = (modulo: string, ate: string) => inserir(api.banco, 'modulo_em_evidencia', { unidade_id: id, modulo, ate });

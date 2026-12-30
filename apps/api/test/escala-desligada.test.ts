@@ -96,7 +96,7 @@ describe('6.322: a escala herdada se desliga só na unidade', () => {
     expect((await gestorSb.pedir('POST', url(api.ids.secao, ordCbmpe, 'desligar'), { aPartirDe: MES })).status).toBe(200);
     expect(ids(await lista(api.ids.secao, `?mes=${MES}`))).not.toContain(ordCbmpe);
     const daSb = (await lista(api.ids.secao, `?mes=${MES}&comDesligadas=1`)).find((e) => e.id === ordCbmpe);
-    expect(daSb).toMatchObject({ herdadoDe: 'CBMPE', desligada: { desde: MES, por: null } });
+    expect(daSb).toMatchObject({ herdadoDe: 'CBMPE', desligada: { desde: MES, por: null, ate: null } });
     // o 2º GB desliga a mesma escala: na 1ª SB e no Pelotão ela vem com "2º GB"
     await api.banco.query('delete from escala_desligada');
     expect((await api.pedir('admin', 'POST', url(api.ids.gb, ordCbmpe, 'desligar'), { aPartirDe: MES })).status).toBe(200);
@@ -126,7 +126,7 @@ describe('6.322: a escala herdada se desliga só na unidade', () => {
     expect(ids(await listaDeEscalas(api.banco, api.ids.secao, '2027-01'))).not.toContain(ordCbmpe);
     expect(ids(await listaDeEscalas(api.banco, api.ids.secao, '2027-02'))).toContain(ordCbmpe);
     // no intervalo ainda desligada, a lista a traz com o campo; religar de novo, agora no mês corrente, adianta a volta
-    expect((await lista(api.ids.secao, `?mes=${MES}&comDesligadas=1`)).find((e) => e.id === ordCbmpe)).toMatchObject({ desligada: { desde: MES, por: null } });
+    expect((await lista(api.ids.secao, `?mes=${MES}&comDesligadas=1`)).find((e) => e.id === ordCbmpe)).toEqual(expect.objectContaining({ desligada: { desde: MES, por: null, ate: '2027-02' } }));
     expect((await gestorSb.pedir('POST', url(api.ids.secao, ordCbmpe, 'religar'), { aPartirDe: '2027-01' })).status).toBe(200);
     expect(await doRegistro(ordCbmpe, api.ids.secao)).toMatchObject([{ desde: '2026-12-01', ate: '2027-01-01' }]);
     // desligar de novo é possível: o anterior já fechou

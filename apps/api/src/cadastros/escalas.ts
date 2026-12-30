@@ -258,18 +258,19 @@ export async function listaDeEscalas(c: Consulta, u: string, mes?: string, opcoe
 
 /**
  * 6.322: o desligamento de cada escala herdada para a unidade `u` (a que ela mesma fez ou a de uma acima), o que vale no mês da lista (`mes`; o padrão é o de hoje) ou, sem ele, o que ainda vai começar.
- * `por` é a sigla de quem desligou quando é uma unidade de cima, e nulo quando foi `u`; com mais de um, vale o da unidade mais alta (é ele que `u` não desfaz).
+ * `por` é a sigla de quem desligou quando é uma unidade de cima, e nulo quando foi `u`; com mais de um, vale o da unidade mais alta (é ele que `u` não desfaz). `ate` é o mês em que a escala volta
+ * a valer, quando o religar foi marcado para depois (nulo no desligamento aberto).
  */
 async function desligamentosDaUnidade(c: Consulta, u: string, escalaIds: string[], mes?: string): Promise<Map<string, DesligamentoDaEscala>> {
   if (!escalaIds.length) return new Map();
-  const { rows } = await c.query<{ escala_id: string; desde: string; por: string | null }>(
-    `select distinct on (d.escala_id) d.escala_id, to_char(d.desde, 'YYYY-MM') as desde, case when du.id = alvo.id then null else du.sigla end as por
+  const { rows } = await c.query<{ escala_id: string; desde: string; por: string | null; ate: string | null }>(
+    `select distinct on (d.escala_id) d.escala_id, to_char(d.desde, 'YYYY-MM') as desde, case when du.id = alvo.id then null else du.sigla end as por, to_char(d.ate, 'YYYY-MM') as ate
        from escala_desligada d join unidade du on du.id = d.unidade_id join unidade alvo on alvo.id = $2
       where d.escala_id = any($1::uuid[]) and du.caminho @> alvo.caminho and (d.ate is null or d.ate > $3::date)
       order by d.escala_id, (d.desde <= $3::date) desc, nlevel(du.caminho), d.desde`,
     [escalaIds, u, mesParaData(mes ?? hojeRecife().slice(0, 7))],
   );
-  return new Map(rows.map((r) => [r.escala_id, { desde: r.desde, por: r.por }]));
+  return new Map(rows.map((r) => [r.escala_id, { desde: r.desde, por: r.por, ate: r.ate }]));
 }
 
 export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
@@ -448,21 +449,26 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     if (e.herdadoDe === null || e.herdadoDe === undefined) return c.json({ erro: 'Esta escala é desta unidade: desative-a em vez de desligar.' }, 400);
     if (corpo.dados.aPartirDe < atual) return c.json({ erro: `Só dá para mudar a partir de ${mesPorExtenso(atual)}.` }, 409);
     const dia1 = mesParaData(corpo.dados.aPartirDe);
-    const resposta = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-      const abertas = (await tx.query<{ id: string; desde: string }>("select id, to_char(desde, 'YYYY-MM-DD') as desde from escala_desligada where escala_id = $1 and unidade_id = $2 and (ate is null or ate > $3::date)", [id, u, dia1])).rows;
-      if (ligar) {
-        if (!abertas.length) return 'Esta escala não está desligada nesta unidade.';
-        for (const a of abertas) {
-          if (dia1 <= a.desde) await tx.query('delete from escala_desligada where id = $1', [a.id]);
-          else await tx.query('update escala_desligada set ate = $2 where id = $1', [a.id, dia1]);
+    try {
+      const resposta = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        const abertas = (await tx.query<{ id: string; desde: string }>("select id, to_char(desde, 'YYYY-MM-DD') as desde from escala_desligada where escala_id = $1 and unidade_id = $2 and (ate is null or ate > $3::date)", [id, u, dia1])).rows;
+        if (ligar) {
+          if (!abertas.length) return 'Esta escala não está desligada nesta unidade.';
+          for (const a of abertas) {
+            if (dia1 <= a.desde) await tx.query('delete from escala_desligada where id = $1', [a.id]);
+            else await tx.query('update escala_desligada set ate = $2 where id = $1', [a.id, dia1]);
+          }
+        } else {
+          if (abertas.length) return 'Esta escala já está desligada nesta unidade.';
+          await tx.query('insert into escala_desligada (escala_id, unidade_id, desde, desligada_por) values ($1, $2, $3, $4)', [id, u, dia1, c.get('usuarioId')]);
         }
-      } else {
-        if (abertas.length) return 'Esta escala já está desligada nesta unidade.';
-        await tx.query('insert into escala_desligada (escala_id, unidade_id, desde, desligada_por) values ($1, $2, $3, $4)', [id, u, dia1, c.get('usuarioId')]);
-      }
-      return (await vista(tx))!;
-    });
-    return typeof resposta === 'string' ? c.json({ erro: resposta }, 409) : c.json(resposta);
+        return (await vista(tx))!;
+      });
+      return typeof resposta === 'string' ? c.json({ erro: resposta }, 409) : c.json(resposta);
+    } catch (falha) {
+      // duas pessoas desligando ao mesmo tempo: o índice único do desligamento aberto barra a segunda (23505), e isso é "já está desligada", e não um erro do servidor
+      return respostaDoErroDoBanco(c, falha, ligar ? {} : { '23505': 'Esta escala já está desligada nesta unidade.' });
+    }
   }
   r.post('/unidades/:u/escalas/:id/desligar', (c) => mudarLigamento(c, false));
   r.post('/unidades/:u/escalas/:id/religar', (c) => mudarLigamento(c, true));

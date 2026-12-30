@@ -8,7 +8,14 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio'
 
 // 6.322, Tarefa 3: a tela Escalas desliga e religa, só na unidade, a escala herdada. Dados fictícios.
 const GESTOR: EuDaApi = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor', unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
-const ADMIN: EuDaApi = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador', unidadeId: 'u-cbmpe', unidadeSigla: 'CBMPE' }] };
+const RAIZ = { id: 'u-cbmpe', sigla: 'CBMPE', caminho: ['CBMPE'], nivel: 0, tipo: 'corporacao' as const, maeId: null };
+const ADMIN: EuDaApi = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador', unidadeId: 'u-cbmpe', unidadeSigla: 'CBMPE' }], unidades: [RAIZ, ...EU_EXEMPLO.unidades] };
+/** Gestor da 3ª SB (outro ramo) que aqui, na 1ª SB, só tem nível de cadastro: o gestor dele não vale nesta unidade. */
+const GESTOR_DE_OUTRA: EuDaApi = {
+  ...EU_EXEMPLO,
+  papeis: [{ papel: 'gestor', unidadeId: 'u-3sb', unidadeSigla: '3ª SB' }, { papel: 'escalante', unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }],
+  unidades: [...EU_EXEMPLO.unidades, { id: 'u-3sb', sigla: '3ª SB', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB', '3ª SB'], nivel: 4, tipo: 'secao', maeId: null }],
+};
 const MES = mesAtual();
 const PROXIMO = somarMeses(MES, 1);
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -122,6 +129,38 @@ describe('6.322: desligar e religar a escala herdada na tela Escalas', () => {
     api(ADMIN, { linhas: [linha(), PROPRIA] });
     abrir('/escalas/h1');
     expect(await screen.findByRole('button', { name: 'Desligar nesta unidade' })).toBeInTheDocument();
+  });
+
+  it('o gestor de outra unidade, que aqui só tem nível de cadastro, não vê o botão (a API daria 403)', async () => {
+    api(GESTOR_DE_OUTRA, { linhas: [linha(), PROPRIA] });
+    abrir('/escalas/h1');
+    expect(await screen.findByRole('heading', { name: 'Ordinário CBMPE' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Desligar nesta unidade' })).toBeNull();
+  });
+
+  it('o gestor de outra unidade, com o desligamento feito, também não vê o Religar, só a marca', async () => {
+    api(GESTOR_DE_OUTRA, { linhas: [linha({ desligada: { desde: MES, por: null } }), PROPRIA] });
+    abrir('/escalas/h1');
+    expect(await screen.findByText(`Desligada aqui desde ${barra(MES)}`, { selector: 'p' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Religar' })).toBeNull();
+  });
+
+  it('o religar marcado para um mês futuro: a ficha e a lista dizem "Volta a valer em <mês>/<ano>"', async () => {
+    const volta = somarMeses(MES, 2);
+    api(GESTOR, { linhas: [linha({ desligada: { desde: MES, por: null, ate: volta } }), PROPRIA] });
+    abrir('/escalas/h1');
+    expect(await screen.findByText(`Desligada aqui desde ${barra(MES)}`, { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText(`Volta a valer em ${barra(volta)}`, { selector: 'p' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Mostrar desativadas' }));
+    const item = await (await lista()).findByRole('link', { name: /Ordinário CBMPE/ });
+    expect(within(item).getByText(`Volta a valer em ${barra(volta)}`)).toBeInTheDocument();
+  });
+
+  it('sem religar marcado (o desligamento aberto), nada diz "Volta a valer"', async () => {
+    api(GESTOR, { linhas: [linha({ desligada: { desde: MES, por: null, ate: null } }), PROPRIA] });
+    abrir('/escalas/h1');
+    expect(await screen.findByText(`Desligada aqui desde ${barra(MES)}`, { selector: 'p' })).toBeInTheDocument();
+    expect(screen.queryByText(/Volta a valer/)).toBeNull();
   });
 
   it('a que desliga num mês futuro fica na lista ativa com a marca e pode ser religada', async () => {

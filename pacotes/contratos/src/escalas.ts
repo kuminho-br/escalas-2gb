@@ -67,8 +67,8 @@ export type VinculosDaEscala = z.infer<typeof VinculosDaEscala>;
 export type FaixaDaEscala = { inicio: string; fim: string; letras: LetraTurno[]; servicos: string[] };
 
 export type LinhaEscala = { id: string; nome: string; ativa: boolean; servicos: string[]; /** 6.307.1: a escala tem o serviço do papel do rodízio (o Pronto) para a unidade que a lê, seja qual for o nome dele; a Escala do mês abre por ela. Ausente vale falso */ comRodizio?: boolean; montaBlocosVoluntariado: boolean; distribuicao: Distribuicao; /** 6.98.5: a sigla da dona quando a escala desce para quem a lê; nulo ou ausente na própria */ herdadoDe?: string | null; /** 6.236: na escala que desce, a sigla de quem decide a marca "Entra nos blocos" que vale para a unidade; nulo quando a marca é dela (é a dona ou tem marca própria que vale) */ blocosDe?: string | null; /** 6.98.6: presente quando o cadastro é a adaptação de um de cima */ adaptacao?: Adaptacao | null; /** 6.98.6: a sigla da unidade cuja trava deixa este cadastro próprio guardado, sem valer */ guardadoPor?: string | null; /** 6.98.7: há mudança de cima por ler nesta adaptação */ mudouEmCima?: boolean; /** 6.322: a unidade desligou esta escala herdada (ou uma de cima desligou para ela): `desde` é o mês de começo e `por`, a sigla da unidade de cima que desligou (nulo quando foi esta). Presente com o desligamento em vigor no mês da lista ou que começa depois dele */ desligada?: DesligamentoDaEscala };
-/** 6.322: o desligamento de uma escala herdada na unidade: o mês de começo ('aaaa-mm') e a sigla de quem desligou, quando foi uma unidade de cima. */
-export type DesligamentoDaEscala = { desde: string; por: string | null };
+/** 6.322: o desligamento de uma escala herdada na unidade: o mês de começo ('aaaa-mm'), a sigla de quem desligou, quando foi uma unidade de cima, e o mês em que ela volta a valer, quando o religar já foi marcado para depois (nulo ou ausente: sem data para voltar). */
+export type DesligamentoDaEscala = { desde: string; por: string | null; ate?: string | null };
 
 export type VinculoSalvo = { guarnicaoId: string; guarnicao: string; ativaNoMes: boolean; inicio: string; fim: string };
 
