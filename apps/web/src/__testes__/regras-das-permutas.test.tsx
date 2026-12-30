@@ -16,7 +16,7 @@ const parametro = (p: Partial<Parametro>): Parametro => ({
   chave: 'CARGA_MENSAL_HORAS', rotulo: 'Carga mensal (horas)', descricao: '', tipo: 'inteiro', valor: 160, vigencia: '', normaReferencia: null, origem: 'padrao', unidadeSigla: null, historico: [], ...p,
 });
 const ROTULOS: Record<string, string> = {
-  PERMUTA_SERVICOS_DIFERENTES: 'Permitir permutas entre serviços diferentes (de mesma carga horária)?',
+  PERMUTA_SERVICOS_DIFERENTES: 'Permitir permutas entre serviços diferentes?',
   PERMUTA_FUNCOES_DIFERENTES: 'Permitir permutas entre funções diferentes da guarnição?',
   PERMUTA_DURACOES_DIFERENTES: 'Permitir permutas entre serviços de durações diferentes?',
   PERMUTA_COM_ACUMULO: 'Permitir permutas de serviços com acúmulo de funções?',
@@ -120,9 +120,29 @@ describe('a janela Regras das permutas', () => {
     expect(within(acumulo).getByText('Sim')).toBeInTheDocument();
     expect(within(acumulo).getByText('padrão do sistema')).toBeInTheDocument();
     const meses = janela.getByText(ROTULOS.PERMUTA_MESES_DIFERENTES!).closest('li')!;
-    expect(within(meses).getByText(mesPorExtenso('2026-11'))).toBeInTheDocument();
+    expect(within(meses).getByText(`desde ${mesPorExtenso('2026-11')}`)).toBeInTheDocument();
     expect(within(meses).getByText('vem do 2º GB')).toBeInTheDocument();
     expect(within(janela.getByText(ROTULOS.PERMUTA_RELEVAR_CNH!).closest('li')!).getByText('Não')).toBeInTheDocument();
+  });
+
+  // 6.325 (M5): a janela não tem o cabeçalho "Desde" da tabela, então escreve a palavra, no formato da tabela
+  it('o "desde" diz a palavra: "desde janeiro de 2027", "vem do 2º GB" (a herdada) e "padrão do sistema"', async () => {
+    api(LISTA(PERMUTAS(['PERMUTA_MESES_DIFERENTES', 'PERMUTA_RELEVAR_CNH'], {
+      PERMUTA_MESES_DIFERENTES: { valor: true, origem: 'herdada', vigencia: '2026-11', unidadeSigla: '2º GB' },
+      PERMUTA_RELEVAR_CNH: { valor: true, origem: 'propria', vigencia: '2027-01' },
+    })));
+    abrir('/configuracoes-da-escala');
+    const janela = await abrirJanela();
+    const linha = (chave: string) => within(janela.getByText(ROTULOS[chave]!).closest('li')!);
+    // a herdada: o mês da vigência e de onde vem
+    expect(linha('PERMUTA_MESES_DIFERENTES').getByText('desde novembro de 2026')).toBeInTheDocument();
+    expect(linha('PERMUTA_MESES_DIFERENTES').getByText('vem do 2º GB')).toBeInTheDocument();
+    // a da própria unidade: só o mês
+    expect(linha('PERMUTA_RELEVAR_CNH').getByText('desde janeiro de 2027')).toBeInTheDocument();
+    expect(linha('PERMUTA_RELEVAR_CNH').queryByText(/^vem d/)).toBeNull();
+    // o padrão do sistema não tem mês
+    expect(linha('PERMUTA_COM_ACUMULO').getByText('padrão do sistema')).toBeInTheDocument();
+    expect(linha('PERMUTA_COM_ACUMULO').queryByText(/^desde /)).toBeNull();
   });
 
   it('quem pode mudar vê "Mudar a partir de…" e salva pela mesma rota das outras regras', async () => {

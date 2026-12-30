@@ -14,8 +14,8 @@ export const PARAM_SISTEMA_NOVO: DefParametro[] = [
   },
   // 6.85: as permutas (decisão de 28/11)
   {
-    chave: 'PERMUTA_SERVICOS_DIFERENTES', grupo: 'Permutas', rotulo: 'Permitir permutas entre serviços diferentes (de mesma carga horária)?', tipo: 'simnao', padrao: false,
-    descricao: 'Desligado, só se troca o mesmo serviço (um Pronto por outro Pronto). Ligado, também se troca, por exemplo, um JES por um Pronto de mesma carga horária.',
+    chave: 'PERMUTA_SERVICOS_DIFERENTES', grupo: 'Permutas', rotulo: 'Permitir permutas entre serviços diferentes?', tipo: 'simnao', padrao: false,
+    descricao: 'Desligado, só se troca o mesmo serviço (um Pronto por outro Pronto). Ligado, também se troca, por exemplo, um JES por um Pronto. A duração segue a regra das durações diferentes.',
   },
   {
     chave: 'PERMUTA_FUNCOES_DIFERENTES', grupo: 'Permutas', rotulo: 'Permitir permutas entre funções diferentes da guarnição?', tipo: 'simnao', padrao: false,

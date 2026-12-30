@@ -78,7 +78,8 @@ describe('publicar', () => {
     const minha = await alocar(peixoto, 'Pronto', dia(10));
     expect((await publicar(peixoto, minha, '  a ')).status).toBe(400);
     expect((await publicar(ramalho, minha)).status).toBe(403);
-    expect(await erro(await publicar(peixoto, await alocar(peixoto, 'Pronto', dia(7))))).toBe('Este serviço já passou. Peça ao gestor, que registra pela Grade.');
+    // 6.325 (M3): o mural tem a própria frase para o serviço que já passou
+    expect(await erro(await publicar(peixoto, await alocar(peixoto, 'Pronto', dia(7))))).toBe('Serviço que já passou não vai ao mural.');
     expect(await erro(await publicar(peixoto, await alocar(peixoto, 'JES', dia(12), dosOficiais)))).toBe('Os serviços da escala dos oficiais não entram em permuta.');
     expect((await publicar(peixoto, minha)).status).toBe(201);
     expect(await erro(await publicar(peixoto, minha))).toBe('Este serviço já tem uma oferta no mural.');

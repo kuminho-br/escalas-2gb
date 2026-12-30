@@ -13,7 +13,8 @@ import { comMemoria, conferenciaDeFora, JA_ESCALADO, lerLeiturasDoMes, NAO_LOTAD
 export const MSG_ESCALA_MUDOU_DESDE_O_REGISTRO = 'A escala mudou desde o registro. Registre a permuta de novo.';
 export const MSG_NAO_DA_PARA_DESFAZER = 'Alguém mexeu num dos dois serviços depois da permuta. Não dá para desfazer.';
 export const MSG_JA_NUMA_PERMUTA = 'Este serviço já está numa permuta.';
-const MSG_ACUMULOS = 'Tire os acúmulos na escala antes de permutar.';
+const msgAcumulos = (verbo: 'permutar' | 'desfazer') => `Tire os acúmulos na escala antes de ${verbo}.`;
+const MSG_ACUMULOS = msgAcumulos('permutar');
 const MSG_MESMA_SECAO = 'As duas alocações precisam ser da mesma seção.';
 const MSG_SO_AUTORIZADA = 'Só se desfaz uma permuta autorizada.';
 const MSG_JA_DECIDIDA = 'Esta permuta já foi decidida.';
@@ -32,6 +33,8 @@ const MSG_ESCALA_FECHADA = 'A escala deste serviço ainda não foi aberta.';
 const AVISO_ESCALA_FECHADA = 'A escala de um dos serviços ainda não foi aberta.';
 const dataPorExtenso = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}/${data.slice(0, 4)}`;
 const avisoDoServicoPassado = (data: string) => `O serviço de ${dataPorExtenso(data)} já passou.`;
+/** A mesma frase uma vez só: os dois serviços já passados no mesmo dia dão o mesmo aviso (6.325). */
+const semRepetir = (frases: string[]) => [...new Set(frases)];
 // o SQL do aviso recalculado no aceite e na autorização: mantém os avisos do pedido do militar que a permuta já guarda (as duas frases acima) e acrescenta os de agora, sem ler a linha antes
 const REGEX_AVISO_DO_SERVICO_PASSADO = '^O serviço de \\d{2}/\\d{2}/\\d{4} já passou\\.$';
 const avisoRecalculado = (agora: number, fechada: number, passado: number) =>
@@ -342,7 +345,7 @@ async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], 
       { alocacaoId: a.id, militarNovo: b.militar_id, guarnicaoDepois: vagas[0]!.g, funcaoDepois: vagas[0]!.f },
       { alocacaoId: b.id, militarNovo: a.militar_id, guarnicaoDepois: vagas[1]!.g, funcaoDepois: vagas[1]!.f },
     ],
-    avisos,
+    avisos: semRepetir(avisos),
   };
 }
 
@@ -394,7 +397,7 @@ export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' |
     }
   }
   const { depois, avisos: deAplicar } = await semGravar(tx, () => aplicar(tx, itensDoPar(par), papel === 'militar' ? 'pedir' : 'registrar', true, doBanco(tx), par));
-  const avisos = [...doPedido, ...deAplicar];
+  const avisos = semRepetir([...doPedido, ...deAplicar]);
   const situacao: SituacaoDaPermuta = papel === 'militar' ? 'aguardando_aceite' : 'aguardando_aprovacao';
   // o número é o próximo do ano do mês da permuta, na unidade
   const ano = Number(par.mes.slice(0, 4));
@@ -517,7 +520,9 @@ async function voltar(tx: Consulta, permutaId: string): Promise<void> {
     const a = achadas.get(i.alocacao_id!);
     return !!a && a.militar_id === i.militar_novo_id && a.guarnicao_id === i.guarnicao_depois_id && a.funcao_id === i.funcao_depois_id && a.data === i.data && a.turno_id === i.turno_id;
   });
-  if (!comoFicou || (!chaves.acumulo && (await tx.query('select 1 from alocacao_acumulo where alocacao_id = any($1::uuid[]) limit 1', [ids])).rows.length > 0)) throw new Recusa(MSG_NAO_DA_PARA_DESFAZER);
+  if (!comoFicou) throw new Recusa(MSG_NAO_DA_PARA_DESFAZER);
+  // a unidade desligou a chave do acúmulo depois da autorização: o desfazer pede para tirar os acúmulos, e não diz que alguém mexeu
+  if (!chaves.acumulo && (await tx.query('select 1 from alocacao_acumulo where alocacao_id = any($1::uuid[]) limit 1', [ids])).rows.length > 0) throw new Recusa(msgAcumulos('desfazer'));
   const alocs = itens.map((i) => achadas.get(i.alocacao_id!)!);
   // quem volta é hoje o dono do outro serviço: o nome vem de lá
   const nomeDe = (militarId: string) => alocs.find((a) => a.militar_id === militarId)!.nome;
@@ -649,9 +654,20 @@ export async function lerPermuta(c: Consulta, id: string): Promise<Permuta | nul
   return (await montar(c, (await c.query<LinhaDaPermuta>(`${SELECT_PERMUTAS} where p.id = $1`, [id])).rows))[0] ?? null;
 }
 
-/** As permutas da unidade no mês, da mais antiga para a mais nova. */
+/**
+ * As permutas da unidade no mês, da mais antiga para a mais nova: as dela e as entre seções em que algum dos serviços é da unidade (a permuta fica com a unidade de cima, mas aparece também na lista de cada
+ * seção, e a Grade marca o serviço, 6.325). Só a gestão da unidade da permuta decide.
+ */
 export async function listar(c: Consulta, unidadeId: string, mes: string): Promise<Permuta[]> {
-  return montar(c, (await c.query<LinhaDaPermuta>(`${SELECT_PERMUTAS} where p.unidade_id = $1 and ${DO_MES} order by p.ano, p.numero`, [unidadeId, mes])).rows);
+  return montar(
+    c,
+    (
+      await c.query<LinhaDaPermuta>(
+        `${SELECT_PERMUTAS} where (p.unidade_id = $1 or exists (select 1 from permuta_item pu join alocacao au on au.id = pu.alocacao_id where pu.permuta_id = p.id and au.unidade_id = $1)) and ${DO_MES} order by p.ano, p.numero`,
+        [unidadeId, mes],
+      )
+    ).rows,
+  );
 }
 
 // ---- O pedido do militar e o aceite do colega (6.86) ----
@@ -741,11 +757,15 @@ async function alocacoesDoDia(c: Consulta, unidadeId: string, data: string, euId
   ).rows;
 }
 
-/** O serviço que o militar quer deixar pode entrar numa permuta? Fora da escala dos oficiais, de hoje em diante, fora de permuta vigente, sem acúmulo e em escala já aberta. */
-export async function servicoQuePodeSair(tx: Consulta, minhaId: string, hoje: string): Promise<Aloc> {
+/**
+ * O serviço que o militar quer deixar pode entrar numa permuta? Fora da escala dos oficiais, de hoje em diante, fora de permuta vigente, sem acúmulo e em escala já aberta. `fraseDoPassado`: o serviço que já
+ * passou é recusado com ela, com a chave do serviço passado ligada ou não (o mural: a oferta é de quem ainda vai tirar o serviço, 6.325).
+ */
+export async function servicoQuePodeSair(tx: Consulta, minhaId: string, hoje: string, fraseDoPassado?: string): Promise<Aloc> {
   const minha = (await carregar(tx, [minhaId], false)).get(minhaId);
   if (!minha) throw new Recusa('Um dos serviços não existe mais. Atualize a tela.');
   if (dosOficiais(minha)) throw new Recusa(MSG_OFICIAIS);
+  if (fraseDoPassado && minha.data < hoje) throw new Recusa(fraseDoPassado);
   // as chaves do pedido do militar e do acúmulo (6.324): a unidade pode tê-las ligado
   const chaves = await chavesDaPermuta(doBanco(tx), minha.unidade_id, minha.data.slice(0, 7));
   if (minha.data < hoje && !chaves.pedidoPassado) throw new Recusa(MSG_SERVICO_PASSADO);
@@ -781,7 +801,7 @@ export async function servicosQuePodemTrocar(tx: Consulta, minhaId: string, hoje
     if (!conferencia.pode) continue;
     // os avisos do pedido do militar (serviço que já passou, escala ainda não aberta) que o registro também guardaria
     const doPedido = [...[minha.data, r.data].filter((x) => x < hoje).map(avisoDoServicoPassado), ...(eu?.aberta && r.aberta ? [] : [AVISO_ESCALA_FECHADA])];
-    servicos.push({ alocacaoId: r.id, data: r.data, letra: r.letra, inicio: r.inicio, fim: r.fim, servico: r.servico, cor: r.cor, vaga: r.vaga, avisos: [...doPedido, ...conferencia.avisos], militar: { id: r.militar_id, nome: r.nome } });
+    servicos.push({ alocacaoId: r.id, data: r.data, letra: r.letra, inicio: r.inicio, fim: r.fim, servico: r.servico, cor: r.cor, vaga: r.vaga, avisos: semRepetir([...doPedido, ...conferencia.avisos]), militar: { id: r.militar_id, nome: r.nome } });
   }
   if (servicos.length) return { servicos, porQueNenhum: null };
   const porQueNenhum = [

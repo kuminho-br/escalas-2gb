@@ -100,7 +100,7 @@ describe('os três parâmetros das permutas', () => {
     // as chaves que a 6.324 acrescentou têm o teste próprio em configuracoes.test.ts
     const permutas = lista.filter((p) => ['PERMUTA_SERVICOS_DIFERENTES', 'PERMUTA_FUNCOES_DIFERENTES'].includes(p.chave));
     expect(permutas.map((p) => [p.chave, p.rotulo, p.tipo, p.valor, p.origem])).toEqual([
-      ['PERMUTA_SERVICOS_DIFERENTES', 'Permitir permutas entre serviços diferentes (de mesma carga horária)?', 'simnao', false, 'padrao'],
+      ['PERMUTA_SERVICOS_DIFERENTES', 'Permitir permutas entre serviços diferentes?', 'simnao', false, 'padrao'],
       ['PERMUTA_FUNCOES_DIFERENTES', 'Permitir permutas entre funções diferentes da guarnição?', 'simnao', false, 'padrao'],
     ]);
     // muda a partir de um mês, como os outros

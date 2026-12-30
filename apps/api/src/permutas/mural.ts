@@ -14,6 +14,7 @@ const MSG_FECHADA_COM_OUTRO = 'A oferta foi fechada com outro militar.';
 const MSG_JA_FECHADA = 'Esta oferta já foi fechada.';
 const MSG_RETIRADA = 'A oferta foi retirada.';
 const MSG_VENCIDA = 'O dia deste serviço já passou.';
+export const MSG_MURAL_SERVICO_PASSADO = 'Serviço que já passou não vai ao mural.';
 const MSG_NAO_SERVE = 'Este serviço não pode trocar com o da oferta.';
 const MSG_RESPOSTA_MUDOU = 'A escala mudou desde a resposta. Escolha outra.';
 
@@ -53,7 +54,8 @@ async function podemTrocar(tx: Consulta, alocacaoId: string, hoje: string, soEst
 }
 
 export async function publicar(tx: Consulta, alocacaoId: string, motivo: string, militarId: string, hoje: string): Promise<{ id: string }> {
-  const minha = await servicoQuePodeSair(tx, alocacaoId, hoje);
+  // a chave do serviço passado vale para o pedido pela lista; a oferta do mural é para quem ainda vai tirar o serviço (6.325)
+  const minha = await servicoQuePodeSair(tx, alocacaoId, hoje, MSG_MURAL_SERVICO_PASSADO);
   if (minha.militar_id !== militarId) throw new Recusa('Este serviço não é seu.');
   // a oferta aberta de quem já não tem o serviço (o "Trocar" da Grade) sai para o dono de agora poder publicar
   await tx.query("update oferta_de_permuta set situacao = 'retirada', fechada_em = now() where alocacao_id = $1 and situacao = 'aberta' and publicada_por <> $2", [alocacaoId, militarId]);
