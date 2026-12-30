@@ -1,6 +1,6 @@
 // Permutas (6.85): dois militares trocam dois serviços do mesmo mês; o gestor da unidade autoriza no sistema. Autorizar troca o `militar_id` das duas alocações no lugar: a alocação, com a vaga,
 // continua a mesma. A conferência das regras de alocação roda DEPOIS da troca, na mesma transação, e uma recusa desfaz tudo; conferir antes de gravar é a mesma função num savepoint que volta atrás.
-import { MOTIVO_DA_RECUSA_DO_COLEGA, nomeDoMes, type ConferenciaDaPermuta, type ConferenciaDoDesfazer, type ItemDaPermuta, type MinhaPermuta, type NovaPermuta, type ListaDeTroca, type OpcoesDaPermuta, type OpcoesDoPedido, type Permuta, type ServicoQuePodeTrocar, type SituacaoDaPermuta } from 'contratos';
+import { MOTIVO_DA_RECUSA_DO_COLEGA, nomeDoMes, somarMeses, type ConferenciaDaPermuta, type ConferenciaDoDesfazer, type ItemDaPermuta, type MinhaPermuta, type NovaPermuta, type ListaDeTroca, type OpcoesDaPermuta, type OpcoesDoPedido, type Permuta, type ServicoQuePodeTrocar, type SituacaoDaPermuta } from 'contratos';
 import { duracaoMinutos, motivoDaCnh, type ValorParametro } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
@@ -25,6 +25,14 @@ const dosOficiais = (x: { distribuicao: string }) => x.distribuicao === 'rodada_
 const MOTIVO_NUMA_PERMUTA = 'Já está numa permuta.';
 const MOTIVO_ACUMULO = 'Tem acúmulo.';
 const MSG_ESCALA_FECHADA = 'A escala deste serviço ainda não foi aberta.';
+// 6.324: com a chave ligada, o pedido do militar passa e o gestor lê estas frases na permuta
+const AVISO_ESCALA_FECHADA = 'A escala de um dos serviços ainda não foi aberta.';
+const dataPorExtenso = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}/${data.slice(0, 4)}`;
+const avisoDoServicoPassado = (data: string) => `O serviço de ${dataPorExtenso(data)} já passou.`;
+// o SQL do aviso recalculado no aceite e na autorização: mantém os avisos do pedido do militar que a permuta já guarda (as duas frases acima) e acrescenta os de agora, sem ler a linha antes
+const REGEX_AVISO_DO_SERVICO_PASSADO = '^O serviço de \\d{2}/\\d{2}/\\d{4} já passou\\.$';
+const avisoRecalculado = (agora: number, fechada: number, passado: number) =>
+  `nullif(concat_ws(E'\\n', (select string_agg(l, E'\\n') from unnest(string_to_array(aviso, E'\\n')) as l where l = $${fechada} or l ~ $${passado}), nullif($${agora}, '')), '')`;
 const MSG_ESCALA_MUDOU_DESDE_O_PEDIDO = 'A escala mudou desde o pedido. Recuse e peça de novo.';
 
 /** Quantas das alocações estão numa escala que já saiu do rascunho no mês (tem linha em `escala_estado`). */
@@ -322,11 +330,20 @@ export async function conferir(tx: Consulta, idA: string, idB: string, travar = 
  */
 export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' | 'alocacaoB' | 'motivo' | 'comoGestor' | 'numeroSei'>, usuarioId: string, papel: 'escalante' | 'gestor' | 'militar'): Promise<Permuta> {
   const par = await regrasDoPar(tx, d.alocacaoA, d.alocacaoB);
-  // o serviço que já passou não entra no pedido do militar (6.109): quem precisar pede ao gestor
-  if (papel === 'militar' && [par.a.data, par.b.data].some((d) => d < hojeRecife())) throw new Recusa(MSG_SERVICO_PASSADO);
-  // o militar só pede com escala que já saiu do rascunho (a Minha escala só mostra essas)
-  if (papel === 'militar' && (await escalasAbertas(tx, [d.alocacaoA, d.alocacaoB])) !== 2) throw new Recusa(MSG_ESCALA_FECHADA);
-  const { depois, avisos } = await semGravar(tx, () => aplicar(tx, itensDoPar(par), papel === 'militar' ? 'pedir' : 'registrar', true, doBanco(tx), par));
+  // o serviço que já passou não entra no pedido do militar (6.109): quem precisar pede ao gestor, a menos que a unidade ligue a chave (6.324), e então o gestor recebe o aviso
+  const doPedido: string[] = [];
+  if (papel === 'militar') {
+    const passados = [par.a.data, par.b.data].filter((x) => x < hojeRecife());
+    if (passados.length && !par.chaves.pedidoPassado) throw new Recusa(MSG_SERVICO_PASSADO);
+    doPedido.push(...passados.map(avisoDoServicoPassado));
+    // o militar só pede com escala que já saiu do rascunho (a Minha escala só mostra essas), a menos que a unidade ligue a chave
+    if ((await escalasAbertas(tx, [d.alocacaoA, d.alocacaoB])) !== 2) {
+      if (!par.chaves.pedidoFechada) throw new Recusa(MSG_ESCALA_FECHADA);
+      doPedido.push(AVISO_ESCALA_FECHADA);
+    }
+  }
+  const { depois, avisos: deAplicar } = await semGravar(tx, () => aplicar(tx, itensDoPar(par), papel === 'militar' ? 'pedir' : 'registrar', true, doBanco(tx), par));
+  const avisos = [...doPedido, ...deAplicar];
   const situacao: SituacaoDaPermuta = papel === 'militar' ? 'aguardando_aceite' : 'aguardando_aprovacao';
   // o número é o próximo do ano do mês da permuta, na unidade
   const ano = Number(par.mes.slice(0, 4));
@@ -384,7 +401,7 @@ export async function autorizar(tx: Consulta, permutaId: string, usuarioId: stri
   for (const x of depois) {
     await tx.query('update permuta_item set militar_novo_id = $2, guarnicao_depois_id = $3, funcao_depois_id = $4 where permuta_id = $1 and alocacao_id = $5', [permutaId, x.militarNovo, x.guarnicaoDepois, x.funcaoDepois, x.alocacaoId]);
   }
-  await tx.query("update permuta set situacao = 'autorizada', decidida_por = $2, decidida_em = now(), aviso = $3 where id = $1", [permutaId, usuarioId, avisos.join('\n') || null]);
+  await tx.query(`update permuta set situacao = 'autorizada', decidida_por = $2, decidida_em = now(), aviso = ${avisoRecalculado(3, 4, 5)} where id = $1`, [permutaId, usuarioId, avisos.join('\n'), AVISO_ESCALA_FECHADA, REGEX_AVISO_DO_SERVICO_PASSADO]);
   return (await lerPermuta(tx, permutaId))!;
 }
 
@@ -574,13 +591,16 @@ const SELECT_PERMUTAS = `select p.id, p.numero, p.ano, p.situacao, p.motivo, p.a
                            from permuta p left join usuario ur on ur.id = p.registrada_por left join militar mr on mr.id = ur.militar_id left join posto_grad pr on pr.id = mr.posto_grad_id
                            left join usuario ud on ud.id = p.decidida_por left join militar md on md.id = ud.militar_id left join posto_grad pd on pd.id = md.posto_grad_id`;
 
+/** A permuta é do mês `$2` (aaaa-mm) se foi registrada nele ou se algum dos dois serviços cai nele: a de 31/01 com 02/02 aparece em janeiro e em fevereiro, com o mesmo número (6.324). */
+const DO_MES = `(p.mes = ($2 || '-01')::date or exists (select 1 from permuta_item pi where pi.permuta_id = p.id and pi.data >= ($2 || '-01')::date and pi.data < (($2 || '-01')::date + interval '1 month')))`;
+
 export async function lerPermuta(c: Consulta, id: string): Promise<Permuta | null> {
   return (await montar(c, (await c.query<LinhaDaPermuta>(`${SELECT_PERMUTAS} where p.id = $1`, [id])).rows))[0] ?? null;
 }
 
 /** As permutas da unidade no mês, da mais antiga para a mais nova. */
 export async function listar(c: Consulta, unidadeId: string, mes: string): Promise<Permuta[]> {
-  return montar(c, (await c.query<LinhaDaPermuta>(`${SELECT_PERMUTAS} where p.unidade_id = $1 and p.mes = ($2 || '-01')::date order by p.ano, p.numero`, [unidadeId, mes])).rows);
+  return montar(c, (await c.query<LinhaDaPermuta>(`${SELECT_PERMUTAS} where p.unidade_id = $1 and ${DO_MES} order by p.ano, p.numero`, [unidadeId, mes])).rows);
 }
 
 // ---- O pedido do militar e o aceite do colega (6.86) ----
@@ -617,7 +637,7 @@ export async function aceitar(tx: Consulta, permutaId: string): Promise<Permuta>
     // quem aceita não registrou nada: a frase da escala que mudou fala em pedido
     throw e instanceof Recusa && e.message === MSG_ESCALA_MUDOU_DESDE_O_REGISTRO ? new Recusa(MSG_ESCALA_MUDOU_DESDE_O_PEDIDO) : e;
   });
-  await tx.query("update permuta set situacao = 'aguardando_aprovacao', aviso = $2 where id = $1", [permutaId, avisos.join('\n') || null]);
+  await tx.query(`update permuta set situacao = 'aguardando_aprovacao', aviso = ${avisoRecalculado(2, 3, 4)} where id = $1`, [permutaId, avisos.join('\n'), AVISO_ESCALA_FECHADA, REGEX_AVISO_DO_SERVICO_PASSADO]);
   return (await lerPermuta(tx, permutaId))!;
 }
 
@@ -655,10 +675,12 @@ export async function servicoQuePodeSair(tx: Consulta, minhaId: string, hoje: st
   const minha = (await carregar(tx, [minhaId], false)).get(minhaId);
   if (!minha) throw new Recusa('Um dos serviços não existe mais. Atualize a tela.');
   if (dosOficiais(minha)) throw new Recusa(MSG_OFICIAIS);
-  if (minha.data < hoje) throw new Recusa(MSG_SERVICO_PASSADO);
+  // as chaves do pedido do militar e do acúmulo (6.324): a unidade pode tê-las ligado
+  const chaves = await chavesDaPermuta(doBanco(tx), minha.unidade_id, minha.data.slice(0, 7));
+  if (minha.data < hoje && !chaves.pedidoPassado) throw new Recusa(MSG_SERVICO_PASSADO);
   if ((await tx.query('select 1 from permuta_item where alocacao_id = $1 and vigente limit 1', [minhaId])).rows.length > 0) throw new Recusa(MSG_JA_NUMA_PERMUTA);
-  if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = $1 limit 1', [minhaId])).rows.length > 0) throw new Recusa(MSG_ACUMULOS);
-  if ((await escalasAbertas(tx, [minhaId])) !== 1) throw new Recusa(MSG_ESCALA_FECHADA);
+  if (!chaves.acumulo && (await tx.query('select 1 from alocacao_acumulo where alocacao_id = $1 limit 1', [minhaId])).rows.length > 0) throw new Recusa(MSG_ACUMULOS);
+  if (!chaves.pedidoFechada && (await escalasAbertas(tx, [minhaId])) !== 1) throw new Recusa(MSG_ESCALA_FECHADA);
   return minha;
 }
 
@@ -670,26 +692,31 @@ export async function servicoQuePodeSair(tx: Consulta, minhaId: string, hoje: st
 export async function servicosQuePodemTrocar(tx: Consulta, minhaId: string, hoje: string, soEstes: (r: { id: string; militar_id: string }) => boolean = () => true): Promise<ListaDeTroca> {
   const minha = await servicoQuePodeSair(tx, minhaId, hoje);
   const mes = minha.data.slice(0, 7);
-  const servicosDiferentes = (await parametroEmVigor(tx, minha.unidade_id, 'PERMUTA_SERVICOS_DIFERENTES', mes)) === true;
-  const funcoesDiferentes = (await parametroEmVigor(tx, minha.unidade_id, 'PERMUTA_FUNCOES_DIFERENTES', mes)) === true;
+  const chaves = await chavesDaPermuta(doBanco(tx), minha.unidade_id, mes);
   const duracao = duracaoMinutos(minha.inicio, minha.fim);
-  const podem = (await alocacoesDoMes(tx, minha.unidade_id, mes)).filter(
+  // com a chave dos meses diferentes, o serviço também pode trocar com um do mês seguinte (6.324, G5)
+  const doMes = (await Promise.all((chaves.meses ? [mes, somarMeses(mes, 1)] : [mes]).map((m) => alocacoesDoMes(tx, minha.unidade_id, m)))).flat();
+  const eu = doMes.find((x) => x.id === minhaId);
+  const podem = doMes.filter(
     (r) =>
-      soEstes(r) && r.militar_id !== minha.militar_id && !r.numa_permuta && !r.acumulo && r.aberta && !dosOficiais(r) && r.data >= hoje &&
-      duracaoMinutos(r.inicio, r.fim) === duracao && (servicosDiferentes || r.servico_id === minha.servico_id) && (funcoesDiferentes || r.funcao_id === minha.funcao_id),
+      soEstes(r) && r.militar_id !== minha.militar_id && !r.numa_permuta && (chaves.acumulo || !r.acumulo) && (chaves.pedidoFechada || r.aberta) && !dosOficiais(r) && (chaves.pedidoPassado || r.data >= hoje) &&
+      (chaves.duracoes || duracaoMinutos(r.inicio, r.fim) === duracao) && (chaves.servicos || r.servico_id === minha.servico_id) && (chaves.funcoes || r.funcao_id === minha.funcao_id),
   );
   const servicos: ServicoQuePodeTrocar[] = [];
-  const leitura = podem.length ? await deUmaVez(tx, minha, podem, mes) : doBanco(tx);
+  const leitura = podem.length ? await deUmaVez(tx, { ...minha, acumulo: eu?.acumulo }, podem, mes) : doBanco(tx);
   for (const r of podem) {
     // só lê: duas pessoas vendo opções do mesmo serviço não esperam uma à outra (6.109)
     const conferencia = await conferir(tx, minhaId, r.id, false, leitura);
-    if (conferencia.pode) servicos.push({ alocacaoId: r.id, data: r.data, letra: r.letra, inicio: r.inicio, fim: r.fim, servico: r.servico, cor: r.cor, vaga: r.vaga, avisos: conferencia.avisos, militar: { id: r.militar_id, nome: r.nome } });
+    if (!conferencia.pode) continue;
+    // os avisos do pedido do militar (serviço que já passou, escala ainda não aberta) que o registro também guardaria
+    const doPedido = [...[minha.data, r.data].filter((x) => x < hoje).map(avisoDoServicoPassado), ...(eu?.aberta && r.aberta ? [] : [AVISO_ESCALA_FECHADA])];
+    servicos.push({ alocacaoId: r.id, data: r.data, letra: r.letra, inicio: r.inicio, fim: r.fim, servico: r.servico, cor: r.cor, vaga: r.vaga, avisos: [...doPedido, ...conferencia.avisos], militar: { id: r.militar_id, nome: r.nome } });
   }
   if (servicos.length) return { servicos, porQueNenhum: null };
   const porQueNenhum = [
-    ...(servicosDiferentes ? ['serviços de mesma duração'] : ['serviços iguais', 'de mesma duração']),
-    ...(funcoesDiferentes ? [] : ['na mesma função']),
-    'em escala em prévia ou publicada', 'de hoje em diante', 'de quem não está noutra permuta',
+    ...(chaves.servicos ? (chaves.duracoes ? [] : ['serviços de mesma duração']) : chaves.duracoes ? ['serviços iguais'] : ['serviços iguais', 'de mesma duração']),
+    ...(chaves.funcoes ? [] : ['na mesma função']),
+    ...(chaves.pedidoFechada ? [] : ['em escala em prévia ou publicada']), ...(chaves.pedidoPassado ? [] : ['de hoje em diante']), 'de quem não está noutra permuta',
   ];
   return { servicos, porQueNenhum };
 }
@@ -704,7 +731,7 @@ export async function opcoesDoPedido(tx: Consulta, minhaId: string, militarId: s
 /** As permutas em que o militar é uma das duas pontas (no mês, se pedido), da mais nova para a mais antiga, vistas por ele. */
 export async function minhasPermutas(c: Consulta, militarId: string, mes: string | null): Promise<MinhaPermuta[]> {
   const { rows } = await c.query<LinhaDaPermuta>(
-    `${SELECT_PERMUTAS} where p.id in (select i.permuta_id from permuta_item i where i.militar_original_id = $1) and ($2::text is null or p.mes = ($2 || '-01')::date) order by p.ano desc, p.numero desc`,
+    `${SELECT_PERMUTAS} where p.id in (select i.permuta_id from permuta_item i where i.militar_original_id = $1) and ($2::text is null or ${DO_MES}) order by p.ano desc, p.numero desc`,
     [militarId, mes],
   );
   return comoMinha(c, await montar(c, rows), militarId);
@@ -742,12 +769,12 @@ export async function opcoesDaPermuta(c: Consulta, alocacaoId: string): Promise<
   if (!minha) throw new Recusa(MSG_SERVICO_NAO_EXISTE);
   if (dosOficiais(minha)) throw new Recusa(MSG_OFICIAIS);
   const mes = minha.data.slice(0, 7);
-  const todas = await alocacoesDoMes(c, minha.unidade_id, mes);
+  const chaves = await chavesDaPermuta(doBanco(c), minha.unidade_id, mes);
+  // com a chave dos meses diferentes, a Grade também escolhe o outro serviço no mês seguinte (6.324, G5)
+  const todas = (await Promise.all((chaves.meses ? [mes, somarMeses(mes, 1)] : [mes]).map((m) => alocacoesDoMes(c, minha.unidade_id, m)))).flat();
   const eu = todas.find((x) => x.id === alocacaoId);
   if (eu?.numa_permuta) throw new Recusa(MOTIVO_NUMA_PERMUTA);
-  if (eu?.acumulo) throw new Recusa(MOTIVO_ACUMULO);
-  const servicosDiferentes = (await parametroEmVigor(c, minha.unidade_id, 'PERMUTA_SERVICOS_DIFERENTES', mes)) === true;
-  const funcoesDiferentes = (await parametroEmVigor(c, minha.unidade_id, 'PERMUTA_FUNCOES_DIFERENTES', mes)) === true;
+  if (eu?.acumulo && !chaves.acumulo) throw new Recusa(MOTIVO_ACUMULO);
   const duracao = duracaoMinutos(minha.inicio, minha.fim);
   return todas
     .filter((x) => x.id !== alocacaoId)
@@ -757,10 +784,10 @@ export async function opcoesDaPermuta(c: Consulta, alocacaoId: string): Promise<
         x.militar_id === minha.militar_id ? 'O mesmo militar.'
         : dosOficiais(x) ? 'É da escala dos oficiais.'
         : x.numa_permuta ? MOTIVO_NUMA_PERMUTA
-        : x.acumulo ? MOTIVO_ACUMULO
-        : duracaoMinutos(x.inicio, x.fim) !== duracao ? 'Duração diferente.'
-        : !servicosDiferentes && x.servico_id !== minha.servico_id ? 'Serviço diferente.'
-        : !funcoesDiferentes && x.funcao_id !== minha.funcao_id ? 'Função diferente.'
+        : x.acumulo && !chaves.acumulo ? MOTIVO_ACUMULO
+        : !chaves.duracoes && duracaoMinutos(x.inicio, x.fim) !== duracao ? 'Duração diferente.'
+        : !chaves.servicos && x.servico_id !== minha.servico_id ? 'Serviço diferente.'
+        : !chaves.funcoes && x.funcao_id !== minha.funcao_id ? 'Função diferente.'
         : null,
     }));
 }
