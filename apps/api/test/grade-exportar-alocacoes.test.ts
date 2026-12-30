@@ -195,6 +195,25 @@ describe('6.275: a planilha das alocações do mês', () => {
     await api.banco.query("update escala_estado set estado = 'publicada' where escala_id = $1", [ordinario]);
   });
 
+  it('a escala de rodada de cotas (a dos oficiais) também tem estado: o Estado vem de escala_estado, como nas outras', async () => {
+    const rodada = await inserir(api.banco, 'escala', { unidade_id: secao, nome: 'Oficiais T275', titulo: 'OFICIAIS', militares_doc: 'todos', dias_doc: 'todos', distribuicao: 'rodada_de_cotas' });
+    await inserir(api.banco, 'escala_servico', { escala_id: rodada, servico_id: servico['JES T275'], ordem: 1 }, 'escala_id');
+    await api.banco.query("insert into escala_estado (escala_id, mes, estado) values ($1, $2::date, 'remessada')", [rodada, `${MES}-01`]);
+    const a = await alocar('CICRANO', { escala: rodada, servico: 'JES T275', turno: 'JES T275|A', data: dia(21) });
+    try {
+      const linha = (await planilha()).linhas.find((l) => coluna(l, 'Escala') === 'Oficiais T275')!;
+      expect([coluna(linha, 'Data'), coluna(linha, 'Estado')]).toEqual(['21/12/2026', 'Remessada']);
+      // sem linha de estado, a rodada também é rascunho
+      await api.banco.query('delete from escala_estado where escala_id = $1', [rodada]);
+      expect(coluna((await planilha()).linhas.find((l) => coluna(l, 'Escala') === 'Oficiais T275')!, 'Estado')).toBe('Rascunho');
+    } finally {
+      await api.banco.query('delete from alocacao where id = $1', [a]);
+      await api.banco.query('delete from escala_estado where escala_id = $1', [rodada]);
+      await api.banco.query('delete from escala_servico where escala_id = $1', [rodada]);
+      await api.banco.query('delete from escala where id = $1', [rodada]);
+    }
+  });
+
   it('as linhas vão por data, início, unidade, escala, guarnição, função e antiguidade', async () => {
     const p = await planilha(secao, true);
     const chaves = p.linhas.slice(1).map((l) => [coluna(l, 'Data'), coluna(l, 'Início')].join(' '));

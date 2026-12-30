@@ -53,7 +53,7 @@ export async function planilhaDasAlocacoes(c: Consulta, unidadeId: string, mes: 
   const linhas = (
     await c.query<Linha>(
       `select a.id, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, t.letra, s.nome as servico, s.tipo, e.nome as escala,
-              case when a.escala_id is null or e.distribuicao <> 'pre_escala' then null else coalesce(k.estado, 'rascunho') end as estado,
+              case when a.escala_id is null then null else coalesce(k.estado, 'rascunho') end as estado,
               un.sigla as unidade, un.caminho::text as caminho, g.nome as guarnicao, f.nome as funcao, p.sigla as posto, p.ordem as posto_ordem, m.nome_guerra, m.matricula, m.antiguidade, eq.nome as equipe,
               (select ta.nome from afastamento af join tipo_afastamento ta on ta.id = af.tipo_afastamento_id
                 where af.militar_id = a.militar_id and af.inicio <= a.data and af.fim >= a.data order by af.inicio, af.id limit 1) as afastamento
