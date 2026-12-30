@@ -2,7 +2,7 @@
 
 A rodada de cotas do mês: participantes, os oficiais de outras unidades trazidos para a escala, cotas, coberturas, saldo acumulado e o memorial de cálculo.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0135_oficiais_externo.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0136_escala_desligada.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (7):** `oficiais_mes`, `oficiais_participante`, `oficiais_cota`, `oficiais_cobertura`, `oficiais_saldo`, `oficiais_memorial`, `oficiais_externo`.
 - **De outros blocos, só como caixa:** `alocacao`, `escala`, `militar`, `unidade`, `usuario`.
