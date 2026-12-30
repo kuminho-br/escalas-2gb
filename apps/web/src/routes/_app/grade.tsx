@@ -471,6 +471,7 @@ function GradeGeral() {
           sai={janela.sai}
           colega={janela.colega}
           motivos={motivos}
+          unidadeDaGrade={deBaixo.ligado ? eu.unidade.id : undefined}
           aoTrocar={(lado) => {
             if (lado === 'sai') return voltarAoPrimeiroPasso();
             // "Trocar" o colega: no celular a janela fica e volta à procura; no computador a faixa volta a pedir o serviço do colega
