@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Vídeo: As formas de escalar (Confecção de escalas)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="cena.css">
+</head>
+<body>
+<!-- Vídeo deitado, 1920×1080. Cada quadro é uma função do tempo: await window.quadro(t). O site de verdade ocupa a tela toda, ligado à API do vídeo (banco em memória, dados inventados);
+     a legenda vai numa faixa escura por cima, embaixo. -->
+<div id="palco">
+  <div id="tela">
+    <iframe id="site" title="O site"></iframe>
+    <div id="foco"></div>
+    <ul id="lista"></ul>
+    <div id="calendario"></div>
+    <p id="dica"></p>
+    <div id="cursor"><span class="onda"></span><svg viewBox="0 0 24 24" width="44" height="44"><path d="M4 2.5v17.2l4.6-4.3 3 6.9 3.1-1.4-3-6.7h6.4z" fill="#fff" stroke="#12161C" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+  </div>
+
+  <div id="faixa">
+    <div id="progresso"><i></i></div>
+    <p id="capitulo"><b></b><span></span></p>
+    <p id="selos"></p>
+    <div id="legenda"><p id="texto"></p></div>
+  </div>
+
+  <section id="abertura" class="camada">
+    <p class="curso">Módulo Escalas · Confecção de escalas</p>
+    <h1>As formas de escalar</h1>
+    <!-- a arte do tema: quatro caminhos que chegam à mesma vaga -->
+    <svg class="caminhos" viewBox="0 0 900 170" width="900" height="170" aria-hidden="true">
+      <path d="M0 14 C 260 14, 420 85, 700 85"/><path d="M0 62 C 240 62, 430 85, 700 85"/><path d="M0 110 C 240 110, 430 85, 700 85"/><path d="M0 158 C 260 158, 420 85, 700 85"/>
+      <rect x="704" y="52" width="190" height="66" rx="12"/>
+    </svg>
+    <p class="sub">Em cada situação, qual tela usar</p>
+  </section>
+
+  <!-- o quadro do fim: a situação e onde resolver -->
+  <section id="quadro" class="camada">
+    <table>
+      <tr><th>Situação</th><th>Onde</th></tr>
+      <tr><td>Montar o mês</td><td>Gerar pré-escala, com as funções padrão</td></tr>
+      <tr><td>Completar vagas</td><td>Escala do mês › encaixe vazio › Escolher militar</td></tr>
+      <tr><td>Ajustar um dia</td><td>Efetivo do dia, arrastando</td></tr>
+      <tr><td>Faltou um, e alguém já está no turno</td><td>Acumular</td></tr>
+      <tr><td>Mexer num militar</td><td>Grade › painel do dia</td></tr>
+      <tr><td>Vários de uma vez</td><td>Grade › Em lote</td></tr>
+      <tr><td>Ninguém aparece</td><td>Em choque, a chave do voluntariado e o rodapé; veja as saídas</td></tr>
+    </table>
+  </section>
+
+  <section id="troca" class="camada"><p></p><h2></h2><small></small></section>
+
+  <section id="fecho" class="camada"><img src="/brasao-2gb.png" alt=""><h2>2º GB</h2></section>
+</div>
+<script src="roteiro.js"></script>
+<script src="cena.js"></script>
+</body>
+</html>

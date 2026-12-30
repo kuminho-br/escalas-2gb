@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Vídeo: O acúmulo de funções (Confecção de escalas)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="cena.css">
+</head>
+<body>
+<!-- Vídeo deitado, 1920×1080. Cada quadro é uma função do tempo: await window.quadro(t). O site de verdade ocupa a tela toda, ligado à API do vídeo (banco em memória, dados inventados);
+     a legenda vai numa faixa escura por cima, embaixo. -->
+<div id="palco">
+  <div id="tela">
+    <iframe id="site" title="O site"></iframe>
+    <div id="foco"></div>
+    <ul id="lista"></ul>
+    <div id="calendario"></div>
+    <p id="dica"></p>
+    <div id="cursor"><span class="onda"></span><svg viewBox="0 0 24 24" width="44" height="44"><path d="M4 2.5v17.2l4.6-4.3 3 6.9 3.1-1.4-3-6.7h6.4z" fill="#fff" stroke="#12161C" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+  </div>
+
+  <div id="faixa">
+    <div id="progresso"><i></i></div>
+    <p id="capitulo"><b></b><span></span></p>
+    <p id="selos"></p>
+    <div id="legenda"><p id="texto"></p></div>
+  </div>
+
+  <section id="abertura" class="camada">
+    <p class="curso">Módulo Escalas · Confecção de escalas</p>
+    <h1>O acúmulo de funções</h1>
+    <!-- a arte do tema: a placa do militar na vaga dele e, na vaga ao lado, a mesma placa com o selo cinza do acúmulo -->
+    <div class="placas" aria-hidden="true">
+      <div class="pl"><i></i><b></b><u></u></div>
+      <div class="pl dois"><i></i><b></b><u></u><em></em></div>
+    </div>
+    <p class="sub">Um militar do turno em duas funções</p>
+  </section>
+
+  <!-- o desenho do "o que é": o turno do dia da Alfa, com sete vagas e seis militares; o Sd DANTAS, combatente, ocupa também a vaga vazia de socorrista -->
+  <section id="quadro" class="camada">
+    <div class="turno">
+      <p class="tt">Equipe Alfa · quarta, 13 · turno do dia (8h às 20h)</p>
+      <div class="gs">
+        <div class="g"><h3>Incêndio <small>ABT</small></h3>
+          <p><span>Chefe de Guarnição</span><b>2º Sgt ROCHA</b></p><p><span>Motorista</span><b>Cb VIEIRA</b></p>
+          <p class="de"><span>Combatente</span><b>Sd DANTAS</b></p><p><span>Combatente</span><b>Sd MOURA</b></p></div>
+        <div class="g"><h3>Resgate <small>AR</small></h3>
+          <p><span>Motorista</span><b>Sd PAIVA</b></p><p><span>Socorrista</span><b>Sd CUNHA</b></p>
+          <p class="para"><span>Socorrista</span><b class="vaga">vaga</b><b class="ac">Sd DANTAS <i>acumula</i></b></p></div>
+      </div>
+      <svg class="seta" viewBox="0 0 1500 560" aria-hidden="true"><path d="M 624 338 L 870 338"/><path class="ponta" d="M 852 322 L 874 338 L 852 354"/></svg>
+    </div>
+  </section>
+
+  <section id="troca" class="camada"><p></p><h2></h2><small></small></section>
+
+  <section id="fecho" class="camada"><img src="/brasao-2gb.png" alt=""><h2>2º GB</h2></section>
+</div>
+<script src="roteiro.js"></script>
+<script src="cena.js"></script>
+</body>
+</html>

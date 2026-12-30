@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Vídeo: Primeiro acesso (e Esqueci minha senha)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="cena.css">
+</head>
+<body>
+<!-- Vídeo "Primeiro acesso", 1080×1920 (o palco e a máquina são os do vídeo "Permuta pedida pelo próprio militar"). Cada quadro é uma função do tempo: await window.quadro(t). Dentro do celular roda o site de verdade, ligado à API do vídeo (banco em memória, dados inventados). -->
+<div id="palco">
+  <div id="progresso"><i></i></div>
+  <p id="capitulo"><b></b><span></span></p>
+
+  <section id="abertura" class="camada">
+    <p class="curso">Entrar no sistema</p>
+    <h1>Primeiro acesso</h1>
+    <!-- a arte do tema: a tela de entrar, com a foto do quartel e o cartão dos campos -->
+    <div class="arte" aria-hidden="true">
+      <img src="/quartel.jpg" alt="">
+      <div class="cartao"><u class="curta"></u><i></i><i></i><b></b></div>
+    </div>
+    <p class="sub">Com a senha da Seção de Pessoal, com o código no e-mail, e o que fazer se esquecer a senha</p>
+  </section>
+
+  <div id="janela">
+    <div id="celular">
+      <iframe id="site" title="O site"></iframe>
+      <div id="foco"></div>
+      <div id="lista"><ul></ul></div>
+      <!-- as ilustrações (não são o site): a conversa do WhatsApp com a mensagem da Seção de Pessoal e o e-mail com o código -->
+      <section id="zap" class="ilustra">
+        <header><i></i><div><b>Seção de Pessoal · 2º GB</b><small>conta comercial</small></div></header>
+        <div class="conversa"><p class="dia">hoje</p><div class="balao"><p class="msg"></p><small>09:02</small></div></div>
+      </section>
+      <section id="correio" class="ilustra">
+        <header><b>Caixa de entrada</b></header>
+        <article><h3></h3><p class="de"><i></i><span><b>Sistema de Gestão - 2º GB</b><small>para mim · agora</small></span></p><div class="corpo"></div></article>
+      </section>
+      <section id="troca"><p></p><h2></h2><small></small></section>
+    </div>
+    <div id="dedo"><span class="onda"></span><span class="anel"></span></div>
+  </div>
+
+  <div id="legenda"><p id="texto"></p></div>
+
+  <section id="fecho" class="camada"><img src="/brasao-2gb.png" alt=""><h2>2º GB</h2></section>
+</div>
+<script src="roteiro.js"></script>
+<script src="cena.js"></script>
+</body>
+</html>

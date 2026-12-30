@@ -1,0 +1,82 @@
+/* Vídeo "Primeiro acesso": 1080×1920. O palco em pé da primeira versão do vídeo de Cotas: o vinho da marca no fundo, a legenda em cima e o celular embaixo. */
+:root{--vinho:#8E1B1B;--tinta:#1C2430;--rosado:#F2D6D6;--cond:"Barlow Semi Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;overflow:hidden}
+h1,h2,p,ul{margin:0;padding:0;list-style:none}
+#palco{position:relative;width:1080px;height:1920px;overflow:hidden;color:#fff;font-family:var(--cond);font-variant-numeric:tabular-nums;background:linear-gradient(176deg,#7A1A1D 0%,#561215 46%,#380B0E 100%)}
+.camada{position:absolute;inset:0;opacity:0}
+
+/* o andamento do vídeo e o capítulo */
+#progresso{position:absolute;left:0;right:0;top:0;height:10px;background:rgba(255,255,255,.14)}
+#progresso i{display:block;height:100%;width:0;background:#fff}
+#capitulo{position:absolute;left:78px;right:70px;top:44px;display:flex;align-items:baseline;gap:18px;font-weight:500;font-size:38px;line-height:44px;color:var(--rosado);opacity:0;white-space:nowrap}
+#capitulo b{font-weight:700;color:#fff}
+
+/* a legenda: o texto da fala */
+#legenda{position:absolute;left:78px;right:70px;top:118px;height:350px;display:flex;align-items:center;opacity:0}
+#texto{flex:1;min-width:0;font-weight:600;font-size:66px;line-height:72px;letter-spacing:-.2px;text-wrap:balance}
+
+/* o celular */
+#janela{position:absolute;inset:0;opacity:0}
+#celular{position:absolute;left:99px;top:482px;width:882px;height:1432px;border:12px solid #12161C;border-radius:62px;background:#12161C;overflow:hidden;box-shadow:0 40px 80px rgba(20,2,4,.5)}
+#site{position:absolute;left:0;top:0;width:390px;height:640px;border:0;border-radius:22px;transform:scale(2.2);transform-origin:0 0;background:#EDEFF2}
+#foco{position:absolute;border:5px solid #fff;border-radius:20px;opacity:0;pointer-events:none}
+#dedo{position:absolute;width:0;height:0;opacity:0}
+#dedo span{position:absolute;left:-44px;top:-44px;width:88px;height:88px;border-radius:50%}
+#dedo .anel{background:rgba(28,36,48,.28);border:5px solid #fff;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#dedo .onda{border:7px solid #fff;opacity:0}
+
+/* a lista do aparelho: o que o celular abre quando se toca numa lista de opções */
+#lista{position:absolute;inset:0;background:rgba(18,22,28,0);opacity:0;pointer-events:none}
+#lista ul{position:absolute;left:44px;right:44px;bottom:60px;padding:14px 0;border-radius:36px;background:#fff;color:var(--tinta);box-shadow:0 30px 70px rgba(0,0,0,.45)}
+#lista li{display:flex;align-items:center;gap:26px;padding:0 44px;height:104px;font:500 44px/1 "Barlow","Segoe UI",sans-serif}
+#lista li::before{content:"";flex:none;width:38px;height:38px;border-radius:50%;border:4px solid #7D8A9C}
+#lista li.sel::before{border-color:var(--vinho);background:radial-gradient(circle,var(--vinho) 0 44%,transparent 48%)}
+#lista li.sel{font-weight:600}
+
+/* abertura e fecho */
+#abertura{display:flex;flex-direction:column;justify-content:center;padding:0 88px 60px}
+#abertura .curso{font-weight:500;font-size:48px;line-height:1;color:var(--rosado);margin-bottom:36px}
+#abertura h1{font-weight:700;font-size:176px;line-height:.96;letter-spacing:-3px}
+/* a arte do tema: a tela de entrar em miniatura (a foto do quartel e, por cima, o cartão com os dois campos e o botão, que sobe) */
+#abertura .arte{position:relative;width:520px;height:560px;margin:60px 0 8px;border-radius:36px;overflow:hidden;background:#12161C;box-shadow:0 22px 44px rgba(20,2,4,.42);opacity:0}
+#abertura .arte img{position:absolute;left:0;top:0;width:100%;height:62%;object-fit:cover}
+#abertura .arte .cartao{position:absolute;left:0;right:0;bottom:0;height:54%;padding:34px 36px;border-radius:30px 30px 0 0;background:#fff;display:grid;gap:20px;align-content:start}
+#abertura .arte u{display:block;height:24px;width:42%;border-radius:12px;background:#1C2430}
+#abertura .arte i{display:block;height:52px;border-radius:12px;border:3px solid #C9CED6}
+#abertura .arte b{display:block;height:58px;border-radius:14px;background:var(--vinho)}
+#abertura .sub{max-width:880px;margin-top:56px;font-weight:500;font-size:66px;line-height:74px;color:var(--rosado)}
+#fecho{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:56px;padding-bottom:40px}
+#fecho img{width:520px;filter:drop-shadow(0 24px 40px rgba(20,2,4,.45))}
+#fecho h2{font-weight:700;font-size:170px;line-height:1;letter-spacing:-2px}
+
+/* a troca de conta no meio do vídeo: cobre a tela do celular enquanto o outro militar entra */
+#troca{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 70px 80px;background:linear-gradient(176deg,#7A1A1D 0%,#561215 46%,#380B0E 100%);opacity:0;pointer-events:none}
+#troca p{font-weight:500;font-size:50px;line-height:1.1;color:var(--rosado);margin-bottom:30px}
+#troca h2{font-weight:700;font-size:150px;line-height:1;letter-spacing:-2px}
+#troca small{display:block;margin-top:36px;font-weight:500;font-size:54px;line-height:62px;color:var(--rosado)}
+
+/* as ilustrações dentro do celular (não são o site): a conversa do WhatsApp e o e-mail do código */
+.ilustra{position:absolute;inset:0;opacity:0;pointer-events:none;font-family:"Segoe UI","Barlow",sans-serif;color:#111B21}
+#zap{background:#EFE7DD}
+#zap header{display:flex;align-items:center;gap:26px;height:150px;padding:0 40px;background:#075E54;color:#fff}
+#zap header i{width:92px;height:92px;border-radius:50%;background:#DDE5E2 url(/brasao-2gb.png) center/70% no-repeat}
+#zap header b{display:block;font-weight:600;font-size:42px;line-height:1.15}
+#zap header small{font-size:30px;opacity:.85}
+#zap .conversa{padding:34px 34px 0}
+#zap .dia{width:max-content;margin:0 auto 30px;padding:8px 26px;border-radius:14px;background:#fff;font-size:28px;color:#54656F}
+#zap .balao{max-width:760px;padding:26px 30px 16px;border-radius:0 24px 24px 24px;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.14)}
+#zap .msg{font-size:38px;line-height:52px;white-space:pre-wrap;overflow-wrap:anywhere}
+#zap .msg a{color:#027EB5;text-decoration:underline}
+#zap .balao small{display:block;text-align:right;font-size:26px;color:#667781;margin-top:6px}
+#correio{background:#F6F8FC}
+#correio header{display:flex;align-items:center;height:130px;padding:0 44px;background:#fff;border-bottom:2px solid #E3E6EA;font-size:40px}
+#correio article{margin:30px 26px;padding:40px 40px 50px;border-radius:26px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+#correio h3{margin:0 0 30px;font-weight:600;font-size:46px;line-height:56px}
+#correio .de{display:flex;align-items:center;gap:22px;margin-bottom:36px}
+#correio .de i{width:84px;height:84px;border-radius:50%;background:#8E1B1B url(/brasao-2gb.png) center/66% no-repeat}
+#correio .de b{display:block;font-weight:600;font-size:34px}
+#correio .de small{font-size:28px;color:#5F6368}
+#correio .corpo{font-size:38px;line-height:54px}
+#correio .corpo p{margin:0 0 26px}
+#correio .corpo strong{font-size:1.4em;letter-spacing:.15em}
