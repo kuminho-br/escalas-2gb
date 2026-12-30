@@ -19,6 +19,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { somarDias } from '../datas.ts';
 import { blocosDoEse } from './blocos.ts';
 import { Recusa } from '../escala/alocacoes.ts';
+import { antesDasPermutas } from '../permutas/antes-das-permutas.ts';
 import { estadoDoMes, estadoParaAlterar } from '../escala/estado.ts';
 
 /** Quem fez, como a escala diz: "SD FULANO". */
@@ -70,7 +71,7 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
   const inicio = recorte?.de ?? mesParaData(mes);
   const fim = recorte ? somarDias(recorte.ate, 1) : mesParaData(somarMeses(mes, 1));
   const un = await omeEPontoBase(c, unidadeId);
-  const { rows } = await c.query<LinhaLida>(
+  const { rows: lidas } = await c.query<LinhaLida>(
     `select a.id as alocacao_id, to_char(a.data, 'YYYY-MM-DD') as dia, t.inicio::text as inicio, t.fim::text as fim, m.matricula,
             s.id as servico_id, s.nome as servico, cat.nome as categoria,
             t.id as turno_id, t.letra, tu.nome as turno_ese,
@@ -86,6 +87,13 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
       where a.escala_id = $1 and a.unidade_id = $2 and a.data >= $3::date and a.data < $4::date`,
     [escalaId, unidadeId, inicio, fim],
   );
+  // 6.321 (C6): o ESE recebe a alocação de antes das permutas autorizadas, na vaga original, completa ou de diferença; a troca é na leitura, para a conferência, a gravação e o script usarem a mesma
+  // alocação. Uma consulta só, qualquer que seja o número de alocações; a alocação que o gestor mexeu depois da permuta fica como está
+  const antes = await antesDasPermutas(c, lidas.map((r) => r.alocacao_id));
+  const rows = lidas.map((r): LinhaLida => {
+    const o = antes.get(r.alocacao_id);
+    return o ? { ...r, matricula: o.matricula, guarnicao_id: o.guarnicaoId, guarnicao: o.guarnicao, funcao_id: o.funcaoId, funcao: o.funcao } : r;
+  });
   // os acúmulos do período, numa consulta: a guarnição e a função de cada vaga acumulada
   const acumulos = (
     await c.query<AcumuloLido>(

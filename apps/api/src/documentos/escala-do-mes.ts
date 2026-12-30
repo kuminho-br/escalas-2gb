@@ -108,7 +108,8 @@ export async function documentoDaEscala(
   executada?: DadosDaExecutada,
 ): Promise<{ pdf: Uint8Array; previa: boolean; titulo: string; unidadeId: string; previas: { escalaId: string; mes: string; oficiais: boolean }[] } | null> {
   if (!(await podeVerEscala(c, usuarioId, escalaId, mes, unidadeId))) return null;
-  const e = await montarEscalaDoMes(c, escalaId, mes, undefined, unidadeId);
+  // 6.321: o PDF da escala do mês (e a prévia) mostra cada serviço com quem estava nele antes das permutas autorizadas, na vaga original; a executada segue com quem cumpriu (a folha final lista as permutas)
+  const e = await montarEscalaDoMes(c, escalaId, mes, undefined, unidadeId, { antesDasPermutas: !executada });
   if (e.estado.estado === 'rascunho') return null;
   const cadastro = (
     await c.query<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados'; resumo_por_militar: boolean; servico_no_pdf: boolean; oficiais: boolean; da_unidade: boolean; assinante_nome: string | null; assinante_posto: string | null; assinante_funcao: string | null }>(

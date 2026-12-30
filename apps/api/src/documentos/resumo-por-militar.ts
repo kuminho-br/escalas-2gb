@@ -1,5 +1,5 @@
 // O resumo por militar do PDF da escala do mês (6.173): uma linha por militar com ao menos um serviço nesta escala no mês, por antiguidade, com os serviços dele (o dia e o turno).
-// Função pura: os dias são os da leitura da escala do mês (o ocupante de uma permuta autorizada já é quem entrou, 6.97) e a antiguidade vem do cadastro (`antiguidadeDe`).
+// Função pura: os dias são os da leitura da escala do mês (no PDF, com a alocação de antes das permutas autorizadas, 6.321: a permuta não conta para quem entrou) e a antiguidade vem do cadastro (`antiguidadeDe`).
 import type { DiaDaEscala, FaixaDoDia, OcupanteDaVaga } from 'contratos';
 import { compararAntiguidade, type Militar } from 'dominio';
 import { ORDEM_DO_TURNO } from '../permutas/texto-do-documento.ts';
