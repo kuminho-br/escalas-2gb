@@ -9,6 +9,7 @@ import { consultaUnidadesDaBusca } from '@/api/consulta';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
 import { consultaOpcoesDaPermuta, consultaPermutas } from '@/api/permutas';
 import { FaixaDaGrade } from '@/componentes/grade/FaixaDaGrade';
+import { BotaoDaPlanilha } from '@/componentes/grade/BotaoDaPlanilha';
 import { BotaoDeBaixo, FiltroDeEquipes, porUnidades } from '@/componentes/grade/FiltrosDaGrade';
 import type { EscolhaDaPermuta, EscolhaNaTabela, MotivosDaTroca } from '@/componentes/permutas/escolha-da-permuta';
 import { BotaoPermutas, type MapaDePermutas } from '@/componentes/permutas/ModoPermutas';
@@ -85,6 +86,12 @@ function GradeGeral() {
   }
   const celular = useEhCelular();
   const grade = dados.data;
+  // 6.275: o erro da planilha das alocações (a Grade mostra no lugar dos outros avisos). Ele é da Grade em que foi pedido (a unidade, o mês e as unidades subordinadas): ao trocar qualquer uma, some, e o
+  // pedido que falha depois da troca não o põe na Grade nova
+  const chaveDaPlanilha = `${eu.unidade.id}|${mes}|${deBaixo.ligado}`;
+  const [falhaDaPlanilha, setFalhaDaPlanilha] = useState<{ chave: string; erro: string } | null>(null);
+  const erroDaPlanilha = falhaDaPlanilha?.chave === chaveDaPlanilha ? falhaDaPlanilha.erro : null;
+  useEffect(() => setFalhaDaPlanilha(null), [chaveDaPlanilha]);
   // 6.85: o modo Permutas. Quem escala vê o botão; quem autoriza (gestão) vê também os botões do gestor no painel
   const papel = papelNaUnidade(eu);
   const podePermutar = papel !== null && !eu.soConsulta && !comum;
@@ -377,6 +384,8 @@ function GradeGeral() {
           </div>
         )}
         {grade && temUnidadesAbaixo && <BotaoDeBaixo valor={deBaixo} aoMudar={mudarDeBaixo} />}
+        {/* 6.275: a planilha das alocações do mês (backup): todos que veem a Grade geral, inclusive a unidade só de consulta, com as unidades de baixo se o botão acima está ligado */}
+        {grade && <BotaoDaPlanilha unidadeId={eu.unidade.id} sigla={eu.unidade.sigla} mes={mes} abaixo={deBaixo.ligado} aoFalhar={(erro) => setFalhaDaPlanilha(erro ? { chave: chaveDaPlanilha, erro } : null)} />}
         {grade && grade.grupos.length > 1 && <FiltroDeEquipes grupos={grade.grupos} ligadas={equipes} aoAlternar={alternar} />}
         {grade && grade.grupos.some((g) => g.linhas.some((l) => l.afastamentos.length > 0)) && (
           <label className="flex h-(--altura-controle) cursor-pointer items-center gap-2 text-corpo">
@@ -390,6 +399,7 @@ function GradeGeral() {
       {!comum && dados.isPending && <Espera />}
       {dados.error && <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>}
       {erroDaBusca && <p role="alert" className="text-alerta">{mensagemDe(erroDaBusca)}</p>}
+      {erroDaPlanilha && <p role="alert" className="text-alerta">{erroDaPlanilha}</p>}
       {grade && grade.grupos.length === 0 && grupos.length === 0 && <p className="text-apagado">Ninguém para mostrar neste mês.</p>}
       {grade && grade.grupos.length > 0 && grupos.length === 0 && !procurando && <p className="text-apagado">Ninguém com esse nome nas equipes escolhidas.</p>}
       {grade && grupos.length > 0 && semOsAfastados.length === 0 && <p className="text-apagado">Ninguém para mostrar: todos estão afastados o mês todo.</p>}
