@@ -1,6 +1,6 @@
 // As rotas das permutas (6.85). Registrar e conferir: quem escala (`CADASTRO`); registrar "como gestor", autorizar, recusar e desfazer: a gestão da unidade. Toda rota que muda a escala passa por
 // `comPassado` com os turnos das duas alocações; a recusa das regras é 409 com a frase.
-import { AlteracaoDaPermuta, DecisaoDaPermuta, EscolhaDaResposta, Id, Mes, NovaOferta, NovaPermuta, ParaConferir, PedidoDePermuta, RecusaDaPermuta, RespostaDeOferta } from 'contratos';
+import { AlteracaoDaPermuta, Data, DecisaoDaPermuta, EscolhaDaResposta, Id, Mes, NovaOferta, NovaPermuta, ParaConferir, PedidoDePermuta, RecusaDaPermuta, RespostaDeOferta } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -12,7 +12,7 @@ import { comPassado, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '..
 import { documentoDaPermuta } from './documento.ts';
 import { escolher, lerMural, publicadorDaOferta, publicar, responder, retirar } from './mural.ts';
 import { nomeDoArquivo } from './texto-do-documento.ts';
-import { aceitar, alocacoesDaPermuta, autorizar, cancelar, comoMinha, conferir, conferirDesfazer, desfazer, listar, militarDaAlocacao, minhasPermutas, mudarNumeroSei, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar, servicosQuePodemTrocar, unidadeDaPermuta } from './permutas.ts';
+import { aceitar, alocacoesDaPermuta, autorizar, cancelar, comoMinha, conferir, conferirDesfazer, desfazer, listar, militarDaAlocacao, minhasPermutas, mudarNumeroSei, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, MSG_MESES_DESLIGADA, MSG_MESMO_MES, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar, servicosDeOutroDia, servicosQuePodemTrocar, unidadeDaPermuta } from './permutas.ts';
 
 /** A permuta não retifica a escala publicada (decisão de 28/11): ela só aparece no Efetivo do dia e na Grade. */
 const SEM_RETIFICAR = { retificar: false };
@@ -50,22 +50,47 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
   };
 
   /**
-   * As opções de troca de um serviço para a Grade: cada serviço do mês, com o motivo de quem não pode trocar. Só lê; quem escala na unidade do serviço. Com `unidade` (a Grade com "Unidades subordinadas"),
-   * a gestão dessa unidade, igual ou acima da seção do serviço e com a chave das seções diferentes ligada nela, também recebe os serviços das outras seções (6.324); para quem não é gestora dela, a `unidade` é ignorada.
+   * O serviço da Grade que a rota de leitura recebe: quem escala na unidade dele; e, com `unidade` (a Grade com "Unidades subordinadas"), a gestão dessa unidade, igual ou acima da seção do serviço
+   * e com a chave das seções diferentes ligada nela, também lê os serviços das outras seções (6.324). Para quem não é gestora dela, a `unidade` é ignorada, sem 403.
    */
-  r.get('/permutas/opcoes', async (c) => {
+  const doServicoDaGrade = async (c: Context<AmbienteApi>): Promise<{ resposta: Response } | { alocacaoId: string; daGrade: string | undefined }> => {
     const alocacao = Id.safeParse(c.req.query('alocacaoId'));
-    if (!alocacao.success) return c.json({ erro: 'Serviço inválido.' }, 400);
+    if (!alocacao.success) return { resposta: c.json({ erro: 'Serviço inválido.' }, 400) };
     const unidadeId = await unidadeDoRegistro(dep.banco, 'alocacao', alocacao.data);
-    if (!unidadeId) return c.json({ erro: 'Serviço não encontrado.' }, 404);
+    if (!unidadeId) return { resposta: c.json({ erro: 'Serviço não encontrado.' }, 404) };
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
-    if (negado) return negado;
+    if (negado) return { resposta: negado };
     // a unidade da Grade só vale para a gestão dela: o escalante de cima abre as opções da seção como sempre, e não há 403 por mandá-la
     const pedida = c.req.query('unidade');
     const daGrade = pedida && Id.safeParse(pedida).success && (await temPapel(dep.banco, c.get('usuarioId'), pedida, GESTAO, hojeRecife())) ? pedida : undefined;
+    return { alocacaoId: alocacao.data, daGrade };
+  };
+
+  /** As opções de troca de um serviço para a Grade: cada serviço do mês, com o motivo de quem não pode trocar. Só lê. */
+  r.get('/permutas/opcoes', async (c) => {
+    const grade = await doServicoDaGrade(c);
+    if ('resposta' in grade) return grade.resposta;
     try {
-      return c.json(await opcoesDaPermuta(dep.banco, alocacao.data, daGrade));
+      return c.json(await opcoesDaPermuta(dep.banco, grade.alocacaoId, grade.daGrade));
     } catch (e) {
+      return resposta(c, e);
+    }
+  });
+
+  /**
+   * O "Outro mês" do Registrar permuta (6.325): sem `data`, se a chave dos meses diferentes vale; com `data` (um dia de outro mês), os serviços dele com o motivo de quem não pode trocar. Só lê.
+   * A chave desligada e o dia do mesmo mês são erro do pedido (400); o serviço que não sai é recusa (409), como nas opções.
+   */
+  r.get('/permutas/outro-mes', async (c) => {
+    const grade = await doServicoDaGrade(c);
+    if ('resposta' in grade) return grade.resposta;
+    const pedido = c.req.query('data');
+    const dia = pedido ? Data.safeParse(pedido) : null;
+    if (dia && !dia.success) return c.json({ erro: 'Dia inválido.' }, 400);
+    try {
+      return c.json(await servicosDeOutroDia(dep.banco, grade.alocacaoId, dia?.data ?? null, grade.daGrade));
+    } catch (e) {
+      if (e instanceof Recusa && (e.message === MSG_MESES_DESLIGADA || e.message === MSG_MESMO_MES)) return c.json({ erro: e.message }, 400);
       return resposta(c, e);
     }
   });

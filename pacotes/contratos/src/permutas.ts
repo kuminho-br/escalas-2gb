@@ -136,3 +136,15 @@ export type Mural = { ofertas: OfertaNoMural[]; minhas: MinhaOferta[]; respostas
 
 /** As opções de troca de um serviço, para a Grade (6.85.1): cada serviço do mês e da unidade, menos o escolhido; `motivo` nulo quer dizer que pode trocar. As regras de alocação (choque, voluntário PJES, afastamento) ficam na conferência da janela. */
 export type OpcoesDaPermuta = { alocacaoId: string; motivo: string | null }[];
+
+/**
+ * Um serviço de um dia de outro mês, para o "Outro mês" do Registrar permuta (6.325): o serviço, o militar dele (com a matrícula, que a busca aceita, e a seção) e o motivo de quem não pode trocar
+ * (o mesmo das opções da Grade); `null` pode trocar.
+ */
+export type ServicoDeOutroMes = {
+  alocacaoId: string; data: string; letra: string; inicio: string; fim: string; servico: string; /** a cor do serviço no cadastro */ cor: string; vaga: string | null;
+  militar: { id: string; nome: string; matricula: string; unidadeSigla: string };
+  motivo: string | null;
+};
+/** `ligada`: a chave dos meses diferentes vale para este serviço (na seção ou, entre seções, na unidade de cima); só então há busca por dia. Sem o dia, `servicos` vem vazio. */
+export type OutroMesDaPermuta = { ligada: boolean; servicos: ServicoDeOutroMes[] };
