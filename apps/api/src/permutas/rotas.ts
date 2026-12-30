@@ -12,10 +12,11 @@ import { comPassado, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '..
 import { documentoDaPermuta } from './documento.ts';
 import { escolher, lerMural, publicadorDaOferta, publicar, responder, retirar } from './mural.ts';
 import { nomeDoArquivo } from './texto-do-documento.ts';
-import { aceitar, alocacoesDaPermuta, autorizar, cancelar, comoMinha, conferir, conferirDesfazer, desfazer, listar, militarDaAlocacao, minhasPermutas, mudarNumeroSei, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar, servicosQuePodemTrocar } from './permutas.ts';
+import { aceitar, alocacoesDaPermuta, autorizar, cancelar, comoMinha, conferir, conferirDesfazer, desfazer, listar, militarDaAlocacao, minhasPermutas, mudarNumeroSei, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar, servicosQuePodemTrocar, unidadeDaPermuta } from './permutas.ts';
 
 /** A permuta não retifica a escala publicada (decisão de 28/11): ela só aparece no Efetivo do dia e na Grade. */
 const SEM_RETIFICAR = { retificar: false };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
@@ -34,7 +35,24 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     return respostaDoErroDoBanco(c, e);
   };
 
-  /** As opções de troca de um serviço para a Grade: cada serviço do mês, com o motivo de quem não pode trocar. Só lê; quem escala na unidade do serviço. */
+  /**
+   * A unidade que decide a permuta entre dois serviços (6.324): a seção, ou, entre seções diferentes, a unidade de cima que tem as duas. Entre seções, só a gestão dela registra e confere.
+   * Sem a primeira alocação, `null`: quem chama devolve a frase de sempre.
+   */
+  const unidadeDoPar = async (alocacaoA: string, alocacaoB: string): Promise<{ unidadeId: string | null; entreSecoes: boolean }> => {
+    // a seção da primeira e se a da segunda é outra, numa leitura só (uma linha curta, como a da seção de antes); sem a segunda alocação, vale a da primeira
+    const { rows } = UUID.test(alocacaoA) && UUID.test(alocacaoB) ? await dep.banco.query<{ unidade_id: string; entre: boolean }>('select a.unidade_id, b.unidade_id <> a.unidade_id as entre from alocacao a join alocacao b on b.id = $2 where a.id = $1', [alocacaoA, alocacaoB]) : { rows: [] };
+    const r = rows[0];
+    if (!r) return { unidadeId: await unidadeDoRegistro(dep.banco, 'alocacao', alocacaoA), entreSecoes: false };
+    if (!r.entre) return { unidadeId: r.unidade_id, entreSecoes: false };
+    const b = await unidadeDoRegistro(dep.banco, 'alocacao', alocacaoB);
+    return { unidadeId: await unidadeDaPermuta(dep.banco, { unidade_id: r.unidade_id }, { unidade_id: b! }), entreSecoes: true };
+  };
+
+  /**
+   * As opções de troca de um serviço para a Grade: cada serviço do mês, com o motivo de quem não pode trocar. Só lê; quem escala na unidade do serviço. Com `unidade` (a Grade com "Unidades subordinadas"),
+   * a gestão dessa unidade, acima da seção do serviço e com a chave das seções diferentes ligada nela, também recebe os serviços das outras seções (6.324).
+   */
   r.get('/permutas/opcoes', async (c) => {
     const alocacao = Id.safeParse(c.req.query('alocacaoId'));
     if (!alocacao.success) return c.json({ erro: 'Serviço inválido.' }, 400);
@@ -42,8 +60,14 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     if (!unidadeId) return c.json({ erro: 'Serviço não encontrado.' }, 404);
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
+    const daGrade = c.req.query('unidade');
+    if (daGrade !== undefined && daGrade !== unidadeId) {
+      if (!Id.safeParse(daGrade).success) return c.json({ erro: 'Unidade inválida.' }, 400);
+      const semGestao = await exigirPapel(c, daGrade, GESTAO);
+      if (semGestao) return semGestao;
+    }
     try {
-      return c.json(await opcoesDaPermuta(dep.banco, alocacao.data));
+      return c.json(await opcoesDaPermuta(dep.banco, alocacao.data, daGrade));
     } catch (e) {
       return resposta(c, e);
     }
@@ -52,9 +76,9 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
   r.post('/permutas/conferir', async (c) => {
     const corpo = await lerCorpo(c, ParaConferir);
     if (!corpo.ok) return corpo.resposta;
-    const unidadeId = await unidadeDoRegistro(dep.banco, 'alocacao', corpo.dados.alocacaoA);
+    const { unidadeId, entreSecoes } = await unidadeDoPar(corpo.dados.alocacaoA, corpo.dados.alocacaoB);
     if (!unidadeId) return c.json({ erro: MSG_ESCALA_MUDOU_DESDE_O_REGISTRO }, 409);
-    const negado = await exigirPapel(c, unidadeId, CADASTRO);
+    const negado = await exigirPapel(c, unidadeId, entreSecoes ? GESTAO : CADASTRO);
     if (negado) return negado;
     try {
       return c.json(await comUsuario(dep.banco, c.get('usuarioId'), (tx) => conferir(tx, corpo.dados.alocacaoA, corpo.dados.alocacaoB)));
@@ -67,9 +91,10 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const corpo = await lerCorpo(c, NovaPermuta);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
-    const unidadeId = await unidadeDoRegistro(dep.banco, 'alocacao', d.alocacaoA);
+    const { unidadeId, entreSecoes } = await unidadeDoPar(d.alocacaoA, d.alocacaoB);
     if (!unidadeId) return c.json({ erro: MSG_ESCALA_MUDOU_DESDE_O_REGISTRO }, 409);
-    const negado = await exigirPapel(c, unidadeId, d.comoGestor ? GESTAO : CADASTRO);
+    // entre seções (6.324), só a gestão da unidade de cima registra
+    const negado = await exigirPapel(c, unidadeId, d.comoGestor || entreSecoes ? GESTAO : CADASTRO);
     if (negado) return negado;
     const gestor = await temPapel(dep.banco, c.get('usuarioId'), unidadeId, GESTAO, hojeRecife());
     try {

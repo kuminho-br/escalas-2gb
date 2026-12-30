@@ -66,6 +66,8 @@ export function RegistrarPermuta({ mes, linhas, gestor, sai, colega, motivos, ao
   const todos = new Map<string, Servico>(militares.flatMap((l) => [...servicosDe(l), ...Object.entries(l.dias).flatMap(([data, bs]) => bs.filter((b) => b.permuta).map((bloco) => ({ alocacaoId: bloco.alocacaoId, data, bloco, linha: l }))) ].map((s) => [s.alocacaoId, s] as const)));
   const a = todos.get(sai);
   const b = colega ? todos.get(colega) : undefined;
+  // o militar de outra seção (a permuta entre seções, 6.324) leva a sigla da seção dele
+  const comSecao = (l: LinhaDaGrade) => (a && l.unidadeSigla !== a.linha.unidadeSigla ? `${nomeDe(l)} (${l.unidadeSigla})` : nomeDe(l));
 
   const [motivo, setMotivo] = useState('');
   const [sei, setSei] = useState('');
@@ -103,13 +105,13 @@ export function RegistrarPermuta({ mes, linhas, gestor, sai, colega, motivos, ao
       <p className="min-w-0 flex-1 text-corpo">
         {quem ? (
           <>
-            <b>{nomeDe(quem.linha)}</b> deixa {textoDe(quem)} <span aria-hidden>→</span> assume {recebe ? textoDe(recebe) : <span className="text-apagado">o serviço do colega</span>}
+            <b>{comSecao(quem.linha)}</b> deixa {textoDe(quem)} <span aria-hidden>→</span> assume {recebe ? textoDe(recebe) : <span className="text-apagado">o serviço do colega</span>}
           </>
         ) : (
           <span className="text-apagado">Falta escolher o serviço do colega.</span>
         )}
       </p>
-      {quem && <Button type="button" variant="secundario" size="sm" className="max-sm:h-11" aria-label={`Trocar o serviço de ${nomeDe(quem.linha)}`} onClick={() => aoTrocar(rotulo)}>Trocar</Button>}
+      {quem && <Button type="button" variant="secundario" size="sm" className="max-sm:h-11" aria-label={`Trocar o serviço de ${comSecao(quem.linha)}`} onClick={() => aoTrocar(rotulo)}>Trocar</Button>}
     </li>
   );
 
@@ -145,7 +147,7 @@ export function RegistrarPermuta({ mes, linhas, gestor, sai, colega, motivos, ao
                 <ul aria-label="Militares achados" className="flex flex-wrap gap-1.5">
                   {achados.map((l) => (
                     <li key={l.militarId}>
-                      <Button type="button" variant="secundario" size="sm" className="max-sm:h-11" onClick={() => setMilitarDaBusca(l.militarId)}>{nomeDe(l)}</Button>
+                      <Button type="button" variant="secundario" size="sm" className="max-sm:h-11" onClick={() => setMilitarDaBusca(l.militarId)}>{comSecao(l)}</Button>
                     </li>
                   ))}
                 </ul>

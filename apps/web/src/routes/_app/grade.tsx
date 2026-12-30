@@ -135,7 +135,8 @@ function GradeGeral() {
     setAvisoDaFaixa(null);
     const meu = ++pedidoDasOpcoes.current;
     try {
-      const lista = await queryClient.fetchQuery(consultaOpcoesDaPermuta(alocacaoId));
+      // com as unidades subordinadas, a unidade da Grade vai junto: se ela liga a permuta entre seções, as opções trazem as outras seções (6.324)
+      const lista = await queryClient.fetchQuery(consultaOpcoesDaPermuta(alocacaoId, deBaixo.ligado ? eu.unidade.id : undefined));
       if (meu !== pedidoDasOpcoes.current) return;
       setMotivos(new Map(lista.map((o) => [o.alocacaoId, o.motivo])));
       setEscolha({ etapa: 'colega', sai: { alocacaoId, militarId } });

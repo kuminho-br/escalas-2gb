@@ -285,6 +285,45 @@ describe('Registrar permuta escolhendo na Grade (6.85.1)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Função diferente.');
   });
 
+  // 6.324: com "Unidades subordinadas" a Grade manda a unidade dela ao pedir as opções (a API traz as outras seções se a unidade liga a permuta entre seções); sem elas, não manda
+  const UNIDADES_DO_GB = { 'GET /api/consulta/unidades': { status: 200, corpo: [{ id: 'u-gb', sigla: '2º GB', nivel: 3, maeId: null }, { id: 'u-1sb', sigla: '1ª SB', nivel: 4, maeId: 'u-gb' }] } };
+  const ultimoPedidoDeOpcoes = (f: ReturnType<typeof simularApi>) =>
+    String(f.mock.calls.map(([e]) => String(e instanceof Request ? e.url : e)).filter((u) => u.includes('/api/permutas/opcoes')).at(-1));
+
+  it('a Grade com "Unidades subordinadas" pede as opções com a unidade da Grade (6.324)', async () => {
+    const f = entrar(GESTOR, { ...OPCOES, ...CONFERE(OK), ...UNIDADES_DO_GB });
+    await userEvent.click(await screen.findByRole('button', { name: 'Unidades subordinadas' }));
+    await ligarModo();
+    await userEvent.click(await screen.findByRole('button', { name: 'Registrar permuta' }));
+    await FAIXA('Clique no serviço que sai.');
+    await userEvent.click(servicoDe('TAVARES', 14));
+    await FAIXA('Agora o serviço do colega.');
+    expect(ultimoPedidoDeOpcoes(f)).toContain('alocacaoId=a-t14');
+    expect(ultimoPedidoDeOpcoes(f)).toContain('unidade=u-gb');
+  });
+
+  it('sem "Unidades subordinadas", as opções não levam a unidade', async () => {
+    const f = await ligarFaixa(GESTOR, UNIDADES_DO_GB);
+    await userEvent.click(servicoDe('TAVARES', 14));
+    await FAIXA('Agora o serviço do colega.');
+    expect(ultimoPedidoDeOpcoes(f)).toContain('alocacaoId=a-t14');
+    expect(ultimoPedidoDeOpcoes(f)).not.toContain('unidade=');
+  });
+
+  it('o serviço de outra seção que a API trouxe é alvo, e o colega leva a sigla da seção dele na janela (6.324)', async () => {
+    const OUTRA_SECAO: LinhaDaGrade = { ...linha('SILVA', 'SD', { [`${MES}-16`]: [bloco('a-s16')] }), unidadeId: 'u-2sb', unidadeSigla: '2ª SB' };
+    const grade: GradeDoMes = { ...GRADE, grupos: [{ chave: 'eq', nome: 'Alfa', linhas: [...GRADE.grupos[0]!.linhas, OUTRA_SECAO] }] };
+    const opcoes = { 'GET /api/permutas/opcoes': { status: 200, corpo: [{ alocacaoId: 'a-n20', motivo: null }, { alocacaoId: 'a-s16', motivo: null }] } };
+    await ligarFaixa(GESTOR, { ...opcoes, ...UNIDADES_DO_GB, [`GET /api/unidades/u-gb/grade/${MES}`]: { status: 200, corpo: grade } });
+    await userEvent.click(servicoDe('TAVARES', 14));
+    await FAIXA('Agora o serviço do colega.');
+    expect(servicoDe('SILVA', 16)).not.toHaveAttribute('data-travado');
+    await userEvent.click(servicoDe('SILVA', 16));
+    const janela = within(await screen.findByRole('dialog', { name: 'Registrar permuta' }));
+    expect(janela.getByText('SD SILVA (2ª SB)')).toBeInTheDocument();
+    expect(janela.queryByText('CB TAVARES (1ª SB)')).toBeNull();
+  });
+
   it('o serviço que a API não listou: o do papel Administrativo (de qualquer nome) diz que não entra em permuta; o outro, que é de fora (6.307.1)', async () => {
     const ADMINISTRATIVO = { id: 's-adm', nome: 'Adm', cor: '#8A94A1', tipo: 'ordinario' as const, administrativo: true };
     const grade: GradeDoMes = { ...GRADE, grupos: [{ chave: 'eq', nome: 'Alfa', linhas: [
