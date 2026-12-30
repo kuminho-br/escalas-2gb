@@ -1,29 +1,28 @@
 import { MarcasDoCadastro } from '@/componentes/MarcaDeHerdado';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { mesPorExtenso, somarMeses, type Parametro } from 'contratos';
-import { useState, type FormEvent } from 'react';
+import { mesPorExtenso, type Parametro } from 'contratos';
+import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { atualizarEscalas, consultaEscalas, marcarBlocosDaUnidade } from '@/api/escalas';
-import { consultaParametros, salvarParametro } from '@/api/configuracoes';
+import { consultaParametros } from '@/api/configuracoes';
 import { ehAdministrador, ehGestorNaUnidade, ehGestorOuAdministrador, ehMilitarComum, podeMudarParametro } from '@/api/eu';
 import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { EquipesDaUnidade } from '@/componentes/configuracoes/EquipesDaUnidade';
 import { MetaDeAtivacao } from '@/componentes/configuracoes/MetaDeAtivacao';
+import { MudarParametro, textoDoValor } from '@/componentes/configuracoes/MudarParametro';
+import { RegrasDasPermutas } from '@/componentes/configuracoes/RegrasDasPermutas';
 import { TextosDeAjuda } from '@/componentes/configuracoes/TextosDeAjuda';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
 import { Button } from '@/componentes/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
-import { Selecao } from '@/componentes/Selecao';
-import { Input } from '@/componentes/ui/input';
-import { Label } from '@/componentes/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/componentes/ui/table';
 import { PainelComMenu } from '@/componentes/PainelComMenu';
 import { TabsContent } from '@/componentes/ui/tabs';
 import { ABA_DOS_MODELOS, ABAS_DA_ESCALA, type AbaDaEscala as Aba } from '@/lib/configuracoes';
 import { mesAtual } from '@/lib/meses';
+import { quantasRelaxadas, TODAS_AS_CHAVES_DAS_PERMUTAS } from '@/lib/regras-das-permutas';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
@@ -155,12 +154,11 @@ function BlocosDoVoluntariado({ unidadeId, podeMudar }: { unidadeId: string; pod
   );
 }
 
-const textoDoValor = (p: Parametro) => (typeof p.valor === 'boolean' ? (p.valor ? 'Sim' : 'Não') : String(p.valor));
-
 function RegrasDoProcesso({ unidadeId, sigla, podeMudar }: { unidadeId: string; sigla: string; podeMudar: boolean }) {
   const mes = mesAtual();
   const { data, error, isPending } = useQuery(consultaParametros(unidadeId, mes));
   const [mudando, setMudando] = useState<Parametro | null>(null);
+  const [abrirPermutas, setAbrirPermutas] = useState(false);
 
   if (isPending) return <Espera className="py-6" />;
   if (error) return <p role="alert" className="py-6 text-alerta">{mensagemDe(error)}</p>;
@@ -182,7 +180,23 @@ function RegrasDoProcesso({ unidadeId, sigla, podeMudar }: { unidadeId: string; 
         </TableHeader>
         <TableBody>
           {/* o tamanho do ciclo do Pronto fica na aba Equipes das Configurações da escala (6.98.1; a aba veio para cá na 6.121) */}
-          {data.filter((p) => p.chave !== 'CICLO_DO_PRONTO_EQUIPES').map((p) => (
+          {/* as restrições das permutas têm janela própria (6.324): na tabela fica uma linha só, no lugar da primeira delas */}
+          {data.filter((p) => p.chave !== 'CICLO_DO_PRONTO_EQUIPES' && (!TODAS_AS_CHAVES_DAS_PERMUTAS.includes(p.chave) || p.chave === TODAS_AS_CHAVES_DAS_PERMUTAS[0])).map((p) => p.chave === TODAS_AS_CHAVES_DAS_PERMUTAS[0] ? (
+            <TableRow key="permutas">
+              <TableCell className="whitespace-normal">
+                <span className="font-medium">Permutas</span>
+                <span className="block max-w-[52ch] text-sm text-apagado">Quais restrições das permutas esta unidade relaxa.</span>
+              </TableCell>
+              <TableCell className="font-cond text-base">{quantasRelaxadas(new Map(data.map((x) => [x.chave, x.valor])))}</TableCell>
+              <TableCell><span className="text-apagado">—</span></TableCell>
+              <TableCell><span className="text-apagado">—</span></TableCell>
+              <TableCell className="text-right">
+                <Button variant="secundario" size="sm" onClick={() => setAbrirPermutas(true)}>
+                  Regras das permutas
+                </Button>
+              </TableCell>
+            </TableRow>
+          ) : (
             <TableRow key={p.chave}>
               <TableCell className="whitespace-normal">
                 <span className="font-medium">{p.rotulo}</span>
@@ -212,74 +226,7 @@ function RegrasDoProcesso({ unidadeId, sigla, podeMudar }: { unidadeId: string; 
         </TableBody>
       </Table>
       {mudando && <MudarParametro unidadeId={unidadeId} parametro={mudando} aoFechar={() => setMudando(null)} />}
+      {abrirPermutas && <RegrasDasPermutas unidadeId={unidadeId} parametros={data} podeMudar={podeMudar} aoFechar={() => setAbrirPermutas(false)} />}
     </div>
-  );
-}
-
-function MudarParametro({ unidadeId, parametro, aoFechar }: { unidadeId: string; parametro: Parametro; aoFechar: () => void }) {
-  const queryClient = useQueryClient();
-  const [valor, setValor] = useState(textoDoValor(parametro));
-  const [vigencia, setVigencia] = useState(somarMeses(mesAtual(), 1));
-  const [norma, setNorma] = useState(parametro.normaReferencia ?? '');
-  const [erro, setErro] = useState<string | null>(null);
-  const [salvando, setSalvando] = useState(false);
-
-  async function salvar(e: FormEvent) {
-    e.preventDefault();
-    setErro(null);
-    setSalvando(true);
-    try {
-      await salvarParametro(unidadeId, { chave: parametro.chave, valor, vigencia, normaReferencia: norma.trim() || undefined });
-      await queryClient.invalidateQueries({ queryKey: ['parametros'] });
-      aoFechar();
-    } catch (e) {
-      setErro(mensagemDe(e));
-    } finally {
-      setSalvando(false);
-    }
-  }
-
-  return (
-    <Dialog open onOpenChange={(v) => !v && aoFechar()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{parametro.rotulo}</DialogTitle>
-          <DialogDescription>O valor atual continua valendo até o mês anterior ao escolhido.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={salvar} className="grid gap-4">
-          <div className="grid gap-1.5">
-            <Label htmlFor="param-valor">Novo valor</Label>
-            {parametro.tipo === 'simnao' ? (
-              <Selecao id="param-valor" value={valor} onChange={(e) => setValor(e.target.value)}>
-                <option value="Sim">Sim</option>
-                <option value="Não">Não</option>
-              </Selecao>
-            ) : (
-              <Input
-                id="param-valor"
-                type={parametro.tipo === 'inteiro' || parametro.tipo === 'decimal' ? 'number' : 'text'}
-                step={parametro.tipo === 'inteiro' ? 1 : parametro.tipo === 'decimal' ? 'any' : undefined}
-                value={valor}
-                onChange={(e) => setValor(e.target.value)}
-              />
-            )}
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="param-mes">A partir de</Label>
-            <Input id="param-mes" type="month" value={vigencia} min={mesAtual()} onChange={(e) => setVigencia(e.target.value)} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="param-norma">Norma de referência</Label>
-            <Input id="param-norma" value={norma} placeholder="Ex.: Portaria 12/2026" onChange={(e) => setNorma(e.target.value)} />
-          </div>
-          {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
-          <DialogFooter>
-            <Button type="submit" disabled={salvando || !vigencia}>
-              Salvar a partir de {vigencia ? mesPorExtenso(vigencia) : '…'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }

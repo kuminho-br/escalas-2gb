@@ -14,7 +14,13 @@ import { exigirSemTrava } from '../travas/travas.ts';
  * (espaço da grade na planilha; não se aplica ao sistema novo), ADM_CUMPRE_CARGA (6.37: o choque de horário vale para todos, sem configuração) e
  * PERMITIR_PJES_ANTES_DO_PRONTO (6.108: o descanso depois do PJES é regra fixa).
  */
-export const CHAVES_SISTEMA = ['CARGA_MENSAL_HORAS', 'SALDOS_ADM_POR_MILITAR', 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', 'PERMUTA_SERVICOS_DIFERENTES', 'PERMUTA_FUNCOES_DIFERENTES', 'CICLO_DO_PRONTO_EQUIPES', 'REMESSA_DIA_LIMITE', 'PRONTO_SO_NO_DIA_DA_EQUIPE'];
+// 6.324 (RN-87): uma chave por restrição das permutas, na ordem da janela "Regras das permutas"
+const CHAVES_NOVAS_DAS_PERMUTAS = [
+  'PERMUTA_DURACOES_DIFERENTES', 'PERMUTA_COM_ACUMULO', 'PERMUTA_MESES_DIFERENTES', 'PERMUTA_SECOES_DIFERENTES',
+  'PERMUTA_RELEVAR_AFASTAMENTO', 'PERMUTA_RELEVAR_CNH', 'PERMUTA_RELEVAR_VOLUNTARIO_PJES', 'PERMUTA_RELEVAR_DIARIA_UNICA', 'PERMUTA_RELEVAR_DESCANSO_PJES', 'PERMUTA_RELEVAR_JORNADA',
+  'PERMUTA_PEDIDO_SERVICO_PASSADO', 'PERMUTA_PEDIDO_ESCALA_FECHADA',
+];
+export const CHAVES_SISTEMA = ['CARGA_MENSAL_HORAS', 'SALDOS_ADM_POR_MILITAR', 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', 'PERMUTA_SERVICOS_DIFERENTES', 'PERMUTA_FUNCOES_DIFERENTES', ...CHAVES_NOVAS_DAS_PERMUTAS, 'CICLO_DO_PRONTO_EQUIPES', 'REMESSA_DIA_LIMITE', 'PRONTO_SO_NO_DIA_DA_EQUIPE'];
 const DEFINICOES: DefParametro[] = [...PARAM_CATALOGO, ...PARAM_SISTEMA_NOVO].filter((d) => CHAVES_SISTEMA.includes(d.chave));
 
 const ordenarPorNome = <T extends { nome: string }>(l: T[]) => l.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -98,6 +104,15 @@ export async function parametroEmVigor(c: Consulta, unidadeId: string, chave: st
   const { rows } = await c.query<LinhaParam>(`${SELECT_PARAMETROS} and p.chave = $2`, [unidadeId, chave]);
   const v = linhaEmVigor(rows, mes);
   return (v ? v.valor : def?.padrao) as ValorParametro;
+}
+
+/** `parametroEmVigor` de várias chaves da mesma unidade numa leitura só (a conferência da permuta lê as 14 chaves dela de uma vez, 6.324). */
+export async function parametrosEmVigor(c: Consulta, unidadeId: string, chaves: string[], mes: string): Promise<Map<string, ValorParametro>> {
+  const { rows } = await c.query<LinhaParam>(`${SELECT_PARAMETROS} and p.chave = any($2::text[])`, [unidadeId, chaves]);
+  return new Map(chaves.map((chave) => {
+    const v = linhaEmVigor(rows.filter((r) => r.chave === chave), mes);
+    return [chave, (v ? v.valor : defDoSistema(chave)?.padrao) as ValorParametro] as const;
+  }));
 }
 
 /** Valor em vigor no mês de cada parâmetro editável. */

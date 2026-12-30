@@ -97,7 +97,8 @@ describe('os três parâmetros das permutas', () => {
     const r = await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/parametros?mes=2026-12`);
     expect(r.status).toBe(200);
     const lista = (await r.json()) as { chave: string; grupo: string; rotulo: string; tipo: string; valor: unknown; origem: string }[];
-    const permutas = lista.filter((p) => p.chave.startsWith('PERMUTA_'));
+    // as chaves que a 6.324 acrescentou têm o teste próprio em configuracoes.test.ts
+    const permutas = lista.filter((p) => ['PERMUTA_SERVICOS_DIFERENTES', 'PERMUTA_FUNCOES_DIFERENTES'].includes(p.chave));
     expect(permutas.map((p) => [p.chave, p.rotulo, p.tipo, p.valor, p.origem])).toEqual([
       ['PERMUTA_SERVICOS_DIFERENTES', 'Permitir permutas entre serviços diferentes (de mesma carga horária)?', 'simnao', false, 'padrao'],
       ['PERMUTA_FUNCOES_DIFERENTES', 'Permitir permutas entre funções diferentes da guarnição?', 'simnao', false, 'padrao'],

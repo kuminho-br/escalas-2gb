@@ -53,9 +53,16 @@ export const responderOferta = (queryClient: QueryClient, ofertaId: string, aloc
 export const escolherResposta = (queryClient: QueryClient, ofertaId: string, respostaId: string) => gravando(queryClient, pedir<MinhaPermuta>('POST', `/api/minhas-permutas/mural/${ofertaId}/escolher`, { respostaId }));
 export const retirarOferta = (queryClient: QueryClient, ofertaId: string) => gravando(queryClient, pedir<{ ok: true }>('POST', `/api/minhas-permutas/mural/${ofertaId}/retirar`, {}));
 
-/** As opções de troca de um serviço, para a Grade (6.85.1): cada serviço do mês, com o motivo de quem não pode. Sempre busca de novo. */
-export const consultaOpcoesDaPermuta = (alocacaoId: string) =>
-  queryOptions({ queryKey: ['permutas', 'opcoes-da-grade', alocacaoId], queryFn: () => pedir<OpcoesDaPermuta>('GET', `/api/permutas/opcoes?alocacaoId=${alocacaoId}`), gcTime: 0, staleTime: 0, retry: false });
+/**
+ * As opções de troca de um serviço, para a Grade (6.85.1): cada serviço do mês, com o motivo de quem não pode. Sempre busca de novo. Com `unidadeDaGrade` (a Grade com "Unidades subordinadas", 6.324), a API
+ * também traz os serviços das outras seções dessa unidade, se ela liga a permuta entre seções.
+ */
+export const consultaOpcoesDaPermuta = (alocacaoId: string, unidadeDaGrade?: string) =>
+  queryOptions({
+    queryKey: ['permutas', 'opcoes-da-grade', alocacaoId, unidadeDaGrade ?? null],
+    queryFn: () => pedir<OpcoesDaPermuta>('GET', `/api/permutas/opcoes?alocacaoId=${alocacaoId}${unidadeDaGrade ? `&unidade=${unidadeDaGrade}` : ''}`),
+    gcTime: 0, staleTime: 0, retry: false,
+  });
 
 /** O documento .docx de uma permuta (6.87), desde o registro: o nome do arquivo é o da API (permuta-12-2026.docx). */
 export const baixarDocumentoDaPermuta = (id: string, numero: string) => baixarPorGet(`/api/permutas/${id}/documento`, `permuta-${numero.replace('/', '-')}.docx`);

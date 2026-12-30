@@ -87,7 +87,7 @@ export async function muralDoMilitar(banco: Consulta, militarId: string, hoje: s
       where o.situacao = 'aberta' and a.militar_id = o.publicada_por and o.publicada_por <> $1 and a.data >= $2::date
         and not exists (select 1 from resposta_a_oferta r where r.oferta_id = o.id and r.militar_id = $1)
         -- só vale a pena conferir a oferta de uma unidade e um mês em que o militar tem serviço
-        and exists (select 1 from alocacao m where m.militar_id = $1 and m.unidade_id = a.unidade_id and m.data >= $2::date and date_trunc('month', m.data) = date_trunc('month', a.data))
+        and exists (select 1 from alocacao m where m.militar_id = $1 and m.unidade_id = a.unidade_id and m.data >= $2::date and date_trunc('month', m.data) in (date_trunc('month', a.data), date_trunc('month', a.data) + interval '1 month'))
       order by a.data, o.publicada_em`,
     [militarId, hoje],
   );

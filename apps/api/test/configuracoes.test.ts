@@ -16,6 +16,12 @@ afterAll(async () => {
 
 const parametros = (u: string, mes = atual) => api.pedir('escalante', 'GET', `/api/unidades/${u}/parametros?mes=${mes}`);
 const doCatalogo = (lista: Parametro[], chave: string) => lista.find((p) => p.chave === chave)!;
+// 6.324: as 14 chaves das permutas (as duas de antes e as doze novas), na ordem da janela "Regras das permutas"
+const CHAVES_DAS_PERMUTAS_NA_ORDEM = [
+  'PERMUTA_SERVICOS_DIFERENTES', 'PERMUTA_FUNCOES_DIFERENTES', 'PERMUTA_DURACOES_DIFERENTES', 'PERMUTA_COM_ACUMULO', 'PERMUTA_MESES_DIFERENTES', 'PERMUTA_SECOES_DIFERENTES',
+  'PERMUTA_RELEVAR_AFASTAMENTO', 'PERMUTA_RELEVAR_CNH', 'PERMUTA_RELEVAR_VOLUNTARIO_PJES', 'PERMUTA_RELEVAR_DIARIA_UNICA', 'PERMUTA_RELEVAR_DESCANSO_PJES', 'PERMUTA_RELEVAR_JORNADA',
+  'PERMUTA_PEDIDO_SERVICO_PASSADO', 'PERMUTA_PEDIDO_ESCALA_FECHADA',
+];
 
 describe('tipos de afastamento', () => {
   it('lista os tipos e cria um novo (admin)', async () => {
@@ -71,12 +77,22 @@ describe('parâmetros', () => {
     const r = await parametros(api.ids.secao);
     expect(r.status).toBe(200);
     const lista = await r.json();
-    expect(lista.map((p: { chave: string }) => p.chave)).toEqual(['CARGA_MENSAL_HORAS', 'SALDOS_ADM_POR_MILITAR', 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', 'PERMUTA_SERVICOS_DIFERENTES', 'PERMUTA_FUNCOES_DIFERENTES', 'CICLO_DO_PRONTO_EQUIPES', 'REMESSA_DIA_LIMITE', 'PRONTO_SO_NO_DIA_DA_EQUIPE']);
+    expect(lista.map((p: { chave: string }) => p.chave)).toEqual(['CARGA_MENSAL_HORAS', 'SALDOS_ADM_POR_MILITAR', 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', ...CHAVES_DAS_PERMUTAS_NA_ORDEM, 'CICLO_DO_PRONTO_EQUIPES', 'REMESSA_DIA_LIMITE', 'PRONTO_SO_NO_DIA_DA_EQUIPE']);
     expect(doCatalogo(lista, 'CARGA_MENSAL_HORAS')).toMatchObject({ valor: 160, origem: 'padrao', unidadeSigla: null, rotulo: 'Carga mensal (horas)' });
     // 6.273: o dia-limite da remessa nasce com o padrão 5 (é só um aviso)
     expect(doCatalogo(lista, 'REMESSA_DIA_LIMITE')).toMatchObject({ valor: 5, origem: 'padrao', rotulo: 'Dia-limite da remessa' });
     // 6.293: a regra "Pronto só no dia da equipe" (RN-167) nasce ligada
     expect(doCatalogo(lista, 'PRONTO_SO_NO_DIA_DA_EQUIPE')).toMatchObject({ valor: true, origem: 'padrao', rotulo: 'Pronto só no dia da equipe' });
+  });
+
+  // 6.324 (RN-87): uma chave por restrição das permutas, todas desligadas ao nascer
+  it('as chaves das permutas aparecem desligadas por padrão', async () => {
+    const lista = (await (await parametros(api.ids.secao)).json()) as Parametro[];
+    const permutas = lista.filter((p) => p.chave.startsWith('PERMUTA_'));
+    expect(permutas.map((p) => p.chave)).toEqual(CHAVES_DAS_PERMUTAS_NA_ORDEM);
+    expect(permutas.map((p) => p.chave)).not.toContain('PERMUTA_PRECISA_ACEITE');
+    for (const p of permutas) expect(p, p.chave).toMatchObject({ valor: false, origem: 'padrao', tipo: 'simnao' });
+    for (const p of permutas) expect(p.rotulo, p.chave).toMatch(/^Permitir .*\?$/);
   });
 
   it('parâmetro do 2º GB vale para a 1ª SB (herdado, com a sigla)', async () => {
