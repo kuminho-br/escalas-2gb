@@ -2,6 +2,7 @@ import { mesPorExtenso, somarMeses, type Parametro } from 'contratos';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import type { EuDaApi } from '@/api/eu';
 import { CHAVES_DAS_PERMUTAS, quantasRelaxadas, TODAS_AS_CHAVES_DAS_PERMUTAS } from '@/lib/regras-das-permutas';
 import { abrir, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
@@ -42,7 +43,7 @@ const LISTA = (permutas: Parametro[] = PERMUTAS()) => [
 ];
 const GESTOR = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
 
-function api(lista: Parametro[] = LISTA(), eu = GESTOR, extra: Parameters<typeof simularApi>[0] = {}) {
+function api(lista: Parametro[] = LISTA(), eu: EuDaApi = GESTOR, extra: Parameters<typeof simularApi>[0] = {}) {
   return simularApi({
     '/api/eu': { status: 200, corpo: eu },
     [`GET ${PARAMS}`]: { status: 200, corpo: lista },
