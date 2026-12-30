@@ -135,6 +135,19 @@ describe('o "Outro mês" no Registrar permuta (6.325)', () => {
     expect(corpoEnviado(f, 'POST /api/permutas/conferir')).toEqual({ alocacaoA: 'a-t14', alocacaoB: 'a-n20' });
   });
 
+  // revisão final (Opus, I4): o campo de data passa por 0002, 0020 e 0202 enquanto o ano é digitado, e cada um é uma data bem formada que a API recusa
+  it('enquanto o ano é digitado (0202-02-03), não busca nem mostra erro; com o ano inteiro, busca', async () => {
+    const { f, janela } = await abrirAJanela(DIA_DE_JANEIRO);
+    await abrirOutroMes(janela);
+    for (const parcial of ['0002-02-03', '0020-02-03', '0202-02-03']) digitarODia(janela, parcial);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(chamadasDoOutroMes(f)).toHaveLength(1);
+    expect(janela.queryByRole('alert')).toBeNull();
+    digitarODia(janela, '2027-02-03');
+    await waitFor(() => expect(chamadasDoOutroMes(f)).toHaveLength(2));
+    expect(chamadasDoOutroMes(f)[1]).toContain('data=2027-02-03');
+  });
+
   it('um dia sem serviço diz "Nenhum serviço neste dia."', async () => {
     const { janela } = await abrirAJanela({ ligada: true, servicos: [] });
     await abrirOutroMes(janela);

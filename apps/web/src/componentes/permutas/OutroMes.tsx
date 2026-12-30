@@ -13,6 +13,8 @@ import { normalizarBusca } from '@/lib/texto';
 import { classeDaPlaca, diaComMes } from './situacao';
 
 const MSG_MESMO_MES = 'Escolha um dia de outro mês: os deste mês estão na Grade.';
+/** O primeiro ano que a API aceita num dia (`Data` dos contratos): o campo de data passa por 0002, 0020 e 0202 enquanto o ano é digitado, e esses não se buscam. */
+const ANO_MINIMO = 1900;
 
 /**
  * O "Outro mês" do Registrar permuta (6.325), dentro da caixa da procura pelo nome: o gestor digita o dia, escolhe o militar que tem serviço nele e o serviço, sem carregar a Grade do outro mês.
@@ -36,7 +38,7 @@ export function OutroMes({ sai, mesDoQueSai, unidadeDaGrade, secaoDeQuemSai, col
   const [dia, setDia] = useState('');
   const [texto, setTexto] = useState('');
   const [militarId, setMilitarId] = useState<string | null>(null);
-  const completo = /^\d{4}-\d{2}-\d{2}$/.test(dia);
+  const completo = /^\d{4}-\d{2}-\d{2}$/.test(dia) && Number(dia.slice(0, 4)) >= ANO_MINIMO;
   const mesmoMes = completo && dia.slice(0, 7) === mesDoQueSai;
   const doDia = useQuery({ ...consultaOutroMes(sai, dia, unidadeDaGrade), enabled: completo && !mesmoMes });
   const servicos = doDia.data?.servicos ?? [];
