@@ -66,6 +66,9 @@ export function periodosDeAfastamento(dias: string[], tipoDoDia: (dia: string) =
 /** O dia de 'aaaa-mm-dd' pertence ao mês 'aaaa-mm'? */
 const doMes = (d: string, mes: string) => d.slice(0, 7) === mes;
 
+/** As unidades que a Grade mostra com "Unidades subordinadas": a da Grade (`$1`) e as de baixo. `coluna` é a do id da unidade. A planilha das alocações (6.275) usa o mesmo trecho. */
+export const naArvoreDaGrade = (coluna: string) => `${coluna} in (select x.id from unidade x join unidade y on y.id = $1 where x.caminho <@ y.caminho)`;
+
 /**
  * `extras`: militares que a busca achou (6.95), na ordem dela: os que já estão na Grade saem, e os outros (até `maximoDeExtras`, 6.103) entram no grupo "Achados pela busca", só para ler. Quem corta é a
  * Grade, que sabe quem está nela: cortando antes, um nome comum tomava a conta de quem está fora.
@@ -128,7 +131,7 @@ export async function montarGradeDoMes(
   // quem tem serviço no mês, e em que unidade: só isso vem desta consulta. As alocações em si (o mês e o dia antes e o dia depois, para o turno do dia 31 enxergar o dia 1º) vêm da janela mais abaixo,
   // lida uma vez só (6.219: antes as mesmas alocações vinham também desta consulta). Com o botão ligado, vêm também as das unidades de baixo (6.121): delas saem os externos que elas escalaram. Só
   // vale a pré-escala e o serviço sem escala (o que a escala em andamento grava aparece pela janela, como serviço de outra unidade)
-  const naArvore = (coluna: string) => `${coluna} in (select x.id from unidade x join unidade y on y.id = $1 where x.caminho <@ y.caminho)`;
+  const naArvore = naArvoreDaGrade;
   const comServicoNoMes = (
     await c.query<{ militar_id: string; unidade_id: string | null }>(
       `select distinct a.militar_id, ${opcoes.abaixo ? 'a.unidade_id' : 'null::uuid as unidade_id'}

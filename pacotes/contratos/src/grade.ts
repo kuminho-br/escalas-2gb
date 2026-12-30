@@ -74,6 +74,10 @@ export type LinhaDaGrade = {
  */
 export type GrupoDaGrade = { chave: string; nome: string; linhas: LinhaDaGrade[] };
 
+/** 6.275: o pedido da planilha das alocações do mês pela Grade geral: com `abaixo`, também as unidades de baixo (o botão "Unidades subordinadas" da Grade). */
+export const PedidoDaPlanilhaDaGrade = z.object({ abaixo: z.boolean().default(false) });
+export type PedidoDaPlanilhaDaGrade = z.infer<typeof PedidoDaPlanilhaDaGrade>;
+
 /** Como a Grade agrupa com as unidades de baixo (6.111): um grupo por unidade, na ordem da árvore, ou os grupos de equipe juntando as unidades. */
 export type AgrupamentoDaGrade = 'unidade' | 'equipe';
 

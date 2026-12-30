@@ -1,5 +1,5 @@
 // Rotas da Grade geral: o mês de todo o efetivo da seção.
-import { Data, FRASE_NADA_LANCADO, Id, Mes, NovasAlocacoesDoDia, type AlocacoesDoDiaCriadas, type LinhasDaGrade, type RecusaDoDia } from 'contratos';
+import { Data, FRASE_NADA_LANCADO, Id, Mes, NovasAlocacoesDoDia, PedidoDaPlanilhaDaGrade, type AlocacoesDoDiaCriadas, type LinhasDaGrade, type RecusaDoDia } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, temPapel, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
@@ -13,6 +13,7 @@ import { MSG_RODADA } from '../escala/rotas.ts';
 import { marcarTravasDoRemover } from '../escala/lote.ts';
 import { buscarNaGrade } from './busca.ts';
 import { montarPainelDoDia } from './dia.ts';
+import { planilhaDasAlocacoes } from './exportar-alocacoes.ts';
 import { montarGradeDoMes } from './grade.ts';
 import { lancarNoDia, NadaLancado } from './lancar-no-dia.ts';
 
@@ -46,6 +47,24 @@ export function rotasGrade(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const grade = await montarGradeDoMes(dep.banco, u, mes, { abaixo: c.req.query('abaixo') === '1', agrupar: c.req.query('agrupar') === 'equipe' ? 'equipe' : 'unidade' });
     // 6.206: o Remover do lote trava antes do clique
     return c.json(await marcarTravasDoRemover(dep.banco, c.get('usuarioId'), grade));
+  });
+
+  /**
+   * 6.275: a planilha das alocações do mês, para backup. Quem vê a Grade geral baixa (a leitura do mês, inclusive a unidade só de consulta: a escala é informação pública); `abaixo` leva também as
+   * unidades de baixo, como o botão "Unidades subordinadas". É um POST só porque o pedido vai no corpo: não grava nada.
+   */
+  r.post('/unidades/:u/grade/:mes/exportar', async (c) => {
+    const u = c.req.param('u');
+    const negado = await exigirLeituraDaEscala(c, u);
+    if (negado) return negado;
+    const mes = c.req.param('mes');
+    if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
+    const corpo = await lerCorpo(c, PedidoDaPlanilhaDaGrade);
+    if (!corpo.ok) return corpo.resposta;
+    const { arquivo, nome } = await planilhaDasAlocacoes(dep.banco, u, mes, corpo.dados.abaixo);
+    return new Response(arquivo, {
+      headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${nome}"`, 'Cache-Control': 'no-store' },
+    });
   });
 
   /** 6.251: depois de lançar, a Grade relê só as linhas de quem mudou (`?militares=id,id`, no máximo 10), no mesmo agrupamento da Grade aberta (`abaixo`, `agrupar`). */

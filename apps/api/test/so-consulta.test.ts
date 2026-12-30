@@ -52,8 +52,8 @@ const LEITURAS = [
   // 6.273: o resumo da confirmação da remessa é de quem lê a escala (a remessa em si, o SEI e o desfazer são escrita)
   '/api/escalas/:id/mes/:mes/remessa',
 ];
-/** Leituras que são POST: a exportação das cotas (6.179) não grava nada e abre para quem lê a tela Cotas; a varredura "quem só vê não grava" não a conta como escrita. */
-const LEITURAS_POR_POST = ['/api/unidades/:u/cotas/exportar'];
+/** Leituras que são POST: a exportação das cotas (6.179) e a planilha das alocações da Grade (6.275) não gravam nada e abrem para quem lê a tela; a varredura "quem só vê não grava" não as conta como escrita. */
+const LEITURAS_POR_POST = ['/api/unidades/:u/cotas/exportar', '/api/unidades/:u/grade/:mes/exportar'];
 /** Os mesmos GET, com os endereços de verdade da seção alheia. */
 const enderecos = () => [
   `/api/unidades/${outra}/grade/${mes}`,
