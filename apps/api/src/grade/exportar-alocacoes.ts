@@ -48,7 +48,7 @@ function ordem(a: Linha, b: Linha): number {
  * (com o afastamento do dia, a equipe do militar no dia e o estado da escala no mês), os acúmulos, as permutas autorizadas e a sigla da unidade. Cada alocação mostra quem está nela hoje (a permuta
  * autorizada já trocou o militar): a coluna Permuta diz o número e quem deixou o serviço.
  */
-export async function planilhaDasAlocacoes(c: Consulta, unidadeId: string, mes: string, abaixo: boolean): Promise<{ arquivo: Uint8Array; nome: string }> {
+export async function planilhaDasAlocacoes(c: Consulta, unidadeId: string, mes: string, abaixo: boolean): Promise<{ arquivo: Uint8Array<ArrayBuffer>; nome: string }> {
   const primeiro = mesParaData(mes);
   const linhas = (
     await c.query<Linha>(
