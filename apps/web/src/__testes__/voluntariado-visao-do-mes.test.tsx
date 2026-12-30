@@ -242,6 +242,15 @@ describe('a Visão do mês: o calendário', () => {
     expect(bloco.parentElement).not.toHaveClass('border');
   });
 
+  it('o contorno do foco do teclado sobe acima dos blocos vizinhos: o bloco seguinte não o encobre à direita', async () => {
+    api();
+    abrir(`/voluntariado/visao-do-mes?mes=${MES}`);
+    const bloco = await celula('01/12', '8h às 20h', '3 livres');
+    expect(bloco).toHaveClass('relative', 'focus-visible:z-10');
+    // todo bloco da barra tem a classe, não só o primeiro
+    for (const b of within(bloco.parentElement as HTMLElement).getAllByRole('button')) expect(b).toHaveClass('focus-visible:z-10');
+  });
+
   it('o bloco estreito (1 hora de um dia de 24): sem o número dentro quando não cabe, mas com a dica, o nome e o toque que abre a lista', async () => {
     const f = api({ mes: MES, faixas: [{ inicio: '00:00', fim: '07:00' }, { inicio: '07:00', fim: '08:00' }, { inicio: '08:00', fim: '24:00' }], dias: [{ data: '2026-12-01', livres: [2, 1, 4], livresPjes: [0, 0, 0] }] });
     abrir(`/voluntariado/visao-do-mes?mes=${MES}`);

@@ -34,7 +34,7 @@ function Bloco({ data, inicio, fim, n, tom, escolhido, aoEscolher, alto }: Celul
       style={{ flex: minutosDe(fim) - minutosDe(inicio) }}
       className={cn(
         // o vão entre os blocos (o cartão do dia aparece) e o fio de cada um: a divisória tem de se ver entre dois blocos do mesmo tom, senão a barra vira um bloco só
-        '@container relative flex min-w-0 items-center justify-center rounded-sm border border-tinta/25 font-cond font-semibold hover:[filter:brightness(0.92)]',
+        '@container relative flex min-w-0 items-center justify-center rounded-sm border border-tinta/25 font-cond font-semibold hover:[filter:brightness(0.92)] focus-visible:z-10',
         // no computador o bloco é estreito (o 2º GB tem seis por dia): o número é pequeno para caber; no celular a barra é larga e o toque é alto
         alto ? 'min-h-11 text-sm' : 'min-h-7 text-xs',
         CLASSE_DO_TOM[tom],
