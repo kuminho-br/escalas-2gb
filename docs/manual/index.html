@@ -73,7 +73,7 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
     <span class="sis">Sistema de Escalas · 2º GB</span>
     <h1>Manual do usuário</h1>
     <p>Procure a tarefa pelo módulo em que você está trabalhando. Se você é novo no sistema, comece pelo roteiro do seu tipo de usuário, logo abaixo.</p>
-    <span class="dt">Atualizado em 29/12/2026</span>
+    <span class="dt">Atualizado em 30/12/2026</span>
   </div>
 </header>
 
@@ -848,6 +848,18 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
         <p>Cada gravação cria uma versão. Quando há mais de uma, uma linha do tempo no alto do bloco mostra as versões: clique numa para ver o que valia naquele mês.</p>
       </div>
 
+      <div class="passo">
+        <h3>Desligar nesta unidade uma escala herdada</h3>
+        <p>Uma escala que vem de uma unidade de cima e que a sua unidade não usa pode ser desligada só aqui. Ela continua valendo para a dona e para as outras unidades. Quem desliga é o gestor da unidade ou o administrador.</p>
+        <ol>
+          <li>Abra a ficha da escala herdada e clique em <span class="bt">Desligar nesta unidade</span>, no alto, à direita.</li>
+          <li>Em <b>Desligar a partir de</b>, escolha o mês. O campo já vem com o mês corrente, e não dá para escolher um mês que já passou.</li>
+          <li>Clique em <span class="bt">Desligar</span>, ou em <span class="bt">Cancelar</span> para desistir.</li>
+        </ol>
+        <p>A partir desse mês, a escala sai da lista e das telas da unidade: a Escala do mês, o Escalar da Grade, os blocos do voluntariado, o Painel do mês e o Exportar para o ESE. Na lista, ela passa para <span class="bt">Mostrar desativadas</span> com a marca <i>Desligada aqui desde dez/2026</i>. Se o mês escolhido ainda não chegou, a escala fica na lista com a marca <i>Desliga aqui a partir de jan/2027</i>.</p>
+        <p>Para trazer a escala de volta, abra a ficha e clique em <span class="bt">Religar</span>. Escolha o mês em <b>Religar a partir de</b> e clique em <span class="bt">Religar</span>. Se esse mês ainda não chegou, a marca ganha a linha <i>Volta a valer em fev/2027</i>.</p>
+      </div>
+
       <div class="cuid">
         <h3>Cuidados</h3>
         <ul>
@@ -856,7 +868,10 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
           <li>O serviço que já tem militares escalados nesta escala não sai dela: o sistema recusa e diz qual é.</li>
           <li>O jeito de distribuir não muda depois que a escala tem militares escalados ou um mês dos oficiais.</li>
           <li>Só a escala ativa aparece na Escala do mês. <span class="bt">Desativar</span> pergunta antes; <span class="bt">Reativar</span> a traz de volta.</li>
-          <li>A escala herdada de uma unidade de cima só se lê aqui. A marca diz onde ela foi cadastrada, e só quem cuida daquela unidade a muda.</li>
+          <li>A escala herdada de uma unidade de cima só se lê aqui. A marca diz onde ela foi cadastrada, e só quem cuida daquela unidade a muda. A unidade pode apenas desligá-la para si.</li>
+          <li>Desligar não apaga nada. Quem já estava escalado na escala desligada continua na Grade, no Efetivo do dia e na Minha escala até alguém removê-lo. Remova pela Grade e escale de novo na escala da unidade.</li>
+          <li>O desligamento vale também para as unidades de baixo. Nelas, a marca diz quem desligou (<i>Desligada pelo 2º GB desde dez/2026</i>) e não há botão: só a unidade que desligou religa.</li>
+          <li>Só a escala herdada se desliga. A escala da própria unidade sai com <span class="bt">Desativar</span>.</li>
           <li>Se uma unidade de cima travar este assunto, os botões de criar e importar somem e um aviso no alto explica por quê.</li>
         </ul>
       </div>
@@ -870,6 +885,8 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
           <dd>Sim. Escolha <i>Rodada de cotas</i> em Jeito de distribuir. Ela não tem pré-escala: é montada na Escala dos oficiais.</dd>
           <dt>Mudei as guarnições. O mês corrente muda?</dt>
           <dd>Só se você escolher o mês corrente em Vale a partir de. Os meses anteriores continuam com a versão que valia neles.</dd>
+          <dt>Qual a diferença entre desativar e desligar?</dt>
+          <dd>Desativar tira a escala de todas as unidades, e só a dona faz isso. Desligar tira a escala herdada só da sua unidade e das de baixo. Para as outras unidades, nada muda.</dd>
         </dl>
       </div>
     </article>
@@ -940,6 +957,240 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
           <dd>Não. O que já foi lançado continua: gerar a pré-escala de novo só completa o que falta e não tira ninguém. Tire o expediente daquele dia à mão, pela Grade geral (capítulo 4.11).</dd>
           <dt>Onde vejo o feriado nas escalas?</dt>
           <dd>Na Grade geral, ao parar o mouse no número do dia, a dica dá o nome do feriado.</dd>
+        </dl>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section id="c4-6">
+  <div class="w">
+    <article class="cap">
+      <span class="de">Manual / 4. Confecção de escalas</span>
+      <h2>4.6 Configurações da escala e modelos de guarnição</h2>
+      <p>Duas telas preparam o terreno da escala. Em <b>Configurações da escala</b> ficam as regras do processo, as equipes, o voluntariado, a meta de ativação e os textos da ajuda. Em <b>Modelos de guarnição</b> fica o molde de cada guarnição: as funções, quantos militares cada uma pede e a CNH exigida.</p>
+
+      <div class="ficha">
+        <div><b>Onde fica</b>Confecção de escalas › Configurações da escala, no pé do menu, e Confecção de escalas › Modelos de guarnição</div>
+        <div><b>Quem vê</b>Configurações da escala: quem abre a Confecção; a seção Equipes, só quem tem nível de acesso. Modelos de guarnição: quem tem nível de acesso na unidade (fora do modo só consulta)</div>
+        <div><b>Ajuda da tela</b>Botão Ajuda, tópico "Configurações da escala". Modelos de guarnição não tem tópico próprio</div>
+        <div><b>Vídeo</b>Ainda sem vídeo</div>
+      </div>
+
+      <div class="passo">
+        <h3>Configurações da escala: as seções</h3>
+        <p>À esquerda, o menu das seções: <b>Regras do processo</b>, <b>Equipes</b>, <b>Voluntariado</b>, <b>Meta de ativação</b> e <b>Ajuda</b>. Quem abre a tela vê os valores. Só o gestor ou o administrador muda; para os outros, a seção diz isso no alto. Com <span class="bt">Importar</span>, no alto da tela, o gestor ou o administrador traz as configurações de uma planilha e confere o que vai entrar antes de gravar.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Regras do processo</h3>
+        <p>Uma tabela com as regras em vigor no mês corrente: <b>Regra</b>, <b>Valor</b>, <b>Norma de referência</b> e <b>Desde</b>. Em Desde aparece <i>padrão do sistema</i>, o mês em que o valor começou ou, se ele vem de uma unidade de cima, <i>vem do</i> e a sigla dela. As regras são:</p>
+        <ul>
+          <li><b>Carga mensal (horas)</b>: as horas que todo militar precisa cumprir no mês.</li>
+          <li><b>Saldos por militar do ADM</b>: quantos saldos cada militar do ADM tira por mês.</li>
+          <li><b>Flexibilidade do voluntariado (horas)</b>: quantas horas podem faltar no começo ou no fim do turno para o militar ainda contar como voluntário.</li>
+          <li><b>Permitir permutas entre serviços diferentes (de mesma carga horária)?</b> e <b>Permitir permutas entre funções diferentes da guarnição?</b></li>
+          <li><b>Dia-limite da remessa</b>: até que dia do mês seguinte a escala cumprida deve ser remessada. É só um aviso.</li>
+          <li><b>Pronto só no dia da equipe</b>: ligada, o militar do Pronto só aparece como candidato ao Pronto nos dias da equipe dele.</li>
+        </ul>
+        <p>Para mudar uma regra:</p>
+        <ol>
+          <li>Na linha da regra, clique em <span class="bt">Mudar a partir de…</span>.</li>
+          <li>Escreva o <b>Novo valor</b>, ou escolha Sim ou Não.</li>
+          <li>Em <b>A partir de</b>, escolha o mês. O campo vem com o mês seguinte, e não dá para escolher um mês que já passou.</li>
+          <li>Se houver, escreva a <b>Norma de referência</b> (por exemplo, uma portaria).</li>
+          <li>Clique em <span class="bt">Salvar a partir de</span> (o botão leva o nome do mês).</li>
+        </ol>
+        <p>O valor de antes continua valendo até o mês anterior ao escolhido. A mudança vale para a unidade e para as de baixo que não têm valor próprio.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Equipes</h3>
+        <p>As equipes vêm em três grupos: <b>Pronto</b>, <b>ADM</b> e <b>Externa</b>. As equipes padrão são da corporação, e toda unidade as usa. A marca ao lado do nome diz de onde a equipe vem (<i>da corporação</i> ou <i>de</i> e a sigla da unidade), e a equipe do Pronto mostra a posição dela no ciclo (<i>1ª no ciclo</i>).</p>
+        <p>No grupo do Pronto, três blocos vêm antes da lista:</p>
+        <ul>
+          <li><b>Equipes no ciclo do Pronto</b>: quantas equipes revezam, de 2 a 8. Para mudar, escreva o <b>Novo número de equipes</b>, escolha o mês em <b>A partir de</b> e clique em <span class="bt">Salvar a partir de</span>. Se o número não bate com as equipes da unidade, o aviso diz que a pré-escala só escala as posições até aquele número.</li>
+          <li><b>Em que dia cada equipe trabalha</b>: marque um dia de uma equipe, e as outras seguem o ciclo, uma por dia. Escolha a <b>Equipe</b>, a data em <b>Em que dia trabalha a equipe…?</b> e clique em <span class="bt">Marcar</span>. Sem dia marcado, a pré-escala acha a equipe do dia 1 pelo mês anterior.</li>
+          <li><b>Serviço do rodízio das equipes</b>: o serviço que as equipes do Pronto tiram em rodízio. No grupo ADM ficam o <b>Serviço Administrativo</b> e o <b>Serviço Operacional</b>. Só o administrador troca, com <span class="bt">Trocar</span> (capítulo 4.3).</li>
+        </ul>
+        <p>Para criar uma equipe na unidade:</p>
+        <ol>
+          <li>No pé da seção, escolha o <b>Tipo da nova equipe</b>: ADM ou Pronto.</li>
+          <li>Escreva o <b>Nome da nova equipe</b>. A do Pronto mostra em que posição do ciclo vai entrar.</li>
+          <li>Clique em <span class="bt">Incluir</span>.</li>
+        </ol>
+        <p>Na linha de uma equipe da unidade, <span class="bt">Renomear</span> muda o nome, e <span class="bt">Excluir</span> pergunta antes de apagar. Só a equipe do ADM criada pela unidade se exclui; as padrão só se renomeiam. A desativada tem <span class="bt">Reativar</span>.</p>
+        <p>A equipe do Pronto herdada que a unidade não usa pode ser desligada só aqui: clique em <span class="bt">Desligar nesta unidade</span>, escolha o mês em <b>Desligar a partir de</b> e clique em <span class="bt">Desligar</span>. A marca passa a dizer <i>Desligada nesta unidade desde</i> e o mês. <span class="bt">Religar</span> a traz de volta a partir do mês escolhido.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Voluntariado</h3>
+        <p>Os blocos do dia, na tela de marcar o voluntariado, vêm dos horários dos serviços das escalas marcadas aqui. A seção lista as escalas ativas que usam a pré-escala, cada uma com a caixa <b>Entra nos blocos</b>. Desmarque a escala cujos horários não devem cortar o dia. A caixa grava na hora, só para esta unidade. Na escala herdada, a linha diz <i>Segue o</i> e a sigla de quem decide, ou <i>Marca desta unidade</i>. Quem muda é o gestor da unidade ou o administrador.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Meta de ativação</h3>
+        <p>A meta é a lista dos modelos de guarnição que a seção quer ativar a cada dia, na ordem de ativação. A meta padrão vale para todos os dias a partir de uma data. A lista mostra as metas gravadas, e a que vale hoje leva a marca <i>em vigor</i>. Para gravar uma meta padrão:</p>
+        <ol>
+          <li>Em <b>Gravar uma meta padrão</b>, marque os modelos que entram. Cada um vai para o fim da ordem de ativação.</li>
+          <li>Ponha na ordem com <span class="bt">Subir</span> e <span class="bt">Descer</span>.</li>
+          <li>Em <b>Vale a partir de</b>, escolha a data. Não dá para escolher um dia que já passou.</li>
+          <li>Clique em <span class="bt">Salvar</span>. O aviso confirma: <i>Meta padrão salva a partir de</i> e a data.</li>
+        </ol>
+        <p>Os dias anteriores e os dias que o chefe alterou à mão não mudam.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Ajuda</h3>
+        <p>Aqui ficam os textos do botão Ajuda de cada tela. Cada linha diz de onde vem o texto: <i>Texto inicial do sistema</i>, <i>Vem do</i> e a sigla de uma unidade de cima, ou <i>Desta unidade</i>.</p>
+        <ol>
+          <li>Clique em <span class="bt">Mudar</span> na linha da tela.</li>
+          <li>Escreva no campo <b>Texto da ajuda</b>, com até 4.000 caracteres. Uma linha em branco separa os parágrafos; a linha que começa com "1." ou "- " vira item de lista; e o texto entre dois asteriscos duplos sai em negrito.</li>
+          <li>Clique em <span class="bt">Salvar</span>.</li>
+        </ol>
+        <p>O texto vale para esta unidade e para as de baixo. Para apagar o texto da unidade, clique em <span class="bt">Voltar ao texto de cima</span> e confirme: passa a valer o texto da unidade de cima.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Modelos de guarnição: a lista</h3>
+        <p>À esquerda, os modelos da unidade. Cada linha mostra o nome, a viatura e quantos militares o modelo pede (<i>3 militares</i>, <i>de 2 a 4 militares</i>, <i>sem limite</i> ou <i>sem composição</i>). Quando a versão nova ainda vai começar, a linha diz <i>a partir de</i> e o mês. O modelo desativado só aparece com <span class="bt">Mostrar desativados</span>, no pé da lista. Clique num modelo para abrir a ficha.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Criar um modelo</h3>
+        <ol>
+          <li>Clique em <span class="bt">Novo modelo</span>.</li>
+          <li>Escreva o <b>Nome do modelo</b> e escolha o mês em <b>Vale desde</b> (vem com o mês corrente).</li>
+          <li>Clique em <span class="bt">Criar</span>. A ficha abre para você montar a composição.</li>
+        </ol>
+        <p>Para trazer vários modelos de uma vez, use <span class="bt">Importar</span>.</p>
+      </div>
+
+      <div class="passo">
+        <h3>A ficha do modelo</h3>
+        <ul>
+          <li><b>Identificação</b>: o <b>Nome</b>. Clique em <span class="bt">Salvar</span> no pé do bloco.</li>
+          <li><b>Versões</b>: a <b>Sigla da viatura</b>, o <b>Tipo de viatura</b>, o <b>Telefone funcional</b> e a <b>Composição</b>. A viatura é só informativa: não muda as vagas.</li>
+          <li><b>No ESE</b>, com a sigla da unidade: como as funções saem na exportação para o ESE (abaixo).</li>
+          <li><b>Onde é usada</b>: as escalas que usam o modelo, com os horários. Clique no nome da escala para abrir a ficha dela.</li>
+        </ul>
+      </div>
+
+      <div class="passo">
+        <h3>Montar a composição</h3>
+        <ol>
+          <li>Clique em <span class="bt">Incluir função</span>. Aparece uma linha nova.</li>
+          <li>Escolha a função na lista. Se ela não existe, escolha <b>Nova função…</b>, escreva o nome e clique em <span class="bt">Criar</span>.</li>
+          <li>Ajuste o mínimo e o máximo de militares com os botões de menos e de mais. Para a função que aceita quantos militares forem precisos, marque <b>Sem limite</b>.</li>
+          <li>Se a função pede carteira, marque <b>Exige CNH</b> e escolha a categoria (vem marcada a D).</li>
+          <li>Ponha as funções na ordem com as setas de subir e descer. Para tirar uma, clique em <span class="bt">Remover</span>.</li>
+          <li>Em <b>A partir de</b>, escolha o mês em que a composição começa a valer.</li>
+          <li>Clique em <span class="bt">Salvar a partir de</span> (o botão leva o nome do mês). O aviso confirma: <i>Salvo a partir de</i> e o mês.</li>
+        </ol>
+        <p>O lápis ao lado da função abre o renomear. Ali também estão as marcas <b>Despacha ocorrências</b> e <b>Chefe da guarnição</b>, que valem para o módulo de Ocorrências. O botão é <span class="bt">Salvar nome</span> ou, se você mexeu numa marca, <span class="bt">Salvar nome e marcas</span>. O nome muda em todas as guarnições.</p>
+        <p>Cada gravação cria uma versão. Quando há mais de uma, a linha do tempo no alto do bloco mostra as versões: clique numa para ver o que valia naquele mês.</p>
+      </div>
+
+      <div class="passo">
+        <h3>No ESE</h3>
+        <p>Este bloco diz como a guarnição sai no ESE. Ele tem duas partes: <b>Normal</b> e <b>Acumulada</b> (quando esta guarnição acumula outra guarnição inteira). Cada unidade marca o seu bloco, também numa guarnição herdada. Cada escolha grava na hora.</p>
+        <ol>
+          <li>Escolha o <b>Lançamento</b>. Sem ele, as funções ficam apagadas, com o aviso <i>Escolha antes o lançamento.</i></li>
+          <li>Em <b>Funções</b>, escolha a função do ESE de cada função da composição.</li>
+          <li>Em <b>Quando acumula</b>, clique em <span class="bt">+ Combinação</span> para dizer como sai quem acumula. Escolha a <b>Função principal</b>, marque as <b>Funções acumuladas</b>, escolha a <b>Função no ESE</b> e clique em <span class="bt">Gravar combinação</span>.</li>
+        </ol>
+        <p>O que a unidade não marca vem da unidade de cima mais próxima, com <i>(vem do</i> e a sigla<i>)</i> ao lado. Se a unidade marcou outra coisa, <span class="bt">Seguir a de cima</span> apaga a marca dela.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Desativar um modelo</h3>
+        <p>No alto da ficha, <span class="bt">Desativar agora</span> pergunta antes e tira o modelo das escalas já no mês corrente. <span class="bt">Desativar a partir de…</span> abre o campo do mês: escolha e clique em <span class="bt">Desativar a partir de</span> com o nome do mês. A ficha passa a dizer <i>Desativada desde</i> e o mês, com <span class="bt">Reativar agora</span>, ou <i>Será desativada em</i> e o mês, com <span class="bt">Cancelar desativação</span>.</p>
+      </div>
+
+      <div class="cuid">
+        <h3>Cuidados</h3>
+        <ul>
+          <li>Um modelo só cria vagas quando está ligado a uma escala, no bloco Guarnições por turno da tela Escalas (capítulo 4.4).</li>
+          <li>A ordem em que as vagas são preenchidas não fica no modelo: fica na escala, em Ordem de escalação (capítulo 4.7).</li>
+          <li>O <b>A partir de</b> do modelo aceita um mês que já passou, e as vagas daqueles meses mudam junto. Para não mexer em escala já fechada, escolha o mês corrente ou um depois.</li>
+          <li>Ao trocar de versão na linha do tempo ou ao desativar, o sistema pergunta se você quer descartar a composição que ainda não salvou.</li>
+          <li>O modelo herdado de uma unidade de cima só se lê aqui, menos o bloco No ESE. Para ter um modelo diferente, use <span class="bt">Adaptar para</span> e a sigla da unidade: escolha o mês e o nome, e clique em <span class="bt">Adaptar</span>. A unidade ganha a própria cópia, e o modelo de cima não muda.</li>
+          <li>Se uma unidade de cima travar um assunto (regras, equipes, voluntariado, ajuda ou modelos de guarnição), os botões dele somem e um aviso no alto explica por quê.</li>
+          <li>Na troca do serviço de um papel, as alocações já feitas continuam no serviço antigo. Troque no início do mês, com o dia da equipe marcado.</li>
+        </ul>
+      </div>
+
+      <div class="passo">
+        <h3>Perguntas frequentes</h3>
+        <dl>
+          <dt>Criei um modelo, mas ele não aparece na Escala do mês. Por quê?</dt>
+          <dd>Falta ligá-lo à escala. Abra a escala em Confecção de escalas › Escalas e marque o modelo no horário em que ele trabalha (capítulo 4.4).</dd>
+          <dt>A função pede CNH C. Quem tem D pode ocupar a vaga?</dt>
+          <dd>Pode. A D habilita a D e a C; a E habilita a E, a D e, pela cadeia, a C e a B. A categoria A não habilita nenhuma outra.</dd>
+          <dt>Mudei a carga mensal. Por que o mês corrente não mudou?</dt>
+          <dd>O campo A partir de vem com o mês seguinte. Se a mudança vale já, escolha o mês corrente antes de salvar.</dd>
+          <dt>Qual a diferença entre a meta de ativação e a composição do modelo?</dt>
+          <dd>A composição diz quantos militares cada guarnição pede. A meta diz quais guarnições a seção quer pôr na rua a cada dia, e em que ordem.</dd>
+        </dl>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section id="c4-7">
+  <div class="w">
+    <article class="cap">
+      <span class="de">Manual / 4. Confecção de escalas</span>
+      <h2>4.7 A ordem de escalação</h2>
+      <p>A ordem de escalação é a sequência em que as vagas de uma escala são preenchidas, uma a uma, inclusive as vagas extras. Ela vale por mês. Hoje ela dá a ordem dos cartões das vagas na Escala do mês. A pré-escala ainda não segue esta ordem para preencher as vagas: ela fica pronta para a distribuição automática, que vem depois.</p>
+
+      <div class="ficha">
+        <div><b>Onde fica</b>Confecção de escalas › Escalas › a escala › link Ordem de escalação, no alto da ficha</div>
+        <div><b>Quem vê</b>Quem tem nível de acesso na unidade (fora do modo só consulta). A escala herdada abre só para leitura</div>
+        <div><b>Ajuda da tela</b>Botão Ajuda, tópico "Escalas"</div>
+        <div><b>Vídeo</b>Ainda sem vídeo</div>
+      </div>
+
+      <div class="passo">
+        <h3>A tela</h3>
+        <p>No alto, o campo <b>Vale a partir de</b>, que abre no mês corrente. À esquerda, as guarnições ligadas à escala, cada uma com um quadrado por vaga (Chefe, Motorista, Combatente 1, Combatente 2…). O quadrado de borda tracejada é uma vaga extra, acima do mínimo da função. O quadrado numerado já está na ordem. À direita, a lista <b>Ordem de preenchimento</b> mostra a mesma ordem, uma vaga por linha.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Montar a ordem</h3>
+        <ol>
+          <li>Abra a escala em Confecção de escalas › Escalas e clique em <span class="bt">Ordem de escalação</span>.</li>
+          <li>Em <b>Vale a partir de</b>, escolha o mês em que a ordem começa.</li>
+          <li>Clique nas vagas na ordem em que devem ser preenchidas. Cada clique dá o próximo número.</li>
+          <li>Para tirar uma vaga da ordem, clique nela de novo. As seguintes sobem um.</li>
+          <li>Para acertar a posição sem refazer tudo, use as setas de subir e descer na lista Ordem de preenchimento.</li>
+          <li>Clique em <span class="bt">Salvar</span>. O aviso confirma: <i>Ordem salva.</i></li>
+        </ol>
+        <p>O rodapé conta as vagas: <i>Todas as vagas estão na ordem.</i> ou, por exemplo, <i>4 de 6 vagas na ordem. Falta: Combatente 2 e Combatente 3 da ABT.</i> <span class="bt">Limpar</span> tira todas as vagas da ordem para recomeçar; nada muda antes de você salvar.</p>
+        <p>As setas do teclado andam de um quadrado ao outro, e a barra de espaço ou o Enter numera a vaga.</p>
+      </div>
+
+      <div class="cuid">
+        <h3>Cuidados</h3>
+        <ul>
+          <li>A escala sem ordem gravada mostra o aviso <i>Ainda sem ordem cadastrada: a sugestão abaixo segue a prioridade antiga das guarnições.</i> Confira a sugestão e salve para ela virar a ordem da escala.</li>
+          <li>A ordem gravada vale do mês escolhido em diante, até outra ser gravada num mês depois. Um mês que já passou dá para ver, mas não para gravar: o sistema recusa com <i>Só dá para mudar a partir de</i> e o mês corrente.</li>
+          <li>A vaga nova, de uma guarnição ligada depois ou de uma função incluída no modelo, fica fora da ordem: o rodapé a mostra em <i>Falta</i>, e ela é preenchida depois de todas as da ordem. Ponha-a na ordem e salve.</li>
+          <li>A vaga que deixa de existir sai da ordem sozinha, e as posições se fecham.</li>
+          <li>Se você sair da tela com a ordem por salvar, o sistema pergunta antes.</li>
+          <li>Na escala herdada de uma unidade de cima, a ordem só se lê. Quem a muda é a unidade que cadastrou a escala.</li>
+        </ul>
+      </div>
+
+      <div class="passo">
+        <h3>Perguntas frequentes</h3>
+        <dl>
+          <dt>Onde mudo a prioridade das guarnições?</dt>
+          <dd>Aqui. O modelo de guarnição não tem mais prioridade: a ordem em que as vagas são preenchidas é a desta tela.</dd>
+          <dt>A ordem de escalação é a mesma coisa que a meta de ativação?</dt>
+          <dd>Não. A meta diz quais guarnições a seção quer ativar a cada dia (capítulo 4.6). A ordem diz em que sequência as vagas da escala são preenchidas.</dd>
+          <dt>Preciso gravar a ordem todo mês?</dt>
+          <dd>Não. A ordem continua valendo nos meses seguintes até você gravar outra.</dd>
         </dl>
       </div>
     </article>
@@ -1105,7 +1356,7 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
     { n: '3', t: 'Meu voluntariado', para: 'Todo militar', caps: [['3.1', 'Marcar os dias em que pode trabalhar']] },
     { n: '4', t: 'Confecção de escalas', para: 'Auxiliar administrativo e gestor da unidade', caps: [
       ['4.1', 'O ciclo do mês', '#c4-1'], ['4.2', 'Militares', '#c4-2'], ['4.3', 'Turnos', '#c4-3'], ['4.4', 'Escalas', '#c4-4'], ['4.5', 'Feriados', '#c4-5'],
-      ['4.6', 'Configurações da escala e modelos de guarnição'], ['4.7', 'A ordem de escala'], ['4.8', 'O voluntariado da unidade'], ['4.9', 'Cotas', '#c4-9'],
+      ['4.6', 'Configurações da escala e modelos de guarnição', '#c4-6'], ['4.7', 'A ordem de escalação', '#c4-7'], ['4.8', 'O voluntariado da unidade'], ['4.9', 'Cotas', '#c4-9'],
       ['4.10', 'Pré-escala'], ['4.11', 'Grade geral'], ['4.12', 'Escala do mês'], ['4.13', 'Painel do mês'], ['4.14', 'Efetivo do dia'],
       ['4.15', 'Permutas'], ['4.16', 'Escalar e remover em lote'], ['4.17', 'Escala dos oficiais (gestor)'], ['4.18', 'Publicar a escala']] },
     { n: '5', t: 'Pecúlio Digital', para: 'Quem cuida do Pecúlio da unidade; o Pecúlio Geral é de todo militar', caps: [
