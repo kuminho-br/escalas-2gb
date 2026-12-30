@@ -17,3 +17,4 @@ Situação: `rascunho` (registrada, com perguntas em aberto), `modelada` (esclar
 | [Painel do mês das escalas](painel-do-mes.md) | usuário, 07/12/2026 | modelada, com mockup aprovado (urgente) |
 | [Registro de ocorrências do 2º GB](ocorrencias.md) | usuário, 14/12/2026 | modelada |
 | [Exportação da escala para o ESE](ese.md) | usuário, via SAC, 18/12/2026 | modelada |
+| [O mesmo modelo de guarnição mais de uma vez no dia](guarnicoes-do-modelo.md) | PLANEJAMENTO (P-30), com o usuário, 30/12/2026 | modelada |
