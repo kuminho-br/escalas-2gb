@@ -81,7 +81,7 @@ beforeAll(async () => {
   turnoParcial = await inserir(api.banco, 'turno', { servico_id: parcial, letra: 'A', inicio: '12:00', fim: '16:00' });
   await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 2)', [escala1, parcial]);
 
-  for (const n of ['ALFA', 'BRAVO', 'CHARLIE', 'ECHO', 'FOXTROT', 'GOLF', 'HOTEL', 'INDIA', 'NORMAL1']) await criar(n);
+  for (const n of ['ALFA', 'BRAVO', 'CHARLIE', 'ECHO', 'FOXTROT', 'GOLF', 'HOTEL', 'INDIA', 'NORMAL1', 'PARTIDO']) await criar(n);
   await criar('PJES1', { pjes: true });
   await criar('CHARLIE2', { unidade: sb2 });
   await criar('EXTERNO8', { unidade: sb8 });
@@ -107,6 +107,8 @@ beforeAll(async () => {
   await alocar('GOLF', '2026-11-30', turnoB);
   await marcar('GOLF', dia(1), 0, 480);
   await marcar('GOLF', dia(20), 0, 480);
+  // 6.323: quem marcou de 0h às 8h num dia sem nada mais: pelo 2º GB (cortes em 7h) conta nos dois pedaços, 0h–7h e 7h–8h
+  await marcar('PARTIDO', dia(25), 0, 480);
   // 6) afastamento de um dia só (dia 10): tira só o dia 10
   const ferias = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Férias'")).rows[0]!.id;
   await inserir(api.banco, 'afastamento', { militar_id: militar.HOTEL, tipo_afastamento_id: ferias, inicio: dia(10), fim: dia(10) });
@@ -214,10 +216,20 @@ describe('a Visão do mês: a contagem dos livres', () => {
 });
 
 describe('a Visão do mês: as faixas e os dias', () => {
-  it('as faixas são a união dos blocos das seções da lista', async () => {
+  it('as faixas são o dia cortado em todo começo e fim de horário das seções da lista (a 1ª SB não muda)', async () => {
     const doGb = await visao(gb);
-    expect(doGb.faixas.map((f) => `${f.inicio}-${f.fim}`)).toEqual(['00:00-07:00', '00:00-08:00', '07:00-19:00', '08:00-20:00', '19:00-24:00', '20:00-24:00']);
+    expect(doGb.faixas.map((f) => `${f.inicio}-${f.fim}`)).toEqual(['00:00-07:00', '07:00-08:00', '08:00-19:00', '19:00-20:00', '20:00-24:00']);
     expect((await visao(sb1)).faixas.map((f) => `${f.inicio}-${f.fim}`)).toEqual(['00:00-08:00', '08:00-20:00', '20:00-24:00']);
+  });
+
+  it('quem marcou de 0h às 8h conta nos dois pedaços cortados, e a lista dos livres de 7h–8h o traz', async () => {
+    const v = await visao(gb);
+    expect(celula(v, 25, '00:00', '07:00')).toEqual({ livres: 1, livresPjes: 0 });
+    expect(celula(v, 25, '07:00', '08:00')).toEqual({ livres: 1, livresPjes: 0 });
+    expect(celula(v, 25, '08:00', '19:00').livres).toBe(0);
+    expect(await livres(25, '07:00', '08:00', gb)).toEqual(['PARTIDO']);
+    // pela 1ª SB o mesmo militar é um livre só, no bloco de 0h–8h
+    expect(celula(await visao(sb1), 25, '00:00', '08:00').livres).toBe(1);
   });
 
   it('dias traz todos os dias do mês, com zero onde ninguém está livre', async () => {
