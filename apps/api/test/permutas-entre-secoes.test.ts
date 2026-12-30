@@ -97,10 +97,10 @@ describe('a permuta entre seções (6.324)', () => {
     // cada militar ficou com o serviço da outra seção
     expect(await donoDe(a1)).toBe(militar.CIM2);
     expect(await donoDe(a2)).toBe(militar.CIM1);
-    // a permuta é do 2º GB: a lista dele a traz, a da seção não
+    // a permuta é do 2º GB: a lista dele a traz; a da seção também (6.325, M4), para a Grade da seção marcar o serviço, mas só a gestão do 2º GB decide
     const doGb = (await (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.gb}/permutas?mes=2026-12`)).json()) as Permuta[];
     expect(doGb.map((x) => x.id)).toEqual([p.id]);
-    expect(((await (await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/permutas?mes=2026-12`)).json()) as Permuta[])).toEqual([]);
+    expect(((await (await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/permutas?mes=2026-12`)).json()) as Permuta[]).map((x) => x.id)).toEqual([p.id]);
     // o gestor da unidade de cima também desfaz, com a chave ainda ligada
     const desfeita = await api.pedir('gestorGb', 'POST', `/api/permutas/${p.id}/desfazer`, {});
     expect(desfeita.status, JSON.stringify(await desfeita.clone().json())).toBe(200);

@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlteracaoDaPermuta, ConferenciaDaPermuta, ConferenciaDoDesfazer, ListaDeTroca, MinhaPermuta, Mural, NovaPermuta, OpcoesDaPermuta, PedidoDePermuta, Permuta } from 'contratos';
+import type { AlteracaoDaPermuta, ConferenciaDaPermuta, ConferenciaDoDesfazer, ListaDeTroca, MinhaPermuta, Mural, NovaPermuta, OpcoesDaPermuta, OutroMesDaPermuta, PedidoDePermuta, Permuta } from 'contratos';
 import { baixarPorGet, pedir } from './cliente';
 
 /** As permutas da unidade no mês. As gravações de permuta invalidam `['permutas']`. */
@@ -61,6 +61,17 @@ export const consultaOpcoesDaPermuta = (alocacaoId: string, unidadeDaGrade?: str
   queryOptions({
     queryKey: ['permutas', 'opcoes-da-grade', alocacaoId, unidadeDaGrade ?? null],
     queryFn: () => pedir<OpcoesDaPermuta>('GET', `/api/permutas/opcoes?alocacaoId=${alocacaoId}${unidadeDaGrade ? `&unidade=${unidadeDaGrade}` : ''}`),
+    gcTime: 0, staleTime: 0, retry: false,
+  });
+
+/**
+ * O "Outro mês" do Registrar permuta (6.325): sem `data`, se a chave dos meses diferentes vale para o serviço que sai; com o dia de outro mês, os serviços dele, cada um com o motivo de quem não pode trocar.
+ * Sempre busca de novo (a escala muda). Com `unidadeDaGrade`, a unidade de cima: a chave e os serviços são os dela (a permuta entre seções).
+ */
+export const consultaOutroMes = (alocacaoId: string, data: string | null, unidadeDaGrade?: string) =>
+  queryOptions({
+    queryKey: ['permutas', 'outro-mes', alocacaoId, data, unidadeDaGrade ?? null],
+    queryFn: () => pedir<OutroMesDaPermuta>('GET', `/api/permutas/outro-mes?alocacaoId=${alocacaoId}${data ? `&data=${data}` : ''}${unidadeDaGrade ? `&unidade=${unidadeDaGrade}` : ''}`),
     gcTime: 0, staleTime: 0, retry: false,
   });
 

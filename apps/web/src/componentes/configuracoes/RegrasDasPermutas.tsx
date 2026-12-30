@@ -6,12 +6,12 @@ import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { CHAVES_DAS_PERMUTAS } from '@/lib/regras-das-permutas';
 
-/** O "desde" de uma regra: o mês da vigência, de onde vem na herança ou o padrão do sistema (o mesmo da tabela de Regras do processo). */
+/** O "desde" de uma regra: o mês da vigência, de onde vem na herança ou o padrão do sistema (o mesmo da tabela de Regras do processo, que tem o cabeçalho "Desde"; aqui a palavra vai no texto, 6.325). */
 function Desde({ p }: { p: Parametro }) {
   if (p.origem === 'padrao') return <span className="text-apagado">padrão do sistema</span>;
   return (
     <>
-      {mesPorExtenso(p.vigencia)}
+      desde {mesPorExtenso(p.vigencia)}
       {p.origem === 'herdada' && <span className="block text-apagado">vem do {p.unidadeSigla}</span>}
     </>
   );
