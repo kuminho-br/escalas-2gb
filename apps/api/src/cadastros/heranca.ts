@@ -43,6 +43,9 @@ function agrupar<T extends Candidato>(itens: T[]): T[][] {
   return [...grupos.values()];
 }
 
+/** 6.322: o grupo tem uma escala herdada que a unidade (ou uma de cima dela) desligou no mês. */
+const temDesligada = <T extends Candidato>(grupo: T[]): boolean => grupo.some((i) => i.desligada === true && i.herdadoDe !== null);
+
 /**
  * O travado que vence no grupo. Com trava do próprio item, o travado mais alto. Só com trava de tema, o que a unidade que travou enxerga: o apto mais próximo dela, ela ou acima (a trava do 2º GB
  * não troca o item do 2º GB pelo de mais acima).
@@ -63,7 +66,8 @@ export function encobrir<T extends Candidato>(itens: T[]): (T & { guardadoPor: s
   const ficam = new Map<T, string | null>();
   for (const grupo of agrupar(itens)) {
     const travado = travadoQueVence(grupo);
-    const vencedor = travado ?? [...grupo].sort((a, b) => b.nivel - a.nivel).find((i) => i.apto);
+    // 6.322: a escala herdada desligada na unidade desliga o grupo todo: nenhuma outra de cima (a origem de uma adaptação, ou a adaptação de uma origem) toma o lugar dela; a trava de cima segue guardando as próprias
+    const vencedor = temDesligada(grupo) ? undefined : (travado ?? [...grupo].sort((a, b) => b.nivel - a.nivel).find((i) => i.apto));
     for (const i of grupo) if (i.herdadoDe === null) ficam.set(i, travado?.travadoPor ?? null);
     if (vencedor && vencedor.herdadoDe !== null) ficam.set(vencedor, null);
   }
@@ -97,8 +101,8 @@ export async function candidatos<E = unknown>(c: Consulta, tipo: Herdavel, unida
     `select x.id, x.nome, ${ATIVO[tipo]} as ativo, nlevel(un.caminho) as nivel, case when un.id = alvo.id then null else un.sigla end as "herdadoDe", x.adapta_id as "adaptaId",
             (${ATIVO[tipo]} and not ${DESLIGADA[tipo]} and (x.adapta_id is null or (x.adaptacao_desde <= $2::date and (x.adaptacao_ate is null or x.adaptacao_ate >= $2::date) and not adaptacao_cede('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, x.adapta_id, x.unidade_id, $2::date)))) as apto,
             ${DESLIGADA[tipo]} as desligada,
-            case when un.id = alvo.id or ${DESLIGADA[tipo]} then null else trava_que_suspende('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, alvo.id, $2::date) end as "travadoPor",
-            case when un.id = alvo.id or ${DESLIGADA[tipo]} then null else nivel_da_trava_so_do_tema('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, alvo.id, $2::date) end as "nivelDaTravaDoTema"${junto ? `, ${junto.colunas}` : ''}
+            case when un.id = alvo.id then null else trava_que_suspende('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, alvo.id, $2::date) end as "travadoPor",
+            case when un.id = alvo.id then null else nivel_da_trava_so_do_tema('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, alvo.id, $2::date) end as "nivelDaTravaDoTema"${junto ? `, ${junto.colunas}` : ''}
        from ${tipo} x join unidade un on un.id = x.unidade_id join unidade alvo on alvo.id = $1 ${junto?.juncao ?? ''} where un.caminho @> alvo.caminho${junto?.ordem ? ` order by ${junto.ordem}` : ''}`,
     [unidadeId, mesParaData(mes ?? hojeRecife().slice(0, 7))],
   );
@@ -117,7 +121,8 @@ export function paraLeitura<T extends Candidato>(linhas: T[]): T[] {
   for (const grupo of agrupar(unicos)) {
     const aVista = grupo.flatMap((i) => visiveis.get(i.id) ?? []);
     const bons = aVista.filter((i) => i.apto && i.guardadoPor === null);
-    for (const i of bons.length ? bons : aVista) lidos.add(i.id);
+    // 6.322: com a escala desligada no grupo, não vale o "todos os visíveis": a adaptação encerrada ou guardada não toma o lugar do que a unidade desligou
+    for (const i of bons.length || temDesligada(grupo) ? bons : aVista) lidos.add(i.id);
   }
   return linhas.filter((l) => lidos.has(l.id));
 }

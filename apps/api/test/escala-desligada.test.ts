@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LinhaEscala } from 'contratos';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PASTA_MIGRACOES } from '../src/banco/migrar.ts';
 import { listaDeEscalas } from '../src/cadastros/escalas.ts';
 import { escalasParaLeitura, idsParaLeitura } from '../src/cadastros/heranca.ts';
@@ -190,6 +190,56 @@ describe('6.322: a escala herdada se desliga só na unidade', () => {
     } finally {
       await api.banco.query('delete from escala_servico where servico_id = $1', [jes]);
     }
+  });
+
+  // a escala desligada vale para o grupo inteiro (a origem e as adaptações): desligar não pode trazer de volta outra do grupo
+  describe('desligar com adaptação no grupo', () => {
+    const adaptacao = (unidadeId: string, nome: string, extra: Record<string, unknown> = {}) =>
+      inserir(api.banco, 'escala', { unidade_id: unidadeId, nome, titulo: nome.toUpperCase(), militares_doc: 'todos', dias_doc: 'todos', adapta_id: ordCbmpe, adaptacao_desde: '2026-01-01', ...extra });
+    const lidas = async () => (await idsParaLeitura(api.banco, 'escala', api.ids.secao, MES)).filter((id) => [ordCbmpe, ...criadas].includes(id));
+    let criadas: string[] = [];
+    beforeEach(() => {
+      criadas = [];
+    });
+    const nova = async (unidadeId: string, nome: string, extra?: Record<string, unknown>) => {
+      const id = await adaptacao(unidadeId, nome, extra);
+      criadas.push(id);
+      return id;
+    };
+    afterEach(async () => {
+      for (const id of criadas) await api.banco.query('delete from escala where id = $1', [id]);
+    });
+
+    it('a adaptação própria já encerrada não volta no lugar da origem desligada', async () => {
+      const encerrada = await nova(api.ids.secao, 'Adaptação encerrada T322', { adaptacao_ate: '2026-11-01' });
+      expect(await lidas()).toEqual([ordCbmpe]);
+      expect((await gestorSb.pedir('POST', url(api.ids.secao, ordCbmpe, 'desligar'), { aPartirDe: MES })).status).toBe(200);
+      expect(await lidas()).toEqual([]);
+      // a adaptação segue na lista da 1ª SB, que sempre traz as escalas próprias
+      expect(ids(await listaDeEscalas(api.banco, api.ids.secao, MES))).toContain(encerrada);
+    });
+
+    it('a adaptação própria guardada pela trava de cima continua guardada: desligar a origem não a põe de volta em uso', async () => {
+      await inserir(api.banco, 'trava', { assunto: 'escalas', unidade_id: api.ids.raiz, marcada_por: api.usuarios.admin, marcada_em: '2026-06-15T12:00:00Z' });
+      const guardada = await nova(api.ids.secao, 'Adaptação guardada T322');
+      expect(await lidas()).toEqual([ordCbmpe]);
+      expect((await gestorSb.pedir('POST', url(api.ids.secao, ordCbmpe, 'desligar'), { aPartirDe: MES })).status).toBe(200);
+      expect(await lidas()).toEqual([]);
+      expect((await listaDeEscalas(api.banco, api.ids.secao, MES)).find((e) => e.id === guardada)?.guardadoPor).toBe('CBMPE');
+    });
+
+    it('desligar a adaptação que o 2º GB fez da escala do CBMPE não traz a escala do CBMPE de volta', async () => {
+      const doGb = await nova(api.ids.gb, 'Ordinário 2º GB T322');
+      expect(await lidas()).toEqual([doGb]);
+      expect((await gestorSb.pedir('POST', url(api.ids.secao, doGb, 'desligar'), { aPartirDe: MES })).status).toBe(200);
+      expect(await lidas()).toEqual([]);
+      expect(ids(await listaDeEscalas(api.banco, api.ids.secao, MES))).not.toEqual(expect.arrayContaining([doGb]));
+      expect((await lista(api.ids.secao, `?mes=${MES}&comDesligadas=1`)).map((e) => [e.id, e.desligada?.desde])).toEqual(expect.arrayContaining([[doGb, MES]]));
+      // religar traz a do 2º GB de volta, e só ela
+      expect((await gestorSb.pedir('POST', url(api.ids.secao, doGb, 'religar'), { aPartirDe: '2027-01' })).status).toBe(200);
+      expect(await idsParaLeitura(api.banco, 'escala', api.ids.secao, '2027-01')).toContain(doGb);
+      expect(await idsParaLeitura(api.banco, 'escala', api.ids.secao, '2027-01')).not.toContain(ordCbmpe);
+    });
   });
 
   it('o registro guarda quem desligou e desde quando', async () => {
