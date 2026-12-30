@@ -36,7 +36,7 @@
 | 5. Pecúlio | A base de militares do 2º GB inteiro e o módulo Pecúlio | Você e a administração do GB | concluída |
 | 6. Usuários e módulos | Tipos de usuário, contas, acesso por lotação, tela inicial | Todos os militares | concluída |
 | 7. Visualização de escalas | Estados da escala (prévia, publicada, retificada), Minha escala, próprio voluntariado | Todos os militares | concluída; recebe as melhorias vistas no piloto |
-| 8. Primeiro mês real | Distribuições automáticas, documento e o piloto | ~5 escalantes (piloto 1ª SB) | **em andamento**: o piloto de dezembro feito; as distribuições dadas por cumpridas (18/12); falta o .xlsx das alocações (6.275) |
+| 8. Primeiro mês real | Distribuições automáticas, documento e o piloto | ~5 escalantes (piloto 1ª SB) | **em andamento**: o piloto de dezembro feito; as distribuições dadas por cumpridas (18/12); a planilha das alocações (6.275) planejada em 30/12: só backup, pela Grade geral |
 | 9. Operação diária | Efetivo por dia na operação, permutas (com a linha do tempo, o comparativo e a busca de quem troca), escala executada | Escalantes | **em andamento**: a remessa e a escala executada no ar (6.273 e 6.274, 19/12); faltam a linha do tempo, o comparativo e a busca de quem troca |
 | 10. Regras novas | Regras validadas no laboratório e a tela de Ajuda | Escalantes | planejada |
 | 11. Institucionalização | Níveis acima do GB, Histórico, servidor do Estado | Corporação | planejada |
@@ -61,7 +61,7 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 
 Esperam o usuário:
 1. A 6.268 (ESE: o acúmulo só na função principal), com a decisão de a exportação completa listar em "Tirar à mão" quem saiu da escala. Ela parte da main já com a 6.292.
-2. A 6.275 (exportar e importar as alocações da escala em .xlsx), que pede modelagem antes do plano.
+2. A 6.275: a planilha das alocações do mês, só para backup, pela Grade geral; sem importação (modelagem de 30/12).
 3. O resto da fase 9 (a linha do tempo, o comparativo e a busca de quem troca), que pede o mockup da DESIGN.
 
 Em produção em 21 e 22/12: a 6.283 (#811), o manual do usuário (#810), a 6.284 (#812, migração 0122, o acoplamento A01 desfeito), a 6.287 (#813), a 6.288 (#814, migração 0124), a 6.289 (#815), a 6.290 (#816), a ideia do script do ESE (#818), a 6.293 (#819) e a 6.292 (#820, migração 0125); a 6.291 (#817) entrando. Em 20/12: da 6.281 à 6.286 (#806 a #809). Em 19/12: da 6.265 à 6.280 (#789 a #805). Os planos estão em `docs/superpowers/plans/2026-12-1*` e `2026-12-2*`.
@@ -100,7 +100,7 @@ Esperam o usuário: a 6.100 (o desenho do DOMÍNIO), a 6.102 (partes 6 a 10, a o
 **Onde estamos (28/11/2026, observação do usuário):** a fase 8 está em andamento: a escala do mês é feita na prática, no piloto. As entregas de agora são melhorias da fase 7, vistas ao fazer a escala de verdade. Elas seguem a numeração 6.x da tabela da fase 6 (6.76 em diante), para não mudar o que já foi enviado.
 
 - **Distribuições automáticas:** cumpridas por decisão do usuário (18/12/2026): a pré-escala do Pronto e as funções padrões automatizam o que importa; o JES e o Saldo ficam à mão, porque mudam demais no mês. O motor guarda `distribuirCotas` e `distribuirAdm`, sem uso.
-- **Gerar documento:** o PDF da escala do mês e do Efetivo do dia, com o histórico dos documentos, estão no ar. Falta a **6.275**: exportar e importar as alocações da escala em .xlsx (decisão de 18/12), que pede modelagem antes do plano.
+- **Gerar documento:** o PDF da escala do mês e do Efetivo do dia, com o histórico dos documentos, estão no ar. Falta a **6.275**: a planilha das alocações do mês para backup, pela Grade geral, sem importação (modelagem de 30/12; plano pronto).
 - **O mesmo modelo de guarnição mais de uma vez no dia.**
 - **Otimizar o painel do dia** da Grade geral: 42 consultas com uma escala e três faixas, e cresce com cada faixa.
 - **Escala por militar:** decidida em 3/12 (ideia `docs/ideias/linha-do-tempo-e-permutas.md`). O uso principal é a permuta, como a hipótese dizia, e por isso ela foi para a fase 9, junto com as permutas.
