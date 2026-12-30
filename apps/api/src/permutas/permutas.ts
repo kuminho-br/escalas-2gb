@@ -101,7 +101,7 @@ const CHAVE_DE_QUEM_ASSUME: [Exclude<RegraRelevavel, 'lotacao'>, string][] = [
   ['diaria_unica', 'PERMUTA_RELEVAR_DIARIA_UNICA'], ['descanso_pjes', 'PERMUTA_RELEVAR_DESCANSO_PJES'], ['jornada', 'PERMUTA_RELEVAR_JORNADA'],
 ];
 
-type Par = { a: Aloc; b: Aloc; unidadeId: string; mes: string; resumo: string; funcoesDiferem: boolean; /** os avisos do par (duração, acúmulo, meses…) */ avisos: string[]; chaves: ChavesDaPermuta; /** as duas alocações são de seções diferentes */ entreSecoes: boolean };
+type Par = { a: Aloc; b: Aloc; unidadeId: string; mes: string; resumo: string; funcoesDiferem: boolean; /** os avisos do par (duração, acúmulo, meses…) */ avisos: string[]; chaves: ChavesDaPermuta; /** as duas alocações são de seções diferentes */ entreSecoes: boolean; /** alguma das duas tem acúmulo (a chave do acúmulo estava ligada) */ comAcumulo: boolean };
 
 /**
  * De onde a conferência lê (6.140.1): do banco, a cada pergunta (o registro, o aceite, a autorização), ou de uma vez para o mês (a lista, que confere centenas de pares).
@@ -110,6 +110,8 @@ type Par = { a: Aloc; b: Aloc; unidadeId: string; mes: string; resumo: string; f
 type Leituras = {
   alocs(ids: string[], travar: boolean): Promise<Map<string, Aloc>>;
   temAcumulo(ids: string[]): Promise<boolean>;
+  /** os acúmulos das alocações, com o nome da função acumulada (a CNH dela vale para quem assume) */
+  acumulosDe(ids: string[]): Promise<{ alocacao_id: string; guarnicao_id: string; funcao_id: string; funcao: string }[]>;
   estaEmPermuta(ids: string[]): Promise<boolean>;
   parametros(unidadeId: string, chaves: string[], mes: string): Promise<Map<string, ValorParametro>>;
   temNoTurno(militarId: string, data: string, turnoId: string, exceto: string[]): Promise<boolean>;
@@ -125,6 +127,8 @@ type Leituras = {
 const doBanco = (tx: Consulta): Leituras => ({
   alocs: (ids, travar) => carregar(tx, ids, travar),
   temAcumulo: async (ids) => (await tx.query('select 1 from alocacao_acumulo where alocacao_id = any($1::uuid[]) limit 1', [ids])).rows.length > 0,
+  acumulosDe: async (ids) =>
+    (await tx.query<{ alocacao_id: string; guarnicao_id: string; funcao_id: string; funcao: string }>('select x.alocacao_id, x.guarnicao_id, x.funcao_id, f.nome as funcao from alocacao_acumulo x join funcao f on f.id = x.funcao_id where x.alocacao_id = any($1::uuid[])', [ids])).rows,
   estaEmPermuta: async (ids) => (await tx.query('select 1 from permuta_item where alocacao_id = any($1::uuid[]) and vigente limit 1', [ids])).rows.length > 0,
   parametros: (unidadeId, chaves, mes) => parametrosEmVigor(tx, unidadeId, chaves, mes),
   temNoTurno: async (militarId, data, turnoId, exceto) =>
@@ -167,6 +171,7 @@ async function deUmaVez(tx: Consulta, minha: Aloc & { acumulo?: boolean }, candi
   return {
     alocs: async (ids) => new Map(ids.flatMap((id) => (alocs.has(id) ? [[id, alocs.get(id)!] as const] : []))),
     temAcumulo: async (ids) => ids.some((id) => comAcumulo.has(id)),
+    acumulosDe: (ids) => banco.acumulosDe(ids),
     estaEmPermuta: async () => false,
     parametros: (unidadeId, chaves, m) => lembrado(parametros, `${unidadeId}|${chaves.join(',')}|${m}`, () => banco.parametros(unidadeId, chaves, m)),
     temNoTurno: async (militarId, data, turnoId, exceto) => noMes.some((x) => x.militar_id === militarId && x.data === data && x.turno_id === turnoId && !exceto.includes(x.id)),
@@ -226,14 +231,15 @@ async function conferirPar(a: Aloc, b: Aloc, ler: Leituras): Promise<Omit<Par, '
   if (a.servico_id !== b.servico_id && !chaves.servicos) throw new Recusa('Esta unidade não permite permuta entre serviços diferentes.');
   const funcoesDiferem = a.funcao_id !== b.funcao_id;
   if (funcoesDiferem && !chaves.funcoes) throw new Recusa('Esta unidade não permite permuta entre funções diferentes.');
-  if (await ler.temAcumulo([a.id, b.id])) {
+  const comAcumulo = await ler.temAcumulo([a.id, b.id]);
+  if (comAcumulo) {
     if (!chaves.acumulo) throw new Recusa(MSG_ACUMULOS);
     avisos.push('O acúmulo de funções vai junto para quem assume.');
   }
   const meses = cedo === tarde ? 'Mesmo mês' : `Meses diferentes (${nomeDoMes(cedo)} e ${nomeDoMes(tarde)})`;
   const servicos = a.servico_id === b.servico_id ? `mesmo serviço (${a.servico})` : `serviços diferentes (${a.servico} e ${b.servico})`;
   const duracoes = duracaoA === duracaoB ? `mesma duração (${horas(duracaoA)})` : `durações diferentes (${horas(duracaoA)} e ${horas(duracaoB)})`;
-  return { unidadeId, mes: cedo, resumo: `${entreSecoes ? 'Seções diferentes, ' : ''}${entreSecoes ? meses.charAt(0).toLowerCase() + meses.slice(1) : meses}, ${servicos} e ${duracoes}.`, funcoesDiferem, avisos, chaves, entreSecoes };
+  return { unidadeId, mes: cedo, resumo: `${entreSecoes ? 'Seções diferentes, ' : ''}${entreSecoes ? meses.charAt(0).toLowerCase() + meses.slice(1) : meses}, ${servicos} e ${duracoes}.`, funcoesDiferem, avisos, chaves, entreSecoes, comAcumulo };
 }
 
 /** As regras do par, antes de qualquer troca: existem, são de militares diferentes, passam nas chaves da unidade (`conferirPar`) e não estão em outra permuta. */
@@ -264,7 +270,7 @@ async function cnhDaVaga(tx: Consulta, guarnicaoId: string, funcaoId: string, me
  * pode ocupar a vaga (CNH, quadro de motoristas) entra no turno sem função, a menos que a CNH esteja relevada; confere (`conferenciaDeFora` com `ignorarAlocacoes` = as duas e as regras relevadas pelas chaves).
  * Sem `gravar` (as opções do pedido, 6.109) nada é travado nem escrito: a troca fica só na conta, e o choque de chave (o mesmo serviço, dia e turno) é perguntado antes.
  */
-async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], verbo: Exclude<Verbo, 'desfazer'>, gravar = true, ler: Leituras = doBanco(tx), doPar?: Pick<Par, 'funcoesDiferem' | 'avisos' | 'chaves' | 'entreSecoes'>): Promise<{ depois: [Depois, Depois]; avisos: string[] }> {
+async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], verbo: Exclude<Verbo, 'desfazer'>, gravar = true, ler: Leituras = doBanco(tx), doPar?: Pick<Par, 'funcoesDiferem' | 'avisos' | 'chaves' | 'entreSecoes' | 'comAcumulo'>): Promise<{ depois: [Depois, Depois]; avisos: string[] }> {
   const ids = itens.map((i) => i.alocacaoId);
   if (ids.some((i) => i === null)) throw new Recusa(MSG_ESCALA_MUDOU_DESDE_O_REGISTRO);
   const achadas = await ler.alocs(ids as string[], gravar);
@@ -274,7 +280,9 @@ async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], 
     if (!a || a.militar_id !== i.militarOriginal || a.data !== i.data || a.turno_id !== i.turnoId || a.guarnicao_id !== i.guarnicaoOriginal || a.funcao_id !== i.funcaoOriginal) throw new Recusa(MSG_ESCALA_MUDOU_DESDE_O_REGISTRO);
   });
   const [a, b] = alocs as [Aloc, Aloc];
-  const { funcoesDiferem, avisos: avisosDoPar, chaves, entreSecoes } = doPar ?? (await conferirPar(a, b, ler));
+  const { funcoesDiferem, avisos: avisosDoPar, chaves, entreSecoes, comAcumulo } = doPar ?? (await conferirPar(a, b, ler));
+  // o acúmulo vai junto, e quem assume precisa da CNH da função acumulada como de qualquer vaga (6.324)
+  const acumulos = comAcumulo ? await ler.acumulosDe(ids as string[]) : [];
   // entre seções, quem assume o serviço da outra não é lotado nela: a lotação deixa de barrar (e não gera aviso: é o próprio sentido da chave)
   const relevar = entreSecoes ? new Set<RegraRelevavel>([...chaves.relevar, 'lotacao']) : chaves.relevar;
   // o novo dono de cada alocação é o dono da outra
@@ -302,6 +310,8 @@ async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], 
       const exigida = await ler.cnhDaVaga(aloc.guarnicao_id, aloc.funcao_id, aloc.data.slice(0, 7));
       const motivo = exigida ? motivoDaCnh(novo, exigida) : null;
       if (motivo) {
+        // quem sai da vaga fica sem função, e o acúmulo é de quem tem a vaga: os dois não convivem
+        if (acumulos.some((x) => x.alocacao_id === aloc.id)) throw new Recusa(`Não dá para ${verbo}: ${novo.nome} entraria sem função e o serviço tem acúmulo. Tire o acúmulo antes.`);
         if (gravar) await tx.query('update alocacao set guarnicao_id = null, funcao_id = null where id = $1', [aloc.id]);
         vagas[k] = { g: null, f: null };
         avisos.push(`${novo.nome} entra no turno sem função: ${motivo}.`);
@@ -310,6 +320,13 @@ async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], 
   }
   for (const [k, aloc] of [a, b].entries()) {
     const novo = dono[k]!;
+    for (const x of acumulos.filter((y) => y.alocacao_id === aloc.id)) {
+      const exigida = await ler.cnhDaVaga(x.guarnicao_id, x.funcao_id, aloc.data.slice(0, 7));
+      const sem = exigida ? motivoDaCnh(novo, exigida) : null;
+      if (!sem) continue;
+      if (!chaves.relevar.has('cnh')) throw new Recusa(`Não dá para ${verbo}: ${novo.nome} não pode assumir o acúmulo de ${x.funcao}: ${minuscula(sem)}.`);
+      avisos.push(`${novo.nome} assume o acúmulo de ${x.funcao} mesmo assim: ${minuscula(sem)}.`);
+    }
     const { motivo, relevados } = await ler.motivo(
       { escalaId: aloc.escala_id, unidadeId: aloc.unidade_id, data: aloc.data, inicio: aloc.inicio, fim: aloc.fim, guarnicaoId: vagas[k]!.g, funcaoId: vagas[k]!.f, militarId: novo.militar_id, turnoId: aloc.turno_id, ignorarAlocacoes: ids as string[] },
       { relevar, deQualquerLotacao: entreSecoes },
@@ -803,14 +820,16 @@ export async function opcoesDaPermuta(c: Consulta, alocacaoId: string, unidadeDa
   const mes = minha.data.slice(0, 7);
   const chaves = await chavesDaPermuta(doBanco(c), minha.unidade_id, mes);
   // a Grade de uma unidade acima da seção, com a chave das seções diferentes ligada nela (6.324): as opções trazem também os serviços das outras seções de baixo dela
-  const acima = unidadeDaGrade && unidadeDaGrade !== minha.unidade_id && (await unidadeDaPermuta(c, { unidade_id: unidadeDaGrade }, minha)) === unidadeDaGrade ? unidadeDaGrade : null;
+  // (a própria unidade do serviço também conta: a Grade dela traz o serviço dela e os das seções de baixo)
+  const acima = unidadeDaGrade && (await unidadeDaPermuta(c, { unidade_id: unidadeDaGrade }, minha)) === unidadeDaGrade ? unidadeDaGrade : null;
   const chavesDeCima = acima ? await chavesDaPermuta(doBanco(c), acima, mes) : null;
   const entreSecoes = !!chavesDeCima?.secoes;
-  // com a chave dos meses diferentes, a Grade também escolhe o outro serviço no mês seguinte (6.324, G5)
-  const todas = (await Promise.all((chaves.meses ? [mes, somarMeses(mes, 1)] : [mes]).map((m) => alocacoesDoMes(c, entreSecoes ? acima! : minha.unidade_id, m, entreSecoes)))).flat();
+  // com a chave dos meses diferentes (na seção ou, entre seções, na unidade de cima), a Grade também escolhe o outro serviço no mês seguinte (6.324, G5)
+  const comMeses = chaves.meses || (entreSecoes && chavesDeCima!.meses);
+  const todas = (await Promise.all((comMeses ? [mes, somarMeses(mes, 1)] : [mes]).map((m) => alocacoesDoMes(c, entreSecoes ? acima! : minha.unidade_id, m, entreSecoes)))).flat();
   const eu = todas.find((x) => x.id === alocacaoId);
   if (eu?.numa_permuta) throw new Recusa(MOTIVO_NUMA_PERMUTA);
-  if (eu?.acumulo && !chaves.acumulo) throw new Recusa(MOTIVO_ACUMULO);
+  if (eu?.acumulo && !chaves.acumulo && !(entreSecoes && chavesDeCima!.acumulo)) throw new Recusa(MOTIVO_ACUMULO);
   const duracao = duracaoMinutos(minha.inicio, minha.fim);
   return todas
     .filter((x) => x.id !== alocacaoId)
@@ -823,7 +842,8 @@ export async function opcoesDaPermuta(c: Consulta, alocacaoId: string, unidadeDa
           x.militar_id === minha.militar_id ? 'O mesmo militar.'
           : dosOficiais(x) ? 'É da escala dos oficiais.'
           : x.numa_permuta ? MOTIVO_NUMA_PERMUTA
-          : x.acumulo && !k.acumulo ? MOTIVO_ACUMULO
+          : (x.acumulo || eu?.acumulo) && !k.acumulo ? MOTIVO_ACUMULO
+          : x.data.slice(0, 7) !== mes && !k.meses ? 'Mês diferente.'
           : !k.duracoes && duracaoMinutos(x.inicio, x.fim) !== duracao ? 'Duração diferente.'
           : !k.servicos && x.servico_id !== minha.servico_id ? 'Serviço diferente.'
           : !k.funcoes && x.funcao_id !== minha.funcao_id ? 'Função diferente.'

@@ -54,6 +54,7 @@ beforeAll(async () => {
   outra = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
   await montarSecao('secao', api.ids.secao);
   await montarSecao('outra', outra);
+  await montarSecao('gb', api.ids.gb);
 });
 afterEach(async () => {
   for (const c of chaves) await api.banco.query('delete from parametro where unidade_id = $1 and chave = $2', [c.unidade, c.chave]);
@@ -139,6 +140,46 @@ describe('a permuta entre seções (6.324)', () => {
     expect(await erro(r)).toBe(SECOES);
   });
 
+  it('o escalante da unidade de cima, que não é gestor dela, abre as opções da própria seção como antes (Review Focus 1)', async () => {
+    const [a1, a2] = await par('ESCC', 21);
+    await ligar(api.ids.gb);
+    const cima = await entrarComo(api, { matricula: '101531-1', nome: 'ESCALANTEGB', nivel: { papel: 'escalante', unidadeId: api.ids.gb } });
+    // a Grade com "Unidades subordinadas" manda a unidade dela; sem a gestão dela, a API ignora e devolve só a seção (e não 403)
+    const r = await cima.pedir('GET', `/api/permutas/opcoes?alocacaoId=${a1}&unidade=${api.ids.gb}`);
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(((await r.json()) as OpcoesDaPermuta).some((o) => o.alocacaoId === a2)).toBe(false);
+  });
+
+  it('o serviço da própria unidade da Grade também recebe os das seções de baixo (I7)', async () => {
+    await criar('GBM', api.ids.gb);
+    await criar('SC1', api.ids.secao);
+    const doGb = await alocar('GBM', 'gb', api.ids.gb, dia(22));
+    const daSecao = await alocar('SC1', 'secao', api.ids.secao, dia(23));
+    await ligar(api.ids.gb);
+    const r = await api.pedir('gestorGb', 'GET', `/api/permutas/opcoes?alocacaoId=${doGb}&unidade=${api.ids.gb}`);
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(((await r.json()) as OpcoesDaPermuta).find((o) => o.alocacaoId === daSecao)).toEqual({ alocacaoId: daSecao, motivo: null });
+    // sem a chave na unidade de cima, só os dela
+    await api.banco.query("delete from parametro where unidade_id = $1 and chave = 'PERMUTA_SECOES_DIFERENTES'", [api.ids.gb]);
+    const sem = await api.pedir('gestorGb', 'GET', `/api/permutas/opcoes?alocacaoId=${doGb}&unidade=${api.ids.gb}`);
+    expect(((await sem.json()) as OpcoesDaPermuta).some((o) => o.alocacaoId === daSecao)).toBe(false);
+  });
+
+  it('o acúmulo do serviço que sai segue as chaves da unidade de cima, e não as da seção (I7)', async () => {
+    const [a1, a2] = await par('ACC', 25);
+    const guarnicao = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.secao, nome: 'ABT' });
+    const funcao = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Auxiliar' });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: a1, guarnicao_id: guarnicao, funcao_id: funcao });
+    await ligar(api.ids.gb);
+    await ligar(api.ids.gb, 'PERMUTA_COM_ACUMULO');
+    // a seção tem o "Não" dela para o acúmulo: o que vale entre seções é o da unidade de cima
+    chaves.push({ unidade: api.ids.secao, chave: 'PERMUTA_COM_ACUMULO' });
+    expect((await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/parametros`, { chave: 'PERMUTA_COM_ACUMULO', valor: 'false', vigencia: '2026-12' })).status).toBe(201);
+    const r = await api.pedir('gestorGb', 'GET', `/api/permutas/opcoes?alocacaoId=${a1}&unidade=${api.ids.gb}`);
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(((await r.json()) as OpcoesDaPermuta).find((o) => o.alocacaoId === a2)).toEqual({ alocacaoId: a2, motivo: null });
+  });
+
   it('as opções da Grade de cima trazem os serviços das duas seções', async () => {
     const [a1, a2] = await par('OPC', 15);
     const opcoes = async (quem: Quem, url: string) => api.pedir(quem, 'GET', `/api/permutas/opcoes?alocacaoId=${a1}${url}`);
@@ -148,8 +189,10 @@ describe('a permuta entre seções (6.324)', () => {
     expect(((await (await opcoes('gestorGb', '')).json()) as OpcoesDaPermuta).some((o) => o.alocacaoId === a2)).toBe(false);
     const comChave = (await (await opcoes('gestorGb', `&unidade=${api.ids.gb}`)).json()) as OpcoesDaPermuta;
     expect(comChave.find((o) => o.alocacaoId === a2)).toEqual({ alocacaoId: a2, motivo: null });
-    // quem não é gestor da unidade da Grade não vê as outras seções (o escalante da seção não tem a unidade de cima)
-    expect((await opcoes('escalante', `&unidade=${api.ids.gb}`)).status).toBe(403);
+    // quem não é gestor da unidade da Grade não vê as outras seções (o escalante da seção não tem a unidade de cima): a unidade é ignorada, sem 403
+    const doEscalante = await opcoes('escalante', `&unidade=${api.ids.gb}`);
+    expect(doEscalante.status).toBe(200);
+    expect(((await doEscalante.json()) as OpcoesDaPermuta).some((o) => o.alocacaoId === a2)).toBe(false);
     expect(((await (await opcoes('escalante', '')).json()) as OpcoesDaPermuta).some((o) => o.alocacaoId === a2)).toBe(false);
     // uma unidade que não é de cima do serviço é ignorada
     expect(((await (await opcoes('gestorGb', `&unidade=${outra}`)).json()) as OpcoesDaPermuta).some((o) => o.alocacaoId === a2)).toBe(false);

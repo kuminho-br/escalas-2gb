@@ -51,7 +51,7 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
 
   /**
    * As opções de troca de um serviço para a Grade: cada serviço do mês, com o motivo de quem não pode trocar. Só lê; quem escala na unidade do serviço. Com `unidade` (a Grade com "Unidades subordinadas"),
-   * a gestão dessa unidade, acima da seção do serviço e com a chave das seções diferentes ligada nela, também recebe os serviços das outras seções (6.324).
+   * a gestão dessa unidade, igual ou acima da seção do serviço e com a chave das seções diferentes ligada nela, também recebe os serviços das outras seções (6.324); para quem não é gestora dela, a `unidade` é ignorada.
    */
   r.get('/permutas/opcoes', async (c) => {
     const alocacao = Id.safeParse(c.req.query('alocacaoId'));
@@ -60,12 +60,9 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     if (!unidadeId) return c.json({ erro: 'Serviço não encontrado.' }, 404);
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
-    const daGrade = c.req.query('unidade');
-    if (daGrade !== undefined && daGrade !== unidadeId) {
-      if (!Id.safeParse(daGrade).success) return c.json({ erro: 'Unidade inválida.' }, 400);
-      const semGestao = await exigirPapel(c, daGrade, GESTAO);
-      if (semGestao) return semGestao;
-    }
+    // a unidade da Grade só vale para a gestão dela: o escalante de cima abre as opções da seção como sempre, e não há 403 por mandá-la
+    const pedida = c.req.query('unidade');
+    const daGrade = pedida && Id.safeParse(pedida).success && (await temPapel(dep.banco, c.get('usuarioId'), pedida, GESTAO, hojeRecife())) ? pedida : undefined;
     try {
       return c.json(await opcoesDaPermuta(dep.banco, alocacao.data, daGrade));
     } catch (e) {

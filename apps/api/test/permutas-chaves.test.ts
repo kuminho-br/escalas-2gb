@@ -1,6 +1,7 @@
 import type { ConferenciaDaPermuta, Permuta } from 'contratos';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { inserir } from './banco-teste.ts';
+import { antesDasPermutas } from '../src/permutas/antes-das-permutas.ts';
 import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
 import { fixarHoje } from './relogio-fixo.ts';
 
@@ -97,7 +98,7 @@ const casos: Caso[] = [
     chave: 'PERMUTA_COM_ACUMULO', recusa: 'Tire os acúmulos na escala antes de permutar.', aviso: 'O acúmulo de funções vai junto para quem assume.',
     monta: async () => {
       await criar('ACU1');
-      await criar('ACU2');
+      await criar('ACU2', { cnh: ['D'] });
       const a1 = await alocar('ACU1', 'Pronto', 'a', dia(7), combatente);
       await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [a1, abt, motorista]);
       return [a1, await alocar('ACU2', 'Pronto', 'a', dia(8), combatente)];
@@ -212,6 +213,52 @@ describe('cada chave ligada: a regra não barra e o gestor recebe o aviso', () =
     expect((await registrar(a1, a2, { comoGestor: 'autorizar' })).status).toBe(201);
     expect((await donoDe(a1))).toBe(militar.ACU2);
     expect((await api.banco.query('select 1 from alocacao_acumulo where alocacao_id = $1 and funcao_id = $2', [a1, motorista])).rows).toHaveLength(1);
+  });
+
+  it('com acúmulo, quem assume precisa da CNH da função acumulada: sem ela é recusado, e com PERMUTA_RELEVAR_CNH passa com aviso (I3)', async () => {
+    await criar('AC1');
+    await criar('AC2');
+    const a1 = await alocar('AC1', 'Pronto', 'a', dia(3), combatente);
+    // o AC1 acumula a vaga de Motorista (CNH D); o AC2 não tem CNH
+    await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [a1, abt, motorista]);
+    const a2 = await alocar('AC2', 'Pronto', 'a', dia(4), combatente);
+    await ligar('PERMUTA_COM_ACUMULO');
+    const barrada = await registrar(a1, a2);
+    expect(barrada.status).toBe(409);
+    expect(await erro(barrada)).toBe('Não dá para registrar: SD AC2 não pode assumir o acúmulo de Motorista: sem a CNH exigida.');
+    await ligar('PERMUTA_RELEVAR_CNH');
+    const ok = await registrar(a1, a2, { comoGestor: 'autorizar' });
+    expect(ok.status, JSON.stringify(await ok.clone().json())).toBe(201);
+    expect(((await ok.json()) as Permuta).avisos).toContain('SD AC2 assume o acúmulo de Motorista mesmo assim: sem a CNH exigida.');
+  });
+
+  it('com acúmulo e funções diferentes, quem entraria sem função não fica com o acúmulo: recusado (I3)', async () => {
+    await criar('SF1');
+    await criar('SF2', { cnh: ['D'] });
+    // o SF1 (sem CNH) assumiria a vaga de Motorista do SF2, ficaria sem função, e o serviço do SF2 tem acúmulo
+    const a1 = await alocar('SF1', 'Pronto', 'a', dia(5), combatente);
+    const a2 = await alocar('SF2', 'Pronto', 'a', dia(6), motorista);
+    await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [a2, abt, combatente]);
+    await ligar('PERMUTA_FUNCOES_DIFERENTES');
+    await ligar('PERMUTA_COM_ACUMULO');
+    const r = await registrar(a1, a2);
+    expect(r.status).toBe(409);
+    expect(await erro(r)).toBe('Não dá para registrar: SD SF1 entraria sem função e o serviço tem acúmulo. Tire o acúmulo antes.');
+  });
+
+  it('o PDF e o ESE mostram quem tinha o serviço antes da permuta, também com acúmulo; o acúmulo posto depois vale como está (I2)', async () => {
+    const [a1, a2] = await casos.find((c) => c.chave === 'PERMUTA_COM_ACUMULO')!.monta();
+    await ligar('PERMUTA_COM_ACUMULO');
+    // o relógio do banco de teste segue o relógio falso: a autorização e o acúmulo de depois ficam em horas diferentes
+    vi.setSystemTime(new Date('2026-11-17T15:05:00Z'));
+    expect((await registrar(a1, a2, { comoGestor: 'autorizar' })).status).toBe(201);
+    // o acúmulo já existia na autorização: a alocação volta ao dono de antes, como a outra
+    expect([...(await antesDasPermutas(api.banco, [a1, a2])).keys()].sort()).toEqual([a1, a2].sort());
+    // o acúmulo que o gestor põe depois da autorização é mudança dele: essa alocação vale como está (C3)
+    vi.setSystemTime(new Date('2026-11-17T15:10:00Z'));
+    await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [a2, abt, combatente]);
+    expect([...(await antesDasPermutas(api.banco, [a1, a2])).keys()]).toEqual([a1]);
+    vi.setSystemTime(new Date('2026-11-17T15:00:00Z'));
   });
 
   it('CNH relevada: quem assume fica na vaga mesmo com funções diferentes (G3)', async () => {

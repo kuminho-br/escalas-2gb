@@ -1,7 +1,7 @@
 import { MSG_DESCANSO_DO_PJES } from 'contratos';
 import { MSG_SO_PRONTO } from 'dominio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BLOCO_DE_PJES, conferenciaDeFora, JA_ESCALADO, motivoDeFora, type RegraRelevavel } from '../src/escala/elegibilidade.ts';
+import { BLOCO_DE_PJES, conferenciaDeFora, JA_ESCALADO, motivoDeFora, MSG_EXTERNO_SO_EM_OPERACOES, type RegraRelevavel } from '../src/escala/elegibilidade.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { fixarHoje } from './relogio-fixo.ts';
@@ -175,6 +175,16 @@ describe('a lotação: o militar de outra seção', () => {
     await criarMilitar('OUTRAADM', { jornada: 'adm', unidadeId: (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id });
     const v = pedir('OUTRAADM', D, FAIXA.PRONTO, 'Pronto');
     expect(await conferenciaDeFora(api.banco, v, { relevar: relevar('lotacao'), deQualquerLotacao: true })).toEqual({ motivo: MSG_SO_PRONTO, relevados: [NAO_LOTADO] });
+  });
+
+  it('o externo continua externo: com a lotação relevada, não assume serviço ordinário (I6)', async () => {
+    // o EXT é da 2ª SB e foi trazido para a 1ª SB pelo vínculo: no Pronto (ordinário) da 1ª SB ele nunca entra, relevada a lotação ou não
+    const doutra = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id;
+    await criarMilitar('EXT', { unidadeId: doutra });
+    await api.banco.query('insert into vinculo_externo (militar_id, unidade_id, desde) values ($1, $2, $3::date)', [militar.EXT, api.ids.secao, `${atual}-01`]);
+    const v = pedir('EXT', D, FAIXA.PRONTO, 'Pronto');
+    expect(await conferenciaDeFora(api.banco, v)).toEqual({ motivo: MSG_EXTERNO_SO_EM_OPERACOES, relevados: [] });
+    expect(await conferenciaDeFora(api.banco, v, { relevar: relevar('lotacao'), deQualquerLotacao: true })).toEqual({ motivo: MSG_EXTERNO_SO_EM_OPERACOES, relevados: [] });
   });
 
   it('quem é da própria seção não ganha o relevado de lotação', async () => {

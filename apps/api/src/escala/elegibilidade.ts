@@ -233,7 +233,8 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
     )
   ).rows;
   // um militar com duas linhas (duas lotações no mês, ou lotado e trazido) vale pela que cobre o dia e, entre elas, a unidade antes do alcance e o alcance antes do vínculo (quem está no alcance não é externo)
-  const peso = (m: (typeof pool)[number]) => (m.lotado_no_dia ? 0 : 3) + PESO_DA_ORIGEM[m.origem];
+  // quem só entrou por `deQualquerLotacao` (6.324) pesa mais que o vínculo externo: o externo continua externo, e o serviço ordinário continua fora do alcance dele
+  const peso = (m: (typeof pool)[number]) => (m.lotado_no_dia ? 0 : 3) + PESO_DA_ORIGEM[m.origem] + (m.so_de_fora ? 2 : 0);
   const porMilitar = new Map<string, (typeof pool)[number]>();
   for (const m of pool) {
     const ja = porMilitar.get(m.id);
