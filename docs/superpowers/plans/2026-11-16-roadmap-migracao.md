@@ -36,8 +36,8 @@
 | 5. Pecúlio | A base de militares do 2º GB inteiro e o módulo Pecúlio | Você e a administração do GB | concluída |
 | 6. Usuários e módulos | Tipos de usuário, contas, acesso por lotação, tela inicial | Todos os militares | concluída |
 | 7. Visualização de escalas | Estados da escala (prévia, publicada, retificada), Minha escala, próprio voluntariado | Todos os militares | concluída; recebe as melhorias vistas no piloto |
-| 8. Primeiro mês real | Distribuições automáticas, documento e o piloto | ~5 escalantes (piloto 1ª SB) | **em andamento**: o piloto de dezembro feito; as distribuições dadas por cumpridas (18/12); a planilha das alocações (6.275) planejada em 30/12: só backup, pela Grade geral |
-| 9. Operação diária | Efetivo por dia na operação, permutas (com a linha do tempo, o comparativo e a busca de quem troca), escala executada | Escalantes | **em andamento**: a remessa e a escala executada no ar (6.273 e 6.274, 19/12); faltam a linha do tempo, o comparativo e a busca de quem troca |
+| 8. Primeiro mês real | Distribuições automáticas, documento e o piloto | ~5 escalantes (piloto 1ª SB) | concluída em 30/12/2026 (decisão do usuário): o piloto de dezembro feito, as distribuições dadas por cumpridas (18/12) e a planilha das alocações (6.275) no ar |
+| 9. Operação diária | Efetivo por dia na operação, permutas (com a linha do tempo, o comparativo e a busca de quem troca), escala executada | Escalantes | **em andamento, a fase atual desde 30/12**: a remessa e a escala executada no ar (6.273 e 6.274, 19/12); faltam a linha do tempo, o comparativo e a busca de quem troca |
 | 10. Regras novas | Regras validadas no laboratório e a tela de Ajuda | Escalantes | planejada |
 | 11. Institucionalização | Níveis acima do GB, Histórico, servidor do Estado | Corporação | planejada |
 
@@ -95,29 +95,23 @@ Pipeline ligada pelo usuário na madrugada de 7/12: os itens decididos da VALIDA
 
 Esperam o usuário: a 6.100 (o desenho do DOMÍNIO), a 6.102 (partes 6 a 10, a ordem de execução), o resto da 6.82 e a 6.161.1 (o nome e o posto do comandante, com a DOMÍNIO). A 6.113 e a 6.116 tiveram as decisões resolvidas em 6/12. A 6.122 não espera mais nada: o item 141 resolveu o que faltava (6/12). Os números das migrações não impõem ordem: cada plano manda usar o próximo número livre.
 
-## Fase 8 — Primeiro mês real · em andamento
+## Fase 8 — Primeiro mês real · concluída em 30/12/2026
 
-**Onde estamos (28/11/2026, observação do usuário):** a fase 8 está em andamento: a escala do mês é feita na prática, no piloto. As entregas de agora são melhorias da fase 7, vistas ao fazer a escala de verdade. Elas seguem a numeração 6.x da tabela da fase 6 (6.76 em diante), para não mudar o que já foi enviado.
+Encerrada por decisão do usuário de 30/12/2026.
 
-- **Distribuições automáticas:** cumpridas por decisão do usuário (18/12/2026): a pré-escala do Pronto e as funções padrões automatizam o que importa; o JES e o Saldo ficam à mão, porque mudam demais no mês. O motor guarda `distribuirCotas` e `distribuirAdm`, sem uso.
-- **Gerar documento:** o PDF da escala do mês e do Efetivo do dia, com o histórico dos documentos, estão no ar. Falta a **6.275**: a planilha das alocações do mês para backup, pela Grade geral, sem importação (modelagem de 30/12; plano pronto).
-- **O mesmo modelo de guarnição mais de uma vez no dia.**
-- **Otimizar o painel do dia** da Grade geral: 42 consultas com uma escala e três faixas, e cresce com cada faixa.
-- **Escala por militar:** decidida em 3/12 (ideia `docs/ideias/linha-do-tempo-e-permutas.md`). O uso principal é a permuta, como a hipótese dizia, e por isso ela foi para a fase 9, junto com as permutas.
-- **Piloto na 1ª SB:** dezembro de 2026, em paralelo com as planilhas, **só à mão**: saber se o sistema faz a escala como hoje se faz (24/11). A automação fica para uma rodada seguinte.
+- **Piloto na 1ª SB:** a escala de dezembro feita à mão no sistema, em paralelo com as planilhas.
+- **Distribuições automáticas:** cumpridas por decisão do usuário (18/12/2026). A pré-escala do Pronto e as funções padrão automatizam o que importa, e o JES e o Saldo ficam à mão. O motor guarda `distribuirCotas` e `distribuirAdm`, sem uso. Com isso, saem as perguntas abertas das distribuições: a ordem dos buracos do Pronto, o saldo que não cabe, a cota como limite das vagas e a compulsória.
+- **Gerar documento:** o PDF da escala do mês e do Efetivo do dia, com o histórico dos documentos, e a planilha das alocações para backup (6.275, 30/12).
+- **Escala por militar:** foi para a fase 9, junto com as permutas (decisão de 3/12).
+- **As melhorias 6.x:** seguem a mesma numeração; da 6.325 em diante são da fase 9.
 
-**A decidir:**
-- distribuições: onde se configura a ordem dos buracos do Pronto; o saldo que não cabe; se a cota limita as vagas; se a compulsória (RN-41, RN-43) entra já;
-- documento: o modelo atual de impressão; só o Ordinário ou também as operações;
-- `ADM_CUMPRE_CARGA` existe em Configurações, mas nada o lê (age como desligado, como na RN-17). Sem prioridade (P-34): um parâmetro para "cumpre 160h mas pode tirar PJES no expediente".
-- A "prioridade" da cota ordena as operações na distribuição, sem regra no catálogo; talvez o campo saia (P-35, sem prioridade).
+**O que sobrou e para onde foi (decisão do usuário de 30/12/2026):**
+- **O mesmo modelo de guarnição mais de uma vez no dia** (P-30; por exemplo, duas ABT): em modelagem com a CONCEPÇÃO. Depois vira entrega.
+- **O painel do dia mais leve** (42 consultas com uma escala e três faixas, e cresce com cada faixa): vai para a consolidação técnica (diretriz 3 da [análise do projeto](2026-12-29-analise-do-projeto.md)).
+- **As pendências técnicas das distribuições** (`distribuirAdm` sem `servico`, o B de D+1 no noturno de 24h, a comparação de nomes): o motor está sem uso; ficam para a consolidação técnica, se ele voltar a ser usado.
+- **`ADM_CUMPRE_CARGA` (P-34) e a prioridade da cota (P-35):** continuam sem prioridade.
 
-**Pendências técnicas para as distribuições** (achadas na revisão 3):
-- `distribuirAdm` ignora as remoções quando a entrada vem sem `servico`;
-- `turnosPadraoExigidos` não pede o B de D+1 num turno noturno de 24h;
-- nomes de serviço e turno são comparados ora normalizados, ora pelo texto exato.
-
-## Fase 9 — Operação diária · planejada
+## Fase 9 — Operação diária · em andamento
 
 - Efetivo por dia na operação: operações do período das 08h de D às 08h de D+1, motoristas de serviço, presença e impressão.
 - Permutas registradas (a Grade geral já trata a troca entre dois ordinários como permuta).

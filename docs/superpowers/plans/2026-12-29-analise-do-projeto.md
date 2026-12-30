@@ -45,7 +45,7 @@ Fechar a etapa formalmente antes de abrir a próxima:
 
 1. **Fechar as fases 8 e 9:** a 6.275, e a linha do tempo e a busca de quem troca (depende da conversa do usuário com a DESIGN).
 2. **Mutirão de validação:** a VALIDAÇÃO passa pelos roteiros pendentes; a PLANEJAMENTO limpa o "Espera você" e deixa só o que é real; o que sobrar vira entregas pequenas.
-3. **Consolidação técnica antes da fase 11:** os débitos da DOMÍNIO, a suíte de testes e o tráfego do banco com a BACK-END. O ritmo mais calmo é o momento certo.
+3. **Consolidação técnica antes da fase 11:** os débitos da DOMÍNIO, a suíte de testes, o tráfego do banco com a BACK-END e o painel do dia da Grade geral mais leve (vindo da fase 8, decisão do usuário de 30/12). O ritmo mais calmo é o momento certo.
 4. **Só então abrir a fase 11**, com a CONCEPÇÃO e a DOMÍNIO, porque o salto para o CBMPE inteiro muda o domínio.
 
 São sugestões da PLANEJAMENTO; viram regra só com a decisão do usuário.
