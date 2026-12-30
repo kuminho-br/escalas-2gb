@@ -54,6 +54,17 @@
      o que continua de ontem, só para ler de relance; o que a linha não escreve (a função, de que dia vem, até que horas) vai no nome acessível e na dica. */
   --color-ontem: #A7B0BC;
   --color-ontem-patente: #B9C0CA;
+  /* 6.323: os tons da concentração de livres na Visão do mês do voluntariado (lib/tons-da-visao.ts). Uma cor só, o azul do "analise", em três intensidades, e o 0 no alerta (um vermelho mais cheio
+     que o fundo de alerta das mensagens, para o vazio se ver numa barra estreita): nem o vinho das marcações do calendário do militar nem o alerta se confundem com os tons. O número de cada um
+     (`-texto`) tem contraste de pelo menos 4,5:1 sobre o fundo, nos dois temas (conferido em tons-da-visao.test.tsx). */
+  --color-tom-0: #F4C3BC;
+  --color-tom-0-texto: #8C1C15;
+  --color-tom-1: #D2DFEC;
+  --color-tom-1-texto: #1C2430;
+  --color-tom-2: #8FAECC;
+  --color-tom-2-texto: #1C2430;
+  --color-tom-3: #1F5C99;
+  --color-tom-3-texto: #FFFFFF;
   /* a seção aberta para edição na Minha ficha: o fio vinho à esquerda e uma sombra baixa */
   --shadow-secao-aberta: inset 4px 0 0 var(--color-vinho-texto), 0 6px 18px rgba(28, 36, 48, 0.08);
 
@@ -210,6 +221,15 @@
     --color-grade-faixa: var(--color-casco2);
     --color-grade-passa: #1A2027;
     --color-grade-marca: #2A1A1A;
+    /* 6.323: no escuro a intensidade é a luz: o tom 3 é o mais claro, com o número escuro, e o 0 ganha um texto mais claro para chegar aos 4,5:1 */
+    --color-tom-0: #55241F;
+    --color-tom-0-texto: #FFA195;
+    --color-tom-1: #304254;
+    --color-tom-1-texto: #EEF1F4;
+    --color-tom-2: #44607D;
+    --color-tom-2-texto: #EEF1F4;
+    --color-tom-3: #7DB4EC;
+    --color-tom-3-texto: #0E1216;
     --color-sombra-presa: rgb(0 0 0 / 0.9);
     /* a sombra não aparece sobre fundo escuro: o que flutua ganha um fio de 1 px */
     --shadow-apoiada: 0 0 0 1px var(--color-linha);

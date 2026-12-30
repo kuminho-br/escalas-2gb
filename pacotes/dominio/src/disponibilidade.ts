@@ -47,15 +47,15 @@ export function unirFaixas(faixas: Faixa[]): Faixa[] {
 }
 
 /**
- * As colunas da Visão do mês do voluntariado (6.319): os blocos do dia de todas as seções, sem repetir (mesmo início e mesmo fim) e em ordem de
- * início e depois de fim. O bloco do dia inteiro (0h–24h, da seção sem serviço que considera o voluntariado) só fica quando nenhuma seção tem outro.
+ * A barra do dia na Visão do mês do voluntariado (6.319, 6.323): o dia cortado em todo início e fim de bloco de todas as seções, mais 00h e 24h, sem repetir e em ordem. É a partição do dia: com
+ * horários que se sobrepõem (as seções de um grupamento), cada pedaço é contado inteiro (quem marcou 00h–08h conta em 00h–07h e em 07h–08h). O bloco do dia inteiro não acrescenta corte. Sem nenhum
+ * bloco, a lista é vazia.
  */
 export function faixasDaVisao(blocosPorSecao: Faixa[][]): Faixa[] {
-  const vistas = new Map<string, Faixa>();
-  for (const blocos of blocosPorSecao) for (const b of blocos) vistas.set(`${b.inicio}-${b.fim}`, { inicio: b.inicio, fim: b.fim });
-  const todas = [...vistas.values()].sort((a, b) => a.inicio - b.inicio || a.fim - b.fim);
-  const diaInteiro = (f: Faixa) => f.inicio === 0 && f.fim === DIA;
-  return todas.some((f) => !diaInteiro(f)) ? todas.filter((f) => !diaInteiro(f)) : todas;
+  const cortes = new Set<number>();
+  for (const blocos of blocosPorSecao) for (const b of blocos) cortes.add(b.inicio).add(b.fim);
+  if (!cortes.size) return [];
+  return blocosDoDia([...new Set([0, DIA, ...cortes])].sort((a, b) => a - b));
 }
 
 const cobre = (faixas: Faixa[], inicio: number, fim: number) => unirFaixas(faixas).some((f) => f.inicio <= inicio && f.fim >= fim);

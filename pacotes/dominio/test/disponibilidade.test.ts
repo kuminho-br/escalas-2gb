@@ -139,30 +139,34 @@ describe('flexibilidade: horas que podem faltar nas pontas do turno', () => {
   });
 });
 
-describe('faixasDaVisao (6.319)', () => {
+describe('faixasDaVisao (6.323)', () => {
   const A = [{ inicio: 0, fim: 480 }, { inicio: 480, fim: 1200 }, { inicio: 1200, fim: 1440 }];
+  const B = [{ inicio: 0, fim: 420 }, { inicio: 420, fim: 1140 }, { inicio: 1140, fim: 1440 }];
 
-  it('seções com os mesmos blocos: as colunas não se repetem', () => {
+  it('seções com os mesmos blocos: o dia fica como elas o cortam', () => {
     expect(faixasDaVisao([A, A])).toEqual(A);
   });
 
-  it('blocos diferentes: a união, ordenada por início e depois por fim', () => {
-    expect(faixasDaVisao([A, [{ inicio: 0, fim: 420 }, { inicio: 420, fim: 1140 }, { inicio: 1140, fim: 1440 }]])).toEqual([
-      { inicio: 0, fim: 420 }, { inicio: 0, fim: 480 }, { inicio: 420, fim: 1140 }, { inicio: 480, fim: 1200 }, { inicio: 1140, fim: 1440 }, { inicio: 1200, fim: 1440 },
+  it('horários sobrepostos: a barra é uma só, cortada em todo início e fim de horário (a partição, e não a união dos blocos)', () => {
+    expect(faixasDaVisao([A, B])).toEqual([
+      { inicio: 0, fim: 420 }, { inicio: 420, fim: 480 }, { inicio: 480, fim: 1140 }, { inicio: 1140, fim: 1200 }, { inicio: 1200, fim: 1440 },
     ]);
   });
 
-  it('A1: o bloco do dia inteiro sai quando alguma seção tem outro bloco', () => {
+  it('o bloco do dia inteiro não acrescenta corte: some quando há outro bloco e fica quando é o único', () => {
     expect(faixasDaVisao([A, [{ inicio: 0, fim: 1440 }]])).toEqual(A);
-  });
-
-  it('A1: o dia inteiro fica quando é o único bloco de todas as seções', () => {
     expect(faixasDaVisao([[{ inicio: 0, fim: 1440 }]])).toEqual([{ inicio: 0, fim: 1440 }]);
     expect(faixasDaVisao([[{ inicio: 0, fim: 1440 }], [{ inicio: 0, fim: 1440 }]])).toEqual([{ inicio: 0, fim: 1440 }]);
   });
 
+  it('os pedaços cobrem o dia inteiro, sem buraco nem sobra, mesmo quando um bloco não começa em 0h nem termina em 24h', () => {
+    const pedacos = faixasDaVisao([[{ inicio: 360, fim: 720 }], [{ inicio: 600, fim: 900 }]]);
+    expect(pedacos).toEqual([{ inicio: 0, fim: 360 }, { inicio: 360, fim: 600 }, { inicio: 600, fim: 720 }, { inicio: 720, fim: 900 }, { inicio: 900, fim: 1440 }]);
+  });
+
   it('sem seções, sem colunas; e a entrada não é alterada', () => {
     expect(faixasDaVisao([])).toEqual([]);
+    expect(faixasDaVisao([[], []])).toEqual([]);
     const entrada = [[{ inicio: 480, fim: 1200 }, { inicio: 0, fim: 480 }]];
     faixasDaVisao(entrada);
     expect(entrada).toEqual([[{ inicio: 480, fim: 1200 }, { inicio: 0, fim: 480 }]]);

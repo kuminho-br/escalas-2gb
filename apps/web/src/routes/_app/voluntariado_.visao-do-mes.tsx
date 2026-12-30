@@ -24,8 +24,9 @@ export const Route = createFileRoute('/_app/voluntariado_/visao-do-mes')({
 });
 
 /**
- * A Visão do mês do voluntariado (6.319): um calendário do mês com quantos voluntários estão livres em cada dia e faixa. Tocar num número mostra, ao lado (no celular, no lugar da visão), quem são;
- * tocar num nome abre o calendário do militar no Voluntariado. Só leitura: quem vê a tela Voluntariado vê a visão, inclusive a unidade só de consulta.
+ * A Visão do mês do voluntariado (6.319, 6.323): um calendário do mês, com a barra de cada dia cortada nos horários e a cor de cada bloco pela concentração de livres. Tocar num bloco mostra, ao lado
+ * (no celular, no lugar da visão), quem está livre naquele horário; tocar num nome abre o calendário do militar no Voluntariado. Só leitura: quem vê a tela Voluntariado vê a visão, inclusive a
+ * unidade só de consulta.
  */
 function VisaoDoMesDoVoluntariado() {
   const { eu } = Route.useRouteContext();
@@ -50,7 +51,7 @@ function VisaoDoMesDoVoluntariado() {
     }
     if (celular && escolhida) window.scrollTo?.({ top: 0 });
   }, [celular, escolhida]);
-  // computador com uma coluna só (de 768 a 1023 px): a lista fica embaixo da tabela e vem para a vista ao tocar; com duas colunas o painel já está à vista e nada se move
+  // computador com uma coluna só (de 768 a 1023 px): a lista fica embaixo do calendário e vem para a vista ao tocar; com duas colunas o painel já está à vista e nada se move
   useEffect(() => {
     if (!celular && escolhida) document.getElementById('vm-lista')?.scrollIntoView?.({ block: 'nearest' });
   }, [celular, escolhida]);
@@ -91,7 +92,7 @@ function VisaoDoMesDoVoluntariado() {
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
           <VisaoDoMes visao={visao.data} soPjes={soPjes} escolhida={escolhida} aoEscolher={setEscolhida} celular={false} />
-          {lista ?? <p role="status" className="rounded-md border border-dashed border-encaixe px-4 py-8 text-center text-apagado">Toque num número para ver quem está livre.</p>}
+          {lista ?? <p role="status" className="rounded-md border border-dashed border-encaixe px-4 py-8 text-center text-apagado">Toque num horário para ver quem está livre.</p>}
         </div>
       ))}
     </Moldura>
