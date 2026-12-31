@@ -33,6 +33,7 @@ const DOCUMENTO: DocumentoParaOSei = {
   permutas: [{ id: 'p-13', numero: '13/2026' }],
   numeroSei: null,
   assinado: true,
+  autorizada: true,
 };
 const DO_PAR: DocumentoParaOSei = { ...DOCUMENTO, permutas: [{ id: 'p-13', numero: '13/2026' }, { id: 'p-14', numero: '14/2026' }] };
 
@@ -125,9 +126,16 @@ describe('o botão e a janela do Documento para o SEI (6.327)', () => {
   });
 
   it('antes de autorizada, a janela avisa que o documento sai sem o nome e o cargo de quem autoriza (P5)', async () => {
-    entrar({ status: 200, corpo: { ...DOCUMENTO, assinado: false } });
+    entrar({ status: 200, corpo: { ...DOCUMENTO, assinado: false, autorizada: false } });
     const janela = await abrirJanela();
     expect(await janela.findByText('Antes de autorizada, o documento sai sem o nome e o cargo de quem autoriza: complete no SEI.')).toBeInTheDocument();
+  });
+
+  it('autorizada, mas sem quem assina (a conta de quem autorizou foi apagada): a frase não diz "antes de autorizada" (9.4.1)', async () => {
+    entrar({ status: 200, corpo: { ...DOCUMENTO, assinado: false, autorizada: true } });
+    const janela = await abrirJanela();
+    expect(await janela.findByText('O documento sai sem o nome e o cargo de quem autoriza: complete no SEI.')).toBeInTheDocument();
+    expect(janela.queryByText(/Antes de autorizada/)).toBeNull();
   });
 
   it('depois de autorizada, o aviso não aparece', async () => {

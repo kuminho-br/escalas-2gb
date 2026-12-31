@@ -3,7 +3,7 @@ import { DESPACHO, TITULO_SEI, aberturaSei, assinaturaSei, cargoSei, dataPorExte
 
 // 6.327: os textos fixos e as regras de nome e de data do documento da permuta para o SEI. Só nomes fictícios.
 
-const ASSINANTE = { nome: 'José Carlos Santos Ferreira', nomeGuerra: 'SANTOS', posto: 'Asp', siglas: ['1ª SB', '2º GB'] };
+const ASSINANTE = { nome: 'José Carlos Santos Ferreira', nomeGuerra: 'SANTOS', posto: 'Asp', unidades: [{ sigla: '1ª SB', grupamento: false }, { sigla: '2º GB', grupamento: true }] };
 const DADOS: DadosDoSei = {
   servico1: { data: '2027-01-05', nome: 'Pronto' },
   servico2: { data: '2027-01-08', nome: 'Pronto' },
@@ -88,9 +88,20 @@ describe('a abertura, a assinatura e o cargo', () => {
     expect(assinaturaSei('José Carlos SANTOS Ferreira', 'Asp')).toBe('José Carlos SANTOS Ferreira - Asp BM');
   });
 
-  it('o cargo (D6): sempre "Comandante da" e as siglas separadas por barra, sem a função cadastrada', () => {
-    expect(cargoSei(['1ª SB', '2º GB'])).toBe('Comandante da 1ª SB / 2º GB');
-    expect(cargoSei(['2º GB'])).toBe('Comandante da 2º GB');
+  it('o cargo (D6): "Comandante da" e as siglas separadas por barra, sem a função cadastrada', () => {
+    expect(cargoSei([{ sigla: '1ª SB', grupamento: false }, { sigla: '2º GB', grupamento: true }])).toBe('Comandante da 1ª SB / 2º GB');
+  });
+
+  it('o cargo (9.4.1, D1): "do" quando a unidade da permuta é um grupamento, e só ela entra (a de cima não)', () => {
+    expect(cargoSei([{ sigla: '2º GB', grupamento: true }])).toBe('Comandante do 2º GB');
+    expect(cargoSei([{ sigla: '2º GB', grupamento: true }, { sigla: 'DInter/1', grupamento: false }])).toBe('Comandante do 2º GB');
+  });
+
+  it('o artigo vem do tipo da unidade, e não do texto da sigla: "º" numa unidade que não é grupamento segue "da"', () => {
+    expect(cargoSei([{ sigla: '3º Pel', grupamento: false }])).toBe('Comandante da 3º Pel');
+    expect(cargoSei([{ sigla: '3º Pel', grupamento: false }, { sigla: '2º GB', grupamento: true }])).toBe('Comandante da 3º Pel / 2º GB');
+    // e um grupamento sem "º" na sigla é "do" do mesmo jeito
+    expect(cargoSei([{ sigla: 'GBMar', grupamento: true }])).toBe('Comandante do GBMar');
   });
 
   it('sem sigla nenhuma, o cargo é só "Comandante" (não sobra o "da" pendurado)', () => {
@@ -222,7 +233,7 @@ describe('o documento inteiro, em HTML e em texto puro', () => {
         { ...DADOS.militares[0], nomeCompleto: 'Fulano <b>Tal</b> & Cia', nomeGuerra: 'TAL' },
         { ...DADOS.militares[1], matricula: '"1"&2' },
       ],
-      assinante: { ...ASSINANTE, siglas: ['1ª <SB>', '2º GB'] },
+      assinante: { ...ASSINANTE, unidades: [{ sigla: '1ª <SB>', grupamento: false }, { sigla: '2º GB', grupamento: true }] },
     });
     expect(mau).not.toContain('<script>');
     expect(mau).not.toContain('<b>');

@@ -56,4 +56,6 @@ export const ORDEM_DO_TURNO: Record<string, string> = { A: '1º', B: '2º', C: '
  * A segunda linha do cabeçalho (6.109): as duas últimas unidades da cadeia (da primeira abaixo da raiz até a da unidade do documento), sem as que o tipo marca para não aparecer na lotação (como a divisão).
  * A unidade do documento entra sempre. Também dá as siglas da linha do cargo do documento da permuta para o SEI (6.327).
  */
-export const unidadesDoCabecalho = (cadeia: { nome: string; aparece: boolean }[]) => cadeia.filter((u, i) => u.aparece || i === cadeia.length - 1).map((u) => u.nome).slice(-2);
+export const unidadesDoCabecalho = (cadeia: { nome: string; aparece: boolean }[]) => unidadesDoCabecalhoCom(cadeia).map((u) => u.nome);
+/** O mesmo, devolvendo as unidades inteiras (a linha do cargo do documento da permuta precisa do tipo de cada uma, além da sigla). */
+export const unidadesDoCabecalhoCom = <T extends { nome: string; aparece: boolean }>(cadeia: T[]): T[] => cadeia.filter((u, i) => u.aparece || i === cadeia.length - 1).slice(-2);

@@ -59,11 +59,21 @@ export function nomeNoSei(nomeCompleto: string | null, nomeGuerra: string): stri
 /** Quem assina: o nome, um hífen e o posto com "BM" ("José Carlos SANTOS Ferreira - Asp BM"). */
 export const assinaturaSei = (nome: string, posto: string): string => `${nome} - ${posto} BM`;
 
-/** A linha do cargo (D6): "Comandante da" e as siglas da unidade da permuta e da de cima ("Comandante da 1ª SB / 2º GB"). A função cadastrada de quem autorizou não entra. */
-export const cargoSei = (siglas: string[]): string => (siglas.length ? `Comandante da ${siglas.join(' / ')}` : 'Comandante');
+/** Uma unidade da linha do cargo: a sigla e se ela é um grupamento (o tipo da unidade, que decide o artigo). */
+export type UnidadeDoCargo = { sigla: string; grupamento: boolean };
+/**
+ * A linha do cargo (D6, 9.4.1): "Comandante da" e as siglas da unidade da permuta e da de cima ("Comandante da 1ª SB / 2º GB"); quando a unidade da permuta é um grupamento, "Comandante do 2º GB", só
+ * com ele. A função cadastrada de quem autorizou não entra. ACOPLAMENTO ACEITO (decisão do usuário de 31/12/2026, em `docs/decisoes.md`): o artigo vem do TIPO da unidade (`grupamento`) fixo aqui no código,
+ * e não do texto da sigla nem de um gênero no cadastro; quando o tipo de unidade ganhar o gênero, o artigo sai daqui.
+ */
+export function cargoSei(unidades: UnidadeDoCargo[]): string {
+  const primeira = unidades[0];
+  if (!primeira) return 'Comandante';
+  return primeira.grupamento ? `Comandante do ${primeira.sigla}` : `Comandante da ${unidades.map((u) => u.sigla).join(' / ')}`;
+}
 
 export type MilitarNoSei = { posto: string; matricula: string; nomeCompleto: string | null; nomeGuerra: string; /** O dia (aaaa-mm-dd) em que ele assume o serviço do outro. */ assume: string };
-export type AssinanteDoSei = { nome: string | null; nomeGuerra: string; posto: string; siglas: string[] };
+export type AssinanteDoSei = { nome: string | null; nomeGuerra: string; posto: string; /** a unidade da permuta primeiro, e a de cima depois */ unidades: UnidadeDoCargo[] };
 /** O que o documento precisa: o 1º serviço é o mais cedo dos dois; a primeira linha da tabela é a do militar que o deixa (e assume o 2º), a segunda é a do outro. `assinante` é nulo antes da autorização. */
 export type DadosDoSei = {
   servico1: { data: string; nome: string };
@@ -122,7 +132,7 @@ function blocos(d: DadosDoSei): Bloco[] {
     { html: tabelaHtml(d.militares), texto: [COLUNAS.join('\t'), militar(d.militares[0]), militar(d.militares[1])].join('\n'), depois: 4, classe: 'Texto_Justificado' },
     { html: paragrafo('Texto_Justificado', DESPACHO.map(escapar).join('<br>')), texto: DESPACHO.join('\n'), depois: 2, classe: 'Texto_Justificado' },
     linhaDeBaixo(localEDataSei(d.cidade, d.uf, d.hoje), a ? 2 : 0),
-    ...(a ? [linhaDeBaixo(assinaturaSei(nomeNoSei(a.nome, a.nomeGuerra), a.posto), 0), linhaDeBaixo(cargoSei(a.siglas), 0)] : []),
+    ...(a ? [linhaDeBaixo(assinaturaSei(nomeNoSei(a.nome, a.nomeGuerra), a.posto), 0), linhaDeBaixo(cargoSei(a.unidades), 0)] : []),
   ];
 }
 

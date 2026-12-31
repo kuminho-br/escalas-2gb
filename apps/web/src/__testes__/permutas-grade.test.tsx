@@ -16,6 +16,7 @@ const DOCUMENTO_SEI: DocumentoParaOSei = {
   permutas: [{ id: 'p-12', numero: '12/2026' }],
   numeroSei: null,
   assinado: true,
+  autorizada: true,
 };
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 1).padStart(2, '0')}`, diaDaSemana: (2 + i) % 7, feriado: null }));
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };

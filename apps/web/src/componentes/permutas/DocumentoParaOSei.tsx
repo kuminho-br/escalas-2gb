@@ -64,7 +64,7 @@ export function DocumentoParaOSei({ permuta, aoFechar }: { permuta: Permuta; aoF
           <DialogTitle>Documento para o SEI</DialogTitle>
           <DialogDescription>{juntou ? `Um documento só para as permutas ${d.permutas.map((p) => `nº\u00A0${p.numero}`).join(' e ')} (turnos seguidos).` : `Permuta nº\u00A0${permuta.numero}.`}</DialogDescription>
           {d?.numeroSei && <p className="text-sm text-apagado">Número SEI: {d.numeroSei}.</p>}
-          {d && !d.assinado && <p className="text-sm text-apagado">Antes de autorizada, o documento sai sem o nome e o cargo de quem autoriza: complete no SEI.</p>}
+          {d && !d.assinado && <p className="text-sm text-apagado">{d.autorizada ? 'O documento sai sem o nome e o cargo de quem autoriza: complete no SEI.' : 'Antes de autorizada, o documento sai sem o nome e o cargo de quem autoriza: complete no SEI.'}</p>}
         </DialogHeader>
         {erro ? (
           <p role="alert" className="text-sm text-alerta">{mensagemDe(erro)}</p>
