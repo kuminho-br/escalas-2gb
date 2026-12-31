@@ -29,11 +29,8 @@ export const ORDEM_DO_TURNO: Record<string, string> = { A: '1º', B: '2º', C: '
 /** A linha do número SEI, quando a permuta já tem um (6.109). */
 export const linhaDoSei = (numero: string) => `Documento SEI nº ${numero}`;
 
-/** "2026-11-27" -> "27 de novembro de 2026"; o dia 1 é "1º" (6.109). O dia já vem calculado em Recife; ao meio-dia UTC ele não muda em fuso nenhum. */
-export function dataPorExtenso(dia: string): string {
-  const texto = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${dia}T12:00:00Z`));
-  return dia.endsWith('-01') ? texto.replace(/^1 /, '1º ') : texto;
-}
+/** Passou para `texto-do-sei.ts` (6.327); este arquivo sai com o .docx. */
+export { dataPorExtenso } from './texto-do-sei.ts';
 
 export const motivo = (texto: string) => `Motivo: ${texto}`;
 export const REFERENCIAS = 'Referências: normas internas de escala de serviço do CBMPE (texto fixo, por enquanto).';
