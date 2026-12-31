@@ -1,4 +1,4 @@
-# 6.327: o documento da permuta para colar no SEI, e um documento só para as 24 h — Plano de implementação
+# 9.2: o documento da permuta para colar no SEI, e um documento só para as 24 h — Plano de implementação
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -125,7 +125,7 @@ IV – À SP para publicar em BGE, conforme Nota 62, publicada no BGE nº036 de 
 - [ ] **Step 2: Rodar e ver falhar** com `pnpm --filter api exec vitest run test/texto-do-sei.test.ts`.
 - [ ] **Step 3: Implementar.** `dataPorExtenso` vem de `texto-do-documento.ts`: mova-a para cá antes de apagar aquele arquivo, na Tarefa 3.
 - [ ] **Step 4: Rodar e ver passar.**
-- [ ] **Step 5: Commit**: `6.327: os textos e as regras do documento para o SEI`.
+- [ ] **Step 5: Commit**: `9.2: os textos e as regras do documento para o SEI`.
 
 ### Tarefa 2: A rota do documento e o juntar das 24 h
 
@@ -158,7 +158,7 @@ IV – À SP para publicar em BGE, conforme Nota 62, publicada no BGE nº036 de 
 - [ ] **Step 2: Rodar e ver falhar.**
 - [ ] **Step 3: Implementar.** Uma leitura para a permuta e os itens, uma para a juntada e uma para o assinante. Confira os tetos de `trafego-efetivo-e-permutas` e acrescente a medida da rota nova.
 - [ ] **Step 4: Rodar e ver passar.** Rode também `permutas`, `permutas-quem-decide`, `permutas-entre-secoes` e `trafego-efetivo-e-permutas`.
-- [ ] **Step 5: Commit**: `6.327: o documento para o SEI, com as 24 h num documento só`.
+- [ ] **Step 5: Commit**: `9.2: o documento para o SEI, com as 24 h num documento só`.
 
 ### Tarefa 3: A janela no site, e o .docx sai
 
@@ -190,13 +190,13 @@ IV – À SP para publicar em BGE, conforme Nota 62, publicada no BGE nº036 de 
 - [ ] **Step 2: Rodar e ver falhar.**
 - [ ] **Step 3: Implementar e apagar o .docx.**
 - [ ] **Step 4: Rodar e ver passar.** Rode também `permutas-grade`, `permutas-quem-decide`, `grade-permuta`, `guarda-de-estilo`, `tema-escuro` e `so-consulta`, e na API `textos-adm` e `levantamento-heranca`. Fotografe a janela no desktop, claro e escuro, e no celular, com dados fictícios. Se puder, cole a cópia num editor de texto rico (não no SEI) e fotografe.
-- [ ] **Step 5: Commit**: `6.327: a janela Documento para o SEI, e o .docx sai`.
+- [ ] **Step 5: Commit**: `9.2: a janela Documento para o SEI, e o .docx sai`.
 
 ### Tarefa 4: Fechamento
 
 - [ ] Peça a revisão do Opus (medium) do diff inteiro, com o modelo explícito. Corrija os Críticos e os Importantes, cada um com um teste visto falhar antes.
 - [ ] Rode `pnpm test && pnpm typecheck && pnpm build:vercel`. Se a suíte travar, rode por arquivo e diga isso no resumo.
-- [ ] Envie à PLANEJAMENTO a branch `fase6-327-documento-da-permuta-para-o-sei` e o resumo. O resumo diz:
+- [ ] Envie à PLANEJAMENTO a branch `fase9-2-documento-da-permuta-para-o-sei` e o resumo. O resumo diz:
   - o que foi feito por tarefa;
   - os desvios do plano;
   - as decisões pequenas;

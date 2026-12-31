@@ -1,4 +1,4 @@
-# 6.328: a marca Nexus no site e a animação de entrada, versão 3 — Plano de implementação
+# 9.3: a marca Nexus no site e a animação de entrada, versão 3 — Plano de implementação
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **Ative a skill frontend-design** em todas as tarefas de tela. O mockup aprovado é quase gabarito: fidelidade máxima e, no resumo, a lista de cada desvio.
 
@@ -67,7 +67,7 @@ Decisões pequenas da PLANEJAMENTO:
   - a mensagem de primeiro acesso começa com "Sistema Nexus: {link}";
   - o título da aba é "{tela} · Nexus".
   - O nome fica numa constante só por lado: `NOME_DO_SISTEMA` no site (`titulo-da-aba.ts`) e uma constante equivalente na API.
-- **N2:** o documento da permuta não entra aqui, porque a 6.327 tira o .docx. Esta entrega começa **depois de a 6.327 estar mesclada** e não mexe em `permutas/documento.ts` nem em `texto-do-documento.ts`. Se a 6.327 já os apagou, nada a fazer.
+- **N2:** o documento da permuta não entra aqui, porque a 9.2 tira o .docx. Esta entrega começa **depois de a 9.2 estar mesclada** e não mexe em `permutas/documento.ts` nem em `texto-do-documento.ts`. Se a 9.2 já os apagou, nada a fazer.
 - **N3:** as fotos aprovadas vão para `apps/web/public/` com nome próprio (`combate.jpg` e `combate-sem-jato.jpg`). A `quartel.jpg` e a `boas-vindas.jpg` saem se nada mais as usar. Confira com `git grep`.
 - **N4:** o brasão do CBMPE é o arquivo de hoje (`brasao-cbmpe.png`, 96 px). A DESIGN pediu ao usuário um arquivo maior; quando ele chegar, só se troca o arquivo.
 
@@ -112,9 +112,9 @@ Decisões pequenas da PLANEJAMENTO:
 - [ ] **Step 3: Implementar.** Atualize os testes de hoje que esperam o nome antigo. A troca é de texto e não de comportamento. Diga no resumo quais testes mudaram. A lista vem de `git grep "Sistema de Gestão" -- apps pacotes`:
   - na API: `acesso-por-email-envio`;
   - no site: `cabecalho`, `cenario-do-login`, `consulta`, `efetivo-da-corporacao`, `enquete-cadastro`, `entrar`, `folha-da-ficha`, `menu`, `missoes-*`, `primeiro-acesso-mensagem`, `publicacao*`, `reorganiza-os-modulos`, `rodape-da-inicial` e `titulo-da-aba`.
-  - O `documento-da-permuta` sai com a 6.327.
+  - O `documento-da-permuta` sai com a 9.2.
 - [ ] **Step 4: Rodar e ver passar**, e também `git grep "Sistema de Gestão\|Sistema de Escalas" -- apps pacotes`. Só pode sobrar comentário.
-- [ ] **Step 5: Commit**: `6.328: a marca Nexus e o nome do sistema em todo lugar`.
+- [ ] **Step 5: Commit**: `9.3: a marca Nexus e o nome do sistema em todo lugar`.
 
 ### Tarefa 2: As telas (entrar, menu, topo e rodapé)
 
@@ -132,7 +132,7 @@ Decisões pequenas da PLANEJAMENTO:
 - [ ] **Step 2: Rodar e ver falhar.**
 - [ ] **Step 3: Implementar.**
 - [ ] **Step 4: Rodar e ver passar.** Rode também `guarda-de-estilo`, `tema-escuro`, `cabecalho`, `menu`, `entrar`, `rodape-da-inicial`, `cores-do-tema`, `foco` e `moldura`. Fotografe cada lugar no desktop claro, no desktop escuro e no celular, com dados fictícios, ao lado do mockup. Liste os desvios.
-- [ ] **Step 5: Commit**: `6.328: a marca Nexus na tela de entrar, no menu, no topo e no rodapé`.
+- [ ] **Step 5: Commit**: `9.3: a marca Nexus na tela de entrar, no menu, no topo e no rodapé`.
 
 ### Tarefa 3: A animação de entrada, versão 3
 
@@ -152,13 +152,13 @@ Decisões pequenas da PLANEJAMENTO:
 - [ ] **Step 2: Rodar e ver falhar.**
 - [ ] **Step 3: Implementar.**
 - [ ] **Step 4: Rodar e ver passar**, e também os testes de hoje da transição e do login (`cenario-do-login`, `entrar`). Grave um vídeo curto da entrada no desktop e outro no perfil lento do navegador, com dados fictícios.
-- [ ] **Step 5: Commit**: `6.328: a animação de entrada, versão 3`.
+- [ ] **Step 5: Commit**: `9.3: a animação de entrada, versão 3`.
 
 ### Tarefa 4: Fechamento
 
 - [ ] Peça a revisão do diff inteiro ao Opus (medium), com o modelo explícito. Corrija os Críticos e os Importantes, cada um com um teste visto falhar antes.
 - [ ] Rode `pnpm test && pnpm typecheck && pnpm build:vercel`. Se a suíte travar, rode por arquivo e diga no resumo.
-- [ ] Envie à PLANEJAMENTO a branch `fase6-328-marca-nexus` e o resumo. O resumo traz:
+- [ ] Envie à PLANEJAMENTO a branch `fase9-3-marca-nexus` e o resumo. O resumo traz:
   - o que foi feito em cada tarefa;
   - os desvios do mockup, um por um;
   - as decisões pequenas;

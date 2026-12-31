@@ -4,7 +4,7 @@
 
 **Objetivo:** levar o sistema do protótipo em Apps Script + Sheets para uma aplicação própria (banco, API, site), primeiro num ambiente de teste com cerca de 5 escalantes e depois no servidor do Estado.
 
-**O sistema** se chama Nexus (marca aprovada em 31/12/2026, 6.328; antes, "Sistema de Gestão - 2º GB") e tem três módulos: Confecção de escalas (fases 3, 4 e 8 em diante), Pecúlio do 2º GB (fase 5) e Visualização de escalas (fase 7). Como ele é pensado: `docs/superpowers/specs/2026-11-16-migracao-design.md`.
+**O sistema** se chama Nexus (marca aprovada em 31/12/2026, 9.3; antes, "Sistema de Gestão - 2º GB") e tem três módulos: Confecção de escalas (fases 3, 4 e 8 em diante), Pecúlio do 2º GB (fase 5) e Visualização de escalas (fase 7). Como ele é pensado: `docs/superpowers/specs/2026-11-16-migracao-design.md`.
 
 **Como ler:**
 - Este documento é só o mapa: a ordem das fases, a situação de cada entrega e onde está cada coisa.
@@ -112,6 +112,8 @@ Encerrada por decisão do usuário de 30/12/2026.
 - **`ADM_CUMPRE_CARGA` (P-34) e a prioridade da cota (P-35):** continuam sem prioridade.
 
 ## Fase 9 — Operação diária · em andamento
+
+**Numeração (decisão do usuário de 31/12/2026):** as entregas desta fase se numeram 9.1, 9.2…, e não mais 6.x. A 9.1 são as guarnições (antes 6.326), a 9.2 o documento da permuta para o SEI (antes 6.327) e a 9.3 a marca Nexus (antes 6.328). Até a 6.325.1, os números ficam como estão.
 
 - Efetivo por dia na operação: operações do período das 08h de D às 08h de D+1, motoristas de serviço, presença e impressão.
 - Permutas registradas (a Grade geral já trata a troca entre dois ordinários como permuta).
