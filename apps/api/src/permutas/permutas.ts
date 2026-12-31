@@ -436,11 +436,21 @@ export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' |
  * passa de uma para a outra quando só uma tem (9.4); com os dois números diferentes, ou nenhum, nada muda.
  */
 async function numeroSeiParaAsDuas(tx: Consulta, permutaId: string): Promise<void> {
+  // quem pode ser o par: outra permuta vigente da mesma unidade com um dos dois militares (nenhuma linha no caso comum, e a conta de linhas lidas por registro não cresce)
+  const { rows } = await tx.query<{ id: string; numero_sei: string | null; meu: string | null }>(
+    `select p.id, p.numero_sei, (select numero_sei from permuta where id = $1) as meu
+       from permuta p
+      where p.id <> $1 and p.situacao in ('aguardando_aprovacao', 'autorizada') and p.unidade_id = (select unidade_id from permuta where id = $1)
+        and exists (select 1 from permuta_item i where i.permuta_id = p.id and i.vigente and i.militar_original_id in (select militar_original_id from permuta_item where permuta_id = $1))`,
+    [permutaId],
+  );
+  // só há o que passar quando uma tem número e a outra não: com os dois iguais, diferentes ou nenhum, nada muda e a busca do par nem começa
+  if (!rows.some((r) => (r.numero_sei === null) !== (r.meu === null))) return;
   const outra = await juntadaDe(tx, permutaId);
-  if (!outra) return;
-  const { rows } = await tx.query<{ id: string; numero_sei: string | null }>('select id, numero_sei from permuta where id = any($1::uuid[])', [[permutaId, outra]]);
-  const com = rows.filter((r) => r.numero_sei);
-  if (com.length === 1) await tx.query('update permuta set numero_sei = $2 where id = any($1::uuid[]) and numero_sei is null', [[permutaId, outra], com[0]!.numero_sei]);
+  const dela = rows.find((r) => r.id === outra);
+  if (!dela) return;
+  if (dela.meu === null && dela.numero_sei !== null) await tx.query('update permuta set numero_sei = $2 where id = $1 and numero_sei is null', [permutaId, dela.numero_sei]);
+  else if (dela.meu !== null && dela.numero_sei === null) await tx.query('update permuta set numero_sei = $2 where id = $1 and numero_sei is null', [dela.id, dela.meu]);
 }
 
 type LinhaDoItem = { alocacao_id: string | null; militar_original_id: string; data: string; turno_id: string; guarnicao_original_id: string | null; funcao_original_id: string | null };

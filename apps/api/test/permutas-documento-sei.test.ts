@@ -418,6 +418,19 @@ describe('o número SEI passa para a outra das 24 h ao registrar (P4)', () => {
     expect(await lerSei(primeira.id)).toBe('12345.000222/2026-02');
   });
 
+  it('as duas sem número seguem sem número, e as duas com o mesmo número seguem com ele', async () => {
+    const sem = (await par('O')).alocacoes;
+    const primeiraSem = await registrar(sem.xa, sem.ya);
+    const segundaSem = await registrar(sem.xb, sem.yb);
+    expect(await lerSei(primeiraSem.id)).toBeNull();
+    expect(await lerSei(segundaSem.id)).toBeNull();
+    const igual = (await par('P')).alocacoes;
+    const primeiraIgual = await registrar(igual.xa, igual.ya, '555.5');
+    const segundaIgual = await registrar(igual.xb, igual.yb, '555.5');
+    expect(await lerSei(primeiraIgual.id)).toBe('555.5');
+    expect(await lerSei(segundaIgual.id)).toBe('555.5');
+  });
+
   it('as duas com números diferentes ficam como estão', async () => {
     const { alocacoes: a } = await par('J');
     const primeira = await registrar(a.xa, a.ya, '111.1');
