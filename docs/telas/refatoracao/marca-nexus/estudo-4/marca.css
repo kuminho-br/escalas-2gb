@@ -1,0 +1,123 @@
+:root{--vinho:#8E1B1B;--tinta:#1C2430;--casco:#161C22;--brasa:#FF8A3D;--prata:#C9CED4;--fundo:#EDEFF2;--linha:#D3D8DE;--apagado:#56606D}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:400 16px/1.5 Barlow,system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:44px 24px 72px}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:40px;line-height:44px}
+h2{font-size:28px;line-height:32px}
+h3{font-size:15px;line-height:20px;color:var(--apagado)}
+p{margin:0;max-width:68ch}
+svg{display:block;flex:none}
+.abre{display:grid;gap:12px;margin-bottom:28px}
+.abre p + p{color:var(--apagado)}
+
+/* os fundos: cada um dá as cores do símbolo e do nome */
+.claro{background:#fff;--a:var(--vinho);--b:var(--tinta);--c:#fff;color:var(--tinta)}
+.vinho{background:var(--vinho);--a:#fff;--b:#fff;--c:var(--vinho);color:#fff}
+.escuro{background:var(--casco);--a:var(--brasa);--b:var(--prata);--c:var(--casco);color:#fff}
+/* a versão "No quadro" leva o fundo junto: as cores ficam no próprio símbolo */
+.q-vinho{--q:var(--vinho);--a:#fff;--b:#fff}
+.q-claro{--q:#fff;--a:var(--vinho);--b:var(--tinta)}
+.q-escuro{--q:#27313C;--a:var(--brasa);--b:var(--prata)}
+.q-preto{--q:#000;--a:#fff;--b:#fff}
+
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:12px;overflow:hidden}
+.trio a{display:grid;justify-items:center;gap:20px;padding:44px 16px 24px;color:inherit;text-decoration:none;border-left:1px solid var(--linha)}
+@media (min-width:621px){.trio a:nth-child(3n+1){border-left:0}.trio a:nth-child(n+4){border-top:1px solid var(--linha)}}
+.trio a:focus-visible{outline:3px solid var(--vinho);outline-offset:-3px}
+.trio b{font:600 20px/26px "Barlow Semi Condensed",Barlow,sans-serif}
+
+.direcao{margin-top:64px;display:grid;gap:16px}
+.direcao header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 40px;align-items:start;margin-bottom:4px}
+.direcao header div{display:grid;gap:8px}
+.direcao header p + p{color:var(--apagado)}
+.assinatura{display:flex;align-items:center;gap:.26em;font:600 1em/1 "Barlow Semi Condensed",Barlow,sans-serif;letter-spacing:-.012em}
+.assinatura svg{width:1.12em;height:1.12em}
+.palcos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:12px;overflow:hidden}
+.palcos > div{display:grid;place-items:center;min-height:230px;padding:24px;font-size:clamp(44px,6vw,76px)}
+.provas{display:grid;grid-template-columns:1.25fr 1.1fr 1.25fr .8fr;gap:16px}
+.prova{background:#fff;border-radius:12px;padding:16px 18px 20px;display:grid;grid-template-rows:auto 1fr;gap:14px;min-width:0;--a:var(--vinho);--b:var(--tinta);--c:#fff}
+.prova > div{align-self:center}
+.prova.preto{--a:#000;--b:#000}
+.forma{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.forma span{font:500 22px/1 "Barlow Semi Condensed",sans-serif;color:var(--apagado)}
+.tamanhos{display:flex;align-items:flex-end;gap:12px}
+.perto{width:100%;max-width:230px;height:auto;margin:0 auto}
+.tamanhos figure{margin:0;display:grid;justify-items:center;gap:8px;font-size:13px;color:var(--apagado)}
+.aba{background:#D9DDE3;border-radius:8px 8px 0 0;padding:8px 8px 0;border-bottom:26px solid #fff;box-shadow:0 0 0 1px var(--linha)}
+.aba span{display:flex;align-items:center;gap:8px;width:min(190px,100%);background:#fff;border-radius:8px 8px 0 0;padding:8px 10px;font-size:13px;line-height:16px}
+.celular{display:flex;gap:14px;justify-content:center}
+.celular figure{margin:0;display:grid;justify-items:center;gap:6px;font-size:13px;line-height:16px}
+.app{width:68px;height:68px;border-radius:16px;display:grid;place-items:center}
+.app.borda{box-shadow:0 0 0 1px var(--linha)}
+
+.fecho{margin-top:64px;display:grid;gap:12px}
+@media (max-width:900px){.provas{grid-template-columns:repeat(2,minmax(0,1fr))}.direcao header{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:620px){main{padding:28px 16px 56px}h1{font-size:32px;line-height:36px}.palcos,.provas{grid-template-columns:minmax(0,1fr)}.trio{grid-template-columns:repeat(2,minmax(0,1fr))}.trio a:nth-child(odd){border-left:0}.trio a:nth-child(n+3){border-top:1px solid var(--linha)}.palcos > div{min-height:170px;font-size:64px}.trio a{padding:28px 8px 16px}.trio svg{width:72px;height:72px}}
+
+/* estudo 4: a assinatura */
+.apagado{color:var(--apagado)}
+.assinatura .nome{display:block}
+.l-sistema .nome{font:600 1em/1 "Barlow Semi Condensed",Barlow,sans-serif;letter-spacing:-.012em}
+.l-caixa{--folga:.075em}
+.l-caixa.f-menor{--folga:.05em}
+.l-caixa.f-pouca{--folga:.028em}
+.l-caixa.f-sem{--folga:0em}
+.l-caixa .nome{font:700 .84em/1 "Barlow Semi Condensed",Barlow,sans-serif;letter-spacing:var(--folga);margin-right:calc(-1 * var(--folga))}
+.l-minusculas .nome{font:600 1em/1 Barlow,sans-serif;letter-spacing:-.02em;padding-bottom:.06em}
+.l-alta .nome{font:800 1.06em/1 "Big Shoulders Display","Barlow Semi Condensed",sans-serif;letter-spacing:.03em;margin-right:-.03em}
+.mono{background:#fff;--a:var(--tinta);--b:var(--tinta);color:var(--tinta)}
+.nega{background:#000;--a:#fff;--b:#fff;color:#fff}
+.aco{background:#fff;--a:var(--vinho);--b:#6F7A86;color:var(--tinta)}
+
+.simbolo{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 48px;align-items:center;border-radius:12px;padding:36px 48px}
+.simbolo > div{display:grid;gap:12px}
+.simbolo .tamanhos{margin-top:12px;gap:18px}
+.divisa{align-self:stretch;width:1px;background:var(--linha)}
+
+.bloco{margin-top:64px;display:grid;gap:16px}
+.bloco > header{display:grid;gap:8px;margin-bottom:4px}
+.letra{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.25fr) minmax(0,.95fr);border-radius:12px;overflow:hidden;background:#fff}
+.letra .fala{display:grid;gap:8px;align-content:center;padding:24px 28px}
+.letra h3{font-size:22px;line-height:28px;color:var(--tinta)}
+.letra .grande{display:grid;place-items:center;padding:24px;font-size:clamp(44px,5.6vw,72px);border-left:1px solid var(--linha)}
+.pilha{display:grid;grid-template-rows:1fr 1fr auto}
+.pilha > div{display:grid;place-items:center;padding:14px 16px;font-size:30px;min-height:68px}
+.pilha .barra{grid-template-columns:auto minmax(0,1fr);justify-items:start;gap:14px;font-size:21.4px;border-left:1px solid var(--linha);min-height:52px}
+.rotulo{font:400 13px/16px Barlow,sans-serif;color:var(--apagado)}
+.recomendo{background:#fff;border-radius:12px;padding:18px 28px;max-width:none;border-left:6px solid var(--vinho)}
+
+.cartoes{display:grid;gap:16px}
+.cartoes.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cartoes.quatro{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cartoes.dois{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cartao{margin:0;display:grid;grid-row:span 2;grid-template-rows:subgrid;gap:10px;min-width:0}
+.cartao > div{display:grid;place-items:center;min-height:170px;padding:24px 16px;border-radius:12px;font-size:44px}
+.cartao figcaption{display:grid;gap:2px;font-size:14px;line-height:20px;color:var(--apagado);align-content:start}
+.cartao figcaption b{font:600 16px/22px "Barlow Semi Condensed",Barlow,sans-serif;color:var(--tinta)}
+.quatro .cartao > div{font-size:34px;min-height:200px}
+.assinatura.em-pe{flex-direction:column;gap:.18em}
+.assinatura.em-pe svg{width:1.9em;height:1.9em}
+.assinatura.so svg{width:1.9em;height:1.9em}
+.descrita > span{display:grid;gap:.16em}
+.descricao{font:500 .3em/1.1 Barlow,sans-serif;letter-spacing:.01em;white-space:nowrap;color:var(--apagado)}
+.respiro{padding:.56em;outline:1.5px dashed #B9C0C8;outline-offset:0;background:repeating-linear-gradient(135deg,#F3F5F7 0 6px,#fff 6px 12px);border-radius:2px}
+.respiro .assinatura{background:#fff}
+.minimos{grid-auto-flow:column;gap:40px;align-items:center}
+@media (max-width:900px){.letra{grid-template-columns:minmax(0,1fr)}.letra .grande{border-left:0;border-top:1px solid var(--linha)}.pilha .barra{border-left:0}.cartoes.tres,.cartoes.quatro{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:620px){.simbolo{grid-template-columns:minmax(0,1fr);padding:24px 20px;justify-items:start}.simbolo > svg{width:150px;height:150px}.cartoes.tres,.cartoes.quatro,.cartoes.dois{grid-template-columns:minmax(0,1fr)}.letra .grande{font-size:56px}.simbolo .tamanhos{gap:12px}}
+
+/* os arranjos nas duas letras em comparação: uma linha para cada letra, e o símbolo sozinho ao lado das duas */
+.arranjos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,.72fr);gap:16px}
+.peca{position:relative;display:grid;place-items:center;min-height:210px;padding:36px 16px 28px;border-radius:12px;font-size:34px;min-width:0}
+.qual{position:absolute;top:12px;left:16px;font:500 13px/16px Barlow,sans-serif;color:var(--apagado)}
+.so-simbolo{grid-column:4;grid-row:1 / span 3}
+.legenda{display:grid;gap:2px;align-content:start;font-size:14px;line-height:20px;color:var(--apagado)}
+.legenda b{font:600 16px/22px "Barlow Semi Condensed",Barlow,sans-serif;color:var(--tinta)}
+@media (max-width:900px){.arranjos{grid-template-columns:minmax(0,1fr)}.so-simbolo{grid-column:auto;grid-row:auto}}
+
+/* a folga da Caixa alta e a mistura das letras */
+.folgas .cartao > div{min-height:130px;font-size:40px}
+.dupla{gap:26px;font-size:36px}
+.em-bloco .descricao{font:600 .24em/1.28 "Barlow Semi Condensed",Barlow,sans-serif;letter-spacing:.085em;text-transform:uppercase;white-space:normal;color:var(--tinta)}
+.em-bloco > span{gap:.13em}
