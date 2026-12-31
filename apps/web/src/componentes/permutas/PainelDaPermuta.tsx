@@ -165,7 +165,7 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
               <Button type="button" variant="secundario" disabled={salvando} onClick={() => setDesfazendo(true)}>Desfazer</Button>
             )}
             {!decide && (pendente || autorizada) && (
-              <p className="basis-full text-sm text-apagado">{escala ? 'Quem autoriza ou desfaz é o gestor da unidade.' : `É do ${permuta.unidade.sigla}: só a gestão dele autoriza ou desfaz.`}</p>
+              <p className="basis-full text-sm text-apagado">{escala ? 'Quem autoriza ou desfaz é o gestor da unidade.' : `É do ${permuta.unidade.sigla}: só a gestão dessa unidade autoriza ou desfaz.`}</p>
             )}
           </div>
         )}

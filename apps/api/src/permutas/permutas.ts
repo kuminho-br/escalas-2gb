@@ -929,12 +929,16 @@ export async function opcoesDaPermuta(c: Consulta, alocacaoId: string, unidadeDa
 /**
  * O "Outro mês" do Registrar permuta (6.325): os serviços de um dia de outro mês, com o motivo de quem não pode trocar, para a Grade escolher sem carregar o mês. Sem `data`, só diz se a chave dos meses
  * diferentes vale (na seção ou, entre seções, na unidade de cima). Com a chave desligada, ou com um dia do mesmo mês do serviço que sai (os deste mês estão na Grade), é recusa. O serviço que sai
- * segue as mesmas recusas das opções da Grade. Com um dia de mês anterior ao do serviço que sai, as chaves são as do mês do dia, o mais cedo, como a conferência (6.325.1).
+ * segue as mesmas recusas das opções da Grade. Com um dia de mês anterior ao do serviço que sai, as chaves são as do mês do dia, o mais cedo, como a conferência (6.325.1). Sem dia, `ligada` vale se a chave
+ * está ligada no mês do serviço que sai ou no mês anterior a ele (um dia do mês anterior lê a chave do mês dele, 9.4); dois meses antes ou mais, só a regra da rota por dia.
  */
 export async function servicosDeOutroDia(c: Consulta, alocacaoId: string, data: string | null, unidadeDaGrade?: string): Promise<OutroMesDaPermuta> {
   const sai = await doServicoQueSai(c, alocacaoId, unidadeDaGrade, data?.slice(0, 7));
   const { minha, mes, chaves, chavesDeCima, entreSecoes, comMeses, unidadeDaLista, duracao } = sai;
-  if (data === null) return { ligada: comMeses, servicos: [] };
+  if (data === null) {
+    const doMesAnterior = comMeses ? null : await doServicoQueSai(c, alocacaoId, unidadeDaGrade, somarMeses(mes, -1));
+    return { ligada: comMeses || !!doMesAnterior?.comMeses, servicos: [] };
+  }
   if (!comMeses) throw new Recusa(MSG_MESES_DESLIGADA);
   if (data.slice(0, 7) === mes) throw new Recusa(MSG_MESMO_MES);
   const doDia = await alocacoesDoDia(c, unidadeDaLista, data, alocacaoId, entreSecoes);
