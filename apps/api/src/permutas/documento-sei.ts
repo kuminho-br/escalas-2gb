@@ -78,7 +78,7 @@ type LinhaDoDocumento = {
 /**
  * O documento da permuta (e da que forma as 24 h com ela). A permuta precisa existir; o endereço e quem autorizou podem faltar (o documento sai com o que há): antes da autorização, ou se alguma das
  * permutas juntadas ainda espera, o documento sai sem o nome e sem o cargo, e o gestor completa no SEI (`assinado` diz qual dos dois saiu). Quem assina é quem autorizou (com duas, quem completou a
- * autorização, a decisão mais recente); o cargo é sempre "Comandante da" e as siglas, sem a função cadastrada.
+ * autorização, a decisão mais recente); o cargo é "Comandante da" e as siglas, sem a função cadastrada.
  */
 export async function documentoParaOSei(c: Consulta, permutaId: string, hoje: string): Promise<DocumentoParaOSei> {
   const outra = await juntadaDe(c, permutaId);
@@ -141,5 +141,6 @@ export async function documentoParaOSei(c: Consulta, permutaId: string, hoje: st
     permutas: permutas.map((p) => ({ id: p.permuta_id, numero: `${p.numero}/${p.ano}` })),
     numeroSei: pedida.numero_sei ?? permutas.find((p) => p.numero_sei)?.numero_sei ?? null,
     assinado: assinante !== null,
+    autorizada: permutas.every((p) => p.situacao === 'autorizada'),
   };
 }

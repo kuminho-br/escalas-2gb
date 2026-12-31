@@ -1,6 +1,6 @@
 // Permutas (6.85): dois militares trocam dois serviços do mesmo mês; o gestor da unidade autoriza no sistema. Autorizar troca o `militar_id` das duas alocações no lugar: a alocação, com a vaga,
 // continua a mesma. A conferência das regras de alocação roda DEPOIS da troca, na mesma transação, e uma recusa desfaz tudo; conferir antes de gravar é a mesma função num savepoint que volta atrás.
-import { MOTIVO_DA_RECUSA_DO_COLEGA, nomeDoMes, somarMeses, type ConferenciaDaPermuta, type ConferenciaDoDesfazer, type ItemDaPermuta, type MinhaPermuta, type NovaPermuta, type ListaDeTroca, type OpcoesDaPermuta, type OpcoesDoPedido, type OutroMesDaPermuta, type Permuta, type ServicoQuePodeTrocar, type SituacaoDaPermuta } from 'contratos';
+import { MOTIVO_DA_RECUSA_DO_COLEGA, mesPorExtenso, nomeDoMes, somarMeses, type ConferenciaDaPermuta, type ConferenciaDoDesfazer, type ItemDaPermuta, type MinhaPermuta, type NovaPermuta, type ListaDeTroca, type OpcoesDaPermuta, type OpcoesDoPedido, type OutroMesDaPermuta, type Permuta, type ServicoQuePodeTrocar, type SituacaoDaPermuta } from 'contratos';
 import { duracaoMinutos, motivoDaCnh, type ValorParametro } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
@@ -27,7 +27,11 @@ export const MSG_OFICIAIS = 'Os serviços da escala dos oficiais não entram em 
 const dosOficiais = (x: { distribuicao: string }) => x.distribuicao === 'rodada_de_cotas';
 const MOTIVO_NUMA_PERMUTA = 'Já está numa permuta.';
 const MOTIVO_ACUMULO = 'Tem acúmulo.';
-export const MSG_MESES_DESLIGADA = 'A troca entre meses está desligada nesta unidade.';
+const COMECO_MESES_DESLIGADA = 'A troca entre meses está desligada nesta unidade';
+/** A recusa da troca entre meses diz o mês cuja chave foi lida (9.4.1): "…nesta unidade em fevereiro de 2027." */
+export const msgMesesDesligada = (mes: string) => `${COMECO_MESES_DESLIGADA} em ${mesPorExtenso(mes)}.`;
+/** A frase é a da recusa dos meses (qualquer mês)? A rota do outro mês a devolve como erro do pedido (400). */
+export const ehMesesDesligada = (frase: string) => frase.startsWith(COMECO_MESES_DESLIGADA);
 export const MSG_MESMO_MES = 'Escolha um dia de outro mês: os deste mês estão na Grade.';
 const MSG_ESCALA_FECHADA = 'A escala deste serviço ainda não foi aberta.';
 // 6.324: com a chave ligada, o pedido do militar passa e o gestor lê estas frases na permuta
@@ -898,7 +902,7 @@ async function doServicoQueSai(c: Consulta, alocacaoId: string, unidadeDaGrade?:
   const entreSecoes = !!chavesDeCima?.secoes;
   // com a chave dos meses diferentes (na seção ou, entre seções, na unidade de cima), a Grade também escolhe o outro serviço em outro mês (6.324, G5; 6.325)
   const comMeses = chaves.meses || (entreSecoes && chavesDeCima!.meses);
-  return { minha, mes, chaves, chavesDeCima, entreSecoes, comMeses, unidadeDaLista: entreSecoes ? acima! : minha.unidade_id, duracao: duracaoMinutos(minha.inicio, minha.fim) };
+  return { minha, mes, mesDasChaves, chaves, chavesDeCima, entreSecoes, comMeses, unidadeDaLista: entreSecoes ? acima! : minha.unidade_id, duracao: duracaoMinutos(minha.inicio, minha.fim) };
 }
 type ServicoQueSai = Awaited<ReturnType<typeof doServicoQueSai>>;
 
@@ -946,12 +950,12 @@ export async function opcoesDaPermuta(c: Consulta, alocacaoId: string, unidadeDa
  */
 export async function servicosDeOutroDia(c: Consulta, alocacaoId: string, data: string | null, unidadeDaGrade?: string): Promise<OutroMesDaPermuta> {
   const sai = await doServicoQueSai(c, alocacaoId, unidadeDaGrade, data?.slice(0, 7));
-  const { minha, mes, chaves, chavesDeCima, entreSecoes, comMeses, unidadeDaLista, duracao } = sai;
+  const { minha, mes, mesDasChaves, chaves, chavesDeCima, entreSecoes, comMeses, unidadeDaLista, duracao } = sai;
   if (data === null) {
     const doMesAnterior = comMeses ? null : await doServicoQueSai(c, alocacaoId, unidadeDaGrade, somarMeses(mes, -1));
     return { ligada: comMeses || !!doMesAnterior?.comMeses, servicos: [] };
   }
-  if (!comMeses) throw new Recusa(MSG_MESES_DESLIGADA);
+  if (!comMeses) throw new Recusa(msgMesesDesligada(mesDasChaves));
   if (data.slice(0, 7) === mes) throw new Recusa(MSG_MESMO_MES);
   const doDia = await alocacoesDoDia(c, unidadeDaLista, data, alocacaoId, entreSecoes);
   const eu = doDia.find((x) => x.id === alocacaoId);

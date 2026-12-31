@@ -30,7 +30,7 @@ const militar = async (nome: string, completo: string | null = null): Promise<Mi
   return { id, matricula };
 };
 type Lado = { m: Militar; dia: number; turno: string; servico?: string };
-type Extras = { decididaPor?: string; decididaEm?: string; motivo?: string; numeroSei?: string; id?: string };
+type Extras = { decididaPor?: string; decididaEm?: string; motivo?: string; numeroSei?: string; id?: string; unidadeId?: string };
 /** A alocação do lado (a que existe, ou uma nova): a permuta guarda o vínculo com ela, e a Grade o desfaz se o serviço for removido. */
 const alocacaoDe = async (l: Lado): Promise<string> => {
   const servico = l.servico ?? pronto.id;
@@ -45,7 +45,7 @@ const permuta = async (situacao: string, a: Lado, b: Lado, extras: Extras = {}):
   const id = await api.banco.transacao(async (tx) => {
     const pid = await inserir(tx, 'permuta', {
       ...(extras.id ? { id: extras.id } : {}),
-      mes: '2026-12-01', unidade_id: api.ids.secao, numero, ano: 2026, motivo: extras.motivo ?? 'curso de capacitação no dia 7.', situacao, registrada_como: 'gestor',
+      mes: '2026-12-01', unidade_id: extras.unidadeId ?? api.ids.secao, numero, ano: 2026, motivo: extras.motivo ?? 'curso de capacitação no dia 7.', situacao, registrada_como: 'gestor',
       numero_sei: extras.numeroSei ?? null, decidida_por: extras.decididaPor ?? null, decidida_em: extras.decididaEm ?? null,
     });
     const vigente = situacao === 'autorizada' || situacao === 'aguardando_aprovacao' || situacao === 'aguardando_aceite';
@@ -152,6 +152,40 @@ describe('a rota do documento para o SEI', () => {
       expect(doc.texto).not.toContain('Nome da Conta');
       expect(doc.texto).not.toContain('Paulo');
     }
+  });
+
+  // 9.4.1 (decisão do usuário de 31/12): o artigo é sempre "da", débito aceito até o cargo do responsável vir do cadastro (QOD)
+  it('o artigo é sempre "da": a permuta do próprio GB (entre seções) sai "Comandante da 2º GB / DInter/1" (a cadeia real: o GB e a diretoria de cima), a de uma seção "Comandante da 1ª SB / 2º GB"; nunca "do"', async () => {
+    const decidida = { decididaPor: api.usuarios.gestorGb, decididaEm: '2026-11-16T15:00:00Z' };
+    const doGb = await permuta('autorizada', { m: await militar('GB1'), dia: 13, turno: pronto.a }, { m: await militar('GB2'), dia: 14, turno: pronto.a }, { ...decidida, unidadeId: api.ids.gb });
+    const gb = await documento(doGb.id);
+    // débito aceito: a linha traz as siglas da unidade e da de cima, como na 9.4; o certo (o cargo do responsável de cada unidade) vem com o QOD
+    expect(gb.texto.endsWith('\nComandante da 2º GB / DInter/1')).toBe(true);
+    expect(gb.html.trimEnd().endsWith('>Comandante da 2º GB / DInter/1</p>')).toBe(true);
+    expect(gb.html).not.toContain('Comandante do ');
+    const daSecao = await permuta('autorizada', { m: await militar('SE1'), dia: 15, turno: pronto.a }, { m: await militar('SE2'), dia: 16, turno: pronto.a }, decidida);
+    expect((await documento(daSecao.id)).texto.endsWith('\nComandante da 1ª SB / 2º GB')).toBe(true);
+    // uma unidade de baixo com "º" na sigla segue "da"
+    const pelotao = await inserir(api.banco, 'unidade', { mae_id: api.ids.gb, sigla: '3º Pel', nome: '3º Pelotão de teste', tipo: 'secao', desde: '2026-01-01' });
+    const doPelotao = await permuta('autorizada', { m: await militar('PE1'), dia: 17, turno: pronto.a }, { m: await militar('PE2'), dia: 18, turno: pronto.a }, { ...decidida, unidadeId: pelotao });
+    expect((await documento(doPelotao.id)).texto.endsWith('\nComandante da 3º Pel / 2º GB')).toBe(true);
+  });
+
+  it('`autorizada` diz se todas as permutas do documento estão autorizadas, e `assinado` se saiu o nome (quem autorizou com a conta apagada não assina)', async () => {
+    const decidida = { decididaPor: api.usuarios.gestorGb, decididaEm: '2026-11-16T15:00:00Z' };
+    const autorizada = await permuta('autorizada', { m: await militar('AU1'), dia: 19, turno: pronto.a }, { m: await militar('AU2'), dia: 20, turno: pronto.a }, decidida);
+    expect(await documento(autorizada.id)).toMatchObject({ autorizada: true, assinado: true });
+    const aguardando = await permuta('aguardando_aprovacao', { m: await militar('AG1'), dia: 21, turno: pronto.a }, { m: await militar('AG2'), dia: 22, turno: pronto.a });
+    expect(await documento(aguardando.id)).toMatchObject({ autorizada: false, assinado: false });
+    // a conta de quem autorizou foi apagada (a referência fica vazia, como nos avisos): a permuta segue autorizada, mas o documento sai sem quem assina
+    const orfa = await permuta('autorizada', { m: await militar('OR1'), dia: 23, turno: pronto.a }, { m: await militar('OR2'), dia: 24, turno: pronto.a }, { decididaEm: '2026-11-16T15:00:00Z' });
+    expect(await documento(orfa.id)).toMatchObject({ autorizada: true, assinado: false });
+    // as 24 h com uma autorizada e uma aguardando: o documento não está todo autorizado
+    const x = await militar('PAR1');
+    const y = await militar('PAR2');
+    const a = await permuta('autorizada', { m: x, dia: 25, turno: pronto.a }, { m: y, dia: 27, turno: pronto.a }, decidida);
+    await permuta('aguardando_aprovacao', { m: x, dia: 25, turno: pronto.b }, { m: y, dia: 27, turno: pronto.b });
+    expect(await documento(a.id)).toMatchObject({ autorizada: false, assinado: false });
   });
 
   it('nomes difíceis: o nome de guerra de duas palavras, com acento diferente, fora do nome completo e com o nome completo vazio', async () => {
@@ -416,6 +450,15 @@ describe('o número SEI passa para a outra das 24 h ao registrar (P4)', () => {
     const segunda = await registrar(a.xb, a.yb, '12345.000222/2026-02');
     expect(segunda.numeroSei).toBe('12345.000222/2026-02');
     expect(await lerSei(primeira.id)).toBe('12345.000222/2026-02');
+  });
+
+  it('os mesmos dois militares em turnos que não são seguidos não formam as 24 h: o número não passa (9.4.1)', async () => {
+    const { x, y, alocacoes: a } = await par('Q');
+    const primeira = await registrar(a.xa, a.ya, '666.6');
+    const longe = await registrar(await alocar(x, '2026-12-27', turnos.a), await alocar(y, '2026-12-28', turnos.a));
+    expect(await lerSei(primeira.id)).toBe('666.6');
+    expect(await lerSei(longe.id)).toBeNull();
+    expect((await documento(longe.id)).permutas.map((p) => p.id)).toEqual([longe.id]);
   });
 
   it('as duas sem número seguem sem número, e as duas com o mesmo número seguem com ele', async () => {

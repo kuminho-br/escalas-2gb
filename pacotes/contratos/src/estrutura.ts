@@ -92,12 +92,12 @@ export const MSG_SEM_PECULIO = 'Você não cuida do Pecúlio deste militar.';
 export const artigoDaSigla = (sigla: string): 'do' | 'da' => (/^\d+º/.test(sigla) ? 'do' : 'da');
 
 /**
- * O que falta mover antes de extinguir uma unidade (9.4), só com o que existe e no singular ou no plural: "Antes de extinguir, mova as 2 unidades e o militar lotado." Sem nada a mover, vazio. É a frase da
+ * O que falta mover antes de extinguir uma unidade (9.4), só com o que existe e no singular ou no plural: "Antes de extinguir, mova as 2 unidades de baixo e o militar lotado." Sem nada a mover, vazio. É a frase da
  * tela do Extinguir e a da recusa da API.
  */
 export function oQueMoverAntesDeExtinguir(unidades: number, militares: number): string {
   const partes = [
-    unidades > 0 ? (unidades === 1 ? 'a unidade' : `as ${unidades} unidades`) : '',
+    unidades > 0 ? (unidades === 1 ? 'a unidade de baixo' : `as ${unidades} unidades de baixo`) : '',
     militares > 0 ? (militares === 1 ? 'o militar lotado' : `os ${militares} militares lotados`) : '',
   ].filter(Boolean);
   return partes.length ? `Antes de extinguir, mova ${partes.join(' e ')}.` : '';

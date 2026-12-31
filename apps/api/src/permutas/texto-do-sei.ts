@@ -59,11 +59,15 @@ export function nomeNoSei(nomeCompleto: string | null, nomeGuerra: string): stri
 /** Quem assina: o nome, um hífen e o posto com "BM" ("José Carlos SANTOS Ferreira - Asp BM"). */
 export const assinaturaSei = (nome: string, posto: string): string => `${nome} - ${posto} BM`;
 
-/** A linha do cargo (D6): "Comandante da" e as siglas da unidade da permuta e da de cima ("Comandante da 1ª SB / 2º GB"). A função cadastrada de quem autorizou não entra. */
+/**
+ * A linha do cargo (D6): "Comandante da" e as siglas da unidade da permuta e da de cima ("Comandante da 1ª SB / 2º GB"); sem sigla, só "Comandante". A função cadastrada de quem autorizou não entra.
+ * DÉBITO ACEITO (decisão do usuário de 31/12/2026): o "da" é sempre "da", mesmo para um grupamento ("Comandante da 2º GB"), porque quase todas as permutas são de seção. O certo é cadastrar o cargo do
+ * responsável por cada unidade, e isso só virá com o QOD; nem o artigo pelo tipo da unidade (a regra da 6.25 proíbe comparar o tipo com um tipo fixo) nem pelo texto da sigla.
+ */
 export const cargoSei = (siglas: string[]): string => (siglas.length ? `Comandante da ${siglas.join(' / ')}` : 'Comandante');
 
 export type MilitarNoSei = { posto: string; matricula: string; nomeCompleto: string | null; nomeGuerra: string; /** O dia (aaaa-mm-dd) em que ele assume o serviço do outro. */ assume: string };
-export type AssinanteDoSei = { nome: string | null; nomeGuerra: string; posto: string; siglas: string[] };
+export type AssinanteDoSei = { nome: string | null; nomeGuerra: string; posto: string; /** a sigla da unidade da permuta primeiro, e a da de cima depois */ siglas: string[] };
 /** O que o documento precisa: o 1º serviço é o mais cedo dos dois; a primeira linha da tabela é a do militar que o deixa (e assume o 2º), a segunda é a do outro. `assinante` é nulo antes da autorização. */
 export type DadosDoSei = {
   servico1: { data: string; nome: string };

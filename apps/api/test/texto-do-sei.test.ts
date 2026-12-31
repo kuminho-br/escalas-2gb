@@ -88,9 +88,17 @@ describe('a abertura, a assinatura e o cargo', () => {
     expect(assinaturaSei('José Carlos SANTOS Ferreira', 'Asp')).toBe('José Carlos SANTOS Ferreira - Asp BM');
   });
 
-  it('o cargo (D6): sempre "Comandante da" e as siglas separadas por barra, sem a função cadastrada', () => {
+  it('o cargo (D6): "Comandante da" e as siglas separadas por barra, sem a função cadastrada', () => {
     expect(cargoSei(['1ª SB', '2º GB'])).toBe('Comandante da 1ª SB / 2º GB');
     expect(cargoSei(['2º GB'])).toBe('Comandante da 2º GB');
+  });
+
+  // 9.4.1 (decisão do usuário de 31/12, que substituiu o "do" para grupamento): o artigo é sempre "da", débito aceito até o cargo do responsável vir do cadastro (QOD)
+  it('o artigo é sempre "da", também para um grupamento: não há "do" nem pelo tipo da unidade nem pelo texto da sigla', () => {
+    expect(cargoSei(['2º GB'])).toBe('Comandante da 2º GB');
+    expect(cargoSei(['3º Pel'])).toBe('Comandante da 3º Pel');
+    expect(cargoSei(['GBMar'])).toBe('Comandante da GBMar');
+    expect(htmlDoSei(DADOS)).not.toContain('Comandante do ');
   });
 
   it('sem sigla nenhuma, o cargo é só "Comandante" (não sobra o "da" pendurado)', () => {
