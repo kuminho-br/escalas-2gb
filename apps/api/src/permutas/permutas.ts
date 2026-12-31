@@ -432,8 +432,8 @@ export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' |
 }
 
 /**
- * As permutas em turnos seguidos (as 24 h) saem num documento só e têm um número SEI só (6.327). Ao registrar uma que forma as 24 h com outra já registrada, o número passa de uma para a outra quando só
- * uma tem (9.4); com os dois números diferentes, ou nenhum, nada muda.
+ * As permutas em turnos seguidos (as 24 h) saem num documento só e têm um número SEI só (6.327). Ao registrar uma que forma as 24 h com outra já registrada (ou, no pedido do militar, ao aceitar), o número
+ * passa de uma para a outra quando só uma tem (9.4); com os dois números diferentes, ou nenhum, nada muda.
  */
 async function numeroSeiParaAsDuas(tx: Consulta, permutaId: string): Promise<void> {
   const outra = await juntadaDe(tx, permutaId);
@@ -722,6 +722,8 @@ export async function aceitar(tx: Consulta, permutaId: string): Promise<Permuta>
     throw e instanceof Recusa && e.message === MSG_ESCALA_MUDOU_DESDE_O_REGISTRO ? new Recusa(MSG_ESCALA_MUDOU_DESDE_O_PEDIDO) : e;
   });
   await tx.query(`update permuta set situacao = 'aguardando_aprovacao', aviso = ${avisoRecalculado(2, 3, 4)} where id = $1`, [permutaId, avisos.join('\n'), AVISO_ESCALA_FECHADA, REGEX_AVISO_DO_SERVICO_PASSADO]);
+  // o pedido do militar só entra no par das 24 h depois do aceite: é aqui que o número SEI da outra passa para ela
+  await numeroSeiParaAsDuas(tx, permutaId);
   return (await lerPermuta(tx, permutaId))!;
 }
 

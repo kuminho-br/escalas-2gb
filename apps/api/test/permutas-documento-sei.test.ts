@@ -2,6 +2,7 @@ import type { DocumentoParaOSei, Permuta } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { unidadesDoCabecalho } from '../src/documentos/textos.ts';
 import { parceiraDas24h } from '../src/permutas/documento-sei.ts';
+import { aceitar, registrar as registrarPermuta } from '../src/permutas/permutas.ts';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
 import { fixarHoje } from './relogio-fixo.ts';
@@ -394,6 +395,8 @@ describe('o número SEI passa para a outra das 24 h ao registrar (P4)', () => {
     expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servicoId] })).status).toBe(200);
     expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, { itens: [{ guarnicaoId: guarnicao, inicio: '07:00', fim: '19:00' }, { guarnicaoId: guarnicao, inicio: '19:00', fim: '07:00' }] })).status).toBe(200);
     alocar = (m, data, turno) => inserir(api.banco, 'alocacao', { militar_id: m.id, escala_id: escala, servico_id: servicoId, turno_id: turno, data, guarnicao_id: guarnicao, funcao_id: funcao, origem: 'manual' });
+    // a escala sai do rascunho: o pedido do militar só vale com a escala aberta
+    await inserir(api.banco, 'escala_estado', { escala_id: escala, mes: '2026-12-01', estado: 'publicada' });
   });
 
   it('a segunda permuta, sem número, herda o da primeira; a janela do documento mostra o mesmo número nas duas', async () => {
@@ -421,6 +424,30 @@ describe('o número SEI passa para a outra das 24 h ao registrar (P4)', () => {
     const segunda = await registrar(a.xb, a.yb, '222.2');
     expect(await lerSei(primeira.id)).toBe('111.1');
     expect(await lerSei(segunda.id)).toBe('222.2');
+  });
+
+  // revisão final (Opus): o pedido do militar nasce esperando o aceite, situação que fica fora das 24 h; ao aceitar, a permuta entra no par e o número passa
+  it('o pedido do militar, depois do aceite do colega, herda o número da outra das 24 h (e antes do aceite ainda não tem)', async () => {
+    const { alocacoes: a } = await par('M');
+    const primeira = await registrar(a.xa, a.ya, '12345.000333/2026-03');
+    const pedido = await api.banco.transacao((tx) => registrarPermuta(tx, { alocacaoA: a.xb, alocacaoB: a.yb, motivo: 'curso de capacitação' }, api.usuarios.escalante, 'militar'));
+    expect(pedido.situacao).toBe('aguardando_aceite');
+    expect(await lerSei(pedido.id)).toBeNull();
+    const aceita = await api.banco.transacao((tx) => aceitar(tx, pedido.id));
+    expect(aceita.situacao).toBe('aguardando_aprovacao');
+    expect(aceita.numeroSei).toBe('12345.000333/2026-03');
+    expect(await lerSei(primeira.id)).toBe('12345.000333/2026-03');
+  });
+
+  it('registrada pelo gestor já autorizando (comoGestor), a segunda herda o número da primeira', async () => {
+    const { alocacoes: a } = await par('N');
+    const primeira = await registrar(a.xa, a.ya, '12345.000444/2026-04');
+    const r = await api.pedir('gestorGb', 'POST', '/api/permutas', { alocacaoA: a.xb, alocacaoB: a.yb, motivo: 'curso de capacitação', comoGestor: 'autorizar' });
+    expect(r.status, await r.clone().text()).toBe(201);
+    const segunda = (await r.json()) as Permuta;
+    expect(segunda.situacao).toBe('autorizada');
+    expect(segunda.numeroSei).toBe('12345.000444/2026-04');
+    expect(await lerSei(primeira.id)).toBe('12345.000444/2026-04');
   });
 
   it('uma permuta sem par não muda o número de nenhuma outra, e nenhuma recebe número que não era dela', async () => {
