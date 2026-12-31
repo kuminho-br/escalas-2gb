@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aplicarFila, ajustarToque, descricaoDoItem, horaDoItem, rotaDoItem, tirarToque, type AcaoDaFila, type ItemDaFila } from '@/lib/fila-sem-sinal';
+import { aplicarFila, ajustarToque, comNomesNovos, descricaoDoItem, horaDoItem, rotaDoItem, tirarToque, type AcaoDaFila, type ItemDaFila } from '@/lib/fila-sem-sinal';
 import { ABS103, ABT101, CATALOGOS, EM_ANDAMENTO, FINALIZADA, quando, servico } from './apoio-ocorrencias';
 
 // 6.210.5, Task 2: a fila sem sinal, pura. O que falta enviar deita sobre a última leitura do servidor, na ordem, como o servidor faria. Dados fictícios.
@@ -27,7 +27,7 @@ describe('aplicarFila', () => {
   it('a ocorrência criada sem sinal recebe o empenho e o horário da mesma fila', () => {
     const itens = [
       item({ tipo: 'acionar', corpo: NOVA }, NOVA.acionadaEm),
-      item({ tipo: 'empenhar', ocorrenciaId: 'n-1', corpo: { id: 'e-novo', guarnicaoId: 'gu-abs103', empenhadaEm: quando('18h51') } }, quando('18h51')),
+      item({ tipo: 'empenhar', ocorrenciaId: 'n-1', corpo: { id: 'e-novo', modeloId: 'gu-abs103', empenhadaEm: quando('18h51') } }, quando('18h51')),
       horario('e-novo', 'saiu_do_quartel', quando('18h52')),
     ];
     const na = aplicarFila(servico(), itens, CATALOGOS);
@@ -52,7 +52,7 @@ describe('aplicarFila', () => {
   });
 
   it('o empenho com desvio marca o outro empenho como desviado', () => {
-    const itens = [item({ tipo: 'empenhar', ocorrenciaId: 'o-acionada', corpo: { id: 'e-desvio', guarnicaoId: 'gu-abt101', desviarDe: 'e-abt101', empenhadaEm: quando('18h54') } }, quando('18h54'))];
+    const itens = [item({ tipo: 'empenhar', ocorrenciaId: 'o-acionada', corpo: { id: 'e-desvio', modeloId: 'gu-abt101', desviarDe: 'e-abt101', empenhadaEm: quando('18h54') } }, quando('18h54'))];
     const na = aplicarFila(servico(), itens, CATALOGOS);
     expect(abt(na).desviadaPara).toMatchObject({ ocorrenciaId: 'o-acionada' });
     expect(na.guarnicoes.find((g) => g.id === 'gu-abt101')!.empenhoAbertoId).toBe('e-desvio');
@@ -101,10 +101,10 @@ describe('aplicarFila', () => {
     const desfeito = aplicarFila(servico(), [item({ tipo: 'desfazer', empenhoId: 'e-abt101', horario: 'chegou_ao_local' })], CATALOGOS);
     expect(abt(desfeito).tempos.chegou_ao_local).toBeNull();
     expect(abt(desfeito).proximos).toEqual(['chegou_ao_local']);
-    const baixada = aplicarFila(servico(), [item({ tipo: 'baixar', guarnicaoId: 'gu-abs103', corpo: { motivo: 'Pane na bomba' } }, quando('18h53'))], CATALOGOS);
+    const baixada = aplicarFila(servico(), [item({ tipo: 'baixar', modeloId: 'gu-abs103', corpo: { motivo: 'Pane na bomba' } }, quando('18h53'))], CATALOGOS);
     expect(baixada.guarnicoes.find((g) => g.id === 'gu-abs103')).toMatchObject({ baixa: { motivo: 'Pane na bomba', desde: quando('18h53') }, situacao: { tipo: 'indisponivel', motivo: 'Baixada: Pane na bomba' } });
     expect(baixada.pendentes.guarnicoes).toEqual(new Set(['gu-abs103']));
-    const voltou = aplicarFila(baixada, [item({ tipo: 'voltou', guarnicaoId: 'gu-abs103' })], CATALOGOS);
+    const voltou = aplicarFila(baixada, [item({ tipo: 'voltou', modeloId: 'gu-abs103' })], CATALOGOS);
     expect(voltou.guarnicoes.find((g) => g.id === 'gu-abs103')).toMatchObject({ baixa: null, situacao: { tipo: 'disponivel' } });
   });
 });
@@ -129,12 +129,12 @@ describe('o texto e a rota de cada item', () => {
     const toque = item({ tipo: 'horario', empenhoId: 'e-abt101', corpo: { horario: 'chegou_ao_local', em: quando('18h46') } }, quando('18h46'));
     expect(descricaoDoItem(toque, s)).toBe('ABT 101: "Chegou ao local" na ocorrência Incêndio em residência, Caruaru');
     expect(descricaoDoItem(item({ tipo: 'andamento', ocorrenciaId: 'o-andamento', corpo: { id: 'a-1', quando: quando('18h49'), situacao: 'X' } }), s)).toBe('Andamento na ocorrência Incêndio em residência, Caruaru');
-    expect(descricaoDoItem(item({ tipo: 'empenhar', ocorrenciaId: 'o-andamento', corpo: { id: 'e-1', guarnicaoId: ABS103.id } }), s)).toBe('ABS 103 empenhada na ocorrência Incêndio em residência, Caruaru');
+    expect(descricaoDoItem(item({ tipo: 'empenhar', ocorrenciaId: 'o-andamento', corpo: { id: 'e-1', modeloId: ABS103.id } }), s)).toBe('ABS 103 empenhada na ocorrência Incêndio em residência, Caruaru');
     expect(descricaoDoItem(item({ tipo: 'finalizar', ocorrenciaId: 'o-andamento', corpo: { motivoId: 'm-trote', encerradaEm: quando('18h55') } }), s, CATALOGOS)).toBe('Ocorrência Incêndio em residência, Caruaru finalizada como Trote');
     expect(descricaoDoItem(item({ tipo: 'finalizar', ocorrenciaId: 'o-andamento', corpo: { motivoId: 'm-trote', encerradaEm: quando('18h55') } }), s)).toBe('Ocorrência Incêndio em residência, Caruaru finalizada');
     expect(descricaoDoItem(item({ tipo: 'reabrir', ocorrenciaId: 'o-andamento' }), s)).toBe('Ocorrência Incêndio em residência, Caruaru reaberta');
-    expect(descricaoDoItem(item({ tipo: 'baixar', guarnicaoId: ABT101.id, corpo: { motivo: 'Pane' } }), s)).toBe('ABT 101 baixada: Pane');
-    expect(descricaoDoItem(item({ tipo: 'voltou', guarnicaoId: ABT101.id }), s)).toBe('ABT 101 voltou ao serviço');
+    expect(descricaoDoItem(item({ tipo: 'baixar', modeloId: ABT101.id, corpo: { motivo: 'Pane' } }), s)).toBe('ABT 101 baixada: Pane');
+    expect(descricaoDoItem(item({ tipo: 'voltou', modeloId: ABT101.id }), s)).toBe('ABT 101 voltou ao serviço');
     // a ocorrência criada sem sinal está na tela com o texto do que a pessoa acionou
     const comNova = aplicarFila(s, [item({ tipo: 'acionar', corpo: NOVA })], CATALOGOS);
     expect(descricaoDoItem(item({ tipo: 'acionar', corpo: NOVA }), comNova)).toBe('Ocorrência nova: Incêndio em residência, Caruaru');
@@ -146,11 +146,11 @@ describe('o texto e a rota de cada item', () => {
     expect(horaDoItem(item({ tipo: 'acionar', corpo: NOVA }, quando('19h00')))).toBe(NOVA.acionadaEm);
     expect(horaDoItem(item({ tipo: 'andamento', ocorrenciaId: 'o', corpo: { id: 'a', quando: quando('18h41'), situacao: 'X' } }, quando('19h00')))).toBe(quando('18h41'));
     expect(horaDoItem(item({ tipo: 'finalizar', ocorrenciaId: 'o', corpo: { motivoId: 'm', encerradaEm: quando('18h55') } }, quando('19h00')))).toBe(quando('18h55'));
-    expect(horaDoItem(item({ tipo: 'empenhar', ocorrenciaId: 'o', corpo: { id: 'e', guarnicaoId: 'g', empenhadaEm: quando('18h51') } }, quando('19h00')))).toBe(quando('18h51'));
+    expect(horaDoItem(item({ tipo: 'empenhar', ocorrenciaId: 'o', corpo: { id: 'e', modeloId: 'g', empenhadaEm: quando('18h51') } }, quando('19h00')))).toBe(quando('18h51'));
     expect(horaDoItem(horario('e', 'saiu_do_quartel', quando('18h52')))).toBe(quando('18h52'));
     expect(horaDoItem(item({ tipo: 'reabrir', ocorrenciaId: 'o' }, quando('19h00')))).toBe(quando('19h00'));
-    expect(horaDoItem(item({ tipo: 'baixar', guarnicaoId: 'g', corpo: { motivo: 'm', em: quando('18h30') } }, quando('19h00')))).toBe(quando('18h30'));
-    expect(horaDoItem(item({ tipo: 'voltou', guarnicaoId: 'g', em: quando('18h31') }, quando('19h00')))).toBe(quando('18h31'));
+    expect(horaDoItem(item({ tipo: 'baixar', modeloId: 'g', corpo: { motivo: 'm', em: quando('18h30') } }, quando('19h00')))).toBe(quando('18h30'));
+    expect(horaDoItem(item({ tipo: 'voltou', modeloId: 'g', em: quando('18h31') }, quando('19h00')))).toBe(quando('18h31'));
   });
 
   it('rotaDoItem dá o método e o caminho de cada tipo', () => {
@@ -160,13 +160,33 @@ describe('o texto e a rota de cada item', () => {
     expect(r({ tipo: 'andamento', ocorrenciaId: 'o1', corpo: { id: 'a', quando: 'q' } }).caminho).toBe('/api/ocorrencias/o1/andamentos');
     expect(r({ tipo: 'finalizar', ocorrenciaId: 'o1', corpo: { motivoId: 'm', encerradaEm: 'q' } }).caminho).toBe('/api/ocorrencias/o1/finalizar');
     expect(r({ tipo: 'reabrir', ocorrenciaId: 'o1' })).toEqual({ metodo: 'POST', caminho: '/api/ocorrencias/o1/reabrir' });
-    expect(r({ tipo: 'empenhar', ocorrenciaId: 'o1', corpo: { id: 'e', guarnicaoId: 'g' } }).caminho).toBe('/api/ocorrencias/o1/empenhos');
+    expect(r({ tipo: 'empenhar', ocorrenciaId: 'o1', corpo: { id: 'e', modeloId: 'g' } }).caminho).toBe('/api/ocorrencias/o1/empenhos');
     expect(r({ tipo: 'horario', empenhoId: 'e1', corpo: { horario: 'saiu_do_quartel', em: 'q' } }).caminho).toBe('/api/empenhos/e1/horarios');
     expect(r({ tipo: 'desfazer', empenhoId: 'e1', horario: 'chegou_ao_local' })).toEqual({ metodo: 'DELETE', caminho: '/api/empenhos/e1/horarios/chegou_ao_local' });
-    expect(r({ tipo: 'baixar', guarnicaoId: 'g1', corpo: { motivo: 'm' } }).caminho).toBe('/api/guarnicoes/g1/baixa');
-    expect(r({ tipo: 'voltou', guarnicaoId: 'g1' })).toEqual({ metodo: 'POST', caminho: '/api/guarnicoes/g1/voltou' });
+    expect(r({ tipo: 'baixar', modeloId: 'g1', corpo: { motivo: 'm' } }).caminho).toBe('/api/guarnicoes/g1/baixa');
+    expect(r({ tipo: 'voltou', modeloId: 'g1' })).toEqual({ metodo: 'POST', caminho: '/api/guarnicoes/g1/voltou' });
     // a hora do toque vai junto: a baixa e a volta valem a hora em que a pessoa tocou, e não a do envio
-    expect(r({ tipo: 'voltou', guarnicaoId: 'g1', em: 'q' })).toEqual({ metodo: 'POST', caminho: '/api/guarnicoes/g1/voltou', corpo: { em: 'q' } });
+    expect(r({ tipo: 'voltou', modeloId: 'g1', em: 'q' })).toEqual({ metodo: 'POST', caminho: '/api/guarnicoes/g1/voltou', corpo: { em: 'q' } });
     expect(EM_ANDAMENTO.id).toBe('o-andamento');
+  });
+});
+
+// 9.1.1: a fila fica guardada no aparelho; o que foi guardado antes da troca de nomes tem `guarnicaoId` (o id do modelo) e segue valendo
+describe('comNomesNovos', () => {
+  const guardado = (acao: unknown): ItemDaFila => ({ chave: 'k-velha', feitoEm: quando('18h53'), acao, recusa: null }) as ItemDaFila;
+  it('lê o guarnicaoId da ação (baixar e voltou) e do corpo do empenho como modeloId, sem mexer no resto', () => {
+    expect(comNomesNovos(guardado({ tipo: 'baixar', guarnicaoId: 'g1', corpo: { motivo: 'Pane' } })).acao).toEqual({ tipo: 'baixar', modeloId: 'g1', corpo: { motivo: 'Pane' } });
+    expect(comNomesNovos(guardado({ tipo: 'voltou', guarnicaoId: 'g1', em: quando('18h30') })).acao).toEqual({ tipo: 'voltou', modeloId: 'g1', em: quando('18h30') });
+    expect(comNomesNovos(guardado({ tipo: 'empenhar', ocorrenciaId: 'o1', corpo: { id: 'e1', guarnicaoId: 'g2', empenhadaEm: quando('18h40') } })).acao).toEqual({
+      tipo: 'empenhar',
+      ocorrenciaId: 'o1',
+      corpo: { id: 'e1', modeloId: 'g2', empenhadaEm: quando('18h40') },
+    });
+  });
+  it('o item que já tem modeloId passa como está, e o que não tem id de guarnição também', () => {
+    const novo = item({ tipo: 'voltou', modeloId: 'g3' });
+    expect(comNomesNovos(novo)).toBe(novo);
+    const horarioDoToque = horario('e-abt101', 'saiu_do_quartel', quando('17h36'));
+    expect(comNomesNovos(horarioDoToque)).toBe(horarioDoToque);
   });
 });

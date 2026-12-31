@@ -36,7 +36,7 @@ describe('a escala do mês pela unidade de trabalho (6.98.4)', () => {
     const daOutra = consultaEscalaDoMes('e1', 'u-2sb', MES).queryKey;
     expect(daSecao).not.toEqual(daOutra);
     expect(daSecao).toEqual(['escala-do-mes', 'e1', 'u-1sb', MES]);
-    const vaga = { data: `${MES}-05`, inicio: '08:00', fim: '20:00', guarnicaoId: 'g1', funcaoId: 'f1' };
+    const vaga = { data: `${MES}-05`, inicio: '08:00', fim: '20:00', modeloId: 'g1', funcaoId: 'f1' };
     expect(consultaCandidatos('e1', 'u-1sb', MES, vaga).queryKey).not.toEqual(consultaCandidatos('e1', 'u-2sb', MES, vaga).queryKey);
     expect(consultaMapaDoLote('e1', 'u-1sb', MES, 't1').queryKey).not.toEqual(consultaMapaDoLote('e1', 'u-2sb', MES, 't1').queryKey);
     expect(consultaOrdemDeEscalacao('e1', 'u-1sb', MES).queryKey).not.toEqual(consultaOrdemDeEscalacao('e1', 'u-2sb', MES).queryKey);

@@ -20,7 +20,7 @@ const ARVORE: ArvoreDoEfetivo = {
   ],
 };
 const guarnicao = (nome: string, chefe: string): GuarnicaoNaCorporacao => ({
-  guarnicaoId: `g-${nome}`, nome, descricao: null, viatura: null, ativada: true, escala: { escalaId: 'e1', nome: 'Ordinário', estado: 'publicada' },
+  modeloId: `g-${nome}`, nome, descricao: null, viatura: null, ativada: true, escala: { escalaId: 'e1', nome: 'Ordinário', estado: 'publicada' },
   linhas: [{ funcao: 'Chefe', vaga: false, posto: 'SD', nomeGuerra: chefe, matricula: '100001-1', servico: { nome: 'Pronto', cor: '#2F8F5B' } }],
 });
 const blocoDe = (id: string, sigla: string, guarnicoes: GuarnicaoNaCorporacao[]): EfetivoDaCorporacao => ({
@@ -35,7 +35,7 @@ const BLOCOS = {
   [rotaBloco('u-alfa1')]: { status: 200, corpo: blocoDe('u-alfa1', 'Seç Alfa 1', [guarnicao('ABT-SEC', 'SECUNDINO')]) },
   [rotaBloco('u-charlie')]: { status: 200, corpo: blocoDe('u-charlie', 'SB Charlie', [guarnicao('ABT-CHARLIE', 'CARLINHOS')]) },
 };
-const guarnicaoDoEscalante = (g: string) => ({ guarnicaoId: g, nome: g, viatura: null, ordem: 1, ativada: true, horarios: [{ inicio: '08:00', fim: '20:00' }], faltas: [], funcoes: [], alocados: 0 });
+const guarnicaoDoEscalante = (g: string) => ({ modeloId: g, nome: g, viatura: null, ordem: 1, ativada: true, horarios: [{ inicio: '08:00', fim: '20:00' }], faltas: [], funcoes: [], alocados: 0 });
 const EFETIVO: EfetivoDoDia = { data: DIA, meta: { origem: 'padrao', total: 1, ativadas: 1 }, guarnicoes: [guarnicaoDoEscalante('g1')], desativadas: [], cotas: [], semEscala: [], semFuncao: [] };
 const SEM_GUARNICAO: EfetivoDoDia = { ...EFETIVO, meta: { origem: 'padrao', total: 0, ativadas: 0 }, guarnicoes: [] };
 const GERADO: DocumentoNoHistorico = { id: 'd1', tipo: 'efetivo_do_dia', titulo: 'Efetivo do dia · 1ª SB (4 unidades)', referencia: DIA, previa: false, geradoEm: '2026-12-12T15:00:00.000Z', por: 'SD ANDRADE', desatualizado: false };

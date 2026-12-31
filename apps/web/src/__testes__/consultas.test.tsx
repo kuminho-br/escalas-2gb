@@ -58,7 +58,7 @@ describe('o cache das consultas (6.213)', () => {
     expect(consultaGrade('u1', '2026-12').staleTime).toBe(60_000);
     expect(consultaEfetivoDoDia('u1', '2026-12-03').staleTime).toBe(60_000);
     expect(consultaEscalaDoMes('e1', 'u1', '2026-12').staleTime).toBe(60_000);
-    expect(consultaCandidatos('e1', 'u1', '2026-12', { data: '2026-12-03', inicio: '08:00', fim: '20:00', guarnicaoId: 'g1', funcaoId: 'f1' }).staleTime).toBe(60_000);
+    expect(consultaCandidatos('e1', 'u1', '2026-12', { data: '2026-12-03', inicio: '08:00', fim: '20:00', modeloId: 'g1', funcaoId: 'f1' }).staleTime).toBe(60_000);
   });
 
   it('depois de gravar, a consulta que estava fresca é buscada de novo na hora (a invalidação vale mais que o cache)', async () => {

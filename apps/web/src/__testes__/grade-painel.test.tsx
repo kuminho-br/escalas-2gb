@@ -19,7 +19,7 @@ const CABO: LinhaDaGrade = {
 };
 const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [CABO] }] };
 const opcao = (o: Partial<OpcaoDeServico>): OpcaoDeServico => ({
-  escalaId: 'e-ord', escala: 'Ordinário', inicio: '08:00', fim: '20:00', guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null,
+  escalaId: 'e-ord', escala: 'Ordinário', inicio: '08:00', fim: '20:00', modeloId: null, guarnicao: null, funcaoId: null, funcao: null,
   servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto', semVoluntariado: false }], semVoluntariado: false, ordinario: true, ...o,
 });
 const PAINEL: PainelDoDia = {
@@ -35,7 +35,7 @@ const PAINEL: PainelDoDia = {
   ],
   choques: [],
   opcoes: [
-    opcao({ inicio: '20:00', fim: '08:00', guarnicaoId: 'g-abt', guarnicao: 'ABT', funcaoId: 'f-mot', funcao: 'Motorista', servicos: [{ servicoId: 's-pronto', turnoId: 't-b', nome: 'Pronto', semVoluntariado: false }] }),
+    opcao({ inicio: '20:00', fim: '08:00', modeloId: 'g-abt', guarnicao: 'ABT', funcaoId: 'f-mot', funcao: 'Motorista', servicos: [{ servicoId: 's-pronto', turnoId: 't-b', nome: 'Pronto', semVoluntariado: false }] }),
     opcao({ servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto', semVoluntariado: false }, { servicoId: 's-jes', turnoId: 't-jes', nome: 'JES', semVoluntariado: true }] }),
   ],
 };
@@ -189,7 +189,7 @@ describe('grade geral: adicionar serviço neste dia', () => {
   const dia = { inicio: '08:00', fim: '20:00' };
   const pronto = (turnoId: string, semVoluntariado = false) => ({ servicoId: 's-pronto', turnoId, nome: 'Pronto', semVoluntariado });
   const jes = { servicoId: 's-jes', turnoId: 't-jes', nome: 'JES', semVoluntariado: true };
-  const vaga = (guarnicaoId: string, guarnicao: string, funcaoId: string, funcao: string) => ({ guarnicaoId, guarnicao, funcaoId, funcao });
+  const vaga = (modeloId: string, guarnicao: string, funcaoId: string, funcao: string) => ({ modeloId, guarnicao, funcaoId, funcao });
   // o Ordinário, com duas guarnições nos dois turnos, e o Bioma (Operações), com uma guarnição só
   const COM_ABAS: PainelDoDia = {
     ...PAINEL,
@@ -328,8 +328,8 @@ describe('grade geral: adicionar serviço neste dia', () => {
     await userEvent.click(escalar(p));
     await waitFor(() => expect(corpoEnviado(f, POST_VARIAS)).toEqual({
       itens: [
-        { escalaId: 'e-ord', turnoId: 't-b', guarnicaoId: 'g-res', funcaoId: 'f-chefe' },
-        { escalaId: 'e-ord', turnoId: 't-jes', guarnicaoId: null, funcaoId: null },
+        { escalaId: 'e-ord', turnoId: 't-b', modeloId: 'g-res', funcaoId: 'f-chefe' },
+        { escalaId: 'e-ord', turnoId: 't-jes', modeloId: null, funcaoId: null },
       ],
     }));
     // 6.298 (item 262): deu certo, o bloco fecha e uma confirmação diz quantos foram lançados
@@ -366,7 +366,7 @@ describe('grade geral: adicionar serviço neste dia', () => {
     await userEvent.selectOptions(turnoDe(p, 'Pronto', 2), 't-a');
     await userEvent.click(escalar(p));
     await waitFor(() => expect(corpoEnviado(f, POST_VARIAS)).toEqual({
-      itens: [{ escalaId: 'e-ord', turnoId: 't-b', guarnicaoId: null, funcaoId: null }, { escalaId: 'e-ord', turnoId: 't-a', guarnicaoId: null, funcaoId: null }],
+      itens: [{ escalaId: 'e-ord', turnoId: 't-b', modeloId: null, funcaoId: null }, { escalaId: 'e-ord', turnoId: 't-a', modeloId: null, funcaoId: null }],
     }));
   });
 
@@ -375,7 +375,7 @@ describe('grade geral: adicionar serviço neste dia', () => {
     const { f, p } = await abrirAdicionar({ ...PAINEL, opcoes: [sobreaviso] }, { [POST_VARIAS]: CRIADAS });
     await userEvent.selectOptions(turnoDe(p, 'Sobreaviso'), 't-sobre');
     await userEvent.click(escalar(p));
-    await waitFor(() => expect(corpoEnviado(f, POST_VARIAS)).toEqual({ itens: [{ escalaId: null, turnoId: 't-sobre', guarnicaoId: null, funcaoId: null }] }));
+    await waitFor(() => expect(corpoEnviado(f, POST_VARIAS)).toEqual({ itens: [{ escalaId: null, turnoId: 't-sobre', modeloId: null, funcaoId: null }] }));
   });
 
   it('a falha do tudo ou nada mostra a lista do que falhou, uma linha por problema, e as escolhas ficam como estavam', async () => {

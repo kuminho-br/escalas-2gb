@@ -8,7 +8,7 @@ import { MSG_TIRE_O_ACUMULO, type Pegavel } from '@/lib/dar-funcao';
 import { listaComE, nomeDaVaga } from '@/lib/escala';
 
 /** A vaga que a tela oferece ao escalante (preenchida pelo diálogo "Escolher militar"). */
-export type VagaDaTela = { data: string; inicio: string; fim: string; guarnicaoId: string; guarnicao: string; funcaoId: string; funcao: string; cnhExigida: FuncaoNoCard['cnhExigida'] };
+export type VagaDaTela = { data: string; inicio: string; fim: string; modeloId: string; guarnicao: string; funcaoId: string; funcao: string; cnhExigida: FuncaoNoCard['cnhExigida'] };
 
 /** Quem ocupa o lugar, como placa: o menu dela tem "Trocar militar" e "Remover da vaga" (em "Sem guarnição", "Remover do turno"). */
 export function PlacaDoOcupante({ o, vaga, acoes, dica }: { o: OcupanteDaVaga; vaga: string; acoes?: AcaoDaPlaca[]; /** a dica da placa que não se pega (6.76): ela fica no lugar da dica de sempre */ dica?: string }) {
@@ -56,11 +56,11 @@ export function CardDaGuarnicao({
     <CartaoDaGuarnicao nome={card.nome} viatura={card.viatura} faltam={card.completa ? 0 : faltam} frases={card.faltam.join('. ')}>
       <div data-funcoes className="grid gap-2">
         {card.funcoes.map((f) => {
-          const daVaga = { guarnicaoId: card.guarnicaoId, guarnicao: card.nome, funcaoId: f.funcaoId, funcao: f.funcao, cnhExigida: f.cnhExigida };
+          const daVaga = { modeloId: card.modeloId, guarnicao: card.nome, funcaoId: f.funcaoId, funcao: f.funcao, cnhExigida: f.cnhExigida };
           const vaga = nomeDaVaga(card.nome, f.funcao, card.funcoes.length);
           // a função sem limite (6.134): só as vagas do mínimo são vagas; o resto é o "Acrescentar" no fim
           const semLimite = f.maximo === null;
-          const lugar = { guarnicaoId: card.guarnicaoId, funcaoId: f.funcaoId, lugar: `${f.funcao} da ${card.nome}`, funcao: f.funcao, guarnicao: card.nome, cnhExigida: f.cnhExigida };
+          const lugar = { modeloId: card.modeloId, funcaoId: f.funcaoId, lugar: `${f.funcao} da ${card.nome}`, funcao: f.funcao, guarnicao: card.nome, cnhExigida: f.cnhExigida };
           return (
             <FuncaoDoCartao key={f.funcaoId} nome={f.funcao} cnh={f.cnhExigida} conta={semLimite ? `${f.ocupantes.length} ${f.ocupantes.length === 1 ? 'militar' : 'militares'}` : undefined} emColunas={semLimite}>
               {f.ocupantes.map((o) => {
@@ -69,7 +69,7 @@ export function CardDaGuarnicao({
                 if (aoRemover) acoes.push({ rotulo: 'Remover da vaga', aoEscolher: () => aoRemover(o, card.nome, vaga, daVaga) });
                 const chave = `${o.alocacaoId}|${o.acumuloId ?? ''}`;
                 if (!dar) return <PlacaDoOcupante key={chave} o={o} vaga={vaga} acoes={acoes} />;
-                const lugar = { guarnicaoId: card.guarnicaoId, funcaoId: f.funcaoId, lugar: `${f.funcao} da ${card.nome}`, funcao: f.funcao, guarnicao: card.nome, cnhExigida: f.cnhExigida };
+                const lugar = { modeloId: card.modeloId, funcaoId: f.funcaoId, lugar: `${f.funcao} da ${card.nome}`, funcao: f.funcao, guarnicao: card.nome, cnhExigida: f.cnhExigida };
                 // quem tem acúmulo (ou é o próprio acúmulo) não se pega: o militar ocupa mais de uma vaga, e mudar uma mexeria na outra
                 if (o.acumuloId !== null || o.acumulaCom.length > 0) {
                   return <PlacaPegavel key={chave} pegavel={pegavelDe(o, dar, lugar)} parada={MSG_TIRE_O_ACUMULO}><PlacaDoOcupante o={o} vaga={vaga} acoes={acoes} dica={MSG_TIRE_O_ACUMULO} /></PlacaPegavel>;

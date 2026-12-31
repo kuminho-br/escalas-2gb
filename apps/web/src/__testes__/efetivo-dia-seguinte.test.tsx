@@ -17,7 +17,7 @@ const ocupado = (posto: string, nomeGuerra: string, matricula: string, inicio: n
 const deHoje = (posto: string, nomeGuerra: string, matricula: string) => ocupado(posto, nomeGuerra, matricula, 0, 1440, [aloc(`a-${nomeGuerra}`, '00:00', '00:00')]);
 const deAmanha = (posto: string, nomeGuerra: string, matricula: string, inicio = 1440, relogio = '00:00', dia = AMANHA) => ocupado(posto, nomeGuerra, matricula, inicio, 1920, [aloc(`a-${nomeGuerra}-amanha`, relogio, '08:00', dia)]);
 const funcao = (nome: string, linhas: TrechoNoEfetivo[][], extra: object = {}) => ({ funcaoId: `f-${nome}`, funcao: nome, minimo: 1, cnhExigida: null, linhas, ...extra });
-const guarnicao = (g: Partial<GuarnicaoNoEfetivo> & Pick<GuarnicaoNoEfetivo, 'guarnicaoId' | 'nome'>): GuarnicaoNoEfetivo => ({
+const guarnicao = (g: Partial<GuarnicaoNoEfetivo> & Pick<GuarnicaoNoEfetivo, 'modeloId' | 'nome'>): GuarnicaoNoEfetivo => ({
   viatura: null, ordem: 1, ativada: true, horarios: [{ inicio: '00:00', fim: '00:00' }], faltas: [], funcoes: [], alocados: 0, ...g,
 });
 const VAZIO: EfetivoDoDia = { data: DIA, meta: { origem: 'dia', total: 0, ativadas: 0 }, guarnicoes: [], desativadas: [], cotas: [], semEscala: [], semFuncao: [] };
@@ -25,7 +25,7 @@ const comFlorestal = (g: Partial<GuarnicaoNoEfetivo> = {}): EfetivoDoDia => ({
   ...VAZIO,
   meta: { origem: 'dia', total: 1, ativadas: 1 },
   // o Motorista tem o serviço de hoje (0h às 24h) e quem é do dia seguinte (0h às 8h); o Auxiliar só o serviço de hoje
-  guarnicoes: [guarnicao({ guarnicaoId: 'g-flo', nome: 'Florestal', funcoes: [funcao('Motorista', [[deHoje('Sd', 'SOUZA', '102145-9'), deAmanha('Sd', 'CARDOSO', '104211-3')]]), funcao('Auxiliar', [[deHoje('Cb', 'LIMA', '103876-9')]])], ...g })],
+  guarnicoes: [guarnicao({ modeloId: 'g-flo', nome: 'Florestal', funcoes: [funcao('Motorista', [[deHoje('Sd', 'SOUZA', '102145-9'), deAmanha('Sd', 'CARDOSO', '104211-3')]]), funcao('Auxiliar', [[deHoje('Cb', 'LIMA', '103876-9')]])], ...g })],
 });
 function api(efetivo: EfetivoDoDia, eu = EU_EXEMPLO) {
   return simularApi({
@@ -40,7 +40,7 @@ const NOME_DA_PLACA = 'Motorista: Sd CARDOSO, do dia 20, desde 0h, matrícula 10
 afterEach(() => window.localStorage.clear());
 
 describe('amanhaDoCartao (a lógica)', () => {
-  const cartao = (...trechos: TrechoNoEfetivo[]) => guarnicao({ guarnicaoId: 'g', nome: 'G', funcoes: [funcao('Motorista', [trechos])] });
+  const cartao = (...trechos: TrechoNoEfetivo[]) => guarnicao({ modeloId: 'g', nome: 'G', funcoes: [funcao('Motorista', [trechos])] });
   it('o rótulo diz o dia e a hora em que o serviço do dia seguinte começa', () => {
     expect(amanhaDoCartao(cartao(deAmanha('Sd', 'A', '1-1')))).toEqual({ rotulo: 'do dia 20, desde 0h', semNinguem: 'Ninguém do dia 20 nesta função', amanhaComeca: 1440 });
   });

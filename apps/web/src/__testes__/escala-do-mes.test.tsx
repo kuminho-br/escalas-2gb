@@ -16,7 +16,7 @@ const ocupante = (nome: string): OcupanteDaVaga => ({
 const card = (motorista: boolean, combatente: boolean): CardDaGuarnicao => {
   const faltam = [...(motorista ? [] : ['Falta 1 Motorista (CNH D)']), ...(combatente ? [] : ['Falta 1 Combatente'])];
   return {
-    guarnicaoId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', prioridade: 1, completa: faltam.length === 0, faltam,
+    modeloId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', prioridade: 1, completa: faltam.length === 0, faltam,
     funcoes: [
       { funcaoId: 'f-mot', funcao: 'Motorista', minimo: 1, maximo: 1, cnhExigida: 'D', ocupantes: motorista ? [ocupante('MOTOR')] : [] },
       { funcaoId: 'f-comb', funcao: 'Combatente', minimo: 1, maximo: 2, cnhExigida: null, ocupantes: combatente ? [ocupante('COMB')] : [] },
@@ -256,8 +256,8 @@ describe('escala do mês', () => {
   });
 
   it('o turno com mais de uma guarnição ocupa a linha inteira', async () => {
-    const outro = { ...card(true, true), guarnicaoId: 'g-aco', nome: 'ACO' };
-    const terceiro = { ...card(true, true), guarnicaoId: 'g-res', nome: 'Resgate' };
+    const outro = { ...card(true, true), modeloId: 'g-aco', nome: 'ACO' };
+    const terceiro = { ...card(true, true), modeloId: 'g-res', nome: 'Resgate' };
     api({ ...ESCALA, dias: [dia(1, null, [faixa(false, card(true, true), { guarnicoes: [card(true, true), outro, terceiro] }), faixa(true, card(true, true))])] });
     abrir('/escala-do-mes');
     const d1 = await screen.findByRole('region', { name: 'Dia 1' });
@@ -540,7 +540,7 @@ describe('escolher militar e remover', () => {
     expect(within(dialogo).getByRole('button', { name: /YURI/ })).toBeInTheDocument();
     expect(within(dialogo).getByText('Ficaram de fora 6: 3 afastados, 2 sem a CNH exigida, 1 com choque de horário')).toBeInTheDocument();
     const chamada = f.mock.calls.map(([e]) => new URL(String(e), 'http://x')).find((u) => u.pathname.endsWith('/candidatos'))!;
-    expect(Object.fromEntries(chamada.searchParams)).toEqual({ unidade: 'u-1sb', data: `${MES}-02`, inicio: '08:00', fim: '20:00', guarnicaoId: 'g-abt', funcaoId: 'f-comb' });
+    expect(Object.fromEntries(chamada.searchParams)).toEqual({ unidade: 'u-1sb', data: `${MES}-02`, inicio: '08:00', fim: '20:00', modeloId: 'g-abt', funcaoId: 'f-comb' });
   });
 
   it('a janela tem os quatro grupos em abas, cada uma com a contagem; abre na primeira que tem alguém (6.76, 6.174, 6.260)', async () => {
@@ -584,7 +584,7 @@ describe('escolher militar e remover', () => {
     const dialogo = await abrirVaga();
     await userEvent.click(await within(dialogo).findByRole('button', { name: /ZULU/ }));
     await waitFor(() =>
-      expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-zulu', data: `${MES}-02`, turnoId: 't-a', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }),
+      expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-zulu', data: `${MES}-02`, turnoId: 't-a', modeloId: 'g-abt', funcaoId: 'f-comb' }),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(within(secaoDoDia(2)).getAllByText('ZULU').length).toBeGreaterThan(0);
@@ -620,10 +620,10 @@ describe('escolher militar e remover', () => {
       await screen.findByRole('region', { name: 'Dia 2' });
       const dialogo = await abrirVaga();
       await userEvent.click(await within(dialogo).findByRole('button', { name: /NOTURNO/ }));
-      await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-turno', data: `${MES}-02`, turnoId: 't-a', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+      await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-turno', data: `${MES}-02`, turnoId: 't-a', modeloId: 'g-abt', funcaoId: 'f-comb' }));
       expect(await screen.findByText('SD NOTURNO saiu do turno sem função e foi para a vaga de Combatente na ABT.')).toBeInTheDocument();
       await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
-      await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-turno/voltar-ao-turno')).toEqual({ guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+      await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-turno/voltar-ao-turno')).toEqual({ modeloId: 'g-abt', funcaoId: 'f-comb' }));
     });
 
     it('escolher alguém que não estava no turno não ganha aviso nem "Desfazer" (a escolha de sempre)', async () => {
@@ -648,7 +648,7 @@ describe('escolher militar e remover', () => {
       await userEvent.click(await within(dialogo).findByRole('button', { name: /ZULU/ }));
       expect(await screen.findByText('SD ZULU saiu do turno sem função e foi para a vaga de Combatente na ABT.')).toBeInTheDocument();
       await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
-      await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-depois/voltar-ao-turno')).toEqual({ guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+      await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-depois/voltar-ao-turno')).toEqual({ modeloId: 'g-abt', funcaoId: 'f-comb' }));
     });
 
     it('a lista dizia "no turno", mas a API criou a alocação (ele já tinha saído do turno): sem o aviso de que saiu e sem "Desfazer" (6.199)', async () => {
@@ -755,7 +755,7 @@ describe('escolher militar e remover', () => {
 
     it('o botão pede a confirmação com a frase fixa; Cancelar não manda nada; confirmar manda o pedido, fecha e o aviso tem "Desfazer", que desfaz as duas pontas', async () => {
       const { f, dialogo } = await abrirComChoque({
-        'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, desfazer: { alocacaoId: 'a-nova', remocaoId: 'r-1', movida: { guarnicaoId: 'g-abt', funcaoId: 'f-comb' } } } },
+        'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, desfazer: { alocacaoId: 'a-nova', remocaoId: 'r-1', movida: { modeloId: 'g-abt', funcaoId: 'f-comb' } } } },
         'POST /api/resolucoes/desfazer': { status: 200, corpo: ESCALA },
       });
       await userEvent.click(within(linhaDe(dialogo, 'XAVIER')).getByRole('button', { name: /^Tirar de JES e escalar aqui/ }));
@@ -765,12 +765,12 @@ describe('escolher militar e remover', () => {
       await userEvent.click(within(linhaDe(screen.getByRole('dialog', { name: 'Escolher militar' }), 'XAVIER')).getByRole('button', { name: /^Tirar de JES e escalar aqui/ }));
       await responderConfirmacao('Tirar e escalar');
       await waitFor(() =>
-        expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-xavier', data: doDia, turnoId: 't-a', guarnicaoId: 'g-abt', funcaoId: 'f-comb', resolverChoque: { alocacaoId: 'a-jes' } }),
+        expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-xavier', data: doDia, turnoId: 't-a', modeloId: 'g-abt', funcaoId: 'f-comb', resolverChoque: { alocacaoId: 'a-jes' } }),
       );
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Escolher militar' })).toBeNull());
       expect(await screen.findByText('SD XAVIER saiu de JES e foi escalado aqui.')).toBeInTheDocument();
       await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
-      await waitFor(() => expect(corpoEnviado(f, 'POST /api/resolucoes/desfazer')).toEqual({ alocacaoId: 'a-nova', remocaoId: 'r-1', movida: { guarnicaoId: 'g-abt', funcaoId: 'f-comb' } }));
+      await waitFor(() => expect(corpoEnviado(f, 'POST /api/resolucoes/desfazer')).toEqual({ alocacaoId: 'a-nova', remocaoId: 'r-1', movida: { modeloId: 'g-abt', funcaoId: 'f-comb' } }));
     });
 
     it('do expediente: o botão do Saldo manda o turno do Saldo com `expediente`, e o "Desfazer" vai sem remoção', async () => {
@@ -783,7 +783,7 @@ describe('escolher militar e remover', () => {
       expect(confirmacao).toHaveTextContent(`CB ADMIR está de expediente em 02/${MES.slice(5)}. Tirar do expediente e escalar em Saldo?`);
       await responderConfirmacao('Tirar e escalar');
       await waitFor(() =>
-        expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-admir', data: doDia, turnoId: 't-saldo', guarnicaoId: 'g-abt', funcaoId: 'f-comb', resolverChoque: { expediente: true } }),
+        expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-admir', data: doDia, turnoId: 't-saldo', modeloId: 'g-abt', funcaoId: 'f-comb', resolverChoque: { expediente: true } }),
       );
       expect(await screen.findByText('CB ADMIR saiu do expediente e foi escalado em Saldo.')).toBeInTheDocument();
       await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
@@ -1093,7 +1093,7 @@ describe('acumular funções', () => {
     const dialogo = await abrirVaga();
     await abrirAba(dialogo, 'Acumulando');
     await userEvent.click(await within(dialogo).findByRole('button', { name: /CHEFE/ }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-CHEFE/acumulos')).toEqual({ guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-CHEFE/acumulos')).toEqual({ modeloId: 'g-abt', funcaoId: 'f-comb' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // 6.125: o acúmulo é o selo cinza do canto de baixo ("acumula com" só para o leitor de tela), e o serviço continua no selo de cima
     expect(within(secaoDoDia(2)).getByText('Chefe ABT').closest('[data-selo-acumulo]')).toHaveTextContent('acumula com Chefe ABT');
@@ -1141,7 +1141,7 @@ describe('acumular funções', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('SD CHEFE saiu de Combatente da ABT.');
     await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/alocacoes/a-CHEFE/acumulos')).toBe(1));
-    expect(corpoEnviado(f, 'POST /api/alocacoes/a-CHEFE/acumulos')).toEqual({ guarnicaoId: 'g-abt', funcaoId: 'f-comb' });
+    expect(corpoEnviado(f, 'POST /api/alocacoes/a-CHEFE/acumulos')).toEqual({ modeloId: 'g-abt', funcaoId: 'f-comb' });
   });
 
   it('remover na vaga original de quem acumula manda o DELETE da alocação (ele sai das duas vagas)', async () => {

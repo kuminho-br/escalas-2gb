@@ -113,7 +113,7 @@ describe('escalas que descem (6.98.5)', () => {
   });
 
   it('a ordem de escalação da escala herdada é só leitura, sem "Salvar"', async () => {
-    const ordem: OrdemDeEscalacao = { escalaId: 'e9', mes: MES, vigencia: MES, vagas: [{ guarnicaoId: 'g9', guarnicao: 'ABT', funcaoId: 'f1', funcao: 'Chefe', vaga: 1, obrigatoria: true, posicao: 1 }] };
+    const ordem: OrdemDeEscalacao = { escalaId: 'e9', mes: MES, vigencia: MES, vagas: [{ modeloId: 'g9', guarnicao: 'ABT', funcaoId: 'f1', funcao: 'Chefe', vaga: 1, obrigatoria: true, posicao: 1 }] };
     api({ 'GET /api/escalas/e9': { status: 200, corpo: escala({ herdadoDe: 'GB' }) }, [`GET /api/escalas/e9/ordem/${MES}`]: { status: 200, corpo: ordem } });
     abrir('/escalas/e9/ordem');
     expect(await screen.findByText(AVISO)).toBeInTheDocument();

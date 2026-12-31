@@ -51,14 +51,14 @@ function Editor({ escala, unidadeId, versao, aoSalvar }: { escala: Escala; unida
   // faixas marcadas de cada guarnição (chave "início|fim")
   const [marcas, setMarcas] = useState<Map<string, Set<string>>>(() => {
     const m = new Map<string, Set<string>>();
-    for (const i of itens) m.set(i.guarnicaoId, (m.get(i.guarnicaoId) ?? new Set<string>()).add(chave(i.inicio, i.fim)));
+    for (const i of itens) m.set(i.modeloId, (m.get(i.modeloId) ?? new Set<string>()).add(chave(i.inicio, i.fim)));
     return m;
   });
   // marcações de todas as guarnições, em texto: o que difere do último gravado é alteração pendente (o mês não conta)
   const assinatura = (m: Map<string, Set<string>>) => [...m].flatMap(([g, fs]) => [...fs].map((f) => `${g}|${f}`)).sort().join(',');
   const marcasDe = (v: Escala['vinculos'][number] | undefined) => {
     const m = new Map<string, Set<string>>();
-    for (const i of v?.itens ?? []) m.set(i.guarnicaoId, (m.get(i.guarnicaoId) ?? new Set<string>()).add(chave(i.inicio, i.fim)));
+    for (const i of v?.itens ?? []) m.set(i.modeloId, (m.get(i.modeloId) ?? new Set<string>()).add(chave(i.inicio, i.fim)));
     return m;
   };
   const [salvo, setSalvo] = useState(() => assinatura(marcas));
@@ -85,12 +85,12 @@ function Editor({ escala, unidadeId, versao, aoSalvar }: { escala: Escala; unida
   // a lista (consultada pelo mês do "Vale a partir de") diz quem está desativado; só quem não veio nela usa o que o item gravou no mês da versão
   const desativada = new Set([
     ...lista.filter((g) => !g.ativa).map((g) => g.id),
-    ...itens.filter((i) => !i.ativaNoMes && !lista.some((g) => g.id === i.guarnicaoId)).map((i) => i.guarnicaoId),
+    ...itens.filter((i) => !i.ativaNoMes && !lista.some((g) => g.id === i.modeloId)).map((i) => i.modeloId),
   ]);
   const linhas = [
     // a escala herdada mostra só o que a dona ligou: as outras guarnições desta unidade não são linhas dela
-    ...lista.filter((g) => (g.ativa && !escala.herdadoDe) || itens.some((i) => i.guarnicaoId === g.id)).map((g) => ({ id: g.id, nome: g.nome })),
-    ...itens.filter((i) => !lista.some((g) => g.id === i.guarnicaoId)).map((i) => ({ id: i.guarnicaoId, nome: i.guarnicao })),
+    ...lista.filter((g) => (g.ativa && !escala.herdadoDe) || itens.some((i) => i.modeloId === g.id)).map((g) => ({ id: g.id, nome: g.nome })),
+    ...itens.filter((i) => !lista.some((g) => g.id === i.modeloId)).map((i) => ({ id: i.modeloId, nome: i.guarnicao })),
   ].filter((l, i, todas) => todas.findIndex((x) => x.id === l.id) === i);
 
   // vínculos em faixas que já não existem nos serviços da escala, uma frase por faixa
@@ -103,15 +103,15 @@ function Editor({ escala, unidadeId, versao, aoSalvar }: { escala: Escala; unida
     o.nomes.push(i.guarnicao);
   }
 
-  const minimoDe = (guarnicaoId: string) => lista.find((g) => g.id === guarnicaoId)?.minimo ?? 0;
+  const minimoDe = (modeloId: string) => lista.find((g) => g.id === modeloId)?.minimo ?? 0;
   const minimoDaFaixa = (c: string) => linhas.reduce((soma, l) => soma + (marcas.get(l.id)?.has(c) ? minimoDe(l.id) : 0), 0);
 
-  function alternar(guarnicaoId: string, c: string, ligar: boolean) {
+  function alternar(modeloId: string, c: string, ligar: boolean) {
     const m = new Map(marcas);
-    const s = new Set(m.get(guarnicaoId) ?? []);
+    const s = new Set(m.get(modeloId) ?? []);
     if (ligar) s.add(c);
     else s.delete(c);
-    m.set(guarnicaoId, s);
+    m.set(modeloId, s);
     setMarcas(m);
   }
 
@@ -120,7 +120,7 @@ function Editor({ escala, unidadeId, versao, aoSalvar }: { escala: Escala; unida
   async function gravar() {
     setAviso(null);
     const enviar = linhas.flatMap((l): VinculosDaEscala['itens'] =>
-      escala.faixas.filter((f) => marcas.get(l.id)?.has(chave(f.inicio, f.fim))).map((f) => ({ guarnicaoId: l.id, inicio: f.inicio, fim: f.fim })),
+      escala.faixas.filter((f) => marcas.get(l.id)?.has(chave(f.inicio, f.fim))).map((f) => ({ modeloId: l.id, inicio: f.inicio, fim: f.fim })),
     );
     try {
       await salvarVinculos(escala.id, desde, { itens: enviar });

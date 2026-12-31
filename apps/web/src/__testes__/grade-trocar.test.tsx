@@ -40,8 +40,8 @@ const TROCAS: OpcoesDeTroca = {
     ],
   }],
   vagas: [
-    { guarnicaoId: 'g-abt', guarnicao: 'ABT', funcaoId: 'f-motorista', funcao: 'Motorista' },
-    { guarnicaoId: 'g-asu', guarnicao: 'ASU', funcaoId: 'f-combatente', funcao: 'Combatente' },
+    { modeloId: 'g-abt', guarnicao: 'ABT', funcaoId: 'f-motorista', funcao: 'Motorista' },
+    { modeloId: 'g-asu', guarnicao: 'ASU', funcaoId: 'f-combatente', funcao: 'Combatente' },
   ],
 };
 const ESCALA: EscalaDoMes = { escalaId: 'e-ord', unidadeId: 'u-1sb', nome: 'Ordinário', mes: MES, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false };
@@ -737,7 +737,7 @@ describe('grade geral: trocar, "Por outra função" (6.74)', () => {
     await userEvent.click(within(d).getByRole('button', { name: 'Combatente do ASU' }));
     expect(within(d).getByText('Mudar CABO para Combatente do ASU?')).toBeInTheDocument();
     await userEvent.click(within(d).getByRole('button', { name: 'Mudar de função' }));
-    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ paraVaga: { guarnicaoId: 'g-asu', funcaoId: 'f-combatente' } }));
+    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ paraVaga: { modeloId: 'g-asu', funcaoId: 'f-combatente' } }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Trocar' })).toBeNull());
     // 6.251: o mesmo militar muda de função: só a linha dele é relida
     await waitFor(() => expect(chamadasA(f, ROTA_LINHAS)).toBe(1));

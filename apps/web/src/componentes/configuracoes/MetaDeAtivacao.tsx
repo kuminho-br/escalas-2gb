@@ -18,7 +18,7 @@ function GravarMetaPadrao({ unidadeId, emVigor }: { unidadeId: string; emVigor: 
   const queryClient = useQueryClient();
   const atuais = emVigor?.guarnicoes ?? [];
   const { modelos, opcoes } = useModelosDaMeta(unidadeId, hoje().slice(0, 7), atuais);
-  const [escolhidos, setEscolhidos] = useState<string[]>(atuais.map((g) => g.guarnicaoId));
+  const [escolhidos, setEscolhidos] = useState<string[]>(atuais.map((g) => g.modeloId));
   const [desde, setDesde] = useState(hoje());
   const [aviso, setAviso] = useState<{ erro: boolean; texto: string } | null>(null);
   const { salvando, travar } = useTrava();

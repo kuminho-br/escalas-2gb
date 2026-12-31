@@ -17,7 +17,7 @@ const ocupado = (nomeGuerra: string, inicio: number, fim: number, alocacoes: Alo
   inicio, fim, opcoes: [], ocupante: { militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula, servico, motorista: false, cnh: [], acumulo: false, alocacoes },
 });
 const vaga = (inicio: number, fim: number, opcoes = [{ escalaId: 'e-ord', escala: 'Ordinário', inicio: '20:00', fim: '08:00' }]): TrechoNoEfetivo => ({ inicio, fim, ocupante: null, opcoes });
-const guarnicao = (g: Partial<GuarnicaoNoEfetivo> & Pick<GuarnicaoNoEfetivo, 'guarnicaoId' | 'nome'>): GuarnicaoNoEfetivo => ({
+const guarnicao = (g: Partial<GuarnicaoNoEfetivo> & Pick<GuarnicaoNoEfetivo, 'modeloId' | 'nome'>): GuarnicaoNoEfetivo => ({
   viatura: null, ordem: null, ativada: true, horarios: [{ inicio: '08:00', fim: '20:00' }], faltas: [], funcoes: [], alocados: 0, ...g,
 });
 const EFETIVO: EfetivoDoDia = {
@@ -25,7 +25,7 @@ const EFETIVO: EfetivoDoDia = {
   meta: { origem: 'padrao', total: 2, ativadas: 1 },
   guarnicoes: [
     guarnicao({
-      guarnicaoId: 'g2', nome: 'ACO', ordem: 1, ativada: false, horarios: [{ inicio: '08:00', fim: '08:00' }],
+      modeloId: 'g2', nome: 'ACO', ordem: 1, ativada: false, horarios: [{ inicio: '08:00', fim: '08:00' }],
       faltas: [{ funcao: 'Motorista', faltam: 1, inicio: '20:00', fim: '08:00' }],
       funcoes: [{
         funcaoId: 'f-Motorista', funcao: 'Motorista', minimo: 2, cnhExigida: 'D',
@@ -37,10 +37,10 @@ const EFETIVO: EfetivoDoDia = {
       alocados: 3,
     }),
     guarnicao({
-      guarnicaoId: 'g3', nome: 'Resgate', ordem: 2, viatura: 'ABS-12',
+      modeloId: 'g3', nome: 'Resgate', ordem: 2, viatura: 'ABS-12',
     }),
-    guarnicao({ guarnicaoId: 'g1', nome: 'ABT' }),
-    guarnicao({ guarnicaoId: 'g9', nome: 'Antigo', ativada: false, horarios: [] }),
+    guarnicao({ modeloId: 'g1', nome: 'ABT' }),
+    guarnicao({ modeloId: 'g9', nome: 'Antigo', ativada: false, horarios: [] }),
   ],
   desativadas: [],
   cotas: [{ servicoId: 's-jes', servico: 'JES', cor: '#6E56A8', quantidade: 40, usadas: 2 }],
@@ -70,7 +70,7 @@ afterEach(() => window.localStorage.clear());
 describe('efetivo por dia: as guarnições fora da cota', () => {
   const COM_FORA = (fora: string[]): EfetivoDoDia => ({
     ...EFETIVO,
-    guarnicoes: EFETIVO.guarnicoes.map((g) => (fora.includes(g.guarnicaoId) ? { ...g, foraDaCota: true as const } : g)),
+    guarnicoes: EFETIVO.guarnicoes.map((g) => (fora.includes(g.modeloId) ? { ...g, foraDaCota: true as const } : g)),
   });
 
   it('a guarnição fora da cota não aparece; as outras ficam', async () => {
@@ -109,7 +109,7 @@ describe('efetivo por dia: as guarnições fora da cota', () => {
 
   it('subir e descer pulam a guarnição escondida: o ACO desce trocando com a ABT que se vê, e a Resgate escondida segue na lista; quem não tem vizinha visível não ganha seta', async () => {
     const PUT_DA_META = `PUT /api/unidades/u-1sb/meta-do-dia/${DIA}`;
-    const efetivo: EfetivoDoDia = { ...EFETIVO, guarnicoes: EFETIVO.guarnicoes.map((g) => (g.guarnicaoId === 'g1' ? { ...g, ordem: 3 } : g.guarnicaoId === 'g3' ? { ...g, foraDaCota: true as const } : g)) };
+    const efetivo: EfetivoDoDia = { ...EFETIVO, guarnicoes: EFETIVO.guarnicoes.map((g) => (g.modeloId === 'g1' ? { ...g, ordem: 3 } : g.modeloId === 'g3' ? { ...g, foraDaCota: true as const } : g)) };
     const f = api(efetivo, EU_EXEMPLO, { [PUT_DA_META]: { status: 200, corpo: META_DO_DIA } });
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await screen.findByRole('heading', { name: 'ACO' });
@@ -286,7 +286,7 @@ describe('efetivo por dia: a linha do tempo', () => {
   });
 
   it('o trecho de um serviço que não é o Pronto traz o nome dele, em largura nenhuma escondido (6.281)', async () => {
-    api({ ...EFETIVO, guarnicoes: [guarnicao({ guarnicaoId: 'g7', nome: 'Bioma', ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[ocupado('CHARLIE', 480, 1200, undefined, JES)]] }] })] });
+    api({ ...EFETIVO, guarnicoes: [guarnicao({ modeloId: 'g7', nome: 'Bioma', ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[ocupado('CHARLIE', 480, 1200, undefined, JES)]] }] })] });
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const charlie = (await screen.findByRole('group', { name: 'SD CHARLIE, Auxiliar da Bioma, matrícula 100001-1' })).querySelector('[data-placa]') as HTMLElement;
     expect(within(charlie).getByText('JES').closest('[data-linha]')).not.toHaveClass('hidden');
@@ -370,7 +370,7 @@ describe('efetivo por dia: a linha do tempo', () => {
   it('a vaga do dia todo se chama "0h às 24h"', async () => {
     api({
       ...EFETIVO,
-      guarnicoes: [guarnicao({ guarnicaoId: 'g7', nome: 'Bioma', ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[vaga(0, 1440, [])]] }] })],
+      guarnicoes: [guarnicao({ modeloId: 'g7', nome: 'Bioma', ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[vaga(0, 1440, [])]] }] })],
     });
     abrir(`/efetivo-por-dia?data=${DIA}`);
     expect(await screen.findByRole('button', { name: 'Auxiliar: vaga 0h às 24h' })).toBeInTheDocument();
@@ -387,7 +387,7 @@ describe('efetivo por dia: a linha do tempo', () => {
 // 6.90: a placa do trecho com a matrícula embaixo do nome, o nome inteiro e a dica "serviço · horário"
 describe('efetivo por dia: a placa do trecho (6.90)', () => {
   const comTrechos = (linhas: TrechoNoEfetivo[][], nome = 'Bioma') =>
-    api({ ...EFETIVO, guarnicoes: [guarnicao({ guarnicaoId: 'g7', nome, ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas }] })] });
+    api({ ...EFETIVO, guarnicoes: [guarnicao({ modeloId: 'g7', nome, ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas }] })] });
   const placaDe = async (nome: string) => (await screen.findByRole('group', { name: new RegExp(`^SD ${nome},`) })).querySelector('[data-placa]') as HTMLElement;
   const noite = (nome: string, extra: Partial<NonNullable<TrechoNoEfetivo['ocupante']>> = {}): TrechoNoEfetivo => {
     const t = ocupado(nome, 1200, 1920, [{ alocacaoId: `a-${nome}`, escalaId: 'e1', acumuloId: null, inicio: '20:00', fim: '08:00', acumulaCom: [] }], JES);
@@ -525,7 +525,7 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
 
 describe('efetivo por dia: janela do dia (unidade)', () => {
   const g = (horarios: { inicio: string; fim: string }[], linhas: TrechoNoEfetivo[][] = []): GuarnicaoNoEfetivo =>
-    guarnicao({ guarnicaoId: 'x', nome: 'X', horarios, funcoes: linhas.length ? [{ funcaoId: 'f', funcao: 'F', minimo: 1, cnhExigida: null, linhas }] : [] });
+    guarnicao({ modeloId: 'x', nome: 'X', horarios, funcoes: linhas.length ? [{ funcaoId: 'f', funcao: 'F', minimo: 1, cnhExigida: null, linhas }] : [] });
 
   it('a janela vai do menor início ao maior fim dos horários e dos trechos', () => {
     expect(janelaDoDia([g([{ inicio: '08:00', fim: '20:00' }]), g([{ inicio: '20:00', fim: '08:00' }], [[vaga(1200, 1920)]])])).toEqual({ inicio: 480, fim: 1920 });
@@ -587,7 +587,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
   const DESFAZER = `POST /api/unidades/u-1sb/meta-do-dia/${DIA}/desfazer-desativacao`;
   const VOLTAR = `DELETE /api/unidades/u-1sb/meta-do-dia/${DIA}`;
   const MODELOS_DO_MES = [...MODELOS, { id: 'g3', nome: 'Resgate', viatura: null, prioridade: null, ativa: true, minimo: 1, maximo: 1, aPartirDe: null }];
-  const O_QUE_TIROU = { guarnicaoId: 'g3', metaAntes: { origem: 'padrao' as const, guarnicoes: ['g2', 'g3'] }, alocacoes: [], acumulos: [] };
+  const O_QUE_TIROU = { modeloId: 'g3', metaAntes: { origem: 'padrao' as const, guarnicoes: ['g2', 'g3'] }, alocacoes: [], acumulos: [] };
   const rotas = {
     [PUT]: { status: 200, corpo: META_DO_DIA },
     [DESATIVAR]: { status: 200, corpo: { efetivo: EFETIVO, desfazer: O_QUE_TIROU } },
@@ -622,7 +622,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
     const f = api(EFETIVO, EU_EXEMPLO, rotas);
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await userEvent.click(within(await screen.findByRole('region', { name: 'Resgate' })).getByRole('button', { name: 'Desativar guarnição' }));
-    await waitFor(() => expect(corpoEnviado(f, DESATIVAR)).toEqual({ guarnicaoId: 'g3' }));
+    await waitFor(() => expect(corpoEnviado(f, DESATIVAR)).toEqual({ modeloId: 'g3' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     const aviso = await screen.findByRole('status');
     expect(within(aviso).getByText('Resgate desativada.')).toBeInTheDocument();
@@ -654,7 +654,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
     expect(chamadasA(f, DESATIVAR)).toBe(0);
     await userEvent.click(within(screen.getByRole('region', { name: 'ACO' })).getByRole('button', { name: 'Desativar guarnição' }));
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Desativar' }));
-    await waitFor(() => expect(corpoEnviado(f, DESATIVAR)).toEqual({ guarnicaoId: 'g2' }));
+    await waitFor(() => expect(corpoEnviado(f, DESATIVAR)).toEqual({ modeloId: 'g2' }));
   });
 
   it('"Desfazer" manda de volta o que a desativação devolveu; com 409, a frase aparece no aviso', async () => {
@@ -733,7 +733,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
   });
 
   it('"Desativadas hoje": cada uma tem "Reativar", que grava a meta do dia com ela no fim (Review Focus 3)', async () => {
-    const f = api({ ...EFETIVO, meta: { origem: 'dia', total: 2, ativadas: 1 }, desativadas: [{ guarnicaoId: 'g1', nome: 'ABT', viatura: 'ABT-01' }] }, EU_EXEMPLO, rotas);
+    const f = api({ ...EFETIVO, meta: { origem: 'dia', total: 2, ativadas: 1 }, desativadas: [{ modeloId: 'g1', nome: 'ABT', viatura: 'ABT-01' }] }, EU_EXEMPLO, rotas);
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const grupo = await screen.findByRole('region', { name: 'Desativadas hoje' });
     expect(within(grupo).getByText('ABT')).toBeInTheDocument();
@@ -871,7 +871,7 @@ describe('efetivo por dia: escalar e remover', () => {
   const ESCALA_VAZIA = (escalaId: string) => ({ escalaId, nome: 'Ordinário', mes: '2026-12', dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 } });
   const comVaga = (opcoes: TrechoNoEfetivo['opcoes']): EfetivoDoDia => ({
     ...EFETIVO,
-    guarnicoes: [guarnicao({ guarnicaoId: 'g7', nome: 'Resgate', ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[vaga(480, 960, opcoes)]] }] })],
+    guarnicoes: [guarnicao({ modeloId: 'g7', nome: 'Resgate', ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[vaga(480, 960, opcoes)]] }] })],
   });
   const chamadaDosCandidatos = (f: ReturnType<typeof simularApi>) => {
     const u = f.mock.calls.map(([e]) => new URL(String(e), 'http://x')).find((x) => x.pathname.endsWith('/candidatos'))!;
@@ -889,9 +889,9 @@ describe('efetivo por dia: escalar e remover', () => {
     await userEvent.click(await within(dialogo).findByRole('button', { name: /ZULU/ }));
     expect(chamadaDosCandidatos(f)).toEqual([
       '/api/escalas/e-ord/mes/2026-12/candidatos',
-      { unidade: 'u-1sb', data: DIA, inicio: '20:00', fim: '08:00', guarnicaoId: 'g2', funcaoId: 'f-Motorista' },
+      { unidade: 'u-1sb', data: DIA, inicio: '20:00', fim: '08:00', modeloId: 'g2', funcaoId: 'f-Motorista' },
     ]);
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-ord/alocacoes')).toEqual({ militarId: 'm-zulu', data: DIA, turnoId: 't-b', guarnicaoId: 'g2', funcaoId: 'f-Motorista' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-ord/alocacoes')).toEqual({ militarId: 'm-zulu', data: DIA, turnoId: 't-b', modeloId: 'g2', funcaoId: 'f-Motorista' }));
     await waitFor(() => expect(chamadasA(f, ROTA)).toBe(2));
   });
 
@@ -908,7 +908,7 @@ describe('efetivo por dia: escalar e remover', () => {
     await screen.findByRole('dialog', { name: 'Escolher militar' });
     await waitFor(() => expect(chamadaDosCandidatos(f)).toEqual([
       '/api/escalas/e-pe/mes/2026-12/candidatos',
-      { unidade: 'u-1sb', data: DIA, inicio: '08:00', fim: '16:00', guarnicaoId: 'g7', funcaoId: 'f-aux' },
+      { unidade: 'u-1sb', data: DIA, inicio: '08:00', fim: '16:00', modeloId: 'g7', funcaoId: 'f-aux' },
     ]));
   });
 
@@ -942,7 +942,7 @@ describe('efetivo por dia: escalar e remover', () => {
   it('no trecho de acúmulo, "Tirar acúmulo" tira só o acúmulo', async () => {
     const acumulo: TrechoNoEfetivo = { ...ocupado('ECHO', 480, 1200, [{ alocacaoId: 'a-9', escalaId: 'e1', acumuloId: 'ac-1', inicio: '08:00', fim: '20:00', acumulaCom: ['Motorista ABT'] }]) };
     acumulo.ocupante!.acumulo = true;
-    const f = api({ ...EFETIVO, guarnicoes: [guarnicao({ guarnicaoId: 'g7', nome: 'Resgate', funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[acumulo]] }] })] }, EU_EXEMPLO, {
+    const f = api({ ...EFETIVO, guarnicoes: [guarnicao({ modeloId: 'g7', nome: 'Resgate', funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[acumulo]] }] })] }, EU_EXEMPLO, {
       'DELETE /api/acumulos/ac-1': { status: 200, corpo: ESCALA_VAZIA('e-ord') },
     });
     abrir(`/efetivo-por-dia?data=${DIA}`);
@@ -961,7 +961,7 @@ describe('efetivo por dia: sem escala e o que vem de ontem (6.106)', () => {
   const vemDeOntem = ocupado('NOITE', 0, 420, [{ alocacaoId: 'a-noite', escalaId: 'e1', acumuloId: null, inicio: '00:00', fim: '07:00', acumulaCom: [], vemDoDia: ONTEM }]);
   const COM: EfetivoDoDia = {
     ...EFETIVO,
-    guarnicoes: [guarnicao({ guarnicaoId: 'g3', nome: 'Resgate', ordem: 1, funcoes: [{ funcaoId: 'f-Motorista', funcao: 'Motorista', minimo: 1, cnhExigida: null, linhas: [[vemDeOntem]] }] })],
+    guarnicoes: [guarnicao({ modeloId: 'g3', nome: 'Resgate', ordem: 1, funcoes: [{ funcaoId: 'f-Motorista', funcao: 'Motorista', minimo: 1, cnhExigida: null, linhas: [[vemDeOntem]] }] })],
     semEscala: [
       { servico: { id: 's-exp', nome: 'Expediente', cor: '#8A94A1' }, inicio: '08:00', fim: '16:00', militares: [{ alocacaoId: 'x-1', militarId: 'm-1', posto: 'SD', nomeGuerra: 'ARAUJO', lotacao: 'DA / 2º GB', motorista: false, cnh: [] }] },
     ],

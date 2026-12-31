@@ -9,7 +9,7 @@ import { Button } from '@/componentes/ui/button';
 import { listaComE } from '@/lib/escala';
 import { cn } from '@/lib/utils';
 
-const chave = (v: { guarnicaoId: string; funcaoId: string; vaga: number }) => `${v.guarnicaoId}|${v.funcaoId}|${v.vaga}`;
+const chave = (v: { modeloId: string; funcaoId: string; vaga: number }) => `${v.modeloId}|${v.funcaoId}|${v.vaga}`;
 /** As vagas numeradas, na ordem, como chaves. */
 const ordemDaTela = (vagas: VagaNaTela[]): string[] => vagas.filter((v) => v.posicao !== null).sort((a, b) => a.posicao! - b.posicao!).map(chave);
 
@@ -51,7 +51,7 @@ export function OrdemDeEscalacao({ escalaId, unidadeId, mes, dados, soLeitura = 
     setAviso(null);
     const itens = ativa.map((k): VagaDaOrdem => {
       const v = porChave.get(k)!;
-      return { guarnicaoId: v.guarnicaoId, funcaoId: v.funcaoId, vaga: v.vaga };
+      return { modeloId: v.modeloId, funcaoId: v.funcaoId, vaga: v.vaga };
     });
     try {
       await gravarOrdemDeEscalacao(queryClient, escalaId, unidadeId, mes, itens);
@@ -66,17 +66,17 @@ export function OrdemDeEscalacao({ escalaId, unidadeId, mes, dados, soLeitura = 
   // guarnições na ordem de exibição, cada uma com as vagas dela
   const guarnicoes: { id: string; nome: string; vagas: VagaNaTela[] }[] = [];
   for (const v of dados.vagas) {
-    const g = guarnicoes.find((x) => x.id === v.guarnicaoId);
+    const g = guarnicoes.find((x) => x.id === v.modeloId);
     if (g) g.vagas.push(v);
-    else guarnicoes.push({ id: v.guarnicaoId, nome: v.guarnicao, vagas: [v] });
+    else guarnicoes.push({ id: v.modeloId, nome: v.guarnicao, vagas: [v] });
   }
-  const vagasDaFuncao = (v: VagaNaTela) => dados.vagas.filter((x) => x.guarnicaoId === v.guarnicaoId && x.funcaoId === v.funcaoId).length;
+  const vagasDaFuncao = (v: VagaNaTela) => dados.vagas.filter((x) => x.modeloId === v.modeloId && x.funcaoId === v.funcaoId).length;
   const rotuloCurto = (v: VagaNaTela) => (vagasDaFuncao(v) > 1 ? `${v.funcao} ${v.vaga}` : v.funcao);
 
   // o que falta, por guarnição: "Combatente 2 e Combatente 3 da ABT"
   const fora = dados.vagas.filter((v) => !ativa.includes(chave(v)));
   const falta = guarnicoes.flatMap((g) => {
-    const delas = fora.filter((v) => v.guarnicaoId === g.id);
+    const delas = fora.filter((v) => v.modeloId === g.id);
     return delas.length ? [`${listaComE(delas.map(rotuloCurto))} da ${g.nome}`] : [];
   });
   const rodape =

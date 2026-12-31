@@ -19,7 +19,7 @@ type Escolha = LinhaDoPadrao;
 const SEM: Escolha = { g: '', f: '', acumulos: [], r: '' };
 const completos = (a: Escolha) => a.acumulos.filter((x) => x.g && x.f);
 const igual = (a: Escolha, b: Escolha) => a.g === b.g && a.f === b.f && (a.r ?? '') === (b.r ?? '') && JSON.stringify(completos(a)) === JSON.stringify(completos(b));
-const doPadrao = (p: Militar['padrao']): Escolha => (p ? { g: p.guarnicaoId, f: p.funcaoId, acumulos: p.acumulos.map((a) => ({ g: a.guarnicaoId, f: a.funcaoId })), r: p.reservaId ?? '' } : SEM);
+const doPadrao = (p: Militar['padrao']): Escolha => (p ? { g: p.modeloId, f: p.funcaoId, acumulos: p.acumulos.map((a) => ({ g: a.modeloId, f: a.funcaoId })), r: p.reservaId ?? '' } : SEM);
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const COLUNAS = 'grid grid-cols-2 items-start gap-x-3 gap-y-1.5 md:grid-cols-[minmax(11.875rem,1.1fr)_minmax(12.5rem,1.15fr)_minmax(11.25rem,1fr)_2.75rem] lg:grid-cols-[minmax(10rem,1.1fr)_minmax(11rem,1.1fr)_minmax(9.5rem,1fr)_minmax(9.5rem,1fr)_2.75rem]';
 const BOTAO_DO_ACUMULO = 'inline-flex size-11 shrink-0 items-center justify-center rounded-controle border border-linha bg-superficie text-tinta hover:bg-passa disabled:pointer-events-none disabled:text-apagado disabled:opacity-50 max-md:col-start-2 max-md:row-start-1 max-md:justify-self-end md:col-start-4 md:row-start-1 md:size-9 lg:col-start-5';
@@ -63,7 +63,7 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
   const [escolhas, setEscolhas] = useState<Map<string, Escolha>>(() => new Map(inicial));
   const [saindo, setSaindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const guarnicaoDe = new Map(dados.guarnicoes.map((g) => [g.guarnicaoId, g]));
+  const guarnicaoDe = new Map(dados.guarnicoes.map((g) => [g.modeloId, g]));
   const escolha = (m: Militar) => escolhas.get(m.militarId) ?? SEM;
   const funcaoEscolhida = (m: Militar) => guarnicaoDe.get(escolha(m).g)?.funcoes.find((f) => f.funcaoId === escolha(m).f);
   const mudou = (m: Militar) => !igual(escolha(m), inicial.get(m.militarId) ?? SEM);
@@ -76,9 +76,9 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
   const [abertas, setAbertas] = useState<Set<string>>(() => new Set(dados.equipes.filter((e) => pendenciasDe(e.militares, (m) => inicial.get(m.militarId) ?? SEM, guarnicaoDe).length > 0).map((e) => e.equipeId)));
 
   /** Por que a função não serve a este militar: "pede CNH D", "cheia, 1 de 1" (os da mesma equipe com aquele padrão contra o máximo), ou nada. */
-  const motivoDaFuncao = (m: Militar, equipeId: string, guarnicaoId: string, f: PadroesDoMes['guarnicoes'][number]['funcoes'][number]): string | null => {
+  const motivoDaFuncao = (m: Militar, equipeId: string, modeloId: string, f: PadroesDoMes['guarnicoes'][number]['funcoes'][number]): string | null => {
     if (f.cnhExigida && !temACnh(m, f.cnhExigida)) return `pede CNH ${f.cnhExigida}`;
-    const doutros = dados.equipes.find((e) => e.equipeId === equipeId)!.militares.filter((o) => o.militarId !== m.militarId && escolha(o).g === guarnicaoId && escolha(o).f === f.funcaoId).length;
+    const doutros = dados.equipes.find((e) => e.equipeId === equipeId)!.militares.filter((o) => o.militarId !== m.militarId && escolha(o).g === modeloId && escolha(o).f === f.funcaoId).length;
     return f.maximo !== null && doutros >= f.maximo ? `cheia, ${doutros} de ${f.maximo}` : null;
   };
 
@@ -90,9 +90,9 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
 
 
   /** Por que o acúmulo não serve: "já é dele", "pede CNH D" ou "cheia, 1 de 1" (aqui contam os da equipe que a têm como principal ou acumulada). */
-  const motivoDoAcumulo = (m: Militar, equipeId: string, i: number, guarnicaoId: string, f: PadroesDoMes['guarnicoes'][number]['funcoes'][number]): string | null => {
+  const motivoDoAcumulo = (m: Militar, equipeId: string, i: number, modeloId: string, f: PadroesDoMes['guarnicoes'][number]['funcoes'][number]): string | null => {
     const e = escolha(m);
-    const mesma = (a: { g: string; f: string }) => a.g === guarnicaoId && a.f === f.funcaoId;
+    const mesma = (a: { g: string; f: string }) => a.g === modeloId && a.f === f.funcaoId;
     if (mesma(e) || e.acumulos.some((a, j) => j !== i && mesma(a))) return 'já é dele';
     if (!temACnh(m, f.cnhExigida)) return `pede CNH ${f.cnhExigida}`;
     const doutros = dados.equipes.find((x) => x.equipeId === equipeId)!.militares.filter((o) => o.militarId !== m.militarId && (mesma(escolha(o)) || escolha(o).acumulos.some(mesma))).length;
@@ -104,7 +104,7 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
     try {
       const padroes = militares.flatMap((m) => {
         const e = escolha(m);
-        return e.g && e.f ? [{ militarId: m.militarId, guarnicaoId: e.g, funcaoId: e.f, acumulos: completos(e).map((a) => ({ guarnicaoId: a.g, funcaoId: a.f })), reservaId: e.r || null }] : [];
+        return e.g && e.f ? [{ militarId: m.militarId, modeloId: e.g, funcaoId: e.f, acumulos: completos(e).map((a) => ({ modeloId: a.g, funcaoId: a.f })), reservaId: e.r || null }] : [];
       });
       await gravarFuncoesPadrao(queryClient, escalaId, unidadeId, mes, padroes);
       avisar({ texto: `Padrões de ${nomeDoMesNovo} salvos.` });
@@ -191,7 +191,7 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                             </div>
                             <Selecao aria-label={`Guarnição padrão de ${quem}`} value={c.g} onChange={(ev) => trocarPrincipal(m, ev.target.value, '')} className={cn(!c.g && 'text-apagado')}>
                               <option value="">Sem padrão</option>
-                              {dados.guarnicoes.map((x) => <option key={x.guarnicaoId} value={x.guarnicaoId}>{rotuloDaGuarnicao(x)}</option>)}
+                              {dados.guarnicoes.map((x) => <option key={x.modeloId} value={x.modeloId}>{rotuloDaGuarnicao(x)}</option>)}
                             </Selecao>
                             <div className="grid min-w-0 gap-1">
                               <Selecao aria-label={`Função padrão de ${quem}`} value={c.f} disabled={!g} onChange={(ev) => trocarPrincipal(m, c.g, ev.target.value)} className={cn(g && !c.f && 'text-apagado')}>
@@ -201,7 +201,7 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                                   <>
                                     <option value="">Escolha a função</option>
                                     {g.funcoes.map((x) => {
-                                      const motivo = x.funcaoId === c.f ? null : motivoDaFuncao(m, e.equipeId, g.guarnicaoId, x);
+                                      const motivo = x.funcaoId === c.f ? null : motivoDaFuncao(m, e.equipeId, g.modeloId, x);
                                       return <option key={x.funcaoId} value={x.funcaoId} disabled={motivo !== null}>{x.funcao}{motivo ? ` (${motivo})` : ''}</option>;
                                     })}
                                   </>
@@ -238,13 +238,13 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                                 <span className="col-start-1 row-start-1 self-center text-apoio text-apagado md:self-start md:justify-self-end md:pt-2">Acumula</span>
                                 <Selecao aria-label={`Guarnição do acúmulo ${i + 1} de ${quem}`} value={a.g} onChange={(ev) => trocarAcumulo(m, i, { g: ev.target.value, f: '' })} className={cn(!a.g && 'text-apagado')}>
                                   <option value="">Escolha</option>
-                                  {dados.guarnicoes.filter((x) => x.funcoes.length > 0).map((x) => <option key={x.guarnicaoId} value={x.guarnicaoId}>{rotuloDaGuarnicao(x)}</option>)}
+                                  {dados.guarnicoes.filter((x) => x.funcoes.length > 0).map((x) => <option key={x.modeloId} value={x.modeloId}>{rotuloDaGuarnicao(x)}</option>)}
                                 </Selecao>
                                 <div className="grid min-w-0 gap-1">
                                   <Selecao aria-label={`Função do acúmulo ${i + 1} de ${quem}`} value={a.f} disabled={!ga} onChange={(ev) => trocarAcumulo(m, i, { g: a.g, f: ev.target.value })} className={cn(!a.f && 'text-apagado')}>
                                     <option value="">{ga ? 'Escolha a função' : 'Sem função'}</option>
                                     {ga && ga.funcoes.map((x) => {
-                                      const motivo = x.funcaoId === a.f ? null : motivoDoAcumulo(m, e.equipeId, i, ga.guarnicaoId, x);
+                                      const motivo = x.funcaoId === a.f ? null : motivoDoAcumulo(m, e.equipeId, i, ga.modeloId, x);
                                       return <option key={x.funcaoId} value={x.funcaoId} disabled={motivo !== null}>{x.funcao}{motivo ? ` (${motivo})` : ''}</option>;
                                     })}
                                   </Selecao>
@@ -300,7 +300,7 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
 function VagasDaEquipe({ equipe, vagas }: { equipe: string; vagas: VagaDescoberta[] }) {
   const id = useId();
   const [aberta, setAberta] = useState<string | null>(null);
-  const chave = (v: VagaDescoberta) => `${v.guarnicaoId}|${v.funcaoId}`;
+  const chave = (v: VagaDescoberta) => `${v.modeloId}|${v.funcaoId}`;
   const vaga = vagas.find((v) => chave(v) === aberta);
   return (
     <div role="group" aria-label={`Vagas descobertas da ${equipe}`} className="border-b border-linha px-3 py-1.5 text-apoio md:px-3.5">

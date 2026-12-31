@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { haAlteracoesPendentes, registrarPendencia } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { aoMudarModo, emLaboratorio } from '@/laboratorio/modo';
-import { dependentesDoAcionamento, mundoDoItem, rotaDoItem, type AcaoDaFila, type ItemDaFila, type MundoDoItem } from '@/lib/fila-sem-sinal';
+import { comNomesNovos, dependentesDoAcionamento, mundoDoItem, rotaDoItem, type AcaoDaFila, type ItemDaFila, type MundoDoItem } from '@/lib/fila-sem-sinal';
 import { ErroApi, foiCancelado, pedir } from './cliente';
 import { CHAVE_DO_SERVICO, ehOcorrencia, guardarOcorrencia } from './ocorrencias-cache';
 
@@ -87,7 +87,7 @@ function ler(chave: string): ItemDaFila[] {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(chave) ?? '[]');
     // o que a API recusou há mais de 7 dias já teve tempo de ser visto: sai sozinho (o dado guardado não fica no aparelho para sempre)
-    return Array.isArray(v) ? (v as ItemDaFila[]).filter((i) => i && typeof i.chave === 'string' && i.acao && !(i.recusa && Date.now() - Date.parse(i.feitoEm) > PRAZO_DA_FILA_MS)) : [];
+    return Array.isArray(v) ? (v as ItemDaFila[]).filter((i) => i && typeof i.chave === 'string' && i.acao && !(i.recusa && Date.now() - Date.parse(i.feitoEm) > PRAZO_DA_FILA_MS)).map(comNomesNovos) : [];
   } catch {
     return [];
   }

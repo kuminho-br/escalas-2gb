@@ -21,8 +21,8 @@ const ocupado = (inicio: number, fim: number, nomeGuerra: string, extra: Partial
   inicio, fim, opcoes: [], ocupante: { militarId: `m-${nomeGuerra}`, posto: 'Sd', nomeGuerra, matricula: '100001-1', servico: SERVICO, motorista: false, cnh: [], acumulo: false, alocacoes: [aloc({ alocacaoId: `a-${nomeGuerra}` })], ...extra },
 });
 const funcao = (nome: string, linhas: TrechoNoEfetivo[][]) => ({ funcaoId: `f-${nome}`, funcao: nome, minimo: 1, cnhExigida: null, linhas });
-const guarnicao = (guarnicaoId: string, nome: string, funcoes: GuarnicaoNoEfetivo['funcoes'], ordem: number): GuarnicaoNoEfetivo => ({
-  guarnicaoId, nome, viatura: null, ordem, ativada: true, horarios: [{ inicio: '00:00', fim: '08:00' }], faltas: [], funcoes, alocados: 0,
+const guarnicao = (modeloId: string, nome: string, funcoes: GuarnicaoNoEfetivo['funcoes'], ordem: number): GuarnicaoNoEfetivo => ({
+  modeloId, nome, viatura: null, ordem, ativada: true, horarios: [{ inicio: '00:00', fim: '08:00' }], faltas: [], funcoes, alocados: 0,
 });
 const EFETIVO: EfetivoDoDia = {
   data: DIA, meta: { origem: 'dia', total: 2, ativadas: 2 }, desativadas: [], cotas: [], semEscala: [], semFuncao: [],

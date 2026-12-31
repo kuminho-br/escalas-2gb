@@ -8,7 +8,7 @@ type Guarnicoes = PadroesDoMes['guarnicoes'];
 /** O que está escolhido para um militar: a guarnição e a função principais (vazias são "sem padrão"), os acúmulos e a reserva (6.193; só vale nos dias de afastamento, e não entra nesta conta). */
 export type LinhaDoPadrao = { g: string; f: string; acumulos: { g: string; f: string }[]; r?: string };
 /** Uma função do mínimo sem gente: quantos faltam e quem da equipe pode cobrir. */
-export type VagaDescoberta = { guarnicaoId: string; funcaoId: string; funcao: string; guarnicao: string; rotulo: string; faltam: number; podem: string[] };
+export type VagaDescoberta = { modeloId: string; funcaoId: string; funcao: string; guarnicao: string; rotulo: string; faltam: number; podem: string[] };
 
 /** Serve à função que pede CNH: quem está no quadro de motoristas e tem a categoria (a hierarquia do CTB, fixa no código). */
 export const temACnh = (m: Militar, pede: string | null) => !pede || (m.motorista && cnhHabilitadas(m.cnh).includes(pede));
@@ -27,13 +27,13 @@ export function vagasDescobertas(equipe: Militar[], guarnicoes: Guarnicoes, linh
       const naVaga = (m: Militar) => {
         const l = linhas.get(m.militarId);
         if (!l?.g || !l.f) return false;
-        return (l.g === g.guarnicaoId && l.f === f.funcaoId) || l.acumulos.some((a) => a.g === g.guarnicaoId && a.f === f.funcaoId);
+        return (l.g === g.modeloId && l.f === f.funcaoId) || l.acumulos.some((a) => a.g === g.modeloId && a.f === f.funcaoId);
       };
       const ocupam = disponiveis.filter((m) => naVaga(m) && temACnh(m, f.cnhExigida)).length;
       const faltam = f.minimo - ocupam;
       if (faltam <= 0) return [];
       return [{
-        guarnicaoId: g.guarnicaoId, funcaoId: f.funcaoId, funcao: f.funcao, guarnicao: g.nome,
+        modeloId: g.modeloId, funcaoId: f.funcaoId, funcao: f.funcao, guarnicao: g.nome,
         rotulo: repetido(f.funcao) ? `${f.funcao} (${g.nome})` : f.funcao,
         faltam,
         podem: disponiveis.filter((m) => !naVaga(m) && temACnh(m, f.cnhExigida) && (linhas.get(m.militarId)?.acumulos.filter((a) => a.g && a.f).length ?? 0) < MAXIMO_DE_ACUMULOS).map((m) => `${m.posto} ${m.nomeGuerra}`),

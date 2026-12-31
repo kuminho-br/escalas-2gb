@@ -106,7 +106,7 @@ function EscalaDoMes() {
     if (o.acumuloId !== null) {
       // um acúmulo sai sozinho (o militar continua na vaga original)
       await tirarAcumulo(queryClient, o.acumuloId);
-      return { texto, desfazer: async () => void (await acumular(queryClient, o.alocacaoId, { guarnicaoId: daVaga!.guarnicaoId, funcaoId: daVaga!.funcaoId })) };
+      return { texto, desfazer: async () => void (await acumular(queryClient, o.alocacaoId, { modeloId: daVaga!.modeloId, funcaoId: daVaga!.funcaoId })) };
     }
     const { remocaoId } = await removerAlocacao(queryClient, o.alocacaoId);
     return { texto, desfazer: async () => void (await devolverRemocao(queryClient, remocaoId)) };
@@ -248,7 +248,7 @@ function EscalaDoMes() {
       {gerando && <GerarPreEscala escalaId={escalaId} unidadeId={eu.unidade.id} mes={mes} aoFechar={() => setGerando(false)} aoGravar={setGravadas} aoAbrirPadroes={() => { setGerando(false); setEditandoPadroes(true); }} />}
       {vaga && (
         <EscolherMilitar
-          key={`${vaga.data}|${vaga.inicio}|${vaga.guarnicaoId}|${vaga.funcaoId}`}
+          key={`${vaga.data}|${vaga.inicio}|${vaga.modeloId}|${vaga.funcaoId}`}
           escalaId={escalaId}
           unidadeId={eu.unidade.id}
           vaga={vaga}

@@ -15,7 +15,7 @@ const ESCALA: EscalaDoMes = {
     data: `${MES}-02`, diaDaSemana: 3, feriado: null, obrigatoriasVazias: 1, metasAbaixo: [],
     faixas: [{
       inicio: '08:00', fim: '20:00', noturna: false, turnos: [{ turnoId: 't-jes', servicoId: 's2', servico: 'JES', cor: '#6E56A8', letra: 'A' }],
-      guarnicoes: [{ guarnicaoId: 'g-abt', nome: 'ABT', viatura: null, prioridade: 1, completa: false, faltam: ['Falta 1 Combatente'], funcoes: [{ funcaoId: 'f-comb', funcao: 'Combatente', minimo: 1, maximo: 1, cnhExigida: null, ocupantes: [] }] }],
+      guarnicoes: [{ modeloId: 'g-abt', nome: 'ABT', viatura: null, prioridade: 1, completa: false, faltam: ['Falta 1 Combatente'], funcoes: [{ funcaoId: 'f-comb', funcao: 'Combatente', minimo: 1, maximo: 1, cnhExigida: null, ocupantes: [] }] }],
       semPosto: [], removidos: [],
     }],
   }],
@@ -215,14 +215,14 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
     const { f, dialogo } = await abrirVaga(COM_CHAVE, { 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: ESCALA } });
     await userEvent.click(await within(dialogo).findByRole('checkbox', { name: CHAVE }));
     await userEvent.click(within(dialogo).getByRole('button', { name: /DANTAS/ }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-dantas', data: `${MES}-02`, turnoId: 't-jes', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-dantas', data: `${MES}-02`, turnoId: 't-jes', modeloId: 'g-abt', funcaoId: 'f-comb' }));
   });
 
   it('"Acumular mesmo assim" acumula quem já está na faixa e não marcou o horário', async () => {
     const { f, dialogo } = await abrirVaga(COM_CHAVE, { 'POST /api/alocacoes/a-naomarcou/acumulos': { status: 201, corpo: ESCALA } });
     await userEvent.click(await within(dialogo).findByRole('checkbox', { name: CHAVE }));
     await userEvent.click(grupo(dialogo, 'Acumulando').getByRole('button', { name: /ROXO/ }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-naomarcou/acumulos')).toEqual({ guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-naomarcou/acumulos')).toEqual({ modeloId: 'g-abt', funcaoId: 'f-comb' }));
   });
 
   it('o rodapé "Ficaram de fora" segue como antes, e não conta mais quem só não marcou o horário', async () => {
@@ -280,7 +280,7 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
       expect(contagens(dialogo)).toEqual(['Da unidade (2)', 'Externos (1)', 'Acumulando (0)', 'Em choque (0)']);
       // de volta à aba da unidade (a das contagens acima trocou para a dos externos)
       await userEvent.click(grupo(dialogo, 'Da unidade').getByRole('button', { name: /PRONTINHO/ }));
-      await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-pr', data: `${MES}-02`, turnoId: 't-jes', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+      await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-pr', data: `${MES}-02`, turnoId: 't-jes', modeloId: 'g-abt', funcaoId: 'f-comb' }));
     });
 
     it('trocando para o Pronto no seletor o botão volta a dizer "Escolher" e escala no Pronto, sem aviso', async () => {

@@ -280,7 +280,7 @@ describe('Salvar que mostra o estado', () => {
     it('salvar a matriz num mês novo não pergunta ao trocar de escala', async () => {
       const salva = escala({
         faixas: [DIA],
-        vinculos: [{ vigencia: '2099-01', itens: [{ guarnicaoId: 'g1', guarnicao: 'ABT', inicio: '08:00', fim: '20:00', ativaNoMes: true }] }],
+        vinculos: [{ vigencia: '2099-01', itens: [{ modeloId: 'g1', guarnicao: 'ABT', inicio: '08:00', fim: '20:00', ativaNoMes: true }] }],
       });
       const r = rotas(escala({ faixas: [DIA] }));
       const f = simularApi(r);
@@ -290,7 +290,7 @@ describe('Salvar que mostra o estado', () => {
       fireEvent.change(screen.getByLabelText('Vale a partir de'), { target: { value: '2099-01' } });
       r['GET /api/escalas/e1'] = { status: 200, corpo: salva };
       await userEvent.click(screen.getByRole('button', { name: 'Salvar a partir de janeiro de 2099' }));
-      await waitFor(() => expect(corpoEnviado(f, 'PUT /api/escalas/e1/vinculos/2099-01')).toEqual({ itens: [{ guarnicaoId: 'g1', inicio: '08:00', fim: '20:00' }] }));
+      await waitFor(() => expect(corpoEnviado(f, 'PUT /api/escalas/e1/vinculos/2099-01')).toEqual({ itens: [{ modeloId: 'g1', inicio: '08:00', fim: '20:00' }] }));
       await irParaNova();
       await waitFor(() => expect(screen.getByLabelText('Título no documento')).toHaveValue('ESCALA NOVA'));
       expect(confirmar).not.toHaveBeenCalled();

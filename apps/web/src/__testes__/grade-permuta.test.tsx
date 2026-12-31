@@ -55,7 +55,7 @@ describe('o Efetivo do dia com permuta', () => {
   const EFETIVO = (permutaDe: { posto: string; nomeGuerra: string } | null): EfetivoDoDia => ({
     data: '2026-12-03', meta: { origem: 'padrao', total: 1, ativadas: 1 }, desativadas: [], cotas: [], semEscala: [], semFuncao: [],
     guarnicoes: [{
-      guarnicaoId: 'g-abt', nome: 'ABT', viatura: null, ordem: 1, ativada: true, horarios: [{ inicio: '08:00', fim: '20:00' }], faltas: [], alocados: 1,
+      modeloId: 'g-abt', nome: 'ABT', viatura: null, ordem: 1, ativada: true, horarios: [{ inicio: '08:00', fim: '20:00' }], faltas: [], alocados: 1,
       funcoes: [{
         funcaoId: 'f-mot', funcao: 'Motorista', minimo: 1, cnhExigida: null,
         linhas: [[{ inicio: 480, fim: 1200, opcoes: [], ocupante: { militarId: 'm-novo', posto: 'SD', nomeGuerra: 'MOURA', matricula: '100002-2', servico: PRONTO, motorista: false, cnh: [], permutaDe, acumulo: false, alocacoes: [{ alocacaoId: 'a-1', escalaId: 'e1', acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }] } }]],

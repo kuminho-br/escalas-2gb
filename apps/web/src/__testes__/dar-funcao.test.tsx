@@ -10,10 +10,10 @@ import { chamadasA, corpoEnviado, simularApi } from './apoio';
 // 6.76, Task 3: o núcleo do "dar função arrastando" (pegar, acender, soltar, trocar, Desfazer). Dados fictícios.
 const FAIXA = { escalaId: 'e1', data: '2026-12-03', inicio: '07:00', fim: '19:00' };
 const MOVER = 'POST /api/alocacoes/movimentos';
-const L_CHEFE: LugarNoTurno = { guarnicaoId: 'g-abt', funcaoId: 'f-chefe', lugar: 'Chefe da ABT', cnhExigida: null };
-const L_MOTORISTA: LugarNoTurno = { guarnicaoId: 'g-abt', funcaoId: 'f-mot', lugar: 'Motorista da ABT', cnhExigida: 'C' };
-const L_APH: LugarNoTurno = { guarnicaoId: 'g-aph', funcaoId: 'f-mot', lugar: 'Motorista da APH', cnhExigida: 'B' };
-const L_NOITE: LugarNoTurno = { guarnicaoId: 'g-abt', funcaoId: 'f-aux', lugar: 'Auxiliar da ABT', cnhExigida: null };
+const L_CHEFE: LugarNoTurno = { modeloId: 'g-abt', funcaoId: 'f-chefe', lugar: 'Chefe da ABT', cnhExigida: null };
+const L_MOTORISTA: LugarNoTurno = { modeloId: 'g-abt', funcaoId: 'f-mot', lugar: 'Motorista da ABT', cnhExigida: 'C' };
+const L_APH: LugarNoTurno = { modeloId: 'g-aph', funcaoId: 'f-mot', lugar: 'Motorista da APH', cnhExigida: 'B' };
+const L_NOITE: LugarNoTurno = { modeloId: 'g-abt', funcaoId: 'f-aux', lugar: 'Auxiliar da ABT', cnhExigida: null };
 const pegavel = (alocacaoId: string, nome: string, extra: Partial<Pegavel> = {}): Pegavel => ({ alocacaoId, nome, ...FAIXA, motorista: true, cnh: ['C'], de: null, ...extra });
 const MACEDO = pegavel('a-macedo', 'SD MACEDO');
 const LIMA = pegavel('a-lima', 'CB LIMA', { cnh: ['B'], de: L_APH });
@@ -72,11 +72,11 @@ describe('pegar e soltar', () => {
     expect(within(vaga('Escolher militar para Motorista da ABT') as HTMLElement).getByText('Soltar aqui')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Escolher militar para Motorista da ABT' }));
     await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
-    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-macedo', de: null, para: { guarnicaoId: 'g-abt', funcaoId: 'f-mot' } }] });
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-macedo', de: null, para: { modeloId: 'g-abt', funcaoId: 'f-mot' } }] });
     expect(await screen.findByText('SD MACEDO foi para Motorista da ABT.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
     await waitFor(() => expect(chamadasA(f, MOVER)).toBe(2));
-    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-macedo', de: { guarnicaoId: 'g-abt', funcaoId: 'f-mot' }, para: null }] });
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-macedo', de: { modeloId: 'g-abt', funcaoId: 'f-mot' }, para: null }] });
   });
 
   it('a vaga onde não cabe fica apagada com o motivo e não aceita: o clique não solta nem abre o "Escolher militar"', async () => {
@@ -108,7 +108,7 @@ describe('pegar e soltar', () => {
     expect(screen.getByText('Solte aqui para tirar a função. Ele continua no turno.')).toBeInTheDocument();
     await userEvent.click(screen.getByText('placa MACEDO'));
     await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
-    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-ramalho', de: { guarnicaoId: 'g-abt', funcaoId: 'f-chefe' }, para: null }] });
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-ramalho', de: { modeloId: 'g-abt', funcaoId: 'f-chefe' }, para: null }] });
     expect(await screen.findByText('2º SGT RAMALHO saiu de Chefe da ABT e continua no turno, sem função.')).toBeInTheDocument();
   });
 
@@ -161,8 +161,8 @@ describe('a troca', () => {
     await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
     expect(corpoEnviado(f, MOVER)).toEqual({
       movimentos: [
-        { alocacaoId: 'a-ramalho', de: { guarnicaoId: 'g-abt', funcaoId: 'f-chefe' }, para: { guarnicaoId: 'g-aph', funcaoId: 'f-mot' } },
-        { alocacaoId: 'a-lima', de: { guarnicaoId: 'g-aph', funcaoId: 'f-mot' }, para: { guarnicaoId: 'g-abt', funcaoId: 'f-chefe' } },
+        { alocacaoId: 'a-ramalho', de: { modeloId: 'g-abt', funcaoId: 'f-chefe' }, para: { modeloId: 'g-aph', funcaoId: 'f-mot' } },
+        { alocacaoId: 'a-lima', de: { modeloId: 'g-aph', funcaoId: 'f-mot' }, para: { modeloId: 'g-abt', funcaoId: 'f-chefe' } },
       ],
     });
     expect(await screen.findByText('2º SGT RAMALHO e CB LIMA trocaram de lugar.')).toBeInTheDocument();
@@ -185,7 +185,7 @@ describe('a troca', () => {
   it('quando o outro não cabe na origem, fica sem função e a pergunta diz o motivo, em minúsculas', async () => {
     montar();
     // o Lima (CNH B) vem da APH e vai para o motorista... o Ramalho (CNH C) volta para a APH e cabe; o caso sem lugar é o do Ramalho indo para a APH com origem que o Lima não ocupa
-    const D: LugarNoTurno = { guarnicaoId: 'g-x', funcaoId: 'f-x', lugar: 'Motorista da ABR', cnhExigida: 'D' };
+    const D: LugarNoTurno = { modeloId: 'g-x', funcaoId: 'f-x', lugar: 'Motorista da ABR', cnhExigida: 'D' };
     cleanup();
     function Tela2() {
       const forte = pegavel('a-forte', 'SGT FORTE', { cnh: ['D'], de: D });
@@ -271,7 +271,7 @@ describe('arrastar (Pointer Events)', () => {
     expect(screen.queryByRole('status')).toBeNull();
     largar(30, 30);
     await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
-    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-macedo', de: null, para: { guarnicaoId: 'g-abt', funcaoId: 'f-mot' } }] });
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-macedo', de: null, para: { modeloId: 'g-abt', funcaoId: 'f-mot' } }] });
   });
 
   it('soltar fora de qualquer alvo não chama mover, não avisa e solta o militar', async () => {

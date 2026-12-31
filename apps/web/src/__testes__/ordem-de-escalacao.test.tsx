@@ -9,7 +9,7 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava } from '.
 // Cenário fictício: ABT (Chefe 1–1, Combatente 2–3) e AR (Chefe 1–1) na escala Ordinário.
 const MES = mesAtual();
 const vaga = (g: 'ABT' | 'AR', funcao: string, n: number, posicao: number | null, obrigatoria = true): VagaNaTela => ({
-  guarnicaoId: g === 'ABT' ? 'g-abt' : 'g-ar', guarnicao: g, funcaoId: funcao === 'Chefe' ? 'f-chefe' : 'f-comb', funcao, vaga: n, obrigatoria, posicao,
+  modeloId: g === 'ABT' ? 'g-abt' : 'g-ar', guarnicao: g, funcaoId: funcao === 'Chefe' ? 'f-chefe' : 'f-comb', funcao, vaga: n, obrigatoria, posicao,
 });
 const ordem = (vigencia: string | null, posicoes: (number | null)[]): OrdemDeEscalacao => ({
   escalaId: 'e1', mes: MES, vigencia,
@@ -153,7 +153,7 @@ describe('ordem de escalação: salvar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() =>
       expect(corpoEnviado(f, `PUT ${rotaOrdem}`)).toEqual({
-        itens: [{ guarnicaoId: 'g-abt', funcaoId: 'f-chefe', vaga: 1 }, { guarnicaoId: 'g-abt', funcaoId: 'f-comb', vaga: 1 }, { guarnicaoId: 'g-ar', funcaoId: 'f-chefe', vaga: 1 }, { guarnicaoId: 'g-abt', funcaoId: 'f-comb', vaga: 2 }],
+        itens: [{ modeloId: 'g-abt', funcaoId: 'f-chefe', vaga: 1 }, { modeloId: 'g-abt', funcaoId: 'f-comb', vaga: 1 }, { modeloId: 'g-ar', funcaoId: 'f-chefe', vaga: 1 }, { modeloId: 'g-abt', funcaoId: 'f-comb', vaga: 2 }],
       }),
     );
   });
@@ -238,7 +238,7 @@ describe('ordem de escalação: o servidor muda a composição com a tela aberta
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() =>
       expect(corpoEnviado(f, `PUT ${rotaOrdem}`)).toEqual({
-        itens: [{ guarnicaoId: 'g-abt', funcaoId: 'f-chefe', vaga: 1 }, { guarnicaoId: 'g-ar', funcaoId: 'f-chefe', vaga: 1 }, { guarnicaoId: 'g-abt', funcaoId: 'f-comb', vaga: 2 }],
+        itens: [{ modeloId: 'g-abt', funcaoId: 'f-chefe', vaga: 1 }, { modeloId: 'g-ar', funcaoId: 'f-chefe', vaga: 1 }, { modeloId: 'g-abt', funcaoId: 'f-comb', vaga: 2 }],
       }),
     );
   });

@@ -16,13 +16,31 @@ export type AcaoDaFila =
   | { tipo: 'empenhar'; ocorrenciaId: string; corpo: NovoEmpenho & { id: string; empenhadaEm?: string } }
   | { tipo: 'horario'; empenhoId: string; corpo: NovoHorario }
   | { tipo: 'desfazer'; empenhoId: string; horario: HorarioDaGuarnicao }
-  | { tipo: 'baixar'; guarnicaoId: string; corpo: BaixaDaGuarnicao }
-  | { tipo: 'voltou'; guarnicaoId: string; /** a hora do toque: a volta vale a hora em que a pessoa tocou, e não a do envio */ em?: string };
+  | { tipo: 'baixar'; modeloId: string; corpo: BaixaDaGuarnicao }
+  | { tipo: 'voltou'; modeloId: string; /** a hora do toque: a volta vale a hora em que a pessoa tocou, e não a do envio */ em?: string };
 
 /** Um item da fila: a chave do pedido (o uuid que a API reserva), a hora em que a pessoa fez, a ação e, se o servidor recusou na chegada, a frase dele. */
 /** De que mundo é o item (6.244.2): o real, ou o espelho (o modo de teste de um módulo em desenvolvimento, ou o Laboratório). Um item só é enviado no mundo em que foi feito. */
 export type MundoDoItem = 'real' | 'espelho';
 export type ItemDaFila = { chave: string; feitoEm: string; acao: AcaoDaFila; recusa: string | null; /** o mundo em que a pessoa fez; o item guardado antes de existir este campo vale como `'real'` */ mundo?: MundoDoItem; /** quantas vezes o servidor respondeu com erro 5xx a este item (depois de algumas, vai para "Não entraram") */ falhas?: number };
+
+/**
+ * 9.1.1: a fila fica guardada no aparelho. O que foi guardado antes da troca de nomes tem `guarnicaoId` (o id do MODELO) na ação (baixar e voltou) e no corpo do empenho; hoje a chave é `modeloId`.
+ * Lê o antigo como o novo, para o que já estava na fila seguir valendo; o item que não tem o nome antigo volta o mesmo objeto.
+ */
+export function comNomesNovos(item: ItemDaFila): ItemDaFila {
+  const renomear = (o: Record<string, unknown>): Record<string, unknown> => {
+    if (!('guarnicaoId' in o) || 'modeloId' in o) return o;
+    const { guarnicaoId, ...resto } = o;
+    return { ...resto, modeloId: guarnicaoId };
+  };
+  const acao = item.acao as unknown as Record<string, unknown>;
+  const corpo = acao.corpo && typeof acao.corpo === 'object' ? (acao.corpo as Record<string, unknown>) : null;
+  const acaoNova = renomear(acao);
+  const corpoNovo = corpo ? renomear(corpo) : null;
+  if (acaoNova === acao && corpoNovo === corpo) return item;
+  return { ...item, acao: (corpoNovo ? { ...acaoNova, corpo: corpoNovo } : acaoNova) as unknown as AcaoDaFila };
+}
 
 /** O que a tela ainda não tem do servidor, para o selo "Não enviado". */
 export type Pendentes = { ocorrencias: Set<string>; andamentos: Set<string>; empenhos: Set<string>; /** `${empenhoId}:${horario}` */ horarios: Set<string>; guarnicoes: Set<string> };
@@ -44,8 +62,8 @@ export function rotaDoItem(a: AcaoDaFila): { metodo: 'POST' | 'PATCH' | 'DELETE'
     case 'empenhar': return { metodo: 'POST', caminho: `/api/ocorrencias/${a.ocorrenciaId}/empenhos`, corpo: a.corpo };
     case 'horario': return { metodo: 'POST', caminho: `/api/empenhos/${a.empenhoId}/horarios`, corpo: a.corpo };
     case 'desfazer': return { metodo: 'DELETE', caminho: `/api/empenhos/${a.empenhoId}/horarios/${a.horario}` };
-    case 'baixar': return { metodo: 'POST', caminho: `/api/guarnicoes/${a.guarnicaoId}/baixa`, corpo: a.corpo };
-    case 'voltou': return { metodo: 'POST', caminho: `/api/guarnicoes/${a.guarnicaoId}/voltou`, ...(a.em ? { corpo: { em: a.em } } : {}) };
+    case 'baixar': return { metodo: 'POST', caminho: `/api/guarnicoes/${a.modeloId}/baixa`, corpo: a.corpo };
+    case 'voltou': return { metodo: 'POST', caminho: `/api/guarnicoes/${a.modeloId}/voltou`, ...(a.em ? { corpo: { em: a.em } } : {}) };
   }
 }
 
@@ -88,7 +106,7 @@ export function descricaoDoItem(item: ItemDaFila, servico: ServicoDeOcorrencias 
     }
     case 'reabrir': { const r = rotulo(a.ocorrenciaId); return r ? `Ocorrência ${r} reaberta` : 'Uma ocorrência reaberta'; }
     case 'empenhar': {
-      const g = servico?.guarnicoes.find((x) => x.id === a.corpo.guarnicaoId);
+      const g = servico?.guarnicoes.find((x) => x.id === a.corpo.modeloId);
       const r = rotulo(a.ocorrenciaId);
       return `${g ? nomeDaGuarnicao(g) : 'Uma guarnição'} empenhada${r ? ` na ocorrência ${r}` : ' numa ocorrência'}`;
     }
@@ -100,8 +118,8 @@ export function descricaoDoItem(item: ItemDaFila, servico: ServicoDeOcorrencias 
       const onde = dono ? ` na ocorrência ${rotuloDaOcorrencia(dono.o)}` : '';
       return a.tipo === 'horario' ? `${quem}"${ROTULO_DO_HORARIO[h]}"${onde}` : `${quem}"${ROTULO_DO_HORARIO[h]}" desfeito${onde}`;
     }
-    case 'baixar': { const g = servico?.guarnicoes.find((x) => x.id === a.guarnicaoId); return `${g ? nomeDaGuarnicao(g) : 'Uma guarnição'} baixada: ${a.corpo.motivo}`; }
-    case 'voltou': { const g = servico?.guarnicoes.find((x) => x.id === a.guarnicaoId); return `${g ? nomeDaGuarnicao(g) : 'Uma guarnição'} voltou ao serviço`; }
+    case 'baixar': { const g = servico?.guarnicoes.find((x) => x.id === a.modeloId); return `${g ? nomeDaGuarnicao(g) : 'Uma guarnição'} baixada: ${a.corpo.motivo}`; }
+    case 'voltou': { const g = servico?.guarnicoes.find((x) => x.id === a.modeloId); return `${g ? nomeDaGuarnicao(g) : 'Uma guarnição'} voltou ao serviço`; }
   }
 }
 
@@ -252,7 +270,7 @@ export function aplicarFila(servico: ServicoDeOcorrencias, itens: ItemDaFila[], 
       }
       case 'empenhar': {
         const o = ocorrencias.find((x) => x.id === a.ocorrenciaId);
-        const g = guarnicoes.find((x) => x.id === a.corpo.guarnicaoId);
+        const g = guarnicoes.find((x) => x.id === a.corpo.modeloId);
         if (!o || !g || dono(a.corpo.id)) break;
         const empenhadaEm = a.corpo.empenhadaEm ?? item.feitoEm;
         const novo: EmpenhoDaOcorrencia = {
@@ -293,7 +311,7 @@ export function aplicarFila(servico: ServicoDeOcorrencias, itens: ItemDaFila[], 
         break;
       }
       case 'baixar': {
-        const g = guarnicoes.find((x) => x.id === a.guarnicaoId);
+        const g = guarnicoes.find((x) => x.id === a.modeloId);
         if (!g || g.baixa) break;
         trocarGuarnicao(g.id, (x) => ({
           ...x, baixa: { motivo: a.corpo.motivo, desde: a.corpo.em ?? item.feitoEm, previsaoDeVolta: a.corpo.previsaoDeVolta ?? null },
@@ -303,7 +321,7 @@ export function aplicarFila(servico: ServicoDeOcorrencias, itens: ItemDaFila[], 
         break;
       }
       case 'voltou': {
-        const g = guarnicoes.find((x) => x.id === a.guarnicaoId);
+        const g = guarnicoes.find((x) => x.id === a.modeloId);
         if (!g || !g.baixa) break;
         trocarGuarnicao(g.id, (x) => ({ ...x, baixa: null, situacao: { tipo: 'disponivel' } }));
         pendentes.guarnicoes.add(g.id);

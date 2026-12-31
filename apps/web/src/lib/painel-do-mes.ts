@@ -43,16 +43,16 @@ export type Coluna = {
 const chaveDe = (nome: string) => nome.trim().toLowerCase();
 
 /**
- * As funções do modo Funções (6.252) na guarnição escolhida (`guarnicaoId`; nulo é "Todas"): só as que existem nela; "Sem função" vale em qualquer uma.
+ * As funções do modo Funções (6.252) na guarnição escolhida (`modeloId`; nulo é "Todas"): só as que existem nela; "Sem função" vale em qualquer uma.
  */
-const funcoesDaGuarnicao = (p: PainelDoMes, guarnicaoId: string | null) => p.funcoes.filter((f) => f.id === null || !guarnicaoId || f.guarnicaoIds.includes(guarnicaoId));
+const funcoesDaGuarnicao = (p: PainelDoMes, modeloId: string | null) => p.funcoes.filter((f) => f.id === null || !modeloId || f.modeloIds.includes(modeloId));
 
 /** A guarnição escolhida no seletor do modo Funções, achada pelo nome guardado no aparelho; sem ela neste mês (ou em "Todas"), é "Todas" (nulo). */
 export const guarnicaoDoSeletor = (p: PainelDoMes, guardada: string | null): string | null => (guardada ? (p.guarnicoes.find((g) => chaveDe(g.nome) === guardada)?.id ?? null) : null);
 
-export function itensDoModo(p: PainelDoMes, modo: Modo, guarnicaoId: string | null = null): ItemDoPainel[] {
+export function itensDoModo(p: PainelDoMes, modo: Modo, modeloId: string | null = null): ItemDoPainel[] {
   if (modo === 'funcoes') {
-    return funcoesDaGuarnicao(p, guarnicaoId).map((f) =>
+    return funcoesDaGuarnicao(p, modeloId).map((f) =>
       f.id === null
         ? { chave: 'sem função', id: null, nome: 'Sem função', cor: SEM_FUNCAO, listrado: true, separado: false, padrao: true, dica: 'Sem função (ou sem guarnição e sem função)' }
         : { chave: chaveDe(f.nome), id: f.id, nome: f.nome, cor: PALETA_DE_GUARNICAO[f.ordem % PALETA_DE_GUARNICAO.length]!, separado: false, padrao: true },
@@ -77,8 +77,8 @@ export function itensDoModo(p: PainelDoMes, modo: Modo, guarnicaoId: string | nu
 }
 
 /** As colunas do mês no modo, com todas as fatias (a desligada continua, para sumir deslizando) e o total só das ligadas. */
-export function colunasDoModo(p: PainelDoMes, modo: Modo, ligados: Set<string>, medida: Medida, guarnicaoId: string | null = null): Coluna[] {
-  const itens = itensDoModo(p, modo, guarnicaoId);
+export function colunasDoModo(p: PainelDoMes, modo: Modo, ligados: Set<string>, medida: Medida, modeloId: string | null = null): Coluna[] {
+  const itens = itensDoModo(p, modo, modeloId);
   const emCotas = modo === 'cotas' && medida === 'cotas';
   const feriados = new Map(p.feriados.map((f) => [f.data, f.descricao]));
   return p.dias.map((d) => {
@@ -93,7 +93,7 @@ export function colunasDoModo(p: PainelDoMes, modo: Modo, ligados: Set<string>, 
       }
       if (modo === 'funcoes') {
         // a função soma as guarnições (ou conta só a escolhida); os militares são os distintos entre as partes
-        const partes = d.porFuncao.filter((y) => y.funcaoId === item.id && (!guarnicaoId || y.guarnicaoId === guarnicaoId));
+        const partes = d.porFuncao.filter((y) => y.funcaoId === item.id && (!modeloId || y.modeloId === modeloId));
         const dela = new Set(partes.flatMap((y) => y.quem));
         if (ligada) for (const n of dela) quem.add(n);
         const horas = partes.reduce((s, y) => s + y.horas, 0);
@@ -187,9 +187,9 @@ export function picoEVale(colunas: Coluna[]): { pico: Coluna; vale: Coluna } | n
 }
 
 /** A frase do alto, que muda com o modo; `vazia` quando não há o que contar. */
-export function fraseDoMes({ p, modo, ligados, medida, colunas, guarnicaoId = null }: { p: PainelDoMes; modo: Modo; ligados: Set<string>; medida: Medida; colunas: Coluna[]; guarnicaoId?: string | null }): { vazia: boolean; pedacos: Pedaco[] } {
+export function fraseDoMes({ p, modo, ligados, medida, colunas, modeloId = null }: { p: PainelDoMes; modo: Modo; ligados: Set<string>; medida: Medida; colunas: Coluna[]; modeloId?: string | null }): { vazia: boolean; pedacos: Pedaco[] } {
   const mes = nomeDoMes(p.mes);
-  const todos = itensDoModo(p, modo, guarnicaoId);
+  const todos = itensDoModo(p, modo, modeloId);
   const itens = todos.filter((i) => ligados.has(i.chave));
   // o mês sem nada não tem item para ligar: é mês vazio
   if (todos.length && !itens.length) return { vazia: true, pedacos: ['Nenhum item ligado. Ligue um na legenda para ver o mês.'] };
@@ -206,7 +206,7 @@ export function fraseDoMes({ p, modo, ligados, medida, colunas, guarnicaoId = nu
   const totais = totaisPorItem(colunas);
   if (modo === 'funcoes') {
     // só o que está escalado, sem comparar com nada (nem o mínimo da composição, nem a média, nem um dia com o outro)
-    const nomeada = guarnicaoId ? p.guarnicoes.find((g) => g.id === guarnicaoId)?.nome : null;
+    const nomeada = modeloId ? p.guarnicoes.find((g) => g.id === modeloId)?.nome : null;
     const maior = itens.filter((i) => i.id !== null).reduce<ItemDoPainel | null>((m, i) => (!m || totais.get(i.chave)!.horas > totais.get(m.chave)!.horas ? i : m), null);
     const semFuncao = itens.find((i) => i.id === null);
     return {

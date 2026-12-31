@@ -13,7 +13,7 @@ export function atualizarEscalaDoMes(queryClient: QueryClient, escalaId: string,
 }
 
 /** Quem pode ocupar a vaga (dia, faixa, guarnição e função). Vale por 60 s (6.213) e sai do cache ao fechar a janela; toda gravação de escala invalida `['candidatos']`, e a API confere de novo ao gravar. */
-export const consultaCandidatos = (escalaId: string, unidadeId: string, mes: string, v: { data: string; inicio: string; fim: string; guarnicaoId: string; funcaoId: string }) =>
+export const consultaCandidatos = (escalaId: string, unidadeId: string, mes: string, v: { data: string; inicio: string; fim: string; modeloId: string; funcaoId: string }) =>
   queryOptions({
     queryKey: ['candidatos', escalaId, unidadeId, v],
     queryFn: () => pedir<Candidatos>('GET', `/api/escalas/${escalaId}/mes/${mes}/candidatos?${new URLSearchParams({ ...v, unidade: unidadeId })}`),
@@ -153,7 +153,7 @@ export async function escalarResolvendoChoque(queryClient: QueryClient, escalaId
   return { escala, desfazer };
 }
 /** "Desfazer" o movimento do turno para a vaga (6.40): a alocação volta ao turno sem guarnição. A API recusa (409) se a escala mudou desde então. */
-export const voltarAoTurno = (queryClient: QueryClient, alocacaoId: string, vaga: { guarnicaoId: string; funcaoId: string }, noLote?: DoLote) =>
+export const voltarAoTurno = (queryClient: QueryClient, alocacaoId: string, vaga: { modeloId: string; funcaoId: string }, noLote?: DoLote) =>
   gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/alocacoes/${alocacaoId}/voltar-ao-turno`, vaga), doLote(noLote).militares, doLote(noLote).opcoes);
 /** "Desfazer" a resolução: tira o serviço novo e devolve o de lá. A API recusa (409) se a escala mudou desde então. */
 export const desfazerResolucao = (queryClient: QueryClient, d: DesfazerResolucao) => gravando(queryClient, pedir<EscalaDoMes>('POST', '/api/resolucoes/desfazer', d));
@@ -340,7 +340,7 @@ export async function escalarNoLote(queryClient: QueryClient, escalaId: string, 
 }
 
 /** "Desfazer" uma escalada do lote: apaga a alocação sem a marca de remoção. A API recusa (409) se a vaga mudou, se há acúmulo ou se a origem não é manual. */
-export async function desfazerEscalada(queryClient: QueryClient, alocacaoId: string, vaga: { guarnicaoId: string | null; funcaoId: string | null }, noLote?: DoLote): Promise<void> {
+export async function desfazerEscalada(queryClient: QueryClient, alocacaoId: string, vaga: { modeloId: string | null; funcaoId: string | null }, noLote?: DoLote): Promise<void> {
   try {
     await pedir<{ escalaId: string | null; mes: string }>('POST', `/api/alocacoes/${alocacaoId}/desfazer-escalada`, vaga);
   } finally {

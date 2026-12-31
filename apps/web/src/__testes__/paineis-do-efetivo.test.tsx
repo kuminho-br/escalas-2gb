@@ -15,8 +15,8 @@ const ocupado = (inicio: number, fim: number, alocacoes = [aloc()], extra: Parti
 });
 const apagadoDeAmanha = (inicio: number, fim: number, extra: Partial<Ocupante> = {}) => ocupado(inicio, fim, [aloc({ vaiParaODia: '2026-12-20' })], extra);
 const vaga = (inicio: number, fim: number, opcional?: 'vaga' | 'linha'): TrechoNoEfetivo => ({ inicio, fim, ocupante: null, opcoes: [], ...(opcional ? { opcional } : {}) });
-const g = (trechos: TrechoNoEfetivo[], guarnicaoId = 'g'): GuarnicaoNoEfetivo => ({
-  guarnicaoId, nome: guarnicaoId, viatura: null, ordem: 1, ativada: true, horarios: [], faltas: [], alocados: 0,
+const g = (trechos: TrechoNoEfetivo[], modeloId = 'g'): GuarnicaoNoEfetivo => ({
+  modeloId, nome: modeloId, viatura: null, ordem: 1, ativada: true, horarios: [], faltas: [], alocados: 0,
   funcoes: [{ funcaoId: 'f', funcao: 'Motorista', minimo: 1, cnhExigida: null, linhas: [trechos] }],
 });
 const ocupanteDe = (t: TrechoNoEfetivo) => t.ocupante!;

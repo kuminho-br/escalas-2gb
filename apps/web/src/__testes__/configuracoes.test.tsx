@@ -677,8 +677,8 @@ describe('meta de ativação', () => {
   const MODELOS = [modelo('g1', 'ABT'), modelo('g2', 'ACO'), modelo('g9', 'Antigo', false)];
   // uma versão em vigor desde 2020 e outra que só começa em 2099
   const VERSOES: VersaoDaMetaPadrao[] = [
-    { desde: '2099-01-01', guarnicoes: [{ guarnicaoId: 'g2', nome: 'ACO' }, { guarnicaoId: 'g1', nome: 'ABT' }] },
-    { desde: '2020-01-01', guarnicoes: [{ guarnicaoId: 'g1', nome: 'ABT' }] },
+    { desde: '2099-01-01', guarnicoes: [{ modeloId: 'g2', nome: 'ACO' }, { modeloId: 'g1', nome: 'ABT' }] },
+    { desde: '2020-01-01', guarnicoes: [{ modeloId: 'g1', nome: 'ABT' }] },
   ];
   const abaMeta = (extra: Parameters<typeof simularApi>[0] = {}, eu = EU_EXEMPLO) => {
     const f = api({ [`GET ${META}`]: { status: 200, corpo: VERSOES }, 'GET /api/unidades/u-1sb/guarnicoes': { status: 200, corpo: MODELOS }, ...extra }, eu);

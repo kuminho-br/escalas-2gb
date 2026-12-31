@@ -16,7 +16,7 @@ const ocupante = (nome: string): OcupanteDaVaga => ({
   alocacaoId: `a-${nome}`, acumuloId: null, acumulaCom: [], militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, motorista: false, cnh: [], matricula: '100001-1', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A',
 });
 const card = (motorista: boolean): CardDaGuarnicao => ({
-  guarnicaoId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', prioridade: 1, completa: motorista, faltam: motorista ? [] : ['Falta 1 Motorista (CNH D)'],
+  modeloId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', prioridade: 1, completa: motorista, faltam: motorista ? [] : ['Falta 1 Motorista (CNH D)'],
   funcoes: [{ funcaoId: 'f-mot', funcao: 'Motorista', minimo: 1, maximo: 1, cnhExigida: 'D', ocupantes: motorista ? [ocupante('MOTOR')] : [] }],
 });
 const faixa = (c: CardDaGuarnicao): FaixaDoDia => ({

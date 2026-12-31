@@ -86,8 +86,8 @@ export function useAcoes() {
       empenhar: (ocorrenciaId: string, corpo: NovoEmpenho) => daOcorrencia({ tipo: 'empenhar', ocorrenciaId, corpo: { ...corpo, id: novoId() } }, ocorrenciaId),
       marcarHorario: (empenhoId: string, corpo: NovoHorario) => daOcorrencia({ tipo: 'horario', empenhoId, corpo }, empenhoId),
       desfazerHorario: (empenhoId: string, horario: HorarioDaGuarnicao) => daOcorrencia({ tipo: 'desfazer', empenhoId, horario }, empenhoId),
-      baixar: (guarnicaoId: string, corpo: BaixaDaGuarnicao) => doServidor<{ id: string }>({ tipo: 'baixar', guarnicaoId, corpo }),
-      voltou: (guarnicaoId: string) => doServidor<{ id: string }>({ tipo: 'voltou', guarnicaoId }),
+      baixar: (modeloId: string, corpo: BaixaDaGuarnicao) => doServidor<{ id: string }>({ tipo: 'baixar', modeloId, corpo }),
+      voltou: (modeloId: string) => doServidor<{ id: string }>({ tipo: 'voltou', modeloId }),
       assumir: () =>
         fazer(() => {
           // o servidor decide quem despacha: sem sinal não há o que guardar

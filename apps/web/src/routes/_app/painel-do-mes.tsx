@@ -96,10 +96,10 @@ function TelaDoPainelDoMes() {
   const deFora = (modo === 'guarnicoes' || modo === 'funcoes') && p ? p.servicos.filter((s) => s.expediente || s.semEscala).map((s) => s.nome) : [];
   const aviso = deFora.length ? `${listaComE(deFora)} ${deFora.length > 1 ? 'não usam guarnição e ficam' : 'não usa guarnição e fica'} de fora.` : null;
   // o seletor de guarnição só vale no modo Funções; uma guarnição guardada que não existe neste mês vale como "Todas"
-  const guarnicaoId = p && modo === 'funcoes' ? guarnicaoDoSeletor(p, preferencias.guarnicaoDasFuncoes) : null;
-  const itens = p ? itensDoModo(p, modo, guarnicaoId) : [];
+  const modeloId = p && modo === 'funcoes' ? guarnicaoDoSeletor(p, preferencias.guarnicaoDasFuncoes) : null;
+  const itens = p ? itensDoModo(p, modo, modeloId) : [];
   const ligados = chavesLigadas(itens, preferencias.ligados[modo]);
-  const colunas = p ? colunasDoModo(p, modo, ligados, medida, guarnicaoId) : [];
+  const colunas = p ? colunasDoModo(p, modo, ligados, medida, modeloId) : [];
   const referencia = p ? referenciaDoMes(p, modo, ligados, medida, colunas) : 0;
   const nenhumLigado = itens.length > 0 && ligados.size === 0;
   const temOQueDesenhar = ligados.size > 0 && totalDoMes(colunas) > 0;
@@ -134,7 +134,7 @@ function TelaDoPainelDoMes() {
       {dados.error && <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>}
       {p && (
         <div className="pm">
-          <Frase frase={fraseDoMes({ p, modo, ligados, medida, colunas, guarnicaoId })} marcado={dia} aoEscolher={marcar} />
+          <Frase frase={fraseDoMes({ p, modo, ligados, medida, colunas, modeloId })} marcado={dia} aoEscolher={marcar} />
           <div className="pm-largura">
           <div className={detalhe && !deitado ? 'pm-corpo com-dia' : 'pm-corpo'}>
             <div className="pm-cartao">
@@ -144,7 +144,7 @@ function TelaDoPainelDoMes() {
                 aoMudarModo={(m) => mudar((x) => ({ ...x, modo: m }))}
                 aoMudarMedida={(m) => mudar((x) => ({ ...x, medida: m }))}
                 guarnicoes={p.guarnicoes}
-                guarnicaoId={guarnicaoId}
+                modeloId={modeloId}
                 aoEscolherGuarnicao={(id) => mudar((x) => ({ ...x, guarnicaoDasFuncoes: id ? (p.guarnicoes.find((g) => g.id === id)?.nome.trim().toLowerCase() ?? null) : null }))}
                 aviso={aviso}
                 itens={itens}
