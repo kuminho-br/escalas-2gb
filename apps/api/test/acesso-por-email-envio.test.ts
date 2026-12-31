@@ -92,7 +92,7 @@ describe('resumir', () => {
 describe('mensagemDoCodigo', () => {
   it('tem o assunto e o texto fixos, sem link nem imagem; o e-mail diz "7 dias" (6.177)', () => {
     const m = mensagemDoCodigo('048213');
-    expect(m.assunto).toBe('Seu código de acesso ao Sistema de Gestão - 2º GB');
+    expect(m.assunto).toBe('Seu código de acesso ao Sistema Nexus');
     expect(m.texto).toBe('Seu código é 048213. Ele vale por 7 dias e serve uma vez. Se você não pediu este código, ignore este e-mail: sua senha não muda.');
     expect(m.html).toContain('Ele vale por 7 dias e serve uma vez.');
     expect(m.html).not.toContain('24 horas');
@@ -115,7 +115,7 @@ describe('enviarPeloBrevo', () => {
     expect((init.headers as Record<string, string>)['api-key']).toBe('chave-falsa-de-teste');
     expect((init.headers as Record<string, string>)['content-type']).toBe('application/json');
     expect(JSON.parse(init.body as string)).toEqual({
-      sender: { name: 'Sistema de Gestão - 2º GB', email: 'sistema@exemplo.test' },
+      sender: { name: 'Sistema Nexus', email: 'sistema@exemplo.test' },
       to: [{ email: 'fulano@exemplo.test' }],
       subject: 'Assunto',
       textContent: 'Texto 048213',

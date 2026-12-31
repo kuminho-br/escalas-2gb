@@ -101,6 +101,34 @@ describe('entrar com a animação', () => {
     expect(localStorage.getItem(CHAVE)).toBeNull();
   });
 
+  // 9.3, Review Focus 1 da animação v3: com a resposta lenta e a senha errada, a cena espera encostada (as garras não giram), as mangueiras recuam, o formulário volta com a mensagem e nada trava
+  it('login errado depois de uma espera longa: a cena espera, o recuo leva 0,5 s, o formulário volta com a mensagem, e tentar de novo começa a cena outra vez', async () => {
+    let responder!: () => void;
+    const demora = new Promise<void>((ok) => (responder = ok));
+    simularApi({ '/api/eu': { status: 401 }, 'POST /api/auth/sign-in/email': { status: 401, corpo: { code: 'INVALID_EMAIL_OR_PASSWORD' }, espera: demora } });
+    abrir('/entrar');
+    await preencherEEntrar();
+    await assentar();
+    await avancar(2.2);
+    // o servidor ainda não respondeu: o formulário segue escondido e sem erro (o engate espera encostado)
+    expect(cartaoEscondido()).toBe(true);
+    expect(screen.queryByText('E-mail ou senha incorretos.')).toBeNull();
+    responder();
+    await assentar();
+    // a resposta recusada chega aos 2,2 s: o recuo vai até 2,7 s, e a tela clareia até 3,0 s
+    await avancar(2.4);
+    expect(screen.queryByText('E-mail ou senha incorretos.')).toBeNull();
+    await avancar(2.75);
+    expect(await screen.findByText('E-mail ou senha incorretos.')).toBeInTheDocument();
+    expect(cartaoEscondido()).toBe(false);
+    await avancar(3.1);
+    // tentar de novo: a cena começa outra vez, e nada ficou travado da vez anterior
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    await assentar();
+    expect(cartaoEscondido()).toBe(true);
+    expect(localStorage.getItem(CHAVE)).toBeNull();
+  });
+
   it('o 403 do servidor mostra a mensagem dele depois do recuo (Review Focus 2)', async () => {
     const vencida = 'Sua senha provisória venceu. Peça uma senha nova ao auxiliar administrativo da sua seção.';
     simularApi({ '/api/eu': { status: 401 }, 'POST /api/auth/sign-in/email': { status: 403, corpo: { message: vencida } } });
@@ -166,7 +194,7 @@ describe('entrar com a animação', () => {
     await avancar(0.75);
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     await screen.findByRole('heading', { level: 1 });
-    // a água começa em 0,90 s, a câmera começa a se afastar em 1,32 s e passa dos 55% do afastamento em 2,02 s; o pouso é em 2,60 s
+    // aprovada aos 0,75 s (depois da trava), a água começa 0,3 s depois (9.3), em 1,05 s; a câmera começa a se afastar em 1,47 s e passa dos 55% do afastamento em 2,17 s; o pouso é em 2,75 s
     await avancar(1);
     await avancar(2.1);
     return router;
@@ -178,7 +206,7 @@ describe('entrar com a animação', () => {
     // a saudação, os cartões e o rodapé: mais de um grupo, todos escondidos
     expect(chegadas().length).toBeGreaterThan(2);
     expect(new Set(chegadas())).toEqual(new Set(['escondida']));
-    await avancar(2.65);
+    await avancar(2.8);
     expect(new Set(chegadas())).toEqual(new Set(['entrando']));
   });
 
@@ -211,12 +239,12 @@ describe('entrar com a animação', () => {
     });
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     await screen.findByRole('heading', { level: 1 });
-    // a cena esperou na junta: a água começa aos 3 s, e não aos 0,90 s; as boas-vindas vêm 1,7 s depois dela
-    await avancar(3.1);
+    // a cena esperou na junta: a água começa aos 3,3 s (3 s da aprovação mais 0,3 s para as garras travarem), e não aos 0,90 s; as boas-vindas vêm 1,7 s depois dela
+    await avancar(3.4);
     await avancar(4.5);
     expect(screen.getByRole('main').closest('[inert]')).not.toBeNull();
     expect(localStorage.getItem(CHAVE)).toBeNull();
-    await avancar(4.75);
+    await avancar(5.05);
     expect(localStorage.getItem(CHAVE)).not.toBeNull();
   });
 

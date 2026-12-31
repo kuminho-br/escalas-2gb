@@ -112,13 +112,13 @@ describe('a linha do tempo', () => {
     expect(quadroEm(0.9, aprovada(0.2))).toBe('agua');
   });
 
-  it('aprovada aos 3 s: a água começa aos 3 s, e as boas-vindas aos 4,7 s', () => {
-    expect(inicioDaAgua(aprovada(3))).toBe(3);
-    expect(quadroEm(2.99, aprovada(3))).toBe('espera');
-    expect(quadroEm(3.1, aprovada(3))).toBe('agua');
-    expect(quadroEm(3.5, aprovada(3))).toBe('afastamento');
-    expect(quadroEm(4.69, aprovada(3))).toBe('afastamento');
-    expect(quadroEm(4.7, aprovada(3))).toBe('boas-vindas');
+  it('aprovada aos 3 s: a água começa aos 3,3 s (9.3: 0,3 s depois, para as garras travarem antes), e as boas-vindas aos 5 s', () => {
+    expect(inicioDaAgua(aprovada(3))).toBeCloseTo(3.3);
+    expect(quadroEm(3.29, aprovada(3))).toBe('espera');
+    expect(quadroEm(3.4, aprovada(3))).toBe('agua');
+    expect(quadroEm(3.8, aprovada(3))).toBe('afastamento');
+    expect(quadroEm(4.99, aprovada(3))).toBe('afastamento');
+    expect(quadroEm(5, aprovada(3))).toBe('boas-vindas');
   });
 
   it('recusada aos 0,1 s: o recuo começa aos 0,85 s, e o fim do erro aos 1,35 s (Review Focus 3)', () => {
@@ -188,7 +188,7 @@ describe('o desenho de um quadro (achados da revisão final)', () => {
   const quadro = async (t: number, resposta: Resposta) => {
     const { desenhar } = await import('@/lib/transicao-login/cena');
     const c = contextoAnotado();
-    desenhar(c.ctx, { t, resposta, largura: 1280, altura: 800, faixa: null, imagem: {} as HTMLImageElement });
+    desenhar(c.ctx, { t, resposta, largura: 1280, altura: 800, faixa: null, imagem: {} as HTMLImageElement, semJato: {} as HTMLImageElement });
     return c;
   };
   afterEach(() => vi.restoreAllMocks());
@@ -302,7 +302,7 @@ describe('as brasas novas, que esfriam até virar cinza, por 4,2 s (6.67, Task 2
     const faixa = { left: 24, top: 80, width: 1232, height: 400, right: 1256, bottom: 480, x: 24, y: 80 } as DOMRect;
     const arcosEm = (th: number) => {
       const { ctx, arcos } = contexto();
-      desenhar(ctx, { t: pouso + th, resposta: aprovada, largura: 1280, altura: 800, faixa, imagem: {} as HTMLImageElement });
+      desenhar(ctx, { t: pouso + th, resposta: aprovada, largura: 1280, altura: 800, faixa, imagem: {} as HTMLImageElement, semJato: {} as HTMLImageElement });
       return arcos.length;
     };
     expect(arcosEm(0)).toBeGreaterThan(0);
@@ -316,7 +316,7 @@ describe('as brasas novas, que esfriam até virar cinza, por 4,2 s (6.67, Task 2
     const { desenhar, N_BRASAS_DO_BOTAO } = await cena();
     const arcosEm = (botao: { x: number; y: number; w: number } | null) => {
       const { ctx, arcos } = contexto();
-      desenhar(ctx, { t: 0.05, resposta: null, largura: 1280, altura: 800, faixa: null, imagem: {} as HTMLImageElement, botao });
+      desenhar(ctx, { t: 0.05, resposta: null, largura: 1280, altura: 800, faixa: null, imagem: {} as HTMLImageElement, semJato: {} as HTMLImageElement, botao });
       return arcos.length;
     };
     expect(arcosEm({ x: 900, y: 500, w: 300 }) - arcosEm(null)).toBe(N_BRASAS_DO_BOTAO);
@@ -403,7 +403,7 @@ describe('as brasas sobre o quadro e mais fracas sobre a saudação (6.67, Task 
     const faixa = retangulo(24, 80, 1232, 400);
     const quadroEm = (th: number) => {
       const { ctx, eventos } = contexto();
-      desenhar(ctx, { t: pouso + th, resposta: APROVADA, largura: 1280, altura: 800, faixa, imagem: {} as HTMLImageElement, saudacao: null });
+      desenhar(ctx, { t: pouso + th, resposta: APROVADA, largura: 1280, altura: 800, faixa, imagem: {} as HTMLImageElement, semJato: {} as HTMLImageElement, saudacao: null });
       const i = eventos.findIndex((e) => e.tipo === 'translate' && e.x === 24 && e.y === 80);
       return { eventos, i };
     };
@@ -430,7 +430,7 @@ describe('as brasas sobre o quadro e mais fracas sobre a saudação (6.67, Task 
     const t = inicioDasBoasVindas(APROVADA)! + 1;
     const origem = (faixa: DOMRect) => {
       const { ctx, eventos } = contexto();
-      desenhar(ctx, { t, resposta: APROVADA, largura: 1280, altura: 800, faixa, imagem: {} as HTMLImageElement, saudacao: null });
+      desenhar(ctx, { t, resposta: APROVADA, largura: 1280, altura: 800, faixa, imagem: {} as HTMLImageElement, semJato: {} as HTMLImageElement, saudacao: null });
       return eventos.filter((e) => e.tipo === 'translate').map((e) => [e.x, e.y]);
     };
     expect(origem(retangulo(24, 80, 1232, 400))).toContainEqual([24, 80]);
@@ -444,7 +444,7 @@ describe('as brasas sobre o quadro e mais fracas sobre a saudação (6.67, Task 
     const faixa = retangulo(24, 80, 1232, 400);
     const soma = (saudacao: DOMRect | null) => {
       const { ctx, eventos } = contexto();
-      desenhar(ctx, { t, resposta: APROVADA, largura: 1280, altura: 800, faixa, imagem: {} as HTMLImageElement, saudacao });
+      desenhar(ctx, { t, resposta: APROVADA, largura: 1280, altura: 800, faixa, imagem: {} as HTMLImageElement, semJato: {} as HTMLImageElement, saudacao });
       return eventos.filter((e) => e.tipo === 'arc').reduce((n, e) => n + (e.alfa ?? 0), 0);
     };
     const sem = soma(null);

@@ -338,9 +338,11 @@ export function prepararRecortes(img: HTMLImageElement): Recortes {
 }
 
 /* ---------- o estado da cena num instante (função pura do tempo) ---------- */
-type Estado = {
+export type Estado = {
   t: number; escuro: number; dL: number; dR: number; vL: number; vR: number; tw: number; ti: number; carga: number; linhas: number; espera: number;
   ta: number; frente: number; tranco: number; zp: number; fotoA: number; th: number; terr: number; amb: number; pecas: boolean;
+  /** V3: há quanto tempo o engate travou depois de esperar (-1: não esperou), e quanto do jato já saiu (0 a 1) */
+  travou: number; jato: number;
 };
 function ida(t: number, D0: number) {
   const T = TEMPOS;
@@ -351,27 +353,40 @@ function ida(t: number, D0: number) {
     dL = lerp(D0, 0, eIn3((t - T.chegada) / (T.batida - T.chegada)));
     dR = lerp(D0, 0, eIn3((t - T.chegada - 0.03) / (T.batida - T.chegada - 0.03)));
   } else if (t < T.batida + 0.14) b = 5 * Math.sin((Math.PI * (t - T.batida)) / 0.14); // batem e recuam um pouco
-  return { dL: dL + b, dR: dR + b, tw: eOut3((t - T.giroInicio) / (T.trava - T.giroInicio)) };
+  return { dL: dL + b, dR: dR + b };
+}
+/** V3: as garras só dão o quarto de volta com o login aprovado; aprovado antes da batida, giram na mesma hora de sempre. */
+const inicioDoGiro = (r: Resposta) => (r?.tipo === 'aprovada' ? Math.max(TEMPOS.giroInicio, r.em) : null);
+function giro(t: number, r: Resposta) {
+  const g = inicioDoGiro(r);
+  return g === null ? 0 : eOut3((t - g) / (TEMPOS.trava - TEMPOS.giroInicio));
 }
 function posFrente(v: number) {
   if (v < 0.36) return lerp(XE - 60, 300, eIn2(v / 0.36));
   if (v < 0.46) return lerp(300, 400, (v - 0.36) / 0.1);
   return lerp(400, 1160, eOut2((v - 0.46) / 0.54));
 }
-function estado(t: number, resposta: Resposta, D0: number): Estado {
+/** V3: quanto depois de entrar a água chega ao esguicho (o fim da mangueira, x = 1123 da imagem). */
+const ATE_O_ESGUICHO = (() => {
+  let v = 0.46;
+  while (v < 1 && posFrente(v) < 1123) v += 0.002;
+  return v * TEMPOS.pressurizacao;
+})();
+/** V3: exportada para os testes (a cena é função pura do tempo). */
+export function estado(t: number, resposta: Resposta, D0: number): Estado {
   const T = TEMPOS;
   const s: Estado = {
     t, escuro: ss(0, 0.4, t), dL: D0, dR: D0, vL: 0, vR: 0, tw: 0, ti: t >= T.batida ? t - T.batida : -1, carga: 0, linhas: 0, espera: 0,
-    ta: -1, frente: -1e9, tranco: 0, zp: 0, fotoA: 0, th: -1, terr: -1, amb: ss(0.05, 0.6, t), pecas: true,
+    ta: -1, frente: -1e9, tranco: 0, zp: 0, fotoA: 0, th: -1, terr: -1, amb: ss(0.05, 0.6, t), pecas: true, travou: -1, jato: 0,
   };
   const r = resposta && t >= resposta.em ? resposta : null;
   const te = inicioDoRecuo(r);
   if (te !== null && t >= te) {
-    // senha errada ou servidor fora: clarão vermelho, as garras destravam e as mangueiras recuam (0,5 s); depois a tela clareia
+    // senha errada ou servidor fora: clarão vermelho, as garras tentam girar e escorregam (V3: não travam) e as mangueiras recuam (0,5 s); depois a tela clareia
     const f0 = ida(te, D0);
     const rec = (t - te - 0.14) / (T.recuo - 0.14);
     s.terr = t - te;
-    s.tw = f0.tw * (1 - eIO3((t - te - 0.03) / 0.11));
+    s.tw = 0.3 * Math.sin(Math.PI * clamp01((t - te) / 0.2));
     s.dL = lerp(Math.max(0, f0.dL), D0, eIn3(rec));
     s.dR = lerp(Math.max(0, f0.dR), D0, eIn3(rec));
     s.escuro = ss(0, 0.4, te) * (1 - ss(te + T.recuo, te + T.recuo + 0.3, t));
@@ -385,7 +400,8 @@ function estado(t: number, resposta: Resposta, D0: number): Estado {
   s.dR = f.dR;
   s.vL = g.dL - f.dL;
   s.vR = g.dR - f.dR;
-  s.tw = f.tw;
+  s.tw = giro(t, r);
+  if (r?.tipo === 'aprovada' && r.em > T.trava && t >= r.em) s.travou = t - r.em;
   s.linhas = ss(T.chegada + 0.04, T.chegada + 0.16, t) * (1 - ss(T.batida - 0.05, T.batida + 0.03, t));
   if (t < T.batida) s.carga = ss(T.batida - 0.16, T.batida, t);
   const tp = inicioDaAgua(r);
@@ -400,6 +416,7 @@ function estado(t: number, resposta: Resposta, D0: number): Estado {
   const z1 = z0 + T.afastamento;
   s.ta = t - tp;
   s.frente = posFrente(v);
+  s.jato = clamp01((t - tp - ATE_O_ESGUICHO) / T.jato);
   s.tranco = Math.sin(Math.PI * clamp01((v - 0.34) / 0.16));
   if (t >= z0) {
     const zl = clamp01((t - z0) / T.afastamento);
@@ -837,6 +854,25 @@ function tremor(s: Estado) {
   return { x, y };
 }
 
+/** V3: o jato sai do esguicho e avança até a porta. O pedaço da imagem onde ele está é descoberto da esquerda para a direita, com a frente macia. */
+const JATO = { x: 1250, y: 350, w: 280, h: 160 };
+let telaDoJato: HTMLCanvasElement | null = null;
+function desenharJato(ctx: Ctx, img: HTMLImageElement, p: number) {
+  const c = (telaDoJato ??= cv(JATO.w, JATO.h));
+  const g = ctxDe(c);
+  const x = lerp(16, JATO.w + 46, eOut2(p));
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, JATO.w, JATO.h);
+  g.drawImage(img, JATO.x, JATO.y, JATO.w, JATO.h, 0, 0, JATO.w, JATO.h);
+  g.globalCompositeOperation = 'destination-in';
+  const gr = g.createLinearGradient(x - 46, 0, x, 0);
+  gr.addColorStop(0, '#000');
+  gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, JATO.w, JATO.h);
+  ctx.drawImage(c, JATO.x, JATO.y);
+}
+
 /* ---------- o quadro ---------- */
 export type OpcoesDaCena = {
   /** segundos desde o clique em "Entrar" */
@@ -848,6 +884,8 @@ export type OpcoesDaCena = {
   /** onde a faixa de boas-vindas está na tela; null enquanto ela não existe */
   faixa: DOMRect | null;
   imagem: HTMLImageElement;
+  /** V3: a mesma imagem sem o jato do esguicho, que aparece até a água chegar lá */
+  semJato: HTMLImageElement;
   /** o centro e a largura do botão "Entrar" no clique, de onde sobem as primeiras brasas */
   botao?: { x: number; y: number; w: number } | null;
   /** onde a saudação (o nome e a data) está na tela inicial; as brasas ficam mais fracas ali. null enquanto ela não existe: as brasas ficam com a força inteira */
@@ -950,7 +988,8 @@ export function desenhar(ctx: Ctx, o: OpcoesDaCena): void {
     ctx.setTransform(PR * cam.s, 0, 0, PR * cam.s, PR * cam.tx, PR * cam.ty);
     ctx.globalAlpha = s.fotoA;
     ctx.drawImage(R.entorno, -900, 0);
-    ctx.drawImage(o.imagem, 0, 0, IW, IH);
+    ctx.drawImage(s.jato >= 1 ? o.imagem : o.semJato, 0, 0, IW, IH);
+    if (s.jato > 0 && s.jato < 1) desenharJato(ctx, o.imagem, s.jato);
     ctx.globalAlpha = 1;
   }
   if (s.pecas) {
@@ -1000,6 +1039,11 @@ export function desenhar(ctx: Ctx, o: OpcoesDaCena): void {
       onda(ctx, s.ti);
       if (s.ti < 0.9) faiscas(ctx, s.ti, 64, null, 620);
       brilhoRedondo(ctx, FOCO.x, FOCO.y, 190, OURO, 0.09 * luzGeral * ss(0.1, 0.5, s.ti)); // o engate travado fica com um brilho leve
+    }
+    // V3: travou depois de esperar o login: um brilho curto no engate (sem a espera, a trava já vem junto do clarão da batida)
+    if (s.travou >= 0 && s.travou < 0.6) {
+      luzEngate(ctx, R, OURO, 0.5 * Math.exp(-s.travou / 0.14), null);
+      brilhoRedondo(ctx, FOCO.x, FOCO.y, 200, OURO, 0.3 * Math.exp(-s.travou / 0.12));
     }
     if (s.espera > 0) {
       espera(ctx, s);

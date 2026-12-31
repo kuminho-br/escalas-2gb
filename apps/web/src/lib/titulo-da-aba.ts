@@ -1,8 +1,11 @@
-// O título da aba do navegador: "{tela} · Sistema de Gestão - 2º GB". O nome da tela é o do menu; na ficha, "Militar"; no login, "Entrar";
+// O título da aba do navegador: "{tela} · Nexus". O nome da tela é o do menu; na ficha, "Militar"; no login, "Entrar";
 // na tela inicial, só o nome do sistema. Nenhum nome de militar vai para o título (ele fica no histórico do navegador e nos favoritos).
 import { MODULO_DO_LABORATORIO, MODULOS } from './modulos';
 
-export const NOME_DO_SISTEMA = 'Sistema de Gestão - 2º GB';
+/** O nome do sistema (9.3): a marca. A API tem a constante equivalente em `nome-do-sistema.ts`. */
+export const NOME_DO_SISTEMA = 'Nexus';
+/** O nome por extenso, na mensagem de primeiro acesso e na folha da ficha. */
+export const SISTEMA_NEXUS = `Sistema ${NOME_DO_SISTEMA}`;
 
 /** As telas que não estão no menu (ou que têm um nome próprio na aba). */
 const FORA_DO_MENU: Record<string, string> = {

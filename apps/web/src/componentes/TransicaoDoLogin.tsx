@@ -33,7 +33,7 @@ export function TransicaoDoLogin() {
       const faixa = document.querySelector(`[${MARCA_DA_FAIXA}]`)?.getBoundingClientRect() ?? null;
       // a saudação é medida a cada quadro, como a faixa: segue a tela se ela mudar (redimensionar, nome em duas linhas)
       const saudacao = document.querySelector(`[${MARCA_DA_SAUDACAO}]`)?.getBoundingClientRect() ?? null;
-      desenhar(ctx, { t: q.t, resposta: q.resposta, largura, altura, faixa, imagem: q.imagem, botao: q.botao, saudacao });
+      desenhar(ctx, { t: q.t, resposta: q.resposta, largura, altura, faixa, imagem: q.imagem, semJato: q.semJato, botao: q.botao, saudacao });
     }
     registrarPintor(pintar);
     return () => registrarPintor(null);

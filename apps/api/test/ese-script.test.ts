@@ -303,7 +303,7 @@ describe('o script do Console do ESE na tela real (6.292)', () => {
   it('não há modo ensaio: o script lança e confirma direto, e o alto diz onde colar', () => {
     const script = gerarScript(DOIS_BLOCOS, opcoes());
     expect(script).not.toMatch(/ENSAIO|GRAVAR/);
-    expect(script).toContain('// Sistema de Escalas 2º GB: lançamento da escala no ESE. Cole no Console da página principal do ESE, com a grade de escalas aberta e já logado.');
+    expect(script).toContain('// Sistema Nexus: lançamento da escala no ESE. Cole no Console da página principal do ESE, com a grade de escalas aberta e já logado.');
     expect(script).toContain('allow pasting (Firefox) ou permitir colar (Chrome)');
     expect(script).toContain('// Lança: o mês inteiro.');
   });

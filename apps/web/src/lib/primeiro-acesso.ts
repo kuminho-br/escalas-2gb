@@ -1,4 +1,5 @@
 // A mensagem pronta para o WhatsApp do primeiro acesso (6.131, item 149): o auxiliar gera a senha provisória, copia e cola para a pessoa.
+import { SISTEMA_NEXUS } from './titulo-da-aba';
 
 const DATA_E_HORA = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Recife', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
@@ -16,7 +17,7 @@ export function dataEHoraDe(iso: string): string {
  */
 export function mensagemDoPrimeiroAcesso({ link, email, senha, validaAte }: { link: string; email: string; senha: string; validaAte: string }): string {
   return [
-    `Sistema de Gestão - 2º GB: ${link}`,
+    `${SISTEMA_NEXUS}: ${link}`,
     `Entre com o e-mail: ${email}`,
     `Senha provisória: ${senha} (vale até ${dataEHoraDe(validaAte)})`,
     'Ao entrar, o sistema pede que você crie a sua senha.',

@@ -37,7 +37,7 @@ const pedidos = (fetchFalso: ReturnType<typeof simularApi>) =>
 
 describe('a tela de Missões (6.183.1)', () => {
   it('o título da aba e da tela é Missões', async () => {
-    expect(tituloDaAba('/missoes')).toBe('Missões · Sistema de Gestão - 2º GB');
+    expect(tituloDaAba('/missoes')).toBe('Missões · Nexus');
     montar();
     expect(await screen.findByRole('heading', { level: 1, name: 'Missões' })).toBeInTheDocument();
   });

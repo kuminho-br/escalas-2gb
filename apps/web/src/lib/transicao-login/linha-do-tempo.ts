@@ -15,6 +15,10 @@ export const TEMPOS = {
   giroInicio: 0.52,
   trava: 0.7,
   aguaMinima: 0.9,
+  /** V3: da aprovação até a água, para as garras terminarem de travar antes */
+  daTravaAAgua: 0.3,
+  /** V3: o jato leva este tanto para se formar, depois que a água chega ao esguicho */
+  jato: 0.4,
   erroMinimo: 0.85,
   /** a mangueira enche */
   pressurizacao: 1.05,
@@ -36,7 +40,7 @@ const chegou = (t: number, resposta: Resposta) => (resposta && t >= resposta.em 
 
 /** Quando a água começa: na aprovação, mas nunca antes de 0,90 s. */
 export function inicioDaAgua(resposta: Resposta): number | null {
-  return resposta?.tipo === 'aprovada' ? Math.max(TEMPOS.aguaMinima, resposta.em) : null;
+  return resposta?.tipo === 'aprovada' ? Math.max(TEMPOS.aguaMinima, resposta.em + TEMPOS.daTravaAAgua) : null;
 }
 
 /** Quando as mangueiras começam a recuar: na recusa (ou na falha do servidor), mas nunca antes de 0,85 s. */

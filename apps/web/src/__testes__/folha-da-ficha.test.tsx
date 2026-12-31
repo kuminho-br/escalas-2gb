@@ -111,7 +111,7 @@ describe('Exportar PDF: a folha da ficha (6.127)', () => {
     const f = await folha();
     await userEvent.click(await screen.findByRole('button', { name: 'Exportar PDF' }));
     expect(imprimir).toHaveBeenCalledTimes(1);
-    expect(f.getByText(/Emitida pelo próprio militar em \d{2}\/\d{2}\/\d{4}, às \d{2}h\d{2}, no Sistema de Gestão do 2º GB\./)).toBeInTheDocument();
+    expect(f.getByText(/Emitida pelo próprio militar em \d{2}\/\d{2}\/\d{4}, às \d{2}h\d{2}, no Sistema Nexus\./)).toBeInTheDocument();
   });
 
   it('o botão fica no alto da ficha (junto do título), e a folha e o botão não aparecem na impressão da tela', async () => {

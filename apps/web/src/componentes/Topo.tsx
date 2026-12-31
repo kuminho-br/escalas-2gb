@@ -6,6 +6,7 @@ import { consultaUnidadesDaBusca } from '@/api/consulta';
 import type { Eu } from '@/api/eu';
 import { podeDescartar } from '@/componentes/AlteracoesPendentes';
 import { DegrausDaUnidade } from '@/componentes/DegrausDaUnidade';
+import { MarcaNexus } from '@/componentes/marca/Nexus';
 import { TodasAsUnidades } from '@/componentes/TodasAsUnidades';
 import { useSair } from '@/componentes/useSair';
 import { montarArvore, ramoDe } from '@/lib/arvore-de-unidades';
@@ -21,20 +22,25 @@ import {
   DropdownMenuTrigger,
 } from '@/componentes/ui/dropdown-menu';
 
-/** O brasão com o nome do sistema, que leva ao início, e o fio que o separa da unidade. */
-function Brasao({ soNoComputador = false }: { soNoComputador?: boolean }) {
+/**
+ * O Nexus (o símbolo e o nome, nas cores do tema), que leva ao início, e o fio que o separa da unidade (9.3). Em tela estreita fica só o símbolo; com o menu escondido, no tablet também: o nome do
+ * sistema esmagava o caminho da unidade.
+ */
+function Marca({ soNoComputador = false }: { soNoComputador?: boolean }) {
   return (
     <>
-      <Link to="/" aria-label="Ir para o início" className={cn('-ml-1 flex shrink-0 items-center gap-2.5 rounded-controle', soNoComputador && 'max-md:hidden')}>
-        <img src="/brasao-2gb.png" alt="Brasão do 2º Grupamento de Bombeiros" width={34} height={34} className="size-8 object-contain md:size-8.5" />
-        {/* com o menu escondido, no tablet fica só o brasão: o nome do sistema esmagava o caminho da unidade */}
-        <strong className={cn('font-cond text-lg font-semibold whitespace-nowrap max-sm:hidden', soNoComputador && 'max-lg:hidden')}>
-          Sistema de Gestão <span className="whitespace-nowrap">- 2º GB</span>
-        </strong>
+      <Link to="/" aria-label="Ir para o início" className={cn('-ml-1 flex shrink-0 items-center rounded-controle', soNoComputador && 'max-md:hidden')}>
+        <MarcaNexus fundo="tema" tamanho={26} mostrarNome className={cn('max-sm:hidden', soNoComputador && 'max-lg:hidden')} />
+        <MarcaNexus fundo="tema" tamanho={30} className={cn('sm:hidden', soNoComputador && 'lg:hidden')} />
       </Link>
       <span aria-hidden className="h-6 w-px shrink-0 bg-linha max-md:hidden" />
     </>
   );
+}
+
+/** O brasão da unidade (do 2º GB, por enquanto) abrindo o caminho da unidade; o brasão por unidade como cadastro fica para a fase 11. */
+function BrasaoDaUnidade() {
+  return <img src="/brasao-2gb.png" alt="Brasão do 2º Grupamento de Bombeiros" width={26} height={26} className="size-6.5 shrink-0 object-contain" />;
 }
 
 /** `botaoDoMenu` é a referência do botão que abre o menu do celular: o foco volta a ele quando o menu fecha pelo teclado. */
@@ -81,42 +87,45 @@ export function Topo({ eu, aoAbrirMenu, botaoDoMenu, semTrilho = false, menuEsco
       <span data-fio-vinho aria-hidden className="absolute inset-x-0 top-0 h-0.75 bg-vinho" />
       {/* sem o trilho (tela inicial e Minha ficha) o brasão leva de volta ao início */}
       {semTrilho ? (
-        <Brasao />
+        <Marca />
       ) : (
         <>
           <button ref={botaoDoMenu} type="button" onClick={aoAbrirMenu} className="-ml-1 rounded p-1.5 text-tinta md:hidden" aria-label="Abrir menu">
             <Menu className="size-5" aria-hidden />
           </button>
           {/* com o menu escondido o brasão sai dele para o cabeçalho (6.143, item 148); no celular o menu continua abrindo de lado */}
-          {menuEscondido && <Brasao soNoComputador />}
+          {menuEscondido && <Marca soNoComputador />}
         </>
       )}
-      {temSeletor ? (
-        <DegrausDaUnidade
-          arvore={arvore}
-          unidade={eu.unidade}
-          soConsulta={eu.soConsulta}
-          acessoDe={acessoDe}
-          aoEscolher={escolher}
-          todasAsUnidades={<TodasAsUnidades valor={eu.unidade.id} trabalho={ramoDe(arvoreDeTrabalho, eu.unidade.id)} consulta={ramoDe(arvoreDeConsulta, eu.unidade.id)} aoEscolher={escolher} />}
-        />
-      ) : (
-        // com uma unidade só (o auxiliar de uma seção, o militar comum) o caminho é só para leitura; no celular só a seção atual cabe
-        <nav aria-label="Unidade" className="min-w-0 flex-1 font-cond text-corpo text-apagado">
-          <span data-caminho-curto aria-hidden className="truncate font-medium text-tinta md:hidden">{eu.unidade.caminho.at(-1)}</span>
-          <ol className="flex min-w-0 items-center gap-2 max-md:sr-only">
-            {eu.unidade.caminho.map((sigla, i, todas) => {
-              const atual = i === todas.length - 1;
-              return (
-                <li key={i} aria-current={atual ? 'location' : undefined} className={atual ? 'flex min-w-0 items-center gap-2 font-medium text-tinta md:max-w-40 md:shrink-0 lg:max-w-60' : 'flex min-w-0 items-center gap-2'}>
-                  {i > 0 && <ChevronRight aria-hidden className="size-3.5 shrink-0 text-apagado/60" />}
-                  <span className="truncate">{sigla}</span>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-      )}
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <BrasaoDaUnidade />
+        {temSeletor ? (
+          <DegrausDaUnidade
+            arvore={arvore}
+            unidade={eu.unidade}
+            soConsulta={eu.soConsulta}
+            acessoDe={acessoDe}
+            aoEscolher={escolher}
+            todasAsUnidades={<TodasAsUnidades valor={eu.unidade.id} trabalho={ramoDe(arvoreDeTrabalho, eu.unidade.id)} consulta={ramoDe(arvoreDeConsulta, eu.unidade.id)} aoEscolher={escolher} />}
+          />
+        ) : (
+          // com uma unidade só (o auxiliar de uma seção, o militar comum) o caminho é só para leitura; no celular só a seção atual cabe
+          <nav aria-label="Unidade" className="min-w-0 flex-1 font-cond text-corpo text-apagado">
+            <span data-caminho-curto aria-hidden className="truncate font-medium text-tinta md:hidden">{eu.unidade.caminho.at(-1)}</span>
+            <ol className="flex min-w-0 items-center gap-2 max-md:sr-only">
+              {eu.unidade.caminho.map((sigla, i, todas) => {
+                const atual = i === todas.length - 1;
+                return (
+                  <li key={i} aria-current={atual ? 'location' : undefined} className={atual ? 'flex min-w-0 items-center gap-2 font-medium text-tinta md:max-w-40 md:shrink-0 lg:max-w-60' : 'flex min-w-0 items-center gap-2'}>
+                    {i > 0 && <ChevronRight aria-hidden className="size-3.5 shrink-0 text-apagado/60" />}
+                    <span className="truncate">{sigla}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+        )}
+      </div>
       {erroSair && (
         <p role="alert" className="absolute top-full right-4 mt-2 max-w-[calc(100%-2rem)] rounded-md border border-linha bg-superficie px-3 py-2 text-sm text-alerta shadow-sm md:right-8">
           {erroSair}

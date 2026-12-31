@@ -47,14 +47,16 @@ describe('o menu largo (o estado de quem nunca escolheu)', () => {
     for (const fora of ['Estrutura', 'Histórico', 'Ajuda']) expect(within(menu()).queryByText(fora)).toBeNull();
   });
 
-  it('largura de 240 px; no alto o brasão e a unidade, e logo abaixo "Recolher" e "Esconder", antes dos itens', async () => {
+  it('largura de 240 px; no alto o brasão, o nome do módulo e "Sistema Nexus", e logo abaixo "Recolher" e "Esconder", antes dos itens', async () => {
     await entrar();
     expect(menu().parentElement?.className).toContain('md:grid-cols-[240px_1fr]');
     expect(menu().className).toContain('md:w-60');
     const casa = within(menu()).getByRole('link', { name: 'Ir para o início' });
     expect(within(casa).getByRole('img', { name: 'Brasão do 2º Grupamento de Bombeiros' })).toHaveAttribute('src', '/brasao-2gb.png');
-    expect(casa).toHaveTextContent('1ª SB');
-    expect(casa).toHaveTextContent('Sistema de Gestão - 2º GB');
+    // 9.3: a primeira linha é o módulo (a unidade já está no caminho da barra do topo), e a segunda, o sistema
+    expect(casa).toHaveTextContent('Confecção de Escalas');
+    expect(casa).toHaveTextContent('Sistema Nexus');
+    expect(casa).not.toHaveTextContent('1ª SB');
     const recolher = within(menu()).getByRole('button', { name: 'Recolher' });
     const esconder = within(menu()).getByRole('button', { name: 'Esconder' });
     const primeiroItem = within(menu()).getByRole('link', { name: 'Efetivo do dia' });
@@ -127,12 +129,14 @@ describe('esconder e trazer de volta', () => {
     await userEvent.click(within(menu()).getByRole('button', { name: 'Esconder' }));
     const casa = cabecalho().getByRole('link', { name: 'Ir para o início' });
     expect(casa).toHaveAttribute('href', '/');
-    expect(within(casa).getByRole('img', { name: 'Brasão do 2º Grupamento de Bombeiros' })).toHaveAttribute('src', '/brasao-2gb.png');
+    expect(casa).toHaveTextContent('NEXUS');
     // no celular nada muda: continua o botão de abrir o menu, e o brasão do cabeçalho é só do computador
     expect(cabecalho().getByRole('button', { name: 'Abrir menu' })).toBeInTheDocument();
     expect(casa.className).toContain('max-md:hidden');
-    // no tablet fica só o brasão: com o nome do sistema o caminho da unidade não cabe
-    expect(casa.querySelector('strong')!.className).toContain('max-lg:hidden');
+    // no tablet fica só o símbolo: com o nome do sistema o caminho da unidade não cabe
+    const [comNome, soSimbolo] = [...casa.querySelectorAll('[data-testid="marca-nexus"]')];
+    expect(comNome!.className).toContain('max-lg:hidden');
+    expect(soSimbolo!.className).toContain('lg:hidden');
   });
 
   it('escondido a partir do menu recolhido, "Menu" volta ao recolhido', async () => {

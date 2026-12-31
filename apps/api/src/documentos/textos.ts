@@ -1,4 +1,6 @@
 // Os textos fixos do documento em PDF (6.161), num lugar só, como em permutas/texto-do-sei.ts (o documento da permuta para o SEI, 6.327).
+import { SISTEMA_NEXUS } from '../nome-do-sistema.ts';
+
 export const TEXTOS = {
   estado: 'Estado de Pernambuco',
   secretaria: 'Secretaria de Defesa Social',
@@ -41,7 +43,7 @@ export const TEXTOS = {
   vago: '(vago)',
   entrouPorPermuta: (sei: string | null) => (sei ? `entrou por permuta (${sei})` : 'entrou por permuta'),
   saiu: 'saiu',
-  geradoPeloSistema: 'Gerado pelo Sistema de Escalas em ',
+  geradoPeloSistema: `Gerado pelo ${SISTEMA_NEXUS} em `,
   porQuem: (por: string) => `, por ${por}`,
   pagina: (p: number, n: number) => `Página ${p} de ${n}`,
   traco: '—',

@@ -346,8 +346,8 @@ describe('o cadastro da enquete', () => {
   });
 
   it('os títulos da aba', () => {
-    expect(tituloDaAba('/destaques')).toBe('Destaques do 2º GB · Sistema de Gestão - 2º GB');
-    expect(tituloDaAba('/destaques/acompanhamento')).toBe('Destaques do 2º GB · Sistema de Gestão - 2º GB');
-    expect(tituloDaAba('/destaques/enquetes')).toBe('Enquetes · Sistema de Gestão - 2º GB');
+    expect(tituloDaAba('/destaques')).toBe('Destaques do 2º GB · Nexus');
+    expect(tituloDaAba('/destaques/acompanhamento')).toBe('Destaques do 2º GB · Nexus');
+    expect(tituloDaAba('/destaques/enquetes')).toBe('Enquetes · Nexus');
   });
 });

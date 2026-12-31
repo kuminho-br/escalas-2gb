@@ -19,7 +19,7 @@ export const relogio = {
  */
 export type Transicao = { fase: 'parada' | 'cobrindo' | 'afastando' | 'pousou'; entrando: boolean; cartoes: boolean };
 /** O que a camada desenha num quadro; null = limpar e esconder o `canvas`. */
-export type QuadroDaCamada = { t: number; resposta: Resposta; imagem: HTMLImageElement; botao: { x: number; y: number; w: number } | null; some: number } | null;
+export type QuadroDaCamada = { t: number; resposta: Resposta; imagem: HTMLImageElement; semJato: HTMLImageElement; botao: { x: number; y: number; w: number } | null; some: number } | null;
 
 const PARADA: Transicao = { fase: 'parada', entrando: false, cartoes: true };
 const SUMICO = 0.3;
@@ -28,6 +28,8 @@ export const MARCA_DA_FAIXA = 'data-faixa-boas-vindas';
 export const MARCA_DA_SAUDACAO = 'data-saudacao-da-faixa';
 
 let imagem: HTMLImageElement | null = null;
+/** V3: a mesma imagem sem o jato do esguicho, que aparece até a água chegar lá */
+let semJato: HTMLImageElement | null = null;
 let pronta = false;
 let estado: Transicao = PARADA;
 let t0: number | null = null;
@@ -55,12 +57,27 @@ const temCanvas = () => {
   }
 };
 
-/** Carrega a imagem da cena e faz os recortes dela; chamado quando a tela de login abre. Sem `canvas` ou sem a imagem, a cena nunca fica pronta. */
+/**
+ * Carrega as duas imagens da cena (a foto de hoje, com o jato, e a mesma sem o jato, 9.3) e faz os recortes da primeira; chamado quando a tela de login abre. Sem `canvas` ou sem uma das imagens, a cena
+ * nunca fica pronta (a entrada é a curta).
+ */
 export function preparar(): void {
   if (imagem || typeof Image === 'undefined') return;
   const img = new Image();
+  const sem = new Image();
   imagem = img;
-  img.onload = () => {
+  semJato = sem;
+  let carregadas = 0;
+  const falhou = () => {
+    // deixa tentar de novo na próxima vez que o login abrir
+    if (imagem === img) {
+      imagem = null;
+      semJato = null;
+    }
+  };
+  const carregou = () => {
+    carregadas += 1;
+    if (carregadas < 2) return;
     try {
       if (!temCanvas()) return;
       prepararRecortes(img);
@@ -69,15 +86,16 @@ export function preparar(): void {
       pronta = false;
     }
   };
-  img.onerror = () => {
-    // deixa tentar de novo na próxima vez que o login abrir
-    if (imagem === img) imagem = null;
-  };
+  img.onload = carregou;
+  sem.onload = carregou;
+  img.onerror = falhou;
+  sem.onerror = falhou;
   img.src = '/boas-vindas.jpg';
+  sem.src = '/combate-sem-jato.jpg';
 }
 
 export function cenaPronta(): boolean {
-  return pronta && imagem !== null;
+  return pronta && imagem !== null && semJato !== null;
 }
 
 function resolverErro() {
@@ -107,7 +125,7 @@ function terminar() {
 }
 function tique() {
   pedido = 0;
-  if (t0 === null || !imagem) return;
+  if (t0 === null || !imagem || !semJato) return;
   const t = (relogio.agora() - t0) / 1000;
   const quadro = quadroEm(t, resposta);
   const chegando = quadro === 'afastamento' || quadro === 'boas-vindas';
@@ -143,7 +161,7 @@ function tique() {
     return;
   }
   try {
-    pintor?.({ t, resposta, imagem, botao, some: sumirDesde === null ? 1 : Math.max(0, 1 - (t - sumirDesde) / SUMICO) });
+    pintor?.({ t, resposta, imagem, semJato, botao, some: sumirDesde === null ? 1 : Math.max(0, 1 - (t - sumirDesde) / SUMICO) });
   } catch {
     // um quadro que não deu para desenhar não pode prender a tela: a linha do tempo segue, e as promessas se cumprem na hora delas
   }

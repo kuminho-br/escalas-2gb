@@ -33,13 +33,19 @@ describe('as funções do cabeçalho', () => {
 });
 
 describe('o cabeçalho', () => {
-  it('na tela inicial: o brasão do 2º GB e o nome do sistema levam ao início', async () => {
+  it('na tela inicial: o Nexus (o símbolo e o nome) leva ao início, e o brasão do 2º GB abre o caminho da unidade (9.3)', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
     abrir('/');
     const inicio = await screen.findByRole('link', { name: 'Ir para o início' });
-    expect(within(inicio).getByRole('img', { name: 'Brasão do 2º Grupamento de Bombeiros' })).toHaveAttribute('src', '/brasao-2gb.png');
-    expect(inicio).toHaveTextContent('Sistema de Gestão - 2º GB');
+    expect(inicio).toHaveTextContent('NEXUS');
     expect(inicio).toHaveAttribute('href', '/');
+    expect(within(inicio).queryByRole('img', { name: 'Brasão do 2º Grupamento de Bombeiros' })).toBeNull();
+    const brasao = within(screen.getByRole('banner')).getByRole('img', { name: 'Brasão do 2º Grupamento de Bombeiros' });
+    expect(brasao).toHaveAttribute('src', '/brasao-2gb.png');
+    // o brasão vem depois do fio e antes do caminho, os dois à direita do Nexus
+    const caminho = screen.getByRole('navigation', { name: 'Unidade' });
+    expect(inicio.compareDocumentPosition(brasao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(brasao.compareDocumentPosition(caminho) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('o fio vinho no alto', async () => {
@@ -92,11 +98,11 @@ describe('o cabeçalho', () => {
 });
 
 describe('o nome do sistema', () => {
-  it('no menu do celular (o Trilho) também é "Sistema de Gestão - 2º GB"', async () => {
+  it('no menu (o Trilho) a segunda linha é "Sistema Nexus"', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
     abrir('/grade');
     const trilho = await screen.findByRole('navigation', { name: 'Navegação principal' });
-    expect(within(trilho).getByText('Sistema de Gestão - 2º GB')).toBeInTheDocument();
+    expect(within(trilho).getByText('Sistema Nexus')).toBeInTheDocument();
   });
 
   it('"Escalas 2º GB" não aparece em lugar nenhum do site', () => {

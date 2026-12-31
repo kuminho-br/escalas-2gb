@@ -81,12 +81,15 @@ describe('entrar de novo depois de sair', () => {
 });
 
 describe('entrar', () => {
-  it('a tela tem o título do sistema, o brasão do 2º GB e o cartão "Entrar"', async () => {
+  it('a tela tem o Nexus como título, o brasão do CBMPE, a frase do sistema e o formulário "Entrar" (9.3)', async () => {
     simularApi({ '/api/eu': { status: 401 } });
     abrir('/entrar');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sistema de Gestão - 2º GB' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Brasão do 2º GB' })).toHaveAttribute('src', '/brasao-2gb.png');
-    expect(screen.getByText('2º Grupamento de Bombeiros · Corpo de Bombeiros Militar de Pernambuco')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /NEXUS/ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Brasão do CBMPE' })).toHaveAttribute('src', '/brasao-cbmpe.png');
+    expect(screen.getByText('Sistema Integrado de Gestão do CBMPE')).toBeInTheDocument();
+    // saem o brasão e o nome do 2º GB
+    expect(screen.queryByRole('img', { name: 'Brasão do 2º GB' })).toBeNull();
+    expect(screen.queryByText(/2º Grupamento de Bombeiros/)).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Entrar' })).toBeInTheDocument();
   });
 

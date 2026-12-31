@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { LinhaDoResumo } from '../src/documentos/resumo-por-militar.ts';
-import { desenharFolhas, type Assinatura, type BlocoDaFolha, type TabelaDaParte, type DiaNaFolha, type FioNaFolha, type FundoNaFolha, type GuarnicaoNaFolha, type IconeNaFolha, type LinhaDaGuarnicao, type TextoNaFolha } from '../src/documentos/folha.ts';
+import { desenharFolhas, type Assinatura, type BlocoDaFolha, type TabelaDaParte, type DiaNaFolha, type FioNaFolha, type FundoNaFolha, type GuarnicaoNaFolha, type IconeNaFolha, type LinhaDaGuarnicao, type MarcaNaFolha, type TextoNaFolha } from '../src/documentos/folha.ts';
 
 // 6.161, Task 2: a folha A4 do documento, desenhada com o pdf-lib, sem banco. Os textos desenhados vão para um registro (página, texto, posição): é por ele que o teste lê a folha. Nomes fictícios.
 const CABECALHO_PUBLICADA = { linhaDaUnidade: '1ª SB / 2º GB · Caruaru · DInter 1', estado: { previa: false as const, em: '28/11/2026' } };
@@ -20,10 +20,11 @@ async function desenhar(blocos: BlocoDaFolha[], previa = false, o: { aviso?: boo
   const registro: TextoNaFolha[] = [];
   const fios: FioNaFolha[] = [];
   const icones: IconeNaFolha[] = [];
+  const marcas: MarcaNaFolha[] = [];
   const cabecalho = previa ? CABECALHO_PREVIA(o.aviso ?? true) : CABECALHO_PUBLICADA;
   const assinatura = o.assinatura === undefined ? ASSINATURA : o.assinatura;
-  const pdf = await desenharFolhas({ cabecalho, titulo: 'Escala Defensoria Pública Caruaru', subtitulo: 'Dezembro de 2026 · 21 dias com escalados', blocos, assinatura, rodape: RODAPE }, { registro, fios, icones });
-  return { pdf, registro, fios, icones, doc: await PDFDocument.load(pdf) };
+  const pdf = await desenharFolhas({ cabecalho, titulo: 'Escala Defensoria Pública Caruaru', subtitulo: 'Dezembro de 2026 · 21 dias com escalados', blocos, assinatura, rodape: RODAPE }, { registro, fios, icones, marcas });
+  return { pdf, registro, fios, icones, marcas, doc: await PDFDocument.load(pdf) };
 }
 const textosDaPagina = (r: TextoNaFolha[], p: number) => r.filter((t) => t.pagina === p).map((t) => t.texto);
 // o efetivo do dia (6.161.3): a linha ocupada, a vaga e a guarnição com a sigla da viatura
@@ -68,7 +69,21 @@ describe('a folha A4 do documento', () => {
     for (let p = 0; p < n; p++) {
       expect(textosDaPagina(registro, p)).toContain(`Página ${p + 1} de ${n}`);
       // a data e a hora vão em negrito, como no mockup: são três trechos na mesma linha
-      expect(textosDaPagina(registro, p).join('|')).toContain('Gerado pelo Sistema de Escalas em |09/12/2026 às 14:32|, por 2º SGT FICTICIO');
+      expect(textosDaPagina(registro, p).join('|')).toContain('Gerado pelo Sistema Nexus em |09/12/2026 às 14:32|, por 2º SGT FICTICIO');
+    }
+  });
+
+  // 9.3: o pé leva o símbolo do Nexus, pequeno e numa cor só, antes da frase
+  it('o pé de cada folha leva o símbolo do Nexus em uma cor só, e a frase começa depois dele', async () => {
+    const { registro, doc, marcas } = await desenhar([{ tipo: 'tabela-do-mes', dias: dias(40) }]);
+    expect(doc.getPageCount()).toBeGreaterThan(1);
+    expect(marcas.map((m) => m.pagina)).toEqual(Array.from({ length: doc.getPageCount() }, (_, p) => p));
+    for (const m of marcas) {
+      expect(rgb255(m.cor)).toEqual([51, 51, 51]);
+      const frase = registro.find((t) => t.pagina === m.pagina && t.texto === 'Gerado pelo Sistema Nexus em ')!;
+      expect(frase.x).toBeGreaterThan(m.x + m.lado);
+      // o símbolo fica na mesma linha da frase, na altura dela
+      expect(Math.abs(m.y - frase.y)).toBeLessThan(m.lado);
     }
   });
 

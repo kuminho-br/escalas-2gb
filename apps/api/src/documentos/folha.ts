@@ -6,6 +6,7 @@
 // quebra a linha. O rodapé (quem gerou e "Página p de n") é desenhado depois de todas as folhas existirem.
 import { motivoDoAfastamento } from 'contratos';
 import { degrees, LineCapStyle, PDFDocument, rgb, StandardFonts, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
+import { SISTEMA_NEXUS } from '../nome-do-sistema.ts';
 import { BRASAO_CBMPE_PNG } from './brasao.ts';
 import type { LinhaDoResumo } from './resumo-por-militar.ts';
 import { TEXTOS } from './textos.ts';
@@ -50,6 +51,8 @@ export type TextoNaFolha = { pagina: number; texto: string; x: number; y: number
 export type FioNaFolha = { pagina: number; x1: number; x2: number; y: number; espessura: number; cor: RGB };
 /** Um ícone desenhado (para os testes): a troca da permuta (vinho) ou a seta para baixo de quem saiu por afastamento (vermelho); `x` e `y` são o canto de cima à esquerda. */
 export type IconeNaFolha = { pagina: number; tipo: 'troca' | 'saida'; x: number; y: number; cor: RGB };
+/** O símbolo do Nexus no pé de cada folha (9.3): o canto de baixo à esquerda em (x, y) e o lado do quadrado, em pt. */
+export type MarcaNaFolha = { pagina: number; x: number; y: number; lado: number; cor: RGB };
 /** Um fundo de cor desenhado (para os testes): onde está o retângulo, com `y` o de baixo. */
 export type FundoNaFolha = { pagina: number; x: number; y: number; largura: number; altura: number; cor: RGB };
 /** `assinatura`: nula no efetivo do dia (6.161.3), que termina no último turno. */
@@ -209,8 +212,9 @@ class Folhas {
   readonly fios: FioNaFolha[] | undefined;
   readonly fundos: FundoNaFolha[] | undefined;
   readonly icones: IconeNaFolha[] | undefined;
+  readonly marcas: MarcaNaFolha[] | undefined;
 
-  constructor(doc: PDFDocument, fontes: Fontes, brasao: PDFImage, d: Documento, registro?: TextoNaFolha[], fios?: FioNaFolha[], fundos?: FundoNaFolha[], icones?: IconeNaFolha[]) {
+  constructor(doc: PDFDocument, fontes: Fontes, brasao: PDFImage, d: Documento, registro?: TextoNaFolha[], fios?: FioNaFolha[], fundos?: FundoNaFolha[], icones?: IconeNaFolha[], marcas?: MarcaNaFolha[]) {
     this.doc = doc;
     this.fontes = fontes;
     this.brasao = brasao;
@@ -219,6 +223,7 @@ class Folhas {
     this.fios = fios;
     this.fundos = fundos;
     this.icones = icones;
+    this.marcas = marcas;
     this.permitidos = new Set(fontes.normal.getCharacterSet());
   }
 
@@ -746,6 +751,31 @@ class Folhas {
       this.pagina.drawSvgPath(d, { x, y, scale: (12 * PX) / 24, borderColor: C.vinho, borderWidth: 2, borderLineCap: LineCapStyle.Round });
     this.icones?.push({ pagina: this.paginas.indexOf(this.pagina), tipo: 'troca', x, y, cor: C.vinho });
   }
+  /**
+   * O símbolo do Nexus numa cor só, com o canto de baixo à esquerda em (x, y) e `lado` pt de lado (9.3; as formas são as de `docs/telas/refatoracao/marca-nexus/simbolos.js`, o cabo liso). Sobre o papel branco, o vão
+   * onde uma peça passa por trás da outra é uma faixa branca: o cabo passa por trás do mosquetão embaixo e pela frente em cima.
+   */
+  private marcaNoPe(pagina: PDFPage, x: number, y: number, lado: number) {
+    const escala = lado / 100;
+    const topo = y + lado;
+    const desenhar = (d: string, o: { cor: RGB; largura: number }) => pagina.drawSvgPath(d, { x, y: topo, scale: escala, borderColor: o.cor, borderWidth: o.largura });
+    const CABO = 'M20 96 V52 a20 20 0 0 1 40 0 V96';
+    const ARCO_DO_CABO = 'M20 52 a20 20 0 0 1 40 0';
+    const ARCO_DO_MOSQUETAO = 'M40 58 a20 20 0 0 0 40 0';
+    const tinta = { cor: C.t333, largura: 12.5 };
+    const vao = { cor: C.branco, largura: 19 };
+    desenhar(CABO, tinta);
+    desenhar(ARCO_DO_MOSQUETAO, vao);
+    desenhar('M40 24 V58 a20 20 0 0 0 40 0 L73 24 a16.5 16.5 0 0 0 -33 0 Z', tinta);
+    // a trava de rosca: o retângulo de 19 × 26 girado 11,6° para o lado, centrado em (76,4; 39)
+    const giro = (-11.6 * Math.PI) / 180;
+    const canto = ([px, py]: [number, number]) => `${(76.4 + px * Math.cos(giro) - py * Math.sin(giro)).toFixed(2)} ${(39 + px * Math.sin(giro) + py * Math.cos(giro)).toFixed(2)}`;
+    pagina.drawSvgPath(`M${canto([-9.5, -13])} L${canto([9.5, -13])} L${canto([9.5, 13])} L${canto([-9.5, 13])} Z`, { x, y: topo, scale: escala, color: C.t333 });
+    desenhar('M70.6 57.4 L88.4 53.8', { cor: C.branco, largura: 2 });
+    desenhar(ARCO_DO_CABO, vao);
+    desenhar(ARCO_DO_CABO, tinta);
+    this.marcas?.push({ pagina: this.paginas.indexOf(pagina), x, y, lado, cor: C.t333 });
+  }
   /** A seta para baixo de quem saiu por afastamento (6.181; 12 px, traço vermelho de 2,4 sobre 24: o haste `M12 4v15` e a ponta `m6 13 6 6 6-6`), com o canto de cima à esquerda em (x, y). */
   private iconeDeSaida(x: number, y: number) {
     for (const d of ['M12 4v15', 'm6 13 6 6 6-6'])
@@ -1127,6 +1157,10 @@ class Folhas {
       this.fio(ESQUERDA, yFio, DIREITA, 1 * PX, C.rodape, pagina);
       const y = 26 * PX + 3;
       let x = ESQUERDA;
+      // 9.3: o símbolo do Nexus, pequeno e numa cor só (o cabo liso, como nos 32 px para baixo), e a frase depois dele
+      const lado = 13 * PX;
+      this.marcaNoPe(pagina, x, y - 2 * PX, lado);
+      x += lado + 4 * PX;
       x += this.texto(TEXTOS.geradoPeloSistema, x, y, { ...e, pagina });
       x += this.texto(r.geradoEm, x, y, { ...eb, pagina });
       // 6.161.4: o "por …" leva o que sobra da linha, depois de deixar o "Página p de N" à direita; passando, termina em "…"
@@ -1151,14 +1185,14 @@ class Folhas {
 }
 
 /** Desenha o documento inteiro e devolve o PDF. `registro`, `fios`, `fundos` e `icones` (para os testes e a conferência) recebem cada texto, cada fio horizontal, cada fundo de cor e cada ícone desenhado. */
-export async function desenharFolhas(d: Documento, opcoes: { registro?: TextoNaFolha[]; fios?: FioNaFolha[]; fundos?: FundoNaFolha[]; icones?: IconeNaFolha[] } = {}): Promise<Uint8Array> {
+export async function desenharFolhas(d: Documento, opcoes: { registro?: TextoNaFolha[]; fios?: FioNaFolha[]; fundos?: FundoNaFolha[]; icones?: IconeNaFolha[]; marcas?: MarcaNaFolha[] } = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(d.titulo);
-  doc.setProducer('Sistema de Escalas');
-  doc.setCreator('Sistema de Escalas');
+  doc.setProducer(SISTEMA_NEXUS);
+  doc.setCreator(SISTEMA_NEXUS);
   const fontes = { normal: await doc.embedFont(StandardFonts.Helvetica), negrito: await doc.embedFont(StandardFonts.HelveticaBold), italico: await doc.embedFont(StandardFonts.HelveticaOblique) };
   const brasao = await doc.embedPng(BRASAO_CBMPE_PNG);
-  const f = new Folhas(doc, fontes, brasao, d, opcoes.registro, opcoes.fios, opcoes.fundos, opcoes.icones);
+  const f = new Folhas(doc, fontes, brasao, d, opcoes.registro, opcoes.fios, opcoes.fundos, opcoes.icones, opcoes.marcas);
   f.novaPagina();
   d.blocos.forEach((b) => {
     // o resumo leva o espaço dele (22 px) e a conta de caber: o título e o cabeçalho não ficam sozinhos no pé

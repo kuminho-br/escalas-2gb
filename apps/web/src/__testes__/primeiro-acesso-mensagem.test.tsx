@@ -36,7 +36,7 @@ const gerar = async () => {
   return within(await screen.findByRole('dialog'));
 };
 const MENSAGEM = [
-  `Sistema de Gestão - 2º GB: ${window.location.origin}`,
+  `Sistema Nexus: ${window.location.origin}`,
   'Entre com o e-mail: andrade@bombeiros.pe.gov.br',
   'Senha provisória: k7mq-3tav-p9xe (vale até 01/12/2026, 12:00)',
   'Ao entrar, o sistema pede que você crie a sua senha.',
@@ -51,7 +51,7 @@ afterEach(() => {
 describe('mensagemDoPrimeiroAcesso', () => {
   it('a mensagem tem as cinco linhas, com o link, o e-mail, a senha e a validade', () => {
     expect(mensagemDoPrimeiroAcesso({ link: 'https://sistema.exemplo.test', email: 'andrade@bombeiros.pe.gov.br', senha: 'k7mq-3tav-p9xe', validaAte: '2026-12-01T15:00:00.000Z' }).split('\n')).toEqual([
-      'Sistema de Gestão - 2º GB: https://sistema.exemplo.test',
+      'Sistema Nexus: https://sistema.exemplo.test',
       'Entre com o e-mail: andrade@bombeiros.pe.gov.br',
       // a hora é a de Recife (15:00Z = 12:00)
       'Senha provisória: k7mq-3tav-p9xe (vale até 01/12/2026, 12:00)',

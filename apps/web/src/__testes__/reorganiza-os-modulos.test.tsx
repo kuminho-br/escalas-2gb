@@ -66,9 +66,9 @@ describe('o Quiz é do módulo Instruções', () => {
   });
 
   it('a aba do navegador do Quiz diz o nome da tela do menu', () => {
-    expect(tituloDaAba('/quiz')).toBe('Salas · Sistema de Gestão - 2º GB');
-    expect(tituloDaAba('/quiz/deficiencias')).toBe('Deficiências · Sistema de Gestão - 2º GB');
-    expect(tituloDaAba('/instrucoes/acervo')).toBe('Acervo · Sistema de Gestão - 2º GB');
+    expect(tituloDaAba('/quiz')).toBe('Salas · Nexus');
+    expect(tituloDaAba('/quiz/deficiencias')).toBe('Deficiências · Nexus');
+    expect(tituloDaAba('/instrucoes/acervo')).toBe('Acervo · Nexus');
   });
 
   it('o comum abre /quiz/deficiencias e vê o trilho das Instruções com Salas, Acervo e Deficiências, esta marcada; a mesma tela', async () => {
@@ -124,7 +124,7 @@ describe('os Retornos são do Laboratório', () => {
     expect(lab.ve(comoEu({ ...EU_EXEMPLO, unidade: GB }))).toBe(false);
     expect(MODULOS.map((m) => m.id)).not.toContain('laboratorio' as never);
     expect(cartaDoEndereco('/laboratorio/retornos', {})).toBeNull();
-    expect(tituloDaAba('/laboratorio/retornos')).toBe('Retornos · Sistema de Gestão - 2º GB');
+    expect(tituloDaAba('/laboratorio/retornos')).toBe('Retornos · Nexus');
   });
 
   it('o administrador abre /laboratorio/retornos e vê o item Retornos no trilho do Laboratório', async () => {

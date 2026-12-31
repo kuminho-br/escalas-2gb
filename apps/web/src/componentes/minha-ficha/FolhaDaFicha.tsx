@@ -2,6 +2,7 @@ import type { MinhaFicha } from 'contratos';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { dataBr } from '@/lib/meses';
+import { SISTEMA_NEXUS } from '@/lib/titulo-da-aba';
 import { estaVazio, nomeDoCampo, textoDoValor, valorDaFicha } from '@/lib/pedido-da-ficha';
 import { voluntarioPjesNaFicha } from '@/lib/voluntario-pjes';
 
@@ -120,7 +121,7 @@ export function FolhaDaFicha({ ficha: f, emitidaEm }: { ficha: MinhaFicha; emiti
         </Bloco>
       </div>
       <footer className="folha-da-ficha__pe">
-        <p>{`Emitida pelo próprio militar em ${emissao(emitidaEm)}, no Sistema de Gestão do 2º GB. Traz os dados registrados nesse momento; pedidos de atualização que aguardam análise não entram.`}</p>
+        <p>{`Emitida pelo próprio militar em ${emissao(emitidaEm)}, no ${SISTEMA_NEXUS}. Traz os dados registrados nesse momento; pedidos de atualização que aguardam análise não entram.`}</p>
       </footer>
     </article>,
     document.body,

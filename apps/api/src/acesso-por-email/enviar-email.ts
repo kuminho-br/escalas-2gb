@@ -1,12 +1,13 @@
 // O envio de e-mail: a interface que `criarApp` recebe, o envio pela API do Brevo e o que roda depois que a resposta sai.
 // A chave do Brevo (`BREVO_API_KEY`) e o remetente (`EMAIL_REMETENTE`) vêm do ambiente e nunca vão para log, auditoria, teste ou mensagem de erro.
 import { waitUntil } from '@vercel/functions';
+import { SISTEMA_NEXUS } from '../nome-do-sistema.ts';
 
 export type EmailParaEnviar = { para: string; assunto: string; texto: string; html: string };
 /** Lança se o envio falhar. A mensagem do erro nunca leva a chave, o código nem o corpo do pedido. */
 export type EnviarEmail = (m: EmailParaEnviar) => Promise<void>;
 
-export const NOME_DO_REMETENTE = 'Sistema de Gestão - 2º GB';
+export const NOME_DO_REMETENTE = SISTEMA_NEXUS;
 
 export function enviarPeloBrevo(cfg: { chave: string; remetente: string; fetch?: typeof fetch }): EnviarEmail {
   const buscar = cfg.fetch ?? fetch;
