@@ -4,7 +4,7 @@
 
 **Objetivo:** levar o sistema do protótipo em Apps Script + Sheets para uma aplicação própria (banco, API, site), primeiro num ambiente de teste com cerca de 5 escalantes e depois no servidor do Estado.
 
-**O sistema** se chama "Sistema de Gestão - 2º GB" e tem três módulos: Confecção de escalas (fases 3, 4 e 8 em diante), Pecúlio do 2º GB (fase 5) e Visualização de escalas (fase 7). Como ele é pensado: `docs/superpowers/specs/2026-11-16-migracao-design.md`.
+**O sistema** se chama Nexus (marca aprovada em 31/12/2026, 6.328; antes, "Sistema de Gestão - 2º GB") e tem três módulos: Confecção de escalas (fases 3, 4 e 8 em diante), Pecúlio do 2º GB (fase 5) e Visualização de escalas (fase 7). Como ele é pensado: `docs/superpowers/specs/2026-11-16-migracao-design.md`.
 
 **Como ler:**
 - Este documento é só o mapa: a ordem das fases, a situação de cada entrega e onde está cada coisa.
@@ -138,6 +138,7 @@ Encerrada por decisão do usuário de 30/12/2026.
 - Acesso por unidade acima do GB, com um gestor por nível.
 - Tela de Histórico, sobre a auditoria que existe desde a fase 1 (fora do trilho do módulo de escala; o lugar se decide na fase 11).
 - Antiguidade acima do GB, pelos almanaques.
+- O brasão de cada unidade como cadastro, com o de cima valendo para as de baixo (hoje é a imagem fixa do 2º GB; decisão do usuário de 31/12/2026, ao aprovar a marca Nexus).
 - Servidor do Estado: cópia do banco, implantação, retirada do ambiente de teste. CPF e data de nascimento entram aqui (D7).
 
 ## Missões paralelas
