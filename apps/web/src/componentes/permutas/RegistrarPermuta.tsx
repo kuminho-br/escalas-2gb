@@ -41,7 +41,7 @@ function servicosDe(l: LinhaDaGrade): Servico[] {
  * o militar pelo nome ou matrícula e os serviços dele do mês em plaquinhas (só as que podem trocar são clicáveis; as outras trazem o motivo na dica). Embaixo, a conferência das regras (a cada mudança)
  * e o motivo obrigatório. Com a chave dos meses diferentes, a procura tem o link "Outro mês" (6.325): o dia, o militar e o serviço de outro mês, sem a Grade dele. Os botões são os do papel: o gestor vê "Registrar e autorizar" e "Só registrar"; o escalante, "Registrar e enviar ao gestor". Uma recusa na conferência desabilita os botões.
  */
-export function RegistrarPermuta({ mes, linhas, gestor, sai, colega, motivos, unidadeDaGrade, aoTrocar, aoEscolherColega, aoFechar, aoRegistrada }: {
+export function RegistrarPermuta({ mes, linhas, gestor, sai, colega, motivos, unidadeDaGrade, abrirNoOutroMes = false, aoTrocar, aoEscolherColega, aoFechar, aoRegistrada }: {
   mes: string;
   linhas: LinhaDaGrade[];
   gestor: boolean;
@@ -53,6 +53,8 @@ export function RegistrarPermuta({ mes, linhas, gestor, sai, colega, motivos, un
   motivos: MotivosDaTroca | null;
   /** a unidade da Grade com "Unidades subordinadas" (6.324): o "Outro mês" busca nela, com as chaves dela */
   unidadeDaGrade?: string;
+  /** a janela abre já no formulário do "Outro mês" (a ação da faixa da Grade, 6.325.1); "Voltar" leva à procura pelo nome */
+  abrirNoOutroMes?: boolean;
   /** "Trocar" num lado: a Grade volta àquele passo */
   aoTrocar: (lado: 'sai' | 'colega') => void;
   aoEscolherColega: (alocacaoId: string) => void;
@@ -88,7 +90,7 @@ export function RegistrarPermuta({ mes, linhas, gestor, sai, colega, motivos, un
   const [procurando, setProcurando] = useState(colega === null);
   const [texto, setTexto] = useState('');
   const [militarDaBusca, setMilitarDaBusca] = useState<string | null>(null);
-  const [outroMes, setOutroMes] = useState(false);
+  const [outroMes, setOutroMes] = useState(abrirNoOutroMes);
   const pronto = !!a && !!pontaB;
   // a conferência a cada mudança dos dois serviços; nunca grava
   const conferencia = useQuery({ queryKey: ['permutas', 'conferir', sai, colega], queryFn: () => conferirPermuta(sai, colega!), enabled: pronto, gcTime: 0, staleTime: 0, retry: false });

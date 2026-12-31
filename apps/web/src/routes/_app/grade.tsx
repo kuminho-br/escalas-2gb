@@ -7,7 +7,7 @@ import { ehMilitarComum } from '@/api/eu';
 import { consultaBuscaNaGrade, consultaGrade } from '@/api/grade';
 import { consultaUnidadesDaBusca } from '@/api/consulta';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
-import { consultaOpcoesDaPermuta, consultaPermutas } from '@/api/permutas';
+import { consultaOpcoesDaPermuta, consultaOutroMes, consultaPermutas } from '@/api/permutas';
 import { FaixaDaGrade } from '@/componentes/grade/FaixaDaGrade';
 import { BotaoDaPlanilha } from '@/componentes/grade/BotaoDaPlanilha';
 import { BotaoDeBaixo, FiltroDeEquipes, porUnidades } from '@/componentes/grade/FiltrosDaGrade';
@@ -103,7 +103,8 @@ function GradeGeral() {
   const [escolha, setEscolha] = useState<EscolhaDaPermuta | null>(null);
   const [motivos, setMotivos] = useState<MotivosDaTroca | null>(null);
   const [avisoDaFaixa, setAvisoDaFaixa] = useState<string | null>(null);
-  const [janela, setJanela] = useState<{ sai: string; colega: string | null } | null>(null);
+  // `outroMes`: a janela abre já no formulário do "Outro mês" (a ação da faixa, 6.325.1)
+  const [janela, setJanela] = useState<{ sai: string; colega: string | null; outroMes?: boolean } | null>(null);
   // 6.89: o dia marcado no cabeçalho (um por vez; trocar de mês tira a marca). 6.110: com o dia marcado, o resumo dele fica aberto
   // o endereço com o dia e sem militar (o "Ver na Grade" do Painel do mês, 6.139) abre com o dia marcado
   const [diaMarcado, setDiaMarcado] = useState<string | null>(() => (busca.dia && !busca.militar ? busca.dia : null));
@@ -149,6 +150,9 @@ function GradeGeral() {
   /** Esc e "Cancelar": do 2º passo volta ao 1º; do 1º desliga a faixa. Nada fica gravado. */
   const cancelarEscolha = () => (escolha?.etapa === 'colega' ? voltarAoPrimeiroPasso() : encerrarEscolha());
   const permutas = useQuery({ ...consultaPermutas(eu.unidade.id, mes), enabled: podePermutar });
+  // 6.325.1: a faixa do colega oferece o "Outro mês" quando a chave dos meses diferentes vale para o serviço que sai; carregando ou com erro, a faixa fica como era
+  const unidadeDeCima = deBaixo.ligado ? eu.unidade.id : undefined;
+  const chaveDosMeses = useQuery({ ...consultaOutroMes(escolha?.etapa === 'colega' ? escolha.sai.alocacaoId : '', null, unidadeDeCima), enabled: podePermutar && escolha?.etapa === 'colega' });
   // 6.111: as unidades das linhas, a da Grade primeiro: as de baixo trazem as escalas (no lote) e as permutas delas
   const unidades = [...new Map([[eu.unidade.id, eu.unidade.sigla], ...(grade?.grupos.flatMap((g) => g.linhas.map((l) => [l.unidadeId, l.unidadeSigla] as const)) ?? [])]).entries()].map(([id, sigla]) => ({ id, sigla }));
   // as de baixo só no modo Permutas (com dez seções, seriam dez pedidos a cada carga); a que aparece em duas listas entra uma vez
@@ -411,7 +415,7 @@ function GradeGeral() {
             {/* a legenda fica numa linha acima da tabela, onde se olha (6.70) */}
             <LegendaDaGrade grupos={semOsAfastados} filtro={filtro} aoFiltrar={setFiltro} />
             {podePermutar && lote.ligado && <FaixaDoLote campos={lote.campos} aoMudar={lote.mudar} aoAlternarHistorico={lote.alternarHistorico} aoAtualizarOMapa={lote.atualizarOMapa} aoConcluir={lote.concluir} />}
-            {podePermutar && escolha && <FaixaDaGrade texto={escolha.etapa === 'sai' ? 'Clique no serviço que sai.' : 'Agora o serviço do colega.'} aviso={avisoDaFaixa} aoCancelar={cancelarEscolha} acoes={modoPermutas ? undefined : <BotaoDeAjuda chave="permutas" />} />}
+            {podePermutar && escolha && <FaixaDaGrade texto={escolha.etapa === 'sai' ? 'Clique no serviço que sai.' : 'Agora o serviço do colega.'} aviso={avisoDaFaixa} aoCancelar={cancelarEscolha} acoes={<>{escolha.etapa === 'colega' && chaveDosMeses.data?.ligada && <Button type="button" variant="secundario" className="max-md:h-11" onClick={() => setJanela({ sai: escolha.sai.alocacaoId, colega: null, outroMes: true })}>Outro mês</Button>}{!modoPermutas && <BotaoDeAjuda chave="permutas" />}</>} />}
             <TabelaDaGrade
               grade={grade}
               grupos={semOsAfastados}
@@ -471,7 +475,8 @@ function GradeGeral() {
           sai={janela.sai}
           colega={janela.colega}
           motivos={motivos}
-          unidadeDaGrade={deBaixo.ligado ? eu.unidade.id : undefined}
+          unidadeDaGrade={unidadeDeCima}
+          abrirNoOutroMes={janela.outroMes}
           aoTrocar={(lado) => {
             if (lado === 'sai') return voltarAoPrimeiroPasso();
             // "Trocar" o colega: no celular a janela fica e volta à procura; no computador a faixa volta a pedir o serviço do colega

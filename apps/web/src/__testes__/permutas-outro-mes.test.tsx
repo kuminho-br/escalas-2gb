@@ -233,3 +233,76 @@ describe('o "Outro mês" no Registrar permuta (6.325)', () => {
     expect(await janela.findByRole('alert')).toHaveTextContent('A troca entre meses está desligada nesta unidade.');
   });
 });
+
+// 6.325.1 (item B da revisão da 6.325): o "Outro mês" também na faixa "Agora o serviço do colega.", sem escolher antes um colega do mês. A ação abre a janela já no formulário.
+async function ateAFaixaDoColega(outroMes: OutroMesDaPermuta) {
+  const f = simularApi({
+    '/api/eu': { status: 200, corpo: GESTOR },
+    [`GET /api/unidades/u-gb/grade/${MES}`]: { status: 200, corpo: GRADE },
+    [`GET /api/unidades/u-gb/permutas`]: { status: 200, corpo: [] },
+    ...OPCOES, ...OUTRO_MES(outroMes), 'POST /api/permutas/conferir': { status: 200, corpo: OK }, ...UNIDADES_DO_GB,
+  });
+  abrir(`/grade?mes=${MES}`);
+  await userEvent.click(await screen.findByRole('button', { name: /^Permutas/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Registrar permuta' }));
+  await screen.findByText('Clique no serviço que sai.');
+  await userEvent.click(servicoDe('TAVARES', 14));
+  await screen.findByText('Agora o serviço do colega.');
+  return f;
+}
+const faixa = () => within(screen.getByRole('region', { name: 'Escolha na grade' }));
+
+describe('o "Outro mês" da faixa da Grade (6.325.1)', () => {
+  it('sem a chave, a faixa não tem "Outro mês"', async () => {
+    const f = await ateAFaixaDoColega({ ligada: false, servicos: [] });
+    await waitFor(() => expect(chamadasDoOutroMes(f)).toHaveLength(1));
+    expect(faixa().getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+    expect(faixa().queryByRole('button', { name: 'Outro mês' })).toBeNull();
+  });
+
+  it('com a chave, "Outro mês" da faixa abre a janela no formulário, sem colega, e "Voltar" leva à busca pelo nome', async () => {
+    const f = await ateAFaixaDoColega(DIA_DE_JANEIRO);
+    await userEvent.click(await faixa().findByRole('button', { name: 'Outro mês' }));
+    const janela = within(await screen.findByRole('dialog', { name: 'Registrar permuta' }));
+    expect(janela.getByLabelText('Dia')).toBeInTheDocument();
+    expect(janela.queryByLabelText('Buscar por nome ou matrícula')).toBeNull();
+    expect(janela.getByText('Falta escolher o serviço do colega.')).toBeInTheDocument();
+    expect(janela.getByRole('button', { name: 'Registrar e autorizar' })).toBeDisabled();
+    // a chave foi lida uma vez só: a janela aproveita a resposta da faixa
+    expect(chamadasDoOutroMes(f)).toHaveLength(1);
+    await userEvent.click(janela.getByRole('button', { name: 'Voltar' }));
+    expect(janela.getByLabelText('Buscar por nome ou matrícula')).toBeInTheDocument();
+    expect(janela.getByRole('button', { name: 'Outro mês' })).toBeInTheDocument();
+  });
+
+  it('pela faixa, escolher o dia, o militar e o serviço preenche o colega e confere com o id dele', async () => {
+    const f = await ateAFaixaDoColega(DIA_DE_JANEIRO);
+    await userEvent.click(await faixa().findByRole('button', { name: 'Outro mês' }));
+    const janela = within(await screen.findByRole('dialog', { name: 'Registrar permuta' }));
+    digitarODia(janela, '2027-01-07');
+    await userEvent.type(await janela.findByLabelText('Militar (nome de guerra ou matrícula)'), 'ara');
+    await userEvent.click(await janela.findByRole('button', { name: 'SD ARAUJO' }));
+    await userEvent.click(within(janela.getByRole('list', { name: 'Serviços de SD ARAUJO em qui 07/01' })).getByRole('button', { name: 'Pronto A, 8h às 20h' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/permutas/conferir')).toEqual({ alocacaoA: 'a-t14', alocacaoB: 'o-a1' }));
+    expect(await janela.findByText(OK.resumo)).toBeInTheDocument();
+  });
+
+  it('no celular, com a janela fechada antes do colega, "Outro mês" da faixa a abre de novo no formulário', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as never;
+    try {
+      await ateAFaixaDoColega(DIA_DE_JANEIRO);
+      // no celular a janela já abriu, pela procura pelo nome; fechada, a faixa continua pedindo o colega
+      const primeira = within(await screen.findByRole('dialog', { name: 'Registrar permuta' }));
+      expect(primeira.getByLabelText('Buscar por nome ou matrícula')).toBeInTheDocument();
+      await userEvent.click(primeira.getByRole('button', { name: 'Cancelar' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Registrar permuta' })).toBeNull());
+      await userEvent.click(await faixa().findByRole('button', { name: 'Outro mês' }));
+      const janela = within(await screen.findByRole('dialog', { name: 'Registrar permuta' }));
+      expect(janela.getByLabelText('Dia')).toBeInTheDocument();
+      expect(janela.queryByLabelText('Buscar por nome ou matrícula')).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+});
