@@ -31,10 +31,11 @@ function instante(iso: string): string {
 /**
  * O painel de uma permuta (6.85): quem deixa e quem assume o quê, o motivo, a situação, quem registrou e quem autorizou, e os avisos. Os botões vêm da situação e do papel:
  * o gestor autoriza, recusa (com o motivo) e desfaz; o escalante vê o painel sem eles, com a frase de quem decide. No computador fica ao lado da Grade; no tablet e no celular, por cima dela.
- * Quem decide vem da lista da unidade (`podeDecidir`, 6.325.1: a gestão da unidade da permuta); sem ele, vale o nível de acesso da Grade (`gestor`). A permuta de outra unidade (a entre seções é da de cima)
- * que quem vê não decide aparece sem os botões, sem o documento e sem o campo do número SEI (a API recusa os três; o número, se houver, aparece só para ler) e diz de quem é.
+ * Quem decide e quem escala vêm da lista da unidade (`podeDecidir` e `podeEscalar`, 6.325.1: a gestão e o escalante da unidade da permuta); sem eles, vale o nível de acesso da Grade (`gestor`). A permuta
+ * de uma unidade em que quem vê nem escala (a entre seções é da de cima) aparece sem os botões, sem o documento e sem o campo do número SEI (a API recusa os três; o número, se houver, aparece só
+ * para ler) e diz de quem é. Quem escala e não decide (o escalante de cima, nas permutas das seções) baixa o documento e grava o número, e vê a frase de sempre.
  */
-export function PainelDaPermuta({ permuta, gestor, unidadeDaGrade, aoFechar }: { permuta: Permuta; gestor: boolean; unidadeDaGrade: string; aoFechar: () => void }) {
+export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permuta; gestor: boolean; aoFechar: () => void }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const { salvando, travar } = useTrava();
@@ -76,9 +77,8 @@ export function PainelDaPermuta({ permuta, gestor, unidadeDaGrade, aoFechar }: {
   const pendente = permuta.situacao === 'aguardando_aprovacao';
   const autorizada = permuta.situacao === 'autorizada';
   const decide = permuta.podeDecidir ?? gestor;
-  const deOutraUnidade = permuta.unidade.id !== unidadeDaGrade;
-  // o documento e o número SEI são de quem escala na unidade da permuta: na de outra unidade, só quem decide chega a eles
-  const comDocumentos = decide || !deOutraUnidade;
+  // o documento e o número SEI são de quem escala na unidade da permuta; sem o campo (outra leitura), vale como antes
+  const escala = permuta.podeEscalar ?? true;
 
   return (
     <aside
@@ -121,7 +121,7 @@ export function PainelDaPermuta({ permuta, gestor, unidadeDaGrade, aoFechar }: {
           {permuta.situacao === 'desfeita' && permuta.decididaPor && (<><dt className="text-apagado">Desfez</dt><dd>{permuta.decididaPor}, {permuta.decididaEm ? instante(permuta.decididaEm) : ''}</dd></>)}
         </dl>
 
-        {comDocumentos ? (
+        {escala ? (
           <NumeroSei key={`${permuta.id}|${permuta.numeroSei ?? ''}`} permuta={permuta} />
         ) : (
           permuta.numeroSei && <p className="text-corpo"><span className="text-apagado">Número SEI </span>{permuta.numeroSei}</p>
@@ -162,7 +162,7 @@ export function PainelDaPermuta({ permuta, gestor, unidadeDaGrade, aoFechar }: {
             {decide && permuta.situacao === 'aguardando_aceite' && (
               <Button type="button" variant="perigoso" disabled={salvando} onClick={() => setRecusando(true)}>Recusar</Button>
             )}
-            {comDocumentos && (pendente || autorizada) && (
+            {escala && (pendente || autorizada) && (
               <Button type="button" variant="secundario" disabled={salvando} onClick={() => void exportar()}>
                 <FileDown aria-hidden />
                 Exportar .docx
@@ -172,7 +172,7 @@ export function PainelDaPermuta({ permuta, gestor, unidadeDaGrade, aoFechar }: {
               <Button type="button" variant="secundario" disabled={salvando} onClick={() => setDesfazendo(true)}>Desfazer</Button>
             )}
             {!decide && (pendente || autorizada) && (
-              <p className="basis-full text-sm text-apagado">{deOutraUnidade ? `É do ${permuta.unidade.sigla}: só a gestão dele autoriza ou desfaz.` : 'Quem autoriza ou desfaz é o gestor da unidade.'}</p>
+              <p className="basis-full text-sm text-apagado">{escala ? 'Quem autoriza ou desfaz é o gestor da unidade.' : `É do ${permuta.unidade.sigla}: só a gestão dele autoriza ou desfaz.`}</p>
             )}
           </div>
         )}

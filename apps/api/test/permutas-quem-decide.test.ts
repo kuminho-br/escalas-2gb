@@ -42,6 +42,7 @@ let entre: Permuta;
 let dentro: Permuta;
 let gestorDaSecao: Pessoa;
 let gestorDasDuas: Pessoa;
+let escalanteDeCima: Pessoa;
 
 beforeAll(async () => {
   api = await montarApi();
@@ -66,6 +67,7 @@ beforeAll(async () => {
   gestorDaSecao = await entrarComo(api, { matricula: '101551-1', nome: 'GESTORSB', nivel: { papel: 'gestor', unidadeId: api.ids.secao } });
   gestorDasDuas = await entrarComo(api, { matricula: '101552-2', nome: 'GESTORDUAS', nivel: { papel: 'gestor', unidadeId: api.ids.secao } });
   await api.banco.query("insert into papel_usuario (usuario_id, unidade_id, papel, desde) values ($1, $2, 'gestor', '2026-01-01')", [gestorDasDuas.usuarioId, api.ids.gb]);
+  escalanteDeCima = await entrarComo(api, { matricula: '101553-3', nome: 'ESCALANTEGB', nivel: { papel: 'escalante', unidadeId: api.ids.gb } });
 });
 afterAll(async () => {
   await api.fechar();
@@ -112,9 +114,29 @@ describe('a lista da unidade diz de que unidade é a permuta e se quem vê decid
     expect(await consultas()).toBe(antes);
   });
 
+  // revisão final (Opus): o documento e o número SEI são de quem escala (CADASTRO) na unidade da permuta; a API deixa o escalante de cima nas permutas das seções de baixo
+  it('`podeEscalar`: quem escala na unidade da permuta (a de cima, ou acima dela) baixa o documento e grava o número SEI, mesmo sem decidir', async () => {
+    const tabela = async (quem: Pessoa | Quem, unidade: string) => {
+      const permutas = await lista(quem, unidade);
+      return [dessa(permutas, entre), dessa(permutas, dentro)].map((p) => [p.podeDecidir, p.podeEscalar]);
+    };
+    // o escalante do 2º GB escala no 2º GB e nas seções de baixo, e não decide: nas listas dele e na da seção
+    expect(await tabela(escalanteDeCima, api.ids.secao)).toEqual([[false, true], [false, true]]);
+    expect(dessa(await lista(escalanteDeCima, api.ids.gb), entre)).toMatchObject({ podeDecidir: false, podeEscalar: true });
+    // o gestor só da seção não escala no 2º GB (a entre seções é de lá): a API dá 403 no documento e no número SEI
+    expect(await tabela(gestorDaSecao, api.ids.secao)).toEqual([[false, false], [true, true]]);
+    expect((await gestorDaSecao.pedir('GET', `/api/permutas/${entre.id}/documento`)).status).toBe(403);
+    expect((await gestorDaSecao.pedir('PATCH', `/api/permutas/${entre.id}`, { numeroSei: '123' })).status).toBe(403);
+    expect((await escalanteDeCima.pedir('PATCH', `/api/permutas/${entre.id}`, { numeroSei: null })).status).toBe(200);
+    // o escalante da seção: o mesmo; quem decide, escala
+    expect(await tabela('escalante', api.ids.secao)).toEqual([[false, false], [false, true]]);
+    expect(await tabela('gestorGb', api.ids.secao)).toEqual([[true, true], [true, true]]);
+    expect(await tabela(gestorDasDuas, api.ids.secao)).toEqual([[true, true], [true, true]]);
+  });
+
   it('as outras leituras trazem a unidade, mas não o `podeDecidir`: o painel aberto por elas decide como sempre', async () => {
     const lida = (await (await api.pedir('gestorGb', 'POST', `/api/permutas/${dentro.id}/recusar`, { motivo: 'Não vai dar agora' })).json()) as Permuta;
     expect(lida.unidade).toEqual({ id: api.ids.secao, sigla: '1ª SB' });
-    expect('podeDecidir' in lida).toBe(false);
+    expect(['podeDecidir' in lida, 'podeEscalar' in lida]).toEqual([false, false]);
   });
 });

@@ -49,14 +49,16 @@ const comGestor = (...unidades: (typeof DA_1SB)[]): EuDaApi => ({
 });
 const GESTOR_DA_SECAO = comGestor(DA_1SB);
 const GESTOR_DAS_DUAS = comGestor(DA_1SB, DO_GB);
+/** O escalante do 2º GB (sem a gestão dele): trabalha na Grade do 2º GB, com as seções de baixo. */
+const ESCALANTE_DE_CIMA: EuDaApi = { ...comGestor(DO_GB), papeis: [{ papel: 'escalante', unidadeId: 'u-gb', unidadeSigla: '2º GB' }] };
 
-function entrar(eu: EuDaApi, permutas: Permuta[]) {
-  // a Grade é sempre a da 1ª SB (quem é gestor das duas trabalha nela, e não no 2º GB)
-  guardarUnidade('u-1sb');
+function entrar(eu: EuDaApi, permutas: Permuta[], unidade = 'u-1sb') {
+  // a Grade é a da 1ª SB (quem é gestor das duas trabalha nela, e não no 2º GB), ou a do 2º GB
+  guardarUnidade(unidade);
   simularApi({
     '/api/eu': { status: 200, corpo: eu },
-    [`GET /api/unidades/u-1sb/grade/${MES}`]: { status: 200, corpo: GRADE },
-    [`GET /api/unidades/u-1sb/permutas`]: { status: 200, corpo: permutas },
+    [`GET /api/unidades/${unidade}/grade/${MES}`]: { status: 200, corpo: GRADE },
+    [`GET /api/unidades/${unidade}/permutas`]: { status: 200, corpo: permutas },
   });
   abrir(`/grade?mes=${MES}`);
 }
@@ -72,7 +74,7 @@ const SEM_BOTOES = ['Autorizar', 'Recusar', 'Desfazer', 'Exportar .docx'];
 
 describe('só quem decide vê os botões da permuta (6.325.1)', () => {
   it('o gestor só da seção, na Grade da seção: a entre seções pendente não tem botões, número SEI nem conta, e diz de quem é', async () => {
-    entrar(GESTOR_DA_SECAO, [ENTRE_PENDENTE].map((p) => ({ ...p, podeDecidir: false })));
+    entrar(GESTOR_DA_SECAO, [{ ...ENTRE_PENDENTE, podeDecidir: false, podeEscalar: false }]);
     const botao = await botaoPermutas();
     // a conta "aguardando aprovação" é de quem decide: ele não decide essa
     await waitFor(() => expect(botao).toHaveAttribute('aria-pressed', 'false'));
@@ -86,14 +88,14 @@ describe('só quem decide vê os botões da permuta (6.325.1)', () => {
   });
 
   it('o gestor só da seção, na entre seções autorizada: sem Desfazer nem Exportar .docx, com a frase de quem decide', async () => {
-    entrar(GESTOR_DA_SECAO, [ENTRE_AUTORIZADA].map((p) => ({ ...p, podeDecidir: false })));
+    entrar(GESTOR_DA_SECAO, [{ ...ENTRE_AUTORIZADA, podeDecidir: false, podeEscalar: false }]);
     const painel = await abrirPainel('12/2026', 'BRAGA', 5);
     for (const nome of SEM_BOTOES) expect(painel.queryByRole('button', { name: nome })).toBeNull();
     expect(painel.getByText('É do 2º GB: só a gestão dele autoriza ou desfaz.')).toBeInTheDocument();
   });
 
   it('a pendente da própria seção, com o gestor dela: os botões e a conta de sempre (a frase de outra unidade não aparece)', async () => {
-    entrar(GESTOR_DA_SECAO, [{ ...DA_SECAO, podeDecidir: true }]);
+    entrar(GESTOR_DA_SECAO, [{ ...DA_SECAO, podeDecidir: true, podeEscalar: true }]);
     const botao = await botaoPermutas();
     await waitFor(() => expect(botao).toHaveAccessibleName('Permutas, 1 aguardando aprovação'));
     const painel = await abrirPainel('13/2026', 'TAVARES', 9);
@@ -103,7 +105,7 @@ describe('só quem decide vê os botões da permuta (6.325.1)', () => {
   });
 
   it('o escalante, na pendente da própria seção: Exportar .docx e o número SEI como sempre, e a frase da unidade (sem sigla)', async () => {
-    entrar(EU_EXEMPLO, [{ ...DA_SECAO, podeDecidir: false }]);
+    entrar(EU_EXEMPLO, [{ ...DA_SECAO, podeDecidir: false, podeEscalar: true }]);
     const painel = await abrirPainel('13/2026', 'TAVARES', 9);
     expect(painel.queryByRole('button', { name: 'Autorizar' })).toBeNull();
     expect(painel.queryByRole('button', { name: 'Recusar' })).toBeNull();
@@ -113,12 +115,37 @@ describe('só quem decide vê os botões da permuta (6.325.1)', () => {
   });
 
   it('quem é gestor da seção e do 2º GB, na Grade da seção: a entre seções tem os botões e entra na conta (a API deixa)', async () => {
-    entrar(GESTOR_DAS_DUAS, [ENTRE_PENDENTE].map((p) => ({ ...p, podeDecidir: true })));
+    entrar(GESTOR_DAS_DUAS, [{ ...ENTRE_PENDENTE, podeDecidir: true, podeEscalar: true }]);
     const botao = await botaoPermutas();
     await waitFor(() => expect(botao).toHaveAccessibleName('Permutas, 1 aguardando aprovação'));
     const painel = await abrirPainel('13/2026', 'TAVARES', 9);
     for (const nome of ['Autorizar', 'Recusar', 'Exportar .docx']) expect(painel.getByRole('button', { name: nome })).toBeInTheDocument();
     expect(painel.queryByText(/^É do /)).toBeNull();
+  });
+
+  // revisão final (Opus): o escalante de cima escala nas seções de baixo (a API deixa baixar o documento e gravar o número SEI), mesmo sem decidir
+  it('o escalante do 2º GB, na permuta interna da 1ª SB: Exportar .docx e o número SEI como sempre, e a frase da unidade (sem "É do")', async () => {
+    entrar(ESCALANTE_DE_CIMA, [{ ...DA_SECAO, podeDecidir: false, podeEscalar: true }], 'u-gb');
+    const painel = await abrirPainel('13/2026', 'TAVARES', 9);
+    expect(painel.queryByRole('button', { name: 'Autorizar' })).toBeNull();
+    expect(painel.getByRole('button', { name: 'Exportar .docx' })).toBeInTheDocument();
+    expect(painel.getByLabelText('Número SEI do documento')).toBeInTheDocument();
+    expect(painel.getByText('Quem autoriza ou desfaz é o gestor da unidade.')).toBeInTheDocument();
+    expect(painel.queryByText(/^É do /)).toBeNull();
+  });
+
+  it('o gestor do 2º GB, na Grade do 2º GB: a permuta da 1ª SB e a do 2º GB têm os botões e entram na conta', async () => {
+    entrar(comGestor(DO_GB), [{ ...ENTRE_PENDENTE, podeDecidir: true, podeEscalar: true }, { ...DA_SECAO, id: 'p-14', numero: '14/2026', podeDecidir: true, podeEscalar: true, itens: [item('a-b5', 'BRAGA', 'CORREIA', `${MES}-05`), item('a-c7', 'CORREIA', 'BRAGA', `${MES}-07`, 'B')] }], 'u-gb');
+    const botao = await botaoPermutas();
+    await waitFor(() => expect(botao).toHaveAccessibleName('Permutas, 2 aguardando aprovação'));
+    const painel = await abrirPainel('14/2026', 'BRAGA', 5);
+    for (const nome of ['Autorizar', 'Recusar', 'Exportar .docx']) expect(painel.getByRole('button', { name: nome })).toBeInTheDocument();
+  });
+
+  it('o escalante da seção continua vendo a conta das pendentes da própria seção, mesmo sem decidi-las; a entre seções que ele não decide fica fora', async () => {
+    entrar(EU_EXEMPLO, [{ ...DA_SECAO, podeDecidir: false, podeEscalar: true }, { ...ENTRE_AUTORIZADA, situacao: 'aguardando_aprovacao', podeDecidir: false, podeEscalar: false }]);
+    const botao = await botaoPermutas();
+    await waitFor(() => expect(botao).toHaveAccessibleName('Permutas, 1 aguardando aprovação'));
   });
 
   it('sem `podeDecidir` (o painel aberto por outro caminho), vale o nível de acesso da Grade, como antes', async () => {

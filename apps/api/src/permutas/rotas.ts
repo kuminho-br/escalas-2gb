@@ -224,11 +224,19 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const mes = Mes.safeParse(c.req.query('mes'));
     if (!mes.success) return c.json({ erro: 'Mês inválido.' }, 400);
     const permutas = await listar(dep.banco, unidadeId, mes.data);
-    // 6.325.1: quem vê decide as permutas das unidades em que tem a gestão (RN-88); uma checagem por unidade distinta, e não uma por permuta (a da Grade e, no máximo, a de cima)
+    // 6.325.1: quem vê decide as permutas das unidades em que tem a gestão (RN-88) e baixa o documento e grava o número SEI nas em que escala; as checagens são por unidade distinta, e não por permuta
+    // (a da Grade e, no máximo, a de cima). A gestão é um dos níveis de quem escala: sem escalar, nem se pergunta pela gestão.
     const unidades = [...new Set(permutas.map((p) => p.unidade.id))];
     const hoje = hojeRecife();
-    const decide = new Map(await Promise.all(unidades.map(async (u) => [u, await temPapel(dep.banco, c.get('usuarioId'), u, GESTAO, hoje)] as const)));
-    return c.json(permutas.map((p) => ({ ...p, podeDecidir: decide.get(p.unidade.id)! })));
+    const nivel = new Map(
+      await Promise.all(
+        unidades.map(async (u) => {
+          const podeEscalar = await temPapel(dep.banco, c.get('usuarioId'), u, CADASTRO, hoje);
+          return [u, { podeEscalar, podeDecidir: podeEscalar && (await temPapel(dep.banco, c.get('usuarioId'), u, GESTAO, hoje)) }] as const;
+        }),
+      ),
+    );
+    return c.json(permutas.map((p) => ({ ...p, ...nivel.get(p.unidade.id)! })));
   });
 
   // ---- O militar pede e o colega aceita (6.86): rotas da própria pessoa; o que vale é ser o militar da conta, e não ter nível de acesso ----

@@ -115,18 +115,18 @@ describe('as Permutas', () => {
     expect(medida.consultas).toBeLessThanOrEqual(83);
     expect(medida.linhas).toBeLessThanOrEqual(68);
     // 6.265: +47 bytes, a coluna `quem_tira` (a marca "Quem tira" do serviço) nas alocações da janela; o teto passou de 8.600 para 8.700
-    // 6.325.1: +10 bytes, a unidade da permuta (a sigla e o id) na leitura que o registro devolve; o teto passou de 8.700 para 8.720
+    // 6.325.1: +42 bytes (o id e a sigla da unidade da permuta, na leitura que o registro devolve): a medida foi a 8.710, e o teto passou de 8.700 para 8.720
     expect(medida.bytesLidos).toBeLessThanOrEqual(8_720);
   });
 
-  it('a lista da unidade (6.325.1) traz a permuta com a unidade e o `podeDecidir`, com uma checagem de gestão só e poucas leituras', async () => {
+  it('a lista da unidade (6.325.1) traz a permuta com a unidade e o nível de quem vê, com poucas leituras', async () => {
     const { resultado: r, medida } = await noPedido(() => api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.secao}/permutas?mes=${MES}`));
     expect(r.status).toBe(200);
-    const lista = (await r.json()) as { unidade: { sigla: string }; podeDecidir?: boolean }[];
-    expect(lista.map((p) => [p.unidade.sigla, p.podeDecidir])).toEqual([['1ª SB', true]]);
-    // 6.325.1: a lista de uma permuta, com a checagem de gestão (uma unidade só): 6 consultas, 7 linhas e 630 bytes
-    expect(medida.consultas).toBeLessThanOrEqual(6);
-    expect(medida.linhas).toBeLessThanOrEqual(7);
-    expect(medida.bytesLidos).toBeLessThanOrEqual(640);
+    const lista = (await r.json()) as { unidade: { sigla: string }; podeDecidir?: boolean; podeEscalar?: boolean }[];
+    expect(lista.map((p) => [p.unidade.sigla, p.podeDecidir, p.podeEscalar])).toEqual([['1ª SB', true, true]]);
+    // 6.325.1: a lista de uma permuta, com as duas checagens de nível (escalar e decidir) numa unidade só: 7 consultas, 8 linhas e cerca de 640 bytes
+    expect(medida.consultas).toBeLessThanOrEqual(7);
+    expect(medida.linhas).toBeLessThanOrEqual(8);
+    expect(medida.bytesLidos).toBeLessThanOrEqual(660);
   });
 });
