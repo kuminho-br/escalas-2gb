@@ -11,7 +11,7 @@ import { Recusa } from '../escala/alocacoes.ts';
 import { comPassado, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
 import { documentoParaOSei } from './documento-sei.ts';
 import { escolher, lerMural, publicadorDaOferta, publicar, responder, retirar } from './mural.ts';
-import { aceitar, alocacoesDaPermuta, autorizar, cancelar, comoMinha, conferir, conferirDesfazer, desfazer, listar, militarDaAlocacao, minhasPermutas, mudarNumeroSei, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, MSG_MESES_DESLIGADA, MSG_MESMO_MES, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar, servicosDeOutroDia, servicosQuePodemTrocar, unidadeDaPermuta } from './permutas.ts';
+import { aceitar, alocacoesDaPermuta, autorizar, cancelar, comoMinha, conferir, conferirDesfazer, desfazer, listar, militarDaAlocacao, minhasPermutas, mudarNumeroSei, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, ehMesesDesligada, MSG_MESMO_MES, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar, servicosDeOutroDia, servicosQuePodemTrocar, unidadeDaPermuta } from './permutas.ts';
 
 /** A permuta não retifica a escala publicada (decisão de 28/11): ela só aparece no Efetivo do dia e na Grade. */
 const SEM_RETIFICAR = { retificar: false };
@@ -89,7 +89,7 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     try {
       return c.json(await servicosDeOutroDia(dep.banco, grade.alocacaoId, dia?.data ?? null, grade.daGrade));
     } catch (e) {
-      if (e instanceof Recusa && (e.message === MSG_MESES_DESLIGADA || e.message === MSG_MESMO_MES)) return c.json({ erro: e.message }, 400);
+      if (e instanceof Recusa && (ehMesesDesligada(e.message) || e.message === MSG_MESMO_MES)) return c.json({ erro: e.message }, 400);
       return resposta(c, e);
     }
   });

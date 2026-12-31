@@ -228,9 +228,9 @@ describe('o "Outro mês" no Registrar permuta (6.325)', () => {
   it('um erro da busca do dia aparece, sem travar a janela', async () => {
     const { janela } = await abrirAJanela({ ligada: true, servicos: [] }, { });
     await abrirOutroMes(janela);
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ erro: 'A troca entre meses está desligada nesta unidade.' }), { status: 400, headers: { 'Content-Type': 'application/json' } })));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ erro: 'A troca entre meses está desligada nesta unidade em janeiro de 2027.' }), { status: 400, headers: { 'Content-Type': 'application/json' } })));
     digitarODia(janela, '2027-01-07');
-    expect(await janela.findByRole('alert')).toHaveTextContent('A troca entre meses está desligada nesta unidade.');
+    expect(await janela.findByRole('alert')).toHaveTextContent('A troca entre meses está desligada nesta unidade em janeiro de 2027.');
   });
 });
 

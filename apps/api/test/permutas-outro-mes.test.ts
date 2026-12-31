@@ -1,13 +1,16 @@
 import type { OutroMesDaPermuta } from 'contratos';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
-import { MSG_MESES_DESLIGADA, MSG_MESMO_MES } from '../src/permutas/permutas.ts';
+import { MSG_MESMO_MES } from '../src/permutas/permutas.ts';
 import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
 import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.325 (item 276): o "Outro mês" do Registrar permuta. A rota só lê: diz se a chave dos meses diferentes está ligada e, dado um dia de outro mês, traz os serviços dele com o motivo de quem não pode trocar
 // (a mesma regra das opções da Grade, 6.324). Cenário fictício (D7), 1ª SB e 2ª SB sob o 2º GB: o Pronto é um só, do 2º GB (A 08–20, B 20–08), e cada seção tem a escala dela.
 fixarHoje();
+
+// 9.4.1: a recusa diz o mês cuja chave foi lida (o do serviço que sai, ou o do dia, se ele vem antes): aqui, janeiro de 2027
+const EM_JANEIRO = 'A troca entre meses está desligada nesta unidade em janeiro de 2027.';
 
 let api: ApiDeTeste;
 let outra: string;
@@ -71,7 +74,7 @@ describe('a rota do outro mês (6.325)', () => {
   it('com a chave desligada, a busca por dia é recusada (400, com a frase)', async () => {
     await criar('SAI1', api.ids.secao);
     const sai = await alocar('SAI1', 'secao', api.ids.secao, '2027-01-31');
-    expect(await lido(await outroMes(sai, '&data=2027-02-02'))).toMatchObject({ status: 400, corpo: { erro: MSG_MESES_DESLIGADA } });
+    expect(await lido(await outroMes(sai, '&data=2027-02-02'))).toMatchObject({ status: 400, corpo: { erro: EM_JANEIRO } });
   });
 
   it('o dia do mesmo mês do serviço que sai é recusado (400): os deste mês estão na Grade', async () => {
@@ -173,12 +176,12 @@ describe('a rota do outro mês (6.325)', () => {
     expect(doDia.get(daSecao)).toMatchObject({ motivo: 'Mês diferente.', militar: { unidadeSigla: '1ª SB' } });
     // o serviço da própria seção segue a chave dela (desligada); o da outra seção, a de cima
     // sem a unidade da Grade, só a seção (e a chave dos meses dela, desligada, recusa a busca por dia)
-    expect(await lido(await outroMes(sai, '&data=2027-02-02', 'gestorGb'))).toMatchObject({ status: 400, corpo: { erro: MSG_MESES_DESLIGADA } });
+    expect(await lido(await outroMes(sai, '&data=2027-02-02', 'gestorGb'))).toMatchObject({ status: 400, corpo: { erro: EM_JANEIRO } });
     // quem não tem a gestão da unidade de cima: a unidade é ignorada, sem 403
-    expect(await lido(await outroMes(sai, `&data=2027-02-02${daGrade}`, 'escalante'))).toMatchObject({ status: 400, corpo: { erro: MSG_MESES_DESLIGADA } });
+    expect(await lido(await outroMes(sai, `&data=2027-02-02${daGrade}`, 'escalante'))).toMatchObject({ status: 400, corpo: { erro: EM_JANEIRO } });
     // sem a chave das seções na unidade de cima, a chave dos meses dela sozinha não traz a outra seção
     await api.banco.query("delete from parametro where unidade_id = $1 and chave = 'PERMUTA_SECOES_DIFERENTES'", [api.ids.gb]);
-    expect(await lido(await outroMes(sai, `&data=2027-02-02${daGrade}`, 'gestorGb'))).toMatchObject({ status: 400, corpo: { erro: MSG_MESES_DESLIGADA } });
+    expect(await lido(await outroMes(sai, `&data=2027-02-02${daGrade}`, 'gestorGb'))).toMatchObject({ status: 400, corpo: { erro: EM_JANEIRO } });
   });
 
   // 6.325.1 (menor 1 da revisão): a conferência lê as chaves no mês do serviço mais cedo (G1); a rota do outro mês, com um dia de mês anterior ao do serviço que sai, faz o mesmo
@@ -195,7 +198,7 @@ describe('a rota do outro mês (6.325)', () => {
       const janeiro = await alocar('JAN10', 'secao', api.ids.secao, '2027-01-28');
       const marco = await alocar('MAR10', 'secao', api.ids.secao, '2027-03-04');
       await vigente(api.ids.secao, 'PERMUTA_MESES_DIFERENTES', 'true', '2027-02');
-      expect(await lido(await outroMes(sai, '&data=2027-01-28'))).toMatchObject({ status: 400, corpo: { erro: MSG_MESES_DESLIGADA } });
+      expect(await lido(await outroMes(sai, '&data=2027-01-28'))).toMatchObject({ status: 400, corpo: { erro: EM_JANEIRO } });
       expect(await conferir(sai, janeiro)).toMatchObject({ pode: false, recusa: 'Não há permuta entre meses diferentes.' });
       // o mês seguinte não muda: as chaves são as do mês do serviço que sai, que é o mais cedo
       const depois = await lido(await outroMes(sai, '&data=2027-03-04'));
@@ -241,6 +244,15 @@ describe('a rota do outro mês (6.325)', () => {
       expect(await lido(await outroMes(sai))).toEqual({ status: 200, corpo: { ligada: true, servicos: [] } });
     });
 
+    it('a recusa diz o mês cuja chave foi lida: ligada só em janeiro, o serviço que sai em 05/02 e o dia 10/03 leem fevereiro (400, com "fevereiro de 2027")', async () => {
+      for (const n of ['SAI17', 'MAR17']) await criar(n, api.ids.secao);
+      const sai = await alocar('SAI17', 'secao', api.ids.secao, '2027-02-05');
+      await alocar('MAR17', 'secao', api.ids.secao, '2027-03-10');
+      await vigente(api.ids.secao, 'PERMUTA_MESES_DIFERENTES', 'true', '2027-01');
+      await vigente(api.ids.secao, 'PERMUTA_MESES_DIFERENTES', 'false', '2027-02');
+      expect(await lido(await outroMes(sai, '&data=2027-03-10'))).toMatchObject({ status: 400, corpo: { erro: 'A troca entre meses está desligada nesta unidade em fevereiro de 2027.' } });
+    });
+
     it('um dia do mês anterior com a chave ligada só nele é aceito pela rota, e a faixa já tinha dito que estava ligada', async () => {
       for (const n of ['SAI14', 'JAN14']) await criar(n, api.ids.secao);
       const sai = await alocar('SAI14', 'secao', api.ids.secao, '2027-02-05');
@@ -264,7 +276,7 @@ describe('a rota do outro mês (6.325)', () => {
         const daOutra = await alocar('OUT15', 'outra', outra, '2027-01-28');
         await vigente(api.ids.gb, 'PERMUTA_SECOES_DIFERENTES', 'true', '2026-12');
         await vigente(api.ids.gb, 'PERMUTA_MESES_DIFERENTES', 'true', '2027-02');
-        expect(await lido(await outroMes(sai, `&data=2027-01-28${daGrade()}`, 'gestorGb'))).toMatchObject({ status: 400, corpo: { erro: MSG_MESES_DESLIGADA } });
+        expect(await lido(await outroMes(sai, `&data=2027-01-28${daGrade()}`, 'gestorGb'))).toMatchObject({ status: 400, corpo: { erro: EM_JANEIRO } });
         expect(await conferirComoGestor(sai, daOutra)).toMatchObject({ pode: false, recusa: 'Não há permuta entre meses diferentes.' });
       });
 
@@ -289,7 +301,7 @@ describe('a rota do outro mês (6.325)', () => {
     await ligar(api.ids.gb, 'PERMUTA_SECOES_DIFERENTES');
     const daGrade = `&unidade=${api.ids.gb}`;
     expect(await lido(await outroMes(sai, daGrade, 'gestorGb'))).toEqual({ status: 200, corpo: { ligada: false, servicos: [] } });
-    expect(await lido(await outroMes(sai, `&data=2027-02-02${daGrade}`, 'gestorGb'))).toMatchObject({ status: 400, corpo: { erro: MSG_MESES_DESLIGADA } });
+    expect(await lido(await outroMes(sai, `&data=2027-02-02${daGrade}`, 'gestorGb'))).toMatchObject({ status: 400, corpo: { erro: EM_JANEIRO } });
   });
 
   it('quem só consulta não abre (403), como nas opções da Grade', async () => {
