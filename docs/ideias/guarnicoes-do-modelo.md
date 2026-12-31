@@ -71,7 +71,7 @@ Cada tabela abaixo ganha `guarnicao_instancia_id` e **mantém** `guarnicao_id` (
 | `alocacao_acumulo`, `alocacao_acumulo_retirado` | `guarnicao_instancia_id` na chave única, no lugar do modelo | o militar acumula a função de uma guarnição certa |
 | `remocao` | `guarnicao_instancia_id` | a remoção devolve o militar à mesma guarnição |
 | `permuta_item` | `guarnicao_instancia_original_id`, `guarnicao_instancia_depois_id` | a troca diz de que guarnição para qual |
-| `funcao_padrao`, `funcao_padrao_acumulo` | `guarnicao_instancia_id` **opcional** | proposta da CONCEPÇÃO: o militar que sai sempre na ABS - SEDE tem nela o seu padrão; vazio, a pré-escala usa a primeira guarnição do modelo, na ordem da meta do dia, que ainda tem a vaga aberta |
+| `funcao_padrao`, `funcao_padrao_acumulo` | a guarnição, **obrigatória** | decisão do usuário (30 e 31/12): a função padrão escolhe a guarnição, sem recurso à "primeira guarnição do modelo"; no dia em que ela não está na meta, a pré-escala deixa o militar sem guarnição e avisa |
 | `guarnicao_baixa`, `ocorrencia_empenho` | a guarnição no lugar do modelo; `unique (ocorrencia_id, guarnicao_instancia_id)` | proposta da CONCEPÇÃO: quem quebra a viatura ou sai para a ocorrência é a ABS - QCG, e não "a ABS" |
 
 ### O que fica no modelo
