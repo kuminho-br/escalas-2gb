@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { ChevronsLeft, ChevronsRight, PanelLeftClose, X } from 'lucide-react';
 import type { Eu } from '@/api/eu';
 import { consultaMinhasInstrucoes } from '@/api/instrucoes';
-import type { Item, Modulo } from '@/lib/modulos';
+import { nomeDoModuloNoMenu, type Item, type Modulo } from '@/lib/modulos';
 import type { EstadoDoMenu } from '@/lib/estado-do-menu';
 import { cn } from '@/lib/utils';
 
@@ -87,7 +87,7 @@ export function Trilho({ modulo, eu, aberto, aoFechar, estado, aoMudarEstado }: 
         )}
       >
         <div className="flex items-center justify-between">
-          {/* a marca do sistema: o brasão do 2º GB, a unidade em que a pessoa trabalha e o nome do sistema */}
+          {/* o alto do menu (9.3): o brasão da unidade, o nome do módulo em que a pessoa está e o nome do sistema; a unidade fica no caminho da barra do topo */}
           <Link
             to="/"
             onClick={() => aoFechar()}
@@ -96,8 +96,8 @@ export function Trilho({ modulo, eu, aberto, aoFechar, estado, aoMudarEstado }: 
           >
             <img src="/brasao-2gb.png" alt="Brasão do 2º Grupamento de Bombeiros" width={40} height={40} className={cn('size-10 object-contain', recolhido && 'md:size-11')} />
             <span className={cn('grid min-w-0', recolhido && 'md:justify-items-center')}>
-              <b className={cn('truncate font-cond text-nome leading-5 font-semibold', recolhido && 'md:text-[13px] md:leading-3.5')}>{eu.unidade.sigla}</b>
-              <small className={cn('text-xs leading-4 text-white/85', recolhido && 'md:hidden')}>Sistema de Gestão - 2º GB</small>
+              <b className={cn('truncate font-cond text-nome leading-5 font-semibold', recolhido && 'md:text-center md:text-[12px] md:leading-3.25 md:whitespace-normal md:text-balance')}>{nomeDoModuloNoMenu(modulo)}</b>
+              <small className={cn('text-xs leading-4 text-white/85', recolhido && 'md:hidden')}>Sistema Nexus</small>
             </span>
           </Link>
           <button type="button" onClick={() => aoFechar(true)} className="rounded p-1 text-white/80 md:hidden" aria-label="Fechar menu">

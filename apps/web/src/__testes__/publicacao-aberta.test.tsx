@@ -54,7 +54,7 @@ describe('a publicação aberta (6.102.5)', () => {
     // a tela inicial está montada por baixo
     expect(document.querySelector('#titulo-dos-modulos')).not.toBeNull();
     await waitFor(() => expect(chamadasA(fetchFalso, `POST /api/publicacoes/${ID}/aberta`)).toBe(1));
-    expect(document.title).toBe('Publicações · Sistema de Gestão - 2º GB');
+    expect(document.title).toBe('Publicações · Nexus');
   });
 
   it('abrir e fechar não desmonta a tela inicial', async () => {

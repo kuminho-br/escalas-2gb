@@ -1,14 +1,14 @@
 import { useEffect, type ReactNode } from 'react';
+import { MarcaNexus } from '@/componentes/marca/Nexus';
 import { preparar } from '@/lib/transicao-login/armazem';
 
-/** No clique de "Entrar", com a cena: a marca e o cartão crescem um pouco, desfocam e somem (0,28 s); no erro, voltam. */
+/** No clique de "Entrar", com a cena: a marca e o formulário crescem um pouco, desfocam e somem (0,28 s); no erro, voltam. */
 const DESFAZ = 'transition-[opacity,transform,filter] duration-300 in-data-[cena=tocando]:pointer-events-none in-data-[cena=tocando]:scale-105 in-data-[cena=tocando]:opacity-0 in-data-[cena=tocando]:blur-[7px]';
 
 /**
- * O cenário do login e o cartão, o mesmo no login (`routes/entrar.tsx`) e nas telas de primeiro acesso e esqueci minha senha (6.67; o desenho está no `estilo.css`, em
- * `.cenario-login`): a foto do quartel com um enquadramento por plataforma, a marca e o cartão. `marcaEhTitulo` (o login): o nome do sistema é o título da página e o
- * cartão leva o segundo nível; nas outras telas o título da página é o do cartão. `cena`: a animação das mangueiras está tocando (o cartão e a marca se desfazem).
- * `aviso` entra no cabeçalho do cartão.
+ * O cenário da tela de entrar, o mesmo no login (`routes/entrar.tsx`) e nas telas de primeiro acesso e esqueci minha senha (6.67; desde a 9.3 o desenho está no `estilo.css`, em `.cenario-login`): a foto
+ * do combate, o brasão do CBMPE com o Nexus e a frase do sistema, e o formulário direto sobre a coluna vinho profundo. `marcaEhTitulo` (o login): o Nexus é o título da página e o formulário leva o
+ * segundo nível; nas outras telas o título da página é o do formulário. `cena`: a animação das mangueiras está tocando (a marca e o formulário se desfazem). `aviso` entra no cabeçalho do formulário.
  */
 export function MoldeDoAcesso({ titulo, descricao, aviso, marcaEhTitulo = false, cena = false, children }: { titulo: string; descricao: string; aviso?: ReactNode; marcaEhTitulo?: boolean; cena?: boolean; children: ReactNode }) {
   // a imagem da cena é carregada quando a tela abre: quem chega pelo link do login e entra logo depois já a tem
@@ -18,21 +18,24 @@ export function MoldeDoAcesso({ titulo, descricao, aviso, marcaEhTitulo = false,
   return (
     <main data-cena={cena ? 'tocando' : undefined} className="cenario-login">
       <figure className="cenario-login__fundo">
-        <img src="/quartel.jpg" alt="" />
+        <img src="/combate.jpg" alt="" />
       </figure>
 
       <div className={`${DESFAZ} cenario-login__marca`}>
-        <img src="/brasao-2gb.png" alt="Brasão do 2º GB" />
-        <Nome className="nome">
-          Sistema de Gestão <span className="whitespace-nowrap">- 2º GB</span>
-        </Nome>
-        <p className="linha">2º Grupamento de Bombeiros · Corpo de Bombeiros Militar de Pernambuco</p>
+        <div className="cenario-login__conjunta">
+          <img src="/brasao-cbmpe.png" alt="Brasão do CBMPE" />
+          <i data-traco aria-hidden />
+          <Nome>
+            {/* no celular a frase quebra em duas linhas, para não ficar miúda */}
+            <MarcaNexus fundo="vinho" mostrarNome tamanho={56} descricao="Sistema Integrado de Gestão do CBMPE" classeDaDescricao="max-w-[11em] text-balance lg:max-w-none lg:whitespace-nowrap" />
+          </Nome>
+        </div>
       </div>
 
-      <div className={`${DESFAZ} cenario-login__cartao`}>
-        <header className="px-5.5 pt-6 lg:bg-vinho lg:px-6 lg:py-4.5 lg:text-white">
-          <Titulo className="font-cond text-2xl font-semibold">{titulo}</Titulo>
-          <p className="text-sm text-apagado lg:text-white/80">{descricao}</p>
+      <div className={`${DESFAZ} cenario-login__formulario`}>
+        <header className="grid gap-0.5 pb-3.5">
+          <Titulo className="font-cond text-titulo leading-8 font-semibold">{titulo}</Titulo>
+          <p className="text-corpo text-apagado">{descricao}</p>
           {aviso}
         </header>
         {children}

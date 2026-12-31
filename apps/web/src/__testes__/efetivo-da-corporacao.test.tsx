@@ -311,6 +311,6 @@ describe('o módulo Visualização', () => {
     const trilho = screen.getByRole('navigation', { name: 'Navegação principal' });
     const nomes = within(trilho).getAllByRole('link').map((l) => l.textContent);
     expect(nomes.indexOf('Efetivo do dia')).toBeGreaterThan(nomes.indexOf('Escalas'));
-    expect(document.title).toBe('Efetivo do dia · Sistema de Gestão - 2º GB');
+    expect(document.title).toBe('Efetivo do dia · Nexus');
   });
 });

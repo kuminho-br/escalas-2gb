@@ -2,7 +2,7 @@ import { useId, type CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 
 // A marca Nexus (9.3): o símbolo (o mosquetão com o cabo) e o nome, desenhados em SVG em linha a partir do símbolo aprovado (docs/telas/refatoracao/marca-nexus/simbolos.js, quadro de 100 × 100).
-// As cores são tokens do tema, por fundo. Abaixo de 40 px o cabo é liso; de 40 px para cima ele leva os riscos (decisão 1).
+// O corpo da letra (que mede o símbolo, o nome e a descrição em "em") vale `tamanho / 1,12`, ou o que a tela pedir em `--marca-fonte`. As cores são tokens do tema, por fundo. Abaixo de 40 px o cabo é liso; de 40 px para cima ele leva os riscos (decisão 1).
 const CABO = 'M20 96 V52 a20 20 0 0 1 40 0 V96';
 const MOSQUETAO = 'M40 24 V58 a20 20 0 0 0 40 0 L73 24 a16.5 16.5 0 0 0 -33 0 Z';
 /** O cabo passa pela frente em cima e por trás embaixo: cada peça ganha um vão onde a outra passa. */
@@ -23,20 +23,21 @@ export type FundoDaMarca = keyof typeof FUNDOS;
 
 /**
  * O símbolo e, com `mostrarNome`, o nome NEXUS ao lado (Barlow Semi Condensed 700, com espaço entre as letras de 0,028 em). `tamanho` é a altura do símbolo, em px. Com `descricao`, a frase vai embaixo do nome
- * (a tela de entrar). Sem o nome ao lado, o símbolo tem o texto alternativo "Nexus".
+ * (a tela de entrar; `classeDaDescricao` ajusta a quebra dela). Sem o nome ao lado, o símbolo tem o texto alternativo "Nexus".
  */
-export function MarcaNexus({ fundo = 'tema', mostrarNome = false, tamanho = 32, descricao, className }: { fundo?: FundoDaMarca; mostrarNome?: boolean; tamanho?: number; descricao?: string; className?: string }) {
+export function MarcaNexus({ fundo = 'tema', mostrarNome = false, tamanho = 32, descricao, classeDaDescricao, className }: { fundo?: FundoDaMarca; mostrarNome?: boolean; tamanho?: number; descricao?: string; classeDaDescricao?: string; className?: string }) {
   const id = useId().replace(/:/g, '');
   const [cabo, corpo, nome] = FUNDOS[fundo];
   const riscado = tamanho >= 40;
   // a letra de referência da marca: o símbolo tem 1,12 vez o corpo da letra
-  const estilo = { '--a': `var(--color-${cabo})`, '--b': `var(--color-${corpo})`, '--n': `var(--color-${nome})`, fontSize: `${tamanho / 1.12}px` } as CSSProperties;
+  const estilo = { '--a': `var(--color-${cabo})`, '--b': `var(--color-${corpo})`, '--n': `var(--color-${nome})`, fontSize: `var(--marca-fonte, ${tamanho / 1.12}px)` } as CSSProperties;
   const desenho = (
     <svg
       width={tamanho}
       height={tamanho}
       viewBox="0 0 100 100"
       className="shrink-0"
+      style={{ width: '1.12em', height: '1.12em' }}
       {...(mostrarNome ? { 'aria-hidden': true } : { role: 'img', 'aria-label': 'Nexus' })}
     >
       <defs>
@@ -65,7 +66,7 @@ export function MarcaNexus({ fundo = 'tema', mostrarNome = false, tamanho = 32, 
       {mostrarNome && (descricao ? (
         <span className="grid" style={{ gap: '0.16em' }}>
           {letras}
-          <span className="font-medium whitespace-nowrap" style={{ fontSize: '0.3em', lineHeight: 1.1, letterSpacing: '0.01em', color: 'color-mix(in srgb, var(--n) 86%, transparent)' }}>{descricao}</span>
+          <span className={cn('font-medium', classeDaDescricao ?? 'whitespace-nowrap')} style={{ fontSize: '0.3em', lineHeight: 1.1, letterSpacing: '0.01em', color: 'color-mix(in srgb, var(--n) 86%, transparent)' }}>{descricao}</span>
         </span>
       ) : letras)}
     </span>

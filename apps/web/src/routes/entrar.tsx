@@ -92,26 +92,26 @@ function Entrar() {
       descricao="Use o e-mail cadastrado pela sua seção."
       marcaEhTitulo
       cena={cena}
-      aviso={sessao === 'terminou' && <p id="aviso-da-sessao" role="alert" className="mt-2 text-sm font-medium text-alerta lg:text-white">A sua sessão terminou. Entre de novo com o seu e-mail e a sua senha para continuar.</p>}
+      aviso={sessao === 'terminou' && <p id="aviso-da-sessao" role="alert" className="mt-2 text-sm font-medium text-alerta">A sua sessão terminou. Entre de novo com o seu e-mail e a sua senha para continuar.</p>}
     >
-        <form onSubmit={enviar} className="grid gap-4 px-[22px] pt-5 pb-8 lg:p-6" noValidate>
+        <form onSubmit={enviar} className="grid gap-3.5" noValidate>
           <div className="grid gap-1.5">
             <Label htmlFor="email">E-mail</Label>
-            <Input id="email" name="email" type="email" autoComplete="username" required autoFocus aria-describedby={sessao === 'terminou' ? 'aviso-da-sessao' : undefined} className="h-[46px] lg:h-10" />
+            <Input id="email" name="email" type="email" autoComplete="username" required autoFocus aria-describedby={sessao === 'terminou' ? 'aviso-da-sessao' : undefined} className="h-11" />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="senha">Senha</Label>
-            <Input ref={senha} id="senha" name="senha" type="password" autoComplete="current-password" required className="h-[46px] lg:h-10" />
+            <Input ref={senha} id="senha" name="senha" type="password" autoComplete="current-password" required className="h-11" />
           </div>
           {erro && (
             <p role="alert" className="text-sm text-alerta">
               {erro}
             </p>
           )}
-          <Button ref={botao} type="submit" disabled={enviando} className="mt-1 h-[46px] lg:h-10">
+          <Button ref={botao} type="submit" disabled={enviando} className="mt-1 h-11.5">
             {enviando ? 'Entrando…' : 'Entrar'}
           </Button>
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <div className="flex flex-wrap justify-between gap-x-5 gap-y-2">
             <Link to="/esqueci-a-senha" className="text-sm text-vinho-texto underline underline-offset-2">
               Esqueci minha senha
             </Link>

@@ -53,6 +53,8 @@ export type IdModulo = 'laboratorio' | 'instrucoes' | 'escalas' | 'peculio' | 'v
 export interface Modulo {
   id: IdModulo;
   nome: string;
+  /** O nome do módulo na primeira linha do menu (9.3), quando é mais curto que o do bloco da tela inicial ("Ver Escalas" para "Visualização de escalas"). Sem ele, vale o `nome`. */
+  nomeNoMenu?: string;
   /** A linha de situação do atalho (6.42), montada só com o que a tela já sabe: a unidade de trabalho e o dia de hoje. Sem consulta nova. */
   situacao(eu: Eu, agora: Date): string;
   rota: LinkProps['to'] | null;
@@ -66,6 +68,9 @@ export interface Modulo {
   pe?: Item[];
 }
 
+/** O nome do módulo na primeira linha do menu (9.3): o `nomeNoMenu`, ou o nome que o módulo já tem. */
+export const nomeDoModuloNoMenu = (m: Modulo): string => m.nomeNoMenu ?? m.nome;
+
 const temPapel = (eu: Eu | EuDaApi) => !ehMilitarComum(eu);
 /** A pessoa está numa unidade só de consulta (só o `Eu` das telas sabe disso). */
 const soConsulta = (eu: Eu | EuDaApi) => 'soConsulta' in eu && eu.soConsulta;
@@ -78,6 +83,7 @@ const MODULOS_SEM_SITUACAO: Modulo[] = [
   {
     id: 'escalas',
     nome: 'Confecção de escalas',
+    nomeNoMenu: 'Confecção de Escalas',
     // a unidade não entra na frase: já está no Topo, e o artigo erraria o gênero ("da 2º GB")
     situacao: (eu, agora) => `Escalas de ${mesPorExtenso(agora)}${eu.soConsulta ? ', só para ver' : ''}`,
     // a Confecção abre no Efetivo do dia (6.232, item 212 da validação): a Grade geral carrega o mês inteiro de todos os militares, e só abre quando a pessoa a escolhe (o menu e os links diretos continuam levando a ela)
@@ -114,6 +120,7 @@ const MODULOS_SEM_SITUACAO: Modulo[] = [
   {
     id: 'peculio',
     nome: 'Pecúlio Digital',
+    nomeNoMenu: 'Pecúlio',
     situacao: () => 'Contatos e dados dos militares',
     rota: '/peculio',
     rotaDe: (eu) => (temAssunto(eu, 'peculio') ? '/peculio' : '/peculio/pesquisar'),
@@ -133,6 +140,7 @@ const MODULOS_SEM_SITUACAO: Modulo[] = [
   {
     id: 'visualizacao',
     nome: 'Visualização de escalas',
+    nomeNoMenu: 'Ver Escalas',
     situacao: () => 'Sua escala e as da corporação',
     rota: '/minha-escala',
     // a conta sem militar (o administrador de instalação) não tem escala própria: abre nas escalas da corporação
@@ -150,6 +158,7 @@ const MODULOS_SEM_SITUACAO: Modulo[] = [
   {
     id: 'meu-voluntariado',
     nome: 'Meu voluntariado',
+    nomeNoMenu: 'Voluntariado',
     situacao: (eu) => (eu.lembreteVoluntariado ? `Você ainda não marcou nada para ${nomeDoMes(eu.lembreteVoluntariado)}` : 'Marque os dias em que pode trabalhar'),
     rota: '/meu-voluntariado',
     icone: CalendarCheck,

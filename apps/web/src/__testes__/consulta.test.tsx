@@ -298,7 +298,7 @@ describe('a ficha de consulta', () => {
     ficha(FICHA_MINIMA);
     abrir('/peculio/militar/m1');
     await screen.findByRole('heading', { level: 2, name: /ANDRADE/ });
-    await waitFor(() => expect(document.title).toBe('Militar · Sistema de Gestão - 2º GB'));
+    await waitFor(() => expect(document.title).toBe('Militar · Nexus'));
     expect(document.title).not.toMatch(/ANDRADE/);
   });
 });

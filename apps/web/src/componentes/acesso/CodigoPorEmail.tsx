@@ -105,7 +105,7 @@ export function CodigoPorEmail({ variante }: { variante: keyof typeof TEXTOS }) 
   if (etapa === 'email') {
     return (
       <MoldeDoAcesso titulo={textos.titulo} descricao={textos.pedido}>
-        <form onSubmit={(e) => void pedir(e)} className="grid gap-4 px-[22px] pt-5 pb-8 lg:p-6" noValidate>
+        <form onSubmit={(e) => void pedir(e)} className="grid gap-3.5" noValidate>
           <Campo id="email" rotulo="E-mail institucional" erro={campos.email}>
             <Input ref={emailRef} id="email" name="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} className="h-[46px] lg:h-10" />
           </Campo>
@@ -121,7 +121,7 @@ export function CodigoPorEmail({ variante }: { variante: keyof typeof TEXTOS }) 
 
   return (
     <MoldeDoAcesso titulo={textos.titulo} descricao={DESCRICAO_DO_CODIGO}>
-      <form onSubmit={(e) => void criar(e)} className="grid gap-4 px-[22px] pt-5 pb-8 lg:p-6" noValidate>
+      <form onSubmit={(e) => void criar(e)} className="grid gap-3.5" noValidate>
         <div className="grid gap-1">
           <p role="status" className="text-sm text-tinta">{mensagem}</p>
           <p className="text-sm text-apagado">{AVISO_DO_CODIGO}</p>

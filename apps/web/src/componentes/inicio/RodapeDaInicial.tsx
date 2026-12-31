@@ -5,6 +5,7 @@ import { useId, useRef, useState } from 'react';
 import { consultaRodape, consultaSaude, consultaUnidadesNoMapa } from '@/api/inicio';
 import type { Eu } from '@/api/eu';
 import { ChaveDoRodape } from '@/componentes/configuracoes/SomEVibracao';
+import { MarcaNexus } from '@/componentes/marca/Nexus';
 import { FaixaRefletiva } from '@/componentes/FaixaRefletiva';
 import { ATRASO_DA_CHEGADA, atrasoDaChegada, type Chegada } from '@/componentes/inicio/chegada';
 import { useSair } from '@/componentes/useSair';
@@ -51,8 +52,9 @@ export function RodapeDaInicial({ eu, chegada }: { eu: Eu; chegada?: Chegada }) 
         <div className="flex min-w-0 items-start gap-3.5">
           <img src="/brasao-cbmpe.png" alt="" className="w-11 flex-none" />
           <div className="grid min-w-0 gap-1">
-            <b className="font-cond text-nome font-semibold">Sistema de Gestão - 2º GB</b>
-            {rodape && <p className="text-apoio text-apagado">{rodape.nome}</p>}
+            {/* 9.3: o brasão fala da unidade e da Corporação; o Nexus assina na linha de baixo */}
+            {rodape && <b className="font-cond text-nome font-semibold">{rodape.nome}</b>}
+            <p className="text-apoio text-apagado">Corpo de Bombeiros Militar de Pernambuco</p>
             {linhas.length > 0 && (
               <address className="text-apoio break-words text-apagado not-italic">
                 {linhas.map((l, i) => (
@@ -95,12 +97,18 @@ export function RodapeDaInicial({ eu, chegada }: { eu: Eu; chegada?: Chegada }) 
           <div><ChaveDoRodape /></div>
         </section>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-linha pt-2">
-        <p className="text-apoio text-apagado">{`Você entrou como ${eu.militar.postoGrad} ${eu.militar.nomeGuerra} (${quem}).`}</p>
-        <button type="button" onClick={() => void sair()} className="inline-flex min-h-[var(--altura-controle)] items-center rounded-xs text-apoio font-medium text-apagado underline underline-offset-4 hover:text-tinta">
-          Sair
-        </button>
-        {erroSair && <p role="alert" className="w-full text-apoio text-alerta">{erroSair}</p>}
+      <div className="grid gap-2 border-t border-linha pt-3">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+          <MarcaNexus fundo="tema" tamanho={20} mostrarNome />
+          <span className="text-apoio text-apagado">Sistema Integrado de Gestão do CBMPE</span>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <p className="text-apoio text-apagado">{`Você entrou como ${eu.militar.postoGrad} ${eu.militar.nomeGuerra} (${quem}).`}</p>
+          <button type="button" onClick={() => void sair()} className="inline-flex min-h-[var(--altura-controle)] items-center rounded-xs text-apoio font-medium text-apagado underline underline-offset-4 hover:text-tinta">
+            Sair
+          </button>
+          {erroSair && <p role="alert" className="w-full text-apoio text-alerta">{erroSair}</p>}
+        </div>
       </div>
       {mapaAberto && temMapa && noMapa && <MapaDasUnidades dados={noMapa} suaId={eu.unidade.id} caminho={eu.unidade.caminho} veArvore={!!MODULOS.find((m) => m.id === 'estrutura')?.ve(eu)} aoFechar={() => setMapaAberto(false)} voltarFoco={() => verNoMapa.current?.focus()} />}
     </footer>

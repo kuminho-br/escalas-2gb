@@ -31,8 +31,12 @@ afterEach(() => {
 describe('o rodapé da tela inicial (6.102.1)', () => {
   it('mostra o endereço da unidade de trabalho', async () => {
     const { rodape } = await abrirRodape();
-    expect(rodape).toHaveTextContent('Sistema de Gestão - 2º GB');
+    // 9.3: o brasão fala da unidade e da Corporação; o Nexus assina numa linha própria
+    expect(rodape).not.toHaveTextContent('Sistema de Gestão');
     expect(await within(rodape).findByText('1ª Seção de Bombeiros')).toBeInTheDocument();
+    expect(within(rodape).getByText('Corpo de Bombeiros Militar de Pernambuco')).toBeInTheDocument();
+    expect(within(rodape).getByText('NEXUS')).toBeInTheDocument();
+    expect(within(rodape).getByText('Sistema Integrado de Gestão do CBMPE')).toBeInTheDocument();
     const endereco = rodape.querySelector('address')!;
     expect(endereco).toHaveTextContent('Avenida Exemplo, 100, Centro');
     expect(endereco).toHaveTextContent('Gravatá/PE, CEP 55000-000');

@@ -191,7 +191,7 @@ describe('a tela "Missões que cadastrei" (6.102.4)', () => {
   const cartao = async (texto = 'Conferir os extintores') => (await screen.findByRole('heading', { level: 2, name: texto })).closest('article')!;
 
   it('o título da aba é o da tela', () => {
-    expect(tituloDaAba('/missoes')).toBe('Missões · Sistema de Gestão - 2º GB');
+    expect(tituloDaAba('/missoes')).toBe('Missões · Nexus');
   });
 
   it('a tela mostra 1 de 3 cumpriram e deixa tirar da lista', async () => {

@@ -127,7 +127,7 @@ describe('a tela "Publicações" (6.102.5)', () => {
     expect(await screen.findByRole('link', { name: /Publicação 6/ })).toHaveAttribute('href', '/publicacoes/publicacao-6');
     expect(screen.getByText('Nova')).toBeInTheDocument();
     expect(enderecos(fetchFalso)[0]).toContain('limite=100');
-    expect(tituloDaAba('/publicacoes')).toBe('Publicações · Sistema de Gestão - 2º GB');
+    expect(tituloDaAba('/publicacoes')).toBe('Publicações · Nexus');
   });
 
   it('vazia diz que não há publicação', async () => {
