@@ -3,7 +3,7 @@ import { DESPACHO, TITULO_SEI, aberturaSei, assinaturaSei, cargoSei, dataPorExte
 
 // 6.327: os textos fixos e as regras de nome e de data do documento da permuta para o SEI. Só nomes fictícios.
 
-const ASSINANTE = { nome: 'José Carlos Santos Ferreira', nomeGuerra: 'SANTOS', posto: 'Asp', funcao: 'Subcomandante', siglas: ['1ª SB', '2º GB'] };
+const ASSINANTE = { nome: 'José Carlos Santos Ferreira', nomeGuerra: 'SANTOS', posto: 'Asp', siglas: ['1ª SB', '2º GB'] };
 const DADOS: DadosDoSei = {
   servico1: { data: '2027-01-05', nome: 'Pronto' },
   servico2: { data: '2027-01-08', nome: 'Pronto' },
@@ -88,11 +88,13 @@ describe('a abertura, a assinatura e o cargo', () => {
     expect(assinaturaSei('José Carlos SANTOS Ferreira', 'Asp')).toBe('José Carlos SANTOS Ferreira - Asp BM');
   });
 
-  it('o cargo: a função, "da" e as siglas separadas por barra; sem função, só as siglas', () => {
-    expect(cargoSei('Subcomandante', ['1ª SB', '2º GB'])).toBe('Subcomandante da 1ª SB / 2º GB');
-    expect(cargoSei('Subcomandante', ['2º GB'])).toBe('Subcomandante da 2º GB');
-    expect(cargoSei(null, ['1ª SB', '2º GB'])).toBe('1ª SB / 2º GB');
-    expect(cargoSei('  ', ['1ª SB'])).toBe('1ª SB');
+  it('o cargo (D6): sempre "Comandante da" e as siglas separadas por barra, sem a função cadastrada', () => {
+    expect(cargoSei(['1ª SB', '2º GB'])).toBe('Comandante da 1ª SB / 2º GB');
+    expect(cargoSei(['2º GB'])).toBe('Comandante da 2º GB');
+  });
+
+  it('sem sigla nenhuma, o cargo é só "Comandante" (não sobra o "da" pendurado)', () => {
+    expect(cargoSei([])).toBe('Comandante');
   });
 
   it('o despacho tem os quatro itens exatos, com o hífen no I e o travessão nos outros', () => {
@@ -114,22 +116,23 @@ describe('o documento inteiro, em HTML e em texto puro', () => {
     expect(html.startsWith('<p class="Texto_Centralizado"')).toBe(true);
     expect(html.indexOf(TITULO_SEI)).toBeGreaterThan(0);
     expect(html.indexOf(TITULO_SEI)).toBeLessThan(200);
-    expect(html.trimEnd().endsWith('Subcomandante da 1ª SB / 2º GB</p>')).toBe(true);
+    expect(html.trimEnd().endsWith('Comandante da 1ª SB / 2º GB</p>')).toBe(true);
   });
 
-  it('o HTML tem as classes do SEI do formato, o motivo em negrito e uma tabela por militar', () => {
+  it('o HTML tem as classes do SEI do formato, o motivo em negrito e uma tabela só', () => {
     expect(html).toContain('class="Texto_Centralizado"');
     expect(html).toContain('class="Texto_Justificado_Recuo_Primeira_Linha"');
     expect(html).toContain('class="Texto_Justificado"');
     expect(html).toContain('class="Tabela_Texto_Centralizado"');
     expect(html).toContain('<strong>Motivo:</strong> curso de capacitação no dia 7.');
-    expect(html.match(/<table /g)).toHaveLength(2);
+    expect(html.match(/<table /g)).toHaveLength(1);
     // cada classe vem com o estilo equivalente, para colar certo e para a prévia ficar igual
     expect(html).toMatch(/class="Texto_Justificado_Recuo_Primeira_Linha" style="[^"]*text-indent/);
     expect(html).toMatch(/<table [^>]*border="1"/);
   });
 
-  it('as tabelas: o cabeçalho em negrito, e o militar que deixa o 1º serviço vem primeiro, assumindo o 2º', () => {
+  it('a tabela é uma só: o cabeçalho e uma linha por militar, o que deixa o 1º serviço vem primeiro (D2)', () => {
+    expect(html.match(/<tr>/g)).toHaveLength(3);
     const cabecalho = ['Posto/Grad.', 'Matrícula', 'Nome Completo', 'Assume o serviço no dia:'];
     for (const c of cabecalho) expect(html).toContain(`<strong>${c}</strong>`);
     expect(html).toContain('>SD<');
@@ -139,8 +142,55 @@ describe('o documento inteiro, em HTML e em texto puro', () => {
     expect(html).toContain('>Maria das Dores SILVA NETO<');
     expect(html).toContain('>05/JAN/27<');
     expect(html.indexOf('200001-1')).toBeLessThan(html.indexOf('200002-2'));
+    expect(html.indexOf('Assume o serviço')).toBeLessThan(html.indexOf('200001-1'));
     // o nome de guerra em caixa alta, sem negrito (decisão 7)
     expect(html).not.toMatch(/<(strong|b)>[^<]*CORREIA/);
+  });
+
+  it('a tabela fica centralizada e as colunas têm o tamanho do que precisam, sem largura (D3, P3)', () => {
+    const tabela = html.match(/<table [^>]*>/)![0];
+    expect(tabela).toContain('align="center"');
+    expect(tabela).toContain('margin-left:auto');
+    expect(tabela).toContain('margin-right:auto');
+    expect(html).not.toMatch(/width:/);
+    expect(html).not.toMatch(/table-layout/);
+    expect(html).not.toMatch(/\bwidth=/);
+  });
+
+  it('as linhas em branco do modelo (D1): parágrafos com &nbsp; no lugar certo, nunca <p></p> vazio (P1)', () => {
+    const topo = html.split('\n');
+    const tipo = (b: string) => (b.startsWith('<table') ? 'tabela' : b.endsWith('>&nbsp;</p>') ? 'vazio' : b.includes('Motivo:') ? 'motivo' : b.includes(TITULO_SEI) ? 'titulo' : b.includes('Os militares') ? 'abertura' : b.includes('I - Ciente') ? 'despacho' : b.includes('Caruaru-') ? 'local' : b.includes('Asp BM') ? 'nome' : b.includes('Comandante da') ? 'cargo' : '?');
+    expect(topo.map(tipo)).toEqual([
+      'titulo', 'vazio', 'vazio', 'abertura', 'vazio', 'motivo', 'vazio', 'tabela', 'vazio', 'vazio', 'vazio', 'vazio', 'despacho', 'vazio', 'vazio', 'local', 'vazio', 'vazio', 'nome', 'cargo',
+    ]);
+    for (const b of topo.filter((x) => tipo(x) === 'vazio')) expect(b).toMatch(/^<p class="[A-Za-z_]+" style="[^"]+">&nbsp;<\/p>$/);
+    expect(html).not.toMatch(/<p[^>]*><\/p>/);
+  });
+
+  it('o parágrafo vazio leva a classe e o estilo do parágrafo de antes (P1)', () => {
+    const topo = html.split('\n');
+    const classe = (b: string) => b.match(/^<p class="([A-Za-z_]+)"/)![1];
+    // depois do título, depois da abertura, depois do motivo, depois do despacho, depois do local e data
+    expect(classe(topo[1]!)).toBe(classe(topo[0]!));
+    expect(classe(topo[4]!)).toBe(classe(topo[3]!));
+    expect(classe(topo[6]!)).toBe(classe(topo[5]!));
+    expect(classe(topo[13]!)).toBe(classe(topo[12]!));
+    expect(classe(topo[16]!)).toBe(classe(topo[15]!));
+    expect(topo[16]).toBe(topo[15]!.replace(/>[^<]*<\/p>$/, '>&nbsp;</p>'));
+  });
+
+  it('a fonte do modelo (D4, P2): Calibri com reserva, 12 pt no texto e 11 pt na tabela e nas três linhas de baixo', () => {
+    expect(html).not.toContain('Times');
+    const paragrafos = [...html.matchAll(/<p class="([A-Za-z_]+)" style="([^"]+)"/g)];
+    expect(paragrafos.length).toBeGreaterThan(20);
+    for (const [, classe, estilo] of paragrafos) {
+      expect(estilo, classe).toContain("font-family:Calibri, Carlito, 'Segoe UI', Arial, sans-serif");
+      expect(estilo, classe).toContain(classe === 'Tabela_Texto_Centralizado' ? 'font-size:11pt' : 'font-size:12pt');
+      expect(estilo, classe).toContain(classe === 'Tabela_Texto_Centralizado' ? 'margin:0 3pt' : 'margin:6pt;');
+    }
+    const topo = html.split('\n');
+    for (const i of [15, 18, 19]) expect(topo[i], `linha ${i}`).toContain('font-size:11pt');
+    expect(topo[12]).toContain('font-size:12pt');
   });
 
   it('o HTML traz a abertura, o despacho com quebras de linha, o local e data e quem assina', () => {
@@ -148,22 +198,19 @@ describe('o documento inteiro, em HTML e em texto puro', () => {
     expect(html).toContain(DESPACHO.join('<br>'));
     expect(html).toContain('>Caruaru- PE - 31/12/26<');
     expect(html).toContain('>José Carlos SANTOS Ferreira - Asp BM<');
-    expect(html).toContain('>Subcomandante da 1ª SB / 2º GB<');
+    expect(html).toContain('>Comandante da 1ª SB / 2º GB<');
   });
 
-  it('antes da autorização o documento não traz o nome nem o cargo, mas traz o local e a data', () => {
+  it('antes da autorização o documento termina no local e data: sem nome, sem cargo e sem linhas em branco no fim', () => {
     const sem = htmlDoSei({ ...DADOS, assinante: null });
     expect(sem).not.toContain('José Carlos');
     expect(sem).not.toContain(' BM</p>');
-    expect(sem).not.toContain('Subcomandante');
+    expect(sem).not.toContain('Comandante');
     expect(sem.trimEnd().endsWith('Caruaru- PE - 31/12/26</p>')).toBe(true);
+    expect(sem.split('\n')).toHaveLength(16);
     const puro = textoDoSei({ ...DADOS, assinante: null });
-    expect(puro.trimEnd().endsWith('Caruaru- PE - 31/12/26')).toBe(true);
-    expect(puro).not.toContain('Subcomandante');
-  });
-
-  it('sem função cadastrada, a linha do cargo sai só com as siglas', () => {
-    expect(htmlDoSei({ ...DADOS, assinante: { ...ASSINANTE, funcao: null } }).trimEnd().endsWith('>1ª SB / 2º GB</p>')).toBe(true);
+    expect(puro.endsWith('Caruaru- PE - 31/12/26')).toBe(true);
+    expect(puro).not.toContain('Comandante');
   });
 
   it('todo texto do cadastro e do motivo é escapado no HTML, e a quebra de linha do motivo vira espaço', () => {
@@ -175,18 +222,18 @@ describe('o documento inteiro, em HTML e em texto puro', () => {
         { ...DADOS.militares[0], nomeCompleto: 'Fulano <b>Tal</b> & Cia', nomeGuerra: 'TAL' },
         { ...DADOS.militares[1], matricula: '"1"&2' },
       ],
-      assinante: { ...ASSINANTE, funcao: 'Chefe & <Adjunto>' },
+      assinante: { ...ASSINANTE, siglas: ['1ª <SB>', '2º GB'] },
     });
     expect(mau).not.toContain('<script>');
     expect(mau).not.toContain('<b>');
     expect(mau).not.toContain('\u0001');
     expect(mau).toContain('<strong>Motivo:</strong> linha um linha dois &amp; &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
     expect(mau).toContain('São &lt;José&gt;- PE');
-    expect(mau).toContain('Chefe &amp; &lt;Adjunto&gt; da 1ª SB / 2º GB');
+    expect(mau).toContain('Comandante da 1ª &lt;SB&gt; / 2º GB');
     expect(mau).toContain('&quot;1&quot;&amp;2');
   });
 
-  it('o texto puro traz o mesmo conteúdo, sem tags, do título ao cargo', () => {
+  it('o texto puro traz o mesmo conteúdo, sem tags, do título ao cargo, com as linhas em branco do modelo (D4)', () => {
     expect(texto.startsWith(`${TITULO_SEI}\n`)).toBe(true);
     expect(texto).not.toMatch(/<[a-z/]/i);
     expect(texto).toContain('Os militares abaixo relacionados solicitam a permuta do serviço entre os dias 5 de janeiro de 2027 (PRONTO)');
@@ -195,7 +242,18 @@ describe('o documento inteiro, em HTML e em texto puro', () => {
     expect(texto).toContain('SD\t200001-1\tJoão Pedro CORREIA da Silva\t08/JAN/27');
     expect(texto).toContain('CB\t200002-2\tMaria das Dores SILVA NETO\t05/JAN/27');
     for (const linha of DESPACHO) expect(texto).toContain(linha);
-    expect(texto.trimEnd().endsWith('Caruaru- PE - 31/12/26\nJosé Carlos SANTOS Ferreira - Asp BM\nSubcomandante da 1ª SB / 2º GB')).toBe(true);
+    const despacho = DESPACHO.join('\n');
+    expect(texto).toBe(
+      [
+        `${TITULO_SEI}\n\n`,
+        'Os militares abaixo relacionados solicitam a permuta do serviço entre os dias 5 de janeiro de 2027 (PRONTO) pelo serviço do dia 8 de janeiro de 2027 (PRONTO).\n',
+        'Motivo: curso de capacitação no dia 7.\n',
+        'Posto/Grad.\tMatrícula\tNome Completo\tAssume o serviço no dia:\nSD\t200001-1\tJoão Pedro CORREIA da Silva\t08/JAN/27\nCB\t200002-2\tMaria das Dores SILVA NETO\t05/JAN/27\n\n\n\n',
+        `${despacho}\n\n`,
+        'Caruaru- PE - 31/12/26\n\n',
+        'José Carlos SANTOS Ferreira - Asp BM\nComandante da 1ª SB / 2º GB',
+      ].join('\n'),
+    );
   });
 
   it('o texto puro de quem tem texto com "&" ou "<" fica como está (não é HTML)', () => {

@@ -131,9 +131,10 @@ describe('a rota do documento para o SEI', () => {
     const { texto, html } = await documento(p.id);
     expect(texto).not.toContain('Maria');
     expect(texto).not.toMatch(/ BM(\n|$)/);
-    expect(texto).not.toContain('Subcomandante');
-    expect(html).not.toContain('Subcomandante');
-    expect(texto.trimEnd().endsWith('- PE - 17/11/26')).toBe(true);
+    expect(texto).not.toContain('Comandante');
+    expect(html).not.toContain('Comandante');
+    expect(texto.endsWith('- PE - 17/11/26')).toBe(true);
+    expect((await documento(p.id)).assinado).toBe(false);
   });
 
   it('depois de autorizada, sai quem autorizou (e não quem está copiando), com o cargo; o nome da conta não aparece', async () => {
@@ -142,8 +143,11 @@ describe('a rota do documento para o SEI', () => {
     // quem copia é o escalante; quem assina é o gestor que autorizou
     for (const quem of ['escalante', 'gestorGb'] as const) {
       const doc = await documento(p.id, quem);
-      expect(doc.texto.trimEnd().endsWith(`\nMaria GESTORA Exemplo - ${sigla} BM\nSubcomandante da 1ª SB / 2º GB`), quem).toBe(true);
-      expect(doc.html.trimEnd().endsWith('>Subcomandante da 1ª SB / 2º GB</p>')).toBe(true);
+      // o cargo é sempre "Comandante da" e as siglas: a função cadastrada do gestor (Subcomandante) não entra (D6)
+      expect(doc.assinado, quem).toBe(true);
+      expect(doc.texto.endsWith(`\n\n\nMaria GESTORA Exemplo - ${sigla} BM\nComandante da 1ª SB / 2º GB`), quem).toBe(true);
+      expect(doc.html.trimEnd().endsWith('>Comandante da 1ª SB / 2º GB</p>')).toBe(true);
+      expect(doc.html).not.toContain('Subcomandante');
       expect(doc.texto).not.toContain('Nome da Conta');
       expect(doc.texto).not.toContain('Paulo');
     }
@@ -216,7 +220,8 @@ describe('as 24 h do Pronto num documento só (decisão 2)', () => {
     const doc = await documento(b.id);
     expect(doc.permutas.map((p) => p.id)).toEqual([a.id, b.id]);
     expect(doc.texto).not.toContain('Maria GESTORA');
-    expect(doc.texto).not.toContain('Subcomandante');
+    expect(doc.texto).not.toContain('Comandante');
+    expect(doc.assinado).toBe(false);
   });
 
   it('as duas autorizadas: assina quem completou a autorização (a decisão mais recente), com o cargo dele', async () => {
@@ -226,7 +231,8 @@ describe('as 24 h do Pronto num documento só (decisão 2)', () => {
     const { a } = await vinteEQuatro(x, y, 'autorizada', 'autorizada', { decididaPor: api.usuarios.gestorGb, decididaEm: '2026-11-16T15:00:00Z' }, { decididaPor: api.usuarios.escalante, decididaEm: '2026-11-16T18:00:00Z' });
     const sigla = (await api.banco.query<{ sigla: string }>('select po.sigla from usuario u join militar m on m.id = u.militar_id join posto_grad po on po.id = m.posto_grad_id where u.id = $1', [api.usuarios.escalante])).rows[0]!.sigla;
     const doc = await documento(a.id);
-    expect(doc.texto.trimEnd().endsWith(`\nPaulo ESCALANTE Teste - ${sigla} BM\n1ª SB / 2º GB`)).toBe(true);
+    expect(doc.assinado).toBe(true);
+    expect(doc.texto.endsWith(`\nPaulo ESCALANTE Teste - ${sigla} BM\nComandante da 1ª SB / 2º GB`)).toBe(true);
   });
 
   it('o número SEI vale para as duas: salvar numa grava nas duas, e a resposta traz o número de qualquer uma', async () => {

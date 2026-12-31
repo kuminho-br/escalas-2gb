@@ -80,7 +80,8 @@ export type Permuta = {
  * O documento da permuta para colar no SEI (6.327): o HTML (a prévia e o que vai à área de transferência) e o texto puro, do título à linha do cargo de quem autoriza. `permutas` tem uma ou duas: a pedida
  * e a que forma as 24 h com ela (os mesmos dois militares, o mesmo serviço e os turnos colados dos dois lados), na ordem dos turnos. O número SEI vale para as duas.
  */
-export type DocumentoParaOSei = { html: string; texto: string; permutas: { id: string; numero: string }[]; numeroSei: string | null };
+/** `assinado`: o documento saiu com o nome e o cargo de quem autorizou (só depois de autorizadas todas as permutas dele). */
+export type DocumentoParaOSei = { html: string; texto: string; permutas: { id: string; numero: string }[]; numeroSei: string | null; assinado: boolean };
 
 /** O que o painel confere ao abrir o "Desfazer" (6.109): se pode, e a frase do que impede. */
 export type ConferenciaDoDesfazer = { pode: boolean; motivo: string | null };

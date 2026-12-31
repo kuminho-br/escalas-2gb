@@ -1,5 +1,6 @@
-// O documento da permuta para colar no SEI (6.327): os textos fixos e as regras de nome e de data, num lugar só, como funções puras (sem banco). O formato segue o formulário do SEI, do título à linha do
-// cargo de quem autoriza; o cabeçalho com os brasões e as assinaturas eletrônicas são do próprio SEI. O que vem do cadastro (nomes, matrículas, serviço, motivo, cidade) entra pelas funções e é escapado no HTML.
+// O documento da permuta para colar no SEI (6.327, 9.4): os textos fixos e as regras de nome e de data, num lugar só, como funções puras (sem banco). O formato segue o modelo do SEI, do título à linha do
+// cargo de quem autoriza: Calibri, uma tabela só e centralizada, e as linhas em branco do modelo (parágrafos com `&nbsp;`, que o editor do SEI não descarta); o cabeçalho com os brasões e as assinaturas
+// eletrônicas são do próprio SEI. O que vem do cadastro (nomes, matrículas, serviço, motivo, cidade) entra pelas funções e é escapado no HTML.
 
 export const TITULO_SEI = 'FORMULÁRIO DE SOLICITAÇÃO E AUTORIZAÇÃO DE PERMUTA DE SERVIÇO';
 
@@ -58,16 +59,12 @@ export function nomeNoSei(nomeCompleto: string | null, nomeGuerra: string): stri
 /** Quem assina: o nome, um hífen e o posto com "BM" ("José Carlos SANTOS Ferreira - Asp BM"). */
 export const assinaturaSei = (nome: string, posto: string): string => `${nome} - ${posto} BM`;
 
-/** A linha do cargo (P2): a função do militar que autorizou, "da" e as siglas da unidade da permuta e da de cima ("Subcomandante da 1ª SB / 2º GB"). Sem função cadastrada, só as siglas. */
-export function cargoSei(funcao: string | null, siglas: string[]): string {
-  const unidades = siglas.join(' / ');
-  const f = funcao?.trim();
-  return f ? (unidades ? `${f} da ${unidades}` : f) : unidades;
-}
+/** A linha do cargo (D6): "Comandante da" e as siglas da unidade da permuta e da de cima ("Comandante da 1ª SB / 2º GB"). A função cadastrada de quem autorizou não entra. */
+export const cargoSei = (siglas: string[]): string => (siglas.length ? `Comandante da ${siglas.join(' / ')}` : 'Comandante');
 
 export type MilitarNoSei = { posto: string; matricula: string; nomeCompleto: string | null; nomeGuerra: string; /** O dia (aaaa-mm-dd) em que ele assume o serviço do outro. */ assume: string };
-export type AssinanteDoSei = { nome: string | null; nomeGuerra: string; posto: string; funcao: string | null; siglas: string[] };
-/** O que o documento precisa: o 1º serviço é o mais cedo dos dois; a primeira tabela é a do militar que o deixa (e assume o 2º), a segunda é a do outro. `assinante` é nulo antes da autorização. */
+export type AssinanteDoSei = { nome: string | null; nomeGuerra: string; posto: string; siglas: string[] };
+/** O que o documento precisa: o 1º serviço é o mais cedo dos dois; a primeira linha da tabela é a do militar que o deixa (e assume o 2º), a segunda é a do outro. `assinante` é nulo antes da autorização. */
 export type DadosDoSei = {
   servico1: { data: string; nome: string };
   servico2: { data: string; nome: string };
@@ -84,60 +81,64 @@ export type DadosDoSei = {
 const limpar = (texto: string) => texto.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[\r\n]+/g, ' ');
 const escapar = (texto: string) => limpar(texto).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-// Cada parágrafo leva a classe do SEI e o estilo inline equivalente: a classe vale no editor do SEI, e o estilo faz a prévia (e a colagem noutro editor) ficar igual.
-const FONTE = "'Times New Roman', Times, serif";
-const BASE = `font-family:${FONTE};font-size:12pt;margin:6pt 0;`;
+// Cada parágrafo leva a classe do SEI e o estilo inline equivalente: a classe vale no editor do SEI, e o estilo faz a prévia (e a colagem noutro editor) ficar igual. A Calibri é a do modelo; a Carlito tem as
+// mesmas medidas, para a prévia sair igual onde não há Calibri. As margens seguem as classes do SEI: 6 pt nos parágrafos de texto e 0 3 pt nos da tabela e nas linhas de baixo.
+const FONTE = "Calibri, Carlito, 'Segoe UI', Arial, sans-serif";
+const BASE = `font-family:${FONTE};font-size:12pt;margin:6pt;`;
 const ESTILO = {
   Texto_Centralizado: `${BASE}text-align:center;`,
   Texto_Justificado_Recuo_Primeira_Linha: `${BASE}text-align:justify;text-indent:2.5cm;`,
   Texto_Justificado: `${BASE}text-align:justify;`,
-  Tabela_Texto_Centralizado: `font-family:${FONTE};font-size:11pt;margin:2pt 0;text-align:center;`,
+  Tabela_Texto_Centralizado: `font-family:${FONTE};font-size:11pt;margin:0 3pt;text-align:center;`,
 } as const;
-const paragrafo = (classe: keyof typeof ESTILO, conteudo: string) => `<p class="${classe}" style="${ESTILO[classe]}">${conteudo}</p>`;
+type Classe = keyof typeof ESTILO;
+const paragrafo = (classe: Classe, conteudo: string) => `<p class="${classe}" style="${ESTILO[classe]}">${conteudo}</p>`;
 const CELULA = 'border:1px solid #000;padding:3pt;';
-/** A largura de cada coluna: as duas tabelas ficam iguais, e o nome (a coluna mais comprida) leva a maior parte. */
-const LARGURAS = ['14%', '17%', '44%', '25%'] as const;
-const celula = (conteudo: string, coluna: number) => `<td style="${CELULA}width:${LARGURAS[coluna]};">${paragrafo('Tabela_Texto_Centralizado', conteudo)}</td>`;
+/** A célula sem largura: a coluna fica do tamanho do que ela precisa, e um nome comprido quebra a linha. */
+const celula = (conteudo: string) => `<td style="${CELULA}">${paragrafo('Tabela_Texto_Centralizado', conteudo)}</td>`;
 
-function tabelaHtml(m: MilitarNoSei): string {
-  const cabecalho = COLUNAS.map((c, i) => celula(`<strong>${c}</strong>`, i)).join('');
-  const linha = [m.posto, m.matricula, nomeNoSei(m.nomeCompleto, m.nomeGuerra), diaNaTabela(m.assume)].map((t, i) => celula(escapar(t), i)).join('');
-  return `<table border="1" cellspacing="0" cellpadding="3" style="border-collapse:collapse;table-layout:fixed;width:100%;margin:6pt 0;"><tr>${cabecalho}</tr><tr>${linha}</tr></table>`;
+/** A tabela do modelo, uma só e centralizada (`align` e a margem automática: o editor do SEI guarda uma das duas ao colar): o cabeçalho e uma linha por militar. */
+function tabelaHtml(militares: [MilitarNoSei, MilitarNoSei]): string {
+  const linha = (celulas: string[]) => `<tr>${celulas.map(celula).join('')}</tr>`;
+  const cabecalho = linha(COLUNAS.map((c) => `<strong>${c}</strong>`));
+  const militar = (m: MilitarNoSei) => linha([m.posto, m.matricula, nomeNoSei(m.nomeCompleto, m.nomeGuerra), diaNaTabela(m.assume)].map(escapar));
+  return `<table border="1" cellspacing="0" cellpadding="3" align="center" style="border-collapse:collapse;margin-left:auto;margin-right:auto;">${cabecalho}${militar(militares[0])}${militar(militares[1])}</table>`;
 }
 
-/** As linhas de baixo (local e data, quem assina e o cargo), já em texto: a assinatura e o cargo só saem depois da autorização. */
-function rodape(d: DadosDoSei): string[] {
-  const linhas = [localEDataSei(d.cidade, d.uf, d.hoje)];
-  if (d.assinante) {
-    const a = d.assinante;
-    linhas.push(assinaturaSei(nomeNoSei(a.nome, a.nomeGuerra), a.posto), cargoSei(a.funcao, a.siglas));
-  }
-  return linhas;
+/** Um pedaço do documento: o HTML, o texto puro, quantas linhas em branco vêm depois dele (D1) e a classe delas (a do parágrafo de antes, P1). */
+type Bloco = { html: string; texto: string; depois: number; classe: Classe };
+
+/** Os blocos na ordem do modelo (D1). A assinatura e o cargo só saem depois da autorização; sem eles, o documento termina na linha de local e data, sem linhas em branco depois. */
+function blocos(d: DadosDoSei): Bloco[] {
+  const abertura = aberturaSei(d.servico1.data, d.servico1.nome, d.servico2.data, d.servico2.nome);
+  const militar = (m: MilitarNoSei) => [m.posto, m.matricula, nomeNoSei(m.nomeCompleto, m.nomeGuerra), diaNaTabela(m.assume)].map(limpar).join('\t');
+  const linhaDeBaixo = (texto: string, depois: number): Bloco => ({ html: paragrafo('Tabela_Texto_Centralizado', escapar(texto)), texto: limpar(texto), depois, classe: 'Tabela_Texto_Centralizado' });
+  const a = d.assinante;
+  return [
+    { html: paragrafo('Texto_Centralizado', `<strong>${TITULO_SEI}</strong>`), texto: TITULO_SEI, depois: 2, classe: 'Texto_Centralizado' },
+    { html: paragrafo('Texto_Justificado_Recuo_Primeira_Linha', escapar(abertura)), texto: abertura, depois: 1, classe: 'Texto_Justificado_Recuo_Primeira_Linha' },
+    { html: paragrafo('Texto_Justificado', `<strong>Motivo:</strong> ${escapar(d.motivo)}`), texto: `Motivo: ${limpar(d.motivo)}`, depois: 1, classe: 'Texto_Justificado' },
+    // a tabela não tem parágrafo de topo: as linhas em branco depois dela são do tamanho do texto que vem em seguida, o despacho
+    { html: tabelaHtml(d.militares), texto: [COLUNAS.join('\t'), militar(d.militares[0]), militar(d.militares[1])].join('\n'), depois: 4, classe: 'Texto_Justificado' },
+    { html: paragrafo('Texto_Justificado', DESPACHO.map(escapar).join('<br>')), texto: DESPACHO.join('\n'), depois: 2, classe: 'Texto_Justificado' },
+    linhaDeBaixo(localEDataSei(d.cidade, d.uf, d.hoje), a ? 2 : 0),
+    ...(a ? [linhaDeBaixo(assinaturaSei(nomeNoSei(a.nome, a.nomeGuerra), a.posto), 0), linhaDeBaixo(cargoSei(a.siglas), 0)] : []),
+  ];
 }
 
-/** O documento como HTML para colar no editor do SEI e para a prévia: do título à linha do cargo. Todo texto do cadastro e do motivo é escapado. */
+/** A linha em branco do SEI: um parágrafo com a classe e o estilo do de antes e um `&nbsp;` dentro (um `<p></p>` vazio o editor descarta). */
+const vazios = (classe: Classe, quantos: number): string[] => Array.from({ length: quantos }, () => paragrafo(classe, '&nbsp;'));
+
+/** O documento como HTML para colar no editor do SEI e para a prévia: do título à linha do cargo, um bloco por linha. Todo texto do cadastro e do motivo é escapado. */
 export function htmlDoSei(d: DadosDoSei): string {
-  return [
-    paragrafo('Texto_Centralizado', `<strong>${TITULO_SEI}</strong>`),
-    paragrafo('Texto_Justificado_Recuo_Primeira_Linha', escapar(aberturaSei(d.servico1.data, d.servico1.nome, d.servico2.data, d.servico2.nome))),
-    `<p style="${BASE}"><strong>Motivo:</strong> ${escapar(d.motivo)}</p>`,
-    tabelaHtml(d.militares[0]),
-    tabelaHtml(d.militares[1]),
-    paragrafo('Texto_Justificado', DESPACHO.map(escapar).join('<br>')),
-    ...rodape(d).map((l) => paragrafo('Tabela_Texto_Centralizado', escapar(l))),
-  ].join('\n');
+  return blocos(d)
+    .flatMap((b) => [b.html, ...vazios(b.classe, b.depois)])
+    .join('\n');
 }
 
-/** O mesmo documento em texto puro (para o editor que não guarda formatação): as tabelas viram linhas com tabulação. */
+/** O mesmo documento em texto puro (para o editor que não guarda formatação): a tabela vira o cabeçalho e duas linhas com tabulação, e as linhas em branco são as mesmas do HTML. */
 export function textoDoSei(d: DadosDoSei): string {
-  const tabela = (m: MilitarNoSei) => [COLUNAS.join('\t'), [m.posto, m.matricula, nomeNoSei(m.nomeCompleto, m.nomeGuerra), diaNaTabela(m.assume)].map(limpar).join('\t')].join('\n');
-  return [
-    TITULO_SEI,
-    aberturaSei(d.servico1.data, d.servico1.nome, d.servico2.data, d.servico2.nome),
-    `Motivo: ${limpar(d.motivo)}`,
-    tabela(d.militares[0]),
-    tabela(d.militares[1]),
-    DESPACHO.join('\n'),
-    rodape(d).map(limpar).join('\n'),
-  ].join('\n\n');
+  return blocos(d)
+    .map((b, i, todos) => b.texto + (i < todos.length - 1 ? '\n'.repeat(b.depois + 1) : ''))
+    .join('');
 }
