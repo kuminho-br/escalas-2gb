@@ -66,13 +66,14 @@ export const consultaOpcoesDaPermuta = (alocacaoId: string, unidadeDaGrade?: str
 
 /**
  * O "Outro mês" do Registrar permuta (6.325): sem `data`, se a chave dos meses diferentes vale para o serviço que sai; com o dia de outro mês, os serviços dele, cada um com o motivo de quem não pode trocar.
- * Sempre busca de novo (a escala muda). Com `unidadeDaGrade`, a unidade de cima: a chave e os serviços são os dela (a permuta entre seções).
+ * Os serviços de um dia buscam sempre de novo (a escala muda); a pergunta só da chave (sem `data`) vale por um minuto, para a faixa da Grade (6.325.1) e a janela dividirem uma resposta só.
+ * Com `unidadeDaGrade`, a unidade de cima: a chave e os serviços são os dela (a permuta entre seções).
  */
 export const consultaOutroMes = (alocacaoId: string, data: string | null, unidadeDaGrade?: string) =>
   queryOptions({
     queryKey: ['permutas', 'outro-mes', alocacaoId, data, unidadeDaGrade ?? null],
     queryFn: () => pedir<OutroMesDaPermuta>('GET', `/api/permutas/outro-mes?alocacaoId=${alocacaoId}${data ? `&data=${data}` : ''}${unidadeDaGrade ? `&unidade=${unidadeDaGrade}` : ''}`),
-    gcTime: 0, staleTime: 0, retry: false,
+    gcTime: 0, staleTime: data === null ? 60_000 : 0, retry: false,
   });
 
 /** O documento .docx de uma permuta (6.87), desde o registro: o nome do arquivo é o da API (permuta-12-2026.docx). */

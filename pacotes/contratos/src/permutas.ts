@@ -68,6 +68,12 @@ export type Permuta = {
   motivoDaRecusa: string | null;
   avisos: string[];
   numeroSei: string | null;
+  /** A unidade da permuta, a que decide: a seção, ou, entre seções, a unidade de cima (6.325.1). */
+  unidade: { id: string; sigla: string };
+  /** Só a lista da unidade preenche: quem vê tem a gestão da unidade da permuta, hoje (6.325.1). Sem ele (outra leitura), o painel decide pelo nível de acesso da Grade. */
+  podeDecidir?: boolean;
+  /** Só a lista da unidade preenche: quem vê escala (escalante ou acima) na unidade da permuta, hoje; é quem baixa o documento e grava o número SEI, mesmo sem decidir (6.325.1). */
+  podeEscalar?: boolean;
 };
 
 /** O que o painel confere ao abrir o "Desfazer" (6.109): se pode, e a frase do que impede. */

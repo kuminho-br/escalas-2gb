@@ -605,7 +605,7 @@ export async function permutasAutorizadas(c: Consulta, alocacaoIds: string[]): P
 
 type LinhaDaPermuta = {
   id: string; numero: number; ano: number; situacao: SituacaoDaPermuta; motivo: string; aviso: string | null; motivo_da_recusa: string | null; registrada_em: string; decidida_em: string | null;
-  registrada_por: string | null; decidida_por: string | null; numero_sei: string | null;
+  registrada_por: string | null; decidida_por: string | null; numero_sei: string | null; unidade_id: string; unidade_sigla: string;
 };
 
 async function montar(c: Consulta, linhas: LinhaDaPermuta[]): Promise<Permuta[]> {
@@ -637,14 +637,14 @@ async function montar(c: Consulta, linhas: LinhaDaPermuta[]): Promise<Permuta[]>
     }) as [ItemDaPermuta, ItemDaPermuta];
     return {
       id: l.id, numero: `${l.numero}/${l.ano}`, situacao: l.situacao, motivo: l.motivo, itens, registradaPor: l.registrada_por ?? '', registradaEm: l.registrada_em, decididaPor: l.decidida_por, decididaEm: l.decidida_em,
-      motivoDaRecusa: l.motivo_da_recusa, avisos: l.aviso ? l.aviso.split('\n') : [], numeroSei: l.numero_sei,
+      motivoDaRecusa: l.motivo_da_recusa, avisos: l.aviso ? l.aviso.split('\n') : [], numeroSei: l.numero_sei, unidade: { id: l.unidade_id, sigla: l.unidade_sigla },
     };
   });
 }
 
 const SELECT_PERMUTAS = `select p.id, p.numero, p.ano, p.situacao, p.motivo, p.aviso, p.numero_sei, p.motivo_da_recusa, p.registrada_em::text as registrada_em, p.decidida_em::text as decidida_em,
-                                  coalesce(pr.sigla || ' ' || mr.nome_guerra, ur.nome) as registrada_por, coalesce(pd.sigla || ' ' || md.nome_guerra, ud.nome) as decidida_por
-                           from permuta p left join usuario ur on ur.id = p.registrada_por left join militar mr on mr.id = ur.militar_id left join posto_grad pr on pr.id = mr.posto_grad_id
+                                  coalesce(pr.sigla || ' ' || mr.nome_guerra, ur.nome) as registrada_por, coalesce(pd.sigla || ' ' || md.nome_guerra, ud.nome) as decidida_por, p.unidade_id, un.sigla as unidade_sigla
+                           from permuta p join unidade un on un.id = p.unidade_id left join usuario ur on ur.id = p.registrada_por left join militar mr on mr.id = ur.militar_id left join posto_grad pr on pr.id = mr.posto_grad_id
                            left join usuario ud on ud.id = p.decidida_por left join militar md on md.id = ud.militar_id left join posto_grad pd on pd.id = md.posto_grad_id`;
 
 /** A permuta é do mês `$2` (aaaa-mm) se foi registrada nele ou se algum dos dois serviços cai nele: a de 31/01 com 02/02 aparece em janeiro e em fevereiro, com o mesmo número (6.324). */
@@ -849,9 +849,10 @@ export async function comoMinha(c: Consulta, permutas: Permuta[], militarId: str
 
 /**
  * O serviço que sai e as chaves que valem para ele (6.324), lidos antes de olhar os outros serviços, pelas opções da Grade e pelo "Outro mês" (6.325). O serviço escolhido que não pode entrar em permuta
- * (Expediente sem escala, escala dos oficiais) é recusa, com o motivo; o que depende da leitura do mês (já numa permuta, acúmulo) fica com `recusarSeNaoSai`.
+ * (Expediente sem escala, escala dos oficiais) é recusa, com o motivo; o que depende da leitura do mês (já numa permuta, acúmulo) fica com `recusarSeNaoSai`. `mesDoOutro` (aaaa-mm): o mês do outro serviço da
+ * permuta; sendo anterior ao do que sai, as chaves são lidas nele, como a conferência faz (as chaves valem no mês do serviço mais cedo, 6.325.1).
  */
-async function doServicoQueSai(c: Consulta, alocacaoId: string, unidadeDaGrade?: string) {
+async function doServicoQueSai(c: Consulta, alocacaoId: string, unidadeDaGrade?: string, mesDoOutro?: string) {
   const crua = (await c.query<{ escala_id: string | null }>('select escala_id from alocacao where id = $1', [alocacaoId])).rows[0];
   if (!crua) throw new Recusa(MSG_SERVICO_NAO_EXISTE);
   if (crua.escala_id === null) throw new Recusa(MSG_EXPEDIENTE);
@@ -859,11 +860,12 @@ async function doServicoQueSai(c: Consulta, alocacaoId: string, unidadeDaGrade?:
   if (!minha) throw new Recusa(MSG_SERVICO_NAO_EXISTE);
   if (dosOficiais(minha)) throw new Recusa(MSG_OFICIAIS);
   const mes = minha.data.slice(0, 7);
-  const chaves = await chavesDaPermuta(doBanco(c), minha.unidade_id, mes);
+  const mesDasChaves = mesDoOutro && mesDoOutro < mes ? mesDoOutro : mes;
+  const chaves = await chavesDaPermuta(doBanco(c), minha.unidade_id, mesDasChaves);
   // a Grade de uma unidade acima da seção, com a chave das seções diferentes ligada nela (6.324): as opções trazem também os serviços das outras seções de baixo dela
   // (a própria unidade do serviço também conta: a Grade dela traz o serviço dela e os das seções de baixo)
   const acima = unidadeDaGrade && (await unidadeDaPermuta(c, { unidade_id: unidadeDaGrade }, minha)) === unidadeDaGrade ? unidadeDaGrade : null;
-  const chavesDeCima = acima ? await chavesDaPermuta(doBanco(c), acima, mes) : null;
+  const chavesDeCima = acima ? await chavesDaPermuta(doBanco(c), acima, mesDasChaves) : null;
   const entreSecoes = !!chavesDeCima?.secoes;
   // com a chave dos meses diferentes (na seção ou, entre seções, na unidade de cima), a Grade também escolhe o outro serviço em outro mês (6.324, G5; 6.325)
   const comMeses = chaves.meses || (entreSecoes && chavesDeCima!.meses);
@@ -910,10 +912,10 @@ export async function opcoesDaPermuta(c: Consulta, alocacaoId: string, unidadeDa
 /**
  * O "Outro mês" do Registrar permuta (6.325): os serviços de um dia de outro mês, com o motivo de quem não pode trocar, para a Grade escolher sem carregar o mês. Sem `data`, só diz se a chave dos meses
  * diferentes vale (na seção ou, entre seções, na unidade de cima). Com a chave desligada, ou com um dia do mesmo mês do serviço que sai (os deste mês estão na Grade), é recusa. O serviço que sai
- * segue as mesmas recusas das opções da Grade.
+ * segue as mesmas recusas das opções da Grade. Com um dia de mês anterior ao do serviço que sai, as chaves são as do mês do dia, o mais cedo, como a conferência (6.325.1).
  */
 export async function servicosDeOutroDia(c: Consulta, alocacaoId: string, data: string | null, unidadeDaGrade?: string): Promise<OutroMesDaPermuta> {
-  const sai = await doServicoQueSai(c, alocacaoId, unidadeDaGrade);
+  const sai = await doServicoQueSai(c, alocacaoId, unidadeDaGrade, data?.slice(0, 7));
   const { minha, mes, chaves, chavesDeCima, entreSecoes, comMeses, unidadeDaLista, duracao } = sai;
   if (data === null) return { ligada: comMeses, servicos: [] };
   if (!comMeses) throw new Recusa(MSG_MESES_DESLIGADA);
