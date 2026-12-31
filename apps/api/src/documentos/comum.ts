@@ -1,7 +1,7 @@
 // O que os dois documentos em PDF (6.161) têm em comum: a linha da unidade no cabeçalho, quem gerou, as datas em português no fuso de Recife e o nome do arquivo.
 import type { Consulta } from '../banco/banco.ts';
 import { enderecoEmVigor } from '../cadastros/endereco-da-unidade.ts';
-import { unidadesDoCabecalho } from '../permutas/texto-do-documento.ts';
+import { unidadesDoCabecalho } from './textos.ts';
 
 const DIA_DE_RECIFE = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Recife', day: '2-digit', month: '2-digit', year: 'numeric' });
 const HORA_DE_RECIFE = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Recife', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });

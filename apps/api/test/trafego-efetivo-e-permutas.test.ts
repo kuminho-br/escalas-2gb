@@ -20,6 +20,7 @@ let chefe: string;
 let motorista: string;
 let a10: string;
 let a11: string;
+let autorizada: string;
 const MES = '2026-12';
 const ARQUIVO_GABARITO = new URL('./trafego-efetivo-e-permutas.gabarito.json', import.meta.url);
 const VIGENCIAS = ['2026-03', '2026-06', '2026-09', '2026-11', '2027-03'];
@@ -108,6 +109,7 @@ describe('as Permutas', () => {
   it('registrar a troca de duas funções lê só a versão do mês de cada vaga, e o resultado é o mesmo', async () => {
     const { resultado: r, medida } = await noPedido(() => api.pedir('gestorGb', 'POST', '/api/permutas', { alocacaoA: a10, alocacaoB: a11, motivo: 'Troca combinada entre os dois', comoGestor: 'autorizar' }));
     expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
+    autorizada = ((await r.clone().json()) as { id: string }).id;
     // as duas alocações trocaram de dono, cada uma na função de antes
     const donos = (await api.banco.query<{ id: string; nome_guerra: string; funcao_id: string }>('select a.id, m.nome_guerra, a.funcao_id from alocacao a join militar m on m.id = a.militar_id where a.id = any($1::uuid[])', [[a10, a11]])).rows;
     expect(donos.map((d) => [d.id === a10 ? 'dia 10' : 'dia 11', d.nome_guerra, d.funcao_id === chefe ? 'Chefe' : 'Motorista']).sort()).toEqual([['dia 10', 'DOIS', 'Chefe'], ['dia 11', 'UM', 'Motorista']]);
@@ -128,5 +130,14 @@ describe('as Permutas', () => {
     expect(medida.consultas).toBeLessThanOrEqual(7);
     expect(medida.linhas).toBeLessThanOrEqual(8);
     expect(medida.bytesLidos).toBeLessThanOrEqual(660);
+  });
+
+  it('o documento para o SEI (6.327) lê a permuta, a juntada, o endereço, quem autorizou e as unidades de cima, com poucas leituras', async () => {
+    const { resultado: r, medida } = await noPedido(() => api.pedir('gestorGb', 'GET', `/api/permutas/${autorizada}/documento-sei`));
+    expect(r.status).toBe(200);
+    // 6.327: medido em 10 consultas, 20 linhas e 1.127 bytes (a sessão e o acesso, a situação, a juntada, a permuta com os itens, o endereço, quem autorizou e as siglas da cadeia)
+    expect(medida.consultas).toBeLessThanOrEqual(10);
+    expect(medida.linhas).toBeLessThanOrEqual(20);
+    expect(medida.bytesLidos).toBeLessThanOrEqual(1_200);
   });
 });

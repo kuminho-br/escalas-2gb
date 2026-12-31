@@ -10,6 +10,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { comPassado, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
 import { documentoDaPermuta } from './documento.ts';
+import { documentoParaOSei } from './documento-sei.ts';
 import { escolher, lerMural, publicadorDaOferta, publicar, responder, retirar } from './mural.ts';
 import { nomeDoArquivo } from './texto-do-documento.ts';
 import { aceitar, alocacoesDaPermuta, autorizar, cancelar, comoMinha, conferir, conferirDesfazer, desfazer, listar, militarDaAlocacao, minhasPermutas, mudarNumeroSei, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, MSG_MESES_DESLIGADA, MSG_MESMO_MES, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar, servicosDeOutroDia, servicosQuePodemTrocar, unidadeDaPermuta } from './permutas.ts';
@@ -215,6 +216,22 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
         'Content-Disposition': `attachment; filename="${nomeDoArquivo(`${p.numero}/${p.ano}`)}"`,
       },
     });
+  });
+
+  /**
+   * O documento da permuta para colar no SEI (6.327): o HTML formatado, o texto puro e as permutas que ele cobre (a pedida e, se houver, a que forma as 24 h com ela). O acesso e as situações são os do .docx:
+   * quem escala na unidade da permuta, aguardando a aprovação ou autorizada. A resposta leva nomes e matrículas: nada de guardar cópia.
+   */
+  r.get('/permutas/:id/documento-sei', async (c) => {
+    const id = c.req.param('id');
+    const unidadeId = await unidadeDoRegistro(dep.banco, 'permuta', id);
+    if (!unidadeId) return c.json({ erro: 'Permuta não encontrada.' }, 404);
+    const negado = await exigirPapel(c, unidadeId, CADASTRO);
+    if (negado) return negado;
+    const situacao = (await dep.banco.query<{ situacao: string }>('select situacao from permuta where id = $1', [id])).rows[0]!.situacao;
+    if (situacao !== 'autorizada' && situacao !== 'aguardando_aprovacao') return c.json({ erro: 'Só se exporta o documento de uma permuta aguardando aprovação ou autorizada.' }, 409);
+    c.header('Cache-Control', 'no-store');
+    return c.json(await documentoParaOSei(dep.banco, id, hojeRecife()));
   });
 
   r.get('/unidades/:u/permutas', async (c) => {

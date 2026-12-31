@@ -4,11 +4,7 @@
 /** A letra do SEI (confirmada pelo PDF dele). Os tamanhos são em meios-pontos do Word: 12 pt = 24; o texto secundário do SEI é de 10,8 pt, que o Word não tem (só meios-pontos), então vale 11 pt = 22. */
 export const LETRA = { fonte: 'DejaVu Sans', corpo: 24, secundario: 22 } as const;
 
-/**
- * A segunda linha do cabeçalho (6.109): as duas últimas unidades da cadeia (da primeira abaixo da raiz até a da permuta), sem as que o tipo marca para não aparecer na lotação (como a divisão). A unidade da
- * permuta entra sempre.
- */
-export const unidadesDoCabecalho = (cadeia: { nome: string; aparece: boolean }[]) => cadeia.filter((u, i) => u.aparece || i === cadeia.length - 1).map((u) => u.nome).slice(-2);
+export { unidadesDoCabecalho, ORDEM_DO_TURNO } from '../documentos/textos.ts';
 
 export const TITULO = 'TERMO DE PERMUTA DE SERVIÇO';
 
@@ -23,8 +19,6 @@ export const militarNaTabela = (posto: string, matricula: string, nome: string) 
 
 /** Um serviço na tabela: "05/12/2026, 1º turno (A), 7h às 19h". */
 export const servicoNaTabela = (data: string, turno: { ordem: string; letra: string }, horario: string) => `${data}, ${turno.ordem} turno (${turno.letra}), ${horario}`;
-/** A ordem do turno pela letra: A é o 1º, B o 2º, C o 3º (o banco só tem essas três letras desde a migração 0011). */
-export const ORDEM_DO_TURNO: Record<string, string> = { A: '1º', B: '2º', C: '3º' };
 
 /** A linha do número SEI, quando a permuta já tem um (6.109). */
 export const linhaDoSei = (numero: string) => `Documento SEI nº ${numero}`;
