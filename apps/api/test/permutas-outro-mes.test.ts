@@ -181,6 +181,51 @@ describe('a rota do outro mês (6.325)', () => {
     expect(await lido(await outroMes(sai, `&data=2027-02-02${daGrade}`, 'gestorGb'))).toMatchObject({ status: 400, corpo: { erro: MSG_MESES_DESLIGADA } });
   });
 
+  // 6.325.1 (menor 1 da revisão): a conferência lê as chaves no mês do serviço mais cedo (G1); a rota do outro mês, com um dia de mês anterior ao do serviço que sai, faz o mesmo
+  describe('as chaves do mês mais cedo (6.325.1)', () => {
+    const vigente = async (unidade: string, chave: string, valor: 'true' | 'false', vigencia: string) => {
+      chaves.push({ unidade, chave });
+      expect((await api.pedir('admin', 'POST', `/api/unidades/${unidade}/parametros`, { chave, valor, vigencia })).status).toBe(201);
+    };
+    const conferir = async (alocacaoA: string, alocacaoB: string) => (await (await api.pedir('escalante', 'POST', '/api/permutas/conferir', { alocacaoA, alocacaoB })).json()) as { pode: boolean; recusa: string | null };
+
+    it('a chave dos meses ligada só a partir de fevereiro: o dia de janeiro é recusado pela rota e pela conferência; o de março (mês seguinte) segue com as chaves de fevereiro', async () => {
+      for (const n of ['SAI10', 'JAN10', 'MAR10']) await criar(n, api.ids.secao);
+      const sai = await alocar('SAI10', 'secao', api.ids.secao, '2027-02-05');
+      const janeiro = await alocar('JAN10', 'secao', api.ids.secao, '2027-01-28');
+      const marco = await alocar('MAR10', 'secao', api.ids.secao, '2027-03-04');
+      await vigente(api.ids.secao, 'PERMUTA_MESES_DIFERENTES', 'true', '2027-02');
+      expect(await lido(await outroMes(sai, '&data=2027-01-28'))).toMatchObject({ status: 400, corpo: { erro: MSG_MESES_DESLIGADA } });
+      expect(await conferir(sai, janeiro)).toMatchObject({ pode: false, recusa: 'Não há permuta entre meses diferentes.' });
+      // o mês seguinte não muda: as chaves são as do mês do serviço que sai, que é o mais cedo
+      const depois = await lido(await outroMes(sai, '&data=2027-03-04'));
+      expect(depois.status).toBe(200);
+      expect(depois.corpo.servicos.map((x) => [x.alocacaoId, x.motivo])).toEqual([[marco, null]]);
+      expect((await conferir(sai, marco)).pode).toBe(true);
+    });
+
+    it('a chave dos meses ligada até janeiro e desligada em fevereiro: o dia de janeiro passa na rota e na conferência, com as mesmas chaves', async () => {
+      for (const n of ['SAI11', 'JAN11']) await criar(n, api.ids.secao);
+      const sai = await alocar('SAI11', 'secao', api.ids.secao, '2027-02-05');
+      const janeiro = await alocar('JAN11', 'secao', api.ids.secao, '2027-01-28');
+      await vigente(api.ids.secao, 'PERMUTA_MESES_DIFERENTES', 'true', '2026-12');
+      await vigente(api.ids.secao, 'PERMUTA_MESES_DIFERENTES', 'false', '2027-02');
+      const r = await lido(await outroMes(sai, '&data=2027-01-28'));
+      expect(r.status).toBe(200);
+      expect(r.corpo.servicos.map((x) => [x.alocacaoId, x.motivo])).toEqual([[janeiro, null]]);
+      expect((await conferir(sai, janeiro)).pode).toBe(true);
+    });
+  });
+
+  it('entre seções, com a chave das seções ligada e a dos meses desligada na unidade de cima, a rota diz que não está ligada', async () => {
+    await criar('SAI12', api.ids.secao);
+    const sai = await alocar('SAI12', 'secao', api.ids.secao, '2027-01-31');
+    await ligar(api.ids.gb, 'PERMUTA_SECOES_DIFERENTES');
+    const daGrade = `&unidade=${api.ids.gb}`;
+    expect(await lido(await outroMes(sai, daGrade, 'gestorGb'))).toEqual({ status: 200, corpo: { ligada: false, servicos: [] } });
+    expect(await lido(await outroMes(sai, `&data=2027-02-02${daGrade}`, 'gestorGb'))).toMatchObject({ status: 400, corpo: { erro: MSG_MESES_DESLIGADA } });
+  });
+
   it('quem só consulta não abre (403), como nas opções da Grade', async () => {
     await criar('SAI9', api.ids.secao);
     const sai = await alocar('SAI9', 'secao', api.ids.secao, '2027-01-31');

@@ -849,9 +849,10 @@ export async function comoMinha(c: Consulta, permutas: Permuta[], militarId: str
 
 /**
  * O serviço que sai e as chaves que valem para ele (6.324), lidos antes de olhar os outros serviços, pelas opções da Grade e pelo "Outro mês" (6.325). O serviço escolhido que não pode entrar em permuta
- * (Expediente sem escala, escala dos oficiais) é recusa, com o motivo; o que depende da leitura do mês (já numa permuta, acúmulo) fica com `recusarSeNaoSai`.
+ * (Expediente sem escala, escala dos oficiais) é recusa, com o motivo; o que depende da leitura do mês (já numa permuta, acúmulo) fica com `recusarSeNaoSai`. `mesDoOutro` (aaaa-mm): o mês do outro serviço da
+ * permuta; sendo anterior ao do que sai, as chaves são lidas nele, como a conferência faz (as chaves valem no mês do serviço mais cedo, 6.325.1).
  */
-async function doServicoQueSai(c: Consulta, alocacaoId: string, unidadeDaGrade?: string) {
+async function doServicoQueSai(c: Consulta, alocacaoId: string, unidadeDaGrade?: string, mesDoOutro?: string) {
   const crua = (await c.query<{ escala_id: string | null }>('select escala_id from alocacao where id = $1', [alocacaoId])).rows[0];
   if (!crua) throw new Recusa(MSG_SERVICO_NAO_EXISTE);
   if (crua.escala_id === null) throw new Recusa(MSG_EXPEDIENTE);
@@ -859,11 +860,12 @@ async function doServicoQueSai(c: Consulta, alocacaoId: string, unidadeDaGrade?:
   if (!minha) throw new Recusa(MSG_SERVICO_NAO_EXISTE);
   if (dosOficiais(minha)) throw new Recusa(MSG_OFICIAIS);
   const mes = minha.data.slice(0, 7);
-  const chaves = await chavesDaPermuta(doBanco(c), minha.unidade_id, mes);
+  const mesDasChaves = mesDoOutro && mesDoOutro < mes ? mesDoOutro : mes;
+  const chaves = await chavesDaPermuta(doBanco(c), minha.unidade_id, mesDasChaves);
   // a Grade de uma unidade acima da seção, com a chave das seções diferentes ligada nela (6.324): as opções trazem também os serviços das outras seções de baixo dela
   // (a própria unidade do serviço também conta: a Grade dela traz o serviço dela e os das seções de baixo)
   const acima = unidadeDaGrade && (await unidadeDaPermuta(c, { unidade_id: unidadeDaGrade }, minha)) === unidadeDaGrade ? unidadeDaGrade : null;
-  const chavesDeCima = acima ? await chavesDaPermuta(doBanco(c), acima, mes) : null;
+  const chavesDeCima = acima ? await chavesDaPermuta(doBanco(c), acima, mesDasChaves) : null;
   const entreSecoes = !!chavesDeCima?.secoes;
   // com a chave dos meses diferentes (na seção ou, entre seções, na unidade de cima), a Grade também escolhe o outro serviço em outro mês (6.324, G5; 6.325)
   const comMeses = chaves.meses || (entreSecoes && chavesDeCima!.meses);
@@ -910,10 +912,10 @@ export async function opcoesDaPermuta(c: Consulta, alocacaoId: string, unidadeDa
 /**
  * O "Outro mês" do Registrar permuta (6.325): os serviços de um dia de outro mês, com o motivo de quem não pode trocar, para a Grade escolher sem carregar o mês. Sem `data`, só diz se a chave dos meses
  * diferentes vale (na seção ou, entre seções, na unidade de cima). Com a chave desligada, ou com um dia do mesmo mês do serviço que sai (os deste mês estão na Grade), é recusa. O serviço que sai
- * segue as mesmas recusas das opções da Grade.
+ * segue as mesmas recusas das opções da Grade. Com um dia de mês anterior ao do serviço que sai, as chaves são as do mês do dia, o mais cedo, como a conferência (6.325.1).
  */
 export async function servicosDeOutroDia(c: Consulta, alocacaoId: string, data: string | null, unidadeDaGrade?: string): Promise<OutroMesDaPermuta> {
-  const sai = await doServicoQueSai(c, alocacaoId, unidadeDaGrade);
+  const sai = await doServicoQueSai(c, alocacaoId, unidadeDaGrade, data?.slice(0, 7));
   const { minha, mes, chaves, chavesDeCima, entreSecoes, comMeses, unidadeDaLista, duracao } = sai;
   if (data === null) return { ligada: comMeses, servicos: [] };
   if (!comMeses) throw new Recusa(MSG_MESES_DESLIGADA);
