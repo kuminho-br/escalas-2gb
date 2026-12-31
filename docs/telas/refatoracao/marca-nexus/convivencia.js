@@ -16,7 +16,7 @@ const alto = (l1, l2 = '', cls = '') => `<div class="t-marca ${cls}"><img src="$
 const menu = (a, cls = '') => `<div class="trilho c-branco ${cls}">${a}${listaDoMenu(cls === 'recolhido')}</div>`;
 const soAlto = (a, cls = '') => `<div class="trilho c-branco so-alto ${cls}">${cls === 'gaveta' ? `<div class="linha-do-alto">${a}<span class="fecha-gaveta">×</span></div>` : a}</div>`;
 const menuHoje = menu(alto('1ª SB', 'Sistema de Gestão - 2º GB')) + menu(alto('1ª SB'), 'recolhido');
-const menuNovo = menu(alto('Escalas', 'Sistema Nexus')) + menu(alto('Escalas'), 'recolhido');
+const menuNovo = menu(alto('Confecção de Escalas', 'Sistema Nexus')) + menu(alto('Confecção de Escalas'), 'recolhido');
 const caso = (dentro, nota) => `<figure>${dentro}<figcaption class="nota">${nota}</figcaption></figure>`;
 
 /* ---------- barra do topo ---------- */
@@ -68,23 +68,23 @@ document.getElementById('prancha').innerHTML = `
     <header><h2>Menu</h2><p>O brasão da unidade continua. A primeira linha passa a dizer em que módulo a pessoa está, e a segunda troca “Sistema de Gestão - 2º GB” por “Sistema Nexus”. A unidade sai do menu: ela já está no caminho da barra do topo. Cada quadro traz o menu aberto e o recolhido.</p></header>
     <div class="trinca dois">
       ${quadro('Hoje', menuHoje, 'A unidade em destaque e o nome antigo do sistema embaixo. O menu não diz em que módulo a pessoa está.', 'menus')}
-      ${quadro('Novo, como você pediu', menuNovo, 'As duas linhas ficam na letra e no tamanho de hoje, e sobra espaço. Recolhido, fica o brasão com o nome do módulo.', 'menus')}
+      ${quadro('Novo, como você pediu', menuNovo, 'As duas linhas ficam na letra e no tamanho de hoje. Recolhido, fica o brasão com o nome do módulo, em duas linhas quando precisa.', 'menus')}
     </div>
     <div class="quadro"><p class="selo">Outros casos</p><div class="casos">
-      ${caso(soAlto(alto('Configurações', 'Sistema Nexus')), 'O nome curto mais comprido.')}
-      ${caso(soAlto(alto('Escalas', 'Sistema Nexus'), 'gaveta'), 'No celular, com o botão de fechar.')}
-      ${caso(soAlto(alto('Confecção de escalas', 'Sistema Nexus')), 'A outra possibilidade: o nome inteiro, igual ao da tela inicial. Este cabe; “Visualização de escalas” passa 5 px da largura e sairia cortado.')}
+      ${caso(soAlto(alto('Ver Escalas', 'Sistema Nexus')), 'O módulo de quem só consulta as escalas.')}
+      ${caso(soAlto(alto('Confecção de Escalas', 'Sistema Nexus'), 'gaveta'), 'No celular, com o botão de fechar.')}
+      ${caso(`<div style="display:flex;gap:14px">${['Ver Escalas', 'Voluntariado', 'Configurações'].map((n) => soAlto(alto(n), 'recolhido')).join('')}</div>`, 'Outros nomes no menu recolhido. A letra ali passa de 13 para 12 px, para “Configurações” caber.')}
     </div></div>
     <div class="quadro"><p class="selo">O nome de cada módulo no menu</p><div class="nomes"><table>
       <thead><tr><th>Na tela inicial</th><th>No menu</th></tr></thead>
       <tbody>
-        <tr><td>Confecção de escalas</td><td><b>Escalas</b></td></tr>
-        <tr><td>Visualização de escalas</td><td><b>Visualização</b></td></tr>
+        <tr><td>Confecção de escalas</td><td><b>Confecção de Escalas</b></td></tr>
+        <tr><td>Visualização de escalas</td><td><b>Ver Escalas</b></td></tr>
         <tr><td>Pecúlio Digital</td><td><b>Pecúlio</b></td></tr>
         <tr><td>Meu voluntariado</td><td><b>Voluntariado</b></td></tr>
         <tr><td>Instruções, Ocorrências, Minha ficha, Configurações</td><td>O nome que já têm</td></tr>
       </tbody>
-    </table></div><p class="nota">Os nomes curtos são proposta minha, a partir do “Escalas” que você escreveu. Um detalhe: o menu do módulo Escalas já tem um item chamado “Escalas” (o cadastro das escalas), que fica com o mesmo nome do alto do menu.</p></div>
+    </table></div><p class="nota">Nomes confirmados em 31/12/2026. Na tela inicial, os nomes dos blocos não mudam.</p></div>
   </section>
 
   <section class="lugar">
@@ -135,4 +135,4 @@ document.getElementById('prancha').innerHTML = `
     </div>
   </section>
 
-  <section class="fecho"><h2>O que falta decidir</h2><p>Só os nomes curtos dos módulos no menu. A <a href="../entrada-v3/index.html">animação de entrada, versão 3</a>, foi aprovada em 31/12/2026.</p></section>`;
+  <section class="fecho"><h2>Situação</h2><p>Tudo decidido em 30 e 31/12/2026, com a <a href="../entrada-v3/index.html">animação de entrada, versão 3</a>. Falta só um arquivo maior do brasão do CBMPE.</p></section>`;

@@ -40,7 +40,7 @@
 .t-marca small{font:400 13px/16px Barlow,sans-serif;color:rgba(255,255,255,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .recolhido .t-marca{grid-template-columns:1fr;justify-items:center;gap:2px;padding:4px 0}
 .recolhido .t-marca img{width:44px;height:44px}
-.recolhido .t-marca b{font-size:13px;line-height:14px}
+.recolhido .t-marca b{font-size:12px;line-height:13px;white-space:normal;text-align:center;text-wrap:balance}
 .t-botoes{display:flex;gap:14px;padding:0 6px 10px;border-bottom:1px solid rgba(255,255,255,.25);font-size:13px;line-height:18px;color:rgba(255,255,255,.85)}
 .recolhido .t-botoes{align-self:stretch;flex-direction:column;align-items:center;gap:8px;padding-inline:0;font:500 11.5px/1 var(--cond)}
 .t-itens{display:grid;gap:2px}
