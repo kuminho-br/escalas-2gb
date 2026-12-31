@@ -171,6 +171,22 @@
   --color-popover-foreground: var(--color-tinta);
 }
 
+/* A marca Nexus (9.3, decisão 1) e a coluna da tela de entrar (decisão 2). A marca tem três fundos: no claro, cabo vinho, mosquetão e nome tinta; no vinho, tudo branco; no escuro, cabo brasa, mosquetão
+   prata e nome branco. O "tema" segue o tema da tela: os tokens sem sufixo valem o claro e o escuro troca por eles. O vinho profundo é o fundo da coluna da tela de entrar. */
+@theme static {
+  --color-marca-cabo-claro: #8E1B1B;
+  --color-marca-corpo-claro: #1C2430;
+  --color-marca-nome-claro: #1C2430;
+  --color-marca-vinho: #FFFFFF;
+  --color-marca-escuro-cabo: #FF8A3D;
+  --color-marca-escuro-corpo: #C9CED4;
+  --color-marca-escuro-nome: #FFFFFF;
+  --color-marca-cabo: var(--color-marca-cabo-claro);
+  --color-marca-corpo: var(--color-marca-corpo-claro);
+  --color-marca-nome: var(--color-marca-nome-claro);
+  --color-vinho-profundo: #521010;
+}
+
 /* O tema escuro (6.102.1, lib/tema-da-inicial.ts): os mesmos nomes de cor, com os valores da noite. Vale nas telas sempre escuras (a inicial e os Destaques) e, com a escolha "Escuro" da conta,
    em todas (6.208). Só na tela: o que se imprime sai sempre claro. */
 @media screen {
@@ -202,6 +218,10 @@
     --color-pendencia-fundo: #2C2312;
     --color-ring: var(--color-limao);
     --color-veu: #000000;
+    /* a marca Nexus (9.3) no fundo escuro */
+    --color-marca-cabo: var(--color-marca-escuro-cabo);
+    --color-marca-corpo: var(--color-marca-escuro-corpo);
+    --color-marca-nome: var(--color-marca-escuro-nome);
     /* as telas internas (6.208, a tabela "As cores de cada tema" do mockup) */
     --color-vinho-texto: #F29C92;
     --color-realce: #FFFFFF;

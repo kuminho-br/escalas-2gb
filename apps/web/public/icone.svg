@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="64" height="64">
+  <title>Nexus</title>
+  <defs>
+    <mask id="c" maskUnits="userSpaceOnUse" x="-5" y="-5" width="110" height="110"><rect x="-5" y="-5" width="110" height="110" fill="white"/><path fill="none" stroke="black" stroke-width="19" d="M40 58 a20 20 0 0 0 40 0"/></mask>
+    <mask id="m" maskUnits="userSpaceOnUse" x="-5" y="-5" width="110" height="110"><rect x="-5" y="-5" width="110" height="110" fill="white"/><path fill="none" stroke="black" stroke-width="2" d="M70.6 57.4 L88.4 53.8"/><path fill="none" stroke="black" stroke-width="19" d="M20 52 a20 20 0 0 1 40 0"/></mask>
+  </defs>
+  <path mask="url(#c)" fill="none" stroke="#8E1B1B" stroke-width="12.5" stroke-linejoin="round" d="M20 96 V52 a20 20 0 0 1 40 0 V96"/>
+  <path mask="url(#m)" fill="none" stroke="#1C2430" stroke-width="12.5" stroke-linejoin="round" d="M40 24 V58 a20 20 0 0 0 40 0 L73 24 a16.5 16.5 0 0 0 -33 0 Z"/>
+  <rect fill="#1C2430" x="-9.5" y="-13" width="19" height="26" rx="3.5" transform="translate(76.4 39) rotate(-11.6)"/>
+</svg>

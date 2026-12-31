@@ -11,6 +11,7 @@
 // dentro de um texto TypeScript sem escapes.
 import { doRecorte, type LinhaDoEse, type RecorteDoEse } from 'dominio';
 import { dataEHoraRecife } from '../datas.ts';
+import { SISTEMA_NEXUS } from '../nome-do-sistema.ts';
 
 export type OpcoesDoScript = {
   /** o recorte (6.292, 6.302): os dias lançados (`de` e `ate`, um dia só é `de` = `ate`), ou nulo para o mês inteiro; só as linhas deles vão no script */
@@ -350,7 +351,7 @@ export function gerarScript(linhas: LinhaDoEse[], opcoes: OpcoesDoScript): strin
   const dosDias = doRecorte(linhas, opcoes.recorte);
   const todos = blocosDoEse(dosDias);
   const alto = [
-    `// Sistema de Escalas 2º GB: lançamento da escala no ESE. Cole no Console da página principal do ESE, com a grade de escalas aberta e já logado.`,
+    `// ${SISTEMA_NEXUS}: lançamento da escala no ESE. Cole no Console da página principal do ESE, com a grade de escalas aberta e já logado.`,
     `// Na primeira vez, o navegador pede que se digite allow pasting (Firefox) ou permitir colar (Chrome) no Console antes de colar.`,
     `// ${recorteNoScript(opcoes.recorte)}`,
     `// Este script nunca exclui nada no ESE. Para recomeçar de outro bloco, mude COMECAR_NO_BLOCO.`,

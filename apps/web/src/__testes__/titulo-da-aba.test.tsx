@@ -5,7 +5,7 @@ import { tituloDaAba } from '@/lib/titulo-da-aba';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 
 // N0.3 (achado R6): o nome da tela na aba do navegador. Nenhum nome de militar vai para o título.
-const SISTEMA = 'Sistema de Gestão - 2º GB';
+const SISTEMA = 'Nexus';
 
 describe('o título da aba', () => {
   it('usa o nome do menu; na ficha, "Militar"; no login, "Entrar"; na tela inicial, só o sistema', () => {
