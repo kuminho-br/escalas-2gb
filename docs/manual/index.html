@@ -73,7 +73,7 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
     <span class="sis">Sistema de Escalas · 2º GB</span>
     <h1>Manual do usuário</h1>
     <p>Procure a tarefa pelo módulo em que você está trabalhando. Se você é novo no sistema, comece pelo roteiro do seu tipo de usuário, logo abaixo.</p>
-    <span class="dt">Atualizado em 30/12/2026</span>
+    <span class="dt">Atualizado em 31/12/2026</span>
   </div>
 </header>
 
@@ -989,7 +989,7 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
           <li><b>Carga mensal (horas)</b>: as horas que todo militar precisa cumprir no mês.</li>
           <li><b>Saldos por militar do ADM</b>: quantos saldos cada militar do ADM tira por mês.</li>
           <li><b>Flexibilidade do voluntariado (horas)</b>: quantas horas podem faltar no começo ou no fim do turno para o militar ainda contar como voluntário.</li>
-          <li><b>Permitir permutas entre serviços diferentes (de mesma carga horária)?</b> e <b>Permitir permutas entre funções diferentes da guarnição?</b></li>
+          <li><b>Permutas</b>: uma linha só, que diz quantas restrições das permutas a unidade relaxa (<i>Nenhuma relaxada</i>, <i>1 relaxada</i>, <i>3 relaxadas</i>). O botão <span class="bt">Regras das permutas</span> abre a janela com cada uma (abaixo).</li>
           <li><b>Dia-limite da remessa</b>: até que dia do mês seguinte a escala cumprida deve ser remessada. É só um aviso.</li>
           <li><b>Pronto só no dia da equipe</b>: ligada, o militar do Pronto só aparece como candidato ao Pronto nos dias da equipe dele.</li>
         </ul>
@@ -1002,6 +1002,17 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
           <li>Clique em <span class="bt">Salvar a partir de</span> (o botão leva o nome do mês).</li>
         </ol>
         <p>O valor de antes continua valendo até o mês anterior ao escolhido. A mudança vale para a unidade e para as de baixo que não têm valor próprio.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Regras das permutas</h3>
+        <p>Na linha <b>Permutas</b> das Regras do processo, clique em <span class="bt">Regras das permutas</span>. A janela mostra cada restrição das permutas, em três blocos. Todas começam em Não, com <i>padrão do sistema</i>. Ligada (Sim), a regra não barra: a permuta passa, e o gestor recebe um aviso.</p>
+        <ul>
+          <li><b>O par</b>: Permitir permutas entre serviços diferentes?; entre funções diferentes da guarnição?; entre serviços de durações diferentes?; de serviços com acúmulo de funções?; entre meses diferentes?; entre seções diferentes?</li>
+          <li><b>Quem assume o serviço</b>: Permitir que assuma o serviço quem está afastado?; a vaga quem não tem a CNH dela?; um PJES quem não é voluntário PJES?; quem já tem uma diária no dia?; quem fica sem o descanso depois do PJES ou passa de 24 h de PJES seguidas?; quem não é da jornada que tira o serviço?</li>
+          <li><b>O pedido do militar</b>: Permitir que o militar peça permuta de serviço que já passou?; em escala ainda não aberta?</li>
+        </ul>
+        <p>Cada linha explica o que acontece desligada e ligada, e mostra o valor (Sim ou Não) e desde quando vale (o mês, <i>vem do</i> e a sigla da unidade de cima, ou <i>padrão do sistema</i>). Quem abre a tela lê a janela. Só o gestor ou o administrador muda: na linha da regra, clique em <span class="bt">Mudar a partir de…</span> e siga os mesmos passos das outras regras.</p>
       </div>
 
       <div class="passo">
@@ -1117,6 +1128,7 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
           <li>O modelo herdado de uma unidade de cima só se lê aqui, menos o bloco No ESE. Para ter um modelo diferente, use <span class="bt">Adaptar para</span> e a sigla da unidade: escolha o mês e o nome, e clique em <span class="bt">Adaptar</span>. A unidade ganha a própria cópia, e o modelo de cima não muda.</li>
           <li>Se uma unidade de cima travar um assunto (regras, equipes, voluntariado, ajuda ou modelos de guarnição), os botões dele somem e um aviso no alto explica por quê.</li>
           <li>Na troca do serviço de um papel, as alocações já feitas continuam no serviço antigo. Troque no início do mês, com o dia da equipe marcado.</li>
+          <li>A regra das permutas entre seções diferentes vale na unidade que tem as duas seções abaixo. Ligada só numa das seções, ela não basta. Com ela ligada, o gestor da unidade de cima registra a troca pela Grade, com <b>Unidades subordinadas</b>.</li>
         </ul>
       </div>
 
@@ -1131,6 +1143,8 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
           <dd>O campo A partir de vem com o mês seguinte. Se a mudança vale já, escolha o mês corrente antes de salvar.</dd>
           <dt>Qual a diferença entre a meta de ativação e a composição do modelo?</dt>
           <dd>A composição diz quantos militares cada guarnição pede. A meta diz quais guarnições a seção quer pôr na rua a cada dia, e em que ordem.</dd>
+          <dt>Liguei uma regra das permutas. A permuta deixa de ser conferida?</dt>
+          <dd>Não. Só aquela restrição deixa de barrar, e as outras continuam valendo. Algumas não têm regra para ligar: o mesmo militar em dois lugares ao mesmo tempo, o aceite do colega no pedido do militar e um serviço numa permuta por vez.</dd>
         </dl>
       </div>
     </article>
@@ -1191,6 +1205,92 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
           <dd>Não. A meta diz quais guarnições a seção quer ativar a cada dia (capítulo 4.6). A ordem diz em que sequência as vagas da escala são preenchidas.</dd>
           <dt>Preciso gravar a ordem todo mês?</dt>
           <dd>Não. A ordem continua valendo nos meses seguintes até você gravar outra.</dd>
+        </dl>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section id="c4-8">
+  <div class="w">
+    <article class="cap">
+      <span class="de">Manual / 4. Confecção de escalas</span>
+      <h2>4.8 O voluntariado da unidade</h2>
+      <p>O voluntariado diz em que dias e horários cada militar se oferece para tirar PJES e diárias. O militar marca o próprio em Meu voluntariado (capítulo 3.1). Nesta tela, quem escala vê o que cada militar da unidade marcou, marca ou corrige por ele e, na Visão do mês, vê quantos estão livres em cada dia e horário.</p>
+
+      <div class="ficha">
+        <div><b>Onde fica</b>Confecção de escalas › Voluntariado. A Visão do mês abre pelo botão Visão do mês, no alto da tela</div>
+        <div><b>Quem vê</b>Quem abre a Confecção. Edita o voluntariado de um militar quem tem nível de acesso na unidade dele ou numa de cima, quem recebeu a competência Escalas sobre ela e, no militar trazido de outra unidade, quem escala na unidade que o trouxe. A unidade só de consulta só vê</div>
+        <div><b>Ajuda da tela</b>Botão Ajuda, tópico "Voluntariado" (o mesmo na Visão do mês)</div>
+        <div><b>Vídeo</b>Ainda sem vídeo</div>
+      </div>
+
+      <div class="passo">
+        <h3>Escolher o mês e o militar</h3>
+        <p>A tela abre no último mês que você viu; na primeira vez, no mês seguinte. Para trocar, use o campo <b>Mês</b>. À esquerda fica a lista dos militares, agrupados pela sigla da seção. Os trazidos de outra unidade ficam no fim, em <b>De outras unidades</b>, com a unidade de origem. A linha mostra quantos dias o militar marcou no mês e, se foi ele quem preencheu, <i>Preenchido pelo militar</i> (com <i>Corrigido</i> e o número de vezes, se outra pessoa mudou depois).</p>
+        <ol>
+          <li>A caixa <b>Só quem marcou voluntariado em</b> e o mês vem marcada a cada abertura. Desmarque para ver todos os militares.</li>
+          <li>Para achar alguém, escreva o nome ou a matrícula na busca. A busca procura em todos, mesmo com a caixa marcada.</li>
+          <li>Clique no militar. O calendário dele abre ao lado. No celular, ele toma o lugar da lista, e <span class="bt">‹ Militares</span> volta.</li>
+        </ol>
+      </div>
+
+      <div class="passo">
+        <h3>O calendário do militar</h3>
+        <p>No alto ficam o posto e o nome, e a equipe (ou ADM). Se o militar não é voluntário PJES, o aviso diz: <i>Não é voluntário PJES: os horários valem só para diárias.</i> Uma linha diz se você pode editar e por quê, por exemplo <i>Você pode editar: o</i> (posto e nome) <i>é da sua seção.</i> Se não pode: <i>Só para ver: quem edita é ele ou quem cuida das escalas dele.</i></p>
+        <p>Cada dia é uma barra cortada em blocos, nos horários dos serviços das escalas marcadas em Configurações da escala › Voluntariado (capítulo 4.6). A legenda embaixo explica as cores: <b>Marcado</b>, <b>Marcado pelo escalante</b> (listrado), <b>Ocupado por um serviço</b>, <b>Marcado e travado pelo serviço</b> e, quando há, <b>Em rascunho (ainda pode mudar)</b>. Passe o mouse num bloco para ver o horário. No pé, o total do mês, como <i>12 horas em 2 dias.</i></p>
+      </div>
+
+      <div class="passo">
+        <h3>Marcar pelo militar</h3>
+        <ol>
+          <li>Clique no número do dia para marcar (ou desmarcar) o dia inteiro, ou num bloco para marcar só aquele horário. No computador, arraste o mouse por cima dos blocos ou dos números para marcar vários de uma vez.</li>
+          <li>Para um horário fora dos blocos, clique no reloginho do dia (<b>Outro horário</b>), depois em <span class="bt">Adicionar horário</span>, e preencha <b>das</b> e <b>às</b>.</li>
+          <li>Se quiser, use um atalho: <span class="bt">Todos os sábados e domingos</span>, <span class="bt">Dias de folga da equipe</span> (com a letra da equipe) ou <span class="bt">Copiar de</span> (com o mês anterior; fica apagado se não houve marcação nele).</li>
+          <li>Clique em <span class="bt">Salvar</span>. Enquanto não salva, o aviso ao lado diz <i>Alterações não salvas:</i> e quantos dias mudaram.</li>
+          <li>No voluntariado de outro militar, o sistema pergunta <i>Alterar o voluntariado de</i> (posto e nome)<i>?</i> e lembra que <i>A sua alteração fica no registro, com o seu nome.</i> Clique em <span class="bt">Alterar</span>.</li>
+        </ol>
+        <p><span class="bt">Limpar</span> tira as marcas dos dias que ainda se editam; as travadas por um serviço ficam. No computador: as setas movem, o espaço marca e o Enter salva. O link <span class="bt">Como marcar</span> reabre o guia, com um dia de exemplo; <span class="bt">Entendi</span> o fecha. No celular, salvar volta à lista, no mesmo lugar.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Correções</h3>
+        <p>Embaixo do calendário, o quadro <b>Correções</b> lista o que outra pessoa mudou no voluntariado do militar no mês e o que um serviço apagou, do mais novo para o mais velho. Cada linha diz o dia, o que mudou, quem fez e quando (<i>por</i> ou <i>ao ser escalado por</i>, com o posto e o nome). Sem nada a mostrar, o quadro não aparece.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Visão do mês</h3>
+        <p>Clique em <span class="bt">Visão do mês</span>, ao lado do campo Mês. O mês aparece num calendário, de domingo a sábado; no celular, um dia por linha. A barra de cada dia é cortada nos mesmos horários, e cada bloco traz quantos militares estão livres naquele dia e horário. Livres são os que <i>marcaram o horário inteiro e não estão escalados (nem em rascunho) nem afastados.</i></p>
+        <ol>
+          <li>Escolha o mês no campo do alto.</li>
+          <li>Se a vaga é de PJES, marque <b>Só voluntários PJES</b>: a contagem passa a ser só dos que têm o atributo. A caixa vem desmarcada a cada abertura.</li>
+          <li>Clique num bloco. Ao lado aparece <b>Livres em</b> (o dia e o horário), com o posto, o nome e a seção de cada um, e a marca <i>PJES</i> de quem tem o atributo. Sem ninguém: <i>Ninguém livre neste horário.</i></li>
+          <li>Clique num nome para abrir o calendário desse militar no Voluntariado.</li>
+        </ol>
+        <p>A cor do bloco mostra onde há mais gente: três tons, do mais claro (poucos livres) ao mais escuro (o maior número do mês), e o 0 na cor de alerta. A legenda embaixo diz os números de cada tom, como <i>1–3</i>. Para voltar, use <span class="bt">‹ Voluntariado</span>. A Visão do mês é só leitura e abre também na unidade só de consulta.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Cuidados</h3>
+        <ul>
+          <li>Só se edita o mês corrente, de hoje em diante, e o mês seguinte. Dia que passou não muda, e um mês mais à frente abre no dia 1º do mês anterior a ele.</li>
+          <li>O horário de um serviço em que o militar já está escalado não se marca. Se o serviço considera o voluntariado, a marca que havia fica travada enquanto o serviço existir: para mudar, tire o serviço antes. O serviço em rascunho só aparece como um fio na barra e ainda não trava nada.</li>
+          <li>Para ser escalado num serviço do tipo PJES (JES, CPRH, Defensoria…), o militar precisa do atributo "Voluntário PJES" no cadastro (capítulo 4.2). Sem ele, os horários marcados valem só para as diárias.</li>
+          <li>Tudo o que você muda no voluntariado de outro militar fica nas Correções, com o seu nome.</li>
+        </ul>
+      </div>
+
+      <div class="passo">
+        <h3>Perguntas frequentes</h3>
+        <dl>
+          <dt>Onde vejo o voluntariado na hora de escalar?</dt>
+          <dd>No Escolher militar da Escala do mês (capítulo 4.12). Quem não marcou o horário aparece com o motivo. Na vaga de PJES ou de diária, cada militar traz o índice do voluntariado (as horas marcadas no mês divididas pelas escaladas em PJES e diárias, como <i>4,0</i>) e as horas, com as dos dias vermelhos ao lado (<i>96h · 32h</i>).</dd>
+          <dt>Tirei todas as marcas de um militar e ele sumiu da lista. Por quê?</dt>
+          <dd>Com a caixa Só quem marcou, quem fica sem nenhum dia sai da lista na próxima leitura. Desmarque a caixa para vê-lo de novo.</dd>
+          <dt>Por que não consigo marcar um bloco?</dt>
+          <dd>Ou o militar já está escalado naquele horário (a dica do bloco diz o serviço), ou o dia já passou, ou o mês ainda não abriu. Se a linha do alto diz <i>Só para ver</i>, quem edita é o próprio militar ou quem cuida das escalas dele.</dd>
+          <dt>Posso marcar o voluntariado de um militar trazido de outra unidade?</dt>
+          <dd>Pode, se você escala na unidade que o trouxe, enquanto ele estiver vinculado a ela. A linha do alto diz <i>foi trazido de</i> e a unidade de origem.</dd>
         </dl>
       </div>
     </article>
@@ -1307,6 +1407,103 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
   </div>
 </section>
 
+<section id="c4-10">
+  <div class="w">
+    <article class="cap">
+      <span class="de">Manual / 4. Confecção de escalas</span>
+      <h2>4.10 Pré-escala</h2>
+      <p>A pré-escala monta a base do mês: põe a equipe de cada dia nos turnos do Pronto e o ADM no expediente dos dias úteis. Quem tem função padrão já entra na guarnição e na função dele; quem não tem entra no turno sem função, e depois você move cada um para uma vaga, à mão. A pré-escala é um guia, não a escala final: depois dela você muda o que quiser.</p>
+
+      <div class="ficha">
+        <div><b>Onde fica</b>Confecção de escalas › Escala do mês, nos botões Funções padrão, Gerar pré-escala e Zerar escala, no alto da tela</div>
+        <div><b>Quem vê</b>Quem tem nível de acesso na unidade. Na unidade só de consulta, os botões não aparecem</div>
+        <div><b>Ajuda da tela</b>Botão de ajuda dentro da janela Gerar pré-escala, tópico "Pré-escala"</div>
+        <div><b>Vídeo</b>Ainda sem vídeo</div>
+      </div>
+
+      <div class="passo">
+        <h3>Antes de gerar</h3>
+        <p>A pré-escala lê três cadastros. Confira-os antes:</p>
+        <ul>
+          <li>As equipes do ciclo do Pronto e o dia de cada uma (Configurações da escala › Equipes, capítulo 4.6).</li>
+          <li>A equipe e a jornada de cada militar (capítulo 4.2).</li>
+          <li>As funções padrão do mês, se a unidade as usa (abaixo).</li>
+        </ul>
+        <p>A Escala do mês só lista as escalas que usam a pré-escala. A escala dos oficiais não tem pré-escala: ela é montada em outra tela (capítulo 4.17).</p>
+      </div>
+
+      <div class="passo">
+        <h3>Funções padrão</h3>
+        <p>A função padrão é a guarnição e a função em que a pré-escala põe cada militar do Pronto, nos turnos A e B do mês.</p>
+        <ol>
+          <li>Na Escala do mês, escolha a <b>Escala</b> e o <b>Mês</b>, e clique em <span class="bt">Funções padrão</span>.</li>
+          <li>A janela mostra uma faixa por equipe, com quantos militares ela tem, quantos têm função padrão e os avisos (<i>2 sem padrão</i>, <i>1 aviso de CNH</i>). Clique na faixa para abrir a equipe.</li>
+          <li>Na linha do militar, escolha a <b>Guarnição</b> e depois a <b>Função</b>. A função que não serve fica apagada, com o motivo: <i>pede CNH C</i> ou <i>cheia, 1 de 1</i>. Trocar a guarnição limpa a função.</li>
+          <li>Se quiser, escolha a <b>Reserva</b>: alguém da mesma equipe que assume a vaga nos dias em que o titular está afastado.</li>
+          <li>Para o militar acumular outra função, clique no <b>+</b> no fim da linha (<b>Acumular outra função</b>) e escolha a guarnição e a função. São até 3 acúmulos; o <b>×</b> tira um.</li>
+          <li>No alto de cada equipe, <b>Faltam:</b> lista as vagas do mínimo sem ninguém. Clique numa para ver quem da equipe pode cobri-la. Quando todas têm alguém: <i>Todas as vagas do mínimo têm alguém.</i></li>
+          <li>Clique em <span class="bt">Salvar padrões</span>. O aviso confirma: <i>Padrões de</i> (mês) <i>salvos.</i> <span class="bt">Descartar</span> volta ao que estava.</li>
+        </ol>
+        <p>Num mês ainda sem padrões, a janela abre com os do último mês salvo e diz <i>Copiado de</i> e o mês. A cópia só vale para o mês novo quando você salva; a pré-escala, porém, já usa os padrões do último mês salvo. Sem nenhum mês salvo antes: <i>Primeiro mês com funções padrão. Todos começam sem padrão.</i> Ao fechar com mudanças, a janela pergunta <i>Sair sem salvar?</i>, com <span class="bt">Continuar editando</span> e <span class="bt">Sair sem salvar</span>.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Gerar a pré-escala</h3>
+        <ol>
+          <li>Na Escala do mês, escolha a <b>Escala</b> e o <b>Mês</b>, e clique em <span class="bt">Gerar pré-escala</span>.</li>
+          <li>Confira a <b>Equipe do dia 1</b>. A frase abaixo diz de onde ela veio: <i>Pelo mês anterior, o dia 1 é da equipe</i> e o nome, ou <i>O Pronto deste mês já começa com a equipe</i> e o nome. Se o sistema não descobriu, escolha a equipe.</li>
+          <li>Leia o resumo: quantos entram no turno do Pronto e quantos no expediente, quantos ficam na função padrão e quantos sem função, os acúmulos e os removidos que não voltam. O link <span class="bt">Funções padrão</span>, no resumo, abre a janela dos padrões.</li>
+          <li>Se houver o quadro <b>Entram sem função, por estes motivos</b> ou <b>Ficam sem o acúmulo, por estes motivos</b>, leia os motivos (vaga cheia, CNH, guarnição sem o turno, entre outros). Eles não impedem a gravação.</li>
+          <li>Clique em <span class="bt">Gravar pré-escala</span>. A tela confirma: <i>Pré-escala gravada:</i> e quantos serviços e acúmulos entraram. Para fechar sem gravar, use <span class="bt">Cancelar</span>.</li>
+        </ol>
+        <p>Depois, mova cada militar do turno sem função para uma vaga, na Escala do mês (capítulo 4.12) ou na Grade geral (capítulo 4.11).</p>
+      </div>
+
+      <div class="passo">
+        <h3>Gerar de novo</h3>
+        <p>Gerar de novo só completa as lacunas: ninguém é tirado, e quem você removeu não volta. Quem a pré-escala pôs sem função vai para a vaga padrão, se agora couber. Se um afastamento foi lançado depois, a reserva assume a vaga do titular nos turnos que ainda não começaram, e o resumo mostra antes. A pré-escala só mexe no que ela mesma pôs: o que você lançou ou moveu à mão e o que está numa permuta ficam como estão.</p>
+      </div>
+
+      <div class="passo">
+        <h3>Zerar escala</h3>
+        <p>O <span class="bt">Zerar escala</span> recomeça o mês: apaga o que a pré-escala gerou, inclusive quem já está numa função, e esquece as remoções do mês. Na próxima pré-escala, quem foi removido volta.</p>
+        <ol>
+          <li>Clique em <span class="bt">Zerar escala</span>, no alto da Escala do mês.</li>
+          <li>A confirmação, <i>Zerar a escala de</i> e o mês, diz quantos serviços saem e quantos ficam (os lançados à mão: PJES, diárias e trocas).</li>
+          <li>Clique em <span class="bt">Zerar escala</span> na confirmação. O aviso diz quantos serviços saíram.</li>
+        </ol>
+        <p>Quando não dá, o botão fica apagado e a linha abaixo diz por quê: <i>Só dá para zerar em rascunho. Esta escala já tem prévia.</i>, <i>Só dá para zerar antes de o mês começar.</i> ou <i>Nada para zerar: a pré-escala ainda não foi gerada neste mês.</i></p>
+      </div>
+
+      <div class="passo">
+        <h3>Cuidados</h3>
+        <ul>
+          <li>O Zerar escala não tem Desfazer.</li>
+          <li>O expediente é da unidade, e não de uma escala só. Se outra escala da unidade também usa a pré-escala, o expediente fica ao zerar, e a confirmação diz isso.</li>
+          <li>O expediente da pré-escala só deixa de cair num feriado cadastrado. Cadastre os feriados do mês antes de gerar (capítulo 4.5).</li>
+          <li>Se o resumo avisa que o ciclo do Pronto não bate com as equipes da unidade, ou que uma equipe não tem militares do Pronto na seção, os dias dela ficam sem Pronto. Acerte em Configurações da escala › Equipes ou na ficha dos militares.</li>
+          <li>Quem tem acúmulo não entra em permuta, troca nem muda de função: tire o acúmulo antes, na escala. A janela das funções padrão lembra disso.</li>
+          <li>O motorista de uma guarnição só pode ter o padrão se tiver a CNH que a função pede. Quem tem uma categoria acima também serve: a D habilita a C, por exemplo.</li>
+        </ul>
+      </div>
+
+      <div class="passo">
+        <h3>Perguntas frequentes</h3>
+        <dl>
+          <dt>Gerei a pré-escala e todos ficaram sem função. Por quê?</dt>
+          <dd>Ninguém tinha função padrão no mês. Abra Funções padrão, escolha a guarnição e a função de cada militar, salve e gere de novo: quem a pré-escala pôs sem função vai para a vaga padrão.</dd>
+          <dt>Removi um militar e ele voltou depois de gerar de novo?</dt>
+          <dd>Não volta: gerar de novo respeita as remoções do mês. Só o Zerar escala as esquece.</dd>
+          <dt>Mudei os padrões. Os serviços já gerados mudam?</dt>
+          <dd>Não. O que já está escalado não é movido. Para refazer o mês com os padrões novos, use o Zerar escala (só em rascunho e antes de o mês começar) e gere de novo.</dd>
+          <dt>A equipe do dia 1 está errada. Como acerto?</dt>
+          <dd>Escolha a certa em Equipe do dia 1, na janela Gerar pré-escala. Para os meses seguintes, marque o dia de uma equipe em Configurações da escala › Equipes.</dd>
+        </dl>
+      </div>
+    </article>
+  </div>
+</section>
+
 <section id="glossario">
   <div class="w">
     <h2>Glossário</h2>
@@ -1356,8 +1553,8 @@ footer .w{padding-block:28px;color:var(--apag);font-size:14px;display:grid;gap:6
     { n: '3', t: 'Meu voluntariado', para: 'Todo militar', caps: [['3.1', 'Marcar os dias em que pode trabalhar']] },
     { n: '4', t: 'Confecção de escalas', para: 'Auxiliar administrativo e gestor da unidade', caps: [
       ['4.1', 'O ciclo do mês', '#c4-1'], ['4.2', 'Militares', '#c4-2'], ['4.3', 'Turnos', '#c4-3'], ['4.4', 'Escalas', '#c4-4'], ['4.5', 'Feriados', '#c4-5'],
-      ['4.6', 'Configurações da escala e modelos de guarnição', '#c4-6'], ['4.7', 'A ordem de escalação', '#c4-7'], ['4.8', 'O voluntariado da unidade'], ['4.9', 'Cotas', '#c4-9'],
-      ['4.10', 'Pré-escala'], ['4.11', 'Grade geral'], ['4.12', 'Escala do mês'], ['4.13', 'Painel do mês'], ['4.14', 'Efetivo do dia'],
+      ['4.6', 'Configurações da escala e modelos de guarnição', '#c4-6'], ['4.7', 'A ordem de escalação', '#c4-7'], ['4.8', 'O voluntariado da unidade', '#c4-8'], ['4.9', 'Cotas', '#c4-9'],
+      ['4.10', 'Pré-escala', '#c4-10'], ['4.11', 'Grade geral'], ['4.12', 'Escala do mês'], ['4.13', 'Painel do mês'], ['4.14', 'Efetivo do dia'],
       ['4.15', 'Permutas'], ['4.16', 'Escalar e remover em lote'], ['4.17', 'Escala dos oficiais (gestor)'], ['4.18', 'Publicar a escala']] },
     { n: '5', t: 'Pecúlio Digital', para: 'Quem cuida do Pecúlio da unidade; o Pecúlio Geral é de todo militar', caps: [
       ['5.1', 'Pecúlio da unidade'], ['5.2', 'Pecúlio Geral: procurar um militar'], ['5.3', 'A ficha completa e o militar novo'],
