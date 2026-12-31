@@ -141,6 +141,7 @@ Encerrada por decisão do usuário de 30/12/2026.
 - Tela de Histórico, sobre a auditoria que existe desde a fase 1 (fora do trilho do módulo de escala; o lugar se decide na fase 11).
 - Antiguidade acima do GB, pelos almanaques.
 - O brasão de cada unidade como cadastro, com o de cima valendo para as de baixo (hoje é a imagem fixa do 2º GB; decisão do usuário de 31/12/2026, ao aprovar a marca Nexus).
+- O horário do turno padrão por unidade: cada unidade começa o seu turno padrão no seu horário (ex.: o 2º GB às 8h, o GBS às 7h). Hoje o horário dos turnos é um só (pedido do usuário de 31/12/2026).
 - Servidor do Estado: cópia do banco, implantação, retirada do ambiente de teste. CPF e data de nascimento entram aqui (D7).
 
 ## Missões paralelas
