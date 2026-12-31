@@ -122,7 +122,7 @@ describe('a árvore de unidades (6.25)', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Extinguir' }));
     const janela = await screen.findByRole('dialog', { name: 'Extinguir DA?' });
     expect(within(janela).getByText(/Ligado a esta unidade: 1 unidade abaixo\./)).toBeInTheDocument();
-    expect(within(janela).getByText('Antes de extinguir, mova 1 unidades e 0 militares lotados.')).toBeInTheDocument();
+    expect(within(janela).getByText('Antes de extinguir, mova a unidade.')).toBeInTheDocument();
   });
 
   it('extingue pela data do último dia, e a árvore é buscada de novo', async () => {
@@ -141,13 +141,13 @@ describe('a árvore de unidades (6.25)', () => {
   });
 
   it('o 409 de extinguir aparece na janela, que continua aberta', async () => {
-    comEstrutura({ 'POST /api/unidades/u-divop/extinguir': { status: 409, corpo: { erro: 'Antes de extinguir, mova 1 unidades e 2 militares lotados.' } } });
+    comEstrutura({ 'POST /api/unidades/u-divop/extinguir': { status: 409, corpo: { erro: 'Antes de extinguir, mova a unidade e os 2 militares lotados.' } } });
     abrir('/estrutura');
     await abrirMenu('DivOp');
     await userEvent.click(screen.getByRole('menuitem', { name: 'Extinguir' }));
     const janela = await screen.findByRole('dialog');
     await userEvent.click(within(janela).getByRole('button', { name: 'Extinguir' }));
-    expect(await within(janela).findByRole('alert')).toHaveTextContent('Antes de extinguir, mova 1 unidades e 2 militares lotados.');
+    expect(await within(janela).findByRole('alert')).toHaveTextContent('Antes de extinguir, mova a unidade e os 2 militares lotados.');
   });
 
   it('exclui a unidade sem nada ligado, depois de confirmar', async () => {

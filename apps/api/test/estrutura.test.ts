@@ -295,7 +295,7 @@ describe('extinguir', () => {
     await criarMilitar(api, { matricula: '100771-1', email: null, unidadeId: id });
     const r = await extinguir(id, `${mes}-28`);
     expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe('Antes de extinguir, mova 1 unidades e 1 militares lotados.');
+    expect((await r.json()).erro).toBe('Antes de extinguir, mova a unidade e o militar lotado.');
     expect((await api.banco.query('select 1 from unidade where id = $1 and ate is null', [id])).rows).toHaveLength(1);
   });
 

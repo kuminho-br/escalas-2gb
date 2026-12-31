@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { HerancaDaUnidade, NoDaArvore, PessoaNoEfeito, TipoDeUnidadeComUso } from 'contratos';
+import { oQueMoverAntesDeExtinguir, type HerancaDaUnidade, type NoDaArvore, type PessoaNoEfeito, type TipoDeUnidadeComUso } from 'contratos';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { alterarUnidade, consultaEfeitoDeMover, criarUnidade, excluirUnidade, extinguirUnidade } from '@/api/estrutura';
 import { camposDe, ErroApi, mensagemDe } from '@/api/cliente';
@@ -266,7 +266,7 @@ export function ExtinguirUnidade({ no, aoFechar }: Comum) {
     <Janela titulo={`Extinguir ${no.sigla}?`} descricao="A unidade deixa de valer depois do último dia escolhido e some das escolhas. O histórico dela continua." aoFechar={aoFechar}>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); void salvar(); }} className="grid gap-3">
         {no.ligados.historico.length > 0 && <p className="text-sm text-apagado">Ligado a esta unidade: {oQueEstaLigado(no)}. Por isso ela se extingue, e não se exclui.</p>}
-        {preso && <p className="text-sm">{`Antes de extinguir, mova ${no.ligados.unidades} unidades e ${no.ligados.militaresHoje} militares lotados.`}</p>}
+        {preso && <p className="text-sm">{oQueMoverAntesDeExtinguir(no.ligados.unidades, no.ligados.militaresHoje)}</p>}
         <Campo id="ex-ate" rotulo="Último dia da unidade"><Input id="ex-ate" type="date" value={ate} onChange={(e) => setAte(e.target.value)} required /></Campo>
         <Erro texto={erro} />
         <DialogFooter>
