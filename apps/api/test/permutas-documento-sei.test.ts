@@ -154,16 +154,18 @@ describe('a rota do documento para o SEI', () => {
     }
   });
 
-  // 9.4.1 (D1): o artigo vem do tipo da unidade (grupamento), e não do texto da sigla
-  it('a permuta do próprio GB (entre seções) sai "Comandante do 2º GB"; a de uma seção, "Comandante da 1ª SB / 2º GB"; "º" numa unidade que não é grupamento segue "da"', async () => {
+  // 9.4.1 (decisão do usuário de 31/12): o artigo é sempre "da", débito aceito até o cargo do responsável vir do cadastro (QOD)
+  it('o artigo é sempre "da": a permuta do próprio GB (entre seções) sai "Comandante da 2º GB / DInter/1" (a cadeia real: o GB e a diretoria de cima), a de uma seção "Comandante da 1ª SB / 2º GB"; nunca "do"', async () => {
     const decidida = { decididaPor: api.usuarios.gestorGb, decididaEm: '2026-11-16T15:00:00Z' };
     const doGb = await permuta('autorizada', { m: await militar('GB1'), dia: 13, turno: pronto.a }, { m: await militar('GB2'), dia: 14, turno: pronto.a }, { ...decidida, unidadeId: api.ids.gb });
     const gb = await documento(doGb.id);
-    expect(gb.texto.endsWith('\nComandante do 2º GB')).toBe(true);
-    expect(gb.html.trimEnd().endsWith('>Comandante do 2º GB</p>')).toBe(true);
+    // débito aceito: a linha traz as siglas da unidade e da de cima, como na 9.4; o certo (o cargo do responsável de cada unidade) vem com o QOD
+    expect(gb.texto.endsWith('\nComandante da 2º GB / DInter/1')).toBe(true);
+    expect(gb.html.trimEnd().endsWith('>Comandante da 2º GB / DInter/1</p>')).toBe(true);
+    expect(gb.html).not.toContain('Comandante do ');
     const daSecao = await permuta('autorizada', { m: await militar('SE1'), dia: 15, turno: pronto.a }, { m: await militar('SE2'), dia: 16, turno: pronto.a }, decidida);
     expect((await documento(daSecao.id)).texto.endsWith('\nComandante da 1ª SB / 2º GB')).toBe(true);
-    // uma unidade de outro tipo com "º" na sigla não vira "do" por causa do texto
+    // uma unidade de baixo com "º" na sigla segue "da"
     const pelotao = await inserir(api.banco, 'unidade', { mae_id: api.ids.gb, sigla: '3º Pel', nome: '3º Pelotão de teste', tipo: 'secao', desde: '2026-01-01' });
     const doPelotao = await permuta('autorizada', { m: await militar('PE1'), dia: 17, turno: pronto.a }, { m: await militar('PE2'), dia: 18, turno: pronto.a }, { ...decidida, unidadeId: pelotao });
     expect((await documento(doPelotao.id)).texto.endsWith('\nComandante da 3º Pel / 2º GB')).toBe(true);

@@ -4,7 +4,7 @@
 import type { DocumentoParaOSei } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { enderecoEmVigor } from '../cadastros/endereco-da-unidade.ts';
-import { unidadesDoCabecalhoCom } from '../documentos/textos.ts';
+import { unidadesDoCabecalho } from '../documentos/textos.ts';
 import { htmlDoSei, textoDoSei, type AssinanteDoSei, type DadosDoSei, type MilitarNoSei } from './texto-do-sei.ts';
 
 /** Um lado de uma permuta: o militar que deixa o turno, no serviço e no dia. */
@@ -78,7 +78,7 @@ type LinhaDoDocumento = {
 /**
  * O documento da permuta (e da que forma as 24 h com ela). A permuta precisa existir; o endereço e quem autorizou podem faltar (o documento sai com o que há): antes da autorização, ou se alguma das
  * permutas juntadas ainda espera, o documento sai sem o nome e sem o cargo, e o gestor completa no SEI (`assinado` diz qual dos dois saiu). Quem assina é quem autorizou (com duas, quem completou a
- * autorização, a decisão mais recente); o cargo é "Comandante da" e as siglas ("do" quando a unidade é um grupamento), sem a função cadastrada.
+ * autorização, a decisão mais recente); o cargo é "Comandante da" e as siglas, sem a função cadastrada.
  */
 export async function documentoParaOSei(c: Consulta, permutaId: string, hoje: string): Promise<DocumentoParaOSei> {
   const outra = await juntadaDe(c, permutaId);
@@ -118,9 +118,9 @@ export async function documentoParaOSei(c: Consulta, permutaId: string, hoje: st
         ).rows[0]
       : undefined;
     if (militar) {
-      const cadeia = (await c.query<{ nome: string; aparece: boolean; grupamento: boolean }>("select a.sigla as nome, coalesce(t.aparece_na_lotacao, true) as aparece, a.tipo = 'grupamento' as grupamento from unidade u join unidade a on a.caminho @> u.caminho left join tipo_unidade t on t.codigo = a.tipo where u.id = $1 order by nlevel(a.caminho)", [unidadeId])).rows;
+      const cadeia = (await c.query<{ nome: string; aparece: boolean }>('select a.sigla as nome, coalesce(t.aparece_na_lotacao, true) as aparece from unidade u join unidade a on a.caminho @> u.caminho left join tipo_unidade t on t.codigo = a.tipo where u.id = $1 order by nlevel(a.caminho)', [unidadeId])).rows;
       // a unidade da permuta primeiro, e a de cima depois ("1ª SB / 2º GB")
-      assinante = { nome: militar.nome_completo, nomeGuerra: militar.nome_guerra, posto: militar.posto, unidades: unidadesDoCabecalhoCom(cadeia).map((u) => ({ sigla: u.nome, grupamento: u.grupamento })).reverse() };
+      assinante = { nome: militar.nome_completo, nomeGuerra: militar.nome_guerra, posto: militar.posto, siglas: unidadesDoCabecalho(cadeia).reverse() };
     }
   }
 

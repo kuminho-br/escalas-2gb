@@ -131,6 +131,13 @@ describe('o botão e a janela do Documento para o SEI (6.327)', () => {
     expect(await janela.findByText('Antes de autorizada, o documento sai sem o nome e o cargo de quem autoriza: complete no SEI.')).toBeInTheDocument();
   });
 
+  it('nas 24 h, com uma permuta autorizada e a outra aguardando, a janela diz "autorizadas as duas": quem falta pode ser a outra (9.4.1)', async () => {
+    entrar({ status: 200, corpo: { ...DO_PAR, assinado: false, autorizada: false } });
+    const janela = await abrirJanela();
+    expect(await janela.findByText('Antes de autorizadas as duas, o documento sai sem o nome e o cargo de quem autoriza: complete no SEI.')).toBeInTheDocument();
+    expect(janela.queryByText(/Antes de autorizada,/)).toBeNull();
+  });
+
   it('autorizada, mas sem quem assina (a conta de quem autorizou foi apagada): a frase não diz "antes de autorizada" (9.4.1)', async () => {
     entrar({ status: 200, corpo: { ...DOCUMENTO, assinado: false, autorizada: true } });
     const janela = await abrirJanela();

@@ -10,6 +10,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 
 type Estado = 'parado' | 'copiado' | 'falhou';
 
+/** Por que o documento sai sem o nome e o cargo de quem autoriza: autorizada e sem quem assina; ainda não autorizada (nas 24 h, falta uma das duas ou as duas); ou só uma permuta, ainda não autorizada. */
+const FRASE_SEM_ASSINATURA = (autorizada: boolean, duas: boolean | undefined): string =>
+  autorizada
+    ? 'O documento sai sem o nome e o cargo de quem autoriza: complete no SEI.'
+    : `${duas ? 'Antes de autorizadas as duas' : 'Antes de autorizada'}, o documento sai sem o nome e o cargo de quem autoriza: complete no SEI.`;
+
 /**
  * A janela "Documento para o SEI" (6.327): a prévia do documento da permuta no formato do formulário do SEI, num papel branco (nos dois temas, como a folha), e o botão que copia o texto formatado, para
  * colar no editor do SEI com Ctrl+V. A prévia é o HTML que a API monta (já escapado) e é a única fonte: o site não monta texto nenhum, e o que se copia é o que se vê. Se o navegador não deixa copiar
@@ -64,7 +70,7 @@ export function DocumentoParaOSei({ permuta, aoFechar }: { permuta: Permuta; aoF
           <DialogTitle>Documento para o SEI</DialogTitle>
           <DialogDescription>{juntou ? `Um documento só para as permutas ${d.permutas.map((p) => `nº\u00A0${p.numero}`).join(' e ')} (turnos seguidos).` : `Permuta nº\u00A0${permuta.numero}.`}</DialogDescription>
           {d?.numeroSei && <p className="text-sm text-apagado">Número SEI: {d.numeroSei}.</p>}
-          {d && !d.assinado && <p className="text-sm text-apagado">{d.autorizada ? 'O documento sai sem o nome e o cargo de quem autoriza: complete no SEI.' : 'Antes de autorizada, o documento sai sem o nome e o cargo de quem autoriza: complete no SEI.'}</p>}
+          {d && !d.assinado && <p className="text-sm text-apagado">{FRASE_SEM_ASSINATURA(d.autorizada, juntou)}</p>}
         </DialogHeader>
         {erro ? (
           <p role="alert" className="text-sm text-alerta">{mensagemDe(erro)}</p>
