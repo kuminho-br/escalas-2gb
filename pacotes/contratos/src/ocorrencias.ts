@@ -101,7 +101,7 @@ export type FinalizacaoDaOcorrencia = z.input<typeof FinalizacaoDaOcorrencia>;
 export const NovoEmpenho = z.object({
   /** O id gerado no aparelho, para a fila sem sinal empenhar e marcar horários numa ocorrência criada sem sinal. */
   id: Id.optional(),
-  guarnicaoId: Id,
+  modeloId: Id,
   /** A guarnição voltando de outra ocorrência: o empenho que fica sem "chegou no zero", marcado "desviada para…". */
   desviarDe: Id.nullable().optional(),
   empenhadaEm: Instante.optional(),

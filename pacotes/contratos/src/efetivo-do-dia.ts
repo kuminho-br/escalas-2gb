@@ -69,7 +69,7 @@ export type FaltaNoEfetivo = {
 };
 
 export type GuarnicaoNoEfetivo = {
-  guarnicaoId: string;
+  modeloId: string;
   nome: string;
   viatura: string | null;
   /** a posição na meta do dia (1, 2…); null fora da meta */
@@ -118,7 +118,7 @@ export type EfetivoDoDia = {
   meta: { origem: 'padrao' | 'dia'; total: number; ativadas: number };
   guarnicoes: GuarnicaoNoEfetivo[];
   /** as guarnições da meta padrão do dia que não estão na meta do dia ("Desativadas hoje"); vazio quando o dia segue o padrão */
-  desativadas: { guarnicaoId: string; nome: string; viatura: string | null }[];
+  desativadas: { modeloId: string; nome: string; viatura: string | null }[];
   cotas: CotaRestante[];
   /** os serviços sem escala (6.106), um grupo por serviço e turno, em ordem de início */
   semEscala: SemEscalaNoEfetivo[];

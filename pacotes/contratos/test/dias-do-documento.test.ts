@@ -4,7 +4,7 @@ import { diasDoDocumento, type CardDaGuarnicao, type DiaDaEscala, type FaixaDoDi
 // 6.160: "Dias no documento" do cadastro da escala. Com "Só os dias com escalados", o dia sem ninguém some e, no dia que fica, a faixa sem ninguém também. Dados fictícios (D7).
 const ocupante = (nome: string) => ({ alocacaoId: `a-${nome}`, nomeGuerra: nome }) as unknown as OcupanteDaVaga;
 const card = (ocupantes: OcupanteDaVaga[]): CardDaGuarnicao => ({
-  guarnicaoId: 'g1', nome: 'Posto', viatura: null, prioridade: 1, completa: ocupantes.length > 0, faltam: [],
+  modeloId: 'g1', nome: 'Posto', viatura: null, prioridade: 1, completa: ocupantes.length > 0, faltam: [],
   funcoes: [{ funcaoId: 'f1', funcao: 'Chefe', minimo: 1, maximo: 1, cnhExigida: null, ocupantes }],
 });
 const faixa = (inicio: string, guarnicoes: CardDaGuarnicao[], semPosto: OcupanteDaVaga[] = []): FaixaDoDia => ({ inicio, fim: '19:00', noturna: false, turnos: [], guarnicoes, semPosto, removidos: [] });

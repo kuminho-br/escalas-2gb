@@ -3,20 +3,20 @@ import { z } from 'zod';
 import { Id } from './comum.ts';
 
 /** Uma vaga: a 1ª, 2ª… vaga de uma função numa guarnição (uma função de máximo 4 tem 4 vagas). */
-export const VagaDaOrdem = z.object({ guarnicaoId: Id, funcaoId: Id, vaga: z.number().int().min(1) });
+export const VagaDaOrdem = z.object({ modeloId: Id, funcaoId: Id, vaga: z.number().int().min(1) });
 export type VagaDaOrdem = z.infer<typeof VagaDaOrdem>;
 
 /** A ordem inteira, da primeira vez para a última (posição = índice + 1). Lista vazia é aceita. */
 export const OrdemDeEscalacaoEntrada = z
   .object({ itens: z.array(VagaDaOrdem) })
-  .refine((o) => new Set(o.itens.map((i) => `${i.guarnicaoId}|${i.funcaoId}|${i.vaga}`)).size === o.itens.length, {
+  .refine((o) => new Set(o.itens.map((i) => `${i.modeloId}|${i.funcaoId}|${i.vaga}`)).size === o.itens.length, {
     message: 'Esta vaga aparece duas vezes na ordem.',
     path: ['itens'],
   });
 export type OrdemDeEscalacaoEntrada = z.infer<typeof OrdemDeEscalacaoEntrada>;
 
 export type VagaNaTela = {
-  guarnicaoId: string;
+  modeloId: string;
   guarnicao: string;
   funcaoId: string;
   funcao: string;
