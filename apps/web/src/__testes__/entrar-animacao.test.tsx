@@ -101,6 +101,34 @@ describe('entrar com a animação', () => {
     expect(localStorage.getItem(CHAVE)).toBeNull();
   });
 
+  // 9.3, Review Focus 1 da animação v3: com a resposta lenta e a senha errada, a cena espera encostada (as garras não giram), as mangueiras recuam, o formulário volta com a mensagem e nada trava
+  it('login errado depois de uma espera longa: a cena espera, o recuo leva 0,5 s, o formulário volta com a mensagem, e tentar de novo começa a cena outra vez', async () => {
+    let responder!: () => void;
+    const demora = new Promise<void>((ok) => (responder = ok));
+    simularApi({ '/api/eu': { status: 401 }, 'POST /api/auth/sign-in/email': { status: 401, corpo: { code: 'INVALID_EMAIL_OR_PASSWORD' }, espera: demora } });
+    abrir('/entrar');
+    await preencherEEntrar();
+    await assentar();
+    await avancar(2.2);
+    // o servidor ainda não respondeu: o formulário segue escondido e sem erro (o engate espera encostado)
+    expect(cartaoEscondido()).toBe(true);
+    expect(screen.queryByText('E-mail ou senha incorretos.')).toBeNull();
+    responder();
+    await assentar();
+    // a resposta recusada chega aos 2,2 s: o recuo vai até 2,7 s, e a tela clareia até 3,0 s
+    await avancar(2.4);
+    expect(screen.queryByText('E-mail ou senha incorretos.')).toBeNull();
+    await avancar(2.75);
+    expect(await screen.findByText('E-mail ou senha incorretos.')).toBeInTheDocument();
+    expect(cartaoEscondido()).toBe(false);
+    await avancar(3.1);
+    // tentar de novo: a cena começa outra vez, e nada ficou travado da vez anterior
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    await assentar();
+    expect(cartaoEscondido()).toBe(true);
+    expect(localStorage.getItem(CHAVE)).toBeNull();
+  });
+
   it('o 403 do servidor mostra a mensagem dele depois do recuo (Review Focus 2)', async () => {
     const vencida = 'Sua senha provisória venceu. Peça uma senha nova ao auxiliar administrativo da sua seção.';
     simularApi({ '/api/eu': { status: 401 }, 'POST /api/auth/sign-in/email': { status: 403, corpo: { message: vencida } } });
