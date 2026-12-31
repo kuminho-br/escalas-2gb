@@ -14,13 +14,14 @@ export const migrarReal = (banco: Banco, pasta = PASTA_MIGRACOES) => migrar(banc
  */
 export const publicarOsModulosDosTestes = (c: Consulta) => c.exec("insert into modulo_situacao (modulo, situacao) values ('instrucoes', 'publicado'), ('ocorrencias', 'publicado') on conflict (modulo) do nothing");
 
-const COM_NOME_UNICO_NA_LINHA = ['servico', 'escala', 'guarnicao', 'funcao', 'equipe'];
+/** 9.1.1: a tabela do modelo de guarnição passou de `guarnicao` a `modelo_guarnicao` (0137); os bancos de teste de uma migração anterior a ela ainda a têm com o nome de antes. */
+const comNomeUnicoNaLinha = async (c: Consulta, esquema: string) => ['servico', 'escala', (await c.query<{ t: string | null }>('select to_regclass($1)::text as t', [`${esquema}.modelo_guarnicao`])).rows[0]!.t ? 'modelo_guarnicao' : 'guarnicao', 'funcao', 'equipe'];
 /**
  * 6.306: a regra do banco `nome_unico_na_linha` (migração 0130) vale em toda gravação, e os cenários dos testes semeiam o modelo antigo, com o mesmo nome (o Pronto, o Saldo, o JES) em várias
  * unidades da mesma linha. Os bancos de teste a nascem DESLIGADA; o teste que prova a regra a liga (`ligarNomeUnicoNaLinha`). A conferência das rotas e da importação não depende dela.
  */
-export const desligarNomeUnicoNaLinha = (c: Consulta, esquema = 'public') => c.exec(COM_NOME_UNICO_NA_LINHA.map((t) => `alter table ${esquema}.${t} disable trigger nome_unico_na_linha`).join('; '));
-export const ligarNomeUnicoNaLinha = (c: Consulta, esquema = 'public') => c.exec(COM_NOME_UNICO_NA_LINHA.map((t) => `alter table ${esquema}.${t} enable trigger nome_unico_na_linha`).join('; '));
+export const desligarNomeUnicoNaLinha = async (c: Consulta, esquema = 'public') => c.exec((await comNomeUnicoNaLinha(c, esquema)).map((t) => `alter table ${esquema}.${t} disable trigger nome_unico_na_linha`).join('; '));
+export const ligarNomeUnicoNaLinha = async (c: Consulta, esquema = 'public') => c.exec((await comNomeUnicoNaLinha(c, esquema)).map((t) => `alter table ${esquema}.${t} enable trigger nome_unico_na_linha`).join('; '));
 
 /**
  * 6.307.3: o cenário antigo dos testes. Até a 0132, o banco marcava o serviço pelo nome (o Pronto "do Pronto", o Saldo "do Adm" e "tira do expediente", o Expediente "do Adm" e "sem escala") e dava a ele o papel da
