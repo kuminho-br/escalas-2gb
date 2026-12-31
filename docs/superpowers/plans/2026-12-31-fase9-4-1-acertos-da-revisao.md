@@ -14,7 +14,8 @@
 
 Do usuário (31/12/2026):
 
-- **D1 "do" quando for GB:** a linha do cargo é "Comandante do 2º GB" quando a unidade da permuta (a primeira sigla da linha) é um grupamento, e "Comandante da 1ª SB / 2º GB" nas outras. O artigo vem do **tipo da unidade** (`tipo = 'grupamento'`), e não do texto da sigla. É um acoplamento aceito (o artigo do tipo fixo no código), registrado em `docs/decisoes.md`; quando o tipo de unidade ganhar o gênero no cadastro, ele sai do código.
+- **D1 (revista em 31/12)** O "do" pelo tipo da unidade esbarrou na regra da árvore genérica (6.25: nenhum tipo fixo no código; o teste `nada-preso-ao-tipo` falhou). Nova decisão do usuário: a linha fica só "Comandante da <siglas>", como na 9.4, também na permuta do GB ou da divisão. É débito técnico aceito até o cargo do responsável de cada unidade, que vem com o QOD (na divisão, então, "Chefe da Divisão Operacional", com o nome completo e só ela). As Tasks e o Review Focus 1 que falam do "do" ficam sem efeito; o `cargoSei` volta a receber só as siglas.
+- **P7** Nas 24 h com uma permuta autorizada e a outra aguardando, a janela diz "Antes de autorizadas as duas, o documento sai sem o nome e o cargo de quem autoriza: complete no SEI." (Menor da revisão da 9.4.1).
 
 Pequenas, minhas (PLANEJAMENTO), dos Menores da revisão da 9.4:
 
