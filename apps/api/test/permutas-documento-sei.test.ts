@@ -368,6 +368,72 @@ describe('parceiraDas24h (a regra, sem banco)', () => {
   });
 });
 
+// 9.4 (P4): ao registrar uma permuta que forma as 24 h com outra já registrada, o número SEI passa de uma para a outra quando só uma tem. Aqui as permutas entram pela rota, com a conferência das regras.
+describe('o número SEI passa para a outra das 24 h ao registrar (P4)', () => {
+  let turnos: { a: string; b: string };
+  let alocar: (m: Militar, data: string, turno: string) => Promise<string>;
+  const lerSei = async (id: string) => (await api.banco.query<{ numero_sei: string | null }>('select numero_sei from permuta where id = $1', [id])).rows[0]!.numero_sei;
+  /** Um par de militares com o turno A e o B nos dois dias (o primeiro no 22, o segundo no 23): as duas permutas que formam as 24 h. */
+  const par = async (nome: string) => {
+    const [x, y] = [await militar(`${nome}1`), await militar(`${nome}2`)];
+    for (const m of [x, y]) await inserir(api.banco, 'rastreio', { militar_id: m.id, unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-10-01' });
+    return { x, y, alocacoes: { xa: await alocar(x, '2026-12-22', turnos.a), xb: await alocar(x, '2026-12-22', turnos.b), ya: await alocar(y, '2026-12-23', turnos.a), yb: await alocar(y, '2026-12-23', turnos.b) } };
+  };
+  const registrar = async (alocacaoA: string, alocacaoB: string, numeroSei?: string) => {
+    const r = await api.pedir('escalante', 'POST', '/api/permutas', { alocacaoA, alocacaoB, motivo: 'curso de capacitação', ...(numeroSei ? { numeroSei } : {}) });
+    expect(r.status, await r.clone().text()).toBe(201);
+    return (await r.json()) as Permuta;
+  };
+
+  beforeAll(async () => {
+    const servicoId = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Registro 24h', tipo: 'ordinario', cor: '#2F8F5B' });
+    turnos = { a: await inserir(api.banco, 'turno', { servico_id: servicoId, letra: 'A', inicio: '07:00', fim: '19:00' }), b: await inserir(api.banco, 'turno', { servico_id: servicoId, letra: 'B', inicio: '19:00', fim: '07:00' }) };
+    const funcao = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Combatente 24h' });
+    const guarnicao = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/guarnicoes`, { nome: 'ABT24', vigencia: '2026-11', versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: funcao, minimo: 1, maximo: 8, cnhExigida: null }] } })).json()) as { id: string }).id;
+    const escala = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/escalas`, { nome: 'Ordinário 24h' })).json()) as { id: string }).id;
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servicoId] })).status).toBe(200);
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, { itens: [{ guarnicaoId: guarnicao, inicio: '07:00', fim: '19:00' }, { guarnicaoId: guarnicao, inicio: '19:00', fim: '07:00' }] })).status).toBe(200);
+    alocar = (m, data, turno) => inserir(api.banco, 'alocacao', { militar_id: m.id, escala_id: escala, servico_id: servicoId, turno_id: turno, data, guarnicao_id: guarnicao, funcao_id: funcao, origem: 'manual' });
+  });
+
+  it('a segunda permuta, sem número, herda o da primeira; a janela do documento mostra o mesmo número nas duas', async () => {
+    const { alocacoes: a } = await par('H');
+    const primeira = await registrar(a.xa, a.ya, '12345.000111/2026-01');
+    const segunda = await registrar(a.xb, a.yb);
+    expect(segunda.numeroSei).toBe('12345.000111/2026-01');
+    expect(await lerSei(primeira.id)).toBe('12345.000111/2026-01');
+    expect(await lerSei(segunda.id)).toBe('12345.000111/2026-01');
+    expect((await documento(segunda.id)).numeroSei).toBe('12345.000111/2026-01');
+  });
+
+  it('a segunda registrada com número dá o dele à primeira, que estava sem', async () => {
+    const { alocacoes: a } = await par('I');
+    const primeira = await registrar(a.xa, a.ya);
+    expect(await lerSei(primeira.id)).toBeNull();
+    const segunda = await registrar(a.xb, a.yb, '12345.000222/2026-02');
+    expect(segunda.numeroSei).toBe('12345.000222/2026-02');
+    expect(await lerSei(primeira.id)).toBe('12345.000222/2026-02');
+  });
+
+  it('as duas com números diferentes ficam como estão', async () => {
+    const { alocacoes: a } = await par('J');
+    const primeira = await registrar(a.xa, a.ya, '111.1');
+    const segunda = await registrar(a.xb, a.yb, '222.2');
+    expect(await lerSei(primeira.id)).toBe('111.1');
+    expect(await lerSei(segunda.id)).toBe('222.2');
+  });
+
+  it('uma permuta sem par não muda o número de nenhuma outra, e nenhuma recebe número que não era dela', async () => {
+    const um = await par('K');
+    const dois = await par('L');
+    const comNumero = await registrar(um.alocacoes.xa, um.alocacoes.ya, '333.3');
+    // a permuta do outro par (outros militares) é só um turno: não forma as 24 h com a do primeiro par
+    const sozinha = await registrar(dois.alocacoes.xb, dois.alocacoes.yb);
+    expect(await lerSei(comNumero.id)).toBe('333.3');
+    expect(await lerSei(sozinha.id)).toBeNull();
+  });
+});
+
 // 6.109 (itens 121, 73 e 74), que o teste do .docx guardava: o número SEI e a linha do cargo
 describe('o número SEI da permuta e as unidades da linha do cargo', () => {
   const mudar = (id: string, numeroSei: string | null, quem: Quem = 'gestorGb') => api.pedir(quem, 'PATCH', `/api/permutas/${id}`, { numeroSei });

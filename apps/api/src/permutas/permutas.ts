@@ -426,8 +426,21 @@ export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' |
     if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(MSG_JA_NUMA_PERMUTA);
     throw e;
   }
+  await numeroSeiParaAsDuas(tx, id);
   if (d.comoGestor === 'autorizar') return autorizar(tx, id, usuarioId);
   return (await lerPermuta(tx, id))!;
+}
+
+/**
+ * As permutas em turnos seguidos (as 24 h) saem num documento só e têm um número SEI só (6.327). Ao registrar uma que forma as 24 h com outra já registrada, o número passa de uma para a outra quando só
+ * uma tem (9.4); com os dois números diferentes, ou nenhum, nada muda.
+ */
+async function numeroSeiParaAsDuas(tx: Consulta, permutaId: string): Promise<void> {
+  const outra = await juntadaDe(tx, permutaId);
+  if (!outra) return;
+  const { rows } = await tx.query<{ id: string; numero_sei: string | null }>('select id, numero_sei from permuta where id = any($1::uuid[])', [[permutaId, outra]]);
+  const com = rows.filter((r) => r.numero_sei);
+  if (com.length === 1) await tx.query('update permuta set numero_sei = $2 where id = any($1::uuid[]) and numero_sei is null', [[permutaId, outra], com[0]!.numero_sei]);
 }
 
 type LinhaDoItem = { alocacao_id: string | null; militar_original_id: string; data: string; turno_id: string; guarnicao_original_id: string | null; funcao_original_id: string | null };
