@@ -47,7 +47,7 @@ const item = (alocacaoId: string, deixa: string, assume: string, data: string, l
   alocacaoId, data, letra, inicio: letra === 'A' ? '08:00' : '20:00', fim: letra === 'A' ? '20:00' : '08:00', servico: 'Pronto', cor: '#2F8F5B', deixa: { militarId: `m-${deixa}`, nome: `SD ${deixa}` }, assume: { militarId: `m-${assume}`, nome: `SD ${assume}` }, vaga: 'Auxiliar da ABT',
 });
 const permuta = (id: string, numero: string, itens: Permuta['itens']): Permuta => ({
-  id, numero, situacao: 'autorizada', motivo: 'Curso.', registradaPor: 'CB ALMEIDA', registradaEm: '2026-11-27T13:12:00Z', decididaPor: '2º TEN MARQUES', decididaEm: '2026-11-27T18:40:00Z', motivoDaRecusa: null, numeroSei: null, avisos: [], itens,
+  id, numero, situacao: 'autorizada', motivo: 'Curso.', registradaPor: 'CB ALMEIDA', registradaEm: '2026-11-27T13:12:00Z', decididaPor: '2º TEN MARQUES', decididaEm: '2026-11-27T18:40:00Z', motivoDaRecusa: null, numeroSei: null, avisos: [], unidade: { id: 'u-1sb', sigla: '1ª SB' }, itens,
 });
 const PERMUTAS: Permuta[] = [
   permuta('p-20', '20/2026', [item('a-c12a', 'COSTA', 'DIAS', `${MES}-12`), item('a-d3', 'DIAS', 'COSTA', `${MES}-03`)]),

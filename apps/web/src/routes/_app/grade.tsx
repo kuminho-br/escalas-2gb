@@ -156,8 +156,8 @@ function GradeGeral() {
   const todasAsPermutas = [...new Map([...(permutas.data ?? []), ...(modoPermutas ? permutasDeBaixo.flatMap((r) => r.data ?? []) : [])].map((p) => [p.id, p])).values()];
   const vigentes = todasAsPermutas.filter((p) => p.situacao === 'autorizada' || p.situacao === 'aguardando_aprovacao' || p.situacao === 'aguardando_aceite');
   const mapaDePermutas: MapaDePermutas = new Map(vigentes.flatMap((p) => p.itens.filter((i) => i.alocacaoId).map((i) => [i.alocacaoId!, { id: p.id, numero: p.numero, pendente: p.situacao !== 'autorizada' }] as const)));
-  // o contador do botão é o da unidade da Grade, com o modo ligado ou não
-  const pendentes = (permutas.data ?? []).filter((p) => p.situacao === 'aguardando_aprovacao').length;
+  // o contador do botão é o da unidade da Grade, com o modo ligado ou não; só conta o que quem vê decide (a entre seções da seção é da unidade de cima, 6.325.1)
+  const pendentes = (permutas.data ?? []).filter((p) => p.situacao === 'aguardando_aprovacao' && p.podeDecidir !== false).length;
   const permutaDoPainel = todasAsPermutas.find((p) => p.id === permutaAberta) ?? null;
   // 6.84: o lote. Ligar um desliga o outro: o lote fecha o modo Permutas (e o painel do dia) e o modo Permutas fecha o lote
   const lote = useLoteDaGrade({
@@ -444,7 +444,7 @@ function GradeGeral() {
             />
           )}
           {lote.historico && <HistoricoDoLote {...lote.historico} />}
-          {modoPermutas && permutaDoPainel && <PainelDaPermuta key={permutaDoPainel.id} permuta={permutaDoPainel} gestor={ehGestor} aoFechar={() => { setPermutaAberta(null); setTimeout(() => { if (origemDaPermuta.current?.isConnected) origemDaPermuta.current.focus(); }, 0); }} />}
+          {modoPermutas && permutaDoPainel && <PainelDaPermuta key={permutaDoPainel.id} permuta={permutaDoPainel} gestor={ehGestor} unidadeDaGrade={eu.unidade.id} aoFechar={() => { setPermutaAberta(null); setTimeout(() => { if (origemDaPermuta.current?.isConnected) origemDaPermuta.current.focus(); }, 0); }} />}
           {!modoPermutas && !lote.ligado && escolhida && (
             <PainelDoDia
               key={`${escolhida.linha}|${escolhida.militarId}|${escolhida.dia}`}

@@ -31,11 +31,11 @@ const item = (alocacaoId: string, deixa: string, assume: string, data: string, l
   alocacaoId, data, letra, inicio: letra === 'A' ? '08:00' : '20:00', fim: letra === 'A' ? '20:00' : '08:00', servico: 'Pronto', cor: '#2F8F5B', deixa: { militarId: `m-${deixa}`, nome: `SD ${deixa}` }, assume: { militarId: `m-${assume}`, nome: `SD ${assume}` }, vaga: 'Auxiliar da ABT',
 });
 const AUTORIZADA: Permuta = {
-  id: 'p-12', numero: '12/2026', situacao: 'autorizada', motivo: 'Curso de capacitação no dia 7.', registradaPor: 'CB ALMEIDA', registradaEm: '2026-11-27T13:12:00Z', decididaPor: '2º TEN MARQUES', decididaEm: '2026-11-27T18:40:00Z', motivoDaRecusa: null, numeroSei: null, avisos: [],
+  id: 'p-12', numero: '12/2026', situacao: 'autorizada', motivo: 'Curso de capacitação no dia 7.', registradaPor: 'CB ALMEIDA', registradaEm: '2026-11-27T13:12:00Z', decididaPor: '2º TEN MARQUES', decididaEm: '2026-11-27T18:40:00Z', motivoDaRecusa: null, numeroSei: null, avisos: [], unidade: { id: 'u-1sb', sigla: '1ª SB' },
   itens: [item('a-b5', 'BRAGA', 'CORREIA', `${MES}-05`), item('a-c7', 'CORREIA', 'BRAGA', `${MES}-07`, 'B')],
 };
 const PENDENTE: Permuta = {
-  id: 'p-13', numero: '13/2026', situacao: 'aguardando_aprovacao', motivo: 'Consulta médica no dia 9.', registradaPor: 'CB ALMEIDA', registradaEm: '2026-11-28T12:05:00Z', decididaPor: null, decididaEm: null, motivoDaRecusa: null, numeroSei: null,
+  id: 'p-13', numero: '13/2026', situacao: 'aguardando_aprovacao', motivo: 'Consulta médica no dia 9.', registradaPor: 'CB ALMEIDA', registradaEm: '2026-11-28T12:05:00Z', decididaPor: null, decididaEm: null, motivoDaRecusa: null, numeroSei: null, unidade: { id: 'u-1sb', sigla: '1ª SB' },
   avisos: ['SD LIMA não marcou o voluntariado deste horário.'],
   itens: [item('a-t9', 'TAVARES', 'LIMA', `${MES}-09`), item('a-l11', 'LIMA', 'TAVARES', `${MES}-11`, 'B')],
 };

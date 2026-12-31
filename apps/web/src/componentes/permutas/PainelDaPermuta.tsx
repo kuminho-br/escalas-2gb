@@ -31,8 +31,10 @@ function instante(iso: string): string {
 /**
  * O painel de uma permuta (6.85): quem deixa e quem assume o quê, o motivo, a situação, quem registrou e quem autorizou, e os avisos. Os botões vêm da situação e do papel:
  * o gestor autoriza, recusa (com o motivo) e desfaz; o escalante vê o painel sem eles, com a frase de quem decide. No computador fica ao lado da Grade; no tablet e no celular, por cima dela.
+ * Quem decide vem da lista da unidade (`podeDecidir`, 6.325.1: a gestão da unidade da permuta); sem ele, vale o nível de acesso da Grade (`gestor`). A permuta de outra unidade (a entre seções é da de cima)
+ * que quem vê não decide aparece sem os botões, sem o documento e sem o campo do número SEI (a API recusa os três; o número, se houver, aparece só para ler) e diz de quem é.
  */
-export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permuta; gestor: boolean; aoFechar: () => void }) {
+export function PainelDaPermuta({ permuta, gestor, unidadeDaGrade, aoFechar }: { permuta: Permuta; gestor: boolean; unidadeDaGrade: string; aoFechar: () => void }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const { salvando, travar } = useTrava();
@@ -73,6 +75,10 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
   });
   const pendente = permuta.situacao === 'aguardando_aprovacao';
   const autorizada = permuta.situacao === 'autorizada';
+  const decide = permuta.podeDecidir ?? gestor;
+  const deOutraUnidade = permuta.unidade.id !== unidadeDaGrade;
+  // o documento e o número SEI são de quem escala na unidade da permuta: na de outra unidade, só quem decide chega a eles
+  const comDocumentos = decide || !deOutraUnidade;
 
   return (
     <aside
@@ -115,7 +121,11 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
           {permuta.situacao === 'desfeita' && permuta.decididaPor && (<><dt className="text-apagado">Desfez</dt><dd>{permuta.decididaPor}, {permuta.decididaEm ? instante(permuta.decididaEm) : ''}</dd></>)}
         </dl>
 
-        <NumeroSei key={`${permuta.id}|${permuta.numeroSei ?? ''}`} permuta={permuta} />
+        {comDocumentos ? (
+          <NumeroSei key={`${permuta.id}|${permuta.numeroSei ?? ''}`} permuta={permuta} />
+        ) : (
+          permuta.numeroSei && <p className="text-corpo"><span className="text-apagado">Número SEI </span>{permuta.numeroSei}</p>
+        )}
 
         {permuta.avisos.length > 0 && permuta.situacao !== 'recusada' && permuta.situacao !== 'desfeita' && permuta.situacao !== 'cancelada' && (
           <ul aria-label="Avisos" className="grid gap-1.5">
@@ -143,25 +153,27 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
-            {gestor && pendente && (
+            {decide && pendente && (
               <>
                 <Button type="button" disabled={salvando} onClick={() => void agir(() => autorizarPermuta(queryClient, permuta.id), (p) => `Permuta nº ${p.numero} autorizada.`)}>Autorizar</Button>
                 <Button type="button" variant="perigoso" disabled={salvando} onClick={() => setRecusando(true)}>Recusar</Button>
               </>
             )}
-            {gestor && permuta.situacao === 'aguardando_aceite' && (
+            {decide && permuta.situacao === 'aguardando_aceite' && (
               <Button type="button" variant="perigoso" disabled={salvando} onClick={() => setRecusando(true)}>Recusar</Button>
             )}
-            {(pendente || autorizada) && (
+            {comDocumentos && (pendente || autorizada) && (
               <Button type="button" variant="secundario" disabled={salvando} onClick={() => void exportar()}>
                 <FileDown aria-hidden />
                 Exportar .docx
               </Button>
             )}
-            {gestor && autorizada && (
+            {decide && autorizada && (
               <Button type="button" variant="secundario" disabled={salvando} onClick={() => setDesfazendo(true)}>Desfazer</Button>
             )}
-            {!gestor && (pendente || autorizada) && <p className="basis-full text-sm text-apagado">Quem autoriza ou desfaz é o gestor da unidade.</p>}
+            {!decide && (pendente || autorizada) && (
+              <p className="basis-full text-sm text-apagado">{deOutraUnidade ? `É do ${permuta.unidade.sigla}: só a gestão dele autoriza ou desfaz.` : 'Quem autoriza ou desfaz é o gestor da unidade.'}</p>
+            )}
           </div>
         )}
       </div>

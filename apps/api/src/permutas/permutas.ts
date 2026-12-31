@@ -605,7 +605,7 @@ export async function permutasAutorizadas(c: Consulta, alocacaoIds: string[]): P
 
 type LinhaDaPermuta = {
   id: string; numero: number; ano: number; situacao: SituacaoDaPermuta; motivo: string; aviso: string | null; motivo_da_recusa: string | null; registrada_em: string; decidida_em: string | null;
-  registrada_por: string | null; decidida_por: string | null; numero_sei: string | null;
+  registrada_por: string | null; decidida_por: string | null; numero_sei: string | null; unidade_id: string; unidade_sigla: string;
 };
 
 async function montar(c: Consulta, linhas: LinhaDaPermuta[]): Promise<Permuta[]> {
@@ -637,14 +637,14 @@ async function montar(c: Consulta, linhas: LinhaDaPermuta[]): Promise<Permuta[]>
     }) as [ItemDaPermuta, ItemDaPermuta];
     return {
       id: l.id, numero: `${l.numero}/${l.ano}`, situacao: l.situacao, motivo: l.motivo, itens, registradaPor: l.registrada_por ?? '', registradaEm: l.registrada_em, decididaPor: l.decidida_por, decididaEm: l.decidida_em,
-      motivoDaRecusa: l.motivo_da_recusa, avisos: l.aviso ? l.aviso.split('\n') : [], numeroSei: l.numero_sei,
+      motivoDaRecusa: l.motivo_da_recusa, avisos: l.aviso ? l.aviso.split('\n') : [], numeroSei: l.numero_sei, unidade: { id: l.unidade_id, sigla: l.unidade_sigla },
     };
   });
 }
 
 const SELECT_PERMUTAS = `select p.id, p.numero, p.ano, p.situacao, p.motivo, p.aviso, p.numero_sei, p.motivo_da_recusa, p.registrada_em::text as registrada_em, p.decidida_em::text as decidida_em,
-                                  coalesce(pr.sigla || ' ' || mr.nome_guerra, ur.nome) as registrada_por, coalesce(pd.sigla || ' ' || md.nome_guerra, ud.nome) as decidida_por
-                           from permuta p left join usuario ur on ur.id = p.registrada_por left join militar mr on mr.id = ur.militar_id left join posto_grad pr on pr.id = mr.posto_grad_id
+                                  coalesce(pr.sigla || ' ' || mr.nome_guerra, ur.nome) as registrada_por, coalesce(pd.sigla || ' ' || md.nome_guerra, ud.nome) as decidida_por, p.unidade_id, un.sigla as unidade_sigla
+                           from permuta p join unidade un on un.id = p.unidade_id left join usuario ur on ur.id = p.registrada_por left join militar mr on mr.id = ur.militar_id left join posto_grad pr on pr.id = mr.posto_grad_id
                            left join usuario ud on ud.id = p.decidida_por left join militar md on md.id = ud.militar_id left join posto_grad pd on pd.id = md.posto_grad_id`;
 
 /** A permuta é do mês `$2` (aaaa-mm) se foi registrada nele ou se algum dos dois serviços cai nele: a de 31/01 com 02/02 aparece em janeiro e em fevereiro, com o mesmo número (6.324). */

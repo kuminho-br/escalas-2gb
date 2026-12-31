@@ -33,7 +33,7 @@ const EU_NOME = 'SD ANDRADE';
 export const permuta = (
   id: string, numero: string, situacao: MinhaPermuta['situacao'], meu: [string, number], dele: [string, number], outro: [string, string] = ['m-vieira', '3º SGT VIEIRA'], extra: Partial<MinhaPermuta> = {},
 ): MinhaPermuta => ({
-  id, numero, situacao, motivo: 'Consulta médica.', registradaPor: EU_NOME, registradaEm: '2026-12-01T12:00:00Z', decididaPor: null, decididaEm: null, motivoDaRecusa: null, avisos: [], numeroSei: null,
+  id, numero, situacao, motivo: 'Consulta médica.', registradaPor: EU_NOME, registradaEm: '2026-12-01T12:00:00Z', decididaPor: null, decididaEm: null, motivoDaRecusa: null, avisos: [], numeroSei: null, unidade: { id: 'u-1sb', sigla: '1ª SB' },
   euId: EU_MILITAR, pediu: { militarId: EU_MILITAR, nome: EU_NOME }, esperaVoce: false,
   itens: [item(meu[0], meu[1], [EU_MILITAR, EU_NOME], outro), item(dele[0], dele[1], outro, [EU_MILITAR, EU_NOME], 'Chefe da ABT')],
   ...extra,
