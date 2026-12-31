@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Entrada, versão 3</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../marca-nexus/marca.css">
+<link rel="stylesheet" href="../marca-nexus/entrar.css">
+<link rel="stylesheet" href="entrada.css">
+</head>
+<body>
+<script src="../marca-nexus/simbolos.js"></script>
+<main>
+  <header class="abre">
+    <h1>Entrada, versão 3: o engate decide</h1>
+    <p>É a animação que está no site, com o mesmo código, e três mudanças: antes do login aparece só a mangueira, sem água; o engate só trava com o login certo; e o jato só sai quando a água chega ao esguicho.</p>
+    <p>Aprovada em 31/12/2026. Clique em Entrar no quadro. Em “Hoje no site” roda a animação atual, sem nenhuma mudança, para comparar. A tela inicial está simplificada, e o nome e a senha são de exemplo.</p>
+  </header>
+  <section class="controles" aria-label="Controles do teste">
+    <fieldset><legend>Animação</legend><label><input type="radio" name="versao" value="nova" checked><span>Nova</span></label><label><input type="radio" name="versao" value="site"><span>Hoje no site</span></label></fieldset>
+    <fieldset><legend>Senha</legend><label><input type="radio" name="senha" value="certa" checked><span>Certa</span></label><label><input type="radio" name="senha" value="errada"><span>Errada</span></label></fieldset>
+    <fieldset><legend>Tela</legend><label><input type="radio" name="modo" value="pc" checked><span>Computador</span></label><label><input type="radio" name="modo" value="cel"><span>Celular</span></label></fieldset>
+    <fieldset><legend>Servidor</legend><label><input type="radio" name="servidor" value="rapido" checked><span>Rápido</span></label><label><input type="radio" name="servidor" value="lento"><span>Lento</span></label></fieldset>
+  </section>
+  <div id="palco"></div>
+  <div class="legenda-palco"><p id="estado" aria-live="polite"></p><button type="button" id="repetir">Voltar ao começo</button></div>
+
+  <section class="bloco">
+    <header><h2>Quadro a quadro</h2><p>Os mesmos instantes, parados, para ver com calma. Os tempos valem com o servidor rápido.</p></header>
+    <div class="tira" id="tira"></div>
+  </section>
+
+  <section class="bloco">
+    <header><h2>O que muda em relação à animação de hoje</h2></header>
+    <div class="tabela-rola"><table>
+      <thead><tr><th>Momento</th><th>Hoje no site</th><th>Versão 3</th></tr></thead>
+      <tbody>
+        <tr><th>Antes do login</th><td>A foto do quartel do 2º GB.</td><td>A dupla no combate, só com a mangueira, vazia, e sem água no esguicho.</td></tr>
+        <tr><th>Do clique à batida</th><td>A tela escurece, as mangueiras entram pelos lados e os engates batem aos 0,5 s.</td><td>Igual.</td></tr>
+        <tr><th>A trava</th><td>As garras giram junto da batida, qualquer que seja a resposta.</td><td>As garras só giram com o login certo. Se a resposta chega antes da batida, giram na mesma hora de hoje; se demora, o engate espera encostado.</td></tr>
+        <tr><th>Login certo</th><td>A mangueira enche e a cena se abre já com o jato.</td><td>Igual, mas o jato só sai quando a água chega ao esguicho.</td></tr>
+        <tr><th>Login errado</th><td>O engate, que estava travado, destrava, e as mangueiras recuam.</td><td>As garras escorregam sem travar, e as mangueiras recuam.</td></tr>
+        <tr><th>Duração</th><td>2,6 s até a tela inicial, com o servidor rápido.</td><td>Igual.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+  <p class="volta"><a href="../marca-nexus/convivencia.html">O Nexus e os brasões</a><a href="../marca-nexus/entrar.html">O estudo da tela de entrar</a><a href="../entrada/index.html">A animação de hoje (versão 2)</a></p>
+</main>
+<script src="../marca-nexus/tela-de-entrar.js"></script>
+<script src="motor-site.js"></script>
+<script src="motor-novo.js"></script>
+<script src="entrada.js"></script>
+</body>
+</html>
