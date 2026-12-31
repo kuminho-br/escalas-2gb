@@ -166,7 +166,7 @@ describe('entrar com a animação', () => {
     await avancar(0.75);
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     await screen.findByRole('heading', { level: 1 });
-    // a água começa em 0,90 s, a câmera começa a se afastar em 1,32 s e passa dos 55% do afastamento em 2,02 s; o pouso é em 2,60 s
+    // aprovada aos 0,75 s (depois da trava), a água começa 0,3 s depois (9.3), em 1,05 s; a câmera começa a se afastar em 1,47 s e passa dos 55% do afastamento em 2,17 s; o pouso é em 2,75 s
     await avancar(1);
     await avancar(2.1);
     return router;
@@ -178,7 +178,7 @@ describe('entrar com a animação', () => {
     // a saudação, os cartões e o rodapé: mais de um grupo, todos escondidos
     expect(chegadas().length).toBeGreaterThan(2);
     expect(new Set(chegadas())).toEqual(new Set(['escondida']));
-    await avancar(2.65);
+    await avancar(2.8);
     expect(new Set(chegadas())).toEqual(new Set(['entrando']));
   });
 
@@ -211,12 +211,12 @@ describe('entrar com a animação', () => {
     });
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     await screen.findByRole('heading', { level: 1 });
-    // a cena esperou na junta: a água começa aos 3 s, e não aos 0,90 s; as boas-vindas vêm 1,7 s depois dela
-    await avancar(3.1);
+    // a cena esperou na junta: a água começa aos 3,3 s (3 s da aprovação mais 0,3 s para as garras travarem), e não aos 0,90 s; as boas-vindas vêm 1,7 s depois dela
+    await avancar(3.4);
     await avancar(4.5);
     expect(screen.getByRole('main').closest('[inert]')).not.toBeNull();
     expect(localStorage.getItem(CHAVE)).toBeNull();
-    await avancar(4.75);
+    await avancar(5.05);
     expect(localStorage.getItem(CHAVE)).not.toBeNull();
   });
 

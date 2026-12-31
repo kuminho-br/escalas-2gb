@@ -66,7 +66,7 @@ describe('o recorte da imagem no quadro (Review Focus 1)', () => {
       // a água começa aos 0,90 s; o afastamento vai de 1,32 s a 2,60 s; o pouso vem depois
       for (const t of [2.0, 3.0]) {
         const { ctx, chamadas } = contextoAnotado();
-        desenhar(ctx, { t, resposta: aprovada, largura: 1440, altura: 900, faixa, imagem: {} as HTMLImageElement });
+        desenhar(ctx, { t, resposta: aprovada, largura: 1440, altura: 900, faixa, imagem: {} as HTMLImageElement, semJato: {} as HTMLImageElement });
         expect(chamadas.roundRect ?? 0, `t=${t}`).toBeGreaterThanOrEqual(1);
         vi.restoreAllMocks();
       }
