@@ -41,15 +41,22 @@ function useErros() {
 
 const Erro = ({ texto }: { texto: string | null }) => (texto ? <p role="alert" className="text-sm text-alerta">{texto}</p> : null);
 
+/**
+ * A janela das ações da Árvore (9.4): tem altura máxima e rola por dentro. O título fica no alto, fora da rolagem; o miolo (o formulário) rola, e os botões (o `DialogFooter` de dentro dele) ficam colados no
+ * fim da área visível, para o "Mover" e o "Extinguir" nunca saírem da tela, nem no notebook de 1366 × 768 com o quadro "O que muda ao mover" grande.
+ */
 function Janela({ titulo, descricao, aoFechar, children }: { titulo: string; descricao?: ReactNode; aoFechar: () => void; children: ReactNode }) {
   return (
     <Dialog open onOpenChange={(aberto) => { if (!aberto) aoFechar(); }}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
         <DialogHeader>
           <DialogTitle>{titulo}</DialogTitle>
           {descricao ? <DialogDescription>{descricao}</DialogDescription> : <DialogDescription className="sr-only">{titulo}</DialogDescription>}
         </DialogHeader>
-        {children}
+        {/* a folga de 4 px de cada lado deixa o anel de foco dos campos aparecer inteiro dentro da rolagem */}
+        <div data-slot="janela-da-arvore-miolo" className="-mx-1 min-h-0 overflow-y-auto px-1 [&_[data-slot=dialog-footer]]:sticky [&_[data-slot=dialog-footer]]:bottom-0 [&_[data-slot=dialog-footer]]:bg-superficie [&_[data-slot=dialog-footer]]:pt-2">
+          {children}
+        </div>
       </DialogContent>
     </Dialog>
   );
