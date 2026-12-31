@@ -1,6 +1,6 @@
 # Ideia: Nexus, o sistema de gestão de todo o CBMPE
 
-**Situação:** ideia registrada pela DOMÍNIO em 30/12/2026, a pedido do usuário. Ainda sem modelagem nem plano. Quem decide o próximo passo é a PLANEJAMENTO, depois de uma conversa do usuário com a CONCEPÇÃO.
+**Situação:** ideia registrada pela DOMÍNIO em 30/12/2026, a pedido do usuário, e atualizada em 31/12/2026 com as decisões já tomadas na marca Nexus (9.3). Ainda sem modelagem nem plano do escopo. A PLANEJAMENTO põe a ideia no roadmap, na fase 11 (institucionalização), e a CONCEPÇÃO conversa com o usuário sobre o escopo.
 
 ## 1. O que é
 
@@ -12,18 +12,24 @@ O usuário decidiu, em 25/12/2026, três coisas:
 
 ## 2. O que ainda não está decidido
 
-- **Subtítulo:** "Sistema Integrado de Gestão do CBMPE", proposto pela DESIGN, sem resposta do usuário.
 - **Compra do domínio:** não confirmada.
-- **Quando levar o nome ao Manual e às telas:** só depois de o usuário mandar. Até lá, o nome provisório continua.
+- **Escopo do CBMPE inteiro:** a conversa com a CONCEPÇÃO sobre quais sistemas se unem e em que ordem.
 - **Ligar o domínio ao site:** é da BACK-END, e só com ordem do usuário.
+
+## 2.1 O que já está decidido (30 e 31/12/2026)
+
+- **Subtítulo:** "Sistema Integrado de Gestão do CBMPE", na tela de entrar, aprovado pelo usuário com a DESIGN.
+- **Nome nas telas e nos e-mails:** "Nexus em tudo" (decisão do usuário, 31/12). Vale para o menu, o topo, o rodapé, o pé dos documentos, a aba do navegador, a tela de entrar, o remetente e o assunto dos e-mails e a mensagem de primeiro acesso. A marca (símbolo e nome) está na 9.3.
+- **Brasão por unidade:** é cadastro, e vai para uma entrega à parte, na fase 11 (decisão do usuário, 31/12).
+- **Numeração:** a marca Nexus é a 9.3 (antes 6.328).
 
 ## 3. Nomes descartados pelo usuário
 
 Não voltar a propor: Guardião, Sentinela, Fênix, Aceiro, Salamandra, Sirene, Rubro, Malta, Engate. O usuário pesa a pronúncia (forte) e o sentido juntos.
 
-## 4. O que pressupõe o 2º GB hoje
+## 4. O que pressupõe o 2º GB hoje (levantamento de 30/12/2026)
 
-Levantamento feito na `main` (30/12/2026), só para dimensionar. Não é a lista de trabalho.
+Feito antes da 9.3. Só para dimensionar, e não é a lista de trabalho. Os itens de nome e de e-mail já foram tratados na 9.3; o que resta da lista é o que depende do escopo do CBMPE.
 
 - **Nome do sistema no código e nos textos que o usuário lê:**
   - remetente e assunto do e-mail de acesso (`apps/api/src/acesso-por-email/enviar-email.ts` e `codigo.ts`);
