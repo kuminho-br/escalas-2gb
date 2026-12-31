@@ -77,7 +77,8 @@ type LinhaDoDocumento = {
 
 /**
  * O documento da permuta (e da que forma as 24 h com ela). A permuta precisa existir; o endereço e quem autorizou podem faltar (o documento sai com o que há): antes da autorização, ou se alguma das
- * permutas juntadas ainda espera, o documento sai sem o nome e sem o cargo, e o gestor completa no SEI. Quem assina é quem autorizou (com duas, quem completou a autorização, a decisão mais recente).
+ * permutas juntadas ainda espera, o documento sai sem o nome e sem o cargo, e o gestor completa no SEI (`assinado` diz qual dos dois saiu). Quem assina é quem autorizou (com duas, quem completou a
+ * autorização, a decisão mais recente); o cargo é sempre "Comandante da" e as siglas, sem a função cadastrada.
  */
 export async function documentoParaOSei(c: Consulta, permutaId: string, hoje: string): Promise<DocumentoParaOSei> {
   const outra = await juntadaDe(c, permutaId);
@@ -108,9 +109,9 @@ export async function documentoParaOSei(c: Consulta, permutaId: string, hoje: st
     const quem = permutas.filter((p) => p.decidida_por).sort((a, b) => (b.decidida_em ?? 0) - (a.decidida_em ?? 0))[0];
     const militar = quem
       ? (
-          await c.query<{ nome_completo: string | null; nome_guerra: string; posto: string; funcao: string | null }>(
-            `select m.nome_completo, m.nome_guerra, po.sigla as posto, fm.nome as funcao
-               from usuario u join militar m on m.id = u.militar_id join posto_grad po on po.id = m.posto_grad_id left join funcao_militar fm on fm.id = m.funcao_militar_id
+          await c.query<{ nome_completo: string | null; nome_guerra: string; posto: string }>(
+            `select m.nome_completo, m.nome_guerra, po.sigla as posto
+               from usuario u join militar m on m.id = u.militar_id join posto_grad po on po.id = m.posto_grad_id
               where u.id = $1`,
             [quem.decidida_por],
           )
@@ -119,7 +120,7 @@ export async function documentoParaOSei(c: Consulta, permutaId: string, hoje: st
     if (militar) {
       const cadeia = (await c.query<{ nome: string; aparece: boolean }>('select a.sigla as nome, coalesce(t.aparece_na_lotacao, true) as aparece from unidade u join unidade a on a.caminho @> u.caminho left join tipo_unidade t on t.codigo = a.tipo where u.id = $1 order by nlevel(a.caminho)', [unidadeId])).rows;
       // a unidade da permuta primeiro, e a de cima depois ("1ª SB / 2º GB")
-      assinante = { nome: militar.nome_completo, nomeGuerra: militar.nome_guerra, posto: militar.posto, funcao: militar.funcao, siglas: unidadesDoCabecalho(cadeia).reverse() };
+      assinante = { nome: militar.nome_completo, nomeGuerra: militar.nome_guerra, posto: militar.posto, siglas: unidadesDoCabecalho(cadeia).reverse() };
     }
   }
 
@@ -139,5 +140,6 @@ export async function documentoParaOSei(c: Consulta, permutaId: string, hoje: st
     texto: textoDoSei(dados),
     permutas: permutas.map((p) => ({ id: p.permuta_id, numero: `${p.numero}/${p.ano}` })),
     numeroSei: pedida.numero_sei ?? permutas.find((p) => p.numero_sei)?.numero_sei ?? null,
+    assinado: assinante !== null,
   };
 }

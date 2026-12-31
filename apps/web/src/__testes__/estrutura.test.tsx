@@ -122,7 +122,32 @@ describe('a árvore de unidades (6.25)', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Extinguir' }));
     const janela = await screen.findByRole('dialog', { name: 'Extinguir DA?' });
     expect(within(janela).getByText(/Ligado a esta unidade: 1 unidade abaixo\./)).toBeInTheDocument();
-    expect(within(janela).getByText('Antes de extinguir, mova 1 unidades e 0 militares lotados.')).toBeInTheDocument();
+    expect(within(janela).getByText('Antes de extinguir, mova a unidade.')).toBeInTheDocument();
+  });
+
+  // 9.4 (P10): no notebook de 1366 × 768 o "Mover <sigla> para…" passava da tela; as janelas da Árvore têm altura máxima e rolam por dentro, com o título e os botões à vista
+  it('as janelas das ações da Árvore têm altura máxima e rolam por dentro, com o título e os botões sempre à vista', async () => {
+    comEstrutura();
+    abrir('/estrutura');
+    for (const [item, nome, botao] of [['Mover para…', 'Mover DA para…', 'Mover'], ['Extinguir', 'Extinguir DA?', 'Extinguir']] as const) {
+      await abrirMenu('DA');
+      await userEvent.click(screen.getByRole('menuitem', { name: item }));
+      const janela = await screen.findByRole('dialog', { name: nome });
+      expect(janela.className, nome).toContain('max-h-[90dvh]');
+      expect(janela.className, nome).toContain('overflow-hidden');
+      // o título fica fora do miolo que rola; o miolo traz o formulário, e os botões ficam colados no fim dele
+      const miolo = janela.querySelector('[data-slot="janela-da-arvore-miolo"]');
+      expect(miolo, nome).not.toBeNull();
+      expect(miolo!.className, nome).toContain('overflow-y-auto');
+      expect(miolo!.contains(within(janela).getByRole('heading', { name: nome }))).toBe(false);
+      const rodape = within(janela).getByRole('button', { name: botao }).closest('[data-slot="dialog-footer"]')!;
+      expect(miolo!.contains(rodape), nome).toBe(true);
+      // os botões ficam colados no fim da área visível do miolo (a regra é do miolo, que não tem como o jsdom calcular: confere-se a classe)
+      expect(miolo!.className, nome).toContain('[&_[data-slot=dialog-footer]]:sticky');
+      expect(miolo!.className, nome).toContain('[&_[data-slot=dialog-footer]]:bottom-0');
+      await userEvent.click(within(janela).getByRole('button', { name: 'Cancelar' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
   });
 
   it('extingue pela data do último dia, e a árvore é buscada de novo', async () => {
@@ -141,13 +166,13 @@ describe('a árvore de unidades (6.25)', () => {
   });
 
   it('o 409 de extinguir aparece na janela, que continua aberta', async () => {
-    comEstrutura({ 'POST /api/unidades/u-divop/extinguir': { status: 409, corpo: { erro: 'Antes de extinguir, mova 1 unidades e 2 militares lotados.' } } });
+    comEstrutura({ 'POST /api/unidades/u-divop/extinguir': { status: 409, corpo: { erro: 'Antes de extinguir, mova a unidade e os 2 militares lotados.' } } });
     abrir('/estrutura');
     await abrirMenu('DivOp');
     await userEvent.click(screen.getByRole('menuitem', { name: 'Extinguir' }));
     const janela = await screen.findByRole('dialog');
     await userEvent.click(within(janela).getByRole('button', { name: 'Extinguir' }));
-    expect(await within(janela).findByRole('alert')).toHaveTextContent('Antes de extinguir, mova 1 unidades e 2 militares lotados.');
+    expect(await within(janela).findByRole('alert')).toHaveTextContent('Antes de extinguir, mova a unidade e os 2 militares lotados.');
   });
 
   it('exclui a unidade sem nada ligado, depois de confirmar', async () => {

@@ -92,6 +92,18 @@ export const MSG_SEM_PECULIO = 'Você não cuida do Pecúlio deste militar.';
 export const artigoDaSigla = (sigla: string): 'do' | 'da' => (/^\d+º/.test(sigla) ? 'do' : 'da');
 
 /**
+ * O que falta mover antes de extinguir uma unidade (9.4), só com o que existe e no singular ou no plural: "Antes de extinguir, mova as 2 unidades e o militar lotado." Sem nada a mover, vazio. É a frase da
+ * tela do Extinguir e a da recusa da API.
+ */
+export function oQueMoverAntesDeExtinguir(unidades: number, militares: number): string {
+  const partes = [
+    unidades > 0 ? (unidades === 1 ? 'a unidade' : `as ${unidades} unidades`) : '',
+    militares > 0 ? (militares === 1 ? 'o militar lotado' : `os ${militares} militares lotados`) : '',
+  ].filter(Boolean);
+  return partes.length ? `Antes de extinguir, mova ${partes.join(' e ')}.` : '';
+}
+
+/**
  * Uma competência: o assunto de que a unidade cuida e sobre quem (uma unidade, com ou sem as de baixo). Vale para quem tem nível de acesso nela ou numa de cima (o poder sobe e não desce, 6.104), e soma
  * com a hierarquia e com as outras competências. `daUnidadeId` é a unidade que a tem (a própria ou uma de baixo); `propria` diz se é da unidade consultada.
  */

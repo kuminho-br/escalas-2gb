@@ -32,6 +32,7 @@ const DOCUMENTO: DocumentoParaOSei = {
   texto: `${TITULO}\n\nDespacho com <sinais> escapados.`,
   permutas: [{ id: 'p-13', numero: '13/2026' }],
   numeroSei: null,
+  assinado: true,
 };
 const DO_PAR: DocumentoParaOSei = { ...DOCUMENTO, permutas: [{ id: 'p-13', numero: '13/2026' }, { id: 'p-14', numero: '14/2026' }] };
 
@@ -99,14 +100,41 @@ describe('o botão e a janela do Documento para o SEI (6.327)', () => {
     expect(previa).toHaveTextContent('Despacho com <sinais> escapados.');
     expect(previa.querySelector('sinais')).toBeNull();
     expect(janela.getByText('Permuta nº 13/2026.')).toBeInTheDocument();
-    expect(janela.queryByText(/as 24 h/)).toBeNull();
+    expect(janela.queryByText(/turnos seguidos/)).toBeNull();
     expect(chamadasA(f, 'GET /api/permutas/p-13/documento-sei')).toBe(1);
   });
 
-  it('quando juntou as 24 h, a janela diz quais são as duas permutas', async () => {
+  it('quando juntou os turnos seguidos, a janela diz quais são as duas permutas (D5)', async () => {
     entrar({ status: 200, corpo: DO_PAR });
     const janela = await abrirJanela();
-    expect(await janela.findByText('Um documento só para as permutas nº 13/2026 e nº 14/2026 (as 24 h).')).toBeInTheDocument();
+    expect(await janela.findByText('Um documento só para as permutas nº 13/2026 e nº 14/2026 (turnos seguidos).')).toBeInTheDocument();
+    expect(janela.queryByText(/as 24 h/)).toBeNull();
+  });
+
+  it('com número SEI, a janela diz qual é (P4)', async () => {
+    entrar({ status: 200, corpo: { ...DOCUMENTO, numeroSei: '0001.2026.000123' } });
+    const janela = await abrirJanela();
+    expect(await janela.findByText('Número SEI: 0001.2026.000123.')).toBeInTheDocument();
+  });
+
+  it('sem número SEI, a janela não fala dele', async () => {
+    entrar({ status: 200, corpo: DOCUMENTO });
+    const janela = await abrirJanela();
+    await janela.findByRole('region', { name: 'Prévia do documento' });
+    expect(janela.queryByText(/Número SEI/)).toBeNull();
+  });
+
+  it('antes de autorizada, a janela avisa que o documento sai sem o nome e o cargo de quem autoriza (P5)', async () => {
+    entrar({ status: 200, corpo: { ...DOCUMENTO, assinado: false } });
+    const janela = await abrirJanela();
+    expect(await janela.findByText('Antes de autorizada, o documento sai sem o nome e o cargo de quem autoriza: complete no SEI.')).toBeInTheDocument();
+  });
+
+  it('depois de autorizada, o aviso não aparece', async () => {
+    entrar({ status: 200, corpo: DOCUMENTO });
+    const janela = await abrirJanela();
+    await janela.findByRole('region', { name: 'Prévia do documento' });
+    expect(janela.queryByText(/Antes de autorizada/)).toBeNull();
   });
 
   it('"Copiar" manda o HTML e o texto puro para a área de transferência e avisa para colar com Ctrl+V', async () => {

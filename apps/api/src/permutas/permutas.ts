@@ -426,8 +426,31 @@ export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' |
     if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(MSG_JA_NUMA_PERMUTA);
     throw e;
   }
+  await numeroSeiParaAsDuas(tx, id);
   if (d.comoGestor === 'autorizar') return autorizar(tx, id, usuarioId);
   return (await lerPermuta(tx, id))!;
+}
+
+/**
+ * As permutas em turnos seguidos (as 24 h) saem num documento só e têm um número SEI só (6.327). Ao registrar uma que forma as 24 h com outra já registrada (ou, no pedido do militar, ao aceitar), o número
+ * passa de uma para a outra quando só uma tem (9.4); com os dois números diferentes, ou nenhum, nada muda.
+ */
+async function numeroSeiParaAsDuas(tx: Consulta, permutaId: string): Promise<void> {
+  // quem pode ser o par: outra permuta vigente da mesma unidade com um dos dois militares (nenhuma linha no caso comum, e a conta de linhas lidas por registro não cresce)
+  const { rows } = await tx.query<{ id: string; numero_sei: string | null; meu: string | null }>(
+    `select p.id, p.numero_sei, (select numero_sei from permuta where id = $1) as meu
+       from permuta p
+      where p.id <> $1 and p.situacao in ('aguardando_aprovacao', 'autorizada') and p.unidade_id = (select unidade_id from permuta where id = $1)
+        and exists (select 1 from permuta_item i where i.permuta_id = p.id and i.vigente and i.militar_original_id in (select militar_original_id from permuta_item where permuta_id = $1))`,
+    [permutaId],
+  );
+  // só há o que passar quando uma tem número e a outra não: com os dois iguais, diferentes ou nenhum, nada muda e a busca do par nem começa
+  if (!rows.some((r) => (r.numero_sei === null) !== (r.meu === null))) return;
+  const outra = await juntadaDe(tx, permutaId);
+  const dela = rows.find((r) => r.id === outra);
+  if (!dela) return;
+  if (dela.meu === null && dela.numero_sei !== null) await tx.query('update permuta set numero_sei = $2 where id = $1 and numero_sei is null', [permutaId, dela.numero_sei]);
+  else if (dela.meu !== null && dela.numero_sei === null) await tx.query('update permuta set numero_sei = $2 where id = $1 and numero_sei is null', [dela.id, dela.meu]);
 }
 
 type LinhaDoItem = { alocacao_id: string | null; militar_original_id: string; data: string; turno_id: string; guarnicao_original_id: string | null; funcao_original_id: string | null };
@@ -709,6 +732,8 @@ export async function aceitar(tx: Consulta, permutaId: string): Promise<Permuta>
     throw e instanceof Recusa && e.message === MSG_ESCALA_MUDOU_DESDE_O_REGISTRO ? new Recusa(MSG_ESCALA_MUDOU_DESDE_O_PEDIDO) : e;
   });
   await tx.query(`update permuta set situacao = 'aguardando_aprovacao', aviso = ${avisoRecalculado(2, 3, 4)} where id = $1`, [permutaId, avisos.join('\n'), AVISO_ESCALA_FECHADA, REGEX_AVISO_DO_SERVICO_PASSADO]);
+  // o pedido do militar só entra no par das 24 h depois do aceite: é aqui que o número SEI da outra passa para ela
+  await numeroSeiParaAsDuas(tx, permutaId);
   return (await lerPermuta(tx, permutaId))!;
 }
 
@@ -916,12 +941,16 @@ export async function opcoesDaPermuta(c: Consulta, alocacaoId: string, unidadeDa
 /**
  * O "Outro mês" do Registrar permuta (6.325): os serviços de um dia de outro mês, com o motivo de quem não pode trocar, para a Grade escolher sem carregar o mês. Sem `data`, só diz se a chave dos meses
  * diferentes vale (na seção ou, entre seções, na unidade de cima). Com a chave desligada, ou com um dia do mesmo mês do serviço que sai (os deste mês estão na Grade), é recusa. O serviço que sai
- * segue as mesmas recusas das opções da Grade. Com um dia de mês anterior ao do serviço que sai, as chaves são as do mês do dia, o mais cedo, como a conferência (6.325.1).
+ * segue as mesmas recusas das opções da Grade. Com um dia de mês anterior ao do serviço que sai, as chaves são as do mês do dia, o mais cedo, como a conferência (6.325.1). Sem dia, `ligada` vale se a chave
+ * está ligada no mês do serviço que sai ou no mês anterior a ele (um dia do mês anterior lê a chave do mês dele, 9.4); dois meses antes ou mais, só a regra da rota por dia.
  */
 export async function servicosDeOutroDia(c: Consulta, alocacaoId: string, data: string | null, unidadeDaGrade?: string): Promise<OutroMesDaPermuta> {
   const sai = await doServicoQueSai(c, alocacaoId, unidadeDaGrade, data?.slice(0, 7));
   const { minha, mes, chaves, chavesDeCima, entreSecoes, comMeses, unidadeDaLista, duracao } = sai;
-  if (data === null) return { ligada: comMeses, servicos: [] };
+  if (data === null) {
+    const doMesAnterior = comMeses ? null : await doServicoQueSai(c, alocacaoId, unidadeDaGrade, somarMeses(mes, -1));
+    return { ligada: comMeses || !!doMesAnterior?.comMeses, servicos: [] };
+  }
   if (!comMeses) throw new Recusa(MSG_MESES_DESLIGADA);
   if (data.slice(0, 7) === mes) throw new Recusa(MSG_MESMO_MES);
   const doDia = await alocacoesDoDia(c, unidadeDaLista, data, alocacaoId, entreSecoes);

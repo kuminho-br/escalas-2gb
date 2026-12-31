@@ -217,6 +217,72 @@ describe('a rota do outro mês (6.325)', () => {
     });
   });
 
+  // 9.4 (P7): sem dia, a faixa e o link do "Outro mês" também valem quando a chave está ligada só no mês anterior ao do serviço que sai (um dia do mês anterior lê a chave do mês dele)
+  describe('o "Outro mês" sem dia lê também a chave do mês anterior (9.4)', () => {
+    const vigente = async (unidade: string, chave: string, valor: 'true' | 'false', vigencia: string) => {
+      chaves.push({ unidade, chave });
+      expect((await api.pedir('admin', 'POST', `/api/unidades/${unidade}/parametros`, { chave, valor, vigencia })).status).toBe(201);
+    };
+
+    it('ligada só em janeiro, com o serviço que sai em 05/02: ligada; ligada só em dezembro (dois meses antes): não; ligada em fevereiro: sim, como antes', async () => {
+      await criar('SAI13', api.ids.secao);
+      const sai = await alocar('SAI13', 'secao', api.ids.secao, '2027-02-05');
+      await vigente(api.ids.secao, 'PERMUTA_MESES_DIFERENTES', 'true', '2027-01');
+      await vigente(api.ids.secao, 'PERMUTA_MESES_DIFERENTES', 'false', '2027-02');
+      expect(await lido(await outroMes(sai))).toEqual({ status: 200, corpo: { ligada: true, servicos: [] } });
+
+      await api.banco.query("delete from parametro where unidade_id = $1 and chave = 'PERMUTA_MESES_DIFERENTES'", [api.ids.secao]);
+      await vigente(api.ids.secao, 'PERMUTA_MESES_DIFERENTES', 'true', '2026-12');
+      await vigente(api.ids.secao, 'PERMUTA_MESES_DIFERENTES', 'false', '2027-01');
+      expect(await lido(await outroMes(sai))).toEqual({ status: 200, corpo: { ligada: false, servicos: [] } });
+
+      await api.banco.query("delete from parametro where unidade_id = $1 and chave = 'PERMUTA_MESES_DIFERENTES'", [api.ids.secao]);
+      await vigente(api.ids.secao, 'PERMUTA_MESES_DIFERENTES', 'true', '2027-02');
+      expect(await lido(await outroMes(sai))).toEqual({ status: 200, corpo: { ligada: true, servicos: [] } });
+    });
+
+    it('um dia do mês anterior com a chave ligada só nele é aceito pela rota, e a faixa já tinha dito que estava ligada', async () => {
+      for (const n of ['SAI14', 'JAN14']) await criar(n, api.ids.secao);
+      const sai = await alocar('SAI14', 'secao', api.ids.secao, '2027-02-05');
+      const janeiro = await alocar('JAN14', 'secao', api.ids.secao, '2027-01-28');
+      await vigente(api.ids.secao, 'PERMUTA_MESES_DIFERENTES', 'true', '2027-01');
+      await vigente(api.ids.secao, 'PERMUTA_MESES_DIFERENTES', 'false', '2027-02');
+      expect((await lido(await outroMes(sai))).corpo.ligada).toBe(true);
+      const r = await lido(await outroMes(sai, '&data=2027-01-28'));
+      expect(r.status).toBe(200);
+      expect(r.corpo.servicos.map((x) => [x.alocacaoId, x.motivo])).toEqual([[janeiro, null]]);
+    });
+
+    // o teste que faltava (6.325.1): entre seções, as chaves são as da unidade de cima, lidas no mês do serviço mais cedo, na rota e na conferência
+    describe('entre seções, as chaves da unidade de cima no mês do serviço mais cedo', () => {
+      const conferirComoGestor = async (alocacaoA: string, alocacaoB: string) => (await (await api.pedir('gestorGb', 'POST', '/api/permutas/conferir', { alocacaoA, alocacaoB })).json()) as { pode: boolean; recusa: string | null };
+      const daGrade = () => `&unidade=${api.ids.gb}`;
+
+      it('a chave dos meses ligada só a partir de fevereiro na unidade de cima: o dia 28/01 da outra seção é recusado pela rota (400) e pela conferência', async () => {
+        for (const n of ['SAI15', 'OUT15']) await criar(n, n === 'OUT15' ? outra : api.ids.secao);
+        const sai = await alocar('SAI15', 'secao', api.ids.secao, '2027-02-05');
+        const daOutra = await alocar('OUT15', 'outra', outra, '2027-01-28');
+        await vigente(api.ids.gb, 'PERMUTA_SECOES_DIFERENTES', 'true', '2026-12');
+        await vigente(api.ids.gb, 'PERMUTA_MESES_DIFERENTES', 'true', '2027-02');
+        expect(await lido(await outroMes(sai, `&data=2027-01-28${daGrade()}`, 'gestorGb'))).toMatchObject({ status: 400, corpo: { erro: MSG_MESES_DESLIGADA } });
+        expect(await conferirComoGestor(sai, daOutra)).toMatchObject({ pode: false, recusa: 'Não há permuta entre meses diferentes.' });
+      });
+
+      it('a chave dos meses ligada até janeiro e desligada em fevereiro na unidade de cima: a rota e a conferência aceitam o dia 28/01 da outra seção', async () => {
+        for (const n of ['SAI16', 'OUT16']) await criar(n, n === 'OUT16' ? outra : api.ids.secao);
+        const sai = await alocar('SAI16', 'secao', api.ids.secao, '2027-02-05');
+        const daOutra = await alocar('OUT16', 'outra', outra, '2027-01-28');
+        await vigente(api.ids.gb, 'PERMUTA_SECOES_DIFERENTES', 'true', '2026-12');
+        await vigente(api.ids.gb, 'PERMUTA_MESES_DIFERENTES', 'true', '2026-12');
+        await vigente(api.ids.gb, 'PERMUTA_MESES_DIFERENTES', 'false', '2027-02');
+        const r = await lido(await outroMes(sai, `&data=2027-01-28${daGrade()}`, 'gestorGb'));
+        expect(r.status).toBe(200);
+        expect(r.corpo.servicos.map((x) => [x.alocacaoId, x.motivo])).toEqual([[daOutra, null]]);
+        expect((await conferirComoGestor(sai, daOutra)).pode).toBe(true);
+      });
+    });
+  });
+
   it('entre seções, com a chave das seções ligada e a dos meses desligada na unidade de cima, a rota diz que não está ligada', async () => {
     await criar('SAI12', api.ids.secao);
     const sai = await alocar('SAI12', 'secao', api.ids.secao, '2027-01-31');

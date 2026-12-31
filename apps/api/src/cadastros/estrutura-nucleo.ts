@@ -1,7 +1,7 @@
 // As operações da árvore de unidades (criar, renomear e mover, extinguir, gravar o endereço), sem Hono (6.124): uma regra só, usada pelas rotas da tela (`estrutura.ts`) e pela carga da planilha da Estrutura
 // (`importacao/estrutura.ts`), para a planilha nunca ter regra própria. Cada operação confere o poder de quem pede, as regras do modelo e só então grava, e devolve o que fez ou o que recusou (o status e o corpo que a
 // rota responderia). Elas leem e gravam pela `Consulta` que recebem: a rota passa a transação aberta pela `comUsuario` (que leva a conta à auditoria); a carga passa a transação da planilha inteira (tudo ou nada).
-import { MSG_TRAVADO, type EnderecoDaUnidade, type AlteracaoDeUnidade, type NovaUnidade } from 'contratos';
+import { MSG_TRAVADO, oQueMoverAntesDeExtinguir, type EnderecoDaUnidade, type AlteracaoDeUnidade, type NovaUnidade } from 'contratos';
 import { ehAdministrador, GESTAO, recusaDePapel, temPapel, temPapelAcima } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { inicioDoMes } from '../datas.ts';
@@ -179,7 +179,7 @@ export async function extinguirUnidade(c: Consulta, usuarioId: string, hoje: str
     [un.id, ate],
   );
   const { unidades, militares } = rows[0]!;
-  if (unidades || militares) return falha(409, `Antes de extinguir, mova ${unidades} unidades e ${militares} militares lotados.`, { unidades, militares });
+  if (unidades || militares) return falha(409, oQueMoverAntesDeExtinguir(unidades, militares), { unidades, militares });
   await c.query('update unidade set ate = $2 where id = $1', [un.id, ate]);
   return feito(null);
 }

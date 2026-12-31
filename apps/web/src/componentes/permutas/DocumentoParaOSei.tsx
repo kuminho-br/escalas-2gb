@@ -13,7 +13,8 @@ type Estado = 'parado' | 'copiado' | 'falhou';
 /**
  * A janela "Documento para o SEI" (6.327): a prévia do documento da permuta no formato do formulário do SEI, num papel branco (nos dois temas, como a folha), e o botão que copia o texto formatado, para
  * colar no editor do SEI com Ctrl+V. A prévia é o HTML que a API monta (já escapado) e é a única fonte: o site não monta texto nenhum, e o que se copia é o que se vê. Se o navegador não deixa copiar
- * (sem `ClipboardItem`, página sem https ou pedido recusado), a janela diz e deixa a prévia selecionada para o Ctrl+C. Duas permutas que formam as 24 h saem num documento só, e a janela avisa quais são.
+ * (sem `ClipboardItem`, página sem https ou pedido recusado), a janela diz e deixa a prévia selecionada para o Ctrl+C. Duas permutas em turnos seguidos (as 24 h) saem num documento só, e a janela avisa quais
+ * são; ela também diz o número SEI, quando há, e que o documento ainda sai sem o nome e o cargo de quem autoriza, enquanto a permuta não foi autorizada (9.4).
  */
 export function DocumentoParaOSei({ permuta, aoFechar }: { permuta: Permuta; aoFechar: () => void }) {
   const queryClient = useQueryClient();
@@ -61,7 +62,9 @@ export function DocumentoParaOSei({ permuta, aoFechar }: { permuta: Permuta; aoF
       >
         <DialogHeader>
           <DialogTitle>Documento para o SEI</DialogTitle>
-          <DialogDescription>{juntou ? `Um documento só para as permutas ${d.permutas.map((p) => `nº\u00A0${p.numero}`).join(' e ')} (as 24 h).` : `Permuta nº\u00A0${permuta.numero}.`}</DialogDescription>
+          <DialogDescription>{juntou ? `Um documento só para as permutas ${d.permutas.map((p) => `nº\u00A0${p.numero}`).join(' e ')} (turnos seguidos).` : `Permuta nº\u00A0${permuta.numero}.`}</DialogDescription>
+          {d?.numeroSei && <p className="text-sm text-apagado">Número SEI: {d.numeroSei}.</p>}
+          {d && !d.assinado && <p className="text-sm text-apagado">Antes de autorizada, o documento sai sem o nome e o cargo de quem autoriza: complete no SEI.</p>}
         </DialogHeader>
         {erro ? (
           <p role="alert" className="text-sm text-alerta">{mensagemDe(erro)}</p>

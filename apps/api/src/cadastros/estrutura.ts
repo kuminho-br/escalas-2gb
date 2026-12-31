@@ -26,7 +26,7 @@ const msgComHistorico = (itens: string[]) => `Esta unidade tem histórico (${ite
 
 
 /** O que está ligado a cada unidade, em palavras: o texto no singular e no plural, por tabela do banco que aponta para `unidade`. */
-const ROTULOS: Record<string, [string, string]> = {
+export const ROTULOS: Record<string, [string, string]> = {
   rastreio: ['militar que já foi lotado', 'militares que já foram lotados'],
   guarnicao_ese: ['bloco do ESE de uma guarnição', 'blocos do ESE de guarnições'],
   ocorrencia: ['ocorrência', 'ocorrências'],
@@ -57,6 +57,38 @@ const ROTULOS: Record<string, [string, string]> = {
   marca_de_blocos: ['marca de escala nos blocos do voluntariado', 'marcas de escala nos blocos do voluntariado'],
   escala_desligada: ['escala desligada na unidade', 'escalas desligadas na unidade'],
   equipe_desligada: ['equipe desligada na unidade', 'equipes desligadas na unidade'],
+  servico_do_papel: ['serviço do rodízio, do Administrativo ou do Operacional', 'serviços do rodízio, do Administrativo e do Operacional'],
+  acervo_pasta: ['pasta do Acervo', 'pastas do Acervo'],
+  acervo_material: ['material do Acervo', 'materiais do Acervo'],
+  acervo_espalhado: ['material do Acervo espalhado para as unidades', 'materiais do Acervo espalhados para as unidades'],
+  acervo_nome_adaptado: ['pasta do Acervo com nome adaptado', 'pastas do Acervo com nome adaptado'],
+  acervo_trava: ['trava de pasta do Acervo', 'travas de pastas do Acervo'],
+  adaptacao_guardada: ['adaptação guardada de uma mudança de cima', 'adaptações guardadas de mudanças de cima'],
+  aviso_de_mudanca: ['aviso de mudança vinda de cima', 'avisos de mudanças vindas de cima'],
+  mudanca_de_cima: ['mudança feita pela unidade de cima', 'mudanças feitas pela unidade de cima'],
+  ajuda_texto: ['texto de ajuda das telas', 'textos de ajuda das telas'],
+  alocacao: ['serviço escalado', 'serviços escalados'],
+  ancora_do_ciclo: ['marca do ciclo do Pronto', 'marcas do ciclo do Pronto'],
+  arquivo: ['arquivo guardado', 'arquivos guardados'],
+  aviso: ['aviso', 'avisos'],
+  competencia: ['competência', 'competências'],
+  dia_vermelho: ['dia vermelho', 'dias vermelhos'],
+  enquete: ['enquete', 'enquetes'],
+  escala_estado: ['estado de escala num mês', 'estados de escalas nos meses'],
+  escala_remessa: ['remessa de escala', 'remessas de escalas'],
+  ese_exportacao: ['exportação para o ESE', 'exportações para o ESE'],
+  funcao_padrao: ['função padrão de militar na escala', 'funções padrão de militares na escala'],
+  funcao_padrao_mes: ['mês com funções padrão salvas', 'meses com funções padrão salvas'],
+  instrucao: ['instrução', 'instruções'],
+  instrucao_aplicacao: ['registro do adjunto numa instrução', 'registros do adjunto em instruções'],
+  link_da_unidade: ['link útil da unidade', 'links úteis da unidade'],
+  nota_lembrete: ['lembrete de nota', 'lembretes de notas'],
+  permuta: ['permuta', 'permutas'],
+  quiz_baralho: ['baralho do Quiz', 'baralhos do Quiz'],
+  quiz_sessao: ['sessão do Quiz', 'sessões do Quiz'],
+  registro_de_alteracao: ['registro de alteração de escala', 'registros de alterações de escala'],
+  remocao: ['militar tirado de um serviço', 'militares tirados de serviços'],
+  trava: ['trava de assunto', 'travas de assuntos'],
 };
 const rotulo = (tabela: string, n: number) => {
   const [um, varios] = ROTULOS[tabela] ?? [`registro em ${tabela}`, `registros em ${tabela}`];
@@ -66,7 +98,7 @@ const rotulo = (tabela: string, n: number) => {
 // uma entrada por schema (o real e o espelho do Laboratório): a leitura do catálogo é do caminho da sessão, e cada schema tem as suas tabelas
 const tabelasLigadas = new Map<string, Promise<{ tabela: string; coluna: string }[]>>();
 /** Toda tabela que aponta para `unidade` (menos a própria árvore), lida do catálogo do banco: uma tabela nova entra na conta sem mudar o código. */
-async function tabelasQueApontamParaUnidade(c: Consulta) {
+export async function tabelasQueApontamParaUnidade(c: Consulta) {
   const schema = (await c.query<{ s: string }>('select current_schema() as s')).rows[0]!.s;
   let lidas = tabelasLigadas.get(schema);
   if (!lidas) {

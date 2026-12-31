@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { HerancaDaUnidade, NoDaArvore, PessoaNoEfeito, TipoDeUnidadeComUso } from 'contratos';
+import { oQueMoverAntesDeExtinguir, type HerancaDaUnidade, type NoDaArvore, type PessoaNoEfeito, type TipoDeUnidadeComUso } from 'contratos';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { alterarUnidade, consultaEfeitoDeMover, criarUnidade, excluirUnidade, extinguirUnidade } from '@/api/estrutura';
 import { camposDe, ErroApi, mensagemDe } from '@/api/cliente';
@@ -41,15 +41,22 @@ function useErros() {
 
 const Erro = ({ texto }: { texto: string | null }) => (texto ? <p role="alert" className="text-sm text-alerta">{texto}</p> : null);
 
+/**
+ * A janela das ações da Árvore (9.4): tem altura máxima e rola por dentro. O título fica no alto, fora da rolagem; o miolo (o formulário) rola, e os botões (o `DialogFooter` de dentro dele) ficam colados no
+ * fim da área visível, para o "Mover" e o "Extinguir" nunca saírem da tela, nem no notebook de 1366 × 768 com o quadro "O que muda ao mover" grande.
+ */
 function Janela({ titulo, descricao, aoFechar, children }: { titulo: string; descricao?: ReactNode; aoFechar: () => void; children: ReactNode }) {
   return (
     <Dialog open onOpenChange={(aberto) => { if (!aberto) aoFechar(); }}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
         <DialogHeader>
           <DialogTitle>{titulo}</DialogTitle>
           {descricao ? <DialogDescription>{descricao}</DialogDescription> : <DialogDescription className="sr-only">{titulo}</DialogDescription>}
         </DialogHeader>
-        {children}
+        {/* a folga de 4 px de cada lado deixa o anel de foco dos campos aparecer inteiro dentro da rolagem */}
+        <div data-slot="janela-da-arvore-miolo" className="-mx-1 min-h-0 overflow-y-auto px-1 [&_[data-slot=dialog-footer]]:sticky [&_[data-slot=dialog-footer]]:bottom-0 [&_[data-slot=dialog-footer]]:bg-superficie [&_[data-slot=dialog-footer]]:pt-2">
+          {children}
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -266,7 +273,7 @@ export function ExtinguirUnidade({ no, aoFechar }: Comum) {
     <Janela titulo={`Extinguir ${no.sigla}?`} descricao="A unidade deixa de valer depois do último dia escolhido e some das escolhas. O histórico dela continua." aoFechar={aoFechar}>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); void salvar(); }} className="grid gap-3">
         {no.ligados.historico.length > 0 && <p className="text-sm text-apagado">Ligado a esta unidade: {oQueEstaLigado(no)}. Por isso ela se extingue, e não se exclui.</p>}
-        {preso && <p className="text-sm">{`Antes de extinguir, mova ${no.ligados.unidades} unidades e ${no.ligados.militaresHoje} militares lotados.`}</p>}
+        {preso && <p className="text-sm">{oQueMoverAntesDeExtinguir(no.ligados.unidades, no.ligados.militaresHoje)}</p>}
         <Campo id="ex-ate" rotulo="Último dia da unidade"><Input id="ex-ate" type="date" value={ate} onChange={(e) => setAte(e.target.value)} required /></Campo>
         <Erro texto={erro} />
         <DialogFooter>

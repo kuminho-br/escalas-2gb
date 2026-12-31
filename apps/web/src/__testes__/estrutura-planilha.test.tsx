@@ -31,7 +31,7 @@ const COM_ERRO: PreviaDaEstrutura = {
   linhas: [
     PREVIA.linhas[0]!,
     { linha: 5, sigla: 'TIP1', caminhoMinimo: 'TIP1 / DA', acoes: [], mudancas: [], efeito: null, avisos: [], erro: 'O tipo "Tipo inventado" não existe. Use um destes: Grupamento, Divisão, Seção.' },
-    { linha: 6, sigla: 'DA', caminhoMinimo: 'DA', acoes: ['extinguir'], mudancas: ['Extinta no dia 31/12/2027'], efeito: null, avisos: ['Antes de extinguir, mova 1 unidades e 0 militares lotados.'], erro: 'Antes de extinguir, mova 1 unidades e 0 militares lotados.' },
+    { linha: 6, sigla: 'DA', caminhoMinimo: 'DA', acoes: ['extinguir'], mudancas: ['Extinta no dia 31/12/2027'], efeito: null, avisos: ['Antes de extinguir, mova a unidade.'], erro: 'Antes de extinguir, mova a unidade.' },
   ],
   resumo: { novas: 1, iguais: 0, mudadas: 0, movidas: 0, extintas: 0, comErro: 2 },
   podeGravar: false,
@@ -129,7 +129,7 @@ describe('carregar a planilha da Estrutura (6.124)', () => {
     const j = within(await janela());
     expect(j.getByText('2 com erro')).toBeInTheDocument();
     const erros = j.getAllByRole('alert').map((a) => a.textContent);
-    expect(erros).toEqual(expect.arrayContaining(['O tipo "Tipo inventado" não existe. Use um destes: Grupamento, Divisão, Seção.', 'Antes de extinguir, mova 1 unidades e 0 militares lotados.']));
+    expect(erros).toEqual(expect.arrayContaining(['O tipo "Tipo inventado" não existe. Use um destes: Grupamento, Divisão, Seção.', 'Antes de extinguir, mova a unidade.']));
     const tip = j.getByRole('listitem', { name: /TIP1/ });
     expect(within(tip).getByText('Linha 5')).toBeInTheDocument();
     expect(j.getByRole('button', { name: 'Gravar planilha' })).toBeDisabled();
@@ -144,7 +144,7 @@ describe('carregar a planilha da Estrutura (6.124)', () => {
     await escolher();
     const da = within(await janela()).getByRole('listitem', { name: /DA/ });
     expect(within(da).getByText('Extingue')).toBeInTheDocument();
-    expect(within(da).getByRole('alert')).toHaveTextContent('Antes de extinguir, mova 1 unidades e 0 militares lotados.');
+    expect(within(da).getByRole('alert')).toHaveTextContent('Antes de extinguir, mova a unidade.');
   });
 
   it('o erro do arquivo (sem a aba ou a coluna) aparece na tela, sem abrir a prévia', async () => {

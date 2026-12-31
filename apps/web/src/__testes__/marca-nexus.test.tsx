@@ -98,6 +98,29 @@ describe('a aba do navegador e o ícone do celular (decisão 8)', () => {
     expect(icone).not.toContain('data-riscos');
   });
 
+  // 9.4: em navegador de tema escuro o ícone claro quase some; o SVG troca as cores como o tema escuro do sistema (`--color-marca-escuro-*`)
+  it('o ícone da aba troca as cores no tema escuro do navegador (cabo laranja, mosquetão e trava cinza-claro), e no claro fica como era', () => {
+    const icone = readFileSync(join(raiz, 'public', 'icone.svg'), 'utf8');
+    const inicio = icone.indexOf('@media (prefers-color-scheme: dark)');
+    expect(inicio, 'o @media do tema escuro').toBeGreaterThan(0);
+    const escuro = icone.slice(inicio, icone.indexOf('</style>'));
+    const claro = icone.slice(0, inicio);
+    expect(escuro).toContain(token('marca-escuro-cabo')!);
+    expect(escuro).toContain(token('marca-escuro-corpo')!);
+    // as cores do claro valem fora do @media; o desenho não leva mais cor literal em atributo (a regra de CSS não ganharia dela)
+    expect(claro).toContain(token('marca-cabo-claro')!);
+    expect(claro).toContain(token('marca-corpo-claro')!);
+    expect(icone).not.toMatch(/\s(stroke|fill)="#(8E1B1B|1C2430)"/);
+    expect(icone).toMatch(/class="cabo"/);
+    expect(icone).toMatch(/class="corpo"/);
+    expect(icone).toMatch(/class="trava"/);
+  });
+
+  it('a coluna da tela de entrar é de campos claros (color-scheme: light): o preenchimento automático de um navegador escuro não pinta o campo de escuro', () => {
+    const regra = /\.cenario-login__formulario\s*{([^}]*)}/.exec(estilo);
+    expect(regra![1]).toMatch(/color-scheme:\s*light/);
+  });
+
   it('o ícone do celular é a marca branca sobre o vinho #8E1B1B', () => {
     expect(html).toMatch(/<link rel="apple-touch-icon" href="\/icone-do-celular\.png"/);
     const celular = readFileSync(join(raiz, 'public', 'icone-do-celular.svg'), 'utf8');

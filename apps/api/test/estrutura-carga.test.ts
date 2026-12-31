@@ -230,8 +230,8 @@ describe('extinguir pela planilha (Review Focus 5)', () => {
     const linhas = poe(await baixada(), 'DX5', { ATÉ: '31/12/2027' });
     const p = await lerPrevia(await previa(linhas));
     const l = p.linhas.find((x) => x.sigla === 'DX5')!;
-    expect(l.erro).toBe('Antes de extinguir, mova 1 unidades e 0 militares lotados.');
-    expect(l.avisos).toEqual(['Antes de extinguir, mova 1 unidades e 0 militares lotados.']);
+    expect(l.erro).toBe('Antes de extinguir, mova a unidade.');
+    expect(l.avisos).toEqual(['Antes de extinguir, mova a unidade.']);
     expect(p.podeGravar).toBe(false);
     expect((await gravar(linhas)).status).toBe(409);
     expect((await api.banco.query<{ ate: string | null }>('select ate::text as ate from unidade where id = $1', [mae])).rows[0]!.ate).toBeNull();

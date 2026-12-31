@@ -48,6 +48,15 @@ describe('o cabeçalho', () => {
     expect(brasao.compareDocumentPosition(caminho) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('o fio entre o Nexus e o brasão aparece também no celular (9.4)', async () => {
+    simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
+    abrir('/');
+    const topo = await screen.findByRole('banner');
+    const fio = topo.querySelector('span.w-px');
+    expect(fio).not.toBeNull();
+    expect(fio!.className).not.toContain('max-md:hidden');
+  });
+
   it('o fio vinho no alto', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
     abrir('/');

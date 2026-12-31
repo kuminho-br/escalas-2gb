@@ -487,6 +487,8 @@
   --color-encaixe: #B9C0C9;
   --color-linha: color-mix(in srgb, white 30%, transparent);
   --color-ring: white;
+  /* campos claros nos dois temas: o preenchimento automático de um navegador escuro não pinta o campo de escuro */
+  color-scheme: light;
   position: relative;
   z-index: 10;
   display: grid;

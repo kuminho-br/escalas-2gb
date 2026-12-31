@@ -83,7 +83,7 @@ describe('só quem decide vê os botões da permuta (6.325.1)', () => {
     for (const nome of SEM_BOTOES) expect(painel.queryByRole('button', { name: nome })).toBeNull();
     expect(painel.queryByLabelText('Número SEI do documento')).toBeNull();
     expect(painel.queryByRole('button', { name: 'Salvar o número' })).toBeNull();
-    expect(painel.getByText('É do 2º GB: só a gestão dele autoriza ou desfaz.')).toBeInTheDocument();
+    expect(painel.getByText('É do 2º GB: só a gestão dessa unidade autoriza ou desfaz.')).toBeInTheDocument();
     expect(painel.queryByText('Quem autoriza ou desfaz é o gestor da unidade.')).toBeNull();
   });
 
@@ -91,7 +91,7 @@ describe('só quem decide vê os botões da permuta (6.325.1)', () => {
     entrar(GESTOR_DA_SECAO, [{ ...ENTRE_AUTORIZADA, podeDecidir: false, podeEscalar: false }]);
     const painel = await abrirPainel('12/2026', 'BRAGA', 5);
     for (const nome of SEM_BOTOES) expect(painel.queryByRole('button', { name: nome })).toBeNull();
-    expect(painel.getByText('É do 2º GB: só a gestão dele autoriza ou desfaz.')).toBeInTheDocument();
+    expect(painel.getByText('É do 2º GB: só a gestão dessa unidade autoriza ou desfaz.')).toBeInTheDocument();
   });
 
   it('a pendente da própria seção, com o gestor dela: os botões e a conta de sempre (a frase de outra unidade não aparece)', async () => {
