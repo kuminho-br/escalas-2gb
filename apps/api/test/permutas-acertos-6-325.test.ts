@@ -44,7 +44,7 @@ const mudar = async (unidade: string, chave: string, valor: 'true' | 'false') =>
   expect((await api.pedir('admin', 'POST', `/api/unidades/${unidade}/parametros`, { chave, valor, vigencia: '2026-12' })).status).toBe(201);
 };
 const ligar = (unidade: string, chave: string) => mudar(unidade, chave, 'true');
-const comAcumulo = (alocacaoId: string) => api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [alocacaoId, guarnicao, funcao]);
+const comAcumulo = (alocacaoId: string) => api.banco.query('insert into alocacao_acumulo (alocacao_id, modelo_id, funcao_id) values ($1, $2, $3)', [alocacaoId, guarnicao, funcao]);
 
 beforeAll(async () => {
   api = await montarApi();
@@ -52,7 +52,7 @@ beforeAll(async () => {
   servico.id = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Pronto', tipo: 'ordinario', cor: '#2F8F5B' });
   servico.a = await inserir(api.banco, 'turno', { servico_id: servico.id, letra: 'A', inicio: '08:00', fim: '20:00' });
   servico.b = await inserir(api.banco, 'turno', { servico_id: servico.id, letra: 'B', inicio: '20:00', fim: '08:00' });
-  guarnicao = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.secao, nome: 'ABT' });
+  guarnicao = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: api.ids.secao, nome: 'ABT' });
   funcao = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Auxiliar' });
   await montarSecao('secao', api.ids.secao);
   await montarSecao('outra', outra);

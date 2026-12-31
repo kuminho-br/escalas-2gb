@@ -16,13 +16,13 @@ afterAll(async () => {
   await api.fechar();
 });
 
-type Cadastro = 'servico' | 'escala' | 'guarnicao' | 'funcao' | 'equipe';
-const NOME_DO_CADASTRO: Record<Cadastro, string> = { servico: 'serviço', escala: 'escala', guarnicao: 'guarnição', funcao: 'função', equipe: 'equipe' };
+type Cadastro = 'servico' | 'escala' | 'modelo_guarnicao' | 'funcao' | 'equipe';
+const NOME_DO_CADASTRO: Record<Cadastro, string> = { servico: 'serviço', escala: 'escala', modelo_guarnicao: 'guarnição', funcao: 'função', equipe: 'equipe' };
 const semear = (cadastro: Cadastro, unidade: string, nome: string, extra: Record<string, unknown> = {}) => {
   const base: Record<Cadastro, Record<string, unknown>> = {
     servico: { tipo: 'ordinario', cor: '#2F8F5B' },
     escala: { titulo: 'X', militares_doc: 'todos', dias_doc: 'todos' },
-    guarnicao: {},
+    modelo_guarnicao: {},
     funcao: {},
     equipe: { tipo: 'adm' },
   };
@@ -94,7 +94,7 @@ describe('mover confere o nome na nova linha (6.306.2)', () => {
     expect(corpo.nomesRepetidos!.map((x) => [x.cadastro, x.nome])).toEqual([
       ['servico', 'Cinco servico'],
       ['escala', 'Cinco escala'],
-      ['guarnicao', 'Cinco guarnicao'],
+      ['modelo_guarnicao', 'Cinco modelo_guarnicao'],
       ['funcao', 'Cinco funcao'],
       ['equipe', 'Cinco equipe'],
     ]);
@@ -111,7 +111,7 @@ describe('mover confere o nome na nova linha (6.306.2)', () => {
   it('moverComMuitosItens: uma subárvore com 300 itens e um destino com 300 itens, sem repetidos, confere e move em menos de 2 s', async () => {
     const t = await ramo();
     for (const [unidade, prefixo] of [[t.m, 'Da movida'], [t.a, 'Do destino']] as const) {
-      await api.banco.query("insert into guarnicao (unidade_id, nome) select $1, $2 || ' ' || g from generate_series(1, 300) g", [unidade, prefixo]);
+      await api.banco.query("insert into modelo_guarnicao (unidade_id, nome) select $1, $2 || ' ' || g from generate_series(1, 300) g", [unidade, prefixo]);
     }
     const inicio = performance.now();
     const r = await mover(t.m, t.a);
@@ -129,11 +129,11 @@ describe('mover confere o nome na nova linha (6.306.2)', () => {
 
   it('moverConfereCaixaEEspaco: "pe seguro " contra "PE Seguro" também é recusado', async () => {
     const t = await ramo();
-    await semear('guarnicao', t.a, 'PE Seguro');
-    await semear('guarnicao', t.m, '  pe seguro ');
+    await semear('modelo_guarnicao', t.a, 'PE Seguro');
+    await semear('modelo_guarnicao', t.m, '  pe seguro ');
     const corpo = await recusa(await mover(t.m, t.a));
     expect(corpo.nomesRepetidos).toHaveLength(1);
-    expect(corpo.nomesRepetidos![0]).toMatchObject({ cadastro: 'guarnicao', nome: '  pe seguro ' });
+    expect(corpo.nomesRepetidos![0]).toMatchObject({ cadastro: 'modelo_guarnicao', nome: '  pe seguro ' });
   });
 
   it('desativadoConta: o item do destino está desativado e a recusa sai mesmo assim', async () => {

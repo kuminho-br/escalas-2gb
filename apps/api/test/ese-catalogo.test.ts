@@ -4,7 +4,7 @@ import type { BlocosDoEse, FichaGuarnicao, ItemDoEse, Servico } from 'contratos'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASTA_MIGRACOES } from '../src/banco/migrar.ts';
 import { hojeRecife } from '../src/datas.ts';
-import { inserir } from './banco-teste.ts';
+import { bancoDeTesteAte, inserir } from './banco-teste.ts';
 import { divisoesDoGb, montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // 6.264.1: o catálogo do ESE e as equivalências nos cadastros. Cenário fictício (D7): CBMPE › 2º GB (grupamento) › 1ª SB (seção) e 2ª SB (outra seção); nenhum dado pessoal.
@@ -45,12 +45,12 @@ async function criarGuarnicao(nome: string, unidade = secao()): Promise<FichaGua
 }
 const ficha = async (id: string): Promise<FichaGuarnicao> => (await api.pedir('escalante', 'GET', `/api/guarnicoes/${id}`)).json();
 // 6.268.1: as marcas do ESE da guarnição são do bloco de cada unidade; aqui, o bloco normal da 1ª SB (quem marca nos testes é o escalante dela)
-const lancar = (guarnicaoId: string, itemId: string | null, quem: 'admin' | 'escalante' | 'semPapel' | 'gestorGb' = 'escalante') => marcar(quem, `/api/guarnicoes/${guarnicaoId}/ese/normal?unidade=${api.ids.secao}`, { lancamentoId: itemId });
-const funcoesDe = (guarnicaoId: string, itens: { funcaoId: string; eseFuncaoId: string | null }[]) =>
-  marcar('escalante', `/api/guarnicoes/${guarnicaoId}/ese/normal/funcoes?unidade=${api.ids.secao}`, { itens: itens.map((i) => ({ acumuladas: [], ...i })) });
-const lido = async (guarnicaoId: string): Promise<BlocosDoEse> => (await api.pedir('escalante', 'GET', `/api/guarnicoes/${guarnicaoId}/ese?unidade=${api.ids.secao}`)).json();
-const marcasNoBanco = async (guarnicaoId: string) =>
-  (await api.banco.query<{ funcao_id: string; ese_funcao_id: string }>("select f.funcao_id, f.ese_funcao_id from guarnicao_ese_funcao f join guarnicao_ese b on b.id = f.guarnicao_ese_id where b.guarnicao_id = $1 and f.acumuladas = '{}'", [guarnicaoId])).rows;
+const lancar = (modeloId: string, itemId: string | null, quem: 'admin' | 'escalante' | 'semPapel' | 'gestorGb' = 'escalante') => marcar(quem, `/api/guarnicoes/${modeloId}/ese/normal?unidade=${api.ids.secao}`, { lancamentoId: itemId });
+const funcoesDe = (modeloId: string, itens: { funcaoId: string; eseFuncaoId: string | null }[]) =>
+  marcar('escalante', `/api/guarnicoes/${modeloId}/ese/normal/funcoes?unidade=${api.ids.secao}`, { itens: itens.map((i) => ({ acumuladas: [], ...i })) });
+const lido = async (modeloId: string): Promise<BlocosDoEse> => (await api.pedir('escalante', 'GET', `/api/guarnicoes/${modeloId}/ese?unidade=${api.ids.secao}`)).json();
+const marcasNoBanco = async (modeloId: string) =>
+  (await api.banco.query<{ funcao_id: string; ese_funcao_id: string }>("select f.funcao_id, f.ese_funcao_id from modelo_guarnicao_ese_funcao f join modelo_guarnicao_ese b on b.id = f.modelo_ese_id where b.modelo_id = $1 and f.acumuladas = '{}'", [modeloId])).rows;
 
 beforeAll(async () => {
   api = await montarApi();
@@ -100,15 +100,22 @@ describe('a carga inicial do catálogo', () => {
   });
 
   it('a migração roda duas vezes sem erro e sem repetir linha; nenhum cadastro vem marcado', async () => {
-    const antes = (await itens()).length;
-    await api.banco.exec(readFileSync(join(PASTA_MIGRACOES, '0117_catalogo_do_ese.sql'), 'utf8'));
-    expect((await itens()).length).toBe(antes);
-    const { rows } = await api.banco.query<{ n: number }>(
-      `select ((select count(*) from unidade where ese_ome_id is not null or ese_ponto_base_id is not null)
-             + (select count(*) from guarnicao where ese_lancamento_id is not null) + (select count(*) from servico where ese_categoria_id is not null)
-             + (select count(*) from turno where ese_turno_id is not null) + (select count(*) from guarnicao_funcao_ese) + (select count(*) from guarnicao_ese))::int as n`,
-    );
-    expect(rows[0]!.n).toBe(0);
+    // 9.1.1: a 0117 fala das tabelas `guarnicao*`, que a 0137 renomeou: roda de novo no banco de antes dela
+    const antes0137 = await bancoDeTesteAte('0137');
+    try {
+      const contar = async () => Number((await antes0137.query<{ n: string }>('select count(*) as n from ese_item')).rows[0]!.n);
+      const antes = await contar();
+      await antes0137.exec(readFileSync(join(PASTA_MIGRACOES, '0117_catalogo_do_ese.sql'), 'utf8'));
+      expect(await contar()).toBe(antes);
+      const { rows } = await antes0137.query<{ n: number }>(
+        `select ((select count(*) from unidade where ese_ome_id is not null or ese_ponto_base_id is not null)
+               + (select count(*) from guarnicao where ese_lancamento_id is not null) + (select count(*) from servico where ese_categoria_id is not null)
+               + (select count(*) from turno where ese_turno_id is not null) + (select count(*) from guarnicao_funcao_ese) + (select count(*) from guarnicao_ese))::int as n`,
+      );
+      expect(rows[0]!.n).toBe(0);
+    } finally {
+      await antes0137.fechar();
+    }
   });
 });
 
@@ -313,7 +320,7 @@ describe('o grupo e o lançamento da guarnição', () => {
   it('o escalante de outra seção recebe 403 no PUT da guarnição alheia, igual ao PATCH', async () => {
     const alheia = await criarGuarnicao('Guarnição alheia');
     // a guarnição passa a ser da 2ª SB: o escalante da 1ª SB não alcança
-    await api.banco.query('update guarnicao set unidade_id = $2 where id = $1', [alheia.id, outraSecao]);
+    await api.banco.query('update modelo_guarnicao set unidade_id = $2 where id = $1', [alheia.id, outraSecao]);
     const lanc = await lancamento('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO');
     expect((await api.pedir('escalante', 'PATCH', `/api/guarnicoes/${alheia.id}`, { nome: 'Outro nome' })).status).toBe(403);
     expect((await marcar('escalante', `/api/guarnicoes/${alheia.id}/ese/normal`, { lancamentoId: lanc.id })).status).toBe(403);
@@ -402,11 +409,11 @@ describe('a função do ESE em cada função da guarnição', () => {
     const ut = await lancamento('INCÊNDIO', 'UNIDADE TÁTICA DE INCÊNDIO');
     await lancar(g.id, ut.id);
     const doAph = await funcaoDoEse('ATENDIMENTO PRÉ-HOSPITALAR', 'UNIDADE TÁTICA DE ATENDIMENTO PRÉ-HOSPITALAR', 'SOCORRISTA');
-    const bloco = (await api.banco.query<{ id: string }>('select id from guarnicao_ese where guarnicao_id = $1', [g.id])).rows[0]!.id;
-    await expect(api.banco.query('insert into guarnicao_ese_funcao (guarnicao_ese_id, funcao_id, ese_funcao_id) values ($1, $2, $3)', [bloco, funcaoMotorista, doAph.id])).rejects.toThrow(/não pertence ao lançamento/);
+    const bloco = (await api.banco.query<{ id: string }>('select id from modelo_guarnicao_ese where modelo_id = $1', [g.id])).rows[0]!.id;
+    await expect(api.banco.query('insert into modelo_guarnicao_ese_funcao (modelo_ese_id, funcao_id, ese_funcao_id) values ($1, $2, $3)', [bloco, funcaoMotorista, doAph.id])).rejects.toThrow(/não pertence ao lançamento/);
     const categoria = await item('categoria', 'PRONTO');
-    await expect(api.banco.query('insert into guarnicao_ese_funcao (guarnicao_ese_id, funcao_id, ese_funcao_id) values ($1, $2, $3)', [bloco, funcaoMotorista, categoria.id])).rejects.toThrow(/não é do tipo certo/);
-    await expect(api.banco.query('update guarnicao_ese set lancamento_id = $2 where id = $1', [bloco, categoria.id])).rejects.toThrow(/não é do tipo certo/);
+    await expect(api.banco.query('insert into modelo_guarnicao_ese_funcao (modelo_ese_id, funcao_id, ese_funcao_id) values ($1, $2, $3)', [bloco, funcaoMotorista, categoria.id])).rejects.toThrow(/não é do tipo certo/);
+    await expect(api.banco.query('update modelo_guarnicao_ese set lancamento_id = $2 where id = $1', [bloco, categoria.id])).rejects.toThrow(/não é do tipo certo/);
     await expect(api.banco.query('update servico set ese_categoria_id = $1', [ut.id])).rejects.toThrow(/não é do tipo certo/);
     await expect(api.banco.query('update turno set ese_turno_id = $1', [categoria.id])).rejects.toThrow(/não é do tipo certo/);
   });
@@ -503,6 +510,6 @@ describe('a revisão: marcas órfãs e adaptação', () => {
     // desfazer a adaptação que ainda não valeu apaga a cópia e as marcas dela, sem esbarrar na chave estrangeira
     const d = await api.pedir('admin', 'POST', `/api/guarnicoes/${gCopia}/desfazer-adaptacao`, { desde: prox });
     expect(d.status).toBe(200);
-    expect((await api.banco.query('select 1 from guarnicao_ese where guarnicao_id = $1', [gCopia])).rows).toHaveLength(0);
+    expect((await api.banco.query('select 1 from modelo_guarnicao_ese where modelo_id = $1', [gCopia])).rows).toHaveLength(0);
   });
 });

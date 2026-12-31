@@ -32,7 +32,7 @@ import { sequenciaDePreenchimento } from './ordem.ts';
 import { nomeDaVaga } from './vagas.ts';
 
 type TurnoDaEscala = { id: string; servicoId: string; servico: string; cor: string; letra: 'A' | 'B' | 'C'; inicio: string; fim: string };
-type AlocacaoDoMes = OcupanteDaVaga & { data: string; turnoId: string; guarnicaoId: string | null; funcaoId: string | null };
+type AlocacaoDoMes = OcupanteDaVaga & { data: string; turnoId: string; modeloId: string | null; funcaoId: string | null };
 type RemocaoDoMes = { remocaoId: string; militarId: string; nomeGuerra: string; servico: string; data: string; turnoId: string };
 
 export const chaveDaFaixa = (inicio: string, fim: string) => `${inicio}|${fim}`;
@@ -48,7 +48,7 @@ function frasesDoQueFalta(funcoes: FuncaoNoCard[]): string[] {
 }
 
 /** Uma guarnição vinculada a uma faixa da escala no mês, com a versão do mês (a composição na ordem gravada). */
-export type ModeloNaFaixa = { guarnicaoId: string; nome: string; viatura: string | null; prioridade: number | null; composicao: { funcaoId: string; funcao: string; minimo: number; maximo: number | null; cnhExigida: string | null }[] };
+export type ModeloNaFaixa = { modeloId: string; nome: string; viatura: string | null; prioridade: number | null; composicao: { funcaoId: string; funcao: string; minimo: number; maximo: number | null; cnhExigida: string | null }[] };
 
 /**
  * As guarnições de cada faixa da escala no mês, pela chave "início|fim" (`chaveDaFaixa`): as do vínculo vigente cuja versão no mês está ativa, na ordem dos cards da Escala do mês.
@@ -57,22 +57,22 @@ export type ModeloNaFaixa = { guarnicaoId: string; nome: string; viatura: string
 export async function guarnicoesPorFaixa(c: Consulta, escalaId: string, mes: string, unidadeId: string, memo: MemoDoPedido = novoMemoDoPedido()): Promise<Map<string, ModeloNaFaixa[]>> {
   // vínculo vigente no mês (a maior vigência até ele) e a versão de cada guarnição no mês; o vínculo já traz as versões (6.213: uma leitura só, que a ordem de escalação, logo abaixo, reaproveita)
   const vinculo = (await vinculosDaEscala(c, escalaId, { unidadeId, mes }, memo)).find((v) => v.vigencia <= mes);
-  const versoes = await versoesDasGuarnicoes(c, [...new Set((vinculo?.itens ?? []).map((i) => i.guarnicaoId))], memo);
+  const versoes = await versoesDasGuarnicoes(c, [...new Set((vinculo?.itens ?? []).map((i) => i.modeloId))], memo);
   const modeloPorFaixa = new Map<string, ModeloNaFaixa[]>();
   for (const it of vinculo?.itens ?? []) {
-    const v = versaoNoMes(versoes.get(it.guarnicaoId) ?? [], mes);
+    const v = versaoNoMes(versoes.get(it.modeloId) ?? [], mes);
     if (!v?.ativa) continue;
     const k = chaveDaFaixa(it.inicio, it.fim);
-    modeloPorFaixa.set(k, [...(modeloPorFaixa.get(k) ?? []), { guarnicaoId: it.guarnicaoId, nome: it.guarnicao, viatura: v.viatura, prioridade: v.prioridade, composicao: v.composicao }]);
+    modeloPorFaixa.set(k, [...(modeloPorFaixa.get(k) ?? []), { modeloId: it.modeloId, nome: it.guarnicao, viatura: v.viatura, prioridade: v.prioridade, composicao: v.composicao }]);
   }
   // os cards seguem a ordem de escalação: a guarnição vale pela primeira vez das vagas dela (sem ordem cadastrada: prioridade e nome, como sempre)
   const vezDaGuarnicao = new Map<string, number>();
   sequenciaDePreenchimento((await ordemDoMes(c, escalaId, mes, unidadeId, memo)).vagas).forEach((v, i) => {
-    if (!vezDaGuarnicao.has(v.guarnicaoId)) vezDaGuarnicao.set(v.guarnicaoId, i);
+    if (!vezDaGuarnicao.has(v.modeloId)) vezDaGuarnicao.set(v.modeloId, i);
   });
   const ultima = Number.MAX_SAFE_INTEGER;
   for (const lista of modeloPorFaixa.values()) {
-    lista.sort((a, b) => (vezDaGuarnicao.get(a.guarnicaoId) ?? ultima) - (vezDaGuarnicao.get(b.guarnicaoId) ?? ultima) || a.nome.localeCompare(b.nome, 'pt-BR'));
+    lista.sort((a, b) => (vezDaGuarnicao.get(a.modeloId) ?? ultima) - (vezDaGuarnicao.get(b.modeloId) ?? ultima) || a.nome.localeCompare(b.nome, 'pt-BR'));
   }
   return modeloPorFaixa;
 }
@@ -119,10 +119,10 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   const inicioDoMes = mesParaData(mes);
   const alocacoes = (
     await c.query<{
-      id: string; militar_id: string; data: string; turno_id: string; guarnicao_id: string | null; funcao_id: string | null;
+      id: string; militar_id: string; data: string; turno_id: string; modelo_id: string | null; funcao_id: string | null;
       nome_guerra: string; matricula: string; posto: string; motorista: boolean; cnh: OcupanteDaVaga['cnh'];
     }>(
-      `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id, a.guarnicao_id, a.funcao_id,
+      `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id, a.modelo_id, a.funcao_id,
               m.nome_guerra, m.matricula, p.sigla as posto, m.motorista, m.cnh
          from alocacao a join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
         where a.escala_id = $1 and a.unidade_id = $3 and a.data >= $2::date and a.data < ($2::date + interval '1 month')
@@ -135,7 +135,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
     if (!t) return [];
     return [{
       alocacaoId: a.id, acumuloId: null, acumulaCom: [], militarId: a.militar_id, posto: a.posto, nomeGuerra: a.nome_guerra, matricula: a.matricula, motorista: a.motorista, cnh: a.cnh,
-      servico: { id: t.servicoId, nome: t.servico, cor: t.cor }, letra: t.letra, data: a.data, turnoId: a.turno_id, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id,
+      servico: { id: t.servicoId, nome: t.servico, cor: t.cor }, letra: t.letra, data: a.data, turnoId: a.turno_id, modeloId: a.modelo_id, funcaoId: a.funcao_id,
     }];
   });
   // 6.321: com a opção, a alocação volta ao militar e à vaga de antes da permuta autorizada; ela já está como antes, então não leva a marca da permuta
@@ -145,7 +145,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
     for (const a of alocacoes) {
       const o = antes.get(a.alocacaoId);
       if (!o) continue;
-      Object.assign(a, { militarId: o.militarId, posto: o.posto, nomeGuerra: o.nomeGuerra, matricula: o.matricula, motorista: o.motorista, cnh: o.cnh, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId });
+      Object.assign(a, { militarId: o.militarId, posto: o.posto, nomeGuerra: o.nomeGuerra, matricula: o.matricula, motorista: o.motorista, cnh: o.cnh, modeloId: o.modeloId, funcaoId: o.funcaoId });
       voltaram.add(a.alocacaoId);
     }
   }
@@ -173,39 +173,39 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   // acúmulos: cada um vira mais um ocupante (na vaga acumulada) do mesmo militar e da mesma alocação
   const acumulos = alocacoes.length
     ? (
-        await c.query<{ id: string; alocacao_id: string; guarnicao_id: string; funcao_id: string }>(
-          'select id, alocacao_id, guarnicao_id, funcao_id from alocacao_acumulo where alocacao_id = any($1)',
+        await c.query<{ id: string; alocacao_id: string; modelo_id: string; funcao_id: string }>(
+          'select id, alocacao_id, modelo_id, funcao_id from alocacao_acumulo where alocacao_id = any($1)',
           [alocacoes.map((a) => a.alocacaoId)],
         )
       ).rows
     : [];
-  const modeloDaGuarnicao = new Map([...modeloPorFaixa.values()].flat().map((g) => [g.guarnicaoId, g]));
+  const modeloDaGuarnicao = new Map([...modeloPorFaixa.values()].flat().map((g) => [g.modeloId, g]));
   // posição de uma vaga na faixa: guarnições na ordem dos cards, funções na ordem da composição (só vale o que aparece num card dessa faixa)
-  const posicaoNaFaixa = (k: string, guarnicaoId: string | null, funcaoId: string | null): number | null => {
+  const posicaoNaFaixa = (k: string, modeloId: string | null, funcaoId: string | null): number | null => {
     const modelos = modeloPorFaixa.get(k) ?? [];
-    const gi = modelos.findIndex((g) => g.guarnicaoId === guarnicaoId);
+    const gi = modelos.findIndex((g) => g.modeloId === modeloId);
     const fi = gi < 0 ? -1 : modelos[gi]!.composicao.findIndex((f) => f.funcaoId === funcaoId);
     return gi < 0 || fi < 0 ? null : gi * 1000 + fi;
   };
-  const nomeDaVagaNaFaixa = (k: string, guarnicaoId: string, funcaoId: string): string => {
-    const m = (modeloPorFaixa.get(k) ?? []).find((g) => g.guarnicaoId === guarnicaoId)!;
+  const nomeDaVagaNaFaixa = (k: string, modeloId: string, funcaoId: string): string => {
+    const m = (modeloPorFaixa.get(k) ?? []).find((g) => g.modeloId === modeloId)!;
     return nomeDaVaga(m.nome, m.composicao.find((f) => f.funcaoId === funcaoId)!.funcao, m.composicao.length);
   };
   const ocupantes: AlocacaoDoMes[] = alocacoes.flatMap((a) => {
     const k = faixaDoTurno.get(a.turnoId)!;
     const vagas = [
-      { acumuloId: null as string | null, guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId },
-      ...acumulos.filter((x) => x.alocacao_id === a.alocacaoId).flatMap((x) => (posicaoNaFaixa(k, x.guarnicao_id, x.funcao_id) === null ? [] : [{ acumuloId: x.id, guarnicaoId: x.guarnicao_id as string | null, funcaoId: x.funcao_id as string | null }])),
+      { acumuloId: null as string | null, modeloId: a.modeloId, funcaoId: a.funcaoId },
+      ...acumulos.filter((x) => x.alocacao_id === a.alocacaoId).flatMap((x) => (posicaoNaFaixa(k, x.modelo_id, x.funcao_id) === null ? [] : [{ acumuloId: x.id, modeloId: x.modelo_id as string | null, funcaoId: x.funcao_id as string | null }])),
     ];
     // as vagas do militar na faixa que aparecem num card, na ordem dos cards: "acumula com" lista as outras
     const comCard = vagas.flatMap((v) => {
-      const pos = posicaoNaFaixa(k, v.guarnicaoId, v.funcaoId);
-      return pos === null ? [] : [{ ...v, pos, nome: nomeDaVagaNaFaixa(k, v.guarnicaoId!, v.funcaoId!) }];
+      const pos = posicaoNaFaixa(k, v.modeloId, v.funcaoId);
+      return pos === null ? [] : [{ ...v, pos, nome: nomeDaVagaNaFaixa(k, v.modeloId!, v.funcaoId!) }];
     }).sort((x, y) => x.pos - y.pos);
     return vagas.map((v) => ({
       ...a,
       acumuloId: v.acumuloId,
-      guarnicaoId: v.guarnicaoId,
+      modeloId: v.modeloId,
       funcaoId: v.funcaoId,
       acumulaCom: comCard.filter((o) => o.acumuloId !== v.acumuloId).map((o) => o.nome),
     }));
@@ -277,7 +277,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
       const guarnicoes: CardDaGuarnicao[] = (modeloPorFaixa.get(f.k) ?? []).map((g) => {
         const funcoes: FuncaoNoCard[] = g.composicao.map((fn) => ({
           funcaoId: fn.funcaoId, funcao: fn.funcao, minimo: fn.minimo, maximo: fn.maximo, cnhExigida: fn.cnhExigida as FuncaoNoCard['cnhExigida'],
-          ocupantes: daFaixa.filter((a) => a.guarnicaoId === g.guarnicaoId && a.funcaoId === fn.funcaoId).map(({ data: _d, turnoId: _t, guarnicaoId, funcaoId, ...o }) => (guarnicaoId && funcaoId ? { ...o, posicaoGravada: { guarnicaoId, funcaoId } } : o)),
+          ocupantes: daFaixa.filter((a) => a.modeloId === g.modeloId && a.funcaoId === fn.funcaoId).map(({ data: _d, turnoId: _t, modeloId, funcaoId, ...o }) => (modeloId && funcaoId ? { ...o, posicaoGravada: { modeloId, funcaoId } } : o)),
         }));
         for (const fn of funcoes) {
           obrigatoriasDoDia += fn.minimo;
@@ -286,7 +286,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
           vaziasDoDia += Math.max(0, fn.minimo - fn.ocupantes.length);
         }
         const faltam = frasesDoQueFalta(funcoes);
-        return { guarnicaoId: g.guarnicaoId, nome: g.nome, viatura: g.viatura, prioridade: g.prioridade, funcoes, completa: faltam.length === 0, faltam };
+        return { modeloId: g.modeloId, nome: g.nome, viatura: g.viatura, prioridade: g.prioridade, funcoes, completa: faltam.length === 0, faltam };
       });
       // quem está na faixa sem vaga num card (sem guarnição, ou guarnição que já não aparece aqui) fica em "sem posto"
       const noCard = new Set(guarnicoes.flatMap((g) => g.funcoes.flatMap((fn) => fn.ocupantes.map((o) => `${o.alocacaoId}|${o.acumuloId}`))));
@@ -296,7 +296,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
         noturna: ehNoturna(f.inicio, f.fim),
         turnos: f.ts.map((t) => ({ turnoId: t.id, servicoId: t.servicoId, servico: t.servico, cor: t.cor, letra: t.letra })),
         guarnicoes,
-        semPosto: daFaixa.filter((a) => a.acumuloId === null && !noCard.has(`${a.alocacaoId}|${a.acumuloId}`)).map(({ data: _d, turnoId: _t, guarnicaoId, funcaoId, ...o }) => (guarnicaoId && funcaoId ? { ...o, posicaoGravada: { guarnicaoId, funcaoId } } : o)),
+        semPosto: daFaixa.filter((a) => a.acumuloId === null && !noCard.has(`${a.alocacaoId}|${a.acumuloId}`)).map(({ data: _d, turnoId: _t, modeloId, funcaoId, ...o }) => (modeloId && funcaoId ? { ...o, posicaoGravada: { modeloId, funcaoId } } : o)),
         removidos: remocoes.filter((r) => r.data === data && faixaDoTurno.get(r.turnoId) === f.k).map((r) => ({ remocaoId: r.remocaoId, militarId: r.militarId, nomeGuerra: r.nomeGuerra, servico: r.servico })),
       };
     });

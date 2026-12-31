@@ -16,7 +16,7 @@ const atual = hojeRecife().slice(0, 7);
 const mes = (n: number) => somarMeses(atual, n);
 const FAIXA_A = { inicio: '08:00', fim: '20:00' };
 const secao = () => `/api/unidades/${api.ids.secao}`;
-const vaga = (guarnicaoId: string, funcaoId: string, n = 1) => ({ guarnicaoId, funcaoId, vaga: n });
+const vaga = (modeloId: string, funcaoId: string, n = 1) => ({ modeloId, funcaoId, vaga: n });
 const ler = async (m: string, quem: 'escalante' | 'semPapel' = 'escalante') => api.pedir(quem, 'GET', `/api/escalas/${escalaId}/ordem/${m}`);
 const gravar = (m: string, itens: unknown[], quem: 'escalante' | 'semPapel' = 'escalante') => api.pedir(quem, 'PUT', `/api/escalas/${escalaId}/ordem/${m}`, { itens });
 const posicoes = (o: OrdemDeEscalacao) => o.vagas.map((v) => `${v.guarnicao} ${v.funcao} ${v.vaga}=${v.posicao ?? '-'}`);
@@ -34,7 +34,7 @@ beforeAll(async () => {
   ar = await guarnicao('AR', null, [{ funcaoId: chefe, minimo: 1, maximo: 1, cnhExigida: null }]);
   escalaId = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id;
   await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: [servico.id] });
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${atual}`, { itens: [{ guarnicaoId: abt, ...FAIXA_A }, { guarnicaoId: ar, ...FAIXA_A }] })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${atual}`, { itens: [{ modeloId: abt, ...FAIXA_A }, { modeloId: ar, ...FAIXA_A }] })).status).toBe(200);
 });
 afterAll(async () => {
   await api.fechar();

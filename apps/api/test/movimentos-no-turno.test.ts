@@ -19,21 +19,21 @@ const militar: Record<string, string> = {};
 const dia = (n: number) => `2026-12-${String(n).padStart(2, '0')}`;
 const secao = () => `/api/unidades/${api.ids.secao}`;
 
-type Vaga = { guarnicaoId: string; funcaoId: string } | null;
-const abtMotorista = () => ({ guarnicaoId: abt, funcaoId: motorista });
-const abtCombatente = () => ({ guarnicaoId: abt, funcaoId: combatente });
-const asuCombatente = () => ({ guarnicaoId: asu, funcaoId: combatente });
+type Vaga = { modeloId: string; funcaoId: string } | null;
+const abtMotorista = () => ({ modeloId: abt, funcaoId: motorista });
+const abtCombatente = () => ({ modeloId: abt, funcaoId: combatente });
+const asuCombatente = () => ({ modeloId: asu, funcaoId: combatente });
 
 const alocar = (nome: string, data: string, vaga: Vaga = null, letra: 'a' | 'b' = 'a') =>
   inserir(api.banco, 'alocacao', {
     militar_id: militar[nome], escala_id: escala, servico_id: pronto.id, turno_id: pronto[letra], data,
-    guarnicao_id: vaga?.guarnicaoId ?? null, funcao_id: vaga?.funcaoId ?? null, origem: 'manual',
+    modelo_id: vaga?.modeloId ?? null, funcao_id: vaga?.funcaoId ?? null, origem: 'manual',
   });
 const mov = (alocacaoId: string, de: Vaga, para: Vaga) => ({ alocacaoId, de, para });
 const mover = (movimentos: unknown[], quem: 'escalante' | 'semPapel' = 'escalante', extra: object = {}) => api.pedir(quem, 'POST', '/api/alocacoes/movimentos', { movimentos, ...extra });
 const posicao = async (id: string) => {
-  const l = (await api.banco.query<{ guarnicao_id: string | null; funcao_id: string | null }>('select guarnicao_id, funcao_id from alocacao where id = $1', [id])).rows[0]!;
-  return l.guarnicao_id ? { guarnicaoId: l.guarnicao_id, funcaoId: l.funcao_id } : null;
+  const l = (await api.banco.query<{ modelo_id: string | null; funcao_id: string | null }>('select modelo_id, funcao_id from alocacao where id = $1', [id])).rows[0]!;
+  return l.modelo_id ? { modeloId: l.modelo_id, funcaoId: l.funcao_id } : null;
 };
 
 beforeAll(async () => {
@@ -59,7 +59,7 @@ beforeAll(async () => {
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [pronto.id] })).status).toBe(200);
   const v = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, {
-    itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }, { guarnicaoId: asu, inicio: '08:00', fim: '20:00' }],
+    itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }, { modeloId: abt, inicio: '20:00', fim: '08:00' }, { modeloId: asu, inicio: '08:00', fim: '20:00' }],
   });
   expect(v.status).toBe(200);
   const alfa = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
@@ -175,7 +175,7 @@ describe('mover no turno (6.76)', () => {
 
   it('com acúmulo: 409 "Tire o acúmulo antes de mudar de função."', async () => {
     const id = await alocar('A', dia(11), abtMotorista());
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: id, guarnicao_id: abt, funcao_id: combatente });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: id, modelo_id: abt, funcao_id: combatente });
     const r = await mover([mov(id, abtMotorista(), null)]);
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe('Tire o acúmulo antes de mudar de função.');
@@ -185,7 +185,7 @@ describe('mover no turno (6.76)', () => {
   it('a escala da rodada recusa', async () => {
     const rodada = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Rodada', titulo: 'ESCALA RODADA', militares_doc: 'escalados', dias_doc: 'com_escalados', distribuicao: 'rodada_de_cotas', monta_blocos_voluntariado: false });
     await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [rodada, pronto.id]);
-    const id = await inserir(api.banco, 'alocacao', { militar_id: militar.C, escala_id: rodada, servico_id: pronto.id, turno_id: pronto.a, data: dia(12), guarnicao_id: null, funcao_id: null, origem: 'manual' });
+    const id = await inserir(api.banco, 'alocacao', { militar_id: militar.C, escala_id: rodada, servico_id: pronto.id, turno_id: pronto.a, data: dia(12), modelo_id: null, funcao_id: null, origem: 'manual' });
     const r = await mover([mov(id, null, asuCombatente())]);
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe('Esta escala é uma rodada de cotas: os lançamentos dela são feitos em Oficiais.');
@@ -278,7 +278,7 @@ describe('mover o trecho que emenda dois turnos (6.97)', () => {
   it('se um dos dois mudou no meio, 409 com a frase de sempre e nada gravado', async () => {
     const { a, b } = await emendado('F', 21);
     // alguém moveu o B para o ASU... que só existe das 08h às 20h: muda o A, que é da faixa do ASU
-    await api.banco.query('update alocacao set guarnicao_id = null, funcao_id = null where id = $1', [b]);
+    await api.banco.query('update alocacao set modelo_id = null, funcao_id = null where id = $1', [b]);
     const r = await mover([mov(a, abtCombatente(), null), mov(b, abtCombatente(), null)]);
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe('A escala mudou enquanto você mexia. A tela foi atualizada.');
@@ -287,7 +287,7 @@ describe('mover o trecho que emenda dois turnos (6.97)', () => {
 
   it('com acúmulo em uma das alocações, continua parado: "Tire o acúmulo antes de mudar de função."', async () => {
     const { a, b } = await emendado('G', 22);
-    await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [a, abt, motorista]);
+    await api.banco.query('insert into alocacao_acumulo (alocacao_id, modelo_id, funcao_id) values ($1, $2, $3)', [a, abt, motorista]);
     const r = await mover([mov(a, abtCombatente(), null), mov(b, abtCombatente(), null)]);
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe('Tire o acúmulo antes de mudar de função.');
@@ -297,8 +297,8 @@ describe('mover o trecho que emenda dois turnos (6.97)', () => {
   // 6.99: o que volta é a escala e o mês da alocação de data mais cedo, e não da de menor id
   it('moverNoTurno devolve a escala e o mês da alocação mais cedo', async () => {
     // a de id MENOR é a mais tarde (1º de dezembro); a mais cedo é o turno B de 30 de novembro (o mês de novembro)
-    const tarde = await inserir(api.banco, 'alocacao', { id: '00000000-0000-4000-8000-0000000000a1', militar_id: militar.F, escala_id: escala, servico_id: pronto.id, turno_id: pronto.a, data: '2026-12-01', guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
-    const cedo = await inserir(api.banco, 'alocacao', { id: '00000000-0000-4000-8000-0000000000ff', militar_id: militar.F, escala_id: escala, servico_id: pronto.id, turno_id: pronto.b, data: '2026-11-30', guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
+    const tarde = await inserir(api.banco, 'alocacao', { id: '00000000-0000-4000-8000-0000000000a1', militar_id: militar.F, escala_id: escala, servico_id: pronto.id, turno_id: pronto.a, data: '2026-12-01', modelo_id: abt, funcao_id: combatente, origem: 'manual' });
+    const cedo = await inserir(api.banco, 'alocacao', { id: '00000000-0000-4000-8000-0000000000ff', militar_id: militar.F, escala_id: escala, servico_id: pronto.id, turno_id: pronto.b, data: '2026-11-30', modelo_id: abt, funcao_id: combatente, origem: 'manual' });
     const r = await mover([mov(tarde, abtCombatente(), null), mov(cedo, abtCombatente(), null)]);
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ escalaId: escala, mes: '2026-11' });
@@ -316,7 +316,7 @@ describe('mover o trecho que emenda dois turnos (6.97)', () => {
     const r = await mover([mov(daqui, abtCombatente(), null), mov(deFora, null, abtCombatente())]);
     expect(r.status).toBe(403);
     expect(await posicao(daqui)).toEqual(abtCombatente());
-    expect((await api.banco.query<{ guarnicao_id: string | null }>('select guarnicao_id from alocacao where id = $1', [deFora])).rows[0]!.guarnicao_id).toBeNull();
+    expect((await api.banco.query<{ modelo_id: string | null }>('select modelo_id from alocacao where id = $1', [deFora])).rows[0]!.modelo_id).toBeNull();
   });
 });
 
@@ -370,7 +370,7 @@ describe('trocar dois blocos emendados iguais (6.267)', () => {
   it('um dos turnos mudou no meio (dois escalantes): 409 com a frase de posição e nada gravado', async () => {
     const x = await bloco('B', 28, abtCombatente());
     const y = await bloco('C', 28, abtMotorista());
-    await api.banco.query('update alocacao set guarnicao_id = null, funcao_id = null where id = $1', [y.b]);
+    await api.banco.query('update alocacao set modelo_id = null, funcao_id = null where id = $1', [y.b]);
     const r = await mover([mov(x.a, abtCombatente(), abtMotorista()), mov(x.b, abtCombatente(), abtMotorista()), mov(y.a, abtMotorista(), abtCombatente()), mov(y.b, abtMotorista(), abtCombatente())]);
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe('A escala mudou enquanto você mexia. A tela foi atualizada.');
@@ -381,7 +381,7 @@ describe('trocar dois blocos emendados iguais (6.267)', () => {
   it('o contrato aceita 8 movimentos e recusa 9; o trecho de um militar tem no máximo 4 turnos', () => {
     expect(MAX_MOVIMENTOS).toBe(8);
     expect(MAX_TURNOS_DO_TRECHO).toBe(4);
-    const mv = (n: number) => Array.from({ length: n }, () => ({ alocacaoId: crypto.randomUUID(), de: null, para: { guarnicaoId: crypto.randomUUID(), funcaoId: crypto.randomUUID() } }));
+    const mv = (n: number) => Array.from({ length: n }, () => ({ alocacaoId: crypto.randomUUID(), de: null, para: { modeloId: crypto.randomUUID(), funcaoId: crypto.randomUUID() } }));
     expect(Movimentos.safeParse({ movimentos: mv(8) }).success).toBe(true);
     expect(Movimentos.safeParse({ movimentos: mv(9) }).success).toBe(false);
   });

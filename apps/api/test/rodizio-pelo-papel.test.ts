@@ -84,7 +84,7 @@ beforeAll(async () => {
   escala = (await (await api.pedir('escalante', 'POST', `/api/unidades/${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.pronto] })).status).toBe(200);
   for (const m of [ANTERIOR, MES]) {
-    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${m}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }] })).status).toBe(200);
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${m}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }, { modeloId: abt, inicio: '20:00', fim: '08:00' }] })).status).toBe(200);
   }
   await criarMilitar('ALFA1', secao(), 1);
   await criarMilitar('ALFA2', secao(), 2);
@@ -200,7 +200,7 @@ describe('rodizioHerdadoEDepoisProprio: a seção que herdava o rodízio de cima
     const esc = (await (await api.pedir('admin', 'POST', `/api/unidades/${s9}/escalas`, { nome: 'Ordinário' })).json()).id as string;
     expect((await api.pedir('admin', 'PUT', `/api/escalas/${esc}/servicos`, { servicoIds: [servico.gbPronto] })).status).toBe(200);
     for (const m of [ANTERIOR, MES]) {
-      expect((await api.pedir('admin', 'PUT', `/api/escalas/${esc}/vinculos/${m}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }] })).status).toBe(200);
+      expect((await api.pedir('admin', 'PUT', `/api/escalas/${esc}/vinculos/${m}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }, { modeloId: abt, inicio: '20:00', fim: '08:00' }] })).status).toBe(200);
     }
     await criarMilitar('NONA1', s9, 90);
     const turnoGb = async (letra: string) => (await api.banco.query<{ id: string }>('select id from turno where servico_id = $1 and letra = $2', [servico.gbPronto, letra])).rows[0]!.id;

@@ -31,10 +31,10 @@ const FRASES = {
   sem_cota_no_dia: (data: string) => `Não dá para desfazer: JES está sem cota em ${ddmm(data)}.`,
 };
 
-const alocar = (nome: string, servicoNome: string, data: string, guarnicaoId: string | null = null) =>
+const alocar = (nome: string, servicoNome: string, data: string, modeloId: string | null = null) =>
   inserir(api.banco, 'alocacao', {
     militar_id: militar[nome], escala_id: escalaId, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]!.turno, data,
-    guarnicao_id: guarnicaoId, funcao_id: guarnicaoId ? funcao : null, origem: 'manual',
+    modelo_id: modeloId, funcao_id: modeloId ? funcao : null, origem: 'manual',
   });
 const criarCota = async (quantidade: number): Promise<Cota & { id: string }> => {
   const r = await api.pedir('escalante', 'POST', `${secao()}/cotas`, { mes, servicoId: servico.JES!.id, quantidade, prioridade: 1 });
@@ -64,7 +64,7 @@ beforeAll(async () => {
     nome: 'ABT', vigencia: mes, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: funcao, minimo: 1, maximo: 5, cnhExigida: null }] },
   });
   abt = ((await modelo.json()) as { id: string }).id;
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${mes}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${mes}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
   for (const [i, nome] of ['ALFA', 'BRAVO', 'CHARLIE'].entries()) {
     militar[nome] = await inserir(api.banco, 'militar', { matricula: `100${850 + i}-${i}`, posto_grad_id: posto, nome_guerra: nome, voluntario_pjes: true, de_teste: true });
@@ -141,7 +141,7 @@ describe('o "Desfazer" da resolução de choque confere a cota', () => {
     await criarCota(1);
     const jes = await alocar('ALFA', 'JES', dia(5));
     // o Pronto bate com o JES: o escalante pede "tirar de lá e escalar aqui"
-    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ALFA, data: dia(5), turnoId: servico.Pronto!.turno, guarnicaoId: null, funcaoId: null, resolverChoque: { alocacaoId: jes } });
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ALFA, data: dia(5), turnoId: servico.Pronto!.turno, modeloId: null, funcaoId: null, resolverChoque: { alocacaoId: jes } });
     expect(r.status).toBe(201);
     const feito = (await r.json()) as { desfazer: unknown };
     await alocar('BRAVO', 'JES', dia(6));
@@ -156,7 +156,7 @@ describe('o "Desfazer" da resolução de choque confere a cota', () => {
 
 describe('o "Desfazer" da desativação confere a cota', () => {
   const gravarDia = (data: string) => api.pedir('escalante', 'PUT', `${secao()}/meta-do-dia/${data}`, { guarnicoes: [abt] });
-  const desativar = (data: string) => api.pedir('escalante', 'POST', `${secao()}/meta-do-dia/${data}/desativar`, { guarnicaoId: abt });
+  const desativar = (data: string) => api.pedir('escalante', 'POST', `${secao()}/meta-do-dia/${data}/desativar`, { modeloId: abt });
   const desfazer = (data: string, corpo: unknown) => api.pedir('escalante', 'POST', `${secao()}/meta-do-dia/${data}/desfazer-desativacao`, corpo);
 
   it('desfazer a desativação com a cota livre devolve o militar à guarnição', async () => {
@@ -247,7 +247,7 @@ describe('o "Desfazer" diz o motivo da cota e o que fazer (item 84)', () => {
       const aposSair = await prepararCota(motivo);
       expect((await api.pedir('escalante', 'PUT', `${secao()}/meta-do-dia/${dia(5)}`, { guarnicoes: [abt] })).status).toBe(200);
       await alocar('ALFA', 'JES', dia(5), abt);
-      const c = (await (await api.pedir('escalante', 'POST', `${secao()}/meta-do-dia/${dia(5)}/desativar`, { guarnicaoId: abt })).json()) as { desfazer: unknown };
+      const c = (await (await api.pedir('escalante', 'POST', `${secao()}/meta-do-dia/${dia(5)}/desativar`, { modeloId: abt })).json()) as { desfazer: unknown };
       await aposSair();
       const r = await api.pedir('escalante', 'POST', `${secao()}/meta-do-dia/${dia(5)}/desfazer-desativacao`, c.desfazer);
       expect(r.status).toBe(409);

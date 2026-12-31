@@ -31,7 +31,7 @@ const MSG_ITEM_NAO_TRAVADO = 'Este item não está travado.';
 const MSG_TEMA_TRAVADO = 'O tema inteiro já está travado nesta unidade.';
 const MSG_NENHUM_FORA = 'Com o tema travado, nenhum item fica de fora. Tire a trava do tema primeiro.';
 /** A tabela dos assuntos que se travam item a item (6.98.6). */
-const TABELA_DO_ITEM: Partial<Record<AssuntoDaConfiguracao, 'servico' | 'guarnicao' | 'escala'>> = { servicos: 'servico', guarnicoes: 'guarnicao', escalas: 'escala' };
+const TABELA_DO_ITEM: Partial<Record<AssuntoDaConfiguracao, 'servico' | 'modelo_guarnicao' | 'escala'>> = { servicos: 'servico', guarnicoes: 'modelo_guarnicao', escalas: 'escala' };
 
 /** Quem pode marcar ou tirar a trava do assunto na unidade: o administrador, a gestão da unidade ou de uma acima, e a gestão de uma unidade com a competência do assunto sobre ela. */
 export async function podeTravar(c: Consulta, usuarioId: string, unidadeId: string, assunto: AssuntoDaConfiguracao, hoje: string): Promise<boolean> {

@@ -34,7 +34,7 @@ const sem = <T extends { quem?: number[] }>(x: T | undefined) => {
   return resto;
 };
 /** A parte do dia de uma função numa guarnição (`null` é "Sem função" / "sem guarnição"). */
-const parte = (d: DiaDoPainel, guarnicaoId: string | null, funcaoId: string | null) => sem(d.porFuncao.find((x) => x.guarnicaoId === guarnicaoId && x.funcaoId === funcaoId));
+const parte = (d: DiaDoPainel, modeloId: string | null, funcaoId: string | null) => sem(d.porFuncao.find((x) => x.modeloId === modeloId && x.funcaoId === funcaoId));
 
 const servicoComTurnos = async (nome: string, tipo: string, turnos: [string, string, string][]) => {
   const id = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome, tipo, cor: '#2F8F5B' });
@@ -52,7 +52,7 @@ type Extra = { escala?: string | null; guarnicao?: string; funcao?: string; letr
 const alocar = (nome: string, servicoNome: string, data: string, extra: Extra = {}) =>
   inserir(api.banco, 'alocacao', {
     militar_id: militar[nome], escala_id: extra.escala === undefined ? escala : extra.escala, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]![extra.letra ?? 'a']!, data,
-    guarnicao_id: extra.guarnicao ?? null, funcao_id: extra.funcao ?? null, origem: 'manual', ...(extra.unidade ? { unidade_id: extra.unidade } : {}),
+    modelo_id: extra.guarnicao ?? null, funcao_id: extra.funcao ?? null, origem: 'manual', ...(extra.unidade ? { unidade_id: extra.unidade } : {}),
   });
 
 beforeAll(async () => {
@@ -73,8 +73,8 @@ beforeAll(async () => {
   abt = await criarGuarnicao('ABT', [motorista, chefe]);
   aco = await criarGuarnicao('ACO', [motorista]);
   const versao = await inserir(api.banco, 'meta_padrao_versao', { unidade_id: sec, desde: '2026-11-01' });
-  await inserir(api.banco, 'meta_padrao_item', { versao_id: versao, guarnicao_id: aco, ordem: 1 });
-  await inserir(api.banco, 'meta_padrao_item', { versao_id: versao, guarnicao_id: abt, ordem: 2 });
+  await inserir(api.banco, 'meta_padrao_item', { versao_id: versao, modelo_id: aco, ordem: 1 });
+  await inserir(api.banco, 'meta_padrao_item', { versao_id: versao, modelo_id: abt, ordem: 2 });
   escala = (await (await api.pedir('escalante', 'POST', `/api/unidades/${sec}/escalas`, { nome: 'Ordinário' })).json()).id;
   let ordem = 0;
   for (const n of ['Pronto', 'JES']) await inserir(api.banco, 'escala_servico', { escala_id: escala, servico_id: servico[n]!.id, ordem: ++ordem }, 'escala_id');
@@ -98,28 +98,28 @@ afterAll(async () => {
 describe('o Painel do mês por função (6.252)', () => {
   it('traz as horas de cada função dentro de cada guarnição, no dia', async () => {
     const d = dia(await ler(), DIA);
-    expect(parte(d, abt, motorista)).toEqual({ guarnicaoId: abt, funcaoId: motorista, horas: 24, militares: 2 }); // ANA (12) e EDU (12, turno B)
-    expect(parte(d, abt, chefe)).toEqual({ guarnicaoId: abt, funcaoId: chefe, horas: 12, militares: 1 });
-    expect(parte(d, aco, motorista)).toEqual({ guarnicaoId: aco, funcaoId: motorista, horas: 24, militares: 2 }); // CAIO (Pronto) e FABI (JES)
+    expect(parte(d, abt, motorista)).toEqual({ modeloId: abt, funcaoId: motorista, horas: 24, militares: 2 }); // ANA (12) e EDU (12, turno B)
+    expect(parte(d, abt, chefe)).toEqual({ modeloId: abt, funcaoId: chefe, horas: 12, militares: 1 });
+    expect(parte(d, aco, motorista)).toEqual({ modeloId: aco, funcaoId: motorista, horas: 24, militares: 2 }); // CAIO (Pronto) e FABI (JES)
   });
 
   it('a função em duas guarnições vem uma parte por guarnição, com os mesmos números de militar para somar sem repetir', async () => {
     const p = await ler();
     const d = dia(p, DIA);
     const doMotorista = d.porFuncao.filter((x) => x.funcaoId === motorista);
-    expect(doMotorista.map((x) => x.guarnicaoId).sort()).toEqual([abt, aco].sort());
+    expect(doMotorista.map((x) => x.modeloId).sort()).toEqual([abt, aco].sort());
     const todos = doMotorista.flatMap((x) => x.quem);
     expect(new Set(todos).size).toBe(4);
     // a lista das funções diz em que guarnições cada uma existe: o Motorista nas duas, o Chefe só na ABT
-    expect(p.funcoes.find((f) => f.id === motorista)!.guarnicaoIds.sort()).toEqual([abt, aco].sort());
-    expect(p.funcoes.find((f) => f.id === chefe)!.guarnicaoIds).toEqual([abt]);
+    expect(p.funcoes.find((f) => f.id === motorista)!.modeloIds.sort()).toEqual([abt, aco].sort());
+    expect(p.funcoes.find((f) => f.id === chefe)!.modeloIds).toEqual([abt]);
   });
 
   it('quem tem guarnição e não tem função, e quem não tem nenhuma das duas, é "Sem função"', async () => {
     const p = await ler();
-    expect(parte(dia(p, DIA), abt, null)).toEqual({ guarnicaoId: abt, funcaoId: null, horas: 12, militares: 1 }); // DUDA
-    expect(parte(dia(p, `${MES}-11`), null, null)).toEqual({ guarnicaoId: null, funcaoId: null, horas: 12, militares: 1 }); // FABI no Pronto, sem nada
-    expect(p.funcoes.at(-1)).toEqual({ id: null, nome: 'Sem função', ordem: p.funcoes.length - 1, guarnicaoIds: [] });
+    expect(parte(dia(p, DIA), abt, null)).toEqual({ modeloId: abt, funcaoId: null, horas: 12, militares: 1 }); // DUDA
+    expect(parte(dia(p, `${MES}-11`), null, null)).toEqual({ modeloId: null, funcaoId: null, horas: 12, militares: 1 }); // FABI no Pronto, sem nada
+    expect(p.funcoes.at(-1)).toEqual({ id: null, nome: 'Sem função', ordem: p.funcoes.length - 1, modeloIds: [] });
   });
 
   it('o Expediente fica de fora; as horas por função fecham com as horas por guarnição', async () => {
@@ -129,14 +129,14 @@ describe('o Painel do mês por função (6.252)', () => {
     expect(somaDasFuncoes).toBe(d.porGuarnicao.reduce((s, x) => s + x.horas, 0));
     expect(somaDasFuncoes).toBe(72); // 12 + 12 + 12 + 12 + 12 + 12: sem as 6 h do Expediente
     // por guarnição também: a ABT tem as horas das suas funções somadas
-    const daAbt = d.porFuncao.filter((x) => x.guarnicaoId === abt).reduce((s, x) => s + x.horas, 0);
+    const daAbt = d.porFuncao.filter((x) => x.modeloId === abt).reduce((s, x) => s + x.horas, 0);
     expect(daAbt).toBe(d.porGuarnicao.find((x) => x.id === abt)!.horas);
   });
 
   it('o turno que passa da meia-noite conta no dia em que começa, como nas guarnições', async () => {
     const d = dia(await ler(), DIA);
     // EDU: Pronto B (20h–08h) no dia 10: 12 h no dia 10, e nada no dia 11
-    expect(d.porFuncao.find((x) => x.funcaoId === motorista && x.guarnicaoId === abt)!.horas).toBe(24);
+    expect(d.porFuncao.find((x) => x.funcaoId === motorista && x.modeloId === abt)!.horas).toBe(24);
     expect(dia(await ler(), `${MES}-11`).porFuncao.find((x) => x.funcaoId === motorista)).toBeUndefined();
   });
 
@@ -162,7 +162,7 @@ describe('o Painel do mês por função (6.252)', () => {
     const p: PainelDoMes = await r.json();
     expect(p.funcoes.filter((f) => f.nome === 'Motorista')).toHaveLength(1);
     const unico = p.funcoes.find((f) => f.nome === 'Motorista')!;
-    const naAco = dia(p, DIA).porFuncao.find((x) => x.funcaoId === unico.id && x.guarnicaoId === p.guarnicoes.find((g) => g.nome === 'ACO')!.id)!;
+    const naAco = dia(p, DIA).porFuncao.find((x) => x.funcaoId === unico.id && x.modeloId === p.guarnicoes.find((g) => g.nome === 'ACO')!.id)!;
     expect(naAco.militares).toBe(3); // CAIO, FABI e HEITOR
     await api.banco.query('delete from alocacao where militar_id = $1', [militar.HEITOR]);
   });

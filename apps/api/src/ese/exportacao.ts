@@ -29,9 +29,9 @@ type LinhaLida = {
   alocacao_id: string; dia: string; inicio: string; fim: string; matricula: string;
   servico_id: string; servico: string; categoria: string | null;
   turno_id: string; letra: string; turno_ese: string | null;
-  guarnicao_id: string | null; guarnicao: string | null; funcao_id: string | null; funcao: string | null;
+  modelo_id: string | null; guarnicao: string | null; funcao_id: string | null; funcao: string | null;
 };
-type AcumuloLido = { alocacao_id: string; guarnicao_id: string; funcao_id: string; guarnicao: string; funcao: string };
+type AcumuloLido = { alocacao_id: string; modelo_id: string; funcao_id: string; guarnicao: string; funcao: string };
 /** O que o bloco usado (o normal da unidade, ou o acumulado quando a guarnição absorve outra no turno) diz para a alocação: o lançamento com o grupo e a função do ESE. */
 type DoBloco = { lancamento_id: string | null; lancamento: string | null; grupo: string | null; funcao_ese: string | null; so_no_editar: boolean | null; combinada: boolean };
 
@@ -75,14 +75,14 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
     `select a.id as alocacao_id, to_char(a.data, 'YYYY-MM-DD') as dia, t.inicio::text as inicio, t.fim::text as fim, m.matricula,
             s.id as servico_id, s.nome as servico, cat.nome as categoria,
             t.id as turno_id, t.letra, tu.nome as turno_ese,
-            g.id as guarnicao_id, g.nome as guarnicao, f.id as funcao_id, f.nome as funcao
+            g.id as modelo_id, g.nome as guarnicao, f.id as funcao_id, f.nome as funcao
        from alocacao a
        join militar m on m.id = a.militar_id
        join servico s on s.id = a.servico_id
        join turno t on t.id = a.turno_id
        left join ese_item cat on cat.id = s.ese_categoria_id
        left join ese_item tu on tu.id = t.ese_turno_id
-       left join guarnicao g on g.id = a.guarnicao_id
+       left join modelo_guarnicao g on g.id = a.modelo_id
        left join funcao f on f.id = a.funcao_id
       where a.escala_id = $1 and a.unidade_id = $2 and a.data >= $3::date and a.data < $4::date`,
     [escalaId, unidadeId, inicio, fim],
@@ -92,15 +92,15 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
   const antes = await antesDasPermutas(c, lidas.map((r) => r.alocacao_id));
   const rows = lidas.map((r): LinhaLida => {
     const o = antes.get(r.alocacao_id);
-    return o ? { ...r, matricula: o.matricula, guarnicao_id: o.guarnicaoId, guarnicao: o.guarnicao, funcao_id: o.funcaoId, funcao: o.funcao } : r;
+    return o ? { ...r, matricula: o.matricula, modelo_id: o.modeloId, guarnicao: o.guarnicao, funcao_id: o.funcaoId, funcao: o.funcao } : r;
   });
   // os acúmulos do período, numa consulta: a guarnição e a função de cada vaga acumulada
   const acumulos = (
     await c.query<AcumuloLido>(
-      `select x.alocacao_id, x.guarnicao_id, x.funcao_id, g.nome as guarnicao, f.nome as funcao
+      `select x.alocacao_id, x.modelo_id, x.funcao_id, g.nome as guarnicao, f.nome as funcao
          from alocacao_acumulo x
          join alocacao a on a.id = x.alocacao_id
-         join guarnicao g on g.id = x.guarnicao_id
+         join modelo_guarnicao g on g.id = x.modelo_id
          join funcao f on f.id = x.funcao_id
         where a.escala_id = $1 and a.unidade_id = $2 and a.data >= $3::date and a.data < $4::date`,
       [escalaId, unidadeId, inicio, fim],
@@ -110,22 +110,22 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
   const acumulosDe = new Map<string, AcumuloLido[]>();
   for (const x of acumulos) acumulosDe.set(x.alocacao_id, [...(acumulosDe.get(x.alocacao_id) ?? []), x]);
   const nomeDaFuncao = new Map<string, string>([...rows.flatMap((r) => (r.funcao_id ? [[r.funcao_id, r.funcao!] as [string, string]] : [])), ...acumulos.map((x) => [x.funcao_id, x.funcao] as [string, string])]);
-  const nomeDaGuarnicao = new Map<string, string>([...rows.flatMap((r) => (r.guarnicao_id ? [[r.guarnicao_id, r.guarnicao!] as [string, string]] : [])), ...acumulos.map((x) => [x.guarnicao_id, x.guarnicao] as [string, string])]);
+  const nomeDaGuarnicao = new Map<string, string>([...rows.flatMap((r) => (r.modelo_id ? [[r.modelo_id, r.guarnicao!] as [string, string]] : [])), ...acumulos.map((x) => [x.modelo_id, x.guarnicao] as [string, string])]);
 
   // as vagas ocupadas de cada faixa: as alocações com guarnição e os acúmulos delas (a origem do acúmulo é a guarnição da alocação principal)
   const ocupacoes: OcupacaoDaFaixa[] = [
-    ...rows.flatMap((r) => (r.guarnicao_id ? [{ data: r.dia, inicio: r.inicio, fim: r.fim, guarnicaoId: r.guarnicao_id, propria: true, origemGuarnicaoId: null }] : [])),
+    ...rows.flatMap((r) => (r.modelo_id ? [{ data: r.dia, inicio: r.inicio, fim: r.fim, modeloId: r.modelo_id, propria: true, origemModeloId: null }] : [])),
     ...acumulos.map((x) => {
       const r = alocacaoDe.get(x.alocacao_id)!;
-      return { data: r.dia, inicio: r.inicio, fim: r.fim, guarnicaoId: x.guarnicao_id, propria: false, origemGuarnicaoId: r.guarnicao_id };
+      return { data: r.dia, inicio: r.inicio, fim: r.fim, modeloId: x.modelo_id, propria: false, origemModeloId: r.modelo_id };
     }),
   ];
   const { absorvidas, misturadas } = absorcoes(ocupacoes);
   const absorventes = new Map([...absorvidas].map(([faixa, hs]) => [faixa, new Set(hs.values())]));
 
   // os blocos (normal e acumulado) da unidade, de todas as guarnições das alocações de uma vez, e os textos dos itens do ESE em outra consulta
-  const guarnicaoIds = [...new Set(rows.flatMap((r) => (r.guarnicao_id ? [r.guarnicao_id] : [])))];
-  const blocos = await blocosDoEse(c, unidadeId, guarnicaoIds);
+  const modeloIds = [...new Set(rows.flatMap((r) => (r.modelo_id ? [r.modelo_id] : [])))];
+  const blocos = await blocosDoEse(c, unidadeId, modeloIds);
   const idsDosItens = [...new Set([...blocos.values()].flatMap((b) => [b.normal, b.acumulada].flatMap((x) => [...(x.lancamentoId ? [x.lancamentoId] : []), ...x.funcoes.map((f) => f.eseFuncaoId)])))];
   const itens = new Map(
     idsDosItens.length
@@ -137,13 +137,13 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
   const usadas = new Map<string, { modo: ModoDoEse; acumuladas: string[]; bloco: DoBloco }>();
   const diasAbsorvendo = new Map<string, { comAcumulada: Set<string>; semAcumulada: Set<string> }>();
   for (const r of rows) {
-    const doBlocos = r.guarnicao_id ? blocos.get(r.guarnicao_id) : undefined;
-    const absorve = r.guarnicao_id !== null && (absorventes.get(chaveDaFaixa(r.dia, r.inicio, r.fim))?.has(r.guarnicao_id) ?? false);
+    const doBlocos = r.modelo_id ? blocos.get(r.modelo_id) : undefined;
+    const absorve = r.modelo_id !== null && (absorventes.get(chaveDaFaixa(r.dia, r.inicio, r.fim))?.has(r.modelo_id) ?? false);
     const modo: ModoDoEse = absorve && doBlocos?.acumulada.lancamentoId ? 'acumulada' : 'normal';
     if (absorve) {
-      const d = diasAbsorvendo.get(r.guarnicao_id!) ?? { comAcumulada: new Set<string>(), semAcumulada: new Set<string>() };
+      const d = diasAbsorvendo.get(r.modelo_id!) ?? { comAcumulada: new Set<string>(), semAcumulada: new Set<string>() };
       (modo === 'acumulada' ? d.comAcumulada : d.semAcumulada).add(r.dia);
-      diasAbsorvendo.set(r.guarnicao_id!, d);
+      diasAbsorvendo.set(r.modelo_id!, d);
     }
     const bloco = doBlocos?.[modo];
     // as funções acumuladas: as de todas as vagas acumuladas, de qualquer guarnição, sem repetir e em ordem; acumular a própria função principal não muda a combinação
@@ -163,7 +163,7 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
     const b = usadas.get(r.alocacao_id)!.bloco;
     return {
       alocacaoId: r.alocacao_id, dia: r.dia, matricula: r.matricula, ome: un.ome, pontoBase: un.pontoBase, categoria: r.categoria, turno: r.turno_ese,
-      temGuarnicao: r.guarnicao_id !== null, grupo: b.grupo, lancamento: b.lancamento, funcao: b.funcao_ese, soNoEditar: b.so_no_editar === true,
+      temGuarnicao: r.modelo_id !== null, grupo: b.grupo, lancamento: b.lancamento, funcao: b.funcao_ese, soNoEditar: b.so_no_editar === true,
     };
   });
 
@@ -179,28 +179,28 @@ export async function lerAlocacoesParaOEse(c: Consulta, escalaId: string, unidad
     const { modo, acumuladas, bloco: b } = usadas.get(r.alocacao_id)!;
     if (r.categoria === null) falta({ cadastro: 'servico', id: r.servico_id, nome: r.servico, campo: 'Categoria (ESE)', onde: `/servicos/${r.servico_id}` });
     if (r.turno_ese === null) falta({ cadastro: 'turno', id: r.turno_id, nome: `${r.servico}, turno ${r.letra}`, campo: 'Turno (ESE)', onde: `/servicos/${r.servico_id}` });
-    if (r.guarnicao_id && b.lancamento_id === null) falta({ cadastro: 'guarnicao', id: r.guarnicao_id, nome: r.guarnicao!, campo: 'Lançamento (No ESE)', onde: `/guarnicoes/${r.guarnicao_id}` });
-    if (r.guarnicao_id && b.lancamento_id && r.funcao_id && b.funcao_ese === null) {
+    if (r.modelo_id && b.lancamento_id === null) falta({ cadastro: 'guarnicao', id: r.modelo_id, nome: r.guarnicao!, campo: 'Lançamento (No ESE)', onde: `/guarnicoes/${r.modelo_id}` });
+    if (r.modelo_id && b.lancamento_id && r.funcao_id && b.funcao_ese === null) {
       // na guarnição que vai na exportação acumulada a marca que falta pode ser a do bloco acumulado: a falta diz de qual bloco
-      falta({ cadastro: 'funcao', id: `${r.guarnicao_id}:${modo}:${r.funcao_id}`, nome: `${r.guarnicao}, ${r.funcao}`, campo: modo === 'acumulada' ? 'Função (No ESE, bloco acumulado)' : 'Função (No ESE)', onde: `/guarnicoes/${r.guarnicao_id}` });
+      falta({ cadastro: 'funcao', id: `${r.modelo_id}:${modo}:${r.funcao_id}`, nome: `${r.guarnicao}, ${r.funcao}`, campo: modo === 'acumulada' ? 'Função (No ESE, bloco acumulado)' : 'Função (No ESE)', onde: `/guarnicoes/${r.modelo_id}` });
     }
     if (b.combinada) combinadas.add(r.alocacao_id);
-    else if (r.guarnicao_id && b.lancamento_id && r.funcao_id && acumuladas.length) {
+    else if (r.modelo_id && b.lancamento_id && r.funcao_id && acumuladas.length) {
       const nomes = acumuladas.map((f) => nomeDaFuncao.get(f)!).sort(ptBr.compare).join(' + ');
       falta({
-        cadastro: 'combinacao', id: `${r.guarnicao_id}:${modo}:${r.funcao_id}+${acumuladas.join(',')}`, nome: r.guarnicao!, campo: 'Combinação (No ESE)', onde: `/guarnicoes/${r.guarnicao_id}`,
+        cadastro: 'combinacao', id: `${r.modelo_id}:${modo}:${r.funcao_id}+${acumuladas.join(',')}`, nome: r.guarnicao!, campo: 'Combinação (No ESE)', onde: `/guarnicoes/${r.modelo_id}`,
         // sem a marca simples da função principal o militar nem sai na exportação: o texto diz isso, e não que ele "vai como" a principal
         texto: `${r.guarnicao}: a combinação ${r.funcao} + ${nomes} no bloco ${NOME_DO_MODO[modo]} (${b.funcao_ese === null ? 'fica de fora' : `vai como ${r.funcao}`} enquanto não marcar).`,
       });
     }
   }
   const acumuladasNaExportacao: { guarnicao: string; dias: number }[] = [];
-  for (const [guarnicaoId, d] of diasAbsorvendo) {
-    const nome = nomeDaGuarnicao.get(guarnicaoId)!;
+  for (const [modeloId, d] of diasAbsorvendo) {
+    const nome = nomeDaGuarnicao.get(modeloId)!;
     if (d.comAcumulada.size) acumuladasNaExportacao.push({ guarnicao: nome, dias: d.comAcumulada.size });
     if (d.semAcumulada.size) {
       falta({
-        cadastro: 'acumulada', id: guarnicaoId, nome, campo: 'Exportação acumulada (No ESE)', onde: `/guarnicoes/${guarnicaoId}`,
+        cadastro: 'acumulada', id: modeloId, nome, campo: 'Exportação acumulada (No ESE)', onde: `/guarnicoes/${modeloId}`,
         texto: `${nome}: a exportação acumulada (foi na normal em ${d.semAcumulada.size} ${d.semAcumulada.size === 1 ? 'dia' : 'dias'}).`,
       });
     }

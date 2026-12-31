@@ -89,7 +89,7 @@ export async function conferirPassado(
 }
 
 type Ocupante = { militarId: string; patente: string; nomeGuerra: string; matricula: string };
-type Vaga = { guarnicaoId: string | null; funcaoId: string | null; guarnicao: string | null; funcao: string | null; servico: string; letra: string; militares: Ocupante[] };
+type Vaga = { modeloId: string | null; funcaoId: string | null; guarnicao: string | null; funcao: string | null; servico: string; letra: string; militares: Ocupante[] };
 type Retrato = Map<string, { alvo: Alvo; vagas: Map<string, Vaga> }>;
 
 /** O retrato dos turnos tocados: por turno, as vagas (guarnição e função; "sem guarnição" é a vaga nula) com quem as ocupa, acúmulos incluídos. */
@@ -97,26 +97,26 @@ async function retratar(c: Consulta, alvos: Alvo[]): Promise<Retrato> {
   const retrato: Retrato = new Map();
   for (const a of alvos) {
     const { rows } = await c.query<{
-      militar_id: string; guarnicao_id: string | null; funcao_id: string | null; guarnicao: string | null; funcao: string | null; servico: string; letra: string; patente: string; nome_guerra: string; matricula: string;
+      militar_id: string; modelo_id: string | null; funcao_id: string | null; guarnicao: string | null; funcao: string | null; servico: string; letra: string; patente: string; nome_guerra: string; matricula: string;
     }>(
       `select * from (
-         select a.militar_id, a.guarnicao_id, a.funcao_id, g.nome as guarnicao, f.nome as funcao, s.nome as servico, t.letra, p.sigla as patente, m.nome_guerra, m.matricula
+         select a.militar_id, a.modelo_id, a.funcao_id, g.nome as guarnicao, f.nome as funcao, s.nome as servico, t.letra, p.sigla as patente, m.nome_guerra, m.matricula
            from alocacao a join turno t on t.id = a.turno_id join servico s on s.id = a.servico_id join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
-           left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id
+           left join modelo_guarnicao g on g.id = a.modelo_id left join funcao f on f.id = a.funcao_id
           where a.escala_id = $1 and a.data = $2::date and a.turno_id = $3 and a.unidade_id = $4
          union all
-         select a.militar_id, x.guarnicao_id, x.funcao_id, g.nome, f.nome, s.nome, t.letra, p.sigla, m.nome_guerra, m.matricula
+         select a.militar_id, x.modelo_id, x.funcao_id, g.nome, f.nome, s.nome, t.letra, p.sigla, m.nome_guerra, m.matricula
            from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id join turno t on t.id = a.turno_id join servico s on s.id = a.servico_id
            join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
-           left join guarnicao g on g.id = x.guarnicao_id left join funcao f on f.id = x.funcao_id
+           left join modelo_guarnicao g on g.id = x.modelo_id left join funcao f on f.id = x.funcao_id
           where a.escala_id = $1 and a.data = $2::date and a.turno_id = $3 and a.unidade_id = $4
        ) todos order by patente, nome_guerra`,
       [a.escalaId, a.data, a.turnoId, a.unidadeId],
     );
     const vagas = new Map<string, Vaga>();
     for (const r of rows) {
-      const k = `${r.guarnicao_id}|${r.funcao_id}`;
-      const v = vagas.get(k) ?? { guarnicaoId: r.guarnicao_id, funcaoId: r.funcao_id, guarnicao: r.guarnicao, funcao: r.funcao, servico: r.servico, letra: r.letra, militares: [] };
+      const k = `${r.modelo_id}|${r.funcao_id}`;
+      const v = vagas.get(k) ?? { modeloId: r.modelo_id, funcaoId: r.funcao_id, guarnicao: r.guarnicao, funcao: r.funcao, servico: r.servico, letra: r.letra, militares: [] };
       v.militares.push({ militarId: r.militar_id, patente: r.patente, nomeGuerra: r.nome_guerra, matricula: r.matricula });
       vagas.set(k, v);
     }
@@ -192,7 +192,7 @@ export async function lerRemocaoParaORegistro(c: Consulta, remocaoId: string): P
     await c.query<{ escala_id: string | null; unidade_id: string; data: string; inicio: string; servico: string; letra: string; guarnicao: string | null; funcao: string | null; patente: string; nome_guerra: string; matricula: string }>(
       `select r.escala_id, r.unidade_id, to_char(r.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, s.nome as servico, t.letra, g.nome as guarnicao, f.nome as funcao, p.sigla as patente, m.nome_guerra, m.matricula
          from remocao r join escala e on e.id = r.escala_id join turno t on t.id = r.turno_id join servico s on s.id = r.servico_id join militar m on m.id = r.militar_id join posto_grad p on p.id = m.posto_grad_id
-         left join guarnicao g on g.id = r.guarnicao_id left join funcao f on f.id = r.funcao_id
+         left join modelo_guarnicao g on g.id = r.modelo_id left join funcao f on f.id = r.funcao_id
         where r.id = $1`,
       [remocaoId],
     )

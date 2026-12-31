@@ -94,10 +94,10 @@ describe('serviços e escalas herdados (6.306.1)', () => {
       const escala = await inserir(api.banco, 'escala', { unidade_id: api.ids.gb, nome, titulo, militares_doc: 'todos', dias_doc: 'todos' });
       await inserir(api.banco, 'escala_servico', { escala_id: escala, servico_id: servico, ordem: 1 }, 'escala_id');
       if (comVinculo) {
-        const guarnicao = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.gb, nome: `G ${nome}` });
-        await inserir(api.banco, 'guarnicao_versao', { guarnicao_id: guarnicao, vigencia_desde: '2000-01-01', ativa: guarnicaoAtiva });
+        const guarnicao = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: api.ids.gb, nome: `G ${nome}` });
+        await inserir(api.banco, 'modelo_guarnicao_versao', { modelo_id: guarnicao, vigencia_desde: '2000-01-01', ativa: guarnicaoAtiva });
         const versao = await inserir(api.banco, 'escala_vinculo_versao', { escala_id: escala, vigencia_desde: vinculoDesde });
-        await inserir(api.banco, 'escala_guarnicao', { versao_id: versao, guarnicao_id: guarnicao, inicio: '08:00', fim: '20:00' });
+        await inserir(api.banco, 'escala_modelo_guarnicao', { versao_id: versao, modelo_id: guarnicao, inicio: '08:00', fim: '20:00' });
       }
       return { escala, servico };
     }
@@ -207,12 +207,12 @@ describe('guarnições herdadas (6.306.1)', () => {
   const linhas = (nome: string, minimo = 1): Celula[][] => [['', nome, 'ABT-01', 'Auto Bomba', 'SIM', 1, '', 'Função LH', minimo, minimo]];
   async function guarnicaoDeCima(nome: string, desde = hojeRecife().slice(0, 7)) {
     const funcao = (await api.banco.query<{ id: string }>("select id from funcao where nome = 'Função LH'")).rows[0]?.id ?? (await inserir(api.banco, 'funcao', { unidade_id: api.ids.gb, nome: 'Função LH' }));
-    const g = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.gb, nome });
-    const v = await inserir(api.banco, 'guarnicao_versao', { guarnicao_id: g, vigencia_desde: `${desde}-01`, viatura: 'ABT-01', tipo_viatura: 'Auto Bomba', prioridade: 1, ativa: true });
-    await inserir(api.banco, 'composicao', { guarnicao_versao_id: v, funcao_id: funcao, minimo: 1, maximo: 1, ordem: 1 });
+    const g = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: api.ids.gb, nome });
+    const v = await inserir(api.banco, 'modelo_guarnicao_versao', { modelo_id: g, vigencia_desde: `${desde}-01`, viatura: 'ABT-01', tipo_viatura: 'Auto Bomba', prioridade: 1, ativa: true });
+    await inserir(api.banco, 'composicao', { modelo_versao_id: v, funcao_id: funcao, minimo: 1, maximo: 1, ordem: 1 });
     return g;
   }
-  const versoes = async (guarnicao: string) => (await api.banco.query<{ n: number }>('select count(*)::int as n from guarnicao_versao where guarnicao_id = $1', [guarnicao])).rows[0]!.n;
+  const versoes = async (guarnicao: string) => (await api.banco.query<{ n: number }>('select count(*)::int as n from modelo_guarnicao_versao where modelo_id = $1', [guarnicao])).rows[0]!.n;
 
   it('ligaGuarnicaoHerdada: a ABT 1 do 2º GB, na planilha da 1ª SB com a mesma composição, entra em iguais, sem problema, e nada é gravado na 1ª SB', async () => {
     const g = await guarnicaoDeCima('ABT 1 LH');
@@ -221,7 +221,7 @@ describe('guarnições herdadas (6.306.1)', () => {
     expect(previa.novos).toEqual([]);
     expect(previa.iguais).toBeGreaterThanOrEqual(1);
     await importar('guarnicoes', { 'GUARNIÇÕES': [CAB_G, ...linhas('ABT 1 LH')] }, true);
-    expect(await conta('guarnicao', api.ids.secao, 'ABT 1 LH')).toBe(0);
+    expect(await conta('modelo_guarnicao', api.ids.secao, 'ABT 1 LH')).toBe(0);
     expect(await versoes(g)).toBe(1);
   });
 
@@ -244,10 +244,10 @@ describe('guarnições herdadas (6.306.1)', () => {
   it('guarnicaoHerdadaComHistorico: a planilha com a versão antiga e a de hoje, igual ao histórico de cima, não avisa', async () => {
     const hoje = hojeRecife().slice(0, 7);
     const funcao = (await api.banco.query<{ id: string }>("select id from funcao where nome = 'Função LH'")).rows[0]!.id;
-    const g = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.gb, nome: 'ABT Hist LH' });
+    const g = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: api.ids.gb, nome: 'ABT Hist LH' });
     for (const [desde, minimo] of [['2000-01-01', 2], [`${hoje}-01`, 1]] as const) {
-      const v = await inserir(api.banco, 'guarnicao_versao', { guarnicao_id: g, vigencia_desde: desde, viatura: 'ABT-01', tipo_viatura: 'Auto Bomba', prioridade: 1, ativa: true });
-      await inserir(api.banco, 'composicao', { guarnicao_versao_id: v, funcao_id: funcao, minimo, maximo: minimo, ordem: 1 });
+      const v = await inserir(api.banco, 'modelo_guarnicao_versao', { modelo_id: g, vigencia_desde: desde, viatura: 'ABT-01', tipo_viatura: 'Auto Bomba', prioridade: 1, ativa: true });
+      await inserir(api.banco, 'composicao', { modelo_versao_id: v, funcao_id: funcao, minimo, maximo: minimo, ordem: 1 });
     }
     const previa = await importar('guarnicoes', { 'GUARNIÇÕES': [CAB_G, ['', 'ABT Hist LH', 'ABT-01', 'Auto Bomba', 'SIM', 1, '', 'Função LH', 2, 2], [hoje, 'ABT Hist LH', 'ABT-01', 'Auto Bomba', 'SIM', 1, '', 'Função LH', 1, 1]] });
     expect(previa.problemas).toEqual([]);
@@ -275,6 +275,6 @@ describe('guarnições herdadas (6.306.1)', () => {
     expect(previa.avisos).toContain(`Guarnição ABT 2 LH: é herdada de ${await siglaDe(api.ids.gb)}; a composição da planilha não muda o cadastro de lá.`);
     await importar('guarnicoes', { 'GUARNIÇÕES': [CAB_G, ...linhas('ABT 2 LH', 3)] }, true);
     expect(await versoes(g)).toBe(1);
-    expect(await conta('guarnicao', api.ids.secao, 'ABT 2 LH')).toBe(0);
+    expect(await conta('modelo_guarnicao', api.ids.secao, 'ABT 2 LH')).toBe(0);
   });
 });

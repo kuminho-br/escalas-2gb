@@ -119,12 +119,12 @@ describe('quem estava de serviço no horário (6.88)', () => {
     // o LIMA, sem guarnição no horário (sem posto): só quem saiu, com o tipo; a função da alocação vem como está
     expect(r.sairamPorAfastamento).toEqual([{ militarId: militar.LIMA, posto: 'SD', nomeGuerra: 'LIMA', afastamento: 'Curso', guarnicao: null, funcao: 'Combatente' }]);
     // com guarnição e função na alocação, as duas vêm
-    const resgate = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.secao, nome: 'Resgate' });
-    await api.banco.query('update alocacao set guarnicao_id = $2 where militar_id = $1 and data = $3::date', [militar.LIMA, resgate, DATA]);
+    const resgate = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: api.ids.secao, nome: 'Resgate' });
+    await api.banco.query('update alocacao set modelo_id = $2 where militar_id = $1 and data = $3::date', [militar.LIMA, resgate, DATA]);
     try {
       expect((await ler('gestorGb', DATA, '10:00')).sairamPorAfastamento).toEqual([{ militarId: militar.LIMA, posto: 'SD', nomeGuerra: 'LIMA', afastamento: 'Curso', guarnicao: 'Resgate', funcao: 'Combatente' }]);
     } finally {
-      await api.banco.query('update alocacao set guarnicao_id = null where militar_id = $1 and data = $2::date', [militar.LIMA, DATA]);
+      await api.banco.query('update alocacao set modelo_id = null where militar_id = $1 and data = $2::date', [militar.LIMA, DATA]);
     }
   });
 

@@ -54,7 +54,7 @@ async function novaEscala(nome: string, estado: 'previa' | 'rascunho' = 'previa'
   return id;
 }
 async function alocar(escala: string, militar: { id: string }, d: number, extra: Record<string, unknown> = {}): Promise<string> {
-  return inserir(api.banco, 'alocacao', { militar_id: militar.id, escala_id: escala, unidade_id: api.ids.secao, servico_id: servicoPronto, turno_id: turnoPronto, data: dia(d), guarnicao_id: guarnicao, funcao_id: funcaoMotorista, origem: 'manual', ...extra });
+  return inserir(api.banco, 'alocacao', { militar_id: militar.id, escala_id: escala, unidade_id: api.ids.secao, servico_id: servicoPronto, turno_id: turnoPronto, data: dia(d), modelo_id: guarnicao, funcao_id: funcaoMotorista, origem: 'manual', ...extra });
 }
 type Recorte = { de: string; ate: string } | null;
 /** `recorte`: "Alguns dias" (6.302: de... até); sem ele, o mês inteiro. */
@@ -163,15 +163,15 @@ describe('o que fica de fora, e por quê', () => {
     await marcar(`/api/guarnicoes/${semMarca}/ese/normal?unidade=${api.ids.secao}`, { lancamentoId: (await item('lancamento', 'UNIDADE TÁTICA DE INCÊNDIO', (await item('grupo', 'INCÊNDIO')).id)).id });
     const m = await Promise.all(['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'].map((n) => novoMilitar(n)));
     await alocar(e, m[0]!, 7); // vai
-    await alocar(e, m[1]!, 7, { servico_id: semCat, turno_id: turnoSemCat, guarnicao_id: null, funcao_id: null }); // categoria
-    await alocar(e, m[2]!, 7, { servico_id: semTurno, turno_id: turnoSemEse, guarnicao_id: null, funcao_id: null }); // turno
-    await alocar(e, m[3]!, 8, { guarnicao_id: null, funcao_id: null }); // sem guarnição
-    await alocar(e, m[4]!, 8, { guarnicao_id: semLanc, funcao_id: funcaoMotorista }); // guarnição sem lançamento
-    await alocar(e, m[5]!, 9, { guarnicao_id: semMarca, funcao_id: funcaoMotorista }); // função sem marca na guarnição
+    await alocar(e, m[1]!, 7, { servico_id: semCat, turno_id: turnoSemCat, modelo_id: null, funcao_id: null }); // categoria
+    await alocar(e, m[2]!, 7, { servico_id: semTurno, turno_id: turnoSemEse, modelo_id: null, funcao_id: null }); // turno
+    await alocar(e, m[3]!, 8, { modelo_id: null, funcao_id: null }); // sem guarnição
+    await alocar(e, m[4]!, 8, { modelo_id: semLanc, funcao_id: funcaoMotorista }); // guarnição sem lançamento
+    await alocar(e, m[5]!, 9, { modelo_id: semMarca, funcao_id: funcaoMotorista }); // função sem marca na guarnição
     const soEditar = await alocar(e, m[6]!, 9, { funcao_id: funcaoChefe }); // função só no Editar
     // o acúmulo da primeira alocação (6.268.2: o acúmulo não fica mais de fora; o militar vai na vaga principal, e a combinação sem marca vai para "Falta marcar")
     const primeira = (await api.banco.query<{ id: string }>('select id from alocacao where escala_id = $1 and militar_id = $2', [e, m[0]!.id])).rows[0]!.id;
-    await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [primeira, guarnicao, funcaoChefe]);
+    await api.banco.query('insert into alocacao_acumulo (alocacao_id, modelo_id, funcao_id) values ($1, $2, $3)', [primeira, guarnicao, funcaoChefe]);
     expect(soEditar).toBeTruthy();
 
     const c: ConferenciaDoEse = await (await conferencia(e, 'completa')).json();
@@ -396,7 +396,7 @@ describe('o tráfego do banco', () => {
       [sd],
     );
     await api.banco.query(
-      `insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, guarnicao_id, funcao_id, origem)
+      `insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, modelo_id, funcao_id, origem)
        select m.id, $1::uuid, $2::uuid, $3::uuid, $4::uuid, ($5 || '-' || lpad(d::text, 2, '0'))::date, $6::uuid, $7::uuid, 'manual'
          from militar m cross join generate_series(1, 22) d where m.nome_guerra like 'CHEIO%'`,
       [e, api.ids.secao, servicoPronto, turnoPronto, mes, guarnicao, funcaoMotorista],
@@ -658,7 +658,7 @@ describe('o bloco do ESE de cada unidade (6.268.1)', () => {
     await marcaBloco(api.ids.gb, x.id, motoristaDeX.id);
     const e = await novaEscala('Bloco da unidade');
     const a = await novoMilitar('BLOCO');
-    await alocar(e, a, 12, { guarnicao_id: g, funcao_id: funcaoMotorista });
+    await alocar(e, a, 12, { modelo_id: g, funcao_id: funcaoMotorista });
     // sem marca da 1ª SB: sai com X, como a guarnição do 2º GB manda
     const daSecao = async () => ((await (await exportar(e, 'completa')).json()) as ExportacaoDoEse).incluir[0]!;
     expect(await daSecao()).toMatchObject({ grupo: 'INCÊNDIO', lancamento: 'UNIDADE TÁTICA DE INCÊNDIO', funcao: 'MOTORISTA' });
@@ -684,7 +684,7 @@ describe('o bloco do ESE de cada unidade (6.268.1)', () => {
     await marcar(`/api/guarnicoes/${g}/ese/normal/funcoes?unidade=${api.ids.secao}`, { itens: [{ funcaoId: funcaoMotorista, acumuladas: [], eseFuncaoId: (await funcaoDoEse('MOTORISTA')).id }] });
     // o lançamento troca: a função de X fica guardada e deixa de valer
     await marcar(`/api/guarnicoes/${g}/ese/normal?unidade=${api.ids.secao}`, { lancamentoId: aph.id });
-    await alocar(e, a, 13, { guarnicao_id: g, funcao_id: funcaoMotorista });
+    await alocar(e, a, 13, { modelo_id: g, funcao_id: funcaoMotorista });
     const c: ConferenciaDoEse = await (await conferencia(e, 'completa')).json();
     expect(c.incluir).toBe(0);
     expect(c.faltando.map((f) => [f.cadastro, f.campo])).toEqual([['funcao', 'Função (No ESE)']]);

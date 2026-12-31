@@ -50,7 +50,7 @@ export async function montarPermuta(api: ApiDeTeste, base: BaseDaPermuta, escala
   const bravo = await militarDeTeste(api, base, 'BRAVO');
   const vaga1Depois = o.bravoSemFuncao ? { guarnicao: null, funcao: null } : { guarnicao: base.guarnicao, funcao: funcao1 };
   const alocar = (militar: string, dia: number, vaga: { guarnicao: string | null; funcao: string | null }) =>
-    inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: escala, unidade_id: base.secao, servico_id: base.servico, turno_id: base.turno, data: diaDoMes(base, dia), guarnicao_id: vaga.guarnicao, funcao_id: vaga.funcao, origem: 'manual' });
+    inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: escala, unidade_id: base.secao, servico_id: base.servico, turno_id: base.turno, data: diaDoMes(base, dia), modelo_id: vaga.guarnicao, funcao_id: vaga.funcao, origem: 'manual' });
   const a3 = await alocar(aplicada ? bravo.id : alfa.id, d1, aplicada ? vaga1Depois : { guarnicao: base.guarnicao, funcao: funcao1 });
   const a10 = await alocar(aplicada ? alfa.id : bravo.id, d2, { guarnicao: base.guarnicao, funcao: base.combatente });
   // os dois itens entram na mesma transação da permuta: o banco confere, no fim dela, que são exatamente dois
@@ -59,7 +59,7 @@ export async function montarPermuta(api: ApiDeTeste, base: BaseDaPermuta, escala
     const item = (alocacao: string, original: MilitarDeTeste, novo: MilitarDeTeste, dia: number, antes: { funcao: string }, depois: { guarnicao: string | null; funcao: string | null }) =>
       inserir(tx, 'permuta_item', {
         permuta_id: id, alocacao_id: alocacao, militar_original_id: original.id, militar_novo_id: novo.id, data: diaDoMes(base, dia), servico_id: base.servico, turno_id: base.turno, vigente,
-        guarnicao_original_id: base.guarnicao, funcao_original_id: antes.funcao, guarnicao_depois_id: depois.guarnicao, funcao_depois_id: depois.funcao,
+        modelo_original_id: base.guarnicao, funcao_original_id: antes.funcao, modelo_depois_id: depois.guarnicao, funcao_depois_id: depois.funcao,
       });
     await item(a3, alfa, bravo, d1, { funcao: funcao1 }, vaga1Depois);
     await item(a10, bravo, alfa, d2, { funcao: base.combatente }, { guarnicao: base.guarnicao, funcao: base.combatente });

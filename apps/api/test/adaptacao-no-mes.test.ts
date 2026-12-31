@@ -37,7 +37,7 @@ const turnoDe = async (servico: string, letra: string) => (await linha<{ id: str
 const doMes = async (mes: string, unidade?: string) => pedir<EscalaDoMes>('GET', `/api/escalas/${escala}/mes/${mes}${unidade ? `?unidade=${unidade}` : ''}`);
 const inicios = (e: EscalaDoMes) => [...new Set(e.dias[9]!.faixas.map((f) => f.inicio))].sort();
 const escalar = (mes: string, d: number, turnoId: string, extra: Record<string, unknown> = {}) =>
-  api.pedir('admin', 'POST', `/api/escalas/${escala}/alocacoes?unidade=${api.ids.secao}`, { militarId: militar, data: dia(mes, d), turnoId, guarnicaoId: null, funcaoId: null, ...extra });
+  api.pedir('admin', 'POST', `/api/escalas/${escala}/alocacoes?unidade=${api.ids.secao}`, { militarId: militar, data: dia(mes, d), turnoId, modeloId: null, funcaoId: null, ...extra });
 
 beforeAll(async () => {
   api = await montarApi();
@@ -54,7 +54,7 @@ beforeAll(async () => {
   abt = await criar(`/api/unidades/${api.ids.gb}/guarnicoes`, { nome: 'ABT NM', vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: funcao, minimo: 0, maximo: 3, cnhExigida: null }] } });
   escala = await criar(`/api/unidades/${api.ids.gb}/escalas`, { nome: 'Ordinário NM' });
   await pedir('PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [pronto, bioma] });
-  await pedir('PUT', `/api/escalas/${escala}/vinculos/${atual}`, { itens: [{ guarnicaoId: abt, inicio: '07:00', fim: '19:00' }] });
+  await pedir('PUT', `/api/escalas/${escala}/vinculos/${atual}`, { itens: [{ modeloId: abt, inicio: '07:00', fim: '19:00' }] });
 
   // a 1ª SB adapta os três a partir do mês seguinte; o Pronto dela passa o turno A para 08–20
   // 6.306: o serviço fixo (o Pronto) não se adapta mais pela rota, e a cópia ficaria com outro nome; a adaptação de antes, com o nome dele, é semeada direto, como a de uma base antiga (o assunto aqui é a leitura do mês)
@@ -88,14 +88,14 @@ describe('6.98.6: a escala do mês lê o que está em vigor', () => {
 
   it('a guarnição adaptada entra na faixa nova do serviço, com o nome da cópia', async () => {
     const faixas = (await doMes(prox, api.ids.secao)).dias[9]!.faixas;
-    expect(faixas.find((f) => f.inicio === '08:00')!.guarnicoes.map((g) => [g.guarnicaoId, g.nome])).toEqual([[abtSb, 'ABT da SB']]);
-    expect((await doMes(atual, api.ids.secao)).dias[9]!.faixas.find((f) => f.inicio === '07:00')!.guarnicoes.map((g) => g.guarnicaoId)).toEqual([abt]);
+    expect(faixas.find((f) => f.inicio === '08:00')!.guarnicoes.map((g) => [g.modeloId, g.nome])).toEqual([[abtSb, 'ABT da SB']]);
+    expect((await doMes(atual, api.ids.secao)).dias[9]!.faixas.find((f) => f.inicio === '07:00')!.guarnicoes.map((g) => g.modeloId)).toEqual([abt]);
   });
 
   it('a alocação manual aceita o turno adaptado, na vaga da guarnição adaptada, e recusa o do GB', async () => {
     const doGb = await escalar(prox, 5, await turnoDe(pronto, 'A'));
     expect([doGb.status, ((await doGb.json()) as { erro: string }).erro]).toEqual([409, 'Este turno não faz parte desta escala.']);
-    const dela = await escalar(prox, 5, await turnoDe(prontoSb, 'A'), { guarnicaoId: abtSb, funcaoId: funcao });
+    const dela = await escalar(prox, 5, await turnoDe(prontoSb, 'A'), { modeloId: abtSb, funcaoId: funcao });
     expect(dela.status, await dela.clone().text()).toBeLessThan(300);
     expect(await linha('select servico_id, unidade_id from alocacao where militar_id = $1 and data = $2::date', [militar, dia(prox, 5)])).toEqual([{ servico_id: prontoSb, unidade_id: api.ids.secao }]);
   });
@@ -135,8 +135,8 @@ describe('6.98.6: a escala do mês lê o que está em vigor', () => {
   it('a meta do dia com o modelo do GB aparece como a guarnição adaptada no efetivo', async () => {
     await pedir('PUT', `/api/unidades/${api.ids.secao}/meta-do-dia/${dia(prox, 20)}`, { guarnicoes: [abt] });
     const efetivo = await pedir<EfetivoDoDia>('GET', `/api/unidades/${api.ids.secao}/efetivo-do-dia/${dia(prox, 20)}`);
-    expect(efetivo.guarnicoes.map((g) => g.guarnicaoId)).toEqual([abtSb]);
-    expect((await linha('select guarnicao_id from meta_dia_item i join meta_dia m on m.id = i.meta_dia_id where m.unidade_id = $1 and m.data = $2::date', [api.ids.secao, dia(prox, 20)]))).toEqual([{ guarnicao_id: abt }]);
+    expect(efetivo.guarnicoes.map((g) => g.modeloId)).toEqual([abtSb]);
+    expect((await linha('select modelo_id from meta_dia_item i join meta_dia m on m.id = i.meta_dia_id where m.unidade_id = $1 and m.data = $2::date', [api.ids.secao, dia(prox, 20)]))).toEqual([{ modelo_id: abt }]);
   });
 
   it('com o item travado pelo GB neste mês, o seguinte volta ao turno do GB', async () => {

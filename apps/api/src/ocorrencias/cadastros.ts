@@ -221,7 +221,7 @@ export function cadastrosDasOcorrencias(r: Hono<AmbienteApi>, dep: { banco: Banc
     )).rows;
     const assumiram = (await dep.banco.query<{ militar_id: string; nome: string; sigla: string; fazendo: string | null; assumido_em: Date | string }>(
       `select d.militar_id, ${NOME} as nome, coalesce(un.sigla, '') as sigla, d.assumido_em,
-              (select concat_ws(', ', f.nome, g.nome) from ${NA_ESCALA_AGORA.replaceAll('$1', '$3').replaceAll('$2::time', '$4::time')} s left join funcao f on f.id = s.funcao_id left join guarnicao g on g.id = s.guarnicao_id where s.militar_id = m.id limit 1) as fazendo
+              (select concat_ws(', ', f.nome, g.nome) from ${NA_ESCALA_AGORA.replaceAll('$1', '$3').replaceAll('$2::time', '$4::time')} s left join funcao f on f.id = s.funcao_id left join modelo_guarnicao g on g.id = s.modelo_id where s.militar_id = m.id limit 1) as fazendo
          from despacho_assumido d
          join militar m on m.id = d.militar_id join posto_grad po on po.id = m.posto_grad_id
          left join lateral (select r.unidade_id from rastreio r where r.militar_id = m.id and r.desde <= $2::date and (r.ate is null or r.ate >= $2::date) order by r.desde desc limit 1) l on true

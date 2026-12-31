@@ -73,54 +73,54 @@ export async function versoesEmVigor(c: Consulta, ids: string[], de: string, ate
 async function lerVersoes(c: Consulta, ids: string[], meses?: { de: string; ate: string }): Promise<Map<string, VersaoSalva[]>> {
   const mapa = new Map<string, VersaoSalva[]>(ids.map((id) => [id, []]));
   if (!ids.length) return mapa;
-  const vs = await c.query<{ id: string; guarnicao_id: string; vigencia: string; viatura: string | null; tipo_viatura: string | null; telefone_funcional: string | null; prioridade: number | null; ativa: boolean }>(
+  const vs = await c.query<{ id: string; modelo_id: string; vigencia: string; viatura: string | null; tipo_viatura: string | null; telefone_funcional: string | null; prioridade: number | null; ativa: boolean }>(
     meses
-      ? `select v.id, v.guarnicao_id, to_char(v.vigencia_desde, 'YYYY-MM') as vigencia, v.viatura, v.tipo_viatura, v.telefone_funcional, v.prioridade, v.ativa
-           from guarnicao_versao v
-          where v.guarnicao_id = any($1) and v.vigencia_desde <= $3::date
-            and v.vigencia_desde >= coalesce((select max(x.vigencia_desde) from guarnicao_versao x where x.guarnicao_id = v.guarnicao_id and x.vigencia_desde <= $2::date), date '0001-01-01')
+      ? `select v.id, v.modelo_id, to_char(v.vigencia_desde, 'YYYY-MM') as vigencia, v.viatura, v.tipo_viatura, v.telefone_funcional, v.prioridade, v.ativa
+           from modelo_guarnicao_versao v
+          where v.modelo_id = any($1) and v.vigencia_desde <= $3::date
+            and v.vigencia_desde >= coalesce((select max(x.vigencia_desde) from modelo_guarnicao_versao x where x.modelo_id = v.modelo_id and x.vigencia_desde <= $2::date), date '0001-01-01')
           order by v.vigencia_desde desc`
-      : `select id, guarnicao_id, to_char(vigencia_desde, 'YYYY-MM') as vigencia, viatura, tipo_viatura, telefone_funcional, prioridade, ativa
-           from guarnicao_versao where guarnicao_id = any($1) order by vigencia_desde desc`,
+      : `select id, modelo_id, to_char(vigencia_desde, 'YYYY-MM') as vigencia, viatura, tipo_viatura, telefone_funcional, prioridade, ativa
+           from modelo_guarnicao_versao where modelo_id = any($1) order by vigencia_desde desc`,
     meses ? [ids, mesParaData(meses.de), mesParaData(meses.ate)] : [ids],
   );
   const cs = vs.rows.length
     ? (
-        await c.query<{ guarnicao_versao_id: string; funcao_id: string; funcao: string; minimo: number; maximo: number | null; cnh_exigida: string | null }>(
-          `select co.guarnicao_versao_id, co.funcao_id, f.nome as funcao, co.minimo, co.maximo, co.cnh_exigida
+        await c.query<{ modelo_versao_id: string; funcao_id: string; funcao: string; minimo: number; maximo: number | null; cnh_exigida: string | null }>(
+          `select co.modelo_versao_id, co.funcao_id, f.nome as funcao, co.minimo, co.maximo, co.cnh_exigida
              from composicao co join funcao f on f.id = co.funcao_id
-            where co.guarnicao_versao_id = any($1) order by co.ordem`,
+            where co.modelo_versao_id = any($1) order by co.ordem`,
           [vs.rows.map((v) => v.id)],
         )
       ).rows
     : [];
   for (const v of vs.rows) {
     const composicao: ComposicaoSalva[] = cs
-      .filter((x) => x.guarnicao_versao_id === v.id)
+      .filter((x) => x.modelo_versao_id === v.id)
       .map((x) => ({ funcaoId: x.funcao_id, funcao: x.funcao, minimo: x.minimo, maximo: x.maximo, cnhExigida: x.cnh_exigida }));
-    mapa.get(v.guarnicao_id)!.push({ vigencia: v.vigencia, viatura: v.viatura, tipoViatura: v.tipo_viatura, telefoneFuncional: v.telefone_funcional, prioridade: v.prioridade, ativa: v.ativa, composicao });
+    mapa.get(v.modelo_id)!.push({ vigencia: v.vigencia, viatura: v.viatura, tipoViatura: v.tipo_viatura, telefoneFuncional: v.telefone_funcional, prioridade: v.prioridade, ativa: v.ativa, composicao });
   }
   return mapa;
 }
 
 /** Cria ou substitui a versão da vigência (aaaa-mm) e regrava a composição na ordem recebida. */
-export async function gravarVersao(tx: Consulta, guarnicaoId: string, vigencia: string, v: VersaoGuarnicao): Promise<void> {
+export async function gravarVersao(tx: Consulta, modeloId: string, vigencia: string, v: VersaoGuarnicao): Promise<void> {
   const id = (
     await tx.query<{ id: string }>(
       // o telefone que não veio (a planilha, uma tela que não o tem) continua: o da própria versão ou, numa versão nova, o da anterior
-      `insert into guarnicao_versao (guarnicao_id, vigencia_desde, viatura, tipo_viatura, prioridade, ativa, telefone_funcional)
-       values ($1, $2, $3, $4, $5, $6, case when $7 then $8 else (select telefone_funcional from guarnicao_versao where guarnicao_id = $1 and vigencia_desde < $2::date order by vigencia_desde desc limit 1) end)
-       on conflict (guarnicao_id, vigencia_desde)
+      `insert into modelo_guarnicao_versao (modelo_id, vigencia_desde, viatura, tipo_viatura, prioridade, ativa, telefone_funcional)
+       values ($1, $2, $3, $4, $5, $6, case when $7 then $8 else (select telefone_funcional from modelo_guarnicao_versao where modelo_id = $1 and vigencia_desde < $2::date order by vigencia_desde desc limit 1) end)
+       on conflict (modelo_id, vigencia_desde)
        do update set viatura = excluded.viatura, tipo_viatura = excluded.tipo_viatura, prioridade = excluded.prioridade, ativa = excluded.ativa,
-                     telefone_funcional = case when $7 then excluded.telefone_funcional else guarnicao_versao.telefone_funcional end
+                     telefone_funcional = case when $7 then excluded.telefone_funcional else modelo_guarnicao_versao.telefone_funcional end
        returning id`,
-      [guarnicaoId, mesParaData(vigencia), v.viatura, v.tipoViatura, v.prioridade, v.ativa, v.telefoneFuncional !== undefined, v.telefoneFuncional ?? null],
+      [modeloId, mesParaData(vigencia), v.viatura, v.tipoViatura, v.prioridade, v.ativa, v.telefoneFuncional !== undefined, v.telefoneFuncional ?? null],
     )
   ).rows[0]!.id;
-  await tx.query('delete from composicao where guarnicao_versao_id = $1', [id]);
+  await tx.query('delete from composicao where modelo_versao_id = $1', [id]);
   for (const [i, l] of v.composicao.entries()) {
     await tx.query(
-      'insert into composicao (guarnicao_versao_id, funcao_id, minimo, maximo, cnh_exigida, ordem) values ($1, $2, $3, $4, $5, $6)',
+      'insert into composicao (modelo_versao_id, funcao_id, minimo, maximo, cnh_exigida, ordem) values ($1, $2, $3, $4, $5, $6)',
       [id, l.funcaoId, l.minimo, l.maximo, l.cnhExigida, i],
     );
   }
@@ -130,7 +130,7 @@ export async function gravarVersao(tx: Consulta, guarnicaoId: string, vigencia: 
 export async function carregarFicha(c: Consulta, id: string, leitorId?: string): Promise<FichaGuarnicao | null> {
   const g = (
     await c.query<{ id: string; nome: string }>(
-      'select id, nome from guarnicao where id = $1',
+      'select id, nome from modelo_guarnicao where id = $1',
       [id],
     )
   ).rows[0];
@@ -138,11 +138,11 @@ export async function carregarFicha(c: Consulta, id: string, leitorId?: string):
   const versoes = (await versoesDasGuarnicoes(c, [id])).get(id)!;
   const { rows } = await c.query<{ escalaId: string; escala: string; inicio: string; fim: string }>(
     `select e.id as "escalaId", e.nome as escala, to_char(eg.inicio, 'HH24:MI') as inicio, to_char(eg.fim, 'HH24:MI') as fim
-       from escala_guarnicao eg
+       from escala_modelo_guarnicao eg
        join escala_vinculo_versao v on v.id = eg.versao_id
        join escala e on e.id = v.escala_id
        join unidade dona on dona.id = e.unidade_id
-      where eg.guarnicao_id = $1
+      where eg.modelo_id = $1
         and ($3::uuid is null or exists (select 1 from unidade l where l.id = $3 and (dona.caminho @> l.caminho or l.caminho @> dona.caminho)))
         and v.vigencia_desde = (select max(v2.vigencia_desde) from escala_vinculo_versao v2 where v2.escala_id = v.escala_id and v2.vigencia_desde <= $2)
       order by e.nome, eg.inicio, eg.fim`,
@@ -169,7 +169,7 @@ async function funcoesForaDoCatalogo(c: Consulta, unidadeId: string, v: VersaoGu
 
 
 async function nomeJaUsado(c: Consulta, unidadeId: string, nome: string, exceto?: string): Promise<boolean> {
-  const { rows } = await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where unidade_id = $1', [unidadeId]);
+  const { rows } = await c.query<{ id: string; nome: string }>('select id, nome from modelo_guarnicao where unidade_id = $1', [unidadeId]);
   return rows.some((g) => g.id !== exceto && normalizar(g.nome) === normalizar(nome));
 }
 
@@ -185,7 +185,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
 
   /** Papel de cadastro na unidade da guarnição; 404 se ela não existe. */
   async function daGuarnicao(c: Ctx, id: string): Promise<{ resposta: Response } | { unidadeId: string }> {
-    const unidadeId = await unidadeDoRegistro(dep.banco, 'guarnicao', id);
+    const unidadeId = await unidadeDoRegistro(dep.banco, 'modelo_guarnicao', id);
     if (!unidadeId) return { resposta: c.json({ erro: 'Guarnição não encontrada.' }, 404) };
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     return negado ? { resposta: negado } : { unidadeId };
@@ -267,11 +267,11 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const mes = c.req.query('mes') ?? hojeRecife().slice(0, 7);
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
     // 6.98.5: os modelos da unidade e os que descem (o vigente no mês é o que vale para o encobrimento)
-    const vistos = encobrir(await candidatos(dep.banco, 'guarnicao', u, mes));
+    const vistos = encobrir(await candidatos(dep.banco, 'modelo_guarnicao', u, mes));
     const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
     const valem = new Map(vistos.map((v) => [v.id, v.apto]));
     const { rows } = await dep.banco.query<LinhaDaAdaptacao & { id: string; nome: string; herdado_de: string | null }>(
-      `select x.id, x.nome, case when x.unidade_id = $2 then null else un.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('guarnicao').colunas} from guarnicao x join unidade un on un.id = x.unidade_id where x.id = any($1::uuid[])`,
+      `select x.id, x.nome, case when x.unidade_id = $2 then null else un.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('modelo_guarnicao').colunas} from modelo_guarnicao x join unidade un on un.id = x.unidade_id where x.id = any($1::uuid[])`,
       [vistos.map((v) => v.id), u],
     );
     const versoes = await versoesDasGuarnicoes(dep.banco, rows.map((g) => g.id));
@@ -310,12 +310,12 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const campos = await funcoesForaDoCatalogo(dep.banco, u, d.versao, 'versao.');
     if (Object.keys(campos).length) return c.json({ erro: 'Confira os campos destacados.', campos }, 400);
     if (await nomeJaUsado(dep.banco, u, d.nome)) return c.json({ erro: MSG_NOME['23505'] }, 409);
-    const naLinha = await nomeNaLinha(dep.banco, 'guarnicao', u, d.nome);
+    const naLinha = await nomeNaLinha(dep.banco, 'modelo_guarnicao', u, d.nome);
     if (naLinha) return recusaDoNomeNaLinha(c, naLinha);
     try {
       const ficha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         const id = (
-          await tx.query<{ id: string }>('insert into guarnicao (unidade_id, nome) values ($1, $2) returning id', [u, d.nome])
+          await tx.query<{ id: string }>('insert into modelo_guarnicao (unidade_id, nome) values ($1, $2) returning id', [u, d.nome])
         ).rows[0]!.id;
         await gravarVersao(tx, id, d.vigencia, d.versao);
         await travarSeOTemaEstiver(tx, 'guarnicoes', u, id);
@@ -329,14 +329,14 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
 
   r.get('/guarnicoes/:id', async (c) => {
     const id = c.req.param('id');
-    const donaId = await unidadeDoRegistro(dep.banco, 'guarnicao', id);
+    const donaId = await unidadeDoRegistro(dep.banco, 'modelo_guarnicao', id);
     if (!donaId) return c.json({ erro: 'Guarnição não encontrada.' }, 404);
     // 6.98.5: a ficha herdada abre só para leitura: o acesso é conferido na unidade de quem lê (`?unidade=`, a dona ou uma abaixo dela)
     const leitor = await unidadeQueLe(c, dep.banco, donaId);
     if (leitor instanceof Response) return leitor;
     const negado = await exigirPapel(c, leitor.unidadeId, CADASTRO);
     if (negado) return negado;
-    return c.json({ ...(await carregarFicha(dep.banco, id, leitor.unidadeId))!, herdadoDe: leitor.herdadoDe, ...(await adaptacaoNaFicha(c, dep.banco, 'guarnicao', id, donaId, leitor.unidadeId)) });
+    return c.json({ ...(await carregarFicha(dep.banco, id, leitor.unidadeId))!, herdadoDe: leitor.herdadoDe, ...(await adaptacaoNaFicha(c, dep.banco, 'modelo_guarnicao', id, donaId, leitor.unidadeId)) });
   });
 
   r.patch('/guarnicoes/:id', async (c) => {
@@ -348,14 +348,14 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const corpo = await lerCorpo(c, EdicaoGuarnicao);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
-    const atual = (await dep.banco.query<{ nome: string }>('select nome from guarnicao where id = $1', [id])).rows[0]!;
+    const atual = (await dep.banco.query<{ nome: string }>('select nome from modelo_guarnicao where id = $1', [id])).rows[0]!;
     if (d.nome && (await nomeJaUsado(dep.banco, acesso.unidadeId, d.nome, id))) return c.json({ erro: MSG_NOME['23505'] }, 409);
-    const naLinha = d.nome ? await nomeNaLinhaAoRenomear(dep.banco, 'guarnicao', id, acesso.unidadeId, d.nome) : null;
+    const naLinha = d.nome ? await nomeNaLinhaAoRenomear(dep.banco, 'modelo_guarnicao', id, acesso.unidadeId, d.nome) : null;
     if (naLinha) return recusaDoNomeNaLinha(c, naLinha);
     try {
       const ficha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-        await tx.query('update guarnicao set nome = $2 where id = $1', [id, d.nome ?? atual.nome]);
-        await registrarMudanca(tx, 'guarnicao', id, 'os dados', c.get('usuarioId'));
+        await tx.query('update modelo_guarnicao set nome = $2 where id = $1', [id, d.nome ?? atual.nome]);
+        await registrarMudanca(tx, 'modelo_guarnicao', id, 'os dados', c.get('usuarioId'));
         return carregarFicha(tx, id);
       });
       return c.json(ficha);
@@ -389,8 +389,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
           composicao: base.composicao.map((x) => ({ funcaoId: x.funcaoId, minimo: x.minimo, maximo: x.maximo, cnhExigida: x.cnhExigida as VersaoGuarnicao['composicao'][number]['cnhExigida'] })),
         });
       }
-      await tx.query('update guarnicao_versao set ativa = $2 where guarnicao_id = $1 and vigencia_desde >= $3', [id, ativa, mesParaData(aPartirDe)]);
-      await registrarMudanca(tx, 'guarnicao', id, 'a situação', c.get('usuarioId'));
+      await tx.query('update modelo_guarnicao_versao set ativa = $2 where modelo_id = $1 and vigencia_desde >= $3', [id, ativa, mesParaData(aPartirDe)]);
+      await registrarMudanca(tx, 'modelo_guarnicao', id, 'a situação', c.get('usuarioId'));
       return carregarFicha(tx, id);
     });
     return c.json(ficha);
@@ -411,7 +411,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (Object.keys(campos).length) return c.json({ erro: 'Confira os campos destacados.', campos }, 400);
     const ficha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
       await gravarVersao(tx, id, mes, corpo.dados);
-      await registrarMudanca(tx, 'guarnicao', id, `a versão de ${mesPorExtenso(mes)}`, c.get('usuarioId'));
+      await registrarMudanca(tx, 'modelo_guarnicao', id, `a versão de ${mesPorExtenso(mes)}`, c.get('usuarioId'));
       return carregarFicha(tx, id);
     });
     return c.json(ficha);

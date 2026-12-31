@@ -24,7 +24,7 @@ async function servico(banco: Banco, unidade: string, nome: string, turnos: [str
 const faixas = async (banco: Banco, guarnicao: string) =>
   (
     await banco.query<{ inicio: string; fim: string }>(
-      `select to_char(inicio, 'HH24:MI') as inicio, to_char(fim, 'HH24:MI') as fim from escala_guarnicao where guarnicao_id = $1 order by inicio, fim`,
+      `select to_char(inicio, 'HH24:MI') as inicio, to_char(fim, 'HH24:MI') as fim from escala_modelo_guarnicao where modelo_id = $1 order by inicio, fim`,
       [guarnicao],
     )
   ).rows.map((r) => `${r.inicio}-${r.fim}`);

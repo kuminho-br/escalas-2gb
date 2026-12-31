@@ -25,7 +25,7 @@ async function criarMilitar(nome: string, posto: string, antiguidade: number | n
   await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
 }
 const alocar = (nome: string, servicoNome: string, data: string) =>
-  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escalaId, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]!.turno, data, guarnicao_id: null, funcao_id: null, origem: 'manual' });
+  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escalaId, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]!.turno, data, modelo_id: null, funcao_id: null, origem: 'manual' });
 const criarCota = async (quantidade: number, mesDaCota = mes): Promise<Cota & { id: string }> => {
   const r = await api.pedir('escalante', 'POST', `${secao()}/cotas`, { mes: mesDaCota, servicoId: servico.JES!.id, quantidade, prioridade: 1 });
   expect(r.status).toBe(201);
@@ -157,7 +157,7 @@ describe('quem está escalado no dia (GET /api/cotas/:id/escalados)', () => {
     const cota = await criarCota(10);
     const turnoB = await inserir(api.banco, 'turno', { servico_id: servico.JES!.id, letra: 'B', inicio: '20:00', fim: '23:00' });
     await alocar('NOVAES', 'JES', dia(10));
-    await inserir(api.banco, 'alocacao', { militar_id: militar.NOVAES, escala_id: escalaId, servico_id: servico.JES!.id, turno_id: turnoB, data: dia(10), guarnicao_id: null, funcao_id: null, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: militar.NOVAES, escala_id: escalaId, servico_id: servico.JES!.id, turno_id: turnoB, data: dia(10), modelo_id: null, funcao_id: null, origem: 'manual' });
     expect(((await (await escalados(cota.id, dia(10))).json()) as EscaladosNoDia).nomes).toEqual(['2º SGT NOVAES']);
   });
 
@@ -220,7 +220,7 @@ describe('a cota de quantidade 0 e as metas', () => {
 
   it('a cota de 0 sem sobra recusa escalar ("esgotada"), e o dia sem cota dela recusa pela frase do dia', async () => {
     await criarCota(0);
-    const escalar = (nome: string, data: string) => api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[nome], data, turnoId: servico.JES!.turno, guarnicaoId: null, funcaoId: null });
+    const escalar = (nome: string, data: string) => api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[nome], data, turnoId: servico.JES!.turno, modeloId: null, funcaoId: null });
     const r = await escalar('NOVAES', dia(10));
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe(`A cota de JES em ${mesPorExtenso(mes)} acabou. Para escalar mais, aumente a cota na tela Cotas.`);

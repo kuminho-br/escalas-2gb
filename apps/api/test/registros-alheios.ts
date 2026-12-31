@@ -55,7 +55,7 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   // um link da unidade alheia (6.128): editar e retirar é de quem tem alcance de cadastro sobre ela; a imagem é de quem vê o link
   ids['links-da-unidade'] = await inserir(api.banco, 'link_da_unidade', { unidade_id: outra, ordem: 1, nome: 'Alheio', endereco: 'https://alheio.exemplo.test/', icone: 'galeria', galeria: 'portal' });
   // acúmulo da alocação alheia (Fase 4.1.1)
-  ids.acumulos = await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: ids.alocacoes, guarnicao_id: ids.guarnicoes, funcao_id: ids.funcoes });
+  ids.acumulos = await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: ids.alocacoes, modelo_id: ids.guarnicoes, funcao_id: ids.funcoes });
   // uma permuta da unidade alheia (6.85): autorizar, recusar e desfazer são da gestão dela
   const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
   const outroMilitar = await inserir(api.banco, 'militar', { matricula: '100981-2', posto_grad_id: sd, nome_guerra: 'ALHEIO2' });
@@ -102,7 +102,7 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   const natureza = await inserir(api.banco, 'ocorrencia_natureza', { nome: 'Natureza alheia' });
   await inserir(api.banco, 'municipio', { codigo_ibge: '2600999', nome: 'Município alheio' });
   ids.ocorrencias = await inserir(api.banco, 'ocorrencia', { unidade_id: outra, codigo_ibge: '2600999', natureza_id: natureza, acionada_em: `${atual}-02T12:00:00Z`, dia_de_servico: `${atual}-02`, turno_do_mapa: 1, registrada_por: api.usuarios.admin, estado_das_vitimas: 'alheio' });
-  ids.empenhos = await inserir(api.banco, 'ocorrencia_empenho', { ocorrencia_id: ids.ocorrencias, guarnicao_id: ids.guarnicoes, empenhada_em: `${atual}-02T12:05:00Z`, empenhada_por: api.usuarios.admin });
+  ids.empenhos = await inserir(api.banco, 'ocorrencia_empenho', { ocorrencia_id: ids.ocorrencias, modelo_id: ids.guarnicoes, empenhada_em: `${atual}-02T12:05:00Z`, empenhada_por: api.usuarios.admin });
   // os cadastros das ocorrências (6.210.1): os do administrador, e o habilitado da unidade alheia
   ids.naturezas = natureza;
   ids.grupos = await inserir(api.banco, 'ocorrencia_grupo', { natureza_id: natureza, nome: 'Grupo alheio' });

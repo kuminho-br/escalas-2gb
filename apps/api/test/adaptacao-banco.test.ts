@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Banco } from '../src/banco/banco.ts';
 import { PASTA_MIGRACOES } from '../src/banco/migrar.ts';
-import { bancoDeTeste, inserir } from './banco-teste.ts';
+import { bancoDeTeste, bancoDeTesteAte, inserir } from './banco-teste.ts';
 
 // 6.98.6, Tarefa 1: as colunas da adaptação, a trava do item e as funções do banco que dizem o que vale no mês. Árvore fictícia (D7): CBMPE > 2º GB > 1ª SB e 2ª SB.
 let banco: Banco;
@@ -107,9 +107,9 @@ describe('6.98.6: a adaptação no mês', () => {
   });
 
   it('a guarnição segue a mesma regra, sem olhar o ativo', async () => {
-    const base = await inserir(banco, 'guarnicao', { unidade_id: gb, nome: 'ABT' });
-    const copia = await inserir(banco, 'guarnicao', { unidade_id: sb1, nome: 'ABT', adapta_id: base, adaptacao_desde: '2027-01-01' });
-    const g = async (mes: string) => (await banco.query<{ id: string }>('select guarnicao_em_vigor($1, $2, $3::date) as id', [base, sb1, mes])).rows[0]!.id;
+    const base = await inserir(banco, 'modelo_guarnicao', { unidade_id: gb, nome: 'ABT' });
+    const copia = await inserir(banco, 'modelo_guarnicao', { unidade_id: sb1, nome: 'ABT', adapta_id: base, adaptacao_desde: '2027-01-01' });
+    const g = async (mes: string) => (await banco.query<{ id: string }>('select modelo_em_vigor($1, $2, $3::date) as id', [base, sb1, mes])).rows[0]!.id;
     expect(await g('2026-12-01')).toBe(base);
     expect(await g('2027-01-01')).toBe(copia);
   });
@@ -151,8 +151,14 @@ describe('6.98.6: as restrições', () => {
   });
 
   it('a migração roda de novo sem erro', async () => {
-    const sql = readFileSync(join(PASTA_MIGRACOES, '0067_adaptacao.sql'), 'utf8');
-    await banco.exec(sql);
-    await banco.exec(sql);
+    // 9.1.1: a 0067 fala das tabelas `guarnicao*`, que a 0137 renomeou: roda de novo no banco de antes dela
+    const antes = await bancoDeTesteAte('0137');
+    try {
+      const sql = readFileSync(join(PASTA_MIGRACOES, '0067_adaptacao.sql'), 'utf8');
+      await antes.exec(sql);
+      await antes.exec(sql);
+    } finally {
+      await antes.fechar();
+    }
   });
 });

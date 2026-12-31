@@ -31,7 +31,7 @@ async function medir<T>(fn: (c: Consulta) => Promise<T>): Promise<{ resultado: T
   const base = api.banco; // o banco de teste já mede (pglite.ts)
   const c: Consulta = {
     query: (sql: string, params?: unknown[]) => {
-      if (/from guarnicao_versao (v\s+)?where (v\.)?guarnicao_id = any/.test(sql)) leu.versoes++;
+      if (/from modelo_guarnicao_versao (v\s+)?where (v\.)?modelo_id = any/.test(sql)) leu.versoes++;
       if (/from escala_vinculo_versao where escala_id/.test(sql)) leu.vinculos++;
       // as consultas que contam quem ocupa a função (as alocações e os acúmulos juntos)
       if (/from alocacao_acumulo x join alocacao a/.test(sql)) leu.ocupantes++;
@@ -68,7 +68,7 @@ beforeAll(async () => {
     });
     guarnicoes.push((await g.json()).id);
   }
-  const criarEscala = async (unidade: string, nome: string, servicoId: string, itens: { guarnicaoId: string; inicio: string; fim: string }[]) => {
+  const criarEscala = async (unidade: string, nome: string, servicoId: string, itens: { modeloId: string; inicio: string; fim: string }[]) => {
     const id = (await (await api.pedir('admin', 'POST', `/api/unidades/${unidade}/escalas`, { nome })).json()).id as string;
     expect((await api.pedir('admin', 'PUT', `/api/escalas/${id}/servicos`, { servicoIds: [servicoId] })).status).toBe(200);
     if (itens.length) expect((await api.pedir('admin', 'PUT', `/api/escalas/${id}/vinculos/${MES}`, { itens })).status).toBe(200);
@@ -78,7 +78,7 @@ beforeAll(async () => {
   const [abt, aco, aph] = guarnicoes as [string, string, string];
   abtId = abt;
   acoId = aco;
-  const faixa = (inicio: string, fim: string, ids: string[]) => ids.map((guarnicaoId) => ({ guarnicaoId, inicio, fim }));
+  const faixa = (inicio: string, fim: string, ids: string[]) => ids.map((modeloId) => ({ modeloId, inicio, fim }));
   escalaA = await criarEscala(api.ids.secao, 'Ordinário', pronto.id, [...faixa('08:00', '20:00', [abt, aco, aph]), ...faixa('20:00', '08:00', [abt, aco])]);
   escalaB = await criarEscala(api.ids.secao, 'Reforço', reforco.id, [...faixa('08:00', '20:00', [abt, aco]), ...faixa('20:00', '08:00', [aph])]);
   const operacao = await servico(api.ids.gb, 'Operação');
@@ -94,13 +94,13 @@ beforeAll(async () => {
   await inserir(api.banco, 'vinculo_externo', { militar_id: militar.MIL1, unidade_id: api.ids.gb, desde: '2026-12-01' });
   // gente nas vagas do dia: o Ordinário tem o Motorista e o Chefe da ABT no Pronto A, e o Reforço o Auxiliar da ACO
   const alocar = (nome: string, escala: string, turno: string, servicoId: string, guarnicao: string, funcaoId: string) =>
-    inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servicoId, turno_id: turno, data: DIA, guarnicao_id: guarnicao, funcao_id: funcaoId, origem: 'manual' });
+    inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servicoId, turno_id: turno, data: DIA, modelo_id: guarnicao, funcao_id: funcaoId, origem: 'manual' });
   await alocar('MIL2', escalaA, pronto.a, pronto.id, guarnicoes[0]!, motorista);
   await alocar('MIL3', escalaA, pronto.a, pronto.id, guarnicoes[0]!, chefe);
   await alocar('MIL4', escalaB, reforco.b, reforco.id, guarnicoes[1]!, auxiliar);
   // 6.219: MIL5 é Auxiliar da ABT no Pronto A e acumula o Sapador dela (que tem 1 vaga): o acúmulo ocupa a função como qualquer outro
   const doMil5 = await alocar('MIL5', escalaA, pronto.a, pronto.id, guarnicoes[0]!, auxiliar);
-  await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doMil5, guarnicao_id: guarnicoes[0]!, funcao_id: sapador });
+  await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doMil5, modelo_id: guarnicoes[0]!, funcao_id: sapador });
   sapadorId = sapador;
 });
 afterAll(async () => {
@@ -141,15 +141,15 @@ describe('a função acumulada', () => {
   it('continua ocupando a vaga: a ABT já tem quem acumula o Sapador, a ACO não', async () => {
     const { opcoes } = (await montarPainelDoDia(api.banco, api.ids.secao, militar.MIL1!, DIA))!;
     const doOrdinarioDeDia = opcoes.filter((o) => o.escalaId === escalaA && o.inicio === '08:00' && o.fim === '20:00' && o.funcaoId === sapadorId);
-    expect(doOrdinarioDeDia.map((o) => o.guarnicaoId).sort()).toEqual([acoId].sort());
-    expect(doOrdinarioDeDia.map((o) => o.guarnicaoId)).not.toContain(abtId);
+    expect(doOrdinarioDeDia.map((o) => o.modeloId).sort()).toEqual([acoId].sort());
+    expect(doOrdinarioDeDia.map((o) => o.modeloId)).not.toContain(abtId);
   });
 });
 
 describe('a alocação com a guarnição e sem a função', () => {
   it('não quebra o painel nem a contagem dos ocupantes (o esquema permite, e a consulta antiga a deixava de fora)', async () => {
     const servicoId = (await api.banco.query<{ servico_id: string }>('select servico_id from turno where id = $1', [prontoA])).rows[0]!.servico_id;
-    const id = await inserir(api.banco, 'alocacao', { militar_id: militar.MIL12, escala_id: escalaA, servico_id: servicoId, turno_id: prontoA, data: DIA, guarnicao_id: abtId, funcao_id: null, origem: 'manual' });
+    const id = await inserir(api.banco, 'alocacao', { militar_id: militar.MIL12, escala_id: escalaA, servico_id: servicoId, turno_id: prontoA, data: DIA, modelo_id: abtId, funcao_id: null, origem: 'manual' });
     try {
       const antes = await ocupantesDasFuncoes(api.banco, escalaA, DIA, { inicio: '08:00', fim: '20:00' }, [abtId, acoId], api.ids.secao);
       expect([...antes.keys()].every((k) => !k.endsWith('|null') && !k.endsWith('|'))).toBe(true);

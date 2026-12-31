@@ -33,7 +33,7 @@ const criarMilitar = async (nome: string, n: number) => {
 const alocar = (nome: string, servicoNome: string, data: string, escala = escalaId) =>
   inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]!.turno, data, origem: 'manual' });
 const escalar = (nome: string, servicoNome: string, data: string) =>
-  api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[nome], data, turnoId: servico[servicoNome]!.turno, guarnicaoId: null, funcaoId: null });
+  api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[nome], data, turnoId: servico[servicoNome]!.turno, modeloId: null, funcaoId: null });
 const erro = async (r: Response) => ((await r.json()) as { erro: string }).erro;
 
 beforeAll(async () => {

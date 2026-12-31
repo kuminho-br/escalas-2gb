@@ -16,7 +16,7 @@ import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { metaDoDia, metaPadraoDoDia } from './meta.ts';
 
 type Entrada = {
-  guarnicaoId: string; funcaoId: string; acumulo: boolean; alocacaoId: string; acumuloId: string | null;
+  modeloId: string; funcaoId: string; acumulo: boolean; alocacaoId: string; acumuloId: string | null;
   militarId: string; posto: string; nomeGuerra: string; matricula: string; inicio: string; fim: string; escalaId: string; motorista: boolean; cnh: SemFuncaoNoEfetivo['militares'][number]['cnh']; permutaDe?: { posto: string; nomeGuerra: string };
   servico: { id: string; nome: string; cor: string }; intervalo: Intervalo;
   /** o turno que começou no dia anterior: só o trecho que continua (6.106) */
@@ -62,7 +62,7 @@ async function vinculosDoDia(c: Consulta, unidadeId: string, mes: string, memo: 
       const fim = it.fim.slice(0, 5);
       if (!faixas.has(`${inicio}|${fim}`)) continue;
       const v: VinculoNoDia = { escalaId: e.id, escala: e.nome, inicio, fim, intervalo: intervaloDoTurno(inicio, fim) };
-      porGuarnicao.set(it.guarnicaoId, [...(porGuarnicao.get(it.guarnicaoId) ?? []), v]);
+      porGuarnicao.set(it.modeloId, [...(porGuarnicao.get(it.modeloId) ?? []), v]);
     }
   }
   return porGuarnicao;
@@ -93,10 +93,10 @@ function doDiaSeguinte(inicio: string, fim: string): Intervalo {
 async function entradasDoDia(c: Consulta, unidadeId: string, data: string): Promise<Entrada[]> {
   const alocacoes = (
     await c.query<{
-      id: string; militar_id: string; guarnicao_id: string; funcao_id: string; inicio: string; fim: string; escala_id: string; motorista: boolean; cnh: Entrada['cnh'];
+      id: string; militar_id: string; modelo_id: string; funcao_id: string; inicio: string; fim: string; escala_id: string; motorista: boolean; cnh: Entrada['cnh'];
       servico_id: string; servico: string; cor: string; nome_guerra: string; matricula: string; posto: string; vem: string | null; vai: string | null; posto_ordem: number; antiguidade: number | null;
     }>(
-      `select a.id, a.militar_id, a.guarnicao_id, a.funcao_id, a.escala_id, ${INICIO_NO_DIA} as inicio, ${FIM_NO_DIA} as fim, ${VEM_DO_DIA} as vem, ${VAI_PARA_O_DIA} as vai,
+      `select a.id, a.militar_id, a.modelo_id, a.funcao_id, a.escala_id, ${INICIO_NO_DIA} as inicio, ${FIM_NO_DIA} as fim, ${VEM_DO_DIA} as vem, ${VAI_PARA_O_DIA} as vai,
               s.id as servico_id, s.nome as servico, s.cor, m.nome_guerra, m.matricula, m.motorista, m.cnh, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade
          from alocacao a
          join escala e on e.id = a.escala_id
@@ -104,20 +104,20 @@ async function entradasDoDia(c: Consulta, unidadeId: string, data: string): Prom
          join servico s on s.id = a.servico_id
          join militar m on m.id = a.militar_id
          join posto_grad p on p.id = m.posto_grad_id
-        where a.unidade_id = $1 and ${DO_DIA_ONTEM_OU_AMANHA} and a.guarnicao_id is not null and a.funcao_id is not null`,
+        where a.unidade_id = $1 and ${DO_DIA_ONTEM_OU_AMANHA} and a.modelo_id is not null and a.funcao_id is not null`,
       [unidadeId, data],
     )
   ).rows;
   if (!alocacoes.length) return [];
   const acumulos = (
-    await c.query<{ id: string; alocacao_id: string; guarnicao_id: string; funcao_id: string }>(
-      'select id, alocacao_id, guarnicao_id, funcao_id from alocacao_acumulo where alocacao_id = any($1::uuid[])',
+    await c.query<{ id: string; alocacao_id: string; modelo_id: string; funcao_id: string }>(
+      'select id, alocacao_id, modelo_id, funcao_id from alocacao_acumulo where alocacao_id = any($1::uuid[])',
       [alocacoes.map((a) => a.id)],
     )
   ).rows;
   const permutas = await permutasAutorizadas(c, alocacoes.map((a) => a.id));
-  const entrada = (a: (typeof alocacoes)[number], guarnicaoId: string, funcaoId: string, acumuloId: string | null): Entrada => ({
-    guarnicaoId, funcaoId, acumulo: acumuloId !== null, alocacaoId: a.id, acumuloId, militarId: a.militar_id, posto: a.posto, nomeGuerra: a.nome_guerra, matricula: a.matricula,
+  const entrada = (a: (typeof alocacoes)[number], modeloId: string, funcaoId: string, acumuloId: string | null): Entrada => ({
+    modeloId, funcaoId, acumulo: acumuloId !== null, alocacaoId: a.id, acumuloId, militarId: a.militar_id, posto: a.posto, nomeGuerra: a.nome_guerra, matricula: a.matricula,
     inicio: a.inicio, fim: a.fim, escalaId: a.escala_id, motorista: a.motorista, cnh: a.cnh, ...(permutas.get(a.id) ? { permutaDe: { posto: permutas.get(a.id)!.original.posto, nomeGuerra: permutas.get(a.id)!.original.nomeGuerra } } : {}), servico: { id: a.servico_id, nome: a.servico, cor: a.cor }, intervalo: a.vai ? doDiaSeguinte(a.inicio, a.fim) : intervaloDoTurno(a.inicio, a.fim),
     ...(a.vem ? { vemDoDia: a.vem } : {}),
     ...(a.vai ? { vaiParaODia: a.vai } : {}),
@@ -131,8 +131,8 @@ async function entradasDoDia(c: Consulta, unidadeId: string, data: string): Prom
     return y.posto - x.posto || (x.antiguidade < y.antiguidade ? -1 : x.antiguidade > y.antiguidade ? 1 : 0) || (a.matricula < b.matricula ? -1 : a.matricula > b.matricula ? 1 : 0);
   };
   return [
-    ...alocacoes.map((a) => entrada(a, a.guarnicao_id, a.funcao_id, null)),
-    ...acumulos.map((x) => entrada(alocacoes.find((a) => a.id === x.alocacao_id)!, x.guarnicao_id, x.funcao_id, x.id)),
+    ...alocacoes.map((a) => entrada(a, a.modelo_id, a.funcao_id, null)),
+    ...acumulos.map((x) => entrada(alocacoes.find((a) => a.id === x.alocacao_id)!, x.modelo_id, x.funcao_id, x.id)),
   ].sort(doMaisAntigo);
 }
 
@@ -154,7 +154,7 @@ async function semFuncaoDoDia(c: Consulta, unidadeId: string, data: string): Pro
        join servico s on s.id = a.servico_id
        join militar m on m.id = a.militar_id
        join posto_grad p on p.id = m.posto_grad_id
-      where a.unidade_id = $1 and e.ativa and e.distribuicao = 'pre_escala' and a.data = $2::date and a.guarnicao_id is null
+      where a.unidade_id = $1 and e.ativa and e.distribuicao = 'pre_escala' and a.data = $2::date and a.modelo_id is null
       order by inicio, e.nome, m.nome_guerra`,
     [unidadeId, data],
   );
@@ -261,24 +261,24 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
   const cotasDoMesLidas = await cotasDoMes(c, unidadeId, mes);
 
   // as guarnições do painel: as da meta, na ordem de ativação, e depois as de fora da meta que têm gente no dia, pelo nome
-  const naMeta = meta.guarnicoes.map((g) => g.guarnicaoId);
+  const naMeta = meta.guarnicoes.map((g) => g.modeloId);
   // 6.280: a guarnição aparece pelo que é de hoje ou de ontem: quem é só do dia seguinte não a traz para o painel
-  const foraDaMeta = [...new Set(entradas.filter((e) => !e.vaiParaODia).map((e) => e.guarnicaoId))].filter((id) => !naMeta.includes(id));
+  const foraDaMeta = [...new Set(entradas.filter((e) => !e.vaiParaODia).map((e) => e.modeloId))].filter((id) => !naMeta.includes(id));
   const todas = [...naMeta, ...foraDaMeta];
   // "Desativadas hoje": as da meta padrão do dia que não estão na meta do dia (só quando o dia tem meta própria)
-  const doPadrao = meta.origem === 'dia' ? (await metaPadraoDoDia(c, unidadeId, data)).guarnicoes.filter((g) => !naMeta.includes(g.guarnicaoId)) : [];
-  const versoesDasDesativadas = await versoesDasGuarnicoes(c, doPadrao.map((g) => g.guarnicaoId), memo);
-  const desativadas = doPadrao.map((g) => ({ guarnicaoId: g.guarnicaoId, nome: g.nome, viatura: versaoNoMes(versoesDasDesativadas.get(g.guarnicaoId) ?? [], mes)?.viatura ?? null }));
+  const doPadrao = meta.origem === 'dia' ? (await metaPadraoDoDia(c, unidadeId, data)).guarnicoes.filter((g) => !naMeta.includes(g.modeloId)) : [];
+  const versoesDasDesativadas = await versoesDasGuarnicoes(c, doPadrao.map((g) => g.modeloId), memo);
+  const desativadas = doPadrao.map((g) => ({ modeloId: g.modeloId, nome: g.nome, viatura: versaoNoMes(versoesDasDesativadas.get(g.modeloId) ?? [], mes)?.viatura ?? null }));
   if (!todas.length) return { data, meta: { origem: meta.origem, total: 0, ativadas: 0 }, guarnicoes: [], desativadas, cotas: cotasRestantes(cotasDoMesLidas), semEscala, semFuncao };
 
-  const nomes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [todas])).rows.map((g) => [g.id, g.nome]));
+  const nomes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from modelo_guarnicao where id = any($1::uuid[])', [todas])).rows.map((g) => [g.id, g.nome]));
   const funcoes = new Map(
     (await c.query<{ id: string; nome: string }>('select id, nome from funcao where id = any($1::uuid[])', [[...new Set(entradas.map((e) => e.funcaoId))]])).rows.map((f) => [f.id, f.nome]),
   );
   const versoes = await versoesDasGuarnicoes(c, todas, memo);
 
   // "Função Guarnição" de cada entrada; no acúmulo, a vaga original da alocação; na vaga original, os acúmulos dela
-  const vagaDe = (e: Entrada) => `${funcoes.get(e.funcaoId) ?? ''} ${nomes.get(e.guarnicaoId) ?? ''}`.trim();
+  const vagaDe = (e: Entrada) => `${funcoes.get(e.funcaoId) ?? ''} ${nomes.get(e.modeloId) ?? ''}`.trim();
   const acumulaCom = (e: Entrada): string[] =>
     entradas.filter((x) => x.alocacaoId === e.alocacaoId && x.acumulo !== e.acumulo).map(vagaDe);
 
@@ -286,14 +286,14 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
   const escalasDosVinculos = [...new Set([...vinculos.values()].flatMap((vs) => vs.map((v) => v.escalaId)))];
   const escalasFora = await escalasForaDaCota(c, unidadeId, mes, data, escalasDosVinculos, cotasDoMesLidas, entradas.filter((e) => !e.vaiParaODia), semFuncao);
 
-  const montar = (guarnicaoId: string, ordem: number | null): GuarnicaoNoEfetivo => {
-    const versao = versaoNoMes(versoes.get(guarnicaoId) ?? [], mes);
+  const montar = (modeloId: string, ordem: number | null): GuarnicaoNoEfetivo => {
+    const versao = versaoNoMes(versoes.get(modeloId) ?? [], mes);
     // modelo desativado (ou ainda sem versão no mês) não tem horário no dia: aparece como "não ativada", sem faltas
     const composicao = versao?.composicao ?? [];
-    const horarios = versao?.ativa ? (vinculos.get(guarnicaoId) ?? []) : [];
+    const horarios = versao?.ativa ? (vinculos.get(modeloId) ?? []) : [];
     // 6.280: só o serviço que termina à meia-noite (o de 00h às 24h) tem a ponta das 24h às 08h; o dia seguinte não entra no cartão que vai até as 08h ou que acaba antes das 24h
     const terminaNaMeiaNoite = horarios.length > 0 && Math.max(...horarios.map((h) => h.intervalo.fim)) === 1440;
-    const dela = entradas.filter((e) => e.guarnicaoId === guarnicaoId && (!e.vaiParaODia || terminaNaMeiaNoite));
+    const dela = entradas.filter((e) => e.modeloId === modeloId && (!e.vaiParaODia || terminaNaMeiaNoite));
     // o que continua de ontem (6.106) só se desenha: não ativa, não fecha vaga nem conta como alocado do dia
     const doDia = dela.filter((e) => !e.vemDoDia && !e.vaiParaODia);
     const ocupacoes: Ocupacao[] = doDia.map((e) => ({ ...e.intervalo, funcaoId: e.funcaoId }));
@@ -331,8 +331,8 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
       ),
     }));
     return {
-      guarnicaoId,
-      nome: nomes.get(guarnicaoId) ?? '',
+      modeloId,
+      nome: nomes.get(modeloId) ?? '',
       viatura: versao?.viatura ?? null,
       ordem,
       ativada,

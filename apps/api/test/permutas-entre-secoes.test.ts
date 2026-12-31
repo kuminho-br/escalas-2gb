@@ -167,9 +167,9 @@ describe('a permuta entre seções (6.324)', () => {
 
   it('o acúmulo do serviço que sai segue as chaves da unidade de cima, e não as da seção (I7)', async () => {
     const [a1, a2] = await par('ACC', 25);
-    const guarnicao = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.secao, nome: 'ABT' });
+    const guarnicao = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: api.ids.secao, nome: 'ABT' });
     const funcao = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Auxiliar' });
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: a1, guarnicao_id: guarnicao, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: a1, modelo_id: guarnicao, funcao_id: funcao });
     await ligar(api.ids.gb);
     await ligar(api.ids.gb, 'PERMUTA_COM_ACUMULO');
     // a seção tem o "Não" dela para o acúmulo: o que vale entre seções é o da unidade de cima

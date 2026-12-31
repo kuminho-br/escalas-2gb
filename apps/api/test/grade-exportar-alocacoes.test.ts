@@ -41,7 +41,7 @@ async function criar(nome: string, unidade: string, antiguidade: number, equipe:
 }
 const alocar = (nome: string, o: { unidade?: string; escala: string | null; servico: string; turno: string; data: string; guarnicao?: string; funcao?: string }) =>
   inserir(api.banco, 'alocacao', {
-    militar_id: militar[nome]!.id, unidade_id: o.unidade ?? secao, escala_id: o.escala, servico_id: servico[o.servico], turno_id: turno[o.turno], data: o.data, guarnicao_id: o.guarnicao ?? null, funcao_id: o.funcao ?? null, origem: 'manual',
+    militar_id: militar[nome]!.id, unidade_id: o.unidade ?? secao, escala_id: o.escala, servico_id: servico[o.servico], turno_id: turno[o.turno], data: o.data, modelo_id: o.guarnicao ?? null, funcao_id: o.funcao ?? null, origem: 'manual',
   });
 
 async function ler(arquivo: Uint8Array | ArrayBuffer): Promise<{ aba: string; linhas: string[][]; congelada: boolean }> {
@@ -66,9 +66,9 @@ beforeAll(async () => {
   const combatente = await inserir(api.banco, 'funcao', { unidade_id: secao, nome: 'Combatente T275' });
   const motorista = await inserir(api.banco, 'funcao', { unidade_id: secao, nome: 'Motorista T275' });
   const guarnicao = async (nome: string) => {
-    const g = await inserir(api.banco, 'guarnicao', { unidade_id: secao, nome });
-    const v = await inserir(api.banco, 'guarnicao_versao', { guarnicao_id: g, vigencia_desde: `${MES}-01`, ativa: true, prioridade: 1 });
-    await inserir(api.banco, 'composicao', { guarnicao_versao_id: v, funcao_id: combatente, minimo: 1, maximo: 3 });
+    const g = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: secao, nome });
+    const v = await inserir(api.banco, 'modelo_guarnicao_versao', { modelo_id: g, vigencia_desde: `${MES}-01`, ativa: true, prioridade: 1 });
+    await inserir(api.banco, 'composicao', { modelo_versao_id: v, funcao_id: combatente, minimo: 1, maximo: 3 });
     return g;
   };
   const abt = await guarnicao('ABT T275');
@@ -105,7 +105,7 @@ beforeAll(async () => {
 
   // 05/12 (sábado): o Pronto das 8h às 20h com um acúmulo, e o das 20h às 8h (vira a meia-noite)
   aprincipal = await alocar('FULANO', { escala: ordinario, servico: 'Pronto T275', turno: 'Pronto T275|A', data: dia(5), guarnicao: abt, funcao: combatente });
-  await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: aprincipal, guarnicao_id: aph, funcao_id: combatente });
+  await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: aprincipal, modelo_id: aph, funcao_id: combatente });
   await alocar('BELTRANO', { escala: ordinario, servico: 'Pronto T275', turno: 'Pronto T275|B', data: dia(5), guarnicao: abt, funcao: combatente });
   // 07/12: o JES da escala em rascunho
   await alocar('CICRANO', { escala: escalaJes, servico: 'JES T275', turno: 'JES T275|A', data: dia(7) });
@@ -327,7 +327,7 @@ describe('o tráfego da planilha', () => {
     for (let i = 0; i < 200; i++) {
       await criar(`MASSA${i}`, i % 2 ? secao : pelotao, 100 + i);
       const a = await alocar(`MASSA${i}`, { unidade: i % 2 ? secao : pelotao, escala: ordinario, servico: 'Pronto T275', turno: 'Pronto T275|A', data: dia(1 + (i % 28)), guarnicao: base.guarnicao, funcao: base.combatente });
-      if (i % 5 === 0) await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: a, guarnicao_id: base.guarnicao, funcao_id: base.motorista });
+      if (i % 5 === 0) await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: a, modelo_id: base.guarnicao, funcao_id: base.motorista });
     }
     const depois = (await medir()).medida;
     expect(depois.consultas).toBe(antes.consultas);

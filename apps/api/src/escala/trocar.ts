@@ -22,7 +22,7 @@ export const fraseDaPermutaComConflito = (nome: string, servicoDaVaga: string, i
   `Não dá para permutar: ${nome} ficaria com o ${servicoDaVaga} (${horarioDoTurno(inicio, fim)}) e já está no ${servicoQueTem} deste dia.`;
 
 type Aloc = {
-  id: string; militar_id: string; escala_id: string; servico_id: string; turno_id: string; data: string; guarnicao_id: string | null; funcao_id: string | null;
+  id: string; militar_id: string; escala_id: string; servico_id: string; turno_id: string; data: string; modelo_id: string | null; funcao_id: string | null;
   tipo: string; unidade_id: string; inicio: string; fim: string; servico: string;
 };
 
@@ -45,7 +45,7 @@ async function servicoQueImpede(c: Consulta, militarId: string, vaga: Aloc): Pro
 
 async function carregar(c: Consulta, id: string): Promise<Aloc | null> {
   const { rows } = await c.query<Aloc>(
-    `select a.id, a.militar_id, a.escala_id, a.servico_id, a.turno_id, to_char(a.data, 'YYYY-MM-DD') as data, a.guarnicao_id, a.funcao_id, s.tipo, a.unidade_id, s.nome as servico,
+    `select a.id, a.militar_id, a.escala_id, a.servico_id, a.turno_id, to_char(a.data, 'YYYY-MM-DD') as data, a.modelo_id, a.funcao_id, s.tipo, a.unidade_id, s.nome as servico,
             to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id where a.id = $1`,
     [id],
@@ -66,21 +66,21 @@ async function vagasDoTurno(c: Consulta, a: Aloc): Promise<VagaDoTurno[]> {
     c.query('select 1 from alocacao_acumulo where alocacao_id = $1 limit 1', [a.id]).then((r) => r.rows.length),
   ]);
   if (acumulos > 0 || !vinculo) return [];
-  const guarnicaoIds = [...new Set(vinculo.itens.filter((i) => i.inicio === a.inicio && i.fim === a.fim).map((i) => i.guarnicaoId))];
-  if (!guarnicaoIds.length) return [];
+  const modeloIds = [...new Set(vinculo.itens.filter((i) => i.inicio === a.inicio && i.fim === a.fim).map((i) => i.modeloId))];
+  if (!modeloIds.length) return [];
   const [versoes, nomes] = await Promise.all([
-    versoesDasGuarnicoes(c, guarnicaoIds, memo),
-    c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [guarnicaoIds]).then((r) => new Map(r.rows.map((x) => [x.id, x.nome] as const))),
+    versoesDasGuarnicoes(c, modeloIds, memo),
+    c.query<{ id: string; nome: string }>('select id, nome from modelo_guarnicao where id = any($1::uuid[])', [modeloIds]).then((r) => new Map(r.rows.map((x) => [x.id, x.nome] as const))),
   ]);
   const vagas: VagaDoTurno[] = [];
-  for (const guarnicaoId of guarnicaoIds) {
-    const versao = versaoNoMes(versoes.get(guarnicaoId) ?? [], mes);
+  for (const modeloId of modeloIds) {
+    const versao = versaoNoMes(versoes.get(modeloId) ?? [], mes);
     if (!versao?.ativa) continue;
     for (const f of versao.composicao) {
-      if (guarnicaoId === a.guarnicao_id && f.funcaoId === a.funcao_id) continue;
+      if (modeloId === a.modelo_id && f.funcaoId === a.funcao_id) continue;
       if (f.cnhExigida && motivoDaCnh(militar, f.cnhExigida)) continue;
-      if (!cabeMaisUm(await ocupantesDaFuncao(c, a.escala_id, a.data, a, guarnicaoId, f.funcaoId, a.unidade_id), f.maximo)) continue;
-      vagas.push({ guarnicaoId, guarnicao: nomes.get(guarnicaoId) ?? '', funcaoId: f.funcaoId, funcao: f.funcao });
+      if (!cabeMaisUm(await ocupantesDaFuncao(c, a.escala_id, a.data, a, modeloId, f.funcaoId, a.unidade_id), f.maximo)) continue;
+      vagas.push({ modeloId, guarnicao: nomes.get(modeloId) ?? '', funcaoId: f.funcaoId, funcao: f.funcao });
     }
   }
   return vagas;
@@ -96,7 +96,7 @@ export async function opcoesDeTroca(c: Consulta, alocacaoId: string, quem?: { us
   // o expediente lançado pela pré-escala não tem escala (nem vaga): não há por quem trocar nem para onde ir
   if (!a.escala_id) return { livres: { aptos: [], emChoque: [], fora: [], acumular: [] }, escalados: [], vagas: [] };
   // 6.295: o Trocar tem a mesma barra e a mesma ordem do Escolher militar (a regra da 6.286 no serviço da escolha)
-  const todos = await avaliarCandidatos(c, { escalaId: a.escala_id, unidadeId: a.unidade_id, data: a.data, inicio: a.inicio, fim: a.fim, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id }, quem);
+  const todos = await avaliarCandidatos(c, { escalaId: a.escala_id, unidadeId: a.unidade_id, data: a.data, inicio: a.inicio, fim: a.fim, modeloId: a.modelo_id, funcaoId: a.funcao_id }, quem);
   // o próprio militar está "já escalado neste horário": sai das listas e da contagem dos que ficaram de fora
   const livres: Candidatos = {
     aptos: todos.aptos.filter((x) => x.militarId !== a.militar_id),
@@ -117,7 +117,7 @@ export async function opcoesDeTroca(c: Consulta, alocacaoId: string, quem?: { us
               g.nome as guarnicao, f.nome as funcao, m.nome_guerra, m.matricula, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade
          from alocacao a2 join escala e on e.id = a2.escala_id join servico s on s.id = a2.servico_id join turno t on t.id = a2.turno_id
          join militar m on m.id = a2.militar_id join posto_grad p on p.id = m.posto_grad_id
-         left join guarnicao g on g.id = a2.guarnicao_id left join funcao f on f.id = a2.funcao_id
+         left join modelo_guarnicao g on g.id = a2.modelo_id left join funcao f on f.id = a2.funcao_id
         where a2.unidade_id = $1 and a2.data = $2::date and a2.militar_id <> $3 and e.distribuicao = 'pre_escala'
         order by t.inicio, s.nome`,
       [a.unidade_id, a.data, a.militar_id],
@@ -170,7 +170,7 @@ export async function trocar(tx: Consulta, alocacaoId: string, troca: Troca, usu
     if (b.data !== a.data) throw new Recusa('A troca é entre serviços do mesmo dia.');
     if (b.inicio !== a.inicio || b.fim !== a.fim) throw new Recusa('Quem acumula precisa estar no mesmo horário desta vaga.');
     await remover(tx, a.id, usuarioId);
-    await acumular(tx, troca.acumularEm, { guarnicaoId: a.guarnicao_id!, funcaoId: a.funcao_id! });
+    await acumular(tx, troca.acumularEm, { modeloId: a.modelo_id!, funcaoId: a.funcao_id! });
     return [{ escalaId: a.escala_id, mes }];
   }
 
@@ -183,14 +183,14 @@ export async function trocar(tx: Consulta, alocacaoId: string, troca: Troca, usu
       // 6.174.1: o escolhido está em choque: sai de lá (remoção devolvível) ou do expediente e entra aqui, como em "Escalar" resolvendo o choque; a falta de poder lá é Proibida (403) e passa direto. A recusa
       // leva o militar, para a tela marcar a linha dele
       try {
-        await escalarResolvendo(tx, a.escala_id, { militarId: troca.militarId, data: a.data, turnoId: troca.turnoId, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id }, troca.resolverChoque, usuarioId, hoje, a.unidade_id);
+        await escalarResolvendo(tx, a.escala_id, { militarId: troca.militarId, data: a.data, turnoId: troca.turnoId, modeloId: a.modelo_id, funcaoId: a.funcao_id }, troca.resolverChoque, usuarioId, hoje, a.unidade_id);
       } catch (e) {
         throw e instanceof Recusa ? new Recusa(e.message, troca.militarId) : e;
       }
       return [{ escalaId: a.escala_id, mes }];
     }
     try {
-      await escalar(tx, a.escala_id, { militarId: troca.militarId, data: a.data, turnoId: troca.turnoId, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id }, a.unidade_id, { cotaJaContada: turno.servico_id === a.servico_id });
+      await escalar(tx, a.escala_id, { militarId: troca.militarId, data: a.data, turnoId: troca.turnoId, modeloId: a.modelo_id, funcaoId: a.funcao_id }, a.unidade_id, { cotaJaContada: turno.servico_id === a.servico_id });
     } catch (e) {
       if (!(e instanceof Recusa)) throw e;
       // o novo não pode ocupar a vaga: a recusa diz quem é (a linha dele fica marcada) e, se é por horário, o serviço que ele já tem
@@ -222,7 +222,7 @@ export async function trocar(tx: Consulta, alocacaoId: string, troca: Troca, usu
   /** O militar de `quem` entra na vaga de `daVaga` pelas regras de "escalar"; a recusa diz quem não pode ir para a vaga de quem. */
   const entrarNaVaga = async (quem: Aloc, daVaga: Aloc) => {
     try {
-      await escalar(tx, daVaga.escala_id, { militarId: quem.militar_id, data: daVaga.data, turnoId: daVaga.turno_id, guarnicaoId: daVaga.guarnicao_id, funcaoId: daVaga.funcao_id }, daVaga.unidade_id, { cotaJaContada: true });
+      await escalar(tx, daVaga.escala_id, { militarId: quem.militar_id, data: daVaga.data, turnoId: daVaga.turno_id, modeloId: daVaga.modelo_id, funcaoId: daVaga.funcao_id }, daVaga.unidade_id, { cotaJaContada: true });
     } catch (e) {
       if (!(e instanceof Recusa)) throw e;
       // por horário (o militar já tem outro serviço que cobre o da vaga): o texto nomeia o serviço, o da permuta quando as duas alocações são ordinárias; nas outras recusas, o de antes

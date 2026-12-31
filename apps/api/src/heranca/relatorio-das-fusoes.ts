@@ -34,10 +34,10 @@ const dataBr = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4
 const CADASTRO: Record<Cadastro, { um: string; varios: string; artigo: 'o' | 'a' }> = {
   servico: { um: 'serviço', varios: 'Serviços', artigo: 'o' },
   escala: { um: 'escala', varios: 'Escalas', artigo: 'a' },
-  guarnicao: { um: 'guarnição', varios: 'Guarnições', artigo: 'a' },
+  modelo_guarnicao: { um: 'guarnição', varios: 'Guarnições', artigo: 'a' },
   funcao: { um: 'função', varios: 'Funções', artigo: 'a' },
 };
-const ORDEM: Cadastro[] = ['servico', 'escala', 'guarnicao', 'funcao'];
+const ORDEM: Cadastro[] = ['servico', 'escala', 'modelo_guarnicao', 'funcao'];
 const MOTIVO: Record<Fusao['motivo'], string> = {
   copia_do_fixo: 'cópia de serviço fixo',
   nome_repetido: 'o nome se repete na mesma linha',

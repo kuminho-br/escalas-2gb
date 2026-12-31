@@ -63,14 +63,14 @@ export async function conferirMovimento(c: Consulta, usuarioId: string, un: Unid
 }
 
 /** Os cadastros com nome único na linha da árvore (a migração 0130), na ordem em que a conferência os trava, lista e conta. */
-const CADASTROS_COM_NOME_NA_LINHA = ['servico', 'escala', 'guarnicao', 'funcao', 'equipe'] as const;
+const CADASTROS_COM_NOME_NA_LINHA = ['servico', 'escala', 'modelo_guarnicao', 'funcao', 'equipe'] as const;
 const LISTA_DOS_NOMES_REPETIDOS = 20;
 export type NomeRepetidoAoMover = { cadastro: (typeof CADASTROS_COM_NOME_NA_LINHA)[number]; nome: string; unidadeDeBaixo: string; unidadeDeCima: string };
 
 /** O texto da recusa do mover por nome repetido: um nome conta qual é; vários, quantos. */
 export function msgNomesRepetidosAoMover(total: number, primeiro: NomeRepetidoAoMover | undefined): string {
   if (total === 1 && primeiro) {
-    const cadastro = { servico: 'serviço', escala: 'escala', guarnicao: 'guarnição', funcao: 'função', equipe: 'equipe' }[primeiro.cadastro];
+    const cadastro = { servico: 'serviço', escala: 'escala', modelo_guarnicao: 'guarnição', funcao: 'função', equipe: 'equipe' }[primeiro.cadastro];
     return `Não dá para mover: "${primeiro.nome}" (${cadastro}) de ${primeiro.unidadeDeBaixo} já existe em ${primeiro.unidadeDeCima}. Troque o nome antes de mover.`;
   }
   return `Não dá para mover: ${total} nomes já existem na nova linha da árvore. Troque os nomes antes de mover.`;

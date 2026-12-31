@@ -39,7 +39,7 @@ beforeAll(async () => {
   await turno(jes, 'A', '08:00', '20:00');
   const bioma = await servico(cbmpe, 'Bioma', 'diaria');
   const ordinario = await escala(cbmpe, 'Ordinário');
-  const abt = await inserir(banco, 'guarnicao', { unidade_id: cbmpe, nome: 'ABT' });
+  const abt = await inserir(banco, 'modelo_guarnicao', { unidade_id: cbmpe, nome: 'ABT' });
 
   // a 1ª SB: cópia do Saldo (o turno B com outro horário), cópia do JES (2 cotas) e as três adaptações (serviço desativado, escala e guarnição)
   const saldo1 = await servico(sb1, 'Saldo', 'ordinario');
@@ -52,13 +52,13 @@ beforeAll(async () => {
   const bioma1 = await servico(sb1, 'Bioma', 'diaria', { adapta_id: bioma, adaptacao_desde: '2027-01-01', ativo: false });
   const bioma1A = await turno(bioma1, 'A', '08:00', '20:00');
   const ordinario1 = await escala(sb1, 'Ordinário', { adapta_id: ordinario, adaptacao_desde: '2027-01-01' });
-  const abt1 = await inserir(banco, 'guarnicao', { unidade_id: sb1, nome: 'ABT', adapta_id: abt, adaptacao_desde: '2027-03-01', adaptacao_ate: '2027-05-01' });
-  await inserir(banco, 'guarnicao_versao', { guarnicao_id: abt1, vigencia_desde: '2026-11-01', ativa: true });
+  const abt1 = await inserir(banco, 'modelo_guarnicao', { unidade_id: sb1, nome: 'ABT', adapta_id: abt, adaptacao_desde: '2027-03-01', adaptacao_ate: '2027-05-01' });
+  await inserir(banco, 'modelo_guarnicao_versao', { modelo_id: abt1, vigencia_desde: '2026-11-01', ativa: true });
   await banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [ordinario1, bioma1]);
   const plantao = await escala(sb1, 'Plantão');
   await banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [plantao, saldo1]);
-  const alocar = (escalaId: string, servicoId: string, turnoId: string, dia: string, guarnicaoId: string | null = null) =>
-    inserir(banco, 'alocacao', { militar_id: militar, escala_id: escalaId, unidade_id: sb1, servico_id: servicoId, turno_id: turnoId, data: dia, guarnicao_id: guarnicaoId, origem: 'manual' });
+  const alocar = (escalaId: string, servicoId: string, turnoId: string, dia: string, modeloId: string | null = null) =>
+    inserir(banco, 'alocacao', { militar_id: militar, escala_id: escalaId, unidade_id: sb1, servico_id: servicoId, turno_id: turnoId, data: dia, modelo_id: modeloId, origem: 'manual' });
   // 3 alocações do Saldo (2 delas na guarnição adaptada) e 5 da escala adaptada (no Bioma adaptado)
   await alocar(plantao, saldo1, saldo1A, '2027-01-05', abt1);
   await alocar(plantao, saldo1, saldo1A, '2027-01-06', abt1);
@@ -71,10 +71,10 @@ beforeAll(async () => {
   // a escala e a guarnição adaptadas e desativadas (a guarnição pela versão vigente; a versão de um mês futuro ainda não conta)
   const operacoes = await escala(cbmpe, 'Operações');
   await escala(sb2, 'Operações', { adapta_id: operacoes, adaptacao_desde: '2027-01-01', ativa: false });
-  const resgate = await inserir(banco, 'guarnicao', { unidade_id: cbmpe, nome: 'Resgate' });
-  const resgate2 = await inserir(banco, 'guarnicao', { unidade_id: sb2, nome: 'Resgate', adapta_id: resgate, adaptacao_desde: '2027-01-01' });
-  await inserir(banco, 'guarnicao_versao', { guarnicao_id: resgate2, vigencia_desde: '2026-11-01', ativa: false });
-  await inserir(banco, 'guarnicao_versao', { guarnicao_id: resgate2, vigencia_desde: '2099-01-01', ativa: true });
+  const resgate = await inserir(banco, 'modelo_guarnicao', { unidade_id: cbmpe, nome: 'Resgate' });
+  const resgate2 = await inserir(banco, 'modelo_guarnicao', { unidade_id: sb2, nome: 'Resgate', adapta_id: resgate, adaptacao_desde: '2027-01-01' });
+  await inserir(banco, 'modelo_guarnicao_versao', { modelo_id: resgate2, vigencia_desde: '2026-11-01', ativa: false });
+  await inserir(banco, 'modelo_guarnicao_versao', { modelo_id: resgate2, vigencia_desde: '2099-01-01', ativa: true });
   await servico(sb2, 'Praia', 'diaria');
   await servico(sb2, 'praia ', 'diaria');
 
@@ -117,13 +117,13 @@ describe('levantarHeranca: as adaptações', () => {
     const porTipo = (t: string) => l.adaptacoes.find((a) => a.tipo === t && a.unidade === '1ª SB')!;
     expect(porTipo('servico')).toMatchObject({ unidade: '1ª SB', nome: 'Bioma', original: 'Bioma', unidadeDoOriginal: 'CBMPE', desde: '2027-01-01', ate: null, uso: 5, ativo: false });
     expect(porTipo('escala')).toMatchObject({ unidade: '1ª SB', nome: 'Ordinário', original: 'Ordinário', desde: '2027-01-01', ate: null, uso: 5, ativo: true });
-    expect(porTipo('guarnicao')).toMatchObject({ unidade: '1ª SB', nome: 'ABT', original: 'ABT', desde: '2027-03-01', ate: '2027-05-01', uso: 2, ativo: true });
+    expect(porTipo('modelo_guarnicao')).toMatchObject({ unidade: '1ª SB', nome: 'ABT', original: 'ABT', desde: '2027-03-01', ate: '2027-05-01', uso: 2, ativo: true });
     expect(l.adaptacoes).toHaveLength(5);
   });
 
   it('a escala e a guarnição desativadas entram marcadas (a guarnição, pela versão vigente de hoje: a de mês futuro não conta)', () => {
     expect(l.adaptacoes.find((a) => a.tipo === 'escala' && a.unidade === '2ª SB')).toMatchObject({ nome: 'Operações', ativo: false, uso: 0 });
-    expect(l.adaptacoes.find((a) => a.tipo === 'guarnicao' && a.unidade === '2ª SB')).toMatchObject({ nome: 'Resgate', ativo: false });
+    expect(l.adaptacoes.find((a) => a.tipo === 'modelo_guarnicao' && a.unidade === '2ª SB')).toMatchObject({ nome: 'Resgate', ativo: false });
   });
 });
 
@@ -166,7 +166,7 @@ describe('levantarHeranca: o que cada fusão reapontaria', () => {
 
   it('conta os da escala e os da guarnição adaptadas', () => {
     expect(registros('escala', 'alocacao')).toBe(5);
-    expect(registros('guarnicao', 'alocacao')).toBe(2);
+    expect(registros('modelo_guarnicao', 'alocacao')).toBe(2);
   });
 
   it('a lista de tabelas vem do catálogo do banco e traz pelo menos as da spec (seção 9)', () => {
@@ -174,11 +174,11 @@ describe('levantarHeranca: o que cada fusão reapontaria', () => {
     // a spec põe o oficiais_mes entre as do serviço, mas a chave dele (escala_id) é para a escala: o catálogo do banco manda
     for (const t of ['alocacao', 'cota', 'escala_servico', 'permuta_item', 'remocao', 'turno']) expect(tabelas('servico').has(t), `servico: ${t}`).toBe(true);
     for (const t of ['alocacao', 'oficiais_mes', 'escala_estado', 'escala_remessa', 'documento_gerado', 'marca_de_blocos', 'funcao_padrao']) expect(tabelas('escala').has(t), `escala: ${t}`).toBe(true);
-    expect(tabelas('guarnicao').has('alocacao')).toBe(true);
+    expect(tabelas('modelo_guarnicao').has('alocacao')).toBe(true);
   });
 
   it('a adaptação mesma (a chave adapta_id) não conta como registro que muda', () => {
-    expect(l.reapontamentos.some((r) => r.tabela === 'servico' || r.tabela === 'escala' || r.tabela === 'guarnicao')).toBe(false);
+    expect(l.reapontamentos.some((r) => r.tabela === 'servico' || r.tabela === 'escala' || r.tabela === 'modelo_guarnicao')).toBe(false);
   });
 });
 

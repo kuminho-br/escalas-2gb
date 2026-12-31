@@ -58,7 +58,7 @@ beforeAll(async () => {
   await b.query('update ocorrencia set numero_de_vitimas = 2, estado_das_vitimas = $2 where id = $1', [o.atendidaDe, 'Vítima grave com trauma de crânio']);
   // as guarnições do incêndio em mata: a UR chega primeiro (09:50) e a ABT sai por último (11:40)
   const empenho = (ocorrencia: string, guarnicao: string, chegou: string | null, saiu: string | null) =>
-    inserir(b, 'ocorrencia_empenho', { ocorrencia_id: ocorrencia, guarnicao_id: guarnicao, empenhada_em: recife(DIA, '09:35'), chegou_ao_local: chegou && recife(DIA, chegou), saiu_do_local: saiu && recife(DIA, saiu) });
+    inserir(b, 'ocorrencia_empenho', { ocorrencia_id: ocorrencia, modelo_id: guarnicao, empenhada_em: recife(DIA, '09:35'), chegou_ao_local: chegou && recife(DIA, chegou), saiu_do_local: saiu && recife(DIA, saiu) });
   await empenho(o.mata!, c.ids.abt, '10:05', '11:40');
   await empenho(o.mata!, c.ids.ur, '09:50', '11:00');
   await empenho(o.outraSb!, c.ids.apoio, '14:10', null);

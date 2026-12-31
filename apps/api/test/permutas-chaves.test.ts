@@ -31,7 +31,7 @@ type Letra = 'a' | 'b' | 'c';
 const alocar = (nome: string, servicoNome: string, letra: Letra, data: string, funcao: string | null = null) =>
   inserir(api.banco, 'alocacao', {
     militar_id: militar[nome], escala_id: escala, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]![letra]!, data,
-    guarnicao_id: funcao ? abt : null, funcao_id: funcao, origem: 'manual',
+    modelo_id: funcao ? abt : null, funcao_id: funcao, origem: 'manual',
   });
 let seq = 0;
 async function criar(nome: string, extra: { cnh?: string[]; jes?: boolean; jornada?: 'pronto' | 'adm'; unidadeId?: string } = {}) {
@@ -46,7 +46,7 @@ const afastar = (nome: string, inicio: string, fim = inicio) => inserir(api.banc
 const registrar = (a: string, b: string, extra: object = {}, quem: Quem = 'gestorGb') => api.pedir(quem, 'POST', '/api/permutas', { alocacaoA: a, alocacaoB: b, motivo: 'Troca combinada entre os dois', ...extra });
 const decidir = (id: string, acao: 'autorizar' | 'desfazer', corpo: object = {}) => api.pedir('gestorGb', 'POST', `/api/permutas/${id}/${acao}`, corpo);
 const erro = async (r: Response) => ((await r.json()) as { erro: string }).erro;
-const posicao = async (id: string) => (await api.banco.query<{ militar_id: string; guarnicao_id: string | null; funcao_id: string | null }>('select militar_id, guarnicao_id, funcao_id from alocacao where id = $1', [id])).rows[0]!;
+const posicao = async (id: string) => (await api.banco.query<{ militar_id: string; modelo_id: string | null; funcao_id: string | null }>('select militar_id, modelo_id, funcao_id from alocacao where id = $1', [id])).rows[0]!;
 const donoDe = async (id: string) => (await posicao(id)).militar_id;
 const chaves = new Set<string>();
 const mudar = async (chave: string, valor: 'true' | 'false', vigencia = '2026-12', unidade = secao()) => {
@@ -70,7 +70,7 @@ beforeAll(async () => {
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.Pronto!.id, servico.JES!.id, servico.Bioma!.id] })).status).toBe(200);
   for (const mes of ['2026-11', '2026-12', '2027-01']) {
-    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }] })).status).toBe(200);
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }, { modeloId: abt, inicio: '20:00', fim: '08:00' }] })).status).toBe(200);
   }
   sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
   tipoAfastamento = (await api.banco.query<{ id: string }>('select id from tipo_afastamento limit 1')).rows[0]!.id;
@@ -100,7 +100,7 @@ const casos: Caso[] = [
       await criar('ACU1');
       await criar('ACU2', { cnh: ['D'] });
       const a1 = await alocar('ACU1', 'Pronto', 'a', dia(7), combatente);
-      await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [a1, abt, motorista]);
+      await api.banco.query('insert into alocacao_acumulo (alocacao_id, modelo_id, funcao_id) values ($1, $2, $3)', [a1, abt, motorista]);
       return [a1, await alocar('ACU2', 'Pronto', 'a', dia(8), combatente)];
     },
   },
@@ -220,7 +220,7 @@ describe('cada chave ligada: a regra não barra e o gestor recebe o aviso', () =
     await criar('AC2');
     const a1 = await alocar('AC1', 'Pronto', 'a', dia(3), combatente);
     // o AC1 acumula a vaga de Motorista (CNH D); o AC2 não tem CNH
-    await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [a1, abt, motorista]);
+    await api.banco.query('insert into alocacao_acumulo (alocacao_id, modelo_id, funcao_id) values ($1, $2, $3)', [a1, abt, motorista]);
     const a2 = await alocar('AC2', 'Pronto', 'a', dia(4), combatente);
     await ligar('PERMUTA_COM_ACUMULO');
     const barrada = await registrar(a1, a2);
@@ -238,7 +238,7 @@ describe('cada chave ligada: a regra não barra e o gestor recebe o aviso', () =
     // o SF1 (sem CNH) assumiria a vaga de Motorista do SF2, ficaria sem função, e o serviço do SF2 tem acúmulo
     const a1 = await alocar('SF1', 'Pronto', 'a', dia(5), combatente);
     const a2 = await alocar('SF2', 'Pronto', 'a', dia(6), motorista);
-    await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [a2, abt, combatente]);
+    await api.banco.query('insert into alocacao_acumulo (alocacao_id, modelo_id, funcao_id) values ($1, $2, $3)', [a2, abt, combatente]);
     await ligar('PERMUTA_FUNCOES_DIFERENTES');
     await ligar('PERMUTA_COM_ACUMULO');
     const r = await registrar(a1, a2);
@@ -256,7 +256,7 @@ describe('cada chave ligada: a regra não barra e o gestor recebe o aviso', () =
     expect([...(await antesDasPermutas(api.banco, [a1, a2])).keys()].sort()).toEqual([a1, a2].sort());
     // o acúmulo que o gestor põe depois da autorização é mudança dele: essa alocação vale como está (C3)
     vi.setSystemTime(new Date('2026-11-17T15:10:00Z'));
-    await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [a2, abt, combatente]);
+    await api.banco.query('insert into alocacao_acumulo (alocacao_id, modelo_id, funcao_id) values ($1, $2, $3)', [a2, abt, combatente]);
     expect([...(await antesDasPermutas(api.banco, [a1, a2])).keys()]).toEqual([a1]);
     vi.setSystemTime(new Date('2026-11-17T15:00:00Z'));
   });
@@ -274,8 +274,8 @@ describe('cada chave ligada: a regra não barra e o gestor recebe o aviso', () =
     const r = await registrar(a1, a2, { comoGestor: 'autorizar' });
     expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
     expect(((await r.json()) as Permuta).avisos).toEqual(['SD G3A assume o serviço Pronto mesmo assim: sem a CNH exigida.']);
-    expect(await posicao(a2)).toEqual({ militar_id: militar.G3A, guarnicao_id: abt, funcao_id: motorista });
-    expect(await posicao(a1)).toEqual({ militar_id: militar.G3M, guarnicao_id: abt, funcao_id: combatente });
+    expect(await posicao(a2)).toEqual({ militar_id: militar.G3A, modelo_id: abt, funcao_id: motorista });
+    expect(await posicao(a1)).toEqual({ militar_id: militar.G3M, modelo_id: abt, funcao_id: combatente });
   });
 });
 

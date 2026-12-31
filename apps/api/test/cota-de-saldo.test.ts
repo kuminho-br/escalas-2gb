@@ -55,7 +55,7 @@ beforeAll(async () => {
     nome: 'ABT', vigencia: atual,
     versao: { viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: combatente, minimo: 1, maximo: 2, cnhExigida: null }] },
   })).json()) as { id: string }).id;
-  expect((await api.pedir('admin', 'PUT', `/api/escalas/${escalaId}/vinculos/${atual}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+  expect((await api.pedir('admin', 'PUT', `/api/escalas/${escalaId}/vinculos/${atual}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
   expect(fimDeSemana.length).toBeGreaterThanOrEqual(8);
   await criar('ADMDOIS', 'adm');
   await criar('ADMSETE', 'adm');
@@ -63,7 +63,7 @@ beforeAll(async () => {
   await criar('PRONTO', 'pronto');
   await criar('ADMDEFORA', 'adm', outraSecao);
   // dois saldos para o ADMDOIS (um deles numa escala da outra seção conta também: a cota é do militar, não da escala)
-  await saldo('ADMDOIS', fimDeSemana[0]!, { guarnicao_id: abt, funcao_id: combatente });
+  await saldo('ADMDOIS', fimDeSemana[0]!, { modelo_id: abt, funcao_id: combatente });
   const saldoDeFora = ((await (await api.pedir('admin', 'POST', `/api/unidades/${outraSecao}/servicos`, { nome: 'Saldo', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2B7BB9' })).json()) as { id: string }).id;
   const turnoDeFora = (await (await api.pedir('admin', 'POST', `/api/servicos/${saldoDeFora}/turnos`, { letra: 'A', inicio: '08:00', fim: '20:00' })).json()).turnos[0].id as string;
   const escalaDeFora = ((await (await api.pedir('admin', 'POST', `/api/unidades/${outraSecao}/escalas`, { nome: 'Ordinário 2ª SB' })).json()) as { id: string }).id;
@@ -80,7 +80,7 @@ afterAll(async () => {
 
 describe('a cota de saldo na lista de candidatos', () => {
   const candidatos = async (data: string): Promise<Candidatos> => {
-    const r = await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${atual}/candidatos?data=${data}&inicio=08:00&fim=20:00&guarnicaoId=${abt}&funcaoId=${combatente}`);
+    const r = await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${atual}/candidatos?data=${data}&inicio=08:00&fim=20:00&modeloId=${abt}&funcaoId=${combatente}`);
     expect(r.status).toBe(200);
     return r.json();
   };

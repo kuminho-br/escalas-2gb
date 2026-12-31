@@ -9,7 +9,7 @@ export type TurnoDaCopia = { letra: string; inicio: string; fim: string; igualAo
 export type CopiaDeFixo = { unidade: string; servico: string; id: string; ativo: boolean; cotas: number; alocacoes: number; escalas: number; turnos: TurnoDaCopia[] };
 export type Adaptacao = {
   id: string;
-  tipo: 'servico' | 'guarnicao' | 'escala';
+  tipo: 'servico' | 'modelo_guarnicao' | 'escala';
   unidade: string;
   nome: string;
   original: string;
@@ -20,11 +20,11 @@ export type Adaptacao = {
   uso: number;
   ativo: boolean;
 };
-export type CadastroComNome = 'servico' | 'escala' | 'guarnicao' | 'funcao' | 'equipe';
+export type CadastroComNome = 'servico' | 'escala' | 'modelo_guarnicao' | 'funcao' | 'equipe';
 /** `quantos` é o total na linha da árvore (na unidade e nas de cima); `naUnidade` e `acima` o dividem. */
 export type NomeRepetido = { cadastro: CadastroComNome; unidade: string; nome: string; quantos: number; naUnidade: number; acima: number };
 export type TravaDeItem = { unidade: string; assunto: string; item: string; desde: string };
-export type Reapontamento = { cadastro: 'servico' | 'escala' | 'guarnicao'; tabela: string; registros: number };
+export type Reapontamento = { cadastro: 'servico' | 'escala' | 'modelo_guarnicao'; tabela: string; registros: number };
 export type Levantamento = {
   /** o dia da leitura (aaaa-mm-dd) */
   geradoEm: string;
@@ -37,7 +37,7 @@ export type Levantamento = {
   reapontamentos: Reapontamento[];
 };
 
-const CADASTROS_COM_NOME: CadastroComNome[] = ['servico', 'escala', 'guarnicao', 'funcao', 'equipe'];
+const CADASTROS_COM_NOME: CadastroComNome[] = ['servico', 'escala', 'modelo_guarnicao', 'funcao', 'equipe'];
 const aspas = (nome: string) => `"${nome.replace(/"/g, '""')}"`;
 
 /** Aponta a transação para o esquema dado (`public`, o real, ou `laboratorio`, o espelho). O nome é conferido: só nome de esquema, e que exista (o que não existe deixaria o `search_path` cair no `public`, e o arquivo sairia com dados reais, sem aviso). */
@@ -115,11 +115,11 @@ export async function levantarHeranca(c: Consulta, esquema = 'public'): Promise<
                 (select count(*) from alocacao a where a.escala_id = x.id)::int, x.ativa
            from escala x join escala o on o.id = x.adapta_id where x.adapta_id is not null
          union all
-         select x.id, 'guarnicao', x.unidade_id, btrim(x.nome), btrim(o.nome), o.unidade_id,
+         select x.id, 'modelo_guarnicao', x.unidade_id, btrim(x.nome), btrim(o.nome), o.unidade_id,
                 to_char(x.adaptacao_desde, 'YYYY-MM-DD'), to_char(x.adaptacao_ate, 'YYYY-MM-DD'),
-                (select count(*) from alocacao a where a.guarnicao_id = x.id)::int,
-                coalesce((select v.ativa from guarnicao_versao v where v.guarnicao_id = x.id and v.vigencia_desde <= $1::date order by v.vigencia_desde desc limit 1), false)
-           from guarnicao x join guarnicao o on o.id = x.adapta_id where x.adapta_id is not null
+                (select count(*) from alocacao a where a.modelo_id = x.id)::int,
+                coalesce((select v.ativa from modelo_guarnicao_versao v where v.modelo_id = x.id and v.vigencia_desde <= $1::date order by v.vigencia_desde desc limit 1), false)
+           from modelo_guarnicao x join modelo_guarnicao o on o.id = x.adapta_id where x.adapta_id is not null
        ) t order by t.tipo, t.desde, t.nome, t.id`,
       // a guarnição vale pela versão vigente hoje, como a herança a lê; sem versão, não vale
       [hoje],
@@ -150,7 +150,7 @@ export async function levantarHeranca(c: Consulta, esquema = 'public'): Promise<
       `select t.unidade_id, t.assunto, coalesce(btrim(s.nome), btrim(g.nome), btrim(e.nome), t.item_id::text) as item, to_char(t.marcada_em at time zone 'America/Recife', 'YYYY-MM-DD') as desde
          from trava t
          left join servico s on t.assunto = 'servicos' and s.id = t.item_id
-         left join guarnicao g on t.assunto = 'guarnicoes' and g.id = t.item_id
+         left join modelo_guarnicao g on t.assunto = 'guarnicoes' and g.id = t.item_id
          left join escala e on t.assunto = 'escalas' and e.id = t.item_id
         where t.item_id is not null and t.retirada_em is null
         order by t.marcada_em, t.id`,
@@ -161,10 +161,10 @@ export async function levantarHeranca(c: Consulta, esquema = 'public'): Promise<
   const candidatos: Record<Reapontamento['cadastro'], string[]> = {
     servico: [...copiasDosFixos.map((x) => x.id), ...adaptacoesBrutas.filter((x) => x.tipo === 'servico').map((x) => x.id)],
     escala: adaptacoesBrutas.filter((x) => x.tipo === 'escala').map((x) => x.id),
-    guarnicao: adaptacoesBrutas.filter((x) => x.tipo === 'guarnicao').map((x) => x.id),
+    modelo_guarnicao: adaptacoesBrutas.filter((x) => x.tipo === 'modelo_guarnicao').map((x) => x.id),
   };
   const reapontamentos: Reapontamento[] = [];
-  for (const cadastro of ['servico', 'escala', 'guarnicao'] as const) {
+  for (const cadastro of ['servico', 'escala', 'modelo_guarnicao'] as const) {
     if (!candidatos[cadastro].length) continue;
     const { rows: chaves } = await c.query<{ tabela: string; coluna: string }>(
       `select (select relname from pg_class where oid = k.conrelid) as tabela, a.attname as coluna

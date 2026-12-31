@@ -58,7 +58,7 @@ async function conta(matricula: string, nome: string, lotacao: string): Promise<
   return p;
 }
 const alocar = (nome: string, escala: string, s: string, data: string, fn = 'Chefe') =>
-  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servico[s]!.id, turno_id: servico[s]!.turno, data, origem: 'manual', guarnicao_id: abt, funcao_id: funcao[fn] });
+  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servico[s]!.id, turno_id: servico[s]!.turno, data, origem: 'manual', modelo_id: abt, funcao_id: funcao[fn] });
 
 beforeAll(async () => {
   api = await montarApi(({ banco, auth }) => criarApp({ banco, auth, limiteDeBuscas: Infinity, agora: () => relogio ?? new Date() }));
@@ -85,7 +85,7 @@ beforeAll(async () => {
   // 6.161.2: a ABT ligada à Ordinária e à Completa no mês (a Escala do mês mostra as funções dela, com as vagas)
   for (const e of [ordinaria, completa]) {
     const v = await inserir(api.banco, 'escala_vinculo_versao', { escala_id: e, vigencia_desde: `${mes}-01` });
-    await inserir(api.banco, 'escala_guarnicao', { versao_id: v, guarnicao_id: abt, inicio: '08:00', fim: '20:00' });
+    await inserir(api.banco, 'escala_modelo_guarnicao', { versao_id: v, modelo_id: abt, inicio: '08:00', fim: '20:00' });
   }
   jes = await escala('JES', 'Escala JES', 'JES', 'escalados', 'com_escalados', 'previa');
   const rascunho = await escala('Rascunho', 'Escala Rascunho', 'Pronto', 'todos', 'todos', null);
@@ -276,7 +276,7 @@ describe('a tabela da guarnição no PDF segue a ordem da antiguidade (6.180)', 
     }
     const ids = [] as string[];
     for (const nome of ['SEM', 'MODERNO', 'ANTIGO', 'CHEFE']) {
-      ids.push(await inserir(api.banco, 'alocacao', { militar_id: novos[nome], escala_id: ordinaria, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno, data: dia(25), origem: 'manual', guarnicao_id: abt, funcao_id: funcao.Chefe }));
+      ids.push(await inserir(api.banco, 'alocacao', { militar_id: novos[nome], escala_id: ordinaria, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno, data: dia(25), origem: 'manual', modelo_id: abt, funcao_id: funcao.Chefe }));
     }
     try {
       await gerar(gerador, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
@@ -467,8 +467,8 @@ describe('o PDF do efetivo do dia', () => {
     const turnoCedo = await inserir(api.banco, 'turno', { servico_id: cedo, letra: 'A', inicio: '07:00', fim: '19:00' });
     await inserir(api.banco, 'escala_servico', { escala_id: completa, servico_id: cedo, ordem: 8 }, 'escala_id');
     const ids = [
-      await inserir(api.banco, 'alocacao', { militar_id: militar.LIMA, escala_id: completa, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno, data: dia(27), origem: 'manual', guarnicao_id: abt, funcao_id: funcao.Chefe }),
-      await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: completa, servico_id: cedo, turno_id: turnoCedo, data: dia(27), origem: 'manual', guarnicao_id: abt, funcao_id: funcao.Chefe }),
+      await inserir(api.banco, 'alocacao', { militar_id: militar.LIMA, escala_id: completa, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno, data: dia(27), origem: 'manual', modelo_id: abt, funcao_id: funcao.Chefe }),
+      await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: completa, servico_id: cedo, turno_id: turnoCedo, data: dia(27), origem: 'manual', modelo_id: abt, funcao_id: funcao.Chefe }),
     ];
     try {
       expect((await gerar(gerador, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(27) })).status).toBe(201);
@@ -488,8 +488,8 @@ describe('o PDF do efetivo do dia', () => {
     const turnoDoReforco = await inserir(api.banco, 'turno', { servico_id: reforco, letra: 'A', inicio: '10:00', fim: '18:00' });
     await inserir(api.banco, 'escala_servico', { escala_id: completa, servico_id: reforco, ordem: 2 }, 'escala_id');
     for (const d of [dia(9), dia(10)]) {
-      await inserir(api.banco, 'alocacao', { militar_id: militar.LIMA, escala_id: completa, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno, data: d, origem: 'manual', guarnicao_id: aph, funcao_id: funcao.Chefe });
-      await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: completa, servico_id: reforco, turno_id: turnoDoReforco, data: d, origem: 'manual', guarnicao_id: abt, funcao_id: funcao.Chefe });
+      await inserir(api.banco, 'alocacao', { militar_id: militar.LIMA, escala_id: completa, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno, data: d, origem: 'manual', modelo_id: aph, funcao_id: funcao.Chefe });
+      await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: completa, servico_id: reforco, turno_id: turnoDoReforco, data: d, origem: 'manual', modelo_id: abt, funcao_id: funcao.Chefe });
     }
     await gravarMetaDoDia(api.banco, secao(), dia(9), [abt]);
     const ordem = () => ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes.map((g) => [b.titulo, g.nome, g.horario]) : []));
@@ -548,7 +548,7 @@ describe('as linhas de uma faixa do documento do mês (6.161.4)', () => {
   const ocupanteDe = (nome: string) => ({ alocacaoId: `a-${nome}`, acumuloId: null, acumulaCom: [], militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, motorista: false, cnh: [], matricula: '102300-0', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A' as const });
   const funcaoDe = (nome: string, minimo: number, ocupantes: string[]) => ({ funcaoId: `f-${nome}`, funcao: nome, minimo, maximo: null, cnhExigida: null, ocupantes: ocupantes.map(ocupanteDe) });
   const faixaDe = (funcoes: ReturnType<typeof funcaoDe>[], semPosto: string[] = []) => ({
-    inicio: '08:00', fim: '20:00', noturna: false, turnos: [], guarnicoes: [{ guarnicaoId: 'g1', nome: 'ABT', viatura: null, prioridade: 1, funcoes, completa: true, faltam: [] }], semPosto: semPosto.map(ocupanteDe), removidos: [],
+    inicio: '08:00', fim: '20:00', noturna: false, turnos: [], guarnicoes: [{ modeloId: 'g1', nome: 'ABT', viatura: null, prioridade: 1, funcoes, completa: true, faltam: [] }], semPosto: semPosto.map(ocupanteDe), removidos: [],
   });
 
   it('com "todos", a função de mínimo 2 com um ocupante dá o ocupante e uma vaga', () => {
@@ -574,7 +574,7 @@ describe('as linhas de uma faixa do documento do mês (6.161.4)', () => {
   });
 
   // 6.269: a guarnição vai à parte da função (o PDF ganha a coluna Guarnição quando algum turno tem mais de uma)
-  const guarnicaoDe = (nome: string, funcoes: ReturnType<typeof funcaoDe>[]) => ({ guarnicaoId: `g-${nome}`, nome, viatura: null, prioridade: 1, funcoes, completa: true, faltam: [] });
+  const guarnicaoDe = (nome: string, funcoes: ReturnType<typeof funcaoDe>[]) => ({ modeloId: `g-${nome}`, nome, viatura: null, prioridade: 1, funcoes, completa: true, faltam: [] });
   const faixaCom = (guarnicoes: ReturnType<typeof guarnicaoDe>[], semPosto: string[] = []) => ({ ...faixaDe([], semPosto), guarnicoes });
   const diaCom = (faixas: ReturnType<typeof faixaCom>[]) => ({ dia: 1, semana: 'terça', feriado: null, cinza: false, turnos: faixas.map((f, i) => ({ turno: `${i + 1}º turno`, linhas: linhasDaFaixa(f, 'escalados') })) });
 

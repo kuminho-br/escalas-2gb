@@ -41,7 +41,7 @@ afterAll(async () => {
 describe('migração 0105: funcao_padrao_acumulo', () => {
   it('cria a tabela, e a segunda execução do arquivo não muda nada', async () => {
     expect(await existe(banco)).toBe(false);
-    await migrarAte(banco, '9999');
+    await migrarAte(banco, '0137'); // 9.1.1: o banco de antes da 0137, onde a tabela do modelo ainda é `guarnicao`
     expect(await existe(banco)).toBe(true);
     await principal();
     await acumulo(ids.outraGuarnicao!, ids.funcao!, 1);

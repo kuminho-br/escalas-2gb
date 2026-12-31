@@ -56,7 +56,7 @@ const fraseDaCnh = (motivo: string | null, exigida: string | null | undefined) =
  * `vaga` (6.187): o mês visto numa função de guarnição (a CNH que ela pede e o dia em que ela já está completa); null também se a vaga não é deste turno no mês.
  * `agora`: a hora de Recife, para o teste. `usuarioId` (6.206): quem vai clicar, para a frase da escala remessada.
  */
-export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, turnoId: string, unidadeId: string, opcoes: { semLeiturasDoMes?: boolean; vaga?: { guarnicaoId: string; funcaoId: string }; agora?: { dia: string; minutos: number }; usuarioId?: string } = {}): Promise<MapaDoLote | null> {
+export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, turnoId: string, unidadeId: string, opcoes: { semLeiturasDoMes?: boolean; vaga?: { modeloId: string; funcaoId: string }; agora?: { dia: string; minutos: number }; usuarioId?: string } = {}): Promise<MapaDoLote | null> {
   const turno = (
     await c.query<{ servico_id: string; servico: string; tipo: string; inicio: string; fim: string }>(
       `select s.id as servico_id, s.nome as servico, s.tipo, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
@@ -69,15 +69,15 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
   const dias = diasDoMes(mes);
   // as vagas das guarnições da faixa do turno, na ordem dos cards da Escala do mês (as mesmas do painel do dia)
   const guarnicoes = (await guarnicoesPorFaixa(c, escalaId, mes, unidadeId)).get(chaveDaFaixa(turno.inicio, turno.fim)) ?? [];
-  const funcoes = guarnicoes.flatMap((g) => g.composicao.map((f) => ({ guarnicaoId: g.guarnicaoId, funcaoId: f.funcaoId, rotulo: `${f.funcao}, ${g.nome}`, maximo: f.maximo, cnhExigida: f.cnhExigida })));
-  const vagas: VagaDoLote[] = funcoes.map(({ guarnicaoId, funcaoId, rotulo }) => ({ guarnicaoId, funcaoId, rotulo }));
+  const funcoes = guarnicoes.flatMap((g) => g.composicao.map((f) => ({ modeloId: g.modeloId, funcaoId: f.funcaoId, rotulo: `${f.funcao}, ${g.nome}`, maximo: f.maximo, cnhExigida: f.cnhExigida })));
+  const vagas: VagaDoLote[] = funcoes.map(({ modeloId, funcaoId, rotulo }) => ({ modeloId, funcaoId, rotulo }));
   const { vaga } = opcoes;
-  const funcao = vaga ? funcoes.find((f) => f.guarnicaoId === vaga.guarnicaoId && f.funcaoId === vaga.funcaoId) : undefined;
+  const funcao = vaga ? funcoes.find((f) => f.modeloId === vaga.modeloId && f.funcaoId === vaga.funcaoId) : undefined;
   if (vaga && !funcao) return null;
   // quem já está neste turno, em qualquer dia do mês (a "Já escalado neste horário" da elegibilidade vale para o horário; aqui o que importa é o turno do lote); `solto` é a linha desta escala sem guarnição
   const noTurno = (
     await c.query<{ id: string; militar_id: string; data: string; solto: boolean | null }>(
-      `select id, militar_id, to_char(data, 'YYYY-MM-DD') as data, (escala_id = $4 and guarnicao_id is null) as solto from alocacao
+      `select id, militar_id, to_char(data, 'YYYY-MM-DD') as data, (escala_id = $4 and modelo_id is null) as solto from alocacao
         where turno_id = $1 and unidade_id = $3 and data >= $2::date and data < ($2::date + interval '1 month')`,
       [turnoId, mesParaData(mes), unidadeId, escalaId],
     )
@@ -88,19 +88,19 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
   // quantos já ocupam cada vaga em cada dia do mês (o acúmulo ocupa como qualquer outro): uma leitura só, e só quando há vaga a conferir
   const ocupados = new Map<string, number>();
   if (vaga || soltos.size) {
-    const { rows } = await c.query<{ guarnicao_id: string; funcao_id: string; data: string; n: number }>(
-      `select x.guarnicao_id, x.funcao_id, to_char(x.data, 'YYYY-MM-DD') as data, count(*)::int as n from (
-         select a.data, a.guarnicao_id, a.funcao_id from alocacao a join turno t on t.id = a.turno_id
+    const { rows } = await c.query<{ modelo_id: string; funcao_id: string; data: string; n: number }>(
+      `select x.modelo_id, x.funcao_id, to_char(x.data, 'YYYY-MM-DD') as data, count(*)::int as n from (
+         select a.data, a.modelo_id, a.funcao_id from alocacao a join turno t on t.id = a.turno_id
           where a.escala_id = $1 and a.unidade_id = $2 and t.inicio = $3::time and t.fim = $4::time
          union all
-         select a.data, ac.guarnicao_id, ac.funcao_id from alocacao_acumulo ac join alocacao a on a.id = ac.alocacao_id join turno t on t.id = a.turno_id
+         select a.data, ac.modelo_id, ac.funcao_id from alocacao_acumulo ac join alocacao a on a.id = ac.alocacao_id join turno t on t.id = a.turno_id
           where a.escala_id = $1 and a.unidade_id = $2 and t.inicio = $3::time and t.fim = $4::time
-       ) x where x.guarnicao_id is not null and x.data >= $5::date and x.data < ($5::date + interval '1 month') group by x.guarnicao_id, x.funcao_id, x.data`,
+       ) x where x.modelo_id is not null and x.data >= $5::date and x.data < ($5::date + interval '1 month') group by x.modelo_id, x.funcao_id, x.data`,
       [escalaId, unidadeId, turno.inicio, turno.fim, mesParaData(mes)],
     );
-    for (const r of rows) ocupados.set(`${r.guarnicao_id}|${r.funcao_id}|${r.data}`, r.n);
+    for (const r of rows) ocupados.set(`${r.modelo_id}|${r.funcao_id}|${r.data}`, r.n);
   }
-  const cheia = (f: (typeof funcoes)[number], data: string) => !cabeMaisUm(ocupados.get(`${f.guarnicaoId}|${f.funcaoId}|${data}`) ?? 0, f.maximo);
+  const cheia = (f: (typeof funcoes)[number], data: string) => !cabeMaisUm(ocupados.get(`${f.modeloId}|${f.funcaoId}|${data}`) ?? 0, f.maximo);
   // para a elegibilidade dizer o que vale para quem se move, ela precisa olhar uma vaga (6.40): sem vaga no pedido, qualquer uma serve, porque a CNH e a lotação da vaga são conferidas aqui
   const olhada = vaga ?? (soltos.size ? funcoes[0] : undefined);
   // a cota (PJES e diária) é lida uma vez só para o mês inteiro; cada dia só confere
@@ -120,7 +120,7 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
   const doDia = async (data: string): Promise<MapaDoLote['celulas']> => {
     const { avaliados } = await avaliarFaixa(
       c,
-      { escalaId, turnos: turnosDaFaixaNoMes, unidadeId, data, inicio: turno.inicio, fim: turno.fim, guarnicaoId: olhada?.guarnicaoId ?? null, funcaoId: olhada?.funcaoId ?? null },
+      { escalaId, turnos: turnosDaFaixaNoMes, unidadeId, data, inicio: turno.inicio, fim: turno.fim, modeloId: olhada?.modeloId ?? null, funcaoId: olhada?.funcaoId ?? null },
       undefined,
       { doMes: leituras, cnhExigida: funcao?.cnhExigida ?? null, equipeDoDia },
     );
@@ -165,7 +165,7 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
       return {
         ...semVaga,
         moverAlocacaoId: solto!,
-        aoEscolher: { motivo, ...(motivoSemVoluntariado !== undefined ? { motivoSemVoluntariado } : {}), vagas: livres.map(({ guarnicaoId, funcaoId, rotulo }) => ({ guarnicaoId, funcaoId, rotulo })) },
+        aoEscolher: { motivo, ...(motivoSemVoluntariado !== undefined ? { motivoSemVoluntariado } : {}), vagas: livres.map(({ modeloId, funcaoId, rotulo }) => ({ modeloId, funcaoId, rotulo })) },
       };
     });
   };
@@ -174,7 +174,7 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
   const cota: MapaDoLote['cota'] = daCota ? { quantidade: daCota.quantidade, usadas: escalados.total + daCota.usadaPeloSeguinte, fraseEsgotada: fraseDaRecusa('esgotada', { nomeDoServico: turno.servico, data: `${mes}-01` }) } : null;
   // 6.279: a vaga escolhida, com o que já foi lido (os ocupados por vaga e dia): nenhuma consulta a mais
   const daVaga = funcao
-    ? { maximo: funcao.maximo, ocupados: Object.fromEntries([...ocupados].flatMap(([k, n]) => (k.startsWith(`${funcao.guarnicaoId}|${funcao.funcaoId}|`) ? [[k.slice(k.lastIndexOf('|') + 1), n] as const] : []))) }
+    ? { maximo: funcao.maximo, ocupados: Object.fromEntries([...ocupados].flatMap(([k, n]) => (k.startsWith(`${funcao.modeloId}|${funcao.funcaoId}|`) ? [[k.slice(k.lastIndexOf('|') + 1), n] as const] : []))) }
     : undefined;
   return { turnoId, servico: turno.servico, cota, celulas, vagas, ...(daVaga ? { vaga: daVaga } : {}) };
 }

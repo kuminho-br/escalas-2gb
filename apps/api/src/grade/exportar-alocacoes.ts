@@ -67,7 +67,7 @@ export async function planilhaDasAlocacoes(c: Consulta, unidadeId: string, mes: 
          join (select u.id, array(select x.sigla::text from unidade x where x.caminho @> u.caminho order by nlevel(x.caminho)) as trilha from unidade u) tr on tr.id = a.unidade_id
          left join escala e on e.id = a.escala_id
          left join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = $2::date
-         left join guarnicao g on g.id = a.guarnicao_id
+         left join modelo_guarnicao g on g.id = a.modelo_id
          left join funcao f on f.id = a.funcao_id
          left join lateral (
            select r.equipe_id from rastreio r where r.militar_id = m.id
@@ -83,7 +83,7 @@ export async function planilhaDasAlocacoes(c: Consulta, unidadeId: string, mes: 
   const acumulos = new Map<string, { guarnicao: string; funcao: string }[]>();
   if (ids.length) {
     const { rows } = await c.query<{ alocacao_id: string; guarnicao: string; funcao: string }>(
-      `select x.alocacao_id, g.nome as guarnicao, f.nome as funcao from alocacao_acumulo x join guarnicao g on g.id = x.guarnicao_id join funcao f on f.id = x.funcao_id
+      `select x.alocacao_id, g.nome as guarnicao, f.nome as funcao from alocacao_acumulo x join modelo_guarnicao g on g.id = x.modelo_id join funcao f on f.id = x.funcao_id
         where x.alocacao_id = any($1::uuid[]) order by f.nome, g.nome`,
       [ids],
     );

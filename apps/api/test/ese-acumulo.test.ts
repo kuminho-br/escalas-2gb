@@ -68,8 +68,8 @@ async function novaEscala(nome: string): Promise<string> {
 }
 /** Um militar alocado na guarnição e na função no dia; `acumula` são as vagas que ele acumula (guarnição e função). */
 async function alocar(escala: string, m: { id: string }, d: number, g: { id: string }, funcaoId: string, acumula: { g: { id: string }; funcaoId: string }[] = []): Promise<string> {
-  const id = await inserir(api.banco, 'alocacao', { militar_id: m.id, escala_id: escala, unidade_id: secao(), servico_id: servico, turno_id: turno, data: dia(d), guarnicao_id: g.id, funcao_id: funcaoId, origem: 'manual' });
-  for (const a of acumula) await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [id, a.g.id, a.funcaoId]);
+  const id = await inserir(api.banco, 'alocacao', { militar_id: m.id, escala_id: escala, unidade_id: secao(), servico_id: servico, turno_id: turno, data: dia(d), modelo_id: g.id, funcao_id: funcaoId, origem: 'manual' });
+  for (const a of acumula) await api.banco.query('insert into alocacao_acumulo (alocacao_id, modelo_id, funcao_id) values ($1, $2, $3)', [id, a.g.id, a.funcaoId]);
   return id;
 }
 const conferencia = async (escala: string, tipo = 'completa', recorte: { de: string; ate: string } | null = null): Promise<ConferenciaDoEse> => {

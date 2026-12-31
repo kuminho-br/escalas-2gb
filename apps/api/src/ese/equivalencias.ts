@@ -50,7 +50,7 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
   for (const caminho of ['/unidades/:id/ese', '/servicos/:id/ese', '/turnos/:id/ese', '/guarnicoes/:id/ese', '/guarnicoes/:id/ese/*']) r.use(caminho, sessao);
 
   /** Papel de cadastro na unidade dona do registro; 404 se ele não existe (as mesmas respostas do PATCH do cadastro). */
-  async function doRegistro(c: Ctx, tabela: 'servico' | 'turno' | 'guarnicao', id: string): Promise<{ resposta: Response } | { unidadeId: string }> {
+  async function doRegistro(c: Ctx, tabela: 'servico' | 'turno' | 'modelo_guarnicao', id: string): Promise<{ resposta: Response } | { unidadeId: string }> {
     const unidadeId = await unidadeDoRegistro(dep.banco, tabela, id);
     if (!unidadeId) return { resposta: c.json({ erro: tabela === 'servico' ? 'Serviço não encontrado.' : tabela === 'turno' ? 'Turno não encontrado.' : 'Guarnição não encontrada.' }, 404) };
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
@@ -143,7 +143,7 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
   /** A guarnição, a unidade do bloco e o acesso: 404, 400 e 403 como as outras rotas de cadastro. `paraGravar` pede ainda a trava do assunto "escalas". */
   async function doBloco(c: Ctx, paraGravar: boolean): Promise<{ resposta: Response } | { id: string; unidadeId: string }> {
     const id = c.req.param('id')!;
-    const dona = await unidadeDoRegistro(dep.banco, 'guarnicao', id);
+    const dona = await unidadeDoRegistro(dep.banco, 'modelo_guarnicao', id);
     if (!dona) return { resposta: c.json({ erro: 'Guarnição não encontrada.' }, 404) };
     const pedida = c.req.query('unidade') ?? dona;
     if (!UUID.test(pedida)) return { resposta: c.json({ erro: 'Unidade inválida.' }, 400) };
@@ -155,7 +155,7 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
       const travado = await exigirSemTrava(c, unidadeId, 'escalas');
       if (travado) return { resposta: travado };
     }
-    if (!(await naArvore(dep.banco, 'guarnicao', unidadeId, [id])).has(id)) return { resposta: c.json({ erro: MSG_ITEM_FORA }, 404) };
+    if (!(await naArvore(dep.banco, 'modelo_guarnicao', unidadeId, [id])).has(id)) return { resposta: c.json({ erro: MSG_ITEM_FORA }, 404) };
     return { id, unidadeId };
   }
   const modoDaRota = (c: Ctx) => ModoDoEse.safeParse(c.req.param('modo')).data;
@@ -178,16 +178,16 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
     if (!corpo.ok) return corpo.resposta;
     const { id, unidadeId } = acesso;
     const banco = dep.banco;
-    const atual = (await banco.query<{ marca: string | null }>('select lancamento_id as marca from guarnicao_ese where guarnicao_id = $1 and unidade_id = $2 and modo = $3', [id, unidadeId, modo])).rows[0]?.marca ?? null;
+    const atual = (await banco.query<{ marca: string | null }>('select lancamento_id as marca from modelo_guarnicao_ese where modelo_id = $1 and unidade_id = $2 and modo = $3', [id, unidadeId, modo])).rows[0]?.marca ?? null;
     const recusa = await recusaDaEscolha(c, banco, corpo.dados.lancamentoId, 'lancamento', atual, 'lancamentoId');
     if (recusa) return recusa;
     try {
       return c.json(
         await comUsuario(banco, c.get('usuarioId'), async (tx) => {
-          if (corpo.dados.lancamentoId === null) await tx.query('delete from guarnicao_ese where guarnicao_id = $1 and unidade_id = $2 and modo = $3', [id, unidadeId, modo]);
+          if (corpo.dados.lancamentoId === null) await tx.query('delete from modelo_guarnicao_ese where modelo_id = $1 and unidade_id = $2 and modo = $3', [id, unidadeId, modo]);
           else
             await tx.query(
-              'insert into guarnicao_ese (guarnicao_id, unidade_id, modo, lancamento_id) values ($1, $2, $3, $4) on conflict (guarnicao_id, unidade_id, modo) do update set lancamento_id = excluded.lancamento_id',
+              'insert into modelo_guarnicao_ese (modelo_id, unidade_id, modo, lancamento_id) values ($1, $2, $3, $4) on conflict (modelo_id, unidade_id, modo) do update set lancamento_id = excluded.lancamento_id',
               [id, unidadeId, modo, corpo.dados.lancamentoId],
             );
           return (await blocosDoEse(tx, unidadeId, [id], { comCima: true })).get(id);
@@ -219,14 +219,14 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
     const marcando = itens.filter((i) => i.eseFuncaoId !== null);
     const lancamento = (await blocosDoEse(banco, unidadeId, [id])).get(id)![modo].lancamentoId;
     if (marcando.length && !lancamento) return c.json({ erro: MSG_GUARNICAO_SEM_LANCAMENTO }, 409);
-    const bloco = (await banco.query<{ id: string }>('select id from guarnicao_ese where guarnicao_id = $1 and unidade_id = $2 and modo = $3', [id, unidadeId, modo])).rows[0]?.id ?? null;
+    const bloco = (await banco.query<{ id: string }>('select id from modelo_guarnicao_ese where modelo_id = $1 and unidade_id = $2 and modo = $3', [id, unidadeId, modo])).rows[0]?.id ?? null;
     const guardadas = new Map(
       bloco
-        ? (await banco.query<{ funcao_id: string; acumuladas: string[]; ese_funcao_id: string }>('select funcao_id, acumuladas, ese_funcao_id from guarnicao_ese_funcao where guarnicao_ese_id = $1', [bloco])).rows.map((x) => [chave({ funcaoId: x.funcao_id, acumuladas: x.acumuladas }), x.ese_funcao_id])
+        ? (await banco.query<{ funcao_id: string; acumuladas: string[]; ese_funcao_id: string }>('select funcao_id, acumuladas, ese_funcao_id from modelo_guarnicao_ese_funcao where modelo_ese_id = $1', [bloco])).rows.map((x) => [chave({ funcaoId: x.funcao_id, acumuladas: x.acumuladas }), x.ese_funcao_id])
         : [],
     );
     // só entram funções que estão na composição de alguma versão da guarnição; as acumuladas podem ser qualquer função que a unidade enxerga
-    const nasVersoes = new Set((await banco.query<{ funcao_id: string }>('select distinct co.funcao_id from composicao co join guarnicao_versao v on v.id = co.guarnicao_versao_id where v.guarnicao_id = $1', [id])).rows.map((x) => x.funcao_id));
+    const nasVersoes = new Set((await banco.query<{ funcao_id: string }>('select distinct co.funcao_id from composicao co join modelo_guarnicao_versao v on v.id = co.modelo_versao_id where v.modelo_id = $1', [id])).rows.map((x) => x.funcao_id));
     const visiveis = marcando.length ? new Set((await funcoesVisiveis(banco, unidadeId)).map((f) => f.id)) : new Set<string>();
     for (const f of marcando) {
       // só a marca que se grava agora precisa de uma função da composição: a que já estava guardada e não muda (inclusive a de uma função que saiu da composição depois) segue, para não travar as outras
@@ -248,24 +248,24 @@ export function rotasDasEquivalenciasDoEse(dep: { banco: Banco; auth: Auth }): H
           let blocoId = bloco;
           for (const f of itens) {
             if (f.eseFuncaoId === null) {
-              if (blocoId) await tx.query('delete from guarnicao_ese_funcao where guarnicao_ese_id = $1 and funcao_id = $2 and acumuladas = $3::uuid[]', [blocoId, f.funcaoId, f.acumuladas]);
+              if (blocoId) await tx.query('delete from modelo_guarnicao_ese_funcao where modelo_ese_id = $1 and funcao_id = $2 and acumuladas = $3::uuid[]', [blocoId, f.funcaoId, f.acumuladas]);
               continue;
             }
             if (guardadas.get(chave(f)) === f.eseFuncaoId) continue;
             // o bloco nasce sem lançamento (a unidade segue o de cima) quando só tem funções
             blocoId ??= (
               await tx.query<{ id: string }>(
-                'insert into guarnicao_ese (guarnicao_id, unidade_id, modo) values ($1, $2, $3) on conflict (guarnicao_id, unidade_id, modo) do update set modo = excluded.modo returning id',
+                'insert into modelo_guarnicao_ese (modelo_id, unidade_id, modo) values ($1, $2, $3) on conflict (modelo_id, unidade_id, modo) do update set modo = excluded.modo returning id',
                 [id, unidadeId, modo],
               )
             ).rows[0]!.id;
             await tx.query(
-              'insert into guarnicao_ese_funcao (guarnicao_ese_id, funcao_id, acumuladas, ese_funcao_id) values ($1, $2, $3::uuid[], $4) on conflict (guarnicao_ese_id, funcao_id, acumuladas) do update set ese_funcao_id = excluded.ese_funcao_id',
+              'insert into modelo_guarnicao_ese_funcao (modelo_ese_id, funcao_id, acumuladas, ese_funcao_id) values ($1, $2, $3::uuid[], $4) on conflict (modelo_ese_id, funcao_id, acumuladas) do update set ese_funcao_id = excluded.ese_funcao_id',
               [blocoId, f.funcaoId, f.acumuladas, f.eseFuncaoId],
             );
           }
           // o bloco que ficou sem lançamento e sem função não diz nada
-          if (blocoId) await tx.query('delete from guarnicao_ese b where b.id = $1 and b.lancamento_id is null and not exists (select 1 from guarnicao_ese_funcao f where f.guarnicao_ese_id = b.id)', [blocoId]);
+          if (blocoId) await tx.query('delete from modelo_guarnicao_ese b where b.id = $1 and b.lancamento_id is null and not exists (select 1 from modelo_guarnicao_ese_funcao f where f.modelo_ese_id = b.id)', [blocoId]);
           return (await blocosDoEse(tx, unidadeId, [id], { comCima: true })).get(id);
         }),
       );

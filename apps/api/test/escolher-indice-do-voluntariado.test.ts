@@ -63,7 +63,7 @@ async function tirou(nome: string, s: { id: string; turno: string }, dias: numbe
     await inserir(api.banco, 'alocacao', { militar_id: militar[nome], ...(fora ? { escala_id: null, unidade_id: outraSecao } : { escala_id: escala }), servico_id: s.id, turno_id: s.turno, data: dia(d), origem: 'manual' });
   }
 }
-const vaga = (faixa: { inicio: string; fim: string }, data = D) => ({ escalaId: escala, unidadeId: api.ids.secao, data, ...faixa, guarnicaoId: abt, funcaoId: combatente });
+const vaga = (faixa: { inicio: string; fim: string }, data = D) => ({ escalaId: escala, unidadeId: api.ids.secao, data, ...faixa, modeloId: abt, funcaoId: combatente });
 const doMes = async (nome: string): Promise<VoluntariadoDoCandidato> => (await voluntariadoDoMesDe(api.banco, [militar[nome]!], MES, api.ids.secao)).get(militar[nome]!)!;
 const nomes = (c: Candidatos) => c.aptos.map((a) => a.nomeGuerra);
 
@@ -85,7 +85,7 @@ beforeAll(async () => {
   abt = (await g.json()).id;
   escala = (await (await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/escalas`, { nome: 'Escala' })).json()).id;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.Pronto!.id, servico.JES!.id, servico.Bioma!.id] })).status).toBe(200);
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${MES}`, { itens: [{ guarnicaoId: abt, ...FAIXA.JES }] })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${MES}`, { itens: [{ modeloId: abt, ...FAIXA.JES }] })).status).toBe(200);
   posto = await inserir(api.banco, 'posto_grad', { sigla: 'SD-X', nome: 'Soldado X', ordem: 930 });
   // os feriados: o do 2º GB (acima da 1ª SB) é dia vermelho; o da 2ª SB (irmã da 1ª SB) não
   await inserir(api.banco, 'feriado', { unidade_id: api.ids.gb, data: dia(8), descricao: 'Feriado do 2º GB' });
@@ -123,7 +123,7 @@ beforeAll(async () => {
   await marcar('ACUM2', dia(2), 8 * H, 16 * H);
   await tirou('CHOQ2', servico.Pronto!, [10]);
   await tirou('CHOQ2', servico.JES!, [15, 16]);
-  await inserir(api.banco, 'alocacao', { militar_id: militar.ACUM2, escala_id: escala, servico_id: servico.JES!.id, turno_id: servico.JES!.turno, data: D, guarnicao_id: abt, funcao_id: motorista, origem: 'manual' });
+  await inserir(api.banco, 'alocacao', { militar_id: militar.ACUM2, escala_id: escala, servico_id: servico.JES!.id, turno_id: servico.JES!.turno, data: D, modelo_id: abt, funcao_id: motorista, origem: 'manual' });
   await tirou('ACUM2', servico.JES!, [17, 18]);
   // a ordem não segue o índice: OA0 (0 PJES, índice 40), OC1 (1 PJES, índice 0), OB2 (2 PJES, índice 0,5) e OD3 (3 PJES, índice 2,7)
   for (const d of [20, 21, 22, 23, 24]) await marcar('OA0', dia(d), 8 * H, 16 * H);
@@ -209,7 +209,7 @@ describe('os números nos candidatos da vaga', () => {
   });
 
   it('o Trocar da Grade recebe os mesmos números (a leitura é a mesma)', async () => {
-    const trocado = await inserir(api.banco, 'alocacao', { militar_id: militar.ESC2, escala_id: escala, servico_id: servico.JES!.id, turno_id: servico.JES!.turno, data: dia(19), guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
+    const trocado = await inserir(api.banco, 'alocacao', { militar_id: militar.ESC2, escala_id: escala, servico_id: servico.JES!.id, turno_id: servico.JES!.turno, data: dia(19), modelo_id: abt, funcao_id: combatente, origem: 'manual' });
     const r = (await opcoesDeTroca(api.banco, trocado))!;
     expect(r.livres.aptos.find((a) => a.nomeGuerra === 'COSTA')!.voluntariadoDoMes).toEqual({ marcado: 8 * H, emDiasVermelhos: 0, escalado: 0 });
   });

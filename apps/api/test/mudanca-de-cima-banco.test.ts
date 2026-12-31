@@ -79,12 +79,12 @@ describe('6.98.7: a mudança de cima no banco', () => {
     expect(await emVigor('servico_em_vigor', origem, '2027-04-01')).toBe(copia);
   });
 
-  it('guarnicao_em_vigor e servicos_da_escala respeitam a guarda', async () => {
-    const g = await inserir(banco, 'guarnicao', { unidade_id: gb, nome: 'ABT 987' });
-    const gc = await inserir(banco, 'guarnicao', { unidade_id: sb1, nome: 'ABT 987', adapta_id: g, adaptacao_desde: '2027-01-01' });
+  it('modelo_em_vigor e servicos_da_escala respeitam a guarda', async () => {
+    const g = await inserir(banco, 'modelo_guarnicao', { unidade_id: gb, nome: 'ABT 987' });
+    const gc = await inserir(banco, 'modelo_guarnicao', { unidade_id: sb1, nome: 'ABT 987', adapta_id: g, adaptacao_desde: '2027-01-01' });
     await guardar('guarnicoes', g, gc);
-    expect(await emVigor('guarnicao_em_vigor', g, '2027-01-01')).toBe(gc);
-    expect(await emVigor('guarnicao_em_vigor', g, '2027-02-01')).toBe(g);
+    expect(await emVigor('modelo_em_vigor', g, '2027-01-01')).toBe(gc);
+    expect(await emVigor('modelo_em_vigor', g, '2027-02-01')).toBe(g);
     const { origem, copia } = await origemECopia();
     await guardar('servicos', origem, copia);
     const escala = await inserir(banco, 'escala', { unidade_id: gb, nome: 'Rotina 987', titulo: 'X', militares_doc: 'todos', dias_doc: 'todos' });

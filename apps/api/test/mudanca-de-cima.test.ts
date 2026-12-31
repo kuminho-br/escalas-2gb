@@ -137,8 +137,8 @@ describe('6.98.7: registrar a mudança e avisar', () => {
       [e, 'os dados', () => gravar('PATCH', `/api/escalas/${e}`, { nome: 'Rotina 987', titulo: 'X', militaresDoc: 'todos', diasDoc: 'todos' })],
       [e, 'a situação', () => gravar('POST', `/api/escalas/${e}/situacao`, { ativa: true })],
       [e, 'os serviços', () => gravar('PUT', `/api/escalas/${e}/servicos`, { servicoIds: [s] })],
-      [e, `os vínculos de ${mesPorExtenso(prox)}`, () => gravar('PUT', `/api/escalas/${e}/vinculos/${prox}`, { itens: [{ guarnicaoId: g, inicio: '08:00', fim: '20:00' }] })],
-      [e, `a ordem de ${mesPorExtenso(prox)}`, () => gravar('PUT', `/api/escalas/${e}/ordem/${prox}`, { itens: [{ guarnicaoId: g, funcaoId: funcao, vaga: 1 }] })],
+      [e, `os vínculos de ${mesPorExtenso(prox)}`, () => gravar('PUT', `/api/escalas/${e}/vinculos/${prox}`, { itens: [{ modeloId: g, inicio: '08:00', fim: '20:00' }] })],
+      [e, `a ordem de ${mesPorExtenso(prox)}`, () => gravar('PUT', `/api/escalas/${e}/ordem/${prox}`, { itens: [{ modeloId: g, funcaoId: funcao, vaga: 1 }] })],
     ];
     for (const [item, oQue, fazer] of casos) {
       await api.banco.query('delete from mudanca_de_cima where item_id = $1', [item]);

@@ -46,7 +46,7 @@ async function criarMilitar(nome: string, o: { posto: string; equipe: string; an
 const nomeDe = (id: string) => Object.entries(militar).find(([, v]) => v === id)![0];
 /** Cada padrão: nome, guarnição e função principais e, se houver, os acúmulos (guarnição e função) e a reserva (nome). */
 const gravar = async (padroes: [string, string, string, [string, string][]?, string?][], m = mes) => {
-  const r = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/mes/${m}/funcoes-padrao`, { padroes: padroes.map(([n, g, f, acumulos = [], reserva]) => ({ militarId: militar[n]!, guarnicaoId: g, funcaoId: f, acumulos: acumulos.map(([ag, af]) => ({ guarnicaoId: ag, funcaoId: af })), reservaId: reserva ? militar[reserva]! : null })) });
+  const r = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/mes/${m}/funcoes-padrao`, { padroes: padroes.map(([n, g, f, acumulos = [], reserva]) => ({ militarId: militar[n]!, modeloId: g, funcaoId: f, acumulos: acumulos.map(([ag, af]) => ({ modeloId: ag, funcaoId: af })), reservaId: reserva ? militar[reserva]! : null })) });
   expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
 };
 const limpar = async () => {
@@ -57,8 +57,8 @@ const planejar = (m = mes) => planejarPreEscala(api.banco, escala, m, equipe.Alf
 const guarnicaoDe = (id: string | null) => (id === gd ? 'GD' : id === abt ? 'ABT' : id === salv ? 'SALV' : id === praia ? 'PRAIA' : id === null ? null : '?');
 const funcaoDe = (id: string | null) => (id === graduado ? 'graduado' : id === combatente ? 'combatente' : id === motorista ? 'motorista' : id === vigia ? 'vigia' : id === null ? null : '?');
 /** Quem a pré-escala pôs no dia e turno, por nome, com a guarnição e a função. */
-const no = (novas: { militarId: string; data: string; turnoId: string; guarnicaoId: string | null; funcaoId: string | null }[], d: string, turnoId: string) =>
-  novas.filter((x) => x.data === d && x.turnoId === turnoId).map((x) => [nomeDe(x.militarId), guarnicaoDe(x.guarnicaoId), funcaoDe(x.funcaoId)]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+const no = (novas: { militarId: string; data: string; turnoId: string; modeloId: string | null; funcaoId: string | null }[], d: string, turnoId: string) =>
+  novas.filter((x) => x.data === d && x.turnoId === turnoId).map((x) => [nomeDe(x.militarId), guarnicaoDe(x.modeloId), funcaoDe(x.funcaoId)]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
 async function comAfastamento(nome: string, inicio: string, fim: string, tipo: string, teste: () => Promise<void>) {
   const tipoId = (await api.banco.query<{ id: string }>('select id from tipo_afastamento where nome = $1', [tipo])).rows[0]!.id;
   const af = await inserir(api.banco, 'afastamento', { militar_id: militar[nome], tipo_afastamento_id: tipoId, inicio, fim });
@@ -87,7 +87,7 @@ beforeAll(async () => {
   praia = await guarnicao('PRAIA', 4, [{ funcaoId: vigia, minimo: 1, maximo: 1, cnhExigida: null }]);
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [pronto] })).status).toBe(200);
-  const vinculos = [{ guarnicaoId: gd, ...A }, { guarnicaoId: gd, ...B }, { guarnicaoId: abt, ...A }, { guarnicaoId: abt, ...B }, { guarnicaoId: salv, ...A }, { guarnicaoId: praia, ...A }, { guarnicaoId: praia, ...B }];
+  const vinculos = [{ modeloId: gd, ...A }, { modeloId: gd, ...B }, { modeloId: abt, ...A }, { modeloId: abt, ...B }, { modeloId: salv, ...A }, { modeloId: praia, ...A }, { modeloId: praia, ...B }];
   for (const m of [atual, mes]) expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${m}`, { itens: vinculos })).status).toBe(200);
   await criarMilitar('LIMA', { posto: 'CB', equipe: 'Alfa', antiguidade: 9 });
   await criarMilitar('ROCHA', { posto: 'SD', equipe: 'Alfa', antiguidade: 1, cnh: ['B'] });
@@ -161,7 +161,7 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
     await gravar([['LIMA', praia, vigia]]);
     const d = diasDaAlfa[1]!;
     // o ocupante à mão é da Alfa (uma alocação de quem é de outra equipe num dia da Alfa mudaria a equipe do dia 1 que o Pronto já gravado implica)
-    const manual = await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d, guarnicao_id: praia, funcao_id: vigia, origem: 'manual' });
+    const manual = await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d, modelo_id: praia, funcao_id: vigia, origem: 'manual' });
     try {
       const { novas, previa } = await planejar();
       expect(no(novas, d, turnoA).find((x) => x[0] === 'LIMA')).toEqual(['LIMA', null, null]);
@@ -175,11 +175,11 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
 
   it('a função que não aceita ninguém (máximo 0) não diz "já tem a vaga ocupada": repete a frase do painel do dia (6.191)', async () => {
     const reserva = (await (await api.pedir('escalante', 'POST', `${secao()}/guarnicoes`, { nome: 'RESERVA', vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: 5, ativa: true, composicao: [{ funcaoId: vigia, minimo: 0, maximo: 0, cnhExigida: null }] } })).json()).id as string;
-    const todos = [{ guarnicaoId: gd, ...A }, { guarnicaoId: gd, ...B }, { guarnicaoId: abt, ...A }, { guarnicaoId: abt, ...B }, { guarnicaoId: salv, ...A }, { guarnicaoId: praia, ...A }, { guarnicaoId: praia, ...B }];
+    const todos = [{ modeloId: gd, ...A }, { modeloId: gd, ...B }, { modeloId: abt, ...A }, { modeloId: abt, ...B }, { modeloId: salv, ...A }, { modeloId: praia, ...A }, { modeloId: praia, ...B }];
     const vincular = async (itens: unknown[]) => {
       for (const m of [atual, mes]) expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${m}`, { itens })).status).toBe(200);
     };
-    await vincular([...todos, { guarnicaoId: reserva, ...A }, { guarnicaoId: reserva, ...B }]);
+    await vincular([...todos, { modeloId: reserva, ...A }, { modeloId: reserva, ...B }]);
     await gravar([['LIMA', reserva, vigia]]);
     try {
       const { previa } = await planejar();
@@ -194,7 +194,7 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
   it('vaga já ocupada traz o dia, o turno e quem ocupa', async () => {
     await gravar([['LIMA', praia, vigia]]);
     const d = diasDaAlfa[1]!;
-    const manual = await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d, guarnicao_id: praia, funcao_id: vigia, origem: 'manual' });
+    const manual = await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d, modelo_id: praia, funcao_id: vigia, origem: 'manual' });
     try {
       const { previa } = await planejar();
       expect(previa.naoCouberam).toEqual([{ motivo: 'vaga_ocupada', texto: `Vaga já ocupada. Dia ${Number(d.slice(8))}, turno A: Vigia da PRAIA já tem o SD DIAS, posto à mão. CB LIMA entra sem função.`, servicos: 1 }]);
@@ -234,7 +234,7 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
           for (const t of [turnoA, turnoB]) expect(no(novas, d, t), `${d} ${t}`).toEqual([['DIAS', null, null], ['ROCHA', 'ABT', 'combatente']]);
         }
         expect('adjuntoTrocado' in previa).toBe(false);
-        expect(novas.some((x) => x.guarnicaoId === gd && quatro.includes(x.data))).toBe(false);
+        expect(novas.some((x) => x.modeloId === gd && quatro.includes(x.data))).toBe(false);
       } finally {
         await limpar();
       }
@@ -257,7 +257,7 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
     const d = diasDaAlfa[1]!;
     // a mesma função numa segunda guarnição da unidade, com o ocupante à mão: cada guarnição tem a sua vaga
     const gd2 = ((await (await api.pedir('escalante', 'POST', `${secao()}/guarnicoes`, { nome: 'GD2', vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: 9, ativa: true, composicao: [{ funcaoId: graduado, minimo: 1, maximo: 1, cnhExigida: null }] } })).json()) as { id: string }).id;
-    const manual = await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d, guarnicao_id: gd2, funcao_id: graduado, origem: 'manual' });
+    const manual = await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d, modelo_id: gd2, funcao_id: graduado, origem: 'manual' });
     try {
       const { novas, previa } = await planejar();
       expect(no(novas, d, turnoA).find((x) => x[0] === 'LIMA')).toEqual(['LIMA', 'GD', 'graduado']);
@@ -281,8 +281,8 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
   });
 
   it('o padrão que já não cabe (a guarnição saiu da escala) não quebra a pré-escala: entra sem função, com aviso', async () => {
-    const fora = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.secao, nome: 'Tirada da escala' });
-    await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id) values ($1, $2, $3::date, $4, $5, $6)', [escala, api.ids.secao, `${mes}-01`, militar.ROCHA, fora, combatente]);
+    const fora = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: api.ids.secao, nome: 'Tirada da escala' });
+    await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, modelo_id, funcao_id) values ($1, $2, $3::date, $4, $5, $6)', [escala, api.ids.secao, `${mes}-01`, militar.ROCHA, fora, combatente]);
     await api.banco.query('insert into funcao_padrao_mes (escala_id, unidade_id, mes) values ($1, $2, $3::date)', [escala, api.ids.secao, `${mes}-01`]);
     try {
       const { novas, previa } = await planejar();
@@ -329,12 +329,12 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
       ids.push(await inserir(api.banco, 'alocacao', { militar_id: militar.LIMA, escala_id: escala, servico_id: pronto, turno_id: t, data: d, origem: 'pre_escala' }));
       ids.push(await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: escala, servico_id: pronto, turno_id: t, data: d, origem: 'pre_escala' }));
       // o DIAS já está numa vaga (outra): não é movido
-      ids.push(await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: t, data: d, guarnicao_id: abt, funcao_id: combatente, origem: 'pre_escala' }));
+      ids.push(await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: t, data: d, modelo_id: abt, funcao_id: combatente, origem: 'pre_escala' }));
     }
     try {
       const { novas, atualizar } = await planejar();
       expect(novas.filter((x) => x.data === d)).toEqual([]);
-      const porAlocacao = new Map(atualizar.map((x) => [x.alocacaoId, `${guarnicaoDe(x.guarnicaoId)}|${funcaoDe(x.funcaoId)}`]));
+      const porAlocacao = new Map(atualizar.map((x) => [x.alocacaoId, `${guarnicaoDe(x.modeloId)}|${funcaoDe(x.funcaoId)}`]));
       // o LIMA e o ROCHA (nos dois turnos) vão para a vaga padrão; o DIAS não aparece
       expect([...porAlocacao.values()].sort()).toEqual(['ABT|combatente', 'ABT|combatente', 'GD|graduado', 'GD|graduado']);
       expect(ids.filter((id) => porAlocacao.has(id))).toHaveLength(4);
@@ -346,7 +346,7 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
 
   it('a gravação põe a guarnição e a função das linhas novas; gerar de novo preenche, sem duplicar, quem ficou sem função e agora cabe', async () => {
     const gerar = () => api.pedir('escalante', 'POST', `/api/escalas/${escala}/mes/${mes}/pre-escala`, { equipeDia1Id: equipe.Alfa });
-    const doRocha = async () => (await api.banco.query<{ g: string | null; f: string | null }>('select guarnicao_id as g, funcao_id as f from alocacao where escala_id = $1 and militar_id = $2', [escala, militar.ROCHA])).rows;
+    const doRocha = async () => (await api.banco.query<{ g: string | null; f: string | null }>('select modelo_id as g, funcao_id as f from alocacao where escala_id = $1 and militar_id = $2', [escala, militar.ROCHA])).rows;
     // o ROCHA (CNH B) com um padrão que pede CNH D: entra sem função
     await gravar([['ROCHA', abt, motorista], ['LIMA', gd, graduado]]);
     try {
@@ -355,7 +355,7 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
       expect(antes).toHaveLength(diasDaAlfa.length * 2);
       expect(antes.every((x) => x.g === null && x.f === null)).toBe(true);
       // o LIMA já foi para a GD
-      expect((await api.banco.query('select 1 from alocacao where escala_id = $1 and militar_id = $2 and guarnicao_id = $3', [escala, militar.LIMA, gd])).rows).toHaveLength(diasDaAlfa.length * 2);
+      expect((await api.banco.query('select 1 from alocacao where escala_id = $1 and militar_id = $2 and modelo_id = $3', [escala, militar.LIMA, gd])).rows).toHaveLength(diasDaAlfa.length * 2);
       // o padrão passa a caber: gerar de novo atualiza as linhas que já existem (mesmo número de linhas)
       await gravar([['ROCHA', abt, combatente], ['LIMA', gd, graduado]]);
       expect((await gerar()).status).toBe(201);
@@ -382,8 +382,8 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
 });
 
 describe('a pré-escala acumula o que foi configurado (6.192)', () => {
-  type Planejado = { militarId: string; data: string; turnoId: string; guarnicaoId: string; funcaoId: string };
-  const acumulados = (lista: Planejado[], d: string, turnoId: string) => lista.filter((x) => x.data === d && x.turnoId === turnoId).map((x) => [nomeDe(x.militarId), guarnicaoDe(x.guarnicaoId), funcaoDe(x.funcaoId)]);
+  type Planejado = { militarId: string; data: string; turnoId: string; modeloId: string; funcaoId: string };
+  const acumulados = (lista: Planejado[], d: string, turnoId: string) => lista.filter((x) => x.data === d && x.turnoId === turnoId).map((x) => [nomeDe(x.militarId), guarnicaoDe(x.modeloId), funcaoDe(x.funcaoId)]);
   const gerar = async () => {
     const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/mes/${mes}/pre-escala`, { equipeDia1Id: equipe.Alfa });
     expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
@@ -392,7 +392,7 @@ describe('a pré-escala acumula o que foi configurado (6.192)', () => {
   /** Os acúmulos gravados na escala: dia, turno, militar, guarnição e função. */
   const noBanco = async () =>
     (await api.banco.query<{ data: string; turno_id: string; militar_id: string; g: string; f: string }>(
-      `select to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id, a.militar_id, x.guarnicao_id as g, x.funcao_id as f
+      `select to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id, a.militar_id, x.modelo_id as g, x.funcao_id as f
          from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where a.escala_id = $1 order by 1, 2, 3`,
       [escala],
     )).rows;
@@ -450,7 +450,7 @@ describe('a pré-escala acumula o que foi configurado (6.192)', () => {
   it('o afastado no dia fica sem a principal e sem o acúmulo, mesmo quem a pré-escala já tinha posto', async () => {
     await gravar([['ROCHA', abt, combatente, [[praia, vigia]]]]);
     const d = diasDaAlfa[1]!;
-    await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d, guarnicao_id: abt, funcao_id: combatente, origem: 'pre_escala' });
+    await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d, modelo_id: abt, funcao_id: combatente, origem: 'pre_escala' });
     try {
       await comAfastamento('ROCHA', d, d, 'Férias', async () => {
         const { novas, acumulos } = await planejar();
@@ -470,11 +470,11 @@ describe('a pré-escala acumula o que foi configurado (6.192)', () => {
       await gerar();
       expect(await noBanco()).toEqual([]);
       // no d2, o turno A foi movido à mão para outra vaga; no d3, o turno A é um lançamento à mão
-      await api.banco.query('update alocacao set guarnicao_id = $1, funcao_id = $2 where escala_id = $3 and militar_id = $4 and data = $5::date and turno_id = $6', [salv, combatente, escala, militar.ROCHA, d2, turnoA]);
+      await api.banco.query('update alocacao set modelo_id = $1, funcao_id = $2 where escala_id = $3 and militar_id = $4 and data = $5::date and turno_id = $6', [salv, combatente, escala, militar.ROCHA, d2, turnoA]);
       await api.banco.query("update alocacao set origem = 'manual' where escala_id = $1 and militar_id = $2 and data = $3::date and turno_id = $4", [escala, militar.ROCHA, d3, turnoA]);
       // um acúmulo posto à mão no d1
       const doD1 = (await api.banco.query<{ id: string }>('select id from alocacao where escala_id = $1 and militar_id = $2 and data = $3::date and turno_id = $4', [escala, militar.ROCHA, d1, turnoA])).rows[0]!.id;
-      await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doD1, guarnicao_id: salv, funcao_id: combatente });
+      await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doD1, modelo_id: salv, funcao_id: combatente });
       await gravar([['ROCHA', abt, combatente, [[praia, vigia]]]]);
       const esperados = diasDaAlfa.length * 2 - 2;
       expect((await planejar()).previa.acumulos).toBe(esperados);
@@ -513,11 +513,11 @@ describe('a pré-escala acumula o que foi configurado (6.192)', () => {
 
   it('a função do graduado de dia se acumula como qualquer outra (6.312): o acúmulo gravado nela é posto', async () => {
     await gravar([['ROCHA', abt, combatente]]);
-    await api.banco.query('insert into funcao_padrao_acumulo (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id, ordem) values ($1, $2, $3::date, $4, $5, $6, 1)', [escala, api.ids.secao, `${mes}-01`, militar.ROCHA, gd, graduado]);
+    await api.banco.query('insert into funcao_padrao_acumulo (escala_id, unidade_id, mes, militar_id, modelo_id, funcao_id, ordem) values ($1, $2, $3::date, $4, $5, $6, 1)', [escala, api.ids.secao, `${mes}-01`, militar.ROCHA, gd, graduado]);
     try {
       const { acumulos } = await planejar();
       expect(acumulos).toHaveLength(diasDaAlfa.length * 2);
-      expect(acumulos.every((x) => x.guarnicaoId === gd && x.funcaoId === graduado && x.militarId === militar.ROCHA)).toBe(true);
+      expect(acumulos.every((x) => x.modeloId === gd && x.funcaoId === graduado && x.militarId === militar.ROCHA)).toBe(true);
     } finally {
       await limpar();
     }
@@ -608,7 +608,7 @@ describe('a reserva na vaga do titular afastado (6.193)', () => {
       await afastado('ROCHA', async () => {
         const { novas, previa } = await planejar();
         expect(no(novas, d1, turnoA).find((x) => x[0] === 'LIMA')).toEqual(['LIMA', 'ABT', 'combatente']);
-        expect(novas.some((x) => x.guarnicaoId === gd && x.data === d1)).toBe(false);
+        expect(novas.some((x) => x.modeloId === gd && x.data === d1)).toBe(false);
         expect(previa.avisos).toContain(`${dias()}: CB LIMA cobriu Combatente, ABT de SD ROCHA, afastado; a vaga Graduado de dia, GD de CB LIMA ficou sem ninguém.`);
       });
     } finally {
@@ -682,7 +682,7 @@ describe('gerar de novo move a reserva (6.193)', () => {
   type Linha = { turno_id: string; militar_id: string; g: string | null; f: string | null; origem: string; acumulos: number };
   const doDia = async (d = d1) =>
     (await api.banco.query<Linha>(
-      `select a.turno_id, a.militar_id, a.guarnicao_id as g, a.funcao_id as f, a.origem, (select count(*)::int from alocacao_acumulo x where x.alocacao_id = a.id) as acumulos
+      `select a.turno_id, a.militar_id, a.modelo_id as g, a.funcao_id as f, a.origem, (select count(*)::int from alocacao_acumulo x where x.alocacao_id = a.id) as acumulos
          from alocacao a where a.escala_id = $1 and a.data = $2::date`,
       [escala, d],
     )).rows;
@@ -763,7 +763,7 @@ describe('gerar de novo move a reserva (6.193)', () => {
       expect(saem).toEqual([]);
       expect(movem).toHaveLength(2);
     }, async () => {
-      await api.banco.query('update alocacao set guarnicao_id = $1, funcao_id = $2 where escala_id = $3 and militar_id = $4 and data = $5::date', [gd, graduado, escala, militar.ROCHA, d1]);
+      await api.banco.query('update alocacao set modelo_id = $1, funcao_id = $2 where escala_id = $3 and militar_id = $4 and data = $5::date', [gd, graduado, escala, militar.ROCHA, d1]);
     });
   });
 
@@ -771,7 +771,7 @@ describe('gerar de novo move a reserva (6.193)', () => {
     const aviso = `${dia1}: SD ROCHA afastado e a reserva SD DIAS já está escalada neste horário (mova-a à mão); SD ROCHA continua na vaga Vigia, PRAIA: tire-o.`;
     for (const mexer of [
       () => api.banco.query("update alocacao set origem = 'manual' where escala_id = $1 and militar_id = $2 and data = $3::date", [escala, militar.DIAS, d1]),
-      () => api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) select id, $1, $2 from alocacao where escala_id = $3 and militar_id = $4 and data = $5::date', [abt, motorista, escala, militar.DIAS, d1]),
+      () => api.banco.query('insert into alocacao_acumulo (alocacao_id, modelo_id, funcao_id) select id, $1, $2 from alocacao where escala_id = $3 and militar_id = $4 and data = $5::date', [abt, motorista, escala, militar.DIAS, d1]),
     ]) {
       await comAtestado(async () => {
         expect(daReserva((await naoMexe()).previa.avisos)).toEqual([aviso]);
@@ -881,9 +881,9 @@ describe('gerar de novo move a reserva (6.193)', () => {
   it('o titular afastado que fica ganha o aviso: movido à mão, ou sem vaga posto à mão', async () => {
     for (const mexer of [
       // movido para outra vaga
-      () => api.banco.query('update alocacao set guarnicao_id = $1, funcao_id = $2 where escala_id = $3 and militar_id = $4 and data = $5::date', [gd, graduado, escala, militar.ROCHA, d1]),
+      () => api.banco.query('update alocacao set modelo_id = $1, funcao_id = $2 where escala_id = $3 and militar_id = $4 and data = $5::date', [gd, graduado, escala, militar.ROCHA, d1]),
       // lançado à mão, sem vaga
-      () => api.banco.query("update alocacao set guarnicao_id = null, funcao_id = null, origem = 'manual' where escala_id = $1 and militar_id = $2 and data = $3::date", [escala, militar.ROCHA, d1]),
+      () => api.banco.query("update alocacao set modelo_id = null, funcao_id = null, origem = 'manual' where escala_id = $1 and militar_id = $2 and data = $3::date", [escala, militar.ROCHA, d1]),
     ]) {
       await comAtestado(async () => {
         expect((await planejar()).previa.avisos.filter((a) => a.includes('continua na escala'))).toEqual([continua]);
@@ -940,7 +940,7 @@ describe('gerar de novo move a reserva (6.193)', () => {
   it('a reserva arrastada à mão para a vaga do titular que nunca se afastou: ele entra sem função, e não fica de fora', async () => {
     await gravar([['ROCHA', praia, vigia, [], 'DIAS']]);
     // o arrastar à mão não muda a origem: a alocação continua sendo da pré-escala
-    const id = await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d1, guarnicao_id: praia, funcao_id: vigia, origem: 'pre_escala' });
+    const id = await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d1, modelo_id: praia, funcao_id: vigia, origem: 'pre_escala' });
     try {
       const { novas } = await planejar();
       expect(no(novas, d1, turnoA).find((x) => x[0] === 'ROCHA')).toEqual(['ROCHA', null, null]);
@@ -952,7 +952,7 @@ describe('gerar de novo move a reserva (6.193)', () => {
 
   it('a reserva posta à mão na vaga do titular não segura o titular fora', async () => {
     await gravar([['ROCHA', praia, vigia, [], 'DIAS']]);
-    const id = await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d1, guarnicao_id: praia, funcao_id: vigia, origem: 'manual' });
+    const id = await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d1, modelo_id: praia, funcao_id: vigia, origem: 'manual' });
     try {
       const { novas, previa } = await planejar();
       expect(no(novas, d1, turnoA).find((x) => x[0] === 'ROCHA')).toEqual(['ROCHA', null, null]);

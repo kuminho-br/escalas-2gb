@@ -99,17 +99,17 @@ describe('auditoria', () => {
     const t = await inserir(banco, 'turno', { servico_id: s, letra: 'A', inicio: '00:00', fim: '08:00' });
     expect((await linhas('turno', t))[0]!.unidade_id).toBe(unidade);
 
-    const g = await inserir(banco, 'guarnicao', { unidade_id: unidade, nome: 'UR' });
-    const gv = await inserir(banco, 'guarnicao_versao', { guarnicao_id: g, vigencia_desde: '2026-11-01' });
-    expect((await linhas('guarnicao_versao', gv))[0]!.unidade_id).toBe(unidade);
+    const g = await inserir(banco, 'modelo_guarnicao', { unidade_id: unidade, nome: 'UR' });
+    const gv = await inserir(banco, 'modelo_guarnicao_versao', { modelo_id: g, vigencia_desde: '2026-11-01' });
+    expect((await linhas('modelo_guarnicao_versao', gv))[0]!.unidade_id).toBe(unidade);
     const f = await inserir(banco, 'funcao', { unidade_id: unidade, nome: 'Chefe' });
-    const c = await inserir(banco, 'composicao', { guarnicao_versao_id: gv, funcao_id: f, minimo: 1, maximo: 1 });
+    const c = await inserir(banco, 'composicao', { modelo_versao_id: gv, funcao_id: f, minimo: 1, maximo: 1 });
     expect((await linhas('composicao', c))[0]!.unidade_id).toBe(unidade);
 
     const e = await inserir(banco, 'escala', { unidade_id: unidade, nome: 'Op', titulo: 'Op', militares_doc: 'todos', dias_doc: 'todos' });
     const v = await inserir(banco, 'escala_vinculo_versao', { escala_id: e, vigencia_desde: '2026-11-01' });
-    const eg = await inserir(banco, 'escala_guarnicao', { versao_id: v, guarnicao_id: g, inicio: '08:00', fim: '20:00' });
-    expect((await linhas('escala_guarnicao', eg))[0]!.unidade_id).toBe(unidade);
+    const eg = await inserir(banco, 'escala_modelo_guarnicao', { versao_id: v, modelo_id: g, inicio: '08:00', fim: '20:00' });
+    expect((await linhas('escala_modelo_guarnicao', eg))[0]!.unidade_id).toBe(unidade);
 
     expect((await linhas('unidade', unidade))[0]!.unidade_id).toBe(unidade);
   });

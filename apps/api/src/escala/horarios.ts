@@ -61,12 +61,12 @@ export type AlocacaoDaJanela = {
   /** 6.111: a escala dele, no mês e na unidade dele, não está publicada (rascunho ou prévia); sem escala, nunca */
   emRascunho: boolean;
   /** a vaga em que ele está (6.40: quem a pré-escala pôs no turno está sem guarnição) e o turno */
-  guarnicaoId: string | null; turnoId: string;
+  modeloId: string | null; turnoId: string;
 };
 
 type LinhaDaJanela = {
   id: string; militar_id: string; data: string; nome: string; sigla: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean;
-  escala_id: string | null; escala: string; distribuicao: string; unidade_id: string; guarnicao_id: string | null; turno_id: string; servico_id: string; cor: string; quem_tira: QuemTira; dona: string; em_rascunho: boolean; administrativo: boolean;
+  escala_id: string | null; escala: string; distribuicao: string; unidade_id: string; modelo_id: string | null; turno_id: string; servico_id: string; cor: string; quem_tira: QuemTira; dona: string; em_rascunho: boolean; administrativo: boolean;
 };
 
 /**
@@ -83,7 +83,7 @@ export async function lerJanela(c: Consulta, ids: string[], de: string, ate: str
   if (!ids.length) return { ids: new Set(), de, ate, enxuta, linhas: [] };
   const { rows } = await c.query<LinhaDaJanela>(
     `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, s.nome, un.sigla, s.id as servico_id, s.cor, s.quem_tira, ${ehDoPapelSql('administrativo', 's.id', 'a.unidade_id')} as administrativo, s.tipo, s.tira_do_expediente as tira, t.letra,
-            to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, e.id as escala_id, coalesce(e.nome, '') as escala, coalesce(e.distribuicao, '') as distribuicao, a.unidade_id, ${enxuta ? 'null::uuid' : 'a.guarnicao_id'} as guarnicao_id, ${enxuta ? "''" : 'a.turno_id'} as turno_id, d.sigla as dona,
+            to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, e.id as escala_id, coalesce(e.nome, '') as escala, coalesce(e.distribuicao, '') as distribuicao, a.unidade_id, ${enxuta ? 'null::uuid' : 'a.modelo_id'} as modelo_id, ${enxuta ? "''" : 'a.turno_id'} as turno_id, d.sigla as dona,
             (a.escala_id is not null and coalesce(k.estado, 'rascunho') in ('rascunho', 'previa')) as em_rascunho
        from alocacao a join servico s on s.id = a.servico_id join unidade d on d.id = s.unidade_id join unidade un on un.id = a.unidade_id join turno t on t.id = a.turno_id left join escala e on e.id = a.escala_id
        left join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date
@@ -108,7 +108,7 @@ export async function alocacoesDaJanela(c: Consulta, ids: string[], de: string, 
     const outra = r.unidade_id.toLowerCase() !== daUnidade;
     return {
       id: r.id, militarId: r.militar_id, data: r.data, servico: outra ? `${r.nome} (${r.sigla})` : r.nome, tipo: r.tipo, letra: r.letra, inicio: r.inicio, fim: r.fim, tira: r.tira, outra,
-      servicoNome: r.nome, donaSigla: r.dona, emRascunho: r.em_rascunho, escalaId: r.escala_id, escala: r.escala, distribuicao: r.distribuicao, unidadeId: r.unidade_id, unidadeSigla: r.sigla, guarnicaoId: r.guarnicao_id, turnoId: r.turno_id, servicoId: r.servico_id, cor: r.cor, quemTira: r.quem_tira, administrativo: r.administrativo,
+      servicoNome: r.nome, donaSigla: r.dona, emRascunho: r.em_rascunho, escalaId: r.escala_id, escala: r.escala, distribuicao: r.distribuicao, unidadeId: r.unidade_id, unidadeSigla: r.sigla, modeloId: r.modelo_id, turnoId: r.turno_id, servicoId: r.servico_id, cor: r.cor, quemTira: r.quem_tira, administrativo: r.administrativo,
     };
   });
 }

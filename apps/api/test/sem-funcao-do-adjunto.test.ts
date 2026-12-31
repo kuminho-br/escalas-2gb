@@ -27,7 +27,7 @@ const secao = () => `/api/unidades/${api.ids.secao}`;
 const A = { inicio: '08:00', fim: '20:00' };
 const B = { inicio: '20:00', fim: '08:00' };
 const rota = (m = mes) => `/api/escalas/${escala}/mes/${m}/funcoes-padrao`;
-type Vaga = { guarnicaoId: string; funcaoId: string };
+type Vaga = { modeloId: string; funcaoId: string };
 
 let seq = 0;
 async function criarMilitar(nome: string, o: { posto: string; antiguidade: number }) {
@@ -64,7 +64,7 @@ beforeAll(async () => {
   abt = await guarnicao('ABT', 2, [{ funcaoId: combatente, minimo: 1, maximo: 2, cnhExigida: null }]);
   escala = ((await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()) as { id: string }).id;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [pronto, operacao.id] })).status).toBe(200);
-  const vinculos = [{ guarnicaoId: gd, ...A }, { guarnicaoId: gd, ...B }, { guarnicaoId: abt, ...A }, { guarnicaoId: abt, ...B }];
+  const vinculos = [{ modeloId: gd, ...A }, { modeloId: gd, ...B }, { modeloId: abt, ...A }, { modeloId: abt, ...B }];
   for (const m of [atual, mes, mes2]) expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${m}`, { itens: vinculos })).status).toBe(200);
   expect((await api.pedir('escalante', 'POST', `${secao()}/cotas`, { mes, servicoId: operacao.id, quantidade: 50, prioridade: 1 })).status).toBe(201);
   await criarMilitar('LIMA', { posto: 'CB', antiguidade: 9 });
@@ -81,7 +81,7 @@ describe('sem a função do adjunto de dia (6.312)', () => {
     const doPronto = novas.filter((n) => n.servicoId === pronto);
     expect(doPronto.length).toBeGreaterThan(0);
     // ninguém entra na guarnição nem na função: todos no turno, sem função
-    expect(doPronto.every((n) => n.guarnicaoId === null && n.funcaoId === null)).toBe(true);
+    expect(doPronto.every((n) => n.modeloId === null && n.funcaoId === null)).toBe(true);
     expect(novas.some((n) => n.funcaoId === graduado)).toBe(false);
     expect(atualizar).toEqual([]);
     for (const campo of ['adjuntos', 'funcaoDoAdjunto', 'adjuntoTrocado']) expect(campo in previa, campo).toBe(false);
@@ -90,8 +90,8 @@ describe('sem a função do adjunto de dia (6.312)', () => {
 
   it('escalarAMaoNaoAvisaDoAdjunto: escalar uma praça mais antiga que o graduado do dia não traz aviso, e a alocação é gravada', async () => {
     // o SD ROCHA é o graduado de dia no dia 3 (Pronto A, na GD); o CB LIMA é mais antigo e vai ao PJES do mesmo dia
-    await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: escala, servico_id: pronto, turno_id: (await api.banco.query<{ id: string }>("select t.id from turno t where t.servico_id = $1 and t.letra = 'A'", [pronto])).rows[0]!.id, data: dia(3), origem: 'manual', guarnicao_id: gd, funcao_id: graduado });
-    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar.LIMA, data: dia(3), turnoId: operacao.turno, guarnicaoId: null, funcaoId: null });
+    await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: escala, servico_id: pronto, turno_id: (await api.banco.query<{ id: string }>("select t.id from turno t where t.servico_id = $1 and t.letra = 'A'", [pronto])).rows[0]!.id, data: dia(3), origem: 'manual', modelo_id: gd, funcao_id: graduado });
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar.LIMA, data: dia(3), turnoId: operacao.turno, modeloId: null, funcaoId: null });
     expect(r.status, await r.clone().text()).toBe(201);
     const corpo = (await r.json()) as { aviso?: string; alocacaoId?: string };
     expect(corpo.alocacaoId).toBeTruthy();
@@ -100,11 +100,11 @@ describe('sem a função do adjunto de dia (6.312)', () => {
 
   it('funcaoDoAdjuntoAceitaReservaEAcumulo: nas Funções padrão, a função do graduado de dia aceita reserva e acúmulo, e a leitura devolve os dois', async () => {
     try {
-      const acumulos = [{ guarnicaoId: abt, funcaoId: combatente }];
-      const r = await gravar([{ militarId: militar.LIMA!, guarnicaoId: gd, funcaoId: graduado, acumulos, reservaId: militar.ROCHA! }]);
+      const acumulos = [{ modeloId: abt, funcaoId: combatente }];
+      const r = await gravar([{ militarId: militar.LIMA!, modeloId: gd, funcaoId: graduado, acumulos, reservaId: militar.ROCHA! }]);
       expect(r.status, await r.clone().text()).toBe(200);
       const p = await ler();
-      expect(militares(p).find((m) => m.nomeGuerra === 'LIMA')!.padrao).toEqual({ guarnicaoId: gd, funcaoId: graduado, acumulos, reservaId: militar.ROCHA });
+      expect(militares(p).find((m) => m.nomeGuerra === 'LIMA')!.padrao).toEqual({ modeloId: gd, funcaoId: graduado, acumulos, reservaId: militar.ROCHA });
       expect('funcaoDoAdjuntoId' in p).toBe(false);
     } finally {
       await limpar();
@@ -120,13 +120,13 @@ describe('sem a função do adjunto de dia (6.312)', () => {
 
   it('padraoSalvoContinua: o padrão já gravado na vaga do graduado de dia continua ao ler, e o mês seguinte o copia', async () => {
     try {
-      expect((await gravar([{ militarId: militar.DIAS!, guarnicaoId: gd, funcaoId: graduado }])).status).toBe(200);
+      expect((await gravar([{ militarId: militar.DIAS!, modeloId: gd, funcaoId: graduado }])).status).toBe(200);
       const p = await ler();
       expect(p.origem).toBe('gravado');
-      expect(militares(p).find((m) => m.nomeGuerra === 'DIAS')!.padrao).toEqual({ guarnicaoId: gd, funcaoId: graduado, acumulos: [], reservaId: null });
+      expect(militares(p).find((m) => m.nomeGuerra === 'DIAS')!.padrao).toEqual({ modeloId: gd, funcaoId: graduado, acumulos: [], reservaId: null });
       const seguinte = await ler(mes2);
       expect(seguinte.origem).toBe('copiado');
-      expect(militares(seguinte).find((m) => m.nomeGuerra === 'DIAS')!.padrao).toEqual({ guarnicaoId: gd, funcaoId: graduado, acumulos: [], reservaId: null });
+      expect(militares(seguinte).find((m) => m.nomeGuerra === 'DIAS')!.padrao).toEqual({ modeloId: gd, funcaoId: graduado, acumulos: [], reservaId: null });
       // quem não tinha padrão segue sem ele: o mais antigo não é posto no lugar de ninguém
       expect(militares(seguinte).filter((m) => m.nomeGuerra !== 'DIAS').every((m) => m.padrao === null)).toBe(true);
     } finally {

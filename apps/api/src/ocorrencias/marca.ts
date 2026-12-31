@@ -48,9 +48,9 @@ export async function marcaDoDia(c: Consulta, dia: string, agora: Date, usuarioI
        (select md5(coalesce(string_agg(d::text, ',' order by d.id), '')) from despacho_assumido d where d.dia_de_servico = $3::date) as assumidos,
        (select md5(coalesce(string_agg(h::text, ',' order by h.id), '')) from despachante_habilitado h) as habilitados,
        (select md5(coalesce(string_agg(l.t, ',' order by l.t), '')) from (
-          select 'a' || (a.id, a.militar_id, a.unidade_id, a.turno_id, a.data, a.guarnicao_id, a.funcao_id)::text as t from alocacao a where a.data between $4::date - 1 and $4::date
+          select 'a' || (a.id, a.militar_id, a.unidade_id, a.turno_id, a.data, a.modelo_id, a.funcao_id)::text as t from alocacao a where a.data between $4::date - 1 and $4::date
           union all
-          select 'x' || (x.id, x.alocacao_id, x.guarnicao_id, x.funcao_id)::text from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where a.data between $4::date - 1 and $4::date
+          select 'x' || (x.id, x.alocacao_id, x.modelo_id, x.funcao_id)::text from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where a.data between $4::date - 1 and $4::date
           union all
           select 'f' || (f.id, f.militar_id, f.inicio, f.fim)::text from afastamento f where f.inicio <= $4::date and f.fim >= $4::date
        ) l) as escala`,

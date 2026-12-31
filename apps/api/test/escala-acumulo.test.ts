@@ -23,21 +23,21 @@ const atual = hojeRecife().slice(0, 7);
 const dia = (n: number) => `${atual}-${String(n).padStart(2, '0')}`;
 const FAIXA = { inicio: '08:00', fim: '20:00' };
 const secao = () => `/api/unidades/${api.ids.secao}`;
-const VAGAS = () => ({ chefe: { guarnicaoId: abt, funcaoId: chefe }, motorista: { guarnicaoId: abt, funcaoId: motorista }, combatente: { guarnicaoId: abt, funcaoId: combatente }, graduado: { guarnicaoId: grad, funcaoId: graduado } });
+const VAGAS = () => ({ chefe: { modeloId: abt, funcaoId: chefe }, motorista: { modeloId: abt, funcaoId: motorista }, combatente: { modeloId: abt, funcaoId: combatente }, graduado: { modeloId: grad, funcaoId: graduado } });
 
-const escalar = (nome: string, data: string, vaga: { guarnicaoId: string | null; funcaoId: string | null }) =>
+const escalar = (nome: string, data: string, vaga: { modeloId: string | null; funcaoId: string | null }) =>
   api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[nome], data, turnoId: turnoA, ...vaga });
 const alocacaoDe = async (nome: string, data: string) =>
   (await api.banco.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2::date and escala_id = $3', [militar[nome], data, escalaId])).rows[0]!.id;
-const acumular = async (nome: string, data: string, vaga: { guarnicaoId: string; funcaoId: string }, quem: 'escalante' | 'semPapel' = 'escalante') =>
+const acumular = async (nome: string, data: string, vaga: { modeloId: string; funcaoId: string }, quem: 'escalante' | 'semPapel' = 'escalante') =>
   api.pedir(quem, 'POST', `/api/alocacoes/${await alocacaoDe(nome, data)}/acumulos`, vaga);
 const mesCompleto = async (): Promise<EscalaDoMes> => (await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${atual}`)).json();
 const faixa = (e: EscalaDoMes, d: number) => e.dias[d - 1]!.faixas.find((f) => f.inicio === FAIXA.inicio)!;
 const ocupantes = (e: EscalaDoMes, d: number, guarnicao: string, funcao: string) =>
   faixa(e, d).guarnicoes.find((g) => g.nome === guarnicao)!.funcoes.find((f) => f.funcao === funcao)!.ocupantes;
-const candidatos = async (d: number, vaga: { guarnicaoId: string; funcaoId: string }): Promise<Candidatos> =>
+const candidatos = async (d: number, vaga: { modeloId: string; funcaoId: string }): Promise<Candidatos> =>
   (
-    await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${atual}/candidatos?data=${dia(d)}&inicio=${FAIXA.inicio}&fim=${FAIXA.fim}&guarnicaoId=${vaga.guarnicaoId}&funcaoId=${vaga.funcaoId}`)
+    await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${atual}/candidatos?data=${dia(d)}&inicio=${FAIXA.inicio}&fim=${FAIXA.fim}&modeloId=${vaga.modeloId}&funcaoId=${vaga.funcaoId}`)
   ).json();
 
 let seq = 0;
@@ -74,7 +74,7 @@ beforeAll(async () => {
   outraEscalaId = await escala('Outra');
   for (const id of [escalaId, outraEscalaId]) {
     await api.pedir('escalante', 'PUT', `/api/escalas/${id}/servicos`, { servicoIds: [pronto] });
-    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${id}/vinculos/${atual}`, { itens: [{ guarnicaoId: abt, ...FAIXA }, { guarnicaoId: grad, ...FAIXA }] })).status).toBe(200);
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${id}/vinculos/${atual}`, { itens: [{ modeloId: abt, ...FAIXA }, { modeloId: grad, ...FAIXA }] })).status).toBe(200);
   }
   for (const nome of ['CHEFE', 'OUTRO', 'COMB', 'SEMPOSTO', 'NAOUTRA', 'ESCALADOR']) await criarMilitar(nome, nome === 'SEMPOSTO' || nome === 'NAOUTRA' ? ['D'] : []);
   await criarMilitar('MOTE', ['E']);
@@ -106,10 +106,10 @@ describe('acumular funções', () => {
     const dd = dia(11);
     await escalar('MOTE', dd, VAGAS().combatente);
     await escalar('MOTB', dd, VAGAS().combatente);
-    await escalar('SEMPOSTO', dd, { guarnicaoId: null, funcaoId: null });
+    await escalar('SEMPOSTO', dd, { modeloId: null, funcaoId: null });
     // NAOUTRA está escalado, no mesmo horário, na outra escala
     await api.banco.query(
-      "insert into alocacao (militar_id, escala_id, servico_id, turno_id, data, guarnicao_id, funcao_id, origem) values ($1, $2, $3, $4, $5::date, $6, $7, 'manual')",
+      "insert into alocacao (militar_id, escala_id, servico_id, turno_id, data, modelo_id, funcao_id, origem) values ($1, $2, $3, $4, $5::date, $6, $7, 'manual')",
       [militar.NAOUTRA, outraEscalaId, pronto, turnoA, dd, abt, combatente],
     );
     const c = await candidatos(11, VAGAS().motorista);
@@ -129,7 +129,7 @@ describe('acumular funções', () => {
   it('recusas com o motivo: mesma função na mesma guarnição, alocação sem posto, CNH', async () => {
     const dd = dia(12);
     await escalar('COMB', dd, VAGAS().combatente);
-    await escalar('SEMPOSTO', dd, { guarnicaoId: null, funcaoId: null });
+    await escalar('SEMPOSTO', dd, { modeloId: null, funcaoId: null });
     const mesma = await acumular('COMB', dd, VAGAS().combatente);
     expect(mesma.status).toBe(409);
     expect((await mesma.json()).erro).toBe('Este militar já ocupa uma vaga de Combatente nesta guarnição.');
@@ -178,14 +178,14 @@ describe('acumular funções', () => {
 
   it('uma alocação sem a vaga no card não esconde o acúmulo nem é escondida por ele', async () => {
     const dd = dia(16);
-    await escalar('ESCALADOR', dd, { guarnicaoId: null, funcaoId: null });
+    await escalar('ESCALADOR', dd, { modeloId: null, funcaoId: null });
     const e = await mesCompleto();
     expect(faixa(e, 16).semPosto.map((o) => o.nomeGuerra)).toEqual(['ESCALADOR']);
   });
 
   it('guarnição que saiu da faixa no mês: a original vai para "Sem guarnição" e não acumula; o acúmulo de uma guarnição que saiu some sem esconder a original', async () => {
     const vinculos = (...guarnicoes: string[]) =>
-      api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${atual}`, { itens: guarnicoes.map((guarnicaoId) => ({ guarnicaoId, ...FAIXA })) });
+      api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${atual}`, { itens: guarnicoes.map((modeloId) => ({ modeloId, ...FAIXA })) });
     await escalar('CHEFE', dia(18), VAGAS().chefe);
     expect((await acumular('CHEFE', dia(18), VAGAS().graduado)).status).toBe(201);
     await escalar('COMB', dia(19), VAGAS().combatente);

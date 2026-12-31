@@ -24,7 +24,7 @@ const painel = async (quem: Pessoa, unidade: string, n: number, consulta = '') =
   return { status: r.status, corpo: (await r.json()) as PainelDoDia };
 };
 const escalar = (quem: Pessoa, n: number, unidade = sb3) =>
-  quem.pedir('POST', `/api/escalas/${escala.sb3}/alocacoes?unidade=${unidade}`, { militarId: erick, data: dia(n), turnoId: servico.pronto!.a, guarnicaoId: null, funcaoId: null });
+  quem.pedir('POST', `/api/escalas/${escala.sb3}/alocacoes?unidade=${unidade}`, { militarId: erick, data: dia(n), turnoId: servico.pronto!.a, modeloId: null, funcaoId: null });
 const alocacaoDe = async (n: number) =>
   (await api.banco.query<{ id: string; unidade_id: string; escala_id: string }>('select id, unidade_id, escala_id from alocacao where militar_id = $1 and data = $2::date', [erick, dia(n)])).rows;
 const blocosDaGrade = async (unidade: string, consulta: string, n: number) => {
@@ -150,7 +150,7 @@ describe('na linha de baixo, também as escalas da unidade da Grade (6.121)', ()
 
   it('lançar pela opção da DivOp grava a alocação com a unidade da DivOp, e ela aparece na linha dele na Grade de cima', async () => {
     const opcao = (await painelDe(erick, sb3, 21, `?daGrade=${divOp}`)).opcoes.find((o) => o.unidadeId === divOp)!;
-    const r = await gestorDivOp.pedir('POST', `/api/escalas/${opcao.escalaId}/alocacoes?unidade=${opcao.unidadeId}`, { militarId: erick, data: dia(21), turnoId: opcao.servicos[0]!.turnoId, guarnicaoId: null, funcaoId: null });
+    const r = await gestorDivOp.pedir('POST', `/api/escalas/${opcao.escalaId}/alocacoes?unidade=${opcao.unidadeId}`, { militarId: erick, data: dia(21), turnoId: opcao.servicos[0]!.turnoId, modeloId: null, funcaoId: null });
     expect(r.status).toBe(201);
     const [a] = await alocacaoDe(21);
     expect(a).toMatchObject({ unidade_id: divOp, escala_id: escala.divOp });
@@ -175,7 +175,7 @@ describe('na linha de baixo, também as escalas da unidade da Grade (6.121)', ()
   // 6.261: o "Escalar" de uma aba, tudo ou nada, também lança pela opção da Grade de cima (`unidadeId` no item)
   it('o lançamento de vários pela opção da DivOp grava com a unidade da DivOp; quem só tem nível na 4ª SB recebe 403, e uma unidade que não é de cima também', async () => {
     const opcao = (await painelDe(erick, sb3, 23, `?daGrade=${divOp}`)).opcoes.find((o) => o.unidadeId === divOp)!;
-    const item = { escalaId: opcao.escalaId, turnoId: opcao.servicos[0]!.turnoId, guarnicaoId: null, funcaoId: null, unidadeId: divOp };
+    const item = { escalaId: opcao.escalaId, turnoId: opcao.servicos[0]!.turnoId, modeloId: null, funcaoId: null, unidadeId: divOp };
     const rota = `/api/unidades/${sb3}/grade/${MES}/militares/${erick}/dias/${dia(23)}/alocacoes`;
     expect((await auxiliar4.pedir('POST', rota, { itens: [item] })).status).toBe(403);
     // o item que diz uma unidade que não está acima da linha

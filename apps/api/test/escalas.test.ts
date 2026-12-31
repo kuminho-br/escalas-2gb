@@ -48,7 +48,7 @@ beforeAll(async () => {
   servicoAlheio = await inserir(api.banco, 'servico', { unidade_id: outraSecao, nome: 'Alheio', tipo: 'ordinario', cor: '#000000' });
   abt = await guarnicao('ABT');
   ar = await guarnicao('AR', false);
-  guarnicaoAlheia = await inserir(api.banco, 'guarnicao', { unidade_id: outraSecao, nome: 'Alheia' });
+  guarnicaoAlheia = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: outraSecao, nome: 'Alheia' });
 });
 afterAll(async () => {
   await api.fechar();
@@ -214,16 +214,16 @@ describe('escalas', () => {
   it('tirar serviço sem alocação deixa o vínculo da faixa que sumiu', async () => {
     const e = await criar('Órfã');
     await servicosDa(e.id, [bioma.id]);
-    expect((await vinculos(e.id, atual, [{ guarnicaoId: abt, inicio: '16:00', fim: '00:00' }])).status).toBe(200);
+    expect((await vinculos(e.id, atual, [{ modeloId: abt, inicio: '16:00', fim: '00:00' }])).status).toBe(200);
     const f: Escala = await (await servicosDa(e.id, [pronto.id])).json();
     expect(f.faixas.map((x) => `${x.inicio}-${x.fim}`)).toEqual(['08:00-20:00', '20:00-08:00']);
-    expect(f.vinculos[0]!.itens).toEqual([{ guarnicaoId: abt, guarnicao: 'ABT', ativaNoMes: true, inicio: '16:00', fim: '00:00' }]);
+    expect(f.vinculos[0]!.itens).toEqual([{ modeloId: abt, guarnicao: 'ABT', ativaNoMes: true, inicio: '16:00', fim: '00:00' }]);
   });
 
   it('vínculo com faixa fora da escala é 400', async () => {
     const e = await criar('Letra Fora');
     await servicosDa(e.id, [pronto.id]);
-    const r = await vinculos(e.id, atual, [{ guarnicaoId: abt, inicio: '16:00', fim: '00:00' }]);
+    const r = await vinculos(e.id, atual, [{ modeloId: abt, inicio: '16:00', fim: '00:00' }]);
     expect(r.status).toBe(400);
     expect((await r.json()).campos).toEqual({ 'itens.0.inicio': 'A faixa 16h às 24h não existe nos serviços desta escala.' });
   });
@@ -231,7 +231,7 @@ describe('escalas', () => {
   it('a mesma faixa duas vezes para a guarnição é 400', async () => {
     const e = await criar('Repetida');
     await servicosDa(e.id, [pronto.id]);
-    const r = await vinculos(e.id, atual, [{ guarnicaoId: abt, ...F1 }, { guarnicaoId: abt, ...F1 }]);
+    const r = await vinculos(e.id, atual, [{ modeloId: abt, ...F1 }, { modeloId: abt, ...F1 }]);
     expect(r.status).toBe(400);
     expect((await r.json()).campos).toEqual({ 'itens.1.inicio': 'Esta guarnição já está nesta faixa.' });
   });
@@ -239,21 +239,21 @@ describe('escalas', () => {
   it('guarnição de outra unidade é 400', async () => {
     const e = await criar('Guarnição Alheia');
     await servicosDa(e.id, [pronto.id]);
-    const r = await vinculos(e.id, atual, [{ guarnicaoId: guarnicaoAlheia, ...F1 }]);
+    const r = await vinculos(e.id, atual, [{ modeloId: guarnicaoAlheia, ...F1 }]);
     expect(r.status).toBe(400);
-    expect((await r.json()).campos).toHaveProperty('itens.0.guarnicaoId');
+    expect((await r.json()).campos).toHaveProperty('itens.0.modeloId');
   });
 
   it('vínculo com guarnição desativada é gravado e volta com ativaNoMes false', async () => {
     const e = await criar('Desativada');
     await servicosDa(e.id, [pronto.id]);
-    const r = await vinculos(e.id, atual, [{ guarnicaoId: ar, ...F2 }, { guarnicaoId: abt, ...F1 }]);
+    const r = await vinculos(e.id, atual, [{ modeloId: ar, ...F2 }, { modeloId: abt, ...F1 }]);
     expect(r.status).toBe(200);
     const f: Escala = await r.json();
     expect(f.vinculos).toEqual([
       { vigencia: atual, itens: [
-        { guarnicaoId: abt, guarnicao: 'ABT', ativaNoMes: true, ...F1 },
-        { guarnicaoId: ar, guarnicao: 'AR', ativaNoMes: false, ...F2 },
+        { modeloId: abt, guarnicao: 'ABT', ativaNoMes: true, ...F1 },
+        { modeloId: ar, guarnicao: 'AR', ativaNoMes: false, ...F2 },
       ] },
     ]);
   });
@@ -261,9 +261,9 @@ describe('escalas', () => {
   it('vínculos do mês corrente substituem', async () => {
     const e = await criar('Substitui');
     await servicosDa(e.id, [pronto.id]);
-    await vinculos(e.id, atual, [{ guarnicaoId: abt, ...F1 }]);
-    await vinculos(e.id, proximo, [{ guarnicaoId: abt, ...F2 }]);
-    const f: Escala = await (await vinculos(e.id, atual, [{ guarnicaoId: abt, ...F1 }, { guarnicaoId: abt, ...F2 }])).json();
+    await vinculos(e.id, atual, [{ modeloId: abt, ...F1 }]);
+    await vinculos(e.id, proximo, [{ modeloId: abt, ...F2 }]);
+    const f: Escala = await (await vinculos(e.id, atual, [{ modeloId: abt, ...F1 }, { modeloId: abt, ...F2 }])).json();
     expect(f.vinculos.map((v) => v.vigencia)).toEqual([proximo, atual]);
     expect(f.vinculos[1]!.itens.map((i) => `${i.inicio}-${i.fim}`)).toEqual(['08:00-20:00', '20:00-08:00']);
   });
@@ -271,7 +271,7 @@ describe('escalas', () => {
   it('vínculo de mês passado é 409 com o mês mínimo', async () => {
     const e = await criar('Passado');
     await servicosDa(e.id, [pronto.id]);
-    const r = await vinculos(e.id, passado, [{ guarnicaoId: abt, ...F1 }]);
+    const r = await vinculos(e.id, passado, [{ modeloId: abt, ...F1 }]);
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe(`Só dá para mudar a partir de ${mesPorExtenso(atual)}.`);
   });

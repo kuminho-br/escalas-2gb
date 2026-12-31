@@ -99,23 +99,23 @@ async function lerVinculos(c: Consulta, escalaIds: string[], vista?: { unidadeId
   const porEscala = new Map<string, Escala['vinculos']>(escalaIds.map((id) => [id, []]));
   if (!vs.length) return porEscala;
   const itens = (
-    await c.query<{ versao_id: string; guarnicao_id: string; guarnicao: string; inicio: string; fim: string }>(
+    await c.query<{ versao_id: string; modelo_id: string; guarnicao: string; inicio: string; fim: string }>(
       vista
-        ? `select distinct eg.versao_id, g.id as guarnicao_id, g.nome as guarnicao, to_char(coalesce(f.inicio, eg.inicio), 'HH24:MI') as inicio, to_char(coalesce(f.fim, eg.fim), 'HH24:MI') as fim
-             from escala_guarnicao eg join escala_vinculo_versao ev on ev.id = eg.versao_id
-             join guarnicao g on g.id = guarnicao_em_vigor(eg.guarnicao_id, $2, $3::date)
+        ? `select distinct eg.versao_id, g.id as modelo_id, g.nome as guarnicao, to_char(coalesce(f.inicio, eg.inicio), 'HH24:MI') as inicio, to_char(coalesce(f.fim, eg.fim), 'HH24:MI') as fim
+             from escala_modelo_guarnicao eg join escala_vinculo_versao ev on ev.id = eg.versao_id
+             join modelo_guarnicao g on g.id = modelo_em_vigor(eg.modelo_id, $2, $3::date)
              left join lateral (
                select n.inicio, n.fim from escala_servico es join turno t on t.servico_id = es.servico_id
                       join turno n on n.servico_id = servico_em_vigor(es.servico_id, $2, $3::date) and n.letra = t.letra
                 where es.escala_id = ev.escala_id and t.inicio = eg.inicio and t.fim = eg.fim) f on true
             where eg.versao_id = any($1) order by g.nome, inicio, fim`
-        : `select eg.versao_id, eg.guarnicao_id, g.nome as guarnicao, to_char(eg.inicio, 'HH24:MI') as inicio, to_char(eg.fim, 'HH24:MI') as fim
-             from escala_guarnicao eg join guarnicao g on g.id = eg.guarnicao_id
+        : `select eg.versao_id, eg.modelo_id, g.nome as guarnicao, to_char(eg.inicio, 'HH24:MI') as inicio, to_char(eg.fim, 'HH24:MI') as fim
+             from escala_modelo_guarnicao eg join modelo_guarnicao g on g.id = eg.modelo_id
             where eg.versao_id = any($1) order by g.nome, eg.inicio, eg.fim`,
       vista ? [vs.map((v) => v.id), vista.unidadeId, mesParaData(vista.mes)] : [vs.map((v) => v.id)],
     )
   ).rows;
-  const versoesG = await versoesDasGuarnicoes(c, [...new Set(itens.map((i) => i.guarnicao_id))], memo);
+  const versoesG = await versoesDasGuarnicoes(c, [...new Set(itens.map((i) => i.modelo_id))], memo);
   for (const v of vs) {
     porEscala.get(v.escala_id ?? escalaIds[0]!)!.push({
       vigencia: v.vigencia,
@@ -123,10 +123,10 @@ async function lerVinculos(c: Consulta, escalaIds: string[], vista?: { unidadeId
         .filter((i) => i.versao_id === v.id)
         .map(
           (i): VinculoSalvo => ({
-            guarnicaoId: i.guarnicao_id,
+            modeloId: i.modelo_id,
             guarnicao: i.guarnicao,
             // guarnição que só começa depois não está desativada
-            ativaNoMes: versaoNoMes(versoesG.get(i.guarnicao_id) ?? [], v.vigencia)?.ativa ?? true,
+            ativaNoMes: versaoNoMes(versoesG.get(i.modelo_id) ?? [], v.vigencia)?.ativa ?? true,
             inicio: i.inicio,
             fim: i.fim,
           }),
@@ -214,9 +214,9 @@ export async function gravarVinculos(tx: Consulta, escalaId: string, vigencia: s
       [escalaId, mesParaData(vigencia)],
     )
   ).rows[0]!.id;
-  await tx.query('delete from escala_guarnicao where versao_id = $1', [id]);
+  await tx.query('delete from escala_modelo_guarnicao where versao_id = $1', [id]);
   for (const it of itens) {
-    await tx.query('insert into escala_guarnicao (versao_id, guarnicao_id, inicio, fim) values ($1, $2, $3, $4)', [id, it.guarnicaoId, it.inicio, it.fim]);
+    await tx.query('insert into escala_modelo_guarnicao (versao_id, modelo_id, inicio, fim) values ($1, $2, $3, $4)', [id, it.modeloId, it.inicio, it.fim]);
   }
 }
 
@@ -536,10 +536,10 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const itens = corpo.dados.itens;
     const { faixas } = await faixasDaEscala(dep.banco, (await servicosDaEscala(dep.banco, id)).map((s) => s.id));
     const existentes = new Set(faixas.map((f) => `${f.inicio}|${f.fim}`));
-    const daArvore = await naArvore(dep.banco, 'guarnicao', acesso.unidadeId, itens.map((i) => i.guarnicaoId));
+    const daArvore = await naArvore(dep.banco, 'modelo_guarnicao', acesso.unidadeId, itens.map((i) => i.modeloId));
     const campos: Record<string, string> = {};
     itens.forEach((it, i) => {
-      if (!daArvore.has(it.guarnicaoId)) campos[`itens.${i}.guarnicaoId`] = 'Use só guarnições desta seção ou das unidades acima dela.';
+      if (!daArvore.has(it.modeloId)) campos[`itens.${i}.modeloId`] = 'Use só guarnições desta seção ou das unidades acima dela.';
       else if (!existentes.has(`${it.inicio}|${it.fim}`)) campos[`itens.${i}.inicio`] = `A faixa ${textoFaixa(it.inicio, it.fim)} não existe nos serviços desta escala.`;
     });
     if (Object.keys(campos).length) return c.json({ erro: 'Confira os campos destacados.', campos }, 400);

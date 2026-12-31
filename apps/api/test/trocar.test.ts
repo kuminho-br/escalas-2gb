@@ -31,7 +31,7 @@ const servicoComTurnos = async (nome: string, tipo: string, turnos: [string, str
 const alocar = (nome: string, servicoNome: string, letra: 'a' | 'b', data: string, vaga?: { funcao: string }) =>
   inserir(api.banco, 'alocacao', {
     militar_id: militar[nome], escala_id: escala, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]![letra]!, data,
-    guarnicao_id: vaga ? abt : null, funcao_id: vaga?.funcao ?? null, origem: 'manual',
+    modelo_id: vaga ? abt : null, funcao_id: vaga?.funcao ?? null, origem: 'manual',
   });
 const trocas = async (alocacaoId: string, quem: 'escalante' | 'semPapel' = 'escalante'): Promise<Response> => api.pedir(quem, 'GET', `/api/alocacoes/${alocacaoId}/trocas`);
 const lerTrocas = async (alocacaoId: string): Promise<OpcoesDeTroca> => {
@@ -42,8 +42,8 @@ const lerTrocas = async (alocacaoId: string): Promise<OpcoesDeTroca> => {
 const trocar = (alocacaoId: string, corpo: unknown, quem: 'escalante' | 'semPapel' = 'escalante') => api.pedir(quem, 'POST', `/api/alocacoes/${alocacaoId}/trocar`, corpo);
 const de = async (nome: string, data: string) =>
   (
-    await api.banco.query<{ id: string; turno_id: string; guarnicao_id: string | null; funcao_id: string | null; servico_id: string }>(
-      'select id, turno_id, guarnicao_id, funcao_id, servico_id from alocacao where militar_id = $1 and data = $2::date order by turno_id',
+    await api.banco.query<{ id: string; turno_id: string; modelo_id: string | null; funcao_id: string | null; servico_id: string }>(
+      'select id, turno_id, modelo_id, funcao_id, servico_id from alocacao where militar_id = $1 and data = $2::date order by turno_id',
       [militar[nome], data],
     )
   ).rows;
@@ -65,7 +65,7 @@ beforeAll(async () => {
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.Pronto!.id, servico.Bioma!.id, servico.JES!.id] })).status).toBe(200);
   const v = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, {
-    itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }],
+    itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }, { modeloId: abt, inicio: '20:00', fim: '08:00' }],
   });
   expect(v.status).toBe(200);
   // 6.74: uma segunda guarnição só na faixa 08–20, com uma vaga de combatente (para a aba "Por outra função")
@@ -75,7 +75,7 @@ beforeAll(async () => {
   });
   asu = (await g2.json()).id;
   const v2 = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, {
-    itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }, { guarnicaoId: asu, inicio: '08:00', fim: '20:00' }],
+    itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }, { modeloId: abt, inicio: '20:00', fim: '08:00' }, { modeloId: asu, inicio: '08:00', fim: '20:00' }],
   });
   expect(v2.status).toBe(200);
   const alfa = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
@@ -136,7 +136,7 @@ describe('substituir por um militar livre', () => {
     expect(r.status).toBe(200);
     expect(await de('C1', d)).toEqual([]);
     expect(await remocoes('C1', d)).toBe(1);
-    expect(await de('LIVRE', d)).toEqual([expect.objectContaining({ turno_id: servico.Pronto!.a, guarnicao_id: abt, funcao_id: combatente })]);
+    expect(await de('LIVRE', d)).toEqual([expect.objectContaining({ turno_id: servico.Pronto!.a, modelo_id: abt, funcao_id: combatente })]);
   });
 
   it('se o novo não pode ocupar a vaga, é 409 com o motivo e nada muda', async () => {
@@ -192,8 +192,8 @@ describe('trocar de lugar com quem já está escalado', () => {
     const r = await trocar(a, { comAlocacaoId: b });
     expect(r.status).toBe(200);
     expect((await r.json()).escalas).toEqual([{ escalaId: escala, mes: '2026-12' }]);
-    expect(await de('A2', d)).toEqual([expect.objectContaining({ turno_id: servico.Pronto!.b, guarnicao_id: abt, funcao_id: combatente })]);
-    expect(await de('A3', d)).toEqual([expect.objectContaining({ turno_id: servico.Pronto!.a, guarnicao_id: abt, funcao_id: combatente })]);
+    expect(await de('A2', d)).toEqual([expect.objectContaining({ turno_id: servico.Pronto!.b, modelo_id: abt, funcao_id: combatente })]);
+    expect(await de('A3', d)).toEqual([expect.objectContaining({ turno_id: servico.Pronto!.a, modelo_id: abt, funcao_id: combatente })]);
     expect(await remocoes('A2', d)).toBe(0);
     expect(await remocoes('A3', d)).toBe(0);
   });
@@ -205,8 +205,8 @@ describe('trocar de lugar com quem já está escalado', () => {
     const o = await lerTrocas(a);
     expect(o.escalados.find((e) => e.nomeGuerra === 'E2')!.alocacoes[0]!.permuta).toBe(false);
     expect((await trocar(a, { comAlocacaoId: b })).status).toBe(200);
-    expect(await de('E1', d)).toEqual([expect.objectContaining({ servico_id: servico.Bioma!.id, guarnicao_id: null })]);
-    expect(await de('E2', d)).toEqual([expect.objectContaining({ servico_id: servico.Pronto!.id, guarnicao_id: abt, funcao_id: combatente })]);
+    expect(await de('E1', d)).toEqual([expect.objectContaining({ servico_id: servico.Bioma!.id, modelo_id: null })]);
+    expect(await de('E2', d)).toEqual([expect.objectContaining({ servico_id: servico.Pronto!.id, modelo_id: abt, funcao_id: combatente })]);
   });
 
   it('trocar com quem não tem a CNH da vaga do outro é 409 com o motivo e nada muda (Review Focus 3)', async () => {
@@ -238,7 +238,7 @@ describe('trocar de lugar com quem já está escalado', () => {
   it('com acúmulo em qualquer dos dois é 409 "Tire os acúmulos na escala antes de trocar."', async () => {
     const d = dia(10);
     const a = await alocar('F2', 'Pronto', 'a', d, { funcao: combatente });
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: a, guarnicao_id: abt, funcao_id: motorista });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: a, modelo_id: abt, funcao_id: motorista });
     const b = await alocar('E3', 'Bioma', 'a', d);
     for (const [x, y] of [[a, b], [b, a]] as const) {
       const r = await trocar(x, { comAlocacaoId: y });
@@ -382,7 +382,7 @@ describe('a frase da recusa da troca (revisão final da 6.17)', () => {
 
 describe('mudar de função, no mesmo turno (6.74)', () => {
   const vagaDe = (nome: string, data: string) => de(nome, data).then((l) => l[0]!);
-  const paraVaga = (guarnicaoId: string, funcaoId: string) => ({ paraVaga: { guarnicaoId, funcaoId }, justificativa: 'teste' });
+  const paraVaga = (modeloId: string, funcaoId: string) => ({ paraVaga: { modeloId, funcaoId }, justificativa: 'teste' });
 
   it('as opções trazem as vagas livres do mesmo turno onde ele cabe: sem a vaga atual, sem a função completa e sem a de motorista que a CNH dele não cobre', async () => {
     const d = dia(23);
@@ -391,7 +391,7 @@ describe('mudar de função, no mesmo turno (6.74)', () => {
     await alocar('E1', 'Pronto', 'a', d, { funcao: motorista });
     const o = await lerTrocas(id);
     // o combatente do ABT (a vaga dele) fica de fora, o motorista está completo (e exige CNH D); sobra o combatente do ASU
-    expect(o.vagas).toEqual([{ guarnicaoId: asu, guarnicao: 'ASU', funcaoId: combatente, funcao: 'Combatente' }]);
+    expect(o.vagas).toEqual([{ modeloId: asu, guarnicao: 'ASU', funcaoId: combatente, funcao: 'Combatente' }]);
     // quem tem a CNH e a vaga de motorista livre a vê
     const livre = await alocar('E2', 'Pronto', 'a', dia(24), { funcao: combatente });
     expect((await lerTrocas(livre)).vagas.map((v) => `${v.funcao} do ${v.guarnicao}`)).toEqual(['Motorista do ABT', 'Combatente do ASU']);
@@ -404,7 +404,7 @@ describe('mudar de função, no mesmo turno (6.74)', () => {
     const r = await trocar(id, paraVaga(asu, combatente));
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ escalas: [{ escalaId: escala, mes: '2026-12' }] });
-    expect(await de('A1', d)).toEqual([{ id, turno_id: servico.Pronto!.a, guarnicao_id: asu, funcao_id: combatente, servico_id: servico.Pronto!.id }]);
+    expect(await de('A1', d)).toEqual([{ id, turno_id: servico.Pronto!.a, modelo_id: asu, funcao_id: combatente, servico_id: servico.Pronto!.id }]);
     const depois = (await api.banco.query<{ n: number }>("select count(*)::int as n from alocacao where servico_id = $1 and data >= '2026-12-01' and data < '2027-01-01'", [servico.Pronto!.id])).rows[0]!.n;
     expect(depois).toBe(antes);
     expect(await remocoes('A1', d)).toBe(0);
@@ -415,7 +415,7 @@ describe('mudar de função, no mesmo turno (6.74)', () => {
     const id = await alocar('A2', 'Pronto', 'a', d);
     expect((await lerTrocas(id)).vagas.length).toBeGreaterThan(0);
     expect((await trocar(id, paraVaga(abt, combatente))).status).toBe(200);
-    expect(await de('A2', d)).toEqual([expect.objectContaining({ id, guarnicao_id: abt, funcao_id: combatente })]);
+    expect(await de('A2', d)).toEqual([expect.objectContaining({ id, modelo_id: abt, funcao_id: combatente })]);
   });
 
   it('a vaga que ficou completa entre abrir e confirmar é 409 com a frase da função completa, e nada muda', async () => {
@@ -423,11 +423,11 @@ describe('mudar de função, no mesmo turno (6.74)', () => {
     const id = await alocar('A3', 'Pronto', 'a', d, { funcao: combatente });
     await alocar('B1', 'Pronto', 'a', d, { funcao: motorista });
     // a vaga do ASU estava livre; outro escalante a ocupou
-    await api.banco.query('insert into alocacao (militar_id, escala_id, servico_id, turno_id, data, guarnicao_id, funcao_id, origem) values ($1, $2, $3, $4, $5::date, $6, $7, $8)', [militar.B2, escala, servico.Pronto!.id, servico.Pronto!.a, d, asu, combatente, 'manual']);
+    await api.banco.query('insert into alocacao (militar_id, escala_id, servico_id, turno_id, data, modelo_id, funcao_id, origem) values ($1, $2, $3, $4, $5::date, $6, $7, $8)', [militar.B2, escala, servico.Pronto!.id, servico.Pronto!.a, d, asu, combatente, 'manual']);
     const r = await trocar(id, paraVaga(asu, combatente));
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe('A função Combatente já está completa nesta guarnição.');
-    expect(await de('A3', d)).toEqual([expect.objectContaining({ id, guarnicao_id: abt, funcao_id: combatente })]);
+    expect(await de('A3', d)).toEqual([expect.objectContaining({ id, modelo_id: abt, funcao_id: combatente })]);
   });
 
   it('a vaga de motorista para quem não tem a CNH é 409 com o motivo, mesmo se o pedido vier assim', async () => {
@@ -441,7 +441,7 @@ describe('mudar de função, no mesmo turno (6.74)', () => {
   it('quem tem acúmulo na alocação é recusado, com a frase fixa', async () => {
     const d = dia(29);
     const id = await alocar('C1', 'Pronto', 'a', d, { funcao: combatente });
-    await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [id, abt, motorista]);
+    await api.banco.query('insert into alocacao_acumulo (alocacao_id, modelo_id, funcao_id) values ($1, $2, $3)', [id, abt, motorista]);
     expect((await lerTrocas(id)).vagas).toEqual([]);
     const r = await trocar(id, paraVaga(asu, combatente));
     expect(r.status).toBe(409);
@@ -453,7 +453,7 @@ describe('mudar de função, no mesmo turno (6.74)', () => {
     const id = await alocar('C2', 'JES', 'a', d, { funcao: combatente });
     const r = await trocar(id, paraVaga(asu, combatente));
     expect(r.status).toBe(200);
-    expect(await de('C2', d)).toEqual([expect.objectContaining({ id, guarnicao_id: asu })]);
+    expect(await de('C2', d)).toEqual([expect.objectContaining({ id, modelo_id: asu })]);
   });
 
   it('o expediente lançado (alocação sem escala): as vagas vêm vazias, e mudar de vaga é recusado', async () => {
@@ -468,7 +468,7 @@ describe('mudar de função, no mesmo turno (6.74)', () => {
   it('a vaga atual não aparece na lista, e pedir a mesma vaga é 409', async () => {
     const d = dia(2);
     const id = await alocar('D2', 'Pronto', 'a', d, { funcao: combatente });
-    expect((await lerTrocas(id)).vagas.some((v) => v.guarnicaoId === abt && v.funcaoId === combatente)).toBe(false);
+    expect((await lerTrocas(id)).vagas.some((v) => v.modeloId === abt && v.funcaoId === combatente)).toBe(false);
     expect((await trocar(id, paraVaga(abt, combatente))).status).toBe(409);
   });
 });

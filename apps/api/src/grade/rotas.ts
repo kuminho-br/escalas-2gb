@@ -124,7 +124,7 @@ export function rotasGrade(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const corpo = await lerCorpo(c, NovasAlocacoesDoDia);
     if (!corpo.ok) return corpo.resposta;
     const { itens, mesmoAfastado, justificativa } = corpo.dados;
-    if (itens.some((i) => Boolean(i.guarnicaoId) !== Boolean(i.funcaoId))) return c.json({ erro: 'Escolha a guarnição e a função juntas, ou nenhuma das duas.' }, 400);
+    if (itens.some((i) => Boolean(i.modeloId) !== Boolean(i.funcaoId))) return c.json({ erro: 'Escolha a guarnição e a função juntas, ou nenhuma das duas.' }, 400);
     if (!Id.safeParse(militarId).success || !(await dep.banco.query('select 1 from militar where id = $1', [militarId])).rows.length) return c.json({ erro: 'Militar não encontrado nesta seção.' }, 404);
     // a porta de cada unidade que o pedido toca: a opção da Grade de cima lança na unidade dela (e a pessoa precisa ter nível de acesso nela)
     const unidades = [...new Set(itens.map((i) => i.unidadeId ?? u))];

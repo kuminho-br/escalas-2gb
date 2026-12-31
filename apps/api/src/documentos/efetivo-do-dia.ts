@@ -75,8 +75,8 @@ export async function documentoDoDia(c: Consulta, usuarioId: string, unidadeId: 
     [escalaIds, unidadeId, dia],
   );
   const regra = new Map(rows.map((r) => [r.id, r.dias_doc]));
-  const meta = (await metaDoDia(c, unidadeId, dia)).guarnicoes.map((x) => x.guarnicaoId);
-  const naMeta = (guarnicaoId: string) => (meta.includes(guarnicaoId) ? meta.indexOf(guarnicaoId) : Number.POSITIVE_INFINITY);
+  const meta = (await metaDoDia(c, unidadeId, dia)).guarnicoes.map((x) => x.modeloId);
+  const naMeta = (modeloId: string) => (meta.includes(modeloId) ? meta.indexOf(modeloId) : Number.POSITIVE_INFINITY);
 
   // uma entrada por cartão (o bloco do horário já vem em ordem de início, e o cartão, na ordem da prioridade e do nome)
   const entradas = e.turnos.flatMap((t, bloco) => {
@@ -90,7 +90,7 @@ export async function documentoDoDia(c: Consulta, usuarioId: string, unidadeId: 
   const blocos: BlocoDaFolha[] = (['A', 'B'] as const).flatMap((turno) => {
     const doTurno = entradas
       .filter((x) => x.turno === turno)
-      .sort((a, b) => naMeta(a.g.guarnicaoId) - naMeta(b.g.guarnicaoId) || a.inicio - b.inicio || a.bloco - b.bloco || a.ordem - b.ordem);
+      .sort((a, b) => naMeta(a.g.modeloId) - naMeta(b.g.modeloId) || a.inicio - b.inicio || a.bloco - b.bloco || a.ordem - b.ordem);
     if (!doTurno.length) return [];
     const [inicio, fim] = HORARIO[turno];
     return [{ tipo: 'turno' as const, titulo: `Turno ${turno}`, horario: horarioDoTurno(inicio, fim), guarnicoes: doTurno.map((x) => paraAFolha(x.g, x.horario)) }];

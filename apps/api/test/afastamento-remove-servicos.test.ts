@@ -427,7 +427,7 @@ describe('manter os serviços do período (6.175)', () => {
       const m = await militar('AM9', api.ids.secao, 'pronto');
       const e = await escalaNova('Marca painel 6.175', ['Pronto']);
       await lancar(m, dia(14), dia(16), 'manter', await curso());
-      const r = await api.pedir('escalante', 'POST', `/api/escalas/${e}/alocacoes`, { militarId: m, data: dia(15), turnoId: servico.Pronto!.turno, guarnicaoId: null, funcaoId: null, mesmoAfastado: true });
+      const r = await api.pedir('escalante', 'POST', `/api/escalas/${e}/alocacoes`, { militarId: m, data: dia(15), turnoId: servico.Pronto!.turno, modeloId: null, funcaoId: null, mesmoAfastado: true });
       expect(r.status).toBe(201);
       expect((await ocupantes(e, 'AM9'))[dia(15)]!.afastamento).toBe('Curso');
     });

@@ -47,7 +47,7 @@ beforeAll(async () => {
   outra = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
   const id = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Pronto', tipo: 'ordinario', cor: '#2F8F5B' });
   servicoPronto = { id, a: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio: '08:00', fim: '20:00' }), b: await inserir(api.banco, 'turno', { servico_id: id, letra: 'B', inicio: '20:00', fim: '08:00' }) };
-  guarnicao = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.secao, nome: 'ABT' });
+  guarnicao = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: api.ids.secao, nome: 'ABT' });
   funcao = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Auxiliar' });
   await montarSecao('secao', api.ids.secao);
   await montarSecao('outra', outra);
@@ -101,7 +101,7 @@ describe('a rota do outro mês (6.325)', () => {
     const par = await alocar('PAR4', 'secao', api.ids.secao, '2027-02-04');
     const comAcumulo = await alocar('ACU4', 'secao', api.ids.secao, '2027-02-02', 'a');
     const dele = await alocar('SAI4', 'secao', api.ids.secao, '2027-02-02', 'b');
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: comAcumulo, guarnicao_id: guarnicao, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: comAcumulo, modelo_id: guarnicao, funcao_id: funcao });
     await ligar(api.ids.secao);
     // a presa e o par ficam numa permuta (pedida e ainda não decidida)
     expect((await api.pedir('gestorGb', 'POST', '/api/permutas', { alocacaoA: presa, alocacaoB: par, motivo: 'Troca combinada entre os dois' })).status).toBe(201);
@@ -152,7 +152,7 @@ describe('a rota do outro mês (6.325)', () => {
     const presa = await alocar('PRE7', 'secao', api.ids.secao, '2027-01-12');
     const par = await alocar('PAR7', 'secao', api.ids.secao, '2027-01-13');
     const comAcumulo = await alocar('ACU7', 'secao', api.ids.secao, '2027-01-14');
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: comAcumulo, guarnicao_id: guarnicao, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: comAcumulo, modelo_id: guarnicao, funcao_id: funcao });
     await ligar(api.ids.secao);
     expect((await api.pedir('gestorGb', 'POST', '/api/permutas', { alocacaoA: presa, alocacaoB: par, motivo: 'Troca combinada entre os dois' })).status).toBe(201);
     expect(await lido(await outroMes(presa, '&data=2027-02-02'))).toMatchObject({ status: 409, corpo: { erro: 'Já está numa permuta.' } });

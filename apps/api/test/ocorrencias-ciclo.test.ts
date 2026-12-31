@@ -26,7 +26,7 @@ const acionar = (quem: Quem, extra: Record<string, unknown> = {}) => c.p[quem].p
 const nova = async (extra: Record<string, unknown> = {}) => ler<Ocorrencia>(await acionar('desp', extra), 201);
 const servico = async (quem: Quem, dia = '') => ler<ServicoDeOcorrencias>(await c.p[quem].pedir('GET', `/api/ocorrencias/servico${dia ? `?dia=${dia}` : ''}`));
 const lerUma = async (id: string, quem: Quem = 'desp') => (await servico(quem)).ocorrencias.find((o) => o.id === id)!;
-const empenhar = (o: { id: string }, guarnicaoId: string, extra: Record<string, unknown> = {}, quem: Quem = 'desp') => c.p[quem].pedir('POST', `/api/ocorrencias/${o.id}/empenhos`, { guarnicaoId, ...extra });
+const empenhar = (o: { id: string }, modeloId: string, extra: Record<string, unknown> = {}, quem: Quem = 'desp') => c.p[quem].pedir('POST', `/api/ocorrencias/${o.id}/empenhos`, { modeloId, ...extra });
 const horario = (quem: Quem, empenhoId: string, h: string, em = new Date().toISOString()) => c.p[quem].pedir('POST', `/api/empenhos/${empenhoId}/horarios`, { horario: h, em });
 const guarnicao = async (id: string, quem: Quem = 'desp'): Promise<GuarnicaoDoDia> => (await servico(quem)).guarnicoes.find((g) => g.id === id)!;
 const finalizar = async (quem: Quem, o: { id: string }, motivo: string, extra: Record<string, unknown> = {}) =>
@@ -71,7 +71,7 @@ describe('quem vê vale em toda rota (Review Focus 1)', () => {
     expect((await servico('nada')).guarnicoes).toEqual([]);
     const pedidos: [string, string, unknown?][] = [
       ['GET', `/api/ocorrencias/${o.id}/mensagem`], ['PATCH', `/api/ocorrencias/${o.id}`, { endereco: 'x' }], ['POST', `/api/ocorrencias/${o.id}/andamentos`, { quando: AGORA, situacao: 'x' }],
-      ['POST', `/api/ocorrencias/${o.id}/finalizar`, { motivoId: await c.motivo('Trote'), encerradaEm: AGORA }], ['POST', `/api/ocorrencias/${o.id}/reabrir`], ['POST', `/api/ocorrencias/${o.id}/empenhos`, { guarnicaoId: c.ids.abt }],
+      ['POST', `/api/ocorrencias/${o.id}/finalizar`, { motivoId: await c.motivo('Trote'), encerradaEm: AGORA }], ['POST', `/api/ocorrencias/${o.id}/reabrir`], ['POST', `/api/ocorrencias/${o.id}/empenhos`, { modeloId: c.ids.abt }],
       ['POST', `/api/empenhos/${empenho.id}/horarios`, { horario: 'saiu_do_quartel', em: AGORA }], ['DELETE', `/api/empenhos/${empenho.id}/horarios/saiu_do_quartel`], ['PUT', `/api/empenhos/${empenho.id}/militares`, { militares: [] }],
       ['POST', `/api/guarnicoes/${c.ids.ur}/baixa`, { motivo: 'x' }], ['POST', `/api/guarnicoes/${c.ids.ur}/voltou`], ['POST', '/api/ocorrencias/despacho/assumir'],
     ];
@@ -142,7 +142,7 @@ describe('o empenho e os horários', () => {
 describe('o que a revisão apontou (6.210.1)', () => {
   it('o empenho esquecido de ocorrência finalizada em dia anterior não prende a guarnição', async () => {
     const velha = await nova({ acionadaEm: '2027-03-09T10:00:00-03:00' });
-    await c.api.banco.query('insert into ocorrencia_empenho (ocorrencia_id, guarnicao_id, empenhada_em) values ($1, $2, $3)', [velha.id, c.ids.ur, '2027-03-09T13:05:00Z']);
+    await c.api.banco.query('insert into ocorrencia_empenho (ocorrencia_id, modelo_id, empenhada_em) values ($1, $2, $3)', [velha.id, c.ids.ur, '2027-03-09T13:05:00Z']);
     await ler(await finalizar('desp', velha, 'Trote', { encerradaEm: '2027-03-09T13:30:00Z' }));
     const outra = await nova();
     const e = (await ler<Ocorrencia>(await empenhar(outra, c.ids.ur), 201)).empenhos[0]!;
@@ -262,7 +262,7 @@ describe('a tela do serviço, o despacho e a mensagem', () => {
   it('a finalizada com empenho aberto continua na tela depois das 08h, até o "chegou no zero"', async () => {
     // acionada às 06h e finalizada às 07h50 (dia de serviço 09/03), com o ABT ainda voltando; agora é meio-dia do dia 10
     const o = await nova({ acionadaEm: '2027-03-10T06:00:00-03:00' });
-    await c.api.banco.query('insert into ocorrencia_empenho (ocorrencia_id, guarnicao_id, empenhada_em) values ($1, $2, $3)', [o.id, c.ids.abt, '2027-03-10T09:05:00Z']);
+    await c.api.banco.query('insert into ocorrencia_empenho (ocorrencia_id, modelo_id, empenhada_em) values ($1, $2, $3)', [o.id, c.ids.abt, '2027-03-10T09:05:00Z']);
     await ler(await finalizar('desp', o, 'Trote', { encerradaEm: '2027-03-10T10:50:00Z' }));
     const presa = (await servico('desp')).ocorrencias.find((x) => x.id === o.id);
     expect(presa).toMatchObject({ diaDeServico: '2027-03-09', estado: 'finalizada' });
@@ -329,7 +329,7 @@ describe('quem está numa guarnição de serviço lê as do dia, sem os dados da
     expect(lida.empenhos[0]).toMatchObject({ podeMarcar: false, podeAjustar: false });
     const escritas: [string, string, unknown?][] = [
       ['PATCH', `/api/ocorrencias/${o.id}`, { endereco: 'x' }], ['POST', `/api/ocorrencias/${o.id}/andamentos`, { quando: AGORA, situacao: 'x' }],
-      ['POST', `/api/ocorrencias/${o.id}/finalizar`, { motivoId: await c.motivo('Trote'), encerradaEm: AGORA }], ['POST', `/api/ocorrencias/${o.id}/empenhos`, { guarnicaoId: c.ids.abt }],
+      ['POST', `/api/ocorrencias/${o.id}/finalizar`, { motivoId: await c.motivo('Trote'), encerradaEm: AGORA }], ['POST', `/api/ocorrencias/${o.id}/empenhos`, { modeloId: c.ids.abt }],
       ['POST', `/api/empenhos/${e.id}/horarios`, { horario: 'saiu_do_quartel', em: AGORA }], ['DELETE', `/api/empenhos/${e.id}/horarios/saiu_do_quartel`], ['PUT', `/api/empenhos/${e.id}/militares`, { militares: [] }],
     ];
     for (const [metodo, caminho, corpo] of escritas) expect((await c.p.chefe.pedir(metodo, caminho, corpo)).status, `${metodo} ${caminho}`).toBe(403);

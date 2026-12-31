@@ -37,7 +37,7 @@ async function criarMilitar(nome: string, extra: { cnh?: string[]; jes?: boolean
 const alocar = (nome: string, servicoNome: string, data: string, turno = servico[servicoNome]!.turno) =>
   inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escalaId, servico_id: servico[servicoNome]!.id, turno_id: turno, data, origem: 'manual' });
 const vaga = (data: string, faixa: { inicio: string; fim: string }, comMotorista = false) => ({
-  escalaId, unidadeId: api.ids.secao, data, ...faixa, guarnicaoId: comMotorista ? abt : null, funcaoId: comMotorista ? motorista : null,
+  escalaId, unidadeId: api.ids.secao, data, ...faixa, modeloId: comMotorista ? abt : null, funcaoId: comMotorista ? motorista : null,
 });
 const pedir = (nome: string, data: string, faixa: { inicio: string; fim: string }, servicoNome: string, comMotorista = false, turno = servico[servicoNome]!.turno) => ({ ...vaga(data, faixa, comMotorista), militarId: militar[nome]!, turnoId: turno });
 

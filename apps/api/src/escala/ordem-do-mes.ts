@@ -10,11 +10,11 @@ import { aplicarOrdem, vagasDoMes, type ModeloDaGuarnicao } from './ordem.ts';
 async function vagasDaEscala(c: Consulta, escalaId: string, mes: string, unidadeId: string, memo: MemoDoPedido) {
   const vinculo = (await vinculosDaEscala(c, escalaId, { unidadeId, mes }, memo)).find((v) => v.vigencia <= mes);
   const itens = vinculo?.itens ?? [];
-  const versoes = await versoesDasGuarnicoes(c, [...new Set(itens.map((i) => i.guarnicaoId))], memo);
+  const versoes = await versoesDasGuarnicoes(c, [...new Set(itens.map((i) => i.modeloId))], memo);
   const modelos: ModeloDaGuarnicao[] = [];
   for (const it of itens) {
-    const v = versaoNoMes(versoes.get(it.guarnicaoId) ?? [], mes);
-    if (v?.ativa) modelos.push({ guarnicaoId: it.guarnicaoId, guarnicao: it.guarnicao, prioridade: v.prioridade, composicao: v.composicao });
+    const v = versaoNoMes(versoes.get(it.modeloId) ?? [], mes);
+    if (v?.ativa) modelos.push({ modeloId: it.modeloId, guarnicao: it.guarnicao, prioridade: v.prioridade, composicao: v.composicao });
   }
   return vagasDoMes(modelos);
 }
@@ -30,7 +30,7 @@ export async function ordemDoMes(c: Consulta, escalaId: string, mes: string, uni
     )
   ).rows[0];
   const itens = versao
-    ? (await c.query<VagaDaOrdem>(`select guarnicao_em_vigor(guarnicao_id, $2, $3::date) as "guarnicaoId", funcao_id as "funcaoId", vaga from ordem_escala_item where versao_id = $1 order by posicao`, [versao.id, unidadeId, mesParaData(mes)])).rows
+    ? (await c.query<VagaDaOrdem>(`select modelo_em_vigor(modelo_id, $2, $3::date) as "modeloId", funcao_id as "funcaoId", vaga from ordem_escala_item where versao_id = $1 order by posicao`, [versao.id, unidadeId, mesParaData(mes)])).rows
     : null;
   return { escalaId, mes, vigencia: versao?.vigencia ?? null, vagas: aplicarOrdem(vagas, itens) };
 }
@@ -42,8 +42,8 @@ export async function gravarOrdem(tx: Consulta, escalaId: string, mes: string, i
   const id = (await tx.query<{ id: string }>('insert into ordem_escala_versao (escala_id, vigencia_desde) values ($1, $2::date) returning id', [escalaId, desde])).rows[0]!.id;
   if (!itens.length) return;
   await tx.query(
-    `insert into ordem_escala_item (versao_id, posicao, guarnicao_id, funcao_id, vaga)
+    `insert into ordem_escala_item (versao_id, posicao, modelo_id, funcao_id, vaga)
      select $1, x.p::int, x.g, x.f, x.v from unnest($2::uuid[], $3::uuid[], $4::int[]) with ordinality as x(g, f, v, p)`,
-    [id, itens.map((i) => i.guarnicaoId), itens.map((i) => i.funcaoId), itens.map((i) => i.vaga)],
+    [id, itens.map((i) => i.modeloId), itens.map((i) => i.funcaoId), itens.map((i) => i.vaga)],
   );
 }

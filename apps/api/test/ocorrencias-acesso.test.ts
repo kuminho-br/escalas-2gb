@@ -22,7 +22,7 @@ async function ocorrencia(extra: Record<string, unknown> = {}): Promise<Ocorrenc
     "select unidade_id, to_char(dia_de_servico, 'YYYY-MM-DD') as dia, estado, encerrada_em from ocorrencia where id = $1", [id])).rows[0]!;
   return { id, unidadeId: r.unidade_id, diaDeServico: r.dia, estado: r.estado, encerradaEm: r.encerrada_em ? new Date(r.encerrada_em).toISOString() : null };
 }
-const empenhar = (o: OcorrenciaNoAcesso, extra: Record<string, unknown> = {}) => inserir(api.banco, 'ocorrencia_empenho', { ocorrencia_id: o.id, guarnicao_id: ids.abt, empenhada_em: '2027-03-10T13:05:00Z', ...extra });
+const empenhar = (o: OcorrenciaNoAcesso, extra: Record<string, unknown> = {}) => inserir(api.banco, 'ocorrencia_empenho', { ocorrencia_id: o.id, modelo_id: ids.abt, empenhada_em: '2027-03-10T13:05:00Z', ...extra });
 /** Põe o militar na lista de quem estava no empenho. */
 const naLista = (empenhoId: string, quem: string) => inserir(api.banco, 'ocorrencia_empenho_militar', { empenho_id: empenhoId, militar_id: p[quem]!.militarId });
 
@@ -36,8 +36,8 @@ beforeAll(async () => {
   ids.funcaoDesp = await inserir(api.banco, 'funcao', { unidade_id: ids.sb, nome: 'Despachante 1', despacha_ocorrencias: true });
   ids.funcaoChefe = await inserir(api.banco, 'funcao', { unidade_id: ids.sb, nome: 'Chefe', chefe_da_guarnicao: true });
   ids.funcaoAux = await inserir(api.banco, 'funcao', { unidade_id: ids.sb, nome: 'Auxiliar' });
-  ids.abt = await inserir(api.banco, 'guarnicao', { unidade_id: ids.sb, nome: 'ABT' });
-  ids.apoio = await inserir(api.banco, 'guarnicao', { unidade_id: ids.sb, nome: 'Apoio' });
+  ids.abt = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: ids.sb, nome: 'ABT' });
+  ids.apoio = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: ids.sb, nome: 'Apoio' });
   ids.servico = await inserir(api.banco, 'servico', { unidade_id: ids.sb, nome: 'Pronto', tipo: 'ordinario', cor: '#2F8F5B' });
   ids.turno = await inserir(api.banco, 'turno', { servico_id: ids.servico, letra: 'A', inicio: '08:00', fim: '08:00' });
   ids.escala = await inserir(api.banco, 'escala', { unidade_id: ids.sb, nome: 'Ordinário', titulo: 'Ordinário', militares_doc: 'todos', dias_doc: 'todos' });
@@ -45,7 +45,7 @@ beforeAll(async () => {
   const gente: [string, string, string?, string?][] = [['desp', '100960-1'], ['chefe', '100961-2'], ['aux', '100962-3'], ['folga', '100963-4'], ['habil', '100964-5'], ['nada', '100965-6'], ['divisao', '100966-7']];
   for (const [nome, matricula] of gente) p[nome] = await entrarComo(api, { matricula, nome: nome.toUpperCase(), ...(nome === 'divisao' ? { nivel: { papel: 'escalante', unidadeId: ids.divop! } } : {}) });
   const alocar = (quem: string, funcao: string, guarnicao: string) =>
-    inserir(api.banco, 'alocacao', { militar_id: p[quem]!.militarId, escala_id: ids.escala, servico_id: ids.servico, turno_id: ids.turno, data: '2027-03-10', funcao_id: funcao, guarnicao_id: guarnicao, origem: 'manual' });
+    inserir(api.banco, 'alocacao', { militar_id: p[quem]!.militarId, escala_id: ids.escala, servico_id: ids.servico, turno_id: ids.turno, data: '2027-03-10', funcao_id: funcao, modelo_id: guarnicao, origem: 'manual' });
   await alocar('desp', ids.funcaoDesp!, ids.apoio!);
   await alocar('chefe', ids.funcaoChefe!, ids.abt!);
   await alocar('aux', ids.funcaoAux!, ids.abt!);
@@ -121,7 +121,7 @@ describe('a guarnição empenhada é a que atendeu (revisão do acesso, 6.210.1)
     const o = await ocorrencia();
     await naLista(await empenhar(o), 'aux');
     // o AUX está no dia seguinte numa outra guarnição, e o "chegou no zero" nunca foi marcado
-    await inserir(api.banco, 'alocacao', { militar_id: p.aux!.militarId, escala_id: ids.escala, servico_id: ids.servico, turno_id: ids.turno, data: '2027-03-11', funcao_id: ids.funcaoAux, guarnicao_id: ids.apoio, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: p.aux!.militarId, escala_id: ids.escala, servico_id: ids.servico, turno_id: ids.turno, data: '2027-03-11', funcao_id: ids.funcaoAux, modelo_id: ids.apoio, origem: 'manual' });
     try {
       expect(await ver('aux', o, NO_DIA_SEGUINTE)).toBe(false);
     } finally {

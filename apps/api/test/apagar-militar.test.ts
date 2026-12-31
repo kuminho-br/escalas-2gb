@@ -47,11 +47,11 @@ beforeAll(async () => {
   const turno = await inserir(api.banco, 'turno', { servico_id: servico, letra: 'A', inicio: '08:00', fim: '20:00' });
   const escala = await inserir(api.banco, 'escala', { unidade_id: u, nome: 'Ordinário', titulo: 'Escala', militares_doc: 'todos', dias_doc: 'todos' });
   await inserir(api.banco, 'escala_servico', { escala_id: escala, servico_id: servico, ordem: 1 }, 'escala_id');
-  const guarnicao = await inserir(api.banco, 'guarnicao', { unidade_id: u, nome: 'ABT' });
+  const guarnicao = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: u, nome: 'ABT' });
   const funcao = await inserir(api.banco, 'funcao', { unidade_id: u, nome: 'Chefe' });
   const aloc = await inserir(api.banco, 'alocacao', { militar_id: alvo, escala_id: escala, servico_id: servico, turno_id: turno, data: '2026-12-01', origem: 'manual' });
   const aloc2 = await inserir(api.banco, 'alocacao', { militar_id: alvo, escala_id: escala, servico_id: servico, turno_id: turno, data: '2026-12-02', origem: 'manual' });
-  await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: aloc, guarnicao_id: guarnicao, funcao_id: funcao });
+  await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: aloc, modelo_id: guarnicao, funcao_id: funcao });
   await inserir(api.banco, 'remocao', { militar_id: alvo, escala_id: escala, servico_id: servico, turno_id: turno, data: '2026-12-03' });
   // a alocação do outro militar foi marcada pelo usuário que vai sumir: a linha fica, sem o autor
   alocacaoDoOutro = await inserir(api.banco, 'alocacao', { militar_id: outro, escala_id: escala, servico_id: servico, turno_id: turno, data: '2026-12-01', origem: 'manual', presenca_por: usuario });

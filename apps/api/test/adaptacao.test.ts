@@ -68,8 +68,8 @@ describe('6.98.6: adaptar', () => {
     guarnicao = await criar(`/api/unidades/${api.ids.gb}/guarnicoes`, { nome: 'ABT AD', vigencia: atual, versao: { viatura: 'ABT-1', tipoViatura: null, prioridade: 2, ativa: true, composicao: [{ funcaoId: funcao, minimo: 1, maximo: 3, cnhExigida: 'D' }] } });
     escala = await criar(`/api/unidades/${api.ids.gb}/escalas`, { nome: 'Ordinário AD' });
     expect((await api.pedir('admin', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [origem] })).status).toBe(200);
-    expect((await api.pedir('admin', 'PUT', `/api/escalas/${escala}/vinculos/${atual}`, { itens: [{ guarnicaoId: guarnicao, inicio: '07:00', fim: '19:00' }] })).status).toBe(200);
-    expect((await api.pedir('admin', 'PUT', `/api/escalas/${escala}/ordem/${atual}`, { itens: [{ guarnicaoId: guarnicao, funcaoId: funcao, vaga: 1 }] })).status).toBe(200);
+    expect((await api.pedir('admin', 'PUT', `/api/escalas/${escala}/vinculos/${atual}`, { itens: [{ modeloId: guarnicao, inicio: '07:00', fim: '19:00' }] })).status).toBe(200);
+    expect((await api.pedir('admin', 'PUT', `/api/escalas/${escala}/ordem/${atual}`, { itens: [{ modeloId: guarnicao, funcaoId: funcao, vaga: 1 }] })).status).toBe(200);
   });
 
   it('o auxiliar da 1ª SB adapta o serviço do GB: cópia própria com os turnos, o elo e o mês; o do GB não muda', async () => {
@@ -87,9 +87,9 @@ describe('6.98.6: adaptar', () => {
 
   it('a guarnição adaptada tem uma versão no mês de início, igual à em vigor, com a composição', async () => {
     const copia = await adaptado('guarnicoes', guarnicao);
-    const versoes = await linha<{ id: string; desde: string; viatura: string; prioridade: number; ativa: boolean }>("select id, to_char(vigencia_desde, 'YYYY-MM') as desde, viatura, prioridade, ativa from guarnicao_versao where guarnicao_id = $1", [copia]);
+    const versoes = await linha<{ id: string; desde: string; viatura: string; prioridade: number; ativa: boolean }>("select id, to_char(vigencia_desde, 'YYYY-MM') as desde, viatura, prioridade, ativa from modelo_guarnicao_versao where modelo_id = $1", [copia]);
     expect(versoes).toMatchObject([{ desde: prox, viatura: 'ABT-1', prioridade: 2, ativa: true }]);
-    expect(await linha('select funcao_id, minimo, maximo, cnh_exigida from composicao where guarnicao_versao_id = $1', [versoes[0]!.id])).toEqual([{ funcao_id: funcao, minimo: 1, maximo: 3, cnh_exigida: 'D' }]);
+    expect(await linha('select funcao_id, minimo, maximo, cnh_exigida from composicao where modelo_versao_id = $1', [versoes[0]!.id])).toEqual([{ funcao_id: funcao, minimo: 1, maximo: 3, cnh_exigida: 'D' }]);
   });
 
   it('o serviço copiado traz a opção "Considera o voluntariado" do original (6.174)', async () => {
@@ -102,8 +102,8 @@ describe('6.98.6: adaptar', () => {
   it('a escala adaptada tem a composição com os mesmos ids e os vínculos e a ordem em vigor, no mês de início', async () => {
     const copia = await adaptado('escalas', escala);
     expect(await linha('select servico_id, ordem from escala_servico where escala_id = $1', [copia])).toEqual([{ servico_id: origem, ordem: 1 }]);
-    expect(await linha("select to_char(v.vigencia_desde, 'YYYY-MM') as desde, g.guarnicao_id, to_char(g.inicio, 'HH24:MI') as inicio from escala_vinculo_versao v join escala_guarnicao g on g.versao_id = v.id where v.escala_id = $1", [copia])).toEqual([{ desde: prox, guarnicao_id: guarnicao, inicio: '07:00' }]);
-    expect(await linha("select to_char(v.vigencia_desde, 'YYYY-MM') as desde, i.guarnicao_id, i.funcao_id, i.vaga from ordem_escala_versao v join ordem_escala_item i on i.versao_id = v.id where v.escala_id = $1", [copia])).toEqual([{ desde: prox, guarnicao_id: guarnicao, funcao_id: funcao, vaga: 1 }]);
+    expect(await linha("select to_char(v.vigencia_desde, 'YYYY-MM') as desde, g.modelo_id, to_char(g.inicio, 'HH24:MI') as inicio from escala_vinculo_versao v join escala_modelo_guarnicao g on g.versao_id = v.id where v.escala_id = $1", [copia])).toEqual([{ desde: prox, modelo_id: guarnicao, inicio: '07:00' }]);
+    expect(await linha("select to_char(v.vigencia_desde, 'YYYY-MM') as desde, i.modelo_id, i.funcao_id, i.vaga from ordem_escala_versao v join ordem_escala_item i on i.versao_id = v.id where v.escala_id = $1", [copia])).toEqual([{ desde: prox, modelo_id: guarnicao, funcao_id: funcao, vaga: 1 }]);
   });
 
   it('a cópia da escala leva o resumo por militar da origem (6.173)', async () => {

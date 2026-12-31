@@ -120,7 +120,7 @@ describe('a escala do mês lê e grava pela unidade do mês (6.98.4)', () => {
   });
 
   it('escalar pela seção grava a alocação com a unidade da seção; remover, devolver e trocar mantêm a unidade da linha', async () => {
-    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes?${secao()}`, { militarId: militar.SECAO1, data: dia(12), turnoId: turno, guarnicaoId: null, funcaoId: null });
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes?${secao()}`, { militarId: militar.SECAO1, data: dia(12), turnoId: turno, modeloId: null, funcaoId: null });
     expect(r.status).toBe(201);
     const { alocacaoId } = (await r.json()) as { alocacaoId: string };
     const unidadeDe = async (tabela: string, onde: string, args: unknown[]) => (await api.banco.query<{ unidade_id: string }>(`select unidade_id from ${tabela} where ${onde}`, args)).rows.map((x) => x.unidade_id);
@@ -164,7 +164,7 @@ describe('a escala do mês lê e grava pela unidade do mês (6.98.4)', () => {
     // a cota da seção é 1; o GB já escalou um militar dele no Bioma, o que não conta para a seção
     for (const [unidade, quantidade] of [[api.ids.secao, 1], [api.ids.gb, 9]] as const) await inserir(api.banco, 'cota', { mes: `${mes}-01`, unidade_id: unidade, servico_id: bioma, quantidade, prioridade: 1 });
     await inserir(api.banco, 'alocacao', { militar_id: militar.DOGB, escala_id: escala, unidade_id: api.ids.gb, servico_id: bioma, turno_id: turnoBioma, data: dia(20), origem: 'manual' });
-    const escalar = (nome: string) => api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes?${secao()}`, { militarId: militar[nome], data: dia(20), turnoId: turnoBioma, guarnicaoId: null, funcaoId: null });
+    const escalar = (nome: string) => api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes?${secao()}`, { militarId: militar[nome], data: dia(20), turnoId: turnoBioma, modeloId: null, funcaoId: null });
     const primeira = await escalar('SECAO1');
     expect([primeira.status, await primeira.clone().text()]).toEqual([201, expect.any(String)]);
     const segunda = await escalar('SECAO2');
@@ -177,7 +177,7 @@ describe('a escala do mês lê e grava pela unidade do mês (6.98.4)', () => {
     // o militar já estava lotado na seção no mês passado
     await api.banco.query("update rastreio set desde = $2::date where militar_id = $1", [militar.SECAO1, `${passado}-01`]);
     await inserir(api.banco, 'escala_estado', { escala_id: escala, unidade_id: api.ids.secao, mes: `${passado}-01`, estado: 'publicada' });
-    const corpo = { militarId: militar.SECAO1, data: `${passado}-15`, turnoId: turno, guarnicaoId: null, funcaoId: null, justificativa: 'Correção do lançamento do mês passado.' };
+    const corpo = { militarId: militar.SECAO1, data: `${passado}-15`, turnoId: turno, modeloId: null, funcaoId: null, justificativa: 'Correção do lançamento do mês passado.' };
     const auxiliar = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes?${secao()}`, corpo);
     expect([auxiliar.status, await auxiliar.clone().text()]).toEqual([403, expect.any(String)]);
     const gestor = await p.gestorSecao.pedir('POST', `/api/escalas/${escala}/alocacoes?${secao()}`, corpo);
@@ -211,31 +211,31 @@ describe('achados da revisão (6.98.4): a seção não mexe na linha da dona', (
     funcao = (await (await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/funcoes`, { nome: 'Combatente E68' })).json()).id as string;
     const g = await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/guarnicoes`, { nome: 'ABT E68', vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: funcao, minimo: 0, maximo: 3, cnhExigida: null }] } });
     guarnicao = (await g.json()).id as string;
-    expect((await api.pedir('gestorGb', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: [{ guarnicaoId: guarnicao, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+    expect((await api.pedir('gestorGb', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: [{ modeloId: guarnicao, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
   });
 
   it('quem a dona pôs no turno sem guarnição não é movido pela seção: "já escalado", e a linha da dona fica como estava', async () => {
     const dela = await daDona('SECAO1', dia(25));
-    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes?${secao()}`, { militarId: militar.SECAO1, data: dia(25), turnoId: turno, guarnicaoId: guarnicao, funcaoId: funcao });
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes?${secao()}`, { militarId: militar.SECAO1, data: dia(25), turnoId: turno, modeloId: guarnicao, funcaoId: funcao });
     expect(r.status).toBe(409);
-    const { rows } = await api.banco.query<{ guarnicao_id: string | null; unidade_id: string }>('select guarnicao_id, unidade_id from alocacao where id = $1', [dela]);
-    expect(rows).toEqual([{ guarnicao_id: null, unidade_id: api.ids.gb }]);
-    const cand = await api.pedir('escalante', 'GET', `/api/escalas/${escala}/mes/${mes}/candidatos?${secao()}&data=${dia(25)}&inicio=08:00&fim=20:00&guarnicaoId=${guarnicao}&funcaoId=${funcao}`);
+    const { rows } = await api.banco.query<{ modelo_id: string | null; unidade_id: string }>('select modelo_id, unidade_id from alocacao where id = $1', [dela]);
+    expect(rows).toEqual([{ modelo_id: null, unidade_id: api.ids.gb }]);
+    const cand = await api.pedir('escalante', 'GET', `/api/escalas/${escala}/mes/${mes}/candidatos?${secao()}&data=${dia(25)}&inicio=08:00&fim=20:00&modeloId=${guarnicao}&funcaoId=${funcao}`);
     expect(((await cand.json()) as { aptos: { nomeGuerra: string }[] }).aptos.map((a) => a.nomeGuerra)).not.toContain('SECAO1');
   });
 
   it('quem está numa vaga da dona não aparece em "acumular" na seção', async () => {
-    await daDona('SECAO2', dia(26), { guarnicao_id: guarnicao, funcao_id: funcao });
+    await daDona('SECAO2', dia(26), { modelo_id: guarnicao, funcao_id: funcao });
     const outra = (await (await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/funcoes`, { nome: 'Chefe E68' })).json()).id as string;
     expect((await api.pedir('gestorGb', 'PUT', `/api/guarnicoes/${guarnicao}/versoes/${mes}`, { viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: funcao, minimo: 0, maximo: 3, cnhExigida: null }, { funcaoId: outra, minimo: 0, maximo: 2, cnhExigida: null }] })).status).toBe(200);
-    const cand = await api.pedir('escalante', 'GET', `/api/escalas/${escala}/mes/${mes}/candidatos?${secao()}&data=${dia(26)}&inicio=08:00&fim=20:00&guarnicaoId=${guarnicao}&funcaoId=${outra}`);
+    const cand = await api.pedir('escalante', 'GET', `/api/escalas/${escala}/mes/${mes}/candidatos?${secao()}&data=${dia(26)}&inicio=08:00&fim=20:00&modeloId=${guarnicao}&funcaoId=${outra}`);
     expect(cand.status).toBe(200);
     expect(((await cand.json()) as { acumular: { nomeGuerra: string }[] }).acumular.map((a) => a.nomeGuerra)).not.toContain('SECAO2');
   });
 
   it('a "Minha escala" não mistura na guarnição quem é de outra unidade', async () => {
-    await daDona('DOGB', dia(27), { guarnicao_id: guarnicao, funcao_id: funcao });
-    await inserir(api.banco, 'alocacao', { militar_id: p.gestorSecao.militarId, escala_id: escala, unidade_id: api.ids.secao, servico_id: servico, turno_id: turno, data: dia(27), guarnicao_id: guarnicao, funcao_id: funcao, origem: 'manual' });
+    await daDona('DOGB', dia(27), { modelo_id: guarnicao, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao', { militar_id: p.gestorSecao.militarId, escala_id: escala, unidade_id: api.ids.secao, servico_id: servico, turno_id: turno, data: dia(27), modelo_id: guarnicao, funcao_id: funcao, origem: 'manual' });
     const minha = (await (await p.gestorSecao.pedir('GET', `/api/eu/escala/${mes}`)).json()) as { servicos: { data: string; composicao: { nomeGuerra: string }[] }[] };
     expect(minha.servicos.find((x) => x.data === dia(27))!.composicao.map((c) => c.nomeGuerra)).toEqual(['GESTORSECAO68']);
   });
@@ -252,26 +252,26 @@ describe('achados da revisão (6.98.4): a seção não mexe na linha da dona', (
 
 describe('os casos que faltaram na seção (6.98.5)', () => {
   const secao = () => `unidade=${api.ids.secao}`;
-  const escalarNaSecao = async (nome: string, d: string) => ((await (await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes?${secao()}`, { militarId: militar[nome], data: d, turnoId: turno, guarnicaoId: null, funcaoId: null })).json()) as { alocacaoId: string }).alocacaoId;
+  const escalarNaSecao = async (nome: string, d: string) => ((await (await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes?${secao()}`, { militarId: militar[nome], data: d, turnoId: turno, modeloId: null, funcaoId: null })).json()) as { alocacaoId: string }).alocacaoId;
   const unidadeDe = async (id: string) => (await api.banco.query<{ unidade_id: string }>('select unidade_id from alocacao where id = $1', [id])).rows[0]?.unidade_id;
 
   it('mudar de vaga no turno pela unidade da seção mantém a unidade da linha', async () => {
     const funcao = (await api.banco.query<{ id: string }>("select id from funcao where nome = 'Combatente E68'")).rows[0]!.id;
-    const guarnicao = (await api.banco.query<{ id: string }>("select id from guarnicao where nome = 'ABT E68'")).rows[0]!.id;
+    const guarnicao = (await api.banco.query<{ id: string }>("select id from modelo_guarnicao where nome = 'ABT E68'")).rows[0]!.id;
     const id = await escalarNaSecao('SECAO1', dia(18));
-    const r = await api.pedir('escalante', 'POST', '/api/alocacoes/movimentos', { movimentos: [{ alocacaoId: id, de: null, para: { guarnicaoId: guarnicao, funcaoId: funcao } }] });
+    const r = await api.pedir('escalante', 'POST', '/api/alocacoes/movimentos', { movimentos: [{ alocacaoId: id, de: null, para: { modeloId: guarnicao, funcaoId: funcao } }] });
     expect(r.status).toBe(200);
     expect(await unidadeDe(id)).toBe(api.ids.secao);
   });
 
   it('desfazer a escalada e o acúmulo pela seção conferem o acesso na seção', async () => {
     const id = await escalarNaSecao('SECAO2', dia(19));
-    expect((await api.pedir('escalante', 'POST', `/api/alocacoes/${id}/desfazer-escalada`, { guarnicaoId: null, funcaoId: null })).status).toBe(200);
+    expect((await api.pedir('escalante', 'POST', `/api/alocacoes/${id}/desfazer-escalada`, { modeloId: null, funcaoId: null })).status).toBe(200);
     // o acúmulo da dona não se mexe pela seção: 403
     const funcao = (await api.banco.query<{ id: string }>("select id from funcao where nome = 'Combatente E68'")).rows[0]!.id;
-    const guarnicao = (await api.banco.query<{ id: string }>("select id from guarnicao where nome = 'ABT E68'")).rows[0]!.id;
-    const doGb = await inserir(api.banco, 'alocacao', { militar_id: militar.DOGB, escala_id: escala, unidade_id: api.ids.gb, servico_id: servico, turno_id: turno, data: dia(19), guarnicao_id: guarnicao, funcao_id: funcao, origem: 'manual' });
-    const acumulo = await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doGb, guarnicao_id: guarnicao, funcao_id: (await api.banco.query<{ id: string }>("select id from funcao where nome = 'Chefe E68'")).rows[0]!.id });
+    const guarnicao = (await api.banco.query<{ id: string }>("select id from modelo_guarnicao where nome = 'ABT E68'")).rows[0]!.id;
+    const doGb = await inserir(api.banco, 'alocacao', { militar_id: militar.DOGB, escala_id: escala, unidade_id: api.ids.gb, servico_id: servico, turno_id: turno, data: dia(19), modelo_id: guarnicao, funcao_id: funcao, origem: 'manual' });
+    const acumulo = await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doGb, modelo_id: guarnicao, funcao_id: (await api.banco.query<{ id: string }>("select id from funcao where nome = 'Chefe E68'")).rows[0]!.id });
     expect((await api.pedir('escalante', 'DELETE', `/api/acumulos/${acumulo}`)).status).toBe(403);
   });
 });

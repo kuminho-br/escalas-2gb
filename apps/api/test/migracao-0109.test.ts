@@ -30,7 +30,7 @@ afterAll(async () => {
 
 describe('migração 0109: o registro de ocorrências', () => {
   it('cria as tabelas com auditoria e os seis motivos; a segunda execução do arquivo não os repete', async () => {
-    await migrarAte(banco, '9999');
+    await migrarAte(banco, '0137'); // 9.1.1: o banco de antes da 0137, onde a tabela do modelo ainda é `guarnicao`
     const tabelas = ['ocorrencia_natureza', 'ocorrencia_grupo', 'ocorrencia_subgrupo', 'ocorrencia_motivo', 'municipio', 'ocorrencia_area_de_atendimento', 'despachante_habilitado', 'despacho_assumido', 'guarnicao_baixa', 'ocorrencia', 'ocorrencia_andamento', 'ocorrencia_empenho', 'ocorrencia_empenho_militar'];
     const comAuditoria = (await banco.query<{ t: string }>("select tgrelid::regclass::text as t from pg_trigger where tgname = 'auditoria_registro' and tgrelid::regclass::text = any($1)", [tabelas])).rows.map((r) => r.t);
     expect(comAuditoria.sort()).toEqual([...tabelas].sort());

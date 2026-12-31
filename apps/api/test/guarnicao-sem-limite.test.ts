@@ -34,10 +34,10 @@ const guarnicao = async (nome: string, composicao: unknown[]): Promise<string> =
   expect(r.status, await r.clone().text()).toBe(201);
   return (await r.json()).id;
 };
-const escalar = (nome: string, data: string, guarnicaoId: string, funcaoId: string) =>
-  api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar[nome], data, turnoId: turnoA, guarnicaoId, funcaoId });
-const alocar = (nome: string, data: string, guarnicaoId: string | null, funcaoId: string | null) =>
-  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: pronto, turno_id: turnoA, data, guarnicao_id: guarnicaoId, funcao_id: funcaoId, origem: 'manual' });
+const escalar = (nome: string, data: string, modeloId: string, funcaoId: string) =>
+  api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar[nome], data, turnoId: turnoA, modeloId, funcaoId });
+const alocar = (nome: string, data: string, modeloId: string | null, funcaoId: string | null) =>
+  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: pronto, turno_id: turnoA, data, modelo_id: modeloId, funcao_id: funcaoId, origem: 'manual' });
 const erro = async (r: Response) => ((await r.json()) as { erro: string }).erro;
 
 beforeAll(async () => {
@@ -54,7 +54,7 @@ beforeAll(async () => {
   livre = await guarnicao('Livre', [{ funcaoId: motorista, minimo: 1, maximo: null, cnhExigida: 'D' }]);
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [pronto] })).status).toBe(200);
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, { itens: [expediente, oito, reserva, livre].map((guarnicaoId) => ({ guarnicaoId, ...FAIXA_A })) })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, { itens: [expediente, oito, reserva, livre].map((modeloId) => ({ modeloId, ...FAIXA_A })) })).status).toBe(200);
   const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
   const equipe = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
   let seq = 0;
@@ -105,8 +105,8 @@ describe('o contrato e o cadastro da composição', () => {
 describe('a pré-escala', () => {
   it('gera só as vagas do mínimo na função sem limite; as com máximo seguem até o máximo', () => {
     const vagas = vagasDoMes([
-      { guarnicaoId: 'g1', guarnicao: 'Expediente', prioridade: 1, composicao: [{ funcaoId: 'f1', funcao: 'Chefe', minimo: 1, maximo: 1 }, { funcaoId: 'f2', funcao: 'Auxiliar', minimo: 2, maximo: null }] },
-      { guarnicaoId: 'g2', guarnicao: 'Oito', prioridade: 2, composicao: [{ funcaoId: 'f3', funcao: 'Combatente', minimo: 1, maximo: 3 }] },
+      { modeloId: 'g1', guarnicao: 'Expediente', prioridade: 1, composicao: [{ funcaoId: 'f1', funcao: 'Chefe', minimo: 1, maximo: 1 }, { funcaoId: 'f2', funcao: 'Auxiliar', minimo: 2, maximo: null }] },
+      { modeloId: 'g2', guarnicao: 'Oito', prioridade: 2, composicao: [{ funcaoId: 'f3', funcao: 'Combatente', minimo: 1, maximo: 3 }] },
     ]);
     expect(vagas.map((v) => [v.funcao, v.vaga, v.obrigatoria])).toEqual([
       ['Chefe', 1, true], ['Auxiliar', 1, true], ['Auxiliar', 2, true], ['Combatente', 1, true], ['Combatente', 2, false], ['Combatente', 3, false],
@@ -148,12 +148,12 @@ describe('a função sem limite aceita o 9º militar; a de máximo 8 recusa', ()
     for (let i = 1; i <= 8; i++) await alocar(`CB${i}`, d, oito, combatente);
     const solto = await alocar('AUX10', d, null, null);
     const cheio = await alocar('CB9', d, null, null);
-    const mover = (alocacaoId: string, guarnicaoId: string, funcaoId: string) => api.pedir('escalante', 'POST', '/api/alocacoes/movimentos', { movimentos: [{ alocacaoId, de: null, para: { guarnicaoId, funcaoId } }] });
+    const mover = (alocacaoId: string, modeloId: string, funcaoId: string) => api.pedir('escalante', 'POST', '/api/alocacoes/movimentos', { movimentos: [{ alocacaoId, de: null, para: { modeloId, funcaoId } }] });
     expect((await mover(solto, expediente, auxiliar)).status).toBe(200);
     const r = await mover(cheio, oito, combatente);
     expect(r.status).toBe(409);
     expect(await erro(r)).toBe('A função Combatente já está completa nesta guarnição.');
-    expect((await api.banco.query<{ guarnicao_id: string | null }>('select guarnicao_id from alocacao where id = $1', [cheio])).rows[0]!.guarnicao_id).toBeNull();
+    expect((await api.banco.query<{ modelo_id: string | null }>('select modelo_id from alocacao where id = $1', [cheio])).rows[0]!.modelo_id).toBeNull();
   });
 
   it('a permuta: desfazer devolve o motorista à função sem limite mesmo com outro já nela', async () => {
@@ -179,7 +179,7 @@ describe('a leitura da Escala do mês com a função sem limite', () => {
     const e = (await r.json()) as EscalaDoMes;
     const cards = e.dias.flatMap((d) => d.faixas.flatMap((f) => f.guarnicoes));
     // o dia 10 tem o chefe e nove auxiliares no Expediente (a gravação, acima): o mínimo está cumprido, e o resto é o escalante quem acrescentou
-    const doDia = e.dias.find((d) => d.data === dia(10))!.faixas.flatMap((f) => f.guarnicoes).find((g) => g.guarnicaoId === expediente)!;
+    const doDia = e.dias.find((d) => d.data === dia(10))!.faixas.flatMap((f) => f.guarnicoes).find((g) => g.modeloId === expediente)!;
     const aux = doDia.funcoes.find((f) => f.funcao === 'Auxiliar')!;
     expect([aux.maximo, aux.ocupantes.length, doDia.completa, doDia.faltam]).toEqual([null, 9, true, []]);
     // a função sem limite preenche tudo o que tem: o resumo é a soma dos ocupantes, com ou sem teto

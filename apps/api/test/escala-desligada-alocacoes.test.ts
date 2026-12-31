@@ -49,19 +49,19 @@ beforeAll(async () => {
   ordCbmpe = await escala(api.ids.raiz, 'Ordinário CBMPE');
   ordSb = await escala(api.ids.secao, 'Ordinário 1ª SB');
   const guarnicao = async (nome: string) => {
-    const g = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.raiz, nome });
-    const versao = await inserir(api.banco, 'guarnicao_versao', { guarnicao_id: g, vigencia_desde: `${MES}-01`, ativa: true, prioridade: 1 });
-    await inserir(api.banco, 'composicao', { guarnicao_versao_id: versao, funcao_id: funcao, minimo: 1, maximo: 1 });
+    const g = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: api.ids.raiz, nome });
+    const versao = await inserir(api.banco, 'modelo_guarnicao_versao', { modelo_id: g, vigencia_desde: `${MES}-01`, ativa: true, prioridade: 1 });
+    await inserir(api.banco, 'composicao', { modelo_versao_id: versao, funcao_id: funcao, minimo: 1, maximo: 1 });
     return g;
   };
   comum = await guarnicao('Guarnição Comum T322');
   soCbmpe = await guarnicao('Guarnição Só CBMPE T322');
-  await gravarVinculos(api.banco, ordCbmpe, MES, [{ guarnicaoId: comum, inicio: '08:00', fim: '20:00' }, { guarnicaoId: soCbmpe, inicio: '08:00', fim: '20:00' }]);
-  await gravarVinculos(api.banco, ordSb, MES, [{ guarnicaoId: comum, inicio: '08:00', fim: '20:00' }]);
+  await gravarVinculos(api.banco, ordCbmpe, MES, [{ modeloId: comum, inicio: '08:00', fim: '20:00' }, { modeloId: soCbmpe, inicio: '08:00', fim: '20:00' }]);
+  await gravarVinculos(api.banco, ordSb, MES, [{ modeloId: comum, inicio: '08:00', fim: '20:00' }]);
   militarComum = await militar('311322-1', 'FICCOMUM');
   militarSoCbmpe = await militar('311322-2', 'FICSOCBMPE');
   militarLivre = await militar('311322-3', 'FICLIVRE');
-  const alocar = (militarId: string, guarnicaoId: string) => inserir(api.banco, 'alocacao', { militar_id: militarId, unidade_id: api.ids.secao, escala_id: ordCbmpe, servico_id: servico, turno_id: turno, data: DIA, guarnicao_id: guarnicaoId, funcao_id: funcao, origem: 'manual' });
+  const alocar = (militarId: string, modeloId: string) => inserir(api.banco, 'alocacao', { militar_id: militarId, unidade_id: api.ids.secao, escala_id: ordCbmpe, servico_id: servico, turno_id: turno, data: DIA, modelo_id: modeloId, funcao_id: funcao, origem: 'manual' });
   alocacaoComum = await alocar(militarComum, comum);
   alocacaoSoCbmpe = await alocar(militarSoCbmpe, soCbmpe);
 }, 120_000);
@@ -80,8 +80,8 @@ const painel = async (militarId: string) => (await (await api.pedir('admin', 'GE
 describe('6.322: o que já foi alocado na escala desligada continua aparecendo até ser removido', () => {
   it('antes de desligar: as duas alocações estão na Grade e no Efetivo do dia, e a Grade oferece a escala do CBMPE', async () => {
     expect((await daGrade(militarComum)).map((b) => b.alocacaoId)).toEqual([alocacaoComum]);
-    expect(ocupantes((await efetivo()).find((g) => g.guarnicaoId === comum))).toEqual(['FICCOMUM']);
-    expect(ocupantes((await efetivo()).find((g) => g.guarnicaoId === soCbmpe))).toEqual(['FICSOCBMPE']);
+    expect(ocupantes((await efetivo()).find((g) => g.modeloId === comum))).toEqual(['FICCOMUM']);
+    expect(ocupantes((await efetivo()).find((g) => g.modeloId === soCbmpe))).toEqual(['FICSOCBMPE']);
     expect((await painel(militarLivre)).opcoes.map((o) => o.escalaId)).toEqual(expect.arrayContaining([ordCbmpe, ordSb]));
   });
 
@@ -95,8 +95,8 @@ describe('6.322: o que já foi alocado na escala desligada continua aparecendo a
 
   it('a alocação continua no Efetivo do dia: com a guarnição também na escala da 1ª SB e com a guarnição que só existe na escala desligada', async () => {
     const guarnicoes = await efetivo();
-    expect(ocupantes(guarnicoes.find((g) => g.guarnicaoId === comum))).toEqual(['FICCOMUM']);
-    const soDaDesligada = guarnicoes.find((g) => g.guarnicaoId === soCbmpe);
+    expect(ocupantes(guarnicoes.find((g) => g.modeloId === comum))).toEqual(['FICCOMUM']);
+    const soDaDesligada = guarnicoes.find((g) => g.modeloId === soCbmpe);
     expect(soDaDesligada).toBeDefined();
     expect(ocupantes(soDaDesligada)).toEqual(['FICSOCBMPE']);
     expect(soDaDesligada!.alocados).toBe(1);
@@ -111,11 +111,11 @@ describe('6.322: o que já foi alocado na escala desligada continua aparecendo a
   it('remover a alocação pela Grade a tira de tudo: a linha do militar e o Efetivo do dia', async () => {
     expect((await api.pedir('admin', 'DELETE', `/api/alocacoes/${alocacaoSoCbmpe}`)).status).toBe(200);
     expect(await daGrade(militarSoCbmpe)).toEqual([]);
-    expect(ocupantes((await efetivo()).find((g) => g.guarnicaoId === soCbmpe))).toEqual([]);
+    expect(ocupantes((await efetivo()).find((g) => g.modeloId === soCbmpe))).toEqual([]);
     // a outra continua até ser removida também
     expect((await daGrade(militarComum)).map((b) => b.alocacaoId)).toEqual([alocacaoComum]);
     expect((await api.pedir('admin', 'DELETE', `/api/alocacoes/${alocacaoComum}`)).status).toBe(200);
     expect(await daGrade(militarComum)).toEqual([]);
-    expect(ocupantes((await efetivo()).find((g) => g.guarnicaoId === comum))).toEqual([]);
+    expect(ocupantes((await efetivo()).find((g) => g.modeloId === comum))).toEqual([]);
   });
 });

@@ -55,7 +55,7 @@ type Onde = { escala?: string | null; servico: string; turno: string; guarnicao?
 const alocar = (nome: string, data: string, o: Onde) =>
   inserir(api.banco, 'alocacao', {
     militar_id: militar[nome], escala_id: o.escala === undefined ? ordinario : o.escala, ...(o.escala === null ? { unidade_id: secao() } : {}), servico_id: servico[o.servico]!.id, turno_id: servico[o.servico]!.turno[o.turno]!, data, origem: 'manual',
-    guarnicao_id: o.guarnicao === undefined ? abt : o.guarnicao, funcao_id: o.funcao === undefined ? chefe : o.funcao,
+    modelo_id: o.guarnicao === undefined ? abt : o.guarnicao, funcao_id: o.funcao === undefined ? chefe : o.funcao,
   });
 const verDe = (quem: Pessoa, d: string, unidade = secao()) => quem.pedir('GET', `/api/visualizacao/unidades/${unidade}/efetivo/${d}`);
 const efetivoDe = async (quem: Pessoa, d: string): Promise<EfetivoDaCorporacao> => (await verDe(quem, d)).json();
@@ -123,7 +123,7 @@ describe('o dia de serviço da unidade: turnos, guarnições e funções', () =>
     expect(e).toMatchObject({ dia: dia(10), unidadeId: secao(), unidadeSigla: '1ª SB' });
     expect(e.turnos.map((t) => [t.letra, t.inicio, t.fim, t.fimNoDiaSeguinte])).toEqual([['A', '08:00', '20:00', false], ['B', '20:00', '08:00', true]]);
     const a = cartaoDe(turnoDe(e, 'A'), 'ABT')!;
-    expect(a).toMatchObject({ guarnicaoId: abt, nome: 'ABT', descricao: 'Auto bomba tanque', viatura: 'ABT 01', ativada: true, escala: { nome: 'Ordinário', estado: 'publicada' } });
+    expect(a).toMatchObject({ modeloId: abt, nome: 'ABT', descricao: 'Auto bomba tanque', viatura: 'ABT 01', ativada: true, escala: { nome: 'Ordinário', estado: 'publicada' } });
     expect(a.linhas).toEqual([
       { funcao: 'Chefe', vaga: false, posto: 'SD', nomeGuerra: 'BARRETO', matricula: expect.stringMatching(/^100\d{3}-\d$/), servico: { nome: 'Pronto', cor: '#2F8F5B' } },
       { funcao: 'Motorista', vaga: false, posto: 'SD', nomeGuerra: 'ALMEIDA', matricula: expect.stringMatching(/^100\d{3}-\d$/), servico: { nome: 'Pronto', cor: '#2F8F5B' } },
@@ -147,7 +147,7 @@ describe('o dia de serviço da unidade: turnos, guarnições e funções', () =>
   it('quem ocupa por acúmulo aparece também na função acumulada', async () => {
     await alocar('MORAES', dia(18), { servico: 'Pronto', turno: 'A', funcao: chefe });
     const motora = await alocar('QUEIROZ', dia(18), { servico: 'Pronto', turno: 'A', funcao: motorista });
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: motora, guarnicao_id: abt, funcao_id: chefe });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: motora, modelo_id: abt, funcao_id: chefe });
     const a = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(18)), 'A'), 'ABT')!;
     expect(a.ativada).toBe(true);
     expect(a.linhas.map((l) => (l.vaga ? [l.funcao, 'vaga'] : [l.funcao, l.nomeGuerra]))).toEqual([['Chefe', 'MORAES'], ['Chefe', 'QUEIROZ'], ['Motorista', 'QUEIROZ']]);
@@ -400,7 +400,7 @@ describe('o efetivo do dia para o documento (6.161.3)', () => {
   // 6.161.4 (Review Focus 4 da 6.161.3): quem entrou por permuta e acumula outra função leva o `saiu` nas duas linhas
   it('quem entrou por permuta e acumula outra função leva quem saiu também na função acumulada', async () => {
     const entrou = await alocar('BARRETO', dia(27), { servico: 'Pronto', turno: 'A', funcao: chefe });
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: entrou, guarnicao_id: abt, funcao_id: motorista });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: entrou, modelo_id: abt, funcao_id: motorista });
     const devolvida = await alocar('VIEIRA', dia(28), { servico: 'Pronto', turno: 'A', funcao: chefe });
     await api.banco.transacao(async (tx) => {
       const p = await inserir(tx, 'permuta', { mes: `${mes}-01`, unidade_id: secao(), numero: 62, ano: Number(mes.slice(0, 4)), motivo: 'teste', situacao: 'autorizada', registrada_como: 'gestor' });
@@ -434,7 +434,7 @@ describe('a marca do motorista nas linhas (6.266)', () => {
     await api.banco.query("update militar set motorista = true, cnh = array['D'] where id = $1", [militar.BARRETO]);
     await api.banco.query("update militar set motorista = false, cnh = array['E'] where id = $1", [militar.ALMEIDA]);
     const principal = await alocar('BARRETO', dia(5), { servico: 'Pronto', turno: 'A', funcao: motorista });
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: principal, guarnicao_id: abt, funcao_id: chefe });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: principal, modelo_id: abt, funcao_id: chefe });
     await alocar('ALMEIDA', dia(5), { servico: 'Pronto', turno: 'A', funcao: socorrista, guarnicao: aph });
     const e = await efetivoDe(daUnidade, dia(5));
     const abtDoDia = cartaoDe(turnoDe(e, 'A'), 'ABT')!;

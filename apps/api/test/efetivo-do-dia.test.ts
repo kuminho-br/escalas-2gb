@@ -65,7 +65,7 @@ const servicoComTurnos = async (nome: string, tipo: string, cor: string, turnos:
   return { id, ...ids };
 };
 const alocar = (militar: string, escala: string, servico: string, turno: string, data: string, guarnicao: string | null, funcao: string | null) =>
-  inserir(api.banco, 'alocacao', { militar_id: militares[militar], escala_id: escala, servico_id: servico, turno_id: turno, data, guarnicao_id: guarnicao, funcao_id: funcao, origem: 'manual' });
+  inserir(api.banco, 'alocacao', { militar_id: militares[militar], escala_id: escala, servico_id: servico, turno_id: turno, data, modelo_id: guarnicao, funcao_id: funcao, origem: 'manual' });
 const criarModelo = async (nome: string, composicao: { funcaoId: string; minimo: number; maximo: number | null }[]): Promise<string> => {
   const r = await api.pedir('escalante', 'POST', `${secao()}/guarnicoes`, {
     nome, vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: composicao.map((f) => ({ ...f, cnhExigida: null })) },
@@ -73,7 +73,7 @@ const criarModelo = async (nome: string, composicao: { funcaoId: string; minimo:
   expect(r.status).toBe(201);
   return (await r.json()).id;
 };
-const criarEscala = async (nome: string, servicoIds: string[], vinculos: { guarnicaoId: string; inicio: string; fim: string }[]): Promise<string> => {
+const criarEscala = async (nome: string, servicoIds: string[], vinculos: { modeloId: string; inicio: string; fim: string }[]): Promise<string> => {
   const id = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${id}/servicos`, { servicoIds })).status).toBe(200);
   const v = await api.pedir('escalante', 'PUT', `/api/escalas/${id}/vinculos/${atual}`, { itens: vinculos });
@@ -98,7 +98,7 @@ beforeAll(async () => {
   praia = await criarModelo('Praia', [{ funcaoId: auxiliar, ...um }]);
   mergulho = await criarModelo('Mergulho', [{ funcaoId: motorista, ...um }]);
   antigo = await criarModelo('Antigo', [{ funcaoId: motorista, ...um }]);
-  const nas = (guarnicaoId: string, ...faixas: { inicio: string; fim: string }[]) => faixas.map((f) => ({ guarnicaoId, ...f }));
+  const nas = (modeloId: string, ...faixas: { inicio: string; fim: string }[]) => faixas.map((f) => ({ modeloId, ...f }));
   ordinario = await criarEscala('Ordinário', [pronto.id, saldo.id, jes.id], [
     ...nas(salvamento, FAIXA_A, FAIXA_B), ...nas(resgate, FAIXA_A, FAIXA_B), ...nas(aco, FAIXA_A), ...nas(abt, FAIXA_A), ...nas(antigo, FAIXA_A),
   ]);
@@ -191,7 +191,7 @@ describe('acúmulo (decisão do design)', () => {
   beforeAll(async () => {
     await definirMeta(d, [aco]);
     alocacaoId = await alocar('MOT-A', ordinario, pronto.id, pronto.a, d, abt, motorista);
-    acumuloId = await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alocacaoId, guarnicao_id: aco, funcao_id: auxiliar });
+    acumuloId = await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alocacaoId, modelo_id: aco, funcao_id: auxiliar });
   });
 
   it('o militar do Pronto que acumula a função de auxiliar cobre o horário do turno dele', async () => {
@@ -265,7 +265,7 @@ describe('Bioma: três vínculos de 8h (Review Focus 1 e 2 da 4.2)', () => {
     bioma = { id, a: turnos.a!, b: turnos.b, c: turnos.c };
     biomaMod = await criarModelo('Bioma modelo', [{ funcaoId: auxiliar, minimo: 1, maximo: 1 }]);
     escalaBioma = await criarEscala('Bioma 3 turnos', [id], [
-      { guarnicaoId: biomaMod, inicio: '00:00', fim: '08:00' }, { guarnicaoId: biomaMod, inicio: '08:00', fim: '16:00' }, { guarnicaoId: biomaMod, inicio: '16:00', fim: '00:00' },
+      { modeloId: biomaMod, inicio: '00:00', fim: '08:00' }, { modeloId: biomaMod, inicio: '08:00', fim: '16:00' }, { modeloId: biomaMod, inicio: '16:00', fim: '00:00' },
     ]);
     await definirMeta(d, [biomaMod]);
   });
@@ -280,7 +280,7 @@ describe('Bioma: três vínculos de 8h (Review Focus 1 e 2 da 4.2)', () => {
   it('escalar alguém no 08h–16h deixa duas vagas na mesma linha, cada uma só com os vínculos que a tocam', async () => {
     const d2 = dia(601);
     await definirMeta(d2, [biomaMod]);
-    await inserir(api.banco, 'alocacao', { militar_id: militares['MOT-A'], escala_id: escalaBioma, servico_id: bioma.id, turno_id: bioma.b, data: d2, guarnicao_id: biomaMod, funcao_id: auxiliar, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: militares['MOT-A'], escala_id: escalaBioma, servico_id: bioma.id, turno_id: bioma.b, data: d2, modelo_id: biomaMod, funcao_id: auxiliar, origem: 'manual' });
     const g = card(await ler(d2), 'Bioma modelo');
     expect(g.funcoes[0]!.linhas).toHaveLength(1);
     expect(vagas(g)).toEqual([
@@ -316,7 +316,7 @@ describe('vínculo cuja faixa não é mais turno da escala (Review Focus 2)', ()
   beforeAll(async () => {
     fantasma = await criarModelo('Fantasma', [{ funcaoId: motorista, minimo: 1, maximo: 1 }]);
     const bioma = await servicoComTurnos('Bioma', 'diaria', '#5B8C3A', [['A', '08:00', '16:00']]);
-    await criarEscala('Bioma', [bioma.id], [{ guarnicaoId: fantasma, inicio: '08:00', fim: '16:00' }]);
+    await criarEscala('Bioma', [bioma.id], [{ modeloId: fantasma, inicio: '08:00', fim: '16:00' }]);
     // o turno foi editado depois do vínculo: a faixa 08–16 já não existe na escala
     await api.banco.query(`update turno set inicio = '00:00', fim = '08:00' where servico_id = $1`, [bioma.id]);
     await definirMeta(d, [fantasma]);
@@ -337,9 +337,9 @@ describe('desativadas hoje (Review Focus 3 da 4.1)', () => {
 
   it('um dia que segue o padrão não tem desativadas; depois de desativar, a guarnição aparece nelas e o dia seguinte continua no padrão', async () => {
     expect((await ler(d)).desativadas).toEqual([]);
-    expect((await api.pedir('escalante', 'POST', `${secao()}/meta-do-dia/${d}/desativar`, { guarnicaoId: aco })).status).toBe(200);
+    expect((await api.pedir('escalante', 'POST', `${secao()}/meta-do-dia/${d}/desativar`, { modeloId: aco })).status).toBe(200);
     const e = await ler(d);
-    expect(e.desativadas).toEqual([{ guarnicaoId: aco, nome: 'ACO', viatura: null }]);
+    expect(e.desativadas).toEqual([{ modeloId: aco, nome: 'ACO', viatura: null }]);
     expect(e.guarnicoes.map((g) => g.nome)).toEqual(['Resgate']);
     expect((await ler(dia(502))).desativadas).toEqual([]);
   });
@@ -566,14 +566,14 @@ describe('a vaga opcional e a linha da função sem limite (6.134)', () => {
   /** As opcionais: [função, início, fim, tipo, opções]. */
   const opcionaisDe = (g: GuarnicaoNoEfetivo) =>
     g.funcoes.flatMap((f) => f.linhas.flatMap((l) => l.filter((t) => t.opcional).map((t) => [f.funcao, t.inicio, t.fim, t.opcional, t.opcoes.map((o) => `${o.escala} ${o.inicio}–${o.fim}`)])));
-  const mover = (alocacaoId: string, guarnicaoId: string, funcaoId: string) => api.pedir('escalante', 'POST', '/api/alocacoes/movimentos', { movimentos: [{ alocacaoId, de: null, para: { guarnicaoId, funcaoId } }] });
+  const mover = (alocacaoId: string, modeloId: string, funcaoId: string) => api.pedir('escalante', 'POST', '/api/alocacoes/movimentos', { movimentos: [{ alocacaoId, de: null, para: { modeloId, funcaoId } }] });
   let escalaDe: string;
 
   beforeAll(async () => {
     opcionais = (await servicoComTurnos('Opcionais', 'ordinario', '#556677', [['A', '08:00', '20:00']])) as typeof opcionais;
     quatro = await criarModelo('Quatro', [{ funcaoId: auxiliar, minimo: 2, maximo: 4 }]);
     aberta = await criarModelo('Aberta', [{ funcaoId: motorista, minimo: 1, maximo: 1 }, { funcaoId: auxiliar, minimo: 1, maximo: null }]);
-    escalaDe = await criarEscala('Opcionais', [opcionais.id], [{ guarnicaoId: quatro, inicio: '08:00', fim: '20:00' }, { guarnicaoId: aberta, inicio: '08:00', fim: '20:00' }]);
+    escalaDe = await criarEscala('Opcionais', [opcionais.id], [{ modeloId: quatro, inicio: '08:00', fim: '20:00' }, { modeloId: aberta, inicio: '08:00', fim: '20:00' }]);
     await definirMeta(hoje, [quatro, aberta]);
   });
 
@@ -623,7 +623,7 @@ describe('a vaga opcional e a linha da função sem limite (6.134)', () => {
     const turnos = (await servicoComTurnos('Buracos', 'ordinario', '#667788', [['A', '08:00', '12:00'], ['B', '14:00', '18:00'], ['C', '08:00', '20:00']])) as { id: string; a: string; b: string };
     // o turno C (o dia todo) dá a faixa 08–20 em que a guarnição vale; os dois militares estão nos turnos curtos, em horários separados
     const uma = await criarModelo('Uma', [{ funcaoId: auxiliar, minimo: 0, maximo: 1 }]);
-    const escala = await criarEscala('Buracos', [turnos.id], [{ guarnicaoId: uma, inicio: '08:00', fim: '20:00' }]);
+    const escala = await criarEscala('Buracos', [turnos.id], [{ modeloId: uma, inicio: '08:00', fim: '20:00' }]);
     await definirMeta(d, [uma]);
     await alocar('MOT-A', escala, turnos.id, turnos.a, d, uma, auxiliar);
     await alocar('MOT-B', escala, turnos.id, turnos.b, d, uma, auxiliar);
@@ -646,7 +646,7 @@ describe('a vaga opcional e a linha da função sem limite (6.134)', () => {
     // o alvo é a opcional (a opção diz a escala e a faixa): o mesmo movimento do dar função
     const r = await mover(solto, quatro, auxiliar);
     expect(r.status, await r.clone().text()).toBe(200);
-    expect((await api.banco.query<{ guarnicao_id: string; funcao_id: string }>('select guarnicao_id, funcao_id from alocacao where id = $1', [solto])).rows[0]).toEqual({ guarnicao_id: quatro, funcao_id: auxiliar });
+    expect((await api.banco.query<{ modelo_id: string; funcao_id: string }>('select modelo_id, funcao_id from alocacao where id = $1', [solto])).rows[0]).toEqual({ modelo_id: quatro, funcao_id: auxiliar });
     const depois = card(await ler(d), 'Quatro');
     expect([depois.ativada, depois.faltas]).toEqual([true, []]);
     expect(opcionaisDe(depois)).toHaveLength(1);
@@ -667,7 +667,7 @@ describe('a madrugada: o que vem de ontem não gera vaga nem sem função de hoj
   beforeAll(async () => {
     madrugada = (await servicoComTurnos('Madrugada', 'ordinario', '#555566', [['A', '00:00', '08:00']])) as typeof madrugada;
     doZero = await criarModelo('Do Zero', [{ funcaoId: auxiliar, minimo: 1, maximo: 1 }]);
-    await criarEscala('Madrugada', [madrugada.id], [{ guarnicaoId: doZero, inicio: '00:00', fim: '08:00' }]);
+    await criarEscala('Madrugada', [madrugada.id], [{ modeloId: doZero, inicio: '00:00', fim: '08:00' }]);
   });
 
   // Review Focus 1: o turno das 20h às 08h ficou com a vaga vazia ontem; hoje a guarnição está cheia, e nada das 00h às 08h aparece como vaga ou falta
@@ -870,7 +870,7 @@ describe('no mesmo horário, o mais antigo na linha de cima (6.180)', () => {
     await alocar('MODERNO', ordinario, pronto.id, pronto.a, d, resgate, auxiliar);
     // o CHEFE é Motorista do Resgate e acumula uma vaga de Auxiliar; foi lançado depois
     const doChefe = await alocar('CHEFE', ordinario, pronto.id, pronto.a, d, resgate, motorista);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doChefe, guarnicao_id: resgate, funcao_id: auxiliar });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doChefe, modelo_id: resgate, funcao_id: auxiliar });
     const g = card(await ler(d), 'Resgate');
     expect(auxiliares(g)).toEqual([['CHEFE', 480, true], ['MODERNO', 480, false]]);
   });
@@ -880,7 +880,7 @@ describe('no mesmo horário, o mais antigo na linha de cima (6.180)', () => {
     await definirMeta(d, [resgate]);
     // o MODERNO (antiguidade 30) é Motorista do Resgate e acumula uma vaga de Auxiliar, onde o ANTIGO (10) e o SEM (sem número) são da vaga; o acúmulo foi lançado antes dos dois
     const doModerno = await alocar('MODERNO', ordinario, pronto.id, pronto.a, d, resgate, motorista);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doModerno, guarnicao_id: resgate, funcao_id: auxiliar });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doModerno, modelo_id: resgate, funcao_id: auxiliar });
     await alocar('SEM', ordinario, pronto.id, pronto.a, d, resgate, auxiliar);
     await alocar('ANTIGO', ordinario, pronto.id, pronto.a, d, resgate, auxiliar);
     const g = card(await ler(d), 'Resgate');
@@ -900,7 +900,7 @@ describe('o dia seguinte na ponta das 24h às 08h (6.280)', () => {
   let escala08: string;
   const mil: Record<string, string> = {};
   const amanha = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-  const lugar = (nome: string, d: string, turno: string, guarnicao: string) => inserir(api.banco, 'alocacao', { militar_id: mil[nome], escala_id: escala24, servico_id: plantao.id, turno_id: turno, data: d, guarnicao_id: guarnicao, funcao_id: motorista, origem: 'manual' });
+  const lugar = (nome: string, d: string, turno: string, guarnicao: string) => inserir(api.banco, 'alocacao', { militar_id: mil[nome], escala_id: escala24, servico_id: plantao.id, turno_id: turno, data: d, modelo_id: guarnicao, funcao_id: motorista, origem: 'manual' });
 
   beforeAll(async () => {
     plantao = (await servicoComTurnos('Plantão de 24h', 'ordinario', '#456789', [['A', '00:00', '00:00']])) as typeof plantao;
@@ -908,8 +908,8 @@ describe('o dia seguinte na ponta das 24h às 08h (6.280)', () => {
     longo = (await servicoComTurnos('Plantão das 08h', 'ordinario', '#456781', [['A', '08:00', '08:00']])) as typeof longo;
     florestal = await criarModelo('Florestal', [{ funcaoId: motorista, minimo: 1, maximo: 1 }]);
     incendio = await criarModelo('Incêndio', [{ funcaoId: motorista, minimo: 1, maximo: 1 }]);
-    escala24 = await criarEscala('Escala de 24h', [plantao.id, manha.id], [{ guarnicaoId: florestal, inicio: '00:00', fim: '00:00' }]);
-    escala08 = await criarEscala('Escala das 08h', [longo.id], [{ guarnicaoId: incendio, inicio: '08:00', fim: '08:00' }]);
+    escala24 = await criarEscala('Escala de 24h', [plantao.id, manha.id], [{ modeloId: florestal, inicio: '00:00', fim: '00:00' }]);
+    escala08 = await criarEscala('Escala das 08h', [longo.id], [{ modeloId: incendio, inicio: '08:00', fim: '08:00' }]);
     const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD-E'")).rows[0]!.id;
     for (const [i, nome] of ['CARDOSO', 'SOUZA', 'PRADO'].entries()) mil[nome] = await inserir(api.banco, 'militar', { matricula: `10091${i}-${i}`, posto_grad_id: posto, nome_guerra: nome });
     for (const nome of Object.keys(mil)) militares[nome] = mil[nome]!;
@@ -929,15 +929,15 @@ describe('o dia seguinte na ponta das 24h às 08h (6.280)', () => {
   it('o turno do dia seguinte que começa às 08h não entra', async () => {
     const [d, d1] = [dia(902), dia(903)];
     await definirMeta(d, [incendio]);
-    await inserir(api.banco, 'alocacao', { militar_id: mil.CARDOSO, escala_id: escala08, servico_id: longo.id, turno_id: longo.a, data: d1, guarnicao_id: incendio, funcao_id: motorista, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: mil.CARDOSO, escala_id: escala08, servico_id: longo.id, turno_id: longo.a, data: d1, modelo_id: incendio, funcao_id: motorista, origem: 'manual' });
     expect(resumo(card(await ler(d), 'Incêndio'))).toEqual([]);
   });
 
   it('só a guarnição cujo serviço termina às 24h ganha a ponta: a de 08h às 08h, e a de 08h às 20h, não', async () => {
     const [d, d1] = [dia(912), dia(913)];
     await definirMeta(d, [incendio]);
-    await inserir(api.banco, 'alocacao', { militar_id: mil.PRADO, escala_id: escala24, servico_id: manha.id, turno_id: manha.a, data: d1, guarnicao_id: incendio, funcao_id: motorista, origem: 'manual' });
-    await inserir(api.banco, 'alocacao', { militar_id: mil.SOUZA, escala_id: escala08, servico_id: longo.id, turno_id: longo.a, data: d, guarnicao_id: incendio, funcao_id: motorista, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: mil.PRADO, escala_id: escala24, servico_id: manha.id, turno_id: manha.a, data: d1, modelo_id: incendio, funcao_id: motorista, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: mil.SOUZA, escala_id: escala08, servico_id: longo.id, turno_id: longo.a, data: d, modelo_id: incendio, funcao_id: motorista, origem: 'manual' });
     // o serviço de hoje vai até as 08h de amanhã: o turno das 04h de amanhã não é ponta nenhuma, e sim o serviço de amanhã
     expect(resumo(card(await ler(d), 'Incêndio'))).toEqual([['Motorista', 'SOUZA', 480, 1920, 'Plantão das 08h', false]]);
   });
@@ -945,7 +945,7 @@ describe('o dia seguinte na ponta das 24h às 08h (6.280)', () => {
   it('o turno do dia seguinte das 04h às 12h é cortado às 08h', async () => {
     const [d, d1] = [dia(904), dia(905)];
     await definirMeta(d, [florestal]);
-    await inserir(api.banco, 'alocacao', { militar_id: mil.PRADO, escala_id: escala24, servico_id: manha.id, turno_id: manha.a, data: d1, guarnicao_id: florestal, funcao_id: motorista, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: mil.PRADO, escala_id: escala24, servico_id: manha.id, turno_id: manha.a, data: d1, modelo_id: florestal, funcao_id: motorista, origem: 'manual' });
     const g = card(await ler(d), 'Florestal');
     expect(resumo(g)).toEqual([['Motorista', 'PRADO', 1680, 1920, 'Plantão cedo', false]]);
     expect(g.funcoes[0]!.linhas.flat().find((t) => t.ocupante)!.ocupante!.alocacoes[0]).toMatchObject({ inicio: '04:00', fim: '08:00', vaiParaODia: d1 });

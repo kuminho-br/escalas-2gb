@@ -47,7 +47,7 @@ async function tirou(nome: string, s: { id: string; turno: string }, dias: numbe
     await inserir(api.banco, 'alocacao', { militar_id: militar[nome], ...(fora ? { escala_id: null, unidade_id: outraSecao } : { escala_id: escala }), servico_id: s.id, turno_id: s.turno, data: dia(d), origem: 'manual' });
   }
 }
-const vaga = (faixa: { inicio: string; fim: string }, data = D) => ({ escalaId: escala, unidadeId: api.ids.secao, data, ...faixa, guarnicaoId: abt, funcaoId: combatente });
+const vaga = (faixa: { inicio: string; fim: string }, data = D) => ({ escalaId: escala, unidadeId: api.ids.secao, data, ...faixa, modeloId: abt, funcaoId: combatente });
 const extras = (c: Candidatos) => Object.fromEntries(c.aptos.map((a) => [a.nomeGuerra, a.extrasDoMes]));
 const servicosDe = (c: Candidatos, nome: string) => c.aptos.find((a) => a.nomeGuerra === nome)!.servicos.map((x) => [x.nome, (x as { tipoExtra?: string }).tipoExtra]);
 const nomes = (c: Candidatos) => c.aptos.map((a) => a.nomeGuerra);
@@ -72,7 +72,7 @@ beforeAll(async () => {
   abt = (await g.json()).id;
   escala = (await (await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/escalas`, { nome: 'Escala' })).json()).id;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.Pronto!.id, servico.JES!.id, servico.Bioma!.id] })).status).toBe(200);
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${MES}`, { itens: [{ guarnicaoId: abt, ...FAIXA.JES }] })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${MES}`, { itens: [{ modeloId: abt, ...FAIXA.JES }] })).status).toBe(200);
   posto = await inserir(api.banco, 'posto_grad', { sigla: 'SD-X', nome: 'Soldado X', ordem: 930 });
   // a antiguidade é a ordem de hoje no empate: COSTA é mais antigo que LIMA, que é mais antigo que SOUZA
   for (const [i, n] of ['COSTA', 'LIMA', 'SOUZA', 'MOURA', 'CHOQ0', 'CHOQ2', 'ACUM0', 'ACUM2', 'NOTURNO'].entries()) await criarMilitar(n, i + 1);
@@ -92,7 +92,7 @@ beforeAll(async () => {
   await tirou('CHOQ2', servico.JES!, [15, 16]);
   // acumulando: já está numa vaga da faixa (no Motorista da ABT); o ACUM2 tirou mais 2 PJES, o ACUM0 só esse
   for (const n of ['ACUM0', 'ACUM2']) {
-    await inserir(api.banco, 'alocacao', { militar_id: militar[n], escala_id: escala, servico_id: servico.JES!.id, turno_id: servico.JES!.turno, data: D, guarnicao_id: abt, funcao_id: motorista, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: militar[n], escala_id: escala, servico_id: servico.JES!.id, turno_id: servico.JES!.turno, data: D, modelo_id: abt, funcao_id: motorista, origem: 'manual' });
   }
   await tirou('ACUM2', servico.JES!, [17, 18]);
 }, 120_000);
@@ -214,7 +214,7 @@ describe('o Trocar militar com a barra de PJES e diárias (6.295)', () => {
   const alocacoes: Record<string, string> = {};
   beforeAll(async () => {
     await criarMilitar('TROCADO', 40);
-    const alocar = (nome: string, s: { id: string; turno: string }) => inserir(api.banco, 'alocacao', { militar_id: militar.TROCADO, escala_id: escala, servico_id: s.id, turno_id: s.turno, data: D, guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
+    const alocar = (nome: string, s: { id: string; turno: string }) => inserir(api.banco, 'alocacao', { militar_id: militar.TROCADO, escala_id: escala, servico_id: s.id, turno_id: s.turno, data: D, modelo_id: abt, funcao_id: combatente, origem: 'manual' });
     alocacoes.JES = await alocar('JES', servico.JES!);
     alocacoes.Bioma = await alocar('Bioma', servico.Bioma!);
     alocacoes.Pronto = await alocar('Pronto', servico.Pronto!);

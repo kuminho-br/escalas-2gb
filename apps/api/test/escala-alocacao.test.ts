@@ -23,7 +23,7 @@ const FAIXA_A = { inicio: '08:00', fim: '20:00' };
 const FAIXA_B = { inicio: '20:00', fim: '08:00' };
 const secao = () => `/api/unidades/${api.ids.secao}`;
 const escalar = (nome: string, data: string, extra: Record<string, unknown> = {}, quem: 'escalante' | 'semPapel' = 'escalante') =>
-  api.pedir(quem, 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[nome], data, turnoId: turnoA, guarnicaoId: abt, funcaoId: combatente, ...extra });
+  api.pedir(quem, 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[nome], data, turnoId: turnoA, modeloId: abt, funcaoId: combatente, ...extra });
 const ocupantes = (e: EscalaDoMes, d: number, funcao: string, faixa = FAIXA_A) =>
   e.dias[d - 1]!.faixas.find((f) => f.inicio === faixa.inicio)!.guarnicoes.find((g) => g.nome === 'ABT')!.funcoes.find((f) => f.funcao === funcao)!.ocupantes.map((o) => o.nomeGuerra);
 const faixaA = (e: EscalaDoMes, d: number) => e.dias[d - 1]!.faixas.find((f) => f.inicio === FAIXA_A.inicio)!;
@@ -63,7 +63,7 @@ beforeAll(async () => {
   // 6.72.1: escalar PJES ou diária confere a cota (sem cota vale cota zero)
   await inserir(api.banco, 'cota', { mes: `${atual}-01`, unidade_id: api.ids.secao, servico_id: jes, quantidade: 100, prioridade: 1 });
   // a ABT está nas duas faixas; a Outra só na do dia
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${atual}`, { itens: [{ guarnicaoId: abt, ...FAIXA_A }, { guarnicaoId: abt, ...FAIXA_B }, { guarnicaoId: outra, ...FAIXA_A }] })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${atual}`, { itens: [{ modeloId: abt, ...FAIXA_A }, { modeloId: abt, ...FAIXA_B }, { modeloId: outra, ...FAIXA_A }] })).status).toBe(200);
   for (const nome of ['UM', 'DOIS', 'TRES', 'QUATRO', 'REMOVIDO', 'VOLTA']) await criarMilitar(nome);
   await criarMilitar('CNHB', ['B']);
   await criarMilitar('CNHD', ['D']);
@@ -146,15 +146,15 @@ describe('escalar', () => {
   });
 
   it('vaga que não existe nesta escala é 409 com o motivo; guarnição sem função é 400', async () => {
-    const outraFaixa = await escalar('TRES', dia(14), { turnoId: turnoB, guarnicaoId: outra });
+    const outraFaixa = await escalar('TRES', dia(14), { turnoId: turnoB, modeloId: outra });
     expect(outraFaixa.status).toBe(409);
     expect((await outraFaixa.json()).erro).toBe('Esta guarnição não está nesta faixa neste mês.');
-    const fora = await escalar('TRES', dia(14), { funcaoId: motorista, guarnicaoId: outra });
+    const fora = await escalar('TRES', dia(14), { funcaoId: motorista, modeloId: outra });
     expect(fora.status).toBe(409);
     expect((await fora.json()).erro).toBe('Esta função não está na composição da guarnição.');
     const meia = await escalar('TRES', dia(14), { funcaoId: null });
     expect(meia.status).toBe(400);
-    const semPosto = await escalar('TRES', dia(14), { guarnicaoId: null, funcaoId: null });
+    const semPosto = await escalar('TRES', dia(14), { modeloId: null, funcaoId: null });
     expect(semPosto.status).toBe(201);
     expect(faixaA((await semPosto.json()) as EscalaDoMes, 14).semPosto.map((o) => o.nomeGuerra)).toEqual(['TRES']);
   });
@@ -212,8 +212,8 @@ describe('remover com "Desfazer" (6.21, P1)', () => {
     const devolvida: EscalaDoMes = await r.json();
     expect(ocupantes(devolvida, 25, 'Combatente')).toEqual(['DOIS']);
     expect(faixaA(devolvida, 25).removidos).toEqual([]);
-    const linhas = (await api.banco.query<{ guarnicao_id: string; funcao_id: string; turno_id: string }>('select guarnicao_id, funcao_id, turno_id from alocacao where militar_id = $1 and data = $2::date', [militar.DOIS, dia(25)])).rows;
-    expect(linhas).toEqual([{ guarnicao_id: abt, funcao_id: combatente, turno_id: turnoA }]);
+    const linhas = (await api.banco.query<{ modelo_id: string; funcao_id: string; turno_id: string }>('select modelo_id, funcao_id, turno_id from alocacao where militar_id = $1 and data = $2::date', [militar.DOIS, dia(25)])).rows;
+    expect(linhas).toEqual([{ modelo_id: abt, funcao_id: combatente, turno_id: turnoA }]);
     expect((await api.banco.query('select 1 from remocao where id = $1', [removida.remocaoId])).rows).toHaveLength(0);
   });
 
@@ -249,7 +249,7 @@ describe('remover com "Desfazer" (6.21, P1)', () => {
     const removida = await remover(alocacaoDe(criada, 27, 'Combatente', 'VOLTA'));
     // as vinculações do mês passam a ter só a Outra na faixa do dia
     const vinculos = (itens: unknown[]) => api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${atual}`, { itens });
-    expect((await vinculos([{ guarnicaoId: outra, ...FAIXA_A }])).status).toBe(200);
+    expect((await vinculos([{ modeloId: outra, ...FAIXA_A }])).status).toBe(200);
     try {
       const r = await api.pedir('escalante', 'POST', `/api/remocoes/${removida.remocaoId}/desfazer`);
       expect(r.status).toBe(409);
@@ -257,16 +257,18 @@ describe('remover com "Desfazer" (6.21, P1)', () => {
       expect((await api.banco.query('select 1 from remocao where id = $1', [removida.remocaoId])).rows).toHaveLength(1);
     } finally {
       // volta as vinculações do cenário, passe o que passar
-      expect((await vinculos([{ guarnicaoId: abt, ...FAIXA_A }, { guarnicaoId: abt, ...FAIXA_B }, { guarnicaoId: outra, ...FAIXA_A }])).status).toBe(200);
+      expect((await vinculos([{ modeloId: abt, ...FAIXA_A }, { modeloId: abt, ...FAIXA_B }, { modeloId: outra, ...FAIXA_A }])).status).toBe(200);
     }
   });
 
   it('quem acumulava volta também às vagas acumuladas', async () => {
     const criada: EscalaDoMes = await (await escalar('CNHD', dia(23))).json();
     const id = alocacaoDe(criada, 23, 'Combatente', 'CNHD');
-    expect((await api.pedir('escalante', 'POST', `/api/alocacoes/${id}/acumulos`, { guarnicaoId: abt, funcaoId: motorista })).status).toBe(201);
+    expect((await api.pedir('escalante', 'POST', `/api/alocacoes/${id}/acumulos`, { modeloId: abt, funcaoId: motorista })).status).toBe(201);
     const removida = await remover(id);
     expect((await api.banco.query('select 1 from alocacao_acumulo')).rows.length).toBe(0);
+    // 9.1.1: a remoção guarda os acúmulos num jsonb, com o id do MODELO na chave `modeloId` (e não mais `guarnicaoId`: a 0138 criará a guarnição com este nome)
+    expect((await api.banco.query<{ acumulos: unknown[] }>('select acumulos from remocao where id = $1', [removida.remocaoId])).rows[0]!.acumulos).toEqual([{ modeloId: abt, funcaoId: motorista }]);
     const r = await api.pedir('escalante', 'POST', `/api/remocoes/${removida.remocaoId}/desfazer`);
     expect(r.status).toBe(200);
     const devolvida: EscalaDoMes & { alocacaoId: string } = await r.json();
@@ -277,13 +279,13 @@ describe('remover com "Desfazer" (6.21, P1)', () => {
   });
 
   it('quem estava em "Sem guarnição" volta a ficar sem guarnição', async () => {
-    const criada = await (await escalar('JESSEM', dia(21), { guarnicaoId: null, funcaoId: null, turnoId: turnoB })).json();
+    const criada = await (await escalar('JESSEM', dia(21), { modeloId: null, funcaoId: null, turnoId: turnoB })).json();
     const sem = (criada as EscalaDoMes).dias[20]!.faixas.find((f) => f.inicio === FAIXA_B.inicio)!.semPosto[0]!;
     const removida = await remover(sem.alocacaoId);
     const r = await api.pedir('escalante', 'POST', `/api/remocoes/${removida.remocaoId}/desfazer`);
     expect(r.status).toBe(200);
-    const linhas = (await api.banco.query<{ guarnicao_id: string | null; funcao_id: string | null }>('select guarnicao_id, funcao_id from alocacao where militar_id = $1 and data = $2::date', [militar.JESSEM, dia(21)])).rows;
-    expect(linhas).toEqual([{ guarnicao_id: null, funcao_id: null }]);
+    const linhas = (await api.banco.query<{ modelo_id: string | null; funcao_id: string | null }>('select modelo_id, funcao_id from alocacao where militar_id = $1 and data = $2::date', [militar.JESSEM, dia(21)])).rows;
+    expect(linhas).toEqual([{ modelo_id: null, funcao_id: null }]);
   });
 
   it('uma remoção antiga (sem a vaga guardada) não dá para desfazer: 409 com a frase; "Permitir de novo" continua valendo', async () => {
