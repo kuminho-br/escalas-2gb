@@ -95,12 +95,14 @@ const ESTILO = {
 } as const;
 const paragrafo = (classe: keyof typeof ESTILO, conteudo: string) => `<p class="${classe}" style="${ESTILO[classe]}">${conteudo}</p>`;
 const CELULA = 'border:1px solid #000;padding:3pt;';
-const celula = (conteudo: string) => `<td style="${CELULA}">${paragrafo('Tabela_Texto_Centralizado', conteudo)}</td>`;
+/** A largura de cada coluna: as duas tabelas ficam iguais, e o nome (a coluna mais comprida) leva a maior parte. */
+const LARGURAS = ['14%', '17%', '44%', '25%'] as const;
+const celula = (conteudo: string, coluna: number) => `<td style="${CELULA}width:${LARGURAS[coluna]};">${paragrafo('Tabela_Texto_Centralizado', conteudo)}</td>`;
 
 function tabelaHtml(m: MilitarNoSei): string {
-  const cabecalho = COLUNAS.map((c) => celula(`<strong>${c}</strong>`)).join('');
-  const linha = [m.posto, m.matricula, nomeNoSei(m.nomeCompleto, m.nomeGuerra), diaNaTabela(m.assume)].map((t) => celula(escapar(t))).join('');
-  return `<table border="1" cellspacing="0" cellpadding="3" style="border-collapse:collapse;width:100%;margin:6pt 0;"><tr>${cabecalho}</tr><tr>${linha}</tr></table>`;
+  const cabecalho = COLUNAS.map((c, i) => celula(`<strong>${c}</strong>`, i)).join('');
+  const linha = [m.posto, m.matricula, nomeNoSei(m.nomeCompleto, m.nomeGuerra), diaNaTabela(m.assume)].map((t, i) => celula(escapar(t), i)).join('');
+  return `<table border="1" cellspacing="0" cellpadding="3" style="border-collapse:collapse;table-layout:fixed;width:100%;margin:6pt 0;"><tr>${cabecalho}</tr><tr>${linha}</tr></table>`;
 }
 
 /** As linhas de baixo (local e data, quem assina e o cargo), já em texto: a assinatura e o cargo só saem depois da autorização. */

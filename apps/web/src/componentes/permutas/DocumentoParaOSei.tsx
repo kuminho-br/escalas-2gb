@@ -61,7 +61,7 @@ export function DocumentoParaOSei({ permuta, aoFechar }: { permuta: Permuta; aoF
       >
         <DialogHeader>
           <DialogTitle>Documento para o SEI</DialogTitle>
-          <DialogDescription>{juntou ? `Um documento só para as permutas ${d.permutas.map((p) => `nº ${p.numero}`).join(' e ')} (as 24 h).` : `Permuta nº ${permuta.numero}.`}</DialogDescription>
+          <DialogDescription>{juntou ? `Um documento só para as permutas ${d.permutas.map((p) => `nº\u00A0${p.numero}`).join(' e ')} (as 24 h).` : `Permuta nº\u00A0${permuta.numero}.`}</DialogDescription>
         </DialogHeader>
         {erro ? (
           <p role="alert" className="text-sm text-alerta">{mensagemDe(erro)}</p>
