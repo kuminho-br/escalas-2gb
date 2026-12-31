@@ -31,6 +31,7 @@ Pequenas, minhas (PLANEJAMENTO):
 - **P6** Na Grade da seção, a permuta entre seções diz "É do 2º GB: só a gestão dessa unidade autoriza ou desfaz." (sem gênero).
 - **P7** O "Outro mês" (a faixa da Grade e o link do Registrar permuta) aparece quando a chave dos meses diferentes está ligada no mês do serviço que sai **ou no mês anterior** (um dia de mês anterior lê a chave do mês dele). Dias de dois meses antes ou mais continuam pela regra da rota.
 - **P8** O Extinguir cita só o que existe, no singular e no plural: "Antes de extinguir, mova as 2 unidades e os 3 militares lotados.", "mova a unidade", "mova o militar lotado", "mova as 2 unidades e o militar lotado".
+- **P10** (achados da DESIGN ao gravar o vídeo da Árvore, enviados pela UNIVERSIDADE, com o sim do usuário de 31/12) A janela das ações da Árvore (Mover, Extinguir, Nova unidade…) tem altura máxima e rola por dentro, com o título e os botões sempre à vista (no notebook de 1366 × 768, o "Mover <sigla> para…" passava da tela). E o "Ligado a esta unidade" ganha o rótulo da tabela `servico_do_papel`: "serviço do rodízio, do Administrativo ou do Operacional" / "serviços do rodízio, do Administrativo e do Operacional" (hoje sai "3 registros em servico_do_papel"); um teste falha quando uma tabela ligada à unidade fica sem rótulo.
 - **P9** A altura dos campos do Primeiro acesso e do Esqueci minha senha é a do login em toda largura: campos `h-11` (44 px) e botão `h-11.5` (46 px).
 
 ## Global Constraints
@@ -109,17 +110,22 @@ Pequenas, minhas (PLANEJAMENTO):
 - [ ] **Step 4: Rodar e ver passar** (com `permutas-acertos-6-325`, `permutas-chaves`, `permutas-outro-mes` do site).
 - [ ] **Step 5: Commit** `9.4: "É do <sigla>" sem gênero e o "Outro mês" com a chave do mês anterior`.
 
-### Task 4: O Extinguir da Árvore cita só o que existe (P8)
+### Task 4: O Extinguir da Árvore cita só o que existe, a janela que rola e o rótulo que faltava (P8, P10)
 
 **Files:**
-- Modify: `apps/web/src/componentes/configuracoes/AcoesDaEstrutura.tsx:269`
+- Modify: `apps/web/src/componentes/configuracoes/AcoesDaEstrutura.tsx:269` e a função `Janela` (linhas 44 a 56)
+- Modify: `apps/api/src/cadastros/estrutura.ts` (o mapa `ROTULOS` e `tabelasQueApontamParaUnidade`, exportados para o teste)
+- Test: `apps/api/test/estrutura-rotulos.test.ts` (novo)
 - Test: o teste do Extinguir que já existe na Estrutura (procurar por `Antes de extinguir`); se não houver, `apps/web/src/__testes__/estrutura-extinguir.test.tsx`
 
 - [ ] **Step 1: Testes que falham:** `{unidades: 2, militaresHoje: 3}` → `Antes de extinguir, mova as 2 unidades e os 3 militares lotados.`; `{1, 0}` → `Antes de extinguir, mova a unidade.`; `{0, 1}` → `Antes de extinguir, mova o militar lotado.`; `{0, 3}` → `Antes de extinguir, mova os 3 militares lotados.`; `{2, 1}` → `Antes de extinguir, mova as 2 unidades e o militar lotado.`
 - [ ] **Step 2: Rodar e ver falhar.**
 - [ ] **Step 3: Implementar** `oQueMover(unidades: number, militares: number): string` no mesmo arquivo (as partes com valor maior que zero, juntadas por " e ").
 - [ ] **Step 4: Rodar e ver passar.**
-- [ ] **Step 5: Commit** `9.4: o Extinguir cita só o que existe, no singular e no plural`.
+- [ ] **Step 5: A janela que rola:** na `Janela`, o `DialogContent` com `max-h-[90dvh]` e o miolo com `overflow-y-auto`, com o título e os botões fora da rolagem (o molde da `RegrasDasPermutas`). Teste: a janela do Mover tem a classe de altura máxima e o miolo rolável; foto a 1366 × 768 com o quadro "O que muda ao mover" grande (dados fictícios: 9 irmãs, 2 + 2 pessoas), mostrando o título e os botões.
+- [ ] **Step 6: O rótulo:** `servico_do_papel: ['serviço do rodízio, do Administrativo ou do Operacional', 'serviços do rodízio, do Administrativo e do Operacional']` no `ROTULOS`. Teste novo (`estrutura-rotulos.test.ts`, no banco de teste): toda tabela que `tabelasQueApontamParaUnidade` devolve tem entrada no `ROTULOS` (a mensagem do erro diz qual falta). Se faltar outra além da `servico_do_papel`, dar o rótulo e dizer no resumo.
+- [ ] **Step 7: Rodar e ver passar** (com `estrutura.test.tsx`, `estrutura-planilha.test.tsx` e os testes da API da estrutura).
+- [ ] **Step 8: Commit** `9.4: o Extinguir cita só o que existe, a janela da Árvore rola e o rótulo do serviço do papel`.
 
 ### Task 5: As sobras da marca Nexus (9.3) (P9)
 
