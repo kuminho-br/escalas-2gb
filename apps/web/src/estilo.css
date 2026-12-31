@@ -171,6 +171,16 @@
   --color-popover-foreground: var(--color-tinta);
 }
 
+/* O nome NEXUS é Barlow Semi Condensed 700 (decisão 1 da 9.3). O site só importa o 500 e o 600 dessa família (`main.tsx`), e importar o 700 engrossaria de uma vez o que hoje pede 700 e sai em 600 (as placas da
+   Grade, a Minha escala, a enquete…): por isso a marca tem família própria, só para o peso dela. Só as letras do nome (latim). */
+@font-face {
+  font-family: "Barlow Semi Condensed Marca";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../node_modules/@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-700-normal.woff2') format('woff2');
+}
+
 /* A marca Nexus (9.3, decisão 1) e a coluna da tela de entrar (decisão 2). A marca tem três fundos: no claro, cabo vinho, mosquetão e nome tinta; no vinho, tudo branco; no escuro, cabo brasa, mosquetão
    prata e nome branco. O "tema" segue o tema da tela: os tokens sem sufixo valem o claro e o escuro troca por eles. O vinho profundo é o fundo da coluna da tela de entrar. */
 @theme static {

@@ -58,7 +58,7 @@ export function MarcaNexus({ fundo = 'tema', mostrarNome = false, tamanho = 32, 
     </svg>
   );
   const letras = (
-    <span className="font-cond font-bold" style={{ fontSize: '0.84em', lineHeight: 1, letterSpacing: '0.028em', marginRight: '-0.028em', color: 'var(--n)' }}>NEXUS</span>
+    <span className="font-cond font-bold" style={{ fontFamily: '"Barlow Semi Condensed Marca", var(--font-cond)', fontSize: '0.84em', lineHeight: 1, letterSpacing: '0.028em', marginRight: '-0.028em', color: 'var(--n)' }}>NEXUS</span>
   );
   return (
     <span data-testid="marca-nexus" className={cn('inline-flex items-center', className)} style={{ ...estilo, gap: '0.26em', lineHeight: 1 }}>

@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MarcaNexus } from '@/componentes/marca/Nexus';
@@ -103,5 +103,18 @@ describe('a aba do navegador e o ícone do celular (decisão 8)', () => {
     const celular = readFileSync(join(raiz, 'public', 'icone-do-celular.svg'), 'utf8');
     expect(celular).toMatch(/<rect[^>]*fill="#8E1B1B"/);
     expect(celular).toContain('fill="#FFFFFF"');
+  });
+});
+
+// revisão final (Opus): o site só importa o 500 e o 600 da Barlow Semi Condensed; o nome NEXUS pedia 700 e saía em 600
+describe('o nome NEXUS em Barlow Semi Condensed 700 (decisão 1)', () => {
+  it('a letra da marca é a família própria do peso 700, com o arquivo da fonte que existe no pacote', () => {
+    const face = /@font-face\s*{[^}]*font-family:\s*"Barlow Semi Condensed Marca";[^}]*font-weight:\s*700;[^}]*url\('([^']*barlow-semi-condensed-latin-700-normal\.woff2)'\)[^}]*}/.exec(estilo);
+    expect(face, 'o @font-face da marca').not.toBeNull();
+    expect(existsSync(join(__dirname, '..', face![1]!))).toBe(true);
+    render(<MarcaNexus fundo="claro" mostrarNome />);
+    const nome = screen.getByText('NEXUS');
+    expect(nome.style.fontFamily).toContain('Barlow Semi Condensed Marca');
+    expect(nome).toHaveClass('font-bold');
   });
 });
