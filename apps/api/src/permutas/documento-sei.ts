@@ -52,13 +52,18 @@ export function parceiraDas24h(pedida: string, linhas: LinhaDoLado[]): string | 
   return null;
 }
 
-/** A outra permuta que forma as 24 h com esta (a lida pela rota do documento e por `mudarNumeroSei`), ou nula. Só entram as aguardando aprovação ou autorizadas, da mesma unidade, com os mesmos militares. */
+/**
+ * A outra permuta que forma as 24 h com esta (a lida pela rota do documento e por `mudarNumeroSei`), ou nula. Só entram as aguardando aprovação ou autorizadas, da mesma unidade, com os mesmos militares, e
+ * que ainda estão ligadas às duas alocações: se a escala é refeita e o serviço sai da Grade, a permuta fica sem a alocação (`alocacao_id` nulo) mas segue "aguardando", e não pode disputar o par com
+ * a permuta que a substituiu. A permuta pedida nessa situação sai sozinha.
+ */
 export async function juntadaDe(c: Consulta, permutaId: string): Promise<string | null> {
   const { rows } = await c.query<{ permuta_id: string; militar_id: string; servico_id: string; data: string; inicio: string; fim: string }>(
     `select p.id as permuta_id, i.militar_original_id as militar_id, i.servico_id, to_char(i.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
        from permuta p join permuta_item i on i.permuta_id = p.id join turno t on t.id = i.turno_id
       where p.situacao in ('aguardando_aprovacao', 'autorizada') and i.vigente
         and p.unidade_id = (select unidade_id from permuta where id = $1)
+        and not exists (select 1 from permuta_item x where x.permuta_id = p.id and x.alocacao_id is null)
         and p.id in (select permuta_id from permuta_item where militar_original_id in (select militar_original_id from permuta_item where permuta_id = $1))`,
     [permutaId],
   );

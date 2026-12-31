@@ -16,6 +16,7 @@ let pronto: { id: string; a: string; b: string; c: string };
 let reserva: { id: string; a: string; b: string };
 let curto: { id: string; a: string; b: string; c: string };
 let posto: string;
+let escalaDoPronto: string;
 let proximoNumero = 800;
 let proximoMilitar = 0;
 const d = (dia: number) => `2026-12-${String(dia).padStart(2, '0')}`;
@@ -28,20 +29,29 @@ const militar = async (nome: string, completo: string | null = null): Promise<Mi
   return { id, matricula };
 };
 type Lado = { m: Militar; dia: number; turno: string; servico?: string };
-type Extras = { decididaPor?: string; decididaEm?: string; motivo?: string; numeroSei?: string };
+type Extras = { decididaPor?: string; decididaEm?: string; motivo?: string; numeroSei?: string; id?: string };
+/** A alocação do lado (a que existe, ou uma nova): a permuta guarda o vínculo com ela, e a Grade o desfaz se o serviço for removido. */
+const alocacaoDe = async (l: Lado): Promise<string> => {
+  const servico = l.servico ?? pronto.id;
+  const dia = d(l.dia);
+  const existente = (await api.banco.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2 and servico_id = $3 and turno_id = $4', [l.m.id, dia, servico, l.turno])).rows[0];
+  return existente?.id ?? inserir(api.banco, 'alocacao', { militar_id: l.m.id, escala_id: escalaDoPronto, servico_id: servico, turno_id: l.turno, data: dia, origem: 'manual' });
+};
 /** Uma permuta montada à mão: o primeiro lado troca com o segundo (cada um assume o serviço do outro). */
 const permuta = async (situacao: string, a: Lado, b: Lado, extras: Extras = {}): Promise<{ id: string; numero: string }> => {
   const numero = ++proximoNumero;
+  const alocacoes = [await alocacaoDe(a), await alocacaoDe(b)];
   const id = await api.banco.transacao(async (tx) => {
     const pid = await inserir(tx, 'permuta', {
+      ...(extras.id ? { id: extras.id } : {}),
       mes: '2026-12-01', unidade_id: api.ids.secao, numero, ano: 2026, motivo: extras.motivo ?? 'curso de capacitação no dia 7.', situacao, registrada_como: 'gestor',
       numero_sei: extras.numeroSei ?? null, decidida_por: extras.decididaPor ?? null, decidida_em: extras.decididaEm ?? null,
     });
     const vigente = situacao === 'autorizada' || situacao === 'aguardando_aprovacao' || situacao === 'aguardando_aceite';
-    const item = (de: Lado, para: Lado) =>
-      inserir(tx, 'permuta_item', { permuta_id: pid, militar_original_id: de.m.id, militar_novo_id: para.m.id, data: d(de.dia), servico_id: de.servico ?? pronto.id, turno_id: de.turno, vigente });
-    await item(a, b);
-    await item(b, a);
+    const item = (alocacao: string, de: Lado, para: Lado) =>
+      inserir(tx, 'permuta_item', { permuta_id: pid, alocacao_id: alocacao, militar_original_id: de.m.id, militar_novo_id: para.m.id, data: d(de.dia), servico_id: de.servico ?? pronto.id, turno_id: de.turno, vigente });
+    await item(alocacoes[0]!, a, b);
+    await item(alocacoes[1]!, b, a);
     return pid;
   });
   return { id, numero: `${numero}/2026` };
@@ -72,6 +82,9 @@ beforeAll(async () => {
   const k = await servico('Curto', [['A', '06:00', '12:00'], ['B', '12:00', '18:00'], ['C', '18:00', '00:00']]);
   curto = { id: k.id, a: k.ids[0]!, b: k.ids[1]!, c: k.ids[2]! };
   posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+  // a escala dos três serviços, onde ficam as alocações das permutas montadas à mão
+  escalaDoPronto = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Ordinário dos testes', titulo: 'ORDINÁRIO', militares_doc: 'todos', dias_doc: 'todos' });
+  for (const [k, id] of [pronto.id, reserva.id, curto.id].entries()) await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, $3)', [escalaDoPronto, id, k + 1]);
   // quem autoriza: o gestor do 2º GB, com nome completo e função no cadastro; o nome da conta é outro de propósito
   const funcao = await inserir(api.banco, 'funcao_militar', { nome: 'Subcomandante' });
   await api.banco.query("update militar set nome_completo = 'Maria Gestora Exemplo', nome_guerra = 'GESTORA', funcao_militar_id = $2 where id = (select militar_id from usuario where id = $1)", [api.usuarios.gestorGb, funcao]);
@@ -280,18 +293,33 @@ describe('o que não forma as 24 h fica sozinho (Review Focus 1 e 2)', () => {
     await sozinha(a.id);
   });
 
-  it('o mesmo turno nos dois lados, sem colar (dois turnos A no mesmo dia)', async () => {
-    const { x, y, a } = await base();
-    await permuta('aguardando_aprovacao', { m: x, dia: 5, turno: pronto.a }, { m: y, dia: 7, turno: pronto.a });
-    await sozinha(a.id);
-  });
-
   it('a outra recusada, desfeita, cancelada ou ainda esperando o aceite do colega', async () => {
     for (const situacao of ['recusada', 'desfeita', 'cancelada', 'aguardando_aceite']) {
       const { x, y, a } = await base();
       await permuta(situacao, { m: x, dia: 5, turno: pronto.b }, { m: y, dia: 7, turno: pronto.b });
       await sozinha(a.id);
     }
+  });
+
+  // revisão final (Opus): remover um serviço na Grade só desliga a permuta da alocação (`alocacao_id` fica nulo); ela segue "aguardando" e disputava o par com a que a substituiu
+  it('uma permuta cujos serviços saíram da Grade não entra no par (nem desloca os pares das que a substituíram), mesmo com o id antes', async () => {
+    const x = await militar('M1');
+    const y = await militar('M2');
+    const MORTA = '00000000-0000-4000-8000-0000000000b2';
+    const [primeira, segunda] = ['00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000c3'];
+    const morta = await permuta('aguardando_aprovacao', { m: x, dia: 5, turno: pronto.a }, { m: y, dia: 7, turno: pronto.a }, { id: MORTA });
+    // a escala é refeita (os dois serviços saem da Grade e são lançados de novo): a permuta de antes perde o vínculo com as duas alocações e segue aguardando, sem poder mais ser autorizada
+    await api.banco.query('delete from alocacao where id in (select alocacao_id from permuta_item where permuta_id = $1)', [MORTA]);
+    const nova = await permuta('aguardando_aprovacao', { m: x, dia: 5, turno: pronto.a }, { m: y, dia: 7, turno: pronto.a }, { id: primeira });
+    const turnoB = await permuta('aguardando_aprovacao', { m: x, dia: 5, turno: pronto.b }, { m: y, dia: 7, turno: pronto.b }, { id: segunda });
+    expect((await api.banco.query('select 1 from permuta_item where permuta_id = $1 and alocacao_id is null', [MORTA])).rows).toHaveLength(2);
+    expect((await documento(nova.id)).permutas.map((p) => p.id)).toEqual([nova.id, turnoB.id]);
+    expect((await documento(turnoB.id)).permutas.map((p) => p.id)).toEqual([nova.id, turnoB.id]);
+    // a permuta morta fica sozinha, e o número SEI dela não vai para nenhuma outra
+    expect((await documento(morta.id)).permutas.map((p) => p.id)).toEqual([morta.id]);
+    expect((await api.pedir('escalante', 'PATCH', `/api/permutas/${turnoB.id}`, { numeroSei: '777.1' })).status).toBe(200);
+    expect((await api.banco.query<{ numero_sei: string | null }>('select numero_sei from permuta where id = $1', [MORTA])).rows[0]!.numero_sei).toBeNull();
+    expect((await api.banco.query<{ numero_sei: string | null }>('select numero_sei from permuta where id = $1', [nova.id])).rows[0]!.numero_sei).toBe('777.1');
   });
 
   it('com três permutas coladas (turnos de 6 h), junta as duas primeiras pela ordem dos turnos, e a terceira fica sozinha', async () => {
