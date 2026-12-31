@@ -47,6 +47,44 @@ async function preencherEtapa2(codigo = '048213', senha = SENHA, repita = senha)
   await userEvent.type(screen.getByLabelText('Repita a senha nova'), repita);
 }
 
+// 9.4 (P9): os campos e os botões do Primeiro acesso e do Esqueci minha senha têm a altura do login em toda largura: campos de 44 px e botão de 46 px
+describe('a altura dos campos (como no login)', () => {
+  const alturaDoLogin = (el: HTMLElement) => {
+    expect(el.className).toMatch(/(^|\s)h-11(\s|$)/);
+    expect(el.className).not.toContain('lg:h-10');
+    expect(el.className).not.toContain('h-[46px]');
+  };
+  const botaoDoLogin = (el: HTMLElement) => {
+    expect(el.className).toMatch(/(^|\s)h-11\.5(\s|$)/);
+    expect(el.className).not.toContain('lg:h-10');
+    expect(el.className).not.toContain('h-[46px]');
+  };
+
+  it('no Primeiro acesso, pedindo o código: o campo do e-mail e o botão Enviar código', async () => {
+    apiDoFluxo();
+    abrir('/primeiro-acesso');
+    alturaDoLogin(await screen.findByLabelText('E-mail institucional'));
+    botaoDoLogin(screen.getByRole('button', { name: 'Enviar código' }));
+  });
+
+  it('no Esqueci minha senha, pedindo o código: o mesmo', async () => {
+    apiDoFluxo();
+    abrir('/esqueci-a-senha');
+    alturaDoLogin(await screen.findByLabelText('E-mail institucional'));
+    botaoDoLogin(screen.getByRole('button', { name: 'Enviar código' }));
+  });
+
+  it('com o código enviado: o código, a senha nova, a repetição e o botão Criar senha e entrar', async () => {
+    apiDoFluxo();
+    abrir('/primeiro-acesso');
+    await pedirOCodigo();
+    alturaDoLogin(await screen.findByLabelText('Código (6 números)'));
+    alturaDoLogin(screen.getByLabelText('Senha nova'));
+    alturaDoLogin(screen.getByLabelText('Repita a senha nova'));
+    botaoDoLogin(screen.getByRole('button', { name: 'Criar senha e entrar' }));
+  });
+});
+
 describe('no login', () => {
   it('os links "Primeiro acesso" e "Esqueci minha senha" levam às telas novas', async () => {
     apiDoFluxo();

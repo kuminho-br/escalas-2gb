@@ -33,7 +33,7 @@ function Marca({ soNoComputador = false }: { soNoComputador?: boolean }) {
         <MarcaNexus fundo="tema" tamanho={26} mostrarNome className={cn('max-sm:hidden', soNoComputador && 'max-lg:hidden')} />
         <MarcaNexus fundo="tema" tamanho={30} className={cn('sm:hidden', soNoComputador && 'lg:hidden')} />
       </Link>
-      <span aria-hidden className="h-6 w-px shrink-0 bg-linha max-md:hidden" />
+      <span aria-hidden className="h-6 w-px shrink-0 bg-linha" />
     </>
   );
 }

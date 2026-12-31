@@ -107,10 +107,10 @@ export function CodigoPorEmail({ variante }: { variante: keyof typeof TEXTOS }) 
       <MoldeDoAcesso titulo={textos.titulo} descricao={textos.pedido}>
         <form onSubmit={(e) => void pedir(e)} className="grid gap-3.5" noValidate>
           <Campo id="email" rotulo="E-mail institucional" erro={campos.email}>
-            <Input ref={emailRef} id="email" name="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} className="h-[46px] lg:h-10" />
+            <Input ref={emailRef} id="email" name="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} className="h-11" />
           </Campo>
           {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
-          <Button type="submit" disabled={enviando || !email.trim()} className="mt-1 h-[46px] lg:h-10">
+          <Button type="submit" disabled={enviando || !email.trim()} className="mt-1 h-11.5">
             {enviando ? 'Enviando…' : 'Enviar código'}
           </Button>
           <Link to="/entrar" className={LINK}>Voltar para entrar</Link>
@@ -136,19 +136,19 @@ export function CodigoPorEmail({ variante }: { variante: keyof typeof TEXTOS }) 
             maxLength={6}
             value={codigo}
             onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))}
-            className="h-[46px] tracking-[0.3em] lg:h-10"
+            className="h-11 tracking-[0.3em]"
           />
         </Campo>
         <Campo id="senha-nova" rotulo="Senha nova" erro={campos.novaSenha}>
-          <Input id="senha-nova" name="senha-nova" type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} className="h-[46px] lg:h-10" />
+          <Input id="senha-nova" name="senha-nova" type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} className="h-11" />
         </Campo>
         <Campo id="senha-repita" rotulo="Repita a senha nova">
-          <Input id="senha-repita" name="senha-repita" type="password" autoComplete="new-password" value={repita} onChange={(e) => setRepita(e.target.value)} className="h-[46px] lg:h-10" />
+          <Input id="senha-repita" name="senha-repita" type="password" autoComplete="new-password" value={repita} onChange={(e) => setRepita(e.target.value)} className="h-11" />
         </Campo>
         <RequisitosDaSenha senha={senha} confirmacao={repita} />
         {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
         {senhaCriada && <Link to="/entrar" className={LINK}>Ir para o login</Link>}
-        <Button type="submit" disabled={enviando || !senhaCumpreOsRequisitos(senha, repita)} className="mt-1 h-[46px] lg:h-10">
+        <Button type="submit" disabled={enviando || !senhaCumpreOsRequisitos(senha, repita)} className="mt-1 h-11.5">
           {enviando ? 'Criando…' : 'Criar senha e entrar'}
         </Button>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
