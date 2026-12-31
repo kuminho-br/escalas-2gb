@@ -1,6 +1,6 @@
 # Linha do tempo da escala, comparativo e busca de quem troca
 
-03/12/2026 · modelada; pronta para a PLANEJAMENTO · CONCEPÇÃO · origem: usuário, 03/12/2026
+03/12/2026 · **abandonada em 31/12/2026 (a linha do tempo e o comparativo; decisão do usuário). A busca de quem troca já existe (6.140.1 e o mural).** · CONCEPÇÃO · origem: usuário, 03/12/2026
 
 ## A ideia
 

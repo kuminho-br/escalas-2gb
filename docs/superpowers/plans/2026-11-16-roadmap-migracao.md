@@ -37,7 +37,7 @@
 | 6. Usuários e módulos | Tipos de usuário, contas, acesso por lotação, tela inicial | Todos os militares | concluída |
 | 7. Visualização de escalas | Estados da escala (prévia, publicada, retificada), Minha escala, próprio voluntariado | Todos os militares | concluída; recebe as melhorias vistas no piloto |
 | 8. Primeiro mês real | Distribuições automáticas, documento e o piloto | ~5 escalantes (piloto 1ª SB) | concluída em 30/12/2026 (decisão do usuário): o piloto de dezembro feito, as distribuições dadas por cumpridas (18/12) e a planilha das alocações (6.275) no ar |
-| 9. Operação diária | Efetivo por dia na operação, permutas (com a linha do tempo, o comparativo e a busca de quem troca), escala executada | Escalantes | **em andamento, a fase atual desde 30/12**: a remessa e a escala executada no ar (6.273 e 6.274, 19/12); faltam a linha do tempo, o comparativo e a busca de quem troca |
+| 9. Operação diária | Efetivo por dia na operação, permutas, escala executada | Escalantes | **em andamento, a fase atual desde 30/12**: o objetivo cumprido (a escala de janeiro de 2027 feita toda no sistema, observação do usuário de 31/12); faltam a 9.1, a 9.2, a 9.3 e a presença no Efetivo do dia (em modelagem com a CONCEPÇÃO) |
 | 10. Regras novas | Regras validadas no laboratório e a tela de Ajuda | Escalantes | planejada |
 | 11. Institucionalização | Níveis acima do GB, Histórico, servidor do Estado | Corporação | planejada |
 
@@ -116,16 +116,12 @@ Encerrada por decisão do usuário de 30/12/2026.
 **Numeração (decisão do usuário de 31/12/2026):** as entregas desta fase se numeram 9.1, 9.2…, e não mais 6.x. A 9.1 são as guarnições (antes 6.326), a 9.2 o documento da permuta para o SEI (antes 6.327) e a 9.3 a marca Nexus (antes 6.328). Até a 6.325.1, os números ficam como estão.
 
 - Efetivo por dia na operação: operações do período das 08h de D às 08h de D+1, motoristas de serviço, presença e impressão.
+  - **A presença:** em modelagem com a CONCEPÇÃO desde 31/12/2026 (decisão do usuário): o que é e como se liga à escala executada.
 - Permutas registradas (a Grade geral já trata a troca entre dois ordinários como permuta).
-- **Linha do tempo, comparativo e busca de quem troca** (área pessoal; ideia `docs/ideias/linha-do-tempo-e-permutas.md`, decisões do usuário de 3/12). É a antiga "Escala por militar" (fase 8) somada à "Busca por permutantes".
-  - **Linha do tempo:** a Minha escala vira uma linha do tempo. Os serviços aparecem em blocos proporcionais à duração, a folga é o espaço vazio e a cor é a do serviço.
-  - **Comparativo:** com "Comparar com…", até 8 militares de qualquer unidade ficam empilhados no mesmo eixo de horas, um mês por vez. Mostra só as escalas publicadas e retificadas, sem afastamentos. Quando o colega é da mesma seção, os blocos dele que trocam com os meus ganham uma marca. Nada fica salvo no servidor.
-  - **Busca de quem troca:** o militar escolhe um serviço seu e o sistema lista os colegas da seção que formam um par válido. Aparece só quem cabe. "Pedir permuta" abre o pedido da 6.86 já preenchido.
-  - **Para o plano:** não há tabela nova. A busca usa a mesma regra da validação de `apps/api/src/permutas/permutas.ts`, num lugar só, para a lista nunca oferecer um par que o pedido recusa. O peso da busca (um serviço contra todos os da seção no mês) se decide no plano. A regra do voluntário segue a 6.105 (tipo PJES).
-  - **Mockup:** a linha do tempo e o comparativo são telas novas. A DESIGN desenha quando o usuário falar com ela.
+- **Linha do tempo, comparativo e busca de quem troca** (ideia `docs/ideias/linha-do-tempo-e-permutas.md`, de 3/12): a linha do tempo e o comparativo foram **abandonados** pelo usuário em 31/12/2026; a busca de quem troca já existe (o Permuta da Minha escala lista os serviços que podem trocar, desde a 6.140.1, e o mural).
 - **Escala executada e remessa** (desenho `docs/superpowers/specs/2026-12-18-remessa-e-escala-executada-design.md`, aprovado em 18/12; o chefe da SB envia pelo SEI até o dia 5 do mês seguinte): a **6.273** traz o botão "Remessar" na Escala do mês (liga depois do último turno do mês; quem publica remessa; o número do SEI opcional; trava a escala; gera o PDF "Escala executada" com a folha das permutas e das alterações registradas; o administrador desfaz com justificativa; na dos oficiais encerra o saldo do mês) e a **6.274** mostra em Escalas da corporação quantas escalas foram remessadas e quantas faltam, com o prazo.
 
-**Entrega:** o escalante passa o mês inteiro no sistema, do dia 1 ao envio da escala executada.
+**Entrega:** o escalante passa o mês inteiro no sistema, do dia 1 ao envio da escala executada. **Cumprida:** a escala de janeiro de 2027 foi feita toda no sistema (usuário, 31/12/2026). A fase fecha com a 9.1, a 9.2, a 9.3 e a presença; depois vem a fase 10.
 
 ## Fase 10 — Regras novas · planejada
 
