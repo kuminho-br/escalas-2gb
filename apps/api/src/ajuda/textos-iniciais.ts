@@ -139,7 +139,7 @@ ${FIM}`,
 2. "Registrar permuta": clique no serviço que sai e, depois, no do colega. Escreva o motivo.
 3. O gestor registra e autoriza, ou só registra. O escalante registra e envia ao gestor. A Grade só muda depois de autorizada.
 4. O militar também pode pedir pela Minha escala e acompanhar em Minhas permutas.
-5. No painel da permuta, "Exportar .docx" baixa o termo da permuta para assinar.
+5. No painel da permuta, "Documento para o SEI" abre o formulário pronto: copie e cole no SEI.
 
 O gestor pode desfazer: os dois serviços voltam aos donos. Para desligar o modo, clique em "Permutas" de novo.
 

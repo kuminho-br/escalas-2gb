@@ -1,4 +1,4 @@
-// Os textos fixos do documento em PDF (6.161), num lugar só, como em permutas/texto-do-documento.ts.
+// Os textos fixos do documento em PDF (6.161), num lugar só, como em permutas/texto-do-sei.ts (o documento da permuta para o SEI, 6.327).
 export const TEXTOS = {
   estado: 'Estado de Pernambuco',
   secretaria: 'Secretaria de Defesa Social',
@@ -46,3 +46,12 @@ export const TEXTOS = {
   pagina: (p: number, n: number) => `Página ${p} de ${n}`,
   traco: '—',
 };
+
+/** A ordem do turno pela letra: A é o 1º, B o 2º, C o 3º (o banco só tem essas três letras desde a migração 0011). */
+export const ORDEM_DO_TURNO: Record<string, string> = { A: '1º', B: '2º', C: '3º' };
+
+/**
+ * A segunda linha do cabeçalho (6.109): as duas últimas unidades da cadeia (da primeira abaixo da raiz até a da unidade do documento), sem as que o tipo marca para não aparecer na lotação (como a divisão).
+ * A unidade do documento entra sempre. Também dá as siglas da linha do cargo do documento da permuta para o SEI (6.327).
+ */
+export const unidadesDoCabecalho = (cadeia: { nome: string; aparece: boolean }[]) => cadeia.filter((u, i) => u.aparece || i === cadeia.length - 1).map((u) => u.nome).slice(-2);

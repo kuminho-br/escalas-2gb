@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlteracaoDaPermuta, ConferenciaDaPermuta, ConferenciaDoDesfazer, ListaDeTroca, MinhaPermuta, Mural, NovaPermuta, OpcoesDaPermuta, OutroMesDaPermuta, PedidoDePermuta, Permuta } from 'contratos';
-import { baixarPorGet, pedir } from './cliente';
+import type { AlteracaoDaPermuta, ConferenciaDaPermuta, ConferenciaDoDesfazer, DocumentoParaOSei, ListaDeTroca, MinhaPermuta, Mural, NovaPermuta, OpcoesDaPermuta, OutroMesDaPermuta, PedidoDePermuta, Permuta } from 'contratos';
+import { pedir } from './cliente';
 
 /** As permutas da unidade no mês. As gravações de permuta invalidam `['permutas']`. */
 export const consultaPermutas = (unidadeId: string, mes: string) =>
@@ -76,5 +76,9 @@ export const consultaOutroMes = (alocacaoId: string, data: string | null, unidad
     gcTime: 0, staleTime: data === null ? 60_000 : 0, retry: false,
   });
 
-/** O documento .docx de uma permuta (6.87), desde o registro: o nome do arquivo é o da API (permuta-12-2026.docx). */
-export const baixarDocumentoDaPermuta = (id: string, numero: string) => baixarPorGet(`/api/permutas/${id}/documento`, `permuta-${numero.replace('/', '-')}.docx`);
+/**
+ * O documento da permuta para colar no SEI (6.327), desde o registro: o HTML da prévia e o texto puro, e as permutas que ele cobre (as duas, nas 24 h). Sempre lido de novo ao abrir a janela (leva nomes e
+ * matrículas e o dia de hoje) e fora da chave `['permutas']`: um 409 (a permuta mudou de situação) faz a janela ler as permutas de novo, e não esta consulta.
+ */
+export const consultaDocumentoSei = (id: string) =>
+  queryOptions({ queryKey: ['documento-sei', id], queryFn: () => pedir<DocumentoParaOSei>('GET', `/api/permutas/${id}/documento-sei`), gcTime: 0, staleTime: 0, retry: false });

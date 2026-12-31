@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ROTULO_DA_SITUACAO, type Permuta, type SituacaoDaPermuta } from 'contratos';
-import { CircleAlert, FileDown, X } from 'lucide-react';
+import { CircleAlert, FileText, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
-import { alterarPermuta, autorizarPermuta, baixarDocumentoDaPermuta, consultaDoDesfazer, desfazerPermuta, recusarPermuta } from '@/api/permutas';
+import { foiCancelado, mensagemDe } from '@/api/cliente';
+import { alterarPermuta, autorizarPermuta, consultaDoDesfazer, desfazerPermuta, recusarPermuta } from '@/api/permutas';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
@@ -12,6 +12,7 @@ import { Label } from '@/componentes/ui/label';
 import { Textarea } from '@/componentes/ui/textarea';
 import { cn } from '@/lib/utils';
 import { horarioDoTurno } from '@/lib/horario';
+import { DocumentoParaOSei } from './DocumentoParaOSei';
 import { TOM_DA_SITUACAO } from './situacao';
 
 const DIA_DA_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -33,7 +34,8 @@ function instante(iso: string): string {
  * o gestor autoriza, recusa (com o motivo) e desfaz; o escalante vê o painel sem eles, com a frase de quem decide. No computador fica ao lado da Grade; no tablet e no celular, por cima dela.
  * Quem decide e quem escala vêm da lista da unidade (`podeDecidir` e `podeEscalar`, 6.325.1: a gestão e o escalante da unidade da permuta); sem eles, vale o nível de acesso da Grade (`gestor`). A permuta
  * de uma unidade em que quem vê nem escala (a entre seções é da de cima) aparece sem os botões, sem o documento e sem o campo do número SEI (a API recusa os três; o número, se houver, aparece só
- * para ler) e diz de quem é. Quem escala e não decide (o escalante de cima, nas permutas das seções) baixa o documento e grava o número, e vê a frase de sempre.
+ * para ler) e diz de quem é. Quem escala e não decide (o escalante de cima, nas permutas das seções) abre o "Documento para o SEI" (6.327: a prévia no formato do SEI, para copiar e colar lá) e grava o
+ * número, e vê a frase de sempre.
  */
 export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permuta; gestor: boolean; aoFechar: () => void }) {
   const queryClient = useQueryClient();
@@ -43,10 +45,12 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [desfazendo, setDesfazendo] = useState(false);
+  const [documento, setDocumento] = useState(false);
   const raiz = useRef<HTMLElement>(null);
   useEffect(() => {
     raiz.current?.focus();
     setDesfazendo(false);
+    setDocumento(false);
   }, [permuta.id]);
   const teclar = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape' && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) aoFechar();
@@ -60,17 +64,6 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
       setMotivo('');
       setDesfazendo(false);
     } catch (e) {
-      if (!foiCancelado(e)) setErro(mensagemDe(e));
-    }
-  });
-  /** "Exportar .docx" (6.87, desde o registro na 6.109): baixa o termo; o erro da API (a permuta mudou de situação) fica no painel. */
-  const exportar = travar(async () => {
-    setErro(null);
-    try {
-      await baixarDocumentoDaPermuta(permuta.id, permuta.numero);
-    } catch (e) {
-      // 409: a permuta mudou de situação (outro gestor recusou ou desfez); o painel lê de novo, para a situação e os botões acompanharem
-      if (e instanceof ErroApi && e.status === 409) void queryClient.invalidateQueries({ queryKey: ['permutas'] });
       if (!foiCancelado(e)) setErro(mensagemDe(e));
     }
   });
@@ -163,9 +156,9 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
               <Button type="button" variant="perigoso" disabled={salvando} onClick={() => setRecusando(true)}>Recusar</Button>
             )}
             {escala && (pendente || autorizada) && (
-              <Button type="button" variant="secundario" disabled={salvando} onClick={() => void exportar()}>
-                <FileDown aria-hidden />
-                Exportar .docx
+              <Button type="button" variant="secundario" disabled={salvando} onClick={() => setDocumento(true)}>
+                <FileText aria-hidden />
+                Documento para o SEI
               </Button>
             )}
             {decide && autorizada && (
@@ -177,6 +170,7 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
           </div>
         )}
       </div>
+      {documento && <DocumentoParaOSei permuta={permuta} aoFechar={() => setDocumento(false)} />}
     </aside>
   );
 }

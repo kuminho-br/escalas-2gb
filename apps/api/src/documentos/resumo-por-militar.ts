@@ -2,7 +2,7 @@
 // Função pura: os dias são os da leitura da escala do mês (no PDF, com a alocação de antes das permutas autorizadas, 6.321: a permuta não conta para quem entrou) e a antiguidade vem do cadastro (`antiguidadeDe`).
 import type { DiaDaEscala, FaixaDoDia, OcupanteDaVaga } from 'contratos';
 import { compararAntiguidade, type Militar } from 'dominio';
-import { ORDEM_DO_TURNO } from '../permutas/texto-do-documento.ts';
+import { ORDEM_DO_TURNO } from './textos.ts';
 
 /** O serviço é o dia e o turno ("1º", "2º", "3º": a letra da faixa pelo `ORDEM_DO_TURNO`, como o título do turno na tabela). */
 export type ServicoDoResumo = { dia: number; turno: string };

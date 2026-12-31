@@ -7,11 +7,10 @@ import { montarEscalaDoMes } from '../escala/leitura.ts';
 import { lerRegistro } from '../registro.ts';
 import { podeVerEscala } from '../escala/visibilidade.ts';
 import { antiguidadeDe } from '../enquete/quem.ts';
-import { ORDEM_DO_TURNO } from '../permutas/texto-do-documento.ts';
 import { dataDoInstante, geradoEm, linhaDaUnidade, mesComMaiuscula, quemGerou, semanaSemFeira } from './comum.ts';
 import { desenharFolhas, type BlocoDaFolha, type DiaNaFolha, type LinhaDoMes } from './folha.ts';
 import { militaresDosDias, resumoPorMilitar } from './resumo-por-militar.ts';
-import { TEXTOS } from './textos.ts';
+import { ORDEM_DO_TURNO, TEXTOS } from './textos.ts';
 
 /** A remessa que a escala executada (6.273) conta no cabeçalho: quando (ISO) e por quem ("POSTO NOME"). */
 export type DadosDaExecutada = { remessadaEm: string; por: string | null };

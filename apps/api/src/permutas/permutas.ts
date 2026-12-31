@@ -8,6 +8,7 @@ import { parametrosEmVigor } from '../cadastros/configuracoes.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesEmVigor } from '../cadastros/guarnicoes.ts';
 import { Recusa, cabeMaisUm } from '../escala/alocacoes.ts';
+import { juntadaDe } from './documento-sei.ts';
 import { comMemoria, conferenciaDeFora, JA_ESCALADO, lerLeiturasDoMes, NAO_LOTADO, SEM_VOLUNTARIADO, type RegraRelevavel } from '../escala/elegibilidade.ts';
 
 export const MSG_ESCALA_MUDOU_DESDE_O_REGISTRO = 'A escala mudou desde o registro. Registre a permuta de novo.';
@@ -468,10 +469,13 @@ export async function recusar(tx: Consulta, permutaId: string, usuarioId: string
   return (await lerPermuta(tx, permutaId))!;
 }
 
-/** Grava ou tira o número SEI do documento (6.109), em qualquer situação: ele costuma chegar depois. */
+/**
+ * Grava ou tira o número SEI do documento (6.109), em qualquer situação: ele costuma chegar depois. O número vale para as duas permutas que formam as 24 h num documento só (6.327): grava nas duas.
+ */
 export async function mudarNumeroSei(tx: Consulta, permutaId: string, numero: string | null): Promise<Permuta> {
   await travarPermuta(tx, permutaId);
-  await tx.query('update permuta set numero_sei = $2 where id = $1', [permutaId, numero?.trim() || null]);
+  const juntada = await juntadaDe(tx, permutaId);
+  await tx.query('update permuta set numero_sei = $2 where id = any($1::uuid[])', [juntada ? [permutaId, juntada] : [permutaId], numero?.trim() || null]);
   return (await lerPermuta(tx, permutaId))!;
 }
 
