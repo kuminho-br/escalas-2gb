@@ -1,5 +1,6 @@
 import type { DocumentoParaOSei, Permuta } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { unidadesDoCabecalho } from '../src/documentos/textos.ts';
 import { parceiraDas24h } from '../src/permutas/documento-sei.ts';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
@@ -330,5 +331,40 @@ describe('parceiraDas24h (a regra, sem banco)', () => {
   it('o mesmo turno repetido nos dois lados não cola', () => {
     const linhas = [...dupla('p', ['x', '2026-12-05', '07:00', '19:00'], ['y', '2026-12-07', '07:00', '19:00']), ...dupla('q', ['x', '2026-12-05', '07:00', '19:00'], ['y', '2026-12-07', '07:00', '19:00'])];
     expect(parceiraDas24h('p', linhas)).toBeNull();
+  });
+});
+
+// 6.109 (itens 121, 73 e 74), que o teste do .docx guardava: o número SEI e a linha do cargo
+describe('o número SEI da permuta e as unidades da linha do cargo', () => {
+  const mudar = (id: string, numeroSei: string | null, quem: Quem = 'gestorGb') => api.pedir(quem, 'PATCH', `/api/permutas/${id}`, { numeroSei });
+
+  it('registrar grava o número; depois muda; vazio vira nenhum; quem não escala não muda; número grande e permuta que não existe são recusados', async () => {
+    const a = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Registro', tipo: 'ordinario', cor: '#2F8F5B' });
+    const turno = await inserir(api.banco, 'turno', { servico_id: a, letra: 'A', inicio: '07:00', fim: '19:00' });
+    const funcao = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Combatente' });
+    const guarnicao = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/guarnicoes`, { nome: 'ABT', vigencia: '2026-11', versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: funcao, minimo: 1, maximo: 3, cnhExigida: null }] } })).json()) as { id: string }).id;
+    const escala = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/escalas`, { nome: 'Ordinário' })).json()) as { id: string }).id;
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [a] })).status).toBe(200);
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, { itens: [{ guarnicaoId: guarnicao, inicio: '07:00', fim: '19:00' }] })).status).toBe(200);
+    const alocar = async (m: Militar, data: string) => inserir(api.banco, 'alocacao', { militar_id: m.id, escala_id: escala, servico_id: a, turno_id: turno, data, guarnicao_id: guarnicao, funcao_id: funcao, origem: 'manual' });
+    const [x, y] = [await militar('REG1'), await militar('REG2')];
+    for (const m of [x, y]) await inserir(api.banco, 'rastreio', { militar_id: m.id, unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-10-01' });
+    const r = await api.pedir('escalante', 'POST', '/api/permutas', { alocacaoA: await alocar(x, '2026-12-22'), alocacaoB: await alocar(y, '2026-12-23'), motivo: 'curso de capacitação', numeroSei: ' 12345.000123/2026-01 ' });
+    expect(r.status, await r.clone().text()).toBe(201);
+    const p = (await r.json()) as Permuta;
+    expect(p.numeroSei).toBe('12345.000123/2026-01');
+    expect((await mudar(p.id, '99999.000001/2026-02', 'semPapel')).status).toBe(403);
+    expect(((await (await mudar(p.id, '99999.000001/2026-02', 'escalante')).json()) as Permuta).numeroSei).toBe('99999.000001/2026-02');
+    expect(((await (await mudar(p.id, '   ')).json()) as Permuta).numeroSei).toBeNull();
+    expect((await mudar(p.id, 'x'.repeat(61))).status).toBe(400);
+    expect((await mudar('00000000-0000-4000-8000-000000000000', 'x')).status).toBe(404);
+  });
+
+  it('a linha do cargo leva as duas últimas unidades que aparecem na lotação, a própria da permuta sempre', () => {
+    const u = (nome: string, aparece = true) => ({ nome, aparece });
+    expect(unidadesDoCabecalho([u('DGO'), u('DInter/1'), u('2º GB'), u('DivOp', false), u('1ª SB')])).toEqual(['2º GB', '1ª SB']);
+    // a própria unidade da permuta entra, mesmo que o tipo dela não apareça na lotação
+    expect(unidadesDoCabecalho([u('2º GB'), u('DivOp', false)])).toEqual(['2º GB', 'DivOp']);
+    expect(unidadesDoCabecalho([u('2º GB')])).toEqual(['2º GB']);
   });
 });

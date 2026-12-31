@@ -125,7 +125,7 @@ describe('a lista da unidade diz de que unidade é a permuta e se quem vê decid
     expect(dessa(await lista(escalanteDeCima, api.ids.gb), entre)).toMatchObject({ podeDecidir: false, podeEscalar: true });
     // o gestor só da seção não escala no 2º GB (a entre seções é de lá): a API dá 403 no documento e no número SEI
     expect(await tabela(gestorDaSecao, api.ids.secao)).toEqual([[false, false], [true, true]]);
-    expect((await gestorDaSecao.pedir('GET', `/api/permutas/${entre.id}/documento`)).status).toBe(403);
+    expect((await gestorDaSecao.pedir('GET', `/api/permutas/${entre.id}/documento-sei`)).status).toBe(403);
     expect((await gestorDaSecao.pedir('PATCH', `/api/permutas/${entre.id}`, { numeroSei: '123' })).status).toBe(403);
     expect((await escalanteDeCima.pedir('PATCH', `/api/permutas/${entre.id}`, { numeroSei: null })).status).toBe(200);
     // o escalante da seção: o mesmo; quem decide, escala

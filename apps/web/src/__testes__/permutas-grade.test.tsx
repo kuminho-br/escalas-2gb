@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { BlocoDaGrade, GradeDoMes, LinhaDaGrade, Permuta } from 'contratos';
+import type { BlocoDaGrade, DocumentoParaOSei, GradeDoMes, LinhaDaGrade, Permuta } from 'contratos';
 import { describe, expect, it, vi } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava } from './apoio';
@@ -10,6 +10,12 @@ import { fixarHoje } from './relogio-fixo';
 fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
 
 const MES = '2026-12';
+const DOCUMENTO_SEI: DocumentoParaOSei = {
+  html: '<p class="Texto_Centralizado"><strong>FORMULÁRIO DE SOLICITAÇÃO E AUTORIZAÇÃO DE PERMUTA DE SERVIÇO</strong></p>',
+  texto: 'FORMULÁRIO DE SOLICITAÇÃO E AUTORIZAÇÃO DE PERMUTA DE SERVIÇO',
+  permutas: [{ id: 'p-12', numero: '12/2026' }],
+  numeroSei: null,
+};
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 1).padStart(2, '0')}`, diaDaSemana: (2 + i) % 7, feriado: null }));
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const bloco = (id: string, extra: Partial<BlocoDaGrade> = {}): BlocoDaGrade => ({ alocacaoId: id, servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00', permuta: null, ...extra });
@@ -120,33 +126,34 @@ describe('o modo Permutas na Grade (6.85)', () => {
     expect(await screen.findByText('Permuta nº 13/2026 autorizada.')).toBeInTheDocument();
   });
 
-  it('Exportar .docx desde o registro (a pendente e a autorizada); a que espera o colega não tem o botão', async () => {
-    const original = URL.createObjectURL;
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:fake'), revokeObjectURL: vi.fn() }));
-    try {
-      const f = entrar(EU_EXEMPLO, { 'GET /api/permutas/p-12/documento': { status: 200, corpo: {} } });
-      await ligarModo();
-      await userEvent.click(await waitFor(() => celula('TAVARES', 9)));
-      expect(within(await screen.findByRole('complementary', { name: 'Permuta 13/2026' })).getByRole('button', { name: 'Exportar .docx' })).toBeInTheDocument();
-      await userEvent.click(screen.getByRole('button', { name: 'Fechar o painel da permuta' }));
-      await userEvent.click(celula('BRAGA', 5));
-      await userEvent.click(within(await screen.findByRole('complementary', { name: 'Permuta 12/2026' })).getByRole('button', { name: 'Exportar .docx' }));
-      await waitFor(() => expect(chamadasA(f, 'GET /api/permutas/p-12/documento')).toBe(1));
-      expect(URL.createObjectURL).toHaveBeenCalled();
-    } finally {
-      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: original }));
-    }
+  it('Documento para o SEI desde o registro (a pendente e a autorizada); a que espera o colega não tem o botão', async () => {
+    const f = entrar(EU_EXEMPLO, { 'GET /api/permutas/p-12/documento-sei': { status: 200, corpo: DOCUMENTO_SEI } });
+    await ligarModo();
+    await userEvent.click(await waitFor(() => celula('TAVARES', 9)));
+    const pendente = within(await screen.findByRole('complementary', { name: 'Permuta 13/2026' }));
+    expect(pendente.getByRole('button', { name: 'Documento para o SEI' })).toBeInTheDocument();
+    expect(pendente.queryByRole('button', { name: 'Exportar .docx' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Fechar o painel da permuta' }));
+    await userEvent.click(celula('BRAGA', 5));
+    await userEvent.click(within(await screen.findByRole('complementary', { name: 'Permuta 12/2026' })).getByRole('button', { name: 'Documento para o SEI' }));
+    const janela = within(await screen.findByRole('dialog', { name: 'Documento para o SEI' }));
+    expect(await janela.findByRole('region', { name: 'Prévia do documento' })).toHaveTextContent('FORMULÁRIO DE SOLICITAÇÃO E AUTORIZAÇÃO DE PERMUTA DE SERVIÇO');
+    expect(chamadasA(f, 'GET /api/permutas/p-12/documento-sei')).toBe(1);
   });
 
-  it('Exportar .docx com 409 (a permuta mudou de situação): mostra a frase e lê as permutas de novo', async () => {
-    const f = entrar(GESTOR, { 'GET /api/permutas/p-12/documento': { status: 409, corpo: { erro: 'Só se exporta o documento de uma permuta autorizada.' } } });
+  it('Documento para o SEI com 409 (a permuta mudou de situação): a janela mostra a frase e as permutas são lidas de novo', async () => {
+    const f = entrar(GESTOR, { 'GET /api/permutas/p-12/documento-sei': { status: 409, corpo: { erro: 'Só se exporta o documento de uma permuta aguardando aprovação ou autorizada.' } } });
     await ligarModo();
     await userEvent.click(await waitFor(() => celula('BRAGA', 5)));
     const painel = within(await screen.findByRole('complementary', { name: 'Permuta 12/2026' }));
     const antes = chamadasA(f, 'GET /api/unidades/u-gb/permutas');
-    await userEvent.click(painel.getByRole('button', { name: 'Exportar .docx' }));
-    expect(await painel.findByRole('alert')).toHaveTextContent('Só se exporta o documento de uma permuta autorizada.');
+    await userEvent.click(painel.getByRole('button', { name: 'Documento para o SEI' }));
+    const janela = within(await screen.findByRole('dialog', { name: 'Documento para o SEI' }));
+    expect(await janela.findByRole('alert')).toHaveTextContent('Só se exporta o documento de uma permuta aguardando aprovação ou autorizada.');
+    expect(janela.getByRole('button', { name: 'Copiar' })).toBeDisabled();
     await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-gb/permutas')).toBeGreaterThan(antes));
+    // a janela não pede o documento de novo por causa disso
+    expect(chamadasA(f, 'GET /api/permutas/p-12/documento-sei')).toBe(1);
   });
 
   it('o gestor desfaz uma autorizada: o painel confere ao abrir o Desfazer e só então desfaz', async () => {
@@ -214,7 +221,7 @@ describe('o modo Permutas na Grade (6.85)', () => {
     await userEvent.click(await waitFor(() => celula('TAVARES', 9)));
     const painel = within(await screen.findByRole('complementary', { name: 'Permuta 13/2026' }));
     expect(painel.queryByRole('button', { name: 'Autorizar' })).toBeNull();
-    expect(painel.queryByRole('button', { name: 'Exportar .docx' })).toBeNull();
+    expect(painel.queryByRole('button', { name: 'Documento para o SEI' })).toBeNull();
     await userEvent.click(painel.getByRole('button', { name: 'Recusar' }));
     await userEvent.type(painel.getByLabelText('Motivo da recusa (obrigatório)'), 'Colega sem resposta');
     await userEvent.click(painel.getAllByRole('button', { name: 'Recusar' })[0]!);

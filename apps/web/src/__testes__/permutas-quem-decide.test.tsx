@@ -70,7 +70,7 @@ const abrirPainel = async (numero: string, nome: string, dia: number) => {
   return within(await screen.findByRole('complementary', { name: `Permuta ${numero}` }));
 };
 afterAll(() => esquecerUnidadeDaAba());
-const SEM_BOTOES = ['Autorizar', 'Recusar', 'Desfazer', 'Exportar .docx'];
+const SEM_BOTOES = ['Autorizar', 'Recusar', 'Desfazer', 'Documento para o SEI'];
 
 describe('só quem decide vê os botões da permuta (6.325.1)', () => {
   it('o gestor só da seção, na Grade da seção: a entre seções pendente não tem botões, número SEI nem conta, e diz de quem é', async () => {
@@ -87,7 +87,7 @@ describe('só quem decide vê os botões da permuta (6.325.1)', () => {
     expect(painel.queryByText('Quem autoriza ou desfaz é o gestor da unidade.')).toBeNull();
   });
 
-  it('o gestor só da seção, na entre seções autorizada: sem Desfazer nem Exportar .docx, com a frase de quem decide', async () => {
+  it('o gestor só da seção, na entre seções autorizada: sem Desfazer nem Documento para o SEI, com a frase de quem decide', async () => {
     entrar(GESTOR_DA_SECAO, [{ ...ENTRE_AUTORIZADA, podeDecidir: false, podeEscalar: false }]);
     const painel = await abrirPainel('12/2026', 'BRAGA', 5);
     for (const nome of SEM_BOTOES) expect(painel.queryByRole('button', { name: nome })).toBeNull();
@@ -99,17 +99,17 @@ describe('só quem decide vê os botões da permuta (6.325.1)', () => {
     const botao = await botaoPermutas();
     await waitFor(() => expect(botao).toHaveAccessibleName('Permutas, 1 aguardando aprovação'));
     const painel = await abrirPainel('13/2026', 'TAVARES', 9);
-    for (const nome of ['Autorizar', 'Recusar', 'Exportar .docx']) expect(painel.getByRole('button', { name: nome })).toBeInTheDocument();
+    for (const nome of ['Autorizar', 'Recusar', 'Documento para o SEI']) expect(painel.getByRole('button', { name: nome })).toBeInTheDocument();
     expect(painel.getByLabelText('Número SEI do documento')).toBeInTheDocument();
     expect(painel.queryByText(/^É do /)).toBeNull();
   });
 
-  it('o escalante, na pendente da própria seção: Exportar .docx e o número SEI como sempre, e a frase da unidade (sem sigla)', async () => {
+  it('o escalante, na pendente da própria seção: Documento para o SEI e o número SEI como sempre, e a frase da unidade (sem sigla)', async () => {
     entrar(EU_EXEMPLO, [{ ...DA_SECAO, podeDecidir: false, podeEscalar: true }]);
     const painel = await abrirPainel('13/2026', 'TAVARES', 9);
     expect(painel.queryByRole('button', { name: 'Autorizar' })).toBeNull();
     expect(painel.queryByRole('button', { name: 'Recusar' })).toBeNull();
-    expect(painel.getByRole('button', { name: 'Exportar .docx' })).toBeInTheDocument();
+    expect(painel.getByRole('button', { name: 'Documento para o SEI' })).toBeInTheDocument();
     expect(painel.getByLabelText('Número SEI do documento')).toBeInTheDocument();
     expect(painel.getByText('Quem autoriza ou desfaz é o gestor da unidade.')).toBeInTheDocument();
   });
@@ -119,16 +119,16 @@ describe('só quem decide vê os botões da permuta (6.325.1)', () => {
     const botao = await botaoPermutas();
     await waitFor(() => expect(botao).toHaveAccessibleName('Permutas, 1 aguardando aprovação'));
     const painel = await abrirPainel('13/2026', 'TAVARES', 9);
-    for (const nome of ['Autorizar', 'Recusar', 'Exportar .docx']) expect(painel.getByRole('button', { name: nome })).toBeInTheDocument();
+    for (const nome of ['Autorizar', 'Recusar', 'Documento para o SEI']) expect(painel.getByRole('button', { name: nome })).toBeInTheDocument();
     expect(painel.queryByText(/^É do /)).toBeNull();
   });
 
   // revisão final (Opus): o escalante de cima escala nas seções de baixo (a API deixa baixar o documento e gravar o número SEI), mesmo sem decidir
-  it('o escalante do 2º GB, na permuta interna da 1ª SB: Exportar .docx e o número SEI como sempre, e a frase da unidade (sem "É do")', async () => {
+  it('o escalante do 2º GB, na permuta interna da 1ª SB: Documento para o SEI e o número SEI como sempre, e a frase da unidade (sem "É do")', async () => {
     entrar(ESCALANTE_DE_CIMA, [{ ...DA_SECAO, podeDecidir: false, podeEscalar: true }], 'u-gb');
     const painel = await abrirPainel('13/2026', 'TAVARES', 9);
     expect(painel.queryByRole('button', { name: 'Autorizar' })).toBeNull();
-    expect(painel.getByRole('button', { name: 'Exportar .docx' })).toBeInTheDocument();
+    expect(painel.getByRole('button', { name: 'Documento para o SEI' })).toBeInTheDocument();
     expect(painel.getByLabelText('Número SEI do documento')).toBeInTheDocument();
     expect(painel.getByText('Quem autoriza ou desfaz é o gestor da unidade.')).toBeInTheDocument();
     expect(painel.queryByText(/^É do /)).toBeNull();
@@ -139,7 +139,7 @@ describe('só quem decide vê os botões da permuta (6.325.1)', () => {
     const botao = await botaoPermutas();
     await waitFor(() => expect(botao).toHaveAccessibleName('Permutas, 2 aguardando aprovação'));
     const painel = await abrirPainel('14/2026', 'BRAGA', 5);
-    for (const nome of ['Autorizar', 'Recusar', 'Exportar .docx']) expect(painel.getByRole('button', { name: nome })).toBeInTheDocument();
+    for (const nome of ['Autorizar', 'Recusar', 'Documento para o SEI']) expect(painel.getByRole('button', { name: nome })).toBeInTheDocument();
   });
 
   it('o escalante da seção continua vendo a conta das pendentes da própria seção, mesmo sem decidi-las; a entre seções que ele não decide fica fora', async () => {

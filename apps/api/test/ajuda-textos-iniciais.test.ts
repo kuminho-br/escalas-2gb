@@ -75,14 +75,15 @@ describe('os textos iniciais da ajuda', () => {
       expect(t).not.toContain('não mudam de nome nem de tipo');
     });
 
-    it('a ajuda das Permutas ganha o passo 5, "Exportar .docx", depois do passo 4', () => {
+    it('a ajuda das Permutas tem o passo 5, "Documento para o SEI", depois do passo 4 (6.327)', () => {
       const t = TEXTOS_INICIAIS.permutas;
       const passo4 = t.indexOf('\n4. O militar também pode pedir');
-      const passo5 = t.indexOf('\n5. No painel da permuta, "Exportar .docx" baixa o termo da permuta para assinar.');
+      const passo5 = t.indexOf('\n5. No painel da permuta, "Documento para o SEI" abre o formulário pronto: copie e cole no SEI.');
       expect(passo4).toBeGreaterThan(0);
       expect(passo5).toBeGreaterThan(passo4);
       // o passo 5 fica colado ao 4, antes do parágrafo do gestor
       expect(t.indexOf('O gestor pode desfazer')).toBeGreaterThan(passo5);
+      expect(t).not.toContain('.docx');
     });
   });
 
