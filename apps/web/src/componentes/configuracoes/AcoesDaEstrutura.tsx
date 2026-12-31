@@ -54,7 +54,7 @@ function Janela({ titulo, descricao, aoFechar, children }: { titulo: string; des
           {descricao ? <DialogDescription>{descricao}</DialogDescription> : <DialogDescription className="sr-only">{titulo}</DialogDescription>}
         </DialogHeader>
         {/* a folga de 4 px de cada lado deixa o anel de foco dos campos aparecer inteiro dentro da rolagem */}
-        <div data-slot="janela-da-arvore-miolo" className="-mx-1 min-h-0 overflow-y-auto px-1 [&_[data-slot=dialog-footer]]:sticky [&_[data-slot=dialog-footer]]:bottom-0 [&_[data-slot=dialog-footer]]:bg-superficie [&_[data-slot=dialog-footer]]:pt-2">
+        <div data-slot="janela-da-arvore-miolo" className="-mx-1 min-h-0 overflow-y-auto px-1 [&_[data-slot=dialog-footer]]:sticky [&_[data-slot=dialog-footer]]:bottom-0 [&_[data-slot=dialog-footer]]:bg-superficie [&_[data-slot=dialog-footer]]:pt-2 [&_[data-slot=dialog-footer]]:pb-1">
           {children}
         </div>
       </DialogContent>

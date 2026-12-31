@@ -359,7 +359,7 @@ export async function aplicar(tx: Consulta, usuarioId: string, hoje: string, pla
       if (!un) return 'A unidade não foi achada.';
       const feito = await extinguirUnidade(tx, usuarioId, hoje, un, p.ate!);
       if (!feito.ok) {
-        // o que a tela diria ("Antes de extinguir, mova a unidade e os 2 militares lotados.") é o aviso da linha
+        // o que a tela diria ("Antes de extinguir, mova a unidade de baixo e os 2 militares lotados.") é o aviso da linha
         linhas[i]!.avisos.push(textoDaFalha(feito));
         return feito;
       }

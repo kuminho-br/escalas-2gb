@@ -122,7 +122,7 @@ describe('a árvore de unidades (6.25)', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Extinguir' }));
     const janela = await screen.findByRole('dialog', { name: 'Extinguir DA?' });
     expect(within(janela).getByText(/Ligado a esta unidade: 1 unidade abaixo\./)).toBeInTheDocument();
-    expect(within(janela).getByText('Antes de extinguir, mova a unidade.')).toBeInTheDocument();
+    expect(within(janela).getByText('Antes de extinguir, mova a unidade de baixo.')).toBeInTheDocument();
   });
 
   // 9.4 (P10): no notebook de 1366 × 768 o "Mover <sigla> para…" passava da tela; as janelas da Árvore têm altura máxima e rolam por dentro, com o título e os botões à vista
@@ -145,6 +145,8 @@ describe('a árvore de unidades (6.25)', () => {
       // os botões ficam colados no fim da área visível do miolo (a regra é do miolo, que não tem como o jsdom calcular: confere-se a classe)
       expect(miolo!.className, nome).toContain('[&_[data-slot=dialog-footer]]:sticky');
       expect(miolo!.className, nome).toContain('[&_[data-slot=dialog-footer]]:bottom-0');
+      // 9.4.1: o rodapé tem folga embaixo (4 px = o contorno de foco de 2 px mais o afastamento de 2 px), para o contorno de "Cancelar" e do botão aparecer inteiro
+      expect(miolo!.className, nome).toContain('[&_[data-slot=dialog-footer]]:pb-1');
       await userEvent.click(within(janela).getByRole('button', { name: 'Cancelar' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     }
@@ -166,13 +168,13 @@ describe('a árvore de unidades (6.25)', () => {
   });
 
   it('o 409 de extinguir aparece na janela, que continua aberta', async () => {
-    comEstrutura({ 'POST /api/unidades/u-divop/extinguir': { status: 409, corpo: { erro: 'Antes de extinguir, mova a unidade e os 2 militares lotados.' } } });
+    comEstrutura({ 'POST /api/unidades/u-divop/extinguir': { status: 409, corpo: { erro: 'Antes de extinguir, mova a unidade de baixo e os 2 militares lotados.' } } });
     abrir('/estrutura');
     await abrirMenu('DivOp');
     await userEvent.click(screen.getByRole('menuitem', { name: 'Extinguir' }));
     const janela = await screen.findByRole('dialog');
     await userEvent.click(within(janela).getByRole('button', { name: 'Extinguir' }));
-    expect(await within(janela).findByRole('alert')).toHaveTextContent('Antes de extinguir, mova a unidade e os 2 militares lotados.');
+    expect(await within(janela).findByRole('alert')).toHaveTextContent('Antes de extinguir, mova a unidade de baixo e os 2 militares lotados.');
   });
 
   it('exclui a unidade sem nada ligado, depois de confirmar', async () => {
