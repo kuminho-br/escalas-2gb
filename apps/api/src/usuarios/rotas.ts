@@ -4,6 +4,7 @@ import { hashPassword } from 'better-auth/crypto';
 import { EncerrarPapel, NovaDelegacao, NovoPapel, type AcessoDoMilitar, type Papel, type PapelDoMilitar, type SenhaProvisoria, type SituacaoDoAcesso } from 'contratos';
 import { Hono } from 'hono';
 import { ehAdministrador, exigirSessao, GESTAO, temPapel, temPapelAcima, temPapelTitular, type AmbienteApi } from '../acesso.ts';
+import { ordemDaArvore } from '../arvore.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { exigirPapelNoRegistro } from '../cadastros/militares.ts';
@@ -93,7 +94,9 @@ export async function montarAcesso(c: Consulta, militarId: string): Promise<Aces
 }
 
 /** As unidades de uma lista, escritas como a lotação (as marcas do tipo, 6.92) e com a sigla da de cima. */
-type UnidadeDaLista = { id: string; sigla: string; nivel: number; tipo: string; mae_id: string | null; mae_sigla: string | null };
+/** `trilha`: as siglas do alto da árvore até a unidade (9.4.6): a ordem da lista é a da árvore da tela, e não a do caminho do banco, feito de ids. */
+type UnidadeDaLista = { id: string; sigla: string; nivel: number; tipo: string; mae_id: string | null; mae_sigla: string | null; trilha: string[] };
+const TRILHA_DA_UNIDADE = 'array(select a.sigla::text from unidade a where u.caminho <@ a.caminho order by nlevel(a.caminho)) as trilha';
 async function comRotulo(c: Consulta, rows: UnidadeDaLista[], hoje: string): Promise<AcessoDoMilitar['unidadesParaPapel']> {
   const rotulos = await rotuloDaLotacao(c, rows.map((u) => u.id), hoje);
   return rows.map((u) => ({ id: u.id, sigla: u.sigla, nivel: Number(u.nivel), tipo: u.tipo, maeId: u.mae_id, maeSigla: u.mae_sigla, rotulo: rotulos.get(u.id) ?? u.sigla }));
@@ -117,10 +120,11 @@ async function quemPodeDar(c: Consulta, usuarioId: string, hoje: string): Promis
     filtro = `and exists (select 1 from papel_usuario pu join unidade a on a.id = pu.unidade_id where pu.usuario_id = $1 and pu.papel = 'gestor' and ${vigente} and a.caminho @> u.caminho)`;
   }
   const { rows } = await c.query<UnidadeDaLista>(
-    `select u.id, u.sigla, u.tipo, u.mae_id, (select m.sigla from unidade m where m.id = u.mae_id) as mae_sigla, nlevel(u.caminho) - 1 as nivel
-       from unidade u where (u.ate is null or u.ate >= $2::date) and $1::uuid is not null ${filtro} order by u.caminho`,
+    `select u.id, u.sigla, u.tipo, u.mae_id, (select m.sigla from unidade m where m.id = u.mae_id) as mae_sigla, nlevel(u.caminho) - 1 as nivel, ${TRILHA_DA_UNIDADE}
+       from unidade u where (u.ate is null or u.ate >= $2::date) and $1::uuid is not null ${filtro}`,
     [usuarioId, hoje],
   );
+  rows.sort((x, y) => ordemDaArvore(x.trilha, y.trilha));
   // o rótulo da unidade é o mesmo da lotação do militar (as marcas do tipo)
   return { papeisQuePodeDar, unidadesParaPapel: await comRotulo(c, rows, hoje) };
 }
@@ -131,16 +135,16 @@ async function quemPodeDar(c: Consulta, usuarioId: string, hoje: string): Promis
  */
 async function quemPodeDelegar(c: Consulta, usuarioId: string, militarId: string, hoje: string): Promise<Pick<AcessoDoMilitar, 'podeDelegar' | 'unidadesParaDelegar'>> {
   const { rows } = await c.query<UnidadeDaLista>(
-    `select u.id, u.sigla, u.tipo, u.mae_id, (select m.sigla from unidade m where m.id = u.mae_id) as mae_sigla, nlevel(u.caminho) - 1 as nivel
+    `select u.id, u.sigla, u.tipo, u.mae_id, (select m.sigla from unidade m where m.id = u.mae_id) as mae_sigla, nlevel(u.caminho) - 1 as nivel, ${TRILHA_DA_UNIDADE}
        from unidade u
       where (u.ate is null or u.ate >= $3::date)
         and exists (select 1 from papel_usuario pu join unidade a on a.id = pu.unidade_id
                      where pu.usuario_id = $1 and pu.papel = 'gestor' and pu.delegado_de is null and pu.desde <= $3::date and (pu.ate is null or pu.ate >= $3::date) and a.caminho @> u.caminho)
         and exists (select 1 from papel_usuario k join usuario ku on ku.id = k.usuario_id join unidade ak on ak.id = k.unidade_id
-                     where ku.militar_id = $2 and k.papel = 'escalante' and k.desde <= $3::date and (k.ate is null or k.ate >= $3::date) and ak.caminho @> u.caminho)
-      order by u.caminho`,
+                     where ku.militar_id = $2 and k.papel = 'escalante' and k.desde <= $3::date and (k.ate is null or k.ate >= $3::date) and ak.caminho @> u.caminho)`,
     [usuarioId, militarId, hoje],
   );
+  rows.sort((x, y) => ordemDaArvore(x.trilha, y.trilha));
   return { podeDelegar: rows.length > 0, unidadesParaDelegar: await comRotulo(c, rows, hoje) };
 }
 
