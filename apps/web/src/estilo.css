@@ -465,6 +465,8 @@
   height: 1.62em;
   flex: none;
   max-width: none;
+  /* o brasão (256 × 248) cabe na caixa quadrada sem esticar */
+  object-fit: contain;
 }
 .cenario-login__conjunta > [data-traco] {
   width: max(1px, 0.024em);
