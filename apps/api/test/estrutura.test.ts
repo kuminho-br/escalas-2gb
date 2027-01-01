@@ -390,3 +390,18 @@ describe('excluir', () => {
     expect((await excluir(da, 'escalante')).status).toBe(403);
   });
 });
+
+// 9.4.6: quem tem nível de acesso em duas unidades da mesma altura começa a árvore pela de sigla menor, contando os números, e não pela de menor id: a "10ª SB" tem o menor id e a "2ª SB", o maior
+describe('a raiz de quem tem nível em duas unidades da mesma altura (9.4.6)', () => {
+  it('com nível na 10ª SB e na 2ª SB, irmãs, a árvore começa pela 2ª SB', async () => {
+    const criarComId = (id: string, sigla: string, maeId: string) => inserir(api.banco, 'unidade', { id, tipo: 'secao_administrativa', sigla, nome: `${sigla} (fictícia)`, mae_id: maeId, desde: '2026-11-01' });
+    const mae = await inserir(api.banco, 'unidade', { id: '00000000-0000-4000-8000-0000000000f0', tipo: 'divisao', sigla: 'ZZ-MAE-RAIZ', nome: 'Mãe fictícia', mae_id: api.ids.gb, desde: '2026-11-01' });
+    const dez = await criarComId('00000000-0000-4000-8000-0000000000a1', '10ª SB', mae);
+    const dois = await criarComId('00000000-0000-4000-8000-0000000000c3', '2ª SB', mae);
+    const p = await entrarComo(api, { matricula: '100779-9', nome: 'DUASIRMAS', nivel: { papel: 'gestor', unidadeId: dez } });
+    await inserir(api.banco, 'papel_usuario', { usuario_id: p.usuarioId, unidade_id: dois, papel: 'gestor', desde: '2026-11-01' });
+    const raiz: NoDaArvore = await (await p.pedir('GET', '/api/estrutura')).json();
+    expect(raiz.sigla).toBe('2ª SB');
+    expect(raiz.id).toBe(dois);
+  });
+});
