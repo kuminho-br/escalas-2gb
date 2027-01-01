@@ -377,6 +377,8 @@ describe('mover para onde o nome se repete (6.306.2)', () => {
     const nomesRepetidos = [
       { cadastro: 'servico', nome: 'PE Seguro', unidadeDeBaixo: 'DA', unidadeDeCima: 'DivOp' },
       { cadastro: 'equipe', nome: 'Plantão', unidadeDeBaixo: '3ª SB', unidadeDeCima: '2º GB' },
+      // 9.1.1: o cadastro do modelo de guarnição vem da API com o nome da tabela, `modelo_guarnicao`
+      { cadastro: 'modelo_guarnicao', nome: 'ABT', unidadeDeBaixo: '2ª SB', unidadeDeCima: '2º GB' },
     ];
     comEstrutura({ 'GET /api/unidades/u-da/efeito-de-mover': { status: 200, corpo: EFEITO }, 'PATCH /api/unidades/u-da': { status: 409, corpo: { erro, campos: { maeId: erro }, nomesRepetidos } } });
     abrir('/estrutura');
@@ -391,6 +393,7 @@ describe('mover para onde o nome se repete (6.306.2)', () => {
     expect(within(lista).getAllByRole('listitem').map((l) => l.textContent)).toEqual([
       'PE Seguro (serviço): DA e DivOp',
       'Plantão (equipe): 3ª SB e 2º GB',
+      'ABT (guarnição): 2ª SB e 2º GB',
     ]);
   });
 });
