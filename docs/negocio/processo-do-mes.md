@@ -1,6 +1,6 @@
 # Processo do mês — diagrama de atividades
 
-Fonte: Diagrama de Atividades do claude.ai (v0.2, rascunho de 15/11/2026), colhido em 20/11/2026; a tabela de versões não veio (histórico no git). Quem cuida: DOCUMENTAÇÃO. As pontas soltas E1 a E7 seguem em aberto (a E8 foi respondida); a seção 4 foi refeita para o sistema novo em 25/11/2026.
+Fonte: Diagrama de Atividades do claude.ai (v0.2, rascunho de 15/11/2026), colhido em 20/11/2026; a tabela de versões não veio (histórico no git). Quem cuida: DOCUMENTAÇÃO. As pontas soltas E1, E2 e E5 a E7 seguem em aberto (a E3, a E4 e a E8 foram respondidas); a seção 4 foi refeita para o sistema novo em 25/11/2026 e conferida em 31/12/2026.
 
 ## 1. Escopo
 
@@ -90,9 +90,9 @@ flowchart TB
   E11 --> FIM
 ```
 
-## 4. Onde cada atividade toca o sistema novo (25/11/2026)
+## 4. Onde cada atividade toca o sistema novo (31/12/2026)
 
-Cruzamento com a `main` depois da 7.5. Não muda o fluxo da seção 2, que é o que o usuário contou: mostra o que o escalante já faz no sistema e o que ainda faz por fora. O andamento está no [roadmap](../superpowers/plans/2026-11-16-roadmap-migracao.md); as regras, no [catálogo](regras/LEIAME.md).
+Cruzamento com a `main` depois da 9.4.1. A escala de janeiro de 2027 foi feita toda no sistema. Não muda o fluxo da seção 2, que é o que o usuário contou: mostra o que o escalante já faz no sistema e o que ainda faz por fora. O andamento está no [roadmap](../superpowers/plans/2026-11-16-roadmap-migracao.md); as regras, no [catálogo](regras/LEIAME.md).
 
 | # | Atividade | No sistema novo | Situação |
 |---|---|---|---|
@@ -103,11 +103,11 @@ Cruzamento com a `main` depois da 7.5. Não muda o fluxo da seção 2, que é o 
 | 5 | Cotas e operações do mês | Tela Cotas; a diária é o próprio serviço (RN-33 a RN-35, RN-83) | Feito |
 | 6 | Alterações no cadastro dos militares | Pecúlio (a SP), Habilitações na ficha da escala (a seção) e afastamentos (RN-135, RN-136) | Feito |
 | 7 | Quais escalas produzir | Cadastro de Escalas, com os serviços de cada uma (RN-100) | Feito |
-| 8 | Pré-escala | Pronto nos turnos e expediente do ADM; o Saldo e o JES do ADM à mão (RN-13, RN-20, RN-22) | Feito; a distribuição nas vagas e o JES do Pronto, fase 8 |
-| 9–10 | Operações extraordinárias | Lançadas à mão na Escala do mês, com as cotas restantes à vista (RN-114) | Em parte: a distribuição pelas cotas é da fase 8 |
-| 11 | Conferência e assinatura do Chefe | O gestor publica (RN-119); a assinatura fica fora do sistema (RN-27) | Em parte |
-| 12 | Publicação | Estados da escala: prévia (unidade e as de baixo) e publicada (corporação) (RN-118) | Feito (7.3.1 a 7.5); o documento .xlsx, fase 8 |
-| 13–14 | Permutas | Troca de dois ordinários na Grade geral; o registro da permuta e a busca por permutantes, fase 9 (RN-86 a RN-88) | Em parte |
+| 8 | Pré-escala | Pronto nos turnos, já na guarnição e na função de quem tem função padrão, e expediente do ADM; o Saldo e o JES à mão (RN-13, RN-20, RN-22, RN-144) | Feito |
+| 9–10 | Operações extraordinárias | Lançadas à mão na Escala do mês, com as cotas restantes à vista (RN-114) | Feito, à mão (a distribuição automática não entra; 18/12/2026) |
+| 11 | Conferência e assinatura do Chefe | O gestor publica (RN-119). O PDF da escala do mês sai com a linha de quem assina, indicado no cadastro da escala (RS-01); a assinatura em si é fora do sistema | Em parte |
+| 12 | Publicação | Estados da escala: prévia (unidade e as de baixo) e publicada (corporação) (RN-118) | Feito (7.3.1 a 7.5); o documento sai em PDF (6.161) |
+| 13–14 | Permutas | O militar pede pela Minha escala ou oferece no mural; o gestor autoriza no sistema, e a Grade só muda depois disso. O gestor também registra pela Grade. O documento para o SEI sai pronto para colar (RN-86 a RN-88) | Feito (6.85, 6.140, 6.324 e 9.2) |
 | 15 | Realocações ao longo do mês | Mudança numa escala publicada abre a retificação; o turno que já começou só o gestor altera, com justificativa e registro (RN-85, RN-119, RN-120) | Feito |
 | 16 | Envio da escala executada | O botão "Remessar" trava a escala, guarda o número do SEI e gera o PDF "Escala executada", com a folha final de permutas e alterações; o chefe da SB junta o PDF ao processo no SEI (RN-177) | Funciona (6.273) |
 
@@ -116,9 +116,9 @@ Cruzamento com a `main` depois da 7.5. Não muda o fluxo da seção 2, que é o 
 Pontos que não podem ser afirmados sem confirmação do usuário:
 
 - **E2 — Momento da assinatura do Chefe da SB:** no sistema novo, quem publica é o gestor (RN-119). Fica em aberto se a assinatura acompanha a publicação, a escala final ao fim do mês, ou as duas.
-- **E3 — Permutas:** o diagrama as coloca depois da publicação da pré-escala; confirmar. Também não foi dito o que acontece quando o Chefe reprova (o desenho devolve ao militar, mas isso é suposição) nem quem registra a permuta aprovada na planilha (desenhado como Escalante, em "Realoca, corrige e altera").
+- **E3 — Permutas:** respondida no sistema novo (RN-87 e RN-88): o militar pede depois que a escala sai do rascunho; se o gestor recusa, a Grade não muda e ele pode pedir de novo; quem autoriza já aplica a troca, sem outro registro.
 - **E4 — Envio às instâncias superiores:** respondido em 18/12/2026: a escala executada vai pelo SEI, e quem envia é o chefe da SB (RN-177).
 - **E5 — Ordem dos passos 3 a 7:** as verificações e cadastros foram listados nesta ordem pelo usuário; confirmar se a ordem é obrigatória ou se algum passo pode ocorrer em paralelo.
 - **E6 — Desvios e exceções:** o diagrama cobre só o fluxo principal (militar não preenche o formulário, escala reprovada na conferência, voluntariado insuficiente para a meta de ativação etc. não foram descritos).
 - **E7 — Processos vizinhos:** o usuário indicou que outros processos alimentam este; quais são e o que entregam não foi levantado.
-- **E8 — Quem aprova a permuta:** respondida pela RN-88: o Chefe aprova fora do sistema, e o escalante registra só a troca já aprovada.
+- **E8 — Quem aprova a permuta:** respondida pela RN-88: o gestor da unidade (na seção, o chefe) autoriza no sistema; recusada, a Grade não muda.

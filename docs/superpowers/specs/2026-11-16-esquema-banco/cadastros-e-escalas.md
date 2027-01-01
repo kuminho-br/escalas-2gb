@@ -2,6 +2,8 @@
 
 Parte do [esquema do banco](../2026-11-16-esquema-banco.md). O que se cadastra antes de montar o mês, e o que a unidade de cima trava ou muda nas de baixo.
 
+**Nome único na linha (migração `0130_nome_unico_na_linha`):** o nome de serviço, escala, guarnição, função e equipe não se repete entre a unidade, as de cima e as de baixo, sem diferença de maiúsculas. Duas unidades irmãs podem usar o mesmo nome. Um gatilho recusa a repetição ao criar, renomear ou mudar de unidade.
+
 ## Serviços, turnos e funções
 
 ### servico
@@ -9,13 +11,12 @@ Parte do [esquema do banco](../2026-11-16-esquema-banco.md). O que se cadastra a
 |---|---|---|
 | id | uuid PK | |
 | unidade_id | uuid FK | dona |
-| nome | text | único por unidade |
+| nome | text | único na linha da árvore (0130) |
 | tipo | text | `ordinario`, `pjes`, `diaria` (o expediente do Adm é `ordinario`) |
 | operacao | text null | só quando `tipo = 'diaria'` (check; RN-83) |
 | rotulo_impressao | text null | antiga coluna ORIGEM (B49); vazio = nome |
 | cor | text | hex `#RRGGBB`, usada nos blocos da grade e nas etiquetas |
 | ativo | boolean | |
-| fixo | boolean | `default false`; definido por gatilho pelo nome (migração 0020). Pronto, Saldo e Expediente são `ordinario` e JES é `pjes`; num serviço fixo o nome, o tipo e a situação não mudam |
 
 ### turno
 | Coluna | Tipo | Regra |
@@ -43,7 +44,7 @@ O que a guarnição faz (Incêndio, APH, Salvamento, Incêndio em vegetação, A
 |---|---|---|
 | id | uuid PK | |
 | unidade_id | uuid FK | catálogo da unidade (RN-94); herdado pelas de baixo |
-| nome | text | "Motorista", "Chefe", "Socorrista"; único por unidade |
+| nome | text | "Motorista", "Chefe", "Socorrista"; único na linha da árvore (0130) |
 
 Quais funções um serviço usa não é cadastrado: sai das guarnições ligadas às escalas do serviço (decidido em 17/11/2026).
 
@@ -56,7 +57,7 @@ Qual serviço cumpre cada papel numa unidade: `rodizio` (o Pronto, no rodízio d
 | papel | text | `rodizio`, `administrativo` ou `operacional` |
 | servico_id | uuid FK | o serviço que cumpre o papel; apagar o serviço apaga a linha |
 
-Enquanto o nome ainda decide em algum lugar (até a etapa 5 da herança), o serviço que nasce, ou é renomeado, com o nome de um papel assume o papel na unidade se ela ainda não tem quem o cumpra; quem já tem não é trocado.
+O nome não decide mais nada: a `0132_servico_fixo_sai` tirou a coluna `servico.fixo` e os gatilhos que a definiam e que davam o papel pelo nome. Quem protege o serviço de ser apagado ou desativado é o papel.
 
 ## Guarnições
 
@@ -65,7 +66,7 @@ Enquanto o nome ainda decide em algum lugar (até a etapa 5 da herança), o serv
 |---|---|---|
 | id | uuid PK | |
 | unidade_id | uuid FK | dona; pode ser seção ou GB |
-| nome | text | único por unidade |
+| nome | text | único na linha da árvore (0130) |
 | atividade_id | uuid FK null | sem uso desde a entrega 3.1: a guarnição é um modelo, sem atividade (17/11/2026) |
 
 A guarnição é definida pela atividade e pela composição (funções com mínimo, máximo e CNH). Cada guarnição é um card na escala; não há agrupamento de cards (decidido em 17/11/2026). Ela pode servir a mais de uma escala.
@@ -105,7 +106,7 @@ Vagas obrigatórias = `minimo`; vagas acima do mínimo = `maximo - minimo` (sem 
 |---|---|---|
 | id | uuid PK | |
 | unidade_id | uuid FK | dona; seção ou nível acima |
-| nome | text | único por unidade |
+| nome | text | único na linha da árvore (0130) |
 | titulo | text | título no documento |
 | militares_doc | text | `todos` ou `escalados` |
 | dias_doc | text | `todos` ou `com_escalados` |
@@ -123,6 +124,7 @@ Troca a lista em texto `ESCALAS.SERVIÇOS` (RN-100).
 | escala_id | uuid FK | PK composta |
 | servico_id | uuid FK | PK composta |
 | ordem | int | ordem de preenchimento (Pronto, então JES, então Saldo; RN-13); única por escala |
+| papel | text null | só na escala de rodada de cotas (os oficiais): `saldo` (o serviço da rodada) ou `lancado_antes` (os lançados à mão antes dela, como o JES). Migração `0134_papel_na_escala_dos_oficiais` |
 
 ### escala_vinculo_versao e escala_guarnicao
 Quais guarnições servem cada turno da escala, com vigência (RN-09, RN-93).
@@ -151,6 +153,9 @@ A âncora do ciclo do Pronto: "a equipe da posição P trabalha no dia D". A uni
 ### equipe_desligada
 Uma equipe que uma unidade tirou do rodízio, de um mês em diante (`desde`, dia 1), até voltar (`ate`, opcional). No máximo um período em aberto por equipe e unidade. Migração `0064_ciclo_do_pronto`.
 
+### escala_desligada
+Uma escala herdada que a unidade desligou para si e para as de baixo, de um mês em diante (`desde`, dia 1), até religar (`ate`, opcional). Guarda quem desligou (`desligada_por`). No máximo um período em aberto por escala e unidade. Migração `0136_escala_desligada`.
+
 ### trava
 A marca que a unidade de cima põe num assunto da configuração ou num item, valendo para as de baixo, nunca para ela mesma. `assunto` é um dos temas (serviços, guarnições, funções, equipes, regras, ajuda, endereço, escalas, feriados, cotas, voluntariado, cronograma); `item_id` só em serviços, guarnições e escalas (`0067_adaptacao`).
 
@@ -172,12 +177,25 @@ Uma opção de lista do ESE, o sistema de escalas do CBMPE (6.264.1, migração 
 
 O lançamento tem o grupo como pai, e a função tem o lançamento; os outros tipos não têm pai. `so_no_editar` marca a função que só a tela Editar do ESE oferece. Único por tipo, pai e nome. A migração traz a carga inicial do catálogo.
 
-As equivalências ficam nos cadastros, vazias por padrão (vazio quer dizer "não vai ao ESE"): `unidade.ese_ome_id` e `unidade.ese_ponto_base_id` (em qualquer unidade), `guarnicao.ese_lancamento_id`, `servico.ese_categoria_id` e `turno.ese_turno_id`. Um gatilho confere se o item é do tipo que o campo pede.
+As equivalências ficam nos cadastros, vazias por padrão (vazio quer dizer "não vai ao ESE"): `unidade.ese_ome_id` e `unidade.ese_ponto_base_id` (em qualquer unidade), `servico.ese_categoria_id` e `turno.ese_turno_id`. A da guarnição fica em `guarnicao_ese`, por unidade. Um gatilho confere se o item é do tipo que o campo pede.
+
+### guarnicao_ese
+A equivalência da guarnição no ESE, por unidade e por modo (6.268.1, migração `0131_ese_por_unidade`): a mesma guarnição pode ir a lançamentos diferentes em unidades diferentes.
+
+| Coluna | Tipo | Regra |
+|---|---|---|
+| id | uuid PK | |
+| guarnicao_id | uuid FK | apagar a guarnição apaga a linha |
+| unidade_id | uuid FK | |
+| modo | text | `normal` ou `acumulada` (quando há acúmulo de funções) |
+| lancamento_id | uuid FK null | item do tipo lançamento |
+
+Único por (guarnicao_id, unidade_id, modo).
+
+### guarnicao_ese_funcao
+A função do ESE de cada função da guarnição, dentro de uma `guarnicao_ese`. `acumuladas` é a lista das funções que o militar acumula, sem repetição e em ordem (check `ese_acumuladas_em_ordem`); vazia quando ele faz só uma. `ese_funcao_id` precisa ser função do lançamento escolhido. Único por (guarnicao_ese_id, funcao_id, acumuladas). Migração `0131_ese_por_unidade`.
 
 ### guarnicao_funcao_ese
+Substituída na 6.268.1 por `guarnicao_ese` e `guarnicao_ese_funcao`; a exportação não lê mais esta tabela nem `guarnicao.ese_lancamento_id`. As duas continuam no banco, e só as rotinas de copiar e fundir cadastros ainda mexem nelas.
+
 A função do ESE de cada função de cada guarnição (PK `guarnicao_id, funcao_id`; a coluna `id` existe só para a auditoria). Um gatilho confere se a função do ESE pertence ao lançamento que a guarnição tem agora. Trocar o lançamento da guarnição depois não apaga as linhas: elas ficam guardadas e deixam de valer.
-
-## O adjunto de dia
-
-### funcao_do_adjunto
-Qual função de guarnição é a do adjunto de dia, uma linha por unidade (PK `unidade_id`; a coluna `id` existe só para a auditoria). Vale a da própria unidade ou a da unidade de cima mais próxima que escolheu; a herança é feita na leitura. Veio das Instruções (`instrucao_config`) na `0122_funcao_do_adjunto_na_escala` (6.284), para a escala deixar de ler as Instruções (acoplamento A01).

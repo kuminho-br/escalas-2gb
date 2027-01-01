@@ -22,7 +22,7 @@ A instrução dada num dia numa unidade: data, horário, quem ministrou, o adjun
 A presença de cada militar numa aplicação, com o motivo da falta. Migração `0057_instrucoes`.
 
 ### instrucao_config (removida)
-A configuração da unidade: qual função de guarnição é a do adjunto, que registra a instrução do dia. Migração `0057_instrucoes`. Saiu na `0122_funcao_do_adjunto_na_escala` (6.284): a escolha foi para [`funcao_do_adjunto`](cadastros-e-escalas.md), na escala.
+A configuração da unidade: qual função de guarnição é a do adjunto, que registra a instrução do dia. Migração `0057_instrucoes`. Saiu na `0122_funcao_do_adjunto_na_escala` (6.284): a escolha foi para `funcao_do_adjunto`, na escala, e saiu do sistema na `0133_funcao_do_adjunto_sai` (6.312).
 
 ### instrucao_foto
 As fotos de comprovação do registro da instrução do dia (6.204, migração `0107_foto_da_aplicacao`). O conteúdo fica em `arquivo`; aqui ficam o registro (`aplicacao_id`), quem enviou e quando e, se a foto for apagada, quem apagou e quando.

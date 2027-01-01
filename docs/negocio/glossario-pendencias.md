@@ -15,9 +15,9 @@ Perguntas para levar aos escalantes. Ao responder, a resposta vai para o termo, 
 | G6 | Modelo de guarnição | A sigla é ABT ou ABTS? O que significam ABT, AR, ACO e UT? | P7 |
 | G7 | Saldo | O "Adm hipotecado" do normativo (RN-69) é o mesmo que o Saldo do ADM? | P21 |
 | G8 | Modelo de guarnição | INCÊNDIO, PRÉ-HOSPITALAR e SALVAMENTO, blocos do documento oficial, são modelos de guarnição ou outra coisa? O usuário citou de passagem (14/11/2026) as guarnições aquartelado, incêndio, APH e salvamento. | P25 |
-| G9 | Serviço | O serviço tem um "rótulo de impressão", herdeiro da coluna ORIGEM do protótipo (o rótulo depois da função no documento: "MOTORISTA - PJES"). Ele continua com esse uso no documento da fase 8? E o nome "origem" fica só para a origem da cota? | P26 |
+| G9 | Serviço | O serviço tem um "rótulo de impressão", herdeiro da coluna ORIGEM do protótipo (o rótulo depois da função no documento: "MOTORISTA - PJES"). Hoje ele só sai na planilha de pagamento das cotas, e não nos PDFs da escala. Ele ainda precisa existir? | P26 |
 
-As marcações da planilha antiga de permutas (PERMUTA, ENTROU, SÓ 1ºT, SÓ 2ºT; era P11) ficam para as specs de permutas, no começo da fase 9. O formato da escala do dia (era P28) é a P-32 do [catálogo](regras/normativo-a-validar.md).
+As marcações da planilha antiga de permutas (PERMUTA, ENTROU, SÓ 1ºT, SÓ 2ºT; era P11) não têm uso no sistema novo: a permuta é registrada com os dois serviços, um turno por vez (RN-86 a RN-88). O formato da escala do dia (era P28) é o do PDF do Efetivo do dia (RN-121).
 
 ## Divergências abertas
 
@@ -27,7 +27,7 @@ As marcações da planilha antiga de permutas (PERMUTA, ENTROU, SÓ 1ºT, SÓ 2�
 
 ## Respondidas ou sem efeito no sistema novo
 
-- **Respondidas pelo catálogo:** P3 (a origem é da cota, RN-35), P4 (diárias, RN-04), P9 (CNH, RN-12), P12 (funções, RN-94), P14 (Saldo, RN-13), P15 e P23 (voluntariado por faixa, RN-105; o passado, RN-85), P17 (JES para não voluntário, RN-46), P19 (ordem de preenchimento, RN-13), P22 (Apoio Operacional Aquartelado, RN-96), P24 (hierarquia da CNH, fixa no código).
+- **Respondidas pelo catálogo:** P3 (a origem era da cota, e saiu em 27/11/2026; RN-35), P4 (diárias, RN-04), P9 (CNH, RN-12), P12 (funções, RN-94), P14 (Saldo, RN-13), P15 e P23 (voluntariado por faixa, RN-105; o passado, RN-85), P17 (JES para não voluntário, RN-46), P19 (ordem de preenchimento, RN-13), P22 (Apoio Operacional Aquartelado, RN-96), P24 (hierarquia da CNH, fixa no código).
 - **Respondida pelo QOD:** G1 (SB é Seção de Bombeiros, pela aba de siglas do QOD; spec de estrutura e competências, 30/11/2026).
 - **Respondidas pelo sistema novo:** P6 (a escala é o agrupamento de serviços; as telas têm nomes próprios: Escala do mês, Grade geral), P8 (militar de outra unidade, RN-32), P16 (Configurações, com o painel geral e as da escala), P20 (a diária é o próprio serviço, RN-83; ver a D18), P27 (a prioridade da guarnição não é mais editável; a ordem é a da meta de ativação, RN-108).
 - **Sem efeito:** P18 e as divergências D1 a D17 eram entre o protótipo e o catálogo do claude.ai (abas, colunas, cartões de entrega); o sistema novo tem uma fonte só, o banco.

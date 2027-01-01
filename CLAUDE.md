@@ -1,6 +1,6 @@
-# Sistema de Escalas 2º GB
+# Nexus (Sistema de Escalas 2º GB)
 
-Automação das escalas de serviço da 1ª SB / 2º GB (Corpo de Bombeiros Militar de Pernambuco).
+Nexus é o nome do sistema nas telas desde 31/12/2026; o repositório e as pastas mantêm o nome antigo. Automação das escalas de serviço da 1ª SB / 2º GB (Corpo de Bombeiros Militar de Pernambuco).
 
 - **Sistema novo (onde está o trabalho):** API Hono + Postgres, site React e um motor de regras em TypeScript. A fase atual e o que vem depois estão em `docs/superpowers/plans/2026-11-16-roadmap-migracao.md`; este arquivo não registra o estado do projeto.
 - **Protótipo:** Google Apps Script + Google Sheets, usado como referência das regras. Instruções em `prototipo/CLAUDE.md`.

@@ -1,4 +1,4 @@
-# Roadmap — histórico da fase 6, parte 2 de 6
+# Roadmap — histórico da fase 6, parte 2 de 7
 
 As entregas da fase 6 já em produção, na ordem em que entraram no histórico, da entrada "6.98" à "6.111". As mais recentes ficam no [histórico do roadmap](../2026-11-16-roadmap-historico.md); o que está na fila fica no [roadmap](../2026-11-16-roadmap-migracao.md). Dividido em 19/12/2026 para caber na régua (25 KB por arquivo).
 
