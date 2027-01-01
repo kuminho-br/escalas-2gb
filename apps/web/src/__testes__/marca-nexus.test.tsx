@@ -56,6 +56,12 @@ describe('o desenho (decisão 1: o cabo liso e o cabo com riscos)', () => {
     }
   });
 
+  it('o símbolo de 40 px tem o traço da ponta de baixo da corda, à direita do mosquetão, no fim da lista de riscos (9.3.1)', () => {
+    render(<MarcaNexus fundo="claro" tamanho={40} />);
+    expect(riscos()!.getAttribute('d')).toMatch(/M63\.3 89\.45L56\.7 94\.05$/);
+    expect(riscos()).toHaveAttribute('stroke-width', '2');
+  });
+
   it('sem o nome ao lado, o símbolo tem o texto alternativo "Nexus"; com o nome, o desenho é decorativo e o texto "NEXUS" é o nome', () => {
     const { rerender } = render(<MarcaNexus fundo="claro" />);
     expect(screen.getByRole('img', { name: 'Nexus' })).toBeInTheDocument();
@@ -126,6 +132,16 @@ describe('a aba do navegador e o ícone do celular (decisão 8)', () => {
     const celular = readFileSync(join(raiz, 'public', 'icone-do-celular.svg'), 'utf8');
     expect(celular).toMatch(/<rect[^>]*fill="#8E1B1B"/);
     expect(celular).toContain('fill="#FFFFFF"');
+  });
+
+  it('o ícone do celular tem o traço da ponta de baixo da corda no fim dos riscos da máscara da corda (9.3.1), e o PNG é 180 × 180 em RGB, sem transparência', () => {
+    const celular = readFileSync(join(raiz, 'public', 'icone-do-celular.svg'), 'utf8');
+    const mascaraDaCorda = /<mask id="c"[^>]*>(.*?)<\/mask>/s.exec(celular)![1]!;
+    const riscos = /<path fill="none" stroke="black" stroke-width="2" d="([^"]*)"\/>/.exec(mascaraDaCorda)![1]!;
+    expect(riscos).toMatch(/M63\.3 89\.45L56\.7 94\.05$/);
+    // o PNG do iPhone: o transparente vira preto, então o ícone sai com o vinho por baixo, em RGB (tipo de cor 2)
+    const png = readFileSync(join(raiz, 'public', 'icone-do-celular.png'));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20), png[24], png[25]]).toEqual([180, 180, 8, 2]);
   });
 });
 
