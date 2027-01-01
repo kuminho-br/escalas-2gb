@@ -93,8 +93,10 @@ export async function montarAcesso(c: Consulta, militarId: string): Promise<Aces
   return { situacao, email: m.email, senhaProvisoriaAte: m.prazo ? new Date(m.prazo).toISOString() : null, papeis, podeGerarSenha: m.email !== null, podeDesativar: false, papeisQuePodeDar: [], unidadesParaPapel: [], podeDelegar: false, unidadesParaDelegar: [] };
 }
 
-/** As unidades de uma lista, escritas como a lotação (as marcas do tipo, 6.92) e com a sigla da de cima. */
-/** `trilha`: as siglas do alto da árvore até a unidade (9.4.6): a ordem da lista é a da árvore da tela, e não a do caminho do banco, feito de ids. */
+/**
+ * As unidades de uma lista, escritas como a lotação (as marcas do tipo, 6.92) e com a sigla da de cima. `trilha`: as siglas do alto da árvore até a unidade (9.4.6): a ordem da lista é a da árvore da tela,
+ * e não a do caminho do banco, feito de ids.
+ */
 type UnidadeDaLista = { id: string; sigla: string; nivel: number; tipo: string; mae_id: string | null; mae_sigla: string | null; trilha: string[] };
 const TRILHA_DA_UNIDADE = 'array(select a.sigla::text from unidade a where u.caminho <@ a.caminho order by nlevel(a.caminho)) as trilha';
 async function comRotulo(c: Consulta, rows: UnidadeDaLista[], hoje: string): Promise<AcessoDoMilitar['unidadesParaPapel']> {
