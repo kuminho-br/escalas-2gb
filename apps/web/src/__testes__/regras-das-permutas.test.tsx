@@ -3,15 +3,12 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
+import { mesAtual } from '@/lib/meses';
 import { CHAVES_DAS_PERMUTAS, quantasRelaxadas, TODAS_AS_CHAVES_DAS_PERMUTAS } from '@/lib/regras-das-permutas';
 import { abrir, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.324 (RN-87): a janela "Regras das permutas" em Configurações da escala › Regras do processo: uma linha na tabela, e na janela as 14 chaves em três blocos, cada uma com valor, "desde" e o "Mudar a partir de…".
 const PARAMS = '/api/unidades/u-1sb/parametros';
-const mesAtual = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-};
 const parametro = (p: Partial<Parametro>): Parametro => ({
   chave: 'CARGA_MENSAL_HORAS', rotulo: 'Carga mensal (horas)', descricao: '', tipo: 'inteiro', valor: 160, vigencia: '', normaReferencia: null, origem: 'padrao', unidadeSigla: null, historico: [], ...p,
 });

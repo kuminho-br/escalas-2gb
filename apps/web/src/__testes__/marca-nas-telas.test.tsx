@@ -73,6 +73,14 @@ describe('o CSS da tela de entrar (decisão 2)', () => {
   it('as fotos do combate estão em public (e o quartel e as boas-vindas ficam: a tela inicial os usa)', () => {
     for (const f of ['combate.jpg', 'combate-sem-jato.jpg', 'quartel.jpg', 'boas-vindas.jpg', 'brasao-cbmpe.png']) expect(existsSync(join(process.cwd(), 'public', f)), f).toBe(true);
   });
+
+  it('9.4.2: o brasão do CBMPE é o PNG de 256 × 248 (paleta de 256 cores com transparência, até 60 KB) e cabe na caixa quadrada da tela de entrar sem esticar', () => {
+    const png = readFileSync(join(process.cwd(), 'public', 'brasao-cbmpe.png'));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20), png[25]]).toEqual([256, 248, 3]); // largura, altura, tipo de cor 3 (paleta)
+    expect(png.includes('tRNS')).toBe(true); // o fundo transparente vem na paleta (sem perda visível; em cores reais o arquivo passaria de 100 KB)
+    expect(png.length).toBeLessThanOrEqual(60 * 1024);
+    expect(bloco('.cenario-login__conjunta > img {')).toMatch(/object-fit:\s*contain/);
+  });
 });
 
 describe('o menu', () => {

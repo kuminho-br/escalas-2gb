@@ -1,4 +1,4 @@
-import { PDFDocument } from 'pdf-lib';
+import { decodePDFRawStream, PDFArray, PDFDocument, PDFName, PDFRawStream, type PDFRef } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { LinhaDoResumo } from '../src/documentos/resumo-por-militar.ts';
 import { desenharFolhas, type Assinatura, type BlocoDaFolha, type TabelaDaParte, type DiaNaFolha, type FioNaFolha, type FundoNaFolha, type GuarnicaoNaFolha, type IconeNaFolha, type LinhaDaGuarnicao, type MarcaNaFolha, type TextoNaFolha } from '../src/documentos/folha.ts';
@@ -1113,5 +1113,40 @@ describe('a coluna Serviço da tabela do mês (6.285)', () => {
     const { registro } = await desenhar([tabela([diaCom([linha('Adjunto', 'LIMA', 'Apoio Aquartelado', 'Pronto'), linha('Chefe', 'SILVA', 'Incêndio', 'JES')])], { comGuarnicao: true, comServico: true })]);
     expect(registro.filter((t) => t.texto === '—')).toHaveLength(0);
     expect(registro.filter((t) => t.texto === 'Pronto' || t.texto === 'JES')).toHaveLength(2);
+  });
+});
+
+// 9.4.2: o brasão do CBMPE do cabeçalho vem do PNG de 256 px (256 × 248, a proporção do original) e é desenhado sem esticar
+describe('o brasão do cabeçalho (9.4.2)', () => {
+  async function brasaoDaPrimeiraPagina() {
+    const { doc } = await desenhar([{ tipo: 'tabela-do-mes', dias: dias(1) }]);
+    const conteudo = doc.getPage(0).node.Contents();
+    const texto = (conteudo instanceof PDFArray ? Array.from({ length: conteudo.size() }, (_, i) => conteudo.get(i)) : [conteudo])
+      .map((o) => doc.context.lookup(o as PDFRef))
+      .map((s) => (s instanceof PDFRawStream ? new TextDecoder('latin1').decode(decodePDFRawStream(s).decode()) : ''))
+      .join('\n');
+    // o primeiro `q … /Imagem Do Q` da folha: as matrizes `a 0 0 d e f cm` compõem a escala e a posição do desenho
+    const bloco = /q\s([^Q]*?)\/Image[^\s]* Do\s+Q/.exec(texto)![1]!;
+    let [a, d, e, f] = [1, 1, 0, 0];
+    for (const m of bloco.matchAll(/([\d.\-]+) 0 0 ([\d.\-]+) ([\d.\-]+) ([\d.\-]+) cm/g)) {
+      const [ma, md, me, mf] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+      e += me * a; f += mf * d; a *= ma; d *= md;
+    }
+    const imagens = [...doc.context.enumerateIndirectObjects()].flatMap(([, o]) => (o instanceof PDFRawStream && String(o.dict.get(PDFName.of('Subtype'))) === '/Image' ? [o] : []));
+    return { largura: a, altura: d, x: e, y: f, imagens: imagens.map((i) => [String(i.dict.get(PDFName.of('Width'))), String(i.dict.get(PDFName.of('Height')))]) };
+  }
+
+  it('o PDF leva o PNG de 256 × 248 (e não o de 96 px de antes); o PNG com transparência leva junto a máscara dela, do mesmo tamanho', async () => {
+    const { imagens } = await brasaoDaPrimeiraPagina();
+    expect(imagens.length).toBeGreaterThan(0);
+    expect(new Set(imagens.map((i) => i.join('×')))).toEqual(new Set(['256×248']));
+  });
+
+  it('é desenhado com 42 pt de largura, na proporção do arquivo (sem esticar) e centrado na caixa de 42 pt do cabeçalho', async () => {
+    const b = await brasaoDaPrimeiraPagina();
+    expect(b.largura).toBeCloseTo(42, 3);
+    expect(b.altura).toBeCloseTo((42 * 248) / 256, 3);
+    const { y: topo } = { y: 759.89 };
+    expect(b.y).toBeCloseTo(topo + (42 - b.altura) / 2, 2);
   });
 });
