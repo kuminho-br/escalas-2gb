@@ -334,7 +334,9 @@ class Folhas {
   private cabecalho() {
     const lado = 56 * PX;
     const topo = this.y;
-    this.pagina.drawImage(this.brasao, { x: ESQUERDA, y: topo - lado, width: lado, height: lado });
+    // 9.4.2: o brasão (PNG de 256 × 248) cabe na caixa quadrada do cabeçalho na proporção dele, sem esticar, centrado na vertical
+    const altura = (lado * this.brasao.height) / this.brasao.width;
+    this.pagina.drawImage(this.brasao, { x: ESQUERDA, y: topo - lado + (lado - altura) / 2, width: lado, height: altura });
     const { estado } = this.d.cabecalho;
     // à direita: "Publicada em" ou o carimbo da prévia
     const larguraDoQuando = 130;
