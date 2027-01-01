@@ -44,13 +44,13 @@ afterEach(() => {
 
 // 9.4.4: o dia e a hora da remessa são os de Recife (o prazo vem de Recife), qualquer que seja o fuso do navegador: Fernando de Noronha (UTC-2), que é Pernambuco, já está no dia seguinte uma hora antes
 async function noFusoDoNavegador(fuso: string, corpo: () => Promise<void>) {
-  const antes = process.env.TZ;
+  // sem `TZ` definido o processo usa o fuso do sistema: `delete process.env.TZ` não o devolve, então se guarda o fuso em uso e se repõe
+  const antes = process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   process.env.TZ = fuso;
   try {
     await corpo();
   } finally {
-    if (antes === undefined) delete process.env.TZ;
-    else process.env.TZ = antes;
+    process.env.TZ = antes;
   }
 }
 describe('a linha do prazo no fuso de Recife, com o navegador em outro (9.4.4)', () => {
