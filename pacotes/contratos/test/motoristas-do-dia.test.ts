@@ -9,7 +9,7 @@ const ocupada = (funcao: string, nomeGuerra: string, extra: { cnh?: string[] | n
   ...(extra.motorista === false ? {} : { motorista: { cnh: extra.cnh ?? ['B', 'C', 'D'], ordemDoPosto: extra.ordemDoPosto ?? 1, antiguidade: extra.antiguidade ?? null } }),
 });
 const guarnicao = (nome: string, linhas: LinhaDaFuncaoNaCorporacao[]): GuarnicaoNaCorporacao => ({
-  guarnicaoId: `g-${nome}`, nome, descricao: null, viatura: null, ativada: true, escala: { escalaId: 'e1', nome: 'Ordinário', estado: 'publicada' }, linhas,
+  modeloId: `g-${nome}`, nome, descricao: null, viatura: null, ativada: true, escala: { escalaId: 'e1', nome: 'Ordinário', estado: 'publicada' }, linhas,
 });
 const turno = (letra: string, inicio: string, fim: string, desde: number, guarnicoes: GuarnicaoNaCorporacao[]): TurnoNaCorporacao => ({ letra, inicio, fim, fimNoDiaSeguinte: fim <= inicio, desde, guarnicoes });
 

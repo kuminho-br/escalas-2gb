@@ -50,7 +50,7 @@ function Faixa({ faixa, n, soEscalados }: { faixa: FaixaDoDia; n: number; soEsca
     <div className="grid gap-1">
       <small className="text-apoio leading-[22px] text-apagado">{`${n}º turno · ${horarioDoTurno(faixa.inicio, faixa.fim)}`}</small>
       {guarnicoes.map((g) => (
-        <div key={g.guarnicaoId} className="grid gap-1">
+        <div key={g.modeloId} className="grid gap-1">
           {comNome && <small className="text-apoio leading-[22px] font-semibold text-apagado">{g.viatura ? `${g.nome} · ${g.viatura}` : g.nome}</small>}
           {g.funcoes.flatMap((f) =>
             f.ocupantes.length

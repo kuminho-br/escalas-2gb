@@ -29,7 +29,7 @@ const DURA_O_RECADO_MS = 5000;
 /** Quanto tempo o foco espera a placa nova aparecer depois de gravar. */
 const DURA_O_FOCO_MS = 8000;
 /** A vaga pelo que a identifica: a escala, o dia, a faixa, a guarnição e a função. */
-const chaveDoLugar = (a: { escalaId: string; data: string; inicio: string; fim: string; guarnicaoId: string; funcaoId: string }) => `${a.escalaId}|${a.data}|${a.inicio}|${a.fim}|${a.guarnicaoId}|${a.funcaoId}`;
+const chaveDoLugar = (a: { escalaId: string; data: string; inicio: string; fim: string; modeloId: string; funcaoId: string }) => `${a.escalaId}|${a.data}|${a.inicio}|${a.fim}|${a.modeloId}|${a.funcaoId}`;
 
 type Contexto = {
   pego: Pegavel | null;
@@ -67,7 +67,7 @@ export function useDarFuncao(): { pego: Pegavel | null } {
 
 /** "Precisa de CNH D" → "precisa de CNH D": só a primeira letra desce (a sigla da CNH fica). */
 const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
-const mesmoLugar = (p: Pegavel, a: { guarnicaoId: string; funcaoId: string }) => p.de?.guarnicaoId === a.guarnicaoId && p.de?.funcaoId === a.funcaoId;
+const mesmoLugar = (p: Pegavel, a: { modeloId: string; funcaoId: string }) => p.de?.modeloId === a.modeloId && p.de?.funcaoId === a.funcaoId;
 const daFaixa = daFaixaDoPego;
 
 /**
@@ -200,7 +200,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       limpar();
       return;
     }
-    const para = { guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId };
+    const para = { modeloId: a.modeloId, funcaoId: a.funcaoId };
     // o bloco de quem emenda turnos (6.267) vai inteiro: um movimento por turno, numa operação só; o Desfazer devolve todos
     if (p.alocacoes) {
       void executar(p.alocacoes.map((t) => ({ alocacaoId: t.alocacaoId, de: deGravado(p), para })), `${p.nome} foi para ${a.lugar} nos ${nTurnos(p.alocacoes.length)} turnos.`, chaveDoLugar(a), p.alocacaoId);

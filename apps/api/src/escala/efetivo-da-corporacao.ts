@@ -20,7 +20,7 @@ const ALFABETICA = (a: string, b: string) => a.localeCompare(b, 'pt-BR');
 type Ocupacao = {
   alocacaoId: string; data: string; inicio: string; fim: string; letra: string; instante: string;
   escalaId: string; escala: string; oficiais: boolean; estado: EstadoVisivel; emRetificacao: boolean;
-  guarnicaoId: string; funcaoId: string;
+  modeloId: string; funcaoId: string;
   servico: string; cor: string;
   militarId: string; nomeGuerra: string; matricula: string; posto: string; ordemDoPosto: number; antiguidade: number | null;
   /** o tipo do afastamento que cobre o dia da alocação (6.175.1: o serviço mantido); sem afastamento, nulo */
@@ -34,17 +34,17 @@ type Ocupacao = {
  * guarnição e função, sem o expediente e fora do rascunho (a linha do estado só existe fora dele). O militar afastado no dia em que o serviço começa fica na consulta: é o serviço mantido (6.175), que leva o tipo do afastamento
  * e que a montagem do cartão tira da função (6.181).
  */
-const DO_DIA_DE_SERVICO = `a.unidade_id = $1 and a.data between ($2::date - 1) and ($2::date + 1) and a.guarnicao_id is not null and a.funcao_id is not null and k.estado <> 'rascunho'
+const DO_DIA_DE_SERVICO = `a.unidade_id = $1 and a.data between ($2::date - 1) and ($2::date + 1) and a.modelo_id is not null and a.funcao_id is not null and k.estado <> 'rascunho'
    and not ${ehDoPapelSql('administrativo', 's.id', 'a.unidade_id')}`;
 
 async function ocupacoesDoDia(c: Consulta, unidadeId: string, dia: string): Promise<Ocupacao[]> {
   const { rows: perto } = await c.query<{
     id: string; data: string; inicio: string; fim: string; letra: string; escala_id: string; escala: string; oficiais: boolean; estado: EstadoVisivel; em_retificacao: boolean;
-    guarnicao_id: string; funcao_id: string; servico: string; cor: string; militar_id: string; nome_guerra: string; matricula: string; posto: string; ordem: number; antiguidade: number | null;
+    modelo_id: string; funcao_id: string; servico: string; cor: string; militar_id: string; nome_guerra: string; matricula: string; posto: string; ordem: number; antiguidade: number | null;
     afastamento: string | null; motorista: boolean; cnh: string[];
   }>(
     `select a.id, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, t.letra,
-            a.escala_id, e.nome as escala, (e.distribuicao <> 'pre_escala') as oficiais, k.estado, k.em_retificacao, a.guarnicao_id, a.funcao_id, s.nome as servico, s.cor,
+            a.escala_id, e.nome as escala, (e.distribuicao <> 'pre_escala') as oficiais, k.estado, k.em_retificacao, a.modelo_id, a.funcao_id, s.nome as servico, s.cor,
             m.id as militar_id, m.nome_guerra, m.matricula, p.sigla as posto, p.ordem, m.antiguidade, m.motorista, m.cnh,
             (select t2.nome from afastamento f join tipo_afastamento t2 on t2.id = f.tipo_afastamento_id
               where f.militar_id = a.militar_id and f.inicio <= a.data and f.fim >= a.data order by f.inicio, f.id limit 1) as afastamento
@@ -61,14 +61,14 @@ async function ocupacoesDoDia(c: Consulta, unidadeId: string, dia: string): Prom
   const rows = perto.filter((r) => diaDoServico(r.data, r.inicio, r.fim) === dia);
   if (!rows.length) return [];
   const acumulos = (
-    await c.query<{ alocacao_id: string; guarnicao_id: string; funcao_id: string }>('select alocacao_id, guarnicao_id, funcao_id from alocacao_acumulo where alocacao_id = any($1::uuid[])', [rows.map((r) => r.id)])
+    await c.query<{ alocacao_id: string; modelo_id: string; funcao_id: string }>('select alocacao_id, modelo_id, funcao_id from alocacao_acumulo where alocacao_id = any($1::uuid[])', [rows.map((r) => r.id)])
   ).rows;
-  const da = (r: (typeof rows)[number], guarnicaoId: string, funcaoId: string, acumulo = false): Ocupacao => ({
+  const da = (r: (typeof rows)[number], modeloId: string, funcaoId: string, acumulo = false): Ocupacao => ({
     alocacaoId: r.id, data: r.data, inicio: r.inicio, fim: r.fim, letra: r.letra, instante: `${r.data}T${r.inicio}`, escalaId: r.escala_id, escala: r.escala, oficiais: r.oficiais, estado: r.estado, emRetificacao: r.em_retificacao,
-    guarnicaoId, funcaoId, servico: r.servico, cor: r.cor, militarId: r.militar_id, nomeGuerra: r.nome_guerra, matricula: r.matricula, posto: r.posto, ordemDoPosto: r.ordem, antiguidade: r.antiguidade, afastamento: r.afastamento,
+    modeloId, funcaoId, servico: r.servico, cor: r.cor, militarId: r.militar_id, nomeGuerra: r.nome_guerra, matricula: r.matricula, posto: r.posto, ordemDoPosto: r.ordem, antiguidade: r.antiguidade, afastamento: r.afastamento,
     motorista: r.motorista, cnh: cnhParaEscala(r), acumulo,
   });
-  return [...rows.map((r) => da(r, r.guarnicao_id, r.funcao_id)), ...acumulos.map((x) => da(rows.find((r) => r.id === x.alocacao_id)!, x.guarnicao_id, x.funcao_id, true))];
+  return [...rows.map((r) => da(r, r.modelo_id, r.funcao_id)), ...acumulos.map((x) => da(rows.find((r) => r.id === x.alocacao_id)!, x.modelo_id, x.funcao_id, true))];
 }
 
 const porAntiguidade = (a: Ocupacao, b: Ocupacao) => b.ordemDoPosto - a.ordemDoPosto || (a.antiguidade ?? 1e9) - (b.antiguidade ?? 1e9) || ALFABETICA(a.nomeGuerra, b.nomeGuerra);
@@ -120,14 +120,14 @@ export async function montarEfetivoComPrevias(
   }
   if (!visiveis.length) return { efetivo: base, previas: [] };
 
-  const guarnicaoIds = [...new Set(visiveis.map((o) => o.guarnicaoId))];
-  const nomesDasGuarnicoes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [guarnicaoIds])).rows.map((g) => [g.id, g.nome]));
+  const modeloIds = [...new Set(visiveis.map((o) => o.modeloId))];
+  const nomesDasGuarnicoes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from modelo_guarnicao where id = any($1::uuid[])', [modeloIds])).rows.map((g) => [g.id, g.nome]));
   const nomesDasFuncoes = new Map(
     (await c.query<{ id: string; nome: string }>('select id, nome from funcao where id = any($1::uuid[])', [[...new Set(visiveis.map((o) => o.funcaoId))]])).rows.map((f) => [f.id, f.nome]),
   );
   // 6.215: só as versões que valem nos meses dos turnos do dia (o do dia e, na virada, o vizinho), e não a história inteira de cada guarnição
   const meses = visiveis.map((o) => o.data.slice(0, 7)).sort();
-  const versoes = await versoesEmVigor(c, guarnicaoIds, meses[0]!, meses.at(-1)!);
+  const versoes = await versoesEmVigor(c, modeloIds, meses[0]!, meses.at(-1)!);
   const permutas = await permutasAutorizadas(c, [...new Set(visiveis.map((o) => o.alocacaoId))]);
 
   const blocos = new Map<string, { letra: string; inicio: string; fim: string; data: string; instante: string; ocupacoes: Ocupacao[] }>();
@@ -142,11 +142,11 @@ export async function montarEfetivoComPrevias(
     .sort((a, b) => (a.instante < b.instante ? -1 : a.instante > b.instante ? 1 : a.fim < b.fim ? -1 : a.fim > b.fim ? 1 : ALFABETICA(a.letra, b.letra)))
     .map((b) => {
       const mes = b.data.slice(0, 7);
-      const cartoes = guarnicaoIds
-        .map((guarnicaoId) => ({ guarnicaoId, dela: b.ocupacoes.filter((o) => o.guarnicaoId === guarnicaoId), versao: versaoNoMes(versoes.get(guarnicaoId) ?? [], mes) }))
+      const cartoes = modeloIds
+        .map((modeloId) => ({ modeloId, dela: b.ocupacoes.filter((o) => o.modeloId === modeloId), versao: versaoNoMes(versoes.get(modeloId) ?? [], mes) }))
         .filter((x) => x.dela.length > 0)
-        .sort((x, y) => (x.versao?.prioridade ?? 1e9) - (y.versao?.prioridade ?? 1e9) || ALFABETICA(nomesDasGuarnicoes.get(x.guarnicaoId) ?? '', nomesDasGuarnicoes.get(y.guarnicaoId) ?? ''));
-      const guarnicoes: GuarnicaoNaCorporacao[] = cartoes.map(({ guarnicaoId, dela, versao }) => {
+        .sort((x, y) => (x.versao?.prioridade ?? 1e9) - (y.versao?.prioridade ?? 1e9) || ALFABETICA(nomesDasGuarnicoes.get(x.modeloId) ?? '', nomesDasGuarnicoes.get(y.modeloId) ?? ''));
+      const guarnicoes: GuarnicaoNaCorporacao[] = cartoes.map(({ modeloId, dela, versao }) => {
         // as funções na ordem da composição; a função que não é mais da composição (a versão mudou) vem depois, pelo nome
         const composicao = versao?.composicao ?? [];
         const foraDaComposicao = [...new Set(dela.map((o) => o.funcaoId))].filter((id) => !composicao.some((f) => f.funcaoId === id)).sort((x, y) => ALFABETICA(nomesDasFuncoes.get(x) ?? '', nomesDasFuncoes.get(y) ?? ''));
@@ -173,7 +173,7 @@ export async function montarEfetivoComPrevias(
           for (let i = presentes.length + sairam.length; i < f.minimo; i++) linhas.push({ funcao: f.funcao, vaga: true });
           if (presentes.length < f.minimo) ativada = false;
         }
-        return { guarnicaoId, nome: nomesDasGuarnicoes.get(guarnicaoId) ?? '', descricao: versao?.tipoViatura ?? null, viatura: versao?.viatura ?? null, ativada, escala: escalaDoCartao(dela), linhas };
+        return { modeloId, nome: nomesDasGuarnicoes.get(modeloId) ?? '', descricao: versao?.tipoViatura ?? null, viatura: versao?.viatura ?? null, ativada, escala: escalaDoCartao(dela), linhas };
       });
       // o fim cai depois do dia D? (o turno que vira o dia, ou o que começa no dia seguinte)
       const fimNoDiaSeguinte = (b.fim <= b.inicio ? somarDias(b.data, 1) : b.data) > dia;
@@ -207,16 +207,16 @@ export async function arvoreDoEfetivo(c: Consulta, usuarioId: string, unidadeId:
   // a própria unidade vem na mesma leitura (ela conta as guarnições dela, para o PDF); as de baixo são as outras
   if (unidades.length <= 1) return { unidades: [], proprias: 0 };
   const grupos = (
-    await c.query<{ unidade_id: string; escala_id: string; oficiais: boolean; estado: EstadoVisivel; data: string; inicio: string; fim: string; guarnicao_id: string }>(
-      `select a.unidade_id, a.escala_id, (e.distribuicao <> 'pre_escala') as oficiais, k.estado, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, a.guarnicao_id
+    await c.query<{ unidade_id: string; escala_id: string; oficiais: boolean; estado: EstadoVisivel; data: string; inicio: string; fim: string; modelo_id: string }>(
+      `select a.unidade_id, a.escala_id, (e.distribuicao <> 'pre_escala') as oficiais, k.estado, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, a.modelo_id
          from alocacao a
          join escala e on e.id = a.escala_id
          join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date
          join turno t on t.id = a.turno_id
          join servico s on s.id = a.servico_id
-        where a.unidade_id = any($1::uuid[]) and a.data between ($2::date - 1) and ($2::date + 1) and a.guarnicao_id is not null and a.funcao_id is not null and k.estado <> 'rascunho'
+        where a.unidade_id = any($1::uuid[]) and a.data between ($2::date - 1) and ($2::date + 1) and a.modelo_id is not null and a.funcao_id is not null and k.estado <> 'rascunho'
           and not ${ehDoPapelSql('administrativo', 's.id', 'a.unidade_id')}
-        group by a.unidade_id, a.escala_id, e.distribuicao, k.estado, a.data, t.inicio, t.fim, a.guarnicao_id`,
+        group by a.unidade_id, a.escala_id, e.distribuicao, k.estado, a.data, t.inicio, t.fim, a.modelo_id`,
       [unidades.map((u) => u.id), dia],
     )
   ).rows;
@@ -236,7 +236,7 @@ export async function arvoreDoEfetivo(c: Consulta, usuarioId: string, unidadeId:
     }
     if (!decididas.get(chave)) continue;
     const dela = guarnicoes.get(g.unidade_id) ?? new Set<string>();
-    dela.add(g.guarnicao_id);
+    dela.add(g.modelo_id);
     guarnicoes.set(g.unidade_id, dela);
   }
   return {

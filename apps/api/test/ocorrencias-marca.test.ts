@@ -28,7 +28,7 @@ const servico = (quem: Quem, consulta = '') => c.p[quem].pedir('GET', `/api/ocor
 /** A marca de agora, lida como a tela lê (sem mandar marca). */
 const marcaDe = async (quem: Quem = 'desp', consulta = '') => (await json<ServicoDeOcorrencias>(await servico(quem, consulta))).marca!;
 const nova = async (extra: Record<string, unknown> = {}) => json<Ocorrencia>(await c.p.desp.pedir('POST', '/api/ocorrencias', { unidadeId: c.ids.sb, codigoIbge: '2600001', naturezaId: c.ids.natureza, ...extra }), 201);
-const empenhar = async (o: { id: string }, guarnicaoId: string) => json<Ocorrencia>(await c.p.desp.pedir('POST', `/api/ocorrencias/${o.id}/empenhos`, { guarnicaoId }), 201);
+const empenhar = async (o: { id: string }, modeloId: string) => json<Ocorrencia>(await c.p.desp.pedir('POST', `/api/ocorrencias/${o.id}/empenhos`, { modeloId }), 201);
 const agoraIso = () => new Date().toISOString();
 
 /** Roda a mudança e confere que a marca de depois é outra; devolve a de depois. */
@@ -123,7 +123,7 @@ describe('a ocorrência de outro dia que continua na tela (Review Focus 2)', () 
       unidade_id: c.ids.sb, codigo_ibge: '2600001', natureza_id: c.ids.natureza, registrada_por: c.p.desp.usuarioId, dia_de_servico: '2027-03-09', turno_do_mapa: 2, acionada_em: '2027-03-09T21:00:00-03:00', estado: 'finalizada',
       motivo_id: await c.motivo('Trote'), encerrada_em: '2027-03-09T21:30:00-03:00',
     });
-    const empenho = await inserir(c.api.banco, 'ocorrencia_empenho', { ocorrencia_id: fora, guarnicao_id: c.ids.ur, empenhada_em: '2027-03-09T21:10:00-03:00' });
+    const empenho = await inserir(c.api.banco, 'ocorrencia_empenho', { ocorrencia_id: fora, modelo_id: c.ids.ur, empenhada_em: '2027-03-09T21:10:00-03:00' });
     await mudaAMarca(() => c.api.banco.query('update ocorrencia_empenho set saiu_do_quartel = $2 where id = $1', [empenho, '2027-03-09T21:12:00-03:00']));
     // a guarnição volta (chegou no zero): sai da tela e a marca muda de novo
     await mudaAMarca(() => c.api.banco.query('update ocorrencia_empenho set chegou_no_zero = $2 where id = $1', [empenho, '2027-03-09T21:40:00-03:00']));
@@ -182,7 +182,7 @@ describe('a escala e os afastamentos mudam a marca (I-1: o painel e o acesso lee
       id = await c.alocar('folga', c.ids.funcaoAux, c.ids.ur);
     });
     await mudaAMarca(() => aloc(id, 'funcao_id = $2', [c.ids.funcaoChefe]));
-    await mudaAMarca(() => aloc(id, 'guarnicao_id = $2', [c.ids.abt]));
+    await mudaAMarca(() => aloc(id, 'modelo_id = $2', [c.ids.abt]));
     await mudaAMarca(() => c.api.banco.query('delete from alocacao where id = $1', [id]));
   });
 
@@ -212,7 +212,7 @@ describe('a escala e os afastamentos mudam a marca (I-1: o painel e o acesso lee
     const id = await c.alocar('folga', c.ids.funcaoAux, c.ids.ur);
     let acumulo = '';
     await mudaAMarca(async () => {
-      acumulo = await inserir(c.api.banco, 'alocacao_acumulo', { alocacao_id: id, guarnicao_id: c.ids.abt, funcao_id: c.ids.funcaoAux });
+      acumulo = await inserir(c.api.banco, 'alocacao_acumulo', { alocacao_id: id, modelo_id: c.ids.abt, funcao_id: c.ids.funcaoAux });
     });
     await mudaAMarca(() => c.api.banco.query('update alocacao_acumulo set funcao_id = $2 where id = $1', [acumulo, c.ids.funcaoChefe]));
     await mudaAMarca(() => c.api.banco.query('delete from alocacao_acumulo where id = $1', [acumulo]));
@@ -221,7 +221,7 @@ describe('a escala e os afastamentos mudam a marca (I-1: o painel e o acesso lee
 
   it('a escala de um mês longe do dia não muda a marca (a marca não lê demais)', async () => {
     const longe = await c.alocar('folga', c.ids.funcaoAux, c.ids.ur, '2027-01-15');
-    const acumuloLonge = await inserir(c.api.banco, 'alocacao_acumulo', { alocacao_id: longe, guarnicao_id: c.ids.abt, funcao_id: c.ids.funcaoAux });
+    const acumuloLonge = await inserir(c.api.banco, 'alocacao_acumulo', { alocacao_id: longe, modelo_id: c.ids.abt, funcao_id: c.ids.funcaoAux });
     await naoMudaAMarca(() => aloc(longe, 'funcao_id = $2', [c.ids.funcaoChefe]));
     await naoMudaAMarca(() => c.api.banco.query('update alocacao_acumulo set funcao_id = $2 where id = $1', [acumuloLonge, c.ids.funcaoChefe]));
     await naoMudaAMarca(() => c.api.banco.query('delete from alocacao where id = $1', [longe]));

@@ -4,10 +4,10 @@ import { aplicarOrdem, sequenciaDePreenchimento, vagasDoMes } from '../src/escal
 // Cenário fictício (D7): ABT (prioridade 1) com Chefe 1–1 e Combatente 2–4; AR (prioridade 2) com Chefe 1–1 e Resgatista 1–2.
 const composicaoAbt = [{ funcaoId: 'f-chefe', funcao: 'Chefe', minimo: 1, maximo: 1 }, { funcaoId: 'f-comb', funcao: 'Combatente', minimo: 2, maximo: 4 }];
 const composicaoAr = [{ funcaoId: 'f-chefe', funcao: 'Chefe', minimo: 1, maximo: 1 }, { funcaoId: 'f-res', funcao: 'Resgatista', minimo: 1, maximo: 2 }];
-const ABT = { guarnicaoId: 'g-abt', guarnicao: 'ABT', prioridade: 1, composicao: composicaoAbt };
-const AR = { guarnicaoId: 'g-ar', guarnicao: 'AR', prioridade: 2, composicao: composicaoAr };
+const ABT = { modeloId: 'g-abt', guarnicao: 'ABT', prioridade: 1, composicao: composicaoAbt };
+const AR = { modeloId: 'g-ar', guarnicao: 'AR', prioridade: 2, composicao: composicaoAr };
 const rotulo = (v: { guarnicao: string; funcao: string; vaga: number }) => `${v.guarnicao} ${v.funcao} ${v.vaga}`;
-const vaga = (guarnicaoId: string, funcaoId: string, n: number) => ({ guarnicaoId, funcaoId, vaga: n });
+const vaga = (modeloId: string, funcaoId: string, n: number) => ({ modeloId, funcaoId, vaga: n });
 
 describe('vagas do mês', () => {
   it('cada função vira tantas vagas quanto o máximo; as até o mínimo são obrigatórias', () => {
@@ -22,8 +22,8 @@ describe('vagas do mês', () => {
   });
 
   it('a ordem de exibição é prioridade (sem prioridade por último), depois nome', () => {
-    const semPrioridade = { ...AR, guarnicaoId: 'g-z', guarnicao: 'Zebra', prioridade: null };
-    const antes = { ...AR, guarnicaoId: 'g-a', guarnicao: 'Alfa', prioridade: null };
+    const semPrioridade = { ...AR, modeloId: 'g-z', guarnicao: 'Zebra', prioridade: null };
+    const antes = { ...AR, modeloId: 'g-a', guarnicao: 'Alfa', prioridade: null };
     expect([...new Set(vagasDoMes([semPrioridade, AR, antes, ABT]).map((v) => v.guarnicao))]).toEqual(['ABT', 'AR', 'Alfa', 'Zebra']);
   });
 });
@@ -39,7 +39,7 @@ describe('aplicar a ordem', () => {
 
   it('a ordem cadastrada dá a vez de cada vaga; quem não está nela fica sem número', () => {
     const r = aplicarOrdem(vagas, [vaga('g-ar', 'f-chefe', 1), vaga('g-abt', 'f-chefe', 1)]);
-    const pos = (g: string, f: string, n: number) => r.find((v) => v.guarnicaoId === g && v.funcaoId === f && v.vaga === n)!.posicao;
+    const pos = (g: string, f: string, n: number) => r.find((v) => v.modeloId === g && v.funcaoId === f && v.vaga === n)!.posicao;
     expect(pos('g-ar', 'f-chefe', 1)).toBe(1);
     expect(pos('g-abt', 'f-chefe', 1)).toBe(2);
     expect(pos('g-abt', 'f-comb', 1)).toBeNull();

@@ -5,7 +5,7 @@ import { DiaDaEscalaVista } from '@/componentes/escala-do-mes/DiaDaEscala';
 
 // 6.125, Task 4 (escolha 4C do mockup aprovado): nenhuma linha tracejada entre os turnos. O cabeçalho de cada turno (horário, letra, serviços e "N removidos") é uma faixa cinza, igual com os turnos
 // empilhados ou lado a lado. Só aparência: a tela não confere onde cada turno caiu.
-const card = (id: string): CardDaGuarnicao => ({ guarnicaoId: id, nome: `Guarnição ${id}`, viatura: null, prioridade: 1, completa: true, faltam: [], funcoes: [] });
+const card = (id: string): CardDaGuarnicao => ({ modeloId: id, nome: `Guarnição ${id}`, viatura: null, prioridade: 1, completa: true, faltam: [], funcoes: [] });
 const faixa = (inicio: string, fim: string, letra: 'A' | 'B' | 'C', guarnicoes: CardDaGuarnicao[], removidos: FaixaDoDia['removidos'] = []): FaixaDoDia => ({
   inicio, fim, noturna: inicio >= '20:00', turnos: [{ turnoId: `t-${letra}`, servicoId: 's1', servico: 'Pronto', cor: '#2F8F5B', letra }], guarnicoes, semPosto: [], removidos,
 });

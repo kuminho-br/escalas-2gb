@@ -14,12 +14,12 @@ import { ajustesVazios, motivoAcertado, restaDaCota, vagaCheia, type Ajustes } f
 import { MOTIVO_FORA_DO_VINCULO, type EstadoDaCelulaDoLote, type ItemDoHistorico, type LoteNaTabela } from './lote';
 import { horarioDoTurno } from '@/lib/horario';
 
-type Vaga = { guarnicaoId: string | null; funcaoId: string | null; rotulo: string };
+type Vaga = { modeloId: string | null; funcaoId: string | null; rotulo: string };
 const MOTIVO_DE_OUTRA_ESCALA = 'Esta escala não é da unidade deste militar.';
-const SEM_FUNCAO: Vaga = { guarnicaoId: null, funcaoId: null, rotulo: 'sem função' };
+const SEM_FUNCAO: Vaga = { modeloId: null, funcaoId: null, rotulo: 'sem função' };
 /** `vaga` (6.187): sem função, escolher a cada clique, ou uma função de guarnição escolhida antes, em que cada clique grava direto. */
 type Configuracao = { modo: 'escalar' | 'remover'; servico: string; turno: string; vaga: 'sem' | 'cada' | VagaDoLote; ignorarVoluntariado: boolean; /** no Remover (6.187): "Serviço: Todos", o padrão; senão, o serviço e o turno escolhidos */ todos: boolean };
-export const chaveDaVaga = (v: { guarnicaoId: string; funcaoId: string }) => `${v.guarnicaoId}|${v.funcaoId}`;
+export const chaveDaVaga = (v: { modeloId: string; funcaoId: string }) => `${v.modeloId}|${v.funcaoId}`;
 type Menu = { linha: LinhaDaGrade; data: string; elemento: HTMLElement; vagas: Vaga[] | null };
 const CLIQUE_NO_QUADRADINHO = 'Clique no quadradinho do serviço que sai.';
 
@@ -104,7 +104,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
       return new Map(antes).set(u, { versao, a: { cota: a.cota + cota, vagaPorDia } });
     });
   };
-  const daVagaEscolhida = (v: { guarnicaoId: string | null; funcaoId: string | null }) => !!vagaDeFuncao && v.guarnicaoId === vagaDeFuncao.guarnicaoId && v.funcaoId === vagaDeFuncao.funcaoId;
+  const daVagaEscolhida = (v: { modeloId: string | null; funcaoId: string | null }) => !!vagaDeFuncao && v.modeloId === vagaDeFuncao.modeloId && v.funcaoId === vagaDeFuncao.funcaoId;
   const erroDoMapaDa = (u: string) => mapas[unidadesDoMapa.indexOf(u)]?.error;
   // as vagas por função da lista: as que os mapas deste serviço e turno trouxeram, guardadas por unidade. Assim a lista não encolhe enquanto o mapa de uma vaga é buscado, nem quando o mapa da
   // outra unidade recusa a vaga escolhida (6.206)
@@ -143,7 +143,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
   const recusado = (tipo: ItemDoHistorico['tipo'], linha: LinhaDaGrade, data: string, frase: string) =>
     setHistorico((h) => [
       ...h,
-      { id: proximoId.current++, tipo, militarId: linha.militarId, unidadeId: linha.unidadeId, quem: quemDe(linha), data, servico: '', vaga: null, alocacaoId: null, turnoId: null, vagaIds: { guarnicaoId: null, funcaoId: null }, remocaoId: null, alocacaoRemovida: null, estado: 'nao-gravado', erro: frase },
+      { id: proximoId.current++, tipo, militarId: linha.militarId, unidadeId: linha.unidadeId, quem: quemDe(linha), data, servico: '', vaga: null, alocacaoId: null, turnoId: null, vagaIds: { modeloId: null, funcaoId: null }, remocaoId: null, alocacaoRemovida: null, estado: 'nao-gravado', erro: frase },
     ]);
 
   function ligar() {
@@ -239,7 +239,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
         .then((painel) => {
           if (meu !== pedidoDoMenu.current) return;
           const doTurno = painel.opcoes.filter((o) => o.escalaId === atual?.escalaId && o.servicos.some((s) => s.turnoId === turno?.id));
-          const vagas: Vaga[] = doTurno.filter((o) => o.guarnicaoId && o.funcaoId).map((o) => ({ guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, rotulo: `${o.funcao}, ${o.guarnicao}` }));
+          const vagas: Vaga[] = doTurno.filter((o) => o.modeloId && o.funcaoId).map((o) => ({ modeloId: o.modeloId, funcaoId: o.funcaoId, rotulo: `${o.funcao}, ${o.guarnicao}` }));
           setMenu((m) => (m && meu === pedidoDoMenu.current ? { ...m, vagas: [SEM_FUNCAO, ...vagas] } : m));
         })
         .catch(() => setMenu((m) => (m && meu === pedidoDoMenu.current ? { ...m, vagas: [SEM_FUNCAO] } : m)));
@@ -265,12 +265,12 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     marcar(chave, true);
     const versao = versoes.current.get(linha.unidadeId) ?? 0;
     try {
-      const { alocacaoId, movida } = await escalarNoLote(queryClient, atual.escalaId, linha.unidadeId, { militarId: linha.militarId, data, turnoId: turno.id, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId });
+      const { alocacaoId, movida } = await escalarNoLote(queryClient, atual.escalaId, linha.unidadeId, { militarId: linha.militarId, data, turnoId: turno.id, modeloId: vaga.modeloId, funcaoId: vaga.funcaoId });
       // quem diz se moveu é a API, na própria gravação (6.198): o mapa desta tela pode estar velho, e desfazer como "escalou" apagaria o serviço que outra pessoa pôs
       const tipo = movida ? 'moveu' : 'escalou';
       // 6.279: a cota gasta (quem só ganhou a função não gasta) e a vaga que encheu, sem ler o mapa de novo
       somarAjuste(linha.unidadeId, versao, { cota: tipo === 'escalou' ? 1 : 0, ...(daVagaEscolhida(vaga) ? { vaga: data } : {}) });
-      guardar({ tipo, militarId: linha.militarId, unidadeId: linha.unidadeId, quem: quemDe(linha), data, servico: `${atual.nome} ${turno.letra}`, vaga: vaga.rotulo, alocacaoId, turnoId: turno.id, vagaIds: { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }, remocaoId: null, alocacaoRemovida: null });
+      guardar({ tipo, militarId: linha.militarId, unidadeId: linha.unidadeId, quem: quemDe(linha), data, servico: `${atual.nome} ${turno.letra}`, vaga: vaga.rotulo, alocacaoId, turnoId: turno.id, vagaIds: { modeloId: vaga.modeloId, funcaoId: vaga.funcaoId }, remocaoId: null, alocacaoRemovida: null });
     } catch (err) {
       // a recusa do servidor (a cota que outra pessoa usou, um choque novo…) fica na faixa, e a célula trava com a frase
       const frase = mensagemDe(err);
@@ -291,7 +291,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     try {
       const { remocaoId } = await removerAlocacao(queryClient, b.alocacaoId, { doLote: { militarId: linha.militarId } });
       setRemovidas((r) => new Set(r).add(b.alocacaoId));
-      guardar({ tipo: 'removeu', militarId: linha.militarId, unidadeId: linha.unidadeId, quem: quemDe(linha), data, servico: `${b.servico.nome} ${b.letra}`, vaga: null, alocacaoId: null, turnoId: null, vagaIds: { guarnicaoId: null, funcaoId: null }, remocaoId, alocacaoRemovida: b.alocacaoId });
+      guardar({ tipo: 'removeu', militarId: linha.militarId, unidadeId: linha.unidadeId, quem: quemDe(linha), data, servico: `${b.servico.nome} ${b.letra}`, vaga: null, alocacaoId: null, turnoId: null, vagaIds: { modeloId: null, funcaoId: null }, remocaoId, alocacaoRemovida: b.alocacaoId });
     } catch (err) {
       const frase = mensagemDe(err);
       setAviso(frase);
@@ -310,7 +310,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
         let id = item.alocacaoId;
         while (idsDevolvidos.current.has(id)) id = idsDevolvidos.current.get(id)!;
         // 6.196: quem foi movido volta ao turno sem função; quem foi escalado sai
-        if (item.tipo === 'moveu') await voltarAoTurno(queryClient, id, { guarnicaoId: item.vagaIds.guarnicaoId!, funcaoId: item.vagaIds.funcaoId! }, { militarId: item.militarId });
+        if (item.tipo === 'moveu') await voltarAoTurno(queryClient, id, { modeloId: item.vagaIds.modeloId!, funcaoId: item.vagaIds.funcaoId! }, { militarId: item.militarId });
         else await desfazerEscalada(queryClient, id, item.vagaIds, { militarId: item.militarId });
       } else {
         if (!item.remocaoId) throw new Error('A escala mudou desde então. Não dá mais para desfazer.');
@@ -372,7 +372,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     const m = menu;
     setMenu(null);
     if (!m) return;
-    void escalarNa(m.linha, m.data, (m.vagas ?? [SEM_FUNCAO]).find((v) => `${v.guarnicaoId ?? 'sem'}|${v.funcaoId ?? 'sem'}` === chave) ?? SEM_FUNCAO);
+    void escalarNa(m.linha, m.data, (m.vagas ?? [SEM_FUNCAO]).find((v) => `${v.modeloId ?? 'sem'}|${v.funcaoId ?? 'sem'}` === chave) ?? SEM_FUNCAO);
   }
 
   const estadoDaCelula = (linha: LinhaDaGrade, data: string, blocos: BlocoDaGrade[]): EstadoDaCelulaDoLote => {
@@ -441,7 +441,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     atualizandoOMapa: config.modo === 'remover' ? atualizandoAGrade : mapas.some((m) => m.isFetching),
   };
   const tabela: LoteNaTabela | undefined = ligado ? { estado: estadoDaCelula, aoClicar, aoClicarNoBloco } : undefined;
-  const plaquinhas: Plaquinha[] = (menu?.vagas ?? []).map((v) => ({ chave: `${v.guarnicaoId ?? 'sem'}|${v.funcaoId ?? 'sem'}`, texto: v.rotulo === 'sem função' ? 'Sem função' : v.rotulo, tracejada: v.guarnicaoId === null }));
+  const plaquinhas: Plaquinha[] = (menu?.vagas ?? []).map((v) => ({ chave: `${v.modeloId ?? 'sem'}|${v.funcaoId ?? 'sem'}`, texto: v.rotulo === 'sem função' ? 'Sem função' : v.rotulo, tracejada: v.modeloId === null }));
 
   return {
     ligado,

@@ -22,7 +22,7 @@ export const NovaAlocacao = z.object({
   militarId: Id,
   data: Data,
   turnoId: Id,
-  guarnicaoId: Id.nullable(),
+  modeloId: Id.nullable(),
   funcaoId: Id.nullable(),
   resolverChoque: ResolverChoque.optional(),
   /** O painel do dia da Grade (6.70) escala quem está afastado, depois de mostrar o aviso: o afastamento deixa de recusar; todas as outras regras continuam. */
@@ -32,7 +32,7 @@ export const NovaAlocacao = z.object({
 export type NovaAlocacao = z.infer<typeof NovaAlocacao>;
 
 /** Acumular: o militar de uma alocação ocupa também esta vaga (a alocação vem na rota). */
-export const NovoAcumulo = z.object({ guarnicaoId: Id, funcaoId: Id, justificativa: Justificativa });
+export const NovoAcumulo = z.object({ modeloId: Id, funcaoId: Id, justificativa: Justificativa });
 export type NovoAcumulo = z.infer<typeof NovoAcumulo>;
 
 /** A cota de saldo do militar do Adm no mês (6.38): quantos Saldos ele tem (em qualquer escala) e o total do parâmetro "Saldos por militar do Adm". `feitos` pode passar de `total`. */
@@ -54,7 +54,7 @@ export type OcupanteDaVaga = {
   /** só no ocupante de Saldo (do Adm): a cota do mês ao lado da etiqueta do Saldo */
   saldos?: SaldosDoMes;
   /** só em quem está em "sem posto" mas com uma vaga gravada que nenhum cartão da faixa mostra (a guarnição saiu do vínculo ou da composição do mês): a posição que o servidor confere ao mover (6.76) */
-  posicaoGravada?: { guarnicaoId: string; funcaoId: string };
+  posicaoGravada?: { modeloId: string; funcaoId: string };
   /** as outras vagas do mesmo militar na faixa: "Chefe ABT" (função e guarnição) ou só o nome da guarnição quando ela tem uma função só */
   acumulaCom: string[];
   /** o serviço está numa permuta autorizada (6.97): o número dela e quem o deixou (o ocupante é quem entrou); sem permuta, o campo nem vai */
@@ -80,7 +80,7 @@ export type FuncaoNoCard = {
 };
 
 export type CardDaGuarnicao = {
-  guarnicaoId: string;
+  modeloId: string;
   nome: string;
   viatura: string | null;
   prioridade: number | null;
@@ -129,10 +129,10 @@ export type AlocacaoCriada = EscalaDoMes & { alocacaoId?: string; movida: boolea
  * A resposta de escalar resolvendo um choque: o que o "Desfazer" precisa (a alocação daqui e a remoção de lá; `remocaoId` nulo quando só se passou por cima do expediente). `movida` (6.199): a alocação
  * já existia no turno sem guarnição e foi para esta vaga; o "Desfazer" a devolve ao turno. Nula: ela foi criada, e o "Desfazer" a apaga.
  */
-export type AlocacaoResolvida = EscalaDoMes & { desfazer: { alocacaoId: string; remocaoId: string | null; movida: { guarnicaoId: string; funcaoId: string } | null } };
+export type AlocacaoResolvida = EscalaDoMes & { desfazer: { alocacaoId: string; remocaoId: string | null; movida: { modeloId: string; funcaoId: string } | null } };
 
 /** "Desfazer" a resolução: tira a alocação nova (ou, com `movida`, devolve ao turno sem função a que foi movida daquela vaga) e devolve a de lá. */
-export const DesfazerResolucao = z.object({ alocacaoId: Id, remocaoId: Id.nullable(), movida: z.object({ guarnicaoId: Id, funcaoId: Id }).nullish(), justificativa: Justificativa });
+export const DesfazerResolucao = z.object({ alocacaoId: Id, remocaoId: Id.nullable(), movida: z.object({ modeloId: Id, funcaoId: Id }).nullish(), justificativa: Justificativa });
 export type DesfazerResolucao = z.infer<typeof DesfazerResolucao>;
 
 export type EscalaDoMes = {
@@ -284,12 +284,12 @@ export const Troca = z.union([
   // 6.174.1: o escolhido já está noutra vaga do mesmo turno: quem está na vaga sai e ele acumula a vaga
   z.object({ acumularEm: Id, justificativa: Justificativa }),
   z.object({ comAlocacaoId: Id, justificativa: Justificativa }),
-  z.object({ paraVaga: z.object({ guarnicaoId: Id, funcaoId: Id }), justificativa: Justificativa }),
+  z.object({ paraVaga: z.object({ modeloId: Id, funcaoId: Id }), justificativa: Justificativa }),
 ]);
 export type Troca = z.infer<typeof Troca>;
 
 /** Uma vaga do turno: a guarnição e a função (6.76). */
-export const VagaDoMovimento = z.object({ guarnicaoId: Id, funcaoId: Id });
+export const VagaDoMovimento = z.object({ modeloId: Id, funcaoId: Id });
 /**
  * Um movimento no turno (6.76): a alocação vai de `de` para `para`; nulo é "sem função, no mesmo turno". `de` é a posição que a tela viu: se a de agora for outra, a escala mudou
  * enquanto a pessoa mexia (409).
@@ -323,7 +323,7 @@ export type EscaladoNoDia = {
 };
 
 /** Uma vaga livre do mesmo turno, onde o militar da alocação cabe: "Motorista do ABT". */
-export type VagaDoTurno = { guarnicaoId: string; guarnicao: string; funcaoId: string; funcao: string };
+export type VagaDoTurno = { modeloId: string; guarnicao: string; funcaoId: string; funcao: string };
 
 /** `vagas`: as vagas livres do mesmo turno onde o militar cabe (6.74), sem a que ele já ocupa; vazia no expediente lançado, que não tem escala. */
 export type OpcoesDeTroca = { livres: Candidatos; escalados: EscaladoNoDia[]; vagas: VagaDoTurno[] };
@@ -345,7 +345,7 @@ export type CelulaDoLote = {
 };
 export type MovimentoDoLote = { motivo: string | null; motivoSemVoluntariado?: string | null; vagas: VagaDoLote[] };
 /** Uma vaga de função que o lote pode escolher antes dos cliques (6.187): "Motorista, ABT". */
-export type VagaDoLote = { guarnicaoId: string; funcaoId: string; rotulo: string };
+export type VagaDoLote = { modeloId: string; funcaoId: string; rotulo: string };
 /** O mapa do lote no mês: uma célula por militar e dia, a cota do serviço (só PJES e diária com cota cadastrada) com o que já foi escalado, e as vagas das guarnições do turno. */
 export type MapaDoLote = {
   turnoId: string;
@@ -359,5 +359,5 @@ export type MapaDoLote = {
 };
 
 /** Desfazer uma escalada do lote: a vaga é a que a tela escalou (a API confere que a alocação continua nela). */
-export const DesfazerEscalada = z.object({ guarnicaoId: Id.nullable(), funcaoId: Id.nullable(), justificativa: Justificativa });
+export const DesfazerEscalada = z.object({ modeloId: Id.nullable(), funcaoId: Id.nullable(), justificativa: Justificativa });
 export type DesfazerEscalada = z.infer<typeof DesfazerEscalada>;

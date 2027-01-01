@@ -55,7 +55,7 @@ beforeAll(async () => {
   nova = await criarGuarnicao('Nova', [{ funcaoId: combatente, minimo: 1, maximo: 1, cnhExigida: null }]);
   escalaId = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: [servico.id] })).status).toBe(200);
-  const itens = (...ids: string[]) => ids.flatMap((guarnicaoId) => [{ guarnicaoId, ...FAIXA_A }, { guarnicaoId, ...FAIXA_B }]);
+  const itens = (...ids: string[]) => ids.flatMap((modeloId) => [{ modeloId, ...FAIXA_A }, { modeloId, ...FAIXA_B }]);
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${atual}`, { itens: itens(abt, ar) })).status).toBe(200);
   // a partir do mês seguinte, a escala passa a ter a guarnição Nova (e só ela e a ABT)
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${proximo}`, { itens: itens(abt, nova) })).status).toBe(200);
@@ -70,7 +70,7 @@ afterAll(async () => {
 const alocar = (dia: number, turno: string, vaga: { guarnicao: string | null; funcao: string | null }) =>
   inserir(api.banco, 'alocacao', {
     militar_id: militar, escala_id: escalaId, servico_id: pronto.id, turno_id: turno, data: `${atual}-${String(dia).padStart(2, '0')}`,
-    guarnicao_id: vaga.guarnicao, funcao_id: vaga.funcao, origem: 'manual',
+    modelo_id: vaga.guarnicao, funcao_id: vaga.funcao, origem: 'manual',
   });
 
 describe('leitura da escala do mês', () => {
@@ -127,7 +127,7 @@ describe('leitura da escala do mês', () => {
     await alocar(8, pronto.turnoA, { guarnicao: nova, funcao: combatente });
     const e = await escalaDoMes();
     const solto = faixa(e, 8, FAIXA_A).semPosto[0]!;
-    expect(solto).toMatchObject({ nomeGuerra: 'LEITURA', posicaoGravada: { guarnicaoId: nova, funcaoId: combatente } });
+    expect(solto).toMatchObject({ nomeGuerra: 'LEITURA', posicaoGravada: { modeloId: nova, funcaoId: combatente } });
     // quem está de fato sem guarnição não traz a marca
     await alocar(9, pronto.turnoA, { guarnicao: null, funcao: null });
     expect(faixa(await escalaDoMes(), 9, FAIXA_A).semPosto[0]).not.toHaveProperty('posicaoGravada');
@@ -164,7 +164,7 @@ describe('leitura da escala do mês', () => {
     const nomes = async () => faixa(await escalaDoMes(), 3, FAIXA_A).guarnicoes.map((g) => g.nome);
     expect(await nomes()).toEqual(['ABT', 'AR']);
     // a AR passa na frente: a vez dela (Combatente 1) vem antes da vez do Motorista da ABT
-    const g = await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/ordem/${atual}`, { itens: [{ guarnicaoId: ar, funcaoId: combatente, vaga: 1 }, { guarnicaoId: abt, funcaoId: motorista, vaga: 1 }] });
+    const g = await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/ordem/${atual}`, { itens: [{ modeloId: ar, funcaoId: combatente, vaga: 1 }, { modeloId: abt, funcaoId: motorista, vaga: 1 }] });
     expect(g.status).toBe(200);
     expect(await nomes()).toEqual(['AR', 'ABT']);
     // o mês seguinte herda a ordem, mas as guarnições são outras (ABT e Nova): a que não está na ordem vai depois
@@ -185,7 +185,7 @@ describe('na mesma guarnição e função, do mais antigo ao mais moderno (6.180
     novos[nome] = await inserir(api.banco, 'militar', { matricula, posto_grad_id: postoId, nome_guerra: nome, antiguidade: o.antiguidade, de_teste: true });
   };
   const escalar = (nome: string, turno: string, vaga: { guarnicao: string; funcao: string }) =>
-    inserir(api.banco, 'alocacao', { militar_id: novos[nome], escala_id: escalaId, servico_id: pronto.id, turno_id: turno, data: dia20, guarnicao_id: vaga.guarnicao, funcao_id: vaga.funcao, origem: 'manual' });
+    inserir(api.banco, 'alocacao', { militar_id: novos[nome], escala_id: escalaId, servico_id: pronto.id, turno_id: turno, data: dia20, modelo_id: vaga.guarnicao, funcao_id: vaga.funcao, origem: 'manual' });
   const doCombatente = (e: EscalaDoMes, guarnicao: string) => cardDe(e, DIA, FAIXA_A, guarnicao)!.funcoes.find((f) => f.funcao === 'Combatente')!.ocupantes;
   const limpar = (ids: string[]) => api.banco.query('delete from alocacao where id = any($1::uuid[])', [ids]);
 
@@ -226,7 +226,7 @@ describe('na mesma guarnição e função, do mais antigo ao mais moderno (6.180
     // o CHEFE (o mais antigo) é da AR e acumula uma vaga de Combatente na ABT; foi lançado por último
     const doChefe = await escalar('CHEFE', pronto.turnoA, { guarnicao: ar, funcao: combatente });
     ids.push(doChefe);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doChefe, guarnicao_id: abt, funcao_id: combatente });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doChefe, modelo_id: abt, funcao_id: combatente });
     try {
       const e = await escalaDoMes();
       const naAbt = doCombatente(e, 'ABT');
@@ -241,7 +241,7 @@ describe('na mesma guarnição e função, do mais antigo ao mais moderno (6.180
     // o MODERNO (antiguidade 30) é da AR e acumula uma vaga de Combatente na ABT, onde o ANTIGO (10) e o SEM (sem número) são da vaga; o acúmulo foi lançado antes de todos e não é o mais antigo
     const doModerno = await escalar('MODERNO', pronto.turnoA, { guarnicao: ar, funcao: combatente });
     const ids = [doModerno];
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doModerno, guarnicao_id: abt, funcao_id: combatente });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doModerno, modelo_id: abt, funcao_id: combatente });
     for (const nome of ['SEM', 'ANTIGO']) ids.push(await escalar(nome, pronto.turnoA, { guarnicao: abt, funcao: combatente }));
     try {
       const e = await escalaDoMes();
@@ -261,7 +261,7 @@ describe('as guarnições lidas uma vez por pedido (6.213)', () => {
     const n = { versoes: 0, composicao: 0, vinculos: 0 };
     const contador = {
       query: (sql: string, params?: unknown[]) => {
-        if (/from guarnicao_versao where guarnicao_id = any/.test(sql)) n.versoes++;
+        if (/from modelo_guarnicao_versao where modelo_id = any/.test(sql)) n.versoes++;
         if (/from composicao co join funcao/.test(sql)) n.composicao++;
         if (/from escala_vinculo_versao where escala_id/.test(sql)) n.vinculos++;
         return api.banco.query(sql, params);

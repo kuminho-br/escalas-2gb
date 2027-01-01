@@ -78,7 +78,7 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
       </div>
     );
   }
-  const lugar = { guarnicaoId: g.guarnicaoId, funcaoId: funcao.funcaoId, lugar: `${funcao.funcao} da ${g.nome}`, funcao: funcao.funcao, guarnicao: g.nome, cnhExigida: funcao.cnhExigida };
+  const lugar = { modeloId: g.modeloId, funcaoId: funcao.funcaoId, lugar: `${funcao.funcao} da ${g.nome}`, funcao: funcao.funcao, guarnicao: g.nome, cnhExigida: funcao.cnhExigida };
   if (!t.ocupante) {
     // com `dar`, a vaga é um alvo (precisa de uma escala e faixa por onde escalar); o que o pego quer é a opção da faixa dele, e sem ela a vaga apaga ("Outro turno")
     // quem emenda turnos (6.267) é pego com o bloco inteiro: a vaga que serve é a que cobre o bloco todo, e a faixa dela é a do trecho vago (o bloco pode ser maior que um vínculo só)

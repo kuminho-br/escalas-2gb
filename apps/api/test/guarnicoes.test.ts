@@ -88,7 +88,7 @@ describe('guarnições', () => {
     expect(depois.versoes).toHaveLength(1);
     expect(depois.versoes[0]).toMatchObject({ vigencia: atual, viatura: 'ABT-09', composicao: [{ funcao: 'Motorista', minimo: 2, maximo: 4 }] });
     const n = (await api.banco.query<{ n: number }>(
-      'select count(*)::int as n from composicao c join guarnicao_versao v on v.id = c.guarnicao_versao_id where v.guarnicao_id = $1', [f.id],
+      'select count(*)::int as n from composicao c join modelo_guarnicao_versao v on v.id = c.modelo_versao_id where v.modelo_id = $1', [f.id],
     )).rows[0]!.n;
     expect(n).toBe(1);
   });
@@ -150,8 +150,8 @@ describe('guarnições', () => {
     const f = await criar('Usada');
     const escala = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Ordinário', titulo: 'Escala Ordinária', militares_doc: 'todos', dias_doc: 'todos' });
     const vinculo = await inserir(api.banco, 'escala_vinculo_versao', { escala_id: escala, vigencia_desde: `${atual}-01` });
-    await inserir(api.banco, 'escala_guarnicao', { versao_id: vinculo, guarnicao_id: f.id, inicio: '20:00', fim: '08:00' });
-    await inserir(api.banco, 'escala_guarnicao', { versao_id: vinculo, guarnicao_id: f.id, inicio: '08:00', fim: '20:00' });
+    await inserir(api.banco, 'escala_modelo_guarnicao', { versao_id: vinculo, modelo_id: f.id, inicio: '20:00', fim: '08:00' });
+    await inserir(api.banco, 'escala_modelo_guarnicao', { versao_id: vinculo, modelo_id: f.id, inicio: '08:00', fim: '20:00' });
     expect((await ficha(f.id)).usadaEm).toEqual([
       { escalaId: escala, escala: 'Ordinário', faixas: [{ inicio: '08:00', fim: '20:00' }, { inicio: '20:00', fim: '08:00' }] },
     ]);
@@ -320,7 +320,7 @@ describe('permissões', () => {
 
   it('a gravação fica na auditoria com o usuário', async () => {
     const f = await criar('Auditada');
-    const { rows } = await api.banco.query<{ usuario_id: string }>("select usuario_id from auditoria where tabela = 'guarnicao' and registro_id = $1", [f.id]);
+    const { rows } = await api.banco.query<{ usuario_id: string }>("select usuario_id from auditoria where tabela = 'modelo_guarnicao' and registro_id = $1", [f.id]);
     expect(rows[0]!.usuario_id).toBe(api.usuarios.escalante);
   });
 });

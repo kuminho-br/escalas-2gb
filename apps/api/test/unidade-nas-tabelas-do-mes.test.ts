@@ -38,7 +38,7 @@ afterAll(async () => {
 
 describe('a unidade nas tabelas do mês (6.98.3)', () => {
   it('a alocação gravada pela rota leva a unidade da rota, e a remoção também', async () => {
-    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar.NASECAO, data: dia(5), turnoId: turno, guarnicaoId: null, funcaoId: null });
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar.NASECAO, data: dia(5), turnoId: turno, modeloId: null, funcaoId: null });
     expect(r.status).toBe(201);
     const { alocacaoId } = (await r.json()) as { alocacaoId: string };
     expect((await api.banco.query<{ unidade_id: string }>('select unidade_id from alocacao where id = $1', [alocacaoId])).rows[0]!.unidade_id).toBe(api.ids.secao);

@@ -20,7 +20,7 @@ const ADM: LinhaDaGrade = {
 };
 const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'adm', nome: 'ADM', linhas: [ADM] }] };
 const opcao = (o: Partial<OpcaoDeServico>): OpcaoDeServico => ({
-  escalaId: 'e-ord', escala: 'Ordinário', inicio: '08:00', fim: '20:00', guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null,
+  escalaId: 'e-ord', escala: 'Ordinário', inicio: '08:00', fim: '20:00', modeloId: null, guarnicao: null, funcaoId: null, funcao: null,
   servicos: [], semVoluntariado: false, ordinario: true, ...o,
 });
 const pronto = { servicoId: 's-pronto', turnoId: 't-pronto', nome: 'Pronto', semVoluntariado: false };
@@ -122,7 +122,7 @@ describe('o defeito do JES que virava Saldo (6.71)', () => {
     await userEvent.click(within(p).getByRole('button', { name: 'Adicionar serviço neste dia' }));
     await userEvent.selectOptions(within(p).getByLabelText('Turno de JES'), 't-jes');
     await userEvent.click(within(p).getByRole('button', { name: /^Escalar/ }));
-    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ itens: [{ escalaId: 'e-ord', turnoId: 't-jes', guarnicaoId: null, funcaoId: null }] }));
+    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ itens: [{ escalaId: 'e-ord', turnoId: 't-jes', modeloId: null, funcaoId: null }] }));
   });
 });
 
@@ -155,7 +155,7 @@ describe('o serviço sem escala no painel do dia (6.106)', () => {
     await userEvent.selectOptions(within(p).getByLabelText('Turno de Expediente'), 't-exp');
     expect(within(within(p).getByLabelText('Função de Expediente')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Sem função']);
     await userEvent.click(within(p).getByRole('button', { name: /^Escalar/ }));
-    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ itens: [{ escalaId: null, turnoId: 't-exp', guarnicaoId: null, funcaoId: null }] }));
+    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ itens: [{ escalaId: null, turnoId: 't-exp', modeloId: null, funcaoId: null }] }));
   });
 
   it('dois serviços sem escala no mesmo horário são dois grupos', () => {

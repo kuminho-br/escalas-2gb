@@ -5,7 +5,7 @@ import { paraAFolha } from '../src/documentos/efetivo-do-dia.ts';
 // 6.181: o que o PDF do efetivo do dia leva de cada linha: a permuta (`saiu`) e quem saiu por afastamento (`saiuPorAfastamento`). Nomes e matrículas fictícios.
 const SERVICO = { nome: 'Pronto', cor: '#2F8F5B' };
 const cartao = (linhas: GuarnicaoNaCorporacao['linhas']): GuarnicaoNaCorporacao => ({
-  guarnicaoId: 'g1', nome: 'ABT', descricao: null, viatura: 'ABT-01', ativada: true, escala: { escalaId: 'e1', nome: 'Ordinário', estado: 'publicada' }, linhas,
+  modeloId: 'g1', nome: 'ABT', descricao: null, viatura: 'ABT-01', ativada: true, escala: { escalaId: 'e1', nome: 'Ordinário', estado: 'publicada' }, linhas,
 });
 
 describe('paraAFolha: quem saiu por afastamento', () => {

@@ -35,7 +35,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   const avisar = useAviso();
   const confirmar = useConfirmar();
   const mes = vaga.data.slice(0, 7);
-  const candidatos = useQuery(consultaCandidatos(escalaId, unidadeId, mes, { data: vaga.data, inicio: vaga.inicio, fim: vaga.fim, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }));
+  const candidatos = useQuery(consultaCandidatos(escalaId, unidadeId, mes, { data: vaga.data, inicio: vaga.inicio, fim: vaga.fim, modeloId: vaga.modeloId, funcaoId: vaga.funcaoId }));
   // 6.237: a bolinha de quem tem nota aberta, ao lado do nome; uma consulta para a lista toda (a busca e a chave não a refazem). Nada bloqueia a escalação
   const marcas = useMarcasDeNota(candidatos.data ? [...(candidatos.data.aptos ?? []), ...(candidatos.data.acumular ?? []), ...(candidatos.data.emChoque ?? [])].map((c) => c.militarId) : []);
   const dia0 = hoje();
@@ -50,13 +50,13 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   const escolher = travar(async (militarId: string, turnoId: string, quem: string) => {
     setErro(null);
     try {
-      const { movida, alocacaoId } = await escalar(queryClient, escalaId, unidadeId, { militarId, data: vaga.data, turnoId, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId, ...(justificativa ? { justificativa } : {}) });
+      const { movida, alocacaoId } = await escalar(queryClient, escalaId, unidadeId, { militarId, data: vaga.data, turnoId, modeloId: vaga.modeloId, funcaoId: vaga.funcaoId, ...(justificativa ? { justificativa } : {}) });
       // quem estava no turno sem função (6.40) foi movido para a vaga: o aviso diz e o "Desfazer" o devolve ao turno.
       // Quem diz se moveu é a resposta, e não a lista lida antes, que pode estar velha (6.199)
       if (movida && alocacaoId) {
         avisar({
           texto: `${quem} saiu do turno sem função e foi para a vaga de ${vaga.funcao} na ${vaga.guarnicao}.`,
-          desfazer: async () => void (await voltarAoTurno(queryClient, alocacaoId, { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId })),
+          desfazer: async () => void (await voltarAoTurno(queryClient, alocacaoId, { modeloId: vaga.modeloId, funcaoId: vaga.funcaoId })),
         });
       }
       aoFechar(true);
@@ -77,7 +77,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
     if (!(await confirmar({ titulo: pergunta, verbo: 'Tirar e escalar' }))) return;
     try {
       const { desfazer } = await escalarResolvendoChoque(queryClient, escalaId, unidadeId, {
-        militarId: c.militarId, data: vaga.data, turnoId: s.turnoId, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId,
+        militarId: c.militarId, data: vaga.data, turnoId: s.turnoId, modeloId: vaga.modeloId, funcaoId: vaga.funcaoId,
         resolverChoque: ch.tipo === 'alocacao' ? { alocacaoId: ch.alocacaoId } : { expediente: true },
         ...(justificativa ? { justificativa } : {}),
       });
@@ -94,7 +94,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   const acumulando = travar(async (alocacaoId: string) => {
     setErro(null);
     try {
-      await acumular(queryClient, alocacaoId, { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId, ...(justificativa ? { justificativa } : {}) });
+      await acumular(queryClient, alocacaoId, { modeloId: vaga.modeloId, funcaoId: vaga.funcaoId, ...(justificativa ? { justificativa } : {}) });
       aoFechar(true);
     } catch (e) {
       setErro(foiCancelado(e) ? null : mensagemDe(e));

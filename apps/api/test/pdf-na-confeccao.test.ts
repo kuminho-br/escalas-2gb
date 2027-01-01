@@ -52,7 +52,7 @@ async function escalaNova(nome: string, s = 'Pronto', estado: string | null = 'p
   return id;
 }
 const alocar = (nome: string, escala: string, data: string, s = 'Pronto', extra: Record<string, unknown> = {}) =>
-  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servico[s]!.id, turno_id: servico[s]!.turno, data, origem: 'manual', guarnicao_id: abt, funcao_id: chefe, ...extra });
+  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servico[s]!.id, turno_id: servico[s]!.turno, data, origem: 'manual', modelo_id: abt, funcao_id: chefe, ...extra });
 const afastar = async (nome: string, inicio: string, fim: string) =>
   inserir(api.banco, 'afastamento', { militar_id: militar[nome]!, tipo_afastamento_id: (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Férias'")).rows[0]!.id, inicio, fim });
 /** Guarda um PDF da escala (ou do dia) à hora dada: a lista é de quem fica depois dela. */
@@ -90,7 +90,7 @@ beforeAll(async () => {
   jes = await escalaNova('JES', 'JES', 'previa');
   for (const e of [ordinaria, jes]) {
     const v = await inserir(api.banco, 'escala_vinculo_versao', { escala_id: e, vigencia_desde: `${mes}-01` });
-    await inserir(api.banco, 'escala_guarnicao', { versao_id: v, guarnicao_id: abt, inicio: '08:00', fim: '20:00' });
+    await inserir(api.banco, 'escala_modelo_guarnicao', { versao_id: v, modelo_id: abt, inicio: '08:00', fim: '20:00' });
   }
   await alocar('ROCHA', ordinaria, dia(3));
   await alocar('SOUSA', jes, dia(20), 'JES');
@@ -302,11 +302,11 @@ describe('"Desatualizado": a escala mudou depois do PDF', () => {
   it('o acúmulo de funções depois do PDF marca', async () => {
     const e = await escalaNova('Acumulo');
     const aloc = await alocar('MARTINS', e, dia(10));
-    const guarnicao = await inserir(api.banco, 'guarnicao', { unidade_id: secao(), nome: 'ABT-acumulo' });
+    const guarnicao = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: secao(), nome: 'ABT-acumulo' });
     const funcao = await inserir(api.banco, 'funcao', { unidade_id: secao(), nome: 'Chefe-acumulo' });
     const pdf = await fotografar(e);
     expect(await marcado(e, pdf)).toBe(false);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: aloc, guarnicao_id: guarnicao, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: aloc, modelo_id: guarnicao, funcao_id: funcao });
     expect(await marcado(e, pdf)).toBe(true);
   });
 
@@ -409,7 +409,7 @@ describe('"Desatualizado": a escala mudou depois do PDF', () => {
   });
 
   it('no dia: a meta do dia (as guarnições ativadas) mudada depois do PDF marca, nos itens também; a de outro dia, não', async () => {
-    const abt2 = await inserir(api.banco, 'guarnicao', { unidade_id: secao(), nome: 'ABT-meta' });
+    const abt2 = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: secao(), nome: 'ABT-meta' });
     await gravarMetaDoDia(api.banco, secao(), dia(26), [abt]);
     await esperar();
     const pdf = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(26), titulo: 'Efetivo do dia' });
@@ -421,7 +421,7 @@ describe('"Desatualizado": a escala mudou depois do PDF', () => {
     expect(await marcadoDoDia()).toBe(false);
     // só um item novo na meta do dia (a linha meta_dia não muda)
     const metaId = (await api.banco.query<{ id: string }>('select id from meta_dia where unidade_id = $1 and data = $2::date', [secao(), dia(26)])).rows[0]!.id;
-    await api.banco.query('insert into meta_dia_item (meta_dia_id, guarnicao_id, ordem) values ($1, $2, 2)', [metaId, abt2]);
+    await api.banco.query('insert into meta_dia_item (meta_dia_id, modelo_id, ordem) values ($1, $2, 2)', [metaId, abt2]);
     expect(await marcadoDoDia()).toBe(true);
     const outro = await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(26), titulo: 'Efetivo do dia 2' });
     await esperar();

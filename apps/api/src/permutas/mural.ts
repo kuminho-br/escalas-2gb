@@ -28,7 +28,7 @@ async function servicosDe(c: Consulta, ids: string[]): Promise<Map<string, Servi
   const { rows } = await c.query<Omit<Servico, 'avisos'>>(
     `select a.id as "alocacaoId", a.militar_id as "militarId", to_char(a.data, 'YYYY-MM-DD') as data, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim,
             s.nome as servico, s.cor, case when f.nome is not null and g.nome is not null then f.nome || ' da ' || g.nome end as vaga
-       from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id
+       from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id left join modelo_guarnicao g on g.id = a.modelo_id left join funcao f on f.id = a.funcao_id
       where a.id = any($1::uuid[])`,
     [ids],
   );

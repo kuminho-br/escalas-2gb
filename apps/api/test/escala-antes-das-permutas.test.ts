@@ -22,7 +22,7 @@ async function novaEscala(nome: string): Promise<string> {
   const escala = await inserir(api.banco, 'escala', { unidade_id: base.secao, nome, titulo: nome, militares_doc: 'todos', dias_doc: 'todos' });
   await inserir(api.banco, 'escala_servico', { escala_id: escala, servico_id: base.servico, ordem: 1 }, 'escala_id');
   const versao = await inserir(api.banco, 'escala_vinculo_versao', { escala_id: escala, vigencia_desde: `${mes}-01` });
-  await inserir(api.banco, 'escala_guarnicao', { versao_id: versao, guarnicao_id: abt, inicio: '08:00', fim: '16:00' });
+  await inserir(api.banco, 'escala_modelo_guarnicao', { versao_id: versao, modelo_id: abt, inicio: '08:00', fim: '16:00' });
   return escala;
 }
 const permutar = async (nome: string, o: OpcoesDaPermuta = {}) => {
@@ -59,8 +59,8 @@ describe('antesDasPermutas: a alocação como estava antes da permuta autorizada
     const { alfa, bravo, a3, a10 } = await permutar('Devolve o original');
     const mapa = await antesDasPermutas(api.banco, [a3, a10]);
     expect([...mapa.keys()].sort()).toEqual([a3, a10].sort());
-    expect(mapa.get(a3)).toMatchObject({ militarId: alfa.id, nomeGuerra: 'ALFA', matricula: alfa.matricula, posto: 'SD', guarnicaoId: abt, guarnicao: 'ABT', funcaoId: base.combatente, funcao: 'Combatente' });
-    expect(mapa.get(a10)).toMatchObject({ militarId: bravo.id, nomeGuerra: 'BRAVO', matricula: bravo.matricula, guarnicaoId: abt, funcaoId: base.combatente });
+    expect(mapa.get(a3)).toMatchObject({ militarId: alfa.id, nomeGuerra: 'ALFA', matricula: alfa.matricula, posto: 'SD', modeloId: abt, guarnicao: 'ABT', funcaoId: base.combatente, funcao: 'Combatente' });
+    expect(mapa.get(a10)).toMatchObject({ militarId: bravo.id, nomeGuerra: 'BRAVO', matricula: bravo.matricula, modeloId: abt, funcaoId: base.combatente });
   });
 
   it('a lista vazia não consulta', async () => {
@@ -94,13 +94,13 @@ describe('antesDasPermutas: a alocação como estava antes da permuta autorizada
     expect([...(await antesDasPermutas(api.banco, [mudou.a3, mudou.a10])).keys()]).toEqual([mudou.a10]);
     // o gestor pôs um acúmulo
     const acumulou = await permutar('C3 acúmulo');
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: acumulou.a3, guarnicao_id: abt, funcao_id: base.motorista });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: acumulou.a3, modelo_id: abt, funcao_id: base.motorista });
     expect([...(await antesDasPermutas(api.banco, [acumulou.a3, acumulou.a10])).keys()]).toEqual([acumulou.a10]);
   });
 
   // cada condição da conferência vale sozinha: o gestor mexeu em uma só coisa da alocação, e essa alocação fica como está
   it.each([
-    ['a guarnição', 'guarnicao_id', () => outraGuarnicao],
+    ['a guarnição', 'modelo_id', () => outraGuarnicao],
     ['o dia', 'data', () => diaDoMes(base, 5)],
     ['o turno', 'turno_id', () => turnoB],
   ] as const)('só %s mudou depois da permuta: essa alocação fica como está, e a outra volta (C3)', async (quem, coluna, valor) => {

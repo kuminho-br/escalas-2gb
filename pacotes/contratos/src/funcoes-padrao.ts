@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Id } from './comum.ts';
 
 /** Uma vaga: a guarnição e a função. */
-export type VagaDoPadrao = { guarnicaoId: string; funcaoId: string };
+export type VagaDoPadrao = { modeloId: string; funcaoId: string };
 /** A guarnição e a função padrão de um militar, as que ele acumula (6.192, na ordem em que foram postas) e a reserva dele (6.193, da mesma equipe); "sem padrão" é `null`. */
 export type PadraoDoMilitar = VagaDoPadrao & { acumulos: VagaDoPadrao[]; reservaId: string | null };
 /** Até quantas funções um militar acumula além da principal (6.192). */
@@ -19,7 +19,7 @@ export type PadroesDoMes = {
   mes: string;
   origem: 'gravado' | 'copiado' | 'primeiro';
   copiadoDe: string | null;
-  guarnicoes: { guarnicaoId: string; nome: string; sigla: string | null; turnos: ('A' | 'B')[]; funcoes: { funcaoId: string; funcao: string; minimo: number; maximo: number | null; cnhExigida: string | null }[] }[];
+  guarnicoes: { modeloId: string; nome: string; sigla: string | null; turnos: ('A' | 'B')[]; funcoes: { funcaoId: string; funcao: string; minimo: number; maximo: number | null; cnhExigida: string | null }[] }[];
   equipes: {
     equipeId: string;
     nome: string;
@@ -37,7 +37,7 @@ export type PreviaDoZerar = { pode: boolean; motivo: string | null; saem: number
 /** O corpo do PUT: a lista completa do mês (quem não está nela fica sem padrão). */
 export const NovosPadroes = z.object({
   padroes: z
-    .array(z.object({ militarId: Id, guarnicaoId: Id, funcaoId: Id, acumulos: z.array(z.object({ guarnicaoId: Id, funcaoId: Id })).max(MAXIMO_DE_ACUMULOS, `Até ${MAXIMO_DE_ACUMULOS} acúmulos por militar.`).default([]), reservaId: Id.nullable().default(null) }))
+    .array(z.object({ militarId: Id, modeloId: Id, funcaoId: Id, acumulos: z.array(z.object({ modeloId: Id, funcaoId: Id })).max(MAXIMO_DE_ACUMULOS, `Até ${MAXIMO_DE_ACUMULOS} acúmulos por militar.`).default([]), reservaId: Id.nullable().default(null) }))
     .max(2000),
 });
 export type NovosPadroes = z.infer<typeof NovosPadroes>;

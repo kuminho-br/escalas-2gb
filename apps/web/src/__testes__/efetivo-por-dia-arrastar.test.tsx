@@ -15,7 +15,7 @@ const ocupado = (nome: string, inicio: number, fim: number, alocacoes: AlocacaoN
 });
 const vaga = (inicio: number, fim: number, faixa: [string, string]): TrechoNoEfetivo => ({ inicio, fim, ocupante: null, opcoes: [{ escalaId: 'e1', escala: 'Ordinário', inicio: faixa[0], fim: faixa[1] }] });
 const ABT: GuarnicaoNoEfetivo = {
-  guarnicaoId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', ordem: 1, ativada: true, horarios: [{ inicio: '08:00', fim: '08:00' }], faltas: [], alocados: 3,
+  modeloId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', ordem: 1, ativada: true, horarios: [{ inicio: '08:00', fim: '08:00' }], faltas: [], alocados: 3,
   funcoes: [
     { funcaoId: 'f-chefe', funcao: 'Chefe', minimo: 1, cnhExigida: null, linhas: [[vaga(480, 1200, ['08:00', '20:00'])]] },
     { funcaoId: 'f-mot', funcao: 'Motorista', minimo: 1, cnhExigida: 'C', linhas: [[ocupado('MOTOR', 480, 1200, [aloc('a-MOTOR', '08:00', '20:00')]), vaga(1200, 1920, ['20:00', '08:00'])]] },
@@ -75,7 +75,7 @@ describe('a faixa "Alocados sem função"', () => {
     const chefe = within(await cartao()).getByRole('button', { name: /^Chefe: vaga/ });
     await userEvent.click(chefe);
     await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
-    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-SOLTO', de: null, para: { guarnicaoId: 'g-abt', funcaoId: 'f-chefe' } }] });
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-SOLTO', de: null, para: { modeloId: 'g-abt', funcaoId: 'f-chefe' } }] });
     expect(await screen.findByText('SD SOLTO foi para Chefe da ABT.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Alocados sem função' })).toBeNull());
   });
@@ -102,7 +102,7 @@ describe('a faixa "Alocados sem função"', () => {
     expect(faixa.getByText('Solte aqui para tirar a função. Ele continua no turno.')).toBeInTheDocument();
     await userEvent.click(faixa.getByText('Solte aqui para tirar a função. Ele continua no turno.'));
     await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
-    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-MOTOR', de: { guarnicaoId: 'g-abt', funcaoId: 'f-mot' }, para: null }] });
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-MOTOR', de: { modeloId: 'g-abt', funcaoId: 'f-mot' }, para: null }] });
   });
 });
 
@@ -137,8 +137,8 @@ describe('os trechos', () => {
       { funcaoId: 'f-radio', funcao: 'Rádio', minimo: 1, cnhExigida: null, linhas: [outros] },
     ],
   });
-  const BLOCO_DE = { guarnicaoId: 'g-abt', funcaoId: 'f-aux' };
-  const PARA = { guarnicaoId: 'g-abt', funcaoId: 'f-radio' };
+  const BLOCO_DE = { modeloId: 'g-abt', funcaoId: 'f-aux' };
+  const PARA = { modeloId: 'g-abt', funcaoId: 'f-radio' };
 
   it('o bloco solto numa vaga vazia que cobre os dois turnos vai inteiro: um movimento por turno, numa operação só; o Desfazer devolve os dois', async () => {
     const f = api({ ...EFETIVO([]), guarnicoes: [comBlocoEmOutraFuncao([{ inicio: 480, fim: 1920, ocupante: null, opcoes: DOIS_VINCULOS }])] });
@@ -199,7 +199,7 @@ describe('os trechos', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await faixaDosSemFuncao();
     await userEvent.click(placa('DUPLO'));
-    const de = { guarnicaoId: 'g-abt', funcaoId: 'f-aux' };
+    const de = { modeloId: 'g-abt', funcaoId: 'f-aux' };
     await userEvent.click(within(await faixaDosSemFuncao()).getAllByText('Solte aqui para tirar a função dos dois turnos. Ele continua nos turnos.')[0]!);
     await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
     expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-D1', de, para: null }, { alocacaoId: 'a-D2', de, para: null }] });

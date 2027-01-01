@@ -72,7 +72,7 @@ type EscalaPlano = {
   /** chaves dos serviços, na ordem; null mantém a lista */
   servicos: string[] | null;
 };
-type VinculoPlano = { escalaChave: string; vigencia: string; itens: { guarnicaoId: string; inicio: string; fim: string }[] };
+type VinculoPlano = { escalaChave: string; vigencia: string; itens: { modeloId: string; inicio: string; fim: string }[] };
 /** `servicosHerdados`: os serviços de cima que a planilha liga (chave normalizada → id): a escala os pede, e eles nunca são gravados (6.306.1) */
 type Plano = { servicos: ServicoPlano[]; escalas: EscalaPlano[]; vinculos: VinculoPlano[]; servicosHerdados: [string, string][] };
 
@@ -107,7 +107,7 @@ const NOME_MILITARES = { todos: 'todas as vagas', escalados: 'só os escalados' 
 const NOME_DIAS = { todos: 'todos os dias', com_escalados: 'só os dias com escalados' };
 
 async function guarnicoesDaUnidade(ctx: Contexto) {
-  const rows = (await ctx.tx.query<{ id: string; nome: string }>('select id, nome from guarnicao where unidade_id = $1', [ctx.unidadeId])).rows;
+  const rows = (await ctx.tx.query<{ id: string; nome: string }>('select id, nome from modelo_guarnicao where unidade_id = $1', [ctx.unidadeId])).rows;
   const versoes = await versoesDasGuarnicoes(ctx.tx, rows.map((g) => g.id));
   return rows.map((g) => ({ ...g, versoes: versoes.get(g.id)! }));
 }
@@ -504,7 +504,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
     // 6.306.1.1: os vínculos da escala herdada citam as guarnições que a unidade enxerga de cima; só lidas se a planilha traz linha para uma escala herdada
     const guarnicaoHerdadaPorChave = new Map<string, { id: string; nome: string; versoes: Awaited<ReturnType<typeof versoesDasGuarnicoes>> extends Map<string, infer V> ? V : never }>();
     if (aV.linhas.some((l) => escalasHerdadasPorChave.has(normalizar(pega(l.celulas, cV.escala))))) {
-      const deCima = encobrir(await candidatos(tx, 'guarnicao', unidadeId)).filter((i) => i.herdadoDe !== null && !guarnicaoPorChave.has(normalizar(i.nome)));
+      const deCima = encobrir(await candidatos(tx, 'modelo_guarnicao', unidadeId)).filter((i) => i.herdadoDe !== null && !guarnicaoPorChave.has(normalizar(i.nome)));
       // sem versões: nada se grava para a escala herdada, então o aviso de guarnição desativada não se aplica
       for (const g of deCima) guarnicaoHerdadaPorChave.set(normalizar(g.nome), { id: g.id, nome: g.nome, versoes: [] });
     }
@@ -525,7 +525,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
           [...(turnosDoServico.get(sv) ?? new Map<LetraTurno, { inicio: string; fim: string }>())].map(([letra, h]) => ({ servico: nomeDoServico.get(sv) ?? sv, letra, ...h })),
         ),
       ).faixas;
-    const versoes = new Map<string, Map<string, Map<string, { guarnicaoId: string; inicio: string; fim: string; nome: string }>>>();
+    const versoes = new Map<string, Map<string, Map<string, { modeloId: string; inicio: string; fim: string; nome: string }>>>();
     const avisosDesativada = new Set<string>();
     /** guarnições cuja linha tem problema, por (escala, vigência): ficam com o que já tinham gravado, em vez de perder o vínculo */
     const preservar = new Map<string, Map<string, string>>();
@@ -631,7 +631,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
           if (!daHerdada) avisos.push(`${nomeEsc2}: ${g.nome} já está na faixa ${textoFaixa(f.inicio, f.fim)} em ${mesPorExtenso(vigencia)}; a repetição foi ignorada.`);
           continue;
         }
-        itens.set(k, { guarnicaoId: g.id, inicio: f.inicio, fim: f.fim, nome: g.nome });
+        itens.set(k, { modeloId: g.id, inicio: f.inicio, fim: f.fim, nome: g.nome });
       }
     }
     fecharLinha();
@@ -639,22 +639,22 @@ export const importadorServicosEscalas: Importador<Plano> = {
 
     const versoesSistema = escalasSistema.length
       ? (
-          await tx.query<{ escala_id: string; vigencia: string; guarnicao_id: string | null; inicio: string | null; fim: string | null }>(
-            `select v.escala_id, to_char(v.vigencia_desde, 'YYYY-MM') as vigencia, eg.guarnicao_id, to_char(eg.inicio, 'HH24:MI') as inicio, to_char(eg.fim, 'HH24:MI') as fim
-               from escala_vinculo_versao v left join escala_guarnicao eg on eg.versao_id = v.id
+          await tx.query<{ escala_id: string; vigencia: string; modelo_id: string | null; inicio: string | null; fim: string | null }>(
+            `select v.escala_id, to_char(v.vigencia_desde, 'YYYY-MM') as vigencia, eg.modelo_id, to_char(eg.inicio, 'HH24:MI') as inicio, to_char(eg.fim, 'HH24:MI') as fim
+               from escala_vinculo_versao v left join escala_modelo_guarnicao eg on eg.versao_id = v.id
               where v.escala_id = any($1)`,
             [escalasSistema.map((e) => e.id)],
           )
         ).rows
       : [];
-    const assinatura = (itens: { guarnicaoId: string; inicio: string; fim: string }[]) => itens.map((i) => `${i.guarnicaoId}|${i.inicio}|${i.fim}`).sort().join(',');
+    const assinatura = (itens: { modeloId: string; inicio: string; fim: string }[]) => itens.map((i) => `${i.modeloId}|${i.inicio}|${i.fim}`).sort().join(',');
     // 6.306.1.1: o vínculo da planilha para a escala herdada se compara com o que está em vigor lá, no mês dele (uma consulta, só se há linha para herdada)
     const idsDasHerdadasComVinculo = [...versoes.keys()].filter((k) => escalasHerdadasPorChave.has(k)).map((k) => escalasHerdadasPorChave.get(k)!.id);
     const versoesDasHerdadas = idsDasHerdadasComVinculo.length
       ? (
-          await tx.query<{ escala_id: string; vigencia: string; guarnicao_id: string | null; inicio: string | null; fim: string | null }>(
-            `select v.escala_id, to_char(v.vigencia_desde, 'YYYY-MM') as vigencia, eg.guarnicao_id, to_char(eg.inicio, 'HH24:MI') as inicio, to_char(eg.fim, 'HH24:MI') as fim
-               from escala_vinculo_versao v left join escala_guarnicao eg on eg.versao_id = v.id where v.escala_id = any($1)`,
+          await tx.query<{ escala_id: string; vigencia: string; modelo_id: string | null; inicio: string | null; fim: string | null }>(
+            `select v.escala_id, to_char(v.vigencia_desde, 'YYYY-MM') as vigencia, eg.modelo_id, to_char(eg.inicio, 'HH24:MI') as inicio, to_char(eg.fim, 'HH24:MI') as fim
+               from escala_vinculo_versao v left join escala_modelo_guarnicao eg on eg.versao_id = v.id where v.escala_id = any($1)`,
             [idsDasHerdadasComVinculo],
           )
         ).rows
@@ -672,7 +672,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
           if (vigencia <= mesHoje && vigencia !== emVigorHoje) continue;
           const mes = vigencia > mesHoje ? vigencia : mesHoje;
           const emVigor = dela.filter((v) => v.vigencia <= mes).map((v) => v.vigencia).sort().at(-1) ?? primeira;
-          const atuais = dela.filter((v) => v.vigencia === emVigor && v.guarnicao_id).map((v) => ({ guarnicaoId: v.guarnicao_id!, inicio: v.inicio!, fim: v.fim! }));
+          const atuais = dela.filter((v) => v.vigencia === emVigor && v.modelo_id).map((v) => ({ modeloId: v.modelo_id!, inicio: v.inicio!, fim: v.fim! }));
           if (assinatura(atuais) !== assinatura([...porVig.get(vigencia)!.values()])) herdadasQueDiferem.add(chave);
         }
         continue;
@@ -686,9 +686,9 @@ export const importadorServicosEscalas: Importador<Plano> = {
         // a linha com problema não apaga o que já estava gravado: a guarnição mantém as faixas do sistema naquele mês
         const mapa = porVig.get(vigencia)!;
         for (const [gid, gnome] of preservar.get(`${chave}|${vigencia}`) ?? []) {
-          if ([...mapa.values()].some((i) => i.guarnicaoId === gid)) continue; // tem outra linha válida: vale a planilha
-          const dela = doMes.filter((v) => v.guarnicao_id === gid);
-          for (const r of dela) mapa.set(`${gid}|${r.inicio}|${r.fim}`, { guarnicaoId: gid, inicio: r.inicio!, fim: r.fim!, nome: gnome });
+          if ([...mapa.values()].some((i) => i.modeloId === gid)) continue; // tem outra linha válida: vale a planilha
+          const dela = doMes.filter((v) => v.modelo_id === gid);
+          for (const r of dela) mapa.set(`${gid}|${r.inicio}|${r.fim}`, { modeloId: gid, inicio: r.inicio!, fim: r.fim!, nome: gnome });
           if (dela.length) avisos.push(`${nome}: ${gnome} manteve os horários que já tinha em ${mesPorExtenso(vigencia)}, porque a linha dela tem problema.`);
         }
         const itens = [...mapa.values()];
@@ -697,11 +697,11 @@ export const importadorServicosEscalas: Importador<Plano> = {
         const redundante = anterior === ass;
         anterior = ass;
         if (!doMes.length && redundante) continue;
-        if (doMes.length && assinatura(doMes.filter((v) => v.guarnicao_id).map((v) => ({ guarnicaoId: v.guarnicao_id!, inicio: v.inicio!, fim: v.fim! }))) === ass) continue;
+        if (doMes.length && assinatura(doMes.filter((v) => v.modelo_id).map((v) => ({ modeloId: v.modelo_id!, inicio: v.inicio!, fim: v.fim! }))) === ass) continue;
         const porGuarnicao = new Map<string, string[]>();
         for (const i of itens) porGuarnicao.set(i.nome, [...(porGuarnicao.get(i.nome) ?? []), textoFaixa(i.inicio, i.fim)]);
         mudancas.push(`${mesPorExtenso(vigencia)}: ${[...porGuarnicao].map(([n, fs]) => `${n} (${fs.join(', ')})`).join(', ')}`);
-        plano.vinculos.push({ escalaChave: chave, vigencia, itens: itens.map(({ guarnicaoId, inicio, fim }) => ({ guarnicaoId, inicio, fim })) });
+        plano.vinculos.push({ escalaChave: chave, vigencia, itens: itens.map(({ modeloId, inicio, fim }) => ({ modeloId, inicio, fim })) });
       }
       if (!mudancas.length) iguais++;
       else if (!ex || !versoesSistema.some((v) => v.escala_id === ex.id)) novos.push({ chave: `Guarnições de ${nome}`, descricao: `Guarnições de ${nome}: ${mudancas.join('; ')}` });

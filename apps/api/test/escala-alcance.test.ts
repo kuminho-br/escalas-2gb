@@ -32,7 +32,7 @@ async function criar(nome: string, antiguidade: number, ...periodos: Periodo[]) 
   for (const p of periodos) await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: p.unidade, jornada: p.jornada, equipe_id: p.equipe ?? null, desde: p.desde ?? '2026-01-01', ate: p.ate ?? null });
 }
 const candidatos = async (data: string): Promise<Candidatos> => {
-  const r = await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${MES}/candidatos?data=${data}&inicio=08:00&fim=20:00&guarnicaoId=${abt}&funcaoId=${combatente}`);
+  const r = await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${MES}/candidatos?data=${data}&inicio=08:00&fim=20:00&modeloId=${abt}&funcaoId=${combatente}`);
   expect(r.status).toBe(200);
   return r.json();
 };
@@ -40,7 +40,7 @@ const apto = (c: Candidatos, nome: string) => c.aptos.find((a) => a.nomeGuerra =
 const emAlgumaLista = (c: Candidatos, nome: string) => [...c.aptos, ...c.emChoque].some((a) => a.nomeGuerra === nome);
 const motivoNoSaldo = async (nome: string, data: string) => {
   const unidadeId = api.ids.secao;
-  const { avaliados } = await avaliarFaixa(api.banco, { escalaId, unidadeId, data, inicio: '08:00', fim: '20:00', guarnicaoId: abt, funcaoId: combatente }, militar[nome]);
+  const { avaliados } = await avaliarFaixa(api.banco, { escalaId, unidadeId, data, inicio: '08:00', fim: '20:00', modeloId: abt, funcaoId: combatente }, militar[nome]);
   const a = avaliados[0]!;
   return a.militarMotivo ?? a.porTurno.find((t) => t.turno.turnoId === turno.Saldo)!.motivo;
 };
@@ -64,7 +64,7 @@ beforeAll(async () => {
   expect((await api.pedir('admin', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: [pronto, saldo, jes] })).status).toBe(200);
   combatente = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Combatente' });
   abt = (await (await api.pedir('admin', 'POST', `${secao}/guarnicoes`, { nome: 'ABT', vigencia: MES, versao: { viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: combatente, minimo: 1, maximo: 9, cnhExigida: null }] } })).json()).id;
-  expect((await api.pedir('admin', 'PUT', `/api/escalas/${escalaId}/vinculos/${MES}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+  expect((await api.pedir('admin', 'PUT', `/api/escalas/${escalaId}/vinculos/${MES}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
 
   const alfa = await equipePadrao(api.banco, 'Alfa');
   await criar('ADMSB', 50, { unidade: api.ids.secao, jornada: 'adm' });
@@ -98,7 +98,7 @@ describe('escalar o efetivo do alcance', () => {
   });
 
   it('lançar o efetivo do alcance pela vaga grava', async () => {
-    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ALFA, data: dia(10), turnoId: turno.Saldo, guarnicaoId: abt, funcaoId: combatente });
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ALFA, data: dia(10), turnoId: turno.Saldo, modeloId: abt, funcaoId: combatente });
     expect(r.status).toBe(201);
     await api.banco.query('delete from alocacao where militar_id = $1', [militar.ALFA]);
   });
@@ -138,7 +138,7 @@ describe('escalar o efetivo do alcance', () => {
     await inserir(api.banco, 'alocacao', { militar_id: militar.ALFA, escala_id: null, unidade_id: api.ids.secao, servico_id: expediente, turno_id: doExpediente, data: dia(11), origem: 'pre_escala' });
     const alfa = (await candidatos(dia(11))).emChoque.find((a) => a.nomeGuerra === 'ALFA')!;
     expect(alfa.servicos.find((x) => x.nome === 'Saldo')!.choque).toMatchObject({ tipo: 'expediente', podeResolver: true });
-    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ALFA, data: dia(11), turnoId: turno.Saldo, guarnicaoId: abt, funcaoId: combatente, resolverChoque: { expediente: true } });
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ALFA, data: dia(11), turnoId: turno.Saldo, modeloId: abt, funcaoId: combatente, resolverChoque: { expediente: true } });
     expect(r.status).toBe(201);
   });
 
@@ -148,7 +148,7 @@ describe('escalar o efetivo do alcance', () => {
     await inserir(api.banco, 'alocacao', { militar_id: militar.ALFA, escala_id: null, unidade_id: da, servico_id: expediente, turno_id: doExpediente, data: dia(14), origem: 'pre_escala' });
     const alfa = (await candidatos(dia(14))).emChoque.find((a) => a.nomeGuerra === 'ALFA')!;
     expect(alfa.servicos.find((x) => x.nome === 'Saldo')!.choque).toMatchObject({ tipo: 'expediente', podeResolver: false });
-    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ALFA, data: dia(14), turnoId: turno.Saldo, guarnicaoId: abt, funcaoId: combatente, resolverChoque: { expediente: true } });
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ALFA, data: dia(14), turnoId: turno.Saldo, modeloId: abt, funcaoId: combatente, resolverChoque: { expediente: true } });
     expect(r.status).toBe(403);
   });
 
@@ -165,7 +165,7 @@ describe('escalar o efetivo do alcance', () => {
     const medir = async () => {
       let n = 0;
       const contador = { query: (sql: string, params?: unknown[]) => { n++; return api.banco.query(sql, params); }, exec: (sql: string) => api.banco.exec(sql) } as Consulta;
-      const c = await avaliarCandidatos(contador, { escalaId, unidadeId: api.ids.secao, data: dia(16), inicio: '08:00', fim: '20:00', guarnicaoId: null, funcaoId: null }, { usuarioId: api.usuarios.escalante, hoje: '2026-12-03' });
+      const c = await avaliarCandidatos(contador, { escalaId, unidadeId: api.ids.secao, data: dia(16), inicio: '08:00', fim: '20:00', modeloId: null, funcaoId: null }, { usuarioId: api.usuarios.escalante, hoje: '2026-12-03' });
       return { n, emChoque: c.emChoque };
     };
     await criar('CHOQUE1', 70, { unidade: da, jornada: 'adm' });

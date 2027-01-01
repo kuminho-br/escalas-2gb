@@ -15,7 +15,7 @@ const ocupante = (nome: string, extra: Partial<OcupanteDaVaga> = {}): OcupanteDa
   servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A', ...extra,
 });
 const card = (motorista: OcupanteDaVaga[], combatente: OcupanteDaVaga[]): CardDaGuarnicao => ({
-  guarnicaoId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', prioridade: 1, completa: motorista.length > 0 && combatente.length > 0, faltam: [],
+  modeloId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', prioridade: 1, completa: motorista.length > 0 && combatente.length > 0, faltam: [],
   funcoes: [
     { funcaoId: 'f-mot', funcao: 'Motorista', minimo: 1, maximo: 1, cnhExigida: 'D', ocupantes: motorista },
     { funcaoId: 'f-comb', funcao: 'Combatente', minimo: 1, maximo: 2, cnhExigida: null, ocupantes: combatente },
@@ -72,7 +72,7 @@ describe('dar função na Escala do mês (6.76)', () => {
     expect(encaixe.closest('[data-alvo]')).toHaveAttribute('data-estado', 'cabe');
     await userEvent.click(encaixe);
     await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
-    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-SOLTO', de: null, para: { guarnicaoId: 'g-abt', funcaoId: 'f-comb' } }] });
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-SOLTO', de: null, para: { modeloId: 'g-abt', funcaoId: 'f-comb' } }] });
     expect(await screen.findByText('SD SOLTO foi para Combatente da ABT.')).toBeInTheDocument();
     // o clique no encaixe com alguém pego solta: não abre o "Escolher militar"
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -86,7 +86,7 @@ describe('dar função na Escala do mês (6.76)', () => {
     expect(faixa1.getByText('Solte aqui para tirar a função. Ele continua no turno.')).toBeInTheDocument();
     await userEvent.click(faixa1.getByRole('group', { name: /^SD SOLTO/ }));
     await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
-    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-COMB', de: { guarnicaoId: 'g-abt', funcaoId: 'f-comb' }, para: null }] });
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-COMB', de: { modeloId: 'g-abt', funcaoId: 'f-comb' }, para: null }] });
     expect(await screen.findByText('SD COMB saiu de Combatente da ABT e continua no turno, sem função.')).toBeInTheDocument();
   });
 

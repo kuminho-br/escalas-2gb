@@ -15,8 +15,8 @@ import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
 // 6.136, Task 2 (item 155): o encaixe ao arrastar na Confecção de escalas. A regra é a de sempre; o novo é o quique, o anel verde, o tremor, o motivo na tela, o som e a vibração.
 const FAIXA = { escalaId: 'e1', data: '2026-12-03', inicio: '07:00', fim: '19:00' };
 const MOVER = 'POST /api/alocacoes/movimentos';
-const L_MOTORISTA: LugarNoTurno = { guarnicaoId: 'g-abt', funcaoId: 'f-mot', lugar: 'Motorista da ABT', cnhExigida: 'C' };
-const L_AUX: LugarNoTurno = { guarnicaoId: 'g-abt', funcaoId: 'f-aux', lugar: 'Auxiliar da ABT', cnhExigida: null };
+const L_MOTORISTA: LugarNoTurno = { modeloId: 'g-abt', funcaoId: 'f-mot', lugar: 'Motorista da ABT', cnhExigida: 'C' };
+const L_AUX: LugarNoTurno = { modeloId: 'g-abt', funcaoId: 'f-aux', lugar: 'Auxiliar da ABT', cnhExigida: null };
 const pegavel = (alocacaoId: string, nome: string, extra: Partial<Pegavel> = {}): Pegavel => ({ alocacaoId, nome, ...FAIXA, motorista: true, cnh: ['C'], de: null, ...extra });
 const NUNES = pegavel('a-nunes', '3º SGT NUNES');
 const LIMA = pegavel('a-lima', 'CB LIMA', { cnh: ['B'] });

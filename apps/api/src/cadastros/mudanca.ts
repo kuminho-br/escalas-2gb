@@ -18,7 +18,7 @@ const MSG_JA_FORCADA = 'Esta mudança já foi forçada.';
 const MSG_NAO_GUARDADA = 'Esta adaptação não está guardada.';
 const MSG_VOLTA_NO_MES = 'A adaptação volta a valer a partir deste mês ou de um mês seguinte.';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TABELA = { servicos: 'servico', guarnicoes: 'guarnicao', escalas: 'escala' } as const;
+const TABELA = { servicos: 'servico', guarnicoes: 'modelo_guarnicao', escalas: 'escala' } as const;
 
 type Mudanca = { id: string; assunto: keyof typeof TABELA; item_id: string; unidade_id: string; modo: 'avisar' | 'forcar' };
 
@@ -146,7 +146,7 @@ export function rotasMudancas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     return c.json({ id });
   });
 
-  for (const tipo of ['servico', 'guarnicao', 'escala'] as const) {
+  for (const tipo of ['servico', 'modelo_guarnicao', 'escala'] as const) {
     const assunto = ASSUNTO_DO_HERDAVEL[tipo];
     r.post(`/${CAMINHO[tipo]}/:id/voltar-a-usar-adaptacao`, sessao, async (c) => {
       const id = c.req.param('id')!;

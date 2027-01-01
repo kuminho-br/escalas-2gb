@@ -116,7 +116,7 @@ const ocupante = (nome: string): OcupanteDaVaga => ({
 });
 const nomes = (n: number) => Array.from({ length: n }, (_, i) => ocupante(`SD${i + 1}`));
 const cartao = (auxiliares: OcupanteDaVaga[], minimo = 1): CardDaGuarnicao => ({
-  guarnicaoId: 'g-exp', nome: 'Expediente', viatura: null, prioridade: 1, completa: auxiliares.length >= minimo, faltam: auxiliares.length >= minimo ? [] : [`Falta ${minimo - auxiliares.length} Auxiliar`],
+  modeloId: 'g-exp', nome: 'Expediente', viatura: null, prioridade: 1, completa: auxiliares.length >= minimo, faltam: auxiliares.length >= minimo ? [] : [`Falta ${minimo - auxiliares.length} Auxiliar`],
   funcoes: [
     { funcaoId: 'f-chefe', funcao: 'Chefe', minimo: 1, maximo: 1, cnhExigida: null, ocupantes: [ocupante('FALCAO')] },
     { funcaoId: 'f-aux', funcao: 'Auxiliar', minimo, maximo: null, cnhExigida: null, ocupantes: auxiliares },

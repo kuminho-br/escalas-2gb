@@ -5,7 +5,7 @@ import { inverter, mesmoBloco, motivoDeNaoCaber, motivoDoAlvo, planoDaTroca, typ
 // 6.76: as regras puras do "dar função arrastando". Dados fictícios.
 const FAIXA = { escalaId: 'e1', data: '2026-12-03', inicio: '07:00', fim: '19:00' };
 const pegavel = (extra: Partial<Pegavel> = {}): Pegavel => ({ alocacaoId: 'a1', nome: 'SD MACEDO', ...FAIXA, motorista: true, cnh: ['C'], de: null, ...extra });
-const lugar = (extra: Partial<LugarNoTurno> = {}): LugarNoTurno => ({ guarnicaoId: 'g-abt', funcaoId: 'f-chefe', lugar: 'Chefe da ABT', cnhExigida: null, ...extra });
+const lugar = (extra: Partial<LugarNoTurno> = {}): LugarNoTurno => ({ modeloId: 'g-abt', funcaoId: 'f-chefe', lugar: 'Chefe da ABT', cnhExigida: null, ...extra });
 
 describe('motivoDeNaoCaber', () => {
   it('"Outro dia" com a data diferente (a Escala do mês mostra todos os dias)', () => {
@@ -31,26 +31,26 @@ describe('motivoDeNaoCaber', () => {
 });
 
 describe('planoDaTroca', () => {
-  const alvo = (outro: Pegavel, extra: Partial<Omit<Alvo, 'ocupante'>> = {}): Alvo & { ocupante: Pegavel } => ({ ...lugar({ guarnicaoId: 'g-aph', funcaoId: 'f-mot', lugar: 'Motorista da APH', cnhExigida: 'B' }), ...FAIXA, ocupante: outro, ...extra });
+  const alvo = (outro: Pegavel, extra: Partial<Omit<Alvo, 'ocupante'>> = {}): Alvo & { ocupante: Pegavel } => ({ ...lugar({ modeloId: 'g-aph', funcaoId: 'f-mot', lugar: 'Motorista da APH', cnhExigida: 'B' }), ...FAIXA, ocupante: outro, ...extra });
 
   it('vindo de uma vaga onde o outro cabe: dois movimentos, e o outro vai para a origem', () => {
     const origem = lugar();
     const p = pegavel({ de: origem });
-    const outro = pegavel({ alocacaoId: 'a2', nome: 'CB LIMA', cnh: ['B'], de: { guarnicaoId: 'g-aph', funcaoId: 'f-mot', lugar: 'Motorista da APH', cnhExigida: 'B' } });
+    const outro = pegavel({ alocacaoId: 'a2', nome: 'CB LIMA', cnh: ['B'], de: { modeloId: 'g-aph', funcaoId: 'f-mot', lugar: 'Motorista da APH', cnhExigida: 'B' } });
     const plano = planoDaTroca(p, alvo(outro));
     expect(plano.movimentos).toEqual([
-      { alocacaoId: 'a1', de: { guarnicaoId: 'g-abt', funcaoId: 'f-chefe' }, para: { guarnicaoId: 'g-aph', funcaoId: 'f-mot' } },
-      { alocacaoId: 'a2', de: { guarnicaoId: 'g-aph', funcaoId: 'f-mot' }, para: { guarnicaoId: 'g-abt', funcaoId: 'f-chefe' } },
+      { alocacaoId: 'a1', de: { modeloId: 'g-abt', funcaoId: 'f-chefe' }, para: { modeloId: 'g-aph', funcaoId: 'f-mot' } },
+      { alocacaoId: 'a2', de: { modeloId: 'g-aph', funcaoId: 'f-mot' }, para: { modeloId: 'g-abt', funcaoId: 'f-chefe' } },
     ]);
     expect(plano.outroVaiPara).toEqual(origem);
     expect(plano.motivoDoOutro).toBeNull();
   });
 
   it('a origem pede CNH que o outro não tem: o outro vai para sem função, com o motivo', () => {
-    const origem = lugar({ guarnicaoId: 'g-abt', funcaoId: 'f-mot', lugar: 'Motorista da ABT', cnhExigida: 'D' });
+    const origem = lugar({ modeloId: 'g-abt', funcaoId: 'f-mot', lugar: 'Motorista da ABT', cnhExigida: 'D' });
     const outro = pegavel({ alocacaoId: 'a2', nome: 'CB LIMA', cnh: ['B'] });
     const plano = planoDaTroca(pegavel({ cnh: ['D'], de: origem }), alvo(outro));
-    expect(plano.movimentos[1]).toEqual({ alocacaoId: 'a2', de: { guarnicaoId: 'g-aph', funcaoId: 'f-mot' }, para: null });
+    expect(plano.movimentos[1]).toEqual({ alocacaoId: 'a2', de: { modeloId: 'g-aph', funcaoId: 'f-mot' }, para: null });
     expect(plano.outroVaiPara).toBeNull();
     expect(plano.motivoDoOutro).toBe('Precisa de CNH D');
   });
@@ -58,8 +58,8 @@ describe('planoDaTroca', () => {
   it('vindo de sem função: o outro vai para sem função, sem motivo', () => {
     const plano = planoDaTroca(pegavel({ de: null }), alvo(pegavel({ alocacaoId: 'a2', nome: 'CB LIMA', cnh: ['B'] })));
     expect(plano.movimentos).toEqual([
-      { alocacaoId: 'a1', de: null, para: { guarnicaoId: 'g-aph', funcaoId: 'f-mot' } },
-      { alocacaoId: 'a2', de: { guarnicaoId: 'g-aph', funcaoId: 'f-mot' }, para: null },
+      { alocacaoId: 'a1', de: null, para: { modeloId: 'g-aph', funcaoId: 'f-mot' } },
+      { alocacaoId: 'a2', de: { modeloId: 'g-aph', funcaoId: 'f-mot' }, para: null },
     ]);
     expect(plano.outroVaiPara).toBeNull();
     expect(plano.motivoDoOutro).toBeNull();
@@ -68,8 +68,8 @@ describe('planoDaTroca', () => {
 
 describe('inverter', () => {
   it('troca o de e o para de cada movimento', () => {
-    const a = { guarnicaoId: 'g1', funcaoId: 'f1' };
-    const b = { guarnicaoId: 'g2', funcaoId: 'f2' };
+    const a = { modeloId: 'g1', funcaoId: 'f1' };
+    const b = { modeloId: 'g2', funcaoId: 'f2' };
     expect(inverter([{ alocacaoId: 'x', de: a, para: b }, { alocacaoId: 'y', de: null, para: a }])).toEqual([{ alocacaoId: 'x', de: b, para: a }, { alocacaoId: 'y', de: a, para: null }]);
   });
 });
@@ -107,7 +107,7 @@ describe('o bloco que emenda turnos (6.267)', () => {
   });
 
   describe('motivoDoAlvo', () => {
-    const ocupada = (outro: Pegavel) => ({ ...lugar({ guarnicaoId: 'g-aph', funcaoId: 'f-mot', lugar: 'Motorista da APH' }), ...DIA, inicio: '08:00', fim: '20:00', ocupante: outro });
+    const ocupada = (outro: Pegavel) => ({ ...lugar({ modeloId: 'g-aph', funcaoId: 'f-mot', lugar: 'Motorista da APH' }), ...DIA, inicio: '08:00', fim: '20:00', ocupante: outro });
     it('ocupante em só um turno do bloco, ou um turno só sobre quem emenda: a frase do bloco diferente, antes da cobertura', () => {
       const so = pegavel({ alocacaoId: 'c1', ...DIA, inicio: '08:00', fim: '20:00' });
       expect(motivoDoAlvo(bloco(), ocupada(so))).toBe(MSG_BLOCO_DIFERENTE);
@@ -130,9 +130,9 @@ describe('o bloco que emenda turnos (6.267)', () => {
   });
 
   describe('planoDaTroca com blocos', () => {
-    const alvo = (outro: Pegavel): Alvo & { ocupante: Pegavel } => ({ ...lugar({ guarnicaoId: 'g-aph', funcaoId: 'f-mot', lugar: 'Motorista da APH', cnhExigida: 'B' }), ...DIA, inicio: '08:00', fim: '08:00', ocupante: outro });
-    const onde = { guarnicaoId: 'g-aph', funcaoId: 'f-mot' };
-    const daOrigem = { guarnicaoId: 'g-abt', funcaoId: 'f-chefe' };
+    const alvo = (outro: Pegavel): Alvo & { ocupante: Pegavel } => ({ ...lugar({ modeloId: 'g-aph', funcaoId: 'f-mot', lugar: 'Motorista da APH', cnhExigida: 'B' }), ...DIA, inicio: '08:00', fim: '08:00', ocupante: outro });
+    const onde = { modeloId: 'g-aph', funcaoId: 'f-mot' };
+    const daOrigem = { modeloId: 'g-abt', funcaoId: 'f-chefe' };
 
     it('o mesmo bloco dos dois lados: um movimento por turno de cada um (4), e o outro vai para a origem', () => {
       const outro = bloco({ alocacaoId: 'b1', alocacoes: [{ alocacaoId: 'b1', escalaId: 'e1', inicio: '08:00', fim: '20:00' }, { alocacaoId: 'b2', escalaId: 'e1', inicio: '20:00', fim: '08:00' }], nome: 'CB LIMA', cnh: ['B'], de: { ...onde, lugar: 'Motorista da APH', cnhExigida: 'B' } });

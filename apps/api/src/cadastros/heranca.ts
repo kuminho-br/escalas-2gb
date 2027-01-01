@@ -10,9 +10,9 @@ import { hojeRecife } from '../datas.ts';
 export const MSG_ITEM_FORA = 'Este cadastro não é desta unidade nem de uma acima dela.';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type Herdavel = 'servico' | 'guarnicao' | 'escala';
+export type Herdavel = 'servico' | 'modelo_guarnicao' | 'escala';
 /** O assunto da configuração (o das travas) de cada cadastro que desce. */
-export const ASSUNTO_DO_HERDAVEL: Record<Herdavel, 'servicos' | 'guarnicoes' | 'escalas'> = { servico: 'servicos', guarnicao: 'guarnicoes', escala: 'escalas' };
+export const ASSUNTO_DO_HERDAVEL: Record<Herdavel, 'servicos' | 'guarnicoes' | 'escalas'> = { servico: 'servicos', modelo_guarnicao: 'guarnicoes', escala: 'escalas' };
 /**
  * `nivel`: o nível da dona na árvore (maior = mais próxima da unidade consultada). `herdadoDe`: a sigla da dona quando ela não é a unidade consultada; `null` no item próprio. 6.98.6: `adaptaId`, a
  * origem de quem é adaptação; `apto`, ativo e em vigor no mês consultado; `travadoPor`, a sigla da unidade cuja trava alcança o item de cima para quem consulta (no próprio, sempre `null`).
@@ -79,7 +79,7 @@ const ATIVO: Record<Herdavel, string> = {
   servico: 'x.ativo',
   escala: 'x.ativa',
   // "ativo" na guarnição é a versão em vigor no mês consultado: sem versão em vigor, a guarnição de cima não aparece
-  guarnicao: 'coalesce((select v.ativa from guarnicao_versao v where v.guarnicao_id = x.id and v.vigencia_desde <= $2::date order by v.vigencia_desde desc limit 1), false)',
+  modelo_guarnicao: 'coalesce((select v.ativa from modelo_guarnicao_versao v where v.modelo_id = x.id and v.vigencia_desde <= $2::date order by v.vigencia_desde desc limit 1), false)',
 };
 
 /**
@@ -88,7 +88,7 @@ const ATIVO: Record<Herdavel, string> = {
  */
 const DESLIGADA: Record<Herdavel, string> = {
   servico: 'false',
-  guarnicao: 'false',
+  modelo_guarnicao: 'false',
   escala: `exists (select 1 from escala_desligada d join unidade du on du.id = d.unidade_id where d.escala_id = x.id and du.caminho @> alvo.caminho and d.desde <= $2::date and (d.ate is null or d.ate > $2::date))`,
 };
 

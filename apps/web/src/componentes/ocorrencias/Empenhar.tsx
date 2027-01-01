@@ -22,7 +22,7 @@ export function Empenhar({ ocorrencia: o, guarnicoes, ocorrencias, acoes, aoFech
     setGravando(g.id);
     setErro(null);
     try {
-      await acoes.empenhar(o.id, desviarDe ? { guarnicaoId: g.id, desviarDe } : { guarnicaoId: g.id });
+      await acoes.empenhar(o.id, desviarDe ? { modeloId: g.id, desviarDe } : { modeloId: g.id });
       const de = g.situacao.tipo === 'empenhada' && ocorrencias.find((x) => x.id === (g.situacao as { ocorrenciaId: string }).ocorrenciaId);
       avisar({ texto: `${nomeDaGuarnicao(g)} empenhada às ${hora(new Date())}${desviarDe ? `, desviada de ${de ? tituloDe(de) : 'outra ocorrência'}` : ''}.` });
       aoFechar();

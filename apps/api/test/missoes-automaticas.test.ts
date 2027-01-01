@@ -22,7 +22,7 @@ async function preencher(i: number, mes: string, menos: number[] = []) {
   const e = escalas[i]!;
   for (const data of diasDoMes(mes)) {
     if (menos.includes(Number(data.slice(8)))) continue;
-    await inserir(api.banco, 'alocacao', { militar_id: e.militar, escala_id: e.id, servico_id: servico, turno_id: turno, data, guarnicao_id: e.guarnicao, funcao_id: combatente, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: e.militar, escala_id: e.id, servico_id: servico, turno_id: turno, data, modelo_id: e.guarnicao, funcao_id: combatente, origem: 'manual' });
   }
 }
 const automaticas = async (quem: Quem, unidade: string | null = sb) => {
@@ -45,7 +45,7 @@ beforeAll(async () => {
     const g = await (await api.pedir('escalante', 'POST', `${u}/guarnicoes`, { nome: `G ${nome}`, vigencia: ATUAL, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: combatente, minimo: 1, maximo: 1, cnhExigida: null }] } })).json();
     const e = (await (await api.pedir('escalante', 'POST', `${u}/escalas`, { nome })).json()) as { id: string };
     expect((await api.pedir('escalante', 'PUT', `/api/escalas/${e.id}/servicos`, { servicoIds: [servico] })).status).toBe(200);
-    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${e.id}/vinculos/${ATUAL}`, { itens: [{ guarnicaoId: g.id, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${e.id}/vinculos/${ATUAL}`, { itens: [{ modeloId: g.id, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
     const militar = await inserir(api.banco, 'militar', { matricula: `10078${i}-${i}`, posto_grad_id: sd, nome_guerra: `VAGA${i}`, telefone: '81999990000' });
     escalas.push({ id: e.id, guarnicao: g.id, militar });
   }

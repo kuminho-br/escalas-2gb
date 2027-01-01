@@ -33,7 +33,7 @@ const faixa = (letra: LetraTurno, funcoes: OcupanteDaVaga[][], semPosto: Ocupant
   noturna: letra === 'B',
   turnos: [{ turnoId: `t${letra}`, servicoId: 's1', servico: 'Pronto', cor: '#2F8F5B', letra }],
   guarnicoes: funcoes.length
-    ? [{ guarnicaoId: 'g1', nome: 'ABT', viatura: null, prioridade: 1, completa: true, faltam: [], funcoes: funcoes.map((ocupantes, i) => ({ funcaoId: `f${i}`, funcao: `Função ${i}`, minimo: 1, maximo: null, cnhExigida: null, ocupantes })) }]
+    ? [{ modeloId: 'g1', nome: 'ABT', viatura: null, prioridade: 1, completa: true, faltam: [], funcoes: funcoes.map((ocupantes, i) => ({ funcaoId: `f${i}`, funcao: `Função ${i}`, minimo: 1, maximo: null, cnhExigida: null, ocupantes })) }]
     : [],
   semPosto,
   removidos: [],
@@ -119,7 +119,7 @@ describe('a permuta autorizada no resumo (Review Focus 2)', () => {
     escala = await inserir(api.banco, 'escala', { unidade_id: secao, nome: 'Ordinária', titulo: 'Escala Ordinária', militares_doc: 'todos', dias_doc: 'todos' });
     await inserir(api.banco, 'escala_servico', { escala_id: escala, servico_id: servico, ordem: 1 }, 'escala_id');
     const v = await inserir(api.banco, 'escala_vinculo_versao', { escala_id: escala, vigencia_desde: `${mes}-01` });
-    await inserir(api.banco, 'escala_guarnicao', { versao_id: v, guarnicao_id: abt, inicio: '08:00', fim: '20:00' });
+    await inserir(api.banco, 'escala_modelo_guarnicao', { versao_id: v, modelo_id: abt, inicio: '08:00', fim: '20:00' });
     const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
     for (const [i, nome] of ['ANA', 'BIA'].entries()) {
       militar[nome] = await inserir(api.banco, 'militar', { matricula: `10170${i}-${i}`, posto_grad_id: posto, nome_guerra: nome, de_teste: true });
@@ -127,7 +127,7 @@ describe('a permuta autorizada no resumo (Review Focus 2)', () => {
     }
     // a permuta já autorizada: a BIA ficou com o serviço do dia 10, e a ANA, com o do dia 20 (a alocação mudou de dono na autorização)
     const alocar = (nome: string, d: number) =>
-      inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servico, turno_id: turnoA, data: diaDe(d), origem: 'manual', guarnicao_id: abt, funcao_id: chefe });
+      inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servico, turno_id: turnoA, data: diaDe(d), origem: 'manual', modelo_id: abt, funcao_id: chefe });
     const dez = await alocar('BIA', 10);
     const vinte = await alocar('ANA', 20);
     await api.banco.transacao(async (tx) => {

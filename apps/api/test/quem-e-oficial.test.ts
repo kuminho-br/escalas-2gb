@@ -52,7 +52,7 @@ afterAll(async () => {
 });
 
 const nomesDaGrade = (g: GradeDoMes) => g.grupos.flatMap((x) => x.linhas.map((l) => l.nomeGuerra)).sort();
-const motivo = (nome: string) => motivoDeFora(api.banco, { escalaId, unidadeId: api.ids.secao, data: `${mes}-12`, ...FAIXA, guarnicaoId: null, funcaoId: null, militarId: militar[nome]!, turnoId: turnoA });
+const motivo = (nome: string) => motivoDeFora(api.banco, { escalaId, unidadeId: api.ids.secao, data: `${mes}-12`, ...FAIXA, modeloId: null, funcaoId: null, militarId: militar[nome]!, turnoId: turnoA });
 
 describe('quem é oficial: as escalas das praças', () => {
   it('QOC e QOA são oficiais: ficam fora da Grade e têm o motivo na vaga de praça', async () => {

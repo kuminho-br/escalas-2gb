@@ -42,7 +42,7 @@ const ler = async (m = mes, id = escala, quem: 'escalante' | 'semPapel' = 'escal
   expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
   return r.json();
 };
-type Vaga = { guarnicaoId: string; funcaoId: string };
+type Vaga = { modeloId: string; funcaoId: string };
 const gravar = (padroes: (Vaga & { militarId: string; acumulos?: Vaga[]; reservaId?: string | null })[], m = mes, id = escala, quem: 'escalante' | 'semPapel' = 'escalante') => api.pedir(quem, 'PUT', rota(id, m), { padroes });
 const daEquipe = (p: PadroesDoMes, nome: string) => p.equipes.find((e) => e.nome === nome)!.militares;
 /** O que o teste gravou sai no fim: os padrões e a marca do mês salvo (6.182.1), para não mudar os outros. */
@@ -50,7 +50,7 @@ async function limpar() {
   await api.banco.query('delete from funcao_padrao where escala_id = $1', [escala]);
   await api.banco.query('delete from funcao_padrao_mes where escala_id = $1', [escala]);
 }
-const resumo = (p: PadroesDoMes, nome: string) => daEquipe(p, nome).map((x) => [x.nomeGuerra, x.padrao ? `${x.padrao.guarnicaoId === gd ? 'GD' : x.padrao.guarnicaoId === abt ? 'ABT' : '?'}` : null]);
+const resumo = (p: PadroesDoMes, nome: string) => daEquipe(p, nome).map((x) => [x.nomeGuerra, x.padrao ? `${x.padrao.modeloId === gd ? 'GD' : x.padrao.modeloId === abt ? 'ABT' : '?'}` : null]);
 /** O afastamento é do teste: sai no fim, para não mudar os outros (a restrição do banco impede dois que se sobrepõem). */
 async function comAfastamento(nome: string, inicio: string, fim: string, tipo: string, teste: () => Promise<void>) {
   const tipoId = (await api.banco.query<{ id: string }>('select id from tipo_afastamento where nome = $1', [tipo])).rows[0]!.id;
@@ -83,7 +83,7 @@ beforeAll(async () => {
     for (const m of [atual, mes]) expect((await api.pedir('escalante', 'PUT', `/api/escalas/${id}/vinculos/${m}`, { itens: vinculos })).status).toBe(200);
     return id;
   };
-  escala = await nova('Ordinário', [{ guarnicaoId: gd, ...A }, { guarnicaoId: gd, ...B }, { guarnicaoId: abt, ...A }, { guarnicaoId: abt, ...B }, { guarnicaoId: salv, ...A }]);
+  escala = await nova('Ordinário', [{ modeloId: gd, ...A }, { modeloId: gd, ...B }, { modeloId: abt, ...A }, { modeloId: abt, ...B }, { modeloId: salv, ...A }]);
   dosOficiais = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Oficiais', titulo: 'Oficiais', militares_doc: 'todos', dias_doc: 'todos', distribuicao: 'rodada_de_cotas' });
   await criarMilitar('LIMA', { posto: 'CB', equipe: 'Alfa', antiguidade: 9 });
   await criarMilitar('ROCHA', { posto: 'SD', equipe: 'Alfa', antiguidade: 1, cnh: ['B'] });
@@ -130,7 +130,7 @@ describe('os padrões de um mês sem padrões gravados nem mês anterior', () =>
       { funcaoId: combatente, funcao: 'Combatente', minimo: 2, maximo: 3, cnhExigida: null },
     ]);
     // a guarnição de fora da escala não entra
-    expect(p.guarnicoes.some((g) => g.guarnicaoId === outra)).toBe(false);
+    expect(p.guarnicoes.some((g) => g.modeloId === outra)).toBe(false);
   });
 });
 
@@ -149,13 +149,13 @@ describe('o afastado o mês inteiro (6.192)', () => {
 
 describe('o PUT grava o mês inteiro', () => {
   it('o GET devolve origem gravado; o segundo PUT substitui o primeiro (não acrescenta)', async () => {
-    expect((await gravar([{ militarId: militar.LIMA!, guarnicaoId: abt, funcaoId: combatente }, { militarId: militar.ROCHA!, guarnicaoId: gd, funcaoId: graduado }])).status).toBe(200);
+    expect((await gravar([{ militarId: militar.LIMA!, modeloId: abt, funcaoId: combatente }, { militarId: militar.ROCHA!, modeloId: gd, funcaoId: graduado }])).status).toBe(200);
     const p = await ler();
     expect(p).toMatchObject({ origem: 'gravado', copiadoDe: null });
     // quem ficou sem padrão (o DIAS) e o mais antigo de cada equipe seguem sem ele
     expect(resumo(p, 'Alfa')).toEqual([['LIMA', 'ABT'], ['ROCHA', 'GD'], ['DIAS', null]]);
     expect(resumo(p, 'Bravo')).toEqual([['SOUZA', null], ['TAVARES', null]]);
-    expect((await gravar([{ militarId: militar.DIAS!, guarnicaoId: abt, funcaoId: combatente }])).status).toBe(200);
+    expect((await gravar([{ militarId: militar.DIAS!, modeloId: abt, funcaoId: combatente }])).status).toBe(200);
     const q = await ler();
     expect(resumo(q, 'Alfa')).toEqual([['LIMA', null], ['ROCHA', null], ['DIAS', 'ABT']]);
     // lista vazia vale e apaga as linhas do mês; o mês fica gravado, vazio (6.182.1: a marca do mês salvo)
@@ -166,21 +166,21 @@ describe('o PUT grava o mês inteiro', () => {
   });
 
   it('recusa, com 400 por militar, a guarnição que não é do Pronto da escala e a função que não é da guarnição', async () => {
-    const r = await gravar([{ militarId: militar.LIMA!, guarnicaoId: outra, funcaoId: combatente }, { militarId: militar.ROCHA!, guarnicaoId: gd, funcaoId: combatente }, { militarId: militar.DIAS!, guarnicaoId: abt, funcaoId: combatente }]);
+    const r = await gravar([{ militarId: militar.LIMA!, modeloId: outra, funcaoId: combatente }, { militarId: militar.ROCHA!, modeloId: gd, funcaoId: combatente }, { militarId: militar.DIAS!, modeloId: abt, funcaoId: combatente }]);
     expect(r.status).toBe(400);
     const corpo = (await r.json()) as { erro: string; campos: Record<string, string> };
     expect(Object.keys(corpo.campos).sort()).toEqual([militar.LIMA!, militar.ROCHA!].sort());
     // nada foi gravado (a transação é uma só)
     expect((await api.banco.query('select 1 from funcao_padrao where escala_id = $1', [escala])).rows).toEqual([]);
     // militar que não é do Pronto da escala também
-    const fora = await api.pedir('escalante', 'PUT', rota(), { padroes: [{ militarId: '00000000-0000-4000-8000-000000000000', guarnicaoId: gd, funcaoId: graduado }] });
+    const fora = await api.pedir('escalante', 'PUT', rota(), { padroes: [{ militarId: '00000000-0000-4000-8000-000000000000', modeloId: gd, funcaoId: graduado }] });
     expect(fora.status).toBe(400);
   });
 });
 
 describe('o mês copiado do anterior', () => {
   it('sem padrões gravados no mês, copia o anterior, com copiadoDe; só o que muda vale ao salvar', async () => {
-    expect((await gravar([{ militarId: militar.LIMA!, guarnicaoId: gd, funcaoId: graduado }, { militarId: militar.ROCHA!, guarnicaoId: abt, funcaoId: combatente }, { militarId: militar.DIAS!, guarnicaoId: abt, funcaoId: combatente }], atual)).status).toBe(200);
+    expect((await gravar([{ militarId: militar.LIMA!, modeloId: gd, funcaoId: graduado }, { militarId: militar.ROCHA!, modeloId: abt, funcaoId: combatente }, { militarId: militar.DIAS!, modeloId: abt, funcaoId: combatente }], atual)).status).toBe(200);
     try {
       const p = await ler();
       expect(p).toMatchObject({ origem: 'copiado', copiadoDe: atual });
@@ -203,7 +203,7 @@ describe('o mês copiado do anterior', () => {
 
 describe('o mês copiado do anterior', () => {
   it('o mês anterior sem padrões gravados (ninguém abriu e salvou): copia do último mês que tem, e a cópia não se perde mês a mês (revisão final)', async () => {
-    expect((await gravar([{ militarId: militar.ROCHA!, guarnicaoId: abt, funcaoId: combatente }], atual)).status).toBe(200);
+    expect((await gravar([{ militarId: militar.ROCHA!, modeloId: abt, funcaoId: combatente }], atual)).status).toBe(200);
     try {
       // `mes` (o seguinte ao atual) não tem nada gravado; o mês depois dele copia do atual, e não cai em "primeiro"
       const dois = somarMeses(mes, 1);
@@ -219,7 +219,7 @@ describe('o mês copiado do anterior', () => {
 });
 
 describe('o mês salvo vazio (6.182.1)', () => {
-  const umPadrao = (nome: string) => ({ militarId: militar[nome]!, guarnicaoId: abt, funcaoId: combatente, acumulos: [], reservaId: null });
+  const umPadrao = (nome: string) => ({ militarId: militar[nome]!, modeloId: abt, funcaoId: combatente, acumulos: [], reservaId: null });
 
   it('esvaziar todos os padrões de um mês copiado e salvar fica gravado: o GET volta gravado e vazio, e o mês seguinte copia o vazio', async () => {
     expect((await gravar([umPadrao('ROCHA')], atual)).status).toBe(200);
@@ -304,7 +304,7 @@ describe('o mês salvo vazio (6.182.1)', () => {
 describe('o aviso de CNH', () => {
   it('vem quando o padrão pede uma CNH que o militar não tem (com o que ele tem, ou "não tem CNH"), e some quando ele a tem', async () => {
     expect((await gravar([
-      { militarId: militar.ROCHA!, guarnicaoId: abt, funcaoId: motorista }, { militarId: militar.DIAS!, guarnicaoId: abt, funcaoId: motorista }, { militarId: militar.TAVARES!, guarnicaoId: abt, funcaoId: motorista },
+      { militarId: militar.ROCHA!, modeloId: abt, funcaoId: motorista }, { militarId: militar.DIAS!, modeloId: abt, funcaoId: motorista }, { militarId: militar.TAVARES!, modeloId: abt, funcaoId: motorista },
     ])).status).toBe(200);
     try {
       const p = await ler();
@@ -321,7 +321,7 @@ describe('a guarnição do padrão que saiu da escala (6.182.1)', () => {
   const TEXTO = 'A guarnição do padrão (Fora da escala) não está mais nesta escala. Ele fica sem padrão até você trocar.';
   /** Grava direto no banco o que o PUT recusaria: o padrão de uma guarnição que já não é do Pronto da escala (ela saiu depois de o padrão ser salvo). */
   async function gravarForaDaEscala(m: string, nome: string) {
-    await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id) values ($1, $2, $3::date, $4, $5, $6)', [escala, api.ids.secao, `${m}-01`, militar[nome], outra, combatente]);
+    await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, modelo_id, funcao_id) values ($1, $2, $3::date, $4, $5, $6)', [escala, api.ids.secao, `${m}-01`, militar[nome], outra, combatente]);
     await api.banco.query('insert into funcao_padrao_mes (escala_id, unidade_id, mes) values ($1, $2, $3::date) on conflict do nothing', [escala, api.ids.secao, `${m}-01`]);
   }
 
@@ -364,17 +364,17 @@ describe('quem pode e em que escala', () => {
 });
 
 describe('os acúmulos do padrão (6.192)', () => {
-  const vaga = (guarnicaoId: string, funcaoId: string): Vaga => ({ guarnicaoId, funcaoId });
-  const lima = (acumulos: Vaga[]) => ({ militarId: militar.LIMA!, guarnicaoId: abt, funcaoId: combatente, acumulos });
+  const vaga = (modeloId: string, funcaoId: string): Vaga => ({ modeloId, funcaoId });
+  const lima = (acumulos: Vaga[]) => ({ militarId: militar.LIMA!, modeloId: abt, funcaoId: combatente, acumulos });
   const doLima = async (m = mes) => daEquipe(await ler(m), 'Alfa').find((x) => x.nomeGuerra === 'LIMA')!;
   const gravados = async () => (await api.banco.query('select 1 from funcao_padrao_acumulo where escala_id = $1', [escala])).rows.length;
 
   it('grava e lê dois acúmulos, na ordem', async () => {
     try {
       const acumulos = [vaga(salv, combatente), vaga(abt, motorista)];
-      expect((await gravar([lima(acumulos), { militarId: militar.ROCHA!, guarnicaoId: abt, funcaoId: combatente }])).status).toBe(200);
+      expect((await gravar([lima(acumulos), { militarId: militar.ROCHA!, modeloId: abt, funcaoId: combatente }])).status).toBe(200);
       const p = await ler();
-      expect((await doLima()).padrao).toEqual({ guarnicaoId: abt, funcaoId: combatente, acumulos, reservaId: null });
+      expect((await doLima()).padrao).toEqual({ modeloId: abt, funcaoId: combatente, acumulos, reservaId: null });
       expect(daEquipe(p, 'Alfa').find((x) => x.nomeGuerra === 'ROCHA')!.padrao!.acumulos).toEqual([]);
       // salvar de novo, sem acúmulo, tira os que havia
       expect((await gravar([lima([])])).status).toBe(200);
@@ -406,10 +406,10 @@ describe('os acúmulos do padrão (6.192)', () => {
   it('o mês seguinte vem copiado com os acúmulos, inclusive os de quem está na vaga do graduado de dia', async () => {
     try {
       const acumulos = [vaga(salv, combatente)];
-      expect((await gravar([{ militarId: militar.LIMA!, guarnicaoId: gd, funcaoId: graduado, acumulos }, { militarId: militar.ROCHA!, guarnicaoId: abt, funcaoId: combatente, acumulos }], atual)).status).toBe(200);
+      expect((await gravar([{ militarId: militar.LIMA!, modeloId: gd, funcaoId: graduado, acumulos }, { militarId: militar.ROCHA!, modeloId: abt, funcaoId: combatente, acumulos }], atual)).status).toBe(200);
       const p = await ler();
       expect(p).toMatchObject({ origem: 'copiado', copiadoDe: atual });
-      expect((await doLima()).padrao).toEqual({ guarnicaoId: gd, funcaoId: graduado, acumulos, reservaId: null });
+      expect((await doLima()).padrao).toEqual({ modeloId: gd, funcaoId: graduado, acumulos, reservaId: null });
       expect(daEquipe(p, 'Alfa').find((x) => x.nomeGuerra === 'ROCHA')!.padrao!.acumulos).toEqual(acumulos);
       expect(daEquipe(p, 'Bravo').find((x) => x.nomeGuerra === 'SOUZA')!.padrao).toBeNull();
     } finally {
@@ -420,9 +420,9 @@ describe('os acúmulos do padrão (6.192)', () => {
   it('o acúmulo de guarnição que saiu da escala não vem na lista, e a linha avisa', async () => {
     try {
       expect((await gravar([lima([])])).status).toBe(200);
-      await api.banco.query('insert into funcao_padrao_acumulo (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id, ordem) values ($1, $2, $3::date, $4, $5, $6, 1)', [escala, api.ids.secao, `${mes}-01`, militar.LIMA, outra, combatente]);
+      await api.banco.query('insert into funcao_padrao_acumulo (escala_id, unidade_id, mes, militar_id, modelo_id, funcao_id, ordem) values ($1, $2, $3::date, $4, $5, $6, 1)', [escala, api.ids.secao, `${mes}-01`, militar.LIMA, outra, combatente]);
       expect(await doLima()).toMatchObject({
-        padrao: { guarnicaoId: abt, funcaoId: combatente, acumulos: [] },
+        padrao: { modeloId: abt, funcaoId: combatente, acumulos: [] },
         avisoGuarnicao: 'A guarnição de um acúmulo (Fora da escala) não está mais nesta escala. Ele sai no próximo salvamento.',
       });
     } finally {
@@ -432,7 +432,7 @@ describe('os acúmulos do padrão (6.192)', () => {
 });
 
 describe('a reserva do padrão (6.193)', () => {
-  const com = (nome: string, reserva: string | null) => ({ militarId: militar[nome]!, guarnicaoId: abt, funcaoId: combatente, reservaId: reserva ? militar[reserva]! : null });
+  const com = (nome: string, reserva: string | null) => ({ militarId: militar[nome]!, modeloId: abt, funcaoId: combatente, reservaId: reserva ? militar[reserva]! : null });
   const doNome = async (nome: string, m = mes) => (await ler(m)).equipes.flatMap((e) => e.militares).find((x) => x.nomeGuerra === nome)!;
 
   it('grava e lê a reserva; sem ela, vem nula', async () => {
@@ -460,7 +460,7 @@ describe('a reserva do padrão (6.193)', () => {
     try {
       expect((await gravar([com('ROCHA', 'DIAS')], atual)).status).toBe(200);
       // uma reserva de outra equipe gravada direto (quem trocou de equipe depois de o mês ser salvo)
-      await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id, reserva_militar_id) values ($1, $2, $3::date, $4, $5, $6, $7)', [escala, api.ids.secao, `${atual}-01`, militar.DIAS, abt, combatente, militar.SOUZA]);
+      await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, modelo_id, funcao_id, reserva_militar_id) values ($1, $2, $3::date, $4, $5, $6, $7)', [escala, api.ids.secao, `${atual}-01`, militar.DIAS, abt, combatente, militar.SOUZA]);
       expect(await ler()).toMatchObject({ origem: 'copiado' });
       expect((await doNome('ROCHA')).padrao!.reservaId).toBe(militar.DIAS);
       expect((await doNome('DIAS')).padrao).toMatchObject({ funcaoId: combatente, reservaId: null });
@@ -474,12 +474,12 @@ describe('a vaga do graduado de dia com reserva ao ler (6.312)', () => {
   it('uma reserva gravada na vaga do graduado de dia volta na leitura, como em qualquer vaga', async () => {
     try {
       // o mês fica salvo (a marca), e a linha do graduado de dia com reserva entra direto no banco
-      expect((await gravar([{ militarId: militar.DIAS!, guarnicaoId: abt, funcaoId: combatente, reservaId: null }], mes)).status).toBe(200);
-      await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id, reserva_militar_id) values ($1, $2, $3::date, $4, $5, $6, $7)', [escala, api.ids.secao, `${mes}-01`, militar.LIMA, gd, graduado, militar.ROCHA]);
+      expect((await gravar([{ militarId: militar.DIAS!, modeloId: abt, funcaoId: combatente, reservaId: null }], mes)).status).toBe(200);
+      await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, modelo_id, funcao_id, reserva_militar_id) values ($1, $2, $3::date, $4, $5, $6, $7)', [escala, api.ids.secao, `${mes}-01`, militar.LIMA, gd, graduado, militar.ROCHA]);
       const resposta = await ler(mes);
       expect(resposta.origem).toBe('gravado');
       const lima = resposta.equipes.flatMap((e) => e.militares).find((x) => x.nomeGuerra === 'LIMA')!;
-      expect(lima.padrao).toMatchObject({ guarnicaoId: gd, funcaoId: graduado, reservaId: militar.ROCHA });
+      expect(lima.padrao).toMatchObject({ modeloId: gd, funcaoId: graduado, reservaId: militar.ROCHA });
     } finally {
       await limpar();
     }
@@ -489,13 +489,13 @@ describe('a vaga do graduado de dia com reserva ao ler (6.312)', () => {
 describe('o acúmulo que saiu (6.197)', () => {
   const doLima = async () => daEquipe(await ler(), 'Alfa').find((x) => x.nomeGuerra === 'LIMA')!;
   /** Grava o padrão do LIMA e, direto no banco, um acúmulo que o PUT recusaria (deixou de valer depois). */
-  async function comAcumuloGravado(guarnicaoId: string, funcaoId: string, principal: Vaga = { guarnicaoId: abt, funcaoId: combatente }) {
-    await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id) values ($1, $2, $3::date, $4, $5, $6)', [escala, api.ids.secao, `${mes}-01`, militar.LIMA, principal.guarnicaoId, principal.funcaoId]);
+  async function comAcumuloGravado(modeloId: string, funcaoId: string, principal: Vaga = { modeloId: abt, funcaoId: combatente }) {
+    await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, modelo_id, funcao_id) values ($1, $2, $3::date, $4, $5, $6)', [escala, api.ids.secao, `${mes}-01`, militar.LIMA, principal.modeloId, principal.funcaoId]);
     await api.banco.query('insert into funcao_padrao_mes (escala_id, unidade_id, mes) values ($1, $2, $3::date)', [escala, api.ids.secao, `${mes}-01`]);
-    await api.banco.query('insert into funcao_padrao_acumulo (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id, ordem) values ($1, $2, $3::date, $4, $5, $6, 1)', [escala, api.ids.secao, `${mes}-01`, militar.LIMA, guarnicaoId, funcaoId]);
+    await api.banco.query('insert into funcao_padrao_acumulo (escala_id, unidade_id, mes, militar_id, modelo_id, funcao_id, ordem) values ($1, $2, $3::date, $4, $5, $6, 1)', [escala, api.ids.secao, `${mes}-01`, militar.LIMA, modeloId, funcaoId]);
   }
-  const caso = async (guarnicaoId: () => string, funcaoId: () => string, saiu: string[], principal?: () => Vaga) => {
-    await comAcumuloGravado(guarnicaoId(), funcaoId(), principal?.());
+  const caso = async (modeloId: () => string, funcaoId: () => string, saiu: string[], principal?: () => Vaga) => {
+    await comAcumuloGravado(modeloId(), funcaoId(), principal?.());
     try {
       expect((await doLima()).acumulosQueSairam).toEqual(saiu);
     } finally {
@@ -506,7 +506,7 @@ describe('o acúmulo que saiu (6.197)', () => {
   it('a função que saiu da composição e a principal que deixou de valer', async () => {
     await caso(() => salv, () => motorista, ['Motorista, SALV']);
     // a principal não vale mais (a função não é da guarnição): o militar fica sem padrão, e o acúmulo dele é dito
-    await caso(() => salv, () => combatente, ['Combatente, SALV'], () => ({ guarnicaoId: salv, funcaoId: motorista }));
+    await caso(() => salv, () => combatente, ['Combatente, SALV'], () => ({ modeloId: salv, funcaoId: motorista }));
   });
 
   it('o que vale não aparece; a guarnição que saiu da escala segue só no aviso dela', async () => {

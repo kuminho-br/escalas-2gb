@@ -279,14 +279,14 @@ export async function exigirAdministradorRaiz(c: Context<AmbienteApi>, erro = 'S
   return c.json({ erro }, 403);
 }
 
-type TabelaComUnidade = 'militar' | 'afastamento' | 'funcao' | 'guarnicao' | 'servico' | 'turno' | 'escala' | 'feriado' | 'cota' | 'equipe' | 'alocacao' | 'remocao' | 'acumulo' | 'permuta';
+type TabelaComUnidade = 'militar' | 'afastamento' | 'funcao' | 'modelo_guarnicao' | 'servico' | 'turno' | 'escala' | 'feriado' | 'cota' | 'equipe' | 'alocacao' | 'remocao' | 'acumulo' | 'permuta';
 
 const SQL_UNIDADE: Record<TabelaComUnidade, string> = {
   militar: 'select unidade_id from rastreio where militar_id = $1 order by desde desc limit 1',
   afastamento:
     'select l.unidade_id from afastamento a join rastreio l on l.militar_id = a.militar_id where a.id = $1 order by l.desde desc limit 1',
   funcao: 'select unidade_id from funcao where id = $1',
-  guarnicao: 'select unidade_id from guarnicao where id = $1',
+  modelo_guarnicao: 'select unidade_id from modelo_guarnicao where id = $1',
   servico: 'select unidade_id from servico where id = $1',
   // o turno é cadastro: a unidade é a dona do serviço
   turno: 'select s.unidade_id from turno t join servico s on s.id = t.servico_id where t.id = $1',

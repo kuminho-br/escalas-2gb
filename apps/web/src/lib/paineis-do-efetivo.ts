@@ -115,7 +115,7 @@ export function arrumarPaineis(gs: GuarnicaoNoEfetivo[], janela: Janela | null, 
   for (const g of gs) {
     const precisa = larguraQuePrecisa(g, janela, estreita, medir);
     const span = Math.min(colunas, Math.max(1, Math.ceil((precisa + VAO) / (coluna + VAO))));
-    paineis.set(g.guarnicaoId, { span, rola: precisa > span * coluna + (span - 1) * VAO, precisa });
+    paineis.set(g.modeloId, { span, rola: precisa > span * coluna + (span - 1) * VAO, precisa });
   }
   return { colunas, paineis };
 }

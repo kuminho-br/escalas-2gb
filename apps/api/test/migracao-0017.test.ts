@@ -14,7 +14,7 @@ beforeAll(async () => {
   const raiz = (await banco.query<{ id: string }>('select id from unidade where mae_id is null')).rows[0]!.id;
   const unidade = await inserir(banco, 'unidade', { tipo: 'secao', sigla: 'SEC-O', nome: 'Seção O', mae_id: raiz, desde: '2026-11-01' });
   escala = await inserir(banco, 'escala', { unidade_id: unidade, nome: 'Ordinário', titulo: 'Escala', militares_doc: 'todos', dias_doc: 'todos' });
-  guarnicao = await inserir(banco, 'guarnicao', { unidade_id: unidade, nome: 'ABT' });
+  guarnicao = await inserir(banco, 'modelo_guarnicao', { unidade_id: unidade, nome: 'ABT' });
   chefe = await inserir(banco, 'funcao', { unidade_id: unidade, nome: 'Chefe' });
   motorista = await inserir(banco, 'funcao', { unidade_id: unidade, nome: 'Motorista' });
 });
@@ -24,7 +24,7 @@ afterAll(async () => {
 
 const versao = (vigencia: string) => inserir(banco, 'ordem_escala_versao', { escala_id: escala, vigencia_desde: vigencia });
 const item = (versaoId: string, posicao: number, funcao = chefe, vaga = 1) =>
-  inserir(banco, 'ordem_escala_item', { versao_id: versaoId, posicao, guarnicao_id: guarnicao, funcao_id: funcao, vaga });
+  inserir(banco, 'ordem_escala_item', { versao_id: versaoId, posicao, modelo_id: guarnicao, funcao_id: funcao, vaga });
 const itens = async (versaoId: string) => Number((await banco.query<{ n: string }>('select count(*)::text as n from ordem_escala_item where versao_id = $1', [versaoId])).rows[0]!.n);
 
 describe('migração 0017: ordem de escalação', () => {

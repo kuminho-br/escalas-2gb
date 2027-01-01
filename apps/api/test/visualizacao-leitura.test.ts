@@ -47,7 +47,7 @@ async function criarMilitar(nome: string, unidadeId = api.ids.secao, cnh: string
 let posto: string;
 const escalar = (escalaId: string, nome: string, d: number, o: { turno?: string; guarnicao?: string | null; funcao?: string | null } = {}) =>
   api.pedir('admin', 'POST', `/api/escalas/${escalaId}/alocacoes`, {
-    militarId: militar[nome], data: dia(d), turnoId: o.turno ?? turnoA, guarnicaoId: o.guarnicao === undefined ? abt : o.guarnicao, funcaoId: o.funcao === undefined ? combatente : o.funcao,
+    militarId: militar[nome], data: dia(d), turnoId: o.turno ?? turnoA, modeloId: o.guarnicao === undefined ? abt : o.guarnicao, funcaoId: o.funcao === undefined ? combatente : o.funcao,
   });
 
 beforeAll(async () => {
@@ -63,7 +63,7 @@ beforeAll(async () => {
   const escala = async (nome: string) => {
     const id = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome })).json()).id as string;
     await api.pedir('escalante', 'PUT', `/api/escalas/${id}/servicos`, { servicoIds: [s.id] });
-    await api.pedir('escalante', 'PUT', `/api/escalas/${id}/vinculos/${mes}`, { itens: [{ guarnicaoId: abt, ...A }] });
+    await api.pedir('escalante', 'PUT', `/api/escalas/${id}/vinculos/${mes}`, { itens: [{ modeloId: abt, ...A }] });
     return id;
   };
   ordinario = await escala('Ordinário');
@@ -187,7 +187,7 @@ describe('na mesma guarnição e função, do mais antigo ao mais moderno (6.180
     const servicoId = (await api.banco.query<{ servico_id: string }>('select servico_id from turno where id = $1', [turnoA])).rows[0]!.servico_id;
     const ids = [] as string[];
     for (const nome of ['SEM', 'MODERNO', 'ANTIGO', 'CHEFE']) {
-      ids.push(await inserir(api.banco, 'alocacao', { militar_id: novos[nome], escala_id: ordinario, servico_id: servicoId, turno_id: turnoA, data: dia(21), guarnicao_id: abt, funcao_id: combatente, origem: 'manual' }));
+      ids.push(await inserir(api.banco, 'alocacao', { militar_id: novos[nome], escala_id: ordinario, servico_id: servicoId, turno_id: turnoA, data: dia(21), modelo_id: abt, funcao_id: combatente, origem: 'manual' }));
     }
     try {
       const doCombatente = (e: EscalaDoMes) => e.dias[20]!.faixas[0]!.guarnicoes[0]!.funcoes.find((f) => f.funcao === 'Combatente')!.ocupantes.map((o) => o.nomeGuerra);

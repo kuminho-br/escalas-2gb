@@ -77,7 +77,7 @@ describe('a placa do ocupante da Escala do mês (6.175)', () => {
 describe('o cartão da guarnição da Escala do mês (6.175)', () => {
   // dois militares na mesma guarnição: só o que está num dia coberto pelo afastamento leva o selo
   const CARD: Card = {
-    guarnicaoId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', prioridade: 1, completa: true, faltam: [],
+    modeloId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', prioridade: 1, completa: true, faltam: [],
     funcoes: [
       { funcaoId: 'f-mot', funcao: 'Motorista', minimo: 1, maximo: 1, cnhExigida: 'D', ocupantes: [ocupante({ alocacaoId: 'a-mot', militarId: 'm-mot', nomeGuerra: 'MOTOR', afastamento: 'Curso' })] },
       { funcaoId: 'f-comb', funcao: 'Combatente', minimo: 1, maximo: 2, cnhExigida: null, ocupantes: [ocupante({ alocacaoId: 'a-comb', militarId: 'm-comb', nomeGuerra: 'COMB' })] },

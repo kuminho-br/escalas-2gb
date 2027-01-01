@@ -127,8 +127,8 @@ export function diferenca(esperado: Set<string>, atuais: LinhaDoEse[]): { inclui
 
 // ---- 6.268.2: o acúmulo de guarnições ----
 
-/** Uma vaga ocupada de uma guarnição numa faixa (data e turno `inicio`/`fim`). `propria`: o ocupante tem a alocação principal nessa guarnição; senão é um acúmulo, e `origemGuarnicaoId` é a guarnição da alocação principal dele (`null` se ele não tem guarnição). A vaga vazia não é ocupação. */
-export type OcupacaoDaFaixa = { data: string; inicio: string; fim: string; guarnicaoId: string; propria: boolean; origemGuarnicaoId: string | null };
+/** Uma vaga ocupada de uma guarnição numa faixa (data e turno `inicio`/`fim`). `propria`: o ocupante tem a alocação principal nessa guarnição; senão é um acúmulo, e `origemModeloId` é a guarnição da alocação principal dele (`null` se ele não tem guarnição). A vaga vazia não é ocupação. */
+export type OcupacaoDaFaixa = { data: string; inicio: string; fim: string; modeloId: string; propria: boolean; origemModeloId: string | null };
 
 export type FaixaDoEse = { data: string; inicio: string; fim: string };
 
@@ -143,12 +143,12 @@ export const chaveDaFaixa = (data: string, inicio: string, fim: string): string 
 export function absorcoes(ocupacoes: OcupacaoDaFaixa[]): { absorvidas: Map<string, Map<string, string>>; misturadas: { faixa: FaixaDoEse; guarnicao: string; origens: string[] }[] } {
   const porFaixaEGuarnicao = new Map<string, { faixa: FaixaDoEse; guarnicao: string; temPropria: boolean; temDesconhecida: boolean; origens: Set<string> }>();
   for (const o of ocupacoes) {
-    const k = `${chaveDaFaixa(o.data, o.inicio, o.fim)}#${o.guarnicaoId}`;
-    const g = porFaixaEGuarnicao.get(k) ?? { faixa: { data: o.data, inicio: o.inicio, fim: o.fim }, guarnicao: o.guarnicaoId, temPropria: false, temDesconhecida: false, origens: new Set<string>() };
+    const k = `${chaveDaFaixa(o.data, o.inicio, o.fim)}#${o.modeloId}`;
+    const g = porFaixaEGuarnicao.get(k) ?? { faixa: { data: o.data, inicio: o.inicio, fim: o.fim }, guarnicao: o.modeloId, temPropria: false, temDesconhecida: false, origens: new Set<string>() };
     porFaixaEGuarnicao.set(k, g);
-    if (o.propria || o.origemGuarnicaoId === o.guarnicaoId) g.temPropria = true;
-    else if (o.origemGuarnicaoId === null) g.temDesconhecida = true;
-    else g.origens.add(o.origemGuarnicaoId);
+    if (o.propria || o.origemModeloId === o.modeloId) g.temPropria = true;
+    else if (o.origemModeloId === null) g.temDesconhecida = true;
+    else g.origens.add(o.origemModeloId);
   }
   const absorvidas = new Map<string, Map<string, string>>();
   const misturadas: { faixa: FaixaDoEse; guarnicao: string; origens: string[] }[] = [];

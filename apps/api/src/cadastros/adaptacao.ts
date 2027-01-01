@@ -44,26 +44,26 @@ async function copiar(tx: Consulta, tipo: Herdavel, origemId: string, unidadeId:
     await tx.query('insert into turno (servico_id, letra, inicio, fim, ese_turno_id) select $2, letra, inicio, fim, ese_turno_id from turno where servico_id = $1', [origemId, id]);
     return id;
   }
-  if (tipo === 'guarnicao') {
+  if (tipo === 'modelo_guarnicao') {
     const id = (
-      await tx.query<{ id: string }>('insert into guarnicao (unidade_id, nome, atividade_id, adapta_id, adaptacao_desde) select $2, $4, atividade_id, id, $3::date from guarnicao where id = $1 returning id', params)
+      await tx.query<{ id: string }>('insert into modelo_guarnicao (unidade_id, nome, atividade_id, adapta_id, adaptacao_desde) select $2, $4, atividade_id, id, $3::date from modelo_guarnicao where id = $1 returning id', params)
     ).rows[0]!.id;
-    const origem = (await tx.query<{ id: string }>('select id from guarnicao_versao where guarnicao_id = $1 and vigencia_desde <= $2::date order by vigencia_desde desc limit 1', [origemId, inicio])).rows[0]!.id;
+    const origem = (await tx.query<{ id: string }>('select id from modelo_guarnicao_versao where modelo_id = $1 and vigencia_desde <= $2::date order by vigencia_desde desc limit 1', [origemId, inicio])).rows[0]!.id;
     const versao = (
       await tx.query<{ id: string }>(
-        `insert into guarnicao_versao (guarnicao_id, vigencia_desde, viatura, tipo_viatura, telefone_funcional, prioridade, ativa)
-         select $1, $3::date, viatura, tipo_viatura, telefone_funcional, prioridade, true from guarnicao_versao where id = $2 returning id`,
+        `insert into modelo_guarnicao_versao (modelo_id, vigencia_desde, viatura, tipo_viatura, telefone_funcional, prioridade, ativa)
+         select $1, $3::date, viatura, tipo_viatura, telefone_funcional, prioridade, true from modelo_guarnicao_versao where id = $2 returning id`,
         [id, origem, inicio],
       )
     ).rows[0]!.id;
-    await tx.query('insert into composicao (guarnicao_versao_id, funcao_id, minimo, maximo, cnh_exigida, ordem) select $2, funcao_id, minimo, maximo, cnh_exigida, ordem from composicao where guarnicao_versao_id = $1', [origem, versao]);
+    await tx.query('insert into composicao (modelo_versao_id, funcao_id, minimo, maximo, cnh_exigida, ordem) select $2, funcao_id, minimo, maximo, cnh_exigida, ordem from composicao where modelo_versao_id = $1', [origem, versao]);
     // 6.268.1: o que vale para a unidade nos dois modos (o lançamento e as funções, com as combinações) vira o bloco da unidade na cópia
     const blocos = (await blocosDoEse(tx, unidadeId, [origemId])).get(origemId)!;
     for (const modo of ['normal', 'acumulada'] as const) {
       const b = blocos[modo];
       if (!b.lancamentoId) continue;
-      const blocoId = (await tx.query<{ id: string }>('insert into guarnicao_ese (guarnicao_id, unidade_id, modo, lancamento_id) values ($1, $2, $3, $4) returning id', [id, unidadeId, modo, b.lancamentoId])).rows[0]!.id;
-      for (const f of b.funcoes) await tx.query('insert into guarnicao_ese_funcao (guarnicao_ese_id, funcao_id, acumuladas, ese_funcao_id) values ($1, $2, $3::uuid[], $4)', [blocoId, f.funcaoId, f.acumuladas, f.eseFuncaoId]);
+      const blocoId = (await tx.query<{ id: string }>('insert into modelo_guarnicao_ese (modelo_id, unidade_id, modo, lancamento_id) values ($1, $2, $3, $4) returning id', [id, unidadeId, modo, b.lancamentoId])).rows[0]!.id;
+      for (const f of b.funcoes) await tx.query('insert into modelo_guarnicao_ese_funcao (modelo_ese_id, funcao_id, acumuladas, ese_funcao_id) values ($1, $2, $3::uuid[], $4)', [blocoId, f.funcaoId, f.acumuladas, f.eseFuncaoId]);
     }
     return id;
   }
@@ -76,8 +76,8 @@ async function copiar(tx: Consulta, tipo: Herdavel, origemId: string, unidadeId:
   ).rows[0]!.id;
   await tx.query('insert into escala_servico (escala_id, servico_id, ordem) select $2, servico_id, ordem from escala_servico where escala_id = $1', [origemId, id]);
   for (const [versao, itens, colunas] of [
-    ['escala_vinculo_versao', 'escala_guarnicao', 'guarnicao_id, inicio, fim'],
-    ['ordem_escala_versao', 'ordem_escala_item', 'posicao, guarnicao_id, funcao_id, vaga'],
+    ['escala_vinculo_versao', 'escala_modelo_guarnicao', 'modelo_id, inicio, fim'],
+    ['ordem_escala_versao', 'ordem_escala_item', 'posicao, modelo_id, funcao_id, vaga'],
   ] as const) {
     const emVigor = (await tx.query<{ id: string }>(`select id from ${versao} where escala_id = $1 and vigencia_desde <= $2::date order by vigencia_desde desc limit 1`, [origemId, inicio])).rows[0];
     if (!emVigor) continue;
@@ -91,9 +91,9 @@ async function copiar(tx: Consulta, tipo: Herdavel, origemId: string, unidadeId:
 async function apagar(tx: Consulta, tipo: Herdavel, id: string, usuarioId: string): Promise<void> {
   const filhos: Record<Herdavel, string[]> = {
     servico: ['delete from turno where servico_id = $1'],
-    guarnicao: ['delete from guarnicao_ese where guarnicao_id = $1', 'delete from guarnicao_funcao_ese where guarnicao_id = $1', 'delete from composicao where guarnicao_versao_id in (select id from guarnicao_versao where guarnicao_id = $1)', 'delete from guarnicao_versao where guarnicao_id = $1'],
+    modelo_guarnicao: ['delete from modelo_guarnicao_ese where modelo_id = $1', 'delete from modelo_guarnicao_funcao_ese where modelo_id = $1', 'delete from composicao where modelo_versao_id in (select id from modelo_guarnicao_versao where modelo_id = $1)', 'delete from modelo_guarnicao_versao where modelo_id = $1'],
     escala: [
-      'delete from escala_guarnicao where versao_id in (select id from escala_vinculo_versao where escala_id = $1)',
+      'delete from escala_modelo_guarnicao where versao_id in (select id from escala_vinculo_versao where escala_id = $1)',
       'delete from escala_vinculo_versao where escala_id = $1',
       'delete from ordem_escala_versao where escala_id = $1',
       'delete from escala_servico where escala_id = $1',
@@ -158,7 +158,7 @@ export function rotasAdaptacao(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
 
-  for (const tipo of ['servico', 'guarnicao', 'escala'] as const) {
+  for (const tipo of ['servico', 'modelo_guarnicao', 'escala'] as const) {
     const base = `/${CAMINHO[tipo]}/:id`;
     const assunto = ASSUNTO_DO_HERDAVEL[tipo];
 
@@ -183,8 +183,8 @@ export function rotasAdaptacao(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       if (await adaptacaoAberta(dep.banco, tipo, id, unidadeId)) return c.json({ erro: MSG_JA_ADAPTOU }, 409);
       const lancado = await ultimoMesLancado(dep.banco, tipo, id, unidadeId, desde);
       if (lancado) return c.json({ erro: `Já há escala lançada com este cadastro em ${mesPorExtenso(lancado)}. A adaptação pode valer a partir de ${mesPorExtenso(somarMeses(lancado, 1))}.` }, 409);
-      if (tipo === 'guarnicao') {
-        const emVigor = (await dep.banco.query('select 1 from guarnicao_versao where guarnicao_id = $1 and vigencia_desde <= $2::date limit 1', [id, mesParaData(desde)])).rows.length > 0;
+      if (tipo === 'modelo_guarnicao') {
+        const emVigor = (await dep.banco.query('select 1 from modelo_guarnicao_versao where modelo_id = $1 and vigencia_desde <= $2::date limit 1', [id, mesParaData(desde)])).rows.length > 0;
         if (!emVigor) return c.json({ erro: `Esta guarnição não tem versão em vigor em ${mesPorExtenso(desde)}.` }, 400);
       }
       const daOrigem = (await dep.banco.query<{ nome: string }>(`select nome from ${tipo} where id = $1`, [id])).rows[0]!.nome;

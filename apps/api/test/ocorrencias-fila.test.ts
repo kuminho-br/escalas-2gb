@@ -41,7 +41,7 @@ describe('a chave do pedido', () => {
 
   it('o horário repetido não volta como recusa, e o desfazer repetido não tira o horário anterior', async () => {
     const o = await nova();
-    const e = (await corpoDe<Ocorrencia>(await c.p.desp.pedir('POST', `/api/ocorrencias/${o.id}/empenhos`, { guarnicaoId: c.ids.abt, empenhadaEm: '2027-03-10T14:00:00Z' }), 201)).empenhos[0]!;
+    const e = (await corpoDe<Ocorrencia>(await c.p.desp.pedir('POST', `/api/ocorrencias/${o.id}/empenhos`, { modeloId: c.ids.abt, empenhadaEm: '2027-03-10T14:00:00Z' }), 201)).empenhos[0]!;
     const horario = (h: string, em: string, chave: string) => comChave('chefe', 'POST', `/api/empenhos/${e.id}/horarios`, { horario: h, em }, chave);
     const k1 = randomUUID();
     await corpoDe(await horario('saiu_do_quartel', '2027-03-10T14:10:00Z', k1), 200);
@@ -74,7 +74,7 @@ describe('a chave do pedido', () => {
     const andamentoId = randomUUID();
     const criada = await corpoDe<Ocorrencia>(await comChave('desp', 'POST', '/api/ocorrencias', { id: ocorrenciaId, unidadeId: c.ids.sb, codigoIbge: '2600001', naturezaId: c.ids.natureza, acionadaEm: '2027-03-10T14:00:00Z' }), 201);
     expect(criada.id).toBe(ocorrenciaId);
-    const comEmpenho = await corpoDe<Ocorrencia>(await comChave('desp', 'POST', `/api/ocorrencias/${ocorrenciaId}/empenhos`, { id: empenhoId, guarnicaoId: c.ids.ur, empenhadaEm: '2027-03-10T14:05:00Z' }), 201);
+    const comEmpenho = await corpoDe<Ocorrencia>(await comChave('desp', 'POST', `/api/ocorrencias/${ocorrenciaId}/empenhos`, { id: empenhoId, modeloId: c.ids.ur, empenhadaEm: '2027-03-10T14:05:00Z' }), 201);
     expect(comEmpenho.empenhos[0]!.id).toBe(empenhoId);
     await corpoDe(await comChave('socorro', 'POST', `/api/empenhos/${empenhoId}/horarios`, { horario: 'saiu_do_quartel', em: '2027-03-10T14:08:00Z' }), 200);
     const comAndamento = await corpoDe<Ocorrencia>(await comChave('desp', 'POST', `/api/ocorrencias/${ocorrenciaId}/andamentos`, { id: andamentoId, quando: '2027-03-10T14:30:00Z', situacao: 'Controlado' }), 200);
@@ -117,12 +117,12 @@ describe('a chave do pedido', () => {
     const baixa = (corpo: unknown, chave = randomUUID()) => comChave('desp', 'POST', `/api/guarnicoes/${c.ids.apoio}/baixa`, corpo, chave);
     expect(await erroDe(await baixa({ motivo: 'Pane na bomba', em: '2027-03-10T16:00:00Z' }), 400)).toBe('A hora não pode ser no futuro.');
     await corpoDe(await baixa({ motivo: 'Pane na bomba', em: '2027-03-10T13:00:00Z' }), 200);
-    const l = (await c.api.banco.query<{ desde: Date }>('select desde from guarnicao_baixa where guarnicao_id = $1 and voltou_em is null', [c.ids.apoio])).rows[0]!;
+    const l = (await c.api.banco.query<{ desde: Date }>('select desde from guarnicao_baixa where modelo_id = $1 and voltou_em is null', [c.ids.apoio])).rows[0]!;
     expect(l.desde.toISOString()).toBe('2027-03-10T13:00:00.000Z');
     const volta = (corpo: unknown) => comChave('desp', 'POST', `/api/guarnicoes/${c.ids.apoio}/voltou`, corpo);
     expect(await erroDe(await volta({ em: '2027-03-10T16:00:00Z' }), 400)).toBe('A hora não pode ser no futuro.');
     await corpoDe(await volta({ em: '2027-03-10T14:00:00Z' }), 200);
-    const v = (await c.api.banco.query<{ voltou_em: Date }>('select voltou_em from guarnicao_baixa where guarnicao_id = $1 order by desde desc limit 1', [c.ids.apoio])).rows[0]!;
+    const v = (await c.api.banco.query<{ voltou_em: Date }>('select voltou_em from guarnicao_baixa where modelo_id = $1 order by desde desc limit 1', [c.ids.apoio])).rows[0]!;
     expect(v.voltou_em.toISOString()).toBe('2027-03-10T14:00:00.000Z');
     // sem corpo, vale a hora do servidor, como antes
     await corpoDe(await baixa({ motivo: 'Outra' }), 200);

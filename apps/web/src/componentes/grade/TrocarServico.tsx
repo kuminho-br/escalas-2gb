@@ -63,7 +63,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
       await trocar(
         queryClient,
         alocacaoId,
-        escolha.tipo === 'livre' ? { militarId: escolha.livre.militarId, turnoId: escolha.turnoId } : escolha.tipo === 'acumular' ? { acumularEm: escolha.item.alocacaoId } : escolha.tipo === 'choque' ? { militarId: escolha.c.militarId, turnoId: escolha.s.turnoId, resolverChoque: escolha.s.choque.tipo === 'alocacao' ? { alocacaoId: escolha.s.choque.alocacaoId } : { expediente: true as const } } : escolha.tipo === 'vaga' ? { paraVaga: { guarnicaoId: escolha.vaga.guarnicaoId, funcaoId: escolha.vaga.funcaoId } } : { comAlocacaoId: escolha.alocacaoId },
+        escolha.tipo === 'livre' ? { militarId: escolha.livre.militarId, turnoId: escolha.turnoId } : escolha.tipo === 'acumular' ? { acumularEm: escolha.item.alocacaoId } : escolha.tipo === 'choque' ? { militarId: escolha.c.militarId, turnoId: escolha.s.turnoId, resolverChoque: escolha.s.choque.tipo === 'alocacao' ? { alocacaoId: escolha.s.choque.alocacaoId } : { expediente: true as const } } : escolha.tipo === 'vaga' ? { paraVaga: { modeloId: escolha.vaga.modeloId, funcaoId: escolha.vaga.funcaoId } } : { comAlocacaoId: escolha.alocacaoId },
       );
       aoFechar();
     } catch (e) {
@@ -285,7 +285,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
                   ) : (
                     <ul className="grid max-h-60 gap-1.5 overflow-y-auto">
                       {opcoes.data.vagas.map((v) => (
-                        <li key={`${v.guarnicaoId}|${v.funcaoId}`}>
+                        <li key={`${v.modeloId}|${v.funcaoId}`}>
                           <button type="button" onClick={() => { setErro(null); setEscolha({ tipo: 'vaga', vaga: v }); }} className="w-full rounded-md border border-linha px-3 py-2 text-left text-sm hover:bg-accent">
                             {v.funcao} do {v.guarnicao}
                           </button>

@@ -24,8 +24,8 @@ const gravarPadrao = (desde: string, guarnicoes: string[], quem: 'admin' | 'esca
   api.pedir(quem, 'PUT', `${secao()}/meta-padrao`, { desde, guarnicoes });
 const gravarDia = (data: string, guarnicoes: string[], quem: 'admin' | 'escalante' | 'semPapel' = 'admin') =>
   api.pedir(quem, 'PUT', `${secao()}/meta-do-dia/${data}`, { guarnicoes });
-const desativar = (data: string, guarnicaoId: string, quem: 'admin' | 'escalante' | 'semPapel' = 'escalante') =>
-  api.pedir(quem, 'POST', `${secao()}/meta-do-dia/${data}/desativar`, { guarnicaoId });
+const desativar = (data: string, modeloId: string, quem: 'admin' | 'escalante' | 'semPapel' = 'escalante') =>
+  api.pedir(quem, 'POST', `${secao()}/meta-do-dia/${data}/desativar`, { modeloId });
 const desfazer = (data: string, corpo: unknown, quem: 'admin' | 'escalante' | 'semPapel' = 'escalante') =>
   api.pedir(quem, 'POST', `${secao()}/meta-do-dia/${data}/desfazer-desativacao`, corpo);
 
@@ -38,7 +38,7 @@ beforeAll(async () => {
   abt = await modelo('ABT');
   aco = await modelo('ACO');
   resgate = await modelo('Resgate');
-  alheia = await inserir(api.banco, 'guarnicao', { unidade_id: outraSecao, nome: 'Alheia' });
+  alheia = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: outraSecao, nome: 'Alheia' });
 });
 afterAll(async () => {
   await api.fechar();
@@ -58,7 +58,7 @@ describe('meta padrão', () => {
     const r = await gravarPadrao(HOJE, [resgate, abt]);
     expect(r.status).toBe(200);
     const versoes: VersaoDaMetaPadrao[] = await r.json();
-    expect(versoes).toEqual([{ desde: HOJE, guarnicoes: [{ guarnicaoId: resgate, nome: 'Resgate' }, { guarnicaoId: abt, nome: 'ABT' }] }]);
+    expect(versoes).toEqual([{ desde: HOJE, guarnicoes: [{ modeloId: resgate, nome: 'Resgate' }, { modeloId: abt, nome: 'ABT' }] }]);
     const m = await metaDe(dia(1));
     expect(m.origem).toBe('padrao');
     expect(nomes(m)).toEqual(['Resgate', 'ABT']);
@@ -111,7 +111,7 @@ describe('dia diferente', () => {
   it('grava o dia com a lista própria, e mudar a meta padrão depois não muda esse dia', async () => {
     const r = await gravarDia(dia(41), [aco]);
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ data: dia(41), origem: 'dia', guarnicoes: [{ guarnicaoId: aco, nome: 'ACO' }] });
+    expect(await r.json()).toEqual({ data: dia(41), origem: 'dia', guarnicoes: [{ modeloId: aco, nome: 'ACO' }] });
     expect(await metaDe(dia(42))).toMatchObject({ origem: 'padrao' });
 
     expect((await gravarPadrao(dia(41), [resgate])).status).toBe(200);
@@ -198,18 +198,18 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
   let cheia: string;
   const militares: Record<string, string> = {};
   const alocar = (militar: string, data: string, guarnicao: string | null) =>
-    inserir(api.banco, 'alocacao', { militar_id: militares[militar], escala_id: escala, servico_id: pronto, turno_id: turno, data, guarnicao_id: guarnicao, funcao_id: guarnicao ? funcao : null, origem: 'manual' });
+    inserir(api.banco, 'alocacao', { militar_id: militares[militar], escala_id: escala, servico_id: pronto, turno_id: turno, data, modelo_id: guarnicao, funcao_id: guarnicao ? funcao : null, origem: 'manual' });
   const existe = async (tabela: string, id: string) => (await api.banco.query(`select 1 from ${tabela} where id = $1`, [id])).rows.length === 1;
   /** onde o militar está no dia: [guarnição, função]; sem alocação, null */
   const alocacaoDe = async (militar: string, data: string) =>
-    (await api.banco.query<{ id: string; guarnicao_id: string | null }>('select id, guarnicao_id from alocacao where militar_id = $1 and data = $2::date', [militares[militar], data])).rows[0] ?? null;
+    (await api.banco.query<{ id: string; modelo_id: string | null }>('select id, modelo_id from alocacao where militar_id = $1 and data = $2::date', [militares[militar], data])).rows[0] ?? null;
   const acumulosDe = async (militar: string, data: string) =>
     (
-      await api.banco.query<{ guarnicao_id: string }>(
-        'select x.guarnicao_id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where a.militar_id = $1 and a.data = $2::date order by x.guarnicao_id',
+      await api.banco.query<{ modelo_id: string }>(
+        'select x.modelo_id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where a.militar_id = $1 and a.data = $2::date order by x.modelo_id',
         [militares[militar], data],
       )
-    ).rows.map((r) => r.guarnicao_id);
+    ).rows.map((r) => r.modelo_id);
   const marcas = async (militar: string, data: string) => (await api.banco.query('select 1 from remocao where militar_id = $1 and data = $2::date', [militares[militar], data])).rows.length;
   const corpoDe = async (r: Response) =>
     (await r.json()) as { efetivo: EfetivoDoDia; desfazer: { alocacoes: unknown[]; acumulos: unknown[]; promovidas: unknown[]; metaAntes: { origem: string; guarnicoes: string[] } } };
@@ -235,7 +235,7 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
       nome: 'Cheia', vigencia: HOJE.slice(0, 7), versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: funcao, minimo: 1, maximo: 1, cnhExigida: null }] },
     });
     cheia = (await c.json()).id as string;
-    const v = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${HOJE.slice(0, 7)}`, { itens: [abt, aco, resgate, cheia].map((guarnicaoId) => ({ guarnicaoId, inicio: '08:00', fim: '20:00' })) });
+    const v = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${HOJE.slice(0, 7)}`, { itens: [abt, aco, resgate, cheia].map((modeloId) => ({ modeloId, inicio: '08:00', fim: '20:00' })) });
     expect(v.status).toBe(200);
   });
 
@@ -267,16 +267,16 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     const d = dia(320);
     expect((await gravarDia(d, [abt, resgate])).status).toBe(200);
     const alfa = await alocar('ALFA', d, abt);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, guarnicao_id: resgate, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, modelo_id: resgate, funcao_id: funcao });
     const r = await desativar(d, abt);
     expect(r.status).toBe(200);
     const c = await corpoDe(r);
-    expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, guarnicao_id: resgate });
+    expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, modelo_id: resgate });
     expect(await acumulosDe('ALFA', d)).toEqual([]);
     expect(await marcas('ALFA', d)).toBe(0);
     expect(c.desfazer.alocacoes).toEqual([]);
     expect(c.desfazer.acumulos).toEqual([]);
-    expect(c.desfazer.promovidas).toEqual([{ alocacaoId: alfa, guarnicaoId: abt, funcaoId: funcao, acumuloGuarnicaoId: resgate, acumuloFuncaoId: funcao }]);
+    expect(c.desfazer.promovidas).toEqual([{ alocacaoId: alfa, modeloId: abt, funcaoId: funcao, acumuloModeloId: resgate, acumuloFuncaoId: funcao }]);
     expect(nomes(await metaDe(d))).toEqual(['Resgate']);
   });
 
@@ -284,14 +284,14 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     const d = dia(321);
     expect((await gravarDia(d, [abt, resgate])).status).toBe(200);
     const bravo = await alocar('BRAVO', d, resgate);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: bravo, guarnicao_id: abt, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: bravo, modelo_id: abt, funcao_id: funcao });
     const c = await corpoDe(await desativar(d, abt));
-    expect(await alocacaoDe('BRAVO', d)).toEqual({ id: bravo, guarnicao_id: resgate });
+    expect(await alocacaoDe('BRAVO', d)).toEqual({ id: bravo, modelo_id: resgate });
     expect(await acumulosDe('BRAVO', d)).toEqual([]);
     expect(await marcas('BRAVO', d)).toBe(0);
     expect(c.desfazer.alocacoes).toEqual([]);
     expect(c.desfazer.promovidas).toEqual([]);
-    expect(c.desfazer.acumulos).toEqual([{ alocacaoId: bravo, guarnicaoId: abt, funcaoId: funcao }]);
+    expect(c.desfazer.acumulos).toEqual([{ alocacaoId: bravo, modeloId: abt, funcaoId: funcao }]);
   });
 
   it('quem está só na desativada sai, com a marca de remoção', async () => {
@@ -310,30 +310,30 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     expect((await gravarDia(d, [abt, resgate, aco])).status).toBe(200);
     const alfa = await alocar('ALFA', d, abt);
     // o ACO é gravado antes do Resgate: a ordem que vale é a da meta (Resgate vem antes do ACO), não a da gravação
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, guarnicao_id: aco, funcao_id: funcao });
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, guarnicao_id: resgate, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, modelo_id: aco, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, modelo_id: resgate, funcao_id: funcao });
     const c = await corpoDe(await desativar(d, abt));
-    expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, guarnicao_id: resgate });
+    expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, modelo_id: resgate });
     expect(await acumulosDe('ALFA', d)).toEqual([aco]);
-    expect(c.desfazer.promovidas).toEqual([{ alocacaoId: alfa, guarnicaoId: abt, funcaoId: funcao, acumuloGuarnicaoId: resgate, acumuloFuncaoId: funcao }]);
+    expect(c.desfazer.promovidas).toEqual([{ alocacaoId: alfa, modeloId: abt, funcaoId: funcao, acumuloModeloId: resgate, acumuloFuncaoId: funcao }]);
   });
 
   it('desfazer devolve cada um onde estava (Review Focus 1)', async () => {
     const d = dia(324);
     expect((await gravarDia(d, [abt, resgate])).status).toBe(200);
     const alfa = await alocar('ALFA', d, abt);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, guarnicao_id: resgate, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, modelo_id: resgate, funcao_id: funcao });
     const bravo = await alocar('BRAVO', d, resgate);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: bravo, guarnicao_id: abt, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: bravo, modelo_id: abt, funcao_id: funcao });
     await alocar('CHARLIE', d, abt);
     const c = await corpoDe(await desativar(d, abt));
     const r = await desfazer(d, c.desfazer);
     expect(r.status).toBe(200);
-    expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, guarnicao_id: abt });
+    expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, modelo_id: abt });
     expect(await acumulosDe('ALFA', d)).toEqual([resgate]);
-    expect(await alocacaoDe('BRAVO', d)).toEqual({ id: bravo, guarnicao_id: resgate });
+    expect(await alocacaoDe('BRAVO', d)).toEqual({ id: bravo, modelo_id: resgate });
     expect(await acumulosDe('BRAVO', d)).toEqual([abt]);
-    expect((await alocacaoDe('CHARLIE', d))?.guarnicao_id).toBe(abt);
+    expect((await alocacaoDe('CHARLIE', d))?.modelo_id).toBe(abt);
     expect(await marcas('ALFA', d)).toBe(0);
     expect(await marcas('CHARLIE', d)).toBe(0);
     expect(await metaDe(d)).toMatchObject({ origem: 'dia' });
@@ -345,14 +345,14 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     const d = dia(325);
     expect((await gravarDia(d, [cheia, resgate])).status).toBe(200);
     const alfa = await alocar('ALFA', d, cheia);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, guarnicao_id: resgate, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, modelo_id: resgate, funcao_id: funcao });
     const c = await corpoDe(await desativar(d, cheia));
     // a vaga da Cheia é só uma: enquanto isso, CHARLIE a ocupou
     const charlie = await alocar('CHARLIE', d, cheia);
     const r = await desfazer(d, c.desfazer);
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe('Não deu para desfazer: alguém já ocupa um desses lugares.');
-    expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, guarnicao_id: resgate });
+    expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, modelo_id: resgate });
     expect(await acumulosDe('ALFA', d)).toEqual([]);
     expect(await existe('alocacao', charlie)).toBe(true);
     expect(nomes(await metaDe(d))).toEqual(['Resgate']);
@@ -363,11 +363,11 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     const d = dia(326);
     expect((await gravarDia(d, [abt, resgate])).status).toBe(200);
     const alfa = await alocar('ALFA', d, abt);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, guarnicao_id: resgate, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, modelo_id: resgate, funcao_id: funcao });
     const c = await corpoDe(await desativar(d, abt));
-    const forjado = { ...c.desfazer, promovidas: (c.desfazer.promovidas as { guarnicaoId: string }[]).map((x) => ({ ...x, guarnicaoId: aco })) };
+    const forjado = { ...c.desfazer, promovidas: (c.desfazer.promovidas as { modeloId: string }[]).map((x) => ({ ...x, modeloId: aco })) };
     expect((await desfazer(d, forjado)).status).toBe(400);
-    expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, guarnicao_id: resgate });
+    expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, modelo_id: resgate });
     expect(await acumulosDe('ALFA', d)).toEqual([]);
     expect(nomes(await metaDe(d))).toEqual(['Resgate']);
   });
@@ -378,21 +378,21 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
       nome: 'ExigeD', vigencia: HOJE.slice(0, 7), versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: funcao, minimo: 1, maximo: 2, cnhExigida: 'D' }] },
     });
     const exigeD = (await g.json()).id as string;
-    const v = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${HOJE.slice(0, 7)}`, { itens: [abt, aco, resgate, cheia, exigeD].map((guarnicaoId) => ({ guarnicaoId, inicio: '08:00', fim: '20:00' })) });
+    const v = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${HOJE.slice(0, 7)}`, { itens: [abt, aco, resgate, cheia, exigeD].map((modeloId) => ({ modeloId, inicio: '08:00', fim: '20:00' })) });
     expect(v.status).toBe(200);
     expect((await gravarDia(d, [exigeD, resgate])).status).toBe(200);
     await api.banco.query("update militar set cnh = '{D}', motorista = true where id = $1", [militares.ALFA]);
     try {
       const alfa = await alocar('ALFA', d, exigeD);
-      await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, guarnicao_id: resgate, funcao_id: funcao });
+      await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, modelo_id: resgate, funcao_id: funcao });
       const c = await corpoDe(await desativar(d, exigeD));
-      expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, guarnicao_id: resgate });
+      expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, modelo_id: resgate });
       // enquanto isso, ele perdeu a CNH: voltar à vaga que a exige já não vale
       await api.banco.query("update militar set cnh = '{}' where id = $1", [militares.ALFA]);
       const r = await desfazer(d, c.desfazer);
       expect(r.status).toBe(409);
       expect((await r.json()).erro).toBe('Não deu para desfazer: Sem a CNH exigida');
-      expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, guarnicao_id: resgate });
+      expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, modelo_id: resgate });
       expect(nomes(await metaDe(d))).toEqual(['Resgate']);
     } finally {
       await api.banco.query("update militar set cnh = '{}', motorista = false where id = $1", [militares.ALFA]);
@@ -405,7 +405,7 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     const turnoAlheio = await inserir(api.banco, 'turno', { servico_id: servicoAlheio, letra: 'A', inicio: '08:00', fim: '20:00' });
     const escalaAlheia = await inserir(api.banco, 'escala', { unidade_id: outraSecao, nome: `Alheia ${sufixo}`, titulo: 'ESCALA', militares_doc: 'todos', dias_doc: 'todos' });
     await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [escalaAlheia, servicoAlheio]);
-    return inserir(api.banco, 'alocacao', { militar_id: militares.FORA, escala_id: escalaAlheia, servico_id: servicoAlheio, turno_id: turnoAlheio, data: d, guarnicao_id: null, funcao_id: null, origem: 'manual' });
+    return inserir(api.banco, 'alocacao', { militar_id: militares.FORA, escala_id: escalaAlheia, servico_id: servicoAlheio, turno_id: turnoAlheio, data: d, modelo_id: null, funcao_id: null, origem: 'manual' });
   };
 
   // pendências da 4.4: a promovida que sumiu ou mudou de lugar é "a escala mudou", a de outra seção continua sendo 400
@@ -415,7 +415,7 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     const d = dia(328);
     expect((await gravarDia(d, [abt, resgate])).status).toBe(200);
     const alfa = await alocar('ALFA', d, abt);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, guarnicao_id: resgate, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, modelo_id: resgate, funcao_id: funcao });
     const c = await corpoDe(await desativar(d, abt));
     // enquanto isso, o escalante tirou o ALFA do dia
     await api.banco.query('delete from alocacao where id = $1', [alfa]);
@@ -430,14 +430,14 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     const d = dia(329);
     expect((await gravarDia(d, [abt, resgate, aco])).status).toBe(200);
     const alfa = await alocar('ALFA', d, abt);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, guarnicao_id: resgate, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, modelo_id: resgate, funcao_id: funcao });
     const c = await corpoDe(await desativar(d, abt));
     // enquanto isso, o escalante pôs o ALFA no ACO
-    await api.banco.query('update alocacao set guarnicao_id = $2 where id = $1', [alfa, aco]);
+    await api.banco.query('update alocacao set modelo_id = $2 where id = $1', [alfa, aco]);
     const r = await desfazer(d, c.desfazer);
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe(ESCALA_MUDOU);
-    expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, guarnicao_id: aco });
+    expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, modelo_id: aco });
     expect(nomes(await metaDe(d))).toEqual(['Resgate', 'ACO']);
   });
 
@@ -445,12 +445,12 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     const d = dia(330);
     expect((await gravarDia(d, [abt, resgate])).status).toBe(200);
     const alfa = await alocar('ALFA', d, abt);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, guarnicao_id: resgate, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alfa, modelo_id: resgate, funcao_id: funcao });
     const c = await corpoDe(await desativar(d, abt));
     const deFora = await alocacaoDeOutraSecao(d, '330');
     const forjado = { ...c.desfazer, promovidas: (c.desfazer.promovidas as { alocacaoId: string }[]).map((x) => ({ ...x, alocacaoId: deFora })) };
     expect((await desfazer(d, forjado)).status).toBe(400);
-    expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, guarnicao_id: resgate });
+    expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, modelo_id: resgate });
     expect(await existe('alocacao', deFora)).toBe(true);
     expect(nomes(await metaDe(d))).toEqual(['Resgate']);
   });
@@ -459,7 +459,7 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     const d = dia(332);
     expect((await gravarDia(d, [abt, resgate])).status).toBe(200);
     const bravo = await alocar('BRAVO', d, resgate);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: bravo, guarnicao_id: abt, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: bravo, modelo_id: abt, funcao_id: funcao });
     const c = await corpoDe(await desativar(d, abt));
     // enquanto isso, o escalante tirou o BRAVO do dia: o acúmulo que sairia de volta já não tem a quem ser devolvido
     await api.banco.query('delete from alocacao where id = $1', [bravo]);
@@ -475,12 +475,12 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     expect((await gravarDia(d, [abt, resgate])).status).toBe(200);
     await alocar('CHARLIE', d, abt);
     const bravo = await alocar('BRAVO', d, resgate);
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: bravo, guarnicao_id: abt, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: bravo, modelo_id: abt, funcao_id: funcao });
     const c = await corpoDe(await desativar(d, abt));
     const { promovidas: _fora, ...antigo } = c.desfazer;
     const r = await desfazer(d, antigo);
     expect(r.status).toBe(200);
-    expect((await alocacaoDe('CHARLIE', d))?.guarnicao_id).toBe(abt);
+    expect((await alocacaoDe('CHARLIE', d))?.modelo_id).toBe(abt);
     expect(await acumulosDe('BRAVO', d)).toEqual([abt]);
     expect(nomes(await metaDe(d))).toEqual(['ABT', 'Resgate']);
   });
@@ -552,7 +552,7 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     expect((await gravarDia(d, [abt])).status).toBe(200);
     await alocar('ALFA', d, abt);
     const c = await corpoDe(await desativar(d, abt));
-    const forjado = { ...c.desfazer, acumulos: [{ alocacaoId: await alocacaoDeOutraSecao(d, '317'), guarnicaoId: resgate, funcaoId: funcao }] };
+    const forjado = { ...c.desfazer, acumulos: [{ alocacaoId: await alocacaoDeOutraSecao(d, '317'), modeloId: resgate, funcaoId: funcao }] };
     expect((await desfazer(d, forjado)).status).toBe(400);
     expect(await alocacaoDe('ALFA', d)).toBeNull();
     expect(nomes(await metaDe(d))).toEqual([]);
@@ -570,6 +570,6 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     expect((await gravarDia(dia(313), [abt])).status).toBe(200);
     expect((await desativar(dia(313), abt, 'escalante')).status).toBe(200);
     expect((await api.pedir('escalante', 'POST', `${secao()}/meta-do-dia/${dia(314)}/desativar`, {})).status).toBe(400);
-    expect((await desfazer(dia(314), { guarnicaoId: abt })).status).toBe(400);
+    expect((await desfazer(dia(314), { modeloId: abt })).status).toBe(400);
   });
 });

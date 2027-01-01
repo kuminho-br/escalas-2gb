@@ -10,7 +10,7 @@ const mesBr = (d: string) => `${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const CADASTRO: Record<CadastroComNome, { um: string; varios: string }> = {
   servico: { um: 'Serviço', varios: 'Serviços' },
   escala: { um: 'Escala', varios: 'Escalas' },
-  guarnicao: { um: 'Guarnição', varios: 'Guarnições' },
+  modelo_guarnicao: { um: 'Guarnição', varios: 'Guarnições' },
   funcao: { um: 'Função', varios: 'Funções' },
   equipe: { um: 'Equipe', varios: 'Equipes' },
 };
@@ -21,17 +21,17 @@ export const emUnidade = (rotulo: string) => {
   const ultimo = rotulo.split(' / ').pop()!;
   return `${/ª/.test(ultimo) || /^D(?!ª)[A-Za-z]*(\/|$)/.test(ultimo) ? 'na' : 'no'} ${rotulo}`;
 };
-const USO: Record<Adaptacao['tipo'], string> = { servico: 'do serviço', escala: 'na escala', guarnicao: 'na guarnição' };
+const USO: Record<Adaptacao['tipo'], string> = { servico: 'do serviço', escala: 'na escala', modelo_guarnicao: 'na guarnição' };
 
 /** O nome da tabela como o escalante a entende; a que não está aqui sai com o nome dela, sem os sublinhados. */
 export const TABELA: Record<string, string> = {
   alocacao: 'alocações', cota: 'cotas', escala_servico: 'serviços dentro de escalas', turno: 'turnos', remocao: 'remoções', permuta_item: 'itens de permuta',
   oficiais_mes: 'meses da escala dos oficiais', escala_estado: 'estados do mês', escala_remessa: 'remessas', documento_gerado: 'documentos guardados', marca_de_blocos: 'marcas de blocos',
   funcao_padrao: 'funções padrão', funcao_padrao_mes: 'funções padrão do mês', escala_vinculo_versao: 'vínculos de guarnição com a escala', ordem_escala_versao: 'ordens da escala',
-  ese_exportacao: 'exportações para o ESE', dia_vermelho: 'dias vermelhos', registro_de_alteracao: 'registros de alteração', escala_guarnicao: 'guarnições nas escalas',
-  guarnicao_versao: 'versões da guarnição', meta_dia_item: 'metas dos dias', meta_padrao_item: 'meta padrão', ordem_escala_item: 'itens da ordem da escala',
+  ese_exportacao: 'exportações para o ESE', dia_vermelho: 'dias vermelhos', registro_de_alteracao: 'registros de alteração', escala_modelo_guarnicao: 'guarnições nas escalas',
+  modelo_guarnicao_versao: 'versões da guarnição', meta_dia_item: 'metas dos dias', meta_padrao_item: 'meta padrão', ordem_escala_item: 'itens da ordem da escala',
   alocacao_acumulo: 'acúmulos de função', alocacao_acumulo_retirado: 'acúmulos retirados', cota_dia: 'dias das cotas', escala_previa: 'prévias da escala', funcao_padrao_acumulo: 'acúmulos das funções padrão',
-  guarnicao_baixa: 'baixas da guarnição', guarnicao_funcao_ese: 'funções da guarnição no ESE', guarnicao_ese: 'blocos do ESE da guarnição', guarnicao_ese_funcao: 'funções dos blocos do ESE', ocorrencia_empenho: 'empenhos em ocorrências', oficiais_memorial: 'memorial dos oficiais',
+  guarnicao_baixa: 'baixas da guarnição', modelo_guarnicao_funcao_ese: 'funções da guarnição no ESE', modelo_guarnicao_ese: 'blocos do ESE da guarnição', modelo_guarnicao_ese_funcao: 'funções dos blocos do ESE', ocorrencia_empenho: 'empenhos em ocorrências', oficiais_memorial: 'memorial dos oficiais',
   servico_do_papel: 'o serviço de cada papel',
   oficiais_externo: 'oficiais de outras unidades',
   escala_desligada: 'escalas desligadas na unidade', equipe_desligada: 'equipes desligadas na unidade',
@@ -53,7 +53,7 @@ export function relatorioDoLevantamento(l: Levantamento): string {
   linhas.push(
     '## Resumo', '',
     `- ${plural(l.copiasDosFixos.length, 'cópia de serviço fixo fora do CBMPE', 'cópias de serviços fixos fora do CBMPE')}${l.copiasDosFixos.length ? ` (${plural(comHorarioDiferente, 'com horário diferente do CBMPE', 'com horário diferente do CBMPE')})` : ''}`,
-    `- ${plural(l.adaptacoes.length, 'adaptação', 'adaptações')}${l.adaptacoes.length ? ` (${porTipo('servico')} de serviço, ${porTipo('guarnicao')} de guarnição, ${porTipo('escala')} de escala)` : ''}`,
+    `- ${plural(l.adaptacoes.length, 'adaptação', 'adaptações')}${l.adaptacoes.length ? ` (${porTipo('servico')} de serviço, ${porTipo('modelo_guarnicao')} de guarnição, ${porTipo('escala')} de escala)` : ''}`,
     `- ${plural(l.nomesRepetidos.length, 'nome repetido na mesma linha da árvore', 'nomes repetidos na mesma linha da árvore')}`,
     `- ${plural(l.travasDeItem.length, 'trava de item ativa', 'travas de item ativas')}`,
     `- ${plural(total, 'apontamento mudaria', 'apontamentos mudariam')} se todas as cópias e adaptações fossem fundidas (a mesma alocação conta em cada cadastro adaptado que ela usa)`,
@@ -86,7 +86,7 @@ export function relatorioDoLevantamento(l: Levantamento): string {
 
   if (l.nomesRepetidos.length) {
     linhas.push('## Nomes repetidos na mesma linha', '', 'O mesmo nome (sem contar maiúsculas nem espaços nas pontas) na unidade e nas de cima dela. Contam também os itens desativados. As cópias de serviços fixos e as adaptações aparecem aqui porque repetem o nome do original: isso some com a fusão.', '');
-    for (const cadastro of ['servico', 'escala', 'guarnicao', 'funcao', 'equipe'] as const) {
+    for (const cadastro of ['servico', 'escala', 'modelo_guarnicao', 'funcao', 'equipe'] as const) {
       const doCadastro = l.nomesRepetidos.filter((n) => n.cadastro === cadastro);
       if (!doCadastro.length) continue;
       linhas.push(`**${CADASTRO[cadastro].varios}**`, '');
@@ -105,7 +105,7 @@ export function relatorioDoLevantamento(l: Levantamento): string {
 
   if (l.reapontamentos.length) {
     linhas.push('## O que cada fusão mudaria', '', 'Quantos registros passariam a apontar para o original, por tipo de cadastro. Só entram as tabelas com algum registro.', '');
-    for (const cadastro of ['servico', 'escala', 'guarnicao'] as const) {
+    for (const cadastro of ['servico', 'escala', 'modelo_guarnicao'] as const) {
       const doCadastro: Reapontamento[] = l.reapontamentos.filter((r) => r.cadastro === cadastro);
       if (!doCadastro.length) continue;
       const comRegistro = doCadastro.filter((r) => r.registros > 0);

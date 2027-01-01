@@ -41,7 +41,7 @@ const servicoComTurnos = async (nome: string, tipo: string, turnos: [string, str
 const alocar = (nome: string, servicoNome: string, letra: 'a' | 'b', data: string, vaga?: { guarnicao: string; funcao: string }) =>
   inserir(api.banco, 'alocacao', {
     militar_id: militar[nome], escala_id: escala, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]![letra]!, data,
-    guarnicao_id: vaga?.guarnicao ?? null, funcao_id: vaga?.funcao ?? null, origem: 'manual',
+    modelo_id: vaga?.guarnicao ?? null, funcao_id: vaga?.funcao ?? null, origem: 'manual',
   });
 // 6.71: o expediente do Adm é só o serviço Expediente lançado pela pré-escala (sem escala)
 const lancarExpediente = (nome: string, data: string) =>
@@ -69,7 +69,7 @@ beforeAll(async () => {
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.Pronto!.id, servico.JES!.id, servico.Saldo!.id, servico.Bioma!.id] })).status).toBe(200);
   const v = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${MES}`, {
-    itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }],
+    itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }, { modeloId: abt, inicio: '20:00', fim: '08:00' }],
   });
   expect(v.status).toBe(200);
   const alfa = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
@@ -97,7 +97,7 @@ beforeAll(async () => {
 
   // ALFA: Combatente do ABT no Pronto A do dia 10, com o acúmulo de Motorista do ABT; marcou 08h às 20h no voluntariado
   const alocacaoAlfa = await alocar('ALFA', 'Pronto', 'a', DIA, { guarnicao: abt, funcao: combatente });
-  await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alocacaoAlfa, guarnicao_id: abt, funcao_id: motorista });
+  await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: alocacaoAlfa, modelo_id: abt, funcao_id: motorista });
   await faixa('ALFA', DIA, 480, 1200);
   // DRV ocupa o Motorista do ABT às 08h–20h (a função está completa)
   await alocar('DRV', 'Pronto', 'a', DIA, { guarnicao: abt, funcao: motorista });
@@ -175,7 +175,7 @@ describe('uma diária na mesma faixa do Pronto (achado da revisão final da 4.4)
       expect([...new Set(nomes(false))]).toEqual(['Diária 12h']);
       // as vagas do Ordinário (com guarnição) continuam, e a diária também pode ser "Sem guarnição"
       expect(naFaixa.filter((o) => o.ordinario && o.guarnicao).length).toBeGreaterThan(0);
-      expect(naFaixa.some((o) => !o.ordinario && o.guarnicaoId === null)).toBe(true);
+      expect(naFaixa.some((o) => !o.ordinario && o.modeloId === null)).toBe(true);
     } finally {
       expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: todos.slice(0, 4) })).status).toBe(200);
     }
@@ -436,7 +436,7 @@ describe('o serviço sem escala no painel do dia (6.106)', () => {
     expect(nomesSemEscala(await ler('VOLTA', D))).not.toContain('Expediente');
     expect((await api.pedir('escalante', 'DELETE', `/api/alocacoes/${antes}`)).status).toBe(200);
     const opcao = semEscala(await ler('VOLTA', D)).find((o) => o.servicos[0]!.nome === 'Expediente')!;
-    expect(opcao).toMatchObject({ semEscala: true, escala: 'Sem escala', guarnicaoId: null, funcaoId: null, inicio: '08:00', fim: '16:00', ordinario: true });
+    expect(opcao).toMatchObject({ semEscala: true, escala: 'Sem escala', modeloId: null, funcaoId: null, inicio: '08:00', fim: '16:00', ordinario: true });
     expect(opcao.servicos).toEqual([{ servicoId: servico.Expediente!.id, turnoId: servico.Expediente!.a, nome: 'Expediente', letra: 'A', semVoluntariado: false, tipo: 'ordinario' }]);
     const r = await lancar({ militarId: militar.VOLTA, data: D, turnoId: servico.Expediente!.a });
     expect(r.status).toBe(201);

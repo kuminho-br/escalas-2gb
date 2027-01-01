@@ -25,7 +25,7 @@ describe('Troca', () => {
 
   it('as trocas de antes seguem: de lugar com quem já está escalado, e para outra função', () => {
     expect(Troca.parse({ comAlocacaoId: ID })).toEqual({ comAlocacaoId: ID });
-    expect(Troca.parse({ paraVaga: { guarnicaoId: ID, funcaoId: ID2 } })).toEqual({ paraVaga: { guarnicaoId: ID, funcaoId: ID2 } });
+    expect(Troca.parse({ paraVaga: { modeloId: ID, funcaoId: ID2 } })).toEqual({ paraVaga: { modeloId: ID, funcaoId: ID2 } });
   });
 
   it('um resolverChoque que não existe é recusado, em vez de a troca virar "por um livre" sem ele', () => {

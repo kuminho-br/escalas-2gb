@@ -50,7 +50,7 @@ beforeAll(async () => {
   for (const vigencia of VIGENCIAS.slice(1)) await gravarVersao(api.banco, abt, vigencia, { viatura: `ABT ${vigencia}`, tipoViatura: 'Auto bomba tanque', prioridade: 1, ativa: true, composicao });
   const escala = (await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('admin', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [sid] })).status).toBe(200);
-  expect((await api.pedir('admin', 'PUT', `/api/escalas/${escala}/vinculos/${MES}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+  expect((await api.pedir('admin', 'PUT', `/api/escalas/${escala}/vinculos/${MES}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
   await api.banco.query('insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, $3, false)', [escala, `${MES}-01`, 'publicada']);
   const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
   const militar = async (nome: string, n: number) => {
@@ -59,7 +59,7 @@ beforeAll(async () => {
     return id;
   };
   const [m1, m2] = [await militar('UM', 1), await militar('DOIS', 2)];
-  const alocar = (militarId: string, data: string, funcaoId: string) => inserir(api.banco, 'alocacao', { militar_id: militarId, escala_id: escala, servico_id: sid, turno_id: turnoA, data, guarnicao_id: abt, funcao_id: funcaoId, origem: 'manual' });
+  const alocar = (militarId: string, data: string, funcaoId: string) => inserir(api.banco, 'alocacao', { militar_id: militarId, escala_id: escala, servico_id: sid, turno_id: turnoA, data, modelo_id: abt, funcao_id: funcaoId, origem: 'manual' });
   expect((await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/parametros`, { chave: 'PERMUTA_FUNCOES_DIFERENTES', valor: 'true', vigencia: MES })).status).toBe(201);
   a10 = await alocar(m1, `${MES}-10`, chefe);
   a11 = await alocar(m2, `${MES}-11`, motorista);

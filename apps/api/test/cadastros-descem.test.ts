@@ -154,11 +154,11 @@ describe('6.98.5: a ficha herdada só lê, e a escala, a cota e a meta aceitam o
   });
 
   it('os vínculos aceitam a guarnição do 2º GB e recusam a do 3º GB', async () => {
-    const ok = await doSb1('PUT', `/api/escalas/${escalaSb}/vinculos/${mes}`, { itens: [{ guarnicaoId: guarnicaoGb, inicio: '08:00', fim: '20:00' }] });
+    const ok = await doSb1('PUT', `/api/escalas/${escalaSb}/vinculos/${mes}`, { itens: [{ modeloId: guarnicaoGb, inicio: '08:00', fim: '20:00' }] });
     expect(ok.status).toBe(200);
-    const fora = await doSb1('PUT', `/api/escalas/${escalaSb}/vinculos/${mes}`, { itens: [{ guarnicaoId: guarnicao3, inicio: '08:00', fim: '20:00' }] });
+    const fora = await doSb1('PUT', `/api/escalas/${escalaSb}/vinculos/${mes}`, { itens: [{ modeloId: guarnicao3, inicio: '08:00', fim: '20:00' }] });
     expect(fora.status).toBe(400);
-    expect((await fora.json()).campos['itens.0.guarnicaoId']).toBe('Use só guarnições desta seção ou das unidades acima dela.');
+    expect((await fora.json()).campos['itens.0.modeloId']).toBe('Use só guarnições desta seção ou das unidades acima dela.');
   });
 
   it('a 1ª SB lança a cota num serviço do 2º GB, e a meta do dia aceita o modelo do 2º GB e recusa o do 3º GB', async () => {
@@ -361,7 +361,7 @@ describe('6.98.5: a ficha lida de uma unidade acima da dona, e o "Onde é usada"
     const escala = async (unidade: string, nome: string) => {
       const e = (await (await api.pedir('admin', 'POST', `/api/unidades/${unidade}/escalas`, { nome })).json()).id as string;
       expect((await api.pedir('admin', 'PUT', `/api/escalas/${e}/servicos`, { servicoIds: [plantao] })).status).toBe(200);
-      expect((await api.pedir('admin', 'PUT', `/api/escalas/${e}/vinculos/${mes}`, { itens: [{ guarnicaoId: guarnicao, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+      expect((await api.pedir('admin', 'PUT', `/api/escalas/${e}/vinculos/${mes}`, { itens: [{ modeloId: guarnicao, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
       return e;
     };
     daSb = await escala(api.ids.secao, 'Uso na 1ª SB');
@@ -416,9 +416,9 @@ describe('6.98.6: as listas conhecem a adaptação e a trava', () => {
   });
 
   it('as listas de guarnições e de escalas também trazem a adaptação', async () => {
-    const g = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.gb, nome: 'Viatura 986' });
-    const gc = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.secao, nome: 'Viatura 986', adapta_id: g, adaptacao_desde: `${atual}-01` });
-    await inserir(api.banco, 'guarnicao_versao', { guarnicao_id: gc, vigencia_desde: `${atual}-01`, ativa: true });
+    const g = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: api.ids.gb, nome: 'Viatura 986' });
+    const gc = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: api.ids.secao, nome: 'Viatura 986', adapta_id: g, adaptacao_desde: `${atual}-01` });
+    await inserir(api.banco, 'modelo_guarnicao_versao', { modelo_id: gc, vigencia_desde: `${atual}-01`, ativa: true });
     expect((await lista<LinhaGuarnicao>(api.ids.secao, 'guarnicoes')).find((x) => x.id === gc)!.adaptacao).toMatchObject({ origemId: g, de: '2º GB' });
     const e = await inserir(api.banco, 'escala', { unidade_id: api.ids.gb, nome: 'Rotina 986', titulo: 'X', militares_doc: 'todos', dias_doc: 'todos' });
     const ec = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Rotina 986', titulo: 'X', militares_doc: 'todos', dias_doc: 'todos', adapta_id: e, adaptacao_desde: `${atual}-01` });

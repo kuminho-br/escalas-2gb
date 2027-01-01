@@ -13,7 +13,7 @@ const ocupante = (posto: string, nome: string): OcupanteDaVaga => ({
   alocacaoId: `a-${nome}`, acumuloId: null, acumulaCom: [], militarId: `m-${nome}`, posto, nomeGuerra: nome, motorista: false, cnh: [], matricula: '', servico: { id: 's1', nome: 'Defensoria', cor: '#8C4A7A' }, letra: 'A',
 });
 const funcao = (nome: string, ...ocupantes: OcupanteDaVaga[]): FuncaoNoCard => ({ funcaoId: `f-${nome}`, funcao: nome, minimo: 1, maximo: 1, cnhExigida: null, ocupantes });
-const guarnicao = (nome: string, ...funcoes: FuncaoNoCard[]): CardDaGuarnicao => ({ guarnicaoId: `g-${nome}`, nome, viatura: null, prioridade: 1, completa: true, faltam: [], funcoes });
+const guarnicao = (nome: string, ...funcoes: FuncaoNoCard[]): CardDaGuarnicao => ({ modeloId: `g-${nome}`, nome, viatura: null, prioridade: 1, completa: true, faltam: [], funcoes });
 const faixa = (inicio: string, fim: string, guarnicoes: CardDaGuarnicao[], semPosto: OcupanteDaVaga[] = []): FaixaDoDia => ({
   inicio, fim, noturna: false, turnos: [{ turnoId: 't1', servicoId: 's1', servico: 'Defensoria', cor: '#8C4A7A', letra: 'A' }], guarnicoes, semPosto, removidos: [],
 });

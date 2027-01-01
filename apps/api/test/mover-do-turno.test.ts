@@ -27,14 +27,14 @@ async function criar(nome: string, cnh: string[] = []) {
 const noTurno = (nome: string, extra: Record<string, unknown> = {}) =>
   inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escalaId, servico_id: servicoPronto, turno_id: turnoPronto, data: dia, origem: 'pre_escala', ...extra });
 const candidatos = async (funcaoId = combatente): Promise<Candidatos> => {
-  const r = await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${atual}/candidatos?data=${dia}&inicio=08:00&fim=20:00&guarnicaoId=${abt}&funcaoId=${funcaoId}`);
+  const r = await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${atual}/candidatos?data=${dia}&inicio=08:00&fim=20:00&modeloId=${abt}&funcaoId=${funcaoId}`);
   expect(r.status).toBe(200);
   return r.json();
 };
 const escalarNaVaga = (nome: string, funcaoId = combatente) =>
-  api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[nome], data: dia, turnoId: turnoPronto, guarnicaoId: abt, funcaoId });
+  api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[nome], data: dia, turnoId: turnoPronto, modeloId: abt, funcaoId });
 const alocacoesDe = async (nome: string) =>
-  (await api.banco.query<{ id: string; guarnicao_id: string | null; funcao_id: string | null }>('select id, guarnicao_id, funcao_id from alocacao where militar_id = $1 and data = $2::date', [militar[nome], dia])).rows;
+  (await api.banco.query<{ id: string; modelo_id: string | null; funcao_id: string | null }>('select id, modelo_id, funcao_id from alocacao where militar_id = $1 and data = $2::date', [militar[nome], dia])).rows;
 
 beforeAll(async () => {
   api = await montarApi();
@@ -48,13 +48,13 @@ beforeAll(async () => {
     nome: 'ABT', vigencia: atual,
     versao: { viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: motorista, minimo: 1, maximo: 1, cnhExigida: 'D' }, { funcaoId: combatente, minimo: 1, maximo: 2, cnhExigida: null }] },
   })).json()) as { id: string }).id;
-  expect((await api.pedir('admin', 'PUT', `/api/escalas/${escalaId}/vinculos/${atual}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+  expect((await api.pedir('admin', 'PUT', `/api/escalas/${escalaId}/vinculos/${atual}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
   await criar('NOTURNO'); // a pré-escala o pôs no turno, sem guarnição
   await criar('COMVAGA'); // já está numa vaga
   await criar('LIVRE');
   await criar('MOTORISTA', ['D']);
   await noTurno('NOTURNO');
-  await noTurno('COMVAGA', { guarnicao_id: abt, funcao_id: combatente });
+  await noTurno('COMVAGA', { modelo_id: abt, funcao_id: combatente });
   await noTurno('MOTORISTA');
 });
 afterAll(async () => {
@@ -85,7 +85,7 @@ describe('mover do turno para a vaga (6.40)', () => {
     const r = await escalarNaVaga('NOTURNO');
     expect(r.status).toBe(201);
     const depois = await alocacoesDe('NOTURNO');
-    expect(depois).toEqual([{ id: antes, guarnicao_id: abt, funcao_id: combatente }]);
+    expect(depois).toEqual([{ id: antes, modelo_id: abt, funcao_id: combatente }]);
     const escala = (await r.json()) as EscalaDoMes;
     const dia20 = escala.dias.find((d) => d.data === dia)!;
     const ocupantes = dia20.faixas.flatMap((f) => f.guarnicoes.flatMap((g) => g.funcoes.flatMap((fn) => fn.ocupantes.map((o) => o.nomeGuerra))));
@@ -100,11 +100,11 @@ describe('mover do turno para a vaga (6.40)', () => {
 
   it('"Desfazer" (voltar ao turno): devolve a alocação ao turno sem guarnição; 409 se a vaga dele mudou desde então (Review Focus 5)', async () => {
     const a = (await alocacoesDe('NOTURNO'))[0]!;
-    const volta = await api.pedir('escalante', 'POST', `/api/alocacoes/${a.id}/voltar-ao-turno`, { guarnicaoId: abt, funcaoId: combatente });
+    const volta = await api.pedir('escalante', 'POST', `/api/alocacoes/${a.id}/voltar-ao-turno`, { modeloId: abt, funcaoId: combatente });
     expect(volta.status).toBe(200);
-    expect(await alocacoesDe('NOTURNO')).toEqual([{ id: a.id, guarnicao_id: null, funcao_id: null }]);
+    expect(await alocacoesDe('NOTURNO')).toEqual([{ id: a.id, modelo_id: null, funcao_id: null }]);
     // já está sem guarnição (ou foi para outra vaga): o pedido não encontra mais o que desfazer
-    const denovo = await api.pedir('escalante', 'POST', `/api/alocacoes/${a.id}/voltar-ao-turno`, { guarnicaoId: abt, funcaoId: combatente });
+    const denovo = await api.pedir('escalante', 'POST', `/api/alocacoes/${a.id}/voltar-ao-turno`, { modeloId: abt, funcaoId: combatente });
     expect(denovo.status).toBe(409);
     expect((await denovo.json()).erro).toBe('A escala mudou desde então. Não dá mais para desfazer.');
   });

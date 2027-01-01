@@ -27,7 +27,7 @@ async function criarMilitar(nome: string, antiguidade: number) {
 }
 const alocar = (nome: string, s: string, t: string, data: string, o: { origem?: string; escalaId?: string | null; guarnicao?: string | null; funcao?: string | null } = {}) =>
   inserir(api.banco, 'alocacao', {
-    militar_id: militar[nome], escala_id: o.escalaId === undefined ? escala : o.escalaId, unidade_id: api.ids.secao, servico_id: servico[s], turno_id: turno[t], data, origem: o.origem ?? 'manual', guarnicao_id: o.guarnicao ?? null, funcao_id: o.funcao ?? null,
+    militar_id: militar[nome], escala_id: o.escalaId === undefined ? escala : o.escalaId, unidade_id: api.ids.secao, servico_id: servico[s], turno_id: turno[t], data, origem: o.origem ?? 'manual', modelo_id: o.guarnicao ?? null, funcao_id: o.funcao ?? null,
   });
 const total = async (sql: string, params: unknown[] = []) => (await api.banco.query<{ n: number }>(`select count(*)::int as n from (${sql}) x`, params)).rows[0]!.n;
 const doMes = (extra = '') => `select a.id from alocacao a where a.unidade_id = '${api.ids.secao}' and a.data >= '${MES}-01'::date and a.data < '2027-02-01'::date ${extra}`;
@@ -51,7 +51,7 @@ beforeAll(async () => {
   for (const [chave, s, letra, inicio, fim] of [['A', 'pronto', 'A', '08:00', '20:00'], ['B', 'pronto', 'B', '20:00', '08:00'], ['exp', 'exp', 'A', '08:00', '16:00'], ['pjes', 'pjes', 'A', '08:00', '20:00'], ['diaria', 'diaria', 'A', '08:00', '16:00']] as const) {
     turno[chave] = await inserir(api.banco, 'turno', { servico_id: servico[s], letra, inicio, fim });
   }
-  guarnicao = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.secao, nome: 'ABT' });
+  guarnicao = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: api.ids.secao, nome: 'ABT' });
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.pronto, servico.pjes, servico.diaria] })).status).toBe(200);
   dosOficiais = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Oficiais', titulo: 'Oficiais', militares_doc: 'todos', dias_doc: 'todos', distribuicao: 'rodada_de_cotas' });
@@ -67,7 +67,7 @@ async function montarMes() {
   ids.p1 = await alocar('ALFA1', 'pronto', 'A', dia(1), { origem: 'pre_escala' });
   ids.p2 = await alocar('ALFA2', 'pronto', 'A', dia(1), { origem: 'pre_escala', guarnicao, funcao: funcaoId });
   ids.p3 = await alocar('ALFA3', 'pronto', 'B', dia(1), { origem: 'pre_escala' });
-  await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: ids.p2, guarnicao_id: guarnicao, funcao_id: funcaoId });
+  await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: ids.p2, modelo_id: guarnicao, funcao_id: funcaoId });
   ids.e1 = await alocar('ALFA1', 'exp', 'exp', dia(4), { origem: 'pre_escala', escalaId: null });
   ids.e2 = await alocar('ALFA2', 'exp', 'exp', dia(4), { origem: 'pre_escala', escalaId: null });
   // o que fica: o Pronto à mão (Escolher militar), o PJES, a diária e uma troca

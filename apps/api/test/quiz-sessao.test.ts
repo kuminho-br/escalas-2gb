@@ -44,7 +44,7 @@ beforeAll(async () => {
   const turno = await inserir(api.banco, 'turno', { servico_id: pronto, letra: 'A', inicio: '08:00', fim: '20:00' });
   const escala = await inserir(api.banco, 'escala', { unidade_id: sb, nome: 'Ordinário', titulo: 'E', militares_doc: 'todos', dias_doc: 'todos' });
   await inserir(api.banco, 'escala_servico', { escala_id: escala, servico_id: pronto, ordem: 1 }, 'escala_id');
-  const abt = await inserir(api.banco, 'guarnicao', { unidade_id: sb, nome: 'ABT' });
+  const abt = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: sb, nome: 'ABT' });
   const funcao = await inserir(api.banco, 'funcao', { unidade_id: sb, nome: 'Combatente' });
   const expediente = await inserir(api.banco, 'servico', { unidade_id: sb, nome: 'Expediente', tipo: 'ordinario', cor: '#8A94A1', sem_escala: true });
   const turnoExp = await inserir(api.banco, 'turno', { servico_id: expediente, letra: 'A', inicio: '08:00', fim: '16:00' });
@@ -54,7 +54,7 @@ beforeAll(async () => {
     const m = gente[nome]!.militarId;
     if (nome === 'FORA') continue;
     if (nome === 'CHARLIE') await inserir(api.banco, 'alocacao', { militar_id: m, escala_id: null, unidade_id: sb, servico_id: expediente, turno_id: turnoExp, data: HOJE, origem: 'manual' });
-    else await inserir(api.banco, 'alocacao', { militar_id: m, escala_id: escala, servico_id: pronto, turno_id: turno, data: HOJE, guarnicao_id: abt, funcao_id: funcao, origem: 'manual' });
+    else await inserir(api.banco, 'alocacao', { militar_id: m, escala_id: escala, servico_id: pronto, turno_id: turno, data: HOJE, modelo_id: abt, funcao_id: funcao, origem: 'manual' });
   }
   const ferias = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Férias'")).rows[0]!.id;
   await inserir(api.banco, 'afastamento', { militar_id: gente.FERIAS!.militarId, tipo_afastamento_id: ferias, inicio: HOJE, fim: HOJE });

@@ -6,8 +6,8 @@
 import type { BlocoDoEse, BlocosDoEse, FuncaoDoBlocoDoEse, ModoDoEse } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 
-type LinhaDoBloco = { id: string; guarnicao_id: string; modo: ModoDoEse; lancamento_id: string | null; unidade_id: string; sigla: string; nivel: number };
-type LinhaDaFuncao = { guarnicao_ese_id: string; funcao_id: string; acumuladas: string[]; ese_funcao_id: string; lancamento_da_funcao: string | null };
+type LinhaDoBloco = { id: string; modelo_id: string; modo: ModoDoEse; lancamento_id: string | null; unidade_id: string; sigla: string; nivel: number };
+type LinhaDaFuncao = { modelo_ese_id: string; funcao_id: string; acumuladas: string[]; ese_funcao_id: string; lancamento_da_funcao: string | null };
 
 const VAZIO = (): BlocoDoEse => ({ lancamentoId: null, lancamentoDe: null, funcoes: [] });
 const chaveDe = (funcaoId: string, acumuladas: string[]) => `${funcaoId}|${acumuladas.join(',')}`;
@@ -39,40 +39,40 @@ function resolver(blocos: LinhaDoBloco[], funcoesDoBloco: Map<string, LinhaDaFun
  * O que vale para a unidade nas guarnições pedidas. Toda guarnição pedida tem entrada no resultado (vazia quando ninguém marcou). Os blocos considerados são os da unidade e os das de cima.
  * Com `comCima`, o resultado traz também `cima`: o que valeria SEM os blocos da própria unidade (a tela mostra "vem do <sigla>" e só oferece "Seguir a de cima" onde há o que seguir).
  */
-export async function blocosDoEse(c: Consulta, unidadeId: string, guarnicaoIds: string[], opcoes: { comCima?: boolean } = {}): Promise<Map<string, BlocosDoEse>> {
+export async function blocosDoEse(c: Consulta, unidadeId: string, modeloIds: string[], opcoes: { comCima?: boolean } = {}): Promise<Map<string, BlocosDoEse>> {
   const vazio = (): BlocosDoEse => ({ normal: VAZIO(), acumulada: VAZIO(), ...(opcoes.comCima ? { cima: { normal: VAZIO(), acumulada: VAZIO() } } : {}) });
-  const resultado = new Map<string, BlocosDoEse>(guarnicaoIds.map((id) => [id, vazio()]));
-  if (!guarnicaoIds.length) return resultado;
+  const resultado = new Map<string, BlocosDoEse>(modeloIds.map((id) => [id, vazio()]));
+  if (!modeloIds.length) return resultado;
   const blocos = (
     await c.query<LinhaDoBloco>(
-      `select b.id, b.guarnicao_id, b.modo, b.lancamento_id, b.unidade_id, u.sigla, nlevel(u.caminho)::int as nivel
-         from guarnicao_ese b
+      `select b.id, b.modelo_id, b.modo, b.lancamento_id, b.unidade_id, u.sigla, nlevel(u.caminho)::int as nivel
+         from modelo_guarnicao_ese b
          join unidade u on u.id = b.unidade_id
          join unidade alvo on alvo.id = $1
-        where u.caminho @> alvo.caminho and b.guarnicao_id = any($2::uuid[])`,
-      [unidadeId, guarnicaoIds],
+        where u.caminho @> alvo.caminho and b.modelo_id = any($2::uuid[])`,
+      [unidadeId, modeloIds],
     )
   ).rows;
   if (!blocos.length) return resultado;
   const linhas = (
     await c.query<LinhaDaFuncao>(
-      `select f.guarnicao_ese_id, f.funcao_id, f.acumuladas, f.ese_funcao_id, i.pai_id as lancamento_da_funcao
-         from guarnicao_ese_funcao f join ese_item i on i.id = f.ese_funcao_id
-        where f.guarnicao_ese_id = any($1::uuid[])`,
+      `select f.modelo_ese_id, f.funcao_id, f.acumuladas, f.ese_funcao_id, i.pai_id as lancamento_da_funcao
+         from modelo_guarnicao_ese_funcao f join ese_item i on i.id = f.ese_funcao_id
+        where f.modelo_ese_id = any($1::uuid[])`,
       [blocos.map((b) => b.id)],
     )
   ).rows;
   const funcoesDoBloco = new Map<string, LinhaDaFuncao[]>();
-  for (const l of linhas) funcoesDoBloco.set(l.guarnicao_ese_id, [...(funcoesDoBloco.get(l.guarnicao_ese_id) ?? []), l]);
+  for (const l of linhas) funcoesDoBloco.set(l.modelo_ese_id, [...(funcoesDoBloco.get(l.modelo_ese_id) ?? []), l]);
 
   const porGuarnicaoEModo = new Map<string, LinhaDoBloco[]>();
   for (const b of blocos) {
-    const k = `${b.guarnicao_id}|${b.modo}`;
+    const k = `${b.modelo_id}|${b.modo}`;
     porGuarnicaoEModo.set(k, [...(porGuarnicaoEModo.get(k) ?? []), b]);
   }
   for (const [k, lista] of porGuarnicaoEModo) {
-    const [guarnicaoId, modo] = k.split('|') as [string, ModoDoEse];
-    const r = resultado.get(guarnicaoId)!;
+    const [modeloId, modo] = k.split('|') as [string, ModoDoEse];
+    const r = resultado.get(modeloId)!;
     r[modo] = resolver(lista, funcoesDoBloco, unidadeId);
     if (r.cima) r.cima[modo] = resolver(lista.filter((b) => b.unidade_id !== unidadeId), funcoesDoBloco, unidadeId);
   }

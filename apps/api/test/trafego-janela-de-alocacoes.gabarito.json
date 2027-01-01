@@ -52,7 +52,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#6",
+     "modeloId": "#6",
      "guarnicao": "ABT",
      "funcaoId": "#7",
      "funcao": "Motorista"
@@ -73,7 +73,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#6",
+     "modeloId": "#6",
      "guarnicao": "ABT",
      "funcaoId": "#8",
      "funcao": "Auxiliar"
@@ -94,7 +94,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#9",
+     "modeloId": "#9",
      "guarnicao": "ACO",
      "funcaoId": "#7",
      "funcao": "Motorista"
@@ -115,7 +115,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#9",
+     "modeloId": "#9",
      "guarnicao": "ACO",
      "funcaoId": "#8",
      "funcao": "Auxiliar"
@@ -136,7 +136,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": null,
+     "modeloId": null,
      "guarnicao": null,
      "funcaoId": null,
      "funcao": null
@@ -196,7 +196,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#6",
+     "modeloId": "#6",
      "guarnicao": "ABT",
      "funcaoId": "#7",
      "funcao": "Motorista"
@@ -217,7 +217,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#6",
+     "modeloId": "#6",
      "guarnicao": "ABT",
      "funcaoId": "#8",
      "funcao": "Auxiliar"
@@ -238,7 +238,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#9",
+     "modeloId": "#9",
      "guarnicao": "ACO",
      "funcaoId": "#7",
      "funcao": "Motorista"
@@ -259,7 +259,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#9",
+     "modeloId": "#9",
      "guarnicao": "ACO",
      "funcaoId": "#8",
      "funcao": "Auxiliar"
@@ -280,7 +280,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": null,
+     "modeloId": null,
      "guarnicao": null,
      "funcaoId": null,
      "funcao": null
@@ -324,7 +324,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#5",
+     "modeloId": "#5",
      "guarnicao": "ABT",
      "funcaoId": "#6",
      "funcao": "Motorista"
@@ -345,7 +345,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#5",
+     "modeloId": "#5",
      "guarnicao": "ABT",
      "funcaoId": "#7",
      "funcao": "Auxiliar"
@@ -366,7 +366,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#8",
+     "modeloId": "#8",
      "guarnicao": "ACO",
      "funcaoId": "#6",
      "funcao": "Motorista"
@@ -387,7 +387,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#8",
+     "modeloId": "#8",
      "guarnicao": "ACO",
      "funcaoId": "#7",
      "funcao": "Auxiliar"
@@ -408,7 +408,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": null,
+     "modeloId": null,
      "guarnicao": null,
      "funcaoId": null,
      "funcao": null
@@ -429,7 +429,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#5",
+     "modeloId": "#5",
      "guarnicao": "ABT",
      "funcaoId": "#6",
      "funcao": "Motorista"
@@ -450,7 +450,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#5",
+     "modeloId": "#5",
      "guarnicao": "ABT",
      "funcaoId": "#7",
      "funcao": "Auxiliar"
@@ -471,7 +471,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#8",
+     "modeloId": "#8",
      "guarnicao": "ACO",
      "funcaoId": "#6",
      "funcao": "Motorista"
@@ -492,7 +492,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#8",
+     "modeloId": "#8",
      "guarnicao": "ACO",
      "funcaoId": "#7",
      "funcao": "Auxiliar"
@@ -513,7 +513,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": null,
+     "modeloId": null,
      "guarnicao": null,
      "funcaoId": null,
      "funcao": null
@@ -555,7 +555,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#5",
+     "modeloId": "#5",
      "guarnicao": "ABT",
      "funcaoId": "#6",
      "funcao": "Motorista"
@@ -576,7 +576,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#5",
+     "modeloId": "#5",
      "guarnicao": "ABT",
      "funcaoId": "#7",
      "funcao": "Auxiliar"
@@ -597,7 +597,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#8",
+     "modeloId": "#8",
      "guarnicao": "ACO",
      "funcaoId": "#6",
      "funcao": "Motorista"
@@ -618,7 +618,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#8",
+     "modeloId": "#8",
      "guarnicao": "ACO",
      "funcaoId": "#7",
      "funcao": "Auxiliar"
@@ -639,7 +639,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": null,
+     "modeloId": null,
      "guarnicao": null,
      "funcaoId": null,
      "funcao": null
@@ -660,7 +660,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#5",
+     "modeloId": "#5",
      "guarnicao": "ABT",
      "funcaoId": "#6",
      "funcao": "Motorista"
@@ -681,7 +681,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#5",
+     "modeloId": "#5",
      "guarnicao": "ABT",
      "funcaoId": "#7",
      "funcao": "Auxiliar"
@@ -702,7 +702,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#8",
+     "modeloId": "#8",
      "guarnicao": "ACO",
      "funcaoId": "#6",
      "funcao": "Motorista"
@@ -723,7 +723,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": "#8",
+     "modeloId": "#8",
      "guarnicao": "ACO",
      "funcaoId": "#7",
      "funcao": "Auxiliar"
@@ -744,7 +744,7 @@
      ],
      "semVoluntariado": false,
      "ordinario": true,
-     "guarnicaoId": null,
+     "modeloId": null,
      "guarnicao": null,
      "funcaoId": null,
      "funcao": null
@@ -774,7 +774,7 @@
     "distribuicao": "",
     "unidadeId": "#3",
     "unidadeSigla": "2ª SB",
-    "guarnicaoId": null,
+    "modeloId": null,
     "turnoId": "#4",
     "servicoId": "#5",
     "cor": "#C0392B",
@@ -800,7 +800,7 @@
     "distribuicao": "pre_escala",
     "unidadeId": "#8",
     "unidadeSigla": "1ª SB",
-    "guarnicaoId": "#9",
+    "modeloId": "#9",
     "turnoId": "#10",
     "servicoId": "#11",
     "cor": "#2F8F5B",
@@ -826,7 +826,7 @@
     "distribuicao": "pre_escala",
     "unidadeId": "#8",
     "unidadeSigla": "1ª SB",
-    "guarnicaoId": "#9",
+    "modeloId": "#9",
     "turnoId": "#14",
     "servicoId": "#11",
     "cor": "#2F8F5B",
@@ -854,7 +854,7 @@
     "distribuicao": "",
     "unidadeId": "#3",
     "unidadeSigla": "2ª SB",
-    "guarnicaoId": null,
+    "modeloId": null,
     "turnoId": "#4",
     "servicoId": "#5",
     "cor": "#C0392B",
@@ -880,7 +880,7 @@
     "distribuicao": "pre_escala",
     "unidadeId": "#8",
     "unidadeSigla": "1ª SB",
-    "guarnicaoId": "#9",
+    "modeloId": "#9",
     "turnoId": "#10",
     "servicoId": "#11",
     "cor": "#2F8F5B",
@@ -906,7 +906,7 @@
     "distribuicao": "pre_escala",
     "unidadeId": "#8",
     "unidadeSigla": "1ª SB",
-    "guarnicaoId": "#9",
+    "modeloId": "#9",
     "turnoId": "#14",
     "servicoId": "#11",
     "cor": "#2F8F5B",

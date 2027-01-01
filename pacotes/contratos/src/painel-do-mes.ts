@@ -11,10 +11,10 @@ export type ServicoDoPainel = { id: string; nome: string; cor: string; expedient
 export type GuarnicaoDoPainel = { id: string; nome: string; ordem: number };
 /**
  * Uma função do modo "Funções" (6.252): pelo nome, como as guarnições (com as subordinadas, a de mesmo nome em unidades diferentes soma numa só). `id` nulo é "Sem função": a alocação que tem guarnição mas
- * não tem função, ou que não tem nenhuma das duas. `guarnicaoIds`: as guarnições (as do `guarnicoes`) em que a função existe, pela composição em vigor no mês ou por ter hora lançada nelas; é o que o seletor de
+ * não tem função, ou que não tem nenhuma das duas. `modeloIds`: as guarnições (as do `guarnicoes`) em que a função existe, pela composição em vigor no mês ou por ter hora lançada nelas; é o que o seletor de
  * guarnição usa para mostrar só as funções dela. "Sem função" vem com a lista vazia: vale em qualquer guarnição.
  */
-export type FuncaoDoPainel = { id: string | null; nome: string; ordem: number; guarnicaoIds: string[] };
+export type FuncaoDoPainel = { id: string | null; nome: string; ordem: number; modeloIds: string[] };
 /** `horasPorCota` é a duração de um turno do serviço (a média, se há turnos de durações diferentes): serve para o ritmo em horas. */
 export type CotaDoPainel = { id: string; servicoId: string; nome: string; quantidade: number; prioridade: number; horasPorCota: number; metas: { data: string; minimo: number }[] };
 
@@ -27,7 +27,7 @@ export type DiaDoPainel = {
   /** `id` nulo é "Sem função": no turno, sem vaga. O Expediente e os que não usam guarnição ficam de fora. */
   porGuarnicao: (ParteDoDia & { id: string | null })[];
   /** 6.252: as horas por função dentro de cada guarnição (o modo Funções soma as guarnições, ou conta só a escolhida). O Expediente e os que não usam guarnição ficam de fora, como em `porGuarnicao` */
-  porFuncao: (ParteDoDia & { guarnicaoId: string | null; funcaoId: string | null })[];
+  porFuncao: (ParteDoDia & { modeloId: string | null; funcaoId: string | null })[];
   /** uma vaga preenchida consome uma cota (RN-33) */
   porCota: { id: string; horas: number; vagas: number }[];
 };

@@ -161,8 +161,8 @@ describe('serviços e escalas', () => {
       'GUARNIÇÕES POR ESCALA': [CAB_V, ...vinculos],
     });
   beforeAll(async () => {
-    await api.banco.query("insert into guarnicao (unidade_id, nome) select $1, 'Guarnicao Escala ' || g from generate_series(0, $2::int - 1) g", [api.ids.secao, N]);
-    await api.banco.query("insert into guarnicao_versao (guarnicao_id, vigencia_desde, ativa) select id, date '2026-11-01', true from guarnicao where unidade_id = $1 and nome like 'Guarnicao Escala %'", [api.ids.secao]);
+    await api.banco.query("insert into modelo_guarnicao (unidade_id, nome) select $1, 'Guarnicao Escala ' || g from generate_series(0, $2::int - 1) g", [api.ids.secao, N]);
+    await api.banco.query("insert into modelo_guarnicao_versao (modelo_id, vigencia_desde, ativa) select id, date '2026-11-01', true from modelo_guarnicao where unidade_id = $1 and nome like 'Guarnicao Escala %'", [api.ids.secao]);
   });
 
   it('prévia de 100 serviços, 100 escalas e 100 vínculos: no máximo 30 consultas', async () => {

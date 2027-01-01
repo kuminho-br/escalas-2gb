@@ -20,12 +20,12 @@ function diaDoMes(n: number): PainelDoMes['dias'][number] {
   const porFuncao =
     n === 12
       ? [
-          { guarnicaoId: 'g-abt', funcaoId: 'f-motorista', ...parte(36, [3, 4, 5]) }, { guarnicaoId: 'g-abt', funcaoId: 'f-chefe', ...parte(36, [6, 7, 10]) },
-          { guarnicaoId: 'g-aco', funcaoId: 'f-motorista', ...aco }, { guarnicaoId: null, funcaoId: null, ...semFuncao },
+          { modeloId: 'g-abt', funcaoId: 'f-motorista', ...parte(36, [3, 4, 5]) }, { modeloId: 'g-abt', funcaoId: 'f-chefe', ...parte(36, [6, 7, 10]) },
+          { modeloId: 'g-aco', funcaoId: 'f-motorista', ...aco }, { modeloId: null, funcaoId: null, ...semFuncao },
         ]
       : [
-          { guarnicaoId: 'g-abt', funcaoId: 'f-motorista', ...parte(24, [1, 2]) }, { guarnicaoId: 'g-abt', funcaoId: 'f-chefe', ...parte(24, [3, 4]) },
-          { guarnicaoId: 'g-aco', funcaoId: 'f-motorista', ...aco }, { guarnicaoId: null, funcaoId: null, ...semFuncao },
+          { modeloId: 'g-abt', funcaoId: 'f-motorista', ...parte(24, [1, 2]) }, { modeloId: 'g-abt', funcaoId: 'f-chefe', ...parte(24, [3, 4]) },
+          { modeloId: 'g-aco', funcaoId: 'f-motorista', ...aco }, { modeloId: null, funcaoId: null, ...semFuncao },
         ];
   return {
     data: dia(n),
@@ -56,9 +56,9 @@ export const PAINEL: PainelDoMes = {
   ],
   guarnicoes: [{ id: 'g-aco', nome: 'ACO', ordem: 0 }, { id: 'g-abt', nome: 'ABT', ordem: 1 }],
   funcoes: [
-    { id: 'f-chefe', nome: 'Chefe', ordem: 0, guarnicaoIds: ['g-abt'] },
-    { id: 'f-motorista', nome: 'Motorista', ordem: 1, guarnicaoIds: ['g-abt', 'g-aco'] },
-    { id: null, nome: 'Sem função', ordem: 2, guarnicaoIds: [] },
+    { id: 'f-chefe', nome: 'Chefe', ordem: 0, modeloIds: ['g-abt'] },
+    { id: 'f-motorista', nome: 'Motorista', ordem: 1, modeloIds: ['g-abt', 'g-aco'] },
+    { id: null, nome: 'Sem função', ordem: 2, modeloIds: [] },
   ],
   cotas: [
     { id: 'c-bioma', servicoId: 's-bioma', nome: 'Bioma', quantidade: 12, prioridade: 1, horasPorCota: 8, metas: [] },
@@ -68,7 +68,7 @@ export const PAINEL: PainelDoMes = {
 };
 
 export const VAZIO: PainelDoMes = {
-  ...PAINEL, servicos: [], guarnicoes: [], cotas: [], feriados: [], funcoes: [{ id: null, nome: 'Sem função', ordem: 0, guarnicaoIds: [] }],
+  ...PAINEL, servicos: [], guarnicoes: [], cotas: [], feriados: [], funcoes: [{ id: null, nome: 'Sem função', ordem: 0, modeloIds: [] }],
   dias: PAINEL.dias.map((d) => ({ data: d.data, porServico: [], porGuarnicao: [], porFuncao: [], porCota: [] })),
 };
 

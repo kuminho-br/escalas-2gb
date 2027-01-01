@@ -29,7 +29,7 @@ const msgComHistorico = (itens: string[]) => `Esta unidade tem histórico (${ite
 /** O que está ligado a cada unidade, em palavras: o texto no singular e no plural, por tabela do banco que aponta para `unidade`. */
 export const ROTULOS: Record<string, [string, string]> = {
   rastreio: ['militar que já foi lotado', 'militares que já foram lotados'],
-  guarnicao_ese: ['bloco do ESE de uma guarnição', 'blocos do ESE de guarnições'],
+  modelo_guarnicao_ese: ['bloco do ESE de uma guarnição', 'blocos do ESE de guarnições'],
   ocorrencia: ['ocorrência', 'ocorrências'],
   ocorrencia_area_de_atendimento: ['município atendido', 'municípios atendidos'],
   despachante_habilitado: ['despachante habilitado', 'despachantes habilitados'],
@@ -39,7 +39,7 @@ export const ROTULOS: Record<string, [string, string]> = {
   feriado: ['feriado', 'feriados'],
   funcao: ['função', 'funções'],
   servico: ['serviço', 'serviços'],
-  guarnicao: ['guarnição', 'guarnições'],
+  modelo_guarnicao: ['guarnição', 'guarnições'],
   escala: ['escala', 'escalas'],
   cota: ['cota', 'cotas'],
   equipe: ['equipe', 'equipes'],
@@ -201,7 +201,7 @@ async function herancaDe(c: Consulta, filtro: string, params: unknown[]): Promis
             (select count(*)::int from feriado x where x.unidade_id = a.id) as feriados,
             (select count(*)::int from funcao x where x.unidade_id = a.id) as funcoes,
             (select count(*)::int from servico x where x.unidade_id = a.id) as servicos,
-            (select count(*)::int from guarnicao x where x.unidade_id = a.id) as guarnicoes,
+            (select count(*)::int from modelo_guarnicao x where x.unidade_id = a.id) as guarnicoes,
             (select count(*)::int from escala x where x.unidade_id = a.id) as escalas
        from unidade a where ${filtro}`,
     params,

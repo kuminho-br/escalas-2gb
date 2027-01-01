@@ -15,10 +15,10 @@ import { abrir, chamadasA, EU_EXEMPLO, responderConfirmacao, simularApi } from '
 const FAIXA = { escalaId: 'e1', data: '2026-12-03', inicio: '07:00', fim: '19:00' };
 const MOVER = 'POST /api/alocacoes/movimentos';
 const ONDE = 'GET /api/teste/onde';
-const L_CHEFE: LugarNoTurno = { guarnicaoId: 'g-abt', funcaoId: 'f-chefe', lugar: 'Chefe da ABT', funcao: 'Chefe', guarnicao: 'ABT', cnhExigida: null };
-const L_MOTORISTA: LugarNoTurno = { guarnicaoId: 'g-abt', funcaoId: 'f-mot', lugar: 'Motorista da ABT', funcao: 'Motorista', guarnicao: 'ABT', cnhExigida: 'C' };
-const L_APH: LugarNoTurno = { guarnicaoId: 'g-aph', funcaoId: 'f-mot', lugar: 'Motorista da APH', funcao: 'Motorista', guarnicao: 'APH', cnhExigida: 'B' };
-const L_NOITE: LugarNoTurno = { guarnicaoId: 'g-abt', funcaoId: 'f-aux', lugar: 'Auxiliar da ABT', funcao: 'Auxiliar', guarnicao: 'ABT', cnhExigida: null };
+const L_CHEFE: LugarNoTurno = { modeloId: 'g-abt', funcaoId: 'f-chefe', lugar: 'Chefe da ABT', funcao: 'Chefe', guarnicao: 'ABT', cnhExigida: null };
+const L_MOTORISTA: LugarNoTurno = { modeloId: 'g-abt', funcaoId: 'f-mot', lugar: 'Motorista da ABT', funcao: 'Motorista', guarnicao: 'ABT', cnhExigida: 'C' };
+const L_APH: LugarNoTurno = { modeloId: 'g-aph', funcaoId: 'f-mot', lugar: 'Motorista da APH', funcao: 'Motorista', guarnicao: 'APH', cnhExigida: 'B' };
+const L_NOITE: LugarNoTurno = { modeloId: 'g-abt', funcaoId: 'f-aux', lugar: 'Auxiliar da ABT', funcao: 'Auxiliar', guarnicao: 'ABT', cnhExigida: null };
 const pegavel = (alocacaoId: string, nome: string, extra: Partial<Pegavel> = {}): Pegavel => ({ alocacaoId, nome, ...FAIXA, motorista: true, cnh: ['C'], de: null, ...extra });
 const MACEDO = pegavel('a-macedo', 'SD MACEDO');
 const LIMA = pegavel('a-lima', 'CB LIMA', { cnh: ['B'], de: L_APH });
@@ -327,7 +327,7 @@ describe('na Escala do mês', () => {
     servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A', matricula: '100001-1', ...extra,
   });
   const card = (comb: OcupanteDaVaga[]): CardDaGuarnicao => ({
-    guarnicaoId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', prioridade: 1, completa: false, faltam: [],
+    modeloId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', prioridade: 1, completa: false, faltam: [],
     funcoes: [{ funcaoId: 'f-comb', funcao: 'Combatente', minimo: 1, maximo: 2, cnhExigida: null, ocupantes: comb }],
   });
   const faixa = (c: CardDaGuarnicao, semPosto: OcupanteDaVaga[]): FaixaDoDia => ({
@@ -374,7 +374,7 @@ describe('no Efetivo por dia', () => {
   const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B' };
   const livre = (inicio: number, fim: number, faixa: [string, string]): TrechoNoEfetivo => ({ inicio, fim, ocupante: null, opcoes: [{ escalaId: 'e1', escala: 'Ordinário', inicio: faixa[0], fim: faixa[1] }] });
   const ABT: GuarnicaoNoEfetivo = {
-    guarnicaoId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', ordem: 1, ativada: true, horarios: [{ inicio: '08:00', fim: '20:00' }], faltas: [], alocados: 0,
+    modeloId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', ordem: 1, ativada: true, horarios: [{ inicio: '08:00', fim: '20:00' }], faltas: [], alocados: 0,
     funcoes: [{ funcaoId: 'f-chefe', funcao: 'Chefe', minimo: 1, cnhExigida: null, linhas: [[livre(480, 1200, ['08:00', '20:00'])]] }],
   };
   const SOLTO: SemFuncaoNoEfetivo['militares'][number] = { alocacaoId: 'a-SOLTO', militarId: 'm-SOLTO', posto: 'SD', nomeGuerra: 'SOLTO', servico: PRONTO, motorista: true, cnh: ['D'] };

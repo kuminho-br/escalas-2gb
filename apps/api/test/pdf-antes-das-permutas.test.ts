@@ -33,7 +33,7 @@ async function novaEscala(nome: string, estado: 'previa' | 'publicada' = 'public
   const escala = await inserir(api.banco, 'escala', { unidade_id: base.secao, nome, titulo: nome, militares_doc: 'todos', dias_doc: 'todos', resumo_por_militar: true, servico_no_pdf: true });
   await inserir(api.banco, 'escala_servico', { escala_id: escala, servico_id: base.servico, ordem: 1 }, 'escala_id');
   const versao = await inserir(api.banco, 'escala_vinculo_versao', { escala_id: escala, vigencia_desde: `${mes}-01` });
-  await inserir(api.banco, 'escala_guarnicao', { versao_id: versao, guarnicao_id: abt, inicio: '08:00', fim: '16:00' });
+  await inserir(api.banco, 'escala_modelo_guarnicao', { versao_id: versao, modelo_id: abt, inicio: '08:00', fim: '16:00' });
   await inserir(api.banco, 'escala_estado', { escala_id: escala, unidade_id: base.secao, mes: `${mes}-01`, estado, mudou_por: usuario });
   return escala;
 }
@@ -108,7 +108,7 @@ describe('o PDF da escala do mês com a alocação de antes das permutas (6.321)
   it('a vaga que ficou vazia e o gestor ocupou mostra os dois: o original e o que o gestor pôs', async () => {
     const { escala } = await permutar('PDF vaga ocupada', { funcaoDoPrimeiro: base.motorista, bravoSemFuncao: true });
     const charlie = await militarDeTeste(api, base, 'CHARLIE');
-    await inserir(api.banco, 'alocacao', { militar_id: charlie.id, escala_id: escala, unidade_id: base.secao, servico_id: base.servico, turno_id: base.turno, data: diaDoMes(base, 3), guarnicao_id: abt, funcao_id: base.motorista, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: charlie.id, escala_id: escala, unidade_id: base.secao, servico_id: base.servico, turno_id: base.turno, data: diaDoMes(base, 3), modelo_id: abt, funcao_id: base.motorista, origem: 'manual' });
     const { doc } = await gerar(escala);
     expect(doDia(doc, 3).filter((l) => l.funcao === 'Motorista').map((l) => l.nome).sort()).toEqual(['ALFA', 'CHARLIE']);
     expect(doDia(doc, 3).some((l) => l.nome === 'BRAVO')).toBe(false);

@@ -54,7 +54,7 @@ export async function sairamPorAfastamento(c: Consulta, unidadeId: string, data:
     `select distinct on (m.id) m.id as militar_id, po.sigla as posto, m.nome_guerra, po.ordem, m.antiguidade, g.nome as guarnicao, fu.nome as funcao,
             (select t2.nome from afastamento f join tipo_afastamento t2 on t2.id = f.tipo_afastamento_id where f.militar_id = m.id and f.inicio <= $2::date and f.fim >= $2::date order by f.inicio, f.id limit 1) as afastamento
        from alocacao a join turno t on t.id = a.turno_id join militar m on m.id = a.militar_id join posto_grad po on po.id = m.posto_grad_id
-       left join guarnicao g on g.id = a.guarnicao_id left join funcao fu on fu.id = a.funcao_id
+       left join modelo_guarnicao g on g.id = a.modelo_id left join funcao fu on fu.id = a.funcao_id
       where a.unidade_id = $1 and ${COBRE} and not (${SEM_AFASTADO})
       order by m.id, t.inicio, g.nome`,
     [unidadeId, data, horario],
@@ -83,7 +83,7 @@ export async function diaDoHorario(c: Consulta, unidadeId: string, data: string,
 /** A guarnição do militar no horário (a da alocação dele que cobre o horário na unidade), ou null: é a equipe dele no quiz da instrução (6.118). */
 export async function guarnicaoNoHorario(c: Consulta, unidadeId: string, militarId: string, data: string, horario: string): Promise<string | null> {
   const { rows } = await c.query<{ nome: string }>(
-    `select g.nome from alocacao a join turno t on t.id = a.turno_id join guarnicao g on g.id = a.guarnicao_id
+    `select g.nome from alocacao a join turno t on t.id = a.turno_id join modelo_guarnicao g on g.id = a.modelo_id
       where a.unidade_id = $1 and a.militar_id = $4 and ${COBRE} order by t.inicio, g.nome limit 1`,
     [unidadeId, data, horario, militarId],
   );

@@ -43,8 +43,8 @@ async function mexendoNaEscala<T>(queryClient: QueryClient, pedido: Promise<T>):
 }
 
 /** Desativa a guarnição no dia: sai da meta do dia e desescala quem está nela. Devolve o que tirou, para o "Desfazer". */
-export const desativar = (queryClient: QueryClient, unidadeId: string, data: string, guarnicaoId: string) =>
-  mexendoNaEscala(queryClient, pedir<ResultadoDaDesativacao>('POST', `/api/unidades/${unidadeId}/meta-do-dia/${data}/desativar`, { guarnicaoId }));
+export const desativar = (queryClient: QueryClient, unidadeId: string, data: string, modeloId: string) =>
+  mexendoNaEscala(queryClient, pedir<ResultadoDaDesativacao>('POST', `/api/unidades/${unidadeId}/meta-do-dia/${data}/desativar`, { modeloId }));
 
 /** Desfaz a desativação com o que ela devolveu: as alocações, os acúmulos e a meta voltam. */
 export const desfazerDesativacao = (queryClient: QueryClient, unidadeId: string, data: string, d: DesfazerDesativacao) =>

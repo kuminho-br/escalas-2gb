@@ -7,8 +7,8 @@ import { AdicionarServico } from '@/componentes/grade/AdicionarServico';
 // 6.82.1: no "Adicionar serviço neste dia", a vaga escolhida fica guardada pela guarnição e pela função, e não pela posição na lista: quando a lista muda entre a escolha e o "Escalar" (outra pessoa
 // ocupa uma vaga, a tela relê), o botão continua mandando para a vaga escolhida. Guarnições e funções fictícias.
 const servico = (turnoId: string, nome: string) => ({ servicoId: `s-${turnoId}`, turnoId, nome, letra: 'A' as const, semVoluntariado: false });
-const vaga = (guarnicaoId: string | null, guarnicao: string | null, funcaoId: string | null, funcao: string | null, servicos = [servico('t-pronto', 'Pronto')]): OpcaoDeServico => ({
-  escalaId: 'e-ord', escala: 'Ordinário', inicio: '08:00', fim: '20:00', guarnicaoId, guarnicao, funcaoId, funcao, servicos, semVoluntariado: false, ordinario: true,
+const vaga = (modeloId: string | null, guarnicao: string | null, funcaoId: string | null, funcao: string | null, servicos = [servico('t-pronto', 'Pronto')]): OpcaoDeServico => ({
+  escalaId: 'e-ord', escala: 'Ordinário', inicio: '08:00', fim: '20:00', modeloId, guarnicao, funcaoId, funcao, servicos, semVoluntariado: false, ordinario: true,
 });
 const MOTORISTA = vaga('g-abt', 'ABT', 'f-mot', 'Motorista');
 const CHEFE = vaga('g-abt', 'ABT', 'f-chefe', 'Chefe', [servico('t-pronto', 'Pronto'), servico('t-saldo', 'Saldo')]);
@@ -23,7 +23,7 @@ const escalar = () => userEvent.click(screen.getByRole('button', { name: /^Escal
 const turno = (nome = 'Pronto') => screen.getByLabelText(`Turno de ${nome}`);
 const funcao = (nome = 'Pronto') => screen.getByLabelText(`Função de ${nome}`);
 /** O item que o "Escalar" manda para a opção: a escala, o turno e a vaga dela. */
-const item = (o: OpcaoDeServico, turnoId: string) => ({ escalaId: o.escalaId, turnoId, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId });
+const item = (o: OpcaoDeServico, turnoId: string) => ({ escalaId: o.escalaId, turnoId, modeloId: o.modeloId, funcaoId: o.funcaoId });
 
 describe('o "Adicionar serviço" guarda a vaga pela guarnição e pela função (6.82.1)', () => {
   it('abre em "Sem função", e a vaga escolhida entra no "Escalar"', async () => {

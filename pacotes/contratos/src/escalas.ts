@@ -52,11 +52,11 @@ export const ServicosDaEscala = z
 export type ServicosDaEscala = z.infer<typeof ServicosDaEscala>;
 
 export const VinculosDaEscala = z
-  .object({ itens: z.array(z.object({ guarnicaoId: Id, inicio: Hora, fim: Hora })) })
+  .object({ itens: z.array(z.object({ modeloId: Id, inicio: Hora, fim: Hora })) })
   .superRefine((v, ctx) => {
     const vistos = new Set<string>();
     v.itens.forEach((it, i) => {
-      const k = `${it.guarnicaoId}|${it.inicio}|${it.fim}`;
+      const k = `${it.modeloId}|${it.inicio}|${it.fim}`;
       if (vistos.has(k)) ctx.addIssue({ code: 'custom', path: ['itens', i, 'inicio'], message: 'Esta guarnição já está nesta faixa.' });
       vistos.add(k);
     });
@@ -70,7 +70,7 @@ export type LinhaEscala = { id: string; nome: string; ativa: boolean; servicos: 
 /** 6.322: o desligamento de uma escala herdada na unidade: o mês de começo ('aaaa-mm'), a sigla de quem desligou, quando foi uma unidade de cima, e o mês em que ela volta a valer, quando o religar já foi marcado para depois (nulo ou ausente: sem data para voltar). */
 export type DesligamentoDaEscala = { desde: string; por: string | null; ate?: string | null };
 
-export type VinculoSalvo = { guarnicaoId: string; guarnicao: string; ativaNoMes: boolean; inicio: string; fim: string };
+export type VinculoSalvo = { modeloId: string; guarnicao: string; ativaNoMes: boolean; inicio: string; fim: string };
 
 export type Escala = NaFicha & {
   /** 6.98.5: a sigla da unidade dona quando o cadastro desce para quem o lê (só leitura); nulo ou ausente no da própria unidade */

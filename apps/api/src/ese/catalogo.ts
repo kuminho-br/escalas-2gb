@@ -20,8 +20,8 @@ export const itemDoEse = async (c: Consulta, id: string): Promise<ItemDoEse | un
 export async function itemEstaEmUso(c: Consulta, id: string): Promise<boolean> {
   const { rows } = await c.query<{ em_uso: boolean }>(
     `select (exists (select 1 from unidade where ese_ome_id = $1 or ese_ponto_base_id = $1)
-          or exists (select 1 from guarnicao_ese where lancamento_id = $1)
-          or exists (select 1 from guarnicao_ese_funcao where ese_funcao_id = $1)
+          or exists (select 1 from modelo_guarnicao_ese where lancamento_id = $1)
+          or exists (select 1 from modelo_guarnicao_ese_funcao where ese_funcao_id = $1)
           or exists (select 1 from servico where ese_categoria_id = $1)
           or exists (select 1 from turno where ese_turno_id = $1)) as em_uso`,
     [id],

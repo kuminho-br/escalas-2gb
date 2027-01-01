@@ -29,7 +29,7 @@ const secao = () => `/api/unidades/${api.ids.secao}`;
 const FAIXA = { PRONTO_A: '08:00-20:00', PRONTO_B_E_JES_B: '20:00-08:00', SO_JES: '09:00-17:00' } as const;
 async function candidatosDe(data: string, faixa: string, funcaoId = combatente): Promise<Candidatos> {
   const [inicio, fim] = faixa.split('-');
-  const r = await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${MES}/candidatos?data=${data}&inicio=${inicio}&fim=${fim}&guarnicaoId=${abt}&funcaoId=${funcaoId}`);
+  const r = await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${MES}/candidatos?data=${data}&inicio=${inicio}&fim=${fim}&modeloId=${abt}&funcaoId=${funcaoId}`);
   expect(r.status).toBe(200);
   return r.json();
 }
@@ -47,7 +47,7 @@ async function criarMilitar(nome: string, equipeNome: string, extra: { jes?: boo
   });
 }
 const alocar = (nome: string, servico: string, letra: string, data: string, guarnicao: string | null = null, funcao: string | null = null) =>
-  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escalaId, servico_id: servico, turno_id: turno[`${letra}`], data, origem: 'manual', guarnicao_id: guarnicao, funcao_id: funcao });
+  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escalaId, servico_id: servico, turno_id: turno[`${letra}`], data, origem: 'manual', modelo_id: guarnicao, funcao_id: funcao });
 const faixaMarcada = (nome: string, data: string, inicio: number, fim: number) => inserir(api.banco, 'disponibilidade', { militar_id: militar[nome], data, inicio_min: inicio, fim_min: fim, origem: 'manual' });
 const servico: Record<string, string> = {};
 const limparAlocacoes = (...nomesDosMilitares: string[]) => api.banco.query('delete from alocacao where militar_id = any($1)', [nomesDosMilitares.map((n) => militar[n])]);
@@ -78,7 +78,7 @@ beforeAll(async () => {
   ).id;
   escalaId = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: [servico.Pronto, servico.JES, servico.Saldo] })).status).toBe(200);
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${MES}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }] })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${MES}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }, { modeloId: abt, inicio: '20:00', fim: '08:00' }] })).status).toBe(200);
 
   await criarMilitar('ALFA1', 'Alfa', { jes: true });
   await criarMilitar('ALFA2', 'Alfa');
@@ -232,7 +232,7 @@ describe('o Pronto só no dia da equipe', () => {
   });
 
   it('o motivo no avaliarFaixa: a opção equipeDoDia liga a regra, e sem ela nada muda', async () => {
-    const v = { escalaId, unidadeId: api.ids.secao, data: dia(1), inicio: '08:00', fim: '20:00', guarnicaoId: abt, funcaoId: combatente };
+    const v = { escalaId, unidadeId: api.ids.secao, data: dia(1), inicio: '08:00', fim: '20:00', modeloId: abt, funcaoId: combatente };
     const semRegra = (await avaliarFaixa(api.banco, v, militar.BRAVO1)).avaliados[0]!;
     expect(semRegra.porTurno[0]!.motivo).toBeNull();
     expect(semRegra.foraDoDiaDaEquipe).toBe(false);
@@ -299,7 +299,7 @@ describe('o que não muda: a regra vale só nas listas', () => {
   afterAll(async () => {
     await api.banco.exec('delete from permuta_item; delete from permuta; delete from alocacao');
   });
-  const vagaDoDia = (nome: string, data: string) => ({ militarId: militar[nome], data, turnoId: turno['Pronto A'], guarnicaoId: abt, funcaoId: combatente });
+  const vagaDoDia = (nome: string, data: string) => ({ militarId: militar[nome], data, turnoId: turno['Pronto A'], modeloId: abt, funcaoId: combatente });
 
   it('a gravação não confere a equipe do dia: o escalante põe a Bravo no Pronto A do dia 1', async () => {
     const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, vagaDoDia('BRAVO1', dia(1)));
@@ -426,7 +426,7 @@ describe('a opção "Pronto só no dia da equipe" (6.293)', () => {
 
   it('o avaliarFaixa com a opção equipeDoDia não aponta o motivo quando a regra está desligada', async () => {
     await gravar(api.ids.secao, false);
-    const v = { escalaId, unidadeId: api.ids.secao, data: dia(1), inicio: '08:00', fim: '20:00', guarnicaoId: abt, funcaoId: combatente };
+    const v = { escalaId, unidadeId: api.ids.secao, data: dia(1), inicio: '08:00', fim: '20:00', modeloId: abt, funcaoId: combatente };
     const r = (await avaliarFaixa(api.banco, v, militar.BRAVO1, { equipeDoDia: novosCiclosLidos() })).avaliados[0]!;
     expect(r.porTurno[0]!.motivo).toBeNull();
     expect(r.foraDoDiaDaEquipe).toBe(false);
@@ -443,7 +443,7 @@ describe('a opção "Pronto só no dia da equipe" (6.293)', () => {
 
   it('a gravação não muda: com a regra desligada, o escalante põe a Bravo no Pronto A do dia 1 como com ela ligada', async () => {
     await gravar(api.ids.secao, false);
-    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.BRAVO2, data: dia(1), turnoId: turno['Pronto A'], guarnicaoId: abt, funcaoId: combatente });
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.BRAVO2, data: dia(1), turnoId: turno['Pronto A'], modeloId: abt, funcaoId: combatente });
     expect(r.status).toBe(201);
     await limparAlocacoes('BRAVO2');
   });

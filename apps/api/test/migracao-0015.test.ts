@@ -18,19 +18,19 @@ beforeAll(async () => {
   const turnoA = await inserir(banco, 'turno', { servico_id: pronto, letra: 'A', inicio: '08:00', fim: '20:00' });
   const escala = await inserir(banco, 'escala', { unidade_id: unidade, nome: 'Ordinário', titulo: 'Escala', militares_doc: 'todos', dias_doc: 'todos' });
   await inserir(banco, 'escala_servico', { escala_id: escala, servico_id: pronto, ordem: 1 }, 'escala_id');
-  guarnicao = await inserir(banco, 'guarnicao', { unidade_id: unidade, nome: 'ABT' });
+  guarnicao = await inserir(banco, 'modelo_guarnicao', { unidade_id: unidade, nome: 'ABT' });
   chefe = await inserir(banco, 'funcao', { unidade_id: unidade, nome: 'Chefe' });
   motorista = await inserir(banco, 'funcao', { unidade_id: unidade, nome: 'Motorista' });
   const militar = await inserir(banco, 'militar', { matricula: '100991-1', posto_grad_id: posto, nome_guerra: 'ACUMULA' });
   alocacao = await inserir(banco, 'alocacao', {
-    militar_id: militar, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: '2026-12-05', guarnicao_id: guarnicao, funcao_id: chefe, origem: 'manual',
+    militar_id: militar, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: '2026-12-05', modelo_id: guarnicao, funcao_id: chefe, origem: 'manual',
   });
 });
 afterAll(async () => {
   await banco.fechar();
 });
 
-const acumulo = (funcao = motorista) => inserir(banco, 'alocacao_acumulo', { alocacao_id: alocacao, guarnicao_id: guarnicao, funcao_id: funcao });
+const acumulo = (funcao = motorista) => inserir(banco, 'alocacao_acumulo', { alocacao_id: alocacao, modelo_id: guarnicao, funcao_id: funcao });
 const quantos = async () => Number((await banco.query<{ n: string }>('select count(*)::text as n from alocacao_acumulo where alocacao_id = $1', [alocacao])).rows[0]!.n);
 
 describe('migração 0015: acúmulo de funções', () => {

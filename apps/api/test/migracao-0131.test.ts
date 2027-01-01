@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Banco } from '../src/banco/banco.ts';
-import { PASTA_MIGRACOES } from '../src/banco/migrar.ts';
-import { bancoComEspelho } from './apoio-api.ts';
-import { bancoDeTeste, inserir } from './banco-teste.ts';
+import { bancoPglite } from '../src/banco/pglite.ts';
+import { migrar, PASTA_MIGRACOES } from '../src/banco/migrar.ts';
+import { bancoDeTesteAte, inserir } from './banco-teste.ts';
 
 // 6.268.1, Task 1: o bloco "No ESE" por unidade (`guarnicao_ese` e `guarnicao_ese_funcao`): a cópia das marcas de hoje, os gatilhos, o check e a prova de que o código de antes segue
 // funcionando com a migração aplicada (ela é aplicada ANTES do deploy). Árvore da carga base: CBMPE > 2º GB > 1ª SB. Dados fictícios.
@@ -29,7 +30,7 @@ let chefeInc: string;
 let socorristaSalv: string;
 
 beforeAll(async () => {
-  banco = await bancoDeTeste();
+  banco = await bancoDeTesteAte('0137'); // 9.1.1: o banco de antes da 0137: o arquivo da 0131 fala das tabelas `guarnicao*`, que a 0137 renomeou
   gb = await id("select id from unidade where sigla = '2º GB'");
   sb1 = await id("select id from unidade where sigla = '1ª SB' and mae_id = $1", [gb]);
   incendio = await item('grupo', 'INCÊNDIO');
@@ -156,7 +157,11 @@ describe('a migração 0131 é só aditiva: o código de antes segue funcionando
 
 describe('a migração 0131 vale no esquema do Laboratório', () => {
   it('espelhoComOsBlocos: no esquema do Laboratório, o gatilho e o check valem e a cópia roda', async () => {
-    const b = await bancoComEspelho();
+    // 9.1.1: o real e o espelho de antes da 0137 (o arquivo da 0131 fala das tabelas `guarnicao*`, que a 0137 renomeou)
+    const b = await bancoPglite();
+    const pasta = mkdtempSync(join(tmpdir(), 'migracoes-'));
+    for (const f of readdirSync(PASTA_MIGRACOES).filter((f) => f.endsWith('.sql') && f < '0137')) copyFileSync(join(PASTA_MIGRACOES, f), join(pasta, f));
+    await migrar(b, pasta);
     try {
       await b.transacao(async (tx) => {
         await tx.exec('set local search_path to laboratorio, public');

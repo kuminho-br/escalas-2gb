@@ -427,8 +427,8 @@ describe('o número SEI passa para a outra das 24 h ao registrar (P4)', () => {
     const guarnicao = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/guarnicoes`, { nome: 'ABT24', vigencia: '2026-11', versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: funcao, minimo: 1, maximo: 8, cnhExigida: null }] } })).json()) as { id: string }).id;
     const escala = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/escalas`, { nome: 'Ordinário 24h' })).json()) as { id: string }).id;
     expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servicoId] })).status).toBe(200);
-    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, { itens: [{ guarnicaoId: guarnicao, inicio: '07:00', fim: '19:00' }, { guarnicaoId: guarnicao, inicio: '19:00', fim: '07:00' }] })).status).toBe(200);
-    alocar = (m, data, turno) => inserir(api.banco, 'alocacao', { militar_id: m.id, escala_id: escala, servico_id: servicoId, turno_id: turno, data, guarnicao_id: guarnicao, funcao_id: funcao, origem: 'manual' });
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, { itens: [{ modeloId: guarnicao, inicio: '07:00', fim: '19:00' }, { modeloId: guarnicao, inicio: '19:00', fim: '07:00' }] })).status).toBe(200);
+    alocar = (m, data, turno) => inserir(api.banco, 'alocacao', { militar_id: m.id, escala_id: escala, servico_id: servicoId, turno_id: turno, data, modelo_id: guarnicao, funcao_id: funcao, origem: 'manual' });
     // a escala sai do rascunho: o pedido do militar só vale com a escala aberta
     await inserir(api.banco, 'escala_estado', { escala_id: escala, mes: '2026-12-01', estado: 'publicada' });
   });
@@ -528,8 +528,8 @@ describe('o número SEI da permuta e as unidades da linha do cargo', () => {
     const guarnicao = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/guarnicoes`, { nome: 'ABT', vigencia: '2026-11', versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: funcao, minimo: 1, maximo: 3, cnhExigida: null }] } })).json()) as { id: string }).id;
     const escala = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/escalas`, { nome: 'Ordinário' })).json()) as { id: string }).id;
     expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [a] })).status).toBe(200);
-    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, { itens: [{ guarnicaoId: guarnicao, inicio: '07:00', fim: '19:00' }] })).status).toBe(200);
-    const alocar = async (m: Militar, data: string) => inserir(api.banco, 'alocacao', { militar_id: m.id, escala_id: escala, servico_id: a, turno_id: turno, data, guarnicao_id: guarnicao, funcao_id: funcao, origem: 'manual' });
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, { itens: [{ modeloId: guarnicao, inicio: '07:00', fim: '19:00' }] })).status).toBe(200);
+    const alocar = async (m: Militar, data: string) => inserir(api.banco, 'alocacao', { militar_id: m.id, escala_id: escala, servico_id: a, turno_id: turno, data, modelo_id: guarnicao, funcao_id: funcao, origem: 'manual' });
     const [x, y] = [await militar('REG1'), await militar('REG2')];
     for (const m of [x, y]) await inserir(api.banco, 'rastreio', { militar_id: m.id, unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-10-01' });
     const r = await api.pedir('escalante', 'POST', '/api/permutas', { alocacaoA: await alocar(x, '2026-12-22'), alocacaoB: await alocar(y, '2026-12-23'), motivo: 'curso de capacitação', numeroSei: ' 12345.000123/2026-01 ' });

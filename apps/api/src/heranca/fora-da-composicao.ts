@@ -7,7 +7,7 @@ import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
 export type ForaDaComposicao = {
   /** o id da alocação, mais `:acumulo:<id>` quando a linha vem do acúmulo */
   chave: string;
-  guarnicaoId: string;
+  modeloId: string;
   guarnicao: string;
   /** o rótulo da unidade dona da guarnição */
   unidade: string;
@@ -25,27 +25,27 @@ export type ForaDaComposicao = {
 export type GrupoForaDaComposicao = { guarnicao: string; unidade: string; funcao: string; militares: number; alocacoes: number; acumulos: number; de: string; ate: string; semVersao: boolean; desativada: boolean };
 
 export async function foraDaComposicao(c: Consulta): Promise<ForaDaComposicao[]> {
-  const { rows } = await c.query<{ chave: string; guarnicao_id: string; guarnicao: string; unidade_id: string; funcao: string; data: string; militar: string; sem_versao: boolean; desativada: boolean; acumulo: boolean }>(
+  const { rows } = await c.query<{ chave: string; modelo_id: string; guarnicao: string; unidade_id: string; funcao: string; data: string; militar: string; sem_versao: boolean; desativada: boolean; acumulo: boolean }>(
     `with ocupacao as (
-       select a.id::text as chave, a.guarnicao_id, a.funcao_id, a.data, a.militar_id, false as acumulo
-         from alocacao a where a.guarnicao_id is not null and a.funcao_id is not null
+       select a.id::text as chave, a.modelo_id, a.funcao_id, a.data, a.militar_id, false as acumulo
+         from alocacao a where a.modelo_id is not null and a.funcao_id is not null
        union all
-       select a.id::text || ':acumulo:' || x.id::text, x.guarnicao_id, x.funcao_id, a.data, a.militar_id, true
+       select a.id::text || ':acumulo:' || x.id::text, x.modelo_id, x.funcao_id, a.data, a.militar_id, true
          from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id
      )
-     select o.chave, o.guarnicao_id::text, btrim(g.nome) as guarnicao, g.unidade_id::text as unidade_id, btrim(f.nome) as funcao, to_char(o.data, 'YYYY-MM-DD') as data,
+     select o.chave, o.modelo_id::text, btrim(g.nome) as guarnicao, g.unidade_id::text as unidade_id, btrim(f.nome) as funcao, to_char(o.data, 'YYYY-MM-DD') as data,
             o.militar_id::text as militar, (v.id is null) as sem_versao, coalesce(not v.ativa, false) as desativada, o.acumulo
        from ocupacao o
-       join guarnicao g on g.id = o.guarnicao_id
+       join modelo_guarnicao g on g.id = o.modelo_id
        join funcao f on f.id = o.funcao_id
-       left join lateral (select gv.id, gv.ativa from guarnicao_versao gv where gv.guarnicao_id = o.guarnicao_id and gv.vigencia_desde <= o.data order by gv.vigencia_desde desc limit 1) v on true
-      where v.id is null or not v.ativa or not exists (select 1 from composicao k where k.guarnicao_versao_id = v.id and k.funcao_id = o.funcao_id)
+       left join lateral (select gv.id, gv.ativa from modelo_guarnicao_versao gv where gv.modelo_id = o.modelo_id and gv.vigencia_desde <= o.data order by gv.vigencia_desde desc limit 1) v on true
+      where v.id is null or not v.ativa or not exists (select 1 from composicao k where k.modelo_versao_id = v.id and k.funcao_id = o.funcao_id)
       order by o.chave`,
   );
   if (!rows.length) return [];
   const rotulo = await rotulosDoBanco(c, hojeRecife(), [...new Set(rows.map((r) => r.unidade_id))]);
   return rows.map((r) => ({
-    chave: r.chave, guarnicaoId: r.guarnicao_id, guarnicao: r.guarnicao, unidade: rotulo.get(r.unidade_id) ?? '(unidade sem rótulo)', funcao: r.funcao, data: r.data, militar: r.militar, semVersao: r.sem_versao, desativada: r.desativada, acumulo: r.acumulo,
+    chave: r.chave, modeloId: r.modelo_id, guarnicao: r.guarnicao, unidade: rotulo.get(r.unidade_id) ?? '(unidade sem rótulo)', funcao: r.funcao, data: r.data, militar: r.militar, semVersao: r.sem_versao, desativada: r.desativada, acumulo: r.acumulo,
   }));
 }
 
@@ -58,7 +58,7 @@ export const novasForaDaComposicao = (antes: ForaDaComposicao[], depois: ForaDaC
 /** Agrupa por guarnição, função e `semVersao`, com o primeiro e o último dia. */
 export function agruparForaDaComposicao(linhas: ForaDaComposicao[]): GrupoForaDaComposicao[] {
   const grupos = new Map<string, ForaDaComposicao[]>();
-  for (const l of linhas) grupos.set(`${l.guarnicaoId}|${l.funcao}|${l.semVersao}|${l.desativada}`, [...(grupos.get(`${l.guarnicaoId}|${l.funcao}|${l.semVersao}|${l.desativada}`) ?? []), l]);
+  for (const l of linhas) grupos.set(`${l.modeloId}|${l.funcao}|${l.semVersao}|${l.desativada}`, [...(grupos.get(`${l.modeloId}|${l.funcao}|${l.semVersao}|${l.desativada}`) ?? []), l]);
   return [...grupos.values()]
     .map((g) => {
       const dias = g.map((x) => x.data).sort();

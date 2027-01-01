@@ -31,7 +31,7 @@ const servicoComTurnos = async (nome: string, tipo: string, turnos: [string, str
 const alocar = (nome: string, servicoNome: string, letra: 'a' | 'b', data: string, funcao: string | null = combatente) =>
   inserir(api.banco, 'alocacao', {
     militar_id: militar[nome], escala_id: escala, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]![letra]!, data,
-    guarnicao_id: funcao ? abt : null, funcao_id: funcao, origem: 'manual',
+    modelo_id: funcao ? abt : null, funcao_id: funcao, origem: 'manual',
   });
 const pedir = (quem: Pessoa, minha: string, doColega: string, motivo = 'Compromisso de família') => quem.pedir('POST', '/api/minhas-permutas', { minhaAlocacao: minha, alocacaoDoColega: doColega, motivo });
 const dono = async (id: string) => (await api.banco.query<{ militar_id: string }>('select militar_id from alocacao where id = $1', [id])).rows[0]!.militar_id;
@@ -53,7 +53,7 @@ beforeAll(async () => {
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.Pronto!.id, servico.JES!.id, servico.Bioma!.id] })).status).toBe(200);
   for (const mes of ['2026-11', '2026-12']) {
-    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }, { guarnicaoId: abt, inicio: '08:00', fim: '16:00' }] })).status).toBe(200);
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }, { modeloId: abt, inicio: '20:00', fim: '08:00' }, { modeloId: abt, inicio: '08:00', fim: '16:00' }] })).status).toBe(200);
   }
   // a escala está publicada em dezembro: o militar só pede com escala que já saiu do rascunho
   await inserir(api.banco, 'escala_estado', { escala_id: escala, mes: '2026-12-01', estado: 'publicada' });
@@ -147,7 +147,7 @@ describe('o pedido do militar', () => {
     const outra = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Rascunho' })).json()).id as string;
     expect((await api.pedir('escalante', 'PUT', `/api/escalas/${outra}/servicos`, { servicoIds: [servico.Pronto!.id] })).status).toBe(200);
     const aloc = (militarNome: string, escalaId: string, data: string) =>
-      inserir(api.banco, 'alocacao', { militar_id: militar[militarNome], escala_id: escalaId, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.a, data, guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
+      inserir(api.banco, 'alocacao', { militar_id: militar[militarNome], escala_id: escalaId, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.a, data, modelo_id: abt, funcao_id: combatente, origem: 'manual' });
     const minha = await aloc('PEIXOTO', escala, dia(1));
     const dele = await aloc('COL1', outra, dia(1));
     const r = await pedir(peixoto, minha, dele);
@@ -205,7 +205,7 @@ describe('as opções do colega', () => {
     const curta = await alocar('COL1', 'Bioma', 'a', dia(26));
     const semFuncao = await alocar('COL2', 'Pronto', 'a', dia(25), null);
     const comAcumulo = await alocar('COL2', 'Pronto', 'b', dia(25));
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: comAcumulo, guarnicao_id: abt, funcao_id: combatente });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: comAcumulo, modelo_id: abt, funcao_id: combatente });
     const ocupada = await alocar('OUTRO', 'Pronto', 'a', dia(3));
     const com = await alocar('COL2', 'Pronto', 'b', dia(5));
     const pre = await api.pedir('gestorGb', 'POST', '/api/permutas', { alocacaoA: ocupada, alocacaoB: com, motivo: 'Troca combinada' });

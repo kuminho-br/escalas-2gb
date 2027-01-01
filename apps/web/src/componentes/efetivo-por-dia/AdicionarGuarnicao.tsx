@@ -10,7 +10,7 @@ export function AdicionarGuarnicao({ unidadeId, data, naMeta, salvando, erro, ao
   naMeta: string[];
   salvando: boolean;
   erro: string | null;
-  aoEscolher: (guarnicaoId: string) => void;
+  aoEscolher: (modeloId: string) => void;
   aoFechar: () => void;
 }) {
   const modelos = useQuery(consultaGuarnicoes(unidadeId, data.slice(0, 7)));

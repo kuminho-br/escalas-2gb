@@ -42,7 +42,7 @@ export type ItemDoHistorico = {
   alocacaoId: string | null;
   /** o turno em que escalou (a célula "feita" vale só para ele: em outro turno do mesmo dia o mapa é quem diz) */
   turnoId: string | null;
-  vagaIds: { guarnicaoId: string | null; funcaoId: string | null };
+  vagaIds: { modeloId: string | null; funcaoId: string | null };
   remocaoId: string | null;
   /** só no `removeu`: o id da alocação que saiu. A devolução a traz de volta com outro id, e o `escalou` que veio antes dela passa a procurar o novo (6.146) */
   alocacaoRemovida: string | null;

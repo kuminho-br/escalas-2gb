@@ -30,7 +30,7 @@ const servicoComTurnos = async (nome: string, tipo: string, turnos: [string, str
   servico[nome] = { id, a: ids.a!, b: ids.b, c: ids.c };
 };
 const alocar = (nome: string, servicoNome: string, letra: 'a' | 'b' | 'c', data: string) =>
-  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]![letra]!, data, guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
+  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]![letra]!, data, modelo_id: abt, funcao_id: combatente, origem: 'manual' });
 const limpar = () => api.banco.exec('delete from resposta_a_oferta; delete from oferta_de_permuta; delete from permuta_item; delete from permuta; delete from alocacao');
 const lista = async (quem: Pessoa, alocacaoId: string): Promise<ListaDeTroca> => {
   const r = await quem.pedir('GET', `/api/permutas/opcoes/${alocacaoId}/lista`);
@@ -64,7 +64,7 @@ beforeAll(async () => {
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.Pronto!.id, servico.Bioma!.id] })).status).toBe(200);
   for (const mes of ['2026-12', '2027-01']) {
-    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }, { guarnicaoId: abt, inicio: '08:00', fim: '14:00' }] })).status).toBe(200);
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }, { modeloId: abt, inicio: '20:00', fim: '08:00' }, { modeloId: abt, inicio: '08:00', fim: '14:00' }] })).status).toBe(200);
   }
   await inserir(api.banco, 'escala_estado', { escala_id: escala, mes: '2026-12-01', estado: 'publicada' });
   peixoto = await entrarComo(api, { matricula: '101520-1', nome: 'PEIXOTO' });

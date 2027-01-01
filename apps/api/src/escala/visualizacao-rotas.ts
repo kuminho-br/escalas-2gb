@@ -58,16 +58,16 @@ const MSG_NAO_E_MILITAR = 'Esta conta não é de um militar.';
 
 export type LinhaDoServico = {
   id: string; data: string; inicio: string; fim: string; servico: string; cor: string; turno: MeuServico['turno']; escala: string | null; sigla: string; unidade_id: string; escala_id: string | null; turno_id: string;
-  guarnicao_id: string | null; guarnicao: string | null; funcao: string | null; estado: MeuServico['estado']; em_retificacao: boolean; oficiais: boolean;
+  modelo_id: string | null; guarnicao: string | null; funcao: string | null; estado: MeuServico['estado']; em_retificacao: boolean; oficiais: boolean;
 };
 
 /** As colunas dos serviços do militar e o que se junta a elas (as mesmas para a escala do mês e para os próximos serviços); quem chama põe o `where`, com `VISIVEL`, e a ordem. */
 const SERVICOS_DO_MILITAR = `select a.id, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.nome as servico, s.cor, t.letra as turno, e.nome as escala, u.sigla, u.id as unidade_id,
-              a.escala_id, a.turno_id, a.guarnicao_id, g.nome as guarnicao, f.nome as funcao, k.estado, coalesce(k.em_retificacao, false) as em_retificacao, coalesce(e.distribuicao = 'rodada_de_cotas', false) as oficiais
+              a.escala_id, a.turno_id, a.modelo_id, g.nome as guarnicao, f.nome as funcao, k.estado, coalesce(k.em_retificacao, false) as em_retificacao, coalesce(e.distribuicao = 'rodada_de_cotas', false) as oficiais
          from alocacao a left join escala e on e.id = a.escala_id
          left join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date
          join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id join unidade u on u.id = a.unidade_id
-         left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id`;
+         left join modelo_guarnicao g on g.id = a.modelo_id left join funcao f on f.id = a.funcao_id`;
 
 // o que o militar vê: o serviço de uma escala que já saiu do rascunho (a linha do estado só existe fora dele) e o lançado sem escala, menos o Expediente (6.119)
 // 6.300: o Expediente é o Serviço Administrativo da unidade do lançamento
@@ -105,19 +105,19 @@ export async function servicosDaMinhaEscala(banco: Consulta, militarId: string, 
 async function comComposicao(banco: Banco, militarId: string, rows: LinhaDoServico[]): Promise<MeuServico[]> {
   const servicos: MeuServico[] = [];
   for (const x of rows) {
-    const composicao = x.guarnicao_id
+    const composicao = x.modelo_id
       ? (
           await banco.query<{ patente: string; nome_guerra: string; funcao: string | null; militar_id: string }>(
             `select * from (
                select p.sigla as patente, m.nome_guerra, f.nome as funcao, m.id as militar_id
                  from alocacao a join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id left join funcao f on f.id = a.funcao_id
-                where a.escala_id = $1 and a.unidade_id = $5 and a.data = $2::date and a.turno_id = $3 and a.guarnicao_id = $4
+                where a.escala_id = $1 and a.unidade_id = $5 and a.data = $2::date and a.turno_id = $3 and a.modelo_id = $4
                union all
                select p.sigla, m.nome_guerra, f.nome, m.id
                  from alocacao_acumulo y join alocacao a on a.id = y.alocacao_id join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id left join funcao f on f.id = y.funcao_id
-                where a.escala_id = $1 and a.unidade_id = $5 and a.data = $2::date and a.turno_id = $3 and y.guarnicao_id = $4
+                where a.escala_id = $1 and a.unidade_id = $5 and a.data = $2::date and a.turno_id = $3 and y.modelo_id = $4
              ) todos order by nome_guerra, funcao`,
-            [x.escala_id, x.data, x.turno_id, x.guarnicao_id, x.unidade_id],
+            [x.escala_id, x.data, x.turno_id, x.modelo_id, x.unidade_id],
           )
         ).rows.map((o) => ({ patente: o.patente, nomeGuerra: o.nome_guerra, funcao: o.funcao, eu: o.militar_id === militarId }))
       : [];

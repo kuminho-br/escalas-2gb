@@ -6,7 +6,7 @@ import type { Consulta } from '../banco/banco.ts';
 /** Como a alocação estava antes da permuta autorizada: o militar e a vaga originais. */
 export type AntesDaPermuta = {
   militarId: string; posto: string; nomeGuerra: string; matricula: string; motorista: boolean; cnh: OcupanteDaVaga['cnh'];
-  guarnicaoId: string | null; guarnicao: string | null; funcaoId: string | null; funcao: string | null;
+  modeloId: string | null; guarnicao: string | null; funcaoId: string | null; funcao: string | null;
 };
 
 /**
@@ -18,13 +18,13 @@ export async function antesDasPermutas(c: Consulta, alocacaoIds: string[]): Prom
   if (!alocacaoIds.length) return new Map();
   const { rows } = await c.query<AntesDaPermuta & { alocacao_id: string }>(
     `select i.alocacao_id, mo.id as "militarId", po.sigla as posto, mo.nome_guerra as "nomeGuerra", mo.matricula, mo.motorista, mo.cnh,
-            i.guarnicao_original_id as "guarnicaoId", g.nome as guarnicao, i.funcao_original_id as "funcaoId", f.nome as funcao
+            i.modelo_original_id as "modeloId", g.nome as guarnicao, i.funcao_original_id as "funcaoId", f.nome as funcao
        from permuta_item i join permuta p on p.id = i.permuta_id join alocacao a on a.id = i.alocacao_id
        join militar mo on mo.id = i.militar_original_id join posto_grad po on po.id = mo.posto_grad_id
-       left join guarnicao g on g.id = i.guarnicao_original_id left join funcao f on f.id = i.funcao_original_id
+       left join modelo_guarnicao g on g.id = i.modelo_original_id left join funcao f on f.id = i.funcao_original_id
       where i.alocacao_id = any($1::uuid[]) and i.vigente and p.situacao = 'autorizada'
         -- C3: só enquanto a alocação está como a permuta a deixou (a conferência do Desfazer); depois de outra mudança, vale como está
-        and a.militar_id = i.militar_novo_id and a.guarnicao_id is not distinct from i.guarnicao_depois_id and a.funcao_id is not distinct from i.funcao_depois_id
+        and a.militar_id = i.militar_novo_id and a.modelo_id is not distinct from i.modelo_depois_id and a.funcao_id is not distinct from i.funcao_depois_id
         and a.data = i.data and a.turno_id = i.turno_id
         -- o acúmulo que o gestor pôs DEPOIS da autorização é mudança dele (vale como está); o que já existia nela foi junto com a alocação (permuta com acúmulo, 6.324). Sem data de autorização, vale a regra de antes
         and not exists (

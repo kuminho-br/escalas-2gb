@@ -24,7 +24,7 @@ import { previaDoZerar, zerar } from './zerar.ts';
 import { NaoEncontrada, opcoesDeTroca, trocar } from './trocar.ts';
 
 export const MSG_RODADA = 'Esta escala é uma rodada de cotas: os lançamentos dela são feitos em Oficiais.';
-const ConsultaDeCandidatos = z.object({ data: Data, inicio: Hora, fim: Hora, guarnicaoId: Id.optional(), funcaoId: Id.optional() });
+const ConsultaDeCandidatos = z.object({ data: Data, inicio: Hora, fim: Hora, modeloId: Id.optional(), funcaoId: Id.optional() });
 
 export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
@@ -188,11 +188,11 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
         const atualizadas = atualizar.length
           ? (
               await tx.query<{ id: string }>(
-                `update alocacao a set guarnicao_id = x.g, funcao_id = x.f
+                `update alocacao a set modelo_id = x.g, funcao_id = x.f
                    from unnest($1::uuid[], $2::uuid[], $3::uuid[]) as x(id, g, f)
-                  where a.id = x.id and a.guarnicao_id is null and a.funcao_id is null and a.origem = 'pre_escala'
+                  where a.id = x.id and a.modelo_id is null and a.funcao_id is null and a.origem = 'pre_escala'
                   returning a.id`,
-                [atualizar.map((x) => x.alocacaoId), atualizar.map((x) => x.guarnicaoId), atualizar.map((x) => x.funcaoId)],
+                [atualizar.map((x) => x.alocacaoId), atualizar.map((x) => x.modeloId), atualizar.map((x) => x.funcaoId)],
               )
             ).rows.length
           : 0;
@@ -205,7 +205,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
           ? (
               await tx.query<{ id: string }>(
                 `delete from alocacao a using unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::uuid[]) as x(id, m, g, f)
-                  where a.id = x.id and a.militar_id = x.m and a.guarnicao_id is not distinct from x.g and a.funcao_id is not distinct from x.f and a.origem = 'pre_escala' and not ${EM_PERMUTA_OU_NO_MURAL}
+                  where a.id = x.id and a.militar_id = x.m and a.modelo_id is not distinct from x.g and a.funcao_id is not distinct from x.f and a.origem = 'pre_escala' and not ${EM_PERMUTA_OU_NO_MURAL}
                   returning a.id`,
                 [saem.map((x) => x.alocacaoId), saem.map((x) => x.militarId), saem.map((x) => x.g), saem.map((x) => x.f)],
               )
@@ -215,35 +215,35 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
         let movidas = 0;
         for (const x of movem) {
           const mudou = await tx.query<{ id: string }>(
-            `update alocacao a set guarnicao_id = $4, funcao_id = $5
-              where a.id = $1 and a.guarnicao_id = $2 and a.funcao_id = $3 and a.origem = 'pre_escala' and not ${EM_PERMUTA_OU_NO_MURAL} returning a.id`,
-            [x.alocacaoId, x.de.guarnicaoId, x.de.funcaoId, x.para.guarnicaoId, x.para.funcaoId],
+            `update alocacao a set modelo_id = $4, funcao_id = $5
+              where a.id = $1 and a.modelo_id = $2 and a.funcao_id = $3 and a.origem = 'pre_escala' and not ${EM_PERMUTA_OU_NO_MURAL} returning a.id`,
+            [x.alocacaoId, x.de.modeloId, x.de.funcaoId, x.para.modeloId, x.para.funcaoId],
           );
           if (!mudou.rows.length) throw new Recusa(MSG_ESCALA_MUDOU);
           // os acúmulos dela eram da vaga que deixou: na do titular, como na geração de primeira, ela não acumula
-          await tx.query("delete from alocacao_acumulo where alocacao_id = $1 and guarnicao_id::text || '|' || funcao_id::text = any($2::text[])", [x.alocacaoId, x.acumulos]);
+          await tx.query("delete from alocacao_acumulo where alocacao_id = $1 and modelo_id::text || '|' || funcao_id::text = any($2::text[])", [x.alocacaoId, x.acumulos]);
           movidas++;
         }
         // a escala publicada que recebe o preenchimento (novas, a vaga padrão de quem já estava no turno ou um acúmulo) entra em retificação: as três listas são a mesma escala do mês
         const aRetificar = [retificar, retificarDaAtualizada, retificarDoAcumulo, retificarDaSaida, retificarDaMovida].find((l) => l.length) ?? [];
         const { rows } = !novas.length ? { rows: [] } : await tx.query<{ id: string }>(
-          `insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, guarnicao_id, funcao_id, origem)
+          `insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, modelo_id, funcao_id, origem)
            select x.m, x.e, $8::uuid, x.s, x.t, x.d, x.g, x.f, 'pre_escala'
              from unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::date[], $5::uuid[], $6::uuid[], $7::uuid[]) as x(m, s, t, d, g, f, e)
            on conflict do nothing returning id`,
           // o expediente do Adm (6.40) não tem escala: `escalaId` nulo
-          [novas.map((n) => n.militarId), novas.map((n) => n.servicoId), novas.map((n) => n.turnoId), novas.map((n) => n.data), novas.map((n) => n.guarnicaoId), novas.map((n) => n.funcaoId), novas.map((n) => (n.escalaId === null ? null : id)), unidadeId],
+          [novas.map((n) => n.militarId), novas.map((n) => n.servicoId), novas.map((n) => n.turnoId), novas.map((n) => n.data), novas.map((n) => n.modeloId), novas.map((n) => n.funcaoId), novas.map((n) => (n.escalaId === null ? null : id)), unidadeId],
         );
         // 6.192: o acúmulo entra na alocação que a pré-escala pôs na vaga principal do padrão (a de agora ou a de antes); o que já existe não se repete
         const acumuladas = acumulos.length
           ? (
               await tx.query<{ id: string }>(
-                `insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id)
+                `insert into alocacao_acumulo (alocacao_id, modelo_id, funcao_id)
                  select a.id, x.g, x.f from unnest($1::uuid[], $2::date[], $3::uuid[], $4::uuid[], $5::uuid[], $6::uuid[], $7::uuid[]) as x(m, d, t, g, f, pg, pf)
-                   join alocacao a on a.militar_id = x.m and a.data = x.d and a.turno_id = x.t and a.guarnicao_id = x.pg and a.funcao_id = x.pf
+                   join alocacao a on a.militar_id = x.m and a.data = x.d and a.turno_id = x.t and a.modelo_id = x.pg and a.funcao_id = x.pf
                   where a.escala_id = $8 and a.unidade_id = $9 and a.origem = 'pre_escala'
                  on conflict do nothing returning id`,
-                [acumulos.map((a) => a.militarId), acumulos.map((a) => a.data), acumulos.map((a) => a.turnoId), acumulos.map((a) => a.guarnicaoId), acumulos.map((a) => a.funcaoId), acumulos.map((a) => a.principal.guarnicaoId), acumulos.map((a) => a.principal.funcaoId), id, unidadeId],
+                [acumulos.map((a) => a.militarId), acumulos.map((a) => a.data), acumulos.map((a) => a.turnoId), acumulos.map((a) => a.modeloId), acumulos.map((a) => a.funcaoId), acumulos.map((a) => a.principal.modeloId), acumulos.map((a) => a.principal.funcaoId), id, unidadeId],
               )
             ).rows.length
           : 0;
@@ -252,8 +252,8 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
           const semReserva = await tx.query(
             `select 1 from unnest($1::uuid[], $2::date[], $3::uuid[], $4::uuid[], $5::uuid[]) as x(m, d, t, g, f)
               where not exists (select 1 from alocacao a where a.escala_id = $6 and a.militar_id = x.m and a.data = x.d and a.turno_id = x.t
-                and ((a.guarnicao_id = x.g and a.funcao_id = x.f) or exists (select 1 from alocacao_acumulo c where c.alocacao_id = a.id and c.guarnicao_id = x.g and c.funcao_id = x.f))) limit 1`,
-            [saem.map((x) => x.reserva.militarId), saem.map((x) => x.data), saem.map((x) => x.turnoId), saem.map((x) => x.reserva.guarnicaoId), saem.map((x) => x.reserva.funcaoId), id],
+                and ((a.modelo_id = x.g and a.funcao_id = x.f) or exists (select 1 from alocacao_acumulo c where c.alocacao_id = a.id and c.modelo_id = x.g and c.funcao_id = x.f))) limit 1`,
+            [saem.map((x) => x.reserva.militarId), saem.map((x) => x.data), saem.map((x) => x.turnoId), saem.map((x) => x.reserva.modeloId), saem.map((x) => x.reserva.funcaoId), id],
           );
           if (semReserva.rows.length) throw new Recusa(MSG_ESCALA_MUDOU);
         }
@@ -285,7 +285,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
       for (const p of q.error.issues) campos[p.path.join('.')] ??= p.message;
       return c.json({ erro: 'Confira os campos destacados.', campos }, 400);
     }
-    const { data, inicio, fim, guarnicaoId, funcaoId } = q.data;
+    const { data, inicio, fim, modeloId, funcaoId } = q.data;
     if (data.slice(0, 7) !== mes) return c.json({ erro: 'A data precisa ser do mês da escala.', campos: { data: 'Use um dia de ' + mes + '.' } }, 400);
     const existe = (
       await dep.banco.query(
@@ -295,7 +295,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
       )
     ).rows.length;
     if (!existe) return c.json({ erro: 'Esta faixa não existe nesta escala.' }, 400);
-    return c.json(await avaliarCandidatos(dep.banco, { escalaId: id, unidadeId, data, inicio, fim, guarnicaoId: guarnicaoId ?? null, funcaoId: funcaoId ?? null }, { usuarioId: c.get('usuarioId'), hoje: hojeRecife() }));
+    return c.json(await avaliarCandidatos(dep.banco, { escalaId: id, unidadeId, data, inicio, fim, modeloId: modeloId ?? null, funcaoId: funcaoId ?? null }, { usuarioId: c.get('usuarioId'), hoje: hojeRecife() }));
   });
 
   const daRodadaDaAlocacao = async (alocacaoId: string) =>
@@ -313,9 +313,9 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     const corpo = await lerCorpo(c, NovaAlocacao);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
-    if (Boolean(d.guarnicaoId) !== Boolean(d.funcaoId)) {
-      const campo = d.guarnicaoId ? 'funcaoId' : 'guarnicaoId';
-      const texto = d.guarnicaoId ? 'Escolha a função da guarnição.' : 'Escolha a guarnição da função.';
+    if (Boolean(d.modeloId) !== Boolean(d.funcaoId)) {
+      const campo = d.modeloId ? 'funcaoId' : 'modeloId';
+      const texto = d.modeloId ? 'Escolha a função da guarnição.' : 'Escolha a guarnição da função.';
       return c.json({ erro: texto, campos: { [campo]: texto } }, 400);
     }
     try {
@@ -401,7 +401,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (!unidadeId) return c.json({ erro: NAO_DA_PARA_DESFAZER }, 409);
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
-    const corpo = await lerCorpo(c, z.object({ guarnicaoId: Id, funcaoId: Id, justificativa: Justificativa }));
+    const corpo = await lerCorpo(c, z.object({ modeloId: Id, funcaoId: Id, justificativa: Justificativa }));
     if (!corpo.ok) return corpo.resposta;
     try {
       const { escalaId, mes } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), (t) => tocadoDaAlocacao(t, id), corpo.dados.justificativa, () => voltarAoTurno(tx, id, corpo.dados)));
@@ -474,12 +474,12 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (await daRodada(id)) return c.json({ erro: MSG_RODADA }, 409);
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
-    const q = z.object({ turnoId: Id, guarnicaoId: Id.optional(), funcaoId: Id.optional() }).safeParse(c.req.query());
+    const q = z.object({ turnoId: Id, modeloId: Id.optional(), funcaoId: Id.optional() }).safeParse(c.req.query());
     if (!q.success) return c.json({ erro: 'Escolha o turno.', campos: { turnoId: 'Escolha o turno.' } }, 400);
-    const { turnoId, guarnicaoId, funcaoId } = q.data;
+    const { turnoId, modeloId, funcaoId } = q.data;
     // a vaga (6.187) é o par guarnição e função: os dois ou nenhum
-    if (Boolean(guarnicaoId) !== Boolean(funcaoId)) return c.json({ erro: 'Escolha a vaga: a guarnição e a função.' }, 400);
-    const vaga = guarnicaoId && funcaoId ? { guarnicaoId, funcaoId } : undefined;
+    if (Boolean(modeloId) !== Boolean(funcaoId)) return c.json({ erro: 'Escolha a vaga: a guarnição e a função.' }, 400);
+    const vaga = modeloId && funcaoId ? { modeloId, funcaoId } : undefined;
     const mapa = await mapaDoLote(dep.banco, id, mes, turnoId, unidadeId, { vaga, usuarioId: c.get('usuarioId') });
     if (!mapa) return c.json({ erro: vaga ? 'Esta vaga não faz parte deste turno neste mês.' : 'Este turno não faz parte desta escala.' }, 404);
     return c.json(mapa);
@@ -672,10 +672,10 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (!corpo.ok) return corpo.resposta;
     const passado = mesPassado(c, mes);
     if (passado) return passado;
-    const existentes = new Set((await ordemDoMes(dep.banco, id, mes, unidadeId)).vagas.map((v) => `${v.guarnicaoId}|${v.funcaoId}|${v.vaga}`));
+    const existentes = new Set((await ordemDoMes(dep.banco, id, mes, unidadeId)).vagas.map((v) => `${v.modeloId}|${v.funcaoId}|${v.vaga}`));
     const campos: Record<string, string> = {};
     corpo.dados.itens.forEach((it, i) => {
-      if (!existentes.has(`${it.guarnicaoId}|${it.funcaoId}|${it.vaga}`)) campos[`itens.${i}`] = `Esta vaga não existe nesta escala em ${mesPorExtenso(mes)}.`;
+      if (!existentes.has(`${it.modeloId}|${it.funcaoId}|${it.vaga}`)) campos[`itens.${i}`] = `Esta vaga não existe nesta escala em ${mesPorExtenso(mes)}.`;
     });
     if (Object.keys(campos).length) return c.json({ erro: 'Confira os campos destacados.', campos }, 400);
     try {

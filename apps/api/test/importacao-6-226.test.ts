@@ -60,7 +60,7 @@ describe('CNH repetida e nome da aba', () => {
     expect(previa.corpo.problemas).toEqual([]);
     expect((await guarnicoes(linhas, true)).corpo.gravados).toBe(1);
     const g = (await api.banco.query<{ funcao: string; cnh: string | null }>(
-      `select f.nome as funcao, c.cnh_exigida as cnh from guarnicao g join guarnicao_versao v on v.guarnicao_id = g.id join composicao c on c.guarnicao_versao_id = v.id join funcao f on f.id = c.funcao_id where g.nome = 'Cnh Repetida'`,
+      `select f.nome as funcao, c.cnh_exigida as cnh from modelo_guarnicao g join modelo_guarnicao_versao v on v.modelo_id = g.id join composicao c on c.modelo_versao_id = v.id join funcao f on f.id = c.funcao_id where g.nome = 'Cnh Repetida'`,
     )).rows;
     expect(g.sort((a, b) => a.funcao.localeCompare(b.funcao))).toEqual([{ funcao: 'Combatente', cnh: 'C' }, { funcao: 'Motorista', cnh: 'D' }]);
   });

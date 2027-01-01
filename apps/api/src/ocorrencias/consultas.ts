@@ -46,7 +46,7 @@ async function doDiaQueVe(c: Consulta, p: Pessoa, dia: string): Promise<{ vistas
 
 /** Se a pessoa tem algum caminho até as ocorrências do grupamento: nível ou competência, despacho ou uma guarnição de serviço. Sem nenhum, o Espelho e o relatório são recusados. */
 async function temAcesso(c: Consulta, p: Pessoa): Promise<boolean> {
-  if (p.despacho.despacha || p.emServico.some((s) => s.guarnicaoId)) return true;
+  if (p.despacho.despacha || p.emServico.some((s) => s.modeloId)) return true;
   const unidades = (await c.query<{ id: string }>(
     `select u.id from unidade u where u.ate is null and exists (select 1 from tipo_unidade t where t.codigo = u.tipo and t.atende_ocorrencias)
         and exists (select 1 from unidade gb join tipo_unidade t on t.codigo = gb.tipo where t.reune_ocorrencias and gb.caminho @> u.caminho)`,
@@ -61,8 +61,8 @@ async function guarnicoesDas(c: Consulta, ocorrenciaIds: string[]): Promise<Map<
   if (!ocorrenciaIds.length) return mapa;
   const { rows } = await c.query<{ ocorrencia_id: string; nome: string; chegou_ao_local: Date | string | null; saiu_do_local: Date | string | null }>(
     `select e.ocorrencia_id, coalesce(v.viatura, g.nome) as nome, e.chegou_ao_local, e.saiu_do_local
-       from ocorrencia_empenho e join guarnicao g on g.id = e.guarnicao_id
-       left join lateral (select viatura from guarnicao_versao v where v.guarnicao_id = g.id and v.vigencia_desde <= (e.empenhada_em at time zone 'America/Recife')::date order by v.vigencia_desde desc limit 1) v on true
+       from ocorrencia_empenho e join modelo_guarnicao g on g.id = e.modelo_id
+       left join lateral (select viatura from modelo_guarnicao_versao v where v.modelo_id = g.id and v.vigencia_desde <= (e.empenhada_em at time zone 'America/Recife')::date order by v.vigencia_desde desc limit 1) v on true
       where e.ocorrencia_id = any($1::uuid[])`,
     [ocorrenciaIds],
   );

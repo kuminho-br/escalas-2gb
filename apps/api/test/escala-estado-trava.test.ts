@@ -40,7 +40,7 @@ describe('a trava do estado', () => {
     const turno = await inserir(api.banco, 'turno', { servico_id: servico, letra: 'A', inicio: '08:00', fim: '20:00' });
     await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [escala, servico]);
     consultas.length = 0;
-    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar, data: futuro, turnoId: turno, guarnicaoId: null, funcaoId: null });
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar, data: futuro, turnoId: turno, modeloId: null, funcaoId: null });
     expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
     const compartilhada = consultas.findIndex((c) => /pg_advisory_xact_lock_shared\(hashtext/.test(c.sql));
     const leituraDoEstado = consultas.findIndex((c) => /from escala_estado k/.test(c.sql));

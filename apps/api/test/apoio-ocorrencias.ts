@@ -11,7 +11,7 @@ export type CenarioDeOcorrencias = {
   ids: Record<'sb' | 'natureza' | 'grupo' | 'subgrupo' | 'subArea' | 'funcaoDesp' | 'funcaoChefe' | 'funcaoAux' | 'abt' | 'ur' | 'apoio' | 'servico' | 'turno' | 'escala', string>;
   motivo: (nome: string) => Promise<string>;
   /** Escala o militar na guarnição e função no dia do cenário. */
-  alocar: (quem: keyof CenarioDeOcorrencias['p'], funcaoId: string, guarnicaoId: string, data?: string) => Promise<string>;
+  alocar: (quem: keyof CenarioDeOcorrencias['p'], funcaoId: string, modeloId: string, data?: string) => Promise<string>;
 };
 
 export async function cenarioDeOcorrencias(): Promise<CenarioDeOcorrencias> {
@@ -28,8 +28,8 @@ export async function cenarioDeOcorrencias(): Promise<CenarioDeOcorrencias> {
   ids.funcaoChefe = await inserir(api.banco, 'funcao', { unidade_id: ids.sb, nome: 'Chefe', chefe_da_guarnicao: true });
   ids.funcaoAux = await inserir(api.banco, 'funcao', { unidade_id: ids.sb, nome: 'Auxiliar' });
   for (const [chave, nome] of [['abt', 'ABT'], ['ur', 'UR'], ['apoio', 'Apoio']] as const) {
-    ids[chave] = await inserir(api.banco, 'guarnicao', { unidade_id: ids.sb, nome });
-    await inserir(api.banco, 'guarnicao_versao', { guarnicao_id: ids[chave], vigencia_desde: '2027-01-01', viatura: `${nome}-01`, tipo_viatura: nome, telefone_funcional: '(81) 90000-0000' });
+    ids[chave] = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: ids.sb, nome });
+    await inserir(api.banco, 'modelo_guarnicao_versao', { modelo_id: ids[chave], vigencia_desde: '2027-01-01', viatura: `${nome}-01`, tipo_viatura: nome, telefone_funcional: '(81) 90000-0000' });
   }
   ids.servico = await inserir(api.banco, 'servico', { unidade_id: ids.sb, nome: 'Pronto', tipo: 'ordinario', cor: '#2F8F5B' });
   ids.turno = await inserir(api.banco, 'turno', { servico_id: ids.servico, letra: 'A', inicio: '08:00', fim: '08:00' });
@@ -40,8 +40,8 @@ export async function cenarioDeOcorrencias(): Promise<CenarioDeOcorrencias> {
   for (const [chave, matricula] of [['desp', '100960-1'], ['chefe', '100961-2'], ['aux', '100962-3'], ['socorro', '100967-8'], ['folga', '100963-4'], ['nada', '100965-6']] as const) {
     p[chave] = await entrarComo(api, { matricula, nome: chave.toUpperCase() });
   }
-  const alocar: CenarioDeOcorrencias['alocar'] = (quem, funcaoId, guarnicaoId, data = DIA) =>
-    inserir(api.banco, 'alocacao', { militar_id: p[quem].militarId, escala_id: ids.escala, servico_id: ids.servico, turno_id: ids.turno, data, funcao_id: funcaoId, guarnicao_id: guarnicaoId, origem: 'manual' });
+  const alocar: CenarioDeOcorrencias['alocar'] = (quem, funcaoId, modeloId, data = DIA) =>
+    inserir(api.banco, 'alocacao', { militar_id: p[quem].militarId, escala_id: ids.escala, servico_id: ids.servico, turno_id: ids.turno, data, funcao_id: funcaoId, modelo_id: modeloId, origem: 'manual' });
   await alocar('desp', ids.funcaoDesp, ids.apoio);
   await alocar('chefe', ids.funcaoChefe, ids.abt);
   await alocar('aux', ids.funcaoAux, ids.abt);

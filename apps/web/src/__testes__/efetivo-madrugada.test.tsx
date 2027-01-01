@@ -15,7 +15,7 @@ const ocupado = (posto: string, nomeGuerra: string, matricula: string, inicio: n
 });
 const vemDeOntem = (posto: string, nomeGuerra: string, matricula: string, fim = 480, militarId?: string) => ocupado(posto, nomeGuerra, matricula, 0, fim, [aloc(`a-${nomeGuerra}-ontem`, '00:00', `0${fim / 60}:00`, ONTEM)], militarId);
 const deHoje = (posto: string, nomeGuerra: string, matricula: string, inicio = 480, fim = 1920, militarId?: string) => ocupado(posto, nomeGuerra, matricula, inicio, fim, [aloc(`a-${nomeGuerra}`, '08:00', '08:00')], militarId);
-const guarnicao = (g: Partial<GuarnicaoNoEfetivo> & Pick<GuarnicaoNoEfetivo, 'guarnicaoId' | 'nome'>): GuarnicaoNoEfetivo => ({
+const guarnicao = (g: Partial<GuarnicaoNoEfetivo> & Pick<GuarnicaoNoEfetivo, 'modeloId' | 'nome'>): GuarnicaoNoEfetivo => ({
   viatura: null, ordem: 1, ativada: true, horarios: [{ inicio: '08:00', fim: '08:00' }], faltas: [], funcoes: [], alocados: 0, ...g,
 });
 const funcao = (nome: string, linhas: TrechoNoEfetivo[][]) => ({ funcaoId: `f-${nome}`, funcao: nome, minimo: 1, cnhExigida: null, linhas });
@@ -24,7 +24,7 @@ const comIncendio = (extra: Partial<EfetivoDoDia> = {}, g: Partial<GuarnicaoNoEf
   ...VAZIO,
   meta: { origem: 'dia', total: 1, ativadas: 1 },
   // a Chefe tem gente de ontem até 8h e o serviço de hoje às 8h; o Motorista só tem o serviço de hoje
-  guarnicoes: [guarnicao({ guarnicaoId: 'g-inc', nome: 'Incêndio', funcoes: [funcao('Chefe', [[vemDeOntem('2º SGT', 'VIEIRA', '102330-1'), deHoje('2º SGT', 'TEIXEIRA', '102145-9')]]), funcao('Motorista', [[deHoje('CB', 'BARRETO', '104211-3')]])], ...g })],
+  guarnicoes: [guarnicao({ modeloId: 'g-inc', nome: 'Incêndio', funcoes: [funcao('Chefe', [[vemDeOntem('2º SGT', 'VIEIRA', '102330-1'), deHoje('2º SGT', 'TEIXEIRA', '102145-9')]]), funcao('Motorista', [[deHoje('CB', 'BARRETO', '104211-3')]])], ...g })],
   ...extra,
 });
 const NO_DIA_ANTERIOR = `GET /api/unidades/u-1sb/efetivo-do-dia/${ONTEM}`;

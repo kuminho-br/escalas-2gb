@@ -39,7 +39,7 @@ describe.each(COR_DOS_TESTES)('a cor %s do serviço', (cor) => {
 
   it('o quadradinho do serviço no cartão da guarnição do Efetivo do dia', () => {
     const g: GuarnicaoNaCorporacao = {
-      guarnicaoId: 'g1', nome: 'ABT-01', descricao: null, viatura: null, ativada: true, escala: { escalaId: 'e1', nome: 'Escala ordinária', estado: 'publicada' },
+      modeloId: 'g1', nome: 'ABT-01', descricao: null, viatura: null, ativada: true, escala: { escalaId: 'e1', nome: 'Escala ordinária', estado: 'publicada' },
       linhas: [{ funcao: 'Chefe', vaga: false, posto: 'SD', nomeGuerra: 'ALFA', matricula: '100001-1', servico: { nome: 'Pronto', cor } }],
     };
     render(<CartaoDaGuarnicaoDoDia g={g} ordem={0} />);
@@ -54,7 +54,7 @@ describe.each(COR_DOS_TESTES)('a cor %s do serviço', (cor) => {
       faixas: [{
         inicio: '07:00', fim: '19:00', noturna: false, semPosto: [], removidos: [],
         turnos: [{ turnoId: 't1', servicoId: 's1', servico: 'Pronto', cor, letra: 'A' }, { turnoId: 't2', servicoId: 's2', servico: 'Saldo', cor: '#2B7BB9', letra: 'A' }],
-        guarnicoes: [{ guarnicaoId: 'g1', nome: 'ABT', viatura: null, prioridade: 1, completa: true, faltam: [], funcoes: [{ funcaoId: 'f1', funcao: 'Chefe', minimo: 1, maximo: 1, cnhExigida: null, ocupantes: [o] }] }],
+        guarnicoes: [{ modeloId: 'g1', nome: 'ABT', viatura: null, prioridade: 1, completa: true, faltam: [], funcoes: [{ funcaoId: 'f1', funcao: 'Chefe', minimo: 1, maximo: 1, cnhExigida: null, ocupantes: [o] }] }],
       }],
     } as unknown as DiaDaEscala;
     const { container } = render(<DiaCompacto dia={dia} indice={0} />);

@@ -5,15 +5,15 @@ import { horarioDoTurno } from '@/lib/horario';
 
 /** Uma vaga do turno, como a tela a conhece: a guarnição, a função e o texto "Motorista da ABT". */
 /** `funcao` e `guarnicao` são os nomes que compõem `lugar` ("Motorista" e "ABT"): o nome que o leitor de tela dá à vaga (6.314). */
-export type LugarNoTurno = { guarnicaoId: string; funcaoId: string; lugar: string; funcao?: string; guarnicao?: string; cnhExigida: string | null };
+export type LugarNoTurno = { modeloId: string; funcaoId: string; lugar: string; funcao?: string; guarnicao?: string; cnhExigida: string | null };
 /** A vaga que o servidor tem gravada, quando a tela a mostra como "sem função" (a guarnição saiu do mês): o `de` do movimento. */
-export const deGravado = (p: Pegavel) => (p.de ? { guarnicaoId: p.de.guarnicaoId, funcaoId: p.de.funcaoId } : (p.posicaoGravada ?? null));
+export const deGravado = (p: Pegavel) => (p.de ? { modeloId: p.de.modeloId, funcaoId: p.de.funcaoId } : (p.posicaoGravada ?? null));
 
 /** As alocações de um trecho que emenda turnos (6.97): cada uma no seu turno. */
 export type AlocacaoDoTrecho = { alocacaoId: string; escalaId: string; inicio: string; fim: string };
 
 /** Quem se pega: uma alocação num turno de um dia de uma escala. `de` é a vaga onde ele está, ou nulo quando está no turno sem função. `nome` é posto + nome de guerra ("SD MACEDO"). Quem emenda turnos na mesma função (6.97) é pego pelas alocações dele todas (`alocacoes`), o bloco inteiro (6.267): `inicio` e `fim` são os do bloco, e ele só cabe numa vaga que cobre o bloco todo. */
-export type Pegavel = { alocacaoId: string; /** o trecho que emenda turnos (6.97): todas as alocações dele, na ordem; `alocacaoId` é a primeira */ alocacoes?: AlocacaoDoTrecho[]; nome: string; /** só o Efetivo por dia (6.90) a traz: entra no nome acessível da placa */ matricula?: string; escalaId: string; /** o dia (AAAA-MM-DD): a tela do mês mostra todos os dias, e só se move dentro do mesmo dia */ data: string; inicio: string; fim: string; motorista: boolean; cnh: string[]; de: LugarNoTurno | null; /** o `de` do movimento quando `de` é nulo mas o servidor tem uma vaga gravada (só em quem a leitura põe em "sem posto") */ posicaoGravada?: { guarnicaoId: string; funcaoId: string } };
+export type Pegavel = { alocacaoId: string; /** o trecho que emenda turnos (6.97): todas as alocações dele, na ordem; `alocacaoId` é a primeira */ alocacoes?: AlocacaoDoTrecho[]; nome: string; /** só o Efetivo por dia (6.90) a traz: entra no nome acessível da placa */ matricula?: string; escalaId: string; /** o dia (AAAA-MM-DD): a tela do mês mostra todos os dias, e só se move dentro do mesmo dia */ data: string; inicio: string; fim: string; motorista: boolean; cnh: string[]; de: LugarNoTurno | null; /** o `de` do movimento quando `de` é nulo mas o servidor tem uma vaga gravada (só em quem a leitura põe em "sem posto") */ posicaoGravada?: { modeloId: string; funcaoId: string } };
 /** Uma vaga onde se solta: o lugar, a escala e a faixa dele, e quem está lá (para a troca). */
 export type Alvo = LugarNoTurno & { escalaId: string; data: string; inicio: string; fim: string; ocupante: Pegavel | null; /** só a vaga vazia: os vínculos (escala, início e fim) que a guarnição tem ali; o bloco (6.267) só cabe se há um para cada turno dele */ turnosDaVaga?: { escalaId: string; inicio: string; fim: string }[] };
 
@@ -59,7 +59,7 @@ export function daFaixaDoPego(p: Pegavel, f: { escalaId: string; data: string; i
   return p.escalaId === f.escalaId && p.inicio === f.inicio && p.fim === f.fim;
 }
 
-const vaga = (l: LugarNoTurno | null) => (l ? { guarnicaoId: l.guarnicaoId, funcaoId: l.funcaoId } : null);
+const vaga = (l: LugarNoTurno | null) => (l ? { modeloId: l.modeloId, funcaoId: l.funcaoId } : null);
 
 /**
  * Por que o militar não cabe no lugar: outra escala, outro dia, outro turno (a faixa, início e fim) ou a CNH (a hierarquia do CTB, `motivoDaCnh` do motor). `null` quando cabe.
@@ -101,7 +101,7 @@ export function planoDaTroca(p: Pegavel, a: Alvo & { ocupante: Pegavel }): { mov
   const origem = p.de;
   const motivoDoOutro = origem ? motivoDeNaoCaber(outro, { escalaId: p.escalaId, data: p.data, inicio: p.inicio, fim: p.fim, cnhExigida: origem.cnhExigida }) : null;
   const outroVaiPara = origem && !motivoDoOutro ? origem : null;
-  const destino = { guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId };
+  const destino = { modeloId: a.modeloId, funcaoId: a.funcaoId };
   return {
     movimentos: [
       ...turnosDe(p).map((t) => ({ alocacaoId: t.alocacaoId, de: deGravado(p), para: destino })),

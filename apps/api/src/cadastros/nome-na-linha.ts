@@ -3,7 +3,7 @@
 import type { Context } from 'hono';
 import type { Consulta } from '../banco/banco.ts';
 
-export type CadastroComNomeNaLinha = 'servico' | 'escala' | 'guarnicao' | 'funcao' | 'equipe';
+export type CadastroComNomeNaLinha = 'servico' | 'escala' | 'modelo_guarnicao' | 'funcao' | 'equipe';
 /** O item da mesma linha que já tem o nome: o nome dele e o da unidade dona. */
 export type NomeNaLinha = { nome: string; unidade: string };
 

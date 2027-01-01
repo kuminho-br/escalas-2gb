@@ -37,10 +37,10 @@ function agrupar(opcoes: OpcaoDeServico[]): ServicoDoDia[] {
 }
 
 /** A vaga pela escala, a guarnição e a função (6.82.1): é o que a lista guarda, e não a posição dela, que muda quando alguém ocupa uma vaga e a tela relê. */
-const chaveDaVaga = (o: OpcaoDeServico) => `${o.escalaId ?? ''}|${o.guarnicaoId ?? ''}|${o.funcaoId ?? ''}`;
+const chaveDaVaga = (o: OpcaoDeServico) => `${o.escalaId ?? ''}|${o.modeloId ?? ''}|${o.funcaoId ?? ''}`;
 
 /** O padrão do turno: "Sem função", a opção sem guarnição (a primeira, se mais de uma escala a oferece); se o turno não a tem, a primeira vaga. */
-const semFuncaoDe = (t: TurnoDoServico) => t.opcoes.find((o) => o.guarnicaoId === null) ?? t.opcoes[0]!;
+const semFuncaoDe = (t: TurnoDoServico) => t.opcoes.find((o) => o.modeloId === null) ?? t.opcoes[0]!;
 
 /** O texto da vaga na lista: "Guarnição · Função" quando o turno tem mais de uma guarnição, só a função quando tem uma só; com mais de uma escala no turno, a escala vai no fim. */
 function textoDaVaga(o: OpcaoDeServico, maisDeUmaGuarnicao: boolean, maisDeUmaEscala: boolean): string {
@@ -73,7 +73,7 @@ function GrupoDoServico({ servico, linhas, aoMudar }: { servico: ServicoDoDia; l
         const turno = servico.turnos.find((t) => t.turnoId === l.turno);
         const escolhida = turno ? opcaoDaLinha(turno, l.vaga) : null;
         const outrosTurnos = new Set(linhas.flatMap((x, j) => (j !== i && x.turno ? [x.turno] : [])));
-        const maisDeUmaGuarnicao = turno ? new Set(turno.opcoes.flatMap((v) => (v.guarnicaoId ? [v.guarnicaoId] : []))).size > 1 : false;
+        const maisDeUmaGuarnicao = turno ? new Set(turno.opcoes.flatMap((v) => (v.modeloId ? [v.modeloId] : []))).size > 1 : false;
         const maisDeUmaEscala = turno ? new Set(turno.opcoes.map((v) => v.escalaId)).size > 1 : false;
         return (
           <div key={i} className="grid gap-1">
@@ -86,8 +86,8 @@ function GrupoDoServico({ servico, linhas, aoMudar }: { servico: ServicoDoDia; l
                 {turno && escolhida ? (
                   <>
                     {/* o turno que não tem a opção sem guarnição (as vagas todas com função) abre na primeira vaga */}
-                    {turno.opcoes.some((v) => v.guarnicaoId === null) && <option value={chaveDaVaga(semFuncaoDe(turno))}>Sem função</option>}
-                    {turno.opcoes.filter((v) => v.guarnicaoId !== null).map((v) => <option key={chaveDaVaga(v)} value={chaveDaVaga(v)}>{textoDaVaga(v, maisDeUmaGuarnicao, maisDeUmaEscala)}</option>)}
+                    {turno.opcoes.some((v) => v.modeloId === null) && <option value={chaveDaVaga(semFuncaoDe(turno))}>Sem função</option>}
+                    {turno.opcoes.filter((v) => v.modeloId !== null).map((v) => <option key={chaveDaVaga(v)} value={chaveDaVaga(v)}>{textoDaVaga(v, maisDeUmaGuarnicao, maisDeUmaEscala)}</option>)}
                   </>
                 ) : (
                   <option value="">Sem função</option>
@@ -140,7 +140,7 @@ export function AdicionarServico({ opcoes, salvando, aoEscalar, militar = '', af
         const turno = s.turnos.find((t) => t.turnoId === l.turno);
         if (!turno) continue;
         const o = opcaoDaLinha(turno, l.vaga);
-        itens.push({ escalaId: o.escalaId, turnoId: turno.turnoId, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, ...(o.unidadeId ? { unidadeId: o.unidadeId } : {}) });
+        itens.push({ escalaId: o.escalaId, turnoId: turno.turnoId, modeloId: o.modeloId, funcaoId: o.funcaoId, ...(o.unidadeId ? { unidadeId: o.unidadeId } : {}) });
       }
     }
     // a linha em "Sem turno" não entra; sem nenhum turno escolhido, nada é pedido

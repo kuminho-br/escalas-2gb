@@ -38,4 +38,4 @@ export function useTrava() {
 export const chaveDaReabertura = (ocorrenciaId: string) => `reabrir|${ocorrenciaId}`;
 
 /** A chave da trava de "Voltou ao serviço", por guarnição. */
-export const chaveDaVolta = (guarnicaoId: string) => `voltou|${guarnicaoId}`;
+export const chaveDaVolta = (modeloId: string) => `voltou|${modeloId}`;

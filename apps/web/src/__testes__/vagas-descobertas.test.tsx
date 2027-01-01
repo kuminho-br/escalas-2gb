@@ -6,8 +6,8 @@ import { vagasDescobertas, type LinhaDoPadrao } from '@/lib/vagas-descobertas';
 type Militar = PadroesDoMes['equipes'][number]['militares'][number];
 const fn = (funcaoId: string, funcao: string, minimo: number, cnhExigida: string | null = null) => ({ funcaoId, funcao, minimo, maximo: null, cnhExigida });
 const GUARNICOES: PadroesDoMes['guarnicoes'] = [
-  { guarnicaoId: 'g1', nome: 'Incêndio', sigla: 'ABT', turnos: ['A', 'B'], funcoes: [fn('mot', 'Motorista', 1, 'D'), fn('comb', 'Combatente', 2)] },
-  { guarnicaoId: 'g2', nome: 'Resgate', sigla: 'AR', turnos: ['A'], funcoes: [fn('comb', 'Combatente', 1), fn('res', 'Resgatista', 0)] },
+  { modeloId: 'g1', nome: 'Incêndio', sigla: 'ABT', turnos: ['A', 'B'], funcoes: [fn('mot', 'Motorista', 1, 'D'), fn('comb', 'Combatente', 2)] },
+  { modeloId: 'g2', nome: 'Resgate', sigla: 'AR', turnos: ['A'], funcoes: [fn('comb', 'Combatente', 1), fn('res', 'Resgatista', 0)] },
 ];
 const mil = (militarId: string, nomeGuerra: string, extra: Partial<Militar> = {}): Militar => ({
   militarId, posto: 'Sd', nomeGuerra, matricula: '100000-0', cnh: [], motorista: false, afastamento: null, afastadoOMesInteiro: false, acumulosQueSairam: [], padrao: null, avisoCnh: null, avisoGuarnicao: null, ...extra,

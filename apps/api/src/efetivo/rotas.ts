@@ -96,11 +96,11 @@ export function rotasEfetivo(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
             `select distinct a.escala_id, to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id
                from alocacao a join escala e on e.id = a.escala_id
               where a.unidade_id = $1 and a.data = $2::date
-                and (a.guarnicao_id = $3 or exists (select 1 from alocacao_acumulo x where x.alocacao_id = a.id and x.guarnicao_id = $3))`,
-            [u, data, corpo.dados.guarnicaoId],
+                and (a.modelo_id = $3 or exists (select 1 from alocacao_acumulo x where x.alocacao_id = a.id and x.modelo_id = $3))`,
+            [u, data, corpo.dados.modeloId],
           )
         ).rows.map((x) => ({ escalaId: x.escala_id, unidadeId: u, data: x.data, turnoId: x.turno_id }));
-      const desfazer = await comUsuario(dep.banco, usuarioId, (tx) => comPassado(tx, usuarioId, tocar, corpo.dados.justificativa, () => desativar(tx, u, data, corpo.dados.guarnicaoId, usuarioId)));
+      const desfazer = await comUsuario(dep.banco, usuarioId, (tx) => comPassado(tx, usuarioId, tocar, corpo.dados.justificativa, () => desativar(tx, u, data, corpo.dados.modeloId, usuarioId)));
       return c.json({ efetivo: await montarEfetivoDoDia(dep.banco, u, data), desfazer });
     } catch (e) {
       const p = respostaDoPassado(c, e);

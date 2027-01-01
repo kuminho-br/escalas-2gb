@@ -33,11 +33,11 @@ async function criarUnidade(sigla: string, quem: { A?: string; B?: string }, est
   const escala = await inserir(api.banco, 'escala', { unidade_id: u, nome: `Ordinário ${sigla}`, titulo: `Ordinário ${sigla}`, militares_doc: 'todos', dias_doc: 'todos' });
   await inserir(api.banco, 'escala_servico', { escala_id: escala, servico_id: servico, ordem: 1 }, 'escala_id');
   await api.banco.query('insert into escala_estado (escala_id, mes, estado) values ($1, $2::date, $3)', [escala, `${MES}-01`, estado]);
-  const guarnicao = await inserir(api.banco, 'guarnicao', { unidade_id: u, nome: `ABT ${sigla}` });
-  const versao = await inserir(api.banco, 'guarnicao_versao', { guarnicao_id: guarnicao, vigencia_desde: `${MES}-01`, ativa: true, prioridade: 1 });
-  await inserir(api.banco, 'composicao', { guarnicao_versao_id: versao, funcao_id: funcao, minimo: 1, maximo: 1 });
+  const guarnicao = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: u, nome: `ABT ${sigla}` });
+  const versao = await inserir(api.banco, 'modelo_guarnicao_versao', { modelo_id: guarnicao, vigencia_desde: `${MES}-01`, ativa: true, prioridade: 1 });
+  await inserir(api.banco, 'composicao', { modelo_versao_id: versao, funcao_id: funcao, minimo: 1, maximo: 1 });
   for (const [letra, nome] of Object.entries(quem) as ['A' | 'B', string][]) {
-    await inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servico, turno_id: turnos[letra], data: DIA, guarnicao_id: guarnicao, funcao_id: funcao, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servico, turno_id: turnos[letra], data: DIA, modelo_id: guarnicao, funcao_id: funcao, origem: 'manual' });
   }
 }
 const textos = (registro: TextoNaFolha[]) => registro.map((t) => t.texto);

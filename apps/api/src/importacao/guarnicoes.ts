@@ -93,7 +93,7 @@ export const importadorGuarnicoes: Importador<Plano> = {
     abas: [{ nome: ABA, colunas: Object.values(COLUNAS) }],
     async valores({ tx, unidadeId }) {
       const funcoes = await funcoesVisiveis(tx, unidadeId);
-      const guarnicoes = (await tx.query<{ nome: string }>('select nome from guarnicao where unidade_id = $1 order by nome', [unidadeId])).rows;
+      const guarnicoes = (await tx.query<{ nome: string }>('select nome from modelo_guarnicao where unidade_id = $1 order by nome', [unidadeId])).rows;
       return [
         { titulo: 'Funções cadastradas (coluna FUNÇÃO)', itens: funcoes.length ? funcoes.map((f) => (f.herdada ? `${f.nome} (${f.unidadeSigla})` : f.nome)) : ['Ainda não há funções: a importação cria as que aparecerem na coluna FUNÇÃO.'] },
         { titulo: 'Guarnições já cadastradas (coluna GUARNIÇÃO)', itens: guarnicoes.length ? guarnicoes.map((g) => g.nome) : ['Nenhuma ainda.'] },
@@ -230,7 +230,7 @@ export const importadorGuarnicoes: Importador<Plano> = {
     problemas.sort((a, b) => a.linha - b.linha);
 
     // contra o que já está no sistema
-    const existentes = (await tx.query<{ id: string; nome: string }>('select id, nome from guarnicao where unidade_id = $1', [unidadeId])).rows;
+    const existentes = (await tx.query<{ id: string; nome: string }>('select id, nome from modelo_guarnicao where unidade_id = $1', [unidadeId])).rows;
     const porChave = new Map(existentes.map((g) => [normalizar(g.nome), g]));
     const doSistema = await versoesDasGuarnicoes(tx, existentes.map((g) => g.id));
 
@@ -240,10 +240,10 @@ export const importadorGuarnicoes: Importador<Plano> = {
     let iguais = 0;
     // 6.306: os nomes novos (de guarnição e de função) contra a linha da árvore, numa consulta para cada cadastro
     // 6.306.1: a guarnição que a unidade herda de cima, pelo nome, liga a ela ("em vigor" é no mês mais recente entre hoje e a planilha): conta como igual, com aviso, e nada é gravado (nem versão, nem função)
-    const herdadas = new Map(encobrir(await candidatos(tx, 'guarnicao', unidadeId, [hoje.slice(0, 7), ...meses].sort().at(-1))).filter((i) => i.herdadoDe !== null && !porChave.has(normalizar(i.nome))).map((i) => [normalizar(i.nome), i] as const));
+    const herdadas = new Map(encobrir(await candidatos(tx, 'modelo_guarnicao', unidadeId, [hoje.slice(0, 7), ...meses].sort().at(-1))).filter((i) => i.herdadoDe !== null && !porChave.has(normalizar(i.nome))).map((i) => [normalizar(i.nome), i] as const));
     // 6.306.1.1: o aviso só sai quando as versões da planilha diferem das de cima no mês delas (uma consulta, só das herdadas que a planilha cita)
     const versoesDasHerdadas = await versoesDasGuarnicoes(tx, [...porGuarnicao.keys()].flatMap((k) => herdadas.get(k)?.id ?? []));
-    const guarnicoesNaLinha = await nomesNaLinha(tx, 'guarnicao', unidadeId, [...porGuarnicao].filter(([k]) => !porChave.has(k) && !herdadas.has(k)).map(([, g]) => g.nome));
+    const guarnicoesNaLinha = await nomesNaLinha(tx, 'modelo_guarnicao', unidadeId, [...porGuarnicao].filter(([k]) => !porChave.has(k) && !herdadas.has(k)).map(([, g]) => g.nome));
     const funcoesNaLinha = await nomesNaLinha(tx, 'funcao', unidadeId, [...porGuarnicao.values()].flatMap((g) => g.versoes.flatMap((v) => v.composicao.map((f) => f.funcao))).filter((f) => !conhecidas.has(normalizar(f))));
     const funcoesBarradas = new Set<string>();
     for (const [chave, g] of porGuarnicao) {
@@ -333,7 +333,7 @@ export const importadorGuarnicoes: Importador<Plano> = {
     for (const nome of plano.funcoesNovas) await tx.query('insert into funcao (unidade_id, nome) values ($1, $2)', [unidadeId, nome]);
     const ids = new Map((await funcoesVisiveis(tx, unidadeId)).map((f) => [f.chave, f.id]));
     for (const g of plano.guarnicoes) {
-      const id = g.existenteId ?? (await tx.query<{ id: string }>('insert into guarnicao (unidade_id, nome) values ($1, $2) returning id', [unidadeId, g.nome])).rows[0]!.id;
+      const id = g.existenteId ?? (await tx.query<{ id: string }>('insert into modelo_guarnicao (unidade_id, nome) values ($1, $2) returning id', [unidadeId, g.nome])).rows[0]!.id;
       for (const v of g.versoes) {
         const versao: VersaoGuarnicao = {
           viatura: v.viatura,

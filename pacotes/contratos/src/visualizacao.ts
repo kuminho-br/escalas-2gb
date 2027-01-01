@@ -55,7 +55,7 @@ export type LinhaDaFuncaoNaCorporacao =
   | { funcao: string; vaga: true; saiuPorAfastamento?: { posto: string; nomeGuerra: string; matricula: string; afastamento: string } };
 /** `descricao` é o tipo de viatura da versão do mês; `escala` é a que o cartão diz (a prévia, quando há prévia no cartão), com o id (6.161: o documento do dia segue os "Dias no documento" dela). */
 export type GuarnicaoNaCorporacao = {
-  guarnicaoId: string;
+  modeloId: string;
   nome: string;
   descricao: string | null;
   viatura: string | null;

@@ -8,10 +8,10 @@ import { AdicionarServico } from '@/componentes/grade/AdicionarServico';
 
 // 6.73: o acabamento da Grade e do "Adicionar serviço" (os degraus e a árvore inteira têm os testes em degraus-da-unidade.test.tsx; o fim de semana, em grade-afastados.test.tsx).
 const opcao = (o: Partial<OpcaoDeServico>): OpcaoDeServico => ({
-  escalaId: 'e-ord', escala: 'Ordinário', inicio: '08:00', fim: '20:00', guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null,
+  escalaId: 'e-ord', escala: 'Ordinário', inicio: '08:00', fim: '20:00', modeloId: null, guarnicao: null, funcaoId: null, funcao: null,
   servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto', semVoluntariado: false }], semVoluntariado: false, ordinario: true, ...o,
 });
-const vaga = (guarnicaoId: string, guarnicao: string, funcaoId: string, funcao: string) => ({ guarnicaoId, guarnicao, funcaoId, funcao });
+const vaga = (modeloId: string, guarnicao: string, funcaoId: string, funcao: string) => ({ modeloId, guarnicao, funcaoId, funcao });
 
 describe('"Adicionar serviço": a função de abertura', () => {
   const OPCOES = [

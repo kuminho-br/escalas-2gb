@@ -21,7 +21,7 @@ export function TurnoDoDia({ turno, dia, primeiroCartao }: { turno: TurnoNaCorpo
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.75rem),1fr))] items-start gap-3">
         {turno.guarnicoes.map((g, i) => (
-          <CartaoDaGuarnicaoDoDia key={g.guarnicaoId} g={g} ordem={primeiroCartao + i} />
+          <CartaoDaGuarnicaoDoDia key={g.modeloId} g={g} ordem={primeiroCartao + i} />
         ))}
       </div>
     </section>

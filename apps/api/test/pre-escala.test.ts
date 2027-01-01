@@ -40,7 +40,7 @@ async function criarMilitar(nome: string, daEquipe: string, antiguidade: number,
 }
 let posto: string;
 const nomeDe = (id: string) => Object.entries(militar).find(([, v]) => v === id)![0];
-const noTurno = (novas: { data: string; turnoId: string; militarId: string; guarnicaoId: string | null; funcaoId: string | null }[], d: number, turnoId: string) =>
+const noTurno = (novas: { data: string; turnoId: string; militarId: string; modeloId: string | null; funcaoId: string | null }[], d: number, turnoId: string) =>
   Object.fromEntries(novas.filter((x) => x.data === dia(d) && x.turnoId === turnoId).map((x) => [nomeDe(x.militarId), x]));
 
 beforeAll(async () => {
@@ -67,10 +67,10 @@ beforeAll(async () => {
   escalaSoNoA = await novaEscala('Ordinário curto', [pronto]);
   escalaSemPronto = await novaEscala('Sem Pronto', []);
   const vinculos = (id: string, itens: unknown[]) => api.pedir('escalante', 'PUT', `/api/escalas/${id}/vinculos/${mes}`, { itens });
-  expect((await vinculos(escala, [{ guarnicaoId: abt, ...A }, { guarnicaoId: abt, ...B }, { guarnicaoId: ar, ...A }, { guarnicaoId: ar, ...B }])).status).toBe(200);
-  expect((await vinculos(escalaSoNoA, [{ guarnicaoId: abt, ...A }, { guarnicaoId: abt, ...B }, { guarnicaoId: ar, ...A }])).status).toBe(200);
+  expect((await vinculos(escala, [{ modeloId: abt, ...A }, { modeloId: abt, ...B }, { modeloId: ar, ...A }, { modeloId: ar, ...B }])).status).toBe(200);
+  expect((await vinculos(escalaSoNoA, [{ modeloId: abt, ...A }, { modeloId: abt, ...B }, { modeloId: ar, ...A }])).status).toBe(200);
   const ordem = [[abt, motorista, 1], [ar, chefe, 1], [abt, combatente, 1], [abt, combatente, 2]] as const;
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/ordem/${mes}`, { itens: ordem.map(([guarnicaoId, funcaoId, vaga]) => ({ guarnicaoId, funcaoId, vaga })) })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/ordem/${mes}`, { itens: ordem.map(([modeloId, funcaoId, vaga]) => ({ modeloId, funcaoId, vaga })) })).status).toBe(200);
   await criarMilitar('A1', 'Alfa', 1, ['B']);
   await criarMilitar('A2', 'Alfa', 2, ['E']);
   await criarMilitar('A3', 'Alfa', 3);
@@ -117,11 +117,11 @@ describe('quem entra em cada turno (equipe do dia 1 = ALFA: dias 1, 5, 9… ALFA
     for (const t of [turnoA, turnoB]) {
       const dia1 = noTurno(novas, 1, t);
       expect(Object.keys(dia1).sort()).toEqual(['A1', 'A2', 'A3']);
-      for (const x of Object.values(dia1)) expect(x).toMatchObject({ guarnicaoId: null, funcaoId: null });
+      for (const x of Object.values(dia1)) expect(x).toMatchObject({ modeloId: null, funcaoId: null });
     }
     // cinco militares da BRAVO no dia 2, todos sem guarnição (a pré-escala não preenche vagas)
     expect(Object.keys(noTurno(novas, 2, turnoA))).toHaveLength(5);
-    expect(novas.every((n) => n.guarnicaoId === null && n.funcaoId === null)).toBe(true);
+    expect(novas.every((n) => n.modeloId === null && n.funcaoId === null)).toBe(true);
     expect(previa.entramNoTurno).toBe(novas.filter((n) => n.servicoId === pronto).length);
     expect('vazias' in previa).toBe(false);
     expect('semGuarnicao' in previa).toBe(false);
@@ -160,7 +160,7 @@ describe('quem entra em cada turno (equipe do dia 1 = ALFA: dias 1, 5, 9… ALFA
 
 describe('gerar de novo (Review Focus 1)', () => {
   it('quem já está escalado à mão (com guarnição, no turno) não é mexido nem duplicado', async () => {
-    await inserir(api.banco, 'alocacao', { militar_id: militar.A3, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: dia(1), guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: militar.A3, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: dia(1), modelo_id: abt, funcao_id: combatente, origem: 'manual' });
     const { novas } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao);
     const a = noTurno(novas, 1, turnoA);
     expect(a).not.toHaveProperty('A3');
@@ -226,7 +226,7 @@ describe('as rotas da prévia e da gravação', () => {
     const corpo = await r.json();
     expect(corpo.gravadas).toBe(previa.entramNoTurno + previa.entramNoExpediente);
     expect(await gravadasNoBanco(mes)).toBe(previa.entramNoTurno + previa.entramNoExpediente);
-    const comGuarnicao = (await api.banco.query<{ n: number }>("select count(*)::int as n from alocacao where origem = 'pre_escala' and guarnicao_id is not null")).rows[0]!.n;
+    const comGuarnicao = (await api.banco.query<{ n: number }>("select count(*)::int as n from alocacao where origem = 'pre_escala' and modelo_id is not null")).rows[0]!.n;
     expect(comGuarnicao).toBe(0);
     const dia2 = corpo.escala.dias[1].faixas.find((f: { inicio: string }) => f.inicio === '08:00');
     expect(dia2.semPosto.map((o: { nomeGuerra: string }) => o.nomeGuerra).sort()).toEqual(['B1', 'B2', 'B3', 'B4', 'B5']);

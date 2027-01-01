@@ -14,7 +14,7 @@ const gente = (funcao: string, nomeGuerra: string, matricula: string, cnh: strin
   funcao, vaga: false, posto: 'SD', nomeGuerra, matricula, servico: PRONTO, ...(cnh ? { motorista: { cnh, ordemDoPosto, antiguidade: null } } : {}),
 });
 const guarnicao = (nome: string, linhas: LinhaDaFuncaoNaCorporacao[]): GuarnicaoNaCorporacao => ({
-  guarnicaoId: `g-${nome}`, nome, descricao: null, viatura: null, ativada: true, escala: { escalaId: 'e1', nome: 'Ordinário', estado: 'publicada' }, linhas,
+  modeloId: `g-${nome}`, nome, descricao: null, viatura: null, ativada: true, escala: { escalaId: 'e1', nome: 'Ordinário', estado: 'publicada' }, linhas,
 });
 const efetivo = (unidadeId: string, sigla: string, turnos: EfetivoDaCorporacao['turnos']): EfetivoDaCorporacao => ({
   dia: DIA, unidadeId, unidadeSigla: sigla, turnos, escalas: [{ escalaId: 'e1', nome: 'Ordinário', cor: '#2F8F5B', estado: 'publicada', emRetificacao: false }],

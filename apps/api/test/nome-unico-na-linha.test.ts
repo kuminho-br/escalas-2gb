@@ -131,10 +131,10 @@ describe('a regra no banco, sem passar pela rota', () => {
   it('textoExato: nos cinco cadastros, o banco recusa com o texto da regra, de cima para baixo e de baixo para cima', async () => {
     const colunas: Record<string, string> = { servico: "tipo, cor", escala: "titulo, militares_doc, dias_doc", guarnicao: "nome", funcao: "nome", equipe: "tipo" };
     const valores: Record<string, string> = { servico: "'ordinario', '#2F8F5B'", escala: "'T', 'todos', 'todos'", guarnicao: "'Baixa'", funcao: "'Baixa'", equipe: "'adm'" };
-    for (const t of ['servico', 'escala', 'guarnicao', 'funcao', 'equipe']) {
-      const extra = (n: string) => (t === 'guarnicao' || t === 'funcao' ? `, ${valores[t]!.replace('Baixa', n)}` : `, ${valores[t]}`);
-      const cols = (t === 'guarnicao' || t === 'funcao' ? '' : `, ${colunas[t]}`);
-      const inserir = (u: string, n: string) => api.banco.query(`insert into ${t} (unidade_id, nome${cols}) values ($1, $2${t === 'guarnicao' || t === 'funcao' ? '' : extra(n)})`, [u, n]);
+    for (const t of ['servico', 'escala', 'modelo_guarnicao', 'funcao', 'equipe']) {
+      const extra = (n: string) => (t === 'modelo_guarnicao' || t === 'funcao' ? `, ${valores[t]!.replace('Baixa', n)}` : `, ${valores[t]}`);
+      const cols = (t === 'modelo_guarnicao' || t === 'funcao' ? '' : `, ${colunas[t]}`);
+      const inserir = (u: string, n: string) => api.banco.query(`insert into ${t} (unidade_id, nome${cols}) values ($1, $2${t === 'modelo_guarnicao' || t === 'funcao' ? '' : extra(n)})`, [u, n]);
       await inserir(api.ids.gb, `Banco ${t}`);
       await expect(inserir(api.ids.secao, `BANCO ${t}`)).rejects.toThrow(textoDaRecusa(`Banco ${t}`, await nomeDaUnidade(api.ids.gb)));
       await expect(inserir(api.ids.raiz, `banco ${t}`)).rejects.toThrow(textoDaRecusa(`Banco ${t}`, await nomeDaUnidade(api.ids.gb)));
@@ -208,7 +208,7 @@ describe('a importação aponta a linha (6.306)', () => {
     expect(r.status).toBe(200);
     return (await r.json()) as { problemas: { aba: string; linha: number; mensagem: string }[]; novos: unknown[] };
   };
-  const nada = async () => (await api.banco.query<{ n: number }>("select (select count(*) from servico where unidade_id = $1 and nome ilike 'Imp Serviço') + (select count(*) from escala where unidade_id = $1 and nome ilike 'Imp Escala') + (select count(*) from guarnicao where unidade_id = $1 and nome ilike 'Imp Guarnição') as n", [api.ids.gb])).rows[0]!.n;
+  const nada = async () => (await api.banco.query<{ n: number }>("select (select count(*) from servico where unidade_id = $1 and nome ilike 'Imp Serviço') + (select count(*) from escala where unidade_id = $1 and nome ilike 'Imp Escala') + (select count(*) from modelo_guarnicao where unidade_id = $1 and nome ilike 'Imp Guarnição') as n", [api.ids.gb])).rows[0]!.n;
 
   it('importacaoApontaALinha: serviço, escala e guarnição novos com o nome de um de baixo (que a unidade não enxerga; o de cima é ligado, 6.306.1) voltam como linha com problema, e nada é gravado', async () => {
     await CADASTROS[0]!.criar(api.ids.secao, 'Imp Serviço');
@@ -242,7 +242,7 @@ describe('a importação aponta a linha (6.306)', () => {
     const CAB_G = ['VIGÊNCIA', 'GUARNIÇÃO', 'VIATURA', 'TIPO', 'ATIVAR', 'PRIORIDADE', 'CNH', 'FUNÇÃO', 'MÍNIMO', 'MÁXIMO'];
     const g = await importar({ 'GUARNIÇÕES': [CAB_G, ['', 'Imp Nova Alta', '', '', 'SIM', 1, '', 'imp função baixa', 1, 1]] }, 'guarnicoes', true, () => api.ids.gb, 'admin');
     expect(g.problemas).toContainEqual({ aba: 'GUARNIÇÕES', linha: 2, mensagem: textoDaRecusa('Imp Função Baixa', await nomeDaUnidade(api.ids.secao)), solucao: expect.any(String) });
-    expect((await api.banco.query('select 1 from guarnicao where nome = $1', ['Imp Nova Alta'])).rows).toHaveLength(0);
+    expect((await api.banco.query('select 1 from modelo_guarnicao where nome = $1', ['Imp Nova Alta'])).rows).toHaveLength(0);
   });
 
   it('funcaoDeBaixoRecusada: criar pela rota uma função no GB com o nome de uma da 1ª SB é recusado (a rota só olhava para cima)', async () => {

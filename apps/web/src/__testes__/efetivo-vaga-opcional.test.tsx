@@ -14,7 +14,7 @@ const ocupado = (nomeGuerra: string): TrechoNoEfetivo => ({
   ocupante: { militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', servico: EXP, motorista: false, cnh: [], acumulo: false, alocacoes: [aloc(`a-${nomeGuerra}`)] },
 });
 const opcional = (tipo: 'vaga' | 'linha'): TrechoNoEfetivo => ({ inicio: 480, fim: 1020, ocupante: null, opcoes: OPCOES, opcional: tipo });
-const guarnicao = (g: Partial<GuarnicaoNoEfetivo>): GuarnicaoNoEfetivo => ({ guarnicaoId: 'g-exp', nome: 'Expediente', viatura: null, ordem: 1, ativada: true, horarios: [{ inicio: '08:00', fim: '17:00' }], faltas: [], funcoes: [], alocados: 3, ...g });
+const guarnicao = (g: Partial<GuarnicaoNoEfetivo>): GuarnicaoNoEfetivo => ({ modeloId: 'g-exp', nome: 'Expediente', viatura: null, ordem: 1, ativada: true, horarios: [{ inicio: '08:00', fim: '17:00' }], faltas: [], funcoes: [], alocados: 3, ...g });
 const efetivo = (g: GuarnicaoNoEfetivo): EfetivoDoDia => ({ data: DIA, meta: { origem: 'dia', total: 1, ativadas: 1 }, guarnicoes: [g], desativadas: [], cotas: [], semEscala: [], semFuncao: [] });
 const CANDIDATOS = {
   aptos: [{ militarId: 'm-zulu', posto: 'SD', nomeGuerra: 'ZULU', matricula: '100099-9', equipe: null, jornada: 'pronto', servicos: [{ servicoId: 's-exp', turnoId: 't-a', nome: 'Expediente' }] }],
@@ -69,7 +69,7 @@ describe('a vaga opcional no Efetivo por dia (6.134, item 154)', () => {
     await userEvent.click(primeira!);
     const dialogo = await screen.findByRole('dialog', { name: 'Escolher militar' });
     await userEvent.click(await within(dialogo).findByRole('button', { name: /ZULU/ }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-ord/alocacoes')).toEqual({ militarId: 'm-zulu', data: DIA, turnoId: 't-a', guarnicaoId: 'g-exp', funcaoId: 'f-aux' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-ord/alocacoes')).toEqual({ militarId: 'm-zulu', data: DIA, turnoId: 't-a', modeloId: 'g-exp', funcaoId: 'f-aux' }));
     expect(chamadasA(f, 'POST /api/escalas/e-ord/alocacoes')).toBe(1);
   });
 
@@ -111,7 +111,7 @@ describe('a função sem limite no Efetivo por dia (6.134, item 138)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Auxiliar: solte aqui para pôr mais um' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Escolher militar' });
     await userEvent.click(await within(dialogo).findByRole('button', { name: /ZULU/ }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-ord/alocacoes')).toMatchObject({ militarId: 'm-zulu', guarnicaoId: 'g-exp', funcaoId: 'f-aux' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-ord/alocacoes')).toMatchObject({ militarId: 'm-zulu', modeloId: 'g-exp', funcaoId: 'f-aux' }));
   });
 });
 

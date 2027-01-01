@@ -33,7 +33,7 @@ const servicoComTurnos = async (nome: string, tipo: string, turnos: [string, str
 const alocar = (nome: string, servicoNome: string, letra: 'a' | 'b', data: string, escalaId = escala) =>
   inserir(api.banco, 'alocacao', {
     militar_id: militar[nome], escala_id: escalaId, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]![letra]!, data,
-    guarnicao_id: escalaId === escala ? abt : null, funcao_id: escalaId === escala ? combatente : null, origem: 'manual',
+    modelo_id: escalaId === escala ? abt : null, funcao_id: escalaId === escala ? combatente : null, origem: 'manual',
   });
 const limpar = () => api.banco.exec('delete from permuta_item; delete from permuta; delete from alocacao');
 const lista = async (quem: Pessoa, alocacaoId: string): Promise<ListaDeTroca> => {
@@ -66,7 +66,7 @@ beforeAll(async () => {
   abt = (await g.json()).id;
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.Pronto!.id, servico.JES!.id, servico.Bioma!.id] })).status).toBe(200);
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }, { guarnicaoId: abt, inicio: '08:00', fim: '16:00' }] })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }, { modeloId: abt, inicio: '20:00', fim: '08:00' }, { modeloId: abt, inicio: '08:00', fim: '16:00' }] })).status).toBe(200);
   dosOficiais = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Dos oficiais' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${dosOficiais}/servicos`, { servicoIds: [servico.JES!.id] })).status).toBe(200);
   await api.banco.query("update escala set distribuicao = 'rodada_de_cotas' where id = $1", [dosOficiais]);
@@ -245,7 +245,7 @@ describe('o tempo da lista numa unidade grande (Review Focus 5)', () => {
     for (let d = 1; d <= 31; d++) {
       for (const [letra, quantos] of [['a', 8], ['b', 7]] as const) {
         for (let k = 0; k < quantos; k++) {
-          await inserir(api.banco, 'alocacao', { militar_id: todos[vez++ % todos.length], escala_id: escala, servico_id: servico.Pronto!.id, turno_id: servico.Pronto![letra]!, data: dia(d), guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
+          await inserir(api.banco, 'alocacao', { militar_id: todos[vez++ % todos.length], escala_id: escala, servico_id: servico.Pronto!.id, turno_id: servico.Pronto![letra]!, data: dia(d), modelo_id: abt, funcao_id: combatente, origem: 'manual' });
         }
       }
     }

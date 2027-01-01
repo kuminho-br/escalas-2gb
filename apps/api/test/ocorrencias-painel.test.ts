@@ -34,8 +34,8 @@ describe('o painel diário das guarnições', () => {
   });
 
   it('a guarnição de modelo desativado no mês sai do painel', async () => {
-    const velha = await inserir(c.api.banco, 'guarnicao', { unidade_id: c.ids.sb, nome: 'Velha' });
-    await inserir(c.api.banco, 'guarnicao_versao', { guarnicao_id: velha, vigencia_desde: '2027-01-01', ativa: false });
+    const velha = await inserir(c.api.banco, 'modelo_guarnicao', { unidade_id: c.ids.sb, nome: 'Velha' });
+    await inserir(c.api.banco, 'modelo_guarnicao_versao', { modelo_id: velha, vigencia_desde: '2027-01-01', ativa: false });
     expect((await painel('desp')).map((x) => x.nome)).not.toContain('Velha');
   });
 
@@ -49,7 +49,7 @@ describe('o painel diário das guarnições', () => {
     expect(abt.situacao).toEqual({ tipo: 'indisponivel', motivo: 'Baixada: Pneu furado' });
     expect(abt.baixa).toMatchObject({ motivo: 'Pneu furado', previsaoDeVolta: '2027-03-10T18:00:00.000Z' });
     const o = (await (await c.p.desp.pedir('POST', '/api/ocorrencias', { unidadeId: c.ids.sb, codigoIbge: '2600001', naturezaId: c.ids.natureza })).json()) as Ocorrencia;
-    const r = await c.p.desp.pedir('POST', `/api/ocorrencias/${o.id}/empenhos`, { guarnicaoId: c.ids.abt });
+    const r = await c.p.desp.pedir('POST', `/api/ocorrencias/${o.id}/empenhos`, { modeloId: c.ids.abt });
     expect(r.status).toBe(409);
     expect(((await r.json()) as { erro: string }).erro).toBe('A guarnição está baixada: marque a volta antes.');
     expect((await c.p.desp.pedir('POST', `/api/guarnicoes/${c.ids.abt}/voltou`)).status).toBe(200);

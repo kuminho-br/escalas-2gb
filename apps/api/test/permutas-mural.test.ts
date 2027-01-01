@@ -31,7 +31,7 @@ const servicoComTurnos = async (nome: string, tipo: string, turnos: [string, str
 const alocar = (quem: Pessoa, servicoNome: string, data: string, escalaId = escala) =>
   inserir(api.banco, 'alocacao', {
     militar_id: quem.militarId, escala_id: escalaId, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]!.a, data,
-    guarnicao_id: escalaId === escala ? abt : null, funcao_id: escalaId === escala ? combatente : null, origem: 'manual',
+    modelo_id: escalaId === escala ? abt : null, funcao_id: escalaId === escala ? combatente : null, origem: 'manual',
   });
 const limpar = () => api.banco.exec('delete from resposta_a_oferta; delete from oferta_de_permuta; delete from permuta_item; delete from permuta; delete from alocacao');
 
@@ -58,7 +58,7 @@ beforeAll(async () => {
   abt = (await g.json()).id;
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.Pronto!.id, servico.JES!.id] })).status).toBe(200);
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
   dosOficiais = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Dos oficiais' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${dosOficiais}/servicos`, { servicoIds: [servico.JES!.id] })).status).toBe(200);
   await api.banco.query("update escala set distribuicao = 'rodada_de_cotas' where id = $1", [dosOficiais]);
@@ -295,7 +295,7 @@ describe('o que cada ida ao banco custa', () => {
     for (let i = 0; i < 6; i++) {
       const militarId = await inserir(api.banco, 'militar', { matricula: `10185${i}-${i}`, posto_grad_id: sd, nome_guerra: `MURAL${i}`, motorista: false, cnh: [] });
       await inserir(api.banco, 'rastreio', { militar_id: militarId, unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-10-01' });
-      const a = await inserir(api.banco, 'alocacao', { militar_id: militarId, escala_id: escala, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.a, data: dia(10 + i), guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
+      const a = await inserir(api.banco, 'alocacao', { militar_id: militarId, escala_id: escala, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.a, data: dia(10 + i), modelo_id: abt, funcao_id: combatente, origem: 'manual' });
       await inserir(api.banco, 'oferta_de_permuta', { alocacao_id: a, motivo: 'Consulta', publicada_por: militarId });
     }
     let idas = 0;

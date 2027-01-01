@@ -5,15 +5,15 @@ import { Selecao } from '@/componentes/Selecao';
 import { emHoras, MODOS, NOME_DO_ESTADO, numero, type ItemDoPainel, type Medida, type Modo } from '@/lib/painel-do-mes';
 
 /** O alto do cartão: o modo, a medida (no modo Cotas) e o estado da escala; embaixo, a legenda que liga, desliga e (ao passar o mouse) acende um item o mês inteiro. */
-export function Filtros({ modo, medida, aoMudarModo, aoMudarMedida, guarnicoes, guarnicaoId, aoEscolherGuarnicao, aviso, itens, ligados, totais, estadosVisiveis, estados, aoAlternarEstado, aoAlternarItem, aoAcender }: {
+export function Filtros({ modo, medida, aoMudarModo, aoMudarMedida, guarnicoes, modeloId, aoEscolherGuarnicao, aviso, itens, ligados, totais, estadosVisiveis, estados, aoAlternarEstado, aoAlternarItem, aoAcender }: {
   modo: Modo;
   medida: Medida;
   aoMudarModo: (modo: Modo) => void;
   aoMudarMedida: (medida: Medida) => void;
   /** o seletor de guarnição do modo Funções (6.252): as da unidade, a escolhida (nulo é "Todas") e a troca */
   guarnicoes: GuarnicaoDoPainel[];
-  guarnicaoId: string | null;
-  aoEscolherGuarnicao: (guarnicaoId: string | null) => void;
+  modeloId: string | null;
+  aoEscolherGuarnicao: (modeloId: string | null) => void;
   /** o que o modo deixa de fora */
   aviso: string | null;
   itens: ItemDoPainel[];
@@ -50,7 +50,7 @@ export function Filtros({ modo, medida, aoMudarModo, aoMudarMedida, guarnicoes, 
         {modo === 'funcoes' && (
           <label className="pm-guarnicao">
             <span>Guarnição</span>
-            <Selecao value={guarnicaoId ?? ''} onChange={(e) => aoEscolherGuarnicao(e.target.value || null)} className="w-auto min-w-36">
+            <Selecao value={modeloId ?? ''} onChange={(e) => aoEscolherGuarnicao(e.target.value || null)} className="w-auto min-w-36">
               <option value="">Todas</option>
               {guarnicoes.map((g) => (
                 <option key={g.id} value={g.id}>{g.nome}</option>

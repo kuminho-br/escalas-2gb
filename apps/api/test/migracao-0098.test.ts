@@ -26,7 +26,7 @@ afterAll(async () => {
 describe('migração 0098: funcao_padrao', () => {
   it('a tabela nasce depois da migração, vazia, e a segunda execução não muda o que já estava', async () => {
     expect((await banco.query('select 1 from information_schema.tables where table_name = $1 and table_schema = current_schema()', ['funcao_padrao'])).rows).toEqual([]);
-    await migrarAte(banco, '9999');
+    await migrarAte(banco, '0137'); // 9.1.1: o banco de antes da 0137, onde a tabela do modelo ainda é `guarnicao`
     expect((await banco.query('select 1 from funcao_padrao')).rows).toEqual([]);
     // uma linha gravada sobrevive a uma segunda execução do arquivo (o arquivo só cria o que ainda não existe)
     const unidade = (await banco.query<{ id: string }>('select id from unidade limit 1')).rows[0]!.id;

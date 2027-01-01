@@ -109,16 +109,16 @@ describe('erros esperados', () => {
   });
 
   it('composicao com maximo menor que minimo', async () => {
-    const g = await inserir(banco, 'guarnicao', { unidade_id: unidade, nome: 'UR-1' });
-    const v = await inserir(banco, 'guarnicao_versao', { guarnicao_id: g, vigencia_desde: '2026-11-01' });
-    await expect(inserir(banco, 'composicao', { guarnicao_versao_id: v, funcao_id: funcao, minimo: 2, maximo: 1 })).rejects.toThrow();
+    const g = await inserir(banco, 'modelo_guarnicao', { unidade_id: unidade, nome: 'UR-1' });
+    const v = await inserir(banco, 'modelo_guarnicao_versao', { modelo_id: g, vigencia_desde: '2026-11-01' });
+    await expect(inserir(banco, 'composicao', { modelo_versao_id: v, funcao_id: funcao, minimo: 2, maximo: 1 })).rejects.toThrow();
   });
 
   it('cnh_exigida invalida', async () => {
-    const g = await inserir(banco, 'guarnicao', { unidade_id: unidade, nome: 'UR-2' });
-    const v = await inserir(banco, 'guarnicao_versao', { guarnicao_id: g, vigencia_desde: '2026-11-01' });
+    const g = await inserir(banco, 'modelo_guarnicao', { unidade_id: unidade, nome: 'UR-2' });
+    const v = await inserir(banco, 'modelo_guarnicao_versao', { modelo_id: g, vigencia_desde: '2026-11-01' });
     await expect(
-      inserir(banco, 'composicao', { guarnicao_versao_id: v, funcao_id: funcao, minimo: 1, cnh_exigida: 'F' }),
+      inserir(banco, 'composicao', { modelo_versao_id: v, funcao_id: funcao, minimo: 1, cnh_exigida: 'F' }),
     ).rejects.toThrow();
   });
 });

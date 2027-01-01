@@ -9,7 +9,7 @@ export type OcorrenciaNoAcesso = { id: string; unidadeId: string; diaDeServico: 
 export type ParteDaOcorrencia = 'acionamento' | 'andamento' | 'encerramento' | 'reabrir' | 'anular';
 export type Despacho = { despacha: boolean; por: 'escala' | 'habilitado' | 'assumido' | null; /** os grupamentos em que despacha agora */ gbs: string[] };
 /** Uma função que o militar está cumprindo agora, pela escala. */
-export type EmServico = { unidadeId: string; guarnicaoId: string | null; funcaoId: string | null; despacha: boolean; chefe: boolean };
+export type EmServico = { unidadeId: string; modeloId: string | null; funcaoId: string | null; despacha: boolean; chefe: boolean };
 
 const hhmm = (minutos: number) => `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
 
@@ -18,12 +18,12 @@ const hhmm = (minutos: number) => `${String(Math.floor(minutos / 60)).padStart(2
  * dia, vale a escala como está, em qualquer estado. `$1` é o dia e `$2` a hora de Recife.
  */
 export const NA_ESCALA_AGORA = `(
-  select a.militar_id, a.unidade_id, a.guarnicao_id, a.funcao_id, t.inicio, t.fim
+  select a.militar_id, a.unidade_id, a.modelo_id, a.funcao_id, t.inicio, t.fim
     from alocacao a join turno t on t.id = a.turno_id
    where ((a.data = $1::date and $2::time >= t.inicio and (t.inicio >= t.fim or $2::time < t.fim)) or (a.data = $1::date - 1 and t.inicio >= t.fim and $2::time < t.fim))
      and not exists (select 1 from afastamento f where f.militar_id = a.militar_id and f.inicio <= $1::date and f.fim >= $1::date)
   union all
-  select a.militar_id, a.unidade_id, x.guarnicao_id, x.funcao_id, t.inicio, t.fim
+  select a.militar_id, a.unidade_id, x.modelo_id, x.funcao_id, t.inicio, t.fim
     from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id join turno t on t.id = a.turno_id
    where ((a.data = $1::date and $2::time >= t.inicio and (t.inicio >= t.fim or $2::time < t.fim)) or (a.data = $1::date - 1 and t.inicio >= t.fim and $2::time < t.fim))
      and not exists (select 1 from afastamento f where f.militar_id = a.militar_id and f.inicio <= $1::date and f.fim >= $1::date)
@@ -34,12 +34,12 @@ export const instanteNaEscala = (agora: Date): [string, string] => {
 };
 
 export async function emServicoAgora(c: Consulta, militarId: string, agora: Date): Promise<EmServico[]> {
-  const { rows } = await c.query<{ unidade_id: string; guarnicao_id: string | null; funcao_id: string | null; despacha: boolean; chefe: boolean }>(
-    `select s.unidade_id, s.guarnicao_id, s.funcao_id, coalesce(f.despacha_ocorrencias, false) as despacha, coalesce(f.chefe_da_guarnicao, false) as chefe
+  const { rows } = await c.query<{ unidade_id: string; modelo_id: string | null; funcao_id: string | null; despacha: boolean; chefe: boolean }>(
+    `select s.unidade_id, s.modelo_id, s.funcao_id, coalesce(f.despacha_ocorrencias, false) as despacha, coalesce(f.chefe_da_guarnicao, false) as chefe
        from ${NA_ESCALA_AGORA} s left join funcao f on f.id = s.funcao_id where s.militar_id = $3`,
     [...instanteNaEscala(agora), militarId],
   );
-  return rows.map((r) => ({ unidadeId: r.unidade_id, guarnicaoId: r.guarnicao_id, funcaoId: r.funcao_id, despacha: r.despacha, chefe: r.chefe }));
+  return rows.map((r) => ({ unidadeId: r.unidade_id, modeloId: r.modelo_id, funcaoId: r.funcao_id, despacha: r.despacha, chefe: r.chefe }));
 }
 
 /** O grupamento de uma unidade (ela ou a de cima), o alcance de quem despacha; null para a unidade acima dos grupamentos, de onde não se despacha (senão o alcance seria o de todos eles). */
@@ -97,17 +97,17 @@ export async function despachaNa(c: Consulta, p: Pessoa, unidadeId: string): Pro
  */
 export async function daGuarnicaoEmpenhada(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso): Promise<boolean> {
   if (!p.militarId || !p.emServico.length) return false;
-  const { rows } = await c.query<{ guarnicao_id: string; empenhada_em: Date | string; aberto: boolean; na_lista: boolean }>(
-    `select e.guarnicao_id, e.empenhada_em, (e.chegou_no_zero is null and e.desviada_para is null) as aberto,
+  const { rows } = await c.query<{ modelo_id: string; empenhada_em: Date | string; aberto: boolean; na_lista: boolean }>(
+    `select e.modelo_id, e.empenhada_em, (e.chegou_no_zero is null and e.desviada_para is null) as aberto,
             exists (select 1 from ocorrencia_empenho_militar m where m.empenho_id = e.id and m.militar_id = $2) as na_lista
        from ocorrencia_empenho e where e.ocorrencia_id = $1`,
     [o.id, p.militarId],
   );
   const hoje = diaDeServico(p.agora);
-  const minhas = new Set(p.emServico.map((s) => s.guarnicaoId));
+  const minhas = new Set(p.emServico.map((s) => s.modeloId));
   return rows.some((e) => {
     const doAtendimento = [o.diaDeServico, diaDeServico(new Date(e.empenhada_em)), ...(o.encerradaEm ? [diaDeServico(new Date(o.encerradaEm))] : [])].includes(hoje);
-    if (e.aberto && o.estado !== 'finalizada' && minhas.has(e.guarnicao_id)) return true;
+    if (e.aberto && o.estado !== 'finalizada' && minhas.has(e.modelo_id)) return true;
     return e.na_lista && doAtendimento;
   });
 }
@@ -132,7 +132,7 @@ async function leComoGuarnicao(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso): P
   if (o.diaDeServico !== diaDeServico(p.agora)) return false;
   const gbs: string[] = [];
   for (const s of p.emServico) {
-    const gb = s.guarnicaoId ? await grupamentoDe(c, s.unidadeId) : null;
+    const gb = s.modeloId ? await grupamentoDe(c, s.unidadeId) : null;
     if (gb) gbs.push(gb);
   }
   return despachaNa(c, { ...p, despacho: { ...p.despacho, gbs } }, o.unidadeId);

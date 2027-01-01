@@ -26,7 +26,7 @@ const relidas = (linhas: LinhaDaGrade[], chave = 'eq-alfa'): LinhasDaGrade => ({
 const ESCALA: EscalaDoMes = { escalaId: 'e-ord', unidadeId: U, nome: 'Ordinário', mes: MES, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false };
 const ROTA_GRADE = `GET /api/unidades/${U}/grade/${MES}`;
 const ROTA_LINHAS = `GET /api/unidades/${U}/grade/${MES}/linhas`;
-const NOVA = { militarId: 'm-CABO', data: dia(12), turnoId: 't-a', guarnicaoId: 'g-abt', funcaoId: 'f-chefe' };
+const NOVA = { militarId: 'm-CABO', data: dia(12), turnoId: 't-a', modeloId: 'g-abt', funcaoId: 'f-chefe' };
 
 const chaveDaGrade = consultaGrade(U, MES).queryKey;
 const noCache = (qc: QueryClient) => qc.getQueryData<GradeDoMes>(chaveDaGrade)!;
@@ -222,7 +222,7 @@ describe('quando a Grade inteira continua sendo lida (6.251)', () => {
 
   it('as gravações sem um militar certo (voltar ao turno, desfazer a resolução) leem a Grade inteira', async () => {
     const { f, qc } = await abrirAGrade({ 'POST /api/alocacoes/a-1/voltar-ao-turno': { status: 200, corpo: ESCALA }, 'POST /api/resolucoes/desfazer': { status: 200, corpo: ESCALA } });
-    await voltarAoTurno(qc, 'a-1', { guarnicaoId: 'g-abt', funcaoId: 'f-chefe' });
+    await voltarAoTurno(qc, 'a-1', { modeloId: 'g-abt', funcaoId: 'f-chefe' });
     await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
     await desfazerResolucao(qc, { alocacaoId: 'a-9', remocaoId: null, justificativa: 'teste' } as never);
     await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(3));

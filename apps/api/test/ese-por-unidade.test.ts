@@ -177,7 +177,7 @@ describe('o que vale para a unidade', () => {
     expect((await ler(g, api.ids.secao)).normal.lancamentoId).toBe(Y.id);
     expect((await lancar(g, 'normal', api.ids.secao, null)).status).toBe(200);
     expect((await ler(g, api.ids.secao)).normal).toEqual({ lancamentoId: X.id, lancamentoDe: '2º GB', funcoes: [{ funcaoId: motorista, acumuladas: [], eseFuncaoId: xMotorista.id, de: '2º GB' }] });
-    expect((await api.banco.query('select 1 from guarnicao_ese where guarnicao_id = $1 and unidade_id = $2', [g, api.ids.secao])).rows).toHaveLength(0);
+    expect((await api.banco.query('select 1 from modelo_guarnicao_ese where modelo_id = $1 and unidade_id = $2', [g, api.ids.secao])).rows).toHaveLength(0);
   });
 
   it('apagar uma chave (eseFuncaoId nulo) só apaga a linha da unidade, e o que é de cima volta a valer', async () => {
@@ -213,7 +213,7 @@ describe('o que vale para a unidade', () => {
     await funcoes(g, 'normal', api.ids.secao, [{ funcaoId: motorista, eseFuncaoId: xMotorista.id }]);
     await lancar(g, 'normal', api.ids.secao, Y.id);
     expect((await ler(g, api.ids.secao)).normal).toEqual({ lancamentoId: Y.id, lancamentoDe: null, funcoes: [] });
-    expect((await api.banco.query('select 1 from guarnicao_ese_funcao f join guarnicao_ese b on b.id = f.guarnicao_ese_id where b.guarnicao_id = $1', [g])).rows).toHaveLength(1);
+    expect((await api.banco.query('select 1 from modelo_guarnicao_ese_funcao f join modelo_guarnicao_ese b on b.id = f.modelo_ese_id where b.modelo_id = $1', [g])).rows).toHaveLength(1);
     await lancar(g, 'normal', api.ids.secao, X.id);
     expect((await ler(g, api.ids.secao)).normal.funcoes).toHaveLength(1);
   });
@@ -298,7 +298,7 @@ describe('quem altera', () => {
     expect((await lancar(g, 'acumulada', api.ids.gb, Z.id, 'gestorGb')).status).toBe(200);
     expect((await ler(g, api.ids.secao)).acumulada.lancamentoId).toBe(Z.id);
     // o bloco do 2º GB não foi criado
-    expect((await api.banco.query('select 1 from guarnicao_ese where guarnicao_id = $1 and unidade_id = $2', [g, api.ids.gb])).rows).toHaveLength(0);
+    expect((await api.banco.query('select 1 from modelo_guarnicao_ese where modelo_id = $1 and unidade_id = $2', [g, api.ids.gb])).rows).toHaveLength(0);
     // quem não cuida da dona continua com 403, e sem acesso nenhum, também
     expect((await lancar(g, 'normal', api.ids.gb, Y.id, 'semPapel')).status).toBe(403);
   });
@@ -348,7 +348,7 @@ describe('a adaptação', () => {
     const r = await api.pedir('escalante', 'POST', `/api/guarnicoes/${g}/adaptar`, { unidadeId: api.ids.secao, desde });
     expect(r.status).toBe(201);
     const copia = ((await r.json()) as { id: string }).id;
-    const doBanco = (await api.banco.query<{ unidade_id: string; modo: string; lancamento_id: string | null }>('select unidade_id, modo, lancamento_id from guarnicao_ese where guarnicao_id = $1 order by modo', [copia])).rows;
+    const doBanco = (await api.banco.query<{ unidade_id: string; modo: string; lancamento_id: string | null }>('select unidade_id, modo, lancamento_id from modelo_guarnicao_ese where modelo_id = $1 order by modo', [copia])).rows;
     expect(doBanco).toEqual([
       { unidade_id: api.ids.secao, modo: 'acumulada', lancamento_id: Z.id },
       { unidade_id: api.ids.secao, modo: 'normal', lancamento_id: X.id },
@@ -372,6 +372,6 @@ describe('a adaptação', () => {
     const r = await api.pedir('escalante', 'POST', `/api/guarnicoes/${g}/adaptar`, { unidadeId: api.ids.secao, desde });
     expect(r.status).toBe(201);
     const copia = ((await r.json()) as { id: string }).id;
-    expect((await api.banco.query('select 1 from guarnicao_ese where guarnicao_id = $1', [copia])).rows).toHaveLength(0);
+    expect((await api.banco.query('select 1 from modelo_guarnicao_ese where modelo_id = $1', [copia])).rows).toHaveLength(0);
   });
 });

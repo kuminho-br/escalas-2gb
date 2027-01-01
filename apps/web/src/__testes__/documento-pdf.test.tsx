@@ -12,7 +12,7 @@ const DIA_8: EfetivoDaCorporacao = {
   dia: '2026-12-08', unidadeId: 'u-1sb', unidadeSigla: '1ª SB',
   turnos: [{
     letra: 'A', inicio: '08:00', fim: '20:00', fimNoDiaSeguinte: false, desde: 0,
-    guarnicoes: [{ guarnicaoId: 'g1', nome: 'ABT-01', descricao: 'Auto bomba tanque', viatura: 'ABT 01', ativada: true, escala: { escalaId: 'e1', nome: 'Escala ordinária', estado: 'publicada' }, linhas: [{ funcao: 'Chefe', vaga: false, posto: 'CB', nomeGuerra: 'BARRETO', matricula: '102300-0', servico: { nome: 'Pronto', cor: '#2F8F5B' } }] }],
+    guarnicoes: [{ modeloId: 'g1', nome: 'ABT-01', descricao: 'Auto bomba tanque', viatura: 'ABT 01', ativada: true, escala: { escalaId: 'e1', nome: 'Escala ordinária', estado: 'publicada' }, linhas: [{ funcao: 'Chefe', vaga: false, posto: 'CB', nomeGuerra: 'BARRETO', matricula: '102300-0', servico: { nome: 'Pronto', cor: '#2F8F5B' } }] }],
   }],
   escalas: [{ escalaId: 'e1', nome: 'Escala ordinária', cor: '#2F8F5B', estado: 'publicada', emRetificacao: false }],
 };
@@ -20,7 +20,7 @@ const SEM_NADA: EfetivoDaCorporacao = { dia: '2026-12-10', unidadeId: 'u-1sb', u
 const ocupante = (nome: string): OcupanteDaVaga => ({
   alocacaoId: `a-${nome}`, acumuloId: null, acumulaCom: [], militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, motorista: false, cnh: [], matricula: '', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A',
 });
-const card: CardDaGuarnicao = { guarnicaoId: 'g1', nome: 'ABT', viatura: null, prioridade: 1, completa: true, faltam: [], funcoes: [{ funcaoId: 'f1', funcao: 'Motorista', minimo: 1, maximo: 1, cnhExigida: null, ocupantes: [ocupante('MOTOR')] }] };
+const card: CardDaGuarnicao = { modeloId: 'g1', nome: 'ABT', viatura: null, prioridade: 1, completa: true, faltam: [], funcoes: [{ funcaoId: 'f1', funcao: 'Motorista', minimo: 1, maximo: 1, cnhExigida: null, ocupantes: [ocupante('MOTOR')] }] };
 const faixa: FaixaDoDia = { inicio: '08:00', fim: '20:00', noturna: false, turnos: [{ turnoId: 't1', servicoId: 's1', servico: 'Pronto', cor: '#2F8F5B', letra: 'A' }], guarnicoes: [card], semPosto: [], removidos: [] };
 const dia: DiaDaEscala = { data: '2026-12-01', diaDaSemana: 2, feriado: null, faixas: [faixa], obrigatoriasVazias: 0, metasAbaixo: [] };
 const ESCALA = {

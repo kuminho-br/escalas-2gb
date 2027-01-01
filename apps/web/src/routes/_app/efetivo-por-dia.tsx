@@ -144,7 +144,7 @@ function EfetivoPorDia() {
   const medir = useMemo(medidorDoNavegador, [fontesProntas]);
   const arrumacao = arrumarPaineis(guarnicoesDaGrade, janela, larguraDaGrade, !telaLarga, medir);
   // a meta do dia muda pela própria tela (decisão de 20/11/2026): subir, descer, adicionar e tirar gravam a lista do dia
-  const naMeta = (e?.guarnicoes ?? []).filter((g) => g.ordem !== null).map((g) => g.guarnicaoId);
+  const naMeta = (e?.guarnicoes ?? []).filter((g) => g.ordem !== null).map((g) => g.modeloId);
   const gravarMeta = travar(async (lista: string[], noDialogo = false) => {
     setErro(null);
     setErroNoDialogo(null);
@@ -157,7 +157,7 @@ function EfetivoPorDia() {
     }
   });
   // 6.258: a guarnição fora da cota segue na meta mas não se desenha; subir e descer trocam com a vizinha que se vê (a posição dela na lista inteira é a que se grava)
-  const escondidas = new Set((e?.guarnicoes ?? []).filter((g) => g.foraDaCota).map((g) => g.guarnicaoId));
+  const escondidas = new Set((e?.guarnicoes ?? []).filter((g) => g.foraDaCota).map((g) => g.modeloId));
   const vizinhaVisivel = (i: number, passo: -1 | 1) => {
     for (let j = i + passo; j >= 0 && j < naMeta.length; j += passo) if (!escondidas.has(naMeta[j]!)) return j;
     return -1;
@@ -174,7 +174,7 @@ function EfetivoPorDia() {
     setErroNoDialogo(null);
     limparAviso();
     try {
-      const r = await desativar(queryClient, eu.unidade.id, data, g.guarnicaoId);
+      const r = await desativar(queryClient, eu.unidade.id, data, g.modeloId);
       setDesativando(null);
       setAviso({ texto: `${g.nome} desativada.`, desfazer: r.desfazer });
     } catch (x) {
@@ -192,7 +192,7 @@ function EfetivoPorDia() {
     }
   });
   const controlesDa = (g: GuarnicaoNoEfetivo) => {
-    const i = naMeta.indexOf(g.guarnicaoId);
+    const i = naMeta.indexOf(g.modeloId);
     if (i < 0) return undefined;
     return {
       aoMoverAntes: vizinhaVisivel(i, -1) >= 0 ? () => mover(i, -1) : undefined,
@@ -284,10 +284,10 @@ function EfetivoPorDia() {
             >
               {guarnicoesDaGrade.map((g) => (
                 <CardDoEfetivo
-                  key={g.guarnicaoId}
+                  key={g.modeloId}
                   g={g}
                   janela={janela}
-                  arrumacao={arrumacao?.paineis.get(g.guarnicaoId)}
+                  arrumacao={arrumacao?.paineis.get(g.modeloId)}
                   acoes={soConsulta ? { soLeitura: true, aoIrParaODia: irPara } : { dar: { data }, aoClicarVaga: clicarVaga(g), aoClicarOcupado: (funcao, trecho) => setOcupado({ funcao: funcao.funcao, trecho }), aoIrParaODia: irPara }}
                   meta={soConsulta ? undefined : controlesDa(g)}
                 />
@@ -322,7 +322,7 @@ function EfetivoPorDia() {
               escalaId={opcao.escalaId}
               unidadeId={eu.unidade.id}
               vaga={{
-                data, inicio: opcao.inicio, fim: opcao.fim, guarnicaoId: vaga.g.guarnicaoId, guarnicao: vaga.g.nome,
+                data, inicio: opcao.inicio, fim: opcao.fim, modeloId: vaga.g.modeloId, guarnicao: vaga.g.nome,
                 funcaoId: vaga.funcao.funcaoId, funcao: vaga.funcao.funcao, cnhExigida: vaga.funcao.cnhExigida as VagaDaTela['cnhExigida'],
               }}
               aoFechar={fecharVaga}

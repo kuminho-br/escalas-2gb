@@ -118,7 +118,7 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
               (a.escala_id is not null and coalesce(k.estado, 'rascunho') in ('rascunho', 'previa')) as em_rascunho
          from alocacao a left join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id join unidade un on un.id = a.unidade_id join turno t on t.id = a.turno_id
          left join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date
-         left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id
+         left join modelo_guarnicao g on g.id = a.modelo_id left join funcao f on f.id = a.funcao_id
         where a.militar_id = $1 and a.data = $2::date
         order by t.inicio, s.nome`,
       [militarId, data, unidadeId, daGrade],
@@ -127,7 +127,7 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
   const acumulos = doDia.length
     ? (
         await c.query<{ alocacao_id: string; guarnicao: string; funcao: string }>(
-          `select x.alocacao_id, g.nome as guarnicao, f.nome as funcao from alocacao_acumulo x join guarnicao g on g.id = x.guarnicao_id join funcao f on f.id = x.funcao_id
+          `select x.alocacao_id, g.nome as guarnicao, f.nome as funcao from alocacao_acumulo x join modelo_guarnicao g on g.id = x.modelo_id join funcao f on f.id = x.funcao_id
             where x.alocacao_id = any($1::uuid[]) order by f.nome, g.nome`,
           [doDia.map((a) => a.id)],
         )
@@ -264,7 +264,7 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
     const faixas = [...new Map(faixasComMarca.map((f) => [`${f.inicio}|${f.fim}`, { inicio: f.inicio, fim: f.fim }])).values()];
     const vinculo = (await vinculosDaEscala(c, e.id, { unidadeId, mes }, lido.memo)).find((v) => v.vigencia <= mes);
     for (const f of faixas) {
-      const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, unidadeId, data, inicio: f.inicio, fim: f.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela, equipeDoDia });
+      const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, unidadeId, data, inicio: f.inicio, fim: f.fim, modeloId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela, equipeDoDia });
       const a = avaliados[0];
       if (!a || a.militarMotivo) continue;
       // 6.72: serviço PJES ou diária só aparece se o mês tem cota dele que aceita este dia; Pronto, Saldo e Expediente (ordinários) não dependem da cota
@@ -281,20 +281,20 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
       const possiveis = comCota.map((t) => ({ servicoId: t.turno.servicoId, turnoId: t.turno.turnoId, nome: t.turno.nome, semVoluntariado: t.motivo === SEM_VOLUNTARIADO, tipo: t.turno.tipo }));
       if (!possiveis.length) continue;
       // as vagas da faixa em que ele entra: guarnição e função com lugar e com a CNH que ele tem
-      const guarnicaoIds = (vinculo?.itens ?? []).filter((i) => i.inicio.slice(0, 5) === f.inicio && i.fim.slice(0, 5) === f.fim).map((i) => i.guarnicaoId);
-      const vagas: { guarnicaoId: string; guarnicao: string; funcaoId: string; funcao: string }[] = [];
-      if (guarnicaoIds.length) {
-        const versoes = await versoesDasGuarnicoes(c, guarnicaoIds, lido.memo);
-        const nomes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [guarnicaoIds])).rows.map((g) => [g.id, g.nome]));
+      const modeloIds = (vinculo?.itens ?? []).filter((i) => i.inicio.slice(0, 5) === f.inicio && i.fim.slice(0, 5) === f.fim).map((i) => i.modeloId);
+      const vagas: { modeloId: string; guarnicao: string; funcaoId: string; funcao: string }[] = [];
+      if (modeloIds.length) {
+        const versoes = await versoesDasGuarnicoes(c, modeloIds, lido.memo);
+        const nomes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from modelo_guarnicao where id = any($1::uuid[])', [modeloIds])).rows.map((g) => [g.id, g.nome]));
         // as vagas da faixa com a CNH que ele tem; quantos ocupam cada uma vem de uma consulta só para a faixa (6.219), e só se há vaga para conferir
-        const candidatas = guarnicaoIds.flatMap((gid) => {
+        const candidatas = modeloIds.flatMap((gid) => {
           const versao = versaoNoMes(versoes.get(gid) ?? [], mes);
           return versao?.ativa ? versao.composicao.filter((fn) => !fn.cnhExigida || habilitadas.includes(fn.cnhExigida as never)).map((fn) => ({ gid, fn })) : [];
         });
-        const ocupantes = await ocupantesDasFuncoes(c, e.id, data, f, candidatas.length ? guarnicaoIds : [], unidadeId);
+        const ocupantes = await ocupantesDasFuncoes(c, e.id, data, f, candidatas.length ? modeloIds : [], unidadeId);
         for (const { gid, fn } of candidatas) {
           if (!cabeMaisUm(ocupantes.get(`${gid.toLowerCase()}|${fn.funcaoId.toLowerCase()}`) ?? 0, fn.maximo)) continue;
-          vagas.push({ guarnicaoId: gid, guarnicao: nomes.get(gid) ?? '', funcaoId: fn.funcaoId, funcao: fn.funcao });
+          vagas.push({ modeloId: gid, guarnicao: nomes.get(gid) ?? '', funcaoId: fn.funcaoId, funcao: fn.funcao });
         }
       }
       // da aba Ordinário só o que não é diária, na escala ordinária; uma diária reunida na mesma escala, mesmo na mesma faixa, é opção
@@ -305,20 +305,20 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
         if (!servicos.length) continue;
         const base = { escalaId: e.id, escala: e.nome, inicio: f.inicio, fim: f.fim, servicos, semVoluntariado: servicos[0]!.semVoluntariado, ordinario };
         for (const v of vagas) resultado.push({ ...base, ...v });
-        resultado.push({ ...base, guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null });
+        resultado.push({ ...base, modeloId: null, guarnicao: null, funcaoId: null, funcao: null });
       }
     }
   }
   const semEscala = await turnosSemEscala(c, unidadeId, mes);
   for (const t of semEscala) {
-    const { avaliados } = await avaliarFaixa(c, { escalaId: null, turnos: [t], unidadeId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela, equipeDoDia });
+    const { avaliados } = await avaliarFaixa(c, { escalaId: null, turnos: [t], unidadeId, data, inicio: t.inicio, fim: t.fim, modeloId: null, funcaoId: null, ignorarAfastamento }, militarId, { janela: lido.janela, equipeDoDia });
     const a = avaliados[0];
     const motivo = a?.porTurno[0]?.motivo;
     if (!a || a.militarMotivo || (motivo !== null && motivo !== SEM_VOLUNTARIADO)) continue;
     if (t.tipo !== 'ordinario' && !(await cotaAceitaNoDia(c, unidadeId, t.servicoId, t.nome, data))) continue;
     const semVoluntariado = motivo === SEM_VOLUNTARIADO;
     resultado.push({
-      escalaId: null, escala: 'Sem escala', semEscala: true, inicio: t.inicio, fim: t.fim, guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null,
+      escalaId: null, escala: 'Sem escala', semEscala: true, inicio: t.inicio, fim: t.fim, modeloId: null, guarnicao: null, funcaoId: null, funcao: null,
       servicos: [{ servicoId: t.servicoId, turnoId: t.turnoId, nome: t.nome, letra: t.letra, semVoluntariado, tipo: t.tipo }], semVoluntariado, ordinario: t.dePapel === true,
     });
   }

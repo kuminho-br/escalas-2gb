@@ -44,7 +44,7 @@ const cota = (unidade: string, mes: string, servicoId: string, quantidade: numbe
 const lista = async (unidade: string, mes: string): Promise<Cota[]> => (await api.pedir('admin', 'GET', `${daUnidade(unidade)}/cotas?mes=${mes}`)).json();
 /** Escala pela escala da raiz, na unidade do piloto (o que o escalante da seção faz na tela). */
 const escalar = (quem: string, dia: number, unidade = piloto) =>
-  api.pedir('admin', 'POST', `/api/escalas/${escala}/alocacoes?unidade=${unidade}`, { militarId: militar[quem], data: `${JAN}-${String(dia).padStart(2, '0')}`, turnoId: turno.raiz, guarnicaoId: null, funcaoId: null });
+  api.pedir('admin', 'POST', `/api/escalas/${escala}/alocacoes?unidade=${unidade}`, { militarId: militar[quem], data: `${JAN}-${String(dia).padStart(2, '0')}`, turnoId: turno.raiz, modeloId: null, funcaoId: null });
 /** Alocações gravadas direto: o serviço, a unidade do mês e o dia. */
 async function alocar(quem: string, servico: 'raiz' | 'dinter' | 'sb1', unidade: string, data: string) {
   await inserir(api.banco, 'alocacao', { militar_id: militar[quem], escala_id: servico === 'raiz' ? escala : escalaDe[servico], unidade_id: unidade, servico_id: jes[servico], turno_id: turno[servico], data, origem: 'manual' });

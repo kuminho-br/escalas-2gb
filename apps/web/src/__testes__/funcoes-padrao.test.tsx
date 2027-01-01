@@ -11,14 +11,14 @@ const LISTA: LinhaEscala[] = [{ id: 'e1', nome: 'Ordinário', ativa: true, servi
 const ESCALA: EscalaDoMes = { escalaId: 'e1', unidadeId: 'u-1sb', nome: 'Ordinário', mes: MES, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false };
 const fn = (funcaoId: string, funcao: string, maximo: number | null = 1, cnhExigida: string | null = null, minimo = 1) => ({ funcaoId, funcao, minimo, maximo, cnhExigida });
 const GUARNICOES: PadroesDoMes['guarnicoes'] = [
-  { guarnicaoId: 'g-abt', nome: 'Incêndio', sigla: 'ABT', turnos: ['A', 'B'], funcoes: [fn('f-chefe', 'Chefe'), fn('f-mot', 'Motorista', 1, 'D'), fn('f-cl', 'Chefe de Linha'), fn('f-al', 'Auxiliar de Linha')] },
-  { guarnicaoId: 'g-ar', nome: 'Resgate', sigla: 'AR', turnos: ['A', 'B'], funcoes: [fn('f-chefe', 'Chefe'), fn('f-mot', 'Motorista', 1, 'C'), fn('f-res', 'Resgatista')] },
-  { guarnicaoId: 'g-absa', nome: 'Salvamento', sigla: 'ABSA', turnos: ['A'], funcoes: [fn('f-chefe', 'Chefe'), fn('f-mot', 'Motorista', 1, 'B'), fn('f-sv', 'Salva-vidas', 2)] },
-  { guarnicaoId: 'g-apoio', nome: 'Apoio Aquartelado', sigla: null, turnos: ['A', 'B'], funcoes: [fn('f-adj', 'Adjunto de dia'), fn('f-desp', 'Despachante')] },
+  { modeloId: 'g-abt', nome: 'Incêndio', sigla: 'ABT', turnos: ['A', 'B'], funcoes: [fn('f-chefe', 'Chefe'), fn('f-mot', 'Motorista', 1, 'D'), fn('f-cl', 'Chefe de Linha'), fn('f-al', 'Auxiliar de Linha')] },
+  { modeloId: 'g-ar', nome: 'Resgate', sigla: 'AR', turnos: ['A', 'B'], funcoes: [fn('f-chefe', 'Chefe'), fn('f-mot', 'Motorista', 1, 'C'), fn('f-res', 'Resgatista')] },
+  { modeloId: 'g-absa', nome: 'Salvamento', sigla: 'ABSA', turnos: ['A'], funcoes: [fn('f-chefe', 'Chefe'), fn('f-mot', 'Motorista', 1, 'B'), fn('f-sv', 'Salva-vidas', 2)] },
+  { modeloId: 'g-apoio', nome: 'Apoio Aquartelado', sigla: null, turnos: ['A', 'B'], funcoes: [fn('f-adj', 'Adjunto de dia'), fn('f-desp', 'Despachante')] },
 ];
 type Militar = PadroesDoMes['equipes'][number]['militares'][number];
 const mil = (id: string, posto: string, nomeGuerra: string, matricula: string, cnh: string[], padrao: [string, string] | null, extra: Partial<Militar> = {}): Militar => ({
-  militarId: id, posto, nomeGuerra, matricula, cnh, motorista: cnh.length > 0, afastamento: null, afastadoOMesInteiro: false, acumulosQueSairam: [], padrao: padrao ? { guarnicaoId: padrao[0], funcaoId: padrao[1], acumulos: [], reservaId: null } : null, avisoCnh: null, avisoGuarnicao: null, ...extra,
+  militarId: id, posto, nomeGuerra, matricula, cnh, motorista: cnh.length > 0, afastamento: null, afastadoOMesInteiro: false, acumulosQueSairam: [], padrao: padrao ? { modeloId: padrao[0], funcaoId: padrao[1], acumulos: [], reservaId: null } : null, avisoCnh: null, avisoGuarnicao: null, ...extra,
 });
 const PADROES = (origem: PadroesDoMes['origem'] = 'copiado'): PadroesDoMes => ({
   mes: MES, origem, copiadoDe: origem === 'copiado' ? '2026-12' : null, guarnicoes: GUARNICOES,
@@ -156,7 +156,7 @@ describe('a janela Funções padrão (6.182)', () => {
     await escolher(funcaoDe(d, 'Cb LUIZ FERNANDO'), 'Resgatista');
     await userEvent.click(within(d).getByRole('button', { name: 'Salvar padrões' }));
     await waitFor(() => expect(chamadasA(f, `PUT ${ROTA}`)).toBe(1));
-    const v = (militarId: string, guarnicaoId: string, funcaoId: string) => ({ militarId, guarnicaoId, funcaoId, acumulos: [], reservaId: null });
+    const v = (militarId: string, modeloId: string, funcaoId: string) => ({ militarId, modeloId, funcaoId, acumulos: [], reservaId: null });
     expect(corpoEnviado(f, `PUT ${ROTA}`)).toEqual({
       padroes: [
         v('a1', 'g-abt', 'f-chefe'), v('a2', 'g-abt', 'f-mot'), v('a3', 'g-abt', 'f-al'),
@@ -308,7 +308,7 @@ describe('o acúmulo na janela Funções padrão (6.192)', () => {
     await userEvent.click(within(d).getByRole('button', { name: 'Salvar padrões' }));
     await waitFor(() => expect(chamadasA(f, `PUT ${ROTA}`)).toBe(1));
     const enviados = (corpoEnviado(f, `PUT ${ROTA}`) as { padroes: { militarId: string; acumulos: unknown[] }[] }).padroes;
-    expect(enviados.find((p) => p.militarId === 'b3')!.acumulos).toEqual([{ guarnicaoId: 'g-ar', funcaoId: 'f-chefe' }]);
+    expect(enviados.find((p) => p.militarId === 'b3')!.acumulos).toEqual([{ modeloId: 'g-ar', funcaoId: 'f-chefe' }]);
   });
 
   it('no máximo 3; "Sem padrão" tira os acúmulos; a principal que repete um acúmulo o tira', async () => {
@@ -331,7 +331,7 @@ describe('o acúmulo na janela Funções padrão (6.192)', () => {
   it('o mês que já vem com acúmulo abre com ele, sem contar como mudança; tirá-lo conta', async () => {
     const base = PADROES('gravado');
     const bravo = base.equipes[1]!;
-    const militares = bravo.militares.map((m) => (m.militarId === 'b2' ? { ...m, padrao: { ...m.padrao!, acumulos: [{ guarnicaoId: 'g-apoio', funcaoId: 'f-desp' }] } } : m));
+    const militares = bravo.militares.map((m) => (m.militarId === 'b2' ? { ...m, padrao: { ...m.padrao!, acumulos: [{ modeloId: 'g-apoio', funcaoId: 'f-desp' }] } } : m));
     api({ ...base, equipes: [base.equipes[0]!, { ...bravo, militares }] });
     const d = await abrirJanela();
     expect(funcaoDoAcumulo(d, 1, '2º Sgt PAIVA')).toHaveValue('f-desp');
@@ -345,8 +345,8 @@ describe('o quadro das vagas descobertas (6.192)', () => {
   const pequeno = (): PadroesDoMes => ({
     ...PADROES('gravado'),
     guarnicoes: [
-      { guarnicaoId: 'g-abt', nome: 'Incêndio', sigla: 'ABT', turnos: ['A', 'B'], funcoes: [fn('f-chefe', 'Chefe'), fn('f-mot', 'Motorista', 1, 'D'), fn('f-desp', 'Despachante')] },
-      { guarnicaoId: 'g-apoio', nome: 'Apoio', sigla: null, turnos: ['A', 'B'], funcoes: [fn('f-desp', 'Despachante', null, null, 2)] },
+      { modeloId: 'g-abt', nome: 'Incêndio', sigla: 'ABT', turnos: ['A', 'B'], funcoes: [fn('f-chefe', 'Chefe'), fn('f-mot', 'Motorista', 1, 'D'), fn('f-desp', 'Despachante')] },
+      { modeloId: 'g-apoio', nome: 'Apoio', sigla: null, turnos: ['A', 'B'], funcoes: [fn('f-desp', 'Despachante', null, null, 2)] },
     ],
     equipes: [{ equipeId: 'q-alfa', nome: 'ALFA', militares: [mil('a1', 'Cb', 'MORAES', '102411-1', ['D'], ['g-abt', 'f-mot']), mil('a2', 'Sd', 'PINTO', '102485-5', [], null)] }],
   });
@@ -495,7 +495,7 @@ describe('o acúmulo que saiu (6.197)', () => {
 describe('o quadro Faltam com mais de um (6.197)', () => {
   it('a quantidade vem depois do nome', async () => {
     const base = PADROES('gravado');
-    api({ ...base, guarnicoes: [{ guarnicaoId: 'g-abt', nome: 'Incêndio', sigla: 'ABT', turnos: ['A', 'B'], funcoes: [fn('f-cl', 'Combatente', 3, null, 2)] }], equipes: [{ equipeId: 'q-alfa', nome: 'ALFA', militares: [mil('a1', 'Sd', 'PINTO', '102485-5', [], null)] }] });
+    api({ ...base, guarnicoes: [{ modeloId: 'g-abt', nome: 'Incêndio', sigla: 'ABT', turnos: ['A', 'B'], funcoes: [fn('f-cl', 'Combatente', 3, null, 2)] }], equipes: [{ equipeId: 'q-alfa', nome: 'ALFA', militares: [mil('a1', 'Sd', 'PINTO', '102485-5', [], null)] }] });
     const d = await abrirJanela();
     expect(within(d).getByRole('group', { name: 'Vagas descobertas da ALFA' })).toHaveTextContent('Faltam: Combatente (2)');
   });

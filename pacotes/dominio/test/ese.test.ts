@@ -241,8 +241,8 @@ describe('ordenarLinhas', () => {
 describe('absorcoes', () => {
   const faixaDia = { data: '2027-01-05', inicio: '07:00:00', fim: '19:00:00' };
   const faixaNoite = { data: '2027-01-05', inicio: '19:00:00', fim: '07:00:00' };
-  const propria = (guarnicaoId: string, faixa = faixaDia): OcupacaoDaFaixa => ({ ...faixa, guarnicaoId, propria: true, origemGuarnicaoId: null });
-  const acumulo = (guarnicaoId: string, origem: string | null, faixa = faixaDia): OcupacaoDaFaixa => ({ ...faixa, guarnicaoId, propria: false, origemGuarnicaoId: origem });
+  const propria = (modeloId: string, faixa = faixaDia): OcupacaoDaFaixa => ({ ...faixa, modeloId, propria: true, origemModeloId: null });
+  const acumulo = (modeloId: string, origem: string | null, faixa = faixaDia): OcupacaoDaFaixa => ({ ...faixa, modeloId, propria: false, origemModeloId: origem });
   const chave = (f = faixaDia) => chaveDaFaixa(f.data, f.inicio, f.fim);
 
   it('absorveQuandoSoHaAcumulos: H só com dois acúmulos vindos de G é absorvida por G', () => {

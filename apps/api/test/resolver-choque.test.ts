@@ -55,8 +55,8 @@ async function criar(nome: string, d: { unidade: string; jornada?: 'pronto' | 'a
 }
 const alocar = (militarId: string, c: Cenario, servico: string, data: string, extra: Record<string, unknown> = {}) =>
   inserir(api.banco, 'alocacao', { militar_id: militarId, escala_id: c.escalaId, servico_id: c.servico[servico], turno_id: c.turno[servico], data, origem: 'manual', ...extra });
-const escalarAqui = (quem: 'escalante' | 'gestorGb' | 'admin', c: Cenario, militarId: string, servico: string, data: string, resolverChoque?: unknown, vaga?: { guarnicaoId: string; funcaoId: string }) =>
-  api.pedir(quem, 'POST', `/api/escalas/${c.escalaId}/alocacoes`, { militarId, data, turnoId: c.turno[servico], guarnicaoId: vaga?.guarnicaoId ?? null, funcaoId: vaga?.funcaoId ?? null, ...(resolverChoque ? { resolverChoque } : {}) });
+const escalarAqui = (quem: 'escalante' | 'gestorGb' | 'admin', c: Cenario, militarId: string, servico: string, data: string, resolverChoque?: unknown, vaga?: { modeloId: string; funcaoId: string }) =>
+  api.pedir(quem, 'POST', `/api/escalas/${c.escalaId}/alocacoes`, { militarId, data, turnoId: c.turno[servico], modeloId: vaga?.modeloId ?? null, funcaoId: vaga?.funcaoId ?? null, ...(resolverChoque ? { resolverChoque } : {}) });
 const existe = async (id: string) => (await api.banco.query('select 1 from alocacao where id = $1', [id])).rows.length > 0;
 const doMilitar = async (militarId: string, data: string) =>
   (await api.banco.query<{ nome: string }>('select s.nome from alocacao a join servico s on s.id = a.servico_id where a.militar_id = $1 and a.data = $2::date order by s.nome', [militarId, data])).rows.map((r) => r.nome);
@@ -84,7 +84,7 @@ beforeAll(async () => {
     nome: 'ABT', vigencia: atual,
     versao: { viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: combatente, minimo: 1, maximo: 1, cnhExigida: null }] },
   })).json()) as { id: string }).id;
-  expect((await api.pedir('admin', 'PUT', `/api/escalas/${unidades.secao.escalaId}/vinculos/${atual}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+  expect((await api.pedir('admin', 'PUT', `/api/escalas/${unidades.secao.escalaId}/vinculos/${atual}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
 });
 afterAll(async () => {
   await api.fechar();
@@ -150,8 +150,8 @@ describe('resolver o choque: tirar de lá e escalar aqui (6.38)', () => {
     const x = await criar('ATOMICO', { unidade: api.ids.secao });
     const ocupante = await criar('OCUPANTE', { unidade: api.ids.secao });
     const jes = await alocar(x, unidades.secao, 'JES', dia(5));
-    await alocar(ocupante, unidades.secao, 'Pronto', dia(5), { guarnicao_id: abt, funcao_id: combatente });
-    const r = await escalarAqui('escalante', unidades.secao, x, 'Pronto', dia(5), { alocacaoId: jes }, { guarnicaoId: abt, funcaoId: combatente });
+    await alocar(ocupante, unidades.secao, 'Pronto', dia(5), { modelo_id: abt, funcao_id: combatente });
+    const r = await escalarAqui('escalante', unidades.secao, x, 'Pronto', dia(5), { alocacaoId: jes }, { modeloId: abt, funcaoId: combatente });
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe('A função Combatente já está completa nesta guarnição.');
     expect(await existe(jes)).toBe(true);
@@ -277,10 +277,10 @@ describe('desfazer a resolução (6.38)', () => {
 
 // 6.199: quem já estava no turno sem função é movido para a vaga (não é uma alocação nova): o "Desfazer" o devolve ao turno, e não o apaga
 describe('desfazer a resolução que moveu quem estava no turno sem função (6.199)', () => {
-  const vaga = () => ({ guarnicaoId: abt, funcaoId: combatente });
+  const vaga = () => ({ modeloId: abt, funcaoId: combatente });
   const noTurnoSemFuncao = (militarId: string, servico: string, data: string) => alocar(militarId, unidades.secao, servico, data, { origem: 'pre_escala' });
-  const linha = async (id: string) => (await api.banco.query<{ guarnicao_id: string | null; funcao_id: string | null; origem: string }>('select guarnicao_id, funcao_id, origem from alocacao where id = $1', [id])).rows[0];
-  const NO_TURNO = { guarnicao_id: null, funcao_id: null, origem: 'pre_escala' };
+  const linha = async (id: string) => (await api.banco.query<{ modelo_id: string | null; funcao_id: string | null; origem: string }>('select modelo_id, funcao_id, origem from alocacao where id = $1', [id])).rows[0];
+  const NO_TURNO = { modelo_id: null, funcao_id: null, origem: 'pre_escala' };
   const desfazer = (d: AlocacaoResolvida['desfazer']) => api.pedir('escalante', 'POST', '/api/resolucoes/desfazer', d);
   const resolver = async (militarId: string, servico: string, data: string, resolverChoque: unknown) => {
     const r = await escalarAqui('escalante', unidades.secao, militarId, servico, data, resolverChoque, vaga());
@@ -333,7 +333,7 @@ describe('desfazer a resolução que moveu quem estava no turno sem função (6.
     const pronto = await noTurnoSemFuncao(x, 'Pronto', dia(3));
     const jes = await alocar(x, escalaDois, 'JES', dia(3));
     const feito = await resolver(x, 'Pronto', dia(3), { alocacaoId: jes });
-    await api.banco.query('update alocacao set guarnicao_id = null, funcao_id = null where id = $1', [pronto]);
+    await api.banco.query('update alocacao set modelo_id = null, funcao_id = null where id = $1', [pronto]);
     const r = await desfazer(feito.desfazer);
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe('A escala mudou desde então. Não dá mais para desfazer.');
@@ -344,13 +344,13 @@ describe('desfazer a resolução que moveu quem estava no turno sem função (6.
 
   it('no "Trocar", o mesmo caso move a alocação do turno para a vaga, sem apagá-la (não há "Desfazer" ali)', async () => {
     const sai = await criar('SAIDAVAGA', { unidade: api.ids.secao });
-    const daVaga = await alocar(sai, unidades.secao, 'Pronto', dia(4), { guarnicao_id: abt, funcao_id: combatente });
+    const daVaga = await alocar(sai, unidades.secao, 'Pronto', dia(4), { modelo_id: abt, funcao_id: combatente });
     const x = await criar('MOVIDOTROCA', { unidade: api.ids.secao });
     const pronto = await noTurnoSemFuncao(x, 'Pronto', dia(4));
     const jes = await alocar(x, escalaDois, 'JES', dia(4));
     const r = await api.pedir('escalante', 'POST', `/api/alocacoes/${daVaga}/trocar`, { militarId: x, turnoId: unidades.secao.turno.Pronto, resolverChoque: { alocacaoId: jes } });
     expect(r.status).toBe(200);
-    expect(await linha(pronto)).toEqual({ guarnicao_id: abt, funcao_id: combatente, origem: 'pre_escala' });
+    expect(await linha(pronto)).toEqual({ modelo_id: abt, funcao_id: combatente, origem: 'pre_escala' });
     expect(await doMilitar(x, dia(4))).toEqual(['Pronto']);
   });
 });

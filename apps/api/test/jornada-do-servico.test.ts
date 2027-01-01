@@ -25,7 +25,7 @@ async function criarServico(nome: string, quemTira: 'pronto' | 'adm' | 'ambas', 
   servico[nome] = { id, a: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio: FAIXA.inicio, fim: FAIXA.fim }) };
 }
 const motivo = (nome: string, data: string, servicoNome: string) =>
-  motivoDeFora(api.banco, { escalaId: escala, unidadeId: api.ids.secao, data, ...FAIXA, guarnicaoId: null, funcaoId: null, militarId: militar[nome]!, turnoId: servico[servicoNome]!.a });
+  motivoDeFora(api.banco, { escalaId: escala, unidadeId: api.ids.secao, data, ...FAIXA, modeloId: null, funcaoId: null, militarId: militar[nome]!, turnoId: servico[servicoNome]!.a });
 const alocar = (nome: string, servicoNome: string, data: string, comEscala = true) =>
   inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: comEscala ? escala : null, unidade_id: api.ids.secao, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]!.a, data, origem: 'manual' });
 const marcar = (servicoNome: string, quemTira: string) => api.banco.query('update servico set quem_tira = $2 where id = $1', [servico[servicoNome]!.id, quemTira]);
@@ -97,7 +97,7 @@ describe('a escolha do militar lê a marca do serviço', () => {
   });
 
   it('a lista de "Escolher militar" traz o militar da outra jornada fora, com o motivo', async () => {
-    const r = await avaliarCandidatos(api.banco, { escalaId: escala, unidadeId: api.ids.secao, data: dia(8), ...FAIXA, guarnicaoId: null, funcaoId: null });
+    const r = await avaliarCandidatos(api.banco, { escalaId: escala, unidadeId: api.ids.secao, data: dia(8), ...FAIXA, modeloId: null, funcaoId: null });
     const doPronto = r.aptos.find((a) => a.nomeGuerra === 'DOPRONTO')!;
     expect(doPronto.servicos.map((s) => s.nome).sort()).toEqual(['Plantão Fictício', 'Pronto']);
     const doAdm = r.aptos.find((a) => a.nomeGuerra === 'DOADM')!;
@@ -107,11 +107,11 @@ describe('a escolha do militar lê a marca do serviço', () => {
 
 describe('a gravação e o fechamento da escala', () => {
   it('escalar o militar do Pronto num serviço "do Adm" é 409 com a frase, e nada é gravado; o do Adm grava', async () => {
-    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar.DOPRONTO, data: dia(9), turnoId: servico.Saldo!.a, guarnicaoId: null, funcaoId: null });
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar.DOPRONTO, data: dia(9), turnoId: servico.Saldo!.a, modeloId: null, funcaoId: null });
     expect(r.status).toBe(409);
     expect(((await r.json()) as { erro: string }).erro).toBe(MSG_SO_ADM);
     expect(Number((await api.banco.query<{ n: string }>('select count(*) as n from alocacao where militar_id = $1 and data = $2::date', [militar.DOPRONTO, dia(9)])).rows[0]!.n)).toBe(0);
-    const ok = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar.DOADM, data: dia(9), turnoId: servico.Saldo!.a, guarnicaoId: null, funcaoId: null });
+    const ok = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar.DOADM, data: dia(9), turnoId: servico.Saldo!.a, modeloId: null, funcaoId: null });
     expect(ok.status).toBe(201);
   });
 

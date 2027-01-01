@@ -10,12 +10,12 @@ export type ModeloDaMeta = { id: string; nome: string; ativa: boolean };
  * Os modelos de guarnição que se podem pôr na meta: os ativos da seção e, se já estão na meta, os que foram desativados depois
  * (para poderem sair dela).
  */
-export function useModelosDaMeta(unidadeId: string, mes: string, atuais: { guarnicaoId: string; nome: string }[]) {
+export function useModelosDaMeta(unidadeId: string, mes: string, atuais: { modeloId: string; nome: string }[]) {
   const modelos = useQuery(consultaGuarnicoes(unidadeId, mes));
-  const jaNaMeta = new Set(atuais.map((g) => g.guarnicaoId));
+  const jaNaMeta = new Set(atuais.map((g) => g.modeloId));
   const opcoes: ModeloDaMeta[] = [
     ...(modelos.data ?? []).filter((m) => m.ativa || jaNaMeta.has(m.id)).map((m) => ({ id: m.id, nome: m.nome, ativa: m.ativa })),
-    ...atuais.filter((g) => !modelos.data?.some((m) => m.id === g.guarnicaoId)).map((g) => ({ id: g.guarnicaoId, nome: g.nome, ativa: true })),
+    ...atuais.filter((g) => !modelos.data?.some((m) => m.id === g.modeloId)).map((g) => ({ id: g.modeloId, nome: g.nome, ativa: true })),
   ].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   return { modelos, opcoes };
 }

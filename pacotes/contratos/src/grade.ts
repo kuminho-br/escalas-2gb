@@ -101,7 +101,7 @@ export const MAX_ALOCACOES_DO_DIA = 8;
  * serviço sem escala, 6.106), o turno, a vaga e, quando a opção é da Grade de cima (6.121), a unidade em que lança. `mesmoAfastado`: o painel mostrou o aviso do afastamento, e vale para o pedido inteiro.
  */
 export const NovasAlocacoesDoDia = z.object({
-  itens: z.array(z.object({ escalaId: Id.nullable(), turnoId: Id, guarnicaoId: Id.nullable(), funcaoId: Id.nullable(), unidadeId: Id.optional() })).min(1).max(MAX_ALOCACOES_DO_DIA),
+  itens: z.array(z.object({ escalaId: Id.nullable(), turnoId: Id, modeloId: Id.nullable(), funcaoId: Id.nullable(), unidadeId: Id.optional() })).min(1).max(MAX_ALOCACOES_DO_DIA),
   mesmoAfastado: z.boolean().optional(),
   justificativa: Justificativa,
 });
@@ -146,7 +146,7 @@ export type OpcaoDeServico = {
   escala: string;
   inicio: string;
   fim: string;
-  guarnicaoId: string | null;
+  modeloId: string | null;
   guarnicao: string | null;
   funcaoId: string | null;
   funcao: string | null;

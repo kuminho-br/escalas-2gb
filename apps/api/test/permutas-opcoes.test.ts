@@ -27,7 +27,7 @@ const servicoComTurnos = async (nome: string, tipo: string, turnos: [string, str
 const alocar = (nome: string, servicoNome: string, letra: 'a' | 'b', data: string, funcao: string | null = combatente, escalaId: string | null = escala) =>
   inserir(api.banco, 'alocacao', {
     militar_id: militar[nome], escala_id: escalaId, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]![letra]!, data,
-    guarnicao_id: escalaId && funcao ? abt : null, funcao_id: escalaId ? funcao : null, origem: 'manual',
+    modelo_id: escalaId && funcao ? abt : null, funcao_id: escalaId ? funcao : null, origem: 'manual',
   });
 const opcoes = (id: string, quem: 'escalante' | 'semPapel' | 'gestorGb' = 'escalante') => api.pedir(quem, 'GET', `/api/permutas/opcoes?alocacaoId=${id}`);
 const lista = async (id: string) => {
@@ -109,7 +109,7 @@ describe('as opções de troca de um serviço', () => {
     const ocupada = await alocar('B', 'Pronto', 'a', dia(17));
     const par = await alocar('C', 'Pronto', 'a', dia(18));
     const comAcumulo = await alocar('D', 'Pronto', 'a', dia(19));
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: comAcumulo, guarnicao_id: abt, funcao_id: motorista });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: comAcumulo, modelo_id: abt, funcao_id: motorista });
     expect((await api.pedir('gestorGb', 'POST', '/api/permutas', { alocacaoA: ocupada, alocacaoB: par, motivo: 'Troca combinada' })).status).toBe(201);
     const l = await lista(escolhido);
     expect(motivoDe(l, ocupada)).toBe('Já está numa permuta.');
@@ -144,7 +144,7 @@ describe('as opções de troca de um serviço', () => {
     expect(presa.status).toBe(409);
     expect(((await presa.json()) as { erro: string }).erro).toBe('Já está numa permuta.');
     const c = await alocar('C', 'Pronto', 'a', dia(28));
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: c, guarnicao_id: abt, funcao_id: motorista });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: c, modelo_id: abt, funcao_id: motorista });
     const acum = await opcoes(c);
     expect(acum.status).toBe(409);
     expect(((await acum.json()) as { erro: string }).erro).toBe('Tem acúmulo.');

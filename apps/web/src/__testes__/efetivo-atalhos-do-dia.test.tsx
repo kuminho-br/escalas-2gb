@@ -15,7 +15,7 @@ const ocupado = (nome: string, inicio: number, fim: number, alocacoes: AlocacaoN
 });
 const vaga = (inicio: number, fim: number): TrechoNoEfetivo => ({ inicio, fim, ocupante: null, opcoes: [{ escalaId: 'e1', escala: 'Ordinário', inicio: '08:00', fim: '20:00' }] });
 const ABT: GuarnicaoNoEfetivo = {
-  guarnicaoId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', ordem: 1, ativada: true, horarios: [{ inicio: '08:00', fim: '08:00' }], faltas: [], alocados: 1,
+  modeloId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', ordem: 1, ativada: true, horarios: [{ inicio: '08:00', fim: '08:00' }], faltas: [], alocados: 1,
   funcoes: [{ funcaoId: 'f-chefe', funcao: 'Chefe', minimo: 1, cnhExigida: null, linhas: [[ocupado('MOTOR', 480, 1200, [aloc('a-M', '08:00', '20:00')]), vaga(1200, 1920)]] }],
 };
 const SOLTO: SemFuncaoNoEfetivo['militares'][number] = { alocacaoId: 'a-SOLTO', militarId: 'm-SOLTO', posto: 'SD', nomeGuerra: 'SOLTO', servico: PRONTO, motorista: false, cnh: [] };

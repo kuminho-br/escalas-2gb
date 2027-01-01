@@ -67,7 +67,7 @@ beforeAll(async () => {
   }
   const escala = (await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('admin', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [sid] })).status).toBe(200);
-  const itens = guarnicoes.flatMap((guarnicaoId) => [{ guarnicaoId, inicio: '08:00', fim: '20:00' }, { guarnicaoId, inicio: '20:00', fim: '08:00' }]);
+  const itens = guarnicoes.flatMap((modeloId) => [{ modeloId, inicio: '08:00', fim: '20:00' }, { modeloId, inicio: '20:00', fim: '08:00' }]);
   expect((await api.pedir('admin', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, { itens })).status).toBe(200);
   const alfa = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
   const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
@@ -77,9 +77,9 @@ beforeAll(async () => {
   }
   await inserir(api.banco, 'vinculo_externo', { militar_id: militar.MIL1, unidade_id: api.ids.gb, desde: '2026-12-01' });
   // MIL1: o Pronto B do último dia (da própria seção) e o Expediente de uma seção irmã no dia 30; MIL2: o Pronto A de 01/01
-  await inserir(api.banco, 'alocacao', { militar_id: militar.MIL1, escala_id: escala, servico_id: sid, turno_id: b, data: ULTIMO, guarnicao_id: guarnicoes[0], funcao_id: motorista, origem: 'manual' });
+  await inserir(api.banco, 'alocacao', { militar_id: militar.MIL1, escala_id: escala, servico_id: sid, turno_id: b, data: ULTIMO, modelo_id: guarnicoes[0], funcao_id: motorista, origem: 'manual' });
   await inserir(api.banco, 'alocacao', { militar_id: militar.MIL1, escala_id: null, unidade_id: outraSecao, servico_id: outro, turno_id: outroA, data: '2026-12-30', origem: 'manual' });
-  await inserir(api.banco, 'alocacao', { militar_id: militar.MIL2, escala_id: escala, servico_id: sid, turno_id: a, data: PRIMEIRO, guarnicao_id: guarnicoes[0], funcao_id: auxiliar, origem: 'manual' });
+  await inserir(api.banco, 'alocacao', { militar_id: militar.MIL2, escala_id: escala, servico_id: sid, turno_id: a, data: PRIMEIRO, modelo_id: guarnicoes[0], funcao_id: auxiliar, origem: 'manual' });
 });
 afterAll(async () => {
   await api.fechar();
@@ -143,14 +143,14 @@ describe('a janela de alocações', () => {
     const enxuta = await horarios.lerJanela(api.banco, ids, de, ate, true);
     const completa = await horarios.alocacoesDaJanela(api.banco, ids, de, ate, api.ids.secao);
     const daEnxuta = await horarios.alocacoesDaJanela(api.banco, ids, de, ate, api.ids.secao, enxuta, true);
-    expect(daEnxuta.every((a) => a.guarnicaoId === null && a.turnoId === '')).toBe(true);
-    const semVaga = (l: horarios.AlocacaoDaJanela[]) => l.map(({ guarnicaoId: _g, turnoId: _t, ...resto }) => resto).sort((x, y) => x.data.localeCompare(y.data));
+    expect(daEnxuta.every((a) => a.modeloId === null && a.turnoId === '')).toBe(true);
+    const semVaga = (l: horarios.AlocacaoDaJanela[]) => l.map(({ modeloId: _g, turnoId: _t, ...resto }) => resto).sort((x, y) => x.data.localeCompare(y.data));
     expect(semVaga(daEnxuta)).toEqual(semVaga(completa));
     // quem pede a janela completa não recebe a enxuta: a leitura vai ao banco e traz o turno
     const { resultado, janela } = await medir((c) => horarios.alocacoesDaJanela(c, ids, de, ate, api.ids.secao, enxuta));
     expect(janela).toBe(1);
     expect(resultado.every((a) => a.turnoId !== '')).toBe(true);
-    expect(completa.some((a) => a.guarnicaoId !== null)).toBe(true);
+    expect(completa.some((a) => a.modeloId !== null)).toBe(true);
   });
 
   it('sem militar, nada vai ao banco (nem lista vazia lê a tabela inteira)', async () => {

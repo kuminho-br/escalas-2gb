@@ -47,8 +47,8 @@ const doMes = async (nomeDaEscala: string): Promise<EscalaDoMes> => (await api.p
 const somem = async (nomeDaEscala: string) => ((await doMes(nomeDaEscala)).diasForaDaCota ?? []).map((d) => Number(d.slice(8)));
 const menos = (...mantidos: number[]) => TODOS.map((d) => Number(d.slice(8))).filter((n) => !mantidos.includes(n));
 /** Uma alocação gravada direto, no serviço, na escala e no dia. */
-const alocar = (quem: string, nomeDaEscala: string, nomeDoServico: string, data: string, guarnicaoId: string | null = null, funcaoId: string | null = null) =>
-  inserir(api.banco, 'alocacao', { militar_id: militar[quem], escala_id: escala[nomeDaEscala], servico_id: servico[nomeDoServico]!.id, turno_id: servico[nomeDoServico]!.turno, data, guarnicao_id: guarnicaoId, funcao_id: funcaoId, origem: 'manual' });
+const alocar = (quem: string, nomeDaEscala: string, nomeDoServico: string, data: string, modeloId: string | null = null, funcaoId: string | null = null) =>
+  inserir(api.banco, 'alocacao', { militar_id: militar[quem], escala_id: escala[nomeDaEscala], servico_id: servico[nomeDoServico]!.id, turno_id: servico[nomeDoServico]!.turno, data, modelo_id: modeloId, funcao_id: funcaoId, origem: 'manual' });
 const efetivo = async (data: string): Promise<EfetivoDoDia> => (await api.pedir('escalante', 'GET', `${secao()}/efetivo-do-dia/${data}`)).json();
 const foraNoEfetivo = async (data: string) => (await efetivo(data)).guarnicoes.filter((g) => g.foraDaCota).map((g) => g.nome).sort();
 
@@ -70,7 +70,7 @@ beforeAll(async () => {
   const criarEscala = async (nome: string, servicos: string[], guarnicaoDela: string | null) => {
     escala[nome] = ((await (await api.pedir('admin', 'POST', `${secao()}/escalas`, { nome })).json()) as { id: string }).id;
     expect((await api.pedir('admin', 'PUT', `/api/escalas/${escala[nome]}/servicos`, { servicoIds: servicos.map((s) => servico[s]!.id) })).status).toBe(200);
-    if (guarnicaoDela) expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala[nome]}/vinculos/${DEZ}`, { itens: [{ guarnicaoId: guarnicao[guarnicaoDela]!, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+    if (guarnicaoDela) expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala[nome]}/vinculos/${DEZ}`, { itens: [{ modeloId: guarnicao[guarnicaoDela]!, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
   };
   await criarEscala('Só JES', ['JES'], 'Resgate');
   await criarEscala('Duas diárias', ['Bioma', 'PE Seguro'], 'Mergulho');
@@ -347,7 +347,7 @@ describe('o Efetivo do dia: a guarnição fora da cota', () => {
     await meta(dia(22), ['Mergulho']);
     expect(await foraNoEfetivo(dia(22))).toEqual(['Mergulho']);
     // a Mergulho também na escala Mista (que não tem cota fechada): não some mais
-    const vinculo = (g: string) => ({ guarnicaoId: guarnicao[g]!, inicio: '08:00', fim: '20:00' });
+    const vinculo = (g: string) => ({ modeloId: guarnicao[g]!, inicio: '08:00', fim: '20:00' });
     expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala.Mista}/vinculos/${DEZ}`, { itens: [vinculo('Praia'), vinculo('Mergulho')] })).status).toBe(200);
     try {
       expect(await foraNoEfetivo(dia(22))).toEqual([]);

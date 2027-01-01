@@ -28,7 +28,7 @@ const ontem = (d: string) => new Date(new Date(`${d}T00:00:00Z`).getTime() - 864
 const FAIXA = { BIOMA_C: { inicio: '16:00', fim: '00:00' }, A: { inicio: '08:00', fim: '20:00' }, B: { inicio: '20:00', fim: '08:00' }, MADRUGADA: { inicio: '06:00', fim: '14:00' }, JES: { inicio: '09:00', fim: '17:00' }, BIOMA: { inicio: '08:00', fim: '16:00' } };
 const secao = () => `/api/unidades/${api.ids.secao}`;
 const vaga = (data: string, faixa: { inicio: string; fim: string }, comMotorista = false) => ({
-  escalaId, unidadeId: api.ids.secao, data, ...faixa, guarnicaoId: abt, funcaoId: comMotorista ? motorista : combatente,
+  escalaId, unidadeId: api.ids.secao, data, ...faixa, modeloId: abt, funcaoId: comMotorista ? motorista : combatente,
 });
 const nomes = (c: Candidatos) => c.aptos.map((a) => a.nomeGuerra).sort();
 const motivo = (nome: string, data: string, faixa: { inicio: string; fim: string }, turnoId: string, comMotorista = false) =>
@@ -252,7 +252,7 @@ describe('quem pode ocupar a vaga', () => {
     const util = diasDoMes(atual).find((d) => d > dia(24) && diaDaSemana(d) >= 1 && diaDaSemana(d) <= 5)!;
     const fim = diasDoMes(atual).find((d) => d > dia(24) && (diaDaSemana(d) === 0 || diaDaSemana(d) === 6))!;
     await lancarExpediente('ADMJES', util);
-    const pedir = (data: string) => api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ADMJES, data, turnoId: T('JES A'), guarnicaoId: null, funcaoId: null });
+    const pedir = (data: string) => api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ADMJES, data, turnoId: T('JES A'), modeloId: null, funcaoId: null });
     const barrado = await pedir(util);
     expect(barrado.status).toBe(409);
     expect((await barrado.json()).erro).toBe('De expediente neste dia');
@@ -262,13 +262,13 @@ describe('quem pode ocupar a vaga', () => {
 
   it('quem já está nesta faixa, neste dia, não aparece de novo', async () => {
     // já está numa vaga (com guarnição) neste horário; quem está no turno sem guarnição é movido para a vaga (6.40) e tem teste próprio
-    await inserir(api.banco, 'alocacao', { militar_id: militar.APTO, escala_id: escalaId, servico_id: servico.Pronto, turno_id: turno['Pronto A'], data: dia(20), guarnicao_id: abt, funcao_id: motorista, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: militar.APTO, escala_id: escalaId, servico_id: servico.Pronto, turno_id: turno['Pronto A'], data: dia(20), modelo_id: abt, funcao_id: motorista, origem: 'manual' });
     expect(await motivo('APTO', dia(20), FAIXA.A, T('Pronto A'))).toBe('Já escalado neste horário');
     expect(nomes(await avaliarCandidatos(api.banco, vaga(dia(20), FAIXA.A)))).not.toContain('APTO');
   });
 
   it('a rota devolve os candidatos para o escalante, 403 para quem não tem papel e 400 para faixa que não existe', async () => {
-    const q = `data=${D}&inicio=${FAIXA.A.inicio}&fim=${FAIXA.A.fim}&guarnicaoId=${abt}&funcaoId=${combatente}`;
+    const q = `data=${D}&inicio=${FAIXA.A.inicio}&fim=${FAIXA.A.fim}&modeloId=${abt}&funcaoId=${combatente}`;
     const ok = await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${atual}/candidatos?${q}`);
     expect(ok.status).toBe(200);
     expect(nomes(await ok.json())).toContain('APTO');
@@ -368,7 +368,7 @@ describe('quem não marcou o horário, numa vaga de serviço que considera o vol
   });
 
   it('a rota devolve consideraVoluntariado e os aptos com voluntario: false, e não tem mais semVoluntariado', async () => {
-    const q = `data=${D}&inicio=${FAIXA.JES.inicio}&fim=${FAIXA.JES.fim}&guarnicaoId=${abt}&funcaoId=${combatente}`;
+    const q = `data=${D}&inicio=${FAIXA.JES.inicio}&fim=${FAIXA.JES.fim}&modeloId=${abt}&funcaoId=${combatente}`;
     const corpo = await (await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${atual}/candidatos?${q}`)).json();
     expect(corpo.consideraVoluntariado).toBe(true);
     expect(corpo).not.toHaveProperty('semVoluntariado');
@@ -396,7 +396,7 @@ describe('a opção "Considera o voluntariado" do serviço decide o voluntariado
       expect((await avaliarCandidatos(api.banco, vaga(D26, FAIXA.A))).aptos.find((a) => a.nomeGuerra === 'ADMIN')).not.toHaveProperty('voluntario');
       await api.banco.query('delete from disponibilidade where militar_id = $1 and data = $2::date', [militar.ADMIN, D26]);
       // a API não recusa: só o voluntariado se contorna
-      const r201 = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ADMIN, data: D26, turnoId: T('Saldo A'), guarnicaoId: null, funcaoId: null });
+      const r201 = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ADMIN, data: D26, turnoId: T('Saldo A'), modeloId: null, funcaoId: null });
       expect([r201.status, r201.status === 201 ? null : ((await r201.json()) as { erro?: string }).erro]).toEqual([201, null]);
       await api.banco.query('delete from alocacao where militar_id = $1 and data = $2::date', [militar.ADMIN, D26]);
     } finally {
@@ -449,7 +449,7 @@ describe('a opção "Considera o voluntariado" do serviço decide o voluntariado
       expect(marcou.servicos.map((s) => s.nome).sort()).toEqual(['JES', 'Pronto']);
       await api.banco.query('delete from disponibilidade where militar_id = $1 and data = $2::date', [militar.JESSEM, D26]);
       // gravar o JES escolhido assim não é recusado: o voluntariado é o único motivo que o escalante contorna
-      const gravou = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.JESSEM, data: D26, turnoId: jesDoze, guarnicaoId: null, funcaoId: null });
+      const gravou = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.JESSEM, data: D26, turnoId: jesDoze, modeloId: null, funcaoId: null });
       expect([gravou.status, gravou.status === 201 ? null : ((await gravou.json()) as { erro?: string }).erro]).toEqual([201, null]);
       await api.banco.query('delete from alocacao where militar_id = $1 and data = $2::date', [militar.JESSEM, D26]);
     } finally {
@@ -589,7 +589,7 @@ describe('o militar externo como candidato (6.33)', () => {
   });
 
   it('escalar o externo à mão: num JES passa (201); no Pronto e no Saldo (ordinários) é 409 com "Militar externo só entra em operações." e nada é gravado; tirar o vínculo depois não apaga o lançamento', async () => {
-    const pedir = (data: string, turno: string) => api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: externo.EXTJES, data, turnoId: T(turno), guarnicaoId: null, funcaoId: null });
+    const pedir = (data: string, turno: string) => api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: externo.EXTJES, data, turnoId: T(turno), modeloId: null, funcaoId: null });
     expect((await pedir(dia(15), 'JES A')).status).toBe(201);
     // 6.64: o externo só entra em operações (a decisão de 24/11, que o punha também no Pronto à mão, mudou)
     for (const [d, turno] of [[dia(16), 'Pronto A'], [dia(17), 'Saldo A']] as const) {
@@ -620,7 +620,7 @@ describe('o militar externo como candidato (6.33)', () => {
     // o JES marcado para os externos, e o vínculo da ABT à faixa do dia: a pré-escala tem o que planejar
     await api.banco.query('update vinculo_externo set ate = null where militar_id = any($1) and ate is not null', [[externo.EXTJES!]]);
     await inserir(api.banco, 'disponibilidade', { militar_id: externo.EXTNAO, data: D, inicio_min: 480, fim_min: 1200, origem: 'manual' });
-    const itens = [{ guarnicaoId: abt, ...FAIXA.A }, { guarnicaoId: abt, ...FAIXA.B }];
+    const itens = [{ modeloId: abt, ...FAIXA.A }, { modeloId: abt, ...FAIXA.B }];
     expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${atual}`, { itens })).status).toBe(200);
     const { planejarPreEscala } = await import('../src/escala/pre-escala.ts');
     const plano = await planejarPreEscala(api.banco, escalaId, atual, equipe, api.ids.secao);

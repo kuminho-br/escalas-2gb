@@ -34,7 +34,7 @@ const painel = (militarId: string, nome: string, escalaId: string, servicoId: st
   semLancar: null,
   militar: { militarId, posto: 'SD', nomeGuerra: nome, matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioPjes: false },
   data: dia(10), afastamento: null, disponibilidade: [], servicos: [], choques: [],
-  opcoes: [{ escalaId, escala: 'Ordinário', inicio: '08:00', fim: '20:00', guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null, servicos: [{ servicoId, turnoId, nome: 'Pronto', semVoluntariado: false }], semVoluntariado: false, ordinario: true }],
+  opcoes: [{ escalaId, escala: 'Ordinário', inicio: '08:00', fim: '20:00', modeloId: null, guarnicao: null, funcaoId: null, funcao: null, servicos: [{ servicoId, turnoId, nome: 'Pronto', semVoluntariado: false }], semVoluntariado: false, ordinario: true }],
 });
 
 function api(extra: Parameters<typeof simularApi>[0] = {}) {
@@ -83,7 +83,7 @@ describe('de cima também edita (6.111)', () => {
     // 6.261: o pedido vai para a unidade da linha (a da 3ª SB), com a escala de lá; o item sem `unidadeId` lança na unidade da linha
     const rota = `/api/unidades/u-3sb/grade/${MES}/militares/m-ERICK/dias/${dia(10)}/alocacoes`;
     await waitFor(() => expect(enderecos(f, rota)).toHaveLength(1));
-    expect(corpoEnviado(f, `POST ${rota}`)).toEqual({ itens: [{ escalaId: 'e-3', turnoId: 't-pronto3', guarnicaoId: null, funcaoId: null }] });
+    expect(corpoEnviado(f, `POST ${rota}`)).toEqual({ itens: [{ escalaId: 'e-3', turnoId: 't-pronto3', modeloId: null, funcaoId: null }] });
   });
 
   // 6.121: a linha de baixo também oferece as escalas da Grade, com a sigla; cada opção lança na unidade dela, mesmo quando a escala é a mesma
@@ -102,7 +102,7 @@ describe('de cima também edita (6.111)', () => {
     await userEvent.click(within(p).getByRole('button', { name: /^Escalar / }));
     const rota = `/api/unidades/u-3sb/grade/${MES}/militares/m-ERICK/dias/${dia(10)}/alocacoes`;
     await waitFor(() => expect(enderecos(f, rota)).toHaveLength(1));
-    expect(corpoEnviado(f, `POST ${rota}`)).toEqual({ itens: [{ escalaId: 'e-3', turnoId: 't-jes', guarnicaoId: null, funcaoId: null, unidadeId: 'u-1sb' }] });
+    expect(corpoEnviado(f, `POST ${rota}`)).toEqual({ itens: [{ escalaId: 'e-3', turnoId: 't-jes', modeloId: null, funcaoId: null, unidadeId: 'u-1sb' }] });
   });
 
   // o lote lança na unidade da linha: as vagas dele são as dela, sem as da Grade
@@ -193,7 +193,7 @@ describe('de cima também edita (6.111)', () => {
 
 // 6.206: a escala que desce vale nas duas unidades, cada uma com as guarnições dela: o mesmo rótulo aparece duas vezes na lista "Vaga"
 describe('a Vaga do lote com duas unidades (6.206)', () => {
-  const vaga = (guarnicaoId: string, funcaoId: string, rotulo: string) => ({ guarnicaoId, funcaoId, rotulo });
+  const vaga = (modeloId: string, funcaoId: string, rotulo: string) => ({ modeloId, funcaoId, rotulo });
   const VAGAS_1SB = [vaga('g-1', 'f-mot', 'Motorista, ABT'), vaga('g-1', 'f-chefe', 'Chefe, ABT')];
   const VAGAS_3SB = [vaga('g-3', 'f-mot', 'Motorista, ABT')];
 
@@ -207,7 +207,7 @@ describe('a Vaga do lote com duas unidades (6.206)', () => {
       const url = new URL(typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url, 'http://localhost');
       if (url.pathname !== `/api/escalas/e-1/mes/${MES}/lote`) return original(entrada, init);
       const daTerceira = url.searchParams.get('unidade') === 'u-3sb';
-      const pedida = url.searchParams.get('guarnicaoId');
+      const pedida = url.searchParams.get('modeloId');
       // a vaga de uma unidade não existe no mapa da outra
       if (pedida && pedida !== (daTerceira ? 'g-3' : 'g-1')) return new Response(JSON.stringify({ erro: 'Esta vaga não faz parte deste turno neste mês.' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
       const corpo = { ...mapa(daTerceira ? 'm-ERICK' : 'm-CABO'), vagas: daTerceira ? VAGAS_3SB : VAGAS_1SB };

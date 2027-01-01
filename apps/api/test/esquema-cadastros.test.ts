@@ -63,7 +63,7 @@ describe('colunas novas', () => {
   });
 
   it('guarnição aceita atividade vazia', async () => {
-    await inserir(banco, 'guarnicao', { unidade_id: secao, nome: 'UR-CAD' });
+    await inserir(banco, 'modelo_guarnicao', { unidade_id: secao, nome: 'UR-CAD' });
   });
 });
 

@@ -48,7 +48,7 @@ async function cota(mes: string, quantidade: number, extra: Record<string, unkno
 const lista = async (mes: string): Promise<Cota[]> => (await api.pedir('escalante', 'GET', `${secao()}/cotas?mes=${mes}`)).json();
 const doJes = async (mes: string) => (await lista(mes)).find((c) => c.servicoId === jes)!;
 const escalarJan = (quem: string, dia: number, turno = turnoJes) =>
-  api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${JAN}-${String(dia).padStart(2, '0')}`, turnoId: turno, guarnicaoId: null, funcaoId: null });
+  api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${JAN}-${String(dia).padStart(2, '0')}`, turnoId: turno, modeloId: null, funcaoId: null });
 
 beforeAll(async () => {
   api = await montarApi();
@@ -269,7 +269,7 @@ describe('as metas dos dias cabem na cota com a sobra (6.259)', () => {
     const gravada = await api.pedir('escalante', 'PUT', `/api/cotas/${dezembro.id}/dias`, { dias: [{ data: `${DEZ}-20`, minimo: 7, maximo: null }, { data: `${DEZ}-21`, minimo: 6, maximo: null }] });
     expect(gravada.status).toBe(200);
     const escalar = (quem: string, dia: number) =>
-      api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${DEZ}-${String(dia).padStart(2, '0')}`, turnoId: turnoJes, guarnicaoId: null, funcaoId: null });
+      api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${DEZ}-${String(dia).padStart(2, '0')}`, turnoId: turnoJes, modeloId: null, funcaoId: null });
     const reservada = await escalar('A1', 22);
     expect(reservada.status).toBe(409);
     expect(await erro(reservada)).toBe('O que resta da cota de JES está guardado para as reservas dos dias. Para escalar mais, aumente a cota na tela Cotas.');
@@ -326,7 +326,7 @@ describe('o serviço adaptado (decisão G, revisão final)', () => {
 // Dezembro tem 10 recebidas, "Acumula" ligado e 7 escalados, e por isso passa 3 a janeiro. Janeiro tem 10 recebidas e 12 escalados, e por isso usou 2 da sobra: dezembro escala até 8 e no 9º recusa.
 describe('o mês cuja sobra o seguinte já usou não escala mais (6.178.1)', () => {
   const escalarDez = (quem: string, dia: number, turno = turnoJes) =>
-    api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${DEZ}-${String(dia).padStart(2, '0')}`, turnoId: turno, guarnicaoId: null, funcaoId: null });
+    api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${DEZ}-${String(dia).padStart(2, '0')}`, turnoId: turno, modeloId: null, funcaoId: null });
   const FRASE_ESCALAR = 'O que sobrou de JES em dezembro de 2026 já foi escalado em janeiro de 2027. Para escalar mais, aumente a cota de dezembro de 2026 na tela Cotas.';
   const FRASE_DESFAZER = 'Não dá para desfazer: o que sobrou de JES em dezembro de 2026 já foi escalado em janeiro de 2027. Aumente a cota de dezembro de 2026 na tela Cotas.';
   const erro = async (r: Response) => ((await r.json()) as { erro: string }).erro;
@@ -473,7 +473,7 @@ describe('o serviço adaptado na sobra (6.178.1, decisões F e G)', () => {
   // mas escalar o JES só mexe na do JES: se ela não acumula ou não tem sobra própria, o JES não é travado pela sobra da adaptação.
   describe('o par de cotas de dezembro que passa para o mesmo serviço em janeiro', () => {
     const escalarDez = (quem: string, dia: number) =>
-      api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${DEZ}-${String(dia).padStart(2, '0')}`, turnoId: turnoJes, guarnicaoId: null, funcaoId: null });
+      api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${DEZ}-${String(dia).padStart(2, '0')}`, turnoId: turnoJes, modeloId: null, funcaoId: null });
     async function adaptarEmJaneiro() {
       const y = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'JES adaptado', tipo: 'pjes', cor: '#112233', adapta_id: jes, adaptacao_desde: '2027-01-01' });
       const t = await inserir(api.banco, 'turno', { servico_id: y, letra: 'A', inicio: '08:00', fim: '20:00' });
@@ -542,7 +542,7 @@ describe('o restam do mês desconta a sobra que o seguinte já usou (6.200)', ()
     return [c.quantidade - c.usadas, c.quantidade];
   };
   const escalar = async (quem: string, mes: string, dia: number) => {
-    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${mes}-${String(dia).padStart(2, '0')}`, turnoId: turnoJes, guarnicaoId: null, funcaoId: null });
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${mes}-${String(dia).padStart(2, '0')}`, turnoId: turnoJes, modeloId: null, funcaoId: null });
     return r.status;
   };
 
@@ -620,7 +620,7 @@ describe('o restam do mês desconta a sobra que o seguinte já usou (6.200)', ()
 describe('o mês gasta primeiro a sobra recebida (6.200, RN-143)', () => {
   const OUT = '2026-10';
   const escalarDez = async (quem: string, dia: number) =>
-    (await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${DEZ}-${String(dia).padStart(2, '0')}`, turnoId: turnoJes, guarnicaoId: null, funcaoId: null })).status;
+    (await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${DEZ}-${String(dia).padStart(2, '0')}`, turnoId: turnoJes, modeloId: null, funcaoId: null })).status;
   const restam = async () => {
     const d = await doJes(DEZ);
     return [d.disponivel - d.distribuidas - d.usadaPeloSeguinte, d.disponivel];

@@ -19,9 +19,9 @@ const servico: Record<string, { id: string; a: string; b?: string }> = {};
 const militar: Record<string, string> = {};
 const secao = () => `/api/unidades/${api.ids.secao}`;
 const rota = (quem: string, data = DIA, unidade = api.ids.secao) => `/api/unidades/${unidade}/grade/${data.slice(0, 7)}/militares/${militar[quem]}/dias/${data}/alocacoes`;
-type Item = { escalaId?: string | null; turno: string; guarnicaoId?: string | null; funcaoId?: string | null; unidadeId?: string };
+type Item = { escalaId?: string | null; turno: string; modeloId?: string | null; funcaoId?: string | null; unidadeId?: string };
 /** O item do pedido pelo serviço e a letra do turno. */
-const item = (nome: string, letra: 'a' | 'b' = 'a', extra: Partial<Item> = {}) => ({ escalaId: escala, turnoId: servico[nome]![letra]!, guarnicaoId: null, funcaoId: null, ...extra });
+const item = (nome: string, letra: 'a' | 'b' = 'a', extra: Partial<Item> = {}) => ({ escalaId: escala, turnoId: servico[nome]![letra]!, modeloId: null, funcaoId: null, ...extra });
 const lancar = (quem: string, itens: ReturnType<typeof item>[], extra: Record<string, unknown> = {}, papel: 'escalante' | 'semPapel' = 'escalante', data = DIA) =>
   api.pedir(papel, 'POST', rota(quem, data), { itens, ...extra });
 const doBanco = async (quem: string, data = DIA) =>
@@ -60,7 +60,7 @@ beforeAll(async () => {
   abt = (await g.json()).id;
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: ['Pronto', 'JES', 'Saldo', 'Bioma', 'Cursinho'].map((n) => servico[n]!.id) })).status).toBe(200);
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${MES}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }] })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${MES}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }, { modeloId: abt, inicio: '20:00', fim: '08:00' }] })).status).toBe(200);
   for (const nome of ['UNO', 'DOIS', 'TRES', 'QUATRO', 'CINCO', 'SEIS', 'SETE', 'OITO', 'NOVE']) await criar(nome);
 });
 beforeEach(async () => {
@@ -144,10 +144,10 @@ describe('lançar várias alocações do dia, tudo ou nada (6.261)', () => {
   });
 
   it('o item com vaga: Combatente da ABT no Pronto A é gravado na vaga', async () => {
-    const r = await lancar('SETE', [item('Pronto', 'a', { guarnicaoId: abt, funcaoId: combatente })]);
+    const r = await lancar('SETE', [item('Pronto', 'a', { modeloId: abt, funcaoId: combatente })]);
     expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
-    const { rows } = await api.banco.query<{ guarnicao_id: string; funcao_id: string }>('select guarnicao_id, funcao_id from alocacao where militar_id = $1', [militar.SETE]);
-    expect(rows).toEqual([{ guarnicao_id: abt, funcao_id: combatente }]);
+    const { rows } = await api.banco.query<{ modelo_id: string; funcao_id: string }>('select modelo_id, funcao_id from alocacao where militar_id = $1', [militar.SETE]);
+    expect(rows).toEqual([{ modelo_id: abt, funcao_id: combatente }]);
   });
 
   it('o passado numa escala publicada: o escalante recebe 403; o gestor sem justificativa, 400 no campo; com justificativa, passa', async () => {
@@ -182,7 +182,7 @@ describe('lançar várias alocações do dia, tudo ou nada (6.261)', () => {
   });
 
   it('guarnição sem função (ou o contrário) dá 400 e nada é gravado', async () => {
-    const r = await lancar('UNO', [item('Pronto', 'a', { guarnicaoId: abt, funcaoId: null })]);
+    const r = await lancar('UNO', [item('Pronto', 'a', { modeloId: abt, funcaoId: null })]);
     expect(r.status).toBe(400);
     expect(await doBanco('UNO')).toEqual([]);
   });

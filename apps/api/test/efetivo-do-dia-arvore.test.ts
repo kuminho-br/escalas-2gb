@@ -34,12 +34,12 @@ async function criarUnidade(sigla: string, mae: string, n: number, estado: 'publ
   await api.banco.query('insert into escala_estado (escala_id, mes, estado) values ($1, $2::date, $3)', [escala, `${MES}-01`, estado]);
   for (let i = 1; i <= n; i++) {
     seq++;
-    const guarnicao = await inserir(api.banco, 'guarnicao', { unidade_id: u, nome: `Guarnição ${sigla} ${i}` });
-    const versao = await inserir(api.banco, 'guarnicao_versao', { guarnicao_id: guarnicao, vigencia_desde: `${MES}-01`, ativa: true, prioridade: i });
-    await inserir(api.banco, 'composicao', { guarnicao_versao_id: versao, funcao_id: funcao, minimo: 1, maximo: 1 });
+    const guarnicao = await inserir(api.banco, 'modelo_guarnicao', { unidade_id: u, nome: `Guarnição ${sigla} ${i}` });
+    const versao = await inserir(api.banco, 'modelo_guarnicao_versao', { modelo_id: guarnicao, vigencia_desde: `${MES}-01`, ativa: true, prioridade: i });
+    await inserir(api.banco, 'composicao', { modelo_versao_id: versao, funcao_id: funcao, minimo: 1, maximo: 1 });
     const militar = await inserir(api.banco, 'militar', { matricula: `${String(111000 + seq)}-${seq % 10}`, posto_grad_id: sd, nome_guerra: `FIC${seq}`, de_teste: true });
     await inserir(api.banco, 'rastreio', { militar_id: militar, unidade_id: u, jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
-    await inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: escala, servico_id: servico, turno_id: turno, data: DIA, guarnicao_id: guarnicao, funcao_id: funcao, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: escala, servico_id: servico, turno_id: turno, data: DIA, modelo_id: guarnicao, funcao_id: funcao, origem: 'manual' });
   }
 }
 
@@ -199,14 +199,14 @@ describe('o PDF de várias unidades fica "Desatualizado" pela árvore inteira (6
     // o relógio do teste é fixo (e o do banco o segue): um minuto depois do PDF, para a mudança ser depois dele
     vi.setSystemTime(new Date(Date.now() + 60_000));
     const u = unidade[sigla]!;
-    const { rows } = await api.banco.query<{ escala_id: string; servico_id: string; turno_id: string; guarnicao_id: string; funcao_id: string }>(
-      'select escala_id, servico_id, turno_id, guarnicao_id, funcao_id from alocacao where unidade_id = $1 and data = $2::date limit 1',
+    const { rows } = await api.banco.query<{ escala_id: string; servico_id: string; turno_id: string; modelo_id: string; funcao_id: string }>(
+      'select escala_id, servico_id, turno_id, modelo_id, funcao_id from alocacao where unidade_id = $1 and data = $2::date limit 1',
       [u, DIA],
     );
     seq++;
     const militar = await inserir(api.banco, 'militar', { matricula: `${String(112000 + seq)}-${seq % 10}`, posto_grad_id: sd, nome_guerra: `NOVO${seq}`, de_teste: true });
     await inserir(api.banco, 'rastreio', { militar_id: militar, unidade_id: u, jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
-    await inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: rows[0]!.escala_id, servico_id: rows[0]!.servico_id, turno_id: rows[0]!.turno_id, data: DIA, guarnicao_id: rows[0]!.guarnicao_id, funcao_id: rows[0]!.funcao_id, origem: 'manual' });
+    await inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: rows[0]!.escala_id, servico_id: rows[0]!.servico_id, turno_id: rows[0]!.turno_id, data: DIA, modelo_id: rows[0]!.modelo_id, funcao_id: rows[0]!.funcao_id, origem: 'manual' });
   }
   const lista = (u: string) => documentosDoDia(api.banco, { unidadeId: unidade[u]!, dia: DIA });
   const marcado = async (u: string, id: string) => (await lista(u)).find((d) => d.id === id)!.desatualizado;

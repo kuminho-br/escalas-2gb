@@ -13,7 +13,7 @@
      "desde": 0,
      "guarnicoes": [
       {
-       "guarnicaoId": "#2",
+       "modeloId": "#2",
        "nome": "ABT",
        "descricao": "Auto bomba tanque",
        "viatura": "ABT 2026-11",

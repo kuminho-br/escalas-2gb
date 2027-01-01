@@ -57,7 +57,7 @@ type Extra = { escala?: string | null; guarnicao?: string; funcao?: string; unid
 const alocar = (nome: string, servicoNome: string, data: string, extra: Extra = {}) =>
   inserir(api.banco, 'alocacao', {
     militar_id: militar[nome], escala_id: extra.escala === undefined ? escala : extra.escala, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]![extra.letra ?? 'a']!, data,
-    guarnicao_id: extra.guarnicao ?? null, funcao_id: extra.funcao ?? null, origem: 'manual', ...(extra.unidade ? { unidade_id: extra.unidade } : {}),
+    modelo_id: extra.guarnicao ?? null, funcao_id: extra.funcao ?? null, origem: 'manual', ...(extra.unidade ? { unidade_id: extra.unidade } : {}),
   });
 
 beforeAll(async () => {
@@ -83,8 +83,8 @@ beforeAll(async () => {
   ficha = await criarGuarnicao('Fora da meta');
   // meta padrão: ACO primeiro, depois ABT (a ordem dá a cor; a de fora vem depois, pelo nome)
   const versao = await inserir(api.banco, 'meta_padrao_versao', { unidade_id: sec, desde: '2026-11-01' });
-  await inserir(api.banco, 'meta_padrao_item', { versao_id: versao, guarnicao_id: aco, ordem: 1 });
-  await inserir(api.banco, 'meta_padrao_item', { versao_id: versao, guarnicao_id: abt, ordem: 2 });
+  await inserir(api.banco, 'meta_padrao_item', { versao_id: versao, modelo_id: aco, ordem: 1 });
+  await inserir(api.banco, 'meta_padrao_item', { versao_id: versao, modelo_id: abt, ordem: 2 });
 
   escala = (await (await api.pedir('escalante', 'POST', `/api/unidades/${sec}/escalas`, { nome: 'Ordinário' })).json()).id;
   escalaDaOutra = (await (await api.pedir('admin', 'POST', `/api/unidades/${outraSecao}/escalas`, { nome: 'Ordinário da 2ª' })).json()).id;
@@ -259,7 +259,7 @@ describe('o Painel do mês', () => {
   it('o acúmulo não dobra as horas nem as vagas', async () => {
     const antes = await ler();
     const id = (await api.banco.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2', [militar.EDU, DIA])).rows[0]!.id;
-    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: id, guarnicao_id: aco, funcao_id: motorista });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: id, modelo_id: aco, funcao_id: motorista });
     const depois = await ler();
     expect(dia(depois, DIA)).toEqual(dia(antes, DIA));
     await api.banco.query('delete from alocacao_acumulo where alocacao_id = $1', [id]);

@@ -221,23 +221,23 @@ export function rotasOcorrencias(dep: { banco: Banco; auth: Auth; agora?: () => 
 
   r.post('/guarnicoes/:id/baixa', (c) =>
     responder(c, async () => {
-      const guarnicaoId = id(c, 'Guarnição não encontrada.');
+      const modeloId = id(c, 'Guarnição não encontrada.');
       // a permissão antes do formato (a ação a repete, dentro da transação)
-      await conferirBaixa(dep.banco, await pessoa(c), guarnicaoId);
+      await conferirBaixa(dep.banco, await pessoa(c), modeloId);
       const corpo = await lerCorpo(c, BaixaDaGuarnicao);
       if (!corpo.ok) return corpo.resposta;
-      await gravar(c, (tx, p) => baixar(tx, p, guarnicaoId, corpo.dados));
-      return c.json({ id: guarnicaoId });
+      await gravar(c, (tx, p) => baixar(tx, p, modeloId, corpo.dados));
+      return c.json({ id: modeloId });
     }),
   );
   r.post('/guarnicoes/:id/voltou', (c) =>
     responder(c, async () => {
-      const guarnicaoId = id(c, 'Guarnição não encontrada.');
+      const modeloId = id(c, 'Guarnição não encontrada.');
       // o corpo é opcional: a fila sem sinal manda a hora do toque
       const volta = VoltaDaGuarnicao.safeParse(await c.req.json().catch(() => ({})));
       if (!volta.success) return c.json({ erro: volta.error.issues[0]?.message ?? 'Hora inválida.' }, 400);
-      await gravar(c, (tx, p) => voltar(tx, p, guarnicaoId, volta.data.em));
-      return c.json({ id: guarnicaoId });
+      await gravar(c, (tx, p) => voltar(tx, p, modeloId, volta.data.em));
+      return c.json({ id: modeloId });
     }),
   );
 

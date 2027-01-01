@@ -17,7 +17,7 @@ const gente = (funcao: string, nomeGuerra: string, matricula: string, posto = 'S
 });
 const vaga = (funcao: string): LinhaDaFuncaoNaCorporacao => ({ funcao, vaga: true });
 const guarnicao = (nome: string, extra: Partial<GuarnicaoNaCorporacao>): GuarnicaoNaCorporacao => ({
-  guarnicaoId: `g-${nome}`, nome, descricao: null, viatura: null, ativada: true, escala: { escalaId: 'e-cartao', nome: 'Escala ordinária', estado: 'publicada' }, linhas: [], ...extra,
+  modeloId: `g-${nome}`, nome, descricao: null, viatura: null, ativada: true, escala: { escalaId: 'e-cartao', nome: 'Escala ordinária', estado: 'publicada' }, linhas: [], ...extra,
 });
 const DIA_8: EfetivoDaCorporacao = {
   dia: '2026-12-08', unidadeId: 'u-1sb', unidadeSigla: '1ª SB',

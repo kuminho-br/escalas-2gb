@@ -55,7 +55,7 @@ async function criarMilitar(nome: string, cnh: string[] = []) {
 
 const escalar = (quem: Quem | Pessoa, nome: string, d: number, o: { turno?: string; guarnicao?: string | null; funcao?: string | null; justificativa?: string } = {}) => {
   const corpo = {
-    militarId: militar[nome], data: dia(d), turnoId: o.turno ?? turnoA, guarnicaoId: o.guarnicao === undefined ? abt : o.guarnicao, funcaoId: o.funcao === undefined ? combatente : o.funcao,
+    militarId: militar[nome], data: dia(d), turnoId: o.turno ?? turnoA, modeloId: o.guarnicao === undefined ? abt : o.guarnicao, funcaoId: o.funcao === undefined ? combatente : o.funcao,
     ...(o.justificativa ? { justificativa: o.justificativa } : {}),
   };
   return typeof quem === 'string' ? api.pedir(quem, 'POST', `/api/escalas/${escala}/alocacoes`, corpo) : quem.pedir('POST', `/api/escalas/${escala}/alocacoes`, corpo);
@@ -98,7 +98,7 @@ beforeAll(async () => {
   ar = await guarnicao('AR', 2, [{ funcaoId: chefe, minimo: 1, maximo: 1, cnhExigida: null }]);
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [pronto, saldo.servicoId] })).status).toBe(200);
-  const vinculos = [{ guarnicaoId: abt, ...A }, { guarnicaoId: abt, ...B }, { guarnicaoId: ar, ...A }, { guarnicaoId: ar, ...B }];
+  const vinculos = [{ modeloId: abt, ...A }, { modeloId: abt, ...B }, { modeloId: ar, ...A }, { modeloId: ar, ...B }];
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: vinculos })).status).toBe(200);
   for (let n = 1; n <= 20; n++) await criarMilitar(`M${n}`);
   await criarMilitar('MOT', ['D']);
@@ -132,7 +132,7 @@ describe('com a prévia lançada', () => {
     expect((await escalar('escalante', 'M6', 13)).status).toBe(201);
     for (const [nome, d] of [['M2', 10], ['M3', 10], ['MOT', 10], ['M4', 11], ['M5', 12], ['M6', 13]] as const) id[nome] = await alocacaoDe(nome, d);
     // um acúmulo (o M2 também ocupa o Chefe da AR) e duas remoções (do M7 e do M8, no dia 11)
-    expect((await api.pedir('escalante', 'POST', `/api/alocacoes/${id.M2}/acumulos`, { guarnicaoId: ar, funcaoId: chefe })).status).toBe(201);
+    expect((await api.pedir('escalante', 'POST', `/api/alocacoes/${id.M2}/acumulos`, { modeloId: ar, funcaoId: chefe })).status).toBe(201);
     id.acumulo = (await api.banco.query<{ id: string }>('select id from alocacao_acumulo where alocacao_id = $1', [id.M2])).rows[0]!.id;
     for (const nome of ['M7', 'M8']) {
       expect((await escalar('escalante', nome, 11)).status).toBe(201);
@@ -151,9 +151,9 @@ describe('com a prévia lançada', () => {
       // 6.174.1: as duas trocas novas do "Trocar" (o escolhido acumula a vaga; o escolhido é tirado de lá) passam pela mesma trava do passado
       ['trocar acumulando', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M5}/trocar`, { acumularEm: id.M6 })],
       ['trocar tirando de lá', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M4}/trocar`, { militarId: militar.M11, turnoId: turnoA, resolverChoque: { alocacaoId: id.M6 } })],
-      ['acumular', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M5}/acumulos`, { guarnicaoId: ar, funcaoId: chefe })],
+      ['acumular', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M5}/acumulos`, { modeloId: ar, funcaoId: chefe })],
       ['tirar o acúmulo', () => api.pedir('escalante', 'DELETE', `/api/acumulos/${id.acumulo}`)],
-      ['voltar ao turno', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M6}/voltar-ao-turno`, { guarnicaoId: abt, funcaoId: combatente })],
+      ['voltar ao turno', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M6}/voltar-ao-turno`, { modeloId: abt, funcaoId: combatente })],
       ['desfazer a remoção', () => api.pedir('escalante', 'POST', `/api/remocoes/${id.remM7}/desfazer`)],
       ['permitir de novo', () => api.pedir('escalante', 'DELETE', `/api/remocoes/${id.remM8}`)],
       ['desfazer a resolução', () => api.pedir('escalante', 'POST', '/api/resolucoes/desfazer', { alocacaoId: id.M6, remocaoId: null })],
@@ -251,7 +251,7 @@ describe('com a prévia lançada', () => {
     });
 
     it('acumular e tirar o acúmulo', async () => {
-      const a = await sozinho(() => api.pedir('gestorGb', 'POST', `/api/alocacoes/${id.M5}/acumulos`, { guarnicaoId: ar, funcaoId: chefe, justificativa: MOTIVO }));
+      const a = await sozinho(() => api.pedir('gestorGb', 'POST', `/api/alocacoes/${id.M5}/acumulos`, { modeloId: ar, funcaoId: chefe, justificativa: MOTIVO }));
       expect(a.r.status).toBe(201);
       expect(a.novos.map((x) => x.texto)).toEqual(['Pôs SD-PS M5 em AR (Chefe), dia 12, 08:00']);
       const t = await sozinho(() => api.pedir('gestorGb', 'DELETE', `/api/acumulos/${id.acumulo}`, { justificativa: MOTIVO }));
@@ -260,7 +260,7 @@ describe('com a prévia lançada', () => {
     });
 
     it('voltar ao turno (desfazer o movimento para a vaga): a vaga perde o militar e o "sem guarnição" ganha', async () => {
-      const { r, novos } = await sozinho(() => api.pedir('gestorGb', 'POST', `/api/alocacoes/${id.M6}/voltar-ao-turno`, { guarnicaoId: abt, funcaoId: combatente, justificativa: MOTIVO }));
+      const { r, novos } = await sozinho(() => api.pedir('gestorGb', 'POST', `/api/alocacoes/${id.M6}/voltar-ao-turno`, { modeloId: abt, funcaoId: combatente, justificativa: MOTIVO }));
       expect(r.status).toBe(200);
       expect(novos.map((x) => x.texto).sort()).toEqual(['Pôs SD-PS M6 no turno, sem guarnição, dia 13, 08:00', 'Tirou SD-PS M6 de ABT (Combatente), dia 13, 08:00']);
     });
@@ -307,7 +307,7 @@ describe('o efetivo do dia: desativar uma guarnição também respeita a trava (
     expect((await api.pedir('admin', 'PUT', `${secao()}/meta-do-dia/${dia(d)}`, { guarnicoes: [abt, ar] })).status).toBe(200);
     expect((await escalar('gestorGb', 'M1', d, { justificativa: MOTIVO })).status).toBe(201);
   });
-  const desativar = (quem: Quem, extra: Record<string, unknown> = {}) => api.pedir(quem, 'POST', `${secao()}/meta-do-dia/${dia(d)}/desativar`, { guarnicaoId: abt, ...extra });
+  const desativar = (quem: Quem, extra: Record<string, unknown> = {}) => api.pedir(quem, 'POST', `${secao()}/meta-do-dia/${dia(d)}/desativar`, { modeloId: abt, ...extra });
 
   it('o escalante recebe 403 com a frase fixa e a alocação continua no lugar', async () => {
     const r = await desativar('escalante');
@@ -562,8 +562,8 @@ describe('a troca que acumula, no passado (6.174.1)', () => {
     await poNoEstado('previa');
     agora(15, 12);
     // dia 8, já passado: o M12 está no Pronto, na vaga do Combatente da ABT; o MOT, no Saldo (outro turno, mesma faixa), no Motorista da ABT
-    const doM12 = await inserir(api.banco, 'alocacao', { militar_id: militar.M12, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: dia(8), guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
-    const doMot = await inserir(api.banco, 'alocacao', { militar_id: militar.MOT, escala_id: escala, servico_id: saldo.servicoId, turno_id: saldo.turnoId, data: dia(8), guarnicao_id: abt, funcao_id: motorista, origem: 'manual' });
+    const doM12 = await inserir(api.banco, 'alocacao', { militar_id: militar.M12, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: dia(8), modelo_id: abt, funcao_id: combatente, origem: 'manual' });
+    const doMot = await inserir(api.banco, 'alocacao', { militar_id: militar.MOT, escala_id: escala, servico_id: saldo.servicoId, turno_id: saldo.turnoId, data: dia(8), modelo_id: abt, funcao_id: motorista, origem: 'manual' });
     const { r, novos } = await sozinho(() => api.pedir('gestorGb', 'POST', `/api/alocacoes/${doM12}/trocar`, { acumularEm: doMot, justificativa: MOTIVO }));
     expect(r.status).toBe(200);
     // uma linha por vaga que mudou: a de quem saiu (no turno do Pronto) e a de quem entrou acumulando (no turno do Saldo, onde está a alocação dele)

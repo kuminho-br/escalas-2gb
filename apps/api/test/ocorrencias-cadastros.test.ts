@@ -169,6 +169,6 @@ describe('as marcas da função e o telefone funcional', () => {
     const versao = { viatura: 'ABT-01', tipoViatura: 'ABT', prioridade: null, ativa: true, composicao: [] };
     await ler(await admin('PUT', `/api/guarnicoes/${c.ids.abt}/versoes/2027-01`, { ...versao, telefoneFuncional: '(81) 91111-1111' }));
     await ler(await admin('PUT', `/api/guarnicoes/${c.ids.abt}/versoes/2027-01`, versao));
-    expect((await c.api.banco.query("select telefone_funcional from guarnicao_versao where guarnicao_id = $1 and vigencia_desde = '2027-01-01'", [c.ids.abt])).rows[0]).toEqual({ telefone_funcional: '(81) 91111-1111' });
+    expect((await c.api.banco.query("select telefone_funcional from modelo_guarnicao_versao where modelo_id = $1 and vigencia_desde = '2027-01-01'", [c.ids.abt])).rows[0]).toEqual({ telefone_funcional: '(81) 91111-1111' });
   });
 });

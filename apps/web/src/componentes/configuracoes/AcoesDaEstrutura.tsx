@@ -157,8 +157,8 @@ export function Lista({ titulo, itens }: { titulo: string; itens: string[] }) {
   );
 }
 
-type NomeRepetidoAoMover = { cadastro: 'servico' | 'escala' | 'guarnicao' | 'funcao' | 'equipe'; nome: string; unidadeDeBaixo: string; unidadeDeCima: string };
-const NOME_DO_CADASTRO: Record<NomeRepetidoAoMover['cadastro'], string> = { servico: 'serviço', escala: 'escala', guarnicao: 'guarnição', funcao: 'função', equipe: 'equipe' };
+type NomeRepetidoAoMover = { cadastro: 'servico' | 'escala' | 'modelo_guarnicao' | 'funcao' | 'equipe'; nome: string; unidadeDeBaixo: string; unidadeDeCima: string };
+const NOME_DO_CADASTRO: Record<NomeRepetidoAoMover['cadastro'], string> = { servico: 'serviço', escala: 'escala', modelo_guarnicao: 'guarnição', funcao: 'função', equipe: 'equipe' };
 
 /** As unidades de uma árvore, em linha, cada uma com a unidade de cima: de onde sai a árvore de destino de um "mover". */
 function achatar(no: NoDaArvore, maeId: string | null = null): { no: NoDaArvore; maeId: string | null }[] {

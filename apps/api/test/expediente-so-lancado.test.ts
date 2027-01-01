@@ -25,7 +25,7 @@ async function criar(nome: string, jornada: 'pronto' | 'adm' = 'adm'): Promise<s
 const lancarExpediente = (militarId: string, data: string) =>
   inserir(api.banco, 'alocacao', { militar_id: militarId, escala_id: null, servico_id: servico.Expediente!.id, turno_id: servico.Expediente!.turno, data, origem: 'pre_escala' });
 const escalarAqui = (militarId: string, nome: string, data: string, resolverChoque?: unknown) =>
-  api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId, data, turnoId: servico[nome]!.turno, guarnicaoId: null, funcaoId: null, ...(resolverChoque ? { resolverChoque } : {}) });
+  api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId, data, turnoId: servico[nome]!.turno, modeloId: null, funcaoId: null, ...(resolverChoque ? { resolverChoque } : {}) });
 const candidatos = async (data: string): Promise<Candidatos> => {
   const r = await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${data.slice(0, 7)}/candidatos?data=${data}&inicio=08:00&fim=20:00`);
   expect(r.status).toBe(200);

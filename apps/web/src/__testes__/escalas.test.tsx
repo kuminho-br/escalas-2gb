@@ -202,7 +202,7 @@ describe('escalas', () => {
     await salvarMatriz();
     await waitFor(() =>
       expect(corpoEnviado(f, `PUT /api/escalas/e1/vinculos/${mes}`)).toEqual({
-        itens: [{ guarnicaoId: 'g1', inicio: '08:00', fim: '20:00' }, { guarnicaoId: 'g1', inicio: '20:00', fim: '08:00' }],
+        itens: [{ modeloId: 'g1', inicio: '08:00', fim: '20:00' }, { modeloId: 'g1', inicio: '20:00', fim: '08:00' }],
       }),
     );
   });
@@ -224,7 +224,7 @@ describe('escalas', () => {
   });
 
   it('guarnição desativada só aparece vinculada, com a etiqueta', async () => {
-    api(escala({ vinculos: [{ vigencia: mes, itens: [{ guarnicaoId: 'g3', guarnicao: 'AR', ativaNoMes: false, ...NOITE }] }] }));
+    api(escala({ vinculos: [{ vigencia: mes, itens: [{ modeloId: 'g3', guarnicao: 'AR', ativaNoMes: false, ...NOITE }] }] }));
     abrir('/escalas/e1');
     const caixa = await screen.findByLabelText('AR em B (20h às 8h)');
     expect(caixa).toBeChecked();
@@ -239,7 +239,7 @@ describe('escalas', () => {
   });
 
   it('faixa que saiu da escala mostra o aviso', async () => {
-    api(escala({ vinculos: [{ vigencia: mes, itens: [{ guarnicaoId: 'g1', guarnicao: 'ABT', ativaNoMes: true, inicio: '16:00', fim: '00:00' }] }] }));
+    api(escala({ vinculos: [{ vigencia: mes, itens: [{ modeloId: 'g1', guarnicao: 'ABT', ativaNoMes: true, inicio: '16:00', fim: '00:00' }] }] }));
     abrir('/escalas/e1');
     expect(await screen.findByText('A faixa 16h às 24h não existe mais nos serviços desta escala: ABT. Salve a matriz para tirá-la.')).toBeInTheDocument();
   });
@@ -462,14 +462,14 @@ describe('matriz: mês, faixas, coluna parada e links', () => {
 
   it('faixa órfã deixa salvar para tirá-la', async () => {
     const velha = { inicio: '10:00', fim: '12:00' };
-    api(escala({ faixas: [DIA], vinculos: [{ vigencia: mes, itens: [{ guarnicaoId: 'g1', guarnicao: 'ABT', ...velha, ativaNoMes: true }] }] }));
+    api(escala({ faixas: [DIA], vinculos: [{ vigencia: mes, itens: [{ modeloId: 'g1', guarnicao: 'ABT', ...velha, ativaNoMes: true }] }] }));
     abrir('/escalas/e1');
     await screen.findByText(/não existe mais nos serviços desta escala/);
     expect(screen.getByRole('button', { name: `Salvar a partir de ${mesPorExtenso(mes)}` })).toBeEnabled();
   });
 
   it('salvar num mês novo deixa a versão nova escolhida', async () => {
-    const itens = [{ guarnicaoId: 'g1', guarnicao: 'ABT', inicio: '08:00', fim: '20:00', ativaNoMes: true }];
+    const itens = [{ modeloId: 'g1', guarnicao: 'ABT', inicio: '08:00', fim: '20:00', ativaNoMes: true }];
     const base = escala({ faixas: [DIA, NOITE], vinculos: [{ vigencia: mes, itens: [] }] });
     const salva = escala({ faixas: [DIA, NOITE], vinculos: [{ vigencia: '2099-01', itens }, { vigencia: mes, itens: [] }] });
     const rotas: Parameters<typeof simularApi>[0] = {
@@ -492,7 +492,7 @@ describe('matriz: mês, faixas, coluna parada e links', () => {
 });
 
 describe('revisão final: matriz', () => {
-  const item = (g: string, nome: string, extra = {}) => ({ guarnicaoId: g, guarnicao: nome, inicio: '08:00', fim: '20:00', ativaNoMes: true, ...extra });
+  const item = (g: string, nome: string, extra = {}) => ({ modeloId: g, guarnicao: nome, inicio: '08:00', fim: '20:00', ativaNoMes: true, ...extra });
   const rotasDe = (e: Escala): Parameters<typeof simularApi>[0] => ({
     '/api/eu': { status: 200, corpo: EU_EXEMPLO },
     'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: LISTA },

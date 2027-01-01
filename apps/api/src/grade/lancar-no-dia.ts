@@ -54,7 +54,7 @@ export async function lancarNoDia(
       if (it.escalaId === null) {
         id = await escalarSemEscala(tx, { militarId, data, turnoId: it.turnoId, ...opcoes }, unidade);
       } else {
-        await escalar(tx, it.escalaId, { militarId, data, turnoId: it.turnoId, guarnicaoId: it.guarnicaoId, funcaoId: it.funcaoId, ...opcoes }, unidade);
+        await escalar(tx, it.escalaId, { militarId, data, turnoId: it.turnoId, modeloId: it.modeloId, funcaoId: it.funcaoId, ...opcoes }, unidade);
         // o id da alocação criada ou movida: o histórico do lote desfaz por ele
         id = (await tx.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2::date and turno_id = $3', [militarId, data, it.turnoId])).rows[0]!.id;
       }

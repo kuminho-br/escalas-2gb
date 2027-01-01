@@ -19,7 +19,7 @@ async function importar(linhas: Linha[], confirmar = false, cab: string[] = CAB)
   return r.json();
 }
 async function ficha(nome: string): Promise<FichaGuarnicao> {
-  const id = (await api.banco.query<{ id: string }>('select id from guarnicao where unidade_id = $1 and nome = $2', [api.ids.secao, nome])).rows[0]!.id;
+  const id = (await api.banco.query<{ id: string }>('select id from modelo_guarnicao where unidade_id = $1 and nome = $2', [api.ids.secao, nome])).rows[0]!.id;
   return (await api.pedir('escalante', 'GET', `/api/guarnicoes/${id}`)).json();
 }
 const nomes = (f: FichaGuarnicao, i = 0) => f.versoes[i]!.composicao.map((c) => c.funcao);

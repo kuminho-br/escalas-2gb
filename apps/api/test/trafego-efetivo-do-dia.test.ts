@@ -20,7 +20,7 @@ async function medir<T>(fn: (c: Consulta) => Promise<T>): Promise<{ resultado: T
   const c: Consulta = {
     query: (sql: string, params?: unknown[]) => {
       if (/from escala_vinculo_versao where escala_id/.test(sql)) leu.versoesDeVinculo++;
-      if (/from escala_guarnicao eg/.test(sql)) leu.itens++;
+      if (/from escala_modelo_guarnicao eg/.test(sql)) leu.itens++;
       return api.banco.query(sql, params) as never;
     },
     exec: (sql: string) => api.banco.exec(sql),
@@ -43,7 +43,7 @@ beforeAll(async () => {
     nome: 'ABT', vigencia: MES, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: chefe, minimo: 1, maximo: 1, cnhExigida: null }, { funcaoId: motorista, minimo: 1, maximo: 1, cnhExigida: null }] },
   });
   const abt = (await g.json()).id as string;
-  const criarEscala = async (nome: string, s: { id: string }, itens: { guarnicaoId: string; inicio: string; fim: string }[]) => {
+  const criarEscala = async (nome: string, s: { id: string }, itens: { modeloId: string; inicio: string; fim: string }[]) => {
     const id = (await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/escalas`, { nome })).json()).id as string;
     expect((await api.pedir('admin', 'PUT', `/api/escalas/${id}/servicos`, { servicoIds: [s.id] })).status).toBe(200);
     if (itens.length) expect((await api.pedir('admin', 'PUT', `/api/escalas/${id}/vinculos/${MES}`, { itens })).status).toBe(200);
@@ -53,15 +53,15 @@ beforeAll(async () => {
   const plantao = await servico('Plantão', [['A', '08:00', '20:00']]);
   const reforco = await servico('Reforço', [['B', '20:00', '08:00']]);
   const extra = await servico('Extra', [['A', '08:00', '20:00']]);
-  const dia = { guarnicaoId: abt, inicio: '08:00', fim: '20:00' };
+  const dia = { modeloId: abt, inicio: '08:00', fim: '20:00' };
   const ordinario = await criarEscala('Ordinário', pronto, [dia]);
   await criarEscala('Plantão', plantao, [dia]);
-  await criarEscala('Reforço', reforco, [{ guarnicaoId: abt, inicio: '20:00', fim: '08:00' }]);
+  await criarEscala('Reforço', reforco, [{ modeloId: abt, inicio: '20:00', fim: '08:00' }]);
   await criarEscala('Vazia', extra, []);
   const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
   const militar = await inserir(api.banco, 'militar', { matricula: '102001-1', posto_grad_id: sd, nome_guerra: 'FULANO', antiguidade: 1 });
   await inserir(api.banco, 'rastreio', { militar_id: militar, unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-11-01' });
-  await inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: ordinario, servico_id: pronto.id, turno_id: pronto.t.A, data: DIA, guarnicao_id: abt, funcao_id: chefe, origem: 'manual' });
+  await inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: ordinario, servico_id: pronto.id, turno_id: pronto.t.A, data: DIA, modelo_id: abt, funcao_id: chefe, origem: 'manual' });
 });
 afterAll(async () => {
   await api.fechar();

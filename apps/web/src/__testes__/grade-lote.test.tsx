@@ -23,7 +23,7 @@ const turno = (id: string, letra: 'A' | 'B') => ({ id, letra, inicio: letra === 
 const servico = (s: typeof JES | typeof PRONTO, ids: [string, string]): Servico => ({ ...s, operacao: null, rotuloImpressao: null, tiraDoExpediente: false, semEscala: false, ativo: true, turnos: [turno(ids[0], 'A'), turno(ids[1], 'B')] });
 const SERVICOS = [servico(JES, ['t-jes-a', 't-jes-b']), servico(PRONTO, ['t-pronto-a', 't-pronto-b'])];
 const MILITARES = ['ANDRADE', 'BRAVO', 'CORDEIRO'];
-const VAGAS: MapaDoLote['vagas'] = [{ guarnicaoId: 'g-abt', funcaoId: 'f-mot', rotulo: 'Motorista, ABT' }, { guarnicaoId: 'g-abt', funcaoId: 'f-chefe', rotulo: 'Chefe, ABT' }];
+const VAGAS: MapaDoLote['vagas'] = [{ modeloId: 'g-abt', funcaoId: 'f-mot', rotulo: 'Motorista, ABT' }, { modeloId: 'g-abt', funcaoId: 'f-chefe', rotulo: 'Chefe, ABT' }];
 const FRASE_DA_COTA = 'A cota de JES em dezembro de 2026 acabou. Para escalar mais, aumente a cota na tela Cotas.';
 const mapa = (motivos: Record<string, string | null> = {}, cota: MapaDoLote['cota'] = { quantidade: 10, usadas: 2, fraseEsgotada: FRASE_DA_COTA }): MapaDoLote => ({
   turnoId: 't-jes-a', servico: 'JES', cota,
@@ -39,8 +39,8 @@ const mapaSemVoluntariado = (sobra: Record<string, string | null>): MapaDoLote =
 const painel = (): PainelDoDia =>
   ({
     opcoes: [
-      { escalaId: 'e-1', escala: 'Ordinário', inicio: '07:00', fim: '19:00', guarnicaoId: 'g-abt', guarnicao: 'ABT', funcaoId: 'f-mot', funcao: 'Motorista', servicos: [{ servicoId: 's-jes', turnoId: 't-jes-a', nome: 'JES', semVoluntariado: false }], semVoluntariado: false, ordinario: true },
-      { escalaId: 'e-1', escala: 'Ordinário', inicio: '07:00', fim: '19:00', guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null, servicos: [{ servicoId: 's-jes', turnoId: 't-jes-a', nome: 'JES', semVoluntariado: false }], semVoluntariado: false, ordinario: true },
+      { escalaId: 'e-1', escala: 'Ordinário', inicio: '07:00', fim: '19:00', modeloId: 'g-abt', guarnicao: 'ABT', funcaoId: 'f-mot', funcao: 'Motorista', servicos: [{ servicoId: 's-jes', turnoId: 't-jes-a', nome: 'JES', semVoluntariado: false }], semVoluntariado: false, ordinario: true },
+      { escalaId: 'e-1', escala: 'Ordinário', inicio: '07:00', fim: '19:00', modeloId: null, guarnicao: null, funcaoId: null, funcao: null, servicos: [{ servicoId: 's-jes', turnoId: 't-jes-a', nome: 'JES', semVoluntariado: false }], semVoluntariado: false, ordinario: true },
     ],
   }) as unknown as PainelDoDia;
 
@@ -109,7 +109,7 @@ describe('o lote na Grade (6.84)', () => {
     await ligar();
     const c = await livre('ANDRADE', 5);
     await userEvent.click(c);
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-1/alocacoes')).toEqual({ militarId: 'm-ANDRADE', data: dia(5), turnoId: 't-jes-a', guarnicaoId: null, funcaoId: null }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-1/alocacoes')).toEqual({ militarId: 'm-ANDRADE', data: dia(5), turnoId: 't-jes-a', modeloId: null, funcaoId: null }));
     await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
     expect(c).toHaveClass('ring-vinho-texto');
     expect(screen.getByText(/^Feitos neste lote: 1\./)).toBeInTheDocument();
@@ -381,7 +381,7 @@ describe('o lote na Grade (6.84)', () => {
     // escolher grava e fecha
     await userEvent.click(await livre('ANDRADE', 5));
     await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Escolher a vaga' })).findByRole('button', { name: 'Motorista, ABT' }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-1/alocacoes')).toMatchObject({ guarnicaoId: 'g-abt', funcaoId: 'f-mot' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-1/alocacoes')).toMatchObject({ modeloId: 'g-abt', funcaoId: 'f-mot' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Escolher a vaga' })).toBeNull());
   });
 
@@ -528,7 +528,7 @@ describe('o lote na Grade (6.84)', () => {
     // desfaz um: ele fica riscado como desfeito
     await userEvent.click(within(historico).getByRole('button', { name: /^Desfazer: SD ANDRADE, dia 7/ }));
     await waitFor(() => expect(itens()[0]).toHaveAttribute('data-estado', 'desfeito'));
-    expect(corpoEnviado(f, 'POST /api/alocacoes/n-3/desfazer-escalada')).toEqual({ guarnicaoId: null, funcaoId: null });
+    expect(corpoEnviado(f, 'POST /api/alocacoes/n-3/desfazer-escalada')).toEqual({ modeloId: null, funcaoId: null });
     // Desfazer tudo: do mais novo ao mais antigo, e para no primeiro que falha (o do dia 6); o do dia 5 fica como estava
     await userEvent.click(within(historico).getByRole('button', { name: 'Desfazer tudo' }));
     await waitFor(() => expect(itens()[1]).toHaveAttribute('data-estado', 'nao-desfeito'));
@@ -792,9 +792,9 @@ describe('o lote na Grade (6.84)', () => {
     await userEvent.selectOptions(vaga, 'Vaga: Motorista, ABT');
     await waitFor(async () => expect(await celula('BRAVO', 5)).toHaveAttribute('title', 'pede CNH D'));
     expect(await celula('CORDEIRO', 5)).toHaveAttribute('title', 'Motorista, ABT já preenchido');
-    expect(pedidosDoMapa(f).at(-1)).toContain('guarnicaoId=g-abt&funcaoId=f-mot');
+    expect(pedidosDoMapa(f).at(-1)).toContain('modeloId=g-abt&funcaoId=f-mot');
     await userEvent.click(await livre('ANDRADE', 5));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-1/alocacoes')).toMatchObject({ guarnicaoId: 'g-abt', funcaoId: 'f-mot' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-1/alocacoes')).toMatchObject({ modeloId: 'g-abt', funcaoId: 'f-mot' }));
     expect(screen.queryByRole('dialog', { name: 'Escolher a vaga' })).toBeNull();
     // o histórico diz a vaga
     await userEvent.click(within(faixa).getByRole('button', { name: 'Desfazer' }));
@@ -868,7 +868,7 @@ describe('o lote na Grade (6.84)', () => {
 describe('o lote move para a vaga quem está no turno sem guarnição (6.196)', () => {
   const NO_TURNO = 'Já está neste turno.';
   const [MOTORISTA] = VAGAS as [MapaDoLote['vagas'][number]];
-  const ABT = { guarnicaoId: 'g-abt', funcaoId: 'f-mot' };
+  const ABT = { modeloId: 'g-abt', funcaoId: 'f-mot' };
   const VOLTAR = 'POST /api/alocacoes/a-turno/voltar-ao-turno';
   const APAGAR = 'POST /api/alocacoes/a-turno/desfazer-escalada';
   type Celula = MapaDoLote['celulas'][number];

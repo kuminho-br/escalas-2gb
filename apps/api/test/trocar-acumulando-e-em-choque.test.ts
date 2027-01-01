@@ -55,7 +55,7 @@ async function criar(nome: string, d: { unidade?: string; jornada?: 'pronto' | '
 const alocar = (militarId: string, c: Cenario, servico: string, data: string, extra: Record<string, unknown> = {}) =>
   inserir(api.banco, 'alocacao', { militar_id: militarId, escala_id: c.escalaId, servico_id: c.servico[servico], turno_id: c.turno[servico], data, origem: 'manual', ...extra });
 /** Na ABT, na função dada (a vaga). */
-const naAbt = (funcao: string) => ({ guarnicao_id: abt, funcao_id: funcao });
+const naAbt = (funcao: string) => ({ modelo_id: abt, funcao_id: funcao });
 const trocas = async (alocacaoId: string): Promise<OpcoesDeTroca> => {
   const r = await api.pedir('escalante', 'GET', `/api/alocacoes/${alocacaoId}/trocas`);
   expect(r.status).toBe(200);
@@ -66,8 +66,8 @@ const existe = async (id: string) => (await api.banco.query('select 1 from aloca
 const doMilitar = async (militarId: string, data: string) =>
   (await api.banco.query<{ nome: string }>('select s.nome from alocacao a join servico s on s.id = a.servico_id where a.militar_id = $1 and a.data = $2::date order by s.nome', [militarId, data])).rows.map((r) => r.nome);
 const remocoes = async (militarId: string, data: string) => (await api.banco.query('select 1 from remocao where militar_id = $1 and data = $2::date', [militarId, data])).rows.length;
-const acumulos = async (alocacaoId: string) => (await api.banco.query<{ guarnicao_id: string; funcao_id: string }>('select guarnicao_id, funcao_id from alocacao_acumulo where alocacao_id = $1', [alocacaoId])).rows;
-const vagaDe = async (alocacaoId: string) => (await api.banco.query<{ guarnicao_id: string | null; funcao_id: string | null }>('select guarnicao_id, funcao_id from alocacao where id = $1', [alocacaoId])).rows[0];
+const acumulos = async (alocacaoId: string) => (await api.banco.query<{ modelo_id: string; funcao_id: string }>('select modelo_id, funcao_id from alocacao_acumulo where alocacao_id = $1', [alocacaoId])).rows;
+const vagaDe = async (alocacaoId: string) => (await api.banco.query<{ modelo_id: string | null; funcao_id: string | null }>('select modelo_id, funcao_id from alocacao where id = $1', [alocacaoId])).rows[0];
 
 beforeAll(async () => {
   api = await montarApi();
@@ -87,7 +87,7 @@ beforeAll(async () => {
     nome: 'ABT', vigencia: atual,
     versao: { viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: chefe, minimo: 1, maximo: 1, cnhExigida: null }, { funcaoId: combatente, minimo: 1, maximo: 2, cnhExigida: null }] },
   })).json()) as { id: string }).id;
-  expect((await api.pedir('admin', 'PUT', `/api/escalas/${unidades.secao.escalaId}/vinculos/${atual}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+  expect((await api.pedir('admin', 'PUT', `/api/escalas/${unidades.secao.escalaId}/vinculos/${atual}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
 });
 afterAll(async () => {
   await api.fechar();
@@ -139,8 +139,8 @@ describe('a troca em que o escolhido acumula a vaga (acumularEm)', () => {
     expect((await r.json()).escalas).toEqual([{ escalaId: unidades.secao.escalaId, mes: atual }]);
     expect(await existe(aSaindo)).toBe(false);
     expect(await remocoes(saindo, d)).toBe(1);
-    expect(await acumulos(aChefe)).toEqual([{ guarnicao_id: abt, funcao_id: combatente }]);
-    expect(await vagaDe(aChefe)).toEqual({ guarnicao_id: abt, funcao_id: chefe });
+    expect(await acumulos(aChefe)).toEqual([{ modelo_id: abt, funcao_id: combatente }]);
+    expect(await vagaDe(aChefe)).toEqual({ modelo_id: abt, funcao_id: chefe });
   });
 
   it('Review Focus 1: a vaga sem guarnição (o turno sem função) não tem Acumulando, e acumularEm nela é recusado (409), sem mudar nada', async () => {
@@ -180,7 +180,7 @@ describe('a troca em que o escolhido acumula a vaga (acumularEm)', () => {
     const aChefe = await alocar(noChefe, unidades.secao, 'Pronto', d, naAbt(chefe));
     const r = await trocar(aSaindo, { acumularEm: aChefe });
     expect(r.status).toBe(200);
-    expect(await acumulos(aChefe)).toEqual([{ guarnicao_id: abt, funcao_id: combatente }]);
+    expect(await acumulos(aChefe)).toEqual([{ modelo_id: abt, funcao_id: combatente }]);
   });
 
   it('o acúmulo recusado desfaz a saída: quem estava na vaga continua, sem remoção (a vaga acumulada não existe mais na faixa)', async () => {
@@ -198,7 +198,7 @@ describe('a troca em que o escolhido acumula a vaga (acumularEm)', () => {
       expect(await remocoes(saindo, d)).toBe(0);
       expect(await acumulos(aChefe)).toEqual([]);
     } finally {
-      expect((await api.pedir('admin', 'PUT', `/api/escalas/${unidades.secao.escalaId}/vinculos/${atual}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+      expect((await api.pedir('admin', 'PUT', `/api/escalas/${unidades.secao.escalaId}/vinculos/${atual}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
     }
   });
 
@@ -280,8 +280,8 @@ describe('a troca em que o escolhido é tirado de lá (resolverChoque)', () => {
     expect(await existe(aSaindo)).toBe(false);
     expect(await existe(jes)).toBe(false);
     expect(await doMilitar(choca, d)).toEqual(['Pronto']);
-    const entrou = (await api.banco.query<{ guarnicao_id: string; funcao_id: string }>('select guarnicao_id, funcao_id from alocacao where militar_id = $1 and data = $2::date', [choca, d])).rows[0]!;
-    expect(entrou).toEqual({ guarnicao_id: abt, funcao_id: combatente });
+    const entrou = (await api.banco.query<{ modelo_id: string; funcao_id: string }>('select modelo_id, funcao_id from alocacao where militar_id = $1 and data = $2::date', [choca, d])).rows[0]!;
+    expect(entrou).toEqual({ modelo_id: abt, funcao_id: combatente });
     expect(await remocoes(saindo, d)).toBe(1);
     const dele = (await api.banco.query<{ devolvivel: boolean }>('select devolvivel from remocao where militar_id = $1 and data = $2::date', [choca, d])).rows;
     expect(dele).toEqual([{ devolvivel: true }]);

@@ -29,11 +29,11 @@ const servicoComTurnos = async (nome: string, tipo: string, turnos: [string, str
 const alocar = (nome: string, servicoNome: string, letra: 'a' | 'b', data: string, funcao: string | null = combatente, escalaId = escala) =>
   inserir(api.banco, 'alocacao', {
     militar_id: militar[nome], escala_id: escalaId, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]![letra]!, data,
-    guarnicao_id: funcao ? abt : null, funcao_id: funcao, origem: 'manual',
+    modelo_id: funcao ? abt : null, funcao_id: funcao, origem: 'manual',
   });
 const registrar = (a: string, b: string, extra: object = {}, quem: Quem = 'gestorGb') => api.pedir(quem, 'POST', '/api/permutas', { alocacaoA: a, alocacaoB: b, motivo: 'Troca combinada entre os dois', ...extra });
 const decidir = (id: string, acao: 'autorizar' | 'desfazer', quem: Quem = 'gestorGb', corpo: object = {}) => api.pedir(quem, 'POST', `/api/permutas/${id}/${acao}`, corpo);
-const posicao = async (id: string) => (await api.banco.query<{ militar_id: string; guarnicao_id: string | null; funcao_id: string | null }>('select militar_id, guarnicao_id, funcao_id from alocacao where id = $1', [id])).rows[0]!;
+const posicao = async (id: string) => (await api.banco.query<{ militar_id: string; modelo_id: string | null; funcao_id: string | null }>('select militar_id, modelo_id, funcao_id from alocacao where id = $1', [id])).rows[0]!;
 const donoDe = async (id: string) => (await posicao(id)).militar_id;
 const ligar = async (chave: string) => expect((await api.pedir('admin', 'POST', `${secao()}/parametros`, { chave, valor: 'true', vigencia: '2026-12' })).status).toBe(201);
 const erro = async (r: Response) => ((await r.json()) as { erro: string }).erro;
@@ -53,7 +53,7 @@ beforeAll(async () => {
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.Pronto!.id, servico.JES!.id, servico.Bioma!.id] })).status).toBe(200);
   for (const mes of ['2026-11', '2026-12']) {
-    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }, { guarnicaoId: abt, inicio: '08:00', fim: '16:00' }] })).status).toBe(200);
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }, { modeloId: abt, inicio: '20:00', fim: '08:00' }, { modeloId: abt, inicio: '08:00', fim: '16:00' }] })).status).toBe(200);
   }
   alfa = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
   const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
@@ -82,8 +82,8 @@ describe('registrar e autorizar', () => {
     const p = (await r.json()) as Permuta;
     expect(p).toMatchObject({ numero: '1/2026', situacao: 'autorizada', motivo: 'Troca combinada entre os dois' });
     expect(p.itens.map((i) => [i.deixa.nome, i.assume.nome])).toEqual([['SD A', 'SD B'], ['SD B', 'SD A']]);
-    expect(await posicao(a1)).toEqual({ militar_id: militar.B, guarnicao_id: abt, funcao_id: combatente });
-    expect(await posicao(a2)).toEqual({ militar_id: militar.A, guarnicao_id: abt, funcao_id: combatente });
+    expect(await posicao(a1)).toEqual({ militar_id: militar.B, modelo_id: abt, funcao_id: combatente });
+    expect(await posicao(a2)).toEqual({ militar_id: militar.A, modelo_id: abt, funcao_id: combatente });
     const b1 = await alocar('C', 'Pronto', 'a', dia(8));
     const b2 = await alocar('D', 'Pronto', 'a', dia(9));
     expect(((await (await registrar(b1, b2, { comoGestor: 'so-registrar' })).json()) as Permuta).numero).toBe('2/2026');
@@ -184,8 +184,8 @@ describe('as regras do par', () => {
     const p = (await ok.json()) as Permuta;
     expect(p.avisos).toContain('SD D entra no turno sem função: Sem a CNH exigida.');
     // o D assumiu o motorista sem a CNH: ficou no turno, sem função; o MOT assumiu o combatente
-    expect(await posicao(a2)).toEqual({ militar_id: militar.D, guarnicao_id: null, funcao_id: null });
-    expect(await posicao(a1)).toEqual({ militar_id: militar.MOT, guarnicao_id: abt, funcao_id: combatente });
+    expect(await posicao(a2)).toEqual({ militar_id: militar.D, modelo_id: null, funcao_id: null });
+    expect(await posicao(a1)).toEqual({ militar_id: militar.MOT, modelo_id: abt, funcao_id: combatente });
   });
 
   it('voluntário PJES faltando: 409 com o nome e a regra', async () => {
@@ -210,7 +210,7 @@ describe('as regras do par', () => {
   it('alocação com acúmulo: 409 "Tire os acúmulos na escala antes de permutar."', async () => {
     const a1 = await alocar('H', 'Pronto', 'a', dia(29));
     const a2 = await alocar('A', 'Pronto', 'a', dia(30));
-    await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [a1, abt, motorista]);
+    await api.banco.query('insert into alocacao_acumulo (alocacao_id, modelo_id, funcao_id) values ($1, $2, $3)', [a1, abt, motorista]);
     const r = await registrar(a1, a2);
     expect(r.status).toBe(409);
     expect(await erro(r)).toBe('Tire os acúmulos na escala antes de permutar.');
@@ -294,7 +294,7 @@ describe('depois de registrada', () => {
     const b1 = await alocar('C', 'Pronto', 'a', '2027-01-10');
     const b2 = await alocar('D', 'Pronto', 'a', '2027-01-11');
     const q = (await (await registrar(b1, b2, { comoGestor: 'autorizar' })).json()) as Permuta;
-    await api.banco.query('update alocacao set guarnicao_id = null, funcao_id = null where id = $1', [b1]);
+    await api.banco.query('update alocacao set modelo_id = null, funcao_id = null where id = $1', [b1]);
     const r = await decidir(q.id, 'desfazer');
     expect(r.status).toBe(409);
     expect(await erro(r)).toBe('Alguém mexeu num dos dois serviços depois da permuta. Não dá para desfazer.');
@@ -461,13 +461,13 @@ describe('desfazer seguro (6.109)', () => {
     const a1 = await alocar('D', 'Pronto', 'a', '2027-02-14', combatente);
     const a2 = await alocar('MOT', 'Pronto', 'a', '2027-02-15', motorista);
     const p = await autorizar(a1, a2);
-    expect(await posicao(a2)).toEqual({ militar_id: militar.D, guarnicao_id: null, funcao_id: null });
+    expect(await posicao(a2)).toEqual({ militar_id: militar.D, modelo_id: null, funcao_id: null });
     const r = await conferirDesfazer(p.id);
     expect([r.status, await r.json()]).toEqual([200, { pode: true, motivo: null }]);
-    expect(await posicao(a2)).toEqual({ militar_id: militar.D, guarnicao_id: null, funcao_id: null });
+    expect(await posicao(a2)).toEqual({ militar_id: militar.D, modelo_id: null, funcao_id: null });
     expect((await decidir(p.id, 'desfazer')).status).toBe(200);
-    expect(await posicao(a1)).toEqual({ militar_id: militar.D, guarnicao_id: abt, funcao_id: combatente });
-    expect(await posicao(a2)).toEqual({ militar_id: militar.MOT, guarnicao_id: abt, funcao_id: motorista });
+    expect(await posicao(a1)).toEqual({ militar_id: militar.D, modelo_id: abt, funcao_id: combatente });
+    expect(await posicao(a2)).toEqual({ militar_id: militar.MOT, modelo_id: abt, funcao_id: motorista });
   });
 
   // Review Focus 1
@@ -483,7 +483,7 @@ describe('desfazer seguro (6.109)', () => {
     const frase = 'SD MOT não pode voltar ao serviço: a vaga dele foi ocupada.';
     expect(await (await conferirDesfazer(p.id)).json()).toEqual({ pode: false, motivo: frase });
     expect(await erro(await decidir(p.id, 'desfazer'))).toBe(frase);
-    expect(await posicao(a2)).toEqual({ militar_id: militar.D, guarnicao_id: null, funcao_id: null });
+    expect(await posicao(a2)).toEqual({ militar_id: militar.D, modelo_id: null, funcao_id: null });
     expect(await donoDe(a1)).toBe(militar.MOT);
   });
 
@@ -492,7 +492,7 @@ describe('desfazer seguro (6.109)', () => {
     const a2 = await alocar('G', 'Pronto', 'a', '2027-02-23');
     const p = await autorizar(a1, a2);
     expect((await conferirDesfazer(p.id, 'escalante')).status).toBe(403);
-    await api.banco.query('update alocacao set guarnicao_id = null, funcao_id = null where id = $1', [a1]);
+    await api.banco.query('update alocacao set modelo_id = null, funcao_id = null where id = $1', [a1]);
     expect(await (await conferirDesfazer(p.id)).json()).toEqual({ pode: false, motivo: 'Alguém mexeu num dos dois serviços depois da permuta. Não dá para desfazer.' });
   });
 });

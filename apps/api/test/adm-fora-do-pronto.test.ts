@@ -35,13 +35,13 @@ const servicoComTurnos = async (nome: string, turnos: [string, string, string][]
 const alocar = (nome: string, servicoNome: string, letra: 'a' | 'b', data: string, vaga = false, origem = 'manual') =>
   inserir(api.banco, 'alocacao', {
     militar_id: militar[nome], escala_id: escala, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]![letra]!, data,
-    guarnicao_id: vaga ? abt : null, funcao_id: vaga ? combatente : null, origem,
+    modelo_id: vaga ? abt : null, funcao_id: vaga ? combatente : null, origem,
   });
-const vaga = (data: string, faixa: { inicio: string; fim: string }) => ({ escalaId: escala, unidadeId: api.ids.secao, data, ...faixa, guarnicaoId: null, funcaoId: null });
+const vaga = (data: string, faixa: { inicio: string; fim: string }) => ({ escalaId: escala, unidadeId: api.ids.secao, data, ...faixa, modeloId: null, funcaoId: null });
 const motivo = (nome: string, data: string, servicoNome: string, letra: 'a' | 'b') =>
   motivoDeFora(api.banco, { ...vaga(data, letra === 'a' ? FAIXA.A : FAIXA.B), militarId: militar[nome]!, turnoId: servico[servicoNome]![letra]! });
 const escalar = (nome: string, data: string, servicoNome: string, letra: 'a' | 'b') =>
-  api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar[nome], data, turnoId: servico[servicoNome]![letra], guarnicaoId: null, funcaoId: null });
+  api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar[nome], data, turnoId: servico[servicoNome]![letra], modeloId: null, funcaoId: null });
 const erro = async (r: Response) => ((await r.json()) as { erro: string }).erro;
 const qtde = async (nome: string, data: string) => Number((await api.banco.query<{ n: string }>('select count(*) as n from alocacao where militar_id = $1 and data = $2::date', [militar[nome], data])).rows[0]!.n);
 const donoDe = async (id: string) => (await api.banco.query<{ militar_id: string }>('select militar_id from alocacao where id = $1', [id])).rows[0]!.militar_id;
@@ -58,7 +58,7 @@ beforeAll(async () => {
   abt = (await g.json()).id;
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.Pronto!.id, servico.Saldo!.id] })).status).toBe(200);
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${MES}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }] })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${MES}`, { itens: [{ modeloId: abt, inicio: '08:00', fim: '20:00' }, { modeloId: abt, inicio: '20:00', fim: '08:00' }] })).status).toBe(200);
   // o Pronto deste cenário é montado à mão numa equipe só: as outras posições do ciclo não têm ninguém
   await soAlfaNoCiclo(api.banco);
   alfa = await equipePadrao(api.banco, 'Alfa');

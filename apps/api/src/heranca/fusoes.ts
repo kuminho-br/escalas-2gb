@@ -8,7 +8,7 @@ import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife } from '../datas.ts';
 import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
 
-export const CADASTROS = ['servico', 'escala', 'guarnicao', 'funcao'] as const;
+export const CADASTROS = ['servico', 'escala', 'modelo_guarnicao', 'funcao'] as const;
 export type Cadastro = (typeof CADASTROS)[number];
 
 /** `unidade` é o rótulo do relatório da 6.299. Sem `novoNome`, o item fica como está (é o caso da adaptação que o usuário mantém com o nome dela). */
@@ -76,7 +76,7 @@ const acimaOuIgual = (a: { caminho: string }, b: { caminho: string }) => a.camin
 const naMesmaLinha = (a: { caminho: string }, b: { caminho: string }) => acimaOuIgual(a, b) || acimaOuIgual(b, a);
 /** O que sobra numa fusão: o item da unidade mais alta; no empate, o mais antigo (a primeira gravação na auditoria; sem ela, o mais antigo de todos); por fim o id, para o resultado não variar. */
 const sobreviveAntes = (a: Item, b: Item) => a.nivel - b.nivel || a.nasceu.localeCompare(b.nasceu) || a.id.localeCompare(b.id);
-const ORDEM_DO_PLANO: Cadastro[] = ['servico', 'escala', 'guarnicao', 'funcao'];
+const ORDEM_DO_PLANO: Cadastro[] = ['servico', 'escala', 'modelo_guarnicao', 'funcao'];
 
 /**
  * O plano das fusões, só de leitura. As regras, nesta ordem:
@@ -148,9 +148,9 @@ export async function planejarFusoes(c: Consulta, decisoes: Decisoes): Promise<P
     if (!quantos) naoAchados.push({ ...j, falta: 'nome' });
   }
 
-  const forcados: Record<Cadastro, Set<string>> = { servico: new Set(), escala: new Set(), guarnicao: new Set(), funcao: new Set() };
+  const forcados: Record<Cadastro, Set<string>> = { servico: new Set(), escala: new Set(), modelo_guarnicao: new Set(), funcao: new Set() };
   /** quem muda de lugar: o id vai para a raiz */
-  const sobemParaARaiz: Record<Cadastro, Set<string>> = { servico: new Set(), escala: new Set(), guarnicao: new Set(), funcao: new Set() };
+  const sobemParaARaiz: Record<Cadastro, Set<string>> = { servico: new Set(), escala: new Set(), modelo_guarnicao: new Set(), funcao: new Set() };
   const fusoes: Fusao[] = [];
   const posses: Posse[] = [];
   const nomeDe = (i: Item) => ({ id: i.id, unidade: de(i.unidadeId), nome: i.nome });
@@ -198,7 +198,7 @@ export async function planejarFusoes(c: Consulta, decisoes: Decisoes): Promise<P
     const { rows } = await c.query<{ cadastro: Cadastro; id: string }>(
       `select 'servico' as cadastro, es.servico_id as id from escala_servico es where es.escala_id = any($1::uuid[])
        union
-       select 'guarnicao', eg.guarnicao_id from escala_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id where v.escala_id = any($1::uuid[])`,
+       select 'modelo_guarnicao', eg.modelo_id from escala_modelo_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id where v.escala_id = any($1::uuid[])`,
       [escalasQueSobem],
     );
     for (const r of rows) {
@@ -207,7 +207,7 @@ export async function planejarFusoes(c: Consulta, decisoes: Decisoes): Promise<P
     }
   }
   processar('servico');
-  processar('guarnicao');
+  processar('modelo_guarnicao');
   processar('funcao');
 
   // os nomes trocados: onde cada item fica depois das fusões e das posses (quem sobe fica na raiz), para saber se o nome novo ainda se repete na linha
@@ -245,15 +245,15 @@ export const MSG_LANCAMENTOS_DIFERENTES = 'as duas guarnições estão marcadas 
 
 const aspas = (nome: string) => `"${nome.replace(/"/g, '""')}"`;
 /** Os vínculos: a linha que ficaria repetida no item que sobra é apagada, porque o vínculo já existe lá. */
-const VINCULOS = new Set(['escala_servico', 'escala_guarnicao', 'composicao', 'guarnicao_funcao_ese', 'alocacao_acumulo', 'alocacao_acumulo_retirado', 'funcao_padrao_acumulo']);
+const VINCULOS = new Set(['escala_servico', 'escala_modelo_guarnicao', 'composicao', 'modelo_guarnicao_funcao_ese', 'alocacao_acumulo', 'alocacao_acumulo_retirado', 'funcao_padrao_acumulo']);
 /** Na fusão de uma escala, vale a configuração do item que sobra: estas tabelas do item fundido são apagadas, e não reapontadas. */
-const CONFIGURACAO_DA_ESCALA = ['escala_guarnicao', 'escala_vinculo_versao', 'escala_servico', 'ordem_escala_versao'];
+const CONFIGURACAO_DA_ESCALA = ['escala_modelo_guarnicao', 'escala_vinculo_versao', 'escala_servico', 'ordem_escala_versao'];
 /** O serviço antes da escala: a fusão do serviço leva o vínculo dele para a escala fundida, e só então a alocação passa para a escala que sobra (o gatilho da alocação exige o serviço na escala). */
-const ORDEM_DA_EXECUCAO: Cadastro[] = ['servico', 'escala', 'guarnicao', 'funcao'];
+const ORDEM_DA_EXECUCAO: Cadastro[] = ['servico', 'escala', 'modelo_guarnicao', 'funcao'];
 /** Tabelas de vínculo que têm valores: a linha repetida só é apagada se os valores forem os mesmos; se forem diferentes, a fusão recusa (a chave do par e as colunas de valor). */
 const COM_VALORES: Record<string, { chave: string[]; valores: string[] }> = {
-  composicao: { chave: ['guarnicao_versao_id', 'funcao_id'], valores: ['minimo', 'maximo', 'cnh_exigida'] },
-  guarnicao_funcao_ese: { chave: ['guarnicao_id', 'funcao_id'], valores: ['ese_funcao_id'] },
+  composicao: { chave: ['modelo_versao_id', 'funcao_id'], valores: ['minimo', 'maximo', 'cnh_exigida'] },
+  modelo_guarnicao_funcao_ese: { chave: ['modelo_id', 'funcao_id'], valores: ['ese_funcao_id'] },
 };
 
 const unico = (e: unknown) => {
@@ -263,8 +263,8 @@ const unico = (e: unknown) => {
 const primeiraLinha = (e: unknown) => ((e as Error).message ?? String(e)).split('\n')[0]!.trim();
 const mesBr = (d: string) => `${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
-/** O que a escala fundida deixa de ter; para a guarnição, `guarnicaoId` e `escalaId` (a que sobra) deixam conferir no fim se ela já não está lá (a guarnição também pode ter se juntado a outra). */
-type DeixaDeEstarInterno = DeixaDeEstar & { guarnicaoId?: string; escalaId?: string };
+/** O que a escala fundida deixa de ter; para a guarnição, `modeloId` e `escalaId` (a que sobra) deixam conferir no fim se ela já não está lá (a guarnição também pode ter se juntado a outra). */
+type DeixaDeEstarInterno = DeixaDeEstar & { modeloId?: string; escalaId?: string };
 type Local = { reap: Map<string, number>; apag: Map<string, number>; recusas: Recusa[]; deixaDeEstar: DeixaDeEstarInterno[]; lancamentos: LancamentoDoEse[] };
 const somar = (m: Map<string, number>, cadastro: string, tabela: string, n: number) => {
   if (n > 0) m.set(`${cadastro}|${tabela}`, (m.get(`${cadastro}|${tabela}`) ?? 0) + n);
@@ -378,14 +378,14 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
       ).rows;
       const guarnicoes = (
         await c.query<{ id: string; nome: string; unidade: string }>(
-          `select distinct g.id::text as id, btrim(g.nome) as nome, g.unidade_id::text as unidade from escala_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id join guarnicao g on g.id = eg.guarnicao_id
-            where v.escala_id = $1 and eg.guarnicao_id not in (select eg2.guarnicao_id from escala_guarnicao eg2 join escala_vinculo_versao v2 on v2.id = eg2.versao_id where v2.escala_id = $2) order by 2, 1`,
+          `select distinct g.id::text as id, btrim(g.nome) as nome, g.unidade_id::text as unidade from escala_modelo_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id join modelo_guarnicao g on g.id = eg.modelo_id
+            where v.escala_id = $1 and eg.modelo_id not in (select eg2.modelo_id from escala_modelo_guarnicao eg2 join escala_vinculo_versao v2 on v2.id = eg2.versao_id where v2.escala_id = $2) order by 2, 1`,
           [f.de.id, f.para.id],
         )
       ).rows;
       for (const s of servicos) l.deixaDeEstar.push({ escala: `${f.de.nome} (${f.de.unidade})`, unidade: f.de.unidade, tipo: 'serviço', item: s.nome });
-      for (const g of guarnicoes) l.deixaDeEstar.push({ escala: `${f.de.nome} (${f.de.unidade})`, unidade: f.de.unidade, tipo: 'guarnição', item: g.nome, guarnicaoId: g.id, escalaId: f.para.id });
-      await apagarDoItem(l, cad, item, 'escala_guarnicao', 'delete from escala_guarnicao where versao_id in (select id from escala_vinculo_versao where escala_id = $1)', [f.de.id]);
+      for (const g of guarnicoes) l.deixaDeEstar.push({ escala: `${f.de.nome} (${f.de.unidade})`, unidade: f.de.unidade, tipo: 'guarnição', item: g.nome, modeloId: g.id, escalaId: f.para.id });
+      await apagarDoItem(l, cad, item, 'escala_modelo_guarnicao', 'delete from escala_modelo_guarnicao where versao_id in (select id from escala_vinculo_versao where escala_id = $1)', [f.de.id]);
       await apagarDoItem(l, cad, item, 'escala_vinculo_versao', 'delete from escala_vinculo_versao where escala_id = $1', [f.de.id]);
       await apagarDoItem(l, cad, item, 'escala_servico', 'delete from escala_servico where escala_id = $1', [f.de.id]);
       await apagarDoItem(l, cad, item, 'ordem_escala_versao', 'delete from ordem_escala_versao where escala_id = $1', [f.de.id]);
@@ -456,39 +456,39 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
       pular.add('turno');
     }
 
-    if (cad === 'guarnicao') {
+    if (cad === 'modelo_guarnicao') {
       // o lançamento do ESE (6.303): a que sobra sem lançamento recebe o da fundida; os dois iguais ou a fundida sem lançamento: nada muda; lançamentos diferentes: recusa. Vem antes de reapontar as funções do ESE,
       // que o gatilho só aceita se forem do lançamento da guarnição
       const marcas = (
         await c.query<{ id: string; lancamento: string | null; nome: string | null }>(
-          'select g.id::text as id, g.ese_lancamento_id::text as lancamento, i.nome from guarnicao g left join ese_item i on i.id = g.ese_lancamento_id where g.id = any($1::uuid[])',
+          'select g.id::text as id, g.ese_lancamento_id::text as lancamento, i.nome from modelo_guarnicao g left join ese_item i on i.id = g.ese_lancamento_id where g.id = any($1::uuid[])',
           [[f.de.id, f.para.id]],
         )
       ).rows;
       const deMarca = marcas.find((m) => m.id === f.de.id);
       const paraMarca = marcas.find((m) => m.id === f.para.id);
       if (deMarca?.lancamento && paraMarca && paraMarca.lancamento !== deMarca.lancamento) {
-        if (paraMarca.lancamento) l.recusas.push({ item, tabela: 'guarnicao', motivo: MSG_LANCAMENTOS_DIFERENTES });
+        if (paraMarca.lancamento) l.recusas.push({ item, tabela: 'modelo_guarnicao', motivo: MSG_LANCAMENTOS_DIFERENTES });
         else {
           const erro = await tentar(c, async () => {
-            await c.query('update guarnicao set ese_lancamento_id = $1 where id = $2', [deMarca.lancamento, f.para.id]);
+            await c.query('update modelo_guarnicao set ese_lancamento_id = $1 where id = $2', [deMarca.lancamento, f.para.id]);
           });
-          if (erro) l.recusas.push({ item, tabela: 'guarnicao', motivo: primeiraLinha(erro) });
+          if (erro) l.recusas.push({ item, tabela: 'modelo_guarnicao', motivo: primeiraLinha(erro) });
           else l.lancamentos.push({ item: f.de.nome, de: f.de.unidade, para: f.para.unidade, paraNome: f.para.nome, lancamento: deMarca.nome! });
         }
       }
       // as funções do ESE da fundida que já não são do lançamento (a tela troca o lançamento sem apagar as linhas, que só deixam de valer) saem antes de reapontar: o gatilho as recusaria
       if (!l.recusas.length) {
         await apagarDoItem(
-          l, cad, item, 'guarnicao_funcao_ese',
-          `delete from guarnicao_funcao_ese x where x.guarnicao_id = $1 and (select e.pai_id from ese_item e where e.id = x.ese_funcao_id) is distinct from (select ese_lancamento_id from guarnicao where id = $2)`,
+          l, cad, item, 'modelo_guarnicao_funcao_ese',
+          `delete from modelo_guarnicao_funcao_ese x where x.modelo_id = $1 and (select e.pai_id from ese_item e where e.id = x.ese_funcao_id) is distinct from (select ese_lancamento_id from modelo_guarnicao where id = $2)`,
           [f.de.id, f.para.id],
         );
       }
       // vale a configuração do item que sobra: as versões da guarnição fundida (e a composição delas) saem
-      await apagarDoItem(l, cad, item, 'composicao', 'delete from composicao where guarnicao_versao_id in (select id from guarnicao_versao where guarnicao_id = $1)', [f.de.id]);
-      await apagarDoItem(l, cad, item, 'guarnicao_versao', 'delete from guarnicao_versao where guarnicao_id = $1', [f.de.id]);
-      pular.add('guarnicao_versao');
+      await apagarDoItem(l, cad, item, 'composicao', 'delete from composicao where modelo_versao_id in (select id from modelo_guarnicao_versao where modelo_id = $1)', [f.de.id]);
+      await apagarDoItem(l, cad, item, 'modelo_guarnicao_versao', 'delete from modelo_guarnicao_versao where modelo_id = $1', [f.de.id]);
+      pular.add('modelo_guarnicao_versao');
     }
 
     if (!l.recusas.length) {
@@ -517,7 +517,7 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
     if (!l.recusas.length) {
       for (const [k, n] of l.reap) reap.set(k, (reap.get(k) ?? 0) + n);
       for (const [k, n] of l.apag) apag.set(k, (apag.get(k) ?? 0) + n);
-      if (cad === 'guarnicao') guarnicaoFundida.set(f.de.id, f.para.id);
+      if (cad === 'modelo_guarnicao') guarnicaoFundida.set(f.de.id, f.para.id);
       lancamentosDoEse.push(...l.lancamentos);
     }
     recusas.push(...l.recusas);
@@ -562,9 +562,9 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
     return id;
   };
   const deixaDeEstarFinal: DeixaDeEstar[] = [];
-  for (const { guarnicaoId, escalaId, ...d } of deixaDeEstar) {
-    if (guarnicaoId && escalaId) {
-      const ja = (await c.query('select 1 from escala_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id where v.escala_id = $1 and eg.guarnicao_id = $2 limit 1', [escalaId, noFim(guarnicaoId)])).rows.length;
+  for (const { modeloId, escalaId, ...d } of deixaDeEstar) {
+    if (modeloId && escalaId) {
+      const ja = (await c.query('select 1 from escala_modelo_guarnicao eg join escala_vinculo_versao v on v.id = eg.versao_id where v.escala_id = $1 and eg.modelo_id = $2 limit 1', [escalaId, noFim(modeloId)])).rows.length;
       if (ja) continue;
     }
     deixaDeEstarFinal.push(d);

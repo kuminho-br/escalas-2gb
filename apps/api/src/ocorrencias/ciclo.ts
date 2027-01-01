@@ -64,32 +64,32 @@ export async function ocorrenciaVista(c: Consulta, p: Pessoa, id: string): Promi
 }
 
 /** Prende a linha até o fim da transação: duas gravações ao mesmo tempo (dois despachantes, a fila de um celular) passam uma de cada vez e conferem o estado já gravado. */
-export const travar = (c: Consulta, tabela: 'ocorrencia' | 'guarnicao', id: string) => c.query(`select 1 from ${tabela} where id = $1 for update`, [id]);
+export const travar = (c: Consulta, tabela: 'ocorrencia' | 'modelo_guarnicao', id: string) => c.query(`select 1 from ${tabela} where id = $1 for update`, [id]);
 
 /**
  * Os empenhos da guarnição que ainda a ocupam: sem "chegou no zero" nem desvio, fora os de ocorrência anulada. O de ocorrência finalizada em dia de serviço anterior (o "chegou no zero" esquecido) não a
  * prende.
  */
-export async function empenhosQueOcupam(c: Consulta, guarnicaoId: string, agora: Date): Promise<{ id: string; ocorrencia_id: string }[]> {
+export async function empenhosQueOcupam(c: Consulta, modeloId: string, agora: Date): Promise<{ id: string; ocorrencia_id: string }[]> {
   return (await c.query<{ id: string; ocorrencia_id: string }>(
     `select e.id, e.ocorrencia_id from ocorrencia_empenho e join ocorrencia o on o.id = e.ocorrencia_id left join ocorrencia_motivo mo on mo.id = o.motivo_id
-      where e.guarnicao_id = $1 and e.chegou_no_zero is null and e.desviada_para is null and not (o.estado = 'finalizada' and mo.conta_no_mapa = 'nao_conta')
+      where e.modelo_id = $1 and e.chegou_no_zero is null and e.desviada_para is null and not (o.estado = 'finalizada' and mo.conta_no_mapa = 'nao_conta')
         and (o.estado <> 'finalizada' or ((e.empenhada_em at time zone 'America/Recife') - interval '8 hours')::date = $2::date)`,
-    [guarnicaoId, diaDeServico(agora)],
+    [modeloId, diaDeServico(agora)],
   )).rows;
 }
 
 // ---- quem marca os horários e quem ajusta a lista do empenho ----
-const chefeAgora = (p: Pessoa, guarnicaoId: string) => p.emServico.some((s) => s.guarnicaoId === guarnicaoId && s.chefe);
+const chefeAgora = (p: Pessoa, modeloId: string) => p.emServico.some((s) => s.modeloId === modeloId && s.chefe);
 
 /**
  * Os horários são de quem despacha e do chefe da guarnição de serviço (decisão 10). Com o empenho aberto, a qualquer tempo; fechado, como o resto da ocorrência finalizada: até as 08h; depois, o nível de
  * acesso ou a competência.
  */
-async function marcaHorario(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso, guarnicaoId: string, aberto: boolean): Promise<boolean> {
+async function marcaHorario(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso, modeloId: string, aberto: boolean): Promise<boolean> {
   const passouOPrazo = o.estado === 'finalizada' && !aindaNoDiaDaFinalizacao(o, p.agora);
   if (passouOPrazo && (await porNivelOuCompetencia(c, p.usuarioId, o.unidadeId, p.agora))) return true;
-  if (!chefeAgora(p, guarnicaoId) && !(await despachaNa(c, p, o.unidadeId))) return false;
+  if (!chefeAgora(p, modeloId) && !(await despachaNa(c, p, o.unidadeId))) return false;
   return aberto || !passouOPrazo;
 }
 /** Quem estava no empenho se ajusta até as 8h por quem despacha (decisão 9); depois, o nível de acesso ou a competência. */
@@ -100,7 +100,7 @@ async function ajustaMilitares(c: Consulta, p: Pessoa, o: OcorrenciaNoAcesso, em
 
 // ---- a montagem ----
 type LinhaDoEmpenho = {
-  id: string; ocorrencia_id: string; guarnicao_id: string; guarnicao: string; unidade_id: string; sigla: string; viatura: string | null; tipo_viatura: string | null; telefone_funcional: string | null;
+  id: string; ocorrencia_id: string; modelo_id: string; guarnicao: string; unidade_id: string; sigla: string; viatura: string | null; tipo_viatura: string | null; telefone_funcional: string | null;
   empenhada_em: Date | string; desviada_para: string | null; desvio_ocorrencia_id: string | null; desvio_natureza: string | null;
 } & Record<HorarioDaGuarnicao, Date | string | null>;
 
@@ -110,8 +110,8 @@ const temposDe = (e: Record<HorarioDaGuarnicao, Date | string | null>) =>
 async function empenhosDe(c: Consulta, ocorrenciaIds: string[]): Promise<LinhaDoEmpenho[]> {
   return (await c.query<LinhaDoEmpenho>(
     `select e.*, g.nome as guarnicao, g.unidade_id, u.sigla, v.viatura, v.tipo_viatura, v.telefone_funcional, d.ocorrencia_id as desvio_ocorrencia_id, dn.nome as desvio_natureza
-       from ocorrencia_empenho e join guarnicao g on g.id = e.guarnicao_id join unidade u on u.id = g.unidade_id
-       left join lateral (select viatura, tipo_viatura, telefone_funcional from guarnicao_versao v where v.guarnicao_id = g.id and v.vigencia_desde <= (e.empenhada_em at time zone 'America/Recife')::date order by v.vigencia_desde desc limit 1) v on true
+       from ocorrencia_empenho e join modelo_guarnicao g on g.id = e.modelo_id join unidade u on u.id = g.unidade_id
+       left join lateral (select viatura, tipo_viatura, telefone_funcional from modelo_guarnicao_versao v where v.modelo_id = g.id and v.vigencia_desde <= (e.empenhada_em at time zone 'America/Recife')::date order by v.vigencia_desde desc limit 1) v on true
        left join ocorrencia_empenho d on d.id = e.desviada_para left join ocorrencia dx on dx.id = d.ocorrencia_id left join ocorrencia_natureza dn on dn.id = dx.natureza_id
       where e.ocorrencia_id = any($1::uuid[]) order by e.empenhada_em, e.id`,
     [ocorrenciaIds],
@@ -174,11 +174,11 @@ export async function montar(c: Consulta, p: Pessoa, ls: Linha[]): Promise<Ocorr
       const aberto = !tempos.chegou_no_zero && !e.desviada_para;
       doEmpenho.push({
         id: e.id,
-        guarnicao: { id: e.guarnicao_id, nome: e.guarnicao, unidadeId: e.unidade_id, unidadeSigla: e.sigla, viatura: e.viatura, tipoViatura: e.tipo_viatura, telefoneFuncional: e.telefone_funcional },
+        guarnicao: { id: e.modelo_id, nome: e.guarnicao, unidadeId: e.unidade_id, unidadeSigla: e.sigla, viatura: e.viatura, tipoViatura: e.tipo_viatura, telefoneFuncional: e.telefone_funcional },
         empenhadaEm, tempos, proximos: e.desviada_para ? [] : horariosSeguintes(tempos),
         desviadaPara: e.desvio_ocorrencia_id ? { ocorrenciaId: e.desvio_ocorrencia_id, natureza: e.desvio_natureza! } : null,
         militares: militares.get(e.id) ?? [],
-        podeMarcar: !e.desviada_para && (await marcaHorario(c, p, o, e.guarnicao_id, aberto)),
+        podeMarcar: !e.desviada_para && (await marcaHorario(c, p, o, e.modelo_id, aberto)),
         podeAjustar: await ajustaMilitares(c, p, o, empenhadaEm),
       });
     }
@@ -334,25 +334,25 @@ export async function reabrir(c: Consulta, p: Pessoa, id: string): Promise<void>
 export async function empenhar(c: Consulta, p: Pessoa, id: string, d: z.output<typeof NovoEmpenho>): Promise<void> {
   await travar(c, 'ocorrencia', id);
   // e a guarnição: dois despachantes não a põem em duas ocorrências ao mesmo tempo
-  await travar(c, 'guarnicao', d.guarnicaoId);
+  await travar(c, 'modelo_guarnicao', d.modeloId);
   const l = await ocorrenciaVista(c, p, id);
   if (l.estado === 'finalizada') throw new Falha('Reabra a ocorrência para empenhar outra guarnição.', 409);
   if (!(await despachaNa(c, p, l.unidade_id))) throw new Falha(MSG_SO_QUEM_DESPACHA, 403);
-  const g = (await c.query<{ unidade_id: string; qualquer: boolean }>('select g.unidade_id, u.atua_em_qualquer_lugar as qualquer from guarnicao g join unidade u on u.id = g.unidade_id where g.id = $1', [d.guarnicaoId])).rows[0];
+  const g = (await c.query<{ unidade_id: string; qualquer: boolean }>('select g.unidade_id, u.atua_em_qualquer_lugar as qualquer from modelo_guarnicao g join unidade u on u.id = g.unidade_id where g.id = $1', [d.modeloId])).rows[0];
   const gbDaGuarnicao = g ? await grupamentoDe(c, g.unidade_id) : null;
   if (!g || !(g.qualquer || (gbDaGuarnicao && gbDaGuarnicao === (await grupamentoDe(c, l.unidade_id))))) throw new Falha(MSG_GUARNICAO_NAO_ENCONTRADA);
-  if ((await c.query('select 1 from guarnicao_baixa where guarnicao_id = $1 and voltou_em is null', [d.guarnicaoId])).rows.length) throw new Falha('A guarnição está baixada: marque a volta antes.', 409);
-  if ((await c.query('select 1 from ocorrencia_empenho where ocorrencia_id = $1 and guarnicao_id = $2', [id, d.guarnicaoId])).rows.length) throw new Falha('Esta guarnição já está nesta ocorrência.', 409);
-  const abertos = await empenhosQueOcupam(c, d.guarnicaoId, p.agora);
+  if ((await c.query('select 1 from guarnicao_baixa where modelo_id = $1 and voltou_em is null', [d.modeloId])).rows.length) throw new Falha('A guarnição está baixada: marque a volta antes.', 409);
+  if ((await c.query('select 1 from ocorrencia_empenho where ocorrencia_id = $1 and modelo_id = $2', [id, d.modeloId])).rows.length) throw new Falha('Esta guarnição já está nesta ocorrência.', 409);
+  const abertos = await empenhosQueOcupam(c, d.modeloId, p.agora);
   if (abertos.some((a) => a.id !== d.desviarDe)) throw new Falha('A guarnição está em outra ocorrência: confirme o desvio.', 409);
   if (d.desviarDe && !abertos.length) throw new Falha('Não há empenho aberto desta guarnição para desviar.', 409);
   const empenhadaEm = d.empenhadaEm ?? p.agora.toISOString();
   if (noFuturo(empenhadaEm, p.agora)) throw new Falha('O empenho não pode ser no futuro.');
-  const empenhoId = (await c.query<{ id: string }>('insert into ocorrencia_empenho (id, ocorrencia_id, guarnicao_id, empenhada_em, empenhada_por) values (coalesce($5::uuid, gen_random_uuid()), $1, $2, $3, $4) returning id', [id, d.guarnicaoId, empenhadaEm, p.usuarioId, d.id ?? null])).rows[0]!.id;
+  const empenhoId = (await c.query<{ id: string }>('insert into ocorrencia_empenho (id, ocorrencia_id, modelo_id, empenhada_em, empenhada_por) values (coalesce($5::uuid, gen_random_uuid()), $1, $2, $3, $4) returning id', [id, d.modeloId, empenhadaEm, p.usuarioId, d.id ?? null])).rows[0]!.id;
   // quem estava na guarnição naquela hora fica gravado (decisão 9)
   await c.query(
-    `insert into ocorrencia_empenho_militar (empenho_id, militar_id, funcao_id) select distinct $4::uuid, s.militar_id, s.funcao_id from ${NA_ESCALA_AGORA} s where s.guarnicao_id = $3`,
-    [...instanteNaEscala(new Date(empenhadaEm)), d.guarnicaoId, empenhoId],
+    `insert into ocorrencia_empenho_militar (empenho_id, militar_id, funcao_id) select distinct $4::uuid, s.militar_id, s.funcao_id from ${NA_ESCALA_AGORA} s where s.modelo_id = $3`,
+    [...instanteNaEscala(new Date(empenhadaEm)), d.modeloId, empenhoId],
   );
   if (d.desviarDe) {
     await c.query('update ocorrencia_empenho set desviada_para = $2 where id = $1', [d.desviarDe, empenhoId]);
@@ -361,19 +361,19 @@ export async function empenhar(c: Consulta, p: Pessoa, id: string, d: z.output<t
   await tocar(c, id, p.agora);
 }
 
-type Empenho = { id: string; ocorrencia_id: string; guarnicao_id: string; empenhada_em: Date | string; desviada_para: string | null } & Record<HorarioDaGuarnicao, Date | string | null>;
+type Empenho = { id: string; ocorrencia_id: string; modelo_id: string; empenhada_em: Date | string; desviada_para: string | null } & Record<HorarioDaGuarnicao, Date | string | null>;
 /** O empenho e a ocorrência dele, que a pessoa vê. */
 async function empenhoVisto(c: Consulta, p: Pessoa, empenhoId: string): Promise<{ e: Empenho; o: OcorrenciaNoAcesso }> {
-  const de = (await c.query<{ ocorrencia_id: string; guarnicao_id: string }>('select ocorrencia_id, guarnicao_id from ocorrencia_empenho where id = $1', [empenhoId])).rows[0];
+  const de = (await c.query<{ ocorrencia_id: string; modelo_id: string }>('select ocorrencia_id, modelo_id from ocorrencia_empenho where id = $1', [empenhoId])).rows[0];
   if (!de) throw new Falha('Empenho não encontrado.', 404);
   await travar(c, 'ocorrencia', de.ocorrencia_id);
-  await travar(c, 'guarnicao', de.guarnicao_id);
+  await travar(c, 'modelo_guarnicao', de.modelo_id);
   const e = (await c.query<Empenho>('select * from ocorrencia_empenho where id = $1', [empenhoId])).rows[0]!;
   return { e, o: noAcesso(await ocorrenciaVista(c, p, e.ocorrencia_id)) };
 }
 async function conferirHorario(c: Consulta, p: Pessoa, e: Empenho, o: OcorrenciaNoAcesso): Promise<TemposDoEmpenho> {
   if (e.desviada_para) throw new Falha('Este empenho foi desviado para outra ocorrência.', 409);
-  if (!(await marcaHorario(c, p, o, e.guarnicao_id, !e.chegou_no_zero))) throw new Falha('Os horários são do despachante e do chefe da guarnição.', 403);
+  if (!(await marcaHorario(c, p, o, e.modelo_id, !e.chegou_no_zero))) throw new Falha('Os horários são do despachante e do chefe da guarnição.', 403);
   return temposDe(e);
 }
 
@@ -394,9 +394,9 @@ export async function desfazerHorario(c: Consulta, p: Pessoa, empenhoId: string,
   const tempos = await conferirHorario(c, p, e, o);
   const ultimo = ultimoHorario(tempos);
   if (ultimo !== horario) throw new Falha('Só o último horário se desfaz.', 409);
-  if (ultimo === 'chegou_no_zero' && (await empenhosQueOcupam(c, e.guarnicao_id, p.agora)).length) throw new Falha('A guarnição já está em outra ocorrência: não dá para desfazer.', 409);
+  if (ultimo === 'chegou_no_zero' && (await empenhosQueOcupam(c, e.modelo_id, p.agora)).length) throw new Falha('A guarnição já está em outra ocorrência: não dá para desfazer.', 409);
   // desfazer devolve o empenho aberto: com a guarnição baixada ela ficaria baixada e empenhada ao mesmo tempo (RN-158)
-  if (ultimo === 'chegou_no_zero' && (await c.query('select 1 from guarnicao_baixa where guarnicao_id = $1 and voltou_em is null', [e.guarnicao_id])).rows.length) throw new Falha('A guarnição está baixada: marque a volta antes de desfazer.', 409);
+  if (ultimo === 'chegou_no_zero' && (await c.query('select 1 from guarnicao_baixa where modelo_id = $1 and voltou_em is null', [e.modelo_id])).rows.length) throw new Falha('A guarnição está baixada: marque a volta antes de desfazer.', 409);
   await c.query(`update ocorrencia_empenho set ${ultimo} = null where id = $1`, [empenhoId]);
   await tocar(c, o.id, p.agora);
   return o.id;
