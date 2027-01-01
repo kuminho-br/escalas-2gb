@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Aviso, QuadroDeAvisos } from 'contratos';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { hoje } from '@/lib/meses';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.56 e 6.102.1: o quadro de avisos na tela inicial (o painel em lista ao lado da foto, a janela de publicar e editar). Nomes e datas fictícios.
@@ -18,7 +19,7 @@ const abrirComAvisos = async (q: QuadroDeAvisos, extra: Record<string, unknown> 
   return { fetchFalso };
 };
 /** Uma data que ainda não passou, seja qual for o dia em que o teste roda (a janela recusa a que já passou). */
-const FUTURA = `${new Date().getFullYear() + 1}-06-30`;
+const FUTURA = `${Number(hoje().slice(0, 4)) + 1}-06-30`;
 const painel = () => screen.findByRole('region', { name: 'Avisos' });
 
 describe('o painel de avisos', () => {

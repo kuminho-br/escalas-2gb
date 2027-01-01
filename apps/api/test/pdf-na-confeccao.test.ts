@@ -485,10 +485,10 @@ describe('a lista: do mais novo ao mais velho, sem limite, e um número fixo de 
     expect(lista.at(-1)!.titulo).toBe('P0');
     expect(grande.n).toBe(pequena.n);
     expect(grande.n).toBe(2);
-    // o dia também: um número fixo
-    for (let i = 0; i < 30; i++) await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(28), titulo: `D${i}` }, new Date(base + i * 1000));
+    // o dia também: um número fixo. O dia 17 nunca é o último dia do mês, e nenhum outro teste deste arquivo guarda PDF do efetivo nele (no dia 28, com o mês seguinte sendo fevereiro, o teste do último dia caía na mesma data: 31 no lugar de 30)
+    for (let i = 0; i < 30; i++) await guardar({ documento: 'efetivo_dia', escalaId: null, referencia: dia(17), titulo: `D${i}` }, new Date(base + i * 1000));
     const doDia = contando();
-    expect(await documentosDoDia(doDia, { unidadeId: secao(), dia: dia(28) })).toHaveLength(30);
+    expect(await documentosDoDia(doDia, { unidadeId: secao(), dia: dia(17) })).toHaveLength(30);
     expect(doDia.n).toBe(2);
   });
 });
