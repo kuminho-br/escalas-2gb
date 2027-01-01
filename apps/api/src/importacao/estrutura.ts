@@ -2,6 +2,7 @@
 // tipo), CAMINHO MÍNIMO (a posição: o rótulo da lotação, com a própria unidade; não há coluna de unidade de cima), DESDE (mês) e ATÉ (último dia; preenchido, extingue) e as sete colunas do endereço (vazio: vale o da
 // unidade de cima). As competências ficam fora. A planilha mostra uma forma simplificada do que o sistema guarda, nunca um espelho do banco. Todas as células são texto: o Excel não converte "01/2027" em data.
 import ExcelJS from 'exceljs';
+import { ordemDaArvore } from '../arvore.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { caminhoMinimoDas } from '../cadastros/caminho-minimo.ts';
 import { cabecalho } from './modelo.ts';
@@ -33,18 +34,24 @@ const cepLegivel = (cep: string | null) => (cep && /^\d{8}$/.test(cep) ? `${cep.
 type Linha = {
   id: string; sigla: string; nome: string; tipo: string; desde: string; ate: string | null;
   cep: string | null; logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null;
+  /** as siglas do alto da árvore até a unidade */
+  trilha: string[];
 };
 
-/** As unidades em vigor da árvore de `raizId` (ela e as de baixo; a de cima antes das de baixo), cada uma com as colunas da planilha, na ordem. */
+/**
+ * As unidades em vigor da árvore de `raizId` (ela e as de baixo), cada uma com as colunas da planilha, na ordem da árvore da tela (9.4.5): a de cima antes das de baixo e as irmãs pela sigla, contando os
+ * números ("2ª SB" antes da "10ª SB"), como as Cotas. O `caminho` do banco é feito de ids e não serve de ordem: ele põe as irmãs numa ordem que muda de um banco para outro.
+ */
 export async function linhasDaEstrutura(c: Consulta, raizId: string, hoje: string): Promise<string[][]> {
   const { rows } = await c.query<Linha>(
     `select u.id, u.sigla, u.nome, t.nome as tipo, to_char(u.desde, 'MM/YYYY') as desde, to_char(u.ate, 'DD/MM/YYYY') as ate,
-            u.cep, u.logradouro, u.numero, u.complemento, u.bairro, u.cidade, u.uf
+            u.cep, u.logradouro, u.numero, u.complemento, u.bairro, u.cidade, u.uf,
+            array(select a.sigla::text from unidade a where u.caminho <@ a.caminho order by nlevel(a.caminho)) as trilha
        from unidade r join unidade u on u.caminho <@ r.caminho join tipo_unidade t on t.codigo = u.tipo
-      where r.id = $1 and (u.id = r.id or u.ate is null or u.ate >= $2::date)
-      order by u.caminho`,
+      where r.id = $1 and (u.id = r.id or u.ate is null or u.ate >= $2::date)`,
     [raizId, hoje],
   );
+  rows.sort((a, b) => ordemDaArvore(a.trilha, b.trilha));
   const caminhos = await caminhoMinimoDas(c, rows.map((l) => l.id), hoje);
   return rows.map((l) => [
     l.sigla, l.nome, l.tipo, caminhos.get(l.id) ?? l.sigla, l.desde, l.ate ?? '',
