@@ -4,7 +4,7 @@
 
 **Objetivo:** levar o sistema do protótipo em Apps Script + Sheets para uma aplicação própria (banco, API, site), primeiro num ambiente de teste com cerca de 5 escalantes e depois no servidor do Estado.
 
-**O sistema** se chama Nexus (marca aprovada em 31/12/2026, 9.3; antes, "Sistema de Gestão - 2º GB") e tem três módulos: Confecção de escalas (fases 3, 4 e 8 em diante), Pecúlio do 2º GB (fase 5) e Visualização de escalas (fase 7). Como ele é pensado: `docs/superpowers/specs/2026-11-16-migracao-design.md`.
+**O sistema** se chama Nexus (marca aprovada em 31/12/2026, 9.3; antes, "Sistema de Gestão - 2º GB") e nasceu com três módulos: Confecção de escalas (fases 3, 4 e 8 em diante), Pecúlio (fase 5) e Visualização de escalas (fase 7). Na fase 6 entraram a Árvore hierárquica, a Minha ficha, o Meu voluntariado, as Instruções (com o Quiz e o Acervo), as Ocorrências e o Laboratório. Como ele é pensado: `docs/superpowers/specs/2026-11-16-migracao-design.md`.
 
 **Como ler:**
 - Este documento é só o mapa: a ordem das fases, a situação de cada entrega e onde está cada coisa.
@@ -34,10 +34,10 @@
 | Revisões antes da fase 4 | Pendências, testes com pessoas e revisão de código | Você e alguns usuários | concluídas |
 | 4. Montagem da escala | Montar e conferir a escala do mês à mão, nas telas de trabalho | Você e os escalantes | concluída |
 | 5. Pecúlio | A base de militares do 2º GB inteiro e o módulo Pecúlio | Você e a administração do GB | concluída |
-| 6. Usuários e módulos | Tipos de usuário, contas, acesso por lotação, tela inicial | Todos os militares | concluída |
+| 6. Usuários e módulos | Tipos de usuário, contas, acesso por lotação, tela inicial e os módulos novos | Todos os militares | concluída; dois restos em aberto (a 6.210.6 e a tela dos oficiais) |
 | 7. Visualização de escalas | Estados da escala (prévia, publicada, retificada), Minha escala, próprio voluntariado | Todos os militares | concluída; recebe as melhorias vistas no piloto |
 | 8. Primeiro mês real | Distribuições automáticas, documento e o piloto | ~5 escalantes (piloto 1ª SB) | concluída em 30/12/2026 (decisão do usuário): o piloto de dezembro feito, as distribuições dadas por cumpridas (18/12) e a planilha das alocações (6.275) no ar |
-| 9. Operação diária | Efetivo por dia na operação, permutas, escala executada | Escalantes | **em andamento, a fase atual desde 30/12**: o objetivo cumprido (a escala de janeiro de 2027 feita toda no sistema, observação do usuário de 31/12); faltam a 9.1, a 9.2, a 9.3 e a presença no Efetivo do dia (em modelagem com a CONCEPÇÃO) |
+| 9. Operação diária | Efetivo por dia na operação, permutas, escala executada | Escalantes | **em andamento, a fase atual desde 30/12**: o objetivo cumprido (a escala de janeiro de 2027 feita toda no sistema, observação do usuário de 31/12); a 9.2, a 9.3 e a 9.4 em produção; faltam a 9.1, a 9.4.2 e a presença no Efetivo do dia (em modelagem com a CONCEPÇÃO) |
 | 10. Regras novas | Regras validadas no laboratório e a tela de Ajuda | Escalantes | planejada |
 | 11. Institucionalização | Níveis acima do GB, Histórico, servidor do Estado | Corporação | planejada |
 
@@ -47,53 +47,19 @@
 
 As fases 0 a 5, a fundação da refatoração da interface, a fase 7 e as entregas da fase 6 que já estão em produção estão no [histórico](2026-11-16-roadmap-historico.md), com a situação de cada uma.
 
-## Fase 6 — Usuários e módulos · entregas em aberto
+## Fase 6 — Usuários e módulos · o que ainda está em aberto
 
-Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano: `docs/superpowers/plans/2026-11-21-fase6-usuarios-e-modulos.md`.
+Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano: `docs/superpowers/plans/2026-11-21-fase6-usuarios-e-modulos.md`. As entregas da 6.1 à 6.325.1 estão no [histórico](2026-11-16-roadmap-historico.md), uma linha por entrega com o PR.
 
 | Entrega | O que traz | Situação |
 |---|---|---|
-| 6.210 | O registro de ocorrências do 2º GB, módulo novo migrado do AppSheet (ideia `docs/ideias/ocorrencias.md`, modelada com o usuário em 14/12; mockups aprovados em 15/12). Em etapas: 6.210.1 o modelo, os cadastros e o ciclo na API; 6.210.2 as telas do serviço; 6.210.3 o endereço e o mapa; 6.210.4 a Tabela, o Espelho e os Incêndios florestais; 6.210.5 a fila sem sinal; 6.210.6 abrir o aplicativo sem sinal (instalado no celular), que espera a decisão do usuário sobre guardar no aparelho a cópia das ocorrências, com o estado das vítimas (LGPD) | 6.210.1 a 6.210.5 em produção (#706, #713, #717, #714, #721; o mapa fica no estado "sem mapa" até a conta do Google Cloud da unidade e a chave na Vercel); a releitura barata (6.216, #722) e os acabamentos (6.217, #723) também; 6.210.6 sem plano, espera a decisão do usuário sobre a cópia no aparelho e o corpo das ações guardadas sem sinal |
-| 6.82 | Escala dos oficiais por todos os serviços cadastrados nela, cada um com a própria cota (o código deixa de achar o JES pelo nome, `oficiais/leitura.ts:70`) | o "Adicionar serviço" pela vaga virou a 6.82.1 (em produção desde 11/12, #599); o resto foi à VALIDAÇÃO em 13/12 para a modelagem, com duas decisões do usuário: o serviço do saldo é marcado no cadastro da escala, e a tela da escala dos oficiais é refeita inteira; sem plano até a modelagem voltar |
-| 6.102 | Tela inicial v4, partes 6 a 10 (spec `docs/superpowers/specs/2026-12-02-tela-inicial-v4-design.md`; as partes 1 a 5 estão em produção, e a linha completa está no [histórico](2026-11-16-roadmap-historico.md)): 6, gestão à vista; 7, mapa e "Ver no mapa"; 8, últimas pesquisas e busca de escalas e documentos; 9, botão com peso, som e vibração; 10, a ordem da chegada pela animação do login | partes 6 a 10 com plano (10/12): 6.102.6 gestão à vista, 6.102.7 mapa das unidades (migração), 6.102.8 busca unificada (depois da 6.161), 6.102.9 som e vibração da pessoa (migração) e 6.102.10 ordem da chegada; a 6.102.7 em produção desde 11/12 (#593, migração 0092 aplicada; no histórico); a 6.102.8 em produção desde 12/12 (#616; no histórico); a 6.102.6 em produção desde 12/12 (#618; no histórico); a 6.102.9 em produção desde 12/12 (#621, migração 0095 aplicada; no histórico); a 6.102.10 em produção desde 12/12 (#626; no histórico). As partes 6 a 10 estão todas no ar. **Perguntas ao usuário (12/12, da 6.102.8):** limpar as últimas pesquisas ao sair (computador compartilhado do quartel)? não guardar as últimas no Laboratório? no celular, o texto do campo é cortado em "…documento ou" (o mockup quebra em duas linhas). **Perguntas ao usuário (12/12, da 6.102.6):** fora do Laboratório não há instrução, e o número da instrução fica fixo ("—" para o gestor, "0 instruções para ler" para o militar): deixar, esconder ou trocar o número? "De serviço hoje" conta quem sai e quem entra às 08:00 num turno de 24 h, o Expediente sem escala e as escalas em rascunho (a lista do adjunto de dia, como o plano manda); deve ser "quem está de serviço agora"? **Perguntas ao usuário (12/12, da 6.102.9):** a marca de quem já tinha ligado o som fica no navegador, e não na conta, então num computador compartilhado quem entra primeiro depois do deploy herda "ligado" (acontece uma vez por navegador); o clique soa em todo botão com peso do sistema, ou só na tela inicial? O texto das Preferências ainda fala só do encaixe e do abrir; o timbre e a vibração seguem o plano, e não o mockup: o usuário precisa ouvir. **Pergunta ao usuário (11/12, da revisão da 6.102.7):** a seção sem endereço próprio não pode ter posição e por isso nunca aparece como "A sua unidade" no mapa (é o que o plano pedia). Opções: (a) deixar como está; (b) permitir a posição sem endereço próprio; (c) destacar a unidade de cima mais próxima que tem posição, com "a sua unidade fica no 2º GB". A DESENVOLVIMENTO e a PLANEJAMENTO recomendam (c): não pede cadastro novo |
+| 6.210.6 | Ocorrências: abrir o aplicativo sem sinal, instalado no celular (o resto do módulo, da 6.210.1 à 6.210.5, está em produção) | sem plano; espera a decisão do usuário sobre guardar no aparelho a cópia das ocorrências, com o estado das vítimas (LGPD), e o corpo das ações guardadas sem sinal |
+| 6.82 (resto) | A tela da escala dos oficiais refeita inteira. O serviço do saldo marcado no cadastro da escala saiu na 6.313.1, e os oficiais de outras unidades na 6.313.2 | sem plano; espera a entrevista com o escalante dos oficiais |
 
-**A fila agora** (22/12/2026): as duas sessões de desenvolvimento recebem tarefas (ordem do usuário de 22/12), com a pipeline ligada. A fila está vazia: o que sobra depende do usuário.
+**Espera o usuário, de entregas já no ar:**
 
-Esperam o usuário:
-1. A 6.268 (ESE: o acúmulo só na função principal), com a decisão de a exportação completa listar em "Tirar à mão" quem saiu da escala. Ela parte da main já com a 6.292.
-2. A 6.275: a planilha das alocações do mês, só para backup, pela Grade geral; sem importação (modelagem de 30/12).
-3. O resto da fase 9 (a linha do tempo, o comparativo e a busca de quem troca), que pede o mockup da DESIGN.
-
-Em produção em 21 e 22/12: a 6.283 (#811), o manual do usuário (#810), a 6.284 (#812, migração 0122, o acoplamento A01 desfeito), a 6.287 (#813), a 6.288 (#814, migração 0124), a 6.289 (#815), a 6.290 (#816), a ideia do script do ESE (#818), a 6.293 (#819) e a 6.292 (#820, migração 0125); a 6.291 (#817) entrando. Em 20/12: da 6.281 à 6.286 (#806 a #809). Em 19/12: da 6.265 à 6.280 (#789 a #805). Os planos estão em `docs/superpowers/plans/2026-12-1*` e `2026-12-2*`.
-
-Em produção em 15/12: a 6.204 (#701, migração 0107), a 6.205 (#700: as Instruções e o Quiz no real), a 6.206 (#704), a 6.207 (#703), a 6.210.1 (#706, migração 0109), a 6.208 (#708, migração 0108), a 6.208.1 (#712), a 6.210.2 (#713), a 6.210.4 (#714), a 6.211 (#715), a 6.214 (#716, migração 0110), a 6.210.3 (#717), a 6.212 (#719), a 6.213 (#718), a 6.210.5 (#721, migração 0111), a 6.216 (#722), a 6.217 (#723), a 6.218 (#725), a 6.215 (#726), a 6.218.1 (#727), a 6.221 (#729), a 6.220 (#730), a 6.220.1 (#731), a 6.222 (#732) e a 6.223 (#733). Em 16/12, de madrugada: a 6.219 (#734), a 6.224 (#735), a 6.225 (#736), a 6.227 (#737 e #738), a 6.226 (#739), a 6.228 (#740, migração 0112), a 6.230 (#741), a 6.229 (#742), a 6.231 (#743), a 6.232 (#745) e a 6.233 (#747); e saíram da lista de pendências os dois itens "sem decisão" (#746).
-
-Em produção em 14/12: a 6.188 (#677), a 6.189 (#678), a 6.191 (#679, migração 0104), a 6.195 (#682), a 6.194 (#680) a 6.192 (#683, migração 0105), a 6.193 (#685, migração 0106), a 6.196 (#686), a 6.198 (#687), a 6.197 (#688), a 6.199 (#689), a 6.201 (#690), a 6.200 (#691), a 6.203 (#693) e a 6.202 (#694).
-
-A 6.190 (o teste da permuta sempre no mesmo mês, que travava a CI de 14 a 17/12) está em produção desde 14/12 (#670).
-
-A ordem da fila é da PLANEJAMENTO: primeiro o que mexe na escala do mês (o piloto), depois as telas da 6.102. Ordem do usuário (11/12): depois da 6.161.4, que já estava com a DESENVOLVIMENTO e quase pronta, vêm a 6.173, a 6.174, a 6.174.1 e a 6.175, nesta ordem; depois, as telas da 6.102.
-
-Fora da pipeline: o resto da 6.82 (com a VALIDAÇÃO, na modelagem da tela dos oficiais refeita e do serviço do saldo marcado no cadastro da escala).
-
-**Pergunta de regra ao usuário (11/12, da 6.163.1):** na Grade de cima (6.121), que lança na unidade dela, o aviso "mais antigo que o graduado de dia" procura o graduado de dia entre os escalados da unidade da rota. Com a função herdada e o graduado de dia escalado na seção, o aviso não sai. Recomendação da PLANEJAMENTO: procurar o graduado de dia na unidade onde a função dele é escalada (a seção que herda), além da unidade da rota. Fica como está até o usuário decidir.
-
-**A fila de 7/12** (entregue; cada entrega só começou quando o usuário mandou):
-
-- **6.127**, **6.129**, **6.128**, **6.124**, **6.133**, **6.134**, **6.137**, **6.130**, **6.138**, **6.135**, **6.131**, **6.136**, **6.139** e **6.117**: em produção (#490, #494, #499, #501, #503, #505, #507, #511, #513, #515, #517, #520, #524 e #527), já no histórico.
-
-A fila de 8/12 está entregue: da 6.140.1 à 6.132, tudo em produção. Em 8/12, à noite, o usuário ligou a pipeline: 6.143 (em produção, #550), 6.145 (em produção, #552), 6.146 (em produção, #554), 6.144 (em produção, #556) e 6.100 (em produção, #559), uma por vez; depois, a 6.147 (em produção, #561). Pipeline parada pelo usuário em 9/12, depois da 6.147. **Pipeline religada pelo usuário em 10/12**, uma entrega por vez: 6.158 (em produção, #567), 6.163 (em produção, #570), 6.162 (em produção, #573), 6.160 (em produção, #575), 6.159 (em produção, #579), 6.161 (em produção, #581), 6.161.2 (em produção, #585), 6.161.3 (em produção, #588), 6.108 (em produção, #591), 6.102.7 (em produção, #593), 6.160.1 (em produção, #595), 6.163.1 (em produção, #597), 6.82.1 (em produção, #599), 6.161.4 (em produção, #604), 6.173 (em produção, #607), 6.174 (em produção, #609), 6.174.1 (em produção, #612), 6.175 (em produção, #614), 6.102.8 (em produção, #616), 6.102.6 (em produção, #618), 6.102.9 (em produção, #621), 6.177 (em produção, #624), 6.102.10 (em produção, #626), 6.175.1 (em produção, #628), 6.176 (em produção, #632), 6.179 (em produção, #634), 6.178 (em produção, #637), 6.179.1 (em produção, #639), 6.180 (em produção, #645), 6.181 (em produção, #649), 6.178.1 (em produção, #653), 6.182 (em produção, #655), 6.183.1 (em produção, #657), 6.161.1 (em produção, #658), 6.184 (em produção, #660), 6.183 e 6.182.1 (em curso, nas duas sessões de desenvolvimento), e depois a fila acima. Antes: 6.159 (depois da 6.158) e 6.161 (depois da 6.158 e da 6.160; sem a Task 5, que espera a decisão do comandante com a DOMÍNIO). **Pipeline religada pelo usuário em 8/12:** a fila inteira foi à DESENVOLVIMENTO, uma entrega por vez. Em 8/12 o usuário mandou as 6.140 à frente (elas deviam ter vindo logo depois da 6.139); a 6.120 ficou pausada na branch dela, sem PR.
-
-1. **6.140.1**, **6.140.2** e **6.140.3** A Minha escala refeita, o mural e o game feel (item 157). As três em produção desde 8/12 (#530, #532, #534).
-2. **6.141** e **6.142** A escala dos oficiais no ciclo das escalas e pela publicação. As duas em produção desde 8/12 (#536, #539).
-3. **6.120** e **6.119** Em produção desde 8/12 (#541, #543).
-4. **6.132** O esquema do banco explicado. Em produção desde 8/12 (#544).
-
-Pipeline ligada pelo usuário na madrugada de 7/12: os itens decididos da VALIDAÇÃO (138, 139, 153, 154, 23, 144, 35, 150, 155, 151 e 31) viraram as entregas 6.133 a 6.137 e entraram depois da 6.124, pelo peso no piloto de dezembro. O item 30 (barra de saldo do Adm) e os itens 147, 148 e 152 ainda não foram decididos.
-
-**Itens decididos em 9/12 (pool da VALIDAÇÃO, 158 a 163):** todos com plano (`2026-12-09-fase6-158` a `-163`) e na fila da pipeline religada em 10/12, na ordem 6.158 (em produção desde 10/12, #567), 6.163 (em produção desde 10/12, #570), 6.162 (em produção desde 10/12, #573), 6.160 (em produção desde 10/12, #575), 6.159 (em produção desde 10/12, #579) e 6.161 (em produção desde 10/12, #581; sem a Task 5, que virou a 6.161.1). A matrícula fica no cartão do Efetivo do dia (decisão do usuário, 9/12). **Resto da 6.163, para uma entrega depois:** o aviso de "mais antigo que o graduado de dia" faz umas 8 consultas a cada lançamento, inclusive no lote (dá para cortar quase metade); lançar um serviço sem escala pelo painel da Grade não dá o aviso (a decisão 4 do usuário diz "em qualquer serviço"); o lote da Grade não tem teste do site para o aviso; e o tom de atenção novo do aviso de resposta pode ser revisto pela DESIGN. Pendentes do usuário na 6.161: o lugar do nome e do posto do comandante (estrutura, com a DOMÍNIO; a Task 5 virou a 6.161.1), quem são os "militares da escala" na lista do fim do documento (proposta do plano, entregue assim: os candidatos do mês; na escala dos oficiais ela mostra os praças como não escalados), a matrícula de todo o efetivo no PDF da escala do mês (o plano e o mockup pedem a coluna) e o "Dias no documento" de cada guarnição no efetivo do dia (decisão da PLANEJAMENTO, entregue assim: o da escala dela).
-
-Esperam o usuário: a 6.100 (o desenho do DOMÍNIO), a 6.102 (partes 6 a 10, a ordem de execução), o resto da 6.82 e a 6.161.1 (o nome e o posto do comandante, com a DOMÍNIO). A 6.113 e a 6.116 tiveram as decisões resolvidas em 6/12. A 6.122 não espera mais nada: o item 141 resolveu o que faltava (6/12). Os números das migrações não impõem ordem: cada plano manda usar o próximo número livre.
+- **O mapa das Ocorrências** fica no estado "sem mapa" até a conta do Google Cloud da unidade e a chave na Vercel ([passo a passo](../../mapa-do-google-passo-a-passo.md)).
+- **A seção sem endereço próprio no mapa das unidades** (6.102.7): ela não pode ter posição e nunca aparece como "A sua unidade". Opções: (a) deixar como está; (b) permitir a posição sem endereço próprio; (c) destacar a unidade de cima mais próxima que tem posição. A DESENVOLVIMENTO e a PLANEJAMENTO recomendam a (c), que não pede cadastro novo.
 
 ## Fase 8 — Primeiro mês real · concluída em 30/12/2026
 
@@ -115,13 +81,24 @@ Encerrada por decisão do usuário de 30/12/2026.
 
 **Numeração (decisão do usuário de 31/12/2026):** as entregas desta fase se numeram 9.1, 9.2…, e não mais 6.x. A 9.1 são as guarnições (antes 6.326), a 9.2 o documento da permuta para o SEI (antes 6.327) e a 9.3 a marca Nexus (antes 6.328). Até a 6.325.1, os números ficam como estão.
 
+| Entrega | O que traz | Situação |
+|---|---|---|
+| 9.1 | Várias guarnições do mesmo modelo no mesmo dia (ideia `docs/ideias/guarnicoes-do-modelo.md`), em cinco partes: 9.1.1 a tabela `guarnicao` vira `modelo_guarnicao` (migração 0137); 9.1.2 a fundação (0138); 9.1.3 a meta e o Efetivo; 9.1.4 escalar; 9.1.5 as saídas e as ocorrências (0139). [Plano](2026-12-30-fase9-1-guarnicoes-do-modelo.md) | em execução: a 9.1.1 no PR #944, que só se mescla na janela da noite, com cópia de segurança |
+| 9.2 | O documento da permuta para colar no SEI, um só para as 24 h. [Plano](2026-12-31-fase9-2-documento-da-permuta-para-o-sei.md) | em produção (#929) |
+| 9.3 | A marca Nexus no site, nos documentos e nos e-mails, e a animação de entrada, versão 3. [Plano](2026-12-31-fase9-3-marca-nexus.md) | em produção (#931) |
+| 9.4 | Acertos do documento para o SEI, das permutas entre seções, da Árvore e da marca. [Plano](2026-12-31-fase9-4-acertos.md) | em produção (#935) |
+| 9.4.1 | Os acertos da revisão da 9.4; a linha do cargo fica "Comandante" até o QOD. [Plano](2026-12-31-fase9-4-1-acertos-da-revisao.md) | em produção (#938, #939) |
+| 9.4.2 | O brasão do CBMPE em resolução maior. [Plano](2026-12-31-fase9-4-2-brasao-maior.md) | no PR #945, depois da 9.1.1 |
+
+O que a fase traz:
+
 - Efetivo por dia na operação: operações do período das 08h de D às 08h de D+1, motoristas de serviço, presença e impressão.
   - **A presença:** em modelagem com a CONCEPÇÃO desde 31/12/2026 (decisão do usuário): o que é e como se liga à escala executada.
-- Permutas registradas (a Grade geral já trata a troca entre dois ordinários como permuta).
+- Permutas pedidas pelo militar, com o mural de ofertas, e registradas pelo gestor; cada restrição tem a sua chave (6.85, 6.140, 6.324 e 6.325). Em produção.
 - **Linha do tempo, comparativo e busca de quem troca** (ideia `docs/ideias/linha-do-tempo-e-permutas.md`, de 3/12): a linha do tempo e o comparativo foram **abandonados** pelo usuário em 31/12/2026; a busca de quem troca já existe (o Permuta da Minha escala lista os serviços que podem trocar, desde a 6.140.1, e o mural).
-- **Escala executada e remessa** (desenho `docs/superpowers/specs/2026-12-18-remessa-e-escala-executada-design.md`, aprovado em 18/12; o chefe da SB envia pelo SEI até o dia 5 do mês seguinte): a **6.273** traz o botão "Remessar" na Escala do mês (liga depois do último turno do mês; quem publica remessa; o número do SEI opcional; trava a escala; gera o PDF "Escala executada" com a folha das permutas e das alterações registradas; o administrador desfaz com justificativa; na dos oficiais encerra o saldo do mês) e a **6.274** mostra em Escalas da corporação quantas escalas foram remessadas e quantas faltam, com o prazo.
+- **Escala executada e remessa** (em produção; desenho `docs/superpowers/specs/2026-12-18-remessa-e-escala-executada-design.md`; o chefe da SB envia pelo SEI até o dia 5 do mês seguinte): a **6.273** traz o botão "Remessar" na Escala do mês (liga depois do último turno do mês; quem publica remessa; o número do SEI opcional; trava a escala; gera o PDF "Escala executada" com a folha das permutas e das alterações registradas; o administrador desfaz com justificativa; na dos oficiais encerra o saldo do mês) e a **6.274** mostra em Escalas da corporação quantas escalas foram remessadas e quantas faltam, com o prazo.
 
-**Entrega:** o escalante passa o mês inteiro no sistema, do dia 1 ao envio da escala executada. **Cumprida:** a escala de janeiro de 2027 foi feita toda no sistema (usuário, 31/12/2026). A fase fecha com a 9.1, a 9.2, a 9.3 e a presença; depois vem a fase 10.
+**Entrega:** o escalante passa o mês inteiro no sistema, do dia 1 ao envio da escala executada. **Cumprida:** a escala de janeiro de 2027 foi feita toda no sistema (usuário, 31/12/2026). A fase fecha com a 9.1 e a presença (a 9.2 e a 9.3 já estão no ar); depois vem a fase 10.
 
 ## Fase 10 — Regras novas · planejada
 
@@ -130,6 +107,8 @@ Encerrada por decisão do usuário de 30/12/2026.
 - A importação do Google Forms saiu do roadmap; volta só se o voluntariado marcado pelo próprio militar (fase 7) não pegar.
 
 ## Fase 11 — Institucionalização · planejada
+
+O escopo passa do 2º GB para todo o CBMPE: ideia [Nexus](../../ideias/nexus.md) (usuário, 25/12/2026), que ainda espera a conversa com a CONCEPÇÃO sobre quais sistemas se unem e em que ordem.
 
 - Estrutura acima do GB (CBMPE › DGO › Diretorias › GB), com o seletor de unidade.
 - Escalas, guarnições e cotas em qualquer nível.

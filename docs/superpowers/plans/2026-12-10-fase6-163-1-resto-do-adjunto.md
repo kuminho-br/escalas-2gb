@@ -14,7 +14,7 @@
 **Fora desta entrega:** o tom de atenção do aviso de resposta (borda âmbar), que a DESIGN pode rever. Só entra se o usuário pedir à DESIGN.
 
 **Como funciona hoje:**
-- `avisoDoAdjunto(c, unidadeId, data, militarId, servicoId)` em [apps/api/src/escala/adjunto-do-dia.ts](../../../apps/api/src/escala/adjunto-do-dia.ts) faz umas 9 idas ao banco a cada lançamento:
+- `avisoDoAdjunto(c, unidadeId, data, militarId, servicoId)` em `apps/api/src/escala/adjunto-do-dia.ts` (o arquivo saiu na 6.312) faz umas 9 idas ao banco a cada lançamento:
   - o turno (na rota) e o serviço;
   - `adjuntoEscalado`, que chama `configDoAdjunto` (a cadeia e o `instrucao_config`) e depois busca o adjunto;
   - os dois militares;
