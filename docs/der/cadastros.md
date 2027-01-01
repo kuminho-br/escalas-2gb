@@ -4,9 +4,9 @@ Serviços e turnos, funções e guarnições (com versões e composição), as e
 
 Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0136_escala_desligada.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (25):** `servico`, `turno`, `funcao`, `atividade`, `guarnicao`, `guarnicao_versao`, `composicao`, `escala`, `escala_servico`, `escala_vinculo_versao`, `escala_guarnicao`, `meta_padrao_versao`, `meta_padrao_item`, `meta_dia`, `meta_dia_item`, `ordem_escala_versao`, `ordem_escala_item`, `cota`, `cota_dia`, `dia_vermelho`, `ese_item`, `guarnicao_funcao_ese`, `guarnicao_ese`, `guarnicao_ese_funcao`, `servico_do_papel`.
-- **De outros blocos, só como caixa:** `militar`, `unidade`.
-- **Relações:** 48. A legenda está no [índice do DER](LEIAME.md).
+- **Tabelas do bloco (26):** `servico`, `turno`, `funcao`, `atividade`, `guarnicao`, `guarnicao_versao`, `composicao`, `escala`, `escala_servico`, `escala_vinculo_versao`, `escala_guarnicao`, `escala_desligada`, `meta_padrao_versao`, `meta_padrao_item`, `meta_dia`, `meta_dia_item`, `ordem_escala_versao`, `ordem_escala_item`, `cota`, `cota_dia`, `dia_vermelho`, `ese_item`, `guarnicao_funcao_ese`, `guarnicao_ese`, `guarnicao_ese_funcao`, `servico_do_papel`.
+- **De outros blocos, só como caixa:** `militar`, `unidade`, `usuario`.
+- **Relações:** 51. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -113,6 +113,14 @@ erDiagram
         time inicio
         time fim
     }
+    escala_desligada {
+        uuid id PK
+        uuid escala_id FK
+        uuid unidade_id FK
+        date desde
+        date ate
+        uuid desligada_por FK
+    }
     meta_padrao_versao {
         uuid id PK
         uuid unidade_id FK
@@ -208,6 +216,7 @@ erDiagram
     }
     militar
     unidade
+    usuario
     funcao ||--o{ composicao : "funcao_id"
     guarnicao_versao ||--o{ composicao : "guarnicao_versao_id"
     servico ||--o{ cota : "servico_id"
@@ -218,6 +227,9 @@ erDiagram
     escala |o--o{ escala : "adapta_id"
     militar |o--o{ escala : "assinante_id"
     unidade ||--o{ escala : "unidade_id"
+    usuario |o--o{ escala_desligada : "desligada_por"
+    escala ||--o{ escala_desligada : "escala_id"
+    unidade ||--o{ escala_desligada : "unidade_id"
     guarnicao ||--o{ escala_guarnicao : "guarnicao_id"
     escala_vinculo_versao ||--o{ escala_guarnicao : "versao_id"
     escala ||--o{ escala_servico : "escala_id"

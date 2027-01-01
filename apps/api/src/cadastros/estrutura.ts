@@ -9,6 +9,7 @@ import {
 } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, papeisVigentes, temPapel, temPapelAcima, type AmbienteApi, type Papel } from '../acesso.ts';
+import { ordemDaArvore } from '../arvore.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
@@ -232,14 +233,19 @@ export async function efeitoDeMover(c: Consulta, un: UnidadeBasica, destino: Uni
   };
 }
 
-/** A unidade mais alta em que a pessoa tem nível de acesso (a raiz, para o administrador): de onde a árvore dela começa. Sem nível nenhum, null. */
+/**
+ * A unidade mais alta em que a pessoa tem nível de acesso (a raiz, para o administrador): de onde a árvore dela começa. Sem nível nenhum, null. Com nível em duas da mesma altura, vale a primeira
+ * na ordem da árvore da tela (a de sigla menor, contando os números: a "2ª SB" antes da "10ª SB"), e não a de menor id (9.4.6).
+ */
 export async function raizDaPessoa(c: Consulta, usuarioId: string, hoje: string): Promise<string | null> {
-  return (await c.query<{ id: string }>(
-    `select a.id from papel_usuario pu join unidade a on a.id = pu.unidade_id
-      where pu.usuario_id = $1 and ${VIGENTE} and pu.papel = any($3)
-      order by nlevel(a.caminho), a.caminho limit 1`,
+  const { rows } = await c.query<{ id: string; altura: number; trilha: string[] }>(
+    `select distinct a.id, nlevel(a.caminho) as altura, array(select x.sigla::text from unidade x where a.caminho <@ x.caminho order by nlevel(x.caminho)) as trilha
+       from papel_usuario pu join unidade a on a.id = pu.unidade_id
+      where pu.usuario_id = $1 and ${VIGENTE} and pu.papel = any($3)`,
     [usuarioId, hoje, CADASTRO],
-  )).rows[0]?.id ?? null;
+  );
+  const menor = Math.min(...rows.map((r) => Number(r.altura)));
+  return rows.filter((r) => Number(r.altura) === menor).sort((x, y) => ordemDaArvore(x.trilha, y.trilha))[0]?.id ?? null;
 }
 
 export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {

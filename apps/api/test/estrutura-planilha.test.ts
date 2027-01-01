@@ -69,6 +69,33 @@ describe('a exportação da planilha da Estrutura (6.124)', () => {
     expect(siglas.indexOf('DA')).toBeLessThan(siglas.indexOf('SPZ'));
   });
 
+  // 9.4.5: a ordem é a da árvore da tela (a de cima antes das de baixo, as irmãs pela sigla contando os números), e não a dos ids: os ids abaixo põem a "10ª SB" no menor e a "2ª SB" no maior
+  describe('as irmãs saem pela sigla, contando os números, qualquer que seja o id', () => {
+    let mae: string;
+    const unidadeComId = (id: string, tipo: string, sigla: string, maeId: string) => inserir(api.banco, 'unidade', { id, tipo, sigla, nome: `${sigla} (fictícia)`, mae_id: maeId, desde: '2026-02-01' });
+    beforeAll(async () => {
+      mae = await unidadeComId('00000000-0000-4000-8000-0000000000f0', 'divisao', 'ZZ-MAE', divOp);
+      const dez = await unidadeComId('00000000-0000-4000-8000-0000000000a1', 'secao_administrativa', '10ª SB', mae);
+      const tres = await unidadeComId('00000000-0000-4000-8000-0000000000b2', 'secao_administrativa', '3ª SB', mae);
+      const dois = await unidadeComId('00000000-0000-4000-8000-0000000000c3', 'secao_administrativa', '2ª SB', mae);
+      await unidadeComId('00000000-0000-4000-8000-0000000000d4', 'secao', 'AA-FILHA-DA-10', dez);
+      await unidadeComId('00000000-0000-4000-8000-0000000000d5', 'secao', 'AA-FILHA-DA-3', tres);
+      await unidadeComId('00000000-0000-4000-8000-0000000000d6', 'secao', 'AA-FILHA-DA-2', dois);
+    });
+    const ESPERADAS = ['ZZ-MAE', '2ª SB', 'AA-FILHA-DA-2', '3ª SB', 'AA-FILHA-DA-3', '10ª SB', 'AA-FILHA-DA-10'];
+
+    it('a mãe, a 2ª SB e a filha dela, a 3ª SB e a filha dela, a 10ª SB e a filha dela; e a mãe fica antes das filhas mesmo com a sigla das filhas "menor"', async () => {
+      const siglas = (await aba(await baixar('admin'))).linhas.map((l) => l.celulas[0]);
+      const i = siglas.indexOf('ZZ-MAE');
+      expect(siglas.slice(i, i + ESPERADAS.length)).toEqual(ESPERADAS);
+    });
+
+    it('com ?raiz= a ordem é a mesma debaixo da raiz escolhida', async () => {
+      const siglas = (await aba(await baixar('admin', `?raiz=${mae}`))).linhas.map((l) => l.celulas[0]);
+      expect(siglas).toEqual(ESPERADAS);
+    });
+  });
+
   it('com ?raiz= baixa só a árvore dela; quem não tem nível nela recebe 403, e quem não tem nível nenhum também', async () => {
     // a árvore da unidade de cima da 1ª SB: ela e as de baixo em vigor (as de cima e as irmãs ficam de fora)
     const mae = (await api.banco.query<{ id: string; sigla: string }>('select m.id, m.sigla from unidade u join unidade m on m.id = u.mae_id where u.id = $1', [api.ids.secao])).rows[0]!;

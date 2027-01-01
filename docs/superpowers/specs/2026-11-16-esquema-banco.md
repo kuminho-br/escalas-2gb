@@ -2,7 +2,19 @@
 
 16/11/2026 · v0.1 · parte do design (`2026-11-16-migracao-design.md`)
 
-Toda tabela criada até a `0129_exportacao_do_ese_por_intervalo.sql` tem seção (23/12/2026). As migrações 0123 a 0127 só acrescentam colunas ou mudam checks: `escala.servico_no_pdf`, `quiz_sessao.primeira_pergunta_em`, `ese_exportacao.dia` e `militar.voluntario_pjes_saiu_em`; a 0127 muda os checks de `cota` e `cota_dia`. A 0128 cria `servico_do_papel`, e a 0129 acrescenta `ese_exportacao.ate`. Nas seções antigas, colunas acrescentadas, mudadas ou tiradas depois podem não estar descritas; o diagrama gerado mostra o que vale.
+Toda tabela criada até a `0136_escala_desligada.sql` tem seção (31/12/2026). As migrações 0123 a 0127 só acrescentam colunas ou mudam checks: `escala.servico_no_pdf`, `quiz_sessao.primeira_pergunta_em`, `ese_exportacao.dia` e `militar.voluntario_pjes_saiu_em`; a 0127 muda os checks de `cota` e `cota_dia`. A 0128 cria `servico_do_papel`, e a 0129 acrescenta `ese_exportacao.ate`.
+
+As de 0130 a 0136:
+
+- **0130:** o nome de serviço, escala, guarnição, função e equipe passa a ser único na linha da árvore.
+- **0131:** `guarnicao_ese` e `guarnicao_ese_funcao`, a equivalência da guarnição no ESE por unidade.
+- **0132:** sai a coluna `servico.fixo`.
+- **0133:** sai a tabela `funcao_do_adjunto`.
+- **0134:** `escala_servico.papel`, o papel do serviço na escala dos oficiais.
+- **0135:** `oficiais_externo`, o oficial de outra unidade na rodada.
+- **0136:** `escala_desligada`, a escala herdada que a unidade de baixo desliga.
+
+ Nas seções antigas, colunas acrescentadas, mudadas ou tiradas depois podem não estar descritas; o diagrama gerado mostra o que vale.
 
 Ponto de partida: o "ER proposto" do documento *Modelo ER — Sistema de Escalas 2º GB* (v0.8). Acréscimos: unidades em árvore, rastreio (lotação, equipe e jornada com vigência), vínculo de militar externo, usuários e papéis, modelos de impressão, documentos gerados e auditoria. Também entram as mudanças vindas dos esboços de tela (versão 12), que ainda podem mudar.
 
@@ -108,11 +120,12 @@ Cada publicação e cada retificação ficam guardadas.
 
 ## Tabelas que saíram
 
-### convite, lotacao, oficiais_turno, quiz_tema e instrucao_config
+### convite, lotacao, oficiais_turno, quiz_tema, instrucao_config e funcao_do_adjunto
 
 - **`convite`:** o convite de acesso por link; apagada na `0025_contas_e_papeis` (hoje o acesso é por código ou senha provisória).
 - **`lotacao`:** virou [`rastreio`](2026-11-16-esquema-banco/estrutura-e-pessoas.md) na `0023_rastreio_e_cnh`.
-- **`instrucao_config`:** saiu na `0122_funcao_do_adjunto_na_escala`; a função do adjunto foi para [`funcao_do_adjunto`](2026-11-16-esquema-banco/cadastros-e-escalas.md).
+- **`instrucao_config`:** saiu na `0122_funcao_do_adjunto_na_escala`; a função do adjunto foi para `funcao_do_adjunto`, que também saiu.
+- **`funcao_do_adjunto`:** qual função de guarnição era a do adjunto de dia, por unidade; criada na `0122_funcao_do_adjunto_na_escala` e apagada na `0133_funcao_do_adjunto_sai` (6.312), quando o adjunto de dia saiu do sistema.
 - **`quiz_tema`:** saiu na `0115_acervo`; o baralho passou a ficar numa pasta do [acervo](2026-11-16-esquema-banco/instrucao-e-laboratorio.md).
 - **`oficiais_turno`:** os lugares da escala dos oficiais viraram alocações comuns na `0036_oficiais_escala_comum`.
 

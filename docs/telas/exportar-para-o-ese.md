@@ -1,6 +1,6 @@
 # Exportar a escala para o ESE: passo a passo
 
-Para quem escala. Vale a partir da prévia da escala (o rascunho não exporta). As regras estão na RN-173 de [servicos-e-guarnicoes.md](../negocio/regras/servicos-e-guarnicoes.md).
+Para quem escala. Vale a partir da prévia da escala (o rascunho não exporta). As regras estão na RN-173 de [ese.md](../negocio/regras/ese.md).
 
 ## Antes da primeira vez
 

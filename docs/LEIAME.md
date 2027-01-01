@@ -1,6 +1,6 @@
 # Documentação do projeto
 
-Índice dos documentos do Sistema de Escalas 2º GB: o que é cada um, quem cuida e se ainda vale. Quem cuida deste índice é a sessão de DOCUMENTAÇÃO.
+Índice dos documentos do Nexus, o sistema de gestão que nasceu como Sistema de Escalas 2º GB: o que é cada um, quem cuida e se ainda vale. Quem cuida deste índice é a sessão de DOCUMENTAÇÃO.
 
 ## Como a documentação está organizada
 
@@ -23,21 +23,21 @@
 
 | Documento | Para que serve | Quem cuida | Situação |
 |---|---|---|---|
-| [negocio/regras/LEIAME.md](negocio/regras/LEIAME.md) | Catálogo de regras (RN-XX), dividido por assunto (o LEIAME da pasta lista os arquivos); segunda conferência em 25/11/2026 | DOCUMENTAÇÃO | vigente |
-| [negocio/glossario.md](negocio/glossario.md) | Termos do domínio na linguagem do sistema novo (reescrito em 25/11/2026; atualizado em 05/12/2026) | DOCUMENTAÇÃO | vigente |
+| [negocio/regras/LEIAME.md](negocio/regras/LEIAME.md) | Catálogo de regras (RN-XX), dividido por assunto (o LEIAME da pasta lista os arquivos); conferido em 25/11 e em 31/12/2026 | DOCUMENTAÇÃO | vigente |
+| [negocio/glossario.md](negocio/glossario.md) | Termos do domínio na linguagem do sistema novo (reescrito em 25/11/2026; atualizado em 31/12/2026) | DOCUMENTAÇÃO | vigente |
 | [negocio/glossario-pendencias.md](negocio/glossario-pendencias.md) | Perguntas em aberto do glossário (G2 a G9) e divergências | DOCUMENTAÇÃO | vigente |
-| [negocio/processo-do-mes.md](negocio/processo-do-mes.md) | Diagrama de atividades do mês, do formulário à escala executada | DOCUMENTAÇÃO | rascunho (E1 a E7 em aberto) |
+| [negocio/processo-do-mes.md](negocio/processo-do-mes.md) | Diagrama de atividades do mês, do formulário à escala executada | DOCUMENTAÇÃO | rascunho (E1, E2 e E5 a E7 em aberto) |
 
 ## Sistema
 
 | Documento | Para que serve | Quem cuida | Situação |
 |---|---|---|---|
-| [decisoes.md](decisoes.md) | Registro de decisões: as mais recentes da fase em andamento (desde 4/12/2026), uma linha por decisão, da mais velha para a mais nova, com onde está o resultado | PLANEJAMENTO | vigente |
-| [decisoes/fase-6-22-a-23-11.md](decisoes/fase-6-22-a-23-11.md), [fase-6-24-a-27-11.md](decisoes/fase-6-24-a-27-11.md), [fase-6-28-a-30-11.md](decisoes/fase-6-28-a-30-11.md), [fase-6-01-a-03-12.md](decisoes/fase-6-01-a-03-12.md), [fase-6-05-a-08-12.md](decisoes/fase-6-05-a-08-12.md), [fase-6-09-a-13-12.md](decisoes/fase-6-09-a-13-12.md), [fase-6-14-a-16-12.md](decisoes/fase-6-14-a-16-12.md), [fase-6-17-12.md](decisoes/fase-6-17-12.md) e [fase-6-18-a-19-12.md](decisoes/fase-6-18-a-19-12.md) | Decisões da fase 6 de 22/11 a 19/12/2026, por período (divididas em 06/12, 19/12 e 22/12/2026 para caber na régua) | PLANEJAMENTO | vigente |
+| [decisoes.md](decisoes.md) | Registro de decisões: as mais recentes (desde 29/12/2026), uma linha por decisão, da mais velha para a mais nova, com onde está o resultado | PLANEJAMENTO | vigente |
+| [decisoes/fase-6-22-a-23-11.md](decisoes/fase-6-22-a-23-11.md), [fase-6-24-a-27-11.md](decisoes/fase-6-24-a-27-11.md), [fase-6-28-a-30-11.md](decisoes/fase-6-28-a-30-11.md), [fase-6-01-a-03-12.md](decisoes/fase-6-01-a-03-12.md), [fase-6-05-a-08-12.md](decisoes/fase-6-05-a-08-12.md), [fase-6-09-a-13-12.md](decisoes/fase-6-09-a-13-12.md), [fase-6-14-a-16-12.md](decisoes/fase-6-14-a-16-12.md), [fase-6-17-12.md](decisoes/fase-6-17-12.md), [fase-6-18-a-19-12.md](decisoes/fase-6-18-a-19-12.md), [fase-6-20-a-23-12.md](decisoes/fase-6-20-a-23-12.md) e [fase-6-24-a-28-12.md](decisoes/fase-6-24-a-28-12.md) | Decisões da fase 6 de 22/11 a 28/12/2026, por período (divididas para caber na régua) | PLANEJAMENTO | vigente |
 | [decisoes/fases-0-a-4.md](decisoes/fases-0-a-4.md), [decisoes/fase-5.md](decisoes/fase-5.md) e [decisoes/fase-7.md](decisoes/fase-7.md) | Decisões das fases já fechadas (fases 0 a 5, de 16 a 21/11/2026; fase 7, de 24 e 25/11/2026) | PLANEJAMENTO | concluído |
 | [manual/index.html](manual/index.html) | Manual do usuário: o "Comece por aqui" com o roteiro de cada perfil, as partes por módulo (cada uma diz o seu usuário padrão), os anexos e o glossário; fonte da página publicada, com o link no Acervo das Instruções | UNIVERSIDADE | em execução |
 | [superpowers/specs/2026-11-16-migracao-design.md](superpowers/specs/2026-11-16-migracao-design.md) | Como o sistema é pensado hoje: decisões técnicas (D1 a D7), atores, cadastros, montagem da escala e módulos | PLANEJAMENTO | vigente |
-| [superpowers/specs/2026-11-16-esquema-banco.md](superpowers/specs/2026-11-16-esquema-banco.md) | Esquema do banco: o índice e o que é de todo o banco; uma seção por tabela, com o sentido de cada uma, nos arquivos abaixo (o diagrama fica no DER) | DESENVOLVIMENTO | vigente (toda tabela até a migração 0121) |
+| [superpowers/specs/2026-11-16-esquema-banco.md](superpowers/specs/2026-11-16-esquema-banco.md) | Esquema do banco: o índice e o que é de todo o banco; uma seção por tabela, com o sentido de cada uma, nos arquivos abaixo (o diagrama fica no DER) | DESENVOLVIMENTO | vigente (toda tabela até a migração 0136) |
 | [estrutura-e-pessoas.md](superpowers/specs/2026-11-16-esquema-banco/estrutura-e-pessoas.md), [cadastros-e-escalas.md](superpowers/specs/2026-11-16-esquema-banco/cadastros-e-escalas.md), [mes.md](superpowers/specs/2026-11-16-esquema-banco/mes.md), [oficiais.md](superpowers/specs/2026-11-16-esquema-banco/oficiais.md), [comunicacao.md](superpowers/specs/2026-11-16-esquema-banco/comunicacao.md), [instrucao-e-laboratorio.md](superpowers/specs/2026-11-16-esquema-banco/instrucao-e-laboratorio.md) e [ocorrencias.md](superpowers/specs/2026-11-16-esquema-banco/ocorrencias.md) | As seções do esquema do banco, por assunto | DESENVOLVIMENTO | vigente |
 | [der/LEIAME.md](der/LEIAME.md) | DER do banco: o diagrama entidade-relacionamento em Mermaid, um desenho por bloco e a visão geral, gerado das migrações (não se edita à mão) | DOCUMENTAÇÃO | vigente (gerado até a migração mais recente a cada atualização) |
 | [superpowers/specs/2026-11-16-telas.md](superpowers/specs/2026-11-16-telas.md) | Identidade visual, navegação e cada tela | PLANEJAMENTO | vigente |
@@ -46,7 +46,7 @@
 | [superpowers/specs/2026-11-20-meta-de-ativacao-design.md](superpowers/specs/2026-11-20-meta-de-ativacao-design.md) | Meta de ativação e Efetivo do dia | PLANEJAMENTO | concluído |
 | [superpowers/specs/2026-11-20-grade-geral-design.md](superpowers/specs/2026-11-20-grade-geral-design.md) | Grade geral (entrega 4) | PLANEJAMENTO | concluído |
 | [superpowers/specs/2026-11-20-grade-geral-ux-design.md](superpowers/specs/2026-11-20-grade-geral-ux-design.md) | Ajustes de interface da grade geral | PLANEJAMENTO | concluído |
-| [casos-de-uso.md](casos-de-uso.md) | Quem pode fazer o quê: os módulos, a matriz e um diagrama para o militar comum e cada nível de acesso (auxiliar, gestor, coordenador, administrador) | DOCUMENTAÇÃO | vigente (conferido em 25/11/2026) |
+| [casos-de-uso.md](casos-de-uso.md) | Quem pode fazer o quê: os módulos, a matriz e um diagrama para o militar comum e cada nível de acesso (auxiliar, gestor, coordenador, administrador) | DOCUMENTAÇÃO | vigente (conferido em 31/12/2026) |
 | [superpowers/specs/2026-11-20-sintese-design-e-roadmap-design.md](superpowers/specs/2026-11-20-sintese-design-e-roadmap-design.md) | Intervenção para sintetizar o design e o roadmap | DOCUMENTAÇÃO (desenho); PLANEJAMENTO (execução) | vigente |
 | [superpowers/specs/2026-11-20-limpeza-da-fase-3-design.md](superpowers/specs/2026-11-20-limpeza-da-fase-3-design.md) | Limpeza das pendências da fase 3 | PLANEJAMENTO | vigente |
 | [superpowers/specs/2026-11-20-peculio-design.md](superpowers/specs/2026-11-20-peculio-design.md) | Pecúlio do 2º GB (fase 5): estrutura da ficha, histórico funcional (rastreio) e interface com a escala | PLANEJAMENTO | vigente |
@@ -65,13 +65,14 @@
 | [superpowers/specs/2026-11-24-deploy-so-com-codigo-design.md](superpowers/specs/2026-11-24-deploy-so-com-codigo-design.md) | Deploy só quando o código muda (caminho 1 do Vercel) | PLANEJAMENTO | aprovado |
 | [superpowers/specs/2026-11-24-peculio-geral-e-atualizacao-em-lote-design.md](superpowers/specs/2026-11-24-peculio-geral-e-atualizacao-em-lote-design.md) | Pecúlio Geral: as views, a pesquisa com filtros e a atualização em lote | PLANEJAMENTO | aprovado |
 | [superpowers/specs/2026-11-25-fase7-visualizacao-de-escalas-design.md](superpowers/specs/2026-11-25-fase7-visualizacao-de-escalas-design.md) | Fase 7: o militar marca o voluntariado, os estados da escala e a visualização de escalas | PLANEJAMENTO | aprovado |
-| [superpowers/specs/2026-12-01-heranca-de-configuracoes-design.md](superpowers/specs/2026-12-01-heranca-de-configuracoes-design.md) | Herança de configurações e travas (6.98): o desenho, dividido em dez partes | PLANEJAMENTO | vigente (partes 1 a 5 em produção; 6 a 10 esperam ordem) |
+| [superpowers/specs/2026-12-01-heranca-de-configuracoes-design.md](superpowers/specs/2026-12-01-heranca-de-configuracoes-design.md) | Herança de configurações e travas (6.98): o desenho, dividido em dez partes | PLANEJAMENTO | concluído (6.98.1 a 6.98.7); o modelo que vale hoje é o de 22/12, abaixo |
 | [superpowers/specs/2026-11-25-unidade-pelo-caminho-de-siglas-design.md](superpowers/specs/2026-11-25-unidade-pelo-caminho-de-siglas-design.md) | Desenho curto: a unidade pelo caminho de siglas nas planilhas | PLANEJAMENTO | aprovado |
 | [superpowers/specs/2026-11-30-estrutura-e-competencias-design.md](superpowers/specs/2026-11-30-estrutura-e-competencias-design.md) | Estrutura organizacional e competências: a árvore como linha de comando, a competência na unidade (assunto e alcance), o rótulo da lotação pelas marcas do tipo e os acoplamentos a eliminar | DOMÍNIO | aprovado |
-| [superpowers/specs/2026-12-02-tela-inicial-v4-design.md](superpowers/specs/2026-12-02-tela-inicial-v4-design.md) | Tela inicial, versão 4 (proposta F, aprovada em 02/12/2026): tema escuro, a foto do login com a saudação e a busca, avisos ao lado, links úteis, módulos pelo uso, missões, publicações, rodapé com o mapa das unidades e o game feel; mockup em `telas/refatoracao/inicio-v4/index.html` | DESIGN | aguardando plano |
-| [superpowers/specs/2026-12-05-enquete-destaques-design.md](superpowers/specs/2026-12-05-enquete-destaques-design.md) | Enquete dos destaques do 2º GB: a experiência (a votação em duas missões, o cartão com a chama em volta na tela inicial e o acompanhamento dos oficiais); regras em `ideias/enquete-destaques.md`; mockups em `telas/refatoracao/enquete/index.html` | DESIGN | aprovado; plano da 6.122 pronto |
+| [superpowers/specs/2026-12-02-tela-inicial-v4-design.md](superpowers/specs/2026-12-02-tela-inicial-v4-design.md) | Tela inicial, versão 4 (proposta F, aprovada em 02/12/2026): tema escuro, a foto do login com a saudação e a busca, avisos ao lado, links úteis, módulos pelo uso, missões, publicações, rodapé com o mapa das unidades e o game feel; mockup em `telas/refatoracao/inicio-v4/index.html` | DESIGN | concluído (6.102.1 a 6.102.10); a versão 5 (6.183) mudou a tela depois |
+| [superpowers/specs/2026-12-05-enquete-destaques-design.md](superpowers/specs/2026-12-05-enquete-destaques-design.md) | Enquete dos destaques do 2º GB: a experiência (a votação em duas missões, o cartão com a chama em volta na tela inicial e o acompanhamento dos oficiais); regras em `ideias/enquete-destaques.md`; mockups em `telas/refatoracao/enquete/index.html` | DESIGN | concluído (6.122 e 6.123) |
 | [superpowers/specs/2026-12-18-remessa-e-escala-executada-design.md](superpowers/specs/2026-12-18-remessa-e-escala-executada-design.md) | Remessa e escala executada: o chefe da SB remessa a escala, e o que foi executado fica guardado (entregas 6.273 e 6.274) | PLANEJAMENTO | concluído (#795, #798) |
-| [superpowers/specs/2026-12-22-heranca-especializacao-generalizacao-design.md](superpowers/specs/2026-12-22-heranca-especializacao-generalizacao-design.md) | Herança, especialização e generalização: o modelo geral dos cadastros (modelagem da DOMÍNIO, aprovada pelo usuário em 22/12/2026; base da 6.299 à 6.301) | DOMÍNIO | vigente |
+| [superpowers/specs/2026-12-22-heranca-especializacao-generalizacao-design.md](superpowers/specs/2026-12-22-heranca-especializacao-generalizacao-design.md) | Herança, especialização e generalização: o modelo geral dos cadastros (modelagem da DOMÍNIO, aprovada pelo usuário em 22/12/2026; base da 6.299 à 6.307.3) | DOMÍNIO | vigente |
+| [superpowers/specs/2026-12-27-escala-dos-oficiais-papel-e-cotas-design.md](superpowers/specs/2026-12-27-escala-dos-oficiais-papel-e-cotas-design.md) | Escala dos oficiais: o papel de cada serviço, as cotas que ela gasta e os oficiais de outras unidades (modelagem da DOMÍNIO, aprovada pelo usuário em 27/12/2026) | DOMÍNIO | vigente (6.313.1 e 6.313.2 em produção; falta a tela refeita) |
 
 ## Controle da documentação
 
@@ -79,7 +80,7 @@
 |---|---|---|---|
 | [artefatos.md](artefatos.md) | Catálogo dos artefatos do claude.ai que documentam o projeto (roadmap, pools, manual, DER, glossário, mockups e os superados): quem cuida, se ainda vale e o arquivo que vale no lugar | DOCUMENTAÇÃO | vigente |
 | [relatorio-documentacao.md](relatorio-documentacao.md) | Último relatório da checagem, feita quando o usuário pede (sobrescrito a cada vez; o histórico está no git) | DOCUMENTAÇÃO | vigente |
-| [ferramentas/checar-documentacao.sh](ferramentas/checar-documentacao.sh) | Script que mede a régua abaixo e imprime o relatório | DOCUMENTAÇÃO | vigente |
+| [ferramentas/checar-documentacao.mjs](ferramentas/checar-documentacao.mjs) | Script que mede a régua abaixo e imprime o relatório, em uns 20 segundos; [checar-documentacao.sh](ferramentas/checar-documentacao.sh) só o chama | DOCUMENTAÇÃO | vigente |
 | [ferramentas/gerar-pagina-glossario.py](ferramentas/gerar-pagina-glossario.py) | Gera a página publicada do glossário a partir do `glossario.md` (modelo em `pagina-glossario.tpl.html`) | DOMÍNIO | vigente |
 | [ferramentas/pagina-glossario.tpl.html](ferramentas/pagina-glossario.tpl.html) | Modelo da página publicada do glossário, usado pelo gerador acima | DOMÍNIO | vigente |
 | [ferramentas/der/gerar-der.mjs](ferramentas/der/gerar-der.mjs) | Gera o DER (`der/*.md`) e a página publicada dele a partir das migrações; o agrupamento das tabelas fica em [blocos.json](ferramentas/der/blocos.json) e o modelo da página em [pagina-der.tpl.html](ferramentas/der/pagina-der.tpl.html) | DOCUMENTAÇÃO | vigente |
@@ -113,11 +114,11 @@
 
 | Página | Vista de | Para que serve | Quem cuida | Situação |
 |---|---|---|---|---|
-| [Glossário do 2º GB](https://claude.ai/artifact/G1Sshh5FDAZ4RpNRXPSu7g) | [negocio/glossario.md](negocio/glossario.md) | Consulta do glossário: busca sem acento, filtro pela situação do termo, link para cada verbete e sugestões de nome e definição por verbete, guardadas na própria página (a DOMÍNIO as lê e leva as aceitas ao arquivo) | DOMÍNIO | vigente (varredura da DOMÍNIO de 05/12/2026, na `main` desde o #449) |
-| [Catálogo de regras](https://claude.ai/artifact/FzrNYpW61TydoWX981DJwy) | [negocio/regras/LEIAME.md](negocio/regras/LEIAME.md) e os arquivos da pasta | As regras (RN) e os requisitos (RS) numa página: busca pelo número ou pelo texto, filtros por assunto, situação, ponto no sistema novo e barreira, e as regras que cada uma cita | DOCUMENTAÇÃO | vigente (gerada em 23/12/2026; gerar de novo a cada mudança mesclada nas regras) |
-| [DER do banco](https://claude.ai/artifact/Gr9VQDcdAbYbqvuCrbm8Mx) | [der/LEIAME.md](der/LEIAME.md) | Os mesmos diagramas do DER, desenhados na página, com "Tamanho real" e "Copiar Mermaid" | PLANEJAMENTO (a página, a cada migração aplicada) e DOCUMENTAÇÃO (`der/`) | vigente (gerada de novo a cada migração; última em 19/12/2026, até a 0121) |
-| [Catálogo dos artefatos](https://claude.ai/artifact/66Pzj5YrAnCCAveZLowR3U) | [artefatos.md](artefatos.md) | Os artefatos de documentação do projeto em cartões, por grupo, com busca e filtro pela situação | DOCUMENTAÇÃO | vigente (gerada em 19/12/2026) |
-| [Mapa dos documentos](https://claude.ai/artifact/KGpA4h5Ko1Sww5q5frEmpm) | este índice e os LEIAME das pastas | Todos os documentos do repositório numa página: assunto, quem cuida, situação, tamanho, última mudança e as ligações de cada um (para quem aponta e quem o cita), com busca e filtros | DOCUMENTAÇÃO | vigente (gerada em 19/12/2026; gerar de novo a cada atualização geral) |
+| [Glossário do 2º GB](https://claude.ai/artifact/G1Sshh5FDAZ4RpNRXPSu7g) | [negocio/glossario.md](negocio/glossario.md) | Consulta do glossário: busca sem acento, filtro pela situação do termo, link para cada verbete e sugestões de nome e definição por verbete, guardadas na própria página (a DOMÍNIO as lê e leva as aceitas ao arquivo) | DOMÍNIO | vigente (a DOMÍNIO a gera de novo depois de cada mudança mesclada no glossário) |
+| [Catálogo de regras](https://claude.ai/artifact/FzrNYpW61TydoWX981DJwy) | [negocio/regras/LEIAME.md](negocio/regras/LEIAME.md) e os arquivos da pasta | As regras (RN) e os requisitos (RS) numa página: busca pelo número ou pelo texto, filtros por assunto, situação, ponto no sistema novo e barreira, e as regras que cada uma cita | DOCUMENTAÇÃO | vigente (gerada em 31/12/2026; gerar de novo a cada mudança mesclada nas regras) |
+| [DER do banco](https://claude.ai/artifact/Gr9VQDcdAbYbqvuCrbm8Mx) | [der/LEIAME.md](der/LEIAME.md) | Os mesmos diagramas do DER, desenhados na página, com "Tamanho real" e "Copiar Mermaid" | PLANEJAMENTO (a página, a cada migração aplicada) e DOCUMENTAÇÃO (`der/`) | vigente (gerada de novo a cada migração; a última foi a 0136, em 30/12/2026) |
+| [Catálogo dos artefatos](https://claude.ai/artifact/66Pzj5YrAnCCAveZLowR3U) | [artefatos.md](artefatos.md) | Os artefatos de documentação do projeto em cartões, por grupo, com busca e filtro pela situação | DOCUMENTAÇÃO | vigente (gerada em 31/12/2026) |
+| [Mapa dos documentos](https://claude.ai/artifact/KGpA4h5Ko1Sww5q5frEmpm) | este índice e os LEIAME das pastas | Todos os documentos do repositório numa página: assunto, quem cuida, situação, tamanho, última mudança e as ligações de cada um (para quem aponta e quem o cita), com busca e filtros | DOCUMENTAÇÃO | vigente (gerada em 31/12/2026; gerar de novo a cada atualização geral) |
 
 ## Fora do repositório
 
@@ -139,7 +140,7 @@ Cada medida é um alerta, não um bloqueio. A DOCUMENTAÇÃO mede quando o usuá
 
 ## Como checar
 
-Da raiz do repositório, no Git Bash: `bash docs/ferramentas/checar-documentacao.sh > docs/relatorio-documentacao.md`.
+Da raiz do repositório: `node docs/ferramentas/checar-documentacao.mjs > docs/relatorio-documentacao.md` (ou, no Git Bash, `bash docs/ferramentas/checar-documentacao.sh`, que chama o mesmo script).
 
 O script mede tamanho, parágrafos longos, adendos, o `CLAUDE.md` (nota: bom, regular ou insatisfatório), o esquema do banco contra as migrações, o índice contra os arquivos e os links, e as branches `docs-*` e `documentacao-*` sem merge.
 

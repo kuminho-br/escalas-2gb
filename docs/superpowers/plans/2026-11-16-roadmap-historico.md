@@ -50,7 +50,7 @@ Entregas: 1 rastreio e CNH (#73, migração 0023); 2 ficha e dono por bloco (#79
 
 Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano: `docs/superpowers/plans/2026-11-21-fase6-usuarios-e-modulos.md`.
 
-As entregas mais velhas da fase 6 estão em 6 partes, na ordem em que entraram: [parte 1](roadmap-historico/fase-6-parte-1.md), [parte 2](roadmap-historico/fase-6-parte-2.md), [parte 3](roadmap-historico/fase-6-parte-3.md), [parte 4](roadmap-historico/fase-6-parte-4.md), [parte 5](roadmap-historico/fase-6-parte-5.md), [parte 6](roadmap-historico/fase-6-parte-6.md).
+As entregas mais velhas da fase 6 estão em 7 partes, na ordem em que entraram (a 7, com a 6.234 à 6.325.1, em ordem de número): [parte 1](roadmap-historico/fase-6-parte-1.md), [parte 2](roadmap-historico/fase-6-parte-2.md), [parte 3](roadmap-historico/fase-6-parte-3.md), [parte 4](roadmap-historico/fase-6-parte-4.md), [parte 5](roadmap-historico/fase-6-parte-5.md), [parte 6](roadmap-historico/fase-6-parte-6.md), [parte 7](roadmap-historico/fase-6-parte-7.md).
 
 A linha nova entra no fim da tabela abaixo; quando este arquivo passa de 25 KB, a DOCUMENTAÇÃO leva as linhas mais velhas para uma parte nova.
 

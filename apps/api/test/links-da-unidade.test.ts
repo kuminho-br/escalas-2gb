@@ -352,3 +352,25 @@ describe('a conta sem lotação hoje (Review Focus 4)', () => {
     expect((await (await gente.NASUB!.pedir('GET', '/api/eu/links')).json()) as unknown[]).toEqual([]);
   });
 });
+
+// 9.4.6: as unidades onde a conta cadastra link saem na ordem da árvore (a de cima antes das de baixo, as irmãs pela sigla contando os números), e não na ordem dos ids: os ids abaixo
+// põem a "10ª SB" no menor e a "2ª SB" no maior
+describe('as unidades para cadastrar link, na ordem da árvore (9.4.6)', () => {
+  const ESPERADAS = ['ZZ-MAE-ORD', '2ª SB', 'AA-FILHA-DA-2', '3ª SB', 'AA-FILHA-DA-3', '10ª SB', 'AA-FILHA-DA-10'];
+  const criar = (id: string, tipo: string, sigla: string, maeId: string) => inserir(api.banco, 'unidade', { id, tipo, sigla, nome: `${sigla} (fictícia)`, mae_id: maeId, desde: '2026-02-01' });
+  beforeAll(async () => {
+    const mae = await criar('00000000-0000-4000-8000-0000000000f0', 'divisao', 'ZZ-MAE-ORD', ids.GB!);
+    const dez = await criar('00000000-0000-4000-8000-0000000000a1', 'secao_administrativa', '10ª SB', mae);
+    const tres = await criar('00000000-0000-4000-8000-0000000000b2', 'secao_administrativa', '3ª SB', mae);
+    const dois = await criar('00000000-0000-4000-8000-0000000000c3', 'secao_administrativa', '2ª SB', mae);
+    await criar('00000000-0000-4000-8000-0000000000d4', 'secao', 'AA-FILHA-DA-10', dez);
+    await criar('00000000-0000-4000-8000-0000000000d5', 'secao', 'AA-FILHA-DA-3', tres);
+    await criar('00000000-0000-4000-8000-0000000000d6', 'secao', 'AA-FILHA-DA-2', dois);
+  });
+
+  it('o gestor do 2º GB vê a mãe, a 2ª SB e a filha dela, a 3ª SB e a filha dela, a 10ª SB e a filha dela', async () => {
+    const siglas = (await unidades('GESTORDOGB')).map((u) => u.sigla);
+    const i = siglas.indexOf('ZZ-MAE-ORD');
+    expect(siglas.slice(i, i + ESPERADAS.length)).toEqual(ESPERADAS);
+  });
+});

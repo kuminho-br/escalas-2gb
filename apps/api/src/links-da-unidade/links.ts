@@ -1,6 +1,7 @@
 // Os links da unidade (6.128): quem os vê (a lotação de hoje e as unidades de cima dela, como os avisos), quem os altera (o alcance de cadastro: a hierarquia e a competência) e a ordem da faixa.
 import type { LinkDaUnidade, UnidadeParaLink } from 'contratos';
 import { alcanceDeCadastro } from '../acesso.ts';
+import { ordemDaArvore } from '../arvore.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { origensSql } from '../mural/posicao.ts';
 import { paraLink, type Linha } from '../rotas/links-uteis.ts';
@@ -71,9 +72,12 @@ export async function imagemVisivel(c: Consulta, usuarioId: string, hoje: string
 export async function unidadesDoAlcance(c: Consulta, usuarioId: string, hoje: string): Promise<UnidadeParaLink[]> {
   const { unidades, abaixo } = await alcanceEmListas(c, usuarioId, hoje);
   if (!unidades.length) return [];
-  const { rows } = await c.query<{ id: string; sigla: string; nome: string; mae_id: string | null }>(
-    `select u.id, u.sigla, u.nome, u.mae_id from unidade u where (u.ate is null or u.ate >= $1::date) and ${NO_ALCANCE('u', '$2', '$3')} order by u.caminho`,
+  // a ordem é a da árvore da tela (a de cima antes das de baixo, as irmãs pela sigla contando os números), e não a do caminho do banco, feito de ids (9.4.6)
+  const { rows } = await c.query<{ id: string; sigla: string; nome: string; mae_id: string | null; trilha: string[] }>(
+    `select u.id, u.sigla, u.nome, u.mae_id, array(select a.sigla::text from unidade a where u.caminho <@ a.caminho order by nlevel(a.caminho)) as trilha
+       from unidade u where (u.ate is null or u.ate >= $1::date) and ${NO_ALCANCE('u', '$2', '$3')}`,
     [hoje, unidades, abaixo],
   );
+  rows.sort((x, y) => ordemDaArvore(x.trilha, y.trilha));
   return rows.map((u) => ({ unidadeId: u.id, sigla: u.sigla, nome: u.nome, maeId: u.mae_id }));
 }

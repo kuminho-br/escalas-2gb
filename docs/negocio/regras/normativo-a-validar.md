@@ -50,8 +50,7 @@ Só perguntas em aberto. Quando uma é respondida, a resposta vai para a regra e
 | P-12 | RN-45 | Situações boas e ruins do Adm. |
 | P-15 | RN-52 a RN-80 | Validar as regras trazidas do normativo e das planilhas antigas. |
 | P-18 | RN-90 | Quais funções contam como difíceis ou específicas e que preferência elas dão? |
-| P-30 | RN-108 | O mesmo modelo de guarnição mais de uma vez no mesmo dia (ex.: APH-1 e APH-2): completar a primeira antes de começar a segunda? Decisão tomada em 20/11 de tratar na fase 8; com a fase 8 encerrada (30/12/2026), em modelagem com a CONCEPÇÃO. |
-| P-32 | RS-01 | Escala do dia: formato de saída, campos de cada linha, ordem (por horário ou por escala), se entram vagas vazias e militares sem função. |
+| P-30 | RN-108 | O mesmo modelo de guarnição mais de uma vez no mesmo dia (ex.: APH-1 e APH-2): completar a primeira antes de começar a segunda? Decisão tomada em 20/11 de tratar na fase 8; com a fase 8 encerrada (30/12/2026), modelado com o usuário ([ideia](../../ideias/guarnicoes-do-modelo.md)) e em execução na 9.1: cada guarnição tem nome e é de um modelo, e a meta diz quais saem no dia. |
 | P-37 | RN-17, RN-19 | Jornada dos oficiais: por ora seguem a do Adm (não tiram JES em dia útil das 8h às 16h; o Saldo no expediente pede confirmação). Confirmar com o usuário e decidir se a pré-escala lança o expediente deles. Em elucidação (24/11/2026). |
 | P-36 | Jornada | Como a jornada (Adm ou Pronto) muda o funcionamento das equipes de que o militar faz parte? Em elucidação (usuário, 24/11/2026). |
 | P-35 | RN-35 | A cota tem um campo "prioridade" (vem da importação e ordena as operações na distribuição automática), mas nenhuma regra diz para que serve. O que ela significa para o escalante? O usuário ainda não sabe (21/11/2026); talvez não sirva para nada e o campo deva ser removido. |
@@ -61,6 +60,7 @@ Perguntas que já saíram da tabela:
 
 - Na conferência de 21/11/2026: P-25 (o acúmulo conta como vaga preenchida, com a marca "acumula com …"; RN-104), P-28 (a ligação por nome com a aba da planilha não existe no sistema novo), P-29 (a ordem de escalação por vaga cobre a prioridade global das funções; RN-102) e P-31 (a prioridade da guarnição deixou de ser editável; só vale como ordem padrão).
 - Na segunda conferência, em 25/11/2026: P-17 (o passado é o turno que já começou; fora do rascunho, só o gestor, o coordenador ou o administrador o altera, com justificativa e registro; RN-85).
+- Na conferência de 31/12/2026: P-32 (a escala do dia é o PDF do Efetivo do dia, com os turnos A e B, as vagas vazias e os militares sem função; RS-01 e RN-121).
 
 ## Regras que saíram
 
@@ -69,7 +69,7 @@ O ID não volta a ser usado. Ficam aqui para quem procurar um ID antigo.
 | ID | Era | Por que saiu |
 |---|---|---|
 | RN-06 | Registro de turnos | Virou cadastro de turnos (RN-01). |
-| RN-21 | A distribuição do Adm é uma etapa do painel de pré-escala | Era a tela do protótipo; no sistema novo a distribuição do Adm é da fase 8 (RN-20). |
+| RN-21 | A distribuição do Adm é uma etapa do painel de pré-escala | Era a tela do protótipo; no sistema novo o Saldo do Adm é lançado à mão (RN-20). |
 | RN-31 | A escala exibida fica sincronizada com a tabela de alocações | Problema da planilha: no sistema novo há uma fonte só, o banco. |
 | RN-95 | Se a cota conta para a meta de ativação é atributo da cota | O campo saiu em 20/11/2026: todo serviço conta para a meta. |
 | RN-139 | O adjunto de dia é o militar mais antigo do Pronto do dia: a pré-escala o põe na vaga, com aviso de quem é mais antigo | Saiu na 6.312 (27/12/2026): a vaga do adjunto é uma vaga comum, que o escalante preenche pelas Funções padrão (RN-144). |

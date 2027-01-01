@@ -8,25 +8,30 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { Textarea } from '@/componentes/ui/textarea';
+import { hoje } from '@/lib/meses';
 
 /** O que a remessa (6.273) usa da escala do mês. */
 export type EscalaParaARemessa = Pick<EscalaDoMes, 'escalaId' | 'unidadeId' | 'mes' | 'estado' | 'remessa'>;
 
 const MIN_JUSTIFICATIVA = 10;
-const dois = (n: number) => String(n).padStart(2, '0');
-const diaEMes = (d: Date) => `${dois(d.getDate())}/${dois(d.getMonth() + 1)}`;
+/** O dia e a hora de Recife (o prazo e a liberação são de lá), qualquer que seja o fuso do navegador: Fernando de Noronha (UTC-2) também é Pernambuco. */
+const DE_RECIFE = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Recife', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const quandoLibera = (d: Date) => {
+  const p = Object.fromEntries(DE_RECIFE.formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.day}/${p.month} às ${p.hour}:${p.minute}`;
+};
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const noPrazo = (e: EscalaParaARemessa) => e.estado.estado === 'publicada' || e.estado.estado === 'retificada';
 
 /** A linha embaixo do botão: por que ainda não liga, ou o prazo (só aviso; passado o prazo, o tom muda e o botão continua ligado). */
 function frasesDoPrazo(r: NonNullable<EscalaDoMes['remessa']>, agora: Date): { texto: string; atencao: boolean } {
   const libera = new Date(r.liberaEm);
-  if (agora < libera) return { texto: `O mês ainda não terminou: remessa a partir de ${diaEMes(libera)} às ${dois(libera.getHours())}:${dois(libera.getMinutes())}.`, atencao: false };
-  const hoje = `${agora.getFullYear()}-${dois(agora.getMonth() + 1)}-${dois(agora.getDate())}`;
+  if (agora < libera) return { texto: `O mês ainda não terminou: remessa a partir de ${quandoLibera(libera)}.`, atencao: false };
+  const hojeEmRecife = hoje(agora);
   const dia = `${r.prazo.slice(8, 10)}/${r.prazo.slice(5, 7)}`;
-  if (hoje > r.prazo) return { texto: `Prazo da remessa passou em ${dia}`, atencao: true };
-  if (hoje === r.prazo) return { texto: 'Remessar até hoje', atencao: false };
-  const faltam = Math.round((Date.parse(`${r.prazo}T00:00:00Z`) - Date.parse(`${hoje}T00:00:00Z`)) / 86_400_000);
+  if (hojeEmRecife > r.prazo) return { texto: `Prazo da remessa passou em ${dia}`, atencao: true };
+  if (hojeEmRecife === r.prazo) return { texto: 'Remessar até hoje', atencao: false };
+  const faltam = Math.round((Date.parse(`${r.prazo}T00:00:00Z`) - Date.parse(`${hojeEmRecife}T00:00:00Z`)) / 86_400_000);
   return { texto: `Remessar até ${dia} (faltam ${faltam} ${faltam === 1 ? 'dia' : 'dias'})`, atencao: false };
 }
 
