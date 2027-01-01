@@ -1,6 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { hoje } from '@/lib/meses';
 import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
 
 // Entrega 6.17 (parte 2), Task 6, item 1: fechar um diálogo de criação com algo digitado pergunta "Descartar o que foi digitado?".
@@ -82,7 +83,7 @@ describe('Nova escala (campo sem estado, não controlado)', () => {
 });
 
 describe('Novo feriado (campos controlados)', () => {
-  const ano = new Date().getFullYear();
+  const ano = Number(hoje().slice(0, 4)); // o ano da tela (Recife), e não o do computador do CI (9.4.3)
   async function abrirNovo() {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, 'GET /api/unidades/u-1sb/feriados': { status: 200, corpo: [] } });
     abrir('/feriados');
