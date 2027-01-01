@@ -3,6 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { formulario, planilha } from './planilha-teste.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+// 9.4.3: hoje fixo no mês em que o arquivo foi escrito (o cenário tem meses escritos à mão, e a API recusa mexer em mês passado): nada aqui depende do dia em que a suíte roda
+fixarHoje('2026-12-15');
 
 // 6.218: a importação da planilha de cotas aceita o serviço fixo da cadeia (o JES de cima), como a tela Cotas; desde a 6.307.2 cada serviço é um (o nome da planilha acha o mais próximo, e a cota é a do id). Dados fictícios; a "9ª SB" e a "8ª SB" estão no lugar da 2ª SB do piloto.
 let api: ApiDeTeste;
