@@ -42,6 +42,37 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// 9.4.4: o dia e a hora da remessa são os de Recife (o prazo vem de Recife), qualquer que seja o fuso do navegador: Fernando de Noronha (UTC-2), que é Pernambuco, já está no dia seguinte uma hora antes
+async function noFusoDoNavegador(fuso: string, corpo: () => Promise<void>) {
+  const antes = process.env.TZ;
+  process.env.TZ = fuso;
+  try {
+    await corpo();
+  } finally {
+    if (antes === undefined) delete process.env.TZ;
+    else process.env.TZ = antes;
+  }
+}
+describe('a linha do prazo no fuso de Recife, com o navegador em outro (9.4.4)', () => {
+  it('às 23h30 de 05/12 em Recife (já é dia 6 em Fernando de Noronha) o prazo de 05/12 ainda é "Remessar até hoje"', async () => {
+    await noFusoDoNavegador('America/Noronha', async () => {
+      agora('2026-12-06T02:30:00.000Z');
+      api(ESCALA());
+      abrir('/escala-do-mes');
+      expect(await screen.findByText('Remessar até hoje')).toBeInTheDocument();
+      expect(screen.queryByText(/^Prazo da remessa passou/)).toBeNull();
+    });
+  });
+
+  it('a hora em que a remessa liga é a de Recife (08:00), e não a do navegador em Noronha (09:00)', async () => {
+    await noFusoDoNavegador('America/Noronha', async () => {
+      api(ESCALA({}, remessa({ liberaEm: '2026-12-03T11:00:00.000Z' })));
+      abrir('/escala-do-mes');
+      expect((await barra()).getByText('O mês ainda não terminou: remessa a partir de 03/12 às 08:00.')).toBeInTheDocument();
+    });
+  });
+});
+
 describe('o botão Remessar e a linha do prazo (6.273)', () => {
   it('antes do fim do mês o botão fica desligado, com a frase de quando liga', async () => {
     api(ESCALA({}, remessa({ liberaEm: '2026-12-03T11:00:00.000Z' })));
