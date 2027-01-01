@@ -2,9 +2,11 @@ import type { Feriado } from 'contratos';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { hoje } from '@/lib/meses';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava, responderConfirmacao } from './apoio';
 
-const ano = new Date().getFullYear();
+// o ano de hoje é o da tela (Recife): o do computador do CI (UTC) já é o seguinte entre 21h e 24h de 31/12 (9.4.3)
+const ano = Number(hoje().slice(0, 4));
 const feriado = (f: Partial<Feriado>): Feriado => ({ id: 'f1', data: `${ano}-04-21`, descricao: 'Tiradentes', fixo: true, unidadeSigla: '1ª SB', herdado: false, ...f });
 const FERIADOS: Feriado[] = [
   feriado({ id: 'f0', data: `${ano}-02-17`, descricao: 'Carnaval', fixo: false }),

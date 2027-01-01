@@ -90,7 +90,7 @@ export type Cota = Omit<NovaCota, 'acumula'> & {
   usadaPeloSeguinte: number;
   /** o que faltou escalar no mês anterior e entra neste (`mes` é o mês anterior, `aaaa-mm`); `null` sem sobra (RN-143) */
   sobra: { quantidade: number; mes: string } | null;
-  /** a cota disponível no mês: a quantidade recebida mais a sobra; é por ela que a trava da cota acabada (RN-126) conta */
+  /** a cota disponível no mês: a quantidade recebida mais a sobra; é por ela que a trava da cota acabada (RN-180) conta */
   disponivel: number;
   /** os dias com meta, em ordem de data; vazio quando só o total do mês vale */
   dias: DiaDaCota[];
