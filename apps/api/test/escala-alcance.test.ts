@@ -4,6 +4,10 @@ import type { Consulta } from '../src/banco/banco.ts';
 import { avaliarCandidatos, avaliarFaixa, MSG_EXTERNO_SO_EM_OPERACOES } from '../src/escala/elegibilidade.ts';
 import { equipePadrao, inserir } from './banco-teste.ts';
 import { divisoesDoGb, montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+// 9.4.3: hoje fixo no mês em que o arquivo foi escrito (o cenário tem meses escritos à mão, e a API recusa mexer em mês passado): nada aqui depende do dia em que a suíte roda
+fixarHoje('2026-12-15');
 
 // 6.95, Tarefa 3: o efetivo do alcance da competência Escalas pode ser escalado. Cenário fictício (D7), dezembro de 2026: a Divisão (DivOp) com a 1ª SB e a DA embaixo; a competência Escalas é da 1ª SB
 // (6.104: o poder sobe, não desce) e alcança a DA. A escala da 1ª SB tem Pronto e Saldo (08:00 às 20:00) e um JES (20:00 às 08:00). Matrículas 100xxx-x.

@@ -1,4 +1,5 @@
 import type { CardDaGuarnicao, Cota, DiaDaEscala, EfetivoDoDia, EscalaDoMes, FaixaDoDia, GradeDoMes, LinhaEscala, MilitarDoVoluntariado, OcupanteDaVaga, PainelDoDia, TrechoNoEfetivo, UnidadeDeTrabalho, VoluntariadoDoMes, VoluntariadoDoMilitar } from 'contratos';
+import { somarMeses } from 'contratos';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -87,11 +88,7 @@ const EFETIVO: EfetivoDoDia = {
   desativadas: [{ modeloId: 'g9', nome: 'Antiga', viatura: null }], cotas: [], semEscala: [], semFuncao: [],
 };
 const MILITARES: MilitarDoVoluntariado[] = [{ militarId: 'm1', posto: 'SD', nomeGuerra: 'CABRAL', matricula: '100021-1', equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: true, dias: 1, peloMilitar: false, correcoes: 0, secao: { unidadeId: 'u-1sb', sigla: '1ª SB' } }];
-const MES_DO_VOLUNTARIADO = (() => {
-  const d = new Date();
-  const proximo = new Date(d.getFullYear(), d.getMonth() + 1, 1);
-  return `${proximo.getFullYear()}-${String(proximo.getMonth() + 1).padStart(2, '0')}`;
-})();
+const MES_DO_VOLUNTARIADO = somarMeses(mesAtual(), 1); // o mês de hoje é o da tela (Recife), e não o do computador do CI (9.4.3)
 const BLOCOS = [{ inicio: '00:00', fim: '12:00' }, { inicio: '12:00', fim: '24:00' }];
 const LISTA: VoluntariadoDoMes = { mes: MES_DO_VOLUNTARIADO, secoes: [{ unidadeId: 'u-1sb', sigla: '1ª SB' }], militares: MILITARES };
 const DO_MILITAR: VoluntariadoDoMilitar = {

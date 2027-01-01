@@ -2,15 +2,11 @@ import { mesPorExtenso, somarMeses, type Borda, type LinhaEscala, type LinhaGuar
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { hoje } from '@/lib/meses';
+import { hoje, mesAtual } from '@/lib/meses';
 import { cleanup } from '@testing-library/react';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simularApi, ehGravacao } from './apoio';
 
 const PARAMS = '/api/unidades/u-1sb/parametros';
-const mesAtual = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-};
 
 const parametro = (p: Partial<Parametro>): Parametro => ({
   chave: 'CARGA_MENSAL_HORAS', rotulo: 'Carga mensal (horas)', descricao: '', tipo: 'inteiro', valor: 160, vigencia: '',

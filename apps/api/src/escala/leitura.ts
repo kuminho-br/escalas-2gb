@@ -258,7 +258,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
     }
     cotasDaEscala = [...porCota.values()];
   }
-  // 6.258 (item 204): os dias sem meta, quando as metas fecham a cota toda do mês (RN-126); o dia que já tem alguém escalado nesta escala nunca some
+  // 6.258 (item 204): os dias sem meta, quando as metas fecham a cota toda do mês (RN-180); o dia que já tem alguém escalado nesta escala nunca some
   const diasForaDaCota = datasForaDaCota(
     servicos, await cotasParaEsconder(c, unidadeId, mes, cotasDaEscala, servicos), diasDoMes(mes), new Set(alocacoes.map((a) => a.data)),
   );
