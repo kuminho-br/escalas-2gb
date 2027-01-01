@@ -1,6 +1,7 @@
 import type { PreviaDaEstrutura } from 'contratos';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hojeRecife } from '../src/datas.ts';
 import { lerPlanilha } from '../src/importacao/planilha.ts';
 import { inserir } from './banco-teste.ts';
 import { divisoesDoGb, montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
@@ -12,7 +13,7 @@ let divOp: string;
 let spz: string;
 const COLUNAS = ['SIGLA', 'NOME', 'TIPO', 'CAMINHO MÍNIMO', 'DESDE', 'ATÉ', 'CEP', 'LOGRADOURO', 'NÚMERO', 'COMPLEMENTO', 'BAIRRO', 'CIDADE', 'UF'];
 type Celulas = string[];
-const MES = new Date().toISOString().slice(0, 7);
+const MES = hojeRecife().slice(0, 7); // o mês de hoje em Recife (o da API), e não o do UTC do computador, que já é o seguinte na última noite do mês (9.4.4)
 
 /** Uma linha da planilha: as quatro primeiras colunas e, se precisar, as outras pelo nome. */
 const linha = (sigla: string, nome: string, tipo: string, caminho: string, extra: Partial<Record<(typeof COLUNAS)[number], string>> = {}): Celulas =>

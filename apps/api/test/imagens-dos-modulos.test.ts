@@ -3,6 +3,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { criarApp } from '../src/app.ts';
 import type { Banco } from '../src/banco/banco.ts';
 import { entrarComo, montarApi, URL_BASE, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+// 9.4.4: o "hoje" do sistema fica em dezembro de 2026, antes do relógio deste arquivo (o `relogio` abaixo, de 2027), como era quando foi escrito: com o dia de verdade depois dele, as contas criadas "hoje" passavam a valer depois do relógio do teste (403 sem nível de acesso)
+fixarHoje('2026-12-15', { andando: true });
 
 // 6.183, Tarefa 1: as imagens dos módulos. Cenário fictício (D7): o 2º GB (gestorGb) e a 1ª SB embaixo dele (gestorSb); o escalante da 1ª SB e o militar comum. O relógio é injetado.
 let api: ApiDeTeste;

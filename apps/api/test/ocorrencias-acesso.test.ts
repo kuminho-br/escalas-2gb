@@ -2,6 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { podeEditar, podeVerOcorrencia, quemDespacha, type OcorrenciaNoAcesso } from '../src/ocorrencias/acesso.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 import { inserir } from './banco-teste.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+// 9.4.4: o "hoje" do sistema fica em dezembro de 2026, antes das datas de 2027 escritas à mão neste arquivo, como era quando foi escrito (o dia de verdade depois delas dava 403 sem nível de acesso)
+fixarHoje('2026-12-15');
 
 // 6.210.1: quem despacha, quem vê e quem edita (decisões 1, 3, 4 e 6 do usuário, 14/12). O estado das vítimas é dado de saúde: o "quem vê" é a porta de tudo. Dados fictícios.
 // O serviço 24h começa às 08h do dia 10/03/2027 e vai até as 08h do dia 11 (Recife é UTC−3).

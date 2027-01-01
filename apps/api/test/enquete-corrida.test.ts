@@ -3,6 +3,10 @@ import { criarApp } from '../src/app.ts';
 import type { Banco } from '../src/banco/banco.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { novaEnqueteDeTeste, pessoaDaEnquete, unidadesDaEnquete, type CenarioDaEnquete } from './apoio-enquete.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+// 9.4.4: o "hoje" do sistema fica em dezembro de 2026, antes do relógio deste arquivo (o `relogio` abaixo, de 2027), como era quando foi escrito: com o dia de verdade depois dele, as contas criadas "hoje" passavam a valer depois do relógio do teste (403 sem nível de acesso)
+fixarHoje('2026-12-15');
 
 // 6.123, revisão final: o voto confere a enquete e só depois grava. Se o administrador exclui ou edita a enquete nesse meio tempo, o voto não pode passar com as conferências velhas. O banco de teste tem uma
 // conexão só, então a corrida é feita de propósito: `entreAsConferenciasEAGravacao` roda uma vez, no começo da transação seguinte, que é a da gravação do voto (todas as conferências já passaram).

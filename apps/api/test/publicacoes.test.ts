@@ -3,6 +3,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { criarApp } from '../src/app.ts';
 import { inserir } from './banco-teste.ts';
 import { URL_BASE, entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+// 9.4.4: o "hoje" do sistema fica em dezembro de 2026, antes do relógio deste arquivo (o `relogio` abaixo, de 2027), como era quando foi escrito: com o dia de verdade depois dele, as contas criadas "hoje" passavam a valer depois do relógio do teste (403 sem nível de acesso)
+fixarHoje('2026-12-15');
 
 // 6.102.5, Tarefa 2: publicar, listar, abrir, alterar e retirar. Cenário fictício (D7): o 2º GB tem a 1ª SB (com a SUB embaixo) e a SEC-OUTRA ao lado. O relógio é injetado, em 2027.
 let api: ApiDeTeste;

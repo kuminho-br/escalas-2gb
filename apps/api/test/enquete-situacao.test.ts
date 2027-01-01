@@ -4,6 +4,10 @@ import { criarApp } from '../src/app.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { novaEnqueteDeTeste, pessoaDaEnquete, unidadesDaEnquete, type CenarioDaEnquete } from './apoio-enquete.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+// 9.4.4: o "hoje" do sistema fica em dezembro de 2026, antes do relógio deste arquivo (o `relogio` abaixo, de 2027), como era quando foi escrito: com o dia de verdade depois dele, as contas criadas "hoje" passavam a valer depois do relógio do teste (403 sem nível de acesso)
+fixarHoje('2026-12-15', { andando: true });
 
 // 6.123, Task 5: só quem pode ser escalado (situação do rastreio de hoje com `escalavel`) vota, é votado e acompanha; quem já votou continua contado. Cenário fictício (apoio-enquete).
 let api: ApiDeTeste;
