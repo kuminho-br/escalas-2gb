@@ -301,7 +301,7 @@ describe('desfazer a resolução que moveu quem estava no turno sem função (6.
     const pronto = await noTurnoSemFuncao(x, 'Pronto', dia(0));
     const jes = await alocar(x, escalaDois, 'JES', dia(0));
     const feito = await resolver(x, 'Pronto', dia(0), { alocacaoId: jes });
-    expect(feito.desfazer).toEqual({ alocacaoId: pronto, remocaoId: expect.any(String), movida: vaga() });
+    expect(feito.desfazer).toEqual({ alocacaoId: pronto, remocaoId: expect.any(String), movida: { ...vaga(), guarnicaoId: expect.any(String) } });
     expect((await desfazer(feito.desfazer)).status).toBe(200);
     expect(await linha(pronto)).toEqual(NO_TURNO);
     expect(await doMilitar(x, dia(0))).toEqual(['JES', 'Pronto']);
@@ -312,7 +312,7 @@ describe('desfazer a resolução que moveu quem estava no turno sem função (6.
     const x = await criar('MOVIDOSEM', { unidade: api.ids.secao });
     const pronto = await noTurnoSemFuncao(x, 'Pronto', dia(1));
     const feito = await resolver(x, 'Pronto', dia(1), { expediente: true });
-    expect(feito.desfazer).toEqual({ alocacaoId: pronto, remocaoId: null, movida: vaga() });
+    expect(feito.desfazer).toEqual({ alocacaoId: pronto, remocaoId: null, movida: { ...vaga(), guarnicaoId: expect.any(String) } });
     expect((await desfazer(feito.desfazer)).status).toBe(200);
     expect(await linha(pronto)).toEqual(NO_TURNO);
   });
@@ -322,7 +322,7 @@ describe('desfazer a resolução que moveu quem estava no turno sem função (6.
     const saldo = await noTurnoSemFuncao(adm, 'Saldo', dia(2));
     await lancarExpediente(adm, dia(2));
     const feito = await resolver(adm, 'Saldo', dia(2), { expediente: true });
-    expect(feito.desfazer).toEqual({ alocacaoId: saldo, remocaoId: expect.any(String), movida: vaga() });
+    expect(feito.desfazer).toEqual({ alocacaoId: saldo, remocaoId: expect.any(String), movida: { ...vaga(), guarnicaoId: expect.any(String) } });
     expect((await desfazer(feito.desfazer)).status).toBe(200);
     expect(await linha(saldo)).toEqual(NO_TURNO);
     expect(await doMilitar(adm, dia(2))).toEqual(['Expediente', 'Saldo']);
