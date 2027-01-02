@@ -315,6 +315,26 @@ describe('a migração 0138: o código de antes segue gravando (a migração é 
     await banco.query('delete from guarnicao_baixa where id = $1', [baixa]);
   });
 
+  it('o código de antes que tira a vaga (modelo e função nulos) tira também a guarnição: voltar ao turno e a remoção de uma linha sem vaga', async () => {
+    const novo = await militar('FIC138VOLTAR');
+    const alocacao = await inserir(banco, 'alocacao', { militar_id: novo, escala_id: escala, servico_id: servico, turno_id: turno, data: '2027-03-07', origem: 'manual', unidade_id: sb1, modelo_id: m.abt, funcao_id: f.f1 });
+    expect((await um<{ g: string | null }>('select guarnicao_id as g from alocacao where id = $1', [alocacao])).g).not.toBeNull();
+    await banco.query('update alocacao set modelo_id = null, funcao_id = null where id = $1', [alocacao]);
+    expect((await um<{ m: string | null; g: string | null }>('select modelo_id as m, guarnicao_id as g from alocacao where id = $1', [alocacao]))).toEqual({ m: null, g: null });
+    // a remoção que se refaz no mesmo dia (on conflict do update) para uma vaga sem modelo
+    await banco.query(
+      `insert into remocao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, modelo_id, funcao_id) values ($1, $2, $3, $4, $5, '2027-03-08', $6, $7)
+         on conflict (militar_id, data, servico_id, turno_id) do update set modelo_id = excluded.modelo_id, funcao_id = excluded.funcao_id`,
+      [novo, escala, sb1, servico, turno, m.abt, f.f1],
+    );
+    await banco.query(
+      `insert into remocao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, modelo_id, funcao_id) values ($1, $2, $3, $4, $5, '2027-03-08', null, null)
+         on conflict (militar_id, data, servico_id, turno_id) do update set modelo_id = excluded.modelo_id, funcao_id = excluded.funcao_id`,
+      [novo, escala, sb1, servico, turno],
+    );
+    expect((await um<{ m: string | null; g: string | null }>("select modelo_id as m, guarnicao_id as g from remocao where militar_id = $1 and data = '2027-03-08'", [novo]))).toEqual({ m: null, g: null });
+  });
+
   it('o modelo que muda numa linha que já tinha guarnição recebe a guarnição do modelo novo (e uma adaptação do mesmo modelo não muda a guarnição)', async () => {
     const daAbt = await guarnicao(m.abt, sb1);
     const daAbs = await guarnicao(m.abs, sb1);
@@ -396,8 +416,11 @@ describe('a migração 0138: a auditoria e o espelho', () => {
     await banco.query('delete from guarnicao where id = $1', [nova]);
   });
 
-  it('o preenchimento não inundou a auditoria: as linhas que ele preencheu não geraram linha de "update"', async () => {
-    const n = await um<{ n: string }>("select count(*) as n from auditoria where acao = 'update' and (tabela in ('meta_padrao_item', 'meta_dia_item', 'remocao', 'funcao_padrao', 'funcao_padrao_acumulo', 'ocorrencia_empenho', 'permuta_item', 'alocacao_acumulo', 'alocacao_acumulo_retirado') or (tabela = 'alocacao' and (depois ->> 'militar_id') = $1))", [p.m3]);
+  it('o preenchimento não inundou a auditoria: nenhuma linha de "update" que só pôs a guarnição onde não havia', async () => {
+    const n = await um<{ n: string }>(
+      `select count(*) as n from auditoria where acao = 'update' and (antes ->> 'guarnicao_id') is null and (depois ->> 'guarnicao_id') is not null
+         and tabela in ('meta_padrao_item', 'meta_dia_item', 'alocacao', 'alocacao_acumulo', 'alocacao_acumulo_retirado', 'remocao', 'funcao_padrao', 'funcao_padrao_acumulo', 'guarnicao_baixa', 'ocorrencia_empenho', 'permuta_item')`,
+    );
     expect(Number(n.n)).toBe(0);
   });
 

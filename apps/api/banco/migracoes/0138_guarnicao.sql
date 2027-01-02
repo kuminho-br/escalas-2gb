@@ -265,7 +265,7 @@ begin
 end $$;
 
 -- TRANSIÇÃO (sai na 9.1.5, com o `not null`): a gravação que não manda a guarnição (o código de antes) recebe a da unidade da linha: a ativa, se há uma só; uma com o nome do modelo, se não há nenhuma;
--- a recusa com a frase de escolher, se há mais de uma. Vale também quando o modelo muda e a guarnição que a linha tinha é de outro modelo. Recebe os nomes das duas colunas.
+-- a recusa com a frase de escolher, se há mais de uma. Vale também quando o modelo muda e a guarnição que a linha tinha é de outro modelo, e quando o modelo some (a guarnição sai junto). Recebe os nomes das duas colunas.
 create function preencher_guarnicao() returns trigger language plpgsql as $$
 declare
   r jsonb := to_jsonb(new);
@@ -273,6 +273,10 @@ declare
   atual uuid := (r ->> tg_argv[0])::uuid;
 begin
   if modelo is null then
+    -- o código de antes que tira a vaga (modelo nulo) não conhece a guarnição: ela sai junto, senão a checagem das duas colunas recusaria
+    if atual is not null and tg_op = 'UPDATE' and (to_jsonb(old) ->> tg_argv[1]) is not null and (to_jsonb(old) ->> tg_argv[0]) = atual::text then
+      new := jsonb_populate_record(new, jsonb_build_object(tg_argv[0], null));
+    end if;
     return new;
   end if;
   if atual is not null then
