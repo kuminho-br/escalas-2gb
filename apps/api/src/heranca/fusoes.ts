@@ -375,10 +375,20 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
       l.recusas.push({ item, tabela: 'modelo_guarnicao', motivo: primeiraLinha(adaptacoes) });
       return;
     }
+    // o par é a guarnição de mesmo nome na mesma unidade; e, na junção de modelos de nomes diferentes (6.304), a de nome automático correspondente ("<modelo>" com "<modelo>", "<modelo> 2" com "<modelo> 2"),
+    // senão a unidade ficaria com duas guarnições ativas do mesmo modelo e nenhuma tela para escolher entre elas
+    const nomesDosModelos = (await c.query<{ id: string; nome: string }>('select id::text as id, nome from modelo_guarnicao where id = any($1::uuid[])', [[f.de.id, f.para.id]])).rows;
+    const nomeDoFundido = nomesDosModelos.find((x) => x.id === f.de.id)!.nome;
+    const nomeDoQueFica = nomesDosModelos.find((x) => x.id === f.para.id)!.nome;
     const doFundido = (
       await c.query<{ id: string; par: string | null }>(
-        `select g.id::text as id, (select p.id::text from guarnicao p where p.modelo_id = $2 and p.unidade_id = g.unidade_id and p.nome = g.nome) as par from guarnicao g where g.modelo_id = $1 order by g.criada_em, g.id`,
-        [f.de.id, f.para.id],
+        `select g.id::text as id,
+                (select p.id::text from guarnicao p
+                  where p.modelo_id = $2 and p.unidade_id = g.unidade_id
+                    and (p.nome = g.nome or (left(g.nome, length($3)) = $3 and substr(g.nome, length($3) + 1) ~ '^( [0-9]+)?$' and p.nome = $4 || substr(g.nome, length($3) + 1)))
+                  order by (p.nome = g.nome) desc, p.id limit 1) as par
+           from guarnicao g where g.modelo_id = $1 order by g.criada_em, g.id`,
+        [f.de.id, f.para.id, nomeDoFundido, nomeDoQueFica],
       )
     ).rows;
     for (const g of doFundido) {

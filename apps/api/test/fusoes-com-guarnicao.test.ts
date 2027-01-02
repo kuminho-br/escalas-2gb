@@ -175,3 +175,28 @@ describe('a fusão de modelos com guarnições cadastradas', () => {
     });
   });
 });
+
+describe('a junção de modelos de nomes diferentes (6.304)', () => {
+  it('as guarnições de nome automático se juntam ("<modelo>" e "<modelo> 2"…); a que o usuário nomeou só muda de modelo, e a unidade não fica com duas ativas do mesmo modelo', async () => {
+    await simular(async (c) => {
+      // o "Líder" junta-se a "Líder de Guarnição": nomes diferentes, cada um com as guarnições automáticas na 1ª SB
+      const fundido = await inserir(c, 'modelo_guarnicao', { unidade_id: sb1, nome: 'Junta GF' });
+      const fica = await inserir(c, 'modelo_guarnicao', { unidade_id: gb, nome: 'Junta GF principal' });
+      const g = (modelo: string, nome: string) => inserir(c, 'guarnicao', { modelo_id: modelo, unidade_id: sb1, nome });
+      const [gF1, gF2, gFUsuario] = [await g(fundido, 'Junta GF'), await g(fundido, 'Junta GF 2'), await g(fundido, 'Junta GF - SEDE')];
+      const [gK1, gK2] = [await g(fica, 'Junta GF principal'), await g(fica, 'Junta GF principal 2')];
+      const aloc = (militar: string, data: string, modelo: string, guarnicao: string) =>
+        inserir(c, 'alocacao', { militar_id: militar, escala_id: escala, servico_id: servico, turno_id: turnoA, data, origem: 'manual', unidade_id: sb1, modelo_id: modelo, guarnicao_id: guarnicao, funcao_id: f1 });
+      const daSegunda = await aloc(ids.m1!, '2027-05-03', fundido, gF2);
+      const exec = await executarFusoes(c, { fusoes: [{ cadastro: 'modelo_guarnicao', de: { id: fundido, unidade: '1ª SB', nome: 'Junta GF' }, para: { id: fica, unidade: '2º GB', nome: 'Junta GF principal' }, motivo: 'juncao' }], posses: [], renomeios: [] });
+      expect(exec.recusas).toEqual([]);
+      const doQueFica = (await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where modelo_id = $1 and unidade_id = $2 order by nome', [fica, sb1])).rows;
+      expect(doQueFica.map((x) => x.nome)).toEqual(['Junta GF - SEDE', 'Junta GF principal', 'Junta GF principal 2']);
+      // as linhas da fundida foram para a guarnição de nome automático correspondente do que fica
+      expect((await c.query<{ g: string; m: string }>('select guarnicao_id as g, modelo_id as m from alocacao where id = $1', [daSegunda])).rows[0]).toEqual({ g: gK2, m: fica });
+      expect(doQueFica.map((x) => x.id)).toEqual(expect.arrayContaining([gK1, gK2, gFUsuario]));
+      expect((await c.query('select 1 from guarnicao where id = any($1::uuid[])', [[gF1, gF2]])).rows).toHaveLength(0);
+      expect(await desencontradas(c)).toBe(0);
+    });
+  });
+});

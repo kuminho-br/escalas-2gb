@@ -17,10 +17,10 @@ const id = async (q: string, p: unknown[] = []) => (await banco.query<{ id: stri
 const um = async <T extends Record<string, unknown>>(q: string, p: unknown[] = []) => (await banco.query<T>(q, p)).rows[0]!;
 const guarnicao = (modelo: string, unidade: string) => id('select id from guarnicao where modelo_id = $1 and unidade_id = $2 order by criada_em, id limit 1', [modelo, unidade]);
 
-const m = {} as Record<'abs' | 'abt' | 'absAdaptada' | 'soFuncaoPadrao' | 'soRemocao' | 'soPermuta' | 'soBaixa' | 'soEmpenho', string>; // os modelos
+const m = {} as Record<'abs' | 'abt' | 'absAdaptada' | 'soFuncaoPadrao' | 'soRemocao' | 'soPermuta' | 'soBaixa' | 'soEmpenho' | 'irmas' | 'irmaNaSb1' | 'irmaNaSb2', string>; // os modelos
 const f = {} as Record<'f1' | 'f2' | 'f3', string>; // as funções
 const p = {} as Record<'m1' | 'm2' | 'm3' | 'm4' | 'm5' | 'm6', string>; // os militares
-const a = {} as Record<'naAdaptada' | 'naAbt' | 'naAbsDaSb2' | 'outraNaAbsDaSb2' | 'semModelo', string>; // as alocações
+const a = {} as Record<'naAdaptada' | 'naAbt' | 'naAbsDaSb2' | 'outraNaAbsDaSb2' | 'semModelo' | 'irmaNaSb1' | 'outraIrmaNaSb1' | 'irmaNaSb2', string>; // as alocações
 let servico: string;
 let turno: string;
 let escala: string;
@@ -34,6 +34,11 @@ let baixaDaAbs: string;
 let baixaSo: string;
 let empenhoDaAbs: string;
 let empenhoSo: string;
+let baixaDaIrmaNaSb1: string;
+let baixaDaIrmaNaSb2: string;
+let empenhoDaIrmaNaSb1: string;
+let empenhoDaIrmaNaSb2: string;
+let permutaEntreSecoes: string;
 let remocao: string;
 let contagemAntes: Record<string, number>;
 
@@ -56,6 +61,10 @@ beforeAll(async () => {
   m.absAdaptada = await inserir(banco, 'modelo_guarnicao', { unidade_id: sb1, nome: 'ABS 138 adaptada', adapta_id: m.abs, adaptacao_desde: '2027-01-01' });
   for (const [k, nome] of [['soFuncaoPadrao', 'Só função padrão 138'], ['soRemocao', 'Só remoção 138'], ['soPermuta', 'Só permuta 138'], ['soBaixa', 'Só baixa 138'], ['soEmpenho', 'Só empenho 138']] as const)
     m[k] = await inserir(banco, 'modelo_guarnicao', { unidade_id: gb, nome });
+  // duas adaptações do mesmo modelo (uma em cada seção): a baixa e o empenho de cada uma são da guarnição da seção dela
+  m.irmas = await inserir(banco, 'modelo_guarnicao', { unidade_id: gb, nome: 'Irmãs 138' });
+  m.irmaNaSb1 = await inserir(banco, 'modelo_guarnicao', { unidade_id: sb1, nome: 'Irmãs 138 na 1ª SB', adapta_id: m.irmas, adaptacao_desde: '2027-01-01' });
+  m.irmaNaSb2 = await inserir(banco, 'modelo_guarnicao', { unidade_id: sb2, nome: 'Irmãs 138 na 2ª SB', adapta_id: m.irmas, adaptacao_desde: '2027-01-01' });
   for (const k of ['f1', 'f2', 'f3'] as const) f[k] = await inserir(banco, 'funcao', { unidade_id: gb, nome: `Função ${k} 138` });
   for (const k of ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'] as const) p[k] = await militar(`FIC138${k}`);
 
@@ -80,6 +89,10 @@ beforeAll(async () => {
   a.naAbsDaSb2 = await aloc(p.m3, '2027-02-04', sb2, { modelo_id: m.abs, funcao_id: f.f1 });
   a.outraNaAbsDaSb2 = await aloc(p.m5, '2027-02-04', sb2, { modelo_id: m.abs, funcao_id: f.f1 });
   a.semModelo = await aloc(p.m4, '2027-02-03', sb1, {});
+  // em 07/02 a adaptação da 1ª SB tem duas alocações (a da 2ª SB, uma só): a baixa e o empenho de cada adaptação ficam na seção dela
+  a.irmaNaSb1 = await aloc(p.m1, '2027-02-07', sb1, { modelo_id: m.irmaNaSb1, funcao_id: f.f1 });
+  a.outraIrmaNaSb1 = await aloc(p.m2, '2027-02-07', sb1, { modelo_id: m.irmaNaSb1, funcao_id: f.f1 });
+  a.irmaNaSb2 = await aloc(p.m3, '2027-02-07', sb2, { modelo_id: m.irmaNaSb2, funcao_id: f.f1 });
   await inserir(banco, 'alocacao_acumulo', { alocacao_id: a.naAbt, modelo_id: m.abs, funcao_id: f.f2 });
   await inserir(banco, 'alocacao_acumulo_retirado', { alocacao_id: a.naAbt, modelo_id: m.abs, funcao_id: f.f3 });
 
@@ -103,6 +116,11 @@ beforeAll(async () => {
   ocorrenciaDaSb1 = await ocorrencia('2027-02-04');
   ocorrenciaDaSb1Outra = await ocorrencia('2027-02-05');
   empenhoDaAbs = await inserir(banco, 'ocorrencia_empenho', { ocorrencia_id: ocorrenciaDaSb1, modelo_id: m.abs, empenhada_em: '2027-02-04T15:01:00Z', empenhada_por: usuario });
+  baixaDaIrmaNaSb1 = await inserir(banco, 'guarnicao_baixa', { modelo_id: m.irmaNaSb1, motivo: 'Irmã da 1ª SB 138', desde: '2027-02-07T15:00:00Z' });
+  baixaDaIrmaNaSb2 = await inserir(banco, 'guarnicao_baixa', { modelo_id: m.irmaNaSb2, motivo: 'Irmã da 2ª SB 138', desde: '2027-02-07T15:00:00Z' });
+  const ocorrenciaDasIrmas = await ocorrencia('2027-02-07');
+  empenhoDaIrmaNaSb1 = await inserir(banco, 'ocorrencia_empenho', { ocorrencia_id: ocorrenciaDasIrmas, modelo_id: m.irmaNaSb1, empenhada_em: '2027-02-07T15:01:00Z', empenhada_por: usuario });
+  empenhoDaIrmaNaSb2 = await inserir(banco, 'ocorrencia_empenho', { ocorrencia_id: ocorrenciaDasIrmas, modelo_id: m.irmaNaSb2, empenhada_em: '2027-02-07T15:02:00Z', empenhada_por: usuario });
   empenhoSo = await inserir(banco, 'ocorrencia_empenho', { ocorrencia_id: ocorrenciaDaSb1Outra, modelo_id: m.soEmpenho, empenhada_em: '2027-02-05T15:01:00Z', empenhada_por: usuario });
 
   // a permuta entre dois militares (o 2º item guarda um modelo que só aparece nela)
@@ -112,6 +130,16 @@ beforeAll(async () => {
       `insert into permuta_item (permuta_id, alocacao_id, militar_original_id, militar_novo_id, data, servico_id, turno_id, modelo_original_id, modelo_depois_id)
         values ($1, $2, $3, $4, '2027-02-03', $7, $8, $5, $6), ($1, null, $4, $3, '2027-02-03', $7, $8, $9, null)`,
       [permuta, a.naAdaptada, p.m1, p.m2, m.absAdaptada, m.abt, servico, turno, m.soPermuta],
+    );
+  });
+
+  // a permuta entre seções: a unidade dela é a de cima (o 2º GB), e as alocações são da 1ª SB e da 2ª SB
+  await banco.transacao(async (tx) => {
+    permutaEntreSecoes = (await tx.query<{ id: string }>("insert into permuta (mes, unidade_id, numero, ano, motivo, situacao, registrada_como) values ('2027-02-01', $1, 3, 2027, 'entre seções', 'autorizada', 'gestor') returning id", [gb])).rows[0]!.id;
+    await tx.query(
+      `insert into permuta_item (permuta_id, alocacao_id, militar_original_id, militar_novo_id, data, servico_id, turno_id, modelo_original_id, modelo_depois_id)
+        values ($1, $2, $3, $4, '2027-02-07', $7, $8, $5, $5), ($1, $6, $4, $3, '2027-02-07', $7, $8, $9, $9)`,
+      [permutaEntreSecoes, a.outraIrmaNaSb1, p.m2, p.m3, m.irmaNaSb1, a.irmaNaSb2, servico, turno, m.irmaNaSb2],
     );
   });
 
@@ -130,6 +158,8 @@ describe('a migração 0138: o preenchimento', () => {
       'ABS 138 @ 1ª SB = ABS 138',
       'ABS 138 @ 2ª SB 138 = ABS 138',
       'ABT 138 @ 1ª SB = ABT 138',
+      'Irmãs 138 @ 1ª SB = Irmãs 138',
+      'Irmãs 138 @ 2ª SB 138 = Irmãs 138',
       'Só baixa 138 @ 2º GB = Só baixa 138',
       'Só empenho 138 @ 2º GB = Só empenho 138',
       'Só função padrão 138 @ 1ª SB = Só função padrão 138',
@@ -180,6 +210,26 @@ describe('a migração 0138: o preenchimento', () => {
     expect((await um<{ g: string }>('select guarnicao_id as g from ocorrencia_empenho where id = $1', [empenhoDaAbs])).g).toBe(daSb2);
     expect((await um<{ g: string }>('select guarnicao_id as g from guarnicao_baixa where id = $1', [baixaSo])).g).toBe(await guarnicao(m.soBaixa, gb));
     expect((await um<{ g: string }>('select guarnicao_id as g from ocorrencia_empenho where id = $1', [empenhoSo])).g).toBe(await guarnicao(m.soEmpenho, gb));
+  });
+
+  it('a baixa e o empenho de duas adaptações do mesmo modelo ficam cada um na guarnição da seção da adaptação (e não na da que tinha mais alocações do modelo de origem)', async () => {
+    const daSb1 = await guarnicao(m.irmas, sb1);
+    const daSb2 = await guarnicao(m.irmas, sb2);
+    expect(daSb1).not.toBe(daSb2);
+    const g = async (tabela: string, idDaLinha: string) => (await um<{ g: string }>(`select guarnicao_id as g from ${tabela} where id = $1`, [idDaLinha])).g;
+    expect(await g('guarnicao_baixa', baixaDaIrmaNaSb1)).toBe(daSb1);
+    expect(await g('guarnicao_baixa', baixaDaIrmaNaSb2)).toBe(daSb2);
+    expect(await g('ocorrencia_empenho', empenhoDaIrmaNaSb1)).toBe(daSb1);
+    expect(await g('ocorrencia_empenho', empenhoDaIrmaNaSb2)).toBe(daSb2);
+  });
+
+  it('a permuta entre seções: cada lado fica na guarnição da unidade da alocação dele, e não na da unidade da permuta', async () => {
+    const itens = (await banco.query<{ o: string; d: string; mo: string }>('select guarnicao_original_id as o, guarnicao_depois_id as d, modelo_original_id as mo from permuta_item where permuta_id = $1', [permutaEntreSecoes])).rows;
+    const naSb1 = itens.find((x) => x.mo === m.irmaNaSb1)!;
+    const naSb2 = itens.find((x) => x.mo === m.irmaNaSb2)!;
+    expect([naSb1.o, naSb1.d]).toEqual([await guarnicao(m.irmas, sb1), await guarnicao(m.irmas, sb1)]);
+    expect([naSb2.o, naSb2.d]).toEqual([await guarnicao(m.irmas, sb2), await guarnicao(m.irmas, sb2)]);
+    expect((await banco.query('select 1 from guarnicao where unidade_id = $1 and modelo_id = $2', [gb, m.irmas])).rows).toHaveLength(0);
   });
 
   it('os dois lados da permuta ganham a guarnição (a unidade da permuta); o lado sem modelo fica sem', async () => {
@@ -313,6 +363,23 @@ describe('a migração 0138: o código de antes segue gravando (a migração é 
     expect((await um<{ g: string }>('select guarnicao_id as g from ocorrencia_empenho where id = $1', [empenho])).g).toBe(daSb2);
     await banco.query('delete from ocorrencia_empenho where id = $1', [empenho]);
     await banco.query('delete from guarnicao_baixa where id = $1', [baixa]);
+  });
+
+  it('a permuta entre seções gravada sem a guarnição: cada lado recebe a da unidade da alocação dele, e a permuta não cria guarnição na unidade de cima', async () => {
+    const antes = Number((await um<{ n: string }>('select count(*) as n from guarnicao where unidade_id = $1', [gb])).n);
+    const [daAbtNaSb1, daAbsNaSb2] = [await guarnicao(m.abt, sb1), await guarnicao(m.abs, sb2)];
+    await banco.transacao(async (tx) => {
+      const permuta = (await tx.query<{ id: string }>("insert into permuta (mes, unidade_id, numero, ano, motivo, situacao, registrada_como) values ('2027-02-01', $1, 4, 2027, 'entre seções', 'autorizada', 'gestor') returning id", [gb])).rows[0]!.id;
+      await tx.query(
+        `insert into permuta_item (permuta_id, alocacao_id, militar_original_id, militar_novo_id, data, servico_id, turno_id, modelo_original_id, modelo_depois_id)
+          values ($1, $2, $3, $4, '2027-02-03', $7, $8, $5, $5), ($1, $6, $4, $3, '2027-02-04', $7, $8, $9, $9)`,
+        [permuta, a.naAbt, p.m2, p.m3, m.abt, a.naAbsDaSb2, servico, turno, m.abs],
+      );
+      const itens = (await tx.query<{ o: string; mo: string }>('select guarnicao_original_id as o, modelo_original_id as mo from permuta_item where permuta_id = $1', [permuta])).rows;
+      expect(itens.find((x) => x.mo === m.abt)!.o).toBe(daAbtNaSb1);
+      expect(itens.find((x) => x.mo === m.abs)!.o).toBe(daAbsNaSb2);
+    });
+    expect(Number((await um<{ n: string }>('select count(*) as n from guarnicao where unidade_id = $1', [gb])).n)).toBe(antes);
   });
 
   it('o código de antes que tira a vaga (modelo e função nulos) tira também a guarnição: voltar ao turno e a remoção de uma linha sem vaga', async () => {

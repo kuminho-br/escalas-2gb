@@ -15,13 +15,17 @@
 --   6. `registrar_auditoria()` acha a unidade pela guarnição; o modelo renomeado leva as guarnições de nome automático.
 --
 -- A guarnição pertence ao modelo de ORIGEM (G6): a adaptação é outro modelo (`adapta_id`), a meta guarda o modelo de origem e a alocação o adaptado; as duas caem na mesma guarnição.
--- A unidade de cada linha (G7): a meta, pela versão ou pelo dia; a alocação, a remoção, a função padrão e a permuta, pela unidade delas (o acúmulo e o retirado, pela alocação); o empenho e a baixa, pela unidade
--- que mais tinha o modelo alocado no dia (e, sem alocação, a unidade dona do modelo).
+-- A unidade de cada linha (G7): a meta, pela versão ou pelo dia; a alocação, a remoção e a função padrão, pela unidade delas (o acúmulo e o retirado, pela alocação); o item da permuta, pela unidade da alocação dele (a
+-- permuta entre seções tem a unidade de cima) e, sem alocação, pela da permuta; o empenho e a baixa, pela unidade que mais tinha ESTE modelo alocado no dia (e, sem alocação, a unidade dona dele).
 --
 -- RESSALVA (o que pode impedir a migração no banco real, e por isso se ensaia numa cópia antes): se uma mesma meta, ou um mesmo acúmulo, tinha ao mesmo tempo o modelo e uma adaptação dele, as duas linhas caem na
 -- mesma guarnição e a restrição única nova recusa. Conferência antes de aplicar (tem de dar zero):
 --   select count(*) from (select i.versao_id from meta_padrao_item i join modelo_guarnicao m on m.id = i.modelo_id group by i.versao_id, coalesce(m.adapta_id, m.id) having count(*) > 1) x;
 --   select count(*) from (select i.meta_dia_id from meta_dia_item i join modelo_guarnicao m on m.id = i.modelo_id group by i.meta_dia_id, coalesce(m.adapta_id, m.id) having count(*) > 1) x;
+-- Na mesma linha de raciocínio, a restrição única nova também recusa (e a migração aborta) se uma mesma alocação acumulava a mesma função no modelo e numa adaptação dele, ou se o mesmo empenho da mesma ocorrência tinha o
+-- modelo e uma adaptação dele (as baixas abertas não colidem: cada modelo tinha uma só):
+--   select count(*) from (select x.alocacao_id from alocacao_acumulo x join modelo_guarnicao m on m.id = x.modelo_id group by x.alocacao_id, coalesce(m.adapta_id, m.id), x.funcao_id having count(*) > 1) y;
+--   select count(*) from (select e.ocorrencia_id from ocorrencia_empenho e join modelo_guarnicao m on m.id = e.modelo_id group by e.ocorrencia_id, coalesce(m.adapta_id, m.id) having count(*) > 1) y;
 
 -- 1. as funções de apoio (a cadeia de adaptações do modelo e a unidade do modelo no dia)
 
@@ -50,13 +54,14 @@ create function modelos_da_origem(p_modelo uuid) returns setof uuid language sql
   select id from d
 $$;
 
--- G7: a unidade do empenho e da baixa é a que mais tinha o modelo alocado no dia (no empate, a de menor id); sem alocação, a unidade dona do modelo
+-- G7: a unidade do empenho e da baixa é a que mais tinha ESTE modelo alocado no dia (no empate, a de menor id); sem alocação, a unidade dona dele. O modelo é o da linha, e não o de origem: duas adaptações do mesmo
+-- modelo (uma em cada seção) são modelos diferentes para a baixa e o empenho, e cada uma fica na guarnição da seção dela.
 create function unidade_do_modelo_no_dia(p_modelo uuid, p_dia date) returns uuid language sql stable as $$
   select coalesce(
     (select a.unidade_id from alocacao a
-      where a.modelo_id in (select modelos_da_origem(p_modelo)) and a.data = p_dia
+      where a.modelo_id = p_modelo and a.data = p_dia
       group by a.unidade_id order by count(*) desc, a.unidade_id limit 1),
-    (select m.unidade_id from modelo_guarnicao m where m.id = modelo_de_origem(p_modelo)))
+    (select m.unidade_id from modelo_guarnicao m where m.id = p_modelo))
 $$;
 
 -- 2. a tabela nova
@@ -127,7 +132,8 @@ begin
   elsif p_tabela in ('alocacao_acumulo', 'alocacao_acumulo_retirado') then
     select a.unidade_id into unidade from alocacao a where a.id = (p_linha ->> 'alocacao_id')::uuid;
   elsif p_tabela = 'permuta_item' then
-    select p.unidade_id into unidade from permuta p where p.id = (p_linha ->> 'permuta_id')::uuid;
+    -- a permuta entre seções tem a unidade de cima: cada lado é da unidade da alocação dele (sem alocação, a da permuta)
+    select coalesce((select a.unidade_id from alocacao a where a.id = (p_linha ->> 'alocacao_id')::uuid), (select p.unidade_id from permuta p where p.id = (p_linha ->> 'permuta_id')::uuid)) into unidade;
   elsif p_tabela = 'guarnicao_baixa' then
     unidade := unidade_do_modelo_no_dia(p_modelo, ((p_linha ->> 'desde')::timestamptz at time zone 'America/Recife')::date);
   elsif p_tabela = 'ocorrencia_empenho' then
@@ -172,8 +178,8 @@ update funcao_padrao_acumulo f set guarnicao_id = guarnicao_da_unidade(f.modelo_
 update guarnicao_baixa b set guarnicao_id = guarnicao_da_unidade(b.modelo_id, unidade_do_modelo_no_dia(b.modelo_id, (b.desde at time zone 'America/Recife')::date));
 update ocorrencia_empenho e set guarnicao_id = guarnicao_da_unidade(e.modelo_id, unidade_do_modelo_no_dia(e.modelo_id, (e.empenhada_em at time zone 'America/Recife')::date));
 update permuta_item i set
-    guarnicao_original_id = case when i.modelo_original_id is not null then guarnicao_da_unidade(i.modelo_original_id, (select p.unidade_id from permuta p where p.id = i.permuta_id)) end,
-    guarnicao_depois_id = case when i.modelo_depois_id is not null then guarnicao_da_unidade(i.modelo_depois_id, (select p.unidade_id from permuta p where p.id = i.permuta_id)) end
+    guarnicao_original_id = case when i.modelo_original_id is not null then guarnicao_da_unidade(i.modelo_original_id, coalesce((select a.unidade_id from alocacao a where a.id = i.alocacao_id), (select p.unidade_id from permuta p where p.id = i.permuta_id))) end,
+    guarnicao_depois_id = case when i.modelo_depois_id is not null then guarnicao_da_unidade(i.modelo_depois_id, coalesce((select a.unidade_id from alocacao a where a.id = i.alocacao_id), (select p.unidade_id from permuta p where p.id = i.permuta_id))) end
  where i.modelo_original_id is not null or i.modelo_depois_id is not null;
 
 alter table meta_padrao_item enable trigger auditoria_registro;
