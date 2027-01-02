@@ -262,7 +262,8 @@ describe('a migração 0137: o espelho do Laboratório recebe a mesma troca', ()
       const tabelas = (await b.query<{ t: string }>('select tablename as t from pg_tables where schemaname = $1 order by 1', [SCHEMA_ESPELHO])).rows.map((r) => r.t);
       expect(tabelas).toContain('modelo_guarnicao');
       expect(tabelas).toContain('guarnicao_baixa');
-      for (const t of TABELAS_DO_MODELO) expect(tabelas).not.toContain(t);
+      // a 0138 (9.1.2) recriou `guarnicao` com outro sentido (a guarnição, e não o modelo): as outras cinco seguem sem o nome antigo
+      for (const t of TABELAS_DO_MODELO.filter((x) => x !== 'guarnicao')) expect(tabelas).not.toContain(t);
       const funcoes = (await b.query<{ f: string }>('select p.proname as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = $1 and p.proname in ($2, $3)', [SCHEMA_ESPELHO, 'modelo_em_vigor', 'guarnicao_em_vigor'])).rows.map((r) => r.f);
       expect(funcoes).toEqual(['modelo_em_vigor']);
       expect(await estruturaDoSchema(b, SCHEMA_ESPELHO)).toEqual(await estruturaDoSchema(b, 'public'));

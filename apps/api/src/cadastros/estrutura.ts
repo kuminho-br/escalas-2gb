@@ -40,6 +40,7 @@ export const ROTULOS: Record<string, [string, string]> = {
   funcao: ['função', 'funções'],
   servico: ['serviço', 'serviços'],
   modelo_guarnicao: ['guarnição', 'guarnições'],
+  guarnicao: ['guarnição cadastrada na unidade', 'guarnições cadastradas na unidade'],
   escala: ['escala', 'escalas'],
   cota: ['cota', 'cotas'],
   equipe: ['equipe', 'equipes'],

@@ -31,7 +31,7 @@ export const TABELA: Record<string, string> = {
   ese_exportacao: 'exportações para o ESE', dia_vermelho: 'dias vermelhos', registro_de_alteracao: 'registros de alteração', escala_modelo_guarnicao: 'guarnições nas escalas',
   modelo_guarnicao_versao: 'versões da guarnição', meta_dia_item: 'metas dos dias', meta_padrao_item: 'meta padrão', ordem_escala_item: 'itens da ordem da escala',
   alocacao_acumulo: 'acúmulos de função', alocacao_acumulo_retirado: 'acúmulos retirados', cota_dia: 'dias das cotas', escala_previa: 'prévias da escala', funcao_padrao_acumulo: 'acúmulos das funções padrão',
-  guarnicao_baixa: 'baixas da guarnição', modelo_guarnicao_funcao_ese: 'funções da guarnição no ESE', modelo_guarnicao_ese: 'blocos do ESE da guarnição', modelo_guarnicao_ese_funcao: 'funções dos blocos do ESE', ocorrencia_empenho: 'empenhos em ocorrências', oficiais_memorial: 'memorial dos oficiais',
+  guarnicao: 'guarnições da unidade', guarnicao_baixa: 'baixas da guarnição', modelo_guarnicao_funcao_ese: 'funções da guarnição no ESE', modelo_guarnicao_ese: 'blocos do ESE da guarnição', modelo_guarnicao_ese_funcao: 'funções dos blocos do ESE', ocorrencia_empenho: 'empenhos em ocorrências', oficiais_memorial: 'memorial dos oficiais',
   servico_do_papel: 'o serviço de cada papel',
   oficiais_externo: 'oficiais de outras unidades',
   escala_desligada: 'escalas desligadas na unidade', equipe_desligada: 'equipes desligadas na unidade',
