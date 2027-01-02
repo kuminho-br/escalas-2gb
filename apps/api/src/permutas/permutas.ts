@@ -322,7 +322,7 @@ async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], 
       if (motivo) {
         // quem sai da vaga fica sem função, e o acúmulo é de quem tem a vaga: os dois não convivem
         if (acumulos.some((x) => x.alocacao_id === aloc.id)) throw new Recusa(`Não dá para ${verbo}: ${novo.nome} entraria sem função e o serviço tem acúmulo. Tire o acúmulo antes.`);
-        if (gravar) await tx.query('update alocacao set modelo_id = null, funcao_id = null where id = $1', [aloc.id]);
+        if (gravar) await tx.query('update alocacao set modelo_id = null, guarnicao_id = null, funcao_id = null where id = $1', [aloc.id]);
         vagas[k] = { g: null, f: null };
         avisos.push(`${novo.nome} entra no turno sem função: ${motivo}.`);
       }
@@ -421,8 +421,9 @@ export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' |
     for (const [k, i] of itens.entries()) {
       const prevista = depois[k]!;
       await tx.query(
-        `insert into permuta_item (permuta_id, alocacao_id, militar_original_id, data, servico_id, turno_id, modelo_original_id, funcao_original_id, militar_novo_id, modelo_depois_id, funcao_depois_id)
-         values ($1, $2, $3, $4::date, $5, $6, $7, $8, $9, $10, $11)`,
+        // 9.1.2: a guarnição do item é a da alocação (a vaga fica com ela; só o militar muda), e não a da unidade da permuta: entre seções elas diferem
+        `insert into permuta_item (permuta_id, alocacao_id, militar_original_id, data, servico_id, turno_id, modelo_original_id, guarnicao_original_id, funcao_original_id, militar_novo_id, modelo_depois_id, guarnicao_depois_id, funcao_depois_id)
+         values ($1, $2, $3, $4::date, $5, $6, $7, (select x.guarnicao_id from alocacao x where x.id = $2), $8, $9, $10, case when $10::uuid is null then null else (select x.guarnicao_id from alocacao x where x.id = $2) end, $11)`,
         [id, i.alocacaoId, i.militarOriginal, i.data, k === 0 ? par.a.servico_id : par.b.servico_id, i.turnoId, i.guarnicaoOriginal, i.funcaoOriginal, prevista.militarNovo, prevista.guarnicaoDepois, prevista.funcaoDepois],
       );
     }
@@ -481,7 +482,7 @@ export async function autorizar(tx: Consulta, permutaId: string, usuarioId: stri
   const itens = guardados.map((i): ItemParaAplicar => ({ alocacaoId: i.alocacao_id, militarOriginal: i.militar_original_id, data: i.data, turnoId: i.turno_id, guarnicaoOriginal: i.modelo_original_id, funcaoOriginal: i.funcao_original_id })) as [ItemParaAplicar, ItemParaAplicar];
   const { depois, avisos } = await aplicar(tx, itens, 'autorizar');
   for (const x of depois) {
-    await tx.query('update permuta_item set militar_novo_id = $2, modelo_depois_id = $3, funcao_depois_id = $4 where permuta_id = $1 and alocacao_id = $5', [permutaId, x.militarNovo, x.guarnicaoDepois, x.funcaoDepois, x.alocacaoId]);
+    await tx.query('update permuta_item set militar_novo_id = $2, modelo_depois_id = $3, guarnicao_depois_id = case when $3::uuid is null then null else (select a.guarnicao_id from alocacao a where a.id = $5) end, funcao_depois_id = $4 where permuta_id = $1 and alocacao_id = $5', [permutaId, x.militarNovo, x.guarnicaoDepois, x.funcaoDepois, x.alocacaoId]);
   }
   await tx.query(`update permuta set situacao = 'autorizada', decidida_por = $2, decidida_em = now(), aviso = ${avisoRecalculado(3, 4, 5)} where id = $1`, [permutaId, usuarioId, avisos.join('\n'), AVISO_ESCALA_FECHADA, REGEX_AVISO_DO_SERVICO_PASSADO]);
   return (await lerPermuta(tx, permutaId))!;
@@ -516,7 +517,7 @@ export async function cancelar(tx: Consulta, permutaId: string, usuarioId: strin
 }
 
 type ItemAutorizado = {
-  alocacao_id: string | null; militar_original_id: string; militar_novo_id: string; modelo_original_id: string | null; funcao_original_id: string | null; modelo_depois_id: string | null; funcao_depois_id: string | null;
+  alocacao_id: string | null; militar_original_id: string; militar_novo_id: string; modelo_original_id: string | null; guarnicao_original_id: string | null; funcao_original_id: string | null; modelo_depois_id: string | null; funcao_depois_id: string | null;
   data: string; turno_id: string;
 };
 
@@ -538,7 +539,7 @@ async function ocupantesDaVaga(tx: Consulta, a: Aloc, modeloId: string, funcaoId
  */
 async function voltar(tx: Consulta, permutaId: string): Promise<void> {
   const { rows: itens } = await tx.query<ItemAutorizado>(
-    "select alocacao_id, militar_original_id, militar_novo_id, modelo_original_id, funcao_original_id, modelo_depois_id, funcao_depois_id, to_char(data, 'YYYY-MM-DD') as data, turno_id from permuta_item where permuta_id = $1 order by data, id",
+    "select alocacao_id, militar_original_id, militar_novo_id, modelo_original_id, guarnicao_original_id, funcao_original_id, modelo_depois_id, funcao_depois_id, to_char(data, 'YYYY-MM-DD') as data, turno_id from permuta_item where permuta_id = $1 order by data, id",
     [permutaId],
   );
   if (itens.some((i) => i.alocacao_id === null)) throw new Recusa(MSG_NAO_DA_PARA_DESFAZER);
@@ -571,7 +572,7 @@ async function voltar(tx: Consulta, permutaId: string): Promise<void> {
   }
   for (const i of itens) {
     try {
-      await tx.query('update alocacao set militar_id = $2, modelo_id = $3, funcao_id = $4 where id = $1', [i.alocacao_id, i.militar_original_id, i.modelo_original_id, i.funcao_original_id]);
+      await tx.query('update alocacao set militar_id = $2, modelo_id = $3, guarnicao_id = $5, funcao_id = $4 where id = $1', [i.alocacao_id, i.militar_original_id, i.modelo_original_id, i.funcao_original_id, i.guarnicao_original_id]);
     } catch (e) {
       if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(`${nomeDe(i.militar_original_id)} não pode voltar ao serviço: já tem esse serviço neste turno.`);
       throw e;

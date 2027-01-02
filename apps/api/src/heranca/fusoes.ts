@@ -313,10 +313,12 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
   const chavesDoTurno = await chavesPara(c, 'turno');
 
   /** Reaponta `tabela.coluna` de `de` para `para`. O vínculo repetido é apagado; qualquer outro conflito vira recusa. */
-  async function reapontar(l: Local, cadastro: Cadastro, item: string, tabela: string, coluna: string, de: string, para: string, extra = ''): Promise<void> {
+  /** `tambem`: outras atribuições do mesmo `update` (a guarnição que muda leva o modelo dela junto, para o gatilho enxergar o par coerente). */
+  async function reapontar(l: Local, cadastro: Cadastro, item: string, tabela: string, coluna: string, de: string, para: string, extra = '', tambem = ''): Promise<void> {
     let feitos = 0;
+    const atribuicoes = `${aspas(coluna)} = $1${tambem ? `, ${tambem}` : ''}`;
     const erro = await tentar(c, async () => {
-      feitos = (await c.query(`update ${aspas(tabela)} set ${aspas(coluna)} = $1 where ${aspas(coluna)} = $2${extra} returning 1`, [para, de])).rows.length;
+      feitos = (await c.query(`update ${aspas(tabela)} set ${atribuicoes} where ${aspas(coluna)} = $2${extra} returning 1`, [para, de])).rows.length;
     });
     if (!erro) return somar(l.reap, cadastro, tabela, feitos);
     if (!(unico(erro) && VINCULOS.has(tabela))) {
@@ -328,7 +330,7 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
     for (const { pos } of rows) {
       let moveu = false;
       const e2 = await tentar(c, async () => {
-        await c.query(`update ${aspas(tabela)} set ${aspas(coluna)} = $1 where ctid = $2::tid`, [para, pos]);
+        await c.query(`update ${aspas(tabela)} set ${atribuicoes} where ctid = $2::tid`, [para, pos]);
         moveu = true;
       });
       if (!e2) somar(l.reap, cadastro, tabela, moveu ? 1 : 0);
@@ -347,6 +349,68 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
         await c.query(`delete from ${aspas(tabela)} where ctid = $1::tid`, [pos]);
         somar(l.apag, cadastro, tabela, 1);
       } else l.recusas.push({ item, tabela, motivo: primeiraLinha(e2) });
+    }
+  }
+
+  /** As tabelas e as colunas que apontam para a guarnição cadastrada (9.1.2), pelo catálogo; vazio no banco de antes da 0138 (a tabela `guarnicao` ainda não existe, ou é a do modelo de antes da 0137). */
+  const colunasDaGuarnicao = (await c.query<{ ok: boolean }>("select to_regclass('guarnicao') is not null and to_regclass('modelo_guarnicao') is not null as ok")).rows[0]!.ok ? await chavesPara(c, 'guarnicao') : [];
+  const soUuid = (id: string) => {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error(`id inesperado: ${id}`);
+    return id;
+  };
+
+  /**
+   * 9.1.2: as guarnições cadastradas do modelo fundido acompanham a fusão, antes da troca genérica do modelo nas outras tabelas (senão a linha ficaria com o modelo que sobra e a guarnição do que saiu, e o gatilho
+   * do modelo da guarnição recusaria). A de nome igual, na mesma unidade, de quem sobra, recebe as linhas (guarnição e modelo no mesmo update) e a fundida sai; com a baixa aberta nas duas, fica aberta a mais antiga,
+   * e a outra é encerrada agora (a auditoria registra). A que não tem par só muda de modelo.
+   */
+  async function fundirGuarnicoes(l: Local, item: string, f: Fusao): Promise<void> {
+    if (!colunasDaGuarnicao.length) return;
+    // quem era adaptação do fundido passa a ser do que sobra antes de as linhas mudarem de guarnição: a conferência do gatilho olha a cadeia das adaptações (a troca de baixo repete, sem efeito)
+    const adaptacoes = await tentar(c, async () => {
+      await c.query('update modelo_guarnicao set adapta_id = null where id = $1 and adapta_id = $2', [f.para.id, f.de.id]);
+      await c.query('update modelo_guarnicao set adapta_id = $1 where adapta_id = $2', [f.para.id, f.de.id]);
+    });
+    if (adaptacoes) {
+      l.recusas.push({ item, tabela: 'modelo_guarnicao', motivo: primeiraLinha(adaptacoes) });
+      return;
+    }
+    const doFundido = (
+      await c.query<{ id: string; par: string | null }>(
+        `select g.id::text as id, (select p.id::text from guarnicao p where p.modelo_id = $2 and p.unidade_id = g.unidade_id and p.nome = g.nome) as par from guarnicao g where g.modelo_id = $1 order by g.criada_em, g.id`,
+        [f.de.id, f.para.id],
+      )
+    ).rows;
+    for (const g of doFundido) {
+      if (!g.par) {
+        const erro = await tentar(c, async () => {
+          await c.query('update guarnicao set modelo_id = $1 where id = $2', [f.para.id, g.id]);
+        });
+        if (erro) l.recusas.push({ item, tabela: 'guarnicao', motivo: primeiraLinha(erro) });
+        else somar(l.reap, 'modelo_guarnicao', 'guarnicao', 1);
+        continue;
+      }
+      const abertas = (await c.query<{ id: string }>('select id::text as id from guarnicao_baixa where guarnicao_id = any($1::uuid[]) and voltou_em is null order by desde, id', [[g.id, g.par]])).rows;
+      if (abertas.length > 1) {
+        for (const nova of abertas.slice(1)) {
+          const erro = await tentar(c, async () => {
+            await c.query('update guarnicao_baixa set voltou_em = greatest(now(), desde) where id = $1', [nova.id]);
+          });
+          if (erro) l.recusas.push({ item, tabela: 'guarnicao_baixa', motivo: primeiraLinha(erro) });
+        }
+      }
+      for (const k of colunasDaGuarnicao) {
+        const colunaDoModelo = k.coluna.replace('guarnicao', 'modelo');
+        const mudaOModelo = `${aspas(colunaDoModelo)} = case when ${aspas(colunaDoModelo)} = '${soUuid(f.de.id)}'::uuid then '${soUuid(f.para.id)}'::uuid else ${aspas(colunaDoModelo)} end`;
+        await reapontar(l, 'modelo_guarnicao', item, k.tabela, k.coluna, g.id, g.par, '', mudaOModelo);
+      }
+      if (!l.recusas.length) {
+        const erro = await tentar(c, async () => {
+          await c.query('delete from guarnicao where id = $1', [g.id]);
+        });
+        if (erro) l.recusas.push({ item, tabela: 'guarnicao', motivo: `não saiu: ${primeiraLinha(erro)}` });
+        else somar(l.apag, 'modelo_guarnicao', 'guarnicao', 1);
+      }
     }
   }
 
@@ -489,6 +553,9 @@ export async function executarFusoes(c: Consulta, plano: Pick<Plano, 'fusoes' | 
       await apagarDoItem(l, cad, item, 'composicao', 'delete from composicao where modelo_versao_id in (select id from modelo_guarnicao_versao where modelo_id = $1)', [f.de.id]);
       await apagarDoItem(l, cad, item, 'modelo_guarnicao_versao', 'delete from modelo_guarnicao_versao where modelo_id = $1', [f.de.id]);
       pular.add('modelo_guarnicao_versao');
+      // 9.1.2: as guarnições cadastradas vão antes da troca do modelo nas outras tabelas
+      if (!l.recusas.length) await fundirGuarnicoes(l, item, f);
+      pular.add('guarnicao');
     }
 
     if (!l.recusas.length) {

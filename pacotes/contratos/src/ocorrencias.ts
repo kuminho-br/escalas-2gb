@@ -102,6 +102,8 @@ export const NovoEmpenho = z.object({
   /** O id gerado no aparelho, para a fila sem sinal empenhar e marcar horários numa ocorrência criada sem sinal. */
   id: Id.optional(),
   modeloId: Id,
+  /** 9.1.2: a guarnição empenhada (ABS - SEDE, do modelo ABS). Sem ela o banco põe a da unidade que tinha o modelo alocado no dia; a escolha pela guarnição vem na 9.1.5. */
+  guarnicaoId: Id.optional(),
   /** A guarnição voltando de outra ocorrência: o empenho que fica sem "chegou no zero", marcado "desviada para…". */
   desviarDe: Id.nullable().optional(),
   empenhadaEm: Instante.optional(),

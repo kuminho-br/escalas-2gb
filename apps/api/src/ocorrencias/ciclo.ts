@@ -341,6 +341,8 @@ export async function empenhar(c: Consulta, p: Pessoa, id: string, d: z.output<t
   const g = (await c.query<{ unidade_id: string; qualquer: boolean }>('select g.unidade_id, u.atua_em_qualquer_lugar as qualquer from modelo_guarnicao g join unidade u on u.id = g.unidade_id where g.id = $1', [d.modeloId])).rows[0];
   const gbDaGuarnicao = g ? await grupamentoDe(c, g.unidade_id) : null;
   if (!g || !(g.qualquer || (gbDaGuarnicao && gbDaGuarnicao === (await grupamentoDe(c, l.unidade_id))))) throw new Falha(MSG_GUARNICAO_NAO_ENCONTRADA);
+  // 9.1.2: a guarnição dada é do modelo empenhado (ou de uma adaptação dele)
+  if (d.guarnicaoId && !(await c.query('select 1 from guarnicao g where g.id = $1 and g.modelo_id = any (cadeia_do_modelo($2))', [d.guarnicaoId, d.modeloId])).rows.length) throw new Falha('Esta guarnição não é deste modelo.', 409);
   if ((await c.query('select 1 from guarnicao_baixa where modelo_id = $1 and voltou_em is null', [d.modeloId])).rows.length) throw new Falha('A guarnição está baixada: marque a volta antes.', 409);
   if ((await c.query('select 1 from ocorrencia_empenho where ocorrencia_id = $1 and modelo_id = $2', [id, d.modeloId])).rows.length) throw new Falha('Esta guarnição já está nesta ocorrência.', 409);
   const abertos = await empenhosQueOcupam(c, d.modeloId, p.agora);
@@ -348,7 +350,7 @@ export async function empenhar(c: Consulta, p: Pessoa, id: string, d: z.output<t
   if (d.desviarDe && !abertos.length) throw new Falha('Não há empenho aberto desta guarnição para desviar.', 409);
   const empenhadaEm = d.empenhadaEm ?? p.agora.toISOString();
   if (noFuturo(empenhadaEm, p.agora)) throw new Falha('O empenho não pode ser no futuro.');
-  const empenhoId = (await c.query<{ id: string }>('insert into ocorrencia_empenho (id, ocorrencia_id, modelo_id, empenhada_em, empenhada_por) values (coalesce($5::uuid, gen_random_uuid()), $1, $2, $3, $4) returning id', [id, d.modeloId, empenhadaEm, p.usuarioId, d.id ?? null])).rows[0]!.id;
+  const empenhoId = (await c.query<{ id: string }>('insert into ocorrencia_empenho (id, ocorrencia_id, modelo_id, guarnicao_id, empenhada_em, empenhada_por) values (coalesce($5::uuid, gen_random_uuid()), $1, $2, $6, $3, $4) returning id', [id, d.modeloId, empenhadaEm, p.usuarioId, d.id ?? null, d.guarnicaoId ?? null])).rows[0]!.id;
   // quem estava na guarnição naquela hora fica gravado (decisão 9)
   await c.query(
     `insert into ocorrencia_empenho_militar (empenho_id, militar_id, funcao_id) select distinct $4::uuid, s.militar_id, s.funcao_id from ${NA_ESCALA_AGORA} s where s.modelo_id = $3`,
