@@ -267,8 +267,9 @@ describe('remover com "Desfazer" (6.21, P1)', () => {
     expect((await api.pedir('escalante', 'POST', `/api/alocacoes/${id}/acumulos`, { modeloId: abt, funcaoId: motorista })).status).toBe(201);
     const removida = await remover(id);
     expect((await api.banco.query('select 1 from alocacao_acumulo')).rows.length).toBe(0);
-    // 9.1.1: a remoção guarda os acúmulos num jsonb, com o id do MODELO na chave `modeloId` (e não mais `guarnicaoId`: a 0138 criará a guarnição com este nome)
-    expect((await api.banco.query<{ acumulos: unknown[] }>('select acumulos from remocao where id = $1', [removida.remocaoId])).rows[0]!.acumulos).toEqual([{ modeloId: abt, funcaoId: motorista }]);
+    // 9.1.1: a remoção guarda os acúmulos num jsonb, com o id do MODELO na chave `modeloId`; 9.1.2: e o da GUARNIÇÃO em `guarnicaoId` (a devolvida volta para a mesma guarnição)
+    const daAbt = (await api.banco.query<{ id: string }>('select id from guarnicao where modelo_id = $1 and unidade_id = $2', [abt, api.ids.secao])).rows[0]!.id;
+    expect((await api.banco.query<{ acumulos: unknown[] }>('select acumulos from remocao where id = $1', [removida.remocaoId])).rows[0]!.acumulos).toEqual([{ modeloId: abt, guarnicaoId: daAbt, funcaoId: motorista }]);
     const r = await api.pedir('escalante', 'POST', `/api/remocoes/${removida.remocaoId}/desfazer`);
     expect(r.status).toBe(200);
     const devolvida: EscalaDoMes & { alocacaoId: string } = await r.json();

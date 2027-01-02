@@ -17,10 +17,10 @@ const id = async (q: string, p: unknown[] = []) => (await banco.query<{ id: stri
 const um = async <T extends Record<string, unknown>>(q: string, p: unknown[] = []) => (await banco.query<T>(q, p)).rows[0]!;
 const guarnicao = (modelo: string, unidade: string) => id('select id from guarnicao where modelo_id = $1 and unidade_id = $2 order by criada_em, id limit 1', [modelo, unidade]);
 
-const m: Record<string, string> = {}; // os modelos
-const f: Record<string, string> = {}; // as funções
-const p: Record<string, string> = {}; // os militares
-const a: Record<string, string> = {}; // as alocações
+const m = {} as Record<'abs' | 'abt' | 'absAdaptada' | 'soFuncaoPadrao' | 'soRemocao' | 'soPermuta' | 'soBaixa' | 'soEmpenho', string>; // os modelos
+const f = {} as Record<'f1' | 'f2' | 'f3', string>; // as funções
+const p = {} as Record<'m1' | 'm2' | 'm3' | 'm4' | 'm5' | 'm6', string>; // os militares
+const a = {} as Record<'naAdaptada' | 'naAbt' | 'naAbsDaSb2' | 'outraNaAbsDaSb2' | 'semModelo', string>; // as alocações
 let servico: string;
 let turno: string;
 let escala: string;
@@ -56,8 +56,8 @@ beforeAll(async () => {
   m.absAdaptada = await inserir(banco, 'modelo_guarnicao', { unidade_id: sb1, nome: 'ABS 138 adaptada', adapta_id: m.abs, adaptacao_desde: '2027-01-01' });
   for (const [k, nome] of [['soFuncaoPadrao', 'Só função padrão 138'], ['soRemocao', 'Só remoção 138'], ['soPermuta', 'Só permuta 138'], ['soBaixa', 'Só baixa 138'], ['soEmpenho', 'Só empenho 138']] as const)
     m[k] = await inserir(banco, 'modelo_guarnicao', { unidade_id: gb, nome });
-  for (const k of ['f1', 'f2', 'f3']) f[k] = await inserir(banco, 'funcao', { unidade_id: gb, nome: `Função ${k} 138` });
-  for (const k of ['m1', 'm2', 'm3', 'm4', 'm5', 'm6']) p[k] = await militar(`FIC138${k}`);
+  for (const k of ['f1', 'f2', 'f3'] as const) f[k] = await inserir(banco, 'funcao', { unidade_id: gb, nome: `Função ${k} 138` });
+  for (const k of ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'] as const) p[k] = await militar(`FIC138${k}`);
 
   servico = await inserir(banco, 'servico', { unidade_id: gb, nome: 'Pronto 138', tipo: 'ordinario', cor: '#2F8F5B' });
   turno = await inserir(banco, 'turno', { servico_id: servico, letra: 'A', inicio: '08:00', fim: '20:00' });

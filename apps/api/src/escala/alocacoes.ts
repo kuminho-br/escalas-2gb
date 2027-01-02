@@ -8,20 +8,17 @@ import type { Consulta } from '../banco/banco.ts';
 import { fraseDoDesfazer, type MotivoDaCota, recusaDaCotaComMotivo } from '../cadastros/cota-do-servico.ts';
 import { ehDoPapelSql } from '../cadastros/servico-do-papel.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
+import { guarnicaoDaVaga } from '../cadastros/guarnicoes-da-unidade.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { novoMemoDoPedido, versoesDasGuarnicoes, type MemoDoPedido } from '../cadastros/guarnicoes.ts';
 import { avaliarFaixa, motivoDeFora, podeTirarDe, podeTirarDoExpediente, SEM_VOLUNTARIADO } from './elegibilidade.ts';
+import { Recusa } from './recusa.ts';
 import { turnosSemEscala } from './sem-escala.ts';
+
+export { Recusa };
 
 /** A frase de quando o militar já está escalado naquele serviço e turno (o "Desfazer" da desativação a reconhece). */
 export const JA_ESCALADO_NO_TURNO = 'Este militar já está escalado neste turno.';
-
-export class Recusa extends Error {
-  /** `militarId`: na troca, o militar que impede (a Grade marca a linha dele no diálogo). */
-  constructor(mensagem: string, readonly militarId?: string) {
-    super(mensagem);
-  }
-}
 
 /** A recusa de pôr mais um militar por causa da cota (6.72). O "Desfazer" (6.81) a troca pela frase própria dele, que depende do motivo (6.147): leva o serviço, o mês, o motivo e o dia. */
 export class RecusaDaCota extends Recusa {
@@ -76,23 +73,48 @@ export async function ocupantesDasFuncoes(tx: Consulta, escalaId: string, data: 
   return new Map(rows.map((r) => [`${r.modelo_id.toLowerCase()}|${r.funcao_id.toLowerCase()}`, r.n]));
 }
 
-/** Quantos ocupam a vaga na faixa do dia: as alocações com ela como posto e os acúmulos dela (um acúmulo ocupa a função como qualquer outro). */
+/**
+ * Quantos ocupam a vaga de uma GUARNIÇÃO na faixa do dia, numa consulta só (chave `guarnicaoId|funcaoId`, em minúsculas): duas guarnições do mesmo modelo na mesma faixa têm vagas separadas (9.1.2).
+ * Conta as alocações com a vaga como posto e os acúmulos dela.
+ */
+export async function ocupantesDasGuarnicoes(tx: Consulta, escalaId: string, data: string, faixa: { inicio: string; fim: string }, guarnicaoIds: string[], unidadeId: string): Promise<Map<string, number>> {
+  if (!guarnicaoIds.length) return new Map();
+  const { rows } = await tx.query<{ guarnicao_id: string; funcao_id: string; n: number }>(
+    `select o.guarnicao_id, o.funcao_id, count(*)::int as n from (
+       select a.guarnicao_id, a.funcao_id from alocacao a join turno t on t.id = a.turno_id
+        where a.escala_id = $1 and a.unidade_id = $6 and a.data = $2::date and a.guarnicao_id = any($3::uuid[]) and a.funcao_id is not null and t.inicio = $4::time and t.fim = $5::time
+       union all
+       select x.guarnicao_id, x.funcao_id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id join turno t on t.id = a.turno_id
+        where a.escala_id = $1 and a.unidade_id = $6 and a.data = $2::date and x.guarnicao_id = any($3::uuid[]) and x.funcao_id is not null and t.inicio = $4::time and t.fim = $5::time
+     ) o group by o.guarnicao_id, o.funcao_id`,
+    [escalaId, data, guarnicaoIds, faixa.inicio, faixa.fim, unidadeId],
+  );
+  return new Map(rows.map((r) => [`${r.guarnicao_id.toLowerCase()}|${r.funcao_id.toLowerCase()}`, r.n]));
+}
+
+/** Quantos ocupam a vaga na faixa do dia, somando as guarnições do modelo: as alocações com ela como posto e os acúmulos dela (um acúmulo ocupa a função como qualquer outro). */
 export async function ocupantesDaFuncao(tx: Consulta, escalaId: string, data: string, faixa: { inicio: string; fim: string }, modeloId: string, funcaoId: string, unidadeId: string): Promise<number> {
   return (await ocupantesDasFuncoes(tx, escalaId, data, faixa, [modeloId], unidadeId)).get(`${modeloId.toLowerCase()}|${funcaoId.toLowerCase()}`) ?? 0;
+}
+
+/** Quantos ocupam a vaga da GUARNIÇÃO na faixa do dia (9.1.2): quem grava confere o lugar pela guarnição, e não pelo modelo. */
+export async function ocupantesDaGuarnicao(tx: Consulta, escalaId: string, data: string, faixa: { inicio: string; fim: string }, guarnicaoId: string, funcaoId: string, unidadeId: string): Promise<number> {
+  return (await ocupantesDasGuarnicoes(tx, escalaId, data, faixa, [guarnicaoId], unidadeId)).get(`${guarnicaoId.toLowerCase()}|${funcaoId.toLowerCase()}`) ?? 0;
 }
 
 /**
  * Devolver um militar a uma vaga: a vaga ainda existe na faixa do dia, ele tem (no quadro de motoristas) a CNH que a função exige e a função tem lugar para mais um.
  * `Recusa` se a vaga já não existe ou se falta a CNH; false se a função está completa.
  */
-export async function vagaTemLugar(tx: Consulta, escalaId: string, data: string, faixa: { inicio: string; fim: string }, modeloId: string, funcaoId: string, militar: { motorista: boolean; cnh: string[] }, unidadeId: string): Promise<boolean> {
+export async function vagaTemLugar(tx: Consulta, escalaId: string, data: string, faixa: { inicio: string; fim: string }, modeloId: string, funcaoId: string, militar: { motorista: boolean; cnh: string[] }, unidadeId: string, guarnicaoId?: string | null): Promise<boolean> {
   const vaga = await conferirVaga(tx, escalaId, data.slice(0, 7), faixa, modeloId, funcaoId, unidadeId);
+  const daGuarnicao = await guarnicaoDaVaga(tx, modeloId, unidadeId, guarnicaoId);
   if (vaga.cnhExigida) {
     const motivo = motivoDaCnh(militar, vaga.cnhExigida);
     if (motivo) throw new Recusa(motivo);
   }
   await travaDaFaixa(tx, escalaId, data, faixa);
-  return cabeMaisUm(await ocupantesDaFuncao(tx, escalaId, data, faixa, modeloId, funcaoId, unidadeId), vaga.maximo);
+  return cabeMaisUm(await ocupantesDaGuarnicao(tx, escalaId, data, faixa, daGuarnicao!, funcaoId, unidadeId), vaga.maximo);
 }
 
 const travaDaFaixa = (tx: Consulta, escalaId: string, data: string, faixa: { inicio: string; fim: string }) =>
@@ -117,10 +139,12 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
 
   // a vaga: guarnição vinculada a esta faixa no mês (vínculo vigente), ativa, e função da composição dela
   const funcaoDaVaga = d.modeloId && d.funcaoId ? await conferirVaga(tx, escalaId, mes, turno, d.modeloId, d.funcaoId, unidadeId) : null;
+  // 9.1.2: a guarnição da vaga (a dada, ou a única do modelo na unidade): o lugar na função é conferido nela
+  const guarnicaoId = await guarnicaoDaVaga(tx, d.modeloId, unidadeId, d.guarnicaoId);
 
   await travaDaFaixa(tx, escalaId, d.data, turno);
-  if (funcaoDaVaga && d.modeloId && d.funcaoId) {
-    const n = await ocupantesDaFuncao(tx, escalaId, d.data, turno, d.modeloId, d.funcaoId, unidadeId);
+  if (funcaoDaVaga && guarnicaoId && d.funcaoId) {
+    const n = await ocupantesDaGuarnicao(tx, escalaId, d.data, turno, guarnicaoId, d.funcaoId, unidadeId);
     if (!cabeMaisUm(n, funcaoDaVaga.maximo)) throw new Recusa(`A função ${funcaoDaVaga.funcao} já está completa nesta guarnição.`);
   }
   const igual = (
@@ -135,7 +159,7 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
   if (motivo && motivo !== SEM_VOLUNTARIADO) throw new Recusa(motivo);
 
   if (mover) {
-    await tx.query('update alocacao set modelo_id = $2, funcao_id = $3 where id = $1', [mover.id, d.modeloId, d.funcaoId]);
+    await tx.query('update alocacao set modelo_id = $2, guarnicao_id = $4, funcao_id = $3 where id = $1', [mover.id, d.modeloId, d.funcaoId, guarnicaoId]);
     return { mes, movida: true };
   }
   // 6.72: a cota esgotada bloqueia escalar mais um militar em PJES ou diária (a alocação movida acima já está contada); remover nunca é bloqueado
@@ -147,9 +171,9 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
   }
   try {
     await tx.query(
-      `insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, modelo_id, funcao_id, origem) values ($1, $2, $8, $3, $4, $5::date, $6, $7, 'manual')`,
+      `insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, modelo_id, guarnicao_id, funcao_id, origem) values ($1, $2, $8, $3, $4, $5::date, $6, $9, $7, 'manual')`,
       // 6.98.4: a unidade da alocação é a unidade do mês
-      [d.militarId, escalaId, turno.servico_id, d.turnoId, d.data, d.modeloId, d.funcaoId, unidadeId],
+      [d.militarId, escalaId, turno.servico_id, d.turnoId, d.data, d.modeloId, d.funcaoId, unidadeId, guarnicaoId],
     );
   } catch (e) {
     if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(JA_ESCALADO_NO_TURNO);
@@ -194,19 +218,19 @@ export async function escalarSemEscala(tx: Consulta, d: NovaAlocacaoSemEscala, u
  * para o "Desfazer" devolvê-lo ao mesmo lugar. Devolve a escala, o mês e o id da remoção.
  */
 export async function remover(tx: Consulta, alocacaoId: string, usuarioId: string): Promise<{ escalaId: string | null; mes: string; remocaoId: string }> {
-  const acumulos = (await tx.query<{ modeloId: string; funcaoId: string }>('select modelo_id as "modeloId", funcao_id as "funcaoId" from alocacao_acumulo where alocacao_id = $1', [alocacaoId])).rows;
+  const acumulos = (await tx.query<{ modeloId: string; guarnicaoId: string; funcaoId: string }>('select modelo_id as "modeloId", guarnicao_id as "guarnicaoId", funcao_id as "funcaoId" from alocacao_acumulo where alocacao_id = $1', [alocacaoId])).rows;
   const a = (
-    await tx.query<{ escala_id: string; unidade_id: string; militar_id: string; servico_id: string; turno_id: string; data: string; modelo_id: string | null; funcao_id: string | null }>(
-      `delete from alocacao where id = $1 returning escala_id, unidade_id, militar_id, servico_id, turno_id, to_char(data, 'YYYY-MM-DD') as data, modelo_id, funcao_id`,
+    await tx.query<{ escala_id: string; unidade_id: string; militar_id: string; servico_id: string; turno_id: string; data: string; modelo_id: string | null; guarnicao_id: string | null; funcao_id: string | null }>(
+      `delete from alocacao where id = $1 returning escala_id, unidade_id, militar_id, servico_id, turno_id, to_char(data, 'YYYY-MM-DD') as data, modelo_id, guarnicao_id, funcao_id`,
       [alocacaoId],
     )
   ).rows[0]!;
   const remocaoId = (
     await tx.query<{ id: string }>(
-      `insert into remocao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, removida_por, modelo_id, funcao_id, acumulos, devolvivel) values ($1, $2, $10, $3, $4, $5::date, $6, $7, $8, $9::jsonb, true)
-         on conflict (militar_id, data, servico_id, turno_id) do update set unidade_id = excluded.unidade_id, removida_por = excluded.removida_por, modelo_id = excluded.modelo_id, funcao_id = excluded.funcao_id, acumulos = excluded.acumulos, devolvivel = true
+      `insert into remocao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, removida_por, modelo_id, guarnicao_id, funcao_id, acumulos, devolvivel) values ($1, $2, $10, $3, $4, $5::date, $6, $7, $11, $8, $9::jsonb, true)
+         on conflict (militar_id, data, servico_id, turno_id) do update set unidade_id = excluded.unidade_id, removida_por = excluded.removida_por, modelo_id = excluded.modelo_id, guarnicao_id = excluded.guarnicao_id, funcao_id = excluded.funcao_id, acumulos = excluded.acumulos, devolvivel = true
          returning id`,
-      [a.militar_id, a.escala_id, a.servico_id, a.turno_id, a.data, usuarioId, a.modelo_id, a.funcao_id, JSON.stringify(acumulos), a.unidade_id],
+      [a.militar_id, a.escala_id, a.servico_id, a.turno_id, a.data, usuarioId, a.modelo_id, a.funcao_id, JSON.stringify(acumulos), a.unidade_id, a.guarnicao_id],
     )
   ).rows[0]!.id;
   return { escalaId: a.escala_id, mes: a.data.slice(0, 7), remocaoId };
@@ -216,13 +240,14 @@ export async function remover(tx: Consulta, alocacaoId: string, usuarioId: strin
  * "Desfazer" uma escalada do lote (6.84): apaga a alocação, sem deixar a marca de remoção (a pré-escala pode escalar de novo). Só vale se ela continua como o lote a deixou: de origem
  * manual, na vaga que a tela diz (guarnição e função, ou as duas nulas) e sem acúmulo; senão a escala mudou desde então e nada muda. Devolve a escala e o mês.
  */
-export async function desfazerEscalada(tx: Consulta, alocacaoId: string, vaga: { modeloId: string | null; funcaoId: string | null }): Promise<{ escalaId: string | null; mes: string }> {
+export async function desfazerEscalada(tx: Consulta, alocacaoId: string, vaga: { modeloId: string | null; guarnicaoId?: string | null; funcaoId: string | null }): Promise<{ escalaId: string | null; mes: string }> {
   const a = (
     await tx.query<{ escala_id: string | null; data: string }>(
+      // 9.1.2: se a tela diz a guarnição, a alocação continua na vaga dela; sem ela, vale só o modelo (o código de antes)
       `select a.escala_id, to_char(a.data, 'YYYY-MM-DD') as data from alocacao a
-        where a.id = $1 and a.origem = 'manual' and a.modelo_id is not distinct from $2::uuid and a.funcao_id is not distinct from $3::uuid
+        where a.id = $1 and a.origem = 'manual' and a.modelo_id is not distinct from $2::uuid and a.funcao_id is not distinct from $3::uuid and ($4::uuid is null or a.guarnicao_id = $4::uuid)
           and not exists (select 1 from alocacao_acumulo x where x.alocacao_id = a.id) for update`,
-      [alocacaoId, vaga.modeloId, vaga.funcaoId],
+      [alocacaoId, vaga.modeloId, vaga.funcaoId, vaga.guarnicaoId ?? null],
     )
   ).rows[0];
   if (!a) throw new Recusa(NAO_DA_PARA_DESFAZER);
@@ -246,8 +271,8 @@ export const NAO_DA_PARA_DESFAZER = 'A escala mudou desde então. Não dá mais 
  */
 export async function devolverRemocao(tx: Consulta, remocaoId: string, opcoes: { /** o "Desfazer" da resolução do movido (6.199): o choque com essa alocação já existia antes */ ignorarAlocacoes?: string[] } = {}): Promise<{ escalaId: string | null; mes: string; alocacaoId: string }> {
   const r = (
-    await tx.query<{ escala_id: string | null; unidade_id: string; militar_id: string; servico_id: string; turno_id: string; data: string; modelo_id: string | null; funcao_id: string | null; acumulos: { modeloId: string; funcaoId: string }[]; devolvivel: boolean }>(
-      `select escala_id, unidade_id, militar_id, servico_id, turno_id, to_char(data, 'YYYY-MM-DD') as data, modelo_id, funcao_id, acumulos, devolvivel from remocao where id = $1 for update`,
+    await tx.query<{ escala_id: string | null; unidade_id: string; militar_id: string; servico_id: string; turno_id: string; data: string; modelo_id: string | null; guarnicao_id: string | null; funcao_id: string | null; acumulos: { modeloId: string; guarnicaoId?: string; funcaoId: string }[]; devolvivel: boolean }>(
+      `select escala_id, unidade_id, militar_id, servico_id, turno_id, to_char(data, 'YYYY-MM-DD') as data, modelo_id, guarnicao_id, funcao_id, acumulos, devolvivel from remocao where id = $1 for update`,
       [remocaoId],
     )
   ).rows[0];
@@ -273,7 +298,8 @@ export async function devolverRemocao(tx: Consulta, remocaoId: string, opcoes: {
     return { escalaId: null, mes: r.data.slice(0, 7), alocacaoId: volta };
   }
   try {
-    await escalar(tx, r.escala_id, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id, modeloId: r.modelo_id, funcaoId: r.funcao_id }, r.unidade_id, opcoes);
+    // a remoção devolve à MESMA guarnição (9.1.2); a de antes da 0138 não tinha a coluna, e o banco a preencheu pela unidade
+    await escalar(tx, r.escala_id, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id, modeloId: r.modelo_id, ...(r.guarnicao_id ? { guarnicaoId: r.guarnicao_id } : {}), funcaoId: r.funcao_id }, r.unidade_id, opcoes);
   } catch (e) {
     // o serviço tinha saído da conta da cota: voltar passa pela mesma conferência do escalar (6.81)
     if (e instanceof RecusaDaCota) throw new Recusa(fraseDoDesfazer(e));
@@ -296,8 +322,8 @@ export async function devolverRemocao(tx: Consulta, remocaoId: string, opcoes: {
 /** O militar de uma alocação ocupa também esta vaga (acúmulo de funções). Devolve a escala e o mês. */
 export async function acumular(tx: Consulta, alocacaoId: string, d: NovoAcumulo): Promise<{ escalaId: string; mes: string }> {
   const a = (
-    await tx.query<{ escala_id: string; unidade_id: string; data: string; modelo_id: string | null; funcao_id: string | null; motorista: boolean; cnh: string[]; inicio: string; fim: string }>(
-      `select a.escala_id, a.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data, a.modelo_id, a.funcao_id, m.motorista, m.cnh, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
+    await tx.query<{ escala_id: string; unidade_id: string; data: string; modelo_id: string | null; guarnicao_id: string | null; funcao_id: string | null; motorista: boolean; cnh: string[]; inicio: string; fim: string }>(
+      `select a.escala_id, a.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data, a.modelo_id, a.guarnicao_id, a.funcao_id, m.motorista, m.cnh, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from alocacao a join turno t on t.id = a.turno_id join militar m on m.id = a.militar_id where a.id = $1`,
       [alocacaoId],
     )
@@ -310,21 +336,23 @@ export async function acumular(tx: Consulta, alocacaoId: string, d: NovoAcumulo)
     throw e instanceof Recusa ? new Recusa('Escolha uma vaga de guarnição para este militar antes de acumular.') : e;
   });
   const vaga = await conferirVaga(tx, a.escala_id, mes, a, d.modeloId, d.funcaoId, a.unidade_id, memo);
+  // 9.1.2: o acúmulo é numa guarnição certa: a dada, ou a única do modelo na unidade
+  const guarnicaoId = (await guarnicaoDaVaga(tx, d.modeloId, a.unidade_id, d.guarnicaoId))!;
 
   await travaDaFaixa(tx, a.escala_id, a.data, a);
   const jaOcupaMsg = `Este militar já ocupa uma vaga de ${vaga.funcao} nesta guarnição.`;
-  const naOriginal = a.modelo_id === d.modeloId && a.funcao_id === d.funcaoId;
-  const emAcumulo = (await tx.query('select 1 from alocacao_acumulo where alocacao_id = $1 and modelo_id = $2 and funcao_id = $3', [alocacaoId, d.modeloId, d.funcaoId])).rows.length > 0;
+  const naOriginal = a.guarnicao_id === guarnicaoId && a.funcao_id === d.funcaoId;
+  const emAcumulo = (await tx.query('select 1 from alocacao_acumulo where alocacao_id = $1 and guarnicao_id = $2 and funcao_id = $3', [alocacaoId, guarnicaoId, d.funcaoId])).rows.length > 0;
   if (naOriginal || emAcumulo) throw new Recusa(jaOcupaMsg);
   if (vaga.cnhExigida) {
     const motivo = motivoDaCnh(a, vaga.cnhExigida);
     if (motivo) throw new Recusa(motivo);
   }
-  if (!cabeMaisUm(await ocupantesDaFuncao(tx, a.escala_id, a.data, a, d.modeloId, d.funcaoId, a.unidade_id), vaga.maximo)) {
+  if (!cabeMaisUm(await ocupantesDaGuarnicao(tx, a.escala_id, a.data, a, guarnicaoId, d.funcaoId, a.unidade_id), vaga.maximo)) {
     throw new Recusa(`A função ${vaga.funcao} já está completa nesta guarnição.`);
   }
   try {
-    await tx.query('insert into alocacao_acumulo (alocacao_id, modelo_id, funcao_id) values ($1, $2, $3)', [alocacaoId, d.modeloId, d.funcaoId]);
+    await tx.query('insert into alocacao_acumulo (alocacao_id, modelo_id, guarnicao_id, funcao_id) values ($1, $2, $4, $3)', [alocacaoId, d.modeloId, d.funcaoId, guarnicaoId]);
   } catch (e) {
     if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(jaOcupaMsg);
     throw e;
@@ -339,10 +367,10 @@ export const MSG_TIRE_O_ACUMULO = 'Tire o acúmulo antes de mudar de função.';
  * o total do serviço não muda, então não confere cota nem choque. Recusa (409) o expediente lançado (sem escala), quem tem acúmulo, a vaga que não existe nesta faixa,
  * a que exige CNH que ele não tem e a função completa.
  */
-export async function mudarDeVaga(tx: Consulta, alocacaoId: string, vaga: { modeloId: string; funcaoId: string }): Promise<{ escalaId: string; mes: string }> {
+export async function mudarDeVaga(tx: Consulta, alocacaoId: string, vaga: { modeloId: string; guarnicaoId?: string | null; funcaoId: string }): Promise<{ escalaId: string; mes: string }> {
   const a = (
-    await tx.query<{ escala_id: string | null; unidade_id: string; data: string; modelo_id: string | null; funcao_id: string | null; motorista: boolean; cnh: string[]; inicio: string; fim: string }>(
-      `select a.escala_id, a.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data, a.modelo_id, a.funcao_id, m.motorista, m.cnh, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
+    await tx.query<{ escala_id: string | null; unidade_id: string; data: string; modelo_id: string | null; guarnicao_id: string | null; funcao_id: string | null; motorista: boolean; cnh: string[]; inicio: string; fim: string }>(
+      `select a.escala_id, a.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data, a.modelo_id, a.guarnicao_id, a.funcao_id, m.motorista, m.cnh, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from alocacao a join turno t on t.id = a.turno_id join militar m on m.id = a.militar_id where a.id = $1 for update of a`,
       [alocacaoId],
     )
@@ -351,14 +379,15 @@ export async function mudarDeVaga(tx: Consulta, alocacaoId: string, vaga: { mode
   if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = $1 limit 1', [alocacaoId])).rows.length > 0) throw new Recusa(MSG_TIRE_O_ACUMULO);
   const mes = a.data.slice(0, 7);
   const alvo = await conferirVaga(tx, a.escala_id, mes, a, vaga.modeloId, vaga.funcaoId, a.unidade_id);
-  if (a.modelo_id === vaga.modeloId && a.funcao_id === vaga.funcaoId) throw new Recusa(`Este militar já ocupa uma vaga de ${alvo.funcao} nesta guarnição.`);
+  const guarnicaoId = (await guarnicaoDaVaga(tx, vaga.modeloId, a.unidade_id, vaga.guarnicaoId))!;
+  if (a.guarnicao_id === guarnicaoId && a.funcao_id === vaga.funcaoId) throw new Recusa(`Este militar já ocupa uma vaga de ${alvo.funcao} nesta guarnição.`);
   if (alvo.cnhExigida) {
     const motivo = motivoDaCnh(a, alvo.cnhExigida);
     if (motivo) throw new Recusa(motivo);
   }
   await travaDaFaixa(tx, a.escala_id, a.data, a);
-  if (!cabeMaisUm(await ocupantesDaFuncao(tx, a.escala_id, a.data, a, vaga.modeloId, vaga.funcaoId, a.unidade_id), alvo.maximo)) throw new Recusa(`A função ${alvo.funcao} já está completa nesta guarnição.`);
-  await tx.query('update alocacao set modelo_id = $2, funcao_id = $3 where id = $1', [alocacaoId, vaga.modeloId, vaga.funcaoId]);
+  if (!cabeMaisUm(await ocupantesDaGuarnicao(tx, a.escala_id, a.data, a, guarnicaoId, vaga.funcaoId, a.unidade_id), alvo.maximo)) throw new Recusa(`A função ${alvo.funcao} já está completa nesta guarnição.`);
+  await tx.query('update alocacao set modelo_id = $2, guarnicao_id = $4, funcao_id = $3 where id = $1', [alocacaoId, vaga.modeloId, vaga.funcaoId, guarnicaoId]);
   return { escalaId: a.escala_id, mes };
 }
 
@@ -375,8 +404,8 @@ export const MSG_ESCALA_MUDOU = 'A escala mudou enquanto você mexia. A tela foi
 export async function moverNoTurno(tx: Consulta, movimentos: Movimento[]): Promise<{ escalaId: string; mes: string }> {
   const ids = [...new Set(movimentos.map((m) => m.alocacaoId))].sort();
   const lidas = (
-    await tx.query<{ id: string; militar_id: string; escala_id: string | null; unidade_id: string; data: string; modelo_id: string | null; funcao_id: string | null; motorista: boolean; cnh: string[]; inicio: string; fim: string }>(
-      `select a.id, a.militar_id, a.escala_id, a.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data, a.modelo_id, a.funcao_id, m.motorista, m.cnh, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
+    await tx.query<{ id: string; militar_id: string; escala_id: string | null; unidade_id: string; data: string; modelo_id: string | null; guarnicao_id: string | null; funcao_id: string | null; motorista: boolean; cnh: string[]; inicio: string; fim: string }>(
+      `select a.id, a.militar_id, a.escala_id, a.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data, a.modelo_id, a.guarnicao_id, a.funcao_id, m.motorista, m.cnh, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from alocacao a join turno t on t.id = a.turno_id join militar m on m.id = a.militar_id where a.id = any($1::uuid[]) order by a.id for update of a`,
       [ids],
     )
@@ -402,11 +431,13 @@ export async function moverNoTurno(tx: Consulta, movimentos: Movimento[]): Promi
   const igual = (a: string | null, b: string | undefined) => (a ?? null) === (b ?? null);
   for (const m of movimentos) {
     const a = alocacao.get(m.alocacaoId)!;
-    if (!igual(a.modelo_id, m.de?.modeloId) || !igual(a.funcao_id, m.de?.funcaoId)) throw new Recusa(MSG_ESCALA_MUDOU);
+    // 9.1.2: a tela que diz a guarnição de onde a alocação saiu também é conferida por ela
+    if (!igual(a.modelo_id, m.de?.modeloId) || !igual(a.funcao_id, m.de?.funcaoId) || (m.de?.guarnicaoId && a.guarnicao_id !== m.de.guarnicaoId)) throw new Recusa(MSG_ESCALA_MUDOU);
   }
   if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = any($1::uuid[]) limit 1', [ids])).rows.length > 0) throw new Recusa(MSG_TIRE_O_ACUMULO);
   // as vagas de destino, por turno: a conferência e a contagem de depois de gravar valem no turno da alocação que se move
-  const vagas = new Map<string, { vaga: VagaConferida; turno: (typeof lidas)[number]; modeloId: string; funcaoId: string }>();
+  const vagas = new Map<string, { vaga: VagaConferida; turno: (typeof lidas)[number]; guarnicaoId: string; funcaoId: string }>();
+  const guarnicaoDoMovimento = new Map<Movimento, string>();
   const memo = novoMemoDoPedido();
   for (const m of movimentos) {
     if (!m.para) continue;
@@ -416,14 +447,17 @@ export async function moverNoTurno(tx: Consulta, movimentos: Movimento[]): Promi
       const motivo = motivoDaCnh(a, vaga.cnhExigida);
       if (motivo) throw new Recusa(motivo);
     }
-    vagas.set(`${a.escala_id}|${a.data}|${a.inicio}|${a.fim}|${m.para.modeloId}|${m.para.funcaoId}`, { vaga, turno: a, modeloId: m.para.modeloId, funcaoId: m.para.funcaoId });
+    // 9.1.2: a vaga de destino é da guarnição dada, ou da única do modelo na unidade
+    const guarnicaoId = (await guarnicaoDaVaga(tx, m.para.modeloId, a.unidade_id, m.para.guarnicaoId))!;
+    guarnicaoDoMovimento.set(m, guarnicaoId);
+    vagas.set(`${a.escala_id}|${a.data}|${a.inicio}|${a.fim}|${guarnicaoId}|${m.para.funcaoId}`, { vaga, turno: a, guarnicaoId, funcaoId: m.para.funcaoId });
   }
   for (const m of movimentos) {
-    await tx.query('update alocacao set modelo_id = $2, funcao_id = $3 where id = $1', [m.alocacaoId, m.para?.modeloId ?? null, m.para?.funcaoId ?? null]);
+    await tx.query('update alocacao set modelo_id = $2, guarnicao_id = $4, funcao_id = $3 where id = $1', [m.alocacaoId, m.para?.modeloId ?? null, m.para?.funcaoId ?? null, guarnicaoDoMovimento.get(m) ?? null]);
   }
-  for (const { vaga, turno, modeloId, funcaoId } of vagas.values()) {
+  for (const { vaga, turno, guarnicaoId, funcaoId } of vagas.values()) {
     // depois de gravar, quem passa do máximo não cabia (a função sem limite não passa nunca)
-    if (!cabeMaisUm((await ocupantesDaFuncao(tx, turno.escala_id!, turno.data, turno, modeloId, funcaoId, turno.unidade_id)) - 1, vaga.maximo)) throw new Recusa(`A função ${vaga.funcao} já está completa nesta guarnição.`);
+    if (!cabeMaisUm((await ocupantesDaGuarnicao(tx, turno.escala_id!, turno.data, turno, guarnicaoId, funcaoId, turno.unidade_id)) - 1, vaga.maximo)) throw new Recusa(`A função ${vaga.funcao} já está completa nesta guarnição.`);
   }
   // 6.99: o que volta é a escala e o mês da alocação de data mais cedo (e não da de menor id)
   const maisCedo = [...lidas].sort((x, y) => x.data.localeCompare(y.data) || x.inicio.localeCompare(y.inicio))[0]!;
@@ -439,7 +473,7 @@ export async function tirarAcumulo(tx: Consulta, acumuloId: string): Promise<{ e
     )
   ).rows[0]!;
   // o que foi tirado à mão fica guardado: gerar a pré-escala de novo não o devolve (6.192)
-  await tx.query('insert into alocacao_acumulo_retirado (alocacao_id, modelo_id, funcao_id) select alocacao_id, modelo_id, funcao_id from alocacao_acumulo where id = $1 on conflict do nothing', [acumuloId]);
+  await tx.query('insert into alocacao_acumulo_retirado (alocacao_id, modelo_id, guarnicao_id, funcao_id) select alocacao_id, modelo_id, guarnicao_id, funcao_id from alocacao_acumulo where id = $1 on conflict do nothing', [acumuloId]);
   await tx.query('delete from alocacao_acumulo where id = $1', [acumuloId]);
   return { escalaId: a.escala_id, mes: a.data.slice(0, 7) };
 }
@@ -458,10 +492,10 @@ export async function escalarResolvendo(
   tx: Consulta, escalaId: string, d: Omit<NovaAlocacao, 'resolverChoque'>, resolver: ResolverChoque, usuarioId: string, hoje: string, unidadeId: string,
 ): Promise<{ mes: string; desfazer: AlocacaoResolvida['desfazer'] }> {
   // o que o "Desfazer" precisa da alocação daqui: o id e, se ela foi movida do turno sem função (6.199), a vaga para onde foi
-  const daqui = async (movida: boolean) => ({
-    alocacaoId: (await tx.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2::date and turno_id = $3', [d.militarId, d.data, d.turnoId])).rows[0]!.id,
-    movida: movida ? { modeloId: d.modeloId!, funcaoId: d.funcaoId! } : null,
-  });
+  const daqui = async (movida: boolean) => {
+    const a = (await tx.query<{ id: string; guarnicao_id: string | null }>('select id, guarnicao_id from alocacao where militar_id = $1 and data = $2::date and turno_id = $3', [d.militarId, d.data, d.turnoId])).rows[0]!;
+    return { alocacaoId: a.id, movida: movida ? { modeloId: d.modeloId!, ...(a.guarnicao_id ? { guarnicaoId: a.guarnicao_id } : {}), funcaoId: d.funcaoId! } : null };
+  };
   const turnoDaVaga = (await tx.query<{ inicio: string; fim: string; tira: boolean }>(
     "select to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.tira_do_expediente as tira from turno t join servico s on s.id = t.servico_id where t.id = $1", [d.turnoId],
   )).rows[0];
@@ -510,15 +544,15 @@ export async function desfazerResolucao(tx: Consulta, d: DesfazerResolucao): Pro
  * "Desfazer" o movimento do turno para a vaga (6.40): devolve a alocação ao turno sem guarnição, se ela continua na vaga para onde foi movida e sem acúmulos;
  * senão a escala mudou desde então e nada muda. Devolve a escala e o mês.
  */
-export async function voltarAoTurno(tx: Consulta, alocacaoId: string, vaga: { modeloId: string; funcaoId: string }): Promise<{ escalaId: string; mes: string }> {
+export async function voltarAoTurno(tx: Consulta, alocacaoId: string, vaga: { modeloId: string; guarnicaoId?: string | null; funcaoId: string }): Promise<{ escalaId: string; mes: string }> {
   const a = (
     await tx.query<{ escala_id: string | null; data: string }>(
-      `select escala_id, to_char(data, 'YYYY-MM-DD') as data from alocacao a where id = $1 and modelo_id = $2 and funcao_id = $3
+      `select escala_id, to_char(data, 'YYYY-MM-DD') as data from alocacao a where id = $1 and modelo_id = $2 and funcao_id = $3 and ($4::uuid is null or guarnicao_id = $4::uuid)
           and not exists (select 1 from alocacao_acumulo x where x.alocacao_id = a.id) for update`,
-      [alocacaoId, vaga.modeloId, vaga.funcaoId],
+      [alocacaoId, vaga.modeloId, vaga.funcaoId, vaga.guarnicaoId ?? null],
     )
   ).rows[0];
   if (!a || !a.escala_id) throw new Recusa(NAO_DA_PARA_DESFAZER);
-  await tx.query('update alocacao set modelo_id = null, funcao_id = null where id = $1', [alocacaoId]);
+  await tx.query('update alocacao set modelo_id = null, guarnicao_id = null, funcao_id = null where id = $1', [alocacaoId]);
   return { escalaId: a.escala_id, mes: a.data.slice(0, 7) };
 }

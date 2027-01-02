@@ -4,6 +4,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { naArvore } from '../cadastros/heranca.ts';
 import { acumular, escalar, JA_ESCALADO_NO_TURNO, Recusa, RecusaDaCota, remover, vagaTemLugar } from '../escala/alocacoes.ts';
 import { fraseDoDesfazer } from '../cadastros/cota-do-servico.ts';
+import { guarnicaoDaVaga, guarnicaoPadrao } from '../cadastros/guarnicoes-da-unidade.ts';
 
 /** Os dados do "Desfazer" não batem com esta seção (400). */
 export class DadosInvalidos extends Error {}
@@ -18,7 +19,8 @@ export async function modelosForaDaSecao(c: Consulta, unidadeId: string, ids: st
 /** Os modelos de uma meta, na ordem. Com `vista` (a meta de um dia, 6.98.6), cada um é o que vale para a unidade no mês do dia; sem ela (o cadastro da meta padrão), os gravados. */
 async function itensDaVersao(c: Consulta, tabela: 'meta_padrao_item' | 'meta_dia_item', coluna: 'versao_id' | 'meta_dia_id', pai: string, vista?: { unidadeId: string; data: string }): Promise<ItemDaMeta[]> {
   const { rows } = await c.query<ItemDaMeta>(
-    `select g.id as "modeloId", g.nome from ${tabela} i join modelo_guarnicao g on g.id = ${vista ? 'modelo_em_vigor(i.modelo_id, $2, $3::date)' : 'i.modelo_id'} where i.${coluna} = $1 order by i.ordem`,
+    `select g.id as "modeloId", g.nome, i.guarnicao_id as "guarnicaoId", gu.nome as "guarnicaoNome" from ${tabela} i join modelo_guarnicao g on g.id = ${vista ? 'modelo_em_vigor(i.modelo_id, $2, $3::date)' : 'i.modelo_id'}
+       join guarnicao gu on gu.id = i.guarnicao_id where i.${coluna} = $1 order by i.ordem`,
     vista ? [pai, vista.unidadeId, vista.data] : [pai],
   );
   return rows;
@@ -55,9 +57,11 @@ export async function gravarMetaPadrao(tx: Consulta, unidadeId: string, desde: s
   await tx.query('delete from meta_padrao_versao where unidade_id = $1 and desde = $2::date', [unidadeId, desde]);
   const id = (await tx.query<{ id: string }>('insert into meta_padrao_versao (unidade_id, desde) values ($1, $2::date) returning id', [unidadeId, desde])).rows[0]!.id;
   if (!guarnicoes.length) return;
+  // 9.1.2: cada modelo da meta é a guarnição dele na unidade (a única ativa, ou a criada com o nome do modelo)
+  const daUnidade = await Promise.all(guarnicoes.map((m) => guarnicaoPadrao(tx, m, unidadeId)));
   await tx.query(
-    'insert into meta_padrao_item (versao_id, modelo_id, ordem) select $1, x.g, x.p::int from unnest($2::uuid[]) with ordinality as x(g, p)',
-    [id, guarnicoes],
+    'insert into meta_padrao_item (versao_id, modelo_id, guarnicao_id, ordem) select $1, x.g, x.gu, x.p::int from unnest($2::uuid[], $3::uuid[]) with ordinality as x(g, gu, p)',
+    [id, guarnicoes, daUnidade],
   );
 }
 
@@ -66,9 +70,10 @@ export async function gravarMetaDoDia(tx: Consulta, unidadeId: string, data: str
   await tx.query('delete from meta_dia where unidade_id = $1 and data = $2::date', [unidadeId, data]);
   const id = (await tx.query<{ id: string }>('insert into meta_dia (unidade_id, data) values ($1, $2::date) returning id', [unidadeId, data])).rows[0]!.id;
   if (!guarnicoes.length) return;
+  const daUnidade = await Promise.all(guarnicoes.map((m) => guarnicaoPadrao(tx, m, unidadeId)));
   await tx.query(
-    'insert into meta_dia_item (meta_dia_id, modelo_id, ordem) select $1, x.g, x.p::int from unnest($2::uuid[]) with ordinality as x(g, p)',
-    [id, guarnicoes],
+    'insert into meta_dia_item (meta_dia_id, modelo_id, guarnicao_id, ordem) select $1, x.g, x.gu, x.p::int from unnest($2::uuid[], $3::uuid[]) with ordinality as x(g, gu, p)',
+    [id, guarnicoes, daUnidade],
   );
 }
 
@@ -86,16 +91,16 @@ export async function desativar(tx: Consulta, unidadeId: string, data: string, m
   const metaAntes = { origem: atual.origem, guarnicoes: atual.guarnicoes.map((g) => g.modeloId) };
 
   const alocacoes = (
-    await tx.query<{ id: string; militar_id: string; escala_id: string; servico_id: string; turno_id: string; modelo_id: string | null; funcao_id: string | null; origem: DesfazerDesativacao['alocacoes'][number]['origem'] }>(
-      `select a.id, a.militar_id, a.escala_id, a.servico_id, a.turno_id, a.modelo_id, a.funcao_id, a.origem
+    await tx.query<{ id: string; militar_id: string; escala_id: string; servico_id: string; turno_id: string; modelo_id: string | null; guarnicao_id: string | null; funcao_id: string | null; origem: DesfazerDesativacao['alocacoes'][number]['origem'] }>(
+      `select a.id, a.militar_id, a.escala_id, a.servico_id, a.turno_id, a.modelo_id, a.guarnicao_id, a.funcao_id, a.origem
          from alocacao a join escala e on e.id = a.escala_id where a.unidade_id = $1 and a.data = $2::date and a.modelo_id = $3`,
       [unidadeId, data, modeloId],
     )
   ).rows;
   // os acúmulos que importam: os nesta guarnição (saem) e os de quem está nela, em outras guarnições (um deles vira a vaga)
   const acumulos = (
-    await tx.query<{ id: string; alocacao_id: string; modelo_id: string; funcao_id: string }>(
-      `select x.id, x.alocacao_id, x.modelo_id, x.funcao_id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id join escala e on e.id = a.escala_id
+    await tx.query<{ id: string; alocacao_id: string; modelo_id: string; guarnicao_id: string; funcao_id: string }>(
+      `select x.id, x.alocacao_id, x.modelo_id, x.guarnicao_id, x.funcao_id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id join escala e on e.id = a.escala_id
          join funcao f on f.id = x.funcao_id
         where a.unidade_id = $1 and a.data = $2::date and (x.modelo_id = $3 or a.id = any($4::uuid[]))
         order by f.nome, x.id`,
@@ -121,18 +126,18 @@ export async function desativar(tx: Consulta, unidadeId: string, data: string, m
   await gravarMetaDoDia(tx, unidadeId, data, metaAntes.guarnicoes.filter((id) => id !== modeloId));
   const apagar = [...acumulosQueSaem, ...promovidas.map((p) => p.acumulo)];
   if (apagar.length) await tx.query('delete from alocacao_acumulo where id = any($1::uuid[])', [apagar.map((x) => x.id)]);
-  for (const p of promovidas) await tx.query('update alocacao set modelo_id = $2, funcao_id = $3 where id = $1', [p.alocacao.id, p.acumulo.modelo_id, p.acumulo.funcao_id]);
+  for (const p of promovidas) await tx.query('update alocacao set modelo_id = $2, guarnicao_id = $4, funcao_id = $3 where id = $1', [p.alocacao.id, p.acumulo.modelo_id, p.acumulo.funcao_id, p.acumulo.guarnicao_id]);
   for (const a of saem) await remover(tx, a.id, usuarioId);
   return {
     modeloId,
     metaAntes,
     alocacoes: saem.map((a) => ({
       alocacaoId: a.id, militarId: a.militar_id, escalaId: a.escala_id, servicoId: a.servico_id, turnoId: a.turno_id, data,
-      modeloId: a.modelo_id, funcaoId: a.funcao_id, origem: a.origem,
+      modeloId: a.modelo_id, ...(a.guarnicao_id ? { guarnicaoId: a.guarnicao_id } : {}), funcaoId: a.funcao_id, origem: a.origem,
     })),
-    acumulos: acumulosQueSaem.map((x) => ({ alocacaoId: x.alocacao_id, modeloId: x.modelo_id, funcaoId: x.funcao_id })),
+    acumulos: acumulosQueSaem.map((x) => ({ alocacaoId: x.alocacao_id, modeloId: x.modelo_id, guarnicaoId: x.guarnicao_id, funcaoId: x.funcao_id })),
     promovidas: promovidas.map((p) => ({
-      alocacaoId: p.alocacao.id, modeloId: modeloId, funcaoId: p.alocacao.funcao_id!, acumuloModeloId: p.acumulo.modelo_id, acumuloFuncaoId: p.acumulo.funcao_id,
+      alocacaoId: p.alocacao.id, modeloId: modeloId, ...(p.alocacao.guarnicao_id ? { guarnicaoId: p.alocacao.guarnicao_id } : {}), funcaoId: p.alocacao.funcao_id!, acumuloModeloId: p.acumulo.modelo_id, acumuloGuarnicaoId: p.acumulo.guarnicao_id, acumuloFuncaoId: p.acumulo.funcao_id,
     })),
   };
 }
@@ -206,20 +211,21 @@ export async function desfazerDesativacao(tx: Consulta, unidadeId: string, data:
     // as promovidas voltam primeiro: a alocação (a mesma) volta à vaga de antes, se a função ainda tem lugar, e o acúmulo é recriado
     for (const x of d.promovidas) {
       const p = (
-        await tx.query<{ escala_id: string; modelo_id: string | null; funcao_id: string | null; inicio: string; fim: string; motorista: boolean; cnh: string[] }>(
-          `select a.escala_id, a.modelo_id, a.funcao_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, m.motorista, m.cnh
+        await tx.query<{ escala_id: string; modelo_id: string | null; guarnicao_id: string | null; funcao_id: string | null; inicio: string; fim: string; motorista: boolean; cnh: string[] }>(
+          `select a.escala_id, a.modelo_id, a.guarnicao_id, a.funcao_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, m.motorista, m.cnh
              from alocacao a join turno t on t.id = a.turno_id join militar m on m.id = a.militar_id where a.id = $1`,
           [x.alocacaoId],
         )
       ).rows[0];
       // ela precisa continuar na vaga que era o acúmulo: se mudou de lugar, a escala mudou desde então
-      if (!p || p.modelo_id !== x.acumuloModeloId || p.funcao_id !== x.acumuloFuncaoId) throw new Recusa(ESCALA_MUDOU);
-      if (!(await vagaTemLugar(tx, p.escala_id, data, p, x.modeloId, x.funcaoId, p, unidadeId))) throw new Recusa(NAO_DEU_PARA_DESFAZER);
-      await tx.query('update alocacao set modelo_id = $2, funcao_id = $3 where id = $1', [x.alocacaoId, x.modeloId, x.funcaoId]);
-      await acumular(tx, x.alocacaoId, { modeloId: x.acumuloModeloId, funcaoId: x.acumuloFuncaoId });
+      if (!p || p.modelo_id !== x.acumuloModeloId || p.funcao_id !== x.acumuloFuncaoId || (x.acumuloGuarnicaoId && p.guarnicao_id !== x.acumuloGuarnicaoId)) throw new Recusa(ESCALA_MUDOU);
+      if (!(await vagaTemLugar(tx, p.escala_id, data, p, x.modeloId, x.funcaoId, p, unidadeId, x.guarnicaoId))) throw new Recusa(NAO_DEU_PARA_DESFAZER);
+      // a vaga de antes é a da guarnição que a desativação guardou; sem ela (o corpo de antes da 9.1.2), a única do modelo
+      await tx.query('update alocacao set modelo_id = $2, guarnicao_id = $4, funcao_id = $3 where id = $1', [x.alocacaoId, x.modeloId, x.funcaoId, await guarnicaoDaVaga(tx, x.modeloId, unidadeId, x.guarnicaoId)]);
+      await acumular(tx, x.alocacaoId, { modeloId: x.acumuloModeloId, guarnicaoId: x.acumuloGuarnicaoId, funcaoId: x.acumuloFuncaoId });
     }
     for (const a of d.alocacoes) {
-      await escalar(tx, a.escalaId, { militarId: a.militarId, data: a.data, turnoId: a.turnoId, modeloId: a.modeloId, funcaoId: a.funcaoId }, unidadeId);
+      await escalar(tx, a.escalaId, { militarId: a.militarId, data: a.data, turnoId: a.turnoId, modeloId: a.modeloId, guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId }, unidadeId);
       // a alocação volta com a origem que tinha (o `escalar` grava "manual")
       const { rows } = await tx.query<{ id: string }>(
         'update alocacao set origem = $5 where militar_id = $1 and data = $2::date and servico_id = $3 and turno_id = $4 returning id',
@@ -227,7 +233,7 @@ export async function desfazerDesativacao(tx: Consulta, unidadeId: string, data:
       );
       novos.set(a.alocacaoId, rows[0]!.id);
     }
-    for (const x of d.acumulos) await acumular(tx, novos.get(x.alocacaoId) ?? x.alocacaoId, { modeloId: x.modeloId, funcaoId: x.funcaoId });
+    for (const x of d.acumulos) await acumular(tx, novos.get(x.alocacaoId) ?? x.alocacaoId, { modeloId: x.modeloId, guarnicaoId: x.guarnicaoId, funcaoId: x.funcaoId });
   } catch (e) {
     comoRecusaDoDesfazer(e);
   }

@@ -58,7 +58,7 @@ describe('meta padrão', () => {
     const r = await gravarPadrao(HOJE, [resgate, abt]);
     expect(r.status).toBe(200);
     const versoes: VersaoDaMetaPadrao[] = await r.json();
-    expect(versoes).toEqual([{ desde: HOJE, guarnicoes: [{ modeloId: resgate, nome: 'Resgate' }, { modeloId: abt, nome: 'ABT' }] }]);
+    expect(versoes).toEqual([{ desde: HOJE, guarnicoes: [{ modeloId: resgate, nome: 'Resgate', guarnicaoId: expect.any(String), guarnicaoNome: 'Resgate' }, { modeloId: abt, nome: 'ABT', guarnicaoId: expect.any(String), guarnicaoNome: 'ABT' }] }]);
     const m = await metaDe(dia(1));
     expect(m.origem).toBe('padrao');
     expect(nomes(m)).toEqual(['Resgate', 'ABT']);
@@ -111,7 +111,7 @@ describe('dia diferente', () => {
   it('grava o dia com a lista própria, e mudar a meta padrão depois não muda esse dia', async () => {
     const r = await gravarDia(dia(41), [aco]);
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ data: dia(41), origem: 'dia', guarnicoes: [{ modeloId: aco, nome: 'ACO' }] });
+    expect(await r.json()).toEqual({ data: dia(41), origem: 'dia', guarnicoes: [{ modeloId: aco, nome: 'ACO', guarnicaoId: expect.any(String), guarnicaoNome: 'ACO' }] });
     expect(await metaDe(dia(42))).toMatchObject({ origem: 'padrao' });
 
     expect((await gravarPadrao(dia(41), [resgate])).status).toBe(200);
@@ -276,7 +276,7 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     expect(await marcas('ALFA', d)).toBe(0);
     expect(c.desfazer.alocacoes).toEqual([]);
     expect(c.desfazer.acumulos).toEqual([]);
-    expect(c.desfazer.promovidas).toEqual([{ alocacaoId: alfa, modeloId: abt, funcaoId: funcao, acumuloModeloId: resgate, acumuloFuncaoId: funcao }]);
+    expect(c.desfazer.promovidas).toEqual([{ alocacaoId: alfa, modeloId: abt, guarnicaoId: expect.any(String), funcaoId: funcao, acumuloModeloId: resgate, acumuloGuarnicaoId: expect.any(String), acumuloFuncaoId: funcao }]);
     expect(nomes(await metaDe(d))).toEqual(['Resgate']);
   });
 
@@ -291,7 +291,7 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     expect(await marcas('BRAVO', d)).toBe(0);
     expect(c.desfazer.alocacoes).toEqual([]);
     expect(c.desfazer.promovidas).toEqual([]);
-    expect(c.desfazer.acumulos).toEqual([{ alocacaoId: bravo, modeloId: abt, funcaoId: funcao }]);
+    expect(c.desfazer.acumulos).toEqual([{ alocacaoId: bravo, modeloId: abt, guarnicaoId: expect.any(String), funcaoId: funcao }]);
   });
 
   it('quem está só na desativada sai, com a marca de remoção', async () => {
@@ -315,7 +315,7 @@ describe('desativar e desfazer (Review Focus 1 a 4)', () => {
     const c = await corpoDe(await desativar(d, abt));
     expect(await alocacaoDe('ALFA', d)).toEqual({ id: alfa, modelo_id: resgate });
     expect(await acumulosDe('ALFA', d)).toEqual([aco]);
-    expect(c.desfazer.promovidas).toEqual([{ alocacaoId: alfa, modeloId: abt, funcaoId: funcao, acumuloModeloId: resgate, acumuloFuncaoId: funcao }]);
+    expect(c.desfazer.promovidas).toEqual([{ alocacaoId: alfa, modeloId: abt, guarnicaoId: expect.any(String), funcaoId: funcao, acumuloModeloId: resgate, acumuloGuarnicaoId: expect.any(String), acumuloFuncaoId: funcao }]);
   });
 
   it('desfazer devolve cada um onde estava (Review Focus 1)', async () => {

@@ -28,20 +28,21 @@ export const AlocacaoDesfeita = z.object({
   turnoId: Id,
   data: Data,
   modeloId: Id.nullable(),
+  guarnicaoId: Id.optional(),
   funcaoId: Id.nullable(),
   origem: z.enum(['pre_escala', 'distribuicao', 'manual', 'permuta']),
 });
 export type AlocacaoDesfeita = z.infer<typeof AlocacaoDesfeita>;
 
 /** Um acúmulo que a desativação tirou; `alocacaoId` é o de antes (pode ser de uma alocação que também saiu). */
-export const AcumuloDesfeito = z.object({ alocacaoId: Id, modeloId: Id, funcaoId: Id });
+export const AcumuloDesfeito = z.object({ alocacaoId: Id, modeloId: Id, guarnicaoId: Id.optional(), funcaoId: Id });
 export type AcumuloDesfeito = z.infer<typeof AcumuloDesfeito>;
 
 /**
  * Uma alocação que estava na guarnição desativada e passou a ocupar a vaga de um acúmulo dela: o militar continua escalado, na outra guarnição.
  * `modeloId` e `funcaoId` são a vaga de antes (a desativada); `acumuloModeloId` e `acumuloFuncaoId`, o acúmulo que virou a vaga dele.
  */
-export const PromovidaDesfeita = z.object({ alocacaoId: Id, modeloId: Id, funcaoId: Id, acumuloModeloId: Id, acumuloFuncaoId: Id });
+export const PromovidaDesfeita = z.object({ alocacaoId: Id, modeloId: Id, guarnicaoId: Id.optional(), funcaoId: Id, acumuloModeloId: Id, acumuloGuarnicaoId: Id.optional(), acumuloFuncaoId: Id });
 export type PromovidaDesfeita = z.infer<typeof PromovidaDesfeita>;
 
 /** O que a desativação tirou e a meta de antes: o "Desfazer" manda isto de volta. */
@@ -59,7 +60,8 @@ export const DesfazerDesativacao = z
   .refine((d) => new Set(d.metaAntes.guarnicoes).size === d.metaAntes.guarnicoes.length, { message: REPETIDO.message, path: ['metaAntes', 'guarnicoes'] });
 export type DesfazerDesativacao = z.infer<typeof DesfazerDesativacao>;
 
-export type ItemDaMeta = { modeloId: string; nome: string };
+/** `guarnicaoId` e `guarnicaoNome` (9.1.2): a guarnição do item na meta (ABS - SEDE, do modelo ABS). */
+export type ItemDaMeta = { modeloId: string; nome: string; guarnicaoId?: string; guarnicaoNome?: string };
 export type VersaoDaMetaPadrao = { desde: string; guarnicoes: ItemDaMeta[] };
 /** A meta que vale num dia; `origem: 'dia'` quando o dia tem lista própria. */
 export type MetaDoDia = { data: string; origem: 'padrao' | 'dia'; guarnicoes: ItemDaMeta[] };
