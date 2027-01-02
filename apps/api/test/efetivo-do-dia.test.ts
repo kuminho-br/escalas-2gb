@@ -983,3 +983,18 @@ describe('o dia seguinte na ponta das 24h às 08h (6.280)', () => {
     expect(resumo(card(await ler(d), 'Florestal')).map((r) => r[1])).toEqual(['SOUZA', 'PRADO']);
   });
 });
+
+describe('a guarnição da meta no cartão (9.1.2)', () => {
+  it('o cartão da guarnição que está na meta do dia diz a guarnição cadastrada dela (o nome vem do modelo enquanto o usuário não a renomeia); o de fora da meta não diz', async () => {
+    const d = dia(300);
+    await definirMeta(d, [abt]);
+    const e = await ler(d);
+    const daAbt = (await api.banco.query<{ id: string }>('select id from guarnicao where modelo_id = $1 and unidade_id = $2', [abt, api.ids.secao])).rows[0]!;
+    expect(card(e, 'ABT')).toMatchObject({ guarnicaoId: daAbt.id, guarnicaoNome: 'ABT', ordem: 1 });
+    // uma guarnição com gente no dia mas fora da meta não tem a guarnição da meta
+    await alocar('MOT-A', ordinario, pronto.id, pronto.a, d, resgate, motorista);
+    const fora = card(await ler(d), 'Resgate');
+    expect(fora.ordem).toBeNull();
+    expect(fora.guarnicaoId).toBeUndefined();
+  });
+});

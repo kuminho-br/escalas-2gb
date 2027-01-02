@@ -44,6 +44,8 @@ export function rotasEfetivo(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     try {
       await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarMetaPadrao(tx, u, desde, guarnicoes));
     } catch (e) {
+      // 9.1.2: o modelo com mais de uma guarnição ativa na unidade: a meta por modelo não diz qual
+      if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
       return respostaDoErroDoBanco(c, e);
     }
     return c.json(await versoesDaMetaPadrao(dep.banco, u));
@@ -73,6 +75,7 @@ export function rotasEfetivo(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     try {
       await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarMetaDoDia(tx, u, data, guarnicoes));
     } catch (e) {
+      if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
       return respostaDoErroDoBanco(c, e);
     }
     return c.json(await metaDoDia(dep.banco, u, data));

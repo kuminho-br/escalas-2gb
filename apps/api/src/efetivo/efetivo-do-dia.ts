@@ -330,8 +330,10 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
         }),
       ),
     }));
+    const daMeta = meta.guarnicoes.find((g) => g.modeloId === modeloId);
     return {
       modeloId,
+      ...(daMeta?.guarnicaoId ? { guarnicaoId: daMeta.guarnicaoId, guarnicaoNome: daMeta.guarnicaoNome } : {}),
       nome: nomes.get(modeloId) ?? '',
       viatura: versao?.viatura ?? null,
       ordem,

@@ -70,6 +70,9 @@ export type FaltaNoEfetivo = {
 
 export type GuarnicaoNoEfetivo = {
   modeloId: string;
+  /** 9.1.2: a guarnição da meta do dia (ABS - SEDE, do modelo ABS); só na que está na meta */
+  guarnicaoId?: string;
+  guarnicaoNome?: string;
   nome: string;
   viatura: string | null;
   /** a posição na meta do dia (1, 2…); null fora da meta */
